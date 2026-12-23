@@ -23,7 +23,10 @@ for k, b in bodies.items():
         else: check(k not in SEEN, f"{k}: does not say which places are drawn")
         check((g["relief"] == "measured") == (b["source"]["relief"] == "measured"), f"{k}: the relief is {g['relief']} on the map and {b['source']['relief']} on the page")
     elif v["type"] == "rock":                            # a closed shape that turns no side inside out, with the picture it asks for
-        raw = (ROOT / k / "shape.bin").read_bytes(); n, t = struct.unpack_from("<2I", raw); at = 8 + n * 7 + n % 2; check(len(raw) == at + t * 6 and n < 65536, f"{k}: broken shape")
+        raw = (ROOT / k / "shape.bin").read_bytes(); n, t = struct.unpack_from("<2I", raw); at = 8 + n * 7 + n % 2; end = at + t * 6; check(len(raw) in (end, end + n * 6) and n < 65536, f"{k}: broken shape")
+        # Bodies that hang over themselves: places of the points on a ball after the triangles (tools/solar/fold.py).
+        folded = k in ("churyumov-gerasimenko", "arrokoth", "itokawa", "toutatis", "eros", "ida"); check((len(raw) > end) == folded, f"{k}: laid out on a ball or not")
+        if folded: q = struct.unpack_from(f"<{n * 3}H", raw, end); check(all(abs(sum((q[i + j] / 32767.5 - 1) ** 2 for j in range(3)) - 1) < 1e-3 for i in range(0, len(q), 3)), f"{k}: places off the ball")
         p = [x / 32767.5 - 1 for x in struct.unpack_from(f"<{n * 3}H", raw, 8)]; ix = struct.unpack_from(f"<{t * 3}H", raw, at); edges = {}; volume = 0
         for i in range(0, t * 3, 3):
             tri = ix[i:i + 3]; (ax, ay, az), (bx, by, bz), (cx, cy, cz) = (p[j * 3:j * 3 + 3] for j in tri); volume += (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6
