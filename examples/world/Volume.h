@@ -83,6 +83,7 @@ public:
         pipeline_={}; alone_={}; shader_={};
     }
     bool valid() const { return pipeline_.valid(); }
+    gfx::PipelineHandle pipeline() const { return pipeline_; }
     const std::string& error() const { return error_; }
 private:
     std::string text_, error_;
@@ -277,6 +278,9 @@ public:
 // A distance in two half floats: whole and broken part of its logarithm. Below 0: nothing there.
 vec2 farPut(float t){ if(t<=0.) return vec2(-1000.,0.); float l=log2(clamp(t,1e-3,1e30)); return vec2(floor(l),fract(l)); }
 float farGet(vec2 q){ return q.x<-900.?-1.:exp2(q.x+q.y); }
+// Nine shares of a step in every three by three pixels, whichever they are: the mean of the gathering leaves nothing of the pattern.
+// Gradient noise drew slanting threads on thin clouds seen from below, where a step is as long as the cloud.
+float volumeGrain(){ ivec2 p=ivec2(gl_FragCoord.xy)%3; return (float(3*((p.x+p.y)%3)+(p.x+2*p.y)%3)+.5)/9.; }
 // Two lobes: the bright rim towards the star and the soft glow away from it.
 float volumePhase(float c){ const float g=.80, h=-.22; float a=1.+g*g-2.*g*c, b=1.+h*h-2.*h*c; return .0795775*((1.-g*g)/(a*sqrt(a))*.62+(1.-h*h)/(b*sqrt(b))*.38); }
 // Light that has scattered many times forgets its direction and goes deeper (after Wrenninge 2013); what is left
@@ -287,7 +291,7 @@ private:
     static constexpr const char* kMarch=R"(
 layout(location=0) out vec4 o; layout(location=1) out vec4 oF;
 void main(){ vec3 d=lensRay(vUv); float end=volumeEnd(vUv,d), steps=uMore.z; vec2 s; o=vec4(0.,0.,0.,1.); oF=vec4(farPut(-1.),farPut(end)); if(!volumeSpan(d,end,s)||s.y<=s.x) return;
-  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uJit), t=s.x, T=1., wt=0., w=0., last=0., was=0., walk=0., owed=1.; vec3 S=vec3(0.), L=vec3(0.); bool first=true;
+  float jit=fract(volumeGrain()+uJit), t=s.x, T=1., wt=0., w=0., last=0., was=0., walk=0., owed=1.; vec3 S=vec3(0.), L=vec3(0.); bool first=true;
   for(float i=0.;i<steps;i++){ float foot=max(t*uFoot,1e-3), h=volumeStep(d*t,t,foot,t<walk?max(last,2e-8):last), far=max(t,(s.y-s.x)*.004); h=max(h,min(far*(pow(max(s.y/far,1.),1./(steps-i))-1.),(s.y-t)*.5)*(.5+fract(jit+i*.61803399))); h=min(h,(s.y-s.x)*.14); if(first){ t+=h*jit; first=false; } if(t>=s.y) break;
     vec3 p=d*t; vec4 m=volumeMatter(p,foot);
     if(m.a>0.){ if(last<=0.&&was>0.){ float f=volumeStep(p,t,foot,m.a); if(was>f*1.6){ walk=t; t-=min(was,f*9.)-f*jit; was=0.; last=1e-9; continue; } }   // met it in a long stride: go back, not further than nine steps, and walk up to this place
@@ -306,7 +310,8 @@ void main(){ ivec2 i=ivec2(gl_FragCoord.xy), z=textureSize(tex0,0)-1; vec4 c=tex
   if(n>0.) c=m/n;   // the grain of the uneven steps evens out over three by three pixels that look equally far
   o=c; if(uMove.w<=0.) return; a/=9.; vec4 v=sqrt(max(b/9.-a*a,0.))*1.5+.004; if(t<=0.) t=min(e,1e12);
   vec3 p=lensRay(vUv)*min(t,1e12)+uMove.xyz; float k=-dot(p,oZ.xyz); if(k<=0.) return; vec2 u=(vec2(dot(p,oX.xyz),dot(p,oY.xyz))/k/oLens.xy+oLens.zw)*.5+.5; if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.)))) return;
-  vec4 h=clamp(texture(tex2,u),a-v,a+v); o=mix(c,h,uMove.w); }
+  // A thin edge is met by few of the rays of one frame. While the picture stands the past is believed whole, else such an edge is cut off in squares.
+  vec4 past=texture(tex2,u); float calm=1.-smoothstep(.3,2.,length((u-vUv)*vec2(z+1))); o=mix(c,mix(clamp(past,a-v,a+v),past,calm),uMove.w); }
 )";
 };
 

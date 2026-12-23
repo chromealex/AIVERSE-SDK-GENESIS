@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Builds the viewer of worlds into OUT. Run with the pinned emsdk active (AGENTS.md).
-#   AIVERSE_ROOT=... BUILD_ROOT=... examples/world/build.sh OUT
+#   AIVERSE_ROOT=... BUILD_ROOT=... examples/world/build.sh OUT          PROFILE=1: names of functions stay, for tools/bench/world_glide.mjs --profile
 set -eu
 : "${AIVERSE_ROOT:?Set AIVERSE_ROOT to the pinned AIVERSE checkout}"
 : "${BUILD_ROOT:?Set BUILD_ROOT on the build volume}"
 src=$(cd "$(dirname "$0")" && pwd); out=${1:?Where to put the page}; mkdir -p "$out"
-emcmake cmake -S "$src" -B "$BUILD_ROOT/world" -DCMAKE_BUILD_TYPE=Release "-DAIVERSE_ROOT=$AIVERSE_ROOT" > /dev/null
+emcmake cmake -S "$src" -B "$BUILD_ROOT/world" -DCMAKE_BUILD_TYPE=Release "-DAIVERSE_ROOT=$AIVERSE_ROOT" "-DGENESIS_NAMES=${PROFILE:-OFF}" > /dev/null
 cmake --build "$BUILD_ROOT/world" --target genesis_world genesis_pictures --parallel "${JOBS:-8}" &
 em++ -std=c++20 -O3 -msimd128 -I"$src/../../src" -I"$AIVERSE_ROOT" "$src/Worker.cpp" "$src/../planet/Open.cpp" -o "$out/ground.js" -sMODULARIZE -sEXPORT_NAME=GenesisGround \
   -sENVIRONMENT=worker,web -sALLOW_MEMORY_GROWTH -sMEMORY_GROWTH_LINEAR_STEP=8MB -sSTACK_SIZE=1MB -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,UTF8ToString
