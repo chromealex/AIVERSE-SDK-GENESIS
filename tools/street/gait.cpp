@@ -1,5 +1,7 @@
 // Takes captured walks to the skeleton of tools/street/people.py with the engine's MotionWeave (engine/render/BvhWalkCycle.h) and prints how well they
-// stand on the ground (WalkLoopQuality.h). tools/street/walks.py calls it.
+// stand on the ground (WalkLoopQuality.h). Needs the engine and its render library; the files are SSS_TT.bvh of the CMU database (see NOTICE).
+//
+//   g++ -std=c++20 -O2 -I$AIVERSE_ROOT tools/street/gait.cpp -o gait ENGINE_LIBRARIES
 //
 //   gait SKELETON OUT walk.bvh...      SKELETON: 21 lines of "name parent x y z", metres, x ahead, y left, z up
 //   OUT: a line "clip NAME keys seconds stride", then for every key (32 a cycle) and bone a turn x y z w and, for the pelvis, its place without the travel
