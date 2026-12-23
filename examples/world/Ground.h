@@ -310,6 +310,80 @@ void main() {
     if(any(equal(floatBitsToUint(c)&uvec3(0x7f800000u),uvec3(0x7f800000u))))c=raw*(v_sun*max(dot(up,aTo.xyz),0.0)+v_sky)*v_left+v_haze;
     o_color=vec4(rtsEncodeScene(c),1.0);
 })";
+    /// The same land for a phone from above, where neither grains nor waves show: what `land` works out for the far tiles of a planet with air, in one
+    /// pass and mostly in half numbers. A Galaxy A05s took 60 ms of 85 for the long one at twenty kilometres. New things in `land` that show from there belong here too.
+    static constexpr const char* landFar=R"(
+uniform mediump sampler2D tex1;
+uniform mediump sampler2D tex2;
+uniform highp sampler2D tex3;
+uniform mediump sampler2D tex11;
+uniform sampler2D tex12;
+void main() {
+    vec2 tx=dFdx(v_uv)*121.0,ty=dFdy(v_uv)*121.0; float lod=max(0.5*log2(max(dot(tx,tx),dot(ty,ty))+1e-9),0.0);
+    mediump vec4 form=textureLod(tex1,v_uv,lod),look=textureLod(tex2,v_uv,lod),kind=textureLod(tex3,v_uv,lod);
+    mediump float lake=min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b),grass=kind.a-lake,trees=form.z;
+    float x=length(dFdx(v_pos)),y=length(dFdy(v_pos)),px=max(x,y)*g_offset.w,away=length(v_pos)*g_offset.w;
+#ifdef WET
+    if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0||form.w>0.504&&away>3e4))discard;      // as in `land`
+#endif
+    mediump vec3 up=normalize(v_up),a=normalize(g_across.xyz-v_up*dot(g_across.xyz,v_up)/dot(v_up,v_up)),b=cross(up,a),v=-normalize(v_pos),sun=normalize(aTo.xyz);
+    mediump vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
+    mediump vec3 n=a*q.x+b*q.y+up*sqrt(max(0.05,1.0-dot(q,q)));
+    const mediump vec3 w=vec3(0.3,0.59,0.11);
+    mediump vec3 raw=look.rgb*look.rgb,wide=textureLod(tex2,v_uv,4.0).rgb; wide*=wide;
+    float mean=max(dot(wide,w),0.004); mediump float patches=clamp(mean/max(dot(raw,w),0.002)-1.0,-1.0,1.0)*0.5;      // dark places above zero
+    mediump vec4 year=g_season.x>0.5?v_season:vec4(0.0);
+    // Woods whose crowns are too small to be drawn one by one.
+    float drawn=1.0-max(smoothstep(g_far.x,g_far.y,away),1.0-g_far.w); mediump float cover=0.0;
+    if(g_leaf.a>0.0&&trees>0.004) {
+        mediump vec3 tone=g_misc.w>1.5?clamp(raw/vec3(0.0325,0.0482,0.0222),0.35,2.5):vec3(1.0),leaf=max(g_leaf.rgb,vec3(0.004));
+        tone=mix(mix(tone,vec3(0.24,0.135,0.028)/leaf,year.w*0.85),vec3(0.088,0.075,0.062)/leaf,year.z);
+        raw*=1.0-0.6*smoothstep(g_far.z*0.55,g_far.z*1.15,away)*drawn*smoothstep(0.0,0.8,trees);
+        cover=(1.0-exp(-1.5*trees/clamp(dot(up,v),0.22,1.0)))*(1.0-drawn);
+        raw=mix(raw,g_leaf.rgb*tone*(1.0-0.7*patches),cover); n=mix(n,normalize(up+n*0.6),cover);
+    }
+    mediump vec3 base=raw;
+    bool photo=g_misc.w>0.5&&g_misc.w<1.5&&px>=20.0,frost=g_season.x>1.5&&px>300.0;
+    if(photo||frost) {
+        vec3 d=normalize(v_up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz)); float c=length(d.xz); vec2 at=vec2(c<1e-6?0.5:atan(-d.z,d.x)*0.15915494+0.5,0.5-atan(d.y,c)*0.31830989);
+        if(frost)year.x=1.0-textureLod(tex12,at,0.0).x;
+        if(photo) {
+            mediump vec3 p=textureLod(tex11,at,log2(max(sqrt(x*y)*g_offset.w/(g_centre.w*6.2831853)*float(textureSize(tex11,0).x),1e-3))).rgb;
+            float pattern=clamp(dot(raw,w)/mean,0.6,1.6);
+            base=mix(raw,p*p*mix(1.0,pattern,smoothstep(6000.0,1500.0,px)),smoothstep(0.08,0.16,max(p.r,max(p.g,p.b)))*smoothstep(20.0,200.0,px));
+        }
+    }
+    if(g_season.x>0.5) {
+        // yearOn() and snowOn() of `land`.
+        mediump float light=dot(base,w),green=smoothstep(0.06,0.32,(2.0*base.g-base.r-base.b)/max(base.r+base.g+base.b,1e-3)),wood=clamp(trees*1.3,0.0,1.0);
+        base=mix(base,vec3(1.62,1.24,0.72)*light,green*(1.0-wood)*max(year.y,0.0)*0.85);
+        base=mix(base,mix(vec3(2.0,1.15,0.24),vec3(1.30,1.10,0.90),year.z)*light,green*wood*max(year.w,year.z)*0.8);
+        base=mix(base,vec3(0.70,1.12,0.40)*light,(1.0-green)*max(-year.y,0.0)*grass*0.7);
+        mediump float share=year.x,steep=1.0-dot(n,up),line=0.5-patches*0.62*min((1.0-share)*6.0,1.0)+smoothstep(0.02,0.30,steep)*0.35;
+        mediump float white=smoothstep(line-0.272,line+0.272,share*1.544-0.272)*(1.0-smoothstep(0.30,0.52,steep))*step(0.004,share);
+#ifdef WET
+        white*=max(smoothstep(0.504,0.499,form.w)*smoothstep(0.1,-0.4,v_sea),step(0.5,lake)*freezes);
+#endif
+        mediump float crowns=trees*max((1.0-drawn)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,px));
+        base=mix(base,g_season.x>1.5?vec3(0.60,0.565,0.53):vec3(0.80,0.83,0.87),white*(1.0-0.62*clamp(crowns*1.2,0.0,1.0)));
+        n=mix(n,up,0.35*white);
+    }
+    n=normalize(n);
+    float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),shade=px<200.0?sunShadeOff(v_pos,up,0.1):1.0,open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
+    vec3 c=base*(v_sun*mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,high)*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,high)*open);
+#ifdef WET
+    float sea=g_misc.y>0.5?smoothstep(0.5,0.53,form.w+0.012)*step(lake,0.5):0.0,pond=smoothstep(0.46,0.54,lake)*(1.0-(g_season.x<1.5?smoothstep(0.45,0.60,year.x)*freezes:0.0));
+    if(max(sea,pond)>0.0) {
+        float slant=1.0-max(dot(up,v),0.02),f=slant*slant*slant*slant*slant; bool still=pond>sea;
+        vec3 deep=still?vec3(0.006,0.024,0.034):mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-max(v_sea,0.0)*0.035));
+        vec3 water=deep*(v_sun*max(high,0.0)+v_sky)+v_sky*(still?0.02+0.61*f:0.016+0.48*f)+glint(up,v,0.35)*shade;
+        c=mix(c,water,max(sea,pond));
+    }
+#endif
+    c=c*v_left+v_haze;
+    if(any(equal(floatBitsToUint(c)&uvec3(0x7f800000u),uvec3(0x7f800000u))))c=look.rgb*look.rgb*(v_sun*max(high,0.0)+v_sky)*v_left+v_haze;      // as in `land`
+    o_color=vec4(rtsEncodeScene(c),1.0);
+})";
     static constexpr const char* water=R"(
 void main() {
     if(v_sea<-0.5)discard;
@@ -547,7 +621,7 @@ void main() {
             asks=0;
             if (building>=0) {
                 const int k=building; auto& n=kin[std::size_t(k)];
-                const auto v=vertex(), f=head()+words(k)+(lean ? lit_ ? "#define ICE_LEAN 1\n" : "#define ICE_LEAN 1\n#define LAMPLESS 1\n" : "")+(k&kFrost ? kIceGlsl : "")+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? aged_ ? mariaGlsl() : "#define YOUNG 1\n" : std::string())+land;
+                const auto v=vertex(), f=lean && !lit_ && !(k&(kNear|kVoid)) ? head()+words(k)+Forest::groundGlsl(4)+landFar : head()+words(k)+(lean ? lit_ ? "#define ICE_LEAN 1\n" : "#define ICE_LEAN 1\n#define LAMPLESS 1\n" : "")+(k&kFrost ? kIceGlsl : "")+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? aged_ ? mariaGlsl() : "#define YOUNG 1\n" : std::string())+land;
                 gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=13; d.label=k&kNear ? "World ground, close" : "World ground"; n.shader=dev.createShader(d);
                 auto p=landDesc; p.shader=n.shader; n.pipe=dev.createPipeline(p); n.state=n.shader.valid() && n.pipe.valid() ? 1 : 3;
             }
