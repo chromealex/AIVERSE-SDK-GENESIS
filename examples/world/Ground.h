@@ -249,7 +249,7 @@ private:
     gfx::PipelineDesc landDesc;
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe, darkPipe;
     gfx::BufferHandle ib, rough; gfx::TextureHandle blank, mud; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
-    double now=0;
+    double now=0, pixel_=2*.3203/1440;      // the angle of a pixel choose() heard last
     double swept=0; std::vector<std::pair<double,Key>> idle_;      // trim(): when it last went through the tiles; those out of the picture
     /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
     /// height in the picture shrinks with eye / distance, and with it by the root of that both its sides may grow; mountains stand
@@ -529,7 +529,7 @@ void main() {
     /// `within`: nothing is seen farther than this, as under water.
     void choose(const Frame& f, double pixel, const float3 (&planes)[4], bool sea, View& out, double within=1e30) {
         pixel=std::max(pixel,2*std::tan(.31)/1440);          // finer screens get the same ground
-        over=std::max(std::fabs(f.altitude),1.5);
+        over=std::max(std::fabs(f.altitude),1.5); pixel_=pixel;
         out.tiles.clear();
         const double R=f.radius, eye=planet::length(f.eye);
         const auto side=[&](Vec c, double reach) {
@@ -718,6 +718,19 @@ void main() {
         return out;
     }
     void asked(const Key& k) { nodes[k].asked=now; }
+    /// The eye is on its way to a place and will see it from `distance`: the ground there is asked for already, level by level, behind all that is in the
+    /// picture now. Only the tiles the place lies in and their sisters; what lies around is chosen once it is seen.
+    void foresee(int body, Vec dir, double R, double distance) {
+        double u, v; const int face=planet::faceOf(dir,u,v); u=(u+1)/2; v=(v+1)/2; const double was=std::exchange(over,std::max(distance*.5,1.5));
+        for (int level=1;level<=kFinest && planet::Tile{0,level-1,0,0}.side(R)/kGrid>.002 && distance<split(level-1,R,pixel_);++level) {
+            const double q=std::ldexp(1.0,level-1); const int x=int(std::clamp(std::floor(u*q),0.0,q-1)), y=int(std::clamp(std::floor(v*q),0.0,q-1));
+            for (int c=0;c<4;++c) {
+                const Key k{body,face,level,2*x+(c&1),2*y+(c>>1)}; auto& n=nodes[k]; n.seen=now;
+                if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e-3/level,true});
+            }
+        }
+        over=was;
+    }
     enum class Way { Here, Wanted, Gone };
     /// What has become of a tile that was asked for; Gone: nobody has looked for it for `patience` seconds, and it may be asked for again.
     Way still(const Key& k, double patience) {

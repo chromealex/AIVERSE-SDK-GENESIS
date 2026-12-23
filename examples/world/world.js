@@ -356,7 +356,7 @@ async function mount(canvas, o) {
     const all = new Map(), queue = [], most = o.lean ? 6e6 : 24e6; let server = 0, going = 0, kept = 0;
     const load = async (url, t) => { const end = setTimeout(() => t.stop.abort(), 15000); try { const r = await fetch(url, { signal: t.stop.signal, cache: 'force-cache' }); if (!r.ok) throw new Error(url + ': ' + r.status); return [await r.arrayBuffer(), r.headers.get('x-amz-meta-x-imagery-sources') || '']; } finally { clearTimeout(end); } };
     const tell = (t, w, id) => { if (!w.dead) w.postMessage(t.got ? { came: id, bytes: t.got[0], by: t.got[1] } : { came: id, why: t.why }); };
-    const next = () => { while (going < 6 && queue.length) run(queue.shift()); };
+    const next = () => { while (going < 6 && queue.length) { let b = 0; for (let i = 1; i < queue.length; i++) if (queue[i].zoom < queue[b].zoom) b = i; run(queue.splice(b, 1)[0]); } };      // the coarse before the fine: a tile is drawn only once those above it stand
     const run = async t => {
       going++; const first = server; t.runs = true;
       try { try { t.got = await load(SERVERS[first] + t.name, t); } catch (e) { if (!t.asks.size) throw e; t.stop = new AbortController();
@@ -370,7 +370,7 @@ async function mount(canvas, o) {
     return {
       ask(w, id, name) {
         let t = all.get(name); if (t && t.got) { all.delete(name); all.set(name, t); return tell(t, w, id); }      // the last asked for goes last
-        if (!t) { t = { name, asks: new Set(), stop: new AbortController() }; all.set(name, t); queue.push(t); } t.asks.add({ w, id }); next();
+        if (!t) { t = { name, zoom: +name.split('/')[1], asks: new Set(), stop: new AbortController() }; all.set(name, t); queue.push(t); } t.asks.add({ w, id }); next();
       },
       leave(w, id) { for (const [n, t] of all) for (const a of t.asks) if (a.w === w && (!id || a.id === id)) { t.asks.delete(a); if (!t.asks.size) { all.delete(n); if (t.runs) t.stop.abort(); else queue.splice(queue.indexOf(t), 1); } if (id) return; } },
     };
