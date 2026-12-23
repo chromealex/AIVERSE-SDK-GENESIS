@@ -1845,7 +1845,7 @@ public:
             if (forest && x.wood && int(i)!=aged && f.altitude<150000 && f.altitude>-20) { need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
             if (!b.stands) items.push_back({int(i),d});
             v.photo=x.photo; v.ago=era.on && b.id=="moon" ? float(std::max(era.ago,0.0)) : 0.f; v.layered=x.sea && sea && seaOf==int(i);
-            if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); if (int(i)==near) stones->under(submerged && undersea && seaOf==near ? std::max(f.altitude-bedAt(near,planet::normalize(f.eye)),.05) : -1); }
+            if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); if (int(i)==near) stones->under(submerged && undersea && seaOf==near ? std::max(f.altitude-bedAt(near,planet::normalize(f.eye)),.05) : -1,!undersea || undersea->black()); }
             if (px>30 && x.globe && int(i)!=aged) {
                 // Under water nothing is seen far; by the lamp still less, and its bed does with few tiles: each is drawn three times, and what is smaller than their step comes from Mud.h and the stones.
                 const bool under=submerged && int(i)==near, lamp=under && undersea && undersea->lit();
@@ -2398,16 +2398,18 @@ EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int 
 /// The other galaxies (Galaxies.h): are they wanted; here they are, or no bytes to give them back.
 EMSCRIPTEN_KEEPALIVE int world_abroad() { return app->abroadBound(); }
 EMSCRIPTEN_KEEPALIVE void world_galaxies(const std::uint8_t* p, int size, int w, int h, const std::uint8_t* rgba) { app->others(p,size,w,h,rgba); }
-/// The history of the Universe (Cosmos.h, cosmos.js): on or off; what: 0 web.bin unpacked, 1 the relic light, 2 our Galaxy from above, 3 galaxies.bin.
+/// The history of the Universe (Cosmos.h, cosmos.js): on or off; what: 0 web.bin unpacked, 1 the relic light, 2 our Galaxy from above, 3 the maps of the planets, 4 the Earth of today, 5 its heights in the past; 6 galaxies.bin.
 EMSCRIPTEN_KEEPALIVE int world_cosmos(int on) { return app->history(on!=0); }
 EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int size, int w, int h) {
     auto& c=app->cosmos; auto& d=*app->device(); if (!c.on()) return 0; app->dirty=true; if (what==0) return c.web(d,p,std::size_t(size));
-    if (what==3) { const auto rows=genesis::world::Galaxies::places(p,std::size_t(size)); c.around(d,rows.data(),int(rows.size()/4)); return !rows.empty(); }
-    c.picture(d,what==1 ? genesis::world::Cosmos::Relic : genesis::world::Cosmos::Disc,w,h,p); return 1;
+    if (what==6) { const auto rows=genesis::world::Galaxies::places(p,std::size_t(size)); c.around(d,rows.data(),int(rows.size()/4)); return !rows.empty(); }
+    if (what==5) c.past(d,w,h,p); else if (what>0 && what<=genesis::world::Cosmos::kPictures) c.picture(d,genesis::world::Cosmos::Picture(what-1),w,h,p); else return 0;
+    return 1;
 }
-/// The moment: gyr, a, kelvin, growth, fog, relic, web, galaxy, cloud, measured, early, far, farGalaxy, spin.
-EMSCRIPTEN_KEEPALIVE void world_cosmos_set(const double* p) {
-    auto& c=app->cosmos; auto& n=c.now; double* to[]{&n.gyr,&n.a,&n.kelvin,&n.growth,&n.fog,&n.relic,&n.web,&n.galaxy,&n.cloud,&n.measured,&n.early,&c.far,&c.farGalaxy,&c.spin}; for (auto* t:to) *t=*p++; app->dirty=true;
+/// The moment: gyr, a, kelvin, growth, fog, relic, web, galaxy, cloud, measured, early, far, farGalaxy, spin, bang, slide, near, stars, sky, lead, solar;
+/// with `solar` Cosmos::kSystem numbers of the Solar System follow.
+EMSCRIPTEN_KEEPALIVE void world_cosmos_set(const double* p, int solar) {
+    auto& c=app->cosmos; auto& n=c.now; double* to[]{&n.gyr,&n.a,&n.kelvin,&n.growth,&n.fog,&n.relic,&n.web,&n.galaxy,&n.cloud,&n.measured,&n.early,&c.far,&c.farGalaxy,&c.spin,&n.bang,&n.slide,&n.near,&n.stars,&n.sky,&n.lead,&n.solar}; for (auto* t:to) *t=*p++; if (solar) std::copy_n(p,genesis::world::Cosmos::kSystem,c.system); app->dirty=true;
 }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_hand(double dx, double dy, double zoom) { if (zoom<=0) app->cosmos.settle(); else { if (dx!=0 || dy!=0) app->cosmos.turn(dx,dy); if (zoom!=1) app->cosmos.zoom(zoom); } app->dirty=true; }
 /// What fits into the height of the picture (kpc in the galaxy, Mpc of today in the web), the box of the web in Mpc; the Sun: x, y in shares, strength.
