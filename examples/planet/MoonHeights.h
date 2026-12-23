@@ -104,14 +104,20 @@ private:
     int own() const { return int(starts.size())-1; }
     bool open(const Json& j, const std::string& in) {
         size=int(j.number(in+"size")); unit=j.number(in+"unitM"); fineUnit=j.number(in+"places.unitM"); fine=j.number(in+"places.perDegree"); firstPlace=int(j.number(in+"places.first"));
-        radius=j.number(in+"radiusM",1737400); near=j.number(in+"places.nearM",500);
+        radius=j.number(in+"radiusM",1737400); near=j.number(in+"nearM",500);
         levels.clear(); places.clear(); starts.clear(); all.clear();
         for (int k=0;j.has(in+"levels."+std::to_string(k)+".width");++k) {
             const auto p=in+"levels."+std::to_string(k)+".";
             levels.push_back({int(j.number(p+"width")),int(j.number(p+"height")),int(j.number(p+"columns")),int(j.number(p+"rows")),int(j.number(p+"first"))});
         }
-        for (int k=0;j.has(in+"places.corners."+std::to_string(2*k+1));++k) places.push_back({j.number(in+"places.corners."+std::to_string(2*k)),j.number(in+"places.corners."+std::to_string(2*k+1)),j.number(in+"places.per."+std::to_string(k),fine)});
+        for (int k=0;j.has(in+"places.corners."+std::to_string(2*k+1));++k) places.push_back({j.number(in+"places.corners."+std::to_string(2*k)),j.number(in+"places.corners."+std::to_string(2*k+1)),fine});
         for (int k=0;j.has(in+"at."+std::to_string(k));++k) starts.push_back(std::uint32_t(j.number(in+"at."+std::to_string(k))));
+        // Places of another fineness have a list of their own: a viewer older than they are goes by the rest.
+        if (j.has(in+"closer.at.0") && !starts.empty()) {
+            const double per=j.number(in+"closer.perDegree");
+            for (int k=0;j.has(in+"closer.corners."+std::to_string(2*k+1));++k) places.push_back({j.number(in+"closer.corners."+std::to_string(2*k)),j.number(in+"closer.corners."+std::to_string(2*k+1)),per});
+            for (int k=1;j.has(in+"closer.at."+std::to_string(k));++k) starts.push_back(std::uint32_t(j.number(in+"closer.at."+std::to_string(k))));
+        }
         ready=size==256 && unit>0 && fineUnit>0 && fine>0 && !levels.empty() && firstPlace>0 && radius>0 && near>0 && starts.size()==std::size_t(firstPlace)+places.size()+1;
         for (const auto& p:places) ready=ready && p.fine>0;
         for (const auto& l:levels) ready=ready && l.width>=size && l.height*2==l.width && l.columns*size>=l.width && l.rows*size>=l.height && l.first>=0 && l.first+l.columns*l.rows<=firstPlace;
