@@ -1497,6 +1497,7 @@ public:
         }
         shade.look(front.frame,cz*-1.f,shadows && !searched);
         const bool lit_=searched && shade.lamp(front.frame,std::min(torch.reach*6.,altitude*4+4000));
+        for (auto& v:views) v.frame.mapCount=0; if (shadows) shade.tell(views[std::size_t(near)].frame);
         shade.rest(seconds); belt.rest(*dev,seconds);
         // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
         if (forest) forest->shadowReach(lit_ ? shade.within() : shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
@@ -1662,6 +1663,7 @@ public:
         dirty=true;
     }
     void fine(double k) { ground.fine=std::clamp(k,.2,2.0); dirty=true; }
+    void coarse(double pixels) { ground.coarse=pixels; dirty=true; }
     void ask() {
         auto& w=ground.wishes;
         std::sort(w.begin(),w.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; });
@@ -1712,6 +1714,7 @@ EMSCRIPTEN_KEEPALIVE int world_age_sheets(const float* v, int corners) { app->di
 EMSCRIPTEN_KEEPALIVE void world_age_turns(const float* q, int n, float fine) { app->dirty=true; if (app->epoch) app->epoch->turns(q,n,fine); }
 /// Points of the ground a pixel gets, 0.9 by itself; for measurements.
 EMSCRIPTEN_KEEPALIVE void world_fine(double k) { app->fine(k); }
+EMSCRIPTEN_KEEPALIVE void world_coarse(double pixels) { app->coarse(pixels); }      // for measurements
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
 EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->ready=true; }
 /// Bodies change in place or leave, see World::reshape(); the page passes a list.
