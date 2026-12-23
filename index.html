@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.GENESIS_V='?v=52bdc020c2'</script>
+<head><script>window.GENESIS_V='?v=82c7d31598'</script>
 <script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
 if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
 <meta charset="utf-8">
@@ -293,7 +293,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .reading .film:not([hidden]){display:flex;gap:8px;position:absolute;z-index:3;left:var(--from);right:var(--edge);bottom:26px;height:var(--strip);width:fit-content;max-width:calc(100% - var(--from) - var(--edge));padding:8px;overflow:auto hidden;scrollbar-width:none;--glass-r:24px}
 .film::-webkit-scrollbar,.dock::-webkit-scrollbar,.reading .article::-webkit-scrollbar{display:none}
 .film button{position:relative;flex:none;width:136px;height:100%;border-radius:16px;overflow:hidden;background:#05070d;transition:box-shadow .3s}
-.film :is(canvas,img,svg){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.2,.8,.2,1)}.film img{object-fit:contain;padding:5px 5px 17px}.film svg{padding:4px 0 22px}.film button:hover :is(canvas,img,svg){transform:scale(1.07)}
+.film :is(canvas,img,svg){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.2,.8,.2,1)}.film img{object-fit:contain;padding:5px 5px 17px}.film img.seen{object-fit:cover;padding:0}.film svg{padding:4px 0 22px}.film button:hover :is(canvas,img,svg){transform:scale(1.07)}
 .film .young{filter:sepia(1) saturate(7) hue-rotate(-28deg) brightness(.95)}
 .film span{position:absolute;inset:auto 0 0;padding:20px 10px 7px;font-size:13px;line-height:1.15;font-weight:500;text-align:left;color:#fff;background:linear-gradient(transparent,#000c 55%);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
 .film [aria-current]{box-shadow:0 0 0 2.5px #fff}
@@ -544,7 +544,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore.slim .spots,.explore.slim.near .spots{position:absolute;left:0;right:0;bottom:var(--panel);padding:0;text-align:center}
 .explore.slim .spots div{flex-wrap:nowrap;justify-content:safe center;gap:6px;padding:0 12px;overflow:auto hidden;scrollbar-width:none;pointer-events:auto}
 .explore.slim .spots div>button{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:99px;background:#0a0f1fb8;font-size:13px;white-space:nowrap}.explore.slim .spots div>button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f;text-shadow:none}
-.explore.slim .spots p{margin:0 12px 6px;padding:8px 12px;font-size:13px;line-height:1.35;max-width:none}.explore.slim .spots .clock{display:none}
+.explore.slim .spots p{margin:0 12px 6px;padding:8px 12px;font-size:13px;line-height:1.35;max-width:none}.explore.slim .spots .clock{display:none}.explore.slim:not(.pilot):has(#home:not([hidden])) .spots p{margin:0 86px 50px 12px}
 /* Plates under the logo and the round buttons at the right */
 .explore.slim .tool{position:absolute;z-index:4;right:var(--r);top:calc(var(--row) + 4px);width:40px;height:40px;--glass-r:50%;display:grid;place-items:center;padding:0;border:0;cursor:pointer}
 .tool svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
@@ -669,7 +669,7 @@ still.fetchPriority = 'high'; still.dataset.square = 1; still.src = src; still.h
 Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', left: x - r * 5 / 4 + 'px', top: y - r * 5 / 4 + 'px' });
 })();
 </script>
-<script src="atlas/i18n.js?v=52bdc020c2"></script>
+<script src="atlas/i18n.js?v=82c7d31598"></script>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><span style="position:relative;display:block;line-height:0"><img src="genesis.svg" alt="GENESIS" width="126" height="48"><span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>
     <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
@@ -699,23 +699,23 @@ Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', 
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
-<script src="site.js?v=52bdc020c2"></script>
-<script src="atlas/star.js?v=52bdc020c2"></script>
-<script src="atlas/glass.js?v=52bdc020c2"></script><script src="atlas/slide.js?v=52bdc020c2"></script>
-<script src="atlas/daytime.js?v=52bdc020c2"></script>
-<script src="atlas/lamp.js?v=52bdc020c2"></script>
-<script src="atlas/touch.js?v=52bdc020c2"></script>
-<script src="atlas/detail.js?v=52bdc020c2"></script>
-<script src="atlas/manometer.js?v=52bdc020c2"></script>
-<script src="atlas/thermometer.js?v=52bdc020c2"></script>
-<script src="article.js?v=52bdc020c2"></script>
-<script src="satellites.js?v=52bdc020c2"></script>
-<script src="arc.js?v=52bdc020c2"></script>
-<script src="holes.js?v=52bdc020c2"></script>
-<script src="neutrons.js?v=52bdc020c2"></script>
+<script src="site.js?v=82c7d31598"></script>
+<script src="atlas/star.js?v=82c7d31598"></script>
+<script src="atlas/glass.js?v=82c7d31598"></script><script src="atlas/slide.js?v=82c7d31598"></script>
+<script src="atlas/daytime.js?v=82c7d31598"></script>
+<script src="atlas/lamp.js?v=82c7d31598"></script>
+<script src="atlas/touch.js?v=82c7d31598"></script>
+<script src="atlas/detail.js?v=82c7d31598"></script>
+<script src="atlas/manometer.js?v=82c7d31598"></script>
+<script src="atlas/thermometer.js?v=82c7d31598"></script>
+<script src="article.js?v=82c7d31598"></script>
+<script src="satellites.js?v=82c7d31598"></script>
+<script src="arc.js?v=82c7d31598"></script>
+<script src="holes.js?v=82c7d31598"></script>
+<script src="neutrons.js?v=82c7d31598"></script>
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
-<script src="sound.js?v=52bdc020c2"></script>
-<script src="wildlife.js?v=52bdc020c2"></script>
-<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 11:01 · 74a598f · 042c7e3</small>
+<script src="sound.js?v=82c7d31598"></script>
+<script src="wildlife.js?v=82c7d31598"></script>
+<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 11:13 · 16b20e3 · 042c7e3</small>
 </body>
 </html>
