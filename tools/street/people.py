@@ -1,12 +1,17 @@
 """People of the streets for examples/world/People.h: bodies of the open MakeHuman base mesh (its assets are CC0 1.0), clothes and hair made here.
 
     python3 tools/street/people.py MAKEHUMAN_DATA PARTS [--only 3] [--preview DIR]
+    python3 tools/street/people.py MAKEHUMAN_DATA PARTS --joints            only the joints, into PARTS/skeletonN.txt
+    gait PARTS/skeletonN.txt PARTS/walkN.txt walk.bvh...                    for every person, see gait.cpp and GAITS
     python3 tools/street/people.py --assemble PARTS OUT.bin
 
 A garment is a surface around the body: metres to the skin, less at a cuff and more where cloth hangs, folds where a joint bends, cut at its
 hems. It is found by marching cubes, thinned by Blender and takes its bones from the skin under it. Nothing of light is baked.
-The file (deflated): 'GPP1', people, bones, rows; for a person its height, the length of two steps, sex, then four details of (corners, indices);
-then rows x bones x 3 x 4 floats of poses for every person: 32 of a walk, then POSES; then corners and indices.
+How they walk is captured from people (CMU Graphics Lab Motion Capture Database) and taken to these bodies by the engine's MotionWeave.
+The file (deflated): 'GPP2', people, bones, rows; for a person its height, sex, metres and seconds of two steps of its first and its second walk,
+four details of (corners, indices), then its joints (bones x 3 floats); then the poses of every person, a row of them: the pelvis in 1/8 mm and a
+turn of every bone against its parent (x y z of a quaternion with w over 0, 1/32767), all int16. Rows: 32 of each walk, then 16 of every one of
+POSES, 8 seconds of standing. Then corners and indices.
 A corner is 20 bytes: x y z in mm; the slot of its colour; bone; the normal as an octahedron; colour (square root) and roughness; second bone, its share (0..255), 0, 0.
 """
 import argparse
@@ -18,7 +23,6 @@ import zlib
 from pathlib import Path
 
 import numpy as np
-from scipy.interpolate import CubicSpline
 from scipy.ndimage import gaussian_filter, label
 from scipy.spatial import cKDTree
 
@@ -29,7 +33,7 @@ BONES = ['pelvis', 'spine', 'chest', 'neck', 'head', 'clavicle.L', 'clavicle.R',
 PARENT = [-1, 0, 1, 2, 3, 2, 2, 5, 6, 7, 8, 9, 10, 0, 0, 13, 14, 15, 16, 17, 18]
 AT = ['root', 'spine04', 'spine02', 'neck01', 'head', 'clavicle', 'clavicle', 'upperarm01', 'upperarm01', 'lowerarm01', 'lowerarm01', 'wrist', 'wrist', 'upperleg01', 'upperleg01', 'lowerleg01', 'lowerleg01', 'foot', 'foot', 'toe2-1', 'toe2-1']
 KIND = np.dtype([('at', '<i2', 3), ('slot', 'u1'), ('bone', 'u1'), ('n', '<i2', 2), ('color', 'u1', 4), ('more', 'u1', 4)])
-WALK = 32
+WALK, IDLE = 32, 16
 POSES = ('stand', 'wait', 'phone', 'sit')
 
 # sex, race, share of old age, weight (-1..1), muscle, height (-1..1), clothes
@@ -47,6 +51,10 @@ PEOPLE = [
     dict(sex='male', race='asian', old=.5, weight=.3, tall=-.2, top='shirt', bottom='trousers', hair='short', cap=True),
     dict(sex='male', race='african', old=.4, weight=.4, tall=.1, top='jacket', bottom='trousers', hair='crop'),
 ]
+
+SINK = 14                    # degrees the shoulders come down with the arms
+# Two walks for everybody, trials of the CMU database: easy ones at 1.1 to 1.4 m/s, slower for the old and the heavy.
+GAITS = [('35_03', '16_58'), ('32_02', '16_15'), ('12_01', '16_16'), ('16_16', '32_02'), ('02_01', '16_47'), ('136_21', '35_03'), ('16_15', '136_21'), ('35_05', '32_02'), ('38_01', '35_03'), ('16_47', '35_05'), ('12_01', '16_15'), ('02_01', '35_05')]
 
 
 class Base:
@@ -144,6 +152,9 @@ class Base:
         b = self.bones.get(bone) or self.bones[bone + side]
         return v[self.joints[b['head']]].mean(0)
 
+    def skeleton(self, v):
+        return np.array([self.joint(v, AT[k], ('.L', '.R')[(k + 1) % 2]) for k in range(len(BONES))])
+
 
 def tris(faces):
     f = np.array(faces)
@@ -214,7 +225,7 @@ COUNT = {'top': (2600, 800, 240, 80), 'bottom': (1900, 600, 170, 60), 'shoes': (
 
 def person(base, q):
     v = base.shape(q)
-    J = np.array([base.joint(v, AT[k], ('.L', '.R')[(k + 1) % 2]) for k in range(len(BONES))])
+    J = base.skeleton(v)
     f = tris(base.faces['body'])
     w = base.w / np.maximum(base.w.sum(1, keepdims=True), 1e-9)
     tall = v[np.unique(f)][:, 2].max()
@@ -452,22 +463,10 @@ def person(base, q):
             c['more'][..., 1] = np.round(share * 255).reshape(-1, 3)
             all_.append(c)
         out.append(np.concatenate(all_))
-    poses, stride = moves(J, v, f, w, female)
-    return dict(tall=float(tall), stride=stride, sex=int(female), details=out, poses=poses)
+    return dict(tall=float(tall), sex=int(female), details=out)
 
 
 # ---- how they move: the angles of hip, knee and ankle over a step as gait laboratories print them, drawn by hand from the usual curves
-
-PHASE = np.arange(10) / 10
-
-
-def curve(values):
-    return CubicSpline(np.r_[PHASE, 1.], np.r_[values, values[0]], bc_type='periodic')
-
-
-HIP, KNEE, ANKLE = curve([28, 26, 18, 8, -2, -10, -5, 11, 24, 30]), curve([4, 15, 17, 9, 5, 9, 33, 58, 47, 13]), curve([0, -5, 4, 8, 11, 6, -16, -8, 0, 1])
-TOE = curve([0, 0, 0, 0, 5, 20, 22, 4, 0, 0])
-
 
 def turn(axis, degrees):
     a = math.radians(degrees)
@@ -490,7 +489,128 @@ def bent(J, local):
     return np.array([np.c_[R[k], T[k] - R[k] @ J[k]] for k in range(len(J))])
 
 
-def moves(J, v, f, w, female):
+def turned(q):
+    x, y, z, w = np.asarray(q, float) / np.linalg.norm(q)
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def quaternion(R):
+    from scipy.spatial.transform import Rotation
+    q = Rotation.from_matrix(R).as_quat()
+    return q if q[3] >= 0 else -q
+
+
+def skinned(M, v):
+    """Corners of a detail in a pose."""
+    p, k = np.c_[v['at'] / 1000., np.ones(len(v))], v['more'][:, 1:2, None] / 255.
+    return np.einsum('ijk,ik->ij', M[v['bone']] * (1 - k) + M[v['more'][:, 0]] * k, p)
+
+
+def captured(path, names):
+    """Walks as gait.cpp writes them: metres and seconds of two steps, turns (32, bones, 4), places of the pelvis (32, 3)."""
+    all_, lines = {}, open(path).read().split('\n')
+    for i, l in enumerate(lines):
+        if l.startswith('clip '):
+            _, name, n, seconds, stride = l.split()
+            a = np.array([[float(k) for k in x.split()] for x in lines[i + 1:i + 1 + int(n)]])
+            all_[name] = float(stride), float(seconds), a[:, :-3].reshape(len(a), len(BONES), 4), a[:, -3:]
+    return [all_[n] for n in names]
+
+
+def joint_at(J, M, k):
+    return M[k] @ np.r_[J[k], 1]
+
+
+def stepped(J, R, at, s, goal):
+    """Bends hip and knee so that an ankle comes to `goal`; the foot keeps its turn."""
+    M = bent(J, dict(enumerate(R)))
+    M[:, :, 3] += at - J[0]
+    hip, knee, ankle = (joint_at(J, M, k + s) for k in (13, 15, 17))
+    a, b = np.linalg.norm(knee - hip), np.linalg.norm(ankle - knee)
+    way = goal - hip
+    c = min(np.linalg.norm(way), (a + b) * .9995)
+    way /= np.linalg.norm(way)
+    ahead = knee - hip - way * ((knee - hip) @ way)
+    ahead = ahead / np.linalg.norm(ahead) if np.linalg.norm(ahead) > 1e-4 else M[13 + s][:, 0]
+    x = (a * a + c * c - b * b) / (2 * c)
+    bend = hip + way * x + ahead * math.sqrt(max(a * a - x * x, 0))
+
+    def between(u, w):
+        u, w = u / np.linalg.norm(u), w / np.linalg.norm(w)
+        n = np.cross(u, w)
+        q = np.r_[n, 1 + u @ w]
+        return turned(q)
+    thigh = between(knee - hip, bend - hip) @ M[13 + s][:, :3]
+    shin = between(ankle - knee, hip + way * c - bend) @ M[15 + s][:, :3]
+    R[13 + s], R[15 + s], R[17 + s] = M[0][:, :3].T @ thigh, thigh.T @ shin, shin.T @ M[17 + s][:, :3]
+
+
+def lowered(R):
+    """The shoulders sink as the arms come down from the pose the body was made in; the arms keep their turns."""
+    for s, e in ((0, 1), (1, -1)):
+        d = turn((1, 0, 0), -e * SINK)
+        R[5 + s], R[7 + s] = d @ R[5 + s], (d @ R[5 + s]).T @ R[5 + s] @ R[7 + s]
+    return R
+
+
+def moves(J, detail, female, walks):
+    """Rows of poses: places of the pelvis and turns of the bones."""
+    J = np.array(J)
+    v = detail[(detail['slot'] == SHOE) & np.isin(detail['bone'], (17, 18, 19, 20))]
+    v = v[np.unique(v['at'], axis=0, return_index=True)[1]]
+    side = np.isin(v['bone'], (17, 19)).astype(int) ^ 1
+    toe = np.isin(v['bone'], (19, 20)) | (np.isin(v['more'][:, 0], (19, 20)) & (v['more'][:, 1] > 100))
+
+    def pose(R, root):
+        M = bent(J, dict(enumerate(R)))
+        M[:, :, 3] += root - J[0]
+        return M
+    rows = []
+    for stride, seconds, q, at in walks:
+        R = [[turned(b) for b in r] for r in q]
+        def sole(k, s, part=slice(None)):
+            i = side == s
+            i = i & part if isinstance(part, np.ndarray) else i
+            return skinned(pose(R[k], at[k]), v[i])[:, 2].min()
+        # a constant height: the sole of the foot that carries is on the ground
+        heel = np.array([min(sole(k, s, ~toe) for s in (0, 1)) for k in range(WALK)])
+        at = at - [0, 0, np.median(heel)]
+        lift = np.maximum(-(heel - np.median(heel)), 0)
+        at[:, 2] += sum(np.roll(lift, k) * c for k, c in ((-1, .25), (0, .5), (1, .25)))
+        ankles = np.array([[joint_at(J, pose(R[k], at[k]), 17 + s) for s in (0, 1)] for k in range(WALK)])
+        # the knee of the leg that carries is nearly straight: the pelvis rises over it
+        rise = np.zeros(WALK)
+        for k in range(WALK):
+            M, room = pose(R[k], at[k]), []
+            for s in (0, 1):
+                hip, knee = joint_at(J, M, 13 + s), joint_at(J, M, 15 + s)
+                a, b, d = np.linalg.norm(knee - hip), np.linalg.norm(ankles[k, s] - knee), hip - ankles[k, s]
+                if sole(k, s) < .012:
+                    most = a * a + b * b + 2 * a * b * math.cos(math.radians(9))
+                    room.append(math.sqrt(max(most - d[0] ** 2 - d[1] ** 2, 0)) - d[2])
+            rise[k] = np.clip(min(room, default=.03), 0, .03)
+        rise = np.min([np.roll(rise, k) for k in (-1, 0, 1)], 0)
+        rise = sum(np.roll(rise, k) * c for k, c in ((-2, .1), (-1, .2), (0, .4), (1, .2), (2, .1)))
+        at[:, 2] += rise
+        for k in range(WALK):
+            for s in (0, 1):
+                stepped(J, R[k], at[k], s, ankles[k, s])
+        for s in (0, 1):
+            ankle = ankles[:, s]
+            speed = (np.roll(ankle[:, 0], -1) - np.roll(ankle[:, 0], 1) + 2 * stride / WALK) / (2 * seconds / WALK)
+            swing = ramp(speed, .7, 2.2)
+            low = np.array([sole(k, s) for k in range(WALK)])
+            need = np.maximum(.022 * swing - low, 0) * (swing > 0)
+            need = np.maximum(need, sum(np.roll(need, k) * c for k, c in ((-1, .25), (0, .5), (1, .25))))
+            for k in range(WALK):
+                if need[k] > 1e-4:
+                    stepped(J, R[k], at[k], s, ankle[k] + [0, 0, need[k]])
+                for _ in range(24):         # toes bend where the shoe would go into the ground
+                    if sole(k, s, toe) > -.003:
+                        break
+                    R[k][19 + s] = R[k][19 + s] @ turn((0, 1, 0), -2)
+        for k in range(WALK):
+            rows.append((at[k], lowered(R[k])))
     flex = lambda a: turn((0, 1, 0), -a)  # noqa: E731    a limb that hangs swings ahead
     rest = {}
     for s, e in ((0, 1), (1, -1)):            # the arms come down to the sides
@@ -498,14 +618,7 @@ def moves(J, v, f, w, female):
         out = math.degrees(math.atan2(abs(a[1]), -a[2]))
         fore = J[11 + s] - J[9 + s]
         out2 = math.degrees(math.atan2(abs(fore[1]), -fore[2]))
-        rest[s] = turn((1, 0, 0), e * -(out - (9 if female else 11))), turn((1, 0, 0), e * -(out2 - out + 2)), turn((0, 1, 0), 0) @ flex(-math.degrees(math.atan2(a[0], -a[2])))
-    ids = np.unique(f[(w[:, 17:21].sum(1) > .6)[f].all(1)])
-    feet, fw = np.c_[v[ids], np.ones(len(ids))], w[ids]
-
-    def grounded(M):
-        p = np.einsum('ib,bjk,ik->ij', fw, M, feet)
-        M[:, 2, 3] -= p[:, 2].min() - .012
-        return M
+        rest[s] = turn((1, 0, 0), e * -(out - (9 if female else 11))), turn((1, 0, 0), e * -(out2 - out + 2)), flex(-math.degrees(math.atan2(a[0], -a[2])))
 
     def arms(local, s, swing, elbow, inward=0., across=0.):
         a, b, straight = rest[s]
@@ -515,57 +628,48 @@ def moves(J, v, f, w, female):
         up = straight @ a
         d = up @ b @ (J[11 + s] - J[9 + s])
         local[9 + s] = up.T @ turn((0, 0, 1), -e * across) @ flex(elbow - math.degrees(math.atan2(d[0], -d[2]))) @ up @ b
-    rows = []
-    for k in range(WALK):
-        p = k / WALK
-        L = {}
-        for s, q in ((1, p), (0, (p + .5) % 1)):
-            L[13 + s] = flex(HIP(q) * .92)
-            L[15 + s] = flex(-KNEE(q))
-            L[17 + s] = flex(ANKLE(q))
-            L[19 + s] = flex(TOE(q))
-            arms(L, s, -19 * math.cos(2 * math.pi * (q - .02)) - 3, 16 + 11 * (1 - math.cos(2 * math.pi * (q - .02))) * .5)
-        yaw = 5 * math.cos(2 * math.pi * p)
-        roll = 3.2 * math.sin(2 * math.pi * p)
-        L[0] = turn((0, 0, 1), yaw) @ turn((1, 0, 0), roll) @ turn((0, 1, 0), 2)
-        L[1] = turn((1, 0, 0), -roll * .6) @ turn((0, 0, 1), -yaw * .8)
-        L[2] = turn((1, 0, 0), -roll * .4) @ turn((0, 0, 1), -yaw * .9) @ turn((0, 1, 0), 1)
-        L[4] = turn((0, 0, 1), yaw * .6) @ turn((0, 1, 0), -2)
-        for s in (0, 1):                      # the legs do not take the roll of the pelvis with them
-            L[13 + s] = L[0].T @ turn((0, 0, 1), yaw * .3) @ L[13 + s]
-        rows.append(grounded(bent(J, L)))
-    ankle = [M[18] @ np.r_[J[18], 1] for M in rows]
-    stride = 2 * float(ankle[0][0] - ankle[WALK // 2][0])
     for name in POSES:
-        L = {}
-        arms(L, 0, 2, 12)
-        arms(L, 1, -1, 14)
-        if name == 'stand':
-            L[0] = turn((1, 0, 0), 4)
-            L[1] = turn((1, 0, 0), -4)
-            L[14] = L[0].T @ turn((1, 0, 0), 5)
-            L[13] = L[0].T @ turn((1, 0, 0), -7) @ flex(9)
-            L[15] = flex(-14)
-            L[17] = flex(5)
-            L[4] = turn((0, 0, 1), 14)
-        if name == 'wait':
-            arms(L, 0, 4, 58, 0, 52)
-            arms(L, 1, 4, 63, 0, 52)
-            L[13], L[14] = turn((1, 0, 0), 5), turn((1, 0, 0), -5)
-            L[4] = turn((0, 0, 1), -20)
-        if name == 'phone':
-            arms(L, 1, 22, 92, 0, 34)
-            L[13], L[14] = turn((1, 0, 0), 4), turn((1, 0, 0), -4)
-            L[3], L[4] = turn((0, 1, 0), 10), turn((0, 1, 0), 18)
-        if name == 'sit':
-            L[0] = turn((0, 1, 0), -6)
-            for s, e in ((0, 1), (1, -1)):
-                L[13 + s] = L[0].T @ turn((1, 0, 0), e * 5) @ flex(86)
-                L[15 + s] = flex(-84 - 6 * s)
-                arms(L, s, 26, 44, 0, 14)
-            L[1] = turn((0, 1, 0), 8)
-        rows.append(grounded(bent(J, L)))
-    return np.array(rows, np.float32), stride
+        ground = None
+        for k in range(IDLE):                 # who stands breathes, looks about and shifts a little
+            t = 2 * math.pi * k / IDLE
+            breath, look, sway = math.sin(2 * t), math.sin(t) + .45 * math.sin(2 * t + 1.1) + .3 * math.sin(3 * t + 2.3), math.sin(t + .7)
+            L = {}
+            arms(L, 0, 2 + sway, 12 + breath)
+            arms(L, 1, -1 - sway, 14 + breath)
+            nod, face = 0., 0.
+            if name == 'stand':
+                L[0] = turn((1, 0, 0), 4)
+                L[1] = turn((1, 0, 0), -4)
+                L[14] = L[0].T @ turn((1, 0, 0), 5)
+                L[13] = L[0].T @ turn((1, 0, 0), -7) @ flex(9)
+                L[15] = flex(-14)
+                L[17] = flex(5)
+                face = 8 + 16 * look
+            if name == 'wait':
+                arms(L, 0, 4 + .6 * breath, 58, 0, 52)
+                arms(L, 1, 4 + .6 * breath, 63, 0, 52)
+                L[13], L[14] = turn((1, 0, 0), 5), turn((1, 0, 0), -5)
+                face = -12 + 18 * look
+            if name == 'phone':
+                arms(L, 1, 22 + .5 * breath, 92, 0, 34)
+                L[13], L[14] = turn((1, 0, 0), 4), turn((1, 0, 0), -4)
+                L[3] = turn((0, 1, 0), 10)
+                nod, face = 18 + 1.5 * sway, 3 * look
+            if name == 'sit':
+                L[0] = turn((0, 1, 0), -6)
+                for s, e in ((0, 1), (1, -1)):
+                    L[13 + s] = L[0].T @ turn((1, 0, 0), e * 5) @ flex(86)
+                    L[15 + s] = flex(-84 - 6 * s)
+                    arms(L, s, 26 + .5 * breath, 44, 0, 14)
+                L[1] = turn((0, 1, 0), 8)
+                face = 14 * look
+            L[2] = turn((1, 0, 0), .9 * sway) @ turn((0, 1, 0), -.7 * breath) @ turn((0, 0, 1), .15 * face)
+            L[4] = turn((0, 0, 1), .85 * face) @ turn((0, 1, 0), nod + .7 * breath)
+            R = [L.get(b, np.eye(3)) for b in range(len(BONES))]
+            if ground is None:
+                ground = skinned(pose(R, J[0]), v)[:, 2].min()
+            rows.append((J[0] - [0, 0, ground], lowered(R)))
+    return rows, [(w[0], w[1]) for w in walks]
 
 
 def packed(a):
@@ -586,18 +690,21 @@ def assemble(parts, out):
     n = len(PEOPLE)
     for i in range(n):
         q = pickle.load(open(f'{parts}/person{i}.part', 'rb'))
-        head += struct.pack('<2fI', q['tall'], q['stride'], q['sex'])
+        J = np.loadtxt(f'{parts}/skeleton{i}.txt', usecols=(2, 3, 4))
+        rows, walks = moves(J, q['details'][1].reshape(-1), q['sex'], captured(f'{parts}/walk{i}.txt', GAITS[i]))
+        head += struct.pack('<fI4f', q['tall'], q['sex'], *walks[0], *walks[1])
         for d in q['details']:
             a, b, c, k = packed(d)
             head += struct.pack('<2I', c, k)
             body += a + b + b'\0' * (-len(b) % 4)
-        moves_ += q['poses'].astype('<f4').tobytes()
-    raw = b'GPP1' + struct.pack('<3I', n, len(BONES), WALK + len(POSES)) + head + moves_ + body
+        head += J.astype('<f4').tobytes()
+        moves_ += b''.join(np.round(np.r_[at * 8000, np.concatenate([quaternion(r)[:3] for r in R]) * 32767]).astype('<i2').tobytes() for at, R in rows)
+    raw = b'GPP2' + struct.pack('<3I', n, len(BONES), 2 * WALK + IDLE * len(POSES)) + head + moves_ + b'\0' * (-len(moves_) % 4) + body
     Path(out).write_bytes(zlib.compress(raw, 9))
     print(n, 'people', len(raw) // 1024, 'KB,', Path(out).stat().st_size // 1024, 'KB deflated')
 
 
-def preview(q, path):
+def preview(q, J, path):
     import bpy
     from mathutils import Vector
     s = bpy.context.scene
@@ -615,9 +722,12 @@ def preview(q, path):
     bpy.ops.mesh.primitive_plane_add(size=300)
     tones = {SKIN: (.50, .29, .20), HAIR: (.05, .03, .018), TOP: (.05, .08, .14), BOTTOM: (.06, .06, .065), SHOE: (.03, .022, .018), INNER: (.6, .6, .58), BAG: (.16, .07, .03), EYE: (1, 1, 1)}
     from pack import normals_of
-    for j, (row, detail, spin) in enumerate(((0, 0, .5), (8, 0, .5), (20, 0, 2.6), (32, 0, .2), (33, 1, .5), (34, 2, .5), (35, 0, .8))):
+    rows = moves(J, q['details'][1].reshape(-1), q['sex'], [])[0]          # of POSES only: the walks come later
+    for j, (row, detail, spin) in enumerate(((0, 0, .5), (0, 0, 2.6), (16, 0, .5), (32, 0, .2), (16, 1, .5), (32, 2, .5), (48, 0, .8))):
         a = q['details'][detail].reshape(-1)
-        M = q['poses'][row]
+        at, R = rows[row]
+        M = bent(J, dict(enumerate(R)))
+        M[:, :, 3] += at - J[0]
         p = np.c_[a['at'] / 1000., np.ones(len(a))]
         k = a['more'][:, 1:2] / 255.
         m = M[a['bone']] * (1 - k[..., None]) + M[a['more'][:, 0]] * k[..., None]
@@ -659,6 +769,7 @@ def main():
     a.add_argument('--only')
     a.add_argument('--preview')
     a.add_argument('--assemble', action='store_true')
+    a.add_argument('--joints', action='store_true')
     q = a.parse_args()
     if q.assemble:
         return assemble(q.data, q.out)
@@ -666,11 +777,15 @@ def main():
     for i, p in enumerate(PEOPLE):
         if q.only and str(i) not in q.only.split(','):
             continue
+        J = base.skeleton(base.shape(p))
+        open(f'{q.out}/skeleton{i}.txt', 'w').write(''.join('%s %d %.5f %.5f %.5f\n' % (n, k, *j) for n, k, j in zip(BONES, PARENT, J)))
+        if q.joints:
+            continue
         r = person(base, p)
         pickle.dump(r, open(f'{q.out}/person{i}.part', 'wb'))
-        print(i, round(r['tall'], 2), 'm, two steps', round(r['stride'], 2), [len(d) for d in r['details']], flush=True)
+        print(i, round(r['tall'], 2), 'm', [len(d) for d in r['details']], flush=True)
         if q.preview:
-            preview(r, f'{q.preview}/person{i}.jpg')
+            preview(r, J, f'{q.preview}/person{i}.jpg')
 
 
 if __name__ == '__main__':

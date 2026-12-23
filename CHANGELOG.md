@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Cities: large bridges over water are built as they are: suspension, cable-stayed, arch, truss and opening bridges by the generator of the engine, where the map tells the structure and the places of piers and pylons after it ([docs](docs/cities.md#мосты-и-развязки)).
 
 - Site: everybody gets the scene on AIVERSE at the plain address; `?scene=old` opens the viewer before it for one visit.
 - Site: near a world its name stands at the top of the picture, under water and inside too, with the craft or the place that is shown.
@@ -21,7 +22,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - Cities: the ground of a town is level, without cones and steps from the faults of the height tiles; rivers of the Arctic survey no longer have their bridges in them as walls of earth that came up through the deck; ramps do not go under the ground ([docs](docs/cities.md#мосты-и-развязки)).
 - Cities come sooner: the map and heights of a place are fetched while the camera is on its way, streets and plain houses come before the fine ones, and the town no longer waits in line behind trees and stones ([docs](docs/cities.md)).
 - Site: names in the scene keep their buttons and are written only when they change, numbers beside the picture go four times a second on phones: the panels no longer take most of the frames of a zoom. A tab left open offers the newer build (`examples/site/scene.js`, `explore.js`).
-- World viewer: a frozen sea has no waves. Under solid ice and at a frozen coast there is no surf any more, water in the leads only ripples, and behind the edge of the ice waves die out within some hundred metres. The surface seen from right beneath it has no holes, and a known sea bed is no longer asked again in every frame (12 ms on a Galaxy A05s before). Engine pin raised to AIVERSE `993e0a6e`: 5.1.0 with PRs 669 and 670, not merged there yet.
+- World viewer: a frozen sea has no waves. Under solid ice and at a frozen coast there is no surf any more, water in the leads only ripples, and behind the edge of the ice waves die out within some hundred metres. The surface seen from right beneath it has no holes, and a known sea bed is no longer asked again in every frame (12 ms on a Galaxy A05s before). Engine pin raised to AIVERSE `597269d9`: 5.1.0 with PRs 666, 669 and 670.
 - Site: the line about loading of details stands at the top, under the panel of the time of day; on a phone in the row of the clock, also near the ground (`examples/atlas/detail.js`).
 - Site: every "Fly there" of the atlas lands in daylight with the Sun behind the camera ([docs/site.md](docs/site.md)): the hour is moved, and in a polar night the season, no farther than the axis leans. The way back, by the button, O, Esc or the browser, leads to the same chapter. The strip of chapters shows views taken from the scene (`tools/site/film.js`) instead of the same ball.
 - World viewer on AIVERSE: a planet before the Sun hides its corona; a red giant is red, has no corona and does not outshine the picture (`Star.h`, `Heaven.h`). Site: the panel, the thermometer and the manometer of every body follow the age of the Sun (`GenesisEra.body`); what cannot be worked out is hidden or marked as today's.
