@@ -60,7 +60,7 @@ window.GenesisAlien = async o => {
       if (w.moonlet) { window.GenesisInvented.words(w); continue; }
       const own = LIFE[w.id], home = LIFE[w.main || (find(w.parent) || {}).main], calc = T('расчёт GENESIS');
       if (w.kids) Object.assign(w, { title: T('Система «{n}»', { n: T(home.name) }), sub: '', line: T(home.line), type: T(w.cls.name), caption: T('Система придумана.'), notes: { heat: '', size: '', mass: '', light: '' } });
-      else Object.assign(w, { title: own ? T(own.name) : T(home.name) + ' ' + w.id.slice(-1), sub: own ? T('здесь живут') : T.num(w.meanC) + ' °C', line: T(own ? own.line : w.gassy ? GAS : BARE), notes: { heat: calc, mass: '' }, caption: T(own ? 'Мир придуман. Климат посчитан моделью, существа нарисованы под него.' : 'Мир придуман, климат посчитан моделью.') });
+      else Object.assign(w, { title: own ? T(own.name) : T(home.name) + ' ' + w.id.slice(-1), sub: own ? T('Придуманный мир') : T.num(w.meanC) + ' °C', line: T(own ? own.line : w.gassy ? GAS : BARE), notes: { heat: calc, mass: '' }, caption: T(own ? 'Мир придуман. Климат посчитан моделью, существа нарисованы под него.' : 'Мир придуман, климат посчитан моделью.') });
     }
   }
   speak(); if (T.onchange) T.onchange(speak);

@@ -20,7 +20,7 @@
 .explore.slim .name{position:absolute;z-index:3;left:0;right:0;top:auto;bottom:calc(var(--panel) + 40px);padding:0;max-width:none;text-align:center;pointer-events:none}.explore.slim .name p{display:none}.explore.slim .modes{margin:0}.explore.slim .modes button{min-height:30px;padding:0 12px;font-size:13px}
 .explore.slim .spots,.explore.slim.near .spots{position:absolute;left:0;right:0;bottom:var(--panel);padding:0;text-align:center}
 .explore.slim .spots div{flex-wrap:nowrap;justify-content:safe center;gap:6px;padding:0 12px;overflow:auto hidden;scrollbar-width:none;pointer-events:auto}
-.explore.slim .spots div>button{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:99px;background:#0a0f1fb8;font-size:13px;white-space:nowrap}.explore.slim .spots div>button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f;text-shadow:none}
+.explore.slim .spots div>button{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:99px;background:var(--pill);box-shadow:var(--pill-rim);font-size:13px;white-space:nowrap}.explore.slim .spots div>button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f;text-shadow:none}
 .explore.slim .spots p{margin:0 12px 6px;padding:8px 12px;font-size:13px;line-height:1.35;max-width:none}.explore.slim .spots .clock{display:none}.explore.slim:not(.pilot):has(#home:not([hidden])) .spots p{margin:0 86px 50px 12px}
 /* Plates under the logo and the round buttons at the right */
 .explore.slim .tool{position:absolute;z-index:4;right:var(--r);top:calc(var(--row) + 4px);width:40px;height:40px;--glass-r:50%;display:grid;place-items:center;padding:0;border:0;cursor:pointer}
@@ -51,11 +51,11 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 /* The facts: a sheet from below */
 .explore.slim .shade{position:absolute;inset:0;z-index:9;background:#0006}.explore.slim:is(.facts,.seeking) .shade{display:block}
 .explore.slim .gauges,.explore.slim .terms{display:none}
-.explore.slim.facts .gauges{display:grid;position:absolute;z-index:10;left:0;right:0;top:auto;bottom:0;margin:0;width:auto;max-height:66%;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;padding:6px calc(4px + var(--r)) calc(46px + var(--b)) calc(4px + var(--l));grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:148px;border-radius:22px 22px 0 0;background:#0a0f1ff2;opacity:1;transform:none;pointer-events:auto}
+.explore.slim.facts .gauges{display:grid;position:absolute;z-index:10;left:0;right:0;top:auto;bottom:0;margin:0;width:auto;max-height:66%;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;padding:6px calc(4px + var(--r)) calc(46px + var(--b)) calc(4px + var(--l));grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:148px;border-radius:22px 22px 0 0;background:var(--window);box-shadow:var(--rim);opacity:1;transform:none;pointer-events:auto}
 .explore.slim.facts .gauge b{font-size:19px}.explore.slim.facts .gauge h2{font-size:12.5px}.explore.slim.facts .gauge small{font-size:11.5px;line-height:1.25}.explore.slim.facts .gauge:first-child,.explore.slim.facts .gauge:first-child+.gauge:not(.wide){border-top:0}
 .explore.slim.facts .terms{display:flex;position:absolute;z-index:11;left:0;right:0;bottom:0;margin:0;justify-content:flex-end;gap:14px;padding:0 var(--r) var(--b);font-size:12px;background:#0a0f1f}.explore.slim.facts .terms a{padding:12px 4px}body:has(.explore.slim.facts) .build{z-index:12;bottom:calc(15px + var(--b))!important;left:var(--l)!important}
 /* The search among the stars: a sheet under the logo */
-.explore.slim.stars .seek{display:none}.explore.slim.stars.seeking .dial{z-index:10}.explore.slim.stars.seeking .seek{display:block;position:fixed;z-index:10;left:var(--l);right:var(--r);top:calc(var(--row) + 4px);width:auto;padding:12px;border-radius:20px;background:#0a0f1ff2}
+.explore.slim.stars .seek{display:none}.explore.slim.stars.seeking .dial{z-index:10}.explore.slim.stars.seeking .seek{display:block;position:fixed;z-index:10;left:var(--l);right:var(--r);top:calc(var(--row) + 4px);width:auto;padding:12px;border-radius:20px;background:var(--window);box-shadow:var(--rim)}
 .explore.slim.stars.seeking :is(#wheel,.arc,#moons){visibility:hidden}
 /* Panels of a black hole and of the way inside a moon */
 .explore.slim .g-fall:not([hidden]){left:var(--l);right:64px;top:auto;bottom:calc(var(--panel) + 44px);width:auto}
