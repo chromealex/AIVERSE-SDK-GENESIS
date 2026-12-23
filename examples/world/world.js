@@ -762,6 +762,7 @@ async function mount(canvas, o) {
     /// Who is near under water: {name, latin, distance}.
     /// Share of the sides of the picture that is drawn: less than one while the video card is busy. sharp(.5) holds it for a measurement, sharp(0) lets go.
     sharp(fix = -1) { return M._world_scale(fix); },
+    coarse(pixels) { M._world_coarse(pixels); },
     /// For measurements: seconds the scene stands still after a journey, so that the browser gives back what was deleted; 0: never.
     breath(seconds) { M._world_breath(seconds); return this; },
     near() { return M.UTF8ToString(M._world_near()).split('\n').filter(Boolean).map(l => { const [name, latin, d] = l.split('\t'); return { name, latin, distance: +d }; }); },

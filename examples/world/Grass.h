@@ -72,6 +72,7 @@ public:
         bodyRadius_=f.radius; missing_.clear(); drawn_=0; now_=f.seconds; if (f.altitude>200 || models_.empty()) return;
         const Vec up=normalize(f.eye); const int level=Meadow::level(f.radius); double a, b; const int face=planet::faceOf(up,a,b); const double k=std::ldexp(1.0,level), side=f.radius*planet::kPi/2/k; const int cx=int((a+1)/2*k), cy=int((b+1)/2*k), reach=int(far_/side)+1;
         std::vector<float> places(std::size_t(kPatches)*4); lists_.resize(models_.size()*5); struct Near { float d, id; int model; }; std::vector<Near> close; for (auto& l:lists_) l.clear();
+        mapped_=0; for (int k=0;k<f.mapCount;++k) if (const auto& c=f.maps[k];c.texel<.03) { mapped_|=1u<<c.level; auto& m=maps_[c.level]; m.lists.resize(models_.size()*2); for (auto& l:m.lists) l.clear(); }
         int left=32; const unsigned changes=town_.changes ? town_.changes() : 0; const mat4 view=f.camera.view(); const float th=std::tan(f.camera.fovY*.5f), wide=th*float(f.width)/float(f.height), unit=float(f.unit);
         // The camera's axes in those of the body: a tile is wide, most of its tufts may stand beside the picture. Two metres are left for their shadows.
         const auto axis=[&](int k) { return f.turn[0]*double(view.m[k])+f.turn[1]*double(view.m[k+4])+f.turn[2]*double(view.m[k+8]); }; const Vec ax=axis(0), ay=axis(1), az=axis(2);
@@ -93,6 +94,8 @@ public:
                 if (q.rank>keep(d)*share_*thin_) continue;
                 const float ahead=-(pz[0]*dx+pz[1]*dy+pz[2]*dz); if (ahead<-2 || std::fabs(px[0]*dx+px[1]*dy+px[2]*dz)>ahead*wx+mx || std::fabs(py[0]*dx+py[1]*dy+py[2]*dz)>ahead*wy+my) continue;
                 const bool low=int(n)<p.low; const int kind=q.dry<-1 ? 3 : low ? 0 : q.dry>.45f ? 1 : 2; const int m=pick(kind,q.turn); const float near=d*(.88f+.24f*q.rank)*near_; const int l=near<6.5f ? 0 : near<22 ? 1 : 2;
+                // Into each map of the sun only the tufts that stand under it: the finest is a few metres wide.
+                if (l<2 && mapped_) { const Vec at{dx,dy,dz}; for (int k=0;k<f.mapCount;++k) if (const auto& c=f.maps[k];(mapped_>>c.level&1) && c.meets(at,1.2)) maps_[c.level].lists[std::size_t(m*2+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
                 if (d<close_) close.push_back({d,float(p.row*Meadow::kTufts+int(n)),m}); lists_[std::size_t(m*3+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
         }
         // Too many at the feet: all of them come from less far.
@@ -102,6 +105,7 @@ public:
         thin_=std::clamp(thin_*std::clamp(float(most_/std::max(triangles,1.0)),.9f,1.05f),.05f,1.f);
         std::size_t at=0; const std::size_t most=std::size_t(kRow)*kList*4; for (auto& l:lists_) { if (at+l.size()>most) l.resize(most-at); std::copy(l.begin(),l.end(),rows_.begin()+std::ptrdiff_t(at)); at+=l.size(); }
         drawn_=at; if (!at) return;
+        for (int k=0;k<4;++k) if (mapped_>>k&1) { maps_[k].from=at; for (auto& l:maps_[k].lists) { if (at+l.size()>most) l.resize(most-at); std::copy(l.begin(),l.end(),rows_.begin()+std::ptrdiff_t(at)); at+=l.size(); } }
         dev.updateTexture(patches_,0,0,kPatches,1,places.data(),kPatches*16); const int lines=int((at/4+kRow-1)/kRow); dev.updateTexture(list_,0,0,kRow,std::max(1,lines),rows_.data(),kRow*16);
     }
     /// Tufts within twenty metres darken the ground and the legs among them; their far copies do for that.
@@ -128,6 +132,11 @@ private:
         dev.setPipeline(cast ? castPipe_ : pipe_); if (!cast) sunFrame_(); air_.bind(dev,5);   // the shadow shares the vertex shader, block U2 with it
         dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setTexture(4,pieces_); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_);
         u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=float(std::fmod(f.seconds,3600.)); u.wind[1]=.05f; u.wind[2]=cast ? 0 : here_; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
+        if (const int k=f.column.level; cast && f.column.half<1e299 && !f.column.lamp && (mapped_>>k&1)) {
+            std::size_t at=maps_[k].from;
+            for (std::size_t i=0;i<maps_[k].lists.size();++i) { const auto n=maps_[k].lists[i].size(); if (n) { const Model& m=models_[i/2]; const int l=int(i%2)+1; u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
+            return;
+        }
         std::size_t at=0;
         for (std::size_t i=0;i<models_.size()*3;++i) { const auto n=lists_[i].size(); if (n && (!cast || i%3<2)) { const Model& m=models_[i/3]; const int l=cast ? int(i%3)+1 : int(i%3); u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
         if (cast) return;
@@ -147,6 +156,7 @@ public:
         if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); pipe_={}; shader_={}; if (castPipe_.valid()) dev.destroyPipeline(castPipe_); if (castShader_.valid()) dev.destroyShader(castShader_); castPipe_={}; castShader_={}; map_.clear(); models_.clear();
     }
 private:
+    struct Map { std::vector<std::vector<float>> lists; std::size_t from=0; }; Map maps_[4]; unsigned mapped_=0;       // tufts by map of the sun, model and detail
     static constexpr int kPatches=512, kRow=256, kList=256;
     struct Model { std::uint32_t kind=0; float top=1; std::uint32_t first[3]{}, count[3]{}; int strips=0, seeds=0, stripAt=0, seedAt=0; };
     struct Piece { gfx::BufferHandle vertices, indices; std::uint32_t count=0; };
