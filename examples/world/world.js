@@ -352,7 +352,7 @@ function pulsar(q, epoch, infos) {
 // A cluster of stars of clusters.json (tools/world/clusters.py): a place one flies into. The wheel ends in its middle, the overview holds most of its stars.
 function crowd(q) {
   const ra = q.ra * RAD, dec = q.dec * RAD, core = Math.min(.02, q.half / 200);
-  return { id: q.id, parent: -1, radius: core * PC, look: 'place', flat: 0, gain: 1, color: [0, 0, 0], pole: [q.ra, q.dec, 0, 0], fit: q.half * (q.kind === 'open' ? 1.8 : 2.4) / core, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) };
+  return { id: q.id, parent: -1, radius: core * PC, look: 'place', flat: 0, gain: 1, color: [0, 0, 0], pole: [q.ra, q.dec, 0, 0], fit: q.half * (q.kind === 'open' ? 1.15 : 2.4) / core, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) };
 }
 
 // A nebula of nebulae.json (tools/world/nebulae.py): a place one flies through. The wheel ends in its middle, the overview holds all of it.
@@ -485,7 +485,7 @@ async function mount(canvas, o) {
     // The site has no room for the models: `o.models` is the address where they lie, craft/ and places/ (away() of examples/site.py).
     const at = packed.has(name) ? o.craft + name + '.gz' : name.startsWith('traffic/') ? HERE + name : o.models && /^models\/[^/]*\.glb$/.test(name) ? o.models + 'craft/' + name.slice(7) : o.craft + name;
     const ask = (left = 2) => fetch(at).then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return r.arrayBuffer(); }).catch(async e => { if (!left || / 404$/.test(e.message)) throw e; await new Promise(r => setTimeout(r, left > 1 ? 1500 : 6000)); return ask(left - 1); });
-    ask().then(inflate).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); });
+    ask().then(inflate).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); }).then(() => M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0));      // the scene sleeps four seconds after the last arrival: a model that took longer was not drawn until a touch
     return 0;
   };
   const heapText = (s, call) => heap(new TextEncoder().encode(s + '\0'), call);
@@ -750,7 +750,7 @@ async function mount(canvas, o) {
   const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.planets]) view.others[p.id] = { name: p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn, gas: p.gas || null }; return s.systems; }, e => { far = null; throw e; });
   let pits = null; const holes = () => pits = pits || json(o.holes).then(s => { for (const q of s.holes) { view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, hole: q }; if (q.star) view.others[q.star.id] = { name: q.star.name, star: q.star.id, drawn: q.drawn, hole: q }; } return s.holes; }, e => { pits = null; throw e; });
   let dead = null; const neutrons = () => dead = dead || json(o.neutrons).then(s => { for (const q of s.neutrons) for (const b of [q, q.mate, ...q.planets || []]) if (b) view.others[b.id] = { name: b.name, star: b === q ? null : q.id, drawn: q.drawn, neutron: q }; return s.neutrons; }, e => { dead = null; throw e; });
-  let crowds = null; const clusters = () => crowds = crowds || json(o.clusters).then(s => { for (const q of s.clusters) view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, cluster: q }; return s.clusters; }, e => { crowds = null; throw e; });
+  let crowds = null; const clusters = () => crowds = crowds || json(o.clusters).then(s => { for (const q of s.clusters) view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, spread: true, cluster: q }; return s.clusters; }, e => { crowds = null; throw e; });
   const starJs = async () => { if (!window.GenesisStar) await once('star.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'star.js' + PAIR; s.onload = ok; s.onerror = () => no(new Error('star.js')); document.head.append(s); })); };
   // Four hundred small moons and the far dwarf planets (solar/moons.json, tools/solar/moons.py) are points until somebody goes to one: then it is a body, and stays.
   let small = null; const smalls = () => small = small || json(o.solar + 'moons.json').then(s => new Map(s.bodies.map(b => [b.id, b])), e => { small = null; throw e; });

@@ -1988,6 +1988,7 @@ GENESIS_LANG({
 "до аппарата":"to the spacecraft",
 "до колец":"to the rings",
 "до середины пояса":"to the middle of the belt",
+"до середины":"to the middle",
 "В числах":"In numbers",
 "О планете":"About the planet",
 "Описание":"About",
@@ -3608,6 +3609,5 @@ GENESIS_LANG({
 "Место каждой звезды измерено":"The place of every star is measured",
 "Число и плотность звёзд измерены":"Number and density of stars are measured",
 "Места звёзд на небе измерены":"Places of the stars in the sky are measured",
-"Яркость показана как на снимке с выдержкой.":"Brightness is shown as on a long-exposure photograph.",
-"Между звёздами пустота, звуку не в чем идти.":"Between the stars there is emptiness, sound has nothing to travel through."
+"Яркость показана как на снимке с выдержкой.":"Brightness is shown as on a long-exposure photograph."
 });

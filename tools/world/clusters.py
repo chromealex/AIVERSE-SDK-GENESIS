@@ -176,7 +176,7 @@ def open_cluster(q, data, hyg, np):
     heat = sum(r["t"] * 10 ** (-.4 * r["m"]) for r in keep) / sum(10 ** (-.4 * r["m"]) for r in keep)
     a = half / 1.305
     body = dict(id=id_, name=name, also=also, kind="open", ra=ra, dec=dec, pc=pc, half=round(half, 1), reach=reach, age=age, seen=len(keep) + len(places), stars=named,
-                drawn=["below"] if near else ["below", "depth"])
+                drawn=[] if near else ["depth"])
     return body, dict(at=[pc * x for x in c], reach=reach * 1.15, a=[a * .6, a, a * 1.8], light=[0, suns, 0], stars=keep, faintest=99, heat=heat, mixture=3), places
 
 

@@ -2086,6 +2086,7 @@ GENESIS_LANG({
 "до аппарата":"hasta la nave",
 "до колец":"hasta los anillos",
 "до середины пояса":"hasta el centro del cinturón",
+"до середины":"hasta el centro",
 "В числах":"En cifras",
 "О планете":"Sobre el planeta",
 "Описание":"Descripción",
@@ -3706,6 +3707,5 @@ GENESIS_LANG({
 "Место каждой звезды измерено":"El lugar de cada estrella está medido",
 "Число и плотность звёзд измерены":"Número y densidad de estrellas medidos",
 "Места звёзд на небе измерены":"Posiciones de las estrellas en el cielo medidas",
-"Яркость показана как на снимке с выдержкой.":"El brillo se muestra como en una foto de larga exposición.",
-"Между звёздами пустота, звуку не в чем идти.":"Entre las estrellas hay vacío: el sonido no tiene por dónde viajar."
+"Яркость показана как на снимке с выдержкой.":"El brillo se muestra como en una foto de larga exposición."
 });
