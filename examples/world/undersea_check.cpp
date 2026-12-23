@@ -131,6 +131,7 @@ int main(int argc, char** argv) {
     const double floor=surface.height(up,.02), alt=!wreck.empty() ? std::max(stand,floor+.5) : argv[6][0]=='b' ? floor+std::atof(argv[6]+1) : -std::atof(argv[6]);
     if (alt>-.3 || alt<floor+.2) { std::fprintf(stderr,"the bed lies at %.1f m\n",floor); return 1; }
     const bool earth=std::string(argv[2]).find("earth")!=std::string::npos, phone=std::getenv("PHONE")!=nullptr;
+    gw::CloudAir::lean=phone;
     gw::SeaModel model; model.radius=R;
     { const auto t=read(std::string(argv[2])+"/globe.json"); const std::string_view g(reinterpret_cast<const char*>(t.data()),t.size()); const auto at=g.find("\"locked\""); model.locked=at!=g.npos && g.substr(at,14).find("true")!=g.npos; }
     gw::Frame f; f.body=3; f.width=int(arg(11,960)); f.height=int(arg(12,540)); f.radius=R; f.altitude=alt; f.pixels=1000; f.dt=1/60.f; f.unit=std::getenv("UNIT") ? std::atof(std::getenv("UNIT")) : .3; f.seconds=arg(13,20);
@@ -183,7 +184,7 @@ int main(int argc, char** argv) {
     std::vector<std::uint16_t> k; for (int j=0;j<N;++j) for (int i=0;i<N;++i) { const int a=j*(N+1)+i; for (int q:{a,a+1,a+N+2,a,a+N+2,a+N+1}) k.push_back(std::uint16_t(q)); }
     gfx::BufferDesc ib; ib.type=gfx::BufferType::Index; ib.size=k.size()*2; ib.data=k.data(); const auto grid=dev->createBuffer(ib);
     const std::string vertex=std::string(gw::kPlaceGlsl)+kGroundV, take="in vec3 vP; in vec3 vN; in vec4 vC;\n",
-        sheet=take+"layout(std140) uniform U3 { mat4 gClip; vec4 gUnit; vec4 gPlace; };\n"+gw::kMudGlsl+"layout(location=0) out vec4 o; layout(location=1) out vec4 q; void main(){ o=vec4(vC.rgb,vC.a); vec3 n=normalize(vN); seaMud(gPlace.xyz+vP,normalize(cross(dFdx(vP),dFdy(vP))*sign(dot(cross(dFdx(vP),dFdy(vP)),n))),length(fwidth(vP))*.7,-vC.a,smoothstep(.16,.10,dot(vC.rgb,vec3(.3,.5,.2))),o.rgb,n); q=vec4(n*.5+.5,1.); }\n",
+        sheet=take+"layout(std140) uniform U3 { mat4 gClip; vec4 gUnit; vec4 gPlace; };\n"+(phone ? "uniform sampler2D tex0;\n#define MUD_SHEET tex0\n"+std::string(gw::kMudPaintGlsl) : std::string(gw::kMudGlsl))+"layout(location=0) out vec4 o; layout(location=1) out vec4 q; void main(){ o=vec4(vC.rgb,vC.a); vec3 n=normalize(vN); seaMud(gPlace.xyz+vP,normalize(cross(dFdx(vP),dFdy(vP))*sign(dot(cross(dFdx(vP),dFdy(vP)),n))),length(fwidth(vP))*.7,-vC.a,smoothstep(.16,.10,dot(vC.rgb,vec3(.3,.5,.2))),o.rgb,n); q=vec4(n*.5+.5,1.); }\n",
         lit=gw::CloudAir::glsl(0)+take+"layout(location=0) out vec4 o; void main(){ vec3 up=normalize(aEye.xyz+vP), n=normalize(vN); float mu=dot(up,aTo.xyz); o=vec4(rtsEncodeScene(vC.rgb*(airSun(aSize.x,mu)*max(dot(n,aTo.xyz),0.)+airSky(mu)*(.6+.4*dot(n,up)))*.3183),1.); }\n";
     const auto pipe=[&](const std::string& s, bool two) {
         gfx::ShaderDesc d; d.glslVertex=vertex.c_str(); d.glslFragment=s.c_str(); d.textureSlots=3; d.uniformSlots=4; d.label="bed"; gfx::PipelineDesc p; p.shader=dev->createShader(d); p.cull=gfx::CullMode::None; p.stride=sizeof(Point); p.attrCount=3;
@@ -201,7 +202,8 @@ int main(int argc, char** argv) {
     struct { float clip[16]; gw::float4 unit, place; } g{}; {
         aiverse::render::mat4 turn; const Vec body[3]={{1,0,0},{0,1,0},{0,0,1}}; for (int c=0;c<3;++c) { const auto v=f.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
         const auto m=f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view()*turn; std::copy(m.m,m.m+16,g.clip); g.unit.x=float(f.unit); const auto e=gw::iceAt(f); g.place={e.x,e.y,e.z,0}; }
-    const auto ground=[&](gfx::PipelineHandle p) { dev->setPipeline(p); air.bind(*dev,0); dev->setUniforms(3,&g,sizeof(g)); dev->setIndexBuffer(grid); for (const auto& b:buffers) { dev->setVertexBuffer(b); dev->drawIndexed(std::uint32_t(k.size())); } };
+    gfx::TextureHandle marks; if (phone) { const auto paint=gw::paintMud(); gfx::TextureDesc t; t.width=t.height=gw::kMudSide; t.repeat=t.mipmaps=true; t.data=paint.data(); marks=dev->createTexture(t); }
+    const auto ground=[&](gfx::PipelineHandle p) { dev->setPipeline(p); air.bind(*dev,0); if (phone && p.id==drawSheet.id) dev->setTexture(0,marks); dev->setUniforms(3,&g,sizeof(g)); dev->setIndexBuffer(grid); for (const auto& b:buffers) { dev->setVertexBuffer(b); dev->drawIndexed(std::uint32_t(k.size())); } };
     under.stage.ahead=[&](const gw::Frame& now) { return wrecks.ahead(now); };
     under.stage.solids=[&](Vec p, double reach, gw::Solids& s) { wrecks.solids(p,reach,s); };
     under.stage.cast=[&](gfx::Device& d, const gw::Frame& now) {

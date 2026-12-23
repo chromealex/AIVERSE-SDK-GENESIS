@@ -440,7 +440,7 @@ private:
         s.water=F(look.sea ? 0. : Survey::dry);
         using T=std::remove_cvref_t<decltype(s.map.v[0])>;
         std::array<Vec,kLanes> east, north;
-        Exact spread, h, rise(0);
+        Exact spread, broken, h, rise(0);
         for (int l=0;l<kLanes;++l) {
             const Vec n=d[std::size_t(l)];
             const double c=std::hypot(n.x,n.z), per=ramp(.10,.30,c)/(2*kPi*R);
@@ -457,6 +457,8 @@ private:
             }
             const double px=R*2*kPi/maps.width;
             spread[l]=std::sqrt(std::max(mm-m*m,0.)); h[l]=m+h0;
+            // An even slope is no mountain range, however high it climbs: on a measured world only what departs from it counts (a third is the spline's own width).
+            broken[l]=look.measuredRelief && !look.earth ? std::sqrt(std::max(mm-m*m-(x*x+y*y)/3,0.)) : spread[l];
             if (surveyed) {
                 Survey::Place q;
                 if (measured(n,step,q,x,y,px,c)) {
@@ -481,9 +483,10 @@ private:
         // What is drawn may not reshape what is known: between the pixels the ground hides about as much as it differs from pixel to pixel.
         s.rim=F(rise); s.scarp=root(dot(s.slope,s.slope));
         s.room=pick(s.finer>F(0),root(dot(s.slope,s.slope))*s.finer*F(.5),F(spread)*F(.7))+F(12);
-        s.fold=F(smooth(35,520/std::max(look.gravityG,.4),spread))*s.inland;
+        s.fold=F(smooth(35,520/std::max(look.gravityG,.4),broken))*s.inland;
         s.mountain=most(s.fold,F(.45*wet)*smooth(500,2200,s.map)*s.inland);
-        s.rolling=look.measuredRelief ? F(.2)+F(.8)*F(smooth(4,80,spread)) : unit;      // a plain that was measured flat stays flat
+        if (look.measuredRelief && !look.earth) s.mountain=most(s.mountain,F(.6)*smooth(.11,.28,s.scarp));      // a steep flank is gullied though it runs even: in sizes the altimeter could not see
+        s.rolling=look.measuredRelief ? F(.2)+F(.8)*F(smooth(4,80,broken)) : unit;      // a plain that was measured flat stays flat
         if (built_ && step<800) for (int l=0;l<kLanes;++l) { using L=std::remove_cvref_t<decltype(s.levelled.v[0])>; s.levelled[l]=L(ramp(.03,.22,built_(d[std::size_t(l)]))); }
         s.high=unit; s.dune=F(.5);
         if (beds) {
@@ -645,8 +648,9 @@ private:
             }
             if (crater>0 && l>1.5 && l*.2>step*.45) {
                 const double share=crater*ramp(smallest,smallest*6,l);
+                const double young=look.pressurePa<100 || !look.measuredRelief ? 0 : ramp(200,1200,l);      // ground that was measured smooth is young, as the lava of Tharsis is: few craters
                 if (share>.004) {
-                    const auto c=craters(from.c,x,turned(k,n),id+5u,F(share)*unknown(s,l*.3)*(unit-F(.75)*s.sand)*(unit-s.ice),l,step);
+                    const auto c=craters(from.c,x,turned(k,n),id+5u,F(share)*unknown(s,l*.3)*mix(unit,F(.06)+F(.94)*smooth(.004,.06,s.fold),F(young))*(unit-F(.75)*s.sand)*(unit-s.ice),l,step);
                     const F on=(unit-F(.85)*s.laid)*smooth(.95,.45,lean), high=c.height*F(l)*on;
                     add+=high; s.dug+=high; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid);
                 }
@@ -867,7 +871,8 @@ private:
     template<class F> F unknown(const State<F>& s,double l) const {
         const F map(look.measuredRelief ? 1-ramp(.8,2.2,l*maps.width/(2*kPi*R)) : 1);
         if (!survey) return map;
-        return pick(s.finer>F(0),F(1)-smooth(1.6,4.4,F(l)/most(s.finer,F(1))),map);
+        // Altimeters of other worlds saw every fold and crater three of their steps wide; the open heights of the Earth are smoother than their mesh.
+        return pick(s.finer>F(0),F(1)-smooth(look.earth ? 1.6 : 1.1,look.earth ? 4.4 : 2.7,F(l)/most(s.finer,F(1))),map);
     }
     // Eight places in doubles from their directions alone.
     void direct(State<Exact>& s,const std::array<Vec,kLanes>& d,double step,int upto=sizes) const {
@@ -1027,7 +1032,9 @@ private:
     void shade(Cover (&out)[kLanes],const Point& p,const Real& h,const Real& steep,const Real& bend,double step) const {
         const State<Real>& s=p.s;
         const Real unit(1), zero(0), mt=s.mountain, wide=s.patch[1], mid=s.patch[2], fine=s.patch[3], finest=s.patch[4];
-        const Real mott=(s.patch[0]+wide)*Real(.30)+mid*Real(.32)+fine*Real(.28), tone=(s.tone-Real(.5))*Real(1.3)+s.patch[0]*Real(.22);
+        // Where a spacecraft has measured the colour, spots wider than a pixel of its map (kilometres) are known: none are made up over them, and those next below are faint.
+        const Real own(look.measuredColor && !look.earth && maps.pictured() ? 0 : 1), broad=s.patch[0]*own;
+        const Real mott=(broad+wide*mix(Real(.4),unit,own))*Real(.30)+mid*mix(Real(.6),unit,own)*Real(.32)+fine*Real(.28), tone=(s.tone-Real(.5))*Real(1.3)*own+broad*Real(.22);
         const double bare=look.herbs ? 0 : 1;
         const Real temp=warm(s,p.n.y,h);
         const Real above=h-s.water;                   // the water
