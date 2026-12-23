@@ -58,7 +58,7 @@ for(const w of worlds)if(w.id==='sun'||w.kind==='companion')Object.assign(w,{cls
 const ORDER={sun:-1,mercury:0,venus:1,earth:2,mars:3};
 // Every known planet of other stars, with the search and the filters (stars.js): 1.5 MB, so only when somebody goes there.
 let stars=null,far=null;const quest=$('#seek');
-const heavens=()=>far=far||Promise.all([need('catalog/view.js'),T.code==='ru'?0:need(`catalog/lang/${T.code}.js`),need('stars.js'),read('world/neutrons.json',{neutrons:[]}),read('world/clusters.json',{clusters:[]}),read('world/rogues.json',{rogues:[]}),read('world/nebulae.json',{nebulae:[]}),isles?need('world/galaxies/book.js').then(()=>isles.load()).catch(e=>{console.warn(e);return [];}):[]]).then(([,,,dense,herds,lone,gas,outer])=>window.GenesisStars({nested:true,deep:[[strays,'worlds',lone],[crowds,'stars',herds],[mists,'stars',gas],[isles,'stars',outer]].filter(q=>q[0]).map(([d,f,s])=>Object.assign(d,{stars:d[f](s)})),dead:{stars:pulsars.stars(dense),dress:pulsars.dress,words:pulsars.words},sky,anchor:()=>anchor(),onFrame:hear,open:id=>go(id),atlas:worlds.filter(w=>w.set==='far'&&!w.like)})).then(s=>{
+const heavens=()=>far=far||Promise.all([need('catalog/view.js'),T.code==='ru'?0:need(`catalog/lang/${T.code}.js`),need('stars.js'),read('world/neutrons.json',{neutrons:[]}),read('world/clusters.json',{clusters:[]}),read('world/rogues.json',{rogues:[]}),read('world/nebulae.json',{nebulae:[]}),isles?need('world/galaxies/book.js').then(()=>isles.load()).catch(e=>{console.warn(e);return [];}):[]]).then(([,,,dense,herds,lone,gas,outer])=>window.GenesisStars({nested:true,deep:[[strays,'worlds',lone],[crowds,'stars',herds],[mists,'stars',gas],[isles,'stars',outer]].filter(q=>q[0]).map(([d,f,s])=>Object.assign(d,{stars:d[f](s)})),dead:{stars:pulsars.stars(dense),dress:pulsars.dress,words:pulsars.words},sky,anchor:()=>anchor(),onFrame:hear,open:id=>go(id),alive:async()=>{if(S.alien)await strange();return worlds.filter(w=>w.id==='earth'||w.living);},atlas:worlds.filter(w=>w.set==='far'&&!w.like)})).then(s=>{
   stars=s;twins();s.seek(quest,(list,typing)=>{if(set!=='far')return;const here=list.includes(host);if(here)wheel.swap(list,host.id);else wheel.fill(list,list[0]&&list[0].id);clearTimeout(late);if(!here&&list[0])late=setTimeout(()=>{if(set==='far'&&stars.list===list)choose(list[0]);},typing?700:0);});
   if(set==='far'&&host&&s.has(host))wheel.swap(s.list,host.id);return s;}).catch(e=>{far=null;console.warn(e);quest.textContent=T('Каталог не загрузился. Обновите страницу.');return null;});
 const twins=()=>{for(const w of worlds)if(w.like&&w.set==='far'){const m=worlds.find(x=>x.id===w.like);if(m)w.title=m.title;}};      // two answers for one planet carry one name
@@ -146,7 +146,8 @@ let tiny=null,crewed={};const known=()=>tiny=tiny||sheets.then(([o,n,c])=>{
   for(const r of o.hosts.sun){const w=worlds.find(x=>x.id===r[0]);if(w&&w.set==='solar')Object.assign(w,{ecc:r[3],guess:false,M0:(r[4]+r[5]*today)*Math.PI/180});}
   remote(o,today);if(fresh&&now&&(now.M0!=null||now.awayKm||now.ly)&&goal){const w=worlds.find(x=>x.id===now.id)||now;gauges({...w},300);}
   return window.GenesisArc({worlds,T,main:id=>wheel.has(id)||sorted('solar').some(w=>w.id===id),orbits:o,names:n[T.code]||{},icons:{rock:ROCK,craft:CRAFT_ICON}});}).catch(e=>{console.warn(e);return null;});
-const up=w=>{const id=w.parent||w.like;return id?worlds.find(x=>x.id===id)||stars&&stars.find(id)||undefined:undefined;},top=w=>{let h=w;for(let p;(p=up(h));)h=p;return h;};   // the world of the wheel that a moon or a craft belongs to
+const up=w=>{const id=w.parent||w.like;return id?worlds.find(x=>x.id===id)||stars&&stars.find(id)||undefined:undefined;},root=w=>{let h=w;for(let p;(p=up(h));)h=p;return h;},
+  top=w=>{let h=w;for(let p;!(set==='far'&&wheel.has(h.id))&&(p=up(h));)h=p;return h;};   // the world of the wheel that a moon or a craft belongs to
 const ground=w=>w&&(w.tiny||w.swarm)?up(w)||host:w;                                                        // the world on the screen when this item is chosen
 const opened=new Set();let full=[];const inSight=id=>full.find(x=>x.id===id)||full.find(x=>x.live===id);
 async function arc(h,w,open=opened){
@@ -595,7 +596,7 @@ addEventListener('genesis:card',e=>{             // a card opened from a point o
 const pairOf=w=>{const e=Object.entries(MODES).find(([k,m])=>k===w.id||m[0]===w.id);return e&&worlds.some(x=>x.id===e[0])&&worlds.some(x=>x.id===e[1][0])?[[e[1][0],e[1][1]],[e[0],e[1][2]]]:null;};
 function modes(w){const p=pairOf(w),e=$('#modes');e.hidden=!p;if(p)e.innerHTML=p.map(([id,t])=>`<button type="button" data-mode="${id}" aria-pressed="${id===w.id}">${esc(T(t))}</button>`).join('');}
 $('#modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(b)choose(worlds.find(w=>w.id===b.dataset.mode));});
-function open(w){const on=top(w).id;if(set!==w.set||!wheel.has(on)){set=w.set;dealt='';lay();if(stars&&w.set==='far'&&!stars.has(top(w)))stars.reset();sets();wheel.fill(row(),on);}choose(w);}
+function open(w){const on=root(w).id;if(set!==w.set||!wheel.has(on)){set=w.set;dealt='';lay();if(stars&&w.set==='far'&&!stars.has(root(w)))stars.reset();sets();wheel.fill(row(),on);}choose(w);}
 async function go(id){
   if(id==='stars'){await heavens();id=stars?stars.lead:S.lead;}
   if(/^(mine=|my-)/.test(id)){const f=await workshop();if(!f)return false;if(id[4]==='=')try{await f.load(id.slice(5));}catch(e){console.warn(e);}const w=worlds.find(x=>x.id===id)||worlds.find(x=>x.id==='my-star');if(now===w)forge.show(w);else open(w);return true;}

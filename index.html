@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.GENESIS_V='?v=a540de3ef5';window.GENESIS_PAIR='?e=570d9b7cb2';window.GENESIS_PACKED=true</script>
+<head><script>window.GENESIS_V='?v=ccbcc0430f';window.GENESIS_PAIR='?e=570d9b7cb2';window.GENESIS_PACKED=true</script>
 <script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
 if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<script src="pinch.js?v=a540de3ef5"></script>
+<script src="pinch.js?v=ccbcc0430f"></script>
 <title>GENESIS: другие миры вблизи</title>
 <meta name="description" content="Атлас планет GENESIS: по измеренным числам планеты модель считает её воздух, климат и тела, которые могли бы там жить.">
 <meta property="og:title" content="GENESIS: какая жизнь возможна на других планетах">
@@ -101,13 +101,13 @@ input[type=range]::-moz-range-thumb{width:40px;height:40px;border-radius:50%;bor
 .rod span{position:absolute;right:38px;font-size:12px;line-height:1;margin-top:-6px;color:#c5cfe4;white-space:nowrap;text-shadow:0 0 6px #000;opacity:0;transition:opacity .3s;pointer-events:none}.explore.near .rod span,.lift:hover .rod span{opacity:1}
 .lift output{width:52px;display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 3px #000,0 0 8px #000}.lift output b{font-size:16px;font-weight:600;line-height:1.2;transition:font-size .4s}.lift output small{font-size:13px;line-height:1.2;color:#d3dbec}.lift output small.why{white-space:normal;text-align:right;width:min(210px,46vw)}.explore.near .lift output b{font-size:26px}.explore.near .lift output small{font-size:14px;color:#fff}
 .foot{position:absolute;z-index:3;left:36vw;right:calc(var(--edge) + clamp(330px,27vw,430px) + 90px);bottom:18px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;pointer-events:none}
-.foot details{pointer-events:auto;font-size:14px;line-height:1.4;color:#c5cfe4;max-width:60ch;display:flex;flex-direction:column}.foot summary{cursor:pointer;list-style:none;color:#a9b4cf;min-height:32px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff50}.foot summary::-webkit-details-marker{display:none}.foot p{padding:12px 16px;border-radius:14px;background:#0a0f1fe6}.foot details[open]{order:-1}
+.foot details{pointer-events:auto;font-size:14px;line-height:1.4;color:#c5cfe4;max-width:60ch;display:flex;flex-direction:column}.foot summary{cursor:pointer;list-style:none;color:#a9b4cf;min-height:32px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff50}.foot summary::-webkit-details-marker{display:none}.foot p{padding:12px 16px;border-radius:16px;background:var(--window);box-shadow:var(--rim),0 14px 44px #0006;-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6)}.foot details[open]{order:-1}
 .foot button{pointer-events:auto;min-height:48px;padding:0 24px;border-radius:99px;background:#fff;color:#04060a;font-weight:500}
 .explore.near .foot{left:var(--edge);right:var(--edge)}
 /* Places on the body, classes of satellites, and what the pointer is on. */
 .spots{position:absolute;z-index:3;left:34vw;right:calc(var(--edge) + clamp(330px,27vw,430px) + 92px);bottom:116px;text-align:center;pointer-events:none}.spots[hidden]{display:none}
 .spots div{display:flex;flex-wrap:wrap;justify-content:center;gap:0 18px}.spots button{pointer-events:auto;min-height:36px;font-size:15px;color:#c5cfe4;text-shadow:0 0 8px #000,0 0 2px #000;border-bottom:1px solid #ffffff45}.spots button:hover,.spots button[aria-pressed=true]{color:#fff;border-color:var(--star)}
-.spots p{display:inline-block;max-width:56ch;margin-bottom:10px;padding:10px 16px;border-radius:14px;background:#0a0f1fd9;font-size:15px;line-height:1.4;color:#f3f6fb}.spots p:empty{display:none}
+.spots p{display:inline-block;max-width:56ch;margin-bottom:10px;padding:10px 16px;border-radius:16px;background:var(--window);box-shadow:var(--rim),0 14px 44px #0006;-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);font-size:15px;line-height:1.4;color:#f3f6fb}.spots p:empty{display:none}
 .explore.near .spots{left:20vw;right:20vw}
 .gauge.alone{grid-column:1/-1;border-right:0;padding-right:0}
 @media(max-width:1100px) and (min-width:821px) and (min-height:501px){.spots{right:calc(var(--edge) + 390px)}.gauges{width:300px}.lift{right:calc(var(--edge) + 316px)}.foot{display:none}.explore.near .foot{display:flex}}
@@ -153,7 +153,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .scene-names .scene-glow{all:unset;position:absolute;left:0;top:0;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#fff 0 3%,rgb(var(--c)) 6%,rgba(var(--c),.42) 12%,rgba(var(--c),.13) 28%,rgba(var(--c),.04) 48%,transparent 68%)}.scene-names .scene-glow[hidden]{display:none}
 /* The class of a star: its letter in its colour, on its disc in the wheel and among the filters. */
 .world-item em{position:absolute;left:0;top:0;min-width:20px;height:20px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:var(--k);color:#10131c;box-shadow:0 0 0 2px #05070d;font:700 12px/20px Geologica,system-ui,sans-serif;text-align:center}
-.seek .classes{display:flex;gap:4px;width:100%}.seek .chips .classes button{flex:0 1 29px;min-width:0;height:auto;min-height:0;aspect-ratio:1;padding:0;border-radius:50%;text-align:center;font-weight:600;font-size:13px;line-height:1;color:var(--k);border-color:color-mix(in srgb,var(--k) 45%,transparent)}.seek .chips .classes button[aria-pressed=true]{background:var(--k);color:#10131c}.stars .wheel{margin-top:30px}
+.seek .classes{display:flex;gap:4px;width:100%}.seek .chips .classes button{flex:0 1 29px;min-width:0;height:auto;min-height:0;aspect-ratio:1;padding:0;border-radius:50%;text-align:center;font-weight:600;font-size:13px;line-height:1;color:var(--k);box-shadow:var(--pill-rim),0 0 0 1px color-mix(in srgb,var(--k) 40%,transparent)}.seek .chips .classes button[aria-pressed=true]{background:var(--k);box-shadow:0 0 12px var(--k);color:#10131c}.stars .wheel{margin-top:30px}
 @media(max-width:1100px){.seek .classes{gap:3px;justify-content:center}.seek .chips .classes button{font-size:12px}}
 /* The place in the Galaxy (galaxy.js): a small map in the corner beside the planet. */
 .galaxy{position:absolute;z-index:3;left:33vw;top:76px;display:flex;align-items:center;gap:10px;transition:opacity .4s;pointer-events:none}.galaxy:empty{display:none}
@@ -213,7 +213,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .gauge.known small{display:block!important}.gauge.known canvas{display:none}
 @media(max-height:830px) and (min-width:821px) and (min-height:501px){.gauge.known small{font-size:12px;line-height:1.25;margin-top:1px}}
 @media(max-width:1100px) and (min-width:821px) and (min-height:501px){.explore .g-fall{right:calc(var(--edge) + 330px);bottom:20px}}
-@media(max-width:820px){.explore .g-fall{right:auto;left:12px;transform:none;width:calc(100% - 150px);bottom:auto;top:calc(58svh - 74px);padding:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}.explore .g-fall .do{margin:0}.explore:has(.g-fall:not([hidden])) .galaxy{display:none}.explore.near .g-fall{top:auto;bottom:12px;position:fixed;width:calc(100% - 24px);padding:12px;background:#10162bf5;border-radius:26px}}
+@media(max-width:820px){.explore .g-fall{right:auto;left:12px;transform:none;width:calc(100% - 150px);bottom:auto;top:calc(58svh - 74px);padding:0;background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}.explore .g-fall .do{margin:0}.explore:has(.g-fall:not([hidden])) .galaxy{display:none}.explore.near .g-fall{top:auto;bottom:12px;position:fixed;width:calc(100% - 24px);padding:12px;background:var(--window);border-radius:26px}}
 @media(max-width:820px){.sets:has(:nth-child(3)){left:8px;right:8px;gap:0 14px;flex-wrap:nowrap}.sets:has(:nth-child(3)) button{font-size:14px;white-space:nowrap}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1500px){.sets:has(:nth-child(3)){gap:0 14px}.sets:has(:nth-child(3)) button{font-size:14px;white-space:nowrap}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1240px){.sets:has(:nth-child(3)){max-width:min(31vw,300px)}.explore:not(.slim):has(#sets>:nth-child(3))>.name{top:184px}}      /* two lines beside the hours of the day */
@@ -223,7 +223,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(min-width:1101px){.explore.near.orbiting .dial{opacity:1;pointer-events:auto}.explore.near.orbiting::before{opacity:1}.explore.near.orbiting label.crafts{pointer-events:auto}}
 .arcs{display:none}.kinds[hidden],.aboard .kinds{display:none}
 @media(max-width:1100px){.explore:is(.crafts:not(.near),.near.orbiting) .arcs{display:flex;align-items:center;gap:8px;position:absolute;z-index:5;left:var(--edge);top:126px;min-height:44px;padding:0 16px 0 8px;font-size:14px;color:#fff;cursor:pointer}.arcs img{width:28px;height:28px;border-radius:50%}.explore.near.dialed .dial{opacity:1;visibility:visible;pointer-events:auto}.explore.pilot .arcs{left:var(--left);top:calc(126px + var(--top))}}
-@media(max-width:820px){.explore.dialed .dial,.explore.pilot.dialed>.dial{display:block!important;position:fixed;z-index:9;left:0;right:0;top:auto;bottom:0;padding-top:12px;box-sizing:content-box;border-radius:18px 18px 0 0;background:#0a0f1ff5}}
+@media(max-width:820px){.explore.dialed .dial,.explore.pilot.dialed>.dial{display:block!important;position:fixed;z-index:9;left:0;right:0;top:auto;bottom:0;padding-top:12px;box-sizing:content-box;border-radius:18px 18px 0 0;background:var(--window);box-shadow:var(--rim)}}
 /* whose data this is and what may be done with the page: in sight on every screen, beside the number of the build */
 .terms{position:fixed;z-index:9;left:214px;bottom:0;display:flex;gap:10px;font-size:11px;line-height:1.2}.terms a{padding:4px 0 3px;color:#d5dcec;opacity:.8;text-shadow:0 0 4px #000,0 0 2px #000;text-decoration:underline;text-underline-offset:2px;text-decoration-color:#ffffff50}.terms a:hover{opacity:1}
 @media(min-width:821px) and (min-height:501px){.foot{bottom:32px}}
@@ -292,7 +292,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore.slim>.where b{font-size:14px}.explore.slim>.where small{font-size:11px}.explore.slim:is(.hours,.ages,.facts)>.where{visibility:hidden}
 .explore.slim.low>.where{top:calc(var(--t) + 2px);left:170px;max-width:calc(100vw - 430px);height:38px}
 /* Many numbers (a galaxy): rows as high as their words, the panel scrolls by itself */
-.gauges.long{grid-template-rows:none!important;grid-auto-rows:max-content!important;align-content:start;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent;padding-right:10px;margin-right:-10px}
+.gauges.long{grid-template-rows:none!important;grid-auto-rows:max-content!important;align-content:start;padding-right:10px;margin-right:-10px}
 .gauges.long .gauge{justify-content:start;gap:2px}.gauges.long .gauge b{font-size:clamp(19px,1.5vw,24px)}.gauges.long .gauge b:empty{display:none}.gauges.long .gauge small{display:block}.gauges.long .gauge:is(.alias,.lack,.nova,.known) b{font-size:17px;line-height:1.3;letter-spacing:0}
 .gauges.long .gauge canvas{flex:none;height:60px}.gauges.long .gauge.photo canvas{height:auto;aspect-ratio:var(--as,4/3);max-height:42svh;border-radius:14px;margin:6px 0 4px}
 @media(max-width:820px){.gauges.long{overflow:visible;margin-right:20px;padding-right:0}.gauges.long .gauge.photo canvas{max-height:none}}
@@ -300,15 +300,15 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(min-width:821px) and (min-height:501px){.explore:not(.near):has(.g-fall:not([hidden])) .spots{bottom:172px}}
 /* Near the ground snow, ice, cloud or foam may lie under the words, and shadows alone lose there: every word stands on a small dark plate of its own and the
    glass is darker. What a plate adds outside is taken back by a margin, so nothing moves when it comes. */
-.explore.near{--plate:#0a0f1fa6}
+.explore.near{--plate:linear-gradient(160deg,#ffffff29,#ffffff0a 45%,#ffffff17),#0c1222bd;--pill:var(--plate)}
 @media(pointer:fine){.explore.near .glass{background-color:#0c1222a8}}
-.explore.near .bar>*{background-color:var(--plate);border-radius:99px}.explore.near .bar [aria-current=page]{text-shadow:none}
+.explore.near .bar>*{background:var(--plate);border-radius:99px}.explore.near .bar [aria-current=page]{text-shadow:none}
 .explore.near .bar>.code{padding:0 14px;margin:0 -14px}.explore.near .bar>:is(.sound,.langs){box-shadow:none}
 .explore.near .bar>.logo{position:relative;background:none}.explore.near .bar>.logo::before{content:"";position:absolute;z-index:-1;inset:-2px -20px -4px -6px;border-radius:18px;background:var(--plate)}.explore.near .bar>.logo img{filter:none}
 .explore.near .rod span{color:#fff;padding:4px 6px;margin:-10px -6px 0 0;border-radius:99px;background:var(--plate)}
 .explore.near .thermo .says{box-sizing:content-box;padding:6px 10px;margin:-6px -4px;border-radius:12px;background:var(--plate)}
 .explore.near .lift output{align-self:flex-end;width:max-content;margin:0 -10px 0 -999px;padding:4px 10px;border-radius:12px;background:var(--plate)}
-.explore.near:not(.slim) .spots div{gap:8px 12px}.explore.near:not(.slim) .spots div>button{padding:0 14px;border:0;border-radius:99px;background:var(--plate);color:#fff}
+.explore.near:not(.slim) .spots div{gap:8px 12px}.explore.near:not(.slim) .spots div>button{padding:0 14px;border:0;border-radius:99px;background:var(--plate);box-shadow:var(--pill-rim);color:#fff}
 .explore.near .foot summary{min-height:0;padding:6px 14px;border-radius:99px;background:var(--plate)}
 .explore.near .scene-names span,.explore.near .herds p,.explore.near .terms a,.explore.near .scene-credit{background:var(--plate);border-radius:6px}.explore.near .herds p{padding:3px 8px}
 .explore.near .terms a{padding-inline:4px;margin-inline:-4px;opacity:1}.explore.near .scene-credit{padding:2px 6px;opacity:1;width:max-content;max-width:40vw;margin-inline:auto}
@@ -383,7 +383,7 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 .article .gt-life{padding:0}.article .gt-figs{gap:12px 18px;margin-bottom:18px}.article .gt-figs b{font-size:20px}.article .gt-figs span{display:block;font-size:12.5px;line-height:1.2}.article .gt-row{margin-bottom:11px;font-size:14px}.gt-more{grid-area:foot}.article .gt-more p{font-size:14px}
 @media(min-width:821px){
   .article .part.ages{padding:20px 0 6px}.article .gt-in>h2,.article .gt-when{white-space:nowrap}.article .gt-in{grid-template-areas:"head head head" "say globe life" "bar bar bar" "foot foot foot";grid-template-columns:minmax(0,4fr) minmax(0,4fr) minmax(0,3fr)}.article .gt-globe{min-height:min(38svh,420px);height:auto}
-  .article .gt-aside .gt-in{grid-template-areas:"head head" "say life" "bar bar" "foot foot";grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 28px}.gt-aside .gt-life{align-self:center;padding:16px 18px 8px!important;border-radius:22px;background:#0a0f1f99}
+  .article .gt-aside .gt-in{grid-template-areas:"head head" "say life" "bar bar" "foot foot";grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 28px}.gt-aside .gt-life{align-self:center;padding:16px 18px 8px!important;border-radius:22px;background:var(--pill);box-shadow:var(--pill-rim)}
   .article .gt-aside .gt-figs{grid-template-columns:repeat(3,1fr)}.article .gt-figs b{white-space:normal}
 }
 @media(min-width:821px) and (max-height:849px),(min-width:821px) and (max-width:1199px){
@@ -435,12 +435,12 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 .alive .tell{min-height:44px;font-size:15px;color:#eef2fb;text-decoration:underline;text-decoration-color:#ffffff59;text-underline-offset:6px}
 .chances,.links{list-style:none;margin:0;padding:0;display:grid;gap:10px;max-width:1180px}
 .chances li,.links button{border-radius:22px;background:linear-gradient(160deg,#ffffff24,#ffffff0d 45%,#ffffff17);box-shadow:inset 0 1px 1px #ffffff40}
-.chances{grid-template-columns:repeat(4,1fr);grid-auto-rows:clamp(210px,var(--room),380px)}
-.chances li{display:flex;flex-direction:column;padding:16px 18px 14px;min-width:0}.chances svg{flex:1 1 0;min-height:0;width:100%;margin:8px 0}
+.chances{grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(clamp(210px,calc(var(--room) - 20px),380px),auto)}
+.chances li{display:flex;flex-direction:column;padding:16px 18px 14px;min-width:0}.chances svg{flex:none;height:clamp(56px,38%,150px);width:100%;margin:10px 0}.chances h4{min-height:1.2em}
 .chances strong{font-size:clamp(21px,1.9vw,32px);font-weight:600;line-height:1.1;letter-spacing:-.01em}.chances p{margin:8px 0 0;font-size:15px;line-height:1.25;color:#cdd6ea}
 .chances .yes strong{color:#8ff0b0}.chances .may strong{color:#ffd98a}.chances .rare strong{color:#ffb38a}.chances .no strong{color:#b9c2d8}.chances .no svg{filter:grayscale(1);opacity:.42}
 .odd>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px;margin-top:9px;font-size:14px;line-height:1.2;color:#cdd6ea}.odd span+span{color:#fff;font-weight:500;white-space:nowrap}.unsure{display:block;position:relative;flex:0 0 100%;height:7px;margin-top:5px;border-radius:4px;background:#ffffff24}.unsure b{position:absolute;inset:0;min-width:4px;border-radius:4px;background:#ffd98a}.unsure .soft{background:linear-gradient(90deg,#ffd98a40,#ffd98ab0)}
-.unsure .blank{background:repeating-linear-gradient(115deg,#ffffff70 0 5px,transparent 5px 11px)}
+.article .chances .odd p{font-size:14px}.article .alive .guess{flex:1 1 300px;max-width:100ch;margin:0;font-size:14px;line-height:1.35;color:#c5cfe4}
 .links{grid-template-columns:repeat(5,1fr);gap:12px 26px;grid-auto-rows:clamp(150px,calc((var(--room) - 12px)/2),240px)}
 .links li{position:relative;min-width:0}.links button{display:flex;flex-direction:column;width:100%;height:100%;padding:13px 15px 11px;text-align:left;color:#fff;transition:background .25s}.links button:hover{background:#ffffff33}
 .links svg{flex:1 1 0;min-height:0;width:100%;margin:5px 0}.links strong{font-size:clamp(18px,1.6vw,27px);font-weight:600;line-height:1.1;letter-spacing:-.01em}.links span{margin-top:3px;font-size:14px;line-height:1.2;color:#cdd6ea}
@@ -450,37 +450,39 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 .habitat{position:relative;max-width:1180px;height:calc(var(--room) - 62px);min-height:236px;max-height:640px;border-radius:24px;overflow:hidden;background:#12253a}
 .habitat .land,.habitat .body{position:absolute;inset:0;width:100%;height:100%}.habitat .body img{width:100%;height:100%;object-fit:contain}
 .habitat .who{position:absolute;left:0;bottom:0;padding:60px 90px 16px 22px;color:#fff;pointer-events:none;background:radial-gradient(ellipse at 0 100%,#000b,#0006 45%,transparent 70%)}.habitat h4{font-size:clamp(23px,2vw,34px);font-weight:600;line-height:1.1;color:#fff}.habitat p{margin:4px 0 0;font-size:16px;line-height:1.3;color:#fff}.habitat .kin{font-size:14px;color:#dfe6f7}
-.habitat .beside{position:absolute;right:16px;top:14px;width:156px;height:96px;padding:6px 8px;border-radius:16px;background:#0a0f1f99;pointer-events:none;box-sizing:content-box}
-.habitat .turn{position:absolute;top:50%;width:48px;height:48px;margin-top:-24px;border-radius:50%;font-size:30px;line-height:1;color:#fff;background:#0a0f1f8c;transition:background .2s}.habitat .turn:hover{background:#0a0f1f}.habitat.lone .turn{display:none}.habitat .back{left:14px}.habitat .turn.on{right:14px}
+.habitat .beside{position:absolute;right:16px;top:14px;width:156px;height:96px;padding:6px 8px;border-radius:16px;background:var(--pill);box-shadow:var(--pill-rim);pointer-events:none;box-sizing:content-box}
+.habitat .turn{position:absolute;top:50%;width:48px;height:48px;margin-top:-24px;border-radius:50%;font-size:30px;line-height:1;color:#fff;background:var(--pill);box-shadow:var(--pill-rim);transition:background .2s}.habitat .turn:hover{background:#0a0f1f}.habitat.lone .turn{display:none}.habitat .back{left:14px}.habitat .turn.on{right:14px}
 .faces{display:flex;gap:6px;max-width:1180px;margin-top:10px;overflow:auto hidden;scrollbar-width:none;position:relative}.faces::-webkit-scrollbar{display:none}
 .faces button{flex:none;width:66px;height:52px;padding:6px;border-radius:14px;background:#ffffff1c}.faces :is(img,svg,canvas){width:100%;height:100%;object-fit:contain}.faces [aria-current]{box-shadow:inset 0 0 0 2.5px #fff}
 .grown{position:relative;max-width:1240px;height:var(--room);min-height:250px}.grown svg{display:block;overflow:visible}
 .tip{padding:0;gap:4px;position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100px;padding-bottom:5px!important;color:#fff}.tip :is(img,svg,canvas){width:min(88px,100%);height:60px;object-fit:contain;transition:transform .3s cubic-bezier(.2,1.3,.4,1)}.tip:hover :is(canvas,img){transform:scale(1.2)}:is(.tip,.faces) .plant{filter:brightness(2.2) saturate(1.3)}
 .tip span{min-height:29px;font-size:13px;line-height:1.1;text-align:center;text-shadow:0 0 8px #000}.tip i{font-style:normal;color:#ffd98a}.origin{position:absolute;transform:translate(16px,-50%);font-size:14px;color:#dfe6f7}
 .dead{font-size:14px;color:#c5cfe4}.dead::before{content:'×';margin-right:7px;font-size:19px;line-height:1;color:#aeb7d0;vertical-align:-2px}
-.alive-more{width:min(860px,calc(100vw - 24px));max-height:min(86svh,900px);margin:auto;padding:26px 30px 30px;border:0;border-radius:28px;overflow:auto;overscroll-behavior:contain;color:#eef2fb;background:#141b2ef2;box-shadow:inset 0 1px 1px #ffffff40,0 30px 90px #000a}
-.alive-more::backdrop{background:#0009}.alive-more .shut{position:sticky;float:right;z-index:3;top:0;width:44px;height:44px;border-radius:50%;font-size:26px;line-height:1;color:#fff;background:#ffffff26}
+.alive-more.glass{--glass-r:28px;width:min(860px,calc(100vw - 24px));max-height:min(86svh,900px);margin:auto;padding:0;border:0;overflow:hidden;color:#f6f8fc}.alive-more[open]{display:flex}
+.alive-more .scrolls{flex:1;min-width:0;padding:26px 18px 30px 30px}
+.alive-more::backdrop{background:#0006}.alive-more .shut{position:absolute;z-index:3;right:20px;top:18px;width:44px;height:44px;padding:0;border-radius:50%;font-size:26px;line-height:1;background-color:#2b3550}.alive-more :is(h2,h3){padding-right:56px}
 .alive-more .say svg{display:block;height:130px}.alive-more .say h3{font-size:30px;margin:12px 0}.alive-more .say p{font-size:18px;line-height:1.5}.alive-more a{color:#ffd98a}
-.alive-more .genesis-life{--bg:#000;--panel:#0000;--line:#3a4668;--ink:#eef2fb;--mute:#b4bed6;--acc:#fff4e4;--accink:#0b1024;--leaf:#6cc493;--sel:#1f2a4d;color-scheme:dark;clear:both}
-.alive-more .genesis-life>*{display:none}.alive-more [data-part=odds]>#odds,.alive-more [data-part=reasons]>#reasons,.alive-more [data-part=card]>main{display:block;padding:0;margin:0}.alive-more .genesis-life .panel{padding:0}.alive-more .genesis-life .panel:has(>.tree){display:none}
+.alive-more .genesis-life{--bg:#000;--panel:#0000;--line:#3a4668;--ink:#eef2fb;--mute:#d3dcee;--acc:#fff4e4;--accink:#0b1024;--leaf:#6cc493;--sel:#1f2a4d;color-scheme:dark;clear:both}
+.alive-more .genesis-life>*{display:none}.alive-more [data-part=reasons]>#reasons,.alive-more [data-part=card]>main{display:block;padding:0;margin:0}.alive-more .genesis-life .panel{padding:0}.alive-more .genesis-life .panel:has(>.tree){display:none}
 .alive-more .genesis-life h2{font-size:28px;line-height:1.15;margin:0 0 14px}.alive-more .genesis-life p{font-size:16px;line-height:1.5}.alive-more .genesis-life .note{font-size:14px}
-@media(min-width:821px) and (max-width:1199px){.links{gap:12px 18px}.links li:not(:last-child)::after{right:-14px;width:7px;height:7px}.links span{font-size:12.5px}.links h4,.chances h4{font-size:13.5px}.chances li{padding:13px 14px 12px}}
+@media(min-width:821px) and (max-width:1199px){.links{gap:12px 18px}.links li:not(:last-child)::after{right:-14px;width:7px;height:7px}.links span{font-size:12.5px}.links h4,.chances h4{font-size:13.5px}.chances li{padding:12px 14px 11px}.chances h4{min-height:2.4em}.chances svg{height:58px;margin:6px 0}.chances strong{font-size:20px}.odd>div{margin-top:7px;font-size:13px}.article .alive .guess{font-size:12.5px}.article .chances p{margin-top:4px;font-size:13px}}
 @media(min-width:821px) and (max-height:760px){.alive{--room:calc(100svh - var(--strip) - 226px)}.alive h3{font-size:28px;margin-bottom:10px}.alive .alive-foot{margin-top:4px}.links button{padding:9px 12px 8px}.links span{font-size:12.5px}.tip :is(img,svg,canvas){height:46px}.tip{height:92px}}
 @media(max-width:820px){
-  .chances{grid-template-columns:1fr 1fr;grid-auto-rows:minmax(208px,auto);gap:8px}.chances li{padding:13px 13px 12px;border-radius:18px}.chances strong{font-size:20px}
+  .article .part.chance{padding-bottom:84px}.chances{grid-template-columns:1fr 1fr;grid-auto-rows:auto;gap:8px}.chances li{position:relative;padding:12px 13px 13px;border-radius:18px}.chances strong{font-size:20px}
+  .chances h4{min-height:36px;padding-right:54px;margin-bottom:6px}.chances svg{position:absolute;right:10px;top:9px;width:58px;height:38px;margin:0}.odd>div{margin-top:7px;font-size:13px}.article .chances p{margin-top:3px}.article .alive .guess{font-size:12.5px}
   .links{grid-template-columns:1fr 1fr;grid-auto-rows:168px;gap:10px 22px}.links button{border-radius:18px;padding:12px 13px 10px}.links strong{font-size:19px}.links span{font-size:13px}.links li:not(:last-child)::after{right:-17px;width:8px;height:8px}
   .links li:nth-child(even):not(:last-child)::after{display:none}
   .habitat{height:max(300px,calc(100svh - var(--low) - 250px));border-radius:20px}.habitat .who{padding:50px 20px 14px 16px}.habitat .beside{width:118px;height:73px;right:10px;top:10px}.faces button{width:58px;height:46px}
   .grown{height:auto;min-height:0}.tip{transform:translate(4px,-50%);flex-direction:row;height:52px;gap:8px;width:154px;justify-content:flex-start}.tip :is(img,svg,canvas){width:60px;height:46px;flex:none}.tip span{min-height:0;text-align:left;font-size:12.5px;overflow-wrap:anywhere;min-width:0}.origin{transform:translate(-8px,16px)}
-  .alive-more{padding:18px 18px 24px;border-radius:22px}
+  .alive-more.glass{--glass-r:22px}.alive-more .scrolls{padding:18px 8px 24px 18px}.alive-more .shut{right:14px;top:12px}
 }
 </style>
 <style>/* «Другие звёзды»: search and filters over the wheel, and the page of a planet of the catalogue (stars.js) */
 .seek{display:none}.stars .seek{display:block;position:absolute;z-index:3;left:var(--edge);top:136px;width:min(calc(34vw - var(--edge)),400px)}
-.seek input{width:100%;height:46px;padding:0 16px;border-radius:14px;border:1px solid #ffffff2e;background:#0b1226d0;color:#fff;font:inherit;font-size:16px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-.seek input::placeholder{color:#a9b4cf}.seek input:focus-visible{outline:2px solid var(--star);outline-offset:1px}
-.seek .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.seek .chips button{min-height:34px;padding:0 12px;border-radius:17px;border:1px solid #ffffff2e;background:#0b1226b0;color:#dbe2f2;font-size:14px;transition:background .2s,color .2s}
-.seek .chips button:hover{border-color:#ffffff70}.seek .chips [aria-pressed=true]{background:#fff;border-color:#fff;color:#0a1020}
+.seek input{width:100%;height:46px;padding:0 18px;border:0;font:inherit;font-size:16px}
+.seek input::placeholder{color:#d3dcee}.seek input:focus-visible{outline:2px solid var(--star);outline-offset:1px}
+.seek .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.seek .chips button{min-height:34px;padding:0 12px;border-radius:17px;border:0;background:var(--pill);box-shadow:var(--pill-rim);color:#f1f5fc;font-size:14px;transition:background .2s,color .2s}
+.seek .chips button:hover{background-color:#4a5677}.seek .chips [aria-pressed=true]{background:#fff;box-shadow:0 0 14px #ffffff59;color:#0a1020;font-weight:600}
 .seek p{display:flex;gap:4px 16px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:14px;color:#a9b4cf}.seek [data-reset]{color:#fff;font-size:14px;min-height:30px;text-decoration:underline;text-underline-offset:4px}.seek [hidden]{display:none}
 .far-planet{position:absolute;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}.far-planet[hidden]{display:none}.explore .sky .far-planet{transition:opacity .35s}.sky.flat>canvas:not(.far-planet){pointer-events:none}.far-planet:active{cursor:grabbing}
 @media(min-width:821px) and (min-height:501px){.stars .name{display:none}.stars .wheel{top:clamp(270px,38svh,330px)}.explore.near .seek{opacity:0;pointer-events:none}}
@@ -492,6 +494,7 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 .reading:has(.far-paper) .gauges{display:none}
 @media(max-width:1100px) and (min-width:821px) and (min-height:501px){.seek .chips{gap:5px;margin-top:8px}.seek .chips button{padding:0 9px;font-size:13px;min-height:32px}.seek p{margin-top:6px}.stars .wheel{top:310px}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1240px){.explore:not(.slim):has(#sets>:nth-child(3)) .seek{top:178px}.explore.stars:not(.slim):has(#sets>:nth-child(3)) .wheel{top:350px}}      /* the line of sets takes two rows */
+@media(max-height:700px) and (min-width:821px) and (min-height:501px){.seek input{height:40px;padding:0 14px;font-size:14px}.seek .chips{gap:4px;margin-top:7px}.seek .chips button{min-height:28px;padding:0 9px;font-size:12.5px}.seek p{margin-top:4px}}
 </style>
 <style>/* The age of the system (epochs.js): one line between the wheel and the instruments, under the planet. */
 .epochs{--glass-r:20px;position:absolute;z-index:4;left:34vw;right:calc(var(--edge) + clamp(330px,27vw,430px) + 92px);bottom:36px;padding:10px 14px 8px;font-size:14px;line-height:1.35;container-type:inline-size}
@@ -530,13 +533,14 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 @container (max-width:290px){.epochs .age b{font-size:15px}.epochs .when{font-size:11px;letter-spacing:-.03em}.epochs .now{padding:0 7px;font-size:12px}.epochs .run{width:30px;height:30px}.epochs .head{gap:5px}}
 @container (max-width:330px){.epochs .say{min-height:82px}.epochs .say p{-webkit-line-clamp:5}.epochs .step{width:24px}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore:has(.epochs:not([hidden])) .galaxy button{width:40px}}
-/* Things of our days: their places, animals and verdicts have no meaning in another age. */
-.explore.epoch :is(.spots,.gauge.life,.name p,.herds){visibility:hidden}
+/* Things of our days: their places and verdicts have no meaning in another age. The animals of that age have: their button, their names and what is known of them (wildlife.js). */
+.explore.epoch :is(.gauge.life,.name p){visibility:hidden}
+.explore.epoch .spots :is(p:not(.past),.clock,div>button:not([data-herds])),.explore:not(.epoch) .spots p.past{display:none}
 /* A low window keeps the scale itself: the words of the chapter wait for more room, else the panel lies on the planet and on its buttons. */
 @media(min-width:821px) and (min-height:501px) and (max-height:760px){.epochs .say{display:none}.explore:has(.epochs:not([hidden])){--epochs:152px}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.spots .craft-button{white-space:nowrap}}
 /* Above the scale the names of places lie on the planet itself: on ice and clouds plain words are lost. */
-@media(min-width:821px) and (min-height:501px){.explore:not(.near):has(.epochs:not([hidden])) .spots div>button:not(.craft-button){background:#0a0f1fa8;border-radius:99px;padding:0 12px;text-decoration:none;border:0}}
+@media(min-width:821px) and (min-height:501px){.explore:not(.near):has(.epochs:not([hidden])) .spots div>button:not(.craft-button){background:var(--pill);box-shadow:var(--pill-rim);border-radius:99px;padding:0 12px;text-decoration:none;border:0}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore:not(.near):has(.epochs:not([hidden])) .spots div>button:not(.craft-button){display:none}.explore .g-in.far{right:calc(var(--edge) + 390px)!important}}
 /* The keys of the camera go up with the button they stand beside. The small globe of today's lands waits while the lands are elsewhere. */
 @media(min-width:821px) and (min-height:501px){.explore.near:has(.epochs:not([hidden]))>.helm{bottom:calc(var(--fold) + 2px)}}
@@ -560,7 +564,7 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 .mine:not(.looking) .gauges{display:none}.mine .gauges{top:138px}.mine .galaxy,.mine .foot,.mine .spots,.mine .explore-clock{display:none}.mine.looking .forge{bottom:auto}
 .forge-top{display:flex;gap:8px;align-items:center}.forge-two{display:flex;flex:1;padding:3px;border-radius:99px;background:#ffffff1c}.forge-two button{flex:1;min-height:42px;border-radius:99px;font-size:16px;color:#c5cfe4;transition:background .25s,color .25s}.forge-two [aria-pressed=true]{background:#f3f6fb;color:#0a0f1f}
 .forge .only,.forge-sheet .only{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#ffffff1c}.forge button:disabled{opacity:.35;cursor:default}
-.forge-in{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding-right:6px;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent;-webkit-mask:linear-gradient(#000 calc(100% - 22px),transparent);mask:linear-gradient(#000 calc(100% - 22px),transparent);padding-bottom:20px}.forge-in>*{flex:none}
+.forge-in{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding-right:6px;-webkit-mask:linear-gradient(#000 calc(100% - 22px),transparent);mask:linear-gradient(#000 calc(100% - 22px),transparent);padding-bottom:20px}.forge-in>*{flex:none}
 .forge-name{width:100%;height:48px;padding:0;border:0;border-bottom:1px solid #ffffff38;background:none;color:#fff;font:500 26px/1.1 Geologica,system-ui,sans-serif;letter-spacing:-.02em;border-radius:0;user-select:text;-webkit-user-select:text}.forge-name:focus{outline:0;border-color:var(--star)}
 .dial-row{display:grid;grid-template-columns:1fr auto;align-items:baseline;font-size:15px;color:#c5cfe4;position:relative}.dial-row output{font-size:17px;color:#fff;font-variant-numeric:tabular-nums}.dial-row input{grid-column:1/-1;height:38px;margin:0;--track:#ffffff70}
 .dial-row input::-webkit-slider-runnable-track{height:6px;background:var(--track);border-radius:9px}.dial-row input::-moz-range-track{height:6px;background:var(--track);border-radius:9px}
@@ -614,7 +618,7 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 .explore.slim .name{position:absolute;z-index:3;left:0;right:0;top:auto;bottom:calc(var(--panel) + 40px);padding:0;max-width:none;text-align:center;pointer-events:none}.explore.slim .name p{display:none}.explore.slim .modes{margin:0}.explore.slim .modes button{min-height:30px;padding:0 12px;font-size:13px}
 .explore.slim .spots,.explore.slim.near .spots{position:absolute;left:0;right:0;bottom:var(--panel);padding:0;text-align:center}
 .explore.slim .spots div{flex-wrap:nowrap;justify-content:safe center;gap:6px;padding:0 12px;overflow:auto hidden;scrollbar-width:none;pointer-events:auto}
-.explore.slim .spots div>button{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:99px;background:#0a0f1fb8;font-size:13px;white-space:nowrap}.explore.slim .spots div>button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f;text-shadow:none}
+.explore.slim .spots div>button{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:99px;background:var(--pill);box-shadow:var(--pill-rim);font-size:13px;white-space:nowrap}.explore.slim .spots div>button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f;text-shadow:none}
 .explore.slim .spots p{margin:0 12px 6px;padding:8px 12px;font-size:13px;line-height:1.35;max-width:none}.explore.slim .spots .clock{display:none}.explore.slim:not(.pilot):has(#home:not([hidden])) .spots p{margin:0 86px 50px 12px}
 /* Plates under the logo and the round buttons at the right */
 .explore.slim .tool{position:absolute;z-index:4;right:var(--r);top:calc(var(--row) + 4px);width:40px;height:40px;--glass-r:50%;display:grid;place-items:center;padding:0;border:0;cursor:pointer}
@@ -645,11 +649,11 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 /* The facts: a sheet from below */
 .explore.slim .shade{position:absolute;inset:0;z-index:9;background:#0006}.explore.slim:is(.facts,.seeking) .shade{display:block}
 .explore.slim .gauges,.explore.slim .terms{display:none}
-.explore.slim.facts .gauges{display:grid;position:absolute;z-index:10;left:0;right:0;top:auto;bottom:0;margin:0;width:auto;max-height:66%;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;padding:6px calc(4px + var(--r)) calc(46px + var(--b)) calc(4px + var(--l));grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:148px;border-radius:22px 22px 0 0;background:#0a0f1ff2;opacity:1;transform:none;pointer-events:auto}
+.explore.slim.facts .gauges{display:grid;position:absolute;z-index:10;left:0;right:0;top:auto;bottom:0;margin:0;width:auto;max-height:66%;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;padding:6px calc(4px + var(--r)) calc(46px + var(--b)) calc(4px + var(--l));grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:148px;border-radius:22px 22px 0 0;background:var(--window);box-shadow:var(--rim);opacity:1;transform:none;pointer-events:auto}
 .explore.slim.facts .gauge b{font-size:19px}.explore.slim.facts .gauge h2{font-size:12.5px}.explore.slim.facts .gauge small{font-size:11.5px;line-height:1.25}.explore.slim.facts .gauge:first-child,.explore.slim.facts .gauge:first-child+.gauge:not(.wide){border-top:0}
 .explore.slim.facts .terms{display:flex;position:absolute;z-index:11;left:0;right:0;bottom:0;margin:0;justify-content:flex-end;gap:14px;padding:0 var(--r) var(--b);font-size:12px;background:#0a0f1f}.explore.slim.facts .terms a{padding:12px 4px}body:has(.explore.slim.facts) .build{z-index:12;bottom:calc(15px + var(--b))!important;left:var(--l)!important}
 /* The search among the stars: a sheet under the logo */
-.explore.slim.stars .seek{display:none}.explore.slim.stars.seeking .dial{z-index:10}.explore.slim.stars.seeking .seek{display:block;position:fixed;z-index:10;left:var(--l);right:var(--r);top:calc(var(--row) + 4px);width:auto;padding:12px;border-radius:20px;background:#0a0f1ff2}
+.explore.slim.stars .seek{display:none}.explore.slim.stars.seeking .dial{z-index:10}.explore.slim.stars.seeking .seek{display:block;position:fixed;z-index:10;left:var(--l);right:var(--r);top:calc(var(--row) + 4px);width:auto;padding:12px;border-radius:20px;background:var(--window);box-shadow:var(--rim)}
 .explore.slim.stars.seeking :is(#wheel,.arc,#moons){visibility:hidden}
 /* Panels of a black hole and of the way inside a moon */
 .explore.slim .g-fall:not([hidden]){left:var(--l);right:64px;top:auto;bottom:calc(var(--panel) + 44px);width:auto}
@@ -756,7 +760,7 @@ still.fetchPriority = 'high'; still.dataset.square = 1; still.src = src; still.h
 Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', left: x - r * 5 / 4 + 'px', top: y - r * 5 / 4 + 'px' });
 })();
 </script>
-<script fetchpriority="high" src="atlas/i18n.js?v=a540de3ef5"></script>
+<script fetchpriority="high" src="atlas/i18n.js?v=ccbcc0430f"></script>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><span style="position:relative;display:block;line-height:0"><img src="genesis.svg" alt="GENESIS" width="126" height="48"><span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>
     <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
@@ -787,30 +791,30 @@ Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', 
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
-<script fetchpriority="high" src="site.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="atlas/star.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="atlas/glass.js?v=a540de3ef5"></script><script fetchpriority="high" src="atlas/slide.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="atlas/daytime.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="atlas/lamp.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="atlas/weather.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="atlas/touch.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="atlas/detail.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="atlas/manometer.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="atlas/thermometer.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="article.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="satellites.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="arc.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="holes.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="neutrons.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="rogues.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="guests.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="clusters.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="nebulae.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="galaxies.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="address.js?v=a540de3ef5"></script>
+<script fetchpriority="high" src="site.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="atlas/star.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="atlas/glass.js?v=ccbcc0430f"></script><script fetchpriority="high" src="atlas/slide.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="atlas/daytime.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="atlas/lamp.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="atlas/weather.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="atlas/touch.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="atlas/detail.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="atlas/manometer.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="atlas/thermometer.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="article.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="satellites.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="arc.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="holes.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="neutrons.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="rogues.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="guests.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="clusters.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="nebulae.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="galaxies.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="address.js?v=ccbcc0430f"></script>
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
-<script fetchpriority="high" src="sound.js?v=a540de3ef5"></script>
-<script fetchpriority="high" src="wildlife.js?v=a540de3ef5"></script>
-<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.85;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 5px #000">24.12.2026 00:15 · 2052566 · 2052566</small>
+<script fetchpriority="high" src="sound.js?v=ccbcc0430f"></script>
+<script fetchpriority="high" src="wildlife.js?v=ccbcc0430f"></script>
+<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.85;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 5px #000">24.12.2026 00:52 · 1bcdcee · 2052566</small>
 </body>
 </html>

@@ -315,7 +315,7 @@ const CSS=`.gt{position:relative;container:gt/inline-size;background:var(--gt-bg
 .gt-row{margin:0 0 14px;font-size:15px}.gt-row div{display:flex;justify-content:space-between;gap:10px}.gt-row em{font-style:normal;color:#a9b4cf;text-align:right;font-variant-numeric:tabular-nums}
 .gt-row i{position:relative;display:block;height:4px;margin-top:6px;background:#ffffff24}.gt-row i u{position:absolute;inset:0 auto 0 0;background:#6cc493}.gt-row i u+u{opacity:.42}
 .gt-bar{grid-area:bar;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 18px;align-items:start;padding-top:14px}
-.gt-bar button.gt-b{width:56px;height:56px;border-radius:50%;border:1.5px solid #ffffff80;background:#04060a80;color:#fff;cursor:pointer;display:grid;place-items:center;padding:0;transition:background-color .2s,color .2s}.gt-bar button.gt-b:hover{background:#fff;color:#04060a}.gt-b svg{width:22px;height:22px;fill:currentColor;display:block}
+.gt-bar button.gt-b{width:56px;height:56px;border-radius:50%;border:0;background:var(--pill,#04060a80);box-shadow:var(--pill-rim,inset 0 0 0 1.5px #ffffff80);color:#fff;cursor:pointer;display:grid;place-items:center;padding:0;transition:background-color .2s,color .2s}.gt-bar button.gt-b:hover{background:#fff;color:#04060a}.gt-b svg{width:22px;height:22px;fill:currentColor;display:block}
 .gt-steps{display:flex;gap:8px}
 .gt-track{position:relative;height:56px}
 .gt-track canvas{position:absolute;left:0;right:0;top:19px;width:100%;height:18px;border-radius:9px;display:block}
