@@ -222,13 +222,20 @@ async function mount(canvas, o) {
   const heap = (bytes, call) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); try { return call(p); } finally { M._free(p); } };
   // Every worker costs a hundred megabytes, so from afar a few of them do. The others come when the camera goes down, and stand in the pool
   // once they hold the same bodies; they go when it has been far away for half a minute, and their heaps with them.
-  const few = Math.min(o.workers, o.lean ? 2 : 3), hired = new Set(), opens = new Map(), treads = []; let low = 0;
+  const few = Math.min(o.workers, o.lean ? 2 : 3), hired = new Set(), opens = new Map(), treads = []; let low = 0, toil = 0, rush = 0;
   const tell = m => { if (m.open !== undefined) { opens.set(m.open, m); for (const w of hired) w.need++; } if (m.close !== undefined) opens.delete(m.close); if (m.tread !== undefined && treads.push(m) > 4000) treads.shift(); for (const w of pool.concat([...hired])) w.postMessage(m); };
-  const joins = w => { if (w.need > 0 || !hired.delete(w)) return; for (const m of treads) w.postMessage(m); pool.push(w); for (const b of opens.keys()) open[b] = (open[b] || 0) + 1; };
+  const joins = w => { if (w.need > 0 || !hired.delete(w)) return; for (const m of treads) w.postMessage(m); pool.push(w); for (const b of opens.keys()) open[b] = (open[b] || 0) + 1; retire(); };
+  // The one a fresh worker came for leaves as soon as it has nothing in hand.
+  const retire = () => { for (const w of pool) if (w.old) { const i = pool.indexOf(w.old); if (i < 0) w.old = null; else if (!w.old.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(i, 1); w.old.terminate(); w.old = null; for (const b in open) open[b]--; return; } } };
   const crew = high => {
-    const now = performance.now(); if (high < 2e6) low = now;
-    if (now - low < 100) while (pool.length + hired.size < o.workers) { const w = hire(); w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); }
-    else if (now - low > 30000) for (let i = pool.length; i-- > 0 && pool.length > few;) if (!pool[i].jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(i, 1)[0].terminate(); for (const b in open) open[b]--; }
+    const now = performance.now(); if (high < 2e6) low = now; retire();
+    const load = pool.reduce((n, w) => n + w.jobs, 0), far = now - low > 30000; if (load || packs.size) toil = now; if (load < pool.length * 2) rush = now;
+    const all = pool.length + hired.size, calm = !hired.size && now - toil > 12000;
+    // More hands for work that lasts, not for a handful of tiles.
+    if (now - low < 100 && all < o.workers && now - rush > 1000) while (pool.length + hired.size < o.workers) { const w = hire(); w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); }
+    else if (pool.length > few && (far || calm)) for (let i = pool.length; i-- > 0 && pool.length > few;) if (!pool[i].jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(i, 1)[0].terminate(); for (const b in open) open[b]--; }
+    // A heap never gets smaller: one that has swollen over a town is let go in a quiet minute, once a fresh worker holds the same bodies.
+    else if (pool.length === few && !hired.size && !packs.size && (calm || far && load < few)) { const old = pool.find(w => w.heap > 1.4 * Math.max(w.fresh || 0, 9e7)); if (old) { const w = hire(); w.old = old; w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); } }
   };
   const hire = () => {
     const w = new Worker(HERE + 'ground-worker.js'); w.jobs = 0;
@@ -236,9 +243,9 @@ async function mount(canvas, o) {
     w.onmessage = e => {
       const m = e.data; if (m.packed !== undefined) { packs.get(m.packed)(m); packs.delete(m.packed); return; } if (hired.has(w) && (m.opened !== undefined || m.failed !== undefined)) { w.need--; joins(w); if (m.opened !== undefined) return; }
       if (m.opened !== undefined) { open[m.opened] = (open[m.opened] || 0) + 1; return; } if (m.failed !== undefined) { view.lost = m.why; M._world_bare(m.failed); return; }
-      if (m.grow) { w.jobs--; jobs[m.body]--; const name = new TextEncoder().encode(m.grow + '\0'), b = new Uint8Array(m.bytes); heap(name, l => heap(b, p => M._world_give(l, m.body, m.face, m.level, m.x, m.y, p, b.length))); return; }
-      w.jobs--; jobs[m.body]--; w.heap = m.heap; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
-      heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p));
+      if (m.grow) { w.jobs--; if (m.heap) w.heap = m.heap; jobs[m.body]--; const name = new TextEncoder().encode(m.grow + '\0'), b = new Uint8Array(m.bytes); heap(name, l => heap(b, p => M._world_give(l, m.body, m.face, m.level, m.x, m.y, p, b.length))); return; }
+      w.jobs--; jobs[m.body]--; w.heap = m.heap; w.fresh = w.fresh || m.heap; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
+      heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); w.postMessage({ spare: m.sheet }, [m.sheet]);
     };
     return w;
   };
@@ -303,8 +310,8 @@ async function mount(canvas, o) {
     const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), g = document.createElement('canvas').getContext('webgl2'); if (!g) return pixels(url);
     g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); g.bindFramebuffer(g.FRAMEBUFFER, g.createFramebuffer());
     g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, g.getParameter(g.TEXTURE_BINDING_2D), 0);
-    const data = new Uint8Array(im.width * im.height * 4); g.readPixels(0, 0, im.width, im.height, g.RGBA, g.UNSIGNED_BYTE, data); const lose = g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
-    return { data, width: im.width, height: im.height };
+    const wide = im.width, high = im.height, data = new Uint8Array(wide * high * 4); g.readPixels(0, 0, wide, high, g.RGBA, g.UNSIGNED_BYTE, data); g.deleteTexture(g.getParameter(g.TEXTURE_BINDING_2D)); im.close(); g.canvas.width = g.canvas.height = 1; const lose = g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+    return { data, width: wide, height: high };
   };
   // A large picture goes over in squares, for a canvas of all of it is more than a phone allows; half the size where memory is short.
   const photo = async (body, url, first) => {
@@ -399,6 +406,9 @@ async function mount(canvas, o) {
         return;
       } catch (e) { console.warn('world: ' + e.message); at[key] = 0; if (turn > 1 || /does not open|: 404/.test(e.message)) return void heapText(name, n => M._world_wreck_model(n, +whole, 0, 0)); await new Promise(r => setTimeout(r, 1500 * 3 ** turn)); }
     },
+    /// The scene gave the hulls and their surfaces back: the next dive brings them anew.
+    wreckless() { hulls = null; for (const n of Object.keys(came)) delete came[n]; },
+    felled() { for (const n of Object.keys(plants)) if (n !== 'plants.json') delete plants[n]; },
     /// Who lives in the seas: Earth has its list in the module and a measured temperature, other worlds what GENESIS computed.
     async seas(body) {
       try {
@@ -706,6 +716,8 @@ async function mount(canvas, o) {
     /// Who is near under water: {name, latin, distance}.
     /// Share of the sides of the picture that is drawn: less than one while the video card is busy. sharp(.5) holds it for a measurement, sharp(0) lets go.
     sharp(fix = -1) { return M._world_scale(fix); },
+    /// For measurements: seconds the scene stands still after a journey, so that the browser gives back what was deleted; 0: never.
+    breath(seconds) { M._world_breath(seconds); return this; },
     near() { return M.UTF8ToString(M._world_near()).split('\n').filter(Boolean).map(l => { const [name, latin, d] = l.split('\t'); return { name, latin, distance: +d }; }); },
     /// Neutron stars: how many times slower than in truth the one in view is shown turning, null if it is none; beams and lines of the field, which no eye would see, drawn or not.
     get slower() { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'neutron' ? M._world_slower(i) : null; },
@@ -850,7 +862,13 @@ async function mount(canvas, o) {
   };
   await new Promise((ok, no) => {
     page.ok = ok; page.no = no; canvas.id = 'canvas';
-    if (!o.check) { const get = canvas.getContext.bind(canvas); canvas.getContext = (...a) => { const g = get(...a); if (g && a[0] === 'webgl2' && !building) building = ahead(g); return g; }; }
+    // `flat` takes the first corner of a triangle, as Metal does. For the last one, the rule of WebGL, Safari writes every list of triangles anew
+    // into buffers of its own and never gives them back: two gigabytes after a flight over Paris. All three corners carry the same flat values here.
+    const get = canvas.getContext.bind(canvas); canvas.getContext = (...a) => {
+      const g = get(...a); if (!g || a[0] !== 'webgl2') return g;
+      const first = g.getExtension('WEBGL_provoking_vertex'); if (first) first.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL);
+      if (!o.check && !building) building = ahead(g); return g;
+    };
     window.Module = M = { canvas, world: page, locateFile: f => HERE + f, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };
     const s = document.createElement('script'); s.src = HERE + 'world.js'.replace('world', 'engine'); s.onerror = () => no(new Error('engine.js')); document.head.append(s);
   });
