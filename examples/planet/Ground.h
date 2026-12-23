@@ -97,6 +97,8 @@ public:
     /// a guess has to work it out again once more is known, or it differs from one worker to another.
     virtual std::uint64_t guesses() const { return 0; }
     virtual std::uint64_t arrivals() const { return 0; }
+    /// Switches answers for a draft on or off (Heights::draft()) and says how it was. Who keeps a number for tiles to come asks with drafts off.
+    virtual bool sketch(bool) const { return false; }
 };
 
 class Ground final : public Surface, private Craters {
