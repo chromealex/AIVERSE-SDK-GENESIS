@@ -141,7 +141,7 @@ float stormLight(vec3 u,vec3 n,vec3 s){ float day=1.; for(int i=0;i<int(uStorm.w
     day*=mix(.42,1.,stormSun(x,stormTop(r,soft,uStormMore[i].y,W.xy),to,dot(s,A.xyz)/l,W.z,e,uStormMore[i].y,W.xy,6e3)); float cliff=smoothstep(1.-soft*1.6,1.,r)*(1.-smoothstep(1.,1.+soft*1.6,r)); day*=1.-cliff*dot(x,to)/max(r,.01)*.55; }
   return day; }
 )";
-    // For the volume: before what the clouds are made of. Wants uUp, tex0 and high().
+    // For the volume: before what the clouds are made of. Wants uUp, uSharp, tex0 and high().
     static constexpr const char* kNear=R"(
 layout(std140) uniform U2 { vec4 wAt,wEast,wNorth,wWall,wMore,wTint,wSun; };   // middle from the eye, 1/radius of the wall; axes, width over height, angle; wall, depth, sense, kind; second wall, storm over eye, softness, core
 vec2 stormXY(vec3 p){ vec3 v=p-wAt.xyz; return vec2(dot(v,wEast.xyz)/wEast.w,dot(v,wNorth.xyz))*wAt.w; }
@@ -155,7 +155,7 @@ vec4 storm(inout vec3 p,float h){ stormBand=stormDry=stormCore=stormCalm=0.; if(
   if(jet){ float f=atan(x.y,x.x),k=abs(fract(f*.9549297)-.5)*1.0471976; r*=mix(cos(k)/.9549,1.,.12); }      // as stormHex
   if(dry) soft=.22;
   if((kind<2.5||kind>3.5)&&wWall.x+wWall.y>0.){
-    float w=soft*4.5+.02,cliff=dry?0.:1.-smoothstep(w*.4,w,abs(r-1.)); if(wMore.x>0.) cliff=max(cliff,1.-smoothstep(w*.4,w,abs(r-wMore.x))); vec2 n=vec2(.5); if(cliff>0.) n=stormStreak(x,r,h,length(p)*uFoot);
+    float w=soft*4.5+.02,cliff=dry?0.:1.-smoothstep(w*.4,w,abs(r-1.)); if(wMore.x>0.) cliff=max(cliff,1.-smoothstep(w*.4,w,abs(r-wMore.x))); vec2 n=vec2(.5); if(cliff>0.) n=stormStreak(x,r,h,length(p)*uSharp);
     float rr=r-(n.x-.5)*soft*7.*cliff,floor_=1.-smoothstep(1.-soft*2.,1.+soft,rr);
     if(kind>.5&&kind<1.5) o=vec4(wWall.x*stormHole(rr,soft,0.)-wWall.y*exp(-pow((rr-1.-soft*3.)/(soft*2.+.03),2.)),0.,cliff*.8,n.y);      // stands over a moat
     else o=vec4(stormTop(rr,soft,wMore.x,wWall.xy),floor_,cliff,n.y);
