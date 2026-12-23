@@ -7,6 +7,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - World viewer: Venus has no more ridges of dunes a hundred metres high all over its plains. Dunes stand only in its three named fields; the plains have low wrinkle ridges as wide as the measured ones, slabs and rubble.
+- World viewer on AIVERSE, another age: the ground of that age is worked out while the camera is still on its way down, so that it no longer waits 191 km up.
+- Site: Hubble, the ISS, Webb and LRO have pictures of their models on the cards like all other spacecraft; before, a stand-in icon was shown.
 - World viewer: [virtual sun shadows](docs/world-viewer.md#виртуальные-тени-солнца) of the engine on computers, for now only with `?pages=1`.
 - World viewer: no tree stands in the sea, a lake or a river. Town trees were planted where the map says land although the measured ground lies under water there, and parks were planted over their own ponds; now both the outline of the water and its level count, for the forest too (`Surface::water`, `town::streets`).
 - World viewer and site: comas and tails for the comets Halley, Borrelly, Tempel 1, Wild 2, Hartley 2 and 67P near the Sun; a highlight takes the scene to a day when the tail was there. Lengths from pictures where they were measured, an estimate for three of them, and the captions say which ([docs](docs/guests.md)). Another active comet near by no longer cuts the tail of the one before the eye (`Glow.h`, test `world_glow`).
