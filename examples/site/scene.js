@@ -16,7 +16,7 @@ window.GenesisScene = async (canvas, o) => {
   const globes = Object.fromEntries(o.worlds().filter(w => w.maps).map(w => [w.id, w.maps]));
   const cards = await fetch('globes.json' + (window.GENESIS_V || '')).then(r => r.json()).catch(e => { console.warn(e); return {}; });      // every globe.json in one file
   let view = null;      // frames come before mount() has returned: a world of another star loads for long
-  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', ...(window.SITE && window.SITE.cities ? { cities: window.SITE.cities, peaks: window.SITE.peaks || null } : {}), models: window.SITE && window.SITE.models || null, globes: id => globes[id], infos: url => cards[url], animals: null, anchor: o.anchor, start: o.start,
+  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', ...(window.SITE && window.SITE.cities ? { cities: window.SITE.cities, peaks: window.SITE.peaks || null } : {}), models: window.SITE && window.SITE.models || null, ...(window.SITE && window.SITE.past ? { past: window.SITE.past } : {}), globes: id => globes[id], infos: url => cards[url], animals: null, anchor: o.anchor, start: o.start,
     onFrame: () => tick() });
   // A star with its planets: from so far that the widest orbit fits beside the panels, a little from above, as the Solar System is drawn.
   const AU = 1.495978707e11; let whole = null;
@@ -111,6 +111,7 @@ window.GenesisScene = async (canvas, o) => {
       const t0 = performance.now(), turn = ((lon - s.lon + 540) % 360 + 360) % 360 - 180; going = { body, lat, lon };
       (function step() { const t = Math.min(1, (performance.now() - t0) / 1400), k = t * t * (3 - 2 * t); if (view.state().body !== body) { going = null; return; } if (t < 1) { view.sunOver(s.lat + (lat - s.lat) * k, s.lon + turn * k); shining = requestAnimationFrame(step); } else { going = null; view.sunOver(back ? null : lat, lon); } })();
     },
+    get year() { return view.year || null; }, season(ls) { cancelAnimationFrame(shining); going = null; view.season(ls); },      // the time of the year: the second slider of atlas/daytime.js, the thermometer
     polar: false, get bodies() { return facts || (facts = o.facts ? new Map(o.facts().map(b => [b.id, b])) : null); },
     craft(id) { return view.craft(id); }, home() { const s = view.state(); if (s.craft) view.show(s.body, !still); else if (whole && whole.id === s.body) overlook(whole, !still); else view.home(); }, rise() { if (whole && whole.id === view.state().body) overlook(whole, !still); else view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
     drive(x, y, dt) { view.drive(x, y, dt); }, gaze(x, y, dt) { view.gaze(x, y, dt); }, get steers() { return view.steers; },      // the glass sticks (atlas/touch.js)
