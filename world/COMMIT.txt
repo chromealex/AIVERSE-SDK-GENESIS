@@ -1,1 +1,1 @@
-606f3bcb7e2cc83eceeacdc8b5acc87424ac9ce7 (claude/project-thread-1tdkth): 6f84d9eb plus a lighter bed in the deep (dd0e1bbc) and phone speed (8ebb319f). Engine ddd399ac. Full CTest 329/329 on 4a01effb, scene tests 45/45 on this one. Mac not run.
+b60abf138db8c2d82568d2adb0a59f21b33a9744 (main): a32f3cdf plus lighter ground shaders for phones (745535e9). Engine ddd399ac. CTest 329/329 on 4a01effb, 64/64 scene and site tests on this commit. Mac not run.
