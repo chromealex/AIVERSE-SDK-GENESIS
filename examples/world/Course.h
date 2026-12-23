@@ -652,7 +652,8 @@ private:
         Trip t; t.on=true; t.from=view_.body; t.to=to; t.v=trip_.on ? trip_.v : 0; t.aside=std::max(shift_,0.);
         const Axes look=view_.axes; t.q=quat(look); t.distance=view_.focus; t.off=view_.eye-look.z*t.distance;
         const Anchor a=w.anchor(t.from), b=w.anchor(to); const Vec u=w.apart(t.from,to); const double far=length(u);
-        const bool high=view_.galaxy>.01; t.abroad=far>.05*kLy && !high;
+        const auto of=[&](int i, const Anchor& q) { return q.host>=0 ? q.host : i; };
+        const bool high=view_.galaxy>.01; t.abroad=far>.05*kLy && !high && of(t.from,a)!=of(to,b);     // from star to star of one cluster: straight
         if(high) t.mid=t.q;             // already above the Galaxy: only down
         else if(t.abroad) t.mid=looking(kGalaxyPole-kGalaxyCentre*.62,kGalaxyCentre);
         else {
@@ -763,6 +764,8 @@ public:
             // The hole is met low over its gas, a quiet one with the brightest part of the Milky Way behind it to bend.
             a.closest=b.radius*.5; a.gas=b.radius*a.fit; a.side=b.fit<5 ? course::rotate(a.axes.in(course::kGalaxyCentre)*-1,{0,1,0},.1) : course::unit(Vec{.55,.2,.8});
         }
+        // A cluster or a nebula is met as it is known from here, and the wheel leads to whatever in it the pointer is at.
+        if(b.look==world::Body::Place) { a.closest=b.radius*.5; a.gas=b.radius*a.fit; a.side=course::unit(a.axes.in(space.place(i,date)*-1)); }
         if(b.look==world::Body::Neutron) { a.closest=3; a.side=course::unit(Vec{.8,.42,.45}); }      // a little above the equator: both beams and the arches of the field are in the picture
         int star=i; while(star>=0 && !world::Space::shines(space.bodies[std::size_t(star)])) star=space.bodies[std::size_t(star)].parent;
         if(star>=0 && star!=i) a.star=space.from(i,star,date);
