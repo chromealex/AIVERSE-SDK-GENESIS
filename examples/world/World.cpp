@@ -32,6 +32,7 @@
 #include "Sky.h"
 #include "Star.h"
 #include "Bergs.h"
+#include "Pack.h"
 #include "Epoch.h"
 #include "Era.h"
 #include "Stones.h"
@@ -106,7 +107,7 @@ class World {
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
     Rings* rings=nullptr;
-    Floes* floes=nullptr;
+    Floes* floes=nullptr; Pack* pack=nullptr;
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
     Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Fallen* fallen=nullptr;
     std::vector<Name> labels;
@@ -513,7 +514,7 @@ public:
         if (floes=k.get(); !add(std::move(k))) floes=nullptr;
         // Icebergs; the sea refracts what of them is under it.
         auto i=std::make_unique<Bergs>(Bergs::Hooks{airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
-            [this](Vec dir) { double h=0; if (!ground.bed(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h)) h=0; return Bergs::Water{h,ground.ice(seaOf,dir)}; },{}});
+            [this](Vec dir) { return Bergs::Water{bedAt(seaOf,dir),pack ? pack->share(dir) : 0}; },{}});
         if (bergs=i.get(); !add(std::move(i))) bergs=nullptr;
         // Ships and aircraft on the bed of the sea: a part of the sheet of the ground, so the sea lies over them.
         auto h=std::make_unique<Wrecks>(Wrecks::Hooks{airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
@@ -523,8 +524,11 @@ public:
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; },lean);
         if (sea=s.get(); !add(std::move(s))) sea=nullptr;
+        // The ice on it lies over its waves.
+        auto q=std::make_unique<Pack>(Pack::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this] { return submerged; }});
+        if (pack=q.get(); !add(std::move(q))) pack=nullptr;
         // Clear water among ice, and the shade of floes and bergs in it.
-        if (sea) sea->ice({[this](Vec dir) { return ground.ice(seaOf,dir); },
+        if (sea) sea->ice({[this](Vec dir) { return pack ? pack->share(dir) : 0; },
             [this](const Frame& f, double reach) { return (bergs && bergs->around(f,reach)) || (floes && floes->parts()>0); },
             [this](gfx::Device& g, const Frame& f) { if (bergs) bergs->cast(g,f,700); if (floes) floes->cast(g,f); }});
         if (sea) {
@@ -644,10 +648,11 @@ public:
     /// Height of the bed that is loaded there; land and unknown places are above the sea.
     double bedAt(int body, Vec dir) const { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : 0; }
     /// What lives in the seas of a body: lines of SeaKinds.h; Earth has its own list.
+    /// The top of the floe or the berg over a place, -1e9 where the water is open.
+    double iceTop(int body, Vec dir) const { double h=-1e9; if (body!=seaOf) return h; if (pack && !pack->top(dir,h)) h=-1e9; return bergs ? std::max(h,bergs->top(dir)) : h; }
     /// For the free camera: floes and bergs from above are ground, under the water it is the bed.
     double under(int body, Vec dir) const {
-        if (dive.air()) return std::max(bedAt(body,dir),bergs && body==seaOf ? bergs->top(dir) : -1e9);
-        double h=0; return ground.bed(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : 0;
+        const double bed=bedAt(body,dir); return dive.air() ? std::max(bed,iceTop(body,dir)) : bed;
     }
     /// No way through floating ice: off the walls of a berg, and down from the lower side of a floe.
     Vec outOfIce(int body, Vec place) const {
@@ -679,10 +684,10 @@ public:
     /// Floes and bergs from above are ground; under the water it is the bed.
     double solidAt(int body, Vec dir) const {
         const double R=space.bodies[std::size_t(body)].radius; const bool sea=extra[std::size_t(body)].sea; double h=0;
-        if (sea && !dive.air()) return ground.bed(body,dir,R,h) ? h : dive.bed();
         if (!ground.height(body,dir,R,h)) h=dive.bed();
+        if (sea && !dive.air()) return h;
         if (sea && !undersea) h=std::max(h,0.0);
-        return bergs && body==seaOf ? std::max(h,bergs->top(dir)) : h;
+        return std::max(h,iceTop(body,dir));
     }
     /// Lets the free camera go from where the eye is. False: no ground known there, a flight, another age.
     /// Not while it is on its way down to a named place: a key pressed there would leave it over the water for good.
@@ -951,7 +956,7 @@ public:
         if (giant && space.bodies[std::size_t(body)].look==Body::Giant) return giant->level(body,dir)-(course.body()==body && !course.flying() && !course.free() ? giant->sunk(body,course.spot().distance) : 0);
         if (x.globe) ground.height(body,dir,space.bodies[std::size_t(body)].radius,h);
         if (!x.sea) return h;
-        if (bergs && body==seaOf) h=std::max(h,bergs->top(dir));
+        h=std::max(h,iceTop(body,dir));
         // Over the waves, not in them.
         if (!sea || body!=seaOf || !waved || h>25) return std::max(h,0.0);
         const double wave=sea->heightAt(dir*space.bodies[std::size_t(body)].radius);
@@ -1377,7 +1382,7 @@ public:
             if (int(i)==beacon) continue;
             if (((!in || px<.02) && !space.heavy(int(i))) || (aged>=0 && b.parent==aged && epoch->now().moons<.5f)) continue;     // before the birth of its moons there are none
             x.seen=true;
-            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
+            if (sea && x.sea && seaOf!=int(i) && (seaOf<0 || int(i)==near)) { seaOf=int(i); sea->set(seaOf,{.radius=b.radius,.gravity=x.gravity,.pressurePa=x.pressure,.dayHours=x.day,.locked=x.locked}); if (floes) floes->set(*dev,seaOf); if (pack) pack->set(*dev,seaOf); if (bergs) bergs->set(seaOf);
                 if (vents) vents->set(seaOf); inhabit(); }
             if (undersea && int(i)==seaOf && int(i)==near && altitude<3e4) need(int(i),8);
 

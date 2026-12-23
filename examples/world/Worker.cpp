@@ -55,6 +55,7 @@ constexpr Grow kGrow[]{
     {"smokes",world::growTape},
     {"plumes",world::growTape},
     {"floes",world::Keels::grow},
+    {"pack",world::Rafts::grow},
     {"stones",planet::Scree::grow},
     {"undersea",world::growBed},
 };
@@ -114,6 +115,7 @@ EMSCRIPTEN_KEEPALIVE void world_maps_drop(Incoming* m) { delete m; }
 EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, Incoming* maps) {
     const std::unique_ptr<Incoming> m(maps); if (m->relief.size()!=std::size_t(w)*std::size_t(h)*2) return -1;
     bodies.push_back(planet::open({std::string_view(json,std::size_t(length)),w,h,m->relief.data(),std::move(m->pictures[0]),std::move(m->pictures[1]),{},std::move(m->pictures[2])}));
+    if (auto* g=planet::groundOf(bodies.back().get())) g->afloat();      // the layers Pack and Floes draw the ice of the sea
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
 /// A rocky planet from its numbers alone (planet/Imagine.h, worlds.json): a globe.json and the files that would lie beside it. Seconds of work.
