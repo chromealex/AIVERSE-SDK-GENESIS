@@ -284,7 +284,7 @@ def swell(profile_top, r, bottom):
     return np.stack([r * np.sin(a), (profile_top + bottom) / 2 + (profile_top - bottom) / 2 * np.cos(a)], 1)
 
 
-# ---- Aera: thick air (4 bar) and .58 g. Hydrogen lifts 4.4 kg a cubic metre there.
+# ---- Aera: thick air (2.2 bar) and .58 g. Hydrogen lifts 2.4 kg a cubic metre there.
 
 def drifter(b):
     """A grazer that never lands: a bladder of hydrogen, a skirt that steers, eight arms that comb the ground cover."""
