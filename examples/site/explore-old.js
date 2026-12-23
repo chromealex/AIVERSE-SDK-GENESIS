@@ -23,8 +23,8 @@ function ofAtlas(p){
     periodDays:f.periodDays,dayHours:f.dayHours,locked:f.locked,ecc:f.eccentricity,guess:!!f.roundAssumed,parent:null};
 }
 const called=b=>{const k='name:'+b.id,t=T(k);return T.code==='ru'?b.name.ru:t===k?b.name.en:t;};
-// Asteroids of the belt are shown beside the belt, those that come close to the Earth and the comet beside the Sun.
-const NEAR=/^(eros|itokawa|ryugu|bennu|toutatis|didymos|churyumov-gerasimenko)$/,group=b=>b.parent?null:NEAR.test(b.id)?'sun':b.id==='arrokoth'||b.small&&b.kind==='asteroid'?'kuiper-belt':b.kind==='asteroid'?'main-belt':null;
+// Asteroids of the belt are shown beside the belt, those that come close to the Earth beside the Sun, the comets beside the comets.
+const NEAR=/^(eros|itokawa|ryugu|bennu|toutatis|didymos|torifune|kamooalewa)$/,group=b=>b.parent?null:NEAR.test(b.id)?'sun':b.kind==='comet'?'comets':b.id==='arrokoth'||b.small&&b.kind==='asteroid'?'kuiper-belt':b.kind==='asteroid'?'main-belt':null;
 function ofSolar(b){
   const f=b.facts||{},t=f.temperatureC||[];
   return {id:b.id,title:called(b),sub:T(({moon:'спутник',dwarf:'карликовая планета',belt:'пояс',asteroid:'астероид',comet:'комета',star:'звезда',ring:'кольца',craft:'космический аппарат'})[b.kind]||''),set:'solar',kind:b.kind,parent:b.parent||null,order:b.order||0,

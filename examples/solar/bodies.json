@@ -792,6 +792,338 @@
    "ready": true
   },
   {
+   "id": "halley",
+   "name": {
+    "ru": "Комета Галлея",
+    "en": "1P/Halley"
+   },
+   "kind": "comet",
+   "parent": null,
+   "order": 70.43,
+   "blurb": "Самая известная комета: возвращается каждые 76 лет, и её приход записывали ещё в Древнем Китае. Следующий раз в 2061 году.",
+   "facts": {
+    "radiusKm": 4.58,
+    "massKg": 220000000000000.0,
+    "gravityMs2": 0.0007,
+    "escapeKmS": 0.0025,
+    "densityKgM3": 547,
+    "dayHours": 52.8,
+    "yearDays": 27730,
+    "distanceKm": 2682000000
+   },
+   "highlights": [
+    {
+     "title": "«Джотто»",
+     "text": "14 марта 1986 года аппарат прошёл в 596 км и впервые снял ядро кометы вблизи: тёмную глыбу длиной 15 км."
+    },
+    {
+     "title": "Темнее угля",
+     "text": "Поверхность отражает 4% света. Лёд спрятан под тёмной коркой."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://www.esa.int/Science_Exploration/Space_Science/Giotto_overview",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Стук, по снимкам «Джотто» и двух «Вег», 1986. Карты цвета нет, он ровный. Комета показана без хвоста. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "from": [
+     15,
+     95
+    ],
+    "stones": {
+     "count": 9000,
+     "min": 0.0009,
+     "max": 0.01,
+     "rule": 2.7
+    },
+    "map": false,
+    "color": [
+     0.144,
+     0.137,
+     0.129
+    ],
+    "start": 0.06,
+    "craters": 0.2,
+    "grit": 1.0
+   },
+   "ready": true
+  },
+  {
+   "id": "borrelly",
+   "name": {
+    "ru": "Комета Борелли",
+    "en": "19P/Borrelly"
+   },
+   "kind": "comet",
+   "parent": null,
+   "order": 70.44,
+   "blurb": "Длинная, как кегля, и одна из самых тёмных в Солнечной системе: отражает всего 3% света.",
+   "facts": {
+    "radiusKm": 2.2,
+    "dayHours": 26,
+    "yearDays": 2502,
+    "distanceKm": 539600000
+   },
+   "highlights": [
+    {
+     "title": "Deep Space 1",
+     "text": "В сентябре 2001 года аппарат прошёл в 2200 км и снял ядро длиной 8 км."
+    },
+    {
+     "title": "Столовые горы",
+     "text": "На снимках видны плоские холмы с крутыми склонами: лёд уходит из-под них, и склоны отступают."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "drawn",
+    "drawn": "форма в деталях, мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/deep-space-1/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Размеры и изгиб взяты со снимков Deep Space 1, но сама форма сделана нами: измеренную модель мы открыть не смогли. Холмы, кратеры, грунт и валуны дорисованы.",
+   "view": {
+    "type": "rock",
+    "pole": [
+     218,
+     -12
+    ],
+    "spinHours": 26,
+    "from": [
+     10,
+     85
+    ],
+    "stones": {
+     "count": 8000,
+     "min": 0.0012,
+     "max": 0.012,
+     "rule": 2.7
+    },
+    "map": false,
+    "color": [
+     0.137,
+     0.129,
+     0.12
+    ],
+    "start": 0.08,
+    "craters": 0.25,
+    "grit": 1.0
+   },
+   "ready": true
+  },
+  {
+   "id": "tempel-1",
+   "name": {
+    "ru": "Комета Темпеля 1",
+    "en": "9P/Tempel 1"
+   },
+   "kind": "comet",
+   "parent": null,
+   "order": 70.45,
+   "blurb": "Комета, в которую люди нарочно врезались, а через шесть лет вернулись посмотреть на след.",
+   "facts": {
+    "radiusKm": 2.83,
+    "massKg": 44600000000000.0,
+    "gravityMs2": 0.000372,
+    "escapeKmS": 0.0015,
+    "densityKgM3": 470,
+    "dayHours": 40.8,
+    "yearDays": 2038,
+    "distanceKm": 470700000
+   },
+   "highlights": [
+    {
+     "title": "Удар Deep Impact",
+     "text": "4 июля 2005 года медный снаряд массой 370 кг выбил кратер около 150 метров. В 2011 году его снял «Стардаст»."
+    },
+    {
+     "title": "Слои",
+     "text": "Ядро сложено пластами, будто его собирали слой за слоем."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/deep-impact/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Томас, Фарнем и коллеги, по снимкам Deep Impact и «Стардаста». Около трети поверхности никто не снял. Карты цвета нет, он ровный. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "pole": [
+     255,
+     64.5
+    ],
+    "spinHours": 40.8,
+    "from": [
+     10,
+     30
+    ],
+    "stones": {
+     "count": 9000,
+     "min": 0.0009,
+     "max": 0.01,
+     "rule": 2.7
+    },
+    "map": false,
+    "color": [
+     0.159,
+     0.147,
+     0.134
+    ],
+    "start": 0.05,
+    "craters": 0.2,
+    "grit": 1.0
+   },
+   "ready": true
+  },
+  {
+   "id": "wild-2",
+   "name": {
+    "ru": "Комета Вильда 2",
+    "en": "81P/Wild 2"
+   },
+   "kind": "comet",
+   "parent": null,
+   "order": 70.46,
+   "blurb": "Отсюда привезли первую кометную пыль: «Стардаст» собрал её на пролёте в 2004 году.",
+   "facts": {
+    "radiusKm": 1.9,
+    "dayHours": 13.5,
+    "yearDays": 2340,
+    "distanceKm": 516100000
+   },
+   "highlights": [
+    {
+     "title": "Пыль кометы",
+     "text": "Частицы поймали в аэрогель. В них нашли глицин: из таких молекул сложены белки."
+    },
+    {
+     "title": "Ямы и шпили",
+     "text": "На снимках видны ямы с отвесными стенами и острые шпили выше ста метров."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "рельеф неснятой стороны, мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/stardust/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Одна сторона измерена по снимкам «Стардаста». Другую никто не видел: её рельеф сделан нами, известны только размеры. Карты цвета нет, он ровный. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "pole": [
+     110,
+     -13
+    ],
+    "spinHours": 13.5,
+    "from": [
+     10,
+     0
+    ],
+    "stones": {
+     "count": 9000,
+     "min": 0.0012,
+     "max": 0.012,
+     "rule": 2.7
+    },
+    "map": false,
+    "color": [
+     0.159,
+     0.149,
+     0.137
+    ],
+    "start": 0.05,
+    "craters": 0.2,
+    "grit": 1.0
+   },
+   "ready": true
+  },
+  {
+   "id": "hartley-2",
+   "name": {
+    "ru": "Комета Хартли 2",
+    "en": "103P/Hartley 2"
+   },
+   "kind": "comet",
+   "parent": null,
+   "order": 70.47,
+   "blurb": "Маленькая и очень бойкая: углекислый газ вырывается из неё и выносит куски льда.",
+   "facts": {
+    "radiusKm": 0.578,
+    "massKg": 240000000000.0,
+    "gravityMs2": 4.79e-05,
+    "escapeKmS": 0.00024,
+    "densityKgM3": 297,
+    "dayHours": 18.34,
+    "yearDays": 2367,
+    "distanceKm": 520000000
+   },
+   "highlights": [
+    {
+     "title": "Гладкая талия",
+     "text": "Между двумя шершавыми концами лежит ровная перемычка: туда оседает пыль."
+    },
+    {
+     "title": "Ледяная метель",
+     "text": "4 ноября 2010 года аппарат прошёл в 700 км и увидел вокруг ядра облако ледяных комков."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/epoxi/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Фарнем и Томас, по снимкам миссии EPOXI. Подробно снята половина ядра, остальное восстановлено по силуэту. Карты цвета нет, он ровный. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "pole": [
+     8,
+     54
+    ],
+    "spinHours": 18.34,
+    "from": [
+     10,
+     85
+    ],
+    "stones": {
+     "count": 14000,
+     "min": 0.0025,
+     "max": 0.03,
+     "rule": 2.7
+    },
+    "map": false,
+    "color": [
+     0.147,
+     0.14,
+     0.132
+    ],
+    "start": 0.05,
+    "craters": 0.08,
+    "grit": 1.1
+   },
+   "ready": true
+  },
+  {
    "id": "ceres",
    "name": {
     "ru": "Церера",
@@ -1485,7 +1817,12 @@
    },
    "caption": "Форма: Томас и коллеги, по снимкам «Галилео», 1993. Мелкие кратеры, грунт и валуны вблизи дорисованы. Подробно снята одна сторона.",
    "view": {
-    "type": "rock", "pole": [168.76, -87.12], "spinHours": 4.634,
+    "type": "rock",
+    "pole": [
+     168.76,
+     -87.12
+    ],
+    "spinHours": 4.634,
     "from": [
      10,
      -150
@@ -1719,7 +2056,12 @@
    },
    "caption": "Форма: команда DART, 2023. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
    "view": {
-    "type": "rock", "pole": [69.58, -72.68], "spinHours": 2.26,
+    "type": "rock",
+    "pole": [
+     69.58,
+     -72.68
+    ],
+    "spinHours": 2.26,
     "from": [
      5,
      20
@@ -1733,6 +2075,483 @@
     "start": 0.07,
     "craters": 0.2,
     "grit": 0.9
+   },
+   "ready": true
+  },
+  {
+   "id": "dimorphos",
+   "name": {
+    "ru": "Диморф",
+    "en": "Dimorphos"
+   },
+   "kind": "moon",
+   "parent": "didymos",
+   "order": 80.171,
+   "blurb": "Первое небесное тело, орбиту которого изменили люди: 26 сентября 2022 года в него врезался аппарат DART. Осенью 2026 года сюда прилетел европейский аппарат «Гера».",
+   "facts": {
+    "radiusKm": 0.075,
+    "massKg": 2540000000.0,
+    "gravityMs2": 3.01e-05,
+    "escapeKmS": 6.7e-05,
+    "densityKgM3": 1437,
+    "dayHours": 11.367,
+    "yearDays": 0.4736,
+    "distanceKm": 1.152,
+    "temperatureC": [
+     -93,
+     -73,
+     -53
+    ]
+   },
+   "highlights": [
+    {
+     "title": "Место удара",
+     "text": "DART врезался сюда на скорости 6 км/с. Год Диморфа стал короче на 33 минуты.",
+     "lat": -8.84,
+     "lon": -95.7,
+     "distanceKm": 0.3
+    },
+    {
+     "title": "След удара",
+     "text": "По первым снимкам «Геры» след удара занимает около 80% ширины тела."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "кратер от удара, мелкие камни и грунт",
+    "links": [
+     "https://dart.jhuapl.edu/",
+     "https://www.heramission.space/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма до удара: команда DART, 2023. Кратер сделан нами: ширина по первым снимкам «Геры», глубина угадана. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "pole": [
+     69.58,
+     -72.68
+    ],
+    "spinHours": 11.3675,
+    "from": [
+     5,
+     -70
+    ],
+    "stones": {
+     "count": 9000,
+     "min": 0.007,
+     "max": 0.055,
+     "rule": 2.6
+    },
+    "start": 0.1,
+    "craters": 0.1,
+    "grit": 1.0
+   },
+   "ready": true
+  },
+  {
+   "id": "gaspra",
+   "name": {
+    "ru": "Гаспра",
+    "en": "Gaspra"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.18,
+   "blurb": "Первый астероид, который люди увидели вблизи: «Галилео» пролетел мимо в 1991 году по пути к Юпитеру.",
+   "facts": {
+    "radiusKm": 6.1,
+    "dayHours": 7.042,
+    "yearDays": 1200,
+    "distanceKm": 330600000
+   },
+   "highlights": [
+    {
+     "title": "Область Данн",
+     "text": "Плоская грань 5 на 7 км: вероятно, скол после большого удара.",
+     "lat": 15,
+     "lon": -15,
+     "distanceKm": 22
+    },
+    {
+     "title": "Молодая поверхность",
+     "text": "Крупных кратеров почти нет. Значит, её обновил удар около 200 миллионов лет назад."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/galileo/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Стук, по снимкам «Галилео», 1991. Снято около 80% поверхности. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "pole": [
+     9.47,
+     26.7
+    ],
+    "spinHours": 7.042,
+    "from": [
+     15,
+     -40
+    ],
+    "stones": {
+     "count": 5000,
+     "min": 0.0009,
+     "max": 0.006,
+     "rule": 2.9
+    },
+    "start": 0.07,
+    "craters": 0.8
+   },
+   "ready": true
+  },
+  {
+   "id": "steins",
+   "name": {
+    "ru": "Штейнс",
+    "en": "Šteins"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.19,
+   "blurb": "Похож на огранённый алмаз. «Розетта» прошла мимо в 2008 году, и кратеры здесь называют в честь драгоценных камней.",
+   "facts": {
+    "radiusKm": 2.63,
+    "dayHours": 6.047,
+    "yearDays": 1327,
+    "distanceKm": 353500000
+   },
+   "highlights": [
+    {
+     "title": "Кратер Алмаз",
+     "text": "2,1 км в поперечнике при размере тела 5 км. Удар едва не расколол астероид."
+    },
+    {
+     "title": "Волчок",
+     "text": "Солнечный свет раскрутил его, и грунт сполз к экватору: отсюда такая форма."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://www.esa.int/Science_Exploration/Space_Science/Rosetta",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: Жорда и коллеги, по снимкам «Розетты» и кривым блеска. Снято около 60% поверхности. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "pole": [
+     91,
+     -62
+    ],
+    "spinHours": 6.047,
+    "from": [
+     -20,
+     30
+    ],
+    "stones": {
+     "count": 6000,
+     "min": 0.001,
+     "max": 0.008,
+     "rule": 2.9
+    },
+    "start": 0.09,
+    "craters": 0.7
+   },
+   "ready": true
+  },
+  {
+   "id": "dinkinesh",
+   "name": {
+    "ru": "Динкинеш",
+    "en": "Dinkinesh"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.2,
+   "blurb": "Самый маленький астероид главного пояса, который видели вблизи. На пролёте «Люси» в 2023 году у него неожиданно нашёлся спутник.",
+   "facts": {
+    "radiusKm": 0.36,
+    "massKg": 469000000000.0,
+    "gravityMs2": 0.000242,
+    "escapeKmS": 0.00042,
+    "densityKgM3": 2400,
+    "dayHours": 3.7387,
+    "yearDays": 1185,
+    "distanceKm": 327900000
+   },
+   "highlights": [
+    {
+     "title": "Хребет и ров",
+     "text": "Вдоль экватора идёт вал, а поперёк длинная борозда: похоже, часть тела сдвинулась, и обломки ушли на орбиту."
+    },
+    {
+     "title": "Селам",
+     "text": "Спутник оказался парой камней, которые касаются друг друга."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/lucy/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма и карта: любители астрономии (ItzImcool, domi9), по снимкам «Люси». Это не модель команды миссии. Снято около половины поверхности. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "pole": [
+     90.64,
+     -63.62
+    ],
+    "spinHours": 3.7387,
+    "from": [
+     10,
+     20
+    ],
+    "stones": {
+     "count": 14000,
+     "min": 0.003,
+     "max": 0.05,
+     "rule": 2.6
+    },
+    "start": 0.07,
+    "craters": 0.25,
+    "grit": 0.9
+   },
+   "ready": true
+  },
+  {
+   "id": "selam",
+   "name": {
+    "ru": "Селам",
+    "en": "Selam"
+   },
+   "kind": "moon",
+   "parent": "dinkinesh",
+   "order": 80.201,
+   "blurb": "Два камня, слипшиеся в один спутник. Такую пару на орбите вокруг астероида увидели впервые.",
+   "facts": {
+    "radiusKm": 0.141,
+    "dayHours": 52.67,
+    "yearDays": 2.1946,
+    "distanceKm": 3.11
+   },
+   "highlights": [
+    {
+     "title": "Имя",
+     "text": "Селам на амхарском языке значит «мир». Так назвали и древнего ребёнка, чей скелет нашли недалеко от скелета Люси."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/lucy/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма и карта: любители астрономии (ItzImcool, domi9), по снимкам «Люси». Это не модель команды миссии. Обратную сторону никто не снял, она угадана. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "pole": [
+     90.64,
+     -63.62
+    ],
+    "spinHours": 52.67,
+    "from": [
+     15,
+     80
+    ],
+    "stones": {
+     "count": 8000,
+     "min": 0.005,
+     "max": 0.035,
+     "rule": 2.7
+    },
+    "start": 0.08,
+    "craters": 0.25,
+    "grit": 0.9
+   },
+   "ready": true
+  },
+  {
+   "id": "donaldjohanson",
+   "name": {
+    "ru": "Дональдджохансон",
+    "en": "Donaldjohanson"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.21,
+   "blurb": "Назван в честь антрополога, который нашёл скелет Люси. Аппарат «Люси» пролетел мимо в апреле 2025 года.",
+   "facts": {
+    "radiusKm": 2.4,
+    "dayHours": 252,
+    "yearDays": 1344,
+    "distanceKm": 356600000
+   },
+   "highlights": [
+    {
+     "title": "Две доли",
+     "text": "Доли Афар и Олдувай соединяет узкая шея. Это обломок столкновения, которое случилось около 150 миллионов лет назад."
+    },
+    {
+     "title": "Долгие сутки",
+     "text": "Один оборот за десять с половиной земных дней."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://science.nasa.gov/mission/lucy/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма: DLR, по снимкам «Люси». Карта: ItzImcool. Дальнюю сторону никто не снял, она угадана. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "pole": [
+     272,
+     66.7
+    ],
+    "spinHours": 252,
+    "from": [
+     10,
+     95
+    ],
+    "stones": {
+     "count": 7000,
+     "min": 0.001,
+     "max": 0.01,
+     "rule": 2.8
+    },
+    "start": 0.05,
+    "craters": 0.6
+   },
+   "ready": true
+  },
+  {
+   "id": "torifune",
+   "name": {
+    "ru": "Торифунэ",
+    "en": "Torifune"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.22,
+   "blurb": "«Хаябуса-2» пронеслась рядом в июле 2026 года. Оказалось, это два тела, которые касаются друг друга.",
+   "facts": {
+    "radiusKm": 0.27,
+    "dayHours": 5.0215,
+    "yearDays": 383,
+    "distanceKm": 154400000
+   },
+   "highlights": [
+    {
+     "title": "Пролёт",
+     "text": "5 июля 2026 года аппарат прошёл примерно в 800 метрах. Так учатся попадать в маленькую цель на огромной скорости: это пригодится для защиты Земли."
+    }
+   ],
+   "source": {
+    "color": "measured",
+    "relief": "measured",
+    "drawn": "мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://www.hayabusa2.jaxa.jp/en/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Форма и карта: ItzImcool, по снимкам JAXA. Это не модель команды миссии. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "pole": [
+     278.88,
+     61.95
+    ],
+    "spinHours": 5.0215,
+    "from": [
+     15,
+     -15
+    ],
+    "stones": {
+     "count": 12000,
+     "min": 0.0035,
+     "max": 0.045,
+     "rule": 2.6
+    },
+    "start": 0.05,
+    "craters": 0.15,
+    "grit": 1.0
+   },
+   "ready": true
+  },
+  {
+   "id": "kamooalewa",
+   "name": {
+    "ru": "Камоалева",
+    "en": "Kamoʻoalewa"
+   },
+   "kind": "asteroid",
+   "parent": null,
+   "order": 80.23,
+   "blurb": "Почти спутник: камень размером с дом кружит вокруг Солнца рядом с Землёй. Возможно, это осколок Луны.",
+   "facts": {
+    "radiusKm": 0.009,
+    "dayHours": 0.465,
+    "yearDays": 365.7,
+    "distanceKm": 149700000
+   },
+   "highlights": [
+    {
+     "title": "«Тяньвэнь-2»",
+     "text": "Китайский аппарат пришёл сюда летом 2026 года, а 5 декабря взял грунт."
+    },
+    {
+     "title": "Быстрый волчок",
+     "text": "Один оборот за 28 минут."
+    }
+   ],
+   "source": {
+    "color": "drawn",
+    "relief": "drawn",
+    "drawn": "форма и цвет в деталях, мелкие кратеры, грунт и валуны",
+    "links": [
+     "https://www.cnsa.gov.cn/english/",
+     "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html"
+    ]
+   },
+   "caption": "Размер измерен, а форма и цвет сделаны любителем астрономии (ItzImcool) по опубликованному снимку «Тяньвэнь-2». Мелкие кратеры, грунт и валуны вблизи дорисованы.",
+   "view": {
+    "type": "rock",
+    "spinHours": 0.465,
+    "from": [
+     15,
+     90
+    ],
+    "stones": {
+     "count": 3000,
+     "min": 0.006,
+     "max": 0.04,
+     "rule": 2.8
+    },
+    "start": 0.1,
+    "craters": 0.1,
+    "grit": 1.0
    },
    "ready": true
   },
@@ -1829,7 +2648,10 @@
    },
    "caption": "Карта облаков собрана по снимкам «Юноны» и «Кассини». Мелкие вихри вблизи дорисованы. Спутники: 115 по каталогу JPL, движение ускорено.",
    "view": {
-    "faintRings": [1.4, 2.56],
+    "faintRings": [
+     1.4,
+     2.56
+    ],
     "type": "giant",
     "flattening": 0.0649,
     "gain": 1.05,
