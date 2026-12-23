@@ -776,7 +776,7 @@ async function mount(canvas, o) {
     started() { page.ok(); }
   };
   let storm = null;
-  const ages = { turn: 0, now: null, next: null, raf: 0, last: 0, era: null, twin: null, busy: false, late: 0, hidden: new Set() }, script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
+  const ages = { turn: 0, now: null, next: null, raf: 0, last: 0, era: null, twin: null, busy: false, late: 0, made: null, high: 0, hidden: new Set() }, script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
   // Systems of other stars join the scene when somebody asks for a planet of theirs, at their true distances, and stay.
   const scenery = list => text(JSON.stringify({ epoch: scene.epoch, bodies: list.map(({ info, map, ringPicture, sign, assumed, ...b }) => b) })), coming = {}; let far = null, asked = 0;
   const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.planets]) view.others[p.id] = { name: p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn, gas: p.gas || null }; return s.systems; }, e => { far = null; throw e; });
@@ -824,8 +824,11 @@ async function mount(canvas, o) {
   const bare = id => { const b = scene.bodies[names.indexOf(id)], v = view.others[id]; return !!b && b.look === 'point' && !!v && !!v.star && v.star !== id && !v.gas && !tried.has(id); };
   // The ground of another age (then.js): a body of its own that stands where the real one does, which is hidden meanwhile. REACH: how low the camera
   // goes before it is made, radii; from higher up age.js draws all.
-  const REACH = 1.2, called = i => ages.hidden.has(i) || ages.twin && i === ages.twin.now ? null : ages.twin && i === ages.twin.old ? ages.twin.id : names[i];
-  const down_ = () => { const a = ages.now; if (!a) { clearInterval(ages.eye); return; } if (ages.busy || !a.solid || !a.settled) return; const s = view.state(); if (!s.flying && s.body === a.body && s.altitude < REACH * scene.bodies[names.indexOf(a.body)].radius) ground_(a); };
+  const REACH = 1.2, AHEAD = 3, called = i => ages.hidden.has(i) || ages.twin && i === ages.twin.now ? null : ages.twin && i === ages.twin.old ? ages.twin.id : names[i];
+  const down_ = () => { const a = ages.now; if (!a) { clearInterval(ages.eye); return; } if (ages.busy || !a.solid || !a.settled) return;
+    const s = view.state(), R = scene.bodies[names.indexOf(a.body)].radius; if (s.flying || s.body !== a.body) return; if (s.altitude < REACH * R) ground_(a);
+    // On the way down, or sent there: ahead of time. Not while the overview is looked at and the slider drawn: that is work for nothing.
+    else if (!a.failed && (s.altitude < AHEAD * R || s.altitude < ages.high * .98 || s.distance < REACH * R)) numbers_(a).catch(() => {}); ages.high = s.altitude; };
   const low_ = a => { const s = view.state(); return a.solid && !s.flying && s.body === a.body && s.altitude < REACH * scene.bodies[names.indexOf(a.body)].radius; };
   const again_ = () => { if (ages.era) view.era(...ages.era); };
   function bury(i) {
@@ -841,14 +844,23 @@ async function mount(canvas, o) {
   function up_() {
     const w = ages.twin; if (!w) return; const s = view.state(); clearTimeout(ages.late); ages.twin = null; names[w.old] = w.id; names[w.now] = ''; ages.hidden.add(w.now); again_(); if (s.body === w.id) land(w.now, w.old, s); bury(w.now);
   }
+  /// Its maps and heights, seconds of work in a worker. Asked for ahead, on the way down (down_), they are ready when the camera is there; once for a moment.
+  function numbers_(a) {
+    const t = a.t; if (ages.made && ages.made.a === a && ages.made.t === t) return ages.made.done;
+    const made = ages.made = { a, t, done: draw_(a) }; made.done.catch(() => { if (ages.made === made) ages.made = null; }); return made.done;
+  }
+  async function draw_(a) {
+    if (a.plates) await bygones().catch(() => {});
+    const folk = a.plates && folk_(a), lands = folk ? folk.table.planets[a.body].kinds.flatMap(k => k.lands) : [];
+    const finds = [...new Map(lands.map(l => [l.join(), [(l[0] + l[1]) / 2, (l[2] + l[3]) / 2, (l[1] - l[0]) / 2]])).values()];
+    const parts = { ...a.parts(), finds }, made = await new Promise((ok, no) => { const w = new Worker(HERE + 'then.js' + PAIR); w.onmessage = e => { w.terminate(); e.data.why ? no(new Error(e.data.why)) : ok(e.data); }; w.onerror = e => { w.terminate(); no(new Error(e.message)); }; w.postMessage({ parts, width: o.lean ? 1024 : 2048 }); });
+    return { parts, ...made };
+  }
   async function ground_(a) {
     if (ages.busy) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 200); return; } if (!ages.era || a.failed) return;
     const t = a.t, held = () => a.t === t && (ages.now === a || ages.twin && ages.twin.maps === a); ages.busy = true; let n = -1;
     try {
-      if (a.plates) await bygones().catch(() => {});
-      const folk = a.plates && folk_(a), lands = folk ? folk.table.planets[a.body].kinds.flatMap(k => k.lands) : [];
-      const finds = [...new Map(lands.map(l => [l.join(), [(l[0] + l[1]) / 2, (l[2] + l[3]) / 2, (l[1] - l[0]) / 2]])).values()];
-      const parts = { ...a.parts(), finds }, { info, ...ready } = await new Promise((ok, no) => { const w = new Worker(HERE + 'then.js' + PAIR); w.onmessage = e => { w.terminate(); e.data.why ? no(new Error(e.data.why)) : ok(e.data); }; w.onerror = e => { w.terminate(); no(new Error(e.message)); }; w.postMessage({ parts, width: o.lean ? 1024 : 2048 }); });
+      const { parts, info, ...ready } = await numbers_(a); ages.made = null;       // its sheets are given away below
       // A dry old surface that has not been made anew since keeps its measured colours, as in age.js.
       const colour = !parts.drift && parts.photo > .5 ? a.base + 'globe/color.jpg' : null; if (colour) { ready.pictures[2] = (await pack('then', new Blob([]), [null, null, await (await fetch(colour)).blob()])).pictures[2]; info.color = 'measured'; }
       if (!held()) return; const old = ages.twin ? ages.twin.old : names.indexOf(a.body), b = scene.bodies[old], q = { ...b, id: a.body + '-then', info, map: null }; for (const k of ['clouds', 'canopy', 'air', 'coldC']) delete q[k]; known(q, info);
@@ -1158,7 +1170,7 @@ async function mount(canvas, o) {
       }
       const i = names.indexOf(body); if (i < 0) return this;
       if (!today && ages.wait === body && ages.next && ages.next.base === base) { ages.want = t; return this; }
-      if (t == null || Math.abs(t - story.nowGyr) < 1e-6) { ages.turn++; ages.now = ages.wait = null; M._world_age(i, 0); return this; }
+      if (t == null || Math.abs(t - story.nowGyr) < 1e-6) { ages.turn++; ages.now = ages.wait = ages.made = null; M._world_age(i, 0); return this; }
       if (!ages.now || ages.now.base !== base) {
         const turn = ++ages.turn; ages.wait = body; ages.want = t; let a; try { a = await this.ready(story, base, body); } finally { if (turn === ages.turn) ages.wait = null; } if (turn !== ages.turn) return this;
         ages.now = a; a.body = names[i]; ages.next = null; t = ages.want; a.go(t); a.step(1); ages.last = performance.now(); clearInterval(ages.eye); ages.eye = setInterval(down_, 250);
