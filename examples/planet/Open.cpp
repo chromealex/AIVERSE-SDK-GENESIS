@@ -48,6 +48,20 @@ std::unique_ptr<Surface> open(const Maps& m) {
         f.life[i+2]=std::uint8_t(std::max(f.life[i+2]-8,0)*(255/247.0)*(1-t*t*(3-2*t)));
     }
     if (m.color.rgba && m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
+    // Titan: the dark plains near the equator are seas of organic sand (Lorenz et al. 2006, Cassini radar), and what lies on paler ground is known
+    // from one place, Huygens' (Tomasko et al. 2005): cobbles of water ice, rounded, up to 15 cm across, on finer dark matter.
+    if (g.word("climate")=="titan") {
+        l.cobbles=.075;
+        const int w=f.width/2, k=w>0 ? f.seenWidth/w : 0;
+        if (k>0 && f.ground.size()==std::size_t(w)*std::size_t(w/2)*3) for (int y=0;y<w/2;++y) for (int x=0;x<w;++x) {
+            double sum=0;
+            for (int b=0;b<k;++b) for (int a=0;a<k;++a) { const auto* c=&f.seen[(std::size_t(y*k+b)*std::size_t(f.seenWidth)+std::size_t(x*k+a))*3]; sum+=c[0]*.3+c[1]*.59+c[2]*.11; }
+            const double dark=std::clamp((78-sum/(k*k))/34,0.,1.), near=std::clamp((36-std::fabs(90-(y+.5)*360/w))/8,0.,1.);
+            f.ground[(std::size_t(y)*std::size_t(w)+std::size_t(x))*3]=std::uint8_t(20+225*dark*dark*(3-2*dark)*near);
+        }
+        // The mosaic is stretched to show faint marks; the ground itself differs far less.
+        for (auto& c : f.seen) c=std::uint8_t(40+c*.62);
+    }
     if (!f.whole()) return nullptr;
     if (!l.sea) {
         auto dry=std::make_unique<Ground>(l,std::move(f));
