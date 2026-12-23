@@ -64,7 +64,7 @@ for(const p of all){
   const w={id:p.id,cat:p,set:'far',kind:'planet',parent:null,order:99,gassy:!p.solid,gravity:p.solid&&p.g||undefined,radiusKm:p.radius?p.radius*6371:undefined,meanC:p.t?p.t-C0:undefined,
     minC:p.solid&&p.ground&&p.night?p.night-C0:undefined,maxC:p.solid&&p.ground&&p.warm?p.warm-C0:undefined,au:p.au||undefined,periodDays:p.period||undefined,ecc:p.ecc??undefined,guess:p.ecc==null,locked:!!p.locked,
     starK:p.teff||5772,starL:p.teff&&p.lum||null,starM:p.mstar||undefined,ly:p.ly||undefined,star:p.ly?[p.ra,p.dec,p.ly]:null,year:p.year};
-  let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=paint(p,176,.92).toDataURL('image/png'))});
+  let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=(cloudy(w)||paint(p,176,.92)).toDataURL('image/png'))});
   words(w);worlds.push(w);byId.set(w.id,w);
 }
 
@@ -96,6 +96,8 @@ if(nested){
 // Its face on the wheel: its own colour; a star ten times larger is drawn larger by a third, else the small ones would be points.
 function portrait(w){const n=176,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),r=w.dead?7:n/2*clamp(.6+.22*Math.log10(w.starR),.2,.84);GenesisStar.paint(g,n/2,n/2,r,w.starK,1);
   g.globalCompositeOperation='destination-in';const q=g.createRadialGradient(n/2,n/2,r,n/2,n/2,n/2);q.addColorStop(0,'#000');q.addColorStop(1,'#0000');g.fillStyle=q;g.fillRect(0,0,n,n);return c.toDataURL('image/png');}
+// A gas planet the scene can fly to is painted from the same map as there (world/gas.js): the picture in the list and the planet are one.
+function cloudy(w){if(!window.GenesisGas||!w.gassy||!w.flies)return null;const h=hostOf.get(w.cat),q=h&&h.system&&h.system(),me=q&&q.planets.find(k=>k.id===w.id);return me&&me.gas?GenesisGas.face(me,q.star,176):null;}
 // The system for the scene. A radius from the mass: rock, then gas (Chen and Kipping 2017), the same lines as tools/world/systems.py.
 function system(w){
   if(!w.host)return null;const planets=[];

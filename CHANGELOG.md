@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the clouds of a [giant](docs/giants.md#цвет-внизу-из-того-же-рисунка) keep the colour of the place one flies into, over them, between them and below. Before, methane coloured all the light of a cold gas planet the same blue green, whichever band one entered. Bright zones stand higher and closer, dark belts lower and with gaps; softer on Jupiter and Saturn.
+- Site: the picture of a gas planet in the lists and on the card is painted from the same map as the planet in the scene (`GenesisGas.face`), for the invented systems, the catalogue and one's own system. Gas planets of one's own system take their drawing from their seed.
 - World viewer: [gas giants of other stars](docs/giants.md#рисунок-у-каждой-свой) each have a drawing of their own, worked out on the page from the planet's seed and numbers: how many bands and how wide, winds, storms and their places, colours, haze. Before, all of them had the same eddies at the same places and a dotted ripple. The map takes half the memory it did.
 - Site: the scale of layers on the way down into a giant now stands for every gas planet, computed and invented ones too, and reaches the middle: clouds, hot gas, liquid and metallic hydrogen, core, with the depth of each. Giants of other stars have insides (a model) and can be entered down to the core.
 - World viewer on AIVERSE, another age: the ground of that age is worked out while the camera is still on its way down, so that it no longer waits 191 km up.
