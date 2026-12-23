@@ -377,6 +377,7 @@ public:
     }
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
+    bool lately=true;          // nobody has seen a picture yet
     void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
         // The Solar System first; systems of other stars are added when somebody goes there, each with parents of its own.
@@ -506,7 +507,7 @@ public:
         AirModel none; none.rayleighPermille=none.miePermille=0; vacuum.set(none,1e6);
         ground.stride=lean ? 2 : 1; if (!ground.init(d) || !heaven.init(d)) return false;
         if (!stars.init(d)) pageFail(stars.error().c_str());
-        const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.6; stars.keep=.4; }
+        const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.56; stars.keep=.4; }
         // Cities lie on the bare ground, so they come before everything that stands on it.
         auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
         if (small) { town->lean=true; town->side=256; town->most=120u<<20; }
@@ -565,7 +566,7 @@ public:
         if (cities && stones) stones->town(paving());
         auto spray=std::make_unique<Fountains>(-1,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (fountains=spray.get(); !add(std::move(spray))) fountains=nullptr;
         auto c=std::make_unique<Clouds>(lean ? CloudQuality::phone() : CloudQuality{});
-        if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); };
+        if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->hurry(lately), clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); };
         // Steam, a jet of water and the trail of a meteor, after the clouds: the trail hangs far over them.
         auto smoke=std::make_unique<Smokes>([this](int body, Vec dir) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : NAN; },
             [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (smokes=smoke.get(); !add(std::move(smoke))) smokes=nullptr;
@@ -1073,6 +1074,9 @@ public:
 
     render::Camera camera;
 
+    /// The page shows the picture from now on.
+    void shown() { lately=false; if (clouds) clouds->hurry(false); }
+    bool grounded(int body) const { return body>=0 && ground.has(body); }
     bool await(int body) { awaited=body; dirty=true; return body>=0 && ground.has(body); }
     /// Its files did not come: it stays a plain ball, and nobody waits for more.
     void bald(int i) { extra[std::size_t(i)].globe=false; dirty=true; }
@@ -1712,6 +1716,8 @@ EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double dist
     app->go(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180},fly);
 }
 /// The ground of a body made ready before it is shown; 1: its six faces are there. -1: none any more.
+EMSCRIPTEN_KEEPALIVE void world_shown() { app->shown(); }
+EMSCRIPTEN_KEEPALIVE int world_has(int body) { return app->grounded(body) ? 1 : 0; }
 EMSCRIPTEN_KEEPALIVE int world_await(int body) { return app->await(body) ? 1 : 0; }
 /// The file of a layer; 0: broken or no such layer.
 EMSCRIPTEN_KEEPALIVE int world_file(const char* layer, const std::uint8_t* p, int size) { return app->file(layer,p,std::size_t(size)); }
