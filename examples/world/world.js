@@ -857,10 +857,13 @@ async function mount(canvas, o) {
   // Apple's cards keep the corners of all triangles of a pass until its end, and Safari holds that room: up to three gigabytes over Paris.
   // A pass cut into slices needs a quarter of it, draws the same picture and is no slower.
   const slices = (g, most) => {
-    let sum = 0; const add = n => { if ((sum += n / 3) >= most) { sum = 0; g.flush(); } }, bind = g.bindFramebuffer, one = g.drawElements, many = g.drawElementsInstanced, plain = g.drawArrays, rows = g.drawArraysInstanced;
+    let sum = 0; const cut = n => { if (sum && sum + n > most) { sum = 0; g.flush(); } sum += n; }, bind = g.bindFramebuffer, one = g.drawElements, many = g.drawElementsInstanced, plain = g.drawArrays, rows = g.drawArraysInstanced;
+    // One list longer than a slice goes in parts.
+    const part = (m, n, t, at, times, draw) => { const step = m === 4 ? Math.max(1, Math.floor(most / times)) * 3 : n, wide = t === 5125 ? 4 : t === 5123 ? 2 : 1; for (let i = 0; i < n; i += step) { const k = Math.min(step, n - i); cut(k / 3 * times); draw(k, at + i * wide); } };
     g.bindFramebuffer = function (t, f) { sum = 0; bind.call(g, t, f); };
-    g.drawElements = function (m, n, t, at) { one.call(g, m, n, t, at); add(n); }; g.drawElementsInstanced = function (m, n, t, at, k) { many.call(g, m, n, t, at, k); add(n * k); };
-    g.drawArrays = function (m, at, n) { plain.call(g, m, at, n); add(n); }; g.drawArraysInstanced = function (m, at, n, k) { rows.call(g, m, at, n, k); add(n * k); };
+    g.drawElements = function (m, n, t, at) { part(m, n, t, at, 1, (k, p) => one.call(g, m, k, t, p)); };
+    g.drawElementsInstanced = function (m, n, t, at, times) { if (times > 0) part(m, n, t, at, times, (k, p) => many.call(g, m, k, t, p, times)); };
+    g.drawArrays = function (m, at, n) { cut(n / 3); plain.call(g, m, at, n); }; g.drawArraysInstanced = function (m, at, n, k) { cut(n * k / 3); rows.call(g, m, at, n, k); };
   };
   await new Promise((ok, no) => {
     page.ok = ok; page.no = no; canvas.id = 'canvas';
