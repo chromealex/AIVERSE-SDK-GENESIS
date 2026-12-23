@@ -222,9 +222,10 @@ public:
         h.attrs[0]={0,gfx::VertexFormat::Float3,0}; h.attrs[1]={1,gfx::VertexFormat::UByte4,12}; h.attrs[2]={2,gfx::VertexFormat::Float2,16}; h.attrs[3]={3,gfx::VertexFormat::UByte4,24}; h.attrs[4]={4,gfx::VertexFormat::UByte4,28}; h.attrCount=6;
         // `deep` is read as the second half of a pair: there is no single float.
         h.attrs[5]={5,gfx::VertexFormat::Float2,28};
-        housePipe_=dev.createPipeline(h); h.cull=gfx::CullMode::Back; h.label="Cities houses, outside"; wallPipe_=dev.createPipeline(h); h.cull=gfx::CullMode::None;
+        housePipe_=dev.createPipeline(h); h.cull=gfx::CullMode::Back; h.label="Cities houses, outside"; if (!lean) wallPipe_=dev.createPipeline(h);      // a program of its own for the card: a phone stands still for each, a second and more
+        h.cull=gfx::CullMode::None;
         h.shader=castShader_; h.depthOnly=true; h.depthBiasConstant=2; h.depthBiasSlope=2.5f; h.label="Cities shadow"; castPipe_=dev.createPipeline(h);
-        if (!housePipe_.valid() || !wallPipe_.valid() || !castPipe_.valid()) return fail("cities: house pipelines");
+        if (!housePipe_.valid() || (!lean && !wallPipe_.valid()) || !castPipe_.valid()) return fail("cities: house pipelines");
         street_.side=side*2; if (!street_.init(dev,kShared)) { error_=street_.error(); return false; } if (!people_.init(dev,kShared)) { error_=people_.error(); return false; }
         light_.on=!lean && side>256; if (!light_.init(dev)) return fail("cities: light of the streets");
         const std::uint8_t none[4]={0,0,0,255}; gfx::TextureDesc one; one.width=one.height=1; one.data=none; empty_=dev.createTexture(one);
@@ -332,7 +333,7 @@ public:
         const Air* air=air_(body_); if (!air || !air->sheets) return;
         lay(dev,f); kerbs(dev,f);
         if (!draw_.empty()) {
-            dev.setPipeline(wallPipe_);
+            dev.setPipeline(wallPipe_.valid() ? wallPipe_ : housePipe_);
             bindSun(renderer_); air->bind(dev,1); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(kFrontSlot+i,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); street_.names(dev,kFrontSlot+2,color_); dev.setUniforms(3,&shared_,sizeof shared_); light_.bind(dev,TownLight::kHeights,TownLight::kProbes);
             // Houses are closed: half of their triangles look away. Bridges and railways, at the end of the middle detail, are seen from both sides.
             std::vector<Shown> both; for (const auto& d:draw_) if (inView(f,*d.part)) {
