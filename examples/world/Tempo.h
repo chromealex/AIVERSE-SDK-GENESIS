@@ -25,6 +25,8 @@ public:
     /// A phone that cannot draw at every tick of its screen draws at every second one, if it has room to spare for that: pictures after one, two and three ticks in turn
     /// look like jerks, however many of them there are. Once it has gone well for a while in full size, a second shows whether it can do more.
     bool paced() const { return paced_; }
+    /// Since when the scene has waited for the card, ms.
+    double stood(double now) const { return since_<0 ? 0 : now-since_; }
     /// The card has not finished the frames before.
     void wait(double now) { if (since_<0) since_=now; }
     /// A frame is drawn now; idle: ms since the last one in which the page did nothing at all. True when the size of the picture has just changed.
@@ -37,8 +39,8 @@ public:
                 if (all_/ticks_>kEven*1.18) { paced_=false; age2_=60000; } ticks_=0; all_=0; }
             if (paced_ && (eased_=step_>0 || gap>kEven*1.4 ? 0 : eased_+gap)>trust_) { paced_=false; ticks_=0; all_=0; trust_=std::min(trust_*2,120000.0); }
         }
-        // Most of a late frame must have been spent on waiting.
-        const bool late=gap>(paced_ ? kEven*1.3 : late_ms_) && (stood>gap*(paced_ ? .15 : .4) || idle>gap*.6);
+        // Most of a late frame must have been spent on waiting, or the page alone would have been in time.
+        const bool late=gap>(paced_ ? kEven*1.3 : late_ms_) && (stood>gap*(paced_ ? .15 : .4) || idle>gap*.6 || (idle>0 && gap-idle<goal_*.85+kBlind));
         ++count_; if (late) { ++late_; sum_+=gap; ++row_; long_+=gap; } else { row_=0; long_=0; }
         calm_=late ? std::max(0.0,calm_-gap*3) : calm_+gap; age_+=gap;
         // Three frames of a tenth of a second in a row say enough, nobody should look at fourteen of them.
@@ -70,6 +72,7 @@ public:
     double effort() const { return spare_; }
 
 private:
+    static constexpr double kBlind=3;                                         // ms of a picture the page's clock of idle time misses: it looks every four
     static constexpr double kRoom=25, kEven=30;                               // ms: two ticks of a screen of 60 Hz, three of 90, four of 120
     static constexpr int kWindow=14; double goal_=kGoal, late_ms_=kLate; int least_=int(kSteps.size())-1;
     bool set(int to) { if (to==step_) return false; step_=to; calm_=age_=0; return true; }
