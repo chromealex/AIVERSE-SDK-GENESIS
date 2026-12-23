@@ -26,7 +26,7 @@ for k, b in small.items():
     n = 360 / f["yearDays"]; check(math.isfinite(n) and n > 0, f"{k}: no period")
 # What the IAU recognised on 2026-12-23: JPL's table of planetary satellites (ssd.jpl.nasa.gov/sats/discovery.html), and one page for each dwarf planet.
 # When a new moon is announced, change the number here and add its orbit.
-KNOWN = dict(earth=1, mars=2, jupiter=115, saturn=293, uranus=29, neptune=16, pluto=5, haumea=2, makemake=1, eris=1, orcus=1, quaoar=1, gonggong=1, ida=1, didymos=1, salacia=1, varda=1)
+KNOWN = dict(earth=1, mars=2, jupiter=115, saturn=293, uranus=29, neptune=16, pluto=5, haumea=2, makemake=1, eris=1, orcus=1, quaoar=1, gonggong=1, ida=1, didymos=1, dinkinesh=1, salacia=1, varda=1)
 for host, many in KNOWN.items(): have = sum(r[13] != "craft" for r in orbits.get(host, [])); check(have == many, f"{host}: {have} moons here, {many} are recognised")
 check(set(orbits) - {"sun"} == set(KNOWN), f"hosts nobody counted: {set(orbits) - {'sun'} ^ set(KNOWN)}")
 pictures = {p.stem for p in (ROOT / "moons").glob("*.webp")}; check(pictures == set(small), f"pictures without a moon: {sorted(pictures - set(small))[:5]}")

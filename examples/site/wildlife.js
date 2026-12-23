@@ -10,12 +10,13 @@ const stage=()=>at&&(at.view.stage||at.view),herds=()=>{const v=stage(),w=at&&at
 const layer=document.createElement('div');layer.className='herds';layer.setAttribute('aria-hidden','true');
 const tags=Array.from({length:NAMES},()=>{const e=document.createElement('p');e.append(document.createElement('b'),document.createElement('i'));e.hidden=true;layer.append(e);return e;});
 if(window.ResizeObserver)new ResizeObserver(()=>{w=layer.clientWidth;h=layer.clientHeight;}).observe(layer);else addEventListener('resize',()=>{w=h=0;});
-function button(){                          // among the places of the world
-  if(!at||at.world&&at.world.living)return;const old=at.spots.querySelector('[data-herds]');if(!herds()){if(old)old.remove();return;}if(old){old.textContent=T('К животным');return;}
-  const b=document.createElement('button');b.type='button';b.dataset.herds='';b.textContent=T('К животным');b.addEventListener('click',visit);
+const call=()=>{const f=herds();return f&&f.past?T('К древним животным'):T('К животным');};
+function button(){                          // among the places of the world, by the age on the scale
+  if(!at||at.world&&at.world.living)return;const old=at.spots.querySelector('[data-herds]');if(!herds()){if(old)old.remove();return;}if(old){old.textContent=call();return;}
+  const b=document.createElement('button');b.type='button';b.dataset.herds='';b.textContent=call();b.addEventListener('click',visit);
   let row=at.spots.querySelector('div:not(.clock)');if(!row){row=document.createElement('div');at.spots.prepend(row);}row.append(b);at.spots.hidden=false;
 }
-const words=k=>k.latin?T('{name}, {latin}. Вид живёт в этих краях на самом деле, а стадо на этом месте поставила программа.',{name:T(k.name),latin:k.latin}):T('{name}. Таких животных никто не видел: их тело рассчитала модель по условиям планеты.',{name:T(k.name)});
+const words=k=>k.past?`${T(k.name)}, ${k.latin}. ${T('Известно по находкам')}: ${T(k.known)}. ${T('Предположение')}: ${T(k.guess)}${k.as?'; '+T('показан на модели близкого родича: {name}',{name:T(k.as)}):''}.`:k.latin?T('{name}, {latin}. Вид живёт в этих краях на самом деле, а стадо на этом месте поставила программа.',{name:T(k.name),latin:k.latin}):T('{name}. Таких животных никто не видел: их тело рассчитала модель по условиям планеты.',{name:T(k.name)});
 async function visit(e){
   const mine=at,f=herds(),b=e.currentTarget;if(!f||b.disabled)return;b.disabled=true;
   try{await f.read();const list=f.kinds.filter(k=>!k.fly);let spot=null;
@@ -26,7 +27,7 @@ async function visit(e){
   }finally{b.disabled=false;}
 }
 function names(){                           // follow the herds while the camera is near them
-  run=0;const f=herds();if(!at)return;const v=stage(),low=f&&!v.orbit&&v.altitude<3000&&!document.hidden,list=low?f.near().filter(h=>h.distance<FAR&&h.x>.04&&h.x<.96&&h.y>.05&&h.y<.9):[];
+  run=0;const f=herds();if(!at)return;const b=at.spots.querySelector('[data-herds]');if(!at.world?.living&&(!b!==!f||b&&b.textContent!==call()))button();const v=stage(),low=f&&!v.orbit&&v.altitude<3000&&!document.hidden,list=low?f.near().filter(h=>h.distance<FAR&&h.x>.04&&h.x<.96&&h.y>.05&&h.y<.9):[];
   const put=[];if(list.length&&(!w||!h)){w=layer.clientWidth;h=layer.clientHeight;}
   for(const q of list){if(put.length===NAMES)break;const x=q.x*w,y=q.y*h;if(put.some(p=>Math.abs(p.x-x)<190&&Math.abs(p.y-y)<46))continue;put.push({x,y,q});}
   tags.forEach((e,i)=>{const p=put[i];if(e.hidden!==!p)e.hidden=!p;if(!p)return;const name=T(p.q.name),more=p.q.latin||T(at.world&&at.world.living?'придумано':'расчёт модели');if(e.firstChild.textContent!==name)e.firstChild.textContent=name;if(e.lastChild.textContent!==more)e.lastChild.textContent=more;e.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`;});

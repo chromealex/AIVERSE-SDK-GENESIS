@@ -94,5 +94,6 @@ GENESIS_LANG({
 "Период измерен, сила и форма ударов рассчитаны примерно.":"The period is measured, the strength and shape of the beats are a rough calculation.",
 "Такие маленькие звёзды дрожат не так, как Солнце. Рассчитать их звук пока не по чему.":"Such small stars tremble in a different way from the Sun. There is nothing yet to calculate their sound from.",
 "Звезды у этой планеты нет, поэтому звучать нечему.":"This planet has no star, so there is nothing to sound.",
-"Между звёздами пустота, звуку не в чем идти.":"Between the stars there is emptiness, sound has nothing to travel through."
+"Между звёздами пустота, звуку не в чем идти.":"Between the stars there is emptiness, sound has nothing to travel through.",
+"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"The gas here is thinner than the best vacuum on Earth. A human would hear nothing."
 });
