@@ -7,7 +7,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <script src="pinch.js"></script>
 <title>GENESIS: другие миры вблизи</title>
-<meta name="description" content="Атлас планет GENESIS: по измеренным числам планеты модель считает её воздух, климат и тела, которые могли бы там жить.">
+<meta name="description" content="Атлас планет GENESIS: по измеренным числам планеты модель считает её атмосферу, климат и тела, которые могли бы там жить.">
 <meta property="og:title" content="GENESIS: какая жизнь возможна на других планетах">
 <meta property="og:description" content="Климат и возможные существа настоящих экзопланет: дерево жизни, 3D-модели и причины каждого признака.">
 <meta name="theme-color" content="#070b1d">
@@ -84,7 +84,7 @@ if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.
   <div class="spots" id="spots" hidden><div class="clock" id="clock" hidden><span></span></div></div>
   <aside class="gauges" id="gauges" aria-label="Показания"></aside>
   <p class="terms"><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">Источники</a> <a href="LICENSE.txt">Условия</a></p>
-  <div class="foot" id="foot"><p class="guess" id="guess" hidden>Облик условный: жизнь здесь не обнаружена</p><details id="about"><summary>Что измерено</summary><p><span id="cap"></span> <span id="how" hidden>Измерены только размер или масса планеты, её орбита и звезда. Воздух, температуру, моря и рельеф посчитала модель. Растения и животные нарисованы по земному образцу.</span> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">Авторы снимков, карт и каталогов</a> · <a href="LICENSE.txt">Условия использования: продавать нельзя</a></p></details><button type="button" id="home" hidden>Вернуться на орбиту</button></div>
+  <div class="foot" id="foot"><p class="guess" id="guess" hidden>Облик условный: жизнь здесь не обнаружена</p><details id="about"><summary>Что измерено</summary><p><span id="cap"></span> <span id="how" hidden>Измерены только размер или масса планеты, её орбита и звезда. Атмосферу, температуру, моря и рельеф посчитала модель. Растения и животные нарисованы по земному образцу.</span> <a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">Авторы снимков, карт и каталогов</a> · <a href="LICENSE.txt">Условия использования: продавать нельзя</a></p></details><button type="button" id="home" hidden>Вернуться на орбиту</button></div>
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
