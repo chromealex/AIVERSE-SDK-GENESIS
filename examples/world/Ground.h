@@ -31,7 +31,7 @@ class Ground {
         "layout(location=0) in vec3 a_pos;\nlayout(location=1) in vec2 a_way;\n"
         // The parent's mesh turns into this one while the eye comes closer, so no ridge ever jumps.
         "float lifted;\n"
-        // The upright of a folded body does not follow from the place: 24 bits, pack() of Sheet.h.
+        // The upright of a folded body does not follow from the place: 24 bits, packUp() of Sheet.h.
         "vec3 upright(float q) { float w=floor(q/4096.0); vec2 e=vec2(w,q-w*4096.0)/4095.0*2.0-1.0; vec3 d=vec3(e.x,1.0-abs(e.x)-abs(e.y),e.y); float t=max(-d.y,0.0); d.x+=d.x<0.0?t:-t; d.z+=d.z<0.0?t:-t; return normalize(d); }\n"
         "vec3 knot(out vec3 up) {\n"
         "    bool folded=g_turn[1].w>1.5;\n"
@@ -667,7 +667,7 @@ public:
     Vec upright(int body, const Hit& hit) const {
         const double k=std::ldexp(1.0,hit.level); const Key key{body,hit.face,hit.level,int(std::clamp(std::floor(hit.u*k),0.0,k-1)),int(std::clamp(std::floor(hit.v*k),0.0,k-1))};
         const auto i=nodes.find(key); if (i==nodes.end() || i->second.knots.empty()) return hit.normal;
-        const int x=std::clamp(int(std::lround((hit.u*k-key.x)*kMesh)),0,kMesh), y=std::clamp(int(std::lround((hit.v*k-key.y)*kMesh)),0,kMesh); return unpack(i->second.knots[std::size_t(y*(kMesh+1)+x)].sea);
+        const int x=std::clamp(int(std::lround((hit.u*k-key.x)*kMesh)),0,kMesh), y=std::clamp(int(std::lround((hit.v*k-key.y)*kMesh)),0,kMesh); return unpackUp(i->second.knots[std::size_t(y*(kMesh+1)+x)].sea);
     }
     /// The ground of a folded body in a direction from its middle: the outermost, or, with `from` metres from the middle, the one that lies under a
     /// point there, and if that point is inside the rock, the one over it.

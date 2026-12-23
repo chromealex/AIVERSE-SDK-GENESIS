@@ -278,7 +278,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         Vec q=p;
         const int u=i&1, v=j&1;
         if (u || v) q=(points[at((i-u)*step,(j-v)*step)]+points[at((i+u)*step,(j+v)*step)])*.5;
-        world::Knot k{{float(d.x),float(d.y),float(d.z)},float(planet::dot(q-p,up)),folded ? world::pack(up) : float(std::clamp(brim(at(i*step,j*step))-heights[at(i*step,j*step)],-1e6,1e6)+down)};
+        world::Knot k{{float(d.x),float(d.y),float(d.z)},float(planet::dot(q-p,up)),folded ? world::packUp(up) : float(std::clamp(brim(at(i*step,j*step))-heights[at(i*step,j*step)],-1e6,1e6)+down)};
         reach=std::max(reach,float(planet::length(d)));
         return k;
     };
