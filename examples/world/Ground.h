@@ -711,6 +711,8 @@ void main() {
         return out;
     }
     void asked(const Key& k) { nodes[k].asked=now; }
+    /// The tile that lies there is to be replaced by the next sheet of it, which somebody else asks for. False: there is none.
+    bool again(const Key& k) { const auto i=nodes.find(k); if (i==nodes.end() || !i->second.ready) return false; i->second.stale=true; i->second.asked=now+3600; return true; }
     bool fading() const { return whole_ && now-born_<.5; }
 
     /// within: how far the materials of the ground show, grains: how far single ones may, m.
