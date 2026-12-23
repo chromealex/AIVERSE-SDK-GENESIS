@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
     const auto rows=bytes(argv[4]); const auto near=gw::Galaxies::places(reinterpret_cast<const std::uint8_t*>(rows.data()),rows.size()); cosmos.around(*dev,near.data(),int(near.size()/4));
     gfx::TextureDesc t; t.width=W; t.height=H; t.renderTarget=true; cosmos.screen=dev->createTexture(t); std::string line, name; bool all=true; double yaw=0, pitch=0, zoom=1;
     while(std::getline(std::cin,line)) {
-        std::istringstream in(line); auto& n=cosmos.now; in>>name>>n.gyr>>n.a>>n.kelvin>>n.growth>>n.fog>>n.relic>>n.web>>n.galaxy>>n.cloud>>n.measured>>n.early>>cosmos.far>>cosmos.farGalaxy>>yaw>>pitch>>zoom; if(!in) return 2;
+        std::istringstream in(line); auto& n=cosmos.now; in>>name>>n.gyr>>n.a>>n.kelvin>>n.growth>>n.fog>>n.relic>>n.web>>n.galaxy>>n.cloud>>n.measured>>n.early>>cosmos.far>>cosmos.farGalaxy>>yaw>>pitch>>zoom>>n.bang; if(!in) return 2;
         cosmos.turn(yaw,pitch); cosmos.zoom(zoom); const auto begun=std::chrono::steady_clock::now(); bool saved=false; dev->beginFrame(W,H); cosmos.frame(*dev,W,H,.001);
         dev->captureTexture(cosmos.screen,[&](int w,int h,std::vector<std::uint8_t> o) { for(std::size_t i=3;i<o.size();i+=4) o[i]=255; saved=w>0 && stbi_write_jpg((out+"-"+name+".jpg").c_str(),w,h,4,o.data(),90); }); dev->endFrame();
         std::printf("%s: %.4g Gyr, across %.4g, sun %.2f %.2f %.2f, %.0f ms %s\n",name.c_str(),n.gyr,cosmos.across(),cosmos.sun().x,cosmos.sun().y,cosmos.sun().strength,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begun).count(),std::string(dev->lastError()).c_str());

@@ -119,7 +119,7 @@ function words() {
   $('.knob').style.left = x * 100 + '%'; el.classList.toggle('past', t != null); box.classList.toggle('epoch', t != null); box.classList.toggle('adrift', t != null && !!(story && story.data.drift));
 }
 // Before the Sun there was a Universe: the first step back from the birth of the star goes there.
-const before = () => solar() && window.GENESIS_UNIVERSE ? { words: () => [T('История Вселенной')], go: () => window.GENESIS_UNIVERSE(104) } : null;
+const before = () => solar() && window.GENESIS_UNIVERSE ? { words: () => [T('История Вселенной')], go: () => window.GENESIS_UNIVERSE(114) } : null;
 const near = way => { const q = age(), l = [...events, { t: NOW(), words: () => [T('Сегодня')] }].sort((a, b) => a.t - b.t); return way < 0 ? l.filter(e => e.t < q - 1e-6).pop() : l.find(e => e.t > q + 1e-6); };
 function dress() {      // the track: the planet from afar above, the light of its star below
   const N = 900, paint = (c, f) => { const g = c.getContext('2d'); for (let i = 0; i < N; i++) { g.fillStyle = f(toT((i + .5) / N)); g.fillRect(i, 0, 1, 1); } }, rgb = k => `rgb(${GenesisStar.colour(k).map(v => Math.round(255 * v))})`;

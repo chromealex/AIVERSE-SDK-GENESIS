@@ -2315,9 +2315,9 @@ EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int 
     if (what==3) { const auto rows=genesis::world::Galaxies::places(p,std::size_t(size)); c.around(d,rows.data(),int(rows.size()/4)); return !rows.empty(); }
     c.picture(d,what==1 ? genesis::world::Cosmos::Relic : genesis::world::Cosmos::Disc,w,h,p); return 1;
 }
-/// The moment: gyr, a, kelvin, growth, fog, relic, web, galaxy, cloud, measured, early, far, farGalaxy, spin.
+/// The moment: gyr, a, kelvin, growth, fog, relic, web, galaxy, cloud, measured, early, far, farGalaxy, spin, bang.
 EMSCRIPTEN_KEEPALIVE void world_cosmos_set(const double* p) {
-    auto& c=app->cosmos; auto& n=c.now; double* to[]{&n.gyr,&n.a,&n.kelvin,&n.growth,&n.fog,&n.relic,&n.web,&n.galaxy,&n.cloud,&n.measured,&n.early,&c.far,&c.farGalaxy,&c.spin}; for (auto* t:to) *t=*p++; app->dirty=true;
+    auto& c=app->cosmos; auto& n=c.now; double* to[]{&n.gyr,&n.a,&n.kelvin,&n.growth,&n.fog,&n.relic,&n.web,&n.galaxy,&n.cloud,&n.measured,&n.early,&c.far,&c.farGalaxy,&c.spin,&n.bang}; for (auto* t:to) *t=*p++; app->dirty=true;
 }
 EMSCRIPTEN_KEEPALIVE void world_cosmos_hand(double dx, double dy, double zoom) { if (zoom<=0) app->cosmos.settle(); else { if (dx!=0 || dy!=0) app->cosmos.turn(dx,dy); if (zoom!=1) app->cosmos.zoom(zoom); } app->dirty=true; }
 /// What fits into the height of the picture (kpc in the galaxy, Mpc of today in the web), the box of the web in Mpc; the Sun: x, y in shares, strength.

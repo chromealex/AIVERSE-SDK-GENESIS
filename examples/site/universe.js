@@ -14,7 +14,8 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), icon = d => `<svg viewBo
 // ---- the chapters: [years since the beginning, where the picture comes from, title, text] ------------------------
 const YEAR = 3.15576e7, FROM = { measured: () => T('измерено'), model: () => T('рассчитано'), drawn: () => T('условно') };
 const CHAPTERS = [
-  [0, 'drawn', () => [T('Первое мгновение'), T('Взрыва в одной точке не было: плотно и горячо было сразу везде, и расширялось само пространство. Самое начало науке пока неизвестно.')]],
+  [0, 'drawn', () => [T('Большой взрыв'), T('Так начало обычно рисуют: точка и вспышка в темноте. На деле посмотреть со стороны было неоткуда: пространство расширялось сразу везде.')]],
+  [1e-32 / YEAR, 'drawn', () => [T('Первое мгновение'), T('Плотно и горячо было повсюду, и расширялось само пространство. Самое начало науке пока неизвестно.')]],
   [1e-6 / YEAR, 'model', () => [T('Рождаются частицы'), T('Вселенная остывает, и из раскалённой смеси собираются протоны и нейтроны.')]],
   [120 / YEAR, 'model', () => [T('Первые ядра'), T('За несколько минут четверть вещества стала гелием. Остальное почти целиком осталось водородом.')]],
   [2e4, 'model', () => [T('Светящийся туман'), T('Свет не может пролететь и малой доли пути: его всё время рассеивают свободные электроны.')]],
@@ -52,7 +53,7 @@ el.innerHTML = `<div class="air"></div><div class="sunmark" hidden><i></i><span>
 <div class="deck glass"><div class="head"><button type="button" class="glass-round run">${icon('<path class="go-on" d="M8 5.500v13l10.500-6.500z" fill="currentColor"/><path class="halt" d="M8.500 6v12M15.500 6v12"/>')}</button>
 <div class="clock"><small></small><b></b></div><dl><div class="hot"><dt></dt><dd></dd></div><div class="wide"><dt></dt><dd></dd></div></dl>
 <div class="look" role="group"><button type="button" data-look="web"></button><button type="button" data-look="galaxy"></button></div><button type="button" class="on"></button></div>
-<div class="line"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><div class="rail"><i class="track"></i><div class="ticks"></div><i class="knob"></i><input type="range" min="0" max="12200" step="1" data-edge="0"></div><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div></div>
+<div class="line"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><div class="rail"><i class="track"></i><div class="ticks"></div><i class="knob"></i><input type="range" min="0" max="${Math.round(C.END * 100)}" step="1" data-edge="0"></div><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div></div>
 <div class="veil"></div>`;
 const $ = q => el.querySelector(q), input = $('input'); box.append(el);
 $('.ticks').innerHTML = CHAPTERS.slice(1).map(c => `<i style="left:${c.s / C.END * 100}%"></i>`).join('');
@@ -66,10 +67,10 @@ function words(all) {
     $('.look').setAttribute('aria-label', T('Что показать')); input.setAttribute('aria-label', T('Время от начала Вселенной')); el.setAttribute('aria-label', T('История Вселенной')); $('.ticks').querySelectorAll('i').forEach((i, n) => { i.title = CHAPTERS[n + 1].words()[0]; }); told = null;
   }
   if (told !== c) { told = c; const [a, b] = c.words(); set($('h2'), a); set($('.story p'), b); $('.story').classList.remove('fresh'); void $('.story').offsetWidth; $('.story').classList.add('fresh'); }
-  const from = m.galaxy > .5 && s < C.SUN + 6 ? 'drawn' : c.from === 'drawn' && s > 20 && m.galaxy < .5 ? 'model' : c.from; set($('.story em'), FROM[from]()); $('.story em').className = from;
+  const from = m.galaxy > .5 && s < C.SUN + 6 ? 'drawn' : c.from === 'drawn' && s > C.PRE + 20 && m.galaxy < .5 ? 'model' : c.from; set($('.story em'), FROM[from]()); $('.story em').className = from;
   const time = since(m.years), home = m.galaxy > .5; set($('.clock b'), time); set($('.hot dd'), heat(m.kelvin)); set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); set($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
-  for (const b of el.querySelectorAll('[data-look]')) b.setAttribute('aria-pressed', (b.dataset.look === 'galaxy') === home); $('.look').hidden = s < 58; $('.on').hidden = s < C.SUN - 1;
+  for (const b of el.querySelectorAll('[data-look]')) b.setAttribute('aria-pressed', (b.dataset.look === 'galaxy') === home); $('.look').hidden = s < C.WEB; $('.on').hidden = s < C.SUN - 1;
   const next = $('[data-step="1"]'), prev = $('[data-step="-1"]'), n = step(1), p = step(-1); next.disabled = !n; prev.disabled = !p; next.title = n ? n.words()[0] : ''; prev.title = p ? p.words()[0] : ''; next.setAttribute('aria-label', T('Следующее событие')); prev.setAttribute('aria-label', T('Предыдущее событие'));
   input.setAttribute('aria-valuetext', time + '. ' + c.words()[0]);
 }
@@ -85,7 +86,7 @@ function tick(now) {
   if (now - wrote > 120) { wrote = now; words(); }
 }
 function play(on) { if (on && s >= C.END - .01) s = 0; if (on) { look = null; } playing = on; wrote = 0; }
-function seek(to) { s = clamp(to, 0, C.END); if (look && s < 58) look = null; if (!look) part = null; wrote = 0; }
+function seek(to) { s = clamp(to, 0, C.END); if (look && s < C.WEB) look = null; if (!look) part = null; wrote = 0; }
 
 // ---- the hand --------------------------------------------------------------------------------------------------------
 const air = $('.air'), hands = new Map(); let gap = 0;

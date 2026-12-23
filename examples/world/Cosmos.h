@@ -19,11 +19,11 @@ namespace genesis::world {
 namespace gfx=aiverse::gfx;
 
 struct CosmosQuality {
-    int tracers=160000, galaxies=7000, stars=26000;     // of the web, of the files; around the growing galaxy
-    int fog=24, disc=26, cloud=36;                                // steps along a ray
+    int tracers=160000, galaxies=7000, stars=26000, sparks=14000;     // of the web, of the files; around the growing galaxy; of the blast
+    int fog=24, disc=26, cloud=36, blast=30;                                // steps along a ray
     int soft=2;                                         // fog and glow are drawn so many times smaller
     double scale=1;                                     // of the sides of the picture
-    static CosmosQuality phone() { CosmosQuality q; q.tracers=45000; q.galaxies=3000; q.stars=7000; q.fog=12; q.cloud=16; q.disc=12; q.soft=3; q.scale=.7; return q; }
+    static CosmosQuality phone() { CosmosQuality q; q.tracers=45000; q.galaxies=3000; q.stars=7000; q.sparks=4000; q.fog=12; q.cloud=16; q.disc=12; q.blast=16; q.soft=3; q.scale=.7; return q; }
 };
 
 class Cosmos {
@@ -39,16 +39,19 @@ public:
         double web=0, galaxy=0, cloud=0;
         double measured=0;          // the real neighbours take the place of the computed web
         double early=0;             // before anything is known: nothing but light
+        double bang=99;             // seconds of the film since the flash of the point, below 0 before it; from 7 on nothing is left of it
     } now;
     enum Picture { Relic, Disc };
     struct Mark { float x=0, y=0, strength=0; };
 
     bool init(gfx::Device& dev, const CosmosQuality& q={}) {
-        q_=q; const std::string b=kBlock, steps="#define FOG "+std::to_string(q.fog)+"\n#define CLOUD "+std::to_string(q.cloud)+"\n#define DISC "+std::to_string(q.disc)+"\n", noise=kNoise;
+        q_=q; const std::string b=kBlock, steps="#define FOG "+std::to_string(q.fog)+"\n#define CLOUD "+std::to_string(q.cloud)+"\n#define BLAST "+std::to_string(q.blast)+"\n#define DISC "+std::to_string(q.disc)+"\n", noise=kNoise;
         const auto golden=[](double g) { return std::to_string(std::uint32_t(std::llround((g-std::floor(g))*4294967296.)))+"u"; }; constexpr double g=1.2207440846057596;
         const std::string even="const uvec3 G=uvec3("+golden(1/g)+","+golden(1/(g*g))+","+golden(1/(g*g*g))+");\n";
         struct Made { Part part; std::string v, f; int textures; gfx::BlendMode blend; bool indexed; const char* name; } all[]{
             {Fog,b+kRay,b+steps+noise+kFogF,2,gfx::BlendMode::Opaque,false,"cosmos fog"},
+            {Blast,b+kRay,b+steps+noise+kSwell+kBlastF,2,gfx::BlendMode::Premultiplied,false,"cosmos blast"},
+            {Sparks,b+kSwell+kSparksV,b+kDotF,0,gfx::BlendMode::Premultiplied,true,"cosmos sparks"},
             {Web,b+even+kWebV,b+kDotF,2,gfx::BlendMode::Premultiplied,true,"cosmos web"},
             {Lights,b+kLightsV,b+kLightsF,1,gfx::BlendMode::Premultiplied,true,"cosmos galaxies"},
             {Near,b+kNearV,b+kLightsF,1,gfx::BlendMode::Premultiplied,true,"cosmos neighbours"},
@@ -128,12 +131,14 @@ public:
         const auto dots=[&](std::uint32_t n) { dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,n); };
         const auto into=[&](gfx::TextureHandle t) { gfx::PassDesc p; p.colorTarget=t; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev.beginPass(p); };
         const bool webby=keys_ && u.show[0]>.003, old=now.measured<.995, real=near_.valid() && now.measured>.005;
-        into(soft_); run(Fog,noise_,pictures_[Relic]); dev.draw(3);
+        const bool blast=now.bang<6.8; u.pass[2]=float(now.bang); u.pass[3]=float(kAfar*std::clamp(close_,.6,1.25));
+        into(soft_); if(!blast || now.bang>5) { run(Fog,noise_,pictures_[Relic]); dev.draw(3); } if(blast) { run(Blast,noise_); dev.draw(3); }
         if(webby && old) {      // the haze between the threads: some of the same points, wide and faint, and the glow of gas around the first stars
             u.pass[0]=1; run(Web,steps_[std::size_t(k)],steps_[std::size_t(k+1)]); dots(tracers_/7); run(Lights,dots_); dots(galaxies_); u.pass[0]=0; }
         dev.endPass();
         into(main_); run(Lift,soft_); dev.draw(3);
         if(webby && old) { run(Web,steps_[std::size_t(k)],steps_[std::size_t(k+1)]); dots(tracers_); run(Lights,dots_); dots(galaxies_); }
+        if(blast && now.bang>0) { run(Sparks); dots(std::uint32_t(q_.sparks)); }
         if(webby && real) { run(Near,near_); dots(neighbours_); }
         if(now.galaxy>.003) { run(Stars); dots(std::uint32_t(q_.stars)); run(Host,noise_,pictures_[Disc]); dev.draw(3); }
         dev.endPass();
@@ -152,10 +157,11 @@ public:
     }
 
     static constexpr double kLens=.3249;        // tangent of half the height, as Course::kLens
+    static constexpr double kAfar=10;           // from the camera to the point the film begins with; the size of the blast is counted in the same lengths
     static constexpr double kBirth=9.23;        // the Sun, billions of years after the beginning
 
 private:
-    enum Part { Fog, Web, Lights, Near, Host, Stars, Lift, Blur, Film, kParts };
+    enum Part { Fog, Blast, Sparks, Web, Lights, Near, Host, Stars, Lift, Blur, Film, kParts };
     static constexpr int kWide=512, kSats=8; static constexpr std::size_t kKeys=8;
     struct Block { float right[4], up[4], back[4], view[4], focus[4], key[4], fog[4], show[4], more[4], cold[4], hot[4], disc[4], form[4], pass[4], sats[kSats][4], ways[kSats][4]; };
     CosmosQuality q_; bool on_=false; std::string error_; double seconds_=0, held_=99, yaw_=.6, pitch_=.35, close_=1, closer_=1, dist_=1; Mark sun_;
@@ -220,6 +226,39 @@ void main(){ vec3 d=normalize(vD), c=vec3(0.);
         vec3 lit=vec3(.016,.009,.008)+vec3(1.5,.62,.22)*hot*shade*.16/(r*r+.05)+vec3(.13,.24,.52)*rim*smoothstep(.3,1.4,r)*.42+vec3(.42,.10,.07)*rim*smoothstep(.6,1.5,r)*.30; L+=T*a*lit; T*=1.-a; } t+=s; }
     float s=dot(-uBack.xyz,d); L+=T*sky+(T+.6*hot*hot*hot)*vec3(1.,.8,.55)*hot*(.00022/(1.0001-s)+.02*exp(-(1.-s)*60.)); c=mix(c,L,smoothstep(.1,.42,uShow.z)); }
   o=vec4(c,1.); }
+)";
+    // The beginning as it is usually drawn: a point in the dark, a flash, and a ball of light that grows until the camera is inside. uPass.z: seconds since the flash.
+    static constexpr const char* kSwell="float swell(float t){ return t<=0.?0.:1.7*(1.-exp(-t*2.6))+.052*t*t*t+.12*t*t; }\n";
+    static constexpr const char* kBlastF=R"(
+in vec3 vD; layout(location=0) out vec4 o;
+void main(){ vec3 d=normalize(vD), e=uBack.xyz*uPass.w, L=vec3(0.); float t=uPass.z, m=dot(-uBack.xyz,d), off=length(d+uBack.xyz*m)/max(m,1e-3), T=1.; if(m<=0.)off=9.;
+  float px=uView.w*uBack.w, lit=smoothstep(-2.9,-1.7,t)*(1.+.12*sin(t*23.)*smoothstep(-1.4,-.2,t)), fall=smoothstep(-.45,-.05,t);      // the light draws together before it bursts
+  if(t<.12){ float w=max(mix(.0034,.0020,fall),1.1*px), g=off/w; L+=vec3(.82,.86,1.25)*lit*(2.6*exp(-g*g)*(1.+2.*fall)+mix(.035,.012,fall)/(1.+g*g*.12)+.010*exp(-off*mix(9.,30.,fall))); }
+  if(t>0.){ float R=swell(t), hot=exp(-t*1.1), in_=smoothstep(4.2,5.9,t);
+    float B=dot(e,d), Q=B*B-dot(e,e)+R*R; if(Q>0.){ float q=sqrt(Q), a=max(-B-q,0.), b=-B+q; if(b>a){ float s=(b-a)/float(BLAST), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      for(int i=0;i<BLAST;++i){ vec3 p=(e+d*(a+s*(float(i)+j)))/R; float r=length(p); if(r>1.)continue; vec3 n=p/max(r,1e-3);
+        // Tongues thrown out from the middle: fine across, long outwards, and they run on with the ball.
+        vec3 y=n*3.4+vec3(11.,5.,r*1.3-t*.16); float big=ns(y), k=big*.45+ns(y*2.7+n*4.)*.30+ns(n*21.+vec3(0.,0.,r*2.2-t*.3))*.25, edge=.50+.95*smoothstep(.34,.70,k); float x=r/min(edge,1.); if(x>1.)continue;
+        float vein=pow(1.-abs(ns(n*7.5+vec3(3.,9.,r*1.9-t*.2))*2.-1.),7.)+.6*pow(1.-abs(ns(n*17.+vec3(8.,2.,r*2.6-t*.3))*2.-1.),6.), dens=(.10+3.2*smoothstep(.46,.70,k)*x+1.3*vein+1.6*exp(-x*x*9.))*smoothstep(1.,.78,x), A=1.-exp(-dens*s/R*(6.+8.*hot));
+        vec3 heat=mix(vec3(.95,.92,1.30),mix(vec3(.42,.20,1.10),vec3(1.30,.34,.09),smoothstep(.50,.95,x+.25*(big-.5))),smoothstep(.10,.75,x)*(1.-.6*hot));
+        L+=T*A*heat*(.07+.9*hot*hot+1.15*vein*(.35+.65*smoothstep(.95,.4,x))+3.4*exp(-x*x*8.)*(.35+hot)+1.0*in_); T*=1.-A; if(T<.02)break; } } }
+    // The front that runs ahead of it, brightest where the eye looks along it; and the glare of the flash itself.
+    float S=R*1.18+.55*t, w=.030*S, h=length(cross(e,d)); L+=T*vec3(.40,.50,1.2)*exp(-t*1.7)*.42*exp(-pow((h-S)/w,2.))*(.25+1.5*smoothstep(.35,.7,ns(normalize(e+d*m*uPass.w)*4.+t*.2)))*step(0.,m)*smoothstep(.05,.25,t);
+    L+=vec3(.92,.90,1.25)*(9.*exp(-t*11.)+exp(-t*2.6)*.020/(off*off+.006+.02*t)+.10*exp(-t*1.2)*exp(-off*3.2)); }
+  float gone=smoothstep(5.2,6.7,t); o=vec4(L*(1.-gone),1.-gone); }
+)";
+    // Sparks of the blast, each a streak along its way.
+    static constexpr const char* kSparksV=R"(
+out vec2 vQ; out vec3 vC;
+uint mixed(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; return x^x>>16; } float part(uint x){ return float(x>>8)/16777216.; }
+vec3 ball(float a,float b){ float z=a*2.-1.; return vec3(sqrt(max(1.-z*z,0.))*vec2(cos(b*6.2831853),sin(b*6.2831853)),z); }
+void main(){ uint h=mixed(uint(gl_InstanceID)+91u); vec4 a,b; for(int i=0;i<4;++i){ a[i]=part(h); h=mixed(h+1u); b[i]=part(h); h=mixed(h+1u); }
+  // Two of three belong to one of ninety jets, the rest fly anywhere.
+  uint g=mixed(uint(a.w*90.)+7u); vec3 n=normalize(mix(ball(part(g),part(mixed(g))),ball(a.x,a.y),b.w<.66?.07+.12*b.x:1.)); float t=uPass.z, f=.35+(b.w<.66?.75+.55*part(g+5u):.85)*pow(a.z,.8), R=swell(t)*f, was=swell(t-.05-.03*t)*f;
+  vec3 w=n*R-uBack.xyz*uPass.w, v=n*was-uBack.xyz*uPass.w; float z=-dot(w,uBack.xyz), y=-dot(v,uBack.xyz), k=smoothstep(.0,.12,t)*smoothstep(5.6,3.4,t)*smoothstep(.25,1.2,min(z,y))*(.12+2.6*pow(b.y,7.));
+  if(k<.003 || min(z,y)<.2){ gl_Position=vec4(0.,0.,-2.,1.); vQ=vec2(0.); vC=vec3(0.); return; }
+  vec4 A=seat(w), C=seat(v); vec2 side=vec2(uRight.w/uUp.w,1.), p=A.xy/A.w*side, q=C.xy/C.w*side, l=p-q; float len=length(l), s=max(.0035*(.5+b.z)/z/uUp.w,1.1*uView.w/uUp.w); l=len>1e-6?l/len:vec2(1.,0.); vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  vQ=c*2.; p=(p+q)*.5+l*c.x*(len*.5+2.*s)+vec2(-l.y,l.x)*c.y*2.*s; vC=mix(vec3(.95,.95,1.3),mix(vec3(1.35,.72,.32),vec3(.75,.60,1.35),step(.62,b.x)),smoothstep(.15,1.6,t))*k*(.9+1.6*exp(-t*1.3)); gl_Position=vec4(p/side,0.,1.); }
 )";
     // Points of matter. The same place as start() of cosmos.py, in whole numbers: a float forgets the last digits of a long sequence.
     static constexpr const char* kWebV=R"(
