@@ -187,6 +187,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int 
 EMSCRIPTEN_KEEPALIVE int world_terrain(int body, int z, int x, int y, const std::uint8_t* pixels, int size, const char* sources) { return heightsOf[std::size_t(body)]->terrain(z,x,y,{pixels,std::size_t(size)},sources); }
 /// The picture of a piece of land (planet/Scars.h), RGBA; no size: it did not come and is not asked for again.
 EMSCRIPTEN_KEEPALIVE int world_plot(int body, const char* id, const std::uint8_t* rgba, int w, int h) { auto* s=planet::scarsOf(bodies[std::size_t(body)].get()); return s && s->plot(id,w,h,rgba); }
+/// A map tile with the line of the sea, shore/z/x/y.
+EMSCRIPTEN_KEEPALIVE int world_shore(int body, int z, int x, int y, const std::uint8_t* tile, int size) { return heightsOf[std::size_t(body)]->shore(z,x,y,{tile,std::size_t(size)}); }
 EMSCRIPTEN_KEEPALIVE int world_ice(int body, const char* name, const std::uint8_t* raw, int size) { return heightsOf[std::size_t(body)]->sheet(name,{raw,std::size_t(size)}); }
 /// Returns the number of bytes at world_grown().
 EMSCRIPTEN_KEEPALIVE int world_grow(const char* layer, int body, int face, int level, int x, int y) {
