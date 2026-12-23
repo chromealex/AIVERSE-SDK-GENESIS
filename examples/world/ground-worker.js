@@ -4,7 +4,7 @@ importScripts('ground.js' + self.location.search);      // the mark of the build
 let ground = null; const bodies = {}, deeps = {}, colds = {};      // deeps: depths that came before the maps they belong to
 // The page compiles the module once for all workers and sends it; null: this one fetches its own.
 let boot; const ready = new Promise(ok => { boot = ok; }).then(wasm => GenesisGround(wasm ? { instantiateWasm: (info, done) => { WebAssembly.instantiate(wasm, info).then(i => done(i, wasm)); return {}; } } : { locateFile: (f, at) => at + f + self.location.search })).then(m => { ground = m; });
-const lighter = new Set(); let halt = false;      // lighter: bodies that stand on the maps of the first picture
+const lighter = new Set(); let halt = false, light = 0;      // light: zooms of the heights up to this one come packed; lighter: bodies that stand on the maps of the first picture
 async function pixels(blob, most = Infinity) {
   const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), k = Math.min(1, most / image.width), c = new OffscreenCanvas(image.width * k, image.height * k), g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(image, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); image.close(); c.width = c.height = 1; return out;      // a worker collects its litter late
@@ -45,6 +45,26 @@ async function part(url, from, size) {
   if (!wholes[url]) { const r = await fetch(url, { headers: { Range: `bytes=${from}-${from + size - 1}` } }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (!r.ok) throw new Error(url + ': ' + r.status); wholes[url] = r.blob(); }
   return new Uint8Array(await (await wholes[url]).slice(from, from + size).arrayBuffer());      // a blob lies with the browser, not in the heap of every worker
 }
+// The packed heights (Relief.cpp): one worker of the page does nothing else. What is asked for within a few milliseconds goes together, and what lies
+// close together comes with one request.
+const packed = { at: '', queue: [], timer: 0, coming: new Map() };
+const unpack = async () => {
+  packed.timer = 0; const g = ground, all = packed.queue.splice(0).sort((a, b) => a.turn - b.turn || a.tile[0] - b.tile[0]), pieces = new Map();
+  for (const q of all) { q.list = g.UTF8ToString(g._relief_lacks(...q.tile)).split('\n').filter(Boolean).map(l => l.split(' ').map(Number)); for (const p of q.list) if (!packed.coming.has(p[0])) pieces.set(p[0], p); }
+  const rows = [...pieces.values()].sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+  for (let i = 0; i < rows.length;) {
+    let j = i + 1, end = rows[i][2] + rows[i][3]; while (j < rows.length && rows[j][1] === rows[i][1] && rows[j][2] - end < 12000 && rows[j][2] - rows[i][2] < 3e5) { end = rows[j][2] + rows[j][3]; j++; }
+    const run = rows.slice(i, j), from = run[0][2]; i = j;
+    const t = (async () => { for (let k = 0; ; k++) try { return await part(packed.at + run[0][1] + '.bin', from, end - from); } catch (e) { if (k > 1) throw e; await new Promise(ok => setTimeout(ok, 300 << k)); } })().then(b => { for (const [n, , at, size] of run) held([b.subarray(at - from, at - from + size)], p => g._relief_put(n, p, size)); }).finally(() => { for (const [n] of run) packed.coming.delete(n); });
+    t.catch(() => {}); for (const [n] of run) packed.coming.set(n, t);
+  }
+  for (const q of all) (async () => {
+    try {
+      await Promise.all(q.list.map(p => packed.coming.get(p[0]))); if (g.HEAPU8[g._relief_lacks(...q.tile)]) throw new Error('relief: not all of it came');
+      const p = g._relief_tile(...q.tile), b = g.HEAPU8.slice(p, p + 196608); postMessage({ relief: q.id, bytes: b.buffer, by: g.UTF8ToString(g._relief_names()) }, [b.buffer]);
+    } catch (e) { postMessage({ relief: q.id, why: String(e && e.message || e) }); }
+  })();
+};
 /// Whose downloads go first: the ground in the picture, then what stands on it, then what is only being got ready.
 const plain = m => m.grow === 'cities' && m.face === 5 && m.level === 2;      // the houses without streets: thirty milliseconds, and the town stands
 const turnOf = m => plain(m) ? 0 : m.grow ? 1 : m.rank >= 1000 ? 2 : 0;
@@ -69,7 +89,7 @@ function bring(body, name, task) {
       const [, x, y] = name.split('/').map(Number), b = await mapTile('transportation', 14, x, y, false, own.turn); held([b], p => ground._world_road(bodies[body], x, y, p, b.length)); return;
     }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
-    const got = await archive(name + '.png', stop, own.turn), raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
+    const got = await archive(name + '.png', stop, own.turn), raw = got[0].length === 196608 ? got[0] : await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
   })().finally(() => { if (loading.get(key) === t) { loading.delete(key); users.delete(key); } });
   loading.set(key, t); users.set(key, own); return t;
 }
@@ -234,6 +254,11 @@ onmessage = async e => {
   if (e.data.spare) { if (spare.length < 4) spare.push(e.data.spare); return; }
   if (e.data.drop) return drop(e.data.drop); if (e.data.keep) { for (const m of line) if (m.key === e.data.keep) m.rank = e.data.rank; return; }
   await ready; const m = e.data, g = ground;
+  if (m.press) {
+    packed.at = m.press; try { const raw = await inflate((await load(m.press + 'index.bin'))[0]), top = held([raw], p => g._relief_open(p, raw.length, m.stay)); if (top < 0) throw new Error('relief: the index does not open'); postMessage({ top }); }
+    catch (x) { postMessage({ top: -1, why: String(x) }); } return;
+  }
+  if (m.tile) { packed.queue.push(m); if (!packed.timer) packed.timer = setTimeout(unpack, 3); return; }
   // A planet from its numbers (planet/Imagine.h): what `pack` gives for one with files, its globe.json and its clouds. The asker lets this worker go
   // afterwards, for a heap never gets smaller.
   if (m.imagine) {
@@ -267,7 +292,7 @@ onmessage = async e => {
         const [j, d, geo, wet] = await lists, n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
         if (held([j, d.subarray(4, 4 + n * 2), blocks, round], (a, b, c, q) => g._world_heights(bodies[m.open], a, j.length, b, n * 2, c, blocks.length, q, round.length))) {
           if (wet) { const k = new DataView(wet.buffer, wet.byteOffset).getUint32(0, true), ponds = await inflate(wet.subarray(4 + k * 2)); if (!held([wet.subarray(4, 4 + k * 2), ponds], (a, b) => g._world_lakes(bodies[m.open], a, k * 2, b, ponds.length))) console.warn('lakes do not open'); }
-          measured[m.open] = m.heights; await towns.then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
+          measured[m.open] = m.heights; g._world_packed(bodies[m.open], light); await towns.then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
         }
       } catch (x) { console.warn('heights: ' + x.message); }
       const d = m.deeps || deeps[m.open]; delete deeps[m.open]; if (d) deepen(m.open, d);
@@ -280,6 +305,8 @@ onmessage = async e => {
   }
   if (m.close !== undefined) { if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
+  if (m.light !== undefined) { light = m.light; for (const b in measured) if (bodies[b] !== undefined) g._world_packed(bodies[b], light); return; }
+  if (m.draft && bodies[m.body] !== undefined && !g._world_drafty(bodies[m.body], m.level)) m.draft = 0;
   line.push(m); next();
 };
 async function work(m) {

@@ -204,6 +204,9 @@ EMSCRIPTEN_KEEPALIVE int world_moon(int body, const char* json, int length) {
 }
 EMSCRIPTEN_KEEPALIVE int world_moon_piece(int body, int piece, const std::uint8_t* raw, int size) { return lolaOf[std::size_t(body)]->piece(piece,{raw,std::size_t(size)}); }
 /// Until it is switched off, the measured heights of a body are taken as for a draft (planet/Heights.h): by world_lacks() and world_sheet() alike.
+/// Zooms of the heights that come packed (Relief.cpp); and whether a draft of a tile is anything less than the tile.
+EMSCRIPTEN_KEEPALIVE void world_packed(int body, int zoom) { if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) heightsOf[std::size_t(body)]->packed(zoom); }
+EMSCRIPTEN_KEEPALIVE int world_drafty(int body, int level) { return std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)] && heightsOf[std::size_t(body)]->drafty(planet::Tile{0,level,0,0}.side(bodies[std::size_t(body)]->radius())/N); }
 EMSCRIPTEN_KEEPALIVE void world_draft(int body, int on) { if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) heightsOf[std::size_t(body)]->draft(on); }
 /// things: for stones and trees, not for the ground: they are laid once, as deep as a fine mesh, and a tile twice as wide waits for the roads as well.
 /// Names of files a tile still waits for, one a line; empty: it may be filled. Of the Moon lola/PIECE/FIRST BYTE/LENGTH.
