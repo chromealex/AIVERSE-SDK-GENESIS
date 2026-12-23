@@ -59,6 +59,7 @@
 #include <map>
 #include <optional>
 #include <tuple>
+#include <unordered_set>
 #include <emscripten/emscripten.h>
 
 using namespace genesis;
@@ -1456,7 +1457,8 @@ public:
         if (!layers.empty()) {
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) if (i->body!=aged) order.push_back(i->body);
             groundPass(w,h,order);
-            for (const auto& l:layers) if (open(*l)) for (const auto& i:items) if (shows(*l,i.body)) l->prepare(*dev,views[std::size_t(i.body)].frame);
+            fed.clear();
+            for (const auto& l:layers) if (open(*l)) for (const auto& i:items) if (shows(*l,i.body)) { l->prepare(*dev,views[std::size_t(i.body)].frame); fed.insert(l.get()); }
             grow();
         }
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) l->light(renderer,views[i].frame);
@@ -1571,12 +1573,21 @@ public:
     // Tiles of trees, stones and houses, after the ground itself. An answer may be lost with a body that is opened anew: then ask again.
     struct Asked { std::string layer; Want want; double at; };
     std::vector<Asked> growing; bool hungry=false;
+    // The layers that got a body in this picture. One whose body is out of sight still holds the numbers and wishes of the last time:
+    // beside the Moon the sea ice of an Earth left too early kept the share at nothing for good.
+    std::unordered_set<const Layer*> fed;
+    bool counts(const Layer& l) const {
+        if (fed.contains(&l)) return true;
+        for (std::size_t i=0;i<space.bodies.size();++i) if (l.roams(int(i))) return true;
+        return false;
+    }
     void grow() {
         std::erase_if(growing,[&](const Asked& a) { return seconds-a.at>20; });
         // Weights compare tiles of one layer only, so the layers take turns. Trees are seen from kilometres, grass and stones from metres: three turns.
         struct Turn { double at; const Layer* first; Want second; };
         std::vector<Turn> all; std::vector<Want> some;
         for (const auto& l:layers) {
+            if (!counts(*l)) continue;
             some.clear(); l->wants(some); std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
             for (std::size_t i=0;i<some.size();++i) all.push_back({double(i+1)/(l.get()==forest ? 3 : 1),l.get(),some[i]});
         }
@@ -1604,7 +1615,7 @@ public:
         for (const auto& q:w) { if (room--<=0) break; ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y); }
         share=ground.wanted ? double(ground.have)/ground.wanted : w.empty() ? 1 : 0;
         for (std::size_t i=0;i<extra.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) share=0;
-        for (const auto& l:layers) if (l.get()!=cities || hostOf(course.body())==earth) share=std::min(share,l->ready());        // elsewhere the cities keep what they said last
+        for (const auto& l:layers) if (counts(*l) && (l.get()!=cities || hostOf(course.body())==earth)) share=std::min(share,l->ready());        // elsewhere the cities keep what they said last
     }
     static render::quat quaternion(float3 x, float3 y, float3 z) {
         const float t=x.x+y.y+z.z; render::quat q;
