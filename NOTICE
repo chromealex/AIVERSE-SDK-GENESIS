@@ -85,6 +85,20 @@ examples/world/galaxies/galaxies.webp is made from pictures of 16 galaxies of th
 Digital Sky Survey (sdss.org), CC BY 4.0: foreground stars removed, the discs turned to
 face the viewer, reduced. It is distributed under CC BY 4.0.
 
+examples/world/galaxies/own/ (discs of famous galaxies: foreground stars removed, turned to
+face the viewer, missing edges filled from the other side, reduced) and
+examples/world/galaxies/photos/ (reduced) are made from photographs on Wikimedia Commons in
+the public domain or under CC BY 2.0, 3.0, 4.0 and CC BY-SA 2.5, 3.0, 3.0 US, 4.0. Every one
+keeps the licence of its photograph: author, licence and file name stand in
+tools/world/galaxy_photos.json and examples/world/galaxies/photos.json, those of the discs in
+examples/solar/CREDITS.md too.
+
+examples/world/galaxies/facts/ is made from the same catalogues as galaxies.bin, from the
+Third Reference Catalogue of Bright Galaxies (de Vaucouleurs and others 1991), the Asiago
+Supernova Catalogue (Barbon and others) and the Catalog of Globular Cluster Systems (Harris
+and others 2013), by way of NASA HEASARC, and from Wikidata (CC0); it is distributed under
+CC BY-SA 4.0.
+
 examples/atlas/milkyway.jpg is made from "Milky Way 360 equirectangular rendering with
 foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,
 ESA/Gaia/DPAC, and is distributed under CC BY-SA 4.0: smoothed where dark, less

@@ -3,14 +3,14 @@
 // beyond the reach of the catalogue a drawn web of them. One for the whole frame, like the sky it stands in:
 //
 //   galaxies.init(dev, quality);  galaxies.data(dev, bytes, size);  galaxies.picture(dev, w, h, rgba);
-//   galaxies.hosts(space);                                        // after a body has come: the hole in the middle of a galaxy shows which one it is
-//   each frame:  galaxies.look(space, worlds, view, scene, h);    // scene: rows, its axes in space
+//   each frame:  galaxies.look(space, worlds, view, goal, till, scene, h);    // scene: rows, its axes in space; goal: the body the flight goes to
 //   inside the main pass, right after Sky::draw() or Holes::draw():  galaxies.draw(dev, camera, w, h, night);
-//   galaxies.names(view, names, w, h)                             // for the page
+//   galaxies.names(space, view, names, w, h);  galaxies.pick(x, y, w, h, slack);  galaxies.inside()   // for the page
 //
 // Nothing is drawn from inside the disc of our Galaxy: there the picture of the sky has them. What is measured and what is drawn: docs/galaxies.md.
 // Data: tools/world/galaxies.py.
 #include "Sky.h"
+#include <algorithm>
 #include <array>
 #include <string>
 
@@ -82,24 +82,51 @@ public:
     void picture(gfx::Device& dev, int w, int h, const std::uint8_t* rgba) {
         if(discs_.valid()) dev.destroyTexture(discs_); discs_=Bc7::picture(dev,w,h,rgba,"Discs of galaxies"); tile_=float(w)/kTilesX;
     }
+    /// The disc of one galaxy from a photograph of its own, laid flat as those of the common picture; no bytes: given back. Drawn while the galaxy is the one around.
+    void own(gfx::Device& dev, int row, int w, int h, const std::uint8_t* rgba) {
+        if(own_.valid()) dev.destroyTexture(own_); own_={}; ownRow_=-1; if(rgba) { own_=Bc7::picture(dev,w,h,rgba,"Disc of a galaxy"); ownRow_=row; ownSize_=float(w); }
+    }
+    /// The galaxy the flight goes to, else the one the camera is at; -1: none.
+    int wanted() const { return strength_<=0 ? -1 : to_.galaxy>=0 ? to_.galaxy : host_; }
     bool ready() const { return places_.valid() && discs_.valid(); }
     std::size_t count() const { return all_.size(); }
     const Galaxy& at(std::size_t i) const { return all_[i]; }
     /// Named ones stand first in the file, in this order.
     const std::vector<std::string>& ids() const { return ids_; }
 
-    /// Which bodies stand in the middle of a galaxy: the names in the file are theirs. till(body): m, from there on something else draws what is around.
-    template<class Till> void hosts(const Space& space, const Till& till) {
-        hosts_.clear(); for(std::size_t b=0;b<space.bodies.size();++b) for(std::size_t i=0;i<ids_.size();++i) if(space.bodies[b].id==ids_[i]) hosts_.push_back({int(b),int(i),till(int(b))});
+    /// The whole galaxy as a place one flies to; its black hole, where it has one, keeps the plain name.
+    static bool own(const Body& b) { return b.look==Body::Place && b.id.compare(0,7,"galaxy-")==0; }
+    /// The galaxy a body is in: the one named like it, else the one whose stars are around its place; -1: ours, or none that is known.
+    /// middle: the body stands in the middle of it, whatever the last digit of the catalogue says.
+    int home(const Space& space, const Worlds& worlds, int body, bool* middle=nullptr) const {
+        if(middle) *middle=false; if(!ready() || body<0) return -1; const int root=space.root(body); const auto& b=space.bodies[std::size_t(root)]; const std::string id=own(b) ? b.id.substr(7) : b.id;
+        for(std::size_t i=0;i<ids_.size();++i) if(ids_[i]==id) { if(middle) *middle=true; return int(i); }
+        const Vec at=worlds.place(root)*(1/kKpc); if(abroad(at*kKpc)<=0) return -1; if(middle) *middle=own(b); return nearest(at,1.3);
+    }
+    /// The galaxy around a place, kpc from the Sun, or -1; within: its radii.
+    int nearest(Vec at, double within) const {
+        double best=within*within; int out=-1; for(std::size_t i=0;i<all_.size();++i) { const auto& g=all_[i]; const double x=at.x-g.at.x, y=at.y-g.at.y, z=at.z-g.at.z, d=(x*x+y*y+z*z)/(g.radius*g.radius); if(d<best && g.kind!=Home) { best=d; out=int(i); } }
+        return out;
     }
 
-    void look(const Space&, const Worlds& worlds, const View& view, const Vec scene[3], int height) {
+    /// till(body): m from it, from there on something else draws what is around.
+    template<class Till> void look(const Space& space, const Worlds& worlds, const View& view, int goal, const Till& till, const Vec scene[3], int height) {
         using namespace course;
         for(int i=0;i<3;++i) scene_[i]=scene[i];
-        eye_=(worlds.place(view.body)+view.eye)*(1/kKpc); strength_=ready() ? abroad(eye_*kKpc) : 0; host_=-1; if(strength_<=0) return;
-        double best=1e30, left=1; for(const auto& h:hosts_) {      // counted from the body itself: near it the way from the Sun has no metres left
-            const Vec e=view.from(worlds,h.body)*(1/kKpc); const double d=length(e)/all_[std::size_t(h.galaxy)].radius; if(d<best) { best=d; host_=h.galaxy; from_=e; left=h.till>0 ? smooth(std::log(1.),std::log(12.),std::log(std::max(length(e)*kKpc/h.till,1.))) : 1; }
-        }
+        seen_=view; eye_=(worlds.place(view.body)+view.eye)*(1/kKpc); strength_=ready() ? abroad(eye_*kKpc) : 0; host_=-1; if(strength_<=0) return;
+        // One is drawn as a body: the galaxy the flight goes to, the one it comes from, or any that the eye has got into by itself.
+        double best=1e30, left=1; const auto offer=[&](const Host& h) {
+            if(h.galaxy<0) return; const auto& g=all_[std::size_t(h.galaxy)]; Vec e=eye_-g.at; double keep=1;
+            if(h.body>=0 && std::size_t(h.body)<space.bodies.size()) {      // counted from the body itself: near it the way from the Sun has no metres left
+                e=view.from(worlds,h.body)*(1/kKpc); const double m=length(e)*kKpc, t=till(h.body); if(t>0) keep=smooth(std::log(1.),std::log(12.),std::log(std::max(m/t,1.))); if(!h.middle) e=e+worlds.place(h.body)*(1/kKpc)-g.at;
+            }
+            const double d=length(e)/g.radius; if(d<best) { best=d; host_=h.galaxy; from_=e; left=keep; }
+        };
+        // Craft have numbers past the list of bodies: they are in our own galaxy.
+        const auto of=[&](int body) { Host h; if(body>=0 && std::size_t(body)<space.bodies.size()) { h.body=space.root(body); h.galaxy=home(space,worlds,body,&h.middle); } return h; };
+        if(goal!=goal_) { goal_=goal; to_=of(goal); } if(view.body!=here_) { here_=view.body; at_=of(here_); }
+        offer(to_); offer(at_); if(best>2.5) { const int i=nearest(eye_,2.5); if(i>=0 && i!=to_.galaxy && i!=at_.galaxy) { Host h; h.galaxy=i; offer(h); } }
+        inside_=best<1.05 ? host_ : -1;
         if(host_>=0 && height/(best*2*Course::kLens)<14) host_=-1;       // so small: one of the field
         else strength_*=left;
     }
@@ -107,6 +134,19 @@ public:
     double strength() const { return strength_; }
     /// The galaxy the camera is at, index in the file; -1: none.
     int host() const { return host_; }
+    /// The galaxy the camera is in; -1: none.
+    int inside() const { return strength_>0 ? inside_ : -1; }
+    /// The galaxy drawn at a point of the picture, x and y in shares of the page from its corner; -1: none. slack: pixels around a small one.
+    int pick(double x, double y, int width, int height, double slack) const {
+        using namespace course; const View& view=seen_; if(!ready() || strength_<=.05) return -1; const double th=Course::kLens, asp=double(width)/std::max(height,1), scale=height/(2*th), large=std::max(1.,height/1080.); int out=-1; double best=slack*large;
+        for(std::uint32_t i=0;i<shown_;++i) {
+            const auto& g=all_[i]; const Vec v=g.at-eye_; const double z=-dot(v,view.axes.z); if(z<=0 || int(i)==inside_ || g.kind==Home) continue;
+            const double X=(dot(v,view.axes.x)/(z*th*asp)+view.lens[0])*.5+.5, Y=.5-(dot(v,view.axes.y)/(z*th)+view.lens[1])*.5; if(X<0 || Y<0 || X>1 || Y>1) continue;
+            // As large as the picture draws it (kFieldV). One that is hardly to be seen gives way to a brighter one.
+            const double one=g.radius/length(v)*scale/large, r=std::max(one,std::min(6*one,9+.4*one))*large, off=std::hypot((X-x)*width,(Y-y)*height)-r*.8, faint=one<.12 ? 1e9 : 0; if(off+faint<best) { best=off; out=int(i); }
+        }
+        return out;
+    }
 
     void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, double night=1) {
         using namespace course; const double k=strength_*night; if(k<=.003 || !ready()) return;
@@ -127,8 +167,9 @@ public:
         const auto row=[&](int i) { const Vec s=scene_[0]*double(v.m[i])+scene_[1]*double(v.m[i+4])+scene_[2]*double(v.m[i+8]); return Vec{dot(s,g.along),dot(s,g.across),dot(s,g.axis)}; };
         const Vec r=row(0), t=row(1), b=row(2), mid=b*-1-r*((camera.lensShift.x+camera.jitter.x)*th*asp)-t*((camera.lensShift.y+camera.jitter.y)*th);
         store(u.right,r*(th*asp),float(g.kind)); store(u.up,t*th,float(g.tile)); store(u.back,mid,float(px)); store(u.home,e,float(g.flat)); u.more[0]=float(k);
-        const std::string& id=std::size_t(host_)<ids_.size() ? ids_[std::size_t(host_)] : none_; u.first[2]=id=="cen-a" ? 1.f : 0.f; u.first[3]=id=="m87" ? float(kJet/g.radius) : 0.f; if(id=="m87") store(u.box,jet(g),0);
-        dev.setPipeline(pipes_[1]); dev.setTexture(0,places_); dev.setTexture(1,discs_); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
+        const std::string& id=std::size_t(host_)<ids_.size() ? ids_[std::size_t(host_)] : none_; u.first[2]=id=="cen-a" ? 1.f : id=="m82" ? 2.f : id=="m104" ? 3.f : 0.f; u.first[3]=id=="m87" ? float(kJet/g.radius) : 0.f; if(id=="m87") store(u.box,jet(g),0);
+        const bool mine=host_==ownRow_ && own_.valid(); u.box[3]=mine ? 1.f : 0.f; if(mine) u.more[3]=ownSize_;
+        dev.setPipeline(pipes_[1]); dev.setTexture(0,places_); dev.setTexture(1,mine ? own_ : discs_); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
         // Stars pass by on the way in: each size of the swarm lives while its box is about as large as the way to the middle.
         const double in=smooth(1.1,.35,out)*k; if(in<=.003 || !quality_.swarm) return;
         const double level=std::log2(std::max(length(from_),1e-9))/2; for(int i=0;i<2;++i) {
@@ -138,14 +179,15 @@ public:
     }
 
     /// Names of the known ones: those that are not too far for the picture, the larger first. body: -2 and below, the number in ids().
-    void names(const View& view, std::vector<Name>& out, int width, int height) const {
-        using namespace course; const double part=strength_*view.between*smooth(.3,.8,view.galaxy); if(part<=.02) return;
-        const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=view.focus/kKpc;
+    /// At a galaxy itself its neighbours have names too: a press leads on. So they have when the camera has only drawn back, out of our Galaxy and farther.
+    void names(const Space& space, const View& view, std::vector<Name>& out, int width, int height) const {
+        using namespace course; const bool here=view.body>=0 && std::size_t(view.body)<space.bodies.size() && own(space.bodies[std::size_t(view.body)]); const double drawn=length(view.eye)/kKpc, back=smooth(5,20,drawn)*(1-view.between), part=strength_*std::max({view.between*smooth(.3,.8,view.galaxy),here ? 1-view.between : 0.,back}); if(part<=.02) return;
+        const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=std::max({view.focus/kKpc,here || back>0 ? 1500. : 0.,back*drawn});
         for(std::size_t i=0;i<ids_.size();++i) {
-            const auto& g=all_[i]; if(g.kind==Home) continue; bool taken=false; for(const auto& h:hosts_) taken=taken || h.galaxy==int(i); if(taken) continue;        // the hole there has a name of its own
+            const auto& g=all_[i]; if(g.kind==Home) continue; const auto named=[&](const Body& b) { return b.id==ids_[i] || own(b) && b.id.compare(7,std::string::npos,ids_[i])==0; }; if(std::any_of(space.bodies.begin(),space.bodies.end(),named)) continue;        // the body there has a name of its own
             const Vec v=g.at-eye_; const double z=-dot(v,view.axes.z), d=length(v); if(z<=0) continue;
             const double x=dot(v,view.axes.x)/(z*th*asp)+view.lens[0], y=dot(v,view.axes.y)/(z*th)+view.lens[1]; if(std::fabs(x)>1 || std::fabs(y)>1) continue;
-            const double px=g.radius/d*height/(2*th), seen=smooth(1.2,2.6,px)*(1-smooth(height*.3,height*.6,px))*smooth(2.5,1.6,d/wide); if(seen<=.02) continue;
+            const double px=g.radius/d*height/(2*th), seen=smooth(back>0 ? .3 : 1.2,back>0 ? .7 : 2.6,px)*(1-smooth(height*.3,height*.6,px))*smooth(2.5,1.6,d/wide); if(seen<=.02) continue;
             out.push_back({-2-int(i),float(x*.5+.5),float(.5-y*.5),float(px),float(part*seen*.8),3});
         }
     }
@@ -153,7 +195,7 @@ public:
     void shutdown(gfx::Device& dev) {
         for(auto& p:pipes_) if(p.valid()) dev.destroyPipeline(p);
         for(auto& s:shaders_) if(s.valid()) dev.destroyShader(s);
-        for(const auto& t:{places_,discs_}) if(t.valid()) dev.destroyTexture(t);
+        for(const auto& t:{places_,discs_,own_}) if(t.valid()) dev.destroyTexture(t);
         if(quad_.valid()) dev.destroyBuffer(quad_);
         *this=Galaxies{};
     }
@@ -163,12 +205,12 @@ public:
 private:
     static constexpr int kWide=1024;
     static constexpr double kPi=planet::kPi, kJet=1.5;          // kpc: the jet of M87 as it is seen in visible light
-    struct Host { int body, galaxy; double till; };
+    struct Host { int body=-1, galaxy=-1; bool middle=false; };
     struct Uniforms { float turn[3][4], eye[4], more[4], box[4], first[4], right[4], up[4], back[4], home[4]; };
-    GalaxyQuality quality_; std::vector<Galaxy> all_; std::vector<std::string> ids_; std::vector<Host> hosts_; std::string none_;
-    std::uint32_t shown_=0, far_=0; int host_=-1; double strength_=0; float tile_=512;
+    GalaxyQuality quality_; std::vector<Galaxy> all_; std::vector<std::string> ids_; Host to_, at_; View seen_; std::string none_;
+    std::uint32_t shown_=0, far_=0; int host_=-1, inside_=-1, goal_=-9, here_=-9; double strength_=0; float tile_=512;
     Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, eye_, from_;
-    gfx::ShaderHandle shaders_[3]; gfx::PipelineHandle pipes_[3]; gfx::BufferHandle quad_; gfx::TextureHandle places_, discs_; std::string error_;
+    gfx::ShaderHandle shaders_[3]; gfx::PipelineHandle pipes_[3]; gfx::BufferHandle quad_; gfx::TextureHandle places_, discs_, own_; int ownRow_=-1; float ownSize_=1; std::string error_;
 
     static void store(float* f, float4 v) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=v.w; }
     static void store(float* f, Vec v, float w) { f[0]=float(v.x); f[1]=float(v.y); f[2]=float(v.z); f[3]=w; }
@@ -236,23 +278,31 @@ float value(vec2 p,uint s){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); uvec2 k=uvec
 float cloudy(vec2 p,float w,float first){ float k=0.,g=1.; for(int i=0;i<7;++i){ float f=first*exp2(float(i)); k+=g*value(p*f+64.,uint(i))*smoothstep(.5,.15,w*f); g*=.72; } return k; }
 // Light of a ball of old stars, (r*r+c*c)^-1.5 a volume, gathered between two points of a ray: exact, so nothing swims on the way in.
 float gathered(float t,float K){ return t/(K*sqrt(t*t+K)); }
-void main(){ vec3 d=normalize(vD), e=uHome.xyz; float kind=uRight.w, tile=uUp.w, px=uBack.w, away=length(e); vec3 c=vec3(0.);
-  float flat_=kind==1.?max(uHome.w,.4):.62; vec3 S=kind==1.?vec3(1.,1./flat_,1./flat_):vec3(1.,1.,1./flat_), E=e*S, D=d*S; float dl=length(D); D/=dl;
+// The disc around: a photograph of its own fills the whole picture.
+vec3 laid(vec2 q,float tile,float lod){ if(uBox.w<.5)return disc(q,tile,lod); vec3 c=textureLod(tex1,clamp(q/2.36+.5,.004,.996),lod).rgb; return c*max(c.r,max(c.g,c.b))*1.6*smoothstep(1.17,1.02,length(q)); }
+void main(){ vec3 d=normalize(vD), e=uHome.xyz; bool wind=uFirst.z>1.5 && uFirst.z<2.5, hat=uFirst.z>2.5; float kind=uRight.w, tile=uUp.w, px=uBack.w, away=length(e); vec3 c=vec3(0.);
+  float flat_=kind==1.?max(uHome.w,.4):hat?.72:.62; vec3 S=kind==1.?vec3(1.,1./flat_,1./flat_):vec3(1.,1.,1./flat_), E=e*S, D=d*S; float dl=length(D); D/=dl;
   float core=kind==1.?.003:.004, m=-dot(E,D), K=max(dot(E,E)-m*m,0.)+core*core, reach=1.25, q=reach*reach-(K-core*core);
   // An eye close to the middle narrows: the light there is thousands of times that of the edge.
   float near=dot(E,E)+core*core, eye=1./(1.+(kind==1.?.9:.35)/near);
-  float cut=uFirst.y;
-  if(q>0.){ float w=sqrt(q), a=max(-w,-m), b=w; if(b>a){ float all=gathered(b,K)-gathered(a,K), veil=1.;
-      if(uFirst.z>.5){ // Centaurus A: a warped disc of dust across the middle
+  float ga=0., gall=0.;
+  if(q>0.){ float w=sqrt(q), a=max(-w,-m), b=w; if(b>a){ float all=gathered(b,K)-gathered(a,K); ga=gathered(a,K); gall=all;
+      if(uFirst.z>.5 && uFirst.z<1.5){ // Centaurus A: a warped disc of dust across the middle
         vec3 n=normalize(vec3(.95,.10,.28)); float s=dot(d,n), z=dot(e,n), t=max((-z*s-dot(e,d)*.02)/(s*s+.02),0.); vec3 u=normalize(cross(n,vec3(0.,1.,0.))), v=cross(n,u), p=e+d*t; vec2 h=vec2(dot(p,u),dot(p,v)); float r=length(h), warp=.03*sin(atan(h.y,h.x)*2.+r*14.)*smoothstep(.02,.25,r); z=(dot(p,n)-warp)/(.012+.05*r);
         float k=cloudy(h*1.6+z*.13,t*px*1.6/max(abs(s),.2),7.), thick=smoothstep(.36,.2,r+.04*k)*smoothstep(.0,.02,r)*exp(-z*z)*max(1.2+.8*k,0.)/max(abs(s),.4), at=clamp(t*dl-m,a,b), front=gathered(at,K)-gathered(a,K); vec3 T=exp(-thick*vec3(1.3,1.8,2.5)); float edge=smoothstep(0.,1.2,q);
         c+=(OLD*(front+(all-front)*T)*(kind==1.?.0066:.0012)+vec3(.55,.68,1.)*pow(max(k,0.),3.)*.12*exp(-z*z)*smoothstep(.34,.2,r)*step(1e-4,t))*edge; all=0.; }
-      c+=OLD*all*(kind==1.?.0066:.0012)*smoothstep(0.,1.2,q); } }
+      c+=OLD*all*(kind==1.?.0066:hat?.0052:uBox.w>.5?.0005:.0012)*smoothstep(0.,1.2,q); } }
   if(kind!=1.){ const float H=.034, R=1.17; float z=abs(d.z)<1e-5?1e-5:d.z, a=(-H-e.z)/z, b=(H-e.z)/z, t0=max(min(a,b),0.), t1=max(a,b), A=max(dot(d.xy,d.xy),1e-6), B=dot(e.xy,d.xy), Q=B*B-A*(dot(e.xy,e.xy)-R*R); t0=max(t0,(-B-sqrt(max(Q,0.)))/A); t1=min(t1,(-B+sqrt(max(Q,0.)))/A);
-    if(Q>0. && t1>t0){ float s=(t1-t0)/float(STEPS), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 L=vec3(0.), T=vec3(1.); float per=uMore.w/2.36;
-      for(int i=0;i<STEPS;++i){ float t=t0+s*(float(i)+j); vec3 p=e+d*t; vec3 l=disc(p.xy,kind==3.?0.:tile,max(log2(max(t*px,s*length(d.xy)*.35)*per),0.)); float lum=max(l.r,max(l.g,l.b)), up=abs(p.z);
-        L+=T*l*exp(-up/.009)*17.*s; T*=exp(-vec3(.75,1.,1.35)*s*exp(-up/.004)*55.*smoothstep(.0,.03,lum)*smoothstep(1.05,.75,length(p.xy))*step(.02,length(p.xy))); }
-      float t=clamp(-e.z/z,t0,t1), w=max(t*px,.03*length(d.xy)/abs(z)-.03), k=cloudy(e.xy+d.xy*t,w,26.); c=c*mix(vec3(1.),T,.5)+L*exp(.42*k)*clamp(2.*abs(d.z),.16,1.)*(kind==2.?.55:1.); } }
+    if(Q>0. && t1>t0){ float s=(t1-t0)/float(STEPS), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 L=vec3(0.), T=vec3(1.), V=vec3(1.); float per=uMore.w/2.36;
+      for(int i=0;i<STEPS;++i){ float t=t0+s*(float(i)+j); vec3 p=e+d*t; vec3 l=laid(p.xy,kind==3.?0.:tile,max(log2(max(t*px,s*length(d.xy)*.35)*per),0.)); float dust=1., far=length(p.xy);
+        if(hat){ float ring=exp(-pow((far-.80)/.075,2.))*(.75+.5*value(p.xy*9.+64.,3u)); l=OLD*(.30*exp(-2.2*far)+.05*ring)*smoothstep(1.12,.9,far); dust=5.*ring; } if(wind){ l=mix(vec3(max(l.r,max(l.g,l.b))),l,.5)*vec3(1.25,1.05,.88)*2.6; dust=1.+2.2*smoothstep(.45,.05,far); } float lum=max(l.r,max(l.g,l.b)), up=abs(p.z);
+        L+=T*l*exp(-up/.009)*17.*s; vec3 veil=vec3(.75,1.,1.35)*s*exp(-up/.004)*55.*(hat?dust:dust*smoothstep(.0,.03,lum))*smoothstep(1.05,.75,length(p.xy))*step(.02,far); T*=exp(-veil); if(gall>0.)V*=exp(-veil*clamp(1.-(gathered(t*dl-m,K)-ga)/gall,0.,1.)); }     // dust takes of the ball only what shines behind it
+      float t=clamp(-e.z/z,t0,t1), w=max(t*px,.03*length(d.xy)/abs(z)-.03), k=cloudy(e.xy+d.xy*t,w,26.); c=c*mix(vec3(1.),V,hat?.97:.6)+L*exp(.42*k)*clamp(2.*abs(d.z),.16,1.)*(kind==2.?.55:1.); } }
+  if(wind){ // M82: gas blown out of the middle both ways, red in the light of hydrogen; threads run along the flow
+    const float Z=.75; float z=abs(d.z)<1e-4?1e-4:d.z, a=(-Z-e.z)/z, b=(Z-e.z)/z, A=max(dot(d.xy,d.xy),1e-6), B=dot(e.xy,d.xy), Q=B*B-A*(dot(e.xy,e.xy)-.2), t0=max(max(min(a,b),0.),(-B-sqrt(max(Q,0.)))/A), t1=min(max(a,b),(-B+sqrt(max(Q,0.)))/A);
+    if(Q>0. && t1>t0){ float s=(t1-t0)/float(STEPS), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), sum=0.;
+      for(int i=0;i<STEPS;++i){ float t=t0+s*(float(i)+j); vec3 p=e+d*t; float h=abs(p.z), wide=.075+.30*h, w=length(p.xy)/wide; if(w>1.25)continue; vec2 q=p.xy/wide+(p.z>0.?7.:23.); float k=1.-abs(value(q*3.2+h*1.5+32.,1u)), m=1.-abs(value(q*7.+h*4.+32.,2u)); sum+=s*exp(-h/.17)*smoothstep(1.25,.7,w)*(.25+.75*smoothstep(.25,.85,w))*(pow(k,5.)*1.3+pow(m,7.)*.9)/(wide*7.); }
+      c+=vec3(1.,.20,.17)*sum*1.9; } }
   if(uFirst.w>0.){ // the jet of M87, blue light of fast electrons in knots
     vec3 J=uBox.xyz; float L=uFirst.w, dj=dot(d,J), ej=dot(e,J), ed=dot(e,d), g=max(1.-dj*dj,1e-5), t=max((dj*ej-ed)/g,0.), s=clamp(ej+dj*t,0.,L); t=max(dot(J*s-e,d),0.); vec3 p=e+d*t-J*s; float w=.0007+.045*s*.35, x=s/L, r2=dot(p,p); c+=vec3(.42,.66,1.)*exp(-r2/(w*w))*(.35+.65*pow(.5+.5*sin(x*37.+sin(x*11.)*2.),3.))*smoothstep(0.,.06,x)*smoothstep(1.,.75,x)*2.2; }
   c*=eye*mix(1.35,1.,smoothstep(.2,2.,away)); c=seen(max(c,0.)*1.5)*uMore.x*.8; o=vec4(rtsEncodeScene(c),min(max(c.r,max(c.g,c.b))*1.2,.96)); }      // what is behind the light does not shine through it
