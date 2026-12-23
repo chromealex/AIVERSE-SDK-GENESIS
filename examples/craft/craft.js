@@ -19,7 +19,7 @@ const T = window.T || Object.assign((t, v) => v ? t.replace(/\{(\w+)\}/g, (m, k)
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // The site keeps the models packed under their own names (examples/site.py); some servers unpack them themselves.
 const inflate = async b => { const h = new Uint8Array(b, 0, 2); return h[0] === 31 && h[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b; };
-const fetched = {}, get = (u, how = "json") => fetched[u] = fetched[u] || fetch(HERE + u + V).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return r[how](); });
+const fetched = {}, get = (u, how = "json") => fetched[u] = fetched[u] || fetch(window.SITE && SITE.models && /^models\/[^/]*\.glb$/.test(u) ? SITE.models + "craft/" + u.slice(7) : HERE + u + V).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return r[how](); });
 const calm = matchMedia("(prefers-reduced-motion: reduce)"), phone = matchMedia("(pointer: coarse)").matches;
 
 /* ---------- models ------------------------------------------------------------------------------------ */

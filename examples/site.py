@@ -34,6 +34,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 LIVE = "live"                                      # fresh orbits, written every day by .github/workflows/sky.yml
 MOON, OLD = "moon", "genesis"                      # the lunar demo's folder; where the site lived until Dec 22 2026
+SHELF = "cities"                                   # the branch with what does not fit into the site: cities, heights, heavy models
+ROOM = 950                                         # MB: GitHub Pages takes a gigabyte, and a day of work adds tens of megabytes
 MOVED = """<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>GENESIS</title><meta http-equiv="refresh" content="1;url={to}">
 <script>location.replace("{to}"+location.search+location.hash)</script><a href="{to}">Сайт GENESIS переехал</a></html>
 """
@@ -390,6 +392,7 @@ def build(a):
             f.unlink()
     for model in (m for d in ("craft/models", "world/walk", "places/models") for m in (a.out / d).glob("*.glb")):      # packed under the same name: craft.js and world.js see it by the first bytes
         model.write_bytes(gzip.compress(model.read_bytes(), 9, mtime=0))
+    models = away(a.out, a.models, a.keep_models)
     walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"], "surfaceC": c["surfaceC"], "environment": c["environment"]} for c in cards
              if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
     (a.out / "walk").mkdir()
@@ -400,7 +403,7 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-            "cities": a.cities, "peaks": a.peaks, "forge": bool(a.model), "alien": (a.out / "world" / "animals" / "aera.drifter.glb.gz").exists(), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
+            "cities": a.cities, "peaks": a.peaks, "models": models, "forge": bool(a.model), "alien": (a.out / "world" / "animals" / "aera.drifter.glb.gz").exists(), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
              "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
@@ -408,6 +411,61 @@ def build(a):
     stamp(a.out, a.engine)
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
     print(f"{a.out}: {len(cards)} planets, {len(models)} models, {size / 1e6:.1f} MB")
+
+
+def heavy(out):
+    """Models that only a visit close up asks for, {name in the branch: file of the site}: spacecraft and whole wrecks. The light twins of wrecks and the
+    probes of the first picture (*.glb.gz) stay in the site."""
+    return {f"models/{d}/{f.name}": f for d in ("craft", "places") for f in sorted((out / d / "models").glob("*.glb"))}
+
+
+def blobs(files):
+    """The names git gives to these files: whether the branch has the same ones is seen without a download."""
+    names = subprocess.run(["git", "hash-object", "--no-filters", "--stdin-paths"], cwd=ROOT, input="\n".join(str(f.resolve()) for f in files.values()), check=True, capture_output=True, text=True).stdout.split()
+    return dict(zip(files, names))
+
+
+def shelf():
+    """The branch `cities` as it is now: its commit and its models, {name: blob}."""
+    git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, check=True, capture_output=True, text=True).stdout
+    git("fetch", "--depth", "1", "origin", SHELF)
+    commit = git("rev-parse", "FETCH_HEAD").strip()
+    return commit, {name: head.split()[2] for head, name in (line.split("\t") for line in git("ls-tree", "-r", commit, "models/").splitlines())}
+
+
+def away(out, address, keep=False):
+    """GitHub Pages holds a gigabyte: the heavy models lie in the branch `cities`, and the site asks for them at the address of a commit, so that a build
+    always gets its own models. Returns that address."""
+    if not address:
+        return None
+    files = heavy(out)
+    commit, there = shelf()
+    lost = [name for name, blob in blobs(files).items() if there.get(name) != blob]
+    if lost:
+        raise SystemExit(f"{len(lost)} models are not in the branch {SHELF} yet ({', '.join(lost[:4])} ...): run examples/site.py --out {out} --push-models, then build again")
+    if not keep:
+        for f in files.values():
+            f.unlink()
+    return f"{address}{commit}/models/"
+
+
+def push_models(a):
+    """Adds the heavy models of a built site to the branch `cities`. Nothing is taken away there: older builds ask for theirs by the commit."""
+    files, (commit, there) = heavy(a.out), shelf()
+    names = blobs(files)
+    fresh = {name: f for name, f in files.items() if there.get(name) != names[name]}
+    if not fresh:
+        print("the branch has them all")
+        return
+    with tempfile.TemporaryDirectory(prefix="genesis-shelf-") as d:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(d) / "index")}
+        git = lambda *args, text=None: subprocess.run(["git", *args], cwd=ROOT, env=env, input=text, check=True, capture_output=True, text=True).stdout.strip()
+        git("read-tree", commit)
+        git("hash-object", "-w", "--no-filters", "--stdin-paths", text="\n".join(str(f.resolve()) for f in fresh.values()))
+        git("update-index", "--add", "--index-info", text="".join(f"100644 {names[name]}\t{name}\n" for name in fresh))
+        made = git("commit-tree", git("write-tree"), "-p", commit, "-m", "Models of spacecraft and wrecks for the site" + (f"\n\n{a.trailer}" if a.trailer else ""))
+        git("push", "origin", f"{made}:refs/heads/{SHELF}")
+    print(f"{len(fresh)} models, {sum(f.stat().st_size for f in fresh.values()) / 1e6:.0f} MB: {SHELF} {made[:8]}")
 
 
 def lighten(out):
@@ -509,6 +567,10 @@ def publish(a):
             (tree / OLD / page / "index.html").write_text(MOVED.format(to="../" * (1 + page.count("/")) + page), encoding="utf-8")
         (tree / "vsm").mkdir()
         (tree / "vsm" / "index.html").write_text(MOVED.format(to=f"../{MOON}/vsm/"), encoding="utf-8")
+        total = sum(f.stat().st_size for f in tree.rglob("*") if f.is_file() and ".git" not in f.relative_to(tree).parts) / 1e6
+        print(f"the site takes {total:.0f} MB of 1000")
+        if total > a.room:
+            raise SystemExit(f"not published: {total:.0f} MB, more than {a.room}. Move what is asked for on demand to the branch {SHELF} (heavy())")
         git("add", "-A", "-f", ".", cwd=tree)
         if not git("status", "--porcelain", cwd=tree):
             print("nothing to publish")
@@ -534,11 +596,18 @@ def main():
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
     ap.add_argument("--peaks", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/cities/peaks/", help="address of <body>/heights/ with the measured heights of the Moon and Mars, in the same branch; empty: they are put into the site")
     ap.add_argument("--cities", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/cities/", help="address of the cells of the cities; they live in the branch `cities`, the site has no room for them")
+    ap.add_argument("--models", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/", help="address of the branch with the heavy models, a commit follows; empty: they stay in the site")
+    ap.add_argument("--keep-models", action="store_true", help="the site keeps its copies of the heavy models too, for pages of the build before")
+    ap.add_argument("--push-models", action="store_true", help="add the heavy models of a built site to that branch")
+    ap.add_argument("--room", type=int, default=ROOM, help="publish nothing larger than this, MB")
     ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
     ap.add_argument("--model", type=Path, help="folder written by examples/site/forge/build.sh: GENESIS for the tab «Собрать свою систему»; without it the site has no such tab")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()
+    if a.push_models:
+        push_models(a)
+        return
     if a.atlas:
         if not a.stage or not a.world:
             ap.error("--stage and --world are needed to build")

@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: 285 MB of models asked for only close up (spacecraft, whole wrecks) lie in the branch `cities` under `models/`, and a build asks for them at the address of one commit (`site.py --push-models`). `--publish` refuses a site larger than 950 MB.
 - Site: a tab "Unearthly life" with [six invented systems](docs/alien-systems.md), each with one trait taken to the edge and three creatures of its own (`examples/site/alien`). GENESIS computes the climate, the creatures are invented and labelled so. World viewer: rooted groves, creatures that lie along the slope, ground cover without blades.
 - The engine of the site, its modules and the workers are asked for by the mark of their build (`GENESIS_PAIR`): an old `engine.js` from the cache beside a new `engine.wasm` stopped the scene. A page that still gets a mixed pair takes a fresh one by itself, once, and so does "Try again".
 - Site: on a wide screen the panels over the picture begin at one line and end at another (`--line`, `--foot` in `examples/site/explore.css`): the clock, the scale of height with the globe under it, the thermometer and the manometer, the cards; the numbers of a card stand in one row.

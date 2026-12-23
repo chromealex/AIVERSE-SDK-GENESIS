@@ -373,3 +373,14 @@ await view.show("earth/globe/"); view.layout(anchor); view.caption; view.dispose
 - Когда первая картина готова (`view.first`), `refine()` в `world.js` берёт целые карты. Потоки меняют их у себя, а плитки, сделанные по мелким, обновляются на месте.
 - `ground.wasm` собирается один раз на странице, потоки получают готовый модуль.
 - Адреса предзагрузки в `examples/site/index.html` должны совпадать с теми, что просит `world.js`, иначе файл скачается дважды. Мегабайты начинают грузиться после неподвижной картинки, самое позднее через полсекунды.
+
+## Room on GitHub Pages
+
+GitHub Pages holds a gigabyte. What a visitor asks for only close up lies in the branch `cities`: cells of the cities, heights of the Moon and Mars, famous
+buildings, and under `models/` the spacecraft and the whole wrecks (`heavy()` in `examples/site.py`). The site asks for the models at the address of one
+commit of that branch, so a build never gets the models of another. When a model changes, the build stops and says so:
+
+    python3 examples/site.py --out site --push-models     # adds the new ones to the branch, nothing is taken away there
+    python3 examples/site.py --atlas ... --out site       # then build again
+
+`--publish` prints the size of the whole site and refuses more than 950 MB (`--room`). `--keep-models` leaves the copies in the site as well.
