@@ -123,6 +123,29 @@ void pillars() {
     }
     check(worst<.6,"no pillars, height to width",worst);
 }
+// A volcano as wide and as high as Olympus Mons, measured every 1.85 km. Its flank rises 22 km without a fold, and an even slope is no
+// mountain range: what the altimeter would have seen must not be drawn on it.
+struct Volcano : Survey {
+    static double rise(Vec d) { const double far=std::acos(std::clamp(dot(d,direction(18,-133)),-1.,1.))*3389500, q=280000-far; return -500+.078*(q>0 ? q*q/(q+15000) : 0); }
+    double spacing(double step) const override { return std::max(1850.,step); }
+    bool at(Vec d,double step,Place& p) const override { p.height=rise(d); p.water=dry; p.spacing=spacing(step); return true; }
+};
+void flanks() {
+    Look l;
+    l.radiusM=3389500; l.gravityG=.38; l.pressurePa=610; l.seed=4; l.cratered=l.measuredRelief=true;
+    Fields f;
+    f.width=1024; f.height.resize(1024*512); f.life.resize(512*256*3); f.ground.resize(512*256*3);
+    for (int y=0;y<512;++y) for (int x=0;x<1024;++x) f.height[std::size_t(y*1024+x)]=float(Volcano::rise(direction(90-(y+.5)*180/512,(x+.5)*360/1024-180)));
+    Ground g(l,std::move(f),128);
+    const Volcano v;
+    g.measure(&v);
+    double drawn=0;
+    int count=0;
+    for (double la=14.5;la<21.6;la+=.05) for (double lo=-136.5;lo<-129.5;lo+=.05) { const Vec d=direction(la,lo); const double e=g.height(d,650)-Volcano::rise(d); drawn+=e*e; ++count; }
+    drawn=std::sqrt(drawn/count);
+    check(drawn<30,"nothing is drawn on a measured flank, metres",drawn);
+    g.measure(nullptr);
+}
 // Slabs have true edges some centimetres high, so a mesh can't tell them from a wall. Walk over them and halve every rise: a slope runs out, a wall stays.
 void edges(const Ground& g,const std::string& name) {
     std::uint32_t s=11;
@@ -345,7 +368,7 @@ int main() {
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
     survey(living); heights(living); coast();
-    pillars();
+    pillars(); flanks();
     steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:");
     if (!failures) std::puts("planet ground: ok");
     return failures ? 1 : 0;
