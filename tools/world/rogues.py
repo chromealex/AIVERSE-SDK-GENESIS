@@ -18,7 +18,7 @@ from holes import RAD, axis, dms, drawn, hms, pole
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT, GROUND = ROOT / 'examples/world/rogues.json', pathlib.Path(__file__).resolve().parent / 'rogues'
 MJ, RJ, G = 317.83, 11.209, 6.674e-11
-DIM = .05
+DIM = .16
 
 
 def planck(kelvin, wave):

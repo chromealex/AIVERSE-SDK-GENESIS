@@ -331,7 +331,7 @@ function pit(q, epoch) {
 // itself; the numbers of its light are set beside the little light there is (q.dim), so what it shines is the same whatever that is.
 function rogue(q, info) {
   const ra = q.ra * RAD, dec = q.dec * RAD, b = { id: q.id, parent: -1, radius: q.radiusEarth * 6371e3, look: info ? 'globe' : 'point', flat: 0, gain: 1, color: [.16, .15, .14], pole: q.pole, dim: q.dim, info, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) };
-  if (q.gas && window.GenesisGas) { const { dayHours, map, ...look } = GenesisGas.of(q, { kelvin: 5772 }); Object.assign(b, look, { look: 'giant', sunlight: q.gas.fluxEarth * q.dim, map: { width: map.width, height: map.height, data: map.rgba } }); }
+  if (q.gas && window.GenesisGas) { const { dayHours, map, ...look } = GenesisGas.of(q, { kelvin: 5772 }); Object.assign(b, look, { look: 'giant', sunlight: q.gas.fluxEarth * q.dim, map: { width: map.width, height: map.height, data: map.rgba } }); if (look.glow) b.glow = [...look.glow.slice(0, 3).map(v => v * .5), 3]; }
   return b;
 }
 const RINGS = {
@@ -962,6 +962,8 @@ async function mount(canvas, o) {
     get asked() { return asked; }, canvas,
     show(id, fly = true) { if (!names.includes(id) || bare(id)) return this.fetch(id, () => this.show(id, fly)); asked++; this.coming = null; if (id === 'saturn-rings' || id === 'uranus-rings') return this.rings(id, fly);
       const near = scene.bodies[names.indexOf(id)]; if (near && near.look === 'star' && near.faces) return this.go({ body: id, lat: 8, lon: 75, distance: near.radius * 3.3, tilt: 0, heading: 0, fly });      // from the side: the hole draws it out into a drop
+      // A dark planet without a star: from the side, with the middle of the Galaxy behind its edge, or it would be black on black.
+      if (near && near.dim > .01) { const q = M._world_sunward(names.indexOf(id)) >> 3, [x, y, z] = M.HEAPF64.subarray(q, q + 3), h = Math.hypot(x, z) || 1, a = 118 * RAD, d = [x * Math.cos(a) - z / h * Math.sin(a), y * Math.cos(a), z * Math.cos(a) + x / h * Math.sin(a)]; return this.go({ body: id, lat: Math.asin(d[1]) / RAD, lon: Math.atan2(-d[2], d[0]) / RAD, distance: near.radius * 3.2, tilt: 0, heading: 0, fly }); }
       M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
     /// Low over the lit face of the rings, the planet ahead. The Sun is moved around it when the planet would be dark; state().sun.real tells.
     rings(id, fly = true) {
