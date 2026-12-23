@@ -21,7 +21,7 @@ static double away(P p, P a, P b) { const P d{b.x-a.x,b.y-a.y,b.z-a.z}; const do
 int main(int argc, char** argv) {
     if (argc<2) return 2;
     int bad=0;
-    for (const char* name:{"oak","shrub","birch","pine","spruce","umbrella-acacia","fever-tree","thorn-bush","linden","maple","plane","chestnut","poplar","silver-birch","blue-spruce"}) {
+    for (const char* name:{"oak","shrub","birch","pine","spruce","umbrella-acacia","fever-tree","thorn-bush","baobab","linden","maple","plane","chestnut","poplar","silver-birch","blue-spruce"}) {
         std::ifstream in(std::string(argv[1])+"/"+name+".bin",std::ios::binary); const std::string packed{std::istreambuf_iterator<char>(in),{}}; int size=0;
         char* raw=stbi_zlib_decode_malloc(packed.data(),int(packed.size()),&size); if (!raw) { std::printf("%s: cannot be read\n",name); ++bad; continue; }
         const auto* b=reinterpret_cast<const std::uint8_t*>(raw); const auto word=[&](std::size_t at) { std::uint32_t v; std::memcpy(&v,b+at,4); return std::size_t(v); };

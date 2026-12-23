@@ -6,6 +6,9 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: [other galaxies](docs/galaxies.md) on the way between galaxies: 44 thousand at their measured places, clusters, the galaxy around the goal, a drawn web beyond the catalogue (`Galaxies.h`, `tools/world/galaxies.py`). Loaded only for a flight out of ours, 0.75 MB.
+- World viewer: a baobab for the savanna, grown by the engine's Terra from a form kept here (`tools/plants/species.h`): a bottle of a trunk, leaves cut like a hand, bark of its own far and near. Not planted yet.
+- Engine pin raised to AIVERSE `65d26da9`: 5.1.0 with PR 671. Far crowns of the engine's grown trees are no longer dark and patchy, and keep closer to the light of the near tree when shadows are on.
 - World viewer: scrub of the town maps is no longer painted as a dark green wood: it lay over the salt of Death Valley with edges like cut paper.
 - World viewer on AIVERSE, another age: its maps are asked for all at once and without the sheet of still continents; while they are on the way `view.barred` is 'load' and the site says that the ground of today is still seen; a camera low by then stays where it is and is no more thrown 190 km up.
 - World viewer on AIVERSE, another age: the way down is open at once and its height is true (a hidden floor stood 890 km over the Earth until the ground of that age was ready), the ground takes over without a jump of the camera (`world_swap`), `view.barred` tells why there is no ground (melt, steam, cloud). Keys fly the camera also while a slider has the focus. Edges of plates are no longer stairs.
