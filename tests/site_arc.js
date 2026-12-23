@@ -30,5 +30,9 @@ for(const id of new Set([...Object.keys(orbits.hosts),...Object.keys(live),...Ob
   for(const x of all)if(!x.group){const l=arc.list(h,{...q,chosen:x.id});if(!l.includes(x)){fail.push(`${id}: "${x.id}" is lost when it is chosen`);break;}}
   if(id==='mars'){for(const i of ['mro','mars-express','tgo','hope','mars-odyssey'])if(!shut.some(x=>x.id===i))fail.push(`mars: ${i} is hidden in a group though it flies there now`);console.log('Mars: '+shut.map(x=>x.title).join(', '));}
 }
+// A world that is not on the wheel of planets shows its moons right after itself, and they stay when one of them is chosen.
+for(const [id,moon] of [['didymos','dimorphos'],['ida','dactyl']])for(const at of [id,moon]){const l=arc.list(top(byId(id)),{focus:byId(at),chosen:at,at}).map(x=>x.id);
+  if(l.indexOf(moon)<0||l.indexOf(moon)!==l.indexOf(id)+1)fail.push(`${at} is chosen: "${moon}" does not stand after "${id}"`);}
+for(const id of ['orcus','haumea','quaoar','makemake','gonggong','eris'])if(!wheel(id)||arc.list(byId(id),{}).length!==orbits.hosts[id].length)fail.push(`${id}: not on the wheel, or without its moons`);
 if(fail.length){console.error(fail.slice(0,40).join('\n'));process.exit(1);}
 console.log(`${checked} names of the scene stand on the arcs, ${items} items of the arcs open`);

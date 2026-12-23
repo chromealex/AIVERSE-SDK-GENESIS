@@ -1,13 +1,14 @@
 """The GENESIS site: a home page, the atlas of planets and the page of TOI-715 b, ready for GitHub Pages.
 
     python3 examples/atlas.py --bin BUILD --out atlas --stage STAGE examples/planets/atlas.json
-    python3 examples/site.py --atlas atlas --out site --world WORLD --stage STAGE --gltfpack GLTFPACK [--showcase page]
+    python3 examples/site.py --atlas atlas --out site --world WORLD --stage STAGE --gltfpack GLTFPACK [--showcase page] [--model MODEL]
     python3 examples/site.py --out site --publish                    # push it to the gh-pages branch
 
 * --atlas is a folder written by examples/atlas.py; its models are packed with gltfpack (meshopt, names kept);
 * --stage is a build of examples/stage (docs/stage.md), the engine that draws the cards of creatures;
 * --showcase is a folder written by examples/showcase.py (docs/showcase.md); without it the home page has no card for it;
 * --world is a build of examples/world (docs/world-viewer.md): the scene of all planets; --gltfpack is the npm package `gltfpack` (its cli.js) or the native program.
+* --model is a build of examples/site/forge (docs/own-system.md): the model of GENESIS for systems people put together.
 
 The site lives in the `genesis/` folder of the gh-pages branch, beside the lunar demo that owns the root of the
 address. --publish replaces that folder only, checks that nothing else changes, commits and pushes without force.
@@ -254,7 +255,29 @@ def dressed(folder, nav):
     return replaced(page, "<header>", "<header>" + nav)
 
 
+def viewer(world):
+    """The commit the viewer was built from, 7 letters. A viewer that does not fit the page is not published: files it cannot do without,
+    world.js of these sources, and an engine built from the same C++ (COMMIT.txt in its folder, first word)."""
+    lost = [f for f in ("engine.wasm", "engine.js", "ground.wasm", "helm.js", "worlds.json", "wreck/skin.json", "landmarks", "sea", "walk") if not (world / f).exists()]
+    if lost:
+        raise SystemExit(f"{world}: no {', '.join(lost)}")
+    if (world / "world.js").read_bytes() != (HERE / "world" / "world.js").read_bytes():
+        raise SystemExit(f"{world}/world.js is not examples/world/world.js: build the viewer of these sources")
+    if not (world / "COMMIT.txt").exists():
+        raise SystemExit(f"{world}/COMMIT.txt is missing: the commit the engine was built from")
+    commit = (world / "COMMIT.txt").read_text(encoding="utf-8").split()[0]
+    code = ["examples/world/*.h", "examples/world/*.cpp", "examples/planet/*.h", "examples/planet/*.cpp"]
+    changed = subprocess.run(["git", "diff", "--name-only", commit, "--", *code], cwd=ROOT, capture_output=True, text=True)
+    changed = [f for f in changed.stdout.split() if "_check" not in f] if not changed.returncode else [changed.stderr.strip()]
+    if changed:
+        raise SystemExit(f"the engine of {commit[:7]} is older than the sources: {', '.join(changed[:5])}")
+    if not list((HERE / "places" / "models").glob("*.glb")):
+        raise SystemExit("examples/places/models has no wrecks")
+    return commit[:7]
+
+
 def build(a):
+    a.engine = viewer(a.world)
     if a.out.exists():
         if any(a.out.iterdir()) and not (a.out / "site.js").exists():
             raise SystemExit(f"{a.out} is not empty and is not a built site")
@@ -316,8 +339,8 @@ def build(a):
     solar = HERE / "solar"                         # bodies of the Solar System
     if (solar / "bodies.json").exists():
         shutil.copytree(solar, a.out / "solar", ignore=None if OLD_VIEWER.exists() else shutil.ignore_patterns("*.js"))     # the data; world/ draws it
-        for heights in ("moon/heights", "mars/heights"):                                    # 66 and 54 MB, only for a viewer that reads them
-            if heights not in (a.world / "world.js").read_text(encoding="utf-8"):
+        for heights in ("moon/heights", "mars/heights"):                                    # 66 and 54 MB: read from --peaks, else only for a viewer that reads them
+            if a.peaks or heights not in (a.world / "world.js").read_text(encoding="utf-8"):
                 shutil.rmtree(a.out / "solar" / heights, ignore_errors=True)
     shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
     shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
@@ -327,6 +350,11 @@ def build(a):
     places = HERE / "places"                       # known disasters on the Earth: places.js, its data and the wrecks
     if (places / "places.js").exists():
         shutil.copytree(places, a.out / "places")
+    if a.model:                                     # «Собрать свою систему»: forge.js with the model of site/forge/build.sh beside it (docs/own-system.md)
+        shutil.copytree(HERE / "site" / "forge", a.out / "forge", ignore=lambda d, names: [n for n in names if not n.endswith((".js", ".css"))])
+        for part in ("model-core", "surface-core"):
+            for kind in (".js", ".wasm"):
+                shutil.copy(a.model / (part + kind), a.out / "forge")
     if a.showcase:
         shutil.copytree(a.showcase, a.out / "toi-715b")
         built = a.out / "toi-715b" / "index.html"
@@ -357,16 +385,16 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-            "cities": a.cities, "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
+            "cities": a.cities, "peaks": a.peaks, "forge": bool(a.model), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
              "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
-    stamp(a.out)
+    stamp(a.out, a.engine)
     size = sum(f.stat().st_size for f in a.out.rglob("*") if f.is_file())
     print(f"{a.out}: {len(cards)} planets, {len(models)} models, {size / 1e6:.1f} MB")
 
 
-def stamp(out):
+def stamp(out, engine):
     """Every page asks for its scripts and styles by the version of this build: a browser that keeps old files
     for ten minutes (GitHub Pages allows that) must not mix them with the new page."""
     pages, own = [p for p in out.rglob("index.html")], re.compile(r'((?:src|href)="(?!https?:)[^"?#]+\.(?:js|css))"')
@@ -375,7 +403,7 @@ def stamp(out):
     # Which build a screenshot shows: the commit and the time, small in the corner of every page.
     head = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     when = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%d.%m.%Y %H:%M")
-    mark = f'<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">{when} · {head}</small>\n'
+    mark = f'<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">{when} · {head} · {engine}</small>\n'
     for p in pages:
         text = own.sub(lambda m: m.group(1) + v + '"', p.read_text(encoding="utf-8"))
         text = text.replace("<head>", f"<head><script>window.GENESIS_V='{v}'</script>", 1)
@@ -435,8 +463,10 @@ def main():
     ap.add_argument("--stage", type=Path, default=os.environ.get("GENESIS_STAGE"), help="build of examples/stage (docs/stage.md)")
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
+    ap.add_argument("--peaks", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/cities/peaks/", help="address of <body>/heights/ with the measured heights of the Moon and Mars, in the same branch; empty: they are put into the site")
     ap.add_argument("--cities", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/cities/", help="address of the cells of the cities; they live in the branch `cities`, the site has no room for them")
     ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
+    ap.add_argument("--model", type=Path, help="folder written by examples/site/forge/build.sh: GENESIS for the tab «Собрать свою систему»; without it the site has no such tab")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()
