@@ -38,7 +38,9 @@ def main():
             # Kepler's third law holds for every orbit.
             assert abs((q["days"] / 365.25) ** 2 * s["star"]["massSun"] / q["au"] ** 3 - 1) < .01, q["id"]
     said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"//[^\n]*", "", text)) if re.search("[А-Яа-яЁё]", k)} | {"Неземная жизнь", "придумано"}
-    assert len(said) > 55, len(said)
+    # Names of the kinds the numbers give, and why each is so (examples/world/Made.h).
+    said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', (ROOT / "examples/world/Made.h").read_text(encoding="utf-8")))
+    assert len(said) > 130, len(said)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = set(re.findall(r'^"((?:[^"\\]|\\.)*)":', lang.read_text(encoding="utf-8"), re.M))
         assert not said - have, f"{lang.name} has no words for {sorted(said - have)}"

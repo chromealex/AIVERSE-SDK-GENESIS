@@ -353,6 +353,12 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_imagine PRIVATE Threads::Threads)
     add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
+    # Animals from the numbers of an invented planet: many kinds, each with a place to live, bodies the scene can open (examples/world/Made.h).
+    add_executable(world_made examples/world/made_check.cpp examples/planet/Open.cpp)
+    target_include_directories(world_made PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(world_made PRIVATE Threads::Threads)
+    add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
+    set_tests_properties(world_made PROPERTIES TIMEOUT 300)
     # The time of the year: snow, leaves, ice of the sea, frost of Mars (examples/planet/Season.h, docs/seasons.md).
     add_executable(planet_season tests/PlanetSeason.cpp)
     add_test(NAME planet_season COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/seasons.py" $<TARGET_FILE:planet_season>)

@@ -242,6 +242,12 @@ onmessage = async e => {
     const part = k => { const at = g._world_imagined(o, k); return g.HEAPU8.slice(at, at + g._world_imagined_size(o, k)); }, picture = k => ({ width: width / 2, height: width / 4, blob: new Blob([part(k)]), hue: null });
     const clouds = part(4); postMessage({ info: JSON.parse(new TextDecoder().decode(part(0))), relief: new Blob([part(1)]), pictures: [picture(2), picture(3), null], clouds: clouds.length ? { width, height: width / 2, data: clouds } : null }); return;
   }
+  // Animals by the numbers of a planet (Made.h): the list of kinds, or one of them whole.
+  if (m.breed) {
+    const text = new TextEncoder().encode(JSON.stringify(m.breed)); if (m.kind === undefined) { postMessage({ job: m.job, text: held([text, m.id], (p, id) => g.UTF8ToString(g._world_kinds(p, text.length, id))) }); return; }
+    const o = held([text], p => g._world_creature(p, text.length, m.kind, m.size)); if (!o) { postMessage({ job: m.job, why: 'no such animal' }); return; }
+    const [glb, ...pictures] = [0, 1, 2, 3].map(k => { const at = g._world_creature_part(o, k); return g.HEAPU8.slice(at, at + g._world_creature_size(o, k)); }); g._world_creature_drop(o); postMessage({ job: m.job, glb, pictures, size: m.size }, [glb, ...pictures].map(a => a.buffer)); return;
+  }
   if (m.pack !== undefined) {
     try { const pictures = []; for (const [i, b] of m.pictures.entries()) pictures.push(b ? await strips(b, m.most, i === 2) : null); postMessage({ packed: m.pack, relief: m.zipped ? await new Response(m.relief.stream().pipeThrough(new DecompressionStream('deflate'))).blob() : m.relief, pictures }); }
     catch (x) { postMessage({ packed: m.pack, why: String(x) }); } return;
