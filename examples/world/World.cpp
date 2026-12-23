@@ -1780,17 +1780,19 @@ public:
         const bool kept=craft && craft->shaded();
         // The maps of the shadows and the sheets of the streets get their memory, and the programs of the way down are built, while a phone stands high above a planet,
         // one thing in a second and a half; in a flight the first of each held it for up to half a second. What only the planet with towns has waits for that planet.
-        const bool towns=cities && cities->body()==near, warms=lean && stands && altitude>2e5 && !front.tiles.empty() && readied_<(towns ? 8 : 2) && seconds>readiedAt_+1.5;
+        const bool towns=cities && cities->body()==near, warms=lean && stands && altitude>2e5 && !front.tiles.empty() && readied_<(towns ? 10 : 4) && seconds>readiedAt_+1.5;
         if (warms) {
             readiedAt_=seconds; dirty=true; pageDemand(1);
             switch (readied_++) {
-            case 0: if (pack) pack->ready(); break;
-            case 1: shade.warm(); break;
-            case 2: cities->warm(*dev,0); break;
-            case 3: if (clouds) clouds->warm(*dev,near,true); break;
-            case 4: cities->warm(*dev); break;
-            case 5: if (clouds) clouds->warm(*dev,near,false); break;
-            case 6: cities->warm(*dev,1); break;
+            case 0: ground.warmHigh(*dev,1); break;
+            case 1: ground.warmHigh(*dev,0); break;
+            case 2: if (pack) pack->ready(); break;
+            case 3: shade.warm(); break;
+            case 4: cities->warm(*dev,0); break;
+            case 5: if (clouds) clouds->warm(*dev,near,true); break;
+            case 6: cities->warm(*dev); break;
+            case 7: if (clouds) clouds->warm(*dev,near,false); break;
+            case 8: cities->warm(*dev,1); break;
             default: cities->warm(*dev,2);
             }
             pageDemand(0);
