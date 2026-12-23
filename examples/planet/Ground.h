@@ -215,7 +215,7 @@ public:
     bool underside(const Tile& tile,int n,float* low,float* there) const {
         bool any_=false;
         std::fill(there,there+(n+3)*(n+3),-1.f);
-        overSea(tile,n,[&](const IceField<Real>& ice,const Three<Real>& P,const Three<Real>& up,const Real& h,const Real& share,const std::array<std::size_t,kLanes>& at) {
+        overSea(tile,n,Real(0),[&](const IceField<Real>& ice,const Three<Real>& P,const Three<Real>& up,const Real& h,const Real& share,const std::array<std::size_t,kLanes>& at) {
             const auto u=ice.under(ice.sea(P,up,share));
             const Real sheet=pick(h<u.low,pick(share>Real(0),u.there,Real(0)),Real(0));
             for (int l=0;l<kLanes;++l) { low[at[std::size_t(l)]]=u.low[l]; there[at[std::size_t(l)]]=sheet[l]; any_|=sheet[l]>=.5f; }
@@ -235,11 +235,14 @@ public:
         bool any_=false;
         std::fill(out,out+(n+3)*(n+3),Deck{});
         const double step=tile.side(R)/n;
-        overSea(tile,n,[&](const IceField<Real>& ice,const Three<Real>& P,const Three<Real>& up,const Real& h,const Real& close,const std::array<std::size_t,kLanes>& at) {
+        // Where a step is wider than a floe the ice runs on under the edge of the land, which hides it: a mesh that ends at the last place
+        // in the water leaves a dark line of sea along the whole coast, a step wide, and from orbit that is a pixel.
+        const Real ashore(step>4 ? float(20+step*.5) : 0);
+        overSea(tile,n,ashore,[&](const IceField<Real>& ice,const Three<Real>& P,const Three<Real>& up,const Real& h,const Real& close,const std::array<std::size_t,kLanes>& at) {
             const Real unit(1), none(0);
             auto i=ice.sea(P,up,close);
-            i.up*=smooth(0,-1.5,h);                  // no cliff where the ice lies on the beach
-            const Real sea=smooth(0,-.3,h)*pick(close>none,unit,none), young=pick(i.away<=none,none,i.young), cover=most(i.share,young*Real(.9))*sea;
+            i.up*=smooth(0,-1.5,h-ashore);           // no cliff where the ice lies on the beach
+            const Real sea=smooth(0,-.3,h-ashore)*pick(close>none,unit,none), young=pick(i.away<=none,none,i.young), cover=most(i.share,young*Real(.9))*sea;
             const Real wide=i.ledge, down=(step<.5 ? Real(.015)+Real(kIceLedge)*root(clamp01(i.away/wide)) : i.away*Real(.3));
             const Real floe=pick(i.away<=none,unit,none), top=pick(floe>none,most(i.up,Real(.01)),pick(cover>=Real(.5),Real(.012),most(-down,Real(-2))));
             const Real there=pick(floe>none,unit,clamp01(Real(.5)+(wide-i.away)*Real(.25/step)))*sea;
@@ -305,8 +308,8 @@ private:
     mutable std::vector<float> nodeValues, rowValues;
 
     /// `each` for groups of eight places of the tile, with the border, where the sea may bear ice: the field of ice, the places, the ground
-    /// over the level of the water, the share of ice of the map there (0 on land), and where the places stand in an array of (n+3)^2.
-    template<class Each> void overSea(const Tile& tile,int n,const Each& each) const {
+    /// over the level of the water, the share of ice of the map there (0 on land higher than `ashore`), and where the places stand in an array of (n+3)^2.
+    template<class Each> void overSea(const Tile& tile,int n,const Real& ashore,const Each& each) const {
         if (!look.sea || n<kLanes || n>largest || n%kLanes) return;
         const double step=tile.side(R)/n;
         const int row=n+3;
@@ -332,7 +335,7 @@ private:
                 if (!any(s.pack>Real(.004))) continue;
                 const Real level=Real(frame.base)-s.water;
                 if (any(s.coarse+level>Real(-400))) { climb(s,frame,P,up,step,frame.first,sizes); land(s,frame,P,step); }      // over the deep no hill comes near the surface
-                const Real h=s.coarse+s.fine+level, share=pick(h<=Real(0),s.pack,Real(0));
+                const Real h=s.coarse+s.fine+level, share=pick(h<=ashore,s.pack,Real(0));
                 if (any(share>Real(.004))) each(ice,P,up,h,share,to);
             }
         }
