@@ -5,6 +5,7 @@
 //   tools/world/herd.mjs makes the files: meshes near, middle, far and mark, the last one for animals of a few pixels.
 // Nobody appears before the eye: an animal grows out of less than a pixel in the distance, or waits until nobody looks at its place.
 // Copies change by a mask of noise over a third of a second.
+#include "Bc7.h"
 #include "Beast.h"
 #include "Volume.h"
 #include "engine/render/Animation.h"
@@ -37,7 +38,7 @@ public:
     /// A picture of a model that came without them: 0 colour, 1 normals, 2 roughness.
     bool picture(gfx::Device& dev, int kind, int which, int w, int h, const std::uint8_t* rgba) {
         if (kind<0 || kind>=int(kinds_.size()) || which<0 || which>2) return false; auto& t=kinds_[std::size_t(kind)]->tex[which]; if (t.valid()) return true;
-        gfx::TextureDesc d; d.width=w; d.height=h; d.mipmaps=true; d.repeat=false; d.data=rgba; t=dev.createTexture(d); return t.valid();
+        gfx::TextureDesc d; d.width=w; d.height=h; d.mipmaps=true; d.repeat=false; d.data=rgba; t=which ? dev.createTexture(d) : Bc7::picture(dev,w,h,rgba,"beast"); return t.valid();
     }
     /// The camera was put here at once and the ground itself is still coming: animals may come with it.
     void settling(bool on) { settling_=on; }
@@ -191,7 +192,7 @@ private:
         b={}; b.type=gfx::BufferType::Index; b.size=m.indices.size()*4; b.data=m.indices.data(); k.ib=dev.createBuffer(b);
         for (const auto& mat:m.materials) if (mat.name=="skin") { const int of[3]={mat.baseTex,mat.normalTex,mat.mrTex};
             for (int i=0;i<3;++i) if (of[i]>=0) { const auto& im=m.images[std::size_t(of[i])]; const auto* px=im.sharedRgba ? im.sharedRgba->data() : im.rgba.data();
-                gfx::TextureDesc t; t.width=im.width; t.height=im.height; t.mipmaps=true; t.repeat=false; t.data=px; k.tex[i]=dev.createTexture(t); if (!k.tex[i].valid()) return false; } }
+                gfx::TextureDesc t; t.width=im.width; t.height=im.height; t.mipmaps=true; t.repeat=false; t.data=px; k.tex[i]=i ? dev.createTexture(t) : Bc7::picture(dev,int(im.width),int(im.height),px,"beast"); if (!k.tex[i].valid()) return false; } }
         m.images.clear(); m.vertices={}; m.indices={};
         return k.vb.valid() && k.ib.valid();
     }
