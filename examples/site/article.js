@@ -139,7 +139,7 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
   let posed=undefined,run=0,before=null;
   // The age set in the chapter of the evolution belongs to it: the next chapter tells of the world as it was before.
   const ages=()=>window.GenesisEpochs?window.GenesisEpochs.t:null;
-  function today(){if(!aged||!time)return;aged=before!=null;if(window.GenesisEpochs)window.GenesisEpochs.set(before);else if(age())age()(before);if(time.data)time.go(before??time.data.nowGyr);}
+  function today(){const E=window.GenesisEpochs;if(E?ages()===before:!aged)return;aged=before!=null;if(E)E.set(before);else if(age())age()(before);if(time&&time.data)time.go(before??time.data.nowGyr);}
   // The camera was led down to the ground from a chapter that shows the whole world (a find of animals, a walk).
   const low=v=>{const s=v.state();return s.altitude<Math.min((now.radiusKm||1e3)*250,3e6)&&!s.craft;};
   function aim(){if(!now||!current)return;const v=view();if(!v||root.classList.contains('walking')){clearTimeout(aim.wait);aim.wait=setTimeout(aim,v?300:600);return;}const p=current.pose,face=!p&&side(v),key=p?p.join():face?'side':'';if(key===posed&&(key||!low(v)))return;const fresh=posed==null&&!low(v);posed=key;cancelAnimationFrame(run);
