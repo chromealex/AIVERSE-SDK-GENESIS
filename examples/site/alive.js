@@ -28,14 +28,14 @@ window.GenesisAlive=function(w,A,{base,onpick=()=>{},go=()=>{}}){
 
   // ---- the window with the words
   function sheet(){
-    if(box)return box;box=document.createElement('dialog');box.className='alive-more';box.innerHTML=`<button type="button" class="shut" aria-label="${esc(T('Закрыть'))}">×</button><div class="say"></div><div class="full"></div>`;document.body.append(box);
+    if(box)return box;box=document.createElement('dialog');box.className='alive-more glass window';box.innerHTML=`<div class="scrolls"><div class="say"></div><div class="full"></div></div><button type="button" class="shut glass-round" aria-label="${esc(T('Закрыть'))}">×</button>`;document.body.append(box);
     box.addEventListener('click',e=>{if(e.target===box||e.target.closest('.shut'))box.close();});box.addEventListener('close',()=>{if(life){life.clear();life=null;box.querySelector('.full').textContent='';}});
     for(const n of ['keydown','wheel'])box.addEventListener(n,e=>e.stopPropagation());cleaning.push(()=>{if(box.open)box.close();box.remove();box=null;});return box;
   }
-  function tell(html){const b=sheet();b.querySelector('.say').innerHTML=html;b.querySelector('.full').hidden=true;b.showModal();b.scrollTop=0;}
-  function full(part,id){                    // a part of atlas/life.js: odds, card, reasons, gallery
+  function tell(html){const b=sheet();b.querySelector('.say').innerHTML=html;b.querySelector('.full').hidden=true;b.showModal();b.querySelector('.scrolls').scrollTop=0;}
+  function full(part,id){                    // a part of atlas/life.js: card, reasons, gallery
     const b=sheet();b.querySelector('.say').innerHTML='';const f=b.querySelector('.full');f.hidden=false;f.dataset.part=part;b.showModal();
-    life=window.GenesisLife.mount(f,{base:'atlas/',onpick:x=>onpick(x)});life.show({slug:base.split('/')[1]},A,id);b.scrollTop=0;
+    life=window.GenesisLife.mount(f,{base:'atlas/',onpick:x=>onpick(x)});life.show({slug:base.split('/')[1]},A,id);b.querySelector('.scrolls').scrollTop=0;
   }
   const more=(part,text=T('Подробнее'))=>`<button type="button" class="tell" data-part="${part}">${esc(text)}</button>`;
   const model=()=>`<span class="reckon">${esc(T('расчёт, не наблюдение'))}</span>`;
@@ -45,15 +45,18 @@ window.GenesisAlive=function(w,A,{base,onpick=()=>{},go=()=>{}}){
   function chance(el){
     const o=ex.odds||{},by=Object.fromEntries((o.levels||[]).map(l=>[l.level,l])),pc=x=>x>=.995?'>99':x>=.01?String(Math.round(100*x)):'<1';
     const NAMES={life:T('Жизнь'),photosynthesis:T('Фотосинтез'),animals:T('Крупные животные'),hidden:T('Подо льдом и в породе')};
-    const tile=k=>{
+    let guess=false;const tile=k=>{
       const l=k==='hidden'?o.hidden:by[k];if(!l&&!seen)return '';
       // Microbes kilometres deep in the rock of the Earth are observed too: Magnabosco et al. 2018, doi:10.1038/s41561-018-0221-6.
-      const c=seen?1:l.conditions||0,sign=seen?'yes':!c?'no':c<.25?'rare':'may',word={yes:T('Есть'),no:T('Нет условий'),rare:T('Вряд ли'),may:T('Возможно')}[sign],g=!seen&&c?l.given:null;
+      const c=seen?1:l.conditions||0,sign=seen?'yes':!c?'no':c<.25?'rare':'may',word={yes:T('Есть'),no:T('Нет условий'),rare:T('Вряд ли'),may:T('Возможно')}[sign],g=c&&l?l.given:null;
       // Never one number for life: the share of the planet's possible versions that suit it, and apart from it the chance if they do (src/ExoplanetOdds.h).
       const bar=(t,n,a,b,cls='')=>`<div><span>${esc(t)}</span><span>${esc(n)}</span><i class="unsure">${b?`<b class="${cls}" style="left:${(100*a).toFixed(1)}%;right:${(100-100*b).toFixed(1)}%"></b>`:''}</i></div>`,low=k==='hidden'?c:l&&l.conditionsLow!=null?l.conditionsLow:c,sh=x=>String(Math.round(100*x));
-      const band=seen?`<p>${esc(T('наблюдаем'))}</p>`:`<div class="odd">${bar(T('условия'),(sh(low)===sh(c)?sh(c):sh(low)+'\u2013'+sh(c))+' %',low<c-.005?low:0,c)}${!c?'':g?bar(T('шанс при них'),(pc(g.low)===pc(g.high)?pc(g.high):pc(g.low)+' \u2026 '+pc(g.high))+' %',g.low,g.high,'soft'):bar(T('шанс при них'),'?',0,1,'blank')}</div>`;
+      // The Earth: life is seen, and beside it what the model would say of a twin of the Earth nobody has looked at.
+      const fork=(t,g)=>g?bar(t,(pc(g.low)===pc(g.high)?pc(g.high):pc(g.low)+' \u2026 '+pc(g.high))+' %',g.low,g.high,'soft'):'',born=T('если жизнь зародилась:').replace(/\s*[:：]\s*$/,'');if(g)guess=true;
+      const band=`${seen?`<p>${esc(T('наблюдаем'))}</p>`:''}<div class="odd">${seen?'':bar(T('условия'),(sh(low)===sh(c)?sh(c):sh(low)+'\u2013'+sh(c))+' %',low<c-.005?low:0,c)}${g?fork(seen?T('у двойника Земли'):T('шанс при них'),g)+fork(born,l.givenLife):seen||!c?'':`<p>${esc(T('шанс не оцениваем: на Земле такого зарождения не видно'))}</p>`}</div>`;
       return `<li class="${sign}"><h4>${esc(NAMES[k])}</h4>${svg(140,86,KINDS[k])}<strong>${esc(word)}</strong>${band}</li>`;};
-    el.innerHTML=`<h3>${esc(T('Есть ли здесь жизнь'))}</h3><ul class="chances">${['life','photosynthesis','animals','hidden'].map(tile).join('')}</ul><div class="alive-foot">${seen?'':model()}${o.levels?more('odds'):''}</div>`;listen(el);
+    el.innerHTML=`<h3>${esc(T('Есть ли здесь жизнь'))}</h3><ul class="chances">${['life','photosynthesis','animals','hidden'].map(tile).join('')}</ul><div class="alive-foot">${seen?'':model()}</div>`;
+    const say=[guess&&T('Как часто зарождается жизнь, неизвестно: пример один, Земля. Поэтому нижний край вилки задан допущением, а не данными.'),!seen&&o.samples>1&&T('Условия: доля из {n} вариантов планеты в пределах ошибок измерений.',{n:o.samples})].filter(Boolean).join(' ');if(say)el.lastChild.insertAdjacentHTML('beforeend',`<p class="guess">${esc(say)}</p>`);
   }
 
   // ---- why it is so: a chain, a link is a drawing and a number

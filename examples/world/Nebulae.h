@@ -101,7 +101,7 @@ public:
     void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, double night=1) {
         if(!shown_ || night<=.003) return; const float g=float(night*gain_); const float4 u{g,0,0,0};
         lay_.use(dev); dev.setTexture(0,past_[last_]); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
-        const double large=std::max(1.,height/1080.); Points s; s.x=now_.x; s.y=now_.y; s.z=now_.z; s.eye=now_.eye; s.half=now_.half; s.more={now_.more.x,float(2*large/height),float(width)/float(std::max(height,1)),bare_ ? g : g*1.1f};
+        const double large=Dot::size(height); Points s; s.x=now_.x; s.y=now_.y; s.z=now_.z; s.eye=now_.eye; s.half=now_.half; s.more={now_.more.x,float(2*large/height),float(width)/float(std::max(height,1)),bare_ ? g : g*1.1f};
         s.lens={camera.jitter.x,camera.jitter.y,float(shape_[2]),0}; dev.setPipeline(stars_); dev.setIndexBuffer(quad_); dev.setTexture(0,dots_); dev.setTexture(1,body_); dev.setUniforms(0,&s,sizeof s); dev.drawIndexed(6,0,0,std::uint32_t(many_));
     }
 
