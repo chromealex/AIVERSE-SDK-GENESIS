@@ -17,7 +17,10 @@ for k, b in bodies.items():
         for f in ("height.bin", "color.jpg", "life.jpg", "ground.jpg", "clouds.jpg"): check((ROOT / k / "globe" / f).exists(), f"{k}: no {f}")
         check((g["relief"] == "measured") == (b["source"]["relief"] == "measured"), f"{k}: the relief is {g['relief']} on the map and {b['source']['relief']} on the page")
     elif v["type"] == "rock":                            # a closed shape that turns no side inside out, with the picture it asks for
-        raw = (ROOT / k / "shape.bin").read_bytes(); n, t = struct.unpack_from("<2I", raw); at = 8 + n * 7 + n % 2; check(len(raw) == at + t * 6 and n < 65536, f"{k}: broken shape")
+        raw = (ROOT / k / "shape.bin").read_bytes(); n, t = struct.unpack_from("<2I", raw); at = 8 + n * 7 + n % 2; end = at + t * 6; check(len(raw) in (end, end + n * 6) and n < 65536, f"{k}: broken shape")
+        # Bodies that hang over themselves: places of the points on a ball after the triangles (tools/solar/fold.py).
+        folded = k in ("churyumov-gerasimenko", "arrokoth", "itokawa", "toutatis", "eros", "ida"); check((len(raw) > end) == folded, f"{k}: laid out on a ball or not")
+        if folded: q = struct.unpack_from(f"<{n * 3}H", raw, end); check(all(abs(sum((q[i + j] / 32767.5 - 1) ** 2 for j in range(3)) - 1) < 1e-3 for i in range(0, len(q), 3)), f"{k}: places off the ball")
         p = [x / 32767.5 - 1 for x in struct.unpack_from(f"<{n * 3}H", raw, 8)]; ix = struct.unpack_from(f"<{t * 3}H", raw, at); edges = {}; volume = 0
         for i in range(0, t * 3, 3):
             tri = ix[i:i + 3]; (ax, ay, az), (bx, by, bz), (cx, cy, cz) = (p[j * 3:j * 3 + 3] for j in tri); volume += (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6
@@ -38,7 +41,7 @@ for k, b in bodies.items():
     for h in b["highlights"]: check("lat" not in h or (-90 <= h["lat"] <= 90 and -180 <= h["lon"] <= 180 and h["distanceKm"] > 0), f"{k}: place of «{h['title']}»")
 
 d = json.loads((ROOT / "orbits.json").read_text(encoding="utf8")); rows = {r[0]: r for h in d["hosts"].values() for r in h}; dot = lambda a, b: sum(x * y for x, y in zip(a, b)); cross = lambda a, b: [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-for r in rows.values(): P, Q = r[6:9], r[9:12]; check(abs(dot(P, P) - 1) < 1e-3 and abs(dot(Q, Q) - 1) < 1e-3 and abs(dot(P, Q)) < 1e-3 and 0 <= r[3] < 1 and r[2] > 1, f"orbit of {r[1]}")
+for r in rows.values(): P, Q = r[6:9], r[9:12]; check(abs(dot(P, P) - 1) < 1e-3 and abs(dot(Q, Q) - 1) < 1e-3 and abs(dot(P, Q)) < 1e-3 and (r[3] > 1 if r[-1] == "guest" else 0 <= r[3] < 1) and r[2] > 1, f"orbit of {r[1]}")
 tilt = lambda k: math.degrees(math.acos(max(-1, min(1, cross(rows[k][6:9], rows[k][9:12])[1]))))
 for k, want in dict(io=0, europa=.5, titan=.3, rhea=.4, titania=180, miranda=175.7, triton=157, charon=0, phobos=1.1, iapetus=15, phoebe=152).items(): check(abs(tilt(k) - want) < 4, f"{k}: plane {tilt(k):.1f} deg from the equator, expected {want}")   # Uranus: IAU north, its moons run backwards
 AU = 149597870.7 / 695700
