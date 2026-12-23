@@ -1032,7 +1032,9 @@ private:
     void shade(Cover (&out)[kLanes],const Point& p,const Real& h,const Real& steep,const Real& bend,double step) const {
         const State<Real>& s=p.s;
         const Real unit(1), zero(0), mt=s.mountain, wide=s.patch[1], mid=s.patch[2], fine=s.patch[3], finest=s.patch[4];
-        const Real mott=(s.patch[0]+wide)*Real(.30)+mid*Real(.32)+fine*Real(.28), tone=(s.tone-Real(.5))*Real(1.3)+s.patch[0]*Real(.22);
+        // Where a spacecraft has measured the colour, spots wider than a pixel of its map (kilometres) are known: none are made up over them, and those next below are faint.
+        const Real own(look.measuredColor && !look.earth && maps.pictured() ? 0 : 1), broad=s.patch[0]*own;
+        const Real mott=(broad+wide*mix(Real(.4),unit,own))*Real(.30)+mid*mix(Real(.6),unit,own)*Real(.32)+fine*Real(.28), tone=(s.tone-Real(.5))*Real(1.3)*own+broad*Real(.22);
         const double bare=look.herbs ? 0 : 1;
         const Real temp=warm(s,p.n.y,h);
         const Real above=h-s.water;                   // the water
