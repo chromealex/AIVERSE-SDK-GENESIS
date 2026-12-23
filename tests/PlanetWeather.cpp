@@ -19,8 +19,8 @@ int main() {
     const double slow=R::terminal(.0095,1.352,450,5.3,.017,6.2e-6); check(near(slow,1.6,.25),"methane",slow);
     check(near(R::fallSpeed(earth,1),1.1,.02),"a flake",R::fallSpeed(earth,1));
     // Nothing out of a clear sky, whatever is wished; a chosen rain waits for its cloud.
-    for (int w=0;w<=int(Wish::Dust);++w) { check(R::at(earth,Wish(w),-.4,.6,15,0,0).fall==0,"a clear sky",w); check(R::at(earth,Wish(w),-9,0,15,0,0).fall==0,"an unknown sky",w); }
-    check(R::at(earth,Wish::Real,.4,.3,15,0,0).fall==0,"a thin cloud"); const auto wet=R::at(earth,Wish::Real,1.4,.8,15,0,0); check(wet.fall>.95 && wet.snow==0 && wet.mmh>30 && wet.storm>.1,"a tower",wet.storm);
+    for (int w=0;w<=int(Wish::Tornado);++w) { check(R::at(earth,Wish(w),-.4,.6,15,0,0).fall==0,"a clear sky",w); check(R::at(earth,Wish(w),-9,0,15,0,0).fall==0,"an unknown sky",w); }
+    check(R::at(earth,Wish::Real,.28,.3,15,0,0).fall==0,"a thin cloud"); const auto wet=R::at(earth,Wish::Real,1.4,.8,15,0,0); check(wet.fall>.95 && wet.snow==0 && wet.mmh>30 && wet.storm>.1,"a tower",wet.storm);
     const auto snow=R::at(earth,Wish::Fall,1,.4,-6,0,0); check(snow.snow==1 && snow.speed<1.5 && snow.storm==0,"snow below zero",snow.speed); check(R::at(earth,Wish::Fall,1,.4,8,0,0).snow==0,"rain above");
     check(R::at(earth,Wish::Clear,1.5,.9,15,0,0).fall==0,"a chosen clear day");
     const auto thunder=R::at(earth,Wish::Storm,1.6,.95,20,0,0); check(thunder.storm>.9 && thunder.wind>14,"thunder",thunder.wind);
@@ -28,6 +28,9 @@ int main() {
     // One sees 2 to 3 km through a strong rain, 150 m through fog; the share that is left falls with more of it.
     check(near(3.912/R::thickRain(10),2500,.2),"sight in the rain",3.912/R::thickRain(10)); check(near(3.912/R::thickFog(1),150,1e-9),"sight in fog"); check(R::thickSnow(2)>5*R::thickRain(2),"snow hides more");
     check(R::marsHaze(90)<.45 && R::marsHaze(240)>.9 && std::fabs(R::marsHaze(359.9)-R::marsHaze(0))<.01 && std::fabs(R::marsHaze(-30)-R::marsHaze(330))<1e-9,"dust by the season");
+    // The hurricane: calm in the eye, the fiercest wind under its wall, nothing of it far away. The tornado: fiercest at its wall.
+    check(R::gale(0,22000)<5 && near(R::gale(27500,22000),60,1e-6),"eye and wall",R::gale(27500,22000)); check(R::gale(1e5,22000)<R::gale(4e4,22000) && R::gale(1e5,22000)>18 && R::gale(7e5,22000)<=3.01,"gale far off",R::gale(1e5,22000));
+    check(near(R::twister(70,70),75,1e-9) && R::twister(10,70)<12 && R::twister(1500,70)<4,"tornado",R::twister(1500,70));
     // Fog: on some nights in some places, never at noon, never in a desert.
     int foggy=0, noon=0, desert=0; auto dry=earth; dry.rainMm=60;
     for (int d=0;d<4000;++d) { const Vec at=direction(-60+d%120,(d*37)%360-180); foggy+=R::fog(earth,at,2461000+d,-.05,true,0,8)>0; noon+=R::fog(earth,at,2461000+d,.8,true,0,8)>0; desert+=R::fog(dry,at,2461000+d,-.05,true,0,8)>0; }

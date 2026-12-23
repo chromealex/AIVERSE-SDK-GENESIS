@@ -94,5 +94,6 @@ GENESIS_LANG({
 "Период измерен, сила и форма ударов рассчитаны примерно.":"O período foi medido; a força e a forma das batidas são um cálculo aproximado.",
 "Дождь и ветер":"Chuva e vento",
 "Гроза рядом":"Uma trovoada por perto",
-"Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этом воздухе.":"O trovão chega depois do raio: o som leva os segundos que a velocidade do som neste ar exige."
+"Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этом воздухе.":"O trovão chega depois do raio: o som leva os segundos que a velocidade do som neste ar exige.",
+"Смерч рядом":"Um tornado por perto"
 });

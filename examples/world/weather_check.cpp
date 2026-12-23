@@ -73,7 +73,9 @@ int main(int argc, char** argv) {
     dev->beginFrame(f.width,f.height);
     if (!pixels || !clouds.init(*dev) || !clouds.add(*dev,0,sky)) { std::fprintf(stderr,"%s\n",clouds.error().c_str()); return 1; }
     stbi_image_free(pixels); const auto wish=genesis::planet::Wish(std::atoi(argv[5])); const double groundC=argc>12 ? std::atof(argv[12]) : 14;
-    { static constexpr double sky[][3]={{0,0,0},{-.6,.3,.25},{1.05,.17,.5},{1.3,.5,.45},{1.75,.95,.35},{-.35,.1,.25},{-.6,.2,.2}}; const auto& q=sky[int(wish)]; clouds.wish(0,up,q[0],q[1],q[2],int(wish)>0); }
+    { static constexpr double skies[][3]={{0,0,0},{-.6,.3,.25},{1.05,.17,.5},{1.3,.5,.45},{1.75,.95,.35},{-.35,.1,.25},{-.6,.2,.2},{0,0,0},{1.55,.92,.35}}; const auto& q=skies[int(wish)]; const bool gyre=wish==genesis::planet::Wish::Hurricane; clouds.wish(0,up,q[0],q[1],q[2],int(wish)>0 && !gyre);
+      // Off the middle of the hurricane by so many kilometres to the south.
+      if (gyre) clouds.whirl(0,genesis::planet::normalize(up*sky.radius+north*(std::getenv("OFF") ? 1e3*std::atof(std::getenv("OFF")) : 0)),2.2e4,true); }
     gw::CloudAir air; air.init(*dev); air.set(sky.air,sky.radius);
     gw::Program ground, film;
     if (!ground.init(*dev,"bare ground",{std::string(gw::kPlaceGlsl)+kGround+gw::kLensGlsl+gw::CloudAir::glsl(0)+gw::Clouds::weatherGlsl(1,3)+kGroundMain,5,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Opaque,true}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s%s\n",ground.error().c_str(),film.error().c_str()); return 1; }
@@ -101,7 +103,8 @@ int main(int argc, char** argv) {
     gw::Air scene; scene.airy=true; scene.sheets=&air; gw::Rain rain(gw::Rain::Hooks{[&](gfx::Device& g, const gw::Frame&) { scene.bind(g,0); },[](int, Vec) { return 0.; },&clouds},std::getenv("LEAN") ? gw::RainQuality::phone() : gw::RainQuality{});
     const auto clime=genesis::planet::Clime::of("earth",101325,9.80665,990,-19,36,15); gw::Rain::Place at; at.body=0; at.dir=up; at.high=at.ground=alt; at.groundC=groundC; at.radius=sky.radius;
     rain.step(at,clime,0); rain.wish=wish; for (int i=0;i<40*30;++i) { rain.above(amount,top,share>0 ? 1 : 0); rain.step(at,clime,1/30.); }
-    if (const char* q=std::getenv("STRIKE")) rain.strike(std::atof(q),.12);
+    if (const char* q=std::getenv("STRIKE")) rain.strike(std::atof(q),.12,std::getenv("ALONG")!=nullptr);
+    if (const char* q=std::getenv("TWISTER")) rain.grow(std::atof(q));
     air.weather(rain.mist(),rain.falls(),rain.tint()); clouds.weather(0,rain.mist(),rain.falls(),rain.tint()); scene.block=air.block(); scene.block.sun={f.sunColor.x*3.14159265f,f.sunColor.y*3.14159265f,f.sunColor.z*3.14159265f,scene.block.sun.w}; const auto eye=f.toScene({0,0,0}); scene.block.eye={float(-eye.x*f.unit),float(-eye.y*f.unit),float(-eye.z*f.unit),float(alt)}; scene.block.to={f.sun.x,f.sun.y,f.sun.z,.0047f};
     bare(color,z); clouds.blend(*dev,f); rain.blend(*dev,f); dev->endPass(); if (!rain.error().empty()) std::fprintf(stderr,"%s\n",rain.error().c_str());
     gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); dev->draw(3); dev->endPass();

@@ -104,7 +104,7 @@ const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'
   if (g.ground) b.soil = g.ground.soil;
   if (b.id === 'mars' && b.air) Object.assign(b.air, { mieFarPermille: b.air.miePermille * b.air.mieHeightM / DUST.mieHeightM }, DUST); };
 
-const SKIES = [null, 'clear', 'cloudy', 'fall', 'storm', 'fog', 'dust'];       // planet::Wish
+const SKIES = [null, 'clear', 'cloudy', 'fall', 'storm', 'fog', 'dust', 'hurricane', 'tornado'];       // planet::Wish
 // What the layers of the module need besides the maps: name of the layer, file beside this script. Loaded once the picture stands.
 const LAYER_FILES = { traces: 'traces.txt', grass: 'plants/grass.bin', star: 'sun/spots.bin', giants: 'giants.json' };
 
@@ -914,11 +914,11 @@ async function mount(canvas, o) {
     season(ls) { if (ls === null) return this.sunOver(null); M._world_season((ls % 360 + 360) % 360); return this; },
     /// The weather at the place under the eye, null where a body has none (docs/weather.md). kind: what this air can bring, 'water', 'methane', 'acid' or 'dust'; chosen: what was asked for by
     /// sky(), null: it is what the clouds and the climate give; fall 0..1 and mmH: how hard something falls, snow: share of flakes; storm, fog, dust 0..1; wind, m/s; wet, white: the ground;
-    /// temperatureC: the mean of the season; strike: {km, ago} the last lightning; haze: how many times the usual dust of Mars; choices: what sky() takes here.
+    /// temperatureC: the mean of the season; strike: {km, ago} the last lightning; haze: how many times the usual dust of Mars; tornado: {km} to it, or null; choices: what sky() takes here.
     get weather() {
-      if (this.past || this.aged || this.under) return null; const p = M._world_weather() >> 3, s = M.HEAPF64.subarray(p, p + 17), kind = [null, 'water', 'methane', 'acid', 'dust'][s[0]]; if (!kind) return null;
-      return { kind, chosen: SKIES[s[1]], fall: s[2], mmH: s[3], snow: s[4], storm: s[5], fog: s[6], dust: s[7], wind: s[8], wet: s[9], white: s[10], temperatureC: s[11], strike: s[13] >= 0 ? { km: s[12] / 1000, ago: s[13] } : null, haze: s[14], speed: s[15], cover: s[16],
-        choices: { water: ['clear', 'cloudy', 'fall', 'storm', 'fog'], methane: ['fall'], acid: [], dust: ['dust'] }[kind] };
+      if (this.past || this.aged || this.under) return null; const p = M._world_weather() >> 3, s = M.HEAPF64.subarray(p, p + 18), kind = [null, 'water', 'methane', 'acid', 'dust'][s[0]]; if (!kind) return null;
+      return { kind, chosen: SKIES[s[1]], fall: s[2], mmH: s[3], snow: s[4], storm: s[5], fog: s[6], dust: s[7], wind: s[8], wet: s[9], white: s[10], temperatureC: s[11], strike: s[13] >= 0 ? { km: s[12] / 1000, ago: s[13] } : null, haze: s[14], speed: s[15], cover: s[16], tornado: s[17] >= 0 ? { km: s[17] / 1000 } : null,
+        choices: { water: ['clear', 'cloudy', 'fall', 'storm', 'fog', 'tornado', 'hurricane'], methane: ['fall'], acid: [], dust: ['dust'] }[kind] };
     },
     /// Another weather over this place: one of weather.choices; null: the true one. It goes by itself when the camera leaves the place.
     sky(kind = null) { M._world_wish(Math.max(0, SKIES.indexOf(kind))); return this; },

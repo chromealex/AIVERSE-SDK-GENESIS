@@ -3659,5 +3659,7 @@ GENESIS_LANG({
 "{x} мм/ч":"{x} mm/h",
 "ветер {x} м/с":"viento {x} m/s",
 "Эту погоду выбрали вы":"Este tiempo lo ha elegido usted",
-"Расчёт по климату и облакам":"Calculado a partir del clima y las nubes"
+"Расчёт по климату и облакам":"Calculado a partir del clima y las nubes",
+"Смерч":"Tornado",
+"Ураган":"Huracán"
 });

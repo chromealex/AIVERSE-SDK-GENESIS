@@ -30,7 +30,7 @@ struct Clime {
 };
 
 /// What somebody chose for a place; Real: what the clouds and the climate give.
-enum class Wish { Real=0, Clear, Cloudy, Fall, Storm, Fog, Dust };
+enum class Wish { Real=0, Clear, Cloudy, Fall, Storm, Fog, Dust, Hurricane, Tornado };
 
 /// The weather where the eye is, shares 0..1 unless a unit is told.
 struct Weather {
@@ -101,6 +101,11 @@ struct WeatherRules {
         return hour*(1-ramp(.1,.5,cover))*(.5+4*luck);
     }
 
+    /// Wind of a hurricane, m/s, at a distance from its middle: calm in the eye, fiercest under the wall, dying away as the root and a little of it (Holland 1980,
+    /// with the shape of a common strong one). Wind round a tornado: a turning core and free air round it (Rankine).
+    static double gale(double metres, double eye) { const double r=metres/eye; return r<1.25 ? 3+57*std::pow(r/1.25,3) : 3+57*std::pow(r/1.25,-.62)*(1-ramp(18,28,r)); }
+    static double twister(double metres, double core) { const double r=metres/core; return 75*(r<1 ? r : 1/r); }
+
     /// Everything at once. amount, top: the cloud overhead; below -1: it is not known, then nothing falls.
     static Weather at(const Clime& c, Wish wish, double amount, double top, double groundC, double fogged, double ls) {
         Weather w; if (c.kind==Clime::None) { w.wind=0; return w; }
@@ -114,10 +119,10 @@ struct WeatherRules {
         else {
             // A chosen rain waits for its cloud as well, but does not depend on how the noise tore it.
             const double own=amount<-1 ? 0 : pour(amount,top), sure=amount<-1 ? 0 : ramp(.1,.6,amount);
-            w.fall=wish==Wish::Clear || wish==Wish::Fog || wish==Wish::Dust || wish==Wish::Cloudy ? 0 : wish==Wish::Fall ? std::max(.42*sure,std::min(own,.6)) : wish==Wish::Storm ? std::max(.85*sure,own) : own;
+            w.fall=wish==Wish::Clear || wish==Wish::Fog || wish==Wish::Dust || wish==Wish::Cloudy ? 0 : wish==Wish::Fall ? std::max(.42*sure,std::min(own,.6)) : wish==Wish::Storm ? std::max(.85*sure,own) : wish==Wish::Tornado ? .10*sure : own;
             w.snow=flakes(groundC);
             // Thunder needs towers of ice over warm ground.
-            w.storm=wish==Wish::Storm ? sure*(1-w.snow*.7) : wish==Wish::Real ? own*ramp(.62,.9,top)*ramp(8,20,groundC) : 0;
+            w.storm=wish==Wish::Storm || wish==Wish::Tornado ? sure*(1-w.snow*.7) : wish==Wish::Hurricane ? .5*own : wish==Wish::Real ? own*ramp(.62,.9,top)*ramp(8,20,groundC) : 0;
             w.fog=wish==Wish::Fog ? 1 : wish==Wish::Real ? fogged*(w.fall>.02 ? 0 : 1) : 0;
             w.dust=wish==Wish::Dust ? 1 : 0;
             w.wind=w.fog>.3 ? 1 : w.dust>0 ? 17 : 4+6*w.fall+7*w.storm;
