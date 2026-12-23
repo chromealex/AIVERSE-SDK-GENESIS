@@ -89,5 +89,5 @@ function mount(parent, o) {
   addEventListener('keydown', press); requestAnimationFrame(beat);
   return { words, dispose() { live = false; removeEventListener('keydown', press); box.remove(); } };
 }
-window.GenesisInside = { mount, moons: Object.keys(MOONS) };
+window.GenesisInside = { mount, metres, moons: Object.keys(MOONS) };
 })();
