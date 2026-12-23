@@ -64,7 +64,7 @@
 .article .gt-life{padding:0}.article .gt-figs{gap:12px 18px;margin-bottom:18px}.article .gt-figs b{font-size:20px}.article .gt-figs span{display:block;font-size:12.5px;line-height:1.2}.article .gt-row{margin-bottom:11px;font-size:14px}.gt-more{grid-area:foot}.article .gt-more p{font-size:14px}
 @media(min-width:821px){
   .article .part.ages{padding:20px 0 6px}.article .gt-in>h2,.article .gt-when{white-space:nowrap}.article .gt-in{grid-template-areas:"head head head" "say globe life" "bar bar bar" "foot foot foot";grid-template-columns:minmax(0,4fr) minmax(0,4fr) minmax(0,3fr)}.article .gt-globe{min-height:min(38svh,420px);height:auto}
-  .article .gt-aside .gt-in{grid-template-areas:"head head" "say life" "bar bar" "foot foot";grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 28px}.gt-aside .gt-life{align-self:center;padding:16px 18px 8px!important;border-radius:22px;background:#0a0f1f99}
+  .article .gt-aside .gt-in{grid-template-areas:"head head" "say life" "bar bar" "foot foot";grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 28px}.gt-aside .gt-life{align-self:center;padding:16px 18px 8px!important;border-radius:22px;background:var(--pill);box-shadow:var(--pill-rim)}
   .article .gt-aside .gt-figs{grid-template-columns:repeat(3,1fr)}.article .gt-figs b{white-space:normal}
 }
 @media(min-width:821px) and (max-height:849px),(min-width:821px) and (max-width:1199px){

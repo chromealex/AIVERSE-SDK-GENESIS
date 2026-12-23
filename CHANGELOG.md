@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: one glass for all windows, menus, the search, its filters and the buttons over the scene, with a thin white scroll bar inside the rim; the chance of life is told on the slide itself, without a window; filter «Обитаемые» (the Earth and the invented worlds with life).
 - Site: Hubble, the ISS, Webb and LRO have pictures of their models on the cards like all other spacecraft; before, a stand-in icon was shown.
 - World viewer: [virtual sun shadows](docs/world-viewer.md#виртуальные-тени-солнца) of the engine on computers, for now only with `?pages=1`.
 - World viewer: no tree stands in the sea, a lake or a river. Town trees were planted where the map says land although the measured ground lies under water there, and parks were planted over their own ponds; now both the outline of the water and its level count, for the forest too (`Surface::water`, `town::streets`).
