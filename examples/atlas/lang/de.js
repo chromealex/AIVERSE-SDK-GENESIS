@@ -3707,7 +3707,6 @@ GENESIS_LANG({
 "Число и плотность звёзд измерены":"Zahl und Dichte der Sterne sind gemessen",
 "Места звёзд на небе измерены":"Die Orte der Sterne am Himmel sind gemessen",
 "Яркость показана как на снимке с выдержкой.":"Die Helligkeit ist wie auf einem lang belichteten Foto gezeigt.",
-"Между звёздами пустота, звуку не в чем идти.":"Zwischen den Sternen ist Leere, der Schall hat kein Medium.",
 "Галактики":"Galaxien",
 "спиральная галактика":"Spiralgalaxie",
 "эллиптическая галактика":"elliptische Galaxie",
