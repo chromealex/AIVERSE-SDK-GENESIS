@@ -229,3 +229,12 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore.crafts:not(.slim):not(.near) .arcs{top:calc(var(--line) + 70px)}.explore.near.orbiting:not(.slim) .arcs{top:calc(var(--line) + 114px)}}
 /* Narrower, the words of the thermometer would run into the clock: both instruments begin under it. */
 @media(min-width:821px) and (min-height:501px) and (max-width:1300px){.explore.near:not(.slim):not(.within) .thermo:not(.alone){--from:calc(var(--line) + 118px)}}
+/* Which world this is, while the camera is near it and the large name is away (sign() in explore.js): in the row of the tabs, over the clock. */
+.where{--glass-r:22px;position:absolute;z-index:4;top:12px;left:0;right:0;width:fit-content;max-width:max(180px,100vw - 960px);height:44px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:0 18px 0 8px;pointer-events:none;box-sizing:border-box}
+.where[hidden]{display:none}.where img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}.where img[hidden]{display:none}.where img[hidden]+span{padding-left:10px}
+.where span{display:grid;min-width:0;line-height:1.2;text-shadow:0 1px 6px #000a}.where :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.where b{font-size:18px;font-weight:600;letter-spacing:-.01em}.where small{font-size:12px;color:#d6deee}.where small:empty{display:none}
+.explore.near.orbiting:not(.slim) .sets{visibility:hidden}.reading .where{display:none}
+@media(max-width:1240px) and (min-width:821px){.explore:not(.slim)>.where{left:432px;right:auto;max-width:calc(100vw - 720px);margin:0}}
+.explore.slim>.where{--glass-r:20px;top:calc(var(--row) + 4px);left:var(--after,var(--l));right:auto;margin:0;height:40px;max-width:calc(100vw - var(--after,var(--l)) - var(--r) - 48px);padding:0 14px 0 6px;gap:7px}.explore.slim>.where img{width:26px;height:26px}
+.explore.slim>.where b{font-size:14px}.explore.slim>.where small{font-size:11px}.explore.slim:is(.hours,.ages,.facts)>.where{visibility:hidden}
+.explore.slim.low>.where{top:calc(var(--t) + 2px);left:170px;max-width:calc(100vw - 430px);height:38px}
