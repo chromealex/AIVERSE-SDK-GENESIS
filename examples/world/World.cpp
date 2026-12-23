@@ -91,6 +91,8 @@ EM_JS(void, pageFrozen, (int body, const void* ice, int w, int h), { Module['wor
 EM_JS(int, pageLean, (), { return Module['world'].lean ? 1 : 0; });
 /// The share of the page's pixels that is drawn; the engine reads it when the page changes its size.
 EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
+// What part of the screen's own pixels a side of the picture has.
+EM_JS(double, pageShare, (), { const c = Module.canvas; return c && c.clientWidth ? Math.min(1, c.width / (c.clientWidth * devicePixelRatio)) : 1; });
 EM_JS(void, pageSharpen, (int beast), { Module['world'].sharpen(beast); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
@@ -1402,16 +1404,19 @@ public:
     void draft(const Ground::Key& k) { ground.draft(k); }
     void sheet(int body, int face, int level, int x, int y, const Sheet* s) { ground.take(*dev,{body,face,level,x,y},*s,space.bodies[std::size_t(body)].radius); dirty=true; }
 
-    /// A phone that can not keep up draws fewer pixels, in steps; it goes back only after a long quiet stretch.
+    /// A phone that can not keep up draws a fifth less to a side, one step below what the platform chose for it; Tempo does the rest. It is given back
+    /// after a quiet stretch, a longer one each time it did not hold.
     void pace() {
         if (!lean) return; const double now=emscripten_get_now(), ms=now-drew_; drew_=now; if (ms>2500) { slow_=quick_=0; return; }
-        slow_=ms>41 ? slow_+(ms>150 ? 4 : ms>90 ? 2 : 1) : std::max(slow_-1,0); quick_=ms<20 && share>=1 ? quick_+1 : 0; const int to=slow_>(share<1 ? 24 : 12) ? std::min(scale_+1,3) : quick_>400 ? std::max(scale_-1,0) : scale_;
-        if (to==scale_) return; scale_=to; slow_=quick_=0; constexpr const char* k[]={"","0.62","0.5","0.4"};
-        if (to) setenv("AIVERSE_RENDER_SCALE",k[to],1); else unsetenv("AIVERSE_RENDER_SCALE"); pageResize(); dirty=true;
+        slow_=ms>41 ? slow_+(ms>150 ? 4 : ms>90 ? 2 : 1) : std::max(slow_-1,0); quick_=ms<27 ? quick_+1 : std::max(quick_-4,0);
+        const int to=slow_>(share<1 ? 24 : 12) ? 1 : quick_>patience_ ? 0 : scale_; if (to==scale_) return;
+        if (!to) back_=now; else patience_=back_>0 && now-back_<15000 ? std::min(patience_*2,1600) : 100;
+        const double own=pageShare(); scale_=to; slow_=quick_=0; char k[16]; std::snprintf(k,sizeof k,"%.4f",own*.8);
+        if (to) setenv("AIVERSE_RENDER_SCALE",k,1); else unsetenv("AIVERSE_RENDER_SCALE"); pageResize(); dirty=true;
     }
     int sizedW_=0, sizedH_=0; double sizedAt_=0;
     double held=0;                              // seconds the picture has stood while only the clouds move
-    double drew_=0; int slow_=0, quick_=0, scale_=0;
+    double drew_=0, back_=0; int slow_=0, quick_=0, scale_=0, patience_=100;
     Tempo tempo;                                // a computer: how often to draw and with how many pixels
 
     /// Water under the camera, or over it.
@@ -1577,7 +1582,7 @@ public:
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH);
         if (clouds) clouds->effort(tempo.effort());
-        macro.thrift(lean ? (scale_>1 ? 3 : 2) : tempo.thrift());
+        macro.thrift(lean ? (scale_ ? 3 : 2) : tempo.thrift());
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
         ground.begin(seconds);
