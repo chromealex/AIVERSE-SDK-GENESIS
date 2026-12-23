@@ -74,9 +74,11 @@ window.GenesisAlien = async o => {
     const mine = at, me = ++run, view = mine && mine.view, d = mine && mine.world.living && LIFE[mine.world.id].beasts.find(b => b[0] === file); if (!d || !view.fauna) return false;
     const row = spots(); if (row) for (const b of row.querySelectorAll('[data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file);
     // From the lit side: a planet that never turns has its day where the star stands, elsewhere the scene sets the hour.
-    const s = view.state(), sun = s.sun; const here = await view.fauna.find(file, sun && mine.world.locked ? { lat: sun.lat, lon: sun.lon } : null);
+    const s = view.state(), sun = s.sun; const here = await view.fauna.find(file, sun && mine.world.locked ? { lat: sun.lat + 4, lon: sun.lon - 42 } : null);
     if (at !== mine || me !== run || !here) return false; const flies = here.fly || (view.fauna.kinds.find(k => k.file === file) || {}).fly;
-    view.go({ lat: here.lat, lon: here.lon, distance: flies ? Math.max(16, d[2] * 4.5) : Math.max(here.distance, 6), tilt: flies ? 88 : here.tilt, heading: here.heading, ...(mine.world.locked ? {} : { hour: 10 }) });
+    // The light comes from behind one shoulder.
+    const R = Math.PI / 180, up = sun ? sun.lat * R : 0, turn = (mine.world.locked && sun ? sun.lon - here.lon : 45) * R, la = here.lat * R, az = Math.atan2(Math.sin(turn) * Math.cos(up), Math.cos(la) * Math.sin(up) - Math.sin(la) * Math.cos(up) * Math.cos(turn)) / R;
+    view.go({ lat: here.lat, lon: here.lon, distance: flies ? Math.max(16, d[2] * 4.5) : Math.max(here.distance, 6), tilt: flies ? 88 : here.tilt, heading: az + 140, ...(mine.world.locked ? {} : { hour: 9 }) });
     const p = mine.spots.querySelector('p'); if (p) p.textContent = T(d[3]); return true;
   }
   addEventListener('genesis:land', e => { at = e.detail; buttons(); const f = o.wanted && o.wanted(); if (f && at.world.living && at.world.living.includes(f)) visit(f); });

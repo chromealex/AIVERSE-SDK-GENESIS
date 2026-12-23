@@ -53,7 +53,7 @@ int main(int argc, char** argv) {
                 check(here,name+" is gone"); last.clear(); for (const auto& b:list) last[b.id]=b; }
             check(slip<.004,name+": feet slide "+std::to_string(slip)); check(kind.rooted() || deeds.size()>=2,name+" does one thing only");
             if (kind.rooted()) { double low=1e9, high=0; int n=0; for (const auto& [id,b]:last) if (b.kind==k && metres(b.dir,at.dir)<kind.spread) { ++n; low=std::min(low,metres(b.dir,at.dir)); high=std::max(high,metres(b.dir,at.dir)); check(b.act==Deed::Stand,name+" does not stand"); }
-                check(n>=kind.least/2 && low>=kind.glade-.1 && high>kind.spread*.6,name+": a grove of "+std::to_string(n)+" from "+std::to_string(low)+" to "+std::to_string(high)); }
+                check(n>=kind.least/2 && low<.1 && high>kind.spread*.6,name+": a grove of "+std::to_string(n)+" from "+std::to_string(low)+" to "+std::to_string(high)); }
             if (!kind.flies()) { double least=1e9; std::vector<Beast> own; for (const auto& [id,b]:last) if (b.kind==k) own.push_back(b); for (std::size_t i=0;i<own.size();++i) for (std::size_t j=0;j<i;++j) least=std::min(least,metres(own[i].dir,own[j].dir)/kind.length); check(least>.3,name+": one stands in another "+std::to_string(least)); }
         }
         // Coming down from sixty kilometres: who stands below is known, and so are the models to fetch, before anybody can be seen.

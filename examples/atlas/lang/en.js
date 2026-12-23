@@ -3508,7 +3508,7 @@ GENESIS_LANG({
 "Кольцекрыл":"Ring wing",
 "Крыло без концов: замкнутое кольцо, серебряное сверху.":"A wing without ends: a closed ring, silver on top.",
 "Жизни здесь нет":"There is no life here",
-"Система «{n}»":"The {n} system",
+"Система «{n}»":"{n} system",
 "Система придумана.":"This system is invented.",
 "здесь живут":"life here",
 "Мир придуман. Климат посчитан моделью, существа нарисованы под него.":"This world is invented. A model worked out the climate, and the creatures were drawn to suit it.",
