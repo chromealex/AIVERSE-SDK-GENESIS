@@ -97,5 +97,6 @@ GENESIS_LANG({
 "Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этом воздухе.":"Der Donner kommt nach dem Blitz: Der Schall braucht so viele Sekunden, wie es die Schallgeschwindigkeit in dieser Luft verlangt.",
 "Смерч рядом":"Ein Tornado in der Nähe",
 "Звезды у этой планеты нет, поэтому звучать нечему.":"Dieser Planet hat keinen Stern, also gibt es nichts, was klingen könnte.",
-"Между звёздами пустота, звуку не в чем идти.":"Zwischen den Sternen ist Leere, der Schall hat kein Medium."
+"Между звёздами пустота, звуку не в чем идти.":"Zwischen den Sternen ist Leere, der Schall hat kein Medium.",
+"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"Das Gas ist hier dünner als das beste Vakuum auf der Erde. Ein Mensch würde nichts hören."
 });

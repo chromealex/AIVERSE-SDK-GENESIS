@@ -97,5 +97,6 @@ GENESIS_LANG({
 "Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этом воздухе.":"Le tonnerre arrive après l’éclair : le son met le temps qu’impose la vitesse du son dans cet air.",
 "Смерч рядом":"Une tornade tout près",
 "Звезды у этой планеты нет, поэтому звучать нечему.":"Cette planète n'a pas d'étoile, il n'y a donc rien à entendre.",
-"Между звёздами пустота, звуку не в чем идти.":"Entre les étoiles c’est le vide : le son n’a rien pour se propager."
+"Между звёздами пустота, звуку не в чем идти.":"Entre les étoiles c’est le vide : le son n’a rien pour se propager.",
+"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"Le gaz est ici plus ténu que le meilleur vide sur Terre. Un humain n’entendrait rien."
 });
