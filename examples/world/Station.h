@@ -348,7 +348,7 @@ void main(){
   if(!boxy){ if(s==0&&(abs(X.x)<sGap.x||abs(X.y)<sGap.y||X.z>sGap.z)) discard; if(s>=4&&s<=6&&abs(X.x)<sGap.x) discard;
     if((s==2||s==3)&&abs(X.y)<sGap.y&&vAt.y-sSpan.x<sGap.w) discard; }
   float dist=length(vP); vec3 d=vP/dist, V=-d, N0=normalize(vN), up=normalize(P), S=aTo.xyz; float nv=abs(dot(N0,V)), flat_=dist*sLook.x, px=flat_/sqrt(max(nv,.03));
-  float tint=0., seam=0., rough=1.; vec2 bend=vec2(0.); vec3 lamp=vec3(0.); const vec3 warm=vec3(1.,.86,.62), cold=vec3(.80,.91,1.);
+  float tint=0., seam=0., rough=1.; vec2 bend=vec2(0.); vec3 lamp=vec3(0.), pool=vec3(0.); const vec3 warm=vec3(1.,.86,.62), cold=vec3(.80,.91,1.);
   float lat=asin(clamp(X.x/R0,-1.,1.)), lon=atan(dot(P,sT.xyz),dot(P,sR.xyz))+sLook.w; vec2 pq=vec2(flat_/max(abs(dot(V,normalize(cross(sCut[0].xyz,up)))),.0)*0.+px,px);
   // ---- the ball: s==0, the ground and what stands on it take the same panels
   if(s==0){
@@ -395,7 +395,8 @@ void main(){
     if(size<60.){ vec2 g=min(q,1.-q)*size; seam=max(seam,edge(min(g.x,g.y),size*.008,px)*seen*.5*calm); }
     if(!dish_&&size<900.&&sPart(h,7)>(thin>0.?.985:level_?.975:.90)){ vec2 at=vec2(.2)+.6*vec2(sPart(h,8),sPart(h,9)), half_=size>9.?vec2(min(size*.004,1.6),min(size*.002,.8)):vec2(.12,.05)*min(size,3.); if(sPart(h,10)>.5) half_=half_.yx; float row=sPart(h,11)>.6?3.:0.;
       vec2 z=(q-at)*size, step_=half_*5.; if(row>0.) { if(half_.x>half_.y) z.x-=clamp(round(z.x/step_.x),-row,row)*step_.x; else z.y-=clamp(round(z.y/step_.y),-row,row)*step_.y; }
-      vec2 r=max(half_,vec2(px*.55)), k=1.-smoothstep(r,r+px*.6,abs(z)); lamp+=mix(warm,cold,step(.7,sPart(h,12)))*(k.x*k.y*seen*.45*(.10+.90*min(sqrt(half_.x*half_.y)/(px*.55),1.))); }
+      vec2 r=max(half_,vec2(px*.55)), k=1.-smoothstep(r,r+px*.6,abs(z)); vec3 tone=mix(warm,cold,step(.7,sPart(h,12))); lamp+=tone*(k.x*k.y*seen*.45*(.10+.90*min(sqrt(half_.x*half_.y)/(px*.55),1.)));
+      float reach=size*.2, far=dot(z,z), core=max(half_.x,half_.y)*3.; core*=core; pool+=tone*(.16*seen*core/(core+far)*pow(max(1.-far/(reach*reach),0.),2.)); }
     }
     seed=h; p=q*4.; size*=.25; }
   // ---- the dish: a flat ring, a groove, long sectors to the plate in the middle and the mouth of the beam in it
@@ -408,18 +409,17 @@ void main(){
     float s1=1.; seam=max(seam,edge(abs(t-.88)*edge_*R0,170.,px)*.9); vec3 out_=normalize(P-K*X.z), al=normalize(out_*cos(th)-K*sin(th)); float slope=0.; { float a1=edge_, u=t/.88, c0=cos(th); float plane=R0*cos(a1)*sin(th)/(c0*c0), dd=t>.88?0.:t<.235?-.10*t/(.235*.235):1.94*u/.88; slope=(plane+sSlope.w*dd/a1)/R0; } if(s1>0.) N0=normalize(normalize(P)-al*slope); }
   vec3 N=normalize(N0+(normalize(vTa)*bend.x+normalize(vTb)*bend.y)*(dish_?.4:1.));
   // The sun: the ball itself, the walls of the trenches and the edge of the dish count as forms, blocks throw theirs into the maps.
-  float R=R0, r=length(P), hang=sqrt(max(2.*(r-R)/R,0.)), sun=smoothstep(-.004,.004,dot(up,S)+hang), open=1.;
-  if(s>=1&&s<=6){ int k=s>=4?1:0; vec3 K=sCut[k].xyz, side=P-K*dot(P,K); float rho=length(side), W=k==0?sGap.x:sGap.y, depth=sqrt(R*R-W*W)-rho, sr=dot(S,side/rho), sk=dot(S,K), x=dot(P,K); depth=max(depth,0.); float t=depth/max(sr,1e-4), miss=W-abs(x+sk*t); if(abs(x)<W+.5) sun*=sr<=0.?1.-smoothstep(0.,.5,depth):smoothstep(-.004*t-.05,.004*t+.05,miss);
-    open=s==1||s==4?mix(1.,.40,clamp(depth/(2.*W),0.,1.)):.55-.28*clamp(depth/(2.*W),0.,1.); }
+  float R=R0, r=length(P), hang=sqrt(max(2.*(r-R)/R,0.)), sun=smoothstep(-.004,.004,dot(up,S)+hang);
+  if(s>=1&&s<=6){ int k=s>=4?1:0; vec3 K=sCut[k].xyz, side=P-K*dot(P,K); float rho=length(side), W=k==0?sGap.x:sGap.y, depth=sqrt(R*R-W*W)-rho, sr=dot(S,side/rho), sk=dot(S,K), x=dot(P,K); depth=max(depth,0.); float t=depth/max(sr,1e-4), miss=W-abs(x+sk*t); if(abs(x)<W+.5) sun*=sr<=0.?1.-smoothstep(0.,.5,depth):smoothstep(-.004*t-.05,.004*t+.05,miss); }
   if(s>=7){ // out over the plane of the ring: inside the groove, or into its edge
     float e=dot(S,K), z0=sGap.z-sLine.w, t=(z0-X.z)/max(e,1e-4); vec3 Q=P+S*t; float in_=sin(edge_*.88)/sin(edge_)*sqrt(R*R-sGap.z*sGap.z), rq=length(Q-K*dot(Q,K)), soft=max(px,40.); sun=smoothstep(0.,.02,e); if(ring<1.) sun*=1.-smoothstep(in_-soft,in_+soft,rq);
-    float zp=z0-sSlope.w*(.97*.928687-.02), tp=(zp-X.z)/max(e,1e-4); vec3 M=P+S*tp; if(tp>0.&&th>edge_*.24) sun*=smoothstep(edge_*.235*R0-soft,edge_*.235*R0+soft,length(M-K*dot(M,K))); open=.75; }
+    float zp=z0-sSlope.w*(.97*.928687-.02), tp=(zp-X.z)/max(e,1e-4); vec3 M=P+S*tp; if(tp>0.&&th>edge_*.24) sun*=smoothstep(edge_*.235*R0-soft,edge_*.235*R0+soft,length(M-K*dot(M,K))); }
   float ns=dot(N,S); if(ns>0.&&sun>0.&&s<7) sun*=sunMaps(vP/sT.w,normalize(vN),1.);
   float a=clamp(.36*(1.+tint),.05,.75)*(1.-.72*seam)*(s>=1&&s<=3?.50:s>=4&&s<=6?.56:s==0?mix(.70,.95,smoothstep(20.,250.,px)):.95); vec3 base=a*vec3(.955,1.,1.045); vec3 E=aSun.rgb;
   vec3 H=normalize(V+S); float sh=pow(max(dot(N,H),0.),18.)*.030*rough; vec3 L=(base*.3183*max(ns,0.)+sh*max(ns,0.))*E*sun;
-  // What the lit plates round about throw into the dark, and the stars.
-  L+=base*E*(.0007+.036*open*max(dot(up,S),0.)*(1.-.5*max(ns,0.)*sun)+(s>=7?.006*max(dot(S,K),0.):s>=4&&s<=6?.060*max(dot(up,S),0.)*(1.-.75*max(ns,0.)*sun):s>=1&&s<=3?.012*max(dot(up,S),0.):0.)); L+=base*torchLight(vP,N);
-  L+=lamp*dot(E,vec3(.3333))*(.006+.085*(1.-sun*step(0.,ns)));
+  // No air and no sky: what the Sun does not reach is black, but for the lamps and what they light round themselves.
+  L+=base*pool*dot(E,vec3(.3333)); L+=base*torchLight(vP,N);
+  L+=lamp*dot(E,vec3(.3333))*(.006+(s>=4&&s<=6?.20:.085)*(1.-sun*step(0.,ns)));
   if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=vec3(0.);
   L*=1.-.93*mouth; o=vec4(rtsEncodeScene(L),1.); }
 )";
