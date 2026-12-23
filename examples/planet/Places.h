@@ -102,6 +102,16 @@ inline constexpr Place kPlaces[]={
     {"lagos",6.4764630,3.3694866,places::kLagos,std::size(places::kLagos),GoneHouses|GoneThings|GoneLamps,places::lagos},
 };
 namespace detail {
+/// Parks whose own drives are closed to cars, while the map calls them streets. The big through roads (Secondary and up) stay open:
+/// in Central Park these are the four sunken transverses of 65th, 79th, 86th and 97th Street; its drives have been without cars since June 2018,
+/// those of Prospect Park since January of the same year.
+struct Quiet { double corners[5][2]; };
+inline constexpr Quiet kQuiet[]{{{{40.7681,-73.9819},{40.7644,-73.9730},{40.7969,-73.9493},{40.8003,-73.9581},{40.8003,-73.9581}}},{{{40.6735,-73.9705},{40.6608,-73.9803},{40.6507,-73.9722},{40.6545,-73.9618},{40.6633,-73.9622}}}};
+inline void carFree(Cell& c) {
+    if (c.z!=14) return; const double n=16384;
+    for (const auto& q:kQuiet) { std::vector<Ring> area(1); bool near=false; for (const auto& p:q.corners) { const double x=((p[1]+180)/360*n-c.x)*kUnit, y=((.5-std::asinh(std::tan(p[0]*planet::kPi/180))/(2*planet::kPi))*n-c.y)*kUnit; near|=std::fabs(x)<4.*kUnit && std::fabs(y)<4.*kUnit; area[0].push_back({std::int32_t(std::lround(x)),std::int32_t(std::lround(y))}); }
+        if (near) for (auto& r:c.roads) if (r.way>=Motorway && r.way<=Service && !r.line.empty()) { std::size_t in=0; for (const auto& p:r.line) in+=within(area,p.x,p.y); if (in*3>r.line.size()*2) (r.way>Secondary ? r.closed : r.through)=true; } }
+}
 /// Nobody strolls where a place keeps its ground to itself.
 inline void hush(Cell& c) {
     for (const auto& p:c.kept.places) if (p.gone&GonePeople) std::erase_if(c.lanes,[&](const auto& w) { return w.lane.phase==128 && within(p.outline,w.at.x,w.at.y); });

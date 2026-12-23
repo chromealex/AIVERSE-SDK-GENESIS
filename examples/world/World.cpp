@@ -505,6 +505,7 @@ public:
         auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
         if (small) { town->lean=true; town->side=256; town->most=120u<<20; }
         if (cities=town.get(); !add(std::move(town))) cities=nullptr;
+        if (cities) cities->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto known=std::make_unique<Landmarks>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
         if (small) { known->side=512; known->finest=1; known->near=.5; }
         if (landmarks=known.get(); !add(std::move(known))) landmarks=nullptr;
@@ -554,6 +555,7 @@ public:
             }
         }
         auto t=std::make_unique<Stones>(lean ? StonesQuality::phone() : StonesQuality{}); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
+        if (cities && stones) stones->town(paving());
         auto spray=std::make_unique<Fountains>(-1,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (fountains=spray.get(); !add(std::move(spray))) fountains=nullptr;
         auto c=std::make_unique<Clouds>(lean ? CloudQuality::phone() : CloudQuality{});
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); };
@@ -580,6 +582,7 @@ public:
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
         auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { bindSun(renderer); },kShadowGlsl,[this](int body, Vec dir) { return ground.depth(body,dir); });
         if (grass=g.get(); !add(std::move(g))) grass=nullptr;
+        if (cities && grass) grass->town(paving());
         if (grass && lean) grass->quality(.4f,32,3.2f,5e4,.6f,8);
         auto l=std::make_unique<Fallen>(Fallen::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(earth)].air.bind(g,n); }},[this] { bindSun(renderer); },kShadowGlsl);
         if (fallen=l.get(); !add(std::move(l))) fallen=nullptr;
@@ -652,6 +655,12 @@ public:
     }
     // ---- under water
     /// Height of the bed that is loaded there; land and unknown places are above the sea.
+    /// What the streets do to grass and stones.
+    Paving paving() {
+        return {[this] { return (cities->changes*4099+cities->lit)+1; },[this](int body, Vec d) { return body==cities->body() ? Paving::What(cities->ground(d)) : Paving::Wild; },
+            [this](int body, Vec at, double reach, std::vector<Vec>& out) { if (body==cities->body()) cities->lampsNear(at,reach,out); },[this](float* c) { c[0]=cities->lampGlow; c[1]=cities->lampGlow*.70f; c[2]=cities->lampGlow*.40f; },
+            [this](int body, Vec d, double& h) { return ground.height(body,d,space.bodies[std::size_t(body)].radius,h); }};
+    }
     double bedAt(int body, Vec dir) const { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : 0; }
     /// What lives in the seas of a body: lines of SeaKinds.h; Earth has its own list.
     /// The top of the floe or the berg over a place, -1e9 where the water is open.
