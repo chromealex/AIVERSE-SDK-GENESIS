@@ -51,7 +51,7 @@ struct House_ {
     std::uint8_t bare=0;                    // 1: a wall without windows, 2: a rampart with merlons
     Point middle;
 };
-struct Road { Way way=NoWay; bool bridge=false, earth=false, paved=false, crossing=false, link=false, tunnel=false, metro=false, siding=false, strip=false, single=false, closed=false, through=false; float wide=6; Ring line; bool ramp=false, known=false; };      // single: one direction only, found by Drive.h; closed: to cars, people walk and ride there; through: nobody parks along it; ramp: plain road on which a bridge comes down (Bridges.h), `bridge` as well; known: part of a bridge of Spans.h
+struct Road { Way way=NoWay; bool bridge=false, earth=false, paved=false, crossing=false, link=false, tunnel=false, metro=false, siding=false, strip=false, single=false, closed=false, through=false, open=false; float wide=6; Ring line; bool ramp=false, known=false; };      // single: one direction only, found by Drive.h; closed: to cars, people walk and ride there; through: nobody parks along it; open: runs through open country, with a bare verge in place of pavements (country()); ramp: plain road on which a bridge comes down (Bridges.h), `bridge` as well; known: part of a bridge of Spans.h
 /// What a carriageway is shared out into, from its left edge to its right one: a row of parked cars, lanes, a row of parked cars. The lines on
 /// the asphalt, the cars that stand and the cars that drive all go by it.
 struct Share {
@@ -384,6 +384,22 @@ inline void approaches(Cell& c);
 inline void survey(Cell& c);
 inline void span(Cell& c);
 inline void clearDecks(Cell& c);
+/// Where no houses stand along a road it has no pavements, no kerb, no lamps but those of the map, and nobody parks: two lanes and a bare verge. A road that leaves a town is cut there.
+inline void country(Cell& c) {      // a house counts by its corners, four of them, and a palace by its ground
+    double built=0; for (const auto& h:c.houses) if (!h.part) built+=h.area; if (built>.1*c.metres*c.metres) return;       // the middle of a city: its quays and squares are no country
+    const double unit=c.metres/kUnit, tile=100/unit; struct Spot { Point at; float area; }; std::unordered_map<std::int64_t,std::vector<Spot>> near; const auto key=[](double x, double y) { return std::int64_t(std::floor(y))*100000+std::int64_t(std::floor(x)); };
+    for (const auto& h:c.houses) if (!h.part && !h.rings.empty() && !h.rings[0].empty()) for (std::size_t n=h.rings[0].size(), i=0;i<n;i+=std::max<std::size_t>(1,n/4)) { const Point p=h.rings[0][i]; near[key(p.x/tile,p.y/tile)].push_back({p,h.area/float(std::min<std::size_t>(n,4))}); }
+    const auto lived=[&](double x, double y) { int close=0, all=0; float area=0; for (int j=-2;j<=2;++j) for (int i=-2;i<=2;++i) if (const auto k=near.find(key(x/tile+i,y/tile+j)); k!=near.end()) for (const auto& p:k->second) { const double d=std::hypot(p.at.x-x,p.at.y-y)*unit; close+=d<90; if (d<200) ++all, area+=p.area; if (close>11 || all>31 || area>4000) return true; } return false; };
+    const auto plain=[](Road& r) { r.open=r.through=true; if (r.single) return; const float usual=r.way<=Primary ? 8.5f : r.way<=Tertiary ? 7.f : 6.f; r.wide=std::min(r.wide,usual); };
+    std::vector<Road> more; for (auto& r:c.roads) { if (r.way<Primary || r.way>Living || r.link || r.earth || r.tunnel || r.strip || r.bridge || r.closed || r.line.size()<2) continue;
+        // Knots of the map may lie far apart, so the way is looked at every 25 m and cut there; a stretch below 60 m goes with the one before it.
+        Ring line{r.line[0]}; std::vector<bool> free; for (std::size_t i=1;i<r.line.size();++i) { const Point a=r.line[i-1], b=r.line[i]; const int n=std::max(1,int(std::hypot(b.x-a.x,b.y-a.y)*unit/25)); for (int k=1;k<=n;++k) { const double t=(k-.5)/n; free.push_back(!lived(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t)); line.push_back(k==n ? b : Point{std::int32_t(std::lround(a.x+(b.x-a.x)*double(k)/n)),std::int32_t(std::lround(a.y+(b.y-a.y)*double(k)/n))}); } }
+        std::vector<std::size_t> cut{0}; double run=0; for (std::size_t i=1;i<free.size();++i) { run+=std::hypot(line[i].x-line[i-1].x,line[i].y-line[i-1].y)*unit; if (free[i]==free[i-1]) continue; if (run<60) free[i]=free[i-1]; else cut.push_back(i), run=0; }
+        if (cut.size()==1) { if (free[0]) plain(r); continue; }
+        cut.push_back(free.size()); const Road whole=r; for (std::size_t k=1;k<cut.size();++k) { Road piece=whole; piece.line.assign(line.begin()+std::ptrdiff_t(cut[k-1]),line.begin()+std::ptrdiff_t(cut[k]+1)); if (free[cut[k-1]]) plain(piece); if (k==1) r=std::move(piece); else more.push_back(std::move(piece)); } }
+    for (auto& r:more) c.roads.push_back(std::move(r));
+}
+
 /// The second half of finish(), five times as long as the first: how cars drive, what stands in the streets and what grows there.
 inline void people(Cell& c) {
     using namespace detail;
@@ -413,7 +429,7 @@ inline void finish(Cell& c, bool all=true) {
         const double n=std::ldexp(1.,c.z); Ring ring; for (const auto& p:r.around) { const double la=r.lat+p.y/north, lo=r.lon+p.x/east; ring.push_back({std::int32_t(std::lround(((lo+180)/360*n-c.x)*kUnit)),std::int32_t(std::lround(((.5-std::log(std::tan(planet::kPi/4+la*planet::kPi/360))/(2*planet::kPi))*n-c.y)*kUnit))}); }
         c.patches.push_back({Ruins,{std::move(ring)}}); }
     if (c.z==14) { for (const auto& w:kLandmarks) clear(w,w.clear); for (const auto& w:kCleared) clear(w,w.metres); }
-    clearPlaces(c); survey(c); span(c); carFree(c);
+    clearPlaces(c); survey(c); span(c); carFree(c); country(c);
     const Zones zones(c);
     for (const auto& w:zones.near) if (w.tanks) std::erase_if(c.houses,[&](const House_& h) { if (h.rings.empty() || std::hypot(h.middle.x-w.x,h.middle.y-w.y)>w.r) return false; const auto& r=h.rings[0]; double a=0, l=0;
         for (std::size_t i=0;i<r.size();++i) { const auto& p=r[i]; const auto& q=r[(i+1)%r.size()]; a+=double(p.x)*q.y-double(q.x)*p.y; l+=std::hypot(q.x-p.x,q.y-p.y); } return 2*planet::kPi*std::fabs(a)>.9*l*l; });
@@ -548,7 +564,7 @@ inline void finish(Cell& c, bool all=true) {
     std::vector<std::uint8_t> lit(65*65,0);
     for (const auto& p:c.lamps) lit[std::size_t(std::clamp(p.y/512,0,64)*65+std::clamp(p.x/512,0,64))]=1;
     for (const auto& r:c.roads) {
-        if (r.way>Pedestrian || r.bridge || r.earth || r.strip || (r.way==Service && r.wide<3.5f)) continue;
+        if (r.way>Pedestrian || r.bridge || r.earth || r.strip || r.open || (r.way==Service && r.wide<3.5f)) continue;
         const double gap=(r.way==Service ? 45 : r.way<=Trunk ? 38 : 32)/unit*(r.wide>13 ? .5 : r.wide>9 ? .75 : 1); double left=gap*.5; int side=int(mix(std::uint32_t(r.line[0].x))&1);
         for (std::size_t i=1;i<r.line.size();++i) {
             const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::hypot(dx,dy); double t=left;
@@ -765,7 +781,7 @@ inline Flat flat(const Cell& c) {
     };
     const auto close=[&](int layer) { f.first[layer+1]=std::uint32_t(f.index.size()); };
     const auto gray=[](int v, int warm=0) { return Color{std::uint8_t(v+warm),std::uint8_t(v),std::uint8_t(v-warm)}; };
-    const Color lawn{84,99,55}, wood{50,62,38}, pave=gray(128,4), earth{150,137,115}, sand{176,156,122}, sea{26,46,50};
+    const Color lawn{84,99,55}, wood{50,62,38}, pave=gray(128,4), earth{120,105,82}, sand{176,156,122}, sea{26,46,50};
     // Yards: between houses that stand close the ground is paved, whatever the map leaves out.
     constexpr int Y=48; std::vector<float> near(std::size_t(Y*Y),0); for (const auto& h:c.houses) if (!h.part && h.low<3) near[std::size_t(std::clamp(h.middle.y*Y/kUnit,0,Y-1)*Y+std::clamp(h.middle.x*Y/kUnit,0,Y-1))]+=h.area;
     const bool stones=habit(c.lat,c.lon).palette!=5 && c.lon>-30 && c.lon<60; const double plot=(c.metres/Y)*(c.metres/Y); const auto built=[&](int x, int y) { double s=0, n=0; for (int j=std::max(y-1,0);j<=std::min(y+1,Y-1);++j) for (int i=std::max(x-1,0);i<=std::min(x+1,Y-1);++i) { s+=near[std::size_t(j*Y+i)]; ++n; } return s/n/plot; };
@@ -803,14 +819,14 @@ inline Flat flat(const Cell& c) {
     }
     close(Flat::Paths);
     const auto carriage=[](const Road& r) { return r.way>=Motorway && r.way<=Service; };
-    const auto walks=[](const Road& r) { return r.way>=Primary && r.way<=Living && !r.link; };
+    const auto walks=[](const Road& r) { return r.way>=Primary && r.way<=Living && !r.link && !r.open; };
     const auto id=[](Point p) { return std::uint64_t(std::uint32_t(p.x))<<32|std::uint32_t(p.y); };
     std::unordered_map<std::uint64_t,int> met; for (const auto& r:c.roads) if (carriage(r) && !r.tunnel) for (std::size_t i=0;i<r.line.size();++i) met[id(r.line[i])]+=i && i+1<r.line.size() ? 2 : 1;
     const auto ends=[&](const Road& r) { return (met[id(r.line.front())]>2 ? 0 : 1)|(met[id(r.line.back())]>2 ? 0 : 2); };
     const auto tone=[&](const Road& r) { return r.earth ? earth : r.paved ? gray(104,4) : r.way==Service ? gray(92,1) : gray(82+int(chance(mix(std::uint32_t(r.line[0].x)*31u+std::uint32_t(r.line[0].y)))*18),1); }; const auto stuff=[](const Road& r) { return r.earth ? 120 : r.paved ? 50 : 0; };
     // The street under a ramp that comes down to it: where its deck lies in the ground by a hand, or is not built yet far off, the road is still seen.
     for (const auto& r:c.roads) if (r.ramp && carriage(r) && !r.tunnel) ribbon(r.line,r.wide,tone(r),stuff(r),0,ends(r));
-    for (const auto& r:c.roads) if (carriage(r) && !r.bridge && !same(r)) ribbon(r.line,r.wide+(walks(r) ? 5.2 : .6),walks(r) ? gray(124,4) : gray(104,3),40,0,ends(r));
+    for (const auto& r:c.roads) if (carriage(r) && !r.bridge && !same(r)) ribbon(r.line,r.wide+(walks(r) ? 5.2 : r.open ? 2.4 : .6),walks(r) ? gray(124,4) : r.open ? earth : gray(104,3),r.open ? 120 : 40,0,ends(r));
     const auto quad=[&](Plan::At p, double ux, double uy, double u, double w, double a, double b, Color k, int kind) { std::uint32_t v[4]; for (int i=0;i<4;++i) { const double s=(u+(i&1 ? a : -a))/unit, t=(w+(i&2 ? b : -b))/unit; v[i]=vertex(p.x+ux*s-uy*t,p.y+uy*s+ux*t,k,kind); } for (const int i:{0,1,2,2,1,3}) f.index.push_back(v[i]); };
     // Round corners: what lies between the point where two edges meet and the arc, `more` metres farther into the pavement for the stone.
     const auto round=[&](const Plan::Corner& k, double more, Color tone, int kind) { double mx=0, my=0; for (const auto& p:k.round) mx+=p.x/Plan::Corner::N, my+=p.y/Plan::Corner::N; const double l=std::max(std::hypot(mx-k.tip.x,my-k.tip.y),1e-6), ox=(mx-k.tip.x)/l*more/unit, oy=(my-k.tip.y)/l*more/unit; const auto t=vertex(k.tip.x-ox*3,k.tip.y-oy*3,tone,kind); std::uint32_t was=0; for (int i=0;i<Plan::Corner::N;++i) { const auto v=vertex(k.round[std::size_t(i)].x+ox,k.round[std::size_t(i)].y+oy,tone,kind); if (i) for (const auto q:{t,was,v}) f.index.push_back(q); was=v; } };
