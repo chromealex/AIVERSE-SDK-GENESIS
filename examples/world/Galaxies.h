@@ -122,7 +122,8 @@ public:
             }
             const double d=length(e)/g.radius; if(d<best) { best=d; host_=h.galaxy; from_=e; left=keep; }
         };
-        const auto of=[&](int body) { Host h; if(body>=0) { h.body=space.root(body); h.galaxy=home(space,worlds,body,&h.middle); } return h; };
+        // Craft have numbers past the list of bodies: they are in our own galaxy.
+        const auto of=[&](int body) { Host h; if(body>=0 && std::size_t(body)<space.bodies.size()) { h.body=space.root(body); h.galaxy=home(space,worlds,body,&h.middle); } return h; };
         if(goal!=goal_) { goal_=goal; to_=of(goal); } if(view.body!=here_) { here_=view.body; at_=of(here_); }
         offer(to_); offer(at_); if(best>2.5) { const int i=nearest(eye_,2.5); if(i>=0 && i!=to_.galaxy && i!=at_.galaxy) { Host h; h.galaxy=i; offer(h); } }
         inside_=best<1.05 ? host_ : -1;
@@ -180,7 +181,7 @@ public:
     /// Names of the known ones: those that are not too far for the picture, the larger first. body: -2 and below, the number in ids().
     /// At a galaxy itself its neighbours have names too: a press leads on. So they have when the camera has only drawn back, out of our Galaxy and farther.
     void names(const Space& space, const View& view, std::vector<Name>& out, int width, int height) const {
-        using namespace course; const bool here=own(space.bodies[std::size_t(view.body)]); const double drawn=length(view.eye)/kKpc, back=smooth(5,20,drawn)*(1-view.between), part=strength_*std::max({view.between*smooth(.3,.8,view.galaxy),here ? 1-view.between : 0.,back}); if(part<=.02) return;
+        using namespace course; const bool here=view.body>=0 && std::size_t(view.body)<space.bodies.size() && own(space.bodies[std::size_t(view.body)]); const double drawn=length(view.eye)/kKpc, back=smooth(5,20,drawn)*(1-view.between), part=strength_*std::max({view.between*smooth(.3,.8,view.galaxy),here ? 1-view.between : 0.,back}); if(part<=.02) return;
         const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=std::max({view.focus/kKpc,here || back>0 ? 1500. : 0.,back*drawn});
         for(std::size_t i=0;i<ids_.size();++i) {
             const auto& g=all_[i]; if(g.kind==Home) continue; const auto named=[&](const Body& b) { return b.id==ids_[i] || own(b) && b.id.compare(7,std::string::npos,ids_[i])==0; }; if(std::any_of(space.bodies.begin(),space.bodies.end(),named)) continue;        // the body there has a name of its own
