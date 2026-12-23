@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: the wheel, a trackpad, the keys and the sticks go through the surface of the sea [both ways](docs/world-viewer.md#управление), and nothing turns the eyes there. Before, the wheel held the camera over the water and tipped it down, and from below it stopped 0.6 m under the surface.
+- World viewer on AIVERSE: no blue slits between the tiles of a sea bed. Its shape no longer hangs on what a worker knew when it was first asked (`Seabed::leans`, `Survey::arrivals`), and in the deep the edge of a tile no longer hangs on its neighbours in the same bundle of numbers (up to 66 m at steep walls). Sea grass grows out of the sand in shoots with smooth leaves.
 - Site: on a wide screen the panels over the picture begin at one line and end at another (`--line`, `--foot` in `examples/site/explore.css`): the clock, the scale of height with the globe under it, the thermometer and the manometer, the cards; the numbers of a card stand in one row.
 - World viewer: sprays of leaves no longer hang in the air beside their boughs. Limbs thinner than 5 cm and the shoots to every spray, which the models of trees left out, are drawn (`tools/plants/wood.cpp`, `Forest.h`, `ctest -R plant_twigs`); 15 kinds of trees and bushes, 6-25 % more to load for a kind.
 - [Sound on the site](docs/sound.md): neutron stars beat in the true time of their turning; other stars are no longer called the Sun, and giants are heard.

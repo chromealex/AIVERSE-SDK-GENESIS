@@ -120,7 +120,7 @@ public:
                 // What came late or is only just near enough takes shape, it does not jump out.
                 double& since=loaded_.try_emplace(q.kind,v.seconds).first->second; since=std::min(since,v.seconds);
                 const double k=q.size, share=v.still ? 1 : std::min(life::smooth(most,most*.75,d),life::smooth(0,.9,std::min(p.age,v.seconds-since)));
-                put(v,q.kind->m,*m,true,1,k*s,at-q.up*(m->low*k*s*q.kind->m.form[1]),q.ahead,q.up,q.phase,1,share);
+                put(v,q.kind->m,*m,true,1,k*s,at-q.up*(q.kind->rooted ? 0 : m->low*k*s*q.kind->m.form[1]),q.ahead,q.up,q.phase,1,share);
             }
         }
         settledNow_=false;

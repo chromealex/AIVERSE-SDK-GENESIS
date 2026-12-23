@@ -158,7 +158,7 @@ EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, c
     auto h=std::make_unique<planet::Heights>(120);
     if (!h->open({json,std::size_t(length)},{names,std::size_t(n)},{blocks,std::size_t(m)},{geoid,std::size_t(g)})) return 0;
     if (heightsOf.size()<=std::size_t(body)) heightsOf.resize(std::size_t(body)+1);
-    if (auto* bed=dynamic_cast<planet::Seabed*>(bodies[std::size_t(body)].get())) bed->drained([of=h.get()](Vec d) { return of->sunken(d); });
+    if (auto* bed=planet::bedOf(bodies[std::size_t(body)].get())) { bed->measure(h.get()); bed->drained([of=h.get()](Vec d) { return of->sunken(d); }); }
     h->level(builtAt); ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
 }
 /// The next place of a walk; `begins`: after a jump or a new one.
@@ -184,6 +184,8 @@ EMSCRIPTEN_KEEPALIVE int world_moon_piece(int body, int piece, const std::uint8_
 EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {
     words.clear();
     if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) for (const auto& w:heightsOf[std::size_t(body)]->wants({face,level,x,y},N)) { words+=w; words+='\n'; }
+    if (const auto* bed=planet::bedOf(bodies[std::size_t(body)].get()); bed && std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)])
+        for (const auto& [step,places]:bed->leans({face,level,x,y},N)) for (const auto& w:heightsOf[std::size_t(body)]->wants(places,step)) if (words.find(w+'\n')==std::string::npos) words+=w+'\n';
     if (builtOf==body && level>=7) {         // squares of the built-up land under the tile
         const planet::Tile t{face,level,x,y}; for (const double v:{-.05,.5,1.05}) for (const double u:{-.05,.5,1.05}) { const Vec d=planet::normalize(t.at(u,v)); const int i=std::clamp(int((planet::longitude(d)/360+.5)*60),0,59), j=std::clamp(int((.5-planet::latitude(d)/180)*30),0,29);
             if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !builtHas(j*60+i) && words.find(w+'\n')==std::string::npos) words+=w+'\n'; }

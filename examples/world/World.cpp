@@ -165,6 +165,7 @@ class World {
         const World& of;
         explicit Eyes(const World& w) : SpaceWorlds(w.space), of(w) {}
         double ground(int i, Vec d, double) const override { return of.craftAt(i) ? 0 : of.floorAt(i,d); }
+        bool water(int i, Vec d) const override { return !of.craftAt(i) && of.undersea && of.extra[std::size_t(i)].sea && of.brinkAt(i,d)<0; }
         double skin(int i, Vec d, double k) const override {
             if (of.craftAt(i)) return 0;
             const auto& b=of.space.bodies[std::size_t(i)]; if (b.look!=world::Body::Giant && b.look!=world::Body::Star) return of.floorAt(i,d);
@@ -724,14 +725,15 @@ public:
     struct After { int what=0, body=0; std::optional<Spot> spot; } after_;
     double mask_=0;             // 0..1: a mask shows more to the sides than the lens over the ground
     static constexpr double kAbove=3, kHigh=2e4;      // m: where the way to the surface ends; from here down the keys fly where the camera looks
+    static constexpr double kNearSea=25, kLeave=40;     // m over the water: from here down the wheel is the free camera's, from here up the circling one's
     double ceiling(int i) const { return std::min(kHigh,space.bodies[std::size_t(i)].radius*.25); }
     /// The bed for the free camera. Where nothing is loaded yet, what was last known: the height of a sphere would throw it kilometres up.
     /// Floes and bergs from above are ground; under the water it is the bed.
     double solidAt(int body, Vec dir) const {
         const double R=space.bodies[std::size_t(body)].radius; const bool sea=extra[std::size_t(body)].sea; double h=0;
         if (!ground.height(body,dir,R,h)) h=dive.bed();
+        if (sea && !sunken(body,dir)) h=undersea ? Dive::shore(h) : std::max(h,0.0);
         if (sea && !dive.air()) return h;
-        if (sea && !undersea && !sunken(body,dir)) h=std::max(h,0.0);
         return std::max(h,iceTop(body,dir));
     }
     /// Lets the free camera go from where the eye is. False: no ground known there, a flight, another age.
@@ -802,12 +804,12 @@ public:
         if (pose_.body!=i) { course.start(worlds,i); return; }
         course.take(worlds,i,pose_.eye,pose_.look);
     }
-    /// Down into the water under the camera, or up to a height over it, by itself. The eyes stay where they look; on the way up they come to the horizon.
+    /// Down into the water under the camera, or up to a height over it, by itself. The eyes stay where they look.
     bool descend(double depth) {
         const int i=pose_.body; if (i<0 || !undersea || !extra[std::size_t(i)].sea || altitude>3000 || brinkAt(i,normalize(pose_.eye))>Dive::kShallow || !loose()) return false;
         dive.lift(-std::max(depth,1.0),false); return dirty=true;
     }
-    bool surface() { if (!dive.on() || dive.air()) return false; dive.lift(kAbove,true); return dirty=true; }
+    bool surface() { if (!dive.on() || dive.air()) return false; dive.lift(kAbove,false); return dirty=true; }
     /// Keys, the same everywhere: ahead, aside and up, -1..1, for as long as they are held; `dt` seconds of this call. Low down the camera flies
     /// where it looks, over land and sea and under water; on the ground they walk; from high above the body moves under the camera.
     bool keys(double ahead, double aside, double up, bool fast, double dt) {
@@ -847,7 +849,7 @@ public:
         const auto t=dive.axes(); pose_={i,dive.eye(R),{t.right,t.up,t.back}};
         if (dive.arrived() && after_.what) { const After q=after_; hold(); if (q.what==1) course.rise(); else course.fly(worlds,q.body,q.spot); course.step(worlds,0); return; }
         if (dive.air() && dive.height()>ceiling(i)*1.5) { hold(); course.step(worlds,0); return; }
-        const bool land=!sea || dive.bed()>-.3;
+        const bool land=!sea || brinkAt(i,dive.direction())>-.3;
         if (land && dive.pushed() && dive.air() && dive.height()-dive.bed()<Foot::kEye && dive.height()<=was+1e-6) this->land();
     }
     Swarm::Found circling(double x, double y, double far) const {
@@ -944,15 +946,17 @@ public:
             if (raft.on() || (pose_.body>=0 && (f<0 || space.bodies[std::size_t(pose_.body)].stands) && board(d))) { raft.wheel(f,d); return; }
         }
         if (foot.on()) { if (f<=0) return; hold(); }
-        // Under water a step along the gaze and never out: from there a stroke of the wheel would be a leap into the sky. In the air back to the camera
-        // that circles, but not low over deep water: there the wheel goes on through the surface.
+        // Low over water and in it the free camera has the wheel both ways: a step along the gaze, through the surface, and nothing turns the eyes.
+        // Higher, and over land, back to the camera that circles. It wants ground in the picture: with a level look that waits until there is room.
         if (dive.on()) {
-            const bool deep=undersea && extra[std::size_t(dive.body())].sea && dive.bed()<Dive::kShallow;
+            const bool deep=undersea && !dive.dry() && dive.bed()<Dive::kShallow, low=dive.height()<kLeave || (dive.pitch()>-.15 && dive.height()<kLeave*10);
             // Along the look through the pointer, so what is under it stays there.
             const Vec by=aim(x,y), over=dive.axes().up*by.y+dive.axes().right*by.x-dive.axes().back*by.z; const double pitch=std::asin(clampd(dot(over,dive.direction()),-1,1));
-            if (!dive.air() || (f<0 && (pitch>-.15 || (deep && dive.height()<Dive::kTouch+1)))) { if (!dive.air() || !dive.pushed()) { after_={}; dive.wheel(f,by); } return; }
+            if (!dive.air() || (deep && (f<0 || low)) || (f<0 && pitch>-.15)) { if (!dive.air() || deep || !dive.pushed()) { after_={}; dive.wheel(f,by); } return; }
             hold();
-        } else if (f<0 && undersea && pose_.body>=0 && extra[std::size_t(pose_.body)].sea && altitude<Dive::kTouch && brinkAt(pose_.body,normalize(pose_.eye))<Dive::kShallow && loose()) { dive.wheel(f,aim(x,y)); return; }
+        } else if (f<0 && undersea && pose_.body>=0 && extra[std::size_t(pose_.body)].sea && altitude<kNearSea && brinkAt(pose_.body,normalize(pose_.eye))<Dive::kShallow) {
+            const double rest=std::min(0.,course.spinning()); if (loose()) { dive.wheel(f+rest,aim(x,y)); return; }      // what the wheel had still to give goes along
+        }
         const bool at=std::isfinite(x+y) && dev->framebufferHeight(); Course::Aim to; if (at) { to.tall=std::tan(camera.fovY*.5); to.wide=to.tall*dev->framebufferWidth()/dev->framebufferHeight(); to.x=x*2-1; to.y=1-y*2; }
         if (fingers) { if (at) course.zoom(worlds,std::exp(f),to); else course.zoom(worlds,std::exp(f)); }
         else if (at) course.wheel(f,to);

@@ -48,7 +48,7 @@ struct LifeModel {
 };
 struct Range { double from=0, to=0; };
 struct Swimmer { LifeModel m; double speed; Swims way; Range deep, off; int count; std::function<bool(const Haunt&)> where; };
-struct Sitter { LifeModel m; double grid, share; Range size, deep; double tilt; std::function<double(const Bed&, const Haunt&)> holds; bool hard=false; };
+struct Sitter { LifeModel m; double grid, share; Range size, deep; double tilt; std::function<double(const Bed&, const Haunt&)> holds; bool hard=false, rooted=false; };      // rooted: 0 of the model is the bed, what is lower stands in it
 
 namespace life {
 inline double smooth(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
@@ -130,7 +130,7 @@ inline std::vector<Swimmer> earthSwimmers() {
 /// model, name, Latin, motion, -, sway; cells of the globe's grid in metres, share of cells taken, sizes, depths of the bed, share of its slope taken, chance to hold there
 inline std::vector<Sitter> earthSitters() {
     std::vector<Sitter> all;
-    const auto sit=[&](LifeModel m, double grid, double share, Range size, Range deep, double tilt, std::function<double(const Bed&, const Haunt&)> holds) { all.push_back({std::move(m),grid,share,size,deep,tilt,std::move(holds),false}); all.back().hard=all.back().m.file=="kelp"; };
+    const auto sit=[&](LifeModel m, double grid, double share, Range size, Range deep, double tilt, std::function<double(const Bed&, const Haunt&)> holds) { all.push_back({std::move(m),grid,share,size,deep,tilt,std::move(holds),false}); all.back().hard=all.back().m.file=="kelp"; all.back().rooted=all.back().m.file=="seagrass"; };
     sit({"staghorn","Акропора","Acropora cervicornis",0,1,0},2.2,.55,{.6,1.5},{2,25},.5,[](const Bed& h,const Haunt& e) { return caribbean(e) ? reefy(h) : 0.; });
     sit({"staghorn","Акропора","Acropora muricata",0,1,0},1.9,.62,{.6,1.6},{2,25},.5,[](const Bed& h,const Haunt& e) { return built(e) ? reefy(h) : 0.; });
     sit({"tablecoral","Столовая акропора","Acropora hyacinthus",0,1,0},3.4,.55,{.6,1.7},{2,22},.35,[](const Bed& h,const Haunt& e) { return built(e) ? reefy(h) : 0.; });
