@@ -228,6 +228,13 @@ int main() {
                 full=std::max(full,all); if(m>=over*.99 && all<35) fail(what+": hardly turns, "+std::to_string(all)); if(m>=over*.99 && std::fabs(a.in(c.view().axes.x).y)>.02) fail(what+": the horizon leans by "+std::to_string(std::asin(a.in(c.view().axes.x).y)*57.3)); } };
         for(int i:{sun,earth,moon,moon-2,mars+1,saturn,iss,voyager,other,star}) stroke(w,i,name(i)); stroke(h,0,"black hole");
         { Space tiny; B b; b.id="grs1915"; b.look=B::Hole; b.radius=36.6e3; b.fit=10; tiny.bodies.push_back(b); Test t(tiny); t.date=w.date; stroke(t,0,"small black hole"); }
+        // Whole systems of other stars from overlook() of examples/site/scene.js, any latitude and any place of the picture: one angle, and nothing goes on after the hand.
+        { double least=9, most=0; const struct { const char* id; double R, m; } far[]={{"Proxima from 33.5 million km",1.073e8,3.354e10},{"Kepler-90",8.35e8,6.8e11},{"TRAPPIST-1",8.3e7,4.2e10},{"the Solar System",6.957e8,1.1e13},{"GRS 1915+105",3.66e4,1.3417e8},{"a pulsar",1.2e4,3e11}};
+          for(const auto& q:far) for(double lat:{0.,24.,50.,-70.}) for(double part:{.37,.2,.12}) for(int H:{600,900,1400}) { Space one; B b; b.id=q.id; b.look=q.R<1e5 ? B::Hole : B::Star; b.radius=q.R; one.bodies.push_back(b); Test t(one); t.date=w.date;
+              Course c; c.layout(.65,.46,part); Spot at; at.direction=genesis::planet::direction(lat,20); at.distance=q.m; c.start(t,0,at); for(int k=0;k<5;++k) c.step(t,dt);
+              const Axes a=t.anchor(0).axes; const auto lon=[&] { const Vec e=a.in(c.view().eye); return std::atan2(-e.z,e.x); }; const double from=lon(); for(int k=0;k<H/2/10;++k) { c.pan(10,0,H); c.step(t,dt); } const double angle=std::fabs(course::wrap(lon()-from)); least=std::min(least,angle); most=std::max(most,angle);
+              const Vec rest=c.view().eye; for(int k=0;k<60;++k) c.step(t,dt); if(length(c.view().eye-rest)>q.m*1e-6) fail(std::string(q.id)+": goes on turning after the hand"); }
+          std::printf("whole systems: half a picture of the hand is %.1f to %.1f degrees\n",least*57.2958,most*57.2958); if(most/least>1.01) fail("whole systems turn by different angles"); }
         std::printf("a stroke of 10 pixels turns any body by at most %.2f degrees (%s), half a picture by at most %.0f\n",fast,who.c_str(),full); }
       if(most/least>1.35) fail("half a picture of the hand is from "+std::to_string(least*57.3)+" to "+std::to_string(most*57.3)+" degrees");
       for(double m:{1.5e12,3.5e12,1.1e13}) for(int from:{sun,earth,moon,iss,saturn,voyager}) for(int low=0;low<3;++low) {
