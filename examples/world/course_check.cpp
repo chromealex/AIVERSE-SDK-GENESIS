@@ -34,6 +34,8 @@ struct Hills final : SpaceWorlds {
         for(int o=0;o<11 && l>=finest;++o) { h+=a*std::sin(p.x/l*6.28+o*1.7)*std::cos(p.y/l*6.28+o*.9)*std::sin(p.z/l*6.28+1.1*o+.6); a*=.52; l*=.5; } return h;
     }
 };
+/// The ground of another age is not made yet: a floor stands high over it.
+struct Early final : Test { using Test::Test; bool made=false; double ground(int i, Vec d, double k) const override { return made ? Test::ground(i,d,k) : space.bodies[std::size_t(i)].radius*.03; } };
 int bad=0;
 void fail(const std::string& what) { if(++bad<=30) std::printf("FAIL %s\n",what.c_str()); }
 
@@ -163,6 +165,22 @@ int main() {
         jump=std::max(jump,off/h); View was=v; const auto run=[&](int frames, double wheel) { for(int k=0;k<frames;++k) { if(wheel && k%6==0) c.wheel(wheel); c.step(w,dt); const View& n=c.view(); turn=std::max(turn,2*std::asin(std::min(1.,length(b.in(n.axes.z)-b.in(was.axes.z))/2))*180/genesis::planet::kPi); if(length(n.eye-was.eye)>std::max(was.focus,n.focus)*.35) fail(what+": the eye leaps on the way out"); was=n; } };
         run(200,0); if(look<-.2 && (length(b.in(was.axes.z)-own.z)>.02 || length(b.in(was.eye)-eye)>.1+h*.15)) fail(what+": does not stay, "+std::to_string(length(b.in(was.axes.z)-own.z))+", "+std::to_string(length(b.in(was.eye)-eye))+" m");
         run(600,.3); if(turn>2.6) fail(what+": turns by "+std::to_string(turn)+" degrees in a frame"); turn=0; } }
+
+    // The ground of another age comes while the camera hangs on the floor over it or is still on the way: it goes on to its place by itself, without a leap.
+    for(const double tilt:{0.,.9,1.2}) for(const int wait:{20,60,1200}) for(int hand=0;hand<3;++hand) {
+        const std::string what="ground of another age, tilt "+std::to_string(tilt)+", after "+std::to_string(wait)+" frames"+(hand ? hand>1 ? ", wheel at a point" : ", wheel" : "");
+        Early e{s}; e.date=w.date; Course c; Spot far, to; far.direction=to.direction=genesis::planet::direction(45,-100); far.distance=3e6; to.distance=hand ? 6e5 : 500; to.tilt=tilt; to.heading=.4;
+        c.start(e,earth,far); c.step(e,dt); c.fly(e,earth,to); for(int k=0;k<(hand ? 600 : wait);++k) c.step(e,dt);
+        const auto push=[&] { if(hand>1) c.wheel(-.3,{.1,-.1,Course::kLens*1.6,Course::kLens}); else c.wheel(-.3); };
+        if(hand) for(int k=0;k<600+wait;++k) { if(k%6==0) push(); c.step(e,dt); }
+        const Axes b=e.anchor(earth).axes; View was=c.view(); e.made=true; c.pass(e,earth,b.in(was.eye),{b.in(was.axes.x),b.in(was.axes.y),b.in(was.axes.z)});
+        if(length(c.view().eye-was.eye)>3e3) fail(what+": the eye jumps "+std::to_string(length(c.view().eye-was.eye)/1e3)+" km");
+        double leap=0, turn=0; for(int k=0;k<900;++k) { const double high=std::max(was.altitude,c.view().altitude); was=c.view(); c.step(e,dt); leap=std::max(leap,length(c.view().eye-was.eye)/(high+20)); turn=std::max(turn,length(c.view().axes.z-was.axes.z)); }
+        const double off=std::acos(std::min(1.,dot(c.spot().direction,to.direction)))*s.bodies[std::size_t(earth)].radius;
+        if(!hand && (std::fabs(c.spot().distance-500)>1 || off>1 || std::fabs(c.spot().tilt-tilt)>1e-3)) fail(what+": stops at "+std::to_string(c.spot().distance)+" m, "+std::to_string(off/1e3)+" km aside");
+        if(hand && c.view().altitude>4e4) fail(what+": hangs at "+std::to_string(c.view().altitude/1e3)+" km");
+        if(leap>.35 || turn>.09) fail(what+": a leap of "+std::to_string(leap)+", a turn of "+std::to_string(turn));
+    }
 
     // Over the poles: a hand drags the overview up to one and beyond, the wheel goes in and out to a point beside it, a glide passes by. North never jumps to the other side.
     for(int i:{earth,saturn,mars}) for(int south=0;south<2;++south) {
