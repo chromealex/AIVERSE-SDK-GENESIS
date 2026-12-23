@@ -1720,7 +1720,9 @@ public:
                 if (sea && seaOf==int(i)) {      // the sea is seen no farther than its own horizon; mountains and what may hide behind them reach farther
                     const double e=length(f.eye), horizon=std::sqrt(std::max(e*e-b.radius*b.radius,0.0))*1.05+500;
                     // Over water there is always a sea: from a few metres the horizon is nearer than a deep bed, and all its tiles in the picture lie behind it.
-                    sea->dry=!under && !v.tiles.empty() && (sunken(int(i),planet::normalize(f.eye)) || brinkAt(int(i),planet::normalize(f.eye))>3) && (e<b.radius || std::none_of(v.tiles.begin(),v.tiles.end(),[&](const auto& t) { return t.node->coast && length(t.ball.centre-f.eye)-t.ball.reach<horizon-std::min(double(t.node->low),0.0); }));
+                    // Over a sunken basin the engine's sheet would cover it: there only a coast well within the horizon counts, for a tile's ball reaches far past its water.
+                    const Vec over=planet::normalize(f.eye); const bool basin=sunken(int(i),over); const double far=basin ? horizon*.6 : horizon;
+                    sea->dry=!under && !v.tiles.empty() && (basin || brinkAt(int(i),over)>3) && (e<b.radius || std::none_of(v.tiles.begin(),v.tiles.end(),[&](const auto& t) { return t.node->coast && length(t.ball.centre-f.eye)-t.ball.reach<far-std::min(double(t.node->low),0.0); }));
                 }
             }
         }
