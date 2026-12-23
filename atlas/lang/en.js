@@ -3432,5 +3432,7 @@ GENESIS_LANG({
 "Москва внутри МКАД":"Moscow inside its ring road",
 "Нейтронные звёзды":"Neutron stars",
 "магнетар":"magnetar",
-"миллисекундный пульсар":"millisecond pulsar"
+"миллисекундный пульсар":"millisecond pulsar",
+"Живой вид запускается дольше обычного":"The live view is taking longer than usual to start",
+"Связь медленная или файл не пришёл":"The connection is slow or a file did not arrive"
 });
