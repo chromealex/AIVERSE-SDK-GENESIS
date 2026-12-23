@@ -403,7 +403,7 @@ async function mount(canvas, o) {
   };
   // Rocky planets of the catalogue have no maps on the server: they are made here from their numbers when somebody goes to one, a second or two, and kept.
   let sown = null; const worlds = () => sown = sown || json(o.worlds).catch(e => { sown = null; console.warn('world: ' + e.message); return {}; }), made = {}, tried = new Set();
-  const planetOf = async id => { for (const q of await systems()) { const p = q.planets.find(p => p.id === id); if (p) return [q, p]; } return [null, null]; };
+  const planetOf = async id => { const all = (await systems()).filter(q => q.planets.some(p => p.id === id)), v = view.others[id], q = all.find(q => v && q.star.id === v.star) || all[0]; return q ? [q, q.planets.find(p => p.id === id)] : [null, null]; };       // a page may bring a system that systems.json knows under another star
   async function sow(id) {
     const [q, p] = await planetOf(id); if (!p || p.globe || p.gas || tried.has(id)) return null; tried.add(id);
     const numbers = (await worlds())[id]; if (!numbers) return null;
@@ -442,7 +442,7 @@ async function mount(canvas, o) {
   async function join(id) {
     if (names.includes(id) ? !bare(id) : await moon(id)) return; const h = (await holes()).find(q => q.id === id || q.star && q.star.id === id);
     if (h) return coming[h.id] = coming[h.id] || (async () => { await starJs(); const list = pit(h, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[h.id]; throw e; });
-    const q = (await systems()).find(q => q.star.id === id || q.planets.some(p => p.id === id || (p.moons || []).some(m => m.id === id))); if (!q) throw new Error('no world ' + id);
+    const has = q => q.star.id === id || q.planets.some(p => p.id === id || (p.moons || []).some(m => m.id === id)), list = await systems(), known = view.others[id], q = list.find(q => known && q.star.id === known.star && has(q)) || list.find(has); if (!q) throw new Error('no world ' + id);
     if (names.includes(id)) { const q = await sow(id); if (q) await (turns = turns.then(() => change(q)).catch(e => console.warn('world: ' + e.message))); return; }
     if (!coming[q.star.id]) await sow(id);
     await (coming[q.star.id] = coming[q.star.id] || (async () => {
