@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Cities: a high ramp stands on piers instead of a wall that shut the street beside it; the mask of a town takes 2.5 times less memory.
 - World viewer on AIVERSE: the bed of the deep costs less. Where no daylight is left the ground is drawn black, for its depth alone; phones take larger tiles, a shorter sight and a simpler mud ([docs/sea.md](docs/sea.md)).
 - World viewer on AIVERSE: [the Golden Gate Bridge](docs/landmarks.md) with its own towers, cables, truss, arch over Fort Point and approaches (`tools/landmarks/goldengate.py`). Bridges of known height are written down in `examples/planet/Spans.h`: their roadway no longer lies on the sea bed where the map's tiles cut it.
 - World viewer on AIVERSE: [fallen needles, twigs and moss are bodies](docs/macro-materials.md#хвоя-ветки-и-мох-как-тела) under the lens (`examples/world/Litter.h`), without new textures or models.
