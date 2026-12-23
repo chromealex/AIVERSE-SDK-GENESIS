@@ -695,6 +695,8 @@ async function mount(canvas, o) {
     /// Who is near under water: {name, latin, distance}.
     /// Share of the sides of the picture that is drawn: less than one while the video card is busy. sharp(.5) holds it for a measurement, sharp(0) lets go.
     sharp(fix = -1) { return M._world_scale(fix); },
+    /// For measurements: seconds the scene stands still after a journey, so that the browser gives back what was deleted; 0: never.
+    breath(seconds) { M._world_breath(seconds); return this; },
     near() { return M.UTF8ToString(M._world_near()).split('\n').filter(Boolean).map(l => { const [name, latin, d] = l.split('\t'); return { name, latin, distance: +d }; }); },
     /// Neutron stars: how many times slower than in truth the one in view is shown turning, null if it is none; beams and lines of the field, which no eye would see, drawn or not.
     get slower() { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'neutron' ? M._world_slower(i) : null; },

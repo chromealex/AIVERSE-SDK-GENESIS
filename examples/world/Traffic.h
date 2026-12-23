@@ -116,7 +116,8 @@ public:
         for (auto& l:lists_) l.clear();
         marks_.clear(); lamps_.clear(); tails_.clear(); picks_.clear(); count_={}; drawn_=false; next_=1e300; radius_=f.radius; width_=f.width; height2_=f.height;
         const double now=clock(), dt=std::clamp(now-last_,0.,1.); const bool pause=now-last_>20; last_=now;
-        if (f.pixels<40 || f.altitude>kLow || !load(dev)) return;      // nothing is drawn from higher, and the pictures take 43 MB
+        if (f.pixels<40 || f.altitude>kLow || f.altitude<-20) { if (farColor_.valid() && now-low_>30) rest(dev,body_); return; }
+        low_=now; if (!load(dev)) return;      // nothing is drawn from higher, and the pictures take 43 MB
         frame_=&f; lens_=Lens::of(f); pixel_=2*lens_.wide[1]/f.height; ++turn_;
         nearest_=1e300;
         // Of ten thousand planes most are behind the planet, and stay there for the next second unless the eye jumps.
@@ -175,6 +176,7 @@ public:
 
 private:
     static constexpr int kModels=24, kLevels=4, kRow=256, kSteps=16;
+    double low_=0;                                 // when the eye was last where planes are seen
     static constexpr double kLow=5e5;              // the eye higher than this: nothing at all
     static constexpr double kTrainTop=90000;        // the eye higher than this: no trains
     struct Point { float at[4], uv[2]; std::uint8_t normal[4]; };       // metres; material + openness

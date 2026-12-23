@@ -386,7 +386,7 @@ private:
     void bake(gfx::Device& dev, Land& l) {
         const int cols=l.cols(), rows=l.rows(), W=cols*kSides*q_.cell, H=rows*q_.cell; constexpr int mips=5;
         const auto sheet=[&](int w, int h, const char* label) { return target(dev,w,h,gfx::PixelFormat::RGBA8,false,label); };
-        gfx::TextureDesc d; d.width=W; d.height=H; d.renderTarget=true; d.mipLevels=mips; d.label="forest cards"; l.skin=dev.createTexture(d); l.shape=dev.createTexture(d);
+        gfx::TextureDesc d; d.width=W; d.height=H; d.renderTarget=true; d.mipLevels=mips; d.label="forest cards";
         gfx::TextureDesc z; z.width=W; z.height=H; z.format=gfx::PixelFormat::Depth; z.filter=gfx::Filter::Nearest; z.renderTarget=true; auto depth=dev.createTexture(z);
         gfx::TextureHandle a=sheet(W,H,"forest snap"), b=sheet(W,H,"forest snap");
         gfx::RenderTargetPassDesc p; p.colorCount=2; p.colors[0].texture=a; p.colors[1].texture=b; const float flat[4]={.5f,.9f,.5f,.7f}; std::copy(flat,flat+4,p.colors[1].clearColor); p.depth.texture=depth; p.requireLinkedPrograms=true;
@@ -410,12 +410,14 @@ private:
         const auto pass=[&](const Program& g, gfx::TextureHandle x, gfx::TextureHandle y, gfx::TextureHandle to, gfx::TextureHandle to2, int mip, const float* u) {
             if (!openTargets(dev,{to,to2},false,true,mip)) return;
             g.use(dev); dev.setTexture(0,x); dev.setTexture(1,y); if (&g==&hollow_) dev.setTexture(2,depth); dev.setUniforms(0,u,16); dev.draw(3); dev.endPass(); };
-        pass(hollow_,a,b,c,e,0,cells); pass(half_,c,e,l.skin,l.shape,0,one);
+        // Seven sheets of 50 to 70 MB at once are a peak that some browsers never give back: these three go before the two that stay come.
+        pass(hollow_,a,b,c,e,0,cells); for (auto* t:{&a,&b,&depth}) world::drop(dev,*t);
+        l.skin=dev.createTexture(d); l.shape=dev.createTexture(d); pass(half_,c,e,l.skin,l.shape,0,one);
         for (int k=1;k<mips;++k) {
             auto x=sheet(W>>k,H>>k,"forest snap"), y=sheet(W>>k,H>>k,"forest snap");
             pass(half_,c,e,x,y,0,two); pass(half_,x,y,l.skin,l.shape,k,one); world::drop(dev,c); world::drop(dev,e); c=x; e=y;
         }
-        for (auto* t:{&a,&b,&c,&e,&depth}) world::drop(dev,*t);
+        for (auto* t:{&c,&e}) world::drop(dev,*t);
     }
     static float4 color(const float* c, float k) { return {c[0]*k,c[1]*k,c[2]*k,1}; }
 
