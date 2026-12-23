@@ -780,7 +780,7 @@ void main() {
             // The ball of a wide tile holds the eye that is a hundred metres over it: no nearer than its highest place is below.
             const double away=std::max(planet::length(t.ball.centre-at)-t.ball.reach,planet::length(at)-v.frame.radius-t.node->high); close=away<within;
             // Before they are needed, for the driver takes its time.
-            if (&t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
+            if (over<2e5 && &t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
             const auto pipe=fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<grains) ? kGrains : 0) : 0));
             if (pipe.id!=now_) { now_=pipe.id; dev.setPipeline(pipe); bound(close); }
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);

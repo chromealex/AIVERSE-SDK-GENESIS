@@ -94,6 +94,8 @@ EM_JS(void, pageBefore, (), { Module['world'].before(); });
 /// Milliseconds since the last question in which the page had nothing to do.
 EM_JS(double, pageIdle, (), { return Module['world'].idle(); });
 /// Between these the picture itself is drawn: whatever is not ready may be left out of this frame.
+/// Drawings left out so far in this picture because their program is not built.
+EM_JS(int, pageLeft, (), { return GLctx.late | 0; });
 EM_JS(void, pagePatient, (int on), { GLctx.patient=on; });
 /// Between these a question whether a program is ready is answered in truth, on phones by building it at once.
 EM_JS(void, pageDemand, (int on), { GLctx.demand=on; });
@@ -392,33 +394,29 @@ public:
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
     bool lately=true;          // nobody has seen a picture yet
-    /// Long shaders of the layers that have yet to draw for the first time (Layer::heavy): the next one that is built becomes `next_`, one at a time: the next waits until the card has done
-    /// the frame of the last one, or their stops would add up to one of many seconds.
-    bool idle() const { return seconds-last_>.4 && (!played_at_ || dev->gpuCompletedFence()>=played_at_); }
+    /// Long shaders of the layers that have yet to draw for the first time (Layer::heavy).
+    struct Part { Layer* layer; std::size_t k; std::uint32_t id; }; std::vector<Part> parts_; std::set<std::uint32_t> played_, undressed_; gfx::BufferHandle nothing_[2]; double last_=-10; bool unready_=false; std::uint64_t played_at_=0;
     bool untried(int body) {
-        next_={}; std::vector<gfx::PipelineHandle> list; using S=gfx::Device::PipelineColorWarmStatus;
+        parts_.clear(); std::vector<gfx::PipelineHandle> list;
         for (const auto& l:layers) {
             if ((l->host()>=0 && l->host()!=body) || !shows(*l,body) || (l.get()==grass && !extra[std::size_t(body)].wood)) continue;
-            list.clear(); l->heavy(list);
-            for (std::size_t k=0;k<list.size();++k) {
-                if (!list[k].valid() || played_.count(list[k].id) || undressed_.count(list[k].id)) continue;
-                pageDemand(1); dev->setDeferredShaderBuild(true); const auto s=dev->warmPipelineColorStatus(list[k],gfx::PixelFormat::RGBA16F); dev->setDeferredShaderBuild(false); pageDemand(0);
-                if (s==S::Failed) { played_.insert(list[k].id); continue; }
-                if (s==S::Ready && idle()) next_={l.get(),k,list[k].id};
-                return true;
-            }
+            list.clear(); l->heavy(list); for (std::size_t k=0;k<list.size();++k) if (list[k].valid() && !played_.count(list[k].id) && !undressed_.count(list[k].id)) parts_.push_back({l.get(),k,list[k].id});
         }
-        return false;
+        return !parts_.empty();
     }
-    /// In the opaque pass: one corner of nothing with the shader of `next_`.
+    /// In the opaque pass: one corner of nothing with each of them. The page leaves out what is not built yet and builds it, all side by side; the first that has really
+    /// drawn is the only one of its picture, and the next waits until the card has done it, or their stops would add up to one of many seconds.
     void rehearsal(gfx::Device& d, const Frame& f) {
-        if (!next_.layer) return; static const std::array<std::uint8_t,8192> none{};
+        if (parts_.empty() || seconds-last_<.4 || (played_at_ && d.gpuCompletedFence()<played_at_)) return; static const std::array<std::uint8_t,8192> none{};
         if (!nothing_[0].valid()) { gfx::BufferDesc b; b.size=256; b.data=none.data(); b.label="rehearsal"; b.type=gfx::BufferType::Vertex; nothing_[0]=d.createBuffer(b); b.type=gfx::BufferType::Index; nothing_[1]=d.createBuffer(b); }
-        for (int i=0;i<5;++i) d.setUniforms(i,none.data(),none.size());
-        if (next_.layer->dress(d,f,next_.k)) { d.setVertexBuffer(nothing_[0]); d.setIndexBuffer(nothing_[1]); d.drawIndexed(3); played_.insert(next_.id); last_=seconds; played_at_=d.gpuSubmissionFence(); } else undressed_.insert(next_.id);
-        next_={}; bindSun(renderer);
+        for (const auto& p:parts_) {
+            for (int i=0;i<5;++i) d.setUniforms(i,none.data(),none.size());
+            if (!p.layer->dress(d,f,p.k)) { undressed_.insert(p.id); continue; }
+            const int left=pageLeft(); d.setVertexBuffer(nothing_[0]); d.setIndexBuffer(nothing_[1]); d.drawIndexed(3);
+            if (pageLeft()==left) { played_.insert(p.id); last_=seconds; played_at_=d.gpuSubmissionFence(); break; }
+        }
+        parts_.clear(); bindSun(renderer);
     }
-    struct Next { Layer* layer=nullptr; std::size_t k=0; std::uint32_t id=0; } next_; std::set<std::uint32_t> played_, undressed_; gfx::BufferHandle nothing_[2]; double last_=-10; bool unready_=false; std::uint64_t played_at_=0;
     int blunt_=0; double moved_=-100, stood_=0, tuning_=0; int tuned_=-1;      // pageBlunt(); when the eye last moved
     void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
@@ -1438,7 +1436,7 @@ public:
         // On a computer the same for the first drawing, which holds the picture however the shader was built: while the planet is looked at from afar and nothing moves.
         const bool afar=blunt_<0 && !lean && frames>60 && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && seconds-moved_>1.5 && (near==tuned_ ? tuning_<40 : (tuned_=near,tuning_=0,undressed_.clear(),true));
         const bool unready=afar && ground.untried(extra[std::size_t(near)].airy); if (unready_ && !unready) { last_=seconds; played_at_=submitted; } unready_=unready;
-        const bool rehearse=afar && (unready || untried(near)); if (rehearse) tuning_+=dt; ground.rest(still>.5,rehearse);
+        parts_.clear(); const bool part=afar && untried(near), rehearse=unready || part; if (rehearse) tuning_+=dt; ground.rest(still>.5,rehearse);
         pageDemand(1); const bool more=frames>20 && rested && (altitude<2e5 || early || rehearse) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse) dirty=true;
         if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (const int next=hostOf(course.wanted()); extra[std::size_t(next)].globe) ground.expect(next);
@@ -1699,7 +1697,7 @@ public:
                 else if (!ground.has(i->body) || v.frame.pixels<=30) heaven.ball(d,renderer,v.frame,visible(space.bodies[k],v.frame,pixel),v.air,extra[k].skin);
             }
             for (const auto& i:items) for (const auto& l:layers) if (shows(*l,i.body)) l->opaque(d,views[std::size_t(i.body)].frame);
-            if (next_.layer) rehearsal(d,views[std::size_t(near)].frame);
+            if (!parts_.empty()) rehearsal(d,views[std::size_t(near)].frame);
             if (ours>=0) { const double far=std::max(length(to[std::size_t(ours)]),1.); const float3 star=toScene(normalize(to[std::size_t(ours)]*-1)); const float power=float(clampd(reference*reference/(far*far),.02,30))*.85f; belt.stones(d,jittered.camera,w,h,star,{power,power*.985f,power*.96f}); }
             // At the star itself nothing else has an air to look through: its place and size come from here.
             if (near==sun) {
