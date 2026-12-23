@@ -3,8 +3,9 @@
 // examples/solar/<body>/shape.bin, the rest down to centimetres is craters and roughness on the lattices of Noise.h.
 // No renderer, no JSON, no files.
 //
-// The surface contract counts heights along a line from the body's middle, so where such a line meets the ground more than
-// once (the neck of 67P) the outermost ground is kept. The mesh itself has flat triangles of metres to kilometres; between
+// The surface contract counts heights along a line from the body's middle. Where such a line meets the ground more than once (the neck
+// of 67P) one height cannot tell it: those bodies carry in shape.bin a place on the unit ball for every point (tools/solar/fold.py), and
+// their ground is a skin laid out on that ball, see Surface::folded(). Of the others the outermost ground is kept. The mesh itself has flat triangles of metres to kilometres; between
 // its points the ground here is the blend of their tangent planes, smooth everywhere and without seams.
 #include "Craters.h"
 #include <algorithm>
@@ -28,12 +29,14 @@ struct RockSkin { int width=0, height=0; std::vector<std::uint8_t> rgb; Tones to
 
 class Rock final : public Surface, private Craters {
 public:
-    /// shape.bin: counts of points and triangles, points in 16 bits from -1 to 1, a byte of open sky each, triangles.
+    /// shape.bin: counts of points and triangles, points in 16 bits from -1 to 1, a byte of open sky each, triangles; of a folded body
+    /// the places of the points on the ball, as the points themselves.
     Rock(const RockLook& look,std::span<const std::uint8_t> shape,RockSkin skin) : look(look), skin(std::move(skin)) {
         R=look.radiusM; airless=true; terraced=1e9;
-        if (load(shape)) sort();
+        load(shape);
     }
-    bool whole() const { return !knots.empty(); }
+    bool whole() const { return !knots.empty() || !patches.empty(); }
+    bool folded() const override { return !patches.empty(); }
     double radius() const override { return R; }
     double sea() const override { return -std::numeric_limits<double>::infinity(); }
 
@@ -57,8 +60,36 @@ public:
         if (upright) *upright=normalize(n);
         return r/sum;
     }
+    /// The point of a folded body's shape at a place of the ball, metres from the middle, and the upright there.
+    Vec skinAt(Vec q,Vec& upright) const {
+        double a=0, b=0;
+        const int face=faceOf(q,a,b);
+        const auto cell=[&](double x) { return std::clamp(int((x+1)*.5*side),0,side-1); };
+        const auto at=std::size_t((face*side+cell(b))*side+cell(a));
+        double sum=0;
+        Vec p, n;
+        for (auto i=first[at];i<first[at+1];++i) {
+            const Patch& k=patches[list[i]];
+            const Vec o=q-k.d;
+            const double e=1-dot(o,o)*k.near;
+            if (e<=0) continue;
+            const double w=e*e*e;
+            sum+=w; p=p+(k.p+Vec{k.j[0]*o.x+k.j[1]*o.y+k.j[2]*o.z,k.j[3]*o.x+k.j[4]*o.y+k.j[5]*o.z,k.j[6]*o.x+k.j[7]*o.y+k.j[8]*o.z})*w;
+            n=n+Vec{k.n[0],k.n[1],k.n[2]}*w;
+        }
+        if (sum<=0) { upright=q; return q*R; }
+        upright=normalize(n);
+        return p*(1/sum);
+    }
+    void spots(const std::array<Vec,8>& places,double step,std::array<Vec,8>& points,std::array<Vec,8>& ups) const override {
+        Relief<Exact> o;
+        climb(o,places,Origins{},Vec{},step);
+        for (int l=0;l<kLanes;++l) { const auto i=std::size_t(l); points[i]=o.foot[i]+o.normal[i]*double(o.up[l]); ups[i]=o.normal[i]; }
+    }
+    void lay(const Tile& tile,int n,Vec* points,Vec* ups,Cover* cover) const override { bake(tile,n,nullptr,points,ups,cover); }
     double height(Vec direction,double step) const override {
         const Vec d=normalize(direction);
+        if (folded()) return outermost(d,step)-R;
         std::array<Vec,kLanes> all;
         all.fill(d);
         Relief<Exact> o;
@@ -67,14 +98,26 @@ public:
     }
     void heights(const std::array<Vec,8>& d,double step,std::array<double,8>& h) const override {
         static_assert(kLanes==8);
+        if (folded()) { for (std::size_t l=0;l<8;++l) h[l]=height(d[l],step); return; }
         Relief<Exact> o;
         climb(o,d,Origins{},Vec{},step);
         for (int l=0;l<kLanes;++l) h[std::size_t(l)]=o.base[std::size_t(l)]+double(o.up[l])-R;
     }
     void fill(const Tile& tile,int n,double* height,Cover* cover) const override {
+        if (!folded()) { bake(tile,n,height,nullptr,nullptr,cover); return; }
+        const auto many=std::size_t((n+3)*(n+3));
+        std::vector<Vec> points(many), ups(many);
+        bake(tile,n,nullptr,points.data(),ups.data(),cover);
+        for (std::size_t k=0;k<many;++k) height[k]=length(points[k])-R;
+    }
+
+private:
+    /// Heights, or the points and uprights of a folded body.
+    void bake(const Tile& tile,int n,double* height,Vec* points,Vec* ups,Cover* cover) const {
         const double step=tile.side(R)/n;
         const int row=n+3;
-        const Vec middle=tile.at(.5,.5)*shape(tile.at(.5,.5));
+        Vec middle, up;
+        if (folded()) middle=skinAt(tile.at(.5,.5),up); else middle=tile.at(.5,.5)*shape(tile.at(.5,.5));
         const Origins from=origins(middle);
         std::vector<Shade> shades(cover ? std::size_t(row*row) : 0);
         std::array<Vec,kLanes> d;
@@ -86,8 +129,9 @@ public:
             climb(s,d,o,m,step);
             for (int l=0;l<count;++l) {
                 const auto k=std::size_t(to[std::size_t(l)]);
-                height[k]=s.base[std::size_t(l)]+double(s.up[l])-R;
-                if (cover) shades[k]={d[std::size_t(l)],s.normal[std::size_t(l)],float(s.tone[l]),float(s.rough[l])};
+                const auto i=std::size_t(l);
+                if (points) { points[k]=s.foot[i]+s.normal[i]*double(s.up[l]); ups[k]=s.normal[i]; } else height[k]=s.base[i]+double(s.up[l])-R;
+                if (cover) shades[k]={points ? normalize(points[k]) : d[i],s.normal[std::size_t(l)],float(s.tone[l]),float(s.rough[l])};
             }
         };
         // Neighbours meet: the rim of a tile is worked out from the body's middle, the inside in floats from the tile's.
@@ -108,22 +152,24 @@ public:
         take(Exact{},Origins{},Vec{},rim);
         d=inside; to=insideTo;
         take(Real{},from,middle,in);
-        if (cover) paint(n,height,shades,cover);
+        if (cover) paint(n,height,points,shades,cover);
     }
-
-private:
     struct Knot { Vec d, n; double r=0, plane=0, near=0, bend=0; };      // near: one over the square of its reach
+    struct Patch { Vec d, p; double near=0; float n[3]{}, j[9]{}; };      // place on the ball, point; how the point moves with the place
     struct Origin { std::array<std::uint32_t,3> c{}; std::array<double,3> f{}; };
     using Origins=std::array<Origin,sizes>;
     struct Shade { Vec d, n; float tone=0, rough=0; };
-    template<class F> struct Relief { std::array<double,kLanes> base; std::array<Vec,kLanes> normal; F up, tone, rough; };
+    template<class F> struct Relief { std::array<double,kLanes> base; std::array<Vec,kLanes> foot, normal; F up, tone, rough; };
 
     RockLook look;
     RockSkin skin;
     double R=1000;
     int side=1;
     std::vector<Knot> knots;
+    std::vector<Patch> patches;                      // instead of the knots, of a folded body
     std::vector<std::uint32_t> first, list;          // which points reach a cell of the cube
+    static constexpr int kNet=64;
+    mutable std::vector<Vec> net;                    // of a folded body: its skin at points of a coarse lattice, made when first asked for
 
     bool load(std::span<const std::uint8_t> b) {
         const auto u16=[&](std::size_t at) { return unsigned(b[at])|unsigned(b[at+1])<<8; };
@@ -144,6 +190,13 @@ private:
         }
         if (!(volume>0)) return false;
         const double scale=R/std::cbrt(volume*3/(4*kPi));
+        if (const auto more=at+t*6;b.size()>=more+n*6) {
+            std::vector<Vec> places(n);
+            for (std::size_t i=0;i<n;++i) places[i]=normalize(Vec{u16(more+i*6)/32767.5-1,u16(more+2+i*6)/32767.5-1,u16(more+4+i*6)/32767.5-1});
+            for (auto& q : p) q=q*scale;
+            fold(p,up,places,faces);
+            return true;
+        }
         std::vector<double> wide(n), edge(n);        // the longest edge at a point as an angle, and in metres
         for (const auto& f : faces) for (std::size_t k=0;k<3;++k) {
             const auto i=f[k], j=f[(k+1)%3];
@@ -160,7 +213,7 @@ private:
             if (dot(k.d,k.n)>.02) all.push_back(k);
         }
         knots=std::move(all);
-        sort();
+        sort(knots);
         // Ground under other ground: a point far below one that stands in the same direction.
         std::vector<Knot> outer;
         for (const Knot& k : knots) {
@@ -177,13 +230,95 @@ private:
             if (!under) outer.push_back(k);
         }
         knots=std::move(outer);
+        sort(knots);
         return true;
     }
-    void sort() {
+    void fold(const std::vector<Vec>& p,const std::vector<Vec>& up,const std::vector<Vec>& places,const std::vector<std::array<std::size_t,3>>& faces) {
+        // How the point moves with its place, the best fit over its neighbours in a frame of the ball's own.
+        struct Fit { double wide=0, aa=0, ab=0, bb=0; Vec a, b; };
+        std::vector<Fit> fits(p.size());
+        const auto frame=[](Vec d,Vec& a,Vec& b) { a=normalize(cross(std::fabs(d.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},d)); b=cross(d,a); };
+        for (const auto& f : faces) for (std::size_t k=0;k<3;++k) for (const auto& [i,j] : {std::pair{f[k],f[(k+1)%3]},std::pair{f[(k+1)%3],f[k]}}) {
+            Vec a, b;
+            frame(places[i],a,b);
+            const Vec o=places[j]-places[i], m=p[j]-p[i];
+            const double x=dot(o,a), y=dot(o,b);
+            Fit& t=fits[i];
+            t.wide=std::max(t.wide,length(o)); t.aa+=x*x; t.ab+=x*y; t.bb+=y*y; t.a=t.a+m*x; t.b=t.b+m*y;
+        }
+        patches.reserve(p.size());
+        for (std::size_t i=0;i<p.size();++i) {
+            const Fit& t=fits[i];
+            const double det=t.aa*t.bb-t.ab*t.ab;
+            if (!(det>0)) continue;
+            Vec a, b;
+            frame(places[i],a,b);
+            const Vec A=(t.a*t.bb-t.b*t.ab)*(1/det), B=(t.b*t.aa-t.a*t.ab)*(1/det), n=normalize(up[i]);
+            Patch k;
+            k.d=places[i]; k.p=p[i]; k.near=1/(t.wide*t.wide*1.75*1.75);
+            k.n[0]=float(n.x); k.n[1]=float(n.y); k.n[2]=float(n.z);
+            const double u[3]{A.x,A.y,A.z}, v[3]{B.x,B.y,B.z}, x[3]{a.x,a.y,a.z}, y[3]{b.x,b.y,b.z};
+            for (std::size_t r=0;r<3;++r) for (std::size_t c=0;c<3;++c) k.j[r*3+c]=float(u[r]*x[c]+v[r]*y[c]);
+            patches.push_back(k);
+        }
+        sort(patches);
+    }
+    /// How far from the middle the outermost ground of a folded body lies in a direction: the farthest triangle of a coarse
+    /// lattice the line goes through, and from there the place is moved until its ground is on the line.
+    double outermost(Vec dir,double step) const {
+        constexpr int n=kNet, side_=n+1;
+        if (net.empty()) {
+            net.reserve(std::size_t(6*side_*side_));
+            Vec up;
+            for (int f=0;f<6;++f) for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) net.push_back(skinAt(Tile{f,0,0,0}.at(double(i)/n,double(j)/n),up));
+        }
+        double best=0;
+        Vec place=dir;
+        const auto meet=[&](Vec a,Vec b,Vec c,auto&& at) {
+            const double u=dot(dir,cross(b,c)), v=dot(dir,cross(c,a)), w=dot(dir,cross(a,b)), sum=u+v+w;
+            if (!((u>=0 && v>=0 && w>=0) || (u<=0 && v<=0 && w<=0)) || std::fabs(sum)<1e-300) return;
+            const double r=dot(a*u+b*v+c*w,dir)/sum;
+            if (r>best) { best=r; place=at(u/sum,v/sum,w/sum); }
+        };
+        for (int f=0;f<6;++f) for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
+            const auto k=std::size_t((f*side_+j)*side_+i);
+            const Vec &a=net[k], &b=net[k+1], &c=net[k+side_], &d=net[k+side_+1];
+            const double far=dot(a,dir), wide=length(d-a)+length(c-b);
+            if (far+wide<best || dot(a,a)-far*far>wide*wide) continue;
+            const auto at=[&](double x,double y) { return Tile{f,0,0,0}.at((i+x)/n,(j+y)/n); };
+            meet(a,b,d,[&](double,double v,double w) { return at(v+w,w); });
+            meet(a,d,c,[&](double,double v,double w) { return at(v,v+w); });
+        }
+        if (best<=0) return R;
+        const double rough=best;
+        // The relief stands on the upright, which leans from the line.
+        std::array<Vec,8> at, points, ups;
+        for (int turn=0;turn<8;++turn) {
+            at.fill(place); spots(at,step,points,ups); best=dot(points[0],dir);
+            if (length(points[0]-dir*best)<R*1e-7) return std::fabs(best-rough)<R*.05 ? best : rough;      // slipped off a lip to the ground under it
+            aim(place,dir*best-points[0],dir);
+        }
+        return length(points[0]-dir*best)<R*1e-3 ? best : rough;       // it grazes an edge
+    }
+    /// Moves a place so that its point goes by `way`, seen along `dir`.
+    void aim(Vec& q,Vec way,Vec dir) const {
+        Vec n;
+        const double e=1e-4;
+        const Vec a=normalize(cross(std::fabs(q.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},q)), b=cross(q,a), p=skinAt(q,n);
+        const auto flat=[&](Vec v) { return v-dir*dot(v,dir); };
+        const Vec A=flat((skinAt(normalize(q+a*e),n)-p)*(1/e)), B=flat((skinAt(normalize(q+b*e),n)-p)*(1/e)), w=flat(way);
+        const double aa=dot(A,A), ab=dot(A,B), bb=dot(B,B), det=aa*bb-ab*ab+aa*bb*1e-6;
+        if (!(det>0)) return;
+        double x=(dot(w,A)*bb-dot(w,B)*ab)/det, y=(dot(w,B)*aa-dot(w,A)*ab)/det;
+        const double l=std::hypot(x,y), most=.03;
+        if (l>most) { x*=most/l; y*=most/l; }
+        q=normalize(q+a*x+b*y);
+    }
+    template<class K> void sort(const std::vector<K>& knots) {
         side=std::clamp(int(std::sqrt(double(knots.size())/6)),4,96);
         const auto each=[&](auto&& use) {
             for (std::size_t i=0;i<knots.size();++i) {
-                const Knot& k=knots[i];
+                const K& k=knots[i];
                 const double reach=1/std::sqrt(k.near);
                 for (int f=0;f<6;++f) {
                     const double z=dot(k.d,kFaces[f].out);
@@ -219,11 +354,11 @@ private:
         F lean;
         for (int l=0;l<kLanes;++l) {
             const auto i=std::size_t(l);
-            o.base[i]=shape(d[i],&o.normal[i]);
-            const Vec q=d[i]*o.base[i]-middle, n=o.normal[i];
+            if (folded()) o.foot[i]=skinAt(d[i],o.normal[i]); else { o.base[i]=shape(d[i],&o.normal[i]); o.foot[i]=d[i]*o.base[i]; }
+            const Vec q=o.foot[i]-middle, n=o.normal[i];
             P.x[l]=T(q.x); P.y[l]=T(q.y); P.z[l]=T(q.z);
             N.x[l]=T(n.x); N.y[l]=T(n.y); N.z[l]=T(n.z);
-            lean[l]=T(1/std::max(dot(n,d[i]),.4));
+            lean[l]=folded() ? T(1) : T(1/std::max(dot(n,d[i]),.4));
         }
         const auto place=[&](int k) {
             const Three<F> q=turned(k,P);
@@ -266,10 +401,10 @@ private:
         }
         o.up=up*lean; o.tone=tone; o.rough=rough;
     }
-    void paint(int n,const double* height,const std::vector<Shade>& shades,Cover* cover) const {
+    void paint(int n,const double* height,const Vec* points,const std::vector<Shade>& shades,Cover* cover) const {
         const int row=n+3;
         const auto at=[&](int i,int j) { return std::size_t(std::clamp(j,-1,n+1)+1)*std::size_t(row)+std::size_t(std::clamp(i,-1,n+1)+1); };
-        const auto point=[&](int i,int j) { const auto k=at(i,j); return shades[k].d*(R+height[k]); };
+        const auto point=[&](int i,int j) { const auto k=at(i,j); return points ? points[k] : shades[k].d*(R+height[k]); };
         for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) {
             const Shade& s=shades[at(i,j)];
             const Vec up=normalize(cross(point(i+1,j)-point(i-1,j),point(i,j+1)-point(i,j-1)));
