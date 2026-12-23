@@ -81,7 +81,8 @@ if(top){const E=()=>window.GENESIS_EXPLORE,sky=top.querySelector('#sky');
     else{const v=E()&&E().view,a=v&&v.anchor;if(day){x=day.left+day.width/2;y=day.bottom+10;}else if(a&&isFinite(a.x))x=t.left+a.x*t.width;for(const g of [rect('.galaxy'),rect('.arcs'),rect('.g-in')])if(g&&g.top<y+own.height&&g.bottom>y&&g.left<x+own.width/2+8&&g.right>x-own.width/2-8)y=g.bottom+8;}
     x=clamp(x,t.left+own.width/2+8,t.right-own.width/2-8);line.box.style.left=Math.round(x-t.left)+'px';line.box.style.top=Math.round(y-t.top)+'px';};
   const line=api.site=mount(top,{view:()=>E()&&E().view,idle:()=>!E()||!sky.classList.contains('on')||!!(E().flight&&E().flight.flying)});
-  new MutationObserver(()=>{if(line.box.classList.contains('on'))put();}).observe(line.box,{attributes:true,attributeFilter:['class']});setInterval(()=>{if(line.box.classList.contains('on')&&!document.hidden)put();},500);addEventListener('resize',put);
+  // Its class is written ten times a second while something loads: it is put to its place when it appears, not at every writing, each of which is a new layout of the page.
+  let there=false;new MutationObserver(()=>{const on=line.box.classList.contains('on');if(on&&!there)put();there=on;}).observe(line.box,{attributes:true,attributeFilter:['class']});setInterval(()=>{if(line.box.classList.contains('on')&&!document.hidden)put();},500);addEventListener('resize',put);
   addEventListener('load',()=>{const day=top.querySelector('.daytime');if(day&&window.ResizeObserver)new ResizeObserver(()=>{if(line.box.classList.contains('on'))put();}).observe(day);});   // the clock unfolds under the mouse
   if(T.onchange)T.onchange(()=>line.words());}
 })();

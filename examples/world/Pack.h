@@ -28,6 +28,8 @@ public:
     const std::string& error() const { return error_; }
     double coarse=1;        // how many times wider the steps of the mesh may be: two takes a quarter of the points
     bool lean=false;        // a phone, before init(): from orbit a short shader, and wider steps where leads are not seen any more. The whole of it took 27 of 77 ms at 20 000 km
+    /// A phone rests at the planet: the program for the ice below may be built now, in the pictures of the next second, and not on the way down.
+    void ready() { readies_=60; }
     int parts() const { return int(draw_.size()); }
 
     bool init(gfx::Device& dev) override {
@@ -76,7 +78,11 @@ public:
 
     void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override { if (f.body==body_ && sunk() && !(h_.dark && h_.dark())) all(dev,f,bare_,clip,1); }
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && sunk() && !(h_.dark && h_.dark())) all(dev,f,lit_,view(dev,f),1); }
-    void blend(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && !sunk()) all(dev,f,orbit() ? far_ : over_,view(dev,f),0); }
+    void blend(gfx::Device& dev, const Frame& f) override {
+        if (f.body!=body_ || sunk()) return;
+        all(dev,f,orbit() ? far_ : over_,view(dev,f),0);
+        if (orbit() && readies_>0 && !draw_.empty()) { --readies_; dev.setPipeline(over_); dev.drawIndexed(0,0,0,1); }      // nothing is drawn, the card gets its program
+    }
     int host() const override { return body_; }
     double ready() const override { return wanted_ ? double(have_)/wanted_ : 1; }
     void shutdown(gfx::Device& dev) override {
@@ -150,7 +156,7 @@ private:
 
     Hooks h_; int body_=-1; double now_=0, high_=1, radius_=6371000, pixel_=.001; int wanted_=0, have_=0;
     std::unordered_map<std::uint64_t,Bed> beds_; std::vector<Shown> draw_; std::vector<Want> wish_;
-    gfx::PipelineHandle over_, lit_, bare_, far_; gfx::BufferHandle index_; std::uint32_t count_=0; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
+    int readies_=0; gfx::PipelineHandle over_, lit_, bare_, far_; gfx::BufferHandle index_; std::uint32_t count_=0; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
 
     static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 fClip; vec4 fX,fY,fZ,fAt,fNear,fMore; };\n#define F_STEP fX.w\n#define F_PIXEL fY.w\n#define F_UNIT fZ.w\n";
     static constexpr const char* kVertexBare=R"(
