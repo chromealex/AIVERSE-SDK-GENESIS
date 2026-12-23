@@ -6,7 +6,7 @@
 if(!window.T)return;
 const NAMES=3,FAR=900;                      // names on the screen at once; metres to the farthest named herd
 let at=null,turn=0,run=0,w=0,h=0;
-const stage=()=>at&&(at.view.stage||at.view),herds=()=>{const v=stage();return v&&v.fauna&&v.fauna.has()?v.fauna:null;};
+const stage=()=>at&&(at.view.stage||at.view),herds=()=>{const v=stage(),w=at&&at.world;return v&&v.fauna&&!(w&&/^(craft|star|belt|ring|hole|companion)$/.test(w.kind||''))&&v.fauna.has()?v.fauna:null;};      // the view of a station belongs to the planet under it: its herds are not the station's
 const layer=document.createElement('div');layer.className='herds';layer.setAttribute('aria-hidden','true');
 const tags=Array.from({length:NAMES},()=>{const e=document.createElement('p');e.append(document.createElement('b'),document.createElement('i'));e.hidden=true;layer.append(e);return e;});
 if(window.ResizeObserver)new ResizeObserver(()=>{w=layer.clientWidth;h=layer.clientHeight;}).observe(layer);else addEventListener('resize',()=>{w=h=0;});
