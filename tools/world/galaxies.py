@@ -245,6 +245,8 @@ def make(raw):
         f = {"names": [], "t": None if t >= 11 or t < -9 else facts.TYPES.get(max(t, -5)), "v": int(a["v"][i]), "k": float(a["k"][i]) / 1000, "q": float(ratio[i]), "how": "c" if group[i] >= 0 else "v"}
         r = ngc[mine[n]] if n in mine else None
         if r: facts.add(f, r)
+        h = r["Hubble"] if r else ""
+        if (t >= 11 or t < -9) and h and "?" not in h: t = -4 if h[:1] == "E" else -1 if h[:2] == "S0" else 9 if h[:1] == "I" or h.endswith("m") else {"a": 1, "b": 3, "c": 5, "d": 6}.get(h[-1:], t); bar = h[:2] in ("SA", "SB") and "B" in h
         if t >= 11 or t < -9:       # no type: by chance, as often as among those that have one
             t = -4 if chance("type", key) < (.45 if light[i] < -25 else .25) else 1 + int(chance("spiral", key) * 6); bar = chance("bar", key) < .4
         kind = B if t <= 0 else R if t >= 9 else D; turn = float(r["PosAng"]) if r and r["PosAng"] else chance("angle", key) * 180
@@ -271,7 +273,7 @@ def make(raw):
         if q[3] >= 0 and many[q[3]] > 3: q[2].update(g=many[q[3]], l=lead[q[3]])
         elif q[2]["how"] == "c": q[2]["how"] = "v"
         known.append(q[2])
-    OUT.mkdir(parents=True, exist_ok=True); facts.write(OUT / "facts", known)
+    OUT.mkdir(parents=True, exist_ok=True); people = facts.more(raw, known); facts.write(OUT / "facts", known, people)
     (OUT / "galaxies.bin").write_bytes(b"GXY1" + struct.pack("<3I", len(rows), len(NAMED), len(w)) + b"".join(rows) + b"".join(q[0].encode().ljust(16, b"\0") for q in NAMED) + w.tobytes())
     flat(raw).save(OUT / "galaxies.webp", quality=84, method=6)
     listed(count + len(near) + more)

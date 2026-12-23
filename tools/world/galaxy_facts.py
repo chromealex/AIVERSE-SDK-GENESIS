@@ -8,13 +8,14 @@ t the type as astronomers write it; v heliocentric speed, km/s; b, w, k magnitud
 a long axis on the sky, arcmin; r radius, kpc; i tilt, degrees, 90 edge-on; q axis ratio; s mass of the stars, log10 of Suns; h of the hydrogen;
 y speed of its rotation, km/s; f stars born a year, masses of the Sun; near the neighbour that pulls it most; g galaxies in its group, l row of the brightest of
 them; c constellation (IAU, three letters); m Messier number; kd what galaxies.bin draws, 0 disc, 1 ball, 2 ragged; pa place angle of the long axis, where it
-is known.
+is known; bh the black hole in the middle, log10 of Suns, minus for "not above"; gc globular clusters; sn supernovae, "1994D Ia 1994-03-07" with ";" between
+them; by who found it, a number of facts/people.json; on the year of that.
 Nothing is made up: what no catalogue has is missing. Counted from measured numbers: d with how 'v', r, s, f, i where only the axis ratio is known, g and l.
 """
 import csv, json, math, re
 
 PART = 512
-KEYS = ["n", "ra", "dec", "d", "how", "t", "v", "b", "w", "k", "a", "r", "i", "q", "s", "h", "y", "f", "near", "g", "l", "c", "m", "kd", "pa"]
+KEYS = ["n", "ra", "dec", "d", "how", "t", "v", "b", "w", "k", "a", "r", "i", "q", "s", "h", "y", "f", "near", "g", "l", "c", "m", "kd", "pa", "bh", "gc", "sn", "by", "on"]
 TYPES = {-5: "E", -4: "E", -3: "E-S0", -2: "S0", -1: "S0", 0: "S0-a", 1: "Sa", 2: "Sab", 3: "Sb", 4: "Sbc", 5: "Sc", 6: "Scd", 7: "Sd", 8: "Sdm", 9: "Sm", 10: "I"}
 SMALL = {"Ir": "I", "Sph": "dSph", "BCD": "BCD", "Tr": "dTr", "Im": "I", "dE": "dE", "dEem": "dE", "dS0em": "dS0", "Sm": "Sm", "S0em": "S0"}
 # Names of the near catalogue that people write otherwise.
@@ -82,6 +83,8 @@ def add(row, r):
         x = number(r[col])
         if row.get(key) is None and x is not None and x > low:
             row[key] = x
+    if row.get("w") and row.get("b") and not -.3 < row["b"] - row["w"] < 2:          # some V of OpenNGC belong to another band
+        row["w"] = None
     if r["Hubble"] and "?" not in r["Hubble"]:
         row["t"] = r["Hubble"]
     if row.get("q") is None and number(r["MajAx"]) and number(r["MinAx"]):
@@ -89,13 +92,88 @@ def add(row, r):
     row["c"] = r["Const"].replace("Se1", "Ser").replace("Se2", "Ser"); row["m"] = int(r["M"]) if r["M"] else None
 
 
-DIGITS = dict(ra=5, dec=5, d=4, b=2, w=2, k=2, a=2, r=2, q=2, s=2, h=2, f=4)
+def degrees(h, d):
+    """17 39 31, -85 18 37 -> degrees."""
+    a, b, c = (float(x) for x in (h.split() + ["0", "0"])[:3]); e, f, g = (d.split() + ["0", "0"])[:3]
+    return 15 * (a + b / 60 + c / 3600), (-1 if e[0] == "-" else 1) * (abs(float(e)) + float(f) / 60 + float(g) / 3600)
+
+
+def more(raw, rows):
+    """What other catalogues know of the rows: names, gas, stars being born, black holes, supernovae, who found them. Raw tables: HEASARC and Wikidata."""
+    import numpy as np
+    from scipy.spatial import cKDTree
+    def way(ra, dec):
+        a, d = np.radians(np.asarray(ra, float)), np.radians(np.asarray(dec, float))
+        return np.stack([np.cos(d) * np.cos(a), np.cos(d) * np.sin(a), np.sin(d)], -1)
+    def table(name):
+        lines = [x.split("|") for x in (raw / name).read_text(encoding="utf-8").strip().split("\n")]
+        return [x + [""] * (len(lines[0]) - len(x)) for x in lines]
+    tree = cKDTree(way([r["ra"] for r in rows], [r["dec"] for r in rows])); find = {plain(n): i for i, r in reversed(list(enumerate(rows))) for n in r["names"]}
+    def fit(ra, dec, reach):
+        d, i = tree.query(way(ra, dec), distance_upper_bound=reach / 3438)
+        return [int(b) if a < 9 else -1 for a, b in zip(d, i)]
+    # The names in 2MRS and RC3.
+    t = table("heasarc/2mrs_names.txt")
+    at = fit([15 * (int(q[0][:2]) + int(q[0][2:4]) / 60 + int(q[0][4:8]) / 360000) for q in t], [(-1 if q[0][8] == "-" else 1) * (int(q[0][9:11]) + int(q[0][11:13]) / 60 + int(q[0][13:16]) / 36000) for q in t], .3)
+    for q, i in zip(t, at):
+        n = re.sub(r"^MESSIER 0*", "M ", re.sub(r"^MRK 0*", "Mrk ", re.sub(r"^ARP 0*", "Arp ", re.sub(r"^ESO (\d+)-\s*[A-Z?]*\s*", r"ESO \1-", re.sub(r"\s+", " ", q[1])))))
+        n = written(re.sub(r"^(NGC|IC|UGC|UGCA) 0*(\d+) ?([A-Z]?).*$", r"\1 \2\3", n)); n = re.sub(r"^ESO (\d+)-0*(\d+)$", lambda m: f"ESO {m[1]}-{int(m[2])}", n)
+        if i >= 0 and re.match(r"(NGC|IC|UGC|UGCA|ESO|CGCG|Mrk|Arp) ", n) and n not in rows[i]["names"] and find.get(plain(n), i) == i: rows[i]["names"].append(n); find[plain(n)] = i
+    t = table("heasarc/rc3.txt"); got = dict(h=0, f=0, y=0); taken = {}
+    for q, i in zip(t, fit([q[4] for q in t], [q[5] for q in t], 1)):
+        if i < 0: continue
+        r = rows[i]
+        ours = [x for x in (written(q[0]) if q[0] else "", re.sub(r"^(ESO \d+)- ?(\d+)$", r"\1-\2", q[1]), q[2] if not q[2].startswith("IRAS") else "", "PGC " + q[3] if q[3] else "") if x and not re.match(r"A \d", x)]
+        if any(re.match(r"(NGC|IC) ", x) and plain(x) not in map(plain, r["names"]) for x in ours) and any(re.match(r"(NGC|IC) ", x) for x in r["names"]) or i in taken: continue      # a neighbour on the sky
+        taken[i] = 1; r["names"] += [x for x in ours if plain(x) not in map(plain, r["names"]) and find.get(plain(x), i) == i]
+        # Far infrared light, 42 to 122 microns, W/m2 = 10^(-.4 (m + 20)); all the infrared 1.75 of it; stars born 3e-44 of its erg/s (Kennicutt 1998, for Kroupa's masses).
+        # Of the two ways the greater: dust hides ultraviolet light, and warm dust is missing where there is little of it.
+        born = 3e-44 * 1.75 * 10 ** (-.4 * (float(q[6]) + 20)) * 1e7 * 4 * math.pi * (r["d"] * 3.0857e22) ** 2 if number(q[6]) else 0
+        if born > (r.get("f") or 0) and r.get("kd") != 1: r["f"] = born; got["f"] += 1
+        # Radio light of hydrogen at 21 cm: Jy km/s = 10^(.4 (17.40 - m)), mass 2.356e5 d2 of it.
+        if r.get("h") is None and number(q[7]): r["h"] = math.log10(2.356e5 * r["d"] ** 2) + .4 * (17.40 - float(q[7])); got["h"] += 1
+        w = number(q[8]) or number(q[9]); lean = r.get("i")
+        if r.get("y") is None and w and lean and lean > 30: r["y"] = w / 2 / math.sin(math.radians(lean)); got["y"] += 1
+    # Harris, Harris and Alessi 2013: globular clusters and black holes; a mass written as 0 with the number beside it is a limit.
+    t = table("heasarc/gcscat.txt")[1:]; t = [q for q in t if q[2]]
+    for q, i in zip(t, fit([15 * float(q[2]) for q in t], [q[3] for q in t], 1.5)):
+        if i < 0: continue
+        r = rows[i]; own = any(plain(q[0]) == plain(n) for n in r["names"])
+        if not own and re.match(r"(NGC|IC) ", q[0]) and any(re.match(r"(NGC|IC) ", n) for n in r["names"]): continue
+        if number(q[4]) and float(q[4]) >= 1: r["gc"] = round(float(q[4]))
+        if q[6]: r["bh"] = float(q[6]) if float(q[6]) else -float(q[7])
+    for h in json.loads((raw / "holes.json").read_text(encoding="utf-8"))["holes"]:              # the ones the scene shows have newer masses
+        if h["pc"] > 2e5:
+            i = fit([h["ra"]], [h["dec"]], 1)[0]
+            if i >= 0: rows[i]["bh"] = math.log10(h["massSun"])
+    # The Asiago catalogue of supernovae, to 2015: by the name of the galaxy, else by the place.
+    t = table("heasarc/asiago.txt")[1:]; lost = 0
+    for q, i in zip(t, fit(*zip(*(degrees(q[2], q[3]) for q in t)), 1.2)):
+        n = re.sub(r"^E0*(\d+)-G0*(\d+)$", r"ESO \1-\2", re.sub(r"^MESSIER", "M", q[1])); by = find.get(plain(re.sub(r"^(NGC|IC|UGC)\s*0*", r"\1", n)))
+        i = by if by is not None else i
+        if i < 0: lost += 1; continue
+        rows[i].setdefault("sn", []).append((q[6] or q[0][:4], " ".join(x for x in (q[0], re.sub(r"\s", "", q[5]), q[6]) if x)))
+    for r in rows:
+        if r.get("sn"): r["sn"] = ";".join(x[1] for x in sorted(r["sn"]))
+    # Wikidata: who found a galaxy of NGC, and when.
+    w = json.loads((raw / "wd/ngc.json").read_text(encoding="utf-8")); own = {}
+    for q in w["rows"].split(";"):
+        n, who, day = (q.split("|") + ["", ""])[:3]; i = find.get("ngc" + n.lower())
+        p = w["people"].get(who)
+        if i is None or not p or p.get("en") in ("Ireland", "France", "United States of America", "United States"): continue
+        if rows[i].get("on") and day[:4] and int(day[:4]) >= rows[i]["on"]: continue
+        rows[i]["by"] = own.setdefault(who, len(own) + 1); rows[i]["on"] = int(day[:4]) if day[:4].isdigit() else None
+    print(got, "of RC3;", len(t) - lost, "supernovae,", sum(1 for r in rows if r.get("bh")), "black holes,", sum(1 for r in rows if r.get("by")), "found by", len(own), "people;", sum(1 for r in rows if not r["names"]), "without a name")
+    return [w["people"][k] for k in own]
+
+
+DIGITS = dict(ra=5, dec=5, d=4, b=2, w=2, k=2, a=2, r=2, q=2, s=2, h=2, f=4, bh=2)
 
 
 def cells(row):
     out = []
     for key in KEYS:
-        x = row["names"][:6] if key == "n" else row.get(key)
+        x = row["names"][:7] if key == "n" else row.get(key)
         if isinstance(x, float):
             x = float(f"{x:.3g}") if key in "drf" else round(x, DIGITS.get(key, 0))
             x = int(x) if x == int(x) else x
@@ -109,12 +187,13 @@ def plain(name):
     return re.sub(r"[\W_]+", "", name).lower()
 
 
-def write(folder, rows):
+def write(folder, rows, people):
     folder.mkdir(exist_ok=True)
     for f in folder.glob("*.json"):
         f.unlink()
     for i in range(0, len(rows), PART):
         (folder / f"{i // PART}.json").write_text(json.dumps({"k": KEYS, "r": [cells(r) for r in rows[i:i + PART]]}, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    (folder / "people.json").write_text(json.dumps(people, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     find = {}
     for i, r in enumerate(rows):
         for n in r["names"]:
