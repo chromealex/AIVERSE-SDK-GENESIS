@@ -34,7 +34,7 @@ for(const f of ['globes.json'+v,'solar/bodies.json'+v,'solar/moons.json'+v,'worl
 /* The scripts of the ground workers and their lists of heights: a worker's own requests are the last in the queue and stood behind all the megabytes. They wait for the workers in the browser's cache. */
 const pair=window.GENESIS_PAIR||'';const warm=l=>{for(const f of l)fetch(f).then(r=>r.arrayBuffer()).catch(()=>{});};warm(['world/ground-worker.js'+pair,'world/ground.js'+pair]);
 /* The megabytes wait for the still picture (opening.js), a second and a half at most: it is what a visitor sees first. The scripts of the page say fetchpriority="high": over HTTP/2 the megabytes would go ahead of them, twenty seconds on a slow line. */
-let gone=false;const heavy=()=>{if(gone||window.GenesisWorld)return;gone=true;if(/^#?(earth.*)?$/.test(location.hash))warm(['heights.json','dry.bin','geoid.bin'].map(f=>'world/heights/'+f));for(const f of ['world/engine.wasm'+br+pair,'world/ground.wasm'+br+pair,...(/^#?(earth.*)?$/.test(location.hash)?[g+'height.bin',g+'life.jpg',g+'ground.jpg',light&&lean?'world/earth-small.webp':'world/earth-half.jpg','atlas/earth/globe/'+(light&&lean?'cloud-light.jpg':'cloud-layer.jpg')]:[])])add(f,'fetch',true);};
+const early=window.GENESIS_EARLY=new Map();let gone=false;const heavy=()=>{if(gone||window.GenesisWorld)return;gone=true;if(/^#?(earth.*)?$/.test(location.hash))warm(['heights.json','dry.bin','geoid.bin'].map(f=>'world/heights/'+f));for(const f of ['world/engine.wasm'+br+pair,'world/ground.wasm'+br+pair,...(/^#?(earth.*)?$/.test(location.hash)?[g+'height.bin',g+'life.jpg',g+'ground.jpg',light&&lean?'world/earth-small.webp':'world/earth-half.jpg','atlas/earth/globe/'+(light&&lean?'cloud-light.jpg':'cloud-layer.jpg')]:[])])early.set(new URL(f,location.href).href,fetch(f).catch(()=>null));};
 setTimeout(heavy,1500);document.addEventListener('load',e=>{if(e.target.id==='still')heavy();},true);}
 /* Never a black screen without a word: a script that did not come is asked for again (load), and a start that failed or takes too long says so (halt). */
 window.GENESIS_LOAD=(src,name,left=3)=>new Promise((ok,no)=>{const s=document.createElement('script'),again=()=>{s.remove();if(left>1)setTimeout(()=>GENESIS_LOAD(src,name,left-1).then(ok,no),400*(4-left));else no(new Error(src));};
@@ -99,6 +99,7 @@ if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.
 <script fetchpriority="high" src="arc.js"></script>
 <script fetchpriority="high" src="holes.js"></script>
 <script fetchpriority="high" src="neutrons.js"></script>
+<script fetchpriority="high" src="address.js"></script>
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
 <script fetchpriority="high" src="sound.js"></script>
 <script fetchpriority="high" src="wildlife.js"></script>
