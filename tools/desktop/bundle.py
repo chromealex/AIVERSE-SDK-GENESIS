@@ -127,6 +127,7 @@ def main():
     for f in ("index.bin", "runways.bin", "README.md"):
         shutil.copy(a.shelf / f, out / "cities")
     lay(a.shelf / "peaks", out / "peaks")
+    lay(a.shelf / "bygone", out / "bygone")
     lay(a.earth, out / "far")
     (out / "far" / "aircraft.bin").write_bytes(bring(RAW + "aircraft/aircraft.bin"))
     for f in ("index.html", "site.js", "explore.js", "scene.js", "world/world.js", "world/ground-worker.js", "toi-715b/index.html", "atlas/i18n.js"):
@@ -136,7 +137,8 @@ def main():
     swap(out, "site.js", (f'"cities": "{RAW}cities/"', '"cities": "cities/"', 1), (f'"peaks": "{RAW}cities/peaks/"', '"peaks": "peaks/"', 1))
     text = (out / "site.js").read_text(encoding="utf-8")
     text, n = re.subn(r'"models": "https://[^"]+"', '"models": ""', text)
-    if n != 1 or "https://raw." in text:
+    text, m = re.subn(r'"past": "https://[^"]+"', '"past": "bygone/"', text)
+    if (n, m) != (1, 1) or "https://raw." in text:
         raise SystemExit("site.js still asks the net for data")
     (out / "site.js").write_text(text, encoding="utf-8")
     lost = [f.name for part in ("craft", "places") for f in (a.shelf / "models" / part).glob("*.glb") if not (out / part / "models" / f.name).exists()]
