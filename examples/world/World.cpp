@@ -181,7 +181,7 @@ class World {
         Vec inside(int i) const {
             const auto* c=of.craftAt(i); Craft::Place p;
             if (!c || !of.placed(*c,date,p)) return {};
-            return space.axes(c->body,date).out(p.stands ? p.at+p.y*p.middle : p.at);   // what stands is looked at in its middle, not at its feet
+            return space.axes(c->body,date).out(p.stands || p.hangs ? p.at+p.y*p.middle : p.at);   // what stands or hangs in the air is looked at in its middle, not at its feet
         }
         Vec apart(int a, int b) const override {
             const int i=of.hostOf(a), j=of.hostOf(b); const Vec v=inside(b)-inside(a);
