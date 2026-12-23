@@ -215,7 +215,7 @@ private:
     /// one by one behind the picture when a tile first asks; a wider one or the plain ground stands in until then.
     enum Kind { kGrains=1, kFrost=2, kVoid=4, kWet=8, kNear=16, kKinds=32 };
     struct Kin { gfx::ShaderHandle shader; gfx::PipelineHandle pipe; int state=0; };       // 0 not asked, 1 the driver works on it, 2 ready, 3 failed
-    std::array<Kin,kKinds> kin; mutable std::uint32_t asks=0; int building=-1; bool broken=false;
+    bool lean_=false; std::array<Kin,kKinds> kin; mutable std::uint32_t asks=0; int building=-1; bool broken=false;
     static std::string words(int kind) {
         std::string s=kind&kVoid ? "#define VOID 1\n" : "#define AIRY 1\n"; if (kind&kFrost) s+="#define FROST 1\n"; if (kind&kWet) s+="#define WET 1\n"; if (kind&kNear) s+="#define NEAR 1\n"; return s; }
     /// The ready one that knows all this tile needs, else one that draws no single grains, else the plain ground.
@@ -354,7 +354,7 @@ void main() {
     }
     /// Builds the shaders that tiles have asked for, one at a time, behind the picture. True when one has just become ready.
     bool warm(gfx::Device& dev, bool lean) {
-        bool done=false; dev.setDeferredShaderBuild(true);
+        lean_=lean; bool done=false; dev.setDeferredShaderBuild(true);
         if (building<0) {
             for (const int k:{int(kNear),kNear|kVoid}) for (int i=0;i<kKinds && building<0;++i) if ((asks>>i&1) && kin[std::size_t(i)].state==0 && !(i&kGrains) && (i&(kNear|kVoid))==k) building=i;      // what covers most of the picture first
             for (int i=0;i<kKinds && building<0;++i) if ((asks>>i&1) && kin[std::size_t(i)].state==0) building=i;
@@ -655,7 +655,7 @@ void main() {
             if (t.deep) continue;
             const double away=planet::length(t.ball.centre-at)-t.ball.reach; close=away<within;
             // Before they are needed, for the driver takes its time.
-            if (&t==&v.tiles.front()) { const int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (grains>0 && away<grains*8+20 && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
+            if (&t==&v.tiles.front()) { const int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
             const auto pipe=fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|(away<grains ? kGrains : 0) : 0));
             if (pipe.id!=now_) { now_=pipe.id; dev.setPipeline(pipe); bound(close); }
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
