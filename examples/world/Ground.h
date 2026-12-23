@@ -312,6 +312,7 @@ void main() {
         std::vector<Knot> knots;
         bool snow=false;        // snow or ice at all
         bool lake=false;        // drawn as water by the ground itself
+        bool coast=false;       // the sea may stand somewhere in it: low enough, and not a basin that no sea reaches
         bool sunk=false;        // land below the level of the sea with no water over it, somewhere in it
         bool folded=false;      // of a body that hangs over itself: a place of the ball is no direction from its middle, what lies in a direction is found by a ray
         mutable std::vector<float> balls;       // round every four by four quads: middle and reach, for rays; made when first asked for
@@ -592,6 +593,7 @@ void main() {
         n.form=skin(dev,s.form); n.look=skin(dev,s.look); n.kind=skin(dev,s.kind);
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
         n.sunk=!n.folded && n.low<0 && std::any_of(n.knots.begin(),n.knots.end(),[&](const Knot& k) { return k.sea<0 && planet::length(n.centre+Vec{k.at[0],k.at[1],k.at[2]})<radius; });
+        n.coast=n.low<3 && std::any_of(n.knots.begin(),n.knots.end(),[](const Knot& k) { return k.sea>-3; });
         n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.knots[0].sea>-9e5f && s.kind[i*4+1]==255 && s.kind[i*4+3]==255; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
         n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); if (!again) n.born=born_=now; n.seen=now;
     }

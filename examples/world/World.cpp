@@ -1682,7 +1682,7 @@ public:
                 if (sea && seaOf==int(i)) {      // the sea is seen no farther than its own horizon; mountains and what may hide behind them reach farther
                     const double e=length(f.eye), horizon=std::sqrt(std::max(e*e-b.radius*b.radius,0.0))*1.05+500;
                     // Over water there is always a sea: from a few metres the horizon is nearer than a deep bed, and all its tiles in the picture lie behind it.
-                    sea->dry=!under && !v.tiles.empty() && ((e<b.radius && sunken(int(i),planet::normalize(f.eye))) || brinkAt(int(i),planet::normalize(f.eye))>3) && (e<b.radius || std::none_of(v.tiles.begin(),v.tiles.end(),[&](const auto& t) { return t.node->low<3 && length(t.ball.centre-f.eye)-t.ball.reach<horizon-std::min(double(t.node->low),0.0); }));
+                    sea->dry=!under && !v.tiles.empty() && ((e<b.radius && sunken(int(i),planet::normalize(f.eye))) || brinkAt(int(i),planet::normalize(f.eye))>3) && (e<b.radius || std::none_of(v.tiles.begin(),v.tiles.end(),[&](const auto& t) { return t.node->coast && length(t.ball.centre-f.eye)-t.ball.reach<horizon-std::min(double(t.node->low),0.0); }));
                 }
             }
         }
