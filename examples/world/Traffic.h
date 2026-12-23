@@ -63,6 +63,7 @@ public:
     }
 
     /// True when something has moved by a third of a pixel since the last frame: the viewer draws again even if the camera stands.
+    std::function<void(const std::string&)> forget;       // a picture is on the card: its bytes may go
     bool lively() const { return making_ || (drawn_ && clock()>=next_); }
     /// What is under a point of the picture, shares of the page: an airliner or a train, the nearest within `most`, a share of the height. Everything that is seen
     /// counts, also the lamps or the trail of an airliner that is too small itself; an airliner goes before a train.
@@ -266,7 +267,13 @@ private:
     int picture(gfx::Device& dev, const std::string& name, int halves, gfx::TextureHandle& to) {
         making_=true; auto& k=work_; const auto t0=std::chrono::steady_clock::now(); constexpr int S=256;
         if (k.name!=name) {
-            std::string b; aiverse::render::Image im; if (!read_(name,b) || !aiverse::render::decodeImage(b,im) || im.width<2) return -1;
+            std::string b; if (!read_(name,b)) return -1;
+            // For a phone the page has opened it elsewhere, half the size: "RAWP", width, height, the pixels. Here that took a third of a second of a flight.
+            if (b.size()>12 && b.compare(0,4,"RAWP")==0) {
+                std::uint32_t q[2]; std::memcpy(q,b.data()+4,8); if (q[0]<2 || q[0]>8192 || q[1]>8192 || b.size()!=12+std::size_t(q[0])*q[1]*4) return -1;
+                k.name=name; k.rgba.assign(b.begin()+12,b.end()); k.w=int(q[0]); k.h=int(q[1]); k.halves=0; k.next=0; k.pack.reset(); return 0;
+            }
+            aiverse::render::Image im; if (!aiverse::render::decodeImage(b,im) || im.width<2) return -1;
             k.name=name; k.rgba=std::move(im.rgba); k.w=im.width; k.h=im.height; k.halves=halves; k.next=0; k.pack.reset(); return 0;
         }
         auto& p=k.rgba; int& w=k.w; int& h=k.h;
@@ -290,7 +297,7 @@ private:
     int pair(gfx::Device& dev, const std::string& name, int halfColor, int halfFinish, gfx::TextureHandle& color, gfx::TextureHandle& finish) {
         if (!work_.first.valid()) { gfx::TextureHandle t; const int k=picture(dev,name+"_c.jpg",halfColor,t); if (k<0) { leave(dev); return -1; } work_.first=t; return 0; }
         gfx::TextureHandle t; const int k=picture(dev,name+"_f.jpg",halfFinish,t); if (k<0) { leave(dev); return -1; } if (!k) return 0;
-        color=work_.first; finish=t; work_.first={}; return 1;
+        color=work_.first; finish=t; work_.first={}; if (forget) { forget(name+"_c.jpg"); forget(name+"_f.jpg"); } return 1;
     }
     /// Own pictures for the models that are large in the picture, one a frame; those not seen for longest go.
     void dress(gfx::Device& dev) {
