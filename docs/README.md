@@ -44,6 +44,7 @@ Labels:
 | The dive into the giant planets: rings, haze, cloud layers, glowing gas | `examples/solar/dive.js` | experimental | [dive.md](dive.md) *RU* |
 | One planet on one page, from measured data to the living scene | `examples/showcase.py` | experimental | [showcase.md](showcase.md) |
 | Every known planet: the archive's table, the model run on it, the page | `examples/catalog.py`, `examples/catalog/` | experimental | [catalog.md](catalog.md) *RU* |
+| The history of the Universe from the first instant to the birth of the Sun, as a film one can stop and look around in | `examples/world/Cosmos.h`, `cosmos.js`, `examples/site/universe.js` | experimental | [cosmos.md](cosmos.md) *RU* |
 | The sound of the worlds on the site: recordings, data turned into sound, calculations | `examples/site/sound.js` | experimental | [sound.md](sound.md) *RU* |
 | Systems people put together on the site: star, planets, moons, orbits that hold or fall apart, links and files | `examples/site/forge` | experimental | [own-system.md](own-system.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |

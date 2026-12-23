@@ -10,6 +10,7 @@
 // Two ways lead to the same ground. The edges of a tile and single places are worked out in doubles from the direction
 // alone, so neighbours meet. Inside a tile the relief many times wider than the tile is taken at a few nodes and blended,
 // and the rest is worked out in floats counted from the tile's middle.
+#include "Bergways.h"
 #include "Craters.h"
 #include "Ice.h"
 #include "Noise.h"
@@ -326,6 +327,9 @@ private:
         if (!look.sea || n<kLanes || n>largest || n%kLanes) return;
         const double step=tile.side(R)/n;
         const int row=n+3;
+        // The great bergs of the Earth stand in open water; a mesh too coarse to show it leaves it out.
+        static thread_local std::vector<BergLane> lanes; lanes.clear();
+        if (look.earth && floating && step<900) bergLanes(tile,R,[&](const Vec& v) { return height(v,2000); },lanes);
         const Frame<Real> frame=blend(tile,n,step);
         const IceField<Real> ice(iceKind(),frame,step);
         std::array<Vec,kLanes> d;
@@ -348,7 +352,8 @@ private:
                 if (!any(s.pack>Real(.004))) continue;
                 const Real level=Real(frame.base)-s.water;
                 if (any(s.coarse+level>Real(-400))) { climb(s,frame,P,up,step,frame.first,sizes); land(s,frame,P,step); }      // over the deep no hill comes near the surface
-                const Real h=s.coarse+s.fine+level, share=pick(h<=ashore,s.pack,Real(0));
+                const Real h=s.coarse+s.fine+level; Real share=pick(h<=ashore,s.pack,Real(0));
+                for (const auto& w:lanes) { const Vec o=frame.middle*R-w.at; share*=Real(1)-w.open(Three<Real>{P.x+Real(float(o.x)),P.y+Real(float(o.y)),P.z+Real(float(o.z))}); }
                 if (any(share>Real(.004))) each(ice,P,up,h,share,to);
             }
         }
