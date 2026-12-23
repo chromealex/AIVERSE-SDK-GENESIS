@@ -101,7 +101,7 @@ public:
             float* row=rowsData_.data()+std::size_t(rows_)*kWide*4; pose(k,b,f,s.level,row); row[7]=s.fade; ++rows_;
         }
         if (!rows_) return;
-        if (!bones_.valid()) { gfx::TextureDesc t; t.width=kWide; t.height=kMost; t.format=PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.label="herd bones"; bones_=dev.createTexture(t); if (!bones_.valid()) { rows_=0; for (auto& k:kinds_) for (auto& l:k->levels) l.count=0; return; } }
+        if (!bones_.valid()) { gfx::TextureDesc t; t.width=kWide; t.height=kMost; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.label="herd bones"; bones_=dev.createTexture(t); if (!bones_.valid()) { rows_=0; for (auto& k:kinds_) for (auto& l:k->levels) l.count=0; return; } }
         dev.updateTexture(bones_,0,0,kWide,int(rows_),rowsData_.data(),kWide*16);
         if (openTargets(dev,{light_},false,true)) {
             struct { float unit[4]; } u{{float(f.unit),0,0,0}};
