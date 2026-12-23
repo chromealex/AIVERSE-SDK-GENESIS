@@ -53,12 +53,16 @@ public:
     static constexpr int N=2048; enum : std::uint8_t { House=1, Square=2, Drive=4, Wet=8, Green=16 };
     explicit Floor(const Cell& c) : unit_(c.metres/kUnit), what_(std::size_t(N)*N,0) {
         for (const auto& h:c.houses) if (h.low<3) fill(h.rings,House);
+    }
+    /// All but the houses, once the streets are as wide as they stay.
+    void rest(const Cell& c) {
         for (const auto& a:c.patches) if (a.kind==Plaza) fill(a.rings,Square); else if (a.kind==Water) fill(a.rings,Wet); else if (a.kind==Lawn || a.kind==Wood_ || a.kind==Pitch || a.kind==Playground) fill(a.rings,Green);
         for (const auto& r:c.roads) if (r.way<=Service && !r.tunnel && !r.bridge) for (std::size_t i=1;i<r.line.size();++i) band(r.line[i-1],r.line[i],r.wide*.5);
     }
     std::uint8_t at(double x, double y) const { const int i=int(std::floor(x*kQ)), j=int(std::floor(y*kQ)); return i<0 || j<0 || i>=N || j>=N ? 0 : what_[std::size_t(j)*N+std::size_t(i)]; }
     /// Whether a circle of so many metres is free of `mask`.
     bool free(double x, double y, double metres, std::uint8_t mask) const { const double e=metres/unit_; if (at(x,y)&mask) return false; for (int k=0;k<8;++k) if (at(x+std::cos(k*.7854)*e,y+std::sin(k*.7854)*e)&mask) return false; return true; }
+    detail::Drive::Walls houses() const { static_assert(House==1); return {what_.data(),N,kQ}; }
 private:
     static constexpr double kQ=double(N)/kUnit; double unit_; std::vector<std::uint8_t> what_;
     void fill(const std::vector<Ring>& rings, std::uint8_t v) {
@@ -68,14 +72,14 @@ private:
     }
     void band(Point a, Point b, double half) {
         const double w=half/unit_*kQ, ax=a.x*kQ, ay=a.y*kQ, dx=(b.x-a.x)*kQ, dy=(b.y-a.y)*kQ, l=std::max(dx*dx+dy*dy,1e-9);
-        for (int j=std::max(int(std::min(ay,ay+dy)-w),0);j<=std::min(int(std::max(ay,ay+dy)+w),N-1);++j) for (int i=std::max(int(std::min(ax,ax+dx)-w),0);i<=std::min(int(std::max(ax,ax+dx)+w),N-1);++i) { const double t=std::clamp(((i+.5-ax)*dx+(j+.5-ay)*dy)/l,0.,1.); if (std::hypot(ax+dx*t-i-.5,ay+dy*t-j-.5)<=w) what_[std::size_t(j)*N+std::size_t(i)]|=Drive; }
+        for (int j=std::max(int(std::min(ay,ay+dy)-w),0);j<=std::min(int(std::max(ay,ay+dy)+w),N-1);++j) for (int i=std::max(int(std::min(ax,ax+dx)-w),0);i<=std::min(int(std::max(ax,ax+dx)+w),N-1);++i) { const double t=std::clamp(((i+.5-ax)*dx+(j+.5-ay)*dy)/l,0.,1.); if (const double x=ax+dx*t-i-.5, y=ay+dy*t-j-.5; x*x+y*y<=w*w) what_[std::size_t(j)*N+std::size_t(i)]|=Drive; }
     }
 };
 inline bool walks(const Road& r) { return r.way>=Primary && r.way<=Living && !r.link && !r.earth && !r.tunnel && !r.strip && !r.open; }
 
 /// The map tells the class of a street, not how wide it is. Between houses that stand close the carriageway gives way to the pavements.
-inline void fit(Cell& c) {
-    const Floor floor(c); const double unit=c.metres/kUnit; std::vector<double> half;
+inline void fit(Cell& c, const Floor& floor) {
+    const double unit=c.metres/kUnit; std::vector<double> half;
     for (auto& r:c.roads) { if (!walks(r) || r.bridge || r.way<Secondary) continue; half.clear(); int all=0;
         for (std::size_t i=1;i<r.line.size();++i) { const Point a=r.line[i-1], b=r.line[i]; const double l=std::hypot(b.x-a.x,b.y-a.y)*unit; if (l<4) continue; const double ux=(b.x-a.x)/l, uy=(b.y-a.y)/l;
             for (double t=2;t<l;t+=5) { const double x=a.x+ux*t, y=a.y+uy*t; if (floor.at(x,y)&Floor::House) continue; ++all; double side[2]{99,99};
@@ -109,9 +113,9 @@ private:
 /// Everything that stands, and the ways of those who move.
 class Streets {
 public:
-    explicit Streets(Cell& c) : c_(c), unit_(c.metres/kUnit), floor_(c), joints_(c), kit_(kit(c.lat,c.lon)), left_(leftHand(c.lat,c.lon)) {}
+    Streets(Cell& c, Floor floor) : c_(c), unit_(c.metres/kUnit), floor_(std::move(floor)), joints_(c), kit_(kit(c.lat,c.lon)), left_(leftHand(c.lat,c.lon)) {}
     void grow() {
-        near(); Drive(c_,left_,kit_,[&](double x, double y) { return (floor_.at(x,y)&Floor::House)!=0; }).lay(); painted(); parks(); lamps(); signals();
+        near(); Drive(c_,left_,kit_,floor_.houses()).lay(); painted(); parks(); lamps(); signals();
         for (const auto& r:c_.roads) { kerbs(r); if (walks(r) && !r.bridge) { pavement(r); stones(r); } else if ((r.way==Pedestrian || r.way==Footway) && !r.crossing && !r.bridge && !r.tunnel && !r.earth) path(r); }
         rounds(); fronts(); wires(); walkers();
     }
@@ -333,6 +337,6 @@ private:
                 pieces(l,0,[&](Course& q) { q.lane.from=0; q.lane.next=float((to-from)*4); q.lane.id=k; q.lane.phase=128; q.lane.way=0; q.lane.most=std::uint8_t(8+int(chance(k^0x9)*10)); c_.lanes.push_back(q); }); } }
     }
 };
-inline void furnish(Cell& c) { fit(c); Streets(c).grow(); }
+inline void furnish(Cell& c) { Floor floor(c); fit(c,floor); floor.rest(c); Streets(c,std::move(floor)).grow(); }
 } // namespace detail
 } // namespace genesis::town

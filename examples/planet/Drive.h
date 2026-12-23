@@ -15,8 +15,16 @@ inline std::function<double(int, double)> fencesOf(const Cell& c, const Bars& f)
 class Drive {
 public:
     struct P { double x=0, y=0; };
-    /// walled: whether a house stands at a place of the cell.
-    Drive(Cell& c, bool leftHand, std::uint8_t kit, std::function<bool(double, double)> walled) : c_(c), unit_(c.metres/kUnit), left_(leftHand), kit_(kit), walled_(std::move(walled)) {}
+    /// Whether a house stands at a place of the cell: a point of the Floor of Street.h with its first bit set.
+    struct Walls { const std::uint8_t* what; int n; double q; bool operator()(double x, double y) const { const int i=int(std::floor(x*q)), j=int(std::floor(y*q)); return i>=0 && j>=0 && i<n && j<n && (what[std::size_t(j)*std::size_t(n)+std::size_t(i)]&1); }
+        /// True wherever a house stands closer than so much and in some places a little farther off: squares of four points and those around them.
+        struct Close { std::vector<std::uint8_t> what; int n; double q; bool operator()(double x, double y) const { const int i=int(std::floor(x*q)), j=int(std::floor(y*q)); return i>=0 && j>=0 && i<n && j<n && what[std::size_t(j)*std::size_t(n)+std::size_t(i)]; } };
+        Close within(double far) const {
+            const int m=n/4, e=int(std::ceil(far*q/4)); Close o{std::vector<std::uint8_t>(std::size_t(m)*std::size_t(m)),m,q/4};
+            for (int j=0;j<m;++j) for (int i=0;i<m;++i) { std::uint32_t any=0; for (int k=0;k<4;++k) { std::uint32_t row; std::memcpy(&row,what+std::size_t(j*4+k)*std::size_t(n)+std::size_t(i*4),4); any|=row; }
+                if (any&0x01010101u) for (int v=std::max(j-e,0);v<=std::min(j+e,m-1);++v) for (int u=std::max(i-e,0);u<=std::min(i+e,m-1);++u) o.what[std::size_t(v)*std::size_t(m)+std::size_t(u)]=1; }
+            return o; } };
+    Drive(Cell& c, bool leftHand, std::uint8_t kit, Walls walled) : c_(c), unit_(c.metres/kUnit), left_(leftHand), kit_(kit), walled_(walled) {}
     void lay() {
         c_.plan={}; c_.tracks.clear(); single(); corners(); sections(); if (sects_.empty()) return; clusters(); zebras(); apart(); const auto paint=c_.plan.bands; const auto was=sects_;
         // Whoever waits must not stand where others turn: such a line moves back, and all is laid once more.
@@ -29,9 +37,9 @@ private:
     struct Arm { int sect, end; P way; float half; };
     struct Node { P at; std::vector<Arm> arms; int group=-1; bool open=false; };
     struct Way { std::vector<P> l; std::vector<Leg> legs; int sect=-1, group=-1, from=-1, to=-1; std::uint32_t id=0; float length=0, speed=0; std::uint8_t flags=0, phase=0; std::int8_t rank=0; bool dead=false; std::vector<int> next, cross; std::vector<float> keep; };
-    Cell& c_; double unit_; bool left_; std::uint8_t kit_; std::function<bool(double, double)> walled_; std::vector<Sect> sects_; std::vector<Node> nodes_; std::vector<Way> ways_; struct Group { P mid; float wide=0; P main{1,0}; int arms=0; bool lit=false; }; std::vector<Group> groups_;
+    Cell& c_; double unit_; bool left_; std::uint8_t kit_; Walls walled_; std::vector<Sect> sects_; std::vector<Node> nodes_; std::vector<Way> ways_; struct Group { P mid; float wide=0; P main{1,0}; int arms=0; bool lit=false; }; std::vector<Group> groups_;
 
-    static double len(P a) { return std::hypot(a.x,a.y); }
+    static double len(P a) { return std::sqrt(a.x*a.x+a.y*a.y); }       // not hypot(): it took a quarter of the time a cell needs, to guard against numbers that do not occur here
     static P sub(P a, P b) { return {a.x-b.x,a.y-b.y}; }
     static P unitOf(P a) { const double l=std::max(len(a),1e-9); return {a.x/l,a.y/l}; }
     static double dot(P a, P b) { return a.x*b.x+a.y*b.y; }
@@ -203,16 +211,20 @@ private:
     /// The map has streets that run into each other without meeting: the smaller one is not driven. And who waits at a line, or comes out of a crossing,
     /// is clear of those who turn there: false once nothing is in the way. last: what still is, is not driven.
     bool clash(bool last) {
-        struct Dot { P p, w; int way; float s, half; bool high; }; std::unordered_map<std::uint32_t,std::vector<Dot>> near; const auto box=[](double x, double y) { return std::uint32_t(int(std::floor(y/6))+2000)<<16|std::uint32_t((int(std::floor(x/6))+2000)&0xffff); }; bool any=false; constexpr double W=1.08, L=2.3;
+        struct Dot { P p, w; int way; float s, half; bool high; int next=-1; }; bool any=false; constexpr double W=1.08, L=2.3;
+        // Squares of six metres, a list in each: laid out up to nine times for a cell, a map of vectors took half the time of all its streets.
+        double x0=1e18, y0=1e18, x1=-1e18, y1=-1e18; for (const auto& w:ways_) for (const auto& p:w.l) x0=std::min(x0,p.x), y0=std::min(y0,p.y), x1=std::max(x1,p.x), y1=std::max(y1,p.y); if (x1<x0) return false;
+        const int wide=int((x1-x0)/6)+7, tall=int((y1-y0)/6)+7; const auto box=[&](double x, double y) { return std::size_t(std::clamp(int(std::floor((y-y0)/6))+3,0,tall-1))*std::size_t(wide)+std::size_t(std::clamp(int(std::floor((x-x0)/6))+3,0,wide-1)); };
+        std::vector<std::pair<int,int>> near(std::size_t(wide)*std::size_t(tall),{-1,-1}); std::vector<Dot> dots;       // before the last time only a line in the way of a turn matters, not two turns or two lines
         for (int turn=0;turn<2;++turn) for (std::size_t k=0;k<ways_.size();++k) { auto& w=ways_[k]; if ((w.group>=0)!=bool(turn) || w.dead) continue; const auto m=measure(w.l); std::vector<Dot> mine; const int n=std::max(1,int(std::ceil(m.back()/1.5))); const double piece=m.back()/n;
             for (int i=0;i<n;++i) { const double s=(i+.5)*piece; P d; const P p=along(w.l,m,s,&d); std::size_t q=std::size_t(std::upper_bound(m.begin(),m.end(),s)-m.begin()); q=std::clamp<std::size_t>(q,1,w.l.size()-1); if (turn) { const auto on=[&](double x) { const auto& a=ways_[std::size_t(w.from)].l; const auto& b=ways_[std::size_t(w.to)].l; if (x<0) { const auto ma=measure(a); return along(a,ma,std::max(0.,ma.back()+x)); } if (x>m.back()) { const auto mb=measure(b); return along(b,mb,std::min(mb.back(),x-m.back())); } return along(w.l,m,x); }; const P a=on(s-1.4), b=on(s+1.4); d=unitOf(sub(b,a)); mine.push_back({{(a.x+b.x)*.5,(a.y+b.y)*.5},d,int(k),float(s),float(L),w.legs[q-1].road>=0}); } else mine.push_back({p,d,int(k),float(s),float(piece*.5),w.legs[q-1].road>=0}); }
-            std::unordered_map<int,float> hits; for (const auto& d:mine) for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) if (const auto q=near.find(box(d.p.x+i*6,d.p.y+j*6)); q!=near.end()) for (const auto& e:q->second) { if (e.high!=d.high || e.way==int(k)) continue; const P o=sub(e.p,d.p); const double c=std::fabs(dot(d.w,e.w)), x=std::fabs(cross(d.w,e.w)); if (std::fabs(dot(o,d.w))<d.half+e.half*c+W*x && std::fabs(cross(d.w,o))<W+e.half*x+W*c && std::fabs(dot(o,e.w))<e.half+d.half*c+W*x && std::fabs(cross(e.w,o))<W+d.half*x+W*c) hits.emplace(e.way,e.s); }
+            std::unordered_map<int,float> hits; if (turn || last) for (const auto& d:mine) for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) for (int q=near[box(d.p.x+i*6,d.p.y+j*6)].first;q>=0;q=dots[std::size_t(q)].next) { const auto& e=dots[std::size_t(q)]; if (e.high!=d.high || e.way==int(k)) continue; const P o=sub(e.p,d.p); if (const double far=d.half+e.half+2*W; dot(o,o)>2*far*far) continue; const double c=std::fabs(dot(d.w,e.w)), x=std::fabs(cross(d.w,e.w)); if (std::fabs(dot(o,d.w))<d.half+e.half*c+W*x && std::fabs(cross(d.w,o))<W+e.half*x+W*c && std::fabs(dot(o,e.w))<e.half+d.half*c+W*x && std::fabs(cross(e.w,o))<W+d.half*x+W*c) hits.emplace(e.way,e.s); }
             for (const auto& [o,at]:hits) { auto& v=ways_[std::size_t(o)]; if (v.dead || w.dead) continue;
                 if (turn && v.group>=0) { if (last && v.from!=w.from && std::find(w.cross.begin(),w.cross.end(),o)==w.cross.end()) w.cross.push_back(o), v.cross.push_back(int(k)); continue; }
                 if (turn) { if (w.from==o || w.to==o) continue; const auto &from=ways_[std::size_t(w.from)], &to=ways_[std::size_t(w.to)]; if ((v.from==from.from && v.sect==from.sect) || (v.from==to.from && v.sect==to.sect)) { if (last && from.next.size()>1) { int left=0; for (const int q:from.next) left+=!ways_[std::size_t(q)].dead; w.dead=left>1; } continue; } if (last) { w.dead=true; continue; }
                     auto& s=sects_[std::size_t(v.sect)]; const int begin=s.node[0]==v.from ? 0 : 1; if (at>v.length*.5f) { if (s.back[1-begin]<12) s.back[1-begin]+=2, any=true; } else if (s.on[begin]<12) s.on[begin]+=2, any=true; continue; }
                 if (w.sect==v.sect || !last) continue; const auto worth=[&](const Way& a) { return -a.rank*1000.+a.length; }; (worth(w)>worth(v) ? v : w).dead=true; }
-            if (w.dead) continue; for (const auto& d:mine) near[box(d.p.x,d.p.y)].push_back(d); }
+            if (w.dead || (turn && !last)) continue; for (const auto& d:mine) { auto& q=near[box(d.p.x,d.p.y)]; const int n=int(dots.size()); dots.push_back(d); (q.first<0 ? q.first : dots[std::size_t(q.second)].next)=n; q.second=n; } }
         if (!last) return any;
         for (auto& w:ways_) if (w.group>=0 && (ways_[std::size_t(w.from)].dead || ways_[std::size_t(w.to)].dead)) w.dead=true;
         const auto gone=[&](std::vector<int>& v) { std::erase_if(v,[&](int i) { return ways_[std::size_t(i)].dead; }); }; for (auto& w:ways_) gone(w.next), gone(w.cross); return false;
@@ -224,8 +236,8 @@ private:
     /// Between walls where no car gets through nobody tries. A house right over the street has an arch.
     void walls() {
         fenced();
-        const auto house=[&](P p) { return walled_(p.x/unit_,p.y/unit_); };
-        for (auto& w:ways_) { if (w.dead) continue; const auto m=measure(w.l); const int n=std::max(1,int(m.back()*2)); for (int i=0;i<=n && !w.dead;++i) { const auto [p,d]=car(w,m,m.back()*i/n); bool hit=false; for (const double u:{-2.8,-1.8,-.9,0.,.9,1.8,2.8}) for (const double v:{-1.05,-.72,-.4,.4,.72,1.05}) hit|=house({p.x+d.x*u-d.y*v,p.y+d.y*u+d.x*v}); if (!hit) continue; bool arch=false; for (double e=-9;e<=9;e+=1) arch|=house({p.x+d.x*e,p.y+d.y*e}); w.dead=!arch; } }
+        const auto house=[&](P p) { return walled_(p.x/unit_,p.y/unit_); }; const auto close=walled_.within(3.1/unit_);
+        for (auto& w:ways_) { if (w.dead) continue; const auto m=measure(w.l); const int n=std::max(1,int(m.back()*2)); for (int i=0;i<=n && !w.dead;++i) { const auto [p,d]=car(w,m,m.back()*i/n); if (!close(p.x/unit_,p.y/unit_)) continue; bool hit=false; for (const double u:{-2.8,-1.8,-.9,0.,.9,1.8,2.8}) for (const double v:{-1.05,-.72,-.4,.4,.72,1.05}) hit=hit || house({p.x+d.x*u-d.y*v,p.y+d.y*u+d.x*v}); if (!hit) continue; bool arch=false; for (double e=-9;e<=9;e+=1) arch=arch || house({p.x+d.x*e,p.y+d.y*e}); w.dead=!arch; } }
     }
     /// Nobody drives through the parapet of a bridge or the wall of a ramp, whether on it or beside it.
     void fenced() {
@@ -256,12 +268,14 @@ private:
         struct Bit { P a, b; double half; }; std::unordered_map<std::uint32_t,std::vector<Bit>> near; const auto box=[](double x, double y) { return std::uint32_t(int(std::floor(y/16))+500)<<16|std::uint32_t((int(std::floor(x/16))+500)&0xffff); };
         for (const auto& r:c_.roads) if (r.way>=Motorway && r.way<=Service && !r.crossing) for (std::size_t i=1;i<r.line.size();++i) { const P a=at(r.line[i-1]), b=at(r.line[i]); const int n=1+int(len(sub(b,a))/8); std::vector<std::uint32_t> in; for (int k=0;k<=n;++k) for (int u=-1;u<=1;++u) for (int v=-1;v<=1;++v) { const auto q=box(a.x+(b.x-a.x)*k/n+u*16,a.y+(b.y-a.y)*k/n+v*16); if (std::find(in.begin(),in.end(),q)==in.end()) in.push_back(q), near[q].push_back({a,b,r.wide*.5}); } }
         std::unordered_map<std::uint32_t,std::vector<const Plan::Corner*>> round; for (const auto& k:c_.plan.corners) for (int u=-1;u<=1;++u) for (int v=-1;v<=1;++v) round[box(k.tip.x*unit_+u*16,k.tip.y*unit_+v*16)].push_back(&k);
-        const auto paved=[&](P p) { if (const auto k=near.find(box(p.x,p.y)); k!=near.end()) for (const auto& b:k->second) { const P d=sub(b.b,b.a), e=sub(p,b.a); const double t=std::clamp(dot(d,e)/std::max(dot(d,d),1e-9),0.,1.); if (len(sub(e,{d.x*t,d.y*t}))<b.half+.05) return true; }
+        const auto on=[](const Bit& b, P p) { const P d=sub(b.b,b.a), e=sub(p,b.a); const double t=std::clamp(dot(d,e)/std::max(dot(d,d),1e-9),0.,1.); return len(sub(e,{d.x*t,d.y*t}))<b.half+.05; };
+        Bit last{{1e9,1e9},{1e9,1e9},0};       // a car stands on one street with nearly all its corners
+        const auto paved=[&](P p) { if (on(last,p)) return true; if (const auto k=near.find(box(p.x,p.y)); k!=near.end()) for (const auto& b:k->second) if (on(b,p)) { last=b; return true; }
             if (const auto k=round.find(box(p.x,p.y)); k!=round.end()) for (const auto* c:k->second) for (int i=0;i+1<Plan::Corner::N;++i) { const auto q=[&](Plan::At a) { return P{a.x*unit_,a.y*unit_}; }; const P t=q(c->tip), a=q(c->round[i]), b=q(c->round[i+1]); const double x=cross(sub(a,t),sub(p,t)), y=cross(sub(b,a),sub(p,a)), z=cross(sub(t,b),sub(p,b)); if ((x>=0 && y>=0 && z>=0) || (x<=0 && y<=0 && z<=0)) return true; } return false; };
-        std::vector<Plan::Band> more; for (const auto& w:ways_) { if (w.dead || (w.group<0 && !w.legs.empty() && w.legs[0].road>=0)) continue; const auto m=measure(w.l); const int n=std::max(1,int(m.back())); for (int i=0;i<=n;++i) { const auto [p,d]=car(w,m,m.back()*i/n); bool off=false; for (const double u:{-2.6,0.,2.6}) for (const double v:{-1.,1.}) off|=!paved({p.x+d.x*u-d.y*v,p.y+d.y*u+d.x*v}); if (!off) continue; Plan::Band b; b.at={p.x/unit_,p.y/unit_}; b.ux=float(d.x); b.uy=float(d.y); b.along=3.2f; b.across=1.35f; b.what=Plan::Apron; b.road=sects_[std::size_t(w.group<0 ? w.sect : ways_[std::size_t(w.to)].sect)].road; more.push_back(b); } }
+        std::vector<Plan::Band> more; for (const auto& w:ways_) { if (w.dead || (w.group<0 && !w.legs.empty() && w.legs[0].road>=0)) continue; const auto m=measure(w.l); const int n=std::max(1,int(m.back())); for (int i=0;i<=n;++i) { const auto [p,d]=car(w,m,m.back()*i/n); bool off=false; for (const double u:{-2.6,0.,2.6}) for (const double v:{-1.,1.}) off=off || !paved({p.x+d.x*u-d.y*v,p.y+d.y*u+d.x*v}); if (!off) continue; Plan::Band b; b.at={p.x/unit_,p.y/unit_}; b.ux=float(d.x); b.uy=float(d.y); b.along=3.2f; b.across=1.35f; b.what=Plan::Apron; b.road=sects_[std::size_t(w.group<0 ? w.sect : ways_[std::size_t(w.to)].sect)].road; more.push_back(b); } }
         c_.plan.bands.insert(c_.plan.bands.end(),more.begin(),more.end());
         // Whether twelve metres of a bus get round there.
-        for (auto& w:ways_) { if (w.dead) continue; const auto m=measure(w.l); const int n=std::max(1,int(m.back())); bool tight=false; for (int i=0;i<=n && !tight;++i) { const auto [p,d]=car(w,m,m.back()*i/n,3.6); for (const double u:{-6.2,-5.4,-3.,0.,3.,5.4,6.2}) for (const double v:{-1.28,1.28}) { const P q{p.x+d.x*u-d.y*v,p.y+d.y*u+d.x*v}; tight|=walled_(q.x/unit_,q.y/unit_) || !paved(q); } } if (tight) w.flags|=Run::Narrow; }
+        for (auto& w:ways_) { if (w.dead) continue; const auto m=measure(w.l); const int n=std::max(1,int(m.back())); bool tight=false; for (int i=0;i<=n && !tight;++i) { const auto [p,d]=car(w,m,m.back()*i/n,3.6); for (const double u:{-6.2,-5.4,-3.,0.,3.,5.4,6.2}) for (const double v:{-1.28,1.28}) { const P q{p.x+d.x*u-d.y*v,p.y+d.y*u+d.x*v}; tight=tight || walled_(q.x/unit_,q.y/unit_) || !paved(q); } } if (tight) w.flags|=Run::Narrow; }
     }
     void send() {
         const double all=c_.metres; const auto inside=[&](P p) { return p.x>=0 && p.y>=0 && p.x<all && p.y<all; }; const std::uint32_t seed=mix(c_.x*73856093u^c_.y*19349663u); for (std::size_t k=0;k<ways_.size();++k) ways_[k].id=mix(seed+std::uint32_t(k)*2654435761u)|1u;

@@ -91,6 +91,10 @@ public:
     /// How many times brighter than the colour map the ground was seen here, one on the whole; only a survey that is toned() knows.
     virtual double tone(Vec,double) const { return 1; }
     virtual bool toned() const { return false; }
+    /// How many answers were not from what their mesh needs, and how many pieces have come: who keeps a number worked out from
+    /// a guess has to work it out again once more is known, or it differs from one worker to another.
+    virtual std::uint64_t guesses() const { return 0; }
+    virtual std::uint64_t arrivals() const { return 0; }
 };
 
 class Ground final : public Surface, private Craters {
@@ -649,7 +653,8 @@ private:
                 F cut=smooth(.012,.32,root(dot(s.slope,s.slope)))*smooth(0,.03+.32*ramp(400,2400,l),turn)*smooth(.15,.45,wild)*F(lerp(.35,1,wet))*(unit-F(.7)*s.ice*(unit-F(.7)*mt))*(unit-F(.8)*s.sand)
                     *mix(unit,F(.25)+F(1.1)*smooth(-.30,.35,nz.v),mt)*(unit-F(.55*ramp(1500,150,l))*mt);
                 if (survey) cut*=pick(s.finer>zero,F(.6)*smooth(-.05,.45,nz.v),unit);      // a measured flank turns too little to break the stripes up: here and there, not a comb
-                cut*=quiet*(unit-F(.8)*smooth(.7,1.3,root(dot(s.slope,s.slope))));      // the flanks of a gully rest too
+                // None in the deep: there the whole of this is skipped where no lane needs it, and a tile's edge would hang on who shares its lanes.
+                cut*=(unit-s.deep)*quiet*(unit-F(.8)*smooth(.7,1.3,root(dot(s.slope,s.slope))));      // the flanks of a gully rest too
                 F flow(0);
                 if (streams && l<1200) flow=stream*smooth(.02,.06,turn)*smooth(-.55,.35,nz.v)*F(ramp(1200,600,l)*lerp(.018,.030,small))*rest*quiet*w;
                 if (any(cut>zero) || any(flow>zero)) {
@@ -666,7 +671,7 @@ private:
                 const double young=look.pressurePa<100 || !look.measuredRelief ? 0 : ramp(200,1200,l);      // ground that was measured smooth is young, as the lava of Tharsis is: few craters
                 if (share>.004) {
                     const auto c=craters(from.c,x,turned(k,n),id+5u,F(share)*unknown(s,l*.3)*mix(unit,F(.06)+F(.94)*smooth(.004,.06,s.fold),F(young))*(unit-F(.75)*s.sand)*(unit-s.ice),l,step);
-                    const F on=(unit-F(.85)*s.laid)*smooth(.95,.45,lean), high=c.height*F(l)*on;
+                    const F on=(unit-F(.85)*s.laid)*smooth(.95,.45,lean)*(unit-s.deep), high=c.height*F(l)*on;
                     add+=high; s.dug+=high; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid);
                 }
             }
