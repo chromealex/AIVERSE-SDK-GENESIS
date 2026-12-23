@@ -125,18 +125,68 @@ const SLIM = {
   n: { 'float seaNoise(': `float seaNoise(vec2 q,int i,float wx,float wy,float t,uint s){ vec3 p=vec3(wAt[i].xy+q/vec2(wx,wy),t), f=floor(p), u=p-f; u*=u*(3.-2.*u); f=mod(f+vec3(vec2(wCell[i].xy&1023),float(s&127u)),289.);
   vec4 x=vec4(f.x,f.x+1.,f.x,f.x+1.); x=mod((x*34.+1.)*x,289.)+vec4(f.yy,f.yy+1.); x=mod((x*34.+1.)*x,289.)+f.z; vec4 y=x+1.; x=mod((x*34.+1.)*x,289.); y=mod((y*34.+1.)*y,289.);
   x=mix(fract(x*.0243902439),fract(y*.0243902439),u.z); x.xy=mix(x.xy,x.zw,u.y); return mix(x.x,x.y,u.x)*1.5-.75; }` },
-  b: { 'vec3 bedSoft(': 'vec3 bedSoft(vec2 q,float level){ float e=exp2(2.*floor(level)); float a=bedAt(q+vec2(-e,-e),level), b=bedAt(q+vec2(e,-e),level), c=bedAt(q+vec2(0.,e),level); return vec3((a+b+2.*c)*.25,(b-a)/(2.*e),(c-.5*(a+b))/(2.*e)); }',
+  b: { 'vec3 bedSoft(': 'vec3 bedSoft(vec2 q,float level){ int l=min(int(floor(level+.17)),5); float c=2.*exp2(float(2*l)); vec2 u=q/c+uBed[l].xy, f=floor(u); ivec2 i=ivec2(f)+ivec2(uBed[l].zw)+128, o=ivec2(l*128,0); u-=f; float a=texelFetch(tex2,(i&127)+o,0).r, b=texelFetch(tex2,((i+ivec2(1,0))&127)+o,0).r, d=texelFetch(tex2,((i+ivec2(0,1))&127)+o,0).r, e=texelFetch(tex2,((i+ivec2(1,1))&127)+o,0).r; return vec3(mix(mix(a,b,u.x),mix(d,e,u.x),u.y),mix(b-a,e-d,u.y)/c,mix(d-a,e-b,u.x)/c); }',
     'float bedAt(': 'float bedAt(vec2 q,float level){ return bedLevel(q,int(floor(level+.17))); }' },
-  s: { 'float shoreAt(': 'float shoreAt(vec2 uv){ return clamp(textureLod(tex6,uv,0.).a,-60.,60.); }' },
+  s: { 'float shoreAt(': 'float shoreAt(vec2 uv){ float h=textureLod(tex6,uv,0.).a; return h>5e4?-61.:clamp(h,-60.,60.); }' },
+  // w: slopes of the five sheets, their mean only where it is needed, foam from two of them; one gust. o: the way of the sea from one level of the bed. f: the far shore from one texel.
+  w: { 'vec4 seaSlope(': 'vec4 seaSlope(vec2 q,float d,float pix,float open,out float foam){ vec2 s=vec2(0.), v=vec2(wState.y); foam=0.; float g=seaGust(q,pix), a, m; vec2 u; vec4 t;' + [0, 1, 2, 3, 4].map(i => `
+    a=seaShoal(${i},d,open)${i > 2 ? '*g' : ''}; u=seaUv(q,${i}); t=texture(SEA_SLOPE,vec3(u,${i}.)); m=smoothstep(24.,64.,pix*wTurn[${i}].z); if(m>0.) t=mix(t,vec4(0.,0.,textureLod(SEA_SLOPE,vec3(.5,.5,${i}.),16.).zw),m); s+=t.xy*a; v+=max(t.zw-t.xy*t.xy,0.)*a*a;${i === 1 || i === 2 ? ` foam+=texture(SEA_MOVE,vec3(u,${i}.)).w*a*a*g*1.5;` : ''}`).join('') + ' return vec4(s*wState.x,v*wState.x+2e-5); }',
+    'float seaGust(': 'float seaGust(vec2 q,float pix){ float b=smoothstep(130.,40.,pix); return b>0.?clamp(1.+.5*b*seaNoise(q,1,560.,330.,wEast.w*.010,402u),.5,1.5):1.; }' },
+  o: { 'vec2 seaOpen(': 'vec2 seaOpen(vec2 q,float level,vec2 rise){ vec4 o=openLevel(q,min(int(floor(level+.17)),5)); return vec2(o.y,smoothstep(.35,.8,o.y)*smoothstep(-.7,.5,-dot(rise,o.zw)/(length(rise)+.004))); }' },
+  f: { 'vec4 sheetFar(': 'vec4 sheetFar(vec2 uv,vec3 d,float dist,out float shore){ ivec2 z=textureSize(tex6,0); vec4 s=texelFetch(tex6,clamp(ivec2(uv*vec2(z)),ivec2(0),z-1),0); bool on=farPoint(uv,s.a,d,dist); shore=on?clamp(s.a,-60.,60.):-61.; return on?s:vec4(0.,0.,0.,6e4); }' },
   c: { 'float seaCaustic(': 'float seaCaustic(vec2 q,float dw,float foot){ return 1.; }' },
 };
+// p: the surface as a phone draws it. What changes from wave to wave and not from pixel to pixel (the bed under it, the open sea) is asked for at the points
+// of the mesh, thirty times fewer than pixels; the bent ray to the bed, the slopes, the mirror of the sky and the surf stay as they are in the engine's
+// kSurface. Left out: the walls of ice seen through the water by a walk along the ray, the light of caustics, the third texture of the foam.
+const PLAIN = {
+  vertex: ['void main(){ int r=gl_VertexID/33', 'out vec4 vBed; out vec2 vOpen;\nvoid main(){ vBed=vec4(4e3,4e3,0.,0.); vOpen=vec2(1.); int r=gl_VertexID/33', 'seaMove(q,d,dc,space,seaOpen(q,lv,rise))', 'seaMove(q,d,dc,space,open)', 'm=seaMove(', 'vec2 open=seaOpen(q,lv,rise); vBed=vec4(d,b4,rise); vOpen=open; m=seaMove(', 'dc=20.;', 'dc=20., b4=4e3;', 'dc=-b.x;', 'dc=-b.x; b4=dc;'],
+  below: `vec3 fromBelow(vec3 up,vec3 V,vec3 M,float dist,float rough){ vec3 d=-V, E0=daylight(uA.w,dot(up,uSun.xyz)), r=refract(d,-M,1.333), m=reflect(d,M); m-=up*max(dot(m,up)+.02,0.); vec3 l=waterGlow(normalize(m),1e3,0.,up,E0)*1.15;
+  if(dot(r,r)>.5){ float ci=max(dot(d,M),0.), ct=dot(r,M), a=(1.333*ci-ct)/(1.333*ci+ct), b=(1.333*ct-ci)/(1.333*ct+ci), F=clamp(.5*(a*a+b*b),0.,1.), cs=max(dot(r,uSun.xyz),0.); l=mix((skyAt(r,up,1.)+airSun(uA.w,dot(up,uSun.xyz))*.3183*(pow(cs,60.)*4.+pow(cs,8.)*.3))*1.07,l,F); }
+  return l*exp(-uLost.rgb*dist)+waterGlow(d,dist,uKd.w,up,E0); }`,
+  main: `in vec4 vBed; in vec2 vOpen;
+void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)+vStill), L; float dist=length(vPos), pix=dist*uB.w, mu=dot(up,uSun.xyz), r=uA.w, nu=max(dot(up,V),.002); vec2 uv=gl_FragCoord.xy/uSize.xy, q=seaQ(vStill);
+  float shore=-60., cov=1.; vec4 sheet=vec4(0.,0.,0.,-4e3); bool none=true;
+  if(uMore.x>0.){ if(dist>2600.) sheet=sheetFar(uv,-V,dist,shore); else { sheet=sheetAt(uv); shore=shoreAt(uv); } none=sheet.a>5e4; if(none) sheet=vec4(0.,0.,0.,-4e3); }
+  if(uLost.w<.5&&uMore.x>0.&&dist>500.){ float w=clamp(fwidth(shore)*.6,.02,dist>3e4?8.:30.); cov=mix(1.,smoothstep(w,-w,shore),smoothstep(500.,2600.,dist)); if(cov<=0.) discard; }
+  float far=max(max(smoothstep(4e3,8e3,dist),1.-uMore.z),none?0.:smoothstep(.12,.35,dot(up,V))*smoothstep(80.,300.,dist)), dep=mix(vBed.x,-sheet.a,far), dc=mix(vBed.y,-sheet.a,far); vec2 open=mix(vOpen,vec2(1.),smoothstep(1e4,2e4,dist));
+  float ice=uMore.y>0.?textureLod(tex7,uv,0.).r:0., still=1.-smoothstep(0.,.35,ice), foam=0.; vec4 sl=seaSlope(q,max(dep,60.*smoothstep(20.,200.,pix)+.02),pix,open.x,foam), sf=vec4(0.);
+  if(dc<14.&&dep<8.&&pix<6.){ sf=seaSurf(q,dc,dep)*open.y; sl.xy-=clamp(vBed.zw*sf.w,-.7,.7)*smoothstep(3.,.6,pix)*(1.-far); float face=.12*8.98*sqrt(wNorth.w*max(dc,.02))*max(nu,.05)/pix; foam+=mix(.10*sf.z,sf.y,smoothstep(.5,2.,face))*smoothstep(6.,1.5,pix); }
+  sl*=still; foam*=still; vec3 M=normalize(up-wEast.xyz*sl.x-wNorth.xyz*sl.y);
+  if(uLost.w>.5){ o=vec4(seaOut(fromBelow(up,V,M,dist,0.)),1.); return; }
+  float var=sl.z+sl.w+1e-5, sg=sqrt(var*.5), nv=dot(M,V), sh=smoothstep(-.02,.02,mu); vec3 E=airSun(r,mu), skyE=airSky(mu)+seaLamp(vP,up);
+  vec3 Vh=V-up*dot(V,up); Vh/=max(length(Vh),1e-4); vec3 W=normalize(M+Vh*(var*.5/(max(nv,0.)+sg*.8+1e-4)+max(.01-nv,0.)*1.1)); nv=clamp(dot(W,V),.004,1.);
+  float fr=.02+.98*pow(1.-nv,5.*exp(-2.69*sg))/(1.+22.7*pow(sg,1.5)); vec3 R=reflect(-V,W); R=normalize(R+up*max(0.,.01-dot(R,up))*1.4); vec3 mir=skyAt(R,up,clamp(log2(1.+sg*28.),0.,4.));
+  float a2=var+3e-5, ch=max(dot(M,normalize(V+uSun.xyz)),1e-3), c2=ch*ch, D=exp(-(1.-c2)/(c2*a2))/(3.14159*a2*c2*c2), ns=max(dot(M,uSun.xyz),0.), F=.02+.98*pow(1.-max(dot(V,normalize(V+uSun.xyz)),0.),5.);
+  vec3 glit=E*min(F*D*step(0.,dot(M,uSun.xyz)+sg*2.)/(4.*max(nu,sg*.75)*max(mu,sg*.75)+.004)*max(ns,sg*.35),24.)*sh, Ed=E*max(mu,0.)*.95+skyE, k=vec3(.34,.055,.022), deepC=vec3(.0028,.0125,.0245)*mix(vec3(1.),vec3(1.5,1.6,.95),smoothstep(120.,8.,dep));
+  float swell=dot(vP-vStill,up), crest=clamp((swell+.25)*1.1,0.,1.6)*wState.x, back=max(dot(-V,normalize(uSun.xyz-up*mu+1e-4)),0.); vec3 thin=vec3(.004,.034,.026)*crest*(back*back*back*1.1+.12)*(1.-.6*nv);
+  vec3 body=(deepC+vec3(.02,.075,.07)*clamp(foam,0.,1.)*.45)/3.14159*Ed+thin*(E+skyE)/3.14159, Lw=body; float film=1.;
+  if(uMore.y>0.&&dist<6e3&&sheet.a>-3e3&&sheet.a<4.&&textureLod(tex7,uv,0.).a<.5){ float hitAt=clamp(groundFar(uv,-V)-dist,.05,70.), dv=max(swell-max(sheet.a,-80.),0.); Lw=seaBed(sheet.rgb,Ed)*.8*exp(-(k+vec3(0.,.006,.016))*(dv*1.1+hitAt)-.02*hitAt)*smoothstep(60.,8.,hitAt)+body*(1.-exp(-(k*2.+.03)*max(dv,hitAt*.5))); }
+  else if(dep<90.||sheet.a>-90.){ float d1=max(dep,0.); vec3 lit=sheet.a<-3e3?vec3(.32,.27,.19)/3.14159*Ed:seaBed(sheet.rgb,Ed); Lw=lit*exp(-k*2.1*d1)+body*(1.-exp(-(k*2.+.03)*d1));
+    float nearB=smoothstep(2600.,1200.,dist)*uMore.x; if(nearB>0.){ vec3 Rr=refract(-V,M,.75); float ct=max(-dot(Rr,up),.25); vec3 B=vP+Rr*min(max(d1+swell,0.)/ct,60.); vec3 b=vec3(dot(B,uX.xyz),dot(B,uY.xyz),dot(B,uZ.xyz)); vec2 u1=(b.xy/max(-b.z,1e-3)/uLens.xy+uLens.zw)*.5+.5, in1=min(u1,1.-u1);
+      u1=mix(uv,clamp(seaRows(u1),.002,.998),smoothstep(.002,.05,min(in1.x,in1.y))); vec4 s=sheetAt(u1); if(s.a>swell) s=sheet; float dv=max(swell-s.a,0.), way=dv/ct; if(s.a<-3e3) nearB=0.; nearB*=smoothstep(3.,1.6,dv/(max(d1+swell,0.)+.4));
+      film=mix(1.,smoothstep(0.,.03+pix*.5,dv),nearB); foam+=smoothstep(.10,.015,dv)*sf.z*.55*nearB; Lw=mix(Lw,seaBed(s.rgb,Ed)*mix(1.,.62,smoothstep(0.,.05,dv))*exp(-k*dv*1.1-(k+.02)*way)+body*(1.-exp(-(k*2.+.03)*dv)),nearB); } }
+  L=Lw*(1.-fr)+(mir*fr+glit)*mix(.35,1.,film);
+  float fo=min(max(foam,0.),mix(.86,1.,smoothstep(.01,.2,pix))); if(fo>.004){ vec2 p=q+wAt[6].xy*12.; float t1=texture(tex4,p/3.+sl.xy*.03).r, t2=texture(tex4,p.yx/12.+.3).r, w=t1*.62+t2*.38, c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix));
+    float thick=mix(.85,.22+1.05*w*w+.12*t1,smoothstep(.15,.03,pix)); L=mix(L,vec3(.50,.52,.53)*thick*(E*max(dot(normalize(mix(up,M,1.3)),uSun.xyz)*.72+.28,0.)*sh+skyE)/3.14159,c*.94); }
+  L=mix(L,vec3(.62,.68,.72)*Ed/3.14159,ice*smoothstep(.5,4.,pix)); L+=seaLampShine(vP,M,clamp(1./var,12.,400.));
+  float sag=r<5e8?(r-length(uUp.xyz*(uUp.w+r)+vStill))/max(dot(up,V),.12)*smoothstep(2e4,1e5,dist):0., t=max(dist-sag,dist*.5); vec3 hL,hT; if(uUp.w<5e3&&t<3e3) { airWalk(aEye.xyz,-V,aTo.xyz,0.,t,1,hL,hT); hL*=aOzone.w; } else airHaze(-V,t,hL,hT); L=L*hT+hL;
+  o=vec4(seaOut(L)*cov,cov); }
+`,
+};
+function plain(text) {
+  if (text.includes('gl_VertexID/33')) { const w = PLAIN.vertex; for (let i = 0; i < w.length; i += 2) if (!text.includes(w[i])) { console.warn('world: the sea of the engine has changed, phones draw it whole: ' + w[i]); plain.off = true; return text; } for (let i = 0; i < w.length; i += 2) text = text.replace(w[i], () => w[i + 1]); return text; }
+  const from = text.indexOf('vec3 fromBelow('), at = text.indexOf('void main(){', from); if (from < 0 || at < 0 || plain.off) return text;
+  return text.slice(0, from) + PLAIN.below + '\n' + PLAIN.main;
+}
+
 function slim(text, which) {
   if (!text.includes('seaSlope(') && !text.includes('seaMove(')) return text;
   for (const k of which) for (const [head, to] of Object.entries(SLIM[k] || {})) {
     const at = text.indexOf(head); if (at < 0) continue; let i = text.indexOf('{', at), depth = 0; if (text.slice(at, i).includes(';')) continue;
     do { depth += text[i] === '{' ? 1 : text[i] === '}' ? -1 : 0; ++i; } while (depth && i < text.length); text = text.slice(0, at) + to + text.slice(i);
   }
-  return text;
+  return which.includes('p') ? plain(text) : text;
 }
 
 // The engine tells the card the same thing many times over: of four thousand calls in a frame half change nothing, and on a phone each costs as much
@@ -304,6 +354,32 @@ async function mount(canvas, o) {
       if (m.whole) poor.delete(name(m)); else { poor.add(name(m)); M._world_sheet_poor(m.body, m.face, m.level, m.x, m.y); } if (performance.now() - t > most) break;
     }
   };
+  // Measured heights from the open archive. Every worker needs nearly the same tiles, so the page fetches each once and hands it to all who ask; what came
+  // lately is kept for those who ask later. Few go at a time, so that the limit of time counts the net and not the queue of the browser.
+  const archive = (() => {
+    const SERVERS = ['https://s3.amazonaws.com/elevation-tiles-prod/', 'https://elevation-tiles-prod.s3.us-east-1.amazonaws.com/'];      // two doors of one store: its twin in Europe answers 403 to all since Dec 2026 at the latest
+    const all = new Map(), queue = [], most = o.lean ? 6e6 : 24e6; let server = 0, going = 0, kept = 0;
+    const load = async (url, t) => { const end = setTimeout(() => t.stop.abort(), 15000); try { const r = await fetch(url, { signal: t.stop.signal, cache: 'force-cache' }); if (!r.ok) throw new Error(url + ': ' + r.status); return [await r.arrayBuffer(), r.headers.get('x-amz-meta-x-imagery-sources') || '']; } finally { clearTimeout(end); } };
+    const tell = (t, w, id) => { if (!w.dead) w.postMessage(t.got ? { came: id, bytes: t.got[0], by: t.got[1] } : { came: id, why: t.why }); };
+    const next = () => { while (going < 6 && queue.length) run(queue.shift()); };
+    const run = async t => {
+      going++; const first = server; t.runs = true;
+      try { try { t.got = await load(SERVERS[first] + t.name, t); } catch (e) { if (!t.asks.size) throw e; t.stop = new AbortController();
+        // A refusal counts as "there is no such tile" only when both doors refuse.
+        t.got = await load(SERVERS[1 - first] + t.name, t).catch(x => { throw /: 4\d\d$/.test(e.message) ? x : e; }); server = 1 - first;
+      } if (all.get(t.name) === t) kept += t.got[0].byteLength; }
+      catch (e) { t.why = String(e && e.message || e); if (all.get(t.name) === t) all.delete(t.name); }
+      going--; for (const { w, id } of t.asks) tell(t, w, id); t.asks.clear(); view.fetched = (view.fetched || 0) + 1;
+      for (const [n, x] of all) { if (kept <= most) break; if (x.got) { all.delete(n); kept -= x.got[0].byteLength; } } next();
+    };
+    return {
+      ask(w, id, name) {
+        let t = all.get(name); if (t && t.got) { all.delete(name); all.set(name, t); return tell(t, w, id); }      // the last asked for goes last
+        if (!t) { t = { name, asks: new Set(), stop: new AbortController() }; all.set(name, t); queue.push(t); } t.asks.add({ w, id }); next();
+      },
+      leave(w, id) { for (const [n, t] of all) for (const a of t.asks) if (a.w === w && (!id || a.id === id)) { t.asks.delete(a); if (!t.asks.size) { all.delete(n); if (t.runs) t.stop.abort(); else queue.splice(queue.indexOf(t), 1); } if (id) return; } },
+    };
+  })();
   const hire = () => {
     const w = new Worker(HERE + 'ground-worker.js'); w.jobs = 0; w.id = hire.n = (hire.n || 0) + 1;
     // One that never spoke did not come over the net: another takes its place.
@@ -313,7 +389,7 @@ async function mount(canvas, o) {
       const key = 'ground worker ' + w.id; miss(key, 'did not load', () => { const i = pool.indexOf(w); came_(key); if (i < 0) return; const x = pool[i] = hire(); for (const m of treads) x.postMessage(m); for (const m of opens.values()) x.postMessage(m); });
     };
     w.onmessage = e => {
-      const m = e.data; w.spoke = true; if (m.packed !== undefined) { packs.get(m.packed)(m); packs.delete(m.packed); return; } if (hired.has(w) && m.failed !== undefined) { console.warn('world: a further ground worker: ' + m.why); hired.delete(w); w.terminate(); tired = performance.now() + 30000; return; } if (hired.has(w) && m.opened !== undefined) { w.need--; joins(w); return; }
+      const m = e.data; w.spoke = true; if (m.fetch) return archive.ask(w, m.fetch, m.name); if (m.unfetch) return archive.leave(w, m.unfetch); if (m.packed !== undefined) { packs.get(m.packed)(m); packs.delete(m.packed); return; } if (hired.has(w) && m.failed !== undefined) { console.warn('world: a further ground worker: ' + m.why); hired.delete(w); w.terminate(); tired = performance.now() + 30000; return; } if (hired.has(w) && m.opened !== undefined) { w.need--; joins(w); return; }
       if (m.opened !== undefined) { came_(`maps of ${names[m.opened]}, worker ${w.id}`); open[m.opened] = (open[m.opened] || 0) + 1; return; }
       if (m.failed !== undefined) { const b = m.failed; miss(`maps of ${names[b]}, worker ${w.id}`, m.why, () => { if (opens.has(b) && pool.includes(w)) w.postMessage(opens.get(b)); else came_(`maps of ${names[b]}, worker ${w.id}`); }, () => M._world_bare(b)); return; }
       if (m.dropped) { const t = flying.get(m.dropped); if (t) { landed(w, t.m); if (!t.off && !m.broken) give(w, t.m); } return; }      // wanted again in the meantime: once more
@@ -993,7 +1069,7 @@ async function mount(canvas, o) {
       const g = get(...a); if (!g || a[0] !== 'webgl2') return g;
       const first = g.getExtension('WEBGL_provoking_vertex'); if (first) first.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL);
       if (o.slice !== 0 && /Mac|iPhone|iPad/.test(navigator.platform)) slices(g, o.slice || 5e5);
-      if (o.lean) g.slim = (/[?&]slim=(\w*)/.exec(location.search) || [0, 'nbsc'])[1]; if (!o.check && !building) building = ahead(g); return g;
+      if (o.lean) g.slim = (/[?&]slim=(\w*)/.exec(location.search) || [0, 'nbscwo'])[1]; if (!o.check && !building) building = ahead(g); return g;
     };
     starts(true);
     window.Module = M = { canvas, world: page, locateFile: f => HERE + f, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };

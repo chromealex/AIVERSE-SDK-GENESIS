@@ -225,7 +225,7 @@ public:
 private:
     struct Ball { Vec centre; double reach=0; };
     struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; bool deep=false; int kind=0; bool few=false, far=false; };      // few: every second knot will do; far: the same for a phone, in every pass alike; deep: under water that hides it, only its depth is wanted      // quarter: only that one of the four, where its own tile is not there yet
-    std::unordered_map<Key,Node,Hash> nodes; std::vector<std::pair<double,Key>> gone_; std::size_t whole_=0; double swept_=0, born_=-1;      // gone_: of trim(); whole_: tiles that are there, born_: when the last one came
+    std::unordered_map<Key,Node,Hash> nodes; double born_=-1;      // when the last one came
     struct Known { Key key{}; const Node* node=nullptr; std::uint32_t epoch=0; };
     mutable std::array<Known,8> known{}; mutable std::size_t knownAt=0; std::uint32_t epoch=1;      // for height(): epoch changes with every tile that comes or goes
     /// The ground is drawn by many shaders with the same words, each without what cannot be on its tile: one that knows of cracks in ice,
@@ -250,6 +250,7 @@ private:
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe, darkPipe;
     gfx::BufferHandle ib, rough; gfx::TextureHandle blank, mud; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
     double now=0;
+    double swept=0; std::vector<std::pair<double,Key>> idle_;      // trim(): when it last went through the tiles; those out of the picture
     /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
     /// height in the picture shrinks with eye / distance, and with it by the root of that both its sides may grow; mountains stand
     /// up, so the share has a floor, higher the farther off. A function of the level alone, or neighbours would tear.
@@ -429,9 +430,11 @@ void main() {
         dev.setDeferredShaderBuild(false);
         return done;
     }
+    std::uint32_t version() const { return epoch; }       // another one whenever a tile has come or gone
     void lamp(bool on) { lamp_|=on; }                 // the searchlight is on
     bool failed() const { return broken; }
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
+    std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
     void begin(double seconds) { now=seconds; wishes.clear(); wanted=have=0; }
 
@@ -449,7 +452,7 @@ void main() {
         t.data=s.form; n.form=dev.createTexture(t); t.data=s.look; n.look=dev.createTexture(t); t.data=s.kind; n.kind=dev.createTexture(t);
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
         n.snow=false; for (int i=0;i<kTexels*kTexels && !n.snow;++i) n.snow=s.kind[i*4+1]>0 || s.look[i*4+3]>1;
-        n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); whole_+=std::size_t(n.ready)-std::size_t(again); if (!again) n.born=born_=now; n.seen=now;
+        n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); if (!again) n.born=born_=now; n.seen=now;
     }
     /// Made without its measured heights: stands until it comes anew.
     void poor(const Key& k) { if (const auto n=nodes.find(k); n!=nodes.end() && n->second.ready) { n->second.stale=true; n->second.asked=now; } }
@@ -469,27 +472,27 @@ void main() {
     void expect(int body) {
         for (int f=0;f<6;++f) { const Key k{body,f,0,0,0}; auto& n=nodes[k]; n.seen=now; if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e9}); }
     }
-    void free(gfx::Device& dev, Node& n) { if (n.ready) --whole_; dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); }
-    /// Drops what nobody has looked at for the longest time. A tile takes a third of a megabyte: over `calm` of them those go that were
-    /// out of sight for half a minute, a few in a frame; not the ones around the eye, for the camera and all that stands ask them for heights.
-    /// All over `most` goes after two seconds, a part in every frame: some hundred at once hold the picture.
+    void free(gfx::Device& dev, Node& n) { dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); }
+    /// Drops what nobody has looked at for the longest time. What is in the picture stays, and so does what has left it less than Frame::kIdle ago:
+    /// a look aside and back must not load a city's ground twice. Behind that, tiles go one by one, the oldest first, while there are over `calm` of
+    /// them; not the ones around the eye, for the camera and all that stands ask them for heights. With more than `most` out of the
+    /// picture patience is short. A tile takes a third of a megabyte. What was asked for and never came holds nothing and is not counted; it is forgotten once nobody waits for it.
     void trim(gfx::Device& dev, std::size_t most, std::size_t calm, int body, Vec eye) {
-        // Places that seek() has looked at and nobody has sent. They were never dropped and counted as tiles: after a few descents there were more of
-        // them than `most`, every tile went two seconds after it had left the picture, and for each one all of them were gone through.
-        if (now-swept_>1 || now<swept_) {
-            swept_=now; const auto was=nodes.size(); std::erase_if(nodes,[&](const auto& i) { const Node& n=i.second; return !n.ready && i.first.level>0 && n.seen<now-15 && n.asked<now-120; }); if (nodes.size()!=was) ++epoch;
+        // The list is long, so it is gone through once in a while, not in every frame, and what may go is let go a few at a time.
+        if (now<swept || now-swept>.25) {
+            swept=now; loaded=0; idle_.clear();
+            for (auto i=nodes.begin();i!=nodes.end();) {
+                const Node& n=i->second; if (!n.ready) { if (now-n.seen>Frame::kIdle && i->first.level>0) { i=nodes.erase(i); ++epoch; } else ++i; continue; }
+                ++loaded; if (i->first.level>0 && now-n.seen>2) idle_.push_back({n.seen,i->first}); ++i;
+            }
+            std::sort(idle_.begin(),idle_.end(),[](const auto& a, const auto& b) { return a.first>b.first; });       // the oldest last
         }
-        if (whole_<=calm) return;
-        const bool hard=whole_>most; gone_.clear();
-        for (const auto& [k,n]:nodes) {
-            if (!n.ready || k.level<1 || n.seen>=now-(hard ? 2 : 30)) continue;
-            if (!hard && (k.level<4 || (k.body==body && planet::length(n.centre-eye)<n.reach*3))) continue;
-            gone_.push_back({n.seen,k});
+        for (int few=4;!idle_.empty() && (idle_.size()>most || (loaded>calm && few>0));--few) {
+            const bool hard=idle_.size()>most; const auto [seen,k]=idle_.back(); if (!hard && now-seen<Frame::kIdle) return; idle_.pop_back();
+            const auto i=nodes.find(k); if (i==nodes.end() || !i->second.ready || i->second.seen>seen) continue;
+            if (!hard && (k.level<4 || (k.body==body && planet::length(i->second.centre-eye)<i->second.reach*3))) continue;
+            free(dev,i->second); nodes.erase(i); ++epoch; --loaded;
         }
-        const std::size_t few=!hard ? 4 : whole_-most<256 ? 16 : 48, count=std::min({few,gone_.size(),whole_-(hard ? most : calm)}); if (!count) return;
-        std::partial_sort(gone_.begin(),gone_.begin()+std::ptrdiff_t(count),gone_.end(),[](const auto& a, const auto& b) { return a.first<b.first; });
-        for (std::size_t k=0;k<count;++k) { const auto i=nodes.find(gone_[k].second); free(dev,i->second); nodes.erase(i); }
-        ++epoch;
     }
     /// The body is behind: its coarse ground stays for the way back, the rest comes again when it is asked for.
     void rest(gfx::Device& dev, int body) {
@@ -665,7 +668,7 @@ void main() {
                 for (int c=0;c<4;++c) {
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
                     if (nodes[q].ready) { if (!all) seek(seek,q,weight,n.high,kBlind); }
-                    else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || nodes.size()<800) want(q,weight*(stands ? 1 : 1e-3),!stands); }        // for the next turn of the head, while there are few
+                    else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || loaded<800) want(q,weight*(stands ? 1 : 1e-3),!stands); }        // for the next turn of the head, while there are few
                     else seek(seek,q,weight,n.high,kBlind);
                 }
                 ++wanted; have+=all;
@@ -728,7 +731,7 @@ void main() {
         const auto i=nodes.find(k); if (i==nodes.end() || i->second.ready) return Way::Here;
         if (now-i->second.seen<=patience) return Way::Wanted; i->second.asked=-1; return Way::Gone;
     }
-    bool fading() const { return whole_ && now-born_<.5; }
+    bool fading() const { return now-born_<.5; }
 
     /// within: how far the materials of the ground show, grains: how far single ones may, m.
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v, Macro& macro, double within, double grains, const Forest* forest) const {
