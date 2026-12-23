@@ -327,11 +327,11 @@ private:
         if (!look.sea || n<kLanes || n>largest || n%kLanes) return;
         const double step=tile.side(R)/n;
         const int row=n+3;
-        const Frame<Real> frame=blend(tile,n,step);
-        const IceField<Real> ice(iceKind(),frame,step);
         // The great bergs of the Earth stand in open water; a mesh too coarse to show it leaves it out.
         static thread_local std::vector<BergLane> lanes; lanes.clear();
         if (look.earth && floating && step<900) bergLanes(tile,R,[&](const Vec& v) { return height(v,2000); },lanes);
+        const Frame<Real> frame=blend(tile,n,step);
+        const IceField<Real> ice(iceKind(),frame,step);
         std::array<Vec,kLanes> d;
         for (int j=0;j<row;++j) {
             if (frame.nodes) rowOfNodes(n,j-1);
