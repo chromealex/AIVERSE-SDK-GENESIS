@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Planets of films for the site (examples/site/films, docs/film-planets.md): the system of the black hole of "Interstellar", the giant of "Star Wars" with its moon and the Death Star.
+"""Planets of films for the site (examples/site/films, docs/film-planets.md): the system of the black hole of "Interstellar", the giant of "Star Wars" with its moon and the Death Star, the three suns of "Pitch Black".
 
     python3 tools/world/films.py --bin BUILD        # BUILD holds genesis_globe; writes examples/site/films/systems.json
 
@@ -40,6 +40,54 @@ MOONS = [
     {"id": "film-death-star", "name": "Death Star", "radiusKm": 80, "km": 420000, "phase": 5.2, "station": True, "turn": 104, "color": [.2, .2, .2]},
 ]
 
+# "Pitch Black" (2000): a dry world of three suns where night falls only when a neighbour hides the sun, once in 22 years. In the film the planet stands between
+# its suns; no such place is stable. Here it goes round the small red star, close to it, and that star shares 22 years with a yellow giant and its hot neighbour,
+# thirteen times as far as the Earth from the Sun: tools/world/three_suns.py follows these orbits and the eclipses. The far pair is as old as the red dwarf,
+# 0.9 Gyr: 2.2 Suns have just swollen up, 1.9 not yet. All sizes, masses and orbits are ours; the film gives three suns, their colours, 22 years and the rings.
+# jd: the middle of the eclipse, where all phases are given; the planet stands then between its star and the far pair.
+SUNS3 = {"star": {"id": "film-m6-117-star", "name": "M6-117 A", "kelvin": 3800, "radiusSun": .53, "massSun": .55, "around": "main", "companions": [
+    {"id": "film-m6-117-b", "name": "M6-117 B", "kelvin": 5000, "radiusSun": 9, "massSun": 2.2, "au": 13.1, "days": 8035, "e": .05, "phase": .55, "apsis": 0, "tilt": 6},
+    {"id": "film-m6-117-c", "name": "M6-117 C", "kelvin": 8200, "radiusSun": 2.1, "massSun": 1.9, "host": "film-m6-117-b", "au": 2.4, "days": 670.6, "e": .05, "phase": 2.1, "apsis": 0, "tilt": 8}]},
+    "ra": 212, "dec": -24, "pc": 640, "jd": 2461406.375}
+SUNS3_AT = .4                                                                   # rad: where planet and neighbour stand in the middle of the eclipse
+SUNS3_PLANETS = [
+    {"id": "film-m6-117-giant", "name": "M6-117 g", "radiusEarth": 10.83, "au": .1944, "e": .004, "apsis": 0, "lean": .8, "node": SUNS3_AT, "dayHours": 17, "tiltDeg": 32, "season": .1, "color": "#a98f6e", "mass": 75, "rings": {"inner": 1.16, "outer": 1.66, "depth": 3.4, "seed": 7}},
+    {"id": "film-m6-117", "name": "M6-117", "radiusEarth": .97, "au": .24, "e": .012, "apsis": SUNS3_AT, "dayHours": 52, "tiltDeg": 25, "season": .3, "color": "#b98a5a", "bright": .27, "cloud": .06, "mass": .9, "vistas": "buttes,hoodoos,canyon", "soil": [.300, .180, .105], "sand": [.440, .300, .185],
+     "air": {"pressurePa": 90000, "oxygenPpm": 180000, "carbonDioxidePpm": 5000, "oceanPermille": 5}},
+]
+
+
+def light(star, au):
+    return star["radiusSun"] ** 2 * (star["kelvin"] / 5772) ** 4 / au ** 2
+
+
+def suns3_light():
+    """Of all three over the planet, against the Sun over the Earth."""
+    s, p = SUNS3["star"], SUNS3_PLANETS[1]
+    return [light(s, p["au"])] + [light(c, s["companions"][0]["au"]) for c in s["companions"]]
+
+
+def suns3(numbers):
+    row = {**SUNS3, "drawn": ["place", "orbit", "planet"], "planets": []}
+    m = SUNS3["star"]["massSun"]
+    for q in SUNS3_PLANETS:
+        o = {k: q[k] for k in ("id", "name", "radiusEarth", "au", "e", "apsis", "lean", "node", "dayHours", "tiltDeg", "season", "color", "rings", "bright") if k in q}
+        o["phase"], o["days"] = round(SUNS3_AT - q["apsis"], 4), round(365.25 * math.sqrt(q["au"] ** 3 / m), 4)
+        if "air" in q:
+            n = numbers[q["id"]]
+            n["name"], n["locked"], n["dayHours"], n["tiltDeg"], n["vistas"] = q["name"], False, q["dayHours"], q["tiltDeg"], q["vistas"]
+            n["make"]["env"][10:12] = q["tiltDeg"] * 10, q["dayHours"]
+            n["make"]["cloud"] = q["cloud"]
+            n["plants"] = {"canopy": None, "ground": None, "aquatic": None}         # the film shows bare ground and old bones
+            n["ground"].update(soil=q["soil"], sand=q["sand"])
+            o["numbers"] = n
+            print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {o['days']} days, light {[round(v, 3) for v in suns3_light()]}")
+        else:
+            flux = light(SUNS3["star"], q["au"])
+            o["gas"] = {"massEarth": q["mass"], "gravityG": round(q["mass"] / q["radiusEarth"] ** 2, 2), "fluxEarth": round(flux, 3), "teqK": round(278.5 * flux ** .25), "locked": False, "hours": q["dayHours"], "estimated": ["mass"]}
+        row["planets"].append(o)
+    return row
+
 
 def yavin(numbers):
     s = YAVIN["star"]
@@ -69,6 +117,10 @@ def main():
     p.add_argument("--bin", type=Path, required=True)
     tool = p.parse_args().bin / "genesis_globe"
     asks = [{"id": q["id"], "exoplanet": {"starTemperatureK": 5700, "starMassSun": 1, "ageGyr": 4.5, "semiMajorAU": round(q["light"] ** -.5, 4), "starLuminositySun": 1, "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}} for q in PLANETS + [{**m, "radius": m["radiusKm"] / 6371} for m in MOONS if "air" in m]]
+    # Three suns of 3800, 5000 and 8200 K: the model takes one, as strong as all and of the temperature between them.
+    three, q = suns3_light(), SUNS3_PLANETS[1]
+    kelvin = round(sum(f * t for f, t in zip(three, (3800, 5000, 8200))) / sum(three))
+    asks.append({"id": q["id"], "exoplanet": {"starTemperatureK": kelvin, "starMassSun": 1, "ageGyr": .9, "semiMajorAU": round(sum(three) ** -.5, 4), "starLuminositySun": 1, "massEarth": q["mass"], "radiusEarth": q["radiusEarth"], **q["air"]}})
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as f:
         f.write("".join(json.dumps(a) + "\n" for a in asks))
         f.flush()
@@ -97,7 +149,7 @@ def main():
             o["surge"] = q["surge"]
         row["planets"].append({**o, "numbers": n})
         print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {o['days']} days, {o['au']} au")
-    (ROOT / "examples/site/films/systems.json").write_text('{"systems":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in (row, yavin(numbers))) + "\n]}\n", encoding="utf-8")
+    (ROOT / "examples/site/films/systems.json").write_text('{"systems":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in (row, yavin(numbers), suns3(numbers))) + "\n]}\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
