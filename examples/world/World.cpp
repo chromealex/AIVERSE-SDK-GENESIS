@@ -53,6 +53,7 @@
 #include "engine/data/Json.h"
 #include "engine/platform/Platform.h"
 #include "engine/render/Prisma.h"
+#include <array>
 #include <bit>
 #include <chrono>
 #include <cmath>
@@ -61,6 +62,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <set>
 #include <tuple>
 #include <unordered_set>
 #include <emscripten/emscripten.h>
@@ -96,6 +98,8 @@ EM_JS(void, pageBefore, (), { Module['world'].before(); });
 /// Milliseconds since the last question in which the page had nothing to do.
 EM_JS(double, pageIdle, (), { return Module['world'].idle(); });
 /// Between these the picture itself is drawn: whatever is not ready may be left out of this frame.
+/// Drawings left out so far in this picture because their program is not built.
+EM_JS(int, pageLeft, (), { return GLctx.late | 0; });
 EM_JS(void, pagePatient, (int on), { GLctx.patient=on; });
 /// Between these a question whether a program is ready is answered in truth, on phones by building it at once.
 EM_JS(void, pageDemand, (int on), { GLctx.demand=on; });
@@ -397,6 +401,29 @@ public:
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
     bool lately=true;          // nobody has seen a picture yet
+    /// Long shaders of the layers that have yet to draw for the first time (Layer::heavy).
+    struct Part { Layer* layer; std::size_t k; std::uint32_t id; }; std::vector<Part> parts_; std::set<std::uint32_t> played_, undressed_; gfx::BufferHandle nothing_[2]; double last_=-10; bool unready_=false; std::uint64_t played_at_=0;
+    bool untried(int body) {
+        parts_.clear(); std::vector<gfx::PipelineHandle> list;
+        for (const auto& l:layers) {
+            if ((l->host()>=0 && l->host()!=body) || !shows(*l,body) || (l.get()==grass && !extra[std::size_t(body)].wood)) continue;
+            list.clear(); l->heavy(list); for (std::size_t k=0;k<list.size();++k) if (list[k].valid() && !played_.count(list[k].id) && !undressed_.count(list[k].id)) parts_.push_back({l.get(),k,list[k].id});
+        }
+        return !parts_.empty();
+    }
+    /// In the opaque pass: one corner of nothing with each of them. The page leaves out what is not built yet and builds it, all side by side; the first that has really
+    /// drawn is the only one of its picture, and the next waits until the card has done it, or their stops would add up to one of many seconds.
+    void rehearsal(gfx::Device& d, const Frame& f) {
+        if (parts_.empty() || seconds-last_<.4 || (played_at_ && d.gpuCompletedFence()<played_at_)) return; static const std::array<std::uint8_t,8192> none{};
+        if (!nothing_[0].valid()) { gfx::BufferDesc b; b.size=256; b.data=none.data(); b.label="rehearsal"; b.type=gfx::BufferType::Vertex; nothing_[0]=d.createBuffer(b); b.type=gfx::BufferType::Index; nothing_[1]=d.createBuffer(b); }
+        for (const auto& p:parts_) {
+            for (int i=0;i<5;++i) d.setUniforms(i,none.data(),none.size());
+            if (!p.layer->dress(d,f,p.k)) { undressed_.insert(p.id); continue; }
+            const int left=pageLeft(); d.setVertexBuffer(nothing_[0]); d.setIndexBuffer(nothing_[1]); d.drawIndexed(3);
+            if (pageLeft()==left) { played_.insert(p.id); last_=seconds; played_at_=d.gpuSubmissionFence(); break; }
+        }
+        parts_.clear(); bindSun(renderer);
+    }
     int blunt_=0; double moved_=-100, stood_=0, tuning_=0; int tuned_=-1;      // pageBlunt(); when the eye last moved
     void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
@@ -1489,7 +1516,9 @@ public:
         const bool strode=std::fabs(altitude-stood_)>std::max(std::fabs(altitude),1.0)*2e-3; stood_=altitude; if (course.moving() || dive.on() || strode) moved_=seconds;
         const bool rested=blunt_<0 || seconds-moved_>1 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested);
         // On a computer the same for the first drawing, which holds the picture however the shader was built: while the planet is looked at from afar and nothing moves.
-        const bool rehearse=blunt_<0 && !lean && frames>60 && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && seconds-moved_>1.5 && (near==tuned_ ? tuning_<20 : (tuned_=near,tuning_=0,true)) && ground.untried(extra[std::size_t(near)].airy); if (rehearse) tuning_+=dt; ground.rest(still>.5,rehearse);
+        const bool afar=blunt_<0 && !lean && frames>60 && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && seconds-moved_>1.5 && (near==tuned_ ? tuning_<40 : (tuned_=near,tuning_=0,undressed_.clear(),true));
+        const bool unready=afar && ground.untried(extra[std::size_t(near)].airy); if (unready_ && !unready) { last_=seconds; played_at_=submitted; } unready_=unready;
+        parts_.clear(); const bool part=afar && untried(near), rehearse=unready || part; if (rehearse) tuning_+=dt; ground.rest(still>.5,rehearse);
         pageDemand(1); const bool more=frames>20 && rested && (altitude<2e5 || early || rehearse) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse) dirty=true;
         if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (const int next=hostOf(course.wanted()); extra[std::size_t(next)].globe) ground.expect(next);
@@ -1743,6 +1772,9 @@ public:
         renderer.drawCustomOpaque([&](gfx::Device& d) {
             const Patient patient(true,frames>20);     // the engine's models come right after this, up to drawCustom: a craft whose program is not built held the picture for seconds
             bindSun(renderer);              // slot 1 as everybody expects it, also when no ball is drawn after the marches
+            // Grass, trees and animals go before the ground they stand on: its shader is the longest of all, and under them the card then leaves it out.
+            const auto stands=[&](const Layer* l) { return l==grass || l==forest || l==herd || l==fauna; }; const bool before=!submerged && !views[std::size_t(near)].tiles.empty() && !(epoch->stands() && near==aged);
+            if (before) { for (const auto& l:layers) if (stands(l.get()) && shows(*l,near)) l->opaque(d,views[std::size_t(near)].frame); bindSun(renderer); }
             for (auto i=items.rbegin();i!=items.rend();++i) {
                 const auto k=std::size_t(i->body); const auto& v=views[k];
                 if (submerged && i->body!=near) continue;                 // no moon and no star shines through the water: what is seen of the sky its surface draws
@@ -1753,7 +1785,8 @@ public:
                 else if (giant && giant->draws(v.frame)) {}      // its layer has a ball of its own
                 else if (!ground.has(i->body) || v.frame.pixels<=30) heaven.ball(d,renderer,v.frame,visible(space.bodies[k],v.frame,pixel),v.air,extra[k].skin);
             }
-            for (const auto& i:items) for (const auto& l:layers) if (shows(*l,i.body)) l->opaque(d,views[std::size_t(i.body)].frame);
+            for (const auto& i:items) for (const auto& l:layers) if (shows(*l,i.body) && !(before && i.body==near && stands(l.get()))) l->opaque(d,views[std::size_t(i.body)].frame);
+            if (!parts_.empty()) rehearsal(d,views[std::size_t(near)].frame);
             if (ours>=0) { const double far=std::max(length(to[std::size_t(ours)]),1.); const float3 star=toScene(normalize(to[std::size_t(ours)]*-1)); const float power=float(clampd(reference*reference/(far*far),.02,30))*.85f; belt.stones(d,jittered.camera,w,h,star,{power,power*.985f,power*.96f}); }
             // At the star itself nothing else has an air to look through: its place and size come from here.
             if (near==sun) {

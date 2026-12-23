@@ -276,17 +276,22 @@ void mcBed(int i,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout vec3 alb,inou
   McHit hit=McHit(-1e9,vec3(0,0,1),uvec2(0),0.,0.); float far=.02;
   // Dust fills the bed up to a level that rises and falls.
   float swell=mcNoise(block,p,.015625,41u)*.6+mcNoise(block,p,.00390625,42u)*.4,level=D*mix(-1.8,1.5,smoothstep(0.,1.,B.y+(swell-.5)*.9*B.y));
-  hit.t=level/w.z; bool grain=false; McHit bare=hit;
-  if(B.z>0.){ mcPile(block,.0088,B.z*.5,vec2(.10,.30),vec2(.02,.10),A.z*.7,A.w,key+11u,vec3(p,0),w,-far,far,hit); mcPile(block,.0034,B.z,vec2(.10,.30),vec2(.0,.12),A.z*.8,A.w,key+12u,vec3(p,0),w,-far,far,hit); }
-  if(some>0.) mcPileTurned(block,D*1.9,.38+A.y*.5,vec2(.17,.44),vec2(-.24,.14),A.z,A.w,key+13u,vec3(p,0),w,-far,far,hit);
-  if(fine>0.){ mcPile(block,D*1.02,.74,vec2(.28,.60),vec2(-.42,.18),A.z,A.w,key+14u,vec3(p,0),w,-far,far,hit); if(hit.t<0.) mcPileTurned(block,D*.90,1.,vec2(.40,.62),vec2(-.95,-.45),A.z,A.w,key+15u,vec3(p,0),w,-far,far,hit); }
-  grain=hit.t>bare.t; float seen=grain?smoothstep(1.4,3.6,2.*hit.r/px):0.; vec3 at=vec3(p,0)+w*hit.t; vec3 grit=macroGrit(key+77u,block,at.xy,D*1.2,px);
-  // The star reaches it past its neighbours?
-  float shade=1.,cast_=1.; if(sun.z>.02){ McHit s=McHit(D*.10,vec3(0),uvec2(0),0.,0.); vec3 l=normalize(vec3(sun.xy,max(sun.z,.2))),o=at+hit.n*D*.03; float e=D*.10;
-    if(fine>0.){ mcPile(block,D*1.02,.74,vec2(.28,.60),vec2(-.42,.18),A.z,A.w,key+14u,o,l,e,far,s); if(s.t<=e) mcPileTurned(block,D*1.9,.38+A.y*.5,vec2(.17,.44),vec2(-.24,.14),A.z,A.w,key+13u,o,l,e,far,s); }
-    if(s.t>e&&s.id!=hit.id) shade=max(B.x*.55,.30);
-    if(B.z>0.){ s.t=e; mcPile(block,.0034,B.z,vec2(.10,.30),vec2(.0,.12),A.z*.8,A.w,key+12u,o,l,e,far,s); mcPile(block,.0088,B.z*.5,vec2(.10,.30),vec2(.02,.10),A.z*.7,A.w,key+11u,o,l,e,far,s); if(s.t>e&&s.id!=hit.id) cast_=0.; }
-    if(grain&&hit.r>D*1.2) cast_*=smoothstep(-.02,.42,dot(hit.n,sun)); cast_=max(cast_,B.x*.85); }
+  hit.t=level/w.z; float bare=hit.t; bool grain=false; float seen=0.,shade=1.,cast_=1.,e=D*.10; vec3 at,grit;
+  // Five kinds of bodies on the ray from the eye, then four of them again on the way to the star: one place in the program walks every pile. Written out one after
+  // another they made it many times longer, and a card pays for that in every pixel. The number of rounds is not known to the compiler, so it leaves them a loop.
+  McHit met=hit; vec3 o=vec3(p,0),ray=w; float from=-far; const mat2 T=mat2(.6,-.8,.8,.6); int rounds=(sun.z>.02?9:5)*mcBlock.w;
+  for(int j=0;j<=rounds;j++){
+    if(j==5){      // the eye has met what it meets
+      hit=met; grain=hit.t>bare; seen=grain?smoothstep(1.4,3.6,2.*hit.r/px):0.; at=vec3(p,0)+w*hit.t; grit=macroGrit(key+77u,block,at.xy,D*1.2,px); met=McHit(e,vec3(0),uvec2(0),0.,0.); ray=normalize(vec3(sun.xy,max(sun.z,.2))); o=at+hit.n*D*.03; from=e; }
+    if(j==7){ if(met.t>e&&met.id!=hit.id) shade=max(B.x*.55,.30); met.t=e; }      // the star reaches it past its neighbours?
+    if(j==rounds) break;
+    int k=j<5?j:8-j; if(k<2?B.z<=0.:k==2?(j<5?some<=0.:fine<=0.||met.t>e):fine<=0.||k==4&&met.t>=0.) continue;
+    bool turned=k==2||k==4; float cell=k==0?.0088:k==1?.0034:k==2?D*1.9:k==3?D*1.02:D*.90,keep=k==0?B.z*.5:k==1?B.z:k==2?.38+A.y*.5:k==3?.74:1.;
+    vec4 how=k==0?vec4(.10,.30,.02,.10):k==1?vec4(.10,.30,.0,.12):k==2?vec4(.17,.44,-.24,.14):k==3?vec4(.28,.60,-.42,.18):vec4(.40,.62,-.95,-.45);
+    // Turned by the angle of a triangle 3, 4, 5: see mcPileTurned.
+    McHit one=met; mcPitch=turned?1.6:8.; mcPile(turned?ivec2(3*block.x+4*block.y,3*block.y-4*block.x):block,cell,keep,how.xy,how.zw,j<5?A.z*(k==0?.7:k==1?.8:1.)*smoothstep(1.,2.5,cell*how.y/px):-.97,A.w,key+11u+uint(k),turned?vec3(T*o.xy,o.z):o,turned?vec3(T*ray.xy,ray.z):ray,from,far,one);
+    if(one.t!=met.t){ if(turned) one.n.xy=one.n.xy*T; met=one; } }
+  mcPitch=8.; if(sun.z>.02){ if(met.t>e&&met.id!=hit.id) cast_=0.; if(grain&&hit.r>D*1.2) cast_*=smoothstep(-.02,.42,dot(hit.n,sun)); cast_=max(cast_,B.x*.85); }
   float deep=clamp((at.z-max(level,-D*.8))/(D*.9)+.10,0.,1.),open=mix(.42,1.,deep);
   if(grain){ vec4 e=mcBytes(hit.id.y*0x9E3779B1u^hit.id.x); vec4 M=mcBedC[i]; float c1=M.x,c2=c1+M.y,c3=c2+M.z; vec3 K1=mix(vec3(.70,.68,.66),vec3(.62),M.w),K2=mix(vec3(1.22,1.01,.86),vec3(1.16,1.12,1.04),M.w); const vec3 K3=vec3(1.50,1.45,1.36); vec3 k=e.y<c1?K1:e.y<c2?K2:e.y<c3?K3:vec3(1); k/=1.+(K1-1.)*M.x+(K2-1.)*M.y+(K3-1.)*M.z; if(hit.r>D*1.1) k=mix(k,vec3(dot(k,vec3(.3333))),.35)*.5+.5; float body=.86+.28*e.x;
     vec3 stone=alb*k*body*(1.+grit.z*.5); alb=mix(alb,stone,seen); vec3 N=normalize(hit.n+vec3(grit.xy*.34,0)); N=normalize(mix(N,sun,B.x*.30)); h=normalize(mix(h,N,seen)); rough=mix(rough,mix(.88,.34,B.w*step(.45,e.z)),seen); }
