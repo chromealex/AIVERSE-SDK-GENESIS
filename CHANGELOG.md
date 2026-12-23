@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Sound on the site](docs/sound.md): neutron stars beat in the true time of their turning; other stars are no longer called the Sun, and giants are heard.
 - World viewer: land below the level of the sea (Death Valley, the shores of the Dead Sea, polders) is land: no water, no sea bed on it, and one walks there.
 - World viewer on AIVERSE: [eruptions](docs/plumes.md) of Europa, Enceladus and Io are torn into jets instead of smooth beams, bright against the Sun and nearly clear from the side. They stand in their cracks at every distance; Europa has a crack of its own, Enceladus lit walls, blocks and slides. Dust is drawn at half size, 1.5 to 14 times cheaper without a video card.
 - Cities: the ground of a town is level, without cones and steps from the faults of the height tiles; rivers of the Arctic survey no longer have their bridges in them as walls of earth that came up through the deck; ramps do not go under the ground ([docs](docs/cities.md#мосты-и-развязки)).
