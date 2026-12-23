@@ -36,12 +36,13 @@ int main(int argc, char** argv) {
     const std::vector<const char*> bodies=argc>2 ? std::vector<const char*>(argv+2,argv+argc) : std::vector<const char*>{"earth","kepler-452b","planet-of-an-f-star-hypothetical","super-earth-of-a-k-star-hypothetical","life-aera","life-nox","life-grava","life-lethe","life-vihor","life-quartz"};
     for (const char* body:bodies) {
         auto kinds=faunaKinds(table,body); if (kinds.empty()) { check(false,std::string(body)+" has nobody"); continue; } check(kinds.size()>=(argc>2 ? 1u : 3u),std::string(body)+": no kinds"); for (std::size_t i=0;i<kinds.size();++i) { kinds[i].beast=int(i); for (std::size_t j=0;j<kinds[i].forms.size();++j) if (kinds[i].forms[j].own) kinds[i].forms[j].beast=int(i+100*(j+1)); }
-        const auto lands=kinds; const auto home=lands.empty() || lands[0].lands.empty() || argc<3 ? Fauna::Land{-5,-5,33,33} : lands[0].lands[0]; const double homeLat=(home.south+home.north)/2, homeLon=(home.west+home.east)/2; Fauna f; f.set(toy.radius(),7,kinds);
+        const auto lands=kinds; const auto home=lands.empty() || lands[0].lands.empty() || argc<3 ? Fauna::Land{-5,-5,33,33} : lands[0].lands[0]; double homeLat=(home.south+home.north)/2, homeLon=(home.west+home.east)/2; Fauna f; f.set(toy.radius(),7,kinds);
         for (int k=0;k<f.kinds();++k) {
             const std::string name=std::string(body)+" "+table.word("planets."+std::string(body)+".kinds."+std::to_string(k)+".file");
             f.seek(k,planet::direction(10,20)); Fauna::Found at; int turns=0;
             while (!f.found(at) && ++turns<4000) { f.step(planet::direction(10,20),planet::direction(10,20),1e6,0,ground); answer(f,toy); }
             check(at.kind==k,name+" is not found"); if (at.kind!=k) continue;
+            if (argc>2 && k==0) { homeLat=planet::latitude(at.dir); homeLon=planet::longitude(at.dir); }      // a small land: the descent is over somebody
             ++seen; const auto& kind=lands[std::size_t(k)];
             if (!kind.lands.empty()) { const double a=planet::latitude(at.dir), o=planet::longitude(at.dir); check(std::any_of(kind.lands.begin(),kind.lands.end(),[&](const auto& l) { return a>=l.south && a<=l.north && o>=l.west && o<=l.east; }),name+" is out of its land"); }
             check(toy.height(at.dir,1)>1.5,name+" stands in the sea");
@@ -71,7 +72,7 @@ int main(int argc, char** argv) {
         put(x,a.step(p,p,20,0,ground)); put(y,b.step(q,q,900,0,ground)); check(x==y,std::string(body)+": the herds hang on the camera");
     }
     // Looks inside a kind: the sexes, calves and coats stand in the herd in their shares, no more males than there may be, guests on their own land.
-    {
+    if (argc<3) {
         const auto kinds=faunaKinds(table,"earth"); int herds=0, mixed=0, males=0, others=0, calves=0; std::size_t lion=kinds.size();
         for (std::size_t i=0;i<kinds.size();++i) if (table.word("planets.earth.kinds."+std::to_string(i)+".file")=="lion") lion=i;
         check(lion<kinds.size() && kinds[lion].forms.size()==3 && kinds[lion].forms[0].most==2,"the lion has no looks");
