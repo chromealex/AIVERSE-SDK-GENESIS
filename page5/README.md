@@ -1,0 +1,1 @@
+Page 3cca177c over gh-pages 779e9b2c on a Mac, 1920x1080: ground2 and forest55 in WebKit, then stopped for the next page. Beside another bench all the time. The lines with "standing" hold medians of the page counters over 240 frames, 10 s after pages(1).
