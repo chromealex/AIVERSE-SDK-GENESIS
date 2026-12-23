@@ -175,6 +175,7 @@ struct Spot {
 class Course {
 public:
     static constexpr double kReach=1.2e13;  // the wheel goes on past the overview, until the whole Solar System is in the picture
+    static constexpr double kCloud=2.6e16;  // and from the Sun itself until its cloud of comets is
     static constexpr double kLens=.3202;    // tangent of half the height of the picture (fov .62)
 
     // ---- what the page and the hand ask for
@@ -258,7 +259,7 @@ public:
             }
         }
         const double was=spot_.distance;
-        overview_=false; slack_=0; spot_.distance=course::clamp(was*f,std::min(was,free_ ? b.craft ? b.closest : b.gas>0 ? b.radius*1.5 : open_ ? kVoid : 20. : b.closest),std::max({far_*1.8,kReach,was}));
+        overview_=false; slack_=0; spot_.distance=course::clamp(was*f,std::min(was,free_ ? b.craft ? b.closest : b.gas>0 ? b.radius*1.5 : open_ ? kVoid : 20. : b.closest),std::max({far_*1.8,b.span>0 && !b.bare ? kCloud : kReach,was}));
         if(free_ && f<1 && aimed_ && grip_==Beside) aside_=aside_*f;       // the pointer is beside the craft: on to its middle
         // Out again without a point to hold: the body comes back to the middle as it gets small.
         if(open_) { if(f>1 && spot_.distance>1e12) aside_=aside_*std::min(1.,spot_.distance*.5/std::max(length(aside_),1.)); }

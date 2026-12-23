@@ -9,6 +9,8 @@
 #include "Beam.h"
 #include "RingEye.h"
 #include "Belt.h"
+#include "Oort.h"
+#include "Zodiac.h"
 #include "Clouds.h"
 #include "Course.h"
 #include "Giant.h"
@@ -247,6 +249,7 @@ public:
     Undersea* undersea=nullptr; bool submerged=false;
     Sky stars;
     Belt belt; int ours=-1;                     // ours: our Sun, the only star whose small bodies are known
+    Zodiac zodiac; Oort oort; float oortSign[3]{0,0,0};      // the sign: where the name of the Oort cloud stands, shares of the page, and how strong it is
     double jd=2461397.5, seconds=0, altitude=0, footing=0, over=0, share=0;
     Giant* giant=nullptr;                       // Jupiter, Saturn, Uranus, Neptune: from their overview to their glowing gas
     // The hour somebody chose: the star stands over this place of one body. The orbits, the moons and the craft keep the true time.
@@ -1305,7 +1308,7 @@ public:
         auto& x=extra[std::size_t(i)]; if (space.bodies[std::size_t(i)].gone) return;
         if (what==4) { x.clouds.layer=rgba; x.clouds.layerWidth=w; x.clouds.layerHeight=h; if (clouds && x.cloudy && !clouds->add(*dev,i,x.clouds)) pageFail(clouds->error().c_str()); x.clouds.layer=nullptr; dirty=true; return; }
         if (what==2 && rings) {
-            const auto& b=space.bodies[std::size_t(i)]; RingSet s=ringsOf(b.id); s.radius=b.radius; s.flattening=b.flat; s.inner=b.rings[0]/b.radius; s.outer=b.rings[1]/b.radius; if (b.id!="saturn") s.gain=x.skin.gain;
+            const auto& b=space.bodies[std::size_t(i)]; RingSet s=ringsOf(b.id); s.radius=b.radius; if (b.flat>0) s.flattening=b.flat; s.inner=b.rings[0]/b.radius; s.outer=b.rings[1]/b.radius; if (b.id!="saturn") s.gain=x.skin.gain;
             s.profile=rgba; s.profileWidth=w; s.profileHeight=h; if (!rings->add(*dev,i,s)) pageFail("rings: no picture");
             // A place in the rings becomes the block that is really there.
             moor(i);
@@ -1733,6 +1736,13 @@ public:
         stars.look(space,worlds,look,jd,unit,rows,h);
         ours=-1; if (!space.airy(near)) for (std::size_t i=0;i<n;++i) if (space.bodies[i].id=="sun" && sunOf(near)==int(i)) ours=int(i);
         if (ours>=0) belt.look(*dev,to[std::size_t(ours)],near,to[std::size_t(near)],R,rows,unit,jd,camera,w,h);
+        // The dust between the planets and the far comets: of our Sun, today; at another age nobody knows how much of them there was.
+        oortSign[2]=0; const bool around=ours>=0 && !submerged && (!era.on || era.today) && !holes.on();
+        if (around) {
+            const Vec eye=to[std::size_t(ours)]; oort.points=lean ? 2500 : 7000; oort.look(eye,rows,unit); zodiac.look(eye,rows,true); if (zodiac.busy()) dirty=true;
+            const Vec v=oort.sign(look.axes.y); const double z=-dot(v,look.axes.z), strong=oort.shown()*(1-clampd(look.galaxy*20,0,1));
+            if (z>0 && strong>.01) { oortSign[0]=float(.5+.5*(dot(v,look.axes.x)/(z*Course::kLens*w/h)+look.lens[0])); oortSign[1]=float(.5-.5*(dot(v,look.axes.y)/(z*Course::kLens)+look.lens[1])); oortSign[2]=float(strong); }
+        }
         if (pits) {
             if (fall.on()) holes.watch(fall.r(),fall.v()); else holes.rest();
             std::vector<HoleLamp> lamps; const auto& f=views[std::size_t(std::max(pit,0))].frame;
@@ -1805,6 +1815,7 @@ public:
             if (!submerged && (!holes.on() || beacon<0)) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
             if (!submerged && !holes.on()) clusters.draw(d,jittered.camera,w,h,dark);
             if (!submerged) galaxies.draw(d,jittered.camera,w,h,dark*outskirts());
+            if (around) { const float clear=float(dark*(1-clampd(course.view().galaxy*20,0,1))); zodiac.draw(d,jittered.camera,w,h,clear); oort.draw(d,jittered.camera,w,h,clear); }
             // Dust belongs to the view from afar: from a planet the belts are not to be seen.
             if (era.dusty() && sunOf(near)==era.sun) { era.dust(d,jittered.camera,cx,cy,cz,to[std::size_t(era.sun)],rows,w,h,seconds); bindSun(renderer); }
             if (ours>=0 && !submerged && (!era.on || era.today)) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-(lean ? 2.1 : 1))/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
@@ -2153,6 +2164,10 @@ EMSCRIPTEN_KEEPALIVE void world_belts(double all) { app->belt.expect(all); }
 EMSCRIPTEN_KEEPALIVE double world_belt_have() { return app->belt.have(); }
 EMSCRIPTEN_KEEPALIVE double world_belt_want() { return app->belt.want(); }
 EMSCRIPTEN_KEEPALIVE double world_stones() { return app->belt.shown(); }
+/// The place of a body that is turned now to a point of the sky (right ascension, declination, degrees): latitude and longitude, degrees.
+EMSCRIPTEN_KEEPALIVE const double* world_toward(int body, double ra, double dec) { static double s[2]; const Vec d=app->space.axes(body,app->jd).in(course::sky(ra,dec)); s[0]=std::asin(clampd(d.y,-1,1))*180/kPi; s[1]=std::atan2(-d.z,d.x)*180/kPi; return s; }
+/// Where the name of the Oort cloud stands: x and y in shares of the page, how strong, 0..1.
+EMSCRIPTEN_KEEPALIVE const float* world_oort() { return app->oortSign; }
 /// Rows of six floats: body (-1: the centre of the Galaxy, -2 and below: a named galaxy, -2-its number; -1000 and below: a star of a cluster), x and y in shares of the page, radius in pixels, strength, rank.
 EMSCRIPTEN_KEEPALIVE const float* world_names(int* count) {
     static std::vector<float> o; o.clear();
