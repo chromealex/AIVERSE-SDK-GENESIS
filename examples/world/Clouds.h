@@ -39,7 +39,7 @@ struct CloudQuality {
     bool cirrus=true;           // the thin clouds over the others
     int square=1024;            // texels of a side of the two squares of weather around the eye
     int strips=32, parts=1;     // pictures over which a sheet of the whole planet and the two squares are drawn
-    int roof=256, roofs=2, roofSteps=20;        // of the light under them: texels of a square, how many of them, looks along a ray; 0: no shade of clouds
+    int roof=256, roofs=2, roofSteps=24;        // of the light under them: texels of a square, how many of them, looks along a ray; 0: no shade of clouds
     int rays=300;               // lines of the picture of the shafts of light, 0: none
     double haste=5400;          // how many times faster than in truth the weather runs when seen from orbit, at most
     // A phone's whole picture has a tenth of the points of one pair of squares: drawn in one go they stopped a descent, and at full haste they were wanted every half a second.
@@ -503,9 +503,10 @@ vec3 volumeGlow(vec3 p,vec4 m){ return vec3(0.); }
 layout(std140) uniform U0 { vec4 mX,mY,mS,mHow; };
 in vec2 vUv; layout(location=0) out vec4 o;
 void main(){ vec3 S=mS.xyz, q=mX.xyz*(vUv.x*2.-1.)+mY.xyz*(vUv.y*2.-1.), w=cEye.xyz+q; o=vec4(1.,0.,0.,1.); vec2 low=hit(w,S,cGale.w+cDeck.x), top=hit(w,S,cGale.w+cDeck.y); if(top.y<top.x) return;
-  float a=low.y>low.x?low.y:-dot(w,S), b=min(top.y,a+4e5), dt=(b-a)/float(LOOKS), od=0., m=0., mm=0.; if(dt<=0.) return; weatherFrom(normalize(w+S*(a+b)*.5));
-  for(int i=0;i<LOOKS;i++){ vec3 p=q+S*(a+(float(i)+.5)*dt); float e=body(p,max(mHow.x,dt*.3),false)*dt; if(e>0.){ float h=(high(p)-cDeck.x)/(cDeck.y-cDeck.x); od+=e; m+=e*h; mm+=e*h*h; } }
-  if(od<=0.) return; m/=od; mm=sqrt(max(mm/od-m*m,0.)); float ray=exp(-.8*od), all=max(1./(1.+.22*od),.16); o=vec4(ray,max(all-ray,0.),m,mm*1.7+.03); }
+  float a=low.y>low.x?low.y:-dot(w,S), b=min(top.y,a+4e5), od=0., m=0., mm=0.; if(b<=a) return; weatherFrom(normalize(w+S*(a+b)*.5));
+  // Most clouds are shallow and stand at the bottom of the layer: the steps are short there, else small ones threw no shade.
+  for(int i=0;i<LOOKS;i++){ float u=float(i)/float(LOOKS), v=float(i+1)/float(LOOKS); u=u*u*sqrt(u); v=v*v*sqrt(v); float dt=(b-a)*(v-u); vec3 p=q+S*(a+(b-a)*(u+v)*.5); float e=body(p,max(mHow.x*.4,dt*.2),false)*dt; if(e>0.){ float h=(high(p)-cDeck.x)/(cDeck.y-cDeck.x); od+=e; m+=e*h; mm+=e*h*h; } }
+  if(od<=0.) return; m/=od; mm=sqrt(max(mm/od-m*m,0.)); float ray=exp(-1.6*od), all=max(1./(1.+.5*od),.16); o=vec4(ray,max(all-ray,0.),m,mm*1.7+.01); }
 )";
     // Shafts of light. The air drawn everywhere else is that of an open sky: here its glow is taken back where a cloud stands before the star. Under
     // clouds the air is moist and drops swell in it: a thin haze up to their lower side, thicker the cloudier the climate, shows the light that
