@@ -1,5 +1,6 @@
 // «Другие звёзды»: every known planet of the archive (catalog/planets.json) on the wheel of the main screen, with a search and a few filters.
 //   dead: {stars: [...], dress, words} of neutrons.js: neutron stars, those without planets too
+//   lone: planets without a star, worlds of rogues.js: they stand on the wheel by themselves
 //   const stars=await GenesisStars({sky,anchor,onFrame,atlas,open});   atlas: worlds of the atlas at other stars, they stand first
 //   stars.list                 worlds that pass the filters now;  stars.find(id) one by its address, whatever the filters
 //   stars.seek(form,changed)   draws the search and the filters, calls changed(list,typing)
@@ -9,7 +10,7 @@
 // Nobody has seen these planets: catalog/view.js draws them from their numbers, and the page says so.
 // With `nested` the wheel holds the stars themselves, drawn by star.js from their temperature and radius; w.kids are the planets of a star, w.parent of a
 // planet is its star, w.system() says the same to the scene in the words of world/systems.json. What nobody has measured is estimated, and w.notes say so.
-window.GenesisStars=async function({sky,anchor,onFrame,atlas,open,nested,dead}){
+window.GenesisStars=async function({sky,anchor,onFrame,atlas,open,nested,dead,lone=[]}){
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,LY=3.26156,AU=149597870.7;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),two=x=>T.num(x,Math.max(0,2-Math.floor(Math.log10(Math.abs(x)||1))-1));
@@ -107,10 +108,10 @@ if(nested)for(const p of all){const w=byId.get(p.id);if(!w.cat||w.flies)continue
 
 // ---- search and filters ---------------------------------------------------------------------------
 const want={q:'',on:new Set()},TYPE={rock:['rock','ocean'],neptune:['mini','neptune'],giant:['giant']},NEAR=50;
-const CHIPS=[['rock','Каменные'],['neptune','Нептуны'],['giant','Газовые гиганты'],['water','Возможна жидкая вода'],['near','до {n} св. лет'],...(dead?[['dead','Нейтронные звёзды']]:[])],classes=new Set();
+const CHIPS=[['rock','Каменные'],['neptune','Нептуны'],['giant','Газовые гиганты'],['water','Возможна жидкая вода'],['near','до {n} св. лет'],...(dead?[['dead','Нейтронные звёзды']]:[]),...(lone.length?[['lone','Планеты без звезды']]:[])],classes=new Set();
 const usual=new Intl.Collator('en',{numeric:true}).compare;
 function fits(p){const kinds=['rock','neptune','giant'].filter(k=>want.on.has(k));
-  return (!want.on.has('dead')||!!(hostOf.get(p)||{}).dead)&&(!want.q||want.q.split(/\s+/).every(q=>p.find.includes(q)))&&(!kinds.length||kinds.some(k=>TYPE[k].includes(p.type)))&&(!want.on.has('water')||p.climate==='temperate')&&(!want.on.has('near')||p.ly!=null&&p.ly<=NEAR);}
+  return !want.on.has('lone')&&(!want.on.has('dead')||!!(hostOf.get(p)||{}).dead)&&(!want.q||want.q.split(/\s+/).every(q=>p.find.includes(q)))&&(!kinds.length||kinds.some(k=>TYPE[k].includes(p.type)))&&(!want.on.has('water')||p.climate==='temperate')&&(!want.on.has('near')||p.ly!=null&&p.ly<=NEAR);}
 // A whole word first: "kepler-90" is the star Kepler-90, then Kepler-900 and the rest.
 const whole=p=>{for(let i=p.find.indexOf(want.q);i>=0;i=p.find.indexOf(want.q,i+1))if(!/[\p{L}\d]/u.test(p.find[i-1]||' ')&&!/[\p{L}\d]/u.test(p.find[i+want.q.length]||' '))return 0;return 1;};
 const free=()=>!want.q&&!want.on.size&&!classes.size,mine=w=>{const p=linesOf.get(w);return p?fits(p)||want.q&&!want.on.size&&w.title.toLowerCase().includes(want.q):free()||!want.on.size&&w.title.toLowerCase().includes(want.q);};
@@ -124,6 +125,7 @@ function chosen(){
   for(const p of all)if(fits(p)){const w=hostOf.get(p);if(classes.size&&!classes.has(w.badge))continue;found++;const k=want.q?whole(p):0;rank.set(w,Math.min(k,rank.get(w)??9));}
   if(!want.on.size)for(const w of suns)if(!classes.size||classes.has(w.badge))if(!w.host&&(!want.q||(w.title+' '+(w.kids[0]||w).title).toLowerCase().includes(want.q)))rank.set(w,free()?3:1);else if(want.q&&!rank.has(w)&&(w.title+' '+w.kids.map(k=>k.title).join(' ')).toLowerCase().includes(want.q))rank.set(w,0);
   if(!want.on.size||want.on.size===1&&want.on.has('dead'))for(const w of suns)if(w.neutron&&(!classes.size||classes.has(w.badge))&&(!want.q||[w.title,w.id,w.neutron.name.en,w.neutron.name.ru].join(' ').toLowerCase().includes(want.q)))rank.set(w,Math.min(0,rank.get(w)??9));
+  if(!want.on.size&&!classes.size||want.on.size===1&&want.on.has('lone'))for(const w of lone)if(!want.q||[w.title,w.id,w.id.replace(/-/g,' ')].join(' ').toLowerCase().includes(want.q)){rank.set(w,free()?2:0);found++;}
   return list=[...rank.keys()].sort((a,b)=>rank.get(a)-rank.get(b)||(free()?at(a)-at(b):0)||near(a,b));
 }
 if(nested)choose=chosen;
@@ -139,7 +141,7 @@ function draw(){
   form.querySelector('.chips').innerHTML=CHIPS.map(([k,t])=>`<button type="button" data-f="${k}" aria-pressed="${want.on.has(k)}">${esc(T(t,{n:NEAR}))}</button>`).join('')+(nested?`<span class="classes" role="group" aria-label="${esc(T('Класс звезды'))}">${GenesisStar.LETTERS.filter(k=>suns.some(w=>w.badge===k)).map(k=>`<button type="button" data-k="${k}" title="${esc(T('Класс звезды'))} ${k}" style="--k:${GenesisStar.tint(k)}" aria-pressed="${classes.has(k)}">${k}</button>`).join('')}</span>`:'');
   form.querySelector('[data-reset]').textContent=T('Сбросить отбор');count();
 }
-function count(){if(!form)return;form.querySelector('output').textContent=list.length?nested?T('Звёзд: {s}, планет: {p}',{s:T.num(list.length),p:T.num(found)}):T('Найдено: {n}',{n:T.num(list.length)}):T('Таких планет в каталоге нет. Попробуйте убрать часть условий.');form.querySelector('[data-reset]').hidden=free();}
+function count(){if(!form)return;form.querySelector('output').textContent=list.length?nested?T('Звёзд: {s}, планет: {p}',{s:T.num(list.filter(w=>!w.rogue).length),p:T.num(found)}):T('Найдено: {n}',{n:T.num(list.length)}):T('Таких планет в каталоге нет. Попробуйте убрать часть условий.');form.querySelector('[data-reset]').hidden=free();}
 function reset(){want.q='';want.on.clear();classes.clear();if(form&&form.q)form.q.value='';choose();}
 
 // ---- the picture: a ball that turns, comes nearer and goes away -------------------------------------
@@ -209,5 +211,5 @@ function paper(el,w){
 <p class="fine" lang="en">This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.</p></section>`;
   dress(el);
 }
-return {view,paper,reset,get list(){return list;},get lead(){return suns.length?FIRST[0]:null;},has:w=>list.includes(w),find:id=>hosts.get(id)||byId.get(id)||null,seek(e,f){form=e;tell=f;draw();},speak(){for(const w of worlds)words(w);for(const w of suns)told(w);if(w)view.caption=w.caption;draw();}};
+return {view,paper,reset,get list(){return list;},get lead(){return suns.length?FIRST[0]:null;},has:w=>list.includes(w),find:id=>hosts.get(id)||byId.get(id)||lone.find(w=>w.id===id)||null,seek(e,f){form=e;tell=f;draw();},speak(){for(const w of worlds)words(w);for(const w of suns)told(w);if(w)view.caption=w.caption;draw();}};
 };
