@@ -1408,15 +1408,17 @@ public:
     /// after a quiet stretch, a longer one each time it did not hold.
     void pace() {
         if (!lean) return; const double now=emscripten_get_now(), ms=now-drew_; drew_=now; if (ms>2500) { slow_=quick_=0; return; }
-        slow_=ms>41 ? slow_+(ms>150 ? 4 : ms>90 ? 2 : 1) : std::max(slow_-1,0); quick_=ms<27 ? quick_+1 : std::max(quick_-4,0);
-        const int to=slow_>(share<1 ? 24 : 12) ? 1 : quick_>patience_ ? 0 : scale_; if (to==scale_) return;
-        if (!to) back_=now; else patience_=back_>0 && now-back_<15000 ? std::min(patience_*2,1600) : 100;
+        // Under eleven pictures a second it is made smaller, over eighteen it is given back: a full picture takes half as long again, so the two do not chase
+        // each other. What holds the page while things arrive says nothing about pixels.
+        slow_=share<1 ? 0 : ms>90 ? slow_+(ms>150 ? 2 : 1) : std::max(slow_-1,0); quick_=ms<55 ? quick_+1 : std::max(quick_-4,0);
+        const int to=slow_>12 ? 1 : quick_>patience_ ? 0 : scale_; if (to==scale_) return;
+        if (!to) back_=now; else patience_=back_>0 && now-back_<15000 ? std::min(patience_*2,640) : 40;
         const double own=pageShare(); scale_=to; slow_=quick_=0; char k[16]; std::snprintf(k,sizeof k,"%.4f",own*.8);
         if (to) setenv("AIVERSE_RENDER_SCALE",k,1); else unsetenv("AIVERSE_RENDER_SCALE"); pageResize(); dirty=true;
     }
     int sizedW_=0, sizedH_=0; double sizedAt_=0;
     double held=0;                              // seconds the picture has stood while only the clouds move
-    double drew_=0, back_=0; int slow_=0, quick_=0, scale_=0, patience_=100;
+    double drew_=0, back_=0; int slow_=0, quick_=0, scale_=0, patience_=40;
     Tempo tempo;                                // a computer: how often to draw and with how many pixels
 
     /// Water under the camera, or over it.
