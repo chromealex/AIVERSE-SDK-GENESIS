@@ -49,7 +49,6 @@ const CSS=`.sticks{position:absolute;z-index:5;inset:auto 0 0;height:0;pointer-e
 .explore.pilot :is(.sea-panel,.dive-panel){top:calc(132px + var(--top));left:var(--left)}
 .explore.pilot>.spot{font-size:14px;padding:0 12px}.explore.pilot>.spot span{overflow:hidden;text-overflow:ellipsis}.explore.pilot>.spot svg{flex:none}
 .explore.pilot .thermo{right:calc(var(--right) + 104px);top:calc(150px + var(--top));transform:none;height:clamp(84px,17vh,170px)}
-.explore.pilot>.detail{top:auto;right:var(--right);bottom:calc(var(--low) + var(--stick) + 106px)}
 .explore.pilot :is(.rod span,.foot details,.sea-strip,.sea-names,.sea-bead,.sea-note,.dive-strip,.dive-names,.dive-bead,.dive-note),.explore.pilot.deep .thermo{display:none}
 }
 @media(max-height:500px){
@@ -58,13 +57,12 @@ const CSS=`.sticks{position:absolute;z-index:5;inset:auto 0 0;height:0;pointer-e
 .explore.pilot>.here{right:calc(var(--right) + var(--stick) + 26px);bottom:var(--low);width:70px}.explore.pilot>.lamp{bottom:calc(var(--low) + var(--stick) + 70px)}
 .explore.pilot>.spot{max-width:50%}.explore.pilot .foot{bottom:var(--low)}
 .explore.pilot .thermo{right:calc(var(--right) + 236px);top:calc(86px + var(--top));height:96px}.explore.pilot .thermo .pane{display:none}.explore.pilot :is(.sea-panel,.dive-panel){top:calc(64px + var(--top));bottom:auto;width:44vw}.explore.pilot .sea-panel b{display:none}
-.explore.pilot>.detail{top:calc(170px + var(--top));bottom:auto}.explore.pilot .lift .detail{top:calc(100% + 10px)}
+
 }
 /* On its side with the bars of the browser: 250 pixels are left. */
 @media(max-height:300px){
 .sticks{--stick:92px;--foot:10px}.explore.pilot{--stick:92px;--low:10px}
-.explore.pilot :is(.rod,.here),.explore.pilot>.here{display:none}.explore.pilot .lift .detail{display:none}
-.explore.pilot>.detail{top:calc(62px + var(--top));right:calc(var(--right) + 76px)}
+.explore.pilot :is(.rod,.here),.explore.pilot>.here{display:none}
 }
 /* The overview of a phone on its side. */
 @media(max-height:500px) and (min-width:821px){.explore:not(.pilot,.slim){min-height:0}.explore:not(.pilot,.slim) .gauges{display:block;overflow-y:auto;scrollbar-width:none}.explore:not(.pilot,.slim) .gauge{height:136px;border-right:0;padding-left:0}.explore:not(.pilot,.slim) :is(.name p,.spots,.foot){display:none}.explore:not(.pilot,.slim) .sets{top:60px;gap:0 16px}.explore:not(.pilot,.slim) .sets button{font-size:14px}.explore:not(.pilot,.slim) .wheel{top:110px}.explore:not(.pilot,.slim) .rod{height:70px}.explore:not(.pilot,.slim) .lift{top:142px;transform:none}.explore:not(.pilot,.slim)>.daytime .side{display:none!important}.explore:not(.pilot,.slim)>.galaxy{display:none}}`;
