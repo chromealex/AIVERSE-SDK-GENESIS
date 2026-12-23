@@ -144,7 +144,7 @@ void main() {
     // ocean are but a few units of the texture, so there every unit counts.
 #ifdef WET
     // A lake says so by ice and grass both full (Worker.cpp); between it and its shore their lesser part is its share.
-    // Not so without a sea: the frost of Mars lies on ground that is marked too, and its caps became smooth grey sheets.
+    // Not so without a sea: the frost of Mars lies on ground that is marked too, and there is no water to draw there.
     float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b); kind.ga-=lake;
     if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
 #endif
