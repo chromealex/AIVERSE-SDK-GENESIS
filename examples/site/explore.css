@@ -134,6 +134,8 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .spot em{font-style:normal}@media(max-width:1100px){.spot span{line-height:1.25;text-align:left}.spot em{display:block;font-size:.88em;text-indent:-.62em;overflow:hidden}.spot .hotkey{display:none}}
 @media(max-width:960px) and (min-width:821px){.explore.near>.spot{bottom:118px}}
 @media(max-width:1100px) and (min-width:821px){.explore.near>.daytime.daytime{left:calc(20vw - 130px);right:calc(20vw + 130px)}}
+/* An open card of a wreck has a button of its own for the way up, and in a narrow window the row of buttons would lie on the scale of depths. */
+.explore.near.crafts>.helm .go{display:none}@media(max-width:1100px) and (min-width:821px){.explore.near.crafts .craft-button{display:none}}
 /* The keys of the camera (world/helm.js): beside «Вернуться на орбиту», their pictures over the row of buttons; not over the article. */
 .explore.near.crafts>.helm .ask{display:none}.explore.near>.helm{left:calc(50% + 150px);bottom:34px;transform:none;justify-content:flex-start}.explore.near>.helm .keys{left:-150px;bottom:calc(100% + 108px)}
 .explore:not(.near)>.helm,.reading .helm{display:none}

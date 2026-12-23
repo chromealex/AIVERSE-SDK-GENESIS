@@ -152,7 +152,7 @@ async function landmark(body, kind, detail, i, y) {
     }
     return o;
   }
-  const cell = g._world_landmark_cell(i), name = g.UTF8ToString(g._world_landmark(i)), file = load(`landmarks/${name}-${detail}.bin`); file.catch(() => {});
+  const cell = g._world_landmark_cell(i), name = g.UTF8ToString(g._world_landmark(i)), own = `landmarks/${name}-${detail}.bin`, file = /^https?:/.test(CITIES) ? load(CITIES + own).catch(() => load(own)) : load(own); file.catch(() => {});
   for (let n = 0; measured[body] && n < 6 && performance.now() > quiet; n++) { const list = g.UTF8ToString(g._world_town_lacks(bodies[body], cell & 65535, cell >> 16)).split('\n').filter(Boolean); if (!list.length) break; await Promise.allSettled(list.map(w => bring(body, w))); }
   const b = await unzip((await file)[0], 'deflate'), o = new Uint8Array(8 + b.length); new DataView(o.buffer).setFloat64(0, g._world_landmark_high(bodies[body], i), true); o.set(b, 8); return o;
 }
