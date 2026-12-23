@@ -43,6 +43,7 @@ const TOLD={
 // Where a star has a name of its own in a language; the rest go by the names of suns.json.
 const NAMES={betelgeuse:{de:'Beteigeuze',fr:'Bételgeuse',ja:'ベテルギウス',zh:'参宿四'},antares:{fr:'Antarès',ja:'アンタレス',zh:'心宿二'},'antares-b':{fr:'Antarès B',ja:'アンタレスB',zh:'心宿二B'},mira:{ja:'ミラ',zh:'蒭藁增二'},'mira-b':{ja:'ミラB',zh:'蒭藁增二B'},
   rigel:{ja:'リゲル',zh:'参宿七'},achernar:{ja:'アケルナル',zh:'水委一'},vega:{de:'Wega',fr:'Véga',ja:'ベガ',zh:'织女星'},sirius:{es:'Sirio',ja:'シリウス',zh:'天狼星'},'sirius-b':{es:'Sirio B',ja:'シリウスB',zh:'天狼星B'},algol:{ja:'アルゴル',zh:'大陵五'},'algol-b':{ja:'アルゴルB',zh:'大陵五B'},'algol-c':{ja:'アルゴルC',zh:'大陵五C'}};
+const CLASS={sirius:'A0V'};                  // hotter than its class says
 const MADE={radius:'размер',heat:'температура',mass:'масса',phase:'место звезды на орбите',turn:'поворот орбиты',tilt:'наклон орбиты',axis:'направление оси',disc:'размер и жар диска',clouds:'расположение облаков'};
 // The orbits of the planets, au: beside a supergiant they say more than the Sun does.
 const ORBITS=[[.387,'Меркурий'],[.723,'Венера'],[1,'Земля'],[1.524,'Марс'],[5.203,'Юпитер']];
@@ -54,7 +55,7 @@ const make=({T,fmt,near2})=>{
   const kindOf=b=>b.odd&&b.odd.kind==='supergiant'?b.radiusSun>450?'красный сверхгигант':'красный гигант':b.massSun<.075?'коричневый карлик':'';
   const made=w=>[...new Set([...w.sun.drawn,...(w.member.drawn||[])])];
   function words(w){
-    const b=w.member,c=w.cls=root.GenesisStar.klass(w.starK,w.starR),name=kindOf(b)||c.name;w.type=T(name);w.badge=c.letter;w.title=((NAMES[b.id]||{})[T.code]||said(b.name)).split(/, /)[0];w.sub=T(name);w.line=T(TOLD[b.id]||c.line);
+    const b=w.member,c=w.cls=root.GenesisStar.klass(w.starK,w.starR,CLASS[b.id]),name=kindOf(b)||c.name;w.type=T(name);w.badge=c.letter;w.title=((NAMES[b.id]||{})[T.code]||said(b.name)).split(/, /)[0];w.sub=T(name);w.line=T(TOLD[b.id]||c.line);
     w.caption=T(b.odd&&b.odd.kind==='dwarf'?'Облака измерены только в среднем, их узор нарисован':b.odd&&(b.odd.pair||b.odd.drop)?'Звёзды и орбита измерены, путь газа рассчитан, его узор нарисован':'Размер, цвет и место измерены, узор поверхности нарисован');
     const own=b.drawn||[],close=w.sun.bodies[1]&&w.sun.bodies[1].days<36525&&!(b.odd&&b.odd.kind==='supergiant'),        // weighed by its orbit; any other mass comes from a model of stars
       tag=k=>own.includes(k)||w.sun.drawn.includes(k)||k==='mass'&&!close?T('оценка'):T('измерено');w.notes={heat:tag('heat'),size:tag('radius'),mass:tag('mass'),light:''};return w;
@@ -71,7 +72,7 @@ const make=({T,fmt,near2})=>{
     if(small==='earth')cell('scale',T('Размер рядом с Землёй'),'×'+near2(w.radiusKm/6371),km,true);
     else if(small==='jove')cell('scale',T('Размер рядом с Юпитером'),'×'+near2(w.radiusKm/69911),km,true);
     else cell('scale',T('Размер рядом с Солнцем'),'×'+near2(R),R>80?T('На месте Солнца она дошла бы до орбиты: {o}',{o:T(reach(R*SUN/AU))}):km,true);
-    cell('heat',T(small==='jove'?'Температура':'На поверхности'),large(w.meanC)+' °C',b.poleK?T('На полюсах {a} °C, на экваторе {b} °C',{a:large(b.poleK-273),b:large(b.equatorK-273)}):w.notes.heat);
+    cell('heat',T(small==='jove'?'Температура':'На поверхности'),large(w.meanC)+' °C',b.poleK?T('На полюсах {a} °C, на экваторе {b} °C',{a:large(b.poleK-273),b:large(b.equatorK-273)}):w.notes.heat,true);
     cell('heavy',T('Масса'),small==='jove'?T('×{x} Юпитера',{x:near2(b.massSun/9.5459e-4)}):T('×{x} Солнца',{x:near2(b.massSun)}),w.notes.mass);
     if(small!=='jove')cell('shine',T('Светит'),T('×{x} Солнца',{x:large(w.starL)}),'');
     if(small==='earth')cell('press',T('Тяжесть'),large(1.32712440018e20*b.massSun/(w.radiusKm*1e3)**2/9.80665)+' g',T('Во столько раз сильнее земной'));
