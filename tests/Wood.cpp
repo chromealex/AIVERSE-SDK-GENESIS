@@ -66,6 +66,15 @@ int main() {
         std::vector<std::uint8_t> out; growWood(bed,middle,out);
         check(out.size()>sizeof(double)*3+sizeof(Tree)*50 && bed.climate({0,1,0}).warmC==7,"trees grow on a ground that lies over another",double(out.size()));
     }
+    {   // a shore: near and far, no tree in the sea nor in a lake over its level
+        struct Coast final : Ball { double level=0; double sea() const override { return 0; } double water(Vec, double) const override { return level; } };
+        Coast coast; coast.trees=255; coast.own=wood;
+        for (const double level:{0.,15.}) for (const bool close:{true,false}) {
+            coast.level=level; const Grove g=plant(coast,middle,wood,close); double low=1e9;
+            for (const Tree& t:g.trees) low=std::min(low,length(g.middle+Vec{t.x,t.y,t.z})-coast.radius());
+            check(g.trees.size()>50 && low>level+kAshore-.01,"a tree stands in the water",low-level);
+        }
+    }
     ball.trees=0; check(plant(ball,middle,wood,true).trees.empty(),"no trees where the density is nought");
 
     std::printf("%zu trees, %.2f of the hoped, nearest %.1f m\n",all.size(),double(grown)/hoped,nearest);
