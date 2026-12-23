@@ -146,7 +146,7 @@ private:
     }
     void put(const void* what, std::size_t n) { const auto* t=static_cast<const float4*>(what); texels_.insert(texels_.end(),t,t+n); }
     static bool program(gfx::Device& dev, Shader& s, const char* label, const std::string& vs, const std::string& fs, std::string& error) {
-        gfx::ShaderDesc d; d.glslVertex=vs.c_str(); d.glslFragment=fs.c_str(); d.textureSlots=10; d.uniformSlots=5; d.label=label; s.shader=dev.createShader(d);
+        gfx::ShaderDesc d; d.glslVertex=vs.c_str(); d.glslFragment=fs.c_str(); d.textureSlots=16; d.uniformSlots=7; d.label=label; s.shader=dev.createShader(d);
         gfx::PipelineDesc p; p.stride=8; p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.attrCount=1; p.attrs[0]={0,gfx::VertexFormat::Float2,0}; p.shader=s.shader; p.label=label;
         if (s.shader.valid()) s.pipe=dev.createPipeline(p);
         if (!s.pipe.valid()) error=std::string(label)+": "+dev.lastError();
