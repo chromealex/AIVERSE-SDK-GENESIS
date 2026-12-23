@@ -34,6 +34,7 @@ int main() {
         check(top>.36 && top<.46,"John Young's jump, m",top); check(air>1.1 && air<1.7,"seconds in the air",air); check(f.lift()==0,"back on the ground",f.lift());
     }
     { Foot f; f.start(0,from,0,0,9.81,false); double top=0; f.jump(); for (int i=0;i<300;++i) { f.step(.01,R,flat,open); top=std::max(top,f.lift()); } check(top>.3 && top<.4,"a jump on the Earth, m",top); }
+    { Foot f; f.start(0,from,0,0,3.71,true,-1949); check(std::fabs(f.height()+1947.3)<.01,"the eye stands over the ground before the first step",f.height()); }
     // A wall is not climbed and not passed, a slope is.
     { const auto wall=[&](Vec d) { return apart(d,from)>5 ? 130. : 100.; }; Foot f; f.start(0,from,1,0,1.62,true); f.push(1,0,true); for (int i=0;i<1500;++i) f.step(.05,R,wall,open); check(apart(f.direction(),from)<5.01,"stops at a wall, m",apart(f.direction(),from)); }
     { const auto slope=[&](Vec d) { return 100+.4*apart(d,from); }; Foot f; f.start(0,from,1,0,1.62,true); f.push(1,0,false); for (int i=0;i<400;++i) f.step(.05,R,slope,open); check(apart(f.direction(),from)>12,"climbs a slope of 22 degrees, m",apart(f.direction(),from)); }
