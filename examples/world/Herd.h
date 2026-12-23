@@ -48,7 +48,7 @@ public:
     }
     bool alive(int kind) const { return kind>=0 && kind<int(kinds_.size()) && !kinds_[std::size_t(kind)]->gone; }
     /// Somebody of it is near or on the way: the model stays.
-    void need(int kind) { if (alive(kind)) kinds_[std::size_t(kind)]->idle=0; }
+    void need(int kind) { if (alive(kind)) kinds_[std::size_t(kind)]->unused=0; }
     /// Pictures are still being packed: the page has to go on drawing.
     bool busy() const { return !jobs_.empty(); }
     /// Once a frame, whoever is shown. Returns the models that have just been given back.
@@ -61,7 +61,7 @@ public:
             if (!t.valid()) { gfx::TextureDesc d; d.width=j.w; d.height=j.h; d.mipmaps=true; d.repeat=false; d.data=j.rgba.data(); t=dev.createTexture(d); }
             jobs_.pop_front(); }
         std::vector<int> left;
-        for (std::size_t i=0;i<kinds_.size();++i) { Kind& k=*kinds_[i]; if (k.gone || (k.idle+=std::min(dt,.5))<kIdle) continue; release(dev,k); left.push_back(int(i)); }
+        for (std::size_t i=0;i<kinds_.size();++i) { Kind& k=*kinds_[i]; if (k.gone || (k.unused+=std::min(dt,.5))<kIdle) continue; release(dev,k); left.push_back(int(i)); }
         if (!left.empty()) { std::erase_if(jobs_,[&](const Job& j) { return kinds_[std::size_t(j.kind)]->gone; }); std::erase_if(all_,[&](const Beast& b) { return kinds_[std::size_t(b.kind)]->gone; });
             std::erase_if(places_,[&](const auto& p) { return kinds_[std::size_t(p.second.kind)]->gone; }); }      // who comes back comes as a newcomer, not before the eye
         return left;
@@ -175,7 +175,7 @@ private:
         std::vector<mat4> beats[6][kBeats];     // bones of the smallest copy, made once for every deed
         bool dressed() const { return tex[0].valid() && tex[1].valid() && tex[2].valid(); }
         Pose rest; std::vector<quat> own;       // turn of every node's axes at rest, to bend it about the axes of the model
-        double speed=1, stride=1, top=1, length=1, reach=1, idle=0; float bend=0; bool gone=false;
+        double speed=1, stride=1, top=1, length=1, reach=1, unused=0; float bend=0; bool gone=false;
     };
     struct Job { int kind, which, w, h; std::vector<std::uint8_t> rgba; Bc7 to; int x=0, y=0; };
     struct Place { int kind=0; Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; int level=0, before=0; float turn=0, shown=1; };
