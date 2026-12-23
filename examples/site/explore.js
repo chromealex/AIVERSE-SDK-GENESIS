@@ -254,11 +254,13 @@ function sign(s,near){
 const clockBox=$('#clock');
 function clock(t=scene&&scene.timing){const e=clockBox;box2();e.hidden=!t||!t.text;if(e.hidden)return;spots.hidden=false;letter(e.firstElementChild,t.text);}
 // A small globe with the place under the camera (here.js); a press goes back up over it. It lives on the page, whatever draws the world.
-let here=null,hereOf='';
+let here=null,hereOf='',hereMap=null;
 function locate(s,near){
   const e=$('#here'),w=now.tiny?ground(now):now,on=near&&isFinite(s.lat)&&!s.rings&&w.kind!=='belt'&&w.kind!=='craft'&&w.set!=='holes'&&(!w.deep||w.rogue);if(e.hidden===on)e.hidden=!on;if(!on)return;
   if(!here){if(here===null){here=0;need('here.js').then(()=>{here=window.GenesisHere(e);hereOf='';}).catch(x=>console.warn(x));}return;}
-  if(hereOf!==w.id+(w.face||'')){hereOf=w.id+(w.face||'');const v=((raw.find(b=>b.id===w.id)||{}).view)||{};here.show(w.face?{map:w.face}:w.maps?{globe:w.maps}:v.type==='globe'?{globe:`solar/${w.id}/globe/`}:v.type==='rock'&&v.map!==false||v.type==='giant'?{map:`solar/${w.id}/color.jpg`}:{});e.title=T('Подняться на орбиту над этим местом');e.setAttribute('aria-label',e.title);}
+  // What has no files on the server the scene has made itself; its map may come after the planet, or be another one when an age or a slider changes it.
+  const q=scene&&active()===scene&&scene.view.chart&&s.body?scene.view.chart(s.body):null,v=((raw.find(b=>b.id===w.id)||{}).view)||{},own=q&&!w.face&&(q.files&&q.files.ready||!w.maps&&!v.type)?q:null;
+  if(hereOf!==w.id+(w.face||'')||hereMap!==(own&&own.of)){hereOf=w.id+(w.face||'');hereMap=own&&own.of;here.show(own?{scene:own}:w.face?{map:w.face}:w.maps?{globe:w.maps}:v.type==='globe'?{globe:`solar/${w.id}/globe/`}:v.type==='rock'&&v.map!==false||v.type==='giant'?{map:`solar/${w.id}/color.jpg`}:{});e.title=T('Подняться на орбиту над этим местом');e.setAttribute('aria-label',e.title);}
   here.move(s);
 }
 $('#here').addEventListener('click',()=>{const v=active();if(!v)return;v.rise?v.rise(true):v.home();if(v.wake)v.wake();});
@@ -284,7 +286,7 @@ const sight=()=>scene&&active()===scene&&landed&&landed===ground(now)&&now.kind!
 const spell=p=>p&&'#'+Address.write(p.craft?now.id:ground(now).id,p);
 for(const n of ['pointerdown','wheel','keydown'])addEventListener(n,()=>{moved=true;if(standing&&sky.classList.contains('on'))standing=null;},{capture:true,passive:true});      // a hand on the picture has its way
 setInterval(()=>{
-  if(document.hidden||reading||standing||!landed)return;const p=sight(),quiet=Address.same(p,last),t=performance.now();last=p;if(!p||p.craft&&(now.kind!=='craft'||now.group))return;
+  if(document.hidden||reading||standing||!landed||telling_())return;const p=sight(),quiet=Address.same(p,last),t=performance.now();last=p;if(!p||p.craft&&(now.kind!=='craft'||now.group))return;
   if(!moved){rest=p;return;}if(!quiet&&!(p.way==='r'&&t-wrote>5e3)||Address.same(p,written)&&location.hash.includes('@'))return;      // among the blocks of a ring nothing ever stands
   const h=Address.same(p,rest)?where2():spell(p);written=p;wrote=t;if(h===location.hash||h===location.pathname+location.search&&!location.hash)return;
   try{history.replaceState(null,'',h);if(descent&&descent.steps===history.length)descent.hash=location.hash;}catch(e){console.warn(e);}
@@ -570,7 +572,9 @@ new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting;if(seen&&!tick)ti
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!tick)tick=requestAnimationFrame(beat);});
 
 // ---- choice ------------------------------------------------------------------------
-const name=w=>{$('#h1').textContent=w.title;$('#stage').textContent=w.line;};
+// A world somebody made up says so under its name and has nothing measured to tell of: no «Что измерено» there.
+const made=w=>!!w.invented||w.set==='mine'||/hypothetical/.test(w.id);
+const name=w=>{$('#h1').textContent=w.title;$('#stage').textContent=w.invented?T(w.kids?'Придуманная система':'Придуманный мир')+'. '+w.line:w.line;hide($('#about'),made(w));};
 function choose(w){
   if(standing&&w&&standing.id!==w.id)standing=null;if(!w||now===w)return;if(then&&then[1]!==w.id)back2();if(descent&&!descent.going&&ground(w)!==descent.w){descent=null;homeward();}const was=now&&ground(now);if(forge&&w.set!=='mine')forge.hide();if(w.group)opened.add(w.id);now=w;aboard(w);
   company(w);wheel.show(host.id);box.classList.toggle('bare',w.kind==='belt');
@@ -619,7 +623,8 @@ const paper=window.GenesisArticle($('#article'),{gauges:$('#gauges'),worlds,age:
   visit(w,i){descend(()=>{const b=spots.querySelector(`[data-i="${i}"]`);if(b)b.click();});},
   onpick(w,id){history.replaceState(null,'','#atlas/'+w.id+'/'+id);}});
 const sheet=(w,species,part)=>{if(w.invented){paper.leave();paper.shelf(w);alien.paper($('#article'),w);}else if(w.rogue){paper.leave();paper.shelf(w);strays.paper($('#article'),w);}else if(w.cat||w.kids){paper.leave();paper.shelf(w);stars.paper($('#article'),w);}else paper.show(w,species,part);};
-const where2=()=>{if(standing&&!reading&&standing.id===now.id)return standing.hash;const id=now.group?now.parent:now.id;return reading?'#atlas/'+id:id==='earth'?location.pathname+location.search:'#'+id;};
+const telling_=()=>!!(window.GenesisUniverse&&GenesisUniverse.on);
+const where2=()=>{if(telling_())return '#universe';if(standing&&!reading&&standing.id===now.id)return standing.hash;const id=now.group?now.parent:now.id;return reading?'#atlas/'+id:id==='earth'?location.pathname+location.search:'#'+id;};
 let sliding=0;
 function slide(to){cancelAnimationFrame(sliding);const a=aside,t0=performance.now(),ms=calm?0:1100;(function step(){const u=ms?Math.min(1,(performance.now()-t0)/ms):1;aside=a+(to-a)*(u<.5?4*u*u*u:1-Math.pow(2-2*u,3)/2);lay();if(u<1)sliding=requestAnimationFrame(step);})();}
 function tab(on,species,quiet){
@@ -643,7 +648,7 @@ addEventListener('genesis:panel',()=>requestAnimationFrame(()=>paint()));
   document.addEventListener('visibilitychange',ask);addEventListener('pageshow',e=>{if(e.persisted){asked=-1e9;ask();}});setInterval(ask,18e5);window.GENESIS_RENEW=()=>{asked=-1e9;return ask();};}
 // Addresses: #mars, #mars@lat,lon,…, #atlas/mars, #atlas/mars/<species>. The blocks that stood under the first screen are in the article of the Earth now.
 async function route(hash){
-  let h=hash.replace(/^#/,'');try{h=decodeURIComponent(h);}catch(e){}if(h==='universe'){if(!now)await go('earth');universe();return;}const m=/^atlas(?:\/([^/]*)(?:\/(.+))?)?$/.exec(h),old=/^(planets|gravity|world)$/.test(h);
+  let h=hash.replace(/^#/,'');try{h=decodeURIComponent(h);}catch(e){}if(h==='universe'){if(!now)await go('earth');universe();return;}if(telling_())GenesisUniverse.close();const m=/^atlas(?:\/([^/]*)(?:\/(.+))?)?$/.exec(h),old=/^(planets|gravity|world)$/.test(h);
   if(old)return route(h==='planets'?'':'#atlas/earth');
   if(m){const id=m[1]||(now?now.id:'earth'),species=m[2];if(!await go(id))await go('earth');tab(true,species,true);history.replaceState(null,'',where2()+(species?'/'+species:''));return;}
   if(reading)tab(false,null,true);if(!h||!await go(h)){if(!now||!h)await go('earth');}
@@ -657,7 +662,7 @@ if(window.GENESIS_LUNAR)(async()=>{
   for(let i=0;i<150&&!(window.GenesisCraft&&window.GenesisCraft.has(c.id));i++)await new Promise(ok=>setTimeout(ok,100));
   if(window.GenesisCraft&&now&&now.id==='moon')window.GenesisCraft.card(c.id);
 })().catch(e=>console.warn(e));
-addEventListener('popstate',()=>route(location.hash));
+addEventListener('popstate',()=>route(location.hash));addEventListener('genesis:universe',()=>history.replaceState(null,'',where2()));      // the history of the Universe has come or gone
 window.GENESIS_EXPLORE={link,tab,get reading(){return reading;},get flight(){return scene;},get at(){return now&&(now.card||now.group?now.parent:now.id);},go,worlds,sorted,pairOf,get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
 T.onchange(async()=>{                      // another language: the same world, the same view, other words
