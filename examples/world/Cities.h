@@ -396,6 +396,14 @@ public:
     std::size_t bytes() const { return held_; }
     std::size_t houses() const { std::size_t n=0; for (const auto& d:draw_) n+=d.count/3; return n; }
 
+    /// The sheets of the streets while a phone's eye rests high above: a card gives them their memory at the first drawing, a tenth of a second of a flight.
+    void warm(gfx::Device& dev) {
+        if (!lean || !shown_ || big_.valid() || worldHas_!=0x3ff || !paper(dev,true)) return;
+        if (openTargets(dev,{big_,bigKind_},true,true)) dev.endPass(); if (openTargets(dev,{glow_},true,true)) dev.endPass();
+        for (int l=0;l<kLevels;++l) if (openTargets(dev,{color_,mark_},true,true,0,l)) dev.endPass();
+        const struct { float at[4], block[4], known[64][4]; } k{};
+        if (openTargets(dev,{color_,mark_},true,true,0,0)) { resolve_.use(dev); dev.setTexture(0,big_); dev.setTexture(1,bigKind_); dev.setTexture(2,glow_); dev.setUniforms(0,&k,sizeof k); dev.draw(3); dev.endPass(); }
+    }
     /// The houses, streets, fronts, cars and people: a third of a gigabyte that is only seen from under kHigh.
     void rest(gfx::Device& dev, int body) override {
         if (body!=body_) return;

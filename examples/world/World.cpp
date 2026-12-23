@@ -1051,6 +1051,7 @@ public:
         if (iceDue>=0 && seconds>=iceDue) { iceDue=-1; if (floes) floes->thaw(*dev); if (pack) pack->thaw(*dev); dirty=true; }      // what was on its way has come: all of it anew
     }
     struct { int body=-1; double since=0; } near_;
+    int readied_=0;                 // what a phone has made ready for the way down
     int aged=-1;                    // the body that stands at another age; -1: all are today's
     struct Today { AirModel model; bool airy=false, sea=false; double star=1; } today;
     /// Null: back to today.
@@ -1488,7 +1489,7 @@ public:
         if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; } ground.above=altitude;
         // A finger that zooms goes past the course: what counts is that the eye is elsewhere than in the last picture.
         const bool strode=std::fabs(altitude-stood_)>std::max(std::fabs(altitude),1.0)*2e-3; stood_=altitude; if (course.moving() || dive.on() || strode) moved_=seconds;
-        const bool rested=blunt_<0 || seconds-moved_>1 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested); if (sea) sea->rests(frames>60 && share>=1 && seconds-moved_>1.5);
+        const bool rested=blunt_<0 || seconds-moved_>1 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested); const bool stands=frames>60 && share>=1 && seconds-moved_>1.5; if (sea) sea->rests(stands);
         // On a computer the same for the first drawing, which holds the picture however the shader was built: while the planet is looked at from afar and nothing moves.
         const bool rehearse=blunt_<0 && !lean && frames>60 && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && seconds-moved_>1.5 && (near==tuned_ ? tuning_<20 : (tuned_=near,tuning_=0,true)) && ground.untried(extra[std::size_t(near)].airy); if (rehearse) tuning_+=dt; ground.rest(still>.5,rehearse);
         pageDemand(1); const bool more=frames>20 && rested && (altitude<2e5 || early || rehearse || ground.bare()) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse) dirty=true;
@@ -1668,10 +1669,12 @@ public:
         const double reach=std::max(clampd(altitude*2.6,1.5,60000),among || alive ? 34.0 : 0.0);
         ground.lamp(torch.on() && !submerged);
         const bool searched=!submerged && !front.tiles.empty() && torch.on() && !beside && front.frame.sun.y<=-.02f;
-        const bool shadows=searched || (!submerged && !front.tiles.empty() && altitude<150000 && front.frame.sun.y>-.02f);
+        const bool shadows=searched || (!submerged && !front.tiles.empty() && altitude<(lean ? 60000 : 150000) && front.frame.sun.y>-.02f);      // on a phone a pixel is wider than the shade of a mountain above that
         // The engine makes its map anew whenever this changes, so a craft in orbit that asks for one (Craft::light) keeps it from frame to frame.
         const bool kept=craft && craft->shaded();
-        renderer.setShadowQuality(shadows || kept ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
+        // Both maps of the shadows and the sheets of the streets get their memory while a phone stands high above a planet, one a picture; in a flight the first of each held it for half a second.
+        const bool warms=lean && stands && altitude>2e5 && !front.tiles.empty() && readied_<3; if (warms) { if (readied_==1) shade.warm(); if (readied_==2 && cities) cities->warm(*dev); ++readied_; dirty=true; }
+        renderer.setShadowQuality(shadows || kept || (lean && readied_) ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
         shade.look(front.frame,cz*-1.f,shadows && !searched);
         if (shadows) {
             float3 mid{0,float(-altitude/unit),0};
@@ -1735,6 +1738,7 @@ public:
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=shaken;
         Frame jittered=front.frame; jittered.camera=shaken;
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) l->submit(renderer,views[i].frame);
+        if (warms && !shadows) renderer.drawCustomShadow([](gfx::Device&) {});
         if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) {
             const Patient patient(frames>20);
             auto& v=views[std::size_t(near)]; const bool models=craft && craft->nearest(near,front.frame.eye,jd)<reach*1.5;
