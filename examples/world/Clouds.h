@@ -77,8 +77,11 @@ public:
     void later(double seconds) { for (auto& [i,p]:planets_) { p->age+=seconds; p->painted=p->middle=false; } }
     /// Draws everything a view needs at once, for stills.
     void instant(bool on) { instant_=on; }
+    /// Before the first picture is shown there is nothing to hold up: the noise begins without waiting for the map, and more of it goes in a frame.
+    void hurry(bool on) { hurry_=on; }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
+        if (hurry_) noise_.step(dev,36);
         Planet* p=find(f);
         if (!p) return;
         p->drawn=false;
@@ -264,7 +267,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
             p.row=0; p.nextAge=p.age; std::copy(p.two,p.two+4,p.nextTwo);
         }
         if (p.row>=0) {
-            const int h=instant_ ? H : H/32;
+            const int h=instant_ ? H : hurry_ ? H/8 : H/32;
             if (openTargets(dev,{p.spare},false,true)) {
                 Block b=p.block; b.gale.z=0; b.blow={float(p.nextTwo[0]),float(p.nextTwo[1]),float(p.nextTwo[2]),float(p.nextTwo[3])};
                 dev.setScissor({0,p.row,W,h}); paint(dev,p,b,whole); dev.setScissor({0,0,0,0}); dev.endPass();
@@ -286,7 +289,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
 
     CloudQuality quality_;
     double effort_=1;
-    bool ok_=false, instant_=false;
+    bool ok_=false, instant_=false, hurry_=false;
     mutable bool asked_=false;
     std::string error_;
     Noise noise_;
