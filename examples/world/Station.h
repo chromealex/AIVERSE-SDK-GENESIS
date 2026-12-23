@@ -390,7 +390,7 @@ void main(){
     if(big>0.){
     // One plate in the square, its edges on eighths of it.
     vec2 lo=floor(vec2(sPart(h,0),sPart(h,1))*4.)*.125, hi=1.-floor(vec2(sPart(h,2),sPart(h,3))*4.)*.125; vec2 e=min(q-lo,hi-q)*size; float m=min(e.x,e.y), soft=max(px*.75,size*.002), in_=smoothstep(-soft,soft,m), rise=sPart(h,4)-.35, calm=dish_?.35:1.;
-    tint+=((sPart(h,5)-.5)*in_*.30+(sPart(h,6)-.5)*.10)*seen*big*calm;
+    tint+=((sPart(h,5)-.5)*in_*.44+(sPart(h,6)-.5)*.14)*seen*big*calm;
     float ridge=max(size*.010,px*1.2), on=(1.-smoothstep(ridge*.5,ridge,abs(m)))*min(size*.010/px,1.)*seen*big*calm; vec2 way=e.x<e.y?vec2(q.x-lo.x<hi.x-q.x?-1.:1.,0.):vec2(0.,q.y-lo.y<hi.y-q.y?-1.:1.); bend+=way*on*sign(rise)*.8;
     if(size<60.){ vec2 g=min(q,1.-q)*size; seam=max(seam,edge(min(g.x,g.y),size*.008,px)*seen*.5*calm); }
     if(!dish_&&size<900.&&sPart(h,7)>(thin>0.?.985:level_?.975:.90)){ vec2 at=vec2(.2)+.6*vec2(sPart(h,8),sPart(h,9)), half_=size>9.?vec2(min(size*.004,1.6),min(size*.002,.8)):vec2(.12,.05)*min(size,3.); if(sPart(h,10)>.5) half_=half_.yx; float row=sPart(h,11)>.6?3.:0.;
@@ -415,7 +415,7 @@ void main(){
     float e=dot(S,K), z0=sGap.z-sLine.w, t=(z0-X.z)/max(e,1e-4); vec3 Q=P+S*t; float in_=sin(edge_*.88)/sin(edge_)*sqrt(R*R-sGap.z*sGap.z), rq=length(Q-K*dot(Q,K)), soft=max(px,40.); sun=smoothstep(0.,.02,e); if(ring<1.) sun*=1.-smoothstep(in_-soft,in_+soft,rq);
     float zp=z0-sSlope.w*(.97*.928687-.02), tp=(zp-X.z)/max(e,1e-4); vec3 M=P+S*tp; if(tp>0.&&th>edge_*.24) sun*=smoothstep(edge_*.235*R0-soft,edge_*.235*R0+soft,length(M-K*dot(M,K))); open=.75; }
   float ns=dot(N,S); if(ns>0.&&sun>0.&&s<7) sun*=sunMaps(vP/sT.w,normalize(vN),1.);
-  float a=clamp(.36*(1.+tint),.05,.75)*(1.-.72*seam)*(s>=1&&s<=3?.50:s>=4&&s<=6?.66:.90); vec3 base=a*vec3(.955,1.,1.045); vec3 E=aSun.rgb;
+  float a=clamp(.36*(1.+tint),.05,.75)*(1.-.72*seam)*(s>=1&&s<=3?.50:s>=4&&s<=6?.56:s==0?mix(.70,.95,smoothstep(20.,250.,px)):.95); vec3 base=a*vec3(.955,1.,1.045); vec3 E=aSun.rgb;
   vec3 H=normalize(V+S); float sh=pow(max(dot(N,H),0.),18.)*.030*rough; vec3 L=(base*.3183*max(ns,0.)+sh*max(ns,0.))*E*sun;
   // What the lit plates round about throw into the dark, and the stars.
   L+=base*E*(.0007+.036*open*max(dot(up,S),0.)*(1.-.5*max(ns,0.)*sun)+(s>=7?.006*max(dot(S,K),0.):s>=4&&s<=6?.060*max(dot(up,S),0.)*(1.-.75*max(ns,0.)*sun):s>=1&&s<=3?.012*max(dot(up,S),0.):0.)); L+=base*torchLight(vP,N);
