@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: [fallen needles, twigs and moss are bodies](docs/macro-materials.md#хвоя-ветки-и-мох-как-тела) under the lens (`examples/world/Litter.h`), without new textures or models.
 - World viewer on AIVERSE: [ripples of sand](docs/macro-materials.md#песчинки-как-тела) no longer end along straight lines, Venus has basalt crumbs under the lens, the sand of Mars follows a MAHLI picture, dark sides of stones get light from the ground.
 - World viewer on AIVERSE: [bridges and interchanges](docs/cities.md#мосты-и-развязки) (`examples/planet/Bridges.h`) are one deck: roads climb to them, neighbouring lanes and slip roads join without gaps or steps, with parapets, retaining walls, stone arches, piers and unbroken markings. Nothing grows or lies on streets, lawns are mown, parks have lanterns and houses without shop fronts, street lamps light the grass and have a halo, [beaches](docs/cities.md#пляжи) follow the shore with wet sand.
 - `genesis_wild`: walls of gullies no longer look like teeth from afar. Ground tiles average the land over their own cell and fold each quad along its flatter diagonal (`Land::tileHeights` in `examples/scene/Crowd.h`); the ground the animals walk on is unchanged.
