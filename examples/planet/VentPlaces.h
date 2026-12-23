@@ -4,6 +4,7 @@
 #include "Ground.h"
 #include "Seabed.h"
 #include <cstring>
+#include <string_view>
 
 namespace genesis::planet {
 
@@ -12,9 +13,10 @@ struct VentCluster {
     double at[3];                           // on the bed
     float axis[3];                          // unit, along the crack
     std::int32_t fire=0, smoke=0, count=0;  // Volcano::Fire, Volcano::Smoke; how many VentThing follow
+    std::int32_t place=-1, bed=0;         // which of kEarthVolcanoes, -1: a mountain of another planet; Volcano::Bed
 };
 struct VentThing {
-    enum Kind : std::int32_t { Chimney, Lobe, Melt, Seep, Mouth };      // Melt: open lava in a crack
+    enum Kind : std::int32_t { Chimney, Lobe, Melt, Seep, Mouth, Perch };      // Melt: open lava in a crack; Perch: a place on the bed for what lives here
     float at[3], size, turn, seed;
     std::int32_t kind=0;
 };
@@ -24,6 +26,9 @@ inline Ground* groundOf(Surface* s) {
     for (;s;s=const_cast<Surface*>(s->under())) if (auto* g=dynamic_cast<Ground*>(s)) return g;
     return nullptr;
 }
+
+inline constexpr int kPerches=220;
+inline std::int32_t placeOf(const Volcano& v) { std::int32_t i=0; for (const auto& e:kEarthVolcanoes) { if (std::string_view(e.id)==std::string_view(v.id)) return i; ++i; } return -1; }
 
 /// Level of the tiles by which the clusters are asked for: about 10 km wide on the Earth.
 inline int ventLevel(double radius) { return std::max(0,int(std::lround(std::log2(radius*kPi/2/10000)))); }
@@ -41,7 +46,7 @@ inline void growVents(const Surface& surface, const Tile& tile, std::vector<std:
         std::uint32_t h=std::uint32_t(std::int64_t(v.lat*1e4))*0x9E3779B1u^std::uint32_t(std::int64_t(v.lon*1e4))*0x85EBCA77u;
         const auto next=[&] { h=(h^h>>15)*0x2C1B3C6Du+0x6D2B79F5u; const std::uint32_t t=(h^h>>14)*(h|61u); return (t^t>>12)/4294967296.; };
         const double co=std::cos(v.axis*kPi/180), si=std::sin(v.axis*kPi/180);
-        const auto cluster=[&](bool fire) {
+        const auto cluster=[&](bool fire, bool still=false) {       // still: nothing comes out here, only places for what lives on the boulders
             const double east=fire ? v.fireEast : v.smokeEast, north=fire ? v.fireNorth : v.smokeNorth;
             const Vec d=all->at(i,east,north);
             if (!inside(d)) return;
@@ -49,8 +54,12 @@ inline void growVents(const Surface& surface, const Tile& tile, std::vector<std:
             const Vec mid=place(0,0), along=normalize(all->at(i,east+si,north+co)-d);
             std::vector<VentThing> things;
             const auto add=[&](std::int32_t kind, double e, double n, double size) { const Vec p=place(e,n)-mid; things.push_back({{float(p.x),float(p.y),float(p.z)},float(size),float(next()*2*kPi),float(next()),kind}); };
-            if (fire) {
-                if (v.fire==Volcano::Ash) add(VentThing::Mouth,0,0,3);
+            if (still) for (int k=0;k<kPerches;++k) {
+                double best=-1e9, e=0, n=0; const double to=next()*2*kPi, r=16*std::sqrt(next());
+                for (int j=0;j<7;++j) { const double e1=r*std::cos(to)+(next()*2-1)*1.1, n1=r*std::sin(to)+(next()*2-1)*1.1, y=surface.height(all->at(i,east+e1,north+n1),.05); if (y>best) { best=y; e=e1; n=n1; } }
+                add(VentThing::Perch,e,n,1);
+            } else if (fire) {
+                if (v.fire==Volcano::Ash) { add(VentThing::Mouth,0,0,3); for (int k=0;k<kPerches;++k) { const double to=next()*2*kPi, r=4.5+11*next(); add(VentThing::Perch,r*std::cos(to),r*std::sin(to),1); } }
                 else {
                     const bool crack=v.fire==Volcano::Fissure;
                     const double half=crack ? 52 : 5;
@@ -72,11 +81,16 @@ inline void growVents(const Surface& surface, const Tile& tile, std::vector<std:
                 add(VentThing::Chimney,r*std::cos(to),r*std::sin(to),std::max(.35,v.tallest*(k ? .22+.6*next()*next() : 1)));
                 if (v.smoke==Volcano::Gas) { const double e=r*std::cos(to)+.6, n=r*std::sin(to); add(VentThing::Seep,e,n,.4+.5*next()); }
             }
-            VentCluster c{{mid.x,mid.y,mid.z},{float(along.x),float(along.y),float(along.z)},fire ? v.fire : 0,fire ? 0 : v.smoke,std::int32_t(things.size())};
+            if (!fire && !still) for (int k=0;k<kPerches;++k) {    // close to a chimney or a spring, fewer of them far away
+                const VentThing& by=things[std::size_t(next()*double(v.chimneys ? v.chimneys : 7))%things.size()]; const double to=next()*2*kPi, r=(v.chimneys ? .10*by.size+.25 : .2)+4.5*std::pow(next(),1.7);
+                const Vec q{by.at[0],by.at[1],by.at[2]}, y=normalize(std::fabs(d.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},d)), x=cross(d,y); add(VentThing::Perch,dot(q,y)+r*std::cos(to),dot(q,x)+r*std::sin(to),1);
+            }
+            VentCluster c{{mid.x,mid.y,mid.z},{float(along.x),float(along.y),float(along.z)},fire ? v.fire : 0,fire || still ? 0 : v.smoke,std::int32_t(things.size()),placeOf(v),v.bed};
             put(&c,sizeof c); put(things.data(),things.size()*sizeof(VentThing));
         };
         if (v.fire!=Volcano::None) cluster(true);
         if (v.smoke!=Volcano::Clear) cluster(false);
+        if (v.bed==Volcano::Ashes && v.smoke==Volcano::Clear && v.fire==Volcano::None) cluster(false,true);
     }
 }
 } // namespace genesis::planet

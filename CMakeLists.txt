@@ -588,6 +588,9 @@ set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
 add_executable(world_course examples/world/course_check.cpp)
 target_include_directories(world_course PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_course COMMAND world_course)
+# How often it is drawn and with how many pixels.
+add_executable(world_tempo examples/world/tempo_check.cpp)
+add_test(NAME world_tempo COMMAND world_tempo)
 add_executable(world_traffic tests/traffic.cpp)
 add_test(NAME world_traffic COMMAND world_traffic)
 add_executable(world_fall examples/world/fall_check.cpp)
@@ -626,8 +629,10 @@ target_include_directories(world_traces PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE
 add_test(NAME world_traces COMMAND world_traces "${CMAKE_SOURCE_DIR}/examples/world/traces.txt")
 if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
+    add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words
 endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
+add_test(NAME solar_moons COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_moons.py")
 # All known asteroids and comets: the files, the search and the orbits (docs/solar.md; the last two need node).
 add_test(NAME small_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/small_bodies.py")
 add_test(NAME traffic_aircraft COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/traffic_aircraft.py")

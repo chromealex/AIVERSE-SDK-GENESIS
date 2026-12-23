@@ -16,10 +16,15 @@ inline constexpr std::array kLandmarks{
     Landmark{"westerkerk",52.3745172,4.8839843,3.07,22,.8f},
     Landmark{"tverpalace",56.8621970,35.8998448,-83.6,35,.8f},
     Landmark{"tvercathedral",56.8616180,35.8998086,-7.44,14,.8f},
+    Landmark{"tverchapel",56.8613975,35.9000091,-12.3,5,.8f},
+    Landmark{"tverprince",56.8615754,35.8992039,-7.44,4,.8f},
     Landmark{"gum",55.7546709,37.6214309,-48.56,50,0.4f},
     Landmark{"museum",55.7553274,37.6177316,-45.78,30,0.7f},
     Landmark{"kazan",55.7554817,37.6192027,-44.43,16,0.8f},
-    Landmark{"chaillot",48.8620547,2.2885870,44.2,20,0.5f},
+    Landmark{"chaillot",48.8582603,2.2945005,44.2,1,0.5f},      // it and the three below are built round the tower's place: x along the axis to the Ecole militaire
+    Landmark{"varsovie",48.8582603,2.2945005,44.2,1,0.35f},
+    Landmark{"iena",48.8582603,2.2945005,44.2,1,0.8f},
+    Landmark{"seine",48.8582603,2.2945005,44.2,1,0.1f},
     Landmark{"invalides",48.8550296,2.3125368,-85.74,37,0.8f},
     // Places of disasters, docs/places.md.
     Landmark{"nsc",51.389234,30.098782,.4,70,.5f},
@@ -71,7 +76,7 @@ inline constexpr std::array kCleared{
     Cleared{55.753574,37.616356,44}, Cleared{55.754239,37.616771,40}, Cleared{55.754670,37.616771,20}, Cleared{55.753143,37.615718,25}, Cleared{55.752730,37.615829,30}, Cleared{55.752505,37.615015,9}, Cleared{55.753952,37.616133,17},      // the Arsenal
     Cleared{55.753849,37.622481,31}, Cleared{55.754057,37.622063,31}, Cleared{55.754265,37.621645,31}, Cleared{55.754740,37.620690,31}, Cleared{55.754948,37.620272,31}, Cleared{55.755156,37.619854,31}, Cleared{55.754185,37.623008,31}, Cleared{55.754393,37.622590,31}, Cleared{55.754601,37.622172,31}, Cleared{55.755077,37.621217,31}, Cleared{55.755285,37.620799,31}, Cleared{55.755493,37.620381,31},      // the GUM
     Cleared{55.755052,37.618234,30}, Cleared{55.755603,37.617229,30},      // the Historical Museum
-    Cleared{48.862059,2.287642,24}, Cleared{48.861738,2.287322,24}, Cleared{48.861487,2.287028,24}, Cleared{48.861187,2.286851,24}, Cleared{48.860856,2.286820,24}, Cleared{48.860578,2.287076,24}, Cleared{48.862678,2.288555,24}, Cleared{48.862898,2.289032,24}, Cleared{48.863099,2.289403,24}, Cleared{48.863224,2.289854,24}, Cleared{48.863254,2.290354,24}, Cleared{48.863092,2.290782,24}, Cleared{48.861146,2.290136,22},      // both wings of the Palais de Chaillot; the aquarium in its garden, which lies under the ground
+    Cleared{48.862059,2.287642,24}, Cleared{48.861738,2.287322,24}, Cleared{48.861487,2.287028,24}, Cleared{48.861187,2.286851,24}, Cleared{48.860856,2.286820,24}, Cleared{48.860578,2.287076,24}, Cleared{48.862678,2.288555,24}, Cleared{48.862898,2.289032,24}, Cleared{48.863099,2.289403,24}, Cleared{48.863224,2.289854,24}, Cleared{48.863254,2.290354,24}, Cleared{48.863092,2.290782,24}, Cleared{48.861146,2.290136,22}, Cleared{48.8620547,2.2885870,20},      // both wings of the Palais de Chaillot; the aquarium in its garden, which lies under the ground
     Cleared{48.855478,2.312587,17}, Cleared{48.855639,2.312606,17}, Cleared{48.855819,2.312626,17},      // Saint-Louis of the Invalides
     Cleared{51.389453,30.098404,5}, Cleared{51.389513,30.099386,5}, Cleared{51.389636,30.099362,5}, Cleared{51.389245,30.106802,5}, Cleared{51.389413,30.107006,5}, Cleared{51.389308,30.107808,5}, Cleared{51.389117,30.107622,5}, Cleared{51.389686,30.107642,5}, Cleared{51.389309,30.105664,5}, Cleared{51.389182,30.105613,5}, Cleared{51.389409,30.104617,5}, Cleared{51.389244,30.104416,5}, Cleared{51.388769,30.104479,5}, Cleared{51.389522,30.100609,5}, Cleared{51.389217,30.100220,5},      // the station of Chernobyl
     Cleared{51.408390,30.055770,21}, Cleared{51.408593,30.055888,12}, Cleared{51.408753,30.055982,12}, Cleared{51.408897,30.056066,12}, Cleared{51.409041,30.056150,14}, Cleared{51.409201,30.056243,14},      // the wheel of Pripyat and the way to it from where one looks

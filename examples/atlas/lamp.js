@@ -74,7 +74,7 @@ function mount(parent,opt){
     if(!q&&lit){power=0;give(null);}
   }
   function press(v){if(on===v)return;on=v;b.setAttribute('aria-pressed',on);b.title=T(on?'Выключить прожектор':'Включить прожектор');b.setAttribute('aria-label',T('Прожектор'));if(on){middle(scene());if(!power)Object.assign(at,to);}run();}
-  const aim=e=>{if(!on||e.pointerType==='touch'||e.buttons)return;const q=scene(),c=q&&(q.v.el||q.v.canvas||q.s&&q.s.canvas);if(!c||!c.getBoundingClientRect||b.contains(e.target))return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x>=0&&x<=1&&y>=0&&y<=1){to.x=x;to.y=y;run();}};
+  const aim=e=>{if(!on||e.pointerType==='touch'||e.buttons)return;if(document.pointerLockElement){middle(scene());run();return;}const q=scene(),c=q&&(q.v.el||q.v.canvas||q.s&&q.s.canvas);if(!c||!c.getBoundingClientRect||b.contains(e.target))return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x>=0&&x<=1&&y>=0&&y<=1){to.x=x;to.y=y;run();}};
   function words(){b.title=T(on?'Выключить прожектор':'Включить прожектор');b.setAttribute('aria-label',T('Прожектор'));b.setAttribute('aria-pressed',on);}
   b.onclick=()=>press(!on);addEventListener('pointermove',aim,{passive:true});const beat=setInterval(()=>{if(!document.hidden)look();},200);words();
   return {box:b,put:press,words,look,get on(){return on;},get power(){return power;},

@@ -35,6 +35,8 @@ struct Stage {
     std::function<void(Vec place, double reach, Solids&)> solids;
     /// Metres to what the eye looks at; the camera is set for it as a diver sets his own.
     std::function<double(const Frame&)> ahead;
+    /// Height of the ground in a direction over the radius of the body, in full detail; without it the sea's own coarse sheet of the bed.
+    std::function<double(Vec)> bed;
 };
 
 /// The light of the lamp from surface to surface. One lattice of probes near what is looked at; it moves by whole cells and a probe keeps
@@ -200,11 +202,12 @@ float lampShade(vec3 p,vec3 N,vec3 l,float j){ if(kMap.z<=0.) return 1.; float t
   for(int i=0;i<SOFT;i++){ float k=(float(i)+.5)/float(SOFT), a=turn+1.7+float(i)*2.39996, w=sqrt(k)*R, side=w/wide; vec2 v=vec2(cos(a),sin(a))*w; float z=q.z*face/min(face+dot(g,v),-.02); if(lampBack(q.xy+v)>clamp(z,q.z-side*2.,q.z+side)-bias-side*.25) open+=1.; }
   return open/float(SOFT); }
 )";
+    // What is right before the glass is out of the light of a torch held beside it.
     // Water throws a little back towards the lamp, evenly, and bits in it do more. The way of the light: lamp, water, eye.
     static constexpr const char* kGlow=R"(
 in vec2 vUv;
 void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e4), e=min(t,24.), j=fract(ign()+kMore.x);
-  for(int i=0;i<GLOW;i++){ float k=(float(i)+j)/float(GLOW), r=e*k*k; vec3 q=d*r, I=lampOn(q,l); I.r=min(I.r,I.g); float c=dot(d,l); float n=dot(q-lLamp.xyz,q-lLamp.xyz); vec3 T=exp(-uLost.rgb*r)*2.*e*k/float(GLOW)*4./((1.+n)*(1.+.22*n)); L+=min(lTint.rgb,lTint.ggb)*exp(-uLost.rgb*sqrt(n))*lLamp.w*.55*T; if(max(I.g,I.b)<1e-5) continue; L+=.5*I*T*(1.+n*lTint.w)*(lampSees(q)*(.75+.25*c*c)); }
+  for(int i=0;i<GLOW;i++){ float k=(float(i)+j)/float(GLOW), r=e*k*k; vec3 q=d*r, I=lampOn(q,l); I.r=min(I.r,I.g); float c=dot(d,l); float n=dot(q-lLamp.xyz,q-lLamp.xyz); vec3 T=exp(-uLost.rgb*r)*2.*e*k/float(GLOW)*4./((1.+n)*(1.+.22*n))*smoothstep(.15,1.3,r); L+=min(lTint.rgb,lTint.ggb)*exp(-uLost.rgb*sqrt(n))*lLamp.w*.55*T; if(max(I.g,I.b)<1e-5) continue; L+=.5*I*T*(1.+n*lTint.w)*(lampSees(q)*(.75+.25*c*c)); }
   o=vec4(L,min(t,1e3)); }
 )";
 public:

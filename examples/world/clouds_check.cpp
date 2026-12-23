@@ -1,6 +1,7 @@
 // Stills of the cloud layer alone, over a bare sphere, on a headless GLES 3 context: what World.cpp does with a layer, without it.
-//   genesis_clouds_check MAPS OUT.jpg LAT LON ALTITUDE_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT]
+//   genesis_clouds_check MAPS OUT.jpg LAT LON ALTITUDE_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT [HOURS]]
 // MAPS: a folder written by genesis_globe. PITCH: degrees above the horizon, -90 looks down. SUN_ELEVATION at that place.
+// HOURS: how much later in the life of the weather.
 #include "Clouds.h"
 #include <EGL/egl.h>
 #include <chrono>
@@ -44,7 +45,7 @@ void main(){ vec3 c=aces(texture(tex0,vUv).rgb*2.35); c=mix(c,c*c*(3.-2.*c),.35)
 )";
 
 int main(int argc, char** argv) {
-    if (argc<9) { std::fprintf(stderr,"genesis_clouds_check MAPS OUT.jpg LAT LON ALTITUDE_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT]\n"); return 2; }
+    if (argc<9) { std::fprintf(stderr,"genesis_clouds_check MAPS OUT.jpg LAT LON ALTITUDE_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT [HOURS]]\n"); return 2; }
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     namespace gfx=aiverse::gfx;
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
@@ -67,7 +68,7 @@ int main(int argc, char** argv) {
     gw::Clouds clouds; clouds.instant(true);
     dev->beginFrame(f.width,f.height);
     if (!pixels || !clouds.init(*dev) || !clouds.add(*dev,0,sky)) { std::fprintf(stderr,"%s\n",clouds.error().c_str()); return 1; }
-    stbi_image_free(pixels);
+    stbi_image_free(pixels); if (argc>11) clouds.later(std::atof(argv[11])*3600);
     gw::CloudAir air; air.init(*dev); air.set(sky.air,sky.radius);
     gw::Program ground, film;
     if (!ground.init(*dev,"bare ground",{std::string(gw::kPlaceGlsl)+kGround+gw::kLensGlsl+gw::CloudAir::glsl(0)+gw::Clouds::shadeGlsl(1,3)+kGroundMain,5,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Opaque,true}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s%s\n",ground.error().c_str(),film.error().c_str()); return 1; }

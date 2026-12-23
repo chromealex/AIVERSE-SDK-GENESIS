@@ -136,7 +136,7 @@ async function city(body, kind, detail, x, y) {
   return take(g._world_town_grow(bodies[body], kind, detail, px, py, 0, 0));
 }
 // ---- famous buildings (Landmarks.h, docs/landmarks.md)
-const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flowers rubble wood copper concrete cast'.split(' ');
+const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flowers rubble wood copper concrete cast lime'.split(' ');
 async function landmark(body, kind, detail, i, y) {
   const g = ground;
   if (kind === 1) {      // three pictures one under another: look, form, and what they keep in alpha (share of the paint, height)
@@ -160,7 +160,7 @@ onmessage = async e => {
     try {
       const failed = n => { if (n < 0) throw new Error('the files do not open'); return n; };
       if (m.mesh) {
-        const picture = m.picture ? await pixels(m.picture, m.most) : null, bytes = new TextEncoder().encode(m.json), t = put(bytes), mesh = put(new Uint8Array(m.mesh)), color = picture ? put(picture.data) : 0;
+        const picture = m.picture ? await pixels(m.picture, m.most) : null, bytes = new TextEncoder().encode(m.json), t = put(bytes), mesh = m.mesh.byteLength ? put(new Uint8Array(m.mesh)) : 0, color = picture ? put(picture.data) : 0;
         try { bodies[m.open] = failed(g._world_open_rock(t, bytes.length, mesh, m.mesh.byteLength, picture ? picture.width : 0, picture ? picture.height : 0, color)); } finally { for (const p of [t, mesh, color]) if (p) g._free(p); }
         postMessage({ opened: m.open }); return;
       }
@@ -190,7 +190,7 @@ onmessage = async e => {
     postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
   }
   if (m.grow === 'landmarks') {
-    let bytes = EMPTY; try { bytes = await landmark(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('landmarks: ' + x.message); }
+    let bytes = new Uint8Array(0); try { bytes = await landmark(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('landmarks: ' + x.message); }
     postMessage({ ...m, bytes: bytes.buffer }, [bytes.buffer]); return;
   }
   await at(m.body, m.face, m.level, m.x, m.y);

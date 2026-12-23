@@ -6,6 +6,7 @@ Sizes come from the agencies' data sheets; small fittings are placed by photogra
 # GPU-TWIN: exempt — offline asset authoring only.
 import math
 
+import bmesh
 from mathutils import Matrix, Vector
 
 from kit import TAU, UP, Craft, aim, move, polar, turn
@@ -188,15 +189,66 @@ def mio():
 
 # --- Jupiter, Saturn, Titan -------------------------------------------------------
 def galileo_probe():
+    """Two minutes after the entry: the main parachute is open, the aft cover is gone with the pilot parachute, and the heat shield
+    has just fallen off. The origin is in the middle of the whole train."""
     m = Craft("galileo-probe")
-    m.lathe("darkgrey", [(0, -.36), (.10, -.345), (.20, -.27), (.60, .10), (.632, .14), (.63, .17), (.58, .20)], 72, crease=25)
-    m.lathe("cream", [(.60, .185), (.585, .21), (.46, .36), (.30, .47), (.14, .52), (0, .53)], 64)
-    m.ring("alloy", (0, .19, 0), .612, .010, n=72)
-    m.bolts("steel", (0, .19, 0), Y, .60, 24, .012)
-    m.lathe("white", [(0, .52), (.12, .52), (.12, .56), (0, .57)], 32)                   # cover of the pilot parachute
-    for k in range(3):
-        a = TAU * k / 3
-        m.box("grey", polar(.50, a, .33), (.05, .012, .035), .005, turn(a, "Y") @ turn(.85, "X"))
+    with m.at(move(0, -1.5, 0)):
+        # Descent module: 66 cm wide, a drum with round shoulders, insulation, three spin vanes and the instruments' ports.
+        m.lathe("gold", [(0, -.27), (.10, -.265), (.21, -.225), (.29, -.13), (.325, -.02)], 72, crease=25)
+        m.lathe("alloy", [(.325, -.02), (.338, -.015), (.338, .025), (.325, .03)], 72)
+        m.lathe("gold", [(.325, .03), (.315, .12), (.27, .20), (.20, .235)], 72)
+        m.lathe("alloy", [(.20, .235), (.20, .25), (0, .255)], 48)
+        m.bolts("steel", (0, .005, 0), Y, .345, 24, .007)
+        for k in range(24):                                                                  # vanes that spin it
+            a = TAU * k / 24
+            m.box("alloy", polar(.335, a, -.075), (.003, .030, .030), .001, turn(a + .3, "Y") @ turn(-.6, "X"))
+        for k in range(3):                                                                   # fittings that held the shells
+            a = TAU * k / 3
+            m.box("grey", polar(.355, a, .005), (.030, .030, .022), .005, turn(a, "Y"))
+            m.tube("steel", polar(.17, a, .24), polar(.10, a, .46), .006, n=10)
+        camera(m, (.20, .05, .25), (.62, .05, .78), .05, .022, "black")
+        m.tube("black", (-.24, -.02, .24), (-.29, -.02, .29), .026, n=20)
+        m.tube("alloy", (.29, -.04, -.12), (.47, -.04, -.19), .006, n=10)                    # temperature sensor on its arm
+        m.ring("alloy", (.47, -.04, -.19), .028, .004, (.3, 0, 1), 24, 6)
+        m.tube("white", (0, .25, .06), (0, .30, .06), .045, n=24)                            # antenna towards the orbiter
+        # Swivel, bridle and lines to the main parachute: a flat conical canopy of ribbons, 2.5 m across as built.
+        m.tube("steel", (0, .45, 0), (0, .56, 0), .022, n=16)
+        gores, D, skirt, top = 20, 2.5, 5.2, 6.02
+        rim = lambda k, r, y: polar(r, TAU * k / gores, y)
+        for k in range(gores):
+            m.pipe("cream", [(0, .55, 0), rim(k, .035, .95), rim(k, D * .43, skirt)], .0035, 5)
+        rings = 9
+        for q in range(rings):
+            t0, t1 = .10 + .90 * q / rings, .10 + .90 * (q + .80) / rings                    # slots between the ribbons let the gas through
+            shape = lambda t: (D * .43 * math.sin(t * 1.52) / math.sin(1.52), skirt + (top - skirt) * (1 - t ** 2.3))
+            prof = [shape(t0 + (t1 - t0) * e / 3) for e in range(4)]
+            for k in range(gores):
+                pts = []
+                for r, y in prof:
+                    for e in range(7):
+                        f = e / 6
+                        puff = 1 + .055 * math.sin(math.pi * f) * (r / (D * .43))
+                        pts.append(polar(r * puff, TAU * (k + f) / gores, y + .02 * math.sin(math.pi * f)))
+                bm = bmesh.new()
+                vs = [bm.verts.new(p) for p in pts] + [bm.verts.new(p + V((0, -.004, 0))) for p in pts]
+                w = 7
+                for side, flip in ((0, True), (len(pts), False)):
+                    for a in range(3):
+                        for e in range(6):
+                            c = [side + a * w + e, side + a * w + e + 1, side + (a + 1) * w + e + 1, side + (a + 1) * w + e]
+                            bm.faces.new([vs[i] for i in (c[::-1] if flip else c)])
+                bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+                m.add("white" if k % 5 else "cream", bm, 50.)
+        for k in range(gores):
+            m.pipe("cream", [polar(shape(.10 + .90 * e / 12)[0], TAU * k / gores, shape(.10 + .90 * e / 12)[1] + .004) for e in range(13)], .004, 5)
+        # The heat shield, 1.26 m wide, burnt through the entry, a little below and tumbling away.
+        with m.at(move(.55, -3.1, .35) @ turn(.42, "Z") @ turn(.25, "X")):
+            m.lathe("black", [(0, -.36), (.10, -.345), (.20, -.27), (.60, .10), (.632, .14), (.63, .17), (.60, .185)], 72, crease=25)
+            m.lathe("webbing", [(.60, .185), (.585, .16), (.555, .095), (.18, -.235), (.09, -.30), (0, -.31)], 72, crease=25)
+            m.ring("alloy", (0, .18, 0), .605, .009, n=72)
+            for k in range(3):
+                a = TAU * k / 3
+                m.box("grey", polar(.545, a, .13), (.035, .035, .02), .005, turn(a, "Y"))
     return m
 
 

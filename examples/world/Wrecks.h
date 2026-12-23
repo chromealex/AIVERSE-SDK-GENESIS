@@ -19,7 +19,7 @@
 #include "../planet/Seabed.h"
 #include "Lamp.h"
 #include "Volume.h"
-#include "Waves.h"
+#include "Sea.h"
 #include <cstring>
 #include <functional>
 #include <map>
@@ -161,15 +161,15 @@ public:
             const auto put=[&](const std::array<float,3>& q) { const Vec v=r+a.side*double(q[0])+a.up*double(q[1])+a.bow*double(q[2]); return aiverse::render::float3{float(v.x),float(v.y),float(v.z)}; };
             const double c[3]={-planet::dot(r,a.side),-planet::dot(r,a.up),-planet::dot(r,a.bow)};
             for (const auto& t:s.hull->coarse) {
-                const auto& q=s.hull->corners[t[0]]; if (std::fabs(q[0]-c[0])>reach || std::fabs(q[1]-c[1])>reach || std::fabs(q[2]-c[2])>reach) continue;
-                out.add(put(q),put(s.hull->corners[t[1]]),put(s.hull->corners[t[2]]),paint[t[3]]);
+                if (!s.hull->near(t,c,reach)) continue;
+                out.add(put(s.hull->corners[t[0]]),put(s.hull->corners[t[1]]),put(s.hull->corners[t[2]]),paint[t[3]]);
             }
         }
     }
     void lost(const std::string& name) { hulls_[name].state=Hull::Lost; }
 
     bool init(gfx::Device& dev) override {
-        const std::string vs=std::string(kPlaceGlsl)+kBlock+kVertex, look=std::string(kBlock)+kNoiseGlsl+kFinish, lit=h_.glsl+skins(h_.textures,3,false)+look+kLit, sheet=skins(0,1,false)+look+kSheet, close=skins(0,1,true)+look+kSheet;
+        const std::string vs=std::string(kPlaceGlsl)+kBlock+kVertex, look=std::string(kBlock)+kNoiseGlsl+kFinish, lit=h_.glsl+skins(h_.textures,3,false)+look+kLit, sheet=skins(0,1,false)+look+kSheet, close=skins(0,1,true)+look+kSheet, cast=std::string(kNoiseGlsl)+kCast;
         const auto make=[&](const std::string& f, int textures, int blocks, const char* label, int kind, bool grown=false) {
             const std::string v=(kind==2 ? "#define WRECK_CAST\n" : "")+(grown ? "#define WRECK_GROWN\nuniform highp sampler2D tex"+std::to_string(textures-1)+";\n#define PLACES tex"+std::to_string(textures-1)+"\n" : std::string())+vs;      // the sun's map is flat: no place() there
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=textures; s.uniformSlots=blocks; s.label=label;
@@ -180,8 +180,8 @@ public:
             if (kind==1) { p.colorFormat=gfx::PixelFormat::RGBA16F; p.colorAttachmentCount=2; p.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; }
             if (kind==2) { p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; }
             const auto h=dev.createPipeline(p); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h; };
-        lit_=make(lit,h_.textures+2,4,"wrecks",0); bare_=make(sheet,2,2,"wrecks sheet",1); near_=make(close,2,2,"wrecks close",1); cast_=make("void main() {}\n",0,1,"wrecks shadow",2);
-        grownLit_=make(lit,h_.textures+3,4,"rusticles",0,true); grownBare_=make(sheet,3,2,"rusticles sheet",1,true); grownNear_=make(close,3,2,"rusticles close",1,true); grownCast_=make("void main() {}\n",1,1,"rusticles shadow",2,true);
+        lit_=make(lit,h_.textures+2,4,"wrecks",0); bare_=make(sheet,2,2,"wrecks sheet",1); near_=make(close,2,2,"wrecks close",1); cast_=make(cast,0,1,"wrecks shadow",2);
+        grownLit_=make(lit,h_.textures+3,4,"rusticles",0,true); grownBare_=make(sheet,3,2,"rusticles sheet",1,true); grownNear_=make(close,3,2,"rusticles close",1,true); grownCast_=make(cast,1,1,"rusticles shadow",2,true);
         gfx::TextureDesc d; d.width=d.height=kSide; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=kSkins; d.mipLevels=11; d.mipmaps=true;
         d.label="wreck forms"; form_=dev.createTexture(d); d.label="wreck looks"; look_=dev.createTexture(d);
         d={}; d.width=kRow*4; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="rusticle places"; grownAt_=dev.createTexture(d);
@@ -258,7 +258,12 @@ private:
     struct Level { std::uint32_t first, count; };
     struct Heap { std::size_t hull; std::uint32_t level, first, count; };                       // so many of one shape in the texture of places
     static constexpr int kRow=256, kRows=192;
-    struct Hull { enum State { Asked, Ready, Lost } state=Asked; gfx::BufferHandle points, index; std::uint32_t count=0; double radius=1; std::vector<std::array<float,3>> skin, corners; std::vector<std::array<std::uint32_t,4>> coarse; std::vector<Grown> grown; };      // coarse: three corners and the paint of kBare
+    struct Hull { enum State { Asked, Ready, Lost } state=Asked; gfx::BufferHandle points, index; std::uint32_t count=0; double radius=1; std::vector<std::array<float,3>> skin, corners; std::vector<std::array<std::uint32_t,4>> coarse; std::vector<Grown> grown;      // coarse: three corners and the paint of kBare
+        /// Does the box of a coarse triangle come within reach of a place? A deck is a few triangles tens of metres long, its corners say nothing.
+        bool near(const std::array<std::uint32_t,4>& t, const double* p, double reach) const {
+            for (std::size_t c=0;c<3;++c) { const auto [a,b]=std::minmax({corners[t[0]][c],corners[t[1]][c],corners[t[2]][c]}); if (a>p[c]+reach || b<p[c]-reach) return false; }
+            return true;
+        } };
     struct Shown { const Place* place; const Part* part; const Hull* hull; Vec at; };
     inline static const aiverse::render::float3 kBare[6]{{.17f,.115f,.075f},{.24f,.13f,.065f},{.20f,.17f,.13f},{.33f,.29f,.22f},{.58f,.54f,.45f},{.08f,.08f,.065f}};      // steel under rust, hanging rust, planks, mud, lime, serpentinite: what they throw back on the whole
     // Corners that share a cell become one; what falls together is dropped.
@@ -547,6 +552,12 @@ void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
 #endif
   if(!(fin==20)){ float g=wHow.y*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine)*mix(.4,1.,h.y),g*.8); }
   alb=max(alb,vec3(.002)); }
+)";
+    // Light falls through what is eaten away: the same edge as in wreckSurface(), without its finest teeth.
+    static constexpr const char* kCast=R"(
+in vec3 vAt; in float vWorn;
+float nz(vec3 p,uint s){ return noisy(ivec3(0),p,s); }
+void main(){ if(vWorn>.5&&vWorn*1.5-.75>nz(vAt*1.1,95u)*.55+nz(vAt*3.7,96u)*.36) discard; }
 )";
     static constexpr const char* kSheet=R"(
 layout(location=0) out vec4 o; layout(location=1) out vec4 oMarks;
