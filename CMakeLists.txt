@@ -700,6 +700,10 @@ add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/worl
 add_executable(world_sea examples/world/sea_check.cpp)
 target_include_directories(world_sea PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_sea COMMAND world_sea)
+# Tiles of the ground that come in any order while the eye moves: no holes, no fine drafts beside whole ones (docs/world-viewer.md).
+add_executable(world_ground examples/world/ground_check.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
+target_include_directories(world_ground PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_ground COMMAND world_ground)
 # Steam, a jet and the trail of a meteor over single places (docs/volcanoes.md).
 add_executable(world_smokes tests/Smokes.cpp)
 target_include_directories(world_smokes PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
