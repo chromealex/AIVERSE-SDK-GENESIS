@@ -275,6 +275,20 @@ int main() {
           for(int k=0;k<100;++k) { c.step(w,dt); one.see(w,c.view(),what); } c.fly(w,mars); double min=1e30; for(int k=0;k<1200;++k) { c.step(w,dt); one.see(w,c.view(),what); min=std::min(min,length(c.view().eye+w.apart(c.view().body,sun)*-1)); } if(c.flying() || c.body()!=mars) fail(what+": no way on to Mars"); if(min<1e11) fail(what+": to Mars by the Sun"); if(one.jump>.4 || one.turn>6) fail(what+": a jump on the way, "+std::to_string(one.jump)+", "+std::to_string(one.turn)+" degrees"); }
       std::printf("belts: half a picture of the hand is %.0f to %.0f degrees; on the way there at least %.2f of the first distance from the Sun, %.2f degrees and %.2f a frame\n",least*57.3,most*57.3,near,turn,jump); }
 
+    // A star among its planets is come to by the wheel, wherever the pointer is and however small it is: a neutron star is 12 km across half of it.
+    { struct Tiny : SpaceWorlds { using SpaceWorlds::SpaceWorlds; int star=0; double radius=0; Anchor anchor(int i) const override { Anchor a=SpaceWorlds::anchor(i); if(i==star && radius>0) { a.radius=radius; a.closest=3; a.bare=true; } return a; } };
+      const auto belt=[&](double m) { Spot at; at.direction=genesis::planet::direction(28,0); at.distance=m; return at; }; double most=0, turn=0;
+      for(double radius:{0.,8e7,12e3}) for(double from:{1.5e12,2e10}) for(double x:{-.5,0.,.3}) for(double y:{-.4,0.,.35}) for(int how:{0,1}) {
+          if(!radius && (x || y || how)) continue;       // around the Sun there are belts to come to: only its light leads to it
+          Tiny h{s}; h.date=w.date; h.star=sun; h.radius=radius; Course c; c.start(h,sun,belt(from)); Watch one; c.step(h,dt); const std::string what="to a star of "+std::to_string(radius/1e3)+" km from "+std::to_string(from/1e9)+" mln km, pointer "+std::to_string(x)+" "+std::to_string(y)+(how ? ", buttons" : "");
+          const Course::Aim aim{x,y,Course::kLens*1.6,Course::kLens}; const double R=h.anchor(sun).radius;
+          for(int k=0;k<500;++k) { if(how) c.wheel(-.12); else c.wheel(-.12,aim); for(int q=0;q<4;++q) { c.step(h,dt); one.see(h,c.view(),what); } }
+          const double left=length(c.view().eye)-R; most=std::max(most,one.jump); turn=std::max(turn,one.turn);
+          if(one.jump>.35 || one.turn>6) fail(what+": a jump, "+std::to_string(one.turn)+" degrees and "+std::to_string(one.jump));
+          if(!(left<R)) fail(what+": stands at "+std::to_string(left/1e3)+" km");
+      }
+      std::printf("to a star among its planets: %.2f degrees and %.2f of the distance a frame\n",turn,most); }
+
     // Another choice on the way, and a destination that is slow to load.
     { Course c; c.start(w,earth); Watch one; c.step(w,dt); one.see(w,c.view(),"again"); c.fly(w,saturn); const int next[]={mars,iss,kepler,moon};
       for(int b:next) { for(int k=0;k<100;++k) { c.step(w,dt); one.see(w,c.view(),"again"); } c.fly(w,b); }

@@ -249,7 +249,10 @@ function pulsar(q, epoch, infos) {
   const ball = s => ({ id: s.id, radius: s.radiusKm * 1000, look: 'neutron', flat: 0, gain: 1, color: [.3, .3, .3], kelvin: s.kelvin, gravity: 1.327e20 * s.massSun / (s.radiusKm * 1000) ** 2, light: heatOf(4e4), fit: 4, neutron: s });
   const out = [{ ...ball(q), parent: -1, pole: q.pole, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) }], m = q.mate;
   if (m) out.push(m.kind === 'neutron' ? { ...ball({ lean: q.lean, spots: [], ...m }), parent: 0, pole: q.pole, ...way(m) } : { id: m.id, parent: 0, radius: m.radiusKm ? m.radiusKm * 1000 : m.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [q.pole[0], q.pole[1], 0, 4], color: [1, 1, 1], kelvin: m.kelvin, gravity: 274 * m.massSun / (m.radiusKm ? m.radiusKm / 695700 : m.radiusSun) ** 2, light: heatOf(m.kelvin), ...way(m) });
-  for (const p of q.planets || []) { const g = infos[p.id]; out.push({ id: p.id, parent: 0, radius: p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: [.2, .18, .16], pole: [q.pole[0], q.pole[1], 0, 360 / ((g && g.dayHours || 24) / 24)], info: g, ...way(p) }); }
+  for (const p of q.planets || []) { const g = infos[p.id]; let more = {};
+    // A planet of gas as in other(). One that the pulsar's gamma rays heat shines by itself, by day; no light falls on it that an eye would see.
+    if (p.gas && window.GenesisGas) { const { dayHours, map, ...look } = GenesisGas.of(p, { kelvin: 6000 }); more = { ...look, look: 'giant', sunlight: p.gas.fluxEarth, map: { width: map.width, height: map.height, data: map.rgba } }; if (p.glow) more.glow = p.glow; if (p.tint) for (let i = 0; i < map.rgba.length; i += 4) { const v = .3 * map.rgba[i] + .6 * map.rgba[i + 1] + .1 * map.rgba[i + 2]; for (let k = 0; k < 3; k++) map.rgba[i + k] = v * p.tint[k]; } }
+    out.push({ id: p.id, parent: 0, radius: p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: [.2, .18, .16], pole: [q.pole[0], q.pole[1], 0, 360 / ((g && g.dayHours || p.gas && p.gas.hours || 24) / 24)], ...(p.days < 5 && { pole: [q.pole[0], q.pole[1], 0, 0], faces: true }), info: g, ...way(p), ...more }); }
   return out;
 }
 
@@ -607,7 +610,7 @@ async function mount(canvas, o) {
     if (h) return coming[h.id] = coming[h.id] || (async () => { await starJs(); const list = pit(h, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[h.id]; throw e; });
     const n = (await neutrons()).find(q => [q, q.mate, ...q.planets || []].some(b => b && b.id === id));
     if (n) return coming[n.id] = coming[n.id] || (async () => {
-      const infos = {}, urls = {}; await Promise.all([starJs(), ...(n.planets || []).map(async p => { const u = urls[p.id] = HERE + 'neutrons/' + p.id + '/'; infos[p.id] = await json(u + 'globe.json').catch(() => null); })]);
+      const infos = {}, urls = {}; await Promise.all([starJs(), (n.planets || []).some(p => p.gas) && !window.GenesisGas && once('gas.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'gas.js'; s.onload = ok; s.onerror = () => no(new Error('gas.js')); document.head.append(s); })).catch(e => console.warn('world: ' + e.message)), ...(n.planets || []).filter(p => !p.gas).map(async p => { const u = urls[p.id] = HERE + 'neutrons/' + p.id + '/'; infos[p.id] = await json(u + 'globe.json').catch(() => null); })]);
       const list = pulsar(n, scene.epoch, infos), first = scene.bodies.length; for (const b of list) { if (b.info) { known(b, b.info); globes[names.length] = urls[b.id]; } names.push(b.id); }
       scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first });
     })().catch(e => { delete coming[n.id]; throw e; });

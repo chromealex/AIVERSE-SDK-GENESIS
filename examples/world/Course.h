@@ -33,6 +33,7 @@ struct Anchor {
     double rings[2]{0,0};       // m: a flat ring in the plane of the equator, the pointer may take hold of it too
     double gas=0;               // m: a black hole, how far from it there is something to see
     double span=0;              // m: a star, how far around it its planets and belts are; from afar the pointer takes hold of their plane
+    bool bare=false;            // a star with nothing but its planets around it: no belts to come to, the wheel always leads to the star
     double level=0;             // m: from six times this distance to it the wheel lifts the eyes to the horizon; a giant has nothing to look at below
 };
 
@@ -234,8 +235,17 @@ public:
     void zoom(const Worlds& w, double f) {
         if(busy() && !climb_.on) return;
         if(near_) { close(w,f); return; }
-        const Anchor b=w.anchor(on_); const double was=spot_.distance;
-        overview_=false; slack_=0; spot_.distance=course::clamp(was*f,std::min(was,free_ ? b.craft ? b.closest : b.gas>0 ? b.radius*1.5 : open_ ? 1e9 : 20. : b.closest),std::max({far_*1.8,kReach,was}));
+        const Anchor b=w.anchor(on_);
+        if(open_ && f<1) {
+            if(b.bare && grip_!=Beside) beside(b);      // without a pointer too: the buttons and the slider
+            if(grip_==Beside) {
+                spot_.distance*=f; aside_=aside_*std::pow(f,1.35); overview_=false; slack_=0;
+                if(spot_.distance<overview(b)) { const double v=speed_; const bool a=aimed_; back(w); speed_=v; aimed_=a; grip_=None; }
+                return;
+            }
+        }
+        const double was=spot_.distance;
+        overview_=false; slack_=0; spot_.distance=course::clamp(was*f,std::min(was,free_ ? b.craft ? b.closest : b.gas>0 ? b.radius*1.5 : open_ ? kVoid : 20. : b.closest),std::max({far_*1.8,kReach,was}));
         if(free_ && f<1 && aimed_ && grip_==Beside) aside_=aside_*f;       // the pointer is beside the craft: on to its middle
         // Out again without a point to hold: the body comes back to the middle as it gets small.
         if(open_) { if(f>1 && spot_.distance>1e12) aside_=aside_*std::min(1.,spot_.distance*.5/std::max(length(aside_),1.)); }
@@ -491,6 +501,9 @@ private:
         } else {
             double R=b.radius+w.skin(on_,course::unit(eye),clamp_(spot_.distance));
             for(int k=0;k<12;++k) { solid=ball(eye,d,R); if(solid<=0) break; const double next=b.radius+w.skin(on_,course::unit(eye+d*solid),clamp_(solid)); if(std::fabs(next-R)<1e-3) break; R+=(next-R)*(k<6 ? 1 : .5); }
+            // The disc of a star is far smaller than its light: whoever points at the light means the star. Close to it there is nothing else to come to.
+            const bool star=(afar || open_) && solid<=0 && (b.bare || dot(d,course::unit(eye)*-1)>.9987 || length(eye)<std::max(3*kVoid,2*overview(b)));
+            if(star) { if(open_) beside(b); return; }
             if(afar && solid<=0 && std::fabs(d.y)>1e-6) { const double t=-eye.y/d.y; if(t>0 && length(eye+d*t)<b.span) other=t; }
             if(b.rings[1]>0 && std::fabs(d.y)>1e-6) { const double t=-eye.y/d.y, r=length(eye+d*t); if(t>0 && r>b.rings[0] && r<b.rings[1] && !(solid>0 && solid<t)) other=t; }
         }
@@ -543,6 +556,13 @@ private:
     void land(const Worlds& w) {
         const Climb c=climb_; const auto then=then_; const double v=speed_, p0=push_[0], p1=push_[1]; const int goal=goal_; const bool aimed=aimed_, day=toDay_; const Grip g=grip_; near_=false; const double high=std::max(view_.altitude,.005); back(w);
         climb_=c; then_=then; speed_=v; push_[0]=p0; push_[1]=p1; goal_=goal; aimed_=aimed; toDay_=day; grip_=g; margin_=1; keep_=high;
+    }
+    /// Among the planets of a star no point is held closer than this, metres.
+    static constexpr double kVoid=1e9;
+    /// On to the body from among its planets: the eye and the look stay, only the depth is that of the body now; then everything shrinks around its middle.
+    void beside(const Anchor& b) {
+        const Vec eye=b.axes.in(view_.eye), ahead=b.axes.in(view_.axes.z)*-1; const double deep=-dot(eye,ahead); if(!(deep>0)) return;
+        spot_.distance=deep; aside_=eye+ahead*deep; climb_={}; if(overview_) { overview_=false; slack_=0; } grip_=Beside;
     }
     static double clamp_(double d) { return course::clamp(d*.002,.01,3000); }
     /// The camera moves so that the held point is under the pointer again.
@@ -713,7 +733,7 @@ public:
         const world::Body& b=space.bodies[std::size_t(i)]; Anchor a;
         a.axes=space.axes(i,date); a.radius=b.radius; a.craft=b.look==world::Body::Point;
         a.rings[0]=b.rings[0]; a.rings[1]=b.rings[1]; a.fit=b.fit>0 ? b.fit : b.stands ? 24 : std::max(1.,b.rings[1]/b.radius);     // a block is come to over the field of its neighbours
-        a.closest=a.craft ? b.radius*.02 : .02; if(world::Space::shines(b)) a.span=1.2e13;
+        a.closest=a.craft ? b.radius*.02 : .02; if(world::Space::shines(b)) { a.span=1.2e13; a.bare=b.id!="sun"; }
         if(b.parent>=0 && !world::Space::shines(space.bodies[std::size_t(b.parent)])) a.host=b.parent;
         if(b.look==world::Body::Hole) {
             // The hole is met low over its gas, a quiet one with the brightest part of the Milky Way behind it to bend.
