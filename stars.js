@@ -45,7 +45,7 @@ function say(p){
   if(p.type==='none')return T('Ни размер, ни масса этой планеты ещё не измерены, поэтому её вид неизвестен.');
   if(!p.solid)return T(!p.t?'Твёрдой поверхности, скорее всего, нет. Температура неизвестна, поэтому цвет условный.':p.t>1400?'Твёрдой поверхности нет. Так горячо, что облака состоят из каменной пыли, а сама планета светится.':p.radius<5&&p.t>220&&p.t<1100?'Твёрдой поверхности нет. Высокая дымка прячет облака и делает цвет бледным.':p.t>800?'Твёрдой поверхности нет. Горячий тёмный газ почти не отражает свет.':p.t>300?'Твёрдой поверхности нет. Для водяных облаков здесь слишком тепло, и чистый газ выглядит синим.':p.t>150?'Твёрдой поверхности нет. Небо закрывают белые облака из воды.':'Твёрдой поверхности нет. Холодный мир под облаками из аммиака и метана.');
   if(p.melt||p.ground>1350)return T('Так жарко, что камень на поверхности плавится.');
-  return T({temperate:'По расчёту на поверхности может быть жидкая вода.',frozen:'По расчёту вода здесь замёрзла.',dry:'По расчёту это сухой мир: воды почти не осталось.',airless:'По расчёту звезда сдула с планеты воздух, остался голый камень.',runaway:'По расчёту океаны выкипели, а плотный воздух держит жар, как на Венере.'}[p.climate]||'Данных мало, чтобы рассчитать климат.');
+  return T({temperate:'По расчёту на поверхности может быть жидкая вода.',frozen:'По расчёту вода здесь замёрзла.',dry:'По расчёту это сухой мир: воды почти не осталось.',airless:'По расчёту звезда сдула с планеты атмосферу, остался голый камень.',runaway:'По расчёту океаны выкипели, а плотная атмосфера держит жар, как на Венере.'}[p.climate]||'Данных мало, чтобы рассчитать климат.');
 }
 
 // Planets of pulsars: the archive knows no light of their stars, so a heat counted from it means nothing; size and kind are those of the scene.
@@ -185,7 +185,7 @@ function rows(p){
   row('Радиус',p.radius&&limit(p,'r')+T('×{x} Земли',{x:two(p.radius)}),how(p,'r'));
   row(p.kind==='msini'?'Масса, не меньше':'Масса',p.mass&&limit(p,'m')+T('×{x} Земли',{x:two(p.mass)}),!/[rm]/.test(p.est+p.lim)&&p.mass>2*(p.radius/.77)**3.7?'опубликовано, но тяжелее железного шара того же размера':how(p,'m'));
   if(p.ground&&p.solid)row('На поверхности',ground(p.ground),MOD);
-  row(p.solid?'Без учёта воздуха':'Температура',(p.teq||p.model)&&deg(p.teq||p.model),p.teq&&!p.est.includes('t')?'по публикации':'оценка');
+  row(p.solid?'Без учёта атмосферы':'Температура',(p.teq||p.model)&&deg(p.teq||p.model),p.teq&&!p.est.includes('t')?'по публикации':'оценка');
   if(p.g&&p.solid)row('Тяжесть',two(p.g)+' g',MOD);
   row('Год',p.period&&limit(p,'p')+(p.period>800?T.n(+(p.period/365.25).toPrecision(3),'год'):T.n(+p.period.toPrecision(3),'день',2)),how(p,'p'));
   row('До своей звезды',p.au&&limit(p,'a')+T('{n} а. е.',{n:T.num(p.au,p.au<.1?4:p.au<10?2:0)}),how(p,'a'));
@@ -216,7 +216,7 @@ function dress(el){
   el.querySelector('.far-paper').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)open(b.dataset.open);});el.scrollTop=0;
 }
 function paper(el,w){
-  if(w.kids)return sheet(el,w);const p=w.cat,page=((window.SITE||{}).pages||{})[p.id],link=p.link&&(Array.isArray(p.link)?doc.links[p.link[0]]+'/'+p.link[1]:''),zone={conservative:'Планета в зоне обитаемости: с подходящим воздухом вода на ней могла бы быть жидкой.',optimistic:'Планета у края зоны обитаемости.'}[p.zone];
+  if(w.kids)return sheet(el,w);const p=w.cat,page=((window.SITE||{}).pages||{})[p.id],link=p.link&&(Array.isArray(p.link)?doc.links[p.link[0]]+'/'+p.link[1]:''),zone={conservative:'Планета в зоне обитаемости: с подходящей атмосферой вода на ней могла бы быть жидкой.',optimistic:'Планета у края зоны обитаемости.'}[p.zone];
   el.innerHTML=`<section class="far-paper"><p class="kind">${T(KIND[p.type])}</p><h2>${esc(w.title)}</h2><p>${esc(say(p))}${zone?' '+T(zone):''}</p>${p.stageNo?`<p class="fine">${T(STAGE[p.stageNo])}. ${T('Есть ли там жизнь на самом деле, никто не знает.')}</p>`:''}
 <dl>${rows(p)}</dl>${family(p)}<p class="fine">${T('Данные: архив экзопланет NASA, выгрузка {d}. «Измерено» значит взято из научной статьи; «оценка» получена из других величин, а не наблюдением.',{d:new Date(doc.retrieved+'T12:00:00Z').toLocaleDateString(T.locale,{day:'numeric',month:'long',year:'numeric'})})}</p>
 <p class="ways">${page?`<a href="${page}">${T('Подробная страница')}</a>`:''}${link?`<a href="${esc(link)}">${T('Статья')}: ${esc(p.ref)}</a>`:''}<a href="https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(p.name)}">${T('Страница NASA')}</a><a href="catalog/archive.csv" download>${T('Скачать таблицу CSV')}</a></p>
