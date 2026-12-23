@@ -79,6 +79,7 @@ EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
 EM_JS(void, pageWreck, (const char* name, int whole), { Module['world'].wreck(UTF8ToString(name), !!whole); });
+EM_JS(int, pageWipe, (int x, int y, int size), { if (!GLctx.wipe) return 0; GLctx.wipe(x,y,size); return 1; });
 EM_JS(void, pageVeil, (int w, int h), { Module['world'].veiled(GLctx,w,h); });
 /// What the page read back is taken here, while nothing of this frame has been sent yet.
 EM_JS(void, pageBefore, (), { Module['world'].before(); });
@@ -490,6 +491,7 @@ public:
 
     bool init(gfx::Device& d) {
         dev=&d; lean=CloudAir::lean=pageLean();
+        shade.wipe=[](int x, int y, int size) { return pageWipe(x,y,size)!=0; };
         if (!renderer.init(d) || !prisma.init(d) || !lens_.init(d) || !shade.init(d,lean)) return false;
         if (!beam.init(d,lean)) pageFail(beam.error().c_str());
         finish.set(prisma,{.lean=lean});

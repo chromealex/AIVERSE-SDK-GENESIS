@@ -5,6 +5,7 @@
 // The engine's one map stays for its own models: they come over from it, and it gets the ground and the layers when a model stands near.
 #include "Layer.h"
 #include "Volume.h"
+#include <functional>
 #include <cstring>
 #include <memory>
 
@@ -101,6 +102,8 @@ public:
         gfx::PipelineDesc p; p.shader=shader_; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.depthOnly=true; p.label=s.label; pipe_=dev.createPipeline(p);
         return shader_.valid() && pipe_.valid();
     }
+    /// Empties a square of the depth target that is bound, corner and size in texels, the first line below. Without it all maps are drawn anew every frame.
+    std::function<bool(int,int,int)> wipe;
     void shutdown(gfx::Device& dev) {
         if (sheet_.valid()) dev.destroyTexture(sheet_); if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); sheet_={}; pipe_={}; shader_={}; live_=false;
     }
@@ -108,15 +111,19 @@ public:
     /// Where the maps lie this frame. way: where the eye looks, axes of the scene. on: false when the sun gives no shadows here.
     void look(const Frame& f, float3 way, bool on) {
         const bool stood=lean_ && live_ && drawn_ && !lamp_ && ++age_<kKeep && body_==f.body && planet::length(f.eye-eye_)<half_[0]*.15;
+        const bool whole=!lean_ && wipe && live_ && drawn_ && !lamp_ && body_==f.body;      // the maps of the frame before are all there
         const Vec went=f.eye-eye_; eye_=f.eye; body_=f.body;
-        live_=drawn_=lamp_=kept_=false; on_=on && open(); if (!on_) return;
+        live_=drawn_=lamp_=kept_=false; due_=~0u; on_=on && open(); if (!on_) return;
         if (stood) {        // a phone draws the maps of one frame for the next ones too: only the eye has moved in them
             for (int i=0;i<count_;++i) { cx_[i]-=planet::dot(x_,went); cy_[i]-=planet::dot(y_,went); }
             mid_-=planet::dot(z_,went); place(f); kept_=true; return;
         }
         age_=0;
         const Vec sun=planet::normalize(f.toBodyAxis(f.sun)), pole=std::fabs(sun.z)>.99 ? Vec{1,0,0} : Vec{0,0,1};
-        x_=planet::normalize(planet::cross(pole,sun)); y_=planet::cross(sun,x_); z_=sun;
+        const bool still=whole && planet::length(sun-z_)<2e-6; Vec X=x_, Y=y_;
+        if (!still) { X=planet::normalize(planet::cross(pole,sun)); Y=planet::cross(sun,X); z_=sun; } x_=X; y_=Y;
+        double was[kLevels], ox[kLevels], oy[kLevels]; for (int i=0;i<count_;++i) { was[i]=half_[i]; ox[i]=cx_[i]-planet::dot(x_,went); oy[i]=cy_[i]-planet::dot(y_,went); }
+        const double mid0=mid_-planet::dot(z_,went), deep0=deep_;
         const double alt=std::max(f.altitude,.02), flat=std::hypot(double(way.x),double(way.z)), far=way.y<-1e-3f ? alt*flat/-double(way.y) : 1e12;
         const double first=std::min(far,alt*2.2), slant=std::hypot(alt,first);
         // Sizes go in steps, and every map moves over the ground by whole texels: a shadow does not crawl when the eye moves.
@@ -130,7 +137,14 @@ public:
             cx_[i]=at(x_); cy_[i]=at(y_);
         }
         // Towards the sun as far as hills and trees that may throw a shadow here.
-        deep_=half_[count_-1]*1.5+600; mid_=planet::dot(z_,down+to*std::min(far,half_[count_-1]*.75)); place(f);
+        deep_=half_[count_-1]*1.5+600; mid_=planet::dot(z_,down+to*std::min(far,half_[count_-1]*.75));
+        // A computer draws the finest map every frame and of the others one in turn: they stay where they were till then, or till the eye has left their middle.
+        bool same=still && std::fabs(mid0-mid_)<deep_*.05; for (int i=0;i<count_;++i) same=same && was[i]==half_[i];
+        if (same) {
+            mid_=mid0; deep_=deep0; due_=1u|1u<<(1+turn_++%(count_-1));
+            for (int i=1;i<count_;++i) if (!(due_>>i&1)) { if (std::hypot(cx_[i]-ox[i],cy_[i]-oy[i])>half_[i]*.1) due_|=1u<<i; else { cx_[i]=ox[i]; cy_[i]=oy[i]; } }
+        }
+        place(f);
     }
 private:
     void place(const Frame& f) {
@@ -166,13 +180,14 @@ public:
         if (kept_) { drawn_=true; return; }
         Renderer::CustomSunFrame engine; if (models) renderer_.bindCustomSunFrame(&engine);
         dev.endPass();
-        gfx::PassDesc p; p.depthTarget=sheet_; p.clearColorEnabled=false; p.clearDepthEnabled=true; dev.beginPass(p);
+        gfx::PassDesc p; p.depthTarget=sheet_; p.clearColorEnabled=false; p.clearDepthEnabled=lamp_ || due_==~0u; dev.beginPass(p);
+        if (!p.clearDepthEnabled) for (int i=0;i<count_;++i) if (due_>>i&1) wipe((i&1)*side_,(i>>1)*side_,side_);
         if (lamp_) {
             dev.setViewport({0,0,side_*2,side_*2});
             f.sunClip=base_; f.column={0,half_[0],within_*wide_*.3,cx_[0],cy_[0],x_,y_,true,z_}; cast(f); f.column={}; drawn_=true; return;
         }
         const bool flip=dev.info().renderTargetFlipY; const mat4 m=renderer_.lightViewProj();
-        for (int i=0;i<count_;++i) {
+        for (int i=0;i<count_;++i) if (due_>>i&1) {
             const int line=flip ? i>>1 : 1-(i>>1); dev.setViewport({(i&1)*side_,line*side_,side_,side_});
             if (models) {
                 const float h=float(half_[i]/unit_), a=float(cx_[i]/unit_), b=float(cy_[i]/unit_), c=float((mid_+deep_)/unit_), d=float(-2*deep_/unit_);
@@ -217,6 +232,7 @@ private:
     }
     Renderer& renderer_; gfx::Device* dev_=nullptr; gfx::TextureHandle sheet_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipe_; std::string text_;
     static constexpr int kKeep=3;        // frames a phone lives on the same maps
+    unsigned due_=~0u; int turn_=0;       // which maps are drawn this frame
     bool lean_=false, kept_=false; int age_=0, body_=-1; Vec eye_{};
     int count_=kLevels, side_=2048; bool on_=false, live_=false, drawn_=false, zero_=false, lamp_=false; float near_=0, far_=1, wide_=0; double within_=0;
     double half_[kLevels]{}, cx_[kLevels]{}, cy_[kLevels]{}, deep_=1, mid_=0, unit_=1; Vec x_, y_, z_; float3 sx_, sy_, sz_; mat4 base_; Renderer::CustomSunFrame frame_;

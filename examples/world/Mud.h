@@ -8,7 +8,7 @@
 namespace genesis::world {
 inline constexpr const char* kMudGlsl=R"glsl(
 #ifndef MUD_FINE
-#define MUD_FINE 8        /* sizes of ripples, each half the one before; a phone takes 4 and leaves out the finest tracks */
+#define MUD_FINE 8        /* sizes of ripples, each half the one before; a phone takes 3 and leaves out the finest tracks */
 #endif
 uint mudHash(ivec3 c,uint s){ uvec3 q=uvec3(c)*uvec3(0x9E3779B1u,0x85EBCA77u,0xC2B2AE3Du); uint h=q.x^q.y^q.z^(s*0x27D4EB2Fu); h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; return h^(h>>15); }
 // The same for four corners at once, as -1..1. No array and no loop: a phone keeps an array that is read by a counted index in slow memory.
@@ -23,7 +23,11 @@ vec4 mudNoise(vec3 m,float l,uint s){
 // A furrow along the line where a noise is nought: wide metres across, with a low bank on both sides.
 void mudTrail(vec3 m,vec3 up,float l,uint s,float wide,float much,inout vec3 slope,inout float tone){
   if(much<=0.) return; float there=mudNoise(m+17.3,l*2.,s+9u).x; there=smoothstep(.10,.40,there)*much; if(there<=0.) return;
-  vec4 q=mudNoise(m,l,s),w=mudNoise(m,l*.23,s+5u); q.x+=w.x*.10; q.yzw+=w.yzw*.10; wide*=1.+.35*w.x; /* nobody walks a smooth curve */ vec3 g=q.yzw-up*dot(q.yzw,up); float k=length(g); if(k<.02/l) return; float d=q.x/k/wide; if(abs(d)>3.) return;
+  vec4 q=mudNoise(m,l,s);
+#if MUD_FINE>5
+  vec4 w=mudNoise(m,l*.23,s+5u); q.x+=w.x*.10; q.yzw+=w.yzw*.10; wide*=1.+.35*w.x;      /* nobody walks a smooth curve */
+#endif
+  vec3 g=q.yzw-up*dot(q.yzw,up); float k=length(g); if(k<.02/l) return; float d=q.x/k/wide; if(abs(d)>3.) return;
   float e=exp(-d*d),o=abs(d)-1.55,r=exp(-o*o*5.);                              // furrow and banks
   slope+=g/k*(2.*d*e*.42-sign(d)*10.*o*r*.07)*there; tone+=(r*.06-e*.11)*there; }
 // What is dug and heaped up: one thing in a cell of l metres.
@@ -41,18 +45,30 @@ void mudWorks(vec3 m,vec3 up,float l,uint s,float px,float much,inout vec3 slope
     else { float a=.03+.05*r.y,x=d/a; if(x<1.) { float y=1.-x*x; slope+=dir*(-2.*x*1.1)*on*smoothstep(1.,.8,x); tone-=.05*y*on; } } }        // a pellet, a crumb of mud
 }
 void seaMud(vec3 m,vec3 up,float px,float deep,float hard,inout vec3 alb,inout vec3 n){
-  if(px>.12||deep<=0.) return; float soft=1.-hard,quiet=smoothstep(40.,260.,deep)*soft; vec3 slope=vec3(0.); float tone=0.,dark=0.;
+  // By the lamp of a phone nothing of this is seen past a dozen metres.
+#if MUD_FINE>5
+  const float seen=1.; if(px>.12||deep<=0.) return;
+#else
+  float seen=smoothstep(.03,.018,px); if(seen<=0.||deep<=0.) return;
+#endif
+  float soft=1.-hard,quiet=smoothstep(40.,260.,deep)*soft; vec3 slope=vec3(0.); float tone=0.,dark=0.;
   vec4 wide=mudNoise(m,4.,3u); float l=.5,rich=.55+.45*wide.x;
   for(int i=0;i<MUD_FINE;i++){ float w=smoothstep(1.6,4.5,l/px); if(w<=0.) break; vec4 q=mudNoise(m+float(i)*5.31,l,20u+uint(i)); float A=l*w*mix(i<3?.035:.055,.17,hard);
     slope+=q.yzw*A; tone+=q.x*w*mix(.045,.11,hard); l*=.5; }
   if(quiet>0.){
-    float n1=mudNoise(m,1.,5u).x,n2=mudNoise(m,.125,6u).x; tone+=wide.x*.10+n1*.08*quiet;
+    float n1=mudNoise(m,1.,5u).x;
+#if MUD_FINE>5
+    float n2=mudNoise(m,.125,6u).x;
+#else
+    float n2=tone*4.;
+#endif
+    tone+=wide.x*.10+n1*.08*quiet;
     alb=mix(alb,alb*vec3(.62,.66,.52),quiet*smoothstep(.25,.75,n1*.6+n2*.5+wide.x*.25)*.65);          // what sank from above lies in flakes, greenish and brown
     mudTrail(m,up,2.,31u,.038,quiet*smoothstep(1.5,4.,.038/px),slope,tone);
 #if MUD_FINE>5
     mudTrail(m,up,1.,41u,.012,quiet*smoothstep(1.5,4.,.012/px),slope,tone); mudWorks(m,up,.25,61u,px,quiet*rich*.9,slope,tone,dark);
 #endif
     mudWorks(m,up,1.,51u,px,quiet*rich,slope,tone,dark); }
-  slope-=up*dot(slope,up); n=normalize(n-slope*max(dot(n,up),.2)); alb*=clamp(1.+tone,.35,1.6)*(1.-.82*dark); }
+  slope*=seen; tone*=seen; slope-=up*dot(slope,up); n=normalize(n-slope*max(dot(n,up),.2)); alb*=clamp(1.+tone,.35,1.6)*(1.-.82*dark); }
 )glsl";
 } // namespace genesis::world

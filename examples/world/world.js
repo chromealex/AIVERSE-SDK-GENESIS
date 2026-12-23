@@ -125,7 +125,13 @@ function thrift(gl) {
   own('bindBufferRange', (t, i, x, from, size) => { bound.set(t, x); raw.bindBufferRange(t, i, x, from, size); }); own('bindBufferBase', (t, i, x) => { bound.set(t, x); raw.bindBufferBase(t, i, x); });
   own('bindTransformFeedback', (t, x) => { bound.clear(); raw.bindTransformFeedback(t, x); }); own('deleteBuffer', x => { for (const [t, y] of bound) if (y === x) bound.set(t, null); raw.deleteBuffer(x); });
   // One value or a few, the same until told otherwise.
-  for (const k of ['colorMask', 'depthMask', 'depthFunc', 'cullFace', 'frontFace', 'viewport', 'scissor', 'polygonOffset', 'lineWidth', 'stencilMask']) { let a, b, c, d; own(k, (x, y, z, w) => { if (a === x && b === y && c === z && d === w) return; a = x; b = y; c = z; d = w; raw[k](x, y, z, w); }); }
+  const said = {};
+  for (const k of ['colorMask', 'depthMask', 'depthFunc', 'cullFace', 'frontFace', 'viewport', 'scissor', 'polygonOffset', 'lineWidth', 'stencilMask']) { let a, b, c, d; own(k, (x, y, z, w) => { if (a === x && b === y && c === z && d === w) return; a = x; b = y; c = z; d = w; said[k] = [x, y, z, w]; raw[k](x, y, z, w); }); }
+  // A square of the depth picture that is bound, emptied; all that was set before stays as it was.
+  gl.wipe = (x, y, size) => {
+    if (!on.get(gl.SCISSOR_TEST)) raw.enable(gl.SCISSOR_TEST); raw.scissor(x, y, size, size); raw.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
+    if (!on.get(gl.SCISSOR_TEST)) raw.disable(gl.SCISSOR_TEST); if (said.scissor) raw.scissor(...said.scissor); if (said.depthMask) raw.depthMask(said.depthMask[0]);
+  };
   // Two ways to say one thing: either forgets what the other knew.
   for (const pair of [['blendFunc', 'blendFuncSeparate'], ['blendEquation', 'blendEquationSeparate']]) { let last = ''; for (const k of pair) own(k, (...a) => { const s = k + a; if (last === s) return; last = s; raw[k](...a); }); }
   // Which arrays are on belongs to the vertex array object.
