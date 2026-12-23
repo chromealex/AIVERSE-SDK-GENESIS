@@ -5,7 +5,7 @@
 "use strict";
 if(!window.T)return;
 const NAMES=3,FAR=900;                      // names on the screen at once; metres to the farthest named herd
-let at=null,turn=0,run=0,w=0,h=0;
+let at=null,turn=0,run=0,w=0,h=0,told='',who='';      // told: the words under the animals, who: the kind they are about; class past: they are of another age
 const stage=()=>at&&(at.view.stage||at.view),herds=()=>{const v=stage(),w=at&&at.world;return v&&v.fauna&&!(w&&/^(craft|star|belt|ring|hole|companion)$/.test(w.kind||''))&&v.fauna.has()?v.fauna:null;};      // the view of a station belongs to the planet under it: its herds are not the station's
 const layer=document.createElement('div');layer.className='herds';layer.setAttribute('aria-hidden','true');
 const tags=Array.from({length:NAMES},()=>{const e=document.createElement('p');e.append(document.createElement('b'),document.createElement('i'));e.hidden=true;layer.append(e);return e;});
@@ -21,13 +21,13 @@ async function visit(e){
   const mine=at,f=herds(),b=e.currentTarget;if(!f||b.disabled)return;b.disabled=true;
   try{await f.read();const list=f.kinds.filter(k=>!k.fly);let spot=null;
     for(let i=0;i<list.length&&!spot;i++)spot=await f.find(list[turn++%list.length].body);
-    if(at!==mine||!spot)return;const p=mine.spots.querySelector('p');if(p)p.textContent=words(spot);
+    if(at!==mine||!spot)return;const p=mine.spots.querySelector('p');if(p){p.textContent=told=words(spot);who=spot.name;p.classList.toggle('past',!!spot.past);}
     for(const x of mine.spots.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed','false');
     mine.view.go({lat:spot.lat,lon:spot.lon,distance:spot.distance,tilt:spot.tilt,heading:spot.heading,hour:10});
   }finally{b.disabled=false;}
 }
 function names(){                           // follow the herds while the camera is near them
-  run=0;const f=herds();if(!at)return;const b=at.spots.querySelector('[data-herds]');if(!at.world?.living&&(!b!==!f||b&&b.textContent!==call()))button();const v=stage(),low=f&&!v.orbit&&v.altitude<3000&&!document.hidden,list=low?f.near().filter(h=>h.distance<FAR&&h.x>.04&&h.x<.96&&h.y>.05&&h.y<.9):[];
+  run=0;const f=herds();if(!at)return;const said=at.spots.querySelector('p.past');if(said){if(said.textContent!==told)said.classList.remove('past');else if(f&&!f.kinds.some(k=>k.name===who)||!f)said.textContent=told='';}const b=at.spots.querySelector('[data-herds]');if(!at.world?.living&&(!b!==!f||b&&b.textContent!==call()))button();const v=stage(),low=f&&!v.orbit&&v.altitude<3000&&!document.hidden,list=low?f.near().filter(h=>h.distance<FAR&&h.x>.04&&h.x<.96&&h.y>.05&&h.y<.9):[];
   const put=[];if(list.length&&(!w||!h)){w=layer.clientWidth;h=layer.clientHeight;}
   for(const q of list){if(put.length===NAMES)break;const x=q.x*w,y=q.y*h;if(put.some(p=>Math.abs(p.x-x)<190&&Math.abs(p.y-y)<46))continue;put.push({x,y,q});}
   tags.forEach((e,i)=>{const p=put[i];if(e.hidden!==!p)e.hidden=!p;if(!p)return;const name=T(p.q.name),more=p.q.latin||T(at.world&&at.world.living?'придумано':'расчёт модели');if(e.firstChild.textContent!==name)e.firstChild.textContent=name;if(e.lastChild.textContent!==more)e.lastChild.textContent=more;e.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`;});
