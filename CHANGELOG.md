@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: [bridges and interchanges](docs/cities.md#мосты-и-развязки) (`examples/planet/Bridges.h`) are one deck: roads climb to them, neighbouring lanes and slip roads join without gaps or steps, with parapets, retaining walls, stone arches, piers and unbroken markings. Nothing grows or lies on streets, lawns are mown, parks have lanterns and houses without shop fronts, street lamps light the grass and have a halo, [beaches](docs/cities.md#пляжи) follow the shore with wet sand.
 - `genesis_wild`: walls of gullies no longer look like teeth from afar. Ground tiles average the land over their own cell and fold each quad along its flatter diagonal (`Land::tileHeights` in `examples/scene/Crowd.h`); the ground the animals walk on is unchanged.
 - Engine pin raised to AIVERSE `ddd399ac`: 5.1.0 with PRs 661 and 662 and the head of PR 668, not merged there yet. In the world viewer waves grow with the water the wind has run over: ponds and closed lagoons only ripple, surf breaks where the open sea arrives; surf does not run in rings round holes of the bed. From orbit the far sea has no cloth of repeated waves.
 - World viewer on AIVERSE: [grains keep their shape on hillsides](docs/macro-materials.md#песчинки-как-тела) and pass into clumps with the distance instead of a smooth band; icy bodies without air are covered with faceted frost.

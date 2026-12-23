@@ -9,6 +9,7 @@
 #include "Air.h"
 #include "Ground.h"
 #include "Layer.h"
+#include "Paving.h"
 #include <algorithm>
 #include <cstring>
 #include <map>
@@ -59,7 +60,7 @@ public:
     void wants(std::vector<Want>& out) override { out.insert(out.end(),wants_.begin(),wants_.end()); }
     void give(int body, const planet::Tile& tile, Vec middle, const planet::Stone* s, std::size_t n) {
         Bed& b=beds_[key(body,tile)];
-        b.middle=middle; b.stones.assign(s,s+n); b.ready=true; b.born=b.seen=now_;
+        b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.ready=true; b.born=b.seen=now_;
     }
     /// The same from the bytes of a worker, Scree::grow().
     void give(gfx::Device&, int body, const planet::Tile& tile, const std::uint8_t* bytes, std::size_t size) override {
@@ -70,6 +71,8 @@ public:
         if (!s.empty()) std::memcpy(s.data(),bytes+24,size-24);
         give(body,tile,m,s.data(),s.size());
     }
+    /// Towns: no stone on a road, a lawn or among houses; lamps light the rest.
+    void town(Paving p) { town_=std::move(p); }
     /// Everything at once and at full size, for stills.
     void instant(bool on) { instant_=on; }
 
@@ -100,7 +103,7 @@ public:
     }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
-        if (f.seconds!=now_) { now_=f.seconds; wants_.clear(); wanted_=have_=0; trim(); }
+        if (f.seconds!=now_) { now_=f.seconds; wants_.clear(); wanted_=have_=0; trim(); left_=instant_ ? 1<<20 : 24; changes_=town_.changes ? town_.changes() : 0; }
         auto& v=views_[f.body];
         v.drawn=0;
         if (!points_.valid() || !grounds_.contains(f.body) || f.altitude>quality_.reach*planet::Scree::kLargest || f.altitude<-1) return;
@@ -129,6 +132,7 @@ public:
         dev.updateTexture(v.sheet,0,0,kRow*4,rows,all.data(),kRow*int(sizeof(Instance)));
         Block& u=v.block;
         u.sun[0]=f.sun.x; u.sun[1]=f.sun.y; u.sun[2]=f.sun.z; u.sun[3]=float(f.unit);
+        if (town_.glow) { town_.glow(u.lamp); for (int i=0;i<3;++i) u.lamp[i]/=Paving::kStep; }
         u.view[0]=float(pixel); u.view[1]=float(f.radius);
     }
     void submit(aiverse::render::Renderer3D& r, const Frame&) override { renderer_=&r; }
@@ -178,8 +182,8 @@ private:
     }
     struct Part { std::uint32_t index=0, count=0, point=0; };
     struct Instance { float at[4], turn[4], look[4], up[4]; };         // scene units; look: colour, plants and chance; up: of the ground; sand, depth and sky as three numbers in one
-    struct Block { float sun[4], view[4], clip[16]; };
-    struct Bed { Vec middle; std::vector<planet::Stone> stones; double born=0, seen=0; bool ready=false; };
+    struct Block { float sun[4], view[4], clip[16], lamp[4]; };
+    struct Bed { Vec middle; std::vector<planet::Stone> stones; double born=0, seen=0; bool ready=false; unsigned town=0; std::vector<std::uint8_t> lamp; };       // lamp: light of the street on a stone, 255: it is not there
     using Key=std::tuple<int,int,int,int,int>;
     static Key key(int body, const planet::Tile& t) { return {body,t.face,t.level,t.x,t.y}; }
     struct View {
@@ -197,7 +201,7 @@ private:
     std::map<Key,Bed> beds_;
     std::set<int> grounds_;
     std::vector<Want> wants_;
-    double now_=-1; int wanted_=0, have_=0;
+    double now_=-1; int wanted_=0, have_=0, left_=0; unsigned changes_=0; Paving town_; std::vector<Vec> near_;
     bool instant_=false;
 
     // Down the tree to the tiles that stand near enough to the eye. `foot`: how far from the middle of the body the ground is.
@@ -219,17 +223,21 @@ private:
         if (carries) {
             if (f.altitude<reach) ++wanted_;
             const bool here=b && b->ready;
-            if (here) { foot=planet::length(b->middle); if (f.altitude<reach) { ++have_; place(v,f,lens,pixel,reach,*b,t); } }
+            if (here) { foot=planet::length(b->middle); if (f.altitude<reach) { ++have_; if (town_.changes && b->town!=changes_ && (!b->town || left_>0)) { --left_; settle(f.body,*b); } place(v,f,lens,pixel,reach,*b,t); } }
             else { wants_.push_back({f.body,t,cell/std::max(d-half,cell)}); return; }
         }
         if (t.level<last) for (int k=0;k<4;++k) walk(v,f,lens,pixel,foot,first,last,{t.face,t.level+1,2*t.x+(k&1),2*t.y+(k>>1)});
+    }
+    void settle(int body, Bed& b) {
+        b.town=changes_; b.lamp.assign(b.stones.size(),0); if (!changes_ || b.stones.empty()) return; double wide=0; for (const auto& s:b.stones) wide=std::max(wide,double(std::hypot(s.at[0],s.at[1],s.at[2]))); near_.clear(); town_.lamps(body,b.middle,wide+Paving::kReach,near_);
+        for (std::size_t k=0;k<b.stones.size();++k) { const auto& s=b.stones[k]; const Vec at=b.middle+Vec{s.at[0],s.at[1],s.at[2]}; if (town_.what(body,planet::normalize(at))!=Paving::Wild) b.lamp[k]=255; else if (!near_.empty()) b.lamp[k]=std::uint8_t(std::min(Paving::code(Paving::light(at,near_)),254)); }
     }
     void place(View& v, const Frame& f, const Lens& lens, double pixel, double reach, const Bed& b, const planet::Tile& t) {
         const Vec from=b.middle-f.eye;
         const double age=instant_ ? 1 : std::clamp((now_-b.born)/.4,0.,1.);
         const float unit=float(1/f.unit);
         for (const auto& s : b.stones) {
-            if (int(room(v))>=quality_.most) return;
+            if (int(room(v))>=quality_.most) return; const std::size_t k0=std::size_t(&s-b.stones.data()); const int lamp=k0<b.lamp.size() ? b.lamp[k0] : 0; if (lamp==255) continue;
             const Vec p=from+Vec{s.at[0],s.at[1],s.at[2]};
             const double d=planet::length(p), far=reach*s.size/(planet::Scree::kLargest*.22)*(planet::Scree::kLargest/(t.side(f.radius)/planet::Scree::kSide));
             if (d>far) continue;
@@ -253,7 +261,7 @@ private:
             const float tall=s.kind>=planet::Scree::kFlat ? .38f : 1.f;       // its length is the height of the model
             i.up[0]=Y.x*tall; i.up[1]=Y.y*tall; i.up[2]=Y.z*tall; i.up[3]=std::floor(s.sand/2.56f)+128*std::floor(s.deep/2.f)+16384*std::floor(s.open/2.f)+2097152*float(s.dark);      // whole numbers a float keeps
             for (int k=0;k<3;++k) { const float c=s.color[k]/255.f; i.look[k]=c*c; }
-            i.look[3]=float(s.green)+float(s.chance[1])/256;
+            i.look[3]=float(s.green)+float(s.chance[1])/256+256*float(lamp);
             v.lists[(s.kind%kModels)*kLevels+level].push_back(i);
             ++v.drawn;
         }
@@ -274,15 +282,15 @@ private:
         for (auto i=beds_.begin();i!=beds_.end();) i=i->second.seen<now_-12 ? beds_.erase(i) : std::next(i);
     }
 
-    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 s_sun; vec4 s_view; mat4 s_clip; };\n";   // sun, unit; pixel, radius, first stone
+    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 s_sun; vec4 s_view; mat4 s_clip; vec4 s_lamp; };\n";   // sun, unit; pixel, radius, first stone
     static constexpr const char* kModel=R"(
 uniform highp sampler2D tex1;
 layout(location=0) in vec4 a_point; layout(location=1) in vec4 a_normal;
-float a_seen; vec4 a_at,a_turn,a_look,a_up; vec3 a_lies;       // a_lies: how deep it is in the ground, radii; share of the sky; how dark the stone is
+float a_seen; vec4 a_at,a_turn,a_look,a_up; vec3 a_lies; float a_lamp;      // a_lies: how deep it is in the ground, radii; share of the sky; how dark the stone is
 // Place in the scene; n: normal in the scene; s: place in the model in radii of the stone, openness.
 vec3 stone(out vec3 n,out vec4 s) {
     int k=gl_InstanceID+int(s_view.z+0.5); ivec2 t=ivec2((k&255)*4,k>>8);
-    a_at=texelFetch(tex1,t,0); a_seen=step(0.0,a_at.w); a_at.w=abs(a_at.w); a_turn=texelFetch(tex1,t+ivec2(1,0),0); a_look=texelFetch(tex1,t+ivec2(2,0),0); a_up=texelFetch(tex1,t+ivec2(3,0),0);
+    a_at=texelFetch(tex1,t,0); a_seen=step(0.0,a_at.w); a_at.w=abs(a_at.w); a_turn=texelFetch(tex1,t+ivec2(1,0),0); a_look=texelFetch(tex1,t+ivec2(2,0),0); a_lamp=floor(a_look.w/256.0); a_look.w-=256.0*a_lamp; a_up=texelFetch(tex1,t+ivec2(3,0),0);
     float three=a_up.w,dark=floor(three/2097152.0); three-=dark*2097152.0; float sky=floor(three/16384.0); three-=sky*16384.0; float deep=floor(three/128.0); a_up.w=(three-deep*128.0)/99.0; a_lies=vec3(deep*0.01,sky/127.0,dark/7.0);
     s=a_point; vec3 m=normalize(a_normal.xyz*255.0-128.0);
     vec3 high=normalize(a_up.xyz);
@@ -294,9 +302,9 @@ vec3 stone(out vec3 n,out vec4 s) {
 }
 )";
     static constexpr const char* kVertex=R"(
-out vec3 v_pos; out vec3 v_n; out vec4 v_s; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out vec3 v_lies;
+out vec3 v_pos; out vec3 v_n; out vec4 v_s; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out vec3 v_lies; flat out float v_lit;
 void main() {
-    v_pos=stone(v_n,v_s); v_look=a_look; v_up=a_up; v_at=a_at; v_x=a_turn; v_lies=a_lies;
+    v_pos=stone(v_n,v_s); v_look=a_look; v_up=a_up; v_at=a_at; v_x=a_turn; v_lies=a_lies; v_lit=a_lamp;
     vec3 far=v_pos*s_sun.w,up=normalize(far+aEye.xyz);
     float mu=dot(up,aTo.xyz);
     airThrough(normalize(v_pos),length(far),v_haze,v_left);
@@ -324,7 +332,7 @@ in vec2 v_flat; flat in float v_dark; layout(location=0) out vec4 o_color;
 void main() { float d=length(v_flat),a=smoothstep(1.55,0.5,d); o_color=vec4(0.0,0.0,0.0,v_dark*a*a); }
 )";
     static constexpr const char* kFragment=R"(
-in vec3 v_pos; in vec3 v_n; in vec4 v_s; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in vec3 v_lies;
+in vec3 v_pos; in vec3 v_n; in vec4 v_s; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in vec3 v_lies; flat in float v_lit;
 layout(location=0) out vec4 o_color;
 uint mixed(ivec3 c) { uvec3 q=uvec3(c)*uvec3(0x9E3779B1u,0x85EBCA77u,0xC2B2AE3Du); uint h=q.x^q.y^q.z; h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; return h^(h>>15); }
 // Smooth noise and its slope.
@@ -365,7 +373,7 @@ void main() {
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),airy()?0.12:0.55)*smoothstep(-0.02,0.05,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun));
     // What the lit ground throws back: the only light in the shade where there is no air.
     vec3 back=v_look.rgb*v_sun*max(dot(up,sun),0.0)*(0.5-0.5*dot(N,up));
-    vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*airOn(dot(N,up),v_sun,v_sky,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun))+back+torchLight(v_pos*s_sun.w,N))*open);
+    vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*airOn(dot(N,up),v_sun,v_sky,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun))+back+torchLight(v_pos*s_sun.w,N)+s_lamp.rgb*v_lit*(0.45+0.55*max(dot(N,up),0.0)))*open);
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
 }
 )";
