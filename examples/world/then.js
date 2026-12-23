@@ -68,7 +68,7 @@ function globe(q, width = 2048) {
       if (half && !(x & 1)) {
         const j = ((y >> 1) * hw + (x >> 1)) * 3, land = !find || at, white = frozen && under ? 255 : find && under ? mix(F, cw, ch, u, v) : land ? mix(I, cw, ch, a, b) : 0, ga = at ? at[4] : u, gb = at ? at[5] : v; let t = land && !under ? mix(T, cw, ch, ga, gb) : 0;
         life[j] = t; life[j + 1] = land && !under ? mix(G, cw, ch, ga, gb) : 0; life[j + 2] = white;
-        const k = fed.length && land && !under && white < 128 ? feeds(n) : 0; if (k > 0) { const m = noise(n[0] * 170, n[1] * 170, n[2] * 170); t = Math.max(t, 255 * k * (.06 + .44 * smooth(.45, .72, m))); life[j] = t; life[j + 1] = Math.max(life[j + 1], 255 * k * (.85 - .25 * m)); }
+        const k = fed.length && land && !under && white < 128 ? feeds(n) : 0; if (k > 0) { const m = noise(n[0] * 170, n[1] * 170, n[2] * 170); t = lerp(t, 255 * (.05 + .55 * smooth(.45, .72, m)), k); life[j] = t; life[j + 1] = Math.max(life[j + 1], 255 * k * (.85 - .25 * m)); }
         trees += t / 255 * c; ice += white / 255 * c;
         soil[j] = mix(S, cw, ch, u, v) * (1 - .85 * k); soil[j + 1] = 255 * clamp((.25 + .75 * c * c) - Math.max(0, h) * .0065 / (hot - cold), 0, 1); soil[j + 2] = land ? mix(shade, tone.w, tone.h, a, b) : 128;
       }
