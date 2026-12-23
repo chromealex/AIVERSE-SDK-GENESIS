@@ -271,7 +271,7 @@ def viewer(world):
     if not (world / "COMMIT.txt").exists():
         raise SystemExit(f"{world}/COMMIT.txt is missing: the commit the engine was built from")
     commit = (world / "COMMIT.txt").read_text(encoding="utf-8").split()[0]
-    code = ["examples/world/*.h", "examples/world/*.cpp", "examples/planet/*.h", "examples/planet/*.cpp"]
+    code = ["examples/world/*.h", "examples/world/*.cpp", "examples/planet/*.h", "examples/planet/*.cpp", "src/Globe.h", "src/GlobeFiles.h"]
     changed = subprocess.run(["git", "diff", "--name-only", commit, "--", *code], cwd=ROOT, capture_output=True, text=True)
     changed = [f for f in changed.stdout.split() if "_check" not in f] if not changed.returncode else [changed.stderr.strip()]
     if changed:
