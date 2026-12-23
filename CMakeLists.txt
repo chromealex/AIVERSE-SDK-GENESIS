@@ -593,6 +593,7 @@ add_test(NAME atlas_daytime COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_
 set_tests_properties(atlas_daytime PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_lamp COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/lamp.py")
 set_tests_properties(atlas_lamp PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_weather COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/weather.py")
 add_test(NAME atlas_touch COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/touch.py")
 add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
 add_test(NAME site_address COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/address.py")
