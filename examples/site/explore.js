@@ -153,7 +153,11 @@ async function company(w){                 // the second arc for a planet, or fo
   if(!S.solar||h.set!=='solar')return;const l=await arc(h,w);if(!l||now!==w)return;const all=await arc(h,w,true);if(now!==w)return;full=all;put(l,'swap');
 
 }
-function sets(){box.classList.toggle('stars',set==='far');box.classList.toggle('holes',set==='holes');if(set==='far')heavens();$('#sets').innerHTML=[['solar','Солнечная система'],['far','Другие звёзды'],...(worlds.some(w=>w.set==='holes')?[['holes','Чёрные дыры']]:[]),...(S.forge?[['mine','Собрать свою систему']]:[])].map(([k,t])=>`<button type="button" data-set="${k}" aria-pressed="${k===set}">${T(t)}</button>`).join('');}
+function sets(){box.classList.toggle('stars',set==='far');box.classList.toggle('holes',set==='holes');if(set==='far')heavens();$('#sets').innerHTML=[['solar','Солнечная система'],['far','Другие звёзды'],...(worlds.some(w=>w.set==='holes')?[['holes','Чёрные дыры']]:[]),...(S.forge?[['mine','Собрать свою систему']]:[])].map(([k,t])=>`<button type="button" data-set="${k}" aria-pressed="${k===set}">${T(t)}</button>`).join('');line();}
+// The sets stand in one line beside the tabs where there is room for all of them, else in two rows over the wheel.
+function line(){const e=$('#sets');if(innerWidth<821||slim()){box.classList.remove('line');return;}box.classList.add('line');const from=$('#tabs').getBoundingClientRect().right+28;box.style.setProperty('--sets',from+'px');
+  const next=[...document.querySelectorAll('#top .bar>*')].map(x=>x.getBoundingClientRect()).filter(q=>q.width&&q.left>=from-28).reduce((a,q)=>Math.min(a,q.left),innerWidth);box.classList.toggle('line',!!e.lastChild&&e.lastChild.getBoundingClientRect().right<next-20);}
+{const o=new ResizeObserver(()=>line());for(const q of document.querySelectorAll('#top .bar>*'))o.observe(q);o.observe(box);}
 $('#sets').addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;const was=set,k=set=b.dataset.set;sets();if(k==='far'){await heavens();if(set!==k)return;if(stars)stars.reset();}if(k==='mine'){if(!await workshop()){set=was;sets();return;}if(set!==k)return;}
   const id={solar:'earth',far:stars?stars.lead:S.lead,holes:'sgr-a',mine:'my-star'}[k];wheel.fill(row(),id);choose(worlds.find(w=>w.id===id)||stars.find(id));});
 // The tab «Собрать свою систему» (forge/forge.js): its worlds stand on the wheel like all others.
@@ -267,8 +271,10 @@ function halt(e){
 // One scene: the camera flies from where it is, nothing is swapped. The name of the body in the scene is the world's id.
 // The first picture is a photograph of the world in its place: it stays until the scene behind it has most of its detail, or a hand or another choice wants the scene itself.
 let first=false,waiting=0,pictured=null;      // pictured: the picture made from the scene itself (opening.js), which then opens on the same view
-async function clear(w){const me=waiting=mine,t=performance.now();let touched=false;const hand=()=>{touched=true;};box.addEventListener('pointerdown',hand,{capture:true,once:true});
-  while(waiting===me&&mine===me&&!touched&&performance.now()-t<(pictured?25e3:12e3)){const s=scene.state();if(s.body===w.id&&s.share>=(pictured?.95:.5))break;await new Promise(ok=>setTimeout(ok,120));}waiting=0;box.removeEventListener('pointerdown',hand,true);}
+async function clear(w){const me=waiting=mine,t=performance.now();let touched=false;const hand=()=>{touched=scene.state().share>=.5;};sky.addEventListener('pointerdown',hand,true);
+  // view.first: the promise of the viewer that its first picture is whole, ground, clouds and shaders. A viewer without it is asked for its share.
+  const sure=scene.view.first;let whole=false;if(sure)sure.then(()=>{whole=true;},()=>{whole=true;});
+  while(waiting===me&&mine===me&&!touched&&performance.now()-t<25e3){const s=scene.state();if(sure?whole:s.body===w.id&&s.share>=.95)break;await new Promise(ok=>setTimeout(ok,120));}waiting=0;sky.removeEventListener('pointerdown',hand,true);}
 let raising=null;                           // the scene is being started: whoever chooses another world meanwhile waits for it
 async function bring(w){
   tellAll('genesis:leave',{world:w});const me=++mine;box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;const place=arrive;arrive=null;
