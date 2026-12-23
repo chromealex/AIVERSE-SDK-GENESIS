@@ -264,7 +264,7 @@ async function mount(canvas, o) {
   const heap = (bytes, call) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); try { return call(p); } finally { M._free(p); } };
   // Every worker costs a hundred megabytes, so from afar a few of them do. The others come when the camera goes down, and stand in the pool
   // once they hold the same bodies; they go when it has been far away for half a minute, and their heaps with them.
-  const few = Math.min(o.workers, o.lean ? 2 : 3), hired = new Set(), opens = new Map(), treads = []; let low = 0, toil = 0, rush = 0;
+  const few = Math.min(o.workers, o.lean ? 2 : 3), hired = new Set(), opens = new Map(), treads = []; let low = 0, toil = 0, rush = 0, least = few;
   const tell = m => { if (m.open !== undefined) { opens.set(m.open, m); for (const w of hired) w.need++; } if (m.close !== undefined) opens.delete(m.close); if (m.tread !== undefined && treads.push(m) > 4000) treads.shift(); for (const w of pool.concat([...hired])) w.postMessage(m); };
   const joins = w => { if (w.need > 0 || !hired.delete(w)) return; for (const m of treads) w.postMessage(m); pool.push(w); for (const b of opens.keys()) open[b] = (open[b] || 0) + 1; retire(); };
   // The one a fresh worker came for leaves as soon as it has nothing in hand.
@@ -273,11 +273,14 @@ async function mount(canvas, o) {
     const now = performance.now(); if (high < 2e6) low = now; retire();
     const load = pool.reduce((n, w) => n + w.jobs, 0), far = now - low > 30000; if (load || packs.size) toil = now; if (load < pool.length * 2) rush = now;
     const all = pool.length + hired.size, calm = !hired.size && now - toil > 12000;
+    // One is left to a picture that asks for nothing from afar; the others are back on the way down and as soon as work lasts.
+    if (high < 1e7 || now - rush > 800) least = few; else if (calm && now - low > 10000) least = 1;
     // More hands for work that lasts, not for a handful of tiles.
     if (now - low < 100 && all < o.workers && now - rush > 1000) while (pool.length + hired.size < o.workers) { const w = hire(); w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); }
-    else if (pool.length > few && (far || calm)) { for (const w of pool.slice().sort((a, b) => (b.heap || 0) - (a.heap || 0))) if (pool.length > few && !w.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(pool.indexOf(w), 1); w.terminate(); for (const b in open) open[b]--; } }       // the most swollen first
+    else if (all < least) { const w = hire(); w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); }
+    else if (pool.length > least && (far || calm)) { for (const w of pool.slice().sort((a, b) => (b.heap || 0) - (a.heap || 0))) if (pool.length > least && !w.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(pool.indexOf(w), 1); w.terminate(); for (const b in open) open[b]--; } }       // the most swollen first
     // A heap never gets smaller: one that has swollen over a town is let go in a quiet minute, once a fresh worker holds the same bodies.
-    else if (pool.length === few && !hired.size && !packs.size && (calm || far && load < few)) { const old = pool.find(w => w.heap > 1.4 * Math.max(w.fresh || 0, 9e7)); if (old) { const w = hire(); w.old = old; w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); } }
+    else if (pool.length <= few && !hired.size && !packs.size && (calm || far && load < few)) { const old = pool.find(w => w.heap > 1.4 * Math.max(w.fresh || 0, 9e7)); if (old) { const w = hire(); w.old = old; w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); } }
   };
   const hire = () => {
     const w = new Worker(HERE + 'ground-worker.js'); w.jobs = 0;

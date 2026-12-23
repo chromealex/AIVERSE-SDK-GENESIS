@@ -45,7 +45,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
-        draw_.clear(); open_.clear(); now_=f.seconds; share_=1; close_=1e300; if (!air_(body_) || f.altitude>kHigh*1.2 || f.altitude<-20) { if (stuffSide_>1 && now_>usedStuffs_+60) rest(dev,body_); return; }
+        draw_.clear(); open_.clear(); now_=f.seconds; share_=1; close_=1e300; if (!air_(body_) || f.altitude>kHigh*1.2 || f.altitude<-20) { if (stuffSide_>1 && now_>usedStuffs_+20) rest(dev,body_); return; }
         const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; std::size_t all=0, have=0; bool wantStuffs=false;
         for (std::size_t i=0;i<one_.size();++i) {
             auto& o=one_[i]; const auto& w=town::kLandmarks[i]; const Vec up=planet::direction(w.lat,w.lon), at=up*(f.radius+(o.known ? o.high : planet::length(f.eye)-f.altitude-f.radius)); const Vec to=at-f.eye; const double flat=planet::length(to);
@@ -70,7 +70,7 @@ public:
         for (auto& o:one_) for (int k=0;k<kDetails-1;++k) if (auto& s=o.mesh[std::size_t(k)]; s.points.valid() && s.used<now_-(k<2 ? 20 : 90)) drop(dev,s);
         if (wantStuffs) { if (stuffSide_!=side || (side>1 && room_<kStuffs && needs_>>room_)) { if (!stuffs(dev,side)) { error_="landmarks: textures"; side=1; } }
             for (int i=0;i<kStuffs && side>1;++i) if (needs_>>i&1) { ++all; if (has_>>i&1) ++have; else if (now_>=stuffFailed_) open_.push_back({body_,{1,0,i,side/256},25.}); } }
-        else if (stuffSide_>1 && now_>usedStuffs_+60) stuffs(dev,1);
+        else if (stuffSide_>1 && now_>usedStuffs_+20) stuffs(dev,1);
         share_=all ? double(have)/double(all) : 1;
     }
     void wants(std::vector<Want>& list) override { list.insert(list.end(),open_.begin(),open_.end()); }
