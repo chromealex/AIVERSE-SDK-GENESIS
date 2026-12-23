@@ -873,6 +873,7 @@ float module(vec2 id,float front,float floors,float seed,bool trade){
 vec3 across(vec3 q,vec3 wall,vec3 re,vec3 sky,float known,float j){ if(known<=0.) return sky; vec3 d=townWay(re); vec4 b=townBounce(q+wall*2.,d); return mix(sky,mix(mix(v_sky*.25,b.rgb,b.a),sky,d.y<-.02?0.:townFree(q+wall*.6,d,j,160.)),known); }
 void main(){
   vec3 up=sUp.xyz, n=normalize(v_n), v=-normalize(v_pos); vec2 fw=fwidth(v_way), gx=dFdx(v_way), gy=dFdy(v_way); int kind=int(v_kind+.5), use=int(v_form.y+.5), stuff=int(v_form.z+.5);
+  vec3 lamped=vec3(0.);      // light of the lamps of a bridge on its road, as the street sheet has it from its own
   float dist=length(v_pos)*hOffset.w, foot=dist*sUp.w, mu=dot(up,aTo.xyz), night=nightAt(mu)*sMore.x, seed=v_tint.a;
   vec3 base=v_tint.rgb*v_tint.rgb, glow=vec3(0.), mirror=vec3(0.); float open=1., hidden=1.; bool relief=false;
   vec3 stead=townAt(v_pos*hOffset.w); float known=townKnown(stead), jit=townNoise(gl_FragCoord.xy); vec3 wall0=townWay(n); float over=.56+.44*dot(n,up), sees=over*mix(.42,1.,clamp(v_tall/16.,0.,1.)); if(known>0.) sees=mix(sees,townSky(stead,wall0,jit),known);
@@ -980,7 +981,7 @@ void main(){
     else { vec2 uv0=v_way; float x=v_way.x, y=v_way.y; bool walk=abs(x)>cw+.02||code>31.5&&code<47.5, steps=code>47.5&&code<63.5; float layer=walk?27.:26.; vec4 look=textureGrad(tex6,vec3(v_way*.5,layer),gx*.5,gy*.5);
       if(walk) base=vec3(.215,.205,.19); else base*=.90+.2*grain(vec2(x*.9,y*.07),256.)-.10*smoothstep(.55,.8,grain(v_way*.13+7.,64.));
       base*=mix(vec3(1.),mix(vec3(.5),look.rgb,.6)*2.,close); if(steps){ float t=fract(y/.32); base*=mix(.62,1.,smoothstep(.0,.12+fw.y,t))*(t>.86?1.18:1.); }
-      if(!walk&&!steps&&n==n&&dot(n,up)>.3){ float lanes=mod(code,16.), gone=step(15.5,code)*step(code,31.5), off=gone>.5?9.:5., lane=(2.*cw-.8)/max(lanes,1.), u=(x+cw-.4)/lane, k=floor(u+.5), line=0.; if(k>.5&&k<lanes-.5) line=one((u-k)*lane,fw.x,-.065,.065)*row((y-off*.5)/(3.+off),fw.y/(3.+off),0.,3./(3.+off)); line=max(line,gone*one(abs(x),fw.x,cw-.425,cw-.275)); base=mix(base,vec3(.58)*(.75+.35*grain(v_way*3.,4096.)),line*.92);
+      if(!walk&&!steps&&n==n&&dot(n,up)>.3){ float lanes=mod(code,16.), gone=step(15.5,code)*step(code,31.5), off=gone>.5?9.:5., lane=(2.*cw-.8)/max(lanes,1.), u=(x+cw-.4)/lane, k=floor(u+.5), line=0.; if(k>.5&&k<lanes-.5) line=one((u-k)*lane,fw.x,-.065,.065)*row((y-off*.5)/(3.+off),fw.y/(3.+off),0.,3./(3.+off)); line=max(line,gone*one(abs(x),fw.x,cw-.425,cw-.275)); if(v_tint.a>.002&&night>0.){ float gap=gone>.5?38.:30., i0=floor(y/gap), first=floor(v_tint.a*255.+.5)-1., pools=0.; for(float i=max(i0-1.,0.);i<i0+1.5;i++){ vec2 q=vec2(x-cw*(mod(first+i,2.)>.5?-1.:1.),y-(i+.5)*gap)/19.; float l2=dot(q,q); if(l2<1.) pools+=pow(1.+l2*5.,-1.5)*(1.-l2); } lamped=vec3(1.,.77,.52)*(pools*1.05+.12)*night; } base=mix(base,vec3(.58)*(.75+.35*grain(v_way*3.,4096.)),line*.92);
 #ifdef PAVE
         if(foot<.004){ vec3 qx=dFdx(v_pos), qy=dFdy(v_pos); float det=gx.x*gy.y-gx.y*gy.x; vec3 A=normalize((qx*gy.y-qy*gx.y)*sign(det)), B=normalize((qy*gx.x-qx*gy.x)*sign(det)), N=dot(n,v)<0.?-n:n; A=normalize(A-N*dot(A,N)); B=normalize(cross(N,A))*sign(dot(cross(N,A),B)); vec2 q=mod(uv0,256.), b=floor(q/8.); vec3 h=vec3(0.,0.,1.); float rough=.9, o2=1., l2=1.;
           paveMacro(walk?3:line>.5?5:1,q-b*8.,ivec2(b),foot,vec3(dot(v,A),dot(v,B),dot(v,N)),vec3(dot(aTo.xyz,A),dot(aTo.xyz,B),dot(aTo.xyz,N)),0.,base,h,rough,o2,l2); n=normalize(A*h.x+B*h.y+N*h.z); open*=o2; hidden*=l2; }
@@ -1011,7 +1012,7 @@ void main(){
   vec3 light=v_sun*nl*shade*smoothstep(-.02,.04,mu)+v_sky*open*sees+mix((v_sun*max(mu,0.)*.6+v_sky*.4)*.30*(1.-.75*dot(n,up))*mix(.42,1.,clamp(v_tall/16.,0.,1.)),back.rgb,back.a)*open;
   // The hollows of a relief are lit by the sunny wall around them, too small a thing for the probes.
   if(relief) light+=v_sun*max(dot(normalize(v_n),aTo.xyz),0.)*(1.-hidden)*sunny*.16;
-  { float lamps=known*smoothstep(130.,80.,dist); light+=mix(vec3(1.,.64,.36)*night*.34*exp(-v_tall/8.)*(kind==0||kind==5?1.:.2),townLamps(stead,wn),lamps); if(night>0.&&dist<220.) light+=carLight(v_pos*hOffset.w,n)*night; }
+  { float lamps=known*smoothstep(130.,80.,dist); light+=mix(vec3(1.,.64,.36)*night*.34*exp(-v_tall/8.)*(kind==0||kind==5?1.:.2)+lamped,townLamps(stead,wn),lamps); if(night>0.&&dist<220.) light+=carLight(v_pos*hOffset.w,n)*night; }
   light+=vec3(1.,.74,.5)*night*.03+torchOn(v_pos,n,relief?normalize(v_n):n,hOffset.w);
   vec3 c=base*light+mirror+glow; o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.); }
 )";

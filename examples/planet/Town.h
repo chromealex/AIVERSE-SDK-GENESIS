@@ -1235,7 +1235,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             const auto face=[&](const Corner& a, const Corner& b, double a0, double a1, double b0, double b1, Vec nn, int kind, double u0, double u1, double deep, double g0, double g1) {      // upright, from a to b
                 const auto A=put(a,a0,std::max(a0-g0,3.),nn,kind,u0,a0-g0,deep), B=put(b,b0,std::max(b0-g1,3.),nn,kind,u1,b0-g1,deep), C=put(a,a1,std::max(a1-g0,3.),nn,kind,u0,a1-g0,deep), D=put(b,b1,std::max(b1-g1,3.),nn,kind,u1,b1-g1,deep); tri(A,B,D); tri(A,D,C); };
             for (std::size_t i=1;i<n;++i) { const auto &e=d.edge[i-1], &f=d.edge[i]; const double w0=e[0].off+e[1].off, w1=f[0].off+f[1].off; if (w0<.08 && w1<.08) continue; const std::size_t j=i-1; const double g0=d.ground[j], g1=d.ground[i];
-                form[2]=std::uint8_t(code); paintWith(floor,0); const int top=rail ? 6 : 3;
+                form[2]=std::uint8_t(code); paintWith(floor,Decks::lit(r) ? std::uint8_t(1+(d.road&1)) : std::uint8_t(0)); const int top=rail ? 6 : 3;
                 // The way across: edge, kerb, middle, kerb, edge.
                 struct Rib { double x[2], h[2]; }; std::vector<Rib> rib; const auto side=[&](int k) { const auto &a=e[std::size_t(k)], &b=f[std::size_t(k)]; const double s=k ? 1 : -1; const double in0=std::min(cw,a.off), in1=std::min(cw,b.off); const bool walk=a.walk && b.walk; std::array<Rib,3> o{Rib{{s*in0,s*in1},{a.joined ? a.top : d.top[j],b.joined ? b.top : d.top[i]}},Rib{{s*in0,s*in1},{d.top[j]+.14,d.top[i]+.14}},Rib{{s*a.off,s*b.off},{a.top+(walk ? .14 : 0),b.top+(walk ? .14 : 0)}}}; if (!a.joined) o[0].h[0]=d.top[j]; if (!b.joined) o[0].h[1]=d.top[i]; if (!walk) o[1]=o[0]; return o; };
                 const auto L=side(0), Q=side(1); rib={L[2],L[1],L[0],Q[0],Q[1],Q[2]}; const auto place2=[&](const Rib& q, int k) { const std::size_t at=k ? i : j; return spot(at,q.x[k]>0,std::fabs(q.x[k])); };
@@ -1268,9 +1268,9 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
                 i=e+1; } } }
     form[2]=100;
     if (detail==1 && banks) {
-        for (const auto& r:c.roads) if (const auto* d=r.bridge && !r.known ? raise().of(std::int32_t(&r-c.roads.data())) : nullptr) { paintWith({142,136,124},0);
-            banks.piers(r,[&](P2 p, P2 way, double half, double at) { const double top=Decks::at(*d,at)-1.2, foot=ground(p.x,p.y)-.4; if (top>foot+.2) box(p.x,p.y,way.x,way.y,1.5,half,foot,0,top-foot,5); }); }
-        paintWith({158,151,136},0);
+        for (const auto& r:c.roads) if (const auto* d=r.bridge && !r.known ? raise().of(std::int32_t(&r-c.roads.data())) : nullptr) { form[2]=80; paintWith({142,136,124},0);       // of the stuff of a deck: iron is drawn nearer than it is and would come up through the road
+            banks.piers(r,[&](P2 p, P2 way, double half, double at) { const double top=Decks::at(*d,at)-1.2, foot=ground(p.x,p.y)-.4; if (top>foot+.2) box(p.x,p.y,way.x,way.y,1.5,half,foot,0,top-foot,3); }); }
+        form[2]=100; paintWith({158,151,136},0);
         banks.walls([&](P2 p, P2 q) { const double dx=q.x-p.x, dy=q.y-p.y, l=std::hypot(dx,dy); box((p.x+q.x)/2,(p.y+q.y)/2,dx/l,dy/l,l*unit/2+.05,.22,std::min(ground(p.x,p.y),ground(q.x,q.y))-.3,0,1.25,5); });
     }
     m.part[17]=std::uint32_t(m.index.size());
