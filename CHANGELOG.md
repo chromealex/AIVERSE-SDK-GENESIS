@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: a frozen sea has no waves. Under solid ice and at a frozen coast there is no surf any more, water in the leads only ripples, and behind the edge of the ice waves die out within some hundred metres. The surface seen from right beneath it has no holes, and a known sea bed is no longer asked again in every frame (12 ms on a Galaxy A05s before). Engine pin raised to AIVERSE `993e0a6e`: 5.1.0 with PRs 669 and 670, not merged there yet.
 - Site: every "Fly there" of the atlas lands in daylight with the Sun behind the camera ([docs/site.md](docs/site.md)): the hour is moved, and in a polar night the season, no farther than the axis leans. The way back, by the button, O, Esc or the browser, leads to the same chapter. The strip of chapters shows views taken from the scene (`tools/site/film.js`) instead of the same ball.
 - World viewer on AIVERSE: a planet before the Sun hides its corona; a red giant is red, has no corona and does not outshine the picture (`Star.h`, `Heaven.h`). Site: the panel, the thermometer and the manometer of every body follow the age of the Sun (`GenesisEra.body`); what cannot be worked out is hidden or marked as today's.
 - Site: the scale of ages at the foot of the scene is folded to a small plate with the age and opens under the mouse, a finger or Enter (`examples/site/epochs.js`).
