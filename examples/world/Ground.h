@@ -45,10 +45,10 @@ out vec3 v_pos; out vec3 v_up; out vec2 v_uv; out vec3 v_haze; out vec3 v_left; 
 void main() {
     vec3 up,s=knot(up);
     v_pos=s;v_up=up;v_sea=a_way.y-(g_misc.y<1.5?lifted:0.0);
-    int k=gl_VertexID,m=33;
+    int k=gl_VertexID,m=41;
     ivec2 g=ivec2(k%m,k/m);
-    if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(32,i):e==2?ivec2(32-i,32):ivec2(0,32-i); }
-    v_uv=(vec2(g)*4.0+0.5)/129.0;
+    if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(40,i):e==2?ivec2(40-i,40):ivec2(0,40-i); }
+    v_uv=(vec2(g)*3.0+0.5)/121.0;
     float d=length(s)*g_offset.w,r=length(s*g_offset.w+aEye.xyz),mu=dot(up,aTo.xyz);
     airThrough(normalize(s),d,v_haze,v_left);
     v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989;
@@ -95,7 +95,7 @@ vec3 seen(vec3 base,vec3 up) {
 void main() {
     // Where a tile gives way to its parent, its smallest waves fade as the mesh does (knot): no line where two levels meet.
     float fade=g_misc.z>0.3?max(smoothstep(g_along.w*0.72,g_along.w*0.97,length(v_pos)),g_misc.x):0.0;
-    vec2 tx=dFdx(v_uv)*129.0,ty=dFdy(v_uv)*129.0;
+    vec2 tx=dFdx(v_uv)*121.0,ty=dFdy(v_uv)*121.0;
     float lod=max(0.5*log2(max(dot(tx,tx),dot(ty,ty))+1e-9),0.0)+fade;
     vec4 form=texture(tex1,v_uv),look=texture(tex2,v_uv),kind=texture(tex3,v_uv);
     if(fade>0.0){form=textureLod(tex1,v_uv,lod);look=textureLod(tex2,v_uv,lod);kind=textureLod(tex3,v_uv,lod);}
@@ -258,10 +258,10 @@ public:
 out vec2 v_uv; out highp float v_high; out vec3 v_up; out highp vec3 v_pos;
 void main() {
     vec3 up,s=knot(up);v_up=up;v_pos=s;
-    int k=gl_VertexID,m=33;
+    int k=gl_VertexID,m=41;
     ivec2 g=ivec2(k%m,k/m);
-    if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(32,i):e==2?ivec2(32-i,32):ivec2(0,32-i); }
-    v_uv=(vec2(g)*4.0+0.5)/129.0;v_high=lifted-a_way.y;
+    if(k>=m*m) { int e=(k-m*m)/m,i=(k-m*m)%m;g=e==0?ivec2(i,0):e==1?ivec2(40,i):e==2?ivec2(40-i,40):ivec2(0,40-i); }
+    v_uv=(vec2(g)*3.0+0.5)/121.0;v_high=lifted-a_way.y;
     gl_Position=g_clip*vec4(place(s),1.0);
 })";
         const char* bareF=R"(
@@ -327,6 +327,7 @@ void main() {
     }
     bool failed() const { return nearState==3; }
     bool warming() const { return nearState==1; }      // the driver works on the shader of the ground
+    static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
     void begin(double seconds) { now=seconds; wishes.clear(); wanted=have=0; }
 
     /// radius: the scene's of that body, 0: the map's own. The map's own may differ by a hundred metres, as that of Mars does, and all heights here are over the scene's.
