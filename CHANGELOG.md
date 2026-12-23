@@ -7,7 +7,6 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - Cities: the ground of a town is level, without cones and steps from the faults of the height tiles; rivers of the Arctic survey no longer have their bridges in them as walls of earth that came up through the deck; ramps do not go under the ground ([docs](docs/cities.md#мосты-и-развязки)).
-||||||| b1d4e336
 - World viewer on AIVERSE: Mars and the Moon keep the colours that were measured: no made-up dark spots tens of kilometres wide over the map, so that Olympus Mons is seen as on photographs; swarms of rubble come up on the way down instead of lying on the land as spots.
 - World viewer: the silt that a wreck has ploughed up runs out into the bed of the sea without an edge: towards its foot it takes the colour of the bed and the same marks, on phones too (`toBed()` in `examples/world/Wrecks.h`).
 - World viewer: sunsets on Mars are blue. The dust sends blue light ahead in a narrow beam and red widely, after Mie's sums for grains of 1.5 µm: a blue glow round the low sun, a tan sky by day. No new passes or steps.
