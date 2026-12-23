@@ -134,6 +134,10 @@
 - Второй ответ про ту же планету (`variantOf`) стоит в тысяче астрономических единиц от первого, со своей копией звезды.
 - Соседние планеты, для которых карт нет, нарисованы ровными шарами.
 
+## Времена года
+
+Снег, листва, трава и лёд моря по дате сцены: [seasons.md](seasons.md). Страница листает год через `view.season(ls)`.
+
 ## Планета в другую эпоху
 
 `view.age(story, t, base)` ставит тело в другой возраст, `t` в миллиардах лет от рождения; `null` или сегодняшний возраст
@@ -347,7 +351,11 @@
 - Вблизи (`Closeup.h`): до 2,6 м карточки листвы заменяются настоящими листьями Terra, до 3,4 м кора становится рельефом без картинок:
   рубцы, волокна, трещины, чечевички, лишайник, у каждой породы свои. Смена идёт точками, на своём расстоянии у каждой точки. Данные листьев
   пишет `tools/plants/near.cpp`, `pack.py --near` кладёт их в конец `ПОРОДА.bin`; старый `forest.js` этот хвост не читает.
-- Пределы: `ForestQuality::leaves, rind, twigs, faces`, 0 в `leaves` выключает слой.
+- Модели Terra не рисуют древесину тоньше 5 см, поэтому ветки с листьями висели отдельно от сучьев. Недостающие сучья и побеги до каждой карточки
+  строит `tools/plants/wood.cpp` (`ПОРОДА.wood`, `pack.py --near` кладёт их за листьями). Сучья толще 1,4 см входят в ближнюю модель, тонкие побеги
+  (`ForestQuality::shoots`, 7 м, на телефоне 3) рисуются только у ближайших крон и создаются, когда к дереву подошли. Проверка: `ctest -R plant_twigs`.
+  Дуб и куст сделаны из более раннего генератора, их скелет берётся из AIVERSE cf0fc7d1f (`-DOLD`).
+- Пределы: `ForestQuality::leaves, rind, twigs, faces`, для побегов `round, bits`; 0 в `leaves` выключает слой.
 - Ближняя плоскость стоит на пятой части пути до ближайшего: до земли или до того, что назвал `Layer::brush()`. Его считают трава, листья и кора
   (вместе с ветром) и камни; без него лист в 5 см от камеры на высоте 28 см был срезан. Новый слой с мелкими телами у камеры должен
   отвечать на `brush()`: можно назвать чуть меньше, больше нельзя. Проверка: `plant_check` с `NEAR=.7` и `NEAR=-1` даёт одинаковые кадры, `CUT=1` показывает срез.
@@ -685,6 +693,16 @@ view.herds();                                       // стада на карт�
 A file that fails is named in the log (`world: photo of earth: ...`) and asked for again after 2, 4, 8 seconds and so on up to a minute; `view.missed` lists what is being asked for. `view.loading.lost` is true only while something has failed twice and is still awaited. A file the server does not have (404) and one that has failed eight times are given up.
 
 Measured heights come through the page (`archive` in `world.js`): each tile of the archive is fetched once and handed to every ground worker that asks, at most six at a time. Workers used to fetch for themselves, and the Alps from 2 km asked for 148 tiles 544 times. `view.fetched` counts them.
+
+## What is loaded, and in what order
+
+The way from orbit down to a place steps over every level of the ground, and most of those tiles stand in the picture for a moment or not at all. Such tiles are **drafts** (`Heights::draft`, `world_draft`): their heights come from a few wide zooms (3, 6, 8, 10 and 12) which neighbours and the next levels share. A draft that stays in the picture is asked for once more in full and replaced (`Ground::take`), so what is seen at rest is the same as without drafts.
+
+Downloads wait in three turns (`turnOf` in `ground-worker.js`, `archive` in `world.js`): the ground in the picture, then what stands on it, then what is only being got ready for a turn of the head. Inside a turn the coarse zooms go first. Ground and layers have lanes of their own in the workers, so animals and stones never hold up the relief. The pieces of the open map with shores and houses (Overture) are read once for all workers as well, and tiles for the next turn of the head are asked for only when the picture misses nothing.
+
+The line to the archive is the limit (a tile of heights is about 75 KB), so a new layer should ask for nothing that the picture does not need. Zoom 12 for level ground under towns is asked for only where something is built.
+
+The archive answers with tiles down to zoom 15 everywhere, but most of the land has a measurement every 30 m, and all of them stand in zoom 12: finer tiles are the same numbers drawn larger. `Heights::known` reads the sources named in the tile of zoom 12 and stops there; Norway and Austria (10 m) go on to 13, the Arctic (5 m) to 14, lidar to 15. Finer relief is worked out, as before. At 1280 x 720 and 1.2 MB/s, against the build of 7af21a4e: Musandam from 32 km 17 to 11 s and 15 to 7 MB, the Alps from 2 km 22 to 13 s and 24 to 11 MB, a fjord in Norway from 8 km 30 to 18 s and 36 to 27 MB (cloud, network modelled, drawing off).
 
 ## The sea on phones
 

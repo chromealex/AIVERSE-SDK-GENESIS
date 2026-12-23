@@ -188,6 +188,8 @@ Stand stand(int i){ int id=int(texelFetch(tex3,ivec2((i/4)%256,i/1024),0)[i%4]+0
   vec3 up=t_up.xyz; s.up=up; s.e=normalize(cross(abs(up.z)<0.9?vec3(0,0,1):vec3(1,0,0),up)); s.n=cross(up,s.e); float c=cos(more.x), n=sin(more.x); s.X=s.e*c+s.n*n; s.Z=s.n*c-s.e*n;
   // Tufts that are about to thin out sink first, so none of them blinks.
   float far=t_misc.z, keep=(1.0-0.62*clamp((d-14.0)/(far*0.45),0.0,1.0))*clamp((far-d)/(far*0.35),0.0,1.0); s.size=abs(at.w)*smoothstep(0.0,0.12,keep-more.y+0.001)*(1.0+0.35*clamp((d-14.0)/(far*0.45),0.0,1.0));
+  s.size*=1.0-0.92*smoothstep(0.10,0.55,aSeason.x+0.18*(fract(more.x*5.0)-0.5));       // under the snow; the tallest go last
+  s.dry=mix(s.dry,1.0,max(aSeason.y,0.0)*(s.mown>0.5?0.55:0.9)); s.dry*=1.0-0.7*max(-aSeason.y,0.0);
   s.near=t_wind.z>0.0?clamp((t_wind.z-d)/(t_wind.z*0.25),0.0,1.0):0.0;       // 1: blade by blade
   s.ground=vec3(floor(more.w/65536.0),mod(floor(more.w/256.0),256.0),mod(more.w,256.0))/255.0; s.ground*=s.ground; return s; }
 vec3 place(Stand s,vec3 p,float sway){ float tall=clamp(p.y/t_misc.w,0.0,1.0); p*=s.size*vec3(1.0,mix(1.0,0.34,s.mown),1.0); float w=t_wind.x, gust=sin(w*1.7+s.turn*3.0)*0.5+sin(w*0.6+dot(s.at,vec3(0.31,0.17,0.23)))*0.9;
