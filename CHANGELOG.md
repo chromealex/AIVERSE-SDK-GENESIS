@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: Mars and the Moon keep the colours that were measured: no made-up dark spots tens of kilometres wide over the map, so that Olympus Mons is seen as on photographs; swarms of rubble come up on the way down instead of lying on the land as spots.
 - World viewer: the silt that a wreck has ploughed up runs out into the bed of the sea without an edge: towards its foot it takes the colour of the bed and the same marks, on phones too (`toBed()` in `examples/world/Wrecks.h`).
 - World viewer: sunsets on Mars are blue. The dust sends blue light ahead in a narrow beam and red widely, after Mie's sums for grains of 1.5 µm: a blue glow round the low sun, a tan sky by day. No new passes or steps.
 - World viewer: the horizon of clouds is clean. No steps and torn strips where the clouds meet the sky, no line across them where the edge of the ground lies behind, no hard edge of the thin clouds against the sky.
