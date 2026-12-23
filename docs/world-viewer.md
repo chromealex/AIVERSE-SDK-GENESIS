@@ -838,7 +838,7 @@ Time from the press until the ground of the place is within two levels of what i
 | Gale, Mars | 4.2 s | 0.7 s |
 | Olympus Mons | 8.4 s | 0.5 s |
 
-On the Mac over the real net, 1280 x 720, the processor busy with other builds, two runs each, from the press until the camera is at the place and its ground is there: Alps 4.8 to 2.1 s, Labrador 10.8 to 1.9, the fjord 6.3 to 2.4, Tycho 4.9 to 1.9, Paris 6.5 to 3.7, Gale 11.5 to 5.3; one of the two runs in Paris and at Gale was slow (4.4 and 8.7 s), the other took 2.9 and 1.8.
+On the Mac over the real net, 1280 x 720, a busy machine, the median of four runs in turns, from the press until the camera is at the place and its ground is there: Alps 4.6 to 2.2 s, Labrador 7.1 to 2.0, the fjord 6.2 to 2.2, Paris 6.2 to 3.0, Tycho 3.0 to 1.9, Gale 3.9 to 2.3. In 22 runs of 24 the ground was there before the camera. The ground in all its detail still takes 10 to 17 s in the Alps, Paris and the fjord.
 
 A draft waits for its packed heights and for nothing else: neither for the squares of built-up land (300 KB each) nor for roads. While packed heights are on their way, files of towns and forests take two lines of the net at most (`archive` in `world.js`). The widest packed zooms, 0 to 4, come soon after the start. The plain houses of a town are built during the flight (`Cities::early`).
 
