@@ -70,7 +70,7 @@ namespace render=aiverse::render;
 using aiverse::Json;
 
 // rank: the smaller goes first in every worker.
-EM_JS(void, pageWish, (int body, int face, int level, int x, int y, double rank), { Module['world'].wish(body,face,level,x,y,rank); });
+EM_JS(void, pageWish, (int body, int face, int level, int x, int y, double rank, int draft), { Module['world'].wish(body,face,level,x,y,rank,draft); });
 EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, int y, double rank), { return Module['world'].grow(UTF8ToString(layer),body,face,level,x,y,rank); });
 // Nobody waits for it any more; an empty layer: a tile of the ground.
 EM_JS(void, pageDrop, (const char* layer, int body, int face, int level, int x, int y), { Module['world'].drop(UTF8ToString(layer),body,face,level,x,y); });
@@ -1228,6 +1228,7 @@ public:
         if (finer && last && t.valid()) { dev->destroyTexture(e.photo); e.photo=e.finer; e.finer={}; e.photoWide=w; views[std::size_t(i)].photo=e.photo; }
     }
     void poor(const Ground::Key& k) { ground.poor(k); }
+    void draft(const Ground::Key& k) { ground.draft(k); }
     void sheet(int body, int face, int level, int x, int y, const Sheet* s) { ground.take(*dev,{body,face,level,x,y},*s,space.bodies[std::size_t(body)].radius); dirty=true; }
 
     /// A phone that can not keep up draws fewer pixels, in steps; it goes back only after a long quiet stretch.
@@ -1744,6 +1745,8 @@ public:
         std::vector<Turn> all; std::vector<Want> some;
         for (const auto& l:layers) {
             if (!counts(*l)) continue;
+            // From tens of kilometres herds are only being got ready, and they stand on the finest heights there are: the ground in the picture goes first.
+            if (bare_ && l.get()==fauna && !fauna->rules.seeking() && home_>=0 && views[std::size_t(home_)].frame.altitude>18000) continue;
             some.clear(); l->wants(some); std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
             for (auto& a:growing) if (a.layer==l->name() && std::any_of(some.begin(),some.end(),[&](const Want& w) { return w.body==a.want.body && w.tile==a.want.tile; })) a.seen=seconds;
             for (std::size_t i=0;i<some.size();++i) all.push_back({double(i+1)/(l.get()==forest ? 3 : l.get()==cities ? 4 : 1),l.get(),some[i]});
@@ -1780,7 +1783,7 @@ public:
         double rank=0;
         for (const auto& q:w) {
             if (room--<=0) break;
-            ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y,(q.later ? 1000 : 0)+rank++);
+            ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y,(q.later ? 1000 : 0)+rank++,q.draft);
             if (std::find(flying.begin(),flying.end(),q.key)==flying.end()) flying.push_back(q.key);
         }
         share=ground.wanted ? double(ground.have)/ground.wanted : w.empty() ? 1 : 0;
@@ -1973,6 +1976,7 @@ EMSCRIPTEN_KEEPALIVE void world_time(double jd) { app->jd=jd; app->lent_=0; app-
 EMSCRIPTEN_KEEPALIVE void world_layout(double x, double y, double radius) { app->course.layout(x,y,radius); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_sheet_in(int body, int face, int level, int x, int y, const void* s) { app->sheet(body,face,level,x,y,static_cast<const Sheet*>(s)); }
 /// That tile was made without its measured heights: it stands until it comes anew.
+EMSCRIPTEN_KEEPALIVE void world_sheet_draft(int body, int face, int level, int x, int y) { app->draft({body,face,level,x,y}); }
 EMSCRIPTEN_KEEPALIVE void world_sheet_poor(int body, int face, int level, int x, int y) { app->poor({body,face,level,x,y}); }
 EMSCRIPTEN_KEEPALIVE void world_give(const char* layer, int body, int face, int level, int x, int y, const std::uint8_t* p, int size) { app->give(layer,body,{face,level,x,y},p,std::size_t(size)); }
 EMSCRIPTEN_KEEPALIVE const char* world_wood(int body) { static std::string s; s=app->wood(body); return s.c_str(); }
