@@ -71,7 +71,7 @@ function mount(header,opt){
   function say(t){if(opt.caption){opt.caption.textContent=t;opt.caption.hidden=!t;}}
   function show(p){
     const mine=++turn;now=p;photo.hidden=true;draw();
-    say(p.globe?'':T('Пока виден только край планеты: цвет и толщина каймы — из модели воздуха, поверхность не показана.'));
+    say(p.globe?'':T('Пока виден только край планеты: цвет и толщина каймы — из модели атмосферы, поверхность не показана.'));
     if(p.globe){photo.onload=()=>{if(mine===turn){photo.hidden=false;draw();}};photo.src=p.base+'globe/orbit.jpg';}
   }
   new ResizeObserver(draw).observe(box);

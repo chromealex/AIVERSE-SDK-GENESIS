@@ -197,6 +197,8 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 /* What the stones of the rings are stands over the row of places, where the keys do when they are open. */
 .explore.near>.helm .tale{left:-150px;bottom:calc(100% + 108px)}.explore.slim>.helm .tale{left:50%;bottom:calc(100% + 8px)}
 @media(min-width:821px) and (min-height:501px){.explore:has(>.g-in:not([hidden])) :is(#spot,.spot){display:none}}
+/* Seven stand in four rows. */
+@media(min-width:821px) and (min-height:501px){.explore:not(.slim,.line):has(#sets>:nth-child(7)) .name{top:250px}.explore.stars:not(.slim,.line):has(#sets>:nth-child(7)) .seek{top:256px}.explore.stars:not(.slim,.line):has(#sets>:nth-child(7)) .wheel{top:428px}}
 /* One line beside the tabs (line() in explore.js): what stood under two rows moves up. */
 @media(min-width:821px) and (min-height:501px){.explore .bar{pointer-events:none}.explore .bar>*{pointer-events:auto}
 .explore.line .sets.sets{display:flex;flex-wrap:nowrap;gap:0 22px;max-width:none;left:var(--sets);top:12px}.explore.line .sets.sets button{font-size:15px}
@@ -229,6 +231,8 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore.crafts:not(.slim):not(.near) .arcs{top:calc(var(--line) + 70px)}.explore.near.orbiting:not(.slim) .arcs{top:calc(var(--line) + 114px)}}
 /* Narrower, the words of the thermometer would run into the clock: both instruments begin under it. */
 @media(min-width:821px) and (min-height:501px) and (max-width:1300px){.explore.near:not(.slim):not(.within) .thermo:not(.alone){--from:calc(var(--line) + 118px)}}
+/* Beside an open card of a craft the clock comes as far as the scale of height: the instruments begin under it there too. */
+@media(min-width:1700px) and (min-height:501px){.explore.near.crafts:not(.slim):not(.within) .thermo:not(.alone){--from:calc(var(--line) + 172px)}}
 /* Which world this is, while the camera is near it and the large name is away (sign() in explore.js): in the row of the tabs, over the clock. */
 .where{--glass-r:22px;position:absolute;z-index:4;top:12px;left:0;right:0;width:fit-content;max-width:max(180px,100vw - 960px);height:44px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:0 18px 0 8px;pointer-events:none;box-sizing:border-box}
 .where[hidden]{display:none}.where img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}.where img[hidden]{display:none}.where img[hidden]+span{padding-left:10px}

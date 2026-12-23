@@ -85,7 +85,7 @@ const life=GenesisLife.mount($('#life'),{stage:'stage/',onpick(id){sel=id;link()
 const space=GenesisSpace.mount($('#top'),{gap:$('#gap'),caption:$('#orbitcap'),dive:$('#dive')});
 const time=GenesisTime.mount($('#timeline'));   // hides itself on a planet without evolution/
 // Two readings of one planet share its entry; a switch under the title picks the reading.
-const PAIRS={'proxima-b-infrared':['proxima-b','обычный фотосинтез','в инфракрасном свете'],'trappist-1e-atmosphere-retained':['trappist-1e','почти без воздуха','с атмосферой']};
+const PAIRS={'proxima-b-infrared':['proxima-b','обычный фотосинтез','в инфракрасном свете'],'trappist-1e-atmosphere-retained':['trappist-1e','почти без атмосферы','с атмосферой']};
 function renderHeader(){
   const of=p=>PAIRS[p.slug]?PAIRS[p.slug][0]:p.slug,pair=Object.entries(PAIRS).find(([k,m])=>of(P)===m[0]&&planets.some(p=>p.slug===k)&&planets.some(p=>p.slug===m[0]));
   $('#planets').innerHTML=planets.filter(p=>of(p)===p.slug||!planets.some(q=>q.slug===of(p))).map(p=>`<button aria-pressed="${p.slug===of(P)}" data-p="${esc(p.slug)}">${esc(NAME(p.name))}</button>`).join('');
