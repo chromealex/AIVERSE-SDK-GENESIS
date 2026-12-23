@@ -10,7 +10,7 @@ static void check(bool ok, const char* what) { if (!ok) { std::printf("failed: %
 
 int main(int, char** argv) {
     std::ifstream in(argv[1],std::ios::binary); const std::string text((std::istreambuf_iterator<char>(in)),{}); std::vector<Trace> all;
-    check(Trace::read(text,all) && all.size()==8,"eight places");
+    check(Trace::read(text,all) && all.size()==13,"every place");
     for (const auto& t:all) {
         std::size_t dots=0; for (const auto& d:t.dots) dots+=d.at.size();
         check(dots>10 || !t.paths.empty(),"finds or outlines"); for (const auto& p:t.paths) check(t.colour[p.channel][0]+t.colour[p.channel][1]+t.colour[p.channel][2]>0,"a colour for every channel");
