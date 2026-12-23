@@ -285,9 +285,13 @@ async function mount(canvas, o) {
     else if (pool.length === few && !hired.size && !packs.size && (calm || far && load < few)) { const old = pool.find(w => w.heap > 1.4 * Math.max(w.fresh || 0, 9e7)); if (old) { const w = hire(); w.old = old; w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); } }
   };
   // Tiles of the ground come from all workers at once and each one is four uploads: a part in every picture, or a dozen of them stands before one.
-  const landed = [], lay = () => {
+  const landed = [], short = new Map(), anew = m => {      // made without the heights it stands on: asked for five times more, a tile that lies there stays until then
+    if (!M._world_sheet_again(m.body, m.face, m.level, m.x, m.y)) return false; const key = [m.body, m.face, m.level, m.x, m.y].join(), t = short.get(key) || { n: 0 }; short.set(key, t); view.short = short.size; if (t.on || t.n > 4) return true;
+    t.on = true; t.n++; setTimeout(() => { t.on = false; if (open[m.body]) page.wish(m.body, m.face, m.level, m.x, m.y); }, 5000 * t.n); return true;
+  };
+  const lay = () => {
     const t = performance.now(), most = !shown ? 30 : landed.length > 60 ? 8 : 3;
-    while (landed.length) { const [m, w] = landed.shift(); heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); w.postMessage({ spare: m.sheet }, [m.sheet]); if (performance.now() - t > most) break; }
+    while (landed.length) { const [m, w] = landed.shift(); if (!m.short || !anew(m)) heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); if (m.short) anew(m); else if (short.size) short.delete([m.body, m.face, m.level, m.x, m.y].join()); w.postMessage({ spare: m.sheet }, [m.sheet]); if (performance.now() - t > most) break; }
   };
   const hire = () => {
     const w = new Worker(HERE + 'ground-worker.js'); w.jobs = 0;

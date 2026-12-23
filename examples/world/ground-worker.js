@@ -57,13 +57,15 @@ function bring(body, name) {
   })().finally(() => loading.delete(key));
   loading.set(key, t); return t;
 }
-/// Everything the tile needs is at hand, or the net is silent and the map alone has to do.
+/// Everything the tile needs is at hand, or the net is silent and the map alone has to do: then true, and the page asks for the tile again later.
+/// Without that it stood for good beside neighbours of other workers with measured heights, in mountains hundreds of metres above or below them.
 async function at(body, face, level, x, y) {
-  if (!measured[body]) return;
+  if (!measured[body]) return false; const wants = () => ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y)).split('\n').filter(n => n);
   for (let i = 0; i < 6; i++) {      // the pictures of plots are the site's own: they come though the archives are silent
-    const still = performance.now() <= quiet, list = ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y)).split('\n').filter(n => still ? n.startsWith('plot/') : n); if (!list.length) return;
+    const still = performance.now() <= quiet, all = wants(), list = still ? all.filter(n => n.startsWith('plot/')) : all; if (!list.length) return all.length > 0;
     const lost = (await Promise.allSettled(list.map(n => bring(body, n)))).filter(r => r.status === 'rejected').length; if (lost && ++bad > 3) { bad = 0; quiet = performance.now() + 15000; }
   }
+  return wants().length > 0;
 }
 
 // ---- cities (Cities.h, docs/cities.md). What lies on the site: `cities/`; any other settlement comes straight from the vector
@@ -228,12 +230,12 @@ onmessage = async e => {
     let bytes = new Uint8Array(0); try { bytes = await landmark(m.body, m.face, m.level, m.x, m.y); } catch (x) { console.warn('landmarks: ' + x.message); }
     postMessage({ ...m, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
   }
-  await at(m.body, m.face, m.level, m.x, m.y);
+  const short = await at(m.body, m.face, m.level, m.x, m.y);
   if (m.grow) {
     const name = new TextEncoder().encode(m.grow + '\0'), at = g._malloc(name.length); g.HEAPU8.set(name, at);
     const n = g._world_grow(at, bodies[m.body], m.face, m.level, m.x, m.y), from = g._world_grown(), bytes = g.HEAPU8.slice(from, from + n); g._free(at);
     postMessage({ ...m, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
   }
   const t = performance.now(), p = g._world_sheet(bodies[m.body], m.face, m.level, m.x, m.y), s = sheet(p, g._world_sheet_size());
-  postMessage({ ...m, sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
+  postMessage({ ...m, short, sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
 };
