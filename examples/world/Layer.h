@@ -89,7 +89,7 @@ inline constexpr const char* kPlaceGlsl=
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
 
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason,aMist,aFall,aTint; };\n"
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
     // The weather there (Rain.h). aMist: loss of light in fog or dust at the ground, 1/m, the eye over the ground, m, the height the fog thins out in, share of the
     // day under the clouds. aFall: loss of light in what falls, 1/m, how wet the ground is, fresh snow on it, metres up to the cloud. aTint: colour of the fog,

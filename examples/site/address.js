@@ -38,9 +38,10 @@ function read(id) {
 
 /// home: id of the world the page speaks of. A craft the camera looks at is told by the caller; null: there is no telling.
 function look(scene, home) {
-  const v = scene.view, s = v.state(), mode = v.mode; if (s.flying || mode === 'travel' || mode === 'fall' || s.body !== home && !s.body.startsWith(home + '-') || !isFinite(s.lat + s.lon + s.distance) || s.distance > 1e20) return null;      // from there the picture is the Galaxy
+  const v = scene.view, s = v.state(), mode = v.mode; if (s.flying || mode === 'travel' || mode === 'fall' || !(mode === 'craft' && s.craft === home) && s.body !== home && !s.body.startsWith(home + '-') || !isFinite(s.lat + s.lon + s.distance) || s.distance > 1e20) return null;      // from there the picture is the Galaxy
   const p = { lat: s.lat, lon: wrap(s.lon), distance: s.distance, tilt: clamp(s.tilt, 0, 180), heading: wrap(s.heading), way: '', radius: s.radius, craft: mode === 'craft' ? s.craft : null }, u = v.under, own = v.placing && v.placing();
-  if (own) p.own = own; if (mode === 'craft' && !own) return null; if (v.ring) { p.way = 'r'; if (!own) return null; }
+  if (own) p.own = own; if (mode === 'craft' && !own) return null; if (own && own[0] === 1) { [p.lat, p.lon, p.distance, p.tilt, p.heading] = own.slice(1); p.radius = p.distance; }      // of the craft: what is under it runs away
+  if (v.ring) { p.way = 'r'; if (!own) return null; }
   else if (mode === 'inside') { const w = v.within, stop = w && (w.stop || w.goal); if (!STOPS.includes(stop)) return null; p.way = 'i'; p.stop = stop; }
   else if (u) { p.way = 'u'; p.distance = Math.max(u.depthM, .35); p.lat = u.lat; p.lon = wrap(u.lon); } else if (mode === 'fly') p.way = 'f'; else if (mode === 'walk') { p.way = 'w'; p.distance = 1.7; }
   if (s.sun && s.sun.real !== undefined) p.sun = { ...s.sun }; const y = v.year; if (y && !y.real) p.year = y.ls; const t = window.GenesisEpochs && GenesisEpochs.t; if (t != null) p.age = t;

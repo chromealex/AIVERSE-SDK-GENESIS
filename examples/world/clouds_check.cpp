@@ -1,7 +1,7 @@
 // Stills of the cloud layer alone, over a bare sphere, on a headless GLES 3 context: what World.cpp does with a layer, without it.
-//   genesis_clouds_check MAPS OUT.jpg LAT LON ALTITUDE_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT [HOURS]]
+//   genesis_clouds_check MAPS OUT.jpg LAT LON ALTITUDE_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT [HOURS [SUN_SIDE [plain]]]]
 // MAPS: a folder written by genesis_globe. PITCH: degrees above the horizon, -90 looks down. SUN_ELEVATION at that place.
-// HOURS: how much later in the life of the weather.
+// HOURS: how much later in the life of the weather. SUN_SIDE: degrees from HEADING to the star, 52 by default. plain: without the light through the clouds.
 #include "Clouds.h"
 #include <EGL/egl.h>
 #include <chrono>
@@ -34,8 +34,8 @@ in vec2 vUv; layout(location=0) out vec4 o;
 )";
 static const char* kGroundMain=R"(
 void main(){ vec3 d=lensRay(vUv), L=vec3(0.), hL, hT; float g=hit(aEye.xyz,d,aSize.x).x; bool on=g>0.&&g<1e29;
-  if(on){ vec3 p=aEye.xyz+d*g, n=normalize(p); float mu=dot(n,aTo.xyz); vec2 q=floor(vec2(atan(-n.z,n.x),asin(n.y))*57.29578/5.); vec3 c=mod(q.x+q.y,2.)>0.?vec3(.03,.06,.11):vec3(.035,.07,.12);
-    L=c*(airSun(aSize.x,mu)*max(mu,0.)*cloudShade(p,aTo.xyz,g*uMore.x)+airSky(mu))*.3183; }
+  if(on){ vec3 p=aEye.xyz+d*g, n=normalize(p); float mu=dot(n,aTo.xyz); vec2 q=floor(vec2(atan(-n.z,n.x),asin(n.y))*57.29578/5.); vec3 c=mod(q.x+q.y,2.)>0.?vec3(.10,.12,.07):vec3(.12,.135,.08);
+    L=c*(airSun(aSize.x,mu)*max(mu,0.)*cloudLit(d*g,1.)+airSky(mu))*.3183; }
   airHaze(d,on?g:1e30,hL,hT); L=L*hT+hL; gl_FragDepth=on?lensDepth(g,lensAlong(d)):1.; o=vec4(rtsEncodeScene(L),1.); }
 )";
 static const char* kFilm=R"(
@@ -45,7 +45,7 @@ void main(){ vec3 c=aces(texture(tex0,vUv).rgb*2.35); c=mix(c,c*c*(3.-2.*c),.35)
 )";
 
 int main(int argc, char** argv) {
-    if (argc<9) { std::fprintf(stderr,"genesis_clouds_check MAPS OUT.jpg LAT LON ALTITUDE_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT [HOURS]]\n"); return 2; }
+    if (argc<9) { std::fprintf(stderr,"genesis_clouds_check MAPS OUT.jpg LAT LON ALTITUDE_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT [HOURS [SUN_SIDE [plain]]]]\n"); return 2; }
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     namespace gfx=aiverse::gfx;
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
@@ -63,15 +63,15 @@ int main(int argc, char** argv) {
     f.eye=up*(sky.radius+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
     f.camera.fovY=.85f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
-    const double sunTo=heading+.9; const Vec sun=up*std::sin(high)+(east*std::sin(sunTo)+north*std::cos(sunTo))*std::cos(high); f.sun=f.toSceneAxis(sun);
+    const double sunTo=heading+(argc>12 ? std::atof(argv[12])*rad : .9); const bool plain=argc>13; const Vec sun=up*std::sin(high)+(east*std::sin(sunTo)+north*std::cos(sunTo))*std::cos(high); f.sun=f.toSceneAxis(sun);
 
-    gw::Clouds clouds; clouds.instant(true);
+    gw::CloudQuality quality; if (plain) quality.roof=0; gw::Clouds clouds(quality); clouds.instant(true);
     dev->beginFrame(f.width,f.height);
     if (!pixels || !clouds.init(*dev) || !clouds.add(*dev,0,sky)) { std::fprintf(stderr,"%s\n",clouds.error().c_str()); return 1; }
     stbi_image_free(pixels); if (argc>11) clouds.later(std::atof(argv[11])*3600);
     gw::CloudAir air; air.init(*dev); air.set(sky.air,sky.radius);
     gw::Program ground, film;
-    if (!ground.init(*dev,"bare ground",{std::string(gw::kPlaceGlsl)+kGround+gw::kLensGlsl+gw::CloudAir::glsl(0)+gw::Clouds::shadeGlsl(1,3)+kGroundMain,5,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Opaque,true}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s%s\n",ground.error().c_str(),film.error().c_str()); return 1; }
+    if (!ground.init(*dev,"bare ground",{std::string(gw::kPlaceGlsl)+kGround+gw::kLensGlsl+gw::CloudAir::glsl(0)+kGroundMain,5,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Opaque,true}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s%s\n",ground.error().c_str(),film.error().c_str()); return 1; }
     const auto depth=[&](int w,int h) { gfx::TextureDesc d; d.width=w; d.height=h; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; return dev->createTexture(d); };
     const auto half=[&](int n) { return (n+1)/2; };
     const auto color=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA16F,false,"scene"), small=gw::target(*dev,half(f.width),half(f.height),gfx::PixelFormat::RGBA16F,false,"small"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot");
@@ -79,13 +79,14 @@ int main(int argc, char** argv) {
     const auto lens=gw::Lens::of(f); struct { float lens[4]; aiverse::render::float4 x,y,z; float clip[4]; aiverse::render::float4 more; } v{};
     std::copy(lens.wide,lens.wide+4,v.lens); std::copy(lens.clip,lens.clip+4,v.clip); v.x=gw::pack(lens.x); v.y=gw::pack(lens.y); v.z=gw::pack(lens.z); v.more={2*lens.wide[1]/float(f.height),0,0,0};
     // Depth only where it is written: the pipeline above has no depth writes, so the sphere's depth is drawn by its own.
-    gfx::ShaderDesc sd; const std::string body=std::string(gw::kPlaceGlsl)+kGround+gw::kLensGlsl+gw::CloudAir::glsl(0)+gw::Clouds::shadeGlsl(1,3)+kGroundMain;
+    gfx::ShaderDesc sd; const std::string body=std::string(gw::kPlaceGlsl)+kGround+gw::kLensGlsl+gw::CloudAir::glsl(0)+kGroundMain;
     sd.glslVertex=gw::kFullScreen; sd.glslFragment=body.c_str(); sd.textureSlots=5; sd.uniformSlots=3; sd.label="ground"; gfx::PipelineDesc pd; pd.shader=dev->createShader(sd); pd.indexType=gfx::IndexType::None; pd.cull=gfx::CullMode::None; const auto pipe=dev->createPipeline(pd);
     const auto bare=[&](gfx::TextureHandle c, gfx::TextureHandle d) {
-        gfx::PassDesc p; p.colorTarget=c; p.depthTarget=d; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); dev->setPipeline(pipe); air.bind(*dev,0); clouds.bindShade(*dev,0,1,3); dev->setUniforms(0,&v,sizeof(v)); dev->draw(3); };
-    air.prepare(*dev,f,lens); bare(small,zSmall); dev->endPass();
+        gfx::PassDesc p; p.colorTarget=c; p.depthTarget=d; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); dev->setPipeline(pipe); air.bind(*dev,0); dev->setUniforms(0,&v,sizeof(v)); dev->draw(3); };
+    air.prepare(*dev,f,lens); bare(small,zSmall); dev->endPass(); gw::CloudAir::Block scene=air.block();
     const auto t0=std::chrono::steady_clock::now();
-    clouds.prepare(*dev,f); dev->endFrame(); dev->beginFrame(f.width,f.height);
+    // The light under the clouds needs their weather, the shafts need that light.
+    clouds.prepare(*dev,f); clouds.roof(*dev,f,lens,air,scene); if (!plain) { air.prepare(*dev,f,lens); clouds.prepare(*dev,f); } dev->endFrame(); dev->beginFrame(f.width,f.height);
     bare(color,z); clouds.blend(*dev,f); dev->endPass();
     gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); dev->draw(3); dev->endPass();
     bool saved=false;

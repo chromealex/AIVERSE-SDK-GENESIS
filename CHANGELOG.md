@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: a baobab for the savanna, grown by the engine's Terra from a form kept here (`tools/plants/species.h`): a bottle of a trunk, leaves cut like a hand, bark of its own far and near. Not planted yet.
+- Engine pin raised to AIVERSE `65d26da9`: 5.1.0 with PR 671. Far crowns of the engine's grown trees are no longer dark and patchy, and keep closer to the light of the near tree when shadows are on.
+
+- Site: Safari before 16.4 reads the page again (an iPad showed it half empty) and says that the live view needs a newer version; `site.py --publish` refuses scripts with patterns that look back.
 - World viewer: scrub of the town maps is no longer painted as a dark green wood: it lay over the salt of Death Valley with edges like cut paper.
 - Site: the thermometer goes by the same date as snow and leaves, not by a star put higher for daylight; the slider of the year is shown on the main screen (the page had kept it from the panel).
 - Site: every airliner in sight can be pressed, near or far, with the mouse or a finger: a card with its flight, type, height, speed and the age of the measurement, and a flight beside it (`examples/site/planes.js`). Trains too, with the note that they are calculated. Trains again run on real railways: all of them had been taken for tram lines, and a station with many tracks had room for one train ([docs/world-viewer.md](docs/world-viewer.md)).
@@ -20,6 +24,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - World viewer on AIVERSE: the wheel, a trackpad, the keys and the sticks go through the surface of the sea [both ways](docs/world-viewer.md#управление), and nothing turns the eyes there. Before, the wheel held the camera over the water and tipped it down, and from below it stopped 0.6 m under the surface.
 - World viewer on AIVERSE: no blue slits between the tiles of a sea bed. Its shape no longer hangs on what a worker knew when it was first asked (`Seabed::leans`, `Survey::arrivals`), and in the deep the edge of a tile no longer hangs on its neighbours in the same bundle of numbers (up to 66 m at steep walls). Sea grass grows out of the sand in shoots with smooth leaves.
 - Site: on a wide screen the panels over the picture begin at one line and end at another (`--line`, `--foot` in `examples/site/explore.css`): the clock, the scale of height with the globe under it, the thermometer and the manometer, the cards; the numbers of a card stand in one row.
+- World viewer: the light of the star goes through the clouds. Their shade moves over ground, water, forest, towns and ice and over the air itself, light comes through thin edges, and haze under the clouds shows shafts of light. Phones have the shade alone ([docs](docs/world-viewer.md#свет-сквозь-облака)).
 - World viewer: thin clouds seen from below are smooth. A slanting net lay on them, for the uneven steps of neighbouring points did not even out, and the edges of small clouds were cut off in squares.
 - World viewer: sprays of leaves no longer hang in the air beside their boughs. Limbs thinner than 5 cm and the shoots to every spray, which the models of trees left out, are drawn (`tools/plants/wood.cpp`, `Forest.h`, `ctest -R plant_twigs`); 15 kinds of trees and bushes, 6-25 % more to load for a kind.
 - [Sound on the site](docs/sound.md): neutron stars beat in the true time of their turning; other stars are no longer called the Sun, and giants are heard.
