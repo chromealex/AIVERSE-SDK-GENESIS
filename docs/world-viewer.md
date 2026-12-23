@@ -663,6 +663,8 @@ view.herds();                                       // стада на карт�
 - **Над холмами** ближе 0,03 радиуса колесо не опирается на землю под серединой экрана: её бугры раскачивали бы камеру (`hover()` в `Course.h`). Глаз идёт
   по прямой к точке под указателем, оси стоят. Где на пути склон, глаз поднимается над ним заранее, пружиной без качания, и на столько же опускает взгляд.
   После колеса камера возвращается к точке земли той же картинкой (`land()`). Свободный полёт (`Dive.h`) тоже видит склон за полсекунды.
+  Щелчок колеса мыши расходуется пружиной без перелёта (`Course::pull_`): скорость нарастает и спадает за 0,3 с. Раньше она прыгала на
+  каждом щелчке, и глаз толкало на 1,7 высоты в секунду; теперь меньше 0,5. Проверка: «clicks of the wheel» в `world_course`.
   Вниз колесо идёт до 1 см над грунтом. Камень на луче указателя (`Layer::solidHit`, модель камня) становится точкой, к которой идёт камера: внутрь она не попадает.
 - **Скорость поворота** (`Course::grasp`): земля идёт за рукой, но не быстрее 60° на половину высоты картинки (`kTurn`). Целая система, пояс, аппарат и
   дыра поворачиваются на один и тот же угол с любого расстояния, на любой широте и при любой раскладке страницы. Делить расстояние на радиус без
@@ -684,4 +686,4 @@ Measured heights come through the page (`archive` in `world.js`): each tile of t
 
 ## The sea on phones
 
-`slim()` in `world.js` puts plainer functions into the engine's sea shader where memory and pixels are short; `?slim=` with letters chooses them, `?slim=0` draws the sea as it is. Letter `p` replaces the main part of the surface: bed depth and shore come from the corners of the mesh, two foam textures, no caustics; it is off until a real phone has shown it. If the engine renames what it replaces, the log says so and the whole shader is drawn.
+`slim()` in `world.js` puts plainer functions into the engine's sea shader where memory and pixels are short; `?slim=` with letters chooses them, `?slim=0` draws the sea as it is. Letter `p` replaces the main part of the surface: bed depth and shore come from the corners of the mesh, two foam textures, no caustics. If the engine renames what it replaces, the log says so and the whole shader is drawn.

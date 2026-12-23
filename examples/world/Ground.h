@@ -232,14 +232,23 @@ private:
     /// single grains, leaves and shores costs that everywhere, most of all on a phone, and takes the driver many seconds. They are built
     /// one by one behind the picture when a tile first asks; a wider one or the plain ground stands in until then.
     enum Kind { kGrains=1, kFrost=2, kVoid=4, kWet=8, kNear=16, kKinds=32 };
-    struct Kin { gfx::ShaderHandle shader; gfx::PipelineHandle pipe; int state=0; };       // 0 not asked, 1 the driver works on it, 2 ready, 3 failed
+    struct Kin { gfx::ShaderHandle shader; gfx::PipelineHandle pipe; int state=0; double since=0; };       // 0 not asked, 1 the driver works on it, 2 ready, 3 failed; since: when it became so
     bool lean_=false, aged_=false, ages_=false, lit_=false, lamp_=false; std::array<Kin,kKinds> kin;      // aged_: the shaders know the seas of a young Moon, ages_: somebody has asked for one
-    mutable std::uint32_t asks=0; int building=-1; bool broken=false;
+    mutable std::uint32_t asks=0, tried=0; int building=-1; bool broken=false, calm=true, rehearsal=false;      // tried: has drawn before; calm: the eye rests
     static std::string words(int kind) {
         std::string s=kind&kVoid ? "#define VOID 1\n" : "#define AIRY 1\n"; if (kind&kFrost) s+="#define FROST 1\n"; if (kind&kWet) s+="#define WET 1\n"; if (kind&kNear) s+="#define NEAR 1\n"; return s; }
     /// The ready one that knows all this tile needs, else one that draws no single grains, else the plain ground.
+    static int few(int kind) { return kind&kVoid ? kind : kind|kWet|(kind&kNear ? kFrost : 0); }
     gfx::PipelineHandle fit(int kind) const {
+        if (blunt) kind=few(kind);
         if (kin[std::size_t(kind)].state==0) asks|=1u<<kind;
+        // The first drawing with a shader holds the picture for a second and more on a Mac that has never seen it, though the driver has called it ready.
+        // So while the eye moves one that has drawn before and knows as much stands in, and the new one is taken when the eye rests.
+        const auto held=[&](int k) { return !blunt && !calm && !(tried>>k&1) && now-kin[std::size_t(k)].since<20; };
+        for (const bool known:{true,false}) for (int want=kind;want&kNear;) {
+            for (int k=want;k<kKinds;++k) if ((k&want)==want && ((k^want)&(kVoid|kNear))==0 && kin[std::size_t(k)].state==2 && !(known && held(k))) { tried|=1u<<k; return kin[std::size_t(k)].pipe; }
+            if (want&kGrains) want&=~kGrains; else break;
+        }
         for (int want=kind;;) {
             for (int k=want;k<kKinds;++k) if ((k&want)==want && ((k^want)&(kVoid|kNear))==0 && kin[std::size_t(k)].state==2) return kin[std::size_t(k)].pipe;
             if (want&kGrains) want&=~kGrains; else return landPipe;
@@ -249,7 +258,7 @@ private:
     gfx::PipelineDesc landDesc;
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe, plainPipe, darkPipe;
     gfx::BufferHandle ib, rough; gfx::TextureHandle blank, mud; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
-    double now=0;
+    double now=0, pixel_=2*.3203/1440;      // the angle of a pixel choose() heard last
     double swept=0; std::vector<std::pair<double,Key>> idle_;      // trim(): when it last went through the tiles; those out of the picture
     /// How near a tile of a level gives way to the next. Low over the ground a texel far off is seen edge on and may be larger: its
     /// height in the picture shrinks with eye / distance, and with it by the root of that both its sides may grow; mountains stand
@@ -427,7 +436,7 @@ void main() {
         if (building>=0) {
             auto& n=kin[std::size_t(building)]; using S=gfx::Device::PipelineColorWarmStatus;
             if (n.state==1) if (const auto s=dev.warmPipelineColorStatus(n.pipe,gfx::PixelFormat::RGBA16F); s!=S::Pending) n.state=s==S::Ready ? 2 : 3;
-            if (n.state!=1) { done=true; broken|=n.state==3; building=-1; }
+            if (n.state!=1) { done=true; broken|=n.state==3; n.since=now; tried&=~(1u<<building); building=-1; }
         }
         dev.setDeferredShaderBuild(false);
         return done;
@@ -435,6 +444,9 @@ void main() {
     std::uint32_t version() const { return epoch; }       // another one whenever a tile has come or gone
     void lamp(bool on) { lamp_|=on; }                 // the searchlight is on
     bool failed() const { return broken; }
+    bool blunt=false;       // the driver holds the page for every shader: fewer of them, each for more tiles (a landing on the Earth took nine)
+    /// The shader of a ground seen from near will be needed here soon: true while it is still to be built.
+    bool close(bool airy) const { if (!airy) return false; const int k=few(kNear); if (kin[std::size_t(k)].state==0) asks|=1u<<k; return kin[std::size_t(k)].state<2; }
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
     std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
@@ -537,7 +549,7 @@ void main() {
     /// `within`: nothing is seen farther than this, as under water.
     void choose(const Frame& f, double pixel, const float3 (&planes)[4], bool sea, View& out, double within=1e30) {
         pixel=std::max(pixel,2*std::tan(.31)/1440);          // finer screens get the same ground
-        over=std::max(std::fabs(f.altitude),stand);
+        over=std::max(std::fabs(f.altitude),stand); pixel_=pixel;
         out.tiles.clear();
         const double R=f.radius, eye=planet::length(f.eye);
         const auto side=[&](Vec c, double reach) {
@@ -727,6 +739,19 @@ void main() {
         return out;
     }
     void asked(const Key& k) { nodes[k].asked=now; }
+    /// The eye is on its way to a place and will see it from `distance`: the ground there is asked for already, level by level, behind all that is in the
+    /// picture now. Only the tiles the place lies in and their sisters; what lies around is chosen once it is seen.
+    void foresee(int body, Vec dir, double R, double distance) {
+        double u, v; const int face=planet::faceOf(dir,u,v); u=(u+1)/2; v=(v+1)/2; const double was=std::exchange(over,std::max(distance*.5,1.5));
+        for (int level=1;level<=kFinest && planet::Tile{0,level-1,0,0}.side(R)/kGrid>.002 && distance<split(level-1,R,pixel_);++level) {
+            const double q=std::ldexp(1.0,level-1); const int x=int(std::clamp(std::floor(u*q),0.0,q-1)), y=int(std::clamp(std::floor(v*q),0.0,q-1));
+            for (int c=0;c<4;++c) {
+                const Key k{body,face,level,2*x+(c&1),2*y+(c>>1)}; auto& n=nodes[k]; n.seen=now;
+                if (!n.ready && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e-3/level,true});
+            }
+        }
+        over=was;
+    }
     enum class Way { Here, Wanted, Gone };
     /// What has become of a tile that was asked for; Gone: nobody has looked for it for `patience` seconds, and it may be asked for again.
     Way still(const Key& k, double patience) {
@@ -748,13 +773,23 @@ void main() {
             // The ball of a wide tile holds the eye that is a hundred metres over it: no nearer than its highest place is below.
             const double away=std::max(planet::length(t.ball.centre-at)-t.ball.reach,planet::length(at)-v.frame.radius-t.node->high); close=away<within;
             // Before they are needed, for the driver takes its time.
-            if (&t==&v.tiles.front()) { const int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
-            const auto pipe=fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|(away<grains ? kGrains : 0) : 0));
+            if (&t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
+            const auto pipe=fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|(away<(blunt ? std::min(grains,4.0) : grains) ? kGrains : 0) : 0));
             if (pipe.id!=now_) { now_=pipe.id; dev.setPipeline(pipe); bound(close); }
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
             mesh(dev,t,t.few);
         }
+        // One corner of one tile, far away, so that the shader of the near ground has drawn once before anybody comes down.
+        if (rehearsal && !blunt) for (const auto& t:v.tiles) {
+            if (t.deep) continue; const int k=few((t.kind&kVoid)|kNear); if (kin[std::size_t(k)].state!=2 || (tried>>k&1)) break;
+            tried|=1u<<k; dev.setPipeline(kin[std::size_t(k)].pipe); bound(true); dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
+            dev.setIndexBuffer(ib); dev.drawIndexed(3); break;
+        }
     }
+    /// The eye rests; rehearse: and nobody is near the ground, so the shader of the near ground may draw for the first time.
+    void rest(bool on, bool rehearse) { calm=on; rehearsal=rehearse; }
+    /// The near ground of such a world has yet to be built or to draw for the first time.
+    bool untried(bool airy) const { const int k=few(kNear|(airy ? 0 : kVoid)), s=kin[std::size_t(k)].state; if (!s) asks|=1u<<k; return s<2 || (s==2 && !(tried>>k&1)); }
     /// Where no light of the day comes: black, and its depth.
     void dark(gfx::Device& dev, const View& v) const {
         dev.setPipeline(darkPipe); dev.setIndexBuffer(ib);
