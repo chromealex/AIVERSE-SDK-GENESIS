@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the bank of a road along the shore no longer lifts the bed of the sea out of the water: near Arica a strip of green "bed" lay dry between the surf and the cliff.
 - World viewer: waves roll out on the beach and back, with foam at the edge and wet sand after them; half as many rows of surf in the shallows. Low coasts of the Earth come down to the water as sand of seven in a hundred instead of a step of metres. Engine pin `d9b1ccf8`, a branch on 5.2.0.
 - Site: invented planets have [moons](docs/invented-moons.md): 34 of them in "Unearthly life", one at each hypothetical planet of the atlas, and random systems and new planets of "Build your own system" get theirs too. How many, how large and how far follows from the planet, its star and its age; each has a ground of its own, made on the page. `genesis_globe` gives small airless bodies craters instead of volcanoes taller than they could carry.
 - Site: one glass for all windows, menus, the search, its filters and the buttons over the scene, with a thin white scroll bar inside the rim; the chance of life is told on the slide itself, without a window; filter «Обитаемые» (the Earth and the invented worlds with life).
