@@ -1756,6 +1756,9 @@ public:
         renderer.drawCustomOpaque([&](gfx::Device& d) {
             const Patient patient(true,frames>20);     // the engine's models come right after this, up to drawCustom: a craft whose program is not built held the picture for seconds
             bindSun(renderer);              // slot 1 as everybody expects it, also when no ball is drawn after the marches
+            // Grass, trees and animals go before the ground they stand on: its shader is the longest of all, and under them the card then leaves it out.
+            const auto stands=[&](const Layer* l) { return l==grass || l==forest || l==herd || l==fauna; }; const bool before=!submerged && !views[std::size_t(near)].tiles.empty() && !(epoch->stands() && near==aged);
+            if (before) { for (const auto& l:layers) if (stands(l.get()) && shows(*l,near)) l->opaque(d,views[std::size_t(near)].frame); bindSun(renderer); }
             for (auto i=items.rbegin();i!=items.rend();++i) {
                 const auto k=std::size_t(i->body); const auto& v=views[k];
                 if (submerged && i->body!=near) continue;                 // no moon and no star shines through the water: what is seen of the sky its surface draws
@@ -1766,7 +1769,7 @@ public:
                 else if (giant && giant->draws(v.frame)) {}      // its layer has a ball of its own
                 else if (!ground.has(i->body) || v.frame.pixels<=30) heaven.ball(d,renderer,v.frame,visible(space.bodies[k],v.frame,pixel),v.air,extra[k].skin);
             }
-            for (const auto& i:items) for (const auto& l:layers) if (shows(*l,i.body)) l->opaque(d,views[std::size_t(i.body)].frame);
+            for (const auto& i:items) for (const auto& l:layers) if (shows(*l,i.body) && !(before && i.body==near && stands(l.get()))) l->opaque(d,views[std::size_t(i.body)].frame);
             if (!parts_.empty()) rehearsal(d,views[std::size_t(near)].frame);
             if (ours>=0) { const double far=std::max(length(to[std::size_t(ours)]),1.); const float3 star=toScene(normalize(to[std::size_t(ours)]*-1)); const float power=float(clampd(reference*reference/(far*far),.02,30))*.85f; belt.stones(d,jittered.camera,w,h,star,{power,power*.985f,power*.96f}); }
             // At the star itself nothing else has an air to look through: its place and size come from here.
