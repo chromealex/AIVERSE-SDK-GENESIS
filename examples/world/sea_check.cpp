@@ -156,14 +156,25 @@ void clouds() {
     const auto swim=[&](double gap, double pace, SiltBed kind, double wait) {
         Silt s; kind.height=-20; const auto bed=[&](Vec) { return kind; }; Silt::Sea sea; sea.bed=[](Vec) { return -20.; }; End e; double t=0; Vec eye=up*(R-20+gap);
         const auto all=[&] { double m=0; for (const auto& g:s.grains()) m+=g.mass*(1-g.age/g.life); return m; };
-        for (;t<4;t+=1/60.) { eye=genesis::planet::normalize(eye+way*(pace/60))*(R-20+gap); s.swimmer(eye,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); }
+        for (;t<4;t+=1/60.) { eye=genesis::planet::normalize(eye+way*(pace/60))*(R-20+gap); s.swimmer(eye,way,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); }
         e.mass=all(); for (const auto& g:s.grains()) { e.high=std::max(e.high,double(g.at.y-g.floor)); e.sound&=std::isfinite(g.at.x+g.at.y+g.at.z) && g.at.y>=g.floor-.01; }
-        for (;t<4+wait;t+=1/60.) { s.swimmer(eye,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); } e.later=all(); return e; };
+        for (;t<4+wait;t+=1/60.) { s.swimmer(eye,way,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); } e.later=all(); return e; };
     const End sand=swim(.6,1.6,{},15), high=swim(2.5,1.6,{},0), slow=swim(.6,.4,{},0), rock=swim(.6,1.6,{0,1,0},0), mud=swim(.6,1.6,{0,0,1},15), still=swim(.6,0,{},0);
     std::printf("raised over sand %.0f (%.1f m high, %.0f after 15 s), from 2.5 m %.0f, slowly %.0f, over rock %.0f, over mud %.0f (%.0f after 15 s)\n",sand.mass,sand.high,sand.later,high.mass,slow.mass,rock.mass,mud.mass,mud.later);
     check(sand.mass>50 && sand.sound && mud.sound,"sand rises after a swimmer and never lies under the bed"); check(sand.high>.3 && sand.high<4,"to about the height of a man");
     check(high.mass<sand.mass*.15 && slow.mass<sand.mass*.5 && still.mass==0,"the nearer and the faster, the more"); check(rock.mass<sand.mass*.15,"next to nothing over rock");
     check(sand.later<sand.mass*.25 && mud.later>mud.mass*.4,"sand lies down in seconds, mud hangs");
+    // Whichever way one swims, nothing is born before the eyes: ahead, back, to a side, up from the bed, down onto it, a stop and a turn, the jerks of the wheel.
+    { const Vec side=genesis::planet::cross(up,way); struct Way { const char* name; double ahead, aside, rise; bool jerk, turn; };
+      for (const Way w:{Way{"ahead",1.6,0,0,false,false},{"fast",8,0,0,false,false},{"back",-1.6,0,0,false,false},{"aside",0,1.6,0,false,false},{"up",.3,0,.8,false,false},{"down",.2,0,-.6,false,false},{"stop and turn",1.6,0,0,false,true},{"by the wheel",2,0,0,true,false}}) {
+        Silt a; const auto bed=[&](Vec) { SiltBed b; b.height=-20; b.mud=1; return b; }; Silt::Sea sea; sea.bed=[](Vec) { return -20.; }; Vec eye=up*(R-19.4+(w.rise<0 ? 1.6 : 0)), look=way; double high=0, most=-1e9, front=-1e9; std::size_t born=0;
+        for (int i=0;i<240;++i) { const double t=i/60., go=w.turn && t>2 ? 0 : w.jerk ? (i%30<6 ? 4 : 0) : 1; if (w.turn && t>2) { const double b=std::min((t-2)*1.5,3.1); look=way*std::cos(b)+side*std::sin(b); }
+            const double h=genesis::planet::length(eye); eye=genesis::planet::normalize(eye+(way*w.ahead+side*w.aside)*(go/60))*std::max(h+w.rise/60,R-19.6);
+            a.swimmer(eye,look,R,1/60.,bed); const Vec f=look-genesis::planet::normalize(eye)*genesis::planet::dot(look,genesis::planet::normalize(eye)); const auto e=a.in(eye); const auto x=a.axes();
+            for (const auto& g:a.grains()) { const Vec d=x[0]*double(g.at.x-e.x)+x[2]*double(g.at.z-e.z); const double before=genesis::planet::dot(d,f); if (g.age==0) { ++born; most=std::max(most,before); } if (!w.turn) front=std::max(front,before); high=std::max(high,double(g.at.y-g.floor)); }
+            sea.seconds=t; a.step(1/60.,sea,R); }
+        std::printf("swims %s: %zu grains born, the foremost %.2f m; any of them ever %.2f m before the eyes, %.1f m high\n",w.name,born,most,front,high);
+        check(born>20 && most<0,"born behind the eyes"); check(high<2.2,"and no pillar"); if (w.ahead>1 && !w.turn) check(front<0,"nor does it overtake"); } }
     Silt s; Silt::Stir q; q.at=from*R; q.amount=60; for (int i=0;i<200;++i) s.stir(q); Silt::Sea sea; sea.bed=[](Vec) { return 0.; }; s.step(1/60.,sea,R);
     Silt::Box b; b.corner={-6,-1,-6}; std::vector<std::uint16_t> cells; const auto t0=std::chrono::steady_clock::now(); for (int i=0;i<20;++i) s.pack(b,cells); const auto t1=std::chrono::steady_clock::now(); for (int i=0;i<20;++i) s.step(1/60.,sea,R); const auto t2=std::chrono::steady_clock::now();
     const auto ms=[](auto d) { return std::chrono::duration<double,std::milli>(d).count()/20; }; std::printf("%zu grains: lattice %.2f ms, step %.2f ms\n",s.grains().size(),ms(t1-t0),ms(t2-t1));

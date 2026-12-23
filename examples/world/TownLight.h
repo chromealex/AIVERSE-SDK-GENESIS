@@ -19,7 +19,7 @@ public:
     bool init(gfx::Device& dev) {
         map(dev,4);
         gfx::TextureDesc p; p.width=2*kWide; p.height=kGrids*kTall*kWide; p.format=gfx::PixelFormat::RGBA32F; p.filter=gfx::Filter::Nearest; p.label="town bounce"; probes_=dev.createTexture(p);
-        sheet_.assign(std::size_t(kGrids*kCount)*2,{});
+        sheet_.assign(std::size_t(kGrids*kCount)*2,{}); sent_.clear();
         return heights_.valid() && probes_.valid();
     }
     /// The map of heights, 16 MB: there while one is among the houses.
@@ -83,7 +83,7 @@ public:
                 u_.grid[l]={float(g.at[0]*g.cell),float(g.at[1]*g.cell),float(g.at[2]*g.cell),float(1/g.cell)};
             }
             if (grids_[1].cpu.scheduler().pending()<std::size_t(kCount/2)) meter(f,e,sky_.sunDirection,day,instant ? 256 : 10);
-            gfx::TextureUploadDesc t; t.width=2*kWide; t.height=kGrids*kTall*kWide; t.rowPitchBytes=t.width*16; t.slicePitchBytes=t.rowPitchBytes*t.height; t.data=sheet_.data(); dev.updateTextureRegion(probes_,t); u_.size={float(kWide),float(kTall),float(kWide),1};
+            gfx::TextureUploadDesc t; t.width=2*kWide; t.height=kGrids*kTall*kWide; t.rowPitchBytes=t.width*16; t.slicePitchBytes=t.rowPitchBytes*t.height; t.data=sheet_.data(); if (moved() && dev.updateTextureRegion(probes_,t)) sent_=sheet_; u_.size={float(kWide),float(kTall),float(kWide),1};
         }
         spent_=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-began).count();
     }
@@ -161,7 +161,14 @@ private:
         }
     };
     std::array<Grid,kGrids> grids_{Grid{3.5},Grid{8}};
-    aiverse::render::GiChunkedGeometryBuilder all_; std::shared_ptr<const Snapshot> scene_; aiverse::render::GiEnvironmentLight sky_{}; std::vector<float4> sheet_;
+    /// Whether the light differs from what the card has by a five hundredth anywhere.
+    bool moved() const {
+        if (sent_.size()!=sheet_.size()) return true;
+        const float *a=&sheet_[0].x, *b=&sent_[0].x; for (std::size_t i=0;i<sheet_.size()*4;++i) if (std::fabs(a[i]-b[i])>.002f*std::fabs(b[i])+1e-6f) return true;
+        return false;
+    }
+
+    aiverse::render::GiChunkedGeometryBuilder all_; std::shared_ptr<const Snapshot> scene_; aiverse::render::GiEnvironmentLight sky_{}; std::vector<float4> sheet_, sent_;       // what the card has
     void map(gfx::Device& dev, int side) {
         drop(dev,heights_); gfx::TextureDesc d; d.width=d.height=side_=side; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="town heights"; heights_=dev.createTexture(d);
     }
