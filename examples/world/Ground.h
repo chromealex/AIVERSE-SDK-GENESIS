@@ -165,7 +165,11 @@ void main() {
         white*=smoothstep(0.504,0.499,form.w)*smoothstep(0.1,-0.4,v_sea);      // nor on the wet sand
 #endif
         crownsFar*=max(max(smoothstep(g_far.x,g_far.y,length(v_pos)*g_offset.w),1.0-g_far.w)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,px));      // from orbit no wood is drawn, the map alone knows of it
-        raw=yearOn(raw,v_season,0.0,kind.a);
+#ifdef NEAR
+        raw=yearOn(raw,v_season,clamp(form.z*1.3,0.0,1.0),kind.a);
+#else
+        raw=yearOn(raw,v_season,0.0,kind.a);      // its woods below, over the photograph
+#endif
     }
     woodGround(v_pos*turn*(g_offset.w*g_offset.w),normalize(up*turn),normalize(v*turn),form.z,raw,crowns);
     n=normalize(turn*crowns);

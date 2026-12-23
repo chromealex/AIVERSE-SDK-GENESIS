@@ -972,7 +972,7 @@ public:
     void seasons(int near) {
         if (near<0 || near==aged || (era.on && !era.today)) return;
         Years::Orbit o; const auto y=yearOf(near,o); if (y.kind==planet::YearOf::None) return;
-        if (years.lacks(y)) { if (share>=1 || seconds-near_.since>8) need(near,512); return; }      // after the first picture
+        if (years.lacks(y)) { if (share>=1 || seconds-near_.since>1.5) need(near,512); return; }      // after the first picture, yet before the eye has got used to a summer
         if (years.follow(*dev,near,y,seasonOf(near,o),seconds)) dirty=true;
         if (const auto* ice=years.ice(seconds)) { pageFrozen(near,ice->data(),planet::Season::W,planet::Season::H); iceDue=seconds+.3; }
         if (iceDue>=0 && seconds>=iceDue) { iceDue=-1; if (floes) floes->thaw(*dev); if (pack) pack->thaw(*dev); dirty=true; }      // what was on its way has come: all of it anew
