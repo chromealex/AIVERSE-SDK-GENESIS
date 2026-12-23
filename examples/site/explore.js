@@ -39,7 +39,7 @@ let worlds=S.planets.map(ofAtlas),raw=[];const words=()=>{for(const p of S.plane
   for(const w of worlds)if(w.set==='holes')pits.words(w);};
 const pulsars=window.GenesisNeutrons?window.GenesisNeutrons({T,fmt,near2}):{stars:()=>[],dress:w=>w,words(){}};     // neutron stars: neutrons.js, world/neutrons.json; they stand among the stars of stars.js
 const crowds=window.GenesisClusters?window.GenesisClusters({T,fmt,near2}):null;           // clusters of stars: clusters.js, world/clusters.json
-const isles=window.GenesisGalaxies?window.GenesisGalaxies({T,fmt,near2}):null;           // other galaxies: galaxies.js, world/galaxies/galaxies.json
+const isles=window.GenesisGalaxies?window.GenesisGalaxies({T,fmt,near2}):null;           // other galaxies: galaxies.js, world/galaxies/book.js
 const pits=window.GenesisHoles?window.GenesisHoles({T,fmt,near2}):{worlds:()=>[],words(){},large:x=>fmt(x)};           // black holes: holes.js, world/holes.json
 if(S.solar)try{
   // moons.json: the small moons of the giants, bodies like the others, worked out from what is measured of them (docs/solar.md)
@@ -55,7 +55,7 @@ for(const w of worlds)if(w.id==='sun'||w.kind==='companion')Object.assign(w,{cls
 const ORDER={sun:-1,mercury:0,venus:1,earth:2,mars:3};
 // Every known planet of other stars, with the search and the filters (stars.js): 1.5 MB, so only when somebody goes there.
 let stars=null,far=null;const quest=$('#seek');
-const heavens=()=>far=far||Promise.all([need('catalog/view.js'),T.code==='ru'?0:need(`catalog/lang/${T.code}.js`),need('stars.js'),read('world/neutrons.json',{neutrons:[]}),read('world/clusters.json',{clusters:[]}),read('world/galaxies/galaxies.json',{names:{}})]).then(all=>window.GenesisStars({nested:true,deep:[[crowds,all.at(-2)],[isles,all.at(-1)]].filter(q=>q[0]).map(([d,s])=>Object.assign(d,{stars:d.stars(s)})),dead:{stars:pulsars.stars(all.at(-3)),dress:pulsars.dress,words:pulsars.words},sky,anchor:()=>anchor(),onFrame:hear,open:id=>go(id),atlas:worlds.filter(w=>w.set==='far'&&!w.like)})).then(s=>{
+const heavens=()=>far=far||Promise.all([need('catalog/view.js'),T.code==='ru'?0:need(`catalog/lang/${T.code}.js`),need('stars.js'),read('world/neutrons.json',{neutrons:[]}),read('world/clusters.json',{clusters:[]}),isles?need('world/galaxies/book.js').then(()=>isles.load()).catch(e=>{console.warn(e);return [];}):[]]).then(all=>window.GenesisStars({nested:true,deep:[[crowds,all.at(-2)],[isles,all.at(-1)]].filter(q=>q[0]).map(([d,s])=>Object.assign(d,{stars:d.stars(s)})),dead:{stars:pulsars.stars(all.at(-3)),dress:pulsars.dress,words:pulsars.words},sky,anchor:()=>anchor(),onFrame:hear,open:id=>go(id),atlas:worlds.filter(w=>w.set==='far'&&!w.like)})).then(s=>{
   stars=s;twins();s.seek(quest,(list,typing)=>{if(set!=='far')return;const here=list.includes(host);if(here)wheel.swap(list,host.id);else wheel.fill(list,list[0]&&list[0].id);clearTimeout(late);if(!here&&list[0])late=setTimeout(()=>{if(set==='far'&&stars.list===list)choose(list[0]);},typing?700:0);});
   if(set==='far'&&host&&s.has(host))wheel.swap(s.list,host.id);return s;}).catch(e=>{far=null;console.warn(e);quest.textContent=T('Каталог не загрузился. Обновите страницу.');return null;});
 const twins=()=>{for(const w of worlds)if(w.like&&w.set==='far'){const m=worlds.find(x=>x.id===w.like);if(m)w.title=m.title;}};      // two answers for one planet carry one name
@@ -217,9 +217,9 @@ let heard=0,later=0;const PACE=matchMedia('(pointer:coarse)').matches?250:110,hi
 // The ground of another age may be out of reach: then the page says why.
 const BARRED={soon:'до поверхности, она ещё готовится',melt:'до поверхности. Она расплавлена, ниже не спуститься',steam:'до поверхности. Её закрывает горячий пар, ниже не спуститься',cloud:'до поверхности. Её закрывают сплошные облака, ниже не спуститься',grow:'до поверхности. Планета в это время не целая, ниже не спуститься'};
 function height(v){
-  const s=v.state(),h=s.altitude;if(!isFinite(h)||v.flying)return;const R=body(),far=Math.max(R*2.2,v.far||0);
-  const deep=h<0&&v.view&&v.view.within,say_=window.GenesisInside&&window.GenesisInside.metres,t=deep&&!deep.coming&&say_?say_(deep.depthM):away(Math.abs(h));if(t!==shown)$('#high b').textContent=shown=t;
-  const on=ground(now),giant=on.kind==='planet'&&(on.gassy||on.radiusKm>20000&&!on.atlas&&!on.cat),craft=now.kind==='craft'&&!now.swarm&&!now.tiny,q=s.rings?'до колец':craft&&h>=0?'до аппарата':giant?(h<0?'глубина под облаками':'до облаков'):h<0?(v.view&&v.view.within?'глубина':'глубина под водой'):craft?'до аппарата':now.kind==='belt'?'до середины пояса':now.kind==='hole'?'до горизонта':BARRED[h<R*.6&&v.view&&v.view.barred]||'до поверхности';   // what the number measures
+  const s=v.state(),h=s.altitude;if(v.flying)sign(s,false);if(!isFinite(h)||v.flying)return;const R=body(),far=Math.max(R*2.2,v.far||0);
+  const deep=h<0&&v.view&&v.view.within,say_=window.GenesisInside&&window.GenesisInside.metres,t=deep&&!deep.coming&&say_?say_(deep.depthM):away(Math.abs(h)+(now.galaxy?now.radiusKm*250:0));if(t!==shown)$('#high b').textContent=shown=t;
+  const on=ground(now),giant=on.kind==='planet'&&(on.gassy||on.radiusKm>20000&&!on.atlas&&!on.cat),craft=now.kind==='craft'&&!now.swarm&&!now.tiny,q=s.rings?'до колец':craft&&h>=0?'до аппарата':giant?(h<0?'глубина под облаками':'до облаков'):h<0?(v.view&&v.view.within?'глубина':'глубина под водой'):craft?'до аппарата':now.kind==='belt'?'до середины пояса':now.kind==='hole'?'до горизонта':now.deep?'до середины':BARRED[h<R*.6&&v.view&&v.view.barred]||'до поверхности';   // what the number measures
   if(q!==what){what=q;$('#high small').textContent=T(q);$('#high small').classList.toggle('why',q.length>20);}
   const n=s.cloudPace>=10?+s.cloudPace.toPrecision(2):0;if(n!==pace){pace=n;$('#high .pace').textContent=n?T('облака ускорены в {n} раз',{n:fmt(n)}):'';}      // seen from orbit the wind of the clouds is hurried: say how much
   level=clamp((Math.log(far)-Math.log(Math.max(h,1.5)))/(Math.log(far)-Math.log(1.5)),0,1);if(s.level!=null)level=s.level;drop($('#rod i'),100-100*level);
@@ -232,6 +232,8 @@ function height(v){
 // goes by its own name, with the world under it.
 const plaque=$('#where');let calling='';
 function sign(s,near){
+  // Inside another galaxy the picture does not tell whose stars these are, near a body or between them.
+  const isle=isles&&scene&&active()===scene&&scene.view.island;if(!near&&isle&&now.id!==isle.id){hide(plaque,false);const a=isles.title(isle),key='isle|'+a;if(key!==calling){calling=key;plaque.querySelector('b').textContent=a;plaque.querySelector('small').textContent=T('Вы в этой галактике');plaque.querySelector('img').hidden=true;}return;}
   hide(plaque,!near);if(!near)return;
   const w=ground(now),p=w.id==='earth'&&window.GenesisPlaces&&GenesisPlaces.atlas&&GenesisPlaces.atlas.shown,by=p&&p.at&&isFinite(s.lat)&&Math.hypot(p.at.lat-s.lat,(((p.at.lon-s.lon+540)%360)-180)*Math.cos(s.lat*Math.PI/180))<3?p:null,home=now.kind==='craft'?ground(up(now)||host):w;
   const a=by?T(by.name):now.title,b=by||now!==home?home.title:w.sub||'',key=a+'|'+b+'|'+home.id;
@@ -323,7 +325,7 @@ async function bring(w){
     // flies there, and the picture drawn from the numbers (stars.js) comes up over the ball. Opened by its address, with nothing to fly from, it is drawn at once.
     if(flat(w)&&!landed)paint();
     if(raising)await raising;if(!scene){raising=(async()=>{const open=window.GENESIS_OPENING&&GENESIS_OPENING.id===w.id?GENESIS_OPENING:null;pictured=place?null:open;if(!open){delete still.dataset.square;still.hidden=!w.still||flat(w);if(w.still)still.src=w.still;}lay();await Promise.all([need('world/world.js'),need('scene.js'),need('depths.js'),need('galaxy.js')]);
-      const made=await window.GenesisScene(live,{called:n=>crowds?crowds.star(n):n,herds:S.herds,facts:()=>raw,anchor2:anchor,star:w=>w.set==='mine'?forge:w.set==='life'?alien.find(w.parent):stars.find(w.parent),worlds:()=>worlds,start:w.kind==='craft'?w.parent||'earth':w.kind==='belt'?'sun':w.kids||w.cat||w.set==='mine'||w.set==='life'?'sun':w.id,anchor:anchor(),onFrame:v=>{if(active()===v)hear(v);},onHover:tell,onPlace:n=>{const b=spots.querySelector(`[data-i="${n.at}"]`);if(b)b.click();},title:id=>(inSight(id)||worlds.find(x=>x.id===id)||stars&&stars.find(id)||{}).title,
+      const made=await window.GenesisScene(live,{called:n=>crowds?crowds.star(n):n,herds:S.herds,facts:()=>raw,anchor2:anchor,star:w=>w.set==='mine'?forge:w.set==='life'?alien.find(w.parent):stars.find(w.parent),worlds:()=>worlds,start:w.kind==='craft'?w.parent||'earth':w.kind==='belt'?'sun':w.kids||w.cat||w.set==='mine'||w.set==='life'?'sun':w.id,anchor:anchor(),onFrame:v=>{if(active()===v)hear(v);},onHover:tell,onGalaxy:async q=>{if(!isles||!await heavens())return;const w=stars.take(isles.world(q));go(w.id);},onPlace:n=>{const b=spots.querySelector(`[data-i="${n.at}"]`);if(b)b.click();},title:id=>(inSight(id)||worlds.find(x=>x.id===id)||stars&&stars.find(id)||{}).title,
         onPick:async n=>{const x=n.craft||n.place?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(n.place)window.GenesisPlaces&&window.GenesisPlaces.open(n.id,true);else if(x)choose(x);else go(n.id);}});
       scene=made;need('world/helm.js').then(()=>{helm=helm||window.GenesisHelm.mount(box,{view:()=>scene&&scene.view,orbit:false});}).catch(e=>console.warn(e));lay();})();try{await raising;}finally{raising=null;}first=!still.hidden&&!place;}if(me!==mine)return;if(place&&!landed);else if(first&&(pictured||w.still)&&!flat(w)){first=false;clear(w).then(()=>{sky.classList.add('on');if(!still.dataset.square)still.hidden=true;else setTimeout(()=>{if(still.dataset.square)still.hidden=true;},900);});}else if(!waiting||me!==waiting){waiting=0;sky.classList.add('on');still.hidden=true;}
     if(w.sown)$('#cap').textContent=T('Рисую поверхность…');
@@ -579,7 +581,7 @@ async function go(id){
   standing=arrive=null;if(id.includes('@')&&!/^mine=/.test(id)){const q=Address.read(id),hash='#'+id;id=q.id;arrive=q.place;if(arrive){const trip=standing={id,hash};setTimeout(()=>arrived(trip),9e4);}}
   if(/^life-/.test(id)&&S.alien&&!await strange())return false;
   let w=inSight(id)||worlds.find(x=>x.id===id);if(w&&w.set==='far'&&!stars)await heavens();      // a planet of another star stands on the wheel inside its star
-  w=w||S.solar&&await seek(id)||(await heavens()||{find(){}}).find(id);if(!w){standing=arrive=null;return false;}
+  w=w||S.solar&&await seek(id)||(await heavens()||{find(){}}).find(id);if(!w&&isles&&stars&&/^galaxy-/.test(id)){w=await isles.open(id).catch(e=>{console.warn(e);return null;});if(w)w=stars.take(w);}if(!w){standing=arrive=null;return false;}
   const q=arrive,trip=standing;if(w.kind==='craft'&&!w.tiny)arrive=null;open(w);      // a new world takes the place itself, on its way to the screen
   if(!q)return true;if(w.kind==='craft'&&!w.tiny)Address.round(()=>scene,q,()=>standing===trip).catch(e=>console.warn(e)).finally(()=>arrived(trip));
   else if(arrive){arrive=null;if(landed===ground(w)&&active()===scene)settle(w,q,trip).then(()=>dress(q,trip));else arrived(trip);}

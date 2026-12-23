@@ -57,10 +57,13 @@ window.GenesisScene = async (canvas, o) => {
 
   // A satellite, a piece of debris or a small moon under the pointer says what it is; a finger asks by a tap.
   let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), f = planes_ && e.pointerType !== 'touch' ? planes_.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height) : null; if (planes_) planes_.hover(f); if (f) { round = null; canvas.style.cursor = 'pointer'; return; } const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
+    if (!q && view.galaxyAt && view.galaxyAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, 9) >= 0) { round = 'galaxy'; canvas.style.cursor = 'pointer'; return; }
     if (name !== round || canvas.style.cursor === 'pointer') { round = name; canvas.style.cursor = q ? 'help' : ''; o.onHover(q); } };
   canvas.addEventListener('pointermove', about); canvas.addEventListener('pointerleave', () => { if (planes_) planes_.hover(null); if (round) { round = null; o.onHover(null); } });
   // Between the words: a click on a planet or on a point whose name gave way. A drag is not a click.
   // A finger is heard as it goes up: where the pictures are slow the browser takes a short tap for a long press and sends no click.
+  // Any galaxy of the picture can be flown to, not only those with a name on it.
+  const isle = async e => { const r = canvas.getBoundingClientRect(), i = view.galaxyAt ? view.galaxyAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, e.pointerType === 'touch' ? 18 : 9) : -1; return i < 0 || !o.onGalaxy ? null : view.galaxy(i).catch(() => null); };
   let down = null, fingers = 0; canvas.addEventListener('pointerdown', e => { fingers = e.isPrimary ? 1 : fingers + 1; if (e.isPrimary) down = [e.clientX, e.clientY, e.pointerType, e.timeStamp]; });
   canvas.addEventListener('pointerup', e => { if (e.pointerType === 'touch' && e.isPrimary && fingers === 1 && down && e.timeStamp - down[3] < 700) press(e); });
   canvas.addEventListener('click', e => { if (!down || down[2] !== 'touch') press(e); });
@@ -68,7 +71,7 @@ window.GenesisScene = async (canvas, o) => {
     // An airliner or a train gives way to a mark that is nearer to the finger.
     const f = planes_ && planes_.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, down[2] === 'touch'), off = q => Math.hypot((q.x - (e.clientX - r.left) / r.width) * r.width, (q.y - (e.clientY - r.top) / r.height) * r.height), mark = n && (n.spot || n.craft || n.place || n.id !== s.body);
     if (f && (!mark || Math.max(0, off(f) - (f.size || 0) * r.height / 2) <= off(n))) { planes_.open(f); return; }
-    if (n && n.spot) o.onPlace(n); else if (n && n.id && (n.craft || n.place || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); else if (!(n && n.id)) { const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (q && q.id && q.id !== s.body) o.onPick(q); } };      // a point of the swarm that is a moon
+    if (n && n.spot) o.onPlace(n); else if (n && n.id && (n.craft || n.place || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); else if (!(n && n.id)) { const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (q && q.id && q.id !== s.body) o.onPick(q); else if (!q) isle(e).then(q => { if (q) o.onGalaxy(q); }); } else if (/^galaxy-/.test(s.body)) isle(e).then(q => { if (q) o.onGalaxy(q); }); };      // a point of the swarm that is a moon
 
   // Whose data the Earth is drawn from: the licences ask for it on the screen itself, not behind a link.
   const credit = document.createElement('small'); credit.className = 'scene-credit'; credit.hidden = true; credit.lang = 'en'; credit.textContent = '© OpenStreetMap contributors, Overture Maps (ODbL) · ESA WorldCover (CC BY 4.0) · adsb.lol (ODbL)'; canvas.after(credit);

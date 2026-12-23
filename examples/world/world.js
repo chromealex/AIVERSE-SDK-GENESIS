@@ -751,8 +751,10 @@ async function mount(canvas, o) {
   let pits = null; const holes = () => pits = pits || json(o.holes).then(s => { for (const q of s.holes) { view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, hole: q }; if (q.star) view.others[q.star.id] = { name: q.star.name, star: q.star.id, drawn: q.drawn, hole: q }; } return s.holes; }, e => { pits = null; throw e; });
   let dead = null; const neutrons = () => dead = dead || json(o.neutrons).then(s => { for (const q of s.neutrons) for (const b of [q, q.mate, ...q.planets || []]) if (b) view.others[b.id] = { name: b.name, star: b === q ? null : q.id, drawn: q.drawn, neutron: q }; return s.neutrons; }, e => { dead = null; throw e; });
   let crowds = null; const clusters = () => crowds = crowds || json(o.clusters).then(s => { for (const q of s.clusters) view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, cluster: q }; return s.clusters; }, e => { crowds = null; throw e; });
-  // Other galaxies by their names: 'galaxy-m33'. In the order of galaxies.bin; ours and those without a name are no places to fly to.
-  let islands = null; const galaxies = () => islands = islands || json(o.galaxies + 'galaxies.json').then(s => { const list = Object.entries(s.names).map(([id, q]) => ({ ...q, key: id, id: 'galaxy-' + id, name: q })); for (const q of list) if (q.kind !== 'home') view.others[q.id] = { name: q.name, star: null, drawn: [], galaxy: q }; return list; }, e => { islands = null; throw e; });
+  // Any galaxy of galaxies.bin by its address: 'galaxy-m33', 'galaxy-ngc-4565'. What is known of them: galaxies/book.js.
+  const book = () => once('galaxies/book.js', () => (window.GenesisGalaxyBook ? Promise.resolve() : script(HERE + 'galaxies/book.js' + PAIR)).then(() => window.GenesisGalaxyBook(o.galaxies)));
+  const galaxy = q => { if (q) view.others[q.id] = { name: { ...q, ru: q.ru || q.en, en: q.en || q.ru }, star: null, drawn: [], galaxy: q }; return q; };
+  let isle = { row: -1, q: null };
   const starJs = async () => { if (!window.GenesisStar) await once('star.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'star.js' + PAIR; s.onload = ok; s.onerror = () => no(new Error('star.js')); document.head.append(s); })); };
   // Four hundred small moons and the far dwarf planets (solar/moons.json, tools/solar/moons.py) are points until somebody goes to one: then it is a body, and stays.
   let small = null; const smalls = () => small = small || json(o.solar + 'moons.json').then(s => new Map(s.bodies.map(b => [b.id, b])), e => { small = null; throw e; });
@@ -844,7 +846,7 @@ async function mount(canvas, o) {
     if (names.includes(id) ? !bare(id) : await moon(id)) return; const h = (await holes()).find(q => q.id === id || q.star && q.star.id === id);
     if (h) return coming[h.id] = coming[h.id] || (async () => { await starJs(); const list = pit(h, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[h.id]; throw e; });
     const c = (await clusters()).find(q => q.id === id); if (c) { if (!names.includes(id)) { const b = crowd(c); names.push(id); scenery([b]); scene.bodies.push(b); } return; }
-    if (id.startsWith('galaxy-')) { const g = (await galaxies()).find(q => q.id === id && q.kind !== 'home'); if (g) { if (!names.includes(id)) { const b = island(g); names.push(id); scenery([b]); scene.bodies.push(b); } return; } }
+    if (id.startsWith('galaxy-')) { const g = galaxy(await (await book()).id(id)); if (g && g.kind !== 'home') { if (!names.includes(id)) { const b = island(g); names.push(id); scenery([b]); scene.bodies.push(b); } return; } }
     const n = (await neutrons()).find(q => [q, q.mate, ...q.planets || []].some(b => b && b.id === id));
     if (n) return coming[n.id] = coming[n.id] || (async () => {
       const infos = {}, urls = {}; await Promise.all([starJs(), (n.planets || []).some(p => p.gas) && !window.GenesisGas && once('gas.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'gas.js' + PAIR; s.onload = ok; s.onerror = () => no(new Error('gas.js')); document.head.append(s); })).catch(e => console.warn('world: ' + e.message)), ...(n.planets || []).filter(p => !p.gas).map(async p => { const u = urls[p.id] = HERE + 'neutrons/' + p.id + '/'; infos[p.id] = await json(u + 'globe.json').catch(() => null); })]);
@@ -1154,6 +1156,10 @@ async function mount(canvas, o) {
       for (const n of this.names()) { const d = Math.hypot((n.x - x) * w, (n.y - y) * h), r = n.radius * w / canvas.width; if (n.strength <= .05 || d > Math.max(px, r)) continue; const q = d <= px ? d : px + r; if (q < least) { least = q; best = n; } }
       return best;
     },
+    /// Other galaxies: the one drawn at a place of the page, a row of galaxies.bin (-1: none); what is known of a row; the one the camera is in now, null in ours and between them.
+    galaxyAt(x, y, px = 10) { return others_ ? M._world_galaxy_at(x, y, px * canvas.width / Math.max(canvas.clientWidth, 1)) : -1; },
+    async galaxy(row) { return galaxy(await (await book()).row(row)); },
+    get island() { return isle.q; },
     /// Satellites, debris and nameless moons, a point each: which kinds of SWARM are drawn (numbers; null: all) ...
     kinds(list) { M._world_swarm_kinds(list ? list.reduce((a, k) => a | 1 << k, 0) : -1); return this; },
     /// ... and the one within `px` pixels of a place: {id (of a moon: show(id) goes there), name, kind, altitudeKm, periodMin, inclinationDeg, x, y, old}; null: none. old: the elements are of a snapshot.
@@ -1238,12 +1244,13 @@ async function mount(canvas, o) {
     }, 250);
     // The other galaxies: brought when a flight leaves ours, given back a minute after nobody is out there.
     let left = 0, asked = false; abroad = setInterval(async () => {
+      const at = others_ ? M._world_galaxy_in() : -1; if (at !== isle.row) { const now = isle = { row: at, q: null }; if (at >= 0) book().then(b => b.row(at)).then(q => { now.q = galaxy(q); }).catch(e => console.warn('world: ' + e.message)); }
       if (asked || document.hidden) return; const want = M._world_abroad(); if (want) left = 0;
       if (!want) { if (others_ && ++left > 240) { others_ = null; left = 0; M._world_galaxies(0, 0, 0, 0, 0); } return; }
       if (others_) return; asked = true;
       try {
-        const [bin, disc, list] = await Promise.all([fetched(o.galaxies + 'galaxies.bin'), pixels(o.galaxies + 'galaxies.webp', TOUCH ? 1024 : 2048), galaxies()]), b = new Uint8Array(bin);
-        others_ = list; heap(b, p => heap(disc.data, a => M._world_galaxies(p, b.length, disc.width, disc.height, a)));
+        const [bin, disc, list] = await Promise.all([fetched(o.galaxies + 'galaxies.bin'), pixels(o.galaxies + 'galaxies.webp', TOUCH ? 1024 : 2048), book().then(async b => { const all = await b.named(); return (await b.keys()).map(k => all.find(q => q.key === k) || null); })]), b = new Uint8Array(bin);
+        others_ = list.map(q => q && { id: q.id, name: q }); heap(b, p => heap(disc.data, a => M._world_galaxies(p, b.length, disc.width, disc.height, a)));
       } catch (e) { others_ = null; clearInterval(abroad); console.warn('world: galaxies ' + e.message); }
       asked = false;
     }, 250);

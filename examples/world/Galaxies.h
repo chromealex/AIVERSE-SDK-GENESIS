@@ -3,14 +3,14 @@
 // beyond the reach of the catalogue a drawn web of them. One for the whole frame, like the sky it stands in:
 //
 //   galaxies.init(dev, quality);  galaxies.data(dev, bytes, size);  galaxies.picture(dev, w, h, rgba);
-//   galaxies.hosts(space);                                        // after a body has come: the hole in the middle of a galaxy or a place "galaxy-<name>" shows which one it is
-//   each frame:  galaxies.look(space, worlds, view, scene, h);    // scene: rows, its axes in space
+//   each frame:  galaxies.look(space, worlds, view, goal, till, scene, h);    // scene: rows, its axes in space; goal: the body the flight goes to
 //   inside the main pass, right after Sky::draw() or Holes::draw():  galaxies.draw(dev, camera, w, h, night);
-//   galaxies.names(view, names, w, h)                             // for the page
+//   galaxies.names(space, view, names, w, h);  galaxies.pick(x, y, w, h, slack);  galaxies.inside()   // for the page
 //
 // Nothing is drawn from inside the disc of our Galaxy: there the picture of the sky has them. What is measured and what is drawn: docs/galaxies.md.
 // Data: tools/world/galaxies.py.
 #include "Sky.h"
+#include <algorithm>
 #include <array>
 #include <string>
 
@@ -90,21 +90,36 @@ public:
 
     /// The whole galaxy as a place one flies to; its black hole, where it has one, keeps the plain name.
     static bool own(const Body& b) { return b.look==Body::Place && b.id.compare(0,7,"galaxy-")==0; }
-    /// Which bodies stand in the middle of a galaxy, one for each: a hole before the place. till(body): m, from there on something else draws what is around.
-    template<class Till> void hosts(const Space& space, const Till& till) {
-        hosts_.clear(); for(std::size_t i=0;i<ids_.size();++i) {
-            int hole=-1, whole=-1; for(std::size_t b=0;b<space.bodies.size();++b) { const auto& x=space.bodies[b]; if(x.id==ids_[i]) hole=int(b); else if(own(x) && x.id.compare(7,std::string::npos,ids_[i])==0) whole=int(b); }
-            if(hole>=0) hosts_.push_back({hole,int(i),till(hole)}); else if(whole>=0) hosts_.push_back({whole,int(i),0});
-        }
+    /// The galaxy a body is in: the one named like it, else the one whose stars are around its place; -1: ours, or none that is known.
+    /// middle: the body stands in the middle of it, whatever the last digit of the catalogue says.
+    int home(const Space& space, const Worlds& worlds, int body, bool* middle=nullptr) const {
+        if(middle) *middle=false; if(!ready() || body<0) return -1; const int root=space.root(body); const auto& b=space.bodies[std::size_t(root)]; const std::string id=own(b) ? b.id.substr(7) : b.id;
+        for(std::size_t i=0;i<ids_.size();++i) if(ids_[i]==id) { if(middle) *middle=true; return int(i); }
+        const Vec at=worlds.place(root)*(1/kKpc); if(abroad(at*kKpc)<=0) return -1; if(middle) *middle=own(b); return nearest(at,1.3);
+    }
+    /// The galaxy around a place, kpc from the Sun, or -1; within: its radii.
+    int nearest(Vec at, double within) const {
+        double best=within*within; int out=-1; for(std::size_t i=0;i<all_.size();++i) { const auto& g=all_[i]; const double x=at.x-g.at.x, y=at.y-g.at.y, z=at.z-g.at.z, d=(x*x+y*y+z*z)/(g.radius*g.radius); if(d<best && g.kind!=Home) { best=d; out=int(i); } }
+        return out;
     }
 
-    void look(const Space&, const Worlds& worlds, const View& view, const Vec scene[3], int height) {
+    /// till(body): m from it, from there on something else draws what is around.
+    template<class Till> void look(const Space& space, const Worlds& worlds, const View& view, int goal, const Till& till, const Vec scene[3], int height) {
         using namespace course;
         for(int i=0;i<3;++i) scene_[i]=scene[i];
-        eye_=(worlds.place(view.body)+view.eye)*(1/kKpc); strength_=ready() ? abroad(eye_*kKpc) : 0; host_=-1; if(strength_<=0) return;
-        double best=1e30, left=1; for(const auto& h:hosts_) {      // counted from the body itself: near it the way from the Sun has no metres left
-            const Vec e=view.from(worlds,h.body)*(1/kKpc); const double d=length(e)/all_[std::size_t(h.galaxy)].radius; if(d<best) { best=d; host_=h.galaxy; from_=e; left=h.till>0 ? smooth(std::log(1.),std::log(12.),std::log(std::max(length(e)*kKpc/h.till,1.))) : 1; }
-        }
+        seen_=view; eye_=(worlds.place(view.body)+view.eye)*(1/kKpc); strength_=ready() ? abroad(eye_*kKpc) : 0; host_=-1; if(strength_<=0) return;
+        // One is drawn as a body: the galaxy the flight goes to, the one it comes from, or any that the eye has got into by itself.
+        double best=1e30, left=1; const auto offer=[&](const Host& h) {
+            if(h.galaxy<0) return; const auto& g=all_[std::size_t(h.galaxy)]; Vec e=eye_-g.at; double keep=1;
+            if(h.body>=0 && std::size_t(h.body)<space.bodies.size()) {      // counted from the body itself: near it the way from the Sun has no metres left
+                e=view.from(worlds,h.body)*(1/kKpc); const double m=length(e)*kKpc, t=till(h.body); if(t>0) keep=smooth(std::log(1.),std::log(12.),std::log(std::max(m/t,1.))); if(!h.middle) e=e+worlds.place(h.body)*(1/kKpc)-g.at;
+            }
+            const double d=length(e)/g.radius; if(d<best) { best=d; host_=h.galaxy; from_=e; left=keep; }
+        };
+        const auto of=[&](int body) { Host h; if(body>=0) { h.body=space.root(body); h.galaxy=home(space,worlds,body,&h.middle); } return h; };
+        if(goal!=goal_) { goal_=goal; to_=of(goal); } if(view.body!=here_) { here_=view.body; at_=of(here_); }
+        offer(to_); offer(at_); if(best>2.5) { const int i=nearest(eye_,2.5); if(i>=0 && i!=to_.galaxy && i!=at_.galaxy) { Host h; h.galaxy=i; offer(h); } }
+        inside_=best<1.05 ? host_ : -1;
         if(host_>=0 && height/(best*2*Course::kLens)<14) host_=-1;       // so small: one of the field
         else strength_*=left;
     }
@@ -112,6 +127,19 @@ public:
     double strength() const { return strength_; }
     /// The galaxy the camera is at, index in the file; -1: none.
     int host() const { return host_; }
+    /// The galaxy the camera is in; -1: none.
+    int inside() const { return strength_>0 ? inside_ : -1; }
+    /// The galaxy drawn at a point of the picture, x and y in shares of the page from its corner; -1: none. slack: pixels around a small one.
+    int pick(double x, double y, int width, int height, double slack) const {
+        using namespace course; const View& view=seen_; if(!ready() || strength_<=.05) return -1; const double th=Course::kLens, asp=double(width)/std::max(height,1), scale=height/(2*th), large=std::max(1.,height/1080.); int out=-1; double best=slack*large;
+        for(std::uint32_t i=0;i<shown_;++i) {
+            const auto& g=all_[i]; const Vec v=g.at-eye_; const double z=-dot(v,view.axes.z); if(z<=0 || int(i)==inside_ || g.kind==Home) continue;
+            const double X=(dot(v,view.axes.x)/(z*th*asp)+view.lens[0])*.5+.5, Y=.5-(dot(v,view.axes.y)/(z*th)+view.lens[1])*.5; if(X<0 || Y<0 || X>1 || Y>1) continue;
+            // As large as the picture draws it (kFieldV). One that is hardly to be seen gives way to a brighter one.
+            const double one=g.radius/length(v)*scale/large, r=std::max(one,std::min(6*one,9+.4*one))*large, off=std::hypot((X-x)*width,(Y-y)*height)-r*.8, faint=one<.12 ? 1e9 : 0; if(off+faint<best) { best=off; out=int(i); }
+        }
+        return out;
+    }
 
     void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, double night=1) {
         using namespace course; const double k=strength_*night; if(k<=.003 || !ready()) return;
@@ -148,7 +176,7 @@ public:
         using namespace course; const bool here=own(space.bodies[std::size_t(view.body)]); const double part=strength_*std::max(view.between*smooth(.3,.8,view.galaxy),here ? 1-view.between : 0.); if(part<=.02) return;
         const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=std::max(view.focus/kKpc,here ? 1500. : 0.);
         for(std::size_t i=0;i<ids_.size();++i) {
-            const auto& g=all_[i]; if(g.kind==Home) continue; bool taken=false; for(const auto& h:hosts_) taken=taken || h.galaxy==int(i); if(taken) continue;        // the body there has a name of its own
+            const auto& g=all_[i]; if(g.kind==Home) continue; const auto named=[&](const Body& b) { return b.id==ids_[i] || own(b) && b.id.compare(7,std::string::npos,ids_[i])==0; }; if(std::any_of(space.bodies.begin(),space.bodies.end(),named)) continue;        // the body there has a name of its own
             const Vec v=g.at-eye_; const double z=-dot(v,view.axes.z), d=length(v); if(z<=0) continue;
             const double x=dot(v,view.axes.x)/(z*th*asp)+view.lens[0], y=dot(v,view.axes.y)/(z*th)+view.lens[1]; if(std::fabs(x)>1 || std::fabs(y)>1) continue;
             const double px=g.radius/d*height/(2*th), seen=smooth(1.2,2.6,px)*(1-smooth(height*.3,height*.6,px))*smooth(2.5,1.6,d/wide); if(seen<=.02) continue;
@@ -169,10 +197,10 @@ public:
 private:
     static constexpr int kWide=1024;
     static constexpr double kPi=planet::kPi, kJet=1.5;          // kpc: the jet of M87 as it is seen in visible light
-    struct Host { int body, galaxy; double till; };
+    struct Host { int body=-1, galaxy=-1; bool middle=false; };
     struct Uniforms { float turn[3][4], eye[4], more[4], box[4], first[4], right[4], up[4], back[4], home[4]; };
-    GalaxyQuality quality_; std::vector<Galaxy> all_; std::vector<std::string> ids_; std::vector<Host> hosts_; std::string none_;
-    std::uint32_t shown_=0, far_=0; int host_=-1; double strength_=0; float tile_=512;
+    GalaxyQuality quality_; std::vector<Galaxy> all_; std::vector<std::string> ids_; Host to_, at_; View seen_; std::string none_;
+    std::uint32_t shown_=0, far_=0; int host_=-1, inside_=-1, goal_=-9, here_=-9; double strength_=0; float tile_=512;
     Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, eye_, from_;
     gfx::ShaderHandle shaders_[3]; gfx::PipelineHandle pipes_[3]; gfx::BufferHandle quad_; gfx::TextureHandle places_, discs_; std::string error_;
 

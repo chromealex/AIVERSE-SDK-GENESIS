@@ -1,6 +1,7 @@
 // «Другие звёзды»: every known planet of the archive (catalog/planets.json) on the wheel of the main screen, with a search and a few filters.
 //   dead: {stars: [...], dress, words} of neutrons.js: neutron stars, those without planets too
-//   deep: [{key, chip, stars, words, cells}, ...] of clusters.js and others: things that are neither stars nor planets, each with a chip of its own
+//   deep: [{key, chip, stars, words, cells, more}, ...] of clusters.js and others: things that are neither stars nor planets, each with a chip of its own;
+//     more(text, only) => a promise of worlds that are not in `stars`: what the search finds in a catalogue too long to be read whole, '' and only: its best known
 //   const stars=await GenesisStars({sky,anchor,onFrame,atlas,open});   atlas: worlds of the atlas at other stars, they stand first
 //   stars.list                 worlds that pass the filters now;  stars.find(id) one by its address, whatever the filters
 //   stars.seek(form,changed)   draws the search and the filters, calls changed(list,typing)
@@ -130,15 +131,18 @@ function chosen(){
   return list=[...rank.keys()].sort((a,b)=>rank.get(a)-rank.get(b)||(free()?at(a)-at(b):0)||near(a,b));
 }
 if(nested)choose=chosen;
+// A catalogue that is asked by name: its answers join the list when they come, if the question is still the same.
+const take=w=>{if(!hosts.has(w.id)){suns.push(w);hosts.set(w.id,w);}return hosts.get(w.id);};
+function dig(typing){for(const d of deep)if(d.more&&!classes.size&&(want.on.size?want.on.size===1&&want.on.has(d.key):want.q.length>2)){const q=want.q;d.more(q,want.on.has(d.key)).then(all=>{const fresh=all.filter(w=>!hosts.has(w.id));fresh.forEach(take);if(fresh.length&&want.q===q&&tell){choose();count();tell(list,typing);}}).catch(e=>console.warn(e));}}
 choose();
 let form=null,tell=null,typing=0;
 function draw(){
   if(!form)return;const at=document.activeElement===form.q;
   if(!form.q){form.innerHTML='<input type="search" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="chips"></div><p><output></output><button type="button" data-reset></button></p>';
-    form.addEventListener('submit',e=>{e.preventDefault();clearTimeout(typing);want.q=form.q.value.trim().toLowerCase();choose();count();tell(list,false);form.q.blur();});
-    form.q.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(()=>{want.q=form.q.value.trim().toLowerCase();choose();count();tell(list,true);},160);});
-    form.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if('reset' in b.dataset){reset();draw();}else if(b.dataset.k){const k=b.dataset.k;classes.has(k)?classes.delete(k):classes.add(k);b.setAttribute('aria-pressed',classes.has(k));choose();count();}else{const k=b.dataset.f;want.on.has(k)?want.on.delete(k):want.on.add(k);b.setAttribute('aria-pressed',want.on.has(k));choose();count();}tell(list,false);});}
-  form.q.placeholder=T('Имя планеты или звезды');form.q.setAttribute('aria-label',form.q.placeholder);if(!at)form.q.value=want.q;
+    form.addEventListener('submit',e=>{e.preventDefault();clearTimeout(typing);want.q=form.q.value.trim().toLowerCase();choose();count();tell(list,false);dig(false);form.q.blur();});
+    form.q.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(()=>{want.q=form.q.value.trim().toLowerCase();choose();count();tell(list,true);dig(true);},160);});
+    form.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if('reset' in b.dataset){reset();draw();}else if(b.dataset.k){const k=b.dataset.k;classes.has(k)?classes.delete(k):classes.add(k);b.setAttribute('aria-pressed',classes.has(k));choose();count();}else{const k=b.dataset.f;want.on.has(k)?want.on.delete(k):want.on.add(k);b.setAttribute('aria-pressed',want.on.has(k));choose();count();}tell(list,false);dig(false);});}
+  form.q.placeholder=T('Имя планеты, звезды или галактики');form.q.setAttribute('aria-label',form.q.placeholder);if(!at)form.q.value=want.q;
   form.querySelector('.chips').innerHTML=CHIPS.map(([k,t])=>`<button type="button" data-f="${k}" aria-pressed="${want.on.has(k)}">${esc(T(t,{n:NEAR}))}</button>`).join('')+(nested?`<span class="classes" role="group" aria-label="${esc(T('Класс звезды'))}">${GenesisStar.LETTERS.filter(k=>suns.some(w=>w.badge===k)).map(k=>`<button type="button" data-k="${k}" title="${esc(T('Класс звезды'))} ${k}" style="--k:${GenesisStar.tint(k)}" aria-pressed="${classes.has(k)}">${k}</button>`).join('')}</span>`:'');
   form.querySelector('[data-reset]').textContent=T('Сбросить отбор');count();
 }
@@ -214,5 +218,5 @@ function paper(el,w){
 <p class="fine" lang="en">This research has made use of the NASA Exoplanet Archive, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.</p></section>`;
   dress(el);
 }
-return {view,paper,reset,get list(){return list;},get lead(){return suns.length?FIRST[0]:null;},has:w=>list.includes(w),find:id=>hosts.get(id)||byId.get(id)||null,seek(e,f){form=e;tell=f;draw();},speak(){for(const w of worlds)words(w);for(const w of suns)told(w);if(w)view.caption=w.caption;draw();}};
+return {view,paper,reset,get list(){return list;},get lead(){return suns.length?FIRST[0]:null;},has:w=>list.includes(w),find:id=>hosts.get(id)||byId.get(id)||null,take,seek(e,f){form=e;tell=f;draw();},speak(){for(const w of worlds)words(w);for(const w of suns)told(w);if(w)view.caption=w.caption;draw();}};
 };

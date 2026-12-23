@@ -1,8 +1,39 @@
 {
  "source": "tools/world/galaxies.py",
  "retrieved": "2026-12-23",
- "galaxies": 44220,
- "measured": 44208,
+ "galaxies": 46167,
+ "measured": 46154,
+ "rows": [
+  "milky-way",
+  "m31",
+  "m87",
+  "cen-a",
+  "ngc-4258",
+  "perseus-a",
+  "ton-618",
+  "3c-273",
+  "lmc",
+  "smc",
+  "m33",
+  "m81",
+  "m82",
+  "m83",
+  "ngc-253",
+  "m51",
+  "m101",
+  "m104",
+  "ngc-6946",
+  "ic-342",
+  "m49",
+  "m100",
+  "ngc-1399",
+  "ngc-4696",
+  "ngc-3311",
+  "eso-137-6",
+  "ngc-4889",
+  "ngc-6166",
+  "ngc-383"
+ ],
  "names": {
   "milky-way": {
    "ru": "Млечный Путь",
@@ -290,7 +321,7 @@
    "kind": "ball",
    "flat": 0.83,
    "turn": 155,
-   "round": 251
+   "round": 281
   },
   "m100": {
    "ru": "M100",
@@ -320,7 +351,7 @@
    "kind": "ball",
    "flat": 0.93,
    "turn": 0,
-   "round": 40
+   "round": 41
   },
   "ngc-4696": {
    "ru": "Скопление Центавра",
@@ -392,7 +423,7 @@
    "kind": "ball",
    "flat": 0.66,
    "turn": 80,
-   "round": 93
+   "round": 97
   },
   "ngc-6166": {
    "ru": "Скопление Abell 2199",
@@ -410,7 +441,7 @@
    "kind": "ball",
    "flat": 0.7,
    "turn": 35,
-   "round": 2
+   "round": 3
   },
   "ngc-383": {
    "ru": "Скопление Рыб",
@@ -428,7 +459,7 @@
    "kind": "ball",
    "flat": 0.9,
    "turn": 30,
-   "round": 12
+   "round": 16
   }
  }
 }
