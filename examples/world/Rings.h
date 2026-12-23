@@ -134,8 +134,10 @@ public:
         look(*r,f); dev.setPipeline(body_); dev.setVertexBuffer(dirs_); dev.setIndexBuffer(index_); dev.setTexture(0,bodies_.now()); dev.setTexture(1,r->map); dev.setTexture(2,map_[0]); dev.setTexture(3,map_[1]);
         draw(dev,r->block,drawn_,0,kLods);
     }
+    /// Deep in the air of the planet nothing of the sky is left to see.
+    static bool sunk(const RingSet& r, const Frame& f) { const double y=f.eye.y/(1-r.flattening); return std::sqrt(f.eye.x*f.eye.x+f.eye.z*f.eye.z+y*y)<r.radius-5e4; }
     void blend(gfx::Device& dev, const Frame& f) override {
-        Ring* r=find(f); if (!r) return;
+        Ring* r=find(f); if (!r || sunk(r->set,f)) return;
         look(*r,f); far_.use(dev); dev.setTexture(1,r->map); dev.setUniforms(0,&r->block,sizeof(Block)); dev.draw(3);
     }
 

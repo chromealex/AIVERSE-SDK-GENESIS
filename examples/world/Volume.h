@@ -211,15 +211,23 @@ public:
         int steps=64;
         float soft=1;                   // how much the neighbours of a pixel smooth it
         bool reset=false;               // forget what was gathered
+        int strips=1;                   // the march is spread over so many frames, so that no command holds a weak card for long
     };
+    /// False: a march is half way, the caller keeps its shot and its block as they are until it is whole.
+    bool begins() const { return row_==0; }
+    /// The view the picture of color() was marched in: behind the present one when the march takes several frames.
+    struct View { float lens[4]; float4 x, y, z; float clip[4]; float4 more; };        // more: uFoot, uJit, steps, soft
+    const View& shown() const { return past_; }
     /// bind() sets the caller's textures from slot 1 and the block U1.
     template<class Bind> bool draw(gfx::Device& dev, const Noise& noise, const Shot& s, Bind&& bind) {
         if (!noise.ready() || !room(dev,s.width,s.height)) return false;
-        if (s.reset) calm_=0;
+        const bool parts=s.strips>1; if (s.reset && row_==0) { calm_=0; if (parts) whole_=false; }
         View v; fill(v,s);
         const int old=1+int(frame_&1), out=2-int(frame_&1);
-        if (!openTargets(dev,{color_[0],far_},true,false)) return false;
-        march_.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); dev.endPass();
+        if (!openTargets(dev,{color_[0],far_},!parts,parts)) return false;
+        const int rows=parts ? (s.height+s.strips-1)/s.strips : 0; if (parts) dev.setScissor({0,row_,s.width,std::min(rows,s.height-row_)});
+        march_.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); if (parts) dev.setScissor({}); dev.endPass();
+        if (parts) { row_+=rows; if (row_<s.height) return whole_; row_=0; whole_=true; }
         if (!openTargets(dev,{color_[std::size_t(out)]},false,false)) return false;
         gather_.use(dev); dev.setTexture(0,color_[0]); dev.setTexture(1,far_); dev.setTexture(2,color_[std::size_t(old)]);
         Past p{past_,{float(s.move.x),float(s.move.y),float(s.move.z),calm_ ? std::min(1-1/float(calm_+1),.92f) : 0}};
@@ -244,7 +252,6 @@ vec4 volumeAt(sampler2D color,sampler2D far,vec2 uv,float end,out float t){ vec2
   return s/w; }
 )";
 private:
-    struct View { float lens[4]; float4 x, y, z; float clip[4]; float4 more; };        // more: uFoot, uJit, steps, soft
     struct Past { View view; float4 move; };                                           // move.w: share of the past that is kept
     void fill(View& v, const Shot& s) const {
         std::copy(s.lens.wide,s.lens.wide+4,v.lens); std::copy(s.lens.clip,s.lens.clip+4,v.clip);
@@ -260,8 +267,9 @@ private:
         far_=dev.createTexture(d);
         return color_[0].valid() && color_[1].valid() && color_[2].valid() && far_.valid();
     }
-    void free(gfx::Device& dev) { for (auto& t:color_) drop(dev,t); drop(dev,far_); w_=h_=0; calm_=0; }
+    void free(gfx::Device& dev) { for (auto& t:color_) drop(dev,t); drop(dev,far_); w_=h_=0; calm_=row_=0; whole_=false; }
 
+    int row_=0; bool whole_=false;                 // of a march in parts
     int textures_=0, w_=0, h_=0, now_=1, calm_=0;
     std::uint64_t frame_=0;
     std::array<gfx::TextureHandle,3> color_;       // this frame's march; two that take turns to gather
