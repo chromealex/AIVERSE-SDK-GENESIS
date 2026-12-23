@@ -127,6 +127,7 @@ public:
         const double z=p->z; if (!p->open) { p->seen=false; return; }
         // The noise and the programs are made behind the picture while the planet is still far.
         if (!p->made && !p->failed) { p->made=make(dev,*p); p->failed=!p->made; }
+        if (p->made && !squares(dev,*p)) { p->failed=true; error_="giant: sheets"; }
         const bool built=p->made && p->pass.ready(dev); if (p->pass.broken()) { p->failed=true; error_=p->pass.error(); }
         if (z>5e7) { if (!p->failed) noise_.step(dev,2); p->seen=false; return; }
         asked_=true; if (p->failed || !noise_.step(dev,instant_ ? 1<<30 : 5) || !built) return;
@@ -160,6 +161,10 @@ public:
         deep_.use(dev); dev.setTexture(0,p->map); dev.setTexture(1,noise_.body()); put(dev,q,f); dev.draw(3);
     }
     double ready() const override { return std::exchange(asked_,false) && !noise_.ready() ? noise_.share() : 1; }
+    /// The squares around the eye, 25 MB: nobody is over this giant any more.
+    void rest(gfx::Device& dev, int body) override {
+        if (auto* p=find(body)) { for (auto& s:p->sheets) drop(dev,s); for (bool& l:p->laid) l=false; p->seen=false; p->fresh=true; }
+    }
     void shutdown(gfx::Device& dev) override {
         for (auto& [i,p]:planets_) { drop(dev,p->table); for (auto& s:p->sheets) drop(dev,s); p->pass.shutdown(dev); }
         planets_.clear(); drop(dev,none_); noise_.shutdown(dev); ball_.shutdown(dev); sheet_.shutdown(dev); place_.shutdown(dev); deep_.shutdown(dev); ok_=false;
@@ -209,8 +214,11 @@ private:
         if (!p.pass.init(dev,hooks,5,!instant_)) { error_=p.pass.error(); return false; }
         std::vector<std::uint16_t> h; h.reserve(p.air.table().size()); for (float v:p.air.table()) h.push_back(half(v));
         gfx::TextureDesc d; d.width=GiantAir::kRows; d.height=3; d.format=gfx::PixelFormat::RGBA16F; d.data=h.data(); d.label="giant light"; p.table=dev.createTexture(d);
-        for (auto& s:p.sheets) { s=target(dev,quality_.sheet,quality_.sheet,gfx::PixelFormat::RGBA16F,false,"giant sheet"); if (!s.valid()) return false; }
-        return p.table.valid();
+        return p.table.valid() && squares(dev,p);
+    }
+    bool squares(gfx::Device& dev, Planet& p) {
+        for (auto& s:p.sheets) if (!s.valid()) { s=target(dev,quality_.sheet,quality_.sheet,gfx::PixelFormat::RGBA16F,false,"giant sheet"); if (!s.valid()) return false; }
+        return true;
     }
     static std::uint16_t half(float v) {
         if (!(v>6e-8f)) return 0; if (v<6.1035e-5f) return std::uint16_t(std::lround(v/5.9605e-8f)); if (v>65504) return 31743;
