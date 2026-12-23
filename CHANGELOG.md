@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: clouds lie over the land, 800 m above its mean height, not over the level of the sea. On highlands such as Amboseli or Tibet the camera stood inside a cloud: grey haze with a straight edge at the horizon and dark ground.
 - World viewer: the sky of Venus from its ground is even again, without a net of points, squares and a black band at the horizon; landers there are lit, and at night ground and sky show in a dull red glow, drawn brighter than the real one.
 - Weather of the scene: a chosen storm has a torn rim from orbit instead of a round disc; far curtains of rain no longer lie over the horizon as a net of dots.
 - World viewer: the weather takes its numbers from PHYSIS of the engine: how fast drops and flakes fall, how far one sees through rain, snow, fog and dust, the wind of a hurricane as one storm of measured shape, and lightning, whose time, kind, ends and channel are those of the engine (`examples/world/Thunder.h`). Engine pin raised to `62fa405f` of branch 5.2.0, which holds them.
