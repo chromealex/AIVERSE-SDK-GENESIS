@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Moros](docs/alien-systems.md), a jungle moon of an invented gas giant, and a people of its woods made by the generator: upright bodies with two pairs of arms and a coat of locks (`Plan::upright`, `bestiary::people`, `"folk"` in a planet's numbers). Hot wet woods of invented worlds have storeys. The card of Yavin 4 calls it a moon of Yavin.
 - World viewer: the sky of Venus from its ground is even again, without a net of points, squares and a black band at the horizon; landers there are lit, and at night ground and sky show in a dull red glow, drawn brighter than the real one.
 - Weather of the scene: a chosen storm has a torn rim from orbit instead of a round disc; far curtains of rain no longer lie over the horizon as a net of dots.
 - World viewer: the weather takes its numbers from PHYSIS of the engine: how fast drops and flakes fall, how far one sees through rain, snow, fog and dust, the wind of a hurricane as one storm of measured shape, and lightning, whose time, kind, ends and channel are those of the engine (`examples/world/Thunder.h`). Engine pin raised to `62fa405f` of branch 5.2.0, which holds them.
