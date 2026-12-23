@@ -415,7 +415,7 @@ public:
         p.out=submerged || way.on() || aged>=0 || (era.on && !era.today) || altitude>6e4; Years::Orbit o; const auto y=yearOf(near,o); if (y.kind!=planet::YearOf::None) p.ls=seasonOf(near,o);
         const double t=years.warmth(near,dir,p.high-altitude); groundC=p.groundC=std::isfinite(t) ? t : std::lerp(x.hotC,x.coldC,std::pow(std::fabs(dir.y),2.6))-6.5e-3*std::max(p.high-altitude,0.); if (c.kind==planet::Clime::Methane) groundC=p.groundC=-179;
         if (c.kind==planet::Clime::Water && altitude<2e4) { const Vec s=space.axes(near,jd).in(starward(near,sunOf(near))); p.fogged=planet::WeatherRules::fog(c,dir,jd,dot(s,dir),std::remainder(planet::longitude(s)-planet::longitude(dir),360.)>0,rain->now.cover,groundC); }
-        for (;skip>0;skip-=.1) rain->step(p,c,.1);
+        for (;skip>0;skip-=.1) { rain->known(); rain->step(p,c,.1); }
         const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); return on;
     }
     /// How many times faster than in truth the clouds of a body move; 0: none.

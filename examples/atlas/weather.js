@@ -28,8 +28,8 @@ const CSS=`.skies{position:absolute;z-index:5;left:var(--edge,20px);bottom:86px;
 .skies.ready{opacity:1;visibility:visible;transition:opacity .35s}
 .skies button{font:inherit;padding:0;border:0;cursor:pointer;display:grid;place-items:center}
 .skies>button{--glass-r:28px;width:56px;height:56px}.skies svg{width:32px;height:32px;display:block}.skies.chosen>button{box-shadow:0 0 0 2px var(--star,#ffe9a3),0 6px 20px #0005}
-.skies .row{--glass-r:24px;position:absolute;right:0;bottom:66px;display:grid;gap:4px;padding:8px;color:#f6f8fc}.skies.east .row{right:auto;left:0}.skies.under .row{bottom:auto;top:66px}.skies .row[hidden]{display:none}
-.skies .row div{display:grid;grid-template-columns:repeat(4,auto);gap:6px}.skies .row button{width:46px;height:46px}.skies .row svg{width:27px;height:27px}
+.skies .row{--glass-r:24px;width:max-content;position:absolute;right:0;bottom:66px;display:grid;gap:4px;padding:8px;color:#f6f8fc}.skies.east .row{right:auto;left:0}.skies.under .row{bottom:auto;top:66px}.skies .row[hidden]{display:none}
+.skies .row div{display:grid;grid-template-columns:repeat(4,auto);gap:6px;justify-content:space-between}.skies .row button{width:46px;height:46px}.skies .row svg{width:27px;height:27px}
 .skies .row button[aria-checked=true]{background:linear-gradient(160deg,#fffdf0f2,#ffe9a3e6);color:#1b1503}
 .skies .row p{margin:2px 6px 0;font-size:13px;line-height:1.3;text-align:center;white-space:nowrap}.skies .row small{display:block;font-size:12px;opacity:.8}
 .skies .auto{font-size:15px;font-weight:600}
@@ -44,7 +44,9 @@ function mount(parent,opt){
   const box=document.createElement('div');box.className='lamp skies';box.innerHTML='<button type="button" class="glass" aria-haspopup="true" aria-expanded="false" tabindex="-1"></button><section class="row glass" hidden><div role="radiogroup"></div><p><span></span><small></small></p></section>';parent.append(box);
   const [b,row]=box.children,list=row.querySelector('div'),told=row.querySelector('span'),how=row.querySelector('small');let shown=false,icon='',made='',ready=false;
   const viewer=()=>{const v=opt.view&&opt.view();return v&&v.sky?v:null;};
-  function open(x){if(x===!row.hidden)return;if(x){const r=b.getBoundingClientRect();box.classList.toggle('east',r.left<innerWidth/2);box.classList.toggle('under',r.top<150);}row.hidden=!x;b.setAttribute('aria-expanded',x);if(x)look();}
+  function open(x){if(x===!row.hidden)return;if(x){const r=b.getBoundingClientRect();box.classList.toggle('east',r.left<innerWidth/2);box.classList.toggle('under',r.top<150);}row.hidden=!x;b.setAttribute('aria-expanded',x);if(x){look();fit();}}
+  // Off the edge of a narrow screen and off the slider of the height there; on a phone on its side, off the left stick too.
+  function fit(){row.style.translate='';const q=row.getBoundingClientRect(),low=innerHeight<501;let d=Math.min(0,innerWidth-64-q.right);if(low)d=Math.max(d,140-q.left);if(d)row.style.translate=d+'px';}
   function look(){
     const v=shown?viewer():null,s=v&&v.state(),w=v&&!s.craft&&!s.flying&&s.altitude<FAR?v.weather:null,on=!!w&&w.choices.length>0&&(!!w.chosen||s.altitude<(ready?NEAR*1.15:NEAR));
     if(on!==ready){ready=on;box.classList.toggle('ready',on);b.tabIndex=on?0:-1;if(!on){open(false);if(document.activeElement===b)b.blur();}}

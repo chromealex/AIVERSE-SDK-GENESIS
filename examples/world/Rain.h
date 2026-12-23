@@ -41,6 +41,8 @@ public:
 
     /// The cloud over the eye as the page read it back: amount and height of the top as in the sheets, and how hard it rains anywhere within sixty kilometres.
     void above(double amount, double top, double about) { amount_=amount; top_=top; about_=about; known_=0; }
+    /// The clouds overhead are still those last seen: for checks that let time pass without pictures.
+    void known() { known_=0; }
 
     /// Once a frame, before the air of the body is made ready. True: the picture must go on.
     bool step(const Place& p, const planet::Clime& c, double dt) {
@@ -68,7 +70,7 @@ public:
     bool still() const { return now.fall<.01 && strike_.age>1 && now.dust<.01 && grown_<=0; }
 
     /// The eye does not make up for all of it: under a storm it is darker than before.
-    double dull() const { return clime.mars ? std::lerp(1.,.45,now.dust) : 1-.22*now.fall-.12*now.dust; }
+    double dull() const { return clime.mars ? std::lerp(1.,.45,now.dust) : 1-.22*std::max(now.fall,now.storm)-.12*now.dust; }
     /// For the block of the air of the body at hand.
     float4 mist() const {
         using R=planet::WeatherRules; const bool dusty=now.dust>0, foggy=now.fog>now.dust;
