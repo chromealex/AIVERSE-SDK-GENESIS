@@ -129,6 +129,7 @@ public:
     /// Everything counts from the eye, so a tile needs nothing of its own. Without materials the shader leaves the ground alone.
     /// 0: everything. 1: two populations of grains instead of three. 2: one, without the shadows of grains and with one material a pixel.
     /// For a moving picture on a card that is behind; a still one gets everything.
+    /// 0: all that there is, 1 and 2: less that nobody misses in motion, 3: no single grains at all, only the pictures of the ground.
     void thrift(int level) { thrift_=level; }
     void bind(gfx::Device& dev, const Frame& f, int texture, int block) {
         static const Uniforms none{};
@@ -141,7 +142,7 @@ public:
             const auto a=f.toSceneAxis(axis[k]); const double at=planet::dot(f.eye,axis[k]), n=std::floor(at/macro::kBlock);
             set(u.axis[k],a.x,a.y,a.z,at-n*macro::kBlock); u.block[k]=std::int32_t(n);
         }
-        u.block[3]=1; u.thrift[0]=thrift_>1 ? 1 : thrift_>0 ? 2 : 3; u.thrift[1]=thrift_>1 ? 0 : 1; u.thrift[2]=thrift_>1 ? 0 : 1;
+        u.block[3]=1; u.thrift[0]=thrift_>2 ? 0 : thrift_>1 ? 1 : thrift_>0 ? 2 : 3; u.thrift[1]=thrift_>1 ? 0 : 1; u.thrift[2]=thrift_>1 ? 0 : 1;
         // Metres of the level ground against metres of the cube's face, as x = u/A, y = (v - x B)/C.
         const Vec t1=planet::normalize(F.across-up*planet::dot(up,F.across)), t2=planet::cross(up,t1);
         const auto s1=f.toSceneAxis(t1), s2=f.toSceneAxis(t2), s3=f.toSceneAxis(up);
@@ -293,7 +294,7 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   if(i>3&&i<8) L.a=mix(.6,1.,L.a);   // blades and leaves lie every way within a pixel
   alb=mix(alb,ci,cover); rough=mix(rough,L.a,cover); sky=mix(1.,F.w,cover); N1-=n*dot(N1,n); n=normalize(n-N1*cover);
   // Single grains, on the plane that faces them most.
-  bool leafy=mcLeafA[i].x>0.; if(px<(MC_LEAN==1?.0015:.005)||leafy&&px<.03){ mat3 U=mat3(mcNear[0].xyz,mcNear[1].xyz,mcNear[2].xyz); at=d*U+vec3(mcNear[0].w,mcNear[1].w,mcNear[2].w); gx=gx3*U; gy=gy3*U; whole=floor(at/8.); at-=whole*8.; b=mcNearBlock.xyz+ivec3(whole); // The plane it lies on is one of 34 round the place, the nearest to the slope: a grain is never drawn out along a hillside. The turns are whole
+  bool leafy=mcLeafA[i].x>0.; if(mcThrift.x>0&&(px<(MC_LEAN==1?.0015:.005)||leafy&&px<.03)){ mat3 U=mat3(mcNear[0].xyz,mcNear[1].xyz,mcNear[2].xyz); at=d*U+vec3(mcNear[0].w,mcNear[1].w,mcNear[2].w); gx=gx3*U; gy=gy3*U; whole=floor(at/8.); at-=whole*8.; b=mcNearBlock.xyz+ivec3(whole); // The plane it lies on is one of 34 round the place, the nearest to the slope: a grain is never drawn out along a hillside. The turns are whole
     // numbers, so the way from the middle of the chart keeps its hundredths of a millimetre.
     vec3 m=normalize((dot(mcSlope,mcSlope)>0.?mcSlope:seen)*U),Z=vec3(0,0,1),X=vec3(1,0,0); int ring=int(acos(clamp(m.z,-1.,1.))/.62831853+.5),side=0; if(ring>0){ side=int(floor(atan(m.y,m.x)/.78539816+.5)); float s=float(side)*.78539816,t=float(ring)*.62831853; X=vec3(-sin(s),cos(s),0.); Z=vec3(cos(s)*sin(t),sin(s)*sin(t),cos(t)); }
     vec3 Y=cross(Z,X); ivec3 xi=ivec3(round(X*8192.)),yi=ivec3(round(Y*8192.)); ivec2 far=ivec2(b.x*xi.x+b.y*xi.y+b.z*xi.z,b.x*yi.x+b.y*yi.y+b.z*yi.z); vec2 g=vec2(far&8191)/1024.+vec2(dot(at,vec3(xi)),dot(at,vec3(yi)))/8192.,over=floor(g/8.),hx=vec2(dot(gx,X),dot(gx,Y)),hy=vec2(dot(gy,X),dot(gy,Y)); g-=over*8.; ivec2 c=(far>>13)+ivec2(over)+ivec2(ring*4099,side*2053);
