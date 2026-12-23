@@ -746,7 +746,10 @@ private:
             const F floor=drawn*smooth(12,90,h)*least(h*F(.45),h-F(8));
             if (any(floor>zero)) {
                 const F q=s.coarse+(level-floor), m=F(6)+F(.10)*planet::size(h-floor);
-                s.coarse=mix(s.coarse,(floor-level)+F(.5)*(q+root(q*q+m*m)),smooth(0,12,floor));
+                // Only what is filled in, as a small number of its own: taken from heights above the sea, floats round it to a millimetre on a mountain of ten
+                // kilometres, and close by every such step ran along the slope as a dark line.
+                const F far=root(q*q+m*m), fill=pick(q>zero,F(.5)*m*m/(far+most(q,zero)),F(.5)*(far-q));
+                s.coarse+=fill*smooth(0,12,floor);
             }
         }
         // Woods: groves and glades of three sizes, more trees in hollows and along rivers, fewer on steep ground.
