@@ -21,7 +21,7 @@
 .explore.slim .spots,.explore.slim.near .spots{position:absolute;left:0;right:0;bottom:var(--panel);padding:0;text-align:center}
 .explore.slim .spots div{flex-wrap:nowrap;justify-content:safe center;gap:6px;padding:0 12px;overflow:auto hidden;scrollbar-width:none;pointer-events:auto}
 .explore.slim .spots div>button{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:99px;background:#0a0f1fb8;font-size:13px;white-space:nowrap}.explore.slim .spots div>button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f;text-shadow:none}
-.explore.slim .spots p{margin:0 12px 6px;padding:8px 12px;font-size:13px;line-height:1.35;max-width:none}.explore.slim .spots .clock{display:none}
+.explore.slim .spots p{margin:0 12px 6px;padding:8px 12px;font-size:13px;line-height:1.35;max-width:none}.explore.slim .spots .clock{display:none}.explore.slim:not(.pilot):has(#home:not([hidden])) .spots p{margin:0 86px 50px 12px}
 /* Plates under the logo and the round buttons at the right */
 .explore.slim .tool{position:absolute;z-index:4;right:var(--r);top:calc(var(--row) + 4px);width:40px;height:40px;--glass-r:50%;display:grid;place-items:center;padding:0;border:0;cursor:pointer}
 .tool svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}

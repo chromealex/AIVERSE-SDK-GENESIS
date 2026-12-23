@@ -60,7 +60,7 @@ window.GenesisScene = async (canvas, o) => {
   const credit = document.createElement('small'); credit.className = 'scene-credit'; credit.hidden = true; credit.lang = 'en'; credit.textContent = '© OpenStreetMap contributors, Overture Maps (ODbL) · ESA WorldCover (CC BY 4.0) · adsb.lol (ODbL)'; canvas.after(credit);
 
   view.wreck ||= async () => false; view.thin ||= () => view;      // a viewer built before the wrecks: their places open, the hulls are not there yet
-  let model = null, pics = null, wants = '';
+  let model = null, pics = null, wants = '', shining = 0, going = null, truly = null, facts = null;
   const scene = {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },
     state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body === 'saturn-rings' || s.body === 'uranus-rings' || !!view.ring, altitude: s.craft ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
@@ -78,13 +78,29 @@ window.GenesisScene = async (canvas, o) => {
     },
     go(q) {
       if (q.ring) { view.show('saturn-rings', !still); return this; } if (q.at) { const c = view.state().craft; if (c) view.craft(c); return this; }      // among the blocks of the rings; to a part of a craft: the craft for now
-      const { hour, sun, ...at } = q; view.go({ fly: !still, ...at }); if (sun) { view.sunOver(...sun); return this; } const s = view.state().sun;      // a place opens by daylight: its own if it has it now
-      if (hour != null && s && s.real !== undefined && at.lat != null) { const c = Math.sin(at.lat * RAD) * Math.sin(s.lat * RAD) + Math.cos(at.lat * RAD) * Math.cos(s.lat * RAD) * Math.cos((at.lon - s.lon) * RAD); if (c < .2) view.sunOver(s.lat, at.lon + (12 - hour) * 15); }
-      return this;
+      const { hour, sun, ...at } = q; this.polar = false; let low = null;
+      if (sun) this.shine(...sun);      // the light of the place itself: a plume is seen against the dark
+      else if (hour != null && at.lat != null) low = this.light(at.lat, at.lon);
+      // At the pole of an upright world the star never climbs: seen from its side over the pole, the far walls are lit. A small body is no ball: from aside the eye would miss its end.
+      view.go({ fly: !still, ...(at.lat == null || hour == null ? {} : low && low.high < 30 ? { tilt: view.state().radius < 3e5 ? 20 : 50, heading: at.lat > 0 ? 0 : 180 } : { tilt: 0, heading: 0 }), ...at }); return this;
     },
+    /// Daylight for a place of this body: the star is moved when it stands low there, or never rises now (`polar`): atlas/daytime.js. The page says so.
+    light(lat, lon) {
+      const s = view.state(), D = window.GenesisDaytime; if (!s.sun || s.sun.real === undefined) return null; const w = o.worlds().find(w => w.id === s.body) || { id: s.body }; if (w.locked) return null;      // its day never moves
+      if (s.sun.real) truly = { body: s.body, ...s.sun };
+      const to = D.daylight(lat, lon, going && going.body === s.body ? going : s.sun, D.lean(w, this.bodies), D.sense(w)); this.polar = !!truly && truly.body === s.body && Math.abs(lat - truly.lat) >= 90; if (to) this.shine(to.lat, to.lon); return to;
+    },
+    /// The star goes to its new place smoothly, by the shorter way round; null: back to where it truly is.
+    shine(lat, lon) {
+      cancelAnimationFrame(shining); going = null; const { body, sun: s } = view.state(); if (!s) return; if (s.real) truly = { body, ...s }; const back = lat == null;
+      if (back) { if (s.real) return; if (!truly || truly.body !== body) { view.sunOver(null); return; } ({ lat, lon } = truly); } if (still) { view.sunOver(back ? null : lat, lon); return; }
+      const t0 = performance.now(), turn = ((lon - s.lon + 540) % 360 + 360) % 360 - 180; going = { body, lat, lon };
+      (function step() { const t = Math.min(1, (performance.now() - t0) / 1400), k = t * t * (3 - 2 * t); if (view.state().body !== body) { going = null; return; } if (t < 1) { view.sunOver(s.lat + (lat - s.lat) * k, s.lon + turn * k); shining = requestAnimationFrame(step); } else { going = null; view.sunOver(back ? null : lat, lon); } })();
+    },
+    polar: false, get bodies() { return facts || (facts = o.facts ? new Map(o.facts().map(b => [b.id, b])) : null); },
     craft(id) { return view.craft(id); }, home() { const s = view.state(); if (s.craft) view.show(s.body, !still); else if (whole && whole.id === s.body) overlook(whole, !still); else view.home(); }, rise() { if (whole && whole.id === view.state().body) overlook(whole, !still); else view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
     drive(x, y, dt) { view.drive(x, y, dt); }, gaze(x, y, dt) { view.gaze(x, y, dt); }, get steers() { return view.steers; },      // the glass sticks (atlas/touch.js)
-    sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(view.state().body === 'jupiter' ? -9e3 : -4e4);      // among the towers of Jupiter's clouds: farther down the haze is all there is
+    sink(level) { view.sink(level); }, dive(q) { const at = view.state(); if (view.airy) this.light(at.lat, at.lon); if (view.airy) view.sink(view.state().body === 'jupiter' ? -9e3 : -4e4);      // among the towers of Jupiter's clouds: farther down the haze is all there is
       else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     places(id, list) { if (view.spots) view.spots(id, list); }, maybe(on) { if (view.plumes) view.plumes(on); },      // the places of the list, as marks in the picture; what is not confirmed is drawn only while it is chosen
     names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; layer.remove(); credit.remove(); view.dispose(); }

@@ -369,6 +369,8 @@ def build(a):
         shutil.copytree(opening.parent, a.out / "open", ignore=shutil.ignore_patterns("*.json"))
     (a.out / "index.html").write_text(home, encoding="utf-8")
     shutil.copytree(HERE / "site" / "stories", a.out / "stories")   # the articles, one file a language
+    if (HERE / "site" / "film").exists():
+        shutil.copytree(HERE / "site" / "film", a.out / "film")     # what is seen from the places of the atlas (tools/site/film.js)
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
