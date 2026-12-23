@@ -246,7 +246,7 @@ private:
         float4 shadeX, shadeY, shadeZ, shadeOff[2], torch[3], matter, takes[2], halo, turn;
     };
     // A shadow map stays as drawn until the eye leaves its middle or the blocks have moved by a point of it.
-    struct Shade { Vec sun; double r=0, y=0, turn=0, clock=0; bool there=false; };
+    struct Shade { double r=0, y=0, turn=0, clock=0; bool there=false; };
     struct Stone { Vec at; double a, full; std::uint32_t id; };       // the middle of its cell from the corner of its chunk; full: as large as its number says, a: as it is now
     struct Drawn { float x, y, z, a; std::uint32_t id; float spin; };              // from the eye: outwards, up, along
     // Blocks of a part of one band: its strip, layer and the eighth of cells along; shares of the larger kinds there, how far around the clumps it was made.
@@ -256,7 +256,7 @@ private:
     struct Here { RingFlow::Spot at; RingFlow::Row row[kCount]; double day=0; };
     struct Box { Vec corner, size; double gap() const { const auto o=[](double a, double l) { return std::max({a,-a-l,0.0}); }; return std::hypot(o(corner.x,size.x),o(corner.y,size.y),o(corner.z,size.z)); } };
     struct Ring {
-        RingSet set; std::vector<std::uint8_t> profile; gfx::TextureHandle map; Block block{}; Shade shade[2]; bool near=false; RingFlow flow; Here here; double arcs=0;
+        RingSet set; std::vector<std::uint8_t> profile; gfx::TextureHandle map; Block block{}; Shade shade[2]; Vec ray{}; bool near=false; RingFlow flow; Here here; double arcs=0;
         std::unordered_map<Name,Chunk,Name::Mix> chunks; std::uint32_t frame=0;
     };
     struct Range { std::uint32_t first=0, count=0; };
@@ -404,13 +404,17 @@ private:
         b.matter={float(s.rocks/s.drawn),float(s.dustHalf),float(s.rocksFrom*s.drawn),s.waves ? 1.f : 0.f}; b.takes[0]={float(s.takes[0]),float(s.takes[1]),float(s.takes[2]),float(s.takes[3])}; b.takes[1]={float(s.takes[4]),float(s.takes[5]),float(s.halo.high),float(s.afar)}; b.halo={float(s.halo.from),float(s.halo.to),float(s.halo.depth),0};
         double w[2][2]; wakeAt(h.at.r-R,h.at.turn*kAround,w);
         for (int i=0;i<2;++i) { const double x=std::floor(w[i][0]), y=std::floor(w[i][1]); b.wakeB[i][0]=std::int32_t(x); b.wakeB[i][1]=std::int32_t(y); b.wakeB[i][2]=0; b.wakeF[i]={float(w[i][0]-x),float(w[i][1]-y),0,0}; }
-        const Vec sx=planet::normalize(planet::cross(std::fabs(sun.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},sun)), sy=planet::cross(sun,sx);
-        b.shadeX=pack(sx); b.shadeY=pack(sy); b.shadeZ=pack(sun);
+        // From high over them a shadow may lag by a pixel or two: a block makes up to two millimetres a second, and the star turns about the flying axes
+        // once an orbit. Both maps are drawn along one ray, kept until the star has left it by a little: maps and look-ups never disagree.
+        const double blur=2*pixel*std::max(std::fabs(h.at.y)-8,0.0), lag=std::min(blur/.002,120.0);
+        const bool turned=planet::length(sun-r.ray)>std::clamp(blur/10,2e-3,1e-2); if (turned) r.ray=sun;
+        const Vec ray=r.ray, sx=planet::normalize(planet::cross(std::fabs(ray.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},ray)), sy=planet::cross(ray,sx);
+        b.shadeX=pack(sx); b.shadeY=pack(sy); b.shadeZ=pack(ray);
         for (int m=0;m<2;++m) {
             Shade& q=r.shade[m]; const auto off=[&] { return Vec{h.at.r-q.r,h.at.y-q.y,std::remainder(h.at.turn-q.turn,2*planet::kPi)*h.at.r}; };
-            fresh_[m]=near && (!q.there || planet::length(off())>kSlack[m] || std::fabs(r.flow.clock()-q.clock)>kStale[m] || planet::length(sun-q.sun)>2e-3);
-            if (!near) q.there=false; else if (fresh_[m]) q={sun,h.at.r,h.at.y,h.at.turn,r.flow.clock(),true};
-            const Vec o=near ? off() : Vec{}; b.shadeOff[m]=pack({planet::dot(o,sx),planet::dot(o,sy),planet::dot(o,sun)});
+            fresh_[m]=near && (!q.there || planet::length(off())>kSlack[m] || std::fabs(r.flow.clock()-q.clock)>std::max(kStale[m],lag) || turned);
+            if (!near) q.there=false; else if (fresh_[m]) q={h.at.r,h.at.y,h.at.turn,r.flow.clock(),true};
+            const Vec o=near ? off() : Vec{}; b.shadeOff[m]=pack({planet::dot(o,sx),planet::dot(o,sy),planet::dot(o,ray)});
         }
     }
 
@@ -459,7 +463,7 @@ private:
             }
         }
     }
-    static constexpr double kStale[2]={2.5,10};         // seconds of the ring until the shadows are drawn anew: the blocks have gone by a point of the map
+    static constexpr double kStale[2]={2.5,10};         // seconds of the ring until the shadows are drawn anew, at least: the blocks have gone by a point of the map
     static constexpr double kShadow[2]={12,84}, kSlack[2]={1,6};        // half widths of the two shadow maps and how far the eye goes before a new one, m
 
     bool gather(Ring& r, const Frame& f) {
@@ -491,7 +495,7 @@ private:
                             if (seen && t<end) { const double n=size/std::max(t-size,.02)/pixel; lists_[n>260 ? 0 : n>70 ? 1 : n>22 ? 2 : n>9 ? 3 : 4].push_back(b); }
                             if (!casts) continue;
                             const double u=std::max(std::fabs(planet::dot(p,sx)),std::fabs(planet::dot(p,sy)))-s.a;
-                            if (fresh_[0] && u<kShadow[0]) casts_[std::size_t(s.a>.6 ? 1 : s.a>.2 ? 2 : s.a>.1 ? 3 : 4)].push_back(b);
+                            if (fresh_[0] && u<kShadow[0]) casts_[std::size_t(s.a>.6 ? 2 : s.a>.2 ? 3 : s.a>.1 ? 4 : 5)].push_back(b);
                             if (fresh_[1] && k<3 && u<kShadow[1]) casts_[std::size_t(kLods+(s.a>1.2 ? 3 : s.a>.5 ? 4 : 5))].push_back(b);
                         }
                     }
@@ -732,15 +736,15 @@ void main(){
 float heldAt(vec3 q){ vec3 p=uEye.xyz+q/uEye.w; float u=(uSlab.y+around(q).x/uEye.w-uBand.x)/(uBand.y-uBand.x); return u<0.||u>1.?1.:1.-(1.-textureLod(tex1,vec2(u,.5+uTurn.z+atan(-p.z,p.x)/6.2831853),0.).a)*uBand.w; }
 vec4 held01;                                               // the same at both ends of the way through the crowd, and where these are
 bool strike(int k,vec3 d,float t0,float t1,out float tHit,out vec3 N,out uint id,out float gone){      // walks the cells of one kind; gone: metres left out
-  const int STEPS=64; vec4 K=KIND[k]; float c=K.x, a=K.y; gone=0.; vec3 F=vec3(uCellF[k].xy,0.), s=sign(d+1e-20), di=c/max(abs(d),1e-6), f=F+d*t0/c; ivec3 i=ivec3(floor(f)); int m=MANY[k], n=bandOf(i.x,m), z=lane(k,n,F.z); f.z+=F.z; i.z=int(floor(f.z)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; float t=0., L=t1-t0, p=share(k,depthOf(min(held01.x,held01.y),uSlab.w*1.1,0.)); int ny=int(2.*K.z/c+.5);
+  const int STEPS=64; vec4 K=KIND[k]; float c=K.x, a=K.y; gone=0.; vec3 F=vec3(uCellF[k].xy,0.), s=sign(d+1e-20), di=c/max(abs(d),1e-6), f=F+d*t0/c; ivec3 i=ivec3(floor(f)); int m=MANY[k], n=bandOf(i.x,m), in_=i.x-n*m, z=lane(k,n,F.z); f.z+=F.z; i.z=int(floor(f.z)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; float t=0., L=t1-t0, p=share(k,depthOf(min(held01.x,held01.y),uSlab.w*1.1,0.)); int ny=int(2.*K.z/c+.5);
   for(int j=0;j<STEPS;j++){ int yy=i.y+uCellB[k].y; if(yy>=0&&yy<ny){ uint h=hash(ivec3(i.x+uCellB[k].x,yy,i.z+z),uint(200+k)); float u=r01(h); if(u<p){ uint q=h*0x9E3779B1u; q^=q>>15; float A; vec3 cell=(vec3(i)+.5-F)*c, to=cell+stoneOf(k,q,A); float D=length(to);
       if(D>=(k<4?uSplit[k]:uLast.x)){ float w=drawn(k,D); vec3 x=to-d*dot(to,d); float R=A*.86, g=R*R-dot(x,x); if(g>0.&&r01(h*7919u)<w){ if(uSlab.w>0.||held01.x!=held01.y){ R*=grown(u,share(k,depthOf(mix(held01.x,held01.y,clamp((D-held01.z)/held01.w,0.,1.)),clump(around(cell),0.),0.))); g=R*R-dot(x,x); } if(g>0.){ tHit=dot(to,d)-sqrt(g); if(tHit>0.){ id=q; float turn=spinOf(q,A); N=turned(hull(turned(normalize(d*tHit-to),q,-turn),q).xyz,q,turn); return true; } } } } } }
-    t=min(tn.x,min(tn.y,tn.z)); if(t>L) return false; if(t==tn.x){ tn.x+=di.x; i.x+=int(s.x); int o=bandOf(i.x,m); if(o!=n){ n=o; z=lane(k,n,F.z); f.z=F.z+d.z*(t0+t)/c; i.z=int(floor(f.z)); f.z-=float(i.z); tn.z=t+(d.z>=0.?1.-f.z:f.z)*di.z; } } else if(t==tn.y){ tn.y+=di.y; i.y+=int(s.y); } else { tn.z+=di.z; i.z+=int(s.z); } }
+    t=min(tn.x,min(tn.y,tn.z)); if(t>L) return false; if(t==tn.x){ tn.x+=di.x; i.x+=int(s.x); in_+=int(s.x); if(in_<0||in_>=m){ n+=int(s.x); in_-=int(s.x)*m; z=lane(k,n,F.z); f.z=F.z+d.z*(t0+t)/c; i.z=int(floor(f.z)); f.z-=float(i.z); tn.z=t+(d.z>=0.?1.-f.z:f.z)*di.z; } } else if(t==tn.y){ tn.y+=di.y; i.y+=int(s.y); } else { tn.z+=di.z; i.z+=int(s.z); } }
   gone=max(L-t,0.); return false; }
 float shaded(int k,vec3 p,float tau){                      // does a block of this kind stand between a place and the star
-  vec4 K=KIND[k]; float c=K.x; vec3 d=uSun.xyz, F=vec3(uCellF[k].xy,0.), s=sign(d+1e-20), di=c/max(abs(d),1e-6), f=F+p/c; ivec3 i=ivec3(floor(f)); int m=MANY[k], n=bandOf(i.x,m), z=lane(k,n,F.z); f.z+=F.z; i.z=int(floor(f.z)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; float q0=share(k,tau), high=(uCellF[k].y+float(uCellB[k].y))*c+p.y; int ny=int(2.*K.z/c+.5); float gone=0.;
+  vec4 K=KIND[k]; float c=K.x; vec3 d=uSun.xyz, F=vec3(uCellF[k].xy,0.), s=sign(d+1e-20), di=c/max(abs(d),1e-6), f=F+p/c; ivec3 i=ivec3(floor(f)); int m=MANY[k], n=bandOf(i.x,m), in_=i.x-n*m, z=lane(k,n,F.z); f.z+=F.z; i.z=int(floor(f.z)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; float q0=share(k,tau), high=(uCellF[k].y+float(uCellB[k].y))*c+p.y; int ny=int(2.*K.z/c+.5); float gone=0.;
   for(int j=0;j<12;j++){ int yy=i.y+uCellB[k].y; if(yy<0||yy>=ny) return 1.; uint h=hash(ivec3(i.x+uCellB[k].x,yy,i.z+z),uint(200+k)); if(r01(h)<q0){ uint q=h*0x9E3779B1u; q^=q>>15; float A; vec3 to=(vec3(i)+.5-F)*c+stoneOf(k,q,A)-p, x=to-d*dot(to,d); if(dot(x,x)<A*A*.55&&dot(to,d)>0.&&dot(to,to)>A*A*1.1) return 0.; }
-    gone=min(tn.x,min(tn.y,tn.z)); if(gone==tn.x){ tn.x+=di.x; i.x+=int(s.x); int o=bandOf(i.x,m); if(o!=n){ n=o; z=lane(k,n,F.z); f.z=F.z+(p.z+d.z*gone)/c; i.z=int(floor(f.z)); f.z-=float(i.z); tn.z=gone+(d.z>=0.?1.-f.z:f.z)*di.z; } } else if(gone==tn.y){ tn.y+=di.y; i.y+=int(s.y); } else { tn.z+=di.z; i.z+=int(s.z); } }
+    gone=min(tn.x,min(tn.y,tn.z)); if(gone==tn.x){ tn.x+=di.x; i.x+=int(s.x); in_+=int(s.x); if(in_<0||in_>=m){ n+=int(s.x); in_-=int(s.x)*m; z=lane(k,n,F.z); f.z=F.z+(p.z+d.z*gone)/c; i.z=int(floor(f.z)); f.z-=float(i.z); tn.z=gone+(d.z>=0.?1.-f.z:f.z)*di.z; } } else if(gone==tn.y){ tn.y+=di.y; i.y+=int(s.y); } else { tn.z+=di.z; i.z+=int(s.z); } }
   float left=(d.y>0.?2.*K.z-high:high)/max(abs(d.y),1e-3)-gone; return exp(-partOf(k,tau)*max(left,0.)/(2.*K.z)); }
 void main(){
   vec3 d=lensRay(vUv); float along=lensAlong(d), R=uEye.w, pix=uGiant.w, y=uSlab.x, tr=abs(d.y)<1e-9?-1.:-y/d.y; bool inside=uSlab.z>0.&&abs(y)<8.; if(tr<=0.&&!inside) discard;
