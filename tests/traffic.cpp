@@ -50,6 +50,12 @@ static void trains() {
         for (int i=0;i<20*1500;++i) { e.step(.05,at(0,-50,205),9000,[](Vec,double) { return false; }); for (const auto& q:e.all) if (q.kind!=2 && q.kind!=5) { ++many; const double x=planet::dot(q.at(q.head-q.length*.5)-at(0,0,200),east); least=std::min(least,x); most=std::max(most,x); } }
         std::printf("to and fro: %d, from %.0f to %.0f m\n",many,least,most); check(most-least>2000,"a train goes back from the end of the line");
     }
+    {   // A tunnel of 1 km in the middle of a line: no car is drawn in it, all are outside. A simplified train is not drawn where the detailed rails are.
+        world::Trains u; auto pipe=line(0,-500,500,200,25); pipe.tunnel=true; u.tile(1,{line(0,-3000,-500,200,25),pipe,line(0,500,3000,200,25)}); const Vec east=planet::normalize(at(100,0,0)-at(0,0,0)); int in=0, out=0;
+        for (int i=0;i<20*600;++i) { u.step(.05,at(0,-50,205),9000,[](Vec,double) { return false; }); for (const auto& q:u.all) for (const auto& c:q.cars) { Vec p,x,y,z; world::Trains::place(q,c,14,p,x,y,z); const double e=std::fabs(planet::dot(p-at(0,0,200),east)); if (std::fabs(e-500)<30) continue; const bool gone=u.gone(q,c,p); check(gone==(e<500),"a car in a tunnel is seen, or one outside is not"); ++(gone ? in : out); } }
+        std::printf("tunnel: %d cars in, %d outside\n",in,out); check(in>100 && out>100,"trains go through the tunnel");
+        int over=0; t.detailed=[](Vec) { return true; }; for (const auto& q:t.all) if (q.far) { ++over; check(t.gone(q,q.cars[0],q.here),"a simplified train over the detailed rails"); } check(over>0,"no simplified train to look at"); t.detailed=nullptr;
+    }
     for (int k=0;k<key;++k) { t.tile(std::uint64_t(k),{}); t.tile(std::uint64_t(1000+k),{}); }
     check(t.lines()==0,"rails of tiles that are gone"); for (int i=0;i<4000;++i) t.step(.5,eye,40000,[](Vec,double) { return true; }); check(t.all.empty(),"trains without rails");
 }

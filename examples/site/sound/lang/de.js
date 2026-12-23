@@ -92,5 +92,7 @@ GENESIS_LANG({
 "удар на каждом обороте, когда её луч проходит мимо нас.":"ein Schlag bei jeder Umdrehung, wenn der Strahl an uns vorbeizieht.",
 "На экране вращение замедлено, звук не замедлен.":"Auf dem Bildschirm ist die Drehung verlangsamt, der Ton nicht.",
 "Период измерен, сила и форма ударов рассчитаны примерно.":"Die Periode ist gemessen, Stärke und Form der Schläge sind grob berechnet.",
-"Такие маленькие звёзды дрожат не так, как Солнце. Рассчитать их звук пока не по чему.":"So kleine Sterne zittern anders als die Sonne. Für die Berechnung ihres Klangs fehlt noch die Grundlage."
+"Такие маленькие звёзды дрожат не так, как Солнце. Рассчитать их звук пока не по чему.":"So kleine Sterne zittern anders als die Sonne. Für die Berechnung ihres Klangs fehlt noch die Grundlage.",
+"Звезды у этой планеты нет, поэтому звучать нечему.":"Dieser Planet hat keinen Stern, also gibt es nichts, was klingen könnte.",
+"Между звёздами пустота, звуку не в чем идти.":"Zwischen den Sternen ist Leere, der Schall hat kein Medium."
 });
