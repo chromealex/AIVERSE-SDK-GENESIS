@@ -392,7 +392,7 @@ function island(q) {
 
 async function mount(canvas, o) {
   o = Object.assign({ past: HERE + 'bygone/' }, o);
-  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', suns: HERE + 'suns.json', rogues: HERE + 'rogues.json', clusters: HERE + 'clusters.json', nebulae: HERE + 'nebulae.json', mists: HERE + 'nebulae/', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', galaxies: HERE + 'galaxies/', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', suns: HERE + 'suns.json', rogues: HERE + 'rogues.json', clusters: HERE + 'clusters.json', nebulae: HERE + 'nebulae.json', mists: HERE + 'nebulae/', cities: HERE + 'cities/', peaks: null, relief: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', galaxies: HERE + 'galaxies/', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   { const l = document.createElement('link'); l.rel = 'preload'; l.href = HERE + 'engine.js' + PAIR; l.as = 'script'; document.head.append(l); }
   // The lighter maps of the first body: they stand for the first picture, the whole ones take their place after it (refine()).
   const lighter = u => PACKED && typeof u === 'string' && !!o.infos && !!(o.infos(u) || {}).first, cloudsOf = u => partOf(u, o.lean && lighter(u) ? 'cloud-light.jpg' : 'cloud-layer.jpg'), facePhoto = o.lean && PACKED ? HERE + 'earth-small.webp' : HERE + 'earth-half.jpg';
@@ -455,25 +455,39 @@ async function mount(canvas, o) {
     const SERVERS = ['https://s3.amazonaws.com/elevation-tiles-prod/', 'https://elevation-tiles-prod.s3.us-east-1.amazonaws.com/'];      // two doors of one store: its twin in Europe answers 403 to all since Dec 2026 at the latest
     const all = new Map(), queue = [], most = o.lean ? 6e6 : 24e6; let server = 0, going = 0, broad = 0, kept = 0;
     const load = async (url, t) => { const end = setTimeout(() => t.stop.abort(), t.wait); try { const r = await fetch(url, t.far ? { signal: t.stop.signal, ...(t.from === null ? {} : { headers: { Range: `bytes=${t.from}-${t.from + t.size - 1}` } }) } : { signal: t.stop.signal, cache: 'force-cache' }); if (!r.ok || (t.far && t.from !== null && r.status !== 206)) throw new Error(url + ': ' + r.status); return [await r.arrayBuffer(), r.headers.get('x-amz-meta-x-imagery-sources') || '']; } finally { clearTimeout(end); } };
+    // The packed heights of the land up to zoom `top` (Relief.cpp, tools/globe/earth_relief.py): 2 KB a tile and not 85. Until their index is here, or when
+    // their server is silent, the archive answers for them.
+    let press = null, top = -1, tired = 0; const pressing = new Map(), small = name => { const m = /^terrarium\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(name); return m && +m[1] <= top && performance.now() > tired ? m.slice(1).map(Number) : null; };
+    const flatten = () => { press.terminate(); press = null; top = -1; for (const q of pressing.values()) q[1](new Error('relief')); pressing.clear(); };
+    const pressed = (tile, turn) => new Promise((ok, no) => { const id = ++pressed.n; pressing.set(id, [ok, no]); press.postMessage({ tile, turn, id }); }); pressed.n = 0;
+    let open = !o.relief; const opening = new Promise(ok => {
+      if (!o.relief) return ok(); press = digger(); press.onerror = () => { flatten(); ok(); }; setTimeout(ok, 3000);
+      press.onmessage = ({ data: m }) => { if (m.top !== undefined) { top = m.top; if (top < 0) { console.warn('world: ' + m.why); flatten(); } return ok(); } const q = pressing.get(m.relief); pressing.delete(m.relief); if (m.bytes) q[0]([m.bytes, m.by]); else { tired = performance.now() + 20000; q[1](new Error(m.why)); } };
+      press.postMessage({ press: new URL(o.relief, location.href).href, stay: o.lean ? 90 : 300 });
+    });
+    opening.then(() => { open = true; });
     const tell = (t, w, id) => { if (!w.dead) w.postMessage(t.got ? { came: id, bytes: t.got[0], by: t.got[1] } : { came: id, why: t.why }); };
     // The measured heights of the Moon and Mars lie with a server that answers many questions over one line, so more of them go at a time.
-    const may = t => t.many ? broad < 10 : going < 6;
+    // While the simple ground of a place is on its way, towns and forests take no more than two lines: the ground stands first.
+    const may = t => t.tile || (t.many ? broad < 10 : going < (t.turn && pressing.size ? 2 : 6));
     const next = () => { for (;;) { let b = -1; for (let i = 0; i < queue.length; i++) if (may(queue[i]) && (b < 0 || (queue[i].turn - queue[b].turn || queue[i].zoom - queue[b].zoom) < 0)) b = i; if (b < 0) return; run(queue.splice(b, 1)[0]); } };      // what is in the picture before trees and stones, the coarse before the fine: a tile is drawn only once those above it stand
     const run = async t => {
-      if (t.many) broad++; else going++; const first = server; t.runs = true;
-      try { if (t.far) t.got = await load(t.url, t); else try { t.got = await load(SERVERS[first] + t.name, t); } catch (e) { if (!t.asks.size) throw e; t.stop = new AbortController();
+      if (t.tile) ; else if (t.many) broad++; else going++; const first = server; t.runs = true;
+      try { if (t.tile) try { t.got = await pressed(t.tile, t.turn); } catch (e) { t.tile = null; t.runs = false; if (t.asks.size) queue.push(t); return next(); } else if (t.far) t.got = await load(t.url, t); else try { t.got = await load(SERVERS[first] + t.name, t); } catch (e) { if (!t.asks.size) throw e; t.stop = new AbortController();
         // A refusal counts as "there is no such tile" only when both doors refuse.
         t.got = await load(SERVERS[1 - first] + t.name, t).catch(x => { throw /: 4\d\d$/.test(e.message) ? x : e; }); server = 1 - first;
       } if (all.get(t.name) === t) kept += t.got[0].byteLength; }
       catch (e) { t.why = String(e && e.message || e); if (all.get(t.name) === t) all.delete(t.name); }
-      if (t.many) broad--; else going--; for (const { w, id } of t.asks) tell(t, w, id); t.asks.clear(); view.fetched = (view.fetched || 0) + 1;
+      if (t.tile) t.tile = null; else if (t.many) broad--; else going--; for (const { w, id } of t.asks) tell(t, w, id); t.asks.clear(); view.fetched = (view.fetched || 0) + 1;
       for (const [n, x] of all) { if (kept <= most) break; if (x.got) { all.delete(n); kept -= x.got[0].byteLength; } } next();
     };
     return {
+      opening, get top() { return top; },
       /// `from`: a piece of a file by its whole address (the map of Overture for shores and towns), null: all of that file; undefined: a tile of the archive.
       ask(w, id, name, turn = 0, from, size, wait = 15000) {
-        const url = name, far = /^https:/.test(url); if (far) name = `${url} ${from} ${size}`; let t = all.get(name); if (t && t.got) { all.delete(name); all.set(name, t); return tell(t, w, id); }      // the last asked for goes last
-        if (!t) { t = { name, turn, zoom: far ? 0 : +name.split('/')[1], url, far, many: far && url.endsWith('/heights.bin'), from, size, wait, asks: new Set(), stop: new AbortController() }; all.set(name, t); queue.push(t); } t.turn = Math.min(t.turn, turn); t.asks.add({ w, id }); next();
+        if (!open && /^terrarium\/\d\//.test(name)) return void opening.then(() => this.ask(w, id, name, turn, from, size, wait));
+        const url = name, far = /^https?:/.test(url); if (far) name = `${url} ${from} ${size}`; let t = all.get(name); if (t && t.got) { all.delete(name); all.set(name, t); return tell(t, w, id); }      // the last asked for goes last
+        if (!t) { t = { name, turn, zoom: far ? 0 : +name.split('/')[1], url, far, tile: far ? null : small(name), many: far && url.endsWith('/heights.bin'), from, size, wait, asks: new Set(), stop: new AbortController() }; all.set(name, t); queue.push(t); } t.turn = Math.min(t.turn, turn); t.asks.add({ w, id }); next();
       },
       hurry(w, id, turn) { for (const t of queue) for (const a of t.asks) if (a.w === w && a.id === id) t.turn = Math.min(t.turn, turn); },
       leave(w, id) { for (const [n, t] of all) for (const a of t.asks) if (a.w === w && (!id || a.id === id)) { t.asks.delete(a); if (!t.asks.size) { all.delete(n); if (t.runs) t.stop.abort(); else queue.splice(queue.indexOf(t), 1); } if (id) return; } },
@@ -496,6 +510,7 @@ async function mount(canvas, o) {
       if (hired.delete(w)) { tired = performance.now() + 30000; return; }
       const key = 'ground worker ' + w.id; miss(key, 'did not load', () => { const i = pool.indexOf(w); came_(key); if (i < 0) return; const x = pool[i] = hire(); for (const m of treads) x.postMessage(m); for (const m of opens.values()) x.postMessage(m); });
     };
+    if (light) w.postMessage({ light });
     w.onmessage = e => {
       const m = e.data; w.spoke = true; if (m.fetch) return archive.ask(w, m.fetch, m.name, m.turn, m.from, m.size, m.wait); if (m.hurry) return archive.hurry(w, m.hurry, m.turn); if (m.unfetch) return archive.leave(w, m.unfetch); if (m.packed !== undefined) { packs.get(m.packed)(m); packs.delete(m.packed); return; } if (m.refined !== undefined) { if (m.why) { console.warn('world: whole maps: ' + m.why); M._world_bare(m.refined); } refining.delete(w); finer(); return; } if (hired.has(w) && m.failed !== undefined) { console.warn('world: a further ground worker: ' + m.why); hired.delete(w); w.terminate(); tired = performance.now() + 30000; return; } if (hired.has(w) && m.opened !== undefined) { w.need--; joins(w); return; }
       if (m.opened !== undefined) { came_(`maps of ${names[m.opened]}, worker ${w.id}`); open[m.opened] = (open[m.opened] || 0) + 1; return; }
@@ -509,6 +524,7 @@ async function mount(canvas, o) {
     };
     return w;
   };
+  let light = 0; archive.opening.then(() => { light = Math.max(archive.top, 0); for (const w of [...pool, ...hired]) w.postMessage({ light }); });
   while (pool.length < few) pool.push(hire());
   // Craft: the cards of examples/craft and the daily feed of the working ones (sky.yml). Files go into the engine's own store.
   const veil = {}, rest = { free: 0 }, files = new Map(), GM = 6.6743e-11, crafts = [], decks = {};
@@ -973,6 +989,8 @@ async function mount(canvas, o) {
     /// A check: sights of 960 that fall through the ground in the last frame. There must be none, whatever is loading.
     /// What the line of loading waits for, in words of the scene; empty when all is there. For a look from the console.
     waits() { return M.UTF8ToString(M._world_waits()); },
+    /// For checks: [level of the ground that lies there, level that belongs to it from this distance].
+    laid(body, lat, lon, distance) { const p = M._world_laid(names.indexOf(body), lat, lon, distance) >> 3; return [...M.HEAPF64.subarray(p, p + 2)]; },
     /// Whether the picture of the ground at a place is drawn: no spacecraft saw it from near (`made` of globe.json, 4 degrees a cell).
     built(lat, lon) {
       const b = scene.bodies[names.indexOf(view.state().body)], m = b && b.info && b.info.made; if (!m) return false;
