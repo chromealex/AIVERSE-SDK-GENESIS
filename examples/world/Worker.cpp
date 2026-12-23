@@ -119,6 +119,8 @@ EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, 
     if (auto* g=planet::groundOf(bodies.back().get())) g->afloat();      // the layers Pack and Floes draw the ice of the sea
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
+/// The ice of the sea for a time of the year (planet/Season.h), w x w/2 bytes.
+EMSCRIPTEN_KEEPALIVE void world_frozen(int body, const std::uint8_t* ice, int size, int w) { if (auto* g=planet::groundOf(bodies[std::size_t(body)].get())) g->frozen({ice,ice+size},w); }
 /// A rocky planet from its numbers alone (planet/Imagine.h, worlds.json): a globe.json and the files that would lie beside it. Seconds of work.
 /// `which`: 0 globe.json, 1 the relief as height.bin unpacked, 2 life and 3 ground, half as wide, 4 the clouds; three bytes a pixel. 0: not such numbers.
 EMSCRIPTEN_KEEPALIVE planet::Imagined* world_imagine(const char* json, int length, int width) {

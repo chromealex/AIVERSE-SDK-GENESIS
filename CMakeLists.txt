@@ -353,6 +353,9 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_imagine PRIVATE Threads::Threads)
     add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
+    # The time of the year: snow, leaves, ice of the sea, frost of Mars (examples/planet/Season.h, docs/seasons.md).
+    add_executable(planet_season tests/PlanetSeason.cpp)
+    add_test(NAME planet_season COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/seasons.py" $<TARGET_FILE:planet_season>)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
