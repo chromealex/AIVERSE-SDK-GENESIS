@@ -6,3 +6,6 @@
 {"run":"parts-webkit-high700","besideAnotherBench":"27 of 27 samples"}
 {"run":"parts-chrome-high700","besideAnotherBench":"93 of 93 samples"}
 {"run":"parts-webkit-forest55","besideAnotherBench":"37 of 37 samples"}
+{"run":"parts-chrome-forest55","besideAnotherBench":"112 of 112 samples"}
+{"run":"parts-webkit-mara","besideAnotherBench":"50 of 50 samples"}
+{"run":"parts-chrome-mara","besideAnotherBench":"88 of 88 samples"}
