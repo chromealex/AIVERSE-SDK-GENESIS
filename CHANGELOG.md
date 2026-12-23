@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: scrub of the town maps is no longer painted as a dark green wood: it lay over the salt of Death Valley with edges like cut paper.
 - Site: a tab "Unearthly life" with [six invented systems](docs/alien-systems.md), each with one trait taken to the edge and three creatures of its own (`examples/site/alien`). GENESIS computes the climate, the creatures are invented and labelled so. World viewer: rooted groves, creatures that lie along the slope, ground cover without blades.
 - The engine of the site, its modules and the workers are asked for by the mark of their build (`GENESIS_PAIR`): an old `engine.js` from the cache beside a new `engine.wasm` stopped the scene. A page that still gets a mixed pair takes a fresh one by itself, once, and so does "Try again".
 - World viewer on AIVERSE: the wheel, a trackpad, the keys and the sticks go through the surface of the sea [both ways](docs/world-viewer.md#управление), and nothing turns the eyes there. Before, the wheel held the camera over the water and tipped it down, and from below it stopped 0.6 m under the surface.

@@ -187,8 +187,9 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
     });
 
     static constexpr std::array<std::string_view,2> kGround{"class","subtype"};
+    // Scrub is left to the ground under it: as a wood it lay dark green, cut with scissors, over the salt of Death Valley.
     static constexpr std::pair<std::string_view,Area> areas[]={{"park",Lawn},{"grass",Lawn},{"garden",Lawn},{"village_green",Lawn},{"recreation_ground",Lawn},{"dog_park",Lawn},{"flowerbed",Lawn},{"golf_course",Lawn},{"meadow",Lawn},{"cemetery",Lawn},{"grassland",Lawn},{"orchard",Lawn},{"traffic_island",Lawn},
-        {"wood",Wood_},{"forest",Wood_},{"scrub",Wood_},{"shrubbery",Wood_},{"pitch",Pitch},{"track",Playground},{"playground",Playground},{"pedestrian",Plaza},{"plaza",Plaza},{"pier",Plaza},{"platform",Plaza},{"parking",Parking},{"garages",Parking},{"runway",Parking},{"taxiway",Parking},{"apron",Parking},{"railway",Railway},{"beach",Sand},{"sand",Sand},{"construction",Waste},{"brownfield",Waste},{"landfill",Waste}};
+        {"wood",Wood_},{"forest",Wood_},{"shrubbery",Wood_},{"pitch",Pitch},{"track",Playground},{"playground",Playground},{"pedestrian",Plaza},{"plaza",Plaza},{"pier",Plaza},{"platform",Plaza},{"parking",Parking},{"garages",Parking},{"runway",Parking},{"taxiway",Parking},{"apron",Parking},{"railway",Railway},{"beach",Sand},{"sand",Sand},{"construction",Waste},{"brownfield",Waste},{"landfill",Waste}};
     const std::int32_t ox=std::int32_t(x&1)*kUnit, oy=std::int32_t(y&1)*kUnit; const double unit=c.metres/kUnit; std::vector<std::pair<double,Patch>> found;
     for (const std::string_view layer:{"land_use","land","water","infrastructure"}) things(ground,layer,kGround,[&](const auto& a, const Shape& s) {
         const auto name=text(a[0]); const auto put=[&](std::vector<Point>& l, double u, double v) { if (u>=0 && v>=0 && u<kUnit && v<kUnit) l.push_back({std::int32_t(u),std::int32_t(v)}); };
