@@ -8,6 +8,9 @@ namespace genesis::town {
 namespace detail {
 inline bool traffic(const Road& r) { return r.way>=Motorway && r.way<=Living && !r.earth && !r.tunnel && !r.strip && !r.crossing && !r.closed; }
 
+using Bars=std::function<void(std::array<double,2>, std::array<double,2>, double, double, double, double)>;
+/// The parapets of a cell on level ground, see Decks::fences(), and the height of a road so many metres along it.
+inline std::function<double(int, double)> fencesOf(const Cell& c, const Bars& f);
 /// Lays out Cell::plan and Cell::tracks. Everything here is in metres from the corner of the cell, y southwards.
 class Drive {
 public:
@@ -220,8 +223,33 @@ private:
         const P a=on(s-half), b=on(s+half); return {{(a.x+b.x)*.5,(a.y+b.y)*.5},unitOf(sub(b,a))}; }
     /// Between walls where no car gets through nobody tries. A house right over the street has an arch.
     void walls() {
+        fenced();
         const auto house=[&](P p) { return walled_(p.x/unit_,p.y/unit_); };
         for (auto& w:ways_) { if (w.dead) continue; const auto m=measure(w.l); const int n=std::max(1,int(m.back()*2)); for (int i=0;i<=n && !w.dead;++i) { const auto [p,d]=car(w,m,m.back()*i/n); bool hit=false; for (const double u:{-2.8,-1.8,-.9,0.,.9,1.8,2.8}) for (const double v:{-1.05,-.72,-.4,.4,.72,1.05}) hit|=house({p.x+d.x*u-d.y*v,p.y+d.y*u+d.x*v}); if (!hit) continue; bool arch=false; for (double e=-9;e<=9;e+=1) arch|=house({p.x+d.x*e,p.y+d.y*e}); w.dead=!arch; } }
+    }
+    /// Nobody drives through the parapet of a bridge or the wall of a ramp, whether on it or beside it.
+    void fenced() {
+        struct Bar { P a, b; double low0, low1, top0, top1; }; std::vector<Bar> bars; std::unordered_map<std::uint32_t,std::vector<int>> near; const auto box=[](double x, double y) { return std::uint32_t(int(std::floor(y/12))+500)<<16|std::uint32_t((int(std::floor(x/12))+500)&0xffff); };
+        const auto deck=fencesOf(c_,[&](std::array<double,2> a, std::array<double,2> b, double low0, double low1, double top0, double top1) { const Bar q{{a[0]*unit_,a[1]*unit_},{b[0]*unit_,b[1]*unit_},low0,low1,top0,top1}; const int n=1+int(len(sub(q.b,q.a))/6); std::uint32_t was=0; for (int k=0;k<=n;++k) { const auto g=box(q.a.x+(q.b.x-q.a.x)*k/n,q.a.y+(q.b.y-q.a.y)*k/n); if (!k || g!=was) near[g].push_back(int(bars.size())); was=g; } bars.push_back(q); });
+        if (bars.empty()) return;
+        struct Push { double s, by; };
+        // How far aside a car has to keep at places along a way: nothing where it passes, 9 where it does not get by.
+        const auto pushes=[&](const Way& w, double most, double half, double wide) { std::vector<Push> o; const auto m=measure(w.l); const int n=std::max(1,int(m.back())); for (int i=0;i<=n;++i) { const double s=m.back()*i/n; const auto [p,d]=car(w,m,s,half>4 ? 3.6 : 1.4); double high=0; if (!w.legs.empty()) { const std::size_t k=std::clamp<std::size_t>(std::size_t(std::upper_bound(m.begin(),m.end(),s)-m.begin()),1,w.legs.size())-1; const auto& g=w.legs[k]; if (g.road>=0) high=deck(g.road,g.along+g.sign*(s-m[k])); }
+            const auto hit=[&](double by) { return barred(bars,near,box,{p.x-d.y*by,p.y+d.x*by},d,high,half,wide); }; if (!hit(0)) continue; double by=9; for (double q=.1;q<=most && by>8;q+=.1) for (const double side:{-1.,1.}) if (by>8 && !hit(q*side)) by=(q+.1)*side; o.push_back({s,by}); if (by>8) break; } return o; };
+        // A lane too close to a wall gives way a little, gently and never at its ends, where others join; if that does not do, nobody drives there.
+        constexpr double kMost=.8, kGentle=14;
+        for (auto& w:ways_) { if (w.dead) continue; for (int again=0;again<3;++again) { const auto o=pushes(w,again ? .4 : kMost,2.8,.9); if (o.empty()) break; w.dead=again==2 || std::any_of(o.begin(),o.end(),[](const Push& q) { return q.by>8; }); if (w.dead) break;
+                const auto m=measure(w.l); const double all=m.back(); const auto by=[&](double s) { double left=0, right=0; for (const auto& q:o) { const double t=std::clamp(1-std::max(std::fabs(s-q.s)-3,0.)/kGentle,0.,1.), v=q.by*t*t*(3-2*t); left=std::min(left,v); right=std::max(right,v); } const double e=std::clamp(std::min(s,all-s)/6,0.,1.); return (left+right)*e*e*(3-2*e); };
+                std::vector<P> l; std::vector<Leg> legs; for (std::size_t i=0;i+1<w.l.size();++i) { const double n=m[i+1]-m[i]; const P d=unitOf(sub(w.l[i+1],w.l[i])); const bool bends=std::any_of(o.begin(),o.end(),[&](const Push& q) { return q.s>m[i]-kGentle-3 && q.s<m[i+1]+kGentle+3; }); const int parts=bends ? std::max(1,int(std::ceil(n/2))) : 1;
+                    for (int k=0;k<parts;++k) { const double t=n*k/parts, v=by(m[i]+t); l.push_back({w.l[i].x+d.x*t-d.y*v,w.l[i].y+d.y*t+d.x*v}); if (i<w.legs.size()) { Leg g=w.legs[i]; g.along+=float(g.sign*t); legs.push_back(g); } } }
+                l.push_back(w.l.back()); w.l=std::move(l); if (!w.legs.empty()) w.legs=std::move(legs); w.length=float(measure(w.l).back()); }
+            if (!w.dead && !pushes(w,0,6.1,1.22).empty()) w.flags|=Run::Narrow; }
+    }
+    /// Whether a body so long and so wide, both halved, on a road of that height meets one of the bars.
+    template <class B, class N, class F> static bool barred(const B& bars, const N& near, const F& box, P p, P d, double high, double half, double wide) {
+        for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) if (const auto k=near.find(box(p.x+i*12,p.y+j*12)); k!=near.end()) for (const int n:k->second) { const auto& q=bars[std::size_t(n)]; const P a{dot(sub(q.a,p),d),cross(d,sub(q.a,p))}, b{dot(sub(q.b,p),d),cross(d,sub(q.b,p))}; double t0=0, t1=1; for (const auto& [u,v,e]:{std::array{a.x,b.x-a.x,half},std::array{a.y,b.y-a.y,wide}}) { if (std::fabs(v)<1e-9) { if (std::fabs(u)>e) t1=-1; continue; } double x=(-e-u)/v, y=(e-u)/v; if (x>y) std::swap(x,y); t0=std::max(t0,x); t1=std::min(t1,y); }
+            if (t0>t1) continue; const auto over=[&](double low, double top) { return high+.1<top-.05 && high+1.6>low+.05; }; if (over(std::lerp(q.low0,q.low1,t0),std::lerp(q.top0,q.top1,t0)) || over(std::lerp(q.low0,q.low1,t1),std::lerp(q.top0,q.top1,t1))) return true; }
+        return false;
     }
     /// A curve that leaves the asphalt gets some: the kerb gives way to those who turn.
     void aprons() {

@@ -6,6 +6,7 @@
 // what lies side by side has one height. approaches() (part of finish()) gives a bridge the stretches of plain road it needs for the climb,
 // `Road::ramp`; class Decks finds the heights over the true ground and lays the pieces edge to edge. Heights are likely, not surveyed.
 #include "Town.h"
+#include <memory>
 #include <queue>
 namespace genesis::town {
 namespace detail {
@@ -192,6 +193,15 @@ public:
     static double half(const Road& r) { return r.way>=Rail ? 2.1 : std::max(r.wide*.5,.9)+(r.way>=Pedestrian ? .15 : .3); }
     static bool walks(const Road& r) { return r.way>=Primary && r.way<=Living && !r.link; }
     static constexpr double kWalk=2.3;
+    /// What stands up along the edges, as mesh() of Town.h draws it: f(road, one end, other end, height of its foot at both, height of its top at both), the ends in units of the cell. The foot is on the ground unless somebody can pass below.
+    template <class F> void fences(F&& f) const {
+        for (const auto& d:decks_) { const auto& r=c_.roads[std::size_t(d.road)]; const auto& l=r.line; const std::size_t n=l.size(); if (d.edge.size()!=n || d.side.size()!=n || n<2) continue; const double whole=d.s.back(); const bool foot=r.way>=Pedestrian && r.way<Rail, rail=r.way>=Rail, fast=r.way<=Trunk, old=!rail && !fast && !r.link && !r.ramp && whole<62 && r.way!=Steps && (!foot || r.wide>=2.4);
+            for (std::size_t i=1;i<n;++i) { const std::size_t j=i-1; if (d.edge[j][0].off+d.edge[j][1].off<.08 && d.edge[i][0].off+d.edge[i][1].off<.08) continue; const double t0=d.top[j]-d.ground[j], t1=d.top[i]-d.ground[i]; const bool air=!r.ramp && ((d.open[j] && d.open[i]) || (!old && std::min(t0,t1)>2.6));
+                for (int k=0;k<2;++k) { const auto &a=d.edge[j][std::size_t(k)], &b=d.edge[i][std::size_t(k)]; const double out=k ? -1 : 1, cut=a.inside!=b.inside ? std::clamp(a.deep/(a.deep-b.deep),0.,1.) : 0, from=a.inside && !b.inside ? cut : 0, to=b.inside && !a.inside ? cut : 1; if ((a.joined && b.joined) || (a.inside && b.inside) || (a.joined!=b.joined && std::fabs(a.off-b.off)>1.5) || to-from<.02) continue;
+                    const auto part=[&](double t) { const double z0=out*a.off/unit_, z1=out*b.off/unit_; return std::array{std::lerp(l[j].x+d.side[j][0]*z0,l[i].x+d.side[i][0]*z1,t),std::lerp(l[j].y+d.side[j][1]*z0,l[i].y+d.side[i][1]*z1,t)}; };
+                    const double kerb=a.walk && b.walk ? .14 : 0, liftA=std::max(t0,d.open[j] ? 3. : 0.), liftB=std::max(t1,d.open[i] ? 3. : 0.); const auto tall=[&](double t) { return (fast || rail ? .9 : 1.05)*std::clamp((std::lerp(liftA,liftB,t)-.35)/.9,0.,1.); }; if (tall(from)<.02 && tall(to)<.02) continue;
+                    const auto top=[&](double t) { return std::lerp(a.top,b.top,t)+kerb; }; f(d.road,part(from),part(to),air ? top(from)-1 : std::lerp(d.ground[j],d.ground[i],from),air ? top(to)-1 : std::lerp(d.ground[j],d.ground[i],to),top(from)+tall(from),top(to)+tall(to)); } } }
+    }
 private:
     const Cell& c_; double unit_; std::vector<Deck> decks_; std::unordered_map<std::int32_t,int> of_; detail::Near up_;
 
@@ -220,12 +230,16 @@ private:
     }
 };
 
+inline std::function<double(int, double)> detail::fencesOf(const Cell& c, const detail::Bars& f) {
+    const auto d=std::make_shared<const Decks>(c,[](double, double) { return 0.; }); d->fences([&](std::int32_t, std::array<double,2> a, std::array<double,2> b, double low0, double low1, double top0, double top1) { f(a,b,low0,low1,top0,top1); });
+    return [d](int road, double s) { const auto* q=d->of(road); return q ? Decks::at(*q,s) : 0.; };
+}
 /// What stood on the ground a bridge now takes, and lamps along the bridges.
 inline void clearDecks(Cell& c) {
     using namespace detail; const double unit=c.metres/kUnit; Near near; bool any=false; for (std::size_t k=0;k<c.roads.size();++k) if (raised(c.roads[k])) near.add(c.roads[k],std::int32_t(k)), any=true; if (!any) return;
     const auto under=[&](double x, double y, double more, bool ramps) { bool hit=false; const double e=26/unit; near.each(x-e,y-e,x+e,y+e,[&](const Near::Piece& p) { const auto& r=c.roads[std::size_t(p.road)]; if (hit || (ramps && !r.ramp)) return; const Point a=r.line[p.i-1], b=r.line[p.i]; const double dx=b.x-a.x, dy=b.y-a.y, t=std::clamp(((x-a.x)*dx+(y-a.y)*dy)/std::max(dx*dx+dy*dy,1e-9),0.,1.); hit=std::hypot(a.x+dx*t-x,a.y+dy*t-y)*unit<Decks::half(r)+(Decks::walks(r) ? Decks::kWalk : 0)+more; }); return hit; };
     std::erase_if(c.trees,[&](const Point& p) { return under(p.x,p.y,1.5,false); }); std::erase_if(c.wood,[&](const Sapling& t) { return under(t.at.x,t.at.y,1.5,false); });
-    std::erase_if(c.lamps,[&](const Point& p) { return under(p.x,p.y,.3,false); }); std::erase_if(c.signals,[&](const Point& p) { return under(p.x,p.y,.2,true); }); std::erase_if(c.cars,[&](const Car& q) { if (q.road>=0) return false; if (q.kind>=Lamp) return under(q.at.x,q.at.y,1.3,false); const double l=std::max(double(std::hypot(q.dx,q.dy)),1e-9), e=kCars[q.kind][0]*.4/unit/l; for (const double k:{-e,0.,e}) if (under(q.at.x+q.dx*k,q.at.y+q.dy*k,1.1,true)) return true; return false; });
+    std::erase_if(c.lamps,[&](const Point& p) { return under(p.x,p.y,.3,false); }); std::erase_if(c.signals,[&](const Point& p) { return under(p.x,p.y,.2,true); }); std::erase_if(c.cars,[&](const Car& q) { if (q.road>=0) return false; const double l=std::max(double(std::hypot(q.dx,q.dy)),1e-9); if (q.kind>=Lamp) return under(q.at.x,q.at.y,1.3,false) || (q.kind==Lamp && under(q.at.x+q.dx/l*1.8/unit,q.at.y+q.dy/l*1.8/unit,0,false)); const double e=kCars[q.kind][0]*.4/unit/l; for (const double k:{-e,0.,e}) if (under(q.at.x+q.dx*k,q.at.y+q.dy*k,1.1,true)) return true; return false; });
     for (std::size_t k=0;k<c.roads.size();++k) { const auto& r=c.roads[k]; if (!raised(r) || r.way>Living || r.way==NoWay || r.link) continue; const double gap=r.way<=Trunk ? 38 : 30; double left=gap*.5; int side=int(k&1); const double off=Decks::half(r);
         for (std::size_t i=1;i<r.line.size();++i) { const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::max(std::hypot(dx,dy)*unit,1e-6); for (;left<l;left+=gap,side^=1) { const double t=left/l, s=side ? 1 : -1; Car q; q.at={std::int32_t(std::lround(r.line[i-1].x+dx*t+dy/l*off*s)),std::int32_t(std::lround(r.line[i-1].y+dy*t-dx/l*off*s))}; if (q.at.x<0 || q.at.y<0 || q.at.x>=kUnit || q.at.y>=kUnit) continue; q.dx=float(-dy/l*unit*s); q.dy=float(dx/l*unit*s); q.kind=Lamp; q.seed=std::uint8_t(i); q.kit=std::uint8_t(kit(c.lat,c.lon)); q.road=std::int32_t(k); c.cars.push_back(q); } left-=l; } }
 }
