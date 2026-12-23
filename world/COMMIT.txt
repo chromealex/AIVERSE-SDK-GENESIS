@@ -1,1 +1,1 @@
-976210988e1682f7830cf49ce80f29fdc6cc4cc0 (claude/project-thread-1tdkth): 061dab58 plus a light opening (96xe60 76edda34), yzl73s de41182a, packed wreck models open. Engine sea f86c1c1daa. Not run: full CTest, Mac.
+1bb203b9b9528ad6d78205bc6f96183437336fc3 (claude/project-thread-1tdkth): cb1f9490 plus the age of the whole system (view.era, 4fb4527e) and views of all wrecks (867b57d8). Engine sea f86c1c1daa. Not run: full CTest, Mac.

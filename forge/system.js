@@ -1,0 +1,89 @@
+// A system somebody has put together: what is kept of it, how it is written down, and what the scene and the model are told about it.
+//
+//   GenesisSystem.clean(data)            anything read from a file, a link or the browser: numbers within their limits, or an error
+//   GenesisSystem.encode(sys), decode(text)   the whole system in one line for a link (both async)
+//   GenesisSystem.STARTS                 ready systems;  GenesisSystem.random(dice)   one nobody has seen
+//   GenesisSystem.climate(sys, p, moon)  the request of docs/exoplanet.md for a planet or its moon
+//   GenesisSystem.advance(sys, days)     every body goes on along its orbit
+//
+// {v: 1, name, star: {m, k, r, age}, planets: [{id, n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons: [{id, n, r, a, f, water, air, seed}]}]}
+// m, r of a planet in the Earth's, a in au, of a moon km; w place of the pericentre and f mean anomaly, radians; water in the Earth's oceans,
+// air in thousandths of what the Earth got; day in hours, 0: as the model says; k, r of a star only where they are measured.
+(root => {
+'use strict';
+const O = root.GenesisOrbits || require('./orbits.js'), VERSION = 1, TAU = 2 * Math.PI, MOST = 12, MOONS = 8;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), num = (x, a, b, d) => Number.isFinite(+x) && x !== null && x !== '' ? clamp(+x, a, b) : d, turn = x => ((x % TAU) + TAU) % TAU;
+const LIMITS = { m: [.01, 4000], a: [.005, 80], e: [0, .9], water: [0, 1000], air: [0, 1e5], moonR: [50, 8000], day: [0, 5000] };
+const text = (s, n = 40) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, n);
+
+function clean(q) {
+  if (!q || typeof q !== 'object' || !Array.isArray(q.planets) || !q.star) throw new Error('not a system'); if (q.v > VERSION) throw new Error('newer version');
+  const s = q.star, out = { v: VERSION, name: text(q.name) || 'GENESIS', star: { m: num(s.m, O.LIGHTEST, O.HEAVIEST, 1) }, planets: [] }, ids = new Set();
+  if (s.k) out.star.k = num(s.k, 2000, 5e4, 5772); if (s.r) out.star.r = num(s.r, .05, 30, 1); if (s.age) out.star.age = num(s.age, .05, 2e4, 4.57);
+  const own = (id, sign) => { let k = /^[a-z]\d{1,4}$/.test(id) && id[0] === sign && !ids.has(id) ? id : null; for (let i = 1; !k; i++) if (!ids.has(sign + i)) k = sign + i; ids.add(k); return k; };
+  for (const p of q.planets.slice(0, MOST)) {
+    const m = num(p.m, ...LIMITS.m, 1), [low, high] = O.limits(m);
+    out.planets.push({ id: own(p.id, 'p'), n: text(p.n, 24), m, r: num(p.r, low, high, O.radius(m)), a: num(p.a, ...LIMITS.a, 1), e: num(p.e, ...LIMITS.e, 0), w: turn(num(p.w, -1e6, 1e6, 0)), f: turn(num(p.f, -1e9, 1e9, 0)), water: num(p.water, ...LIMITS.water, 1), air: num(p.air, ...LIMITS.air, 1000),
+      ring: p.ring ? 1 : 0, day: num(p.day, ...LIMITS.day, 0), tilt: num(p.tilt, 0, 90, 23), seed: Math.round(num(p.seed, 0, 2 ** 31, 1)), moons: (Array.isArray(p.moons) ? p.moons : []).slice(0, MOONS).map(o => ({ id: own(o.id, 'm'), n: text(o.n, 24), r: num(o.r, ...LIMITS.moonR, 1500), a: num(o.a, 100, 5e8, 4e5), f: turn(num(o.f, -1e9, 1e9, 0)), water: num(o.water, ...LIMITS.water, 0), air: num(o.air, ...LIMITS.air, 0), seed: Math.round(num(o.seed, 0, 2 ** 31, 1)) })) });
+  }
+  return out;
+}
+
+// ---- one line for a link: a list instead of names, four figures, packed. The first letter says how: z packed, j plain -----
+const four = x => +(+x || 0).toPrecision(4);
+const pack = q => [VERSION, q.name, [four(q.star.m), four(q.star.k), four(q.star.r), four(q.star.age)], q.planets.map(p => [p.n, ...['m', 'r', 'a', 'e', 'w', 'f', 'water', 'air', 'ring', 'day', 'tilt'].map(k => four(p[k])), p.seed, p.moons.map(o => [o.n, ...['r', 'a', 'f', 'water', 'air'].map(k => four(o[k])), o.seed])])];
+function unpack(l) {
+  if (!Array.isArray(l) || !Array.isArray(l[2]) || !Array.isArray(l[3])) throw new Error('not a system'); const [v, name, [m, k, r, age], planets] = l;
+  return clean({ v, name, star: { m, k: k || undefined, r: r || undefined, age: age || undefined }, planets: planets.map(([n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons]) => ({ n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons: (moons || []).map(([n, r, a, f, water, air, seed]) => ({ n, r, a, f, water, air, seed })) })) });
+}
+const to64 = b => { let s = ''; for (const c of b) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }, from64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const through = async (b, T) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(T)).arrayBuffer());
+async function encode(q) { const b = new TextEncoder().encode(JSON.stringify(pack(q))); try { return 'z' + to64(await through(b, new CompressionStream('deflate-raw'))); } catch (e) { return 'j' + to64(b); } }
+async function decode(s) { if (s.length > 2e4) throw new Error('too long'); let b = from64(s.slice(1)); if (s[0] === 'z') b = await through(b, new DecompressionStream('deflate-raw')); else if (s[0] !== 'j') throw new Error('not a system'); return unpack(JSON.parse(new TextDecoder().decode(b))); }
+
+// ---- ready systems -----------------------------------------------------------------------------------------------------
+// The Sun's: NASA planetary fact sheets, water and air chosen so that the model comes to what is there. TRAPPIST-1: Agol et al. 2021 (PSJ 2, 1).
+const P = (n, m, r, a, e, water, air, more = {}) => ({ n, m, r, a, e, water, air, ...more }), M = (n, r, a, more = {}) => ({ n, r, a, ...more });
+const STARTS = {
+  // What somebody sees who comes for the first time: one of each kind, everything holds.
+  first: { name: 'Новая система', star: { m: .86, age: 4.2 }, planets: [
+    P('Арра', .3, .64, .3, .05, 0, 0, { f: .9, seed: 11 }), P('Велора', 1.1, 1.02, .64, .02, 1, 1000, { f: 5.4, w: 1, tilt: 21, seed: 42, moons: [M('Мира', 1500, 310000, { f: 2, seed: 5 })] }), P('Норис', 3.2, 1.72, 1.3, .03, 300, 1000, { f: 2.4, w: 4, tilt: 9, seed: 7 }),
+    P('Зелдон', 240, 11.2, 2.9, .04, 0, 1000, { f: 3.6, w: 2, tilt: 24, day: 11, ring: 1, seed: 3, moons: [M('Кида', 1900, 520000, { f: 1, seed: 8 }), M('Тарна', 2400, 1100000, { f: 4, water: .2, air: 1200, seed: 9 })] }), P('Ориса', 16, 4, 5.4, .02, 0, 1000, { f: 0.2, day: 16, tilt: 40, seed: 12 })] },
+  sun: { name: 'Солнечная система', star: { m: 1, age: 4.57 }, planets: [
+    P('Меркурий', .0553, .383, .387, .206, 0, 0, { day: 1407.6, tilt: 0, w: 1.35, f: 3 }), P('Венера', .815, .95, .723, .007, 0, 90000, { day: 2802, tilt: 3, w: 2.3, f: 1 }), P('Земля', 1, 1, 1, .017, 1, 1000, { day: 23.93, tilt: 23.4, w: 1.8, f: 0, moons: [M('Луна', 1737, 384400)] }),
+    P('Марс', .107, .532, 1.524, .093, .01, 20, { day: 24.6, tilt: 25, w: 5.87, f: 4.4, moons: [] }), P('Юпитер', 317.8, 10.97, 5.203, .048, 0, 1000, { day: 9.93, tilt: 3, w: .26, f: .4, moons: [M('Ио', 1822, 421800), M('Европа', 1561, 671100, { water: .1 }), M('Ганимед', 2634, 1070400), M('Каллисто', 2410, 1882700)] }),
+    P('Сатурн', 95.2, 9.14, 9.54, .054, 0, 1000, { day: 10.7, tilt: 26.7, ring: 1, w: 1.6, f: 5.3, moons: [M('Титан', 2575, 1221900, { air: 3000 })] }), P('Уран', 14.5, 3.98, 19.19, .047, 0, 1000, { day: 17.2, tilt: 82, w: 3, f: 2.5 }), P('Нептун', 17.1, 3.86, 30.07, .009, 0, 1000, { day: 16.1, tilt: 28.3, w: .8, f: 5, moons: [M('Тритон', 1353, 354800)] })] },
+  trappist: { name: 'TRAPPIST-1', star: { m: .0898, k: 2566, r: .1192, age: 7.6 }, planets: [
+    P('TRAPPIST-1 b', 1.374, 1.116, .01154, .006, 0, 0, { f: 0 }), P('TRAPPIST-1 c', 1.308, 1.097, .0158, .007, 0, 100, { f: 1.9 }), P('TRAPPIST-1 d', .388, .788, .02227, .008, .5, 500, { f: 4 }), P('TRAPPIST-1 e', .692, .92, .02925, .005, 1, 1000, { f: 5.6 }), P('TRAPPIST-1 f', 1.039, 1.045, .03849, .01, 5, 1000, { f: 2.8 }), P('TRAPPIST-1 g', 1.321, 1.129, .04683, .002, 10, 1000, { f: .8 }), P('TRAPPIST-1 h', .326, .755, .06189, .006, 5, 500, { f: 3.6 })] },
+  empty: { name: '', star: { m: 1, age: 4.57 }, planets: [] },
+};
+// Sounds of invented names, the same in both alphabets.
+const PARTS = [['Ар', 'Ar'], ['Вел', 'Vel'], ['Нор', 'Nor'], ['Ки', 'Ki'], ['Лу', 'Lu'], ['Та', 'Ta'], ['Эл', 'El'], ['Си', 'Si'], ['Ор', 'Or'], ['Ми', 'Mi'], ['Зе', 'Ze'], ['Рай', 'Rai']], MIDDLE = [['ри', 'ri'], ['да', 'da'], ['ло', 'lo'], ['ме', 'me'], ['то', 'to'], ['ви', 'vi'], ['', '']], TAILS = [['на', 'na'], ['рис', 'ris'], ['ра', 'ra'], ['тис', 'tis'], ['лия', 'lia'], ['дон', 'don'], ['ния', 'nia'], ['к', 'k']];
+const name = (dice = Math.random, ru = true) => [PARTS, MIDDLE, TAILS].map(l => l[Math.floor(dice() * l.length)][ru ? 0 : 1]).join('');
+const pick = (l, dice) => l[Math.floor(dice() * l.length)], between = (a, b, dice) => a * (b / a) ** dice();
+function random(dice = Math.random, ru = true) {
+  // The commonest stars are small, but a wheel of red dwarfs is dull: half of them are here like the Sun.
+  const s = { m: +(dice() < .4 ? between(.09, .55, dice) : between(.6, 1.7, dice)).toPrecision(3) }, star = O.star(s), ice = 2.7 * Math.sqrt(star.light), planets = []; s.age = +(star.lives * (.2 + .5 * dice())).toPrecision(2); if (s.age > 10) s.age = 6;
+  for (let a = Math.max(.02, .35 * Math.sqrt(star.light)) * between(.5, 1.3, dice), n = 3 + Math.floor(dice() * 6), i = 0; i < n && a < 60; i++, a *= between(1.45, 2.3, dice)) {
+    const far = a > ice, big = dice() < (far ? .7 : .12), m = big ? between(far ? 12 : 6, far ? 900 : 60, dice) : between(.08, 4, dice), of = big ? 'gas' : far ? 'water' : 'rock', wet = Math.abs(Math.log(a / Math.sqrt(star.light))) < .45;
+    const p = { n: name(dice, ru), m: +m.toPrecision(3), r: O.radius(m, of) * between(.94, 1.06, dice), a: +a.toPrecision(3), e: +(dice() ** 3 * .2).toFixed(3), w: dice() * TAU, f: dice() * TAU, water: big ? 0 : wet || far ? +between(.2, 6, dice).toPrecision(2) : 0, air: big ? 1000 : m < .15 ? 0 : +between(300, 3000, dice).toPrecision(2), ring: big && dice() < .45 ? 1 : 0, day: 0, tilt: Math.round(dice() * 40), seed: Math.floor(dice() * 1e6), moons: [] };
+    if (p.a * (1 - p.e) < 1.2 * Math.max(O.torn(p, star), star.radius * O.SUN / O.AU)) continue;
+    const near = O.roche(p), out = O.leash(p, s.m); let r = near * between(1.8, 3, dice);
+    for (let k = Math.floor(dice() * (big ? 5 : 2.4)); k-- > 0 && r < out * .7; r *= between(1.6, 2.4, dice)) p.moons.push({ n: name(dice, ru), r: Math.round(between(300, Math.min(big ? 3200 : 1900, p.r * 6371 * .3), dice)), a: +r.toPrecision(4), f: dice() * TAU, water: 0, air: 0, seed: Math.floor(dice() * 1e6) });
+    planets.push(p);
+  }
+  return clean({ v: 1, name: name(dice, ru), star: s, planets });
+}
+
+// ---- for the model and along the orbits -----------------------------------------------------------------------------------
+const days = (q, p) => O.period(p.a, q.star.m), moonDays = (p, o) => TAU * Math.sqrt((o.a / O.AU) ** 3 / (O.G * (p.m + O.moonMass(o.r)) * O.EARTH));
+function climate(q, p, moon) {      // the model takes no body lighter than a thousandth of the Earth: a small moon answers as one of 640 km, both have no air
+  const s = O.star(q.star), out = { starTemperatureK: Math.round(s.kelvin), starRadiusSun: +s.radius.toPrecision(5), starMassSun: s.mass, ageGyr: Math.min(q.star.age || 4.57, s.lives, 13.8), semiMajorAU: +p.a.toPrecision(5), eccentricity: +p.e.toFixed(4), tiltDeg: moon ? 0 : Math.round(p.tilt), evolve: false, biomes: false, future: false };
+  const b = moon ? { massEarth: Math.max(.001, O.moonMass(moon.r)), radiusEarth: Math.max(.1, moon.r / O.RE), water: moon.water, air: moon.air } : { massEarth: p.m, radiusEarth: p.r, water: p.water, air: p.air };
+  const day = moon ? moonDays(p, moon) * 24 : p.day; if (day) out.rotationHours = +day.toPrecision(5);
+  return Object.assign(out, { massEarth: +b.massEarth.toPrecision(4), radiusEarth: +b.radiusEarth.toPrecision(4), waterOceans: b.water, volatilesPermille: Math.round(b.air) });
+}
+function advance(q, t) { for (const p of q.planets) { p.f = turn(p.f + TAU * t / days(q, p)); for (const o of p.moons) o.f = turn(o.f + TAU * t / moonDays(p, o)); } return q; }
+const out = { VERSION, MOST, MOONS, LIMITS, clean, encode, decode, pack, unpack, STARTS, name, random, climate, days, moonDays, advance };
+root.GenesisSystem = out; if (typeof module !== 'undefined') module.exports = out;
+})(typeof self !== 'undefined' ? self : globalThis);
