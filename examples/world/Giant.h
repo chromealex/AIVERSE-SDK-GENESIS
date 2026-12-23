@@ -146,6 +146,9 @@ public:
         if (!drawn) return;
         p->eye=f.eye; p->seen=true; p->share=1-smooth(7e5,kTop,z);
     }
+    /// The ball and its air, drawn first on the way to a giant: they take a sixth to a quarter of a second each.
+    void heavy(std::vector<gfx::PipelineHandle>& to) const override { if (ok_) { to.push_back(ball_.pipeline()); to.push_back(place_.pipeline()); } }
+    bool dress(gfx::Device& dev, const Frame&, std::size_t k) override { (k ? place_ : ball_).use(dev); dev.setTexture(0,none_); dev.setTexture(1,none_); return true; }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const Planet* p=find(f.body); if (!p || !draws(f) || p->share>=1) return;
         ball_.use(dev); dev.setTexture(0,p->map); dev.setTexture(1,p->rings.valid() ? p->rings : none_); put(dev,*p,f); dev.draw(3);

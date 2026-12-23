@@ -1466,11 +1466,12 @@ public:
         const bool afar=blunt_<0 && !lean && frames>60 && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && seconds-moved_>1.5 && (near==tuned_ ? tuning_<40 : (tuned_=near,tuning_=0,undressed_.clear(),true));
         const bool airy=near>=0 && extra[std::size_t(near)].airy, unready=afar && ground.untried(airy), paced=seconds-last_>=.4 && (!played_at_ || dev->gpuCompletedFence()>=played_at_);
         parts_.clear(); const bool part=afar && untried(near);
-        // Then the ground of the other sort of bodies, so that the way from the Earth to the Moon or back finds it built and drawn. Beside a giant, and on a phone
+        // Then the ground of the other sort of bodies, so that the way from the Earth to the Moon or back finds it built, and that of its orbit drawn. The near one takes
+        // a second and a half to draw first and is left for the rest beside that body. Beside a giant, and on a phone
         // that builds behind the picture, it is only built; so is that of the body one flies to, on the way.
         const int next=hostOf(course.wanted()); const bool quiet=blunt_<0 && frames>60 && altitude>=2e5 && near>=0 && share>=1 && seconds-moved_>1.5 && (near==tuned_ ? tuning_<40 : (tuned_=near,tuning_=0,undressed_.clear(),true));
-        const bool other=afar && !unready && !part && ground.untried(!airy), build=(quiet && !afar && (ground.unbuilt(airy) || ground.unbuilt(!airy))) || (blunt_<0 && next!=near && extra[std::size_t(next)].globe && ground.unbuilt(extra[std::size_t(next)].airy));
-        const bool rehearse=unready || part || other; if (rehearse || (quiet && build)) tuning_+=dt; ground.rest(still>.5,rehearse && paced); if (ground.rehearses()) { last_=seconds; played_at_=dev->gpuSubmissionFence(); }
+        const bool other=afar && !unready && !part && ground.untried(!airy,false), build=(quiet && !afar && (ground.unbuilt(airy) || ground.unbuilt(!airy))) || (blunt_<0 && next!=near && extra[std::size_t(next)].globe && ground.unbuilt(extra[std::size_t(next)].airy));
+        const bool rehearse=unready || part || other; if (rehearse || (quiet && build)) tuning_+=dt; ground.rest(still>1.5,rehearse && paced); if (ground.rehearses()) { last_=seconds; played_at_=dev->gpuSubmissionFence(); }
         pageDemand(1); const bool more=frames>20 && (rested || build) && (altitude<2e5 || early || rehearse || build) && ground.warm(*dev,lean); pageDemand(0); if (early || rehearse || build) dirty=true;
         if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (extra[std::size_t(next)].globe) ground.expect(next);

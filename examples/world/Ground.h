@@ -877,7 +877,7 @@ void main() {
     /// What a body draws with from its orbit and on the way down, with air or without. Asks for what is not built; true while some of it is not.
     bool unbuilt(bool airy) const { bool some=false; for (const int k:sort(airy)) if (const int s=kin[std::size_t(k)].state; s<2) { if (!s) asks|=1u<<k; some=true; } return some; }
     /// The near ground of such a world has yet to be built or to draw for the first time.
-    bool untried(bool airy) { if (unbuilt(airy)) return true; for (const int k:sort(airy)) if (kin[std::size_t(k)].state==2 && !(tried>>k&1)) { rehearsal=k; return true; } return false; }
+    bool untried(bool airy, bool here=true) { if (unbuilt(airy)) return true; for (const int k:sort(airy)) if ((here || !(k&kNear)) && kin[std::size_t(k)].state==2 && !(tried>>k&1)) { rehearsal=k; return true; } return false; }
     /// Where no light of the day comes: black, and its depth.
     void dark(gfx::Device& dev, const View& v) const {
         dev.setPipeline(darkPipe); dev.setIndexBuffer(ib);
