@@ -42,10 +42,58 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
   const box=el.parentNode,home=gauges.parentNode,after=gauges.nextSibling;let now=null,turn=0,life=null,time=null,watch=[],aged=false;
   const make=(cls,tag='nav')=>{const e=document.createElement(tag);e.className=cls;e.hidden=true;el.after(e);return e;},film=make('film glass'),dock=make('dock glass'),pins=make('pins','div');
   const scroller=()=>thin()?document.scrollingElement:el;
-  const bring=(e,behavior=calm?'auto':'smooth')=>{const b=scroller();b.scrollTo({top:b.scrollTop+e.getBoundingClientRect().top-(thin()?0:el.getBoundingClientRect().top),behavior});};
-  // A chapter further up may still grow while it loads: the one asked for stays in place until the reader moves by hand.
-  let held=0;const free=()=>clearInterval(held);for(const n of ['wheel','touchstart','keydown','pointerdown'])box.addEventListener(n,free,{passive:true,capture:true});
-  const reach=s=>{free();bring(s);let n=0;held=setInterval(()=>{if(++n>14||!s.isConnected)return free();const off=s.getBoundingClientRect().top-(thin()?0:el.getBoundingClientRect().top);if(n>3&&Math.abs(off)>2&&reach.was===off)bring(s,'auto');reach.was=off;},300);};
+  const port=()=>thin()?innerHeight:el.clientHeight,topOf=e=>e.getBoundingClientRect().top-(thin()?0:el.getBoundingClientRect().top)+scroller().scrollTop;
+  // ---- the scroll goes from chapter to chapter: one push of the wheel, one key, one swipe is one chapter, never a stop between
+  // two. A chapter taller than the screen is first read to its end. Fingers are served by the browser itself (scroll-snap in
+  // article.css), the wheel and the keys here.
+  let going=0,goal=null,rest=0,touched=false;const root=document.documentElement;
+  const stopGlide=()=>{cancelAnimationFrame(going);going=0;goal=null;root.classList.remove('gliding');};
+  function slideTo(to,ms=620){                // to(): where, asked at every frame, for a chapter may still grow while it loads
+    stopGlide();clearTimeout(rest);const b=scroller(),from=b.scrollTop,t0=performance.now();goal=to;root.classList.add('gliding');
+    if(calm||document.hidden||Math.abs(to()-from)<1){b.scrollTop=to();stopGlide();return;}
+    (function step(){const t=Math.min(1,(performance.now()-t0)/ms),k=t<.5?4*t*t*t:1-Math.pow(2-2*t,3)/2;b.scrollTop=from+(to()-from)*k;if(t<1)going=requestAnimationFrame(step);else{stopGlide();place();}})();
+  }
+  const tall=s=>s.offsetHeight>port()+24,limits=s=>{const a=topOf(s);return [a,tall(s)?a+s.offsetHeight-port():a];};
+  const bring=(s,end)=>slideTo(()=>limits(s)[end?1:0]);
+  let kept=null;const place=()=>{if(list.length)follow();kept=current&&list.includes(current)?{s:current,off:scroller().scrollTop-topOf(current)}:null;};      // the chapter in sight stays where it is while others grow
+  const grown=new ResizeObserver(()=>{for(const s of list)s.classList.toggle('tall',tall(s));if(going||!kept||touched||!kept.s.isConnected)return;const [a,z]=limits(kept.s);scroller().scrollTop=clamp(a+kept.off,a,z);});
+  function step(d){                          // to the neighbour, from its near edge
+    const s=current,n=s&&list[list.indexOf(s)+d];if(!s)return;const [a,z]=limits(s),y=scroller().scrollTop;
+    if(d>0&&y<a-4)return bring(s);if(n)bring(n,d<0);else slideTo(()=>limits(s)[d>0?1:0],260);
+  }
+  const room=d=>{if(!current)return 0;const [a,z]=limits(current),y=scroller().scrollTop;return d>0?Math.max(0,z-y):Math.max(0,y-a);};    // what is left to read in this chapter
+  function settle(){if(!now||going||touched||!current||matchMedia('(pointer:coarse)').matches)return;const [a,z]=limits(current),y=scroller().scrollTop;if(y<a-2)bring(current);else if(y>z+2)bring(current,true);else place();}
+  const later=()=>{if(!going){clearTimeout(rest);rest=setTimeout(settle,180);}};el.addEventListener('scroll',later,{passive:true});addEventListener('scroll',later,{passive:true});
+  addEventListener('touchstart',()=>{touched=true;stopGlide();},{passive:true});for(const n of ['touchend','touchcancel'])addEventListener(n,()=>{touched=false;later();},{passive:true});
+  // The push of a wheel. A trackpad goes on by itself for a second after the fingers left: its steps come close together and
+  // fade, and all of them are still the same push. A pause, a turn back or a clear rise of the speed begins the next one; what goes on fading after a stall of the page does not.
+  const push={last:0,sizes:[],sign:0,did:'',began:0};
+  function pushed(delta,time){              // sizes are per frame: a page that stalled gets several steps as one
+    const gap=time-push.last,size=Math.abs(delta)*(gap<140?16/clamp(gap,16,140):1),sign=Math.sign(delta),p=push,seen=p.sizes,mean=seen.reduce((a,b)=>a+b,0)/(seen.length||1),last=seen[seen.length-1]||0;if(gap>140)p.pause=last||1;
+    const fresh=gap>380||p.pause&&size>=p.pause*.97&&size>2||sign!==p.sign||time-p.began>500&&seen.length>=4&&size>14&&size>mean*1.6&&size>last*1.15;
+    if(fresh){p.pause=0;p.sizes=[];p.did='';p.began=time;p.sign=sign;}p.last=time;p.sizes.push(size);if(p.sizes.length>6)p.sizes.shift();return fresh;
+  }
+  const within=(t,d)=>{for(let e=t;e&&e!==el&&e!==box&&e.nodeType===1;e=e.parentNode)if(e.scrollHeight>e.clientHeight+4&&/auto|scroll/.test(getComputedStyle(e).overflowY)&&(d>0?e.scrollTop<e.scrollHeight-e.clientHeight-1:e.scrollTop>1))return true;return false;};
+  let ease=0,want=0;
+  function read(d){                          // inside a tall chapter, up to its edge
+    const b=scroller(),[a,z]=limits(current);want=clamp((ease?want:b.scrollTop)+d,a,z);if(ease)return;
+    (function go(){const l=want-b.scrollTop;if(going||Math.abs(l)<1){if(!going)b.scrollTop=want;ease=0;place();return;}const was=b.scrollTop;b.scrollTop=was+(calm?l:Math.sign(l)*Math.max(1,Math.abs(l)*.28));ease=b.scrollTop===was?0:requestAnimationFrame(go);})();
+  }
+  box.addEventListener('wheel',e=>{
+    if(!now||!list.length||e.ctrlKey||e.defaultPrevented||Math.abs(e.deltaX)>Math.abs(e.deltaY)||!e.deltaY)return;const d=e.deltaY*(e.deltaMode===1?30:e.deltaMode===2?port():1),fresh=pushed(d,e.timeStamp),p=push;
+    if((fresh||p.did==='inner')&&within(e.target,d)){p.did='inner';return;}
+    e.preventDefault();if(going)return void(p.did=p.did||'step');
+    if(p.did==='step'||p.did==='inner')return;
+    if(p.did==='read'){if(room(d)>1)read(d);return;}
+    if(room(d)>4){p.did='read';read(d);}else{p.did='step';step(Math.sign(d));}
+  },{passive:false});
+  addEventListener('keydown',e=>{
+    if(!now||!list.length||e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.target,k=e.key,on=t.closest?t:document.body;
+    if(on.closest('input,select,textarea,[contenteditable],[role=listbox],[role=slider]')||k===' '&&on.closest('button,a,summary'))return;
+    const d={ArrowDown:1,PageDown:1,ArrowUp:-1,PageUp:-1,' ':e.shiftKey?-1:1}[k];if(!d&&k!=='Home'&&k!=='End')return;e.preventDefault();if(e.repeat&&going)return;
+    if(!d)return bring(list[k==='Home'?0:list.length-1]);if(going)return;
+    if(room(d)>4)read(d*(k.startsWith('Arrow')?140:port()*.85));else step(d);
+  });
   const near=(e,fn)=>{const io=new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)){io.disconnect();fn();}},{root:thin()?null:el,rootMargin:'700px 0px'});io.observe(e);watch.push(()=>io.disconnect());};
   // ---- chapters and the strip of their pictures
   let list=[],current=null;
@@ -55,7 +103,7 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
     const all=[...el.querySelectorAll('.part')].filter(s=>!s.hidden);list=all;const shown=all.filter(s=>s.film);film.hidden=shown.length<2;
     film.setAttribute('aria-label',T('Содержание статьи'));
     film.innerHTML=shown.map(s=>`<button type="button" data-to="${s.id}">${s.film.icon?`<svg viewBox="0 0 64 64" aria-hidden="true">${s.film.icon}</svg>`:s.film.at?'<canvas width="264" height="184"></canvas>':`<img src="${esc(s.film.img)}" alt="" class="${s.film.cls||''}">`}<span>${esc(s.film.name)}</span></button>`).join('');
-    current=null;paintFilm(shown);track();
+    current=null;paintFilm(shown);grown.disconnect();for(const s of all)grown.observe(s);follow();place();
   }
   async function paintFilm(shown){                         // places are cut out of the map of the body
     const me=turn,w=now,cuts=shown.filter(s=>s.film.at);if(!cuts.length)return;
@@ -71,7 +119,7 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
   el.addEventListener('scroll',track,{passive:true});addEventListener('scroll',track,{passive:true});addEventListener('resize',track);
   function follow(){                         // which chapter is in the middle of the screen now
     const mid=thin()?innerHeight*.5:el.getBoundingClientRect().top+el.clientHeight*.5;let c=list[0];for(const s of list)if(s.getBoundingClientRect().top<=mid)c=s;
-    if(!c||c===current)return;current=c;for(const s of list)s.classList.toggle('on',s===c);box.classList.toggle('dense',c.classList.contains('dense'));
+    if(!c||c===current)return;current=c;for(const s of list)s.classList.toggle('on',s===c);box.classList.toggle('dense',c.classList.contains('dense'));box.classList.toggle('aging',c.id==='a-ages'&&!c.classList.contains('dense'));
     const f=c.film?c:list.slice(0,list.indexOf(c)).reverse().find(s=>s.film);for(const b of film.children){const on=f&&b.dataset.to===f.id;if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');if(on)film.scrollTo({left:b.offsetLeft-film.clientWidth/2+b.offsetWidth/2,behavior:calm?'auto':'smooth'});}
     clearTimeout(aim.wait);aim.wait=setTimeout(aim,320);pin();
   }
@@ -113,11 +161,11 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
     dock.hidden=false;dock.setAttribute('aria-label',T('Колесо миров'));dock.innerHTML=out.map(m=>`<button type="button" data-world="${esc(m.id)}" class="${near.includes(m)?'moon':''}"${m.id===w.id?' aria-current="true"':''}><img src="${esc(m.thumb)}" alt=""><span>${esc(m.title)}</span></button>`).join('')+(o?`<button type="button" data-world="${esc(o.id)}" class="set"><img src="${esc(o.thumb)}" alt=""><span>${esc(T(other[1]))}</span></button>`:'');
     const on=dock.querySelector('[aria-current]');if(on)dock.scrollLeft=on.offsetLeft-dock.clientWidth/2+on.offsetWidth/2;
   }
-  function clean(){free();for(const f of watch)f();watch=[];if(life)life.clear();life=time=null;if(aged&&!window.GenesisEpochs)age()(null);aged=false;clearTimeout(aim.wait);cancelAnimationFrame(run);cancelAnimationFrame(pinning);pins.hidden=film.hidden=true;list=[];current=null;posed=undefined;box.classList.remove('dense');if(el.contains(gauges))home.insertBefore(gauges,after);el.textContent='';}
+  function clean(){stopGlide();clearTimeout(rest);kept=null;grown.disconnect();for(const f of watch)f();watch=[];if(life)life.clear();life=time=null;if(aged){aged=false;if(!window.GenesisEpochs)age()(null);}clearTimeout(aim.wait);cancelAnimationFrame(run);cancelAnimationFrame(pinning);pins.hidden=film.hidden=true;list=[];current=null;posed=undefined;box.classList.remove('dense','aging');if(el.contains(gauges))home.insertBefore(gauges,after);el.textContent='';}
   async function show(w,species){
     const me=++turn,same=now&&now.id===w.id;now=w;clean();if(!same)scroller().scrollTop=0;el.classList.remove('in');void el.offsetWidth;el.classList.add('in');
     const top=part('opening','',`<h2></h2><p class="lead"></p>`,{film:{img:w.thumb,name:w.title}}),about=w.about||w.line||'';top.querySelector('h2').textContent=w.title;
-    top.querySelector('.lead').outerHTML=fold(about).replace('<p>','<p class="lead">');list=[top];track();
+    top.querySelector('.lead').outerHTML=fold(about).replace('<p>','<p class="lead">');list=[top];track();root.classList.add('paged');
     const [told,all,craft]=await Promise.all([json(`stories/${T.code}.json`),family(w),S.craft&&(w.solar||w.set==='solar')?json('craft/index.json').then(i=>i&&i[w.id]?json(`craft/${w.id}.json`):null):null]);if(me!==turn)return;
     const text=told&&(told[w.id]||told[w.like])||[],stops=STOPS[w.id]||[],spots=w.swarm?[]:(w.highlights||[]).map((h,i)=>({h,i,pose:h.lat!=null?[h.lat,h.lon,h.distanceKm||w.radiusKm]:null})).filter(p=>p.h.text);
     const down=(p,i)=>p||i!=null?`<button type="button" class="flyto" ${p?`data-dive="${p.join()}"`:`data-place="${i}"`}>${esc(T('Подлететь'))}</button>`:'';
@@ -142,9 +190,8 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
   // What the model says about life here. Everything heavy waits until the reader comes near it.
   function living(w,me,species){
     const p=w.atlas,base=`atlas/${p.slug}/`,beast=p.crew&&p.crew[0]?{img:base+p.crew[0],cls:'whole'}:{icon:ICON.living};
-    if(p.ages){const s=part('ages','','',{dense:true,film:{img:w.thumb,name:T('Эволюция'),cls:'young'}});const slot=document.createElement('section');s.words.append(slot);
-      near(s,async()=>{try{await script('atlas/time.js');if(me!==turn)return;time=window.GenesisTime.mount(slot,age&&age()?{age:t=>{aged=t!=null;age()(t,base);}}:{});const notes=new MutationObserver(()=>{const f=slot.querySelector('.gt-in>.gt-foot');if(f){const d=document.createElement('details');d.className='gt-more';d.innerHTML=`<summary>${esc(T('Подробнее'))}</summary>`;f.replaceWith(d);d.append(f);}});notes.observe(slot,{childList:true});watch.push(()=>notes.disconnect());time.show({base}).then(()=>{const m=window.GenesisEpochs&&GenesisEpochs.t;if(m!=null&&time)time.go(m);});     // the moment of the common scale
-      }catch(e){console.warn(e);s.hidden=true;strip();}});}
+    if(p.ages){const s=part('ages','','',{dense:!(age&&age()),film:{img:w.thumb,name:T('Эволюция'),cls:'young'}});const slot=document.createElement('section');s.words.append(slot);
+      near(s,async()=>{try{await script('atlas/time.js');if(me!==turn)return;time=window.GenesisTime.mount(slot,age&&age()?{age:t=>{aged=t!=null;age()(t,base);}}:{});const notes=new MutationObserver(()=>{const f=slot.querySelector('.gt-in>.gt-foot');if(f){const d=document.createElement('details');d.className='gt-more';d.innerHTML=`<summary>${esc(T('Подробнее'))}</summary>`;f.replaceWith(d);d.append(f);}});notes.observe(slot,{childList:true});watch.push(()=>notes.disconnect());time.show({base}).then(()=>{const m=window.GenesisEpochs&&GenesisEpochs.t;if(m!=null&&time)time.go(m);});}catch(e){console.warn(e);s.hidden=true;strip();}});}
     if(S.walks&&S.walks.includes(p.slug)){const s=part('walk','','',{dense:true,film:{...beast,name:T('Звери')}});
       near(s,async()=>{try{const {walk}=await import('./walk.js'+V);if(me!==turn)return;const q=await walk(s.words,p.slug);if(!q){s.hidden=true;strip();}else if(me!==turn)q.close();else watch.push(()=>q.close());}catch(e){console.warn(e);s.hidden=true;strip();}});}
     if(p.stage==='animals'&&S.gravity){const s=part('weight','','',{dense:true});near(s,async()=>{try{await script('weight.js');if(me!==turn)return;const stop=await window.GenesisWeight(s.words,p);if(me!==turn)stop();else watch.push(stop);}catch(e){console.warn(e);s.hidden=true;}});}
@@ -153,7 +200,7 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
       await script('atlas/words.js');if(window.GENESIS_WORDS.code!==T.code)window.GENESIS_WORDS=window.GENESIS_WORDS.again();
       await script('atlas/life.js');if(!(window.ATLAS&&window.ATLAS[p.slug]))await script(base+'atlas.js');if(me!==turn)return;
       life=window.GenesisLife.mount(s.querySelector('.holder'),{base:'atlas/',onpick:id=>onpick(w,id)});life.show(p,window.ATLAS[p.slug],species);s.querySelector('.verdict').textContent=life.verdict();
-      if(species)bring(s.querySelector('#card'),'auto');
+      if(species){const c=s.querySelector('#card');if(c){stopGlide();scroller().scrollTop=clamp(topOf(c)-10,...limits(s));follow();place();}}
     }catch(e){console.warn(e);s.querySelector('.verdict').textContent=T('Не загрузились данные')+' '+p.slug;}};
     if(species)go();else near(s,go);
   }
@@ -161,9 +208,9 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
     const pl=e.target.closest('[data-place]'),d=e.target.closest('[data-dive]'),c=e.target.closest('[data-craft]'),m=e.target.closest('[data-world]');
     if(pl)visit(now,+pl.dataset.place);else if(d){const [lat,lon,km]=d.dataset.dive.split(',').map(Number);dive(now,{lat,lon,distance:km*400});}else if(c)open(c.dataset.craft,true);else if(m)open(m.dataset.world);
   });
-  for(const e of [film,pins])e.addEventListener('click',x=>{const b=x.target.closest('[data-to]'),s=b&&document.getElementById(b.dataset.to);if(s)reach(s);});
+  for(const e of [film,pins])e.addEventListener('click',x=>{const b=x.target.closest('[data-to]'),s=b&&document.getElementById(b.dataset.to);if(s)bring(s);});
   dock.addEventListener('click',e=>{const b=e.target.closest('[data-world]');if(b)open(b.dataset.world);});
   film.addEventListener('wheel',e=>{if(film.scrollWidth<=film.clientWidth)return;e.preventDefault();e.stopPropagation();film.scrollLeft+=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;},{passive:false});
-  return {show,shelf:w=>shelf(w,[]),leave(){turn++;const v=posed&&view();clean();dock.hidden=true;now=map=null;if(v){if(v.rise)v.rise();else v.home();}},speak(w){if(now){const b=scroller(),at=b.scrollTop;show(w||now).then(()=>{b.scrollTop=at;});}},get world(){return now;}};
+  return {show,shelf:w=>shelf(w,[]),leave(){turn++;const v=posed&&view();clean();dock.hidden=true;now=map=null;root.classList.remove('paged');if(v){if(v.rise)v.rise();else v.home();}},speak(w){if(now){const b=scroller(),at=b.scrollTop;show(w||now).then(()=>{b.scrollTop=at;});}},get world(){return now;}};
 };
 })();

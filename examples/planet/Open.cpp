@@ -1,8 +1,9 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
+#include "Drifts.h"
 #include "Ground.h"
 #include "Json.h"
+#include "Moonlet.h"
 #include "Rock.h"
-#include "Scars.h"
 #include "Seabed.h"
 #include "Volcanoes.h"
 #include <algorithm>
@@ -11,7 +12,8 @@
 
 namespace genesis::planet {
 namespace {
-std::vector<std::uint8_t> three(const Picture& p) {
+std::vector<std::uint8_t> three(Picture& p) {
+    if (!p.rgb.empty()) return p.rgb.size()==std::size_t(p.width)*std::size_t(p.height)*3 ? std::move(p.rgb) : std::vector<std::uint8_t>();
     std::vector<std::uint8_t> o;
     if (!p.rgba) return o;
     const auto n=std::size_t(p.width)*std::size_t(p.height);
@@ -40,7 +42,7 @@ CrustKind crustOf(std::string_view name, double craters) {
 }
 } // namespace
 
-std::unique_ptr<Surface> open(const Maps& m) {
+std::unique_ptr<Surface> open(Maps m) {
     const Json g(m.globe);
     if (!m.relief || m.width<8 || m.height*2!=m.width || !g.has("radiusKm")) return nullptr;
     Look l;
@@ -59,31 +61,35 @@ std::unique_ptr<Surface> open(const Maps& m) {
     l.herb=g.color("plants.ground.leafColor",l.leaf);
     Fields f;
     f.width=m.width;
-    f.height=Fields::heights({m.relief,std::size_t(m.width)*std::size_t(m.height)*2},m.width);
+    f.packed=Fields::heights({m.relief,std::size_t(m.width)*std::size_t(m.height)*2},m.width);
     f.life=three(m.life); f.ground=three(m.ground);
     // The packing of the pictures puts blue, which means ice, along coasts. No ice outlives a warm month above 13 C.
     if (f.life.size()==f.ground.size()) for (std::size_t i=0;i<f.life.size();i+=3) {
         const double warm=l.coldC+(l.hotC-l.coldC)*f.ground[i+1]/255.0, t=std::clamp((warm-8)/5,0.0,1.0);
         f.life[i+2]=std::uint8_t(std::max(f.life[i+2]-8,0)*(255/247.0)*(1-t*t*(3-2*t)));
     }
-    if (m.color.rgba && m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
+    if (m.color.height*2==m.color.width && !m.color.tones.tone.empty()) { f.tones=std::move(m.color.tones); f.seenWidth=m.color.width; }
+    else if (m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
     if (!f.whole()) return nullptr;
-    if (!l.sea) return std::make_unique<Ground>(l,std::move(f));
+    if (!l.sea) {
+        auto dry=std::make_unique<Ground>(l,std::move(f));
+        if (l.icy || dry->slabby()) return dry;
+        return std::make_unique<Drifts>(std::move(dry),l.pressurePa>100);
+    }
     Seabed::Model s;
     s.seed=std::uint32_t(std::uint64_t(double(l.seed))%100003); s.coldC=l.coldC; s.hotC=l.hotC; s.rock={l.rock.r,l.rock.g,l.rock.b}; s.width=f.width/2;
     if (l.earth) s.reefY=.5;
     for (std::size_t i=0;i<f.life.size();i+=3) { s.warmth.push_back(f.ground[i+1]); s.ice.push_back(f.life[i+2]); }
     std::unique_ptr<Surface> ground=std::make_unique<Ground>(l,std::move(f));
-    if (l.earth) ground=std::make_unique<Scars>(std::move(ground));
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;
     return std::make_unique<Seabed>(std::make_unique<Volcanoes>(std::move(ground),earth ? std::span<const Volcano>(kEarthVolcanoes) : own),std::move(s));
 }
 
-std::unique_ptr<Surface> openRock(const Shape& m) {
+std::unique_ptr<Surface> openRock(Shape m) {
     const Json g(m.body);
     const double km=g.number("facts.radiusKm");
-    if (!m.mesh || !(km>0)) return nullptr;
+    if (!(km>0)) return nullptr;
     RockLook l;
     l.radiusM=km*1000;
     l.craters=g.number("view.craters",.8); l.grit=g.number("view.grit",.5); l.start=g.number("view.start",.06); l.spots=g.number("view.spots",.10);
@@ -92,8 +98,20 @@ std::unique_ptr<Surface> openRock(const Shape& m) {
     const Color c=g.color("view.color",{l.color[0],l.color[1],l.color[2]});
     l.color[0]=c.r; l.color[1]=c.g; l.color[2]=c.b;
     RockSkin skin;
-    if (m.color.rgba && m.color.width>1 && m.color.height>1) skin={m.color.width,m.color.height,three(m.color)};
-    auto rock=std::make_unique<Rock>(l,std::span(m.mesh,m.size),std::move(skin));
+    if (m.color.tones.whole()) skin={m.color.width,m.color.height,{},std::move(m.color.tones)};
+    else if ((m.color.rgba || !m.color.rgb.empty()) && m.color.width>1 && m.color.height>1) skin={m.color.width,m.color.height,three(m.color)};
+    std::span<const std::uint8_t> mesh(m.mesh,m.size);
+    std::vector<std::uint8_t> made;
+    if (!m.mesh) {      // nobody has measured its shape: Moonlet.h
+        if (!g.has("view.axes.2")) return nullptr;
+        MoonletLook q;
+        for (int k=0;k<3;++k) q.axes[k]=g.number("view.axes."+std::to_string(k),1);
+        q.smooth=g.number("view.smooth"); q.lobe=g.number("view.lobe"); q.craters=l.craters; q.seed=2166136261u;
+        for (const char c:id) q.seed=(q.seed^std::uint8_t(c))*16777619u;
+        l.seed=q.seed%100003;
+        made=Moonlet(q).shape(); mesh=made;
+    }
+    auto rock=std::make_unique<Rock>(l,mesh,std::move(skin));
     if (!rock->whole()) return nullptr;
     return rock;
 }

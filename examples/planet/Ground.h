@@ -37,29 +37,34 @@ struct Look {
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};
 };
 // Height is width x width/2 in metres. Life (trees, herbs, ice) and ground (sand, warmth, tone) are half as wide, three
-// bytes a pixel; seen is a measured colour of any width, sRGB, and may be empty.
+// bytes a pixel; seen is a measured colour of any width, sRGB, and may be empty. The heights may come packed instead, half the size:
+// every worker of a page keeps maps of its own.
 struct Fields {
     int width=0, seenWidth=0;
     std::vector<float> height;
+    std::vector<std::int16_t> packed;                // of height.bin: steps of 2 m above the sea, of 8 m below it
     std::vector<std::uint8_t> life, ground, seen;
+    Tones tones;                                     // instead of `seen`
+    bool pictured() const { return !seen.empty() || !tones.tone.empty(); }
     // The differences of height.bin, already out of zlib: the low bytes, then the high ones.
-    static std::vector<float> heights(std::span<const std::uint8_t> raw,int width) {
+    static std::vector<std::int16_t> heights(std::span<const std::uint8_t> raw,int width) {
         const auto n=std::size_t(width)*std::size_t(width/2);
-        std::vector<float> h(raw.size()==2*n ? n : 0);
+        std::vector<std::int16_t> h(raw.size()==2*n ? n : 0);
         std::uint16_t last=0;
         for (std::size_t i=0;i<h.size();++i) {
             if (i%std::size_t(width)==0) last=0;
             const unsigned zig=unsigned(raw[i])|unsigned(raw[n+i])<<8;
             last=std::uint16_t(last+std::uint16_t((zig>>1)^(0u-(zig&1u))));
-            const int v=std::int16_t(last);
-            h[i]=float(v>0 ? v*2 : v*8);
+            h[i]=std::int16_t(last);
         }
         return h;
     }
+    double high(std::size_t i) const { if (packed.empty()) return height[i]; const int v=packed[i]; return v>0 ? v*2 : v*8; }
     bool whole() const {
         const auto n=std::size_t(width)*std::size_t(width/2);
-        return width>=8 && height.size()==n && life.size()==n/4*3 && ground.size()==n/4*3 &&
-               (seen.empty() || seen.size()==std::size_t(seenWidth)*std::size_t(seenWidth/2)*3);
+        return width>=8 && (packed.empty() ? height.size() : packed.size())==n && life.size()==n/4*3 && ground.size()==n/4*3 &&
+               (seen.empty() || seen.size()==std::size_t(seenWidth)*std::size_t(seenWidth/2)*3) &&
+               (tones.tone.empty() || (tones.whole() && tones.width==seenWidth && tones.height*2==seenWidth));
     }
 };
 
@@ -302,6 +307,11 @@ private:
         }
         return o;
     }
+    static Vec pixels(const Tones& m,const Window& q) {
+        Vec o;
+        for (std::size_t j=0;j<4;++j) for (std::size_t i=0;i<4;++i) o=o+m.at(q.x[i],q.y[j])*(q.wx[i]*q.wy[j]/255);
+        return o;
+    }
     static void onMap(const Vec& n,double& u,double& v) {
         const double c=std::hypot(n.x,n.z);
         u=(c<1e-9 ? 0 : std::atan2(-n.z,n.x))/(2*kPi)+.5;
@@ -331,7 +341,7 @@ private:
             onMap(n,u,v);
             u+=bx[l]*per/std::max(c,.12); v+=by[l]*per*2;
             const Window q=window(u,v,maps.width), half=window(u,v,maps.width/2);
-            const auto cell=[&](std::size_t i,std::size_t j) { return double(maps.height[std::size_t(q.y[j])*std::size_t(maps.width)+std::size_t(q.x[i])]); };
+            const auto cell=[&](std::size_t i,std::size_t j) { return maps.high(std::size_t(q.y[j])*std::size_t(maps.width)+std::size_t(q.x[i])); };
             const double h0=cell(1,1);
             double m=0, mm=0, x=0, y=0;
             for (std::size_t j=0;j<4;++j) for (std::size_t i=0;i<4;++i) {
@@ -854,11 +864,11 @@ private:
             rocky=mix(rocky,s.slab,Real(near)); sandy=mix(sandy,(unit-s.slab)*Real(.55),Real(near));
         }
         Three<Real> seen{zero,zero,zero};
-        if (!maps.seen.empty()) {                    // the colour a satellite saw gives the tone, the drawn ground its pattern
+        if (maps.pictured()) {                    // the colour a satellite saw gives the tone, the drawn ground its pattern
             for (int l=0;l<kLanes;++l) {
                 double u, v;
                 onMap({double(p.n.x[l]),double(p.n.y[l]),double(p.n.z[l])},u,v);
-                const Vec c=pixels(maps.seen,maps.seenWidth,window(u,v,maps.seenWidth));
+                const Window q=window(u,v,maps.seenWidth); const Vec c=maps.seen.empty() ? pixels(maps.tones,q) : pixels(maps.seen,maps.seenWidth,q);
                 seen.x[l]=float(c.x*c.x); seen.y[l]=float(c.y*c.y); seen.z[l]=float(c.z*c.z);
             }
             const double near=ramp(8000,200,step);
@@ -873,7 +883,7 @@ private:
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);
             Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));
-            if (!maps.seen.empty()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85));    // dry grass has the tone the satellite saw
+            if (maps.pictured()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85));    // dry grass has the tone the satellite saw
             col=mix(col,blade,grass*Real(.93));
             // Woods: their crowns from afar; near, where a viewer stands the trees, the floor under them.
             const double afar=ramp(1,3,step);

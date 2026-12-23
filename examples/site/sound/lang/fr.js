@@ -66,5 +66,13 @@ GENESIS_LANG({
 "Она выше солнечной в {x} раза.":"Elle est {x} fois plus haute que celle du Soleil.",
 "Она ниже солнечной в {x} раза.":"Elle est {x} fois plus basse que celle du Soleil.",
 "Она почти как у Солнца.":"Elle est presque celle du Soleil.",
-"У красных карликов такие колебания пока никто уверенно не наблюдал.":"Chez les naines rouges, personne n’a encore observé de telles oscillations avec certitude."
+"У красных карликов такие колебания пока никто уверенно не наблюдал.":"Chez les naines rouges, personne n’a encore observé de telles oscillations avec certitude.",
+"Одно колебание длится {t}, мы ускорили его в десять миллионов раз. Чем тяжелее дыра, тем оно дольше.":"Une oscillation dure {t} ; nous l’avons accélérée dix millions de fois. Plus le trou est lourd, plus elle est longue.",
+"Волны в газе":"Ondes dans le gaz",
+"Волны вокруг дыры в Персее":"Ondes autour du trou noir de Persée",
+"Здесь звук настоящий: скопление Персея полно горячего газа, и дыра гонит по нему волны давления. Обсерватория Chandra сняла их в рентгене, а NASA подняла их тон на 57 и 58 октав, в 144 и 288 квадриллионов раз.":"Ici, le son est réel : l’amas de Persée est rempli de gaz chaud et le trou y envoie des ondes de pression. L’observatoire Chandra les a captées en rayons X, et la NASA a relevé leur hauteur de 57 et 58 octaves, soit 144 et 288 millions de milliards de fois.",
+"Слияние":"La fusion",
+"Первое пойманное слияние дыр":"La première fusion de trous noirs captée",
+"Гравитационные волны от слияния двух дыр, из которых родилась эта. Детектор LIGO в Хэнфорде поймал их 14 сентября 2015 года. Скорость настоящая, тон поднят на 400 Гц, чтобы его было слышно. Короткий взлёт тона повторяется, шум вокруг него принадлежит детектору.":"Ondes gravitationnelles de la fusion de deux trous qui a donné naissance à celui-ci. Le détecteur LIGO de Hanford les a captées le 14 septembre 2015. La vitesse est réelle, la hauteur est relevée de 400 Hz pour être audible. La brève montée se répète, le bruit autour vient du détecteur.",
+"Звон дыры":"Vibration du trou"
 });

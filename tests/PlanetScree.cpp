@@ -1,5 +1,6 @@
 // Stones on the ground of any body (examples/planet/Scree.h): they stand on the ground, the same ones every time, few in
 // sand and none in the sea, every level half the size of the one above.
+#include "../examples/planet/Drifts.h"
 #include "../examples/planet/Scree.h"
 #include <cstdio>
 #include <cstring>
@@ -13,7 +14,7 @@ void check(bool ok,const char* what,double value) {
     std::fprintf(stderr,"FAILED %s: %g\n",what,value);
 }
 /// A wavy ball of one kind of ground, half of it under the sea if asked.
-struct Ball final : Surface {
+struct Ball : Surface {
     double r, wave; Cover cover; double level;
     Ball(double r,double wave,Cover c,double level=-1e30) : r(r), wave(wave), cover(c), level(level) {}
     double radius() const override { return r; }
@@ -86,6 +87,54 @@ int main() {
             for (const auto& s : Scree::scatter(shore,t,middle)) if (length(middle+Vec{s.at[0],s.at[1],s.at[2]})<R-s.size) { check(false,"stones only above the sea",l); break; }
         }
         check(before>.004 && before<.015,"smallest stones, metres",before);
+    }
+    {   // Rubble in swarms, drifts round its larger stones.
+        constexpr double R=3.389e6;
+        constexpr int n=64;
+        Cover soil=rock; soil.rock=0;
+        const Drifts mars(std::make_unique<Ball>(R,.2,soil),true);
+        const int l=Scree::last(R)-1;
+        int most=0, least=1<<20;
+        double off=0;
+        for (int k=0;k<60;++k) {
+            Vec middle;
+            const auto at=std::int32_t(std::ldexp(.37,l));
+            const auto all=Scree::scatter(mars,Tile{2,l,at+k*11,at},middle);
+            most=std::max(most,int(all.size())); least=std::min(least,int(all.size()));
+            for (const auto& s : all) { const Vec p=middle+Vec{s.at[0],s.at[1],s.at[2]}; off=std::max(off,std::fabs(length(p)-R-mars.height(normalize(p),.02))/s.size); }
+        }
+        check(most>500,"stones in a swarm",most);
+        check(least<150,"bare ground between swarms",least);
+        check(off<1.3,"no stone hangs or is buried in a drift, in its radii",off);
+        // Tiles meet, and what the camera and the stones feel is what is drawn.
+        double gap=0, apart=0, high=0;
+        for (int level : {19,21,24}) for (int k=0;k<6;++k) {
+            const auto at=std::int32_t(std::ldexp(.37,level));
+            const Tile a{2,level,at+k*3,at}, b{2,level,a.x+1,at};
+            constexpr int w=n+3;
+            std::vector<double> A(w*w), B(w*w), bare(w*w); std::vector<Cover> c(w*w);
+            mars.fill(a,n,A.data(),c.data()); mars.fill(b,n,B.data(),c.data()); mars.land().fill(a,n,bare.data(),c.data());
+            for (int j=0;j<=n;++j) gap=std::max(gap,std::fabs(A[std::size_t((j+1)*w+n+1)]-B[std::size_t((j+1)*w+1)]));
+            for (std::size_t i=0;i<A.size();++i) high=std::max(high,A[i]-bare[i]);
+            const double step=a.side(R)/n;
+            for (int j=0;j<=n;j+=5) for (int i=0;i<=n;i+=5) apart=std::max(apart,std::fabs(mars.height(a.at(double(i)/n,double(j)/n),step)-A[std::size_t((j+1)*w+i+1)]));
+        }
+        check(gap==0,"tiles meet across drifts",gap);
+        check(apart<1e-6,"the height felt is the height drawn",apart);
+        check(high>.1 && high<2,"drifts, metres",high);
+    }
+    {   // Titan: rounded cobbles up to a size, hardly a block above it.
+        struct Stream : Ball { using Ball::Ball; double cobbles() const override { return .075; } };
+        constexpr double R=2.5747e6;
+        Cover soil=rock; soil.rock=0;
+        const Drifts titan(std::make_unique<Stream>(R,.2,soil),true);
+        int broken=0, large=0, small=0;
+        for (int l=Scree::first(R);l<=Scree::last(R);++l) for (int k=0;k<20;++k) {
+            Vec middle; const auto at=std::int32_t(std::ldexp(.37,l));
+            for (const auto& s : Scree::scatter(titan,Tile{2,l,at+k,at},middle)) { broken+=s.kind%12<4 || s.kind%12>7; (s.size>.18 ? large : small)++; }
+        }
+        check(broken==0,"every stone of a stream is rounded",broken);
+        check(large*8<small,"blocks among cobbles",double(large)/std::max(small,1));
     }
     if (!failures) std::puts("planet scree: ok");
     return failures ? 1 : 0;

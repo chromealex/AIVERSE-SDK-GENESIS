@@ -1,0 +1,98 @@
+// Grass of the world viewer from the engine's Terra (TerraWeaveGrassTuft.h): every blade, stem and spikelet of a tuft.
+//
+//   clang++ -std=c++20 -O2 -I$AIVERSE_ROOT tools/world/grass.cpp -o grass && ./grass examples/world/plants/grass.bin
+//
+// Three levels of ribbons for the meadow, fewer blades and each wider, so it keeps its cover while its triangles fall; then
+// the pieces themselves, from which Grass.h grows the tufts at the feet with as many vertices as they need. No pictures.
+// File: 'GRS1', number of tufts; then for each: kind (0 low lawn, 1 dry tussock, 2 green meadow, 3 marsh), height (float),
+// 3 x (vertices, indices), then vertices (20 bytes: float3 position, normal as 3 bytes + how far up the tuft, brightness,
+// dryness, sway, transmission) and uint16 indices, level by level. After them 'GRN1' and for each tuft: uint32 strips and
+// seeds; a strip: 7 x (int16x3 place / 400 cm, uint8 half the width / 200 cm, int8x3 upper side, uint8 dryness, 0), uint8
+// what (0 blade, 1 stem, 2 litter), a number of its own, 2 x 0; a seed: from, to int16x3, uint8 width / 200 cm, dryness, number, 0.
+#include "engine/world/TerraWeaveGrassTuft.h"
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <numeric>
+#include <string>
+#include <vector>
+using namespace aiverse::terraweave;
+using V=SprigVec;
+
+struct Node { V at, up, half; float dry=0, sway=0; };
+struct Strip { Node node[7]; int what=0; float own=0; };
+struct Seed { V from, to; float width=0, dry=0, own=0; };
+struct Kind { int kind; const char* form; int variant; int blades[3]; float wide[3]; };
+
+int main(int argc, char** argv) {
+    if (argc<2) { std::fprintf(stderr,"grass OUT/grass.bin\n"); return 2; }
+    std::vector<Kind> all;
+    for (const auto& [k,f,n]:{std::tuple{0,"savanna-lawn",2},{1,"savanna-tussock",1},{1,"savanna-plume",1},{2,"fescue",1},{2,"timothy",1},{3,"sedge",2}}) for (int v=0;v<n;++v)
+        all.push_back(k==0 ? Kind{k,f,v,{140,55,16},{1.5f,2.6f,6}} : k==3 ? Kind{k,f,v,{150,60,20},{1.15f,1.9f,4}} : Kind{k,f,v,{230,85,26},{1.5f,2.7f,6}});
+    std::string far, near="GRN1"; const auto put=[](std::string& to, const auto& v) { to.append(reinterpret_cast<const char*>(&v),sizeof v); };
+    const auto byte=[](float v) { return std::uint8_t(std::lround(std::clamp(v,0.f,1.f)*255)); };
+    far="GRS1"; put(far,std::uint32_t(all.size()));
+    for (const auto& k:all) {
+        using namespace sprig_detail;
+        const auto& form=*findGrassTuft(k.form); GrassTuftTier tier{6,1,1,1,3,6,.42f,0,0,false};
+        const auto mesh=buildGrassTuft(form,detail::mix64(1000003+std::uint64_t(k.variant)*7919+form.name.size()*104729),tier);
+        const auto& v=mesh.vertices; const auto p=[&](std::size_t i) { return V{v[i].x,v[i].y,v[i].z}; }; const auto n=[&](std::size_t i) { return V{v[i].nx,v[i].ny,v[i].nz}; };
+        Rng g{detail::mix64(std::uint64_t(k.variant)*77+form.name.size())}; std::vector<Strip> strips; std::vector<Seed> seeds; struct Head { V at[2]; float wide; std::size_t from, to; }; std::vector<Head> heads; std::size_t stem=0, own=0;
+        const auto head=[&] { if (seeds.size()<=own) return; const auto& s=strips[stem]; const V top=s.node[6].at, d=normalize(top-s.node[5].at); float low=9e9f, high=-9e9f, r=0;
+            for (std::size_t i=own;i<seeds.size();++i) for (const V q:{seeds[i].from,seeds[i].to}) { const V e=q-top; const float a=dot(e,d); low=std::min(low,a); high=std::max(high,a); const V o=e-d*a; r+=std::sqrt(dot(o,o))/float(2*(seeds.size()-own)); }
+            heads.push_back({{top+d*low,top+d*high},r*1.1f+.05f,own,seeds.size()}); own=seeds.size(); };
+        for (std::size_t i=0;i<v.size();) {
+            const int strip=int(v[i].u*16); Strip s; s.own=g.unit();
+            if (strip<8) { for (int r=0;r<7;++r) { const std::size_t a=i+std::size_t(r)*3; auto& q=s.node[r]; const bool tip=r==6; q.at=p(tip ? a : a+1); q.up=n(tip ? a : a+1); q.half=tip ? V{} : (p(a+2)-p(a))*.5f; q.dry=float(v[a].color>>8&255)/255; q.sway=float(v[a].color>>24)/255; } i+=19; strips.push_back(s); }
+            else if (strip==8 && std::fabs(v[i].v-v[i+2].v)>1e-4f) { // a twig of the head: three pairs
+                s.what=1; for (int r=0;r<7;++r) { const float t=float(r)/3; const int j=std::min(int(t),1); const auto mid=[&](int k) { return (p(i+std::size_t(k)*2)+p(i+std::size_t(k)*2+1))*.5f; }; auto& q=s.node[r]; const V a=mid(j), e=mid(j+1)-a; q.at=a+e*(t-float(j)); q.up=n(i); q.half=normalize(p(i+1)-p(i))*.012f; q.dry=float(v[i].color>>8&255)/255; q.sway=1; } i+=6; strips.push_back(s); }
+            else if (strip==8) { head(); s.what=1; for (int r=0;r<7;++r) { const std::size_t a=i+std::size_t(r)*4; auto& q=s.node[r]; q.at=(p(a)+p(a+1)+p(a+2))*(1/3.f); q.up=n(a); q.half=p(a)-q.at; q.dry=float(v[a].color>>8&255)/255; q.sway=float(v[a].color>>24)/255; } i+=28; stem=strips.size(); strips.push_back(s); }
+            else if (strip==9) { const V a=p(i), b=p(i+3); const V w=p(i+1)-p(i+2); seeds.push_back({a,b,std::sqrt(dot(w,w)),float(v[i].color>>8&255)/255,g.unit()}); i+=4; }
+            else { std::fprintf(stderr,"%s: strip %d\n",k.form,strip); return 1; }
+        }
+        head();
+        // Dead leaves of other years lie between the tufts, curled as they dried.
+        const std::size_t standing=strips.size();
+        for (int i=0;i<(k.kind==2 ? 16 : 30);++i) {
+            Strip s; s.what=2; s.own=g.unit(); const float a=g.unit()*6.28f, r=form.spreadCm*(.5f+2.2f*std::sqrt(g.unit())), long_=form.heightCm*g.range(.10f,.42f), wide=form.widthCm*g.range(.35f,.6f), bend=g.bell(1.6f), rise=g.range(.1f,1.4f); float way=g.unit()*6.28f; V at{std::cos(a)*r,.25f,std::sin(a)*r};
+            for (int q=0;q<7;++q) { const float t=float(q)/6; const V d{std::cos(way),0,std::sin(way)}, across{-d.z,g.bell(.5f),d.x}; auto& o=s.node[q]; o.at={at.x,.22f+rise*std::sin(t*3.1f)*g.range(.7f,1.2f),at.z}; o.up=normalize(V{g.bell(.6f),1,g.bell(.6f)}); o.half=normalize(across)*(wide*.5f*(1.1f-t*.9f)); o.dry=1; at=at+d*(long_/6); way+=bend/6+g.bell(.25f); }
+            strips.push_back(s);
+        }
+        // ---- the meadow's levels
+        float top=0; for (const auto& q:v) top=std::max(top,q.y*.01f); put(far,std::uint32_t(k.kind)); put(far,top);
+        std::vector<std::size_t> rank(standing); std::iota(rank.begin(),rank.end(),0); std::vector<float> size(standing);
+        for (std::size_t i=0;i<standing;++i) { float l=0, w=0; for (int r=0;r<7;++r) { const auto& q=strips[i].node[r]; if (r) { const V e=q.at-strips[i].node[r-1].at; l+=std::sqrt(dot(e,e)); } w=std::max(w,std::sqrt(dot(q.half,q.half))); } size[i]=l*w*g.range(.35f,1); }
+        std::sort(rank.begin(),rank.end(),[&](std::size_t a, std::size_t b) { return size[a]>size[b]; });
+        std::string body[3]; std::uint32_t count[3][2]{}; const int rows[3]={7,4,3};
+        for (int l=0;l<3;++l) {
+            std::string vs; std::vector<std::uint16_t> ix; std::uint32_t nv=0;
+            const auto ribbon=[&](const auto& at, int rows, float wide, float own, bool closed) {
+                const std::uint32_t base=nv;
+                for (int r=0;r<rows;++r) { const Node q=at(float(r)/float(rows-1)); const bool last=r==rows-1 && closed; const V up=normalize(q.up);
+                    for (const float side:{-1.f,1.f}) { if (last && side>0) break; const V o=(last ? q.at : q.at+q.half*(side*wide))*.01f; put(vs,o.x); put(vs,o.y); put(vs,o.z);
+                        for (const float e:{up.x,up.y,up.z}) put(vs,byte(e*.5f+.5f)); put(vs,byte(std::max(o.y,0.f)/top)); put(vs,byte(.55f+.4f*own)); put(vs,byte(q.dry)); put(vs,byte(q.sway)); put(vs,byte(.62f)); ++nv; } }
+                for (int r=0;r+1<rows;++r) { const auto a=std::uint16_t(base+std::uint32_t(r)*2); for (const int o:{0,1,2}) ix.push_back(std::uint16_t(a+o)); if (r+2<rows || !closed) for (const int o:{1,3,2}) ix.push_back(std::uint16_t(a+o)); }
+            };
+            for (std::size_t i=0;i<rank.size() && int(i)<k.blades[l];++i) { const auto& s=strips[rank[i]];
+                ribbon([&](float t) { const float x=t*6; const int j=std::min(int(x),5); const float f=x-float(j); const auto &a=s.node[j], &b=s.node[j+1]; Node o; o.at=a.at+(b.at-a.at)*f; o.up=a.up+(b.up-a.up)*f; o.half=a.half+(b.half-a.half)*f; o.dry=a.dry+(b.dry-a.dry)*f; o.sway=a.sway+(b.sway-a.sway)*f; return o; },rows[l],s.what ? k.wide[l]*1.3f : k.wide[l],s.own,true); }
+            for (std::size_t i=0;i<heads.size() && (l<2 || i%3==0);++i) { const auto& h=heads[i]; const V d=normalize(h.at[1]-h.at[0]), x=normalize(cross(d,V{std::sin(float(i)),.1f,std::cos(float(i))}));
+                if (form.head!=TuftHead::Spike) { // loose: some of its spikelets, larger
+                    const std::size_t all=h.to-h.from, some=std::min(all,std::size_t(l==0 ? 22 : l==1 ? 9 : 5)); const float grow=std::min(l==2 ? 4.5f : 3.f,std::sqrt(float(all)/float(some)));
+                    for (std::size_t q=0;q<some;++q) { const auto& e=seeds[h.from+q*all/some]; const V way=(e.to-e.from)*grow, z=normalize(cross(way,V{std::sin(float(q)),.3f,std::cos(float(q)*1.7f)})); ribbon([&](float t) { Node o; o.at=e.from+way*t; o.half=z*(t<.1f ? .02f : e.width*.5f*grow); o.up=normalize(cross(z,way)); o.dry=e.dry; o.sway=1; return o; },3,1,e.own,true); }
+                } else ribbon([&](float t) { Node o; o.at=h.at[0]+(h.at[1]-h.at[0])*t; o.half=x*(h.wide*(l==2 ? 1.6f : 1.f)*(.25f+.75f*std::sin(3.1f*std::min(1.f,.15f+t)))); o.up=normalize(cross(x,d)); o.dry=form.ripe; o.sway=1; return o; },l==0 ? 5 : 3,1,.3f,true); }
+            count[l][0]=nv; count[l][1]=std::uint32_t(ix.size()); body[l]=vs; body[l].append(reinterpret_cast<const char*>(ix.data()),ix.size()*2); if (ix.size()%2) body[l].append(2,'\0');
+            if (nv>65535) { std::fprintf(stderr,"%s: too many\n",k.form); return 1; }
+        }
+        // Past eighteen hundred spikelets a head is as full with fewer of them, a little larger.
+        if (const std::size_t all=seeds.size(), some=1800; all>some) { const float grow=std::sqrt(float(all)/float(some)); std::vector<Seed> kept; for (std::size_t q=0;q<some;++q) { auto e=seeds[q*all/some]; e.to=e.from+(e.to-e.from)*grow; e.width*=grow; kept.push_back(e); } seeds=std::move(kept); }
+        for (const auto& c:count) { put(far,c[0]); put(far,c[1]); }
+        for (const auto& b:body) far+=b;
+        // ---- the pieces
+        put(near,std::uint32_t(strips.size())); put(near,std::uint32_t(seeds.size())); const auto place=[&](V q) { for (const float e:{q.x,q.y,q.z}) put(near,std::int16_t(std::lround(std::clamp(e*400,-32000.f,32000.f)))); };
+        for (const auto& s:strips) { for (const auto& q:s.node) { place(q.at); put(near,byte(std::sqrt(dot(q.half,q.half))*200/255)); const V up=normalize(q.up); for (const float e:{up.x,up.y,up.z}) put(near,std::int8_t(std::lround(e*127))); put(near,byte(q.dry)); put(near,std::uint8_t(0)); } put(near,std::uint8_t(s.what)); put(near,byte(s.own)); put(near,std::uint16_t(0)); }
+        for (const auto& s:seeds) { place(s.from); place(s.to); put(near,byte(s.width*200/255)); put(near,byte(s.dry)); put(near,byte(s.own)); put(near,std::uint8_t(0)); }
+        std::printf("%s.%d: %.2f m, triangles %u %u %u, close up %zu strips %zu seeds\n",k.form,k.variant,top,count[0][1]/3,count[1][1]/3,count[2][1]/3,strips.size(),seeds.size());
+    }
+    std::ofstream(argv[1],std::ios::binary)<<far<<near; std::printf("%zu KB\n",(far.size()+near.size())/1024);
+}

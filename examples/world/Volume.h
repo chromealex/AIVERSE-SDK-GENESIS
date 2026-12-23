@@ -278,11 +278,12 @@ float volumeMany(float od,float c){ return exp(-od)*volumePhase(c)*1.5+exp(-od*.
     static constexpr const char* kMarch=R"(
 layout(location=0) out vec4 o; layout(location=1) out vec4 oF;
 void main(){ vec3 d=lensRay(vUv); float end=volumeEnd(vUv,d), steps=uMore.z; vec2 s; o=vec4(0.,0.,0.,1.); oF=vec4(farPut(-1.),farPut(end)); if(!volumeSpan(d,end,s)||s.y<=s.x) return;
-  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uJit), t=s.x, T=1., wt=0., w=0., last=0., was=0., walk=0.; vec3 S=vec3(0.); bool first=true;
-  for(float i=0.;i<steps;i++){ float foot=max(t*uFoot,1e-3), h=volumeStep(d*t,t,foot,t<walk?max(last,2e-8):last), far=max(t,(s.y-s.x)*.004); h=max(h,min(far*(pow(max(s.y/far,1.),1./(steps-i))-1.),(s.y-t)*.5)); h=min(h,(s.y-s.x)*.14); if(first){ t+=h*jit; first=false; } if(t>=s.y) break;
+  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uJit), t=s.x, T=1., wt=0., w=0., last=0., was=0., walk=0., owed=1.; vec3 S=vec3(0.), L=vec3(0.); bool first=true;
+  for(float i=0.;i<steps;i++){ float foot=max(t*uFoot,1e-3), h=volumeStep(d*t,t,foot,t<walk?max(last,2e-8):last), far=max(t,(s.y-s.x)*.004); h=max(h,min(far*(pow(max(s.y/far,1.),1./(steps-i))-1.),(s.y-t)*.5)*(.5+fract(jit+i*.61803399))); h=min(h,(s.y-s.x)*.14); if(first){ t+=h*jit; first=false; } if(t>=s.y) break;
     vec3 p=d*t; vec4 m=volumeMatter(p,foot);
     if(m.a>0.){ if(last<=0.&&was>0.){ float f=volumeStep(p,t,foot,m.a); if(was>f*1.6){ walk=t; t-=min(was,f*9.)-f*jit; was=0.; last=1e-9; continue; } }   // met it in a long stride: go back, not further than nine steps, and walk up to this place
-      float dt=min(h,s.y-t+h*.5), a=1.-exp(-m.a*dt); S+=T*a*(volumeLight(p,d,m,foot)*m.rgb+volumeGlow(p,m)); wt+=T*a*t; w+=T*a; T*=1.-a; if(T<.006){ T=0.; break; } }
+      float dt=min(h,s.y-t+h*.5), a=1.-exp(-m.a*dt); owed+=T*a; if(owed>.02){ L=volumeLight(p,d,m,foot); owed=0.; } S+=T*a*(L*m.rgb+volumeGlow(p,m));   // light is worked out anew only when it has been spent
+      wt+=T*a*t; w+=T*a; T*=1.-a; if(T<.006){ T=0.; break; } }
     last=m.a>0.?m.a:t<walk?1e-9:0.; was=h; t+=h; }
   if(any(isnan(S))||any(isinf(S))) return; o=vec4(S,T); if(w>0.) oF.xy=farPut(wt/w); }
 )";
