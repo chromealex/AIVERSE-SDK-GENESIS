@@ -254,11 +254,13 @@ function sign(s,near){
 const clockBox=$('#clock');
 function clock(t=scene&&scene.timing){const e=clockBox;box2();e.hidden=!t||!t.text;if(e.hidden)return;spots.hidden=false;letter(e.firstElementChild,t.text);}
 // A small globe with the place under the camera (here.js); a press goes back up over it. It lives on the page, whatever draws the world.
-let here=null,hereOf='';
+let here=null,hereOf='',hereMap=null;
 function locate(s,near){
   const e=$('#here'),w=now.tiny?ground(now):now,on=near&&isFinite(s.lat)&&!s.rings&&w.kind!=='belt'&&w.kind!=='craft'&&w.set!=='holes'&&(!w.deep||w.rogue);if(e.hidden===on)e.hidden=!on;if(!on)return;
   if(!here){if(here===null){here=0;need('here.js').then(()=>{here=window.GenesisHere(e);hereOf='';}).catch(x=>console.warn(x));}return;}
-  if(hereOf!==w.id+(w.face||'')){hereOf=w.id+(w.face||'');const v=((raw.find(b=>b.id===w.id)||{}).view)||{};here.show(w.face?{map:w.face}:w.maps?{globe:w.maps}:v.type==='globe'?{globe:`solar/${w.id}/globe/`}:v.type==='rock'&&v.map!==false||v.type==='giant'?{map:`solar/${w.id}/color.jpg`}:{});e.title=T('Подняться на орбиту над этим местом');e.setAttribute('aria-label',e.title);}
+  // What has no files on the server the scene has made itself; its map may come after the planet, or be another one when an age or a slider changes it.
+  const q=scene&&active()===scene&&scene.view.chart&&s.body?scene.view.chart(s.body):null,v=((raw.find(b=>b.id===w.id)||{}).view)||{},own=q&&!w.face&&(q.files&&q.files.ready||!w.maps&&!v.type)?q:null;
+  if(hereOf!==w.id+(w.face||'')||hereMap!==(own&&own.of)){hereOf=w.id+(w.face||'');hereMap=own&&own.of;here.show(own?{scene:own}:w.face?{map:w.face}:w.maps?{globe:w.maps}:v.type==='globe'?{globe:`solar/${w.id}/globe/`}:v.type==='rock'&&v.map!==false||v.type==='giant'?{map:`solar/${w.id}/color.jpg`}:{});e.title=T('Подняться на орбиту над этим местом');e.setAttribute('aria-label',e.title);}
   here.move(s);
 }
 $('#here').addEventListener('click',()=>{const v=active();if(!v)return;v.rise?v.rise(true):v.home();if(v.wake)v.wake();});
