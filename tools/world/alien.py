@@ -37,26 +37,26 @@ def gas(id, name, au, mass, radius, colour):
 SYSTEMS = [
     (star("life-aera-star", "Aera's star", 4900, .78, .81, .34, 6, 262, 31, 410), [
         rock("life-aera-b", "Aera b", .21, .4, .77, "#9a7058"),
-        alive("life-aera", "Aera", .63, .3, .72, 31, 18, (.115, .050, .105), (.180, .114, .090), (.276, .204, .150), "#b58fa6", .95, pressurePa=220000, oxygenPpm=220000, carbonDioxidePpm=1500, oceanPermille=450),
+        alive("life-aera", "Aera", .63, .3, .72, 31, 18, (.115, .050, .105), (.180, .114, .090), (.276, .204, .150), "#b58fa6", .22, pressurePa=220000, oxygenPpm=220000, carbonDioxidePpm=1500, oceanPermille=450),
         gas("life-aera-d", "Aera d", 1.9, 60, 8.6, "#d8b48c"), gas("life-aera-e", "Aera e", 4.6, 14, 3.9, "#86a9c4")]),
     (star("life-nox-star", "Nox's star", 3100, .16, .19, None, 9, 118, -44, 92), [
         rock("life-nox-b", "Nox b", .028, .8, .94, "#8a5a46"),
-        alive("life-nox", "Nox", .055, 1.3, 1.08, None, 0, (.017, .011, .020), (.162, .078, .051), (.252, .150, .096), "#6e4a44", .2, cloud=.35, oxygenPpm=180000, pressurePa=130000, carbonDioxidePpm=2000, oceanPermille=500),
+        alive("life-nox", "Nox", .055, 1.3, 1.08, None, 0, (.017, .011, .020), (.162, .078, .051), (.252, .150, .096), "#6e4a44", .18, cloud=.35, oxygenPpm=180000, pressurePa=130000, carbonDioxidePpm=2000, oceanPermille=500),
         rock("life-nox-d", "Nox d", .098, 2.1, 1.24, "#b9b2ac")]),
     (star("life-grava-star", "Grava's star", 5400, .93, .9, .68, 6, 35, 12, 650), [
         gas("life-grava-b", "Grava b", .11, 9, 2.9, "#a9b7c8"),
-        alive("life-grava", "Grava", .87, 7.5, 1.68, 15, 26, (.170, .095, .020), (.138, .096, .078), (.240, .180, .126), "#a48a56", .42, pressurePa=300000, oxygenPpm=120000, carbonDioxidePpm=700, oceanPermille=600),
+        alive("life-grava", "Grava", .87, 7.5, 1.68, 15, 26, (.170, .095, .020), (.138, .096, .078), (.240, .180, .126), "#a48a56", .24, pressurePa=300000, oxygenPpm=120000, carbonDioxidePpm=700, oceanPermille=600),
         rock("life-grava-d", "Grava d", 1.7, .2, .62, "#a08c7c"), gas("life-grava-e", "Grava e", 5.8, 420, 12.4, "#d9c09c")]),
     (star("life-lethe-star", "Lethe's star", 5200, .88, .85, .55, 4, 201, 63, 530), [
         rock("life-lethe-b", "Lethe b", .34, .9, .97, "#c0a070"),
-        alive("life-lethe", "Lethe", .8, .12, .6, 40, 12, (.020, .120, .105), (.198, .174, .150), (.330, .300, .252), "#7fa9a4", .85, pressurePa=90000, oxygenPpm=350000, carbonDioxidePpm=1000, oceanPermille=500),
+        alive("life-lethe", "Lethe", .8, .12, .6, 40, 12, (.020, .120, .105), (.198, .174, .150), (.330, .300, .252), "#7fa9a4", .24, pressurePa=90000, oxygenPpm=350000, carbonDioxidePpm=1000, oceanPermille=500),
         gas("life-lethe-d", "Lethe d", 2.6, 95, 9.4, "#cfb79a")]),
     (star("life-vihor-star", "Vihor's star", 5600, .96, .93, .85, 5, 309, -18, 770), [
-        alive("life-vihor", "Vihor", .92, .5, .82, 19, 31, (.200, .055, .030), (.216, .102, .051), (.372, .222, .114), "#c58a58", .75, pressurePa=80000, oxygenPpm=200000, carbonDioxidePpm=400, oceanPermille=80),
+        alive("life-vihor", "Vihor", .92, .5, .82, 19, 31, (.200, .055, .030), (.216, .102, .051), (.372, .222, .114), "#c58a58", .24, pressurePa=80000, oxygenPpm=200000, carbonDioxidePpm=400, oceanPermille=80),
         rock("life-vihor-c", "Vihor c", 1.5, .06, .41, "#9d8a7e"), gas("life-vihor-d", "Vihor d", 3.4, 210, 12.1, "#e0b98e"), gas("life-vihor-e", "Vihor e", 8.9, 19, 4.4, "#7fa3cf")]),
     (star("life-quartz-star", "Quartz's star", 6900, 1.4, 1.48, 4.5, 2.6, 77, 5, 1180), [
         gas("life-quartz-b", "Quartz b", .06, 300, 14.2, "#caa08a"),
-        alive("life-quartz", "Quartz", 2.1, .7, .9, 22, 8, (.250, .075, .035), (.300, .270, .252), (.444, .420, .384), "#d8c4b4", .5, oxygenPpm=350000, magneticPermille=100, pressurePa=90000, carbonDioxidePpm=500, oceanPermille=480),
+        alive("life-quartz", "Quartz", 2.1, .7, .9, 22, 8, (.250, .075, .035), (.300, .270, .252), (.444, .420, .384), "#d8c4b4", .26, oxygenPpm=350000, magneticPermille=100, pressurePa=90000, carbonDioxidePpm=500, oceanPermille=480),
         rock("life-quartz-d", "Quartz d", 3.6, 1.8, 1.17, "#c9cdd2")]),
 ]
 
