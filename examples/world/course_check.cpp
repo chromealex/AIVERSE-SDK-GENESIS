@@ -118,6 +118,7 @@ int main() {
         }
         if(egg>1.12) fail(what+": the disc is drawn out "+std::to_string(egg)+" times");
         ++flights; longest=std::max(longest,t);
+        if(!low && !at && (a==earth || a==mars || a==moon || a==saturn) && (b==earth || b==mars || b==moon || b==saturn) && t>3.4) fail(what+": takes "+std::to_string(t)+" s");
         if(t>=40 || c.body()!=b || (!at && !c.inOverview())) fail(what+": never comes");
         if(!both) fail(what+": the two are never in one picture");
         if(at && (std::fabs(c.spot().distance/at->distance-1)>1e-6 || std::fabs(c.spot().tilt-at->tilt)>1e-6)) fail(what+": another place");

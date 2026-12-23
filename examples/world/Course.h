@@ -371,7 +371,7 @@ private:
         int from=0, to=0;
         course::Quat q, mid;            // at the start and on the top
         Vec off;                        // the point looked at when it all began, from the centre of `from`
-        double distance=1, s=0, v=0, seconds=5, aside=0;
+        double distance=1, s=0, v=0, seconds=5, aside=0, brisk=1;      // brisk: how much shorter than an easy flight of this length
         course::Path path;
     };
     int on_=0, goal_=-1;
@@ -639,6 +639,7 @@ private:
     }
 
     // ---- from body to body
+    static constexpr double kVoyage=3;      // seconds from world to world inside one system, whatever lies between them; one whose ground is not ready is waited for on the way (ready())
     void depart(const Worlds& w, int to) {
         using namespace course;
         // The eye as it is now, whatever it was doing: the point it looks at goes on from the same place.
@@ -656,7 +657,9 @@ private:
             if(ha==hb) { const Vec o=u*.5+w.apart(ha,t.from); if(length(o)>far*.05) back=unit(o)+kNorth*.3; }      // among the moons the planet stays behind them
             t.mid=far>0 ? looking(back,kNorth) : t.q;
         }
-        t.wide=wide(w,to); t.end=t.wide ? then_->distance : 0; trip_=t; route(w); trip_.seconds=t.abroad ? (trip_.path.top>std::log(3*kTop/t.distance)/kRho ? 11 : 8) : clamp(1.6+trip_.path.length*kRho*.17,2.2,7.5);
+        t.wide=wide(w,to); t.end=t.wide ? then_->distance : 0; trip_=t; route(w); const double way=trip_.path.length*kRho, easy=clamp(1.6+way*.17,2.2,7.5);
+        // Never so fast that the picture jumps: a craft far away takes longer.
+        trip_.seconds=t.abroad ? (trip_.path.top>std::log(3*kTop/t.distance)/kRho ? 11 : 8) : std::min(easy,std::max(kVoyage,way/7)); trip_.brisk=t.abroad ? 1 : easy/trip_.seconds;
         spot_=meeting(w,to,b); overview_=!t.wide; if(t.wide) { spot_=*then_; spot_.direction=course::unit(spot_.direction); then_.reset(); } slack_=0; climb_={}; glide_={}; turning_=toDay_=aimed_=free_=near_=false; aside_={}; speed_=0;
     }
     Vec line_;                  // from the point looked at when it began to the destination
@@ -671,7 +674,7 @@ private:
         const Vec to{dot(d,v.axes.x)/l,dot(d,v.axes.y)/l,dot(d,v.axes.z)/l}, side=cross({0,0,-1},to); const double s=length(side), a=std::atan2(s,-to.z);
         const double large=smooth(std::log(.001),std::log(.008),std::log(w.anchor(trip_.to).radius/l));
         if(s>1e-9) aim=side*(std::max(0.,a-.28)*(1-smooth(1.1,2.,a))*large/s);      // one that is passed by is left alone
-        Vec go=(aim-trip_.lean)*std::min(1.,dt*9); const double fast=length(go); if(fast>1.3*dt) go=go*(1.3*dt/fast);
+        Vec go=(aim-trip_.lean)*std::min(1.,dt*9); const double fast=length(go), most=1.3*trip_.brisk*dt; if(fast>most) go=go*(most/fast);
         trip_.lean=trip_.lean+go; const Vec by=trip_.lean*(1-smooth(.93,1,k)); const double turn=length(by); if(turn<1e-9) return;
         const Vec axis=(v.axes.x*by.x+v.axes.y*by.y+v.axes.z*by.z)*(1/turn);
         for(Vec* x:{&v.axes.x,&v.axes.y,&v.axes.z}) *x=*x*std::cos(turn)+cross(axis,*x)*std::sin(turn)+axis*(dot(axis,*x)*(1-std::cos(turn)));
