@@ -1566,6 +1566,7 @@ public:
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) if (i->body!=aged) order.push_back(i->body);
             groundPass(w,h,order);
             fed.clear();
+            if (cities && course.flying() && landing.body==cities->body() && landing.distance<2e4) cities->bound={landing.dir,seconds};
             for (const auto& l:layers) if (open(*l)) for (const auto& i:items) if (shows(*l,i.body)) { l->prepare(*dev,views[std::size_t(i.body)].frame); if (l->host()<0 || l->host()==i.body) fed.insert(l.get()); }
             grow();
         }

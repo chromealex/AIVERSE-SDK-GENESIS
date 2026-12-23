@@ -25,7 +25,7 @@ namespace genesis::world {
 
 class Cities final : public Layer {
 public:
-    struct Wish { enum Kind { World, Raster, Over, Net, Flat, Mesh, Built, Front, Cars } kind=World; int a=0, b=0, detail=0; };   // World: a square of the lights, 4 x 2; Built: of the built share, 2 x 1; Raster: row and column of 6 degrees; Over: x and y of 4 x 4 cells; Net: x and y at zoom 8; the rest: x and y of a cell
+    struct Wish { enum Kind { World, Raster, Over, Net, Flat, Mesh, Built, Front, Cars, Ahead } kind=World; int a=0, b=0, detail=0; };   // World: a square of the lights, 4 x 2; Built: of the built share, 2 x 1; Raster: row and column of 6 degrees; Over: x and y of 4 x 4 cells; Net: x and y at zoom 8; Ahead: a cell the camera comes to, nothing is sent back; the rest: x and y of a cell
     std::function<void(const Wish&)> ask;
     std::size_t most=320u<<20;                      // bytes of houses and streets kept on the GPU
     int side=512;                                   // of a module of a front, dots; 256 on a phone
@@ -135,7 +135,7 @@ public:
     /// The workers bring everything: a wish goes as a tile whose face is its kind, level its detail, x and y its place.
     void wants(std::vector<Want>& list) override { for (const auto& [w,q]:open_) list.push_back({body_,{int(q.kind),q.detail,q.a,q.b},w*.05}); }
     void give(gfx::Device& dev, int, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
-        const Wish w{Wish::Kind(t.face),t.x,t.y,t.level}; const auto side=std::size_t(std::lround(std::sqrt(double(size)))); if (w.kind==Wish::Front) { if (size==std::size_t(side)*std::size_t(side)*8) front(dev,w.a,bytes); else failed(w); return; }
+        const Wish w{Wish::Kind(t.face),t.x,t.y,t.level}; if (w.kind==Wish::Ahead) { ahead_[key(w.a,w.b)*2+std::uint64_t(w.detail)]=now_; return; } const auto side=std::size_t(std::lround(std::sqrt(double(size)))); if (w.kind==Wish::Front) { if (size==std::size_t(side)*std::size_t(side)*8) front(dev,w.a,bytes); else failed(w); return; }
         if (w.kind==Wish::Cars) { if (!cars(dev,w,bytes,size)) failed(w); return; }
         if (size && (w.kind==Wish::World || w.kind==Wish::Built) && side*side==size) return world(dev,w.kind,w.a,w.b,int(side),bytes);
         if (size==std::size_t(kSheet*kSheet) && w.kind==Wish::Raster) return raster(w.a,w.b,kSheet,kSheet,bytes);
@@ -161,8 +161,23 @@ public:
         }
         frontHas_|=1ull<<layer;
     }
+    /// The cells the camera comes to. Their map and heights are a chain of a dozen answers of the net, seconds in all, so the workers fetch them
+    /// while it is still on its way: at the start of a flight, or once the hand holds over a place from sixty kilometres. From higher up only
+    /// the directories of the map are read, one worker after another. Wishes of the picture come first, and none of this counts as missing.
+    void early(const Frame& f, double mx, double my) {
+        const bool flies=now_-bound.at<1; double x=mx, y=my; if (flies) std::tie(x,y)=mercator(bound.to); else if (f.altitude<kLive || f.altitude>1.5e6) { still_=now_; return; }
+        const bool whole=flies || f.altitude<6e4; const double grain=whole ? 1 : 64; if (!flies && (std::floor(x/grain)!=std::floor(stillX_/grain) || std::floor(y/grain)!=std::floor(stillY_/grain))) { stillX_=x; stillY_=y; still_=now_; }
+        if (!flies && now_-still_<.4) return; std::erase_if(ahead_,[&](const auto& a) { return now_-a.second>120; });
+        std::vector<std::pair<double,Wish>> all; const auto add=[&](int cx, int cy, int part, double d) { if (cy>=0 && cy<int(kCells) && !ahead_.count(key(cx&(int(kCells)-1),cy)*2+std::uint64_t(part))) all.push_back({d,{Wish::Ahead,cx&(int(kCells)-1),cy,part}}); };
+        const int ix=int(std::floor(x)), iy=int(std::floor(y));
+        if (whole) { const double reach=lean ? .5 : 1; for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) { const double d=std::max(std::fabs(ix+i+.5-x),std::fabs(iy+j+.5-y))-.5; if (d<reach && (live || known_.count(key(ix+i,iy+j)))) add(ix+i,iy+j,1,std::max(d,0.)); } }
+        else if (live) for (int i=0;i<8;++i) add(ix&~63,(iy&~63)|i,0,i);
+        std::sort(all.begin(),all.end(),[](const auto& a, const auto& b) { return a.first<b.first; }); if (all.size()>4) all.resize(4);
+        for (const auto& [d,w]:all) open_.push_back({1e-3/(1+d),w});
+    }
+    struct { Vec to; double at=-1e9; } bound;      // where a flight ends, and when that was said last
     /// The page could not bring it; it is not asked for again soon.
-    void failed(const Wish& w) { if (w.kind==Wish::Front) frontAsked_=now_+60; else if (w.kind==Wish::Cars) carsAsked_=now_+60; else if (w.kind==Wish::Raster) sheets_[w.a*60+w.b].missing=true; else if (w.kind==Wish::Net) nets_[key(w.a,w.b)].part.asked=now_+120; else if (w.kind==Wish::Over) blocks_[key(w.a,w.b)].asked=now_+120; else if (w.kind==Wish::World || w.kind==Wish::Built) worldAsked_[w.kind==Wish::Built ? 8+w.a : w.b*4+w.a]=now_+60; else part(w).asked=now_+120; }
+    void failed(const Wish& w) { if (w.kind==Wish::Ahead) return; if (w.kind==Wish::Front) frontAsked_=now_+60; else if (w.kind==Wish::Cars) carsAsked_=now_+60; else if (w.kind==Wish::Raster) sheets_[w.a*60+w.b].missing=true; else if (w.kind==Wish::Net) nets_[key(w.a,w.b)].part.asked=now_+120; else if (w.kind==Wish::Over) blocks_[key(w.a,w.b)].asked=now_+120; else if (w.kind==Wish::World || w.kind==Wish::Built) worldAsked_[w.kind==Wish::Built ? 8+w.a : w.b*4+w.a]=now_+60; else part(w).asked=now_+120; }
 
     bool init(gfx::Device& dev) override {
         const auto fail=[&](const char* what) { error_=std::string(what)+": "+dev.lastError(); return false; };
@@ -249,7 +264,7 @@ public:
             for (int y=int(ey)-n;y<=int(ey)+n;++y) for (int x=int(ex)-n;x<=int(ex)+n;++x) {
                 const auto k=key(x,y); const bool ready=known_.count(k)>0;
                 const double dx=std::max({x-ex,ex-x-1,0.})*metres, dy=std::max({y-ey,ey-y-1,0.})*metres, side=std::hypot(dx,dy), d=std::hypot(side,f.altitude);
-                if (side>far*metres || (!ready && (!live || f.altitude>4500 || side>std::min(3200.,f.altitude*1.2+1300)))) continue;
+                if (side>far*metres || (!ready && (!live || f.altitude>kLive || side>std::min(3200.,f.altitude*1.2+1300)))) continue;
                 auto& c=cells_[k]; c.x=x; c.y=y; c.metres=float(metres); c.seen=now_;
                 const auto want=[&](int part, double weight) { auto& s=c.part[part]; s.used=now_; if (!s.there && now_>s.asked) wishes.push_back({weight*(1.5-(ready ? 0 : .5)),{part==3 ? Wish::Flat : Wish::Mesh,x,y,part}}); };
                 // The fine houses are for what the camera sees (Frame::needed); behind it the coarse ones stand.
@@ -276,6 +291,7 @@ public:
         std::sort(draw_.begin(),draw_.end(),[](const auto& a, const auto& b) { return a.distance<b.distance; });
         std::sort(wishes.begin(),wishes.end(),[](const auto& a, const auto& b) { return a.first>b.first; });
         missing_=wishes.size(); if (!ask) open_.insert(open_.end(),wishes.begin(),wishes.begin()+std::min<std::ptrdiff_t>(std::ptrdiff_t(wishes.size()),24)); int room=instant ? 100000 : 6; for (const auto& [w,q]:wishes) { if (!ask || room--<=0) break; if (q.kind==Wish::Over) blocks_[key(q.a,q.b)].asked=now_+30; else if (q.kind==Wish::Net) nets_[key(q.a,q.b)].part.asked=now_+30; else if (q.kind==Wish::Front) frontAsked_=now_+1; else if (q.kind==Wish::Cars) carsAsked_=now_+3; else part(q).asked=now_+30; ask(q); }
+        if (!ask && !polar) early(f,mx,my);
         trim(dev);
         // ---- the nested sheets
         const double finest=std::max(f.altitude*pixel*.5,.0); int budget=instant ? kLevels : 2; share_=missing_ ? 1./(1.+double(missing_)) : 1;
@@ -418,6 +434,8 @@ private:
     TownLight light_; Street street_; People people_; town::Drivers drivers_; double drove_=0; double carsAsked_=0;
 
     int body_; aiverse::render::Renderer3D& renderer_; std::function<const Air*(int)> air_;
+    static constexpr double kLive=6500;             // metres up from which cells that are not on the site are drawn
+    std::unordered_map<std::uint64_t,double> ahead_; double still_=0, stillX_=-1, stillY_=-1;
     std::string error_; double now_=0, share_=1, began_=-1; bool shown_=false; unsigned worldHas_=0; int worldSide_[2]{}; double worldAsked_[10]{}; std::vector<std::pair<double,Wish>> open_;  std::size_t held_=0, missing_=0;
     std::map<std::int64_t,int> known_; std::map<std::int64_t,Cell> cells_; std::map<int,Sheet6> sheets_; std::map<std::int64_t,Block> blocks_; std::map<std::int64_t,Main> nets_; std::vector<Shown> draw_; std::array<Level,kLevels> levels_;
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
