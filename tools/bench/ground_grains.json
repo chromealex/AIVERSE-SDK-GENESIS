@@ -1,0 +1,9 @@
+{
+"asis": [],
+"no shadows of grains": [["if(shadowStrength>0.0&&result.grainHit)", "if(false)"]],
+"one population": [["#define MC_POPULATIONS 3", "#define MC_POPULATIONS 1"]],
+"no grains": [["px<(MC_LEAN==1?.0015:.005)", "px<0."]],
+"no macro": [["  mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A", "  if(d.x<1e30) return;\n  mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A"]],
+"no shadow of the sun": [["shade=sunShadeOff(v_pos,up,0.1)", "shade=1.0"]],
+"nothing": [["    float fade=g_misc.z>0.3?", "    if(g_misc.z>-9.0){o_color=vec4(v_sun*0.2,1.0);return;}\n    float fade=g_misc.z>0.3?"]]
+}
