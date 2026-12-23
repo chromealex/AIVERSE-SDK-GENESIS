@@ -92,6 +92,7 @@ GENESIS_LANG({
 "удар на каждом обороте, когда её луч проходит мимо нас.":"uma batida a cada volta, quando seu feixe passa por nós.",
 "На экране вращение замедлено, звук не замедлен.":"Na tela a rotação está mais lenta, o som não.",
 "Период измерен, сила и форма ударов рассчитаны примерно.":"O período foi medido; a força e a forma das batidas são um cálculo aproximado.",
+"Такие маленькие звёзды дрожат не так, как Солнце. Рассчитать их звук пока не по чему.":"Estrelas tão pequenas vibram de um jeito diferente do Sol. Ainda não há como calcular seu som.",
 "Дождь и ветер":"Chuva e vento",
 "Гроза рядом":"Uma trovoada por perto",
 "Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этом воздухе.":"O trovão chega depois do raio: o som leva os segundos que a velocidade do som neste ar exige.",

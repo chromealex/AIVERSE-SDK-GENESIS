@@ -331,10 +331,20 @@ public:
         for (const auto& t:people_.feet) street_.tread(t.at,t.ahead,t.up,t.size);
     }
 
+    /// Metres to the nearest houses of the last picture. The shaders of the streets have no room for the virtual maps of the sun, so near them the nested ones serve.
+    double streets(int body) const { return body!=body_ || !shown_ || draw_.empty() ? 1e300 : draw_.front().distance; }
+    void casts(const Frame& f, Casts& out) override {
+        if (shown_ && f.body==body_) for (const auto& d:draw_) {
+            if (d.distance>SunShade::kReach) break;
+            if (log_.tell(std::uint64_t(reinterpret_cast<std::uintptr_t>(d.part))<<24^std::uint64_t(d.from)<<2^d.count,f.eye)) out.changed.push_back({d.part->centre,double(d.part->reach)});
+        }
+        log_.sweep();
+    }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (!shown_ || f.body!=body_ || draw_.empty() || f.altitude>9000) return;
+        if (!shown_ || f.body!=body_ || draw_.empty() || f.altitude>9000 || f.column.moving) return;
         dev.setPipeline(castPipe_);
-        for (const auto& d:draw_) { if (d.distance>std::max(f.altitude*8,1500.)) break; if (!f.column.meets(d.part->centre-f.eye,d.part->reach)) continue; HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); const double far=lean ? std::max(f.altitude*5,600.) : 1e9; pieces(d,[&](Vec p, double r) { return planet::length(p-f.eye)-r<far && f.column.meets(p-f.eye,r); },[&](const Shown& s) { put(dev,s,h); }); }
+        for (const auto& d:draw_) { if (d.distance>(f.column.pages ? SunShade::kReach : std::max(f.altitude*8,1500.))) break; if (!f.column.meets(d.part->centre-f.eye,d.part->reach)) continue; HouseBlock h=block(f,*d.part); std::memcpy(h.clip,f.sunClip.m,sizeof h.clip); const double far=lean ? std::max(f.altitude*5,600.) : 1e9; pieces(d,[&](Vec p, double r) { return planet::length(p-f.eye)-r<far && f.column.meets(p-f.eye,r); },[&](const Shown& s) { put(dev,s,h); }); }
+        if (f.column.pages) return;     // nobody walks or drives there: streets() keeps the virtual maps away from them
         street_.draw(dev,f,Street::Cast,nullptr,0,[]{}); people_.draw(dev,f,true,nullptr,0,[]{});
     }
 
@@ -374,9 +384,11 @@ public:
         if (draw_.empty()) return;
         street_.draw(dev,f,Street::Clear,&shared_,sizeof shared_,[&] { bindSun(renderer_); air->bind(dev,1); light_.bind(dev,6,7); });
     }
+    /// lay() paints the whole picture by the depth of the bare ground and knows nothing of what stands on it: trees drawn before are painted over.
+    bool lays(int body) const { return shown_ && body==body_ && worldHas_==0x3ff; }
     /// The streets: after the bare ground, before anything stands on it.
     void lay(gfx::Device& dev, const Frame& f) {
-        if (!shown_ || f.body!=body_ || worldHas_!=0x3ff) return;
+        if (!lays(f.body)) return;
         const Air* air=air_(body_); if (!air || !air->sheets) return;
         (!lean ? lay_ : f.altitude>kAfar ? spread_ : laid_.clip.z*f.altitude>2.5 ? thin_ : laid_.clip.z*f.altitude>.05 ? mid_ : lay_).use(dev); sheets(dev,f,*air); dev.setUniforms(0,&laid_,sizeof laid_); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3);
     }
@@ -454,6 +466,7 @@ private:
     struct Sheet6 { std::vector<std::uint8_t> share[3]; double used=0; bool asked=false, missing=false; };
     struct Block { gfx::TextureHandle color, light; double asked=-1; };        // 4 x 4 cells from above
     struct Main { Part part; };
+    CastLog log_;
     struct Shown { Part* part; double distance; std::uint32_t from=0, count=0; };
     struct HouseBlock { float turn[3][4], offset[4], up[4], clip[16]; };
     struct Shared { float4 up, more, look, car[24]; };        // up of the place, a pixel at one metre; night, lamps, seconds, radius; eye's height, haze

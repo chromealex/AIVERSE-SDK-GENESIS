@@ -52,11 +52,16 @@ def sites():
     path.write_text(re.sub(r"/\*places\*/.*?/\*end\*/", lambda m: "/*places*/" + json.dumps(places()) + "/*end*/", text), "utf-8")
 
 
+# Models that lie in their files with the best side down: turned about the axis X for the picture, degrees.
+TURNED = {"webb": 180}
+
+
 def pictures(names):
-    """A picture of every model on a clear ground, three quarters from above."""
+    """A picture of every model on a clear ground, three quarters from above. Models of the craft flying now are kept packed (.glb.gz)."""
     import bpy
+    import gzip
     import tempfile
-    from mathutils import Vector
+    from mathutils import Matrix, Vector
     from PIL import Image
     for name in names:
         bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -66,7 +71,15 @@ def pictures(names):
         scene.view_settings.view_transform = "AgX"; scene.view_settings.exposure = .6
         world = bpy.data.worlds.new("world"); scene.world = world; world.use_nodes = True
         world.node_tree.nodes["Background"].inputs[0].default_value = (.42, .47, .58, 1)
-        bpy.ops.import_scene.gltf(filepath=str(CRAFT / "models" / (name + ".glb")))
+        with tempfile.TemporaryDirectory() as folder:
+            file, packed = CRAFT / "models" / (name + ".glb"), CRAFT / "models" / (name + ".glb.gz")
+            if not file.exists():
+                file = Path(folder) / file.name; file.write_bytes(gzip.decompress(packed.read_bytes()))
+            bpy.ops.import_scene.gltf(filepath=str(file)); bpy.context.view_layer.update()
+        if name in TURNED:
+            for o in [o for o in scene.objects if not o.parent]:
+                o.matrix_world = Matrix.Rotation(math.radians(TURNED[name]), 4, "X") @ o.matrix_world
+            bpy.context.view_layer.update()
         box = [o.matrix_world @ Vector(c) for o in scene.objects if o.type == "MESH" for c in o.bound_box]
         low, high = (Vector([f(p[i] for p in box) for i in range(3)]) for f in (min, max))
         way = Vector((.75, -1, .5)).normalized()
@@ -88,7 +101,7 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     if sys.argv[1] == "--pictures":
-        pictures(sys.argv[2:] or [p.stem for p in sorted((CRAFT / "models").glob("*.glb")) if not p.with_suffix(".webp").exists()])
+        pictures(sys.argv[2:] or [n for n in sorted(p.name.split(".")[0] for p in (CRAFT / "models").glob("*.glb*")) if not (CRAFT / "models" / (n + ".webp")).exists()])
     elif sys.argv[1] != "--index":
         sys.path[:0] = [str(ROOT / "tools/reproduce/lunar/hardware"), str(ROOT / "tools/craft")]
         from kit import write_glb
