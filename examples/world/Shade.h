@@ -22,8 +22,8 @@ inline constexpr const char* kShadowGlsl=R"(
 uniform highp sampler2D tex0;
 float sunCompare(vec2 p,float d,ivec2 lo,ivec2 hi) {
     vec2 f=fract(p); ivec2 a=ivec2(floor(p));
-    vec4 s;
-    for(int i=0;i<4;++i)s[i]=step(d,texelFetch(tex0,clamp(a+ivec2(i&1,i>>1),lo,hi),0).r);
+    vec4 s=vec4(texelFetch(tex0,clamp(a+ivec2(0),lo,hi),0).r,texelFetch(tex0,clamp(a+ivec2(1,0),lo,hi),0).r,texelFetch(tex0,clamp(a+ivec2(0,1),lo,hi),0).r,texelFetch(tex0,clamp(a+ivec2(1),lo,hi),0).r);      // no array by index: a phone keeps those in slow memory
+    s=step(vec4(d),s);
     return mix(mix(s.x,s.y,f.x),mix(s.z,s.w,f.x),f.y);
 }
 #define TORCH_SHADE
