@@ -28,9 +28,9 @@ namespace genesis::world {
 using aiverse::render::mat4; using aiverse::render::float3;
 
 /// How the wood is lit. `shade`: GLSL with float sunShade(vec3 scene, vec3 normal), scene axes and units, may use tex0, U1 and airGlsl().
-/// `clouds`: GLSL with float cloudShade(vec3 fromCentre, vec3 sun, float foot), body axes, may use tex8, tex9 and U3. bind() sets them.
+/// The shade of the clouds comes with it. bind() sets them.
 struct ForestLight {
-    std::string shade="float sunShade(vec3 p,vec3 n){ return 1.; }\n", clouds="float cloudShade(vec3 p,vec3 s,float foot){ return 1.; }\n";
+    std::string shade="float sunShade(vec3 p,vec3 n){ return 1.; }\n";
     std::function<void(gfx::Device&, int body)> bind;
 };
 /// A species as tools/plants/pack.py wrote it: KIND.bin after inflate and the names of its picture()s.
@@ -70,7 +70,7 @@ public:
 
     bool init(gfx::Device& dev) override {
         clipZero_=dev.info().clipDepthZeroToOne;
-        const std::string wood=std::string(kPlaceGlsl)+kWood, lit=wood+airGlsl(5)+light_.shade+light_.clouds;
+        const std::string wood=std::string(kPlaceGlsl)+kWood, lit=wood+airGlsl(5)+light_.shade;
         gfx::PipelineDesc p; p.stride=sizeof(Vertex); p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.attrCount=4;
         p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::Float2,16}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,24}; p.attrs[3]={3,gfx::VertexFormat::UByte4N,28};
         auto cast=p; cast.depthOnly=true; cast.depthBiasConstant=2; cast.depthBiasSlope=2.5f;
@@ -923,7 +923,7 @@ vec3 white(vec3 c,vec3 N,vec3 up,float much){ return mix(c,vec3(.80,.83,.87),w_y
     // Light is the same for a whole tree: worked out at its foot.
     static constexpr const char* kAirOn=R"(
 flat out vec3 vSun; flat out vec3 vSky; out vec3 vHaze; out vec3 vLeft;
-void woodLight(vec3 b,vec3 p,vec3 up){ float r=length(b+w_eye.xyz), mu=dot(up,w_sun.xyz); vSun=airSun(max(r,w_turn[1].w+1.),mu)*smoothstep(-.02,.03,mu)*cloudShade(b+w_eye.xyz,w_sun.xyz,length(b)*w_more.w); vSky=airSky(mu);
+void woodLight(vec3 b,vec3 p,vec3 up){ float r=length(b+w_eye.xyz), mu=dot(up,w_sun.xyz); vSun=airSun(max(r,w_turn[1].w+1.),mu)*smoothstep(-.02,.03,mu); vSky=airSky(mu);
   float t=length(p); airWalk(w_eye.xyz,p/max(t,1e-3),w_sun.xyz,0.,t,3,vHaze,vLeft); vHaze*=aOzone.w; }
 #define LIGHT(p,up) woodLight(b,p,up)
 )";
