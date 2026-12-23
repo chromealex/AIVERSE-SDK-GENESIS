@@ -70,8 +70,9 @@ window.GenesisAlien = async o => {
     row.innerHTML = LIFE[at.world.id].beasts.map(([f, n]) => `<button type="button" data-beast="${f}" aria-pressed="false">${esc(T(n))}</button>`).join(''); at.spots.hidden = false;
   }
   /// Down to the nearest one, close enough to see the whole body.
+  let late = null;
   async function visit(file) {
-    const mine = at, me = ++run, view = mine && mine.view, d = mine && mine.world.living && LIFE[mine.world.id].beasts.find(b => b[0] === file); if (!d || !view.fauna) return false;
+    const mine = at, me = ++run, view = mine && mine.view, d = mine && mine.world.living && LIFE[mine.world.id].beasts.find(b => b[0] === file); if (!d) late = file; if (!d || !view.fauna) return false;      // asked for on the way there: it waits for the landing
     const row = spots(); if (row) for (const b of row.querySelectorAll('[data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file);
     // From the lit side: a planet that never turns has its day where the star stands, elsewhere the scene sets the hour.
     const s = view.state(), sun = s.sun; const here = await view.fauna.find(file, sun && mine.world.locked ? { lat: sun.lat + 4, lon: sun.lon - 42 } : null);
@@ -81,9 +82,9 @@ window.GenesisAlien = async o => {
     view.go({ lat: here.lat, lon: here.lon, distance: flies ? Math.max(16, d[2] * 4.5) : Math.max(here.distance, 6), tilt: flies ? 88 : here.tilt, heading: az + 140, ...(mine.world.locked ? {} : { hour: 9 }) });
     const p = mine.spots.querySelector('p'); if (p) p.textContent = T(d[3]); return true;
   }
-  addEventListener('genesis:land', e => { at = e.detail; buttons(); const f = o.wanted && o.wanted(); if (f && at.world.living && at.world.living.includes(f)) visit(f); });
+  addEventListener('genesis:land', e => { at = e.detail; buttons(); const f = o.wanted && o.wanted() || late; late = null; if (f && at.world.living && at.world.living.includes(f)) visit(f); });
   addEventListener('genesis:leave', () => { at = null; run++; });
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-beast]'); if (!b || !at) return; if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) return; if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
   if (T.onchange) T.onchange(buttons);
 
   // ---- the page
