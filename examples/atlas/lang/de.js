@@ -3480,7 +3480,6 @@ GENESIS_LANG({
 "Вблизи":"Aus der Nähe",
 "Показан день, а вода прозрачнее, чем там обычно бывает.":"Gezeigt ist der Tag, und das Wasser ist klarer, als es dort meist ist.",
 "Он делает 289 оборотов в секунду. Его планету раскаляют гамма-лучи, а в её воздухе из гелия телескоп «Уэбб» нашёл чистый углерод.": "Er dreht sich 289-mal in der Sekunde. Gammastrahlen versengen seinen Planeten, und in dessen Heliumluft fand das Webb-Teleskop reinen Kohlenstoff.",
-"Эверест":"Everest",
 "Он делает 289 оборотов в секунду. Его планету раскаляют гамма-лучи, а в её атмосфере из гелия телескоп «Уэбб» нашёл чистый углерод.": "Er dreht sich 289-mal in der Sekunde. Gammastrahlen versengen seinen Planeten, und in dessen Heliumatmosphäre fand das Webb-Teleskop reinen Kohlenstoff.",
 "Его планета была звездой: пульсар содрал с неё почти всё. Осталось ядро плотнее золота.": "Sein Planet war einst ein Stern: Der Pulsar riss fast alles fort. Übrig ist ein Kern, dichter als Gold.",
 "Пульсар в шаровом скоплении M62. Его спутник весит как планета, но он почти вдвое плотнее Земли.": "Ein Pulsar im Kugelsternhaufen M62. Sein Begleiter wiegt so viel wie ein Planet, ist aber fast doppelt so dicht wie die Erde.",

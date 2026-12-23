@@ -84,11 +84,22 @@ class Atlas {
     }
   }
   // A part may have views of its own, seen from close by; under water the camera swims from one to the next.
-  async dive(id, i = 0, k = -1) { const p = this.find(id), q = p && p.parts && p.parts[i]; if (!q) return false; const v = q.views && q.views[k]; this.part = i; this.going = p; this.closer = v ? k : -1; if (this.shown === p) this.card(p, true); if (!await this.over(q.lat ?? p.at.lat, q.lon ?? p.at.lon, q.heading || 0)) return false; const ok = v ? this.down(p, { ...q, ...v }) : await this.view.wreck(id, i) || this.down(p, q); if (this.shown === p) this.card(p, true); return ok; }
+  async dive(id, i = 0, k = -1) { const p = this.find(id), q = p && p.parts && p.parts[i]; if (!q) return false; const v = q.views && q.views[k]; this.part = i; this.going = p; this.closer = v ? k : -1; if (this.shown === p) this.card(p, true); if (!await this.over(q.lat ?? p.at.lat, q.lon ?? p.at.lon, q.heading || 0)) return false; const ok = v ? this.down(p, { ...q, ...v }) : await this.view.wreck(id, i) || this.down(p, q); if (ok && !v && p.kind === "deep") this.settle(p, q); if (this.shown === p) this.card(p, true); return ok; }
+  // The bed near by is some metres higher or lower than the map says: once the camera hangs still where it was sent, it goes to its height over the bed it sees.
+  async settle(p, q) {
+    const me = this.way, view = this.view, { lat, lon } = this.spot(p, q); let was = NaN, tries = 0;
+    for (const end = performance.now() + 9e4; performance.now() < end && tries < 3;) {
+      await new Promise(ok => setTimeout(ok, 600)); const u = view.under; if (me !== this.way) return; if (!u) continue;
+      const still = Math.abs(u.depthM - was) < .05; was = u.depthM; if (!still || view.state().share < .9 || Math.abs(u.depthM - (q.depthM - q.eye[1])) > 150) continue;
+      if (Math.hypot(u.lat - lat, (u.lon - lon) * Math.cos(lat * RAD)) * RAD * 6371e3 > 4) return;      // somebody swims already
+      if (Math.abs(u.bedM - u.depthM - q.eye[1]) < .7) return; tries++; this.down(p, q = { ...q, depthM: u.bedM });
+    }
+  }
   // What another layer draws, a volcano or a vent, has no hull: the eye of its record becomes a place in the water.
-  down(p, q) {
+  down(p, q) { this.view.dive({ body: "earth", ...this.spot(p, q) }); return true; }
+  spot(p, q) {
     const h = q.heading * RAD, c = Math.cos(h), s = Math.sin(h), [x, y, z] = q.eye, d = q.look.map((v, i) => v - q.eye[i]), north = (a, b) => a * s + b * c, east = (a, b) => b * s - a * c, lat = q.lat ?? p.at.lat, lon = q.lon ?? p.at.lon;
-    this.view.dive({ body: "earth", lat: lat + north(x, z) / 6371e3 / RAD, lon: lon + east(x, z) / 6371e3 / Math.cos(lat * RAD) / RAD, depth: (q.depthM || p.depthM) - y, heading: Math.atan2(east(d[0], d[2]), north(d[0], d[2])) / RAD, look: Math.atan2(d[1], Math.hypot(d[0], d[2])) / RAD }); return true;
+    return { lat: lat + north(x, z) / 6371e3 / RAD, lon: lon + east(x, z) / 6371e3 / Math.cos(lat * RAD) / RAD, depth: (q.depthM || p.depthM) - y, heading: Math.atan2(east(d[0], d[2]), north(d[0], d[2])) / RAD, look: Math.atan2(d[1], Math.hypot(d[0], d[2])) / RAD };
   }
   // Over the place: close by day, from where the land round it is seen; over a wreck just above the water.
   // Where there is something to see close up, the way leads to the first such spot, and buttons lead to the others.
