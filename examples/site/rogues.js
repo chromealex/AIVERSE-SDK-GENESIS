@@ -20,8 +20,9 @@ const make=({T,fmt,near2})=>{
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const said=n=>n[T.code]||(T.code==='ru'?n.ru:n.en),tag=(q,k)=>T(q.drawn.includes(k)?'оценка':'измерено'),glows=q=>q.kelvin>GLOWS;
   const mass=q=>q.massEarth>30?T('×{x} Юпитера',{x:near2(q.massEarth/JUPITER)}):T('×{x} Земли',{x:near2(q.massEarth)});
+  const skies=root.GenesisSkies&&root.GenesisSkies({T}),where=q=>skies?skies.line(q.ra,q.dec):'';      // skies.js
   const self={key:'lone',chip:'Планеты без звезды'};
-  function words(w){const q=w.rogue;w.title=said(q.name);w.sub=T('планета без звезды');w.line=T(TOLD[w.id]);w.find=[w.title,w.sub,q.name.en,w.id,w.id.replace(/-/g,' ')].join(' ').toLowerCase();
+  function words(w){const q=w.rogue;w.title=said(q.name);w.sub=T('планета без звезды');w.line=T(TOLD[w.id])+where(q);w.find=[w.title,w.sub,q.name.en,w.id,w.id.replace(/-/g,' ')].join(' ').toLowerCase();
     w.caption=T(glows(q)?'Планета светится сама, рисунок облаков рассчитан':'Вид рассчитан. Света здесь почти нет, он усилен');w.notes={heat:tag(q,'heat'),size:tag(q,'radius'),mass:T('измерено')};return w;}
   // Its face on the wheel: an ember that shines all round, or a ball the Milky Way hardly lights.
   function portrait(w){

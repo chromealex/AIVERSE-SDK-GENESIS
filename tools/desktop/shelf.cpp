@@ -4,7 +4,8 @@
 #include "shelf_c.h"
 #include <cstdio>
 
-namespace { genesis::relief::Shelf heights; genesis::towns::Shelf towns; }
+// Never destroyed: the threads of the server still read them while the application closes.
+namespace { auto& heights=*new genesis::relief::Shelf; auto& towns=*new genesis::towns::Shelf; }
 int genesis_relief_open(const char* path) { return heights.open(path); }
 int genesis_towns_open(const char* path) { return towns.open(path); }
 void genesis_relief(int z,int x,int y,unsigned char* rgb,char* names) {
