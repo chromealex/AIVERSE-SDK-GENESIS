@@ -59,7 +59,9 @@ Daylight::Three Daylight::many(double r, double mu) {
                 for (int q=0;q<3;++q) L[q]+=T[q]*lit[q]*c*.0795775;
             }
         }
-        for (int c=0;c<3;++c) L[c]=L[c]/24/(1-std::min(F[c]/24,.97));
+        const double over=ray[0]*air_.size.z*std::exp(-(from-R)/air_.size.z)+lost[0]*air_.size.w*std::exp(-(from-R)/air_.size.w), u=std::clamp((m+.12)/.47,0.,1.), day=u*u*(3-2*u), deep2=1-std::exp(-over);
+        const double thick[3]{air_.ray.w,air_.haze.w,air_.lost.w}, hot[3]{air_.hot.x,air_.hot.y,air_.hot.z};
+        for (int c=0;c<3;++c) L[c]=L[c]/24/(1-std::min(F[c]/24,.97))+std::lerp(hot[c],thick[c],day)*deep2;
         return Three{L[0],L[1],L[2]};
     };
     if (sheet_.empty()) { sheet_.resize(kSide*kSide); for (int j=0;j<kSide;++j) for (int i=0;i<kSide;++i) sheet_[std::size_t(j*kSide+i)]=fill(i,j); }
@@ -88,7 +90,7 @@ Daylight::Three Daylight::sky(double mu) {
             }
         }
     }
-    return {E[0]/64,E[1]/64,E[2]/64};      // the mean over the sky: the light on level ground over pi
+    const double eye=(air_.ray.w>0 ? 4.6 : 1)/64; return {E[0]*eye,E[1]*eye,E[2]*eye};      // the mean over the sky: the light on level ground over pi
 }
 
 Daylight::Light Daylight::at(const CloudAir::Block& air, bool airy, float3 white, double mu) {
