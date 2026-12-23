@@ -144,12 +144,13 @@ void main(){ vec3 d=rayTo(vUv), e=uEye.xyz, i=1./(abs(d)+1e-6)*sign(d+1e-9), a=(
   float L=s1-s0, bend=mix(1.,1.7,1.-smoothstep(0.,.5,s0)), j=fract(grain()+uEye.w), T=1., w=0., wt=0., was=s0, flat_=pow(abs(d.z),3.)*mix(.3,1.,smoothstep(.0,1.2,s0)); vec3 S=vec3(0.);
   // In a body one sees through, what is finer than its slices lies on one sheet: told of every depth, it would draw rays out of the middle.
   vec2 sheet=(e-d*(e.z/(abs(d.z)>.05?d.z:.05))).xy/uHalf.xy*.5+.5;
+  // The way through a dark column is a haze, not a black screen: dust is thin around the eye, and while the eye is in it, what lies on the way counts ever less.
+  float tau=0., deep=0.; if(s0<=0.){ for(int k=0;k<4;k++){ vec3 at=vec3(float(k&1),float(k>>1),float((k&1)^(k>>1)))*2.-1.; deep+=.25*texture(tex0,(e+at*.05)/uHalf.xyz*.5+.5).a; } deep=3.*smoothstep(.03,.3,deep); }
   for(int k=0;k<STEPS;k++){ float t=s0+L*pow((float(k)+j)/float(STEPS),bend), t1=s0+L*pow(float(k+1)/float(STEPS),bend), dt=t1-was; was=t1;
-    vec3 p=e+d*t, q=p/uHalf.xyz*.5+.5; vec4 v=texture(tex0,q); if(v.r+v.g+v.b+v.a<.004) continue; v*=vec4(vec3(uHalf.w),uMore.x); v*=v; v.a*=mix(.05,1.,smoothstep(.02,.3,t));       // dust thins out around the eye: the way through a dark column is a haze, not a black screen
-   
+    vec3 p=e+d*t, q=p/uHalf.xyz*.5+.5; vec4 v=texture(tex0,q); if(v.r+v.g+v.b+v.a<.004) continue; v*=vec4(vec3(uHalf.w),uMore.x); v*=v; v.a*=mix(.05,1.,smoothstep(.02,.3,t))/(1.+deep*tau);
     vec2 g=uZ.w<0.?sheet:q.xy; vec3 f=textureLod(tex1,vec2(g.x,1.-g.y),0.).rgb*2.; v.rgb*=mix(vec3(1.),f*f,flat_);
     if(t<.9){ float n=(texture(tex2,p*2.3).r-.5)*.8+(texture(tex2,p*6.1+.3).r-.5)*.7; if(t<.4) n+=((texture(tex2,p*17.+.7).r-.5)*.7+(texture(tex2,p*47.+.1).r-.5)*.5)*(1.-smoothstep(.15,.4,t)); v*=exp(n*2.6*(1.-smoothstep(.35,.9,t))); }
-    float x=v.a*dt, through=exp(-x), seen=T*(x>1e-3?(1.-through)/x:1.); float l=(v.r+v.g+v.b)*seen*dt; S+=v.rgb*seen*dt; w+=l+T*(1.-through)*.02; wt+=(l+T*(1.-through)*.02)*t; T*=through; if(T<.01){ T=0.; break; } }
+    float x=v.a*dt; tau+=x*(1.+deep*tau); float through=exp(-x), seen=T*(x>1e-3?(1.-through)/x:1.); float l=(v.r+v.g+v.b)*seen*dt; S+=v.rgb*seen*dt; w+=l+T*(1.-through)*.02; wt+=(l+T*(1.-through)*.02)*t; T*=through; if(T<.01){ T=0.; break; } }
   if(w>0.) oF=vec4(wt/w);
   // The eye meets light too faint for colour; what it can tell apart is greenish grey.
   if(uMore.y>.5){ float l=dot(S,vec3(.25,.60,.15)); S=mix(S,vec3(.72,1.,.86)*l,.88)*uMore.z*1.2; }
