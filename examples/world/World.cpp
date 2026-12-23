@@ -1607,7 +1607,8 @@ int aiverseMain(int,char**) {
     setenv("AIVERSE_PRISMA_TEMPORAL","1",1);
     setenv("AIVERSE_PRISMA_JITTER","1",1);
     setenv("AIVERSE_PRISMA_UPSCALE","1",1);
-    setenv("AIVERSE_WEB_MAX_PIXELS","4200000",1);
+    // Everything the picture is made of takes some 80 bytes a pixel: 240 MB for three million, a gigabyte for a whole screen of 5K.
+    setenv("AIVERSE_WEB_MAX_PIXELS",std::to_string(EM_ASM_INT({ return (Module['world'] && Module['world'].pixels) || 3e6; })).c_str(),1);
     platform::AppConfig cfg; cfg.title="GENESIS"; cfg.highDpi=true; cfg.graphics="webgl2";
     platform::AppCallbacks cb;
     cb.init=[](gfx::Device& d) {
