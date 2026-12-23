@@ -470,7 +470,9 @@ void beds() {
         }
         void load(const Tile& t) {
             check(earth.load(h,t),"a tile of the bed gets all it wants",t.level);
+            const bool drafts=h.sketch(false);
             for (int round=0;round<4;++round) for (const auto& [step,places] : bed.leans(t,n)) for (const auto& name : h.wants(places,step)) check(earth.give(h,name),"what the bed leans on",t.level);
+            h.sketch(drafts);
         }
         std::vector<double> bake(const Tile& t) { load(t); std::vector<double> o(row*row); bed.fill(t,n,o.data(),nullptr); return o; }
     };
@@ -484,6 +486,9 @@ void beds() {
         for (int i=0;i<=n;++i) { const auto k=[](int x,int y) { return std::size_t((y+1)*row+x+1); }; gap=std::max({gap,std::fabs(A[k(n,i)]-B[k(0,i)]),std::fabs(A[k(i,n)]-C[k(i,0)])}); }
         for (const double h : A) low=std::min(low,h);
         check(gap==0,"beds of two workers meet",gap); check(low<0,"it is a bed",low);
+        // The third has made drafts of all three first, from fewer pieces: nothing of them stays in what it makes after that (Arica, Dec 2026: tiles a hand apart).
+        Worker three(Worker::land()); three.h.draft(true); for (const Tile& q : {t,right,up}) three.bake(q); three.h.draft(false);
+        const auto D=three.bake(right); double off=0; for (std::size_t i=0;i<D.size();++i) off=std::max(off,std::fabs(D[i]-B[i])); check(off==0,"a draft leaves nothing behind",off);
     }
 }
 // Venus: where its map has dust there are no dunes but in the three fields known by name; the folds of the plains are low.

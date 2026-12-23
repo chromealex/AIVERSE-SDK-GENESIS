@@ -92,6 +92,7 @@
   .reading .sky{position:fixed;height:64svh}.reading .bar{height:auto;position:relative}
   .reading::before{display:block;position:fixed;background:linear-gradient(0deg,#000 36svh,#000a 48svh,transparent 66svh)}.reading::after{position:fixed}
   .reading .article{position:relative;inset:auto;overflow:visible;padding:0 18px;margin-top:-96px;-webkit-mask:none;mask:none}
+  .article .gwalk{--told:max(52px,calc(var(--low) - 100svh + 84px + 100%))}
   .article .part{min-height:100svh;padding:30svh 0 calc(var(--low) + 12px)}.article .part.dense{padding-top:84px}.article .part:has(.figure){padding-top:12svh}
   .article h2{font-size:clamp(40px,12vw,58px)}.article h3{font-size:clamp(28px,8.4vw,38px);margin-bottom:10px}.article p{font-size:17px;line-height:1.45}.article .lead{font-size:18px;margin-top:10px}
   .figure{position:relative;inset:auto;order:-1;width:auto;margin-bottom:18px;padding:14px 14px 8px}
