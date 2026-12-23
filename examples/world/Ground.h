@@ -597,7 +597,8 @@ void main() {
             double t=0, was=0; bool met=false;
             for (int n=0;n<400 && t<far;++n) {
                 const Vec p=v.frame.eye+s*t; const double r=planet::length(p); double h=0; if (!height(v.frame.body,p*(1/r),R,h)) break;
-                const double over=r-R-h; if (over<=0) { met=n>0; break; }
+                const double over=r-R-h; if (v.layered && r<R-60 && planet::length(v.frame.eye)>R) break;      // under water that hides what lies there
+                if (over<=0) { met=n>0; break; }
                 if (r-R>3e4 && planet::dot(s,p)>0) break;
                 was=t; t+=std::max(over*.5,t*.002+.01);
             }
