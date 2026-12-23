@@ -90,6 +90,7 @@ float pageShade(vec3 p,vec3 n) {
         float texel=sunShadowPages.windows[level].w; vec3 o=w+n*(texel*sunShadowPages.depthRange.z*lean);
         vec2 at=vec2(dot(o,r),dot(o,up))/texel;
         float d=(sunShadowPages.depthRange.y-dot(o,s)-0.25*texel)/range;
+        if(!(d>=0.0&&d<=1.0))return -1.0;      // behind the end of the maps an empty page would read as a shadow
 #ifdef SHADE_HARD
         const int SIDE=2; at-=0.5; ivec2 a=ivec2(floor(at)); vec2 f=fract(at); vec3 wx=vec3(1.0-f.x,f.x,0.0),wy=vec3(1.0-f.y,f.y,0.0);
 #else
