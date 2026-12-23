@@ -105,6 +105,7 @@ function mount(parent,o){
 const api=window.GenesisTouch={mount,stroke,low};if(typeof module!=='undefined')module.exports=api;
 const top=document.querySelector('.explore#top');
 if(top){let view=null,held=false;const root=document.documentElement;
-  const sticks=api.site=mount(top,{view:()=>view,idle:()=>{const f=window.GENESIS_EXPLORE&&window.GENESIS_EXPLORE.flight;return !!(f&&f.flying);},near(v,deep){top.classList.toggle('deep',v&&deep);if(v===held)return;held=v;top.classList.toggle('pilot',v);root.classList.toggle('steering',v&&matchMedia('(max-width:820px),(max-height:500px)').matches);}});
+  const sticks=api.site=mount(top,{view:()=>view,idle:()=>{const f=window.GENESIS_EXPLORE&&window.GENESIS_EXPLORE.flight;return !!(f&&f.flying)||root.classList.contains('walking');}      // while a walk of the Atlas has the scene (walk-live.js), the page stays an article
+    ,near(v,deep){top.classList.toggle('deep',v&&deep);if(v===held)return;held=v;top.classList.toggle('pilot',v);root.classList.toggle('steering',v&&matchMedia('(max-width:820px),(max-height:500px)').matches);}});
   addEventListener('genesis:leave',()=>{view=null;sticks.look();});addEventListener('genesis:land',e=>{view=e.detail.view;sticks.look();});if(T.onchange)T.onchange(()=>sticks.words());}
 })();
