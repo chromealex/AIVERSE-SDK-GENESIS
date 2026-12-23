@@ -7,7 +7,7 @@ set -euo pipefail
 work=$(mkdir -p "${1:?Where to build}" && cd "$1" && pwd); here=$(cd "$(dirname "$0")" && pwd); from=https://github.com/chromealex/AIVERSE-SDK-GENESIS.git
 export TMPDIR="$work/tmp" PIP_CACHE_DIR="$work/tmp/pip" CLANG_MODULE_CACHE_PATH="$work/tmp/modules"; mkdir -p "$TMPDIR"
 for b in gh-pages cities; do
-  [ -d "$work/$b/.git" ] || git clone -q --depth 1 --single-branch -b "$b" "$from" "$work/$b"
+  [ -d "$work/$b/.git" ] || git clone -q -c core.autocrlf=false --depth 1 --single-branch -b "$b" "$from" "$work/$b"
   git -C "$work/$b" fetch -q --depth 1 origin "$b" && git -C "$work/$b" reset -q --hard FETCH_HEAD
 done
 [ -x "$work/py/bin/python3" ] || { python3 -m venv "$work/py"; "$work/py/bin/pip" -q install numpy pillow; }

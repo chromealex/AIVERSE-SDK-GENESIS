@@ -8,6 +8,7 @@ The application answers three addresses itself, `far/heights/`, `far/map/` and `
 the net when there is one, and at once with "there is none" when there is not.
 """
 import argparse
+import concurrent.futures as cf
 import json
 import os
 import re
@@ -27,15 +28,15 @@ OLD = ["moon", "genesis", "explore-old.js", "places/places-old.js", "atlas/groun
 # the finer relief itself (planet/Heights.h).
 GROWN = r"""
 const grids = new Map();
-async function grid(z, x, y, stop) {      // heights of a tile, 256 x 256, and its sources
+async function grid(z, x, y, stop, turn) {      // heights of a tile, 256 x 256, and its sources
   const n = 2 ** z; x = ((x % n) + n) % n; y = Math.max(0, Math.min(n - 1, y)); const name = `terrarium/${z}/${x}/${y}`; let t = grids.get(name);
   if (!t) {
     t = (async () => {
-      const [b, by] = await archive(name + '.png', stop), v = new Float32Array(65536), up = /^up:(\d+)$/.exec(by);
+      const [b, by] = await archive(name + '.png', stop, turn), v = new Float32Array(65536), up = /^up:(\d+)$/.exec(by);
       if (!up) { const raw = await png(b), c = raw.length / 65536; for (let i = 0; i < 65536; i++) v[i] = raw[i * c] * 256 + raw[i * c + 1] + raw[i * c + 2] / 256 - 32768; return { v, by, raw }; }
       const Z = +up[1], k = 2 ** (z - Z), side = 256 * 2 ** Z, at = [], X = x * 256 / k, Y = y * 256 / k, from = [Math.floor(X - .5) - 1, Math.floor(Y - .5) - 1], w = Math.ceil(256 / k) + 4, near = new Map();
       for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const p = Math.max(0, Math.min(side - 1, from[1] + j)), q = from[0] + i, key = Math.floor(q / 256) + ',' + (p >> 8); if (!near.has(key)) near.set(key, null); at.push([key, (p & 255) * 256 + (((q % 256) + 256) % 256)]); }
-      await Promise.all([...near.keys()].map(async key => { const [a, b] = key.split(',').map(Number); near.set(key, (await grid(Z, a, b, stop)).v); }));
+      await Promise.all([...near.keys()].map(async key => { const [a, b] = key.split(',').map(Number); near.set(key, (await grid(Z, a, b, stop, turn)).v); }));
       const low = Float32Array.from(at, ([key, i]) => near.get(key)[i]), W = t => [((2 - t) * t - 1) * t / 2, ((3 * t - 5) * t * t + 2) / 2, ((4 - 3 * t) * t + 1) * t / 2, (t - 1) * t * t / 2];
       const line = s => Array.from({ length: 256 }, (_, i) => { const u = s + (i + .5) / k - .5, a = Math.floor(u); return [a, W(u - a)]; }), cols = line(X), rows = line(Y);
       for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const [a, p] = cols[i], [b, q] = rows[j]; let h = 0; for (let m = 0; m < 4; m++) { const o = (b - 1 + m - from[1]) * w + a - 1 - from[0]; h += q[m] * (low[o] * p[0] + low[o + 1] * p[1] + low[o + 2] * p[2] + low[o + 3] * p[3]); } v[j * 256 + i] = h; }
@@ -77,14 +78,17 @@ def own(f):
 
 
 def fonts(out):
-    """The type of the page, from Google Fonts (Geologica, SIL Open Font License)."""
-    ask = urllib.request.Request(FONT, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"})
-    css = urllib.request.urlopen(ask, timeout=30).read().decode()
+    """The type of the page and the letters of Chinese and Japanese, from Google Fonts (all of them under the SIL Open Font License)."""
     (out / "fonts").mkdir()
-    for i, url in enumerate(dict.fromkeys(re.findall(r"url\((https://[^)]+)\)", css))):
-        (out / "fonts" / f"geologica-{i}.woff2").write_bytes(urllib.request.urlopen(url, timeout=30).read())
-        css = css.replace(url, f"geologica-{i}.woff2")
-    (out / "fonts" / "geologica.css").write_text(css, encoding="utf-8")
+    for name, weights in (("Geologica", "100..900"), ("Noto Sans SC", "300..800"), ("Noto Sans JP", "300..800")):
+        word, url = name.lower().replace(" ", "-"), f"https://fonts.googleapis.com/css2?family={name.replace(' ', '+')}:wght@{weights}&display=swap"
+        ask = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"})
+        css = urllib.request.urlopen(ask, timeout=30).read().decode()
+        files = {u: f"{word}-{i}.woff2" for i, u in enumerate(dict.fromkeys(re.findall(r"url\((https://[^)]+)\)", css)))}
+        with cf.ThreadPoolExecutor(8) as pool:
+            for f, data in zip(files.values(), pool.map(lambda u: urllib.request.urlopen(u, timeout=60).read(), files)):
+                (out / "fonts" / f).write_bytes(data)
+        (out / "fonts" / f"{word}.css").write_text(re.sub(r"url\((https://[^)]+)\)", lambda m: f"url({files[m[1]]})", css), encoding="utf-8")
 
 
 def main():
@@ -104,7 +108,7 @@ def main():
     lay(a.relief, out / "far" / "heights")
     with urllib.request.urlopen(RAW + "aircraft/aircraft.bin", timeout=60) as r:
         (out / "far" / "aircraft.bin").write_bytes(r.read())
-    for f in ("index.html", "site.js", "explore.js", "world/world.js", "world/ground-worker.js", "toi-715b/index.html"):
+    for f in ("index.html", "site.js", "explore.js", "world/world.js", "world/ground-worker.js", "toi-715b/index.html", "atlas/i18n.js"):
         own(out / f)
     fonts(out)
 
@@ -120,13 +124,16 @@ def main():
             lay(a.shelf / "models" / part, out / part / "models")
     swap(out, "world/world.js",
          ("['https://s3.amazonaws.com/elevation-tiles-prod/', 'https://elevation-tiles-prod.s3.us-east-1.amazonaws.com/']", "[HERE + '../far/heights/', HERE + '../far/heights/']", 1),
-         (f"'{RAW}aircraft/aircraft.bin'", "HERE + '../far/aircraft.bin'", 1))
+         (f"'{RAW}aircraft/aircraft.bin'", "HERE + '../far/aircraft.bin'", 1),
+         ("far = /^https:/.test(url)", "far = /^https?:/.test(url)", 1))      # the map of the towns comes from the application, over http
     swap(out, "world/ground-worker.js",
          ("const STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/'", "const STORE = new URL('../far/map/', self.location.href).href", 1),
-         ("const got = await archive(name + '.png', stop), raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]],", "const [, z, x, y] = name.split('/').map(Number), { raw, by } = await grid(z, x, y, stop); held([raw, by],", 1),
+         ("const got = await archive(name + '.png', stop, own.turn), raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]],", "const [, z, x, y] = name.split('/').map(Number), { raw, by } = await grid(z, x, y, stop, own.turn); held([raw, by],", 1),
          ("/// A piece of a file; from a server", GROWN.strip() + "\n/// A piece of a file; from a server", 1),
-         ("async function mapTile(theme, z, x, y, only) {", "const mapTile = (...a) => mapped(...a).catch(e => { if (/: 4\\d\\d$|^no release/.test(e.message)) return EMPTY; throw e; });      // without a net a town that is not at hand has no houses\nasync function mapped(theme, z, x, y, only) {", 1))
-    swap(out, "explore.js", ("u=new URL(location.href);u.search='';", f"u=new URL('{HOME}');", 1))      # the link is for others: they have no application
+         ("async function mapTile(theme, z, x, y, only, turn = 1) {", "const mapTile = (...a) => mapped(...a).catch(e => { if (/: 4\\d\\d$|^no release/.test(e.message)) return EMPTY; throw e; });      // without a net a town that is not at hand has no houses\nasync function mapped(theme, z, x, y, only, turn = 1) {", 1))
+    swap(out, "explore.js", ("link=()=>{const u=new URL(location.href),", f"link=()=>{{const u=new URL('{HOME}'),", 1))      # the link is for others: they have no application
+    swap(out, "atlas/i18n.js", ("l.href=`https://fonts.googleapis.com/css2?family=${f.replace(/ /g,'+')}:wght@300..800&display=swap`", "l.href=new URL('../fonts/'+f.toLowerCase().replace(/ /g,'-')+'.css',I18N).href", 1),
+         ("function font(c){", "const I18N=document.currentScript.src;\nfunction font(c){", 1))
     link = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
     swap(out, "index.html", (link, "", 1), (FONT, "fonts/geologica.css", 1),
          ("https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md", "CREDITS.txt", 2))

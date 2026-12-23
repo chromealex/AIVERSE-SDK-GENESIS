@@ -13,22 +13,41 @@ let ROOT = URL(fileURLWithPath: ENV["GENESIS_DATA"] ?? Bundle.main.resourcePath!
 let TYPES = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "css": "text/css; charset=utf-8", "json": "application/json", "wasm": "application/wasm", "svg": "image/svg+xml", "webp": "image/webp",
              "jpg": "image/jpeg", "png": "image/png", "mp3": "audio/mpeg", "woff2": "font/woff2", "txt": "text/plain; charset=utf-8"]
 
-// ---- the net: asked only for what is not at hand, and never waited for long ---------------------------------
+// ---- the net: asked only for what is not at hand -------------------------------------------------------------
+// A slow net is worse than none: hundreds of tiles stand between a place and its picture. So the disk answers until the net has shown that it is
+// quick, four answers in a row within `prompt`; a few slow ones, and the disk answers again. While it does, one request at a time tries the net.
+// It is taken up only in a pause between two places: a measured tile beside one grown from a wide one stands as a cliff.
 final class Net {
+    private final class Box { var got: (HTTPURLResponse, Data)? }
     static let shared = Net()
     private let watch = NWPathMonitor(), lock = NSLock(), session: URLSession
-    private var there = false, bad = 0, until = Date.distantPast
+    private var there = false, trust = 0, quick = false, trying = false, tried = Date.distantPast, asked = Date.distantPast
+    static let prompt = 0.4, patience = 1.5
     private init() {
         let c = URLSessionConfiguration.ephemeral; c.urlCache = nil; c.timeoutIntervalForRequest = 6; c.timeoutIntervalForResource = 20; c.httpMaximumConnectionsPerHost = 8; session = URLSession(configuration: c)
-        watch.pathUpdateHandler = { [self] p in lock.lock(); there = p.status == .satisfied; bad = 0; until = .distantPast; lock.unlock() }; watch.start(queue: .global())
+        watch.pathUpdateHandler = { [self] p in lock.lock(); there = p.status == .satisfied; trust = 0; quick = false; lock.unlock(); if p.status == .satisfied { probe(4) } }; watch.start(queue: .global())
     }
+    /// Known before the first descent: a few small tiles one after another.
+    private func probe(_ n: Int) {
+        guard n > 0, ENV["GENESIS_OFFLINE"] == nil, let u = URL(string: Server.far["heights"]! + "terrarium/\(n)/1/1.png") else { return }
+        let begun = Date(); session.dataTask(with: u) { [self] _, r, _ in judge(r == nil ? 99 : Date().timeIntervalSince(begun)); probe(n - 1) }.resume()
+    }
+    private func judge(_ seconds: Double) {
+        lock.lock(); trust = seconds < Net.prompt ? min(4, trust + 1) : max(0, trust - 1); if trust == 0 { quick = false }; lock.unlock()
+    }
+    /// Only from a quick net, and even then not for long; nil: the disk has to do.
     func get(_ url: String, range: String? = nil) -> (HTTPURLResponse, Data)? {
-        lock.lock(); let open = there && ENV["GENESIS_OFFLINE"] == nil && Date() > until; lock.unlock(); guard open, let u = URL(string: url) else { return nil }
+        lock.lock(); let now = Date(); if trust == 4 && now.timeIntervalSince(asked) > 5 { quick = true }; asked = now
+        let open = there && ENV["GENESIS_OFFLINE"] == nil, go = open && quick, test = open && !quick && !trying && now.timeIntervalSince(tried) > 3; if test { trying = true; tried = now }; lock.unlock()
+        guard go || test, let u = URL(string: url) else { return nil }
         var q = URLRequest(url: u); if let range { q.setValue(range, forHTTPHeaderField: "Range") }
-        let done = DispatchSemaphore(value: 0); var got: (HTTPURLResponse, Data)?, failed = false
-        session.dataTask(with: q) { d, r, e in if let r = r as? HTTPURLResponse, let d { if r.statusCode < 300 { got = (r, d) } } else { failed = true }; done.signal() }.resume(); done.wait()
-        // A net that is there and does not answer (a hotel, a train) is left alone for a minute.
-        lock.lock(); if failed { bad += 1; if bad >= 3 { bad = 0; until = Date() + 60 } } else { bad = 0 }; lock.unlock(); return got
+        let done = DispatchSemaphore(value: 0), begun = Date(), box = Box()
+        let task = session.dataTask(with: q) { [self] d, r, _ in
+            if test { judge(r == nil ? 99 : Date().timeIntervalSince(begun)); lock.lock(); trying = false; lock.unlock(); return }
+            if let r = r as? HTTPURLResponse, let d, r.statusCode < 300 { box.got = (r, d) }; done.signal() }
+        task.resume(); if test { return nil }
+        let came = done.wait(timeout: .now() + Net.patience) == .success; if !came { task.cancel() }
+        judge(came && task.error == nil ? Date().timeIntervalSince(begun) : 99); return came ? box.got : nil
     }
 }
 
