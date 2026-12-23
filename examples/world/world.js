@@ -109,6 +109,32 @@ function quiet(gl) {
   thrift(gl);
 }
 
+// By halves, the bytes as they are. Runs in the page and in the worker for pictures.
+function smaller(p, most) {
+  let { data, width, height } = p;
+  for (; width > most && !(width & 1) && !(height & 1); width /= 2, height /= 2) {
+    const w = width / 2, h = height / 2, o = new Uint8Array(w * h * 4), row = width * 4;
+    for (let y = 0, k = 0; y < h; y++) for (let x = 0, a = y * 2 * row; x < w; x++, a += 8) for (let c = 0; c < 4; c++, k++) o[k] = (data[a + c] + data[a + 4 + c] + data[a + row + c] + data[a + row + 4 + c] + 2) >> 2;
+    data = o;
+  }
+  return { data, width, height };
+}
+// The worker for pictures, as text: a file in, its bytes out, the way opened() of the page does it. One at a time, so that few are held.
+function opens_(smaller) {
+  let g = null, line = Promise.resolve();
+  const open = async ({ n, blob, most }) => {
+    let im = null;
+    try {
+      if (!g || g.isContextLost()) g = new OffscreenCanvas(1, 1).getContext('webgl2'); if (!g) return postMessage({ n, none: true });
+      im = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); const width = im.width, height = im.height, data = new Uint8Array(width * height * 4), from = g.createTexture(), to = g.createFramebuffer();
+      g.bindTexture(g.TEXTURE_2D, from); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); g.bindFramebuffer(g.FRAMEBUFFER, to); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, from, 0);
+      g.readPixels(0, 0, width, height, g.RGBA, g.UNSIGNED_BYTE, data); g.deleteFramebuffer(to); g.deleteTexture(from); if (g.isContextLost()) throw new Error('the context for pictures is lost');
+      const p = smaller({ data, width, height }, most); postMessage({ n, data: p.data, width: p.width, height: p.height }, [p.data.buffer]);
+    } catch (e) { postMessage({ n, why: String(e && e.message || e) }); } finally { if (im) im.close(); }
+  };
+  onmessage = e => { line = line.then(() => open(e.data)); };
+}
+
 // An iPad with a keyboard or a mouse says that it is a Mac with a fine pointer. It has the memory of a phone all the same: a page that takes more is ended.
 const APPLE = /iPhone|iPad/.test(navigator.userAgent) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1, TOUCH = matchMedia('(pointer: coarse)').matches || APPLE;
 // The last page ended before its picture had stood for half a minute, or lost its video memory: this one asks for less.
@@ -347,6 +373,11 @@ async function mount(canvas, o) {
     Object.assign(t, { why, n: t.n + 1, timer: setTimeout(again, Math.min(60000, 2000 * 2 ** t.n)) }); missed.set(key, t);
   };
   // Tiles of the ground come from all workers at once and each one is four uploads: a part in every picture, or a dozen of them stands before one.
+  // Once the first picture stands, what is large goes to the card one thing in a picture: twenty leaves and barks in one turn were a stop of a third of a second.
+  const later = [], gently = f => new Promise((ok, no) => {
+    const go = () => { try { ok(f()); } catch (e) { no(e); } }; if (!shown) return go();
+    later.push(go); if (later.length === 1) { const step = () => { later[0](); later.shift(); if (later.length) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  });
   const arrived = [], lay = () => {
     const t = performance.now(), most = !shown ? 30 : arrived.length > 60 ? 8 : 3;
     while (arrived.length) {
@@ -447,7 +478,7 @@ async function mount(canvas, o) {
   const text = s => { const b = new TextEncoder().encode(s + '\0'); return heap(b, p => M._world_scene(p)); };
   const owed = new Set(); let shown = false;      // shown: the first picture stands
   // Pictures that may have alpha go by exact(): Safari's canvas returns their colours brighter, and the slopes of a material lean.
-  const pixels = async (url, most = 1 << 20) => { if (/\.(webp|png)(\?|$)/.test(url)) return smaller(await exact(url), most); const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), k = Math.min(1, most / im.width); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); im.close(); c.width = c.height = 1; return out; };
+  const pixels = async (url, most = 1 << 20) => { if (/\.(webp|png)(\?|$)/.test(url)) return exact(url, most); const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), k = Math.min(1, most / im.width); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); im.close(); c.width = c.height = 1; return out; };
   // A canvas keeps colour multiplied by alpha: the dense rings, nearly closed to light, would lose theirs. WebGL gives the bytes as they are.
   /// The bytes of a file, `tell` hears the share that has come. A line that says nothing for twenty seconds is given up.
   const fetched = async (url, tell) => {
@@ -458,25 +489,32 @@ async function mount(canvas, o) {
     } finally { clearTimeout(still); }
     const b = new Uint8Array(got); let at = 0; for (const p of parts) { b.set(p, at); at += p.length; } return b.buffer;
   };
+  // A picture is opened away from the page: reading it back holds whoever asks for 20 to 50 ms, and dozens come on the way down to a world.
+  const opener = (() => {
+    let w = null, n = 0, dead = false; const wait = new Map(), fail = e => { dead = true; if (w) w.terminate(); w = null; for (const [, no] of wait.values()) no(e); wait.clear(); };
+    return (blob, most) => new Promise((ok, no) => {
+      if (dead || !window.OffscreenCanvas) return no(new Error('no worker for pictures'));
+      if (!w) try {
+        const u = URL.createObjectURL(new Blob([`const smaller = ${smaller}; (${opens_})(smaller);`], { type: 'text/javascript' })); w = new Worker(u); setTimeout(() => URL.revokeObjectURL(u), 10000);
+        w.onerror = () => fail(new Error('the worker for pictures failed')); w.onmessage = e => { const q = wait.get(e.data.n); wait.delete(e.data.n); if (!q) return; if (e.data.none) fail(new Error('no WebGL2 beside the page')); if (e.data.data) q[0](e.data); else q[1](new Error(e.data.why || 'no picture')); };
+      } catch (e) { return no(e), fail(e); }
+      wait.set(++n, [ok, no]); w.postMessage({ n, blob, most });
+    });
+  })();
   let bench = null;      // one context for all pictures: a browser allows few
-  const exact = async url => {
+  const exact = async (url, most = 1 << 20) => {
     const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status);
-    const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), wide = im.width, high = im.height;
+    const file = await r.blob(); if (shown) try { return await opener(file, most); } catch (e) { /* the page does it itself */ }
+    return smaller(await opened(file), most);
+  };
+  const opened = async file => {
+    const im = await createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), wide = im.width, high = im.height;
     if (!bench || bench.isContextLost()) bench = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('webgl2');
     const g = bench; if (!g) { const c = Object.assign(document.createElement('canvas'), { width: wide, height: high }).getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); im.close(); return c.getImageData(0, 0, wide, high); }
     const from = g.createTexture(), to = g.createFramebuffer(); g.bindTexture(g.TEXTURE_2D, from); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); g.bindFramebuffer(g.FRAMEBUFFER, to);
     g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, from, 0);
     const data = new Uint8Array(wide * high * 4); g.readPixels(0, 0, wide, high, g.RGBA, g.UNSIGNED_BYTE, data); g.deleteFramebuffer(to); g.deleteTexture(from); im.close();
     return { data, width: wide, height: high };
-  };
-  const smaller = (p, most) => {
-    let { data, width, height } = p;
-    for (; width > most && !(width & 1) && !(height & 1); width /= 2, height /= 2) {      // by halves, the bytes as they are
-      const w = width / 2, h = height / 2, o = new Uint8Array(w * h * 4), row = width * 4;
-      for (let y = 0, k = 0; y < h; y++) for (let x = 0, a = y * 2 * row; x < w; x++, a += 8) for (let c = 0; c < 4; c++, k++) o[k] = (data[a + c] + data[a + 4 + c] + data[a + row + c] + data[a + row + 4 + c] + 2) >> 2;
-      data = o;
-    }
-    return { data, width, height };
   };
   // A large picture goes over in squares, for a canvas of all of it is more than a phone allows; half the size where memory is short.
   const photo = async (body, url, first) => {
@@ -495,8 +533,8 @@ async function mount(canvas, o) {
     await Promise.all(names.map(name => once(name, async () => {
       const q = list[name]; if (!q) throw new Error('no tree ' + name);
       const [bin] = await Promise.all([fetch(HERE + 'plants/' + name + '.bin').then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); }),
-        ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => { const i = await pixels(HERE + 'plants/' + p + '.webp'); heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, p === q.bark ? 1 : 0))); }))]);
-      heapText(JSON.stringify({ name, ...q }), t => heap(new Uint8Array(bin), a => M._world_wood_model(t, a, bin.byteLength)));
+        ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => { const i = await pixels(HERE + 'plants/' + p + '.webp'); await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, p === q.bark ? 1 : 0)))); }))]);
+      await gently(() => heapText(JSON.stringify({ name, ...q }), t => heap(new Uint8Array(bin), a => M._world_wood_model(t, a, bin.byteLength))));
     })));
     M._world_wood_start(body);
   }
@@ -567,7 +605,7 @@ async function mount(canvas, o) {
       try {
         const [r, p, s] = await Promise.all([fetch(o.sea + file + '.bin'), pixels(o.sea + file + '.webp'), pixels(o.sea + file + '.r.webp').catch(() => ({ data: new Uint8Array(4), width: 0, height: 0 }))]); if (!r.ok) throw new Error(file + '.bin: ' + r.status);
         const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
-        heap(name, n => heap(b, q => heap(p.data, a => heap(s.data, d => M._world_model(n, q, b.length, p.width, p.height, a, s.width, s.height, d)))));
+        await gently(() => heap(name, n => heap(b, q => heap(p.data, a => heap(s.data, d => M._world_model(n, q, b.length, p.width, p.height, a, s.width, s.height, d))))));
       } catch (e) { console.warn('world: ' + e.message); heap(name, n => M._world_model(n, 0, 0, 0, 0, 0, 0, 0, 0)); }
     },
     /// What lies on the bed of the sea: the light twin of a model or the whole one. Small surfaces come with the first of them, the fine ones and
@@ -604,10 +642,10 @@ async function mount(canvas, o) {
     async bring(body, what) {
       if (what === 64) return woods(body);
       if (what === 16) {      // materials and stones, once somebody comes down
-        stones = stones || (async () => { const b = new Uint8Array(await new Response((await fetch(o.stones)).body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); heap(b, p => M._world_boulders(p, b.length)); })().catch(e => { stones = null; throw e; }); stones.catch(() => {});
+        stones = stones || (async () => { const b = new Uint8Array(await new Response((await fetch(o.stones)).body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); await gently(() => heap(b, p => M._world_boulders(p, b.length))); })().catch(e => { stones = null; throw e; }); stones.catch(() => {});
         layers = layers || fetched(o.materials + 'layers.json').then(b => new TextDecoder().decode(b)).catch(e => { layers = null; throw e; });
         const info = scene.bodies[body].info || { ground: {} }, table = await layers, str = (s, f) => heap(new TextEncoder().encode(s + '\0'), f), names = str(JSON.stringify(info), g => str(table, t => M.UTF8ToString(M._world_materials(body, g, t))));
-        await Promise.all(names.split(' ').filter(Boolean).map(async n => { const [form, look] = await Promise.all([pixels(o.materials + n + '_form.webp'), pixels(o.materials + n + '_look.webp')]); str(n, a => heap(form.data, f => heap(look.data, l => M._world_material(body, a, f, l)))); }));
+        await Promise.all(names.split(' ').filter(Boolean).map(async n => { const [form, look] = await Promise.all([pixels(o.materials + n + '_form.webp'), pixels(o.materials + n + '_look.webp')]); await gently(() => str(n, a => heap(form.data, f => heap(look.data, l => M._world_material(body, a, f, l))))); }));
         await stones; return;
       }
       if (what === 4) {
