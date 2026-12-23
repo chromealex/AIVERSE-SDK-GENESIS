@@ -5,6 +5,8 @@
 const lerp = (a, b, k) => a + (b - a) * k, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smooth = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const picture = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ': ' + r.status); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' }); };
+// createImageBitmap() of Safari dithers a grey PNG by 1 or 2: numbers of plates come through an <img>, which keeps every byte.
+const exact = async u => { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = u; await i.decode(); return i; };
 const pixels = (image, w, h, y = 0, high = image.height) => { const c = new OffscreenCanvas(w, h), g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(image, 0, y, image.width, high, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
 
 const PLATES = 128, decode = b => { const a = b * 2 / 255 - 1.00392; return Math.sign(a) * a * a * 7000; };      // code() of Epoch.h
@@ -12,7 +14,7 @@ const halves = v => { const half = new Uint16Array(v.length), f = new Float32Arr
 
 // The plates of a planet (docs/planet-time.md): turns of every plate by age, the maps of drift.jpg, whose first half lies in the places of today.
 async function plates(base, z, map, sheets) {
-  const d = await (await fetch(base + 'evolution/drift.json')).json(), [w, h] = d.cell, [sheet, names] = await Promise.all([picture(base + 'evolution/drift.jpg'), picture(base + 'evolution/plates.png')]);
+  const d = await (await fetch(base + 'evolution/drift.json')).json(), [w, h] = d.cell, [sheet, names] = await Promise.all([picture(base + 'evolution/drift.jpg'), exact(base + 'evolution/plates.png')]);
   const W = names.width, H = names.height, rgba = pixels(names, W, H), id = new Uint8Array(W * H); for (let i = 0; i < id.length; i++) id[i] = rgba[i * 4]; map(4, W, H, id);
   // Sheets of 2 x 2 degrees wherever the plate has any ground; the shader cuts them to the plate.
   const S = 2, out = [], corner = (i, j, p) => { const a = (90 - j * S) * Math.PI / 180, o = (i * S - 180) * Math.PI / 180, c = Math.cos(a); out.push(c * Math.cos(o), Math.sin(a), -c * Math.sin(o), p); };
@@ -79,7 +81,7 @@ async function open(story, base, tell, lay, spread, spin) {
     /// The moment as shown, for then.js: the maps of the cell and what they are laid on.
     parts: () => ({ id: d.id, nowGyr: d.nowGyr, state: story.at(aim), globe, cell: [w, h], now: now.slice(), z, tone: { w: W, h: W / 2, rgba: tone }, air: [...want.slice(32, 39)], photo: want[22],
       drift: drift && { plates: drift.d.plates, id: drift.id, fine: drift.small, turns: drift.turns(aim), share: drift.fine(aim) } }),
-    begin() { if (live) return; live = true; for (const f of kept.values()) f(); kept.clear(); },
+    begin() { if (live) return; live = true; for (const [k, f] of kept) if (!f() && k === 'sheets' && drift) console.warn('world: the sheets of the plates were refused: continents stand still'); kept.clear(); },
     go(t) {
       const s = story.at(t); want = numbers(s); aim = t; settled = false;
       if (drift) { const [i, k] = drift.find(drift.d.cells, t); goal = [cell(i), cell(i + 1), k]; } else goal = [cell(d.frames[s.i].map), cell(d.frames[s.j].map), s.k];

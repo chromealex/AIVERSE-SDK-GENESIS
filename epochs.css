@@ -21,12 +21,14 @@
 .explore:has(.epochs:not([hidden])){--epochs:210px}
 @media(min-width:821px){.explore:not(.near):has(.epochs:not([hidden])) .spots{bottom:var(--epochs)!important;padding-right:118px}.explore:has(.epochs:not([hidden])) .foot{bottom:6px}.explore:has(.epochs:not([hidden])) .foot details{display:none}
 .explore.near .epochs{left:24vw;right:24vw}.explore.near:has(.epochs:not([hidden])) .foot{bottom:var(--epochs)}.explore.near:has(.epochs:not([hidden])) .spots{bottom:calc(var(--epochs) + 60px)}}
-@media(min-width:821px) and (max-width:1100px){.epochs{right:calc(var(--edge) + 390px)}}
+@media(min-width:821px) and (max-width:1360px){.explore:has(.epochs:not([hidden])){--epochs:228px}}
+@media(min-width:821px) and (max-width:1100px){.epochs{right:calc(var(--edge) + 390px)}.explore:not(.near) .epochs{left:calc(34vw + 20px)}}
 @media(max-width:820px){.epochs,.explore.near .epochs{position:relative;left:0;right:0;bottom:auto;margin:0 20px 18px}}
 @media(min-width:1101px) and (max-width:1360px){.epochs{right:calc(var(--edge) + clamp(330px,27vw,430px) + 112px)}}
 @media(min-width:821px){.explore:has(.epochs:not([hidden])) .detail:not(.alone){top:calc(100% + 3px)}}
 /* The distance to the ground is a long word on the left of its scale: it ends above the panel. */
 @media(min-width:821px){.explore:not(.near):has(.epochs:not([hidden])) .lift{top:auto;bottom:calc(var(--epochs) + 40px);transform:none}.explore:not(.near):has(.epochs:not([hidden])) .rod{height:clamp(90px,calc(100vh - 600px),min(30vh,280px))}}
+@media(min-width:821px) and (max-width:1100px){.explore:not(.near):has(.epochs:not([hidden])) .lift{bottom:calc(var(--epochs) + 62px)}}
 /* The map of the Galaxy stands in the gap between the panel and the instruments. */
 @media(min-width:821px){.explore:has(.epochs:not([hidden])):has(.daytime:not([hidden])) .galaxy{right:calc(var(--edge) + clamp(330px,27vw,430px) + 12px);bottom:36px}.explore:has(.epochs:not([hidden])) .galaxy button{width:68px}}
 /* No room for two on a line: the age, and under it how far from today; the name of the scale stays for the readers of screens. */
