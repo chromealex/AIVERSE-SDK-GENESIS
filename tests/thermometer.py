@@ -35,6 +35,7 @@ near(H.read(at(0, 0, 9, sun), { id: "pan", kind: "moon", au: 9.54 }).c, -185, 3,
 const flat = H.field(new Float32Array(64 * 32).fill(20), 64, 32, 10), g = { warmC: [0, 30], surfaceC: 10, tiltDeg: 20, dayHours: 24, pressurePa: 101325, gravityG: 1, star: { fluxEarth: 1 } }; near(flat.over, 10, 1e-4, "warm month over the year"); near(H.computed(g, flat, 0, 0, 0, 14, 0, 0).near, 25, .5, "equator, afternoon"); if (H.computed(g, flat, 0, 0, 0, 14, 0, 9000).c > -20) throw new Error("no cold above");
 if (H.computed(g, flat, 60, 0, 20, 12, 0, 0).near <= H.computed(g, flat, 60, 0, -20, 12, 0, 0).near) throw new Error("summer in the north"); if (H.computed(g, flat, -60, 0, 20, 12, 0, 0).near >= H.computed(g, flat, -60, 0, -20, 12, 0, 0).near) throw new Error("summer in the south");
 if (H.read({ state: () => ({ temperature: { c: 5, kind: "air", basis: "model" } }) }, E).c !== 5) throw new Error("own answer"); if (H.read(at(0, 0, -20, sun, { dive: { depthM: 20, temperatureC: 26, basis: "computed" } }), E).kind !== "water") throw new Error("water");
+for (const [set, basis] of [["solar", "distance"], ["far", "starward"]]) { const b = H.read(at(0, 0, 2, sun), { id: "x", kind: "planet", set, au: 1 }); if (!b || b.basis !== basis) throw new Error("whose star it is, " + set + " " + JSON.stringify(b)); }
 const deep = H.read(at(18, 0, -132000, sun, { dive: { pressurePa: 2.2e6, temperatureC: 153, windMs: 170, basis: "measured" } }), { id: "jupiter", kind: "planet", radiusKm: 69911, meanC: -108 }); if (deep.kind !== "gas" || deep.c !== 153 || deep.basis !== "probe") throw new Error("inside Jupiter " + JSON.stringify(deep));
 // The AIVERSE scene has no stage and names the place under its star.
 near(H.read({ state: () => ({ lat: 0, lon: 90, altitude: 100, sun: { lat: 0, lon: 90 } }) }, moon).c, M(0, 0), 1e-6, "noon in the scene"); near(H.read({ state: () => ({ lat: 0, lon: 90, altitude: 100, sun: { lat: 0, lon: -90 } }) }, moon).c, M(0, 180), 1e-6, "midnight in the scene");
@@ -49,7 +50,7 @@ const r = H.widen([-250, 50], 740); if (r[1] !== 1000 || H.marks(r).length > 8) 
 
 def main():
     keys = set(re.findall(r"'([А-Яа-яё][^'\n]*)'", PAGE.read_text(encoding="utf-8")))
-    assert len(keys) == 17, sorted(keys)
+    assert len(keys) == 18, sorted(keys)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = {json.loads(k) for k in re.findall(r'^("(?:[^"\\]|\\.)*"):"', lang.read_text(encoding="utf-8"), re.M)}
         assert not keys - have, (lang.name, sorted(keys - have))

@@ -194,7 +194,9 @@ for(const n of ['keydown','keyup']){addEventListener(n,e=>{if(own(e))Object.defi
 // The engine itself stopped: its frames do not come back without a new page.
 // A lost picture ends the engine too, and then the page is on its way to open anew: the word comes only if it did not.
 const stopped=(m,like)=>{m=String(m||'');if(like.test(m))setTimeout(()=>{if(sky.classList.contains('on')||!document.querySelector('#halt'))halt(m);},2500);};
-addEventListener('error',e=>stopped(e.message,/RuntimeError|Aborted|out of memory|unreachable/i));addEventListener('unhandledrejection',e=>stopped(e.reason&&e.reason.message||e.reason,/Aborted|out of memory|unreachable/i));
+addEventListener('error',e=>stopped(e.message,/RuntimeError|Aborted|out of memory|unreachable/i));
+// A browser that gives up its own crossfade between pages, or a request called off, is no stop of the engine, though its words say "aborted".
+addEventListener('unhandledrejection',e=>/^(AbortError|InvalidStateError)$/.test(e.reason&&e.reason.name)||stopped(e.reason&&e.reason.message||e.reason,/Aborted|out of memory|unreachable/i));
 let reading=false,aside=0;                  // the «Atlas» tab, and how far the planet has moved aside for it
 function anchor(){const a=middle();if(!aside)return a;const k=(p,q)=>p+(q-p)*aside;if(thin())return {x:.5,y:k(a.y,.53),radius:k(a.radius,Math.min(.36,sky.clientWidth*.43/sky.clientHeight))};return {x:k(a.x,.65),y:k(a.y,.46),radius:k(a.radius,Math.min(.37,innerWidth*.29/sky.clientHeight))};}
 function middle(){
@@ -548,7 +550,7 @@ function write(w){                         // the words and numbers; only what c
   for(const c of cells(w)){const q=parts[c.id];if(!q)continue;letter(q.h,c.h);letter(q.b,c.b);letter(q.s,c.s);}}
 function gauges(w,ms=900){
   goal={...w,hot:(w.maxC??w.meanC)>520?6000:500,gases:(w.gases||[]).slice().sort((a,b)=>b[1]-a[1])};from=cur;went=0;span=calm||!from?0:ms;
-  const list=cells(goal),isle=isles&&isles.home(w),box=panel,keep=new Set(list.map(c=>c.id));if(isles&&!isle&&isles.abroad(w))need('world/galaxies/book.js').then(()=>isles.learn(w)).then(on=>{if(on&&now&&now.id===w.id)gauges(now,0);}).catch(e=>console.warn(e));let at=0;if(isle){list.push({id:'isle',h:T('Галактика'),b:isle.title,s:T('Стоит в другой галактике, нажмите, чтобы увидеть её целиком'),wide:true});keep.add('isle');}if(box.classList.toggle('long',list.length>10)&&from&&from.id!==w.id)box.scrollTop=0;
+  const list=cells(goal),isle=isles&&isles.home(w),box=panel,keep=new Set(list.map(c=>c.id));if(isles&&!isle&&isles.abroad(w))need('world/galaxies/book.js').then(()=>isles.learn(w)).then(on=>{if(on&&now&&now.id===w.id)gauges(now,0);}).catch(e=>console.warn(e));let at=0;if(isle){list.push({id:'isle',h:T('Галактика'),b:isle.title,s:T('Стоит в другой галактике, нажмите, чтобы увидеть её целиком'),wide:true});keep.add('isle');}if(box.classList.toggle('long',list.length>(isles&&w.deep===isles?7:10))&&from&&from.id!==w.id)box.scrollTop=0;
   for(const id in parts)if(id!=='life'&&!keep.has(id)){parts[id].e.remove();delete parts[id];}
   for(const c of list){let q=parts[c.id];if(!q){const e=document.createElement('div');e.className='gauge fresh '+c.id+(c.wide?' wide':'')+(draw[c.id]?'':' plain');e.innerHTML=`<h2></h2><b></b><canvas id="i-${c.id}" role="img"></canvas><small></small>`;const [h,b,i,s]=e.children;q=parts[c.id]={e,h,b,i,s};}
     q.i.setAttribute('aria-label',c.h+': '+c.b);if(c.id==='isle')q.e.onclick=()=>go(isle.id);if(box.children[at]!==q.e)box.insertBefore(q.e,box.children[at]||null);at++;}
