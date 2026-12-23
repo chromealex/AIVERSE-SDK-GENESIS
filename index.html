@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.GENESIS_V='?v=c077df7bff';window.GENESIS_PAIR='?e=bb4688eda9';window.GENESIS_PACKED=true</script>
+<head><script>window.GENESIS_V='?v=f7514e39b7';window.GENESIS_PAIR='?e=bb4688eda9';window.GENESIS_PACKED=true</script>
 <script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
 if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
 <meta charset="utf-8">
@@ -276,6 +276,15 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore.crafts:not(.slim):not(.near) .arcs{top:calc(var(--line) + 70px)}.explore.near.orbiting:not(.slim) .arcs{top:calc(var(--line) + 114px)}}
 /* Narrower, the words of the thermometer would run into the clock: both instruments begin under it. */
 @media(min-width:821px) and (min-height:501px) and (max-width:1300px){.explore.near:not(.slim):not(.within) .thermo:not(.alone){--from:calc(var(--line) + 118px)}}
+/* Which world this is, while the camera is near it and the large name is away (sign() in explore.js): in the row of the tabs, over the clock. */
+.where{--glass-r:22px;position:absolute;z-index:4;top:12px;left:0;right:0;width:fit-content;max-width:max(180px,100vw - 960px);height:44px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:0 18px 0 8px;pointer-events:none;box-sizing:border-box}
+.where[hidden]{display:none}.where img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}.where img[hidden]{display:none}.where img[hidden]+span{padding-left:10px}
+.where span{display:grid;min-width:0;line-height:1.2;text-shadow:0 1px 6px #000a}.where :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.where b{font-size:18px;font-weight:600;letter-spacing:-.01em}.where small{font-size:12px;color:#d6deee}.where small:empty{display:none}
+.explore.near.orbiting:not(.slim) .sets{visibility:hidden}.reading .where{display:none}
+@media(max-width:1240px) and (min-width:821px){.explore:not(.slim)>.where{left:432px;right:auto;max-width:calc(100vw - 720px);margin:0}}
+.explore.slim>.where{--glass-r:20px;top:calc(var(--row) + 4px);left:var(--after,var(--l));right:auto;margin:0;height:40px;max-width:calc(100vw - var(--after,var(--l)) - var(--r) - 48px);padding:0 14px 0 6px;gap:7px}.explore.slim>.where img{width:26px;height:26px}
+.explore.slim>.where b{font-size:14px}.explore.slim>.where small{font-size:11px}.explore.slim:is(.hours,.ages,.facts)>.where{visibility:hidden}
+.explore.slim.low>.where{top:calc(var(--t) + 2px);left:170px;max-width:calc(100vw - 430px);height:38px}
 </style>
 <style>/* Two tabs beside the logo, and the article of the «Atlas» tab: the wheel on the left, the text in the middle, half of the planet on the right. */
 .tabs{display:flex;gap:4px;margin:0 auto 0 26px;padding:3px;border-radius:99px;background:#ffffff14}
@@ -642,10 +651,8 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 /* Fingers mean a phone or a tablet: what changes while the camera moves is painted on sheets of its own, and small, so that the panels around it are not painted again. */
 @media(pointer:coarse){.scene-names{contain:strict}.scene-names span{text-shadow:none;background:#05080f80;border-radius:9px;padding:5px 7px}.scene-names .left span{margin-right:0}#rod i,#high b{will-change:transform}#high,.daytime,.thermo .says{contain:layout style}}
 </style>
-<script>/* Phones and tablets open the scene on AIVERSE at the plain address (the owner's choice of Dec 23 2026); a computer keeps the old viewer until the new one has passed its checks there: ?scene=new opens it and the browser remembers that, a copy on the own computer opens it at once. ?scene=old: the old one, also on a phone, for this visit. An iPad with a keyboard calls itself a Mac with a fine pointer. */
-window.GENESIS_SCENE=(q=>{let kept='';try{if(q==='new')localStorage.setItem('genesis-scene','new');else if(q==='old')localStorage.removeItem('genesis-scene');kept=localStorage.getItem('genesis-scene');}catch(_){}
-const touch=matchMedia('(pointer:coarse)').matches||/iPhone|iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1;
-return q==='new'||q!=='old'&&(touch||kept==='new'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))?'new':'old';})(new URLSearchParams(location.search).get('scene'));
+<script>/* Everybody gets the scene on AIVERSE at the plain address (the owner's word of Dec 23 2026). ?scene=old: the viewer before it, for this visit; nothing is remembered, and what a browser remembered of the trial is forgotten. */
+window.GENESIS_SCENE=new URLSearchParams(location.search).get('scene')==='old'?'old':'new';try{localStorage.removeItem('genesis-scene');}catch(_){}
 /* What the new scene needs is asked for at once, not link by link: its engine is ready when the page is. The addresses are the ones world.js asks for. */
 if(GENESIS_SCENE==='new'){const v=window.GENESIS_V||'',add=(href,as,open)=>{const l=document.createElement('link');l.rel='preload';l.href=href;l.as=as;if(open)l.crossOrigin='anonymous';document.head.append(l);};
 for(const f of ['explore.js'+v,'world/world.js'+v,'scene.js'+v,'world/engine.js'+(window.GENESIS_PAIR||'')])add(f,'script');
@@ -669,7 +676,7 @@ window.GENESIS_HALT=(why,title,soft)=>{const box=document.querySelector('#top');
 if(!soft)try{localStorage.setItem('genesis-scene-error',new Date().toISOString()+' '+(window.GENESIS_V||'')+' '+why);}catch(_){}
 if(!d){d=document.createElement('div');d.id='halt';d.className='stopped glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>{d.lastChild.disabled=true;GENESIS_FRESH();};box.append(d);}
 d.dataset.soft=soft?1:'';d.children[0].textContent=title||T('Живой вид остановился');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');};
-if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.on'),t=setInterval(()=>{const d=document.querySelector('#halt');if(on()){clearInterval(t);if(d&&d.dataset.soft)d.remove();return;}if(document.hidden||--left||d)return;GENESIS_HALT(T('Связь медленная или файл не пришёл'),T('Живой вид запускается дольше обычного'),true);},1000);}
+if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.on'),t=setInterval(()=>{const d=document.querySelector('#halt');if(on()){clearInterval(t);if(d&&d.dataset.soft)d.remove();return;}if(!d&&left===31&&!document.createElement('canvas').getContext('webgl2'))GENESIS_HALT('',T('Живой вид не запустился: нужен браузер с WebGL 2.'));if(document.hidden||--left||d)return;GENESIS_HALT(T('Связь медленная или файл не пришёл'),T('Живой вид запускается дольше обычного'),true);},1000);}
 </script>
 </head>
 <body>
@@ -705,7 +712,7 @@ still.fetchPriority = 'high'; still.dataset.square = 1; still.src = src; still.h
 Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', left: x - r * 5 / 4 + 'px', top: y - r * 5 / 4 + 'px' });
 })();
 </script>
-<script fetchpriority="high" src="atlas/i18n.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="atlas/i18n.js?v=f7514e39b7"></script>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><span style="position:relative;display:block;line-height:0"><img src="genesis.svg" alt="GENESIS" width="126" height="48"><span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>
     <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
@@ -718,6 +725,7 @@ Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', 
     <div class="wheel" id="wheel" role="listbox" aria-label="Колесо миров" tabindex="0"></div>
     <div class="wheel moons" id="moons" role="listbox" aria-label="Спутники" tabindex="0"></div>
   </div>
+  <div class="where glass" id="where" hidden><img alt="" width="30" height="30"><span><b></b><small></small></span></div>
   <div class="name" id="name" aria-live="polite"><h1 id="h1"></h1><p id="stage"></p><div class="modes" id="modes" hidden></div></div>
   <div class="lift" id="lift"><div class="pull glass">
     <button type="button" data-zoom="0.45" aria-label="Приблизить">+</button>
@@ -735,23 +743,23 @@ Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', 
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
-<script fetchpriority="high" src="site.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="atlas/star.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="atlas/glass.js?v=c077df7bff"></script><script fetchpriority="high" src="atlas/slide.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="atlas/daytime.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="atlas/lamp.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="atlas/touch.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="atlas/detail.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="atlas/manometer.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="atlas/thermometer.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="article.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="satellites.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="arc.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="holes.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="neutrons.js?v=c077df7bff"></script>
+<script fetchpriority="high" src="site.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="atlas/star.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="atlas/glass.js?v=f7514e39b7"></script><script fetchpriority="high" src="atlas/slide.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="atlas/daytime.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="atlas/lamp.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="atlas/touch.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="atlas/detail.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="atlas/manometer.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="atlas/thermometer.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="article.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="satellites.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="arc.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="holes.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="neutrons.js?v=f7514e39b7"></script>
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
-<script fetchpriority="high" src="sound.js?v=c077df7bff"></script>
-<script fetchpriority="high" src="wildlife.js?v=c077df7bff"></script>
-<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 16:16 · cb1711d · 01f950e</small>
+<script fetchpriority="high" src="sound.js?v=f7514e39b7"></script>
+<script fetchpriority="high" src="wildlife.js?v=f7514e39b7"></script>
+<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.85;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 5px #000">23.12.2026 16:46 · cca6061 · 01f950e</small>
 </body>
 </html>
