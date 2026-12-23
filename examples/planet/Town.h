@@ -1387,24 +1387,36 @@ public:
         }
     }
     /// From the end of a parcel: bytes(side).
-    Mask(std::uint32_t x, std::uint32_t y, int z, int side, const std::uint8_t* bits) : x_(x), y_(y), n_(std::ldexp(1.0,z)), side_(side), bits_(bits,bits+bytes(side)) {}
+    Mask(std::uint32_t x, std::uint32_t y, int z, int side, const std::uint8_t* bits) : x_(x), y_(y), n_(std::ldexp(1.0,z)), side_(side) {
+        // Kept by squares of 32 x 32 points: those with nothing in them, or full, take no room.
+        if (side_<=0) return; packed_=true; std::vector<std::uint8_t> one(kSquare); for (int layer=0;layer<3;++layer) { const int n=layer ? 2*side_ : side_, across=(n+31)/32; const auto* from=bits+start(What(layer)); start_[layer]=where_.size();
+            for (int y=0;y<across;++y) for (int x=0;x<across;++x) { for (int j=0;j<32;++j) for (int k=0;k<4;++k) one[std::size_t(j*4+k)]=y*32+j<n && x*4+k<n/8 ? from[std::size_t(y*32+j)*std::size_t(n/8)+std::size_t(x*4+k)] : 0;
+                const bool none=std::all_of(one.begin(),one.end(),[](auto v) { return v==0; }), full=std::all_of(one.begin(),one.end(),[](auto v) { return v==255; }); if (none || full) { where_.push_back(full); continue; }
+                where_.push_back(std::uint16_t(bits_.size()/kSquare+2)); bits_.insert(bits_.end(),one.begin(),one.end()); } }
+        bits_.shrink_to_fit(); where_.shrink_to_fit(); }
     static std::size_t bytes(int side) { return std::size_t(side)*std::size_t(side)/8*9; }
     int side() const { return side_; }
+    /// As one row after the other, for a parcel: not of a mask that came in one.
     const std::vector<std::uint8_t>& bits() const { return bits_; }
+    std::size_t held() const { return bits_.capacity()+where_.capacity()*2; }
     bool taken(Vec direction) const { return is(direction,Taken); }
     bool is(Vec direction, What what) const {
-        const double la=std::atan2(direction.y,std::hypot(direction.x,direction.z)), lo=std::atan2(-direction.z,direction.x); const int side=what==Taken ? side_ : 2*side_; const auto inner=std::size_t(side_)*std::size_t(side_)/8, from=what==Taken ? 0 : what==Hard ? inner : inner*5;
+        const double la=std::atan2(direction.y,std::hypot(direction.x,direction.z)), lo=std::atan2(-direction.z,direction.x); const int side=what==Taken ? side_ : 2*side_;
         const int i=int(std::floor(((lo/planet::kPi+1)*.5*n_-x_)*side)), j=int(std::floor(((1-std::asinh(std::tan(la))/planet::kPi)*.5*n_-y_)*side));
-        return i>=0 && j>=0 && i<side && j<side && (bits_[from+((std::size_t(j)*std::size_t(side)+std::size_t(i))>>3)]>>(i&7)&1);
+        if (i<0 || j<0 || i>=side || j>=side) return false;
+        if (packed_) { const auto n=where_[start_[what]+std::size_t(j/32)*std::size_t((side+31)/32)+std::size_t(i/32)]; return n<2 ? n==1 : bits_[std::size_t(n-2)*kSquare+std::size_t(j%32*4+i%32/8)]>>(i&7)&1; }
+        return (bits_[start(what)+((std::size_t(j)*std::size_t(side)+std::size_t(i))>>3)]>>(i&7)&1);
     }
 private:
+    static constexpr std::size_t kSquare=128;
+    std::size_t start(What what) const { const auto inner=std::size_t(side_)*std::size_t(side_)/8; return what==Taken ? 0 : what==Hard ? inner : inner*5; }
     void paint(double ax, double ay, double bx, double by, double cx, double cy) { paint(ax,ay,bx,by,cx,cy,side_,0,0); }
     /// more: a point counts so many steps outside of the triangle as well.
     void paint(double ax, double ay, double bx, double by, double cx, double cy, int side, std::size_t from, double more) {
         const int x0=std::max(0,int(std::min({ax,bx,cx})-.5-more)), x1=std::min(side-1,int(std::max({ax,bx,cx})+.5+more)), y0=std::max(0,int(std::min({ay,by,cy})-.5-more)), y1=std::min(side-1,int(std::max({ay,by,cy})+.5+more)); const double la=more*std::hypot(bx-ax,by-ay), lb=more*std::hypot(cx-bx,cy-by), lc=more*std::hypot(ax-cx,ay-cy);
         for (int j=y0;j<=y1;++j) for (int i=x0;i<=x1;++i) { const double x=i+.5, y=j+.5, a=(bx-ax)*(y-ay)-(by-ay)*(x-ax), b=(cx-bx)*(y-by)-(cy-by)*(x-bx), c=(ax-cx)*(y-cy)-(ay-cy)*(x-cx); if ((a>=-la && b>=-lb && c>=-lc) || (a<=la && b<=lb && c<=lc)) bits_[from+((std::size_t(j)*std::size_t(side)+std::size_t(i))>>3)]|=std::uint8_t(1<<(i&7)); }
     }
-    double x_=0, y_=0, n_=1; int side_=0; std::vector<std::uint8_t> bits_;
+    double x_=0, y_=0, n_=1; int side_=0; bool packed_=false; std::vector<std::uint8_t> bits_; std::vector<std::uint16_t> where_; std::size_t start_[3]{};
 };
 
 inline std::vector<std::uint8_t> parcel(const Cell& c, const Flat& f, const std::vector<RailLine>& lines={}, const std::vector<Tree>& trees={}, const Mask& mask={}, const std::vector<Flow>& flow={}, Vec centre={}) {

@@ -134,6 +134,7 @@ int main() {
         // A piece of road without a length, as the map has them, at the foot of a bridge.
         { town::Cell e; e.z=14; e.x=X; e.y=Y; e.place(); std::swap(q.roads,e.roads); way(town::Footway,2,true,{at(-15,0),at(15,0)}); way(town::Steps,2,false,{at(15,0),at(15,0)}); way(town::Footway,2,false,{at(15,0),at(200,0)}); std::swap(q.roads,e.roads); town::finish(e); check(e.roads.size()>=3,"a road without a length",double(e.roads.size())); }
         const town::Mask m(q); const auto dir=[&](double e, double n) { const auto p=at(e,n); return q.direction(p.x,p.y); }; check(m.is(dir(0,0),town::Mask::Hard) && m.is(dir(0,100),town::Mask::Hard) && !m.is(dir(-200,60),town::Mask::Hard),"what is paved",0);
+        { const town::Mask got(q.x,q.y,14,m.side(),m.bits().data()); int other=0; for (int k=0;k<60000;++k) { const Vec d=q.direction(town::chance(std::uint32_t(k*3))*town::kUnit,town::chance(std::uint32_t(k*3+1))*town::kUnit); for (const auto w:{town::Mask::Taken,town::Mask::Hard,town::Mask::Lawn}) other+=got.is(d,w)!=m.is(d,w); } check(!other && got.held()<town::Mask::bytes(m.side())/2,"the mask in squares",other); }
     }
 
     {   // A beach reaches the water, has no straight edge and no corner, and stays near its place.

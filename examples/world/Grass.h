@@ -115,7 +115,7 @@ private:
                 p.low=int(low.size()); low.insert(low.end(),tall.begin(),tall.end()); if (low.size()>std::size_t(Meadow::kTufts)) low.resize(Meadow::kTufts); p.low=std::min(p.low,int(low.size())); p.tufts=std::move(low); } }
         p.town=now; if (p.tufts.empty()) return true;
         if (p.row<0) { if (free_.empty()) drop(); if (free_.empty()) return false; p.row=free_.back(); free_.pop_back(); }
-        auto up=p.tufts; if (now && !up.empty()) { near_.clear(); town_.lamps(body_,p.middle,Paving::kReach+8,near_); if (!near_.empty() || town_.what(body_,normalize(p.middle))!=Paving::Wild) for (auto& q:up) q.dry=std::clamp(q.dry<-1 ? q.dry+2 : q.dry,0.f,.999f)+2*float(Paving::code(Paving::light(p.middle+Vec{q.at[0],q.at[1],q.at[2]},near_))); }
+        auto up=p.tufts; if (now && !up.empty()) { lampsAt_.clear(); town_.lamps(body_,p.middle,Paving::kReach+8,lampsAt_); if (!lampsAt_.empty() || town_.what(body_,normalize(p.middle))!=Paving::Wild) for (auto& q:up) q.dry=std::clamp(q.dry<-1 ? q.dry+2 : q.dry,0.f,.999f)+2*float(Paving::code(Paving::light(p.middle+Vec{q.at[0],q.at[1],q.at[2]},lampsAt_))); }
         dev.updateTexture(tufts_,0,p.row,int(up.size())*2,1,up.data(),int(up.size())*32); return true;
     }
     void draw(gfx::Device& dev, const Frame& f, bool cast) {
@@ -257,7 +257,7 @@ void main(){ if(grain()>=v_metre.y) discard;
   c+=v_sun*shadow*a*a/(q*q)*f*nl*0.25/max(nl*max(dot(N,V),0.0)*0.7+0.3,0.1)*mix(0.35,1.0,tall)+v_sky*0.03*(1.0-rough)*pow(1.0-max(dot(N,V),0.0),4.0)*tall;
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0); }
 )";
-    Paving town_; std::vector<Vec> near_; double bodyRadius_=0;
+    Paving town_; std::vector<Vec> lampsAt_; double bodyRadius_=0;
     std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1, thin_=1; double most_=1e9;
     std::vector<Model> models_; std::map<std::uint64_t,Patch> map_; std::vector<int> free_; std::vector<Want> missing_; std::vector<std::vector<float>> lists_; std::vector<float> rows_; int body_=-1; double now_=0; std::size_t drawn_=0;
     gfx::BufferHandle vb_, ib_; std::vector<Piece> grids_; float close_=1.4f, here_=1.4f; int tuftsClose_=40; std::string closeVs_, closeFs_; gfx::ShaderHandle closeShader_; gfx::PipelineHandle closePipe_; gfx::TextureHandle tufts_, patches_, list_, pieces_; gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_;
