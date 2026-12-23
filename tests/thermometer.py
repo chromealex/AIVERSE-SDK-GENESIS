@@ -41,6 +41,8 @@ near(H.read({ state: () => ({ lat: 0, lon: 90, altitude: 100, sun: { lat: 0, lon
 for (const w of [{ kind: "belt" }, { kind: "craft" }]) if (H.read(at(0, 0, 5, sun), w)) throw new Error("nothing to measure");
 // A star is not a ground: its own words and a scale from zero, also for the one beside a black hole.
 for (const kind of ["star", "companion"]) { const s = H.read(at(0, 0, 5e8, sun), { id: "x", kind, meanC: 30827 }); if (s.kind !== "star" || s.basis !== "light" || s.range[0] !== 0 || s.range[1] !== 40000) throw new Error("star " + JSON.stringify(s)); }
+// The date tells the season, not the star that a scene has put higher for its light: the Alps in December and in June, 2311 m.
+const alps = ls => H.read({ year: { ls, tilt: 23.44 }, state: () => ({ lat: 45.9, lon: 7.3, altitude: 3, ground: 2311, sun: { lat: 23, lon: 7.3 } }) }, E).c; near(alps(271), -6, 3, "the Alps in December"); near(alps(110), 12, 3, "the Alps in July"); if (alps(180) - alps(0) < 5) throw new Error("autumn is warmer than spring");
 const r = H.widen([-250, 50], 740); if (r[1] !== 1000 || H.marks(r).length > 8) throw new Error("scale " + r);
 """
 
