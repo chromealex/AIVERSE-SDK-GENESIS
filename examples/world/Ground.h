@@ -499,7 +499,8 @@ void main() {
         return best;
     }
     /// Height over the radius of the mesh that is loaded there; false when there is none.
-    bool height(int body, Vec dir, double radius, double& out) const {
+    /// `sea`: how high the level of the sea lies over the ground there; below zero no sea, on sunken land too.
+    bool height(int body, Vec dir, double radius, double& out, double* sea=nullptr) const {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
         const Node* best=nullptr; int level=0;
         // The layers ask some thousand times a frame, mostly about the same few tiles: the last ones are kept until the tiles change.
@@ -523,6 +524,7 @@ void main() {
         const double x=u-i, y=v-j;
         const auto h=[&](int p, int q) { const auto& t=best->knots[std::size_t(q*(kMesh+1)+p)].at; return planet::length(best->centre+Vec{t[0],t[1],t[2]})-radius; };
         out=h(i,j)*(1-x)*(1-y)+h(i+1,j)*x*(1-y)+h(i,j+1)*(1-x)*y+h(i+1,j+1)*x*y;
+        if (sea) { const auto w=[&](int p, int q) { return double(best->knots[std::size_t(q*(kMesh+1)+p)].sea); }; *sea=w(i,j)*(1-x)*(1-y)+w(i+1,j)*x*(1-y)+w(i,j+1)*(1-x)*y+w(i+1,j+1)*x*y; }
         return true;
     }
     /// Chooses the tiles of one body. `pixel`: angle of a pixel; `planes`: the view's sides in scene axes, normals inwards;

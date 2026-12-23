@@ -121,6 +121,8 @@ public:
         shores.insert_or_assign(key(z,x,y),Coast{Shore(tile),clock,!tile.empty()}); return true;
     }
 
+    /// Dry land below the level of the sea, behind a mountain or a dam: Death Valley, the shores of the Dead Sea, polders.
+    bool sunken(Vec d) const { const Spot s=spot(d); if (!ready || s.lat<-60) return false; const int code=codeAt(s.x,s.y); return code<int(levels.size()) && levels[std::size_t(code)]<=dry; }
     double spacing(double step) const override { return !ready || step>12000 ? 0 : std::max(step,3.); }
     bool at(Vec d,double step,Place& o) const override {
         if (spacing(step)<=0) return false;
