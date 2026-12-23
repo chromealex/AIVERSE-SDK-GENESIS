@@ -105,6 +105,9 @@ struct Climate {
     double broad=-1;            // share of broad leaves where a satellite has told them from needles; below 0: nobody has
 };
 
+/// Trees keep so many metres above the water: a wave runs up the land.
+constexpr double kAshore=.3;
+
 /// The ground of one body. fill() is called from several workers at once, each with its own Surface.
 class Surface {
 public:
@@ -118,6 +121,8 @@ public:
     virtual double warmth(Vec) const { return 0; }
     /// Level of the sea above the radius; -infinity where there is none.
     virtual double sea() const=0;
+    /// Level of the sea or the lake at a direction, above the radius; -infinity on land where none can stand, as behind a dam.
+    virtual double water(Vec direction, double step) const { return under() ? under()->water(direction,step) : sea(); }
     /// (n+3)^2 points, i and j from -1 to n+1, row by row. The same point of two tiles of one level gives the same bits.
     virtual void fill(const Tile&, int n, double* height, Cover* cover) const=0;
     /// A body that hangs over itself, met by one line from its middle more than once (the neck of comet 67P). The places on the unit ball that

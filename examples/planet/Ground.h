@@ -146,7 +146,7 @@ public:
     /// every mesh step must get the same answer.
     void level(std::function<double(Vec)> built) { built_=std::move(built); }
     /// The level of the water at a place, metres above the radius; -infinity where no water can stand.
-    double water(Vec direction,double step) const {
+    double water(Vec direction,double step) const override {
         Survey::Place q;
         if (!survey || survey->spacing(step)<=0 || !survey->at(normalize(direction),step,q)) return sea();
         return q.water>Survey::dry ? q.water : -std::numeric_limits<double>::infinity();
