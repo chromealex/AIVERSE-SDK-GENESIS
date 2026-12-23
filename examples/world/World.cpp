@@ -1007,7 +1007,7 @@ public:
             if (deep && deep->ready(*dev) && (share>.9 || entry.waited>6)) {
                 const auto& m=*inside::moon(space.bodies[std::size_t(entry.body)].id); const Door d=door(m); const Vec over_=pose_.eye-d.up*(space.bodies[std::size_t(entry.body)].radius+brim(entry.body,d)), to=pose_.look.z*-1;
                 if (planet::length(over_)>400) { if (course.moving()) entry.waited=0; else if (entry.waited>20) entry.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
-                if (!warm_) { warm_=true; veil_=.004; return; }      // a card builds its program at the first picture: here, while nothing moves
+                if (!warm_) { warm_=true; moonOf=entry.body; veil_=.004; return; }      // a card builds its program at the first picture: here, while nothing moves
                 moonOf=entry.body;
                 hold(); way.enter(m,Vec{dot(over_,d.along),std::max(dot(over_,d.up),1.),dot(over_,d.across)},std::atan2(dot(to,d.across),dot(to,d.along)),std::asin(clampd(dot(to,d.up),-1,1))); way.to(inside::Stop(entry.stop)); entry.on=false;
             }
@@ -1021,7 +1021,7 @@ public:
     double wider() const { return way.on() ? .62+.33*planet_smooth((46-way.eye().y)/44) : .62; }
     static double planet_smooth(double t) { t=clampd(t,0,1); return t*t*(3-2*t); }
     /// Daylight on snow at the mouth.
-    float3 dayAtMouth() const { const int s=sunOf(moonOf); const double k=.12+.8*clampd(dot(planet::normalize(space.axes(moonOf,jd).in(starward(moonOf,s))),door(way.at()).up)*2.2,0,1); return {float(k),float(k*.985),float(k*.96)}; }
+    float3 dayAtMouth() const { if (moonOf<0) return {1,1,1}; const int s=sunOf(moonOf); const double k=.12+.8*clampd(dot(planet::normalize(space.axes(moonOf,jd).in(starward(moonOf,s))),door(way.at()).up)*2.2,0,1); return {float(k),float(k*.985),float(k*.96)}; }
     Frame inFrame(double dt, int w, int h) const { Frame f; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.dt=float(dt); return f; }
     /// Nothing outside is seen: a picture of the room alone.
     void frameInside(double dt, int outW, int outH) {
