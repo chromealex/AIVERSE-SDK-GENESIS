@@ -83,6 +83,7 @@ public:
     /// Drafts are made from few wide tiles, one zoom for several levels of the ground: wants() and at() alike, until it is switched off.
     void draft(bool on) { drafts=on; }
     bool draft() const { return drafts; }
+    bool sketch(bool on) const override { return std::exchange(drafts,on); }
 
     /// What the ground needs before fill(tile,n,..) or height() inside the tile. Empty: everything is at hand.
     std::vector<std::string> wants(const Tile& tile,int n) const {
@@ -268,7 +269,7 @@ private:
     mutable std::unordered_map<std::uint64_t,Coast> shores;
     std::size_t keep;
     std::function<double(Vec)> built_;
-    bool ready=false, drafts=false;
+    bool ready=false; mutable bool drafts=false;
     double sheetStep=0;
     int sheetSize=0;
     const Fields* polar=nullptr;

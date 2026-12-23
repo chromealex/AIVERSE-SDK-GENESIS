@@ -534,6 +534,7 @@ public:
     static constexpr std::size_t kFine=12;      // tiles of a phone's picture that keep their whole mesh
     static constexpr int kFinest=26;     // on a planet as large as Venus steps of one millimetre
     static constexpr int kBlind=4;      // levels guessed ahead
+    static constexpr double kDraft=6;   // m between two texels; drafts of a wider mesh differ from the whole tiles by less than their skirts reach down
     static constexpr double kSure=.7;   // of the way at which a tile gives way to finer ones: nearer than that it is surely only stepped over
     double over=1e9;            // metres from the eye to the ground
     static void put(float* f, float3 v, float w) { f[0]=v.x; f[1]=v.y; f[2]=v.z; f[3]=w; }
@@ -541,6 +542,7 @@ public:
     std::vector<Wish> wishes;
     /// How many points of the ground a pixel gets, at least, before a tile is split. At 1.25 the mean was over three a pixel:
     /// a thousand tiles on the screen, most of a minute for the workers, and no difference to the eye.
+    bool smaller=true;              // pictures of tiles with their smaller ones; the card of a test has none
     int stride=1;                   // of the mesh: 2 draws every second knot, a quarter of the triangles. Set before init()
     /// Pixels a square of the mesh must be wide on the screen, or every second knot is left out. The card works on blocks of two by two
     /// pixels: triangles of four pixels cost the long shader of the ground two or three times over. Light and grain come from the textures. 0: never.
@@ -686,7 +688,7 @@ void main() {
     // A picture of a tile with its smaller ones. The card of a phone draws those one after another, twenty-odd passes for every tile that comes, and a
     // landing took 200 ms a picture between 100 and 10 km; averaged here they are only copied.
     gfx::TextureHandle skin(gfx::Device& dev, const std::uint8_t* from) {
-        gfx::TextureDesc t; t.width=t.height=kTexels; t.data=from; if (!blunt) { t.mipmaps=true; return dev.createTexture(t); }
+        gfx::TextureDesc t; t.width=t.height=kTexels; t.data=from; if (!blunt) { t.mipmaps=smaller; return dev.createTexture(t); }
         constexpr int most=12; const void* level[most]={from}; std::size_t size[most]={std::size_t(kTexels)*kTexels*4}; int n=1, at=0; small_.resize(std::size_t(kTexels)*kTexels*2);
         for (int side=kTexels;side>1;++n) {
             const auto* src=static_cast<const std::uint8_t*>(level[n-1]); const int half=side/2; auto* dst=small_.data()+at;
@@ -979,13 +981,17 @@ public:
             return std::max(d,std::hypot(std::max(z-R-n.high,0.0),std::max(beside,0.0)));
         };
         const auto fits=[&](const Key& k) { return k.level<kFinest && planet::Tile{0,k.level,0,0}.side(R)/kGrid>.002; };
+        // A draft that is to stay is asked for in full.
+        const auto full=[&](const Key& k, const Node& n, double d, bool deeper) {
+            if (n.draft && !(deeper && d<reach(k,n.high)*kSure)) { ++wanted; if (n.asked<0 || now-n.asked>12) wishes.push_back({k,split(k.level-1,R,pixel)/std::max(d,1e-3)}); }
+        };
         // What will be needed under tiles that are still on their way, asked for at once: level by level the way down to a
         // man's height would wait twenty times. Places of such tiles are guessed from the ground that is there.
         const auto seek=[&](auto&& self, const Key& k, double weight, double high, int blind) -> void {
             auto& n=nodes[k]; n.seen=now; double d;
             if (n.ready) {
                 if (hidden(n,floor) || aside(n) || behind(n)) return;
-                d=away(n); high=n.high;
+                d=away(n); high=n.high; if (d<=within) full(k,n,d,fits(k) && d<reach(k,high));
             } else {
                 const planet::Tile t{k.face,k.level,k.x,k.y}; const double half=t.side(R)*(fold ? 1.1 : .75); Vec at; double h=0;
                 if (fold) { at=guess(k); h=planet::length(at)-R; } else { const Vec dir=t.at(.5,.5); height(k.body,dir,R,h); at=dir*(R+h); } const double far=planet::length(at-f.eye), low=R+floor;
@@ -1018,6 +1024,19 @@ public:
             wide*=1.15; high=std::min(high+(high-low)*.25+1,n.high+1); const double r=R+floor, top=R+high;
             return side(mid,wide) && !skyline.hides(mid-f.eye,wide,high) && planet::length(mid-f.eye)-wide<=std::sqrt(std::max(eye*eye-r*r,0.0))+std::sqrt(std::max(top*top-r*r,0.0));
         };
+        // May a tile stand beside its neighbours? The heights of a draft come from wider pieces of the survey than theirs: on a fine mesh that is
+        // metres, more than a skirt hides, and the ground falls apart into squares. Such a one only leads to finer tiles; until those are here, or
+        // it has come in full, the tile above stays.
+        const auto stands=[&](auto&& self, const Key& k, const Node& n) -> bool {
+            if (!n.draft || n.tile.side(R)/kGrid>kDraft || hidden(n,floor) || aside(n) || behind(n)) return true;
+            const double d=away(n); if (d>within) return true;
+            if (!fits(k) || d>=reach(k,n.high)) return false;
+            for (int c=0;c<4;++c) {
+                const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}; const auto i=nodes.find(q);
+                if (i!=nodes.end() && i->second.ready ? !self(self,q,i->second) : !outside(q,n) || seenQuarter(n,c)) return false;
+            }
+            return true;
+        };
         const auto walk=[&](auto&& self, const Key& k) -> void {
             auto& n=nodes[k]; n.seen=now;
             if (!n.ready) return;
@@ -1026,13 +1045,13 @@ public:
             const double d=away(n);
             if (d>within) return;
             const bool deeper=fits(k) && d<reach(k,n.high);
-            if (n.draft && !(deeper && d<reach(k,n.high)*kSure)) { ++wanted; if (n.asked<0 || now-n.asked>12) wishes.push_back({k,split(k.level-1,R,pixel)/std::max(d,1e-3)}); }      // it stays: now in full
+            full(k,n,d,deeper);
             bool all=deeper;
             if (deeper) {
                 for (int c=0;c<4;++c) {
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
                     const auto i=nodes.find(q);
-                    if (i!=nodes.end() && i->second.ready) i->second.seen=now; else if (!outside(q,n)) all=false;
+                    if (i!=nodes.end() && i->second.ready) { i->second.seen=now; if (all && !stands(stands,q,i->second)) all=false; } else if (!outside(q,n)) all=false;
                 }
                 const double weight=reach(k,n.high)/std::max(d,1e-3);
                 for (int c=0;c<4;++c) {
