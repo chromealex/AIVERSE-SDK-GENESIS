@@ -53,7 +53,7 @@ function solar(t, ids = Object.keys(AU).concat('moon').map(id => [id, id === 'mo
     const wide = id === 'moon' ? along(MOON, Math.max(0, NOW - t), 1) / MOON[0][1] : !host || host === 'sun' ? 1 / s.M : 1, size = there(id); if (AU[id]) au[id] = AU[id] / s.M; if (size !== 1 || Math.abs(wide - 1) > 1e-9) bodies[id] = [size, wide]; }
   const S = window.GenesisStar, w = S && S.linear(s.K), v = w ? (b => w.map((x, i) => x * b[i]))(S.balance(w)) : [1, 1, 1], y = .2126 * v[0] + .7152 * v[1] + .0722 * v[2];
   // Discs live three million years on the average, few reach ten (Mamajek 2009); the hole in the middle opens last.
-  return { t, today, size: today ? 1 : s.R, kelvin: today ? 5772 : s.K, light: today ? [1, 1, 1] : v.map(q => q / y), lum: s.L, mass: s.M, dust: (1 - smooth(.002, .009, t)) + .10 * (1 - smooth(.01, .05, t)), hole: lerp(.05, 2.5, smooth(.003, .009, t)),
+  return { t, today, ago: NOW - t, size: today ? 1 : s.R, kelvin: today ? 5772 : s.K, light: today ? [1, 1, 1] : v.map(q => q / y), lum: s.L, mass: s.M, dust: (1 - smooth(.002, .009, t)) + .10 * (1 - smooth(.01, .05, t)), hole: lerp(.05, 2.5, smooth(.003, .009, t)),
     rings: t > NOW - .3 && t < NOW + .2, bodies: today ? {} : bodies, au };
 }
 /// The star of another system: its size, heat and light from the story of the planet.

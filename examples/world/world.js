@@ -682,7 +682,7 @@ async function mount(canvas, o) {
     /// against today's; size 0: the body is not there. null: back to today. One body close up at that age: age().
     era(e, body = this.state().body) {
       this.past = e && !e.today ? e : null; if (!e) { M._world_era(names.indexOf(body), 0, 0); return this; }
-      const rows = Object.entries(e.bodies || {}).map(([id, [s, a]]) => [names.indexOf(id), s, a]).filter(r => r[0] >= 0), v = new Float64Array([1, e.size, e.kelvin, ...e.light, e.dust || 0, e.hole || .05, e.today ? 1 : 0, e.rings === false ? 0 : 1, e.mass || 1, 0, ...rows.flat()]);
+      const rows = Object.entries(e.bodies || {}).map(([id, [s, a]]) => [names.indexOf(id), s, a]).filter(r => r[0] >= 0), v = new Float64Array([1, e.size, e.kelvin, ...e.light, e.dust || 0, e.hole || .05, e.today ? 1 : 0, e.rings === false ? 0 : 1, e.mass || 1, e.ago || 0, ...rows.flat()]);
       heap(new Uint8Array(v.buffer), p => M._world_era(names.indexOf(body), p, v.length)); return this;
     },
     /// All bodies of the system a body belongs to, rows [id, what it goes round]; the star first, round null.
