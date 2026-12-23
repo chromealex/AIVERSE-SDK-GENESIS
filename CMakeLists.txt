@@ -646,6 +646,8 @@ target_include_directories(world_dive PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_dive COMMAND world_dive)
 add_test(NAME world_holes_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/holes.py" --check)
 add_test(NAME world_galaxies_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/galaxies.py" --check)
+add_test(NAME world_cosmos_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/cosmos.py" --check)   # needs numpy and Pillow, else skipped
+set_tests_properties(world_cosmos_data PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME world_clusters_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/clusters.py" --check)
 add_test(NAME world_neutrons_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/neutrons.py" --check)
 add_test(NAME world_rogues_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/rogues.py" --check)
@@ -689,7 +691,12 @@ add_test(NAME world_traces COMMAND world_traces "${CMAKE_SOURCE_DIR}/examples/wo
 if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
     add_test(NAME system_era COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/era.js")
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
+    add_test(NAME world_cosmos_film COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cosmos.js")   # the history of the Universe (docs/cosmos.md)
     add_test(NAME system_then COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/then.js")
+    # Animals of the Earth's past: places of finds ride with the plates; the same rules as today's herds (docs/bygone.md).
+    add_test(NAME bygone COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/bygone.js" "${CMAKE_BINARY_DIR}/bygone-67.json")
+    add_test(NAME world_fauna_past COMMAND world_fauna "${CMAKE_BINARY_DIR}/bygone-67.json" earth)
+    set_tests_properties(world_fauna_past PROPERTIES DEPENDS bygone)
     add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words
 endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")

@@ -1,6 +1,7 @@
 // The ice of planets for the viewer on AIVERSE (examples/planet): icebergs are closed bodies that float upright, their parts
 // fit together, the same place always holds the same ice, and floats inside a tile agree with doubles at its edge.
 #include "../examples/planet/Ice.h"
+#include "../examples/planet/Bergways.h"
 #include "../examples/planet/Iceberg.h"
 #include "../examples/planet/Ground.h"
 #include <cstdio>
@@ -68,14 +69,37 @@ void parts() {
 }
 void places() {
     int many=0, all=0;
-    for (int size=0;size<3;++size) for (int x=0;x<40;++x) for (int y=0;y<40;++y) {
+    for (int size=0;size<kBergSizes;++size) for (int x=0;x<40;++x) for (int y=0;y<40;++y) {
         const Tile cell{3,bergLevel(kBergCells[size],6371000),x+500,y+300};
         const auto a=bergAt(size,cell,7,true), b=bergAt(size,cell,7,true);
         check(a.seed.seed==b.seed.seed && a.chance==b.chance && a.up.x==b.up.x,"a cell always holds the same berg",x);
         check(a.seed.length>=kBergCells[size].least && a.seed.length<=kBergCells[size].most,"lengths keep to their cells",a.seed.length);
         many+=a.chance<kBergCells[size].share; ++all;
     }
+    // What a worker is told of a part is all of it.
+    for (int size=0;size<kBergSizes;++size) for (const bool shelves : {false,true}) for (int x=0;x<20;++x) {
+        const auto p=bergAt(size,{1,bergLevel(kBergCells[size],6371000),x+90,77},11,shelves);
+        const auto q=bergPartOf(bergTile({p.seed,15,32767,x,32767-x},size,shelves));
+        check(q.berg.seed==p.seed.seed && q.berg.length==p.seed.length && q.berg.kind==p.seed.kind && q.level==15 && q.x==32767 && q.y==x && q.z==32767-x,"a part survives its way to a worker",x);
+    }
     check(many>all/20 && many<all/2,"neither an empty sea nor a full one",double(many)/all);
+    const auto at=[](double lat,double lon) { return bergHaunt(direction(lat,lon)); };
+    check(at(50,-52).many>.4,"bergs off Newfoundland",at(50,-52).many);
+    check(at(69.2,-52).great>.6,"great ones before Ilulissat",at(69.2,-52).great);
+    check(at(-75.8,-47).great>.8 && at(-68,20).many>.4,"and round Antarctica",at(-75.8,-47).great);
+    check(at(30,-40).many==0 && at(50,-20).many==0 && at(60,0).many==0 && at(-45,100).many==0 && at(75,40).many==0,"none in warm seas",0);
+}
+// Tables of kilometres: a thin sheet with an even top, some tens of metres over the water.
+void tables() {
+    for (const auto& [length,seed] : {std::pair{1500.,5u},{6000.,42u}}) {
+        const IcebergShape berg(Berg::Tabular,seed,length);
+        const auto m=meshIceberg(berg,std::min(length/100,40.));
+        double high=0, low=0, deep=0; int tops=0;
+        for (const auto& p : m.points) { high=std::max(high,double(p.place[1])); deep=std::min(deep,double(p.place[1])); if (p.normal[1]>.9f && p.place[1]>5) { low+=p.place[1]; ++tops; } }
+        check(berg.steady()>0 && tops>500,"a table lies flat",tops);
+        check(low/tops>20 && low/tops<60 && high<80,"it stands as high as a shelf ice wall",low/tops);
+        check(deep<-150 && deep>-kBergTable*1.2,"and is as deep as a shelf",deep);
+    }
 }
 // A tile near 70 N in floats against the same places in doubles.
 void fields() {
@@ -180,6 +204,20 @@ void decks() {
         ground.deck(right,n,two);
         for (int j=0;j<=n;++j) { const auto i=std::size_t((j+1)*row); if (one[i+n+1].share>.9f && two[i+1].share>.9f) apart=std::max(apart,std::fabs(double(one[i+n+1].up)-two[i+1].up)); }
     }
+    // The great bergs of the Earth stand in open water, the pack beyond it is whole.
+    {
+        const double R=6371000; std::vector<BergLane> all; double a=0, b=0; const int face=faceOf(direction(-72,-40),a,b);
+        for (int l=0;l<9 && all.size()<4;++l) { const double q=std::ldexp(1.,6); bergLanes({face,7,std::int32_t((a+1)*q)+l%3,std::int32_t((b+1)*q)+l/3},R,[](const Vec&) { return -4000.; },all); }
+        check(!all.empty(),"great bergs round Antarctica",0);
+        double inside=0, beyond=0; int seen=0;
+        for (const auto& w : all) {
+            const auto share=[&](double along,double side) {
+                double x=0, y=0; const Vec v=normalize(w.at+w.along*along+w.side*side); const int f=faceOf(v,x,y), level=16; const double q=std::ldexp(1.,level-1);
+                ground.deck({f,level,std::int32_t((x+1)*q),std::int32_t((y+1)*q)},n,two); double s=0; for (const auto& d:two) s+=d.share; return s/(row*row); };
+            inside=std::max(inside,share(w.half+w.wide*.5,0)); beyond+=share(-w.half-w.wide*2.5,0); ++seen;
+        }
+        check(inside<.2,"open water behind a berg",inside); check(beyond/std::max(seen,1)>.5,"and ice before it",beyond/std::max(seen,1));
+    }
     // On the line of the sea: what bears no ice lies under the water, else it is drawn as a floe without a colour, black, over the beach.
     int bare=0, iced=0; double lifted=-9;
     for (int k=0;k<8;++k) {
@@ -253,7 +291,7 @@ void shades() {
 }
 }
 int main() {
-    bergs(); parts(); places(); fields(); keels(); decks(); crusts(); shades();
+    bergs(); parts(); places(); tables(); fields(); keels(); decks(); crusts(); shades();
     if (!failures) std::puts("planet ice: ok");
     return failures!=0;
 }

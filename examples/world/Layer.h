@@ -6,6 +6,7 @@
 #include "engine/render/Renderer3D.h"
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace genesis::world {
 using planet::Vec;
@@ -138,6 +139,10 @@ public:
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // for every map of the sun, see Frame::column
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
+    /// Shaders of the opaque pass so long that their first drawing holds the picture. While the planet is looked at from afar and nothing moves the
+    /// scene draws each once with nothing to see: dress() sets the k-th and its pictures, false: not possible yet.
+    virtual void heavy(std::vector<aiverse::gfx::PipelineHandle>&) const {}
+    virtual bool dress(aiverse::gfx::Device&, const Frame&, std::size_t /*k*/) { return false; }
     /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.
     virtual double nearest(int /*body*/, Vec /*eye*/, double /*julianDay*/) { return 1e300; }
     /// Metres from the eye, in the body's axes, to the nearest leaf, blade or stone, from where they stood in the last picture; a little less is
