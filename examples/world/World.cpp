@@ -95,6 +95,9 @@ EM_JS(double, pageIdle, (), { return Module['world'].idle(); });
 EM_JS(void, pagePatient, (int on), { GLctx.patient=on; });
 /// Between these a question whether a program is ready is answered in truth, on phones by building it at once.
 EM_JS(void, pageDemand, (int on), { GLctx.demand=on; });
+// 1 where a program cannot be built behind the picture (most phones); calm: the eye stands, a long picture is not felt.
+EM_JS(int, pageBlunt, (), { return GLctx.blunt|0; });
+EM_JS(void, pageCalm, (int on), { GLctx.calm=on; });
 /// How many things were left out since the last question.
 EM_JS(int, pageLate, (), { const n=GLctx.late|0; GLctx.late=0; return n; });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
@@ -257,7 +260,7 @@ public:
     bool away=false;                          // the picture is out of the page's window
     bool lean=false;                            // a phone: one layer of a material, no shadows of grains
     struct Sounded { float x=0, y=0, z=0, high=0; std::uint64_t key=0; std::uint32_t at=0; int body=-1; };
-    std::vector<Sounded> sounded; std::uint32_t soundings=0;      // shoal()
+    std::vector<Sounded> sounded;      // shoal()
     /// The body a craft belongs to; a body is its own.
     int hostOf(int i) const { const auto* c=craftAt(i); return c ? c->body : i; }
     const std::string& craftName() const { static const std::string none; const auto* c=craftAt(course.body()); return c ? c->id : none; }
@@ -387,6 +390,7 @@ public:
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
     bool lately=true;          // nobody has seen a picture yet
+    int blunt_=0; double moved_=-100;      // pageBlunt(); when the eye last moved
     void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
         // The Solar System first; systems of other stars are added when somebody goes there, each with parents of its own.
@@ -650,7 +654,7 @@ public:
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
     }
-    bool seeking=false; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100; } landing;      // the place a flight ends at
+    bool seeking=false; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;      // the place a flight ends at
     /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head.
     std::vector<float> herds() const {
         std::vector<float> o; if (!fauna || !herd || herd->body()<0 || herd->body()!=fauna->body() || views.empty()) return o;
@@ -1130,12 +1134,13 @@ public:
     void bald(int i) { extra[std::size_t(i)].globe=false; dirty=true; }
     double soundOf(Vec dir) const { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; }
     /// The same for a phone. The sea asks for some fifteen hundred cells of its bed a frame again and again, for tiles may have come since: a cell
-    /// that has an answer keeps it until its tiles change, and even then only every fifth is worked out anew, so that a shore follows within seconds.
+    /// that has an answer keeps it until its tiles change. Then all are worked out anew: where the sea still believes in land of a coarse tile it draws no
+    /// water, and pale patches of the bed lie open in it.
     double shoal(Vec dir) {
         if (sounded.empty()) sounded.resize(std::size_t(1)<<17);
         std::uint64_t k=(std::bit_cast<std::uint64_t>(dir.x)*0x9E3779B97F4A7C15ull^std::bit_cast<std::uint64_t>(dir.z))*0xD6E8FEB86659FD93ull; auto& s=sounded[std::size_t(k>>47)];
-        const float x=float(dir.x), y=float(dir.y), z=float(dir.z); const std::uint32_t now=ground.version(); ++soundings;
-        if (s.body==seaOf && s.key==k && s.x==x && s.y==y && s.z==z && (s.at==now || soundings%5)) return s.high;
+        const float x=float(dir.x), y=float(dir.y), z=float(dir.z); const std::uint32_t now=ground.version();
+        if (s.body==seaOf && s.key==k && s.x==x && s.y==y && s.z==z && s.at==now) return s.high;
         s={x,y,z,float(soundOf(dir)),k,now,seaOf}; return s.high;
     }
     void need(int i, int what) { if (!(extra[std::size_t(i)].asked&what)) { extra[std::size_t(i)].asked|=what; pageNeed(i,what); } }
@@ -1388,7 +1393,11 @@ public:
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
         ground.begin(seconds);
-        pageDemand(1); const bool more=frames>20 && altitude<2e5 && ground.warm(*dev,lean); pageDemand(0);
+        // Where each new program holds the page for seconds, none is built while the eye moves if anything can stand in; and the ground one flies down to
+        // is made ready while the whole planet is still looked at.
+        if (!blunt_) { blunt_=pageBlunt() ? 1 : -1; ground.blunt=blunt_>0; } if (course.moving() || dive.on()) moved_=seconds;
+        const bool rested=blunt_<0 || seconds-moved_>.5 || seconds<moved_, early=blunt_>0 && rested && altitude>=2e5 && near>=0 && ground.has(near) && share>=1 && ground.close(extra[std::size_t(near)].airy); pageCalm(rested);
+        pageDemand(1); const bool more=frames>20 && rested && (altitude<2e5 || early) && ground.warm(*dev,lean); pageDemand(0); if (early) dirty=true;
         if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (const int next=hostOf(course.wanted()); extra[std::size_t(next)].globe) ground.expect(next);
         if (awaited>=0 && awaited<int(extra.size())) { ground.expect(awaited); dirty=true; }
@@ -1543,6 +1552,13 @@ public:
         }
         std::sort(items.begin(),items.end(),[](const Item& a, const Item& b) { return a.distance>b.distance; });
         if (fauna && fauna->rules.seeking()) grow();      // somebody waits for the answer
+        // Where the eye is going the ground is asked for on the way, not on arrival: the end of a flight is known, a wheel that turns nearer goes on for a while.
+        if (landing.body>=0 && course.flying() && ground.has(landing.body)) ground.foresee(landing.body,landing.dir,space.bodies[std::size_t(landing.body)].radius,landing.distance);
+        else if (!course.flying() && !submerged && !dive.on() && course.body()==near && near>=0 && ground.has(near)) {
+            const auto to=course.spot(); const double d=std::max(to.distance,1.0);
+            if (nearing.body==near && seconds>nearing.at) { const double rate=std::log(nearing.distance/d)/std::max(seconds-nearing.at,1e-3); nearing.rate+=(rate-nearing.rate)*std::min(1.0,(seconds-nearing.at)*5); } else nearing.rate=0;
+            nearing={near,d,seconds,nearing.rate}; if (nearing.rate>.25) ground.foresee(near,normalize(to.direction),space.bodies[std::size_t(near)].radius,std::max(d*std::exp(-2.5*std::min(nearing.rate,1.2)),2.0));
+        }
         ask();
         tiles=0; for (const auto& i:items) tiles+=int(views[std::size_t(i.body)].tiles.size());
 
