@@ -487,7 +487,7 @@ private:
         s.mountain=most(s.fold,F(.45*wet)*smooth(500,2200,s.map)*s.inland);
         if (look.measuredRelief && !look.earth) s.mountain=most(s.mountain,F(.6)*smooth(.11,.28,s.scarp));      // a steep flank is gullied though it runs even: in sizes the altimeter could not see
         s.rolling=look.measuredRelief ? F(.2)+F(.8)*F(smooth(4,80,broken)) : unit;      // a plain that was measured flat stays flat
-        if (built_ && step<800) for (int l=0;l<kLanes;++l) { using L=std::remove_cvref_t<decltype(s.levelled.v[0])>; s.levelled[l]=L(ramp(.03,.22,built_(d[std::size_t(l)]))); }
+        if (built_ && step<800) for (int l=0;l<kLanes;++l) { using L=std::remove_cvref_t<decltype(s.levelled.v[0])>; s.levelled[l]=L(ramp(.008,.07,built_(d[std::size_t(l)]))); }
         s.high=unit; s.dune=F(.5);
         if (beds) {
             s.layered=F(noise<false>({0,0,0},scaled(d,0),seed+911u).v);

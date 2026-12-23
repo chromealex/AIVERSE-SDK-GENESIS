@@ -133,7 +133,7 @@ async function city(body, kind, detail, x, y) {
   if (kind === 2) return new Uint8Array((await pixels(await (await siteFile(`over/${x}-${y}.jpg`)).blob())).data.buffer);
   if (kind === 3) { const b = await unzip(await (await siteFile(`net/${x}-${y}.bin`)).blob(), 'deflate'); return held([b], p => take(g._world_town_grow(bodies[body], 3, 0, x, y, p, b.length))); }
   const px = x, py = y; if (kind === 5 && !detail) { x >>= 2; y >>= 2; }      // the nearest houses go by sixteenths of a cell
-  for (let i = 0; measured[body] && i < 6 && performance.now() > quiet; i++) { const list = g.UTF8ToString(g._world_town_lacks(bodies[body], x, y)).split('\n').filter(Boolean); if (!list.length) break; await Promise.allSettled(list.map(n => bring(body, n))); }
+  for (let i = 0; measured[body] && i < 6 && performance.now() > quiet; i++) { const list = g.UTF8ToString(g._world_town_lacks(bodies[body], x, y, kind === 4 || detail === 1 ? 1 : 0)).split('\n').filter(Boolean); if (!list.length) break; await Promise.allSettled(list.map(n => bring(body, n))); }
   // Another cell may push this one out while it waits: then it is read again.
   for (let i = 0; i < 3 && !g._world_town_known(x, y); i++) { const key = x + '-' + y; let t = towns.get(key); if (!t) { t = town(body, x, y).finally(() => towns.delete(key)); towns.set(key, t); } await t; }
   return take(g._world_town_grow(bodies[body], kind, detail, px, py, 0, 0));
@@ -153,7 +153,7 @@ async function landmark(body, kind, detail, i, y) {
     return o;
   }
   const cell = g._world_landmark_cell(i), name = g.UTF8ToString(g._world_landmark(i)), own = `landmarks/${name}-${detail}.bin`, file = /^https?:/.test(CITIES) ? load(CITIES + own).catch(() => load(own)) : load(own); file.catch(() => {});
-  for (let n = 0; measured[body] && n < 6 && performance.now() > quiet; n++) { const list = g.UTF8ToString(g._world_town_lacks(bodies[body], cell & 65535, cell >> 16)).split('\n').filter(Boolean); if (!list.length) break; await Promise.allSettled(list.map(w => bring(body, w))); }
+  for (let n = 0; measured[body] && n < 6 && performance.now() > quiet; n++) { const list = g.UTF8ToString(g._world_town_lacks(bodies[body], cell & 65535, cell >> 16, 0)).split('\n').filter(Boolean); if (!list.length) break; await Promise.allSettled(list.map(w => bring(body, w))); }
   const b = await unzip((await file)[0], 'deflate'), o = new Uint8Array(8 + b.length); new DataView(o.buffer).setFloat64(0, g._world_landmark_high(bodies[body], i), true); o.set(b, 8); return o;
 }
 // The maps of a body are taken apart once, by one worker, for all of them: the picture, its canvas and its bytes are 33 megabytes each at

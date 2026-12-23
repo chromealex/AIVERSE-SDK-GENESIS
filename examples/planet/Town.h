@@ -794,6 +794,9 @@ inline Flat flat(const Cell& c) {
     const auto id=[](Point p) { return std::uint64_t(std::uint32_t(p.x))<<32|std::uint32_t(p.y); };
     std::unordered_map<std::uint64_t,int> met; for (const auto& r:c.roads) if (carriage(r) && !r.tunnel) for (std::size_t i=0;i<r.line.size();++i) met[id(r.line[i])]+=i && i+1<r.line.size() ? 2 : 1;
     const auto ends=[&](const Road& r) { return (met[id(r.line.front())]>2 ? 0 : 1)|(met[id(r.line.back())]>2 ? 0 : 2); };
+    const auto tone=[&](const Road& r) { return r.earth ? earth : r.paved ? gray(104,4) : r.way==Service ? gray(92,1) : gray(82+int(chance(mix(std::uint32_t(r.line[0].x)*31u+std::uint32_t(r.line[0].y)))*18),1); }; const auto stuff=[](const Road& r) { return r.earth ? 120 : r.paved ? 50 : 0; };
+    // The street under a ramp that comes down to it: where its deck lies in the ground by a hand, or is not built yet far off, the road is still seen.
+    for (const auto& r:c.roads) if (r.ramp && carriage(r) && !r.tunnel) ribbon(r.line,r.wide,tone(r),stuff(r),0,ends(r));
     for (const auto& r:c.roads) if (carriage(r) && !r.bridge && !same(r)) ribbon(r.line,r.wide+(walks(r) ? 5.2 : .6),walks(r) ? gray(124,4) : gray(104,3),40,0,ends(r));
     const auto quad=[&](Plan::At p, double ux, double uy, double u, double w, double a, double b, Color k, int kind) { std::uint32_t v[4]; for (int i=0;i<4;++i) { const double s=(u+(i&1 ? a : -a))/unit, t=(w+(i&2 ? b : -b))/unit; v[i]=vertex(p.x+ux*s-uy*t,p.y+uy*s+ux*t,k,kind); } for (const int i:{0,1,2,2,1,3}) f.index.push_back(v[i]); };
     // Round corners: what lies between the point where two edges meet and the arc, `more` metres farther into the pavement for the stone.
@@ -805,7 +808,6 @@ inline Flat flat(const Cell& c) {
         if (r.way==Rail) ribbon(r.line,3.4,Color{100,93,85},120);
         for (const double s:{-.76,.76}) ribbon(r.line,.14,gray(128,3),40,s);
     }
-    const auto tone=[&](const Road& r) { return r.earth ? earth : r.paved ? gray(104,4) : r.way==Service ? gray(92,1) : gray(82+int(chance(mix(std::uint32_t(r.line[0].x)*31u+std::uint32_t(r.line[0].y)))*18),1); }; const auto stuff=[](const Road& r) { return r.earth ? 120 : r.paved ? 50 : 0; };
     for (int k=Service;k>=Motorway;--k) for (const auto& r:c.roads) if (r.way==k && !r.bridge && !same(r)) ribbon(r.line,r.wide,tone(r),stuff(r),0,ends(r));
     // The middle of a crossing is one piece, up to its round corners.
     for (const auto& k:c.plan.corners) round(k,0,tone(c.roads[std::size_t(k.road)]),stuff(c.roads[std::size_t(k.road)]));

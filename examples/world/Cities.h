@@ -721,7 +721,7 @@ void main(){
   vec3 base=(town*share+a.rgb*cover)/max(A,1e-4);
   float kind=m.a*255.; bool wet=kind>225.&&cover>.5; if(kind>185.&&kind<215.&&cover>.5) discard;      // ruins: Town.h, kRuins
   // Between the streets and the houses the map is silent: worn grass where it rains, trodden earth where it does not.
-  float gap=known*(1.-cover)*smoothstep(.015,.07,built)*dry*(1.-smoothstep(.5,2.,foot)); if(gap>0.&&cover<.5){ vec2 g2=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float bald=smoothstep(.40,.62,grain(g2*.13,256.)*.6+grain(g2*.9,256.)*.4+.32-.40*sLook.z); base=mix(vec3(.052,.078,.022),vec3(.115,.092,.064),bald); kind=bald>.5?150.:80.; float paved=smoothstep(.44,.56,grain(g2*.045+5.,256.)*.55+grain(g2*.31,256.)*.15+.62*smoothstep(.12,.62,built)-.05); base=mix(base,vec3(.165,.158,.146),paved); if(paved>.5) kind=40.; A=max(A,gap); cover=max(cover,gap); }
+  float gap=known*(1.-cover)*smoothstep(.015,.07,built)*dry*(1.-smoothstep(.5,2.,foot)); if(gap>0.&&cover<.5){ vec2 g2=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float bald=smoothstep(.40,.62,grain(g2*.13,256.)*.6+grain(g2*.9,256.)*.4+.32-.40*sLook.z); base=mix(vec3(.052,.078,.022),vec3(.175,.138,.094),bald); kind=bald>.5?150.:80.; float paved=smoothstep(.44,.56,grain(g2*.045+5.,256.)*.55+grain(g2*.31,256.)*.15+.62*smoothstep(.12,.62,built)-.05); base=mix(base,vec3(.165,.158,.146),paved); if(paved>.5) kind=40.; A=max(A,gap); cover=max(cover,gap); }
   vec2 pm=vec2(c.x,c.y)*uGrain.x+uGeo.zw;            // metres, the pattern repeats every 256
   // A river of a town lies deeper than its streets. The ground of the planet does not know that: the eye's ray goes on under the
   // sheet until it meets the water or the wall where the sheet's water ends. Piers stand in the sheet as islands.
@@ -830,7 +830,7 @@ layout(location=0) in vec3 a_pos; layout(location=1) in vec4 a_normal; layout(lo
 out vec3 v_pos; out vec3 v_n; out vec2 v_way; out vec3 v_haze; out vec3 v_left; out float v_tall; out vec3 v_sun; out vec3 v_sky; flat out vec4 v_tint; flat out vec4 v_form; flat out float v_kind;
 void main(){ mat3 m=mat3(hTurn[0].xyz,hTurn[1].xyz,hTurn[2].xyz); float tall; vec3 s=risen(a_pos,a_normal,a_form,a_deep.y,tall); float dist=length(s)*hOffset.w, stuff=mod(a_form.w,8.);
   v_pos=s; v_n=normalize(m*(a_normal.xyz/127.-1.)); v_way=a_way; v_tall=tall; v_tint=a_tint/255.; v_form=vec4(a_form.z/40.,floor(a_form.w/16.),stuff,a_normal.w<2.5?floor(a_deep.y):a_deep.y); v_kind=mod(a_normal.w,16.);
-  float mu=dot(sUp.xyz,aTo.xyz); v_sun=airSunAt(max(length(s*hOffset.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(s),dist,v_haze,v_left); if(v_kind>4.5&&v_kind<6.5) s*=.988; else if(v_kind<.5) s*=1.-.0012*v_tint.a; gl_Position=u_viewProj*vec4(place(s),1.); }       // of two houses the map puts into one wall one is nearer; rails and their bed: nearer than the coarse ground under them
+  float mu=dot(sUp.xyz,aTo.xyz); v_sun=airSunAt(max(length(s*hOffset.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(s),dist,v_haze,v_left); if(v_kind>4.5&&v_kind<6.5) s*=.988; else if(v_kind>2.5&&v_kind<3.5) s*=.9985; else if(v_kind<.5) s*=1.-.0012*v_tint.a; gl_Position=u_viewProj*vec4(place(s),1.); }       // of two houses the map puts into one wall one is nearer; rails and their bed: nearer than the coarse ground under them; decks a little, so that a ramp is not lost in it
 )";
     static constexpr const char* kHouse=R"(
 uniform highp sampler2DArray tex6; uniform highp sampler2DArray tex7; uniform highp sampler2DArray tex8;
