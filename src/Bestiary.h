@@ -38,12 +38,12 @@ struct Line { Plan plan=Plan::walker; int legs=2, eyes=2; double sprawl=0, tail=
 }
 
 /// The people of the woods: upright, with two pairs of arms, one to climb and one to work, under a coat of long locks that the rain runs down.
-/// Weight from food as for beasts of that size; legs and arms from gravity, the coat from warmth, its colour from the leaves they hide among.
+/// Weight from food as for beasts of that size; legs and arms from gravity, the coat from warmth, its colour from the leaves they hide among. They live in glades and at the edges, where the light comes down.
 inline Species people(const Input& in) {
     using namespace detail; Species s; s.way=Way::folk; auto& c=s.genome; c.seed=in.seed^0xf01cull; Dice d(c.seed); const double G=double(in.planet.env.gravity_mg)/1000, t=double(in.planet.env.temperature_C), cold=creature::smooth(24,4,t), tall=d.in(1.02,1.12)*std::pow(G,-.18), stout=std::pow(G,.30);
     c.plan=Plan::upright; c.cover=Cover::fur; c.marks=Marks::plain; c.gravity=G*9.80665; c.legs=1; c.arms=2; c.eyes=2; c.hip=.88*tall; c.trunk=.64*tall; c.wide=.49*tall*stout; c.deep=.35*tall*stout; c.thick=.112*tall*stout; c.neck=.05*tall; c.skull=.32*tall; c.arm=d.in(.95,1.08)*tall; c.shag=(.14+.08*cold)*d.in(.95,1.15); c.eye=c.skull*(in.starK<3900 ? .135 : .11); c.ears=c.skull*d.in(.65,.95); c.gloss=.7;
     c.base=tone(creature::mix(in.cover,in.soil,.30),d.in(-.25,.25),.75,.105); c.belly=tone(creature::mix(in.cover,in.soil,.6),0,.45,.40); c.mark=tone(c.base,0,.8,.034); c.accent=tone(in.cover,d.in(2.,4.2),1.5,.24);
-    s.massKg=1000*.55*c.trunk*c.wide*c.deep*1.9; c.speed=.36*std::sqrt(c.gravity*c.hip); s.density=1; s.least=4; s.most=9; s.share=16; s.warm={-5,45}; s.cover={0,1}; s.trees={.25,1}; return s; }
+    s.massKg=1000*.55*c.trunk*c.wide*c.deep*1.9; c.speed=.36*std::sqrt(c.gravity*c.hip); s.density=1; s.least=4; s.most=9; s.share=16; s.warm={-5,45}; s.cover={0,1}; s.trees={.12,.75}; return s; }
 
 inline std::vector<Species> make(const Input& in, int most=14) {
     using namespace detail; std::vector<Species> all; const auto atlas=biome::atlas(in.planet); const auto& env=in.planet.env; const double G=double(env.gravity_mg)/1000, g9=G*9.80665, bar=double(env.pressure_Pa)/1e5, o2=bar*double(env.oxygen_permille)/1000, red=in.starK<3900 ? 1 : 0, hard=std::clamp((in.starK-6000)/900,0.,1.);
@@ -93,7 +93,7 @@ inline std::vector<Species> make(const Input& in, int most=14) {
     if (!many()) add(Way::stalker,lines[2].plan==Plan::serpent ? 2 : 1,lands[n-1],std::clamp(kg(hunter(lands[n-1]))*.8,4.,500.),hunter(lands[n-1]));
     for (std::size_t i=1;i<n && !many();++i) if (flyer(lands[i]).present) add(Way::flock,3,lands[i],std::clamp(kg(flyer(lands[i]))*(i%2 ? .9 : .15),.05,8.),flyer(lands[i]));
     for (std::size_t i=1;i<n && !many();++i) add(Way::hunter,int(i%2),lands[i],std::clamp(kg(hunter(lands[i]))*.6,4.,400.),hunter(lands[i]));
-    if (in.folk) all.insert(all.begin(),people(in));
+    if (in.folk) { for (auto& s:all) if (s.way==Way::small) s.trees.hi=1; all.insert(all.begin(),people(in)); }       // under closed crowns there is room for the small ones
     // Grazers of one land go together.
     for (std::size_t i=0;i<all.size();++i) for (std::size_t j=0;j<all.size();++j) if (i!=j && all[i].way!=Way::folk && all[j].way!=Way::folk && !all[i].hunts && !all[j].hunts && all[i].low==0 && all[j].low==0 && all[i].warm.lo==all[j].warm.lo && all[i].cover.hi==all[j].cover.hi) all[i].with.push_back(int(j));
     return all;
