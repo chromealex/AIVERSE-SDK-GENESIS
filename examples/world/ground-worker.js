@@ -75,7 +75,7 @@ const drafting = (m, call) => { if (!m.draft) return call(); ground._world_draft
 /// Everything the tile needs is at hand (true), or the net is silent and the map alone has to do (false). What a server says it does not have is no loss.
 async function at(body, face, level, x, y, task) {      // task.draft: few wide pieces of the heights will do
   if (!measured[body]) return true;
-  const lacks = () => drafting(task, () => ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y))).split('\n').filter(n => n && !gone.has(body + ' ' + n));
+  const lacks = () => drafting(task, () => ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y, task.grow ? 1 : 0))).split('\n').filter(n => n && !gone.has(body + ' ' + n));
   for (let i = 0; i < 6; i++) {      // the pictures of plots are the site's own: they come though the archives are silent
     const still = performance.now() <= quiet, all = lacks(), list = still ? all.filter(n => n.startsWith('plot/')) : all; if (!list.length) return !all.length;
     const lost = (await Promise.allSettled(list.map(n => bring(body, n, task)))).filter((r, k) => { if (r.status !== 'rejected' || r.reason === OFF) return false; if (/: 4(?!08|29)\d\d$/.test(r.reason && r.reason.message)) gone.add(body + ' ' + list[k]); return true; }).length; if (task.off) throw OFF; if (lost && ++bad > 3) { bad = 0; quiet = performance.now() + 15000; }
