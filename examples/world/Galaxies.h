@@ -180,13 +180,13 @@ public:
     /// Names of the known ones: those that are not too far for the picture, the larger first. body: -2 and below, the number in ids().
     /// At a galaxy itself its neighbours have names too: a press leads on. So they have when the camera has only drawn back, out of our Galaxy and farther.
     void names(const Space& space, const View& view, std::vector<Name>& out, int width, int height) const {
-        using namespace course; const bool here=own(space.bodies[std::size_t(view.body)]); const double out=smooth(.3,.8,view.galaxy)*(1-view.between), part=strength_*std::max({view.between*smooth(.3,.8,view.galaxy),here ? 1-view.between : 0.,out}); if(part<=.02) return;
-        const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=std::max(view.focus/kKpc,here || out>0 ? 1500. : 0.);
+        using namespace course; const bool here=own(space.bodies[std::size_t(view.body)]); const double back=smooth(.3,.8,view.galaxy)*(1-view.between), part=strength_*std::max({view.between*smooth(.3,.8,view.galaxy),here ? 1-view.between : 0.,back}); if(part<=.02) return;
+        const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=std::max(view.focus/kKpc,here || back>0 ? 1500. : 0.);
         for(std::size_t i=0;i<ids_.size();++i) {
             const auto& g=all_[i]; if(g.kind==Home) continue; const auto named=[&](const Body& b) { return b.id==ids_[i] || own(b) && b.id.compare(7,std::string::npos,ids_[i])==0; }; if(std::any_of(space.bodies.begin(),space.bodies.end(),named)) continue;        // the body there has a name of its own
             const Vec v=g.at-eye_; const double z=-dot(v,view.axes.z), d=length(v); if(z<=0) continue;
             const double x=dot(v,view.axes.x)/(z*th*asp)+view.lens[0], y=dot(v,view.axes.y)/(z*th)+view.lens[1]; if(std::fabs(x)>1 || std::fabs(y)>1) continue;
-            const double px=g.radius/d*height/(2*th), seen=smooth(out>0 ? .3 : 1.2,out>0 ? .7 : 2.6,px)*(1-smooth(height*.3,height*.6,px))*smooth(2.5,1.6,d/wide); if(seen<=.02) continue;
+            const double px=g.radius/d*height/(2*th), seen=smooth(back>0 ? .3 : 1.2,back>0 ? .7 : 2.6,px)*(1-smooth(height*.3,height*.6,px))*smooth(2.5,1.6,d/wide); if(seen<=.02) continue;
             out.push_back({-2-int(i),float(x*.5+.5),float(.5-y*.5),float(px),float(part*seen*.8),3});
         }
     }
