@@ -133,9 +133,13 @@ async function city(body, kind, detail, x, y) {
   if (kind === 2) return new Uint8Array((await pixels(await (await siteFile(`over/${x}-${y}.jpg`)).blob())).data.buffer);
   if (kind === 3) { const b = await unzip(await (await siteFile(`net/${x}-${y}.bin`)).blob(), 'deflate'); return held([b], p => take(g._world_town_grow(bodies[body], 3, 0, x, y, p, b.length))); }
   const px = x, py = y; if (kind === 5 && !detail) { x >>= 2; y >>= 2; }      // the nearest houses go by sixteenths of a cell
-  for (let i = 0; measured[body] && i < 6 && performance.now() > quiet; i++) { const list = g.UTF8ToString(g._world_town_lacks(bodies[body], x, y, kind === 4 || detail === 1 ? 1 : 0)).split('\n').filter(Boolean); if (!list.length) break; await Promise.allSettled(list.map(n => bring(body, n))); }
-  // Another cell may push this one out while it waits: then it is read again.
-  for (let i = 0; i < 3 && !g._world_town_known(x, y); i++) { const key = x + '-' + y; let t = towns.get(key); if (!t) { t = town(body, x, y).finally(() => towns.delete(key)); towns.set(key, t); } await t; }
+  // Heights and map must both be here in the same moment: while one is waited for, another job may push the other out, and a deck on coarser
+  // heights than the ground around it lies in the ground.
+  for (let i = 0; i < 9; i++) {
+    if (!g._world_town_known(x, y)) { const key = x + '-' + y; let t = towns.get(key); if (!t) { t = town(body, x, y).finally(() => towns.delete(key)); towns.set(key, t); } await t; }
+    const list = measured[body] && performance.now() > quiet ? g.UTF8ToString(g._world_town_lacks(bodies[body], x, y, kind === 4 || detail === 1 ? 1 : 0)).split('\n').filter(Boolean) : [];
+    if (list.length) await Promise.allSettled(list.map(n => bring(body, n))); else if (g._world_town_known(x, y)) break;
+  }
   return take(g._world_town_grow(bodies[body], kind, detail, px, py, 0, 0));
 }
 // ---- famous buildings (Landmarks.h, docs/landmarks.md)
