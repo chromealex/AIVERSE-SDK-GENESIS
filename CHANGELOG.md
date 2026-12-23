@@ -7,6 +7,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - Licence: the papers, their figures and data (`paper/`) are under CC BY 4.0; the scripts beside them stay under Apache-2.0. What was published before keeps Apache-2.0 too.
+- Engine pin raised to AIVERSE `581b650d`, the head of PR 668, not merged into 5.1.0 yet. In the world viewer the horizon of the sea is a clean line: the water stopped in steps where the deep behind it shows no ground, and islands under the horizon shone through it.
 - World viewer on AIVERSE: the bed of the deep costs less. Where no daylight is left the ground is drawn black, for its depth alone; the water itself is not drawn there and the lamp needs one full-screen pass instead of four; phones take larger tiles, a shorter sight, a simpler mud and plainer shadows of the lamp ([docs/sea.md](docs/sea.md)).
 - Cities: a high ramp stands on piers instead of a wall that shut the street beside it; the mask of a town takes 2.5 times less memory.
 - World viewer on AIVERSE: [the Golden Gate Bridge](docs/landmarks.md) with its own towers, cables, truss, arch over Fort Point and approaches (`tools/landmarks/goldengate.py`). Bridges of known height are written down in `examples/planet/Spans.h`: their roadway no longer lies on the sea bed where the map's tiles cut it.
