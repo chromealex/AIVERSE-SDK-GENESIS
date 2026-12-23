@@ -61,7 +61,8 @@ struct Seen { bool sky=false; V3 from; double shift=1; };
 
 class Eye {
 public:
-    Eye(double a, double r, double y, double v) : a_(std::clamp(a,0.,kMost)), r_(std::max(r,inner(std::clamp(a,0.,kMost)))), y_(std::clamp(y,-1.,1.)), v_(std::clamp(v,-.999999,.999999)) {
+    /// Not from right over the pole: there the rim of the shadow has one light instead of a row of them. Speeding away it comes nearer to c than Hole.h may.
+    Eye(double a, double r, double y, double v) : a_(std::clamp(a,0.,kMost)), r_(std::max(r,inner(std::clamp(a,0.,kMost)))), y_(std::clamp(y,-.99999,.99999)), v_(std::clamp(v,-.999999,1-1e-10)) {
         const double q=r_*r_+a_*a_, flat=1-y_*y_; delta_=q-2*r_; sigma_=r_*r_+a_*a_*y_*y_; area_=q*q-delta_*a_*a_*flat;
         beta_=std::sqrt(2*r_*q/area_); gamma_=1/std::sqrt(1-v_*v_); omega_=2*a_*r_/area_; round_=std::sqrt(area_/sigma_);
     }
