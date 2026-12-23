@@ -89,7 +89,7 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0; bool airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
+    struct Extra { std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0, close=0; bool behind=false, airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
@@ -833,8 +833,12 @@ public:
     void need(int i, int what) { if (!(extra[std::size_t(i)].asked&what)) { extra[std::size_t(i)].asked|=what; pageNeed(i,what); } }
     /// What only a near look needs goes when the body is far behind; need() brings it again.
     void leave(int i) {
-        auto& x=extra[std::size_t(i)]; x.asked&=~368; macro.drop(*dev,i); for (const auto& l:layers) l->rest(*dev,i);
+        auto& x=extra[std::size_t(i)]; x.asked&=~368; macro.drop(*dev,i); ground.rest(*dev,i); for (const auto& l:layers) l->rest(*dev,i);
         for (auto* t:{&x.photo,&x.finer}) if (t->valid()) { dev->destroyTexture(*t); *t={}; } views[std::size_t(i)].photo={}; x.photoWide=0;
+    }
+    void unmask(int i) {
+        auto& x=extra[std::size_t(i)]; x.asked&=~1; if (!x.skin.map.valid()) return;
+        dev->destroyTexture(x.skin.map); x.skin.map={}; if (giant) giant->skin(i,x.skin.map,x.skin.rings);
     }
     gfx::Device* device() const { return dev; }
     const std::vector<Name>& names() const { return labels; }
@@ -881,6 +885,7 @@ public:
             // A place in the rings becomes the block that is really there.
             for (auto& p:space.bodies) if (p.stands && p.parent==i) if (const auto n=rings->pick(i,p.stand,1); n.radius>0) { p.stand=n.at; p.radius=n.radius; }
         }
+        if (what==1 && !(x.asked&1)) return;                       // left before it came
         if (what!=2 && x.shades.empty()) x.shades=shadesOf(w,h,rgba);
         gfx::TextureDesc t; t.width=w; t.height=h; t.data=rgba; t.mipmaps=true;
         (what==2 ? x.skin.rings : x.skin.map)=dev->createTexture(t); if (giant && what!=128) giant->skin(i,x.skin.map,x.skin.rings); dirty=true;
@@ -1105,7 +1110,9 @@ public:
             const double d=length(to[i]), size=std::max(b.radius,b.rings[1]);
             const double px=d>b.radius ? std::asin(b.radius/d)/pixel : 1e9;
             const Vec c=to[i]*-1; bool in=true;
-            if (px>30 || int(i)==near || int(i)==goal) x.last=seconds; else if ((x.asked&112) && seconds-x.last>10) leave(int(i));
+            if (px>30 || int(i)==near || int(i)==goal) { x.last=seconds; x.behind=false; } else if (x.asked && !x.behind && seconds-x.last>10) { x.behind=true; leave(int(i)); }
+            // The face of a giant is 45 MB; as small as this it is a dot of its colour, as before it was visited.
+            if (px>10 || int(i)==near || int(i)==goal) x.close=seconds; else if (b.look==Body::Giant && (x.asked&1) && seconds-x.close>10) unmask(int(i));
             for (const auto& p:planes) in&=dot(c,scene.x)*p.x+dot(c,scene.y)*p.y+dot(c,scene.z)*p.z>-size*x.uneven-(x.airy ? 160000 : 0);
             const Axes ax=space.axes(int(i),jd);
             Frame& f=v.frame; f.body=int(i); f.eye=ax.in(to[i]);
@@ -1290,7 +1297,7 @@ public:
         if (hot) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); vents->haze(*dev,views[std::size_t(seaOf)].frame,pass.colorTarget); dev->endPass(); } else if (vents) vents->hazeOff(*dev);
         prior=std::exchange(submitted,dev->gpuSubmissionFence());
         renderer.collectRetiredTargets();
-        ground.trim(*dev,lean ? 320 : 900);
+        ground.trim(*dev,lean ? 320 : 900,lean ? 200 : 500,home_,home_>=0 ? views[std::size_t(home_)].frame.eye : Vec{});
         if (pageLate()) dirty=true;                 // go on drawing until all of it is there
         ++frames; pageFrame(1);
     }
