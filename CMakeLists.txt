@@ -637,6 +637,7 @@ add_test(NAME world_holes_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMA
 add_test(NAME world_galaxies_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/galaxies.py" --check)
 add_test(NAME world_cosmos_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/cosmos.py" --check)   # needs numpy and Pillow, else skipped
 set_tests_properties(world_cosmos_data PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME world_clusters_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/clusters.py" --check)
 add_test(NAME world_neutrons_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/neutrons.py" --check)
 add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/systems.py" --check)
 # Boiling granules of the Sun (docs/world-viewer.md).
@@ -653,6 +654,9 @@ add_test(NAME world_hole COMMAND world_hole)
 # Neutron stars: the bent disc, the arc to the place seen, the slowed turn of examples/world/Neutron.h.
 add_executable(world_neutron examples/world/neutron_check.cpp)
 add_test(NAME world_neutron COMMAND world_neutron)
+# The zodiacal light of examples/world/Dust.h against the measured sky.
+add_executable(world_zodiac examples/world/zodiac_check.cpp)
+add_test(NAME world_zodiac COMMAND world_zodiac)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
