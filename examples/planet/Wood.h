@@ -50,6 +50,7 @@ struct Wood {
         else w.kinds={{.model="oak"},{.model="spruce",.share=.16,.tall=1.1,.wide=.8,.tint=.84},{.model="birch",.share=.18,.tall=.85,.wide=.7,.tint=1.12},shrub};
         // Hot wet woods have storeys: a few giants over the roof, fans of fronds under it.
         if (!earth && heightM>=20 && !needles(habit,leaf)) for (const WoodKind& k:{WoodKind{.model="oak",.share=.10,.tall=1.75,.wide=1.35,.tint=.86,.from=20,.full=25,.open=-1},WoodKind{.model="cocos",.share=.42,.tall=.55,.wide=.8,.tint=1.1,.from=20,.full=25,.open=-1}}) w.kinds.push_back(k);
+        if (!earth && heightM>=20 && !needles(habit,leaf)) for (auto& k:w.kinds) if (k.model=="spruce") k.fade=17, k.to=24;
         // Dry open country has forms of its own on any world: flat crowns that shade their roots, trunks that store water, thorns.
         if (!earth && heightM>=3.5) for (const WoodKind& k:{WoodKind{.model="umbrella-acacia",.share=.8,.tall=.5,.wide=.95,.from=16,.full=23,.open=1},WoodKind{.model="baobab",.share=.12,.tall=.7,.wide=1.05,.tint=1.05,.from=18,.full=25,.open=1},
             WoodKind{.model="thorn-bush",.share=.35,.tall=.13,.wide=.5,.tint=.95,.from=16,.full=22,.open=1,.bush=true}}) w.kinds.push_back(k);

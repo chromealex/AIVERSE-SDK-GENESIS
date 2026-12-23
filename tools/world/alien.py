@@ -136,7 +136,7 @@ def main():
                     raise SystemExit(f"{m['id']}: {n['climate']}, {n['sea']}, {n['stage']}: no woods there")
                 n.update(name=m["name"][1], dayHours=round(days * 24, 1), tiltDeg=m["tilt"], locked=False, rainMm=m["rain"], vistas=m["vistas"], folk=True)      # the tides hold one side to the giant; rain: the model takes no account of the warm sea under the giant's tides
                 n["make"]["env"][7], n["make"]["env"][10:12] = m["rain"], [m["tilt"] * 10, round(days * 24)]
-                n["plants"]["canopy"].update(cover=.86, heightM=36, leafColor=m["leaf"])
+                n["plants"]["canopy"].update(cover=.86, heightM=36, crownM=10.5, leafColor=m["leaf"])
                 n["plants"]["ground"].update(leafColor=[round(v * 1.15, 4) for v in m["leaf"]])
                 # Those of its neighbours that would come near it are not there.
                 host["moons"] = [{"id": m["id"], "name": {"ru": m["name"][0], "en": m["name"][1]}, "radiusKm": round(m["radius"] * 6371), "km": m["km"], "days": round(days, 4), "e": 0, "phase": m["phase"], "color": m["leaf"], "bright": m["bright"], "kind": "sea", "from": "disc", "living": True, "numbers": n}] + [o for o in host.get("moons", []) if not .7 < o["km"] / m["km"] < 1.45]
