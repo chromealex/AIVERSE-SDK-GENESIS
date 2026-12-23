@@ -23,7 +23,7 @@ const reel = items => !items.length ? "" : `<div class="sheet-reel${items.length
 /// Who died and who was saved: one bar, the parts are shares.
 const share = (dead, saved, words) => {
   const mean = dead && dead.length ? (dead[0] + dead[dead.length - 1]) / 2 : 0, cell = (c, k, v) => v ? `<div class="${c}"><b>${esc(v)}</b><small>${esc(T(k))}</small></div>` : "";
-  if (!words) return ""; return `<div class="sheet-share">${mean && saved ? `<i style="--dead:${(mean / (mean + saved) * 100).toFixed(1)}%"></i>` : ""}<div>${cell("dead", "Погибли", words)}${cell("saved", "Спаслись", saved && T.num(saved))}</div></div>`;
+  if (!words) return ""; return `<div class="sheet-share">${mean && saved ? `<i style="--dead:${(mean / (mean + saved) * 100).toFixed(1)}%"></i>` : ""}<div>${cell("toll", "Погибли", words)}${cell("saved", "Спаслись", saved && T.num(saved))}</div></div>`;
 };
 /// A cut through the water from the surface to the bed in its true scale.
 const MARKS = [[40, "аквалангисты"], [200, "сумерки"], [1000, "вечная темнота"]];
