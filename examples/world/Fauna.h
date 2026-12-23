@@ -33,7 +33,7 @@ public:
         struct Form {
             double share=1, low=.92, high=1.06;                 // against the other looks; sizes against the grown animal
             float tint[3]{1,1,1};
-            int most=1000;                                      // in one herd
+            int least=0, most=1000;                             // in one herd; `least` come before all others
             bool young=false, own=false;                        // a calf; a model of its own
             int beast=-1; double speed=1, stride=1;             // of that model
         };
@@ -182,8 +182,9 @@ private:
     static void choose(Flock& h, const Kind& k, One& m, bool young) {
         if (young && std::none_of(k.forms.begin(),k.forms.end(),[](const auto& f) { return f.young; })) young=false;     // a calf looks like the grown ones, only small
         const auto open=[&](std::size_t f) { return k.forms[f].young==young && std::count_if(h.all.begin(),h.all.end(),[&](const One& o) { return o.kind==m.kind && o.form==int(f); })<k.forms[f].most; };
+        for (std::size_t f=0;f<k.forms.size() && m.form<0;++f) if (open(f) && std::count_if(h.all.begin(),h.all.end(),[&](const One& o) { return o.kind==m.kind && o.form==int(f); })<k.forms[f].least) m.form=int(f);
         double sum=0; for (std::size_t f=0;f<k.forms.size();++f) if (open(f)) sum+=k.forms[f].share;
-        double q=h.roll()*sum; for (std::size_t f=0;f<k.forms.size();++f) if (open(f)) { m.form=int(f); if ((q-=k.forms[f].share)<=0) break; }
+        double q=h.roll()*sum; for (std::size_t f=0;m.form<0 && f<k.forms.size();++f) if (open(f)) { m.form=int(f); if ((q-=k.forms[f].share)<=0) break; }
         if (m.form<0) return;
         const auto& f=k.forms[std::size_t(m.form)]; if (m.size>.8f || f.young) m.size=float(f.low+(f.high-f.low)*h.roll());
     }
