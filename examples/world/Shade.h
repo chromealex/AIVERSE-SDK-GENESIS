@@ -384,7 +384,7 @@ private:
         return m;
     }
     Renderer& renderer_; gfx::Device* dev_=nullptr; gfx::TextureHandle sheet_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipe_; std::string text_;
-    using Virtual=aiverse::render::SunVirtualShadows; std::unique_ptr<Virtual> pages_; double pagesMost_=1, blunt_=0, eased_=0;      // blunt_: levels by which all pieces are coarser than the picture could show std::vector<aiverse::render::SunVirtualShadowMover> movers_;
+    using Virtual=aiverse::render::SunVirtualShadows; std::unique_ptr<Virtual> pages_; double pagesMost_=1, blunt_=0, eased_=0; std::vector<aiverse::render::SunVirtualShadowMover> movers_;      // blunt_: levels by which all pieces are coarser than the picture could show
     bool paged_=false, was_=false, whole_=false, settled_=false, models_=false, feet_=false; int first_=0;     // whole_: they hold all that is near in this frame
     static constexpr int kKeep=3;        // frames a phone lives on the same maps
     unsigned due_=~0u; int turn_=0;       // which maps are drawn this frame
