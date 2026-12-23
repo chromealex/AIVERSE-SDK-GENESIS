@@ -254,6 +254,21 @@ public:
     double fine=.9;
     int wanted=0, have=0;
     struct View { std::vector<Shown> tiles; Air air; Frame frame; bool sea=false, layered=false; gfx::TextureHandle photo; };   // layered: the sea layer draws its water
+    /// The ground as it is drawn in this very frame: the same triangles, turned into their parents' as far as the vertex shader turns them.
+    /// Whoever stands on it by height() of the worker's relief sinks into a coarse tile or hangs over it.
+    struct Floor {
+        const View* view=nullptr; Vec eye; double unit=1; mutable const Shown* last=nullptr;
+        /// Height over the radius along a direction of the body; `normal` of the triangle there.
+        bool height(Vec dir, double radius, double& out, Vec* normal=nullptr) const {
+            double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
+            const auto in=[&](const Shown& s) { const auto& t=s.node->tile; if (t.face!=face) return false; const double k=std::ldexp(1.0,t.level), x=a*k-t.x, y=b*k-t.y; return x>=0 && y>=0 && x<=1 && y<=1; };
+            if (!last || !in(*last)) { last=nullptr; if (view) for (const auto& s:view->tiles) if (in(s)) { last=&s; break; } if (!last) return false; }
+            const auto& n=*last->node; const double k=std::ldexp(1.0,n.tile.level), u=std::clamp(a*k-n.tile.x,0.0,1.0)*kMesh, v=std::clamp(b*k-n.tile.y,0.0,1.0)*kMesh; const int i=std::min(int(u),kMesh-1), j=std::min(int(v),kMesh-1); const double end=double(last->u.along[3])*unit;
+            const auto knot=[&](int p, int q) { const auto& t=n.knots[std::size_t(q*(kMesh+1)+p)]; const Vec at=n.centre+Vec{t.at[0],t.at[1],t.at[2]}; const double far=planet::length(at-eye), e=std::clamp((far-end*.72)/(end*.25),0.0,1.0); return at+planet::normalize(at)*(t.morph*std::max(e*e*(3-2*e),double(last->u.misc[0]))); };
+            const Vec p=knot(i,j), r=knot(i+1,j+1), q=u-i>=v-j ? knot(i+1,j) : knot(i,j+1); Vec m=planet::cross(q-p,r-p); const double along=planet::dot(m,dir); if (std::fabs(along)<1e-12) return false;
+            out=planet::dot(m,p)/along-radius; if (normal) { m=planet::normalize(m); *normal=planet::dot(m,dir)<0 ? m*-1. : m; } return true;
+        }
+    };
 
     bool init(gfx::Device& dev) {
         const auto v=vertex(), l=head()+kIceGlsl+Forest::groundGlsl(4)+land, w=head()+water;

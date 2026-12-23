@@ -225,7 +225,7 @@ vec4 townProbes(int l,vec3 q,vec3 n){ vec4 g=wGrid[l]; if(g.w<=0.) return vec4(0
 // The engine follows a ray to one wall; what goes on from there to the next is 0.4 of it, as light as the walls of a town are.
 vec4 townBounce(vec3 q,vec3 n){ vec4 a=townProbes(0,q,n); if(a.a<.99){ vec4 b=townProbes(1,q,n); float w=b.a*(1.-a.a), all=a.a+w; a=vec4((a.rgb*a.a+b.rgb*w)/max(all,1e-4),all); } a.rgb*=1.4; return a; }
 // The street lamps on a wall.
-vec3 townLamps(vec3 q,vec3 n){ if(wTint.w<=0.) return vec3(0.); float s=0.; for(int i=0;i<16;i++){ if(wLamp[i].w<.5) break; vec3 d=wLamp[i].xyz-q; float l2=dot(d,d); if(l2>676.) continue; vec3 l=d/sqrt(l2); float f=1.-l2/676.; s+=max(dot(l,n),0.)*f*f/(1.+l2)*clamp((l.y+.05)/.30,0.,1.); } return wTint.rgb*wTint.w*60.*s; }
+vec3 townLamps(vec3 q,vec3 n){ if(wTint.w<=0.) return vec3(0.); float s=0.; for(int i=0;i<16;i++){ if(wLamp[i].w<.5) break; vec3 d=wLamp[i].xyz-q; float l2=dot(d,d); if(l2>676.) continue; vec3 l=d/sqrt(l2); float f=1.-l2/676.; s+=max(dot(l,n),0.)*f*f/(9.+l2)*clamp((l.y+.05)/.30,0.,1.); } return wTint.rgb*wTint.w*72.*s; }
 )";
 };
 

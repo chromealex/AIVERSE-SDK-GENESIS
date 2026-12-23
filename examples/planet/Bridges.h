@@ -159,6 +159,7 @@ inline void approaches(Cell& c) {
       std::vector<Road> made; for (std::size_t k=0;k<n;++k) if (in[k] && !raised(c.roads[k])) { auto& r=c.roads[k]; const Ring line=r.line; const auto high=[&](std::size_t i) { const int a=web.knot(line[i-1]), b=web.knot(line[i]); return std::max(web.knots[std::size_t(a)].lift,web.knots[std::size_t(b)].lift)>.12; };
           std::vector<Road> part; for (std::size_t i=1;i<line.size();++i) { const bool h=high(i); if (part.empty() || part.back().bridge!=h) { Road o=r; o.line={line[i-1]}; o.bridge=o.ramp=h; part.push_back(std::move(o)); } part.back().line.push_back(line[i]); }
           for (auto& o:part) if (!o.bridge) { Ring l; for (std::size_t i=0;i<o.line.size();++i) if (!i || i+1==o.line.size() || std::find(old[k].begin(),old[k].end(),o.line[i])!=old[k].end()) l.push_back(o.line[i]); o.line=std::move(l); }        // back to the points of the map
+          if (part.empty()) continue;        // all its points in one place
           r=std::move(part[0]); for (std::size_t i=1;i<part.size();++i) made.push_back(std::move(part[i])); }
       for (auto& r:made) c.roads.push_back(std::move(r)); }
 }
