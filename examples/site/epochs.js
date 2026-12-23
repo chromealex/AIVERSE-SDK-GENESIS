@@ -14,8 +14,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), esc = s => String(s ?? '
 const once = {}, script = u => once[u] = once[u] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + V; s.onload = ok; s.onerror = () => { delete once[u]; no(new Error(u)); }; document.head.append(s); });
 const icon = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
-const el = document.createElement('section'); el.className = 'epochs glass'; el.id = 'epochs'; el.hidden = true;
-el.innerHTML = `<div class="head"><button type="button" class="glass-round run">${icon('<path class="go-on" d="M8 5.5v13l10.5-6.500z" fill="currentColor"/><path class="halt" d="M8.500 6v12M15.500 6v12"/>')}</button>
+const el = document.createElement('section'); el.className = 'epochs glass folded'; el.id = 'epochs'; el.hidden = true;
+el.innerHTML = `<button type="button" class="fold" aria-expanded="false">${icon('<circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M21 12a9 9 0 1 1-2.640-6.360M21 3.500v4.500h-4.500"/>')}<span></span><b></b></button>
+<div class="head"><button type="button" class="glass-round run">${icon('<path class="go-on" d="M8 5.5v13l10.5-6.500z" fill="currentColor"/><path class="halt" d="M8.500 6v12M15.500 6v12"/>')}</button>
 <div class="age"><small></small><div><b></b><span class="when"></span></div></div><button type="button" class="now"></button><button type="button" class="all">${icon('<circle cx="12" cy="12" r="2.6" fill="currentColor"/><ellipse cx="12" cy="12" rx="9.500" ry="4.600" transform="rotate(-18 12 12)"/>')}<span></span></button></div>
 <div class="rail"><canvas width="900" height="1"></canvas><canvas class="sunny" width="900" height="1"></canvas><div class="marks"></div><i class="today"></i><div class="dots"></div><i class="knob"></i><input type="range" min="0" max="10000" step="1"></div>
 <div class="say" aria-live="polite"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><p><b></b> <em></em> <span></span></p><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div>`;
@@ -23,7 +24,7 @@ const $ = s => el.querySelector(s), rail = $('.rail'), input = $('input');
 document.querySelector('#spots').after(el);
 
 // ---- words ------------------------------------------------------------------------------------------
-const num = (x, d) => T.num(x, d), span = g => g >= .9995 ? T('{n} млрд лет', { n: num(g, g < 10 ? 2 : 1), e: num(g * 10, g < 10 ? 1 : 0) }) : T('{n} млн лет', { n: num(g * 1000, g < .01 ? 1 : 0), w: num(g * 1e5, 0) });
+const num = (x, d) => T.num(x, d), span = g => g >= .9995 ? T('{n} млрд лет', { n: num(g, g < 10 || g > 12.1 && g < 12.4 ? 2 : 1), e: num(g * 10, g < 10 ? 1 : 0) }) : T('{n} млн лет', { n: num(g * 1000, g < .01 ? 1 : 0), w: num(g * 1e5, 0) });
 const MADE = { model: () => T('расчёт'), rocks: () => T('по измерениям пород'), papers: () => T('расчёт по научным работам'), guess: () => T('предположение') };
 // The system itself: what happens to the star and to the family as a whole. `at` in billions of years.
 const SUN = [
@@ -51,27 +52,36 @@ const era = () => solar() ? GenesisEra.solar(age(), kin[world.id] = kin[world.id
 const own = () => story && age() <= story.endGyr + 1e-9;
 
 function draw() {      // everything the scene shows of the moment
-  if (!view || !world) return; const e = t == null ? null : era(); told = e; const id = world.id;
+  if (!view || !world) return; const e = t == null ? null : era(); told = e; const id = world.id; clearTimeout(draw.back);
+  // Today comes back when a flight away from a world of another age is over: its ground is the start of the way.
+  if (!e && view.aged && view.state().flying) { draw.back = setTimeout(draw, 300); gauges(e); return; }
+  // The scene never shrinks a world to nothing while the camera is at it: the world stays until the camera has come to the star.
+  clearTimeout(draw.late); if (e && e.bodies[id] && !e.bodies[id][0]) { const s = view.state(); if (s.body === id || s.flying) { e.bodies = { ...e.bodies, [id]: [1, e.bodies[id][1]] }; draw.late = setTimeout(() => { away(); draw(); }, 500); } }
   if (e) { view.era(e, id); if (story && view.there(id)) view.age(story, Math.min(t, story.endGyr), base, id); }
-  else { if (story) view.age(story, null, base, id); view.era(null, id); }
+  else { view.age(null, null, '', view.aged || id); view.era(null, id); }      // the camera may be at the star by now: the world of another age is another one
   gauges(e);
 }
 // The panel on the right takes the numbers of the moment; no detail brings today back.
 let quiet = true; function gauges(e) {
-  if (!e) { if (!quiet) dispatchEvent(new CustomEvent('genesis:world', {})); quiet = true; return; } quiet = false; const d = { starK: e.kelvin, starL: e.lum, was: null };
+  if (!e) { if (!quiet) dispatchEvent(new CustomEvent('genesis:world', {})); quiet = true; return; } quiet = false; const d = { starK: e.kelvin, starL: e.lum, was: null, then: true };
   if (own()) { const f = story.facts(t); Object.assign(d, { meanC: f.meanC, minC: f.minC, maxC: f.maxC, pressurePa: f.pressurePa, gases: f.gases || [] }); if (f.grow < .995 && world.radiusKm) Object.assign(d, { radiusKm: world.radiusKm * f.grow, gravity: world.gravity * f.grow }); }
+  else if (solar() && world.kind !== 'star' && world.kind !== 'belt') { Object.assign(d, GenesisEra.body(world, e.t)); d.notes = { heat: T('Расчёт только по свету Солнца того времени') }; }
   if (world.kind === 'star') { const c = e.kelvin - 273; Object.assign(d, { meanC: c, minC: c * .985, maxC: c * 1.015, radiusKm: world.radiusKm * e.size, gravity: world.gravity * e.mass / e.size ** 2, layers: null, cls: GenesisStar.klass(e.kelvin, world.radiusKm * e.size / 695700) }); }
   if (world.set === 'solar' && world.au && e.mass !== 1) { d.au = world.au / e.mass; if (world.periodDays) d.periodDays = world.periodDays / e.mass ** 2; }
-  const w = world.set === 'solar' ? GenesisEra.wide(world.id, e.t) : 1; if (w > 1 && world.radiusKm) Object.assign(d, { radiusKm: world.radiusKm * w, gravity: world.gravity / w ** 2 });
+  // Where the Earth stands that day nobody can tell, nor how fast most worlds turned; the Earth's own day follows from the place of the Moon.
+  if (world.set === 'solar') { d.awayKm = null; if (!/^(mars|jupiter|saturn|uranus|neptune)$/.test(world.id)) d.dayHours = world.id === 'earth' && t < NOW() ? GenesisEra.day(NOW() - t) : null; }
+  if (world.set === 'solar' && !own() && world.kind !== 'star' && world.radiusKm) { const w = GenesisEra.wide(world.id, e.t), s = (e.bodies[world.id] || [1])[0] || 1; if (s !== 1) Object.assign(d, { radiusKm: world.radiusKm * s, gravity: world.gravity * s / w ** 3 }); }
   if (world.id === 'moon' && e.bodies.moon) { d.orbitKm = world.orbitKm * e.bodies.moon[1]; d.periodDays = world.periodDays * e.bodies.moon[1] ** 1.5; d.awayKm = null; }
   dispatchEvent(new CustomEvent('genesis:world', { detail: d }));
 }
 function set(q, still) {
   if (!world) return; if (q != null) { q = clamp(q, 0, END()); if (Math.abs(q - NOW()) < 1e-6) q = null; } t = q; if (!still) play(false);
-  if (!busy) busy = requestAnimationFrame(() => { busy = 0; draw(); }); words(); clearTimeout(set.late); set.late = setTimeout(away, 700);
+  if (q == null) draw();      // at once: a flight that is asked for next starts from the world of today
+  else if (!busy) busy = requestAnimationFrame(() => { busy = 0; draw(); }); words(); clearTimeout(set.late); set.late = setTimeout(away, 700);
 }
 // The world the camera is at has not been born yet, or is gone: the star is there always.
-function away() { if (view && world && t != null && told && !view.there(world.id) && !playing) window.GENESIS_EXPLORE.go('sun'); }
+const gone = (id, q) => { const b = q == null ? null : GenesisEra.solar(q, view.kin(id)).bodies[id]; return !!b && !b[0]; };
+function away() { if (view && world && t != null && told && solar() && gone(world.id, t) && view.state().body === world.id && !view.state().flying) window.GENESIS_EXPLORE.go('sun'); }
 
 // ---- the panel ------------------------------------------------------------------------------------------
 // The Moon has a story of its own: its seas are lava (Maria.h).
@@ -88,11 +98,12 @@ function line() {      // what is told of the moment: [title, text, from]
   if (t == null) return story ? [story.facts(q).title, T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''] : [T('Так всё выглядит сейчас'), T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''];
   if (own()) { const f = story.facts(q); return [f.title, f.land ? f.text + ' ' + f.land : f.text, f.from]; }
   if (world.id === 'moon' && !late && q < NOW()) return moon(NOW() - q);
+  if (solar() && world.kind !== 'star' && world.kind !== 'belt' && q > NOW() && GenesisEra.body(world, q).melts) return [T('Льды тают'), T('Солнце греет так сильно, что лёд здесь стал бы водой и паром. Поверхность показана сегодняшняя: какой она станет, посчитать не по чему.'), 'model'];
   const own_ = q > .01 && q < NOW() && (q < 3 && GenesisEra.wide(world.id, q) > 1.0055 ? [T('Молодой гигант'), T('Он ещё не остыл после рождения и на {n} % шире, чем сейчас. Облака показаны сегодняшние.', { n: num(100 * (GenesisEra.wide(world.id, q) - 1), 0) })]
     : world.id === 'mercury' && q > .06 ? q < 1.07 ? [T('Лава заливает Меркурий'), T('Гладкие равнины ещё не застыли, большие извержения закончились около 3,5 млрд лет назад. Поверхность показана сегодняшняя.')] : [T('Меркурий остывает'), T('С тех пор как застыла лава, он сжался на несколько километров и покрылся уступами. Поверхность показана сегодняшняя.')] : null);
   if (own_) return [...own_, 'papers'];
   const [a, b] = late || q >= 10 ? between(q)[2]() : calmDay(q), same = world.kind !== 'star' && world.kind !== 'belt';
-  return [a, b + (same ? ' ' + T('Сама поверхность показана сегодняшней: какой она была, точно не известно.') : ''), 'papers'];
+  return [a, b + (same ? ' ' + (q > NOW() ? T('Сама поверхность показана сегодняшней: какой она станет, точно не известно.') : T('Сама поверхность показана сегодняшней: какой она была, точно не известно.')) : ''), 'papers'];
 }
 function words() {
   if (!world) return; const q = age(), d = NOW() - q, x = toX(q);
@@ -103,6 +114,7 @@ function words() {
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
   for (const s of el.querySelectorAll('.step')) { const n = near(+s.dataset.step); s.disabled = n == null; s.title = n ? n.words()[0] : ''; s.setAttribute('aria-label', +s.dataset.step < 0 ? T('Предыдущее событие') : T('Следующее событие')); }
   input.value = Math.round(x * 1e4); input.setAttribute('aria-label', $('.age small').textContent); input.setAttribute('aria-valuetext', span(q) + '. ' + $('.when').textContent + '. ' + a);
+  $('.fold span').textContent = t == null ? $('.age small').textContent : $('.when').textContent; $('.fold b').textContent = t == null ? span(q) : ''; $('.fold').setAttribute('aria-label', $('.age small').textContent + ': ' + span(q));
   $('.knob').style.left = x * 100 + '%'; el.classList.toggle('past', t != null); box.classList.toggle('epoch', t != null); box.classList.toggle('adrift', t != null && !!(story && story.data.drift));
 }
 const near = way => { const q = age(), l = [...events, { t: NOW(), words: () => [T('Сегодня')] }].sort((a, b) => a.t - b.t); return way < 0 ? l.filter(e => e.t < q - 1e-6).pop() : l.find(e => e.t > q + 1e-6); };
@@ -116,12 +128,30 @@ function dress() {      // the track: the planet from afar above, the light of i
   $('.dots').innerHTML = events.map(e => `<i style="left:${toX(e.t) * 100}%" title="${esc(e.words()[0])}"></i>`).join(''); $('.today').style.left = toX(NOW()) * 100 + '%'; words();
 }
 input.addEventListener('input', () => { const x = input.value / 1e4, n = toX(NOW()); set(Math.abs(x - n) < .006 ? null : toT(x)); });      // today catches the knob
-input.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && e.shiftKey) { e.preventDefault(); const n = near(d); if (n) set(n.t); } });
+input.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault();
+  if (e.shiftKey) { const n = near(d); if (n) set(n.t); } else { const x = clamp(toX(age()) + d * .01, 0, 1); set(Math.abs(x - toX(NOW())) < .006 ? null : toT(x)); } });      // a step longer than the reach of today
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('now')) set(null); else if (b.classList.contains('step')) { const n = near(+b.dataset.step); if (n) set(n.t); }
   else if (b.classList.contains('all')) overview(); });
 // The maps of other ages take seconds to open: they are asked for as soon as a hand comes near the scale.
 el.addEventListener('pointerenter', () => { if (t == null && story && view && world) view.ready(story, base, world.id).catch(() => {}); });
+
+// ---- folded, till a hand comes ------------------------------------------------------------------------------
+// A small plate with the age at rest. The mouse opens it by coming, a finger or a key by pressing; it closes when they are elsewhere, never in the middle of a drag.
+let wait = 0; const hot = () => el.matches(':hover');
+function unfold(on, ms = 0) {
+  clearTimeout(wait); if (ms) { wait = setTimeout(() => unfold(on), ms); return; }
+  if (on !== el.classList.contains('folded')) return; el.classList.toggle('folded', !on); box.classList.toggle('ages', on); $('.fold').setAttribute('aria-expanded', on);
+}
+el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') unfold(true, 90); });
+el.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !e.buttons && !el.querySelector(':focus-visible')) unfold(false, 450); });
+addEventListener('pointerup', e => {      // let go away from it, after a drag
+  const r = el.getBoundingClientRect(); if (e.pointerType !== 'touch' && !el.classList.contains('folded') && !(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)) unfold(false, 450); }, true);
+addEventListener('pointerdown', e => { if (!el.contains(e.target)) unfold(false); }, true);
+el.addEventListener('focusout', e => { if (e.relatedTarget && !el.contains(e.relatedTarget) && !hot()) unfold(false); });
+el.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.classList.contains('folded')) { e.stopPropagation(); unfold(false); $('.fold').focus(); } });
+$('.fold').addEventListener('click', () => unfold(true));
+$('.fold').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); e.stopPropagation(); unfold(true); input.focus(); });      // the scene has uses of its own for keys
 async function overview() { const x = window.GENESIS_EXPLORE; if (world.id !== 'sun') await x.go('sun'); view.go({ body: 'sun', lat: 32, lon: 0, distance: 3.2e12, tilt: 0, heading: 0, fly: !calm.matches }); }
 function play(on) { if (on === playing) return; playing = on; if (on) { if (age() >= END() - 1e-6) set(0, true); then = performance.now(); raf = raf || requestAnimationFrame(tick); } words(); }
 function tick(now) {      // the whole history in a minute and a half, slower beside an event
@@ -134,6 +164,7 @@ async function come(w) {
   const me = ++turn, s = scene(), known = w && (w.set === 'solar' || where(w)) && !(w.kind === 'craft'); if (!w || !s || !s.view || !s.view.era) return;
   if (w.kind === 'craft') { if (t != null) set(null); el.hidden = true; return; }      // craft belong to our days
   if (!known) { if (t != null) { set(null); } el.hidden = true; return; }
+  if (t != null && solar() && w.set === 'solar' && gone(w.id, t)) set(null);      // who asks for a world that is no more gets it as it is today
   await Promise.all([script('world/era.js'), script('atlas/time.js')]); const b = where(w), next = b ? await tale(b).catch(() => null) : null; if (me !== turn) return;
   if (t != null && next && w !== world) s.view.ready(next, b, w.id).catch(() => {});
   // the planet left behind keeps its age until the camera is over half way: one body at a time stands at another age

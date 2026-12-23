@@ -1,6 +1,7 @@
 // The camera over the rings (RingEye.h) without a renderer: in by the wheel and by the keys from the planet's overview to a hand's breadth from a block,
-// and out again. No jump, no turn, never inside a block, never stuck. The blocks here are balls on a shaken lattice, thinned as the rings of each planet are.
+// and out again; then the ring goes round and carries the camera (RingFlow.h). No jump, no turn, never inside a block, never stuck. The blocks here are balls on a shaken lattice, thinned as the rings of each planet are.
 #include "RingEye.h"
+#include "RingFlow.h"
 #include <cstdio>
 #include <string>
 
@@ -26,6 +27,7 @@ struct Field {
     template<class F> void around(Vec p, int n, const F& f) const { const long x=long(std::floor(p.x/cell)), y=long(std::floor(p.z/cell)); for (long i=x-n;i<=x+n;++i) for (long k=y-n;k<=y+n;++k) if (RingEye::Block b;block(i,k,b)) f(b); }
     double gap(Vec p) const { double g=1e9; if (std::fabs(p.y)<3e3) around(p,4,[&](const RingEye::Block& b) { g=std::min(g,length(p-b.at)-b.radius); }); return g>1e8 ? std::max(cell*3,std::fabs(p.y)) : g; }
     std::pair<Vec,double> out(Vec p) const { double g=1e9; Vec d{0,1,0}; around(p,2,[&](const RingEye::Block& b) { if (const double q=length(p-b.at)-b.radius;q<g) { g=q; d=normalize(p-b.at); } }); return {d,g}; }
+    void keep(RingEye::Block&) const {}
     void meet(Vec p, Vec d, double most, RingEye::Block& hit) const {
         double best=most; const double s=cell*.7; for (double t=0;t<most;t+=s) { const Vec q=p+d*t; if (std::fabs(q.y)>12+s) { if (q.y*d.y>=0) break; continue; }
             around(q,1,[&](const RingEye::Block& b) { const Vec o=b.at-p; const double m=dot(o,d), k=m*m-dot(o,o)+b.radius*b.radius; if (k>0 && m>0 && m-std::sqrt(k)<best) { best=m-std::sqrt(k); hit=b; } }); if (best<t) break; } }
@@ -39,9 +41,49 @@ struct Watch {
         any=true; eye=p; was=a; if (std::fabs(p.y)<20) inside=std::min(inside,f.gap(p)); }
 };
 RingEye::Turn facing(Vec eye, Vec to) { const Vec f=normalize(to-eye), r=normalize(genesis::planet::cross(f,Vec{0,1,0})); return {r,genesis::planet::cross(r,f),f*-1}; }
+Vec turned(Vec v, double a) { return {v.x*std::cos(a)-v.z*std::sin(a),v.y,v.x*std::sin(a)+v.z*std::cos(a)}; }
+/// The same blocks after the ring has turned by `turn` and slid by `slide` metres along x past the camera.
+struct Moving {
+    const Field& f; double turn=0; Vec slide;
+    Vec to(Vec p) const { return turned(p,-turn)-slide; } Vec from(Vec p) const { return turned(p+slide,turn); }
+    double gap(Vec p) const { return f.gap(to(p)); }
+    std::pair<Vec,double> out(Vec p) const { const auto [d,g]=f.out(to(p)); return {turned(d,turn),g}; }
+    void keep(RingEye::Block& b) const { const auto n=f.near(to(b.at)); b={from(n.at),n.radius}; }
+    void meet(Vec p, Vec d, double most, RingEye::Block& b) const { f.meet(to(p),turned(d,-turn),most,b); if (b.radius>0) b.at=from(b.at); }
+    RingEye::Block near(Vec p) const { auto b=f.near(to(p)); b.at=from(b.at); return b; }
+    bool aim(Vec p, double, Vec& at) const { at=p; return true; }
+};
+
+void rides() {
+    constexpr double dt=1./60; const Field f{7,.8,{7.4658e7,1.36775e8},0}; Moving m{f}; const Vec eye{8.6e7*.8,30,8.6e7*.6}; RingEye e; e.start(1,eye,facing(eye,eye*.999-Vec{0,300,0}));
+    const Vec d=e.axes().back*-1; for (int k=0;k<200;++k) { e.wheel(-.16,d); for (int q=0;q<6;++q) e.step(dt,f.band,6.0268e7,m); } for (int q=0;q<120;++q) e.step(dt,f.band,6.0268e7,m);
+    if (e.rides()<.999) fail("the camera does not ride with the blocks it is among");
+    // A quarter of an orbit: nothing stirs in the picture.
+    const double gap=m.gap(e.eye()), high=e.eye().y; const Vec look=turned(e.axes().back,-m.turn);
+    for (int k=0;k<4000;++k) { const double a=-4e-4; m.turn+=a; e.drift(a); e.step(dt,f.band,6.0268e7,m); }
+    if (std::fabs(m.gap(e.eye())-gap)>1e-3 || std::fabs(e.eye().y-high)>1e-3) fail("the camera slips from the ring that carries it, by "+std::to_string(m.gap(e.eye())-gap)+" m"); if (length(turned(e.axes().back,-m.turn)-look)>1e-6) fail("the look turns as the ring goes round");
+    // Blocks drift through the place of the eye, five centimetres a second: they shove it along and never swallow it.
+    double least=1e9; for (int k=0;k<60*400;++k) { m.slide=m.slide+Vec{.05*dt,0,.02*dt}; e.step(dt,f.band,6.0268e7,m); least=std::min(least,m.gap(e.eye())); }
+    if (least<.02) fail("a drifting block swallows the eye, "+std::to_string(least));
+    if (RingEye far; far.start(1,{8.6e7,4e7,0},facing({8.6e7,4e7,0},{0,0,0})),far.rides()>1e-9) fail("high over the rings the camera is carried by them");
+}
+void flows() {
+    RingFlow f; f.gm=3.7931e16; f.j2=.01629; f.radius=60268e3; f.spin=810.7939024/57.29577951/86400; const auto hours=[&](double r) { return 2*genesis::planet::kPi/f.rate(r)/3600; };
+    // Measured: Pan goes round in 13.80 hours at 133584 km, Mimas in 22.62 at 185539.
+    if (std::fabs(hours(133584e3)-13.80)>.03 || std::fabs(hours(185539e3)-22.62)>.05) fail("Pan would go round in "+std::to_string(hours(133584e3))+" h, Mimas in "+std::to_string(hours(185539e3))+" h");
+    const double r=86e6; const Vec p{r*.6,0,-r*.8}; Vec q=p; const auto cells=[&](double x, double shift, std::int64_t& band) { const auto h=f.spot(q*((r+x)/r)); const auto w=f.row(h,shift); band=w.band; return w.along(w.band)*RingFlow::kBand; };
+    // Neighbours part by one and a half turns of the orbit for every metre between them, the inner ahead, and the pattern stands still at the eye.
+    std::int64_t b0,b1; const double in0=cells(-160,3,b0), at0=cells(0,3,b1); constexpr double t=600; for (int k=0;k<600;++k) { const double a=f.drift(r)*t/600; f.run(t/600,r); q=turned(q,a); }
+    const double in1=cells(-160,3,b0), at1=cells(0,3,b1), slip=(at1-at0)-(in1-in0), want=1.5*f.rate(r)*160*t;
+    if (std::fabs(std::fabs(slip)-want)>want*.08) fail("160 m apart they part by "+std::to_string(slip)+" m in ten minutes, not by "+std::to_string(want)); if (std::fabs(at1-at0)>1.5*f.rate(r)*8*t+.01) fail("the band of the eye runs away from it, "+std::to_string(at1-at0));
+    // Every block of a band is where the band says, seen from anywhere, and a jump of the eye across a wall changes nothing.
+    for (const double x:{-900.,-17.,-1e-3,1e-3,40.,3000.}) { const auto h=f.spot(q), g=f.spot(q*((r+x)/r)); const auto a=f.row(h,3), b=f.row(g,3); for (std::int64_t n=a.band-60;n<=a.band+60;n+=30) if (std::fabs(a.along(n)-b.along(n))>(std::fabs(x)<100 ? 1e-5 : 1e-3)) fail("a band lies elsewhere seen from "+std::to_string(x)+" m, "+std::to_string(a.along(n)-b.along(n))); }
+    const Vec v{.3,-2,5}; const auto h=f.spot(q); if (length(h.in(h.out(v))-v)>1e-12) fail("there and back is another place"); if (dot(h.out({1,0,0}),normalize(q))<.999999) fail("outwards is not outwards");
+}
 }
 
 int main() {
+    flows(); rides();
     constexpr double dt=1./60;
     struct Case { const char* name; double R, inner, outer, cell, share, period; } cases[]={{"saturn",6.0268e7,7.4658e7,1.36775e8,7,.8,0},{"uranus",2.5559e7,4.18e7,5.12e7,5,.7,1.2e6},{"neptune",2.4764e7,6.28e7,6.305e7,90,.5,0},{"jupiter",7.1492e7,1.224e8,1.291e8,200,.4,0}};
     for (const auto& c:cases) for (const double side:{1.,-1.}) for (const double tilt:{.12,.5,1.2}) for (const double aim:{.2,.5,.8}) {

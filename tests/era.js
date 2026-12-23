@@ -19,4 +19,9 @@ near(E.moon(2.46),320452,.002,'the Moon 2.46 billion years ago');near(at(E.NOW-1
 {const frames=[];for(let t=0;t<=11;t+=.5)frames.push({t,flux:.6+.0835*t,starK:5700,starRad:.005,lum:1});for(const f of frames)for(const k of ['ocean','ice','trees','over','grow','disc','melt','steam','swallow'])f[k]=0;for(const f of frames)for(const k of ['light','soil','rock','sand','air'])f[k]=[1,1,1];
  const d={id:'kepler-452b',nowGyr:6,endGyr:11,shift:0,frames,events:[{id:'runaway',t:6.64}]},b=window.GenesisTime.blur(d);ok(b&&b[0]<6&&b[0]>3&&b[1]>7,`the stretch is ${b}`);
  ok(window.GenesisTime.blur({...d,blur:undefined,events:[]})===null,'a stretch without an event');}
+// What the panel says of a body without a story of its own: today is today, sunlight alone warms it, a guess at its air is not given.
+{const titan={id:'titan',parent:'saturn',kind:'moon',minC:-180,meanC:-179.2,maxC:-179,pressurePa:146700,layers:[1]},moon={id:'moon',parent:'earth',kind:'moon',minC:-173,meanC:-20,maxC:127,pressurePa:3e-10},b=(w,t)=>E.body(w,t);
+ near(b(titan,E.NOW).times,1,1e-9,'today');ok(!('pressurePa' in b(titan,E.NOW)),'today the air is known');near(b(titan,12.17).meanC+273.15,93.95*Math.pow(2730*.668**2,.25),.01,'Titan by the red giant');ok(b(titan,12.17).melts&&b(titan,12.17).pressurePa===null&&b(titan,12.17).layers===null,'its ice melts');
+ ok(b(titan,13).meanC< -250,'and freezes by the dwarf');ok(!('pressurePa' in b(moon,10)),'a vacuum stays one');const j=t=>b({id:'jupiter',kind:'planet',parent:null,meanC:-108,pressurePa:1e5},t);ok(j(.5).meanC>-20&&!('pressurePa' in j(.5)),'a young giant is hot of itself');
+ near(E.day(0),24,.01,'the day');ok(Math.abs(E.day(1.4)-18.7)<.6&&E.day(4.4)<9,'the day was shorter');}
 if(!process.exitCode)console.log('ok');
