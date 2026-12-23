@@ -324,7 +324,7 @@ private:
         // What stands on one foot is asked about on all four sides, or it hangs over a slope that falls to its side.
         const Vec flank=cross(b.dir,way); double left=front, right=back; if (b.rooted) { under(b.dir+flank*(half/f.radius),left); under(b.dir-flank*(half/f.radius),right); }
         const auto fall=[&](double x, double y) { return b.rooted && !b.low ? 0 : std::clamp((x-y)/(2*half),-.6,.6); };
-        const double h=b.rooted && !b.low ? std::min({front,back,left,right}) : (front+back)/2, s=fall(front,back), l=b.low ? fall(left,right) : 0, k=p.asked<0 ? 1 : std::min(1.0,double(f.dt)*8+(f.seconds-p.asked)*.5);
+        const double h=b.rooted && !b.low ? std::min({front,back,left,right}) : (front+back)/2, s=fall(front,back), l=b.low ? fall(left,right) : 0, k=p.asked<0 || std::fabs(h-p.height)>.1*kinds_[std::size_t(b.kind)]->top*b.size ? 1 : std::min(1.0,double(f.dt)*8+(f.seconds-p.asked)*.5);
         if (a && c && f.seconds-p.tread.at>.2) { p.height+=(h-p.height)*(length(b.dir-p.dir)*f.radius>.01 && !tiny ? 1 : k); p.slope+=(s-p.slope)*k; p.lean+=(l-p.lean)*k; }
         p.dir=b.dir; p.heading=b.heading; p.asked=f.seconds; return p;
     }
