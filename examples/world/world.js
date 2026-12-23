@@ -237,7 +237,8 @@ function thrift(gl) {
 const FIRST = /exp\(-\(aRay\.rgb\*t\.x|\(1\.-exp\(-over\)\),1\.\)|under the air of Venus|s\+=foam\(\(floor|iz=im\(z\)|turn\(texelFetch|old=texelFetch|\{ mean\(|seaSky\(vec3\(cos|\?wide\(p\):body|col \*= pfEdgeMask|mix\(r, cM, |weatherPut\(weather/;
 function ahead(gl) {
   // Phones often have no way to ask whether a program is ready (Galaxy A05s): each one holds the page, for up to six seconds. There one is built in a picture, and nothing ahead.
-  const later = gl.getExtension('KHR_parallel_shader_compile'), waits = new Map(); let built = -1;
+  // While the eye moves even that is felt: then one in two and a half seconds, the rest waits until it stands (gl.calm).
+  const later = gl.getExtension('KHR_parallel_shader_compile'), waits = new Map(); let built = -1, ended = -1e9; gl.blunt = later ? 0 : 1; gl.calm = 1;
   const raw = {}, texts = new WeakMap(), made = new Map(); let want = null, real = null;
   const own = (k, f) => { raw[k] = gl[k].bind(gl); gl[k] = f; }, open = p => { const q = made.get(p); return q && !q.done ? q : null; };
   const send = (p, q) => { if (q.sent) return; q.sent = true; for (const s of q.parts) raw.compileShader(s); raw.linkProgram(p); built = document.timeline.currentTime; };
@@ -248,7 +249,7 @@ function ahead(gl) {
     for (const [n, v] of q.blocks) { const i = v === null ? gl.INVALID_INDEX : raw.getUniformBlockIndex(p, n); if (i !== gl.INVALID_INDEX) raw.uniformBlockBinding(p, i, v); } q.parts = null;
   };
   // In the picture itself (gl.patient) a thing whose program is not built yet comes a moment later instead of holding everything for it.
-  const use = () => { const q = made.get(want); if (q && !q.done) { if (later && gl.patient) send(want, q); if (later ? gl.patient && !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR) : (gl.patient || q.long) && built === document.timeline.currentTime) { gl.late = (gl.late || 0) + 1; return false; } settle(want, q); } if (q && q.broken) return false; if (real !== want) { raw.useProgram(want); real = want; } return true; };
+  const use = () => { const q = made.get(want); if (q && !q.done) { if (later && gl.patient) send(want, q); if (later ? gl.patient && !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR) : (gl.patient || q.long) && (built === document.timeline.currentTime || !gl.calm && performance.now() - ended < 2500)) { gl.late = (gl.late || 0) + 1; return false; } settle(want, q); ended = performance.now(); } if (q && q.broken) return false; if (real !== want) { raw.useProgram(want); real = want; } return true; };
   own('shaderSource', (s, t) => { if (gl.slim) t = slim(t, gl.slim); texts.set(s, t); raw.shaderSource(s, t); });
   own('getShaderParameter', (s, k) => k === gl.COMPILE_STATUS && texts.has(s) ? true : raw.getShaderParameter(s, k));
   own('attachShader', (p, s) => { const q = made.get(p) || { names: new Set(), parts: [], units: new Map(), blocks: [], done: false }; made.set(p, q); q.parts.push(s); q.long = q.long || (texts.get(s) || '').length > 6e4; waits.set(s, {}); for (const n of (texts.get(s) || '').match(/\btex\d+\b/g) || []) q.names.add(n); raw.attachShader(p, s); });
