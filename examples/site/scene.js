@@ -8,88 +8,122 @@
 'use strict';
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), RAD = Math.PI / 180;
 const said = n => typeof n === 'string' ? T(n) : n[T.code] || n.en || n.ru;
-const BELTS = { 'main-belt': 'asteroids', 'kuiper-belt': 'kuiper', comets: 'comets' }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const BELTS = { 'main-belt': 'asteroids', 'kuiper-belt': 'kuiper', comets: 'comets', 'oort-cloud': 'oort', 'zodiacal-light': 'dust' }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const way = m => m < 1000 ? T('{x} м', { x: T.num(Math.round(m)) }) : T('{x} км', { x: T.num(m / 1000, m < 1e4 ? 1 : 0) });
 const settled = () => new Promise(ok => { const t = setTimeout(ok, 60); requestAnimationFrame(() => { clearTimeout(t); ok(); }); });
 
 window.GenesisScene = async (canvas, o) => {
   const globes = Object.fromEntries(o.worlds().filter(w => w.maps).map(w => [w.id, w.maps]));
+  const cards = await fetch('globes.json' + (window.GENESIS_V || '')).then(r => r.json()).catch(e => { console.warn(e); return {}; });      // every globe.json in one file
   let view = null;      // frames come before mount() has returned: a world of another star loads for long
-  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', ...(window.SITE && window.SITE.cities ? { cities: window.SITE.cities, peaks: window.SITE.peaks || null } : {}), globes: id => globes[id], animals: null, anchor: o.anchor, start: o.start,
+  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', ...(window.SITE && window.SITE.cities ? { cities: window.SITE.cities, peaks: window.SITE.peaks || null } : {}), models: window.SITE && window.SITE.models || null, ...(window.SITE && window.SITE.past ? { past: window.SITE.past } : {}), globes: id => globes[id], infos: url => cards[url], animals: null, anchor: o.anchor, start: o.start,
     onFrame: () => tick() });
   // A star with its planets: from so far that the widest orbit fits beside the panels, a little from above, as the Solar System is drawn.
   const AU = 1.495978707e11; let whole = null;
   const overlook = (w, fly) => { whole = w; const R = w.radiusKm * 1e3, a = o.anchor2 ? o.anchor2() : o.anchor; view.go({ body: w.id, lat: 24, lon: 20, distance: Math.max(R * 4, w.span * AU * 1.65 / (a.radius * .98)), tilt: 0, heading: 0, fly }); };
-  let trip = 0, tags = [], hot = null, seen = [];
+  let trip = 0, tags = new Map(), hot = null, seen = [];
 
   // ---- names over the picture: a point and a word, the older gives way --------------------------------------
   const layer = document.createElement('div'); layer.className = 'scene-names'; canvas.after(layer); if (view.over) view.over(layer);      // a drag or the wheel that starts on a word goes to the picture
   const glow = document.createElement('span'); glow.className = 'scene-glow'; glow.hidden = true; layer.append(glow);
-  const tag = i => tags[i] || (tags[i] = (() => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.append(document.createElement('i'), document.createElement('span'));
-    b.onclick = () => { if (b.row) (b.row.spot ? o.onPlace : o.onPick)(b.row); }; b.onpointerenter = () => { hot = b.row && b.row.id; o.onHover(b.row.spot ? { name: T(b.row.title) } : b.row); }; b.onpointerleave = () => { hot = null; o.onHover(null); }; layer.append(b); return b; })());
+  // A name keeps its button while it is on the screen, and nothing is written that is already there: on a phone every word written anew is painted anew.
+  const slow = matchMedia('(pointer:coarse)').matches, put = (b, k, v) => { if (b.was[k] === v) return false; b.was[k] = v; return true; };
+  const tag = id => tags.get(id) || (tags.set(id, (() => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.was = {}; b.append(document.createElement('i'), document.createElement('span'));
+    b.onclick = () => { if (b.row) (b.row.spot ? o.onPlace : o.onPick)(b.row); }; b.onpointerenter = () => { hot = b.row && b.row.id; o.onHover(b.row.spot ? { name: T(b.row.title) } : b.row); }; b.onpointerleave = () => { hot = null; o.onHover(null); }; layer.append(b); return b; })()), tags.get(id));
+  let W = canvas.clientWidth, H = canvas.clientHeight; const sized = new ResizeObserver(() => { W = canvas.clientWidth; H = canvas.clientHeight; names.at = 0; }); sized.observe(canvas);      // read when it changes, not with every frame
   function names() {
-    const W = canvas.clientWidth, H = canvas.clientHeight, busy = [], most = W < 700 ? 9 : 22; let k = 0, words = 0; seen = view.names().concat(view.spotted && !view.past ? view.spotted().map(s => ({ ...view.placed[s.i], ...s, id: 'spot:' + s.i, spot: true, radius: 0, rank: 3 })) : []).sort((a, b) => (b.id === hot) - (a.id === hot) || a.rank - b.rank);
-    if (!names.count || !(++names.count & 15)) { names.count = names.count || 1; const r = canvas.getBoundingClientRect(); names.taken = [...document.querySelectorAll('.bar>*,#sets,#seek,.galaxy,.here,.name,.lift,.daytime,#epochs,#spots button,.world-item,.crafts,#gauges,.thermo,.craft-panel')].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }); }
+    const busy = [], most = W < 700 ? 9 : 22; const now = performance.now(), sort = !slow || !(now - names.sorted < 250); if (sort) names.sorted = now; names.pass = (names.pass || 0) + 1; let words = 0; seen = view.names().concat(view.spotted && !view.past ? view.spotted().map(s => ({ ...view.placed[s.i], ...s, id: 'spot:' + s.i, spot: true, radius: 0, rank: 3 })) : []).sort((a, b) => !!(b.id && b.id === hot) - !!(a.id && a.id === hot) || a.rank - b.rank);
+    if (!names.at || now - names.at > (slow ? 2000 : 700)) { names.at = now; const r = canvas.getBoundingClientRect(); names.taken = [...document.querySelectorAll('.bar>*,#where,#sets,#seek,.galaxy,.here,.name,.lift,.daytime,#epochs,#spots button,.world-item,.crafts,#gauges,.thermo,.craft-panel')].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }); }
     for (const n of seen) {
-      const x = n.x * W, y = n.y * H, text = n.craft ? said(n.craft.name) : n.spot ? T(n.title) : n.place ? T(n.place.name) + (view.under ? ' · ' + way(n.metres) : '') : n.id ? o.title(n.id) : T('Центр Галактики'); if (!text || x < 0 || y < 0 || x > W || y > H) continue;
-      const b = tag(k++), wide = text.length * 7.6 + 22, left = x + wide > W, at = [left ? x - wide : x + 6, y - 11, left ? x - 6 : x + wide, y + 11];
-      const word = n.id === hot || words < most && !busy.concat(names.taken).some(q => at[0] < q[2] && at[2] > q[0] && at[1] < q[3] && at[3] > q[1]); if (word) { busy.push(at); words++; }
-      b.row = n; b.hidden = false; b.className = (n.craft ? 'craft' : n.spot ? 'place' : n.place ? 'place ' + (n.place.parts ? 'sunk' : n.place.kind) : 'body') + (left ? ' left' : '') + (word ? '' : ' mute') + (n.radius > 6 ? ' big' : ''); if (b.lastChild.textContent !== text) b.lastChild.textContent = text;
-      b.style.opacity = n.id === hot ? 1 : clamp(n.strength, .25, .95); b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      const x = n.x * W, y = n.y * H, text = n.craft ? said(n.craft.name) : n.spot ? T(n.title) : n.place ? T(n.place.name) + (view.under ? ' · ' + way(n.metres) : '') : n.star ? o.called(n.star) : n.galaxy ? said(n.galaxy.name) : n.id ? o.title(n.id) : T('Центр Галактики'); if (!text || x < 0 || y < 0 || x > W || y > H) continue;
+      const key = n.star ? 'star:' + n.star : n.galaxy ? 'galaxy:' + n.galaxy.id : n.id; let b = tag(key || ''); for (let i = 2; b.pass === names.pass; i++) b = tag(key + ' ' + i); const wide = text.length * 7.6 + 22, r = n.radius > 6 ? n.radius : 0, fresh = sort || b.pass !== names.pass - 1; if (fresh) b.left = x + r + wide > W;
+      const left = b.left, off = left ? x - r - wide < 0 ? 0 : -r : r, at = [left ? x + off - wide : x + off + 6, y - 11, left ? x + off - 6 : x + off + wide, y + 11];      // a word stands beside a disc, not across it
+      if (fresh) b.word = (n.id && n.id === hot) || words < most && !busy.concat(names.taken).some(q => at[0] < q[2] && at[2] > q[0] && at[1] < q[3] && at[3] > q[1]); if (b.word) { busy.push(at); words++; }
+      b.row = n; b.pass = names.pass; const look = (n.craft ? 'craft' : n.spot ? 'place' : n.place ? 'place ' + (n.place.parts ? 'sunk' : n.place.kind) : 'body') + (left ? ' left' : '') + (b.word ? '' : ' mute') + (n.radius > 6 || view.others[n.id]?.spread ? ' big' : ''), aside = off ? off.toFixed(slow ? 0 : 1) + 'px' : '';
+      if (put(b, 'gone', false)) b.hidden = false; if (put(b, 'look', look)) b.className = look; if (put(b, 'text', text)) b.lastChild.textContent = text; if (put(b, 'aside', aside)) b.lastChild.style.translate = aside;
+      // a place under a passing cloud goes out and comes back softly, not at a quarter of its light
+      const faint = (n.id && n.id === hot) ? 1 : +clamp(n.strength, n.place ? .05 : .25, .95).toFixed(slow ? 1 : 2), place = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (put(b, 'faint', faint)) b.style.opacity = faint; if (put(b, 'place', place)) b.style.transform = place;
     }
-    for (; k < tags.length; k++) tags[k].hidden = true;
+    for (const [id, b] of tags) if (b.pass !== names.pass) { if (put(b, 'gone', true)) b.hidden = true; if (tags.size > 160 && names.pass - b.pass > 600) { b.remove(); tags.delete(id); } }
     // From where the whole system is seen its star is a point: the glow keeps it the brightest thing there, in its own colour.
-    const s = whole && view.state().body === whole.id ? seen.find(n => n.id === whole.id) : null; glow.hidden = !s || s.radius > 40; if (glow.hidden) return;
+    const s = whole && view.state().body === whole.id ? seen.find(n => n.id === whole.id) : null; const dark = !s || s.radius > 40; if (glow.hidden !== dark) glow.hidden = dark; if (dark) return;
     const size = clamp(H * .16, 70, 130); glow.style.cssText = `width:${size}px;height:${size}px;opacity:${clamp((40 - s.radius) / 25, 0, 1).toFixed(2)};transform:translate(${(s.x * W - size / 2).toFixed(1)}px,${(s.y * H - size / 2).toFixed(1)}px);--c:${GenesisStar.colour(whole.starK).map(v => Math.round(v * 255))}`;
   }
   let last = 0, deep = null;      // the scale of layers in a giant (depths.js)
   let planes = true; const fly = far => { if (planes === !far || !view.traffic) return; planes = !far; view.traffic({ planes }); };      // from orbit hundreds of airliners are only specks over the continents
-  function tick() { if (!view) return; const t = performance.now(), up = view.state().altitude; credit.hidden = view.state().body !== 'earth' || !!view.past; if (up > 1.2e6) fly(true); else if (up < 8e5) fly(false); if (view.drawn && t - last > 30) { last = t; names(); } const q = view.depth, sea = view.under; if (q || sea || deep) { deep = deep || window.GenesisDepths(canvas.closest('.explore') || canvas.parentElement); if (sea) deep.sea(sea); else deep.show(q && view.giants && view.giants[view.state().body], q); } o.onFrame(scene); }
+  // Airliners and trains: a ring, a card, the way along with them (planes.js). Loaded with the Earth.
+  let planes_ = null, called = false; const crew = () => { if (called || !view.plane) return; called = true; window.GENESIS_LOAD('planes.js', 'GenesisPlanes').then(() => { planes_ = window.GenesisPlanes(canvas, layer, { view, say: q => o.onHover(q) }); }).catch(e => { called = false; console.warn(e); }); };
+  function tick() { if (!view) return; const t = performance.now(), up = view.state().altitude; credit.hidden = view.state().body !== 'earth' || !!view.past; if (!credit.hidden) crew(); if (up > 1.2e6) fly(true); else if (up < 8e5) fly(false); if (view.drawn && t - last > 30) { last = t; names(); if (planes_) planes_.tick(); } const q = view.depth, sea = view.under; if (q || sea || deep) { deep = deep || window.GenesisDepths(canvas.closest('.explore') || canvas.parentElement); if (sea) deep.sea(sea); else deep.show(q && view.giants && view.giants[view.state().body], q); } o.onFrame(scene); }
 
   // A satellite, a piece of debris or a small moon under the pointer says what it is; a finger asks by a tap.
-  let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
-    if (name !== round) { round = name; canvas.style.cursor = q ? 'help' : ''; o.onHover(q); } };
-  canvas.addEventListener('pointermove', about); canvas.addEventListener('pointerleave', () => { if (round) { round = null; o.onHover(null); } });
+  let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), f = planes_ && e.pointerType !== 'touch' ? planes_.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height) : null; if (planes_) planes_.hover(f); if (f) { round = null; canvas.style.cursor = 'pointer'; return; } const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
+    if (name !== round || canvas.style.cursor === 'pointer') { round = name; canvas.style.cursor = q ? 'help' : ''; o.onHover(q); } };
+  canvas.addEventListener('pointermove', about); canvas.addEventListener('pointerleave', () => { if (planes_) planes_.hover(null); if (round) { round = null; o.onHover(null); } });
   // Between the words: a click on a planet or on a point whose name gave way. A drag is not a click.
-  let down = null; canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
-  canvas.addEventListener('click', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; asked = 0; about(e); const r = canvas.getBoundingClientRect(), n = view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), s = view.state(); if (n && n.spot) o.onPlace(n); else if (n && n.id && (n.craft || n.place || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); else if (!(n && n.id)) { const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (q && q.id && q.id !== s.body) o.onPick(q); } });      // a point of the swarm that is a moon
+  // A finger is heard as it goes up: where the pictures are slow the browser takes a short tap for a long press and sends no click.
+  let down = null, fingers = 0; canvas.addEventListener('pointerdown', e => { fingers = e.isPrimary ? 1 : fingers + 1; if (e.isPrimary) down = [e.clientX, e.clientY, e.pointerType, e.timeStamp]; });
+  canvas.addEventListener('pointerup', e => { if (e.pointerType === 'touch' && e.isPrimary && fingers === 1 && down && e.timeStamp - down[3] < 700) press(e); });
+  canvas.addEventListener('click', e => { if (!down || down[2] !== 'touch') press(e); });
+  const press = e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > (down[2] === 'touch' ? 12 : 6)) return; asked = 0; about(e); const r = canvas.getBoundingClientRect(), n = view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), s = view.state();
+    // An airliner or a train gives way to a mark that is nearer to the finger.
+    const f = planes_ && planes_.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, down[2] === 'touch'), off = q => Math.hypot((q.x - (e.clientX - r.left) / r.width) * r.width, (q.y - (e.clientY - r.top) / r.height) * r.height), mark = n && (n.spot || n.craft || n.place || n.id !== s.body);
+    if (f && (!mark || Math.max(0, off(f) - (f.size || 0) * r.height / 2) <= off(n))) { planes_.open(f); return; }
+    if (n && n.spot) o.onPlace(n); else if (n && n.id && (n.craft || n.place || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); else if (!(n && n.id)) { const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (q && q.id && q.id !== s.body) o.onPick(q); } };      // a point of the swarm that is a moon
 
   // Whose data the Earth is drawn from: the licences ask for it on the screen itself, not behind a link.
   const credit = document.createElement('small'); credit.className = 'scene-credit'; credit.hidden = true; credit.lang = 'en'; credit.textContent = '© OpenStreetMap contributors, Overture Maps (ODbL) · ESA WorldCover (CC BY 4.0) · adsb.lol (ODbL)'; canvas.after(credit);
 
   view.wreck ||= async () => false; view.thin ||= () => view;      // a viewer built before the wrecks: their places open, the hulls are not there yet
-  let model = null, pics = null, wants = '';
+  let model = null, pics = null, wants = '', shining = 0, going = null, truly = null, facts = null;
   const scene = {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },
-    state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body === 'saturn-rings' || s.body === 'uranus-rings' || !!view.ring, altitude: s.craft ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
+    state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body.endsWith('-rings') || !!view.ring, altitude: s.craft && !/^(flight|train)-/.test(s.craft) ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
     get g() { return model; }, get pics() { return pics; },      // what the model says about a planet of the atlas (globe.json): the thermometer and the manometer go by it
-    async show(w, fly = true) {
-      model = pics = null; if (w.maps && w.atlas) { const m = w.maps; fetch(m + 'globe.json').then(r => r.json()).then(g => { if (wants !== m) return; model = g; const im = new Image(); im.onload = () => { if (wants === m) pics = { ground: im }; }; im.src = m + 'ground.jpg'; }).catch(e => console.warn('scene: ' + e.message)); wants = m; } else wants = '';
+    async show(w, fly = true, opening = null) {
+      model = pics = null; if (w.maps && w.atlas) { const m = w.maps; (cards[m] ? Promise.resolve(cards[m]) : fetch(m + 'globe.json').then(r => r.json())).then(g => { if (wants !== m) return; model = g; const im = new Image(); im.onload = () => { if (wants === m) pics = { ground: im }; }; im.src = m + 'ground.jpg'; }).catch(e => console.warn('scene: ' + e.message)); wants = m; } else wants = '';
       const id = w.id, me = ++trip, belt = BELTS[id];
       if (w.kind === 'craft') { await view.fleet; const c = view.crafts.find(c => c.live === id || c.id === id); if (me !== trip) return false; if (!c || !view.craft(c.id, c.body, fly)) throw new Error('no place for ' + id); }
       else if (belt === 'comets') view.go({ body: 'sun', lat: 28, lon: 0, distance: 3.5e12, tilt: 0, heading: 0, fly });      // out to Saturn, where most of their orbits bend
       else if (belt) view.belt(belt);      // started without a flight it snaps back to the overview of the Sun
       // A planet whose orbit nobody knows has no place in its system: to its star.
-      else if (w.kids || w.cat || w.flies) { const at = w.kids ? w : o.star(w), q = at.system && at.system(), close = w.neutron || w.beside; if (q && view.system) await view.system(q); if (me !== trip) return false; if (!close && (w.kids || q && !q.planets.some(p => p.id === id))) overlook(at, fly); else view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
-      else { view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
+      else if (w.kids || w.cat || w.flies) { const at = w.kids ? w : o.star(w), q = at.system && at.system(), close = w.neutron || w.beside || w.deep; if (q && view.system) await view.system(q); if (me !== trip) return false; if (!close && (w.kids || q && !q.planets.some(p => p.id === id))) overlook(at, fly); else view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
+      else { view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; if (opening) { await settled(); view.go({ body: id, lat: opening.lat, lon: opening.lon, distance: view.state().distance, tilt: 0, heading: 0, fly: false }); if (!opening.real) view.sunOver(...opening.sun); } }      // the view of the first picture (opening.js)
       await settled(); for (let calm = 0; calm < 2;) { if (me !== trip) return false; calm = view.state().flying ? 0 : calm + 1; await settled(); } return true;
     },
     go(q) {
-      if (q.ring) { view.show('saturn-rings', !still); return this; } if (q.at) { const c = view.state().craft; if (c) view.craft(c); return this; }      // among the blocks of the rings; to a part of a craft: the craft for now
-      const { hour, sun, ...at } = q; view.go({ fly: !still, ...at }); if (sun) { view.sunOver(...sun); return this; } const s = view.state().sun;      // a place opens by daylight: its own if it has it now
-      if (hour != null && s && s.real !== undefined && at.lat != null) { const c = Math.sin(at.lat * RAD) * Math.sin(s.lat * RAD) + Math.cos(at.lat * RAD) * Math.cos(s.lat * RAD) * Math.cos((at.lon - s.lon) * RAD); if (c < .2) view.sunOver(s.lat, at.lon + (12 - hour) * 15); }
-      return this;
+      if (q.ring) { const s = view.state(), at = s.body.replace(/-rings$/, ''); view.show((at === 'sun' ? 'saturn' : at) + '-rings', !still); return this; } if (q.at) { const c = view.state().craft; if (c) view.craft(c); return this; }      // among the blocks of the rings; to a part of a craft: the craft for now
+      const { hour, sun, ...at } = q; this.polar = false; let low = null;
+      if (sun) this.shine(...sun);      // the light of the place itself: a plume is seen against the dark
+      else if (hour != null && at.lat != null) low = this.light(at.lat, at.lon);
+      // At the pole of an upright world the star never climbs: seen from its side over the pole, the far walls are lit. A small body is no ball: from aside the eye would miss its end.
+      view.go({ fly: !still, ...(at.lat == null || hour == null ? {} : low && low.high < 30 ? { tilt: view.state().radius < 3e5 ? 20 : 50, heading: at.lat > 0 ? 0 : 180 } : { tilt: 0, heading: 0 }), ...at }); return this;
     },
+    /// Daylight for a place of this body: the star is moved when it stands low there, or never rises now (`polar`): atlas/daytime.js. The page says so.
+    light(lat, lon) {
+      const s = view.state(), D = window.GenesisDaytime; if (!s.sun || s.sun.real === undefined) return null; const w = o.worlds().find(w => w.id === s.body) || { id: s.body }; if (w.locked) return null;      // its day never moves
+      if (s.sun.real) truly = { body: s.body, ...s.sun };
+      const to = D.daylight(lat, lon, going && going.body === s.body ? going : s.sun, D.lean(w, this.bodies), D.sense(w)); this.polar = !!truly && truly.body === s.body && Math.abs(lat - truly.lat) >= 90; if (to) this.shine(to.lat, to.lon); return to;
+    },
+    /// The star goes to its new place smoothly, by the shorter way round; null: back to where it truly is.
+    shine(lat, lon) {
+      cancelAnimationFrame(shining); going = null; const { body, sun: s } = view.state(); if (!s) return; if (s.real) truly = { body, ...s }; const back = lat == null;
+      if (back) { if (s.real) return; if (!truly || truly.body !== body) { view.sunOver(null); return; } ({ lat, lon } = truly); } if (still) { view.sunOver(back ? null : lat, lon); return; }
+      const t0 = performance.now(), turn = ((lon - s.lon + 540) % 360 + 360) % 360 - 180; going = { body, lat, lon };
+      (function step() { const t = Math.min(1, (performance.now() - t0) / 1400), k = t * t * (3 - 2 * t); if (view.state().body !== body) { going = null; return; } if (t < 1) { view.sunOver(s.lat + (lat - s.lat) * k, s.lon + turn * k); shining = requestAnimationFrame(step); } else { going = null; view.sunOver(back ? null : lat, lon); } })();
+    },
+    get year() { return view.year || null; }, season(ls) { cancelAnimationFrame(shining); going = null; view.season(ls); },      // the time of the year: the second slider of atlas/daytime.js, the thermometer
+    polar: false, get bodies() { return facts || (facts = o.facts ? new Map(o.facts().map(b => [b.id, b])) : null); },
     craft(id) { return view.craft(id); }, home() { const s = view.state(); if (s.craft) view.show(s.body, !still); else if (whole && whole.id === s.body) overlook(whole, !still); else view.home(); }, rise() { if (whole && whole.id === view.state().body) overlook(whole, !still); else view.home(); }, zoom(f) { view.zoom(f); }, layout(a) { view.layout(a); }, wake() {},
-    sink(level) { view.sink(level); }, dive(q) { if (view.airy) view.sink(view.state().body === 'jupiter' ? -9e3 : -4e4);      // among the towers of Jupiter's clouds: farther down the haze is all there is
+    drive(x, y, dt) { view.drive(x, y, dt); }, gaze(x, y, dt) { view.gaze(x, y, dt); }, get steers() { return view.steers; },      // the glass sticks (atlas/touch.js)
+    sink(level) { view.sink(level); }, dive(q) { const at = view.state(); if (view.airy) this.light(at.lat, at.lon); if (view.airy) view.sink(view.state().body === 'jupiter' ? -9e3 : -4e4);      // among the towers of Jupiter's clouds: farther down the haze is all there is
       else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     places(id, list) { if (view.spots) view.spots(id, list); }, maybe(on) { if (view.plumes) view.plumes(on); },      // the places of the list, as marks in the picture; what is not confirmed is drawn only while it is chosen
-    names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; layer.remove(); credit.remove(); view.dispose(); }
+    names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; if (planes_) planes_.dispose(); layer.remove(); credit.remove(); view.dispose(); }
   };
   // Herds near the ground, in the words of site/wildlife.js
   if (o.herds) { let kinds = [], of = null; const table = () => { const b = view.state().body; if (of !== b) { of = b; kinds = ((view.wild && view.wild.table.planets[b] || {}).kinds || []).map(k => ({ ...k, body: k.file })); } return kinds; };
     await view.animals('world/animals/fauna.json', 'world/animals/').catch(e => console.warn(e));
-    scene.fauna = { has: () => table().length > 0, read: async () => {}, get kinds() { return table(); }, find: f => view.find(f), near: () => view.herds() }; }
+    scene.fauna = { has: () => table().length > 0, read: async () => {}, get kinds() { return table(); }, find: (f, from) => view.find(f, from), near: () => view.herds() }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
   // The scale of the main screen (epochs.js) keeps the moment for the whole system, so the slider of an article asks it.
   const tales = {}; scene.age = async (t, base) => { if (window.GenesisEpochs && GenesisEpochs.world) { GenesisEpochs.follow(t); return; }

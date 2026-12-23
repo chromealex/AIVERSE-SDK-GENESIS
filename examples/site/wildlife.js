@@ -5,12 +5,13 @@
 "use strict";
 if(!window.T)return;
 const NAMES=3,FAR=900;                      // names on the screen at once; metres to the farthest named herd
-let at=null,turn=0,run=0;
-const stage=()=>at&&(at.view.stage||at.view),herds=()=>{const v=stage();return v&&v.fauna&&v.fauna.has()?v.fauna:null;};
+let at=null,turn=0,run=0,w=0,h=0;
+const stage=()=>at&&(at.view.stage||at.view),herds=()=>{const v=stage(),w=at&&at.world;return v&&v.fauna&&!(w&&/^(craft|star|belt|ring|hole|companion)$/.test(w.kind||''))&&v.fauna.has()?v.fauna:null;};      // the view of a station belongs to the planet under it: its herds are not the station's
 const layer=document.createElement('div');layer.className='herds';layer.setAttribute('aria-hidden','true');
 const tags=Array.from({length:NAMES},()=>{const e=document.createElement('p');e.append(document.createElement('b'),document.createElement('i'));e.hidden=true;layer.append(e);return e;});
+if(window.ResizeObserver)new ResizeObserver(()=>{w=layer.clientWidth;h=layer.clientHeight;}).observe(layer);else addEventListener('resize',()=>{w=h=0;});
 function button(){                          // among the places of the world
-  if(!at)return;const old=at.spots.querySelector('[data-herds]');if(!herds()){if(old)old.remove();return;}if(old){old.textContent=T('К животным');return;}
+  if(!at||at.world&&at.world.living)return;const old=at.spots.querySelector('[data-herds]');if(!herds()){if(old)old.remove();return;}if(old){old.textContent=T('К животным');return;}
   const b=document.createElement('button');b.type='button';b.dataset.herds='';b.textContent=T('К животным');b.addEventListener('click',visit);
   let row=at.spots.querySelector('div:not(.clock)');if(!row){row=document.createElement('div');at.spots.prepend(row);}row.append(b);at.spots.hidden=false;
 }
@@ -26,9 +27,9 @@ async function visit(e){
 }
 function names(){                           // follow the herds while the camera is near them
   run=0;const f=herds();if(!at)return;const v=stage(),low=f&&!v.orbit&&v.altitude<3000&&!document.hidden,list=low?f.near().filter(h=>h.distance<FAR&&h.x>.04&&h.x<.96&&h.y>.05&&h.y<.9):[];
-  const w=layer.clientWidth,h=layer.clientHeight,put=[];
+  const put=[];if(list.length&&(!w||!h)){w=layer.clientWidth;h=layer.clientHeight;}
   for(const q of list){if(put.length===NAMES)break;const x=q.x*w,y=q.y*h;if(put.some(p=>Math.abs(p.x-x)<190&&Math.abs(p.y-y)<46))continue;put.push({x,y,q});}
-  tags.forEach((e,i)=>{const p=put[i];if(e.hidden!==!p)e.hidden=!p;if(!p)return;const name=T(p.q.name),more=p.q.latin||T('расчёт модели');if(e.firstChild.textContent!==name)e.firstChild.textContent=name;if(e.lastChild.textContent!==more)e.lastChild.textContent=more;e.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`;});
+  tags.forEach((e,i)=>{const p=put[i];if(e.hidden!==!p)e.hidden=!p;if(!p)return;const name=T(p.q.name),more=p.q.latin||T(at.world&&at.world.living?'придумано':'расчёт модели');if(e.firstChild.textContent!==name)e.firstChild.textContent=name;if(e.lastChild.textContent!==more)e.lastChild.textContent=more;e.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`;});
   if(low)run=requestAnimationFrame(names);else run=setTimeout(names,400);
 }
 addEventListener('genesis:leave',()=>{at=null;turn=0;for(const e of tags)e.hidden=true;});

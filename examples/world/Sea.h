@@ -52,32 +52,39 @@ public:
     void set(int body, const SeaModel& m) { body_=body; model_=m; polar_=false; frozen_=-1; sea_.set(m.engine()); }
     bool init(gfx::Device& dev) override {
         nereid::SeaHost h;
+        h.ice=[this](nereid::Vec d) { return iced({d.x,d.y,d.z}); };
         h.place=kPlaceGlsl; h.lamp=true; h.airTextures=air_.textures; h.bindAir=air_.bind;
         h.air=[glsl=air_.glsl](int first) { return glsl(first)+
             "vec3 seaLamp(vec3 p,vec3 n){ return 3.14159*torchLight(p,n); }\n"
             "vec3 seaLampShine(vec3 p,vec3 n,float k){ return aTorch.x>0.?torchShine(p,n,k):vec3(0.); }\n"
-            "vec3 seaOut(vec3 L){ return rtsEncodeScene(L); }\n"
+            // A number out of its range would leave a black field in the smoothed picture (Ground.h asks the same): plain water instead.
+            "vec3 seaOut(vec3 L){ if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=airSky(dot(normalize(aEye.xyz),aTo.xyz))*vec3(.02,.03,.035); return rtsEncodeScene(L); }\n"
             "vec3 seaSky(vec3 d,vec3 s,float at){ vec3 p=vec3(0.,aSize.x+at,0.), L, T; airWalk(p,d,s,0.,max(hit(p,d,aSize.y).y,0.),24,L,T); return L+vec3(.0007,.0009,.0013)*smoothstep(.02,-.14,s.y); }\n"; };
         if (heights_) h.heights=[heights=heights_](nereid::Vec d, double step) { return heights({d.x,d.y,d.z},step); };
         if (!sea_.init(dev,std::move(h),phone_)) return false;
         const std::string map="uniform highp sampler2D tex"+std::to_string(textures())+";\n#define ICE_MAP tex"+std::to_string(textures())+"\n";
+        if (phone_ && !afar_.init(dev,"sea from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+CloudAir::glsl(1)+kAfar,1+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,true})) return false;
         return shaded_.init(dev,"sea under ice",{optics()+map+kShaded,textures()+1,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Multiply});
     }
     void prepare(gfx::Device& dev, const Frame& f) override {
         shown_=f.body==body_ && f.pixels>=1.5 && !dry;
         if (!shown_) return;
+        // The waves are on their way before the eye is where they show.
+        far_=phone_ && !instant_ && thin_<=0 && f.altitude>(sea_.ready() && f.altitude<kFar*1.5 ? kFar : kFar*.3);
+        if (far_ && f.altitude>kFar*1.5) return;
         clear(f);
         sea_.setWaveInterval(unseen_ ? 1<<20 : phone_ ? 2 : 1);              // a phone moves the water in every second frame
         sea_.prepare(dev,look(f)); if (unseen_) u_={}; else shade(dev,f);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_ || unseen_) return;
+        if (far_) { distant(dev,f); return; }
         sea_.draw(dev,look(f));
         if (u_.on.x>0 && shown()) { shaded_.use(dev); bind(dev,f); dev.setTexture(textures(),shade_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
     }
-    double ready() const override { return shown_ && !sea_.ready() ? .5 : 1; }
-    void shutdown(gfx::Device& dev) override { sea_.shutdown(dev); shaded_.shutdown(dev); drop(dev,shade_); }
-    const std::string& error() const { return sea_.error().empty() ? shaded_.error() : sea_.error(); }
+    double ready() const override { return shown_ && !far_ && !sea_.ready() ? .5 : 1; }
+    void shutdown(gfx::Device& dev) override { sea_.shutdown(dev); shaded_.shutdown(dev); afar_.shutdown(dev); drop(dev,shade_); }
+    std::string error() const { return sea_.error().empty() ? shaded_.error()+afar_.error() : sea_.error(); }
 
     /// Metres the surface stands over the still sea at a place (from the body's centre); for the eye and for what floats.
     double heightAt(Vec place) const { return sea_.heightAt({place.x,place.y,place.z}); }
@@ -88,7 +95,7 @@ public:
     // For whoever is drawn in the water of this sea after it (Undersea.h): see NereidSea::optics().
     std::string optics() const { return aiverse::render::portableGlsl(sea_.optics()); }      // the engine's words for textures, as GLSL has them
     int textures() const { return sea_.textures(); }
-    bool shown() const { return shown_ && sea_.shown(); }
+    bool shown() const { return shown_ && !far_ && sea_.shown(); }
     void bind(gfx::Device& dev, const Frame& f) const { sea_.bind(dev,look(f)); }
     double depth() const { return sea_.depth(); }
     void thin(double k) { thin_=k; }              // a drawing, to see a whole wreck: say so beside the picture
@@ -103,6 +110,15 @@ public:
 private:
     static constexpr int kShade=1024;                                         // points of the map of the ice, a side
     static constexpr double kShadeHalf=170, kShadeDeep=700;                   // metres it reaches to the sides, along the light
+    // Ice over a place for the waves of the engine. The map of it knows points kilometres apart, and one on land knows none: a frozen coast would
+    // have a strip of open sea with surf. So a place without ice beside land takes the ice of its neighbours.
+    double iced(Vec d) const {
+        if (!ice_.share) return 0;
+        const double s=ice_.share(d); if (s>.5 || !heights_) return s;
+        const Vec east=planet::normalize(planet::cross(std::fabs(d.y)>.99 ? Vec{1,0,0} : Vec{0,1,0},d)), north=planet::cross(d,east); double most=s; bool land=heights_(d,4000)>model_.level;
+        for (int k=0;k<4;++k) { const Vec q=planet::normalize(d+(k&1 ? east : north)*((k&2 ? 5000 : -5000)/model_.radius)); most=std::max(most,ice_.share(q)); land|=heights_(q,4000)>model_.level; }
+        return land ? most : s;
+    }
     // Among polar ice the water is as clear as in the tropics or clearer, there is little light and food for plankton: a white disc was
     // seen down to 80 m in the Weddell Sea in October 1986. A few percent of ice are enough: bergs drift there. The engine's clearest
     // water is that of a blue ocean; a third of its way to thin water gives a loss of .021 a metre along a ray of blue light. Floes break the short waves and take the wind off the water.
@@ -140,6 +156,31 @@ void main(){ vec3 d=lensRay(vUv), up=uUp.xyz, E=daylight(uA.w,uSun.w); float t=m
   vec3 glow=waterGlow(d,t,uKd.w,up,E), end=E*(open?.35:.2)*exp(-uLost.rgb*t-uKd.rgb*max(uKd.w-rise*t,0.));
   o=vec4((glow*s+end*soft)/max(glow+end,vec3(1e-12)),1.); }
 )";
+    // From orbit a pixel is wider than any wave: of the water only its colour, the mean mirror of the sky and the glitter of the sun are left, as in the
+    // engine's surface at such a distance. A phone paid 20 to 35 ms of a picture for the whole of it, and for a sea of waves nobody saw.
+    static constexpr double kFar=130000;
+    void distant(gfx::Device& dev, const Frame& f) {
+        const Lens l=Lens::of(f); struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; } v{}; std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z);
+        v.more={float(model_.radius+model_.level),float(.003+.00512*(model_.pressurePa<600 ? 0 : model_.windMS)),0,0};
+        afar_.use(dev); dev.setTexture(0,f.groundSheet); air_.bind(dev,1); dev.setUniforms(0,&v,sizeof v); dev.draw(3);
+    }
+    static constexpr const char* kView="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore; };\nin vec2 vUv;\n";
+    static constexpr const char* kAfar=R"(
+uniform highp sampler2D tex0; layout(location=0) out vec4 o;
+void main(){
+  ivec2 z=textureSize(tex0,0); vec2 g=vUv*vec2(z)-.5, e=fract(g); ivec2 b=ivec2(floor(g)); vec4 s=vec4(0.); float shore=0., n=0.;      // by hand, for an empty texel is deep water and not a height
+  for(int j=0;j<4;j++){ ivec2 c=ivec2(j&1,j>>1); vec4 q=texelFetch(tex0,clamp(b+c,ivec2(0),z-1),0); float m=(c.x==1?e.x:1.-e.x)*(c.y==1?e.y:1.-e.y); shore+=m*(q.a>5e4?-61.:clamp(q.a,-60.,60.)); if(q.a<=0.){ s+=q*m; n+=m; } }
+  bool none=n<.02; if(!none) s/=n; float w=clamp(fwidth(shore)*.6,.02,8.), cov=smoothstep(w,-w,shore); if(cov<=0.) discard;
+  vec3 d=lensRay(vUv); vec2 h=hit(aEye.xyz,d,uMore.x); if(h.x<=0.||h.x>1e29) discard;
+  float t=h.x, r=aSize.x; vec3 up=normalize(aEye.xyz+d*t), V=-d, S=aTo.xyz; float mu=dot(up,S), nv=clamp(dot(up,V),.004,1.), nu=max(nv,.002), sh=smoothstep(-.02,.02,mu), var=uMore.y, sg=sqrt(var*.5);
+  vec3 E=airSun(r,mu), sky=airSky(mu), Ed=E*max(mu,0.)*.95+sky;
+  float fr=.02+.98*pow(1.-nv,5.*exp(-2.69*sg))/(1.+22.7*pow(sg,1.5)), a2=var+3e-5; vec3 H=normalize(V+S); float ch=max(dot(up,H),1e-3), c2=ch*ch, D=exp(-(1.-c2)/(c2*a2))/(3.14159*a2*c2*c2), F=.02+.98*pow(1.-max(dot(V,H),0.),5.);
+  vec3 glit=E*min(F*D/(4.*max(nu,sg*.75)*max(mu,sg*.75)+.004)*max(mu,sg*.35),24.)*sh;
+  float dep=none?4e3:max(-s.a,0.); vec3 k=vec3(.34,.055,.022), body=vec3(.0028,.0125,.0245)*mix(vec3(1.),vec3(1.5,1.6,.95),smoothstep(120.,8.,dep))/3.14159*Ed, L=body;
+  if(dep<90.) L=s.rgb/3.14159*Ed*exp(-k*2.1*dep)+body*(1.-exp(-(k*2.+.03)*dep));
+  L=L*(1.-fr)+sky*.3183*fr+glit; vec3 hL,hT; airHaze(d,t,hL,hT); gl_FragDepth=lensDepth(t,lensAlong(d));
+  o=vec4(rtsEncodeScene(L*hT+hL)*cov,cov); }
+)";
     static nereid::SeaFrame look(const Frame& f) {
         const auto of=[](Vec v) { return nereid::Vec{v.x,v.y,v.z}; };
         const Lens lens=Lens::of(f); nereid::SeaFrame s; s.eye=of(f.eye); s.x=of(lens.x); s.y=of(lens.y); s.z=of(lens.z); std::copy(lens.wide,lens.wide+4,s.wide);
@@ -151,8 +192,8 @@ void main(){ vec3 d=lensRay(vUv), up=uUp.xyz, E=daylight(uA.w,uSun.w); float t=m
         s.seconds=f.seconds; s.width=f.width; s.height=f.height; s.depth=f.groundDepth; s.sheet=f.groundSheet; s.marks=f.groundMarks;
         return s;
     }
-    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, shown_=false, instant_=false, polar_=false, unseen_=false; int body_=-1; double frozen_=-1, thin_=0;
-    struct { float4 x, y, z, on; } u_{}; gfx::TextureHandle shade_; Program shaded_; SeaModel model_; nereid::NereidSea sea_;
+    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, shown_=false, instant_=false, polar_=false, unseen_=false; int body_=-1; double frozen_=-1, thin_=0;
+    struct { float4 x, y, z, on; } u_{}; gfx::TextureHandle shade_; Program shaded_, afar_; SeaModel model_; nereid::NereidSea sea_;
 };
 
 } // namespace genesis::world

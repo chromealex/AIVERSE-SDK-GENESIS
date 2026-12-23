@@ -5,6 +5,7 @@
 #include "Silt.h"
 #include "VentGrow.h"
 #include "VentLife.h"
+#include <string>
 #include <chrono>
 #include <cstdio>
 #include <random>
@@ -14,7 +15,7 @@ using genesis::planet::Vec;
 
 namespace {
 int failed=0;
-void check(bool ok, const char* what) { std::printf("%s %s\n",ok ? "ok  " : "FAIL",what); failed+=!ok; }
+void check(bool ok, const std::string& what) { std::printf("%s %s\n",ok ? "ok  " : "FAIL",what.c_str()); failed+=!ok; }
 
 bool planet_same(Vec a, Vec b) { return genesis::planet::length(a-b)<1e-9; }
 void flight() {
@@ -28,18 +29,31 @@ void flight() {
         check(jump<12,"without a jump at the surface");
         d.look(0,-1.4/.0032); bool down=false; for (double t=0;t<12;t+=dt) { d.step(dt,R,flat); down|=d.height()<-2; }
         check(down,"and back into it by the same key");
-        // The wheel goes through the surface downwards, never out of the water, and never turns the head.
-        for (const double look:{-1.5,-.7,-.2}) {
-            d.start(3,from,1.4,.8,look); for (int k=0;k<12;++k) { d.wheel(-.16); for (double t=0;t<.2;t+=dt) d.step(dt,R,flat); }
-            check(d.height()<-1 && d.pitch()==look && std::fabs(d.heading()-.8)<1e-6,"the wheel dives where the eyes look and does not turn them");
-            for (int k=0;k<60;++k) { d.wheel(.4); for (double t=0;t<.1;t+=dt) d.step(dt,R,flat); }
-            check(d.height()<=Dive::kLid+1e-9 && d.pitch()==look,"backwards it stops under the surface");
+        // The wheel goes through the surface both ways, by clicks and by the flood of a trackpad, at any look, and never turns the head: no stop there, no leap, no way back.
+        for (const double look:{-1.5,-.7,-.2,0.,.08}) for (const bool pad:{false,true}) for (const double dt:{1/60.,1/20.}) {
+            const std::string what="the wheel, look "+std::to_string(look)+(pad ? ", trackpad" : ", clicks")+", "+std::to_string(int(1/dt+.5))+" fps: "; const auto deep=[](Vec) { return -60.; };
+            d.start(3,from,20,.8,look); d.step(dt,R,deep); double was=d.height(), fast=0, before=0, jerk=0; bool turned=false;
+            const auto run=[&](int in, double until) {
+                double t=0, next=0; for (;t<25 && (d.height()-until)*in>0;t+=dt) {
+                    for (;t>=next;) { d.wheel(-in*(pad ? .02 : .16)); next+=pad ? .016 : .12; }
+                    d.step(dt,R,deep); const double v=(d.height()-was)/dt; if (std::fabs(d.height())<3) { fast=std::max(fast,std::fabs(v)); if (t>.3) jerk=std::max(jerk,std::fabs(v-before)); if (t>1 && v*in>.01) turned=true; }
+                    before=v; was=d.height(); }
+                return t; };
+            const double down=run(1,look>-.1 ? -1.5 : -4), up=run(-1,20);
+            check(down<12,what+"under water, seconds "+std::to_string(down)); check(up<12,what+"and out again, seconds "+std::to_string(up));
+            check(fast<22 && jerk<9,what+"at the surface "+std::to_string(fast)+" m/s, at once "+std::to_string(jerk)); check(!turned,what+"never back");
+            check(d.pitch()==look && std::fabs(d.heading()-.8)<1e-4,what+"the head stays");
         }
+        // A flick is no fall: the wheel comes to rest soon, near the surface.
+        d.start(3,from,2,0,-.6,true,-4000); for (int k=0;k<30;++k) d.wheel(-.25); for (double t=0;t<3;t+=dt) d.step(dt,R,[](Vec) { return -4000.; }); check(d.height()<-2 && d.height()>-40,"a flick ends in sight of the surface "+std::to_string(d.height()));
+        // Out of the water over a beach: no step where it gets too shallow to swim.
+        { d.start(3,from,-3,0,0); d.stroke(1,0,0,false); double was=-3, most=0; const auto beach=[&](Vec v) { return Dive::shore(-5+genesis::planet::length(v-from)*R*.1); };
+          for (double t=0;t<30;t+=1/60.) { d.step(1/60.,R,beach); most=std::max(most,std::fabs(d.height()-was)*60); was=d.height(); } check(d.height()>.3 && most<2.5,"up a beach, m/s "+std::to_string(most)); }
         // The button: out of any depth within seconds, straight up.
         for (const double depth:{-1.,-19.,-4000.}) {
             const auto deep=[&](Vec) { return depth-1; };
-            d.start(3,from,depth,1,.9); d.lift(3,true); double t=0; for (;!d.arrived() && t<20;t+=dt) d.step(dt,R,deep);
-            check(t<9 && std::fabs(d.height()-3)<.01 && d.pitch()<.2 && std::fabs(d.heading()-1)<1e-6 && planet_same(d.direction(),from),"the way to the surface ends over it");
+            d.start(3,from,depth,1,.9); d.lift(3,false); double t=0; for (;!d.arrived() && t<20;t+=dt) d.step(dt,R,deep);
+            check(t<9 && std::fabs(d.height()-3)<.01 && d.pitch()==.9 && std::fabs(d.heading()-1)<1e-6 && planet_same(d.direction(),from),"the way to the surface ends over it");
         }
         d.start(3,from,2,1,-.9); d.lift(-500,false); for (double t=0;t<20;t+=dt) d.step(dt,R,flat);
         check(std::fabs(d.height()+20-Dive::kClear)<1e-6 && d.pitch()==-.9,"down to a depth it stops over the bed");
@@ -156,14 +170,25 @@ void clouds() {
     const auto swim=[&](double gap, double pace, SiltBed kind, double wait) {
         Silt s; kind.height=-20; const auto bed=[&](Vec) { return kind; }; Silt::Sea sea; sea.bed=[](Vec) { return -20.; }; End e; double t=0; Vec eye=up*(R-20+gap);
         const auto all=[&] { double m=0; for (const auto& g:s.grains()) m+=g.mass*(1-g.age/g.life); return m; };
-        for (;t<4;t+=1/60.) { eye=genesis::planet::normalize(eye+way*(pace/60))*(R-20+gap); s.swimmer(eye,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); }
+        for (;t<4;t+=1/60.) { eye=genesis::planet::normalize(eye+way*(pace/60))*(R-20+gap); s.swimmer(eye,way,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); }
         e.mass=all(); for (const auto& g:s.grains()) { e.high=std::max(e.high,double(g.at.y-g.floor)); e.sound&=std::isfinite(g.at.x+g.at.y+g.at.z) && g.at.y>=g.floor-.01; }
-        for (;t<4+wait;t+=1/60.) { s.swimmer(eye,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); } e.later=all(); return e; };
+        for (;t<4+wait;t+=1/60.) { s.swimmer(eye,way,R,1/60.,bed); sea.seconds=t; s.step(1/60.,sea,R); } e.later=all(); return e; };
     const End sand=swim(.6,1.6,{},15), high=swim(2.5,1.6,{},0), slow=swim(.6,.4,{},0), rock=swim(.6,1.6,{0,1,0},0), mud=swim(.6,1.6,{0,0,1},15), still=swim(.6,0,{},0);
     std::printf("raised over sand %.0f (%.1f m high, %.0f after 15 s), from 2.5 m %.0f, slowly %.0f, over rock %.0f, over mud %.0f (%.0f after 15 s)\n",sand.mass,sand.high,sand.later,high.mass,slow.mass,rock.mass,mud.mass,mud.later);
     check(sand.mass>50 && sand.sound && mud.sound,"sand rises after a swimmer and never lies under the bed"); check(sand.high>.3 && sand.high<4,"to about the height of a man");
     check(high.mass<sand.mass*.15 && slow.mass<sand.mass*.5 && still.mass==0,"the nearer and the faster, the more"); check(rock.mass<sand.mass*.15,"next to nothing over rock");
     check(sand.later<sand.mass*.25 && mud.later>mud.mass*.4,"sand lies down in seconds, mud hangs");
+    // Whichever way one swims, nothing is born before the eyes: ahead, back, to a side, up from the bed, down onto it, a stop and a turn, the jerks of the wheel.
+    { const Vec side=genesis::planet::cross(up,way); struct Way { const char* name; double ahead, aside, rise; bool jerk, turn; };
+      for (const Way w:{Way{"ahead",1.6,0,0,false,false},{"fast",8,0,0,false,false},{"back",-1.6,0,0,false,false},{"aside",0,1.6,0,false,false},{"up",.3,0,.8,false,false},{"down",.2,0,-.6,false,false},{"stop and turn",1.6,0,0,false,true},{"by the wheel",2,0,0,true,false}}) {
+        Silt a; const auto bed=[&](Vec) { SiltBed b; b.height=-20; b.mud=1; return b; }; Silt::Sea sea; sea.bed=[](Vec) { return -20.; }; Vec eye=up*(R-19.4+(w.rise<0 ? 1.6 : 0)), look=way; double high=0, most=-1e9, front=-1e9; std::size_t born=0;
+        for (int i=0;i<240;++i) { const double t=i/60., go=w.turn && t>2 ? 0 : w.jerk ? (i%30<6 ? 4 : 0) : 1; if (w.turn && t>2) { const double b=std::min((t-2)*1.5,3.1); look=way*std::cos(b)+side*std::sin(b); }
+            const double h=genesis::planet::length(eye); eye=genesis::planet::normalize(eye+(way*w.ahead+side*w.aside)*(go/60))*std::max(h+w.rise/60,R-19.6);
+            a.swimmer(eye,look,R,1/60.,bed); const Vec f=look-genesis::planet::normalize(eye)*genesis::planet::dot(look,genesis::planet::normalize(eye)); const auto e=a.in(eye); const auto x=a.axes();
+            for (const auto& g:a.grains()) { const Vec d=x[0]*double(g.at.x-e.x)+x[2]*double(g.at.z-e.z); const double before=genesis::planet::dot(d,f); if (g.age==0) { ++born; most=std::max(most,before); } if (!w.turn) front=std::max(front,before); high=std::max(high,double(g.at.y-g.floor)); }
+            sea.seconds=t; a.step(1/60.,sea,R); }
+        std::printf("swims %s: %zu grains born, the foremost %.2f m; any of them ever %.2f m before the eyes, %.1f m high\n",w.name,born,most,front,high);
+        check(born>20 && most<0,"born behind the eyes"); check(high<2.2,"and no pillar"); if (w.ahead>1 && !w.turn) check(front<0,"nor does it overtake"); } }
     Silt s; Silt::Stir q; q.at=from*R; q.amount=60; for (int i=0;i<200;++i) s.stir(q); Silt::Sea sea; sea.bed=[](Vec) { return 0.; }; s.step(1/60.,sea,R);
     Silt::Box b; b.corner={-6,-1,-6}; std::vector<std::uint16_t> cells; const auto t0=std::chrono::steady_clock::now(); for (int i=0;i<20;++i) s.pack(b,cells); const auto t1=std::chrono::steady_clock::now(); for (int i=0;i<20;++i) s.step(1/60.,sea,R); const auto t2=std::chrono::steady_clock::now();
     const auto ms=[](auto d) { return std::chrono::duration<double,std::milli>(d).count()/20; }; std::printf("%zu grains: lattice %.2f ms, step %.2f ms\n",s.grains().size(),ms(t1-t0),ms(t2-t1));

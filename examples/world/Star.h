@@ -47,7 +47,8 @@ struct StarSpec {
     /// A thick wind driven by the star's own light, 0..1: only the brightest hot stars have it.
     double wind() const { const double x=kelvin<9500 ? 0 : std::clamp((std::log10(suns())-3.2)/2.2,0.,1.); return x*x*(3-2*x); }
     /// Chromosphere and corona, 0..1: they need a boiling surface to feed them.
-    double crown() const { return logG()>6 ? 0 : std::clamp((8200-kelvin)/1200,0.,1.)*std::clamp((logG()-.6)/2.6,.15,1.); }
+    /// Cool giants have none: beyond the dividing line of Linsky & Haisch (1979) a slow cold wind blows instead.
+    double crown() const { return logG()>6 ? 0 : std::clamp((8200-kelvin)/1200,0.,1.)*std::clamp((logG()-.6)/2.6,.15,1.)*std::max(std::clamp((logG()-1.2)/1.2,0.,1.),std::clamp((kelvin-4700)/600,0.,1.)); }
     /// Share of the Sun's own size of spots, 0: none are drawn. The cooler the dwarf, the more of it they cover; where they lie nobody has seen.
     double freckles() const { return spots || logG()<3.6 || logG()>6 ? 0 : std::clamp((5700-kelvin)/2200,0.,1.); }
     /// Heat of a spot against the star's: Herbst et al. (2021), arXiv:2011.03761.
@@ -127,6 +128,8 @@ public:
     /// How strongly the colours of hot and cold gas are drawn apart, 0: as the eye would see them, 1: as solar telescopes show them.
     void colour(float c) { colour_=c; }
     double pace(int body) const { const auto i=suns_.find(body); return i==suns_.end() ? 1 : i->second.spec.pace; }
+    /// Its gas is there: the layer draws it. Till then the sky has to.
+    bool shown(int body) const { const auto i=suns_.find(body); return i!=suns_.end() && i->second.ready; }
     /// Lets the gas run for so many seconds of the star at once, for stills.
     void run(double seconds) { ahead_=seconds; }
     /// For stills: the whole warming up in one frame.
@@ -211,7 +214,9 @@ private:
         const double t=s.age, cell=q.granule();
         b.low.w=float(cell); b.size={float(q.radius),float(cell*Granules::cells()),float(std::numbers::pi*q.radius/(24e6*cell/1300e3)),exposure_};
         b.size.z=std::max(6.f,std::round(b.size.z)); b.size.w=exposure_*kWhite*float(1+1.5*q.hot());
-        const double g=std::max({double(q.tint[0]),double(q.tint[1]),double(q.tint[2]),.01}); b.tint={float(q.tint[0]/g),float(q.tint[1]/g),float(q.tint[2]/g),colour_};
+        // Bands of titanium oxide eat the green and blue of a cool giant: it is redder than a black body of its heat.
+        const double oxide=std::clamp((4200-q.kelvin)/1300,0.,1.)*std::clamp((2.5-q.logG())/1.,0.,1.);
+        const double g=std::max({double(q.tint[0]),double(q.tint[1]),double(q.tint[2]),.01}); b.tint={float(q.tint[0]/g),float(q.tint[1]/g*(1-.52*oxide)),float(q.tint[2]/g*(1-.72*oxide)),colour_};
         // Planck's law near the star's own heat: light of a wavelength goes as T to the power of hc/(kT) / wavelength.
         for (int i=0;i<3;++i) { const double um[3]={.61,.55,.465}, x=14387.77/(um[i]*q.kelvin); (&b.heat.x)[i]=float(x/(1-std::exp(-x))); }
         b.heat.w=float(cell/1300e3);
@@ -349,7 +354,7 @@ void main(){
   vec2 uv=vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265);
   float px=6.2831853*R/max(sSpot.z,1.), lodS=clamp(log2(foot/px),0.,8.); vec3 spot=spotAt(uv,lodS); if(spot.x>-3.&&foot<px*.25) spot=spotAt(uv,-1.);
   float s=.982; if(boils){
-  float texel=sSize.y/256., broad=smoothstep(60.,500.,big), lod=max(broad*2.6,log2(foot/texel)), see=1.-smoothstep(.45,1.3,foot/sLow.w);
+  float texel=sSize.y/256., broad=smoothstep(60.,500.,big), lod=max(broad*3.4,log2(foot/texel)), see=1.-smoothstep(.45,1.3,foot/sLow.w);
   // The visible surface is not smooth: granules swell by tens of kilometres, a spot lies half a thousand deeper.
   vec3 g=vec3(.5,.54,1.); float deepS=clamp((spot.x+1.)*.12,0.,1.)*.4+clamp((spot.y+1.)*.25,0.,1.)*.6;
   if(see>0.&&!pulled){ float amp=520e3*big*min(1.,sKind.x*1.6)*min(1.,mu*2.5)*(1.-smoothstep(.1,.45,foot/sLow.w));
@@ -376,7 +381,9 @@ void main(){
   float net=textureLod(uWide,sAt[3].xyz+q*sAt[3].w,0.).r, act=clamp(smoothstep(.36,.12,net)*.55+spot.z*1.15,0.,1.);
   { float bead=fine>0.?smoothstep(-.06,.32,w0.a*.9+w0.b*.25+act*.12-.04):.18; float lane=smoothstep(.62,.12,heat);
     s+=act*lane*bead*mix(.02,.15,see*fine+(1.-fine)*.25); s+=act*pow(1.-mu,1.5)*.035*(1.+3.*see*(heat-.5)); }
-  s=.982+(s-.982)*sKind.x*(1.-broad*.5)*mix(.28,1.,smoothstep(.12,.8,mu))+broad*(textureLod(uWide,n*.8+sTime.w*2e-8,0.).g-.5)*.12;
+  s=.982+(s-.982)*sKind.x*(1.-broad*.86)*mix(.28,1.,smoothstep(.12,.8,mu));
+  // A giant has few huge cells without straight borders: bright and dark clouds that flow into each other.
+  if(broad>0.){ vec3 p=n*.8+sTime.w*2e-8, w=(vec3(textureLod(uGas,n*.9+.2,0.).ga,textureLod(uGas,n.zxy*.9+.6,0.).g)-.5)*.5; s+=broad*((textureLod(uWide,p+w*.35,0.).g-.5)*.12+(textureLod(uGas,n*1.5+w*.5+sTime.w*5e-8,0.).a-.5)*.11+(textureLod(uGas,n.yzx*3.4+w-sTime.w*9e-8,0.).g-.5)*.05); }
   // Spots. The map gives the edges, fibres along the field give their look.
   if(spot.x>-2.2){ vec2 e=vec2(1.6)/vec2(sSpot.z,sSpot.z*.5); float l=max(lodS,2.); vec3 a=spotAt(uv+vec2(e.x,0.),l), b=spotAt(uv-vec2(e.x,0.),l), c=spotAt(uv+vec2(0.,e.y),l), f=spotAt(uv-vec2(0.,e.y),l);
     vec3 in_=east*(a.x+a.y-b.x-b.y)+north*(f.x+f.y-c.x-c.y); in_=normalize(in_+east*1e-5);
@@ -420,7 +427,7 @@ void main(){
     static constexpr const char* kAround=R"(
 layout(location=0) out vec4 o;
 void main(){
-  o=vec4(0.); vec3 d=lensRay(vUv); float R=sSize.x, big=min(R/6.957e8,sHeat.w); bool pulled=sPull.w>.5;
+  o=vec4(0.); gl_FragDepth=.99999; vec3 d=lensRay(vUv); float R=sSize.x, big=min(R/6.957e8,sHeat.w); bool pulled=sPull.w>.5;
   if(meet(d)>0.) return;
   vec3 e=sEye.xyz+sLow.xyz; float len=length(e), b=-dot(e,d), over=sEye.w*(sEye.w+2.*R), r, high; vec3 q;
   if(b>0.){ high=(over-b*b)/(sqrt(max(R*R+over-b*b,1.))+R); r=R+high; q=d*b; } else { high=sEye.w; r=len; q=vec3(0.); }
@@ -462,6 +469,8 @@ void main(){
       sum+=den*exp(-zz*zz*1.4); }
     sum=1.-exp(-sum*dt/(A.z*1.5)); sum*=.8; c=mix(c,vec3(.50,.016,.003)*(.12+.55*sum),sum); solid=max(solid,sum*.8); }
   c*=sTint.rgb*sSize.w;
+  // As far as the star: a planet before it hides the corona too. Never behind the sky, which is drawn already.
+  gl_FragDepth=b>0.?min(lensDepth(b,lensAlong(d)),.99999):.99999;
   o=vec4(rtsEncodeScene(c),clamp(max(solid*.9,dot(c,vec3(.33))*.8),0.,.95));
 }
 )";

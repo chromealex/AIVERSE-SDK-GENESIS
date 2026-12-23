@@ -37,14 +37,19 @@ const SUN=[[2093.535,2228.774,2362.823,2496.226,2629.724,2764.211,2899.101,3033.
   [2156.812,2292.032,2425.65,2559.235,2693.437,2828.258,2963.447,3098.287,3233.321,3368.689,3504.397,3640.791,3777.436],
   [2217.698,2352.28,2485.948,2619.761,2754.551,2889.708,3024.839,3159.997,3295.275,3431.006,3567.248,3703.388,3840.118],
   [2273.563,2407.707,2541.754,2676.252,2811.44,2947.075,3082.439,3217.881,3353.58,3489.699,3626.408,3762.917,3900.029]];
-const FASTER=1e5,SEEN=[1,1.24,.73,.26],PEAK=3090,GAP=135.1;      // the same speeding up for every star; how well each l is seen on a whole disc
+const FASTER=1e5,SEEN=[1,1.24,.73,.26],PEAK=3090,GAP=135.1;      // how much the stars are speeded up (giants more, star()); how well each l is seen on a whole disc
 // Another star: the scaling relations nu_max ~ M/(R^2 sqrt(T)), gap ~ sqrt(M/R^3) (Kjeldsen & Bedding 1995, solar values of Huber et al. 2011).
 function star(w){
-  if(w.set!=='far')return {peak:PEAK,gap:GAP,tones:SUN.flatMap((r,l)=>r.map(f=>[f,l]))};
+  if(w.set!=='far')return {peak:PEAK,gap:GAP,faster:FASTER,tones:SUN.flatMap((r,l)=>r.map(f=>[f,l]))};
   const k=w.starK||5772,R=Math.sqrt(w.starL||1)*Math.pow(5772/k,2),M=w.starM||1,peak=PEAK*M/(R*R)/Math.sqrt(k/5777),gap=GAP*Math.sqrt(M/(R*R*R)),tones=[];
   for(let l=0;l<4;l++)for(let n=Math.round(peak/gap)-8;n<peak/gap+6;n++)if(n>0)tones.push([gap*(n+l/2+1.45-l*(l+1)*.0111),l]);
-  return {peak,gap,tones,R};
+  return {peak,gap,tones,R,faster:FASTER*Math.pow(10,Math.max(0,Math.ceil(Math.log10(800/peak))))};                    // a giant trembles so slowly that the usual speeding up leaves it below hearing
 }
+
+// ---- neutron stars -------------------------------------------------------------------------------------------------
+// One knock a turn, in true time, as the beam sweeps by. The cap at the magnetic pole (its half-width, degrees, stands in world/neutrons.json) opens the beam
+// half as wide again; the slope of the axis makes the share of the turn it is seen. Heat without a beam swells and fades instead: a quarter of the turn.
+function pulsar(q){const cap=(q.spots&&q.spots[0]||[])[2]||3,lean=Math.abs(Math.sin((q.lean||45)*Math.PI/180))||1;return {turn:q.ms/1e3,wide:q.dim?.25:+clamp(3*cap/360/Math.max(lean,.2),.012,.2).toPrecision(3)};}
 
 // ---- black holes ---------------------------------------------------------------------------------------------------
 // A struck hole rings with gravitational waves. A hole that does not turn, l=2 and l=3, the slowest to die (Leaver 1985; Berti et al. 2009):
@@ -90,14 +95,14 @@ function makeDeep(_,sec=24){                                                // u
   for(let i=0;i<n;i++){const w=rnd()*2-1;p+=k*(w-p);q+=k*(p-q);x[i]=(q+.12*p)*(1+.45*s());}
   return level(loop(x,3*RATE));
 }
-function makeStar({peak,tones},sec=24){                                     // every tone is kicked at random and dies away in 3 s (3.7 days on the Sun)
+function makeStar({peak,tones,faster=FASTER},sec=24){                                     // every tone is kicked at random and dies away in 3 s (3.7 days on the Sun)
   const rnd=dice(17),n=(sec+3)*RATE,x=new Float32Array(n),wide=.28*peak*Math.pow(peak/PEAK,-.12),step=256,keep=Math.exp(-step/RATE/3.2),kick=Math.sqrt(1-keep*keep),bell=()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(TAU*rnd());
   for(const [f,l] of tones){
-    const hz=f*1e-6*FASTER,amp=SEEN[l]*Math.exp(-.25*Math.pow((f-peak)/(wide*.42),2)*.5);if(hz>RATE*.45||amp<.004)continue;
+    const hz=f*1e-6*faster,amp=SEEN[l]*Math.exp(-.25*Math.pow((f-peak)/(wide*.42),2)*.5);if(hz>RATE*.45||amp<.004)continue;
     const cr=Math.cos(TAU*hz/RATE),ci=Math.sin(TAU*hz/RATE);let r=1,q=0,a=bell(),b=bell(),a1=a,b1=b;
     for(let i=0;i<n;i++){const j=i%step;if(!j){a=a1;b=b1;a1=a*keep+bell()*kick;b1=b*keep+bell()*kick;const m=1/Math.hypot(r,q);r*=m;q*=m;}const t=j/step;x[i]+=amp*(r*(a+(a1-a)*t)+q*(b+(b1-b)*t));const z=r*cr-q*ci;q=r*ci+q*cr;r=z;}
   }
-  return level(loop(x,3*RATE),.1*Math.pow(clamp(300/(peak*1e-6*FASTER),.05,1),.45));
+  return level(loop(x,3*RATE),.1*Math.pow(clamp(300/(peak*1e-6*faster),.05,1),.45));
 }
 // Knocks at random, each a ring that dies: rare for a hole that eats nothing, thick as rain where gas falls in. How often and how hard is made up.
 function makeHole({m,busy},sec=busy?16:31){
@@ -108,7 +113,17 @@ function makeHole({m,busy},sec=busy?16:31){
   }
   const y=loop(x,3*RATE);if(busy)return level(y);let top=0;for(const v of y)top=Math.max(top,Math.abs(v));for(let i=0;i<y.length;i++)y[i]*=.8/top;return y;
 }
-const MAKE={wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,hole:makeHole};
+// A whole number of turns, so it closes by itself. Each knock is the power of a radio pulse: a hump, rough with noise, for the noise is what a pulsar sends.
+function makePulsar({turn,wide}){
+  const rnd=dice(23),turns=Math.max(3,Math.round(20/turn)),n=Math.round(turns*turn*RATE),x=new Float32Array(n),k=pole(1800),slow=turn>.05,half=wide/2.355,deep=pole(40);let p=0,q=0,h=0,size=1,was=-1;
+  for(let i=0;i<n;i++){
+    const at=i/n*turns,t=Math.floor(at);if(t!==was){was=t;size=slow?.55+.45*rnd():.85+.15*rnd();}
+    const d=(at-t-.5)/half,e=size*Math.exp(-.5*d*d),w=rnd()*2-1;p+=k*(w-p);q+=k*(p-q);const v=e*(slow?2.2*q+.5:.9*q+.8);h+=deep*(v-h);x[i]=v-h;
+  }
+  if(!slow)return level(x,.1*Math.pow(clamp(200*turn,.05,1),.45));
+  let top=0;for(const v of x)top=Math.max(top,Math.abs(v));for(let i=0;i<n;i++)x[i]*=.8/top;return x;
+}
+const MAKE={wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole};
 
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
 const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
@@ -138,7 +153,14 @@ const HEARD={
 // The Earth's radio is heard where something receives it: beside a satellite, whole up to HEAR metres, gone at LOST.
 const HEAR=1e3,LOST=1e5,AFAR=dB(-8),beside=m=>{const k=clamp(Math.log(LOST/Math.max(m,1))/Math.log(LOST/HEAR),0,1);return k*k*(3-2*k);};
 // ---- what sounds here ----------------------------------------------------------------------------------------------
-const times=x=>T.num(x,x<10?1:0);
+const times=x=>T.num(x,x<10?1:0),few=x=>{const n=Math.round(x);return x<10||n%10>1&&n%10<5&&(n%100<11||n%100>14);};      // «в 2,4 раза», «в 88 раз»
+// A star of world/neutrons.json: its turn is measured, the knock is worked out. `slower`: how many times slower the picture turns than the star.
+function spin(id,q,whose,slower){
+  if(!q.ms)return {key:'none',kind:'none',title:T('Здесь тихо'),text:T('Как вращается эта звезда, никто пока не увидел, поэтому переводить в звук нечего.'),layers:[]};
+  const t=q.ms/1e3,v=pulsar(q),hz=1/t,pace=t>.5?T('Темп настоящий: один оборот за {t} с.',{t:T.num(t,t<2?2:1)}):T(t>.05?'Темп настоящий, оборотов в секунду: {n}. Каждый удар слышен отдельно.':'Темп настоящий, оборотов в секунду: {n}. Удары сливаются в сплошной звук.',{n:T.num(hz,hz<20?1:0)});
+  return {key:'pulsar:'+id,kind:'model',title:T(q.dim?'Вращение нейтронной звезды':'Удары пульсара'),text:[T('В пустоте звука нет. Это вращение звезды, переведённое в звук:')+' '+T(q.dim?'он нарастает, когда к нам поворачивается её горячая сторона.':'удар на каждом обороте, когда её луч проходит мимо нас.'),whose,pace,(slower||7/t)>1.05?T('На экране вращение замедлено, звук не замедлен.'):'',T('Период измерен, сила и форма ударов рассчитаны примерно.')].filter(Boolean).join(' '),
+    layers:[{make:'pulsar',with:v,gain:AFAR}]};
+}
 function pick(w,s,choice){
   if(!w||!s)return null;const none=(title,text)=>({key:'none',kind:'none',title,text,layers:[]}),file=(id,o)=>({key:id,kind:'data',...o,layers:[{file:id,gain:1}],...FILES[id]});
   if(w.kind==='hole'){
@@ -149,7 +171,13 @@ function pick(w,s,choice){
     if(choices.length&&choice!==ring)return {...file(rec[0],{title:T(rec[2]),text:T(rec[3])}),layers:[{file:rec[0],gain:AFAR}],choices};
     return {key:ring,choices,kind:'model',title:T('Звон чёрной дыры'),text:T('В пустоте звука нет. Это гравитационные волны, переведённые в звук: так дрожит пространство у дыры, когда в неё что-то падает.')+' '+pitch+' '+T('Как часто и как сильно дыру толкают, взято на глаз. Её вращение не учтено.'),
       layers:[{make:'hole',with:q.with,gain:AFAR*(q.hz*k>9e3?0:1)*(f?1-clamp(f.dark||0,0,1):1),rate:clamp(k,.05,30)}]};}
+  if(w.deep)return none(T('Здесь тихо'),T('Между звёздами пустота, звуку не в чем идти.'));
   if(w.kind==='companion')return none(T('Здесь тихо'),T('Звенит сама чёрная дыра рядом: перейдите к ней.'));
+  const dead=w.neutron||w.beside||w.pulsar;
+  if(w.dead&&!dead)return none(T('Здесь тихо'),T('Как вращается эта звезда, никто пока не увидел, поэтому переводить в звук нечего.'));
+  if(dead&&w.kind==='star'){
+    if(w.beside&&w.mate.ms)return spin(w.id,w.mate,'');
+    return spin(dead.id,dead,w.beside?T('Сама она молчит, это слышна нейтронная звезда рядом с ней.'):'',s.slower);}
   const a=air(w,s.dive&&s.dive.windMs!=null?s.dive:null),h=s.orbit||!isFinite(s.altitude)?Infinity:s.altitude,R=(w.radiusKm||6371)*1000,body=!/^(star|belt|craft)$/.test(w.kind||''),wet=s.dive&&s.dive.depthM!=null,giant=w.radiusKm>20000&&!w.atlas;
   if(body&&wet){const z=s.dive.depthM;return {key:'deep',kind:'model',title:T('Под водой'),text:T('Так слышен издалека шум волн и ветра наверху: чем глубже, тем он тише и глуше. Живых голосов в расчёте нет.'),layers:[{make:'deep',with:{},gain:dB(-3-clamp(z/250,0,14)),low:clamp(4000/(1+z/60),260,4000)}]};}
   if(body&&s.dive&&s.dive.windMs!=null&&a.P>THIN){                          // down in a giant: the wind the descent itself reports
@@ -165,15 +193,17 @@ function pick(w,s,choice){
       layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[])]};
   }
   if(body&&!giant&&a.P<=THIN&&h<R*.05)return none(T('Здесь тихо'),T(a.P>.01?'Воздух слишком разрежен, звук в нём не слышен.':'Здесь нет воздуха, поэтому нет и звука.'));
-  if(w.kind==='star')return {key:'star',kind:'data',title:T('Колебания Солнца'),text:T('Солнце дрожит с периодом около пяти минут. Это 52 его собственных тона: частоты измерила сеть обсерваторий BiSON, мы ускорили их в 100 000 раз. Сила и затухание тонов рассчитаны.'),layers:[{make:'star',with:star(w),gain:AFAR}],credit:'Broomhall et al. 2009, BiSON',link:'https://arxiv.org/abs/0903.5219'};
+  if(w.pulsar)return spin(w.pulsar.id,w.pulsar,T('Это слышна звезда, вокруг которой ходит планета.'));
+  if(w.kind==='star'&&w.set!=='far')return {key:'star',kind:'data',title:T('Колебания Солнца'),text:T('Солнце дрожит с периодом около пяти минут. Это 52 его собственных тона: частоты измерила сеть обсерваторий BiSON, мы ускорили их в 100 000 раз. Сила и затухание тонов рассчитаны.'),layers:[{make:'star',with:star(w),gain:AFAR}],credit:'Broomhall et al. 2009, BiSON',link:'https://arxiv.org/abs/0903.5219'};
   const id=RADIO[w.id]?w.id:RADIO[w.parent]&&w.id!=='moon'?w.parent:null;
   if(id==='earth'){                          // s.craft: metres to the satellite the camera is at
     const k=beside(w.kind==='craft'?s.distance??s.altitude:s.craft??Infinity);
     if(k<.01)return none(T('На орбите тихо'),T('Радиоволны Земли слышны рядом с искусственным спутником: подлетите к любому.'));
     return {...file(id,{title:T(RADIO[id][0]),text:T(RADIO[id][1])}),layers:[{file:id,gain:AFAR*k}]};}
   if(id)return {...file(id,{title:T(RADIO[id][0]),text:T(RADIO[id][1])}),layers:[{file:id,gain:AFAR}]};
+  if(w.rogue)return none(T('Здесь тихо'),T('Звезды у этой планеты нет, поэтому звучать нечему.')+(w.rogue.gas?' '+T('Погрузитесь в облака: там звучит рассчитанный шум падения.'):''));
   if(w.set==='far'&&w.starK){const v=star(w),x=v.peak/PEAK;
-    return {key:'star:'+w.id,kind:'model',title:T('Колебания звезды'),text:T('Так дрожала бы звезда этой планеты, если ускорить её в 100 000 раз. Высота рассчитана по массе, размеру и температуре звезды.')+' '+(x>1.15?T('Она выше солнечной в {x} раза.',{x:times(x)}):x<.87?T('Она ниже солнечной в {x} раза.',{x:times(1/x)}):T('Она почти как у Солнца.'))+(w.starK<4000?' '+T('У красных карликов такие колебания пока никто уверенно не наблюдал.'):''),layers:[{make:'star',with:v,gain:AFAR}]};}
+    return {key:'star:'+w.id,kind:'model',title:T('Колебания звезды'),text:T(w.kind==='star'?'Так дрожала бы эта звезда, если ускорить её в {n} раз. Высота рассчитана по её массе, размеру и температуре.':'Так дрожала бы звезда этой планеты, если ускорить её в {n} раз. Высота рассчитана по массе, размеру и температуре звезды.',{n:T.num(v.faster)})+' '+(x>1.15?T(few(x)?'Она выше солнечной в {x} раза.':'Она выше солнечной в {x} раз.',{x:times(x)}):x<.87?T(few(1/x)?'Она ниже солнечной в {x} раза.':'Она ниже солнечной в {x} раз.',{x:times(1/x)}):T('Она почти как у Солнца.'))+(w.starK<4000&&v.R<3?' '+T('У красных карликов такие колебания пока никто уверенно не наблюдал.'):w.starK>6700?' '+T('Такие горячие звёзды на деле дрожат иначе, это условность.'):''),layers:[{make:'star',with:v,gain:AFAR}]};}
   if(w.id==='mars')return none(T('На орбите тихо'),T('Спуститесь к поверхности: там звучат настоящие записи с Марса.'));
   if(body&&(giant||a.P>THIN))return none(T('На орбите тихо'),T(giant?'Погрузитесь в облака: там звучит рассчитанный шум падения.':'Спуститесь к поверхности: там звучит рассчитанный ветер.'));
   return none(T('Здесь тихо'),T('Здесь нет воздуха, поэтому нет и звука.'));
@@ -183,12 +213,12 @@ const near=v=>{const q=x=>+Math.pow(2,Math.round(Math.log2(x)*2)/2).toPrecision(
 // What pick() has to know, from either viewer: the common scene (site/scene.js) or the older one, whose spacecraft are guests of a planet.
 // Beside a spacecraft the scene gives the distance to it for the altitude: the height over the ground comes from the viewer under it.
 function place(v){
-  const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;if(raw)s.fall=v.view.falling||null;
+  const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;if(raw){s.fall=v.view.falling||null;s.slower=v.view.slower||0;}
   if(s.sea===undefined)s.sea=!!ground&&ground.bedAt<0;
   if(raw){const id=s.craft;s.craft=undefined;if(id){s.altitude=raw.altitude;if(!/^flight-/.test(id))s.craft=raw.distance;}return s;}
   const at=parts.find(x=>x.guest&&x.guest.held),g=at&&at.guest,c=g&&g.held;s.craft=c&&(c.group==='orbit'||c.live)&&at.cam?at.cam.dist*(g.unit||1):undefined;return s;
 }
-const api={pick,place,beside,hole,caught,air,wind,waves,star,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
+const api={pick,place,beside,hole,caught,air,wind,waves,star,pulsar,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
 if(typeof module!=='undefined'){module.exports=api;return;}
 window.GenesisSound=api;
 

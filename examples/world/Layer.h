@@ -57,7 +57,11 @@ struct Frame {
         bool lamp=false; Vec to;        // the map of the searchlight instead: one, seen from the lamp, which looks along `to` (axes of the body)
         bool meets(Vec p, double r) const { return half>1e299 || (std::fabs(planet::dot(x,p)-cx)<half+r && std::fabs(planet::dot(y,p)-cy)<half+r); }
     } column;
+    /// The nested maps that will be drawn this frame, known before prepare(): a layer with many bodies sorts them by map there.
+    Column maps[4]; int mapCount=0;
 
+    /// Does a thing `metres` in size at a place of the scene throw its shadow into the map that is drawn now, and is it more than a dot there?
+    bool falls(const float* scene, double metres) const { return column.half>1e299 || (metres>column.texel*.75 && column.meets(toBodyAxis({scene[0],scene[1],scene[2]})*unit,metres)); }
     /// How much a ball (metres from the body's centre) is needed now: 1 in the picture or a fifth of its width beside it, .35 out of it but so near
     /// that a turn of the head shows it, 0 not at all. Fine details load where it is above 0 and go once it has been 0 for kIdle seconds and
     /// something coarser stands in their place, so a look aside and back loads nothing anew. The coarse ones never go for this reason.
@@ -85,7 +89,9 @@ inline constexpr const char* kPlaceGlsl=
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
 
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo; };\n";
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason; };\n"
+    // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
+    "vec3 snowed(vec3 c,vec3 n,vec3 up,float share) { return aSeason.x>0.0 ? mix(c,vec3(0.80,0.83,0.87),clamp(aSeason.x*1.3*share*smoothstep(0.45,0.8,dot(n,up)),0.0,1.0)) : c; }\n";
 
 // The searchlight, block fields aTorch, aTorchAt, aTorchTo (Torch in Layer.h). p: metres from the eye, all in the axes of the block.
 // torchLight(p,n): what a white wall facing n gives back, to stand beside airSun()/pi; torchShine(): its glint. Out: nothing but one comparison.
@@ -133,6 +139,8 @@ public:
     /// Metres from the eye, in the body's axes, to the nearest leaf, blade or stone, from where they stood in the last picture; a little less is
     /// allowed, more is not: whatever is nearer than a fifth of it the near plane cuts. Asked before prepare() for the body under the eye.
     virtual double brush(int /*body*/, Vec /*eye*/, double /*seconds*/) const { return 1e300; }
+    /// Metres from the eye along `dir` to the first thing of this layer the camera may come to and must not go through, body axes; below zero: none within `far`.
+    virtual double solidHit(int /*body*/, Vec /*eye*/, Vec /*dir*/, double /*far*/) const { return -1; }
     /// True: submit() is called for this body also when the body itself is out of sight, its craft may not be.
     virtual bool roams(int /*body*/) const { return false; }
     /// The one body this layer belongs to, -1: any. Out of its sight the layer still holds the numbers of the last time, and nobody asks for them.

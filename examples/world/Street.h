@@ -151,7 +151,7 @@ public:
         const auto lot=[&](std::size_t kind, int l, std::size_t n) { if (!n) return; dev.setUniforms(0,&b,sizeof b); const auto& m=kinds_[kind].part[l]; if (m.count) dev.drawIndexed(m.count,m.first,m.base,std::uint32_t(n)); };
         for (std::size_t i=0;i<kinds_.size();++i) for (int l=0;l<(pass==Clear ? 1 : kDetails);++l) {
             if (pass==Clear && !clear(i)) continue; std::size_t n=0;
-            if (pass==Cast) { for (const auto& c:cast_[i]) if (c.detail==l) { b.one[n++]=c.one; if (n==kLot) lot(i,l,n), n=0; } }
+            if (pass==Cast) { const auto& s=kinds_[i].size; const double far=std::max({s[0],s[1],s[2]})*1.2+1+(int(i)==town::Wire ? 70 : 0); for (const auto& c:cast_[i]) if (c.detail==l && f.falls(c.one.at,far)) { b.one[n++]=c.one; if (n==kLot) lot(i,l,n), n=0; } }
             else for (const auto& o:heap_[i][std::size_t(l)]) { b.one[n++]=o; if (n==kLot) lot(i,l,n), n=0; }
             lot(i,l,n);
         }
@@ -283,6 +283,7 @@ void main(){
     if(made>10.5&&made<11.5&&dot(n,v)<0.){ color=vec3(.30); glow=vec3(0.); }
     if(dot(n,v)<0.) n=-n;
   }
+  if(aSeason.x>0.&&lamp<=0.&&!pass){ float lies=clamp(aSeason.x*(shell?.75:1.3)*smoothstep(.55,.9,dot(n,up)),0.,1.); color=snowed(color,n,up,shell?.55:1.); coat*=1.-lies; metal*=1.-lies; rough=mix(rough,.9,lies); }
   float nl=max(dot(n,aTo.xyz),0.), shade=sunShade(v_pos,n)*v_town.x, high=clamp(v_at.z,0.,3.), nu=dot(n,up);
   float open=mix(.42,1.,smoothstep(.0,.9,high+max(nu,0.)*.6)); if(made>11.5&&made<12.5) open*=.30; open*=v_town.y;
   vec3 low=v_sky*.16+v_sun*max(mu,0.)*.10; low=mix(low,v_back.rgb,v_back.a); vec3 day=v_sun*nl*smoothstep(-.02,.04,mu)*shade+v_sky*open*(.52+.48*nu)*.92+low*mix((1.-nu)*.6*open,1.,v_back.a); day+=vec3(1.,.66,.36)*night*.10*open*(1.-v_back.a);

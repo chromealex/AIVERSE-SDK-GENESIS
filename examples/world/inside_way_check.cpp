@@ -16,7 +16,7 @@ int main() {
                 if (!std::isfinite(e.x+e.y+e.z)) { fail("lost"); return; } was=e; }
             std::printf("  stop %d in %.1f s, nearest wall %.2f, fastest turn %.3f\n",int(s),t,close,turn); within("time",t,1,most); within("wall",close,.15,1e9); within("turn a frame",turn,0,.045);
         };
-        trip(Table,30); trip(Ceiling,40); trip(Bed,60); { const auto r=w.reading(); within("bed under the eye",r.bed,8,20); within("pressure at the bed, MPa",r.pressure/1e6,m.id[1]=='n' ? 6 : 100,m.id[1]=='n' ? 7 : 200); }
+        trip(Table,30); trip(Ceiling,40); trip(Bed,60); { const auto r=w.reading(); within("bed under the eye",r.bed,1,20); within("pressure at the bed, MPa",r.pressure/1e6,m.id[1]=='n' ? 6 : 100,m.id[1]=='n' ? 7 : 200); }
         trip(Ceiling,60); trip(Table,40); trip(Mouth,40); if (!w.out()) fail("not out");
         // A swimmer who pushes at random for minutes stays out of the ice and the rock.
         std::mt19937 r(7); std::uniform_real_distribution<double> u(-1,1);

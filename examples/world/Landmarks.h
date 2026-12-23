@@ -90,7 +90,7 @@ public:
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || draw_.empty() || f.altitude>9000) return;
         dev.setPipeline(castPipe_);
-        for (std::size_t i=0;i<draw_.size();++i) { const auto& d=draw_[i]; if (d.lo>0 || d.distance>4000) continue;     // the coarser of two, and never the finest: the map of the sun has no dots for it
+        for (std::size_t i=0;i<draw_.size();++i) { const auto& d=draw_[i]; if (d.lo>0 || d.distance>4000 || !falls(f,d)) continue;     // the coarser of two, and never the finest: the map of the sun has no dots for it
             Drawn e=d; if (d.detail==0 && d.of->mesh[1].points.valid()) e.mesh=&d.of->mesh[1];      // not a still coarser one: its pavements lie higher and would shade these
             put(dev,f,e,f.sunClip); }
     }
@@ -134,6 +134,10 @@ private:
         const float th=std::tan(f.camera.fovY*.5f)*1.1f, as=float(f.width)/float(f.height), x=std::fabs(v.at(0,0)*c.x+v.at(0,1)*c.y+v.at(0,2)*c.z), y=std::fabs(v.at(1,0)*c.x+v.at(1,1)*c.y+v.at(1,2)*c.z), tx=th*as*(1+std::fabs(f.camera.lensShift.x)), ty=th*(1+std::fabs(f.camera.lensShift.y));
         return x<z*tx+r*std::sqrt(1+tx*tx) && y<z*ty+r*std::sqrt(1+ty*ty);
     }
+    /// Into the map of the sun that is drawn now.
+    static bool falls(const Frame& f, const Drawn& d) {
+        const auto& w=town::kLandmarks[std::size_t(d.place)]; const float* m=d.mesh->box; const Vec c=d.at+axis(w,0)*double(m[0])+axis(w,1)*double(m[1])+planet::direction(w.lat,w.lon)*double(m[2]);
+        return f.column.meets(c-f.eye,std::sqrt(double(m[3])*m[3]+double(m[4])*m[4]+double(m[5])*m[5])); }
     static void drop(gfx::Device& dev, Mesh& s) { for (auto* b:{&s.points,&s.index}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } s.count=0; s.failed=0; }
     void clear(gfx::Device& dev) { for (int i=0;i<2;++i) { if (view_[i].valid()) dev.destroyTextureView(view_[i]); view_[i]={}; if (sheet_[i].valid()) dev.destroyTexture(sheet_[i]); sheet_[i]={}; } has_=0; }
     /// The two arrays of the stuffs, empty. One dot a side: nothing is near.
@@ -210,6 +214,7 @@ void main(){
   // Soot and rain: darker in the hollows, dust near the pavement.
   float dust=lMore.z>=0.?smoothstep(1.4,0.,v_z)*.35:0.;      // ruins count their heights from the middle of a square, not from the ground
   base*=mix(1.,.8+.4*deep,1.-metal); base=mix(base,vec3(.16,.145,.125),dust*(1.-metal));
+  if(aSeason.x>0.){ float lies=clamp(aSeason.x*1.3*smoothstep(.5,.85,dot(n,up)),0.,1.); base=snowed(base,n,up,1.); metal*=1.-lies; rough=mix(rough,.9,lies); }
   float nl=max(dot(n,aTo.xyz),0.), nv=clamp(dot(n,v),.02,1.), shade=nl>0.?sunShade(v_pos,normalize(face)):0., day=smoothstep(-.02,.04,mu), lift=dot(n,up); shade*=smoothstep(0.,.08,dot(normalize(face),aTo.xyz)+.04);
   vec3 low=v_sky*.22+v_sun*vec3(1.06,1.,.90)*max(mu,0.)*(lMore.z<0.?.30:.21), light=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+low*(.5-.5*lift);
   vec3 F0=mix(vec3(s==8?.11:.04),base,metal), h=normalize(v+aTo.xyz); float a=rough*rough, a2=a*a, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);

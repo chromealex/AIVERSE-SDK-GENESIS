@@ -31,11 +31,12 @@ const load=s=>{const u=s.globe||s.map;if(!u)return Promise.resolve(null);if(!map
 
 window.GenesisHere=button=>{
   const c=document.createElement('canvas');c.setAttribute('aria-hidden','true');button.append(c);const g=c.getContext('2d'),ball=document.createElement('canvas'),b=ball.getContext('2d');
-  let what={},data=null,at=null,face='',mark='',rows=null,queued=0,turn=0;
+  let what={},data=null,at=null,face='',mark='',rows=null,queued=0,turn=0,wide=0,drew=0;
+  if(window.ResizeObserver)new ResizeObserver(()=>{wide=c.clientWidth;ask();}).observe(c);      // asking for the size with every frame makes the browser lay the page out anew
   // For every point of the disc: which way it looks and how much light it gets.
   function grind(n){const r=n/2,list=[];for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=(x+.5-r)/r,v=(r-y-.5)/r,q=u*u+v*v;if(q>=1)continue;const z=Math.sqrt(1-q);list.push(y*n+x,u,v,z,(.34+.78*clamp(.72*z-.34*u+.5*v,0,1))*(.55+.45*Math.sqrt(z)),Math.min(1,(1-Math.sqrt(q))*r));}rows={n,p:new Float32Array(list)};}
   function draw(){
-    queued=0;if(!at||!button.clientWidth)return;const css=c.clientWidth,n=Math.round(css*Math.min(2,devicePixelRatio||1));if(!n)return;
+    queued=0;const css=wide||(wide=c.clientWidth);if(!at||!css)return;drew=performance.now();const n=Math.round(css*Math.min(2,devicePixelRatio||1));if(!n)return;
     if(c.width!==n){c.width=c.height=ball.width=ball.height=n;grind(n);face=mark='';}
     // The globe leans less than the camera goes, so the point moves over it too and the poles stay in sight.
     const la=at.lat*.62,lo=at.lon,key=[la.toFixed(1),lo.toFixed(1),!!data].join();
@@ -51,12 +52,12 @@ window.GenesisHere=button=>{
     g.save();g.translate(x,y);g.scale(1,Math.max(.35,Math.cos(d)));g.rotate(hd);const L=r*.62,fan=g.createRadialGradient(0,0,0,0,0,L);fan.addColorStop(0,'#fffc');fan.addColorStop(1,'#fff0');g.fillStyle=fan;g.beginPath();g.moveTo(0,0);g.arc(0,0,L,-Math.PI/2-.42,-Math.PI/2+.42);g.fill();g.restore();
     g.beginPath();g.arc(x,y,5.5*k,0,7);g.fillStyle='#0a0f1f';g.fill();g.beginPath();g.arc(x,y,4*k,0,7);g.fillStyle='#fff';g.fill();
   }
-  const ask=()=>{if(!queued)queued=requestAnimationFrame(draw);};
+  const ask=()=>{if(!queued)queued=setTimeout(draw,Math.max(0,200-(performance.now()-drew)));};      // five times a second is enough for a small globe
   return {
     show(s){what=s||{};data=null;at=null;face='';turn++;},
     // The map is asked for the first time it is needed: most visitors stay in orbit.
     move(s){if(!isFinite(s.lat)||!isFinite(s.lon))return;if(!at){const mine=turn;load(what).then(d=>{if(mine===turn){data=d;ask();}});}
-      if(at&&Math.abs(at.lat-s.lat)<.02&&Math.abs(at.lon-s.lon)<.02&&Math.abs((at.heading||0)-(s.heading||0))<.3&&c.width===Math.round(c.clientWidth*Math.min(2,devicePixelRatio||1)))return;
+      if(at&&Math.abs(at.lat-s.lat)<.02&&Math.abs(at.lon-s.lon)<.02&&Math.abs((at.heading||0)-(s.heading||0))<.3&&c.width===Math.round(wide*Math.min(2,devicePixelRatio||1)))return;
       at={lat:s.lat,lon:s.lon,heading:s.heading};ask();}
   };
 };

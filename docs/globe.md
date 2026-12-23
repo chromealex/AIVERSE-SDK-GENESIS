@@ -30,8 +30,8 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 |---|---|---|
 | Земля | доли деревьев, трав и льда | ESA WorldCover 2021 v200, 10 м; в карте шаг 20 км. Антарктиды в данных нет, она покрыта льдом |
 | Земля | цвет голого грунта | композит Copernicus Sentinel-2 из того же набора; в карте шаг 10 км, под растениями средний цвет почвы |
-| Марс | рельеф | MGS MOLA DEM, 463 м; в карте шаг 10 км, высоты через 8 м; просмотрщик на AIVERSE берёт [1,85 км и 463 м](moon-heights.md#марс) |
-| Марс | цвет поверхности, полярные шапки | Viking Global Color Mosaic, 925 м; в карте шаг 5 км |
+| Марс | рельеф | MGS MOLA DEM, 463 м; в карте шаг 10 км, высоты через 8 м; просмотрщик на AIVERSE берёт [1,85 км, местами 463 и 232 м](moon-heights.md#марс) |
+| Марс | цвет поверхности, полярные шапки | Viking Global Color Mosaic, 925 м; в карте шаг 5 км; просмотрщик на AIVERSE добавляет [светлоту с шагом 1,85 км, у Олимпа 232 м](moon-heights.md#светлота-по-снимкам) |
 | Венера | рельеф | Magellan Global Topography, 4641 м; 8 % пробелов закрыты соседними высотами |
 
 Карты Земли собирает `tools/site/earth_cover.py`. Лицензия CC BY 4.0, указывать обязательно: © ESA WorldCover
@@ -347,8 +347,12 @@ library: only the standard library, so it builds for wasm as it is.
 - Small bodies are not round: `Rock.h` (`openRock()`) takes the measured mesh `examples/solar/<body>/shape.bin` of 36 asteroids,
   small moons and comet 67P. Between the points of the mesh the ground is the blend of their tangent planes, so no triangle
   shows; craters, roughness and fields of rubble or fine ground go on down to centimetres and stand along the upright of the
-  slope. Where the body hangs over itself (the neck of 67P) only the outer ground is kept. A tile takes 18-46 ms, a mesh
-  opens in 25-100 ms. `ctest -R planet_rock` checks all the shapes: no holes, volume within 2.5 %, tiles meet.
+  slope. A tile takes 18-46 ms, a mesh opens in 25-100 ms. `ctest -R planet_rock` checks all the shapes: no holes, volume
+  within 3 %, tiles meet.
+- Six bodies hang over themselves or stand steep: comet 67P, Arrokoth, Itokawa, Toutatis, Eros, Ida. One height in a direction
+  cannot tell their necks and hollows, so `tools/solar/fold.py` lays their skin out on a ball without a fold, and a tile is a
+  piece of that skin (`Surface::folded()`, `lay()`, `spots()`). Whoever asks what lies in a direction or along a look is answered
+  by a ray through the loaded tiles (`Ground::cast()`, `nearest()`, `height()` with the place of the asker).
 
 ### Ice
 
@@ -359,7 +363,11 @@ water, and of floating ice too small for the mesh below it. A tile under ice cos
 
 The crust of an icy moon without air has no drifts and no ripples: hummocks, rounded lumps, cracks of the cold, bowls where ice goes to
 vapour, fields of frost, clear ice and dark dust, stains along ridges. `CrustKind` holds the shares, `crustOf` in `Open.cpp` those of Europa,
-Enceladus, Ganymede, Callisto, Triton and Pluto. All of it below the maps is computed, not seen. The lines are worked out in doubles
+Enceladus, Ganymede, Callisto, Triton and Pluto. The forms follow Galileo's pictures of 9 to 26 m a pixel (PIA01126, PIA01177, PIA01178):
+pairs of ridges with slopes of about 20 degrees, one line in each layer of a lattice of the planet, so that they run on for tens of
+kilometres; the wide ones lie on the narrow ones; bands, rafts that drifted, lanes of grooves on Ganymede, bright peaks on Callisto.
+Where each of them lies is computed. The colour of a tile is that of its four parts, so levels do not show side by side (`planet_ice`
+measures it): what a finer mesh adds must have the mean of zero (`kMean`, `tinge()`). The lines are worked out in doubles
 on meshes finer than 0.2 m (`Ground::fill`), or a step stands beside the edge two tiles share; CTest `planet_ice` measures it.
 
 `Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long.

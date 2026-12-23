@@ -8,11 +8,14 @@
 //
 // Forms stand on the planet's own lattices (Noise.h): coming closer only adds smaller ones, and what lives on the bed
 // (examples/world/SeaLife.h) asks patch() for the very same places.
+#include "Ground.h"
 #include "Noise.h"
 #include "Tile.h"
 #include "Volcanoes.h"
+#include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -44,13 +47,32 @@ public:
     /// Depths somebody measured, more than the map knows: a wreck lies there. The bed is brought to them over ten kilometres and is calm around.
     struct Deep { Vec at; double metres=0; };
     void deeps(std::vector<Deep> d) { deeps_=std::move(d); }
+    /// The heights the ground under this bed was measured with, to be told of when Ground::measure() is.
+    void measure(const Survey* s) { survey_=s; broken_.clear(); }
+    /// Places whose measured heights a tile leans on besides its own, by the mesh they are asked with. How broken the country round a tile is
+    /// comes from kilometres beyond its edge: worked out before those heights are there, neighbours made by two workers do not meet.
+    std::vector<std::pair<double,std::vector<Vec>>> leans(const Tile& tile, int n) const {
+        const double cube=cubeOf(tile.side(R_)/n);
+        std::set<std::array<double,3>> corners;
+        for (int j=-1;j<=17;++j) for (int i=-1;i<=17;++i) for (int k=0;k<8;++k) {       // a little to every side, not to miss a cube the tile only touches
+            const Vec p=tile.at(i/16.,j/16.)*(R_/cube); const auto c=[&](double v, int bit) { return std::floor(v+(k>>bit&1 ? .15 : -.15)); };
+            const double x=c(p.x,0), y=c(p.y,1), z=c(p.z,2);
+            for (int q=0;q<8;++q) corners.insert({x+(q&1),y+(q>>1&1),z+(q>>2&1)});
+        }
+        std::vector<std::pair<double,std::vector<Vec>>> o(2);
+        for (const auto& c:corners) { const Around a=around({c[0],c[1],c[2]},cube); o[0].first=a.far; o[1].first=a.fine; o[0].second.insert(o[0].second.end(),a.wide.begin(),a.wide.end()); o[1].second.insert(o[1].second.end(),a.close.begin(),a.close.end()); }
+        return o;
+    }
+    /// Land below the level of the sea that no sea reaches (Heights::sunken): no bed there. Asked down to kSunken.
+    void drained(std::function<bool(Vec)> dry) { dry_=std::move(dry); }
+    bool drained(Vec d, double h) const { return dry_ && h<sea_ && h>sea_-kSunken && dry_(d); }
     double radius() const override { return R_; }
     double sea() const override { return sea_; }
     double height(Vec direction, double step) const override {
         const Vec d=normalize(direction);
         double h=land_->height(d,step);
         const double calm=sound(d,h), z=sea_-h;
-        if (!(z>0)) return h;
+        if (!(z>0) || drained(d,h)) return h;
         const auto skin=fire_ ? fire_->skin(d) : Volcanoes::Skin{};
         static const Frame<Exact> whole{};
         Three<Exact> n{Exact(d.x),Exact(d.y),Exact(d.z)};
@@ -74,6 +96,8 @@ public:
         for (int i=0;i<row*row;++i) low=std::min(low,height[i]);
         if (!(low<sea_)) return;
         const double step=tile.side(R_)/n;
+        dryAt_.assign(std::size_t(row*row),0);
+        if (dry_) for (int j=0;j<row;++j) for (int i=0;i<row;++i) dryAt_[std::size_t(j*row+i)]=drained(tile.at(double(i-1)/n,double(j-1)/n),height[j*row+i]);
         shapes_.resize(std::size_t(row)*std::size_t(groups));
         const Frame<Real> f=frame(tile);
         const bool hot=fire_ && fire_->near(tile);
@@ -84,7 +108,7 @@ public:
                 const int i=std::min(g*kLanes+l,row-1);
                 const Vec d=tile.at(double(i-1)/n,double(j-1)/n), p=(d-f.middle)*R_;
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z); up.x[l]=float(d.x); up.y[l]=float(d.y); up.z[l]=float(d.z);
-                z[l]=float(sea_-height[j*row+i]); w[l]=float(warm(d)); r[l]=z[l]>0 ? float(rugged(d,step)) : 0.f; if (sounded) c[l]=calm_[std::size_t(j*row+i)];
+                z[l]=dryAt_[std::size_t(j*row+i)] ? -1.f : float(sea_-height[j*row+i]); w[l]=float(warm(d)); r[l]=z[l]>0 ? float(rugged(d,step)) : 0.f; if (sounded) c[l]=calm_[std::size_t(j*row+i)];
                 if (hot) { const auto k=fire_->skin(d); young[l]=k.lava; own[l]=k.own; ore[l]=k.crust*(1-k.pale); stack[l]=k.stack; }
             }
             auto& s=shapes_[std::size_t(j)*std::size_t(groups)+std::size_t(g)];
@@ -108,7 +132,7 @@ public:
             const double x=(h[1]-h[-1])*per, y=(h[row]-h[-row])*per;
             const auto& s=shapes_[std::size_t(j+1)*std::size_t((row+kLanes-1)/kLanes)+std::size_t((i+1)/kLanes)];
             const int l=(i+1)%kLanes;
-            const bool under=*h<sea_;
+            const bool under=*h<sea_ && !drained(tile.at(double(i)/n,double(j)/n),*h);
             wet|=under;
             *out++={float(*h),under ? s.reef[l] : 0.f,under ? s.rocky[l] : 0.f,float(1/std::sqrt(1+x*x+y*y))};
         }
@@ -122,6 +146,9 @@ private:
     Model m_;
     double R_, sea_;
     const Volcanoes* fire_;
+    static constexpr double kSunken=450;             // m; the shore of the Dead Sea lies 430 under the ocean
+    std::function<bool(Vec)> dry_;
+    mutable std::vector<std::uint8_t> dryAt_;
     std::vector<Deep> deeps_;
     static constexpr double kSounded=12000;
     mutable std::vector<float> calm_;
@@ -155,8 +182,9 @@ private:
     // Where reefs can grow, as far as warmth goes.
     /// How broken the land is, 0 for a plain covered with mud: hills within kilometres and the slope right here leave the rock bare.
     /// Worked out at the corners of cubes in space, so tiles that meet agree, and coarser for large tiles.
+    static double cubeOf(double step) { double cube=1200; while (cube<step*32) cube*=2; return cube; }
     double rugged(Vec d, double step) const {
-        double cube=1200; while (cube<step*32) cube*=2;
+        const double cube=cubeOf(step);
         const Vec p=d*(R_/cube); const double x=std::floor(p.x), y=std::floor(p.y), z=std::floor(p.z), u=p.x-x, v=p.y-y, w=p.z-z;
         double o=0;
         for (int k=0;k<8;++k) {
@@ -165,19 +193,33 @@ private:
         }
         return o;
     }
+    /// Where the land is asked for the corner of a cube: five places 4 km apart, then three close together. Wide cubes ask a wide mesh, so
+    /// that a large tile leans on no more than a few pieces of the survey.
+    struct Around { std::array<Vec,5> wide; std::array<Vec,3> close; double far=0, fine=0, near=0; };
+    Around around(Vec at, double cube) const {
+        const Vec d=normalize(at), a=normalize(cross(std::fabs(d.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},d)), b=cross(d,a);
+        const auto q=[&](double x, double y) { return normalize(d+a*(x/R_)+b*(y/R_)); };
+        Around o; o.fine=cube/20; o.far=std::max(o.fine,960.); o.near=cube/8;
+        const double w=std::max(4000.,o.far*4);
+        o.wide={q(0,0),q(w,0),q(-w,0),q(0,w),q(0,-w)}; o.close={q(0,0),q(o.near,0),q(0,o.near)};
+        return o;
+    }
     double broken(Vec at, double cube) const {
         const std::array<std::int64_t,4> key{std::int64_t(at.x),std::int64_t(at.y),std::int64_t(at.z),std::int64_t(cube)};
-        if (const auto f=broken_.find(key);f!=broken_.end()) return f->second;
+        const auto known=survey_ ? survey_->arrivals() : 0;
+        if (const auto f=broken_.find(key);f!=broken_.end() && (!f->second.guess || f->second.known==known)) return f->second.value;
         if (broken_.size()>20000) broken_.clear();
-        const Vec d=normalize(at), a=normalize(cross(std::fabs(d.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},d)), b=cross(d,a);
-        const auto h=[&](double x, double y, double step) { return land_->height(normalize(d+a*(x/R_)+b*(y/R_)),step); };
-        constexpr double wide=4000, near=150;
-        const double s[5]={h(0,0,900),h(wide,0,900),h(-wide,0,900),h(0,wide,900),h(0,-wide,900)};
-        double m=0, q=0; for (double e:s) m+=e/5; for (double e:s) q+=(e-m)*(e-m)/5;
-        const double here=h(0,0,60), slope=std::hypot(h(near,0,60)-here,h(0,near,60)-here)/near;
-        return broken_[key]=ramp(120,900,std::sqrt(q))*.75+ramp(.10,.45,slope)*.5;
+        const auto before=survey_ ? survey_->guesses() : 0;
+        const Around o=around(at,cube);
+        double s[5], m=0, q=0; for (int k=0;k<5;++k) m+=(s[k]=land_->height(o.wide[std::size_t(k)],o.far))/5; for (double e:s) q+=(e-m)*(e-m)/5;
+        const double here=land_->height(o.close[0],o.fine), slope=std::hypot(land_->height(o.close[1],o.fine)-here,land_->height(o.close[2],o.fine)-here)/o.near;
+        const double value=ramp(120,900,std::sqrt(q))*.75+ramp(.10,.45,slope)*.5;
+        broken_[key]={value,known,survey_ && survey_->guesses()!=before};
+        return value;
     }
-    mutable std::map<std::array<std::int64_t,4>,double> broken_;
+    struct Rugged { double value=0; std::uint64_t known=0; bool guess=false; };      // guess: worked out before the survey had what it takes
+    mutable std::map<std::array<std::int64_t,4>,Rugged> broken_;
+    const Survey* survey_=nullptr;
     double warm(Vec d) const {
         const double t=(m_.reefC-m_.coldC)/std::max(1.,m_.hotC-m_.coldC);
         return ramp(t-.03,t+.03,mild(d))*(1-look(m_.ice,d))*(1-ramp(m_.reefY-.05,m_.reefY+.05,std::fabs(d.y)));
@@ -335,7 +377,7 @@ private:
         const auto put=[&](int i, int j) {
             const int at=(j+1)*row+i+1;
             const double was=double(shapes_[std::size_t(j+1)*std::size_t(groups)+std::size_t((i+1)/kLanes)].add[(i+1)%kLanes]), base=std::floor((height[at]-was)*1048576+.5)/1048576;
-            if (!(base<sea_)) return;
+            if (!(base<sea_) || dryAt_[std::size_t(at)]) return;
             d[std::size_t(have)]=tile.at(double(i)/n,double(j)/n); to[std::size_t(have)]=at; bases_[std::size_t(have)]=base;
             if (++have==kLanes) flush();
         };
@@ -362,7 +404,7 @@ private:
                 const double* q=height+y*row+x;
                 const double hx=(q[1]-q[-1])*.5/step, hy=(q[row]-q[-row])*.5/step;
                 slope[l]=float(1/std::sqrt(1+hx*hx+hy*hy)); bend[l]=float((4*q[0]-q[1]-q[-1]-q[row]-q[-row])/step*2.2);
-                z[l]=float(sea_-height[j*row+i]); under|=z[l]>0;
+                z[l]=dryAt_[std::size_t(j*row+i)] ? -1.f : float(sea_-height[j*row+i]); under|=z[l]>0;
                 const Vec d=tile.at(double(i-1)/n,double(j-1)/n), p=(d-f.middle)*R_;
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z);
                 const double t=(m_.reefC-m_.coldC)/std::max(1.,m_.hotC-m_.coldC);
@@ -421,4 +463,6 @@ private:
         }
     }
 };
+/// The bed among the surfaces laid over each other; null: a body without a sea.
+inline Seabed* bedOf(Surface* s) { for (;s;s=const_cast<Surface*>(s->under())) if (auto* o=dynamic_cast<Seabed*>(s)) return o; return nullptr; }
 } // namespace genesis::planet

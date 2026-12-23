@@ -2,14 +2,18 @@
 //   genesis_stones_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT] [stones.bin]
 // AIR=1: with the air of globe.json; EXPOSURE: how far the camera opens, 1; FULL=1: the long shader of single grains, minutes without a video card.
 // SEA=1: with its sea and the lower sides of floes (AIR=1 too); TILES=N: the picture after so many tiles of the ground and as many of the ice have arrived, BEDS=N: of the ground alone, LOOSE=1: in any order.
+// YEAR=LS: the season at this longitude of the star, 270 is the northern winter; YEAR_OF="tilt cold hot rain days", degrees and mm: of a planet nobody has measured.
+// EVEN=0.1: rubble of the body on even ground of its colour, a tenth of it bare rock: seconds. SHORE=0.1: a beach of that slope, its sea to the south. FOV: height of the picture, radians.
 // BODY: a folder of examples/solar with shape.bin, or one written by genesis_globe. PITCH: degrees above the horizon.
 #include "Stones.h"
 #include "Macro.h"
 #include "Floes.h"
 #include "Pack.h"
 #include "Sea.h"
+#include "Year.h"
 #include "engine/data/Json.h"
 #include "engine/render/Prisma.h"
+#include "../planet/Drifts.h"
 #include "Worker.cpp"
 #include <EGL/egl.h>
 #include <chrono>
@@ -70,6 +74,18 @@ static Incoming* packed(const std::string& relief, const std::intptr_t* p) {
     return m;
 }
 
+/// Even ground of one colour under real rubble and drifts: a picture of stones and grains in seconds, whatever the body.
+struct Even final : pl::Surface {
+    double R, share; std::uint8_t color[3]; Vec shore; double rise=0;      // rise: of a beach from the sea to the north of `shore`
+    Even(double r, const aiverse::Json& g, double rock) : R(r), share(rock) { for (std::size_t k=0;k<3;++k) color[k]=std::uint8_t(std::lround(std::sqrt(g["soil"][k].toDouble(.2))*255)); }
+    double radius() const override { return R; }
+    double sea() const override { return rise ? 0 : -1e18; }
+    double height(Vec d, double) const override { const Vec p=d*R; return (p.y-shore.y*R)*rise+(rise ? .2 : 0)+(rise ? .5 : 1)*(.05*std::sin(p.x*1.3+p.y*.7)*std::sin(p.z*1.1-p.y*.9)+.012*std::sin(p.x*4.1+p.z*3.3)*std::sin(p.y*4.7)); }
+    void fill(const pl::Tile& t, int n, double* h, pl::Cover* c) const override {
+        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i,++h,++c) { *h=height(t.at(double(i)/n,double(j)/n),0); *c={}; c->sand=std::uint8_t(200*(1-share)); c->soil=std::uint8_t(55*(1-share)); c->rock=std::uint8_t(255*share); std::copy(color,color+3,c->color); }
+    }
+};
+
 // main() is the platform's, it calls this.
 int aiverseMain(int argc, char** argv) {
     if (argc<9) { std::fprintf(stderr,"genesis_stones_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT] [stones.bin]\n"); return 2; }
@@ -90,6 +106,17 @@ int aiverseMain(int argc, char** argv) {
         at=world_open(json.data(),int(json.size()),w,w/2,packed(relief,p));
     }
     if (at<0) { std::fprintf(stderr,"no such body\n"); return 1; }
+    pl::Season season; bool inYear=false, onMars=body.filename()=="mars"; const char* yearly=std::getenv("YEAR");
+    if (yearly) {
+        const double ls=std::atof(yearly); pl::YearOf y; double q[5]; const char* own=std::getenv("YEAR_OF");
+        if (own && std::sscanf(own,"%lf %lf %lf %lf %lf",q,q+1,q+2,q+3,q+4)==5) y=pl::YearOf::of(q[0],q[1],q[2],q[3],1e5,1,q[4],false,false,false);
+        else { y=pl::YearOf::of(onMars ? 25.19 : 23.44,-40,28,900,1e5,1,365,false,!onMars,onMars); if (!onMars) { const auto raw=inflated(file("examples/world/seasons/earth.bin")); season.open({bytes(raw),raw.size()}); } }
+        inYear=season.at(y,ls); if (!inYear) { std::fprintf(stderr,"no season there\n"); return 1; }
+        if (!season.ice.empty()) world_frozen(at,season.ice.data(),int(season.ice.size()),pl::Season::W);
+    }
+    if (const char* e=std::getenv("EVEN")) { const auto j=aiverse::Json::parse(file(body/"globe.json")); auto even=std::make_unique<Even>(bodies[std::size_t(at)]->radius(),j["ground"],std::atof(e));
+        if (const char* rise=std::getenv("SHORE")) { even->rise=std::atof(rise); even->shore=pl::direction(std::atof(argv[3]),std::atof(argv[4])); }
+        bodies[std::size_t(at)]=std::make_unique<pl::Drifts>(std::move(even),j["pressurePa"].toDouble(0)>100); }
     const auto& surface=*bodies[std::size_t(at)];
     const double lat=std::atof(argv[3]), lon=std::atof(argv[4]), alt=std::atof(argv[5]), rad=pl::kPi/180, pitch=std::atof(argv[6])*rad, heading=std::atof(argv[7])*rad, high=std::atof(argv[8])*rad;
     const Vec up=pl::direction(lat,lon), north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up);
@@ -109,7 +136,7 @@ int aiverseMain(int argc, char** argv) {
     f.radius=R; f.altitude=alt; f.pixels=1e5; f.unit=std::max(alt*.2,.002)/gw::kNear; f.dt=1/60.f;
     f.eye=up*(R+floor+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     const auto turn=render::quat::axisAngle({0,1,0},float(-heading))*render::quat::axisAngle({1,0,0},float(pitch));
-    f.camera.setPose({0,0,0},turn); f.camera.fovY=.62f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
+    f.camera.setPose({0,0,0},turn); f.camera.fovY=std::getenv("FOV") ? float(std::atof(std::getenv("FOV"))) : .62f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     const double to=heading+1.9; f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(to)+north*std::cos(to))*std::cos(high)); { const float e=std::getenv("EXPOSURE") ? float(std::atof(std::getenv("EXPOSURE"))) : 1.f; f.sunColor={.85f*e,.84f*e,.82f*e}; }
     const auto globe=std::filesystem::exists(body/"globe.json") ? file(body/"globe.json") : std::string("{}"); const auto json=aiverse::Json::parse(globe);
     gw::Macro macro;        // what the ground is made of; without its sheets the plain ground stands
@@ -119,7 +146,7 @@ int aiverseMain(int argc, char** argv) {
             if (sheet[0] && sheet[1]) macro.give(*dev,0,name,sheet[0],sheet[1]);
             WebPFree(sheet[0]); WebPFree(sheet[1]);
         }
-        while (!ground.warm(*dev,!std::getenv("FULL"))) {}
+        ground.warm(*dev,!std::getenv("FULL"));
         if (ground.failed()) { std::fprintf(stderr,"close ground: %s\n",std::string(dev->lastError()).c_str()); return 1; }
     }
     const auto lens=gw::Lens::of(f);
@@ -132,6 +159,11 @@ int aiverseMain(int argc, char** argv) {
     v.air.sheets=&sheets; v.air.block=sheets.block(); auto& b=v.air.block;
     b.sun={f.sunColor.x*float(pl::kPi),f.sunColor.y*float(pl::kPi),f.sunColor.z*float(pl::kPi),0};
     if (!v.air.airy) b.size={float(R),float(R)+1,1,1};
+    if (inYear) {
+        aiverse::gfx::TextureDesc t; t.width=pl::Season::W; t.height=pl::Season::H; t.repeat=true; t.data=season.map.data(); t.label="season"; v.season=dev->createTexture(t);
+        v.year[0]=onMars ? 2.f : 1.f; v.year[1]=float(pl::Season::kLow); v.year[2]=float(pl::Season::kStep); v.year[3]=float(pl::Season::kDeep);
+        if (!onMars) { const auto h=season.here(up,floor); b.season={float(h.snow),float(h.wither),float(h.bare),float(h.amber)}; std::printf("snow %.2f, withered %.2f, bare %.2f, amber %.2f\n",h.snow,h.wither,h.bare,h.amber); }
+    }
     b.ozone.w=1; b.eye={0,float(R+floor+alt),0,float(floor+alt)}; b.to={f.sun.x,f.sun.y,f.sun.z,.0046f};
 
     render::float3 planes[4];
@@ -186,15 +218,23 @@ int aiverseMain(int argc, char** argv) {
     { render::float3 mid{0,float(-alt/f.unit),0}; const auto z=turn.rotate({0,0,-1}); if (z.y<-.05f) { mid=z*std::min(float(alt/f.unit)/-z.y,float(reach*.7/f.unit)); mid.y=float(-alt/f.unit); }
       const float s=float(reach/f.unit); renderer.setShadowBounds(mid-render::float3{s,s*.35f,s},mid+render::float3{s,s*.35f,s}); }
     gfx::TextureDesc t; t.width=f.width; t.height=f.height; t.renderTarget=true; t.format=gfx::PixelFormat::RGBA8; const auto shot=dev->createTexture(t);
+    // Shaders of the ground are built when a tile first asks for them: drawn again until all are there.
+    double spent=1e9; int last=0; for (int round=0;;++round) {
+    const double began=clock();
     renderer.beginScene(f.camera,f.width,f.height);
     renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); stones.shadow(d,f); });
     stones.submit(renderer,f);
-    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); });
+    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,macro.far(v.frame.body,pixel,!std::getenv("FULL")),nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); });
     if (sea) renderer.drawCustom([&](gfx::Device& d) { sea->blend(d,f); pack->blend(d,f); });
     gfx::PassDesc pass; pass.colorTarget=shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
     renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
+    bool built=false; do built|=ground.warm(*dev,!std::getenv("FULL")); while (ground.warming());
+    if (ground.failed()) { std::fprintf(stderr,"close ground: %s\n",std::string(dev->lastError()).c_str()); return 1; }
+    if (last) spent=std::min(spent,clock()-began); if (last>4 || round>20) break; if (!built) ++last;      // and five times more, for the time of a frame when all is built
+    dev->endFrame(); dev->beginFrame(f.width,f.height);
+    }
     bool saved=false;
     dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[2],w,h,4,out.data(),93); }); dev->endFrame();
-    std::printf("%s: %d sheets %.1f s; %d beds %.1f ms each, %d stones, %d drawn, sorted in %.1f ms, ready %.2f; frame %.1f s %s\n",argv[2],tiles,t1-t0,beds,beds ? scree/beds*1000 : 0,lain,stones.drawn(0),(t3-t2)*1000,stones.ready(),clock()-t3,std::string(dev->lastError()).c_str());
+    std::printf("%s: %d sheets %.1f s; %d beds %.1f ms each, %d stones, %d drawn, sorted in %.1f ms, ready %.2f; frame %.2f s %s\n",argv[2],tiles,t1-t0,beds,beds ? scree/beds*1000 : 0,lain,stones.drawn(0),(t3-t2)*1000,stones.ready(),spent,std::string(dev->lastError()).c_str());
     return saved ? 0 : 1;
 }

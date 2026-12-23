@@ -329,19 +329,19 @@ private:
         if (f.dt<=0) return;
         const auto bed=[&](Vec d) { const double h=bedHeight(d); const Bed k=life_.kind(d); return SiltBed{h,std::clamp(double(k.rock)+double(k.reef)*.8,0.,1.),life::smooth(90,500,-h)}; };
         const Vec up=planet::normalize(f.eye), was=stirred_; stirred_=f.eye; const double pace=planet::length(was)>1 ? planet::length(f.eye-was)/f.dt : 0;
-        silt_.swimmer(f.eye,level,f.dt,bed);
+        silt_.swimmer(f.eye,v.look,level,f.dt,bed);
         if (lots_ && planet::length(f.eye)-level-v.bed<14) {
             int left=phone_ ? 3 : 7; if (++fish_>1000) fish_=0; std::size_t k=0;
             for (const auto& lot:*lots_) { const int m=lot.kind->move; const bool swims=m && m!=6 && m!=4; for (const auto& q:lot.rows) {
-                if (!swims || !left || (++k+fish_)%4) continue; const Vec at{q.at[0],q.at[1],q.at[2]}; if (planet::length(at)>9) continue;
+                if (!swims || !left || (++k+fish_)%4) continue; const Vec at{q.at[0],q.at[1],q.at[2]}; if (const double off=planet::length(at);off>9 || (off<4 && planet::dot(at,v.look)>0)) continue;      // nor does a fish raise a curtain right before the eyes
                 const double half=lot.half*q.size; if (half<.12) continue; const Vec place=f.eye+at, d=planet::normalize(place); const SiltBed b=bed(d); const double gap=planet::length(place)-level-b.height, near=std::exp(-std::max(gap-half*.3,0.)/(half*.35+.05))*(1-.94*b.rock); if (near<.05) continue;
                 const Vec ahead{q.ahead[0],q.ahead[1],q.ahead[2]}, side=planet::cross(ahead,d); const double beat=std::sin(q.phase);
                 Silt::Stir s; s.at=d*(level+b.height+.02)-ahead*(half*.7); s.push=side*(.25*beat*std::min(half,1.))+d*.12-ahead*.08; s.amount=near*f.dt*4*std::min(half*1.6,2.); s.size=.08+half*.25; s.kind=b.mud>.5; silt_.stir(s); --left; } }
         }
-        // The place of a hull nearest to what is an arm before the eye, a few times a second: brown silt with rust in it comes off where one swims close by.
+        // The nearest place of a hull that is not before the eyes, a few times a second: brown silt with rust in it comes off where one swims close by.
         if (stage.solids && survey_ && pace>.1 && pace<20) {
-            if ((nearAge_+=f.dt)>.3) { nearAge_=0; near_.triangles.clear(); near_.albedos.clear(); const Vec arm=v.look*1.1; stage.solids(f.eye+arm,3,near_); nearAt_={}; double least=2.2; for (const auto& t:near_.triangles) { const Vec c{(t.a.x+t.b.x+t.c.x)/3.,(t.a.y+t.b.y+t.c.y)/3.,(t.a.z+t.b.z+t.c.z)/3.}; const double r=planet::length(c-arm); if (r<least) { least=r; nearAt_=f.eye+c; } } }
-            if (planet::length(nearAt_)>1) { const Vec to=nearAt_-f.eye; const double r=planet::length(to), k=life::smooth(2.8,.8,r); if (k>0) { Silt::Stir s; s.at=nearAt_; const Vec go=planet::normalize(f.eye-was); s.push=go*(.3*std::min(pace,3.))+to*(-.12/std::max(r,.3))+up*.05; s.amount=k*f.dt*2.4*std::min(pace,3.); s.size=.35; s.kind=2; silt_.stir(s); } }
+            if ((nearAge_+=f.dt)>.3) { nearAge_=0; near_.triangles.clear(); near_.albedos.clear(); stage.solids(f.eye,3,near_); nearAt_={}; double least=2.2; for (const auto& t:near_.triangles) { const Vec c{(t.a.x+t.b.x+t.c.x)/3.,(t.a.y+t.b.y+t.c.y)/3.,(t.a.z+t.b.z+t.c.z)/3.}; const double r=planet::length(c); if (r<least && planet::dot(c,v.look)<0) { least=r; nearAt_=f.eye+c; } } }
+            if (planet::length(nearAt_)>1 && planet::dot(nearAt_-f.eye,v.look)<0) { const Vec to=nearAt_-f.eye; const double r=planet::length(to), k=life::smooth(2.8,.8,r); if (k>0) { Silt::Stir s; s.at=nearAt_; const Vec go=planet::normalize(f.eye-was); s.push=go*(.3*std::min(pace,3.))+to*(-.12/std::max(r,.3))+up*.05; s.amount=k*f.dt*2.4*std::min(pace,3.); s.size=.35; s.kind=2; silt_.stir(s); } }
         }
         const double z=sea_.depth(); Silt::Sea w; w.seconds=f.seconds; w.surge=.22*std::exp(-z/12); w.current=Vec{u_.flow.x,u_.flow.y,u_.flow.z}*(.03+.05*std::exp(-z/60));
         w.bed=[&](Vec d) { return bedHeight(d); };

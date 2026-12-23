@@ -67,6 +67,24 @@ examples/world/data/milkyway.jpg is made from "Milky Way 360 equirectangular ren
 with foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,
 ESA/Gaia/DPAC, and is distributed under CC BY-SA 4.0: smoothed where dark, less saturated.
 
+examples/world/galaxies/galaxies.bin is made from the 2MASS Redshift Survey (Huchra and
+others 2012, ApJS 199, 26) and the Updated Nearby Galaxy Catalog (Karachentsev and others
+2013, AJ 145, 101), both by way of NASA HEASARC, and position angles of OpenNGC by Mattia
+Verga (github.com/mattiaverga/OpenNGC, CC BY-SA 4.0); it is distributed under CC BY-SA 4.0.
+examples/world/clusters.json and examples/world/clusters/ are made from Gaia DR3 (European
+Space Agency mission Gaia, https://www.cosmos.esa.int/gaia, processed by the Gaia Data
+Processing and Analysis Consortium, DPAC, https://www.cosmos.esa.int/web/gaia/dpac/consortium),
+from the Fundamental parameters of Galactic globular clusters, version 4, by Holger
+Baumgardt (Baumgardt and Hilker 2018, MNRAS 478, 1520; Baumgardt and Vasiliev 2021, MNRAS
+505, 5957), from the Catalog of Parameters for Milky Way Globular Clusters by William E.
+Harris (Harris 1996, AJ 112, 1487, 2010 edition, https://physics.mcmaster.ca/~harris/mwgc.dat),
+which may be passed on only free of charge and with this reference, and, for bright stars,
+from the HYG Database 4.1. They are distributed under CC BY-SA 4.0.
+
+examples/world/galaxies/galaxies.webp is made from pictures of 16 galaxies of the Sloan
+Digital Sky Survey (sdss.org), CC BY 4.0: foreground stars removed, the discs turned to
+face the viewer, reduced. It is distributed under CC BY 4.0.
+
 examples/atlas/milkyway.jpg is made from "Milky Way 360 equirectangular rendering with
 foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,
 ESA/Gaia/DPAC, and is distributed under CC BY-SA 4.0: smoothed where dark, less
@@ -74,6 +92,11 @@ saturated, reduced.
 
 The bodies in examples/world/town/street/people.bin are derived from the base mesh and
 targets of MakeHuman (github.com/makehumancommunity/makehuman), released under CC0 1.0.
+How they walk is captured from people: the data used in this project was obtained from
+mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217 (Carnegie Mellon
+University Graphics Lab Motion Capture Database; free to use, also in products that are sold,
+but not to be resold as motion data; BVH conversion by B. Hahne). Trials: see GAITS in
+tools/street/people.py.
 
 examples/world/traces.txt: the searched sea floor, the 7th arc and the finds of flight MH370
 are taken from mh370-open-search-map (github.com/lilani-dk/mh370-open-search-map), CC BY 4.0,
@@ -132,7 +155,12 @@ teams; LOLA LDEM 118 m, USGS Astrogeology; SLDEM2015, LOLA and SELENE Terrain Ca
 NASA/GSFC/MIT and JAXA. Places of spacecraft and walks: NASA/GSFC/Arizona State University
 (LROC). Rover routes are positions read from the publications named in docs/lunar-sites.md.
 The heights in examples/solar/mars/heights: MOLA Mission Experiment Gridded Data Record, 463 m,
-MOLA Team, NASA/GSFC, mosaic of USGS Astrogeology, public domain.
+MOLA Team, NASA/GSFC, mosaic of USGS Astrogeology, public domain; around Olympus Mons "HRSC and
+MOLA Blended Digital Elevation Model at 200 m v2" (Fergason, Hare and Laura, 2018, USGS
+Astrogeology), stereo pictures of HRSC on Mars Express, ESA/DLR/FU Berlin: CC BY-SA 3.0 IGO,
+resampled, gaps filled from MOLA. heights.bin and heights.json stay under that licence. The tones
+in them: Viking Colorized Global Mosaic 925 m, NASA/JPL/USGS, and THEMIS-IR Day Global
+Mosaic 100 m v12 of Mars Odyssey, NASA/JPL/ASU, public domain.
 tools/reproduce/lunar/EarthSamples.inc holds colours of examples/planets/earth-photo.jpg,
 made from Copernicus Sentinel data as above.
 
@@ -146,8 +174,9 @@ published with the site are a derived database under the same licence. Built-up 
 WorldCover, as above. Night lights: Black Marble, NASA Earth Observatory.
 
 examples/catalog/archive.csv: NASA Exoplanet Archive, operated by the California Institute
-of Technology under contract with NASA. Contents of examples/atlas/climate.js: modified
-Copernicus Climate Change Service information (ERA5, through WeatherBench 2), CC BY 4.0;
+of Technology under contract with NASA. Contents of examples/atlas/climate.js (through
+WeatherBench 2) and of examples/world/seasons/earth.bin (through ARCO-ERA5): modified
+Copernicus Climate Change Service information (ERA5), CC BY 4.0;
 neither the European Commission nor ECMWF is responsible for any use of it. Sea temperature
 in examples/atlas/sea/surface.json: NOAA OISST v2.1.
 

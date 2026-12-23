@@ -13,6 +13,8 @@
 #include "Tile.h"
 #include <algorithm>
 #include <limits>
+#include <tuple>
+#include <utility>
 
 namespace genesis::planet {
 
@@ -28,6 +30,9 @@ struct CrustKind {
     double pure=.6;                 // how far frost and clear ice are whiter than the map, which mixes them with what stains them
     double salt=0;                  // stains along ridges and in chaos
     double stain[3]={1,1,1}, dark[3]={.62,.57,.52};
+    double cracks=0;                // share of the ridges that are open cracks instead
+    double grooves=0;               // lanes of parallel grooves between older ground, as on Ganymede
+    double knobs=0;                 // bright peaks that stand out of the dust, as on Callisto
 };
 
 /// How the ice of a planet behaves. flow: 1 where glaciers creep, .22 in air too thin for meltwater; frost: 1 where the cold cracks the ground.
@@ -159,36 +164,46 @@ public:
 
     /// The crust of an icy moon: double ridges along old cracks, rafts of broken plates, and over them frost, clear ice and dust.
     IceAt<F> crust(const V& P, const V& n) const { IceAt<F> o; const F near=lines(P,n,o); coat(P,n,near,o); return o; }
-    /// The wide lines alone; how near a ridge is comes back. They want doubles where the mesh is fine: see Ground::freeze.
-    /// from, to: the sizes of ridges wanted; the rafts come with the widest.
-    F lines(const V& P, const V& n, IceAt<F>& o, int from=1, int to=12) const {
-        const CrustKind& c=kind_.crust; const F unit(1), none(0); F near(0); o.share=unit; if (idle_ || (c.ridges<=0 && c.chaos<=0)) return near;
-        const V q=P+folds(P); F calm(1);
-        if (from==1 && c.chaos>0 && !calm_) if (const F chaos=smooth(.16,.34,value(0,P,881)+F(.7)*value(1,P,882)+F(.4)*value(3,P,883))*F(c.chaos); any(chaos>none)) for (int k=4;k<9;k+=2) {
-            const double shown=drawn(k,4,9); if (shown<=0) break;
-            const F w=chaos*F(shown); const Piece v=piece(k,q,n,885u+unsigned(k),F(.55),.03,2); const F raft=pick(v.id<F(.55),smooth(.03,.11,v.edge),none);
-            o.up+=w*F(wave(k))*(raft*(F(.020)+F(.030)*fract(v.id*F(9)))-F(.012)+(unit-raft)*F(.012)*value(k+2,P,887)); o.light+=w*(raft-F(.55))*F(.35); calm*=unit-w*F(.8); o.salt=most(o.salt,(unit-raft)*w*F(.8));
+    /// The wide forms alone; how far they cover what is older comes back. They want doubles where the mesh is fine: see Ground::freeze.
+    /// from, to: the sizes of ridges wanted; what is broken into rafts comes with the widest.
+    /// As Galileo saw Europa at 9 to 26 m a pixel: ridges run for tens and hundreds of kilometres almost straight, mostly as pairs of crests
+    /// with a valley between them; the later cross the earlier; plains are nothing but ridges on ridges; smooth bands opened between two
+    /// halves of older ground; and in places all of it broke into rafts that drifted in a lower, lumpy, darker matrix.
+    F lines(const V& P, const V& n, IceAt<F>& o, int from=0, int to=kLines) const {
+        const CrustKind& c=kind_.crust; const F unit(1), none(0), half(.5); F cover(0); o.share=unit; if (idle()) return cover;
+        const Broken b=broken(P,n,from==0); const V q=P+arcs(P)+b.moved;
+        if (c.ridges>0) for (int k=to-1;k>=from;--k) {      // the widest are the latest
+            const double lam=wave(k), wide=kHalf[k]; if (ramp(.35,1.6,lam*wide*1.6/step_)<=0) continue;
+            const V at=lattice(k,q), t=turned(k,n); const auto& f=from_[std::size_t(k)];
+            const F weak=value(k<3 ? sizes+k/2 : k-3,P,701u+unsigned(k))+F(.16)*value(k,P,721u+unsigned(k)), rough=value(k+2,P,741u+unsigned(k)), worn=value(k+4,P,751u+unsigned(k))+F(.6)*value(k+6,P,781u+unsigned(k));
+            const F place[3]={at.x,at.y,at.z}, lean[3]={t.x,t.y,t.z};
+            for (int i=0;i<3;++i) {         // one line in each layer of the lattice, across each of its axes
+                const F s=root(most(unit-lean[i]*lean[i],F(.04))), fl=whole(place[i]); const Bits h=hash(cells(fl)+Bits(f.c[std::size_t(i)]),Bits(unsigned(i)),Bits(unsigned(k)),kind_.seed+761u);
+                const V r=three<F>(h); const F id=one<F>(h), much=fract(id*F(37.7)), kind=unit-(unit-fract(id*F(91.3)))*F(1-c.cracks);
+                // It ends by growing narrow and low, never at a cut.
+                const F on=smooth(.02,.30,weak*F(i==0 ? 1.15 : i==1 ? -1.15 : .5)+(r.y-half)*F(1.1)+F(kOften[k]))*smooth(.42,.66,s)*F(c.ridges); if (!any(on>none)) continue;
+                const auto band=fract(id*F(173.1))>F(k>0 && k<4 ? .82 : 2.); const F w=F(lam*wide)*(F(.45)+F(.75)*much)*(F(.35)+F(.65)*on)*(unit+F(.22)*rough)*pick(band,F(2.6),unit);
+                const F d=(place[i]-fl-half-(r.x-half)*F(k<5 ? .46 : .60))*F(lam)/s, a=size(d)/w+worn*F(.06), shown=clamp01((w*F(1.5/step_)-F(.35))*F(.8));
+                o.salt=o.salt-shown*on*F(kMean[k]); if (!any(a<F(3.9))) continue;
+                const F high=w*F(.21)*(F(.70)+F(.6)*r.z)*(unit+F(.35)*rough+F(.22)*worn), here=smooth(1.,.82,a)*shown*smooth(0,.25,on);
+                const F pair=most(least((unit-a)*F(1.72),F(.22)+F(1.86)*a),none), saw=size(fract(a*F(2.4)+F(.35)*r.z+F(.2))-half)*F(2), many=most(unit-a*a,none)*(F(.35)+F(.45)*saw), split=bell((a-F(.62))*(a-F(.62))*F(22))*F(.40)-bell(a*a*F(9))*F(.55);
+                F up=pick(kind<F(.56),pair,pick(kind<F(k<5 ? .72 : .86),many,split))*high, salt=smooth(.34,.05,a)*F(.55)+(k<5 ? smooth(.45,1.02,a)*smooth(2.9,1.05,a+rough*F(.7))*smooth(.25,.75,much)*F(k<4 ? .95 : .5) : smooth(.7,1.05,a)*smooth(1.7,1.05,a)*F(.35))*smooth(0,.4,on), light=(up/(high+F(1e-3))-F(.35))*F(.55);
+                if (k>0 && k<4 && any(band)) {      // a band: new ice, striped along its middle as it opened, low, with a rim
+                    F stripes(0), dim(0); for (const double e : {900.,330.,120.,47.}) { const double seen=ramp(2.5,6,e/step_); if (seen<=0) break; const F x=d*F(1/e)+F(.8)*rough+r.z*F(9), v=unit-size(fract(x)-half)*F(2), tall=F(.4)+F(.6)*one<F>(hash(cells(whole(x)),h,Bits(3u),kind_.seed)); stripes+=(v*tall-F(.35))*F(e*.085*seen); dim+=(v*tall-F(.35))*F(.35*seen); }
+                    const F edge=bell((a-F(.93))*(a-F(.93))*F(500))*F(55); up=pick(band,(stripes-F(25))*smooth(1.,.9,a)+edge,up); salt=pick(band,smooth(1.02,.93,a)*(F(.35)+F(.5)*much-dim*F(.5)),salt); light=pick(band,dim*smooth(1.,.9,a),light);
+                }
+                o.up=mix(o.up,up,here); o.salt=mix(o.salt,none,here)+salt*shown*on; o.light=mix(o.light,light,here); cover+=here*(unit-cover);
+            }
         }
-        if (c.ridges>0) for (int k=from;k<to;k+=2) {
-            const double lam=wave(k), shown=ramp(.35,1.6,lam*kRidge*1.5/step_)*c.ridges; if (shown<=0) break;
-            if (away_[k/2]) continue;
-            const Piece v=piece(k,q,n,889u+unsigned(k),unit,.004,2); const F half=F(.5)+fract(v.border*F(13)), wide=F(lam*kRidge)*half, x=v.edge*F(1/kRidge)/half;
-            const F on=pick(v.border>F(.52),v.fork*(k<6 ? mix(unit,calm,F(.7)) : unit)*F(shown),none), crest=bell((x-unit)*(x-unit)*F(4)), trough=bell(x*x*F(5)), flank=most(bell(x*x*F(.16))*F(1.02)-F(.02),none)*on;       // nothing is left at five widths
-            o.up+=on*wide*(F(.30)*crest-F(.16)*trough); o.light+=on*(crest*F(.25)-trough*F(.5)); o.salt=most(o.salt,flank*(F(.35)+F(.65)*fract(v.border*F(29)))); near=most(near,flank);
-        }
-        return near;
+        if (from==0 && c.grooves>0) furrows(P,n,o,cover);
+        if (from==0) {     // rafts stand higher where nothing sank, too
+            o.up=mix(o.up,b.up,b.sunk)+b.lift; o.salt=mix(o.salt,b.salt,b.sunk)-b.mean; o.light=mix(o.light,b.light,b.sunk); cover+=b.sunk*(unit-cover); }
+        return cover;
     }
-    bool idle() const { return idle_; }
-    /// The first size of ridges too narrow to be worked out every `gap` metres and blended between: the narrowest is half as wide as its size.
-    static int narrow(double gap) { int k=1; while (k<12 && wave(k)*kRidge*.5>gap*4) k+=2; return k; }
-    /// The tile lies round `middle` (of the planet, metres), no place farther than `reach`: ridges that do not come so far are left out.
-    void around(const Vec& middle, double reach) requires std::is_same_v<F,Exact> {
-        const V P{F(middle.x),F(middle.y),F(middle.z)}, n=P*F(1/kind_.radius), q=P+folds(P);
-        for (int k=1;k<12;k+=2) { const double lam=wave(k); away_[k/2]=reach*1.6<lam*.2 && (piece(k,q,n,889u+unsigned(k),unit_(),.004,2).edge[0]-reach*1.6/lam)/kRidge/1.5>5; }
-        // No noise climbs by more than four over one of its cells.
-        calm_=kind_.crust.chaos<=0 || (value(0,P,881)+F(.7)*value(1,P,882)+F(.4)*value(3,P,883))[0]+reach*4*(1/wave(0)+.7/wave(1)+.4/wave(3))<.16;
-        idle_=calm_; for (int k=1;k<12;k+=2) if (!away_[k/2] && kind_.crust.ridges>0 && ramp(.35,1.6,wave(k)*kRidge*1.5/step_)>0) idle_=false;
-    }
+    bool idle() const { return kind_.crust.ridges<=0 && kind_.crust.chaos<=0 && kind_.crust.grooves<=0; }
+    static constexpr int kLines=10;         // sizes of ridges
+    /// The first size of ridges too narrow to be worked out every `gap` metres and blended between.
+    static int narrow(double gap) { int k=0; while (k<kLines && wave(k)*kHalf[k]*.45>gap*5) ++k; return k; }
 
     /// What lies on a crust. No wind has ever blown here: no drifts and no ripples, only hummocks, cracks of the cold, lumps thrown
     /// about, and frost that rounds everything. Below some centimetres the mesh leaves the word to the grains of the shader.
@@ -199,13 +214,20 @@ public:
         for (int k=8;k<sizes;++k) { const double lam=wave(k), w=drawn(k,2,4); if (w<=0) break; const F v=value(k,P,951u+unsigned(k)); o.up+=v*F(lam*(k<15 ? .040 : k<18 ? .032 : .020))*uneven; if (k>9 && k<16) low+=v*F(.5); o.light+=v*F(.07);
             // Frost is left on what stands up and dust gathers below, so both follow the same waves; clear ice mixes them another way.
             const double part=1/(1+.30*std::max(0,k-9)); lag-=v*F(part); film+=v*F((k&1 ? -1.15 : 1.)*part); }
+        F peak(0);
+        if (c.knobs>0) for (int k=6;k<13;k+=2) {        // what is left of rims and hills: ice too steep for the dust to stay
+            const double lam=wave(k), w=drawn(k,4,16)*c.knobs; if (w<=0) break;
+            const F herd=smooth(.05,.40,value(k-4,P,991)+F(.6)*value(k-3,P,992)); if (!any(herd>none)) continue;
+            const F t=most(value(k,P,975u+unsigned(k))+F(.40)*value(k+1,P,985u+unsigned(k))+F(.12)*value(k+3,P,993u+unsigned(k))-F(.62)+F(.42)*herd,none)*herd; if (!any(t>none)) continue;
+            o.up+=t*F(lam*.36*w); peak=most(peak,smooth(.05,.34,t+F(.30)*value(k+2,P,995u+unsigned(k))*pick(t>none,unit,none))*F(w*.75)*smooth(0,.06,t));
+        }
         if (c.pits>0) for (int k=9;k<17;k+=3) {         // each bowl has eaten into its neighbours: sharp rims between round floors
             const double lam=wave(k), w=drawn(k,4,9)*c.pits; if (w<=0) break;
             const F some=smooth(-.40,.05,value(k-3,P,972)); if (!any(some>none)) continue;
             const Piece v=piece(k,P+near_,n,971u+unsigned(k),unit,.03); const F floor=smooth(0,.34,v.edge);
             o.up-=floor*some*F(lam*.055*w)*(F(.6)+F(.8)*v.id); o.light+=(F(.45)-floor)*some*F(.35*w); low-=floor*some*F(.12*w);
         }
-        const double seen=drawn(13,2,6);                // fields of clear ice and of dust have edges once the mesh can carry them
+        const double seen=std::clamp(std::log2(wave(10)/step_/2)/6,0.,1.);     // fields of clear ice and of dust get their edges little by little, over six levels: at once they stood in the land as squares
         const auto part=[&](const F& v, double share) { return share<=0 ? none : mix(F(share),smooth(-.32,.32,v+F((share-.5)*1.9)),F(seen)); };
         o.dust=part(lag,c.dust); F bare=part(film-near*F(.1),c.clear);
         V lump{none,none,none}; for (int k=12;k<21;k+=3) { const double w=drawn(k,2,5); if (w<=0) break; lump=lump+slope(k,P,937u+unsigned(k))*F(wave(k)*.11*w); }     // no straight edges
@@ -221,14 +243,14 @@ public:
                 o.up+=v.up*F(wave(k)*w*(k<15 ? .55 : .75)); o.light+=pick(there,(v.id-F(.4))*F(.2*w),none); o.tint=pick(there,v.id,o.tint);
                 const F face=smooth(.02,.10,v.up)*F(w); bare=mix(bare,pick(v.id>F(1-c.clear*1.6),unit,none),face*F(.8)); o.dust*=unit-face*F(k<16 ? .6 : .2); o.salt*=unit-face*F(.5); }
         }
-        o.salt*=mix(F(.35),smooth(-.4,.5,lag),F(seen)); o.bare=clamp01(bare)*(unit-o.dust); o.frost=(unit-o.bare)*(unit-o.dust);
+        o.dust*=unit-peak*F(.9); o.salt*=mix(F(.85),F(.6)+F(.5)*smooth(-.4,.5,lag),F(seen)); o.bare=clamp01(bare)*(unit-o.dust); o.frost=(unit-o.bare)*(unit-o.dust);
     }
 
     /// Colour of the crust as a factor to that of the map, one on the whole.
     V tinge(const IceAt<F>& i) const {
         const CrustKind& c=kind_.crust; const F unit(1); const auto rgb=[](double r, double g, double b) { return V{F(r),F(g),F(b)}; };
         const V white=rgb(1,1,1), clear=rgb(.80,.89,.96), dark=rgb(c.dark[0],c.dark[1],c.dark[2]), ground=mix(mix(white,clear,i.bare),dark,i.dust), mean=mix(mix(white,clear,F(c.clear)),dark,F(c.dust));
-        const V a{ground.x/mean.x,ground.y/mean.y,ground.z/mean.z}, s=mix(white,rgb(c.stain[0],c.stain[1],c.stain[2]),clamp01(i.salt)*F(c.salt)*(unit-F(.35)*i.bare));
+        const V a{ground.x/mean.x,ground.y/mean.y,ground.z/mean.z}, s=mix(white,rgb(c.stain[0],c.stain[1],c.stain[2]),clamp(i.salt,F(-.4),unit)*F(c.salt)*(unit-F(.35)*i.bare));
         return V{a.x*s.x,a.y*s.y,a.z*s.z}*(unit+F(.12)*clamp01(i.light)-F(.30)*clamp01(-i.light));
     }
 
@@ -266,9 +288,9 @@ public:
     }
 
 protected:       // broken slabs of rock are pieces of a sheet too: Slabs.h
-    static constexpr double kRidge=.022;    // half the width of a double ridge, of its cell
-    IceKind kind_; double step_; bool away_[6]{}, calm_=false, idle_=false;     // what no point of the tile sees: see around()
-    static F unit_() { return F(1); }
+    // Of the ridges of a size: half the width of the widest, of the way to the next one; how common they are; the mean of their stains.
+    static constexpr double kHalf[]={.040,.050,.060,.070,.085,.110,.130,.140,.145,.150}, kOften[]={.05,.02,-.02,-.02,.02,.16,.24,.26,.26,.26}, kMean[]={.075,.085,.10,.075,.065,.06,.05,.045,.04,.04};
+    IceKind kind_; double step_;
     const std::array<typename Frame<F>::Origin,sizes+2>& from_;
     double less_[3][3], more_[3][3];    // of the middle: differences and sums of its turned axes, for the borders where the pieces change their axis
 
@@ -360,8 +382,46 @@ protected:       // broken slabs of rock are pieces of a sheet too: Slabs.h
     /// Bends the borders of all pieces, so that they are not straight.
     V bend(const V& P, int from=3) const { V w{F(0),F(0),F(0)}; for (int k=from;k<19;k+=3) { const double on=drawn(k,6,14); if (on<=0) break; w=w+slope(k,P,901u+unsigned(k))*F(wave(k)*(k<13 ? .040 : .026)*on); } return w; }
 
-    /// Folds of the lines of a crust.
-    V folds(const V& P) const { V w=bend(P)*F(1.4); for (int k=0;k<4;++k) { const double on=drawn(k,2,5); if (on<=0) break; w=w+slope(k,P,905u+unsigned(k))*F(wave(k)*.075*on); } return w; }
+    /// Long arcs of the lines of a crust: the ice cracked along the pull of the tide, which turns from place to place.
+    V arcs(const V& P) const { V w{F(0),F(0),F(0)}; for (const auto& [k,much] : {std::pair{sizes+1,.075},{0,.050},{2,.034},{4,.020},{6,.014},{8,.010}}) { const double on=drawn(k,3,7); if (on<=0) break; w=w+slope(k,P,905u+unsigned(k))*F(wave(k)*much*on); } return w; }
+
+    /// Lanes tens of kilometres wide where the ice was pulled apart: each has its own direction, and blocks tilted side by side within it.
+    void furrows(const V& P, const V& n, IceAt<F>& o, F& cover) const {
+        const double w=drawn(1,8,16); if (w<=0) return;
+        const F unit(1), none(0), half(.5); const V q=P+bend(P,1)*F(1.3); const Piece v=piece(0,q,n,801u,unit,.02,2);
+        const F mine=pick(v.id<F(.66*kind_.crust.grooves),smooth(.004,.035,v.edge),none)*F(w); if (!any(mine>none)) return;
+        const F turn_=fract(v.id*F(57.3)), axis=fract(v.id*F(311.7)); const V r=P+arcs(P);
+        for (int k=3;k<5;++k) {
+            const F here=mine*pick(turn_<half,F(k==3 ? 1. : 0.),F(k==4 ? 1. : 0.)); if (!any(here>none)) continue;
+            const V at=lattice(k,r), t=turned(k,n); const auto pickAxis=[&](const V& a) { return pick(axis<F(.34),a.x,pick(axis<F(.67),a.y,a.z)); };
+            const F x=pickAxis(at), lean=pickAxis(t), flat=smooth(.45,.70,root(most(unit-lean*lean,none))); const auto& f=from_[std::size_t(k)];
+            const F high=here*flat*(F(.75)+F(.5)*value(1,P,803)), old=here*flat*half; o.up*=unit-old; o.salt*=unit-old; o.light*=unit-old; cover+=old*(unit-cover);     // half of what was there is torn up
+            for (const auto& [many,tall] : {std::pair{1,.050},{3,.050},{8,.050},{23,.045}}) {
+                const double lam=wave(k)/many, seen=ramp(2.5,6,lam/step_); if (seen<=0) break;
+                // Tilted blocks: one side long, one steep; none is as high as its neighbour.
+                const F y=x*F(double(many)), fl=whole(y); const Bits b=cells(fl), h=hash(pick(axis<F(.34),Bits(f.c[0]*unsigned(many)),pick(axis<F(.67),Bits(f.c[1]*unsigned(many)),Bits(f.c[2]*unsigned(many))))+b,Bits(unsigned(k)),Bits(unsigned(many)),kind_.seed+805u);
+                const F u=y-fl, e=one<F>(h), top=F(.42)+F(.36)*e, form=pick(u<top,u/top,(unit-u)/(unit-top)), round=form*form*(F(3)-F(2)*form);
+                o.up+=(round*(F(.35)+F(.9)*fract(e*F(7.7)))-F(.40))*high*F(lam*tall*seen); o.light+=(round-half)*high*F(.42*seen);
+            }
+        }
+    }
+
+    /// Where the crust broke into rafts. sunk: 1 in the lumpy matrix between them, which lies lower; moved: how far the raft drifted.
+    struct Broken { F sunk{0.}, up{0.}, lift{0.}, light{0.}, salt{0.}, mean{0.}; V moved{F(0.),F(0.),F(0.)}; };
+    Broken broken(const V& P, const V& n, bool all) const {
+        Broken b; const F unit(1), none(0), half(.5); const double c=kind_.crust.chaos, on=drawn(3,4,10); if (c<=0 || on<=0) return b;
+        const F deep=value(0,P,881)+F(.7)*value(1,P,882)+F(.28)*value(3,P,883)+F(.07)*value(5,P,884)-F(.21+.35*(1-c)); if (!any(deep>none)) return b;
+        const V q=P+bend(P,4)*F(1.6); const F in=smooth(0,.022,deep)*F(on), far=smooth(.02,.30,deep);
+        F raft(0), taken(0), beside(0);         // around a wide raft first the small ones end, then their way changes to its own, all under the matrix
+        for (const auto& [k,keep,gap] : {std::tuple{3,.62,.055},{5,.42,.10}}) {
+            const double w=drawn(k,4,9); if (w<=0) break; const Piece v=piece(k,q,n,885u+unsigned(k),F(keep),.03,2); const F mine=pick(v.id<F(keep),unit,none), body=smooth(gap,gap*2.0,v.edge)*mine*(unit-taken)*F(w), h1=fract(v.id*F(57.3)), h2=fract(v.id*F(171.9)), h3=fract(v.id*F(311.7));
+            b.moved=b.moved+V{h1-half,h2-half,h3-half}*(F(wave(k)*.9)*far*mine*smooth(gap*.8,gap,v.edge)*(unit-beside));
+            b.lift+=body*F(wave(k))*((h1-F(.3))*F(k==3 ? .014 : .010)+(v.x*(h2-half)+v.y*(h3-half))*F(.040))*far; raft=most(raft,body); taken=most(taken,mine*smooth(gap*.05,gap*.40,v.edge)); beside=most(beside,mine*smooth(gap*.42,gap*.75,v.edge));
+        }
+        b.sunk=in*(unit-raft); b.mean=in*F(.30); if (!all || !any(b.sunk>none)) return b;
+        F lumps(0); for (int k=5;k<10;++k) { const double w=drawn(k,2.5,5); if (w<=0) break; const F v=value(k,q,711u+unsigned(k)); lumps+=(size(v)*F(-1.6)+F(.42))*F(wave(k)*(k<7 ? .075 : .050)*w); b.light+=v*F(.12*w); }
+        b.up=lumps-F(60); b.salt=F(.85)-smooth(0,34,lumps)*F(.5); b.light=b.light-F(.10); return b;
+    }
 
     /// The skin of old ice and snow: drifts along the wind, sastrugi, crust, grains.
     void skin(const V& P, const V& n, const F& deep, IceAt<F>& o) const {

@@ -19,7 +19,7 @@ const T = window.T || Object.assign((t, v) => v ? t.replace(/\{(\w+)\}/g, (m, k)
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 // The site keeps the models packed under their own names (examples/site.py); some servers unpack them themselves.
 const inflate = async b => { const h = new Uint8Array(b, 0, 2); return h[0] === 31 && h[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : b; };
-const fetched = {}, get = (u, how = "json") => fetched[u] = fetched[u] || fetch(HERE + u + V).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return r[how](); });
+const fetched = {}, get = (u, how = "json") => fetched[u] = fetched[u] || fetch(window.SITE && SITE.models && /^models\/[^/]*\.glb$/.test(u) ? SITE.models + "craft/" + u.slice(7) : HERE + u + V).then(r => { if (!r.ok) throw new Error(u + ": " + r.status); return r[how](); });
 const calm = matchMedia("(prefers-reduced-motion: reduce)"), phone = matchMedia("(pointer: coarse)").matches;
 
 /* ---------- models ------------------------------------------------------------------------------------ */
@@ -309,7 +309,10 @@ class Fleet {
 
   /* ----- a flight: speed goes with the height, so far ways are flown high and fast ----- */
   fly(id) {
-    if (this.scene) { const c = this.find(id); return !!c && this.scene.craft(c.id); }
+    if (this.scene) {      // at a link the card comes before the scene knows its craft: asked again until it does, while the card is open
+      const c = this.find(id), me = this.asked = (this.asked || 0) + 1; if (!c) return false; if (this.scene.craft(c.id)) return true;
+      let left = 60; const again = () => setTimeout(() => { if (me === this.asked && this === fleet && this.shown === c && !this.scene.craft(c.id) && --left) again(); }, 500); again(); return false;
+    }
     const c = this.find(id), v = this.v; if (!c) return; const live = this.track(c), star = this.data.body === "sun"; if (abroad(c)) { window.GENESIS_EXPLORE.go(c.live); return; } if (!(c.dir || c.conic)) return; if (c.model) { this.paint.again(c.pose); this.paint.model(c.pose); } const site = this.data.body === "moon" && c.group === "ground"; if (site) dispatchEvent(new CustomEvent("genesis:craft", { detail: { open: true, world: this.world, at: { lat: c.at.lat, lon: c.at.lon, distance: this.reach(c) * 2.7 } } })); else this.tell(true); if (v.orbit) v.leave(); this.halt(); this.held = c; const s = this.reach(c); this.goal = { c, s }; const to = c.conic ? unit(this.place(c)) : c.dir, d0 = v.cam.dist * this.unit, d1 = s * 2.7, from = v.cam.dir, th = Math.acos(clamp(dot(from, to), -1, 1)), rise = this.lifted || 0, top = Math.max(Math.min(th * v.R * 1.3, v.R * 1.8), c.conic ? len(add(this.place(c), mul(from, -v.R - rise))) * .5 : 0), hump = Math.max(0, Math.log(top + 1) - Math.max(Math.log(d0), Math.log(d1))), L = u => mix(Math.log(d0), Math.log(d1), u) + hump * 4 * u * (1 - u);
     const way = [0]; for (let i = 1; i <= 128; i++) way[i] = way[i - 1] + Math.exp(L((i - .5) / 128)); const axis = th > 1e-9 ? unit(cross(from, to)) : [0, 1, 0]; const sun0 = star ? mul(to, -1) : this.sun(), high = c.conic || this.height(c), want = !live && !star && dot(sun0, to) < (this.v.g && this.v.g.overcast && !high ? .45 : .3) && !(v.g && v.g.locked), side = unit(cross([0, 1, 0], to)), sun1 = want ? unit(add(add(mul(to, .62), side, .66), this.north(to), .22)) : sun0; c.moved = want; if (want) this.facade.sunny = false;   // else solar.js puts the Sun back where it is now
     const w = v.cam, N = this.north(to), E = cross(N, to), h2 = high || !(v.g && v.g.overcast) ? Math.atan2(-dot(sun1, E), -dot(sun1, N)) + .75 : 35 * RAD, h1 = w.head + (((h2 - w.head + Math.PI) % TAU + TAU) % TAU - Math.PI);   // the sun behind the shoulder

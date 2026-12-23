@@ -1,5 +1,6 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
 #include "Drifts.h"
+#include "Graded.h"
 #include "EarthPatches.h"
 #include "Ground.h"
 #include "Json.h"
@@ -35,11 +36,11 @@ std::vector<std::uint8_t> three(Picture& p) {
 CrustKind crustOf(std::string_view name, double craters) {
     CrustKind c; const double t=std::clamp((.55-craters)/.30,0.0,1.0), fresh=t*t*(3-2*t);
     c.ridges=c.chaos=fresh; c.salt=0;
-    if (name=="Europa") c={1,1,.7,.85,.16,.03,0,1,.8,{.90,.77,.68},{.60,.50,.42}};
-    else if (name=="Enceladus") c={.8,.35,.95,.45,.07,0,0,.9,.5,{.80,.93,1.02},{.8,.8,.8}};
-    else if (name=="Ganymede") c={.12,0,.5,.8,.10,.48,0,.7,0,{1,1,1},{.50,.45,.39}};
-    else if (name=="Callisto") c={0,0,.55,1,.05,.90,.25,.7,0,{1,1,1},{.42,.37,.32}};
-    else if (name=="Triton") c={.6,.3,.25,.45,.42,.06,.75,.45,.6,{1.02,.90,.85},{.50,.42,.38}};
+    if (name=="Europa") c={1,1,.7,.85,.16,.03,0,1,1,{.76,.56,.43},{.73,.67,.62}};
+    else if (name=="Enceladus") c={.8,.35,.95,.45,.07,0,0,.9,.5,{.80,.93,1.02},{.8,.8,.8},.55};
+    else if (name=="Ganymede") c={.12,0,.5,.8,.10,.48,0,.7,0,{1,1,1},{.50,.45,.39},.3,1};
+    else if (name=="Callisto") c={0,0,.55,1,.05,.90,.25,.7,0,{1,1,1},{.42,.37,.32},0,0,1};
+    else if (name=="Triton") c={.4,.3,.25,.45,.42,.06,.75,.45,.6,{1.02,.90,.85},{.50,.42,.38}};
     else if (name=="Pluto") c={.1,0,.35,.6,.26,.30,1,.65,.4,{.94,.80,.69},{.66,.54,.45}};
     return c;
 }
@@ -104,7 +105,7 @@ std::unique_ptr<Surface> open(Maps m) {
     if (l.earth) s.reefY=.5;
     for (std::size_t i=0;i<f.life.size();i+=3) { s.warmth.push_back(f.ground[i+1]); s.ice.push_back(f.life[i+2]); }
     std::unique_ptr<Surface> ground=std::make_unique<Ground>(l,std::move(f));
-    if (l.earth) ground=std::make_unique<Patches>(std::make_unique<Scars>(std::move(ground)),earthPatches());
+    if (l.earth) ground=std::make_unique<Patches>(std::make_unique<Graded>(std::make_unique<Scars>(std::move(ground))),earthPatches());
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;
     return std::make_unique<Seabed>(std::make_unique<Volcanoes>(std::move(ground),earth ? std::span<const Volcano>(kEarthVolcanoes) : own),std::move(s));
