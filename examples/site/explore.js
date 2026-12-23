@@ -193,14 +193,16 @@ function locate(s,near){
 $('#here').addEventListener('click',()=>{const v=active();if(!v)return;v.rise?v.rise(true):v.home();if(v.wake)v.wake();});
 // The place under the camera, and a link that opens the same view
 const degrees=(x,a,b,n)=>T(x<0?b:a,{x:fmt(Math.abs(x),n).replace(/^(\d+)$/,'$1')});let spot='',told=0;
+// The plate is as wide as the longest place needs, digits as zeros: it does not breathe while the camera flies over 9°, 10° and 100°.
+function plate(t,wide){const e=$('#spot').firstChild;if(e.dataset.wide!==wide){e.dataset.wide=wide;e.replaceChildren(document.createElement('span'),...wide.split('\n').map(x=>{const i=document.createElement('i');i.setAttribute('aria-hidden',true);i.textContent=x;return i;}));}e.firstChild.textContent=t;}
 function where(s,h){
   const e=$('#spot'),on=!s.orbit&&isFinite(s.lat)&&now.kind!=='belt'&&(now.kind!=='craft'||now.tiny);if(e.hidden===on)e.hidden=!on;if(!on||told)return;const n=clamp(Math.ceil(Math.log10(1.1e5/Math.max(s.distance||h,1)))+2,1,6),lon=((s.lon+540)%360)-180;
   const sea=now.id==='earth'&&s.ground!=null&&s.distance<2e5?' · '+T(s.ground<0?'под уровнем моря {h}':'над морем {h}',{h:window.GenesisOrbit.distanceText(Math.abs(s.ground))}):'';
-  const t=degrees(s.lat,'{x}° с. ш.','{x}° ю. ш.',n)+' '+degrees(lon,'{x}° в. д.','{x}° з. д.',n)+sea;if(t!==spot)e.firstChild.textContent=spot=t;
+  const t=degrees(s.lat,'{x}° с. ш.','{x}° ю. ш.',n)+' '+degrees(lon,'{x}° в. д.','{x}° з. д.',n)+sea;if(t!==spot){spot=t;const all=[];for(const a of [88,-88])for(const b of [188,-188])all.push((degrees(a,'{x}° с. ш.','{x}° ю. ш.',n)+' '+degrees(b,'{x}° в. д.','{x}° з. д.',n)+sea).replace(/\d/g,'0'));plate(t,all.join('\n'));}
 }
 const link=()=>{const s=active().state(),r=(x,n)=>+x.toFixed(n),u=new URL(location.href);u.search='';u.hash=`${now.id}@${r(s.lat,6)},${r(s.lon,6)},${r(s.distance,s.distance<100?2:0)},${r(s.tilt,1)},${r(s.heading,1)}`;return u.href;};
 $('#spot').addEventListener('click',async()=>{const e=$('#spot'),text=spot+'\n'+link();try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();document.execCommand('copy');a.remove();}
-  e.firstChild.textContent=T('Ссылка скопирована');e.classList.add('done');clearTimeout(told);told=setTimeout(()=>{told=0;spot='';e.classList.remove('done');const v=active();if(v)height(v);},1600);});
+  plate(T('Ссылка скопирована'),e.firstChild.dataset.wide||'');e.classList.add('done');clearTimeout(told);told=setTimeout(()=>{told=0;spot='';e.classList.remove('done');const v=active();if(v)height(v);},1600);});
 let arrive=null;                            // the view a link asks for, taken once its world is there, in the light of the morning
 const rodMarks=[...document.querySelectorAll('#rod span')];
 let stage='';
@@ -313,7 +315,7 @@ const GAS={'N₂':'#6f8fe8','N2':'#6f8fe8','O₂':'#5fd0c5','O2':'#5fd0c5','CO�
 const pic=(g,im,x,y,r)=>{if(im.complete&&im.naturalWidth)g.drawImage(im,x-r,y-r,2*r,2*r);};
 const melt=(g,w,was,is)=>{const k=w.melt??1;if(k<1&&w.was){g.globalAlpha=1-k;was(w.was);g.globalAlpha=k;}is();g.globalAlpha=1;};   // the last world dissolves into the next
 const face=(g,w,x,y,r)=>melt(g,w,o=>pic(g,thumb(o.thumb),x,y,r),()=>pic(g,thumb(w.thumb),x,y,r));
-const sun=(g,w,x,y,r)=>melt(g,w,o=>GenesisStar.paint(g,x,y,r,o.starK),()=>GenesisStar.paint(g,x,y,r,w.toK||w.starK));
+const sun=(g,w,x,y,r,far)=>melt(g,w,o=>GenesisStar.paint(g,x,y,r,o.starK,1,far),()=>GenesisStar.paint(g,x,y,r,w.toK||w.starK,1,far));
 const draw={
   heat(w){const p=pen('i-heat');if(!p)return;const {g,w:W,h:H}=p,y=H*.5,hot=w.hot||500,pos=c=>{const v=Math.asinh(c/60),a=Math.asinh(-260/60),b=Math.asinh(hot/60);return clamp((v-a)/(b-a),0,1)*(W-12)+6;};
     const q=g.createLinearGradient(6,0,W-6,0);for(const [c,k] of [[-260,'#3a4a9e'],[-60,'#6fa7ff'],[0,'#dff0ff'],[25,'#b9e28c'],[60,'#ffd36a'],[150,'#ff8a3c'],[500,'#d8291c'],...(hot>505?[[1500,'#ff9d4a'],[6000,'#fff3d6']]:[])])q.addColorStop((pos(c)-6)/(W-12),k);
@@ -334,7 +336,7 @@ const draw={
     g.fillStyle='#fff';g.fillRect(W*.12,y0-top*k-2*r,W*.36,1);g.fillStyle='#0008';g.beginPath();g.ellipse(X,y0+1,r*(1.2-.5*h/top),3,0,0,7);g.fill();
     const rgb=starRGB(w.starK),q=g.createRadialGradient(X-r*.4,y0-r-h*k-r*.45,r*.1,X,y0-r-h*k,r*1.05);q.addColorStop(0,`rgb(${rgb})`);q.addColorStop(.18,'#c9d0dc');q.addColorStop(.55,'#6c7686');q.addColorStop(.86,'#1d222d');q.addColorStop(1,'#475064');g.fillStyle=q;g.beginPath();g.arc(X,y0-r-h*k,r,0,7);g.fill();},
   star(w){const p=pen('i-star');if(!p||!w.au)return;const {g,w:W}=p,H=Math.max(12,p.h-20),size=inSky(w),k=Math.min((H-4)/Math.max(size,1)*.58,(W-24)/(size+1)*.66,H*.5),a=size*k/2,b=k/2,gap=Math.min(34,W*.14),x1=(W-2*a-2*b-gap)/2+a,x2=x1+a+gap+b,y=H/2;
-    sun(g,w,x1,y,a);if(w.id!=='earth'){GenesisStar.paint(g,x2,y,b,5772,.6);
+    sun(g,w,x1,y,a,Math.min(y,x1));if(w.id!=='earth'){GenesisStar.paint(g,x2,y,b,5772,.6,Math.min(y,W-x2));
       g.fillStyle='#c5cfe4';g.textAlign='center';const l=T('отсюда'),m=T('с Земли'),d=(g.measureText(l).width+g.measureText(m).width)/2+14-(x2-x1),q=Math.max(0,d/2);g.fillText(l,Math.max(x1-q,g.measureText(l).width/2),p.h-6);g.fillText(m,Math.min(x2+q,W-g.measureText(m).width/2),p.h-6);}},
   // The orbit from above, with its true shape: the star in the focus, the nearest point on the left, the farthest on
   // the right. The planet starts where it is today and keeps Kepler's pace, faster near the star.

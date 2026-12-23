@@ -8,7 +8,9 @@
 //   macro.give(device, body, name, form, look);                     // both as 512 x 1024 RGBA8 straight alpha, as they are in the files
 //   macro.bind(device, frame, texture, block);                      // before the ground of frame.body is drawn
 //   fragment = ... + Macro::glsl(texture, block, lean) + ... macroGround(...)
+#include "Grains.h"
 #include "Layer.h"
+#include "Leaves.h"
 #include "../../tools/macro/EngineGlsl.h"
 #include "engine/data/Json.h"
 #include <algorithm>
@@ -37,11 +39,13 @@ public:
         const bool life=P["canopy"].isObject() || P["ground"].isObject(), water=g.getStr("sea")=="water", air=press>=60;
         Names out;
         if (!air) out={"regolith","regolith","rock","","","","",""};
+        else if (g.getStr("climate")=="titan") out={"sand_organic","soil_organic","rock","","","","",""};
         else if (g.getBool("overcast")) out={"dust","dust","rock","","","","",""};
         const std::map<std::string,double> flag{{"air",air},{"life",life},{"wet",water},{"shore",water},{"dry",!water && !life},{"hot",warm>300},{"cold",warm< -20},
             {"volcanic",g.getBool("volcanic")},{"drysea",!water && air && warm>-20 && warm<120}},
             range{{"rain",rain},{"warm",warm},{"dark",1-std::min(1.0,light(rock)/.30)},{"rust",std::clamp((soil[0]/std::max(soil[2],.004)-1.6)/5,0.0,1.0)}};
         const auto leafName=P["canopy"].getStr("leaf"); const bool needle=leafName.find("needle")!=std::string::npos || leafName.find("scale")!=std::string::npos || leafName.find("spine")!=std::string::npos;
+        const std::string shed=needle ? "needle" : leafName.find("frond")!=std::string::npos ? "frond" : "broad";       // what a tree drops
         std::array<double,kSlots> best{};
         for (const auto& [name,m]:layers.members()) {
             const auto& where=m["where"]; const auto slot=where.getStr("slot");
@@ -50,7 +54,7 @@ public:
             double fit=1;
             for (const auto& [k,v]:where.members()) {
                 if (k=="slot") continue;
-                if (k=="leaf") { fit=(v.str()=="needle")==needle ? fit+2 : 0; }
+                if (k=="leaf") { fit=v.str()==shed ? fit+2 : 0; }
                 else if (v.isArray()) { const auto i=range.find(k); const double x=i==range.end() ? 0 : i->second; fit=x>=v[0].toDouble(0) && x<=v[1].toDouble(0) ? fit+1.5 : 0; }
                 else { const auto i=flag.find(k); fit=i!=flag.end() && i->second==v.toDouble(0) ? fit+(k=="shore" ? -.5 : 1) : 0; }
                 if (fit<=0) break;
@@ -64,6 +68,7 @@ public:
         if (out[Loose].empty()) out[Loose]="sand";
         if (out[Plain].empty()) out[Plain]=life ? "soil" : "pebbles";
         if (out[Bare].empty()) out[Bare]="rock";
+        if (!air && G.getStr("kind")=="ice") out[Snow]="frost";        // nothing ever melts it or packs it by wind: crystals with whole faces
         if (out[Snow].empty()) out[Snow]="snow";
         if (!P["canopy"].isObject()) out[Litter]=out[Moss]=out[Twigs]="";
         if (P["ground"].isObject() && out[Meadow].empty()) out[Meadow]=rain<500 ? "straw" : "turf";
@@ -92,6 +97,8 @@ public:
             for (std::size_t l=0;l<nodes;++l) { const auto& f=p["surface"][l]; const auto v=[&](std::size_t n) { return f[n].toDouble(0); }; auto* to=u.mcL[(std::size_t(i)*3+l)*3];
                 set(to,v(0)+8*v(7),v(1),v(2),v(3)); set(to+4,v(4),v(5),v(6),v(8)); to[8]=float(v(9)); }
             if (m["grit"].isArray()) { u.mcL[std::size_t(i)*9+2][1]=float(m["grit"][0].toDouble(0)); u.mcL[std::size_t(i)*9+2][2]=float(macro::kBlock/std::round(macro::kBlock/m["grit"][1].toDouble(.004))); }
+            const auto bed=[&](std::size_t n) { return m["bed"].isArray() ? m["bed"][n].toDouble(0) : 0.; }; set(u.bedA[i],bed(0),bed(1),bed(2),bed(3)); set(u.bedB[i],bed(4),bed(5),bed(6),bed(7)); set(u.bedC[i],bed(8),bed(9),bed(10),bed(11));
+            const auto fallen=[&](std::size_t n) { return m["leaves"].isArray() ? m["leaves"][n].toDouble(0) : 0.; }; set(u.leafA[i],fallen(0),fallen(1),fallen(2),fallen(3)); set(u.leafB[i],fallen(4),fallen(5),fallen(6),0);
             if (std::find(ask.begin(),ask.end(),name)==ask.end()) ask.push_back(name);
         }
         b.left=int(ask.size()); b.all=b.left; return ask;
@@ -136,6 +143,10 @@ public:
         const Vec t1=planet::normalize(F.across-up*planet::dot(up,F.across)), t2=planet::cross(up,t1);
         const auto s1=f.toSceneAxis(t1), s2=f.toSceneAxis(t2), s3=f.toSceneAxis(up);
         set(u.flat[0],s1.x,s1.y,s1.z,planet::dot(t1,F.across)); set(u.flat[1],s2.x,s2.y,s2.z,planet::dot(t1,F.along)); set(u.flat[2],s3.x,s3.y,s3.z,planet::dot(t2,F.along));
+        // Grains need a chart without stretch, or they all lie one way: the level plane at the middle of the square of about a kilometre the eye is in.
+        { const double squares=std::max(1.,std::round(f.radius*planet::kPi/2/std::min(1000.,f.radius/60))), i=(std::floor((x+1)*.5*squares)+.5)/squares, j=(std::floor((y+1)*.5*squares)+.5)/squares;
+          const Vec up0=planet::onFace(planet::faceOf(f.eye,x,y),i*2-1,j*2-1), a0=planet::normalize(F.across-up0*planet::dot(up0,F.across)), near_[3]={a0,planet::cross(up0,a0),up0}, away=f.eye-up0*f.radius;
+          for (int k=0;k<3;++k) { const auto a=f.toSceneAxis(near_[k]); const double at=planet::dot(away,near_[k]), n=std::floor(at/macro::kBlock); set(u.near_[k],a.x,a.y,a.z,at-n*macro::kBlock); u.nearBlock[k]=std::int32_t(n); } u.nearBlock[3]=0; }
         set(u.more,f.unit,f.sun.x,f.sun.y,f.sun.z);
         dev.setTexture(texture,b.form); dev.setTexture(texture+1,b.look); dev.setUniforms(block,&u,sizeof u);
     }
@@ -148,13 +159,13 @@ public:
         const auto t=[&](int i) { return "tex"+std::to_string(texture+i); };
         return "uniform highp sampler2DArray "+t(0)+";\nuniform highp sampler2DArray "+t(1)+";\n#define MC_FORM "+t(0)+"\n#define MC_LOOK "+t(1)+"\n#define MC_LEAN "+(lean ? "1" : "0")+
             "\nlayout(std140) uniform U"+std::to_string(block)+" { vec4 mcAxis[3]; ivec4 mcBlock; vec4 mcFlat[3]; vec4 mcMore; vec4 mcReady[3]; vec4 mcForm[12]; vec4 mcMean[12]; vec4 mcOwn[12];"
-            " vec4 uMcA[12]; vec4 uMcB[12]; vec4 uMcG[12]; vec4 uMcS[12]; vec4 uMcT[12]; uvec4 uMcK[12]; vec4 uMcL[108]; };\n"+"#define MC_POPULATIONS "+(lean ? "1" : "3")+"\n"+macro::engineGlsl(true)+kSkin+kGround;
+            " vec4 uMcA[12]; vec4 uMcB[12]; vec4 uMcG[12]; vec4 uMcS[12]; vec4 uMcT[12]; uvec4 uMcK[12]; vec4 uMcL[108]; vec4 mcBedA[12]; vec4 mcBedB[12]; vec4 mcBedC[12]; vec4 mcLeafA[12]; vec4 mcLeafB[12]; vec4 mcNear[3]; ivec4 mcNearBlock; };\n"+"#define MC_STEPS "+(lean ? "2" : "4")+"\n"+"#define MC_POPULATIONS "+(lean ? "1" : "3")+"\n"+macro::engineGlsl(true)+kSkin+kGround;
     }
 
 private:
     struct alignas(16) Uniforms {
         float axis[3][4]; std::int32_t block[4]; float flat[3][4], more[4], ready[3][4], form[kSlots][4], mean[kSlots][4], own[kSlots][4];
-        float mcA[kSlots][4], mcB[kSlots][4], mcG[kSlots][4], mcS[kSlots][4], mcT[kSlots][4]; std::uint32_t mcK[kSlots][4]; float mcL[kSlots*9][4];
+        float mcA[kSlots][4], mcB[kSlots][4], mcG[kSlots][4], mcS[kSlots][4], mcT[kSlots][4]; std::uint32_t mcK[kSlots][4]; float mcL[kSlots*9][4], bedA[kSlots][4], bedB[kSlots][4], bedC[kSlots][4], leafA[kSlots][4], leafB[kSlots][4], near_[3][4]; std::int32_t nearBlock[4];
     };
     struct Body { Names names; Uniforms u{}; gfx::TextureHandle form, look; int left=0, all=0; };
     std::map<int,Body> bodies_; aiverse::Json table_;
@@ -180,9 +191,10 @@ private:
     inline static const std::string kSkin=
 #include "MacroSkin.inc"
     ;
-    inline static const std::string kGround=R"glsl(
+    inline static const std::string kGround=std::string(kGrainGlsl)+R"glsl(
 float mcHash(ivec2 c,uint k){ return macroHash(k,c,0u); }
 float mcNoise(ivec2 b,vec2 p,float size,uint k){ int m=int(8./size+.5); vec2 q=p/size,c=floor(q),f=q-c; f=f*f*(3.-2.*f); ivec2 a=b*m+ivec2(c); return mix(mix(mcHash(a,k),mcHash(a+ivec2(1,0),k),f.x),mix(mcHash(a+ivec2(0,1),k),mcHash(a+ivec2(1,1),k),f.x),f.y); }
+)glsl"+kLeafGlsl+R"glsl(
 // One copy of a sheet round a corner of the lattice, turned and shifted by the corner's own number. fit: metres of the chart to metres of the ground.
 void mcLay(int i,ivec2 id,vec2 d,mat2 fit,vec2 gx,vec2 gy,float w,inout vec4 form,inout vec4 look){
   float a=mcHash(id,71u)*6.2831853,c=cos(a),s=sin(a),side=mcForm[i].x; mat2 R=mat2(c,s,-s,c)*fit; vec2 uv=R*d/side+vec2(mcHash(id,72u),mcHash(id,73u)); mat2 G=R/side;
@@ -201,8 +213,44 @@ void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out vec4 for
 }
 // Patches of tens of metres, the same from every eye: size in whole blocks of 8 m.
 float mcBroad(ivec2 b,vec2 p,int size,uint k){ ivec2 c=ivec2(floor(vec2(b)/float(size))); vec2 f=(vec2(b-c*size)+p/8.)/float(size); f=f*f*(3.-2.*f); return mix(mix(mcHash(c,k),mcHash(c+ivec2(1,0),k),f.x),mix(mcHash(c+ivec2(0,1),k),mcHash(c+ivec2(1,1),k),f.x),f.y); }
+vec3 mcSlope=vec3(0);    // the lie of the ground over a hand's breadth, set before macroGround(); without it every pixel asks its own normal
 float mcSea=-1.;    // metres of water over the ground, set before macroGround(); lava that came out there lies in pillows
+// bed_: single bright stones of a sheet are drawn as bodies near by, so the sheet only keeps its broad tones.
+vec3 mcEven(vec3 c){ float l=dot(c,vec3(.33333)); c=mix(c,vec3(l),.55); return c*(min(l,1.+.20*(1.-exp(-max(l-1.,0.)*2.5)))/max(l,.001)); }
 bool mcHas(int i){ return mcReady[i>>2][i&3]>.5; }
+// Clumps of grains: round heaps and hollows of random size strewn over a lattice, from 6 mm down to a pixel. A lattice of noise would show its lines.
+vec3 mcClump(ivec2 b,vec2 p,float px,uint k){ vec3 sum=vec3(0); float size=.00625,much=1.; for(int o=0;o<5;o++){ float on=smoothstep(2.,5.,size/px); if(on<=0.) break; float N=floor(8./size+.5); vec2 q=p/size,c=floor(q),f=q-c;
+    for(int e=0;e<9;e++){ ivec2 at=ivec2(e%3-1,e/3-1); vec4 r=mcBytes(mcDice(ivec2(c)+at+b*int(N),k+uint(o)).x); vec2 d=f-vec2(at)-r.xy; float R=.55+.45*r.z,g=1.-dot(d,d)/(R*R); if(g>0.){ float a=(r.w-.5)*2.; sum+=vec3(d*(4.*a*g/(R*R)*.35),a*g*g)*much*on; } } size*=.5; much*=.8; } return sum; }
+// ----- loose matter, a grain at a time: whole bodies at their own heights, turned every way, cut by the ray from the eye. The engine's layer of caps
+// that stand on one plane reads as scales from the side. mcBedA: width of a grain in metres, share of coarse ones, how angular, how flat;
+// mcBedB: how much light goes through, share of dust that buries them, granules of millimetres on top, how the faces glint;
+// mcBedC: shares of dark, amber and pale grains; the rest have the colour of the ground, and so has their mean; how grey the dark and the amber are.
+// alb, n, rough, sky, lit: what the larger relief gives, changed in place; h: the normal in the chart, v to the eye, sun to the star.
+void mcBed(int i,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout vec3 alb,inout vec3 h,inout float rough,inout float sky,inout float lit){
+  vec4 A=mcBedA[i],B=mcBedB[i]; float D=A.x; if(D<=0.) return; uint key=uMcK[i].x; vec3 w=normalize(vec3(v.xy,max(v.z,.16)));
+  float fine=smoothstep(1.4,3.6,D/px),some=smoothstep(1.4,3.6,D*1.7/px),gran=smoothstep(1.6,4.,.0011/px);
+  // Grains too small to be seen one by one still lie in clumps, so the ground does not turn smooth where they end.
+  vec3 heaps=mcClump(block,p,px,key+90u),clump=heaps*(1.-fine*.85); h=normalize(h+vec3(clump.xy*.16,0)); alb*=1.+clump.z*.16;
+  if(gran<=0.) return;
+  McHit hit=McHit(-1e9,vec3(0,0,1),uvec2(0),0.,0.); float far=.02;
+  // Dust fills the bed up to a level that rises and falls.
+  float swell=mcNoise(block,p,.015625,41u)*.6+mcNoise(block,p,.00390625,42u)*.4,level=D*mix(-1.2,1.5,smoothstep(0.,1.,B.y+(swell-.5)*.9*B.y));
+  hit.t=level/w.z; bool grain=false; McHit bare=hit;
+  if(B.z>0.){ mcPile(block,.0088,B.z*.5,vec2(.10,.30),vec2(.02,.10),A.z*.7,A.w,key+11u,vec3(p,0),w,-far,far,hit); mcPile(block,.0034,B.z,vec2(.10,.30),vec2(.0,.12),A.z*.8,A.w,key+12u,vec3(p,0),w,-far,far,hit); }
+  if(some>0.) mcPile(block,D*2.7,A.y,vec2(.28,.46),vec2(-.10,.10),A.z,A.w,key+13u,vec3(p,0),w,-far,far,hit);
+  if(fine>0.){ mcPile(block,D*1.02,1.,vec2(.36,.60),vec2(-.34,.16),A.z,A.w,key+14u,vec3(p,0),w,-far,far,hit); if(hit.t<0.) mcPile(block,D*.90,1.,vec2(.40,.62),vec2(-.95,-.45),A.z,A.w,key+15u,vec3(p,0),w,-far,far,hit); }
+  grain=hit.t>bare.t; float seen=grain?smoothstep(1.4,3.6,2.*hit.r/px):0.; vec3 at=vec3(p,0)+w*hit.t; vec3 grit=macroGrit(key+77u,block,at.xy,.0005,px);
+  // The star reaches it past its neighbours?
+  float shade=1.,cast_=1.; if(sun.z>.02){ McHit s=McHit(D*.10,vec3(0),uvec2(0),0.,0.); vec3 l=normalize(vec3(sun.xy,max(sun.z,.2))),o=at+hit.n*D*.03; float e=D*.10;
+    if(fine>0.){ mcPile(block,D*1.02,1.,vec2(.36,.60),vec2(-.34,.16),A.z,A.w,key+14u,o,l,e,far,s); if(s.t<=e) mcPile(block,D*2.7,A.y,vec2(.28,.46),vec2(-.10,.10),A.z,A.w,key+13u,o,l,e,far,s); }
+    if(s.t>e&&s.id!=hit.id) shade=B.x*.55;
+    if(B.z>0.){ s.t=e; mcPile(block,.0034,B.z,vec2(.10,.30),vec2(.0,.12),A.z*.8,A.w,key+12u,o,l,e,far,s); mcPile(block,.0088,B.z*.5,vec2(.10,.30),vec2(.02,.10),A.z*.7,A.w,key+11u,o,l,e,far,s); if(s.t>e&&s.id!=hit.id) cast_=0.; }
+    if(grain&&hit.r>D*1.2) cast_*=smoothstep(-.02,.42,dot(hit.n,sun)); cast_=max(cast_,B.x*.85); }
+  float deep=clamp((at.z-max(level,-D*.8))/(D*.9)+.10,0.,1.),open=mix(.30,1.,deep);
+  if(grain){ vec4 e=mcBytes(hit.id.y*0x9E3779B1u^hit.id.x); vec4 M=mcBedC[i]; float c1=M.x,c2=c1+M.y,c3=c2+M.z; vec3 K1=mix(vec3(.45,.49,.56),vec3(.48),M.w),K2=mix(vec3(1.50,1.,.62),vec3(1.25,1.18,1.05),M.w); const vec3 K3=vec3(2.3,2.2,2.); vec3 k=e.y<c1?K1:e.y<c2?K2:e.y<c3?K3:vec3(1); k/=1.+(K1-1.)*M.x+(K2-1.)*M.y+(K3-1.)*M.z; if(hit.r>D*1.5) k=mix(k,vec3(dot(k,vec3(.3333))),.35)*.5+.5; float body=.78+.44*e.x;
+    vec3 stone=alb*k*body*(1.+grit.z*.35); alb=mix(alb,stone,seen); vec3 N=normalize(hit.n+vec3(grit.xy*.16,0)); N=normalize(mix(N,sun,B.x*.30)); h=normalize(mix(h,N,seen)); rough=mix(rough,mix(.88,.34,B.w*step(.45,e.z)),seen); }
+  else { h=normalize(h+vec3(grit.xy*.10*gran+heaps.xy*.16*fine,0)); alb*=mix(1.,.92+.16*swell,gran*B.y)*(1.+heaps.z*.18*fine); }
+  float all_=grain?seen:fine; sky*=mix(1.,open,all_); lit*=mix(1.,shade,all_)*mix(1.,cast_,gran); alb*=mix(1.,1.42,fine*(1.-B.y)); alb/=max(1.,max(alb.r,max(alb.g,alb.b))/.97); }
 void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,out float rough,out float sky,out float lit){
   float flow=clamp(lie.x+lie.y-1.,0.,1.); lie.xy-=flow; rough=.92; sky=1.; lit=1.; vec3 d=p*mcMore.x, gx3=dFdx(d), gy3=dFdy(d); float px=max(length(gx3),length(gy3)); if(mcBlock.w==0||px>.6) return;
   mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A+vec3(mcAxis[0].w,mcAxis[1].w,mcAxis[2].w), gx=gx3*A, gy=gy3*A, whole=floor(at/8.); at-=whole*8.; ivec3 b=mcBlock.xyz+ivec3(whole);
@@ -225,17 +273,21 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   int three=2+mcBlock.w;   // always 3, but the compiler cannot know, so it does not unroll the loops: see macroSkin
   for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==2?T2:T1,Y=k==0?T2:T3; vec4 f,v;
     mcCoat(three,l<3?i:j,c,g,M,hx,hy,f,v); vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
-  float own=1.-smoothstep(.03,.35,px); vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf
+  float own=1.-smoothstep(.03,.35,px); vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; if(mcBedA[i].x>0.) rel=mcEven(rel); float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf
   vec3 ci=mix(base,mcOwn[i].rgb,mcMean[i].w*own*(i==4?1.-dry:1.))*rel;
-  if(two){ vec3 cj=mix(base,mcOwn[j].rgb,mcMean[j].w*own*(j==4?1.-dry:1.))*clamp(Lj.rgb/max(mcMean[j].rgb,.02),0.,6.); float hi=F.z/max(mcForm[i].y,.004),hj=Fj.z/max(mcForm[j].y,.004),m=smoothstep(-.16,.16,(wj-wi)/(wj+wi)*1.4+(hj-hi)*.45*(1.-smoothstep(.02,.2,px))); ci=mix(ci,cj,m); F=mix(F,Fj,m); L=mix(L,Lj,m); N1=mix(N1,Nj,m); if(m>.5) i=j; }
+  if(two){ vec3 cj=mix(base,mcOwn[j].rgb,mcMean[j].w*own*(j==4?1.-dry:1.))*(mcBedA[j].x>0.?mcEven(clamp(Lj.rgb/max(mcMean[j].rgb,.02),0.,6.)):clamp(Lj.rgb/max(mcMean[j].rgb,.02),0.,6.)); float hi=F.z/max(mcForm[i].y,.004),hj=Fj.z/max(mcForm[j].y,.004),m=smoothstep(-.16,.16,(wj-wi)/(wj+wi)*1.4+(hj-hi)*.45*(1.-smoothstep(.02,.2,px))); ci=mix(ci,cj,m); F=mix(F,Fj,m); L=mix(L,Lj,m); N1=mix(N1,Nj,m); if(m>.5) i=j; }
   if(i>3&&i<8) L.a=mix(.6,1.,L.a);   // blades and leaves lie every way within a pixel
   alb=mix(alb,ci,cover); rough=mix(rough,L.a,cover); sky=mix(1.,F.w,cover); N1-=n*dot(N1,n); n=normalize(n-N1*cover);
   // Single grains, on the plane that faces them most.
-  if(px<.005){ int k=planes.x>=planes.y&&planes.x>=planes.z?0:planes.y>=planes.z?1:2; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz;
-    vec3 X=k==2?T2:T1,Y=k==0?T2:T3,Z=cross(X,Y); if(k==0)Z=T3; else if(dot(n,Z)<0.)Z=-Z; mat3 R=mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
-    macroSkin(i,c,g,hx,hy,1.,normalize(-d*R),normalize(S*R),a,h,r,l); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
+  bool leafy=mcLeafA[i].x>0.; if(px<.005||leafy&&px<.03){ mat3 U=mat3(mcNear[0].xyz,mcNear[1].xyz,mcNear[2].xyz); at=d*U+vec3(mcNear[0].w,mcNear[1].w,mcNear[2].w); gx=gx3*U; gy=gy3*U; whole=floor(at/8.); at-=whole*8.; b=mcNearBlock.xyz+ivec3(whole); // The plane it lies on is one of 34 round the place, the nearest to the slope: a grain is never drawn out along a hillside. The turns are whole
+    // numbers, so the way from the middle of the chart keeps its hundredths of a millimetre.
+    vec3 m=normalize((dot(mcSlope,mcSlope)>0.?mcSlope:seen)*U),Z=vec3(0,0,1),X=vec3(1,0,0); int ring=int(acos(clamp(m.z,-1.,1.))/.62831853+.5),side=0; if(ring>0){ side=int(floor(atan(m.y,m.x)/.78539816+.5)); float s=float(side)*.78539816,t=float(ring)*.62831853; X=vec3(-sin(s),cos(s),0.); Z=vec3(cos(s)*sin(t),sin(s)*sin(t),cos(t)); }
+    vec3 Y=cross(Z,X); ivec3 xi=ivec3(round(X*8192.)),yi=ivec3(round(Y*8192.)); ivec2 far=ivec2(b.x*xi.x+b.y*xi.y+b.z*xi.z,b.x*yi.x+b.y*yi.y+b.z*yi.z); vec2 g=vec2(far&8191)/1024.+vec2(dot(at,vec3(xi)),dot(at,vec3(yi)))/8192.,over=floor(g/8.),hx=vec2(dot(gx,X),dot(gx,Y)),hy=vec2(dot(gy,X),dot(gy,Y)); g-=over*8.; ivec2 c=(far>>13)+ivec2(over)+ivec2(ring*4099,side*2053);
+    mat3 R=U*mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
+    bool bed=mcBedA[i].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); if(much>0.&&!bed) macroSkin(i,c,g,hx,hy,1.,V,L,a,h,r,l); float open_=1.; if(bed&&much>0.) mcBed(i,c,g,px,V,L,a,h,r,open_,l); sky*=mix(1.,open_,much); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
     n=normalize(n+S*max(0.,level*(i==3?.6:.32)-dot(n,S))*much*.9);   // grains pass light on: a side turned from the star gets it from its neighbours
-    alb=mix(alb,a,much); rough=mix(rough,r,much); lit=mix(1.,l,much); }
+    alb=mix(alb,a,much); rough=mix(rough,r,much); lit=mix(1.,l,much);
+    if(leafy&&ring<2){ h=normalize(n*R); mcLitter(i,mcLeafA[i],mcLeafB[i],c,g,px,length(d),V,L,alb,h,rough,sky,lit); n=normalize(R*h); } }
 }
 
 )glsl";
