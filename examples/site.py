@@ -373,6 +373,9 @@ def build(a):
     shutil.copytree(a.stage, a.out / "stage")       # the engine of the cards: creatures, microbes, the grazer beside its pole (docs/stage.md)
     # Every planet and the walks are drawn by the one viewer on AIVERSE (examples/world/build.sh, site/scene.js)
     shutil.copytree(a.world, a.out / "world")
+    if a.cities.startswith("http"):                 # 130 MB of famous buildings lie beside the cells of the cities (ground-worker.js reads them there)
+        for f in (a.out / "world" / "landmarks").glob("*.bin"):
+            f.unlink()
     for model in (m for d in ("craft/models", "world/walk", "places/models") for m in (a.out / d).glob("*.glb")):      # packed under the same name: craft.js and world.js see it by the first bytes
         model.write_bytes(gzip.compress(model.read_bytes(), 9, mtime=0))
     walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"], "surfaceC": c["surfaceC"], "environment": c["environment"]} for c in cards
