@@ -149,9 +149,9 @@ EMSCRIPTEN_KEEPALIVE void world_deeps(int body, const double* q, int n) {
     auto* bed=dynamic_cast<planet::Seabed*>(bodies[std::size_t(body)].get()); if (!bed) return;
     std::vector<planet::Seabed::Deep> d; for (int i=0;i<n;++i,q+=4) d.push_back({{q[0],q[1],q[2]},q[3]}); bed->deeps(std::move(d));
 }
-/// Measured heights of the Moon, planet/MoonHeights.h. 0: the list does not open.
+/// Measured heights of the Moon or Mars, planet/MoonHeights.h. 0: the list does not open.
 EMSCRIPTEN_KEEPALIVE int world_moon(int body, const char* json, int length) {
-    auto* ground=dynamic_cast<planet::Ground*>(bodies[std::size_t(body)].get()); if (!ground) return 0;
+    auto* ground=planet::groundOf(bodies[std::size_t(body)].get()); if (!ground) return 0;       // it lies under Drifts and Tracks
     auto h=std::make_unique<planet::MoonHeights>(); if (!h->open({json,std::size_t(length)})) return 0;
     if (lolaOf.size()<=std::size_t(body)) lolaOf.resize(std::size_t(body)+1);
     ground->measure(h.get()); lolaOf[std::size_t(body)]=std::move(h); return 1;
