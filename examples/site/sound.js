@@ -213,10 +213,10 @@ function pick(w,s,choice){
     const known=WIND[w.id]===u?T('Скорость ветра у поверхности измеряли посадочные аппараты.'):w.set==='far'?T('Скорость ветра никто не измерял, взято {u} м/с.',{u:T.num(u)}):T('Взят ветер {u} м/с.',{u:T.num(u)});
     const rain=pours?[{make:'rain',with:{heavy:Math.pow(4,clamp(Math.round(Math.log(Math.max(sky.mmH,.3))/Math.log(4)),0,3)),low:methane?2.2:1},gain:dB(clamp(-13+7*Math.log10(Math.max(sky.mmH,.3)),-16,1)-clamp(h/90,0,22))*(1-sky.snow)}]:[];
     if(sky&&sky.tornado)rain.push({make:'wind',with:{cut:150,u:90},gain:dB(clamp(4-14*Math.log10(1+sky.tornado.km*1.5),-26,4))});      // the roar of a tornado: low and everywhere
-    return {key:(sea?'sea':'wind')+(sky&&sky.tornado?':tornado':storm?':storm':pours?':rain':''),kind:'model',title:T(sky&&sky.tornado?'Смерч рядом':storm?'Гроза рядом':pours?'Дождь и ветер':sea?'Ветер и волны':'Ветер у поверхности'),text:T('Рассчитано по плотности и составу воздуха, скорость звука здесь {c} м/с.',{c:T.num(a.speed)})+' '+known+(loud&&' '+loud)+(storm?' '+T('Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этом воздухе.'):''),speed:a.speed,
+    return {key:(sea?'sea':'wind')+(sky&&sky.tornado?':tornado':storm?':storm':pours?':rain':''),kind:'model',title:T(sky&&sky.tornado?'Смерч рядом':storm?'Гроза рядом':pours?'Дождь и ветер':sea?'Ветер и волны':'Ветер у поверхности'),text:T('Рассчитано по плотности и составу атмосферы, скорость звука здесь {c} м/с.',{c:T.num(a.speed)})+' '+known+(loud&&' '+loud)+(storm?' '+T('Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этой атмосфере.'):''),speed:a.speed,
       layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[]),...rain]};
   }
-  if(body&&!giant&&a.P<=THIN&&h<R*.05)return none(T('Здесь тихо'),T(a.P>.01?'Воздух слишком разрежен, звук в нём не слышен.':'Здесь нет воздуха, поэтому нет и звука.'));
+  if(body&&!giant&&a.P<=THIN&&h<R*.05)return none(T('Здесь тихо'),T(a.P>.01?'Атмосфера слишком разрежена, звук в ней не слышен.':'Здесь нет атмосферы, поэтому нет и звука.'));
   if(w.pulsar)return spin(w.pulsar.id,w.pulsar,T('Это слышна звезда, вокруг которой ходит планета.'));
   if(w.kind==='star'&&w.set!=='far')return {key:'star',kind:'data',title:T('Колебания Солнца'),text:T('Солнце дрожит с периодом около пяти минут. Это 52 его собственных тона: частоты измерила сеть обсерваторий BiSON, мы ускорили их в 100 000 раз. Сила и затухание тонов рассчитаны.'),layers:[{make:'star',with:star(w),gain:AFAR}],credit:'Broomhall et al. 2009, BiSON',link:'https://arxiv.org/abs/0903.5219'};
   const id=RADIO[w.id]?w.id:RADIO[w.parent]&&w.id!=='moon'?w.parent:null;
@@ -231,7 +231,7 @@ function pick(w,s,choice){
     return {key:'star:'+w.id,kind:'model',title:T('Колебания звезды'),text:T(w.kind==='star'?'Так дрожала бы эта звезда, если ускорить её в {n} раз. Высота рассчитана по её массе, размеру и температуре.':'Так дрожала бы звезда этой планеты, если ускорить её в {n} раз. Высота рассчитана по массе, размеру и температуре звезды.',{n:T.num(v.faster)})+' '+(x>1.15?T(few(x)?'Она выше солнечной в {x} раза.':'Она выше солнечной в {x} раз.',{x:times(x)}):x<.87?T(few(1/x)?'Она ниже солнечной в {x} раза.':'Она ниже солнечной в {x} раз.',{x:times(1/x)}):T('Она почти как у Солнца.'))+(w.starK<4000&&v.R<3?' '+T('У красных карликов такие колебания пока никто уверенно не наблюдал.'):w.starK>6700?' '+T('Такие горячие звёзды на деле дрожат иначе, это условность.'):''),layers:[{make:'star',with:v,gain:AFAR}]};}
   if(w.id==='mars')return none(T('На орбите тихо'),T('Спуститесь к поверхности: там звучат настоящие записи с Марса.'));
   if(body&&(giant||a.P>THIN))return none(T('На орбите тихо'),T(giant?'Погрузитесь в облака: там звучит рассчитанный шум падения.':'Спуститесь к поверхности: там звучит рассчитанный ветер.'));
-  return none(T('Здесь тихо'),T('Здесь нет воздуха, поэтому нет и звука.'));
+  return none(T('Здесь тихо'),T('Здесь нет атмосферы, поэтому нет и звука.'));
 }
 // The same sound for nearly the same wind: a dive changes the numbers all the time.
 const near=v=>{const q=x=>+Math.pow(2,Math.round(Math.log2(x)*2)/2).toPrecision(3);return {cut:clamp(q(v.cut),60,6000),u:q(v.u)};};
