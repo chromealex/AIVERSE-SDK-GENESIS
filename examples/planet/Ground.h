@@ -30,6 +30,7 @@ struct Color { float r=0, g=0, b=0; };               // linear
 struct Look {
     double radiusM=6371000, gravityG=1, rainMm=0, pressurePa=101325, coldC=-19, hotC=36, craterShare=1, crownM=8;
     std::uint64_t seed=0;
+    bool flows=false;                                // all of its rock is the skin of set lava
     bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
     Wood wood;                                       // where canopy
@@ -956,7 +957,7 @@ private:
         const Real damp=look.sea ? most(under,smooth(2.5,.3,above)*(unit-frozen)) : zero;
         for (int l=0;l<kLanes;++l) {
             Cover& c=out[l];
-            c.sand=byte(sands[l]); c.soil=byte(soils[l]); c.rock=byte(rocks[l]); c.snow=byte(white[l]*dryLand[l]); c.ice=byte(glaze[l]);
+            c.sand=byte(sands[l]); c.soil=byte(soils[l]); c.rock=byte(rocks[l]); c.snow=byte(white[l]*dryLand[l]); c.ice=byte(glaze[l]); if (look.flows) c.lava=c.rock=byte(1-sands[l]*.35f), c.soil=0, c.sand=byte(sands[l]*.35f);
             c.grass=byte(herb[l]*open[l]); c.trees=byte(woods[l]); c.wet=byte(damp[l]);
             if (paved) c.open=byte(s.sky[l]);
             c.color[0]=byte(shown.x[l]); c.color[1]=byte(shown.y[l]); c.color[2]=byte(shown.z[l]);

@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Every rocky planet of the catalogue has a surface to come down to ([docs/globe.md](docs/globe.md#планета-из-одних-чисел)): the page makes its maps itself from one line of numbers (`examples/planet/Imagine.h`, `examples/world/worlds.json`, `genesis_globe --numbers`), the same world from orbit to the ground. Where its lands and craters lie is drawn, not known.
 - World viewer on AIVERSE: no more forests of stone needles. Beds of rock follow the relief wider than a kilometre, hills of the sea floor the country and not its patches, nothing piles up on slopes steeper than rubble rests; [Mars has measured heights](docs/moon-heights.md#марс) (MOLA, 1.85 km, 463 m in Deuteronilus and Protonilus and round the landing places); `tools/world/relief_scan.py` looks for such forms on every solid body.
 - World viewer on AIVERSE: icebergs and floes [stay in sight under water](docs/world-viewer.md#лёд): clear water among polar ice, hollows melted into the walls, shade and shafts of light between floes, and no way for the camera through the ice.
 - World viewer on AIVERSE: [the crusts of icy moons](docs/world-viewer.md#лёд) down to millimetres: frost, clear ice with bubbles and cracks, dust, salts and pits, with a character of its own for Europa, Enceladus, Ganymede, Callisto, Triton and Pluto (computed below the maps), and no steps beside the edges of tiles.
