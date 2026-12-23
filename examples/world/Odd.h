@@ -50,7 +50,7 @@ in vec2 vUv; layout(location=0) out vec4 o;
 )";
     static constexpr const char* kDot=R"(
 void main(){ vec3 d=lensRay(vUv); float a=length(cross(d,sWay.xyz)); if(dot(d,sWay.xyz)<0.||a>uMore.x+uMore.y*6.) discard;
-  float disc=smoothstep(uMore.x*1.15,uMore.x*.85,a), x=max(a-uMore.x,0.)/uMore.y, k=disc*1.6+uMore.z*(.75*exp(-x*x*3.)+.10/(1.+x*x)*smoothstep(6.,3.,x));
+  float disc=smoothstep(uMore.x*1.15,uMore.x*.85,a), x=max(a-uMore.x,0.)/uMore.y, w=1.-x*x/36., k=disc*1.6+uMore.z*w*w/pow(1.+x*x*14.,1.5);
   gl_FragDepth=min(lensDepth(sWay.w,lensAlong(d)),.99999); o=vec4(rtsEncodeScene(mix(vec3(1.),sLight.rgb,.75)*k),clamp(disc,0.,1.)); }
 )";
 };

@@ -168,7 +168,7 @@ void main(){
     float x=best*(1.+lump*.5), den=exp(-x*x*1.5)*(1.+2.2*th)*pMore.z*1.6/cut; den=max(den,0.); a=1.-exp(-den);
     c=glow(mix(pMore.y,pHeat.z,s*s))*(.50+.75*exp(-x*x*2.)+1.2*th)*a; c=max(c,0.); }
   // Where it strikes the gas is heated and thrown up.
-  { vec3 h=pWay[n-1].xyz, g=h-e; float t=max(dot(g,d),0.), W=pWay[n-1].w*(pDisc.y>0.?1.6:2.4), x=length(e+d*t-h)/W, k=exp(-x*x)*(pDisc.y>0.?.55:.9); if(k>.004){ vec3 hot=glow(pHeat.z)*k*1.3; c+=hot; a=max(a,k*.5); if(best>2.6) tb=t; if(k>.3) tb=max(t-W,0.); } }
+  { vec3 h=pWay[n-1].xyz, g=h-e; float t=max(dot(g,d),0.), W=pWay[n-1].w*(pDisc.y>0.?1.6:1.3), x=length(e+d*t-h)/W, far=max(1.-x*x/9.,0.), k=far*far/pow(1.+2.2*x*x,1.6)*(pDisc.y>0.?.55:.9); if(k>.004){ vec3 hot=glow(pHeat.z)*k*1.8; c+=hot; a=max(a,k*.5); if(best>2.6) tb=t; if(k>.3) tb=max(t-W,0.); } }
   if(a<.004) discard;
   gl_FragDepth=min(lensDepth(max(tb*pEye.w,.01),lensAlong(dir)),.99999); o=vec4(rtsEncodeScene(c*pHeat.w),clamp(a,0.,.97));
 }

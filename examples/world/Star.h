@@ -460,7 +460,7 @@ void main(){
       float lump=textureLod(uGas,m*1.9+vec3(0.,0.,l*.22-sTime.w*4e-6),0.).a*.6+textureLod(uWide,m*2.3-l*.13+sTime.w*2e-6,0.).g*.6, den=exp((lump-.55)*3.4)/(l*l*v);
       if(pulled){ float side=length(p-sPull.xyz*dot(p,sPull.xyz)), far=sForm.y/R; den+=to>0.?14.*exp(-side*side/(.055+.05*max(far-l,0.)*max(far-l,0.)))*smoothstep(far*1.02,far*.9,l)*(.4+lump)/max(l,.6):0.; }
       sum+=den*(1.-sqrt(max(1.-1./max(l*l,1.),0.))); }
-    c+=sKind.w*sum*dt/R*.024; }
+    c+=sKind.w*sum*dt/R*(pulled?.024:.015)*smoothstep(14.,3.,x); }
   if(sKind.y>.3) c+=.05*pow(max(x,1.),-14.)*sKind.y;
   // Spicules: jets of gas three hundred kilometres wide that rise to five or ten thousand and fall back within minutes. They stand
   // in bushes that lean apart, thin and clear, no two of one height, and only the lowest few thousand kilometres are closed.
