@@ -326,6 +326,12 @@ to African Mammals* (2015).
 `globe/orbit.jpg`, `atlas.py` ставит ей `globe: true` в `planets.js`: сначала видна эта картинка (планета целиком по
 центру, 16:9; `disc` — радиус планеты в долях высоты кадра, по умолчанию 0,4), затем живой вид из `orbit.js`:
 
+Новая сцена (`?scene=new`, телефоны и планшеты всегда) начинается с картинки из `examples/site/open/`: `opening.js`, вписанный
+`site.py` прямо в страницу, выбирает снимок мира и ставит его туда, где потом встанет 3D. Земли 24 вида, по положению Солнца в
+эту минуту. Сцена открывается с того же ракурса и света и сменяет картинку, когда готов первый целый кадр (`view.first`).
+Снимки делает сама сцена: `tools/site/opening.js`, затем `tools/site/opening.py`; переснять их нужно после заметной смены вида
+миров. Мир без снимка начинается со старой картинки `orbit.jpg`.
+
 ```js
 const view = await GenesisOrbit.mount(canvas, {maps: "mars/globe/", anchor: {x, y, radius}});  // доли холста, радиус — от высоты
 await view.show("earth/globe/"); view.layout(anchor); view.caption; view.dispose();
