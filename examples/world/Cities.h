@@ -88,6 +88,8 @@ public:
     /// A square of the whole Earth, one byte a texel, square roots: lights (8192 x 4096) or the built share (4096 x 2048).
     void world(gfx::Device& dev, Wish::Kind kind, int a, int b, int side, const std::uint8_t* bytes) {
         const bool built=kind==Wish::Built; auto& t=built ? builtWorld_ : world_; const int across=built ? 2 : 4, down=built ? 1 : 2; if (a<0 || b<0 || a>=across || b>=down) return;
+        // A phone's picture of the whole Earth has seven hundred dots across, and the towns have squares of their own: half the side will do.
+        std::vector<std::uint8_t> half; if (lean && side%2==0) { half.resize(std::size_t(side)*side/4); for (int y=0;y<side/2;++y) for (int x=0;x<side/2;++x) { const auto* p=bytes+std::size_t(2*y)*side+2*x; half[std::size_t(y)*(side/2)+x]=std::uint8_t((p[0]+p[1]+p[side]+p[side+1]+2)/4); } bytes=half.data(); side/=2; }
         if (!t.valid()) { worldSide_[built]=side; gfx::TextureDesc d; d.width=across*side; d.height=down*side; d.format=gfx::PixelFormat::R8; d.mipmaps=true; d.label=built ? "built land of the world" : "lights of the world"; t=dev.createTexture(d); }
         if (side==worldSide_[built]) dev.updateTexture(t,a*side,b*side,side,side,bytes,side);
         worldHas_|=1u<<(built ? 8+a : b*4+a);
@@ -218,7 +220,7 @@ public:
         { gfx::PipelineDesc q; q.shader=haloShader_; q.cull=gfx::CullMode::None; q.indexType=gfx::IndexType::None; q.depthWrite=false; q.blend=gfx::BlendMode::Premultiplied; q.label="Cities lamps"; haloPipe_=dev.createPipeline(q); if (!haloPipe_.valid()) return fail("cities: lamps"); }
         { const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kHouseBlockPlain+kFlowVertex, f=std::string(AIVERSE_GLSL_FRAME)+kFlow; gfx::ShaderDesc q; q.glslVertex=v.c_str(); q.glslFragment=f.c_str(); q.uniformSlots=3; q.textureSlots=3; q.label="Cities, traffic from afar"; flowShader_=dev.createShader(q); if (!flowShader_.valid()) return fail("cities: traffic from afar");
           gfx::PipelineDesc p; p.shader=flowShader_; p.stride=sizeof(town::Flow); p.cull=gfx::CullMode::None; p.indexType=gfx::IndexType::None; p.depthWrite=false; p.blend=gfx::BlendMode::Premultiplied; p.attrCount=3; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4,16}; p.label="Cities, traffic from afar"; flowPipe_=dev.createPipeline(p); if (!flowPipe_.valid()) return fail("cities: traffic from afar"); }
-        const std::string block=(lean ? "#define LEAN\n#define FAR 3500.\n#define PLAIN 1300.\n#define FINE_FROM 80.\n#define FINE_TO 140.\n" : "#define FAR 8000.\n#define PLAIN 3000.\n#define FINE_FROM 260.\n#define FINE_TO 430.\n")+std::string(kHouseBlock);      // where houses rise, and where dormers and parapets are gone: as in prepare(). A quarter of a million corners a square of 400 m: a phone has them at arm's length only
+        const std::string block=(lean ? "#define LEAN\n#define FAR 3500.\n#define PLAIN 900.\n#define FINE_FROM 80.\n#define FINE_TO 140.\n" : "#define FAR 8000.\n#define PLAIN 3000.\n#define FINE_FROM 260.\n#define FINE_TO 430.\n")+std::string(kHouseBlock);      // where houses rise, and where dormers and parapets are gone: as in prepare(). A quarter of a million corners a square of 400 m: a phone has them at arm's length only
         const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+block+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+(lean ? "#define LEAN\n" : "")+airGlsl(1)+kShadowGlsl+(lean ? std::string(kNoTownLight) : TownLight::glsl(TownLight::kHeights,TownLight::kProbes))+kShared+block+pave(lean)+kHouse, cast=block+kCast;
         d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=kFrontSlot+3; d.label="Cities houses"; houseShader_=dev.createShader(d);
         if (!houseShader_.valid()) return fail("cities: houses");
@@ -273,7 +275,7 @@ public:
         if (f.altitude<9500 && !polar) {
             const double foot=planet::length(f.eye)-f.altitude;     // of the middle of a square on the ground
             const auto middle=[&](double x, double y) { const double lo=(x/kCells*2-1)*planet::kPi, la=std::atan(std::sinh(planet::kPi*(1-2*y/kCells))); return Vec{std::cos(la)*std::cos(lo),std::sin(la),-std::cos(la)*std::sin(lo)}*foot; };
-            const double end=lean ? 3500 : 8000, plain=lean ? 1300 : 2200, near=lean ? 140 : kNear, far=end/metres; const int n=int(std::ceil(far));
+            const double end=lean ? 3500 : 8000, plain=lean ? 900 : 2200, near=lean ? 140 : kNear, far=end/metres; const int n=int(std::ceil(far));
             for (int y=int(ey)-n;y<=int(ey)+n;++y) for (int x=int(ex)-n;x<=int(ex)+n;++x) {
                 const auto k=key(x,y); const bool ready=known_.count(k)>0;
                 const double dx=std::max({x-ex,ex-x-1,0.})*metres, dy=std::max({y-ey,ey-y-1,0.})*metres, side=std::hypot(dx,dy), d=std::hypot(side,f.altitude);
