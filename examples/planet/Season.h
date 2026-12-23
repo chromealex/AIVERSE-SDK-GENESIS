@@ -76,6 +76,14 @@ public:
         o.snow=std::clamp((high-kLow-q[0]*kStep)/kDeep+.5,0.,1.); o.wither=(q[1]-128)/127; o.bare=q[2]/255; o.amber=q[3]/255; return o;
     }
 
+    /// Mean temperature of the air of this time of the year, `high` metres over the sea, C: rain or snow. NaN: not known.
+    double warmth(Vec dir, double high) const {
+        const auto& p=planet; if (map.empty() || p.kind==YearOf::None || p.kind==YearOf::Mars) return std::nan("");
+        const double cx=(longitude(dir)/360+.5)*w-.5, cy=(.5-latitude(dir)/180)*h-.5;
+        if (p.kind==YearOf::Earth) { const double a=heat(month_,cx,cy), b=heat((month_+1)%12,cx,cy); return a+(b-a)*part_-6.5e-3*high; }
+        double t=0, then=0; annual(latitude(dir)*kPi/180,t,then); return t-std::clamp(6.5*p.gravityG,1.,10.)*1e-3*high;
+    }
+
     /// Longitude of the star for a day of the Earth's year, days from the first of January 2000, noon; to a hundredth of a degree.
     static double lsOfDay(double n) {
         const double g=(357.528+.9856003*n)*kPi/180, l=280.46+.9856474*n+1.915*std::sin(g)+.02*std::sin(2*g); return l-360*std::floor(l/360);
@@ -110,20 +118,22 @@ private:
         const double own=high-(snow-.5)*kDeep, per=std::max(lapse,.5)*1e-3, over=high+(t+4)/per, under=high+(t-2)/per;
         return own+(1-ramp(0,.12,snow))*std::max(over-own,0.)-ramp(.88,1,snow)*std::max(own-under,0.);
     }
+    int month_=0; double part_=0;       // the moment lies between the middles of two months of the Earth's year
+    /// Temperature of a month at the level of the sea, C; x, y: cells of the coarse map.
+    double heat(int month, double x, double y) const {
+        const auto* p=year.data()+std::size_t(12)*(W*H+W*H/2)+month*w*h; const double fx=std::floor(x), fy=std::floor(y);
+        const auto a=[&](int i, int j) { return double(p[std::clamp(int(fy)+j,0,h-1)*w+(int(fx)+i+w)%w]); };
+        return ((a(0,0)*(1-x+fx)+a(1,0)*(x-fx))*(1-y+fy)+(a(0,1)*(1-x+fx)+a(1,1)*(x-fx))*(y-fy))*.5-70;
+    }
     void earth() {
         // The months stand by their middles.
         static const std::array<double,13> middle=[] { std::array<double,13> a{}; double last=0; for (int m=0;m<13;++m) { a[std::size_t(m)]=lsOfDay(5493.5+m*30.4369); while (a[std::size_t(m)]<last) a[std::size_t(m)]+=360; last=a[std::size_t(m)]; } return a; }();      // from the middle of January 2015
         double q=ls; while (q<middle[0]) q+=360; int m=0; while (m<11 && q>=middle[std::size_t(m)+1]) ++m;
-        const double k=std::clamp((q-middle[std::size_t(m)])/(middle[std::size_t(m)+1]-middle[std::size_t(m)]),0.,1.); const int n=(m+1)%12;
-        const auto* snowy=year.data(); const auto* soil=snowy+12*W*H; const auto* warm=soil+12*W*H/2; const auto* high=warm+12*w*h; const auto* shed=high+W*H;
+        const double k=std::clamp((q-middle[std::size_t(m)])/(middle[std::size_t(m)+1]-middle[std::size_t(m)]),0.,1.); const int n=(m+1)%12; month_=m; part_=k;
+        const auto* snowy=year.data(); const auto* soil=snowy+12*W*H; const auto* high=soil+12*W*H/2+12*w*h; const auto* shed=high+W*H;
         ice.resize(std::size_t(W)*H);
         const auto wet=[&](int month, int x, int y) { const int b=soil[month*(W*H/2)+y*(W/2)+x/2]; return double(x&1 ? b&15 : b>>4)/15*.45; };
         const auto dry=[&](double s) { return 1-ramp(.09,.26,s); };
-        const auto heat=[&](int month, double x, double y) {
-            const auto* p=warm+month*w*h; const double fx=std::floor(x), fy=std::floor(y);
-            const auto a=[&](int i, int j) { return double(p[std::clamp(int(fy)+j,0,h-1)*w+(int(fx)+i+w)%w]); };
-            return ((a(0,0)*(1-x+fx)+a(1,0)*(x-fx))*(1-y+fy)+(a(0,1)*(1-x+fx)+a(1,1)*(x-fx))*(y-fy))*.5-70;
-        };
         for (int y=0;y<H;++y) for (int x=0;x<W;++x) {
             const std::size_t c=std::size_t(y*W+x); const int a=snowy[std::size_t(m)*W*H+c], b=snowy[std::size_t(n)*W*H+c];
             const double up=high[c]*50.-1000, cx=(x+.5)*w/W-.5, cy=(y+.5)*h/H-.5, t0=heat(m,cx,cy), t1=heat(n,cx,cy), t=t0+(t1-t0)*k-6.5e-3*up;
@@ -136,9 +146,17 @@ private:
     static double sun(double lat, double dec) {
         const double c=-std::tan(lat)*std::tan(dec), a=c>=1 ? 0 : c<=-1 ? kPi : std::acos(c); return (a*std::sin(lat)*std::sin(dec)+std::cos(lat)*std::cos(dec)*std::sin(a))/kPi;
     }
+    /// Temperature at the level of the sea on a parallel now and thirty days on, of a planet of which only the climate is known.
+    void annual(double lat, double& t, double& then) const {
+        // The Earth's continents answer 100 W/m2 more with some nine degrees, a month late. Thick air is slower, a short year leaves no time.
+        const auto& p=planet; const double tilt=p.tiltDeg*kPi/180, slow=30*std::max(p.pressurePa/101325,.05), turn=2*kPi/p.days*slow, reply=1361*.09/std::sqrt(1+turn*turn), late=std::atan(turn)*180/kPi;
+        const auto dec=[&](double l) { return std::asin(std::sin(tilt)*std::sin(l*kPi/180)); };
+        double mean=0; for (int i=0;i<24;++i) mean+=sun(lat,dec(i*15))/24;
+        const double calm=std::pow(std::fabs(std::sin(lat)),2.6), year=p.hotC+(p.coldC-p.hotC)*calm; t=year+reply*(sun(lat,dec(ls-late))-mean); then=year+reply*(sun(lat,dec(ls-late+360*30/std::max(p.days,60.)))-mean);
+    }
     /// Planets of which nothing but the climate is known: every parallel is alike.
     void rings() {
-        const auto& p=planet; const double tilt=p.tiltDeg*kPi/180; ice.clear();
+        const auto& p=planet; ice.clear();
         if (p.kind==YearOf::Mars) {
             const auto edge=frost(ls); for (int y=0;y<H;++y) {
                 const double lat=(.5-(y+.5)/H)*180, in=std::fabs(lat)-(lat<0 ? edge[0] : edge[1]);
@@ -148,15 +166,11 @@ private:
             }
             return;
         }
-        // The Earth's continents answer 100 W/m2 more with some nine degrees, a month late. Thick air is slower, a short year leaves no time.
-        const double slow=30*std::max(p.pressurePa/101325,.05), turn=2*kPi/p.days*slow, reply=1361*.09/std::sqrt(1+turn*turn), late=std::atan(turn)*180/kPi;
-        const auto dec=[&](double l) { return std::asin(std::sin(tilt)*std::sin(l*kPi/180)); };
         for (int y=0;y<H;++y) {
-            const double lat=(.5-(y+.5)/H)*kPi; double mean=0; for (int i=0;i<24;++i) mean+=sun(lat,dec(i*15))/24;
-            const double calm=std::pow(std::fabs(std::sin(lat)),2.6), annual=p.hotC+(p.coldC-p.hotC)*calm, now=reply*(sun(lat,dec(ls-late))-mean), then=reply*(sun(lat,dec(ls-late+360*30/std::max(p.days,60.)))-mean);
-            const double t=annual+now, snow=(1-ramp(-7,1.5,t))*ramp(20,250,p.rainMm);
+            double t=0, then=0; annual((.5-(y+.5)/H)*kPi,t,then);
+            const double snow=(1-ramp(-7,1.5,t))*ramp(20,250,p.rainMm);
             const double over=line(snow,0,t,std::clamp(6.5*p.gravityG,1.,10.));
-            for (int x=0;x<W;++x) put(std::size_t(y*W+x),snow,over,t,then-now,0,.85);
+            for (int x=0;x<W;++x) put(std::size_t(y*W+x),snow,over,t,then-t,0,.85);
         }
     }
 };
