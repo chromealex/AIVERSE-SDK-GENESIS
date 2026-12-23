@@ -144,7 +144,7 @@ void main() {
     // ocean are but a few units of the texture, so there every unit counts.
 #ifdef WET
     // A lake says so by ice and grass both full (Worker.cpp); between it and its shore their lesser part is its share.
-    float lake=min(kind.g,kind.a); kind.ga-=lake;
+    float lake=min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b); kind.ga-=lake;
     if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
 #endif
     vec3 up=normalize(v_up),a=normalize(g_across.xyz-up*dot(g_across.xyz,up)),b=cross(up,a);
@@ -164,7 +164,7 @@ void main() {
         float share=v_season.x; if(g_season.x>1.5&&px>300.0){ vec3 d=normalize(up*turn); share=1.0-textureLod(tex12,vec2(atan(-d.z,d.x)*0.15915494+0.5,0.5-asin(clamp(d.y,-1.0,1.0))*0.31830989),0.0).x; }      // the knots of far tiles stand too wide for the edge of the frost
         white=snowOn(share,normalize(up*turn)*g_centre.w,g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,dot(n,up),px);
 #ifdef WET
-        white*=max(smoothstep(0.504,0.499,form.w)*smoothstep(0.1,-0.4,v_sea),step(0.5,lake));      // nor on the wet sand
+        white*=max(smoothstep(0.504,0.499,form.w)*smoothstep(0.1,-0.4,v_sea),step(0.5,lake)*freezes);      // nor on the wet sand
 #endif
         crownsFar*=max(max(smoothstep(g_far.x,g_far.y,length(v_pos)*g_offset.w),1.0-g_far.w)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,px));      // from orbit no wood is drawn, the map alone knows of it
 #ifdef NEAR
@@ -270,7 +270,7 @@ void main() {
                 +vec2(yearNoise(at*2.0-vec3(t*0.75,t*0.5,0.0),128),yearNoise(at.yzx*2.0+vec3(5.0,0.0,t),128))*0.035*smoothstep(0.4,0.05,px);
             wave=normalize(up+(a*s.x+b*s.y)*known);
         }
-        float held=g_season.x>0.5&&g_season.x<1.5?smoothstep(0.45,0.60,v_season.x):0.0;
+        float held=g_season.x>0.5&&g_season.x<1.5?smoothstep(0.45,0.60,v_season.x)*freezes:0.0;
 #else
         float held=0.0;
 #endif

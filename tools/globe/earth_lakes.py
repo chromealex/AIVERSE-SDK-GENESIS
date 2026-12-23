@@ -10,7 +10,7 @@ two metres and a half of that level near the outline is the lake, and its shore 
 Of lakes whose bed is in the heights instead (the Great Lakes, reservoirs younger than the survey) all that lies lower belongs to them.
 
 lakes.bin: u32 count of blocks; for each x, y (u8, tiles of zoom 8); then zlib: for each block 15 levels (f32, metres; 1e4 added where the bed was
-measured or the water was not), 256 u8 how many runs each row has, then the runs: the column where one begins and its number, u8 both. Number 0: no
+measured or the water was not, 2e4 where the lake seldom freezes), 256 u8 how many runs each row has, then the runs: the column where one begins and its number, u8 both. Number 0: no
 lake (every row begins with it), else 1 + place of the level, 16 more well inside the outline.
 """
 import io, json, math, struct, sys, urllib.request, zlib
@@ -28,6 +28,9 @@ TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{}/{}/{}.png"
 # Levels known better than the tiles tell them, for lakes with a measured bed or a surface of several surveys; metres.
 KNOWN = {"Lake Superior": 183, "Lake Michigan": 176, "Lake Huron": 176, "Georgian Bay": 176, "Lake Erie": 174, "Lake Ontario": 75, "Lake Saint Clair": 175,
          "Caspian Sea": -27, "Dead Sea": -411}
+# Deep or wide lakes that stay open when the land around them is long white.
+OPEN = {"Lake Superior", "Lake Michigan", "Lake Huron", "Georgian Bay", "Lake Erie", "Lake Ontario", "Lake Baikal", "Baikal", "Lake Onega", "Onega", "Caspian Sea",
+        "Issyk-Kul", "Vattern", "Vättern", "Vanern", "Vänern", "Lake Geneva", "Lake Constance", "Crater Lake", "Lake Tahoe"}
 # Lakes the sea reaches or that have the water of the sea already (Heights::ladoga).
 LEFT = {"Lake Ladoga", "Lake Maracaibo", "Lake Pontchartrain", "Lagoa dos Patos"}
 SIZE = 65536
@@ -53,6 +56,7 @@ def main():
         rgb = np.asarray(Image.open(io.BytesIO(fetched(TILES.format(8, x, y), cache / f"8/{x}/{y}.png"))).convert("RGB")).astype(np.float32)
         return rgb[..., 0] * 256 + rgb[..., 1] + rgb[..., 2] / 256 - 32768
 
+    found = {f['properties'].get(k) for f in shapes for k in ('name', 'name_en')}; print('open:', sorted(OPEN & found))
     lakes = []
     for f in shapes:
         g, name = f["geometry"], f["properties"].get("name_en") or f["properties"].get("name") or ""
@@ -106,7 +110,7 @@ def main():
                 cut = body[a - y0:b - y0, c - x0:d - x0]
                 if not cut.any():
                     continue
-                own = levels.setdefault((tx, ty), []); tag = level + (1e4 if bed else 0)
+                own = levels.setdefault((tx, ty), []); tag = level + (1e4 if bed else 0) + (2e4 if name in OPEN or short in OPEN else 0)
                 if tag not in own:
                     if len(own) == 15:
                         continue

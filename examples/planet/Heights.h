@@ -58,11 +58,11 @@ public:
         all.clear(); recent=nullptr;                     // tiles worked out before knew of no lakes
         return at==blocks.size();
     }
-    /// Whether a lake covers a place whose ground stands at `height`, and the level of its water.
-    bool lake(Vec d,double height,double& level) const {
-        if (ponds.empty()) return false;
+    /// Whether a lake covers a place whose ground stands at `height`, and the level of its water. open: it seldom freezes.
+    bool lake(Vec d,double height,double& level,bool* open=nullptr) const {
         const Spot s=spot(d); if (std::fabs(s.lat)>kEdge) return false;
         const Water w=pondAt(s.x,s.y); level=w.level;
+        if (!w.any) if (const int code=codeAt(s.x,s.y); code>1 && code<int(levels.size())) { level=levels[std::size_t(code)]; if (open) *open=true; return height<level; }      // the Caspian, which no list of lakes has if (open) *open=w.open;
         return w.any && height<w.level+(w.inner ? 8 : 0);
     }
     /// The relief of the globe for the Arctic beyond the tiles, 84 degrees and up. Must outlive the heights.
@@ -340,15 +340,15 @@ private:
         return mix>=1 ? Zoom{b,b,1} : Zoom{a,b,mix};
     }
     struct Pond { std::array<float,15> level{}; std::array<std::uint32_t,257> row{}; std::vector<std::uint8_t> runs; };
-    struct Water { bool any=false, inner=false, bed=false; double level=0; };      // inner: well inside the outline; bed: the heights there are not those of the water
+    struct Water { bool any=false, inner=false, bed=false, open=false; double level=0; };      // inner: well inside the outline; bed: the heights there are not those of the water
     std::unordered_map<int,Pond> ponds;
     Water pondAt(double x,double y) const {
         const int a=std::clamp(int(x*65536),0,65535), b=std::clamp(int(y*65536),0,65535);
         const auto m=ponds.find((a>>8)*256+(b>>8)); if (m==ponds.end()) return {};
         const Pond& p=m->second; int code=0; for (auto i=p.row[std::size_t(b&255)];i<p.row[std::size_t(b&255)+1] && p.runs[i*2]<=(a&255);++i) code=p.runs[i*2+1];
         if (!(code&15)) return {};
-        const float l=p.level[std::size_t((code&15)-1)];
-        return {true,code>15,l>9000,l>9000 ? l-1e4 : double(l)};
+        double l=p.level[std::size_t((code&15)-1)]; const bool open=l>19000; if (open) l-=2e4; const bool bed=l>9000; if (bed) l-=1e4;
+        return {true,code>15,bed,open,l};
     }
     int codeAt(double x,double y) const {
         const int a=std::clamp(int(x*65536),0,65535), b=std::clamp(int(y*65536),0,65535);

@@ -227,9 +227,9 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     const planet::Tile t{face,level,x,y};
     s.fill(t,N,heights,cover);
     const double R=s.radius(), sea=s.sea();
-    // A lake is drawn by the ground itself: its mesh lies at the water, its texels say so by ice and grass both full, which no other ground has (Ground.h).
-    static bool lake[W*W]; const planet::Heights* lakes=std::isfinite(sea) && t.side(R)/N<12000 && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
-    for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k],level))) heights[k]=level; }
+    // A lake is drawn by the ground itself: its mesh lies at the water, its texels say so by ice and grass both full, which no other ground has, and by rock where it seldom freezes (Ground.h).
+    static bool lake[W*W], open[W*W]; const planet::Heights* lakes=std::isfinite(sea) && t.side(R)/N<12000 && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
+    for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k],level,&open[k]))) heights[k]=level; }
     for (int j=0;j<W;++j) for (int i=0;i<W;++i) points[j*W+i]=t.at(double(i-1)/N,double(j-1)/N)*(R+heights[j*W+i]);
     auto& o=sheet;
     const auto at=[](int i, int j) { return (j+1)*W+i+1; };
@@ -267,7 +267,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
         std::uint8_t l[4]{c.color[0],c.color[1],c.color[2],c.snow};
         // Where the picture of a satellite ends, the ground under trees takes the tone the shader holds for an ordinary crown.
         if (seen) { const double w=(255-c.seen)/255.*c.trees/255.; for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(world::kCrown[m]-l[m])*w)); }
-        if (lake[at(i,j)]) { f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=q[2]=0; q[1]=q[3]=255; l[0]=38; l[1]=62; l[2]=72; l[3]=0; }
+        if (lake[at(i,j)]) { f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=0; q[2]=open[at(i,j)] ? 255 : 0; q[1]=q[3]=255; l[0]=38; l[1]=62; l[2]=72; l[3]=0; }
         std::copy(f,f+4,o.form+4*k); std::copy(l,l+4,o.look+4*k); std::copy(q,q+4,o.kind+4*k);
     }
     constexpr int step=N/world::kMesh, M=world::kMesh;
