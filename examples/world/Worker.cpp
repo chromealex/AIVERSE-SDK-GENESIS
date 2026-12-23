@@ -182,6 +182,8 @@ EMSCRIPTEN_KEEPALIVE int world_moon(int body, const char* json, int length) {
     ground->measure(h.get()); lolaOf[std::size_t(body)]=std::move(h); return 1;
 }
 EMSCRIPTEN_KEEPALIVE int world_moon_piece(int body, int piece, const std::uint8_t* raw, int size) { return lolaOf[std::size_t(body)]->piece(piece,{raw,std::size_t(size)}); }
+/// Until it is switched off, the measured heights of a body are taken as for a draft (planet/Heights.h): by world_lacks() and world_sheet() alike.
+EMSCRIPTEN_KEEPALIVE void world_draft(int body, int on) { if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) heightsOf[std::size_t(body)]->draft(on); }
 /// Names of files a tile still waits for, one a line; empty: it may be filled. Of the Moon lola/PIECE/FIRST BYTE/LENGTH.
 EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {
     words.clear();

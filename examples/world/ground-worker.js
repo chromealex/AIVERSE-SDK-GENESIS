@@ -33,10 +33,10 @@ async function png(b) {
   }
   return out;
 }
-/// A tile of the archive comes through the page, once for all workers (world.js, archive).
+/// A tile of the archive, or `size` bytes of another file from `from` on (null: all of it), comes through the page, once for all workers (world.js, archive).
 const asked = new Map(); let ask = 0;
-const archive = (name, stop) => new Promise((f, g) => {
-  if (stop.signal.aborted) return g(OFF); const id = ++ask; asked.set(id, m => { asked.delete(id); if (m.why) g(new Error(m.why)); else f([new Uint8Array(m.bytes), m.by]); }); postMessage({ fetch: id, name });
+const archive = (name, stop, turn, from, size, wait) => new Promise((f, g) => {
+  if (stop.signal.aborted) return g(OFF); const id = ++ask; asked.set(id, m => { asked.delete(id); if (m.why) g(new Error(m.why)); else f([new Uint8Array(m.bytes), m.by]); }); postMessage({ fetch: id, name, turn, from, size, wait }); stop.id = id;
   stop.signal.addEventListener('abort', () => { if (asked.delete(id)) { postMessage({ unfetch: id }); g(OFF); } });
 });
 /// A piece of a file; from a server that knows no ranges the whole of it, once.
@@ -45,9 +45,11 @@ async function part(url, from, size) {
   if (!wholes[url]) { const r = await fetch(url, { headers: { Range: `bytes=${from}-${from + size - 1}` } }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (!r.ok) throw new Error(url + ': ' + r.status); wholes[url] = r.blob(); }
   return new Uint8Array(await (await wholes[url]).slice(from, from + size).arrayBuffer());      // a blob lies with the browser, not in the heap of every worker
 }
+/// Whose downloads go first: the ground in the picture, then what stands on it, then what is only being got ready.
+const turnOf = m => m.grow ? 1 : m.rank >= 1000 ? 2 : 0;
 function bring(body, name, task) {
-  const key = body + ' ' + name; let t = loading.get(key); const all = users.get(key); if (t && !(all && all.stop.signal.aborted)) { if (all) all.add(task); return t; }
-  const own = new Set([task]), stop = own.stop = new AbortController();
+  const key = body + ' ' + name; let t = loading.get(key); const all = users.get(key); if (t && !(all && all.stop.signal.aborted)) { if (all) { all.add(task); const turn = turnOf(task); if (turn < all.turn) { all.turn = turn; if (all.stop.id) postMessage({ hurry: all.stop.id, turn }); } } return t; }
+  const own = new Set([task]), stop = own.stop = new AbortController(); own.turn = turnOf(task);
   t = (async () => {
     if (name.startsWith('built/')) {      // where towns stand the ground is level (Cities.h)
       const n = name.slice(6), [j, i] = n.split('-').map(Number), b = squares.has(n) ? await single('world/' + name + '.png', 1440, 1440) : new Uint8Array(0); held([b], p => ground._world_built(bodies[body], j, i, p, b.length)); return;
@@ -59,17 +61,18 @@ function bring(body, name, task) {
       held([id, a ? new Uint8Array(a.data.buffer) : new Uint8Array(4)], (n, p) => ground._world_plot(bodies[body], n, p, a ? a.width : 0, a ? a.height : 0)); return;
     }
     if (name.startsWith('shore/')) {      // where the sea ends, by the map the towns come from (planet/Shore.h)
-      const [, z, x, y] = name.split('/').map(Number), b = await mapTile('base', z, x, y); held([b], p => ground._world_shore(bodies[body], z, x, y, p, b.length)); return;
+      const [, z, x, y] = name.split('/').map(Number), b = await mapTile('base', z, x, y, false, own.turn); held([b], p => ground._world_shore(bodies[body], z, x, y, p, b.length)); return;
     }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
-    const got = await archive(name + '.png', stop), raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
+    const got = await archive(name + '.png', stop, own.turn), raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
   })().finally(() => { if (loading.get(key) === t) { loading.delete(key); users.delete(key); } });
   loading.set(key, t); users.set(key, own); return t;
 }
+const drafting = (m, call) => { if (!m.draft) return call(); ground._world_draft(bodies[m.body], 1); try { return call(); } finally { ground._world_draft(bodies[m.body], 0); } };
 /// Everything the tile needs is at hand (true), or the net is silent and the map alone has to do (false). What a server says it does not have is no loss.
-async function at(body, face, level, x, y, task) {
+async function at(body, face, level, x, y, task) {      // task.draft: few wide pieces of the heights will do
   if (!measured[body]) return true;
-  const lacks = () => ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y)).split('\n').filter(n => n && !gone.has(body + ' ' + n));
+  const lacks = () => drafting(task, () => ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y))).split('\n').filter(n => n && !gone.has(body + ' ' + n));
   for (let i = 0; i < 6; i++) {      // the pictures of plots are the site's own: they come though the archives are silent
     const still = performance.now() <= quiet, all = lacks(), list = still ? all.filter(n => n.startsWith('plot/')) : all; if (!list.length) return !all.length;
     const lost = (await Promise.allSettled(list.map(n => bring(body, n, task)))).filter((r, k) => { if (r.status !== 'rejected' || r.reason === OFF) return false; if (/: 4(?!08|29)\d\d$/.test(r.reason && r.reason.message)) gone.add(body + ' ' + list[k]); return true; }).length; if (task.off) throw OFF; if (lost && ++bad > 3) { bad = 0; quiet = performance.now() + 15000; }
@@ -81,14 +84,11 @@ async function at(body, face, level, x, y, task) {
 // tiles of Overture Maps, by ranges of bytes of its PMTiles files. A release stays there for two months: the newest is looked up.
 let CITIES = 'cities/'; const STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/', shelves = {}, onSite = new Set(), squares = new Set(), towns = new Map(); let release = null, site = null;
 const unzip = async (b, kind) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(kind))).arrayBuffer());
-async function piece(url, from, size) {      // a server that keeps silent is asked anew, each time with more patience
-  for (let i = 0; ; i++) {
-    const stop = new AbortController(), t = setTimeout(() => stop.abort(), [5000, 10000, 20000][i]);
-    try { const r = await fetch(url, { signal: stop.signal, headers: { Range: `bytes=${from}-${from + size - 1}` } }); if (r.status !== 206) throw new Error(url + ': ' + r.status); return new Uint8Array(await r.arrayBuffer()); } catch (e) { if (i > 1 || /: 4\d\d$/.test(e.message)) throw e; } finally { clearTimeout(t); }
-  }
+async function piece(url, from, size, turn = 1) {      // a server that keeps silent is asked anew, each time with more patience
+  for (let i = 0; ; i++) try { return (await archive(url, new AbortController(), turn, from, size, [5000, 10000, 20000][i]))[0]; } catch (e) { if (i > 1 || /: 4\d\d$/.test(e.message)) throw e; }
 }
 const newest = () => release = release || (async () => {
-  const names = [...(await (await fetch(STORE + '?list-type=2&prefix=tiles/&delimiter=/')).text()).matchAll(/<Prefix>tiles\/([\d.-]+)\/<\/Prefix>/g)].map(m => m[1]).sort(); if (!names.length) throw new Error('no release of Overture Maps'); return names.at(-1);
+  const names = [...new TextDecoder().decode(await piece(STORE + '?list-type=2&prefix=tiles/&delimiter=/', null, 0, 0)).matchAll(/<Prefix>tiles\/([\d.-]+)\/<\/Prefix>/g)].map(m => m[1]).sort(); if (!names.length) throw new Error('no release of Overture Maps'); return names.at(-1);
 })().catch(e => { release = null; throw e; });
 // A directory of PMTiles version 3: four columns of variable numbers. Numbers above 2^32 occur, so no bit operations on them.
 function directory(b) {
@@ -97,9 +97,9 @@ function directory(b) {
   for (let i = 0; i < n; i++) id[i] = last += next(); for (let i = 0; i < n; i++) run[i] = next(); for (let i = 0; i < n; i++) size[i] = next();
   for (let i = 0; i < n; i++) { const v = next(); at[i] = v === 0 && i ? at[i - 1] + size[i - 1] : v - 1; } return { id, run, size, at };
 }
-function shelf(theme) {
+function shelf(theme, turn) {
   return shelves[theme] = shelves[theme] || (async () => {
-    const url = `${STORE}tiles/${await newest()}/${theme}.pmtiles`, b = await piece(url, 0, 16384), d = new DataView(b.buffer), n = i => Number(d.getBigUint64(8 + 8 * i, true));
+    const url = `${STORE}tiles/${await newest()}/${theme}.pmtiles`, b = await piece(url, 0, 16384, turn), d = new DataView(b.buffer), n = i => Number(d.getBigUint64(8 + 8 * i, true));
     if (String.fromCharCode(...b.subarray(0, 7)) !== 'PMTiles' || b[7] !== 3 || b[97] !== 2) throw new Error(theme + ': not the PMTiles we know');
     return { url, root: directory(await unzip(b.subarray(n(0), n(0) + n(1)), 'gzip')), leaves: n(4), data: n(6), zip: b[98], kept: new Map() };
   })().catch(e => { delete shelves[theme]; throw e; });
@@ -107,12 +107,12 @@ function shelf(theme) {
 // The number of a tile along the Hilbert curve, all smaller zooms before it.
 function along(z, x, y) { let n = (4 ** z - 1) / 3; for (let s = 2 ** (z - 1); s >= 1; s /= 2) { const a = x & s ? 1 : 0, b = y & s ? 1 : 0; n += s * s * ((3 * a) ^ b); if (!b) { if (a) { x = s - 1 - (x & (s - 1)); y = s - 1 - (y & (s - 1)); } else { x &= s - 1; y &= s - 1; } [x, y] = [y, x]; } else { x &= s - 1; y &= s - 1; } } return n; }
 const EMPTY = new Uint8Array(0);
-async function mapTile(theme, z, x, y, only) {      // only: the directories, no tile
-  const s = await shelf(theme), want = along(z, x, y); let d = s.root;
+async function mapTile(theme, z, x, y, only, turn = 1) {      // only: the directories, no tile
+  const s = await shelf(theme, turn), want = along(z, x, y); let d = s.root;
   for (let depth = 0; depth < 4; depth++) {
     let a = 0, b = d.id.length - 1; while (a <= b) { const m = (a + b) >> 1; if (d.id[m] <= want) a = m + 1; else b = m - 1; } if (b < 0) return EMPTY;
-    if (d.run[b]) { if (only || want >= d.id[b] + d.run[b]) return EMPTY; const raw = await piece(s.url, s.data + d.at[b], d.size[b]); return s.zip === 2 ? unzip(raw, 'gzip') : raw; }
-    const key = d.at[b]; let t = s.kept.get(key); if (!t) { const from = s.leaves + key, size = d.size[b]; t = piece(s.url, from, size).then(q => unzip(q, 'gzip')).then(directory); s.kept.set(key, t); t.catch(() => s.kept.delete(key)); if (s.kept.size > 24) s.kept.delete(s.kept.keys().next().value); }
+    if (d.run[b]) { if (only || want >= d.id[b] + d.run[b]) return EMPTY; const raw = await piece(s.url, s.data + d.at[b], d.size[b], turn); return s.zip === 2 ? unzip(raw, 'gzip') : raw; }
+    const key = d.at[b]; let t = s.kept.get(key); if (!t) { const from = s.leaves + key, size = d.size[b]; t = piece(s.url, from, size, turn).then(q => unzip(q, 'gzip')).then(directory); s.kept.set(key, t); t.catch(() => s.kept.delete(key)); if (s.kept.size > 24) s.kept.delete(s.kept.keys().next().value); }
     d = await t;
   }
   return EMPTY;
@@ -205,7 +205,11 @@ const spare = [], sheet = (p, n) => { const s = new Uint8Array(spare.length ? sp
 const line = [], doing = new Set(), breath = new MessageChannel(), air = []; breath.port1.onmessage = () => { const f = air.shift(); if (f) f(); };
 const breathe = () => new Promise(ok => { air.push(ok); breath.port2.postMessage(0); });
 function next() {
-  while (!halt && doing.size < 6 && line.length) { let b = 0; for (let i = 1; i < line.length; i++) if (line[i].rank < line[b].rank) b = i; const m = line.splice(b, 1)[0]; doing.add(m);
+  while (!halt) {
+    // Trees and stones wait for finer heights than the ground they stand on: they have places of their own, or they would hold all of them while the ground stands in the line.
+    let stands = 0, b = -1; for (const m of doing) if (m.grow) stands++; const full = [doing.size - stands >= 6, stands >= 4];
+    for (let i = 0; i < line.length; i++) if (!full[line[i].grow ? 1 : 0] && (b < 0 || (turnOf(line[i]) - turnOf(line[b]) || line[i].rank - line[b].rank) < 0)) b = i;
+    if (b < 0) return; const m = line.splice(b, 1)[0]; doing.add(m);
     breathe().then(() => { if (m.off) throw OFF; return work(m); }).catch(x => { if (x !== OFF) console.warn('ground: ' + x); postMessage({ dropped: m.key, broken: x !== OFF }); }).finally(() => { doing.delete(m); next(); }); }
 }
 function drop(key) {
@@ -279,11 +283,11 @@ async function work(m) {
   if (m.grow && !whole && !m.rough) { postMessage({ ...m, later: true, heap: g.HEAPU8.length }); return; }
   if (m.grow) {
     const name = new TextEncoder().encode(m.grow + '\0'), at = g._malloc(name.length); g.HEAPU8.set(name, at);
-    const n = g._world_grow(at, bodies[m.body], m.face, m.level, m.x, m.y), from = g._world_grown(), bytes = g.HEAPU8.slice(from, from + n); g._free(at);
+    const n = drafting(m, () => g._world_grow(at, bodies[m.body], m.face, m.level, m.x, m.y)), from = g._world_grown(), bytes = g.HEAPU8.slice(from, from + n); g._free(at);
     postMessage({ ...m, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
   }
   // Beside tiles with measured heights one from the map alone stands metres higher or lower: a mosaic of land and water. The coarser one stays instead.
   if (!whole && m.hold) { postMessage({ ...m, later: true, heap: g.HEAPU8.length }); return; }
-  const t = performance.now(), p = g._world_sheet(bodies[m.body], m.face, m.level, m.x, m.y), s = sheet(p, g._world_sheet_size());
+  const t = performance.now(), p = drafting(m, () => g._world_sheet(bodies[m.body], m.face, m.level, m.x, m.y)), s = sheet(p, g._world_sheet_size());
   postMessage({ ...m, whole, rough: lighter.has(m.body), sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
 };

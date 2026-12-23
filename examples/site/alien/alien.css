@@ -1,0 +1,8 @@
+/* «Неземная жизнь» (alien.js): the page of an invented system in the tab «Атлас». */
+.alien ul{list-style:none;margin:28px 0 24px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.alien li button{display:grid;grid-template-columns:1fr auto;align-content:start;gap:4px 12px;width:100%;height:100%;padding:0 0 16px;border:0;border-radius:18px;overflow:hidden;background:#ffffff12;color:#fff;font:inherit;text-align:left;cursor:pointer}
+.alien li button:hover,.alien li button:focus-visible{background:#ffffff22}
+.alien li img{grid-column:1/-1;width:100%;height:auto;aspect-ratio:18/11;object-fit:cover;margin-bottom:8px;display:block}
+.alien li b{font-size:21px;line-height:1.2;padding-left:16px}.alien li i{font-style:normal;color:#a9b4cf;padding-right:16px;align-self:end}
+.alien li span{grid-column:1/-1;padding:0 16px;font-size:16px;line-height:1.45;color:#dbe2f2}
+.alien nav{display:flex;flex-wrap:wrap;gap:14px 22px;margin-top:28px}.alien nav a{display:flex;flex-direction:column;align-items:center;gap:6px;color:#dbe2f2;text-decoration:none;font-size:15px}.alien nav img{width:64px;height:64px;border-radius:50%}
