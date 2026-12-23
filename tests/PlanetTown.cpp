@@ -131,6 +131,18 @@ int main() {
         const town::Mask m(q); const auto dir=[&](double e, double n) { const auto p=at(e,n); return q.direction(p.x,p.y); }; check(m.is(dir(0,0),town::Mask::Hard) && m.is(dir(0,100),town::Mask::Hard) && !m.is(dir(-200,60),town::Mask::Hard),"what is paved",0);
     }
 
+    {   // The Golden Gate: roads of the map without a word of a bridge lie at its height over a deep bed, a path that passes below stays on the ground, cars drive there.
+        town::Cell q; q.z=14; q.x=2617; q.y=6330; q.place(); const auto& b=town::kSpans[0]; const double n=16384, u=q.metres/town::kUnit, turn=b.bearing*planet::kPi/180, x0=((b.lon+180)/360*n-q.x)*town::kUnit, y0=((.5-std::asinh(std::tan(b.lat*planet::kPi/180))/(2*planet::kPi))*n-q.y)*town::kUnit;
+        const auto at=[&](double s, double o) { return town::Point{std::int32_t(std::lround(x0+(s*std::sin(turn)+o*std::cos(turn))/u)),std::int32_t(std::lround(y0+(-s*std::cos(turn)+o*std::sin(turn))/u))}; };
+        const auto way=[&](town::Way w, float wide, town::Ring l) { town::Road r; r.way=w; r.wide=wide; r.line=std::move(l); q.roads.push_back(r); };
+        way(town::Motorway,15,{at(-300,5),at(500,4.4)}); way(town::Motorway,15,{at(500,-4.2),at(-300,-5)}); way(town::Cycleway,2,{at(-300,11.4),at(500,12.1)}); way(town::Service,4,{at(100,-200),at(100,200)});
+        town::finish(q); const town::Decks decks(q,[](double, double) { return -90.; }); int known=0; double off=0, most=0;
+        for (const auto& r:q.roads) if (r.known) { ++known; const auto* d=decks.of(std::int32_t(&r-q.roads.data())); if (!d) { off=1e9; continue; } for (std::size_t i=0;i<d->top.size();++i) { off=std::max(off,std::fabs(d->top[i]-town::detail::surveyed(q,r.line[i].x,r.line[i].y))); most=std::max(most,d->top[i]); } }
+        check(known>=3,"roads on a known bridge",known); check(off<.05,"height of a known bridge",off); check(most>79 && most<80,"height in the middle of the Golden Gate",most);
+        for (const auto& r:q.roads) if (r.way==town::Service) check(!r.known && !r.bridge,"a road below a known bridge",1);
+        const auto flow=town::flows(q,planet::length(q.direction(0,0))*6371000,[](Vec) { return -90.; }); check(flow.size()>40,"lanes over the Golden Gate",double(flow.size())); check(q.tracks.size()>1,"tracks of cars over the Golden Gate",double(q.tracks.size()));
+    }
+
     {   // A beach reaches the water, has no straight edge and no corner, and stays near its place.
         town::Cell q; q.z=14; q.x=X; q.y=Y; q.place(); const double u=q.metres/town::kUnit; const auto at=[&](double e, double m) { return town::Point{std::int32_t(12000+e/u),std::int32_t(12000+m/u)}; };
         town::Patch a; a.kind=town::Sand; a.rings={{at(0,0),at(300,0),at(300,60),at(0,60)}}; if (town::detail::area2(a.rings[0])<0) std::reverse(a.rings[0].begin(),a.rings[0].end()); q.sea={{at(-150,75),at(450,75),at(450,400),at(-150,400)}}; if (town::detail::area2(q.sea[0])<0) std::reverse(q.sea[0].begin(),q.sea[0].end());

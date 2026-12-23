@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODELS = ROOT / 'examples/world/landmarks'
 table = (ROOT / 'examples/planet/Landmarks.h').read_text(encoding='utf-8')
 stuffs = re.findall(r"'(\w+)'", re.search(r"STUFFS = \((.*?)\)", (ROOT / 'tools/landmarks/kit.py').read_text(encoding='utf-8'), re.S).group(1))
-rows = re.findall(r'Landmark\{"(\w+)",([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)f\}', table)
+rows = re.findall(r'Landmark\{"(\w+)",([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+),([-\d.]+)f(?:,true)?\}', table)
 errors = []
 check = lambda ok, text: ok or errors.append(text)
 check(len(rows) == len(re.findall(r'^\s*Landmark\{"', table, re.M)) >= 12, 'a row of the table is written otherwise')

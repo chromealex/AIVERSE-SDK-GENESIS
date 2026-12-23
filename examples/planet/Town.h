@@ -49,7 +49,7 @@ struct House_ {
     std::uint8_t bare=0;                    // 1: a wall without windows, 2: a rampart with merlons
     Point middle;
 };
-struct Road { Way way=NoWay; bool bridge=false, earth=false, paved=false, crossing=false, link=false, tunnel=false, metro=false, siding=false, strip=false, single=false, closed=false, through=false; float wide=6; Ring line; bool ramp=false; };      // single: one direction only, found by Drive.h; closed: to cars, people walk and ride there; through: nobody parks along it; ramp: plain road on which a bridge comes down (Bridges.h), `bridge` as well
+struct Road { Way way=NoWay; bool bridge=false, earth=false, paved=false, crossing=false, link=false, tunnel=false, metro=false, siding=false, strip=false, single=false, closed=false, through=false; float wide=6; Ring line; bool ramp=false, known=false; };      // single: one direction only, found by Drive.h; closed: to cars, people walk and ride there; through: nobody parks along it; ramp: plain road on which a bridge comes down (Bridges.h), `bridge` as well; known: part of a bridge of Spans.h
 /// What a carriageway is shared out into, from its left edge to its right one: a row of parked cars, lanes, a row of parked cars. The lines on
 /// the asphalt, the cars that stand and the cars that drive all go by it.
 struct Share {
@@ -350,6 +350,7 @@ inline void abreast(Cell& c) {
 }
 inline void overWater(Cell& c);
 inline void approaches(Cell& c);
+inline void survey(Cell& c);
 inline void clearDecks(Cell& c);
 inline void finish(Cell& c) {
     using namespace detail;
@@ -361,7 +362,7 @@ inline void finish(Cell& c) {
     const auto clear=[&](const auto& w, double metres) {      // a model stands there instead
         const double n=16384, x=((w.lon+180)/360*n-c.x)*kUnit, y=((.5-std::log(std::tan(planet::kPi/4+w.lat*planet::kPi/360))/(2*planet::kPi))*n-c.y)*kUnit; std::erase_if(c.houses,[&](House_& h) { if (std::hypot(h.middle.x-x,h.middle.y-y)*unit>=metres) return false; if (h.low<3) c.models.push_back(std::move(h.rings)); return true; }); };
     if (c.z==14) { for (const auto& w:kLandmarks) clear(w,w.clear); for (const auto& w:kCleared) clear(w,w.metres); }
-    clearPlaces(c); hush(c);
+    clearPlaces(c); survey(c); hush(c);
     domes(c); const auto of=kin(c);
     for (auto& h:c.houses) { measure(h,unit); if (!h.part) covered+=h.area; }
     // How closely the houses stand where there are houses at all.
@@ -726,7 +727,7 @@ inline Flat flat(const Cell& c) {
             for (int pass=0;pass<2;++pass) { std::uint32_t last[2]{}; bool open=false; for (const auto& [x,y,nx,ny,w]:line) { if (w<=0) { open=false; continue; }
                 const double in=w*(pass ? 3.2+beaches.wave(x,y,19,81)*1.8+beaches.wave(x,y,6,82)*.5 : 7.5+beaches.wave(x,y,31,83)*3+beaches.wave(x,y,8,84)*.8), out=w*16; const Color k2=pass ? Color{118,103,82} : Color{150,132,104}; const auto p=vertex(x+nx*in,y+ny*in,k2,120), q=vertex(x-nx*out,y-ny*out,k2,120); if (open) for (const auto v:{last[0],last[1],p,p,last[1],q}) f.index.push_back(v); last[0]=p; last[1]=q; open=true; } } } }
     for (const auto& a:c.patches) if (a.kind==Water) fill(a.rings,sea,a.flows ? 255 : 236);
-    if (const Banks banks(c); banks) for (const auto& r:c.roads) banks.piers(r,[&](P2 p, P2 way, double half, double) {      // their feet: the water of Cities.h lies deeper than the sheet and they reach down to it
+    if (const Banks banks(c); banks) for (const auto& r:c.roads) if (!r.known) banks.piers(r,[&](P2 p, P2 way, double half, double) {      // their feet: the water of Cities.h lies deeper than the sheet and they reach down to it
         std::uint32_t v[4]; const double n=1.5/unit, w=half/unit; for (int i=0;i<4;++i) { const double a=i&1 ? n : -n, b=i&2 ? w : -w; v[i]=vertex(p.x+way.x*a-way.y*b,p.y+way.y*a+way.x*b,gray(138,6),40); }
         for (const int i:{0,1,2,2,1,3}) f.index.push_back(v[i]); });
     for (const auto& a:c.patches) if (a.made && !a.bare) fill(a.rings,a.paint,a.look);
@@ -1174,9 +1175,9 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
     if (detail==1) { const Decks& all=raise(); Near lie; for (std::size_t k=0;k<c.roads.size();++k) if (const auto& r=c.roads[k]; !raised(r) && !r.tunnel && r.way!=NoWay && (r.way<=Pedestrian || r.way>=Rail)) lie.add(r,std::int32_t(k));
         for (const auto& d:all.all()) { const auto& r=c.roads[std::size_t(d.road)]; const auto& l=r.line; const std::size_t n=l.size(); if (d.top.size()!=n || n<2) continue;
             const double whole=d.s.back(), cw=r.way>=Pedestrian && r.way<Rail ? Decks::half(r) : r.wide*.5; const bool foot=r.way>=Pedestrian && r.way<Rail, rail=r.way>=Rail, fast=r.way<=Trunk, old=!rail && !fast && !r.link && !r.ramp && whole<62 && r.way!=Steps && (!foot || r.wide>=2.4), stone=!rail && !fast && !r.link && (old || r.ramp) && r.way!=Steps;
-            const int lanes=std::min(share(r,leftHand(c.lat,c.lon)).lanes,15), code=rail ? 64 : r.way==Steps ? 48 : foot ? 32 : r.paved || r.earth ? 32 : lanes|(fast ? 16 : 0); const double thick=fast || rail ? 1.5 : foot ? .5 : 1.; const Color skin=stone ? Color{146,139,124} : foot ? gray8(126) : Color{140,137,130}, floor=foot ? gray8(118) : r.paved ? gray8(112) : gray8(82);
+            const int lanes=std::min(share(r,leftHand(c.lat,c.lon)).lanes,15), code=rail ? 64 : r.way==Steps ? 48 : foot ? 32 : r.paved || r.earth ? 32 : lanes|(fast ? 16 : 0); const double thick=r.known ? .45 : fast || rail ? 1.5 : foot ? .5 : 1.; const Color skin=stone ? Color{146,139,124} : foot ? gray8(126) : Color{140,137,130}, floor=foot ? gray8(118) : r.paved ? gray8(112) : gray8(82);
             // Open below only over what it crosses, if it is short; a viaduct wherever a man can walk under it.
-            const auto tall=[&](std::size_t i) { return d.top[i]-d.ground[i]; }; std::vector<char> open(n,0); if (!r.ramp) for (std::size_t i=1;i<n;++i) open[i]=(d.open[i-1] && d.open[i]) || (!old && std::min(tall(i-1),tall(i))>2.6);
+            const auto tall=[&](std::size_t i) { return d.top[i]-d.ground[i]; }; std::vector<char> open(n,r.known); if (!r.ramp && !r.known) for (std::size_t i=1;i<n;++i) open[i]=(d.open[i-1] && d.open[i]) || (!old && std::min(tall(i-1),tall(i))>2.6);
             std::vector<double> low(n), crown(n); for (std::size_t i=0;i<n;++i) low[i]=d.top[i]-thick;
             if (old) for (std::size_t i=1;i<n;) { if (!open[i]) { ++i; continue; } std::size_t e=i; while (e+1<n && open[e+1]) ++e; const double a=d.s[i-1], b=d.s[e], span=std::max(b-a,.1); double least=1e9; for (std::size_t k=i-1;k<=e;++k) least=std::min(least,tall(k)); const double rise=std::clamp(least-.7-1.4,.0,span*.42); for (std::size_t k=i-1;k<=e;++k) { const double u=2*(d.s[k]-a)/span-1; low[k]=d.top[k]-.7-rise*(1-std::sqrt(std::max(1-u*u,0.))); } i=e+1; }
             const auto spot=[&](std::size_t i, int k, double off) { const double q=k ? -off : off; return corner(l[i].x+d.side[i][0]*q/unit,l[i].y+d.side[i][1]*q/unit); };
@@ -1197,7 +1198,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
                     const auto p=part(from,a.off,b.off), q=part(to,a.off,b.off); const Vec nn=axis(d.side[i][0]*out,d.side[i][1]*out);
                     const auto along=[](double u, double v, double t) { return u+(v-u)*t; }; const double liftA=std::max(d.top[j]-g0,d.open[j] ? 3. : 0.), liftB=std::max(d.top[i]-g1,d.open[i] ? 3. : 0.), lift0=along(liftA,liftB,from), lift1=along(liftA,liftB,to), topA=along(a.top,b.top,from), topB=along(a.top,b.top,to), kerb=a.walk && b.walk ? .14 : 0;
                     form[2]=std::uint8_t(stone ? 81 : 80); paintWith(skin,std::uint8_t(d.road*37)); const double s0=along(d.s[j],d.s[i],from), s1=along(d.s[j],d.s[i],to); if (!shut) face(p,q,along(b0,b1,from),topA+kerb,along(b0,b1,to),topB+kerb,nn,3,s0,s1,1,g0,g1);
-                    const bool middle=a.joined && b.joined && !a.inside && !b.inside && fast && !r.link && std::max(w0,w1)>5; if (shut && !middle) continue; const auto grow=[&](double lift) { return std::clamp((lift-.35)/.9,0.,1.); }; const double tall0=(fast || rail ? .9 : 1.05)*(middle ? 1 : grow(lift0)), tall1=(fast || rail ? .9 : 1.05)*(middle ? 1 : grow(lift1)); if (tall0<.02 && tall1<.02) continue;
+                    const bool middle=a.joined && b.joined && !a.inside && !b.inside && fast && !r.link && std::max(w0,w1)>5; if ((shut && !middle) || r.known) continue; const auto grow=[&](double lift) { return std::clamp((lift-.35)/.9,0.,1.); }; const double tall0=(fast || rail ? .9 : 1.05)*(middle ? 1 : grow(lift0)), tall1=(fast || rail ? .9 : 1.05)*(middle ? 1 : grow(lift1)); if (tall0<.02 && tall1<.02) continue;
                     if (!stone && !fast && !rail) { form[2]=96; paintWith(foot ? Color{70,84,78} : Color{92,96,98},0); face(p,q,topA+kerb,topA+kerb+tall0,topB+kerb,topB+kerb+tall1,nn,3,s0,s1,1,topA+kerb,topB+kerb); }
                     else { const double w=stone ? .38 : .26; const double w0b=std::max(a.off-w,-a.off), w1b=std::max(b.off-w,-b.off); const auto p2=part(from,w0b,w1b), q2=part(to,w0b,w1b); const double h0=topA+kerb+tall0, h1=topB+kerb+tall1; face(p,q,topA+kerb,h0,topB+kerb,h1,nn,3,s0,s1,1,g0,g1); face(p2,q2,topA,h0,topB,h1,nn*-1.,3,s0,s1,1,g0,g1);
                         const auto A=put(p,h0,3,p.up,3,s0,0,1), B=put(q,h1,3,q.up,3,s1,0,1), C=put(p2,h0,3,p.up,3,s0,w,1), D=put(q2,h1,3,q.up,3,s1,w,1); tri(A,B,D); tri(A,D,C); } }
@@ -1208,7 +1209,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
                 if (rail) { paintWith({120,104,92},20); form[2]=100; const auto rod=[&](double a) { std::uint32_t v[8]; for (const int k:{0,1}) { const std::size_t at=k ? i : j; const Vec s=axis(d.side[at][0],d.side[at][1]), up=c.direction(l[at].x,l[at].y); int m2=k*4; for (const auto& [x,z]:{std::pair{a-.035,.10},{a-.035,.31},{a+.035,.31},{a+.035,.10}}) v[m2++]=put(spot(at,x<0,std::fabs(x)),d.top[at]+z,3,planet::normalize(up*(z>.2 ? 2. : .2)+s*(x>a ? 1. : -1.)),5,a,d.s[at]); } for (int q=0;q<3;++q) { tri(v[q],v[q+4],v[q+5]); tri(v[q],v[q+5],v[q+1]); } }; if (w0>1.7 && w1>1.7) { rod(.7525); rod(-.7525); } }
             }
             // Piers where nobody drives.
-            if (old || foot || r.ramp || whole<24) continue; form[2]=80; paintWith({136,133,126},std::uint8_t(d.road*37));
+            if (old || foot || r.ramp || r.known || whole<24) continue; form[2]=80; paintWith({136,133,126},std::uint8_t(d.road*37));
             for (std::size_t i=1;i<n;) { if (!open[i]) { ++i; continue; } std::size_t e=i; while (e+1<n && open[e+1]) ++e; const double a=d.s[i-1], b=d.s[e]; const int count=int((b-a)/31); for (int k=1;k<=count;++k) { const double want=a+(b-a)*k/(count+1);
                     for (const double shift:{0.,4.,-4.,8.,-8.,12.,-12.}) { const double s=want+shift; if (s<a+3 || s>b-3) continue; std::size_t q=1; while (q+1<n && d.s[q]<s) ++q; const double t=std::clamp((s-d.s[q-1])/std::max(d.s[q]-d.s[q-1],1e-6),0.,1.), x=l[q-1].x+(l[q].x-l[q-1].x)*t, y=l[q-1].y+(l[q].y-l[q-1].y)*t, dx=l[q].x-l[q-1].x, dy=l[q].y-l[q-1].y, len=std::max(std::hypot(dx,dy),1e-9); if (banks.wet(x,y)) break; const double top=d.top[q-1]+(d.top[q]-d.top[q-1])*t-thick, foot2=height(c.direction(x,y))-.8, half=std::max(r.wide*.5-1.2,.8);
                         const auto busy=[&](const Near& where, bool decks2) { bool hit=false; const double m2=24/unit; where.each(x-m2,y-m2,x+m2,y+m2,[&](const Near::Piece& p) { if (hit || p.road==d.road) return; const auto& o=c.roads[std::size_t(p.road)]; const Point u=o.line[p.i-1], v=o.line[p.i]; for (const double z:{-half,0.,half}) { const double px=x-dy/len*z/unit, py=y+dx/len*z/unit, ex=v.x-u.x, ey=v.y-u.y, w=std::clamp(((px-u.x)*ex+(py-u.y)*ey)/std::max(ex*ex+ey*ey,1e-9),0.,1.); if (std::hypot(u.x+ex*w-px,u.y+ey*w-py)*unit>o.wide*.5+1.3) continue; if (decks2) { const auto* f=all.of(p.road); if (!f || f->top[p.i]>top-1) continue; } hit=true; } }); return hit; };
@@ -1216,7 +1217,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
                 i=e+1; } } }
     form[2]=100;
     if (detail==1 && banks) {
-        for (const auto& r:c.roads) if (const auto* d=r.bridge ? raise().of(std::int32_t(&r-c.roads.data())) : nullptr) { paintWith({142,136,124},0);
+        for (const auto& r:c.roads) if (const auto* d=r.bridge && !r.known ? raise().of(std::int32_t(&r-c.roads.data())) : nullptr) { paintWith({142,136,124},0);
             banks.piers(r,[&](P2 p, P2 way, double half, double at) { const double top=Decks::at(*d,at)-1.2, foot=ground(p.x,p.y)-.4; if (top>foot+.2) box(p.x,p.y,way.x,way.y,1.5,half,foot,0,top-foot,5); }); }
         paintWith({158,151,136},0);
         banks.walls([&](P2 p, P2 q) { const double dx=q.x-p.x, dy=q.y-p.y, l=std::hypot(dx,dy); box((p.x+q.x)/2,(p.y+q.y)/2,dx/l,dy/l,l*unit/2+.05,.22,std::min(ground(p.x,p.y),ground(q.x,q.y))-.3,0,1.25,5); });
