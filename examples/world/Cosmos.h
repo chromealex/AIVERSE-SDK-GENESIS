@@ -270,7 +270,8 @@ void main(){ vec3 d=normalize(vD), e=uView.xyz/uDisc.x; float order=uDisc.y, H=u
   float core=.0045, m=-dot(E,D), K=max(dot(E,E)-m*m,0.)+core, q=1.4-(K-core); if(q>0.){ float w=sqrt(q), a=max(-w,-m); if(w>a) c+=vec3(1.,.77,.52)*(gathered(w,K)-gathered(a,K))*.0042*uForm.y*smoothstep(0.,1.2,q); }
   const float R=1.05; float z=abs(d.z)<1e-5?1e-5:d.z, a=(-H-e.z)/z, b=(H-e.z)/z, t0=max(min(a,b),0.), t1=max(a,b), A=max(dot(d.xy,d.xy),1e-6), B=dot(e.xy,d.xy), Q=B*B-A*(dot(e.xy,e.xy)-R*R); t0=max(t0,(-B-sqrt(max(Q,0.)))/A); t1=min(t1,(-B+sqrt(max(Q,0.)))/A);
   if(Q>0. && t1>t0){ float s=(t1-t0)/float(DISC), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 L=vec3(0.), T=vec3(1.); float cs=cos(uDisc.w), sn=sin(uDisc.w), thin=mix(.05,.010,order);
-    for(int i=0;i<DISC;++i){ vec3 p=e+d*(t0+s*(float(i)+j)); vec2 x=mat2(cs,sn,-sn,cs)*p.xy; float r=length(x), up=abs(p.z), lod=log2(max((t0+s*float(i))*uView.w*760.,1.)); vec3 pic=textureLod(tex1,vec2(.5+.5*x.x,.5-.5*x.y),lod).rgb;
+    for(int i=0;i<DISC;++i){ vec3 p=e+d*(t0+s*(float(i)+j)); vec2 x=mat2(cs,sn,-sn,cs)*p.xy; float r=length(x), up=abs(p.z), lod=log2(max((t0+s*float(i))*uView.w*760.,1.+700.*up)); vec3 pic=textureLod(tex1,vec2(.5+.5*x.x,.5-.5*x.y),lod).rgb;
+      // The higher above the disc, the wider the light of its map is spread: else every bright dot of it stands as a pole.
       // Lumps are wound up by the turning, so they are drawn in a frame that is.
       float wind=2.6*log(r+.08), c1=cos(wind), s1=sin(wind); vec3 y=vec3(mat2(c1,s1,-s1,c1)*x*5.5,uForm.w*1.3); float n=ns(y)*.55+ns(y*2.2+7.)*.3+ns(y*4.7+3.)*.15, lump=pow(smoothstep(.36,.86,n),1.6), fade=exp(-r*2.2)*smoothstep(1.02,.6,r);
       vec3 rough=(mix(vec3(.42,.40,.52),vec3(.50,.72,1.25),lump)*(.22+3.4*lump)+vec3(1.,.28,.42)*.9*smoothstep(.62,.9,ns(y*3.1+21.))*lump)*fade*uForm.x*1.5;
