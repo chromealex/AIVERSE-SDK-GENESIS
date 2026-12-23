@@ -153,7 +153,8 @@ class Body:
         a = -np.linspace(0, TAU, sides + 1)
         k = np.ones((len(P), sides + 1)) if shape is None else shape(np.linspace(0, 1, len(P))[:, None], -a[None])
         G = P[:, None] + S[:, None] * (np.cos(a)[None] * r[:, :1] * k)[..., None] + N[:, None] * (np.sin(a)[None] * r[:, 1:] * k)[..., None]
-        self.grid(G, paint, bones, np.ones((len(P), 1)) if weights is None else weights, u, v)
+        w = np.ones((len(P), 1)) if weights is None else np.asarray(weights, float)
+        self.grid(G[:, ::-1], paint, bones, w[:, ::-1] if w.ndim == 3 else w, u, v[::-1])         # round the other way: grid() wants the outside to the right, else the wall behind shows
 
     def turned(self, profile, paint, bones, weights=None, sides=32, at=(0, 0, 0), shape=None, fine=1, u=(0, 1), v=(0, 1), lean=None):
         """A profile (radius, height) from the top down, turned about the vertical; shape(u, angle): multiplies the radius."""
@@ -519,10 +520,13 @@ def disc(b):
         H, K, F = d * .56 + (0, 0, .14), d * .78 + (0, 0, .20), d * .86 + (0, 0, .03)
         n = f"femur{i}", f"tibia{i}", f"toe{i}"
         b.bone(n[0], H, "trunk"), b.bone(n[1], K, n[0]), b.bone(n[2], F, n[1])
-        p = np.concatenate([curve([H, (H + K) / 2 + (0, 0, .03), K], 7), curve([K + d * .015 - (0, 0, .03), (K + F) / 2 + d * .01, F + (0, 0, .012)], 8)])
+        k, e = K + d * .012 + (0, 0, .015), F + (0, 0, .012)                                   # the knee is an arc wider than the leg is thick, else its skin folds inside out
+        q, r = k + unit(H - k) * .055, k + unit(e - k) * .055
+        t = np.linspace(0, 1, 7)[:, None]
+        p = np.concatenate([H + (q - H) * np.linspace(0, 1, 4)[:-1, None], (1 - t) ** 2 * q + 2 * t * (1 - t) * k + t * t * r, r + (e - r) * np.linspace(0, 1, 6)[1:, None]])
         x = np.linspace(0, 1, 15)
         w = np.stack([smooth(.5, .42, x), smooth(.42, .5, x) * smooth(1, .9, x), smooth(.9, 1, x)], 1) + 1e-6
-        b.tube(p, .058 - .025 * x + .014 * np.exp(-((x - .46) / .07) ** 2), "leg", n, w, sides=8)
+        b.tube(p, .058 - .037 * x + .014 * np.exp(-((x - .46) / .07) ** 2), "leg", n, w, sides=8)
         b.pad(F, d, .052, .05, "leg", n[2], sides=12, fine=1)
         legs.append((*n, (i % 2) * .5 + (i // 2 % 3) * .1))
     for y in range(-3, 4):
