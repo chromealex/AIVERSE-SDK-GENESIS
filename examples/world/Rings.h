@@ -61,6 +61,13 @@ inline RingSet ringsOf(std::string_view id) {
     if (id=="neptune") { s.gm=6.8365e15; s.j2=.003408; s.arcs=62932e3; s.shine={.2f,.38f,.62f}; s.drawn=10; s.rocks=.5; s.rocksFrom=1.5e-3; s.dustHalf=5e3; return s; }
     // Nearly all dust, bodies over 5 cm hold a millionth of the area. de Pater et al. 2017, Throop et al. 2004.
     if (id=="jupiter") { s.gm=1.26687e17; s.j2=.014736; s.shine={.62f,.55f,.46f}; s.drawn=1.6e4; s.rocks=.2; s.dustHalf=3e4; s.afar=.25; s.halo={1.40,1.715,.05,.055}; const double t[]={.02,.06,.15,.3,.5,1}; std::copy(t,t+6,s.takes); return s; }
+    s.flattening=0;
+    // Small worlds, rings found when stars went out behind them (tools/solar/small_rings.py). The flattening is that of the shortest axis, so that the ball
+    // that hides the ring never sticks out of the stone; j2 follows from the three axes. Sizes of the blocks are not known: those of Uranus.
+    const double few[]={.26,.36,.5,.68,1,1};
+    if (id=="haumea") { s.gm=2.6377e11; s.j2=.217; s.flattening=.331; s.shine={.60f,.60f,.62f}; s.lift=2.5; std::copy(few,few+6,s.takes); return s; }
+    if (id=="quaoar") { s.gm=8.0893e10; s.j2=.043; s.flattening=.07; s.arcs=4057.2e3; s.rocksFrom=.08; s.shine={.30f,.23f,.17f}; s.lift=3; std::copy(few,few+6,s.takes); return s; }
+    if (id=="chariklo") { s.gm=4.2e8; s.j2=.125; s.flattening=.203; s.arcs=385.9e3; s.shine={.10f,.09f,.08f}; s.lift=3; std::copy(few,few+6,s.takes); return s; }
     s.blocks=false; return s;
 }
 

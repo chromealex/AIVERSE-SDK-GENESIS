@@ -7,7 +7,7 @@ const bodies=json('examples/solar/bodies.json'),orbits=json('examples/solar/orbi
 const T=Object.assign(t=>t,{code:'ru'}),NEAR=/^(eros|itokawa|ryugu|bennu|toutatis|didymos|churyumov-gerasimenko)$/;
 // The worlds of the page, with the parents explore.js gives them.
 const worlds=[...(bodies.bodies||bodies),...json('examples/solar/moons.json').bodies].filter(b=>b.ready!==false).map(b=>({id:b.id,title:b.name.ru,kind:b.kind,set:'solar',radiusKm:(b.facts||{}).radiusKm,
-  parent:(b.parent==='sun'?b.kind==='craft'?'earth':null:b.parent)||(NEAR.test(b.id)?'sun':b.id==='arrokoth'?'kuiper-belt':b.kind==='asteroid'?'main-belt':null)}));
+  parent:(b.parent==='sun'?b.kind==='craft'?'earth':null:b.parent)||(NEAR.test(b.id)?'sun':b.id==='arrokoth'||b.small&&b.kind==='asteroid'?'kuiper-belt':b.kind==='asteroid'?'main-belt':null)}));
 const byId=id=>worlds.find(w=>w.id===id),wheel=id=>{const w=byId(id);return !!w&&!w.parent;},top=w=>{while(w.parent&&byId(w.parent))w=byId(w.parent);return w;};
 for(const id of ['venus','earth','mars'])if(!byId(id))worlds.push({id,title:id,kind:'planet',set:'solar',radiusKm:6000,parent:null});   // these come from the atlas
 // The craft of the daily feed: host and ids, as tools/solar/live.py asks for them.
