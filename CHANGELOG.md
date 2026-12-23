@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- The engine of the site, its modules and the workers are asked for by the mark of their build (`GENESIS_PAIR`): an old `engine.js` from the cache beside a new `engine.wasm` stopped the scene. A page that still gets a mixed pair takes a fresh one by itself, once, and so does "Try again".
 - Site: on a wide screen the panels over the picture begin at one line and end at another (`--line`, `--foot` in `examples/site/explore.css`): the clock, the scale of height with the globe under it, the thermometer and the manometer, the cards; the numbers of a card stand in one row.
 - World viewer: sprays of leaves no longer hang in the air beside their boughs. Limbs thinner than 5 cm and the shoots to every spray, which the models of trees left out, are drawn (`tools/plants/wood.cpp`, `Forest.h`, `ctest -R plant_twigs`); 15 kinds of trees and bushes, 6-25 % more to load for a kind.
 - [Sound on the site](docs/sound.md): neutron stars beat in the true time of their turning; other stars are no longer called the Sun, and giants are heard.
