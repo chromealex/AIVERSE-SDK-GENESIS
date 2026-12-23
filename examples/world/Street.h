@@ -151,7 +151,7 @@ public:
         const auto lot=[&](std::size_t kind, int l, std::size_t n) { if (!n) return; dev.setUniforms(0,&b,sizeof b); const auto& m=kinds_[kind].part[l]; if (m.count) dev.drawIndexed(m.count,m.first,m.base,std::uint32_t(n)); };
         for (std::size_t i=0;i<kinds_.size();++i) for (int l=0;l<(pass==Clear ? 1 : kDetails);++l) {
             if (pass==Clear && !clear(i)) continue; std::size_t n=0;
-            if (pass==Cast) { for (const auto& c:cast_[i]) if (c.detail==l) { b.one[n++]=c.one; if (n==kLot) lot(i,l,n), n=0; } }
+            if (pass==Cast) { const auto& s=kinds_[i].size; const double far=std::max({s[0],s[1],s[2]})*1.2+1+(int(i)==town::Wire ? 70 : 0); for (const auto& c:cast_[i]) if (c.detail==l && f.falls(c.one.at,far)) { b.one[n++]=c.one; if (n==kLot) lot(i,l,n), n=0; } }
             else for (const auto& o:heap_[i][std::size_t(l)]) { b.one[n++]=o; if (n==kLot) lot(i,l,n), n=0; }
             lot(i,l,n);
         }
