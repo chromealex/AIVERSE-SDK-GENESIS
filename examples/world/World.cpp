@@ -86,6 +86,8 @@ EM_JS(void, pageBefore, (), { Module['world'].before(); });
 EM_JS(double, pageIdle, (), { return Module['world'].idle(); });
 /// Between these the picture itself is drawn: whatever is not ready may be left out of this frame.
 EM_JS(void, pagePatient, (int on), { GLctx.patient=on; });
+/// Between these a question whether a program is ready is answered in truth, on phones by building it at once.
+EM_JS(void, pageDemand, (int on), { GLctx.demand=on; });
 /// How many things were left out since the last question.
 EM_JS(int, pageLate, (), { const n=GLctx.late|0; GLctx.late=0; return n; });
 EM_JS(void, pageFrame, (int drawn), { Module['world'].frame(drawn); });
@@ -1285,7 +1287,8 @@ public:
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
         ground.begin(seconds);
-        if (frames>20 && altitude<2e5 && ground.warm(*dev,lean)) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
+        pageDemand(1); const bool more=frames>20 && altitude<2e5 && ground.warm(*dev,lean); pageDemand(0);
+        if (more) { dirty=true; if (ground.failed()) pageFail(std::string(dev->lastError()).c_str()); }
         if (const int next=hostOf(course.wanted()); extra[std::size_t(next)].globe) ground.expect(next);
         if (awaited>=0 && awaited<int(extra.size())) { ground.expect(awaited); dirty=true; }
         views.resize(n);
