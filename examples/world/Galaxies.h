@@ -159,7 +159,7 @@ public:
         const float asp=float(width)/float(std::max(height,1)), th=std::tan(camera.fovY*.5f); const mat4 clip=camera.proj(asp,dev.info().clipDepthZeroToOne)*camera.view(), v=camera.view();
         Uniforms u{}; const Vec axis[3]{{1,0,0},{0,1,0},{0,0,1}};
         for(int i=0;i<3;++i) store(u.turn[i],clip*float4{float(dot(scene_[0],axis[i])),float(dot(scene_[1],axis[i])),float(dot(scene_[2],axis[i])),0});
-        const double px=2*th/height; store(u.eye,eye_,float(px)); u.more[0]=float(k); u.more[1]=float(host_); u.more[2]=float(std::max(1.,height/1080.)); u.more[3]=tile_;
+        const double px=2*th/height; store(u.eye,eye_,float(px)); u.more[0]=float(k); u.more[1]=float(host_); u.more[2]=float(Dot::size(height)); u.more[3]=tile_;
         dev.setPipeline(pipes_[0]); dev.setTexture(0,places_); dev.setTexture(1,discs_); dev.setIndexBuffer(quad_);
         dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(6,0,0,shown_);
         // Farther than the catalogue goes, and around whoever has gone farther still.
