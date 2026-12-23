@@ -24,3 +24,8 @@ cd paper/A && tectonic main.tex     # or: latexmk -pdf main.tex
 
 GENESIS is an SDK of the AIVERSE engine and has no stand-alone build; the
 paper cites AIVERSE and reproduces through the pinned engine commit.
+
+## Licence
+
+Text, figures and data: [CC BY 4.0](../../LICENSE-CC-BY.txt), the AIVERSE GENESIS SDK authors. Scripts: [Apache-2.0](../../LICENSE-APACHE.txt).
+Values taken from other works belong to the sources named in `refs.bib`.
