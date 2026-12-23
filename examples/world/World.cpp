@@ -1536,10 +1536,13 @@ public:
         if (submerged) labels.clear();
         if (beacon>=0) std::erase_if(labels,[&](const Name& l) { return l.body==beacon; });      // its light comes from elsewhere
         const bool roomToo=deep && (way.on() || veil_>0);
-        if (roomToo) { Frame f=inFrame(dt,w,h); f.camera=prisma.jitteredCamera(camera,w,h); f.camera.setPose({0,0,0},{0,0,0,1}); deep->prepare(way,f,dayAtMouth(),way.on() ? -1 : veil_); }
-        renderer.beginScene(prisma.jitteredCamera(camera,w,h),w,h);
-        for (const auto& i:items) views[std::size_t(i.body)].frame.camera=prisma.jitteredCamera(camera,w,h);
-        Frame jittered=front.frame; jittered.camera=prisma.jitteredCamera(camera,w,h);
+        // Asked for once a picture: every call moves on to the next shift, and the last one is what PRISMA takes back. Bodies and layers with shifts of
+        // their own trembled by a third of a pixel at rest, and shores jumped, for the sea was not shifted as the land was.
+        const render::Camera shaken=prisma.jitteredCamera(camera,w,h);
+        if (roomToo) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); deep->prepare(way,f,dayAtMouth(),way.on() ? -1 : veil_); }
+        renderer.beginScene(shaken,w,h);
+        for (const auto& i:items) views[std::size_t(i.body)].frame.camera=shaken;
+        Frame jittered=front.frame; jittered.camera=shaken;
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) l->submit(renderer,views[i].frame);
         if (shadows) renderer.drawCustomShadow([&](gfx::Device& d) {
             auto& v=views[std::size_t(near)]; const bool models=craft && craft->nearest(near,front.frame.eye,jd)<reach*1.5;
