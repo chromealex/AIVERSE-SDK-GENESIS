@@ -50,3 +50,5 @@
 /* Low over the ground the place stands at the left of the panel: in two lines, and where these do not fit either, above it. */
 @media(min-width:821px) and (max-width:1760px){.explore.near:has(.epochs:not([hidden]))>.spot span{line-height:1.25;text-align:left}.explore.near:has(.epochs:not([hidden]))>.spot em{display:block;font-size:.88em;text-indent:-.62em;overflow:hidden}.explore.near:has(.epochs:not([hidden]))>.spot .hotkey{display:none}}
 @media(min-width:821px) and (max-width:1439px){.explore.near:has(.epochs:not([hidden]))>.spot{bottom:var(--epochs)}}
+/* A card of a wreck or a craft near the ground is of our days: the scale of ages gives it its place. */
+.explore.near.crafts .epochs{display:none!important}.explore.near.crafts:has(.epochs:not([hidden])){--epochs:34px}
