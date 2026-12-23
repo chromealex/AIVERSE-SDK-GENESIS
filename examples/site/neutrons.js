@@ -25,7 +25,7 @@ const TOLD={
   'psr-b1957-20':'Пульсар испаряет звезду рядом с собой своим излучением, поэтому его и назвали чёрной вдовой.',
   'psr-j1748-2446ad':'Самый быстрый из известных пульсаров: 716 оборотов в секунду. Экватор движется почти с четвертью скорости света.',
   'sgr-1806-20':'В декабре 2004 года этот магнетар за 0,2 секунды выбросил столько энергии, сколько Солнце излучает за четверть миллиона лет.',
-  'psr-j2322-2650':'Он делает 289 оборотов в секунду. Его планету раскаляют гамма-лучи, а в её воздухе из гелия телескоп «Уэбб» нашёл чистый углерод.',
+  'psr-j2322-2650':'Он делает 289 оборотов в секунду. Его планету раскаляют гамма-лучи, а в её атмосфере из гелия телескоп «Уэбб» нашёл чистый углерод.',
   'psr-j1719-1438':'Его планета была звездой: пульсар содрал с неё почти всё. Осталось ядро плотнее золота.',
   'm62h':'Пульсар в шаровом скоплении M62. Его спутник весит как планета, но он почти вдвое плотнее Земли.',
   'psr-b1620-26':'Пульсар и белый карлик в шаровом скоплении M4. Вокруг обоих ходит планета, одна из самых старых: ей около 13 миллиардов лет.',
@@ -35,6 +35,7 @@ const TOLD={
 const MADE={mass:'масса',radius:'размер',heat:'температура',spots:'горячие пятна',magnet:'наклон магнитной оси',axis:'направление оси',turn:'поворот орбиты',tilt:'наклон орбиты',phase:'место звезды на орбите',star:'размер и цвет звезды рядом',planet:'размеры и вид планет',nebula:'узор туманности'};
 
 const make=({T,fmt,near2})=>{
+  const skies=root.GenesisSkies&&root.GenesisSkies({T}),where=q=>skies?skies.line(q.ra,q.dec):'';      // skies.js
   const said=n=>typeof n==='string'?T(n):n[T.code]||(T.code==='ru'?n.ru:n.en);
   const large=x=>{const zh=/^(zh|ja)$/.test(T.code);if(zh&&x>=1e4)return x.toLocaleString(T.locale,{notation:'compact',maximumSignificantDigits:2});for(const [k,u] of [[1e15,'квадрлн'],[1e12,'трлн'],[1e9,'млрд'],[1e6,'млн']])if(x>=k*.9995)return near2(x/k)+' '+T(u);return fmt(+x.toPrecision(2));};
   const span=ms=>ms<1e3?near2(ms)+' '+T('мс'):near2(ms/1e3)+' '+T('с'),circle=d=>d>=2?T.n(+d.toFixed(d<20?1:0),'день'):near2(d*24)+' '+T('ч');
@@ -43,8 +44,8 @@ const make=({T,fmt,near2})=>{
   const pull=q=>{const R=q.radiusKm*1e3,m=1476.625*q.massSun;return m*299792458**2/(R*R)/Math.sqrt(1-2*m/R)/9.80665;};
   function words(w){
     const q=w.neutron||w.beside;if(!q)return w;
-    if(w.beside){const m=w.mate,dead=m.kind==='neutron';w.title=said(m.name);w.sub=T(dead?'нейтронная звезда':m.kind==='dwarf'?'белый карлик':'звезда');w.line=said(q.name);w.type=w.sub;w.caption=T('Орбита измерена, вид звезды нарисован');w.notes={heat:T('оценка'),size:T('оценка'),mass:T('измерено'),light:''};return w;}
-    const c=w.cls=root.GenesisStar.klass(w.starK,w.starR,null,w.dead);w.type=T(c.name);w.badge=c.letter;w.title=said(q.name).split(/, /)[0];w.sub=T(c.name);w.line=T(TOLD[q.id]||c.line);w.caption=T('Лучи и магнитное поле глаз не увидел бы, они нарисованы');
+    if(w.beside){const m=w.mate,dead=m.kind==='neutron';w.title=dead?said(m.name):T('Звезда у {n}',{n:q.id==='psr-b1957-20'?'PSR B1957+20':said(q.name).split(/, /)[0]});w.sub=T(dead?'нейтронная звезда':m.kind==='dwarf'?'белый карлик':'звезда');w.line=said(q.name).split(/, /)[0]+(/^(zh|ja)$/.test(T.code)?'。':'.')+where(q);w.type=w.sub;w.caption=T('Орбита измерена, вид звезды нарисован');w.notes={heat:T('оценка'),size:T('оценка'),mass:T('измерено'),light:''};return w;}
+    const c=w.cls=root.GenesisStar.klass(w.starK,w.starR,null,w.dead);w.type=T(c.name);w.badge=c.letter;w.title=said(q.name).split(/, /)[0];w.sub=T(c.name);w.line=T(TOLD[q.id]||c.line)+where(q);w.caption=T('Лучи и магнитное поле глаз не увидел бы, они нарисованы');
     const tag=k=>q.drawn.includes(k)?T('оценка'):T('измерено');w.notes={heat:tag('heat'),size:tag('radius'),mass:tag('mass'),light:''};return w;
   }
   const dress=(w,q)=>{Object.assign(w,{neutron:q,dead:type(q),starK:q.kelvin,starR:q.radiusKm/SUN,radiusKm:q.radiusKm,massSun:q.massSun,starM:q.massSun,starL:(q.radiusKm/SUN)**2*(q.kelvin/5772)**4,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY],meanC:q.kelvin-273.15,system:()=>null,links:q.sources.map(s=>s.url)});return w;};

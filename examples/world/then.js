@@ -25,7 +25,9 @@ function packed(z, w, h) {
 }
 
 /// parts: {id, state: the moment by GenesisTime, globe: today's globe.json, cell: [w, h], now: eight channels of a cell (age.js), z: today's heights
-/// {v, w, h}, tone {w, h, rgba}, air: the seven numbers of the air as drawn, drift: null or {plates, id: {w, h, at}, turns, fine: small relief, share}}.
+/// {v, w, h}, tone {w, h, rgba}, air: the seven numbers of the air as drawn, drift: null or {plates, id: {w, h, at}, turns, fine: small relief, share},
+/// finds: [latitude, longitude, degrees around] of the places where animals of that moment are found: what fed them grew there, though the climate of
+/// so coarse a map may call the place a desert (docs/bygone.md)}.
 function globe(q, width = 2048) {
   const { state: s, now, drift, z, tone } = q, [cw, ch] = q.cell, W = width, H = W / 2, high = new Float32Array(W * H), hw = W / 2, hh = H / 2;
   const life = new Uint8Array(hw * hh * 3), soil = new Uint8Array(hw * hh * 3), cloud = new Uint8Array(cw * ch * 3), wet = s.wet > .5, frozen = wet && s.firn > .5, level = drift && s.t <= q.nowGyr || !wet ? 0 : s.level;
@@ -51,6 +53,8 @@ function globe(q, width = 2048) {
   }
   // The edges of plates and coasts are known to a cell, steps of a staircase from near: they are torn by about one.
   const torn = n => { const f = k => .032 * (noise(n[0] * 24 + k, n[1] * 24, n[2] * 24) - .5) + .014 * (noise(n[0] * 80, n[1] * 80 + k, n[2] * 80) - .5) + .006 * (noise(n[0] * 210, n[1] * 210, n[2] * 210 + k) - .5), a = [n[0] + f(3), n[1] + f(31), n[2] + f(77)], l = Math.hypot(...a); return [a[0] / l, a[1] / l, a[2] / l]; };
+  const fed = (q.finds || []).map(([la, lo, r]) => { const a = la * Math.PI / 180, o = lo * Math.PI / 180; return [Math.cos(a) * Math.cos(o), Math.sin(a), -Math.cos(a) * Math.sin(o), r * Math.PI / 180]; });
+  const feeds = n => { let k = 0; for (const [x, y, z, r] of fed) { const d = Math.hypot(n[0] - x, n[1] - y, n[2] - z); if (d < r * 1.3) k = Math.max(k, smooth(1.1, .7, d / r + .5 * (noise(n[0] * 40, n[1] * 40, n[2] * 40) - .5))); } return k; };
   let low = 1e9, top = -1e9, sea = 0, all = 0, trees = 0, ice = 0; const cold = s.warm ? s.warm[0] : (s.surfaceC ?? 15) - 30, hot = Math.max(cold + 1, s.warm ? s.warm[1] : (s.surfaceC ?? 15) + 15);
   for (let y = 0; y < H; y++) {
     const v = (y + .5) / H, la = Math.PI * (.5 - v), c = Math.cos(la), sy = Math.sin(la), half = !(y & 1);
@@ -62,9 +66,11 @@ function globe(q, width = 2048) {
       if (frozen && under) h = 4 + 14 * ridge(n[0] * 40, n[1] * 40, n[2] * 40, 2);      // ice over the whole sea: one walks on it
       high[i] = h; if (h < low) low = h; if (h > top) top = h;
       if (half && !(x & 1)) {
-        const j = ((y >> 1) * hw + (x >> 1)) * 3, land = !find || at, white = frozen && under ? 255 : find && under ? mix(F, cw, ch, u, v) : land ? mix(I, cw, ch, a, b) : 0, ga = at ? at[4] : u, gb = at ? at[5] : v, t = land && !under ? mix(T, cw, ch, ga, gb) : 0;
-        life[j] = t; life[j + 1] = land && !under ? mix(G, cw, ch, ga, gb) : 0; life[j + 2] = white; trees += t / 255 * c; ice += white / 255 * c;
-        soil[j] = mix(S, cw, ch, u, v); soil[j + 1] = 255 * clamp((.25 + .75 * c * c) - Math.max(0, h) * .0065 / (hot - cold), 0, 1); soil[j + 2] = land ? mix(shade, tone.w, tone.h, a, b) : 128;
+        const j = ((y >> 1) * hw + (x >> 1)) * 3, land = !find || at, white = frozen && under ? 255 : find && under ? mix(F, cw, ch, u, v) : land ? mix(I, cw, ch, a, b) : 0, ga = at ? at[4] : u, gb = at ? at[5] : v; let t = land && !under ? mix(T, cw, ch, ga, gb) : 0;
+        life[j] = t; life[j + 1] = land && !under ? mix(G, cw, ch, ga, gb) : 0; life[j + 2] = white;
+        const k = fed.length && land && !under && white < 128 ? feeds(n) : 0; if (k > 0) { const m = noise(n[0] * 170, n[1] * 170, n[2] * 170); t = lerp(t, 255 * (.05 + .55 * smooth(.45, .72, m)), k); life[j] = t; life[j + 1] = Math.max(life[j + 1], 255 * k * (.85 - .25 * m)); }
+        trees += t / 255 * c; ice += white / 255 * c;
+        soil[j] = mix(S, cw, ch, u, v) * (1 - .85 * k); soil[j + 1] = 255 * clamp((.25 + .75 * c * c) - Math.max(0, h) * .0065 / (hot - cold), 0, 1); soil[j + 2] = land ? mix(shade, tone.w, tone.h, a, b) : 128;
       }
     }
   }
@@ -74,7 +80,8 @@ function globe(q, width = 2048) {
     overcast: false, cratered: !!s.cratered, rainMm: wet ? g.rainMm || 500 : 0, shares: { ocean: sea / all, ice: ice * 4 / all, cloud: cover, trees: trees * 4 / all }, ground: { ...g.ground, soil: s.soil, rock: s.rock, sand: s.sand },
     air: { ...old, starK: s.starK, densityPermille: Math.round((old.densityPermille || 1000) * thin), columnPermille: Math.round((old.columnPermille || 1000) * thin), hazeMicroPerM: Math.round((old.hazeMicroPerM || 119) * Math.min(thin, 8)), dustPermille: wet ? 0 : old.dustPermille || 0, deckPermille: 0,
       rayleighPermille: air[0], rayleighHeightM: air[1], miePermille: air[2], mieHeightM: air[3], mieTint: air.slice(4, 7) } };
-  if (green && plants) info.plants = Object.fromEntries(Object.entries(plants).map(([k, p]) => [k, { ...p, leafColor: k === 'canopy' ? s.leafC : k === 'ground' ? s.herbC : p.leafColor }]));
+  const ago = q.id === 'earth' ? (q.nowGyr - s.t) * 1000 : 0;      // trees are known since 385 million years ago (Stein et al. 2020, doi:10.1016/j.cub.2019.11.067); Wood.h takes the kinds by the age
+  if (green && plants) info.plants = Object.fromEntries(Object.entries(plants).map(([k, p]) => [k, { ...p, leafColor: k === 'canopy' ? s.leafC : k === 'ground' ? s.herbC : p.leafColor, ...(k === 'canopy' && ago > 0 ? { agoMa: +ago.toFixed(1) } : {}) }]).filter(([k]) => k !== 'canopy' || !(ago > 385)));
   if (cover > .02 && press > 100) { const k = (air[1] || 8000) / 8000; info.clouds = clouds || { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3 }; }
   const picture = d => ({ width: hw, height: hh, blob: new Blob([d]), hue: null });
   return { info, relief: new Blob([packed(high, W, H)]), pictures: [picture(life), picture(soil), null], clouds: info.clouds ? { width: cw, height: ch, data: cloud } : null };

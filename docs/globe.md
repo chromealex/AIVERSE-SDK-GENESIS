@@ -22,6 +22,10 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 | Где хватает тепла и влаги деревьям и травам, цвет листа, размер кроны | Всё мельче пикселя карты, около 20 км |
 | Минералы и цвет грунта, снег, дюны | Тон грунта внутри одной породы |
 
+Венера: крупные формы взяты из высот «Магеллана», всё уже примерно 20 км дорисовано. На равнинах это низкие складки шириной 1,25 км через 10-13 км (средние по
+Креславскому и Базилевскому, 1998; где идёт каждая и её высота в десятки метров придуманы), вблизи плиты и щебень, как на снимках «Венер». Дюны стоят только в трёх полях,
+у которых есть имена: Аль-Уззы, Менат и Нингаль; высота дюн неизвестна и взята небольшой.
+
 Наблюдать поверхность экзопланет нельзя: подпись `view.caption` каждый раз говорит, что условно. У Земли
 рельеф измерен ([ниже](#высоты-земли)), леса, травы, ледники и цвет пустынь сняты спутниками; климат и облака
 посчитаны моделью.
@@ -116,7 +120,8 @@ ETOPO1 −10 832 м. Проверка без сети: CTest `heights`.
 высота, а открытая карта: слой `water` темы `base` Overture Maps (OpenStreetMap, ODbL), плитка 11-го уровня, точки через 5 м
 (`examples/planet/Shore.h`). Это та же линия, что у городов, поэтому грунт, море, прибой и улицы сходятся на одном берегу.
 
-- Суша по карте стоит выше воды, самое меньшее на 30 см у линии и на 1,2 м дальше; польдеры ниже моря остаются как были.
+- Суша по карте стоит выше воды; польдеры ниже моря остаются как были. Радар оставлял у воды уступ в 1–3 м, поэтому низкий берег
+  (до 3 м, до 6,5 м всё слабее) сходит к морю песком: 7 см на метр в первых 14 м. **Этот пляж нарисован.** Обрывы и съёмка лидаром остаются как есть.
 - Дно от линии уходит вниз: 3 м в 60 м от берега, около 8 м в 240 м, дальше дно ETOPO1. **Этот склон нарисован**, измерена только
   линия; где есть съёмка дна (США, Англия), остаётся она.
 - Реки, лагуны и доки, где высота меньше 2 м, полны морской водой; выше 4 м река остаётся рекой карты.
@@ -371,7 +376,7 @@ Where each of them lies is computed. The colour of a tile is that of its four pa
 measures it): what a finer mesh adds must have the mean of zero (`kMean`, `tinge()`). The lines are worked out in doubles
 on meshes finer than 0.2 m (`Ground::fill`), or a step stands beside the edge two tiles share; CTest `planet_ice` measures it.
 
-`Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long.
+`Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long, and tables of up to 7 km.
 The water line follows from the weight of the ice against that of the sea, and a berg that would roll over is made lower.
 `bergAt()` says which berg a cell of the planet holds, `meshPart()` gives a cube of its mesh for a viewer that refines towards the
 eye. Which seas have bergs comes from the ice of the map; their places are drawn, they are not today's icebergs.

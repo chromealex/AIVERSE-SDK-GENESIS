@@ -1,11 +1,11 @@
 # AIVERSE GENESIS SDK
 
 This repository is the project-local C++ plugin `genesis`. Keep the engine external
-via `AIVERSE_ROOT`, pinned to `61c1902413ad39314e60096b2a8cce0c48abd081`.
+via `AIVERSE_ROOT`, pinned to `b97916d2e9f093661e36513cbc83111b4c2f52f7`.
 Before editing, read `docs/agents/using-aiverse.md` in the engine and run
 
 ```sh
-python3 "$AIVERSE_ROOT/tools/agents/consumer_check.py" --engine "$AIVERSE_ROOT" --rev 61c1902413ad39314e60096b2a8cce0c48abd081 --target native
+python3 "$AIVERSE_ROOT/tools/agents/consumer_check.py" --engine "$AIVERSE_ROOT" --rev b97916d2e9f093661e36513cbc83111b4c2f52f7 --target native
 ```
 
 Search the engine skill catalog before extending the model. Follow the AIVERSE

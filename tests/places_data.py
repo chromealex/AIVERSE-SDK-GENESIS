@@ -10,7 +10,7 @@ from craft_data import words
 
 ROOT = Path(__file__).resolve().parents[1]
 PLACES = ROOT / "examples/places"
-KINDS = {"ship", "sub", "air", "tech", "volcano", "seamount", "quake", "impact"}
+KINDS = {"ship", "sub", "air", "tech", "volcano", "seamount", "quake", "impact", "ice"}
 DATE = re.compile(r"-?\d{4,}(-\d{2}(-\d{2})?)?$")
 
 
@@ -58,9 +58,10 @@ def check(p, seen, said):
     assert len(p.get("parts") or []) < 2 or all(q.get("name") for q in p["parts"]), where
     for s in p.get("sights") or []:      # what is looked at from close by; the first one is where the way leads
         view = {"eye", "look"} if "eye" in s else {"depth", "look"} if "depth" in s else {"distance", "tilt"}
-        assert {"name", "lat", "lon", "heading"} | view <= set(s) <= {"name", "text", "lat", "lon", "heading", "hour", "year"} | view, (where, s["name"])
+        assert {"name", "lat", "lon", "heading"} | view <= set(s) <= {"name", "text", "lat", "lon", "heading", "hour", "sun", "year"} | view, (where, s["name"])
         assert "text" not in s or 30 < len(s["text"]) < 220, (where, s["name"])
         assert -90 <= s["lat"] <= 90 and -180 <= s["lon"] <= 180 and 0 <= s["heading"] < 360, where
+        assert "sun" not in s or abs(s["sun"][0]) < 23.5 and abs(s["sun"][1]) <= 180, where
         if "eye" in s:
             assert len(s["eye"]) == len(s["look"]) == 3 and s["eye"][1] > 0, where
         elif "depth" in s:

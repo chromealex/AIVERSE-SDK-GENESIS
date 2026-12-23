@@ -1,6 +1,6 @@
 // The rules of the fauna without a picture, on a made-up planet: places do not hang on the camera, everybody stands in its own land
 // and on its own ground, no foot slides, no two animals stand in one another, every kind is found.
-//   c++ -std=c++20 -O2 -I. examples/world/fauna_check.cpp -o fauna_check && ./fauna_check examples/world/fauna.json
+//   c++ -std=c++20 -O2 -I. examples/world/fauna_check.cpp -o fauna_check && ./fauna_check examples/world/fauna.json [BODY ...]
 #include "FaunaTable.h"
 #include <cstdio>
 #include <fstream>
@@ -33,14 +33,16 @@ int main(int argc, char** argv) {
     std::ifstream in(argc>1 ? argv[1] : "examples/world/fauna.json"); std::stringstream text; text<<in.rdbuf(); const std::string all=text.str(); const planet::Json table(all);
     const Toy toy; const Fauna::Height ground=[&](Vec d, double& h) { h=toy.height(d,1); return true; };
     int seen=0;
-    for (const char* body:{"earth","kepler-452b","planet-of-an-f-star-hypothetical","super-earth-of-a-k-star-hypothetical","life-aera","life-nox","life-grava","life-lethe","life-vihor","life-quartz"}) {
-        auto kinds=faunaKinds(table,body); check(kinds.size()>=3,std::string(body)+": no kinds"); for (std::size_t i=0;i<kinds.size();++i) { kinds[i].beast=int(i); for (std::size_t j=0;j<kinds[i].forms.size();++j) if (kinds[i].forms[j].own) kinds[i].forms[j].beast=int(i+100*(j+1)); }
-        const auto lands=kinds; Fauna f; f.set(toy.radius(),7,kinds);
+    const std::vector<const char*> bodies=argc>2 ? std::vector<const char*>(argv+2,argv+argc) : std::vector<const char*>{"earth","kepler-452b","planet-of-an-f-star-hypothetical","super-earth-of-a-k-star-hypothetical","life-aera","life-nox","life-grava","life-lethe","life-vihor","life-quartz"};
+    for (const char* body:bodies) {
+        auto kinds=faunaKinds(table,body); if (kinds.empty()) { check(false,std::string(body)+" has nobody"); continue; } check(kinds.size()>=(argc>2 ? 1u : 3u),std::string(body)+": no kinds"); for (std::size_t i=0;i<kinds.size();++i) { kinds[i].beast=int(i); for (std::size_t j=0;j<kinds[i].forms.size();++j) if (kinds[i].forms[j].own) kinds[i].forms[j].beast=int(i+100*(j+1)); }
+        const auto lands=kinds; const auto home=lands.empty() || lands[0].lands.empty() || argc<3 ? Fauna::Land{-5,-5,33,33} : lands[0].lands[0]; double homeLat=(home.south+home.north)/2, homeLon=(home.west+home.east)/2; Fauna f; f.set(toy.radius(),7,kinds);
         for (int k=0;k<f.kinds();++k) {
             const std::string name=std::string(body)+" "+table.word("planets."+std::string(body)+".kinds."+std::to_string(k)+".file");
             f.seek(k,planet::direction(10,20)); Fauna::Found at; int turns=0;
             while (!f.found(at) && ++turns<4000) { f.step(planet::direction(10,20),planet::direction(10,20),1e6,0,ground); answer(f,toy); }
             check(at.kind==k,name+" is not found"); if (at.kind!=k) continue;
+            if (argc>2 && k==0) { homeLat=planet::latitude(at.dir); homeLon=planet::longitude(at.dir); }      // a small land: the descent is over somebody
             ++seen; const auto& kind=lands[std::size_t(k)];
             if (!kind.lands.empty()) { const double a=planet::latitude(at.dir), o=planet::longitude(at.dir); check(std::any_of(kind.lands.begin(),kind.lands.end(),[&](const auto& l) { return a>=l.south && a<=l.north && o>=l.west && o<=l.east; }),name+" is out of its land"); }
             check(toy.height(at.dir,1)>1.5,name+" stands in the sea");
@@ -58,22 +60,22 @@ int main(int argc, char** argv) {
         }
         // Coming down from sixty kilometres: who stands below is known, and so are the models to fetch, before anybody can be seen.
         {
-            Fauna c; c.set(toy.radius(),7,kinds); const Vec g=planet::direction(-5,33); double known=0, first=0; std::set<std::uint32_t> ids;
+            Fauna c; c.set(toy.radius(),7,kinds); const Vec g=planet::direction(homeLat,homeLon); double known=0, first=0; std::set<std::uint32_t> ids;
             for (double h=70000;h>20;h*=.97) { const auto& list=c.step(g,g,h,1/30.,ground); answer(c,toy); if (!known && !c.present().empty()) known=h;
                 for (const auto& e:list) if (ids.insert(e.id).second) { const double far=std::hypot(metres(e.dir,g),h), pixels=e.size*.5*std::hypot(std::max(lands[std::size_t(e.kind%100)].length,1.2),lands[std::size_t(e.kind%100)].tall)*1.1/far/.0006; if (!first) first=h; check(pixels<2.5,std::string(body)+": somebody comes before the eye, "+std::to_string(pixels)+" pixels"); } }
             check(known>50000 && first>0 && first<Fauna::kFar+300,std::string(body)+": known from "+std::to_string(known)+", seen from "+std::to_string(first));
         }
         // From another side and height the same herds stand in the same places.
-        Fauna a, b; a.set(toy.radius(),7,kinds); b.set(toy.radius(),7,kinds); const Vec p=planet::direction(-5,33), q=planet::direction(-5.006,33.007);
+        Fauna a, b; a.set(toy.radius(),7,kinds); b.set(toy.radius(),7,kinds); const Vec p=planet::direction(homeLat,homeLon), q=planet::direction(homeLat-.006,homeLon+.007);
         for (int i=0;i<3;++i) { a.step(p,p,20,0,ground); answer(a,toy); b.step(q,q,900,0,ground); answer(b,toy); }
         std::set<std::pair<int,long long>> x, y; const auto put=[&](auto& s, const std::vector<Beast>& l) { for (const auto& e:l) if (metres(e.dir,p)<1000) s.insert({e.kind,std::llround(e.dir.x*6371000*10)*1000003+std::llround(e.dir.y*6371000*10)}); };
         put(x,a.step(p,p,20,0,ground)); put(y,b.step(q,q,900,0,ground)); check(x==y,std::string(body)+": the herds hang on the camera");
     }
     // Looks inside a kind: the sexes, calves and coats stand in the herd in their shares, no more males than there may be, guests on their own land.
-    {
+    if (argc<3) {
         const auto kinds=faunaKinds(table,"earth"); int herds=0, mixed=0, males=0, others=0, calves=0; std::size_t lion=kinds.size();
         for (std::size_t i=0;i<kinds.size();++i) if (table.word("planets.earth.kinds."+std::to_string(i)+".file")=="lion") lion=i;
-        check(lion<kinds.size() && kinds[lion].forms.size()==3 && kinds[lion].forms[0].most==2,"the lion has no looks");
+        check(lion<kinds.size() && kinds[lion].forms.size()==3 && kinds[lion].forms[0].least==1,"the lion has no looks");
         auto own=kinds; for (std::size_t i=0;i<own.size();++i) { own[i].beast=int(i); for (std::size_t j=0;j<own[i].forms.size();++j) if (own[i].forms[j].own) own[i].forms[j].beast=int(i+100*(j+1)); }
         for (int at=0;at<160 && lion<kinds.size();++at) { const Vec p=planet::direction(-24+at%16*1.4,14+at/16*2.4); Fauna f; f.set(toy.radius(),7,own); for (int i=0;i<3;++i) { f.step(p,p,20,0,ground); answer(f,toy); }
             const auto& list=f.step(p,p,20,0,ground); for (const auto& b:list) if (b.kind%100==int(lion)) ++(b.kind<100 ? males : b.kind<300 ? others : calves);

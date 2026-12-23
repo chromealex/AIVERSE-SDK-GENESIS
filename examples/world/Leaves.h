@@ -24,7 +24,7 @@ void mcLitter(int i,vec4 A,vec4 B,ivec2 block,vec2 p,float px,float away,vec3 v,
   McLeaf hit=McLeaf(0.,vec3(0,0,1),uvec2(0),vec2(0),0.,0.);
   for(int k=0;k<3;k++) mcStrew(block,cell,A,B,B.x*(.15+.33*float(k)),key+uint(k),o,w,0.,free,hit);
   bool leaf=hit.t>0.; vec3 at=o+w*hit.t; float s=1.;
-  if(sun.z>.02){ vec3 l=normalize(vec3(sun.xy,max(sun.z,.22))); McLeaf z=McLeaf(.0006,vec3(0),uvec2(0),vec2(0),0.,0.); for(int k=0;k<3;k++){ mcStrew(block,cell,A,B,B.x*(.15+.33*float(k)),key+uint(k),at+vec3(0,0,.0004),l,.0006,far,z); if(z.t>.0006) break; } if(z.t>.0006&&z.id!=hit.id) s=A.x<2.5?.16:.3; }
+  if(sun.z>.02&&mcSunny>.004){ vec3 l=normalize(vec3(sun.xy,max(sun.z,.22))); McLeaf z=McLeaf(.0006,vec3(0),uvec2(0),vec2(0),0.,0.); for(int k=0;k<3;k++){ mcStrew(block,cell,A,B,B.x*(.15+.33*float(k)),key+uint(k),at+vec3(0,0,.0004),l,.0006,far,z); if(z.t>.0006) break; } if(z.t>.0006&&z.id!=hit.id) s=A.x<2.5?.16:.3; }
   float open=mix(.42,1.,smoothstep(-.2,1.1,hit.z/B.x));
   if(leaf){ px*=max(1.-hit.t/away,.04); vec4 e=mcBytes(hit.id.x^hit.id.y*0x85EBCA77u),g=mcBytes(hit.id.y); float x=hit.at.x,y=hit.at.y,W=max(hit.size,1e-4),old=clamp(B.z+(e.x-.5)*.9,0.,1.); vec3 c; float line=0.,ridge=0.; vec2 q=vec2(x,y)+4.+e.zw*2.;
     if(A.x<1.5){ c=mix(mix(vec3(.30,.155,.060),vec3(.40,.25,.095),e.y),vec3(.155,.095,.058),old); c=mix(c,vec3(.33,.20,.05),step(.93,e.z));

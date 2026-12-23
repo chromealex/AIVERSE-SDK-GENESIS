@@ -18,8 +18,8 @@
 'use strict';
 const T=window.T||Object.assign(t=>t,{locale:'ru-RU'}),RAD=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 const HERE=(typeof document!=='undefined'&&document.currentScript&&document.currentScript.src||'').replace(/[^/]*$/,'');
-const KIND={air:'воздух на этой высоте',near:'воздух у поверхности',below:'внизу, у поверхности',ground:'поверхность под вами',whole:'в среднем по планете',water:'вода на этой глубине',cloud:'у верхушек облаков',gas:'газ на этой глубине',star:'поверхность звезды'};
-const BASIS={climate:'в среднем за много лет',probe:'по измерениям зондов',extremes:'расчёт по измеренным крайним',mean:'измерено, среднее',model:'расчёт модели',distance:'оценка по расстоянию до Солнца',light:'по свету звезды'};
+const KIND={air:'температура на этой высоте',near:'температура у поверхности',below:'внизу, у поверхности',ground:'поверхность под вами',whole:'в среднем по планете',water:'вода на этой глубине',cloud:'у верхушек облаков',gas:'газ на этой глубине',star:'поверхность звезды'};
+const BASIS={climate:'в среднем за много лет',probe:'по измерениям зондов',extremes:'расчёт по измеренным крайним',mean:'измерено, среднее',model:'расчёт модели',distance:'оценка по расстоянию до Солнца',starward:'оценка по расстоянию до звезды',light:'по свету звезды'};
 const latOf=d=>Math.asin(clamp(d[1]/Math.hypot(...d),-1,1))/RAD,lonOf=d=>Math.atan2(-d[2],d[0])/RAD;
 const line=(P,x)=>{let i=0;while(i<P.length-2&&x>P[i+1][0])i++;const [a,b]=[P[i],P[i+1]];return mix(a[1],b[1],clamp((x-a[0])/(b[0]-a[0]),0,1));};
 
@@ -76,10 +76,12 @@ const roof=g=>{const H=8.314*Math.max(60,g.surfaceC+223)/((g.air&&g.air.molarMg|
 const dirOf=(la,lo)=>[Math.cos(la*RAD)*Math.cos(lo*RAD),Math.sin(la*RAD),-Math.cos(la*RAD)*Math.sin(lo*RAD)];
 function part(v,q){const s=[v.stage,v.live,v].find(x=>x&&x.cam&&x.cam.dir&&(x.sunDir||x.sun));return s||(q.sun&&isFinite(q.sun.lat)?{cam:{dir:dirOf(q.lat,q.lon)},sunDir:dirOf(q.sun.lat,q.sun.lon)}:null);}      // the AIVERSE scene names the place under its star
 function today(){const n=(Date.now()/864e5+2440587.5-2451545)%365.25;return n;}      // days since the 1st of January
+// Beside a craft a view tells the way to the craft as its altitude; the height over the ground is `height` there.
+const over=s=>s.craft&&isFinite(s.height)?{...s,altitude:s.height}:s;
 function read(v,w,moon){
-  if(!v)return null;const s=v.state(),own=s.temperature;if(own&&isFinite(own.c))return {range:[-100,60],...own};
+  if(!v)return null;const s=over(v.state()),own=s.temperature;if(own&&isFinite(own.c))return {range:[-100,60],...own};
   w=w||{};const st=moon||part(v,s),g=v.stage&&v.stage.g||v.g||w.g||null;const id=w.id||(g&&/^(Earth|Venus|Mars|Titan)$/.test(g.name)?g.name.toLowerCase():'');
-  if(/^(belt|ring|craft)$/.test(w.kind||'')||v.live&&v.live===v.probe||s.rings||s.craft)return null;
+  if(/^(belt|ring|craft)$/.test(w.kind||'')||v.live&&v.live===v.probe||s.rings||s.craft&&!isFinite(s.height))return null;
   if(w.then&&'meanC' in w.then&&w.then.meanC==null)return null;      // molten or not whole yet: the story has no number for it
   const k=w.then&&w.then.times||1,warmer=c=>(c+273.15)*k-273.15;      // another age of a body that has only its share of sunlight to go by (world/era.js)
   if(s.dive&&isFinite(s.dive.temperatureC)){const sea=s.dive.depthM!=null;if(sea||s.altitude<=0||s.dive.windMs!=null)return {c:sea?s.dive.temperatureC:warmer(s.dive.temperatureC),kind:sea?'water':s.altitude>0?'cloud':'gas',basis:sea?id==='earth'?'climate':'model':k===1&&/^measured/.test(s.dive.basis)?'probe':'model',range:sea?[-10,40]:[-250,50]};}
@@ -108,7 +110,7 @@ function read(v,w,moon){
     const [cold,hot]=DAY[id]||[w.minC,w.maxC];if(cold==null||hot-cold<4)return {c:warmer(w.meanC),kind:'ground',basis:k===1?'mean':'model',range:around(warmer(w.meanC)-40,warmer(w.meanC)+40)};
     return {c:warmer(bare(cold,hot,lat,dec,hour)),kind:'ground',basis:k===1?'extremes':'model',range:around(Math.max(-273,warmer(cold)-20),warmer(hot))};
   }
-  if(w.au>0){const c=warmer(273/Math.sqrt(w.au)-273.15);return {c,kind:'ground',basis:'distance',about:true,range:around(c-40,c+40)};}
+  if(w.au>0){const c=warmer(273/Math.sqrt(w.au)-273.15);return {c,kind:'ground',basis:w.set&&w.set!=='solar'?'starward':'distance',about:true,range:around(c-40,c+40)};}
   return null;
 }
 const around=(a,b)=>{const q=step(b-a);return [Math.max(-273,Math.floor(a/q)*q),Math.ceil(b/q)*q];};

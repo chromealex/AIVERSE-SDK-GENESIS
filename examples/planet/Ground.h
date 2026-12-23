@@ -10,6 +10,7 @@
 // Two ways lead to the same ground. The edges of a tile and single places are worked out in doubles from the direction
 // alone, so neighbours meet. Inside a tile the relief many times wider than the tile is taken at a few nodes and blended,
 // and the rest is worked out in floats counted from the tile's middle.
+#include "Bergways.h"
 #include "Craters.h"
 #include "Ice.h"
 #include "Noise.h"
@@ -143,7 +144,7 @@ public:
     /// every mesh step must get the same answer.
     void level(std::function<double(Vec)> built) { built_=std::move(built); }
     /// The level of the water at a place, metres above the radius; -infinity where no water can stand.
-    double water(Vec direction,double step) const {
+    double water(Vec direction,double step) const override {
         Survey::Place q;
         if (!survey || survey->spacing(step)<=0 || !survey->at(normalize(direction),step,q)) return sea();
         return q.water>Survey::dry ? q.water : -std::numeric_limits<double>::infinity();
@@ -326,6 +327,9 @@ private:
         if (!look.sea || n<kLanes || n>largest || n%kLanes) return;
         const double step=tile.side(R)/n;
         const int row=n+3;
+        // The great bergs of the Earth stand in open water; a mesh too coarse to show it leaves it out.
+        static thread_local std::vector<BergLane> lanes; lanes.clear();
+        if (look.earth && floating && step<900) bergLanes(tile,R,[&](const Vec& v) { return height(v,2000); },lanes);
         const Frame<Real> frame=blend(tile,n,step);
         const IceField<Real> ice(iceKind(),frame,step);
         std::array<Vec,kLanes> d;
@@ -348,7 +352,8 @@ private:
                 if (!any(s.pack>Real(.004))) continue;
                 const Real level=Real(frame.base)-s.water;
                 if (any(s.coarse+level>Real(-400))) { climb(s,frame,P,up,step,frame.first,sizes); land(s,frame,P,step); }      // over the deep no hill comes near the surface
-                const Real h=s.coarse+s.fine+level, share=pick(h<=ashore,s.pack,Real(0));
+                const Real h=s.coarse+s.fine+level; Real share=pick(h<=ashore,s.pack,Real(0));
+                for (const auto& w:lanes) { const Vec o=frame.middle*R-w.at; share*=Real(1)-w.open(Three<Real>{P.x+Real(float(o.x)),P.y+Real(float(o.y)),P.z+Real(float(o.z))}); }
                 if (any(share>Real(.004))) each(ice,P,up,h,share,to);
             }
         }
@@ -521,7 +526,9 @@ private:
                 s.sand=most(s.sand,sea*(unit-s.ice)*smooth(.45,.1,s.mountain)*mix(unit,dry(s),F(.5)));
             }
         }
-        s.dunes=smooth(.25,.62,s.sand)*(unit-s.mountain)*(look.sea ? smooth(8,40,above) : unit);
+        const F field=paved ? F(undae(d)) : unit;
+        if (paved) s.sand=most(s.sand,field*F(.7));
+        s.dunes=smooth(.25,.62,s.sand)*(unit-s.mountain)*(look.sea ? smooth(8,40,above) : unit)*field;
     }
     // A place of the survey and its slope, in units of the map's pixels as start() has it.
     bool measured(Vec n,double step,Survey::Place& q,double& x,double& y,double px,double c) const {
@@ -543,6 +550,13 @@ private:
     }
     struct Sea { Vec middle, east, north; double e, n, reach; };
     std::vector<Sea> seas;
+    // Venus has little sand: craters are its only source. The names of the planet hold three fields of dunes: Al-Uzza, Menat and Ningal Undae.
+    template<class D> static auto undae(const D& d) {
+        static const struct { Vec c; double half; } fields[]={{direction(67.8,90.5),75./6052},{direction(-24.8,339.4),12.5/6052},{direction(9,60.7),110./6052}};
+        std::remove_cvref_t<decltype(State<Exact>{}.sand)> o(0);
+        for (int l=0;l<kLanes;++l) for (const auto& q : fields) o[l]=std::max(o[l],ramp(1.1,.8,std::acos(std::min(1.,dot(d[std::size_t(l)],q.c)))/q.half));
+        return o;
+    }
     void loadSeas() {                                // latitude, longitude, half sizes north and east in kilometres
         static constexpr double table[][4]={
             {31,7,200,250},{31,1,120,220},{25,-3,250,350},{27,-6.5,90,220},{27.5,7.5,80,150},{24.8,13,170,180},{27,12.5,70,230},{24.5,21.5,150,180},
@@ -675,7 +689,23 @@ private:
                     add+=high; s.dug+=high; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid);
                 }
             }
-            if (sandy && (k==5 || k==7 || k==9)) {   // giant dunes, dunes on their backs, low ones on those; nothing stands on a slip face
+            if (paved && k==5) {
+                // The plains of Venus are wrinkled: low arches 1.25 km wide and some 13 km apart (Kreslavsky and Basilevsky 1998, mean of 30 places).
+                // Where each one runs is drawn, and so is its height, some tens of metres: no altimeter could see it.
+                const auto& wide=f.pushed[2];
+                const Noise<F> c=noise<true>(wide.c,lattice<F>(wide,2,P+s.bend),seed+951u);
+                const Three<F> g=back(2,c.d), flat=g-n*dot(g,n);
+                const F fall=root(dot(flat,flat)+F(.12)), t=c.v/fall*F(wave(2)/625), in=most(unit-t*t,zero);
+                const F tall=F(52)*smooth(-.35,.35,value(f,1,P,seed+952u))*smooth(.35,.9,fall)*(unit-most(mt,s.fold))*(unit-s.dunes)*F(shown);      // round a hilltop of the noise no ring
+                const F up=in*in*tall;
+                s.slope=s.slope-flat*(t*in*tall*F(4./625)/fall);
+                add+=up; s.hollow+=up*F(.004);
+            }
+            if (sandy && paved && k==7) {            // Venus: rows some hundreds of metres apart, as the radar saw them; how high they are nobody has measured
+                const Waves<F> d=waves(f,k,P,n,l*.03,step);
+                add=add*(unit-F(.85)*s.dunes)+d.height*s.dunes*w; s.lee=most(s.lee,d.lee*s.dunes); s.hollow+=(d.seen-F(.4))*F(.25)*w*s.dunes;
+            }
+            if (sandy && !paved && (k==5 || k==7 || k==9)) {   // giant dunes, dunes on their backs, low ones on those; nothing stands on a slip face
                 const Waves<F> d=waves(f,k,P,n,l*(k==5 ? .100 : k==7 ? .072 : .034),step);
                 const F supply=k==5 ? s.dunes : s.dunes*mix(F(.25),unit,s.dune)*(unit-s.lee);
                 add=add*(unit-F(.85)*s.dunes)+d.height*supply*w;
@@ -741,7 +771,10 @@ private:
             const F floor=drawn*smooth(12,90,h)*least(h*F(.45),h-F(8));
             if (any(floor>zero)) {
                 const F q=s.coarse+(level-floor), m=F(6)+F(.10)*planet::size(h-floor);
-                s.coarse=mix(s.coarse,(floor-level)+F(.5)*(q+root(q*q+m*m)),smooth(0,12,floor));
+                // Only what is filled in, as a small number of its own: taken from heights above the sea, floats round it to a millimetre on a mountain of ten
+                // kilometres, and close by every such step ran along the slope as a dark line.
+                const F far=root(q*q+m*m), fill=pick(q>zero,F(.5)*m*m/(far+most(q,zero)),F(.5)*(far-q));
+                s.coarse+=fill*smooth(0,12,floor);
             }
         }
         // Woods: groves and glades of three sizes, more trees in hollows and along rivers, fewer on steep ground.

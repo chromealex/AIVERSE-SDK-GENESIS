@@ -1,0 +1,323 @@
+#pragma once
+// The weather one stands in: drops and flakes round the eye, their splashes, curtains of rain under far clouds, a rainbow in them, water on the ground, lightning,
+// columns of dust on Mars. What the weather is comes from planet/Weather.h; the clouds it falls from are those of Clouds.h; fog and the haze of the rain
+// are a part of the air (airMist() of CloudAir.h), so everything that has air has them. docs/weather.md
+#include "Air.h"
+#include "Clouds.h"
+#include "Thunder.h"
+#include "Twister.h"
+#include "Vortex.h"
+#include "../planet/Weather.h"
+#include <functional>
+
+namespace genesis::world {
+
+struct RainQuality {
+    int close=3000, wide=8000, splashes=420, steps=10, funnel=72;      // drops in the small and the large box, splashes, steps to the far curtains and through a tornado
+    static RainQuality phone() { return {700,1300,110,5,34}; }
+};
+
+class Rain final : public Layer {
+public:
+    struct Hooks {
+        std::function<void(gfx::Device&, const Frame&)> bind;           // airGlsl(0) in the axes of the scene
+        std::function<double(int, Vec)> floor;                          // height of what one stands on, the sea included, m
+        const Clouds* clouds=nullptr;
+    };
+    /// What the host knows of the place under the eye.
+    struct Place {
+        int body=-1; Vec dir{0,1,0}; double high=0, ground=0;           // of the eye over the radius and over the ground, m
+        double groundC=15, fogged=0, ls=0, radius=1; bool out=false;    // out: under water, inside a moon, in another age: no weather
+    };
+    Rain(Hooks h, RainQuality q={}) : hooks_(std::move(h)), quality_(q) {}
+    const char* name() const override { return "weather"; }
+    int host() const override { return body_; }
+
+    planet::Clime clime; planet::Weather now; planet::Soaked soaked; planet::Wish wish=planet::Wish::Real;
+    double haze=1;              // Mars: how many times the dust is thicker than on the clearest days
+    /// The last strike of lightning: metres to it, seconds since it; below 0: none yet.
+    double strikeAway() const { return strike_.away>0 ? strike_.heard : -1; }
+    /// Metres to a tornado, below 0: there is none.
+    double twisterAway() const { return vortex_.grown()>.02 ? twisterAway_ : -1; }
+    double strikeAge() const { return strike_.away>0 ? strike_.age : -1; }
+
+    /// The cloud over the eye as the page read it back: amount and height of the top as in the sheets, and how hard it rains anywhere within sixty kilometres.
+    void above(double amount, double top, double about) { amount_=amount; top_=top; about_=about; known_=0; }
+    /// The clouds overhead are still those last seen: for checks that let time pass without pictures.
+    void known() { known_=0; }
+
+    /// Once a frame, before the air of the body is made ready. True: the picture must go on.
+    bool step(const Place& p, const planet::Clime& c, double dt) {
+        if (p.body!=body_) { body_=p.body; now={}; soaked={}; strike_={}; storm_.clear(); vortex_.clear(); amount_=-9; about_=0; wish=planet::Wish::Real; haze=1; }
+        clime=c; place_=p; time_+=dt; if ((known_+=dt)>4) { amount_=-9; about_=0; }
+        const auto* sky=hooks_.clouds ? hooks_.clouds->sky(p.body) : nullptr; base_=sky ? sky->baseM : 1e9;
+        auto w=planet::WeatherRules::at(c,wish,amount_,top_,p.groundC,p.fogged,p.ls);
+        // Titan has no clouds of its own in the scene: its haze is the cloud. The acid of Venus dries up on its way.
+        const double low=1-planet::WeatherRules::ramp(sky ? base_ : 2e4,sky ? base_+1500 : 3e4,p.high), near_=1-planet::WeatherRules::ramp(4e3,9e3,p.ground);
+        w.fall*=c.kind==planet::Clime::Acid ? planet::WeatherRules::ramp(3.1e4,3.8e4,p.high)*low : low; w.fog*=1; w.storm*=near_;
+        if (p.out) w=planet::Weather{};
+        // The wind of a hurricane and of a tornado is that of PHYSIS (Vortex.h). A chosen tornado comes once its cloud is there; when water has killed it, another one follows.
+        double eye=0; const double off=hooks_.clouds ? hooks_.clouds->gyre(p.body,p.dir,eye) : -1; if (off>=0 && near_>0) w.wind=std::max(w.wind,vortex::hurricane(off,0,eye,p.dir.y>=0).speed()*near_);
+        twists_=wish==planet::Wish::Tornado && now.cover>.7 && !p.out; if (!twists_) vortex_.end(); pause_=std::max(0.,pause_-dt);
+        if (vortex_.on()) { if (!vortex_.step(dt)) pause_=5; else w.wind=std::max(w.wind,vortex_.wind(eyeEast_,2,eyeSouth_).speed()*near_); }
+        const double k=1-std::exp(-dt/1.4), far=c.mars ? planet::WeatherRules::marsHaze(p.ls)/planet::WeatherRules::marsHaze(90) : 1;
+        const auto go=[&](double& a, double b) { a+=(b-a)*k; if (std::fabs(a-b)<.0015) a=b; };
+        const double was=now.fall+now.fog+now.dust;
+        go(now.fall,w.fall); go(now.fog,w.fog); go(now.dust,w.dust); go(now.storm,w.storm); go(now.snow,w.snow); go(now.wind,w.wind); go(now.cover,w.cover); now.speed=w.speed>0 ? w.speed : now.speed; now.sizeMm=w.sizeMm; now.mmh=planet::WeatherRules::rate(c,now.fall);
+        haze+=((c.mars ? std::lerp(far,planet::WeatherRules::kMarsStorm/planet::WeatherRules::marsHaze(90),w.dust) : 1)-haze)*(1-std::exp(-dt/2.5));
+        const bool drying=c.kind==planet::Clime::Acid ? false : soaked.step(now,dt);
+        thunder(dt);
+        return drying || now.fall>0 || strike_.age<.8 || now.dust>0 || devils() || vortex_.on() || twists_ || std::fabs(was-now.fall-now.fog-now.dust)>1e-4 || now.storm>.05;
+    }
+    /// Quiet enough for the frames before to count in full.
+    bool still() const { return now.fall<.01 && strike_.age>1 && now.dust<.01 && !vortex_.on(); }
+
+    /// The eye does not make up for all of it: under a storm it is darker than before.
+    double dull() const { return clime.mars ? std::lerp(1.,.45,now.dust) : 1-.22*std::max(now.fall,now.storm)-.12*now.dust; }
+    /// For the block of the air of the body at hand.
+    float4 mist() const {
+        using R=planet::WeatherRules; const bool dusty=now.dust>0, foggy=now.fog>now.dust;
+        const double loss=foggy ? R::thickFog(now.fog) : dusty ? R::thickDust(now.dust)*(clime.mars ? .35 : 1) : 0, tall=foggy ? 45 : 700;
+        return {float(loss),float(place_.ground),float(tall),float(1-.84*std::max(std::min(now.fall*2.,1.),now.fall>0 ? .7*now.cover : 0.))};
+    }
+    float4 falls() const {
+        using R=planet::WeatherRules; const double k=clime.kind==planet::Clime::Methane ? .5 : 1;
+        return {float(k*std::lerp(R::thickRain(now.mmh),R::thickSnow(std::min(now.mmh,6.)*.45),now.snow)),float(soaked.wet),float(soaked.white),float(std::max(base_-place_.high,30.))};
+    }
+    float4 tint() const {
+        const bool dusty=now.dust>now.fog; const auto t=dusty ? (clime.mars ? float3{.84f,.47f,.25f} : float3{.78f,.60f,.40f}) : clime.kind==planet::Clime::Methane ? float3{.85f,.62f,.34f} : float3{.92f,.95f,1.f};
+        return {t.x,t.y,t.z,float(flash_)};
+    }
+
+    void rest(gfx::Device&, int body) override { if (body==body_) { now={}; soaked={}; vortex_.clear(); wish=planet::Wish::Real; } }
+
+    void blend(gfx::Device& dev, const Frame& f) override {
+        glow(f); if (f.body!=body_ || f.altitude>3e4 || place_.out) { last_=f.eye; return; }
+        const Vec went=f.eye-last_; last_=f.eye; const bool leap=planet::length(went)>200;
+        const Lens lens=Lens::of(f); const auto clip=f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view();
+        far(dev,f,lens); twist(dev,f,lens); bolt(dev,f,clip); drops(dev,f,clip,leap ? Vec{} : went);
+    }
+    const std::string& error() const { return error_; }
+    void shutdown(gfx::Device& dev) override {
+        far_.shutdown(dev); devil_.shutdown(dev); twister_.shutdown(dev);
+        for (auto* p:{&drop_,&bolt_,&bits_}) { if (p->pipe.valid()) dev.destroyPipeline(p->pipe); if (p->shader.valid()) dev.destroyShader(p->shader); *p={}; }
+    }
+
+    /// For stills: a strike now, so many metres away in a direction of the scene (0: ahead, -z).
+    void strike(double metres, double heading, bool along=false) { hit(Thunder::put(std::sin(heading)*metres,-std::cos(heading)*metres,base_-place_.high+place_.ground,place_.ground,along,12)); strike_.age=.03; flash_=light(); }
+    double hurry=0;             // for stills: seconds the weather has gone on already
+    void grow(double metres) { still_=metres; twists_=true; }      // for stills: a tornado that far ahead
+
+
+private:
+    struct Made { gfx::ShaderHandle shader; gfx::PipelineHandle pipe; bool tried=false; };
+    // ---- a tornado: PHYSIS knows where it goes and what it does, here it gets its place on the body and its picture
+    Vortex vortex_; Twister twister_; Made bits_; bool twists_=false; double twisterAway_=1e9, still_=0, pause_=0, eyeEast_=0, eyeSouth_=0; Vec stand_{0,1,0}, standE_, standS_; std::uint64_t born_=0;
+    Vec onBody(double east, double south) const { return planet::normalize(stand_*place_.radius+standE_*east+standS_*south); }
+    void twist(gfx::Device& dev, const Frame& f, const Lens& lens) {
+        if (base_>1e8 || !hooks_.clouds) return;
+        if (!vortex_.on()) {        // it comes down ahead of the one who looks
+            if (!twists_ || pause_>0) return; stand_=planet::normalize(f.eye); standE_=f.turn[0]; standS_=f.turn[2]; const auto ahead=f.toSceneAxis(lens.z*-1.0); const double turn=std::atan2(double(ahead.x),double(ahead.z)), away=still_>0 ? still_ : 1500;
+            const double e=std::sin(turn)*away, s=std::cos(turn)*away; const auto wet=[this](double x, double z) { return hooks_.floor && hooks_.floor(body_,onBody(x,z))<=0; }; const double low=std::max(hooks_.floor ? hooks_.floor(body_,onBody(e,s)) : 0,0.);
+            tall_=std::max(base_+140-low,350.); core_=std::min(wet(e,s) ? 26. : 72.,tall_*.07); vortex_.begin(e,s,core_,tall_,stand_.y>=0,0x7077+977*++born_,wet); if (still_>0) for (int i=0;i<300;++i) vortex_.step(.05);
+        }
+        const auto place=[&](double e, double s, double up) { const Vec d=onBody(e,s); const auto q=f.toSceneAxis(d*(f.radius+up)-f.eye); return Vec{double(q.x),double(q.y),double(q.z)}; }; const auto level=[&](double e, double s) { return std::max(hooks_.floor ? hooks_.floor(body_,onBody(e,s)) : 0,0.); };
+        eyeEast_=dot(f.eye,standE_); eyeSouth_=dot(f.eye,standS_); const double e=vortex_.east(), s=vortex_.south(), low=level(e,s); Twister::Pose p; p.foot=place(e,s,low); twisterAway_=std::hypot(p.foot.x,p.foot.z); if (twisterAway_>2.5e4) { vortex_.clear(); return; }
+        p.ceiling=std::max(base_+140-low,350.); p.grown=vortex_.grown(); p.time=time_; p.sea=vortex_.waterspout(); p.radius=core_; p.sense=stand_.y>=0 ? 1 : -1; twister_.draw(dev,f,lens,p,*hooks_.clouds,hooks_.bind,quality_.funnel); if (!twister_.error().empty()) error_=twister_.error();
+        // What it tore off the ground, dark against the sky; a waterspout carries water only.
+        const auto bits=p.sea ? std::vector<Vortex::Piece>{} : vortex_.pieces(); if (bits.empty() || !make(dev,bits_,"torn up",std::string(kPlaceGlsl)+airGlsl(0)+kBitVs,kBitFs,3,3)) return;
+        struct { float clip[16]; float4 more, at[Vortex::kPieces]; } u; const auto clip=f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(); std::memcpy(u.clip,clip.m,sizeof u.clip);
+        u.more={float(1.05*std::tan(f.camera.fovY*.5)/f.height),float(1/f.unit),float(time_-std::floor(time_/512)*512),0}; for (std::size_t i=0;i<std::size(u.at);++i) u.at[i]=i<bits.size() ? pack(place(bits[i].east,bits[i].south,low+bits[i].up),bits[i].size) : float4{0,0,0,0};
+        dev.setPipeline(bits_.pipe); hooks_.bind(dev,f); dev.setUniforms(0,&u,sizeof u); dev.draw(std::uint32_t(bits.size()*6));
+    }
+    double tall_=900, core_=70;
+    // Lightning lights its cloud from within, also for one who looks from above.
+    void glow(const Frame& f) const {
+        if (!hooks_.clouds || f.body!=body_) return; double strong=0; Vec at;
+        if (strike_.away>0 && strike_.age<1 && base_<1e8) { const double a=strike_.heading; at=f.turn[0]*(std::sin(a)*strike_.away)+f.turn[2]*(-std::cos(a)*strike_.away)+f.turn[1]*(base_+strike_.deep-place_.high); strong=pulses()*strike_.power; }
+        hooks_.clouds->flash(f.body,at,strong);
+    }
+    static constexpr int kPoints=Thunder::kPoints;
+    struct Strike { double away=-1, heard=-1, age=1e9, heading=0, deep=2500, power=1; int flashes=1; bool seen=false; std::array<float4,kPoints> points{}; int count=0; };
+
+    // ---- lightning: PHYSIS knows when, where and how, Thunder.h
+    void thunder(double dt) {
+        strike_.age+=dt; Thunder::Strike s; const double floor=place_.high-place_.ground; if (storm_.step(dt,now.storm,base_-floor,place_.ground,0x7d+std::uint64_t(std::max(body_,0)),s)) hit(s);
+        flash_=light();
+    }
+    /// The strokes along one channel, a twentieth of a second each, and the glow after them.
+    double light() const { return pulses()*.5*std::pow(std::max(strike_.away,1500.)/1500,-.8); }
+    double pulses() const {
+        const double t=strike_.age; if (t>1.2 || strike_.away<0) return 0; double sum=0, of=1; for (int i=0;i<strike_.flashes;++i,of*=.68) if (t>=i*.13) sum+=of*std::exp(-(t-i*.13)/.055); return sum;
+    }
+    void hit(const Thunder::Strike& s) {
+        const double off=std::max(std::hypot(s.east,s.south),1.), away=std::max(off,450.);       // never into the eye
+        strike_={}; strike_.away=away; strike_.heard=std::max(s.heard,300.); strike_.age=0; strike_.heading=std::atan2(s.east,-s.south); strike_.flashes=s.flashes; strike_.power=(s.seen ? .7 : 1.6)*std::clamp(s.power,.7,1.6);
+        strike_.deep=s.seen ? 900 : std::max(s.up+place_.high-place_.ground-base_,900.); strike_.seen=s.seen && base_<1e8; strike_.count=strike_.seen ? s.count : 0;
+        for (int i=0;i<strike_.count;++i) { const auto& p=s.points[std::size_t(i)]; strike_.points[std::size_t(i)]=pack(Vec{p.east,p.up,p.south},p.bright); }
+    }
+    void bolt(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) {
+        if (!strike_.seen || strike_.age>.9 || strike_.count<2 || !make(dev,bolt_,"lightning",kBoltVs,kBoltFs,1)) return;
+        struct { float clip[16]; float4 at, more; float4 p[kPoints]; } u; std::memcpy(u.clip,clip.m,sizeof u.clip); const double a=strike_.heading, bend=strike_.away*strike_.away/(2*f.radius);
+        u.at={float(std::sin(a)*strike_.away),float(-place_.ground-bend),float(-std::cos(a)*strike_.away),float(1/f.unit)}; u.more={float(2*std::tan(f.camera.fovY*.5)/f.height),float(std::min(flash_/std::max(std::pow(std::max(strike_.away,1500.)/1500,-.8)*.5,1e-3),1.)),float(strike_.count),0};
+        std::copy(strike_.points.begin(),strike_.points.end(),u.p); dev.setPipeline(bolt_.pipe); dev.setUniforms(0,&u,sizeof u); dev.draw((strike_.count-1)*6);
+    }
+
+    // ---- far curtains, the rainbow, the shine of wet ground; columns of dust
+    bool devils() const { return clime.mars && now.dust<.3 && !place_.out && place_.ground<4000 && lit_>.35; }
+    void far(gfx::Device& dev, const Frame& f, const Lens& lens) {
+        lit_=dot(planet::normalize(f.eye),f.toBodyAxis(f.sun));
+        struct { float lens[4]; float4 x,y,z; float clip[4]; float4 more, foot, east, north; } v{}; std::copy(lens.wide,lens.wide+4,v.lens); std::copy(lens.clip,lens.clip+4,v.clip);
+        struct { decltype(v) a; float4 turn[3]; } all; for (int i=0;i<3;++i) all.turn[i]=pack(f.turn[i]);        // as kFarBlock, whole in both shaders
+        const auto own=[&](Vec a) { return f.toSceneAxis(a); }; const auto axis=[&](Vec a, double w=0) { const auto s=own(a); return float4{s.x,s.y,s.z,float(w)}; };
+        v.x=axis(lens.x); v.y=axis(lens.y); v.z=axis(lens.z); v.more={2*lens.wide[1]/float(f.height),float(time_-std::floor(time_/512)*512),float(now.fall),float(base_-place_.high)};
+        if (clime.mars) {
+            if (!devils()) return; if (!devil_.valid() && !std::exchange(devilTried_,true)) devil_.init(dev,"columns of dust",{std::string(kPlaceGlsl)+airGlsl(0)+kFarBlock+kLensGlsl+kDevils,4,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+            if (!devil_.valid()) return;
+            // Three of them wander with the wind, each for some minutes, then another one begins elsewhere.
+            float4* at[3]={&v.foot,&v.east,&v.north}; const Vec e=planet::normalize(f.eye);
+            for (int i=0;i<3;++i) {
+                const double life=200+60*i, t=(time_+hurry)/life+i*.37, n=std::floor(t), x=t-n; const auto h=[&](int k) { return planet::WeatherRules::chance(std::uint64_t(n)*0x9E3779B97F4A7C15ull+std::uint64_t(i*7+k)*0xD1B54A32D192ED03ull); };
+                const double away=500+4200*h(1)*h(1), turn=h(2)*2*planet::kPi, drift=6*(x-.5)*life; if (n!=devilN_[i] || planet::length(f.eye-devilFrom_)>1.2e4) { devilN_[i]=n; }
+                const Vec q=f.turn[0]*(std::sin(turn)*away+drift)+f.turn[2]*(-std::cos(turn)*away+.4*drift); const Vec d=planet::normalize(f.eye+q); const double low=hooks_.floor ? hooks_.floor(f.body,d) : 0;
+                const auto s=own(d*(f.radius+low)-f.eye); *at[i]={s.x,s.y,s.z,float((14+30*h(3))*std::min({x*8,(1-x)*8,1.}))};
+            } (void)e;
+            devil_.use(dev); hooks_.bind(dev,f); dev.setTexture(3,f.groundDepth); all.a=v; dev.setUniforms(0,&all,sizeof all); dev.draw(3); return;
+        }
+        const bool water=clime.kind==planet::Clime::Water; if (!water || (about_<=.02 && soaked.wet<=0 && now.fall<=0) || place_.high>base_+3500) return;
+        if (!far_.valid() && !std::exchange(farTried_,true)) if (!far_.init(dev,"curtains of rain",{std::string(kPlaceGlsl)+airGlsl(0)+Clouds::weatherGlsl(1,3)+planet::WeatherRules::kPourGlsl+kFarBlock+kLensGlsl+"#define STEPS "+std::to_string(quality_.steps)+"\n"+kFar,7,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true})) error_=far_.error();
+        if (!far_.valid()) return;
+        // The axes of the body in the scene, so the sheets of the clouds can be read; the eye in a square of 64 m for the puddles.
+        const Vec up=planet::normalize(f.eye), east=planet::normalize(planet::cross(Vec{0,1,0},up)+Vec{1e-9,0,0}), north=planet::cross(up,east);
+        const double lon=planet::longitude(up)*planet::kPi/180*std::hypot(up.x,up.z)*f.radius, lat=planet::latitude(up)*planet::kPi/180*f.radius; const auto wrap=[](double x) { return x-64*std::floor(x/64); };
+        v.foot={float(wrap(lon)),float(wrap(lat)),float(now.snow),float(clime.rainMm<350 ? 1 : 0)}; v.east=axis(east); v.north=axis(north);
+        all.a=v; far_.use(dev); hooks_.bind(dev,f); if (!hooks_.clouds->bindWeather(dev,f.body,1,3)) return;
+        dev.setTexture(5,f.groundDepth); dev.setTexture(6,f.groundSheet); dev.setUniforms(0,&all,sizeof all); dev.draw(3);
+    }
+
+    // ---- what falls
+    void drops(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip, Vec went) {
+        const bool blown=now.dust>.05 && place_.ground<60; const double much=blown ? now.dust*.8 : now.fall; const double dt=std::max<double>(f.dt,1e-3);
+        const double gust=1+.35*std::sin(time_*.7)*std::sin(time_*.23+1), wind=now.wind*gust*(blown ? 1 : .8), speed=blown ? .4 : now.speed;
+        const Vec v{wind*.8,-speed,wind*.6}, step{dot(f.turn[0],went),dot(f.turn[1],went),dot(f.turn[2],went)};      // east, up, south
+        for (int i=0;i<2;++i) { auto& o=off_[i]; const double side=kSide[i]*(now.snow>.5 ? .62 : 1); const auto on=[&](double& x, double by) { x+=by/side; x-=std::floor(x); }; on(o.x,v.x*dt-step.x); on(o.y,v.y*dt-step.y); on(o.z,v.z*dt-step.z); }
+        if (much<.004 || !make(dev,drop_,"what falls",std::string(kPlaceGlsl)+airGlsl(0)+kDropVs,kDropFs,3,3)) return;
+        const Vec rate=step*(1/dt); const double quick=planet::length(rate);
+        struct { float clip[16]; float4 box, off[2], fall, size, more, slope; } u; std::memcpy(u.clip,clip.m,sizeof u.clip); const double small=now.snow>.5 ? .62 : 1;
+        const double part=std::clamp(std::pow(much,.6)*(1+.6*now.snow),.05,1.); const int a=int(quality_.close*part), b=int(quality_.wide*part), s=blown || now.snow>.5 || place_.ground>9 || place_.ground<.05 ? 0 : int(quality_.splashes*part);
+        u.box={float(kSide[0]*small),float(kSide[1]*small),float(a),float(a+b)}; for (int i=0;i<2;++i) u.off[i]=pack(off_[i],0);
+        const Vec seen=v-rate*std::min(1.,12/std::max(quick,1e-9)); u.fall=pack(seen,blown ? .018 : clime.kind==planet::Clime::Methane ? .05 : std::lerp(.032,.008,now.snow));
+        const double size=now.sizeMm*1e-3*(blown ? .4 : now.snow>.5 ? 1.1 : .6); u.size={float(blown ? 6e-4 : size),float(1.05*std::tan(f.camera.fovY*.5)/f.height),float(now.snow),float(1/f.unit)};
+        u.more={float(time_-std::floor(time_/512)*512),blown ? 1.f : 0.f,float(place_.ground),float(clime.kind==planet::Clime::Methane ? 1 : 0)};
+        double gx=0, gz=0; if (s && hooks_.floor) { const Vec e=planet::normalize(f.eye); const auto h=[&](Vec by) { return hooks_.floor(f.body,planet::normalize(e+by*(3/f.radius))); }; gx=(h(f.turn[0])-h(f.turn[0]*-1))/6; gz=(h(f.turn[2])-h(f.turn[2]*-1))/6; }
+        u.slope={float(std::clamp(gx,-1.,1.)),float(std::clamp(gz,-1.,1.)),0,0};
+        dev.setPipeline(drop_.pipe); hooks_.bind(dev,f); dev.setUniforms(0,&u,sizeof u); dev.draw((a+b+s)*6);
+    }
+    bool make(gfx::Device& dev, Made& m, const char* label, const std::string& vs, const std::string& fs, int uniforms, int textures=0) {
+        if (m.pipe.valid()) return true; if (std::exchange(m.tried,true)) return false;
+        gfx::ShaderDesc s; s.glslVertex=vs.c_str(); s.glslFragment=fs.c_str(); s.textureSlots=textures; s.uniformSlots=uniforms; s.label=label; m.shader=dev.createShader(s);
+        if (!m.shader.valid()) { error_=std::string(label)+": "+dev.lastError(); return false; }
+        gfx::PipelineDesc p; p.shader=m.shader; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.blend=gfx::BlendMode::Premultiplied; p.depthTest=true; p.depthWrite=false; p.label=label;
+        m.pipe=dev.createPipeline(p); if (!m.pipe.valid()) error_=std::string(label)+": "+dev.lastError();
+        return m.pipe.valid();
+    }
+
+    static constexpr double kSide[2]={7,22};       // metres of the boxes round the eye the drops go through again and again
+    Hooks hooks_; RainQuality quality_; std::string error_;
+    int body_=-1; Place place_; double time_=0, base_=1e9, amount_=-9, top_=0, about_=0, known_=0, flash_=0, lit_=0;
+    Vec last_, off_[2]; Strike strike_; Thunder storm_; Vec devilFrom_; double devilN_[3]={-1,-1,-1};
+    Program far_, devil_; bool farTried_=false, devilTried_=false; Made drop_, bolt_;
+
+    static constexpr const char* kBitVs=R"(
+layout(std140) uniform U0 { mat4 b_clip; vec4 b_more; vec4 b_at[48]; };      // b_more: half a pixel at a metre, units in a metre, time. b_at: from the eye, m; size, m
+out vec4 v_way; out vec4 v_light;
+void main(){ int id=gl_VertexID/6, k=gl_VertexID%6; vec2 c=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:-1.); vec4 at=b_at[id]; vec3 p=at.xyz; float d=length(p), i=float(id), t=b_more.z*(3.+fract(i*.37)*5.)+i*2.1;
+  vec3 e=p/max(d,.01), x=normalize(cross(vec3(0.,1.,.01),e)), y=cross(e,x); float hw=max(at.w*.5,d*b_more.x), a=min(at.w*.5/hw,1.)*smoothstep(1.,4.,d);
+  vec2 q=c*vec2(1.,.35+.5*abs(sin(t*.7))); q=mat2(cos(t),sin(t),-sin(t),cos(t))*q; float mu=dot(normalize(aEye.xyz),aTo.xyz);      // a board or a branch that tumbles
+  vec3 L=(airSky(mu)*.5+airSunAt(length(aEye.xyz),mu)*.15*aMist.w)*.3183*vec3(.13,.10,.07), hL, hT; airThrough(e,d,hL,hT); v_way=vec4(c,0.,0.); v_light=vec4(L*hT+hL,a);
+  gl_Position=b_clip*vec4(place((p+(x*q.x+y*q.y)*hw)*b_more.y),1.); if(at.w<=0.||a<=.01) gl_Position=vec4(2.,2.,2.,1.); }
+)";
+    static constexpr const char* kBitFs=R"(
+in vec4 v_way; in vec4 v_light; layout(location=0) out vec4 o;
+void main(){ vec2 c=abs(v_way.xy); float a=v_light.a*(1.-smoothstep(.75,1.,max(c.x,c.y))); if(a<=.01) discard; o=vec4(rtsEncodeScene(v_light.rgb)*a,a); }
+)";
+    static constexpr const char* kDropVs=R"(
+layout(std140) uniform U0 { mat4 r_clip; vec4 r_box; vec4 r_off[2]; vec4 r_fall; vec4 r_size; vec4 r_more; vec4 r_slope; };
+// r_box: sides of the two boxes, m; how many drops in the first, in both. r_off: how far each box has gone, in shares of it. r_fall: speed past the eye, m/s, and how long
+// the shutter is open. r_size: half width, m, half a pixel at a metre, share of flakes, units in a metre. r_more: time, is it dust, the eye over the ground, are the drops brown. r_slope: of the ground
+out vec4 v_way; out vec4 v_light;
+uint hs(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16; return x; }
+vec3 h3(uint i){ uint a=hs(i*3u+1u), b=hs(a+7u), c=hs(b+13u); return vec3(a&0xffffu,b&0xffffu,c&0xffffu)/65536.; }
+void main(){ int id=gl_VertexID/6, k=gl_VertexID%6; vec2 c=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:-1.); vec3 r=h3(uint(id)), p, q; float a=1., kind=0., w=r_size.x;
+  vec3 up=normalize(aEye.xyz), light=airSky(dot(up,aTo.xyz))*.3183; light=mix(vec3(dot(light,vec3(.3,.5,.2))),light,.3); vec3 sun=airSunAt(length(aEye.xyz),dot(up,aTo.xyz))*.3183*aMist.w;
+  if(id>=int(r_box.w)){      // a splash: a crown that opens within a tenth of a second
+    float t=r_more.x*2.6+r.x*17., n=floor(t), g=t-n; r=h3(uint(id)*911u+uint(n)); float side=8.5; p=vec3((r.x-.5)*side,0.,(r.y-.5)*side); p.y=-r_more.z+p.x*r_slope.x+p.z*r_slope.y+.004; float d=length(p); float s=(.010+.030*sqrt(g))*(.6+.8*r.z); vec3 x=normalize(cross(vec3(0.,1.,0.),p));
+    q=p+x*c.x*s+vec3(0.,1.,0.)*(c.y*.5+.5)*s*1.1; a=(1.-g)*.5*smoothstep(.3,.8,d)*(1.-smoothstep(2.8,4.2,d))*step(g,.55); kind=3.; v_way=vec4(c,kind,g); v_light=vec4(light*1.4+sun*.2,a);
+  } else {
+    bool wide=id>=int(r_box.z); float side=wide?r_box.y:r_box.x; p=(fract(r+(wide?r_off[1].xyz:r_off[0].xyz))-.5)*side; bool dust=r_more.y>.5, flake=!dust&&fract(r.x*37.+r.z*11.)<r_size.z;
+    if(flake){ float t=r_more.x*(.8+r.y)+r.z*6.283; p+=vec3(sin(t),.3*sin(t*1.7),cos(t*.8))*.16; }
+    float d=length(p); w*=.55+.9*r.y; if(wide&&!flake) w*=1.5; float least=d*r_size.y*(flake?1.35:1.), hw=max(w,least); a=pow(min(w/hw,1.),flake?1.2:.5); a*=smoothstep(.25,.9,d)*(1.-smoothstep(.36,.5,d/side));
+    vec3 v=r_fall.xyz; if(flake) v*=vec3(1.); vec3 run=v*r_fall.w; if(flake){ vec3 e=p/max(d,1e-4), x=normalize(cross(vec3(0.,1.,0.01),e)), y=cross(e,x); q=p+(x*c.x+y*c.y)*hw+run*.18*c.y*sign(dot(run,y)+1e-9); kind=1.; light=light*1.0+sun*.55*max(dot(up,aTo.xyz)+.25,0.); a*=.95; }
+    else { float len=length(run); vec3 l=run/max(len,1e-5); vec3 x=normalize(cross(l,p)+1e-6); q=p+x*c.x*hw+l*(c.y*.5)*max(len,hw*2.); kind=dust?2.:0.; float glow=pow(max(dot(normalize(p),aTo.xyz),0.),6.); light=dust?(light+sun)*aTint.rgb:light*(1.15+.5*r.z)+sun*(.10+.9*glow); a*=dust?.07:.6; }
+    if(q.y<-r_more.z+.01) a*=0.; if(r_more.w>.5) light*=vec3(.62,.44,.23);
+    light+=aTorch.x>0.?aTorch.rgb*torchBeam(p)*(flake?.6:.35):vec3(0.); v_way=vec4(c,kind,r.z); v_light=vec4(light,a); }
+  gl_Position=r_clip*vec4(place(q*r_size.w),1.); if(a<=.002) gl_Position=vec4(2.,2.,2.,1.); }
+)";
+    static constexpr const char* kDropFs=R"(
+in vec4 v_way; in vec4 v_light; layout(location=0) out vec4 o;
+void main(){ vec2 c=v_way.xy; float a=v_light.a; vec3 L=v_light.rgb;
+  if(v_way.z>2.5){ float y=c.y*.5+.5, x=abs(c.x); a*=smoothstep(.30,.0,abs(x-(.45+.45*y)))*(1.-y*y)+smoothstep(.16,0.,y)*(1.-x)*.4; }
+  else if(v_way.z>.5&&v_way.z<1.5) a*=1.-smoothstep(.25,1.,dot(c,c));
+  else { a*=(1.-c.x*c.x)*(1.-c.y*c.y*c.y*c.y); L*=.75+.5*c.x*c.x; }
+  if(a<=.002) discard; o=vec4(rtsEncodeScene(L)*a,a); }
+)";
+    static constexpr const char* kBoltVs=R"(
+layout(std140) uniform U0 { mat4 b_clip; vec4 b_at; vec4 b_more; vec4 b_p[74]; }; out vec2 v_c; out float v_a;
+vec3 place(vec3 p){ float d=length(p); return d>50.0?p*(50.0*(1.0+log(d/50.0))/d):p; }
+void main(){ int i=gl_VertexID/6, k=gl_VertexID%6; vec2 c=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:0.); vec4 A=b_p[i], B=b_p[i+1]; vec3 a=b_at.xyz+A.xyz, b=b_at.xyz+B.xyz, p=mix(a,b,c.y), l=normalize(b-a+vec3(1e-4)); float w=mix(A.w,B.w,c.y), d=length(p), hw=max(1.6*w,d*b_more.x*1.6*(.5+.5*w))*2.6;
+  p+=normalize(cross(l,p))*c.x*hw; v_c=c; v_a=b_more.y*w; gl_Position=A.w<=0.||B.w<=0.?vec4(2.,2.,2.,1.):b_clip*vec4(place(p*b_at.w),1.); }
+)";
+    static constexpr const char* kBoltFs=R"(
+in vec2 v_c; in float v_a; layout(location=0) out vec4 o;
+void main(){ float x=abs(v_c.x), core=1.-smoothstep(.12,.30,x), glow=exp(-x*x*7.)*.10*(1.-x); o=vec4(rtsEncodeScene(vec3(.80,.86,1.)*9.*core+vec3(.45,.55,1.)*2.*glow)*v_a,(core+glow)*v_a*.9); }
+)";
+    // uMore: a pixel at a metre, time, rain at the eye, metres from the eye up to the cloud.
+    static constexpr const char* kFarBlock=R"(
+layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore,uFoot,uEast,uNorth,uTurn[3]; }; in vec2 vUv; layout(location=0) out vec4 o;
+float hN(vec2 p){ uvec2 q=uvec2(ivec2(floor(p))+32768); uint n=q.x*1597334677u^q.y*3812015801u; n=(n^(n>>16))*2654435769u; n^=n>>15; return float(n>>8)/16777215.; }
+float vN(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return mix(mix(hN(i),hN(i+vec2(1.,0.)),f.x),mix(hN(i+vec2(0.,1.)),hN(i+1.),f.x),f.y); }
+)";
+    static constexpr const char* kFar=R"(
+uniform highp sampler2D tex5, tex6;
+float wN(vec2 p,float n){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); vec2 a=mod(i,n), b=mod(i+1.,n); return mix(mix(hN(a),hN(vec2(b.x,a.y)),f.x),mix(hN(vec2(a.x,b.y)),hN(b),f.x),f.y); }
+vec3 bow(float deg){ vec3 a=vec3(42.1,41.4,40.6), b=vec3(50.6,51.6,53.0), x=(deg-a)/.55, y=(deg-b)/.9; return exp(-x*x)+.35*exp(-y*y)+.10*smoothstep(42.,38.,deg); }
+void main(){ vec3 d=lensRay(vUv), up=normalize(aEye.xyz), S=aTo.xyz; float along=lensAlong(d), back=1.-textureLod(tex5,vUv,0.).r, end=lensFar(back,along), rise=dot(d,up), mu=dot(up,S), R=length(aEye.xyz), wet=aFall.y; mat3 turn=mat3(uTurn[0].xyz,uTurn[1].xyz,uTurn[2].xyz);
+  vec3 L=vec3(0.); float T=1., tm=0., wm=0.;
+  // Curtains under the clouds. Nearer than the haze of the rain round the eye reaches there is nothing to add.
+  float far=min(end,7e4), ceil=uMore.w; if(ceil>0.&&rise>0.) far=min(far,ceil/rise); float from=uMore.z>.01?1200.:500.; if(ceil<0.) from=rise<0.?max(from,-ceil/-rise):1e9;
+  if(far>from){ vec3 D=turn*d; float e=log(far/from), az=atan(dot(d,uEast.xyz),dot(d,uNorth.xyz));
+    weatherFrom(normalize(cEye.xyz+D*min(far,2e4)));
+    // Shells looked at in their middles: a share of a step by the pixel would stand over the horizon as a net of dots, the streaks are that fine.
+    for(int i=0;i<STEPS;i++){ float t0=from*exp(e*float(i)/float(STEPS)), t1=from*exp(e*float(i+1)/float(STEPS)), t=sqrt(t0*t1); vec3 p=cEye.xyz+D*t; float h=length(p)-cGale.w, down=clamp(1.-h/cDeck.x,0.,1.); vec2 w=weatherAt(normalize(p),t*uMore.x*2.+200.); float f=pourOf(w)*smoothstep(-.15,.45,1.-h/cDeck.x); if(f<=.004) continue;
+      // Streaks: heavier and lighter falls side by side, leaning with the wind; over a dry land they end in the air.
+      float x=az*t/420.+down*1.1; f*=.45+1.1*vN(vec2(x,h/2600.+uMore.y*.004+float(i)*7.)); f*=mix(1.,smoothstep(.75,.25,down),uFoot.w); float mm=40.*pow(f,2.2), k=mix(3.65e-4*pow(mm,.63),2.2e-3*pow(min(mm,6.),.7),uFoot.z), a=1.-exp(-k*(t1-t0)); tm+=T*a*t; wm+=T*a; T*=1.-a; if(T<.02) break; }
+    if(wm>.001){ tm/=wm; vec3 q=normalize(cEye.xyz+D*tm), s=turn*S; vec3 g=normalize(q+s*(cDeck.x*1.6/cGale.w/max(mu,.08))); float od=mu>0.?cloudDepth(weatherAt(g,600.)):60., lit=exp(-od*.16)*smoothstep(-.02,.06,mu); vec3 sun=airSunAt(max(R,aSize.x),mu), sky=airSky(mu);
+      L=(sky*.42+sun*(lit*(.10+.45*airPhM(dot(d,S)))+max(mu,0.)*.35/(1.+.04*od)))*.3183*1.6; if(mu>0.&&lit>.05) L+=sun*lit*bow(degrees(acos(clamp(-dot(d,S),-1.,1.))))*.055*smoothstep(0.,.25,wm)/max(wm,.25);
+      vec3 hL,hT; airThrough(d,tm,hL,hT); L=L*hT*wm+hL*wm; } }
+  // Water on the ground shines where one looks along it, and stands in the hollows of what lies level.
+  if(wet>.01&&end<900.&&textureLod(tex6,vUv,0.).a>.15){ vec3 p=d*end, a=dFdx(p), b=dFdy(p), n=normalize(cross(a,b)); n*=sign(dot(n,up)); float flat_=smoothstep(.975,.998,dot(n,up)), c=max(-dot(d,n),.02), foot=end*uMore.x/max(c,.05); vec2 m=uFoot.xy+vec2(dot(p,uEast.xyz),dot(p,uNorth.xyz));
+    float hollow=wN(m*.25,16.)*.55+wN(m*1.,64.)*.30+wN(m*4.,256.)*.15, pool=flat_*smoothstep(.70-.22*wet,.76-.18*wet,hollow)*wet*(1.-uFoot.z), F=.02+.98*pow(1.-c,5.), film=F*mix(.22*wet*smoothstep(.6,.95,dot(n,up)),1.,pool); if(pool>0.&&uMore.z>.01&&foot<.05){ vec2 z=m*5., i=floor(z); float ph=fract(uMore.y*1.7+hN(i)*9.), r=length(z-i-.5)*2.; film*=1.+.8*sin((r-ph)*22.)*exp(-abs(r-ph)*9.)*(1.-ph)*uMore.z; }
+    film*=1.-smoothstep(500.,900.,end); vec3 s=airSky(mu)*.3183*1.1+airSunAt(max(R,aSize.x),mu)*.02*aMist.w; float dark=pool*.45; L+=T*s*film; T*=1.-max(film,dark); tm=wm>.001?min(tm,end*.985):end*.985; wm=1.; }
+  if(T>.998&&dot(L,vec3(1.))<.0005) discard; if(any(isnan(L))) discard; gl_FragDepth=lensDepth(min(tm,end*.985),along); o=vec4(rtsEncodeScene(L),1.-T); }
+)";
+    // A column of dust: thin at the foot, wider and paler higher up, leaning a little. The way through it is worked out in one step.
+    static constexpr const char* kDevils=R"(
+uniform highp sampler2D tex3;
+void main(){ vec3 d=lensRay(vUv), up=normalize(aEye.xyz), L=vec3(0.); float along=lensAlong(d), end=lensFar(1.-textureLod(tex3,vUv,0.).r,along), T=1., tm=1e9, mu=dot(up,aTo.xyz); vec3 light=(airSunAt(length(aEye.xyz),mu)*max(mu,0.)+airSky(mu))*.3183*vec3(.62,.43,.27);
+  for(int i=0;i<3;i++){ vec4 q=i==0?uFoot:i==1?uEast:uNorth; if(q.w<=.5) continue; vec3 lean=normalize(up+.10*normalize(cross(up,q.xyz))); vec3 a=q.xyz, w=d-lean*dot(d,lean), v=a-lean*dot(a,lean); float ww=dot(w,w), t=dot(v,w)/max(ww,1e-6); if(t<=0.||t>end) continue; vec3 p=d*t-a; float h=dot(p,lean), tall=q.w*32.; if(h<0.||h>tall) continue; float k=h/tall, r=q.w*(.45+2.2*k+1.2*exp(-h/q.w*1.5)), b=length(p-lean*h); if(b>r*2.2) continue;
+    float side=dot(p,normalize(cross(lean,d)))/r, n=vN(vec2(side*2.2+uMore.y*1.4,h/q.w*.9-uMore.y*.7))*.6+vN(vec2(side*5.+uMore.y*2.1,h/q.w*2.3-uMore.y*1.3))*.4, od=1.5*(.35+1.2*n)*exp(-b*b/(r*r)*1.6)*(1.-smoothstep(.55,1.,k))*(1.-.45*k), al=1.-exp(-od); vec3 hL,hT; airThrough(d,t,hL,hT); L+=T*al*(light*(.8+.35*side*sign(dot(cross(lean,d),aTo.xyz)))*hT+hL); T*=1.-al; tm=min(tm,t); }
+  if(T>.997) discard; gl_FragDepth=lensDepth(min(tm,end*.995),along); o=vec4(rtsEncodeScene(L),1.-T); }
+)";
+};
+
+} // namespace genesis::world

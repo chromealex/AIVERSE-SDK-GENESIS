@@ -303,9 +303,12 @@ inline Maps make(const Input& in) {
     // is enough of it to stay an ice-covered sea.
     const double water0=std::clamp(double(e.ocean_permille)/1000,0.0,1.0);
     const bool caps=!in.liquidWater && water0<.5;
-    const double sea=caps ? 0 : water0;
-    const bool wetGround=in.liquidWater && e.rain_mm>20;
     const double air=double(e.pressure_Pa)/101325;
+    // A small world without air: too little heat for volcanoes and rifts, too small for the heights of a planet. Water frozen all
+    // over it is no sea but its crust, as hard as rock in that cold, and keeps craters.
+    const bool moon=in.rocky && air<.003 && (R<1900 || g<.25);
+    const double sea=caps || (moon && !in.liquidWater) ? 0 : water0;
+    const bool wetGround=in.liquidWater && e.rain_mm>20;
     const auto seed=std::uint32_t(in.seed^(in.seed>>32));
     Random rnd{in.seed*0x2545F4914F6CDD1Dull+7};
     const auto cells=biome::atlas(in.planet);
@@ -436,7 +439,9 @@ inline Maps make(const Input& in) {
     } else {
         // One plate: an old cratered crust, half of it flooded by lava, and volcanoes that stay in place.
         const V low=rnd.sphere();
-        const int shields=air>10 ? 34 : 7;
+        // The craters make the relief of a moon: 20 km from the deepest to the highest on one as large as ours, 9 km on one of 200 km, like Mimas.
+        const double span=moon ? .012*dmath::exp(.6*dmath::log(1737/R))*R*1000 : 0;
+        const int shields=moon ? 0 : air>10 ? 34 : 7;
         std::vector<std::array<double,3>> size; std::vector<V> where;
         const V hot=unit(cross(low,rnd.sphere()));
         for (int i=0;i<shields;++i) {
@@ -451,6 +456,12 @@ inline Maps make(const Input& in) {
             const V warp{fbm(d*1.8,5,seed+1),fbm(d*1.8,5,seed+2),fbm(d*1.8,5,seed+3)};
             const double side=dot(d,low)+fbm(d*1.3+warp*.6,6,seed+4)*.75;
             const double high=1-smooth(-.12,.22,side-.1);
+            if (moon) {      // plains of old lava only where the body was large enough to melt
+                const double plains=smooth(700,1300,R);
+                rough[G.at(x,y)]=float(mix(1,high,plains));
+                h[G.at(x,y)]=float(span*((high-.5)*.20*plains+fbm(d*1.7+warp*.8,4,seed+5)*.24+fbm(d*7+warp,5,seed+6)*(.03+.05*high)));
+                continue;
+            }
             double z=mix(-1500,1100,high)*std::min(relief,2.2)*(air>10 ? .5 : 1.0);
             z+=(fbm(d*4.2+warp,7,seed+5,.55)*900+ridged(d*6+warp*1.5,6,seed+6)*(air>10 ? 700 : 480)*(.25+.75*high))*std::min(relief,2.2)*.8;
             // Wrinkle ridges of the plains.
@@ -480,7 +491,7 @@ inline Maps make(const Input& in) {
         } });
         // Craters the air lets through and nothing has wiped away.
         const double keep=std::clamp(in.ageGyr/4.5,.1,1.5)*(air>10 ? .035 : air>.2 ? .25 : 1.0)*(in.waterOceans>.05 && e.pressure_Pa>300 ? .8 : 1.15);
-        const double smallest=std::max(R*2*dmath::detail::kPi/G.w*2.2,30.0);
+        const double finest=R*2*dmath::detail::kPi/G.w*2.2, smallest=moon ? finest : std::max(finest,30.0);
         const int most=int(5200*keep*sq(R/3390)*sq(43/smallest));
         struct Crater { V c; double r, depth; float fresh; };
         std::vector<Crater> list;
@@ -492,6 +503,7 @@ inline Maps make(const Input& in) {
             const bool old=G.sample(rough,x,y)>.5f;
             if (!old && fresh<.82) continue;
             c.r=D/2; c.depth=1040*dmath::exp(.3*dmath::log(D))*std::sqrt(.165/g)*(.25+.75*fresh*fresh)*(old ? 1.0 : .9); c.fresh=float(fresh);
+            if (moon) c.depth=std::min(c.depth,200*D*(.3+.7*fresh));      // a small one is a bowl, a fifth as deep as it is wide (Pike 1977)
             list.push_back(c);
         }
         std::sort(list.begin(),list.end(),[](const Crater& a,const Crater& b) { return a.r>b.r; });
@@ -519,6 +531,7 @@ inline Maps make(const Input& in) {
                 }
             }
         }
+        if (moon) for (auto& z:h) { const double t=z/(span*.62); z=float(span*.62*t/std::sqrt(1+t*t)); }      // hollows in hollows add up; ice and rock would give way
         const double s0=sea>0 ? level(h,G,sea) : level(h,G,.5);
         for (auto& z:h) z-=float(s0);
         if (wetGround) { std::vector<float> flat(N,0.f), wet(N,1.f); rivers(h,flat,wet,G,R,.01,5); }
@@ -614,7 +627,7 @@ inline Maps make(const Input& in) {
         m.tone[i]=float(clamp01(.5+.85*fbm(d*2.6+V{fbm(d*3,4,seed+82),fbm(d*3,4,seed+83),0}*.6,7,seed+84,.56)));
     } });
 
-    if (caps && water0>0) {
+    if (caps && !moon && water0>0) {
         std::vector<float> cold2(N);
         rows(G.h,[&](int y) { for (int x=0;x<G.w;++x) {
             const auto i=G.at(x,y); const V d=G.dir(x,y);

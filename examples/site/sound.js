@@ -90,6 +90,26 @@ function makeWaves({period,foam},sec=27){
   }
   return level(loop(x,3*RATE));
 }
+// Rain: thousands of drops far off are a hiss, those near by are ticks. `heavy` is mm an hour, `low` tells how much lower the drops sound than water on the Earth.
+function makeRain({heavy,low},sec=17){
+  const rnd=dice(29),n=(sec+3)*RATE,x=new Float32Array(n),top=pole(7500/low),floor=pole(900/low),slow=sway(rnd,2.6),rich=clamp(.35+.3*Math.log10(heavy+1),.35,1);let p=0,q=0,h=0;
+  for(let i=0;i<n;i++){const w=rnd()*2-1;p+=top*(w-p);q+=top*(p-q);h+=floor*(q-h);x[i]=rich*(q-.75*h)*(1+.18*slow());}
+  for(let at=0;at<sec+3;at-=Math.log(1-rnd()*.999)/clamp(9*Math.sqrt(heavy),6,90)){          // a drop on a leaf or in a puddle: a short ring, higher for a small one
+    const size=rnd(),hz=(1300+3800*(1-size)*rnd())/low,keep=Math.exp(-1/(RATE*(.0012+.004*size)*low)),a=.9*size*size*size+.08,from=Math.floor(at*RATE);let e=a;
+    for(let i=0;i<900&&from+i<n&&e>1e-3;i++){x[from+i]+=e*Math.sin(TAU*hz*i/RATE);e*=keep;}
+  }
+  return level(loop(x,3*RATE));
+}
+// Thunder: every piece of a crooked channel cracks at once and is heard when its own sound arrives; the air eats the high tones on the way. Heard once, from the first arrival.
+function makeThunder({km,speed}){
+  const rnd=dice(31+Math.round(km*10)),pieces=170,at=[];let u=0,v=0;
+  for(let i=0;i<pieces;i++){u+=(rnd()*2-1)*.16;v+=(rnd()*2-1)*.16;const z=i<110?i*.05:5.5,far=i<110?0:(i-110)*.09;at.push([Math.hypot(km+u+far*.6,v+far,z),.4+.6*rnd()]);}
+  const first=Math.min(...at.map(a=>a[0])),last=Math.max(...at.map(a=>a[0])),tail=2.5,n=Math.ceil(((last-first)*1000/speed+tail)*RATE),x=new Float32Array(n);
+  for(const [d,size] of at){const from=Math.floor((d-first)*1000/speed*RATE),long=(.012+.006*d)*RATE,a=size*first/d;for(let i=0;i<long*6&&from+i<n;i++)x[from+i]+=a*(rnd()*2-1)*Math.exp(-i/long);}
+  const k=pole(clamp(1300/Math.max(first,.2),90,2600)),deep=pole(22);let p=0,q=0,h=0,top=0;
+  for(let i=0;i<n;i++){p+=k*(x[i]-p);q+=k*(p-q);h+=deep*(q-h);x[i]=(q-h)*Math.min(1,(n-i)/(RATE*tail));top=Math.max(top,Math.abs(x[i]));}
+  for(let i=0;i<n;i++)x[i]=.85*Math.tanh(4*x[i]/(top||1));return x;
+}
 function makeDeep(_,sec=24){                                                // under water: the surface far above, five decibels an octave
   const rnd=dice(13),n=(sec+3)*RATE,x=new Float32Array(n),s=sway(rnd,3.5),k=pole(260);let p=0,q=0;
   for(let i=0;i<n;i++){const w=rnd()*2-1;p+=k*(w-p);q+=k*(p-q);x[i]=(q+.12*p)*(1+.45*s());}
@@ -123,7 +143,7 @@ function makePulsar({turn,wide}){
   if(!slow)return level(x,.1*Math.pow(clamp(200*turn,.05,1),.45));
   let top=0;for(const v of x)top=Math.max(top,Math.abs(v));for(let i=0;i<n;i++)x[i]*=.8/top;return x;
 }
-const MAKE={wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole};
+const MAKE={wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,thunder:makeThunder};
 
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
 const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
@@ -171,6 +191,7 @@ function pick(w,s,choice){
     if(choices.length&&choice!==ring)return {...file(rec[0],{title:T(rec[2]),text:T(rec[3])}),layers:[{file:rec[0],gain:AFAR}],choices};
     return {key:ring,choices,kind:'model',title:T('Звон чёрной дыры'),text:T('В пустоте звука нет. Это гравитационные волны, переведённые в звук: так дрожит пространство у дыры, когда в неё что-то падает.')+' '+pitch+' '+T('Как часто и как сильно дыру толкают, взято на глаз. Её вращение не учтено.'),
       layers:[{make:'hole',with:q.with,gain:AFAR*(q.hz*k>9e3?0:1)*(f?1-clamp(f.dark||0,0,1):1),rate:clamp(k,.05,30)}]};}
+  if(w.nebula)return none(T('Здесь тихо'),T('Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.'));
   if(w.deep)return none(T('Здесь тихо'),T('Между звёздами пустота, звуку не в чем идти.'));
   if(w.kind==='companion')return none(T('Здесь тихо'),T('Звенит сама чёрная дыра рядом: перейдите к ней.'));
   const dead=w.neutron||w.beside||w.pulsar;
@@ -186,13 +207,16 @@ function pick(w,s,choice){
   if(body&&!giant&&a.P>THIN&&h<5*a.scale){
     const fall=20*Math.log10(Math.exp(-Math.max(0,h)/a.scale))*.5;
     if(w.id==='mars'){const m=MARS.find(x=>x[0]===choice)||MARS[0];return {...file(m[0],{kind:'record',title:T(m[2]),text:T(m[3])}),layers:[{file:m[0],gain:dB(fall)}],choices:MARS.map(x=>[x[0],T(x[1])])};}
-    const u=WIND[w.id]||USUAL,v=wind(a,u),ocean=w.id==='earth'||w.atlas&&w.atlas.environment&&w.atlas.environment.oceanPermille>0,sea=ocean&&!!s.sea&&h<3000,q=v.db;
+    const sky=s.weather,pours=sky&&sky.kind!=='acid'&&sky.fall>.05&&sky.snow<.7,storm=pours&&sky.storm>.25,methane=!!sky&&sky.kind==='methane';
+    const u=Math.max(WIND[w.id]||USUAL,sky?Math.round(sky.wind):0),v=wind(a,u),ocean=w.id==='earth'||w.atlas&&w.atlas.environment&&w.atlas.environment.oceanPermille>0,sea=ocean&&!!s.sea&&h<3000,q=v.db;
     const loud=w.id==='earth'?'':Math.abs(q)<3?T('Громкость такая же, как у ветра на Земле.'):T(q>0?'На самом деле он громче земного ветра на {x} дБ, мы его приглушили.':'На самом деле он тише земного ветра на {x} дБ, мы его усилили.',{x:T.num(Math.abs(q))});
-    const known=WIND[w.id]?T('Скорость ветра у поверхности измеряли посадочные аппараты.'):w.set==='far'?T('Скорость ветра никто не измерял, взято {u} м/с.',{u:T.num(u)}):T('Взят ветер {u} м/с.',{u:T.num(u)});
-    return {key:sea?'sea':'wind',kind:'model',title:T(sea?'Ветер и волны':'Ветер у поверхности'),text:T('Рассчитано по плотности и составу воздуха, скорость звука здесь {c} м/с.',{c:T.num(a.speed)})+' '+known+(loud&&' '+loud),
-      layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[])]};
+    const known=WIND[w.id]===u?T('Скорость ветра у поверхности измеряли посадочные аппараты.'):w.set==='far'?T('Скорость ветра никто не измерял, взято {u} м/с.',{u:T.num(u)}):T('Взят ветер {u} м/с.',{u:T.num(u)});
+    const rain=pours?[{make:'rain',with:{heavy:Math.pow(4,clamp(Math.round(Math.log(Math.max(sky.mmH,.3))/Math.log(4)),0,3)),low:methane?2.2:1},gain:dB(clamp(-13+7*Math.log10(Math.max(sky.mmH,.3)),-16,1)-clamp(h/90,0,22))*(1-sky.snow)}]:[];
+    if(sky&&sky.tornado)rain.push({make:'wind',with:{cut:150,u:90},gain:dB(clamp(4-14*Math.log10(1+sky.tornado.km*1.5),-26,4))});      // the roar of a tornado: low and everywhere
+    return {key:(sea?'sea':'wind')+(sky&&sky.tornado?':tornado':storm?':storm':pours?':rain':''),kind:'model',title:T(sky&&sky.tornado?'Смерч рядом':storm?'Гроза рядом':pours?'Дождь и ветер':sea?'Ветер и волны':'Ветер у поверхности'),text:T('Рассчитано по плотности и составу атмосферы, скорость звука здесь {c} м/с.',{c:T.num(a.speed)})+' '+known+(loud&&' '+loud)+(storm?' '+T('Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этой атмосфере.'):''),speed:a.speed,
+      layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[]),...rain]};
   }
-  if(body&&!giant&&a.P<=THIN&&h<R*.05)return none(T('Здесь тихо'),T(a.P>.01?'Воздух слишком разрежен, звук в нём не слышен.':'Здесь нет воздуха, поэтому нет и звука.'));
+  if(body&&!giant&&a.P<=THIN&&h<R*.05)return none(T('Здесь тихо'),T(a.P>.01?'Атмосфера слишком разрежена, звук в ней не слышен.':'Здесь нет атмосферы, поэтому нет и звука.'));
   if(w.pulsar)return spin(w.pulsar.id,w.pulsar,T('Это слышна звезда, вокруг которой ходит планета.'));
   if(w.kind==='star'&&w.set!=='far')return {key:'star',kind:'data',title:T('Колебания Солнца'),text:T('Солнце дрожит с периодом около пяти минут. Это 52 его собственных тона: частоты измерила сеть обсерваторий BiSON, мы ускорили их в 100 000 раз. Сила и затухание тонов рассчитаны.'),layers:[{make:'star',with:star(w),gain:AFAR}],credit:'Broomhall et al. 2009, BiSON',link:'https://arxiv.org/abs/0903.5219'};
   const id=RADIO[w.id]?w.id:RADIO[w.parent]&&w.id!=='moon'?w.parent:null;
@@ -201,19 +225,20 @@ function pick(w,s,choice){
     if(k<.01)return none(T('На орбите тихо'),T('Радиоволны Земли слышны рядом с искусственным спутником: подлетите к любому.'));
     return {...file(id,{title:T(RADIO[id][0]),text:T(RADIO[id][1])}),layers:[{file:id,gain:AFAR*k}]};}
   if(id)return {...file(id,{title:T(RADIO[id][0]),text:T(RADIO[id][1])}),layers:[{file:id,gain:AFAR}]};
+  if(w.sun&&w.kind==='star'&&(w.starR<.05||w.starM<.075))return none(T('Здесь тихо'),T('Такие маленькие звёзды дрожат не так, как Солнце. Рассчитать их звук пока не по чему.'));   // white and brown dwarfs: the rule of star() is for boiling stars
   if(w.rogue)return none(T('Здесь тихо'),T('Звезды у этой планеты нет, поэтому звучать нечему.')+(w.rogue.gas?' '+T('Погрузитесь в облака: там звучит рассчитанный шум падения.'):''));
   if(w.set==='far'&&w.starK){const v=star(w),x=v.peak/PEAK;
     return {key:'star:'+w.id,kind:'model',title:T('Колебания звезды'),text:T(w.kind==='star'?'Так дрожала бы эта звезда, если ускорить её в {n} раз. Высота рассчитана по её массе, размеру и температуре.':'Так дрожала бы звезда этой планеты, если ускорить её в {n} раз. Высота рассчитана по массе, размеру и температуре звезды.',{n:T.num(v.faster)})+' '+(x>1.15?T(few(x)?'Она выше солнечной в {x} раза.':'Она выше солнечной в {x} раз.',{x:times(x)}):x<.87?T(few(1/x)?'Она ниже солнечной в {x} раза.':'Она ниже солнечной в {x} раз.',{x:times(1/x)}):T('Она почти как у Солнца.'))+(w.starK<4000&&v.R<3?' '+T('У красных карликов такие колебания пока никто уверенно не наблюдал.'):w.starK>6700?' '+T('Такие горячие звёзды на деле дрожат иначе, это условность.'):''),layers:[{make:'star',with:v,gain:AFAR}]};}
   if(w.id==='mars')return none(T('На орбите тихо'),T('Спуститесь к поверхности: там звучат настоящие записи с Марса.'));
   if(body&&(giant||a.P>THIN))return none(T('На орбите тихо'),T(giant?'Погрузитесь в облака: там звучит рассчитанный шум падения.':'Спуститесь к поверхности: там звучит рассчитанный ветер.'));
-  return none(T('Здесь тихо'),T('Здесь нет воздуха, поэтому нет и звука.'));
+  return none(T('Здесь тихо'),T('Здесь нет атмосферы, поэтому нет и звука.'));
 }
 // The same sound for nearly the same wind: a dive changes the numbers all the time.
 const near=v=>{const q=x=>+Math.pow(2,Math.round(Math.log2(x)*2)/2).toPrecision(3);return {cut:clamp(q(v.cut),60,6000),u:q(v.u)};};
 // What pick() has to know, from either viewer: the common scene (site/scene.js) or the older one, whose spacecraft are guests of a planet.
 // Beside a spacecraft the scene gives the distance to it for the altitude: the height over the ground comes from the viewer under it.
 function place(v){
-  const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;if(raw){s.fall=v.view.falling||null;s.slower=v.view.slower||0;}
+  const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;if(raw){s.fall=v.view.falling||null;s.slower=v.view.slower||0;}if(s.weather===undefined)s.weather=(raw?v.view.weather:v.weather)||null;
   if(s.sea===undefined)s.sea=!!ground&&ground.bedAt<0;
   if(raw){const id=s.craft;s.craft=undefined;if(id){s.altitude=raw.altitude;if(!/^flight-/.test(id))s.craft=raw.distance;}return s;}
   const at=parts.find(x=>x.guest&&x.guest.held),g=at&&at.guest,c=g&&g.held;s.craft=c&&(c.group==='orbit'||c.live)&&at.cam?at.cam.dist*(g.unit||1):undefined;return s;
@@ -228,7 +253,7 @@ const CSS=`.sound{position:relative;z-index:31;display:flex;align-items:center;g
 .sound button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:0}.sound .turn{width:44px;display:grid;place-items:center}.sound .turn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .sound .turn[aria-pressed=false] .waves,.sound .turn[aria-pressed=true] .cross{display:none}.sound .tell{display:flex;align-items:center;gap:8px;max-width:min(30vw,380px);white-space:nowrap;color:#c5cfe4}.sound .tell[hidden]{display:none}.sound .tell:hover{color:#fff}
 .sound .tell b{font-weight:500;color:#fff}.sound .tell span{overflow:hidden;text-overflow:ellipsis}.sound .tell::after{content:"";flex:none;width:7px;height:7px;margin:-4px 4px 0 2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.sound .tell[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
-.sound-card{position:absolute;right:0;top:calc(100% + 6px);width:360px;max-width:calc(100vw - 32px);padding:18px 20px 16px;border-radius:18px;background:#0b1122f5;color:#c5cfe4;box-shadow:0 18px 60px #000a,inset 0 0 0 1px #ffffff1f;text-shadow:none;text-align:left}.sound-card[hidden]{display:none}
+.sound-card{position:absolute;right:0;top:calc(100% + 6px);width:360px;max-width:calc(100vw - 32px);padding:18px 20px 16px;border-radius:20px;color:#dfe6f4;background:var(--window);box-shadow:var(--rim),0 14px 44px #0006;-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);text-shadow:none;text-align:left}.sound-card[hidden]{display:none}
 .sound-card .kind{margin:0;color:var(--star,#ffd98a);font-size:14px}.sound-card h2{margin:4px 0 8px;font-size:21px;font-weight:500;line-height:1.15;letter-spacing:-.01em;color:#fff}.sound-card p{margin:0;line-height:1.42;text-wrap:pretty}
 .sound-card .which{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:6px}.sound-card .which:empty{display:none}.sound-card .which button{border-bottom:1.5px solid #ffffff45;min-height:40px}.sound-card .which button[aria-pressed=true]{color:#fff;border-color:var(--star,#ffd98a)}
 .sound-card label{display:flex;align-items:center;gap:14px;margin-top:10px;min-height:44px}.sound-card input{flex:1;min-width:0;accent-color:var(--star,#ffd98a);height:44px;margin:0}.sound-card .credit{font-size:13px;color:#a9b4cf}.sound-card .credit:empty{display:none}.explore .bar .sound-card a{display:inline;min-height:0;color:inherit;text-decoration:underline;text-underline-offset:3px;background:none;font-size:13px}
@@ -261,10 +286,17 @@ function play(layers){                       // the wanted layers rise, the othe
     v.low=l.low||20000;if(v.rate!==(l.rate||1)){v.rate=l.rate||1;if(v.src)v.src.playbackRate.setTargetAtTime(v.rate,now,.25);}if(v.level!==l.gain){v.level=l.gain;if(v.gain)v.gain.gain.setTargetAtTime(l.gain,now,.8);}if(v.lowpass)v.lowpass.frequency.setTargetAtTime(v.low,now,.3);
   }
 }
+// The last lightning the viewer tells of: its thunder sets out with it and comes when it has flown the way. Nothing is told twice; what is over 18 km away is not heard.
+let bolt=0;
+function thunder(p,sky){
+  const s=sky&&sky.strike,now=ctx.currentTime;if(!p||!s||!p.speed||!(s.km<18))return;const born=now-s.ago;if(born<bolt+.4)return;bolt=born;
+  const km=[.3,.8,2,4,8,14].reduce((a,b)=>Math.abs(Math.log(b/s.km))<Math.abs(Math.log(a/s.km))?b:a),due=born+s.km*1000/p.speed;
+  sample({make:'thunder',with:{km,speed:Math.round(p.speed/20)*20}}).then(b=>{if(!on||!ctx||due<ctx.currentTime-1)return;const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=b;src.playbackRate.value=.9+.2*Math.random();gain.gain.value=clamp(1.5/(1+s.km*.45),.12,1.3);src.connect(gain).connect(out);src.start(Math.max(due,ctx.currentTime));}).catch(e=>console.warn(e));
+}
 let retry=0;
 function look(){
-  if(!on)return;const e=E(),v=e&&e.view,busy=!world||!v||!v.state||e.flight&&e.flight.flying;let p=null;if(!busy)try{p=pick(world,place(v),choice);}catch(x){console.warn(x);}
-  api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(ls);}
+  if(!on)return;const e=E(),v=e&&e.view,busy=!world||!v||!v.state||e.flight&&e.flight.flying;let p=null,at=null;if(!busy)try{at=place(v);p=pick(world,at,choice);}catch(x){console.warn(x);}
+  api.now=p;if(ctx){const ls=p?p.layers.filter(l=>!lost||(l.file||'')!==lost||performance.now()>retry):[];play(ls);if(at)thunder(p,at.weather);}
   const key=p?[p.key,p.kind,p.title,p.text,lost].join('|'):'-';if(key===shown)return;shown=key;if(lost)retry=performance.now()+8000;
   if(!p){tell.hidden=true;card.hidden=true;tell.setAttribute('aria-expanded',false);return;}
   const bad=lost&&p.layers.some(l=>l.file===lost);tell.hidden=false;tell.children[0].textContent=T(KINDS[p.kind]);tell.children[1].textContent=p.title;tell.setAttribute('aria-label',tell.title=T(KINDS[p.kind])+': '+p.title);

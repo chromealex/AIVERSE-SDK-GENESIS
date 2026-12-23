@@ -2,15 +2,16 @@
 // Icebergs of a sea as solid bodies: a layer of the world viewer. The shapes and their places come from examples/planet/Iceberg.h,
 // here is what stands around the eye, how fine each part of it is, and the light on it. No engine edits, only its public RHI.
 //
-//   places    three sizes of cells on the planet; what the map of the sea ice and the depth allow. The same place always holds the same berg
+//   places    four sizes of cells on the planet; what the map of the sea ice, the known ways of bergs and the depth allow. The same place always holds the same berg
 //   parts     each berg is a tree of cubes, finer towards the eye: a triangle is about four pixels at any distance, the shader draws the rest
-//   work      parts are made by the host's workers (Hooks::ask, then take()), or here, a few milliseconds a frame
+//   work      parts are made by the workers (wants(), then give(); a tile there is a part, bergTile()), or with instant() here and at once
 //
 // Under the water the bergs are ordinary bodies too: they go into the sheet of the ground, so the sea refracts them (Sea.h).
+#include "../planet/Bergways.h"
 #include "../planet/Iceberg.h"
 #include "Ice.h"
 #include "Volume.h"
-#include <chrono>
+#include <cstring>
 #include <functional>
 #include <list>
 #include <unordered_map>
@@ -19,19 +20,17 @@ namespace genesis::world {
 
 class Bergs final : public Layer {
 public:
-    struct Water { double bed=-4000, ice=0; };      // height of the bed over the sea, share of the sea under ice
+    struct Water { double bed=-4000, ice=0; planet::Haunt haunt{}; };      // height of the bed over the sea, share of the sea under ice, bergs that come here without any (Bergways.h)
     struct Hooks {
         /// GLSL that knows the air in the axes of the scene (airGlsl of Air.h, textures from slot `first`) and
         /// float bergShade(vec3 place, vec3 up): 1 in the sun. bind() sets its textures and blocks; U0 is ours.
         std::string glsl; int textures=0; std::function<void(gfx::Device&, const Frame&)> bind;
         std::function<Water(Vec direction)> water;
-        /// Hands a part to a worker; false: no room now. The answer comes to take(). Empty: parts are made in prepare().
-        std::function<bool(const planet::BergPart&)> ask;
     };
     explicit Bergs(Hooks h) : h_(std::move(h)) {}
     const char* name() const override { return "bergs"; }
     void instant(bool on) { instant_=on; }
-    void set(int body, double sea=0, std::uint32_t seed=11) { if (body==body_ && sea==sea_) return; body_=body; sea_=sea; seed_=seed; drop_=true; }
+    void set(int body, double sea=0, std::uint32_t seed=planet::kBergsOfEarth) { if (body==body_ && sea==sea_) return; body_=body; sea_=sea; seed_=seed; drop_=true; }
     int bergs() const { return int(shown_.size()); }
     int parts() const { return int(draw_.size()); }
     /// The nearest berg at least so long: where it floats, from the planet's centre, and its length. length 0: none around.
@@ -62,25 +61,27 @@ public:
         const Lens lens=Lens::of(f); const double pixel=2*lens.wide[1]/f.height;
         gather(f,pixel);
         for (Body* b:near_) shown_.push_back(b);
-        for (int round=0;;++round) {
+        for (int round=0;round<30;++round) {
             wish_.clear(); draw_.clear(); wanted_=have_=0;
             for (Body* b:shown_) choose(f,lens,pixel,*b);
-            std::sort(wish_.begin(),wish_.end(),[](const Wish& a, const Wish& b) { return a.weight>b.weight; });
-            if (wish_.empty() || round>30) break;
-            const auto t0=std::chrono::steady_clock::now(); int done=0;
+            if (wish_.empty() || !instant_) break;
             for (const auto& w:wish_) {
                 const planet::BergPart part{w.body->place.seed,w.level,w.x,w.y,w.z};
-                if (h_.ask) { if (!h_.ask(part)) { break; } w.body->nodes[key(w.level,w.x,w.y,w.z)].asked=now_; continue; }
-                put(dev,*w.body,part,planet::meshPart(shape(part.berg),part)); ++done;
-                if (!instant_ && std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count()>kSpend) break;
+                const auto m=planet::meshPart(shape(part.berg),part); put(dev,*w.body,part,m.points.data(),m.points.size(),m.index.data(),m.index.size());
             }
-            if (!instant_ || !done) break;
         }
         trim(dev);
     }
+    void wants(std::vector<Want>& out) override {
+        if (!instant_) for (const auto& w:wish_) out.push_back({body_,planet::bergTile({w.body->place.seed,w.level,w.x,w.y,w.z},w.body->size,w.body->shelves),w.weight});
+        wish_.clear();
+    }
     /// A part from a worker. Nothing in it is an answer too: no ice there.
-    void take(gfx::Device& dev, const planet::BergPart& part, const planet::BergMesh& mesh) {
-        for (auto& [k,b]:all_) if (b.here && b.place.seed.seed==part.berg.seed && b.place.seed.length==part.berg.length) { put(dev,b,part,mesh); return; }
+    void give(gfx::Device& dev, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
+        if (body!=body_ || drop_) return;
+        const auto part=planet::bergPartOf(t); std::uint32_t n=0; if (size>4) std::memcpy(&n,bytes,4);
+        const std::size_t points=4+n*sizeof(planet::BergPoint); if (points>size) return;
+        for (Body* b:near_) if (b->place.seed.seed==part.berg.seed && b->place.seed.length==part.berg.length) { put(dev,*b,part,bytes+4,n,bytes+points,n ? (size-points)/2 : 0); return; }
     }
 
     /// Every berg around the eye as a whole, also what is out of the picture, with Frame::sunClip into a map of depths.
@@ -120,7 +121,11 @@ public:
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body==body_) all(dev,f,lit_,f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(),1e30,true);
     }
-    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_) all(dev,f,cast_,f.sunClip,4000,false); }
+    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && f.column.still()) all(dev,f,cast_,f.sunClip,4000,false); }
+    void casts(const Frame& f, Casts& out) override {
+        if (f.body==body_) for (const auto& s:draw_) if (planet::length(s.body->at-f.eye)-s.body->half<4000 && log_.tell(std::uint64_t(reinterpret_cast<std::uintptr_t>(s.node)),f.eye)) out.changed.push_back({s.body->at,s.body->half});
+        log_.sweep();
+    }
     int host() const override { return body_; }
     double ready() const override { return wanted_ ? double(have_)/wanted_ : 1; }
     void shutdown(gfx::Device& dev) override {
@@ -132,10 +137,10 @@ public:
     }
 
 private:
-    static constexpr double kPixels=4, kSpend=4, kFinest=.02, kLeast=2.2;     // of a triangle; milliseconds a frame; metres of a cell; pixels of the smallest berg shown
-    struct Node { gfx::BufferHandle points, index; std::uint32_t count=0; bool ready=false; double asked=-1e9, seen=0; };
+    static constexpr double kPixels=4, kFinest=.02, kLeast=2.2;     // of a triangle; metres of a cell; pixels of the smallest berg shown
+    struct Node { gfx::BufferHandle points, index; std::uint32_t count=0; bool ready=false; double seen=0; };
     struct Body {
-        planet::BergPlace place; Vec at, x, y, z; double half=0, checked=-1e9; bool here=false;
+        planet::BergPlace place; Vec at, x, y, z; double half=0, checked=-1e9; bool here=false, shelves=false; int size=0;
         std::unordered_map<std::uint64_t,Node> nodes;
     };
     struct Wish { Body* body; int level, x, y, z; double weight; };
@@ -149,22 +154,22 @@ private:
     void gather(const Frame& f, double pixel) {
         const double high=std::max(f.altitude,0.0); if (std::fabs(now_-stale_)<.5 && planet::length(f.eye-from_)<std::max(20.0,high*.1)) return;
         stale_=now_; from_=f.eye; near_.clear(); const Vec up=planet::normalize(f.eye); const double R=f.radius+sea_, horizon=std::sqrt(2*R*high+high*high)+30000; std::vector<const Body*> large;
-        for (int s=0;s<3;++s) {
+        for (const int s:{3,0,1,2}) {        // the great ones first: the others keep clear of them
             const auto& c=planet::kBergCells[s]; const int level=planet::bergLevel(c,R); const double side=planet::Tile{0,level,0,0}.side(R), far=std::min({c.most/(pixel*kLeast),side*(s ? 14 : 20),horizon}); if (high>far) continue;
             const int r=int(std::ceil(far/side))+1; const double across=2*std::ldexp(1.0,-level); double a, b; const int face=planet::faceOf(up,a,b); const int n=1<<level; const std::size_t first=large.size();
             const auto one=[&](int fc, int x, int y) {
                 Body& k=all_[std::uint64_t(s)<<60|std::uint64_t(fc)<<56|std::uint64_t(x)<<28|std::uint64_t(y)];
-                if (k.checked<-1e8) { k.place=planet::bergAt(s,{fc,level,x,y},seed_,up.y<0); k.checked=-1e8+1; }
+                if (k.checked<-1e8) { k.place=planet::bergAt(s,{fc,level,x,y},seed_,k.shelves=planet::Tile{fc,level,x,y}.at(.5,.5).y<0); k.size=s; k.checked=-1e8+1; }
                 if (k.place.chance>=c.share) return;
                 k.at=k.place.up*R; const double d=planet::length(k.at-f.eye), length=k.place.seed.length; if (d-length>far || length/std::max(d-length,1.0)<pixel*kLeast) return;
                 if (now_-k.checked>2) { const Water w=h_.water(k.place.up); k.checked=now_; const double ice=std::clamp((w.ice-.01)/.14,0.0,1.0);
-                    k.here=k.place.chance<c.share*ice && w.bed<-length*(s ? .6 : .45)-3;
+                    const double deep=s==3 ? planet::bergDraught(k.place.seed) : length*(s ? .6 : .45);
+                    k.here=k.place.chance<c.share*(s==3 ? std::max(ice*.3,w.haunt.great) : std::max(ice,w.haunt.many)) && w.bed<-deep-3;
                     for (const Body* o:large) if (k.here && planet::length(o->at-k.at)<(o->place.seed.length+length)*.62) k.here=false;
                     const Vec east=planet::normalize(planet::cross({0,1,0},k.place.up)), north=planet::cross(k.place.up,east); k.y=k.place.up; k.x=east*std::cos(k.place.turn)+north*std::sin(k.place.turn); k.z=planet::cross(k.x,k.y); k.half=planet::bergHalf(length); }
                 if (k.here) { near_.push_back(&k); large.push_back(&k); }
             };
-            (void)first;
-            // Cells around the eye; past the edge of its face a cell is found again on the neighbour.
+                        // Cells around the eye; past the edge of its face a cell is found again on the neighbour.
             const int x0=int(std::floor((a+1)/across)), y0=int(std::floor((b+1)/across));
             for (int y=y0-r;y<=y0+r;++y) for (int x=x0-r;x<=x0+r;++x) {
                 if (x>=0 && y>=0 && x<n && y<n) { one(face,x,y); continue; }
@@ -186,21 +191,20 @@ private:
         };
         const auto want=[&](int l, int x, int y, int z, double weight) -> bool {
             Node& n=b.nodes[key(l,x,y,z)]; n.seen=now_; if (n.ready) return true;
-            if (now_-n.asked>8) wish_.push_back({&b,l,x,y,z,weight});
-            return false;
+            wish_.push_back({&b,l,x,y,z,weight}); return false;
         };
         const auto walk=[&](auto&& self, int l, int x, int y, int z) -> void {
             const double size=2*b.half*std::ldexp(1.0,-l), step=planet::bergStep(b.place.seed.length,l); const Vec mid{-b.half+(x+.5)*size,-b.half+(y+.5)*size,-b.half+(z+.5)*size};
             const Node& n=b.nodes[key(l,x,y,z)]; if (n.ready && !n.count) return;
             const bool view=seen(mid,size*.95); if (l>0 && !view) return;
             const auto off=[&](double e, double m) { return std::max(std::fabs(e-m)-size*.5,0.0); }; const double d=std::hypot(off(eye.x,mid.x),off(eye.y,mid.y),off(eye.z,mid.z));
-            if (l<16 && step>kFinest && step>std::max(d,.05)*pixel*kPixels && view) {
-                bool all=true; ++wanted_; for (int c=0;c<8;++c) all&=want(l+1,2*x+(c&1),2*y+(c>>1&1),2*z+(c>>2),step/std::max(d,.05));
+            if (l<planet::kBergLevels && step>kFinest && step>std::max(d,.05)*pixel*kPixels && view) {
+                bool all=true; ++wanted_; for (int c=0;c<8;++c) all&=want(l+1,2*x+(c&1),2*y+(c>>1&1),2*z+(c>>2),1/(d+1));
                 have_+=all; if (all) { for (int c=0;c<8;++c) self(self,l+1,2*x+(c&1),2*y+(c>>1&1),2*z+(c>>2)); return; }
             }
             draw_.push_back({&b,&n,mid,step});
         };
-        ++wanted_; if (want(0,0,0,0,1e6/std::max(planet::length(to),1.0))) { ++have_; walk(walk,0,0,0,0); }
+        ++wanted_; if (want(0,0,0,0,b.place.seed.length*.05/(planet::length(to)+1))) { ++have_; walk(walk,0,0,0,0); }
     }
 
     const planet::IcebergShape& shape(const planet::BergSeed& s) {
@@ -208,11 +212,11 @@ private:
         made_.emplace_front(s.kind,s.seed,s.length); if (made_.size()>64) made_.pop_back();
         return made_.front();
     }
-    void put(gfx::Device& dev, Body& b, const planet::BergPart& p, const planet::BergMesh& m) {
+    void put(gfx::Device& dev, Body& b, const planet::BergPart& p, const void* points, std::size_t many, const void* index, std::size_t count) {
         Node& n=b.nodes[key(p.level,p.x,p.y,p.z)]; if (n.ready) return;
-        n.ready=true; n.seen=now_; n.count=std::uint32_t(m.index.size()); if (m.index.empty()) return;
-        gfx::BufferDesc d; d.size=m.points.size()*sizeof(planet::BergPoint); d.data=m.points.data(); d.label="iceberg"; n.points=dev.createBuffer(d);
-        d.type=gfx::BufferType::Index; d.size=m.index.size()*2; d.data=m.index.data(); n.index=dev.createBuffer(d); ++held_;
+        n.ready=true; n.seen=now_; n.count=std::uint32_t(count); if (!count) return;
+        gfx::BufferDesc d; d.size=many*sizeof(planet::BergPoint); d.data=points; d.label="iceberg"; n.points=dev.createBuffer(d);
+        d.type=gfx::BufferType::Index; d.size=count*2; d.data=index; n.index=dev.createBuffer(d); ++held_;
         if (!n.points.valid() || !n.index.valid()) n.count=0;
     }
     void trim(gfx::Device& dev) {
@@ -239,7 +243,7 @@ private:
         }
     }
 
-    Hooks h_; int body_=-1; double sea_=0, radius_=1; std::uint32_t seed_=11; bool instant_=false, drop_=true;
+    CastLog log_; Hooks h_; int body_=-1; double sea_=0, radius_=1; std::uint32_t seed_=11; bool instant_=false, drop_=true;
     double now_=0, stale_=-1e9; Vec from_; int wanted_=0, have_=0, held_=0;
     std::unordered_map<std::uint64_t,Body> all_; std::vector<Body*> near_, shown_; std::vector<Wish> wish_; std::vector<Shown> draw_; std::list<planet::IcebergShape> made_;
     gfx::PipelineHandle lit_, bare_, cast_; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
@@ -273,8 +277,9 @@ void main(){ mat3 m=mat3(bX.xyz,bY.xyz,bZ.xyz); vec3 S=aTo.xyz*m, V=-normalize(v
   float wet=smoothstep(.3,-.7,vAt.y);
   if(wet>0.) for(int k=0;k<2;k++){ float size=k==0?1.1:.21, clear=smoothstep(.35,.12,dist*B_PIXEL/size); if(clear<=0.) continue; vec3 h=meltHollow((vAt+.12*sin(vAt.zxy*(k==0?1.7:7.)))*vec3(1.,.72,1.)*mat3(.48,.60,.64,-.80,.60,.0,-.36,-.52,.768)/size); N=normalize(N-(h-G*dot(h,G))*(k==0?.55:.75)*wet*clear); }
   float mu=dot(N,S), shade=dot(G,S)>-.1?bergShade(vPos+bY.xyz*0.,m*G):0.; vec3 E=vSun*shade;
+  // A wall sees the horizon, where the sky is brightest, vSky is the mean of all of it.
   // What reaches a wall that looks away from the sun has come through the ice, or from the sea and the snow around.
-  vec3 L=c*(E*max(mu,0.)*.31830989+vSky*(.62+.38*N.y)+vSun*max(S.y,0.)*.31830989*vec3(.05,.065,.075)*(1.-.6*N.y))+vSun*.31830989*vec3(.012,.045,.065)*max(.35-mu,0.)*ice;
+  vec3 L=c*(E*max(mu,0.)*.31830989+vSky*mix(vec3(1.7,1.62,1.55),vec3(1.),max(N.y,0.))*(1.+.6*min(N.y,0.))+vSun*max(S.y,0.)*.31830989*vec3(.05,.065,.075)*(1.-.6*N.y))+vSun*.31830989*vec3(.014,.05,.07)*max(.35-mu,0.)*(.45+.55*ice);
   // Under the water: the sun bent and spread, daylight from above, the glow of the sea from the sides and from below, and light that has gone
   // through the ice, most of all where it is thin against the eye. The loss on the way down and to the eye is the sea's (Sea.h).
   if(wet>0.){ vec3 R=S*.75, day=vSky+vSun*max(S.y,0.)*.31830989; R=normalize(vec3(R.x,sqrt(max(1.-dot(R.xz,R.xz),.05)),R.z)); float rim=1.-abs(dot(G,V)), inside=iceInside(vAt,up,dist*B_PIXEL);

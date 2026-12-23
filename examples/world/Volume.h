@@ -212,6 +212,7 @@ public:
         float soft=1;                   // how much the neighbours of a pixel smooth it
         bool reset=false;               // forget what was gathered
         int strips=1;                   // the march is spread over so many frames, so that no command holds a weak card for long
+        float most=.92f;                // share of the past that is kept at most: less while the light flickers
     };
     /// False: a march is half way, the caller keeps its shot and its block as they are until it is whole.
     bool begins() const { return row_==0; }
@@ -230,7 +231,7 @@ public:
         if (parts) { row_+=rows; if (row_<s.height) return whole_; row_=0; whole_=true; }
         if (!openTargets(dev,{color_[std::size_t(out)]},false,false)) return false;
         gather_.use(dev); dev.setTexture(0,color_[0]); dev.setTexture(1,far_); dev.setTexture(2,color_[std::size_t(old)]);
-        Past p{past_,{float(s.move.x),float(s.move.y),float(s.move.z),calm_ ? std::min(1-1/float(calm_+1),.92f) : 0}};
+        Past p{past_,{float(s.move.x),float(s.move.y),float(s.move.z),calm_ ? std::min(1-1/float(calm_+1),s.most) : 0}};
         dev.setUniforms(0,&v,sizeof(v)); dev.setUniforms(1,&p,sizeof(p)); dev.draw(3); dev.endPass();
         past_=v; ++calm_; ++frame_; now_=out;
         return true;

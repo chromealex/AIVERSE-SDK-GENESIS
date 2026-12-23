@@ -240,7 +240,7 @@ def card(entry, data, src):
 # The main screen of phones, with its own viewers, until the scene on AIVERSE runs well there. Without this file they are not on the site.
 OLD_VIEWER = HERE / "site" / "explore-old.js"
 # What the pages take from examples/atlas: words, panels and the parts of an article. The planets themselves are world/.
-PARTS = ("i18n", "star", "glass", "daytime", "lamp", "touch", "detail", "thermometer", "climate", "time", "words", "life")
+PARTS = ("i18n", "star", "glass", "daytime", "lamp", "weather", "touch", "detail", "thermometer", "climate", "time", "words", "life")
 
 
 def replaced(text, old, new):
@@ -263,7 +263,7 @@ def dressed(folder, nav):
 def viewer(world):
     """The commit the viewer was built from, 7 letters. A viewer that does not fit the page is not published: files it cannot do without,
     world.js of these sources, and an engine built from the same C++ (COMMIT.txt in its folder, first word)."""
-    lost = [f for f in ("engine.wasm", "engine.js", "ground.wasm", "helm.js", "era.js", "inside.js", "neutrons.json", "rogues.json", "clusters.json", "clusters", "galaxies", "worlds.json", "wreck/skin.json", "landmarks", "sea", "walk") if not (world / f).exists()]
+    lost = [f for f in ("engine.wasm", "engine.js", "ground.wasm", "helm.js", "era.js", "inside.js", "neutrons.json", "suns.json", "rogues.json", "clusters.json", "clusters", "nebulae.json", "nebulae", "galaxies", "worlds.json", "wreck/skin.json", "landmarks", "sea", "walk") if not (world / f).exists()]
     if lost:
         raise SystemExit(f"{world}: no {', '.join(lost)}")
     if (world / "world.js").read_bytes() != (HERE / "world" / "world.js").read_bytes():
@@ -271,7 +271,7 @@ def viewer(world):
     if not (world / "COMMIT.txt").exists():
         raise SystemExit(f"{world}/COMMIT.txt is missing: the commit the engine was built from")
     commit = (world / "COMMIT.txt").read_text(encoding="utf-8").split()[0]
-    code = ["examples/world/*.h", "examples/world/*.cpp", "examples/planet/*.h", "examples/planet/*.cpp"]
+    code = ["examples/world/*.h", "examples/world/*.cpp", "examples/planet/*.h", "examples/planet/*.cpp", "src/Globe.h", "src/GlobeFiles.h"]
     changed = subprocess.run(["git", "diff", "--name-only", commit, "--", *code], cwd=ROOT, capture_output=True, text=True)
     changed = [f for f in changed.stdout.split() if "_check" not in f] if not changed.returncode else [changed.stderr.strip()]
     if changed:
@@ -356,6 +356,7 @@ def build(a):
     if (places / "places.js").exists():
         shutil.copytree(places, a.out / "places")
     shutil.copytree(HERE / "site" / "alien", a.out / "alien")      # «Неземная жизнь»: invented systems (docs/alien-systems.md)
+    shutil.copytree(HERE / "site" / "films", a.out / "films")      # «Планеты из фильмов» (docs/film-planets.md)
     if a.model:                                     # «Собрать свою систему»: forge.js with the model of site/forge/build.sh beside it (docs/own-system.md)
         shutil.copytree(HERE / "site" / "forge", a.out / "forge", ignore=lambda d, names: [n for n in names if not n.endswith((".js", ".css"))])
         for part in ("model-core", "surface-core"):
@@ -406,7 +407,7 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-            "cities": a.cities, "peaks": a.peaks, "models": address and address + "models/", "past": address and past and address + PAST + "/", "forge": bool(a.model), "alien": (a.out / "world" / "animals" / "aera.drifter.glb.gz").exists(), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
+            "cities": a.cities, "peaks": a.peaks, "relief": a.relief, "models": address and address + "models/", "past": address and past and address + PAST + "/", "forge": bool(a.model), "alien": (a.out / "world" / "animals" / "aera.drifter.glb.gz").exists(), "films": True, "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
              "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
@@ -602,6 +603,7 @@ def main():
     ap.add_argument("--gltfpack", default="", help="gltfpack program or its cli.js; without it the models stay unpacked")
     ap.add_argument("--showcase", type=Path, help="folder written by examples/showcase.py")
     ap.add_argument("--peaks", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/cities/peaks/", help="address of <body>/heights/ with the measured heights of the Moon and Mars, in the same branch; empty: they are put into the site")
+    ap.add_argument("--relief", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/relief/", help="address of the small heights of the whole Earth (tools/globe/earth_relief.py), in the branch `relief`; empty: the ground waits for the open archive of heights")
     ap.add_argument("--cities", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/cities/", help="address of the cells of the cities; they live in the branch `cities`, the site has no room for them")
     ap.add_argument("--models", default="https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/", help="address of the branch with the heavy models, a commit follows; empty: they stay in the site")
     ap.add_argument("--keep-models", action="store_true", help="the site keeps its copies of the heavy models too, for pages of the build before")

@@ -5,6 +5,8 @@
 #include "engine/gfx/Gfx.h"
 #include "engine/render/Renderer3D.h"
 #include <algorithm>
+#include <unordered_map>
+#include <vector>
 #include <cmath>
 #include <vector>
 
@@ -25,6 +27,13 @@ struct Torch {
         const auto a=axis(at), t=axis(to);
         out[0]={colour.x,colour.y,colour.z,full}; out[1]={float(a.x),float(a.y),float(a.z),reach}; out[2]={float(t.x),float(t.y),float(t.z),rim};
     }
+};
+
+/// Stars, dots and lines are as wide on the screen whatever part of its pixels is drawn (a phone draws fewer while its card is busy).
+struct Dot {
+    static inline double part=1;        // height of what is drawn, of that of the canvas; World sets it for each picture
+    /// Pixels of a picture `height` high that a dot takes: one of the screen, more where the screen is large.
+    static double size(double height) { return std::max(1.,height/part/1080)*part; }
 };
 
 /// Everything stands in one scene at its true size and place: the Sun, planets, moons, rings, craft. A frame shows it to a
@@ -56,8 +65,15 @@ struct Frame {
     struct Column {
         int level=0; double half=1e300, texel=0, cx=0, cy=0; Vec x, y;
         bool lamp=false; Vec to;        // the map of the searchlight instead: one, seen from the lamp, which looks along `to` (axes of the body)
+        /// pages: a piece of the engine's virtual shadow maps, kept while it is seen and nothing in it changes: draw what stands still and
+        /// tell of every change in casts(). moving: only what moves, drawn every frame over the kept piece.
+        bool pages=false, moving=false;
+        bool still() const { return !moving; }
+        bool moves() const { return moving || !pages; }
         bool meets(Vec p, double r) const { return half>1e299 || (std::fabs(planet::dot(x,p)-cx)<half+r && std::fabs(planet::dot(y,p)-cy)<half+r); }
     } column;
+    /// The shadows of this frame are kept from one to the next: what stands near throws one, whether it is in the picture or not, as long as its tile is.
+    bool kept=false;
     /// The nested maps that will be drawn this frame, known before prepare(): a layer with many bodies sorts them by map there.
     Column maps[4]; int mapCount=0;
 
@@ -90,9 +106,13 @@ inline constexpr const char* kPlaceGlsl=
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
 
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3]; };\n"
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
-    "vec3 snowed(vec3 c,vec3 n,vec3 up,float share) { return aSeason.x>0.0 ? mix(c,vec3(0.80,0.83,0.87),clamp(aSeason.x*1.3*share*smoothstep(0.45,0.8,dot(n,up)),0.0,1.0)) : c; }\n";
+    // The weather there (Rain.h). aMist: loss of light in fog or dust at the ground, 1/m, the eye over the ground, m, the height the fog thins out in, share of the
+    // day under the clouds. aFall: loss of light in what falls, 1/m, how wet the ground is, fresh snow on it, metres up to the cloud. aTint: colour of the fog,
+    // light of a lightning. aHot: the glow of an air so thick and hot that it is never quite dark under it. wetted(): water fills the pores of a thing, and more light stays in them.
+    "vec3 wetted(vec3 c) { return c*mix(vec3(1.0),vec3(0.50,0.52,0.56),aFall.y); }\n"
+    "vec3 snowed(vec3 c,vec3 n,vec3 up,float share) { c=mix(c,wetted(c),0.35+0.65*clamp(dot(n,up),0.0,1.0)); return aSeason.x>0.0 ? mix(c,vec3(0.80,0.83,0.87),clamp(aSeason.x*1.3*share*smoothstep(0.45,0.8,dot(n,up)),0.0,1.0)) : c; }\n";
 
 // The searchlight, block fields aTorch, aTorchAt, aTorchTo (Torch in Layer.h). p: metres from the eye, all in the axes of the block.
 // torchLight(p,n): what a white wall facing n gives back, to stand beside airSun()/pi; torchShine(): its glint. Out: nothing but one comparison.
@@ -103,6 +123,33 @@ float torchBeam(vec3 p){ vec3 v=aTorchAt.xyz-p; return torchCone(v)*min(aTorchAt
 vec3 torchLight(vec3 p,vec3 n){ return aTorch.x>0.?aTorch.rgb*(torchBeam(p)*max(dot(n,normalize(aTorchAt.xyz-p)),0.)):vec3(0.); }
 vec3 torchShine(vec3 p,vec3 n,float sharp){ if(aTorch.x<=0.) return vec3(0.); vec3 v=-normalize(p), h=normalize(v+normalize(aTorchAt.xyz-p)); return aTorch.rgb*(torchBeam(p)*(.02+.98*pow(1.-max(dot(v,h),0.),5.))*(sharp+8.)*.125*pow(max(dot(n,h),0.),sharp)); }
 )";
+
+/// What a layer tells the kept pieces of the sun's shadow. Balls: metres from the body's centre, its axes.
+struct Casts {
+    struct Ball { Vec at; double radius; };
+    std::vector<Ball> changed, moving;      // came, went or became different; moves now, with everything it can throw a shadow from
+};
+/// Which tiles of things have told of themselves: a tile tells again when it comes back into sight or the eye has gone `step` since,
+/// for what it throws depends on how far it is.
+class CastLog {
+public:
+    /// ball: where it stands, if sweep() is to say where something has gone.
+    bool tell(std::uint64_t key, Vec eye, double step=1e300, Casts::Ball ball={}) {
+        auto [i,fresh]=told_.try_emplace(key,Told{eye,ball,turn_,false}); auto& t=i->second; t.turn=turn_;
+        if (!fresh && !t.again && planet::length(eye-t.eye)<=step) return false;
+        t.eye=eye; t.ball=ball; t.again=false; return true;
+    }
+    void again(std::uint64_t key) { if (const auto i=told_.find(key); i!=told_.end()) i->second.again=true; }
+    /// After all of a frame. gone: gets the balls of what has not told of itself this time: a coarse tile stood higher than the fine ones that
+    /// came in its place, so its shadow lay where theirs never do.
+    void sweep(std::vector<Casts::Ball>* gone=nullptr) {
+        for (auto i=told_.begin();i!=told_.end();) { if (i->second.turn==turn_) { ++i; continue; } if (gone && i->second.ball.radius>0) gone->push_back(i->second.ball); i=told_.erase(i); }
+        ++turn_;
+    }
+private:
+    struct Told { Vec eye; Casts::Ball ball; unsigned turn; bool again; };
+    std::unordered_map<std::uint64_t,Told> told_; unsigned turn_=0;
+};
 
 /// A tile of things a layer asks the workers for: trees, stones, houses. Heavier ones go first.
 struct Want { int body=0; planet::Tile tile; double weight=0; };
@@ -133,6 +180,8 @@ public:
     /// of an iceberg. Pipelines: RGBA16F and RGBA8, depth. clip: scene to clip, for place().
     virtual void sheet(aiverse::gfx::Device&, const Frame&, const aiverse::render::mat4& /*clip*/) {}
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // for every map of the sun, see Frame::column
+    /// After prepare(), only with Frame::kept: what changed since the last frame and what moves.
+    virtual void casts(const Frame&, Casts&) {}
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
     /// Shaders of the opaque pass so long that their first drawing holds the picture. While the planet is looked at from afar and nothing moves the

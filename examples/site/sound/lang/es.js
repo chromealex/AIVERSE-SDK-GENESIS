@@ -31,7 +31,7 @@ GENESIS_LANG({
 "Шум встречного газа вокруг зонда, который падает здесь со скоростью {u} м/с. Скорость звука {c} м/с. Настоящих записей оттуда нет.":"El ruido del gas alrededor de una sonda que cae aquí a {u} m/s. La velocidad del sonido es de {c} m/s. No hay grabaciones reales de allí.",
 "Ветер и волны":"Viento y olas",
 "Ветер у поверхности":"Viento en la superficie",
-"Рассчитано по плотности и составу воздуха, скорость звука здесь {c} м/с.":"Calculado a partir de la densidad y la composición del aire; la velocidad del sonido aquí es de {c} m/s.",
+"Рассчитано по плотности и составу атмосферы, скорость звука здесь {c} м/с.":"Calculado a partir de la densidad y la composición de la atmósfera; la velocidad del sonido aquí es de {c} m/s.",
 "Скорость ветра у поверхности измеряли посадочные аппараты.":"Los módulos de aterrizaje midieron la velocidad del viento en la superficie.",
 "Скорость ветра никто не измерял, взято {u} м/с.":"Nadie ha medido allí el viento, tomamos {u} m/s.",
 "Взят ветер {u} м/с.":"Se toma un viento de {u} m/s.",
@@ -40,8 +40,8 @@ GENESIS_LANG({
 "На самом деле он тише земного ветра на {x} дБ, мы его усилили.":"En realidad es {x} dB más débil que el viento de la Tierra; lo hemos amplificado.",
 "Здесь тихо":"Aquí hay silencio",
 "На орбите тихо":"Silencio en órbita",
-"Воздух слишком разрежен, звук в нём не слышен.":"El aire es demasiado tenue para oír sonido en él.",
-"Здесь нет воздуха, поэтому нет и звука.":"Aquí no hay aire, así que tampoco hay sonido.",
+"Атмосфера слишком разрежена, звук в ней не слышен.":"La atmósfera es demasiado tenue para oír sonido en ella.",
+"Здесь нет атмосферы, поэтому нет и звука.":"Aquí no hay atmósfera, así que tampoco hay sonido.",
 "Радиоволны Земли слышны рядом с искусственным спутником: подлетите к любому.":"Las ondas de radio de la Tierra se oyen junto a un satélite artificial: acérquese a cualquiera.",
 "{x} мин":"{x} min",
 "{x} ч":"{x} h",
@@ -92,6 +92,12 @@ GENESIS_LANG({
 "удар на каждом обороте, когда её луч проходит мимо нас.":"un golpe en cada vuelta, cuando su haz pasa ante nosotros.",
 "На экране вращение замедлено, звук не замедлен.":"En la pantalla el giro está ralentizado, el sonido no.",
 "Период измерен, сила и форма ударов рассчитаны примерно.":"El periodo está medido; la fuerza y la forma de los golpes son un cálculo aproximado.",
+"Такие маленькие звёзды дрожат не так, как Солнце. Рассчитать их звук пока не по чему.":"Las estrellas tan pequeñas vibran de otra manera que el Sol. Todavía no hay con qué calcular su sonido.",
+"Дождь и ветер":"Lluvia y viento",
+"Гроза рядом":"Una tormenta cercana",
+"Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этой атмосфере.":"El trueno llega después del rayo: el sonido tarda los segundos que exige la velocidad del sonido en esta atmósfera.",
+"Смерч рядом":"Un tornado cercano",
 "Звезды у этой планеты нет, поэтому звучать нечему.":"Este planeta no tiene estrella, así que no hay nada que suene.",
-"Между звёздами пустота, звуку не в чем идти.":"Entre las estrellas hay vacío: el sonido no tiene por dónde viajar."
+"Между звёздами пустота, звуку не в чем идти.":"Entre las estrellas hay vacío: el sonido no tiene por dónde viajar.",
+"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"Aquí el gas es más tenue que el mejor vacío de la Tierra. Una persona no oiría nada."
 });

@@ -28,11 +28,12 @@ struct Wood {
     std::vector<WoodKind> kinds{{}};    // the first is the planet's main tree
     int seed=0;
 
-    /// The Earth has trees of its own by climate; elsewhere the planet's one plan stands among its neighbours of near kinds.
-    static Wood of(double heightM, double crownM, std::string_view habit, std::string_view leaf, bool earth=false) {
+    /// agoMa: the Earth so many million years ago, see bygone(). The Earth has trees of its own by climate; elsewhere the planet's one plan stands among its neighbours of near kinds.
+    static Wood of(double heightM, double crownM, std::string_view habit, std::string_view leaf, bool earth=false, double agoMa=0) {
         Wood w; w.heightM=heightM; w.crownM=std::clamp(crownM,2.0,20.0);
         const WoodKind shrub{.model="shrub",.share=.14,.tall=.20,.wide=.5,.tint=1.05,.bush=true};
-        if (earth) w.kinds={
+        if (agoMa>0) w.kinds=bygone(agoMa);
+        else if (earth) w.kinds={
             {.model="oak",.from=7,.full=13,.fade=24,.to=28},
             {.model="oak",.wide=1.1,.tint=.9,.from=24,.full=28,.open=-1},          // the broad trees of the hot wet woods
             {.model="spruce",.share=.9,.tall=1.1,.wide=.8,.tint=.84,.from=1,.full=4,.fade=10,.to=17},
@@ -51,6 +52,17 @@ struct Wood {
         if (!earth && heightM>=3.5) for (const WoodKind& k:{WoodKind{.model="umbrella-acacia",.share=.8,.tall=.5,.wide=.95,.from=16,.full=23,.open=1},WoodKind{.model="baobab",.share=.12,.tall=.7,.wide=1.05,.tint=1.05,.from=18,.full=25,.open=1},
             WoodKind{.model="thorn-bush",.share=.35,.tall=.13,.wide=.5,.tint=.95,.from=16,.full=22,.open=1,.bush=true}}) w.kinds.push_back(k);
         return w;
+    }
+    /// The woods of another age, by what fossils tell of the time: conifers everywhere since the Carboniferous, short plants with a crown of fronds
+    /// (tree ferns, cycads) in the warmth, broad leaves only since the middle of the Cretaceous, no savanna trees before the grass. The models are
+    /// today's trees of the nearest build, so a wood tells the kind of plant and not the species.
+    static std::vector<WoodKind> bygone(double agoMa) {
+        std::vector<WoodKind> v{{.model="pine",.share=1,.tall=1.15,.wide=.8,.tint=.88,.from=3,.full=8}};
+        if (agoMa<320) v.push_back({.model="spruce",.share=.8,.tall=1.1,.wide=.8,.tint=.84,.from=-6,.full=0,.fade=15,.to=24});
+        v.push_back({.model="cocos",.share=.45,.tall=.26,.wide=.42,.tint=.92,.from=9,.full=16});
+        if (agoMa<110) { const double k=std::clamp((110-agoMa)/40,.1,1.0); v.push_back({.model="oak",.share=.75*k,.tall=.8,.wide=.95,.from=5,.full=11}); }
+        v.push_back({.model="shrub",.share=.2,.tall=.16,.wide=.5,.tint=.95,.bush=true});
+        return v;
     }
     /// Whether the planet's main tree is a conifer.
     static bool needles(std::string_view habit, std::string_view leaf) { return leaf=="needle" || (habit=="columnar" && leaf!="frond"); }
@@ -148,8 +160,8 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             }
             if (!room) continue;
             const Vec d=tile.at(p.u,p.v);
-            const double h=close ? ground.height(d,std::max(side/n/8,.05)) : at(p.u,p.v,[&](std::size_t k) { return high[k]; });
-            if (h<=ground.sea()) continue;                                  // coarse cells reach over a shore
+            const double step=close ? std::max(side/n/8,.05) : side/n, h=close ? ground.height(d,step) : at(p.u,p.v,[&](std::size_t k) { return high[k]; });
+            if (h<ground.water(d,step)+kAshore) continue;                    // coarse cells reach over a shore
             const Vec foot=d*(R+h)-out.middle, wide=d*(R/w.crownM);
             const double r=double(p.h&255)/255, own=double(hash(w.seed+5,int(p.h),1,2)>>8)/16777216;
             const auto blend=[&](double Climate::* m) { return mix(mix(corner[0].*m,corner[1].*m,p.u),mix(corner[2].*m,corner[3].*m,p.u),p.v); };

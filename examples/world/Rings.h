@@ -136,6 +136,9 @@ public:
     }
     /// Deep in the air of the planet nothing of the sky is left to see.
     static bool sunk(const RingSet& r, const Frame& f) { const double y=f.eye.y/(1-r.flattening); return std::sqrt(f.eye.x*f.eye.x+f.eye.z*f.eye.z+y*y)<r.radius-5e4; }
+    /// The rings from afar, drawn first on the way to Saturn.
+    void heavy(std::vector<gfx::PipelineHandle>& to) const override { if (ok_) to.push_back(far_.pipeline()); }
+    bool dress(gfx::Device& dev, const Frame&, std::size_t) override { far_.use(dev); for (int i=0;i<2;++i) dev.setTexture(i+1,map_[0]); return true; }
     void blend(gfx::Device& dev, const Frame& f) override {
         Ring* r=find(f); if (!r || sunk(r->set,f)) return;
         look(*r,f); far_.use(dev); dev.setTexture(1,r->map); dev.setUniforms(0,&r->block,sizeof(Block)); dev.draw(3);

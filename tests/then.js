@@ -22,5 +22,9 @@ const parts = (s, more) => ({ state: state(s), nowGyr: 4.57, cell, now, z: { w: 
   h = await heights(globe(parts({ firn: 1 }), 512)); assert(h.at(0, 0) > 0, 'a frozen sea carries');
   r = globe(parts({ level: 500 }, { drift: null }), 512); h = await heights(r); assert(h.at(0, 0) < -150, 'the sea of Mars stands over its low plains: ' + h.at(0, 0));
   r = globe(parts({ wet: 0, level: 500 }, { drift: null }), 512); h = await heights(r); assert.equal(h.at(0, 0), 300); assert.equal(r.info.sea, 'none');
+  // Where animals of that moment are found something grew for them, however dry the map; far from there nothing changes.
+  const waste = Float32Array.from(now, (x, i) => i % 8 === 0 ? 0 : i % 8 === 6 ? 255 : x), covers = async r => { const b = new Uint8Array(await r.pictures[0].blob.arrayBuffer()), w = r.info.width / 2; return (lat, lon) => b.subarray((Math.floor((90 - lat) / 180 * w / 2) * w + Math.floor((lon + 180) / 360 * w)) * 3).subarray(0, 2); };
+  let c = await covers(globe(parts({}, { now: waste }), 512)); assert.equal(c(0, 90)[1], 0, 'a desert');
+  c = await covers(globe(parts({}, { now: waste, finds: [[0, 90, 6]] }), 512)); assert(c(0, 90)[0] > 10 && c(0, 90)[1] > 120, 'food at the finds'); assert.equal(c(0, 78)[1], 0, 'a desert further on'); assert.equal(c(0, 0)[1], 0, 'nothing on the sea bed');
   console.log('then: ok');
 })().catch(e => { console.error(e); process.exit(1); });

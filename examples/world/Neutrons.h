@@ -54,6 +54,8 @@ public:
     /// It is seen turning: frames are needed.
     bool alive(int body, double altitude) const { const auto* s=spec(body); return s && altitude<reach(*s)*40; }
     void unseen(bool on) { unseen_=on; }
+    /// How much of its cloud is drawn by Nebulae.h, from a photograph: that share is left out here.
+    void covered(int body, double share) { coveredOf_=share>0 ? body : -1; covered_=share; }
     bool unseen() const { return unseen_; }
     void instant(bool on) { instant_=on; }
     /// For stills: the turn of the star, radians.
@@ -65,7 +67,7 @@ public:
         const double turn=q.turn>0 ? q.turn : 7; s.phase=std::fmod(s.phase+2*kPi*std::min(double(f.dt),.1)/(turn*s.slow),2*kPi); s.age=std::fmod(s.age+std::min(double(f.dt),.1),3600.);      // whole numbers of everything that runs by it
         flow(s,f,std::min(double(f.dt),.1));
         // From several places at once only the one at hand has its cloud.
-        if (ready_ && q.nebula.kind!=NebulaSpec::None) { s.cloud=nebula_.draw(dev,f.body,q.nebula,noise_,Lens::of(f),f.eye,f.width,f.height); s.outside=Nebula::outside(q.nebula,length(f.eye)); }
+        if (f.body==coveredOf_ && covered_>.997) s.cloud={}; else if (ready_ && q.nebula.kind!=NebulaSpec::None) { s.cloud=nebula_.draw(dev,f.body,q.nebula,noise_,Lens::of(f),f.eye,f.width,f.height); s.outside=Nebula::outside(q.nebula,length(f.eye)); }
         const double R=q.wide(), r=std::max((q.radius+std::max(f.altitude,.5))/q.metre,R*(1+1e-6)), edge=neutron::edge(R,r);
         if (s.cloud.valid() && !s.outside && r<1e5 && (r!=bentAt_ || bentOf_!=f.body)) {
             const hole::Eye eye(r,hole::hover(r)); std::array<float,kBent*4> all{};
@@ -123,11 +125,11 @@ private:
     }
     void bind(gfx::Device& dev, const Star& s, const Frame& f) {
         const Lens l=Lens::of(f); View v{}; std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z);
-        v.more={2*l.wide[1]/float(f.height),float(std::fmod(double(++tick_)*.61803399,1.)),s.cloud.valid() ? s.outside ? 1.f : 2.f : 0.f,0};
+        v.more={2*l.wide[1]/float(f.height),float(std::fmod(double(++tick_)*.61803399,1.)),s.cloud.valid() ? s.outside ? 1.f : 2.f : 0.f,f.body==coveredOf_ ? float(1-covered_) : 1.f};
         dev.setTexture(0,noise_.body()); dev.setTexture(1,noise_.soft()); dev.setUniforms(0,&v,sizeof v); dev.setUniforms(3,&s.block,sizeof s.block);
     }
     NeutronQuality quality_; bool ok_=false, ready_=false, unseen_=true, instant_=false; mutable bool asked_=false; std::uint32_t tick_=0;
-    std::string error_; std::map<int,Star> stars_; Noise noise_; Nebula nebula_; Program surface_, around_; gfx::TextureHandle bent_, none_; double bentAt_=0; int bentOf_=-1;
+    std::string error_; std::map<int,Star> stars_; Noise noise_; Nebula nebula_; Program surface_, around_; gfx::TextureHandle bent_, none_; double bentAt_=0, covered_=0; int bentOf_=-1, coveredOf_=-1;
 
     static constexpr const char* kBlocks=R"(
 layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore; };       // uMore: a pixel at one metre, 0..1 another every frame, the cloud: 1 a picture of this view, 2 of the whole sky
@@ -192,7 +194,7 @@ void main(){
     // The cloud behind, bent as the sky is.
     if(uMore.z>.5){ vec4 g; if(uMore.z<1.5){ vec2 q=.9/vec2(textureSize(tex3,0)); g=(textureLod(tex3,vUv+q*vec2(.5,1.),0.)+textureLod(tex3,vUv+q*vec2(-1.,.5),0.)+textureLod(tex3,vUv+q*vec2(-.5,-1.),0.)+textureLod(tex3,vUv+q*vec2(1.,-.5),0.))*.25; } else { vec3 far=d; if(r*nSize.x<1e8&&a>nRay.x){ float x=sqrt((a-nRay.x)/(3.14159265-nRay.x))*191.; int i=min(int(x),190); float w=mix(texelFetch(tex2,ivec2(i,0),0).x,texelFetch(tex2,ivec2(i+1,0),0).x,x-float(i)); far=nOut.xyz*cos(w)+t*sin(w); }
         g=textureLod(tex3,vec2(atan(far.z,far.x)*.15915494+.5,asin(clamp(far.y,-1.,1.))*.31830989+.5),0.); }
-      c+=g.rgb*(uMore.z<1.5?1.:.35); cover=g.a; }     // beside the star the eye has narrowed
+      g*=uMore.w; c+=g.rgb*(uMore.z<1.5?1.:.35); cover=g.a; }     // beside the star the eye has narrowed
     // The ball outshines everything: light spread by the lens of the camera.
     float x=max(a-nRay.x,0.), R=clamp(nRay.x,px*1.2,.6), lit=smoothstep(.0,1.,3.14159265-a); if(nRay.x<px*.5) c+=vec3(.8,.9,1.)*1.4*exp(-a*a/(px*px*1.7));
     c+=vec3(.14,.34,1.)*lit*(.10*exp(-x*9./R)+.010*exp(-x*2.6/R)+(.0006+.02*nLook.w)*exp(-x*.3/max(R,px*3.)))*(1.+.6*nLook.w); }

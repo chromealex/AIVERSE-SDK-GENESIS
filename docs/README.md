@@ -38,6 +38,7 @@ Labels:
 | Under the sea of a planet: light, pressure and temperature by depth, life of the Earth by place, computed life elsewhere | `examples/atlas/sea.js`, `sea-life.js`, `tools/blender/sea.py` | experimental | [sea.md](sea.md) *RU* |
 | Inside an icy moon: the crack, the ice, the ocean and the bed of Enceladus, what is known and what is drawn | `examples/world/Inside.h`, `InsideField.h`, `InsideLayer.h`, `inside.js` | experimental | [inside.md](inside.md) *RU* |
 | A planet from its birth to the death of its star under one slider | `examples/evolution.py`, `examples/atlas/time.js` | experimental | [planet-time.md](planet-time.md) *RU* |
+| Dinosaurs and woods on the Earth of the past, where their bones are found | `examples/world/bygone.js`, `tools/blender/dinos.py` | experimental | [bygone.md](bygone.md) *RU* |
 | The Solar System of the site: planets, rings, moons, belts, artificial satellites | `examples/solar/solar.js` | experimental | [solar.md](solar.md) *RU* |
 | The spacecraft of the site: every craft that reached a body, rover tracks on Mars | `examples/craft/craft.js` | experimental | [craft.md](craft.md) *RU*, [craft-mars.md](craft-mars.md) *RU* |
 | Measured heights of the whole Moon and Mars for the viewer on AIVERSE | `examples/planet/MoonHeights.h` | experimental | [moon-heights.md](moon-heights.md) *RU* |
@@ -48,7 +49,10 @@ Labels:
 | The sound of the worlds on the site: recordings, data turned into sound, calculations | `examples/site/sound.js` | experimental | [sound.md](sound.md) *RU* |
 | Systems people put together on the site: star, planets, moons, orbits that hold or fall apart, links and files | `examples/site/forge` | experimental | [own-system.md](own-system.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
+| Planets of films built anew from what the film says: the black hole of Interstellar as the light of its system, waves as high as mountains | `examples/site/films`, `examples/world/Surge.h` | experimental | [film-planets.md](film-planets.md) *RU* |
+| Moons of invented planets, worked out from the planet, its star and its age | `examples/site/forge/moons.js`, `tools/world/moons.py` | experimental | [invented-moons.md](invented-moons.md) *RU* |
 | The public site: home page, atlas, TOI-715 b | `examples/site.py` | experimental | [site.md](site.md) *RU* |
+| The site as an application for the Mac, without a network | `tools/desktop` | experimental | [desktop.md](desktop.md) *RU* |
 | A breeding, evolving population | `ecosystem` | stable | [ecosystem.md](ecosystem.md) *RU*, [tutorial 3](tutorials/03-living-population.md) |
 | Walk, run and idle clips for any rig | `gait` | stable | [gait.md](gait.md) |
 | Planet history, catastrophes, tree of life | `history` | experimental | [history.md](history.md) *RU*, [tutorial 5](tutorials/05-deep-time.md) |

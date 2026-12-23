@@ -712,6 +712,15 @@ def make(name, kind, out, size, faces):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=np.radians(60), island_margin=.003, area_weight=.2)
     bpy.ops.object.mode_set(mode="OBJECT")
+    if "cuts" in kind:                                                     # a long body is cut across, or its flank alone sets the scale of the picture
+        uv = np.empty(len(L.data.loops) * 2, np.float32); L.data.uv_layers.active.data.foreach_get("uv", uv)
+        uv = uv.reshape(-1, 3, 2) + np.floor(lv[lf].mean(1)[:, 0] / kind["cuts"])[:, None, None] * [3, 0]
+        L.data.uv_layers.active.data.foreach_set("uv", uv.astype(np.float32).ravel())
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT")
+        bpy.ops.uv.average_islands_scale()
+        bpy.ops.uv.pack_islands(rotate=True, rotate_method="ANY", margin_method="FRACTION", margin=.0012, shape_method="CONCAVE")
+        bpy.ops.object.mode_set(mode="OBJECT")
 
     mat = bpy.data.materials.new("high")
     fine = []
@@ -763,7 +772,7 @@ def make(name, kind, out, size, faces):
             a = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(a)
             a = a.reshape(size, size, 4)[::-1]
             if what == "EMIT":                                             # a bake of normals also fills the empty part of its picture
-                hits.append(a[..., 3] > .5)
+                hits.append((a[..., 3] > .5) & (a[..., :3].sum(-1) > 0))   # some meshes come back with a full alpha; no paint is quite black
             hit = hits[coarse.index(c)]
             whole[hit] = a[..., :3][hit]
         if what == "EMIT":                                                 # texels no ray reached take the nearest colour

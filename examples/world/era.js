@@ -1,7 +1,7 @@
 // The Solar System at any age, t: billions of years after the birth of the Sun. Numbers only, no picture: the scene takes them with view.era().
 //
 //   const e = GenesisEra.solar(3.1);        // {t, today, size, kelvin, light, lum, mass, dust, hole, rings, bodies: {moon: [size, orbit]}, au: {earth: 1}}
-//   GenesisEra.toX(t); GenesisEra.toT(x);   // the scale of the slider, 0..1: birth and death are stretched
+//   GenesisEra.toX(t); GenesisEra.toT(x);   // the scale of the slider, 0..1: birth and death are stretched, and so is the time of animals
 //   GenesisEra.other(story, t);             // the star of another system by its own story (atlas/time.js)
 //
 // Where the numbers are from. The young Sun: tracks of Baraffe et al. 2015 (A&A 577, A42), the row of one solar mass in src/ExoplanetTracks.h.
@@ -81,7 +81,7 @@ function other(story, t) {
   return { t, today, size: f.starRad / d.radNow, kelvin: f.starK, light: v.map(q => q / y), lum: f.lum, mass: 1, dust: f.disc, hole: .02, rings: true, bodies: {}, au: {} };
 }
 
-const SCALE = [[0, 0], [.01, .06], [.1, .13], [NOW, .5], [GIANT, .79], [12, .84], [12.165, .88], [TIP, .905], [AGB, .94], [12.31, .955], [END, 1]];
+const SCALE = [[0, 0], [.01, .06], [.1, .13], [NOW - .56, .33], [NOW, .5], [GIANT, .79], [12, .84], [12.165, .88], [TIP, .905], [AGB, .94], [12.31, .955], [END, 1]];
 const toX = t => along(SCALE, t, 1), toT = x => { let i = 0; while (i < SCALE.length - 2 && SCALE[i + 1][1] <= x) i++; const a = SCALE[i], b = SCALE[i + 1]; return clamp(lerp(a[0], b[0], (x - a[1]) / (b[1] - a[1])), 0, END); };
 window.GenesisEra = { NOW, END, TIP, GIANT, AGB, sun, solar, other, body, day: dayOf, toX, toT, EATEN, BORN, STORIES, wide, moon: ago => along(MOON, ago, 1) * 6378.137 };
 })();
