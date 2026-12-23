@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: [eruptions](docs/plumes.md) of Europa, Enceladus and Io are torn into jets instead of smooth beams, bright against the Sun and nearly clear from the side. They stand in their cracks at every distance; Europa has a crack of its own, Enceladus lit walls, blocks and slides. Dust is drawn at half size, 1.5 to 14 times cheaper without a video card.
 - World viewer on AIVERSE: Mars and the Moon keep the colours that were measured: no made-up dark spots tens of kilometres wide over the map, so that Olympus Mons is seen as on photographs; swarms of rubble come up on the way down instead of lying on the land as spots.
 - World viewer: the silt that a wreck has ploughed up runs out into the bed of the sea without an edge: towards its foot it takes the colour of the bed and the same marks, on phones too (`toBed()` in `examples/world/Wrecks.h`).
 - World viewer: sunsets on Mars are blue. The dust sends blue light ahead in a narrow beam and red widely, after Mie's sums for grains of 1.5 µm: a blue glow round the low sun, a tan sky by day. No new passes or steps.

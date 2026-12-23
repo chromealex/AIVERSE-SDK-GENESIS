@@ -167,6 +167,7 @@ private:
         const Vec z{u_.z.x,u_.z.y,u_.z.z}; return -planet::dot(p,z)>-size;
     }
 
+    static constexpr double kFan=.92;
     static constexpr float kIce[3]{.93f,.96f,1.f};
     /// One jet and the mist that hangs at its mouth; keeps in mind the one the eye stands in.
     void spout(Moon& m, const auto& put, Vec p, Vec axis, double wide, double grows, double strength, double i, double t) {
@@ -192,10 +193,12 @@ private:
         if (m.id=="enceladus") {
             const auto& jets=planet::jetsOfEnceladus();
             // The haze all jets make together, high over the pole.
-            { const Vec p=planet::Vec{.0,-R,0}-f.eye; if (sees(p,3e5)) put(m.items,Jet,p,{0,-1,0},90e3,52e3,.30,.010,3.3,kIce,0); }
+            { const Vec p=planet::Vec{.0,-R,0}-f.eye; if (sees(p,3e5)) put(m.items,Jet,p,{0,-1,0},90e3,52e3,.30,.018,3.3,kIce,0); }
             for (std::size_t i=0;i<jets.size();++i) {
                 const auto& j=jets[i]; const Vec p=j.at*(R+level(m,f,-1,int(i),j.at))-f.eye;
                 spout(m,put,p,j.axis,6.5+3*planet::Stripes::wave(double(i)*3.1,5),.050+.022*planet::Stripes::wave(double(i)*2.3,9),j.strength*leftAt(planet::length(p)),double(i),f.seconds);
+                // The strongest open into the fans that Cassini saw over the limb, tens of kilometres high.
+                if (const double fan=std::clamp((j.strength-kFan)*4,0.,1.)*std::clamp((f.altitude-8e3)/3e4,0.,1.); fan>0 && sees(p,1e5)) put(m.items,Jet,p,j.axis,15e3,260,.13,.13*fan,double(i)*.618+.2,kIce,0);
             }
             // The curtain between them: pieces of the crack, finer towards the eye.
             const auto& s=planet::Stripes::get();
@@ -269,7 +272,7 @@ flat out int vId;
 void main(){ int id=gl_VertexID/36, k=gl_VertexID%36, face=k/6, c=k%6; vId=id; Item q=pAll[id]; int kind=int(q.base.w+.5);
   vec2 s=vec2(c==1||c==2||c==4?1.:-1.,c==2||c==4||c==5?1.:-1.); if(face==1||face==2||face==5) s.x=-s.x; vec3 b=face<2?vec3(s,face==0?1.:-1.):face<4?vec3(s.x,face==2?1.:-1.,s.y):vec3(face==4?1.:-1.,s);
   vec3 a=q.axis.xyz, u, v, p; float up=b.z*.5+.5; 
-  if(kind==1){ u=normalize(q.look.xyz-a*dot(q.look.xyz,a)); v=cross(a,u); float h=9000.*up-20., side=3.*(q.how.x+.085*max(h,0.)); p=q.base.xyz+q.look.xyz*(b.x*.5+.5)+u*b.x*(60.+side*max(abs(q.look.w),abs(q.axis.w)))+v*b.y*side+a*h; }
+  if(kind==1){ u=normalize(q.look.xyz-a*dot(q.look.xyz,a)); v=cross(a,u); float h=9170.*up-170., side=3.*(q.how.x+.085*max(h,0.)); p=q.base.xyz+q.look.xyz*(b.x*.5+.5)+u*b.x*(60.+side*max(abs(q.look.w),abs(q.axis.w)))+v*b.y*side+a*h; }
   else if(kind==2){ frameOf(a,u,v); float r=q.how.x*1.06; p=q.base.xyz+(u*b.x+v*b.y)*r+a*(q.axis.w*1.03*up-(1.-up)*r*r*.5/pEye.w*1.1); }
   else if(kind==3){ frameOf(a,u,v); p=q.base.xyz+(u*b.x+v*b.y)*q.how.x*1.5+a*b.z*(500.+q.how.x*.09); }
   else { frameOf(a,u,v); float h=jetTop(q)*up-(1.-up)*q.how.x*1.3; p=q.base.xyz+(u*b.x+v*b.y)*3.2*(q.how.x+q.how.y*max(h,0.))+a*h; }
@@ -282,7 +285,8 @@ void main(){ int id=gl_VertexID/36, k=gl_VertexID%36, face=k/6, c=k%6; vId=id; I
 out vec2 vUv; void main(){ vec2 s=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); vUv=s*.5+.5; vec4 g=pClip*vec4(place(uZ.xyz*-max(pDrift.w/uZ.w,.25)),1.); gl_Position=vec4(s,g.z/g.w,1.); }
 )";
     static constexpr const char* kLay=R"(
-uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o; void main(){ o=textureLod(tex0,vUv,0.); if(o.a<=0.&&o.r+o.g+o.b<=0.) discard; o.rgb=rtsEncodeScene(o.rgb); }
+uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o; void main(){ vec2 e=.75/vec2(textureSize(tex0,0)); // four taps take the grain of the steps out
+  o=.25*(textureLod(tex0,vUv+e,0.)+textureLod(tex0,vUv-e,0.)+textureLod(tex0,vUv+vec2(e.x,-e.y),0.)+textureLod(tex0,vUv+vec2(-e.x,e.y),0.)); if(o.a<=0.&&o.r+o.g+o.b<=0.) discard; o.rgb=rtsEncodeScene(o.rgb); }
 )";
     // How far a ray gets before the ground: the depth of the tiles, and the ball where there are none.
     static constexpr const char* kGround=R"(
@@ -338,7 +342,8 @@ void main(){ Item q=pAll[vId]; int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.x
     // A sheet over a piece of the crack; neighbours share its ends.
     float Lc=length(q.look.xyz); u=q.look.xyz/Lc; u=normalize(u-a*dot(u,a)); v=cross(a,u); float q0=dot(o0,v), qd=dot(d,v), k=2.6; vec2 I=vec2(0.,end); bool out_=false;
     for(int i=0;i<2;i++){ float sg=i==0?1.:-1., A=sg*qd-k*m*ds, B=sg*q0-k*(w0+m*s0); if(abs(A)<1e-9){ if(B>0.) out_=true; } else if(A>0.) I.y=min(I.y,-B/A); else I.x=max(I.x,-B/A); }
-    float x0=(-25.-s0)/ds, x1=(9000.-s0)/ds; if(abs(ds)>1e-7){ I.x=max(I.x,min(x0,x1)); I.y=min(I.y,max(x0,x1)); } else if(s0<-25.||s0>9000.) discard;
+    float x0=(-160.-s0)/ds, x1=(9000.-s0)/ds; // it reaches under the ground, which cuts it: a coarse tile leaves no gap at its foot
+     if(abs(ds)>1e-7){ I.x=max(I.x,min(x0,x1)); I.y=min(I.y,max(x0,x1)); } else if(s0<-160.||s0>9000.) discard;
     // Its ends are planes that both neighbours have in common, so that a bent crack shows no seam.
     for(int i=0;i<2;i++){ float k2=i==0?q.look.w:q.axis.w, sg=i==0?1.:-1., A=sg*(dot(d,u)+k2*qd), B=sg*(dot(o0,u)+k2*q0-(i==0?0.:Lc))+60.; if(abs(A)<1e-9){ if(B<0.) out_=true; } else if(A>0.) I.x=max(I.x,-B/A); else I.y=min(I.y,-B/A); }
     if(out_||I.y<=I.x) discard; t0=I.x; t1=I.y; }
@@ -359,7 +364,7 @@ void main(){ Item q=pAll[vId]; int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.x
   if(!grow&&!pipe) { N=min(N,kind==1?12:9); jit=mix(.5,jit,.6); }
   for(int i=0;i<N;i++){ float x=(float(i)+1.)/float(N), next=grow?near_*pow(ratio,x):t0+span*x; if(grow&&i==0) next=max(next,t0+1e-3); float dt=next-before, e=before+dt*jit; before=next; if(dt<=0.) continue;
     vec3 p=d*e, w=p-q.base.xyz; float s=dot(w,a), W=w0+m*max(s,0.), foot=pLight.w*e, D, gain=1.; vec3 loc;
-    if(kind==1){ float y=dot(w,v), r=y/W; loc=vec3(y,dot(w,u),0.); float ends=smoothstep(-60.,60.,loc.y+q.look.w*y)*(1.-smoothstep(-60.,60.,loc.y+q.axis.w*y-length(q.look.xyz))); D=.05*mix(q.how.z,q.how.y,clamp(loc.y/length(q.look.xyz),0.,1.))*bell(r*r)/W*(.30*exp(-max(s,0.)/3200.)+.70*exp(-max(s,0.)/420.))*ends*smoothstep(-25.,2.,s)*(1.-smoothstep(5000.,9000.,s)); D*=threads(vec2(loc.x/W*.13,loc.y/1500.),s,foot*max(1./1500.,.13/W),seed)*clamp(1.+1.6*billows(vec3(loc.x,loc.y*1.,0.),s,W*1.6,foot,140.,seed),0.,4.); }
+    if(kind==1){ float y=dot(w,v), r=y/W; loc=vec3(y,dot(w,u),0.); float ends=smoothstep(-60.,60.,loc.y+q.look.w*y)*(1.-smoothstep(-60.,60.,loc.y+q.axis.w*y-length(q.look.xyz))); D=.05*mix(q.how.z,q.how.y,clamp(loc.y/length(q.look.xyz),0.,1.))*bell(r*r)/W*(.30*exp(-max(s,0.)/3200.)+.70*exp(-max(s,0.)/420.))*ends*smoothstep(-160.,-50.,s)*(1.-smoothstep(5000.,9000.,s)); D*=threads(vec2(loc.x/W*.13,loc.y/1500.),s,foot*max(1./1500.,.13/W),seed)*clamp(1.+1.6*billows(vec3(loc.x,loc.y*1.,0.),s,W*1.6,foot,140.,seed),0.,4.); }
     else { vec3 y=w-a*s; float r2=dot(y,y)/(W*W), edge=1.-smoothstep(2.2,6.6,r2); loc=vec3(dot(y,u),dot(y,v),0.);
       if(pipe){ float e2=smoothstep(-W,W,s)*(1.-smoothstep(-W,W,s-q.look.w+(w0<400.?r2*W*.3:0.)));      // the pieces of a cloud fade over into each other
 #ifdef GAS
@@ -372,12 +377,12 @@ void main(){ Item q=pAll[vId]; int kind=int(q.base.w+.5); vec2 uv=gl_FragCoord.x
         if(D>0.){ vec3 to=vec3(dot(pSun.xyz,u),dot(pSun.xyz,v),dot(pSun.xyz,a)); float n2=billows(loc+vec3(to.xy,0.)*W*.3,(s+to.z*W*.3)*.8,W*.8,foot,go,seed); gain=clamp(.72+1.9*(n-n2)+.22*dot(vec3(loc.xy,0.),to)/W,.12,1.7); }
 #endif
       }
-      else if(haze){ float near2=H<100.?1.:0.; D=threads(loc.xy/W*.11,(H<9000.&&H>100.?-s:s)*min(3.,1500./H),foot/W*.11,seed); r2*=exp(.9-.9*min(D,2.)); D*=q.how.z*.40/W*bell(r2)*edge*exp(-max(s,0.)/H)*mix(w0/W*.6+.4,1.,near2)*smoothstep(-w0*1.5,w0*.5,s); }
+      else if(haze){ float near2=H<100.?1.:0.; D=threads(loc.xy/W*.11,(H<9000.&&H>100.?-s:s)*min(3.,1500./H),foot/W*.11,seed); r2*=exp(.9-.9*min(D,2.)); D*=q.how.z*.40/W*bell(r2)*edge*exp(-max(s,0.)/H)*(H>100.?1.-smoothstep(1.8,3.9,s/H):1.)*mix(w0/W*.6+.4,1.,near2)*smoothstep(-w0*1.5,w0*.5,s); }
       else { // number per metre falls with height, the width grows: a dense root and a long faint veil
         // Torn into threads that fly up with it; it comes out of the dark of the crack, not out of a point.
-        float h=max(s,0.), f=.62*exp(-h/2600.)+.30*exp(-h/16000.)+.08*exp(-h/70000.), n=billows(loc,s*2.,W*1.3,foot,240.,seed); vec2 q2=loc.xy/W+(gust.rb-.5)*1.1*smoothstep(0.,120.,s)/(1.+s*.0002); r2=dot(q2,q2); float k=threads(q2*.15,s,foot/W*.15,seed); r2*=exp(.7-.7*min(k,2.)-1.3*n);
+        float h=max(s,0.), f=.62*exp(-h/2600.)+.30*exp(-h/16000.)+.08*exp(-h/70000.), n=billows(loc,s*2.,W*1.3,foot,240.,seed); float far=smoothstep(25.,140.,foot); vec2 q2=loc.xy/W+(gust.rb-.5)*1.1*(1.-.8*far)*smoothstep(0.,120.,s)/(1.+s*.0002); r2=dot(q2,q2); float k=threads(q2*.15,s,foot/W*.15,seed); r2*=exp(.7-.7*min(k,2.)-1.3*n*(1.-.85*far));
         D=.40*q.how.z*f*11./(W*max(W,18.))*bell(r2*1.5)*edge*k*k*smoothstep(-w0*3.,w0*7.,s)*(1.-smoothstep(22000.,42000.,s))*seen;
-        D*=clamp(1.+2.6*n,.04,4.)*gust.a; } }
+        D*=clamp(1.+2.6*n*(1.-.7*far),.04,4.)*mix(gust.a,1.,far*.7); } }
     float al=1.-exp(-D*dt), sh=lit(p); vec3 tint=kind==1?vec3(.93,.96,1.):q.look.rgb, E;
     if(pipe) E=pLight.rgb*(.30+.45*glow(c))*sh*gain*1.5+lamp(p)+vec3(.004); else E=pLight.rgb*(glow(c)*1.7+.36)*sh+lamp(p)+vec3(.0035,.0042,.0055);
     L+=T*al*E*tint; T*=1.-al; if(T<.01) break; }

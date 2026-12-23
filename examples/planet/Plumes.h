@@ -327,9 +327,9 @@ private:
         if (y<40) h+=seen(12)*2.2*std::exp(-std::pow((y-half-2.4)/2.4,2))*(1+.6*wavy(x,a,5,k+9))+.15*wavy(x,a,1.2,k+10)*seen(1.2)*ramp(40,6,y);
         double hole=0; if (step<8) for (const auto& j:q.jets) { const Vec e=o-(j.at-q.axes.up)*1560.8e3; const double r=length(e)*(1+.2*wavy(x,a,14,k+11)); if (r<40) hole=std::max(hole,ramp(13,5,r)); }
         open=std::max(open,hole); h-=seen(8)*open*(12+4*hole);
-        if (c) { const double frost[3]{.80,.86,.92}, blue[3]{.42,.62,.78}, black[3]{.015,.03,.05}, fresh=ramp(1700,150,y+260*wavy(x,a,900,k+12)*seen(900))*ends;
-            c->open=std::min(c->open,std::uint8_t(std::lround(255*(1-.40*std::exp(-std::pow(bent/210,2))*ends)))); tint(*c,frost,.6*fresh); tint(*c,blue,.45*wall*ends*ramp(-.1,.5,wavy(x,a*.5,140,k+13))); tint(*c,blue,.7*ramp(half+6,half+1,y)*seen(8)*ends); tint(*c,black,(step>4 ? std::min(2*half/step,1.)*ramp(half+step,0,y)*.7 : open*.95)*ends);
-            c->snow=std::uint8_t(std::clamp<int>(std::max<int>(c->snow,int(std::lround(220*fresh*(1-open)))),0,255-c->ice)); }
+        if (c) { const double frost[3]{.80,.86,.92}, blue[3]{.42,.62,.78}, black[3]{.015,.03,.05}, fresh=std::exp(-std::pow((y+300*wavy(x,a,900,k+12)*seen(900))/900,2)-std::pow(a/4600,2))*(.7+.5*wavy(x,a*.6,1500,k+15)*seen(1500));
+            c->open=std::min(c->open,std::uint8_t(std::lround(255*(1-.40*std::exp(-std::pow(bent/210,2))*ends)))); tint(*c,frost,.2*fresh); tint(*c,blue,.45*wall*ends*ramp(-.1,.5,wavy(x,a*.5,140,k+13))); tint(*c,blue,.7*ramp(half+6,half+1,y)*seen(8)*ends); tint(*c,black,(step>4 ? std::min(2*half/step,1.)*ramp(half+step,0,y)*.7 : open*.95)*ends);
+            c->snow=std::uint8_t(std::clamp<int>(std::max<int>(c->snow,int(std::lround(130*fresh*(.55+.45*wavy(x,a,420,k+14)*seen(420))*(1-open)))),0,255-c->ice)); }
         return h*ends;
     }
 
