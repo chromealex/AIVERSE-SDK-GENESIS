@@ -445,6 +445,7 @@ void main() {
     std::uint32_t version() const { return epoch; }       // another one whenever a tile has come or gone
     void lamp(bool on) { lamp_|=on; }                 // the searchlight is on
     bool failed() const { return broken; }
+    std::vector<std::uint8_t> small_;
     double above=1e9;       // of the eye over the ground, m. Beside a mountain a wide tile seems to hold the eye: at two kilometres over a valley the Alps asked for single grains
     bool blunt=false;       // the driver holds the page for every shader: fewer of them, each for more tiles (a landing on the Earth took nine)
     /// The shader of a ground seen from near will be needed here soon: true while it is still to be built.
@@ -454,6 +455,23 @@ void main() {
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
     void begin(double seconds) { now=seconds; wishes.clear(); wanted=have=0; }
 
+    // A picture of a tile with its smaller ones. The card of a phone draws those one after another, twenty-odd passes for every tile that comes, and a
+    // landing took 200 ms a picture between 100 and 10 km; averaged here they are only copied.
+    gfx::TextureHandle skin(gfx::Device& dev, const std::uint8_t* from) {
+        gfx::TextureDesc t; t.width=t.height=kTexels; t.data=from; if (!blunt) { t.mipmaps=true; return dev.createTexture(t); }
+        constexpr int most=12; const void* level[most]={from}; std::size_t size[most]={std::size_t(kTexels)*kTexels*4}; int n=1, at=0; small_.resize(std::size_t(kTexels)*kTexels*2);
+        for (int side=kTexels;side>1;++n) {
+            const auto* src=static_cast<const std::uint8_t*>(level[n-1]); const int half=side/2; auto* dst=small_.data()+at;
+            // An odd side is shared out evenly: three texels to each, the outer ones in parts.
+            const auto weights=[&](int i, std::uint32_t* w) { if (side&1) w[0]=std::uint32_t(half-i), w[1]=std::uint32_t(half), w[2]=std::uint32_t(i+1); else w[0]=w[1]=1, w[2]=0; };
+            const std::uint32_t whole=side&1 ? std::uint32_t(side) : 2u, area=whole*whole;
+            for (int y=0;y<half;++y) { std::uint32_t v[3]; weights(y,v); const std::uint8_t* row[3]={src+std::size_t(2*y)*side*4,src+std::size_t(2*y+1)*side*4,src+std::size_t(std::min(2*y+2,side-1))*side*4};
+                for (int x=0;x<half;++x) { std::uint32_t u[3]; weights(x,u); const int far=std::min(2*x+2,side-1)*4;
+                    for (int c=0;c<4;++c) { std::uint32_t sum=0; for (int j=0;j<3;++j) sum+=v[j]*(u[0]*row[j][8*x+c]+u[1]*row[j][8*x+4+c]+u[2]*row[j][far+c]); dst[(std::size_t(y)*half+x)*4+c]=std::uint8_t((sum+area/2)/area); } } }
+            level[n]=dst; size[n]=std::size_t(half)*half*4; at+=half*half*4; side=half;
+        }
+        t.data=nullptr; t.levelCount=t.mipLevels=n; t.levelData=level; t.levelSize=size; return dev.createTexture(t);
+    }
     /// radius: the scene's of that body, 0: the map's own. The map's own may differ by a hundred metres, as that of Mars does, and all heights here are over the scene's.
     void take(gfx::Device& dev, const Key& key, const Sheet& s, double radius=0) {
         auto& n=nodes[key]; ++epoch;
@@ -464,8 +482,7 @@ void main() {
         const float shift=radius<=0 ? 0 : float(planet::length(n.centre)-(double(s.low)+s.high)/2-radius);
         n.reach=s.reach; n.low=s.low+shift; n.high=s.high+shift; n.slope=s.slope; n.own=s.seen;
         gfx::BufferDesc b; b.size=sizeof s.knots; b.data=s.knots; n.vb=dev.createBuffer(b);
-        gfx::TextureDesc t; t.width=t.height=kTexels; t.mipmaps=true;
-        t.data=s.form; n.form=dev.createTexture(t); t.data=s.look; n.look=dev.createTexture(t); t.data=s.kind; n.kind=dev.createTexture(t);
+        n.form=skin(dev,s.form); n.look=skin(dev,s.look); n.kind=skin(dev,s.kind);
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
         n.sunk=n.low<0 && std::any_of(n.knots.begin(),n.knots.end(),[&](const Knot& k) { return k.sea<0 && planet::length(n.centre+Vec{k.at[0],k.at[1],k.at[2]})<radius; });
         n.snow=false; for (int i=0;i<kTexels*kTexels && !n.snow;++i) n.snow=s.kind[i*4+1]>0 || s.look[i*4+3]>1;
