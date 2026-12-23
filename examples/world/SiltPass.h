@@ -73,7 +73,7 @@ vec2 farPut(float t){ if(t<=0.) return vec2(-1000.,0.); float l=log2(clamp(t,1e-
 float siltShade(vec3 q,vec3 l,float far,float j){ float e=min(far,2.4), s=0.; for(int i=0;i<SELF;i++){ float a=(float(i)+j)/float(SELF); s+=siltSoft(q+l*(e*a*a+.03))*2.*(a+.06); } return s*e/float(SELF); }
 void main(){ vec3 d=lensRay(vUv), D=siltAxes(d); float end=min(groundFar(vUv,d),1e4), T=1., wt=0., w=0.; o=vec4(0.,0.,0.,1.); oF=vec4(farPut(-1.),farPut(pow(min(end,13.),.4)));      // only to tell a near thing from what is behind it: along a flat bed neighbours must count
   vec3 lo=sAt.xyz, hi=lo+1./(sAt.w*vec3(sX.w,sY.w,sZ.w)), i=1./(D+step(abs(D),vec3(1e-6))*1e-6), a=(lo)*i, b=(hi)*i, mn=min(a,b), mx=max(a,b); float t0=max(max(mn.x,mn.y),max(mn.z,.06)), t1=min(min(mx.x,mx.y),min(mx.z,end));
-  ivec2 cell=ivec2(gl_FragCoord.xy)%3; float j=float(int[9](3,13,11,17,9,1,7,5,15)[cell.x+cell.y*3])/18., j2=fract(j*7.31+.37), dark=lAim.w; vec3 S=vec3(0.), L=vec3(0.), up=uUp.xyz, sun=sunUnder(up), sunQ=siltAxes(sun);
+  ivec2 cell=ivec2(gl_FragCoord.xy)%3; float j=(float((cell.x+cell.y)*2%3)*3.+float((1+cell.x*2+cell.y)%3)+.5)/9., j2=fract(j*7.31+.37), dark=lAim.w; vec3 S=vec3(0.), L=vec3(0.), up=uUp.xyz, sun=sunUnder(up), sunQ=siltAxes(sun);
   // Nine parts of a step in nine neighbours, a magic square: the picture takes the mean of just such a square, and no pattern is left.
   // First where on the way there is anything at all: the steps go there and not into clear water.
   if(t1>t0){ float e=(t1-t0)/float(LOOKS), f0=1e9, f1=-1.; for(int n=0;n<LOOKS;n++){ float t=t0+(float(n)+j2)*e; if(siltGrid(D*t).a>.004){ f0=min(f0,t-e); f1=max(f1,t+e); } } t0=max(t0,f0); t1=min(t1,f1); }

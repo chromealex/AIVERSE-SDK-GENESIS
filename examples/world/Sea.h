@@ -59,7 +59,6 @@ public:
             "vec3 seaOut(vec3 L){ return rtsEncodeScene(L); }\n"
             "vec3 seaSky(vec3 d,vec3 s,float at){ vec3 p=vec3(0.,aSize.x+at,0.), L, T; airWalk(p,d,s,0.,max(hit(p,d,aSize.y).y,0.),24,L,T); return L+vec3(.0007,.0009,.0013)*smoothstep(.02,-.14,s.y); }\n"; };
         if (heights_) h.heights=[heights=heights_](nereid::Vec d, double step) { return heights({d.x,d.y,d.z},step); };
-        if (phone_) sea_.setWaveInterval(2);             // a phone moves the water in every second frame
         if (!sea_.init(dev,std::move(h),phone_)) return false;
         gfx::TextureDesc d; d.width=d.height=kShade; d.format=gfx::PixelFormat::Depth; d.renderTarget=true; d.compare=false; d.filter=gfx::Filter::Nearest; d.label="shade of ice in the sea"; shade_=dev.createTexture(d);
         const std::string map="uniform highp sampler2D tex"+std::to_string(textures())+";\n#define ICE_MAP tex"+std::to_string(textures())+"\n";
@@ -68,10 +67,12 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         shown_=f.body==body_ && f.pixels>=1.5 && !dry;
         if (!shown_) return;
-        clear(f); sea_.prepare(dev,look(f)); shade(dev,f);
+        clear(f);
+        sea_.setWaveInterval(unseen_ ? 1<<20 : phone_ ? 2 : 1);              // a phone moves the water in every second frame
+        sea_.prepare(dev,look(f)); if (unseen_) u_={}; else shade(dev,f);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
-        if (!shown_ || f.body!=body_) return;
+        if (!shown_ || f.body!=body_ || unseen_) return;
         sea_.draw(dev,look(f));
         if (u_.on.x>0 && shown()) { shaded_.use(dev); bind(dev,f); dev.setTexture(textures(),shade_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
     }
@@ -92,6 +93,8 @@ public:
     void bind(gfx::Device& dev, const Frame& f) const { sea_.bind(dev,look(f)); }
     double depth() const { return sea_.depth(); }
     void thin(double k) { thin_=k; }              // a drawing, to see a whole wreck: say so beside the picture
+    /// So deep that nothing the day lights comes to the eye: the waves stand still and the water is not drawn, all of it would be black.
+    void unseen(bool on) { unseen_=on; }
     double litDepth() const { return sea_.litDepth(); }
     Vec lossDown() const { const auto v=sea_.lossDown(); return {v.x,v.y,v.z}; }
     Vec lossAlong() const { const auto v=sea_.lossAlong(); return {v.x,v.y,v.z}; }
@@ -148,7 +151,7 @@ void main(){ vec3 d=lensRay(vUv), up=uUp.xyz, E=daylight(uA.w,uSun.w); float t=m
         s.seconds=f.seconds; s.width=f.width; s.height=f.height; s.depth=f.groundDepth; s.sheet=f.groundSheet; s.marks=f.groundMarks;
         return s;
     }
-    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, shown_=false, instant_=false, polar_=false; int body_=-1; double frozen_=-1, thin_=0;
+    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, shown_=false, instant_=false, polar_=false, unseen_=false; int body_=-1; double frozen_=-1, thin_=0;
     struct { float4 x, y, z, on; } u_{}; gfx::TextureHandle shade_; Program shaded_; SeaModel model_; nereid::NereidSea sea_;
 };
 
