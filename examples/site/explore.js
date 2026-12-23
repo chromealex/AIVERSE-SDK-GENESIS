@@ -249,7 +249,8 @@ function halt(e){
 // One scene: the camera flies from where it is, nothing is swapped. The name of the body in the scene is the world's id.
 async function bring(w){
   tellAll('genesis:leave',{world:w});const me=++mine;box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;const place=arrive;arrive=null;
-  const paint=()=>{const v=stars.view;still.hidden=true;const own=scene&&landed===w&&scene.state().body===w.id;v.ball=own?()=>{const n=scene.view.names().find(n=>n.id===w.id);return n&&n.radius>4?{x:n.x,y:n.y,radius:n.radius*live.clientWidth/live.width}:null;}:null;v.layout(anchor());v.show(w);sky.classList.add('on','flat');clock();height(v);$('#cap').textContent=w.caption;const far=own?scene.state().distance:0;v.follow=far?k=>scene.view.go({distance:far/k,fly:false}):null;};
+  // .31 is half of the scene's angle of view (examples/world/World.cpp, fovY).
+  const paint=()=>{const v=stars.view;still.hidden=true;const own=scene&&landed===w&&scene.state().body===w.id;v.ball=own?()=>{const q=scene.state(),a=scene.view.anchor,k=q.radius/q.distance;return k<1?{x:a.x,y:a.y,radius:live.clientHeight/2*Math.tan(Math.asin(k))/Math.tan(.31)}:null;}:null;v.layout(anchor());v.show(w);sky.classList.add('on','flat');clock();height(v);$('#cap').textContent=w.caption;const far=own?scene.state().distance:0;v.follow=far?k=>scene.view.go({distance:far/k,fly:false}):null;};
   if(stars){stars.view.follow=null;stars.view.leave();}sky.classList.remove('flat');
   try{
     // The scene has no ground for such a planet yet, only a ball in its place on its orbit: the camera flies there, and the picture drawn from

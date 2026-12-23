@@ -29,7 +29,7 @@ window.GenesisScene = async (canvas, o) => {
     b.onclick = () => { if (b.row) o.onPick(b.row); }; b.onpointerenter = () => { hot = b.row && b.row.id; o.onHover(b.row); }; b.onpointerleave = () => { hot = null; o.onHover(null); }; layer.append(b); return b; })());
   function names() {
     const W = canvas.clientWidth, H = canvas.clientHeight, busy = [], most = W < 700 ? 9 : 22; let k = 0, words = 0; seen = view.names().sort((a, b) => (b.id === hot) - (a.id === hot) || a.rank - b.rank);
-    if (!names.count || !(++names.count & 15)) { names.count = names.count || 1; const r = canvas.getBoundingClientRect(); names.taken = [...document.querySelectorAll('.bar>*,.here,.name,.lift,.daytime,.world-item,.crafts,#gauges,.thermo,.craft-panel')].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }); }
+    if (!names.count || !(++names.count & 15)) { names.count = names.count || 1; const r = canvas.getBoundingClientRect(); names.taken = [...document.querySelectorAll('.bar>*,#sets,#seek,.galaxy,.here,.name,.lift,.daytime,.world-item,.crafts,#gauges,.thermo,.craft-panel')].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }); }
     for (const n of seen) {
       const x = n.x * W, y = n.y * H, text = n.craft ? said(n.craft.name) : n.place ? T(n.place.name) + (view.under ? ' · ' + way(n.metres) : '') : n.id ? o.title(n.id) : T('Центр Галактики'); if (!text || x < 0 || y < 0 || x > W || y > H) continue;
       const b = tag(k++), wide = text.length * 7.6 + 22, left = x + wide > W, at = [left ? x - wide : x + 6, y - 11, left ? x - 6 : x + wide, y + 11];
