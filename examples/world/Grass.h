@@ -51,12 +51,12 @@ public:
     bool init(gfx::Device& dev) override {
         gfx::TextureDesc t; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest;
         t.width=Meadow::kTufts*2; t.height=kPatches; t.label="grass tufts"; tufts_=dev.createTexture(t); t.width=kPatches; t.height=1; t.label="grass patches"; patches_=dev.createTexture(t); t.width=kRow; t.height=kList; t.label="grass list"; list_=dev.createTexture(t); t.height=kKept; t.label="grass that throws kept shadows"; keptList_=dev.createTexture(t);
-        vs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+kPlaceGlsl+kCommon+kVertex; fs_=std::string(AIVERSE_GLSL_FRAME)+kAirBlock+kTorchGlsl+shade_+kLight+kFragment;
+        vs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+kPlaceGlsl+kCommon+kVertex; fs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+shade_+kLight+kFragment;
         gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=16; s.uniformSlots=7; s.label="grass"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.attrCount=3; p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="grass";
         p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; pipe_=dev.createPipeline(p);
         cast_="#define GENESIS_CAST\n"+vs_; s.glslVertex=cast_.c_str(); s.glslFragment="void main(){}"; s.label="grass shadow"; castShader_=dev.createShader(s); p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=1; p.depthBiasSlope=1.5f; castPipe_=dev.createPipeline(p);
-        closeVs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+kPlaceGlsl+kCommon+kCloseVs; closeFs_=std::string(AIVERSE_GLSL_FRAME)+kAirBlock+kTorchGlsl+shade_+Closeup::kNoise+kLight+kCloseFs;
+        closeVs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+kPlaceGlsl+kCommon+kCloseVs; closeFs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+shade_+Closeup::kNoise+kLight+kCloseFs;
         s.glslVertex=closeVs_.c_str(); s.glslFragment=closeFs_.c_str(); s.label="grass close up"; closeShader_=dev.createShader(s); { gfx::PipelineDesc c; c.shader=closeShader_; c.stride=8; c.attrCount=1; c.attrs[0]={0,gfx::VertexFormat::Float2,0}; c.indexType=gfx::IndexType::UInt16; c.cull=gfx::CullMode::None; c.label="grass close up"; closePipe_=dev.createPipeline(c); }
         for (int i=kPatches-1;i>=0;--i) free_.push_back(i);
         if (!pipe_.valid() || !closePipe_.valid() || !castPipe_.valid() || !tufts_.valid() || !patches_.valid() || !list_.valid() || !keptList_.valid()) return false;

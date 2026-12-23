@@ -29,7 +29,7 @@ public:
         gfx::BufferDesc b; b.size=v.size()*4; b.data=v.data(); b.label="fallen"; vb_=dev.createBuffer(b); b.type=gfx::BufferType::Index; b.size=x.size()*2; b.data=x.data(); ib_=dev.createBuffer(b);
         gfx::TextureDesc t; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.width=planet::felled::kLogs*2; t.height=kPatches; t.label="fallen trunks"; logs_=dev.createTexture(t);
         t.width=kPatches; t.height=1; t.label="fallen patches"; patches_=dev.createTexture(t); t.width=kRow; t.height=kList; t.label="fallen list"; list_=dev.createTexture(t);
-        const std::string vs=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+kPlaceGlsl+kVertex, fs=std::string(AIVERSE_GLSL_FRAME)+kAirBlock+kTorchGlsl+shade_+kFragment, cast="#define GENESIS_CAST\n"+vs;
+        const std::string vs=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+kPlaceGlsl+kVertex, fs=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+shade_+kFragment, cast="#define GENESIS_CAST\n"+vs;
         gfx::ShaderDesc s; s.glslVertex=vs.c_str(); s.glslFragment=fs.c_str(); s.textureSlots=16; s.uniformSlots=7; s.label="fallen"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.stride=12; p.attrCount=1; p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.label="fallen"; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; pipe_=dev.createPipeline(p);
         s.glslVertex=cast.c_str(); s.glslFragment="void main(){}"; s.label="fallen shadow"; castShader_=dev.createShader(s); p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=1; p.depthBiasSlope=1.5f; castPipe_=dev.createPipeline(p);
