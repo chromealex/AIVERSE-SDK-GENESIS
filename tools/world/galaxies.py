@@ -327,6 +327,9 @@ def check():
         for i in range(0, n, 97):       # the rows tell of the same galaxies
             x, y, z, d = struct.unpack("<3hH", b[16 + i * 12:][:8]); f = dict(zip(facts.KEYS, told[i])); c = way(f["ra"], f["dec"])
             if (x * c[0] + y * c[1] + z * c[2]) / math.hypot(x, y, z) < math.cos(math.radians(.03)) or abs(.5 * 2 ** (d / 1950) / 1e6 / f["d"] - 1) > .007: bad.append(f"facts: row {i} is another galaxy")
+    shots = json.loads((OUT / "photos.json").read_text(encoding="utf-8")); discs = json.loads((OUT / "own/list.json").read_text(encoding="utf-8"))
+    if {q[0] for q in shots.values()} != {f.name for f in (OUT / "photos").iterdir()} or not all(len(q) == 5 and all(q) for q in shots.values()): bad.append("photos.json: a picture, an author or a licence is missing")
+    if {k + ".webp" for k in discs} != {f.name for f in (OUT / "own").glob("*.webp")} or not set(discs) <= set(shots): bad.append("own/list.json: discs, or their authors")
     # Measured: Virgo is the crowd it is, and nothing stands inside our Galaxy.
     near = virgo = 0; c = way(187.7, 12.4)
     for i in range(1, n):

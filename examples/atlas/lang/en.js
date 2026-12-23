@@ -3776,5 +3776,7 @@ GENESIS_LANG({
 "Другие обозначения":"Other names",
 "Нет в наших каталогах":"Not in our catalogues",
 "Имя планеты, звезды или галактики":"Name of a planet, star or galaxy",
-"Вы в этой галактике":"You are in this galaxy"
+"Вы в этой галактике":"You are in this galaxy",
+"Галактика":"Galaxy",
+"Стоит в другой галактике, нажмите, чтобы увидеть её целиком":"It stands in another galaxy; press to see all of it"
 });

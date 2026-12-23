@@ -5,6 +5,7 @@
 //   g.stars(await g.load())   those with a name in every language as worlds, set 'far', id 'galaxy-m33', each with w.deep=g
 //   g.world(q)         one of the 46 thousand as a world, q from the book or from view.galaxy(row);  await g.open(id)  the same by its address
 //   await g.more(text,only)   worlds for a search;  g.title(q)  the name in the language of the page
+//   g.home(w)          the galaxy a body stands in, {id, title}, w.inGalaxy: its key, 'lmc'
 //   g.words(w)         its words again;  g.cells(w,cell)  the panel;  g.draw  its drawings: (g,w,W,H)
 ((root)=>{
 'use strict';
@@ -106,7 +107,13 @@ const make=({T,fmt,near2})=>{
     const w={id:q.id,set:'far',kind:'galaxy',deep:self,galaxy:q,parent:null,order:first<0?FIRST.length:first,kids:[],moons:0,starK:q.kind==='ball'?4500:6500,ly,star:[q.ra,q.dec,ly],radiusKm:q.kpc*1e3*PC,system:()=>null,
       links:[...(q.photo?[q.photo.page]:[]),'https://ned.ipac.caltech.edu/byname?objname='+encodeURIComponent(name),'https://github.com/mattiaverga/OpenNGC','https://tdc-www.harvard.edu/2mrs/']};
     let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});return words(w);}
-  const stars=list=>list.map(world).sort((a,b)=>a.order-b.order);
+  // The galaxy a body beyond ours stands in: {id, title}. Data tell it by the field galaxy, black holes by their own name.
+  const known=new Map(),HOLES=new Set(['m31','m87','cen-a','ngc-4258','perseus-a']);
+  const place=w=>w.kind==='galaxy'?null:w.inGalaxy||(w.kind==='hole'&&HOLES.has(w.id)?w.id:null);
+  const home=w=>{const q=known.get(place(w));return q?{id:q.id,title:title(q)}:null;};
+  // Their names alone, 10 KB; true: there is something new to say of this body.
+  const learn=async w=>{if(!place(w)||known.has(place(w)))return false;for(const q of await reads().named())if(q.ru)known.set(q.key,q);return known.has(place(w));};
+  const stars=list=>list.map(q=>{known.set(q.key,q);return world(q);}).sort((a,b)=>a.order-b.order);
   const load=async()=>{const b=reads(),keys=await b.keys();return(await b.rows(keys.map((k,i)=>i))).filter(q=>q.ru&&q.kind!=='home');};
   const open=async id=>{const q=await reads().id(id);return q&&q.kind!=='home'?world(q):null;};
   async function more(text,only){const b=reads(),t=text.trim(),known=Object.keys(CALLED).filter(k=>t.length>2&&T(CALLED[k]).toLowerCase().includes(t));
@@ -147,7 +154,7 @@ const make=({T,fmt,near2})=>{
     span(g,w,W,H){const q=w.galaxy,rnd=chance(q),r=Math.min(H*.46,(W-36)/2/(1+HOME/q.kpc)),R=r*HOME/q.kpc,f=Math.min(1,H*.46/R),x=12+r*f;one(g,{...q,flat:Math.max(q.flat,.5),turn:90},x,H/2,Math.max(r*f,1.5),rnd);
       const X=Math.min(W-12-R*f,x+r*f+12+R*f);g.strokeStyle='#ffffff70';g.setLineDash([3,3]);g.lineWidth=1;g.beginPath();g.ellipse(X,H/2,R*f,R*f*.5,0,0,7);g.stroke();g.setLineDash([]);if(R*f>24){g.fillStyle='#ffffffa0';g.font='11px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';const t=T('Млечный Путь');if(g.measureText(t).width<R*f*1.8)g.fillText(t,X,H/2);}}
   };
-  return Object.assign(self,{load,stars,world,open,more,title,words,cells,draw});
+  return Object.assign(self,{load,stars,home,learn,abroad:w=>!!place(w),world,open,more,title,words,cells,draw});
 };
 if(typeof module!=='undefined')module.exports=make;else root.GenesisGalaxies=make;
 })(typeof window!=="undefined"?window:globalThis);

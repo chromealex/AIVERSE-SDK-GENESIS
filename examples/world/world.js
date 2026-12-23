@@ -754,7 +754,7 @@ async function mount(canvas, o) {
   // Any galaxy of galaxies.bin by its address: 'galaxy-m33', 'galaxy-ngc-4565'. What is known of them: galaxies/book.js.
   const book = () => once('galaxies/book.js', () => (window.GenesisGalaxyBook ? Promise.resolve() : script(HERE + 'galaxies/book.js' + PAIR)).then(() => window.GenesisGalaxyBook(o.galaxies)));
   const galaxy = q => { if (q) view.others[q.id] = { name: { ...q, ru: q.ru || q.en, en: q.en || q.ru }, star: null, drawn: [], galaxy: q }; return q; };
-  let isle = { row: -1, q: null }, disc_ = -1;
+  let isle = { row: -1, q: null }, disc_ = -1, held_ = -1;
   const starJs = async () => { if (!window.GenesisStar) await once('star.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'star.js' + PAIR; s.onload = ok; s.onerror = () => no(new Error('star.js')); document.head.append(s); })); };
   // Four hundred small moons and the far dwarf planets (solar/moons.json, tools/solar/moons.py) are points until somebody goes to one: then it is a body, and stays.
   let small = null; const smalls = () => small = small || json(o.solar + 'moons.json').then(s => new Map(s.bodies.map(b => [b.id, b])), e => { small = null; throw e; });
@@ -1256,9 +1256,9 @@ async function mount(canvas, o) {
       const at = others_ ? M._world_galaxy_in() : -1; if (at !== isle.row) { const now = isle = { row: at, q: null }; if (at >= 0) book().then(b => b.row(at)).then(q => { now.q = galaxy(q); }).catch(e => console.warn('world: ' + e.message)); }
       // The famous ones have a disc from a photograph of their own: only that of the galaxy one flies to or is at.
       const goal = others_ ? M._world_galaxy_goal() : -1; if (goal !== disc_) {
-        disc_ = goal; if (goal >= 0) book().then(b => b.row(goal)).then(async q => { if (!q || !q.disc || disc_ !== goal) return; const p = await pixels(q.disc, TOUCH ? 384 : 640); if (disc_ === goal && others_) heap(p.data, a => M._world_galaxy_own(goal, p.width, p.height, a)); }).catch(e => console.warn('world: ' + e.message)); }
+        disc_ = goal; if (goal >= 0) book().then(b => b.row(goal)).then(async q => { if (!q || !q.disc || disc_ !== goal || held_ === goal) return; const p = await pixels(q.disc, TOUCH ? 384 : 640); if (disc_ === goal && others_ && held_ !== goal) heap(p.data, a => M._world_galaxy_own(held_ = goal, p.width, p.height, a)); }).catch(e => console.warn('world: ' + e.message)); }
       if (asked || document.hidden) return; const want = M._world_abroad(); if (want) left = 0;
-      if (!want) { if (others_ && ++left > 240) { others_ = null; left = 0; M._world_galaxies(0, 0, 0, 0, 0); } return; }
+      if (!want) { if (others_ && ++left > 240) { others_ = null; left = 0; held_ = -1; M._world_galaxies(0, 0, 0, 0, 0); } return; }
       if (others_) return; asked = true;
       try {
         const [bin, disc, list] = await Promise.all([fetched(o.galaxies + 'galaxies.bin'), pixels(o.galaxies + 'galaxies.webp', TOUCH ? 1024 : 2048), book().then(async b => { const all = await b.named(); return (await b.keys()).map(k => all.find(q => q.key === k) || null); })]), b = new Uint8Array(bin);

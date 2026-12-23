@@ -533,13 +533,13 @@ function write(w){                         // the words and numbers; only what c
   for(const c of cells(w)){const q=parts[c.id];if(!q)continue;letter(q.h,c.h);letter(q.b,c.b);letter(q.s,c.s);}}
 function gauges(w,ms=900){
   goal={...w,hot:(w.maxC??w.meanC)>520?6000:500,gases:(w.gases||[]).slice().sort((a,b)=>b[1]-a[1])};from=cur;went=0;span=calm||!from?0:ms;
-  const list=cells(goal),box=panel,keep=new Set(list.map(c=>c.id));let at=0;if(box.classList.toggle('long',list.length>10)&&from&&from.id!==w.id)box.scrollTop=0;
+  const list=cells(goal),isle=isles&&isles.home(w),box=panel,keep=new Set(list.map(c=>c.id));if(isles&&!isle&&isles.abroad(w))need('world/galaxies/book.js').then(()=>isles.learn(w)).then(on=>{if(on&&now&&now.id===w.id)gauges(now,0);}).catch(e=>console.warn(e));let at=0;if(isle){list.push({id:'isle',h:T('Галактика'),b:isle.title,s:T('Стоит в другой галактике, нажмите, чтобы увидеть её целиком'),wide:true});keep.add('isle');}if(box.classList.toggle('long',list.length>10)&&from&&from.id!==w.id)box.scrollTop=0;
   for(const id in parts)if(id!=='life'&&!keep.has(id)){parts[id].e.remove();delete parts[id];}
   for(const c of list){let q=parts[c.id];if(!q){const e=document.createElement('div');e.className='gauge fresh '+c.id+(c.wide?' wide':'')+(draw[c.id]?'':' plain');e.innerHTML=`<h2></h2><b></b><canvas id="i-${c.id}" role="img"></canvas><small></small>`;const [h,b,i,s]=e.children;q=parts[c.id]={e,h,b,i,s};}
-    q.i.setAttribute('aria-label',c.h+': '+c.b);if(box.children[at]!==q.e)box.insertBefore(q.e,box.children[at]||null);at++;}
+    q.i.setAttribute('aria-label',c.h+': '+c.b);if(c.id==='isle')q.e.onclick=()=>go(isle.id);if(box.children[at]!==q.e)box.insertBefore(q.e,box.children[at]||null);at++;}
   const html=life(goal),old=parts.life;if(!old||old.html!==html){if(old)old.e.remove();delete parts.life;if(html){const e=document.createElement('div');e.className='gauge fresh life';e.innerHTML=html;box.append(e);parts.life={e,html};}}else box.append(old.e);
   let side=0;for(const e of box.children)if(!e.classList.contains('wide')){e.classList.toggle('left',side%2===0);e.classList.toggle('alone',side%2===0&&!e.nextElementSibling);side++;}
-  if(span)cur=between(from.was?{...from,was:null}:from,goal,0);else{cur=goal;from=null;}write(cur);paint();if(!tick)tick=requestAnimationFrame(beat);
+  if(span)cur=between(from.was?{...from,was:null}:from,goal,0);else{cur=goal;from=null;}write(cur);if(isle){const q=parts.isle,c=list.at(-1);letter(q.h,c.h);letter(q.b,c.b);letter(q.s,c.s);}paint();if(!tick)tick=requestAnimationFrame(beat);
 }
 let t0=0,seen=true,tick=0;
 function paint(t=performance.now()/1000){if(cur)for(const k in draw)try{draw[k](cur,t);}catch(e){if(!paint.told)console.warn(paint.told=e);}}   // a drawing that fails never holds up the world

@@ -178,15 +178,15 @@ public:
     }
 
     /// Names of the known ones: those that are not too far for the picture, the larger first. body: -2 and below, the number in ids().
-    /// At a galaxy itself its neighbours have names too: a press leads on.
+    /// At a galaxy itself its neighbours have names too: a press leads on. So they have when the camera has only drawn back, out of our Galaxy and farther.
     void names(const Space& space, const View& view, std::vector<Name>& out, int width, int height) const {
-        using namespace course; const bool here=own(space.bodies[std::size_t(view.body)]); const double part=strength_*std::max(view.between*smooth(.3,.8,view.galaxy),here ? 1-view.between : 0.); if(part<=.02) return;
-        const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=std::max(view.focus/kKpc,here ? 1500. : 0.);
+        using namespace course; const bool here=own(space.bodies[std::size_t(view.body)]); const double out=smooth(.3,.8,view.galaxy)*(1-view.between), part=strength_*std::max({view.between*smooth(.3,.8,view.galaxy),here ? 1-view.between : 0.,out}); if(part<=.02) return;
+        const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=std::max(view.focus/kKpc,here || out>0 ? 1500. : 0.);
         for(std::size_t i=0;i<ids_.size();++i) {
             const auto& g=all_[i]; if(g.kind==Home) continue; const auto named=[&](const Body& b) { return b.id==ids_[i] || own(b) && b.id.compare(7,std::string::npos,ids_[i])==0; }; if(std::any_of(space.bodies.begin(),space.bodies.end(),named)) continue;        // the body there has a name of its own
             const Vec v=g.at-eye_; const double z=-dot(v,view.axes.z), d=length(v); if(z<=0) continue;
             const double x=dot(v,view.axes.x)/(z*th*asp)+view.lens[0], y=dot(v,view.axes.y)/(z*th)+view.lens[1]; if(std::fabs(x)>1 || std::fabs(y)>1) continue;
-            const double px=g.radius/d*height/(2*th), seen=smooth(1.2,2.6,px)*(1-smooth(height*.3,height*.6,px))*smooth(2.5,1.6,d/wide); if(seen<=.02) continue;
+            const double px=g.radius/d*height/(2*th), seen=smooth(out>0 ? .3 : 1.2,out>0 ? .7 : 2.6,px)*(1-smooth(height*.3,height*.6,px))*smooth(2.5,1.6,d/wide); if(seen<=.02) continue;
             out.push_back({-2-int(i),float(x*.5+.5),float(.5-y*.5),float(px),float(part*seen*.8),3});
         }
     }
@@ -278,30 +278,30 @@ float cloudy(vec2 p,float w,float first){ float k=0.,g=1.; for(int i=0;i<7;++i){
 // Light of a ball of old stars, (r*r+c*c)^-1.5 a volume, gathered between two points of a ray: exact, so nothing swims on the way in.
 float gathered(float t,float K){ return t/(K*sqrt(t*t+K)); }
 // The disc around: a photograph of its own fills the whole picture.
-vec3 laid(vec2 q,float tile,float lod){ if(uBox.w<.5)return disc(q,tile,lod); vec3 c=textureLod(tex1,clamp(q/2.36+.5,.004,.996),lod).rgb; return c*max(c.r,max(c.g,c.b))*smoothstep(1.17,1.02,length(q)); }
+vec3 laid(vec2 q,float tile,float lod){ if(uBox.w<.5)return disc(q,tile,lod); vec3 c=textureLod(tex1,clamp(q/2.36+.5,.004,.996),lod).rgb; return c*max(c.r,max(c.g,c.b))*1.6*smoothstep(1.17,1.02,length(q)); }
 void main(){ vec3 d=normalize(vD), e=uHome.xyz; bool wind=uFirst.z>1.5 && uFirst.z<2.5, hat=uFirst.z>2.5; float kind=uRight.w, tile=uUp.w, px=uBack.w, away=length(e); vec3 c=vec3(0.);
   float flat_=kind==1.?max(uHome.w,.4):hat?.72:.62; vec3 S=kind==1.?vec3(1.,1./flat_,1./flat_):vec3(1.,1.,1./flat_), E=e*S, D=d*S; float dl=length(D); D/=dl;
   float core=kind==1.?.003:.004, m=-dot(E,D), K=max(dot(E,E)-m*m,0.)+core*core, reach=1.25, q=reach*reach-(K-core*core);
   // An eye close to the middle narrows: the light there is thousands of times that of the edge.
   float near=dot(E,E)+core*core, eye=1./(1.+(kind==1.?.9:.35)/near);
-  float cut=uFirst.y;
-  if(q>0.){ float w=sqrt(q), a=max(-w,-m), b=w; if(b>a){ float all=gathered(b,K)-gathered(a,K), veil=1.;
+  float ga=0., gall=0.;
+  if(q>0.){ float w=sqrt(q), a=max(-w,-m), b=w; if(b>a){ float all=gathered(b,K)-gathered(a,K); ga=gathered(a,K); gall=all;
       if(uFirst.z>.5 && uFirst.z<1.5){ // Centaurus A: a warped disc of dust across the middle
         vec3 n=normalize(vec3(.95,.10,.28)); float s=dot(d,n), z=dot(e,n), t=max((-z*s-dot(e,d)*.02)/(s*s+.02),0.); vec3 u=normalize(cross(n,vec3(0.,1.,0.))), v=cross(n,u), p=e+d*t; vec2 h=vec2(dot(p,u),dot(p,v)); float r=length(h), warp=.03*sin(atan(h.y,h.x)*2.+r*14.)*smoothstep(.02,.25,r); z=(dot(p,n)-warp)/(.012+.05*r);
         float k=cloudy(h*1.6+z*.13,t*px*1.6/max(abs(s),.2),7.), thick=smoothstep(.36,.2,r+.04*k)*smoothstep(.0,.02,r)*exp(-z*z)*max(1.2+.8*k,0.)/max(abs(s),.4), at=clamp(t*dl-m,a,b), front=gathered(at,K)-gathered(a,K); vec3 T=exp(-thick*vec3(1.3,1.8,2.5)); float edge=smoothstep(0.,1.2,q);
         c+=(OLD*(front+(all-front)*T)*(kind==1.?.0066:.0012)+vec3(.55,.68,1.)*pow(max(k,0.),3.)*.12*exp(-z*z)*smoothstep(.34,.2,r)*step(1e-4,t))*edge; all=0.; }
       c+=OLD*all*(kind==1.?.0066:hat?.0052:uBox.w>.5?.0005:.0012)*smoothstep(0.,1.2,q); } }
   if(kind!=1.){ const float H=.034, R=1.17; float z=abs(d.z)<1e-5?1e-5:d.z, a=(-H-e.z)/z, b=(H-e.z)/z, t0=max(min(a,b),0.), t1=max(a,b), A=max(dot(d.xy,d.xy),1e-6), B=dot(e.xy,d.xy), Q=B*B-A*(dot(e.xy,e.xy)-R*R); t0=max(t0,(-B-sqrt(max(Q,0.)))/A); t1=min(t1,(-B+sqrt(max(Q,0.)))/A);
-    if(Q>0. && t1>t0){ float s=(t1-t0)/float(STEPS), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 L=vec3(0.), T=vec3(1.); float per=uMore.w/2.36;
+    if(Q>0. && t1>t0){ float s=(t1-t0)/float(STEPS), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 L=vec3(0.), T=vec3(1.), V=vec3(1.); float per=uMore.w/2.36;
       for(int i=0;i<STEPS;++i){ float t=t0+s*(float(i)+j); vec3 p=e+d*t; vec3 l=laid(p.xy,kind==3.?0.:tile,max(log2(max(t*px,s*length(d.xy)*.35)*per),0.)); float dust=1., far=length(p.xy);
-        if(hat){ float ring=exp(-pow((far-.80)/.075,2.))*(.75+.5*value(p.xy*9.+64.,3u)); l=OLD*(.085*exp(-2.4*far)+.030*ring)*smoothstep(1.12,.9,far); dust=3.4*ring; } if(wind)dust=1.+2.2*smoothstep(.45,.05,far); float lum=max(l.r,max(l.g,l.b)), up=abs(p.z);
-        L+=T*l*exp(-up/.009)*17.*s; T*=exp(-vec3(.75,1.,1.35)*s*exp(-up/.004)*55.*(hat?dust:dust*smoothstep(.0,.03,lum))*smoothstep(1.05,.75,length(p.xy))*step(.02,length(p.xy))); }
-      float t=clamp(-e.z/z,t0,t1), w=max(t*px,.03*length(d.xy)/abs(z)-.03), k=cloudy(e.xy+d.xy*t,w,26.); c=c*mix(vec3(1.),T,.5)+L*exp(.42*k)*clamp(2.*abs(d.z),.16,1.)*(kind==2.?.55:1.); } }
+        if(hat){ float ring=exp(-pow((far-.80)/.075,2.))*(.75+.5*value(p.xy*9.+64.,3u)); l=OLD*(.30*exp(-2.2*far)+.05*ring)*smoothstep(1.12,.9,far); dust=5.*ring; } if(wind){ l=mix(vec3(max(l.r,max(l.g,l.b))),l,.5)*vec3(1.25,1.05,.88)*2.6; dust=1.+2.2*smoothstep(.45,.05,far); } float lum=max(l.r,max(l.g,l.b)), up=abs(p.z);
+        L+=T*l*exp(-up/.009)*17.*s; vec3 veil=vec3(.75,1.,1.35)*s*exp(-up/.004)*55.*(hat?dust:dust*smoothstep(.0,.03,lum))*smoothstep(1.05,.75,length(p.xy))*step(.02,far); T*=exp(-veil); if(gall>0.)V*=exp(-veil*clamp(1.-(gathered(t*dl-m,K)-ga)/gall,0.,1.)); }     // dust takes of the ball only what shines behind it
+      float t=clamp(-e.z/z,t0,t1), w=max(t*px,.03*length(d.xy)/abs(z)-.03), k=cloudy(e.xy+d.xy*t,w,26.); c=c*mix(vec3(1.),V,hat?.97:.6)+L*exp(.42*k)*clamp(2.*abs(d.z),.16,1.)*(kind==2.?.55:1.); } }
   if(wind){ // M82: gas blown out of the middle both ways, red in the light of hydrogen; threads run along the flow
     const float Z=.75; float z=abs(d.z)<1e-4?1e-4:d.z, a=(-Z-e.z)/z, b=(Z-e.z)/z, A=max(dot(d.xy,d.xy),1e-6), B=dot(e.xy,d.xy), Q=B*B-A*(dot(e.xy,e.xy)-.2), t0=max(max(min(a,b),0.),(-B-sqrt(max(Q,0.)))/A), t1=min(max(a,b),(-B+sqrt(max(Q,0.)))/A);
     if(Q>0. && t1>t0){ float s=(t1-t0)/float(STEPS), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), sum=0.;
-      for(int i=0;i<STEPS;++i){ float t=t0+s*(float(i)+j); vec3 p=e+d*t; float h=abs(p.z), wide=.07+.42*h, w=length(p.xy)/wide; if(w>1.25)continue; vec2 q=p.xy/wide+(p.z>0.?7.:23.); float k=1.-abs(value(q*3.2+h*1.5+32.,1u)), m=1.-abs(value(q*7.+h*4.+32.,2u)); sum+=s*exp(-h/.17)*smoothstep(1.25,.7,w)*(.25+.75*smoothstep(.25,.85,w))*(pow(k,5.)*1.3+pow(m,7.)*.9)/(wide*7.); }
-      c+=vec3(1.,.20,.17)*sum*2.6; } }
+      for(int i=0;i<STEPS;++i){ float t=t0+s*(float(i)+j); vec3 p=e+d*t; float h=abs(p.z), wide=.075+.30*h, w=length(p.xy)/wide; if(w>1.25)continue; vec2 q=p.xy/wide+(p.z>0.?7.:23.); float k=1.-abs(value(q*3.2+h*1.5+32.,1u)), m=1.-abs(value(q*7.+h*4.+32.,2u)); sum+=s*exp(-h/.17)*smoothstep(1.25,.7,w)*(.25+.75*smoothstep(.25,.85,w))*(pow(k,5.)*1.3+pow(m,7.)*.9)/(wide*7.); }
+      c+=vec3(1.,.20,.17)*sum*1.9; } }
   if(uFirst.w>0.){ // the jet of M87, blue light of fast electrons in knots
     vec3 J=uBox.xyz; float L=uFirst.w, dj=dot(d,J), ej=dot(e,J), ed=dot(e,d), g=max(1.-dj*dj,1e-5), t=max((dj*ej-ed)/g,0.), s=clamp(ej+dj*t,0.,L); t=max(dot(J*s-e,d),0.); vec3 p=e+d*t-J*s; float w=.0007+.045*s*.35, x=s/L, r2=dot(p,p); c+=vec3(.42,.66,1.)*exp(-r2/(w*w))*(.35+.65*pow(.5+.5*sin(x*37.+sin(x*11.)*2.),3.))*smoothstep(0.,.06,x)*smoothstep(1.,.75,x)*2.2; }
   c*=eye*mix(1.35,1.,smoothstep(.2,2.,away)); c=seen(max(c,0.)*1.5)*uMore.x*.8; o=vec4(rtsEncodeScene(c),min(max(c.r,max(c.g,c.b))*1.2,.96)); }      // what is behind the light does not shine through it
