@@ -124,7 +124,7 @@ const CSS=`.thermo{position:absolute;z-index:3;right:calc(var(--edge,24px) + 142
 .thermo .marks{position:absolute;left:19px;top:0;bottom:22px}.thermo .marks span{position:absolute;left:0;transform:translateY(50%);padding-left:12px;font-size:12px;line-height:1;color:#dbe3f3;white-space:nowrap;font-variant-numeric:tabular-nums}
 .thermo .marks span::before{content:"";position:absolute;left:0;top:50%;width:5px;height:1px;background:#ffffffd0;box-shadow:0 0 2px #000}.thermo .marks .ice{color:#fff;font-weight:600}.thermo .marks .ice::before{width:6px;height:2px;margin-top:-1px}
 .thermo .says{position:absolute;right:42px;bottom:calc(22px + (100% - 22px)*var(--at));transform:translateY(50%);width:max-content;max-width:150px;text-align:right;transition:bottom .35s}
-.thermo b{display:block;font-size:26px;font-weight:600;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}.thermo small{display:block;font-size:14px;line-height:1.25}.thermo .from{font-size:12px;color:#e6ebf6;margin-top:2px}
+.thermo b{display:block;font-size:26px;font-weight:600;line-height:1.1;height:1.1em;white-space:nowrap;font-variant-numeric:tabular-nums}.thermo small{display:block;font-size:14px;line-height:1.25}.thermo .from{font-size:12px;color:#e6ebf6;margin-top:2px}
 .thermo.alone{position:fixed;z-index:61;right:62px;top:auto;bottom:calc(50% + 8px);transform:none;height:min(30vh,260px)}
 @media(max-width:820px){.thermo:not(.alone) .pane{display:none}.thermo .says{right:31px}.thermo{right:112px;top:29svh;height:19svh}.thermo b{font-size:20px}.thermo small{font-size:12px}.thermo .from{font-size:11px}.thermo .says{max-width:112px}.thermo .marks span:nth-child(even):not(.ice){display:none}.thermo.alone{right:56px;top:auto;height:22vh}}
 @media(prefers-reduced-motion:reduce){.thermo,.thermo *{transition:none!important}}`;
@@ -134,7 +134,7 @@ function mount(parent,o){
   if(!styled){styled=true;const s=document.createElement('style');s.textContent=CSS;document.head.append(s);}
   const box=document.createElement('div');box.className='thermo'+(o.alone?' alone':'');box.setAttribute('role','img');box.setAttribute('aria-hidden','true');
   box.innerHTML='<div class="pane glass"></div><div class="tube"><i></i></div><div class="bulb"></div><div class="marks"></div><div class="says"><b></b><small></small><small class="from"></small></div>';parent.append(box);
-  const [num,what,from]=box.querySelectorAll('.says>*'),scale=box.querySelector('.marks');let on=false,drawn='',ruled='',failed=0,heat='';const mano=window.GenesisManometer&&window.GenesisManometer.dial(box);
+  const [num,what,from]=box.querySelectorAll('.says>*'),scale=box.querySelector('.marks');let on=false,drawn='',ruled='',failed=0,heat='',stood='';const mano=window.GenesisManometer&&window.GenesisManometer.dial(box);
   const show=x=>{if(x===on)return;on=x;box.classList.toggle('on',x);box.setAttribute('aria-hidden',!x);};
   const name=()=>{const s=[heat,mano&&mano.label].filter(Boolean).join('. ');if(box.getAttribute('aria-label')!==s)box.setAttribute('aria-label',s);};
   function look(){
@@ -144,7 +144,8 @@ function mount(parent,o){
     if(!r){const g=v.stage&&v.stage.g||v.g;if((w&&w.id==='earth'||g&&g.name==='Earth')&&!window.GenesisClimate&&Date.now()>failed)learn().catch(()=>{failed=Date.now()+20000;});heat='';name();show(!!p);return;}
     const c=Math.round(r.c/(r.about?5:1))*(r.about?5:1),R=widen(r.range,r.c),text=(r.about?'≈ ':'')+c.toLocaleString(T.locale).replace('-','\u2212')+' °C',kind=T(KIND[r.kind]),basis=T(BASIS[r.basis]),key=[text,kind,basis].join('|'),rule=R.join();
     if(rule!==ruled){ruled=rule;scale.replaceChildren(...marks(R).map(x=>{const e=document.createElement('span');e.textContent=x.toLocaleString(T.locale).replace('-','\u2212');e.style.bottom=100*(x-R[0])/(R[1]-R[0])+'%';if(!x)e.className='ice';return e;}));drawn='';}
-    if(key!==drawn){drawn=key;num.textContent=text;what.textContent=kind;from.textContent=basis;box.style.setProperty('--at',clamp((r.c-R[0])/(R[1]-R[0]),0,1).toFixed(4));box.style.setProperty('--heat',colour(r.c));heat=T('Температура')+': '+text+', '+kind+', '+basis;}
+    if(key!==drawn){drawn=key;num.textContent=text;what.textContent=kind;from.textContent=basis;box.style.setProperty('--heat',colour(r.c));heat=T('Температура')+': '+text+', '+kind+', '+basis;}
+    const at=clamp((r.c-R[0])/(R[1]-R[0]),0,1).toFixed(3);if(at!==stood)box.style.setProperty('--at',stood=at);      // between two degrees too, or it goes by jumps
     name();show(true);
   }
   const beat=setInterval(look,150);

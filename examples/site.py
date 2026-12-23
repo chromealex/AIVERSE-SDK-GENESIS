@@ -316,8 +316,9 @@ def build(a):
     solar = HERE / "solar"                         # bodies of the Solar System
     if (solar / "bodies.json").exists():
         shutil.copytree(solar, a.out / "solar", ignore=None if OLD_VIEWER.exists() else shutil.ignore_patterns("*.js"))     # the data; world/ draws it
-        if "moon/heights" not in (a.world / "world.js").read_text(encoding="utf-8"):      # 66 MB that the viewer does not read yet
-            shutil.rmtree(a.out / "solar/moon/heights", ignore_errors=True)
+        for heights in ("moon/heights", "mars/heights"):                                    # 66 and 54 MB, only for a viewer that reads them
+            if heights not in (a.world / "world.js").read_text(encoding="utf-8"):
+                shutil.rmtree(a.out / "solar" / heights, ignore_errors=True)
     shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
     shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
     craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models

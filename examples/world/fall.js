@@ -14,7 +14,9 @@ const CSS = `
 .g-fall svg{display:block;margin:0 auto}
 .g-fall .faces b{display:block;font-weight:600;margin-top:6px}.g-fall .faces span{color:#dfe5f1}
 .g-fall .rate{margin:10px 0 0;text-align:center}.g-fall .rate b{display:block;font-size:26px;line-height:1.15;font-weight:700;color:#ffc27d;white-space:nowrap}
-.g-fall .rate b[hidden]{display:none}.g-fall .faces b{white-space:nowrap}
+/* Every line has room for the longest text it may say: the numbers run, the panel stands. */
+.g-fall .hold{display:grid}.g-fall .hold>*{grid-area:1/1}.g-fall .hold>i{visibility:hidden;font:inherit}
+.g-fall .faces b{white-space:nowrap}
 .g-fall .far.gone{opacity:.45}.g-fall .whirl{opacity:0}
 .g-fall .more{margin-top:8px;color:#d2d9e8;font-size:12px}.g-fall .more summary{cursor:pointer;font-weight:600;padding:4px 0}.g-fall .more p{margin:4px 0 0}
 .g-fall small{display:block;font-size:12px;font-weight:500;color:#d2d9e8}
@@ -52,10 +54,18 @@ function mount(parent, o) {
   const $ = q => box.querySelector(q);
   function words() {
     box.setAttribute('aria-label', T('Падение в чёрную дыру'));
-    box.innerHTML = `<div class="run"><div class="faces"><div class="own">${FACE}<b>${T('Ваши часы')}</b><span></span></div><div class="far">${FACE}<b>${T('На Земле прошло')}</b><span></span></div></div><p class="rate" aria-live="off"><small class="per"></small><b></b></p><div class="say">${CRAFT}<p role="status"></p></div><small class="pace"></small><details class="more"><summary>${T('Подробнее')}</summary><p>${T('Время Земли здесь отсчитано по часам далёкого наблюдателя. Одного «сейчас» для вас и Земли у чёрной дыры нет, это принятый способ счёта.')}</p><p class="seen"></p></details></div>`
+    box.innerHTML = `<div class="run"><div class="faces"><div class="own">${FACE}<b>${T('Ваши часы')}</b><span></span></div><div class="far">${FACE}<b>${T('На Земле прошло')}</b><span></span></div></div><p class="rate" aria-live="off"><small class="per hold"></small><b></b></p><div class="say">${CRAFT}<p role="status" class="hold"></p></div><small class="pace hold"></small><details class="more"><summary>${T('Подробнее')}</summary><p>${T('Время Земли здесь отсчитано по часам далёкого наблюдателя. Одного «сейчас» для вас и Земли у чёрной дыры нет, это принятый способ счёта.')}</p><p class="seen hold"></p></details></div>`
       + `<div class="do"><button type="button" class="fall">${T('Падать')}</button><button type="button" class="hang">${T('Зависнуть')}</button><button type="button" class="out">${T('На орбиту')}</button></div>`;
     $('.fall').onclick = () => o.view().fall(); $('.hang').onclick = () => o.view().hang(); $('.out').onclick = () => o.view().home(); was = '';
+    const big = ' 000 ' + T('трлн'), g = T('перегрузка') + big + ' g', left = T('до центра') + ' ' + ['00 ' + T('мин') + ' 00 ' + T('с'), '00 ' + T('ч') + ' 00 ' + T('мин'), '000 ' + T('сут')].reduce((a, b) => a.length < b.length ? b : a);
+    keep('.per', [T(COMMON), T(LOST)]); keep('.seen', [T(SCOPE) + ': ×' + big + '.', T(SCOPE) + ': ×0,000. ' + T(BEHIND)]);
+    keep('.pace', [T('показ ускорен в') + big + ' ' + T('раз') + ', ' + T('увеличение') + ' ×000', T('показ замедлен в') + big + ' ' + T('раз'), T('показ в настоящем времени')]);
+    keep('.say p', [[T('Горизонт пройден, назад пути нет'), T('двигатель лишь меняет срок') + ', ' + left], [T('Аппарат уже разорван притяжением'), T('дальше летит только взгляд')], [T('Двигатель держит'), g + ', ' + T('живой не выдержит')], [T('Торможение'), g], [T('Разгон до свободного падения'), left], [T('Падение, вы невесомы'), left]]);
   }
+  // Lines of a place: a text, or a text and a small line under it. The first child is what is said, the unseen ones keep the room.
+  const line = (e, t) => { const [a, b] = [].concat(t); e.replaceChildren(a); if (b !== undefined) { const s = document.createElement('small'); s.textContent = b; e.append(s); } return e; };
+  const keep = (q, all) => $(q).replaceChildren(document.createElement('span'), ...all.map(t => { const i = line(document.createElement('i'), t); i.setAttribute('aria-hidden', true); return i; }));
+  const COMMON = 'за вашу секунду на Земле проходит', LOST = 'общего времени с Землёй больше нет', SCOPE = 'Ход часов Земли в телескоп', BEHIND = 'Сами они не отстают: их свет с трудом догоняет вас.';
   /// speed: seconds of this clock in one of the page. A hand quicker than the eye becomes a disc, or it would seem to stand or to go back.
   const hands = (el, s, speed) => {
     for (const [k, turn] of [['h', 43200], ['m', 3600], ['s', 60]]) {
@@ -66,9 +76,9 @@ function mount(parent, o) {
   };
   /// The one number: what passes on the Earth in a second of the traveller. Inside the horizon the two have no common time.
   function earth(f) {
-    $('.far').classList.toggle('gone', f.inside); $('.per').textContent = f.inside ? T('общего времени с Землёй больше нет') : T('за вашу секунду на Земле проходит');
-    $('.rate b').hidden = f.inside; $('.rate b').textContent = f.pace < 10 ? num(f.pace, 2) + ' ' + T('с') : span(f.pace);
-    $('.seen').textContent = T('Ход часов Земли в телескоп') + ': ×' + times(f.rate) + (f.rate < .995 ? '. ' + T('Сами они не отстают: их свет с трудом догоняет вас.') : '.');
+    $('.far').classList.toggle('gone', f.inside); $('.per').firstChild.textContent = T(f.inside ? LOST : COMMON);
+    $('.rate b').style.visibility = f.inside ? 'hidden' : ''; $('.rate b').textContent = f.pace < 10 ? num(f.pace, 2) + ' ' + T('с') : span(f.pace);
+    $('.seen').firstChild.textContent = T(SCOPE) + ': ×' + times(f.rate) + (f.rate < .995 ? '. ' + T(BEHIND) : '.');
   }
   /// The one thing worth saying now, and a line under it.
   function say(f) {
@@ -87,8 +97,8 @@ function mount(parent, o) {
     $('.run').hidden = $('.out').hidden = !f; $('.fall').setAttribute('aria-pressed', !!f && f.mode === 'fall'); $('.hang').setAttribute('aria-pressed', !!f && f.mode !== 'fall'); $('.hang').hidden = !!f && f.inside; if (!f) return;
     if (f.dark < 1) { hands($('.own'), f.own, f.tempo); hands($('.far'), f.earth, f.tempo * f.pace); }
     const pace = f.tempo > 1.05 ? T('показ ускорен в') + ' ' + large(f.tempo) + ' ' + T('раз') : f.tempo < .95 ? T('показ замедлен в') + ' ' + large(1 / f.tempo) + ' ' + T('раз') : T('показ в настоящем времени');
-    earth(f); $('.pace').textContent = f.zoom > 1.5 ? (f.tempo > 1.05 ? pace + ', ' : '') + T('увеличение') + ' ×' + num(f.zoom) : pace;
-    const [a, b] = say(f), line = a + '|' + b; if (line !== was) { was = line; const p = $('.say p'), s = document.createElement('small'); s.textContent = b; p.replaceChildren(a, s); }
+    earth(f); $('.pace').firstChild.textContent = f.zoom > 1.5 ? (f.tempo > 1.05 ? pace + ', ' : '') + T('увеличение') + ' ×' + num(f.zoom) : pace;
+    const said = say(f), all = said.join('|'); if (all !== was) { was = all; line($('.say p').firstChild, said); }
     // The craft is drawn out as the stretch comes near to what breaks it, then it is in two pieces.
     const k = Math.min(1, (f.craft / f.r) ** 3), torn = k >= 1, gap = torn ? Math.min(9, 3 + 3 * Math.log2(f.craft / f.r)) : 0;
     $('.a').setAttribute('transform', `translate(0 ${-gap}) scale(${1 - .35 * k} ${1 + .5 * k})`); $('.b').setAttribute('transform', `translate(0 ${gap}) scale(${1 - .35 * k} ${1 + .5 * k})`); $('.fire').style.display = f.felt > 0 && !torn ? '' : 'none';

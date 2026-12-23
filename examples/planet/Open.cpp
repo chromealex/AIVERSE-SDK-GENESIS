@@ -1,9 +1,12 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
 #include "Drifts.h"
+#include "EarthPatches.h"
 #include "Ground.h"
 #include "Json.h"
 #include "Moonlet.h"
+#include "Plumes.h"
 #include "Rock.h"
+#include "Scars.h"
 #include "Seabed.h"
 #include "Volcanoes.h"
 #include <algorithm>
@@ -68,19 +71,39 @@ std::unique_ptr<Surface> open(Maps m) {
         const double warm=l.coldC+(l.hotC-l.coldC)*f.ground[i+1]/255.0, t=std::clamp((warm-8)/5,0.0,1.0);
         f.life[i+2]=std::uint8_t(std::max(f.life[i+2]-8,0)*(255/247.0)*(1-t*t*(3-2*t)));
     }
-    if (m.color.height*2==m.color.width && !m.color.tones.tone.empty()) { f.tones=std::move(m.color.tones); f.seenWidth=m.color.width; }
-    else if (m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
+    const bool titan=g.word("climate")=="titan";
+    if (m.color.height*2==m.color.width && !m.color.tones.tone.empty()) {
+        f.seenWidth=m.color.width; const auto& k=m.color.tones;
+        if (titan) { f.seen.reserve(k.tone.size()*3); for (int y=0;y<k.height;++y) for (int x=0;x<k.width;++x) { const Vec c=k.at(x,y); for (double v:{c.x,c.y,c.z}) f.seen.push_back(std::uint8_t(v+.5)); } }      // worked over below
+        else f.tones=std::move(m.color.tones);
+    } else if (m.color.height*2==m.color.width) { f.seen=three(m.color); f.seenWidth=m.color.width; }
+    // Titan: the dark plains near the equator are seas of organic sand (Lorenz et al. 2006, Cassini radar), and what lies on paler ground is known
+    // from one place, Huygens' (Tomasko et al. 2005): cobbles of water ice, rounded, up to 15 cm across, on finer dark matter.
+    if (titan) {
+        l.cobbles=.075;
+        const int w=f.width/2, k=w>0 ? f.seenWidth/w : 0;
+        if (k>0 && f.ground.size()==std::size_t(w)*std::size_t(w/2)*3) for (int y=0;y<w/2;++y) for (int x=0;x<w;++x) {
+            double sum=0;
+            for (int b=0;b<k;++b) for (int a=0;a<k;++a) { const auto* c=&f.seen[(std::size_t(y*k+b)*std::size_t(f.seenWidth)+std::size_t(x*k+a))*3]; sum+=c[0]*.3+c[1]*.59+c[2]*.11; }
+            const double dark=std::clamp((78-sum/(k*k))/34,0.,1.), near=std::clamp((36-std::fabs(90-(y+.5)*360/w))/8,0.,1.);
+            f.ground[(std::size_t(y)*std::size_t(w)+std::size_t(x))*3]=std::uint8_t(20+225*dark*dark*(3-2*dark)*near);
+        }
+        // The mosaic is stretched to show faint marks; the ground itself differs far less.
+        for (auto& c : f.seen) c=std::uint8_t(40+c*.62);
+    }
     if (!f.whole()) return nullptr;
     if (!l.sea) {
-        auto dry=std::make_unique<Ground>(l,std::move(f));
-        if (l.icy || dry->slabby()) return dry;
-        return std::make_unique<Drifts>(std::move(dry),l.pressurePa>100);
+        auto dry=std::make_unique<Ground>(l,std::move(f)); const bool plain=l.icy || dry->slabby();
+        auto land=Vented::over(std::move(dry),g.word("name"));
+        if (plain) return land;
+        return std::make_unique<Drifts>(std::move(land),l.pressurePa>100);
     }
     Seabed::Model s;
     s.seed=std::uint32_t(std::uint64_t(double(l.seed))%100003); s.coldC=l.coldC; s.hotC=l.hotC; s.rock={l.rock.r,l.rock.g,l.rock.b}; s.width=f.width/2;
     if (l.earth) s.reefY=.5;
     for (std::size_t i=0;i<f.life.size();i+=3) { s.warmth.push_back(f.ground[i+1]); s.ice.push_back(f.life[i+2]); }
     std::unique_ptr<Surface> ground=std::make_unique<Ground>(l,std::move(f));
+    if (l.earth) ground=std::make_unique<Patches>(std::make_unique<Scars>(std::move(ground)),earthPatches());
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;
     return std::make_unique<Seabed>(std::make_unique<Volcanoes>(std::move(ground),earth ? std::span<const Volcano>(kEarthVolcanoes) : own),std::move(s));
