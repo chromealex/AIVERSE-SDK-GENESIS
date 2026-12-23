@@ -201,7 +201,7 @@ int main(int argc, char** argv) {
         aiverse::render::mat4 turn; const Vec body[3]={{1,0,0},{0,1,0},{0,0,1}}; for (int c=0;c<3;++c) { const auto v=f.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
         const auto m=f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view()*turn; std::copy(m.m,m.m+16,g.clip); g.unit.x=float(f.unit); const auto e=gw::iceAt(f); g.place={e.x,e.y,e.z,0}; }
     const auto ground=[&](gfx::PipelineHandle p) { dev->setPipeline(p); air.bind(*dev,0); dev->setUniforms(3,&g,sizeof(g)); dev->setIndexBuffer(grid); for (const auto& b:buffers) { dev->setVertexBuffer(b); dev->drawIndexed(std::uint32_t(k.size())); } };
-    under.stage.ahead=[&](const gw::Frame& now) { return wrecks.ahead(now); }; under.stage.clear=[&](Vec a, Vec b) { return wrecks.clear(a,b); };
+    under.stage.ahead=[&](const gw::Frame& now) { return wrecks.ahead(now); };
     under.stage.solids=[&](Vec p, double reach, gw::Solids& s) { wrecks.solids(p,reach,s); };
     under.stage.cast=[&](gfx::Device& d, const gw::Frame& now) {
         aiverse::render::mat4 turn; { const auto e=now.toSceneAxis((f.eye-now.eye)*(1/f.unit)); turn.at(0,3)=e.x; turn.at(1,3)=e.y; turn.at(2,3)=e.z; } const Vec body[3]={{1,0,0},{0,1,0},{0,0,1}}; for (int c=0;c<3;++c) { const auto v=now.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
@@ -241,7 +241,7 @@ int main(int argc, char** argv) {
         if (!bytes) break;
         frame(f); frame(f);
     }
-    int beds2=0; for (int i=0;i<12;++i) { list2.clear(); stones.wants(list2); if (list2.empty()) break; for (const auto& w:list2) { std::vector<std::uint8_t> b; gp::Scree::grow(surface,w.tile,b); ++beds2; stones.give(*dev,3,w.tile,b.data(),b.size()); } f.seconds+=.001; frame(f); }
+    int beds2=0; std::vector<gw::Want> list2; for (int i=0;i<12;++i) { list2.clear(); stones.wants(list2); if (list2.empty()) break; for (const auto& w:list2) { std::vector<std::uint8_t> b; gp::Scree::grow(surface,w.tile,b); ++beds2; stones.give(*dev,3,w.tile,b.data(),b.size()); } f.seconds+=.001; frame(f); }
     std::printf("%d beds of stones, %d drawn\n",beds2,stones.drawn(3));
     const float gain[4]={2.35f,0,0,0};
     if (const char* to=std::getenv("REEL")) {           // REEL=DIR, REELS=60: the same view while the smoke rises, twelve pictures a second

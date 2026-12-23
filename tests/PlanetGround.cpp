@@ -97,6 +97,31 @@ void steps(const Ground& g,const std::string& name) {
     }
     check(walls==0,(name+" the ground has no steps").c_str(),walls);
 }
+// Beds of rock on a dry planet, a map of plains and one long slope: every bump that reached the next bed used to stand up as a pillar. Whatever is
+// narrower than 2r samples may not rise above the ground around it by more than its width.
+void pillars() {
+    Look l;
+    l.radiusM=3389500; l.gravityG=.38; l.pressurePa=610; l.seed=4; l.cratered=true;
+    Fields f;
+    f.width=1024; f.height.resize(1024*512); f.life.resize(512*256*3); f.ground.resize(512*256*3);
+    for (int y=0;y<512;++y) for (int x=0;x<1024;++x) f.height[std::size_t(y*1024+x)]=float(1500*std::sin(x*2*kPi/32)*std::cos(y*kPi/16)-1000);
+    const Ground g(l,std::move(f),128);
+    std::uint32_t s=5;
+    const auto random=[&] { s^=s<<13; s^=s>>17; s^=s<<5; return s/4294967296.; };
+    double worst=0;
+    for (int k=0;k<120;++k) {
+        const int level=k%2 ? 14 : 11;
+        const Tile t{int(random()*6),level,std::int32_t(random()*(1<<level)),std::int32_t(random()*(1<<level))};
+        const Baked b=bake(g,t);
+        const double step=t.side(g.radius())/n;
+        for (const int r : {4,8}) for (int j=r;j<=n-r;j+=2) for (int i=r;i<=n-r;i+=2) {
+            double round=-1e30;                      // the highest place of the ring: a pillar stands above all of it
+            for (int q=0;q<16;++q) round=std::max(round,at(b,i+int(std::lround(r*std::cos(q*kPi/8))),j+int(std::lround(r*std::sin(q*kPi/8)))));
+            worst=std::max(worst,(at(b,i,j)-round)/(2*r*step));
+        }
+    }
+    check(worst<.6,"no pillars, height to width",worst);
+}
 // Slabs have true edges some centimetres high, so a mesh can't tell them from a wall. Walk over them and halve every rise: a slope runs out, a wall stays.
 void edges(const Ground& g,const std::string& name) {
     std::uint32_t s=11;
@@ -271,6 +296,7 @@ int main() {
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
     survey(living); heights(living);
+    pillars();
     steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:");
     if (!failures) std::puts("planet ground: ok");
     return failures ? 1 : 0;

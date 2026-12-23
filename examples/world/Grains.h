@@ -1,0 +1,24 @@
+#pragma once
+// Grains as whole bodies for the shaders of ground and of streets: at their own heights, turned every way, cut by the ray of the eye. No textures.
+// Macro.h lays loose ground with them, Pave.h the stones of asphalt and concrete. Needs MC_STEPS: how many places along a ray are looked at.
+namespace genesis::world {
+inline constexpr const char* kGrainGlsl=R"glsl(
+uvec2 mcDice(ivec2 c,uint k){ uint h=(uint(c.x)*0x9E3779B1u)^(uint(c.y)*0x85EBCA77u+k); h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; h^=h>>15; uint g=(h^0x9E3779B9u)*0xC2B2AE3Du; g^=g>>14; g*=0x27D4EB2Fu; g^=g>>16; return uvec2(h,g); }
+vec4 mcBytes(uint h){ return vec4(uvec4(h,h>>8,h>>16,h>>24)&255u)/255.; }
+struct McHit { float t; vec3 n; uvec2 id; float r, z; };
+// Grains of one size along the ray o + v t, t from a to b; keeps the last one the ray leaves, which is the first the eye meets.
+void mcPile(ivec2 block,float cell,float keep,vec2 wide,vec2 lies,float angular,float flat_,uint key,vec3 o,vec3 v,float a,float b,inout McHit hit){
+  float n=floor(8./cell+.5); cell=8./n; ivec2 start=block*int(n); float top=lies.y+wide.y,low=lies.x-wide.y*.5; o/=cell; float t0=max(a/cell,(low-o.z)/v.z),t1=min(b/cell,(top-o.z)/v.z); if(t1<=t0) return;
+  int steps=int(clamp(ceil((t1-t0)*length(v.xy)/.8),1.,float(MC_STEPS)));
+  for(int s=0;s<steps;s++){ float ts=mix(t1,t0,(float(s)+.5)/float(steps)); if(hit.t>0.&&hit.t/cell>ts+(t1-t0)/float(steps)) break; vec2 c0=floor(o.xy+v.xy*ts-.5);
+    for(int k=0;k<4;k++){ vec2 c=c0+vec2(k&1,k>>1); uvec2 id=mcDice(ivec2(c)+start,key); vec4 e=mcBytes(id.x),g=mcBytes(id.y); if(g.w>keep) continue;
+      float r=mix(wide.x,wide.y,e.x*e.x); vec3 m=vec3(c+.5+(e.yz-.5)*.62,mix(lies.x,lies.y,e.w));
+      // Turned by a quaternion; flat ones lie rather than stand.
+      vec4 q=vec4(g.xyz*2.-1.,.9+flat_); q.xz*=1.-.6*flat_; q=normalize(q); vec3 R=r*vec3(1.,1.-.45*g.y*flat_-.18*g.x,1.-.62*flat_-.22*g.z*(1.-flat_)).xzy,w=o-m,c1=w-v*dot(w,v); if(dot(c1,c1)>r*r*1.02) continue;
+      #define MCQ(x) ((x)+2.*cross(cross((x),q.xyz)+q.w*(x),q.xyz))
+      vec3 Q=MCQ(w)/R,D=MCQ(v)/R; Q=Q.xzy; D=D.xzy; vec3 RR=R.xzy; float A=dot(D,D),B=dot(Q,D),C=dot(Q,Q)-1.,d=B*B-A*C; if(d<=0.) continue; d=sqrt(d); float in_=(-B-d)/A,out_=(-B+d)/A; vec3 face=vec3(0);
+      if(angular>0.){ vec4 z=mcBytes(id.x*0x9E3779B1u^id.y); for(int f=0;f<6;f++){ float h=6.2831853*(z[f&3]+float(f)*.31),y=1.-(float(f)+.5+(g[f&3]-.5)*.9)/3.; vec3 pn=vec3(sqrt(max(1.-y*y,0.))*vec2(cos(h),sin(h)),y); float l=dot(pn,D),k_=(mix(1.02,.55+.33*z[(f+1)&3],angular)-dot(pn,Q))/l; if(l>0.){ if(k_<out_){ out_=k_; face=pn; } } else in_=max(in_,k_); } }
+      if(out_<=in_||out_*cell<=max(hit.t,a)||out_>t1+2.) continue;
+      vec3 P=Q+D*out_,N=dot(face,face)>0.?normalize(mix(P,face,.55+.4*angular)):P; N=(N/RR).xzy; vec4 u=vec4(-q.xyz,q.w); N=normalize(N+2.*cross(cross(N,u.xyz)+u.w*N,u.xyz)); hit=McHit(out_*cell,N,id,r*cell,(o.z+v.z*out_)*cell); } } }
+)glsl";
+} // namespace genesis::world

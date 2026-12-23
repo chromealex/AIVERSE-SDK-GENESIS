@@ -1,4 +1,5 @@
-"""Surfaces of the wrecks close up, for examples/world/Wrecks.h: rust, rusticles, flaked paint, eaten planks, silt with what fell on it.
+"""Surfaces of the wrecks close up, for examples/world/Wrecks.h: rust, rusticles, flaked paint, eaten planks, silt with what fell on it;
+and of the Lost City: young lime, old lime, the serpentinite under them.
 
     pip install numpy pillow
     python3 tools/places/skin.py [--only NAME ...] [--preview DIR]      # examples/world/wreck/NAME_form.webp, NAME_look.webp, skin.json
@@ -238,9 +239,83 @@ def litter():
     return metres, h.astype(np.float32), mix(c, PALE, k * .72) * (1 + .16 * fractal(6, 69, 3))[..., None], .93 + 0 * h
 
 
+def frost():
+    """Lime that is still growing: snow-white fingers grown together, all pointing up."""
+    metres = 1.0
+    px = metres / SIDE
+    f = 1 - np.abs(fractal(70, 71, 4, 2.4) + .35 * fractal(120, 72, 3)) * 1.5
+    g = 1 - np.abs(fractal(21, 73, 3, 1.9)) * 1.4
+    h, tag = (.009 * f + .0022 * g + .009 * fractal(170, 74, 3)).astype(np.float32), np.zeros((SIDE, SIDE), int)
+    ropes(h, tag, 190, (.02, .10), (.003, .011), px, 0 * h + .05 * fractal(200, 75, 3), 76)
+    h = h[::-1].copy()                                                 # what hung now stands
+    tag = tag[::-1].copy()
+    warts(h, tag, 420, (.010, .045), px, 82, .55, 1.3)
+    warts(h, tag, 3200, (.002, .010), px, 77, .8)
+    pits = sm(.6, 1.2, fractal(20, 78, 4))
+    h = h - .006 * pits + .0010 * fractal(7, 79, 3)
+    deep = np.clip((blur(h, 14) - h) / .006, 0, 1)
+    c = mix(rgb(.84, .83, .79), rgb(.60, .55, .43), (deep * .8)[..., None])
+    c = mix(c, rgb(.62, .47, .22), (sm(.9, 1.7, fractal(120, 80, 4)) * .45)[..., None])
+    return metres, h, c * (1 + .06 * fractal(9, 81, 3))[..., None], .8 + 0 * h
+
+
+def lime():
+    """Old calcite: knobs and pits like badly poured cement, stained in the hollows, dust on what looks up."""
+    metres = 1.7
+    px = metres / SIDE
+    h, tag = (.016 * fractal(190, 91, 4) + .006 * fractal(40, 92)).astype(np.float32), np.zeros((SIDE, SIDE), int)
+    warts(h, tag, 260, (.022, .085), px, 93, .55, 1.25)
+    warts(h, tag, 1500, (.006, .026), px, 94, .7)
+    warts(h, tag, 4200, (.0025, .008), px, 95, .8)
+    pits = sm(.45, 1.1, fractal(30, 96, 5))
+    holes = sm(.95, 1.5, fractal(13, 97, 3))
+    h = h - .015 * pits - .006 * holes + .0022 * fractal(10, 98, 4)
+    deep = np.clip((blur(h, 20) - h) / .014, 0, 1)
+    one = each(tag, 99)
+    c = mix(rgb(.52, .48, .385), rgb(.36, .305, .205), one[..., None] * .7)
+    c = mix(c, rgb(.115, .080, .042), (np.maximum(deep, .8 * pits) * .80)[..., None])
+    c = mix(c, rgb(.40, .24, .070), (sm(.7, 1.6, fractal(75, 100, 5)) * .55)[..., None])
+    c = c * (1 + .20 * fractal(8, 101, 4))[..., None]
+    up = np.clip((np.roll(h, -2, 0) - np.roll(h, 2, 0)) / (4 * px), -1, 1)
+    return metres, h, mix(c, rgb(.56, .52, .42), sm(.25, .9, up)[..., None] * .5), .9 + 0 * h
+
+
+def serpent():
+    """Serpentinite of the mantle: dark, broken along smooth faces, white veins, small worms' tubes of lime."""
+    metres = 2.2
+    px = metres / SIDE
+    r = np.random.default_rng(111)
+    h = np.full((SIDE, SIDE), -1e9, np.float32)                        # tilted faces: the highest of many planes, cut along cracks
+    who = np.zeros((SIDE, SIDE), int)
+    y, x = np.mgrid[0:SIDE, 0:SIDE].astype(np.float32)
+    x, y = x + 34 * fractal(120, 112), y + 34 * fractal(120, 113)
+    near = np.full((2, SIDE, SIDE), 1e9, np.float32)
+    for k in range(90):
+        cx, cy, a, long = r.uniform(0, SIDE), r.uniform(0, SIDE), r.uniform(-.5, .5), r.uniform(1.4, 2.6)
+        dx, dy = (x - cx + SIDE / 2) % SIDE - SIDE / 2, (y - cy + SIDE / 2) % SIDE - SIDE / 2
+        u, v = dx * math.cos(a) + dy * math.sin(a), dy * math.cos(a) - dx * math.sin(a)
+        d = np.hypot(u / long, v)
+        first = d < near[0]
+        near[1] = np.where(first, near[0], np.minimum(near[1], d))
+        near[0] = np.where(first, d, near[0])
+        h = np.where(first, (u * r.uniform(-.16, .16) + v * r.uniform(-.24, .24)) * px + r.uniform(0, .034), h)
+        who = np.where(first, k, who)
+    crack = sm(7, .5, near[1] - near[0]) * sm(-.7, .9, fractal(90, 122, 3))
+    h = blur(h, 1.5) - .010 * crack + .007 * fractal(60, 114, 5) + .0014 * fractal(9, 115, 3)
+    one = np.random.default_rng(116).random(91).astype(np.float32)[who]
+    c = mix(rgb(.050, .058, .049), rgb(.082, .084, .066), one[..., None])
+    c = mix(c, rgb(.17, .105, .045), (sm(.2, 1.5, fractal(130, 117, 5)) * .7)[..., None])
+    vein = sm(.045, .012, np.abs(fractal(210, 118, 5, .5) + .1)) * sm(-.2, .5, fractal(260, 119, 3))
+    c = mix(c, rgb(.55, .54, .47), (vein * .85)[..., None]) * (1 + .30 * fractal(7, 120, 4))[..., None]
+    tag = np.zeros((SIDE, SIDE), int)
+    ropes(h, tag, 520, (.008, .035), (.0011, .0021), px, 0 * h, 121)
+    c = np.where((tag > 0)[..., None], rgb(.66, .64, .57), c)
+    return metres, h.astype(np.float32), c, .75 + 0 * h
+
+
 # What goes on below a pixel: profiles of the engine's MACRO as the ground has them (examples/world/materials/layers.json).
-GRAINS = dict(curtain="duricrust", crust="duricrust", paint="lichen", planks="driftwood", litter="clay")
-SURFACES = dict(curtain=curtain, crust=crust, paint=paint, planks=planks, litter=litter)
+GRAINS = dict(curtain="duricrust", crust="duricrust", paint="lichen", planks="driftwood", litter="clay", frost="snow", lime="duricrust", serpent="rock")
+SURFACES = dict(curtain=curtain, crust=crust, paint=paint, planks=planks, litter=litter, frost=frost, lime=lime, serpent=serpent)
 
 
 def halve(a):

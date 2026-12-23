@@ -16,6 +16,7 @@ const CSS = `
 .helm>*{pointer-events:auto}.helm [hidden]{display:none!important}
 .helm .keys{--glass-r:22px;position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:flex-end;padding:12px 18px;pointer-events:none;transition:opacity .35s,transform .35s,visibility 0s}
 .helm .keys.away{opacity:0;visibility:hidden;transform:translate(-50%,8px);transition:opacity .35s,transform .35s,visibility 0s .35s}
+.helm .tale{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:12px;opacity:.75;text-shadow:0 0 4px #000,0 0 2px #000;color:#f6f8fc}
 .helm .key{display:grid;justify-items:center;gap:6px;white-space:nowrap}.helm .key svg{display:block;height:46px;width:auto;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .helm .key text{fill:currentColor;stroke:none;font:600 11px -apple-system,system-ui,sans-serif;text-anchor:middle}
 .helm button{font:inherit;color:inherit;min-height:44px;border:0;cursor:pointer}
@@ -64,8 +65,8 @@ const there = q => [...document.querySelectorAll(q)].find(e => !e.hidden && e.ge
 function mount(parent, o) {
   if (!document.getElementById('helm-css')) { const s = document.createElement('style'); s.id = 'helm-css'; s.textContent = CSS; document.head.append(s); }
   const box = document.createElement('div'); box.className = 'helm';
-  box.innerHTML = `<div class="keys glass away" role="note"></div><div class="free glass" role="status" hidden><kbd class="hotkey">Esc</kbd><span></span></div><button type="button" class="go up glass" hidden>${UP}<span></span><kbd class="hotkey">F</kbd></button><button type="button" class="go out glass" hidden>${ORBIT}<span></span><kbd class="hotkey">O</kbd></button><button type="button" class="ask glass" hidden>${ASK}</button>`; parent.append(box);
-  const [keys, free, up, out, ask] = box.children; let state = '', until = 0, pinned = false, seen = new Set();
+  box.innerHTML = `<div class="keys glass away" role="note"></div><div class="free glass" role="status" hidden><kbd class="hotkey">Esc</kbd><span></span></div><button type="button" class="go up glass" hidden>${UP}<span></span><kbd class="hotkey">F</kbd></button><button type="button" class="go out glass" hidden>${ORBIT}<span></span><kbd class="hotkey">O</kbd></button><button type="button" class="ask glass" hidden>${ASK}</button><span class="tale" hidden></span>`; parent.append(box);
+  const [keys, free, up, out, ask, tale] = box.children; let state = '', until = 0, pinned = false, seen = new Set();
   const name = (e, s) => { const t = e.querySelector('span'); if (t.textContent !== s) t.textContent = s; };
   function words() { name(up, T('К поверхности')); name(out, T('На орбиту')); name(free, T('отпустить мышь')); ask.setAttribute('aria-label', T('Клавиши управления')); ask.title = T('Клавиши управления'); state = ''; }
   function look() {
@@ -76,7 +77,10 @@ function mount(parent, o) {
       // A hint once for the way of steering, again when the mouse is caught: how to get it back must be seen.
       if (list && (!seen.has(now) || (kind && m === 'swim'))) { seen.add(now); until = performance.now() + SHOWN; } else if (kind) until = 0;
     }
-    keys.classList.toggle('away', !list || !(pinned || performance.now() < until)); up.hidden = m !== 'swim'; out.hidden = o.orbit === false || !(m === 'fly' || m === 'walk' || m === 'low' || m === 'air'); ask.hidden = !list; free.hidden = !own; ask.setAttribute('aria-pressed', pinned);
+    // What of the rings is measured and what is not, said where the blocks are near.
+    let ring = null; if (m === 'fly') try { ring = v.ring; } catch (_) {}
+    if (ring && ring.distance < 1e6) { const s = T(ring.drawn > 1 ? 'Глыбы посчитаны, пыль усилена' : 'Глыбы посчитаны по измерениям'); if (tale.textContent !== s) tale.textContent = s; } else ring = null;
+    keys.classList.toggle('away', !list || !(pinned || performance.now() < until)); tale.hidden = !ring || !keys.classList.contains('away'); up.hidden = m !== 'swim'; out.hidden = o.orbit === false || !(m === 'fly' || m === 'walk' || m === 'low' || m === 'air'); ask.hidden = !list; free.hidden = !own; ask.setAttribute('aria-pressed', pinned);
     // The letters on the buttons, while the hands are on the keys.
     const near = !!list && m !== 'orbit';
     for (const [, letter, q, how] of HOT) if (how) for (const e of document.querySelectorAll(q)) {
