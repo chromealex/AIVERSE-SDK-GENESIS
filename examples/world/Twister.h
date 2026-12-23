@@ -47,7 +47,7 @@ vec3 matter(vec3 p,float foot,bool fine){ float h=p.y, B=wFoot.w, s=clamp(h/B,0.
   // Under the cloud a dark lid turns with it, lower than the rest.
   if(s>.62){ float lid=1.-smoothstep(.55,1.1,q/(B*.95)+(a-.5)*.9), low=B*(1.-.16*lid*(.5+a)); m.x=max(m.x,.012*lid*smoothstep(low-40.,low+30.,h)*min(wHow.y*2.,1.)); }
   // What it tears off the ground flies round in a bowl that opens upwards.
-  float H=wHow.x*mix(4.2,2.2,wHow.z), g=h/H; if(g<1.6){ float bowl=wHow.x*mix(1.35,1.1,wHow.z)*(1.+1.5*sqrt(max(g,0.))), z=q/bowl+(a-.5)*1.5+b*.5; m.y=(1.-smoothstep(.72,1.18,z))*exp(-g*1.9)*(.5+a)*mix(.030,.026,wHow.z)*smoothstep(.55,.95,wHow.y)*(1.-smoothstep(1.1,1.6,g)); }
+  float H=wHow.x*mix(3.2,2.2,wHow.z), g=h/H; if(g<1.6){ float bowl=wHow.x*mix(1.35,1.1,wHow.z)*(1.+1.5*sqrt(max(g,0.))), z=q/bowl+(a-.5)*1.5+b*.5; m.y=(1.-smoothstep(.72,1.18,z))*exp(-g*1.9)*(.5+a)*mix(.030,.026,wHow.z)*smoothstep(.55,.95,wHow.y)*(1.-smoothstep(1.1,1.6,g)); }
   return m; }
 void main(){ vec3 d=lensRay(vUv), F=wFoot.xyz; float along=lensAlong(d), end=lensFar(1.-textureLod(tex5,vUv,0.).r,along), B=wFoot.w, W=B*.95+wHow.x*8.;
   // The piece of the ray inside a cylinder round it, leaning as it does.

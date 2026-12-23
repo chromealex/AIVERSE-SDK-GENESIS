@@ -116,7 +116,7 @@ private:
         }
         const double a=round_+(still_>0 ? 0 : .30*std::sin(spun_*.011)), away=still_>0 ? still_ : 1500+350*std::sin(spun_*.017); const Vec d=planet::normalize(stand_*f.radius+standE_*(std::sin(a)*away)+standN_*(std::cos(a)*away));
         const double low=hooks_.floor ? hooks_.floor(f.body,d) : 0; sea_=low<=0; const auto s=f.toSceneAxis(d*(f.radius+std::max(low,0.))-f.eye); Twister::Pose p; p.foot={double(s.x),double(s.y),double(s.z)}; twisterAway_=std::hypot(p.foot.x,p.foot.z); if (twisterAway_>2.5e4) return;
-        p.ceiling=std::max(base_+140-std::max(low,0.),350.); p.grown=grown_*grown_*(3-2*grown_); p.time=spun_; p.sea=sea_; p.radius=sea_ ? 26 : 72; twister_.draw(dev,f,lens,p,*hooks_.clouds,hooks_.bind,quality_.funnel); if (!twister_.error().empty()) error_=twister_.error();
+        p.ceiling=std::max(base_+140-std::max(low,0.),350.); p.grown=grown_*grown_*(3-2*grown_); p.time=spun_; p.sea=sea_; p.radius=std::min(sea_ ? 26. : 72.,p.ceiling*.07); twister_.draw(dev,f,lens,p,*hooks_.clouds,hooks_.bind,quality_.funnel); if (!twister_.error().empty()) error_=twister_.error();
     }
     // Lightning lights its cloud from within, also for one who looks from above.
     void glow(const Frame& f) const {
