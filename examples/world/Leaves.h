@@ -19,15 +19,10 @@ void mcStrew(ivec2 block,float cell,vec4 A,vec4 B,float base,uint key,vec3 o,vec
       // Bites and torn ends.
       if(A.x<2.5){ float tear=sin(x.y*(A.x<1.5?260.:900.)+u.w*50.)*.5+.5; if(l<-.93+.10*tear||(u.w>.62&&length(vec2((l-(u.x-.5)*1.4)*L*.8,abs(x.y)-edge))<W*.42*u.y)) continue; }
       if(abs(x.y)>edge) continue; vec3 m=vec3(-(lean+2.*bow*x.x),-(roll+2.*curl*x.y),1.); m=normalize(vec3(X*m.x+vec2(-X.y,X.x)*m.y,m.z)); hit=McLeaf(t,m,id,x,edge,o.z+v.z*t); } } }
-// The leaf a pixel shows, looked for before anything else is worked out there. seen: how much of the leaves is drawn at this size of a pixel.
-struct McLain { McLeaf hit; float seen; };
-McLain mcLain(int i,vec4 A,vec4 B,ivec2 block,vec2 p,float px,float away,vec3 v){
-  McLain o_=McLain(McLeaf(0.,vec3(0,0,1),uvec2(0),vec2(0),0.,0.),smoothstep(3.,1.1,px/A.z)*(MC_LEAN==1?smoothstep(.002,.0014,px):smoothstep(.03,.016,px))); if(o_.seen<=0.) return o_;
-  uint key=uint(5000+i*7); vec3 w=normalize(vec3(v.xy,max(v.z,.20))),o=vec3(p,0); float cell=A.x>1.5?A.y*.46:A.y*.66,free=min(.6,away*.92);      // a leaf above the eye is behind it
-  for(int k=0;k<3;k++) mcStrew(block,cell,A,B,B.x*(.15+.33*float(k)),key+uint(k),o,w,0.,free,o_.hit);
-  return o_; }
-void mcLitter(McLain found,int i,vec4 A,vec4 B,ivec2 block,vec2 p,float px,float away,vec3 v,vec3 sun,inout vec3 alb,inout vec3 n,inout float rough,inout float sky,inout float lit){
-  float seen=found.seen; if(seen<=0.) return; uint key=uint(5000+i*7); vec3 w=normalize(vec3(v.xy,max(v.z,.20))),o=vec3(p,0); float far=.6,cell=A.x>1.5?A.y*.46:A.y*.66; McLeaf hit=found.hit;
+void mcLitter(int i,vec4 A,vec4 B,ivec2 block,vec2 p,float px,float away,vec3 v,vec3 sun,inout vec3 alb,inout vec3 n,inout float rough,inout float sky,inout float lit){
+  float seen=smoothstep(3.,1.1,px/A.z)*(MC_LEAN==1?smoothstep(.002,.0014,px):smoothstep(.03,.016,px)); if(seen<=0.) return; uint key=uint(5000+i*7); vec3 w=normalize(vec3(v.xy,max(v.z,.20))),o=vec3(p,0); float far=.6,cell=A.x>1.5?A.y*.46:A.y*.66,free=min(far,away*.92);      // a leaf above the eye is behind it
+  McLeaf hit=McLeaf(0.,vec3(0,0,1),uvec2(0),vec2(0),0.,0.);
+  for(int k=0;k<3;k++) mcStrew(block,cell,A,B,B.x*(.15+.33*float(k)),key+uint(k),o,w,0.,free,hit);
   bool leaf=hit.t>0.; vec3 at=o+w*hit.t; float s=1.;
   if(sun.z>.02&&mcSunny>.004){ vec3 l=normalize(vec3(sun.xy,max(sun.z,.22))); McLeaf z=McLeaf(.0006,vec3(0),uvec2(0),vec2(0),0.,0.); for(int k=0;k<3;k++){ mcStrew(block,cell,A,B,B.x*(.15+.33*float(k)),key+uint(k),at+vec3(0,0,.0004),l,.0006,far,z); if(z.t>.0006) break; } if(z.t>.0006&&z.id!=hit.id) s=A.x<2.5?.16:.3; }
   float open=mix(.42,1.,smoothstep(-.2,1.1,hit.z/B.x));
