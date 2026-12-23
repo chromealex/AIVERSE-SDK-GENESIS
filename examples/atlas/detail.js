@@ -55,7 +55,7 @@ function mount(parent,o){
   const box=document.createElement('div');box.className='detail'+(o.alone?' alone':'');box.setAttribute('role','progressbar');box.setAttribute('aria-hidden','true');
   box.innerHTML='<span></span> <b></b><i></i>';parent.append(box);const [say,num]=box.children;
   let since=0,last=0,on=false,drawn='',memo={},was=null,view=null;
-  const put=(text,share)=>{const n=share==null?'':new Intl.NumberFormat(T.locale,{style:'percent'}).format(share),k=text+n;if(k===drawn)return;drawn=k;say.textContent=text;num.textContent=n;num.hidden=!n;
+  const shares={},put=(text,share)=>{const n=share==null?'':(shares[T.locale]=shares[T.locale]||new Intl.NumberFormat(T.locale,{style:'percent'})).format(share),k=text+n;if(k===drawn)return;drawn=k;say.textContent=text;num.textContent=n;num.hidden=!n;
     box.setAttribute('aria-label',text);box.setAttribute('aria-valuenow',Math.round((share??1)*100));box.style.setProperty('--share',share??1);};
   const show=x=>{if(x===on)return;on=x;box.classList.toggle('on',x);box.setAttribute('aria-hidden',!x);};
   function look(){

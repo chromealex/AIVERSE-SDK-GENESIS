@@ -52,6 +52,8 @@ const own = () => story && age() <= story.endGyr + 1e-9;
 
 function draw() {      // everything the scene shows of the moment
   if (!view || !world) return; const e = t == null ? null : era(); told = e; const id = world.id;
+  // The scene never shrinks a world to nothing while the camera is at it: the world stays until the camera has come to the star.
+  clearTimeout(draw.late); if (e && e.bodies[id] && !e.bodies[id][0]) { const s = view.state(); if (s.body === id || s.flying) { e.bodies = { ...e.bodies, [id]: [1, e.bodies[id][1]] }; draw.late = setTimeout(() => { away(); draw(); }, 500); } }
   if (e) { view.era(e, id); if (story && view.there(id)) view.age(story, Math.min(t, story.endGyr), base, id); }
   else { if (story) view.age(story, null, base, id); view.era(null, id); }
   gauges(e);
@@ -59,7 +61,7 @@ function draw() {      // everything the scene shows of the moment
 // The panel on the right takes the numbers of the moment; no detail brings today back.
 let quiet = true; function gauges(e) {
   if (!e) { if (!quiet) dispatchEvent(new CustomEvent('genesis:world', {})); quiet = true; return; } quiet = false; const d = { starK: e.kelvin, starL: e.lum, was: null };
-  if (own()) { const f = story.facts(t); Object.assign(d, { meanC: f.meanC, minC: f.minC, maxC: f.maxC, pressurePa: f.pressurePa, gases: f.gases || [] }); }
+  if (own()) { const f = story.facts(t); Object.assign(d, { meanC: f.meanC, minC: f.minC, maxC: f.maxC, pressurePa: f.pressurePa, gases: f.gases || [] }); if (f.grow < .995 && world.radiusKm) Object.assign(d, { radiusKm: world.radiusKm * f.grow, gravity: world.gravity * f.grow }); }
   if (world.kind === 'star') { const c = e.kelvin - 273; Object.assign(d, { meanC: c, minC: c * .985, maxC: c * 1.015, radiusKm: world.radiusKm * e.size, gravity: world.gravity * e.mass / e.size ** 2, layers: null, cls: GenesisStar.klass(e.kelvin, world.radiusKm * e.size / 695700) }); }
   if (world.set === 'solar' && world.au && e.mass !== 1) { d.au = world.au / e.mass; if (world.periodDays) d.periodDays = world.periodDays / e.mass ** 2; }
   const w = world.set === 'solar' ? GenesisEra.wide(world.id, e.t) : 1; if (w > 1 && world.radiusKm) Object.assign(d, { radiusKm: world.radiusKm * w, gravity: world.gravity / w ** 2 });
@@ -71,7 +73,8 @@ function set(q, still) {
   if (!busy) busy = requestAnimationFrame(() => { busy = 0; draw(); }); words(); clearTimeout(set.late); set.late = setTimeout(away, 700);
 }
 // The world the camera is at has not been born yet, or is gone: the star is there always.
-function away() { if (view && world && t != null && told && !view.there(world.id) && !playing) window.GENESIS_EXPLORE.go('sun'); }
+const gone = (id, q) => { const b = q == null ? null : GenesisEra.solar(q, view.kin(id)).bodies[id]; return !!b && !b[0]; };
+function away() { if (view && world && t != null && told && solar() && gone(world.id, t) && view.state().body === world.id && !view.state().flying) window.GENESIS_EXPLORE.go('sun'); }
 
 // ---- the panel ------------------------------------------------------------------------------------------
 // The Moon has a story of its own: its seas are lava (Maria.h).
@@ -120,6 +123,8 @@ input.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('now')) set(null); else if (b.classList.contains('step')) { const n = near(+b.dataset.step); if (n) set(n.t); }
   else if (b.classList.contains('all')) overview(); });
+// The maps of other ages take seconds to open: they are asked for as soon as a hand comes near the scale.
+el.addEventListener('pointerenter', () => { if (t == null && story && view && world) view.ready(story, base, world.id).catch(() => {}); });
 async function overview() { const x = window.GENESIS_EXPLORE; if (world.id !== 'sun') await x.go('sun'); view.go({ body: 'sun', lat: 32, lon: 0, distance: 3.2e12, tilt: 0, heading: 0, fly: !calm.matches }); }
 function play(on) { if (on === playing) return; playing = on; if (on) { if (age() >= END() - 1e-6) set(0, true); then = performance.now(); raf = raf || requestAnimationFrame(tick); } words(); }
 function tick(now) {      // the whole history in a minute and a half, slower beside an event
@@ -132,6 +137,7 @@ async function come(w) {
   const me = ++turn, s = scene(), known = w && (w.set === 'solar' || where(w)) && !(w.kind === 'craft'); if (!w || !s || !s.view || !s.view.era) return;
   if (w.kind === 'craft') { if (t != null) set(null); el.hidden = true; return; }      // craft belong to our days
   if (!known) { if (t != null) { set(null); } el.hidden = true; return; }
+  if (t != null && solar() && w.set === 'solar' && gone(w.id, t)) set(null);      // who asks for a world that is no more gets it as it is today
   await Promise.all([script('world/era.js'), script('atlas/time.js')]); const b = where(w), next = b ? await tale(b).catch(() => null) : null; if (me !== turn) return;
   if (t != null && next && w !== world) s.view.ready(next, b, w.id).catch(() => {});
   // the planet left behind keeps its age until the camera is over half way: one body at a time stands at another age
