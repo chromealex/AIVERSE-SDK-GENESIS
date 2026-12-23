@@ -40,6 +40,8 @@ def check(c, body, seen, said):
     if c.get("pass"):
         assert c["pass"]["km"] > 0, where
     assert c["sources"] and all(s.startswith("https://") for s in c["sources"]), where
+    look = c["model"] or c.get("live")     # no card shows a stand-in for a picture
+    assert look and (CRAFT / "models" / (look + ".webp")).exists(), where + ": python3 tools/craft/build.py --pictures"
     for name in [c["model"], *(p["model"] for p in c.get("parts") or [])]:
         if name:
             data = (CRAFT / "models" / (name + ".glb")).read_bytes()
