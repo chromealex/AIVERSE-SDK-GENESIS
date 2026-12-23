@@ -195,6 +195,9 @@ public:
     static double half(const Road& r) { return r.way>=Rail ? 2.1 : std::max(r.wide*.5,.9)+(r.way>=Pedestrian ? .15 : .3); }
     /// A short bridge of a town, on arches.
     static bool arched(const Road& r, double whole) { return r.way<Rail && r.way>Trunk && !r.link && !r.ramp && whole<62 && r.way!=Steps && (r.way<Pedestrian || r.wide>=2.4); }
+    /// Lamps along a deck, now on one side and now on the other, the first after half a gap: clearDecks() puts them up and the shader of Cities.h lays their pools on the road, the side by the number of the road.
+    static bool lit(const Road& r) { return detail::raised(r) && !r.known && r.way<=Living && r.way!=NoWay; }
+    static double lampGap(const Road& r) { return r.way<=Trunk ? 38 : 30; }
     static bool walks(const Road& r) { return r.way>=Primary && r.way<=Living && !r.link; }
     static constexpr double kWalk=2.3;
     /// What stands up along the edges, as mesh() of Town.h draws it: f(road, one end, other end, height of its foot at both, height of its top at both), the ends in units of the cell. The foot is on the ground unless somebody can pass below.
@@ -252,7 +255,7 @@ inline void clearDecks(Cell& c) {
     const auto under=[&](double x, double y, double more, bool ramps) { bool hit=false; const double e=26/unit; near.each(x-e,y-e,x+e,y+e,[&](const Near::Piece& p) { const auto& r=c.roads[std::size_t(p.road)]; if (hit || (ramps && !r.ramp)) return; const Point a=r.line[p.i-1], b=r.line[p.i]; const double dx=b.x-a.x, dy=b.y-a.y, t=std::clamp(((x-a.x)*dx+(y-a.y)*dy)/std::max(dx*dx+dy*dy,1e-9),0.,1.); hit=std::hypot(a.x+dx*t-x,a.y+dy*t-y)*unit<Decks::half(r)+(Decks::walks(r) ? Decks::kWalk : 0)+more; }); return hit; };
     std::erase_if(c.trees,[&](const Point& p) { return under(p.x,p.y,1.5,false); }); std::erase_if(c.wood,[&](const Sapling& t) { return under(t.at.x,t.at.y,1.5,false); });
     std::erase_if(c.lamps,[&](const Point& p) { return under(p.x,p.y,.3,false); }); std::erase_if(c.signals,[&](const Point& p) { return under(p.x,p.y,.2,true); }); std::erase_if(c.cars,[&](const Car& q) { if (q.road>=0) return false; const double l=std::max(double(std::hypot(q.dx,q.dy)),1e-9); if (q.kind>=Lamp) return under(q.at.x,q.at.y,1.3,false) || (q.kind==Lamp && under(q.at.x+q.dx/l*1.8/unit,q.at.y+q.dy/l*1.8/unit,0,false)); const double e=kCars[q.kind][0]*.4/unit/l; for (const double k:{-e,0.,e}) if (under(q.at.x+q.dx*k,q.at.y+q.dy*k,1.1,true)) return true; return false; });
-    for (std::size_t k=0;k<c.roads.size();++k) { const auto& r=c.roads[k]; if (!raised(r) || r.known || r.way>Living || r.way==NoWay || r.link) continue; const double gap=r.way<=Trunk ? 38 : 30; double left=gap*.5; int side=int(k&1); const double off=Decks::half(r);
+    for (std::size_t k=0;k<c.roads.size();++k) { const auto& r=c.roads[k]; if (!Decks::lit(r)) continue; const double gap=Decks::lampGap(r); double left=gap*.5; int side=int(k&1); const double off=Decks::half(r);
         for (std::size_t i=1;i<r.line.size();++i) { const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::max(std::hypot(dx,dy)*unit,1e-6); for (;left<l;left+=gap,side^=1) { const double t=left/l, s=side ? 1 : -1; Car q; q.at={std::int32_t(std::lround(r.line[i-1].x+dx*t+dy/l*off*s)),std::int32_t(std::lround(r.line[i-1].y+dy*t-dx/l*off*s))}; if (q.at.x<0 || q.at.y<0 || q.at.x>=kUnit || q.at.y>=kUnit) continue; q.dx=float(-dy/l*unit*s); q.dy=float(dx/l*unit*s); q.kind=Lamp; q.seed=std::uint8_t(i); q.kit=std::uint8_t(kit(c.lat,c.lon)); q.road=std::int32_t(k); c.cars.push_back(q); } left-=l; } }
 }
 } // namespace genesis::town
