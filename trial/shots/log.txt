@@ -1,28 +1,36 @@
-67:tyrannosaurus found {"body":"earth","lat":53.698507287520414,"lon":-66.63298284934947,"distance":58.24850884107136,"tilt":74,"heading":0,"file":"tyrannosaurus","name":"Тираннозавр","latin":"Tyrannosaurus rex","real":true,"past":true,"known":"скелеты, следы, мелкая чешуя на отпечатках кожи","guess":"окраска, складки кожи и поведение","as":null} 7 s
-  herd {"fps":23,"p95":50,"max":79} height 15.7 ground 34 [["tyrannosaurus",2,58],["edmontosaurus",13,1003],["triceratops",1,2394]]
-  near {"fps":11,"p95":101,"max":197} height 4.4 ground 35 [["tyrannosaurus",2,29],["edmontosaurus",13,981],["triceratops",1,2388]]
-  memory of wasm MB {"engine":157286400,"workers":[86507520,86507520,86507520],"fresh":[86507520,86507520,86507520],"jobs":[0,0,0],"rest":20.939999999999998,"breaths":0,"hired":0,"packs":0,"quiet":22,"high":0,"held":["earth-now","earth"]}
-67:triceratops found {"body":"earth","lat":53.756067201960754,"lon":-66.65556159092189,"distance":39.55658151516013,"tilt":74,"heading":0,"file":"triceratops","name":"Трицератопс","latin":"Triceratops horridus","real":true,"past":true,"known":"сотни черепов, отпечатки крупной чешуи с бугорками","guess":"окраска, складки кожи и поведение","as":null} 1 s
-  herd {"fps":22,"p95":52,"max":60} height 0 ground 34 [["triceratops",2,38],["edmontosaurus",12,1622],["tyrannosaurus",1,2167]]
-  near {"fps":9,"p95":124,"max":128} height 3.6 ground 34 [["triceratops",2,20],["edmontosaurus",12,1613],["tyrannosaurus",1,2159]]
-  memory of wasm MB {"engine":165675008,"workers":[78118912,78118912,78118912],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":21.850000000000016,"breaths":0,"hired":0,"packs":0,"quiet":41,"high":0,"held":["earth-now","earth"]}
-67:edmontosaurus found {"body":"earth","lat":53.76246735512654,"lon":-66.6336885468114,"distance":101.73246519273142,"tilt":74,"heading":0,"file":"edmontosaurus","name":"Эдмонтозавр","latin":"Edmontosaurus annectens","real":true,"past":true,"known":"целые мумии с кожей, гребень на шее, шипы вдоль хвоста, копыта; ходил стадами","guess":"окраска, складки кожи и поведение","as":null} 1 s
-  herd {"fps":30,"p95":38,"max":43} height 0 ground 39 [["edmontosaurus",12,98],["edmontosaurus",10,1878],["tyrannosaurus",1,2400],["triceratops",3,2483]]
-  near {"fps":9,"p95":134,"max":150} height 10.8 ground 40 [["edmontosaurus",12,51],["edmontosaurus",10,1843],["tyrannosaurus",1,2359],["triceratops",3,2441]]
-  memory of wasm MB {"engine":165675008,"workers":[78118912,78118912,86507520],"fresh":[78118912,78118912,86507520],"jobs":[0,0,0],"rest":22.010999999999836,"breaths":0,"hired":0,"packs":0,"quiet":35,"high":0,"held":["earth-now","earth"]}
-152:stegosaurus found {"body":"earth","lat":38.4505811738257,"lon":-33.40115146754836,"distance":37.42557937962393,"tilt":74,"heading":0,"file":"stegosaurus","name":"Стегозавр","latin":"Stegosaurus stenops","real":true,"past":true,"known":"полные скелеты, 17 пластин в два ряда, четыре шипа на хвосте","guess":"окраска, складки кожи и поведение","as":null} 17 s
-  herd {"fps":20,"p95":57,"max":86} height 10.1 ground 85 [["stegosaurus",2,37],["diplodocus",6,1405],["brachiosaurus",3,2047],["stegosaurus",2,2275]]
-  near {"fps":12,"p95":95,"max":101} height 3.1 ground 85 [["stegosaurus",2,19],["diplodocus",6,1396],["brachiosaurus",3,2040],["stegosaurus",2,2265]]
-  memory of wasm MB {"engine":165675008,"workers":[78118912,78118912,78118912],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":19.989999999999995,"breaths":0,"hired":0,"packs":0,"quiet":22,"high":0,"held":["earth-now","earth"]}
-152:allosaurus found {"body":"earth","lat":38.4670589289664,"lon":-33.42589210515494,"distance":37.65078348248775,"tilt":74,"heading":0,"file":"allosaurus","name":"Аллозавр","latin":"Allosaurus fragilis","real":true,"past":true,"known":"десятки скелетов, отпечатки мелкой чешуи","guess":"окраска, складки кожи и поведение","as":null} 1 s
-  herd {"fps":23,"p95":53,"max":74} height 0 ground 89 [["allosaurus",2,36],["diplodocus",7,1106],["stegosaurus",1,1656],["diplodocus",5,1751]]
-  near {"fps":12,"p95":104,"max":121} height 3.3 ground 89 [["allosaurus",2,19],["diplodocus",7,1088],["stegosaurus",1,1656],["diplodocus",5,1746]]
-  memory of wasm MB {"engine":165675008,"workers":[78118912,78118912,78118912],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":20.424999999999997,"breaths":0,"hired":0,"packs":0,"quiet":22,"high":0,"held":["earth-now","earth"]}
-152:diplodocus found {"body":"earth","lat":38.4564497674524,"lon":-33.41521557689831,"distance":163.77635900374068,"tilt":74,"heading":0,"file":"diplodocus","name":"Диплодок","latin":"Diplodocus carnegii","real":true,"past":true,"known":"полные скелеты, ряд роговых шипов вдоль спины","guess":"окраска, складки кожи и поведение","as":null} 1 s
-  herd {"fps":20,"p95":59,"max":77} height 0 ground 83 [["diplodocus",6,157],["brachiosaurus",3,715],["allosaurus",2,1629],["diplodocus",5,1963]]
-  near {"fps":11,"p95":99,"max":109} height 14.8 ground 83 [["diplodocus",6,82],["brachiosaurus",3,698],["allosaurus",2,1566],["diplodocus",5,1893]]
-  memory of wasm MB {"engine":165675008,"workers":[78118912,78118912,78118912],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":20.246999999999794,"breaths":0,"hired":0,"packs":0,"quiet":23,"high":0,"held":["earth-now","earth"]}
-152:brachiosaurus found {"body":"earth","lat":38.45685784698109,"lon":-33.42309264088964,"distance":108.70630587598694,"tilt":74,"heading":0,"file":"brachiosaurus","name":"Брахиозавр","latin":"Brachiosaurus altithorax","real":true,"past":true,"known":"неполные скелеты; длинные передние ноги и высокая шея известны и по родичу из Танзании","guess":"окраска, складки кожи и поведение","as":null} 1 s
-  herd {"fps":25,"p95":44,"max":64} height 0 ground 84 [["brachiosaurus",3,104],["diplodocus",6,688],["allosaurus",2,1263],["diplodocus",5,2236]]
-  near {"fps":9,"p95":117,"max":119} height 9.6 ground 87 [["brachiosaurus",3,54],["brachiosaurus",2,1402],["stegosaurus",1,1899]]
-  memory of wasm MB {"engine":174063616,"workers":[78118912,78118912,78118912],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":21.472999999998706,"breaths":0,"hired":0,"packs":0,"quiet":24,"high":0,"held":["earth-now","earth"]}
+67:triceratops found {"body":"earth","lat":53.70297651742529,"lon":-66.66836791707185,"distance":31.76428,"tilt":74,"heading":0,"file":"triceratops","name":"Трицератопс","latin":"Triceratops horridus","real":true,"past":true,"known":"сотни черепов, отпечатки крупной чешуи с бугорками","guess":"окраска, складки кожи и поведение","as":null} 7 s
+  herd {"fps":16,"p95":69,"max":79} height 8.4 ground 36 [["triceratops",1,32]]
+  near {"fps":8,"p95":140,"max":151} height 2.7 ground 35 [["triceratops",1,16]]
+  memory of wasm MB {"engine":159383552,"workers":[86507520,86507520,86507520],"fresh":[86507520,86507520,86507520],"jobs":[0,0,0],"rest":20.345000000000024,"breaths":0,"hired":0,"packs":0,"quiet":29,"high":0,"held":["earth-now","earth"]}
+67:edmontosaurus found {"body":"earth","lat":53.697407764971665,"lon":-66.68784952030472,"distance":89.97640000000001,"tilt":74,"heading":0,"file":"edmontosaurus","name":"Эдмонтозавр","latin":"Edmontosaurus annectens","real":true,"past":true,"known":"целые мумии с кожей, гребень на шее, шипы вдоль хвоста, копыта; ходил стадами","guess":"окраска, складки кожи и поведение","as":null} 1 s
+  herd {"fps":8,"p95":132,"max":144} height 0 ground 36 [["triceratops",1,67]]
+  near {"fps":7,"p95":154,"max":164} height 7.8 ground 34 [["edmontosaurus",9,45],["triceratops",1,1444]]
+  memory of wasm MB {"engine":192937984,"workers":[78118912,78118912,78118912],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":20.44200000000001,"breaths":0,"hired":0,"packs":0,"quiet":42,"high":0,"held":["earth-now","earth"]}
+67:tyrannosaurus found {"body":"earth","lat":53.742398956854714,"lon":-66.63178630774956,"distance":46.83724,"tilt":74,"heading":0,"file":"tyrannosaurus","name":"Тираннозавр","latin":"Tyrannosaurus rex","real":true,"past":true,"known":"скелеты, следы, мелкая чешуя на отпечатках кожи","guess":"окраска, складки кожи и поведение","as":null} 1 s
+? detail did not come: false
+  herd {"fps":7,"p95":153,"max":179} height 0 ground 35 [["edmontosaurus",9,366],["triceratops",1,1617]]
+? detail did not come: false
+  near {"fps":8,"p95":136,"max":146} height 5 ground 35 [["tyrannosaurus",2,29],["triceratops",3,2102]]
+  memory of wasm MB {"engine":219611136,"workers":[103284736,103284736,103284736],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":19.332999999999984,"breaths":0,"hired":0,"packs":0,"quiet":33,"high":0,"held":["earth-now","earth"]}
+152:allosaurus found {"body":"earth","lat":35.90817643103377,"lon":-37.040636969540365,"distance":37.65078348248775,"tilt":74,"heading":0,"file":"allosaurus","name":"Аллозавр","latin":"Allosaurus fragilis","real":true,"past":true,"known":"десятки скелетов, отпечатки мелкой чешуи","guess":"окраска, складки кожи и поведение","as":null} 7 s
+  herd {"fps":16,"p95":114,"max":124} height 10 ground 2090 [["allosaurus",2,38],["brachiosaurus",2,1366],["allosaurus",2,1433],["brachiosaurus",3,1841]]
+  near {"fps":13,"p95":85,"max":100} height 3.3 ground 2089 [["allosaurus",2,19],["brachiosaurus",2,1359],["allosaurus",2,1419],["brachiosaurus",3,1836]]
+  memory of wasm MB {"engine":229572608,"workers":[78118912,78118912,78118912],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":17.117999999999984,"breaths":0,"hired":0,"packs":0,"quiet":18,"high":0,"held":["earth-now","earth"]}
+152:diplodocus found {"body":"earth","lat":35.90723541481224,"lon":-37.018230392305874,"distance":137.73936,"tilt":74,"heading":0,"file":"diplodocus","name":"Диплодок","latin":"Diplodocus carnegii","real":true,"past":true,"known":"полные скелеты, ряд роговых шипов вдоль спины","guess":"окраска, складки кожи и поведение","as":null} 1 s
+  herd {"fps":13,"p95":84,"max":95} height 142.1 ground 2127 [["allosaurus",2,377],["brachiosaurus",4,1045],["brachiosaurus",2,1514],["allosaurus",2,1710]]
+  near {"fps":16,"p95":76,"max":84} height 14.8 ground 2116 [["diplodocus",4,69],["brachiosaurus",2,988],["allosaurus",2,2025],["stegosaurus",4,2115]]
+  memory of wasm MB {"engine":229572608,"workers":[78118912,78118912,78118912],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":14.467000000000018,"breaths":0,"hired":0,"packs":0,"quiet":16,"high":0,"held":["earth-now","earth"]}
+152:brachiosaurus found {"body":"earth","lat":35.91241260190318,"lon":-37.026555358509526,"distance":97.18407006314945,"tilt":74,"heading":0,"file":"brachiosaurus","name":"Брахиозавр","latin":"Brachiosaurus altithorax","real":true,"past":true,"known":"неполные скелеты; длинные передние ноги и высокая шея известны и по родичу из Танзании","guess":"окраска, складки кожи и поведение","as":null} 1 s
+  herd {"fps":15,"p95":78,"max":90} height 368.2 ground 2166 [["brachiosaurus",4,393],["diplodocus",4,1082],["stegosaurus",2,1202],["diplodocus",5,1399]]
+  near {"fps":13,"p95":81,"max":84} height 8.1 ground 2151 [["brachiosaurus",2,49],["stegosaurus",4,1282],["stegosaurus",3,1993],["allosaurus",2,2197]]
+  memory of wasm MB {"engine":229572608,"workers":[103284736,103284736,103284736],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":16.644999999999992,"breaths":0,"hired":0,"packs":0,"quiet":17,"high":0,"held":["earth-now","earth"]}
+now:deer found {"body":"earth","lat":48.52021101736338,"lon":15.986681571353435,"distance":28.94685,"tilt":80,"heading":0,"file":"deer","name":"Благородный олень","latin":"Cervus elaphus","real":true} 9 s
+? detail did not come: false
+  herd {"fps":15,"p95":80,"max":110} height 3.5 ground 337 [["deer",9,29],["kite",8,1261],["deer",4,1637],["deer",6,1683]]
+  near {"fps":15,"p95":77,"max":89} height 1.7 ground 335 [["deer",9,14],["kite",8,1250],["deer",4,1636],["kite",3,1670]]
+  memory of wasm MB {"engine":263127040,"workers":[111673344,111673344,120061952],"fresh":[61341696,61341696,61341696],"jobs":[0,0,0],"rest":15.289999999999974,"breaths":0,"hired":0,"packs":0,"quiet":16,"high":0,"held":["earth"]}
+now:bison found {"body":"earth","lat":45.49418666296061,"lon":-105.5014482907403,"distance":34.26363384960977,"tilt":80,"heading":0,"file":"bison","name":"Американский бизон","latin":"Bison bison","real":true} 6 s
+? detail did not come: false
+  herd {"fps":8,"p95":150,"max":159} height 5.3 ground 1023 [["bison",15,34],["vulture",4,34],["bison",8,2029],["vulture",7,2199]]
+  near {"fps":7,"p95":151,"max":163} height 2.6 ground 1023 [["vulture",4,17],["bison",15,17],["bison",8,2025],["vulture",7,2195]]
+  memory of wasm MB {"engine":271515648,"workers":[103284736,111673344,103284736],"fresh":[61341696,61341696,61341696],"jobs":[0,0,0],"rest":20.509000000000015,"breaths":0,"hired":0,"packs":0,"quiet":28,"high":0,"held":["earth"]}
