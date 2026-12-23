@@ -205,7 +205,7 @@ public:
             const auto h=dev.createPipeline(p); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h; };
         lit_=make(lit,h_.textures+2,4,"wrecks",0); bare_=make(sheet,2,2,"wrecks sheet",1); near_=make(close,2,2,"wrecks close",1); cast_=make(cast,0,1,"wrecks shadow",2);
         grownLit_=make(lit,h_.textures+3,4,"rusticles",0,true); grownBare_=make(sheet,3,2,"rusticles sheet",1,true); grownNear_=make(close,3,2,"rusticles close",1,true); grownCast_=make(cast,1,1,"rusticles shadow",2,true);
-        sheets(dev,1); gfx::TextureDesc d; d.width=kRow*4; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="rusticle places"; grownAt_=dev.createTexture(d);
+        sheets(dev,1);
         return lit_.valid() && bare_.valid() && near_.valid() && cast_.valid() && form_.valid() && look_.valid() && grownLit_.valid() && grownBare_.valid() && grownNear_.valid() && grownCast_.valid();
     }
 
@@ -434,6 +434,7 @@ private:
         }
         if (rows_.empty()) return;
         const int rows=int((rows_.size()/16+kRow-1)/kRow); rows_.resize(std::size_t(rows)*kRow*16);
+        if (!grownAt_.valid()) { gfx::TextureDesc d; d.width=kRow*4; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="rusticle places"; grownAt_=dev.createTexture(d); }
         gfx::TextureUploadDesc u; u.width=kRow*4; u.height=rows; u.rowPitchBytes=kRow*64; u.slicePitchBytes=u.rowPitchBytes*rows; u.data=rows_.data(); dev.updateTextureRegion(grownAt_,u);
     }
     void draw(gfx::Device& dev, const Frame& f, gfx::PipelineHandle pipe, const aiverse::render::mat4& clip, int kind) const {      // -1 a shadow, 0 the sheet, 1 with light

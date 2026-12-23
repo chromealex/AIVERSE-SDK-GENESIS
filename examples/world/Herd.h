@@ -52,8 +52,7 @@ public:
 
     bool init(gfx::Device& dev) override {
         using gfx::PixelFormat;
-        gfx::TextureDesc t; t.width=kWide; t.height=kMost; t.format=PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.label="herd bones"; bones_=dev.createTexture(t);
-        t={}; t.width=4; t.height=kMost; t.format=PixelFormat::RGBA16F; t.filter=gfx::Filter::Nearest; t.renderTarget=true; t.label="herd light"; light_=dev.createTexture(t);
+        gfx::TextureDesc t; t.width=4; t.height=kMost; t.format=PixelFormat::RGBA16F; t.filter=gfx::Filter::Nearest; t.renderTarget=true; t.label="herd light"; light_=dev.createTexture(t);
         const int n=air_.textures;
         if (!lightDraw_.init(dev,"herd light",{air_.glsl(0)+"uniform highp sampler2D tex"+std::to_string(n)+";\n#define BONES tex"+std::to_string(n)+kLight,n+1,3})) { error_=lightDraw_.error(); return false; }
         const std::string head=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kBlock;
@@ -66,7 +65,7 @@ public:
         p.attrs[4]={4,VertexFormat::UByte4N,offsetof(V,color)}; p.attrs[5]={5,VertexFormat::UByte4,offsetof(V,joints)}; p.attrs[6]={6,VertexFormat::UByte4N,offsetof(V,weights)};
         skinPipe_=dev.createPipeline(p); p.cull=gfx::CullMode::None; hairPipe_=dev.createPipeline(p);
         p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=1; p.depthBiasSlope=1.5f; castPipe_=dev.createPipeline(p);
-        if (!bones_.valid() || !light_.valid() || !skinPipe_.valid() || !hairPipe_.valid() || !castPipe_.valid()) { error_="herd: "+std::string(dev.lastError()); return false; }
+        if (!light_.valid() || !skinPipe_.valid() || !hairPipe_.valid() || !castPipe_.valid()) { error_="herd: "+std::string(dev.lastError()); return false; }
         rowsData_.resize(std::size_t(kWide)*kMost*4);
         return true;
     }
@@ -102,6 +101,7 @@ public:
             float* row=rowsData_.data()+std::size_t(rows_)*kWide*4; pose(k,b,f,s.level,row); row[7]=s.fade; ++rows_;
         }
         if (!rows_) return;
+        if (!bones_.valid()) { gfx::TextureDesc t; t.width=kWide; t.height=kMost; t.format=PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.label="herd bones"; bones_=dev.createTexture(t); if (!bones_.valid()) { rows_=0; for (auto& k:kinds_) for (auto& l:k->levels) l.count=0; return; } }
         dev.updateTexture(bones_,0,0,kWide,int(rows_),rowsData_.data(),kWide*16);
         if (openTargets(dev,{light_},false,true)) {
             struct { float unit[4]; } u{{float(f.unit),0,0,0}};
