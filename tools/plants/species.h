@@ -1,0 +1,68 @@
+// Trees the engine's Terra has no form for, grown by it all the same. The header goes in before a tool of Terra and stands in
+// for its list of species, its leaves and its growth; everything else is the engine's.
+//
+//   clang++ -std=c++20 -O2 -I$AIVERSE_ROOT -include tools/plants/species.h $AIVERSE_ROOT/tools/terrain/plants.cpp -pthread -o plants
+//   ./plants --out DIR --species baobab
+//
+// near.cpp and wood.cpp take it the same way.
+#pragma once
+#include "engine/world/TerraWeaveArborForms.h"
+#include "engine/world/TerraWeaveLeafForm.h"
+#include <array>
+#include <cmath>
+#include <string_view>
+
+namespace aiverse::terraweave {
+
+inline LeafForm genesisLeaf(std::string_view name) {
+    if (name!="baobab") return leafForm(name);
+    // Adansonia digitata: five to seven leaflets with whole edges on one stalk, glossy above.
+    LeafForm f; f.lengthCm=11.5f; f.widthCm=4.6f; f.petioleCm=0; f.widest=.60f; f.shoulder=.82f; f.veins=12; f.veinRise=.65f; f.gloss=.5f; f.curl=.3f; f.fingers=6;
+    return f;
+}
+
+} // namespace aiverse::terraweave
+#define leafForm genesisLeaf
+#include "engine/world/TerraWeaveCardSprig.h"      // draws the leaves above
+namespace aiverse::terraweave {
+
+inline const std::array<ArborSpecies,1>& genesisSpecies() {
+    static const auto all=[] {
+        std::array<ArborSpecies,1> out; ArborGrowthForm f;
+        // Adansonia digitata: a bottle of a trunk, few heavy limbs from its top, a flat wide crown with much sky in it.
+        f.heightCm=1500; f.crownRadiusCm=820; f.trunkRadiusCm=190; f.crownBasePermille=430; f.bolePermille=440; f.masses=17; f.massPermille=300; f.lights=3400; f.hollowPermille=350;
+        f.limbs=7; f.limbLengthPermille=300; f.limbRisePermille=800; f.stepCm=32; f.wanderPermille=260; f.droopPermille=20; f.leanPermille=30; f.twigs=2; f.twigCm=36; f.twigRisePermille=400;
+        out[0]={"baobab","baobab","baobab_bark",f,1000};
+        return out;
+    }();
+    return all;
+}
+inline const ArborSpecies* genesisFind(std::string_view name) {
+    for (const auto& s:genesisSpecies()) if (s.name==name) return &s;
+    return findArborSpecies(name);
+}
+/// A trunk as wide as a room shows its corners: more of them, and fewer cards for its thin crown.
+inline GrownTierSettings genesisTier(const ArborSpecies& s, TreeLOD level, float cardCm) {
+    auto tier=speciesTier(s,level,cardCm); if (s.name=="baobab") { tier.sides*=2; tier.sprigs=tier.sprigs*82/100; } return tier;
+}
+/// A trunk wider than a twelfth of the height is a store of water: it keeps its width up to the limbs, and they taper fast.
+inline ArborGrowth genesisGrow(const ArborGrowthForm& form, std::uint64_t seed) {
+    ArborGrowth g=growArbor(form,seed); const float fat=float(form.trunkRadiusCm);
+    if (fat*12<float(form.heightCm)) return g;
+    const float bole=float(form.heightCm)*float(form.bolePermille)*.001f; const double total=double(g.nodes[0].load);
+    for (auto& n:g.nodes) {
+        const float y=float(n.y)*.1f, share=float(double(n.load)/total), limb=fat*.95f*std::pow(share,.60f);
+        // Widest at a third of its height, a neck under the limbs.
+        const float t=std::clamp(y/bole,0.f,1.f), bottle=fat*(.90f+.10f*std::sin(std::min(1.f,t*3)*1.5708f)-.40f*t*t*t);
+        const bool trunk=n.chain==0 && y<bole*1.01f && std::hypot(float(n.x),float(n.z))*.1f<fat;
+        n.radiusUm=std::int32_t(std::max(.13f,trunk ? std::max(bottle,limb) : std::min(limb,fat*.36f))*10000);
+    }
+    for (int i:{0,1}) { g.nodes[i].y-=i ? 100 : 300; g.nodes[i].radiusUm=g.nodes[i].radiusUm*72/100; }     // the roots widen the foot by themselves
+    g.form.trunkRadiusCm=std::max(20,form.trunkRadiusCm/3);     // how far up they do, and how round the limbs are
+    return g;
+}
+
+} // namespace aiverse::terraweave
+#define speciesTier genesisTier
+#define findArborSpecies genesisFind
+#define growArbor genesisGrow
