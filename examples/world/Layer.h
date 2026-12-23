@@ -29,6 +29,13 @@ struct Torch {
     }
 };
 
+/// Stars, dots and lines are as wide on the screen whatever part of its pixels is drawn (a phone draws fewer while its card is busy).
+struct Dot {
+    static inline double part=1;        // height of what is drawn, of that of the canvas; World sets it for each picture
+    /// Pixels of a picture `height` high that a dot takes: one of the screen, more where the screen is large.
+    static double size(double height) { return std::max(1.,height/part/1080)*part; }
+};
+
 /// Everything stands in one scene at its true size and place: the Sun, planets, moons, rings, craft. A frame shows it to a
 /// layer from one body. Scene floats count from the eye: scene = turn * (point - eye) / unit, +Y is up at the camera.
 /// Depth reaches from millimetres to the far planets because every vertex shader ends with place() of kPlaceGlsl.
@@ -99,11 +106,11 @@ inline constexpr const char* kPlaceGlsl=
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
 
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint; };\n"
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
     // The weather there (Rain.h). aMist: loss of light in fog or dust at the ground, 1/m, the eye over the ground, m, the height the fog thins out in, share of the
     // day under the clouds. aFall: loss of light in what falls, 1/m, how wet the ground is, fresh snow on it, metres up to the cloud. aTint: colour of the fog,
-    // light of a lightning. wetted(): water fills the pores of a thing, and more light stays in them.
+    // light of a lightning. aHot: the glow of an air so thick and hot that it is never quite dark under it. wetted(): water fills the pores of a thing, and more light stays in them.
     "vec3 wetted(vec3 c) { return c*mix(vec3(1.0),vec3(0.50,0.52,0.56),aFall.y); }\n"
     "vec3 snowed(vec3 c,vec3 n,vec3 up,float share) { c=mix(c,wetted(c),0.35+0.65*clamp(dot(n,up),0.0,1.0)); return aSeason.x>0.0 ? mix(c,vec3(0.80,0.83,0.87),clamp(aSeason.x*1.3*share*smoothstep(0.45,0.8,dot(n,up)),0.0,1.0)) : c; }\n";
 
