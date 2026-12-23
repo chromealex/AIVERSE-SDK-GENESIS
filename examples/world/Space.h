@@ -37,6 +37,10 @@ struct Body {
     Vec at;                                 // of a system's star, neutron star or black hole, from the Sun, m, axes of space
     double fit=0;                           // how much wider than the body its overview is; 0: as wide as its rings
     bool lit=false;                         // of a black hole: its gas lights the planets that go round it (docs/film-planets.md)
+    bool own=false;                         // a star with a layer of its own: Supergiant.h or Dwarf.h, not StarBody
+    int mate=-1; bool drop=false;           // the star so close to it that gas goes over; is it drawn out by that one
+    double wide=0;                          // m: how far what belongs to it reaches, a disc or a stream
+    double spin=0, faceTurn=0; Vec face;    // of a star, see StarSpec; s in which the brighter half goes round
     bool gone=false;                        // taken out of the scene: its number stays, for numbers are never given twice
 };
 
