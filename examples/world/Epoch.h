@@ -241,14 +241,14 @@ void main(){
   float g=uGrow,b=dot(eye,rd),q=b*b-dot(eye,eye)+g*g,hit=q>0.&&b<0.?-b-sqrt(q):1e9,a=0.; vec3 l=vec3(0.);
   if(e_b.x>.003){
     vec3 N=normalize(vec3(.12,1.,.30)),A=normalize(cross(N,vec3(1.,0.,0.))),B=cross(N,A); float dn=dot(rd,N),tc=-dot(eye,N)/(abs(dn)<1e-4?1e-4:dn);
-    float jog=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));     // no stripes from the sixteen steps
-    for(int i=0;i<16;i++){
-      float t=tc+((float(i)+jog)/8.-1.)*.42/max(abs(dn),.03); if(t<.3||t>40.||t>hit)continue;
+    float jog=.42+.16*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));     // the last trace of the steps
+    for(int i=0;i<32;i++){
+      float t=tc+((float(i)+jog)/16.-1.)*.42/max(abs(dn),.03); if(t<.3||t>40.||t>hit)continue;
       vec3 x=eye+rd*t; float y=dot(x,N),r=length(x-N*y); vec2 p=vec2(dot(x,A),dot(x,B));
       // Inner dust goes round faster; it is wound up and let go in two shares, so it never becomes a thread.
       float d=0.; for(int j=0;j<2;j++){ float s=fract(uTime/90.+float(j)*.5),w=s*90.*.35*pow(max(r,1.),-1.5),c=cos(w),z=sin(w); vec2 o=mat2(c,z,-z,c)*p; float n=atan(o.y,o.x); d+=(1.-abs(2.*s-1.))*(fbm(vec3(r*2.3,vec2(cos(n),sin(n))*1.6+y*3.),4)*.7+ns(vec3(r*9.,vec2(cos(n),sin(n))*5.))*.3); }
       d=smoothstep(.42,.78,d)*exp(-y*y*16.)*smoothstep(g*1.05,g*1.05+1.1,r)*smoothstep(11.,2.,r)*smoothstep(.5,2.5,t);
-      float k=1.-exp(-d*.85*e_b.x),s=dot(x,e_sun.xyz); float dark=s<0.?smoothstep(g*.9,g*1.15,length(x-e_sun.xyz*s)):1.;     // the planet's shadow on it
+      float k=1.-exp(-d*.425*e_b.x),s=dot(x,e_sun.xyz); float dark=s<0.?smoothstep(g*.9,g*1.15,length(x-e_sun.xyz*s)):1.;     // the planet's shadow on it
       l+=(1.-a)*k*mix(vec3(.62,.40,.24),vec3(1.,.80,.58),smoothstep(-6.,7.,s))*(.10+.42*exp(-r*.45))*dark; a+=(1.-a)*k;
     }
   }
