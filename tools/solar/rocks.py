@@ -2,11 +2,13 @@
 """Asteroids, a comet and small moons for examples/solar/rock.js: real shapes, prepared in Blender.
 
     pip install bpy numpy pillow rasterio
-    python3 tools/solar/rocks.py --celestia CONTENT --usgs CACHE --tables DIR [--out examples/solar] [id ...]
+    python3 tools/solar/rocks.py --celestia CONTENT --usgs CACHE --tables DIR --pds OBJ [--out examples/solar] [id ...]
 
 CONTENT is a checkout of github.com/CelestiaProject/CelestiaContent (shape models and maps, the licence
 of each file stands beside it), CACHE keeps the Dawn models of Vesta from USGS Astrogeology, DIR is dist/data/shapes
 of the npm package @johnmorrisdotca/wakusei-planets: radius tables <moon>.js cut from the NASA PDS models.
+OBJ keeps the nuclei of comets measured from spacecraft: wild2_cart_full.tab.obj, hartley2_2012_cart.obj, tempel1_2012_cart.obj from
+https://sbn.psi.edu/pds/shape-models/ (NASA PDS, Small Bodies Node). The nucleus of Borrelly is built here, see borrelly().
 Sources and licences: examples/solar/CREDITS.md.
 
 Blender joins the seams of a model, rounds the coarse ones, thins the fine ones and bakes how much of the
@@ -22,7 +24,11 @@ import numpy as np
 from PIL import Image
 
 Image.MAX_IMAGE_PIXELS = None
-# shape: <file> a Celestia model, table:<file>, dem:vesta; map: a picture or None (drawn from the colour alone);
+# shape: <file> a Celestia model, table:<file>, pds:<file>, own:<function>, dem:vesta; map: a picture or None (drawn from the colour alone);
+# bake: the picture lies on the model by its own coordinates, not by directions from the middle; flat: the file has the long axis upright,
+# the body turns end over end; soft: rounds of smoothing against the steps of a coarse source; voxel: covered anew
+# with even triangles of this size, for sources laid out by meridians; ours: height of the relief we add where the
+# source is bare because nobody saw that side, in radii, and how rough a place must be to count as seen;
 # albedo: geometric albedo; tint: colour of the ground (linear, relative)
 BODIES = {
     "phobos": dict(shape="phobos", map="hires/phobos.jpg", albedo=.071, tint=(1.12, 1, .88)),
@@ -40,7 +46,7 @@ BODIES = {
     "telesto": dict(shape="telesto", map="medres/telesto.jpg", albedo=1.0, tint=(1.01, 1, .98)),
     "calypso": dict(shape="calypso", map="lores/calypso.jpg", albedo=1.3, tint=(1.0, 1, .99)),
     "hyperion": dict(shape="hyperion", map="medres/hyperion.jpg", albedo=.3, tint=(1.22, 1, .78)),
-    "phoebe": dict(shape="table:phoebe", map="table:phoebe-1024.webp", soft=.6, albedo=.081, tint=(1.0, 1, .98)),
+    "phoebe": dict(shape="table:phoebe", map="table:phoebe-1024.webp", dull=.6, albedo=.081, tint=(1.0, 1, .98)),
     "larissa": dict(shape="table:larissa", map=None, albedo=.09, tint=(1.02, 1, .97)),
     "proteus": dict(shape="table:proteus", map="lores/proteus.jpg", albedo=.096, tint=(1.03, 1, .95)),
     "nix": dict(shape="nix", map="medres/nix.jpg", albedo=.56, tint=(1.04, 1, .95)),
@@ -61,13 +67,26 @@ BODIES = {
     "didymos": dict(shape="didymos", map="medres/didymos.jpg", albedo=.15, tint=(1.12, 1, .85)),
     "arrokoth": dict(shape="arrokoth", map="hires/arrokoth.jpg", albedo=.21, tint=(1.62, 1, .60)),
     "churyumov-gerasimenko": dict(shape="67p", map="medres/67p.jpg", albedo=.065, tint=(1.10, 1, .90)),
+    "halley": dict(shape="halley", map=None, flat=True, soft=2, voxel=.0135, ours=(.012, .03), albedo=.04, tint=(1.05, 1, .94)),
+    "borrelly": dict(shape="own:borrelly", map=None, voxel=.0135, ours=(.024, 9), albedo=.03, tint=(1.06, 1, .93)),
+    "tempel-1": dict(shape="pds:tempel1_2012_cart.obj", map=None, voxel=.0135, ours=(.010, .025), albedo=.056, tint=(1.08, 1, .91)),
+    "wild-2": dict(shape="pds:wild2_cart_full.tab.obj", map=None, ours=(.03, 0), albedo=.059, tint=(1.07, 1, .92)),
+    "hartley-2": dict(shape="pds:hartley2_2012_cart.obj", map=None, flat=True, soft=1, voxel=.0135, ours=(.012, .03), albedo=.045, tint=(1.05, 1, .94)),
+    "gaspra": dict(shape="gaspra", map="medres/gaspra.jpg", soft=1, voxel=.0135, ours=(.010, .02), albedo=.246, tint=(1.13, 1, .86)),
+    "steins": dict(shape="steins", map="lores/steins.jpg", soft=4, ours=(.014, .02), dull=.45, albedo=.34, tint=(1.08, 1, .84)),
+    "dinkinesh": dict(shape="dinkinesh", map="medres/dinkinesh.jpg", bake=True, voxel=.0135, ours=(.022, .03), albedo=.27, tint=(1.12, 1, .84)),
+    "selam": dict(shape="selam", map="lores/selam.jpg", bake=True, ours=(.018, .03), albedo=.27, tint=(1.12, 1, .84)),
+    "donaldjohanson": dict(shape="donaldjohanson", map="medres/donaldjohanson.jpg", ours=(.012, .03), albedo=.045, tint=(1.05, 1, .93)),
+    "torifune": dict(shape="torifune", map="medres/torifune.jpg", bake=True, ours=(.014, .04), albedo=.216, tint=(1.11, 1, .86)),
+    "kamooalewa": dict(shape="kamooalewa", map="lores/kamooalewa.jpg", bake=True, flat=True, ours=(.010, .02), albedo=.5, tint=(1.05, 1, .90)),
+    "dimorphos": dict(shape="dimorphos", map="medres/dimorphos.jpg", ours=(.022, .03), albedo=.17, tint=(1.06, 1, .90)),
 }
 
 
-def cmod(path):
-    """Vertices and triangles of a binary Celestia model."""
+def cmod(path, uv=False):
+    """Vertices and triangles of a binary Celestia model, and where its picture lies, if asked."""
     b = path.read_bytes(); assert b[:16] == b"#celmodel_binary", path
-    p, base, V, F = 16, 0, [], []
+    p, base, V, F, T = 16, 0, [], [], []
     peek = lambda: struct.unpack_from("<h", b, p)[0]
     value = {1: 4, 2: 12, 3: 16, 4: 2, 7: 12}                       # bytes of a typed value
     while p < len(b):
@@ -80,13 +99,105 @@ def cmod(path):
         assert t == 1009 and peek() == 1011; p += 2; at, size = {}, 0
         while peek() != 1012: s, f = struct.unpack_from("<2h", b, p); p += 4; at[s] = size; size += (4, 8, 12, 16, 4)[f]
         p += 4; n = struct.unpack_from("<I", b, p)[0]; p += 4
-        V.append(np.frombuffer(b, np.uint8, n * size, p).reshape(n, size)[:, at[0]:at[0] + 12].copy().view("<f4")); p += n * size
+        V.append(np.frombuffer(b, np.uint8, n * size, p).reshape(n, size)[:, at[0]:at[0] + 12].copy().view("<f4"))
+        if uv: T.append(np.frombuffer(b, np.uint8, n * size, p).reshape(n, size)[:, at[5]:at[5] + 8].copy().view("<f4"))
+        p += n * size
         while peek() != 1010:
             assert peek() == 0, "triangles only"; c = struct.unpack_from("<I", b, p + 6)[0]; p += 10
             F.append(np.frombuffer(b, "<u4", c, p).reshape(-1, 3).astype(np.int64) + base); p += 4 * c
         p += 2; base += n
     v = np.concatenate(V).astype(float)
-    return v * (-1, 1, -1), np.concatenate(F)                       # Celestia's x looks to 180 degrees
+    v = v * (-1, 1, -1)                                              # Celestia's x looks to 180 degrees
+    return (v, np.concatenate(F), np.concatenate(T).astype(float)) if uv else (v, np.concatenate(F))
+
+
+def obj(path):
+    """A model of the PDS: x to longitude 0, z to the north."""
+    rows = [x.split() for x in path.read_text().splitlines()]; v = np.array([x[1:4] for x in rows if x and x[0] == "v"], float)
+    return np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1), np.array([[int(k.split("/")[0]) - 1 for k in x[1:4]] for x in rows if x and x[0] == "f"], np.int64)
+
+
+def smooth(a, b, x): x = np.clip((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x)
+
+
+def borrelly(lon=360, lat=180):
+    """Comet Borrelly. Deep Space 1 saw one side of it: a pin 8 km long and 3.2 km wide, its small end bent aside, flat-topped hills in
+    the middle. The published heights of that side are not used here, so the whole body is ours: a bent row of balls, blended, with hills."""
+    t = np.linspace(-1, 1, 41); x = 2.55 * t; y = .42 * smooth(-.1, 1.1, t) * (1 + t); r = 1.18 + .37 * smooth(.1, -.9, t) - .10 * np.exp(-((t - .15) / .3) ** 2)
+    c = np.stack([x, 0 * x, y], 1); c -= [0, 0, y.mean()]; o = np.radians(np.arange(lon) / lon * 360 - 180); a = np.radians(90 - np.arange(1, lat) / lat * 180)
+    d = np.concatenate([np.stack([np.outer(np.cos(a), np.cos(o)), np.outer(np.sin(a), np.ones(lon)), -np.outer(np.cos(a), np.sin(o))], -1).reshape(-1, 3), [[0, 1, 0], [0, -1, 0]]])
+    low, high = np.zeros(len(d)), np.full(len(d), 6.)
+    field = lambda p: -np.log(np.exp(-9 * (np.linalg.norm(p[:, None] - c[None], axis=2) - r)).sum(1)) / 9
+    for _ in range(26): m = (low + high) / 2; inside = field(d * m[:, None]) < 0; low, high = np.where(inside, m, low), np.where(inside, high, m)
+    p = d * low[:, None]; g = np.random.default_rng(19); h = np.zeros(len(d))
+    for _ in range(5):                                              # hills with flat tops and steep sides, of no round outline
+        q = p[g.integers(len(p))]; w = g.uniform(.45, .75); k = g.normal(size=(4, 3)); k *= 3 / np.linalg.norm(k, axis=1, keepdims=True); far = np.linalg.norm((p - q) * (1, 1, g.uniform(1, 1.6)), axis=1) + .16 * w * np.sin(p @ k.T + g.uniform(0, 6.28, 4)).sum(1)
+        h = np.maximum(h, g.uniform(.04, .07) * smooth(w, w * .7, far))
+    return globe(low + h, lon, lat)
+
+
+def struck(v):
+    """Dimorphos after DART: the model is of the day of the impact, 26 September 2022. Hera, November 2026: a crater across four fifths of the body
+    has flattened the side that was hit, with a long lump in the middle. The place is that of the impact (Daly et al., 2023), the depth is our guess."""
+    a, o = math.radians(-8.84), math.radians(264.30); n = np.array([math.cos(a) * math.cos(o), math.sin(a), -math.cos(a) * math.sin(o)]); v = v - (v.max(0) + v.min(0)) / 2; e = np.cross([0, 1, 0], n); e /= np.linalg.norm(e); u = np.cross(n, e)
+    h, x, y = v @ n, v @ e, v @ u; r = np.hypot(x, y * 1.5) / .060; floor = .0610 - .0085 * (1 - smooth(0, 1, r)) + .0075 * np.exp(-((x * .8 + y * .6) / .017) ** 2 - ((y * .8 - x * .6) / .0065) ** 2)
+    soft = .0012; cut = -soft * np.logaddexp(-h / soft, -floor / soft); return v + n * np.where(h > 0, cut - h, 0)[:, None]
+
+
+def lie(v): return np.stack([v[:, 1], v[:, 2], v[:, 0]], 1)
+
+
+def finish(p, t, b, seed):
+    """The sides nobody saw are bare in the sources: an ellipsoid, a smooth lump. They get a relief of ours, as the caption says."""
+    import scipy.sparse as sp
+    from mathutils import Vector, noise
+    n = len(p); I = np.concatenate([t[:, 0], t[:, 1], t[:, 2]]); J = np.concatenate([t[:, 1], t[:, 2], t[:, 0]]); A = sp.csr_matrix((np.ones(2 * len(I)), (np.concatenate([I, J]), np.concatenate([J, I]))), (n, n)); A.data[:] = 1; A = sp.diags(1 / np.asarray(A.sum(1)).ravel()) @ A
+    def blur(x, k):
+        for _ in range(k): x = A @ x
+        return x
+    def upright(p):
+        q = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]); o = np.stack([sum(np.bincount(t[:, k], q[:, a], n) for k in range(3)) for a in range(3)], 1); return o / np.maximum(np.linalg.norm(o, axis=1, keepdims=True), 1e-30)
+    for _ in range(b.get("soft", 0)): p = p + .6 * (blur(p, 1) - p); p = p - .62 * (blur(p, 1) - p)      # Taubin: rounds without shrinking
+    tall, seen = b["ours"]
+    if seen == 0:                                                   # Wild 2: the unseen side is an ellipsoid to the metre, its edge a fringe of errors
+        quad = lambda p: np.stack([p[:, 0] ** 2, p[:, 1] ** 2, p[:, 2] ** 2, p[:, 0] * p[:, 1], p[:, 1] * p[:, 2], p[:, 0] * p[:, 2], p[:, 0], p[:, 1], p[:, 2]], 1); low = p[:, 1] < -.1; on = low
+        for _ in range(60): k = np.linalg.lstsq(quad(p[on]), np.ones(on.sum()), rcond=None)[0]; miss = np.abs(quad(p) @ k - 1); on = low & (miss <= np.quantile(miss[low], .35))
+        r = np.linalg.norm(p, axis=1); d = p / r[:, None]; q = quad(d); B, C = q[:, 6:] @ k[6:], q[:, :6] @ k[:6]; egg = (np.sqrt(B * B + 4 * C) - B) / (2 * C); off = r / egg - 1
+        bare = blur((np.abs(off) < .002).astype(float), 3) > .8; bare = blur(bare.astype(float), 8) > .02; print("  unseen: %.0f%% of the points" % (bare.mean() * 100)); lift = np.where(bare, 0, off)
+        for _ in range(3000): lift = np.where(bare, A @ lift, lift)
+        p = d * (egg * (1 + lift))[:, None]; w = smooth(0, .9, blur(bare.astype(float), 6)) * bare
+    else:
+        u = upright(p); w = 1 - smooth(seen * .45, seen, blur(np.linalg.norm(u - blur(u, 3), axis=1), 30)); w = blur(w, 25); print("  bare: %.0f%% of the points" % (w.mean() * 100))
+    h = np.array([noise.fractal(Vector(x) * 2.4 + Vector((seed, 0, 0)), .95, 2.07, 6) + .5 * abs(noise.fractal(Vector(x) * 5 + Vector((0, seed, 0)), 1., 2.03, 5)) for x in p.tolist()]); h = (h - h.mean()) / h.std()
+    return p + upright(p) * (w * tall * .5 * h)[:, None]
+
+
+def baked(im, v, f, uv, width):
+    """A picture that lies on the model by its own coordinates, laid out by directions from the middle; the outermost ground is taken."""
+    from mathutils.bvhtree import BVHTree
+    W, H = width, width // 2; g = np.asarray(im, np.float32); tree = BVHTree.FromPolygons(v.tolist(), f.tolist()); far = float(np.linalg.norm(v, axis=1).max()) * 1.5
+    o = np.radians((np.arange(W) + .5) / W * 360 - 180); a = np.radians(90 - (np.arange(H) + .5) / H * 180); d = np.stack([np.outer(np.cos(a), np.cos(o)), np.outer(np.sin(a), np.ones(W)), -np.outer(np.cos(a), np.sin(o))], -1).reshape(-1, 3)
+    t = np.zeros(len(d), np.int64); q = np.zeros((len(d), 3))
+    for i, x in enumerate(d.tolist()):
+        hit = tree.ray_cast([k * far for k in x], [-k for k in x])
+        if hit[2] is not None: t[i] = hit[2]; q[i] = hit[0]
+    A, B, C = (v[f[t, k]] for k in range(3)); n = np.cross(B - A, C - A); k = np.maximum((n * n).sum(1), 1e-30); wb = (np.cross(q - A, C - A) * n).sum(1) / k; wc = (np.cross(B - A, q - A) * n).sum(1) / k
+    p = uv[f[t]]; p[:, :, 0] -= np.round(p[:, :, 0] - p[:, :1, 0]); p = p[:, 0] * (1 - wb - wc)[:, None] + p[:, 1] * wb[:, None] + p[:, 2] * wc[:, None]
+    x = p[:, 0] % 1 * g.shape[1] - .5; y = np.clip(p[:, 1] % 1 * g.shape[0] - .5, 0, g.shape[0] - 1.001); x0 = np.floor(x).astype(int); y0 = y.astype(int); fx, fy = x - x0, y - y0; at = lambda j, i: g[np.minimum(j, g.shape[0] - 1), i % g.shape[1]]
+    return Image.fromarray(np.uint8(np.clip((at(y0, x0) * (1 - fx) + at(y0, x0 + 1) * fx) * (1 - fy) + (at(y0 + 1, x0) * (1 - fx) + at(y0 + 1, x0 + 1) * fx) * fy, 0, 255).reshape(H, W) + .5))
+
+
+def model(i, a):
+    """The mesh of a body as its source gives it, its map of normals if it has one."""
+    b = BODIES[i]; kind, _, name = b["shape"].rpartition(":")
+    if kind == "dem": return vesta(a.usgs)
+    if kind == "table": return table(a.tables / (name + ".js")), None
+    if kind == "pds": v, f = obj(a.pds / name)
+    elif kind == "own": v, f = globals()[name]()
+    else: v, f = cmod(a.celestia / "models" / (name + ".cmod"))
+    if b.get("flat"): v = lie(v)
+    if i == "dimorphos": v = struck(v)
+    return (v, f), None
 
 
 def globe(radius, lon, lat):
@@ -132,25 +243,31 @@ def apply(o, kind, **k):
     m = o.modifiers.new(kind, kind); [setattr(m, a, b) for a, b in k.items()]; bpy.ops.object.modifier_apply(modifier=m.name)
 
 
-def clean(v, f, fine=52000):
+def clean(v, f, fine=52000, last=None, voxel=0):
     """Joins the seams, rounds a coarse model, thins a fine one, bakes the sky; returns vertices, triangles, sky."""
     import bpy, bmesh
     v = v / np.linalg.norm(v, axis=1).max(); o = mesh("body", v, f, True); b = bmesh.new(); b.from_mesh(o.data)
     bmesh.ops.remove_doubles(b, verts=b.verts, dist=2e-5); bmesh.ops.dissolve_degenerate(b, edges=b.edges, dist=1e-6)
     loose = [x for x in b.verts if not x.link_faces]; bmesh.ops.delete(b, geom=loose, context="VERTS"); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(o.data); b.free()
+    if voxel and len(o.data.polygons) < 9000: apply(o, "SUBSURF", levels=2)
+    if voxel: apply(o, "REMESH", mode="VOXEL", voxel_size=voxel); apply(o, "SMOOTH", factor=.5, iterations=3)      # even triangles, no poles, one skin
     n = len(o.data.polygons)
-    if n < 20000:                                                   # round between the few measured points, without shrinking
+    if n < 20000 and not voxel:                                                   # round between the few measured points, without shrinking
         was = np.array([x.co[:] for x in o.data.vertices]); apply(o, "SUBSURF", levels=2 if n < 9000 else 1); now = np.array([x.co[:] for x in o.data.vertices])
         k = np.ptp(was, 0).prod() ** (1 / 3) / np.ptp(now, 0).prod() ** (1 / 3); o.data.vertices.foreach_set("co", (now * k).ravel())
     apply(o, "TRIANGULATE"); n = len(o.data.polygons)
     if n > fine: apply(o, "DECIMATE", ratio=fine / n)
     apply(o, "TRIANGULATE")
+    if last: o.data.vertices.foreach_set("co", last(np.array([x.co[:] for x in o.data.vertices]), np.array([x.vertices[:] for x in o.data.polygons])).ravel()); o.data.update()
     s = bpy.context.scene; s.render.engine = "CYCLES"; s.cycles.samples = 96; s.world = s.world or bpy.data.worlds.new("w"); s.world.light_settings.distance = .8
     if not o.data.materials: o.data.materials.append(bpy.data.materials.new("m"))
     o.data.color_attributes.new("sky", "FLOAT_COLOR", "POINT"); o.data.color_attributes.active_color_index = 0; bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
     N = len(o.data.vertices); c = np.zeros(N * 4, np.float32); o.data.color_attributes["sky"].data.foreach_get("color", c); p = np.zeros(N * 3, np.float32); o.data.vertices.foreach_get("co", p)
     t = np.zeros(len(o.data.polygons) * 3, np.int32); o.data.polygons.foreach_get("vertices", t); bpy.data.objects.remove(o)
     p = p.reshape(-1, 3); return p / max(1, np.linalg.norm(p, axis=1).max()), t.reshape(-1, 3), c.reshape(-1, 4)[:, 0]
+
+
+def last(i): b = BODIES[i]; return (lambda p, t: finish(p, t, b, sum(map(ord, i)) % 97)) if "ours" in b else None
 
 
 def pack(v, f, sky):
@@ -185,23 +302,23 @@ def picture(b, a):
         import globes
         g = globes.filled(globes.Tif(a.usgs, b["map"][5:]).reduced(4096))[0][..., 0]; g = g / g.max()
     else:
-        im = Image.open(a.tables.parent.parent / "textures" / b["map"][6:] if b["map"].startswith("table:") else a.celestia / "textures" / b["map"]).convert("L"); w = min(im.width, 4096); g = np.asarray(im.resize((w, w // 2), Image.LANCZOS)).astype(np.float32) / 255
+        im = Image.open(a.tables.parent.parent / "textures" / b["map"][6:] if b["map"].startswith("table:") else a.celestia / "textures" / b["map"]).convert("L")
+        if b.get("bake"): v, f, uv = cmod(a.celestia / "models" / (b["shape"] + ".cmod"), True); im = baked(im, lie(v) if b.get("flat") else v, f, uv, min(im.width, 2048))
+        w = min(im.width, 4096); g = np.asarray(im.resize((w, w // 2), Image.LANCZOS)).astype(np.float32) / 255
         g = g ** 2.2
-    lat = np.cos((np.arange(g.shape[0]) + .5) / g.shape[0] * np.pi - np.pi / 2)[:, None]; mean = float((g * lat).sum() / (lat.sum() * g.shape[1])); g = np.clip(g / mean, .12, 3.2) ** b.get("soft", .85)
+    lat = np.cos((np.arange(g.shape[0]) + .5) / g.shape[0] * np.pi - np.pi / 2)[:, None]; mean = float((g * lat).sum() / (lat.sum() * g.shape[1])); g = np.clip(g / mean, .12, 3.2) ** b.get("dull", .85)
     c = np.clip(g[..., None] * level * tint, 0, 1); return Image.fromarray(np.uint8(c ** (1 / 2.2) * 255 + .5)), None
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("--celestia", type=pathlib.Path); p.add_argument("--usgs", type=pathlib.Path); p.add_argument("--tables", type=pathlib.Path)
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("--celestia", type=pathlib.Path); p.add_argument("--usgs", type=pathlib.Path); p.add_argument("--tables", type=pathlib.Path); p.add_argument("--pds", type=pathlib.Path)
     p.add_argument("--out", type=pathlib.Path, default=pathlib.Path("examples/solar")); p.add_argument("ids", nargs="*"); a = p.parse_args()
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
     if not a.ids or "rocks" in a.ids: (a.out / "rocks.bin").write_bytes(stones())
     for i in [x for x in a.ids if x != "rocks"] or ([] if a.ids else BODIES):
-        b, normals = BODIES[i], None; kind, _, name = b["shape"].rpartition(":")
-        if kind == "dem": (v, f), normals = vesta(a.usgs)
-        else: v, f = table(a.tables / (name + ".js")) if kind else cmod(a.celestia / "models" / (name + ".cmod"))
-        d = a.out / i; d.mkdir(parents=True, exist_ok=True); v, f, sky = clean(v, f, 90000 if normals else 52000); (d / "shape.bin").write_bytes(pack(v, f, sky)); im, flat = picture(b, a)
+        b = BODIES[i]; (v, f), normals = model(i, a)
+        d = a.out / i; d.mkdir(parents=True, exist_ok=True); v, f, sky = clean(v, f, 90000 if normals else 52000, last(i), BODIES[i].get("voxel", 0)); (d / "shape.bin").write_bytes(pack(v, f, sky)); im, flat = picture(b, a)
         if im: im.save(d / "color.jpg", quality=86)
         if normals: normals.save(d / "normal.webp", quality=88)
         n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); vol = float((v[f[:, 0]] * n).sum() / 6)
