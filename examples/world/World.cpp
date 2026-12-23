@@ -2138,6 +2138,11 @@ EMSCRIPTEN_KEEPALIVE const double* world_depth() {
     static double s[8]; const int i=app->hostOf(app->course.body()); const auto* a=app->giant ? app->giant->air(i) : nullptr; const double k=a ? app->giant->unit(i) : 1; if (!a || app->over>(a->top()+1e5)*k) return nullptr;
     const double R=app->space.bodies[std::size_t(i)].radius/k; const auto r=a->reading(app->over/k,R); s[0]=r.bar; s[1]=r.kelvin; s[2]=r.wind; s[3]=r.light; s[4]=r.deck; s[5]=r.measured; s[6]=app->over; s[7]=a->floor(R)*k; return s;
 }
+/// Where to stand over a planet without a star, latitude and longitude in degrees: from the side of what light there is, the band of the Milky Way behind the planet.
+EMSCRIPTEN_KEEPALIVE const double* world_aside(int body) {
+    static double s[2]; const Vec to=app->starward(body,app->sunOf(body)), north{-.867666,-.198076,.455984}, ahead=cross(north,to), v=app->space.axes(body,app->jd).in(planet::normalize(to*-.26+ahead*.95+north*.14));
+    s[0]=planet::latitude(v); s[1]=planet::longitude(v); return s;
+}
 /// The distance for world_go() that puts the eye at a height over 1 bar of a giant, tilt in degrees.
 EMSCRIPTEN_KEEPALIVE double world_reach(int body, double height, double tilt) { return app->giant ? app->giant->reach(body,height,tilt*kPi/180) : 0; }
 /// Rows of six floats: body, number of the card in its file, x and y in shares of the page, strength, rank.
