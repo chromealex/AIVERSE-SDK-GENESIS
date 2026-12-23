@@ -74,7 +74,7 @@
 
 | Что | Откуда и кто | Условия |
 | --- | --- | --- |
-| Леса, травы, льды, цвет суши (`earth-cover.jpg`, `earth-color.jpg`, `earth-photo.jpg`) | © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium; усреднено и перекрашено | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Леса, травы, льды, цвет суши (`earth-cover.jpg`, `earth-color.jpg`, `earth-photo.jpg`, `earth-photo-half.jpg`) | © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium; усреднено и перекрашено | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Высоты суши и дна | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, AWS): 3DEP, SRTM, GMTED2010 (USGS), ETOPO1 (NOAA), ArcticDEM, EU-DEM, Kartverket, Geoscience Australia, LINZ, offene Daten Österreichs, Environment Agency, Канада, INEGI | с указанием источников, полностью в [NOTICE](../../NOTICE) |
 | Высоты ледников | produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved | с этой подписью и условиями из [NOTICE](../../NOTICE) |
 | Берега | Natural Earth | общественное достояние |

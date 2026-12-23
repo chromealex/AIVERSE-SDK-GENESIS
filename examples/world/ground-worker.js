@@ -1,7 +1,7 @@
 // One worker of the ground: keeps the maps of the bodies it was given and answers with sheets.
 'use strict';
 importScripts('ground.js');
-let ground = null; const bodies = {};
+let ground = null; const bodies = {}, deeps = {};      // deeps: depths that came before the maps they belong to
 const ready = GenesisGround().then(m => { ground = m; });
 async function pixels(blob, most = Infinity) {
   const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), k = Math.min(1, most / image.width), c = new OffscreenCanvas(image.width * k, image.height * k), g = c.getContext('2d', { willReadFrequently: true });
@@ -194,21 +194,25 @@ onmessage = async e => {
     try { const pictures = []; for (const [i, b] of m.pictures.entries()) pictures.push(b ? await strips(b, m.most, i === 2) : null); postMessage({ packed: m.pack, relief: m.zipped ? await new Response(m.relief.stream().pipeThrough(new DecompressionStream('deflate'))).blob() : m.relief, pictures }); }
     catch (x) { postMessage({ packed: m.pack, why: String(x) }); } return;
   }
+  const deepen = (body, d) => held([new Uint8Array(d.buffer, d.byteOffset, d.byteLength)], p => g._world_deeps(bodies[body], p, d.length / 4));
+  if (m.sink !== undefined) { if (bodies[m.sink] !== undefined) deepen(m.sink, m.deeps); else deeps[m.sink] = m.deeps; return; }
   if (m.open !== undefined) {
     try {
+      if (m.cities) CITIES = m.cities;
+      // Lists of heights and of towns: asked for now, they are here by the time the maps lie in place.
+      const lists = m.heights ? Promise.all(['heights.json', 'dry.bin', 'geoid.bin'].map(n => load(m.heights + n).then(r => r[0]))) : null, towns = lists && sites(); if (lists) { lists.catch(() => {}); towns.catch(() => {}); }
       const size = m.pictures.flatMap(p => p ? [p.width, p.height] : [0, 0]), maps = g._world_maps(m.relief.size, ...size); let n;
       try { for (const [i, p] of [m.relief, ...m.pictures.map(p => p && p.blob), m.pictures[2] && m.pictures[2].hue].entries()) if (p) await pour(p, g._world_maps_at(maps, i)); } catch (x) { g._world_maps_drop(maps); throw x; }
       const text = new TextEncoder().encode(m.json); if (m.rock) n = held([text], t => g._world_open_rock(t, text.length, maps)); else { const w = JSON.parse(m.json).width; n = held([text], t => g._world_open(t, text.length, w, w / 2, maps)); }
       if (n < 0) throw new Error('the files do not open'); bodies[m.open] = n; if (m.rock) { postMessage({ opened: m.open }); return; }
-      if (m.cities) CITIES = m.cities;
       if (m.lola) try { const [j] = await load(m.lola + 'heights.json'); if (held([j], p => g._world_moon(bodies[m.open], p, j.length))) measured[m.open] = m.lola; } catch (x) { console.warn('heights: ' + x.message); }
       if (m.heights) try {
-        const [j, d, geo] = await Promise.all(['heights.json', 'dry.bin', 'geoid.bin'].map(n => load(m.heights + n).then(r => r[0]))), n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
+        const [j, d, geo] = await lists, n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
         if (held([j, d.subarray(4, 4 + n * 2), blocks, round], (a, b, c, q) => g._world_heights(bodies[m.open], a, j.length, b, n * 2, c, blocks.length, q, round.length))) {
-          measured[m.open] = m.heights; await sites().then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
+          measured[m.open] = m.heights; await towns.then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
         }
       } catch (x) { console.warn('heights: ' + x.message); }
-      if (m.deeps) held([new Uint8Array(m.deeps.buffer, m.deeps.byteOffset, m.deeps.byteLength)], p => g._world_deeps(bodies[m.open], p, m.deeps.length / 4));
+      const d = m.deeps || deeps[m.open]; delete deeps[m.open]; if (d) deepen(m.open, d);
       if (m.tracks) try { const [b] = await load(m.tracks); held([b], p => g._world_tracks(bodies[m.open], p, b.length)); } catch (x) { console.warn('tracks: ' + x.message); }
       postMessage({ opened: m.open });
     } catch (x) { postMessage({ failed: m.open, why: String(x) }); }
