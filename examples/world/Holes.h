@@ -20,7 +20,6 @@ namespace genesis::world {
 struct HoleSpec {
     enum Gas { None, Thin, Hot };       // Thin: a flat disc that shines by its heat; Hot: a thick clear cloud, seen by radio telescopes
     double metre=1477;                  // GM/c2, m
-    double spin=0;                      // 0..1 of the greatest, about +Y
     Gas gas=None;
     double watts=0;                     // of a thin disc: its heat follows from it
     double peak=0, even=0;              // of a thin disc drawn after a film: K of its hottest ring instead of watts; 0..1, how much is taken off what its motion does to its light
@@ -82,7 +81,7 @@ private:
             const auto h=dev.createShader(d); if (!h.valid()) error_=std::string(name)+": "+std::string(dev.lastError()); return h;
         };
         lensShader_=shader(std::string(kBlock)+kLensV,full,5,"Hole sky"); starShader_=shader(star,kStarF,4,"Hole stars");
-        const std::string light=std::string(quality.fine ? "#define FINE\n#define WAYS 96\n#define PACE .13\n#define AGAIN 4\n" : "#define WAYS 56\n#define PACE .2\n#define AGAIN 2\n")+kKerrGlsl;
+        const std::string light=std::string(quality.fine ? "#define FINE\n#define WAYS 110\n#define PACE .13\n#define AGAIN 8\n" : "#define WAYS 72\n#define PACE .2\n#define AGAIN 4\n")+kKerrGlsl;
         lensTurns_=shader(std::string(kBlock)+kLensV,rays+light+Sky::milky()+"#define RIM "+std::to_string(quality.rim)+(quality.fine ? "\n#define LAYERS 3\n#define JITTER .4\n" : "\n#define LAYERS 1\n#define JITTER 0.\n")+kGasGlsl+kHeavenGlsl+kLensTurnsF,5,"Hole sky that turns");
         starTurns_=shader(rays+light+(quality.fine ? "#define TWO 1\n" : "#define TWO 0\n")+kStarV,kStarF,4,"Hole stars that turn"); if (!lensTurns_.valid() || !starTurns_.valid()) return false;
         if (quality.points>0) { sheetShader_=shader(kSheetV,kSheetF,1,"Hole sheet"); if (!sheetShader_.valid()) return false; }
@@ -99,7 +98,7 @@ private:
     }
 public:
     const std::string& error() const { return error_; }
-    void add(int body, HoleSpec s) { s.spin=std::clamp(s.spin,0.,kerr::kMost); if (s.spin>0 && s.gas==HoleSpec::Thin) s.inner=kerr::steady(s.spin); specs_[body]=s; }
+    void add(int body, HoleSpec s) { deep_[body]=kerr::horizon(std::min(s.spin,kerr::kMost))-kerr::horizon(s.spin); s.spin=std::clamp(s.spin,0.,kerr::kMost); if (s.spin>0 && s.gas==HoleSpec::Thin) s.inner=kerr::steady(s.spin); specs_[body]=s; }
     const HoleSpec* spec(int body) const { const auto i=specs_.find(body); return i==specs_.end() ? nullptr : &i->second; }
 
     void watch(double r, double v) { watched_=true; r_=r; v_=v; }
@@ -109,7 +108,7 @@ public:
     void look(gfx::Device& dev, int body, Vec eye, const Vec turn[3], const std::vector<HoleLamp>& lamps, double seconds) {
         const auto* s=spec(body); on_=false; if (!s) return;
         const double far=length(eye)/s->metre; if (!watched_ && far>std::max(kFar,s->gas==HoleSpec::None ? 0 : s->outer*400)) return;
-        const double a=s->spin, y=length(eye)>0 ? std::clamp(normalize(eye).y,-1.,1.) : 0, r=watched_ ? r_ : std::max(far,kerr::horizon(a)*1.00025), v=watched_ ? v_ : a>0 ? kerr::Eye::hover(a,r,y) : hole::hover(r);
+        const double a=s->spin, y=length(eye)>0 ? std::clamp(normalize(eye).y,-1.,1.) : 0, r=watched_ ? r_+deep_[body] : std::max(far,kerr::horizon(a)*1.00025), v=watched_ ? v_ : a>0 ? kerr::Eye::hover(a,r,y) : hole::hover(r);
         if (std::fabs(r-madeR_)>1e-7*r || v!=madeV_ || a!=madeA_ || (a>0 && std::fabs(y-madeY_)>1e-7)) {      // from a planet every step of the eye changes r by a hair, and no ray with it
             // Beside a hole that turns the tables are only a first guess of where a star is seen: those of a hole at rest that pulls as hard here.
             double like=r; if (a>0) { turned_=kerr::Eye(a,r,y,v); turned_.edge(); like=2/(turned_.beta()*turned_.beta()); } madeA_=a; madeY_=y;
@@ -124,8 +123,8 @@ public:
     }
     bool on() const { return on_; }
     int body() const { return on_ ? body_ : -1; }
-    /// Half the angle of the shadow, radians.
-    double shadow() const { return shadow_.edge; }
+    /// Half the angle of the shadow, radians; the mean all round for a hole that turns.
+    double shadow() const { return madeA_>0 ? turned_.half() : shadow_.edge; }
     /// Seconds at the hole in one of ours, and the page must say so: the way round a giant takes hours and years, so its gas is shown faster;
     /// at the edge of a disc round a hole left by a star it takes hundredths of a second, so that one is shown slower. 1: true.
     double pace(int body) const { const auto* s=spec(body); if (!s || s->gas==HoleSpec::None) return 1; const double k=s->metre/299792458./.4; return s->metre>1e8 ? std::max(k,1.) : k; }
@@ -197,7 +196,7 @@ private:
         return u;
     }
     gfx::TextureHandle smoke_;
-    std::map<int,HoleSpec> specs_;
+    std::map<int,HoleSpec> specs_; std::map<int,double> deep_;       // deep_: how much higher the drawn horizon lies than one of a hole that turns still faster than can be drawn
     const HoleSpec* now_=nullptr;
     int body_=-1, crowdOf_=-1;
     bool on_=false, watched_=false;
@@ -387,7 +386,8 @@ vec4 follow(vec3 d,float px,out vec4 far,out float E){
   Ray s=sent(d); E=s.E; far=vec4(s.n,0.); vec3 c=vec3(0.); float cover=0., a=uSpin.x, thick=0.; vec3 l=vec3(0.); bool hot=uGas.x>1.5, thin=uGas.x>.5 && !hot; if(E<=1e-6)return vec4(0.);
   float open=pow(1./max(E,1e-3),2.6), first=hot?.5+JITTER*(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5):1.; open=1./(.6+.4*open);
   for(int i=0;i<WAYS;++i){
-    float h=stride(s)*first; first=1.; bool last=s.du<0. && -s.u>=h*s.du; if(last)h=-s.u/s.du; Ray q=onward(s,h);
+    float h=stride(s); if(hot)h=min(h,1.4*PACE*max(s.u,.6/uGas.z)/max(abs(s.du),1e-9)); h*=first; first=1.;       // a ray straight down goes round nothing, and still passes through all of the cloud
+    bool last=s.du<0. && -s.u>=h*s.du; if(last)h=-s.u/s.du; Ray q=onward(s,h);
     if(thin && cover<.995){ float side=s.n.y<0.?-1.:1., y0=side*s.n.y, y1=side*q.n.y;
       for(int k=0;k<LAYERS;++k){ float up=.022*float(LAYERS-1-k); if(!(y0>up && y1<=up))continue;
         // Where within the step: the curve through both ends with their slopes.
@@ -418,21 +418,25 @@ out vec2 vQ; out vec3 vC;
 void main(){ int id=gl_InstanceID>>TWO, other=gl_InstanceID&TWO; vec4 a=texelFetch(tex0,ivec2(id&511,id>>9),0); vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 p=a.xyz-uHome.xyz; float d=max(length(p),1e-6), m=floor(a.w)*.125-12.+5.*log(d)/2.302585-5.;
   float x=fract(a.w)*2.99573-1.05987; p/=d; vec3 s=uSpace[0].xyz*p.x+uSpace[1].xyz*p.y+uSpace[2].xyz*p.z, e=uEye.xyz;
 #ifdef PACE
-  vec3 real=s; float energy=1., miss=9.;       // the tables guess; the ray sent that way tells how far the guess is off
-  for(int k=0;k<=AGAIN;++k){
+  vec3 real=s; float energy=1., miss=9.;
 #endif
   float cs=dot(s,e); vec3 t=s-e*cs; float sn=max(length(t),1e-5), f=atan(sn,cs); t/=sn; if(other==1){ t=-t; f=6.28318531-f; }
   float y=f*.159154943*511.; int i=min(int(y),510); vec4 u=texelFetch(tex3,ivec2(i,0),0), v=texelFetch(tex3,ivec2(i+1,0),0); vec2 h=hermite(u.xy,v.xy,y-float(i),1./511.); float off=uRay.w*(exp(h.x)-1.), g=uRay.z+off;
 #ifdef PACE
-  vec3 o=t*sin(g)-e*cos(g), far; bool sky=goes(o,far,energy); miss=sky?length(far-real):9.;
-  if(k<AGAIN && miss>1e-4){ if(sky){ vec3 w=cross(far,real); float c=dot(far,real); if(c>-.9)s=normalize(c*s+cross(w,s)+w*(dot(w,s)/(1.+c))); } else s=normalize(s+(other==1?-.25:.25)*t); continue; }
+  // The table guesses; the ray sent that way tells how far the guess is off, and every next one also how the picture is stretched here (Broyden 1965).
+  // way: ln of the distance from the rim, the angle round the hole. back: what a step in the sky, away from the eye and round, does to them.
+  vec3 R=t*cos(f)-e*sin(f), P=cross(e,t), o=t, far; float sf=sin(f); vec2 way=vec2(h.x,0.), was=vec2(0.), step_=vec2(0.); mat2 back=mat2(h.y*.159154943,0.,0.,1./(sf<0.?min(sf,-.03):max(sf,.03))); bool had=false;
+  for(int k=0;k<=AGAIN;++k){ vec3 q=t*cos(way.y)+P*sin(way.y); off=uRay.w*(exp(way.x)-1.); g=min(rim_(q)+off,3.1415); o=q*sin(g)-e*cos(g);
+    if(!goes(o,far,energy)){ if(had){ step_*=.5; way-=step_; } else way.x+=.35; miss=9.; continue; }
+    vec3 lack=far-real; vec2 now=vec2(dot(lack,R),dot(lack,P)); miss=length(lack);
+    if(had){ vec2 dr=now-was, w=step_-back*dr; vec2 l=step_*back; float n=dot(l,dr); if(abs(n)>1e-9)back+=outerProduct(w,l)/n; }
+    if(miss<5e-4 || k==AGAIN)break; step_=clamp(-(back*now),vec2(-.7),vec2(.7)); was=now; had=true; way+=step_; }
 #endif
   // The lens draws a star out and makes it brighter as much as it makes it larger.
-  float grown=abs(sin(g)*(off+uRay.w)*h.y*.159154943/sn), 
 #ifdef PACE
-    E=max(energy,1e-4);
+  float grown=abs(sin(g)*(off+uRay.w)*(back[0][0]*back[1][1]-back[1][0]*back[0][1])), E=max(energy,1e-4);
 #else
-    E=max(uRay.x+uRay.y*cos(g),1e-4);
+  float grown=abs(sin(g)*(off+uRay.w)*h.y*.159154943/sn), E=max(uRay.x+uRay.y*cos(g),1e-4);
 #endif
   vec3 tint=min(vec3(exp(-.95*x),exp(-.75*abs(x)),exp(1.9*x)),1.)*shifted(1./E);
   float light=1.5*exp(-.56*m)*uHome.w*smoothstep(.01,.04,d)*min(grown,40.), size=1.+.34*clamp(3.-m,0.,5.)*min(1.,sqrt(grown));
@@ -442,11 +446,7 @@ void main(){ int id=gl_InstanceID>>TWO, other=gl_InstanceID&TWO; vec4 a=texelFet
   vec3 o=t*sin(g)-e*cos(g);
 #endif
   vec4 c=uClip[0]*o.x+uClip[1]*o.y+uClip[2]*o.z; if(light<.002 || off<=0.){ c=vec4(0.,0.,-2.,1.); light=0.; }
-  gl_Position=vec4(c.xy+q*2.6*size*max(uBack.w/length(uUp.xyz),2./1080.)*vec2(1./uSize.w,1.)*c.w,c.w*.99997,c.w); vQ=q*2.6; vC=tint*min(light,2.4);
-#ifdef PACE
-  break; }
-#endif
-}
+  gl_Position=vec4(c.xy+q*2.6*size*max(uBack.w/length(uUp.xyz),2./1080.)*vec2(1./uSize.w,1.)*c.w,c.w*.99997,c.w); vQ=q*2.6; vC=tint*min(light,2.4); }
 )";
     static constexpr const char* kStarF=R"(
 in vec2 vQ; in vec3 vC; layout(location=0) out vec4 o;

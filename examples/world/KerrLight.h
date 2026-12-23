@@ -18,7 +18,7 @@
 #include <vector>
 
 namespace genesis::world::kerr {
-inline constexpr double kPi=3.14159265358979323846, kMost=.998;       // a hole that eats gas does not turn faster (Thorne 1974)
+inline constexpr double kPi=3.14159265358979323846, kMost=.9999;       // as far as single precision draws it; a hole that eats gas stops at .998 (Thorne 1974)
 
 inline double horizon(double a) { return 1+std::sqrt(std::max(1-a*a,0.)); }
 /// Nothing here holds within the second horizon, and nobody knows what is there: an eye stays outside of it.
@@ -107,6 +107,8 @@ public:
     /// columns go once round, 0 is `on` (the way the hole turns), a quarter `up`.
     static constexpr int kRim=256;
     const std::array<double,kRim>& rim() const { return rim_; }
+    /// The mean of it all round; after edge().
+    double half() const { double s=0; for (double a:rim_) s+=a; return s/kRim; }
     void edge() {
         // Distances of such light: between the circles with and against the turn.
         const double p0=2*(1+std::cos(2./3*std::acos(-a_))), p1=2*(1+std::cos(2./3*std::acos(a_))); constexpr int N=512; std::vector<std::pair<double,double>> all;
@@ -130,7 +132,8 @@ public:
         for (int i=0;i<=N;++i) {
             put(at(i)); if (!i || tall(at(i-1))==tall(at(i))) continue;
             double in=tall(at(i)) ? at(i) : at(i-1), out=tall(at(i)) ? at(i-1) : at(i); for (int k=0;k<50;++k) { const double m=(in+out)/2; (tall(m) ? in : out)=m; }
-            for (int k=0;k<12;++k) put(in+(at(i)-at(i-1))*(tall(at(i)) ? 1 : -1)*std::pow(.25,k+1)); put(in);
+            for (int k=0;k<12;++k) put(in+(at(i)-at(i-1))*(tall(at(i)) ? 1 : -1)*std::pow(.25,k+1));
+            put(in);
         }
         std::sort(all.begin(),all.end()); if (all.empty()) return;
         for (int i=0;i<kRim;++i) {

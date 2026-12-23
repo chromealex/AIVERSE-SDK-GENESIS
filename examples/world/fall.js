@@ -68,7 +68,7 @@ function mount(parent, o) {
   function known(v, f) {
     const b = v.scene.bodies.find(b => b.id === v.state().body), q = b && b.spin || { a: 0, kind: 'assumed' };
     const spin = q.kind === 'film' ? T('Вращение из фильма: ≈100 %') : q.kind === 'assumed' ? T('Вращение не измерено, взят ноль') : T('Вращение') + ' ' + share(q.a) + ', ' + T(q.kind === 'measured' ? 'измерено' : 'оценки') + ' ' + num(q.low * 100) + '–' + share(q.high);
-    return [spin, f.inside ? T('Схлопывание неба: рисунок, не расчёт') : f.mode === 'hang' && f.r < f.rim * 1.6 ? T('Небо: как у падающего мимо вас') : f.spin > .01 ? T('Вид дыры пока без вращения') : T('Вид дыры рассчитан')];
+    return [spin, f.inside ? T('Схлопывание неба: рисунок, не расчёт') : f.mode === 'hang' && f.r < f.rim * 1.6 ? T('Небо: как у падающего мимо вас') : T('Вид дыры рассчитан')];
   }
   // Lines of a place: a text, or a text and a small line under it. The first child is what is said, the unseen ones keep the room.
   const line = (e, t) => { const [a, b] = [].concat(t); e.replaceChildren(a); if (b) { const s = document.createElement('small'); s.textContent = b; e.append(s); } return e; };
