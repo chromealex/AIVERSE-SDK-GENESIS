@@ -47,6 +47,8 @@ public:
     bool lit() const { return lamp_>4; }
     /// No day at all: whatever the sun lights in the picture is black, only the lamp's own passes show the ground.
     bool black() const { return shown_ && dark_>=1 && lit(); }
+    /// And the eye has closed to what the day lit above: the lamp's pass lays its picture over all that was drawn before it, and no other full-screen pass is needed.
+    bool blind() const { return black() && std::max({white_.x,white_.y,white_.z})<1e-4; }
     /// The lamp alone gives the picture its light: a camera at its highest gain, with grain. By day it needs none.
     bool night() const { return lit() && share_>.5; }
     SeaLife& life() { return life_; }
@@ -119,7 +121,7 @@ public:
         q.shader=bubble_; q.blend=gfx::BlendMode::Premultiplied; q.label="sea bubbles"; bubbles_=dev.createPipeline(q);
         const std::vector<gfx::PixelFormat> scene{gfx::PixelFormat::RGBA8};
         const bool ok=eyePass_.init(dev,"sea eye",{std::string(kBlock)+"layout(location=0) out vec4 o; in vec2 vUv; void main(){ vec2 c=vUv-.5; o=vec4(lGain.rgb*(1.-.45*dot(c,c)*lMisc.w),1.); }\n",0,4,scene,gfx::BlendMode::Multiply}) &&
-            lantern_.init(dev,light,map+1,map,phone_) && siltPass_.init(dev,light,slots,phone_) && lampPass_.init(dev,"sea lamp",{light+"uniform highp sampler2D tex"+std::to_string(rows)+",tex"+std::to_string(map+1)+";\n#define LAMP_GI tex"+std::to_string(rows)+"\n#define LAMP_GLOW tex"+std::to_string(map+1)+(phone_ ? "\n#define LOOKS 4\n" : "\n#define LOOKS 10\n")+Lamp::kGather+kCorners+kLamp,map+2,blocks,scene,gfx::BlendMode::Additive}) &&
+            lantern_.init(dev,light,map+1,map,phone_) && siltPass_.init(dev,light,slots,phone_) && lampPass_.init(dev,"sea lamp",{light+"uniform highp sampler2D tex"+std::to_string(rows)+",tex"+std::to_string(map+1)+";\n#define LAMP_GI tex"+std::to_string(rows)+"\n#define LAMP_GLOW tex"+std::to_string(map+1)+(phone_ ? "\n#define FILL .05\n" : "\n#define FILL .02\n#define LOOKS 10\n")+Lamp::kGather+(phone_ ? kNoCorners : kCorners)+kLamp,map+2,blocks,scene,gfx::BlendMode::Additive,false,false,false,true}) &&
             raysPass_.init(dev,"sea rays",{optics+"in vec2 vUv; void main(){ o=vec4(vec3(seaCaustic((vUv*2.-1.)*RAYS,7.,.22)*.25),1.); }\n",slots,4,scene});
         if (!ok) error_=siltPass_.error()+eyePass_.error()+lantern_.error()+lampPass_.error()+raysPass_.error();
         return ok && solid_.valid() && clear_.valid() && cast_.valid() && flakes_.valid() && bubbles_.valid();
@@ -127,6 +129,7 @@ public:
     const std::string& error() const { return error_; }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
+        sea_.unseen(false);
         if (f.body!=body_) { if (f.body==sea_.body()) shown_=false; return; }
         const bool was=shown_; shown_=close_=false;
         const double level=f.radius+sea_.model().level, high=planet::length(f.eye)-level;
@@ -140,7 +143,7 @@ public:
         if (!was) { life_.enter(); if (above_ && !instant_ && high>-1.5) { air_=0; entered_=f.eye; } }
         above_=false;
         shown_=true;
-        light(f,lens,v);
+        light(f,lens,v); sea_.unseen(blind());
         const auto side=[&](Vec axis, double k) { return planet::normalize(axis+lens.z*(-k)); };
         v.sides={side(lens.x,lens.wide[0]),side(lens.x*-1,lens.wide[0]),side(lens.y,lens.wide[1]),side(lens.y*-1,lens.wide[1])};
         v.sight=sight_; v.dark=dark_;
@@ -160,7 +163,7 @@ public:
             lantern_.shadow(dev,f,at,to,up,stage,[&](const Frame& g) { beasts(dev,g); },survey_ ? .11 : .05);
             LampBounce::Lamp l; l.at=f.eye+at; l.to=to; l.half=kHalfLight; const Vec lost=sea_.lossAlong(); const double way=std::min(ahead_,12.);
             l.colour={float(lamp_*u_.tint.x*std::exp(-lost.x*way)),float(lamp_*u_.tint.y*std::exp(-lost.y*way)),float(lamp_*u_.tint.z*std::exp(-lost.z*way))};
-            if (!bounce_) lantern_.bounce.off(); else lantern_.bounce.follow(dev,f.eye+lens.z*(-std::min(ahead_,8.)),l,[&](Vec c, double reach, Solids& q) { bedAround(c,reach,q); if (stage.solids) stage.solids(c,reach,q); },f.dt,phone_ ? 1. : 2.,instant_);
+            if (!bounce_ || phone_) lantern_.bounce.off(); else lantern_.bounce.follow(dev,f.eye+lens.z*(-std::min(ahead_,8.)),l,[&](Vec c, double reach, Solids& q) { bedAround(c,reach,q); if (stage.solids) stage.solids(c,reach,q); },f.dt,2.,instant_);
             lantern_.set(f.eye);
             lantern_.glow(dev,f.width,f.height,[&] { sea_.bind(dev,f); dev.setTexture(sea_.textures(),rays_); lantern_.bind(dev); dev.setUniforms(3,&u_,sizeof(u_)); });
         } else lantern_.bounce.off();
@@ -176,12 +179,12 @@ public:
     void blend(gfx::Device& dev, const Frame& f) override {
         if (!shown_ || f.body!=body_) return;
         const auto pass=[&](const Program& p) { p.use(dev); sea_.bind(dev,f); dev.setTexture(sea_.textures(),rays_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); };
-        pass(eyePass_);
+        const bool alone=blind(); if (!alone) pass(eyePass_);
         lantern_.bind(dev);
-        if (lamp_>0 || rayShare_>0) { lampPass_.use(dev); sea_.bind(dev,f); const int n=sea_.textures(); dev.setTexture(n,rays_); dev.setTexture(n+1,lantern_.bounce.sheet()); lantern_.bind(dev); dev.setTexture(n+3,lamp_>0 ? lantern_.sheet() : none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
+        if (lamp_>0 || rayShare_>0) { lampPass_.use(dev,alone); sea_.bind(dev,f); const int n=sea_.textures(); dev.setTexture(n,rays_); dev.setTexture(n+1,lantern_.bounce.sheet()); lantern_.bind(dev); dev.setTexture(n+3,lamp_>0 ? lantern_.sheet() : none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
         if (lots_) { dev.setPipeline(solid_); draw(dev,u_,&f,Solid); dev.setPipeline(clear_); draw(dev,u_,&f,Clear); }
         siltPass_.draw(dev);
-        dev.setPipeline(flakes_); sea_.bind(dev,f); lantern_.bind(dev); dev.setTexture(sea_.textures(),none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(phone_ ? 1100*6 : 3200*6);
+        dev.setPipeline(flakes_); sea_.bind(dev,f); lantern_.bind(dev); dev.setTexture(sea_.textures(),none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(phone_ ? 600*6 : 3200*6);
         if (air_>=0) { dev.setPipeline(bubbles_); dev.draw(phone_ ? 1800*6 : 7000*6); }
     }
     int host() const override { return body_; }
@@ -452,11 +455,16 @@ float corners(vec3 p,vec3 N,float j){ float open=0., reach=clamp(length(p)*.13,.
     if(b<.1||any(lessThan(u,vec2(.002)))||any(greaterThan(u,vec2(.998)))){ open+=1.; continue; } float gap=length(q)-groundFar(u,lensRay(u)); if(gap<.012*R+.004||gap>R*1.6+.1) open+=1.; }
   return open/float(LOOKS); }
 )";
+    // A phone looks for no corners and traces no bounce: the bed throws back an even share.
+    static constexpr const char* kNoCorners=R"(
+in vec2 vUv;
+float corners(vec3 p,vec3 N,float j){ return .85; }
+)";
     // The lamp on the bed, its beam in the water, and the shafts of the sun.
     static constexpr const char* kLamp=R"(
 void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e4), j=fract(ign()+kMore.x);
   if(lLamp.w>0.){ if(t<60.){ vec3 p=d*t, I=lampOn(p,l), N; vec4 s=sheetAt(vUv); if(lMisc.z>.5) N=normalize(textureLod(tex7,vUv,0.).rgb*2.-1.); else { N=normalize(cross(dFdx(p),dFdy(p))); if(dot(N,d)>0.) N=-N; }
-      if(s.a<5e4&&max(I.g,I.b)>1e-5){ float face=max(dot(N,l),0.), a=corners(p,N,j); if(face>0.) face*=lampShade(p,N,l,j); vec3 A=s.rgb*(I*(face+.02*a)+thrownOn(p,N)*a)*.3183*exp(-uLost.rgb*t); L+=A*1.3/(1.+max(A.r*.6,A.g)*1.3); } }      // film gives in to pale things: mud, a white shell
+      if(s.a<5e4&&max(I.g,I.b)>1e-5){ float face=max(dot(N,l),0.), a=corners(p,N,j); if(face>0.) face*=lampShade(p,N,l,j); vec3 A=s.rgb*(I*(face+FILL*a)+thrownOn(p,N)*a)*.3183*exp(-uLost.rgb*t); L+=A*1.3/(1.+max(A.r*.6,A.g)*1.3); } }      // film gives in to pale things: mud, a white shell
     L+=glowAt(vUv,t)*GLOWING+mix(vec3(.0006,.0014,.0052),vec3(.0040,.0016,.0007),lUnit.w); }      // black water is never quite black for a camera at its highest gain
   if(lGain.w>.01){ vec3 up=uUp.xyz, S=sunUnder(up); float mu=dot(d,up), e=min(min(t,28.),mu>.02?uKd.w/mu:28.), s=0., c=dot(d,S), g=.80, k=1.+g*g-2.*g*c, ph=(1.-g*g)/(k*sqrt(k))*.24;
     for(int i=0;i<10;i++){ float r=e*(float(i)+j)/10.; vec3 p=d*r, q=p+S*(max(uKd.w-dot(p,up),0.)/max(dot(S,up),.35)); vec2 u=vec2(dot(q-up*dot(q,up),wEast.xyz),dot(q-up*dot(q,up),wNorth.xyz))/RAYS; float in1=smoothstep(1.,.75,max(abs(u.x),abs(u.y)));
