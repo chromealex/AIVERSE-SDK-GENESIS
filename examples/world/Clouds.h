@@ -10,6 +10,7 @@
 // melts. The clock of the weather is the layer's own: moving the hour of the day or the camera never makes it jump. It runs
 // faster the higher the eye is, pace() says how many times.
 #include "CloudAir.h"
+#include "../planet/Weather.h"
 #include <functional>
 #include <map>
 #include <memory>
@@ -77,6 +78,15 @@ public:
     void effort(double e) { effort_=std::clamp(e,.3,1.0); }
     /// How many times faster than in truth the weather of a body moves in the last picture; 0: it has no clouds.
     double pace(int body) const { const auto i=planets_.find(body); return i==planets_.end() || !i->second->seen ? 0 : i->second->pace; }
+    /// The sky over a place becomes what somebody wants to see: amount -1..2, height of the tops 0..1, how torn; sure 0: as it was. It changes within some seconds.
+    void wish(int body, Vec dir, double amount, double top, double torn, bool sure) {
+        const auto i=planets_.find(body); if (i==planets_.end()) return; Planet& p=*i->second; std::copy(p.want,p.want+4,p.wantFrom);
+        if (sure) { p.wishAt=dir; if (p.want[2]<=0) { p.wantFrom[0]=amount; p.wantFrom[1]=top; p.wantFrom[3]=torn; } p.wantTo[0]=amount; p.wantTo[1]=top; p.wantTo[2]=1; p.wantTo[3]=torn; } else { std::copy(p.want,p.want+4,p.wantTo); p.wantTo[2]=0; }
+        p.turned=0;
+    }
+    /// Fog and rain before the clouds, the same numbers as in the air of the body (CloudAir::weather).
+    void weather(int body, float4 mist, float4 fall, float4 tint) { const auto i=planets_.find(body); if (i!=planets_.end()) i->second->air.weather(mist,fall,tint); }
+    const CloudSky* sky(int body) const { const auto i=planets_.find(body); return i==planets_.end() ? nullptr : &i->second->sky; }
     /// For stills: the weather of all planets this many seconds on.
     void later(double seconds) { for (auto& [i,p]:planets_) { p->age+=seconds; p->painted=p->middle=false; } }
     /// Draws everything a view needs at once, for stills.
@@ -91,6 +101,7 @@ public:
         p->drawn=false;
         asked_=true;
         const bool ready=noise_.step(dev,instant_ ? 1<<30 : 6);
+        turn(*p,f.dt);
         const Vec blown=blow(*p,f);
         const Lens lens=Lens::of(f);
         p->air.prepare(dev,f,lens);
@@ -113,12 +124,13 @@ public:
         }
         p->eye=f.eye; p->seen=true; p->lens=lens;
         if (veil && p->drawn && ++wait_>=12) {
-            if (!thin_.valid()) { thin_=target(dev,kVeilWide,kVeilHigh,gfx::PixelFormat::RGBA8,false,"clouds over the marks"); veil_.init(dev,"clouds over the marks",{kVeil,1,0,{gfx::PixelFormat::RGBA8}}); }
-            if (veil_.valid() && openTargets(dev,{thin_},true,true)) { wait_=0; veil_.use(dev); dev.setTexture(0,p->pass.color()); dev.draw(3); veil(); dev.endPass(); }
+            if (!thin_.valid()) { thin_=target(dev,kVeilWide,kVeilHigh,gfx::PixelFormat::RGBA8,false,"clouds over the marks"); veil_.init(dev,"clouds over the marks",{std::string("uniform sampler2D tex0,tex1,tex2;\n#define uNear tex1\n#define uWorld tex2\n")+kBlock+kSky+kSheets+planet::WeatherRules::kPourGlsl+kVeil,3,2,{gfx::PixelFormat::RGBA8}}); }
+            if (veil_.valid() && openTargets(dev,{thin_},true,true)) { wait_=0; veil_.use(dev); dev.setTexture(0,p->pass.color()); dev.setTexture(1,p->near.valid() ? p->near : p->world); dev.setTexture(2,p->world); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.draw(3); veil(); dev.endPass(); }
         }
     }
     /// How much of the light passes the clouds, coarsely over the picture: called now and then with it bound for reading, R 0..255,
-    /// rows from below. For marks that a thick cloud should hide.
+    /// rows from below. For marks that a thick cloud should hide. G, B: the cloud over the eye, (amount+1)/3 and the height of its top, the same in every
+    /// point; A: how hard it rains round the eye, a map of 120 km.
     static constexpr int kVeilWide=96, kVeilHigh=54;
     std::function<void()> veil;
 
@@ -150,6 +162,16 @@ public:
         return true;
     }
 
+    /// The sheets of the weather for whoever has to know what hangs over a place: weatherFrom(), weatherAt(), cloudDepth(). As shadeGlsl(), two textures from `tex`, the block in `slot`.
+    static std::string weatherGlsl(int slot, int tex) {
+        std::string b=kBlock; b.replace(b.find("U1"),2,"U"+std::to_string(slot)); const auto a="tex"+std::to_string(tex), w="tex"+std::to_string(tex+1);
+        return "uniform sampler2D "+a+","+w+";\n#define uNear "+a+"\n#define uWorld "+w+"\n"+b+kSky+kSheets;
+    }
+    bool bindWeather(gfx::Device& dev, int body, int slot, int tex) const {
+        const auto i=planets_.find(body); if (i==planets_.end() || !i->second->world.valid()) return false; const Planet& p=*i->second;
+        dev.setTexture(tex,p.near.valid() ? p.near : p.world); dev.setTexture(tex+1,p.world); dev.setUniforms(slot,&p.block,sizeof(p.block)); return true;
+    }
+
     /// Only a planet with clouds in the picture waits for the noise.
     double ready() const override { return std::exchange(asked_,false) ? noise_.share() : 1; }
     const std::string& error() const { return error_; }
@@ -165,13 +187,13 @@ public:
 
 private:
     static constexpr const char* kVeil=R"(
-uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o;
-void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
+in vec2 vUv; layout(location=0) out vec4 o;
+void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.),e)), y=cross(e,x); weatherFrom(e); vec2 w=weatherAt(e,300.), g=(vUv-.5)*1.2e5/cGale.w; o=vec4(texture(tex0,vUv).a,(w.x+1.)/3.,w.y,pourOf(weatherAt(normalize(e+x*g.x+y*g.y),1500.))); }
 )";
     Program veil_; gfx::TextureHandle thin_; int wait_=0;
     // As kBlock.
     static constexpr int kStorms=10;
-    struct Block { float4 eye, deck, gale, blow, sheet[3], wide, at[6], gone, more, storm[2*kStorms]; };
+    struct Block { float4 eye, deck, gale, blow, sheet[3], wide, at[6], gone, more, storm[2*kStorms], wish, want; };
     struct Planet {
         CloudSky sky; CloudAir air; VolumePass pass; Block block{}; Lens lens;
         gfx::TextureHandle map, world, spare, near, next;
@@ -179,6 +201,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
         double pace=1, age=4e5, worldAge=0, midAge=0, two[4]={0,0,1,0}, nextAge=0, nextTwo[4]={0,0,1,0}, wide[2]={150e3,1200e3};
         int row=-1;                                     // of the next sheet of the whole planet, below 0: none is being drawn
         struct Square { Vec mid, midX, midY; double age=0, wide[2]={0,0}; Block block{}; } coming; int part=-1;       // the squares being drawn into `next`, below 0: none
+        Vec wishAt{0,1,0}; double want[4]={0,0,0,0}, wantFrom[4]={0,0,0,0}, wantTo[4]={0,0,0,0}, turned=1; int turns=0; bool stale=false, late=false;      // turned: 0..1, the way from one sky to the other
         bool afar=false, seen=false, drawn=false, painted=false, middle=false, high=false;
         void shutdown(gfx::Device& dev) { drop(dev,map); drop(dev,world); drop(dev,spare); drop(dev,near); drop(dev,next); air.shutdown(dev); pass.shutdown(dev); }
     };
@@ -232,6 +255,13 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
         for (int k=0;k<2;++k) { double x=p.age/life+(k ? 0 : .5); x-=std::floor(x); p.two[k]=(x-.5)*life; p.two[2+k]=1-std::fabs(2*x-1); }
         return by;
     }
+    // A chosen sky comes in a few steps, each of them drawn into the sheets anew: many on a computer, two on a phone.
+    void turn(Planet& p, double dt) const {
+        if (p.turned>=1) return; const int steps=quality_.parts>1 ? 2 : 8; if (instant_) p.turned=1; else p.turned=std::min(1.,p.turned+dt/2.6);
+        const int at=p.turned>=1 ? steps : int(p.turned*steps); if (at==p.turns && p.turned<1) return;
+        p.turns=p.turned>=1 ? 0 : at; const double k=double(at)/steps; for (int i=0;i<4;++i) p.want[i]=std::lerp(p.wantFrom[i],p.wantTo[i],k);
+        p.stale=true; p.late=p.late || p.turned>=1; if (instant_) p.painted=p.middle=false;
+    }
     static void block(Planet& p, const Frame& f) {
         Block& b=p.block; const CloudSky& s=p.sky;
         const double thick=std::clamp((s.topM-s.baseM)/12000,.35,2.0);
@@ -252,6 +282,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
         // Fair and foul weather by turns: two patterns that go round the planet whole, eastward in the middle latitudes.
         const double round=p.age*s.windMS/s.radius; const auto lap=[](double a) { return std::remainder(a,2*planet::kPi); };
         b.gone=pack({s.cells>0 ? lap(round) : 0,s.cells>0 ? lap(-.6*round) : lap(round*.7),p.age/6e6-std::floor(p.age/6e6)},f.altitude>3e4 ? 1 : 0); b.more=pack(sun,std::clamp((s.air.rayleighPermille-2e4)/3e4,0.0,1.0));
+        b.wish=pack(p.wishAt,std::min(1.9e5/s.radius,.5)); b.want={float(p.want[0]),float(p.want[1]),float(p.want[2]),float(p.want[3])};
     }
     void paint(gfx::Device& dev, const Planet& p, Block b, float side) {
         b.wide.z=side; b.wide.w=4.f/float(quality_.square);
@@ -266,7 +297,8 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
             if (!p.world.valid()) p.world=sheet();
             if (!openTargets(dev,{p.world},false,true)) return;
             paint(dev,p,p.block,whole); dev.endPass(); p.painted=true; p.worldAge=p.age;
-        } else if (p.row<0 && (p.age-p.worldAge)*std::fabs(p.sky.windMS)>2e4) {
+        } else if (p.row<0 && (p.late || (p.age-p.worldAge)*std::fabs(p.sky.windMS)>2e4)) {
+            p.late=false;
             if (!p.spare.valid()) p.spare=sheet();
             p.row=0; p.nextAge=p.age; std::copy(p.two,p.two+4,p.nextTwo);
         }
@@ -295,8 +327,8 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
         const Vec e=planet::normalize(f.eye);
         p.high=f.altitude>(p.high ? 1.2e6 : 1.5e6);
         Planet::Square q; q.wide[0]=std::min(p.high ? 1200e3 : 150e3,R*.45); q.wide[1]=std::min(p.high ? 2800e3 : 1200e3,R*.45);
-        if (p.middle && q.wide[0]==p.wide[0] && q.wide[1]==p.wide[1] && planet::length(e-p.mid)*R<q.wide[0]*.2 && std::fabs((p.age-p.midAge)*p.sky.windMS)<(2e3+f.altitude*.01)*(quality_.parts>1 ? 4 : 1)) return;
-        q.mid=e; q.midX=planet::normalize(planet::cross(std::fabs(e.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},e)); q.midY=planet::cross(e,q.midX); q.age=p.age;
+        if (!p.stale && p.middle && q.wide[0]==p.wide[0] && q.wide[1]==p.wide[1] && planet::length(e-p.mid)*R<q.wide[0]*.2 && std::fabs((p.age-p.midAge)*p.sky.windMS)<(2e3+f.altitude*.01)*(quality_.parts>1 ? 4 : 1)) return;
+        q.mid=e; q.midX=planet::normalize(planet::cross(std::fabs(e.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},e)); q.midY=planet::cross(e,q.midX); q.age=p.age; p.stale=false;
         Planet::Square was; was.mid=p.mid; was.midX=p.midX; was.midY=p.midY; was.age=p.midAge; std::copy(p.wide,p.wide+2,was.wide); const bool had=p.middle;
         take(q); block(p,f); q.block=p.block;
         // In parts only what may wait: the old squares, or the sheet of the whole planet, stand in until the last part is there.
@@ -330,6 +362,8 @@ layout(std140) uniform U1 {
   vec4 cGone;      // how far fair and foul weather has gone round in the middle latitudes and near the equator, its change; is the ground told by the sphere
   vec4 cMore;      // towards the star; is the air itself so thick that nothing shows through it
   vec4 cStorm[20]; // by twos: middle of a storm and its radius; how grown, how fast it turns, its angle, its sense
+  vec4 cWish;      // middle of a place whose weather somebody has chosen, its radius
+  vec4 cWant;      // the cloud wanted there: amount, height of the tops, how much of that, how torn
 };
 )";
     // What the weather is made of and how much light a column takes.
@@ -390,6 +424,7 @@ vec2 weather(vec3 n,float foot){ float e=0., lost=0., up=0.; vec4 turn=stormy(n)
     vec3 x=normalize(vec3(s.z,0.,-s.x)), y=cross(s.xyz,x); float h=atan(dot(d,y),dot(d,x))-g.z+g.w*2.3*log(r+.06)+e*.9, arm=.5+.32*cos(h)+.18*cos(2.*h+.8), rim=1.-smoothstep(.75,1.9,r), core=1.-smoothstep(.10,.34,r);
     c+=wet*g.x*rim*(vec2(.52,.45)*max(smoothstep(.42,.9,arm),core)-vec2(.20,.05)*(1.-core)*(1.-arm)); c.x-=wet*g.x*.8*(1.-smoothstep(.012,.05,r))*step(s.w,.1); }   // arms, the dry air between them, and an eye in the small strong ones
   float x=(c.x-.27)*1.25+e*1.25, w=.05+lost*.5; c.y=clamp(c.y*(1.+clamp(.85*up,-.5,.5)),0.,1.);
+  if(cWant.z>0.){ float k=cWant.z*(1.-smoothstep(.55,1.,length(n-cWish.xyz)/cWish.w)); x=mix(x,cWant.x+e*cWant.w,k); c.y=mix(c.y,clamp(cWant.y*(1.+clamp(.6*up,-.3,.3)),0.,1.),k); }
   return vec2(x>w?x:x<-w?x+w:(x+w)*(x+w)/(4.*w),c.y); }   // what is too fine to see still softens the edge
 void main(){ vec3 n; float f;
   if(cWide.z>0.){ vec2 g=(vUv*2.-1.)*cWide.z/cGale.w; n=normalize(cSheet[0].xyz+cSheet[1].xyz*g.x+cSheet[2].xyz*g.y); f=cWide.z*cWide.w; } else { float a=(vUv.x-.5)*6.2831853, b=(.5-vUv.y)*3.14159265; n=vec3(cos(b)*cos(a),sin(b),-cos(b)*sin(a)); f=-cWide.z; }
@@ -429,7 +464,7 @@ vec4 volumeMatter(vec3 p,float foot){ float b=body(p,foot,true); if(b<=0.) retur
   return vec4(1.,1.,1.,b*mix(1.,.14,smoothstep(150.,2500.,foot))); }
 vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=cEye.xyz+p, S=cMore.xyz; float r=length(w), mu=dot(w,S)/r, day=smoothstep(-.13,-.02,mu), hf=clamp((high(p)-cDeck.x)/(cDeck.y-cDeck.x)*1.6,0.,1.); vec3 L=airSky(mu)*.1013*(.22+.55*hf); if(aTorch.x>0.) L+=aTorch.rgb*torchBeam(p)*.16;
   if(day<=0.) return L; vec3 top=max(aSun.rgb,vec3(1e-6)), sun=airSun(r,mu)/top; sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62); float od=0., t=0., h=max((cDeck.y-cDeck.x)*.009,foot*.4); for(int k=0;k<5;k++){ od+=body(p+S*(t+h*.5),max(foot,h*(k<3?.35:1.3)),false)*h; if(od>30.) break; t+=h; h*=2.6; }
-  L+=top*sun*day*volumeMany(od,dot(d,S)); return L*gWisp*(1.+.22*(gWisp==1.?0.:dot(d,w)/r)); }
+  L+=top*sun*day*(volumeMany(od,dot(d,S))+.05*smoothstep(6.,30.,od)/(1.+.03*od)); return L*gWisp*(1.+.22*(gWisp==1.?0.:dot(d,w)/r)); }
 vec3 volumeGlow(vec3 p,vec4 m){ return vec3(0.); }
 )";
     // The same clouds as one sheet in the middle of the layer, for a phone: what the weather says about a place, lit by the star; where they rise

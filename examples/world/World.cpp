@@ -40,6 +40,7 @@
 #include "Swarm.h"
 #include "Vents.h"
 #include "Fountains.h"
+#include "Rain.h"
 #include "Smokes.h"
 #include "Plumes.h"
 #include "Undersea.h"
@@ -392,6 +393,24 @@ public:
         dirty=true;
     }
     /// How many times faster than in truth the clouds of a body move; 0: none.
+    // ---- the weather where the eye is (Rain.h)
+    Rain* rain=nullptr; Vec wishAt; bool wished=false; double groundC=15;
+    planet::Clime climeOf(int i) const { const auto& x=extra[std::size_t(i)]; const auto& b=space.bodies[std::size_t(i)]; if (!x.airy || b.look!=Body::Globe) return {}; return planet::Clime::of(b.id,x.pressure,x.gravity,x.rain,x.coldC,x.hotC,x.middleC); }
+    /// Another weather over this place, for the one who looks: the clouds come or go with it.
+    void wish(int k) {
+        const int i=home_; if (!rain || i<0 || climeOf(i).kind==planet::Clime::None) return; const auto w=planet::Wish(std::clamp(k,0,int(planet::Wish::Dust))); dirty=true; rain->wish=w; wished=w!=planet::Wish::Real; wishAt=eyeOver;
+        static constexpr double sky[][3]={{0,0,0},{-.6,.3,.25},{1.05,.17,.5},{1.3,.5,.45},{1.75,.95,.35},{-.35,.1,.25},{-.6,.2,.2}}; const auto& q=sky[int(w)]; if (clouds) clouds->wish(i,wishAt,q[0],q[1],q[2],wished);
+    }
+    /// True while something falls, blows or dries.
+    bool rains(int near, Vec dir, double far, double dt) {
+        if (!rain) return false; const auto& x=extra[std::size_t(near)]; const auto& b=space.bodies[std::size_t(near)];
+        if (wished && (near!=rain->host() || length(dir-wishAt)*b.radius>1.6e5)) { if (clouds) clouds->wish(rain->host(),wishAt,0,0,0,false); wished=false; rain->wish=planet::Wish::Real; }
+        const auto c=climeOf(near); Rain::Place p; p.body=near; p.dir=dir; p.ground=altitude; p.high=far-b.radius; p.radius=b.radius;
+        p.out=submerged || way.on() || aged>=0 || (era.on && !era.today) || altitude>6e4; Years::Orbit o; const auto y=yearOf(near,o); if (y.kind!=planet::YearOf::None) p.ls=seasonOf(near,o);
+        const double t=years.warmth(near,dir,p.high-altitude); groundC=p.groundC=std::isfinite(t) ? t : std::lerp(x.hotC,x.coldC,std::pow(std::fabs(dir.y),2.6))-6.5e-3*std::max(p.high-altitude,0.);
+        if (c.kind==planet::Clime::Water && altitude<2e4) { const Vec s=space.axes(near,jd).in(starward(near,sunOf(near))); p.fogged=planet::WeatherRules::fog(c,dir,jd,dot(s,dir),std::remainder(planet::longitude(s)-planet::longitude(dir),360.)>0,rain->now.cover,groundC); }
+        const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); return on;
+    }
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
     bool lately=true;          // nobody has seen a picture yet
     int blunt_=0; double moved_=-100, stood_=0;      // pageBlunt(); when the eye last moved
@@ -590,6 +609,9 @@ public:
         // Steam, a jet of water and the trail of a meteor, after the clouds: the trail hangs far over them.
         auto smoke=std::make_unique<Smokes>([this](int body, Vec dir) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : NAN; },
             [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (smokes=smoke.get(); !add(std::move(smoke))) smokes=nullptr;
+        // What falls from the clouds, after them.
+        auto wet=std::make_unique<Rain>(Rain::Hooks{[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this](int body, Vec dir) { return floorAt(body,dir); },clouds},lean ? RainQuality::phone() : RainQuality{});
+        if (rain=wet.get(); !add(std::move(wet))) rain=nullptr;
         auto r=std::make_unique<Rings>(lean ? RingQuality::phone() : RingQuality{});
         if (rings=r.get(); !add(std::move(r))) rings=nullptr;
         // Eruptions of moons and the ring they feed, over the rings of ice.
@@ -1401,7 +1423,8 @@ public:
         const bool alive=aged<0 && (!era.on || era.today) && wild(near,dir,dt);        // herds are of our days; round a body that is not there they would be looked for without end
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
         const bool goes=raft.on() && flowing>0 && raft.rides()>.5;      // the blocks of the rings pass each other
-        const bool stirs=goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100), waves=busy || stirs;     // the gas of a star boils
+        const bool falls=rains(near,dir,length(own.in(to[std::size_t(near)])),dt); if (falls && rain->still()) dirty=true;      // drying ground needs pictures, not another way to smooth them
+        const bool stirs=(falls && !rain->still()) || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100), waves=busy || stirs;     // the gas of a star boils
         // Safari keeps what is deleted, half a gigabyte and more, as long as the page draws without a stop. After a journey the scene holds its
         // breath for five seconds (it takes one to three) as soon as all has come and nobody touches it, high up where clouds and airliners hardly move, and once more when what was left behind has been given back. Any touch ends that.
         if (course.moving() || dive.on()) breaths=0;
@@ -1421,7 +1444,7 @@ public:
         const bool calm=steady>.05 && !stirs;
         // From afar not even then: a shore or a limb is one hard edge there, and a twentieth of a pixel of trembling was left in it, which the eye sees.
         const bool fine=calm && (beside || altitude<std::min(3e5,R*.05));
-        finish.set(prisma,{.history=among || alive || goes ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
+        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH);
         if (clouds) clouds->effort(tempo.effort());
@@ -1549,12 +1572,15 @@ public:
                 const int thin=x.mieFar>0 ? int(std::lround(40*clampd(std::log(std::max(d-b.radius,1.0)/2e4)/std::log(15.),0,1))) : 0;
                 // The model's air is that of a mountain top; over a large city there is ten times as much dust and smoke, up to 2 km and gone at 20.
                 if (cities && int(i)==cities->body()) { const double want=int(i)==near ? std::min(cities->paved(dir,altitude,R)*1.6,1.)*(1-clampd(std::log(std::max(altitude,1.)/2e3)/std::log(10.),0,1)) : 0; if (std::fabs(want*12-x.smoke)>.7) x.smoke=int(std::lround(want*12)); }
-                if (const int step=thin+100*x.smoke; step!=x.haze) {
-                    AirModel m=x.model; if (thin) m.miePermille*=std::pow(x.mieFar/m.miePermille,thin/40.); m.miePermille*=std::pow(9.,x.smoke/12.); x.sheets->set(m,b.radius); x.haze=step; }
+                // Dust of Mars by the time of its year and in a storm. The map from afar has the usual dust in its colours, not that of a storm.
+                const double dusty=rain && rain->host()==int(i) ? rain->haze : 1; const int storm=int(std::lround(std::log2(std::max(dusty,.5))*8));
+                if (const int step=thin+100*x.smoke+100000*storm; step!=x.haze) {
+                    AirModel m=x.model; if (thin) m.miePermille*=std::pow(x.mieFar/m.miePermille,thin/40.); m.miePermille*=std::pow(9.,x.smoke/12.)*std::exp2(std::max(storm-9,0)/8.+std::min(storm,9)/8.*(1-thin/40.)); x.sheets->set(m,b.radius); x.haze=step; }
                 a.sheets=x.sheets.get(); }
             CloudAir& sheets=x.airy ? *x.sheets : vacuum;
             const auto& own=sheets.block();
             sheets.veil(x.airy ? float(1-.55*clampd((std::log(std::max(d-b.radius,1.0))-std::log(5e3))/std::log(60.),0,1)*std::exp(-1.5*std::max(0.0,double(own.ray.y)*own.size.z+double(own.lost.y)*own.size.w-.15))) : 1.f);
+            const bool wetter=rain && x.airy && int(i)==near && rain->host()==near; if (x.airy) { const float4 none{0,0,0,0}, m=wetter ? rain->mist() : none, q=wetter ? rain->falls() : none, t=wetter ? rain->tint() : none; sheets.weather(m,q,t); if (clouds) clouds->weather(int(i),m,q,t); }
             if (x.airy || !frames) sheets.prepare(*dev,f,Lens{});
             a.block=sheets.block(); a.block.sun={f.sunColor.x*float(kPi),f.sunColor.y*float(kPi),f.sunColor.z*float(kPi),own.sun.w};
             if (!x.airy) a.block.size={float(b.radius),float(b.radius)+1,1,1};
@@ -1564,6 +1590,7 @@ public:
             f.torch.pack(a.block.torch,[](float3 v) { return v; });
             const bool inYear=int(i)!=aged && !(era.on && !era.today); v.season=inYear ? years.map(int(i)) : gfx::TextureHandle{}; years.numbers(inYear ? int(i) : -1,v.year);
             a.block.season=inYear && int(i)==near ? years.here(near,planet::normalize(f.eye),d-b.radius-altitude) : float4{0,0,0,0}; if (int(i)==home_) underEye=a.block.season;
+            if (wetter) a.block.season.x=std::max({a.block.season.x,float(rain->soaked.white),rain->soaked.wet>0 ? 1e-4f : 0.f});      // fresh snow lies as the old one does; shaders look at what is on a thing only when this is over zero
             if (b.look==Body::Hole) { x.seen=false; continue; }
             if (craft) { const auto& c=x.soil ? *x.soil : float3{b.color[0],b.color[1],b.color[2]}; craft->under(int(i),a.block,x.airy,c); }
             if (px>14 && b.look==Body::Giant) need(int(i),1);
@@ -1952,6 +1979,16 @@ EMSCRIPTEN_KEEPALIVE void world_season(double ls) { if (app->home_>=0) app->seas
 EMSCRIPTEN_KEEPALIVE const double* world_year() {
     static double s[9]; std::fill(s,s+9,0.); Years::Orbit o; const int i=app->home_; if (i<0 || app->yearOf(i,o).kind==planet::YearOf::None) return s;
     s[0]=1; s[1]=app->seasonOf(i,o); s[2]=app->chosenOf!=i; s[3]=o.tilt; s[4]=o.days; const auto& q=app->underEye; s[5]=q.x; s[6]=q.y; s[7]=q.z; s[8]=q.w; return s;
+}
+/// What the page read back of the clouds (Clouds::veil): amount and top over the eye, how hard it rains anywhere near.
+EMSCRIPTEN_KEEPALIVE void world_above(double amount, double top, double about) { if (app->rain) app->rain->above(amount,top,about); }
+/// The weather somebody wants here, planet::Wish; 0: back to the true one.
+EMSCRIPTEN_KEEPALIVE void world_wish(int kind) { app->wish(kind); }
+/// Of the place under the eye: planet::Clime::Kind, planet::Wish, how hard something falls 0..1, mm/h, share of snow, thunder, fog, dust, wind m/s, wet and white
+/// ground, C, metres to the last lightning and seconds since it (-1: none), how many times the usual dust of Mars, speed of the drops m/s, cover 0..1.
+EMSCRIPTEN_KEEPALIVE const double* world_weather() {
+    static double s[17]; std::fill(s,s+17,0.); if (!app->rain || app->home_<0) return s; const auto& r=*app->rain; const auto& w=r.now; if (r.host()!=app->home_) return s;
+    const double v[17]={double(app->climeOf(app->home_).kind),double(r.wish),w.fall,w.mmh,w.snow,w.storm,w.fog,w.dust,w.wind,r.soaked.wet,r.soaked.white,app->groundC,r.strikeAway(),r.strikeAge(),r.haze,w.speed,w.cover}; std::copy(v,v+17,s); return s;
 }
 EMSCRIPTEN_KEEPALIVE void world_lamp(double power, double x, double y) { app->searchlight(power,x,y); }
 /// For checks: what the light of craft costs.

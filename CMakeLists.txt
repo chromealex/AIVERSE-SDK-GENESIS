@@ -356,6 +356,9 @@ foreach(mode IN ITEMS 0 1)
     # The time of the year: snow, leaves, ice of the sea, frost of Mars (examples/planet/Season.h, docs/seasons.md).
     add_executable(planet_season tests/PlanetSeason.cpp)
     add_test(NAME planet_season COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/seasons.py" $<TARGET_FILE:planet_season>)
+    # What falls from the sky of a planet, how fast and out of what cloud (examples/planet/Weather.h, docs/weather.md).
+    add_executable(planet_weather tests/PlanetWeather.cpp)
+    add_test(NAME planet_weather COMMAND planet_weather)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)

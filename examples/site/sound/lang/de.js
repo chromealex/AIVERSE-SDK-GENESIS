@@ -91,5 +91,8 @@ GENESIS_LANG({
 "он нарастает, когда к нам поворачивается её горячая сторона.":"er schwillt an, wenn sich die heiße Seite uns zuwendet.",
 "удар на каждом обороте, когда её луч проходит мимо нас.":"ein Schlag bei jeder Umdrehung, wenn der Strahl an uns vorbeizieht.",
 "На экране вращение замедлено, звук не замедлен.":"Auf dem Bildschirm ist die Drehung verlangsamt, der Ton nicht.",
-"Период измерен, сила и форма ударов рассчитаны примерно.":"Die Periode ist gemessen, Stärke und Form der Schläge sind grob berechnet."
+"Период измерен, сила и форма ударов рассчитаны примерно.":"Die Periode ist gemessen, Stärke und Form der Schläge sind grob berechnet.",
+"Дождь и ветер":"Regen und Wind",
+"Гроза рядом":"Ein Gewitter in der Nähe",
+"Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этом воздухе.":"Der Donner kommt nach dem Blitz: Der Schall braucht so viele Sekunden, wie es die Schallgeschwindigkeit in dieser Luft verlangt."
 });

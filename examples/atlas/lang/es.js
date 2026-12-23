@@ -3637,5 +3637,19 @@ GENESIS_LANG({
 "Мир придуман, климат посчитан моделью.":"Este mundo es inventado; su clima lo calculó un modelo.",
 "Придуманная система":"Sistema inventado",
 "Где здесь живут: {n}":"Dónde hay vida aquí: {n}",
-"Таких миров никто не видел. Климат посчитала модель GENESIS, а существ придумали и нарисовали под этот климат.":"Nadie ha visto mundos así. El modelo GENESIS calculó el clima, y las criaturas se inventaron y dibujaron para él."
+"Таких миров никто не видел. Климат посчитала модель GENESIS, а существ придумали и нарисовали под этот климат.":"Nadie ha visto mundos así. El modelo GENESIS calculó el clima, y las criaturas se inventaron y dibujaron para él.",
+"Погода":"Tiempo",
+"Ясно":"Despejado",
+"Облачно":"Nublado",
+"Дождь":"Lluvia",
+"Метановый дождь":"Lluvia de metano",
+"Снег":"Nieve",
+"Гроза":"Tormenta",
+"Туман":"Niebla",
+"Пыльная буря":"Tormenta de polvo",
+"Как есть":"Como es",
+"{x} мм/ч":"{x} mm/h",
+"ветер {x} м/с":"viento {x} m/s",
+"Эту погоду выбрали вы":"Este tiempo lo ha elegido usted",
+"Расчёт по климату и облакам":"Calculado a partir del clima y las nubes"
 });
