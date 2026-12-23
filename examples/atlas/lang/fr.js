@@ -3700,4 +3700,10 @@ GENESIS_LANG({
 "скелеты дасплетозавра, альбертозавра, тарбозавра":"squelettes de Daspletosaurus, Albertosaurus, Tarbosaurus",
 "Анкилозавриды":"Ankylosauridés",
 "полные скелеты с бронёй из Гоби и Альберты":"squelettes complets avec leur armure du Gobi et d’Alberta",
+"Диметродон":"Dimétrodon",
+"десятки скелетов, следы: ходил, подняв живот над землёй; ближе к нам, чем к динозаврам":"des dizaines de squelettes, des empreintes : il marchait le ventre au-dessus du sol ; plus proche de nous que des dinosaures",
+"окраска, парус из сплошной кожи и поведение":"couleurs, voile de peau continue et comportement",
+"Листрозавр":"Lystrosaure",
+"тысячи скелетов на четырёх материках, мумии с голой кожей в ямочках; пережил самое большое вымирание":"des milliers de squelettes sur quatre continents, des momies à la peau nue et alvéolée ; il a survécu à la plus grande extinction",
+"окраска и поведение":"couleurs et comportement",
 });

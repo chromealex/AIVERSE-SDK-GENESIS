@@ -12,14 +12,14 @@ close(carried(drift, 47, -106), [47, -106]); close(carried(drift, 10, 40), [10, 
 assert.equal(carried(null, 47, -106), null); assert.equal(carried({ ...drift, id: { w: W, h: H, at: new Uint8Array(W * H).fill(255) } }, 10, 40), null, 'no plate, no place');
 const when = ma => table(list, { id: 'earth', nowGyr: 4.57, state: { t: 4.57 - ma / 1000 }, drift }), names = ma => { const t = when(ma); return t ? t.planets.earth.kinds.map(k => k.id || k.file) : []; };
 assert(names(67).includes('tyrannosaurus') && names(67).includes('triceratops')); assert(!names(67).includes('stegosaurus'), 'a hundred thousand centuries apart');
-for (const ma of [0, 30, 65, 260, 500, 3000]) assert.equal(when(ma), null, ma + ' million years ago is empty in the list');
+for (const ma of [0, 30, 65, 235, 260, 330, 500, 3000]) assert.equal(when(ma), null, ma + ' million years ago is empty in the list');
 assert.equal(table(list, { id: 'mars', nowGyr: 4.57, state: { t: 4.503 }, drift }), null);
 const now = when(67).planets.earth; assert(now.past && now.real); for (const k of now.kinds) for (const [s, n, w, e] of k.lands) assert(s < n && w < e && s >= -90 && n <= 90 && k.sites === undefined);
 const seen = new Set();
 for (const k of list.kinds) {
   const id = k.id || k.file; assert(!seen.has(id), id + ' twice'); seen.add(id);
   for (const w of ['name', 'latin', 'known', 'guess']) assert(k[w] && k[w].length > 3, id + ': no ' + w); assert(list.grounds[k.ground], id + ': ground');
-  assert(k.ma[0] > k.ma[1] && k.ma[0] <= 252 && k.ma[1] >= 66, id + ': its time'); assert(k.speed > .4 && k.speed < 3 && k.length > 1 && k.length < 30 && k.tall > .5 && k.tall < 14, id + ': its size');
+  assert(k.ma[0] > k.ma[1] && k.ma[0] <= 300 && k.ma[1] >= 66, id + ': its time'); assert(k.speed > .4 && k.speed < 3 && k.length > 1 && k.length < 30 && k.tall > .4 && k.tall < 14, id + ': its size');
   for (const [la, lo, r, a = k.ma[0], b = k.ma[1]] of k.sites) assert(Math.abs(la) <= 90 && Math.abs(lo) <= 180 && r > 0 && r <= 6 && a > b && a <= k.ma[0] && b >= k.ma[1], id + ': a place of finds');
   for (const e of ['.glb.gz', '.webp', '.n.webp', '.m.webp']) assert(fs.existsSync(dir + 'bygone/' + k.file + e), k.file + e);
 }

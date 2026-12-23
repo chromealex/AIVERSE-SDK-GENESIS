@@ -19,6 +19,7 @@ from beasts import Tube, ball, fbm, make, sheet, spline, step, unit  # noqa: E40
 from beast_kinds import _mix  # noqa: E402
 from dinos_kit import BIPED, HEAD, QUAD, C, both, claw_sheets, claws, eye_skin, folds, hide, horn, horn_look, lids, off, one, pupils, scales, seat, studs, tail_sway, toes  # noqa: E402
 import dinos_early  # noqa: E402
+import dinos_first  # noqa: E402
 
 # ---- Tyrannosaurus rex --------------------------------------------------------------------------------
 # 12 m, hip 3.1 m (van Bijlert et al. 2021); lips over the teeth (Cullen et al. 2023); small scales (Bell et al. 2017).
@@ -364,9 +365,10 @@ KINDS = {
 
 
 KINDS.update(dinos_early.KINDS)
+KINDS.update(dinos_first.KINDS)
 for _q in ("joints", "gait"):
     KINDS["iguanodon"][_q] = KINDS["edmontosaurus"][_q]
-for _k, _e in (("tyrannosaurus", "REX_EYE"), ("triceratops", "TRI_EYE"), ("edmontosaurus", "EDM_EYE")) + tuple((k, None) for k in dinos_early.KINDS):      # the eyes find the skin by themselves
+for _k, _e in (("tyrannosaurus", "REX_EYE"), ("triceratops", "TRI_EYE"), ("edmontosaurus", "EDM_EYE")) + tuple((k, None) for k in (*dinos_early.KINDS, *dinos_first.KINDS)):      # the eyes find the skin by themselves
     _at, _r = KINDS[_k]["eyes"][0]
     _at = seat(KINDS[_k]["parts"](), _at, _r)
     if _e:
