@@ -81,9 +81,9 @@ public:
     void instant(bool on) { instant_=on; }
 
     bool init(gfx::Device& dev) override {
-        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kBlock+kPlaceGlsl+airGlsl(4)+kModel+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+kBlock+airGlsl(4)+kShadowGlsl+kGrain+kFragment;
+        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kBlock+kPlaceGlsl+airGlsl(4)+kModel+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+kBlock+airGlsl(4)+pagedShadowGlsl()+kGrain+kFragment;
         const std::string c=std::string("#define STONE_CAST\n")+kBlock+kModel+"void main() { vec3 n; vec4 s; vec3 p=stone(n,s); gl_Position=s_clip*vec4(p,1.0); }\n";
-        gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.uniformSlots=3; s.textureSlots=7; s.label="stones";
+        gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.uniformSlots=kSunUniforms; s.textureSlots=kSunTextures; s.label="stones";
         shader_=dev.createShader(s);
         s.glslVertex=c.c_str(); s.glslFragment="void main() {}\n"; s.uniformSlots=1; s.textureSlots=2; s.label="stones, depth";
         depth_=dev.createShader(s);
@@ -126,6 +126,8 @@ public:
         if (!points_.valid() || !grounds_.contains(f.body) || f.altitude>quality_.reach*planet::Scree::kLargest || (f.altitude<-1 && over_<0)) return;
         const double over=over_>=0 ? over_ : f.altitude;
         for (auto& l : v.lists) l.clear();
+        for (auto& l : v.beside) l.clear();
+        v.beds.clear();
         const Lens lens=Lens::of(f);
         const double pixel=2*lens.wide[1]/f.height, foot=planet::length(f.eye)-over;
         const int first=planet::Scree::first(f.radius), last=planet::Scree::last(f.radius);
@@ -135,6 +137,7 @@ public:
             v.first[i]=std::uint32_t(all.size());
             all.insert(all.end(),v.lists[i].begin(),v.lists[i].end());
             v.count[i]=std::uint32_t(v.lists[i].size());
+            all.insert(all.end(),v.beside[i].begin(),v.beside[i].end()); v.cast[i]=v.count[i]+std::uint32_t(v.beside[i].size());
         }
         v.drawn=int(all.size());
         if (all.empty()) return;
@@ -185,11 +188,16 @@ public:
 
     void shadow(gfx::Device& dev, const Frame& f) override {
         const auto i=views_.find(f.body);
-        if (i==views_.end() || !i->second.drawn || f.column.texel>.3) return;
+        if (i==views_.end() || !i->second.drawn || f.column.texel>.3 || f.column.moving) return;
         Block u=i->second.block;
         std::memcpy(u.clip,f.sunClip.m,sizeof u.clip);
         dev.setPipeline(cast_);
         draw(dev,i->second,u,true);
+    }
+    /// Which stones stand depends on the eye, so a tile tells again after a part of the way over which its stones come out of the ground.
+    void casts(const Frame& f, Casts& out) override {
+        if (const auto i=views_.find(f.body); i!=views_.end() && i->second.drawn) for (const auto& b:i->second.beds) if (log_.tell(b.key,f.eye,b.step) || b.young) out.changed.push_back({b.at,b.radius});
+        log_.sweep();
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const auto i=views_.find(f.body);
@@ -236,11 +244,12 @@ private:
     using Key=std::tuple<int,int,int,int,int>;
     static Key key(int body, const planet::Tile& t) { return {body,t.face,t.level,t.x,t.y}; }
     struct View {
-        std::vector<Instance> lists[kModels*kLevels];
-        std::uint32_t first[kModels*kLevels]{}, count[kModels*kLevels]{};
+        std::vector<Instance> lists[kModels*kLevels], beside[kModels*kLevels];      // beside: out of the picture, they only throw shadows that are kept
+        std::uint32_t first[kModels*kLevels]{}, count[kModels*kLevels]{}, cast[kModels*kLevels]{};
         double close=1e300; Vec eye;                                    // metres to the nearest stone in sight, seen from there
         gfx::TextureHandle sheet; int rows=0;
         Block block{}; Air air; int drawn=0;
+        struct Near { Vec at; double radius, step; std::uint64_t key; bool young; }; std::vector<Near> beds;     // in sight, for casts()
     };
     StonesQuality quality_;
     Part parts_[kModels*kLevels];
@@ -253,7 +262,7 @@ private:
     std::set<int> grounds_;
     std::vector<Want> wants_;
     double now_=-1; int wanted_=0, have_=0, left_=0; unsigned changes_=0; Paving town_; std::vector<Vec> near_;
-    bool instant_=false; double over_=-1, ready_=-1; int readyBody_=-1;
+    bool instant_=false; double over_=-1, ready_=-1; int readyBody_=-1; CastLog log_;
 
     // Down the tree to the tiles that stand near enough to the eye. `foot`: how far from the middle of the body the ground is.
     void walk(View& v, const Frame& f, const Lens& lens, double pixel, double foot, int first, int last, const planet::Tile& t) {
@@ -293,6 +302,7 @@ private:
         const double age=instant_ ? 1 : std::clamp((now_-b.born)/.4,0.,1.);
         const float unit=float(1/f.unit);
         const double farther=reach/(planet::Scree::kLargest*.22)*(planet::Scree::kLargest/(t.side(f.radius)/planet::Scree::kSide)), wideX=lens.wide[0]*(1+std::fabs(lens.wide[2])), wideY=lens.wide[1]*(1+std::fabs(lens.wide[3]));
+        if (f.kept) v.beds.push_back({b.middle,t.side(f.radius)*.8+planet::Scree::kLargest,reach*.12,std::uint64_t(t.face)<<58|std::uint64_t(t.level)<<52|std::uint64_t(std::uint32_t(t.x))<<26|std::uint32_t(t.y),!instant_ && now_-b.born<.5});
         for (const auto& s : b.stones) {
             if (int(room(v))>=quality_.most) return; const std::size_t k0=std::size_t(&s-b.stones.data()); const int lamp=k0<b.lamp.size() ? b.lamp[k0] : 0; if (lamp==255) continue;
             const Vec p=from+Vec{s.at[0],s.at[1],s.at[2]};
@@ -300,10 +310,10 @@ private:
             if (dd>far*far) continue;
             // Beside the picture only what may throw a shadow into it.
             const double z=-planet::dot(p,lens.z), x=std::fabs(planet::dot(p,lens.x)), y=std::fabs(planet::dot(p,lens.y)), more=s.size*9;
-            if (z<-more || x>std::max(z,0.)*wideX+more || y>std::max(z,0.)*wideY+more) continue;
+            const bool out=z<-more || x>std::max(z,0.)*wideX+more || y>std::max(z,0.)*wideY+more; if (out && !f.kept) continue;       // a kept shadow stays when the eye turns: the whole tile throws it
             const double d=std::sqrt(dd), grow=std::clamp((1-d/far)/.3,0.,1.)*age;       // comes out of the ground, does not pop up
             if (grow<=.02) continue;
-            v.close=std::min(v.close,std::max(d-s.size*grow*1.4,0.));
+            if (!out) v.close=std::min(v.close,std::max(d-s.size*grow*1.4,0.));
             const double r=s.size*grow, px=r/std::max(d,r)/pixel;
             const int level=px>150 ? 4 : px>55 ? 3 : px>20 ? 2 : px>7 ? 1 : 0;
             Instance i;
@@ -323,7 +333,7 @@ private:
             i.up[0]=Y.x*tall; i.up[1]=Y.y*tall; i.up[2]=Y.z*tall; i.up[3]=std::floor(s.sand/2.56f)+128*std::floor(s.deep/2.f)+16384*std::floor(s.open/2.f)+2097152*float(s.dark);      // whole numbers a float keeps
             for (int k=0;k<3;++k) { const float c=s.color[k]/255.f; i.look[k]=c*c; }
             i.look[3]=float(s.green)+float(s.chance[1])/256+256*float(lamp);
-            v.lists[(s.kind%kModels)*kLevels+level].push_back(i);
+            (out ? v.beside : v.lists)[(s.kind%kModels)*kLevels+level].push_back(i);
             ++v.drawn;
         }
     }
@@ -331,13 +341,13 @@ private:
     void draw(gfx::Device& dev, View& v, Block& u, bool shade) {
         dev.setTexture(1,v.sheet); dev.setIndexBuffer(index_);
         for (int i=0;i<kModels*kLevels;++i) {
-            if (!v.count[i]) continue;
+            const auto n=shade ? v.cast[i] : v.count[i]; if (!n) continue;
             // The shadow of a small stone is one level coarser: it is read well above the stone and never falls on it. A large one is thrown by the
             // very model that is seen, or hollows between the two would lie in the shade as dark patches.
             const Part& p=parts_[shade && i%kLevels==1 ? i-1 : i];
             u.view[2]=float(v.first[i]);
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(points_,p.point*sizeof(Point));
-            dev.drawIndexed(p.count,p.index,0,v.count[i]);
+            dev.drawIndexed(p.count,p.index,0,n);
         }
     }
     void trim() {

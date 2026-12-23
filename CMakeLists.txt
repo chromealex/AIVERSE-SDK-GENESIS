@@ -670,6 +670,10 @@ add_test(NAME world_neutron COMMAND world_neutron)
 # The zodiacal light of examples/world/Dust.h against the measured sky.
 add_executable(world_zodiac examples/world/zodiac_check.cpp)
 add_test(NAME world_zodiac COMMAND world_zodiac)
+# The tails of comets near the Sun (docs/guests.md).
+add_executable(world_glow examples/world/glow_test.cpp)
+target_include_directories(world_glow PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
+add_test(NAME world_glow COMMAND world_glow)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")

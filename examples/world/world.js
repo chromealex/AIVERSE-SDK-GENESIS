@@ -1019,6 +1019,12 @@ async function mount(canvas, o) {
     get loading() { const s = this.state(); const again = [...missed.values()].some(t => t.n > 1); return s.share >= 1 && !again ? null : { share: s.share, lost: again }; },
     /// What did not come and is being asked for again, by name: { 'photo of earth': 'why' }.
     get missed() { return Object.fromEntries([...missed].map(([k, t]) => [k, t.why])); },
+    /// What a small map of a body can be drawn from, for those made in the page (site/here.js): the map of a planet of gas {map}, the maps of a globe
+    /// {info, files}, or the mean colour, linear, of a ball without either {color}. `of` stays the same thing as long as the map does; nothing is copied.
+    chart(id) {
+      const i = names.indexOf(id), b = scene.bodies[i], u = globes[i]; if (!b) return null; if (b.map) return { of: b.map, map: b.map };
+      if (u && b.info) return { of: u, info: b.info, files: u }; return Array.isArray(b.color) ? { of: b.color.join(), color: b.color } : null;
+    },
     go(q) { if (q.body && !this.ready_(q.body, q.fly)) return this.fetch(q.body, () => this.go(q), q.fly); asked++; if (q.body) this.ripe_(q.body); const s = this.state(), n = Object.assign({ body: s.body, lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, fly: false }, q); M._world_go(names.indexOf(n.body), n.lat, n.lon, n.distance, n.tilt, n.heading, n.fly ? 1 : 0); return this; },
     /// A planet of another star joins the scene, then `on` runs, unless the visitor has asked for something else meanwhile.
     /// One more system, in the words of systems.json, before anybody asks for a body of it: the page makes them from its catalogue.
