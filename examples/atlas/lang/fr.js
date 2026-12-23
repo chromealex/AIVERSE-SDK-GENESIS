@@ -1679,6 +1679,7 @@ GENESIS_LANG({
 "над морем {h}":"{h} au-dessus de la mer",
 "под уровнем моря {h}":"{h} sous la mer",
 "Скопировать ссылку на это место":"Copier le lien vers ce lieu",
+"Сайт обновился. Открыть новую версию":"Le site a été mis à jour. Ouvrir la nouvelle version",
 "Ссылка скопирована":"Lien copié",
 "Вариант планеты":"Version de la planète",
 "Эти виды вывела модель по условиям Земли, на самой Земле таких нет. Их сравнивают с настоящими, чтобы проверить модель.":"Le modèle a déduit ces espèces des conditions terrestres ; aucune n’existe sur la vraie Terre. On les compare aux espèces réelles pour vérifier le modèle.",

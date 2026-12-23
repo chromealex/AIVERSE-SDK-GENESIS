@@ -88,6 +88,9 @@ public:
     virtual double spacing(double step) const=0;
     /// False where nothing is at hand: the map stands in.
     virtual bool at(Vec direction,double step,Place&) const=0;
+    /// How many times brighter than the colour map the ground was seen here, one on the whole; only a survey that is toned() knows.
+    virtual double tone(Vec,double) const { return 1; }
+    virtual bool toned() const { return false; }
 };
 
 class Ground final : public Surface, private Craters {
@@ -1081,11 +1084,13 @@ private:
         }
         Three<Real> seen{zero,zero,zero};
         if (maps.pictured()) {                    // the colour a satellite saw gives the tone, the drawn ground its pattern
+            const bool toned=survey && survey->toned();
             for (int l=0;l<kLanes;++l) {
                 double u, v;
                 onMap({double(p.n.x[l]),double(p.n.y[l]),double(p.n.z[l])},u,v);
+                const double tone=toned ? survey->tone({double(p.n.x[l]),double(p.n.y[l]),double(p.n.z[l])},step) : 1;
                 const Window q=window(u,v,maps.seenWidth); const Vec c=maps.seen.empty() ? pixels(maps.tones,q) : pixels(maps.seen,maps.seenWidth,q);
-                seen.x[l]=float(c.x*c.x); seen.y[l]=float(c.y*c.y); seen.z[l]=float(c.z*c.z);
+                seen.x[l]=float(c.x*c.x*tone); seen.y[l]=float(c.y*c.y*tone); seen.z[l]=float(c.z*c.z*tone);
             }
             const double near=ramp(8000,200,step);
             const Real k=luma(col)*Real(1/luma(look.soil));

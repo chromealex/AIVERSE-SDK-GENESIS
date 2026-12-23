@@ -8,7 +8,12 @@ import zlib
 from pathlib import Path
 
 test, folder = sys.argv[1], Path(sys.argv[2])
-at = json.loads((folder / "heights.json").read_text(encoding="utf-8"))["at"]
+listed = json.loads((folder / "heights.json").read_text(encoding="utf-8"))
+at = listed["at"]
+if "tones" in listed:                       # their pieces follow those of the heights
+    if listed["tones"]["at"][0] != at[-1]:
+        sys.exit("the tones do not begin where the heights end")
+    at += listed["tones"]["at"][1:]
 packed = (folder / "heights.bin").read_bytes()
 if len(packed) != at[-1]:
     sys.exit(f"heights.bin holds {len(packed)} bytes, the list says {at[-1]}")
