@@ -44,6 +44,9 @@ for lang in sorted((EX / "atlas/lang").glob("*.js")):
     t = lang.read_text(encoding="utf-8")
     for w in words:
         check(f'"{w}":' in t, f"{lang.name}: no «{w}»")
+pinch = (EX / "site/pinch.js").read_text(encoding="utf-8")
+check(page.count('src="pinch.js"') == 1 and page.index("pinch.js") < page.index("<link"), "site/index.html: pinch.js must come first: the page keeps its size from the first touch")
+check(all(w in pinch for w in ("pan-x pan-y", "gesturestart", "touchmove", "font-size:16px")), "pinch.js: Safari on a phone would enlarge the page")
 if shutil.which("node"):
     r = subprocess.run(["node", "-e", SUMS, str(EX / "atlas/touch.js")], capture_output=True, text=True)
     check(r.returncode == 0, r.stderr.strip())

@@ -13,7 +13,7 @@ nav{position:fixed;left:16px;top:16px;display:flex;flex-wrap:wrap;gap:6px;max-wi
 const pool = [], label = v => {
   const taken = [], W = innerWidth, H = innerHeight; let used = 0;
   for (const n of v.names().sort((a, b) => a.rank - b.rank || b.strength - a.strength)) {
-    const word = n.craft ? n.craft.name.ru : n.id ? v.others[n.id]?.name?.ru || v.others[n.id]?.name || n.id : 'Млечный Путь', x = n.x * W + (n.craft ? 8 : n.radius * .71 + 6), y = n.y * H - (n.craft ? 8 : n.radius * .71 + 8), w = word.length * 7 + 14;
+    const word = n.craft ? n.craft.name.ru : n.galaxy ? n.galaxy.name.ru : n.id ? v.others[n.id]?.name?.ru || v.others[n.id]?.name || n.id : 'Млечный Путь', x = n.x * W + (n.craft ? 8 : n.radius * .71 + 6), y = n.y * H - (n.craft ? 8 : n.radius * .71 + 8), w = word.length * 7 + 14;
     if (taken.some(t => x < t[0] + t[2] && t[0] < x + w && Math.abs(y - t[1]) < 15)) continue;
     taken.push([x, y, w]); const a = pool[used] || (pool[used] = document.querySelector('#names').appendChild(document.createElement('a'))); used++;
     a.textContent = word; a.className = n.craft ? 'craft' : ''; a.hidden = false; a.style.cssText = `transform:translate(${x}px,${y}px);opacity:${n.strength}`; a.onclick = () => n.craft ? v.craft(n.id, n.craft.body) : n.id && v.show(n.id);
@@ -21,12 +21,12 @@ const pool = [], label = v => {
   for (const a of pool.slice(used)) a.hidden = true;
 };
 document.querySelector('.box input').onchange = e => view.satellites(e.target.checked);
-// An airliner under the finger: what is known of it, and a way to it. Trains have no card: they are worked out.
+// An airliner under the finger: what is known of it, and a way to it. Trains have no card here, the site has one.
 const flight = document.querySelector('#flight'), canvas = document.querySelector('canvas'); let down = null, shown = null;
 canvas.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
 canvas.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) card(view.plane(e.clientX / innerWidth, e.clientY / innerHeight)); down = null; });
 const card = f => {
-  shown = f && f.icao; flight.hidden = !f; if (!f) return;
+  if (f && !f.icao) f = null; shown = f && f.icao; flight.hidden = !f; if (!f) return;
   const old = Math.round(f.age / 60); flight.querySelector('p').textContent = `${f.call || f.icao.toUpperCase()}  ${f.type}\n${f.ground ? 'на земле' : `${Math.round(f.altitude / 100) / 10} км, ${Math.round(f.speed * 3.6)} км/ч`}\nпринят ${old < 1 ? 'меньше минуты' : old + ' мин'} назад, место сейчас рассчитано по курсу\nadsb.lol, ODbL. Окраска условная`;
 };
 flight.querySelector('button').onclick = () => shown && view.follow(shown); setInterval(() => shown && card(view.flight(shown)), 1000);
