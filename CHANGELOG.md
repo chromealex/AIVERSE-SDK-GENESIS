@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer and site: comets and asteroids that spacecraft photographed, as bodies one can land on: Halley, Borrelly, Tempel 1, Wild 2, Hartley 2, Gaspra, Šteins, Dinkinesh with its moon Selam, Donaldjohanson, Torifune, Kamoʻoalewa; Dimorphos has its measured shape with the crater of DART. Every caption says what is measured and what is ours: all of Borrelly's shape, the unseen half of Wild 2 and the depth of that crater ([docs](docs/solar.md)). `tools/solar/rocks.py` reads shape models of NASA's PDS (`--pds`).
 - World viewer: surf at a shore no longer breaks into sharp teeth, breakers are lower, foam is white and lies along the sand, and no grey patches open behind a crest; phones too. Engine pin raised to AIVERSE `61c19024` (PR 673, not merged yet: its branch stays until the pin moves back to 5.1.0).
 - World viewer: [guests from other stars](docs/guests.md) as bodies on JPL's open orbits (ʻOumuamua, Borisov, 3I/ATLAS) with their tails near the Sun; [quasars](docs/quasars.md) 3C 273 and TON 618 with a blinding core and the jet; four [planets without a star](docs/rogue-planets.md), lit by their own heat or the searchlight (`Glow.h`, `tools/solar/guests.py`, `tools/world/rogues.py`).
 - Site: Safari before 16.4 reads the page again (an iPad showed it half empty) and says that the live view needs a newer version; `site.py --publish` refuses scripts with patterns that look back.
