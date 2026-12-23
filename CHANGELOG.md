@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: [star clusters](docs/star-clusters.md) one flies into. Ten open ones star by star (Gaia DR3; the Pleiades and the Hyades with measured depth) and 167 globular ones by their measured size, density and colours of stars (`Clusters.h`, `tools/world/clusters.py`, `examples/site/clusters.js`); among «Other stars» on the site, with a search and cards in eight languages. Bright stars of open clusters in `stars.bin` stand at the distances of Gaia.
+
 - World viewer: [other galaxies](docs/galaxies.md) on the way between galaxies: 44 thousand at their measured places, clusters, the galaxy around the goal, a drawn web beyond the catalogue (`Galaxies.h`, `tools/world/galaxies.py`). Loaded only for a flight out of ours, 0.75 MB.
 
 - Site: Safari before 16.4 reads the page again (an iPad showed it half empty) and says that the live view needs a newer version; `site.py --publish` refuses scripts with patterns that look back.

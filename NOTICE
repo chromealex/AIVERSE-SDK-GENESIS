@@ -71,6 +71,16 @@ examples/world/galaxies/galaxies.bin is made from the 2MASS Redshift Survey (Huc
 others 2012, ApJS 199, 26) and the Updated Nearby Galaxy Catalog (Karachentsev and others
 2013, AJ 145, 101), both by way of NASA HEASARC, and position angles of OpenNGC by Mattia
 Verga (github.com/mattiaverga/OpenNGC, CC BY-SA 4.0); it is distributed under CC BY-SA 4.0.
+examples/world/clusters.json and examples/world/clusters/ are made from Gaia DR3 (European
+Space Agency mission Gaia, https://www.cosmos.esa.int/gaia, processed by the Gaia Data
+Processing and Analysis Consortium, DPAC, https://www.cosmos.esa.int/web/gaia/dpac/consortium),
+from the Fundamental parameters of Galactic globular clusters, version 4, by Holger
+Baumgardt (Baumgardt and Hilker 2018, MNRAS 478, 1520; Baumgardt and Vasiliev 2021, MNRAS
+505, 5957), from the Catalog of Parameters for Milky Way Globular Clusters by William E.
+Harris (Harris 1996, AJ 112, 1487, 2010 edition, https://physics.mcmaster.ca/~harris/mwgc.dat),
+which may be passed on only free of charge and with this reference, and, for bright stars,
+from the HYG Database 4.1. They are distributed under CC BY-SA 4.0.
+
 examples/world/galaxies/galaxies.webp is made from pictures of 16 galaxies of the Sloan
 Digital Sky Survey (sdss.org), CC BY 4.0: foreground stars removed, the discs turned to
 face the viewer, reduced. It is distributed under CC BY 4.0.

@@ -1220,7 +1220,7 @@ async function mount(canvas, o) {
     } catch (e) { console.warn('world: sky ' + e.message); }
     // Stars of clusters: brought when somebody flies to one, given back half a minute after nobody is there.
     let here = false, idle = 0, busy = false; crowded = setInterval(async () => {
-      if (busy || document.hidden) return; const at = M._world_place(), want = at === -2 || at >= 0 && !!view.others[names[at]]?.cluster; if (want) idle = 0;
+      if (busy || document.hidden) return; const at = M._world_airy(), want = at === -2 || at >= 0 && !!view.others[names[at]]?.cluster; if (want) idle = 0;
       if (!want) { if (here && ++idle > 120) { here = false; idle = 0; M._world_clusters(0, 0); } return; }
       if (here) return; busy = true;
       try { const b = new Uint8Array(await fetched(HERE + 'clusters/clusters.bin')); heap(b, p => M._world_clusters(p, b.length)); here = true; }
