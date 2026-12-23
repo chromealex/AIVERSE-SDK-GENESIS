@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: [fallen needles, twigs and moss are bodies](docs/macro-materials.md#хвоя-ветки-и-мох-как-тела) under the lens (`examples/world/Litter.h`), without new textures or models.
 - `genesis_wild`: walls of gullies no longer look like teeth from afar. Ground tiles average the land over their own cell and fold each quad along its flatter diagonal (`Land::tileHeights` in `examples/scene/Crowd.h`); the ground the animals walk on is unchanged.
 - Engine pin raised to AIVERSE `ddd399ac`: 5.1.0 with PRs 661 and 662 and the head of PR 668, not merged there yet. In the world viewer waves grow with the water the wind has run over: ponds and closed lagoons only ripple, surf breaks where the open sea arrives; surf does not run in rings round holes of the bed. From orbit the far sea has no cloth of repeated waves.
 - World viewer on AIVERSE: [the ice of the sea floats](docs/world-viewer.md#лёд) on every planet (`examples/world/Pack.h`): it is no longer cut out of the ground, so no floe has walls down to the bed, waves do not come through it, and from orbit to the snow it is the same ice with leads, a torn edge and no cells of the map.
