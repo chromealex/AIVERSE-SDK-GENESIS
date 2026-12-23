@@ -129,7 +129,8 @@ const CSS=`.thermo{position:absolute;z-index:3;right:calc(var(--edge,24px) + 142
 .thermo b{display:block;font-size:26px;font-weight:600;line-height:1.1;height:1.1em;white-space:nowrap;font-variant-numeric:tabular-nums}.thermo small{display:block;font-size:14px;line-height:1.25}.thermo .from{font-size:12px;color:#e6ebf6;margin-top:2px}
 .thermo.alone{position:fixed;z-index:61;right:62px;top:auto;bottom:calc(50% + 8px);transform:none;height:min(30vh,260px)}
 @media(max-width:820px){.thermo:not(.alone) .pane{display:none}.thermo .says{right:31px}.thermo{right:112px;top:29svh;height:19svh}.thermo b{font-size:20px}.thermo small{font-size:12px}.thermo .from{font-size:11px}.thermo .says{max-width:112px}.thermo .marks span:nth-child(even):not(.ice){display:none}.thermo.alone{right:56px;top:auto;height:22vh}}
-@media(prefers-reduced-motion:reduce){.thermo,.thermo *{transition:none!important}}`;
+@media(prefers-reduced-motion:reduce){.thermo,.thermo *{transition:none!important}}
+@media(pointer:coarse){.thermo *{transition:none!important}.thermo :is(.says,.tube i){will-change:transform}}   /* a phone: a slide between two values would paint in every frame */`;
 let styled=false,asked=null;
 const learn=()=>asked=asked||(window.GenesisClimate?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=HERE+'climate.js'+(window.GENESIS_V||'');s.onload=ok;s.onerror=()=>{asked=null;no(new Error('climate.js'));};document.head.append(s);}));
 function mount(parent,o){
@@ -152,7 +153,7 @@ function mount(parent,o){
     const at=clamp((r.c-R[0])/(R[1]-R[0]),0,1).toFixed(3);if(at!==stood)box.style.setProperty('--at',stood=at);      // between two degrees too, or it goes by jumps
     name();show(true);
   }
-  const beat=setInterval(look,150);
+  const beat=setInterval(look,matchMedia('(pointer:coarse)').matches?250:150);
   return {box,look,words(){drawn=ruled='';if(mano)mano.words();look();},dispose(){clearInterval(beat);box.remove();}};
 }
 const api={mount,read,earth,bare,computed,field,line,widen,marks,AIR,KIND,BASIS};
