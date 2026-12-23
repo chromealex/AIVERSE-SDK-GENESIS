@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Engine pin raised to AIVERSE `aba3bbed`: branch 5.2.0, which holds release 5.1.0, the sea, grown trees and sun shadows that came after it, and the surf without teeth (PR 673). The browser is no longer asked for WebGL errors every frame (PR 665).
 - Site: any of the 46 thousand [galaxies](docs/galaxies.md#что-известно-о-каждой) in the scene can be flown to, by a press, by the search or by its address. Its card tells all that open catalogues have: names, type, distance and how it was measured, speed, tilt, stars and gas, star birth, black hole, supernovae, who found it and when, with 195 photographs, their authors and licences. 41 famous galaxies have the disc of their own photograph, M82 its red wind, the Sombrero its ring of dust. Loaded in parts, when asked for (`galaxies/book.js`, `tools/world/galaxy_facts.py`, `tools/world/galaxy_own.py`).
 - Site: 26 [other galaxies](docs/galaxies.md#галактика-как-место) and clusters of galaxies in "Other stars" and its search, with a button of their own beside the star clusters. A press on a row or on a name in the scene flies there; a card says what is measured and what is drawn, in eight languages (`examples/site/galaxies.js`, `view.show('galaxy-m33')`).
 - World viewer: the three planets with walking animals have seven kinds each instead of three: browsers, small hunters, horned or woolly grazers and flyers with wings of skin, with the measures GENESIS computed. Their dry open country has trees of its own.
