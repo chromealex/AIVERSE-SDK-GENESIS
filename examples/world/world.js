@@ -791,6 +791,7 @@ async function mount(canvas, o) {
   // goes before it is made, radii; from higher up age.js draws all.
   const REACH = 1.2, called = i => ages.hidden.has(i) || ages.twin && i === ages.twin.now ? null : ages.twin && i === ages.twin.old ? ages.twin.id : names[i];
   const down_ = () => { const a = ages.now; if (!a) { clearInterval(ages.eye); return; } if (ages.busy || !a.solid || !a.settled) return; const s = view.state(); if (!s.flying && s.body === a.body && s.altitude < REACH * scene.bodies[names.indexOf(a.body)].radius) ground_(a); };
+  const low_ = a => { const s = view.state(); return a.solid && !s.flying && s.body === a.body && s.altitude < REACH * scene.bodies[names.indexOf(a.body)].radius; };
   const again_ = () => { if (ages.era) view.era(...ages.era); };
   function bury(i) {
     if (view.state().flying) { setTimeout(() => bury(i), 500); return; }
@@ -1063,18 +1064,26 @@ async function mount(canvas, o) {
     /// story: `await GenesisTime.story(base)` of atlas/time.js, base: the folder with evolution/ and globe/. Pages say what is drawn by eye.
     /// The body that stands at another age, or null. Its craft, airliners, herds and satellites are of today and are not told of then; a page hides its own marks of it too.
     /// Why there is no way down to the ground of the age shown: 'soon' (it is being made), 'melt', 'steam', 'cloud', 'grow'; null: there is one, or it is today.
-    get barred() { const a = ages.now; return !a || this.state().body !== a.body ? null : a.solid ? a.faults > 4 ? null : 'soon' : a.why; },
+    /// 'load': its maps are on the way and the ground of today is still seen.
+    get barred() { const a = ages.now; if (ages.wait && ages.wait === this.state().body) return 'load'; return !a || this.state().body !== a.body ? null : a.solid ? a.faults > 4 ? null : 'soon' : a.why; },
     get aged() { return ages.twin ? ages.twin.id : ages.now ? ages.now.body : null; },
     /// body: which one, the one the camera is at by default. Before the camera comes: ready(story, t, base, body) opens the maps and waits.
     async age(story, t, base, body = this.state().body) {
       const today = t == null || Math.abs(t - story.nowGyr) < 1e-6, b = ages.twin;
       if (b) {      // low over the ground of an age: it stays until that of the new one is ready
         const s = this.state(), a = b.maps; if (!today && b.id === body && b.base === base) { a.mute = true; a.go(t); a.step(1); a.mute = false; if (a.solid && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 350); return this; } }
-        up_(); if (!today && b.id === body && b.base === base) { ages.now = a; a.go(t); a.step(1); return this; }
+        up_(); if (!today && b.id === body && b.base === base) { ages.now = a; a.begin(); a.go(t); a.step(1); return this; }
       }
       const i = names.indexOf(body); if (i < 0) return this;
-      if (t == null || Math.abs(t - story.nowGyr) < 1e-6) { ages.turn++; ages.now = null; M._world_age(i, 0); return this; }
-      if (!ages.now || ages.now.base !== base) { const turn = ++ages.turn, a = await this.ready(story, base, body); if (turn !== ages.turn) return this; ages.now = a; a.body = names[i]; ages.next = null; a.go(t); a.step(1); a.begin(); ages.last = performance.now(); clearInterval(ages.eye); ages.eye = setInterval(down_, 250); }
+      if (!today && ages.wait === body && ages.next && ages.next.base === base) { ages.want = t; return this; }
+      if (t == null || Math.abs(t - story.nowGyr) < 1e-6) { ages.turn++; ages.now = ages.wait = null; M._world_age(i, 0); return this; }
+      if (!ages.now || ages.now.base !== base) {
+        const turn = ++ages.turn; ages.wait = body; ages.want = t; let a; try { a = await this.ready(story, base, body); } finally { if (turn === ages.turn) ages.wait = null; } if (turn !== ages.turn) return this;
+        ages.now = a; a.body = names[i]; ages.next = null; t = ages.want; a.go(t); a.step(1); ages.last = performance.now(); clearInterval(ages.eye); ages.eye = setInterval(down_, 250);
+        // Who is low by now stays there over the ground of today till that of the age is made; the ball of age.js, coarse from near, would throw the camera up.
+        for (let n = 0; n < 9 && ages.now === a && !a.failed && low_(a); n++) { while (ages.busy) await new Promise(ok => setTimeout(ok, 60)); if (ages.now === a) { a.step(1); await ground_(a); } }
+        if (ages.now !== a) return this; a.begin(); t = a.t;
+      }
       ages.now.go(t); const tick = now => { const a = ages.now; if (!a) { ages.raf = 0; return; } const more = a.step(Math.min(.1, (now - ages.last) / 1000)); ages.last = now; ages.raf = more ? requestAnimationFrame(tick) : 0; };
       if (!ages.raf) { ages.last = performance.now() - 16; ages.raf = requestAnimationFrame(tick); } return this;
     },
