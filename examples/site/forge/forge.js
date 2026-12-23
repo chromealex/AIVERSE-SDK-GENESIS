@@ -136,7 +136,7 @@ async function paintGrounds() {
     let g = grounds.get(key);
     if (!g) {
       busy = b.id; draw(); painter = painter || hand(() => {}); const wide = m || p.r < .5 ? 512 : 1024;
-      try { const { info, files } = await painter.ask({ ground: q, seed: b.seed, width: wide }); g = { key, info, files: Object.fromEntries(Object.entries(files).map(([n, d]) => [n === 'face.jpg' ? 'color.jpg' : n, URL.createObjectURL(new Blob([d], { type: /jpg$/.test(n) ? 'image/jpeg' : 'application/octet-stream' }))])) }; keep(grounds, key, g, 40); }
+      try { const { info, spot, files } = await painter.ask({ ground: q, seed: b.seed, width: wide }); g = { key, info, spot, files: Object.fromEntries(Object.entries(files).map(([n, d]) => [n === 'face.jpg' ? 'color.jpg' : n, URL.createObjectURL(new Blob([d], { type: /jpg$/.test(n) ? 'image/jpeg' : 'application/octet-stream' }))])) }; keep(grounds, key, g, 40); }
       catch (e) { console.warn('forge: ' + e.message); busy = 0; draw(); grounds.set(key, g = { key, failed: true }); }
       busy = 0;
     }
@@ -202,12 +202,12 @@ function panel() {
   const at = side.querySelector('.forge-in'), top = at && panel.of === (w && w.id) ? at.scrollTop : 0; panel.of = w && w.id; side.innerHTML = h; const now = side.querySelector('.forge-in'); if (now) now.scrollTop = top; o.box.classList.toggle('looking', mode === 'look'); values(); draw();
 }
 function values() {
+  for (const [k, l] of [['undo', past], ['redo', ahead]]) { const b = side.querySelector(`[data-act="${k}"]`); if (b) b.disabled = !l.length; }
   if (mode !== 'build') return; const s = O.star(sys.star), w = o.now(), { p, m } = w ? body(w.id) : {};
   if (p && !m) { const at = v => clamp(100 * Math.log(v / .005) / Math.log(80 / .005), 0, 100).toFixed(1) + '%', z = waters(), hot = Math.max(O.torn(p, s), s.radius * O.SUN / AU); side.style.setProperty('--zone', `linear-gradient(90deg,#e0452f ${at(hot)},#ffffff70 ${at(hot)},#ffffff70 ${at(z[0])},#4fd18b80 ${at(z[0])},#4fd18b ${at(z[1])},#4fd18b ${at(z[2])},#4fd18b80 ${at(z[3])},#ffffff70 ${at(z[3])})`); }
   if (m) { const lo = p.r * O.RE * 1.05, hi = Math.max(O.leash(p, s.mass) * 2.2, p.r * O.RE * 8), at = v => clamp(100 * Math.log(v / lo) / Math.log(hi / lo), 0, 100).toFixed(1) + '%', a = at(O.roche(p)), b = at(O.leash(p, s.mass)); side.style.setProperty('--leash', `linear-gradient(90deg,#e0452f ${a},#ffffffb0 ${a},#ffffffb0 ${b},#e0452f ${b})`); }
   for (const d of dials) { const row = side.querySelector(`[data-key="${d.key}"]`); if (!row) continue; const v = d.get(), i = row.querySelector('input'); if (document.activeElement !== i || !gesture) i.value = d.to(v); const t = d.words(v); row.querySelector('output').textContent = t; i.setAttribute('aria-valuetext', t); }
   const f = side.querySelector('[data-facts]'); if (f) f.textContent = [compare(s.mass, T('массы Солнца')), T.num(Math.round(s.kelvin / 10) * 10) + ' K', T('светит {x} Солнца', { x: '×' + sig(s.light) }), T('живёт {n} млрд лет', { n: sig(s.lives), e: sig(s.lives * 10) })].join(' · ');
-  for (const [k, l] of [['undo', past], ['redo', ahead]]) { const b = side.querySelector(`[data-act="${k}"]`); if (b) b.disabled = !l.length; }
 }
 side.addEventListener('input', e => {
   if (e.target.classList.contains('forge-name')) { const w = o.now(), { p, m } = body(w.id), v = e.target.value.replace(/[<>]/g, ''); edit(() => { if (p) (m || p).n = v; else sys.name = v || 'GENESIS'; }, true); return; }
@@ -233,7 +233,7 @@ const ACTS = {
   ring() { const { p } = body(o.now().id); edit(() => { p.ring = p.ring ? 0 : 1; }); panel(); },
   twin() { const { p, m } = body(o.now().id), id = free(m ? 'm' : 'p'); if (m ? p.moons.length >= S.MOONS : sys.planets.length >= S.MOST) return; edit(() => { if (m) p.moons.push({ ...m, id, a: Math.round(m.a * 1.5), seed: m.seed + 1 }); else { const q = copy(p); Object.assign(q, { id, a: +place().toPrecision(3), seed: p.seed + 1, moons: [] }); sys.planets.push(q); } tidy(); }); refresh(); o.choose('my-' + id); },
   drop() { const { p, m } = body(o.now().id); edit(() => { if (m) p.moons.splice(p.moons.indexOf(m), 1); else sys.planets.splice(sys.planets.indexOf(p), 1); }); refresh(); o.choose(m ? 'my-' + p.id : STAR); say(T('Убрано. Вернуть можно стрелкой назад')); },
-  fly() { const s = o.scene(), w = o.now(); if (s && w) { s.view.show(w.id, false); s.zoom(.5); s.sink(.5); } },
+  fly() { const s = o.scene(), w = o.now(); if (s && w) { const g = (made.get(w.id.replace('my-', '')) || {}).spot; if (g) s.go({ ...g, distance: 5000, tilt: 74, hour: 10 }); else s.go({ distance: s.view.state().distance * .3 }); } },
   start(k) { replace(start(k)); }, save() { shelve(); panel(); }, shelf() { shelfSheet(); }, file() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(sys, null, 1)], { type: 'application/json' })); a.download = (sys.name.replace(/[\\/:*?"|]+/g, ' ').trim() || 'genesis') + '.genesis.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); },
   load() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { const f = i.files[0]; if (!f) return; try { if (f.size > 1e6) throw new Error('size'); replace(S.clean(JSON.parse(await f.text()))); dirty = true; sheet.hidden = true; } catch (e) { say(T('В этом файле нет системы GENESIS')); } }; i.click(); },
   async link() { rebase(); const u = new URL(location.href); u.hash = 'mine=' + await S.encode(sys); if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ title: sys.name, url: u.href }); return; } catch (e) { if (e.name === 'AbortError') return; } }

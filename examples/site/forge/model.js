@@ -5,6 +5,20 @@
 'use strict';
 importScripts('orbits.js');
 const core = {}, load = (name, make) => core[name] = core[name] || (importScripts(name + '.js'), self[make]({ locateFile: f => f }));
+// Where to come down: a low shore with hills behind it, not far from the equator; on a dry world the foot of the highest slope near.
+// The heights as examples/Globe.cpp packs them: rows from the north, columns from 180 W, differences along a row, low bytes and then high ones.
+async function shore(packed, width) {
+  const raw = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), n = raw.length / 2, w = width, h = n / w, z = new Float32Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0, last = 0; x < w; x++) { const i = y * w + x, u = raw[i] | raw[n + i] << 8, v = last = (last + (u >> 1 ^ -(u & 1))) << 16 >> 16; z[i] = v > 0 ? v * 2 : v * 8; }
+  let best = null, wet = 0; for (let i = 0; i < n; i++) wet += z[i] <= 0; const seas = wet > n * .01 && wet < n * .995;
+  for (let y = Math.floor(h * .27); y < h * .73; y++) for (let x = 0; x < w; x++) {
+    const here = z[y * w + x]; if (seas && here <= 0) continue; let water = 0, high = -1e9, to = 0;
+    for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) { const v = z[(y + b) * w + (x + a + w) % w]; if (v <= 0 && Math.max(Math.abs(a), Math.abs(b)) < 3) water++; if (v > high) { high = v; to = Math.atan2(a, -b); } }
+    const lat = 90 - (y + .5) / h * 180, score = Math.min(high - here, 2500) - (seas ? Math.max(0, here - 150) * 2 : 0) + (seas && water > 2 && water < 16 ? 1500 : 0) - Math.abs(Math.abs(lat) - 22) * 25;
+    if (!best || score > best.score) best = { score, lat, lon: (x + .5) / w * 360 - 180, heading: (to * 180 / Math.PI + 360) % 360 };
+  }
+  return best && { lat: best.lat, lon: best.lon, heading: best.heading };
+}
 let turn = 0;
 async function follow(q, orbits) {
   const me = ++turn, it = GenesisOrbits.future(q, { orbits }); let told = 0;
@@ -23,6 +37,7 @@ onmessage = async e => {
     const M = await load('surface-core', 'GenesisSurface'), F = M.FS; if (!F.analyzePath('/globe').exists) F.mkdir('/globe'); for (const n of F.readdir('/globe')) if (n[0] !== '.') F.unlink('/globe/' + n);
     const lost = M.ccall('genesis_globe_run', 'string', ['string', 'string', 'string'], [JSON.stringify({ exoplanet: m.ground }), String(m.seed), String(m.width)]); if (lost) throw new Error(lost);
     const files = {}; for (const n of F.readdir('/globe')) if (/\.(bin|jpg)$/.test(n)) files[n] = F.readFile('/globe/' + n).slice();
-    postMessage({ id: m.id, info: JSON.parse(F.readFile('/globe/globe.json', { encoding: 'utf8' })), files }, Object.values(files).map(f => f.buffer));
+    const info = JSON.parse(F.readFile('/globe/globe.json', { encoding: 'utf8' })), spot = await shore(files['height.bin'], info.width).catch(() => null);
+    postMessage({ id: m.id, info, spot, files }, Object.values(files).map(f => f.buffer));
   } catch (x) { postMessage({ id: m.id, error: String(x && x.message || x) }); }
 };

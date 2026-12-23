@@ -96,6 +96,7 @@ GENESIS_LANG({
 "воздух на этой высоте":"aire a esta altura",
 "воздух у поверхности":"aire junto al suelo",
 "внизу, у поверхности":"abajo, junto al suelo",
+"в среднем по планете":"media de todo el planeta",
 "поверхность под вами":"suelo bajo usted",
 "вода на этой глубине":"agua a esta profundidad",
 "у верхушек облаков":"en la cima de las nubes",

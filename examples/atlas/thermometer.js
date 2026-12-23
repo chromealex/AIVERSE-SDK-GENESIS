@@ -18,7 +18,7 @@
 'use strict';
 const T=window.T||Object.assign(t=>t,{locale:'ru-RU'}),RAD=Math.PI/180,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 const HERE=(typeof document!=='undefined'&&document.currentScript&&document.currentScript.src||'').replace(/[^/]*$/,'');
-const KIND={air:'воздух на этой высоте',near:'воздух у поверхности',below:'внизу, у поверхности',ground:'поверхность под вами',water:'вода на этой глубине',cloud:'у верхушек облаков',gas:'газ на этой глубине',star:'поверхность звезды'};
+const KIND={air:'воздух на этой высоте',near:'воздух у поверхности',below:'внизу, у поверхности',ground:'поверхность под вами',whole:'в среднем по планете',water:'вода на этой глубине',cloud:'у верхушек облаков',gas:'газ на этой глубине',star:'поверхность звезды'};
 const BASIS={climate:'в среднем за много лет',probe:'по измерениям зондов',extremes:'расчёт по измеренным крайним',mean:'измерено, среднее',model:'расчёт модели',distance:'оценка по расстоянию до Солнца',light:'по свету звезды'};
 const latOf=d=>Math.asin(clamp(d[1]/Math.hypot(...d),-1,1))/RAD,lonOf=d=>Math.atan2(-d[2],d[0])/RAD;
 const line=(P,x)=>{let i=0;while(i<P.length-2&&x>P[i+1][0])i++;const [a,b]=[P[i],P[i+1]];return mix(a[1],b[1],clamp((x-a[0])/(b[0]-a[0]),0,1));};
@@ -140,6 +140,7 @@ function mount(parent,o){
   function look(){
     if(document.hidden)return;const v=o.idle&&o.idle()?null:o.view();if(!v){show(false);return;}
     const w=o.world&&o.world();let r=null,p=null;try{r=read(v,w,o.moon&&o.moon(v));}catch(e){}try{p=mano&&window.GenesisManometer.read(v,w);}catch(e){}      // between two worlds a view has no state yet
+    if(w&&w.calculated&&r&&r.kind==='ground'&&r.basis==='mean')r.kind='whole';
     if(w&&w.calculated)for(const x of [r,p])if(x)x.basis='model';      // a world somebody has put together: nothing there is measured
     if(mano)mano.show(p);box.classList.toggle('mute',!r);box.classList.toggle('both',!!(p&&r));
     if(!r){const g=v.stage&&v.stage.g||v.g;if((w&&w.id==='earth'||g&&g.name==='Earth')&&!window.GenesisClimate&&Date.now()>failed)learn().catch(()=>{failed=Date.now()+20000;});heat='';name();show(!!p);return;}
