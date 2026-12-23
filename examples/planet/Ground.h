@@ -91,6 +91,10 @@ public:
     /// How many times brighter than the colour map the ground was seen here, one on the whole; only a survey that is toned() knows.
     virtual double tone(Vec,double) const { return 1; }
     virtual bool toned() const { return false; }
+    /// How many answers were not from what their mesh needs, and how many pieces have come: who keeps a number worked out from
+    /// a guess has to work it out again once more is known, or it differs from one worker to another.
+    virtual std::uint64_t guesses() const { return 0; }
+    virtual std::uint64_t arrivals() const { return 0; }
 };
 
 class Ground final : public Surface, private Craters {
@@ -123,6 +127,8 @@ public:
     /// The ice of the sea is no part of the ground: fill() and height() give the bed under it, and deck() and underside() the floes.
     /// Otherwise a mesh has to run from every floe down to the bed, kilometres of it.
     void afloat() { if (!look.sea || floating) return; closeness=packed(); floating=true; }
+    /// The ice of the sea at another time of the year, a byte a cell, w x w/2. Instead of the ice of the map; to be set between two calls of fill().
+    void frozen(std::vector<std::uint8_t> ice,int w) { if (!floating || ice.size()!=std::size_t(w)*std::size_t(w/2)) return; closeness=std::move(ice); packWidth=w; }
     double radius() const override { return R; }
     double warmth(Vec direction) const override {
         const int w=maps.width/2, h=w/2;
@@ -281,6 +287,7 @@ private:
     std::function<double(Vec)> built_;
     int largest, larger=0;
     bool floating=false;
+    int packWidth=0;                                 // of closeness, 0: that of the map
     std::vector<std::uint8_t> closeness;             // the share of ice on the sea alone, as large as the map of life
     double bedM=62;                                  // of a bed of rock, metres
     double R=0, wet=0, crater=0, smallest=.4, lapse=6.5;
@@ -369,7 +376,7 @@ private:
         return o;
     }
     double packAt(double u,double v) const {
-        const int w=maps.width/2;
+        const int w=packWidth ? packWidth : maps.width/2;
         const Window q=window(u,v,w);
         double o=0;
         for (std::size_t j=0;j<4;++j) for (std::size_t i=0;i<4;++i) o+=closeness[std::size_t(q.y[j])*std::size_t(w)+std::size_t(q.x[i])]*q.wx[i]*q.wy[j];
@@ -587,8 +594,9 @@ private:
         struct Spot { int k; std::uint32_t s; int patch; double much; };
         static constexpr Spot spots[]={{0,28,0,1},{1,29,0,.7},{2,30,0,.6},{3,31,0,.5},{4,31,1,1},{5,32,1,.5},{6,33,1,.3},{8,34,2,1},{9,35,2,.6},{10,36,2,.4},
                                        {12,37,3,1},{13,38,3,.7},{14,39,3,.5},{16,40,4,1},{18,41,4,.7}};
+        const bool known=look.measuredColor && !look.earth;      // over a photograph spots gain their contrast over four levels, or the tiles that first carry them stand out as squares
         for (const Spot& q : spots) {
-            const double shown=ramp(2,4,wave(q.k)/step);
+            const double shown=known ? std::clamp(std::log2(wave(q.k)/step/2)/4,0.,1.) : ramp(2,4,wave(q.k)/step);
             if (q.k>=k0 && q.k<k1 && shown>0) s.patch[q.patch]+=value(f,q.k,P,seed+q.s)*F(q.much*shown);
         }
         if (k0==0 && !f.nodes) s.patch[5]=value(f,sizes,P,seed+26u)+F(.7)*value(f,sizes+1,P,seed+27u);
@@ -645,7 +653,8 @@ private:
                 F cut=smooth(.012,.32,root(dot(s.slope,s.slope)))*smooth(0,.03+.32*ramp(400,2400,l),turn)*smooth(.15,.45,wild)*F(lerp(.35,1,wet))*(unit-F(.7)*s.ice*(unit-F(.7)*mt))*(unit-F(.8)*s.sand)
                     *mix(unit,F(.25)+F(1.1)*smooth(-.30,.35,nz.v),mt)*(unit-F(.55*ramp(1500,150,l))*mt);
                 if (survey) cut*=pick(s.finer>zero,F(.6)*smooth(-.05,.45,nz.v),unit);      // a measured flank turns too little to break the stripes up: here and there, not a comb
-                cut*=quiet*(unit-F(.8)*smooth(.7,1.3,root(dot(s.slope,s.slope))));      // the flanks of a gully rest too
+                // None in the deep: there the whole of this is skipped where no lane needs it, and a tile's edge would hang on who shares its lanes.
+                cut*=(unit-s.deep)*quiet*(unit-F(.8)*smooth(.7,1.3,root(dot(s.slope,s.slope))));      // the flanks of a gully rest too
                 F flow(0);
                 if (streams && l<1200) flow=stream*smooth(.02,.06,turn)*smooth(-.55,.35,nz.v)*F(ramp(1200,600,l)*lerp(.018,.030,small))*rest*quiet*w;
                 if (any(cut>zero) || any(flow>zero)) {
@@ -662,7 +671,7 @@ private:
                 const double young=look.pressurePa<100 || !look.measuredRelief ? 0 : ramp(200,1200,l);      // ground that was measured smooth is young, as the lava of Tharsis is: few craters
                 if (share>.004) {
                     const auto c=craters(from.c,x,turned(k,n),id+5u,F(share)*unknown(s,l*.3)*mix(unit,F(.06)+F(.94)*smooth(.004,.06,s.fold),F(young))*(unit-F(.75)*s.sand)*(unit-s.ice),l,step);
-                    const F on=(unit-F(.85)*s.laid)*smooth(.95,.45,lean), high=c.height*F(l)*on;
+                    const F on=(unit-F(.85)*s.laid)*smooth(.95,.45,lean)*(unit-s.deep), high=c.height*F(l)*on;
                     add+=high; s.dug+=high; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid);
                 }
             }

@@ -16,10 +16,10 @@ const halves = v => { const half = new Uint16Array(v.length), f = new Float32Arr
 async function plates(base, z, map, sheets) {
   const d = await (await fetch(base + 'evolution/drift.json')).json(), [w, h] = d.cell, [sheet, names] = await Promise.all([picture(base + 'evolution/drift.jpg'), exact(base + 'evolution/plates.png')]);
   const W = names.width, H = names.height, rgba = pixels(names, W, H), id = new Uint8Array(W * H); for (let i = 0; i < id.length; i++) id[i] = rgba[i * 4]; map(4, W, H, id);
-  // Sheets of 2 x 2 degrees wherever the plate has any ground; the shader cuts them to the plate.
+  // Sheets of 2 x 2 degrees wherever the plate has any ground or has it two cells away: the shader tears the edge by less and cuts them to the plate.
   const S = 2, out = [], corner = (i, j, p) => { const a = (90 - j * S) * Math.PI / 180, o = (i * S - 180) * Math.PI / 180, c = Math.cos(a); out.push(c * Math.cos(o), Math.sin(a), -c * Math.sin(o), p); };
   const list = []; for (let j = 0; j < 180 / S; j++) for (let i = 0; i < 360 / S; i++) {
-    const has = new Set(); for (let y = Math.floor(j * S * H / 180); y < (j + 1) * S * H / 180; y++) for (let x = Math.floor(i * S * W / 360); x < (i + 1) * S * W / 360; x++) { const p = id[y * W + x]; if (p < d.plates) has.add(p); }
+    const has = new Set(); for (let y = Math.max(0, Math.floor(j * S * H / 180) - 2); y < Math.min(H, (j + 1) * S * H / 180 + 2); y++) for (let x = Math.floor(i * S * W / 360) - 2; x < (i + 1) * S * W / 360 + 2; x++) { const p = id[y * W + (x + W) % W]; if (p < d.plates) has.add(p); }
     for (const p of has) list.push([p, i, j]); }
   list.sort((a, b) => a[0] - b[0]);
   for (const [p, i, j] of list) for (const [x, y] of [[i, j], [i, j + 1], [i + 1, j], [i + 1, j + 1]]) corner(x, y, p);
@@ -77,6 +77,7 @@ async function open(story, base, tell, lay, spread, spin) {
     base,
     /// May one go down to the ground of this moment? Not while it melts, grows, or lies under a deck of sulphur clouds; age.js draws those from afar.
     get solid() { return !!want && want[3] > .995 && want[7] < .02 && want[11] < .02 && want[21] < .01 && want[24] < .01 && want[25] < .01; },
+    get why() { return !want ? 'soon' : want[7] >= .02 ? 'melt' : want[3] <= .995 || want[24] >= .01 ? 'grow' : want[11] >= .02 ? 'steam' : want[21] >= .01 ? 'cloud' : 'melt'; },
     get settled() { return settled; }, get t() { return aim; },
     /// The moment as shown, for then.js: the maps of the cell and what they are laid on.
     parts: () => ({ id: d.id, nowGyr: d.nowGyr, state: story.at(aim), globe, cell: [w, h], now: now.slice(), z, tone: { w: W, h: W / 2, rgba: tone }, air: [...want.slice(32, 39)], photo: want[22],

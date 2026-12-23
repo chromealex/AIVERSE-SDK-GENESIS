@@ -353,9 +353,16 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_imagine PRIVATE Threads::Threads)
     add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
+    # The time of the year: snow, leaves, ice of the sea, frost of Mars (examples/planet/Season.h, docs/seasons.md).
+    add_executable(planet_season tests/PlanetSeason.cpp)
+    add_test(NAME planet_season COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/seasons.py" $<TARGET_FILE:planet_season>)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
+    # Every spray of leaves of the site's trees hangs on a limb or a shoot (tools/plants/wood.cpp).
+    add_executable(plant_twigs tests/PlantTwigs.cpp)
+    target_include_directories(plant_twigs SYSTEM PRIVATE "${AIVERSE_ROOT}")
+    add_test(NAME plant_twigs COMMAND plant_twigs "${CMAKE_SOURCE_DIR}/examples/atlas/plants")
     # Volcanoes of the sea floor and what stands on them (docs/volcanoes.md).
     add_executable(sea_volcanoes tests/SeaVolcanoes.cpp)
     add_test(NAME sea_volcanoes COMMAND sea_volcanoes)
@@ -597,6 +604,8 @@ add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 # Systems people put together on the site: motion laws, links, limits and words (needs node).
 add_test(NAME site_forge COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/forge.py")
 set_tests_properties(site_forge PROPERTIES SKIP_RETURN_CODE 77)
+# Invented systems with life unlike the Earth's.
+add_test(NAME site_alien COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/alien.py")
 # The camera's way between worlds (needs node).
 add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
 set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)

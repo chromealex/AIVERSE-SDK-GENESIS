@@ -134,6 +134,10 @@
 - Второй ответ про ту же планету (`variantOf`) стоит в тысяче астрономических единиц от первого, со своей копией звезды.
 - Соседние планеты, для которых карт нет, нарисованы ровными шарами.
 
+## Времена года
+
+Снег, листва, трава и лёд моря по дате сцены: [seasons.md](seasons.md). Страница листает год через `view.season(ls)`.
+
 ## Планета в другую эпоху
 
 `view.age(story, t, base)` ставит тело в другой возраст, `t` в миллиардах лет от рождения; `null` или сегодняшний возраст
@@ -349,7 +353,11 @@
 - Вблизи (`Closeup.h`): до 2,6 м карточки листвы заменяются настоящими листьями Terra, до 3,4 м кора становится рельефом без картинок:
   рубцы, волокна, трещины, чечевички, лишайник, у каждой породы свои. Смена идёт точками, на своём расстоянии у каждой точки. Данные листьев
   пишет `tools/plants/near.cpp`, `pack.py --near` кладёт их в конец `ПОРОДА.bin`; старый `forest.js` этот хвост не читает.
-- Пределы: `ForestQuality::leaves, rind, twigs, faces`, 0 в `leaves` выключает слой.
+- Модели Terra не рисуют древесину тоньше 5 см, поэтому ветки с листьями висели отдельно от сучьев. Недостающие сучья и побеги до каждой карточки
+  строит `tools/plants/wood.cpp` (`ПОРОДА.wood`, `pack.py --near` кладёт их за листьями). Сучья толще 1,4 см входят в ближнюю модель, тонкие побеги
+  (`ForestQuality::shoots`, 7 м, на телефоне 3) рисуются только у ближайших крон и создаются, когда к дереву подошли. Проверка: `ctest -R plant_twigs`.
+  Дуб и куст сделаны из более раннего генератора, их скелет берётся из AIVERSE cf0fc7d1f (`-DOLD`).
+- Пределы: `ForestQuality::leaves, rind, twigs, faces`, для побегов `round, bits`; 0 в `leaves` выключает слой.
 - Ближняя плоскость стоит на пятой части пути до ближайшего: до земли или до того, что назвал `Layer::brush()`. Его считают трава, листья и кора
   (вместе с ветром) и камни; без него лист в 5 см от камеры на высоте 28 см был срезан. Новый слой с мелкими телами у камеры должен
   отвечать на `brush()`: можно назвать чуть меньше, больше нельзя. Проверка: `plant_check` с `NEAR=.7` и `NEAR=-1` даёт одинаковые кадры, `CUT=1` показывает срез.
@@ -645,15 +653,19 @@ view.herds();                                       // стада на карт�
 |---|---|---|---|---|
 | `orbit` | издалека | крутит планету | ближе к точке под указателем | W A S D двигают планету, E и Q дальше и ближе |
 | `low` | ниже 20 км | тянет землю | то же | первая же клавиша переводит в полёт |
-| `fly` | `Dive.h` над сушей и морем | осмотреться, клик захватывает | обратно к орбитальной камере | W летит по взгляду, E и Q выше и ниже, Shift быстрее |
+| `fly` | `Dive.h` над сушей и морем | осмотреться, клик захватывает | обратно к орбитальной камере | W летит по взгляду, E и Q выше и ниже, Shift быстрее. Над водой ниже 25 м колесо ведёт сквозь поверхность |
 | `fly` | `RingEye.h` у колец | то же | к глыбе под указателем и обратно к планете | то же, см. [rings.md](rings.md#подлёт) |
-| `swim` | `Dive.h` под водой | то же | шаг по взгляду, наружу не выходит | то же; пробел вверх, Esc к поверхности |
+| `swim` | `Dive.h` под водой | то же | шаг по взгляду, наружу всплывает и выходит из воды | то же; пробел вверх, Esc к поверхности |
 | `walk` | `Foot.h` | то же | наружу: к орбитальной камере | W A S D идти, пробел прыжок, E взлететь |
 
 - **Передача без рывка.** Каждый кадр `World` запоминает глаз и оси (`pose_`). Свободная камера начинает точно с них (`loose()`), орбитальная тоже
   (`hold()`, `Course::take()`): она ищет точку земли на луче взгляда, а чего так не выразить (взгляд выше горизонта), возвращает плавно за
-  0,6 с и больше. Никто не доворачивает взгляд сам; единственное исключение, подъём к поверхности, выводит глаза к горизонту.
-- **Вода.** Клавиши проходят поверхность в обе стороны. Колесо проходит её только вниз. Наверх есть `view.surface()` и кнопка, в орбиту `view.home()`:
+  0,6 с и больше. Никто не доворачивает взгляд сам, и подъём к поверхности тоже.
+- **Вода.** Клавиши, колесо, трекпад и стики проходят поверхность в обе стороны, взгляд при этом не меняется. Ниже 25 м над водой колесо отдано
+  `Dive.h` (`kNearSea`), орбитальная камера берёт его обратно выше 40 м (`kLeave`), а при взгляде вдоль горизонта выше 400 м: ей нужна земля в кадре.
+  У самой поверхности шаг колеса внутрь идёт ещё и вниз, наружу всегда и вверх (`lean_`), иначе с взглядом вдоль воды на другую сторону не попасть.
+  Скорость ограничена (`hurry()`), резкий жест трекпада не роняет на глубину. У берега мельче 1,2 м опора плавно поднимается до уровня воды (`Dive::shore`).
+  Кнопки остаются быстрым путём: `view.surface()`, в орбиту `view.home()`:
   сначала подъём, потом орбита. `view.dive({depth})` без места опускает прямо под камерой.
 - **Полюса.** В обзоре тело крутится как глобус, полюс можно подвести к середине, но не перетащить: за ним север оказался бы с другой стороны.
   При любом другом сдвиге курс переносится вместе с точкой, а прямо над полюсом (выше 75°) колесо не возвращает картинку к северу.
@@ -683,6 +695,16 @@ view.herds();                                       // стада на карт�
 A file that fails is named in the log (`world: photo of earth: ...`) and asked for again after 2, 4, 8 seconds and so on up to a minute; `view.missed` lists what is being asked for. `view.loading.lost` is true only while something has failed twice and is still awaited. A file the server does not have (404) and one that has failed eight times are given up.
 
 Measured heights come through the page (`archive` in `world.js`): each tile of the archive is fetched once and handed to every ground worker that asks, at most six at a time. Workers used to fetch for themselves, and the Alps from 2 km asked for 148 tiles 544 times. `view.fetched` counts them.
+
+## What is loaded, and in what order
+
+The way from orbit down to a place steps over every level of the ground, and most of those tiles stand in the picture for a moment or not at all. Such tiles are **drafts** (`Heights::draft`, `world_draft`): their heights come from a few wide zooms (3, 6, 8, 10 and 12) which neighbours and the next levels share. A draft that stays in the picture is asked for once more in full and replaced (`Ground::take`), so what is seen at rest is the same as without drafts.
+
+Downloads wait in three turns (`turnOf` in `ground-worker.js`, `archive` in `world.js`): the ground in the picture, then what stands on it, then what is only being got ready for a turn of the head. Inside a turn the coarse zooms go first. Ground and layers have lanes of their own in the workers, so animals and stones never hold up the relief. The pieces of the open map with shores and houses (Overture) are read once for all workers as well, and tiles for the next turn of the head are asked for only when the picture misses nothing.
+
+The line to the archive is the limit (a tile of heights is about 75 KB), so a new layer should ask for nothing that the picture does not need. Zoom 12 for level ground under towns is asked for only where something is built.
+
+The archive answers with tiles down to zoom 15 everywhere, but most of the land has a measurement every 30 m, and all of them stand in zoom 12: finer tiles are the same numbers drawn larger. `Heights::known` reads the sources named in the tile of zoom 12 and stops there; Norway and Austria (10 m) go on to 13, the Arctic (5 m) to 14, lidar to 15. Finer relief is worked out, as before. At 1280 x 720 and 1.2 MB/s, against the build of 7af21a4e: Musandam from 32 km 17 to 11 s and 15 to 7 MB, the Alps from 2 km 22 to 13 s and 24 to 11 MB, a fjord in Norway from 8 km 30 to 18 s and 36 to 27 MB (cloud, network modelled, drawing off).
 
 ## The sea on phones
 

@@ -14,7 +14,8 @@ cover), leaves-relief.webp, bark-KIND.webp (brightness, normal x and y).
 
     python3 tools/plants/pack.py --near DIR examples/atlas/plants    # the leaves of tools/plants/near.cpp, after every new pack
 
-puts DIR/KIND.near behind the meshes of KIND.bin; who does not know them does not read that far.
+puts DIR/KIND.near and the limbs of tools/plants/wood.cpp, DIR/KIND.wood, behind the meshes of KIND.bin; who does not
+know them does not read that far. What DIR lacks of the two stays as KIND.bin has it.
 """
 import json, struct, sys, zlib
 from pathlib import Path
@@ -22,15 +23,21 @@ import numpy as np
 from PIL import Image
 
 if sys.argv[1] == "--near":
-    for near in sorted(Path(sys.argv[2]).glob("*.near")):
-        path = Path(sys.argv[3]) / f"{near.stem}.bin"
+    for kind in sorted({p.stem for end in ("near", "wood") for p in Path(sys.argv[2]).glob(f"*.{end}")}):
+        path = Path(sys.argv[3]) / f"{kind}.bin"
         raw = zlib.decompress(path.read_bytes())
         n, size = struct.unpack("<I", raw[:4])[0], 0
         for i in range(n):
             v, i_ = struct.unpack("<2I", raw[12 + 24 * i:20 + 24 * i])
             size += v * 28 + i_ * 2
-        path.write_bytes(zlib.compress(raw[:4 + 24 * n + size] + near.read_bytes(), 9))
-        print(near.stem, path.stat().st_size // 1024, "KB")
+        meshes, tail = raw[:4 + 24 * n + size], raw[4 + 24 * n + size:]
+        cut = tail.find(b"WOOD" + struct.pack("<I", max(struct.unpack("<I", raw[4 + 24 * i:8 + 24 * i])[0] for i in range(n)) + 1))
+        parts = {"near": tail[:cut] if cut >= 0 else tail, "wood": tail[cut:] if cut >= 0 else b""}
+        for end in parts:
+            if (own := Path(sys.argv[2]) / f"{kind}.{end}").exists():
+                parts[end] = own.read_bytes()
+        path.write_bytes(zlib.compress(meshes + parts["near"] + parts["wood"], 9))
+        print(kind, path.stat().st_size // 1024, "KB")
     sys.exit()
 
 work, out, own = Path(sys.argv[1]), Path(sys.argv[2]), "-" + sys.argv[3] if len(sys.argv) > 3 else ""
