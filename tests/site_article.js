@@ -16,7 +16,7 @@ for(const [id,stops] of Object.entries(STOPS)){
 global.window=global;global.document={querySelector:()=>null};const D=require('../examples/atlas/daytime.js'),facts=new Map(list.map(b=>[b.id,b])),low=new Set();let flights=0;
 for(const b of list)if(b.kind!=='star')for(const p of [...(b.highlights||[]).filter(h=>h.lat!=null).map(h=>[h.lat,h.lon]),...(STOPS[b.id]||[]).filter(Array.isArray)]){
   const top=D.lean(b,facts);for(const dec of [-top,0,top])for(let lon=-180;lon<180;lon+=15){flights++;const to=D.daylight(p[0],p[1],{lat:dec,lon},top,D.sense(b));if(!to)continue;if(Math.abs(to.lat)>top+1e-9)fail.push(`${b.id}: the star over ${to.lat}, the axis leans ${top}`);if(to.high<30)low.add(b.id+' '+p[0]);}}
-const upright=['mercury 85.77','moon -86','itokawa -70','jupiter 72','amalthea -80'];if([...low].sort().join()!==upright.sort().join())fail.push('dark places: '+[...low].join(', '));if(flights<5000)fail.push('few places were checked');
+const upright=['mercury 85.77','venus 65.2','moon -86','itokawa -70','jupiter 72','amalthea -80'];if([...low].sort().join()!==upright.sort().join())fail.push('dark places: '+[...low].join(', '));if(flights<5000)fail.push('few places were checked');
 const dict={};for(const l of langs){dict[l]={};Function('GENESIS_LANG',read(`examples/atlas/lang/${l}.js`))(d=>Object.assign(dict[l],d));}
 const words=[...(code+alive).matchAll(/\bT\('([^']*[а-яё][^']*)'/gi),.../const HEAD=(\{.*?\})/.exec(alive)[1].matchAll(/'([^']+)'/g)].map(m=>m[1]);if(words.length<15)fail.push('the words of article.js were not found');
 for(const w of new Set(words))for(const l of langs)if(!dict[l][w])fail.push(`${l}: no word for «${w}»`);

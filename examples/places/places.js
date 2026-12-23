@@ -1,4 +1,4 @@
-/* GENESIS: the places of known disasters on the Earth, and what is left of them on the sea floor: the list and the cards.
+/* GENESIS: the famous places of the Earth: wonders of nature, deeps of the sea, known disasters and what is left of them on the sea floor. The list and the cards.
  *
  *   The site tells which world is on the screen: 'genesis:land' {world: {id}, view, sky, spots} and 'genesis:leave'.
  *   GenesisPlaces.open(id, go);  GenesisPlaces.dive(id, part, view);  GenesisPlaces.show({world, view, sky, spots});  GenesisPlaces.hide();
@@ -15,11 +15,11 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 // Where the day reaches the bed a wreck is shown by day and in water clearer than it mostly is: in the true one there is a wall of mist.
 const DAY = 250, daily = p => !!(p.parts && p.parts[0].model && p.depthM <= DAY);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const KINDS = [["ship", "Корабли"], ["sub", "Подводные лодки"], ["air", "Воздух и космос"], ["tech", "Аварии"], ["volcano", "Вулканы"], ["seamount", "Подводные вулканы"], ["quake", "Землетрясения"], ["impact", "Удары из космоса"], ["ice", "Айсберги"]];
+const NATURE = ["nature", "deep"], KINDS = [["nature", "Чудеса природы"], ["deep", "Глубины и моря"], ["ship", "Корабли"], ["sub", "Подводные лодки"], ["air", "Воздух и космос"], ["tech", "Аварии"], ["volcano", "Вулканы"], ["seamount", "Подводные вулканы"], ["quake", "Землетрясения"], ["impact", "Удары из космоса"], ["ice", "Айсберги"]];
 
 /* ---------- words ---------------------------------------------------------------------------------------- */
-function when(p) { if (p.when) return T(p.when); const [y, m, d] = p.date.split("-").map(Number); return new Intl.DateTimeFormat(T.locale, { year: "numeric", month: "long", ...(d ? { day: "numeric" } : {}), timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d || 1))); }
-const year = p => p.when ? T(p.when) : p.date.slice(0, 4);
+function when(p) { if (p.what) return T(p.what); if (p.when) return T(p.when); const [y, m, d] = p.date.split("-").map(Number); return new Intl.DateTimeFormat(T.locale, { year: "numeric", month: "long", ...(d ? { day: "numeric" } : {}), timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d || 1))); }
+const year = p => p.what ? T(p.what) : p.when ? T(p.when) : p.date.slice(0, 4);      // a place of nature has no day: it says what it is
 const people = p => { const d = p.dead; if (!d) return ""; if (d.length > 1) return T("от {a} до {b}", { a: T.num(d[0]), b: T.num(d[1]) }); return !d[0] ? T("никто") : T(p.more ? "больше {n}" : p.about ? "около {n}" : "{n}", { n: T.num(d[0]) }); };
 const metres = m => m >= 1e3 ? T("{x} км", { x: T.num(m / 1e3, m < 1e4 ? 1 : 0) }) : T("{x} м", { x: T.num(m) });
 const angle = (v, a, b) => T(v < 0 ? b : a, { x: T.num(Math.abs(v), 2) });
@@ -75,6 +75,14 @@ class Atlas {
     view.dive({ body: "earth", lat, lon, depth: 3, heading: h, look: -14 }); asked = view.asked;
     return till(() => view.under, 60);
   }
+  // A wonder of nature is come to see from above: once the camera is over it, the sky clears. The button of the weather shows it and gives the true sky back.
+  async fair(s) {
+    const me = this.way, view = this.view, far = q => Math.hypot(q.lat - s.lat, ((q.lon - s.lon + 540) % 360 - 180) * Math.cos(s.lat * RAD)) * RAD * 6371e3;
+    for (const end = performance.now() + 6e4; performance.now() < end;) {
+      await new Promise(ok => setTimeout(ok, 200)); if (me !== this.way) return; const q = view.state(), w = view.weather;
+      if (q.body === "earth" && Math.abs(q.distance - s.distance) < s.distance * .2 && far(q) < s.distance * 2) { if (w && !w.chosen) view.sky("clear"); return; }
+    }
+  }
   // A part may have views of its own, seen from close by; under water the camera swims from one to the next.
   async dive(id, i = 0, k = -1) { const p = this.find(id), q = p && p.parts && p.parts[i]; if (!q) return false; const v = q.views && q.views[k]; this.part = i; this.going = p; this.closer = v ? k : -1; if (this.shown === p) this.card(p, true); if (!await this.over(q.lat ?? p.at.lat, q.lon ?? p.at.lon, q.heading || 0)) return false; const ok = v ? this.down(p, { ...q, ...v }) : await this.view.wreck(id, i) || this.down(p, q); if (this.shown === p) this.card(p, true); return ok; }
   // What another layer draws, a volcano or a vent, has no hull: the eye of its record becomes a place in the water.
@@ -95,6 +103,7 @@ class Atlas {
       const h = s.heading * RAD, c = Math.cos(h), n = Math.sin(h), place = ([x, , z]) => [z * n - x * c, x * n + z * c], [e0, n0] = place(s.eye), [e1, n1] = place(s.look), flat = Math.hypot(e1 - e0, n1 - n0);
       return this.scene.go({ lat: s.lat + n1 / 6371e3 / RAD, lon: s.lon + e1 / 6371e3 / Math.cos(s.lat * RAD) / RAD, distance: Math.hypot(flat, s.eye[1]), tilt: Math.atan2(flat, s.eye[1]) / RAD, heading: (Math.atan2(e1 - e0, n1 - n0) / RAD + 360) % 360, hour: s.hour ?? 11 });
     }
+    if (s && p.kind === "nature") this.fair(s);
     if (s) this.scene.go({ lat: s.lat, lon: s.lon, distance: s.distance, tilt: s.tilt, heading: s.heading, hour: s.hour ?? 11, sun: s.sun });      // `sun`: the light the shape is best seen in, where winter has none
     else this.scene.go({ lat: p.at.lat, lon: p.at.lon, distance: p.parts ? 1400 : (p.seeKm || 3) * 1000, tilt: p.parts ? 54 : p.seeKm > 100 ? 17 : 52, hour: 11 });
   }
@@ -110,7 +119,7 @@ class Atlas {
   rows(kind) { return this.list.filter(p => p.kind === kind); }
   catalog() {
     this.tab = this.tab || KINDS[0][0]; const rows = this.rows(this.tab), icon = p => p.parts && p.parts[0].model ? `<img src="${HERE}models/${p.parts[0].model}.webp${V}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : "<i></i>";
-    this.show(`${window.GenesisSheet.head({ title: T("Места") })}<nav>${KINDS.map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === this.tab}">${esc(T(t))}</button>`).join("")}</nav><div class="place-list${rows.some(p => p.parts) ? " seen" : ""}">${rows.map(p => `<button type="button" data-id="${p.id}">${icon(p)}<span><b>${esc(T(p.name))}</b><small>${esc([year(p), p.dead && (p.dead[0] ? T("погибло: {n}", { n: people(p) }) : T("никто не погиб")), p.depthM && T("глубина {x}", { x: T("{x} м", { x: T.num(p.depthM) }).replace(" ", "\u00a0") })].filter(Boolean).join(" · "))}</small></span></button>`).join("")}</div>`);
+    this.show(`${window.GenesisSheet.head({ title: T("Места") })}<nav>${KINDS.map(([k, t]) => `<button type="button" data-tab="${k}" aria-pressed="${k === this.tab}">${esc(T(t))}</button>`).join("")}</nav><div class="place-list${rows.some(p => p.parts) ? " seen" : ""}">${rows.map(p => `<button type="button" data-id="${p.id}">${icon(p)}<span><b>${esc(T(p.name))}</b><small>${esc([year(p), p.dead && (p.dead[0] ? T("погибло: {n}", { n: people(p) }) : T("никто не погиб")), p.depthM && !p.what && T("глубина {x}", { x: T("{x} м", { x: T.num(p.depthM) }).replace(" ", "\u00a0") })].filter(Boolean).join(" · "))}</small></span></button>`).join("")}</div>`);
   }
   open(id, go) { const p = this.find(id); if (!p) return false; this.tab = p.kind; this.part = 0; this.sight = -1; if (go && this.near !== p) p.parts ? this.dive(id) : this.fly(p); this.card(p); return true; }      // what lies under water is looked at under water
   // The views of a place in pictures: parts of a wreck with the close looks at each, spots on land. `views/` holds one picture for each.
@@ -132,11 +141,11 @@ class Atlas {
   card(p, keep) {
     const S = window.GenesisSheet, same = keep || this.shown === p; this.shown = p; this.view.trace?.(p.id); const here = this.near === p, at = p.at, notes = (p.layer && !p.parts ? [] : p.notes || []).map(n => T(n)), m = p.magnitude, model = p.parts && p.parts[0].model, deep = p.depthM && T("{x} м", { x: T.num(p.depthM) });
     if (at.errorKm) notes.unshift(T(model ? "Место известно с ошибкой до {r}, модель поставлена в центр этого круга." : "Место известно с ошибкой до {r}.", { r: metres(at.errorKm * 1000) })); if (model) notes.push(T("Модель сделана по описаниям и съёмкам экспедиций, мелкие детали условные."));
-    const wet = here || this.bed, clear = wet && this.lit; if (!wet && !p.parts && !p.sights) notes.push(p.layer ? T("Сам вулкан под водой здесь не нарисован, отмечено только его место.") : T("Постройки и следы разрушений на поверхности не нарисованы, только само место.")); if (daily(p)) notes.push(T("Показан день, а вода прозрачнее, чем там обычно бывает.")); if (this.lent && !here) notes.push(T("Солнце передвинуто, чтобы место было видно."));
+    const wet = here || this.bed, clear = wet && this.lit; if (!wet && !p.parts && !p.sights && !NATURE.includes(p.kind)) notes.push(p.layer ? T("Сам вулкан под водой здесь не нарисован, отмечено только его место.") : T("Постройки и следы разрушений на поверхности не нарисованы, только само место.")); if (daily(p)) notes.push(T("Показан день, а вода прозрачнее, чем там обычно бывает.")); if (this.lent && !here) notes.push(T("Солнце передвинуто, чтобы место было видно."));
     const [first, rest] = S.split(T(p.text)), rows = this.rows(p.kind), i = rows.indexOf(p), side = (d, t) => { const n = rows[(i + d + rows.length) % rows.length]; return n === p ? null : { id: n.id, word: T(t), name: T(n.name), img: `${HERE}views/${n.id}-${n.parts ? 0 : "s0"}.webp${V}` }; }, sight = !here && p.sights && p.sights[this.sight];
     const acts = wet ? [{ do: "light", icon: "light", name: T("Показать целиком"), on: this.lit }, { do: "up", icon: "up", name: T("Всплыть") }] : p.parts ? [{ do: "dive", icon: "down", main: true, name: T("Погрузиться на {x}", { x: deep }) }] : p.sights ? [] : [{ do: "fly", icon: "fly", main: true, name: T("Подлететь") }];
     this.show(S.head({ title: T(p.name), sub: when(p), back: T("Все места") }) + S.reel(this.looks(p, here)) + `<p class="sheet-wait" hidden></p>` + S.acts(acts) + (clear ? `<p class="sheet-aside">${esc(T("Вода показана прозрачной и светлой, чтобы было видно целиком. На самом деле там темно, а видно на десяток метров."))}</p>` : "")
-      + `<p class="sheet-lead">${esc(sight && sight.text ? T(sight.text) : first)}</p>` + S.share(p.dead, p.saved, people(p)) + S.depth(p.parts && p.depthM, p.found) + S.tiles([{ name: "Магнитуда", value: m && m.map(x => T.num(x, 1)).join("–") }, { name: "Глубина", value: !p.parts && deep }])
+      + `<p class="sheet-lead">${esc(sight && sight.text ? T(sight.text) : first)}</p>` + S.share(p.dead, p.saved, people(p)) + S.depth(p.parts && p.depthM, p.found, p.kind === "deep") + S.tiles([{ name: "Магнитуда", value: m && m.map(x => T.num(x, 1)).join("–") }, { name: "Высота", value: p.heightM && T("{x} м", { x: T.num(p.heightM) }) }, { name: "Глубина", value: !p.parts && deep }])
       + S.more({ text: [sight && sight.text ? first : "", rest], rows: [["Место", angle(at.lat, "{x}° с. ш.", "{x}° ю. ш.") + ", " + angle(at.lon, "{x}° в. д.", "{x}° з. д.")]], notes, sources: p.sources }) + S.sides(side(-1, "Назад"), side(1, "Дальше")), same);
     this.wait();
   }
