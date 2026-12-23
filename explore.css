@@ -197,7 +197,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 /* One line beside the tabs (line() in explore.js): what stood under two rows moves up. */
 @media(min-width:821px) and (min-height:501px){.explore .bar{pointer-events:none}.explore .bar>*{pointer-events:auto}
 .explore.line .sets.sets{display:flex;flex-wrap:nowrap;gap:0 22px;max-width:none;left:var(--sets);top:12px}.explore.line .sets.sets button{font-size:15px}
-.explore.line .dial{z-index:4}.explore.line #wheel,.explore.line #moons{z-index:0}
+/* .dial stays under .bar: over it, it caught every click on the logo and the tabs */.explore.line #wheel,.explore.line #moons{z-index:0}
 #top.line .name{top:92px}#top.line.stars .seek{top:84px}#top.line.stars .wheel{top:262px}}
 /* The engine covers the whole page when the driver takes the picture away for good; the site says it itself, in the place of the picture (#halt). */
 #aiverse-context-lost{display:none!important}
