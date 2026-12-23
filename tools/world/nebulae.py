@@ -239,7 +239,8 @@ def build(raw, only, look):
             sheet = np.zeros((SIDE * 8, SIDE * 8) + v.shape[3:], np.uint8)
             for s in range(nz): sheet[s // 8 * SIDE:s // 8 * SIDE + ny, s % 8 * SIDE:s % 8 * SIDE + nx] = v[:, :, s]
             cv2.imwrite(str(OUT / f'{ident}-{e}.webp'), sheet, [cv2.IMWRITE_WEBP_QUALITY, q])
-        cv2.imwrite(str(OUT / f'{ident}.webp'), np.round(np.sqrt(detail)[..., ::-1] * 127.5).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 80])
+        cv2.imwrite(str(OUT / f'{ident}.webp'), np.round(cv2.resize(np.sqrt(detail), (w + 4 & ~7, h + 4 & ~7), interpolation=cv2.INTER_AREA)[..., ::-1] * 127.5).astype(np.uint8),       # blocks of the video card: whole, at half size too
+                    [cv2.IMWRITE_WEBP_QUALITY, 80])
         r = np.random.default_rng(number + 7); points = []
         for sx, sy, rad, colour, v in sorted(stars, key=lambda s: -s[2] * float(s[3].max()))[:STARS]:
             px, py = (sx + .5 - w / 2) / big_, (h / 2 - sy - .5) / big_; c = linear(np.clip(colour, 0, 1)); c = c / max(c.max(), 1e-3); c = np.sqrt(c * .75 + .25)
@@ -333,6 +334,8 @@ def check():
         for e in ('.webp', '-gas.webp', '-dust.webp', '-face.webp'):
             f = OUT / (n['id'] + e); head = f.read_bytes()[:12] if f.exists() else b''
             if head[:4] != b'RIFF' or head[8:] != b'WEBP': bad.append(f'{f.name}: no picture')
+        f = OUT / (n['id'] + '.webp'); b = f.read_bytes()[:30] if f.exists() else b''
+        if b[12:16] == b'VP8 ' and any((v & 0x3fff) % 8 for v in struct.unpack('<2H', b[26:30])): bad.append(f'{f.name}: sides not of whole blocks, a video card drops it')
         f = OUT / (n['id'] + '.bin'); b = f.read_bytes() if f.exists() else b''
         if b[:4] != b'GNB2': bad.append(f'{f.name}: missing or of another make'); continue
         nx, ny, nz, _, stars, _, ax, ay, deep, *top = struct.unpack('<6H6f', b[4:40]); w = framed(n['shot'])['wide']

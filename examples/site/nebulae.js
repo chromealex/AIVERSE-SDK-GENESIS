@@ -31,7 +31,7 @@ const make=({T,fmt,near2,bare})=>{
   const stars=s=>s.nebulae.map((q,i)=>words({id:q.id,set:'far',kind:'nebula',deep:self,nebula:q,parent:null,order:i,kids:[],moons:0,starK:9000,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY],radiusKm:q.half*PC,system:()=>null,thumb:`world/nebulae/${q.id}-face.webp`,links:[q.photo.page,...q.sources.map(s=>s.url)]}));
   const age=q=>q.born===1054?[T('Взрыв видели в {y} году',{y:q.born}),'']:q.born?[T('Взрыв случился около {y} года',{y:q.born}),T('оценка')]:q.kyr?[T('≈ {n} лет',{n:fmt(q.kyr*1000)}),T('оценка')]:q.myr?['≈ '+T('{n} млн лет',{n:near2(q.myr),w:fmt(q.myr*100)}),T('Возраст её молодых звёзд, оценка')]:null;
   function cells(w,cell){const q=w.nebula,old=age(q);
-    cell('wide',T('Поперечник'),T('{n} св. лет',{n:near2(2*q.half*LY)}),T('По снимку и расстоянию'));
+    cell('across',T('Поперечник'),T('{n} св. лет',{n:near2(2*q.half*LY)}),T('По снимку и расстоянию'));
     cell('away',T('От Земли'),T('{n} св. лет',{n:fmt(+w.ly.toPrecision(3))}),T('измерено'));
     if(old)cell('old',T('Возраст'),old[0],old[1]);
     cell('hue',T('Цвета'),grey?T('Как увидел бы глаз'):T('Как на снимке'),grey?T('Глаз почти не видит цвета в таком слабом свете'):T('Снимок копит свет долго и через цветные фильтры'));

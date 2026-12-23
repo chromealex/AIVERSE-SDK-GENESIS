@@ -75,7 +75,7 @@ const kin=w=>!w.like&&w.id!=='my-star'&&(w.kids||w.set!=='far')&&(w.moons>0||cre
 function fit(b,w,small){
   const flat=thin(),head=slim()?(small?14:21):flat?(small?25:31):clamp(innerWidth*(small?.021:.028),small?24:28,small?38:52),dial=Math.min(innerWidth*.34,520);
   const room=flat?slim()?(small?92:190):innerWidth*.66:small?Math.max(140,innerWidth*.33-edge()-gap()-94):kin(w)?gap()-104:dial-edge()-108,key=[b.textContent,head,room].join('|');let f=fits.get(key);b.style.maxWidth=room+'px';
-  if(!f){let q=head;b.style.fontSize=q+'px';if(b.scrollWidth>room)b.style.fontSize=(q*=room/b.scrollWidth*.98)+'px';for(let n=0;n<4&&b.offsetHeight>q*(flat&&small?2.4:3.4);n++)b.style.fontSize=(q*=.86)+'px';f={q,h:b.offsetHeight};fits.set(key,f);}
+  if(!f){let q=head;b.style.fontSize=q+'px';if(b.scrollWidth>room)b.style.fontSize=(q*=room/b.scrollWidth*.98)+'px';for(let n=0;n<4&&b.offsetHeight>q*(slim()&&!small?1.6:flat&&small?2.4:3.4);n++)b.style.fontSize=(q*=.86)+'px';f={q,h:b.offsetHeight};fits.set(key,f);}
   b.style.fontSize=f.q+'px';return f;
 }
 // One arc of round faces that turns under a finger, a mouse wheel or the arrow keys. Only the faces in sight are in the page.
@@ -589,7 +589,10 @@ async function seek(id){                     // a moon seen only as a point, or 
   if(!await known())return null;const [o]=await sheets,b=Object.keys(crewed).find(k=>crewed[k].includes(id))||Object.keys(o.hosts).find(k=>o.hosts[k].some(r=>r[0]===id)),w=worlds.find(x=>x.id===b);return w&&(await arc(top(w),w,true)).find(x=>x.id===id)||null;
 }
 addEventListener('genesis:slim',()=>{wheel.refit();moons.refit();lay();place();paint();});
-new ResizeObserver(()=>{wheel.refit();moons.refit();lay();place();paint();}).observe(box);
+// The wheel of the stars begins under the search, however many rows its buttons take.
+const under=()=>{const e=$('#wheel');e.style.top='';if(set!=='far'||thin()||!quest.offsetHeight)return;const low=Math.min(quest.offsetTop+quest.offsetHeight-14,box.clientHeight-220);if(low>e.offsetTop)e.style.top=low+'px';};
+new ResizeObserver(()=>{under();place();}).observe(quest);
+new ResizeObserver(()=>{under();wheel.refit();moons.refit();lay();place();paint();}).observe(box);
 // ---- two tabs: «Планеты» is the live planet alone, «Атлас» moves it aside and opens the article about it --------------
 const paper=window.GenesisArticle($('#article'),{gauges:$('#gauges'),worlds,age:()=>scene&&((t,base)=>scene.age(t,base)),open:(id,leave)=>{if(leave)descend(()=>go(id));else go(id);},ring:()=>set==='far'&&stars?stars.list.slice(0,24):sorted(set),view:()=>reading&&landed&&landed===ground(now)&&!active().flying?active():null,
   dive(w,p){descend(()=>{const v=active();if(v){v.go({...p,hour:11});polar(v);}});},
