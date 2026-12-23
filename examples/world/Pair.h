@@ -42,7 +42,7 @@ struct Stream {
         }
         way.push_back(p); std::vector<double> sum{0}; for (std::size_t i=1;i<way.size();++i) sum.push_back(sum.back()+length(way[i]-way[i-1]));
         Stream s; s.count=kMost; std::size_t j=0;
-        for (int i=0;i<kMost;++i) { const double l=sum.back()*std::pow(double(i)/(kMost-1),.9); while (j+2<way.size() && sum[j+1]<l) ++j; const double w=std::clamp((l-sum[j])/std::max(sum[j+1]-sum[j],1e-12),0.,1.); const Vec& x=way[j]; s.at[std::size_t(i)]=x+(way[j+1]-x)*w; s.wide[std::size_t(i)]=wide*std::lerp(1.,.42,std::min(double(i)/(kMost-1)*1.3,1.)); }
+        for (int i=0;i<kMost;++i) { const double l=sum.back()*std::pow(double(i)/(kMost-1),.9); while (j+2<way.size() && sum[j+1]<l) ++j; const double w=std::clamp((l-sum[j])/std::max(sum[j+1]-sum[j],1e-12),0.,1.); const Vec& x=way[j]; s.at[std::size_t(i)]=x+(way[j+1]-x)*w; const double u=double(i)/(kMost-1); s.wide[std::size_t(i)]=wide*(std::lerp(1.05,.62,std::min(u*1.3,1.))+1.5*std::exp(-u*11)); }
         s.end=std::atan2(-p.z,p.x); return s;
     }
 };
@@ -55,7 +55,7 @@ public:
 
     bool init(gfx::Device& dev) override {
         const std::string head="#define MARCH "+std::to_string(quality_.march)+"\n"+kPlaceGlsl+kBlocks+kLensGlsl+kShared;
-        ok_=disc_.init(dev,"disc of a pair",{head+kDisc,2,4,{gfx::PixelFormat::RGBA16F},gfx::BlendMode::Premultiplied,true,true}) &&
+        ok_=disc_.init(dev,"disc of a pair",{head+kDisc,2,4,{gfx::PixelFormat::RGBA16F},gfx::BlendMode::Premultiplied,true}) &&
             stream_.init(dev,"stream of a pair",{head+kStream,2,4,{gfx::PixelFormat::RGBA16F},gfx::BlendMode::Premultiplied,true}) && noise_.init(dev,64);
         if (!ok_) error_="pairs: "+disc_.error()+stream_.error()+noise_.error()+std::string(dev.lastError());
         return ok_;
@@ -84,8 +84,10 @@ public:
         const auto i=pairs_.find(f.body); if (!ok_ || !ready_ || i==pairs_.end() || !seen(i->second,f)) return;
         const Lens l=Lens::of(f); View v{}; std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z); v.more={2*l.wide[1]/float(f.height),float(std::fmod(double(++tick_)*.61803399,1.)),0,0};
         const auto one=[&](const Program& p) { p.use(dev); dev.setTexture(0,noise_.body()); dev.setTexture(1,noise_.soft()); dev.setUniforms(0,&v,sizeof v); dev.setUniforms(3,&i->second.block,sizeof(Block)); dev.draw(3); };
-        if (i->second.spec.disc>0) one(disc_);
-        one(stream_);
+        // Neither hides the other by depth, clouds have none: the farther one is drawn first.
+        const Vec e{dot(f.eye,i->second.x),dot(f.eye,i->second.y),dot(f.eye,i->second.z)}; const Stream& w=i->second.way; const bool disc=i->second.spec.disc>0, near=!w.count || dot(e,w.at[std::size_t(w.count-1)])>0;
+        if (disc && near) one(disc_);
+        one(stream_); if (disc && !near) one(disc_);
     }
     double ready() const override { return std::exchange(asked_,false) ? noise_.share() : 1; }
     const std::string& error() const { return error_; }
@@ -101,7 +103,7 @@ private:
         const auto& q=s.spec; Block& b=s.block; const double a=s.apart; const auto turn=[](double v) { return float(v-std::floor(v)); };
         b.x=pack(s.x); b.y=pack(s.y); b.z=pack(s.z); b.eye={float(dot(f.eye,s.x)/a),float(dot(f.eye,s.y)/a),float(dot(f.eye,s.z)/a),float(a)};
         b.disc={float(std::max(q.inner,q.radius)/a),float(q.disc/a),float(q.high*q.disc/a),float(s.way.end)};
-        b.heat={float(q.hot),float(q.cool),float(q.spot),exposure_*.13f}; b.time={turn(s.age/9),turn(s.age/7),turn(s.age/60),float(q.seed%31)*.217f};
+        b.heat={float(q.hot),float(q.cool),float(q.spot),exposure_*.27f}; b.time={turn(s.age/9),turn(s.age/7),turn(s.age/60),float(q.seed%31)*.217f};
         b.more={float(s.way.count),float(q.gas),float(q.rich),float(q.radius/a)};
         for (int i=0;i<Stream::kMost;++i) b.way[i]=pack(s.way.at[std::size_t(i)],s.way.wide[std::size_t(i)]);
     }
@@ -127,33 +129,44 @@ in vec2 vUv; layout(location=0) out vec4 o; uniform highp sampler3D tex0,tex1;
 vec3 axes(vec3 d){ return vec3(dot(d,pX.xyz),dot(d,pY.xyz),dot(d,pZ.xyz)); }
 // Light of a black body beside that of the Sun's heat, its strength pressed together: a picture cannot hold the true range.
 vec3 glow(float T){ vec3 x=vec3(2.3587,2.6160,3.0942)*1e4, c=(exp(x/5772.)-1.)/(exp(min(x/max(T,900.),60.))-1.); float y=dot(c,vec3(.2126,.7152,.0722)); return pow(c/max(y,1e-9),vec3(1.7))*pow(y,.52); }
+// Light added up along a ray is kept as its root in the picture: squared here, so that it lies over what is behind it in the right share.
+vec3 put(vec3 v){ return rtsEncodeScene(v*v); }
+// The same for the gas of a disc: its cool rim is left dim, so that one sees where the heat is.
+vec3 ember(float T){ vec3 x=vec3(2.3587,2.6160,3.0942)*1e4, c=(exp(x/5772.)-1.)/(exp(min(x/max(T,900.),60.))-1.); float y=dot(c,vec3(.2126,.7152,.0722)); T=max(T,900.); return pow(c/max(y,1e-9),vec3(mix(3.4,1.5,smoothstep(4500.,10000.,T))))*pow(T/9000.,1.9); }
 float grainOf(vec3 p){ vec4 g=textureLod(uGas,p,0.); return g.a*.6+g.g*.4-.5; }
 )";
     static constexpr const char* kDisc=R"(
-// Height of the disc over its middle plane; it stands higher where the stream strikes and a little behind.
+// The disc is a cloud, not a body: gas that glows and hides what is behind it, thin at the rim and ragged there.
 float around(float az){ return mod(az-pDisc.w+3.14159265,6.2831853)-3.14159265; }
-float heightAt(float r,float az){ float x=clamp(r/pDisc.y,0.,1.2), k=around(az); return pDisc.z*(.10+.90*pow(x,1.3))*(1.+.55*exp(-(k>0.?k*k*.7:k*k*9.))*smoothstep(.55,1.,x)); }
+// Height of the gas; it is thrown up where the stream strikes and a little behind.
+float heightAt(float x,float k){ return pDisc.z*(.30+.70*x*x)*(1.+.45*exp(-(k>0.?k*k*.7:k*k*9.))*smoothstep(.5,1.,x)); }
 void main(){
-  vec3 dir=lensRay(vUv), d=axes(dir), e=pEye.xyz; float far=pDisc.y*1.02, top=pDisc.z*1.6;
+  vec3 dir=lensRay(vUv), d=axes(dir), e=pEye.xyz; float far=pDisc.y*1.12, top=pDisc.z*2.4;
   float a=dot(d.xz,d.xz), b=dot(e.xz,d.xz), c=dot(e.xz,e.xz)-far*far, q=b*b-a*c; if(q<=0.) discard; q=sqrt(q); a=max(a,1e-9); float t0=(-b-q)/a, t1=(-b+q)/a;
-  float iy=1./(abs(d.y)<1e-6?1e-6:d.y), y0=(-top-e.y)*iy, y1=(top-e.y)*iy; float s0=max(max(t0,min(y0,y1)),0.), s1=min(t1,max(y0,y1)); if(s1<=s0) discard;
-  float step_=(s1-s0)/float(MARCH), t=-1., was=s0; vec3 p=e+d*s0; bool wall=false;
-  if(abs(p.y)<heightAt(length(p.xz),atan(-p.z,p.x))){ t=s0; wall=true; }
-  else for(int i=1;i<=MARCH;i++){ float x=s0+step_*float(i); p=e+d*x; if(abs(p.y)<heightAt(length(p.xz),atan(-p.z,p.x))||p.y*(e+d*was).y<0.){ float lo=was, hi=x; for(int k=0;k<6;k++){ float m=(lo+hi)*.5; vec3 u=e+d*m; if(abs(u.y)<heightAt(length(u.xz),atan(-u.z,u.x))||u.y*(e+d*was).y<0.) hi=m; else lo=m; } t=hi; break; } was=x; }
-  if(t<0.) discard; p=e+d*t; float r=length(p.xz), az=atan(-p.z,p.x), x=r/pDisc.y; if(r<pDisc.x) discard;
+  float iy=1./(abs(d.y)<1e-6?1e-6:d.y), y0=(-top-e.y)*iy, y1=(top-e.y)*iy, s0=max(max(t0,min(y0,y1)),0.), s1=min(t1,max(y0,y1));
+  { float m=dot(e,d), h=m*m-dot(e,e)+pMore.w*pMore.w; if(h>0.&&-m-sqrt(h)>0.) s1=min(s1,-m-sqrt(h)); }      // what lies behind the star is not seen
+  // Near the star the gas lies lower: the steps are kept to where it is.
+  { float tc=-e.y*iy; if(tc>0.&&tc<1e4){ vec3 u=e+d*tc; float x=length(u.xz)/pDisc.y, k=around(atan(-u.z,u.x)), s=abs(iy)*sqrt(a), H=heightAt(x,k); for(int i=0;i<3;i++) H=min(heightAt(min(x+1.7*H*s/pDisc.y,1.12),k),pDisc.z*1.45); float w=1.7*H*abs(iy); s0=max(s0,tc-w); s1=min(s1,tc+w); } }
+  if(s1<=s0) discard;
+  float dt=(s1-s0)/float(MARCH), jig=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uMore.y), left=1., mean=0.; vec3 sum=vec3(0.);
   // Gas near the star runs round faster; two copies of the pattern take turns, so that it is never wound up.
-  float fast=min(pow(1./max(x,.02),1.5),14.)*2.2, ph=pTime.x, f2=fract(ph+.5), w=abs(2.*ph-1.); vec2 g=vec2(0.);
-  for(int k=0;k<2;k++){ float A=az-fast*((k==0?ph:f2)-.5)+float(k)*1.7, l=log(max(x,.004)); vec3 s=vec3(cos(A)*.42,sin(A)*.42,l*1.5+(wall?p.y/pDisc.z*.25:0.))+pTime.w+float(k)*.37; float big=grainOf(s*vec3(1.1,1.1,1.4)+cos(A*2.+l*4.)*.04), fine=grainOf(s*vec3(2.3,2.3,4.6)); g+=(k==0?1.-w:w)*vec2(big,fine); }
-  g/=sqrt((1.-w)*(1.-w)+w*w);
-  // Two arms raised by the pull of the giving star stand still in the axes of the pair.
-  float arms=cos(2.*(az+2.6*log(max(x,.02))-.6)), T=min(pHeat.y*pow(max(x,1e-4),-.75),pHeat.x);
-  T*=1.+(g.x*.42+g.y*.30)*(wall?.7:1.)+.06*arms*smoothstep(.1,.5,x);
-  float k=around(az), hit=smoothstep(.62,.97,x)*exp(-(k>0.?k*k*2.6:k*k*60.)); T=mix(T,pHeat.z,clamp(hit*(.8+g.x),0.,1.));
-  vec3 n=wall?vec3(p.x/r,0.,p.z/r):normalize(vec3(-p.x/r*pDisc.z/pDisc.y*1.2,sign(p.y+1e-9),-p.z/r*pDisc.z/pDisc.y*1.2)); float mu=clamp(abs(dot(n,d)),0.,1.);
-  vec3 I=glow(T)*(.45+.55*mu)*(1.+.8*g.y+.9*g.x);
-  if(wall) I*=mix(.55,1.,1.-abs(p.y)/max(heightAt(r,az),1e-6)*.6);
-  float H=max(heightAt(r,az),1e-6), A=1.; if(wall){ float y=p.y*sign(e.y+1e-9)/H; A=smoothstep(1.,.5,-y-g.x*.35)*mix(smoothstep(1.,.5,y-g.x*.35),1.,smoothstep(.3,1.5,abs(e.y)/H)); }   // soft where it stands against the sky if(A<.01) discard;
-  gl_FragDepth=min(lensDepth(max(t*pEye.w,.01),lensAlong(dir)),.99999); o=vec4(rtsEncodeScene(I*pHeat.w*A),A);
+  float ph=pTime.x, f2=fract(ph+.5), w=abs(2.*ph-1.), even=1./sqrt((1.-w)*(1.-w)+w*w), calm=clamp(1.15-3.6*pDisc.z/pDisc.y,.4,1.);     // a thick disc hides its own unrest
+  for(int i=0;i<MARCH;i++){ float t=s0+dt*(float(i)+jig); vec3 p=e+d*t; float r=length(p.xz), x=r/pDisc.y; if(r<pDisc.x*.9) continue;
+    float az=atan(-p.z,p.x), k=around(az), H=heightAt(x,k), y=p.y/H; if(abs(y)>1.7) continue;
+    float fast=min(pow(1./max(x,.02),1.5),14.)*2.2, l=log(max(x,.004)); vec2 g=vec2(0.);
+    for(int j=0;j<2;j++){ float A=az-fast*((j==0?ph:f2)-.5)+float(j)*1.7+l*1.2; vec3 v=vec3(cos(A)*.34,sin(A)*.34,l*1.1+p.y/r*1.3)+pTime.w+float(j)*.37;
+      vec4 n0=textureLod(uGas,v,0.), n1=textureLod(uGas,v*vec3(2.,2.,3.7)+(n0.gab-.5)*.22,0.); g+=(j==0?1.-w:w)*(vec2(n0.a*.6+n0.g*.4,n1.a*.55+n1.g*.45)-.5); }
+    g*=even; float arms=cos(2.*(az+2.6*l-.6)), knot=(g.x*1.25+g.y)*calm+.10*arms*smoothstep(.15,.6,x);
+    float hit=smoothstep(.55,.92,x)*exp(-(k>0.?k*k*3.2:k*k*50.));
+    float rim=(1.-smoothstep(.55,1.04,x-knot*.34-hit*.10))*smoothstep(1.11,.96,x), den=exp(-2.*y*y)*rim*smoothstep(pDisc.x*.9,pDisc.x*1.25,r)*exp(knot*mix(2.,4.6,smoothstep(.1,.8,x))-.15);
+    float cut=1.-exp(-den*dt/H*mix(5.,1.7+4.*(1.-calm),smoothstep(.1,.9,x))); if(cut<=0.) continue;
+    float T=min(pHeat.y*pow(max(x,1e-4),-.75),pHeat.x)*(1.+knot*.42); T=mix(T,pHeat.z,clamp(hit*(.75+knot),0.,1.));
+    vec3 I=ember(T)*exp(knot*1.5)*(.55+.45*exp(-y*y))*(1.+1.4*hit);
+    sum+=left*cut*I; mean+=left*cut*t; left*=1.-cut; if(left<.015) break; }
+  // The innermost gas is the brightest of all: its light spreads over what lies near.
+  float well=0.; { float m=max(-dot(e,d),0.), up=(e.y+d.y*m)*sign(e.y)/pDisc.z, h=length(e+d*m)/max(pDisc.y*.085,pMore.w*1.6); well=.45/pow(1.+h*h*1.6,1.7)*step(pMore.w*6.,pDisc.y)*mix(left,1.,smoothstep(-1.2,.3,up))*(abs(d.y)>.25?1.:mix(smoothstep(2.3,.7,abs(up)),1.,smoothstep(.12,.25,abs(d.y)))); sum+=ember(pHeat.x)*well; }
+  float A=max(1.-left,min(well*2.,1.)); if(A<.004) discard; mean=left<.99?mean/(1.-left):length(e);
+  gl_FragDepth=min(lensDepth(max(mean*pEye.w,.01),lensAlong(dir)),.99999); o=vec4(put(sum*pHeat.w*mix(.62,1.,calm)),min(A,1.));
 }
 )";
     static constexpr const char* kStream=R"(
@@ -165,14 +178,14 @@ void main(){
     vec3 T=v/sqrt(vv); float w_=exp(-7.*min(x,9.)); sum+=w_; best+=w_*x; at+=w_*(float(i)+u); tb+=w_*t; side+=w_*dot(g,normalize(cross(T,vec3(0.,1.,0.))+vec3(0.,.35,0.)))/W; cut+=w_*max(length(cross(d,T)),.28); }
   best/=sum; at/=sum; tb/=sum; side/=sum; cut/=sum;
   vec3 c=vec3(0.); float a=0., s=at/float(n-1);
-  if(best<2.6){ // Threads run along the stream; the gas quickens as it falls.
-    float run=s*2.; vec3 q=vec3(run-pTime.y,side*.30,pTime.w); float th=grainOf(q)+.6*grainOf(q*vec3(2.,2.3,1.)+vec3(0.,.4,.3)), lump=textureLod(uWide,vec3(s*1.-pTime.y,side*.12,pTime.w+.3),0.).g-.5;
-    float x=best*(1.+lump*.5), den=exp(-x*x*1.5)*(1.+2.2*th)*pMore.z*1.6/cut; den=max(den,0.); a=1.-exp(-den);
-    c=glow(mix(pMore.y,pHeat.z,s*s))*(.50+.75*exp(-x*x*2.)+1.2*th)*a; c=max(c,0.); }
+  if(best<2.6){ // Threads run along the stream; the gas quickens and thins out as it falls.
+    vec3 q=vec3(s*1.1-pTime.y,side*.42,pTime.w); float th=grainOf(q)+.6*grainOf(q*vec3(1.6,2.6,1.)+vec3(0.,.4,.3)), lump=textureLod(uWide,vec3(s*.8-pTime.y,.3,pTime.w+.3),0.).g-.5;
+    float x=best*(1.+lump*.35), into=(pDisc.y>0.?smoothstep(1.,.86,s):1.)*smoothstep(.08,.30,s), den=(exp(-x*x*2.)*exp(th*2.2)+.12*exp(-x*x*.75))*pMore.z*.9/cut*(1.-.35*s)*into*smoothstep(2.6,1.9,best); a=1.-exp(-den);
+    c=ember(mix(pMore.y,pHeat.z,s*s*s))*(1.15+.8*exp(-x*x*3.)+1.1*th)*a; c=max(c,0.); }
   // Where it strikes the gas is heated and thrown up.
-  { vec3 h=pWay[n-1].xyz, g=h-e; float t=max(dot(g,d),0.), W=pWay[n-1].w*(pDisc.y>0.?1.6:1.3), x=length(e+d*t-h)/W, far=max(1.-x*x/9.,0.), k=far*far/pow(1.+2.2*x*x,1.6)*(pDisc.y>0.?.55:.9); if(k>.004){ vec3 hot=glow(pHeat.z)*k*1.8; c+=hot; a=max(a,k*.5); if(best>2.6) tb=t; if(k>.3) tb=max(t-W,0.); } }
+  { vec3 h=pWay[n-1].xyz, g=h-e; float t=max(dot(g,d),0.), W=pWay[n-1].w*(pDisc.y>0.?2.2:1.3), x=length(e+d*t-h)/W, far=max(1.-x*x/9.,0.), k=far*far/pow(1.+2.2*x*x,1.6)*(pDisc.y>0.?.30:.9); if(k>.004){ vec3 hot=ember(pHeat.z)*k*1.6; c+=hot; a=max(a,k*.5); if(best>2.6) tb=t; if(k>.3) tb=max(t-W,0.); } }
   if(a<.004) discard;
-  gl_FragDepth=min(lensDepth(max(tb*pEye.w,.01),lensAlong(dir)),.99999); o=vec4(rtsEncodeScene(c*pHeat.w),clamp(a,0.,.97));
+  gl_FragDepth=min(lensDepth(max(tb*pEye.w,.01),lensAlong(dir)),.99999); o=vec4(put(c*pHeat.w),clamp(a,0.,.97));
 }
 )";
 };

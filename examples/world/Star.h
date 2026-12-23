@@ -364,8 +364,8 @@ void main(){
   vec3 east=normalize(vec3(n.z,0.,-n.x)+vec3(1e-6,0.,0.)), north=cross(n,east);
   vec2 uv=vec2(atan(-n.z,n.x)/6.2831853+.5,.5-asin(clamp(n.y,-1.,1.))/3.14159265);
   float px=6.2831853*R/max(sSpot.z,1.), lodS=clamp(log2(foot/px),0.,8.); vec3 spot=spotAt(uv,lodS); if(spot.x>-3.&&foot<px*.25) spot=spotAt(uv,-1.);
-  float s=.982; if(boils){
-  float texel=sSize.y/256., broad=smoothstep(60.,500.,big), lod=max(broad*3.4,log2(foot/texel)), see=1.-smoothstep(.45,1.3,foot/sLow.w);
+  float s=.982, broad=smoothstep(60.,500.,big); if(boils){
+  float texel=sSize.y/256., lod=max(broad*3.4,log2(foot/texel)), see=1.-smoothstep(.45,1.3,foot/sLow.w);
   // The visible surface is not smooth: granules swell by tens of kilometres, a spot lies half a thousand deeper.
   vec3 g=vec3(.5,.54,1.); float deepS=clamp((spot.x+1.)*.12,0.,1.)*.4+clamp((spot.y+1.)*.25,0.,1.)*.6;
   if(see>0.&&!pulled){ float amp=520e3*big*min(1.,sKind.x*1.6)*min(1.,mu*2.5)*(1.-smoothstep(.1,.45,foot/sLow.w));
@@ -421,7 +421,10 @@ void main(){
   // Gas that does not boil is even; a faint slow shimmer is drawn so that the ball is not a flat disc.
   if(!boils){ vec3 w=vec3(textureLod(uGas,n*.7+.2,0.).ga,textureLod(uGas,n.zxy*.7+.6,0.).g)-.5; float a=textureLod(uWide,n*.55+w*.35+sTime.w*3e-6,0.).g+textureLod(uGas,n*1.7+w*.6-sTime.w*5e-6,0.).a*.6-.8; s*=1.+a*.10*(1.-.5*sKind.y*step(sHeat.w,1.)); }
   if(sFace.w>0.) s*=1.+sFace.w*(smoothstep(-.16,.16,dot(n,sFace.xyz)+(textureLod(uGas,n*1.1+.3,0.).a-.5)*.5)-.5);
-  if(pulled) s*=pow(clamp(weight,.05,1.5),mix(.08,.25,sKind.y));
+  if(pulled){ s*=pow(clamp(weight,.05,1.5),mix(.08,.25,sKind.y));
+    if(sForm.x>0.&&sKind.y<.5&&broad<.5){ // A star kept turning as fast as its pair is covered with fields: large dark and bright clouds, and the side towards the hot neighbour is warmed by it.
+      vec3 v=n*vec3(1.,1.3,1.), k=(vec3(textureLod(uGas,v*1.9+.2,0.).ga,textureLod(uGas,v.zxy*1.9+.6,0.).g)-.5)*.35; float a=textureLod(uWide,v*1.3+k,0.).g-.5, f=textureLod(uGas,v*3.1+k*.8+sTime.w*2e-7,0.).a-.5, h=textureLod(uGas,v.yzx*7.3+k*2.-sTime.w*4e-7,0.).g-.5, i=textureLod(uGas,v.zxy*21.+k*3.,0.).g-.5;
+      s+=a*.055+f*.036+h*.030+i*.026; s*=1.+.04*smoothstep(-.1,.8,dot(n,sPull.xyz)); } }
   // Spots of other stars: none has been seen in place, only their share of the disc is known.
   float blaze=0.;
   for(int i=0;i<8;i++){ float a=sMark[i].w; if(a<=0.) break; vec3 c=sMark[i].xyz; float near_=dot(n,c); if(near_<cos(min(a*1.9,1.5))) continue;
@@ -432,6 +435,7 @@ void main(){
     if(sFlash.z>0.&&abs(sFlash.y-float(i))<.5){ vec2 g=v+(w.rg-.5)*.7; float gap=.34; blaze+=sFlash.z*(smoothstep(.10,.02,abs(abs(g.y-.9)-gap))*smoothstep(1.1,.6,abs(g.x))+.18*exp(-dot(v-vec2(0.,.9),v-vec2(0.,.9))*2.)); } }
   vec3 I=pow(vec3(max(s,.4)/.982),sHeat.xyz)*limb(mu);
   I=pow(I,1.+vec3(.12,.75,1.7)*sTint.w*(1.-.8*uMore.z)*uMore.w)*sTint.rgb*mix(mix(vec3(1.),vec3(1.45,.80,.24),sTint.w),vec3(1.05+.45*sKind.y),uMore.z);     // uMore.z: its own colour, not gold
+  if(pulled&&sForm.x>0.&&sKind.y<.5&&broad<.5){ vec3 k=pow(sTint.rgb,vec3(.9)); I*=k/dot(k,vec3(.2126,.7152,.0722)); }      // beside blue gas its own colour is seen the better
   I*=exp(-tuft*vec3(.72,1.9,3.));
   I+=vec3(.86,.95,1.1)*blaze*3.;
   gl_FragDepth=lensDepth(t,lensAlong(d)); o=vec4(rtsEncodeScene(I*sSize.w),1.);
@@ -448,6 +452,10 @@ void main(){
   high=max(high,0.); vec3 n=(e+q)/r, c=vec3(0.); float solid=0.; float x=r/R;
   // A star flattened by its turning: heights are counted from its own edge.
   if(pulled&&sForm.x<=0.){ float c2=dot(n.xz,n.xz), k=1./sForm.z; for(int i=0;i<8;i++) k=1./(sForm.z-.5*k*k*c2); x=max(r/(k*sForm.y),1.); }
+  // A drop: how far the ray passes its surface, there the gas glows too, in threads that stand on the star.
+  if(pulled&&sForm.x>0.){ vec3 E=e/sForm.y; float ball=sForm.w*1.3, m=dot(E,d), h=m*m-dot(E,E)+ball*ball; if(h>0.&&-m+sqrt(h)>0.){ h=min(sqrt(h),sForm.w*.45); float lo=max(-m-h,0.), hi=max(-m+h,0.); for(int i=0;i<12;i++){ float u=(lo+hi)*.5; if(dot(slopeOf(E+d*u),d)>0.) lo=u; else hi=u; }
+      vec3 p=E+d*lo, g=slopeOf(p), k=normalize(p); float gap=max(sForm.z-psi(p),0.)/max(length(g),.2)*sForm.y/R, th=textureLod(uGas,k*2.1+sTime.w*2e-7,0.).a-.5+.6*(textureLod(uGas,k*6.3+.4,0.).a-.5);
+      c+=(.030*exp(-gap*30.)+.0045*exp(-gap*(9.-8.*th))*(1.+1.2*th)*smoothstep(.42,.12,gap))*smoothstep(ball,ball*.8,length(p))*smoothstep(.95,.62,dot(p,sPull.xyz)/max(sForm.w,.01)); } }
   // The corona: electrons scatter the light of the disc; its brightness falls as in an eclipse, compressed to fit a picture.
   float edge=sqrt(max(over,1.));
   if(x<9.&&sKind.z>0.){ n=normalize(e+d*edge); float a=textureLod(uWide,n*.62+.2+sMark[0].xyz*.6,0.).g, f=textureLod(uGas,n*1.35+sMark[1].xyz*.6+vec3(0.,sTime.w*2e-7,0.),0.).a, f2=textureLod(uGas,n*3.1+.4,0.).a;
@@ -455,8 +463,8 @@ void main(){
     float k=.16*pow(up,-9.)+.07*pow(up,-3.6)*mix(1.,ray,smoothstep(1.,1.4,up))+.005*pow(up,-1.8)*ray; k*=smoothstep(9.,4.,x)*mix(.02,1.,smoothstep(3e4,6e5,edge*uMore.x))*mix(.012,.45,smoothstep(.03,1.6,sEye.w/R))*mix(.35,1.,smoothstep(-.1,.2,b/len))*sKind.z; c+=vec3(1.,.93,.84)*k; }
   // The wind of a hot bright star: its light drives off so much gas that the gas itself glows with scattered light, about a
   // hundredth of the disc at the edge. It comes in clumps, and a heavy neighbour gathers it into a stream towards itself.
-  if(sKind.w>0.&&x<14.){ float mid=max(b,0.), half_=max(r,R)*2.2, a=max(mid-half_,0.), dt=(mid+half_-a)/float(MARCH), sum=0.;
-    for(int k=0;k<MARCH;k++){ vec3 p=(e+d*(a+dt*(float(k)+.5)))/R; float l=length(p), v=max(1.-.9/max(l,1.),.1), to=pulled?dot(p/l,sPull.xyz):0.; vec3 m=p/l;
+  if(sKind.w>0.&&x<14.){ float mid=max(b,0.), half_=max(r,R)*2.2, a=max(mid-half_,0.), dt=(mid+half_-a)/float(MARCH/2), sum=0.;
+    for(int k=0;k<MARCH/2;k++){ vec3 p=(e+d*(a+dt*(float(k)+.5)))/R; float l=length(p), v=max(1.-.9/max(l,1.),.1), to=pulled?dot(p/l,sPull.xyz):0.; vec3 m=p/l;
       float lump=textureLod(uGas,m*1.9+vec3(0.,0.,l*.22-sTime.w*4e-6),0.).a*.6+textureLod(uWide,m*2.3-l*.13+sTime.w*2e-6,0.).g*.6, den=exp((lump-.55)*3.4)/(l*l*v);
       if(pulled){ float side=length(p-sPull.xyz*dot(p,sPull.xyz)), far=sForm.y/R; den+=to>0.?14.*exp(-side*side/(.055+.05*max(far-l,0.)*max(far-l,0.)))*smoothstep(far*1.02,far*.9,l)*(.4+lump)/max(l,.6):0.; }
       sum+=den*(1.-sqrt(max(1.-1./max(l*l,1.),0.))); }
