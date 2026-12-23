@@ -2,6 +2,7 @@
 """Stars and the Milky Way for the sky of the world viewer (examples/world/Sky.h).
 
     python3 tools/world/sky.py HYGDATA.csv MILKYWAY.jpg examples/world/data
+    python3 tools/world/sky.py HYGDATA.csv - examples/world/data                only the stars
 
 HYGDATA.csv  hyg/CURRENT/hygdata_v41.csv of github.com/astronexus/HYG-Database (Hipparcos, Yale, Gliese; CC BY-SA 4.0)
 MILKYWAY.jpg  the sky of Gaia EDR3 without foreground stars, galactic, rendered by Kevin Loch (bsrender; ESA/Gaia/DPAC;
@@ -13,17 +14,17 @@ stars.bin, 10 bytes a star, the brightest from here first, little endian, ICRF:
   uint16 distance   parsecs: 0.5 * 2^(n/2048)
   uint8 light       absolute visual magnitude: n/8 - 12
   uint8 colour      temperature, K: 2000 * 20^(n/255)
-Stars without a measured parallax stand 1000 pc away, with the brightness they have in our sky.
+Stars without a measured parallax stand 1000 pc away, with the brightness they have in our sky. Those of open clusters stand at the
+distances of clusters/hipparcos.json (tools/world/clusters.py, Gaia DR3): Hipparcos had put some of them tens of parsecs off.
 
 milkyway.jpg, galactic coordinates, the centre in the middle, longitude grows to the left, north above. Light and dust are
 measured; the colours are half as strong as in the render, and bright dots off the band are taken out.
 """
-import csv, math, sys
+import csv, json, math, sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, median_filter
 
 FAINT, NEAR = 7.8, 15       # stars down to this magnitude, and all that is known within so many parsecs
 
@@ -33,13 +34,14 @@ def temperature(bv):        # Ballesteros 2012
 
 
 def stars(path):
-    out = []
+    out, places = [], json.loads((Path(__file__).resolve().parents[2] / "examples/world/clusters/hipparcos.json").read_text())
     for r in csv.DictReader(open(path, encoding="utf-8")):
         if r["proper"] == "Sol":
             continue
         mag, d = float(r["mag"]), float(r["dist"])
         if d <= 0 or d >= 1e5:
             d = 1000.0
+        d = places.get(r["hip"], d)
         if mag > FAINT and d > NEAR:
             continue
         a, b = float(r["ra"]) * math.pi / 12, float(r["dec"]) * math.pi / 180
@@ -55,6 +57,7 @@ def stars(path):
 
 
 def milkyway(path):
+    from scipy.ndimage import gaussian_filter, median_filter
     a = np.asarray(Image.open(path).convert("RGB"), np.float32) / 255
     # Clusters and leftovers of single stars away from the band: the catalogue draws stars.
     calm = np.stack([median_filter(a[..., k], 9, mode="wrap") for k in range(3)], -1)
@@ -75,7 +78,8 @@ def main():
     out = Path(out)
     s = stars(hyg)
     s.tofile(out / "stars.bin")
-    milkyway(gaia).save(out / "milkyway.jpg", quality=90)
+    if gaia != "-":
+        milkyway(gaia).save(out / "milkyway.jpg", quality=90)
     print(len(s), "stars,", (out / "stars.bin").stat().st_size, "+", (out / "milkyway.jpg").stat().st_size, "bytes")
 
 
