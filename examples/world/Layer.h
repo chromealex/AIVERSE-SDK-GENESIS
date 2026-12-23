@@ -29,6 +29,13 @@ struct Torch {
     }
 };
 
+/// Stars, dots and lines are as wide on the screen whatever part of its pixels is drawn (a phone draws fewer while its card is busy).
+struct Dot {
+    static inline double part=1;        // height of what is drawn, of that of the canvas; World sets it for each picture
+    /// Pixels of a picture `height` high that a dot takes: one of the screen, more where the screen is large.
+    static double size(double height) { return std::max(1.,height/part/1080)*part; }
+};
+
 /// Everything stands in one scene at its true size and place: the Sun, planets, moons, rings, craft. A frame shows it to a
 /// layer from one body. Scene floats count from the eye: scene = turn * (point - eye) / unit, +Y is up at the camera.
 /// Depth reaches from millimetres to the far planets because every vertex shader ends with place() of kPlaceGlsl.

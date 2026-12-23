@@ -5,7 +5,7 @@
 One system for each star with a planet in the public atlas (examples/planets/atlas.json), with all its known planets from
 the catalogue (examples/catalog/archive.csv, NASA Exoplanet Archive). Sizes, distances, eccentricities and periods are the
 catalogue's; `drawn` names what nobody has measured and the viewer makes up: the turn of the orbit in the sky and the place
-of the planet on it, for hypothetical planets the place in the Galaxy too.
+of the planet on it, for hypothetical planets the place in the Galaxy too. Hypothetical planets have invented moons (moons.py, docs/invented-moons.md), real ones none.
 
 After them come the systems of GAS: planets without a ground, from cold to the hottest. Such a planet has `gas`, what its
 air and clouds are computed from: the numbers of the catalogue and of the model (examples/catalog/planets.json).
@@ -81,7 +81,7 @@ def build():
     at = {n: i for i, n in enumerate(doc["name"])}
     rows = list(csv.DictReader(open(ROOT / "examples/catalog/archive.csv", encoding="utf-8")))
     by = {key(r["name"]): r for r in rows}
-    systems = []
+    systems, moons = [], json.loads((ROOT / "tools/world/invented_moons.json").read_text(encoding="utf-8"))
 
     def system(row, name=None):
         s = {"star": {"id": slug(row["host"]), "name": row["host"], "kelvin": number(row, "teff"), "radiusSun": number(row, "rstar"), "massSun": number(row, "mstar")},
@@ -110,7 +110,7 @@ def build():
             k, lum = q["starTemperatureK"], q["starLuminositySun"]
             h = turn(name)
             systems.append({"star": {"id": "star-of-" + name, "name": None, "kelvin": k, "radiusSun": round(math.sqrt(lum) * (5772 / k) ** 2, 4), "massSun": q["starMassSun"]},
-                            "ra": h % 360, "dec": h % 80 - 40, "pc": 1839.6, "drawn": ["place", "orbit", "planet"], "planets": [world(q["name"], None, name, q)]})
+                            "ra": h % 360, "dec": h % 80 - 40, "pc": 1839.6, "drawn": ["place", "orbit", "planet"], "planets": [world(q["name"], None, name, q) | {"moons": moons[name]}]})
     systems += [system(by[key(n)]) for n in GAS]
     return json.dumps({"source": "NASA Exoplanet Archive, examples/catalog/archive.csv", "retrieved": json.loads((ROOT / "examples/catalog/archive.json").read_text())["retrieved"], "systems": systems}, ensure_ascii=False, indent=1) + "\n"
 
