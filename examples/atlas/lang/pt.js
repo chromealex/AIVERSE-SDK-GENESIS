@@ -1905,6 +1905,7 @@ GENESIS_LANG({
 "На холме Меса-Мота с 2007 года стоит памятник погибшим: стальная винтовая лестница Руди ван де Винта, которая обрывается в небе. Здесь его место отмечает простой знак, сам памятник выглядит иначе.":"Desde 2007 há na colina Mesa Mota um memorial às vítimas: uma escada de aço em espiral de Rudi van de Wint, interrompida no céu. Aqui um marco simples indica o lugar; o memorial em si é diferente.",
 "Знак на холме Меса-Мота":"Marco na colina Mesa Mota",
 "Глыбы посчитаны по измерениям":"Blocos calculados a partir de medições",
+"время идёт быстрее":"o tempo passa mais rápido",
 "Глыбы посчитаны, пыль усилена":"Blocos calculados, poeira realçada",
 "Форум Помпей":"Fórum de Pompeia",
 "Площадь лежала под слоем пепла в несколько метров. План стен и колонн взят с открытой карты, высота обломков и кладка нарисованы.":"A praça jazia sob vários metros de cinza. A planta dos muros e colunas vem do mapa aberto; a altura das ruínas e a alvenaria são desenhadas.",

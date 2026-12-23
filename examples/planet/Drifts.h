@@ -57,6 +57,8 @@ public:
             const int i0=std::max(0,int(x*n+1-reach)), i1=std::min(w-1,int(x*n+1+reach)+1), j0=std::max(0,int(y*n+1-reach)), j1=std::min(w-1,int(y*n+1+reach)+1);
             for (int j=j0;j<=j1;++j) for (int i=i0;i<=i1;++i) own[std::size_t(j*w+i)].join(heap(s,at[std::size_t(j*w+i)],step));
         }
+        // From high above only the widest swarms are left, and alone they would lie on the land as the spots of a leopard: they come up on the way down.
+        const double clear=.2+.8*ease((10-step)/8);
         for (int i=0;i<count;i+=kLanes) {
             const int m=std::min(kLanes,count-i);
             const Field f=field(some(&at[std::size_t(i)],m),step);
@@ -68,7 +70,7 @@ public:
                 const double fines=loose*std::max(o.share,blown ? .75*bare(l) : 0.);
                 c.sand=std::uint8_t(std::lround(c.sand+(255-c.sand)*fines));
                 if (blown) {     // the stones too small to be drawn are darker than the dust between them
-                    const double tone=1-loose*(.30*l*(1-o.share)-.10*fines);
+                    const double tone=1-loose*(.30*(.4+(l-.4)*clear)*(1-o.share)-.10*fines);
                     for (auto& e : c.color) e=std::uint8_t(std::clamp(std::lround(e*std::sqrt(tone)),0l,255l));
                 }
             }
