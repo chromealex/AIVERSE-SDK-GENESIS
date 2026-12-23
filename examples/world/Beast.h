@@ -20,6 +20,8 @@ struct Beast {
     float tint[3]{1,1,1};
     Deed was=Deed::Stand, act=Deed::Stand;
     float blend=1;
+    bool rooted=false;              // stands upright on any slope and never steps
+    bool low=false;                 // rooted and wider than tall: lies along the ground instead
 };
 
 } // namespace genesis::world
