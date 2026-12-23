@@ -36,6 +36,7 @@ struct Body {
     bool stands=false; Vec stand;           // a place that turns with the host, its axes, m: a block in the rings
     Vec at;                                 // of a system's star, neutron star or black hole, from the Sun, m, axes of space
     double fit=0;                           // how much wider than the body its overview is; 0: as wide as its rings
+    bool lit=false;                         // of a black hole: its gas lights the planets that go round it (docs/film-planets.md)
     bool gone=false;                        // taken out of the scene: its number stays, for numbers are never given twice
 };
 
@@ -83,8 +84,8 @@ struct Space {
     bool heavy(int i) const { return i>=0 && (bodies[std::size_t(i)].look==Body::Hole || bodies[std::size_t(i)].look==Body::Neutron); }
     /// A cluster of stars or a nebula: nothing to stand on and no ball to draw, a layer of its own draws it (Clusters.h, Nebulae.h).
     bool airy(int i) const { return i>=0 && bodies[std::size_t(i)].look==Body::Place; }
-    /// A star, also a dead one that shines: planets may go round it.
-    static bool shines(const Body& b) { return b.look==Body::Star || b.look==Body::Neutron; }
+    /// A star, also a dead one that shines, or a black hole whose gas does: planets may go round it.
+    static bool shines(const Body& b) { return b.look==Body::Star || b.look==Body::Neutron || (b.look==Body::Hole && b.lit); }
     /// The middle of the system: a star or a black hole.
     int root(int i) const { while (i>=0 && bodies[std::size_t(i)].parent>=0) i=bodies[std::size_t(i)].parent; return i; }
     /// The star a body belongs to; of a star, itself; of a black hole, its companion; -1: none.
