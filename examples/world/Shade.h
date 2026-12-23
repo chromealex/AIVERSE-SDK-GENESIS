@@ -75,14 +75,12 @@ public:
 
     bool init(gfx::Device& dev, bool lean) {
         dev_=&dev; count_=lean ? 3 : kLevels; side_=lean ? 1024 : 2048;
-        gfx::TextureDesc t; t.width=t.height=side_*2; t.format=gfx::PixelFormat::Depth; t.renderTarget=true; t.compare=false; t.filter=gfx::Filter::Nearest; t.label="sun shadows, nested";
-        sheet_=dev.createTexture(t);
         text_="uniform highp sampler2D tex0; layout(std140) uniform U0 { vec4 c_o,c_x,c_y,c_z,c_how; }; in vec2 vUv;\n"
               "void main(){ vec2 a=vUv*2.-1.; vec3 q=c_o.xyz+c_x.xyz*a.x+c_y.xyz*a.y; vec2 u=q.xy*.5+.5; if(c_how.x>.5) u.y=1.-u.y; if(any(greaterThan(abs(u-.5),vec2(.499)))) discard;\n"
               "  float d=texture(tex0,u).r; if(d>=1.) discard; gl_FragDepth=clamp((d*c_how.y+c_how.z-q.z)/c_z.z,0.,1.); }\n";
         gfx::ShaderDesc s; s.glslVertex=kFullScreen; s.glslFragment=text_.c_str(); s.textureSlots=1; s.uniformSlots=1; s.label="models into the nested shadows"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None; p.depthOnly=true; p.label=s.label; pipe_=dev.createPipeline(p);
-        return sheet_.valid() && shader_.valid() && pipe_.valid();
+        return shader_.valid() && pipe_.valid();
     }
     void shutdown(gfx::Device& dev) {
         if (sheet_.valid()) dev.destroyTexture(sheet_); if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); sheet_={}; pipe_={}; shader_={}; live_=false;
@@ -90,7 +88,7 @@ public:
 
     /// Where the maps lie this frame. way: where the eye looks, axes of the scene. on: false when the sun gives no shadows here.
     void look(const Frame& f, float3 way, bool on) {
-        live_=drawn_=lamp_=false; on_=on && sheet_.valid(); if (!on_) return;
+        live_=drawn_=lamp_=false; on_=on && open(); if (!on_) return;
         const Vec sun=planet::normalize(f.toBodyAxis(f.sun)), pole=std::fabs(sun.z)>.99 ? Vec{1,0,0} : Vec{0,0,1};
         x_=planet::normalize(planet::cross(pole,sun)); y_=planet::cross(sun,x_); z_=sun;
         const double alt=std::max(f.altitude,.02), flat=std::hypot(double(way.x),double(way.z)), far=way.y<-1e-3f ? alt*flat/-double(way.y) : 1e12;
@@ -114,7 +112,7 @@ public:
     }
     /// Instead of it, in the dark: the map of the searchlight, as fine as the whole sheet. `within`: metres at which things still throw shadows.
     bool lamp(const Frame& f, double within) {
-        using aiverse::render::length; live_=drawn_=lamp_=false; if (!f.torch.on() || !sheet_.valid()) return false;
+        using aiverse::render::length; live_=drawn_=lamp_=false; if (!f.torch.on() || !open()) return false;
         const auto& t=f.torch; unit_=f.unit; zero_=dev_->info().clipDepthZeroToOne;
         const double tan=Torch::kCone*1.04; within_=std::max(within,double(t.reach)*1.5); near_=float(std::max(double(length(t.at))*.6,double(t.reach)*.01)/unit_); far_=float(within_/unit_); wide_=float(2*tan/(side_*2));
         const float3 at=t.at*float(1/unit_), up=std::fabs(t.to.y)>.9f ? float3{0,0,-1} : float3{0,1,0};
@@ -123,6 +121,8 @@ public:
         const Vec o=f.toBodyAxis(t.at); cx_[0]=planet::dot(x_,o); cy_[0]=planet::dot(y_,o); half_[0]=tan*1.42*within_;
         return live_=lamp_=true;
     }
+    /// After look() and lamp(): the sheet, up to 67 megabytes, goes when nothing has thrown a shadow for ten seconds.
+    void rest(double seconds) { if (live_) used_=seconds; else if (sheet_.valid() && seconds-used_>10) { dev_->destroyTexture(sheet_); sheet_={}; } }
     double within() const { return within_; }
     bool live() const { return live_; }
     double half(int level) const { return half_[std::clamp(level,0,count_-1)]; }
@@ -169,6 +169,12 @@ public:
         dev_->setUniforms(1,frame_.bytes.data(),frame_.size); dev_->setTexture(0,sheet_);
     }
 private:
+    bool open() {
+        if (sheet_.valid()) return true;
+        gfx::TextureDesc t; t.width=t.height=side_*2; t.format=gfx::PixelFormat::Depth; t.renderTarget=true; t.compare=false; t.filter=gfx::Filter::Nearest; t.label="sun shadows, nested";
+        sheet_=dev_->createTexture(t); return sheet_.valid();
+    }
+    double used_=0;
     static constexpr std::size_t kLight=64, kFarMatrix=384, kFar=448;     // u_lightViewProj, u_sunFarViewProj, u_sunFar in AIVERSE_GLSL_FRAME; the engine's far map is not used here
     static std::vector<SunShade*>& all() { static std::vector<SunShade*> v; return v; }
     void row(int r, float3 v, float w) { base_.at(r,0)=v.x; base_.at(r,1)=v.y; base_.at(r,2)=v.z; base_.at(r,3)=w; }
