@@ -59,7 +59,7 @@ NEBULAE = [
          name={'ru': 'Столпы Творения', 'en': 'Pillars of Creation'}, also=['M16', 'NGC 6611', 'Eagle Nebula', 'Туманность Орёл'], depth='pillars', myr=2, sources=[VILLA, T('McLeod et al.: which pillar stands nearer (2015)', 'https://arxiv.org/abs/1504.03323'), T('Karim et al.: the pillars along the line of sight (2023)', 'https://arxiv.org/abs/2309.14637')]),
     dict(id='rosette', shot='noirlab2424a', kind='birth', pc=1421, deep=.8, mid=[.03, -.02, 0], bright=22.5,
          name={'ru': 'Туманность Розетка', 'en': 'Rosette Nebula'}, also=['NGC 2237', 'NGC 2244', 'Caldwell 49'], depth='cavity', myr=2, sources=[VILLA, T('Mužić et al.: stars of the Rosette (2022)', 'https://arxiv.org/abs/2209.13302')]),
-    dict(id='tarantula', shot='heic1206a', kind='birth', pc=49590, deep=.7, mid=[-.42, .28, 0], bright=19.5,
+    dict(id='tarantula', shot='heic1206a', kind='birth', galaxy='lmc', pc=49590, deep=.7, mid=[-.42, .28, 0], bright=19.5,
          name={'ru': 'Туманность Тарантул', 'en': 'Tarantula Nebula'}, also=['30 Doradus', 'NGC 2070', 'LMC'], depth='cloud', myr=2, sources=[T('Pietrzyński et al.: distance of the Large Magellanic Cloud (2019)', 'https://arxiv.org/abs/1903.08096')]),
     dict(id='merope-nebula', shot='noao-m45', kind='mirror', pc=135.8, deep=.45, mid=[-.25, .06, 0], bright=22.5,
          name={'ru': 'Туманность Меропы', 'en': 'Merope Nebula'}, also=['NGC 1435', 'NGC 1432', 'M45'], depth='veil', myr=None, sources=[T('Gaia Collaboration: distance of the Pleiades (2018)', 'https://arxiv.org/abs/1804.09378')]),
@@ -314,7 +314,7 @@ def entry(n):
     if 'star' in n:             # near it the layer of neutron stars has the sky: how near, parsecs
         q = next(q for q in json.loads((LIST.parent / 'neutrons.json').read_text(encoding='utf-8'))['neutrons'] if q['id'] == n['star']); a, d = math.radians(q['ra']), math.radians(q['dec'])
         out |= dict(calm=n['calm'], heart=[round(q['pc'] * v, 6) for v in (math.cos(d) * math.cos(a), math.cos(d) * math.sin(a), math.sin(d))])
-    for k in ('star', 'myr', 'kyr', 'born'):
+    for k in ('star', 'myr', 'kyr', 'born', 'galaxy'):
         if n.get(k) is not None: out[k] = n[k]
     return out | dict(photo=dict(page=s['page'].format(n['shot']), credit=s['credit'], bands=s['bands'], licence='CC BY 4.0'), sources=n['sources'])
 
