@@ -101,7 +101,7 @@ void main() {
     float a=2.0*asin(min(length(d-aTo.xyz)*0.5,1.0)),R=max(aTo.w,px*0.8);
     float x=a/R;
     // Its true size; the glow is what a lens adds, so round a giant it is not wider than the lens makes it.
-    if(d_sun.x>0.0)c+=AIR_WHITE*(d_sun.y*smoothstep(1.0+px/R,1.0-px/R,x)*sqrt(max(1.0-min(x*x,1.0),0.09))+d_sun.x*(0.9*exp(-max(x-1.0,0.0)*0.9*(1.0+R*33.0))+0.02*exp(-max(a,0.0)*9.0)));
+    if(d_sun.x>0.0)c+=AIR_WHITE*(d_sun.y*smoothstep(1.0+px/R,1.0-px/R,x)*sqrt(max(1.0-min(x*x,1.0),0.09))+d_sun.x*mix(1.0,0.35,d_sun.z)*(0.9*exp(-max(x-1.0,0.0)*0.9*(1.0+R*33.0))+0.02*exp(-max(a,0.0)*9.0)))*mix(vec3(1),vec3(0.42,0.25,0.17),d_sun.z);     // red as its face is close by (Star.h)
     o_color=vec4(rtsEncodeScene(c),1.0);
 })";
         const std::string airF=shared+domeBlock+R"(
@@ -148,8 +148,8 @@ void main() {
         put(d.right,right,sx); put(d.up,up,sy); put(d.back,back,th*float(f.width)/float(f.height)); d.pole[3]=th;
         return d;
     }
-    void space(gfx::Device& dev, const Frame& f, const Air& air, float3 right, float3 up, float3 back, float glow, float disc=60) const {
-        auto d=dome(f,right,up,back); d.sun[0]=glow; d.sun[1]=disc;      // light of the star's face beside white
+    void space(gfx::Device& dev, const Frame& f, const Air& air, float3 right, float3 up, float3 back, float glow, float disc=60, float cool=0) const {
+        auto d=dome(f,right,up,back); d.sun[0]=glow; d.sun[1]=disc; d.sun[2]=cool;      // light of the star's face beside white; 1: a red giant
         dev.setPipeline(spacePipe); dev.setUniforms(0,&d,sizeof d); air.bind(dev,2); dev.setVertexBuffer(screen); dev.draw(3);
     }
     void air(gfx::Device& dev, const Frame& f, const Air& a, float3 right, float3 up, float3 back, bool zeroToOne) const {
