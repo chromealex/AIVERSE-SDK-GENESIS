@@ -51,16 +51,13 @@ final class Net {
     }
 }
 
-// ---- the server: files of the bundle and the three addresses of far/ (serve.mjs has the same) ----------------
+// ---- the server: files of the bundle and the four addresses of far/ (serve.mjs has the same) ----------------
 final class Server {
     static let far = ["heights": "https://s3.amazonaws.com/elevation-tiles-prod/", "map": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/", "aircraft": "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin"]
     private(set) var port: UInt16 = 0
     private var listening: Int32 = -1
-    private let sources: [String: String]
     init() {
-        var all: [String: String] = [:]
-        if let d = try? Data(contentsOf: ROOT.appendingPathComponent("far/heights/sources.json")), let j = try? JSONSerialization.jsonObject(with: d) as? [String: [String]] { for (by, list) in j { for t in list { all[t] = by } } }
-        sources = all; signal(SIGPIPE, SIG_IGN)
+        if genesis_relief_open(ROOT.appendingPathComponent("far/relief.bin").path) == 0 { NSLog("no heights") }; if genesis_towns_open(ROOT.appendingPathComponent("far/towns.bin").path) == 0 { NSLog("no towns") }; signal(SIGPIPE, SIG_IGN)
     }
     /// The same port every time, or the choices the page remembers would be lost; another only when it is taken.
     func start() -> Bool {
@@ -99,9 +96,15 @@ final class Server {
         let by = "x-amz-meta-x-imagery-sources"
         if path.hasPrefix("/far/heights/terrarium/") {
             let name = path.dropFirst(23).replacingOccurrences(of: ".png", with: ""), q = name.split(separator: "/").compactMap { Int($0) }; guard q.count == 3 else { return send(c, 404, [:], Data(), bare) }
-            if let s = sources[name], let d = try? Data(contentsOf: ROOT.appendingPathComponent(String(path.dropFirst()))) { return send(c, 200, ["Content-Type": "image/png", by: s], d, bare) }
             if let (r, d) = Net.shared.get(Server.far["heights"]! + "terrarium/" + name + ".png") { return send(c, 200, ["Content-Type": "image/png", by: r.value(forHTTPHeaderField: by) ?? ""], d, bare) }
-            var (z, x, y) = (q[0], q[1], q[2]); while z > 0 && sources["\(z)/\(x)/\(y)"] == nil { z -= 1; x >>= 1; y >>= 1 }; return send(c, 200, [by: "up:\(z)"], Data(), bare)
+            guard (0...15).contains(q[0]), (0..<1 << q[0]).contains(q[1]), (0..<1 << q[0]).contains(q[2]) else { return send(c, 404, [:], Data(), bare) }
+            var d = Data(count: 196608), names = [CChar](repeating: 0, count: 64); d.withUnsafeMutableBytes { genesis_relief(Int32(q[0]), Int32(q[1]), Int32(q[2]), $0.bindMemory(to: UInt8.self).baseAddress!, &names) }
+            return send(c, 200, [by: String(cString: names)], d, bare)
+        }
+        if path.hasPrefix("/far/town/") {
+            let q = path.dropFirst(10).split(separator: "/"), n = q.dropFirst().compactMap { Int32($0) }; guard q.count == 4, n.count == 3, let theme = ["buildings", "transportation", "base"].firstIndex(of: String(q[0])), (0...14).contains(n[0]), (0..<1 << n[0]).contains(n[1]), (0..<1 << n[0]).contains(n[2]) else { return send(c, 404, [:], Data(), bare) }
+            var p: UnsafeMutablePointer<UInt8>?, size = 0; let kind = genesis_town(Int32(theme), n[0], n[1], n[2], &p, &size); let d = p.map { Data(bytesNoCopy: $0, count: size, deallocator: .free) } ?? Data()
+            return send(c, 200, ["x-kind": ["", "whole", "light"][Int(kind)]], d, bare)
         }
         if path.hasPrefix("/far/map/") { guard let (r, d) = Net.shared.get(Server.far["map"]! + path.dropFirst(9) + target[cut...], range: range) else { return send(c, 404, [:], Data(), bare) }; return send(c, r.statusCode, [:], d, bare) }
         if path == "/far/aircraft.bin", let (_, d) = Net.shared.get(Server.far["aircraft"]!) { return send(c, 200, [:], d, bare) }
@@ -131,6 +134,8 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
         home = URL(string: "http://127.0.0.1:\(server.port)/")!; menu()
         let how = WKWebViewConfiguration(); how.mediaTypesRequiringUserActionForPlayback = []; how.preferences.isElementFullscreenEnabled = true
         if ENV["GENESIS_DRIVE"] != nil { how.websiteDataStore = .nonPersistent() }      // a check leaves nothing on the disk
+        // WebKit names eight cores at most, and the page hires the workers for the ground by that number.
+        how.userContentController.addUserScript(WKUserScript(source: "Object.defineProperty(Navigator.prototype,'hardwareConcurrency',{get:()=>\(ProcessInfo.processInfo.activeProcessorCount)})", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         view = WKWebView(frame: NSRect(x: 0, y: 0, width: 1440, height: 900), configuration: how); view.navigationDelegate = self; view.uiDelegate = self; view.underPageBackgroundColor = .black; view.allowsMagnification = false
         window = NSWindow(contentRect: view.frame, styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "GENESIS"; window.contentView = view; window.backgroundColor = .black; window.minSize = NSSize(width: 820, height: 600); window.appearance = NSAppearance(named: .darkAqua); window.collectionBehavior = [.fullScreenPrimary]

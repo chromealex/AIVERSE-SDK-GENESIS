@@ -1,10 +1,10 @@
 """The data of the desktop application: the published site with everything it asks the net for lying beside it (docs/desktop.md).
 
-    python3 tools/desktop/bundle.py --site GH_PAGES --shelf CITIES --relief RELIEF --out DATA
+    python3 tools/desktop/bundle.py --site GH_PAGES --shelf CITIES --earth EARTH --out DATA
 
---site and --shelf are checkouts of the branches gh-pages and cities, --relief is made by relief.py. The scene and the pages stay as they are
+--site and --shelf are checkouts of the branches gh-pages and cities, --earth holds relief.bin and towns.bin (relief.py, towns.py). The scene and the pages stay as they are
 published: only addresses change, and every change is counted, so a site that has moved on stops the build instead of losing a layer in silence.
-The application answers three addresses itself, `far/heights/`, `far/map/` and `far/aircraft.bin` (serve.mjs says how): from the disk, then from
+The application answers four addresses itself, `far/heights/`, `far/town/`, `far/map/` and `far/aircraft.bin` (serve.mjs says how): from the disk, then from
 the net when there is one, and at once with "there is none" when there is not.
 """
 import argparse
@@ -24,29 +24,38 @@ OLD = ["moon", "genesis", "explore-old.js", "places/places-old.js", "atlas/groun
        *(f"atlas/{n}.js" for n in ("orbit", "ground", "fauna", "macro", "forest", "ice", "water", "sea", "sea-life", "clouds", "landforms", "heights", "space", "sites")),
        "solar/solar.js", "solar/dive.js", "solar/rock.js", "solar/probe.js"]
 
-# A tile the application does not have is grown from the nearest wider one that it has: smooth, with the step of the measurements told to the scene, which draws
-# the finer relief itself (planet/Heights.h).
-GROWN = r"""
-const grids = new Map();
-async function grid(z, x, y, stop, turn) {      // heights of a tile, 256 x 256, and its sources
-  const n = 2 ** z; x = ((x % n) + n) % n; y = Math.max(0, Math.min(n - 1, y)); const name = `terrarium/${z}/${x}/${y}`; let t = grids.get(name);
-  if (!t) {
-    t = (async () => {
-      const [b, by] = await archive(name + '.png', stop, turn), v = new Float32Array(65536), up = /^up:(\d+)$/.exec(by);
-      if (!up) { const raw = await png(b), c = raw.length / 65536; for (let i = 0; i < 65536; i++) v[i] = raw[i * c] * 256 + raw[i * c + 1] + raw[i * c + 2] / 256 - 32768; return { v, by, raw }; }
-      const Z = +up[1], k = 2 ** (z - Z), side = 256 * 2 ** Z, at = [], X = x * 256 / k, Y = y * 256 / k, from = [Math.floor(X - .5) - 1, Math.floor(Y - .5) - 1], w = Math.ceil(256 / k) + 4, near = new Map();
-      for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) { const p = Math.max(0, Math.min(side - 1, from[1] + j)), q = from[0] + i, key = Math.floor(q / 256) + ',' + (p >> 8); if (!near.has(key)) near.set(key, null); at.push([key, (p & 255) * 256 + (((q % 256) + 256) % 256)]); }
-      await Promise.all([...near.keys()].map(async key => { const [a, b] = key.split(',').map(Number); near.set(key, (await grid(Z, a, b, stop, turn)).v); }));
-      const low = Float32Array.from(at, ([key, i]) => near.get(key)[i]), W = t => [((2 - t) * t - 1) * t / 2, ((3 * t - 5) * t * t + 2) / 2, ((4 - 3 * t) * t + 1) * t / 2, (t - 1) * t * t / 2];
-      const line = s => Array.from({ length: 256 }, (_, i) => { const u = s + (i + .5) / k - .5, a = Math.floor(u); return [a, W(u - a)]; }), cols = line(X), rows = line(Y);
-      for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const [a, p] = cols[i], [b, q] = rows[j]; let h = 0; for (let m = 0; m < 4; m++) { const o = (b - 1 + m - from[1]) * w + a - 1 - from[0]; h += q[m] * (low[o] * p[0] + low[o + 1] * p[1] + low[o + 2] * p[2] + low[o + 3] * p[3]); } v[j * 256 + i] = h; }
-      const raw = new Uint8Array(196608); for (let i = 0; i < 65536; i++) { const e = Math.round((v[i] + 32768) * 256); raw[3 * i] = e >> 16; raw[3 * i + 1] = e >> 8 & 255; raw[3 * i + 2] = e & 255; }
-      return { v, by: Z > 10 ? 'srtm/grown' : Z > 8 ? 'gmted/grown_mea075' : 'gmted/grown', raw };
-    })();
-    grids.set(name, t); t.catch(() => grids.delete(name)); if (grids.size > 40) grids.delete(grids.keys().next().value);
-  }
-  return t;
+# The map of the towns (Shelf.h): whole tiles as Overture has them, `light` ones with houses set up along their ways. For those a quick net is asked first.
+TOWN = """const built = new BroadcastChannel('genesis-built');
+async function mapTile(theme, z, x, y, only, turn = 1) {
+  const net = () => mapped(theme, z, x, y, only, turn).catch(e => { if (/: 4\\d\\d$|^no release/.test(e.message)) return null; throw e; }); if (only) return await net() || EMPTY;
+  const r = await fetch(new URL(`../far/town/${theme}/${z}/${x}/${y}`, self.location.href)), kind = r.headers.get('x-kind'), kept = new Uint8Array(await r.arrayBuffer()); if (kind === 'whole') return kept;
+  const got = await net(); if (got && got.length) return got; if (theme === 'buildings' && kept.length) built.postMessage(x + '-' + y); return kept;
 }
+"""
+# Houses that were set up and not mapped are named as such, beside the names of the sources.
+MADE = """
+  { const all = new Set(), said = credit.textContent, words = { ru: 'Дома здесь расставлены расчётом: число и размер по карте', en: 'Houses here are placed by calculation: number and size from the map', es: 'Las casas están colocadas por cálculo: número y tamaño según el mapa', pt: 'As casas estão colocadas por cálculo: número e tamanho segundo o mapa', fr: 'Maisons placées par calcul : nombre et taille selon la carte', de: 'Häuser hier rechnerisch gesetzt: Anzahl und Größe nach der Karte', zh: '此处房屋由计算摆放：数量和大小取自地图', ja: 'ここの家は計算で配置：数と大きさは地図による' };
+    new BroadcastChannel('genesis-built').onmessage = e => all.add(e.data);
+    setInterval(() => { if (credit.hidden) return; const s = view.state(), n = 16384, a = s.lat * Math.PI / 180, x = Math.floor((s.lon + 180) / 360 * n), y = Math.floor((1 - Math.asinh(Math.tan(a)) / Math.PI) / 2 * n); let near = false;
+      if (s.altitude < 6000) for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) near = near || all.has((x + i) + '-' + (y + j)); const text = near ? said + ' · ' + (words[T.code] || words.en) : said; if (credit.textContent !== text) credit.textContent = text; }, 1000); }"""
+
+
+EARTH = """The packed Earth of this application (far/) is not under the licence of GENESIS.
+
+far/towns.bin   A database derived from Overture Maps: (c) OpenStreetMap contributors, Overture Maps Foundation, and the makers named at
+                https://docs.overturemaps.org/attribution/. Made available under the Open Database License 1.0, https://opendatacommons.org/licenses/odbl/1-0/.
+                Shapes were simplified, and in thinly built places only the number and the size of the houses are kept. The programs that make and
+                read it: https://github.com/chromealex/AIVERSE-SDK-GENESIS/tree/main/tools/desktop
+
+far/relief.bin  Heights changed (rounded, packed) from Terrain Tiles, https://registry.opendata.aws/terrain-tiles/. Their sources: 3DEP, SRTM, GMTED2010
+                courtesy of the U.S. Geological Survey; ETOPO1 - NOAA; ArcticDEM - Polar Geospatial Center, DigitalGlobe, NSF awards 1043681, 1559691,
+                1542736; EU-DEM - produced using Copernicus data and information funded by the European Union; Kartverket (CC BY 4.0); Geoscience
+                Australia (CC BY 4.0); LINZ (CC BY 3.0 NZ); offene Daten Oesterreichs (CC BY 3.0 AT); Environment Agency (OGL v3); Open Government
+                Licence - Canada; INEGI.
+
+far/aircraft.bin  adsb.lol, Open Database License 1.0.
+
+All other sources: CREDITS.txt and NOTICE.txt.
 """
 
 
@@ -88,12 +97,14 @@ def fonts(out):
         with cf.ThreadPoolExecutor(8) as pool:
             for f, data in zip(files.values(), pool.map(lambda u: urllib.request.urlopen(u, timeout=60).read(), files)):
                 (out / "fonts" / f).write_bytes(data)
+        with urllib.request.urlopen(f"https://raw.githubusercontent.com/google/fonts/main/ofl/{word.replace('-', '')}/OFL.txt", timeout=30) as r:
+            (out / "fonts" / f"{word}-OFL.txt").write_bytes(r.read())      # the licence travels with the letters
         (out / "fonts" / f"{word}.css").write_text(re.sub(r"url\((https://[^)]+)\)", lambda m: f"url({files[m[1]]})", css), encoding="utf-8")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    for name in ("site", "shelf", "relief", "out"):
+    for name in ("site", "shelf", "earth", "out"):
         ap.add_argument("--" + name, type=Path, required=True)
     a = ap.parse_args()
     out = a.out
@@ -105,10 +116,10 @@ def main():
     for f in ("index.bin", "runways.bin", "README.md"):
         shutil.copy(a.shelf / f, out / "cities")
     lay(a.shelf / "peaks", out / "peaks")
-    lay(a.relief, out / "far" / "heights")
+    lay(a.earth, out / "far")
     with urllib.request.urlopen(RAW + "aircraft/aircraft.bin", timeout=60) as r:
         (out / "far" / "aircraft.bin").write_bytes(r.read())
-    for f in ("index.html", "site.js", "explore.js", "world/world.js", "world/ground-worker.js", "toi-715b/index.html", "atlas/i18n.js"):
+    for f in ("index.html", "site.js", "explore.js", "scene.js", "world/world.js", "world/ground-worker.js", "toi-715b/index.html", "atlas/i18n.js"):
         own(out / f)
     fonts(out)
 
@@ -128,12 +139,13 @@ def main():
          ("far = /^https:/.test(url)", "far = /^https?:/.test(url)", 1))      # the map of the towns comes from the application, over http
     swap(out, "world/ground-worker.js",
          ("const STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/'", "const STORE = new URL('../far/map/', self.location.href).href", 1),
-         ("const got = await archive(name + '.png', stop, own.turn), raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]],", "const [, z, x, y] = name.split('/').map(Number), { raw, by } = await grid(z, x, y, stop, own.turn); held([raw, by],", 1),
-         ("/// A piece of a file; from a server", GROWN.strip() + "\n/// A piece of a file; from a server", 1),
-         ("async function mapTile(theme, z, x, y, only, turn = 1) {", "const mapTile = (...a) => mapped(...a).catch(e => { if (/: 4\\d\\d$|^no release/.test(e.message)) return EMPTY; throw e; });      // without a net a town that is not at hand has no houses\nasync function mapped(theme, z, x, y, only, turn = 1) {", 1))
+         ("raw = await png(got[0])", "raw = got[0].length === 196608 ? got[0] : await png(got[0])", 1),      # the application unpacks its heights itself (Shelf.h)
+         ("async function mapTile(theme, z, x, y, only, turn = 1) {", TOWN + "async function mapped(theme, z, x, y, only, turn = 1) {", 1))
+    swap(out, "scene.js", ("canvas.after(credit);", "canvas.after(credit);" + MADE, 1))
     swap(out, "explore.js", ("link=()=>{const u=new URL(location.href),", f"link=()=>{{const u=new URL('{HOME}'),", 1))      # the link is for others: they have no application
     swap(out, "atlas/i18n.js", ("l.href=`https://fonts.googleapis.com/css2?family=${f.replace(/ /g,'+')}:wght@300..800&display=swap`", "l.href=new URL('../fonts/'+f.toLowerCase().replace(/ /g,'-')+'.css',I18N).href", 1),
          ("function font(c){", "const I18N=document.currentScript.src;\nfunction font(c){", 1))
+    (out / "LICENSE-EARTH.txt").write_text(EARTH, encoding="utf-8")
     link = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
     swap(out, "index.html", (link, "", 1), (FONT, "fonts/geologica.css", 1),
          ("https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md", "CREDITS.txt", 2))

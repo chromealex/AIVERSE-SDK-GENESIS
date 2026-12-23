@@ -2,14 +2,17 @@
 //
 //   node tools/desktop/serve.mjs DATA [port] [--net] [--late MS]      --late: a net that answers later by so much
 //
-// far/heights/terrarium/z/x/y.png   the tile and its sources in x-amz-meta-x-imagery-sources; one that is not at hand comes from the net, and without
-//                                   a net the answer is empty with "up:Z" there: the nearest wider tile at hand has the zoom Z
+// far/heights/terrarium/z/x/y.png   the tile and its sources in x-amz-meta-x-imagery-sources: from a quick net as the archive has it, else unpacked from
+//                                   relief.bin, 196608 bytes of red, green, blue; SHELF names the program for it (shelf.cpp with PIPE)
+// far/town/theme/z/x/y              houses, ways and ground out of towns.bin, x-kind says `whole` or `light` (Shelf.h)
 // far/map/...                       Overture Maps by ranges; without a net 404
 // far/aircraft.bin                  the newest snapshot, without a net the one of the build
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
 const args = process.argv.slice(2), late = args.indexOf('--late'), wait = late < 0 ? 0 : +args.splice(late, 2)[1], net = args.includes('--net'), [root, port = 47151] = args.filter(a => a !== '--net');
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', wasm: 'application/wasm', svg: 'image/svg+xml', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', mp3: 'audio/mpeg', woff2: 'font/woff2', txt: 'text/plain; charset=utf-8' };
-const far = path.join(root, 'far'), sources = new Map(); for (const [by, list] of Object.entries(JSON.parse(fs.readFileSync(path.join(far, 'heights/sources.json'))))) for (const t of list) sources.set(t, by);
+const shelf = spawn(process.env.SHELF || '/tmp/rl/shelf', [path.join(root, 'far/relief.bin'), path.join(root, 'far/towns.bin')], { stdio: ['pipe', 'pipe', 'inherit'] }), asks = []; let had = [], much = 0;
+shelf.stdout.on('data', b => { had.push(b); much += b.length; while (asks.length) { const all = had.length > 1 ? Buffer.concat(had) : had[0], n = all.indexOf(10); had = [all]; if (n < 0) return; const [size, ...by] = all.subarray(0, n).toString().split(' '), to = n + 1 + +size; if (all.length < to) return; had = [all.subarray(to)]; much = had[0].length; asks.shift()([by.join(' '), all.subarray(n + 1, to)]); } });
+const kept = (...q) => new Promise(f => { asks.push(f); shelf.stdin.write(q.join(' ') + '\n'); });
 const FAR = { heights: 'https://s3.amazonaws.com/elevation-tiles-prod/', map: 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/', 'aircraft.bin': 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin' };
 // The disk answers until the net has shown that it is quick (class Net in GENESIS.swift).
 let trust = 0, quick = false, trying = false, tried = 0, asked = 0; const PROMPT = 400, PATIENCE = 1500;
@@ -25,10 +28,13 @@ http.createServer(async (q, a) => {
   const u = new URL(q.url, 'http://x'); let p = decodeURIComponent(u.pathname); if (p.endsWith('/')) p += p.startsWith('/far/') ? '' : 'index.html';
   const f = path.join(root, path.normalize(p)), [, first, kind, ...rest] = p.split('/');
   if (first === 'far' && kind === 'heights') {
-    const t = /^terrarium\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(rest.join('/')); if (!t) return send(a, 404, {}); let [z, x, y] = t.slice(1).map(Number), by = sources.get(`${z}/${x}/${y}`);
-    if (by !== undefined) return send(a, 200, { 'content-type': 'image/png', 'x-amz-meta-x-imagery-sources': by }, fs.readFileSync(f));
+    const t = /^terrarium\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(rest.join('/')); if (!t) return send(a, 404, {}); 
     const r = await ask(FAR.heights + rest.join('/')); if (r) return send(a, 200, { 'content-type': 'image/png', 'x-amz-meta-x-imagery-sources': r.by }, r.body);
-    while (z > 0 && !sources.has(`${z}/${x}/${y}`)) { z--; x >>= 1; y >>= 1; } return send(a, 200, { 'x-amz-meta-x-imagery-sources': 'up:' + z }, '');
+    const [by, raw] = await kept('h', ...t.slice(1).map(Number)); return send(a, 200, { 'x-amz-meta-x-imagery-sources': by }, raw);
+  }
+  if (first === 'far' && kind === 'town') {
+    const t = ['buildings', 'transportation', 'base'].indexOf(rest[0]), n = rest.slice(1).map(Number); if (t < 0 || n.length !== 3 || !n.every(Number.isInteger)) return send(a, 404, {});
+    const [by, raw] = await kept('t', t, ...n); return send(a, 200, { 'x-kind': ['', 'whole', 'light'][+by] }, raw);
   }
   if (first === 'far' && kind === 'map') { const r = await ask(FAR.map + rest.join('/') + u.search, q.headers.range); return r ? send(a, r.status, {}, r.body) : send(a, 404, {}); }
   if (first === 'far' && kind === 'aircraft.bin') { const r = await ask(FAR[kind]); if (r) return send(a, 200, {}, r.body); }
