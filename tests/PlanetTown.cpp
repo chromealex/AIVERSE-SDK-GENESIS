@@ -1,7 +1,10 @@
 // Towns of the Earth (examples/planet/Town.h, Tiles.h): a small tile of the public map becomes houses, streets and rails that
 // stand where the map has them, and broken bytes never do more than leave them out.
 #include "../examples/planet/Tiles.h"
+#include "../examples/planet/Drivers.h"
+#include <algorithm>
 #include <cstdio>
+#include <map>
 #include <string>
 #include <utility>
 
@@ -66,7 +69,7 @@ int main() {
             for (const auto i:m.index) if (i>=m.points.size()) { check(false,"index of the houses",double(i)); break; }
             const Vec mid{m.centre[0],m.centre[1],m.centre[2]}; for (const auto& p:m.points) top=std::max(top,std::sqrt(planet::dot(mid+Vec{p.at[0],p.at[1],p.at[2]},mid+Vec{p.at[0],p.at[1],p.at[2]}))-R-40);
             const auto o=detail ? town::parcel(c,m,detail) : town::parcel(c,m,0,sub); town::Parcel head; std::memcpy(&head,o.data(),sizeof head); const std::uint32_t z=detail ? 1 : 4;
-            check(o.size()==sizeof head+m.points.size()*sizeof(town::Vertex)+m.index.size()*4+m.stands.size()*sizeof(town::Stand)+m.lanes.size()*sizeof(town::Lane) && head.x==X*z+std::uint32_t(detail ? 0 : sub&3) && head.y==Y*z+std::uint32_t(detail ? 0 : sub>>2),"parcel of the houses",double(o.size()));
+            check(o.size()==sizeof head+m.points.size()*sizeof(town::Vertex)+m.index.size()*4+m.stands.size()*sizeof(town::Stand)+m.lanes.size()*sizeof(town::Lane)+head.tracks && head.x==X*z+std::uint32_t(detail ? 0 : sub&3) && head.y==Y*z+std::uint32_t(detail ? 0 : sub>>2),"parcel of the houses",double(o.size()));
         }
         check(points<=last,"farther is lighter",double(points)); if (detail) last=points; if (detail<2) check(top>18 && top<32,"the tallest roof",top); if (!detail) check(stands>0 && stands<=c.cars.size(),"what stands in the streets",double(stands));
     }
@@ -81,13 +84,13 @@ int main() {
         check(d.houses.size()==3 && domes==1,"a pile of slices is a dome",double(d.houses.size())); check(hang==0,"nothing hangs in the air",hang);
     }
     // Rails lie on the ground, pieces of one line meet, and the parcel gives them back bit for bit.
-    const auto lines=town::tracks(c,R,high); check(lines.size()==3,"lines of rails",double(lines.size()));
+    const auto lines=town::tracks(c,R,high); check(lines.size()==5,"lines of rails, two of them climb to the bridge",double(lines.size()));
     for (const auto& l:lines) for (const auto& p:l.line) { const double h=std::sqrt(planet::dot(p,p))-R-ground(planet::normalize(p)); if (h<.1 || h>12) { check(false,"a rail over the ground",h); break; } }
-    int met=0; for (const auto& p:lines) for (const auto& q:lines) if (&p!=&q) for (const auto& u:{p.line.front(),p.line.back()}) for (const auto& v:{q.line.front(),q.line.back()}) { const Vec d=planet::normalize(u)-planet::normalize(v); met+=std::sqrt(planet::dot(d,d))*R<.2; } check(met==4,"ends of the pieces meet",met);
+    int met=0; for (const auto& p:lines) for (const auto& q:lines) if (&p!=&q) for (const auto& u:{p.line.front(),p.line.back()}) for (const auto& v:{q.line.front(),q.line.back()}) { const Vec d=planet::normalize(u)-planet::normalize(v); met+=std::sqrt(planet::dot(d,d))*R<.2; } check(met==8,"ends of the pieces meet",met);
     const auto s=town::streets(c,R,high); town::Parcel head; std::memcpy(&head,s.data(),sizeof head);
     const auto* tail=s.data()+sizeof head+head.points*sizeof(town::FlatVertex)+head.index*4+head.lights*sizeof(town::LightVertex);
     const auto back=town::railLines(tail,head.rails); bool same=back.size()==lines.size(); for (std::size_t i=0;same && i<back.size();++i) same=back[i].line.size()==lines[i].line.size() && !std::memcmp(back[i].line.data(),lines[i].line.data(),back[i].line.size()*sizeof(Vec)); check(same,"rails through the parcel",double(back.size()));
-    check(head.trees==c.wood.size() && head.trees>=1 && s.size()==std::size_t(tail-s.data())+head.rails+head.trees*sizeof(town::Tree)+std::size_t(head.mask)*head.mask/8,"parcel of the streets",double(s.size()));
+    check(head.trees==c.wood.size() && head.trees>=1 && s.size()==std::size_t(tail-s.data())+head.rails+head.trees*sizeof(town::Tree)+town::Mask::bytes(int(head.mask)),"parcel of the streets",double(s.size()));
     const town::Mask mask(X,Y,14,int(head.mask),tail+head.rails+head.trees*sizeof(town::Tree)); check(mask.taken(c.direction(8400,8200)) && mask.taken(c.direction(4000,12000)) && !mask.taken(c.direction(4800,4800)),"where nothing may grow",0);
 
     {   // A place made by hand: the map gives way inside its outline, ways are cut there, the rest stays.
@@ -114,6 +117,70 @@ int main() {
         const double wide=q.roads[0].wide; check(wide>=2.8 && wide<5.4,"the carriageway between the houses",wide); double length[2]{}; int off=0, ends=0;
         for (const auto& s:q.cars) if (s.kind==town::Kerb) { const double y=(s.at.y-12000)*u; length[y>0]+=s.paint[0]*.05; ends+=(s.paint[1]&1)+(s.paint[1]>>1); off+=std::fabs(std::fabs(y)-wide*.5)>.06 || (s.dx>0)!=(y<0); }       // on the edge, the pavement on its left
         check(std::fabs(length[0]-90)<1 && std::fabs(length[1]-90)<1,"the kerb is as long as the street",length[0]+length[1]); check(off==0,"stones off the edge",off); check(ends==4,"a kerb sinks only at its ends",ends);
+    }
+
+    {   // A bridge over a street: the street under it stays free, the road climbs to it on the plain pieces before it, nothing steps, a fork has no hole.
+        town::Cell q; q.z=14; q.x=X; q.y=Y; q.place(); const double u=q.metres/town::kUnit; const auto at=[&](double e, double m) { return town::Point{std::int32_t(12000+e/u),std::int32_t(12000+m/u)}; };
+        const auto way=[&](town::Way w, float wide, bool bridge, town::Ring l) { town::Road r; r.way=w; r.wide=wide; r.bridge=bridge; r.line=std::move(l); q.roads.push_back(r); };
+        way(town::Primary,12,false,{at(-400,0),at(-15,0)}); way(town::Primary,12,true,{at(-15,0),at(15,0)}); way(town::Primary,12,false,{at(15,0),at(60,0)}); way(town::Primary,12,false,{at(60,0),at(400,0)}); way(town::Primary,8,false,{at(60,0),at(300,90)}); way(town::Secondary,10,false,{at(0,-300),at(0,300)});
+        town::finish(q); const town::Decks decks(q,[](double, double) { return 0.; }); double top=0, steep=0, step=0, thin=1e9; std::map<std::pair<int,int>,std::vector<double>> ends; int ramps=0;
+        for (const auto& d:decks.all()) { const auto& r=q.roads[std::size_t(d.road)]; ramps+=r.ramp; for (std::size_t i=0;i<d.top.size();++i) { if (std::hypot(r.line[i].x-12000,r.line[i].y-12000)*u<3) top=std::max(top,d.top[i]); if (i) steep=std::max(steep,std::fabs(d.top[i]-d.top[i-1])/std::max(d.s[i]-d.s[i-1],.5)); thin=std::min(thin,d.edge[i][0].off+d.edge[i][1].off); }
+            for (const std::size_t i:{std::size_t(0),d.top.size()-1}) ends[{r.line[i].x,r.line[i].y}].push_back(d.top[i]); }
+        for (const auto& [k,v]:ends) step=std::max(step,*std::max_element(v.begin(),v.end())-*std::min_element(v.begin(),v.end()));
+        check(top>5 && top<9,"height of a bridge over a street",top); check(ramps>=2,"roads that climb to a bridge",ramps); check(steep<.12,"how steep a road climbs to a bridge",steep); check(step<.05,"a step between two decks",step); check(thin>-.01,"a deck turned inside out",thin);
+        // A street right beside the wall of the ramp: whoever drives there gives way to the wall or does not drive, and the bridge itself stays open.
+        { town::Cell e; e.z=14; e.x=X; e.y=Y; e.place(); std::swap(q.roads,e.roads); way(town::Primary,12,false,{at(-600,0),at(-15,0)}); way(town::Primary,12,true,{at(-15,0),at(15,0)}); way(town::Primary,12,false,{at(15,0),at(600,0)}); way(town::Secondary,10,false,{at(0,-300),at(0,300)}); way(town::Tertiary,9,false,{at(-600,10.5),at(-20,10.5)}); std::swap(q.roads,e.roads); town::finish(e);
+            struct Wall { std::array<double,2> a, b; double low, top; }; std::vector<Wall> walls; const town::Decks level(e,[](double, double) { return 0.; }); level.fences([&](std::int32_t, std::array<double,2> a, std::array<double,2> b, double low, double, double t0, double t1) { walls.push_back({a,b,low,std::min(t0,t1)}); });
+            double near=1e9; int over=0; for (const auto& n:e.lanes) { if (std::none_of(e.tracks.begin(),e.tracks.end(),[&](const auto& t) { return t.id==n.lane.id; })) continue; over+=n.road>=0; if (n.road>=0) continue; for (double s=0;s<=n.lane.run;s+=2) { const double x=n.at.x+n.dx*s/u, y=n.at.y+n.dy*s/u; for (const auto& w:walls) { if (w.low>1 || w.top<.3) continue; const double dx=w.b[0]-w.a[0], dy=w.b[1]-w.a[1], t=std::clamp(((x-w.a[0])*dx+(y-w.a[1])*dy)/std::max(dx*dx+dy*dy,1e-9),0.,1.); near=std::min(near,std::hypot(w.a[0]+dx*t-x,w.a[1]+dy*t-y)*u); } } }
+            check(!walls.empty() && near>.85,"a lane keeps clear of the wall of a ramp",near); check(over>0,"lanes over the bridge",over); }
+        // Two raised roads that part: each parapet knows how deep it lies in the other deck, so it can begin at the corner between them.
+        town::Cell f; f.z=14; f.x=X; f.y=Y; f.place(); std::swap(q.roads,f.roads); way(town::Trunk,9,true,{at(-200,0),at(0,0)}); way(town::Trunk,9,true,{at(0,0),at(200,0)}); way(town::Trunk,8,true,{at(0,0),at(200,60)}); std::swap(q.roads,f.roads); town::finish(f); const town::Decks fork(f,[](double, double) { return 0.; });
+        int crossing=0; for (const auto& d:fork.all()) for (const auto& e:d.edge) for (const auto& g:e) crossing+=g.inside!=(g.deep>=0); check(crossing==0,"depth of a parapet in another deck",crossing);
+        // A piece of road without a length, as the map has them, at the foot of a bridge.
+        { town::Cell e; e.z=14; e.x=X; e.y=Y; e.place(); std::swap(q.roads,e.roads); way(town::Footway,2,true,{at(-15,0),at(15,0)}); way(town::Steps,2,false,{at(15,0),at(15,0)}); way(town::Footway,2,false,{at(15,0),at(200,0)}); std::swap(q.roads,e.roads); town::finish(e); check(e.roads.size()>=3,"a road without a length",double(e.roads.size())); }
+        const town::Mask m(q); const auto dir=[&](double e, double n) { const auto p=at(e,n); return q.direction(p.x,p.y); }; check(m.is(dir(0,0),town::Mask::Hard) && m.is(dir(0,100),town::Mask::Hard) && !m.is(dir(-200,60),town::Mask::Hard),"what is paved",0);
+        { const town::Mask got(q.x,q.y,14,m.side(),m.bits().data()); int other=0; for (int k=0;k<60000;++k) { const Vec d=q.direction(town::chance(std::uint32_t(k*3))*town::kUnit,town::chance(std::uint32_t(k*3+1))*town::kUnit); for (const auto w:{town::Mask::Taken,town::Mask::Hard,town::Mask::Lawn}) other+=got.is(d,w)!=m.is(d,w); } check(!other && got.held()<town::Mask::bytes(m.side())/2,"the mask in squares",other); }
+    }
+
+    {   // The Golden Gate: roads of the map without a word of a bridge lie at its height over a deep bed, a path that passes below stays on the ground, cars drive there.
+        town::Cell q; q.z=14; q.x=2617; q.y=6330; q.place(); const auto& b=town::kSpans[0]; const double n=16384, u=q.metres/town::kUnit, turn=b.bearing*planet::kPi/180, x0=((b.lon+180)/360*n-q.x)*town::kUnit, y0=((.5-std::asinh(std::tan(b.lat*planet::kPi/180))/(2*planet::kPi))*n-q.y)*town::kUnit;
+        const auto at=[&](double s, double o) { return town::Point{std::int32_t(std::lround(x0+(s*std::sin(turn)+o*std::cos(turn))/u)),std::int32_t(std::lround(y0+(-s*std::cos(turn)+o*std::sin(turn))/u))}; };
+        const auto way=[&](town::Way w, float wide, town::Ring l) { town::Road r; r.way=w; r.wide=wide; r.line=std::move(l); q.roads.push_back(r); };
+        way(town::Motorway,15,{at(-300,5),at(500,4.4)}); way(town::Motorway,15,{at(500,-4.2),at(-300,-5)}); way(town::Cycleway,2,{at(-300,11.4),at(500,12.1)}); way(town::Service,4,{at(100,-200),at(100,200)});
+        town::finish(q); const town::Decks decks(q,[](double, double) { return -90.; }); int known=0; double off=0, most=0;
+        for (const auto& r:q.roads) if (r.known) { ++known; const auto* d=decks.of(std::int32_t(&r-q.roads.data())); if (!d) { off=1e9; continue; } for (std::size_t i=0;i<d->top.size();++i) { off=std::max(off,std::fabs(d->top[i]-town::detail::surveyed(q,r.line[i].x,r.line[i].y))); most=std::max(most,d->top[i]); } }
+        check(known>=3,"roads on a known bridge",known); check(off<.05,"height of a known bridge",off); check(most>79 && most<80,"height in the middle of the Golden Gate",most);
+        for (const auto& r:q.roads) if (r.way==town::Service) check(!r.known && !r.bridge,"a road below a known bridge",1);
+        const auto flow=town::flows(q,planet::length(q.direction(0,0))*6371000,[](Vec) { return -90.; }); check(flow.size()>40,"lanes over the Golden Gate",double(flow.size())); check(q.tracks.size()>1,"tracks of cars over the Golden Gate",double(q.tracks.size()));
+    }
+
+    {   // A beach reaches the water, has no straight edge and no corner, and stays near its place.
+        town::Cell q; q.z=14; q.x=X; q.y=Y; q.place(); const double u=q.metres/town::kUnit; const auto at=[&](double e, double m) { return town::Point{std::int32_t(12000+e/u),std::int32_t(12000+m/u)}; };
+        town::Patch a; a.kind=town::Sand; a.rings={{at(0,0),at(300,0),at(300,60),at(0,60)}}; if (town::detail::area2(a.rings[0])<0) std::reverse(a.rings[0].begin(),a.rings[0].end()); q.sea={{at(-150,75),at(450,75),at(450,400),at(-150,400)}}; if (town::detail::area2(q.sea[0])<0) std::reverse(q.sea[0].begin(),q.sea[0].end());
+        const town::Beaches b(q); const auto o=b.grown(a.rings,0,73); double low=-1e9, high=1e9, longest=0; check(o.size()==1,"rings of a beach",double(o.size())); if (!o.empty()) for (std::size_t i=0;i<o[0].size();++i) { const auto p=o[0][i], w=o[0][(i+1)%o[0].size()]; const double m=(p.y-12000)*u, e=(p.x-12000)*u; low=std::max(low,m); high=std::min(high,m); if (m<30) longest=std::max(longest,std::hypot(w.x-p.x,w.y-p.y)*u); (void)e; }
+        check(low>76 && low<95,"the beach down in the water",low); check(high>-9 && high<4,"the upper edge of the beach",high); check(longest<9,"a straight edge of a beach",longest);
+        town::Patch lawn; lawn.kind=town::Lawn; lawn.rings={{at(-140,-200),at(440,-200),at(440,-20),at(-140,-20)}}; if (town::detail::area2(lawn.rings[0])<0) std::reverse(lawn.rings[0].begin(),lawn.rings[0].end()); q.patches.push_back(lawn);
+        town::finish(q); int wet=0, dry=0; for (const auto& t:q.wood) { const double e=(t.at.x-12000)*u, m=(t.at.y-12000)*u; const bool in=e>-140 && e<440 && m>85 && m<390; wet+=in; dry+=!in; } check(!wet && dry>20,"trees in the sea",wet);
+    }
+
+    {   // Three streets cross two others; the traffic of three minutes: on the asphalt, never in one another, never in a parked car, without jumps, and it does not jam.
+        const std::function<double(Vec)> flatland=[](Vec) { return 0.; }; town::Cell q; q.z=14; q.x=X; q.y=Y; q.place(); const double u=q.metres/town::kUnit; const auto at=[&](double e, double m) { return town::Point{std::int32_t(16384+e/u),std::int32_t(16384+m/u)}; };
+        const auto street=[&](town::Way way, float wide, std::initializer_list<std::pair<int,int>> l) { town::Road r; r.way=way; r.wide=wide; for (const auto& [x,y]:l) r.line.push_back(at(x,y)); q.roads.push_back(r); };
+        street(town::Primary,14,{{-500,0},{-120,0},{170,0},{500,0}}); street(town::Residential,9,{{-500,160},{-120,150},{170,140},{500,130}}); street(town::Secondary,11,{{-120,-500},{-120,-190},{-120,0},{-120,150},{-120,500}}); street(town::Residential,8,{{150,-500},{160,-190},{170,0},{170,140},{190,500}}); street(town::Residential,8,{{-500,-190},{-120,-190},{160,-190},{500,-190}});
+        for (const int x:{-120,170}) { q.signals.push_back(at(x+9,9)); for (const int side:{-14,14}) { street(town::Footway,3,{{x+side,-12},{x+side,12}}); q.roads.back().crossing=true; street(town::Footway,3,{{x-12,side},{x+12,side}}); q.roads.back().crossing=true; } }
+        town::finish(q); int zebras=0, stops=0; for (const auto& b:q.plan.bands) zebras+=b.what==town::Plan::Zebra, stops+=b.what==town::Plan::Stop; check(zebras==8,"zebras round two crossings",zebras); check(stops>=8,"lines to stop at",stops);
+        std::vector<town::Mesh> m; m.reserve(16); for (int k=0;k<16;++k) m.push_back(town::mesh(q,0,R,flatland,k)); std::vector<town::Drivers::Part> parts; for (const auto& k:m) parts.push_back({&k,{k.centre[0],k.centre[1],k.centre[2]},&k.lanes,&k.tracks});
+        struct Box { double x, y, ux, uy, l, w; }; const auto touch=[](const Box& a, const Box& b) { const double ex=b.x-a.x, ey=b.y-a.y, c1=std::fabs(a.ux*b.ux+a.uy*b.uy), n=std::fabs(a.ux*b.uy-a.uy*b.ux); return std::fabs(ex*a.ux+ey*a.uy)<a.l+b.l*c1+b.w*n && std::fabs(ey*a.ux-ex*a.uy)<a.w+b.l*n+b.w*c1 && std::fabs(ex*b.ux+ey*b.uy)<b.l+a.l*c1+a.w*n && std::fabs(ey*b.ux-ex*b.uy)<b.w+a.l*n+a.w*c1; };
+        const Vec mid=q.direction(16384,16384), east=planet::normalize(planet::cross({0,1,0},mid)), south=planet::cross(east,mid); const auto box=[&](Vec p, Vec fore, double l, double w) { return Box{planet::dot(p,east),planet::dot(p,south),planet::dot(fore,east),planet::dot(fore,south),l*.5-.05,w*.5-.03}; };
+        std::vector<Box> parked; for (const auto& s:q.cars) if (s.kind<town::Lamp) { const Vec p=q.direction(s.at.x,s.at.y)*R, n=q.direction(s.at.x+s.dx*100,s.at.y+s.dy*100)*R; parked.push_back(box(p,planet::normalize(n-p),town::kCars[s.kind][0],town::kCars[s.kind][1])); }
+        for (std::size_t i=0;i<parked.size();++i) for (std::size_t j=i+1;j<parked.size();++j) if (touch(parked[i],parked[j])) { check(false,"parked cars in each other",parked[i].x); break; }
+        town::Drivers cars; cars.roads(parts); check(cars.size()>12,"cars on the streets",double(cars.size())); std::unordered_map<std::uint32_t,Vec> was; int crash=0, parkedHit=0, jumps=0; double far=0; std::size_t seen=0;
+        for (int t=0;t<360;++t) { cars.step(.5,mid*R); std::vector<Box> now; std::unordered_map<std::uint32_t,Vec> is; cars.each([&](const town::Drivers::Pose& p) { now.push_back(box(p.at,p.ahead,p.length,town::kCars[p.body][1])); is[p.name]=p.at; if (const auto k=was.find(p.name); k!=was.end()) { const double d=planet::length(p.at-k->second); far+=d; ++seen; jumps+=d>17; } }); was=std::move(is);
+            for (std::size_t i=0;i<now.size();++i) { for (std::size_t j=i+1;j<now.size();++j) crash+=touch(now[i],now[j]); for (const auto& p:parked) parkedHit+=touch(now[i],p); } }
+        check(crash==0,"cars drive through each other",crash); check(parkedHit==0,"cars drive through parked ones",parkedHit); check(jumps==0,"cars jump",jumps); check(seen>3000 && far/double(seen)*2>1.5,"the traffic flows, m/s",far/double(std::max<std::size_t>(seen,1))*2);
+        // From high up the same streets flow as lamps by the clock: the lanes of the two main ones, end to end.
+        const auto flow=town::flows(q,R,flatland); double length=0; for (const auto& p:flow) length+=p.length*.25; check(std::fabs(length/(1000*(town::share(q.roads[0],false).lanes+town::share(q.roads[2],false).lanes))-1)<.03,"lanes seen from afar",length);
+        const auto o=town::streets(q,R,flatland); town::Parcel head; std::memcpy(&head,o.data(),sizeof head); check(head.kind==2 && head.lanes==flow.size() && o.size()==sizeof head+head.points*sizeof(town::FlatVertex)+head.index*4+head.lights*sizeof(town::LightVertex)+head.rails+head.trees*sizeof(town::Tree)+town::Mask::bytes(int(head.mask))+head.lanes*sizeof(town::Flow),"parcel of the streets",double(o.size()));
     }
 
     // Broken bytes: cut short and spoiled, the reader stays inside them.

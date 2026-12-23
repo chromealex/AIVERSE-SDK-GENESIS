@@ -138,7 +138,13 @@ EMSCRIPTEN_KEEPALIVE int world_open_rock(const char* json, int length, Incoming*
 /// The Earth's built-up land, a square at a time, so that streets lie level. No bytes: nothing is built there.
 EMSCRIPTEN_KEEPALIVE void world_built(int body, int row, int column, const std::uint8_t* bytes, int size) {
     if (builtOf!=body) { builtOf=body; if (auto* g=planet::groundOf(bodies[std::size_t(body)].get())) g->level(builtAt); }
-    auto& own=built[row*60+column]; own=size==1440*1440 ? Built(bytes) : Built(); own.used=++builtClock;
+    std::vector<std::uint8_t> wide_; constexpr int N=1440, W=2; if (size==N*N) { wide_.assign(bytes,bytes+size);
+    // A park in the middle of a town was levelled with it: half a kilometre to a pixel, so two pixels around count too, at less.
+    std::vector<float> line(std::size_t(N)*N); const auto part=[&](int x, int y) { const float w=float(bytes[y*N+x])/255; return w*w; };
+    for (int y=0;y<N;++y) { float sum=0; for (int x=-W;x<=W;++x) sum+=part(std::max(x,0),y); for (int x=0;x<N;++x) { line[std::size_t(y*N+x)]=sum; sum+=part(std::min(x+W+1,N-1),y)-part(std::max(x-W,0),y); } }
+    std::vector<float> sum(N); for (int y=-W;y<=W;++y) for (int x=0;x<N;++x) sum[std::size_t(x)]+=line[std::size_t(std::max(y,0)*N+x)];
+    for (int y=0;y<N;++y) for (int x=0;x<N;++x) { auto& s=sum[std::size_t(x)]; const float wide=std::clamp(s/((2*W+1)*(2*W+1))*.7f,0.f,1.f); if (wide>part(x,y)) wide_[std::size_t(y*N+x)]=std::uint8_t(std::lround(std::sqrt(wide)*255)); s+=line[std::size_t(std::min(y+W+1,N-1)*N+x)]-line[std::size_t(std::max(y-W,0)*N+x)]; } }
+    auto& own=built[row*60+column]; own=size==N*N ? Built(wide_.data()) : Built(); own.used=++builtClock;
     for (;;) {
         std::size_t all=0; auto old=built.end(); for (auto i=built.begin();i!=built.end();++i) { all+=i->second.bytes(); if (i->second.bytes() && (old==built.end() || i->second.used<old->second.used)) old=i; }
         if (all<=kBuiltBytes || old==built.end() || &old->second==&own) break;

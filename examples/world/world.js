@@ -137,30 +137,38 @@ function thrift(gl) {
 // Here the questions wait: all the programs go to the driver together, and what is asked about one is answered when it first draws.
 // Returns how many are still being built. An own shader's textures are named tex0, tex1 and so on, its blocks U0, U1.
 function ahead(gl) {
-  const later = gl.getExtension('KHR_parallel_shader_compile'); if (!later) return () => 0;
+  // Phones often have no way to ask whether a program is ready (Galaxy A05s): each one holds the page, for up to six seconds, and most of the
+  // two hundred are never drawn at the place one has come to. There a program goes to the driver only when it draws first, one in a picture.
+  const later = gl.getExtension('KHR_parallel_shader_compile'), lazy = !later, waits = new Map(); let built = -1;
   const raw = {}, texts = new WeakMap(), made = new Map(); let want = null, real = null;
   const own = (k, f) => { raw[k] = gl[k].bind(gl); gl[k] = f; }, open = p => { const q = made.get(p); return q && !q.done ? q : null; };
   const settle = (p, q) => {
-    q.done = true; if (!raw.getProgramParameter(p, gl.LINK_STATUS)) { if (!gl.isContextLost()) console.warn('world: a shader failed: ' + (raw.getProgramInfoLog(p) || '') + q.parts.map(s => gl.getShaderInfoLog(s) || '').join(' ')); q.broken = true; return; }
+    q.done = true; if (lazy) { for (const s of q.parts) raw.compileShader(s); raw.linkProgram(p); built = document.timeline.currentTime; }
+    const good = raw.getProgramParameter(p, gl.LINK_STATUS); if (lazy) for (const s of q.parts) { const w = waits.get(s); waits.delete(s); if (w && w.off && good) raw.detachShader(p, s); if (w && w.gone && good) raw.deleteShader(s); }
+    if (!good) { if (!gl.isContextLost()) console.warn('world: a shader failed: ' + (raw.getProgramInfoLog(p) || '') + q.parts.map(s => gl.getShaderInfoLog(s) || '').join(' ')); q.broken = true; return; }
     raw.useProgram(p); real = p; for (const [n, v] of q.units) raw.uniform1i(raw.getUniformLocation(p, n), v);
     for (const [n, v] of q.blocks) { const i = v === null ? gl.INVALID_INDEX : raw.getUniformBlockIndex(p, n); if (i !== gl.INVALID_INDEX) raw.uniformBlockBinding(p, i, v); } q.parts = null;
   };
   // In the picture itself (gl.patient) a thing whose program is not built yet comes a moment later instead of holding everything for it.
-  const use = () => { const q = made.get(want); if (q && !q.done) { if (gl.patient && !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR)) { gl.late = (gl.late || 0) + 1; return false; } settle(want, q); } if (q && q.broken) return false; if (real !== want) { raw.useProgram(want); real = want; } return true; };
+  const use = () => { const q = made.get(want); if (q && !q.done) { if (lazy ? (gl.patient || q.long) && built === document.timeline.currentTime : gl.patient && !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR)) { gl.late = (gl.late || 0) + 1; return false; } settle(want, q); } if (q && q.broken) return false; if (real !== want) { raw.useProgram(want); real = want; } return true; };
   own('shaderSource', (s, t) => { texts.set(s, t); raw.shaderSource(s, t); });
   own('getShaderParameter', (s, k) => k === gl.COMPILE_STATUS && texts.has(s) ? true : raw.getShaderParameter(s, k));
-  own('attachShader', (p, s) => { const q = made.get(p) || { names: new Set(), parts: [], units: new Map(), blocks: [], done: false }; made.set(p, q); q.parts.push(s); for (const n of (texts.get(s) || '').match(/\btex\d+\b/g) || []) q.names.add(n); raw.attachShader(p, s); });
-  own('getProgramParameter', (p, k) => { const q = open(p); if (q && k === gl.LINK_STATUS) return true; if (q && k === gl.ACTIVE_UNIFORMS) return q.names.size; return raw.getProgramParameter(p, k); });
+  own('attachShader', (p, s) => { const q = made.get(p) || { names: new Set(), parts: [], units: new Map(), blocks: [], done: false }; made.set(p, q); q.parts.push(s); q.long = q.long || (texts.get(s) || '').length > 6e4; if (lazy) waits.set(s, {}); for (const n of (texts.get(s) || '').match(/\btex\d+\b/g) || []) q.names.add(n); raw.attachShader(p, s); });
+  own('getProgramParameter', (p, k) => { const q = open(p); if (q && k === gl.LINK_STATUS) { if (!lazy || !gl.demand) return true; settle(p, q); return !q.broken; } if (q && k === gl.ACTIVE_UNIFORMS) return q.names.size; return raw.getProgramParameter(p, k); });
   own('getProgramInfoLog', p => raw.getProgramInfoLog(p));
   own('getActiveUniform', (p, i) => { const q = open(p); return q ? { name: [...q.names][i], size: 1, type: gl.SAMPLER_2D } : raw.getActiveUniform(p, i); });
   own('getUniformLocation', (p, n) => open(p) ? { late: p, name: n } : raw.getUniformLocation(p, n));
   own('uniform1i', (l, v) => { if (!l || !l.late) { use(); raw.uniform1i(l, v); return; } const q = open(l.late); if (q) q.units.set(l.name, v); else { use(); raw.uniform1i(raw.getUniformLocation(l.late, l.name), v); } });
   own('getUniformBlockIndex', (p, n) => { const q = open(p); if (!q) return raw.getUniformBlockIndex(p, n); q.blocks.push([n, null]); return 1e6 + q.blocks.length - 1; });
   own('uniformBlockBinding', (p, i, v) => { const q = made.get(p); if (i < 1e6) raw.uniformBlockBinding(p, i, v); else if (q && !q.done) q.blocks[i - 1e6][1] = v; });
+  if (lazy) {
+    own('compileShader', s => { if (!texts.has(s)) raw.compileShader(s); }); own('linkProgram', p => { if (!open(p)) raw.linkProgram(p); });
+    own('detachShader', (p, s) => { const w = open(p) && waits.get(s); if (w) w.off = true; else raw.detachShader(p, s); }); own('deleteShader', s => { const w = waits.get(s); if (w) w.gone = true; else raw.deleteShader(s); });
+  }
   own('useProgram', p => { want = p; });
-  own('deleteProgram', p => { made.delete(p); if (real === p) { raw.useProgram(null); real = null; } if (want === p) want = null; raw.deleteProgram(p); });
+  own('deleteProgram', p => { const q = open(p); if (q && lazy) for (const s of q.parts) { const w = waits.get(s); waits.delete(s); if (w && w.gone) raw.deleteShader(s); } made.delete(p); if (real === p) { raw.useProgram(null); real = null; } if (want === p) want = null; raw.deleteProgram(p); });
   for (const k of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) own(k, (...a) => { if (use()) raw[k](...a); });
-  return () => { let n = 0; for (const [p, q] of made) if (!q.done) { if (raw.getProgramParameter(p, later.COMPLETION_STATUS_KHR)) settle(p, q); else n++; } return n; };
+  return lazy ? () => 0 : () => { let n = 0; for (const [p, q] of made) if (!q.done) { if (raw.getProgramParameter(p, later.COMPLETION_STATUS_KHR)) settle(p, q); else n++; } return n; };
 }
 
 // A black hole of holes.json (tools/world/holes.py) and the star that goes round it: what is measured and what is drawn stands there.
