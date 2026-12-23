@@ -195,21 +195,22 @@ private:
 float mcHash(ivec2 c,uint k){ return macroHash(k,c,0u); }
 float mcNoise(ivec2 b,vec2 p,float size,uint k){ int m=int(8./size+.5); vec2 q=p/size,c=floor(q),f=q-c; f=f*f*(3.-2.*f); ivec2 a=b*m+ivec2(c); return mix(mix(mcHash(a,k),mcHash(a+ivec2(1,0),k),f.x),mix(mcHash(a+ivec2(0,1),k),mcHash(a+ivec2(1,1),k),f.x),f.y); }
 )glsl"+kLeafGlsl+R"glsl(
-// One copy of a sheet round a corner of the lattice, turned and shifted by the corner's own number. fit: metres of the chart to metres of the ground.
+// One copy of a sheet round a corner of the lattice, turned and shifted by the corner's own number. Loose ground only turns a little: one wind laid its ripples. fit: metres of the chart to metres of the ground.
 void mcLay(int i,ivec2 id,vec2 d,mat2 fit,vec2 gx,vec2 gy,float w,inout vec4 form,inout vec4 look){
-  float a=mcHash(id,71u)*6.2831853,c=cos(a),s=sin(a),side=mcForm[i].x; mat2 R=mat2(c,s,-s,c)*fit; vec2 uv=R*d/side+vec2(mcHash(id,72u),mcHash(id,73u)); mat2 G=R/side;
+  float a=i==0?(mcHash(id,71u)-.5)*.5:mcHash(id,71u)*6.2831853,c=cos(a),s=sin(a),side=mcForm[i].x; mat2 R=mat2(c,s,-s,c)*fit; vec2 uv=R*d/side+vec2(mcHash(id,72u),mcHash(id,73u)); mat2 G=R/side;
   vec4 f=textureGrad(MC_FORM,vec3(uv,float(i)),G*gx,G*gy),l=textureGrad(MC_LOOK,vec3(uv,float(i)),G*gx,G*gy);
   vec2 t=(f.xy*255.-127.5)/127.5*mcForm[i].w; form+=w*vec4(vec2(c*t.x+s*t.y,c*t.y-s*t.x),(f.z-mcForm[i].z)*mcForm[i].y,f.w); look+=w*vec4(4.*l.rgb*l.rgb,l.a); }
 // Material i over a plane of the chart: three turned copies meet, so no repeat shows.
 void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out vec4 form,out vec4 look){
   float n=max(1.,floor(8./(mcForm[i].x*.62)+.5)),cell=8./n; vec2 q=p/cell,c=floor(q),f=q-c; ivec2 a=b*int(n)+ivec2(c); form=look=vec4(0);
   bool low=f.x+f.y<1.; vec3 w=low?vec3(1.-f.x-f.y,f.x,f.y):vec3(f.x+f.y-1.,1.-f.x,1.-f.y); ivec2 o=low?ivec2(0):ivec2(1),u=low?ivec2(1,0):ivec2(0,1),v=low?ivec2(0,1):ivec2(1,0);
+  // The lean kind takes one copy, and two in the narrow strip where they meet: with one alone the ripples of sand end along straight lines.
 #if MC_LEAN
-  ivec2 k=w.x>=w.y&&w.x>=w.z?o:w.y>=w.z?u:v; mcLay(i,a+k,(f-vec2(k))*cell,fit,gx,gy,1.,form,look);
+  w=pow(w,vec3(12.)); w/=w.x+w.y+w.z; w=max(w-.12,0.); w/=w.x+w.y+w.z;
 #else
   w=pow(w,vec3(5.)); w/=w.x+w.y+w.z; w=max(w-.03,0.); w/=w.x+w.y+w.z;
-  for(int k=0;k<three;k++) if(w[k]>0.){ ivec2 e=k==0?o:k==1?u:v; mcLay(i,a+e,(f-vec2(e))*cell,fit,gx,gy,w[k],form,look); }
 #endif
+  for(int k=0;k<three;k++) if(w[k]>0.){ ivec2 e=k==0?o:k==1?u:v; mcLay(i,a+e,(f-vec2(e))*cell,fit,gx,gy,w[k],form,look); }
 }
 // Patches of tens of metres, the same from every eye: size in whole blocks of 8 m.
 float mcBroad(ivec2 b,vec2 p,int size,uint k){ ivec2 c=ivec2(floor(vec2(b)/float(size))); vec2 f=(vec2(b-c*size)+p/8.)/float(size); f=f*f*(3.-2.*f); return mix(mix(mcHash(c,k),mcHash(c+ivec2(1,0),k),f.x),mix(mcHash(c+ivec2(0,1),k),mcHash(c+ivec2(1,1),k),f.x),f.y); }
