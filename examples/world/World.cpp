@@ -407,6 +407,7 @@ public:
         parts_.clear(); std::vector<gfx::PipelineHandle> list;
         for (const auto& l:layers) {
             if ((l->host()>=0 && l->host()!=body) || !shows(*l,body) || (l.get()==grass && !extra[std::size_t(body)].wood)) continue;
+            if (l.get()==cities && seconds-moved_<6) continue;        // a second and a half each: only for one who does nothing but look
             list.clear(); l->heavy(list); for (std::size_t k=0;k<list.size();++k) if (list[k].valid() && !played_.count(list[k].id) && !undressed_.count(list[k].id)) parts_.push_back({l.get(),k,list[k].id});
         }
         return !parts_.empty();
