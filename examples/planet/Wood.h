@@ -47,6 +47,9 @@ struct Wood {
         else if (leaf=="frond" || habit=="rosette") { w.kinds={{.model="cocos"},shrub}; w.kinds[1].share=.3; }
         else if (needles(habit,leaf)) w.kinds={{.model="spruce"},{.model="pine",.share=.35,.tall=.9,.tint=1.05},{.model="oak",.share=.12,.tall=.8,.wide=.95,.tint=1.12},shrub};
         else w.kinds={{.model="oak"},{.model="spruce",.share=.16,.tall=1.1,.wide=.8,.tint=.84},{.model="birch",.share=.18,.tall=.85,.wide=.7,.tint=1.12},shrub};
+        // Dry open country has forms of its own on any world: flat crowns that shade their roots, trunks that store water, thorns.
+        if (!earth && heightM>=3.5) for (const WoodKind& k:{WoodKind{.model="umbrella-acacia",.share=.8,.tall=.5,.wide=.95,.from=16,.full=23,.open=1},WoodKind{.model="baobab",.share=.12,.tall=.7,.wide=1.05,.tint=1.05,.from=18,.full=25,.open=1},
+            WoodKind{.model="thorn-bush",.share=.35,.tall=.13,.wide=.5,.tint=.95,.from=16,.full=22,.open=1,.bush=true}}) w.kinds.push_back(k);
         return w;
     }
     /// Whether the planet's main tree is a conifer.
