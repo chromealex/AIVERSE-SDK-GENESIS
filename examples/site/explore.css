@@ -175,7 +175,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .terms{position:fixed;z-index:9;left:214px;bottom:0;display:flex;gap:10px;font-size:11px;line-height:1.2}.terms a{padding:4px 0 3px;color:#d5dcec;opacity:.8;text-shadow:0 0 4px #000,0 0 2px #000;text-decoration:underline;text-underline-offset:2px;text-decoration-color:#ffffff50}.terms a:hover{opacity:1}
 @media(min-width:821px) and (min-height:501px){.foot{bottom:32px}}
 @media(max-width:820px){.terms{position:relative;left:0;justify-content:center;gap:24px;padding:4px 0 18px;font-size:13px}.terms a{padding:12px 4px}}
-.foot .guess{padding:0;border-radius:0;background:none;margin:0;font-size:14px;line-height:1.35;color:#fff;text-shadow:0 0 6px #000,0 0 2px #000}.guess[hidden]{display:none}
+.foot details[hidden]{display:none}.foot .guess{padding:0;border-radius:0;background:none;margin:0;font-size:14px;line-height:1.35;color:#fff;text-shadow:0 0 6px #000,0 0 2px #000}.guess[hidden]{display:none}
 @media(min-width:821px) and (min-height:501px){.explore.near .spots{bottom:136px}.explore.near:has(#guess:not([hidden])) .spots{bottom:166px}}
 /* The second arc of a star is wider than that of a moon: the word about it stands clear of the names. */
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.stars.explore:not(.near) .spots{left:43vw}.stars .spots p{font-size:14px;padding:8px 12px}}
@@ -245,3 +245,21 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(max-width:820px){.gauges.long{overflow:visible;margin-right:20px;padding-right:0}.gauges.long .gauge.photo canvas{max-height:none}}
 .gauge.isle{cursor:pointer}.gauge.isle:hover b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 @media(min-width:821px) and (min-height:501px){.explore:not(.near):has(.g-fall:not([hidden])) .spots{bottom:172px}}
+/* Near the ground snow, ice, cloud or foam may lie under the words, and shadows alone lose there: every word stands on a small dark plate of its own and the
+   glass is darker. What a plate adds outside is taken back by a margin, so nothing moves when it comes. */
+.explore.near{--plate:#0a0f1fa6}
+@media(pointer:fine){.explore.near .glass{background-color:#0c1222a8}}
+.explore.near .bar>*{background-color:var(--plate);border-radius:99px}.explore.near .bar [aria-current=page]{text-shadow:none}
+.explore.near .bar>.code{padding:0 14px;margin:0 -14px}.explore.near .bar>:is(.sound,.langs){box-shadow:none}
+.explore.near .bar>.logo{position:relative;background:none}.explore.near .bar>.logo::before{content:"";position:absolute;z-index:-1;inset:-2px -20px -4px -6px;border-radius:18px;background:var(--plate)}.explore.near .bar>.logo img{filter:none}
+.explore.near .rod span{color:#fff;padding:4px 6px;margin:-10px -6px 0 0;border-radius:99px;background:var(--plate)}
+.explore.near .thermo .says{box-sizing:content-box;padding:6px 10px;margin:-6px -4px;border-radius:12px;background:var(--plate)}
+.explore.near .lift output{align-self:flex-end;width:max-content;margin:0 -10px 0 -999px;padding:4px 10px;border-radius:12px;background:var(--plate)}
+.explore.near:not(.slim) .spots div{gap:8px 12px}.explore.near:not(.slim) .spots div>button{padding:0 14px;border:0;border-radius:99px;background:var(--plate);color:#fff}
+.explore.near .foot summary{min-height:0;padding:6px 14px;border-radius:99px;background:var(--plate)}
+.explore.near .scene-names span,.explore.near .herds p,.explore.near .terms a,.explore.near .scene-credit{background:var(--plate);border-radius:6px}.explore.near .herds p{padding:3px 8px}
+.explore.near .terms a{padding-inline:4px;margin-inline:-4px;opacity:1}.explore.near .scene-credit{padding:2px 6px;opacity:1;width:max-content;max-width:40vw;margin-inline:auto}
+body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6px;background:#0a0f1fa6;opacity:1!important}
+.explore.near.phone .bar>.logo::before{inset:-1px -52px -2px -4px;border-radius:14px}.explore.near.phone .lift{z-index:4}
+@media(max-width:820px){.explore.near .thermo:not(.alone) .pane{display:block;left:-6px;right:-40px;top:-10px;bottom:-10px;--glass-r:16px}}
+.explore.near.slim:not(.low) .lift output{width:max-content;margin:0 -10px 0 -999px}

@@ -30,6 +30,8 @@ public:
         return recorder_.start({.preFrames=std::size_t(left_),.postFrames=0,.thresholdMs=0});
     }
     int left() const { return left_; }
+    /// A number that belongs to the picture just begun: what the page did before it.
+    void note(const char* id, double v) { if (left_>0) add("",id,v); }
     /// At the start of every picture: the one before is complete now, from start to start. altitude in metres.
     void begin(double altitude) {
         if (left_<=0) return;

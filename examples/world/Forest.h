@@ -924,7 +924,7 @@ vec3 white(vec3 c,vec3 N,vec3 up,float much){ return mix(c,vec3(.80,.83,.87),w_y
     static constexpr const char* kAirOn=R"(
 flat out vec3 vSun; flat out vec3 vSky; out vec3 vHaze; out vec3 vLeft;
 void woodLight(vec3 b,vec3 p,vec3 up){ float r=length(b+w_eye.xyz), mu=dot(up,w_sun.xyz); vSun=airSun(max(r,w_turn[1].w+1.),mu)*smoothstep(-.02,.03,mu); vSky=airSky(mu);
-  float t=length(p); airWalk(w_eye.xyz,p/max(t,1e-3),w_sun.xyz,0.,t,3,vHaze,vLeft); vHaze*=aOzone.w; }
+  float t=length(p); airWalk(w_eye.xyz,p/max(t,1e-3),w_sun.xyz,0.,t,3,vHaze,vLeft); vHaze*=aOzone.w; airMist(toScene(p/max(t,1e-3))/w_turn[0].w,t,vHaze,vLeft); }
 #define LIGHT(p,up) woodLight(b,p,up)
 )";
     static constexpr const char* kModelHead=R"(

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Table of a recording of view.pulse(): python3 pulse_table.py FILE.jsonl ... Milliseconds of the processor, means over the pictures.
+"""Table of a recording of view.pulse(): python3 pulse_table.py FILE.jsonl ... Milliseconds of the processor, means over the pictures;
+page.idle, page.stood: ms before the picture in which the page had nothing to do or waited for the card; side.percent: share of the sides drawn.
 
 `render` holds the passes drawn within it (shadows, opaque, blend); a layer.NAME is the sum of what that layer does in every pass."""
 import json, sys

@@ -180,6 +180,7 @@ void main() {
 #ifdef WET
         white*=max(smoothstep(0.504,0.499,form.w)*smoothstep(0.1,-0.4,v_sea),step(0.5,lake)*freezes);      // nor on the wet sand
 #endif
+        white=max(white,aFall.z*smoothstep(0.55,0.8,dot(n,up)));      // what has just fallen
         crownsFar*=max(max(smoothstep(g_far.x,g_far.y,length(v_pos)*g_offset.w),1.0-g_far.w)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,px));      // from orbit no wood is drawn, the map alone knows of it
 #ifdef NEAR
         raw=yearOn(raw,v_season,clamp(form.z*1.3,0.0,1.0),kind.a);
@@ -215,6 +216,7 @@ void main() {
         base=mix(base,g_season.x>1.5?vec3(0.60,0.565,0.53):kSnow,white*(1.0-0.62*clamp(crownsFar*1.2,0.0,1.0)));
         n=normalize(mix(n,up,0.35*white));
     }
+    if(aFall.y>0.0)base=mix(wetted(base),base,white);
 #endif
 #if !defined(AIRY)&&!defined(YOUNG)
     if(g_turn[2].w>0.0)base=moonOf(base,normalize(up*turn),g_turn[2].w);      // the Moon of another age

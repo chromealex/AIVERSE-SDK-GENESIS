@@ -3,7 +3,8 @@
 //   const deep = GenesisDepths(parent);
 //   deep.show(planet, reading);       // planet: a row of world/giants.json, reading: view.depth of world/world.js; null hides it
 //
-//   deep.sea(water);               // the same for a sea: water is view.under of world/world.js, zones of the sea instead of clouds
+//   deep.sea(water, afar);         // the same for a sea: water is view.under of world/world.js, zones of the sea instead of clouds
+//                                  // afar: a world of another star, where the light is not the Sun's; show() takes it too
 //
 // Beside a chosen craft the left side belongs to the wheel (class `orbiting` of the page): only heat and pressure stay, on the right.
 // The scale is one of pressure, in powers of ten from the thin air above the haze to the last depth of the scene.
@@ -30,6 +31,8 @@ window.GenesisDepths=parent=>{
   const e=document.createElement('style');e.textContent=CSS;document.head.append(e);
   const el=document.createElement('div');el.className='dive-panel';el.innerHTML='<div class="dive-read"><b></b><div class="p"></div><div class="s"></div></div><div class="dive-note"></div><div class="dive-strip"><canvas width="52"></canvas></div><div class="dive-names"></div>';parent.append(el);
   const $=q=>el.querySelector(q),big=$('b'),small=$('.p'),basis=$('.s'),note=$('.dive-note'),canvas=$('canvas'),names=$('.dive-names'),bead=document.createElement('div');bead.className='dive-bead';
+  // The first zone and the words where no light comes: the Sun's light only where it is the Sun.
+  const zoned=(name,afar)=>afar&&name===ZONES[0][1]?'Освещённая зона':name,dark=afar=>T(afar?'Свет звезды сюда не доходит.':'Солнечный свет сюда не доходит.');
   let of=null,size=0,code='',told=0;const set=(n,t)=>{if(n.textContent!==t)n.textContent=t;};
   const at=(P,bar)=>clamp(Math.log(Math.max(bar,1e-9)/TOP)/Math.log(P.endBar/TOP),0,1);
   const warm=(P,bar)=>{const p=P.profile;let i=1;while(i<p.length-1&&p[i][0]<bar)i++;const [a,Ta]=p[i-1],[b,Tb]=p[i],k=Math.log(Math.max(bar,1e-9)/a)/Math.log(b/a);return Ta*Math.pow(Tb/Ta,bar>b?k:clamp(k,0,1));};
@@ -44,25 +47,25 @@ window.GenesisDepths=parent=>{
   }
   // Near the surface metres count, far down kilometres do: the scale is that of the wheel of depth.
   const down=(z,bed)=>clamp(Math.asinh(z/5)/Math.asinh(Math.max(bed,1)/5),0,1),long=m=>m>=1e3?T.num(m/1e3,m<1e4?1:0)+' '+T('км'):T.num(Math.round(m))+' '+T('м');
-  function water(bed){
+  function water(bed,afar){
     const h=canvas.height=Math.max(120,canvas.parentNode.clientHeight)*2,g=canvas.getContext('2d'),im=g.createImageData(52,h),top=Math.asinh(Math.max(bed,1)/5);
     for(let y=0;y<h;y++)for(let x=0;x<52;x++){const z=5*Math.sinh(top*y/(h-1)),E=CLEAR.map(k=>Math.exp(-k*z)),m=Math.max(...E),f=Math.pow(m,.33),floor=y>h-16+3*Math.sin(x*.2)+2*Math.sin(x*.47),o=(y*52+x)*4;
       for(let j=0;j<3;j++)im.data[o+j]=floor?[118,98,70][j]*(.55+.45*f):6+255*Math.pow(E[j]/m,.5)*f*[.45,.78,.92][j];im.data[o+3]=240;}
     g.putImageData(im,0,0);names.textContent='';let low=-1e9;const H=names.clientHeight;
-    ZONES.forEach(([z,name],i)=>{if(z>=bed)return;const a=down(z,bed)*H,b=down(Math.min(bed,ZONES[i+1]?ZONES[i+1][0]:bed),bed)*H,y=(a+b)/2;if(b-a<14||y-low<19)return;low=y;
+    ZONES.forEach(([z,known],i)=>{const name=zoned(known,afar);if(z>=bed)return;const a=down(z,bed)*H,b=down(Math.min(bed,ZONES[i+1]?ZONES[i+1][0]:bed),bed)*H,y=(a+b)/2;if(b-a<14||y-low<19)return;low=y;
       const n=document.createElement('span'),s=document.createElement('small');n.textContent=T(name);n.style.top=y+'px';n.dataset.name=name;if(z){s.textContent=' '+T('от')+' '+T.num(z)+' '+T('м');n.append(s);}names.append(n);});
     names.append(bead);
   }
-  return {sea(u){
+  return {sea(u,afar=false){
     const on=!!u;if(!on)return this.show(null,null);const now=performance.now();if(now-told<90)return;told=now;
-    const h=canvas.parentNode.clientHeight,bed=Math.max(u.bedM,u.depthM+.4),was=of&&of.sea;el.classList.add('on');if(!was||Math.abs(was-bed)>bed*.03||size!==h||code!==T.code){of={sea:bed};size=h;code=T.code;if(h)water(bed);}
-    const zone=ZONES.filter(z=>z[0]<=u.depthM).pop()||ZONES[0];el.classList.add('sea');set(big,T(zone[1]));set(small,T('дно на глубине {h}',{h:long(bed)}));set(basis,'');set(note,u.light<1e-5?T('Солнечный свет сюда не доходит.'):'');
-    for(const n of names.children)if(n!==bead)n.classList.toggle('now',n.dataset.name===zone[1]);bead.style.top=100*down(u.depthM,of.sea)+'%';
-  },show(P,r){el.classList.remove('sea');
+    const h=canvas.parentNode.clientHeight,bed=Math.max(u.bedM,u.depthM+.4),was=of&&of.sea;el.classList.add('on');if(!was||Math.abs(was-bed)>bed*.03||of.afar!==afar||size!==h||code!==T.code){of={sea:bed,afar};size=h;code=T.code;if(h)water(bed,afar);}
+    const zone=ZONES.filter(z=>z[0]<=u.depthM).pop()||ZONES[0];el.classList.add('sea');set(big,T(zoned(zone[1],afar)));set(small,T('дно на глубине {h}',{h:long(bed)}));set(basis,'');set(note,u.light<1e-5?dark(afar):'');
+    for(const n of names.children)if(n!==bead)n.classList.toggle('now',n.dataset.name===zoned(zone[1],afar));bead.style.top=100*down(u.depthM,of.sea)+'%';
+  },show(P,r,afar=false){el.classList.remove('sea');
     const on=!!(P&&r);el.classList.toggle('on',on);if(!on)return;const now=performance.now();if(now-told<90)return;told=now;
     const h=canvas.parentNode.clientHeight;if(of!==P||size!==h||code!==T.code){of=P;size=h;code=T.code;if(h)draw(P);}
     const bar=r.pressurePa/1e5;set(big,T.num(Math.round(r.temperatureC))+' °C');set(small,T.num(bar,clamp(1-Math.floor(Math.log10(Math.max(bar,1e-4))),0,3))+' '+T('бар'));set(basis,T(r.basis==='measured'?'измерено':'расчёт'));
-    const l=P.layers.find(l=>l.name===r.layer);set(note,l?T(l.note):r.temperatureC>600?T('Газ раскалён и светится сам. Ни один аппарат сюда не добирался.'):r.light<1e-5?T('Солнечный свет сюда не доходит.'):'');
+    const l=P.layers.find(l=>l.name===r.layer);set(note,l?T(l.note):r.temperatureC>600?T('Газ раскалён и светится сам. Ни один аппарат сюда не добирался.'):r.light<1e-5?dark(afar):'');
     for(const n of names.children)if(n!==bead)n.classList.toggle('now',n.dataset.name===r.layer);bead.style.top=100*at(P,bar)+'%';
   }};
 };
