@@ -202,3 +202,23 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 /* The engine covers the whole page when the driver takes the picture away for good; the site says it itself, in the place of the picture (#halt). */
 #aiverse-context-lost{display:none!important}
 .renew{position:absolute;z-index:7;left:50%;bottom:26px;transform:translateX(-50%);max-width:calc(100% - 32px);min-height:44px;padding:8px 20px;border-radius:99px;background:#fff;color:#04060a;font-weight:500;font-size:15px;box-shadow:0 6px 24px #000a}
+/* Two lines for everything that stands over the picture on a wide screen: --line, where the panels begin, and --foot, where they end. A card, the scale of height with the globe under it, the thermometer and the clock begin at the first one; the card, the globe, the coordinates and the ages end at the second. */
+@media(min-width:821px) and (min-height:501px){
+.explore{--line:76px;--foot:30px;--globe:clamp(96px,15svh,136px)}
+.explore:not(.slim)>.daytime:not(.open){top:var(--line)}
+.explore:not(.slim):not(.reading) :is(.gauges,.forge){top:var(--line);bottom:var(--foot)}
+.explore:not(.slim):not(.pilot)>:is(.here,.spot,.epochs,.lamp),.explore:not(.slim):has(.epochs:not([hidden])):has(.daytime:not([hidden])) .galaxy{bottom:var(--foot)}.explore:not(.slim):not(.near).bare .galaxy,.explore:not(.slim):not(.near).holes .galaxy{bottom:auto}
+.explore:not(.slim)>.craft-panel:not([hidden]){top:var(--line);bottom:var(--foot);max-height:none;display:flex;flex-direction:column}.explore>.craft-panel>*{flex-shrink:0}.explore>.craft-panel>footer{margin-top:auto;padding-top:10px}
+.explore.crafts:not(.slim):not(.pilot):not(.phone)>.here{right:calc(var(--edge) + var(--sheet) + 14px)}.explore.near.crafts:not(.slim):not(.pilot):not(.phone)>.lamp{right:calc(var(--edge) + var(--sheet) + var(--globe) + 28px)}
+.explore.near.crafts:not(.slim):not(.pilot):not(.phone) .spots{bottom:var(--foot)}
+.explore:is(.near,.crafts):not(.slim):not(.reading):not(.within) .lift{top:var(--line);bottom:var(--foot);transform:none}.explore.near:not(.slim):not(.reading):not(.within):not(.adrift) .lift{bottom:calc(var(--foot) + var(--globe) + 18px)}
+.explore.crafts:not(.near):not(.slim):not(.pilot):not(.reading):not(.within):has(.galaxy button) .lift{bottom:calc(var(--foot) + 86px)}.explore.crafts:not(.near):not(.slim):not(.pilot):not(.reading) .galaxy{right:calc(var(--edge) + var(--sheet) + 14px);bottom:var(--foot)}.explore.crafts:not(.near):not(.slim):not(.pilot):not(.reading) .galaxy button{width:68px}
+.explore:is(.near,.crafts):not(.slim):not(.reading):not(.within) .pull{flex:1;min-height:0}.explore:is(.near,.crafts):not(.slim):not(.reading):not(.within) .rod{flex:1;height:auto;min-height:0}
+.explore.near:not(.slim):not(.within) .thermo:not(.alone){--from:var(--line);--room:calc(100% - var(--from) - var(--foot) - var(--globe) - 104px);transform:none;top:calc(var(--from) + 16px);height:max(80px,var(--room))}
+.explore.near:not(.slim):not(.within) .thermo.both:not(.alone){height:max(80px,calc(var(--room) - 122px))}.explore.near:not(.slim):not(.within) .thermo.mute:not(.alone){height:0;top:calc(var(--from) - 26px)}
+}
+/* Fingers near the ground on a tablet: the sticks take both lower corners. */
+@media(min-width:821px) and (min-height:501px){.explore.pilot:not(.slim)>.spot{bottom:178px}.explore.pilot:not(.slim) #home{color:#f6f8fc}}
+@media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore.crafts:not(.slim):not(.near) .arcs{top:calc(var(--line) + 70px)}.explore.near.orbiting:not(.slim) .arcs{top:calc(var(--line) + 114px)}}
+/* Narrower, the words of the thermometer would run into the clock: both instruments begin under it. */
+@media(min-width:821px) and (min-height:501px) and (max-width:1300px){.explore.near:not(.slim):not(.within) .thermo:not(.alone){--from:calc(var(--line) + 118px)}}
