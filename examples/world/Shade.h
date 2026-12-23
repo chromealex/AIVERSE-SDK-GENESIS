@@ -179,6 +179,11 @@ private:
         live_=true;
     }
 public:
+    /// After look(): the maps draw() is going to fill, into f.maps. None: one map for all.
+    void tell(Frame& f) const {
+        f.mapCount=0; if (!live_ || lamp_ || kept_) return;
+        for (int i=0;i<count_;++i) if (due_>>i&1) f.maps[f.mapCount++]={i,half_[i],2*half_[i]/side_,cx_[i],cy_[i],x_,y_};
+    }
     /// Instead of it, in the dark: the map of the searchlight, as fine as the whole sheet. `within`: metres at which things still throw shadows.
     bool lamp(const Frame& f, double within) {
         using aiverse::render::length; live_=drawn_=lamp_=false; if (!f.torch.on() || !open()) return false;
