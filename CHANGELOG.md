@@ -7,6 +7,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - World viewer: [star clusters](docs/star-clusters.md) one flies into. Ten open ones star by star (Gaia DR3; the Pleiades and the Hyades with measured depth) and 167 globular ones by their measured size, density and colours of stars (`Clusters.h`, `tools/world/clusters.py`, `examples/site/clusters.js`); among «Other stars» on the site, with a search and cards in eight languages. Bright stars of open clusters in `stars.bin` stand at the distances of Gaia.
+- Cities: roads lie on graded ground, level lengthways and across, with a verge beside them, instead of running over humps that the ground thinks up; roads in open country have two lanes and a bare verge, no pavements, kerbs, parked cars or made-up lamps ([docs](docs/cities.md#ровные-дороги-и-дороги-за-городом)).
 - World viewer: [other galaxies](docs/galaxies.md) on the way between galaxies: 44 thousand at their measured places, clusters, the galaxy around the goal, a drawn web beyond the catalogue (`Galaxies.h`, `tools/world/galaxies.py`). Loaded only for a flight out of ours, 0.75 MB.
 - World viewer: a baobab for the savanna, grown by the engine's Terra from a form kept here (`tools/plants/species.h`): a bottle of a trunk, leaves cut like a hand, bark of its own far and near. Not planted yet.
 - Engine pin raised to AIVERSE `65d26da9`: 5.1.0 with PR 671. Far crowns of the engine's grown trees are no longer dark and patchy, and keep closer to the light of the near tree when shadows are on.

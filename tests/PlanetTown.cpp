@@ -2,6 +2,7 @@
 // stand where the map has them, and broken bytes never do more than leave them out.
 #include "../examples/planet/Tiles.h"
 #include "../examples/planet/Drivers.h"
+#include "../examples/planet/Graded.h"
 #include <algorithm>
 #include <cstdio>
 #include <map>
@@ -53,6 +54,7 @@ int main() {
     check(c.houses.size()==2,"houses",double(c.houses.size())); check(c.trees.size()==1,"trees",double(c.trees.size()));
     int rail=0, bridge=0; for (const auto& r:c.roads) if (r.way==town::Rail) { ++rail; bridge+=r.bridge; } check(rail==3 && bridge==1,"a railway falls into three pieces at its bridge",rail+bridge*.1);
     if (failures) return 1;
+    for (int k=0;k<30;++k) { town::House_ h; const int x=1000+k*1000; h.rings={{{x,10800},{x+220,10800},{x+220,11000},{x,11000}}}; c.houses.push_back(h); }       // a row of small ones: without them the street would be a road in open country
     const auto& a=c.houses[0].measured ? c.houses[0] : c.houses[1]; const auto& cut=c.houses[0].measured ? c.houses[1] : c.houses[0];
     const double side=c.metres/4096, want=100*50*side*side; check(std::fabs(a.area/want-1)<.01,"area of a house",a.area/want); check(a.height==20,"measured height",a.height); check(!cut.measured,"a height nobody measured is not called measured",0);
     town::finish(c); for (const auto& h:c.houses) check(h.height>2 && h.height<60,"height of a house",h.height);
@@ -200,6 +202,20 @@ int main() {
         const town::Banks banks(haunched); const auto w=town::detail::laid(haunched,banks); check(w.size()==1,"a large bridge over the river",double(w.size())); double least=1e9; if (w.size()==1) for (const double s:town::detail::footings(haunched,w[0],banks)) least=std::min(least,std::fabs(s+133)); check(least>6.8,"no pier in the street",least);
         // A long hanging bridge lets ships pass, on both sides of a border alike.
         town::greatWorks=nullptr; check(town::detail::laid(haunched,banks).empty(),"no generator, no large bridges",0); check(town::Great{0,0,0,1000,20,0,town::Suspended}.lift(0)>20 && town::Great{0,0,0,1000,20,0,town::Haunched}.lift(0)==0,"room for ships",town::Great{0,0,0,1000,20,0,town::Suspended}.lift(0));
+    }
+
+    // A road over humps: level lengthways and across, one height on both sides of a border of cells, the ground its own a little farther off.
+    {
+        struct Humps final : planet::Surface { double radius() const override { return R; } double sea() const override { return 0; } double height(Vec d, double) const override { return 20+4*std::sin(planet::longitude(d)*planet::kPi/180*R/9)+2*std::sin(planet::latitude(d)*planet::kPi/180*R/11); }
+            void fill(const planet::Tile& t, int n, double* h, planet::Cover*) const override { for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) h[std::size_t((j+1)*(n+3)+i+1)]=height(planet::normalize(t.at(double(i)/n,double(j)/n)),1); } };
+        planet::Graded g(std::make_unique<Humps>()); std::array<town::Cell,2> pair; for (int k=0;k<2;++k) { auto& q=pair[std::size_t(k)]; q.z=14; q.x=X+std::uint32_t(k); q.y=Y; q.place(); town::Road r; r.way=town::Secondary; r.wide=8; r.line={{0,16000},{32768,16000}}; q.roads.push_back(r); }
+        const auto level=[](Vec, double& h) { h=20; return true; }; for (const auto& q:pair) g.lay(q,level); check(g.has(int(X),int(Y)) && !g.has(int(X)+2,int(Y)),"the roads of a cell are kept",0);
+        const Humps bare; double rough=0, own=0, off=0, last=0, step=0; for (int k=0;k<4000;++k) { const auto& q=pair[std::size_t(k/2000)]; const double x=(k%2000)*16.384, unit=q.metres/town::kUnit; for (const double side:{-5.,0.,5.}) { const double h=g.height(q.direction(x,16000+side/unit),1); rough=std::max(rough,std::fabs(h-20)); if (side==0) { if (k) step=std::max(step,std::fabs(h-last)); last=h; } }
+            const Vec far=q.direction(x,16000+120/unit); off=std::max(off,std::fabs(g.height(far,1)-bare.height(far,1))); own=std::max(own,std::fabs(bare.height(q.direction(x,16000),1)-20)); }
+        check(own>3,"humps under the road",own); check(rough<.05,"a road is level over humps",rough); check(step<.02,"no step at a border of cells",step); check(off==0,"the ground keeps its shape far from the road",off);
+        // Open country: no pavements, two lanes, nobody parks; beside houses the street stays a street.
+        town::Cell q=pair[0]; q.roads[0].wide=11; for (int k=0;k<12;++k) { town::House_ h; h.rings={{{1000+k*400,16300},{1200+k*400,16300},{1200+k*400,16500},{1000+k*400,16500}}}; q.houses.push_back(h); } town::country(q); check(q.roads.size()==2 && !q.roads[0].open && q.roads[1].open,"a road leaves the town",double(q.roads.size()));
+        if (q.roads.size()==2) { check(town::detail::walks(q.roads[0]) && !town::detail::walks(q.roads[1]) && q.roads[1].through && q.roads[1].wide==7 && q.roads[0].wide==11,"a road in open country",q.roads[1].wide); const auto a=q.roads[0].line.back(), b=q.roads[1].line.front(); check(a.x==b.x && a.y==b.y,"its pieces meet",a.x-b.x); }
     }
 
     // Broken bytes: cut short and spoiled, the reader stays inside them.
