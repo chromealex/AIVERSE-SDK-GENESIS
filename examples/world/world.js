@@ -251,6 +251,12 @@ async function mount(canvas, o) {
   }
   // The maps of a body stand in every worker, tens of megabytes each: those nobody has asked about for a while go, and come again when needed.
   const used = {}, jobs = {}, coming_ = {}, big = o.lean ? 2048 : 1 << 20;
+  // A rocky planet of the catalogue, made here from its numbers (worlds.json): info is its globe.json, relief and pictures go to the workers as those of
+  // pack() do, clouds are RGB, the channels of cloud-layer.jpg. A worker of its own, which takes its memory along when it is done.
+  const imagine = (numbers, width = o.lean ? 512 : 1024) => new Promise((ok, no) => {
+    const w = new Worker(HERE + 'ground-worker.js'), end = f => x => { w.terminate(); f(x); };
+    w.onmessage = e => e.data.why ? end(no)(new Error(e.data.why)) : end(ok)(e.data); w.onerror = e => end(no)(new Error(e.message)); w.postMessage({ imagine: numbers, width });
+  });
   // One worker takes the files apart for all.
   const pack = (body, relief, pictures, zipped = false) => new Promise((ok, no) => { packs.set(body, m => m.why ? no(new Error(m.why)) : ok({ relief: m.relief, pictures: m.pictures })); pool.reduce((a, b) => b.jobs < a.jobs ? b : a).postMessage({ pack: body, relief, pictures, zipped, most: big }); });
   const maps = body => coming_[body] = coming_[body] || (async () => {
