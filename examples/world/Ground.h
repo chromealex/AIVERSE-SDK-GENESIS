@@ -140,7 +140,7 @@ void main() {
 #ifdef NEAR
     // What lies there, down to single grains.
     float rough=0.92;
-    mcSea=v_sea;
+    mcSea=v_sea; vec2 broad=(textureLod(tex1,v_uv,4.5).xy*(255.0/254.0)*2.0-1.0)*g_across.w; mcSlope=a*broad.x+b*broad.y+up*sqrt(max(0.05,1.0-dot(broad,broad)));
     macroGround(v_pos,up,vec4(kind.r,kind.b,look.a,kind.g),vec2(kind.a,form.z),base,n,rough,open,grain);
     vec3 way=v_pos*g_offset.w,ice=g_place.xyz+way*g_offset.w*turn;
     float frost=max(kind.g,look.a);

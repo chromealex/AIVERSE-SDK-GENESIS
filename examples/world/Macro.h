@@ -68,6 +68,7 @@ public:
         if (out[Loose].empty()) out[Loose]="sand";
         if (out[Plain].empty()) out[Plain]=life ? "soil" : "pebbles";
         if (out[Bare].empty()) out[Bare]="rock";
+        if (!air && G.getStr("kind")=="ice") out[Snow]="frost";        // nothing ever melts it or packs it by wind: crystals with whole faces
         if (out[Snow].empty()) out[Snow]="snow";
         if (!P["canopy"].isObject()) out[Litter]=out[Moss]=out[Twigs]="";
         if (P["ground"].isObject() && out[Meadow].empty()) out[Meadow]=rain<500 ? "straw" : "turf";
@@ -212,6 +213,7 @@ void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out vec4 for
 }
 // Patches of tens of metres, the same from every eye: size in whole blocks of 8 m.
 float mcBroad(ivec2 b,vec2 p,int size,uint k){ ivec2 c=ivec2(floor(vec2(b)/float(size))); vec2 f=(vec2(b-c*size)+p/8.)/float(size); f=f*f*(3.-2.*f); return mix(mix(mcHash(c,k),mcHash(c+ivec2(1,0),k),f.x),mix(mcHash(c+ivec2(0,1),k),mcHash(c+ivec2(1,1),k),f.x),f.y); }
+vec3 mcSlope=vec3(0);    // the lie of the ground over a hand's breadth, set before macroGround(); without it every pixel asks its own normal
 float mcSea=-1.;    // metres of water over the ground, set before macroGround(); lava that came out there lies in pillows
 // bed_: single bright stones of a sheet are drawn as bodies near by, so the sheet only keeps its broad tones.
 vec3 mcEven(vec3 c){ float l=dot(c,vec3(.33333)); c=mix(c,vec3(l),.55); return c*(min(l,1.+.45*(1.-exp(-max(l-1.,0.)*1.6)))/max(l,.001)); }
@@ -223,7 +225,10 @@ bool mcHas(int i){ return mcReady[i>>2][i&3]>.5; }
 // alb, n, rough, sky, lit: what the larger relief gives, changed in place; h: the normal in the chart, v to the eye, sun to the star.
 void mcBed(int i,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout vec3 alb,inout vec3 h,inout float rough,inout float sky,inout float lit){
   vec4 A=mcBedA[i],B=mcBedB[i]; float D=A.x; if(D<=0.) return; uint key=uMcK[i].x; vec3 w=normalize(vec3(v.xy,max(v.z,.16)));
-  float fine=smoothstep(1.4,3.6,D/px),some=smoothstep(1.4,3.6,D*1.7/px),gran=smoothstep(1.6,4.,.0011/px); if(gran<=0.) return;
+  float fine=smoothstep(1.4,3.6,D/px),some=smoothstep(1.4,3.6,D*1.7/px),gran=smoothstep(1.6,4.,.0011/px);
+  // Grains too small to be seen one by one still lie in clumps, so the ground does not turn smooth where they end.
+  vec3 clump=macroGrit(key+90u,block,p,.0032,px)*(1.-fine*.85); h=normalize(h+vec3(clump.xy*.13,0)); alb*=1.+(clump.z-.45*(1.-fine*.85))*.14;
+  if(gran<=0.) return;
   McHit hit=McHit(-1e9,vec3(0,0,1),uvec2(0),0.,0.); float far=.02;
   // Dust fills the bed up to a level that rises and falls.
   float swell=mcNoise(block,p,.015625,41u)*.6+mcNoise(block,p,.00390625,42u)*.4,level=D*mix(-1.2,1.5,smoothstep(0.,1.,B.y+(swell-.5)*.9*B.y));
@@ -271,12 +276,15 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   if(i>3&&i<8) L.a=mix(.6,1.,L.a);   // blades and leaves lie every way within a pixel
   alb=mix(alb,ci,cover); rough=mix(rough,L.a,cover); sky=mix(1.,F.w,cover); N1-=n*dot(N1,n); n=normalize(n-N1*cover);
   // Single grains, on the plane that faces them most.
-  bool leafy=mcLeafA[i].x>0.; if(px<.005||leafy&&px<.03){ mat3 U=mat3(mcNear[0].xyz,mcNear[1].xyz,mcNear[2].xyz); at=d*U+vec3(mcNear[0].w,mcNear[1].w,mcNear[2].w); gx=gx3*U; gy=gy3*U; whole=floor(at/8.); at-=whole*8.; b=mcNearBlock.xyz+ivec3(whole); T1=U[0]; T2=U[1]; T3=U[2]; int k=planes.x>=planes.y&&planes.x>=planes.z?0:planes.y>=planes.z?1:2; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz;
-    vec3 X=k==2?T2:T1,Y=k==0?T2:T3,Z=cross(X,Y); if(k==0)Z=T3; else if(dot(n,Z)<0.)Z=-Z; mat3 R=mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
+  bool leafy=mcLeafA[i].x>0.; if(px<.005||leafy&&px<.03){ mat3 U=mat3(mcNear[0].xyz,mcNear[1].xyz,mcNear[2].xyz); at=d*U+vec3(mcNear[0].w,mcNear[1].w,mcNear[2].w); gx=gx3*U; gy=gy3*U; whole=floor(at/8.); at-=whole*8.; b=mcNearBlock.xyz+ivec3(whole); // The plane it lies on is one of 34 round the place, the nearest to the slope: a grain is never drawn out along a hillside. The turns are whole
+    // numbers, so the way from the middle of the chart keeps its hundredths of a millimetre.
+    vec3 m=normalize((dot(mcSlope,mcSlope)>0.?mcSlope:seen)*U),Z=vec3(0,0,1),X=vec3(1,0,0); int ring=int(acos(clamp(m.z,-1.,1.))/.62831853+.5),side=0; if(ring>0){ side=int(floor(atan(m.y,m.x)/.78539816+.5)); float s=float(side)*.78539816,t=float(ring)*.62831853; X=vec3(-sin(s),cos(s),0.); Z=vec3(cos(s)*sin(t),sin(s)*sin(t),cos(t)); }
+    vec3 Y=cross(Z,X); ivec3 xi=ivec3(round(X*8192.)),yi=ivec3(round(Y*8192.)); ivec2 far=ivec2(b.x*xi.x+b.y*xi.y+b.z*xi.z,b.x*yi.x+b.y*yi.y+b.z*yi.z); vec2 g=vec2(far&8191)/1024.+vec2(dot(at,vec3(xi)),dot(at,vec3(yi)))/8192.,over=floor(g/8.),hx=vec2(dot(gx,X),dot(gx,Y)),hy=vec2(dot(gy,X),dot(gy,Y)); g-=over*8.; ivec2 c=(far>>13)+ivec2(over)+ivec2(ring*4099,side*2053);
+    mat3 R=U*mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
     bool bed=mcBedA[i].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); if(much>0.) macroSkin(i,c,g,hx,hy,bed?0.:1.,V,L,a,h,r,l); float open_=1.; if(bed&&much>0.) mcBed(i,c,g,px,V,L,a,h,r,open_,l); sky*=mix(1.,open_,much); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
     n=normalize(n+S*max(0.,level*(i==3?.6:.32)-dot(n,S))*much*.9);   // grains pass light on: a side turned from the star gets it from its neighbours
     alb=mix(alb,a,much); rough=mix(rough,r,much); lit=mix(1.,l,much);
-    if(leafy&&k==0){ h=normalize(n*R); mcLitter(i,mcLeafA[i],mcLeafB[i],c,g,px,length(d),V,L,alb,h,rough,sky,lit); n=normalize(R*h); } }
+    if(leafy&&ring<2){ h=normalize(n*R); mcLitter(i,mcLeafA[i],mcLeafB[i],c,g,px,length(d),V,L,alb,h,rough,sky,lit); n=normalize(R*h); } }
 }
 
 )glsl";
