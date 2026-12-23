@@ -180,8 +180,8 @@ public:
     /// Names of the known ones: those that are not too far for the picture, the larger first. body: -2 and below, the number in ids().
     /// At a galaxy itself its neighbours have names too: a press leads on. So they have when the camera has only drawn back, out of our Galaxy and farther.
     void names(const Space& space, const View& view, std::vector<Name>& out, int width, int height) const {
-        using namespace course; const bool here=own(space.bodies[std::size_t(view.body)]); const double back=smooth(.3,.8,view.galaxy)*(1-view.between), part=strength_*std::max({view.between*smooth(.3,.8,view.galaxy),here ? 1-view.between : 0.,back}); if(part<=.02) return;
-        const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=std::max(view.focus/kKpc,here || back>0 ? 1500. : 0.);
+        using namespace course; const bool here=own(space.bodies[std::size_t(view.body)]); const double drawn=length(view.eye)/kKpc, back=smooth(5,20,drawn)*(1-view.between), part=strength_*std::max({view.between*smooth(.3,.8,view.galaxy),here ? 1-view.between : 0.,back}); if(part<=.02) return;
+        const double th=Course::kLens, asp=double(width)/std::max(height,1), wide=std::max({view.focus/kKpc,here || back>0 ? 1500. : 0.,back*drawn});
         for(std::size_t i=0;i<ids_.size();++i) {
             const auto& g=all_[i]; if(g.kind==Home) continue; const auto named=[&](const Body& b) { return b.id==ids_[i] || own(b) && b.id.compare(7,std::string::npos,ids_[i])==0; }; if(std::any_of(space.bodies.begin(),space.bodies.end(),named)) continue;        // the body there has a name of its own
             const Vec v=g.at-eye_; const double z=-dot(v,view.axes.z), d=length(v); if(z<=0) continue;
