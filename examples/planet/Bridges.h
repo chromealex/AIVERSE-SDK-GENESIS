@@ -7,6 +7,7 @@
 // `Road::ramp`; class Decks finds the heights over the true ground and lays the pieces edge to edge. Heights are likely, not surveyed.
 #include "Town.h"
 #include <memory>
+#include "Spans.h"
 #include <queue>
 namespace genesis::town {
 namespace detail {
@@ -34,14 +35,14 @@ private:
 /// Roads that hang together, point by point, and how high each point is.
 class Web {
 public:
-    struct Knot { double x, y; bool still=false, rim=false, open=false; double ground=0, base=0, lift=0, cap=1e9, need=0; std::vector<std::array<double,3>> next; };        // next: another knot, metres to it, its road; road -1: they lie side by side
+    struct Knot { double x, y; bool still=false, rim=false, open=false, known=false; double ground=0, base=0, lift=0, cap=1e9, need=0; std::vector<std::array<double,3>> next; };        // next: another knot, metres to it, its road; road -1: they lie side by side
     struct Span { std::int32_t road=-1; std::vector<int> knots; std::vector<double> s; };
     std::vector<Knot> knots; std::vector<Span> spans;
 
     Web(const Cell& c, const std::vector<char>& in) : c_(c), in_(in), unit_(c.metres/kUnit) {
         for (std::size_t k=0;k<c.roads.size();++k) { const auto& r=c.roads[k]; if (r.tunnel || r.way==NoWay || r.line.size()<2) continue; all_.add(r,std::int32_t(k)); if (!in[k]) continue;
             up_.add(r,std::int32_t(k)); auto& s=spans.emplace_back(); s.road=std::int32_t(k); of_[std::int32_t(k)]=int(spans.size())-1;
-            for (std::size_t i=0;i<r.line.size();++i) { const Point p=r.line[i]; const auto [at,fresh]=id_.try_emplace(place(p),int(knots.size())); if (fresh) { Knot n{}; n.x=p.x; n.y=p.y; knots.push_back(std::move(n)); } const int me=at->second;
+            for (std::size_t i=0;i<r.line.size();++i) { const Point p=r.line[i]; const auto [at,fresh]=id_.try_emplace(place(p),int(knots.size())); if (fresh) { Knot n{}; n.x=p.x; n.y=p.y; knots.push_back(std::move(n)); } const int me=at->second; knots[std::size_t(me)].known|=r.known;
                 double d=0; if (i) { d=std::max(std::hypot(p.x-r.line[i-1].x,p.y-r.line[i-1].y)*unit_,.05); const int was=s.knots.back(); if (was==me) continue; knots[std::size_t(was)].next.push_back({double(me),d,double(k)}); knots[std::size_t(me)].next.push_back({double(was),d,double(k)}); }
                 s.knots.push_back(me); s.s.push_back(s.s.empty() ? 0 : s.s.back()+d); } }
         beside();
@@ -53,11 +54,12 @@ public:
     const Near& all() const { return all_; }
 
     /// Heights. `ground` in metres at a point; `still` and `rim` of the knots are set by now.
-    void solve(const std::function<double(double,double)>& ground, const Banks* water) {
+    void solve(const std::function<double(double,double)>& ground, const Banks* water, bool real=true) {
         const auto& R=c_.roads; std::vector<double> bound(knots.size(),-1e18);
-        for (auto& n:knots) n.ground=ground(n.x,n.y);
+        const auto lies=[&](const Knot& n) { return n.known && real ? surveyed(c_,n.x,n.y) : ground(n.x,n.y); };       // the height of a known bridge is told, not found
+        for (auto& n:knots) { if (n.known) n.still=true, n.rim=false; n.ground=lies(n); }
         for (const auto& s:spans) { const auto& r=R[std::size_t(s.road)]; const double w=(r.wide*.5+(r.way>=Primary && r.way<=Living && !r.link ? 2 : .2))/unit_;       // the ground must not come through at an edge either
-            for (std::size_t i=0;i<s.knots.size();++i) { auto& n=knots[std::size_t(s.knots[i])]; const auto [ux,uy]=way(s,i); auto& b=bound[std::size_t(s.knots[i])]; b=std::max({b,n.ground,ground(n.x-uy*w,n.y+ux*w),ground(n.x+uy*w,n.y-ux*w)}); } }
+            for (std::size_t i=0;i<s.knots.size();++i) { auto& n=knots[std::size_t(s.knots[i])]; const auto [ux,uy]=way(s,i); if (n.known) { bound[std::size_t(s.knots[i])]=n.ground; continue; } auto& b=bound[std::size_t(s.knots[i])]; b=std::max({b,n.ground,ground(n.x-uy*w,n.y+ux*w),ground(n.x+uy*w,n.y-ux*w)}); } }
         base();
         // How high a knot may be: from every place where the web touches the ground.
         std::priority_queue<std::pair<double,int>> q; for (std::size_t k=0;k<knots.size();++k) { auto& n=knots[k]; n.cap=n.still ? 0 : n.rim ? rimLift(int(k)) : 1e9; if (n.cap<1e8) q.push({-n.cap,int(k)}); }
@@ -156,7 +158,7 @@ inline void approaches(Cell& c) {
     { Web web(c,in);
       for (std::size_t k=0;k<n;++k) if (in[k]) { const auto& r=c.roads[k]; const bool high=raised(r); const auto kind=trafficOf(r);
           for (const auto& p:old[k]) { auto& m=web.knots[std::size_t(web.knot(p))]; const auto& w=meet.at(place(p)); if (high && onRim(p) && (p==old[k].front() || p==old[k].back())) m.rim=true; else if (!w.inner && (stop.contains(place(p)) || still(p,kind,high && !r.ramp) || (!high && onRim(p)))) m.still=true; } }
-      const Banks banks(c); web.solve([](double, double) { return 0.; },banks ? &banks : nullptr);
+      const Banks banks(c); web.solve([](double, double) { return 0.; },banks ? &banks : nullptr,false);
       std::vector<Road> made; for (std::size_t k=0;k<n;++k) if (in[k] && !raised(c.roads[k])) { auto& r=c.roads[k]; const Ring line=r.line; const auto high=[&](std::size_t i) { const int a=web.knot(line[i-1]), b=web.knot(line[i]); return std::max(web.knots[std::size_t(a)].lift,web.knots[std::size_t(b)].lift)>.12; };
           std::vector<Road> part; for (std::size_t i=1;i<line.size();++i) { const bool h=high(i); if (part.empty() || part.back().bridge!=h) { Road o=r; o.line={line[i-1]}; o.bridge=o.ramp=h; part.push_back(std::move(o)); } part.back().line.push_back(line[i]); }
           for (auto& o:part) if (!o.bridge) { Ring l; for (std::size_t i=0;i<o.line.size();++i) if (!i || i+1==o.line.size() || std::find(old[k].begin(),old[k].end(),o.line[i])!=old[k].end()) l.push_back(o.line[i]); o.line=std::move(l); }        // back to the points of the map
@@ -240,7 +242,7 @@ inline void clearDecks(Cell& c) {
     const auto under=[&](double x, double y, double more, bool ramps) { bool hit=false; const double e=26/unit; near.each(x-e,y-e,x+e,y+e,[&](const Near::Piece& p) { const auto& r=c.roads[std::size_t(p.road)]; if (hit || (ramps && !r.ramp)) return; const Point a=r.line[p.i-1], b=r.line[p.i]; const double dx=b.x-a.x, dy=b.y-a.y, t=std::clamp(((x-a.x)*dx+(y-a.y)*dy)/std::max(dx*dx+dy*dy,1e-9),0.,1.); hit=std::hypot(a.x+dx*t-x,a.y+dy*t-y)*unit<Decks::half(r)+(Decks::walks(r) ? Decks::kWalk : 0)+more; }); return hit; };
     std::erase_if(c.trees,[&](const Point& p) { return under(p.x,p.y,1.5,false); }); std::erase_if(c.wood,[&](const Sapling& t) { return under(t.at.x,t.at.y,1.5,false); });
     std::erase_if(c.lamps,[&](const Point& p) { return under(p.x,p.y,.3,false); }); std::erase_if(c.signals,[&](const Point& p) { return under(p.x,p.y,.2,true); }); std::erase_if(c.cars,[&](const Car& q) { if (q.road>=0) return false; const double l=std::max(double(std::hypot(q.dx,q.dy)),1e-9); if (q.kind>=Lamp) return under(q.at.x,q.at.y,1.3,false) || (q.kind==Lamp && under(q.at.x+q.dx/l*1.8/unit,q.at.y+q.dy/l*1.8/unit,0,false)); const double e=kCars[q.kind][0]*.4/unit/l; for (const double k:{-e,0.,e}) if (under(q.at.x+q.dx*k,q.at.y+q.dy*k,1.1,true)) return true; return false; });
-    for (std::size_t k=0;k<c.roads.size();++k) { const auto& r=c.roads[k]; if (!raised(r) || r.way>Living || r.way==NoWay || r.link) continue; const double gap=r.way<=Trunk ? 38 : 30; double left=gap*.5; int side=int(k&1); const double off=Decks::half(r);
+    for (std::size_t k=0;k<c.roads.size();++k) { const auto& r=c.roads[k]; if (!raised(r) || r.known || r.way>Living || r.way==NoWay || r.link) continue; const double gap=r.way<=Trunk ? 38 : 30; double left=gap*.5; int side=int(k&1); const double off=Decks::half(r);
         for (std::size_t i=1;i<r.line.size();++i) { const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::max(std::hypot(dx,dy)*unit,1e-6); for (;left<l;left+=gap,side^=1) { const double t=left/l, s=side ? 1 : -1; Car q; q.at={std::int32_t(std::lround(r.line[i-1].x+dx*t+dy/l*off*s)),std::int32_t(std::lround(r.line[i-1].y+dy*t-dx/l*off*s))}; if (q.at.x<0 || q.at.y<0 || q.at.x>=kUnit || q.at.y>=kUnit) continue; q.dx=float(-dy/l*unit*s); q.dy=float(dx/l*unit*s); q.kind=Lamp; q.seed=std::uint8_t(i); q.kit=std::uint8_t(kit(c.lat,c.lon)); q.road=std::int32_t(k); c.cars.push_back(q); } left-=l; } }
 }
 } // namespace genesis::town
