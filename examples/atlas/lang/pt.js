@@ -2084,6 +2084,7 @@ GENESIS_LANG({
 "до аппарата":"até a nave",
 "до колец":"até os anéis",
 "до середины пояса":"até o meio do cinturão",
+"до середины":"até o centro",
 "В числах":"Em números",
 "О планете":"Sobre o planeta",
 "Описание":"Descrição",

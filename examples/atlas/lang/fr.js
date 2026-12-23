@@ -2086,6 +2086,7 @@ GENESIS_LANG({
 "до аппарата":"jusqu’à l’engin",
 "до колец":"jusqu’aux anneaux",
 "до середины пояса":"jusqu’au milieu de la ceinture",
+"до середины":"jusqu’au centre",
 "В числах":"En chiffres",
 "О планете":"La planète",
 "Описание":"Description",
