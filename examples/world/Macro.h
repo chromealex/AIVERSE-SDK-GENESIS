@@ -212,12 +212,23 @@ float macroHash(uint seed,ivec2 cell,uint channel){ uint h=macroMix32(seed^macro
 #include "MacroSkin.inc"
     ;
     inline static const std::string kGround=std::string("#ifdef MC_GRAINS\n")+kGrainGlsl+"#endif\n"+R"glsl(
+#if MC_LEAN
+// A phone multiplies whole numbers slowly and keeps arrays that are read by a counted index in slow memory: the lean kind asks a shorter hash and has neither arrays nor loops.
+uint mcRoll(ivec2 c,uint k){ uint h=(uint(c.x)*0x9E3779B1u)^(uint(c.y)*0x85EBCA77u+(k<<20)+k); h^=h>>15; h*=0x2C1B3C6Du; return h^(h>>13); }
+float mcHash(ivec2 c,uint k){ return float(mcRoll(c,k)>>8)*(2./16777215.)-1.; }
+#else
 float mcHash(ivec2 c,uint k){ return macroHash(k,c,0u); }
+#endif
 float mcNoise(ivec2 b,vec2 p,float size,uint k){ int m=int(8./size+.5); vec2 q=p/size,c=floor(q),f=q-c; f=f*f*(3.-2.*f); ivec2 a=b*m+ivec2(c); return mix(mix(mcHash(a,k),mcHash(a+ivec2(1,0),k),f.x),mix(mcHash(a+ivec2(0,1),k),mcHash(a+ivec2(1,1),k),f.x),f.y); }
 )glsl"+"#ifdef MC_GRAINS\n"+kLeafGlsl+kLitterGlsl+"#endif\n"+R"glsl(
 // One copy of a sheet round a corner of the lattice, turned and shifted by the corner's own number. Loose ground only turns a little: one wind laid its ripples. fit: metres of the chart to metres of the ground.
 void mcLay(int i,ivec2 id,vec2 d,mat2 fit,vec2 gx,vec2 gy,float w,inout vec4 form,inout vec4 look){
-  float a=i==0?(mcHash(id,71u)-.5)*.5:mcHash(id,71u)*6.2831853,c=cos(a),s=sin(a),side=mcForm[i].x; mat2 R=mat2(c,s,-s,c)*fit; vec2 uv=R*d/side+vec2(mcHash(id,72u),mcHash(id,73u)); mat2 G=R/side;
+#if MC_LEAN
+  uint roll=mcRoll(id,71u); vec3 own=vec3(uvec3(roll,roll>>10,roll>>20)&1023u)/512.-1.;
+#else
+  vec3 own=vec3(mcHash(id,71u),mcHash(id,72u),mcHash(id,73u));
+#endif
+  float a=i==0?(own.x-.5)*.5:own.x*6.2831853,c=cos(a),s=sin(a),side=mcForm[i].x; mat2 R=mat2(c,s,-s,c)*fit; vec2 uv=R*d/side+own.yz; mat2 G=R/side;
   vec4 f=textureGrad(MC_FORM,vec3(uv,float(i)),G*gx,G*gy),l=textureGrad(MC_LOOK,vec3(uv,float(i)),G*gx,G*gy);
   vec2 t=(f.xy*255.-127.5)/127.5*mcForm[i].w; form+=w*vec4(vec2(c*t.x+s*t.y,c*t.y-s*t.x),(f.z-mcForm[i].z)*mcForm[i].y,f.w); look+=w*vec4(4.*l.rgb*l.rgb,l.a); }
 // Material i over a plane of the chart: three turned copies meet, so no repeat shows.
@@ -226,11 +237,14 @@ void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out vec4 for
   bool low=f.x+f.y<1.; vec3 w=low?vec3(1.-f.x-f.y,f.x,f.y):vec3(f.x+f.y-1.,1.-f.x,1.-f.y); ivec2 o=low?ivec2(0):ivec2(1),u=low?ivec2(1,0):ivec2(0,1),v=low?ivec2(0,1):ivec2(1,0);
   // The lean kind takes one copy, and two in the narrow strip where they meet: with one alone the ripples of sand end along straight lines.
 #if MC_LEAN
-  w=pow(w,vec3(12.)); w/=w.x+w.y+w.z; w=max(w-.12,0.); w/=w.x+w.y+w.z;
+  w*=w; w*=w; w*=w*w; w/=w.x+w.y+w.z; w=max(w-.12,0.); w/=w.x+w.y+w.z;
+  if(w.x>0.) mcLay(i,a+o,(f-vec2(o))*cell,fit,gx,gy,w.x,form,look);
+  if(w.y>0.) mcLay(i,a+u,(f-vec2(u))*cell,fit,gx,gy,w.y,form,look);
+  if(w.z>0.) mcLay(i,a+v,(f-vec2(v))*cell,fit,gx,gy,w.z,form,look);
 #else
   w=pow(w,vec3(5.)); w/=w.x+w.y+w.z; w=max(w-.03,0.); w/=w.x+w.y+w.z;
-#endif
   for(int k=0;k<three;k++) if(w[k]>0.){ ivec2 e=k==0?o:k==1?u:v; mcLay(i,a+e,(f-vec2(e))*cell,fit,gx,gy,w[k],form,look); }
+#endif
 }
 // Patches of tens of metres, the same from every eye: size in whole blocks of 8 m.
 float mcBroad(ivec2 b,vec2 p,int size,uint k){ ivec2 c=ivec2(floor(vec2(b)/float(size))); vec2 f=(vec2(b-c*size)+p/8.)/float(size); f=f*f*(3.-2.*f); return mix(mix(mcHash(c,k),mcHash(c+ivec2(1,0),k),f.x),mix(mcHash(c+ivec2(0,1),k),mcHash(c+ivec2(1,1),k),f.x),f.y); }
@@ -289,6 +303,14 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   float fine=mcNoise(bb,q,.125,15u)*.2,n1=mcNoise(bb,q,2.,11u)*.45+mcNoise(bb,q,.5,12u)*.35+fine,n2=mcNoise(bb,q,4.,13u)*.45+mcNoise(bb,q,.8,14u)*.35+fine,
 #endif
   free=1.-lie.z-lie.w-flow,wood=smoothstep(.08,.72,grow.y+(n1-.5)*.3*step(.02,grow.y))*(1.-.8*lie.y)*max(free,0.),green=grow.x*(1.-wood)*max(free,0.),left=max(1.-wood-green*.9,0.);
+#if MC_LEAN
+#define MC_PICK(k,r,x,m) v=(x)*(.75+.5*(m)); if(r>.5&&v>wi){ i=k; wi=v; }
+  int i=-1,j=-1; float wi=0.,wj=0.,v; MC_PICK(0,mcReady[0].x,lie.x*left,n1) MC_PICK(1,mcReady[0].y,max(1.-lie.x-lie.y-lie.z-lie.w-flow,0.)*left,n2) MC_PICK(2,mcReady[0].z,lie.y*left,n1) MC_PICK(3,mcReady[0].w,lie.z,n2) MC_PICK(4,mcReady[1].x,green,n1)
+  if(wood>0.){ float moss=mcHas(6)?smoothstep(.46,.68,n1):0.,twig=mcHas(7)?smoothstep(.50,.72,n2)*(1.-moss):0.; MC_PICK(5,mcReady[1].y,wood*(1.-moss)*(1.-twig),n2) MC_PICK(6,mcReady[1].z,wood*moss,n1) MC_PICK(7,mcReady[1].w,wood*twig,n2) }
+  if(flow>.01){ float t=mcBroad(bb,q,12,16u)*.62+mcBroad(bb,q,3,17u)*.38+(n1-.5)*.16,g=mcBroad(bb,q,2,18u)*.5+mcNoise(bb,q,4.,19u)*.3+n2*.2,wet=mcHas(11)?smoothstep(0.,.5,mcSea):0.,rough_=smoothstep(.55,.60,t),skin=smoothstep(.55,.62,g);
+    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*rough_+flow*wet*smoothstep(.70,.74,t)*(1.-skin); float w10=flow*skin*mix(1.-rough_,smoothstep(.60,.66,t),wet); float w11=flow*wet*(1.-smoothstep(.70,.74,t))*(1.-skin*smoothstep(.60,.66,t));
+    MC_PICK(8,mcReady[2].x,w8,n1) MC_PICK(9,mcReady[2].y,w9,n2) MC_PICK(10,mcReady[2].z,w10,n1) MC_PICK(11,mcReady[2].w,w11,n2) }
+#else
   float w[12]; w[0]=lie.x*left; w[1]=max(1.-lie.x-lie.y-lie.z-lie.w-flow,0.)*left; w[2]=lie.y*left; w[3]=lie.z; w[4]=green; float moss=mcHas(6)?smoothstep(.46,.68,n1):0.,twig=mcHas(7)?smoothstep(.50,.72,n2)*(1.-moss):0.; w[5]=wood*(1.-moss)*(1.-twig); w[6]=wood*moss; w[7]=wood*twig;
   // Set lava. In the air fluid flows with ropes and a skin of glass, and rough ones of blocks; under water pillows, and sheets of glass where it ran fast.
   w[8]=w[9]=w[10]=w[11]=0.; if(flow>.01){ float t=mcBroad(bb,q,12,16u)*.62+mcBroad(bb,q,3,17u)*.38+(n1-.5)*.16,g=mcBroad(bb,q,2,18u)*.5+mcNoise(bb,q,4.,19u)*.3+n2*.2,wet=mcHas(11)?smoothstep(0.,.5,mcSea):0.,rough_=smoothstep(.55,.60,t),skin=smoothstep(.55,.62,g);
@@ -301,11 +323,17 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   for(int k=0;k<12;k++) w[k]=k==5+MC_UNDER?1.:0.;      // macro_check: litter, moss or twigs alone
 #endif
   int i=-1,j=-1; float wi=0.,wj=0.; for(int k=0;k<12;k++) if(mcHas(k)&&w[k]>0.){ float v=w[k]*(.75+.5*(k%2==0?n1:n2)); if(v>wi){ j=i; wj=wi; i=k; wi=v; } else if(v>wj){ j=k; wj=v; } }
+#endif
   if(i<0||wi<.04) return; float cover=(1.-lie.w)*(MC_LEAN==1?1.-smoothstep(.03,.06,px):1.);
   vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0); bool two=MC_LEAN==0&&mcThrift.z>0&&j>=0&&wj>wi*.35;
+#if MC_LEAN
+  { vec4 f,v; if(planes.x>.5) mcCoat(3,i,b.xy,at.xy,fit,gx.xy,gy.xy,f,v); else if(planes.y>.5) mcCoat(3,i,b.xz,at.xz,mat2(1.),gx.xz,gy.xz,f,v); else mcCoat(3,i,b.yz,at.yz,mat2(1.),gx.yz,gy.yz,f,v);
+    F=f; L=v; N1=(planes.z>.5?T2:T1)*f.x+(planes.x>.5?T2:T3)*f.y; }
+#else
   int three=2+mcBlock.w;   // always 3, but the compiler cannot know, so it does not unroll the loops: see macroSkin
   for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==2?T2:T1,Y=k==0?T2:T3; vec4 f,v;
     mcCoat(three,l<3?i:j,c,g,M,hx,hy,f,v); vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
+#endif
   float own=1.-smoothstep(.03,.35,px); vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; if(mcBedA[i].x>0.) rel=mcEven(rel); float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf; fallen leaves keep most of the ground's colour
   vec3 ci=mix(base,mcOwn[i].rgb,mcMean[i].w*own*(i==4?1.-dry:i==5?.4:1.))*rel;
   if(two){ vec3 cj=mix(base,mcOwn[j].rgb,mcMean[j].w*own*(j==4?1.-dry:j==5?.4:1.))*(mcBedA[j].x>0.?mcEven(clamp(Lj.rgb/max(mcMean[j].rgb,.02),0.,6.)):clamp(Lj.rgb/max(mcMean[j].rgb,.02),0.,6.)); float hi=F.z/max(mcForm[i].y,.004),hj=Fj.z/max(mcForm[j].y,.004),m=smoothstep(-.16,.16,(wj-wi)/(wj+wi)*1.4+(hj-hi)*.45*(1.-smoothstep(.02,.2,px))); ci=mix(ci,cj,m); F=mix(F,Fj,m); L=mix(L,Lj,m); N1=mix(N1,Nj,m); if(m>.5) i=j; }

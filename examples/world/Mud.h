@@ -11,11 +11,14 @@ inline constexpr const char* kMudGlsl=R"glsl(
 #define MUD_FINE 8        /* sizes of ripples, each half the one before; a phone takes 4 and leaves out the finest tracks */
 #endif
 uint mudHash(ivec3 c,uint s){ uvec3 q=uvec3(c)*uvec3(0x9E3779B1u,0x85EBCA77u,0xC2B2AE3Du); uint h=q.x^q.y^q.z^(s*0x27D4EB2Fu); h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; return h^(h>>15); }
+// The same for four corners at once, as -1..1. No array and no loop: a phone keeps an array that is read by a counted index in slow memory.
+vec4 mudFour(uvec4 h){ h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; h^=h>>15; return vec4(h&65535u)/32767.5-1.; }
 // Smooth noise of -1..1 on cells of l metres and its slope to a metre.
 vec4 mudNoise(vec3 m,float l,uint s){
   ivec3 w=ivec3(int(64./l+.5)-1); vec3 q=m/l,c=floor(q),f=q-c,u=f*f*f*(f*(f*6.-15.)+10.),d=30.*f*f*(f*(f-2.)+1.); ivec3 b=ivec3(c);
-  float v[8]; for(int i=0;i<8;i++) v[i]=float(mudHash((b+ivec3(i&1,(i>>1)&1,i>>2))&w,s)&65535u)/32767.5-1.;
-  float a=v[0],x=v[1]-a,y=v[2]-a,z=v[4]-a,h=a-v[1]-v[2]+v[3],k=a-v[2]-v[4]+v[6],e=a-v[1]-v[4]+v[5],t=-a+v[1]+v[2]-v[3]+v[4]-v[5]-v[6]+v[7];
+  const uvec3 K=uvec3(0x9E3779B1u,0x85EBCA77u,0xC2B2AE3Du); uvec3 A=uvec3(b&w)*K,B=uvec3((b+1)&w)*K; uvec4 yz=uvec4(A.y^A.z,B.y^A.z,A.y^B.z,B.y^B.z)^(s*0x27D4EB2Fu);
+  vec4 V=mudFour(yz^A.x),W=mudFour(yz^B.x)-V;      // the corners with the lesser x, and the way from them to the greater: y and z by x, y, z, w
+  float a=V.x,x=W.x,y=V.y-a,z=V.z-a,h=W.y-x,k=a-V.y-V.z+V.w,e=W.z-x,t=x-W.y-W.z+W.w;
   return vec4(a+x*u.x+y*u.y+z*u.z+h*u.x*u.y+k*u.y*u.z+e*u.z*u.x+t*u.x*u.y*u.z,d*vec3(x+h*u.y+e*u.z+t*u.y*u.z,y+k*u.z+h*u.x+t*u.z*u.x,z+e*u.x+k*u.y+t*u.x*u.y)/l); }
 // A furrow along the line where a noise is nought: wide metres across, with a low bank on both sides.
 void mudTrail(vec3 m,vec3 up,float l,uint s,float wide,float much,inout vec3 slope,inout float tone){
@@ -26,7 +29,7 @@ void mudTrail(vec3 m,vec3 up,float l,uint s,float wide,float much,inout vec3 slo
 // What is dug and heaped up: one thing in a cell of l metres.
 void mudWorks(vec3 m,vec3 up,float l,uint s,float px,float much,inout vec3 slope,inout float tone,inout float dark){
   float see=much*smoothstep(1.5,4.,l*.04/px); if(see<=0.) return; ivec3 w=ivec3(int(64./l+.5)-1); vec3 q=m/l-.5,c=floor(q),f=q-c; ivec3 b=ivec3(c);
-  for(int i=0;i<8;i++){ ivec3 o=ivec3(i&1,(i>>1)&1,i>>2); uint h=mudHash((b+o)&w,s); float kind=float(h&1023u)/1023.; if(kind>.86) continue;
+  for(int i=0;i<8;i++){ ivec3 o=ivec3(i&1,(i>>1)&1,i>>2); if(abs(dot(f-vec3(o),up))>.37+.25*(abs(up.x)+abs(up.y)+abs(up.z))) continue; uint h=mudHash((b+o)&w,s); float kind=float(h&1023u)/1023.; if(kind>.86) continue;
     vec3 r=vec3(h>>10&127u,h>>17&127u,h>>24&127u)/127.; vec3 t=f-vec3(o)-(r-.5)*.5; float off=dot(t,up); if(abs(off)>.36) continue; t-=up*off; float on=see*smoothstep(.36,.26,abs(off)),d=length(t); if(d>.5) continue; vec3 dir=t/max(d,1e-4);
     if(kind<.52){                                                                // a hole with what was thrown out round it
       float a=.013+.022*r.x*r.x,x=d/a*(1.+.18*sin(atan(dot(t,cross(up,vec3(.6,.64,.48))),t.y)*3.+r.y*9.)); if(x<4.){ float rim=exp(-(x-1.5)*(x-1.5)*2.2); slope+=dir*(-(x-1.5)*4.4*rim*.22)*on; dark=max(dark,smoothstep(1.2,.5,x)*on); tone+=rim*.10*on; } }
