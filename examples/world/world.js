@@ -1151,7 +1151,7 @@ async function mount(canvas, o) {
       const n = p.kinds.length;
       for (let i = 0; i < (file ? 1 : n); i++) {
         const k = file ? p.kinds.findIndex(q => (q.id || q.file) === file) : w.turn = ((w.turn ?? -1) + 1) % n; if (k < 0) return null;
-        M._world_seek(names.indexOf(s.body), k, s.lat, s.lon); let f = 0; while (!(f = M._world_found())) await new Promise(r => setTimeout(r, 30));
+        const turn = this.sought = (this.sought || 0) + 1; M._world_seek(names.indexOf(s.body), k, s.lat, s.lon); let f = 0; while (!(f = M._world_found())) { await new Promise(r => setTimeout(r, 30)); if (turn !== this.sought) return null; }      // a newer search takes the place of this one
         const [kind, lat, lon, distance, tilt] = M.HEAPF64.subarray(f >> 3, (f >> 3) + 5); if (kind >= 0) { const q = p.kinds[k]; await Promise.all([q, ...(q.forms || []).filter(f => f.file)].map(f => this.beast(f.file, w.base, f.speed || q.speed).catch(() => 0))); return { body: s.body, lat, lon, distance: distance * (p.past ? .8 : 1), tilt: p.past ? Math.min(tilt, 74) : tilt, heading: 0, file: q.file, name: q.name, latin: q.latin || null, real: p.real, ...(p.past ? { past: true, known: q.known, guess: q.guess, as: q.as || null } : {}) }; }
       }
       return null;

@@ -1903,7 +1903,8 @@ public:
         struct Turn { double at; const Layer* first; Want second; };
         std::vector<Turn> all; std::vector<Want> some;
         for (const auto& l:layers) {
-            if (!counts(*l)) continue;
+            // Herds are looked for from orbit too, and while a flight goes to them.
+            if (!counts(*l) && !(l.get()==fauna && (fauna->rules.seeking() || (landing.body>=0 && seconds-landing.at<60)))) continue;
             // From tens of kilometres herds are only being got ready, and they stand on the finest heights there are: the ground in the picture goes first.
             if (bare_ && l.get()==fauna && !fauna->rules.seeking() && home_>=0 && views[std::size_t(home_)].frame.altitude>18000) continue;
             some.clear(); l->wants(some); std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
