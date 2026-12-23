@@ -17,8 +17,8 @@ namespace genesis::world {
 class Pack final : public Layer {
 public:
     /// GLSL that knows the air in the axes of the scene (airGlsl of Air.h) and how many textures it takes from slot 0; bind() sets them and its blocks. U0 is ours.
-    /// sunk: true while the eye is under the water.
-    struct Hooks { std::string glsl; int textures=0; std::function<void(gfx::Device&, const Frame&)> bind; std::function<bool()> sunk; };
+    /// sunk: true while the eye is under the water. dark: nothing of the surface is seen from there.
+    struct Hooks { std::string glsl; int textures=0; std::function<void(gfx::Device&, const Frame&)> bind; std::function<bool()> sunk, dark; };
     explicit Pack(Hooks h) : h_(std::move(h)) {}
     const char* name() const override { return "pack"; }
     /// The body with a sea that is loaded; -1: none.
@@ -69,8 +69,8 @@ public:
         out=b->high[std::size_t(at)]*.01; return true;
     }
 
-    void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override { if (f.body==body_ && sunk()) all(dev,f,bare_,clip,1); }
-    void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && sunk()) all(dev,f,lit_,view(dev,f),1); }
+    void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override { if (f.body==body_ && sunk() && !(h_.dark && h_.dark())) all(dev,f,bare_,clip,1); }
+    void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && sunk() && !(h_.dark && h_.dark())) all(dev,f,lit_,view(dev,f),1); }
     void blend(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && !sunk()) all(dev,f,over_,view(dev,f),0); }
     int host() const override { return body_; }
     double ready() const override { return wanted_ ? double(have_)/wanted_ : 1; }

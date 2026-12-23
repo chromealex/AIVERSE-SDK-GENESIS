@@ -15,3 +15,8 @@ paper A (science plan: late 2027).
 
 Build: `cd paper/B && latexmk -pdf main.tex` (or tectonic). GENESIS is an SDK
 of the AIVERSE engine; the paper reproduces through the pinned engine commit.
+
+## Licence
+
+Text, figures and data: [CC BY 4.0](../../LICENSE-CC-BY.txt), the AIVERSE GENESIS SDK authors. Scripts: [Apache-2.0](../../LICENSE-APACHE.txt).
+Values taken from other works belong to the sources named in `refs.bib`.

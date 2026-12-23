@@ -58,7 +58,8 @@ struct ForestQuality {
     double town=4500;                           // metres to which the trees of streets and yards stand
     double leaves=2.6, rind=3.4;                // metres to which cards give way to leaves and bark is a relief; 0: never
     int twigs=150, faces=1100;                 // of those at most, the nearest ones
-    static ForestQuality phone() { ForestQuality q{{.8,4,4},36,150,64,2,1500}; q.leaves=.6; q.rind=1; q.twigs=12; q.faces=120; return q; }
+    bool sift=false;                            // cards nobody sees are left out one by one, not by tiles: vertices are dear on a phone
+    static ForestQuality phone() { ForestQuality q{{.8,4,4},36,150,64,2,1500}; q.leaves=.6; q.rind=1; q.twigs=12; q.faces=120; q.sift=true; return q; }
 };
 
 class Forest final : public Layer {
@@ -72,7 +73,7 @@ public:
         gfx::PipelineDesc p; p.stride=sizeof(Vertex); p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.attrCount=4;
         p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::Float2,16}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,24}; p.attrs[3]={3,gfx::VertexFormat::UByte4N,28};
         auto cast=p; cast.depthOnly=true; cast.depthBiasConstant=2; cast.depthBiasSlope=2.5f;
-        auto card=p; card.attrCount=0; card.stride=0; card.indexType=gfx::IndexType::None;
+        auto card=p; card.attrCount=0; card.stride=0; card.indexType=gfx::IndexType::UInt32;
         auto cardCast=card; cardCast.depthOnly=true; cardCast.depthBiasConstant=2; cardCast.depthBiasSlope=2.5f;
         auto snap=p; snap.colorAttachmentCount=2; snap.additionalColorFormats[0]=gfx::PixelFormat::RGBA8;
         const std::vector<gfx::PixelFormat> two{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8};
@@ -167,7 +168,7 @@ public:
             block(*l,f,cards); ground(*l,f,0); return;
         }
         l->near=now_; if (!l->baked) { world::drop(dev,l->skin); world::drop(dev,l->shape); bake(dev,*l); l->baked=true; }
-        choose(*l,f,cards); settle(*l,f); fill(dev,*l,f); block(*l,f,cards); ground(*l,f,cards); l->drawn=true;
+        choose(*l,f,cards); settle(*l,f); fill(dev,*l,f); block(*l,f,cards); ground(*l,f,cards); corners(dev,*l); if (q_.sift) sift(dev,*l,f,cards); l->drawn=true;
         if (l->patches.size()>700) for (auto i=l->patches.begin();i!=l->patches.end();) {
             if (i->second.planted && i->second.seen<now_-4) { world::drop(dev,i->second.sheet); i=l->patches.erase(i); } else ++i;
         }
@@ -181,6 +182,7 @@ public:
         Land* l=find(f); if (!l || !l->drawn || !l->air.sheets) return;
         Block b=l->block; clip(b,f); draw(dev,f,*l,b,l->runs,model_,card_,false);          // the camera trembles between prepare() and here
     }
+    double brush(int body, Vec eye, double seconds) const override { return beside_==body && close_.any() ? close_.nearest(eye-besideEye_,besideEye_,seconds) : 1e300; }
     double ready() const override { double s=1; for (const auto& [i,l]:lands_) if (l->at==now_) s=std::min(s,l->share); return s; }
     /// Among trees the sun's map covers the nearest ones, however low the eye is.
     void light(aiverse::render::Renderer3D& r, const Frame& f) override {
@@ -213,7 +215,8 @@ public:
     void shutdown(gfx::Device& dev) override {
         for (auto& [i,l]:lands_) l->shutdown(dev);
         lands_.clear(); felled={}; strip(dev);
-        close_.shutdown(dev);
+        close_.shutdown(dev); for (auto* b:{&whole_,&picked_[0],&picked_[1],&picked_[2]}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
+        wholeRoom_=0;
         for (auto* s:{&model_,&modelCast_,&card_,&cardCast_,&snap_}) s->shutdown(dev);
         hollow_.shutdown(dev); half_.shutdown(dev);
     }
@@ -256,7 +259,7 @@ private:
     struct Run { int form, level; std::uint32_t first, count; };
     struct Block { float clip[16]; float4 turn[3], eye, up, sun, face, leaf, bark, reach, more, forms[kForms], low[kForms/4]; };
     struct GroundBlock { float4 leaf{}, bark{}, reach{-2,-1,0,0}, cell[3]{}, part[3]{}; };
-    struct Shown { const Patch* patch; double d; bool seen; };
+    struct Shown { const Patch* patch; double d; bool seen; std::uint32_t first=0, count=0, castFirst=0, casts=0; };      // of `picked_`: the corners of its trees in sight and of those that may cast
     struct Land {
         ForestPlan plan; std::vector<Form> forms; std::vector<int> first, count;
         std::unordered_map<std::uint64_t,Patch> patches; std::vector<Shown> shown; std::vector<Run> runs, castRuns;
@@ -586,7 +589,7 @@ private:
     }
     /// The leaves and the bark within arm's reach: Closeup.h. A point of a tree goes where kModelVs puts it, less the wind.
     void near(gfx::Device& dev, Land& l, const Frame& f) {
-        close_.begin(); l.rinds.clear(); l.leaves=l.rind=0; if (q_.leaves<=0) return;
+        close_.begin(); beside_=f.body; besideEye_=f.eye; l.rinds.clear(); l.leaves=l.rind=0; if (q_.leaves<=0) return;
         struct Own { Vec foot, x, up, z; float H, W, a, tint, light, low, to; const Form* form; };
         struct Found { float d; int tree, piece; }; std::vector<Own> trees; std::vector<Found> twigs, faces;
         const float most=float(std::max(q_.leaves,q_.rind)); const Vec down=planet::normalize(f.eye); if (f.altitude>l.plan.wood.heightM*1.6+40) return;
@@ -672,6 +675,47 @@ private:
         for (int i=0;i<3;++i) { const double w=l.plan.wood.crownM*lam[i]; const Vec q=f.eye*(1/w), k{std::floor(q.x),std::floor(q.y),std::floor(q.z)}; g.cell[i]=pack(k,w); g.part[i]=pack(q-k); }
     }
 
+    /// A card has four corners and two triangles: gl_VertexID is its tree times four and the corner.
+    static void quad(std::vector<std::uint32_t>& to, std::uint32_t tree) { const auto v=tree*4; to.insert(to.end(),{v,v+1,v+2,v+2,v+1,v+3}); }
+    void corners(gfx::Device& dev, const Land& l) {
+        std::size_t most=0; for (const auto& s:l.shown) most=std::max(most,s.patch->grove.trees.size());
+        if (most<=wholeRoom_) return;
+        if (whole_.valid()) dev.destroyBuffer(whole_);
+        wholeRoom_=most*3/2; std::vector<std::uint32_t> ix; ix.reserve(wholeRoom_*6); for (std::uint32_t i=0;i<wholeRoom_;++i) quad(ix,i);
+        gfx::BufferDesc d; d.type=gfx::BufferType::Index; d.size=ix.size()*4; d.data=ix.data(); d.label="forest corners"; whole_=dev.createBuffer(d);
+    }
+    /// The trees whose cards kCardVs would throw away or that stand outside the picture are not sent at all.
+    void sift(gfx::Device& dev, Land& l, const Frame& f, double cards) {
+        const auto view=f.camera.view(), proj=f.camera.proj(float(f.width)/float(f.height),false); const Vec up=planet::normalize(f.eye);
+        const auto to=[&](Vec v) { const auto p=f.toScene(f.eye+v); return view*float4{p.x,p.y,p.z,1}; };
+        const auto o0=to({}), ox=to({1,0,0}), oy=to({0,1,0}), oz=to({0,0,1}); float side[4][5];     // side*(p,1)+radius*[4] below zero: outside
+        for (int k=0;k<4;++k) {
+            const int a=k>>1; const float g=k&1 ? 1.f : -1.f, m=proj.at(a,2)*g-1.f, n=std::hypot(proj.at(a,a),proj.at(a,2)*g+1.f)/float(f.unit);
+            const auto one=[&](const float4& v) { return g*(a ? v.y : v.x)*proj.at(a,a)+v.z*m; };
+            side[k][3]=one(o0); side[k][0]=one(ox)-side[k][3]; side[k][1]=one(oy)-side[k][3]; side[k][2]=one(oz)-side[k][3]; side[k][4]=n*1.1f;
+        }
+        const float bodies=float(q_.models[2]*l.plan.wood.crownM*l.zoom)*.99f, reach=float(cards)*1.01f, all=float(all_)*.95f, town=float(q_.town)*.87f; sifted_.clear();
+        for (auto& s:l.shown) {
+            s.first=std::uint32_t(sifted_.size()); s.count=s.casts=0; casting_.clear(); if (!s.seen && s.d>shadowReach_) continue;
+            const Vec o=s.patch->grove.middle-f.eye; const auto& trees=s.patch->grove.trees;
+            for (std::size_t i=0;i<trees.size();++i) {
+                const auto& t=trees[i]; const float x=float(o.x)+t.x, y=float(o.y)+t.y, z=float(o.z)+t.z, d=std::sqrt(x*x+y*y+z*z); const bool street=t.keep>=kStreet;
+                if (d*(t.age<0 ? 2.2f : 1.f)/(.9f+.2f*part(t.a*97.f))<bodies) continue;             // stands there as a model
+                if (street ? d>town : d*(t.age<0 ? 5.f : 1.f)>reach) continue;
+                if (d>all && !planet::woodStays(t.a)) continue;
+                const Form& form=l.forms[std::size_t(t.model)]; const float H=street ? t.keep-kStreet : form.size.x*1.35f, r=H*.6f+(street ? t.age*10 : form.size.y*1.9f)*1.3f;
+                if (d<shadowReach_+r) quad(casting_,std::uint32_t(i));
+                const float cx=x+float(up.x)*H*.5f, cy=y+float(up.y)*H*.5f, cz=z+float(up.z)*H*.5f; bool in=s.seen;
+                for (const auto& p:side) in&=p[0]*cx+p[1]*cy+p[2]*cz+p[3]>-r*p[4];
+                if (in) quad(sifted_,std::uint32_t(i));
+            }
+            s.count=std::uint32_t(sifted_.size())-s.first; s.castFirst=std::uint32_t(sifted_.size()); s.casts=std::uint32_t(casting_.size()); sifted_.insert(sifted_.end(),casting_.begin(),casting_.end());
+        }
+        if (sifted_.empty()) return;
+        auto& b=picked_[turn_=(turn_+1)%3];                                  // of three in turn: the card may still read the last one
+        if (!b.valid()) { gfx::BufferDesc d; d.type=gfx::BufferType::Index; d.usage=gfx::Usage::Dynamic; d.size=sifted_.size()*6; d.label="forest corners in sight"; b=dev.createBuffer(d); }
+        dev.updateBuffer(b,sifted_.data(),sifted_.size()*4);
+    }
     void draw(gfx::Device& dev, const Frame& f, const Land& l, const Block& b, const std::vector<Run>& runs, const Shader& models, const Shader& cards, bool cast) {
         const auto light=[&] { dev.setUniforms(4,&b,sizeof b); if (cast) return; if (light_.bind) light_.bind(dev,f.body); l.air.bind(dev,5); };
         if (!runs.empty()) {
@@ -688,18 +732,21 @@ private:
             for (const auto& r:l.rinds) close_.drawRind(dev,light,r.first,r.count,r.fine,r.green ? Closeup::Stalk : r.form->species->rind,r.form->size,l.rind);
         }
         dev.setPipeline(cards.pipe); light(); dev.setTexture(1,l.skin); dev.setTexture(2,l.shape); if (!cast) drawnCards_=0;
+        const bool some=q_.sift; dev.setIndexBuffer(some ? picked_[turn_] : whole_);
         for (const auto& s:l.shown) {
             if (s.patch->grove.trees.empty() || (cast ? s.d>shadowReach_ : !s.seen)) continue;
+            if (some && !(cast ? s.casts : s.count)) continue;
             const Vec o=s.patch->grove.middle-f.eye; if (cast && !f.column.meets(o,s.patch->reach+60)) continue;
             const float grown=instant_ ? 1.f : std::min(1.f,.75f+float(now_-s.patch->born)*.5f);
             const float4 u[3]={{0,0,0,0},{0,0,0,0},pack(o,grown)};
-            dev.setTexture(4,s.patch->sheet); dev.setUniforms(0,u,sizeof u); dev.draw(std::uint32_t(s.patch->grove.trees.size()*6)); if (!cast) drawnCards_+=int(s.patch->grove.trees.size());
+            dev.setTexture(4,s.patch->sheet); dev.setUniforms(0,u,sizeof u); const auto n=some ? (cast ? s.casts : s.count) : std::uint32_t(s.patch->grove.trees.size()*6); dev.drawIndexed(n,some ? (cast ? s.castFirst : s.first) : 0); if (!cast) drawnCards_+=int(n/6);
         }
     }
 
     ForestLight light_; ForestQuality q_; ForestTown town_; std::string error_;
     std::unordered_map<std::string,Species> species_; std::unordered_map<int,std::unique_ptr<Land>> lands_; std::vector<Want> needs_; std::unordered_map<std::string,gfx::TextureHandle> pictures_;
-    Closeup close_; Shader model_, modelCast_, card_, cardCast_, snap_; Program hollow_, half_;
+    gfx::BufferHandle whole_, picked_[3]; std::size_t wholeRoom_=0; std::vector<std::uint32_t> sifted_, casting_; int turn_=0;
+    Closeup close_; int beside_=-1; Vec besideEye_; Shader model_, modelCast_, card_, cardCast_, snap_; Program hollow_, half_;
     double now_=0, shadowReach_=400, fixed_=0, all_=1000; bool instant_=false, clipZero_=false, wide_=false; int drawnModels_=0, drawnCards_=0;
     static constexpr double kRise[3]={8,36,66};
 
@@ -796,7 +843,7 @@ void main(){ fade(vFade); float leafy=step(.5,vQ.z), near=leafy>.5&&vQ.w>=0.?d_v
 uniform highp sampler2D tex4;
 out vec3 vP; out vec3 vUp; out vec2 vU; out vec3 vTint; out vec2 vLow; flat out mat3 vM; flat out vec4 vCell; flat out vec4 vBend; flat out float vSide; out float vLamp; flat out float vFade;
 void main(){
-  int i=gl_VertexID/6, k=gl_VertexID%6; ivec2 at=ivec2(i%512*2,i/512); vec4 A=texelFetch(tex4,at,0), S=texelFetch(tex4,at+ivec2(1,0),0);
+  int i=gl_VertexID/4, k=gl_VertexID%4; ivec2 at=ivec2(i%512*2,i/512); vec4 A=texelFetch(tex4,at,0), S=texelFetch(tex4,at+ivec2(1,0),0);
   float a=A.w, age=S.x, keep=S.z, model=floor(S.w), lit=fract(S.w)/.9; vec3 b=d_at.xyz+A.xyz, up=normalize(b+w_eye.xyz), x, z; axes(up,a,x,z); vM=mat3(x,up,z);
   float d=length(b), e=d*(age<0.?2.2:1.)/(.9+.2*fract(a*97.)), stay=step(fract(a*331.7),.4999999), thin=smoothstep(.62,.95,d/w_reach.z);
   vFade=e>=w_reach.x*1.1?2.:max((e/w_reach.x-1.)*10.,0.);
@@ -805,7 +852,7 @@ void main(){
   vec4 F=w_forms[int(model)]; vec3 own=shaped(a,age,keep,low); bool street=keep>=10.; float H=(street?keep-10.:F.x*own.x)*size, W=(street?age*10.:F.y*own.y)*size*mix(1.,1.3,thin*stay); if(street) own.z=16./15.;
   vec3 v=w_face.w>.5?-w_face.xyz:normalize(b+up*H*.5), r=normalize(cross(v,up+.001)), u=cross(r,v), w=-(v*vM);
   float el=degrees(asin(clamp(w.y,0.,1.))), row=el<36.?(el-8.)/28.:1.+(el-36.)/30., sn=max(w.y,0.), cs=sqrt(1.-sn*sn);
-  vec2 q=vec2(k==1||k==2||k==4,k==2||k==4||k==5), half_=vec2(W*1.3,H*.56*cs+W*1.3*sn);
+  vec2 q=vec2(k%2,k/2), half_=vec2(W*1.3,H*.56*cs+W*1.3*sn);
   vCell=vec4(mod(atan(w.z,w.x)/6.2831853*8.+8.,8.),clamp(row,0.,2.),mod(model,w_more.x/8.)*8.,floor(model*8./w_more.x)*3.); vU=q; vBend=vec4(low,bare(low,own.z,H),H*max(cs,.25)/(2.*half_.y),a); vSide=atan(dot(r,z),dot(r,x));
   vTint=toned((.80+.4*fract(a*17.3))*F.z,F.w); vUp=up; vLow=vec2(q.y,street?0.:keep); vLamp=lamps(up,q.y*H)*lit; vP=b+up*H*.5+r*(q.x*2.-1.)*half_.x+u*(q.y*2.-1.)*half_.y;
   vP+=x*lean(a)*H*q.y*q.y;

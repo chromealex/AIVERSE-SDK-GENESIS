@@ -32,7 +32,7 @@ public:
     }
     /// What the four pictures of an atlas show.
     struct Leaves {
-        gfx::TextureHandle data; struct Sprig { int blades=0, bladeAt=0, stems=0, stemAt=0; } sprig[4]; int kind=0; float card=0, longest=0;
+        std::vector<float4> kept; gfx::TextureHandle data; struct Sprig { int blades=0, bladeAt=0, stems=0, stemAt=0; } sprig[4]; int kind=0; float card=0, longest=0;
         bool valid() const { return data.valid(); }
     };
     /// A card as it stands: middle of its bottom edge, its width, its height, how far its sides hang; metres from the eye.
@@ -69,10 +69,10 @@ public:
                 t.push_back({s8(at+12),s8(at+13),s8(at+14),float(b[at+22])}); t.push_back({s8(at+15),s8(at+16),s8(at+17),0});
             }
         }
-        const int rows=int((t.size()+kRow-1)/kRow); t.resize(std::size_t(rows)*kRow); out.data=table(dev,rows,t.data(),"leaves close up"); return out.data.valid();
+        out.kept=t; const int rows=int((t.size()+kRow-1)/kRow); t.resize(std::size_t(rows)*kRow); out.data=table(dev,rows,t.data(),"leaves close up"); return out.data.valid();
     }
 
-    void begin() { texels_.clear(); runs_.clear(); faces_[0].clear(); faces_[1].clear(); }
+    void begin() { texels_.clear(); runs_.clear(); faceAt_[0]=faceAt_[1]=0; faces_[0].clear(); faces_[1].clear(); }
     /// Cards of one species and one cell, near ones first.
     void cards(const Leaves& l, int cell, const std::vector<Card>& all, bool fine) {
         if (all.empty()) return; runs_.push_back({&l,cell,int(texels_.size()),int(all.size()),fine}); put(all.data(),sizeof(Card)/sizeof(float4)*all.size());
@@ -86,6 +86,34 @@ public:
         texels_.resize(std::size_t(rows)*kRow); dev.updateTexture(sheet_,0,0,kRow,rows,texels_.data(),kRow*int(sizeof(float4)));
     }
     bool any() const { return !texels_.empty(); }
+    using Vec=planet::Vec;
+    /// From the origin to the line a b.
+    static double away(Vec a, Vec b) { const Vec d=b-a; const double q=planet::dot(d,d); return planet::length(a+d*std::clamp(q>0 ? -planet::dot(a,d)/q : 0.,0.,1.)); }
+    /// Metres to the nearest leaf, stem or bark of upload(), a little less rather than more. eye: from the eye of then to that of now; centre: the eye of then
+    /// from the middle of the body; both in its axes. Leaves go where stand() and breeze() of the shaders put them.
+    double nearest(Vec eye, Vec centre, double seconds) const {
+        double best=1e300; const double T=std::fmod(seconds,4096.); const auto v3=[](const float4& q) { return Vec{q.x,q.y,q.z}; };
+        const auto gust=[&](Vec foot, double a, double H) { const Vec up=planet::normalize(foot+centre), e=planet::normalize(std::fabs(up.y)<.99 ? Vec{up.z,0,-up.x} : Vec{1,0,0}), f=planet::cross(up,e), x=e*std::cos(a*39.7)+f*std::sin(a*39.7);
+            return x*((std::sin(T*.9+planet::dot(foot+centre,x)*.05)*.6+std::sin(T*.37+a*9)*.5)*.5*H*.014); };
+        for (const auto& r:runs_) for (int c=0;c<r.count;++c) {
+            const float4* h=&texels_[std::size_t(r.first+c*10)]; const Vec X=v3(h[1]), Y=v3(h[2]), hang=v3(h[3]); const double wide=planet::length(X), tall=planet::length(Y), flutter=std::max({h[1].w,h[2].w,0.f})*.026;
+            const Vec bend=gust(v3(h[4]),h[4].w,h[5].x), at=v3(h[0])-eye, bow[3]={v3(h[7]),v3(h[8]),v3(h[9])}; const double loose=std::max({planet::length(bow[0]),planet::length(bow[1]),planet::length(bow[2])})*1.5+planet::length(hang)+planet::length(bend)+flutter;
+            if (away(at,at+Y)-std::max(wide,tall)*.8-loose>best) continue;
+            const Vec Z=planet::normalize(planet::cross(X,Y))*(tall*h[6].z); const auto& L=*r.leaves; const auto& s=L.sprig[r.cell]; const float4 &h0=L.kept[0], &h2=L.kept[2];
+            const auto stand=[&](Vec p) { const double y=std::clamp(p.y,0.,.75)/.7, high=std::lerp(double(h[5].y),double(h[5].z),std::clamp(p.y,0.,1.)); return bow[0]*((1-y)*(1-2*y))+bow[1]*(4*y*(1-y))+bow[2]*(y*(2*y-1))+at+X*p.x+Y*p.y+Z*p.z+hang*std::min(std::fabs(p.x)*2,1.)+bend*(high*high); };
+            for (int i=0;i<s.blades;++i) { const float4* k=&L.kept[std::size_t(s.bladeAt+i*3)]; const Vec y=planet::normalize(v3(k[1])), z=planet::normalize(v3(k[2])-y*planet::dot(v3(k[2]),y)); const double size=k[0].w/h0.x, length=h0.y*size, curl=h2.z*(.35+1.3*std::fmod(k[1].w,256.f)/255)*1.9;
+                Vec p=stand(v3(k[0])); if (planet::length(p)-(length+h0.w*size)*std::max(tall,wide)*1.3-loose>best) continue;
+                for (const double t:{.25,.5,.75,1.}) { const double a=curl*t; const Vec q=stand(v3(k[0])+y*((curl>1e-3 ? length*std::sin(a)/curl : length*t)+h0.w*size)+z*(curl>1e-3 ? -length*(1-std::cos(a))/curl : 0.)); best=std::min(best,away(p,q)-h0.z*size*.6*std::max(tall,wide)-flutter); p=q; } }
+            for (int i=0;i<s.stems;++i) { const float4* k=&L.kept[std::size_t(s.stemAt+i*4)]; best=std::min(best,away(stand(v3(k[0])),stand(v3(k[1])))-std::max(k[0].w,k[1].w)*std::max(tall,wide)-flutter); }
+        }
+        // Bark: its triangles, with room for the roundness and the relief.
+        for (int i=0;i<2;++i) for (std::size_t n=0;n<faces_[i].size();++n) { const Face& f=faces_[i][n]; const Vec bend=gust(v3(f.foot),f.foot.w,f.more.x); Vec p[3]; double thick=0; for (int k=0;k<3;++k) { const auto& c=f.corner[k]; p[k]=v3(c.at)-eye+bend*double(c.at.w*c.at.w); thick=std::max(thick,double(c.normal.w)); }
+            const Vec m=(p[0]+p[1]+p[2])*(1/3.); if (planet::length(m)-planet::length(p[0]-m)*2-thick>best) continue;
+            double d=std::min({away(p[0],p[1]),away(p[1],p[2]),away(p[2],p[0])}); const Vec u=p[1]-p[0], v=p[2]-p[0], c=planet::cross(u,v); const double q=planet::dot(c,c);
+            if (q>0) { const Vec o=c*(planet::dot(p[0],c)/q)-p[0]; const double a=planet::dot(planet::cross(o,v),c)/q, b=planet::dot(planet::cross(u,o),c)/q; if (a>=0 && b>=0 && a+b<=1) d=std::min(d,std::fabs(planet::dot(p[0],c))/std::sqrt(q)); }
+            best=std::min(best,d-.12*thick-.004); }
+        return std::max(best,0.);
+    }
     /// `ready` binds the caller's light for a pipeline that was just set. reach: metres to which leaves and bark come, `form` as Forest.h has it.
     template<class Ready> void drawLeaves(gfx::Device& dev, const Ready& ready, float reach) const {
         for (const bool stems:{false,true}) {

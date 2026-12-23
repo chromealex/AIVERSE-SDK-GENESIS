@@ -2,6 +2,8 @@
 //   genesis_plant_check PLANTS OUT.jpg MODEL HEIGHT CROWN X Y Z HEADING PITCH SUN_HEADING SUN_ELEVATION [WIDTH HEIGHT LENS_DEG]
 // PLANTS: as for forest_check.cpp, with twigs/. X Y Z: the eye from the foot of the trunk, metres, Y up; heading 0 looks along -Z.
 // HUE=.15: the hue of the leaf (planet::Kind); a birch is white with it. FAR=1: only cards and pictures, to compare.
+// CUT=1: the near plane follows the ground alone, plants beside the lens are cut. NEAR=.7: at this share of the way to the nearest plant,
+// NEAR=-1: at 2 mm; the two pictures are the same, or brush() says too much.
 // MODEL grass, straw, lawn or sedge: a meadow of them in place of the tree; HEIGHT is the share of dry ones 0..1, CROWN how thick it stands 0..1.
 #include "Forest.h"
 #include "Grass.h"
@@ -59,6 +61,7 @@ static const char* kFrameShade=R"(
 uniform highp sampler2DShadow tex0;
 float sunShade(vec3 p,vec3 n){ vec3 q=(u_lightViewProj*vec4(p,1.)).xyz*.5+.5; vec2 e=abs(q.xy-.5); if(max(e.x,e.y)>=.5||q.z>=1.) return 1.; float s=0.; vec2 t=1.2/vec2(textureSize(tex0,0));
   for(int i=0;i<4;i++) s+=texture(tex0,vec3(q.xy+(vec2(i&1,i>>1)*2.-1.)*t*.5,q.z-.0004)); return s*.25; }
+float torchShade(vec3 p,vec3 n){ return 1.; }
 )";
 
 int main(int argc, char** argv) {
@@ -99,7 +102,9 @@ int main(int argc, char** argv) {
                 std::vector<std::uint8_t> bytes; if (here) { stands=true; const double m[3]={foot.x,foot.y,foot.z}; const gp::Tree t{0,0,0,.37f,float(W/10),0,float(10+H),0}; bytes.resize(sizeof m+sizeof t); std::memcpy(bytes.data(),m,sizeof m); std::memcpy(bytes.data()+sizeof m,&t,sizeof t); }
                 forest.give(*dev,0,q.tile,bytes.data(),bytes.size()); } } };
     if (meadow) forest.prepare(*dev,f); else plant();
-    const float s=40; const float corners[6][3]={{-s,0,-s},{s,0,-s},{s,0,s},{-s,0,-s},{s,0,s},{-s,0,s}}; std::vector<float> floor; for (const auto& c:corners) { const Vec q=east*double(c[0])+north*double(c[2]); floor.insert(floor.end(),{float(q.x),float(q.y),float(q.z)}); }
+    // Small pieces at the foot, as the ground of the scene has them: a plane of two triangles loses its depth beside a lens at 2 mm.
+    std::vector<double> line{0}; for (double w=.05, x=w; x<45; w=std::max(w,x*.12), x+=w) { line.push_back(x); line.push_back(-x); } std::sort(line.begin(),line.end());
+    std::vector<float> floor; for (std::size_t i=0;i+1<line.size();++i) for (std::size_t j=0;j+1<line.size();++j) for (const auto& [a,b]:{std::pair{0,0},{1,0},{1,1},{0,0},{1,1},{0,1}}) { const Vec q=east*line[i+std::size_t(a)]+north*line[j+std::size_t(b)]; floor.insert(floor.end(),{float(q.x),float(q.y),float(q.z)}); }
     gfx::BufferDesc fb; fb.size=floor.size()*4; fb.data=floor.data(); const auto plane=dev->createBuffer(fb);
     const std::string vs=std::string(gw::kPlaceGlsl)+gw::Forest::kShared()+kFloorVs, fs=std::string(gw::kPlaceGlsl)+gw::Forest::kShared()+gw::CloudAir::glsl(5)+kShade+kFloorFs;
     gfx::ShaderDesc gd; gd.glslVertex=vs.c_str(); gd.glslFragment=fs.c_str(); gd.textureSlots=8; gd.uniformSlots=5; gd.label="floor"; const auto shader=dev->createShader(gd);
@@ -121,12 +126,18 @@ int main(int argc, char** argv) {
                 const double head[4]={middle.x,middle.y,middle.z,double(low)}; std::vector<std::uint8_t> bytes(32+tufts.size()*sizeof(gw::Tuft)); std::memcpy(bytes.data(),head,32); if (!tufts.empty()) std::memcpy(bytes.data()+32,tufts.data(),tufts.size()*sizeof(gw::Tuft)); grass.give(*dev,0,q.tile,bytes.data(),bytes.size()); } }
         grass.prepare(*dev,f);
     }
+    // The near plane as World.cpp has it: a fifth of the way to the ground, a leaf or a blade.
+    const double touch=std::min(grass.brush(0,f.eye,f.seconds),forest.brush(0,f.eye,f.seconds)), close=std::min(f.altitude,std::getenv("CUT") ? 1e300 : std::max(touch*.7,.004)); f.camera.zNear=float(std::max(close*.2,.002));
+    if (const char* n=std::getenv("NEAR")) f.camera.zNear=std::max(float(std::atof(n)<0 ? .002 : touch*std::atof(n)),.002f);
+    if (meadow) forest.prepare(*dev,f);       // the floor is drawn with its constants
+    const auto from=std::chrono::steady_clock::now(); double sum=0; for (int i=0;i<100;++i) sum+=grass.brush(0,f.eye,f.seconds+i)+forest.brush(0,f.eye,f.seconds+i);
+    std::printf("nearest plant %.4f m, near plane %.4f m, found in %.0f us%s\n",touch,f.camera.zNear,std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-from).count()/100,sum<0 ? "?" : "");
     { gfx::PassDesc p; p.depthTarget=shadowMap; dev->beginPass(p); if (meadow) grass.shadow(*dev,f); else forest.shadow(*dev,f); dev->endPass(); }
     const auto big=gw::target(*dev,f.width*2,f.height*2,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot");
     gfx::TextureDesc z; z.width=f.width*2; z.height=f.height*2; z.format=gfx::PixelFormat::Depth; z.filter=gfx::Filter::Nearest; z.renderTarget=true; const auto depth=dev->createTexture(z);
     gfx::PassDesc p; p.colorTarget=big; p.depthTarget=depth; dev->beginPass(p);
     { aiverse::render::float4 u[5]={{lens.wide[0],lens.wide[1],0,0},gw::pack(lens.x),gw::pack(lens.y),gw::pack(lens.z),{}}; sky.use(*dev); air.bind(*dev,5); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
-    dev->setPipeline(pipe); light.bind(*dev,0); air.bind(*dev,5); forest.bindShared(*dev,f,0,false); { const aiverse::render::float4 u[2]={gw::pack(foot-f.eye),{}}; dev->setUniforms(0,u,sizeof u); } dev->setVertexBuffer(plane); dev->draw(6);
+    dev->setPipeline(pipe); light.bind(*dev,0); air.bind(*dev,5); forest.bindShared(*dev,f,0,false); { const aiverse::render::float4 u[2]={gw::pack(foot-f.eye),{}}; dev->setUniforms(0,u,sizeof u); } dev->setVertexBuffer(plane); dev->draw(std::uint32_t(floor.size()/3));
     if (meadow) grass.opaque(*dev,f); else forest.opaque(*dev,f); dev->endPass();
     p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,big); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[2],w,h,4,out.data(),93); }); dev->endFrame();

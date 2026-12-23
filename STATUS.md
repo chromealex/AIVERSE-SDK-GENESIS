@@ -232,7 +232,7 @@ AO PRISMA включён по умолчанию с профиля high (пол�
 
 ```sh
 git clone https://github.com/chromealex/AIVERSE "$AIVERSE_ROOT"
-git -C "$AIVERSE_ROOT" checkout ddd399ac74acb9d5097ca790fa606305c56dfaf8
+git -C "$AIVERSE_ROOT" checkout 581b650dce4e296c0c88d6cc82e13388f8c9f3f3
 cmake -S . -B "$BUILD_ROOT/genesis" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
@@ -281,7 +281,7 @@ GitHub Actions (`.github/workflows/ci.yml`) автоматически запу�
 - **Тела животных расходятся с частью земных данных**: 9 из 20 сверок в
   [docs/body-validation.md](docs/body-validation.md) — известные промахи (тундра, крупные
   холоднокровные травоядные, отношение травоядного к хищнику, скорость бега и плавания).
-- Актуальный пин движка `ddd399ac` указан в [AGENTS.md](AGENTS.md).
+- Актуальный пин движка `581b650d` указан в [AGENTS.md](AGENTS.md).
 - Хищник в `world` остаётся художественной производной травоядного. Для офлайн-экспорта есть отдельный силуэт и [три уровня детализации](docs/world.md#уровни-детализации-животных). Демо-сцена рисует планы тела (`bodyplan`) через C++ мешер (`src/Bake.h`),
   кроме летунов: их крылья мешер не строит за 5 минут. Мешер на части планов оставляет
   сложенные грани или теряет тонкие части; сцена обходит это лестницей разрешений, см.
@@ -296,7 +296,7 @@ GitHub Actions (`.github/workflows/ci.yml`) автоматически запу�
 - Биомы (`biomes`) зонально симметричны: нет карты материков и течений; плотности — ёмкость среды, а не
   численности `ecosystem`. Демо-сцена кладёт биомы на террейн (`src/Landscape.h`, [docs/landscape.md](docs/landscape.md)):
   цвет земли по сезону, растения биомов, сон и ночные хищники, сезонные миграции; в `genesis_wild` виды планеты общие, но состав стад зависит от региона.
-- Код SDK под Apache-2.0, 30 исходных моделей под CC0. Сайт, общая сцена и демо под PolyForm Noncommercial 1.0.0, их модели и картинки под CC BY-NC 4.0: продавать нельзя (решение владельца, 22 декабря). Граница по папкам: `LICENSE`, `LICENSE.map`, проверка `tests/licences.py`.
+- Код SDK под Apache-2.0, 30 исходных моделей под CC0. Статьи и их данные (`paper/`) под CC BY 4.0. Сайт, общая сцена и демо под PolyForm Noncommercial 1.0.0, их модели и картинки под CC BY-NC 4.0: продавать нельзя (решение владельца, 22 декабря). Граница по папкам: `LICENSE`, `LICENSE.map`, проверка `tests/licences.py`.
 
 ## Визуализация планет и спутников
 

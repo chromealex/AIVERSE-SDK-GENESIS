@@ -12,6 +12,7 @@ namespace genesis::world {
 struct AirModel {
     double rayleighPermille=1000, rayleighHeightM=8000, miePermille=1000, mieHeightM=1200, mieTint[3]={1000,1000,1000};
     bool ozone=false;
+    double dust=0;                          // 1: the haze is the dust of Mars, see airPhD
     double groundPermille[3]={0,0,0};       // of the star's light on level ground, `air.ground` of globe.json; needed where the air is so thick that light scatters hundreds of times
 };
 
@@ -34,7 +35,8 @@ public:
         at_.size={float(radius),float(radius+std::clamp(std::max(a.rayleighHeightM,a.mieHeightM)*8.5,12000.0,160000.0)),float(a.rayleighHeightM),float(a.mieHeightM)};
         at_.ray={float(5.75e-6*k),float(13.5e-6*k),float(33.1e-6*k),0};
         at_.haze={float(mie*a.mieTint[0]*.95e-3),float(mie*a.mieTint[1]*.95e-3),float(mie*a.mieTint[2]*.95e-3),0};
-        at_.lost={float(mie),float(mie),float(mie),0};
+        at_.lost={float(mie),float(mie),float(mie),0}; at_.sun.w=float(a.dust);
+        if (a.dust>0) { const double k[3]={1+.029*a.dust,1,1-.027*a.dust}; at_.lost.x*=float(k[0]); at_.lost.z*=float(k[2]); at_.haze.x*=float(k[0]); at_.haze.z*=float(k[2]); }     // it takes a little more red than blue, so a low sun turns blue
         at_.ozone=a.ozone ? float4{.65e-6f,1.88e-6f,.085e-6f,1} : float4{0,0,0,1};
         // Under an air as thick as that of Venus all the light has been scattered many times: the sheets, which follow it a few times, leave the
         // ground black. There the colour is the calculated one, and it is as bright as a dull day: an eye opens up for it.
@@ -47,7 +49,7 @@ public:
     /// Once a frame, outside any pass.
     void prepare(gfx::Device& dev, const Frame& f, const Lens& lens) {
         constexpr float pi=3.14159265f;
-        const float4 sun{f.sunColor.x*pi,f.sunColor.y*pi,f.sunColor.z*pi,0};
+        const float4 sun{f.sunColor.x*pi,f.sunColor.y*pi,f.sunColor.z*pi,at_.sun.w};
         // The sheets do not notice a star that comes a little closer along the orbit.
         if (std::fabs(sun.x-drawn_)>drawn_*.005f) { fresh_=false; drawn_=sun.x; }
         at_.sun=sun; at_.eye=pack(f.eye);
@@ -89,13 +91,17 @@ vec3 airTrans(float r,float mu){ float x=clamp((r-aSize.x)/(aSize.y-aSize.x),0.,
 vec3 airMulti(float r,float mu){ return textureLod(AIR_MULTI,vec2(mu*.5+.5,clamp((r-aSize.x)/(aSize.y-aSize.x),0.,1.)),0.).rgb; }
 float airPhR(float c){ return .0596831*(1.+c*c); }
 float airPhM(float c){ const float g=.78; float k=1.+g*g-2.*g*c; return .0795775*((1.-g*g)/(k*sqrt(k))*.9+.1); }
+// Grains of Mars' dust, 1.5 um: blue goes ahead in a narrow beam, red spreads wide. So the sky is tan and blue only round the sun. Two lobes laid
+// over Mie's sums for 680, 550 and 440 nm (refraction 1.5, absorption after the share of light a grain gives back).
+vec3 airPhD(float c){ const vec3 g=vec3(.926,.941,.953), w=vec3(.535,.622,.739); const float h=.6; vec3 k=1.+g*g-2.*g*c; float m=1.+h*h-2.*h*c; return .0795775*(w*(1.-g*g)/(k*sqrt(k))+(1.-w)*(1.-h*h)/(m*sqrt(m))); }
 vec3 airSun(float r,float mu){ return aSun.rgb*airTrans(r,mu); }
 vec3 airSky(float mu){ return textureLod(AIR_SKY,vec2(mu*.5+.5,.5),0.).rgb; }
 void airWalk(vec3 p,vec3 d,vec3 s,float a,float b,int n,out vec3 L,out vec3 T){ float c=dot(d,s), e=b-a; L=vec3(0.); T=vec3(1.); if(e<=0.) return;
+  vec3 pm=aSun.w>0.?airPhD(c):vec3(airPhM(c)); float pr=airPhR(c);
   // Short steps where the air is thick: at the far end of a way down, at the near end of a way up; evenly along the edge of a planet.
   float ra=length(p+d*a), rb=length(p+d*b), even=a>0.&&abs(ra-rb)<1e-4*ra?1.:0.; bool down=ra>rb;
   for(int i=0;i<n;i++){ float u0=float(i)/float(n), u1=float(i+1)/float(n); u0=mix(down?u0*(2.-u0):u0*u0,u0,even); u1=mix(down?u1*(2.-u1):u1*u1,u1,even); vec3 x=p+d*(a+e*(u0+u1)*.5); float dt=e*(u1-u0), r=length(x), mu=dot(x,s)/r; vec3 q=airDens(r-aSize.x), ex=aRay.rgb*q.x+aLost.rgb*q.y+aOzone.rgb*q.z, st=exp(-ex*dt);
-    vec3 S=(aRay.rgb*q.x*airPhR(c)+aHaze.rgb*q.y*airPhM(c))*airTrans(r,mu)+(aRay.rgb*q.x+aHaze.rgb*q.y)*airMulti(r,mu); L+=T*S*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
+    vec3 S=(aRay.rgb*q.x*pr+aHaze.rgb*q.y*pm)*airTrans(r,mu)+(aRay.rgb*q.x+aHaze.rgb*q.y)*airMulti(r,mu); L+=T*S*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
   L*=aSun.rgb; }
 void airHaze(vec3 d,float t,out vec3 L,out vec3 T){ vec2 h=hit(aEye.xyz,d,aSize.y); if(h.y<=0.||h.x>=t){ L=vec3(0.); T=vec3(1.); return; } float a=max(h.x,0.), b=min(h.y,t); airWalk(aEye.xyz,d,aTo.xyz,a,b,b-a<aSize.w?2:b-a<aSize.w*8.?3:AIR_FAR,L,T); L*=aOzone.w; }
 )";

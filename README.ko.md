@@ -60,4 +60,4 @@ void experiment() {
 
 ## 제한 사항 및 라이선스
 
-Linux, macOS, Windows에서 테스트했습니다. 몸체에는 걷기, 달리기, 수영, 비행 클립이 있습니다. 사실감은 원본과 조명에 따라 달라집니다. 원본 모델 30개는 CC0입니다. SDK는 Apache-2.0 라이선스로 배포되며, 이를 사용해 만든 게임은 판매할 수 있습니다. 사이트와 그 장면, 모델, 이미지는 비상업적 용도로만 사용할 수 있습니다(PolyForm Noncommercial 1.0.0, CC BY-NC 4.0). 폴더별 구분은 [LICENSE](LICENSE)에 있으며, 상업적 이용 허가는 [issue](https://github.com/chromealex/AIVERSE-SDK-GENESIS/issues)로 문의하세요. 제3자의 지도, 데이터, 모델에는 각각의 조건이 적용됩니다([NOTICE](NOTICE)). GENESIS와 AIVERSE의 이름과 로고는 라이선스에 포함되지 않습니다. Virtual Earth 연구 트랙은 SDK에서 분리되어 동결되었습니다.
+Linux, macOS, Windows에서 테스트했습니다. 몸체에는 걷기, 달리기, 수영, 비행 클립이 있습니다. 사실감은 원본과 조명에 따라 달라집니다. 원본 모델 30개는 CC0입니다. SDK는 Apache-2.0 라이선스로 배포되며, 이를 사용해 만든 게임은 판매할 수 있습니다. 사이트와 그 장면, 모델, 이미지는 비상업적 용도로만 사용할 수 있습니다(PolyForm Noncommercial 1.0.0, CC BY-NC 4.0). [paper/](paper)의 논문과 데이터는 CC BY 4.0을 따릅니다. 폴더별 구분은 [LICENSE](LICENSE)에 있으며, 상업적 이용 허가는 [issue](https://github.com/chromealex/AIVERSE-SDK-GENESIS/issues)로 문의하세요. 제3자의 지도, 데이터, 모델에는 각각의 조건이 적용됩니다([NOTICE](NOTICE)). GENESIS와 AIVERSE의 이름과 로고는 라이선스에 포함되지 않습니다. Virtual Earth 연구 트랙은 SDK에서 분리되어 동결되었습니다.
