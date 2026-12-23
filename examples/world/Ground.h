@@ -841,11 +841,11 @@ private:
     /// No point of the body lies farther from its middle.
     double wide(int body) const { double o=0; for (int f=0;f<6;++f) if (const auto i=nodes.find({body,f,0,0,0}); i!=nodes.end() && i->second.ready) o=std::max(o,planet::length(i->second.centre)+i->second.reach*1.1); return o; }
 public:
-    /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it.
-    int depth(int body, Vec dir) const {
+    /// Level of the finest mesh loaded there, -1: none. What stands on the ground waits for it. drafts: those count as well.
+    int depth(int body, Vec dir, bool drafts=false) const {
         if (folds(body)) { Hit hit; double r; return under(body,dir,0,hit,r) ? hit.level : -1; }
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2; int best=-1;
-        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready && !i->second.draft) best=l; }
+        for (int l=0;l<=kFinest;++l) { const double k=std::ldexp(1.0,l); const auto i=nodes.find({body,face,l,int(std::clamp(std::floor(a*k),0.0,k-1)),int(std::clamp(std::floor(b*k),0.0,k-1))}); if (i==nodes.end()) break; if (i->second.ready && (drafts || !i->second.draft)) best=l; }
         return best;
     }
     /// Height over the radius of the mesh that is loaded there; false when there is none.

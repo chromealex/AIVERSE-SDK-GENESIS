@@ -16,7 +16,7 @@ class Grass final : public Layer {
 public:
     using Air=Herd::Air;
     /// air, sunFrame, shadowGlsl: as for the herd; depth: level of the ground's mesh at a place; sun and sky are taken once, at the eye's feet.
-    Grass(Air air, std::function<void()> sunFrame, std::string shadowGlsl, std::function<int(int,Vec)> depth) : depth_(std::move(depth)), air_(std::move(air)), sunFrame_(std::move(sunFrame)), shade_(std::move(shadowGlsl)) {}
+    Grass(Air air, std::function<void()> sunFrame, std::string shadowGlsl, std::function<int(int,Vec,bool)> depth) : depth_(std::move(depth)), air_(std::move(air)), sunFrame_(std::move(sunFrame)), shade_(std::move(shadowGlsl)) {}
     const char* name() const override { return "grass"; }
     /// Share of the tufts that is drawn, for slow machines; how far they reach, metres.
     /// near: how much sooner a tuft gives up its finer blades; most: triangles of a frame, past them the tufts thin out by themselves.
@@ -97,7 +97,11 @@ public:
             if (town_.changes && p.town!=changes && left>0) { --left; settle(dev,p,false); }
             if (p.row<0) continue;
             // No tuft hangs over a ground that is still coarse.
-            const int fine=level-(way<20 ? 1 : way<45 ? 2 : 3); if (p.depth<fine && (p.depth=depth_(f.body,normalize(p.middle)))<fine) continue;
+            // Beside the picture the ground stays a draft, but tall blades at the feet reach into it: there a draft will do, and any quarter of the patch.
+            const int fine=level-(way<20 ? 1 : way<45 ? 2 : 3); for (int n=0;n<4 && p.depth<fine;++n) {
+                const Vec at=p.tile.at(.25+.5*(n&1),.25+.5*(n>>1)), v=at*length(p.middle)-f.eye; const double ahead=-dot(az,v), room=side*.36, high=std::fabs(dot(ay,v)), across=std::fabs(dot(ax,v));
+                p.depth=std::max(p.depth,depth_(f.body,at,ahead<-room || across>std::max(ahead,0.)*wx+room || high>std::max(ahead,0.)*wy+room)); }
+            if (p.depth<fine) continue;
             const float3 o=f.toScene(p.middle); float* to=places.data()+std::size_t(p.row)*4; to[0]=o.x; to[1]=o.y; to[2]=o.z; to[3]=0;
             const Vec from=f.eye-p.middle;
             const float most=keep(float(std::max(0.,length(from)-p.reach)))*share_*thin_;
@@ -325,7 +329,7 @@ void main(){ if(grain()>=v_metre.y) discard;
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0); }
 )";
     Paving town_; std::vector<Vec> lampsAt_; double bodyRadius_=0;
-    std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1.6f, thin_=1; double most_=1e9;
+    std::function<int(int,Vec,bool)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1.6f, thin_=1; double most_=1e9;
     std::vector<Model> models_; std::map<std::uint64_t,Patch> map_; std::vector<int> free_; std::vector<Want> missing_; std::vector<std::vector<float>> lists_; std::vector<float> rows_; int body_=-1; double now_=0; std::size_t drawn_=0;
     std::vector<Beside> beside_; std::vector<float> nodes_, balls_; Vec turn_[3];
     gfx::BufferHandle vb_, ib_; std::vector<Piece> grids_; float close_=1.4f, here_=1.4f; int tuftsClose_=40; std::string closeVs_, closeFs_, wholeFs_; gfx::ShaderHandle closeShader_; gfx::PipelineHandle closePipe_; gfx::TextureHandle tufts_, patches_, list_, pieces_; gfx::ShaderHandle shader_, wholeShader_, castShader_; gfx::PipelineHandle pipe_, wholePipe_, castPipe_;
