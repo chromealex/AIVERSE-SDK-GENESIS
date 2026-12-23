@@ -392,7 +392,7 @@ def build(a):
             f.unlink()
     for model in (m for d in ("craft/models", "world/walk", "places/models") for m in (a.out / d).glob("*.glb")):      # packed under the same name: craft.js and world.js see it by the first bytes
         model.write_bytes(gzip.compress(model.read_bytes(), 9, mtime=0))
-    models = away(a.out, a.models, a.keep_models)
+    address = away(a.out, a.models, a.keep_models)
     walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"], "surfaceC": c["surfaceC"], "environment": c["environment"]} for c in cards
              if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
     (a.out / "walk").mkdir()
@@ -403,7 +403,11 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
+<<<<<<< HEAD
             "cities": a.cities, "peaks": a.peaks, "models": models, "forge": bool(a.model), "alien": (a.out / "world" / "animals" / "aera.drifter.glb.gz").exists(), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
+=======
+            "cities": a.cities, "peaks": a.peaks, "models": address, "forge": bool(a.model), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
+>>>>>>> dec3ded4 (site.py: the address of the models does not take the name of their list)
              "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
