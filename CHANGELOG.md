@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: a way inside Europa, 121 km down through an imagined shaft, said to be so before one goes in. Enceladus: whoever flies into an open crack passes into the real room at once, the way out ends 45 m above the rim with the ground loaded, and the bed has rock, silt and small stones without black stripes ([docs](docs/inside.md)).
 - World viewer: the silt that a wreck has ploughed up runs out into the bed of the sea without an edge: towards its foot it takes the colour of the bed and the same marks, on phones too (`toBed()` in `examples/world/Wrecks.h`).
 - World viewer: sunsets on Mars are blue. The dust sends blue light ahead in a narrow beam and red widely, after Mie's sums for grains of 1.5 µm: a blue glow round the low sun, a tan sky by day. No new passes or steps.
 - World viewer: the horizon of clouds is clean. No steps and torn strips where the clouds meet the sky, no line across them where the edge of the ground lies behind, no hard edge of the thin clouds against the sky.
