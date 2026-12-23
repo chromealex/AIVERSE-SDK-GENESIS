@@ -973,6 +973,8 @@ public:
         }
         // Its program is built while the camera is still on the way there.
         const int near=home_>=0 ? home_ : -1; const bool wanted=entry.on || (near>=0 && std::size_t(near)<space.bodies.size() && inside::moon(space.bodies[std::size_t(near)].id) && altitude<space.bodies[std::size_t(near)].radius*4);
+        // Far from every such moon nothing of it is kept.
+        if (deep && !wanted && !way.on() && veil_<=0 && (near<0 || std::size_t(near)>=space.bodies.size() || !inside::moon(space.bodies[std::size_t(near)].id) || altitude>space.bodies[std::size_t(near)].radius*20)) { deep->shutdown(*dev); deep.reset(); warm_=false; taped_=-1e9; }
         if (wanted && !deep && !deepBroken) { deep=std::make_unique<InsideLayer>(); if (!deep->init(*dev,lean,true)) { pageFail(deep->error().c_str()); deepBroken=true; deep.reset(); entry.on=false; } }
         if (entry.on && !course.flying() && course.body()==entry.body && frames>2 && pose_.body==entry.body) {
             entry.waited+=std::min((emscripten_get_now()-drawn_)/1000,.5); dirty=true;
