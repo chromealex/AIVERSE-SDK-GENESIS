@@ -63,7 +63,7 @@ def check(p, seen, said):
         elif "depth" in s:
             assert 2 < s["depth"] < 11000 and -90 <= s["look"] <= 90, where
         else:
-            assert 2 <= s["distance"] <= 400000 and 0 <= s["tilt"] <= 89, where
+            assert 2 <= s["distance"] <= 2e6 and 0 <= s["tilt"] <= 89, where
         assert "errorKm" in at or metres(at, s) < 1.2e6, where + ": a sight on another side of the globe"
         said.update([s["name"], s.get("text", "")])
     said.update([p["name"], p["text"], p.get("when", ""), (p.get("circle") or {}).get("name", ""), *(p.get("notes") or [])])

@@ -26,7 +26,7 @@ struct Point { std::int32_t x=0, y=0; friend bool operator==(Point, Point)=defau
 using Ring=std::vector<Point>;
 using Color=std::array<std::uint8_t,3>;
 
-enum Use : std::uint8_t { Unknown, Flats, House, Office, Shop, Works, Temple, Hall, Shed, Canopy };
+enum Use : std::uint8_t { Unknown, Flats, House, Office, Shop, Works, Temple, Hall, Shed, Canopy, Left };       // Left: once lived in, now empty
 enum Roof : std::uint8_t { AnyRoof, FlatRoof, Gabled, Hipped, Pyramid, Lean, Mansard, Dome, Onion, Round, HalfHipped, Gambrel, Saltbox };
 enum Stuff : std::uint8_t { AnyStuff, Plaster, Brick, Concrete, Glass, Metal, Stone, Wood };
 enum Way : std::uint8_t { NoWay, Motorway, Trunk, Primary, Secondary, Tertiary, Residential, Unclassified, Living, Service, Pedestrian, Footway, Cycleway, Path, Steps, Track, Rail, Tram };
@@ -194,7 +194,14 @@ inline void across(const std::vector<Ring>& rings, double y, std::vector<double>
     std::sort(x.begin(),x.end());
 }
 /// The trees of the map, and where it has none a likely number of them: along streets, in yards, on lawns, in woods.
+/// Which zone of Landmarks.h a point of a cell of zoom 14 lies in.
+struct Zones {
+    struct One { double x, y, r; Zone zone; bool tanks; }; std::vector<One> near;
+    explicit Zones(const Cell& c) { if (c.z!=14) return; const double unit=c.metres/kUnit; for (const auto& w:kZones) { const double n=16384, x=((w.lon+180)/360*n-c.x)*kUnit, y=((.5-std::log(std::tan(planet::kPi/4+w.lat*planet::kPi/360))/(2*planet::kPi))*n-c.y)*kUnit, r=w.metres/unit; if (x>-r && y>-r && x<kUnit+r && y<kUnit+r) near.push_back({x,y,r,w.zone,w.tanks}); } }
+    Zone at(double x, double y) const { for (const auto& o:near) if (std::hypot(x-o.x,y-o.y)<o.r) return o.zone; return Lived; }
+};
 inline void plant(Cell& c) {
+    const Zones zones(c);
     const Habit way=habit(c.lat,c.lon); const double unit=c.metres/kUnit; constexpr int N=1024; const double q=double(N)/kUnit; std::vector<std::uint8_t> what(std::size_t(N)*N,0);
     const auto fill=[&](const std::vector<Ring>& rings, std::uint8_t v) {
         int y0=N, y1=-1; for (const auto& r:rings) for (const auto& p:r) y0=std::min(y0,int(p.y*q)), y1=std::max(y1,int(p.y*q)); std::vector<double> x;
@@ -237,9 +244,10 @@ inline void plant(Cell& c) {
     const int G=std::max(int(c.metres/7),8); const double g=double(kUnit)/G;
     const bool seen=planet::pictured(c.lat,c.lon,-c.metres);
     for (int j=0;j<G;++j) for (int i=0;i<G;++i) { const auto k=mix(std::uint32_t(j*G+i)+c.x*7919u+c.y*104729u); const double x=(i+.1+.8*chance(k))*g, y=(j+.1+.8*chance(k^1))*g; const auto w=at(x,y); if (w>=Hard || c.wood.size()>kMost) continue;
-        if (seen) { const Vec d=c.direction(x,y); if (planet::pictured(planet::latitude(d),planet::longitude(d))) continue; }      // its trees are in the picture
-        if (w==Open && !lived[std::size_t(std::clamp(int(y)>>9,0,63)*64+std::clamp(int(x)>>9,0,63))]) continue;
-        const float want=w==Grove ? (told(x,y,6) ? .12f : .6f) : w==Grass ? .16f : way.palette==1 ? .10f : way.palette==3 ? .03f : .11f; if (chance(k^2)>want || told(x,y,w==Grass ? 5 : 1) || wallNear(x,y,3)) continue; stand(x,y,w==Grove ? .55f : w==Grass ? .45f : .32f,k); }
+        const bool wild=zones.at(x,y)==Deserted;
+        if (seen && !wild) { const Vec d=c.direction(x,y); if (planet::pictured(planet::latitude(d),planet::longitude(d))) continue; }      // its trees are in the picture
+        if (w==Open && !wild && !lived[std::size_t(std::clamp(int(y)>>9,0,63)*64+std::clamp(int(x)>>9,0,63))]) continue;
+        const float want=wild ? (w==Open || w==Grass ? .62f : .85f) : w==Grove ? (told(x,y,6) ? .12f : .6f) : w==Grass ? .16f : way.palette==1 ? .10f : way.palette==3 ? .03f : .11f; if (chance(k^2)>want || told(x,y,w==Grass ? 5 : 1) || wallNear(x,y,3)) continue; stand(x,y,w==Grove ? .55f : w==Grass ? .45f : .32f,k); }
 }
 }
 
@@ -330,6 +338,14 @@ inline void abreast(Cell& c) {
     }
     for (std::size_t k=0;k<seen.size();++k) { auto& v=seen[k]; double sum=0; for (const auto& a:v) sum+=a[1]; if (v.empty() || sum<length[k]*.4) continue; std::sort(v.begin(),v.end()); c.roads[k].wide=std::min(c.roads[k].wide,float(std::max(v[v.size()/2][0]*.97,3.4))); }
 }
+namespace detail {
+/// Takes from the streets of a zone what has no business there.
+inline void quiet(Cell& c, const Zones& zones) {
+    if (zones.near.empty()) return; const auto dead=[&](const Point& p) { return zones.at(p.x,p.y)==Deserted; };
+    std::erase_if(c.lamps,dead); std::erase_if(c.signals,dead); std::erase_if(c.cars,[&](const Car& o) { const Zone z=zones.at(o.at.x,o.at.y); return z==Deserted || (z==Guarded && chance(mix(std::uint32_t(o.at.x)*31u+std::uint32_t(o.at.y)))<.8f); });
+    std::erase_if(c.lanes,[&](const Course& o) { return zones.at(o.at.x,o.at.y)!=Lived; });
+}
+}
 inline void overWater(Cell& c);
 inline void finish(Cell& c) {
     using namespace detail;
@@ -353,7 +369,14 @@ inline void finish(Cell& c) {
         c.patches.push_back({Ruins,{std::move(ring)}}); }
     if (c.z==14) { for (const auto& w:kLandmarks) clear(w,w.clear); for (const auto& w:kCleared) clear(w,w.metres); }
     clearPlaces(c);
+    const Zones zones(c);
+    for (const auto& w:zones.near) if (w.tanks) std::erase_if(c.houses,[&](const House_& h) { if (h.rings.empty() || std::hypot(h.middle.x-w.x,h.middle.y-w.y)>w.r) return false; const auto& r=h.rings[0]; double a=0, l=0;
+        for (std::size_t i=0;i<r.size();++i) { const auto& p=r[i]; const auto& q=r[(i+1)%r.size()]; a+=double(p.x)*q.y-double(q.x)*p.y; l+=std::hypot(q.x-p.x,q.y-p.y); } return 2*planet::kPi*std::fabs(a)>.9*l*l; });
     domes(c); const auto of=kin(c);
+    if (!zones.near.empty()) for (auto& h:c.houses) { const Zone z=zones.at(h.middle.x,h.middle.y); if (z==Lived) continue; const auto k=mix(std::uint32_t(h.middle.x)*31u+std::uint32_t(h.middle.y)); if (h.roof==AnyRoof) h.roof=FlatRoof;
+        if (z==Guarded) { if (h.use==Unknown || h.use==House || h.use==Hall || h.use==Shop) h.use=h.area<70 ? Shed : Works; if (h.floors>2 && h.use==Works) h.use=Office; if (h.stuff==AnyStuff) h.stuff=chance(k)<.45f ? Metal : Concrete; if (h.height<=0 && !h.counted) h.height=h.area<70 ? 3.f : h.area<600 ? 4.5f+4*chance(k^3) : 7+6*chance(k^3); }       // else it would take the height of the reactor next door
+        else { if (h.use!=Shed && h.use!=Canopy && h.use!=Works) h.use=h.area<40 ? Shed : Left; if (h.stuff==AnyStuff) h.stuff=h.floors<4 && chance(k)<.4f ? Brick : Concrete;
+            if (!h.hasWall && h.stuff!=Brick) { static constexpr std::uint32_t pale[6]={0xb9b5a8,0xa9a79c,0xc2bba9,0xb0ab9b,0xa3a49e,0xbdb39c}; h.wall=paint(jitter(hex(pale[k%6]),k)); h.hasWall=true; } } }
     for (auto& h:c.houses) { measure(h,unit); if (!h.part) covered+=h.area; }
     // How closely the houses stand where there are houses at all.
     std::vector<float> block(33*33,0);
@@ -363,10 +386,10 @@ inline void finish(Cell& c) {
     // Neighbours of the same kind and size tell the most.
     struct Known { Point at; float height; int size; };
     const auto sizeOf=[](float a) { return a<60 ? 0 : a<180 ? 1 : a<700 ? 2 : 3; };
-    std::array<std::vector<Known>,10> known;
+    std::array<std::vector<Known>,Left+1> known;
     for (std::size_t k=0;k<c.houses.size();++k) {
         auto& h=c.houses[k]; h.seed=h.name ? std::uint8_t(mix(h.name)) : std::uint8_t(mix(std::uint32_t(h.middle.x)*73856093u^std::uint32_t(h.middle.y)*19349663u));
-        if (!h.measured && h.counted && h.floors>0) h.height=h.floors*(h.use==Flats || h.use==Unknown ? way.storey : storey(h.use))+(h.use==House ? .5f : 1.2f);
+        if (!h.measured && h.counted && h.floors>0) h.height=h.floors*(h.use==Flats || h.use==Unknown || h.use==Left ? way.storey : storey(h.use))+(h.use==House ? .5f : 1.2f);
         if (!h.part && h.height>0) known[h.use].push_back({h.middle,h.height,sizeOf(h.area)});
     }
     // A nameless outline on a lawn is a kiosk or a pavilion, not a house of six storeys.
@@ -428,6 +451,7 @@ inline void finish(Cell& c) {
             const float t=chance(s^21); const bool russia=way.palette==4 || russian(c.lat,c.lon), america=c.lon<-60 && c.lat>24, core=russia && oldTown(c.lat,c.lon), low=h.height<9 && h.area<320 && !core;
             if (h.use==Temple) h.front=way.palette==3 || way.palette==5 ? East : russia ? Classical : Church;
             else if (h.use==Works || h.use==Shed || h.use==Canopy) h.front=Plant;
+            else if (h.use==Left) h.front=h.stuff==Brick ? BrickBlock : Panels;
             else if (h.stuff==Glass) h.front=Tower;
             else if (h.stuff==Wood || (low && (america || russia || c.lat>57) && h.use!=Office && h.use!=Shop && h.stuff!=Brick && t<.7f)) h.front=Boards;
             else if (h.height>45) h.front=t<.35f ? Bureau : way.palette==5 ? East : way.palette==2 && t<.8f ? Terrace : Panels;
@@ -494,7 +518,7 @@ inline void finish(Cell& c) {
         for (const auto& r:c.roads) if (r.way<=Service && r.way!=NoWay) for (const auto& q:r.line) { root[std::size_t(find(at(q)))]=find(at(r.line[0])); if (r.way<Service || border(q)) root[std::size_t(find(at(q)))]=find(street); }
         for (auto& r:c.roads) if (r.way==Service && !r.strip && !r.tunnel && find(at(r.line[0]))!=find(street)) r.way=Pedestrian;
     }
-    settle(c,GoneLamps); land(c); if (c.z>=14) { furnish(c); hush(c); plant(c); weed(c); settle(c,GoneTrees|GoneThings); overWater(c); }       // not for the roads of a whole region
+    settle(c,GoneLamps); land(c); if (c.z>=14) { furnish(c); hush(c); plant(c); weed(c); quiet(c,zones); settle(c,GoneTrees|GoneThings); overWater(c); }       // not for the roads of a whole region
 }
 
 // ---- triangles
@@ -744,7 +768,7 @@ inline Flat flat(const Cell& c) {
     for (const auto& p:c.lamps) { const auto s=mix(std::uint32_t(p.x/3000*7919+p.y/3000)); light(p,17+chance(s)*5,int(60+chance(s^5)*130),150+int(chance(std::uint32_t(p.x))*60)); }
     for (const auto& p:c.kept.pools) light(p.at,p.radius,p.tone,p.power);
     // Shop windows and doors throw some light on the pavement.
-    for (const auto& h:c.houses) if (h.low<1 && h.area>90 && h.use!=Shed && h.use!=Canopy) light(h.middle,std::min(6+std::sqrt(h.area)*.8,60.0),h.use==Shop || h.use==Office ? 215 : 150,h.use==Shop ? 70 : 26);
+    for (const auto& h:c.houses) if (h.low<1 && h.area>90 && h.use!=Shed && h.use!=Canopy && h.use!=Left) light(h.middle,std::min(6+std::sqrt(h.area)*.8,60.0),h.use==Shop || h.use==Office ? 215 : 150,h.use==Shop ? 70 : 26);
     return f;
 }
 
@@ -911,7 +935,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             if (roof==Round) return rise*std::sqrt(std::max(1-w*w/(wide*wide),0.0));
             return 0.;
         };
-        const double storeyH=h.use==Flats || h.use==Unknown ? std::clamp(h.counted && h.floors>0 && h.measured ? eaves/h.floors : 3.1,2.6,4.6) : h.front==Church && eaves-h.low>9 ? 9. : storey(h.use);
+        const double storeyH=h.use==Flats || h.use==Unknown || h.use==Left ? std::clamp(h.counted && h.floors>0 && h.measured ? eaves/h.floors : 3.1,2.6,4.6) : h.front==Church && eaves-h.low>9 ? 9. : storey(h.use);
         const double floors=std::max(1.0,std::round((eaves-h.low)/storeyH)), storeys=std::min(floors,250.)+256*int(h.front);
         form[3]=std::uint8_t(int(h.use)<<4|int(h.stuff)|(h.height<28 && h.area<4000 ? 8 : 0));       // 8: not in detail 2, so it rises where 1 takes over
         const auto missing=[](double) { return 0.; };       // detail 1 has the same roofs, so nothing has to sink into a flat one
