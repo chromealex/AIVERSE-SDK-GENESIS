@@ -10,7 +10,7 @@ first waves from the fit of Eisenstein and Hu (1998). It knows gravity only: no 
 of those that could be, not the one around us. Galaxies are put where the first waves had their crests; a crest falls together when its height,
 grown by the linear law, reaches 1.686.
 
-MAP.png: temperature of Planck 2018 SMICA (ESA and the Planck Collaboration), 2048 x 1024, galactic, l = 180 at the left edge and falling to the
+MAP.png: temperature of Planck 2018 SMICA (ESA and the Planck Collaboration), the field I_STOKES_INP, whose places behind our Galaxy are filled by its authors, 2048 x 1024, galactic, l = 180 at the left edge and falling to the
 right, grey 0..255 for -300..300 microkelvin, smoothed to 12 arc minutes, without the mean and the dipole. The full map lies at
 https://irsa.ipac.caltech.edu/data/Planck/release_3/all-sky-maps/maps/component-maps/cmb/ (COM_CMB_IQU-smica_2048_R3.00_full.fits).
 

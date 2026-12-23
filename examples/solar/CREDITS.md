@@ -71,7 +71,7 @@
 - Звёзды общей сцены (`examples/world/data/stars.bin`): каталог [HYG 4.1](https://github.com/astronexus/HYG-Database), David Nash. CC BY-SA 4.0, наш файл тоже.
 - Другие галактики (`examples/world/galaxies/galaxies.bin`): обзор 2MRS (Huchra и др., 2012) и каталог близких галактик (Караченцев и др., 2013) через NASA HEASARC, позиционные углы из [OpenNGC](https://github.com/mattiaverga/OpenNGC) (Mattia Verga). CC BY-SA 4.0, наш файл тоже. Дальше края каталога галактики нарисованы.
 - Рисунки дисков галактик (`examples/world/galaxies/galaxies.webp`): снимки 16 галактик [Sloan Digital Sky Survey](https://www.sdss.org), CC BY 4.0, изменены: убраны звёзды переднего плана, диски повёрнуты плашмя, уменьшены.
-- Реликтовый свет (`examples/world/cosmos/relic.webp`): карта температуры Planck 2018 SMICA, © ESA and the Planck Collaboration, получена из NASA/IPAC IRSA; изменена: убраны среднее и диполь, сглажена до 12 угловых минут, контраст усилен.
+- Реликтовый свет (`examples/world/cosmos/relic.webp`): карта температуры Planck 2018 SMICA, © ESA and the Planck Collaboration, получена из NASA/IPAC IRSA, места за Млечным Путём заполнены авторами карты; изменена: убраны среднее и диполь, сглажена до 12 угловых минут, контраст усилен.
 - Космическая паутина (`examples/world/cosmos/web.bin`): наш расчёт с числами Planck 2018 (Planck Collaboration VI, 2020).
 - Млечный Путь общей сцены (`examples/world/data/milkyway.jpg`): тот же автор, источник и лицензия, что выше.
 
