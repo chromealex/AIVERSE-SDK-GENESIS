@@ -2,32 +2,49 @@
 //
 //   const here = GenesisHere(button);              // a <button>; the page places it and hears the press
 //   here.show({globe: 'atlas/mars/globe/'});       // or {map: 'solar/bennu/color.jpg'}, or {} for a body without a map
+//   here.show({scene: view.chart('kepler-22-b')}); // what the scene itself made in the page: a map, maps of a globe, or only a colour
 //   here.move({lat, lon, heading, tilt});          // degrees, every frame; heading from north, eastwards
 //
 // It knows nothing of the viewer behind the page: a map, a place and a heading are all it needs. The globe turns after the
 // camera, north stays up; the point is where the camera looks at, the light cone is the side it looks to.
 (()=>{
 'use strict';
-const RAD=Math.PI/180,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),W=1024,H=512,maps=new Map();
+const RAD=Math.PI/180,clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),maps=new Map();      // a map: {d: RGBA, W, H}
 const picture=u=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error(u));im.src=u;});
-function pixels(im){const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(im,0,0,W,H);return g.getImageData(0,0,W,H).data;}
-// The same picture the viewer has where one was measured; elsewhere from the planet's own heights, plants and ice.
-async function globe(dir){
-  const info=await(await fetch(dir+'globe.json')).json();const wet=info.sea!=='none'&&info.sea!=='ice'&&info.shares&&info.shares.ocean>0,seen=info.color==='measured'?pixels(await picture(dir+'color.jpg')):null;if(seen&&!wet)return seen;
-  const [bin,life]=await Promise.all([fetch(dir+'height.bin').then(r=>r.blob()),picture(dir+'life.jpg').then(pixels)]);   // a measured colour is that of bare land: seas, plants and ice come over it
-  const raw=new Uint8Array(await new Response(bin.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),w=info.width,h=w/2,n=w*h,k=w/W,z=new Float32Array(W*H),out=new Uint8ClampedArray(W*H*4);
+function pixels(im,W=1024,H=512){const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(im,0,0,W,H);return g.getImageData(0,0,W,H).data;}
+// The same picture the viewer has where one was measured; elsewhere from the planet's own heights, plants and ice. `get` gives a file as a blob.
+const seas=info=>info.sea!=='none'&&info.sea!=='ice'&&info.shares&&info.shares.ocean>0;
+async function globe(info,get,W=1024){
+  const H=W/2,look=async n=>{const u=URL.createObjectURL(await get(n));try{return pixels(await picture(u),W,H);}finally{URL.revokeObjectURL(u);}};
+  const wet=seas(info),seen=info.color==='measured'?await look('color.jpg'):null;if(seen&&!wet)return {d:seen,W,H};
+  const [bin,life]=await Promise.all([get('height.bin'),look('life.jpg')]);   // a measured colour is that of bare land: seas, plants and ice come over it
+  return paint(info,new Uint8Array(await new Response(bin.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),life,4,seen,W);
+}
+// raw: heights as height.bin keeps them, info.width pixels round; life: trees, grass, ice, `step` bytes a pixel; the map comes out W pixels wide.
+function paint(info,raw,life,step,seen,W){
+  const wet=seas(info),H=W/2,w=info.width,h=w/2,n=w*h,k=Math.max(1,w/W),z=new Float32Array(W*H),out=new Uint8ClampedArray(W*H*4);
   for(let y=0,i=0;y<h;y++){let a=0;for(let x=0;x<w;x++,i++){const q=raw[i]|raw[n+i]<<8;a=a+((q>>1)^-(q&1))<<16>>16;if(!(y%k)&&!(x%k))z[y/k*W+x/k]=a>0?a*2:a*8;}}
-  const G=info.ground||{},soil=G.soil||[.26,.2,.13],rock=G.rock||[.19,.18,.17],P=info.plants||{},leaf=p=>p&&p.leafColor||[.03,.08,.01],tree=leaf(P.canopy),grass=leaf(P.ground),top=Math.max(1,info.heightM?info.heightM[1]:3000);
+  const G=info.ground||{},soil=G.soil||[.26,.2,.13],rock=G.rock||[.19,.18,.17],P=info.plants||{},leaf=p=>p&&p.leafColor||[.03,.08,.01],grass=leaf(P.ground||P.canopy),tree=leaf(P.canopy||P.ground),top=Math.max(1,info.heightM?info.heightM[1]:3000);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-    const i=y*W+x,m=z[i],r=life[i*4]/255,g=life[i*4+1]/255,ice=life[i*4+2]/255;let c;
+    const i=y*W+x,m=z[i],r=life[i*step]/255,g=life[i*step+1]/255,ice=life[i*step+2]/255;let c;
     if(wet&&m<0){const d=Math.exp(m/1500);c=[.006+.03*d,.022+.09*d,.06+.13*d];}
-    else{const s=clamp(m/top*1.4,0,1),e=z[y*W+(x+1)%W]-z[y*W+(x+W-1)%W],f=clamp(1-e/2600,.6,1.4);c=[0,1,2].map(j=>{let v=seen?Math.pow(seen[i*4+j]/255,2.2):soil[j]+(rock[j]-soil[j])*s;v+=(grass[j]*1.5-v)*g*.8;v+=(tree[j]*1.2-v)*r*.8;return v*f;});}
+    else{const s=clamp(m/top*1.4,0,1),e=z[y*W+(x+1)%W]-z[y*W+(x+W-1)%W],f=clamp(1-e*W/2662400,.6,1.4);c=[0,1,2].map(j=>{let v=seen?Math.pow(seen[i*4+j]/255,2.2):soil[j]+(rock[j]-soil[j])*s;v+=(grass[j]*1.5-v)*g*.8;v+=(tree[j]*1.2-v)*r*.8;return v*f;});}
     for(let j=0;j<3;j++)out[i*4+j]=255*Math.pow(clamp(c[j]+(.8-c[j])*ice,0,1),1/2.2);out[i*4+3]=255;}
-  return out;
+  return {d:out,W,H};
 }
 // Dark worlds and bright ones are shown in the same light: the map is a place to find oneself on, not a measurement.
-function even(d){let sum=0,n=0;for(let y=8;y<H;y+=16)for(let x=8;x<W;x+=16){const i=(y*W+x)*4;sum+=Math.pow((d[i]*.3+d[i+1]*.6+d[i+2]*.1)/255,2.2);n++;}const k=clamp(Math.pow(.2/Math.max(sum/n,.004),.6),.8,3),t=new Uint8ClampedArray(256);for(let v=0;v<256;v++){const q=Math.pow(v/255,2.2)*k;t[v]=255*Math.pow(q<.6?q:.6+.4*(1-Math.exp(-(q-.6)/.4)),1/2.2);}for(let i=0;i<d.length;i++)if((i&3)<3)d[i]=t[d[i]];return d;}
-const load=s=>{const u=s.globe||s.map;if(!u)return Promise.resolve(null);if(!maps.has(u)){maps.set(u,(s.globe?globe(u):picture(u).then(pixels)).then(even).catch(e=>{console.warn(e);maps.delete(u);return null;}));if(maps.size>4)maps.delete(maps.keys().next().value);}return maps.get(u);};
+function even(m){const {d,W,H}=m,by=Math.max(1,W>>6);let sum=0,n=0;for(let y=by>>1;y<H;y+=by)for(let x=by>>1;x<W;x+=by){const i=(y*W+x)*4;sum+=Math.pow((d[i]*.3+d[i+1]*.6+d[i+2]*.1)/255,2.2);n++;}const k=clamp(Math.pow(.2/Math.max(sum/n,.004),.6),.8,3),t=new Uint8ClampedArray(256);for(let v=0;v<256;v++){const q=Math.pow(v/255,2.2)*k;t[v]=255*Math.pow(q<.6?q:.6+.4*(1-Math.exp(-(q-.6)/.4)),1/2.2);}for(let i=0;i<d.length;i++)if((i&3)<3)d[i]=t[d[i]];return m;}
+// What the scene made in the page: half as wide, read once, and not kept when another body is shown.
+const bytes=async b=>new Uint8Array(await b.arrayBuffer());
+async function made(q){
+  if(q.map){const {width:w,height:h,data}=q.map,W=Math.min(512,w),H=W/2,d=new Uint8ClampedArray(W*H*4),k=w/W,l=h/H,m=Math.max(1,k|0);      // the mean of what falls into a pixel
+    for(let y=0,o=0;y<H;y++)for(let x=0;x<W;x++,o+=4){for(let j=0;j<3;j++){let v=0;for(let a=0;a<m;a++)for(let b=0;b<m;b++)v+=data[(Math.min(h-1,(y*l|0)+a)*w+(x*k|0)+b)*4+j];d[o+j]=v/(m*m);}d[o+3]=255;}
+    return {d,W,H};}
+  if(q.files&&q.files.ready){const {relief,pictures}=q.files.ready,p=pictures[0],life=await bytes(p.blob),W=p.width;return paint(q.info,await bytes(relief),life,3,null,W);}
+  if(q.files)return globe(q.info,async n=>{const r=await fetch(typeof q.files==='string'?q.files+n:q.files[n]);if(!r.ok)throw new Error(n+': '+r.status);return r.blob();},512);
+  return {d:new Uint8ClampedArray([...q.color.map(v=>255*Math.pow(clamp(v,0,1),1/2.2)),255]),W:1,H:1};
+}
+const load=s=>{if(s.scene)return made(s.scene).then(even).catch(e=>{console.warn(e);return null;});const u=s.globe||s.map;if(!u)return Promise.resolve(null);if(!maps.has(u)){maps.set(u,(s.globe?fetch(u+'globe.json').then(r=>r.json()).then(info=>globe(info,async n=>{const r=await fetch(u+n);if(!r.ok)throw new Error(n+': '+r.status);return r.blob();})):picture(u).then(im=>({d:pixels(im),W:1024,H:512}))).then(even).catch(e=>{console.warn(e);maps.delete(u);return null;}));if(maps.size>4)maps.delete(maps.keys().next().value);}return maps.get(u);};
 
 window.GenesisHere=button=>{
   const c=document.createElement('canvas');c.setAttribute('aria-hidden','true');button.append(c);const g=c.getContext('2d'),ball=document.createElement('canvas'),b=ball.getContext('2d');
@@ -43,7 +60,8 @@ window.GenesisHere=button=>{
     const sa=Math.sin(la*RAD),ca=Math.cos(la*RAD);
     if(key!==face){face=key;mark='';const im=b.createImageData(n,n),o=im.data,p=rows.p;
       for(let i=0;i<p.length;i+=6){const u=p[i+1],v=p[i+2],z=p[i+3],s=clamp(v*ca+z*sa,-1,1),lon=lo*RAD+Math.atan2(u,z*ca-v*sa),j=p[i]*4,l=p[i+4];let R=128,G=132,B=140;
-        if(data){const X=((lon/(2*Math.PI)+.5)%1+1)%1*W|0,Y=Math.min(H-1,(.5-Math.asin(s)/Math.PI)*H|0),k=(Y*W+X)*4;R=data[k];G=data[k+1];B=data[k+2];}
+        if(data){const {d,W,H}=data,X=((lon/(2*Math.PI)+.5)%1+1)%1*W+W-.5,Y=clamp((.5-Math.asin(s)/Math.PI)*H-.5,0,H-1),x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0,a=y0*W,b=Math.min(H-1,y0+1)*W,l=x0%W,r=(x0+1)%W,A=(a+l)*4,D=(a+r)*4,E=(b+l)*4,F=(b+r)*4,p1=(1-fx)*(1-fy),p2=fx*(1-fy),p3=(1-fx)*fy,p4=fx*fy;
+          R=d[A]*p1+d[D]*p2+d[E]*p3+d[F]*p4;G=d[A+1]*p1+d[D+1]*p2+d[E+1]*p3+d[F+1]*p4;B=d[A+2]*p1+d[D+2]*p2+d[E+2]*p3+d[F+2]*p4;}
         o[j]=R*l;o[j+1]=G*l;o[j+2]=B*l;o[j+3]=255*p[i+5];}
       b.putImageData(im,0,0);}
     const d=(at.lat*RAD-la*RAD),hd=(at.heading||0)*RAD,m=[d.toFixed(3),hd.toFixed(2)].join();if(m===mark)return;mark=m;

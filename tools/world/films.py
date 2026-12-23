@@ -27,7 +27,7 @@ PLANETS = [
     {"id": "film-mann", "name": "Mann", "at": 250, "e": .3, "phase": 2.1, "mass": .52, "radius": .806, "light": .42, "day": 134, "tilt": 9, "color": "#c3ccd2", "bright": .45, "cloud": .5,
      "vistas": "horn,valley", "soil": [.56, .66, .75], "sand": [.40, .48, .56], "rock": [.115, .125, .145], "haze": [860, 940, 1000], "air": {"pressurePa": 80000, "oxygenPpm": 0, "carbonDioxidePpm": 400, "oceanPermille": 300}},
     {"id": "film-edmunds", "name": "Edmunds", "at": 400, "e": .02, "phase": 4.4, "mass": .8, "radius": .94, "light": .95, "day": 27, "tilt": 14, "color": "#b08a66", "bright": .26, "cloud": .12,
-     "vistas": "canyon,loops,buttes,hoodoos", "soil": [.255, .162, .102], "sand": [.402, .287, .190], "air": {"pressurePa": 95000, "oxygenPpm": 205000, "carbonDioxidePpm": 500, "oceanPermille": 40}},
+     "vistas": "canyon,loops,buttes,hoodoos", "soil": [.255, .162, .102], "sand": [.402, .287, .190], "air": {"pressurePa": 95000, "oxygenPpm": 205000, "carbonDioxidePpm": 500, "oceanPermille": 15}},
 ]
 
 
