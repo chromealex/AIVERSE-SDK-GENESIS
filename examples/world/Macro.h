@@ -216,8 +216,11 @@ float mcBroad(ivec2 b,vec2 p,int size,uint k){ ivec2 c=ivec2(floor(vec2(b)/float
 vec3 mcSlope=vec3(0);    // the lie of the ground over a hand's breadth, set before macroGround(); without it every pixel asks its own normal
 float mcSea=-1.;    // metres of water over the ground, set before macroGround(); lava that came out there lies in pillows
 // bed_: single bright stones of a sheet are drawn as bodies near by, so the sheet only keeps its broad tones.
-vec3 mcEven(vec3 c){ float l=dot(c,vec3(.33333)); c=mix(c,vec3(l),.55); return c*(min(l,1.+.45*(1.-exp(-max(l-1.,0.)*1.6)))/max(l,.001)); }
+vec3 mcEven(vec3 c){ float l=dot(c,vec3(.33333)); c=mix(c,vec3(l),.55); return c*(min(l,1.+.20*(1.-exp(-max(l-1.,0.)*2.5)))/max(l,.001)); }
 bool mcHas(int i){ return mcReady[i>>2][i&3]>.5; }
+// Clumps of grains: round heaps and hollows of random size strewn over a lattice, from 6 mm down to a pixel. A lattice of noise would show its lines.
+vec3 mcClump(ivec2 b,vec2 p,float px,uint k){ vec3 sum=vec3(0); float size=.00625,much=1.; for(int o=0;o<5;o++){ float on=smoothstep(2.,5.,size/px); if(on<=0.) break; float N=floor(8./size+.5); vec2 q=p/size,c=floor(q),f=q-c;
+    for(int e=0;e<9;e++){ ivec2 at=ivec2(e%3-1,e/3-1); vec4 r=mcBytes(mcDice(ivec2(c)+at+b*int(N),k+uint(o)).x); vec2 d=f-vec2(at)-r.xy; float R=.55+.45*r.z,g=1.-dot(d,d)/(R*R); if(g>0.){ float a=(r.w-.5)*2.; sum+=vec3(d*(4.*a*g/(R*R)*.35),a*g*g)*much*on; } } size*=.5; much*=.8; } return sum; }
 // ----- loose matter, a grain at a time: whole bodies at their own heights, turned every way, cut by the ray from the eye. The engine's layer of caps
 // that stand on one plane reads as scales from the side. mcBedA: width of a grain in metres, share of coarse ones, how angular, how flat;
 // mcBedB: how much light goes through, share of dust that buries them, granules of millimetres on top, how the faces glint;
@@ -227,7 +230,7 @@ void mcBed(int i,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout vec3 alb,inou
   vec4 A=mcBedA[i],B=mcBedB[i]; float D=A.x; if(D<=0.) return; uint key=uMcK[i].x; vec3 w=normalize(vec3(v.xy,max(v.z,.16)));
   float fine=smoothstep(1.4,3.6,D/px),some=smoothstep(1.4,3.6,D*1.7/px),gran=smoothstep(1.6,4.,.0011/px);
   // Grains too small to be seen one by one still lie in clumps, so the ground does not turn smooth where they end.
-  vec3 clump=macroGrit(key+90u,block,p,.0032,px)*(1.-fine*.85); h=normalize(h+vec3(clump.xy*.13,0)); alb*=1.+(clump.z-.45*(1.-fine*.85))*.14;
+  vec3 heaps=mcClump(block,p,px,key+90u),clump=heaps*(1.-fine*.85); h=normalize(h+vec3(clump.xy*.16,0)); alb*=1.+clump.z*.16;
   if(gran<=0.) return;
   McHit hit=McHit(-1e9,vec3(0,0,1),uvec2(0),0.,0.); float far=.02;
   // Dust fills the bed up to a level that rises and falls.
@@ -246,7 +249,7 @@ void mcBed(int i,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout vec3 alb,inou
   float deep=clamp((at.z-max(level,-D*.8))/(D*.9)+.10,0.,1.),open=mix(.30,1.,deep);
   if(grain){ vec4 e=mcBytes(hit.id.y*0x9E3779B1u^hit.id.x); vec4 M=mcBedC[i]; float c1=M.x,c2=c1+M.y,c3=c2+M.z; vec3 K1=mix(vec3(.45,.49,.56),vec3(.48),M.w),K2=mix(vec3(1.50,1.,.62),vec3(1.25,1.18,1.05),M.w); const vec3 K3=vec3(2.3,2.2,2.); vec3 k=e.y<c1?K1:e.y<c2?K2:e.y<c3?K3:vec3(1); k/=1.+(K1-1.)*M.x+(K2-1.)*M.y+(K3-1.)*M.z; if(hit.r>D*1.5) k=mix(k,vec3(dot(k,vec3(.3333))),.35)*.5+.5; float body=.78+.44*e.x;
     vec3 stone=alb*k*body*(1.+grit.z*.35); alb=mix(alb,stone,seen); vec3 N=normalize(hit.n+vec3(grit.xy*.16,0)); N=normalize(mix(N,sun,B.x*.30)); h=normalize(mix(h,N,seen)); rough=mix(rough,mix(.88,.34,B.w*step(.45,e.z)),seen); }
-  else { h=normalize(h+vec3(grit.xy*.10*gran,0)); alb*=mix(1.,.92+.16*swell,gran*B.y); }
+  else { h=normalize(h+vec3(grit.xy*.10*gran+heaps.xy*.16*fine,0)); alb*=mix(1.,.92+.16*swell,gran*B.y)*(1.+heaps.z*.18*fine); }
   float all_=grain?seen:fine; sky*=mix(1.,open,all_); lit*=mix(1.,shade,all_)*mix(1.,cast_,gran); alb*=mix(1.,1.42,fine*(1.-B.y)); alb/=max(1.,max(alb.r,max(alb.g,alb.b))/.97); }
 void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,out float rough,out float sky,out float lit){
   float flow=clamp(lie.x+lie.y-1.,0.,1.); lie.xy-=flow; rough=.92; sky=1.; lit=1.; vec3 d=p*mcMore.x, gx3=dFdx(d), gy3=dFdy(d); float px=max(length(gx3),length(gy3)); if(mcBlock.w==0||px>.6) return;
@@ -281,7 +284,7 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
     vec3 m=normalize((dot(mcSlope,mcSlope)>0.?mcSlope:seen)*U),Z=vec3(0,0,1),X=vec3(1,0,0); int ring=int(acos(clamp(m.z,-1.,1.))/.62831853+.5),side=0; if(ring>0){ side=int(floor(atan(m.y,m.x)/.78539816+.5)); float s=float(side)*.78539816,t=float(ring)*.62831853; X=vec3(-sin(s),cos(s),0.); Z=vec3(cos(s)*sin(t),sin(s)*sin(t),cos(t)); }
     vec3 Y=cross(Z,X); ivec3 xi=ivec3(round(X*8192.)),yi=ivec3(round(Y*8192.)); ivec2 far=ivec2(b.x*xi.x+b.y*xi.y+b.z*xi.z,b.x*yi.x+b.y*yi.y+b.z*yi.z); vec2 g=vec2(far&8191)/1024.+vec2(dot(at,vec3(xi)),dot(at,vec3(yi)))/8192.,over=floor(g/8.),hx=vec2(dot(gx,X),dot(gx,Y)),hy=vec2(dot(gy,X),dot(gy,Y)); g-=over*8.; ivec2 c=(far>>13)+ivec2(over)+ivec2(ring*4099,side*2053);
     mat3 R=U*mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
-    bool bed=mcBedA[i].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); if(much>0.) macroSkin(i,c,g,hx,hy,bed?0.:1.,V,L,a,h,r,l); float open_=1.; if(bed&&much>0.) mcBed(i,c,g,px,V,L,a,h,r,open_,l); sky*=mix(1.,open_,much); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
+    bool bed=mcBedA[i].x>0.; vec3 V=normalize(-d*R),L=normalize(S*R); if(much>0.&&!bed) macroSkin(i,c,g,hx,hy,1.,V,L,a,h,r,l); float open_=1.; if(bed&&much>0.) mcBed(i,c,g,px,V,L,a,h,r,open_,l); sky*=mix(1.,open_,much); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
     n=normalize(n+S*max(0.,level*(i==3?.6:.32)-dot(n,S))*much*.9);   // grains pass light on: a side turned from the star gets it from its neighbours
     alb=mix(alb,a,much); rough=mix(rough,r,much); lit=mix(1.,l,much);
     if(leafy&&ring<2){ h=normalize(n*R); mcLitter(i,mcLeafA[i],mcLeafB[i],c,g,px,length(d),V,L,alb,h,rough,sky,lit); n=normalize(R*h); } }
