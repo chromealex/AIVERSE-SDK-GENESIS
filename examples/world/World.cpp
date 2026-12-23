@@ -26,6 +26,7 @@
 #include "Glow.h"
 #include "Clusters.h"
 #include "Galaxies.h"
+#include "Cosmos.h"
 #include "../planet/Tracks.h"
 #include "Fall.h"
 #include "Holes.h"
@@ -249,6 +250,7 @@ public:
     Fall fall; Holes holes; bool pits=false; double swirl=0;      // pits: the layer of black holes stands
     Clusters clusters;                          // only while somebody is at one or on the way there
     Galaxies galaxies;                          // only while somebody is beyond ours, or on the way there
+    Cosmos cosmos;                              // the history of the Universe: while it is on, nothing else is drawn
     Glow glow;                                  // comas and tails of comets, cores and jets of quasars
     Undersea* undersea=nullptr; bool submerged=false;
     Sky stars;
@@ -488,7 +490,6 @@ public:
             }
             star->add(int(i),specOf(b));
         }
-        if (galaxies.ready()) neighbours();
         if (clusters.ready()) clusters.hosts(space);
         dirty=true;
     }
@@ -1205,6 +1206,16 @@ public:
     float3 dayAtMouth() const { if (moonOf<0) return {1,1,1}; const int s=sunOf(moonOf); const double k=.12+.8*clampd(dot(planet::normalize(space.axes(moonOf,jd).in(starward(moonOf,s))),door(way.at()).up)*2.2,0,1); return {float(k),float(k*.985),float(k*.96)}; }
     Frame inFrame(double dt, int w, int h) const { Frame f; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.dt=float(dt); return f; }
     /// Nothing outside is seen: a picture of the room alone.
+    void frameCosmos(double dt) {
+        const Patient patient; tempo.rest(false); cosmos.frame(*dev,dev->framebufferWidth(),dev->framebufferHeight(),dt);
+        prior=std::exchange(submitted,dev->gpuSubmissionFence()); still=0; dirty=true; ++frames; pageFrame(1);
+    }
+    /// The history of the Universe comes or goes; what the common scene holds stays as it is.
+    int history(bool on) {
+        dirty=true; if (!on) { cosmos.shutdown(*dev); lastBody=-1; return 1; } if (cosmos.on()) return 1;
+        if (cosmos.init(*dev,lean ? CosmosQuality::phone() : CosmosQuality{})) return 1;
+        pageFail(("history of the Universe: "+cosmos.error()).c_str()); cosmos.shutdown(*dev); return 0;
+    }
     void frameInside(double dt, int outW, int outH) {
         altitude=way.eye().y; home_=moonOf; submerged=false; labels.clear(); share=1; tiles=0; still=0;
         camera=render::Camera{}; camera.fovY=float(wider()); camera.zNear=kNear; camera.zFar=kFar; camera.distance=1; camera.setPose({0,0,0},{0,0,0,1}); const View v=course.view(); camera.lensShift={float(v.lens[0]),float(v.lens[1])};
@@ -1305,7 +1316,7 @@ public:
     /// Somebody is beyond our Galaxy or goes there: then the page brings the others.
     /// Other galaxies are drawn brighter than they are; at a cluster they would be taken for its stars. .2 at it, 1 far from it.
     double outskirts() const {
-        const auto& v=course.view(); if (craftAt(v.body)) return 1; const auto& b=space.bodies[std::size_t(v.body)]; if (b.look!=Body::Place || b.fit<=0) return 1;
+        const auto& v=course.view(); if (craftAt(v.body)) return 1; const auto& b=space.bodies[std::size_t(v.body)]; if (b.look!=Body::Place || b.fit<=0 || Galaxies::own(b)) return 1;
         return .2+.8*course::smooth(std::log(3.),std::log(40.),std::log(std::max(length(v.eye)/(b.radius*b.fit),1.)));
     }
     bool abroadBound() const {
@@ -1316,11 +1327,11 @@ public:
         galaxies.shutdown(*dev); dirty=true; if (!p) return;
         dev->setDeferredShaderBuild(true); const bool ok=galaxies.init(*dev,lean ? GalaxyQuality::phone() : GalaxyQuality{}); dev->setDeferredShaderBuild(false);
         if (!ok || !galaxies.data(*dev,p,std::size_t(size))) { pageFail(("galaxies: "+galaxies.error()).c_str()); galaxies.shutdown(*dev); return; }
-        galaxies.picture(*dev,w,h,rgba); neighbours();
+        galaxies.picture(*dev,w,h,rgba);
     }
     /// Whose stars are wanted: the cluster or nebula somebody is at or on the way to; -1: nobody's; -2: all of them, the Galaxy is seen from outside.
     int placeBound() const {
-        for (const int b:{hostOf(course.wanted()),hostOf(course.body())}) if (space.airy(b)) return b;
+        for (const int b:{hostOf(course.wanted()),hostOf(course.body())}) if (space.airy(b) && !Galaxies::own(space.bodies[std::size_t(b)])) return b;
         return !lean && galaxies.ready() ? -2 : -1;
     }
     /// clusters.bin; nothing: given back.
@@ -1330,7 +1341,6 @@ public:
         if (!ok || !clusters.data(*dev,p,std::size_t(size))) { pageFail(("clusters: "+clusters.error()).c_str()); clusters.shutdown(*dev); return; }
         clusters.hosts(space);
     }
-    void neighbours() { galaxies.hosts(space,[&](int b) { return space.bodies[std::size_t(b)].radius*Galaxies::kNearHole; }); }
     void picture(int i, int what, int w, int h, const std::uint8_t* rgba) {
         if (i<0) { stars.picture(*dev,Sky::Picture(what),w,h,rgba); dirty=true; return; }
         auto& x=extra[std::size_t(i)]; if (space.bodies[std::size_t(i)].gone) return;
@@ -1402,6 +1412,7 @@ public:
         if (tempo.early(tick)) return;                                  // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
         dt=elapsed; elapsed=0; seconds+=dt; pace(); pageBefore(); if (tempo.draw(tick,lean ? 0 : pageIdle())) dirty=true;
+        if (cosmos.on()) { frameCosmos(dt); return; }
         // Black holes are made ready behind the first quiet picture: at the start of a flight to one it would stand still for that. A phone
         // builds its programs in the open, so it waits until it is asked.
         if (!lean && !pits && frames>240 && !course.moving() && !ground.warming()) holes.prepare(*dev,Holes::Quality{},3);
@@ -1783,8 +1794,8 @@ public:
             holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,swirl);
             if (holes.on()) holes.prepare(*dev,camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
         }
-        clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,rows,h); glow.look(space,worlds,look,rows,jd,w,h);
-        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH); galaxies.names(look,labels,allW,allH); clusters.names(look,labels,allW,allH);
+        clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,hostOf(course.wanted()),[&](int b) { const auto& x=space.bodies[std::size_t(b)]; return x.look==Body::Hole ? x.radius*Galaxies::kNearHole : 0.; },rows,h); glow.look(space,worlds,look,rows,jd,w,h);
+        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH); galaxies.names(space,look,labels,allW,allH); clusters.names(look,labels,allW,allH);
         {
             const auto k=std::size_t(near); const bool heavy=extra[k].airy && extra[k].pressure>1.2e5;
             open_=space.bodies[k].look==Body::Giant ? (giant && giant->deep(near) ? course::smooth(-1.5e4,-2e3,over) : 1) : heavy ? course::smooth(4.5e4,6e4,altitude) : 1;
@@ -2200,6 +2211,27 @@ EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int 
 /// The other galaxies (Galaxies.h): are they wanted; here they are, or no bytes to give them back.
 EMSCRIPTEN_KEEPALIVE int world_abroad() { return app->abroadBound(); }
 EMSCRIPTEN_KEEPALIVE void world_galaxies(const std::uint8_t* p, int size, int w, int h, const std::uint8_t* rgba) { app->others(p,size,w,h,rgba); }
+/// The history of the Universe (Cosmos.h, cosmos.js): on or off; what: 0 web.bin unpacked, 1 the relic light, 2 our Galaxy from above, 3 galaxies.bin.
+EMSCRIPTEN_KEEPALIVE int world_cosmos(int on) { return app->history(on!=0); }
+EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int size, int w, int h) {
+    auto& c=app->cosmos; auto& d=*app->device(); if (!c.on()) return 0; app->dirty=true; if (what==0) return c.web(d,p,std::size_t(size));
+    if (what==3) { const auto rows=genesis::world::Galaxies::places(p,std::size_t(size)); c.around(d,rows.data(),int(rows.size()/4)); return !rows.empty(); }
+    c.picture(d,what==1 ? genesis::world::Cosmos::Relic : genesis::world::Cosmos::Disc,w,h,p); return 1;
+}
+/// The moment: gyr, a, kelvin, growth, fog, relic, web, galaxy, cloud, measured, early, far, farGalaxy, spin.
+EMSCRIPTEN_KEEPALIVE void world_cosmos_set(const double* p) {
+    auto& c=app->cosmos; auto& n=c.now; double* to[]{&n.gyr,&n.a,&n.kelvin,&n.growth,&n.fog,&n.relic,&n.web,&n.galaxy,&n.cloud,&n.measured,&n.early,&c.far,&c.farGalaxy,&c.spin}; for (auto* t:to) *t=*p++; app->dirty=true;
+}
+EMSCRIPTEN_KEEPALIVE void world_cosmos_hand(double dx, double dy, double zoom) { if (zoom<=0) app->cosmos.settle(); else { if (dx!=0 || dy!=0) app->cosmos.turn(dx,dy); if (zoom!=1) app->cosmos.zoom(zoom); } app->dirty=true; }
+/// What fits into the height of the picture (kpc in the galaxy, Mpc of today in the web), the box of the web in Mpc; the Sun: x, y in shares, strength.
+EMSCRIPTEN_KEEPALIVE const double* world_cosmos_state() { static double s[5]; const auto& c=app->cosmos; s[0]=c.across(); s[1]=c.box(); s[2]=c.sun().x; s[3]=c.sun().y; s[4]=c.sun().strength; return s; }
+/// The disc of one of them from a photograph of its own (no bytes: given back); the galaxy the flight goes to or the camera is at, -1: none.
+EMSCRIPTEN_KEEPALIVE void world_galaxy_own(int row, int w, int h, const std::uint8_t* rgba) { app->galaxies.own(*app->device(),row,w,h,rgba); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE int world_galaxy_goal() { return app->galaxies.wanted(); }
+/// The galaxy at a point of the page, slack in pixels; the one the camera is in. -1: none. Its row: kpc from the Sun, ICRF, radius, kpc, kind.
+EMSCRIPTEN_KEEPALIVE int world_galaxy_at(double x, double y, double slack) { return app->galaxies.pick(x,y,app->device()->framebufferWidth(),app->device()->framebufferHeight(),slack); }
+EMSCRIPTEN_KEEPALIVE int world_galaxy_in() { return app->galaxies.inside(); }
+EMSCRIPTEN_KEEPALIVE const double* world_galaxy(int i) { static double s[5]; if (i<0 || std::size_t(i)>=app->galaxies.count()) return nullptr; const auto& g=app->galaxies.at(std::size_t(i)); s[0]=g.at.x; s[1]=g.at.y; s[2]=g.at.z; s[3]=g.radius; s[4]=g.kind; return s; }
 /// Clusters of stars (Clusters.h): the body whose layer is wanted, -1: none, -2: all of them from afar; the file, or nothing to give it back.
 EMSCRIPTEN_KEEPALIVE int world_airy() { return app->placeBound(); }
 EMSCRIPTEN_KEEPALIVE void world_clusters(const std::uint8_t* p, int size) { app->crowds(p,size); }

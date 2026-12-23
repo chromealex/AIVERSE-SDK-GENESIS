@@ -38,7 +38,7 @@ const early=window.GENESIS_EARLY=new Map();let gone=false;const heavy=()=>{if(go
 setTimeout(heavy,1500);document.addEventListener('load',e=>{if(e.target.id==='still')heavy();},true);}
 /* Never a black screen without a word: a script that did not come is asked for again (load), and a start that failed or takes too long says so (halt). */
 window.GENESIS_LOAD=(src,name,left=3)=>new Promise((ok,no)=>{const s=document.createElement('script'),again=()=>{s.remove();if(left>1)setTimeout(()=>GENESIS_LOAD(src,name,left-1).then(ok,no),400*(4-left));else no(new Error(src));};
-s.src=src+(window.GENESIS_V||'')+(left<3?(window.GENESIS_V?'&':'?')+'again='+(3-left):'');s.onload=()=>!name||window[name]?ok():again();s.onerror=again;document.head.append(s);});
+s.src=src+(window.GENESIS_V||'')+(left<3?(window.GENESIS_V?'&':'?')+'again='+(3-left):'');s.onload=()=>!name||window[name]?ok():again();s.onerror=again;s.fetchPriority='high';document.head.append(s);});      // somebody waits for it: Chrome otherwise keeps it behind the tiles of heights, for up to a minute
 /* What the scene cannot do without: vectors in WebAssembly, DecompressionStream and OffscreenCanvas, all three in Safari since 16.4. The page itself works without them and says what is missing. */
 window.GENESIS_OLD=(()=>{try{return !WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]))||!window.DecompressionStream||!window.OffscreenCanvas;}catch(_){return true;}})();
 /* Starts anew with files from the server, not from the cache: an engine and a module of two builds do not fit each other. once: by itself, and not again within two minutes; then it answers false. */
@@ -105,6 +105,7 @@ if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.
 <script fetchpriority="high" src="rogues.js"></script>
 <script fetchpriority="high" src="guests.js"></script>
 <script fetchpriority="high" src="clusters.js"></script>
+<script fetchpriority="high" src="galaxies.js"></script>
 <script fetchpriority="high" src="address.js"></script>
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
 <script fetchpriority="high" src="sound.js"></script>

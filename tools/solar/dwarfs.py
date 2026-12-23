@@ -18,7 +18,6 @@ SEEN = {
     "faintly": "Размер, блеск и цвет измерены с Земли и с орбиты. Вблизи там никто не был: рельеф и грунт рассчитаны. Кольца нашли по затмениям звёзд: их радиус, ширина и плотность измерены, цвет и глыбы рассчитаны. Слабые части колец показаны вдесятеро плотнее, чем они есть.",
     "moon": "Размер и орбита измерены, место на орбите сегодня приблизительное. Форма в деталях, цвет, кратеры и грунт рассчитаны: вблизи этот спутник никто не снимал.",
     "faint": "Измерены блеск и период обращения. Размер оценён по блеску, наклон орбиты и место на ней условные, остальное рассчитано: вблизи этот спутник никто не снимал.",
-    "dart": "Размеры и орбита измерены после удара аппарата DART. Форма в деталях, валуны и грунт рассчитаны, кратера от удара здесь нет.",
     "dactyl": "Размеры измерены по снимкам «Галилео» 1993 года. Период обращения, форма в деталях, кратеры и грунт рассчитаны.",
 }
 FAR = [-243, -233, -223]
@@ -82,14 +81,15 @@ MOONS = {
                "Почти вдвое меньше Салации и ещё темнее: отражает два процента света. Названа в честь морской нимфы."),
     "ilmare": ("varda", name("Ильмарэ", "Ilmarë", ja="イルマレ"), (403,), 4815, .016, 5.750824, (77.4, None, "ecliptic"), None, None, None, .85, .52, .068, None, "moon",
                "Чуть больше половины Варды в поперечнике, поэтому вместе они почти двойной мир."),
-    "dimorphos": ("didymos", name("Диморф", "Dimorphos", es="Dimorfo", pt="Dimorfo", zh="孪小星", ja="ディモルフォス"), (.192, .148, .118), 1.152, .0274, 11.3675 / 24, None, 0, None, None, .80, .48, .23, 11.3675, "dart",
-                  "Первое небесное тело, орбиту которого изменили люди: 26 сентября 2022 года в него врезался аппарат DART. Осенью 2026 года сюда прилетел европейский аппарат «Гера»."),
+    "dimorphos": ("didymos", name("Диморф", "Dimorphos", es="Dimorfo", pt="Dimorfo", zh="孪小星", ja="ディモルフォス"), (.192, .148, .118), 1.152, .0274, 11.3675 / 24, None, 0, None, None, None, None, None, None, None, None),
+    "selam": ("dinkinesh", name("Селам", "Selam"), (.282,), 3.11, 0, 52.67 / 24, None, 0, None, None, None, None, None, None, None, None),
     "dactyl": ("ida", name("Дактиль", "Dactyl", es="Dáctilo", zh="艾卫", ja="ダクティル"), (1.6, 1.4, 1.2), 90, 0, 1.17, (8, None, "host"), 0, None, None, .80, .47, .20, None, "dactyl",
                "Первый спутник астероида, который увидели люди: его нашли на снимке «Галилео», сделанном на пролёте мимо Иды в 1993 году."),
 }
 # How the axis of a body stands: right ascension and declination of the pole it turns round. Without a measurement: the plane of its largest moon.
-POLES = {"quaoar": (259.82, 53.45), "chariklo": (151.03, 41.81), "didymos": None, "ida": (168.76, -87.12), "sedna": (270, 66.56), "chiron": (160.2, 27.8), "varuna": (54, -65), "ixion": (270, 66.56), "mani": (270, 66.56)}   # Sedna, Ixion, Mani: nobody knows
-BELT = {"didymos": .365, "ida": 15.7}                                       # hosts with a measured body: their radius, km
+POLES = {"quaoar": (259.82, 53.45), "chariklo": (151.03, 41.81), "didymos": None, "dinkinesh": (90.64, -63.62), "ida": (168.76, -87.12), "sedna": (270, 66.56), "chiron": (160.2, 27.8), "varuna": (54, -65), "ixion": (270, 66.56), "mani": (270, 66.56)}   # Sedna, Ixion, Mani: nobody knows
+BELT = {"didymos": .365, "dinkinesh": .36, "ida": 15.7}                                       # hosts with a measured body: their radius, km
+MEASURED = {"dimorphos", "selam"}                                           # only the orbit is made here: photographed close up, their cards are in bodies.json, their shapes come from rocks.py
 G = 6.6743e-11
 
 
@@ -129,17 +129,18 @@ def rows(draw):
 
 def bodies(draw, names, langs):
     out = []; link = lambda page: [f"https://en.wikipedia.org/wiki/{page}"]
-    page = dict(orcus="Orcus_(dwarf_planet)", eris="Eris_(dwarf_planet)", sedna="Sedna_(dwarf_planet)", chariklo="10199_Chariklo", gonggong="Gonggong_(dwarf_planet)", haumea="Haumea", quaoar="Quaoar", makemake="Makemake", vanth="Vanth_(moon)", hiiaka="Hi%CA%BBiaka_(moon)", namaka="Namaka_(moon)", weywot="Weywot", mk2="Makemake", xiangliu="Xiangliu_(moon)", dysnomia="Dysnomia_(moon)", dimorphos="Dimorphos", dactyl="243_Ida", chiron="2060_Chiron", salacia="120347_Salacia", actaea="Actaea_(moon)", varuna="20000_Varuna", varda="174567_Varda", ilmare="174567_Varda", ixion="28978_Ixion", mani="307261_M%C3%A1ni")
+    page = dict(orcus="Orcus_(dwarf_planet)", eris="Eris_(dwarf_planet)", sedna="Sedna_(dwarf_planet)", chariklo="10199_Chariklo", gonggong="Gonggong_(dwarf_planet)", haumea="Haumea", quaoar="Quaoar", makemake="Makemake", vanth="Vanth_(moon)", hiiaka="Hi%CA%BBiaka_(moon)", namaka="Namaka_(moon)", weywot="Weywot", mk2="Makemake", xiangliu="Xiangliu_(moon)", dysnomia="Dysnomia_(moon)", dactyl="243_Ida", chiron="2060_Chiron", salacia="120347_Salacia", actaea="Actaea_(moon)", varuna="20000_Varuna", varda="174567_Varda", ilmare="174567_Varda", ixion="28978_Ixion", mani="307261_M%C3%A1ni")
     for k, (_, order, size, mass, day, year, far, bv, vr, albedo, warm, craters, said, text) in WORLDS.items():
         R = mean(size); most = max(size); d = size if len(size) == 3 else size * 3; g = G * mass / (R * 1000) ** 2 if mass else 4 / 3 * math.pi * G * 1900 * R * 1000
         facts = {"radiusKm": round(R, 1), **({"massKg": mass, "densityKgM3": round(mass / (4 / 3 * math.pi * (R * 1e3) ** 3)), "escapeKmS": round(math.sqrt(2 * G * mass / (R * 1e3)) / 1000, 2)} if mass else {}), "gravityMs2": float(f"{g:.3g}"), "dayHours": day, "yearDays": year, "distanceKm": far * 10 ** 6, "temperatureC": warm, "moons": sum(m[0] == k for m in MOONS.values())}
         out.append({"id": k, "name": {"en": k.capitalize(), **{l: names[l][k] for l in langs if k in names.get(l, {})}}, "kind": KIND.get(k, "dwarf"), "parent": "sun", "order": order, "blurb": text, "facts": facts, "highlights": [{"title": RINGS[k][3], "text": RINGS[k][4], "ring": True}] if k in RINGS else [], "source": {"color": "measured", "relief": "drawn", "links": link(page[k])}, "caption": SEEN[said] + ("" if mass else " Масса не измерена, тяжесть прикинута."),
             "view": {"type": "rock", "axes": [round(x / most, 3) for x in d], "map": False, "color": tint(bv, vr, albedo), "from": [15, 40], "start": .03, "craters": craters, "spots": .06 if albedo > .5 else .14, "smooth": 1, "grit": .3, "spinHours": day, "pole": [round(x, 2) for x in pole(k, draw)], **({"rings": [round(x / round(R, 1), 6) for x in RINGS[k][:2]], "ringAt": RINGS[k][2]} if k in RINGS else {})}, "small": True, "ready": True})
-    warm = {"didymos": [-93, -73, -53], "ida": [-123, -93, -73]}
+    warm = {"ida": [-123, -93, -73]}
     for k, (host, called, size, a, e, days, _, _, _, _, bv, vr, albedo, day, said, text) in MOONS.items():
+        if k in MEASURED: continue
         R = mean(size); dice = draw(k + " shape"); u, w = next(dice), next(dice); rounded = R > 200
-        shape = [x / max(size) for x in size] if len(size) == 3 else [1, .985, .97] if rounded else [1, .78 + .18 * u, (.78 + .18 * u) * (.86 + .12 * w)]; density = {"dimorphos": 1440, "dactyl": 2600, "dysnomia": 700}.get(k, 1000)
-        view = {"type": "rock", "axes": [round(x, 3) for x in shape], "map": False, "color": tint(bv, vr, albedo), "from": [10, 45], "start": .05 if rounded else .2, "craters": .2 if k == "dimorphos" else .8, "spots": .12, "grit": .9 if R < 3 else .5}
+        shape = [x / max(size) for x in size] if len(size) == 3 else [1, .985, .97] if rounded else [1, .78 + .18 * u, (.78 + .18 * u) * (.86 + .12 * w)]; density = {"dactyl": 2600, "dysnomia": 700}.get(k, 1000)
+        view = {"type": "rock", "axes": [round(x, 3) for x in shape], "map": False, "color": tint(bv, vr, albedo), "from": [10, 45], "start": .05 if rounded else .2, "craters": .8, "spots": .12, "grit": .9 if R < 3 else .5}
         if rounded: view["smooth"] = 1
         elif k == "hiiaka": view["smooth"] = .6
         if day: view["spinHours"] = day; view["pole"] = [round(x, 2) for x in pole(host, draw)]
