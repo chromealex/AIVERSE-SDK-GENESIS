@@ -222,7 +222,7 @@ public:
 private:
     struct Ball { Vec centre; double reach=0; };
     struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; bool deep=false; int kind=0; bool few=false; };      // few: every second knot will do; deep: under water that hides it, only its depth is wanted      // quarter: only that one of the four, where its own tile is not there yet
-    std::unordered_map<Key,Node,Hash> nodes;
+    std::unordered_map<Key,Node,Hash> nodes; std::vector<std::pair<double,Key>> gone_;      // of trim()
     struct Known { Key key{}; const Node* node=nullptr; std::uint32_t epoch=0; };
     mutable std::array<Known,8> known{}; mutable std::size_t knownAt=0; std::uint32_t epoch=1;      // for height(): epoch changes with every tile that comes or goes
     /// The ground is drawn by many shaders with the same words, each without what cannot be on its tile: one that knows of cracks in ice,
@@ -460,17 +460,21 @@ void main() {
     void free(gfx::Device& dev, Node& n) { dev.destroyBuffer(n.vb); dev.destroyTexture(n.form); dev.destroyTexture(n.look); dev.destroyTexture(n.kind); }
     /// Drops what nobody has looked at for the longest time. A tile takes a third of a megabyte: over `calm` of them those go that were
     /// out of sight for half a minute, a few in a frame; not the ones around the eye, for the camera and all that stands ask them for heights.
+    /// All that is over `most` goes too, but a part in every frame: two seconds after a take-off some hundred tiles are free to go at once, and looking
+    /// through all of them for each one held the picture for up to a second.
     void trim(gfx::Device& dev, std::size_t most, std::size_t calm, int body, Vec eye) {
-        for (int few=4;nodes.size()>most || (nodes.size()>calm && few>0);--few) {
-            const bool hard=nodes.size()>most; auto old=nodes.end();
-            for (auto i=nodes.begin();i!=nodes.end();++i) {
-                const Node& n=i->second; if (!n.ready || i->first.level<1 || n.seen>=now-(hard ? 2 : 30) || (old!=nodes.end() && n.seen>=old->second.seen)) continue;
-                if (!hard && (i->first.level<4 || (i->first.body==body && planet::length(n.centre-eye)<n.reach*3))) continue;
-                old=i;
-            }
-            if (old==nodes.end()) return;
-            free(dev,old->second); nodes.erase(old); ++epoch;
+        if (nodes.size()<=calm) return;
+        const bool hard=nodes.size()>most; const std::size_t few=hard ? nodes.size()-most<256 ? 16 : 48 : 4;
+        gone_.clear();
+        for (auto i=nodes.begin();i!=nodes.end();++i) {
+            const Node& n=i->second; if (!n.ready || i->first.level<1 || n.seen>=now-(hard ? 2 : 30)) continue;
+            if (!hard && (i->first.level<4 || (i->first.body==body && planet::length(n.centre-eye)<n.reach*3))) continue;
+            gone_.push_back({n.seen,i->first});
         }
+        const std::size_t count=std::min({few,gone_.size(),nodes.size()-(hard ? most : calm)}); if (!count) return;
+        std::partial_sort(gone_.begin(),gone_.begin()+std::ptrdiff_t(count),gone_.end(),[](const auto& a, const auto& b) { return a.first<b.first; });
+        for (std::size_t k=0;k<count;++k) { const auto i=nodes.find(gone_[k].second); free(dev,i->second); nodes.erase(i); }
+        ++epoch;
     }
     /// The body is behind: its coarse ground stays for the way back, the rest comes again when it is asked for.
     void rest(gfx::Device& dev, int body) {
