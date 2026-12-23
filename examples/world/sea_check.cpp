@@ -5,6 +5,7 @@
 #include "Silt.h"
 #include "VentGrow.h"
 #include "VentLife.h"
+#include <string>
 #include <chrono>
 #include <cstdio>
 #include <random>
@@ -14,7 +15,7 @@ using genesis::planet::Vec;
 
 namespace {
 int failed=0;
-void check(bool ok, const char* what) { std::printf("%s %s\n",ok ? "ok  " : "FAIL",what); failed+=!ok; }
+void check(bool ok, const std::string& what) { std::printf("%s %s\n",ok ? "ok  " : "FAIL",what.c_str()); failed+=!ok; }
 
 bool planet_same(Vec a, Vec b) { return genesis::planet::length(a-b)<1e-9; }
 void flight() {
@@ -28,18 +29,31 @@ void flight() {
         check(jump<12,"without a jump at the surface");
         d.look(0,-1.4/.0032); bool down=false; for (double t=0;t<12;t+=dt) { d.step(dt,R,flat); down|=d.height()<-2; }
         check(down,"and back into it by the same key");
-        // The wheel goes through the surface downwards, never out of the water, and never turns the head.
-        for (const double look:{-1.5,-.7,-.2}) {
-            d.start(3,from,1.4,.8,look); for (int k=0;k<12;++k) { d.wheel(-.16); for (double t=0;t<.2;t+=dt) d.step(dt,R,flat); }
-            check(d.height()<-1 && d.pitch()==look && std::fabs(d.heading()-.8)<1e-6,"the wheel dives where the eyes look and does not turn them");
-            for (int k=0;k<60;++k) { d.wheel(.4); for (double t=0;t<.1;t+=dt) d.step(dt,R,flat); }
-            check(d.height()<=Dive::kLid+1e-9 && d.pitch()==look,"backwards it stops under the surface");
+        // The wheel goes through the surface both ways, by clicks and by the flood of a trackpad, at any look, and never turns the head: no stop there, no leap, no way back.
+        for (const double look:{-1.5,-.7,-.2,0.,.08}) for (const bool pad:{false,true}) for (const double dt:{1/60.,1/20.}) {
+            const std::string what="the wheel, look "+std::to_string(look)+(pad ? ", trackpad" : ", clicks")+", "+std::to_string(int(1/dt+.5))+" fps: "; const auto deep=[](Vec) { return -60.; };
+            d.start(3,from,20,.8,look); d.step(dt,R,deep); double was=d.height(), fast=0, before=0, jerk=0; bool turned=false;
+            const auto run=[&](int in, double until) {
+                double t=0, next=0; for (;t<25 && (d.height()-until)*in>0;t+=dt) {
+                    for (;t>=next;) { d.wheel(-in*(pad ? .02 : .16)); next+=pad ? .016 : .12; }
+                    d.step(dt,R,deep); const double v=(d.height()-was)/dt; if (std::fabs(d.height())<3) { fast=std::max(fast,std::fabs(v)); if (t>.3) jerk=std::max(jerk,std::fabs(v-before)); if (t>1 && v*in>.01) turned=true; }
+                    before=v; was=d.height(); }
+                return t; };
+            const double down=run(1,look>-.1 ? -1.5 : -4), up=run(-1,20);
+            check(down<12,what+"under water, seconds "+std::to_string(down)); check(up<12,what+"and out again, seconds "+std::to_string(up));
+            check(fast<22 && jerk<9,what+"at the surface "+std::to_string(fast)+" m/s, at once "+std::to_string(jerk)); check(!turned,what+"never back");
+            check(d.pitch()==look && std::fabs(d.heading()-.8)<1e-4,what+"the head stays");
         }
+        // A flick is no fall: the wheel comes to rest soon, near the surface.
+        d.start(3,from,2,0,-.6,true,-4000); for (int k=0;k<30;++k) d.wheel(-.25); for (double t=0;t<3;t+=dt) d.step(dt,R,[](Vec) { return -4000.; }); check(d.height()<-2 && d.height()>-40,"a flick ends in sight of the surface "+std::to_string(d.height()));
+        // Out of the water over a beach: no step where it gets too shallow to swim.
+        { d.start(3,from,-3,0,0); d.stroke(1,0,0,false); double was=-3, most=0; const auto beach=[&](Vec v) { return Dive::shore(-5+genesis::planet::length(v-from)*R*.1); };
+          for (double t=0;t<30;t+=1/60.) { d.step(1/60.,R,beach); most=std::max(most,std::fabs(d.height()-was)*60); was=d.height(); } check(d.height()>.3 && most<2.5,"up a beach, m/s "+std::to_string(most)); }
         // The button: out of any depth within seconds, straight up.
         for (const double depth:{-1.,-19.,-4000.}) {
             const auto deep=[&](Vec) { return depth-1; };
-            d.start(3,from,depth,1,.9); d.lift(3,true); double t=0; for (;!d.arrived() && t<20;t+=dt) d.step(dt,R,deep);
-            check(t<9 && std::fabs(d.height()-3)<.01 && d.pitch()<.2 && std::fabs(d.heading()-1)<1e-6 && planet_same(d.direction(),from),"the way to the surface ends over it");
+            d.start(3,from,depth,1,.9); d.lift(3,false); double t=0; for (;!d.arrived() && t<20;t+=dt) d.step(dt,R,deep);
+            check(t<9 && std::fabs(d.height()-3)<.01 && d.pitch()==.9 && std::fabs(d.heading()-1)<1e-6 && planet_same(d.direction(),from),"the way to the surface ends over it");
         }
         d.start(3,from,2,1,-.9); d.lift(-500,false); for (double t=0;t<20;t+=dt) d.step(dt,R,flat);
         check(std::fabs(d.height()+20-Dive::kClear)<1e-6 && d.pitch()==-.9,"down to a depth it stops over the bed");

@@ -13,7 +13,7 @@ nav{position:fixed;left:16px;top:16px;display:flex;flex-wrap:wrap;gap:6px;max-wi
 const pool = [], label = v => {
   const taken = [], W = innerWidth, H = innerHeight; let used = 0;
   for (const n of v.names().sort((a, b) => a.rank - b.rank || b.strength - a.strength)) {
-    const word = n.craft ? n.craft.name.ru : n.id ? v.others[n.id]?.name?.ru || v.others[n.id]?.name || n.id : 'Млечный Путь', x = n.x * W + (n.craft ? 8 : n.radius * .71 + 6), y = n.y * H - (n.craft ? 8 : n.radius * .71 + 8), w = word.length * 7 + 14;
+    const word = n.craft ? n.craft.name.ru : n.galaxy ? n.galaxy.name.ru : n.id ? v.others[n.id]?.name?.ru || v.others[n.id]?.name || n.id : 'Млечный Путь', x = n.x * W + (n.craft ? 8 : n.radius * .71 + 6), y = n.y * H - (n.craft ? 8 : n.radius * .71 + 8), w = word.length * 7 + 14;
     if (taken.some(t => x < t[0] + t[2] && t[0] < x + w && Math.abs(y - t[1]) < 15)) continue;
     taken.push([x, y, w]); const a = pool[used] || (pool[used] = document.querySelector('#names').appendChild(document.createElement('a'))); used++;
     a.textContent = word; a.className = n.craft ? 'craft' : ''; a.hidden = false; a.style.cssText = `transform:translate(${x}px,${y}px);opacity:${n.strength}`; a.onclick = () => n.craft ? v.craft(n.id, n.craft.body) : n.id && v.show(n.id);

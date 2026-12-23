@@ -58,15 +58,10 @@ public:
         ok_=noise_.init(dev,quality_.noise) &&
             weather_.init(dev,"cloud weather",{sky+"#define uCloud tex0\n#define uFluff tex1\nuniform sampler2D tex0; uniform highp sampler3D tex1;\n"+kWeather,2,2,{gfx::PixelFormat::RGBA8}}) &&
             place_.init(dev,"clouds",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kAtGlsl+sky+CloudAir::glsl(5)+kGround+(quality_.cirrus ? "" : "#define BARE\n")+kPlace,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
-        if (ok_ && quality_.sheet>0) ok_=flat_.init(dev,"clouds from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kShared+std::string(kFlatNames)+sky+kSheets+CloudAir::glsl(5)+kGround+kFlat,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
-        if (ok_ && quality_.roof>0) ok_=roof_.init(dev,"light under the clouds",{std::string("#define uFluff tex1\n#define uNear tex2\n#define uWorld tex3\n#define uNoise tex0\nuniform highp sampler3D tex0,tex1; uniform sampler2D tex2,tex3;\n")+kHit+kBlock+kSky+kSheets+kBody+"#define LOOKS "+std::to_string(quality_.roofSteps)+"\n"+kRoof,4,2});
-        if (ok_ && quality_.roof>0 && quality_.rays>0) {
-            const std::vector<gfx::PixelFormat> three(3,gfx::PixelFormat::RGBA16F); const std::string eye=std::string(kPlaceGlsl)+kView+kLensGlsl;
-            ok_=rays_.init(dev,"shafts of light",{eye+VolumePass::kShared+sky+CloudAir::glsl(4)+kGround+kRays,7,3,three}) &&
-                calm_.init(dev,"shafts of light, smoothed",{eye+kCalm,4,1,three}) &&
-                shine_.init(dev,"shafts of light in the picture",{eye+kShine,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
-        }
-        if (!ok_) error_=noise_.error()+weather_.error()+place_.error()+flat_.error()+roof_.error()+rays_.error()+calm_.error()+shine_.error();
+        // The air before a cloud is thin: on a phone two steps through it instead of four.
+        std::string air=CloudAir::glsl(5); if (const auto at=air.find("#define AIR_FAR 4"); at!=std::string::npos) air.replace(at,17,"#define AIR_FAR 2");
+        if (ok_ && quality_.sheet>0) ok_=flat_.init(dev,"clouds from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kShared+std::string(kFlatNames)+(quality_.parts>1 ? "#define CALM\n" : "")+sky+kSheets+air+kGround+kFlat,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+        if (!ok_) error_=noise_.error()+weather_.error()+place_.error()+flat_.error();
         return ok_;
     }
 
@@ -159,7 +154,7 @@ public:
         const double high=planet::length(f.eye)-(p ? p->sky.radius : 0), far=p ? p->sky.radius*.05 : 0;        // from orbit a shadow lies under its own cloud
         const bool wanted=p && through_ && quality_.roof>0 && high<far*1.1 && planet::dot(up,sun)>-.12;
         if (p) p->light=nullptr;
-        if (wanted && noise_.ready() && p->painted && air.roofed(dev,quality_.roof,quality_.roofs)) {
+        if (wanted && noise_.ready() && p->painted && lit(dev) && air.roofed(dev,quality_.roof,quality_.roofs)) {
             const int S=quality_.roof; const double want=std::max(high*4,quality_.roofs>1 ? 12e3 : 16e3), half=std::exp2(std::ceil(std::log2(want)-.25));
             const auto lay=[&] {
                 const int rows=instant_ || !p->covered ? S : std::max(1,S/8); auto& c=p->laid;
@@ -212,7 +207,7 @@ private:
 uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o;
 void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
 )";
-    Program veil_; gfx::TextureHandle thin_; int wait_=0; bool through_=true;
+    Program veil_; gfx::TextureHandle thin_; int wait_=0; bool through_=true, built_=false;
     Program roof_, rays_, calm_, shine_; std::array<gfx::TextureHandle,6> shafts_; int across_=0, lines_=0;      // three slabs as marched, the same smoothed
     // As kBlock.
     static constexpr int kStorms=10;
@@ -233,8 +228,25 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
 
     static constexpr double kWider=8;
     // Light in the air under the clouds: a march at a part of the resolution, three slabs at once, smoothed over the four by four points its uneven steps repeat in.
+    // The programs of the light are asked for when somebody first comes under the clouds, and built behind the picture.
+    bool lit(gfx::Device& dev) {
+        if (!built_) {
+            built_=true;
+            const auto of=[](Program::Desc d) { d.behind=true; return d; }; const std::string eye=std::string(kPlaceGlsl)+kView+kLensGlsl, sky=std::string(kBlock)+kSky;
+            roof_.init(dev,"light under the clouds",of({"#define uFluff tex1\n#define uNear tex2\n#define uWorld tex3\n#define uNoise tex0\nuniform highp sampler3D tex0,tex1; uniform sampler2D tex2,tex3;\n"+std::string(kHit)+sky+kSheets+kBody+"#define LOOKS "+std::to_string(quality_.roofSteps)+"\n"+kRoof,4,2}));
+            if (quality_.rays>0) {
+                const std::vector<gfx::PixelFormat> three(3,gfx::PixelFormat::RGBA16F);
+                rays_.init(dev,"shafts of light",of({eye+VolumePass::kShared+sky+CloudAir::glsl(4)+kGround+kRays,7,3,three}));
+                calm_.init(dev,"shafts of light, smoothed",of({eye+kCalm,4,1,three}));
+                shine_.init(dev,"shafts of light in the picture",of({eye+kShine,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true}));
+            }
+        }
+        const bool on=roof_.ready(dev); if (const auto e=roof_.error()+rays_.error()+calm_.error()+shine_.error(); !e.empty() && error_.empty()) std::fprintf(stderr,"%s\n",(error_=e).c_str());
+        return on;
+    }
     void shafts(gfx::Device& dev, Planet& p, const Frame& f) {
-        if (!rays_.valid() || !p.light || !p.light->roofed() || !p.drawn) return;
+        if (quality_.rays<=0 || !p.light || !p.light->roofed() || !p.drawn) return;
+        const bool a=rays_.ready(dev), b=calm_.ready(dev), c=shine_.ready(dev); if (!a || !b || !c) return;
         const int h=std::min(quality_.rays,std::max(2,f.height/2)), w=std::max(2,h*f.width/std::max(f.height,1));
         if (w!=across_ || h!=lines_) { for (auto& t:shafts_) { drop(dev,t); t=target(dev,w,h,gfx::PixelFormat::RGBA16F,false,"shafts of light"); if (!t.valid()) return; } across_=w; lines_=h; }
         const double k=std::max(1.,planet::length(f.eye)-p.sky.radius>0 ? (planet::length(f.eye)-p.sky.radius)/2500 : 1); p.slab[0]=0; p.slab[1]=float(1500*k); p.slab[2]=float(9000*k);
@@ -330,7 +342,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
             if (!p.world.valid()) p.world=sheet();
             if (!openTargets(dev,{p.world},false,true)) return;
             paint(dev,p,p.block,whole); dev.endPass(); p.painted=true; p.worldAge=p.age;
-        } else if (p.row<0 && (p.age-p.worldAge)*std::fabs(p.sky.windMS)>2e4) {
+        } else if (p.row<0 && (p.age-p.worldAge)*std::fabs(p.sky.windMS)>(quality_.parts>1 ? 1.2e5 : 2e4)) {      // a phone lets the wind carry the old sheet longer: a strip costs it as much as the clouds of the whole picture
             if (!p.spare.valid()) p.spare=sheet();
             p.row=0; p.nextAge=p.age; std::copy(p.two,p.two+4,p.nextTwo);
         }
@@ -418,6 +430,9 @@ float cloudDepth(vec2 w){ float x=clamp(w.x*1.1,0.,1.); return cDeck.z*(x*1.2+x*
 )";
     static constexpr const char* kSheets=R"(
 vec3 gFar=vec3(0.), gNear=vec3(0.);     // how far the air around has come since the sheets were drawn, once for a ray
+#ifdef CALM
+#define drift belt     // the storms turn only when the sheets are drawn anew, a third of a pixel from orbit
+#endif
 void weatherFrom(vec3 n){ gFar=drift(n,cGale.z)-n; gNear=cSheet[0].w>0.?drift(n,cSheet[1].w)-n:vec3(0.); }
 vec2 weatherFar(vec3 n){ return weatherGet(textureLod(uWorld,mapUv(normalize(n+gFar)),0.)); }
 vec2 weatherAt(vec3 at,float foot){ vec3 n=normalize(at+gNear); float k=dot(n,cSheet[0].xyz); if(cSheet[0].w>0.&&k>.8){ vec2 g=vec2(dot(n,cSheet[1].xyz),dot(n,cSheet[2].xyz))/k*cGale.w; float m=max(abs(g.x),abs(g.y));
