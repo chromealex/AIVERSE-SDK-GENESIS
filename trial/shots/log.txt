@@ -1,24 +1,10 @@
-67:tyrannosaurus found none 1 s
-["load",{"body":"earth","craft":null,"lat":-10.957878726396302,"lon":-14.084120029543447,"distance":21261246.773358632,"ground":0,"tilt":0,"heading":0,"altitude":21261246.773358636,"share":0,"flying":false,"frames":11,"tiles":0,"between":0,"galaxy":0,"sun":{"lat":-23.431422172321817,"lon":-62.785532615663406,"real":true},"shadow":false,"eye":{"lat":-10.957878726396302,"lon":-14.084120029543445},"radius":6371000,"cloudPace":5400,"orbit":true,"sea":false,"bed":null,"near":false}]
-67:triceratops found {"body":"earth","lat":53.70297651742529,"lon":-66.66836791707185,"distance":39.705349999999996,"tilt":80,"heading":0,"file":"triceratops","name":"Трицератопс","latin":"Triceratops horridus","real":true,"past":true,"known":"сотни черепов, отпечатки крупной чешуи с бугорками","guess":"окраска, складки кожи и поведение","as":null} 6 s
-  far {"fps":15,"p95":74,"max":80} height 32.5 ground 36 [["triceratops",1,159],["triceratops",2,909],["tyrannosaurus",2,1344],["tyrannosaurus",2,2434]]
-  herd {"fps":11,"p95":95,"max":98} height 6.2 ground 36 [["triceratops",1,40],["tyrannosaurus",2,1248],["tyrannosaurus",2,2394],["triceratops",2,2579]]
-  near {"fps":7,"p95":157,"max":423} height 3.1 ground 34 [["triceratops",3,26],["tyrannosaurus",1,1296],["edmontosaurus",9,1829]]
-  memory of wasm MB {"engine":162725888,"workers":[0,0,0],"fresh":[0,0,0],"jobs":[0,0,0],"rest":16.89999999999997,"breaths":0,"hired":0,"packs":0,"quiet":25,"high":0,"held":["earth-now","earth"]}
-67:edmontosaurus found {"body":"earth","lat":53.67658735840273,"lon":-66.70512674923289,"distance":107.03790226440098,"tilt":80,"heading":0,"file":"edmontosaurus","name":"Эдмонтозавр","latin":"Edmontosaurus annectens","real":true,"past":true,"known":"целые мумии с кожей, гребень на шее, шипы вдоль хвоста, копыта; ходил стадами","guess":"окраска, складки кожи и поведение","as":null} 1 s
-  far {"fps":14,"p95":80,"max":87} height 18.5 ground 36 [["edmontosaurus",8,419],["triceratops",3,1673],["triceratops",3,1813],["triceratops",1,2127]]
-  herd {"fps":12,"p95":93,"max":98} height 18.7 ground 36 [["edmontosaurus",8,107],["triceratops",3,1406],["triceratops",3,1611],["triceratops",1,2015]]
-  near {"fps":9,"p95":120,"max":389} height 5.8 ground 36 [["edmontosaurus",8,48],["triceratops",3,1359],["triceratops",3,1578],["triceratops",1,1999]]
-  memory of wasm MB {"engine":175243264,"workers":[103284736,103284736,103284736],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":21.624000000000034,"breaths":0,"hired":0,"packs":0,"quiet":48,"high":0,"held":["earth-now","earth"]}
-152:stegosaurus found {"body":"earth","lat":38.43947414133095,"lon":-33.41401801935511,"distance":59.3666,"tilt":80,"heading":0,"file":"stegosaurus","name":"Стегозавр","latin":"Stegosaurus stenops","real":true,"past":true,"known":"полные скелеты, 17 пластин в два ряда, четыре шипа на хвосте","guess":"окраска, складки кожи и поведение","as":null} 7 s
-  far {"fps":15,"p95":75,"max":82} height 49.3 ground 86 [["stegosaurus",4,237],["stegosaurus",1,1301],["stegosaurus",2,1896],["stegosaurus",4,2003]]
-  herd {"fps":11,"p95":99,"max":105} height 10.2 ground 86 [["stegosaurus",4,59],["stegosaurus",1,1175],["stegosaurus",2,1725],["stegosaurus",4,1875]]
-  near {"fps":11,"p95":93,"max":102} height 3.2 ground 86 [["stegosaurus",4,27],["stegosaurus",1,1154],["stegosaurus",2,1694],["stegosaurus",4,1852]]
-  memory of wasm MB {"engine":175243264,"workers":[103284736,103284736,103284736],"fresh":[78118912,78118912,78118912],"jobs":[0,0,0],"rest":19.836999999999954,"breaths":0,"hired":0,"packs":0,"quiet":22,"high":0,"held":["earth-now","earth"]}
-152:allosaurus not in this build
-152:diplodocus not in this build
-152:brachiosaurus not in this build
-67:ankylosaurus not in this build
-124:iguanodon not in this build
-210:plateosaurus not in this build
-210:coelophysis not in this build
+67:tyrannosaurus found none 0 s
+["load",{"body":"earth","craft":null,"lat":-10.957810871068794,"lon":-16.150109992802317,"distance":21261246.773358632,"ground":0,"tilt":0,"heading":0,"altitude":21261246.773358632,"share":0,"flying":false,"frames":10,"tiles":0,"between":0,"galaxy":0,"sun":{"lat":-23.431357223240997,"lon":-64.85152257892229,"real":true},"shadow":false,"eye":{"lat":-10.957810871068798,"lon":-16.150109992802317},"radius":6371000,"cloudPace":5400,"orbit":true,"sea":false,"bed":null,"near":false}]
+67:triceratops found {"body":"earth","lat":53.70297651742529,"lon":-66.66836791707185,"distance":31.76428,"tilt":74,"heading":0,"file":"triceratops","name":"Трицератопс","latin":"Triceratops horridus","real":true,"past":true,"known":"сотни черепов, отпечатки крупной чешуи с бугорками","guess":"окраска, складки кожи и поведение","as":null} 6 s
+  herd {"fps":22,"p95":51,"max":55} height 8.4 ground 36 [["triceratops",1,32],["tyrannosaurus",2,1241],["tyrannosaurus",2,2391],["triceratops",2,2570]]
+  near {"fps":10,"p95":105,"max":113} height 2.7 ground 35 [["triceratops",1,16],["tyrannosaurus",2,1229],["tyrannosaurus",2,2387],["triceratops",2,2555]]
+  memory of wasm MB {"engine":142868480,"workers":[86507520,86507520,86507520],"fresh":[86507520,86507520,86507520],"jobs":[0,0,0],"rest":21.89199999999999,"breaths":0,"hired":0,"packs":0,"quiet":23,"high":0,"held":["earth-now","earth"]}
+67:edmontosaurus found {"body":"earth","lat":53.697407764971665,"lon":-66.68784952030472,"distance":89.97640000000001,"tilt":74,"heading":0,"file":"edmontosaurus","name":"Эдмонтозавр","latin":"Edmontosaurus annectens","real":true,"past":true,"known":"целые мумии с кожей, гребень на шее, шипы вдоль хвоста, копыта; ходил стадами","guess":"окраска, складки кожи и поведение","as":null} 1 s
+  herd {"fps":19,"p95":67,"max":118} height 0 ground 35 [["edmontosaurus",9,86],["triceratops",2,1226],["triceratops",1,1496],["tyrannosaurus",2,2233]]
+  near {"fps":10,"p95":110,"max":120} height 7.6 ground 35 [["edmontosaurus",9,45],["triceratops",2,1184],["triceratops",1,1461],["tyrannosaurus",2,2191]]
+  memory of wasm MB {"engine":151257088,"workers":[86507520,86507520,86507520],"fresh":[86507520,86507520,86507520],"jobs":[0,0,0],"rest":21.633999999999936,"breaths":0,"hired":0,"packs":0,"quiet":23,"high":0,"held":["earth-now","earth"]}
