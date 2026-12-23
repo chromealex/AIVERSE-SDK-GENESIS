@@ -252,7 +252,7 @@ private:
     /// up, so the share has a floor, higher the farther off. A function of the level alone, or neighbours would tear.
     double split(int level, double radius, double pixel) const {
         const double full=radius*planet::kPi/2*std::ldexp(1.0,-level)/kGrid/pixel*fine*town;
-        return full*std::clamp(std::sqrt(over/full),.14+.41*std::clamp(std::log2(full/1500)/4,0.0,1.0),1.0);
+        return full*std::clamp(std::sqrt(over/full),.14+rise*std::clamp(std::log2(full/1500)/4,0.0,1.0),1.0);
     }
     /// What the ground in front hides: for every direction around the eye the slope to the highest ground known there so far. Every
     /// tile is a draw or two, and a man on a plain had 1600 of 2100 behind the bulge of the planet and the nearest rise.
@@ -303,6 +303,9 @@ public:
     /// Pixels a square of the mesh must be wide on the screen, or every second knot is left out. The card works on blocks of two by two
     /// pixels: triangles of four pixels cost the long shader of the ground two or three times over. Light and grain come from the textures. 0: never.
     double coarse=5;
+    /// Metres: whoever is lower than this gets the ground of this height. An eye at one centimetre sees all but its own feet edge on, at
+    /// the Moon 111 tiles do instead of the 142 of an eye taken for 1.5 m high. `rise`: how much sooner far ground is split, for mountains stand up.
+    double stand=.5, rise=.41;
     double town=1;                  // between houses a coarser ground does: streets lie on it, its heights are measured every thirty metres
     double fine=.9;
     int wanted=0, have=0;
@@ -513,7 +516,7 @@ void main() {
     /// `within`: nothing is seen farther than this, as under water.
     void choose(const Frame& f, double pixel, const float3 (&planes)[4], bool sea, View& out, double within=1e30) {
         pixel=std::max(pixel,2*std::tan(.31)/1440);          // finer screens get the same ground
-        over=std::max(std::fabs(f.altitude),1.5);
+        over=std::max(std::fabs(f.altitude),stand);
         out.tiles.clear();
         const double R=f.radius, eye=planet::length(f.eye);
         const auto side=[&](Vec c, double reach) {
