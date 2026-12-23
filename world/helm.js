@@ -79,7 +79,7 @@ function mount(parent, o) {
     }
     // What of the rings is measured and what is not, said where the blocks are near.
     let ring = null; if (m === 'fly') try { ring = v.ring; } catch (_) {}
-    if (ring && ring.distance < 1e6) { const s = T(ring.drawn > 1 ? 'Глыбы посчитаны, пыль усилена' : 'Глыбы посчитаны по измерениям'); if (tale.textContent !== s) tale.textContent = s; } else ring = null;
+    if (ring && ring.distance < 1e6) { const s = T(ring.drawn > 1 ? 'Глыбы посчитаны, пыль усилена' : 'Глыбы посчитаны по измерениям') + (ring.flow > 1.5 ? ' · ' + T('время идёт быстрее') + ' ×' + Math.round(ring.flow) : ''); if (tale.textContent !== s) tale.textContent = s; } else ring = null;
     keys.classList.toggle('away', !list || !(pinned || performance.now() < until)); tale.hidden = !ring || !keys.classList.contains('away'); up.hidden = m !== 'swim'; out.hidden = o.orbit === false || !(m === 'fly' || m === 'walk' || m === 'low' || m === 'air'); ask.hidden = !list; free.hidden = !own; ask.setAttribute('aria-pressed', pinned);
     // The letters on the buttons, while the hands are on the keys.
     const near = !!list && m !== 'orbit';

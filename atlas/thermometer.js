@@ -80,13 +80,14 @@ function read(v,w,moon){
   if(!v)return null;const s=v.state(),own=s.temperature;if(own&&isFinite(own.c))return {range:[-100,60],...own};
   w=w||{};const st=moon||part(v,s),g=v.stage&&v.stage.g||v.g||w.g||null;const id=w.id||(g&&/^(Earth|Venus|Mars|Titan)$/.test(g.name)?g.name.toLowerCase():'');
   if(/^(belt|ring|craft)$/.test(w.kind||'')||v.live&&v.live===v.probe||s.rings||s.craft)return null;
-  if(s.dive&&isFinite(s.dive.temperatureC)){const sea=s.dive.depthM!=null;if(sea||s.altitude<=0||s.dive.windMs!=null)return {c:s.dive.temperatureC,kind:sea?'water':s.altitude>0?'cloud':'gas',basis:sea?id==='earth'?'climate':'model':/^measured/.test(s.dive.basis)?'probe':'model',range:sea?[-10,40]:[-250,50]};}
+  const k=w.then&&w.then.times||1,warmer=c=>(c+273.15)*k-273.15;      // another age of a body that has only its share of sunlight to go by (world/era.js)
+  if(s.dive&&isFinite(s.dive.temperatureC)){const sea=s.dive.depthM!=null;if(sea||s.altitude<=0||s.dive.windMs!=null)return {c:sea?s.dive.temperatureC:warmer(s.dive.temperatureC),kind:sea?'water':s.altitude>0?'cloud':'gas',basis:sea?id==='earth'?'climate':'model':k===1&&/^measured/.test(s.dive.basis)?'probe':'model',range:sea?[-10,40]:[-250,50]};}
   if(w.kind==='star'||w.kind==='companion')return w.meanC==null?null:{c:w.meanC,kind:'star',basis:'light',range:[0,roomy(w.meanC*1.05)]};
-  const giant=w.kind==='planet'&&w.radiusKm>20000&&!w.atlas;if(giant)return w.meanC==null?null:{c:w.meanC,kind:'cloud',basis:'mean',range:[-250,50]};
+  const giant=w.kind==='planet'&&w.radiusKm>20000&&!w.atlas;if(giant)return w.meanC==null?null:{c:warmer(w.meanC),kind:'cloud',basis:k===1?'mean':'model',range:[-250,50]};
   const d=st&&st.cam.dir,sun=st&&(st.sunDir||st.sun),lat=isFinite(s.lat)?s.lat:d?latOf(d):0,lon=isFinite(s.lon)?s.lon:d?lonOf(d):0,dec=sun?latOf(sun):0;
   let hour=12;if(sun){const back=window.GenesisDaytime&&id?window.GenesisDaytime.sense(w.id?w:{id}):1;hour=((12+back*(((lon-lonOf(sun)+540)%360+360)%360-180)/15)%24+24)%24;}
-  const ground=isFinite(s.ground)?s.ground:0,up=ground+Math.max(0,isFinite(s.altitude)?s.altitude:0),high=up/1000,shift=w.shift||0;
-  const say=(near,c,top,basis,range)=>{const on=up-Math.max(ground,0)<100,out=high>top;return {c:(out||on?near:c)+shift,kind:out?'below':on?'near':'air',basis:shift?'model':basis,range};};
+  const ground=isFinite(s.ground)?s.ground:0,up=ground+Math.max(0,isFinite(s.altitude)?s.altitude:0),high=up/1000,shift=w.shift||0,grown=c=>k===1?c+shift:warmer(c);
+  const say=(near,c,top,basis,range)=>{const on=up-Math.max(ground,0)<100,out=high>top;return {c:grown(out||on?near:c),kind:out?'below':on?'near':'air',basis:shift?'model':basis,range};};
   if(id==='earth'){
     const lean=clamp(Math.sin(dec*RAD)/Math.sin(23.44*RAD),-1,1),n=today(),wave=q=>-Math.cos((n-q+10)/365.25*2*Math.PI),lag=30,x=Math.abs(wave(0)-lean)<.03?wave(lag):lean*Math.cos(lag/365.25*2*Math.PI);   // the Sun of this very day tells spring from autumn, a chosen one does not
     const e=earth(lat,lon,x,hour,ground,up);return e&&say(e.near,e.c,AIR.earth.top,'climate',[-100,60]);
@@ -101,10 +102,10 @@ function read(v,w,moon){
     return say(e.near,e.c,roof(g),'model',around(Math.min(g.warmC[0],skin),g.warmC[1]+10));
   }
   if(w.meanC!=null){
-    const [cold,hot]=DAY[id]||[w.minC,w.maxC];if(cold==null||hot-cold<4)return {c:w.meanC,kind:'ground',basis:'mean',range:around(w.meanC-40,w.meanC+40)};
-    return {c:bare(cold,hot,lat,dec,hour),kind:'ground',basis:'extremes',range:around(cold-20,hot)};
+    const [cold,hot]=DAY[id]||[w.minC,w.maxC];if(cold==null||hot-cold<4)return {c:warmer(w.meanC),kind:'ground',basis:k===1?'mean':'model',range:around(warmer(w.meanC)-40,warmer(w.meanC)+40)};
+    return {c:warmer(bare(cold,hot,lat,dec,hour)),kind:'ground',basis:k===1?'extremes':'model',range:around(Math.max(-273,warmer(cold)-20),warmer(hot))};
   }
-  if(w.au>0){const c=273/Math.sqrt(w.au)-273.15;return {c,kind:'ground',basis:'distance',about:true,range:around(c-40,c+40)};}
+  if(w.au>0){const c=warmer(273/Math.sqrt(w.au)-273.15);return {c,kind:'ground',basis:'distance',about:true,range:around(c-40,c+40)};}
   return null;
 }
 const around=(a,b)=>{const q=step(b-a);return [Math.max(-273,Math.floor(a/q)*q),Math.ceil(b/q)*q];};
