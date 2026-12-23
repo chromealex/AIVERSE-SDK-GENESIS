@@ -182,9 +182,7 @@ public:
             const auto h=dev.createPipeline(p); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h; };
         lit_=make(lit,h_.textures+2,4,"wrecks",0); bare_=make(sheet,2,2,"wrecks sheet",1); near_=make(close,2,2,"wrecks close",1); cast_=make(cast,0,1,"wrecks shadow",2);
         grownLit_=make(lit,h_.textures+3,4,"rusticles",0,true); grownBare_=make(sheet,3,2,"rusticles sheet",1,true); grownNear_=make(close,3,2,"rusticles close",1,true); grownCast_=make(cast,1,1,"rusticles shadow",2,true);
-        gfx::TextureDesc d; d.width=d.height=kSide; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=kSkins; d.mipLevels=11; d.mipmaps=true;
-        d.label="wreck forms"; form_=dev.createTexture(d); d.label="wreck looks"; look_=dev.createTexture(d);
-        d={}; d.width=kRow*4; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="rusticle places"; grownAt_=dev.createTexture(d);
+        sheets(dev,1); gfx::TextureDesc d; d.width=kRow*4; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="rusticle places"; grownAt_=dev.createTexture(d);
         return lit_.valid() && bare_.valid() && near_.valid() && cast_.valid() && form_.valid() && look_.valid() && grownLit_.valid() && grownBare_.valid() && grownNear_.valid() && grownCast_.valid();
     }
 
@@ -225,7 +223,8 @@ public:
         return names;
     }
     bool skin(gfx::Device& dev, int i, const std::uint8_t* form, const std::uint8_t* look) {
-        if (i<0 || i>=kSkins || !form_.valid()) return false; bool good=true;
+        if (i<0 || i>=kSkins || (side_<kSide && !sheets(dev,kSide))) return false;
+        bool good=true;
         for (int level=0,size=kSide;size>0;++level,size/=2) for (int k=0;k<2;++k) {
             gfx::TextureUploadDesc d; d.mipLevel=level; d.arrayLayer=i; d.width=d.height=size; d.rowPitchBytes=kSide*4; d.data=(k ? look : form)+std::size_t(2*kSide-2*size)*kSide*4;
             good=dev.updateTextureRegion(k ? look_ : form_,d) && good;
@@ -245,6 +244,14 @@ public:
     }
 
 private:
+    /// The surfaces, 56 MB: a texel of each until the first wreck is asked for.
+    bool sheets(gfx::Device& dev, int side) {
+        for (auto* t:{&form_,&look_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; }
+        gfx::TextureDesc d; d.width=d.height=side; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=kSkins; d.mipLevels=side>1 ? 11 : 1; d.mipmaps=side>1;
+        d.label="wreck forms"; form_=dev.createTexture(d); d.label="wreck looks"; look_=dev.createTexture(d);
+        side_=side; return form_.valid() && look_.valid();
+    }
+    int side_=0;
     static constexpr double kAsk=2e4, kDrawn=2500;      // metres: a model is asked for, a hull is drawn at all
     struct Point { float at[3], rise; std::uint8_t normal[4], tint[4]; };      // tint.w: 0 sound, 1 eaten away
     //      // rise: metres above the keel along the plates of a hull, 0 elsewhere; normal.w: number of the finish

@@ -74,7 +74,6 @@ public:
         const std::string head=std::string(kPlaceGlsl)+kBlock+kTorchGlsl+kNoise+kRing, shade=head+kShape+kLight;
         ok_=meshes(dev) && far_.init(dev,"rings",{std::string("in vec2 vUv; layout(location=0) out vec4 o;\n")+shade+kLensGlsl+kFar,3,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
         if (ok_) ok_=pipeline(dev,body_,bodyShader_,"ring blocks",head+kShape+kVertex,shade+kFragment,false) && pipeline(dev,cast_,castShader_,"ring block shadows",head+kShape+kCast,"void main(){}\n",true);
-        for (auto& m:map_) { gfx::TextureDesc d; d.width=d.height=quality_.shadow; d.format=gfx::PixelFormat::Depth; d.renderTarget=true; d.compare=true; d.label="ring shadows"; m=dev.createTexture(d); ok_=ok_ && m.valid(); }
         if (error_.empty()) error_=far_.error();
         if (!ok_ && error_.empty()) error_="rings: "+dev.lastError();
         return ok_;
@@ -99,7 +98,7 @@ public:
         for (auto& l:lists_) l.clear();
         for (auto& l:casts_) l.clear();
         const auto t0=std::chrono::steady_clock::now(); r->near=r->set.blocks && gather(*r,f); gatherMs_=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t0).count();
-        if (!r->near) return;
+        if (!r->near || !maps(dev)) { r->near=false; return; }
         castCount_=drawnCount_=0; for (const auto& l:lists_) drawnCount_+=int(l.size());
         for (const auto& l:casts_) castCount_+=int(l.size());
         upload(dev,lists_,drawn_,bodies_); upload(dev,casts_,cast2_,casters_);
@@ -191,6 +190,12 @@ public:
     int casting() const { return castCount_; }
     double gatherMs() const { return gatherMs_; }
     const std::string& error() const { return error_; }
+    /// The shadows of the stones, 32 MB: only while stones are drawn one by one.
+    void rest(gfx::Device& dev, int body) override {
+        if (!rings_.count(body)) return;
+        for (auto& m:map_) drop(dev,m);
+        for (auto& [i,r]:rings_) for (auto& q:r->shade) q.there=false;
+    }
     void shutdown(gfx::Device& dev) override {
         for (auto& [i,r]:rings_) drop(dev,r->map);
         rings_.clear(); far_.shutdown(dev); for (auto& m:map_) drop(dev,m);
@@ -228,6 +233,11 @@ private:
     // Blocks go to the GPU in a texture, two points each: the engine's GL backend has no streams that step per instance.
     struct Table { gfx::TextureHandle maps[3]; int rows[3]={}, at=0; gfx::TextureHandle now() const { return maps[at]; } };
 
+    bool maps(gfx::Device& dev) {
+        bool all=true;
+        for (auto& m:map_) if (!m.valid()) { gfx::TextureDesc d; d.width=d.height=quality_.shadow; d.format=gfx::PixelFormat::Depth; d.renderTarget=true; d.compare=true; d.label="ring shadows"; m=dev.createTexture(d); all=all && m.valid(); }
+        return all;
+    }
     Ring* find(const Frame& f) { const auto i=rings_.find(f.body); return !ok_ || i==rings_.end() || f.pixels<1 ? nullptr : i->second.get(); }
 
     static std::uint32_t hash(std::uint32_t x, std::uint32_t y, std::uint32_t z, std::uint32_t s) {
