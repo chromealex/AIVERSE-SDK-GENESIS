@@ -86,7 +86,7 @@ int main() {
                     VentThing q; std::memcpy(&q,out.data()+p,sizeof q); p+=sizeof q;
                     const Vec w=mid+Vec{q.at[0],q.at[1],q.at[2]};
                     const double off=length(w)-bed.radius()-bed.height(normalize(w),.05);
-                    if (own && v.smoke==Volcano::Carbonate) check(off>15 && off<61,id+": a mouth at the tip of a tower, m over the bed",off);       // the towers are models of Wrecks.h
+                    if (own && v.smoke==Volcano::Carbonate && q.kind==VentThing::Seep) check(off>15 && off<61,id+": a mouth at the tip of a tower, m over the bed",off);       // the towers are models of Wrecks.h; its animals sit on the bed
                     else check(std::fabs(off)<.05,id+": stands on the bed, m off",off);
                     check(q.size>0 && q.size<=60,id+": size",q.size);
                 }

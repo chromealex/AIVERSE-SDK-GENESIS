@@ -11,6 +11,7 @@
 #include "GasGrow.h"
 #include "SeaKinds.h"
 #include "Sheet.h"
+#include "../planet/Scars.h"
 #include "VentGrow.h"
 #include "../planet/Scars.h"
 #include "../planet/Seabed.h"
@@ -50,6 +51,7 @@ constexpr Grow kGrow[]{
     {"grass",world::Meadow::grow},
     {"fallen",planet::felled::grow},
     {"vents",world::growVentTile},
+    {"inside",world::growTape},
     {"smokes",world::growTape},
     {"plumes",world::growTape},
     {"floes",world::Keels::grow},
@@ -187,6 +189,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int 
 EMSCRIPTEN_KEEPALIVE int world_terrain(int body, int z, int x, int y, const std::uint8_t* pixels, int size, const char* sources) { return heightsOf[std::size_t(body)]->terrain(z,x,y,{pixels,std::size_t(size)},sources); }
 /// The picture of a piece of land (planet/Scars.h), RGBA; no size: it did not come and is not asked for again.
 EMSCRIPTEN_KEEPALIVE int world_plot(int body, const char* id, const std::uint8_t* rgba, int w, int h) { auto* s=planet::scarsOf(bodies[std::size_t(body)].get()); return s && s->plot(id,w,h,rgba); }
+/// A map tile with the line of the sea, shore/z/x/y.
+EMSCRIPTEN_KEEPALIVE int world_shore(int body, int z, int x, int y, const std::uint8_t* tile, int size) { return heightsOf[std::size_t(body)]->shore(z,x,y,{tile,std::size_t(size)}); }
 EMSCRIPTEN_KEEPALIVE int world_ice(int body, const char* name, const std::uint8_t* raw, int size) { return heightsOf[std::size_t(body)]->sheet(name,{raw,std::size_t(size)}); }
 /// Returns the number of bytes at world_grown().
 EMSCRIPTEN_KEEPALIVE int world_grow(const char* layer, int body, int face, int level, int x, int y) {
@@ -297,6 +301,6 @@ EMSCRIPTEN_KEEPALIVE int world_town_grow(int body, int kind, int detail, int x, 
 EMSCRIPTEN_KEEPALIVE const char* world_landmark(int i) { return i>=0 && i<int(town::kLandmarks.size()) ? town::kLandmarks[std::size_t(i)].name : ""; }
 EMSCRIPTEN_KEEPALIVE int world_landmark_cell(int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return int((.5-std::asinh(std::tan(w.lat*planet::kPi/180))/(2*planet::kPi))*16384)<<16|int((w.lon/360+.5)*16384); }
 // A small thing stands on the ground as it is drawn close up, a building on the ground of the measured heights.
-EMSCRIPTEN_KEEPALIVE double world_landmark_high(int body, int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return bodies[std::size_t(body)]->height(planet::direction(w.lat,w.lon),w.clear<5 ? .5 : 30); }
+EMSCRIPTEN_KEEPALIVE double world_landmark_high(int body, int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return w.level>-1e8 ? w.level : bodies[std::size_t(body)]->height(planet::direction(w.lat,w.lon),w.clear<5 ? .5 : 30); }
 EMSCRIPTEN_KEEPALIVE double world_height(int body, double x, double y, double z, double step) { return bodies[std::size_t(body)]->height({x,y,z},step); }
 }

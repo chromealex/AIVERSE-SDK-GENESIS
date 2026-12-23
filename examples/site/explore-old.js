@@ -153,7 +153,7 @@ sky.addEventListener('webglcontextlost',e=>{if(e.target.width<200||!e.target.off
   if(!first){const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');$('#cap').textContent=t;spots.hidden=false;say(t);return;}
   setTimeout(()=>{for(const v of [moon,view,solar])try{if(v)v.dispose();}catch(q){console.warn(q);}moon=view=solar=landed=null;made.view=made.solar=null;const c=document.createElement('canvas');live.replaceWith(c);live=c;other.replaceChildren();if(now)land(now);},400);},true);
 let reading=false,aside=0;                  // the «Atlas» tab, and how far the planet has moved aside for it
-function anchor(){const a=middle();if(!aside||thin())return a;const k=(p,q)=>p+(q-p)*aside;return {x:k(a.x,1),y:k(a.y,.52),radius:k(a.radius,.42)};}
+function anchor(){const a=middle();if(!aside)return a;const k=(p,q)=>p+(q-p)*aside;if(thin())return {x:.5,y:k(a.y,.53),radius:k(a.radius,Math.min(.36,sky.clientWidth*.43/sky.clientHeight))};return {x:k(a.x,.65),y:k(a.y,.46),radius:k(a.radius,Math.min(.37,innerWidth*.29/sky.clientHeight))};}
 function middle(){
   if(thin()){const h=sky.clientHeight,w=sky.clientWidth;return {x:.5,y:.56,radius:Math.min(.37,w*.4/h)};}
   const w=innerWidth,h=sky.clientHeight,g=(innerWidth>1100?clamp(innerWidth*.27,330,430):300)+edge()+70,l=w*.33,room=w-l-g;const top=innerWidth>1360&&innerHeight>830?200:142,r=Math.max(60,Math.min(.37*h,room*.52,(h-top-150)/2));return {x:(l+room*.5)/w,y:clamp((top+r)/h,.5,.6),radius:r/h};   // clear of the clock above and of the places below
@@ -475,11 +475,12 @@ async function seek(id){                     // a moon seen only as a point, or 
 }
 new ResizeObserver(()=>{wheel.refit();moons.refit();lay();place();paint();}).observe(box);
 // ---- two tabs: «Планеты» is the live planet alone, «Атлас» moves it aside and opens the article about it --------------
-const paper=window.GenesisArticle($('#article'),{gauges:$('#gauges'),worlds,open:id=>go(id),
+const paper=window.GenesisArticle($('#article'),{gauges:$('#gauges'),worlds,open:(id,leave)=>{if(leave)tab(false);go(id);},ring:()=>sorted(set),view:()=>reading&&landed&&landed===ground(now)&&!(flight&&flight.flying)?active():null,
+  dive(w,p){tab(false);const v=active();if(v)v.go({...p,hour:11});},
   family:async w=>{const h=top(w);if(!h||S.solar&&h.set!=='solar')return [];const all=(S.solar&&await arc(h,h)||[]).filter(x=>!x.group&&!x.card);return w===h||w.like?all:[h,...all];},
   visit(w,i){tab(false);const b=spots.querySelector(`[data-i="${i}"]`);if(b)b.click();},
   onpick(w,id){history.replaceState(null,'','#atlas/'+w.id+'/'+id);}});
-const sheet=(w,species)=>{if(w.cat){paper.leave();stars.paper($('#article'),w);}else paper.show(w,species);};
+const sheet=(w,species)=>{if(w.cat){paper.leave();paper.shelf(w);stars.paper($('#article'),w);}else paper.show(w,species);};
 const where2=()=>{const id=now.group?now.parent:now.id;return reading?'#atlas/'+id:id==='earth'?location.pathname+location.search:'#'+id;};
 let sliding=0;
 function slide(to){cancelAnimationFrame(sliding);const a=aside,t0=performance.now(),ms=calm?0:1100;(function step(){const u=ms?Math.min(1,(performance.now()-t0)/ms):1;aside=a+(to-a)*(u<.5?4*u*u*u:1-Math.pow(2-2*u,3)/2);lay();if(u<1)sliding=requestAnimationFrame(step);})();}
@@ -493,7 +494,7 @@ function tab(on,species,quiet){
 const TITLE=()=>T('GENESIS: другие миры вблизи');
 $('#tabs').addEventListener('click',e=>{const a=e.target.closest('[data-tab]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;e.preventDefault();tab(a.dataset.tab==='atlas');});
 // Over the planet the mouse wheel moves the article: there is nothing else to scroll in this tab.
-box.addEventListener('wheel',e=>{if(!reading||thin()||e.ctrlKey||$('#article').contains(e.target))return;e.preventDefault();$('#article').scrollTop+=e.deltaY*(e.deltaMode?30:1);},{passive:false});
+box.addEventListener('wheel',e=>{if(!reading||thin()||e.ctrlKey||$('#article').contains(e.target)||e.defaultPrevented)return;e.preventDefault();$('#article').scrollTop+=e.deltaY*(e.deltaMode?30:1);},{passive:false});
 addEventListener('genesis:panel',()=>requestAnimationFrame(()=>paint()));
 // Addresses: #mars, #mars@lat,lon,…, #atlas/mars, #atlas/mars/<species>. The blocks that stood under the first screen are in the article of the Earth now.
 async function route(hash){

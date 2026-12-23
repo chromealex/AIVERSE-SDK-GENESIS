@@ -42,8 +42,13 @@ async function plates(base, z, map, sheets) {
   };
 }
 
-/// send(numbers), map(which, width, height, bytes), sheets(corners as floats, count), turns(quaternions, share of small relief): the engine's side.
-async function open(story, base, send, map, sheets, turns) {
+/// tell(numbers), lay(which map, width, height, bytes), spread(corners of the sheets as floats, count), spin(quaternions, count, share of small
+/// relief): the engine's side. Nothing reaches it before begin(): the body that stands at another age now keeps its maps while the next one is
+/// made ready on the way to it.
+async function open(story, base, tell, lay, spread, spin) {
+  let live = false; const kept = new Map(), later = (key, f) => { if (live) return f(); kept.set(key, f); return 1; };
+  const send = s => later('numbers', () => tell(s)), map = (k, w, h, b) => { const c = live ? b : b.slice(); return later('map' + k, () => lay(k, w, h, c)); };
+  const sheets = spread && ((b, n) => later('sheets', () => spread(b, n))), turns = spin && ((q, n, fine) => { const c = live ? q : q.slice(); return later('turns', () => spin(c, n, fine)); });
   const d = story.data, [w, h] = d.cell, globe = await (await fetch(base + 'globe/globe.json')).json(), measured = globe.color === 'measured';
   const [sheet, ground, colour, raw] = await Promise.all([picture(base + 'evolution/maps.jpg'), picture(base + 'globe/ground.jpg'), measured ? picture(base + 'globe/color.jpg') : null, fetch(base + 'globe/height.bin').then(r => r.blob())]);
   const z = await GenesisTime.heights(raw), drift = d.drift && sheets ? await plates(base, z, map, sheets) : null;
@@ -68,6 +73,7 @@ async function open(story, base, send, map, sheets, turns) {
   const LOG = new Set([26, 27]), STEP = new Set([31, 39]);
   return {
     base,
+    begin() { if (live) return; live = true; for (const f of kept.values()) f(); kept.clear(); },
     go(t) {
       const s = story.at(t); want = numbers(s); aim = t; settled = false;
       if (drift) { const [i, k] = drift.find(drift.d.cells, t); goal = [cell(i), cell(i + 1), k]; } else goal = [cell(d.frames[s.i].map), cell(d.frames[s.j].map), s.k];

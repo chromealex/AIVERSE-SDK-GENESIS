@@ -6,10 +6,13 @@
 // over, until wants() is empty; only then may the tile be filled. All files are one of
 //   terrarium/z/x/y   the open Terrain Tiles; their source names are in the header x-amz-meta-x-imagery-sources
 //   ice/n_1_2         examples/atlas/heights/ice, the surface of the polar ice
+//   shore/z/x/y       a tile of the theme `base` of Overture Maps, unzipped: the line of the sea (Shore.h)
 // A height is worked out from the direction and the mesh step alone, in doubles, smooth between the measurements.
+#include "Gorges.h"
 #include "places/Relief.h"
 #include "Ground.h"
 #include "Json.h"
+#include "Shore.h"
 #include <cstring>
 #include <map>
 #include <string>
@@ -28,7 +31,7 @@ public:
         const Json j(json);
         sheetStep=j.number("ice.step"); sheetSize=int(j.number("ice.size"));
         if (sheetStep<=0 || sheetSize<2 || sheetSize>4096 || blocks.size()!=names.size()/2*65536 || geoid.size()!=360*41*2) return false;
-        recent=nullptr; masks.clear(); marks.clear(); sheets.clear(); all.clear(); levels.clear();
+        recent=nullptr; shores.clear(); masks.clear(); marks.clear(); sheets.clear(); all.clear(); levels.clear();
         for (int i=0;j.has("ice.chunks."+std::to_string(i));++i) { int k=0; if (sheetOf(j.word("ice.chunks."+std::to_string(i)),k)) sheets[k]; }
         for (int i=0;j.has("levels."+std::to_string(i));++i) levels.push_back(j.number("levels."+std::to_string(i),dry));
         for (int i=0;j.has("points."+std::to_string(i)+".5");++i) {
@@ -107,6 +110,17 @@ public:
         return true;
     }
 
+    /// The map tile shore/z/x/y; no bytes where the map has none.
+    bool shore(int z,int x,int y,std::span<const std::uint8_t> tile) {
+        if (z!=Shore::kZoom || x<0 || y<0 || x>>z || y>>z) return false;
+        while (shores.size()>=24) {
+            auto old=shores.begin(); for (auto i=shores.begin();i!=shores.end();++i) if (i->second.used<old->second.used) old=i;
+            if (old->second.used>=clock) break;
+            shores.erase(old);
+        }
+        shores.insert_or_assign(key(z,x,y),Coast{Shore(tile),clock,!tile.empty()}); return true;
+    }
+
     double spacing(double step) const override { return !ready || step>12000 ? 0 : std::max(step,3.); }
     bool at(Vec d,double step,Place& o) const override {
         if (spacing(step)<=0) return false;
@@ -148,6 +162,7 @@ public:
             const Vec e=normalize({d.z+1e-9,0,-d.x}), down=a*(-4*add*kRadius/(m.reach*m.reach));
             o.east+=dot(down,e); o.north+=dot(down,cross(d,e));
         }
+        carve(d,step,o.height,o.east,o.north);
         const double deep=o.water>dry ? smooth(0,40,o.water-o.height) : 0;      // the floor of the sea was measured far more coarsely
         o.spacing=finer+(std::max(finer,kSea)-finer)*deep;
         if (town::places::relief(s.lat,s.lon,step,o.height)) { o.east=o.north=std::numeric_limits<double>::quiet_NaN(); o.spacing=std::min(o.spacing,1.); }      // a place made by hand
@@ -168,6 +183,8 @@ private:
         bool rock=false, arctic=false, mixed=false, shore=false;   // coarse sea floor, ArcticDEM, others beside it, a floor measured finely
         std::uint64_t used=0;
     };
+    struct Coast { Shore line; std::uint64_t used=0; bool known=false; };
+    mutable std::unordered_map<std::uint64_t,Coast> shores;
     std::size_t keep;
     bool ready=false;
     double sheetStep=0;
@@ -295,6 +312,19 @@ private:
         }
         return o;
     }
+    static std::uint64_t coastOf(std::uint64_t k) { const int d=zOf(k)-Shore::kZoom; return key(Shore::kZoom,xOf(k)>>d,yOf(k)>>d); }
+    // Low enough for the sea to be near. ArcticDEM stands up to 70 m too high.
+    static bool coastal(std::uint64_t k,const Piece& p) {
+        if (zOf(k)<Shore::kZoom || latitudeOf((yOf(k)+.5)/std::ldexp(1.,zOf(k)))<-60) return false;
+        const float least=*std::min_element(p.raw.begin(),p.raw.end()); return least<(p.arctic ? 80 : 6);
+    }
+    // One height by the line of the map; sea, inland: metres to it. `deep`: the coarse floor of the open sea.
+    static double ashore(double v,double sea,double inland,double deep,double reach,bool finely) {
+        const auto bed=[](double m) { return -.25-.045*std::min(m,60.)-.03*std::max(m-60,0.); };      // a beach, then the slope waves come up
+        if (sea>0) return finely && v<-.5 ? v : bed(sea)+(std::min(deep,bed(reach))-bed(sea))*smooth(.2*reach,reach,sea);
+        if (inland>0) { const double b=bed(std::min(inland,60.)); return b+std::max(v-b,0.)*smooth(2,4,v); }      // the tide goes up the rivers; higher they are the map's own water
+        return std::max(v,std::min(.3-std::max(sea,inland)*.03,1.2));
+    }
     static std::uint64_t reference(std::uint64_t k) { const int d=zOf(k)-9; return key(9,xOf(k)>>d,yOf(k)>>d); }
     static double latitudeOf(double y) { return std::atan(std::sinh(kPi*(1-2*y)))*180/kPi; }
     void lacks(std::uint64_t k,Piece* p,std::vector<std::string>& list) const {
@@ -304,6 +334,7 @@ private:
         const int z=zOf(k);
         const double size=std::ldexp(1.,z), north=latitudeOf(yOf(k)/size), south=latitudeOf((yOf(k)+1)/size);
         if (z>9 && (p ? p->arctic : north>55)) need(reference(k));
+        if (p && coastal(k,*p)) { const auto q=coastOf(k); if (const auto i=shores.find(q); i==shores.end()) list.push_back("shore/"+name(q).substr(10)); else i->second.used=clock; }
         if (north<59 && south>-59) return;
         for (int j=0;j<=16;++j) for (int i=0;i<=16;++i) { double h, share; ice(latitudeOf((yOf(k)+j/16.)/size),(xOf(k)+i/16.)/size*360-180,h,share,&list); }
         if (p) prepare(k,*p,&list);
@@ -364,6 +395,8 @@ private:
             if (!ref) return false;
             lower(k,p,*ref,h);
         }
+        Shore::Mask line; bool mapped=false; const double reach=Shore::reach(latitudeOf(((yOf(k)>>std::max(z-Shore::kZoom,0))+.5)/2048));
+        if (coastal(k,p)) if (const auto i=shores.find(coastOf(k)); i!=shores.end() && i->second.known) mapped=true, line=i->second.line.mask(z,xOf(k),yOf(k),2*kPi*kRadius*std::cos(latitudeOf((yOf(k)+.5)*256/size)*kPi/180)/size,reach);
         const std::size_t before=lacking ? lacking->size() : 0;
         for (int j=0;j<256;++j) {
             const double y=(yOf(k)*256.+j+.5)/size, lat=latitudeOf(y);
@@ -375,6 +408,11 @@ private:
                 if (lacking && lacking->size()>before) return false;
                 if (icy && (lat<0 || z<11 || (p.rock && !p.arctic))) { v=float(frozen); continue; }
                 const int code=lat<-60 ? 0 : codeAt(x,y);
+                if (mapped && code==0) {
+                    const std::size_t at=std::size_t(j*256+i); const double far=-reach, sea=line.sea.empty() ? far : line.sea[at], inland=line.inland.empty() ? far : line.inland[at];
+                    double deep=0; if (sea>0 && !floorAt(x,y,deep)) return false;
+                    v=float(ashore(v,sea,inland,deep,reach,p.shore)); continue;
+                }
                 if (lat<-60) v=std::min(v,-10.f);
                 // The finest tiles leave the sea at zero or have its floor as squares of a kilometre; at some seams of their sources there are pits of 16 km.
                 const bool empty=std::fabs(v)<.5f && (z>10 || p.arctic), flat=z>10 && p.rock && !p.shore && v<-.5f, torn=!p.rock && !p.shore && v<-30;

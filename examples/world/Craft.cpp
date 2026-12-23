@@ -196,7 +196,7 @@ bool Craft::settle(int index, const Body& body, Item& it, double reach) {
 }
 
 bool Craft::pose(int index, const Body& body, Item& it, const Shape* shape, Place& p) {
-    p.size=shape ? shape->size : it.size; p.middle=shape ? shape->middle : 0; p.stands=it.onGround;
+    p.size=shape ? shape->size : it.size; p.middle=shape ? shape->middle : 0; p.stands=it.onGround; p.hangs=!it.hasWay && it.altitude>0;
     if (it.hasWay) {
         const Way& w=it.way;
         p.at=onWay(w,w.anomaly);
