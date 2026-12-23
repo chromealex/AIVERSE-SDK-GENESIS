@@ -7,6 +7,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - World viewer: comet 67P keeps its whole measured mesh, with the ledges and hollows of its neck; before, one height in every direction drew streaks and holes there. So do Arrokoth, Itokawa, Toutatis, Eros and Ida. The camera measures the way to the nearest wall, stones lie on walls and under ledges ([docs](docs/globe.md), `tools/solar/fold.py`).
+- Site: Safari before 16.4 reads the page again (an iPad showed it half empty) and says that the live view needs a newer version; `site.py --publish` refuses scripts with patterns that look back.
 - World viewer: scrub of the town maps is no longer painted as a dark green wood: it lay over the salt of Death Valley with edges like cut paper.
 - Site: the thermometer goes by the same date as snow and leaves, not by a star put higher for daylight; the slider of the year is shown on the main screen (the page had kept it from the panel).
 - Site: every airliner in sight can be pressed, near or far, with the mouse or a finger: a card with its flight, type, height, speed and the age of the measurement, and a flight beside it (`examples/site/planes.js`). Trains too, with the note that they are calculated. Trains again run on real railways: all of them had been taken for tram lines, and a station with many tracks had room for one train ([docs/world-viewer.md](docs/world-viewer.md)).
