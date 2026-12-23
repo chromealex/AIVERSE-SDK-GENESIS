@@ -13,8 +13,8 @@ void must(bool yes, const std::string& what) { if(!yes) { ++bad; std::printf("FA
 using genesis::planet::kPi;
 constexpr double kSgrA=4.30e6*fall::kSun, kM87=6.5e9*fall::kSun, dt=1/60.;
 const double none[2]{0,0};
-Fall over(double mass, double r, bool hang) {
-    Fall f; const double m=fall::seconds(mass)*fall::kLight; f.start(3,2*m,Vec{0,0,1}*(r*m),course::axes(course::looking({0,0,1},{0,1,0})),none,hang); return f;
+Fall over(double mass, double r, bool hang, bool known=true) {
+    Fall f; f.known(known); const double m=fall::seconds(mass)*fall::kLight; f.start(3,2*m,Vec{0,0,1}*(r*m),course::axes(course::looking({0,0,1},{0,1,0})),none,hang); return f;
 }
 /// Light that comes straight down, by the clock of free fall: T + this is the time it left.
 double sent(double r) { const double x=std::sqrt(r/2); return 4*(x*x/2-x+std::log1p(x)); }
@@ -31,23 +31,24 @@ int main() {
     { const Fall s=over(kSgrA,10,true), star=over(10*fall::kSun,1000,true); must(s.person()<2 && s.craft()<2,"Sagittarius A* lets a craft in whole"); must(star.craft()>2 && star.person()>star.craft(),"a hole of ten suns does not"); }
 
     // From far away in free fall, in true time.
-    { Fall f=over(kSgrA,30,false); bool in=false; double wall=0, page=0, own=0, sky=0, r0=0, own0=0, far0=0, earth0=0, sum=0, last=0, fast=0, stop=0, most=0; View was=f.view(); std::string slow;
+    { Fall f=over(kSgrA,30,false); bool in=false; double wall=0, page=0, own=0, start=0, real=0, sky=0, r0=0, own0=0, far0=0, earth0=0, sum=0, last=0, fast=0, stop=0, most=0; View was=f.view(); std::string slow;
       while(f.step(dt) && page<600) {
           page+=dt; const View v=f.view(); near("the far clock against the light of Hole.h",f.rate(),hole::Eye(f.r(),f.v()).look(kPi).shift,1e-6); must(std::isfinite(length(v.eye)+f.v()+f.rate()+f.felt()+f.left()),"a number"); most=std::max(most,turned(was,v)); was=v;
           if(f.r()>2) { near("the Earth's pace over the horizon",f.pace(),f.rate()+(fall::river(f.r())*std::cosh(std::atanh(f.v()))-std::sinh(std::atanh(f.v())))/(1-2/f.r()),1e-6); must(f.pace()>=1,"the Earth is never behind"); fast=std::max(fast,f.pace()); }
           if(r0 && f.r()>2.01) { near("falling from far away",f.pace(),1/(1-2/f.r()),2e-3); sum+=f.pace()*(f.own()-last); near("time on the Earth",f.earth()-earth0,sum,.02); } last=f.own();
-          if(!r0 && f.r()<5 && std::fabs(f.v())<1e-3) { r0=f.r(); own0=f.own(); far0=f.far(); earth0=f.earth(); }
+          if(!r0 && f.running() && std::fabs(f.v())<1e-3) { r0=f.r(); own0=f.own(); far0=f.far(); earth0=f.earth(); }
+          if(!f.running()) start=page; if(f.dark()<1) { real+=dt*f.tempo(); near("the clock counts the way itself",f.own(),real,5e-3); }
           if(in) must(f.earth()==stop && f.pace()==0,"no time of the Earth inside");
           if(!in && f.inside()) { in=true; stop=f.earth(); must(fast>50,"the Earth races at the horizon: "+std::to_string(fast)); must(stop>f.far(),"more has passed than is seen"); wall=page; own=f.own(); sky=f.left(); near("seen from the horizon the far clock goes at half pace",f.rate(),.5,.02); near("tempo",f.tempo(),1,1e-6); must(!f.hang(),"no hanging inside"); }
           if(f.dark()<1 && in) wall+=0;
           if(f.dark()>=1 && !slow.size()) { slow="end"; near("horizon to centre, s",f.own()-own,sky,.01); near("in true time",page-wall,28.2,.01);
               near("own time of the fall",f.own()-own0,std::sqrt(2)/3*(std::pow(r0,1.5)-std::pow(f.r(),1.5))*fall::seconds(kSgrA),2e-3);
-              near("the far clock",f.far()-far0,f.own()-own0+(sent(f.r())-sent(r0))*fall::seconds(kSgrA),2e-3); std::printf("from 30 M: %.0f s to the horizon, %.1f s inside\n",wall,page-wall); }
+              near("the far clock",f.far()-far0,f.own()-own0+(sent(f.r())-sent(r0))*fall::seconds(kSgrA),2e-3); must(start<25,"the way in: "+std::to_string(start)); std::printf("from 30 M: clocks start after %.0f s, %.0f s to the horizon, %.0f s passed on the Earth, %.1f s inside\n",start,wall,stop,page-wall); }
       }
       must(in && !f.on(),"comes to the end"); must(page<200,"comes in time: "+std::to_string(page)); must(most<2.5,"the head turns by "+std::to_string(most)); }
 
     // The head levels itself: the hole ends up straight below, also when the fall begins with a turned and tilted view.
-    for(double roll:{0.,1.,-2.4,3.1}) { Fall f; const double m=fall::seconds(kSgrA)*fall::kLight; const Vec z=course::unit({.2,.1,1}); f.start(3,2*m,Vec{0,0,1}*(20*m),course::axes(course::looking(z,{std::sin(roll),std::cos(roll),0})),none,false);
+    for(double roll:{0.,1.,-2.4,3.1}) { Fall f; f.known(true); const double m=fall::seconds(kSgrA)*fall::kLight; const Vec z=course::unit({.2,.1,1}); f.start(3,2*m,Vec{0,0,1}*(20*m),course::axes(course::looking(z,{std::sin(roll),std::cos(roll),0})),none,false);
       while(f.r()>.5) f.step(dt);
       const View v=f.view(); must(std::fabs(length(v.axes.x)-1)+std::fabs(dot(v.axes.x,v.axes.z))+std::fabs(dot(v.axes.y,v.axes.z))<1e-9,"square axes"); must(std::fabs(v.axes.x.z)<.02 && v.axes.y.z>.5,"the head is level: "+std::to_string(v.axes.x.z)); }
 
@@ -57,20 +58,36 @@ int main() {
     // Hanging: the rate, the weight, down to the closest place and up again, and let go from rest: a cycloid.
     { Fall f=over(kSgrA,6,true); f.push(1e-9); for(int i=0;i<60;++i) f.step(dt); near("stands",f.r(),6,1e-9); near("rate",f.rate(),1/std::sqrt(1-2/6.),1e-9); near("clocks",f.far()/f.own(),1/std::sqrt(1-2/6.),1e-9); near("pace",f.pace(),f.rate(),1e-9); near("the Earth",f.earth(),f.far(),1e-9);
       near("v",f.v(),std::sqrt(2/6.),1e-9); near("weight",f.felt(),fall::kLight/fall::seconds(kSgrA)/(36*std::sqrt(1-2/6.)),1e-9); must(f.left()<0,"does not fall");
-      double t=0; for(;t<90 && f.r()>Fall::kClosest;t+=dt) { f.push(1); f.step(dt); } must(f.r()==Fall::kClosest,"down to the edge"); std::printf("from 6 M to the edge in %.0f s, clock %.1f times\n",t,f.rate()); for(int i=0;i<90;++i) f.step(dt); near("rate at the edge",f.rate(),Fall::kFast,1e-6); near("pace at the edge",f.pace(),Fall::kFast,1e-6); near("tempo at the edge",f.tempo(),1,.05);
-      { const double own=f.own(), earth=f.earth(); for(int i=0;i<60;++i) f.step(dt); near("a second at the edge, ten minutes on the Earth",(f.earth()-earth)/(f.own()-own),600,1e-6); near("v",f.v(),std::sqrt(2/f.r()),1e-9); must(f.v()<.999999,"in the reach of Hole.h"); }
-      for(t=0;t<60 && f.r()<5;t+=dt) { f.push(-1); f.step(dt); } must(f.r()>=5,"up again"); std::printf("back to 5 M in %.0f s\n",t); for(int i=0;i<120;++i) f.step(dt);
-      const double r=f.r(), own=f.own(); f.release(); must(!f.hanging(),"let go"); near("energy",fall::energy(f.r(),std::atanh(f.v())),std::sqrt(1-2/r),1e-9);
+      f.push(-1); f.step(dt); must(!f.running() && f.own()>1,"moving does not stop the clocks"); while(f.r()<5 && f.r()>4) f.step(dt); for(int i=0;i<300;++i) f.step(dt);
+      const double r=2.8; f=over(kSgrA,r,true); f.push(1e-9); for(int i=0;i<200;++i) f.step(dt); const double own=f.own(); near("stands low",f.r(),r,1e-9); f.release(); must(!f.hanging(),"let go"); near("energy",fall::energy(f.r(),std::atanh(f.v())),std::sqrt(1-2/r),1e-9);
       near("left",f.left()>0 ? f.left() : fall::left(r,std::sqrt(1-2/r))*fall::seconds(kSgrA),kPi*std::sqrt(r*r*r/8)*fall::seconds(kSgrA),2e-3);
       while(f.dark()<1) f.step(dt);
       near("a fall from rest",f.own()-own,kPi*std::sqrt(r*r*r/8)*fall::seconds(kSgrA),2e-3); }
 
-    // The button alone brings to the edge, from an orbit and from a fall; a push stops it.
-    for(double r:{8.,30.,60.}) { Fall f=over(kSgrA,r,true); double t=0; for(;t<90 && f.r()>Fall::kClosest;t+=dt) { f.step(dt); } must(f.r()==Fall::kClosest && t<45,"to the edge by itself"); std::printf("from %.0f M let down to the edge in %.0f s\n",r,t); f.step(dt); must(!f.sinking(),"stands");
-      for(int i=0;i<240;++i) f.step(dt); const double sky=kPi-hole::Eye(f.r(),f.v()).edge(); near("the sky in the picture",2*sky/f.fov(),.4,.02); must(dot(f.view().axes.z,course::unit(f.view().eye))<-.99999,"the sky is in the middle"); must(f.zoom()>20,"through a lens");
-      f.look(1,0); for(int i=0;i<240;++i) f.step(dt); near("a drag puts the lens back",f.zoom(),1,.01); }
-    { Fall f=over(kSgrA,12,false); while(f.r()>2.6) f.step(dt); f.hang(); for(int i=0;i<1800;++i) f.step(dt); near("caught and let down",f.pace(),Fall::kFast,1e-6); }
-    { Fall f=over(kSgrA,8,true); for(int i=0;i<120;++i) f.step(dt); f.push(-1); f.step(dt); must(!f.sinking(),"the hand is first"); for(int i=0;i<120;++i) f.step(dt); const double r0=f.r(); for(int i=0;i<60;++i) f.step(dt); near("and it stays",f.r(),r0,1e-3); }
+    // The button alone lets it down to where ten years of the Earth pass in a second, from an orbit and from a fall, for a hole of any mass.
+    for(double mass:{9.6*fall::kSun,kSgrA,kM87}) for(double r:{8.,30.,60.}) { Fall f=over(mass,r,true); double t=0, start=0, sum=0, own=0; bool bad=false;
+      for(;t<120 && (f.sinking() || !f.running());t+=dt) { f.step(dt); if(!f.running()) start=t; { sum+=f.pace()*(f.own()-own); bad|=std::fabs(f.earth()-sum)>.03*sum+1; } own=f.own(); }
+      must(t<60,"to the edge by itself: "+std::to_string(t)); must(!bad,"time on the Earth adds up"); std::printf("%.3g suns, from %.0f M: clocks after %.0f s, at the edge after %.0f s, %.2f years on the Earth, %.3g m over the horizon\n",mass/fall::kSun,r,start,t,f.earth()/Fall::kYear,f.height());
+      for(int i=0;i<300;++i) f.step(dt); near("ten years a second",f.pace(),Fall::kRest,1e-3); near("seen the same",f.rate(),f.pace(),1e-9); near("true time",f.tempo(),1,1e-3); near("height",f.height(),4*f.metres()/f.pace(),1e-9); near("weight at the edge",f.felt()/(fall::kLight/fall::seconds(mass)),f.pace()/4,1e-9);
+      const double own0=f.own(), earth0=f.earth(); for(int i=0;i<600;++i) f.step(dt); near("ten seconds, a hundred years",(f.earth()-earth0)/Fall::kYear,100,2e-3); near("ten seconds",f.own()-own0,10,2e-3);
+      must(f.seenV()<.999999 && f.seenR()==Fall::kClosest,"in the reach of Hole.h"); const double sky=kPi-hole::Eye(f.seenR(),f.seenV()).edge(); near("the sky in the picture",2*sky/f.fov(),1.5,.02); must(dot(f.view().axes.z,course::unit(f.view().eye))<-.99999,"the sky is in the middle");
+      f.look(1,0); for(int i=0;i<240;++i) f.step(dt); near("a drag puts the lens back",f.zoom(),1,.01);
+      for(int i=0;i<600;++i) { f.push(1); f.step(dt); } must(f.pace()<=Fall::kDeepest*1.001 && f.pace()>Fall::kDeepest*.9,"a hand goes lower"); f.push(-1); for(t=0;t<90 && f.r()<2.5;t+=dt) { f.push(-1); f.step(dt); } must(f.r()>=2.5,"and up again"); }
+    { Fall f=over(kSgrA,12,false); while(f.r()>2.6) f.step(dt); f.hang(); for(int i=0;i<3600;++i) f.step(dt); near("caught and let down",f.pace(),Fall::kRest,1e-3);
+      f.release(); must(f.inside() && !f.hanging(),"let go beside the horizon it is inside at once"); near("from rest at the horizon",fall::energy(f.r(),std::atanh(f.v())),0,1); const double own=f.own(); while(f.dark()<1) f.step(dt); near("and lives longest",f.own()-own,kPi*fall::seconds(kSgrA),5e-3); }
+    { Fall f=over(kSgrA,8,true); for(int i=0;i<120;++i) f.step(dt); f.push(-1); f.step(dt); must(!f.sinking(),"the hand is first"); for(int i=0;i<200;++i) f.step(dt); const double r0=f.r(); for(int i=0;i<60;++i) f.step(dt); near("and it stays",f.r(),r0,1e-3); }
+
+    // The whole way by one button: to the edge, a stand of 17 s, centuries, and in; the traveller's clock never starts anew and the sky fills the picture until then.
+    for(double mass:{9.6*fall::kSun,kSgrA,kM87}) { const double m=fall::seconds(mass)*fall::kLight; Fall f; f.tour(3,2*m,Vec{0,0,1}*(30*m),course::axes(course::looking({0,0,1},{0,1,0})),none);
+      double t=0, stood=0, came=0, own=0, earth=0, in=0, size=9; bool ran=false; while(f.dark()<1 && t<200) { f.step(dt); t+=dt; if(f.wait()>=0) stood+=dt; else if(!f.inside()) came=f.own(); if(ran && f.running()) must(f.own()>=own,"the clock goes on"); ran=f.running(); own=f.own();
+        const double sky=kPi-hole::Eye(f.seenR(),f.seenV()).edge(); if(!f.inside()) { earth=f.earth()/Fall::kYear; if(f.wait()>=0) must(sky>2.2 && f.zoom()<1.01,"the sky is open while it stands: "+std::to_string(sky)); } else { in+=dt; must(sky<=size*1.001,"then closes: "+std::to_string(in)+" "+std::to_string(sky/size)); if(in>dt*1.5) must(sky>size*.9,"without a jump: "+std::to_string(sky/size)); } size=sky; }
+      near("stands, s",stood,Fall::kHold,.01); near("closes, s",in,Fall::kShut,.02); must(earth>150,"centuries: "+std::to_string(earth)); must(size<.005,"to a point: "+std::to_string(size)); std::printf("%.3g suns, the whole way %.0f s, %.4g s by his clock before the stand, %.0f years on the Earth\n",mass/fall::kSun,t,came,earth); }
+    { Fall f; const double m=fall::seconds(kSgrA)*fall::kLight; f.tour(3,2*m,Vec{0,0,1}*(8*m),course::axes(course::looking({0,0,1},{0,1,0})),none); while(f.wait()<0) f.step(dt); must(f.hang(),"stay"); for(int i=0;i<3600;++i) f.step(dt); must(f.hanging(),"stays for good"); }
+
+    // Inside, as drawn: the circle of the sky only shrinks, without a jump, before the eyes whatever the hand did, down to a point and dark.
+    for(double mass:{9.6*fall::kSun,kSgrA,kM87}) for(bool edge:{false,true}) { Fall f=over(mass,edge ? 8 : 20,edge,false); if(edge) { for(int i=0;i<3600;++i) f.step(dt); f.release(); }
+      double was=0, t=0; bool in=false; while(f.dark()<1 && t<200) { t+=dt; if(!in) f.look(3,1); f.step(dt); const double sky=kPi-hole::Eye(f.seenR(),f.seenV()).edge(); if(in) { must(sky<=was+1e-9 && was-sky<.03,"the sky closes evenly: "+std::to_string(was-sky)); if(f.dark()==0 && sky<.35) must(dot(f.view().axes.z,course::unit(f.view().eye))<-.99,"before the eyes"); } if(f.inside() && !in) { in=true; t=0; } was=sky; if(in) f.look(3,1); }
+      near("s to close",t,Fall::kShut,.02); must(was<.005,"into a point: "+std::to_string(was)); must(std::isfinite(length(f.view().eye)),"a number"); int n=0; while(f.step(dt) && n<600) ++n; must(!f.on(),"over"); }
 
     // Braking on the way down. Inside a push outwards buys a little time, never more than pi GM/c3 in all, and nothing leads back.
     { Fall f=over(kSgrA,12,false); while(f.r()>2.6) f.step(dt); must(f.hang(),"may brake"); double t=0; for(;t<20 && !f.hanging();t+=dt) f.step(dt); must(f.hanging() && f.r()>2,"brakes at "+std::to_string(f.r())); std::printf("braked from 2.6 M to rest at %.2f M in %.1f s\n",f.r(),t); }

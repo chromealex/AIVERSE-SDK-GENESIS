@@ -1142,15 +1142,17 @@ async function mount(canvas, o) {
     unseen(on) { M._world_unseen(on ? 1 : 0); return this; },
     /// Nebulae as a bare eye would have them there, nearly grey; without it, as on photographs with a long exposure.
     bare(on) { M._world_nebula_eyes(on ? 1 : 0); return this; },
-    /// Into the black hole in view (Fall.h): fall() lets go, hang() holds on the engine, gaze() gives the head back to the camera. Keys W and S, the wheel and the left stick push down and up.
+    /// Into the black hole in view (Fall.h): fall() goes down to the edge, stands there 17 s and falls, or lets go at once if it hangs; plunge() falls without a stop, hang() stays at the edge, gaze() gives the head back to the camera. Keys W and S, the wheel and the left stick push down and up.
     fall(what = 0) { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'hole' && !!M._world_fall(i, what); },
-    hang() { return this.fall(1); }, gazeFree() { return this.fall(2); },
+    hang() { return this.fall(1); }, plunge() { return this.fall(5); }, gazeFree() { return this.fall(2); },
+    /// Inside the horizon: false (as it is) draws the sky closing into a point, true shows what the formulas give.
+    knownInside(yes) { return this.fall(yes ? 4 : 3); },
     /// null, or: mode 'fall' | 'hang' | 'brake', r in GM/c2 (the horizon is 2), v of c outwards against free fall, own and earth: seconds passed for the traveller and on the Earth
-    /// (stands still inside), pace: seconds of the Earth in one of his (0 inside), far and rate: the Earth's clock as a telescope shows it, sinking: on the way down to the edge, zoom of the lens,
+    /// (stands still inside), pace: seconds of the Earth in one of his (0 inside), far and rate: the Earth's clock as a telescope shows it, sinking: on the way down to the edge, zoom of the lens, running: false on the way in, which is shown quicker, tempo times, height: m to the horizon by a ruler, wait: s until it falls by itself or null, tour: it will fall by itself in the end,
     /// tempo (seconds of the traveller in one of ours), felt m/s2, tide 1/s2, left s to the centre or null, dark 0..1, where a person and a craft are torn (r), metres in one r.
     get falling() {
-      const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 18); if (!s[0]) return null;
-      return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], earth: s[14], pace: s[15], sinking: !!s[16], zoom: s[17], inside: s[1] <= 2 };
+      const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 22); if (!s[0]) return null;
+      return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], earth: s[14], pace: s[15], sinking: !!s[16], zoom: s[17], running: !!s[18], height: s[19], wait: s[20] < 0 ? null : s[20], tour: !!s[21], inside: s[1] <= 2 };
     },
     /// Inside an icy moon (docs/inside.md): to a stop there, one movement: 'out' | 'water' (in the crack) | 'ice' (its lower side) | 'bed'. False where there is no way in.
     inside(stop = 'bed', body) { return !!M._world_inside(names.indexOf(body || this.state().body), ['out', 'water', 'ice', 'bed'].indexOf(stop)); },
