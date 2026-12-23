@@ -1469,7 +1469,8 @@ public:
                 ground.choose(f,lamp ? pixel*(lean ? 5 : 2.6) : pixel,planes,x.sea && !(sea && seaOf==int(i)),v,lamp ? std::clamp(undersea->sight(),lean ? 20. : 30.,lean ? 60. : 260.) : under ? 260 : 1e30);
                 if (sea && seaOf==int(i)) {      // the sea is seen no farther than its own horizon; mountains and what may hide behind them reach farther
                     const double e=length(f.eye), horizon=std::sqrt(std::max(e*e-b.radius*b.radius,0.0))*1.05+500;
-                    sea->dry=!under && !v.tiles.empty() && std::none_of(v.tiles.begin(),v.tiles.end(),[&](const auto& t) { return t.node->low<3 && length(t.ball.centre-f.eye)-t.ball.reach<horizon; });
+                    // Over water there is always a sea: from a few metres the horizon is nearer than a deep bed, and all its tiles in the picture lie behind it.
+                    sea->dry=!under && !v.tiles.empty() && bedAt(int(i),planet::normalize(f.eye))>3 && std::none_of(v.tiles.begin(),v.tiles.end(),[&](const auto& t) { return t.node->low<3 && length(t.ball.centre-f.eye)-t.ball.reach<horizon-std::min(double(t.node->low),0.0); });
                 }
             }
         }
@@ -1958,7 +1959,7 @@ EMSCRIPTEN_KEEPALIVE void world_model(const char* file, const std::uint8_t* byte
 EMSCRIPTEN_KEEPALIVE const double* world_under() {
     static double s[12]; const auto& d=app->dive; s[0]=app->submerged; if (!app->submerged || !app->undersea) return s;
     const auto r=app->undersea->reading();
-    s[1]=-d.height(); s[2]=d.bed(); s[3]=r.pressurePa; s[4]=r.temperatureC; s[5]=r.light; s[6]=r.measured; s[7]=d.level(); s[8]=d.pitch()*180/kPi; s[9]=d.heading()*180/kPi; s[10]=planet::latitude(d.direction()); s[11]=planet::longitude(d.direction());
+    s[1]=std::max(-d.height(),0.0); s[2]=d.bed(); s[3]=r.pressurePa; s[4]=r.temperatureC; s[5]=r.light; s[6]=r.measured; s[7]=d.level(); s[8]=d.pitch()*180/kPi; s[9]=d.heading()*180/kPi; s[10]=planet::latitude(d.direction()); s[11]=planet::longitude(d.direction());
     return s;
 }
 /// Who swims and grows near by, the nearest first: name, Latin name or id, metres; a line each.

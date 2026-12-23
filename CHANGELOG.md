@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: no pale fill at the entry into deep water. Within a few metres of the surface the horizon is nearer than a bed kilometres down, and the scene took the sea for absent. A swimmer raises the bed [only behind the eyes](docs/sea.md#песок-и-ил-со-дна), and its clouds no longer stand as pillars.
 - World viewer: no more sand in cells over shallow seas after a flight up to orbit. The light shaders of the ground did not know that the sea layer draws the water and drew the bed as well.
 - Licence: the papers, their figures and data (`paper/`) are under CC BY 4.0; the scripts beside them stay under Apache-2.0. What was published before keeps Apache-2.0 too.
 - Engine pin raised to AIVERSE `581b650d`, the head of PR 668, not merged into 5.1.0 yet. In the world viewer the horizon of the sea is a clean line: the water stopped in steps where the deep behind it shows no ground, and islands under the horizon shone through it.
