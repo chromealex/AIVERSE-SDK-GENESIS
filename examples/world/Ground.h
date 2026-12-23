@@ -171,6 +171,8 @@ void main() {
 #endif
 #endif
     if(g_misc.z>0.3)c+=base*v_sun*0.16*dot(base,vec3(0.3,0.59,0.11))*max(dot(up,aTo.xyz),0.0);     // no sky here: a shadow is lit by the ground around it
+    // and in a trough by the other wall, which faces the star: so it comes from the side away from it
+    if(g_misc.z>0.3&&sky<0.99){float high=dot(up,aTo.xyz);vec3 to=normalize(up*0.7-(aTo.xyz-up*high));c+=base*v_sun*2.6*dot(base,vec3(0.3,0.59,0.11))*sky*(1.0-sky)*smoothstep(-0.03,0.25,high)*(0.12+max(dot(n,to)+0.25,0.0)*0.8)*(1.0-0.85*min(shade*max(dot(n,aTo.xyz),0.0)*1.6,1.0));}
 #if defined(NEAR)&&!defined(VOID)
     // Glass, wet mud, polished rock: the sun in it and the sky at a slant.
     float shine=1.0-smoothstep(0.35,0.70,rough);
@@ -215,6 +217,7 @@ void main() {
         gfx::BufferHandle vb; gfx::TextureHandle form, look, kind;
         std::vector<Knot> knots;
         bool snow=false;        // snow or ice at all
+        bool sunk=false;        // land below the level of the sea with no water over it, somewhere in it
         bool ready=false, stale=false;      // stale: shown until the same tile comes anew
     };
 public:
@@ -451,6 +454,7 @@ void main() {
         gfx::TextureDesc t; t.width=t.height=kTexels; t.mipmaps=true;
         t.data=s.form; n.form=dev.createTexture(t); t.data=s.look; n.look=dev.createTexture(t); t.data=s.kind; n.kind=dev.createTexture(t);
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
+        n.sunk=n.low<0 && std::any_of(n.knots.begin(),n.knots.end(),[&](const Knot& k) { return k.sea<0 && planet::length(n.centre+Vec{k.at[0],k.at[1],k.at[2]})<radius; });
         n.snow=false; for (int i=0;i<kTexels*kTexels && !n.snow;++i) n.snow=s.kind[i*4+1]>0 || s.look[i*4+3]>1;
         n.ready=n.vb.valid() && n.form.valid() && n.look.valid(); if (!again) n.born=now; n.seen=now;
     }
@@ -505,7 +509,8 @@ void main() {
         return best;
     }
     /// Height over the radius of the mesh that is loaded there; false when there is none.
-    bool height(int body, Vec dir, double radius, double& out) const {
+    /// `sea`: how high the level of the sea lies over the ground there; below zero no sea, on sunken land too.
+    bool height(int body, Vec dir, double radius, double& out, double* sea=nullptr) const {
         double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
         const Node* best=nullptr; int level=0;
         // The layers ask some thousand times a frame, mostly about the same few tiles: the last ones are kept until the tiles change.
@@ -529,6 +534,7 @@ void main() {
         const double x=u-i, y=v-j;
         const auto h=[&](int p, int q) { const auto& t=best->knots[std::size_t(q*(kMesh+1)+p)].at; return planet::length(best->centre+Vec{t[0],t[1],t[2]})-radius; };
         out=h(i,j)*(1-x)*(1-y)+h(i+1,j)*x*(1-y)+h(i,j+1)*(1-x)*y+h(i+1,j+1)*x*y;
+        if (sea) { const auto w=[&](int p, int q) { return double(best->knots[std::size_t(q*(kMesh+1)+p)].sea); }; *sea=w(i,j)*(1-x)*(1-y)+w(i+1,j)*x*(1-y)+w(i,j+1)*(1-x)*y+w(i+1,j+1)*x*y; }
         return true;
     }
     /// Chooses the tiles of one body. `pixel`: angle of a pixel; `planes`: the view's sides in scene axes, normals inwards;
@@ -574,7 +580,7 @@ void main() {
         if (wet) floor=std::max(floor,std::min(-30.0,under-1));
         // A tile with floes over the deep reaches from their tops to the bed, kilometres of it, and its ball holds the eye all over the
         // sea around: everything was split down to millimetres, and nothing of it was ever out of sight. What the water hides is left out.
-        const auto afloat=[&](const Node& n) { return wet && n.low<-60 && n.high>=-60; };
+        const auto afloat=[&](const Node& n) { return wet && !n.sunk && n.low<-60 && n.high>=-60; };
         const auto ball=[&](const Node& n) {
             if (!afloat(n)) return Ball{n.centre,n.reach};
             const double half=n.tile.side(R)*.75, thick=(n.high+60)*.5; return Ball{planet::normalize(n.centre)*(R+n.high-thick),std::min(n.reach,std::hypot(half,thick+half*half/(2*R)))};
@@ -624,7 +630,7 @@ void main() {
         };
         const auto show=[&](const Node& n, const Key& k, int quarter) {
             // Water of the sea layer counts as well: without these words the bed is drawn too and stands through the wide facets of a sea seen from orbit.
-            Shown s{&n,{},quarter,ball(n),out.layered && wet && n.high<-60,(out.air.airy ? 0 : kVoid)|((sea || out.layered) && n.low<3 ? kWet : 0)};
+            Shown s{&n,{},quarter,ball(n),out.layered && wet && !n.sunk && n.high<-60,(out.air.airy ? 0 : kVoid)|((sea || out.layered) && n.low<3 ? kWet : 0)};
             const auto col=[&](Vec v) { const auto q=f.toSceneAxis(v); return float3{float(q.x/f.unit),float(q.y/f.unit),float(q.z/f.unit)}; };
             { const auto q=iceAt(f); put(s.u.place,q,0); }
             put(s.u.turn[0],col({1,0,0}),float(2*n.tile.side(R)/kGrid)); put(s.u.turn[1],col({0,1,0}),0); ages_|=out.ago>0; put(s.u.turn[2],col({0,0,1}),out.ago);

@@ -34,6 +34,8 @@ public:
     bool air() const { return !sea_ || height_>=0; }
     /// A body without a sea: below the zero of its heights there is land, not water.
     bool dry() const { return !sea_; }
+    /// Sunken land has no sea over it. Never while the eye is under water.
+    void wet(bool sea) { if (air()) sea_=sea; }
     void leave() { on_=false; }
     /// On to another place in the same water: back from what one looked at, along the bed, over what stands between the two, and up to the
     /// next thing with the eyes on it. A touch of the controls ends it. `floor`: of a direction, metres over the still water that have to stay below.
