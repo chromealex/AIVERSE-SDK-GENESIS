@@ -325,6 +325,8 @@ void coast() {
                 for (int k=0;k<65536;++k) { const bool wet=(x*256.+k%256+.5)/size*360-180<line; const int v=int(((z<9 ? wet ? -40 : 30 : wet ? 3 : -2)+32768)*256); p[std::size_t(k*3)]=std::uint8_t(v>>16); p[std::size_t(k*3+1)]=std::uint8_t(v>>8); p[std::size_t(k*3+2)]=std::uint8_t(v); }
                 h.terrain(z,x,y,p,"srtm/N.tif");
             }
+            // Trees and towns ask for heights while the line of the shore is still on its way: what they are told must not stay.
+            const Tile own{face,level,std::int32_t((a+1)*q)+i,std::int32_t((b+1)*q)+j}; for (int k=0;k<81;++k) { Survey::Place p; h.at(own.at(k%9/8.,k/9/8.),step,p); }
         }
         const auto high=[&](double east) { Survey::Place p; check(h.at(direction(lat,line+east*metre),step,p),"an answer at the shore",east); return p.height; };
         if (!map) { check(high(-300)>2,"without the map the survey is taken as it is",high(-300)); continue; }

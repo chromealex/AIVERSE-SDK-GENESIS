@@ -110,11 +110,12 @@ bool wetAt(vec3 p){ return iEye.w>.5||p.y<iCave.x; }
 float dots(vec2 q){ return fract(52.9829189*fract(dot(q,vec2(.06711056,.00583715)))); }
 float beam(vec3 v){ float c=dot(normalize(v),iAim.xyz); return smoothstep(.70,.93,c)*.93+.07*smoothstep(-.2,.7,c); }     // a wide soft spot and what the housing lets by
 // Light of the lamp at p, before the water: 1 on a white wall that faces it at the distance the camera is set for.
-float lampAt(vec3 p){ vec3 v=p-iLamp.xyz; float d2=dot(v,v); return iLamp.w*beam(v)/(d2+.5); }
+// What stands much nearer than that is held back, as film does, or it burns out.
+float lampAt(vec3 p){ vec3 v=p-iLamp.xyz; float d2=dot(v,v), k=iLamp.w*beam(v)/(d2+.5); return k*1.8/(1.+.8*k); }
 float roughTo(vec3 p,float foot){ float h=0.; if(foot<.35) h+=(soft(p*2.7)-.5)*.10; if(foot<.12) h+=(soft(p*8.1)-.5)*.034; if(foot<.04) h+=(soft(p*26.)-.5)*.010; if(foot<.012) h+=(soft(p*83.)-.5)*.0032; if(foot<.004) h+=(soft(p*260.)-.5)*.0011; return h; }
 )";
     static constexpr const char* kRoom=R"(
-float shade(vec3 p,vec3 n,float jit){ vec3 v=iLamp.xyz+iEye.xyz-p; float far=length(v), t=.03+.01*far, s=1.; v/=far; p+=n*(.012+.002*far);
+float shade(vec3 p,vec3 n,float jit){ vec3 v=iLamp.xyz+iEye.xyz-p; float far=length(v), t=iEye.w>.5?.07+.012*far:.03+.01*far, s=1.; v/=far; p+=n*(iEye.w>.5?.035+.005*far:.012+.002*far);
   t*=.6+.8*jit; float full=iEye.w>.5?34.:18.;      // the field tells less than the distance: the edge of a shadow is as soft either way
   for(int i=0;i<SHADE;i++){ if(t>far-.05) break; float d=room(p+v*t); s=min(s,full*d/t+.02); if(s<.01) return 0.; t+=clamp(d*(iEye.w>.5?1.7:1.),.015+.012*t,2.5); } return clamp(s,0.,1.); }
 struct Stuff { vec3 color; float bright; float clear; float bumps; };     // bright: how sharp its glint is; clear: how much light goes on inside it
@@ -124,15 +125,15 @@ Stuff stuffAt(vec3 p,float foot){ Stuff m; float a=cloudy(p*.7,foot*.7), b=cloud
   if(iEye.w<.5){
     float frost=smoothstep(iCave.x+3.,iCave.x+45.,p.y);          // above the water vapour freezes to the walls as hoar
     // Sea ice: clear and dark blue where it froze slowly, milky where it took in bubbles; strings of them hang along the way it grew.
-    float veil=smoothstep(.36,.70,cloudy(vec3(p.x*.30,p.y*.75,p.z*.30)+a*.8,foot*.5)), string=foot<.02?smoothstep(.60,.78,soft(p*vec3(34.,6.,34.)))*smoothstep(.45,.65,a):.12*smoothstep(.45,.65,a);
+    float veil=smoothstep(.36,.70,cloudy(vec3(p.x*.30,p.y*.75,p.z*.30)+a*.8,foot*.5)), string=smoothstep(.45,.75,a)*mix(.30,smoothstep(.35,.95,.6*soft(p*vec3(13.,1.3,13.))+.4*soft(p*vec3(31.,3.7,31.)+5.)),smoothstep(.03,.008,foot));
     float line=foot<.03?(1.-smoothstep(0.,.010+.02*c,abs(cloudy(p*vec3(.8,.35,.8)+20.,foot)-.5)))*smoothstep(.5,.7,soft(p*.55+40.)):0.;
-    vec3 blue=mix(vec3(.13,.33,.42),vec3(.50,.70,.75),veil); blue=mix(blue,vec3(.80,.88,.90),max(line*.4,max(string*.5,.45*smoothstep(.55,.8,b)*veil)));
+    vec3 blue=mix(vec3(.13,.33,.42),vec3(.50,.70,.75),veil); blue=mix(blue,vec3(.80,.88,.90),max(line*.4,max(string*.34,.45*smoothstep(.55,.8,b)*veil)));
     float dust=smoothstep(.56,.74,cloudy(vec3(p.x*.10,p.y*.42,p.z*.10)+17.,foot*.4)); blue=mix(blue,vec3(.40,.40,.34)*(.7+.6*b),dust*.5);      // salts and grains of rock frozen in
     m.color=mix(blue,vec3(.86,.90,.93)*(.88+.18*b),frost); m.bright=mix(.75,.12,frost); m.clear=mix(.85,.5,frost); m.bumps=mix(.34+.4*veil,.75+.5*b,frost);
     if(p.y<iCave.x&&p.y>iCave.x-1.5) m.color=mix(m.color,vec3(.9),.4*b);
   } else {
     float lime=smoothstep(.9,-.05,pipes(p)-.35*b), g=1., foam=bored()?0.:smoothstep(26.,9.,length(p.xz))*.55; lime=max(lime,foam*smoothstep(.35,.6,a+.2*b));
-    float over=rockAt(p.x,p.z)-siltAt(p.x,p.z), stony=smoothstep(-.12,.30,over+.25*(a-.5)); if(foot<.3&&p.y-bedAt(p.x,p.z)>.012) stony=max(stony,.85);
+    float over=rockAt(p.x,p.z)-siltAt(p.x,p.z), stony=smoothstep(-.12,.30,over+.25*(a-.5)); if(foot<.02) stony=max(stony,.85*smoothstep(.02+foot*5.,.05+foot*10.,p.y-bedAt(p.x,p.z)));      // a loose stone; less than that is only how the ray ended
     float grain=foot<.012?soft(p*61.):.5, seam=smoothstep(.10,.0,abs(cloudy(vec3(p.x*.5+p.y*.4,p.y*1.6,p.z*.5)+71.,foot)-.5))*smoothstep(.45,.6,a), top=smoothstep(.2,1.2,over);
     vec3 rock=mix(vec3(.052,.056,.055),vec3(.150,.145,.125),b)*(.65+.5*c+.4*grain); rock=mix(rock,vec3(.085,.125,.105),.7*smoothstep(.5,.7,cloudy(p*.45+13.,foot))); rock=mix(rock,vec3(.42,.40,.36),seam*.55); rock=mix(rock,vec3(.27,.26,.215),.45*smoothstep(.45,.65,a)*(1.-top*.5));
     vec3 clay=mix(vec3(.30,.29,.245),vec3(.40,.385,.33),a)*(.9+.2*c);
@@ -143,7 +144,7 @@ Stuff stuffAt(vec3 p,float foot){ Stuff m; float a=cloudy(p*.7,foot*.7), b=cloud
 float surface(vec3 p,float foot,float k){ return room(p)+k*roughTo(p,foot); }
 vec3 facing(vec3 p,float e,float foot,float k){ const vec2 q=vec2(1.,-1.); return normalize(q.xyy*surface(p+q.xyy*e,foot,k)+q.yyx*surface(p+q.yyx*e,foot,k)+q.yxy*surface(p+q.yxy*e,foot,k)+q.xxx*surface(p+q.xxx*e,foot,k)); }
 // Distance to the wall; above far when there is none.
-float walk(vec3 p,vec3 d,float t,float far){ float was=0.; for(int i=0;i<STEPS;i++){ if(t>far) return 1e9; float r=room(p+d*t); if(r<.0012+t*iSize.x*.6) return t; t+=max(r,.004+t*.0012); } return t; }
+float walk(vec3 p,vec3 d,float t,float far){ float was=0.; for(int i=0;i<STEPS;i++){ if(t>far) return 1e9; float r=room(p+d*t); if(r<.0012+t*iSize.x*.6){ t+=r; return t+room(p+d*t); } t+=max(r,.004+t*.0012); } return t; }
 // Light that leaves the wall towards the eye. way: metres of light through water from the wall to the eye.
 vec3 lit(vec3 p,vec3 d,float t){
   float foot=t*iSize.x; Stuff m=stuffAt(p,foot); vec3 n=facing(p,max(.0025,foot*1.1),foot,m.bumps); if(dot(n,d)>.0) n=normalize(n-d*(dot(n,d)+.02));
@@ -188,7 +189,7 @@ void main(){
       // It boils in the cold: domes of bubbles come up and burst.
       #define BOIL(at) (soft(vec3((at).x*1.1,k*1.4,(at).y*1.1))*.30+soft(vec3((at).x*3.3+5.,k*3.1,(at).y*3.3))*.11+(foot<.03?soft(vec3((at).x*11.,k*6.,(at).y*11.))*.028:0.))
       float h=BOIL(u); vec3 n=normalize(vec3(h-BOIL(u+vec2(a,0.)),a,h-BOIL(u+vec2(0.,a)))); if(wet) n=-n;
-      float c=max(-dot(d,n),0.), f; float foam=smoothstep(.27,.36,h+.05*soft(vec3(u*7.,k*5.)))*.85; vec3 r=reflect(d,n); float t2; vec3 seen; float s1=lampAt(p-e);
+      float c=max(-dot(d,n),0.), f; float foam=smoothstep(.24,.42,h+.07*soft(vec3(u*7.,k*5.)))*(.35+.65*soft(vec3(u*19.,k*4.)))*.8; vec3 r=reflect(d,n); float t2; vec3 seen; float s1=lampAt(p-e);
       if(wet){ float s=1.-1.777*(1.-c*c); f=s<=0.?1.:mix(.03,1.,pow(1.-sqrt(s),3.)); } else f=.02+.98*pow(1.-c,5.);
       r.y=wet?min(r.y,-.05):max(r.y,.05); r=normalize(r); seen=looking(p+r*.03,r,22.,t2)*exp(-lost*min(t2,40.));
       vec3 under=wet?vec3(.30,.36,.38)*s1*.5+iDay.rgb*iDay.w:vec3(.012,.045,.055)*s1*3.;

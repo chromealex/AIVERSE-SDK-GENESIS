@@ -94,7 +94,7 @@
 | Пути луноходов | числа из публикаций, список в `docs/lunar-sites.md`; для «Юйту» и «Юйту-2» прочитаны по картам Phil Stooke, сами карты не копировались | числа |
 | Астронавт и посадочная ступень | NASA 3D Resources, астронавт: DigitalSpace Corporation | свободно, с указанием NASA |
 | Рельеф Олимпа в `mars/heights` | HRSC and MOLA Blended DEM 200 m v2: Fergason, Hare, Laura, 2018, USGS Astrogeology; камера HRSC аппарата Mars Express, ESA/DLR/FU Berlin; пересчитан на свою сетку, дыры закрыты высотами MOLA | CC BY-SA 3.0 IGO, `heights.bin` и `heights.json` тоже |
-| Светлота Марса в `mars/heights` | мозаики Viking 925 м и MDIM2.1 232 м, NASA/JPL/USGS Astrogeology | общественное достояние |
+| Светлота Марса в `mars/heights` | мозаика Viking 925 м, NASA/JPL/USGS Astrogeology; у Олимпа дневная тепловая съёмка THEMIS аппарата Mars Odyssey, 100 м, NASA/JPL/ASU | общественное достояние |
 | Рельеф и цвет Марса, рельеф Венеры | MGS MOLA, Viking, Magellan: NASA, JPL, USGS Astrogeology | общественное достояние |
 | Пути марсоходов и вертолёта | NASA/JPL-Caltech | с указанием источника |
 
