@@ -32,6 +32,28 @@ GAIA = [
 STARS = {4: (None, 5750), 6: (.2, 28000), 10: (.2, 28000), 15: (49, 4431)}
 
 
+# How fast a hole turns, a share of the greatest spin: value, lowest and highest of what is published, how it is known, paper.
+# measured: from the gravitational wave itself; estimate: from the light of the gas or the power of the jet, every way of it leans on a model and
+# they often disagree, so low and high are the whole spread. No row: nobody has measured it, 0 is taken (assumed) and the page says so.
+SPIN = {
+    # .90+-.06 by its outflow (Daly et al. 2024); models of the EHT like .5 and .94 best.
+    'sgr-a': (.9, .5, .96, 'estimate', 'Daly et al., spin of Sgr A* (2024)', 'https://arxiv.org/abs/2310.12108'),
+    # "a ~ .8 ... a lower limit"; earlier ones "span the range of ~.1 to .98".
+    'm87': (.8, .1, .98, 'estimate', 'New estimates of the spin of M87* (2025)', 'https://arxiv.org/abs/2505.17035'),
+    # Table 3: j .38, and the spread .19 of log F stated for these sources, F=j/(1+sqrt(1-j2)).
+    'ngc-4258': (.38, .25, .56, 'estimate', 'Daly, spins of more than 750 active galaxies (2019)', 'https://arxiv.org/abs/1905.11319'),
+    # The same table gives 1.00, over the greatest one before it is cut; gas cannot spin a hole up beyond .998 (Thorne 1974).
+    'perseus-a': (.998, .9, .998, 'estimate', 'Daly, spins of more than 750 active galaxies (2019)', 'https://arxiv.org/abs/1905.11319'),
+    'gw150914': (.68, .63, .73, 'measured', 'GWTC-2.1: GW150914', 'https://gwosc.org/eventapi/html/GWTC-2.1-confident/GW150914/v4/'),
+    # .87 with a free colour of the disc, over .9985 with a fixed one, under .1 with a warm skin on the disc.
+    'cyg-x-1': (.87, 0, .9985, 'estimate', 'Zdziarski et al., what is the spin of Cyg X-1 (2024)', 'https://arxiv.org/abs/2402.12325'),
+    'grs-1915-105': (.863, .6, .995, 'estimate', 'Mills et al., the spin of GRS 1915+105 revisited (2024)', 'https://arxiv.org/abs/2101.11655'),
+    # Over .92 (99%) by the light its disc throws back, .97+-.02 by its jet (Daly 2019).
+    'v404-cyg': (.97, .92, .99, 'estimate', 'Walton et al., V404 Cyg (2017)', 'https://arxiv.org/abs/1609.01293'),
+    # .12+-.19 by the heat of its disc, .98+-.07 by its jet (Daly 2019).
+    'a0620-00': (.12, 0, .98, 'estimate', 'Gou et al., the spin of A0620-00 (2010)', 'https://arxiv.org/abs/1002.2211')}
+
+
 def place(source):
     """Right ascension and declination, degrees, of a Gaia source: the first bits of its number are a HEALPix cell of level 12, a minute of arc wide."""
     cell, side = source >> 35, 1 << 12
@@ -182,6 +204,10 @@ def holes():
         r, k = light(colour, g); known = STARS.get(n, (None, None)); r, k = known[0] or r, known[1] or k
         ra, dec = place(source)
         out.append(binary(f'gaia-bh{n}', old(f'Gaia BH{n}', f'Gaia BH{n}'), ra, dec, 1000 / mas, mass, days, e, (m, r, k, star), ['star'], [DR4], gas='none', group='quiet', gaia=str(source)))
+    for q in out:
+        a, low, high, kind, title, url = SPIN.get(q['id'], (0, 0, 0, 'assumed', '', ''))
+        q['spin'] = dict(a=a, low=low, high=high, kind=kind) if url else dict(a=a, kind=kind)
+        if url and all(s['url'] != url for s in q['sources']): q['sources'].append(dict(title=title, url=url))
     return out
 
 
@@ -191,7 +217,9 @@ def check(all):
         q = next(q for q in all if q['id'] == id); ra, dec = place(source)
         assert math.hypot((ra - q['ra']) * math.cos(dec * RAD), dec - q['dec']) < 1.2 / 60, (id, ra, dec, q['ra'], q['dec'])
     assert len({q['id'] for q in all}) == len(all) == 39
+    assert set(SPIN) <= {q['id'] for q in all}
     for q in all:
+        t = q['spin']; assert 0 <= t.get('low', 0) <= t['a'] <= t.get('high', 0) < 1, q['id']
         s = q.get('star')
         if not s: continue
         assert abs(dot(s['p'], s['q'])) < 1e-6 and abs(dot(s['p'], s['p']) - 1) < 1e-6, q['id']

@@ -19,6 +19,7 @@ namespace genesis::world {
 struct HoleSpec {
     enum Gas { None, Thin, Hot };       // Thin: a flat disc that shines by its heat; Hot: a thick clear cloud, seen by radio telescopes
     double metre=1477;                  // GM/c2, m
+    double spin=0;                      // 0..1 of the greatest, about +Y
     Gas gas=None;
     double watts=0;                     // of a thin disc: its heat follows from it
     double peak=0, even=0;              // of a thin disc drawn after a film: K of its hottest ring instead of watts; 0..1, how much is taken off what its motion does to its light
