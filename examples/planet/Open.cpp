@@ -35,7 +35,7 @@ std::vector<std::uint8_t> three(Picture& p) {
 CrustKind crustOf(std::string_view name, double craters) {
     CrustKind c; const double t=std::clamp((.55-craters)/.30,0.0,1.0), fresh=t*t*(3-2*t);
     c.ridges=c.chaos=fresh; c.salt=0;
-    if (name=="Europa") c={1,1,.7,.85,.16,.03,0,1,1,{.76,.56,.43},{.60,.50,.42}};
+    if (name=="Europa") c={1,1,.7,.85,.16,.03,0,1,1,{.76,.56,.43},{.73,.67,.62}};
     else if (name=="Enceladus") c={.8,.35,.95,.45,.07,0,0,.9,.5,{.80,.93,1.02},{.8,.8,.8},.55};
     else if (name=="Ganymede") c={.12,0,.5,.8,.10,.48,0,.7,0,{1,1,1},{.50,.45,.39},.3,1};
     else if (name=="Callisto") c={0,0,.55,1,.05,.90,.25,.7,0,{1,1,1},{.42,.37,.32},0,0,1};

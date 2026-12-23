@@ -218,8 +218,8 @@ public:
         if (c.knobs>0) for (int k=6;k<13;k+=2) {        // what is left of rims and hills: ice too steep for the dust to stay
             const double lam=wave(k), w=drawn(k,4,16)*c.knobs; if (w<=0) break;
             const F herd=smooth(.05,.40,value(k-4,P,991)+F(.6)*value(k-3,P,992)); if (!any(herd>none)) continue;
-            const F t=most(value(k,P,975u+unsigned(k))+F(.40)*value(k+1,P,985u+unsigned(k))+F(.22)*value(k+3,P,993u+unsigned(k))-F(.62)+F(.42)*herd,none)*herd; if (!any(t>none)) continue;
-            o.up+=t*F(lam*.55*w); peak=most(peak,smooth(.05,.34,t+F(.30)*value(k+2,P,995u+unsigned(k))*pick(t>none,unit,none))*F(w*.75)*smooth(0,.06,t));
+            const F t=most(value(k,P,975u+unsigned(k))+F(.40)*value(k+1,P,985u+unsigned(k))+F(.12)*value(k+3,P,993u+unsigned(k))-F(.62)+F(.42)*herd,none)*herd; if (!any(t>none)) continue;
+            o.up+=t*F(lam*.36*w); peak=most(peak,smooth(.05,.34,t+F(.30)*value(k+2,P,995u+unsigned(k))*pick(t>none,unit,none))*F(w*.75)*smooth(0,.06,t));
         }
         if (c.pits>0) for (int k=9;k<17;k+=3) {         // each bowl has eaten into its neighbours: sharp rims between round floors
             const double lam=wave(k), w=drawn(k,4,9)*c.pits; if (w<=0) break;
@@ -412,15 +412,15 @@ protected:       // broken slabs of rock are pieces of a sheet too: Slabs.h
         Broken b; const F unit(1), none(0), half(.5); const double c=kind_.crust.chaos, on=drawn(3,4,10); if (c<=0 || on<=0) return b;
         const F deep=value(0,P,881)+F(.7)*value(1,P,882)+F(.28)*value(3,P,883)+F(.07)*value(5,P,884)-F(.21+.35*(1-c)); if (!any(deep>none)) return b;
         const V q=P+bend(P,4)*F(1.6); const F in=smooth(0,.022,deep)*F(on), far=smooth(.02,.30,deep);
-        F raft(0);
-        for (const auto& [k,keep,gap] : {std::tuple{3,.62,.045},{5,.42,.06}}) {
-            const double w=drawn(k,4,9); if (w<=0) break; const Piece v=piece(k,q,n,885u+unsigned(k),F(keep),.03,2); const F mine=pick(v.id<F(keep),unit,none), body=smooth(gap,gap*2.0,v.edge)*mine*(unit-raft)*F(w), h1=fract(v.id*F(57.3)), h2=fract(v.id*F(171.9)), h3=fract(v.id*F(311.7));
-            b.moved=b.moved+V{h1-half,h2-half,h3-half}*(F(wave(k)*.9)*far*mine*(unit-smooth(0,.01,raft)));
-            b.lift+=body*F(wave(k))*((h1-F(.3))*F(.022)+(v.x*(h2-half)+v.y*(h3-half))*F(.075))*far; raft=most(raft,body);
+        F raft(0), taken(0), beside(0);         // around a wide raft first the small ones end, then their way changes to its own, all under the matrix
+        for (const auto& [k,keep,gap] : {std::tuple{3,.62,.055},{5,.42,.10}}) {
+            const double w=drawn(k,4,9); if (w<=0) break; const Piece v=piece(k,q,n,885u+unsigned(k),F(keep),.03,2); const F mine=pick(v.id<F(keep),unit,none), body=smooth(gap,gap*2.0,v.edge)*mine*(unit-taken)*F(w), h1=fract(v.id*F(57.3)), h2=fract(v.id*F(171.9)), h3=fract(v.id*F(311.7));
+            b.moved=b.moved+V{h1-half,h2-half,h3-half}*(F(wave(k)*.9)*far*mine*smooth(gap*.8,gap,v.edge)*(unit-beside));
+            b.lift+=body*F(wave(k))*((h1-F(.3))*F(k==3 ? .014 : .010)+(v.x*(h2-half)+v.y*(h3-half))*F(.040))*far; raft=most(raft,body); taken=most(taken,mine*smooth(gap*.05,gap*.40,v.edge)); beside=most(beside,mine*smooth(gap*.42,gap*.75,v.edge));
         }
         b.sunk=in*(unit-raft); b.mean=in*F(.30); if (!all || !any(b.sunk>none)) return b;
-        F lumps(0); for (int k=5;k<10;++k) { const double w=drawn(k,2.5,5); if (w<=0) break; const F v=value(k,q,711u+unsigned(k)); lumps+=(size(v)*F(-1.6)+F(.42))*F(wave(k)*.10*w); b.light+=v*F(.12*w); }
-        b.up=lumps-F(75); b.salt=F(.85)-smooth(0,45,lumps)*F(.5); b.light=b.light-F(.10); return b;
+        F lumps(0); for (int k=5;k<10;++k) { const double w=drawn(k,2.5,5); if (w<=0) break; const F v=value(k,q,711u+unsigned(k)); lumps+=(size(v)*F(-1.6)+F(.42))*F(wave(k)*(k<7 ? .075 : .050)*w); b.light+=v*F(.12*w); }
+        b.up=lumps-F(60); b.salt=F(.85)-smooth(0,34,lumps)*F(.5); b.light=b.light-F(.10); return b;
     }
 
     /// The skin of old ice and snow: drifts along the wind, sastrugi, crust, grains.
