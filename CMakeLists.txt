@@ -699,6 +699,7 @@ add_test(NAME world_traces COMMAND world_traces "${CMAKE_SOURCE_DIR}/examples/wo
 if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
     add_test(NAME system_era COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/era.js")
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
+    add_test(NAME site_skies COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_skies.js")   # constellations, words of black holes
     add_test(NAME world_gas_giants COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/gas_giants.js")   # giants of other stars (docs/giants.md)
     add_test(NAME world_gas_check COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/gas_check.mjs")
     add_test(NAME world_cosmos_film COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cosmos.js")   # the history of the Universe (docs/cosmos.md)
