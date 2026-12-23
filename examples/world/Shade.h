@@ -15,6 +15,10 @@ namespace genesis::world {
 /// stands on it, and the ground under the wheel would lie in the sun. Its own depth keeps back instead (castPipe).
 /// Without the nested maps it reads the engine's one.
 inline constexpr const char* kShadowGlsl=R"(
+#ifndef SHADE_TAPS
+#define SHADE_TAPS 4
+#define SHADE_AT(j) ((vec2(float(j&1),float(j>>1))-0.5)*1.5)
+#endif
 uniform highp sampler2D tex0;
 float sunCompare(vec2 p,float d,ivec2 lo,ivec2 hi) {
     vec2 f=fract(p); ivec2 a=ivec2(floor(p));
@@ -34,7 +38,7 @@ float torchShade(vec3 p,vec3 n) {
     ivec2 side=textureSize(tex0,0);
     float d=q.z/q.w*u_shadow.y+u_shadow.z-u_sunFar.y*u_sunFar.z/(u_sunFar.z-u_sunFar.y)*u_sunFar.w*1.5/q.w,lit=0.0;
     vec2 m=(at*0.5+0.5)*vec2(side)-0.5;
-    for(int j=0;j<4;++j)lit+=0.25*sunCompare(m+(vec2(float(j&1),float(j>>1))-0.5)*1.5,d,ivec2(0),side-1);
+    for(int j=0;j<SHADE_TAPS;++j)lit+=sunCompare(m+SHADE_AT(j),d,ivec2(0),side-1)/float(SHADE_TAPS);
     return lit;
 }
 // Light of the searchlight on a white wall with its shadows. p: place in the scene, metre: metres in its unit, flat_: the surface without its relief.
@@ -55,7 +59,7 @@ float sunShadeOff(vec3 p,vec3 n,float off) {
         if(d<1.0) {
             if(u_shadow.x>0.5)at.y=-at.y;
             ivec2 lo=c>0?ivec2(i&1,i>>1)*side:ivec2(0); vec2 m=vec2(lo)+(at*0.5+0.5)*vec2(side)-0.5;
-            lit=0.0; for(int j=0;j<4;++j)lit+=0.25*sunCompare(m+(vec2(float(j&1),float(j>>1))-0.5)*1.5,d,lo,lo+side-1);
+            lit=0.0; for(int j=0;j<SHADE_TAPS;++j)lit+=sunCompare(m+SHADE_AT(j),d,lo,lo+side-1)/float(SHADE_TAPS);
         }
         sum+=w*lit; left-=w; if(left<0.01)break;
     }
@@ -74,7 +78,7 @@ public:
     static SunShade* of(const Renderer& r) { for (auto* s:all()) if (&s->renderer_==&r) return s; return nullptr; }
 
     bool init(gfx::Device& dev, bool lean) {
-        dev_=&dev; count_=lean ? 3 : kLevels; side_=lean ? 1024 : 2048;
+        dev_=&dev; lean_=lean; count_=lean ? 3 : kLevels; side_=lean ? 1024 : 2048;
         gfx::TextureDesc t; t.width=t.height=side_*2; t.format=gfx::PixelFormat::Depth; t.renderTarget=true; t.compare=false; t.filter=gfx::Filter::Nearest; t.label="sun shadows, nested";
         sheet_=dev.createTexture(t);
         text_="uniform highp sampler2D tex0; layout(std140) uniform U0 { vec4 c_o,c_x,c_y,c_z,c_how; }; in vec2 vUv;\n"
@@ -90,7 +94,14 @@ public:
 
     /// Where the maps lie this frame. way: where the eye looks, axes of the scene. on: false when the sun gives no shadows here.
     void look(const Frame& f, float3 way, bool on) {
-        live_=drawn_=lamp_=false; on_=on && sheet_.valid(); if (!on_) return;
+        const bool stood=lean_ && live_ && drawn_ && !lamp_ && ++age_<kKeep && body_==f.body && planet::length(f.eye-eye_)<half_[0]*.15;
+        const Vec went=f.eye-eye_; eye_=f.eye; body_=f.body;
+        live_=drawn_=lamp_=kept_=false; on_=on && sheet_.valid(); if (!on_) return;
+        if (stood) {        // a phone draws the maps of one frame for the next ones too: only the eye has moved in them
+            for (int i=0;i<count_;++i) { cx_[i]-=planet::dot(x_,went); cy_[i]-=planet::dot(y_,went); }
+            mid_-=planet::dot(z_,went); place(f); kept_=true; return;
+        }
+        age_=0;
         const Vec sun=planet::normalize(f.toBodyAxis(f.sun)), pole=std::fabs(sun.z)>.99 ? Vec{1,0,0} : Vec{0,0,1};
         x_=planet::normalize(planet::cross(pole,sun)); y_=planet::cross(sun,x_); z_=sun;
         const double alt=std::max(f.altitude,.02), flat=std::hypot(double(way.x),double(way.z)), far=way.y<-1e-3f ? alt*flat/-double(way.y) : 1e12;
@@ -106,12 +117,17 @@ public:
             cx_[i]=at(x_); cy_[i]=at(y_);
         }
         // Towards the sun as far as hills and trees that may throw a shadow here.
-        deep_=half_[count_-1]*1.5+600; mid_=planet::dot(z_,down+to*std::min(far,half_[count_-1]*.75)); unit_=f.unit; zero_=dev_->info().clipDepthZeroToOne;
+        deep_=half_[count_-1]*1.5+600; mid_=planet::dot(z_,down+to*std::min(far,half_[count_-1]*.75)); place(f);
+    }
+private:
+    void place(const Frame& f) {
+        unit_=f.unit; zero_=dev_->info().clipDepthZeroToOne;
         sx_=f.toSceneAxis(x_); sy_=f.toSceneAxis(y_); sz_=f.toSceneAxis(z_);
         base_=mat4{}; row(0,sx_,0); row(1,sy_,0);
         const float w=float(unit_/deep_)*(zero_ ? .5f : 1.f); row(2,sz_*-w,float(mid_/unit_)*w+(zero_ ? .5f : 0.f)); row(3,{0,0,0},1);
         live_=true;
     }
+public:
     /// Instead of it, in the dark: the map of the searchlight, as fine as the whole sheet. `within`: metres at which things still throw shadows.
     bool lamp(const Frame& f, double within) {
         using aiverse::render::length; live_=drawn_=lamp_=false; if (!f.torch.on() || !sheet_.valid()) return false;
@@ -132,6 +148,7 @@ public:
     /// cast(frame): draws everything that throws a shadow with frame.sunClip, what frame.column does not meet may be left out.
     template<class Cast> void draw(gfx::Device& dev, Frame& f, bool models, const Cast& cast) {
         if (!live_) { f.column={}; f.sunClip=renderer_.lightViewProj(); cast(f); return; }
+        if (kept_) { drawn_=true; return; }
         Renderer::CustomSunFrame engine; if (models) renderer_.bindCustomSunFrame(&engine);
         dev.endPass();
         gfx::PassDesc p; p.depthTarget=sheet_; p.clearColorEnabled=false; p.clearDepthEnabled=true; dev.beginPass(p);
@@ -150,7 +167,7 @@ public:
             }
             f.sunClip=clip(i); f.column={i,half_[i],2*half_[i]/side_,cx_[i],cy_[i],x_,y_}; cast(f);
         }
-        if (models && engine.shadow.valid()) {
+        if (models && !lean_ && engine.shadow.valid()) {     // a phone's models get no shade of hills
             dev.endPass(); p.depthTarget=engine.shadow; p.clearDepthEnabled=false; dev.beginPass(p);
             f.sunClip=m; f.column={}; cast(f);
         }
@@ -178,6 +195,8 @@ private:
         return m;
     }
     Renderer& renderer_; gfx::Device* dev_=nullptr; gfx::TextureHandle sheet_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipe_; std::string text_;
+    static constexpr int kKeep=3;        // frames a phone lives on the same maps
+    bool lean_=false, kept_=false; int age_=0, body_=-1; Vec eye_{};
     int count_=kLevels, side_=2048; bool on_=false, live_=false, drawn_=false, zero_=false, lamp_=false; float near_=0, far_=1, wide_=0; double within_=0;
     double half_[kLevels]{}, cx_[kLevels]{}, cy_[kLevels]{}, deep_=1, mid_=0, unit_=1; Vec x_, y_, z_; float3 sx_, sy_, sz_; mat4 base_; Renderer::CustomSunFrame frame_;
 };

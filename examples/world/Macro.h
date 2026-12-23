@@ -122,6 +122,7 @@ public:
     /// Everything counts from the eye, so a tile needs nothing of its own. Without materials the shader leaves the ground alone.
     /// 0: everything. 1: two populations of grains instead of three. 2: one, without the shadows of grains and with one material a pixel.
     /// For a moving picture on a card that is behind; a still one gets everything.
+    /// 0: all that there is, 1 and 2: less that nobody misses in motion, 3: no single grains at all, only the pictures of the ground.
     void thrift(int level) { thrift_=level; }
     void bind(gfx::Device& dev, const Frame& f, int texture, int block) {
         static const Uniforms none{};
@@ -134,7 +135,7 @@ public:
             const auto a=f.toSceneAxis(axis[k]); const double at=planet::dot(f.eye,axis[k]), n=std::floor(at/macro::kBlock);
             set(u.axis[k],a.x,a.y,a.z,at-n*macro::kBlock); u.block[k]=std::int32_t(n);
         }
-        u.block[3]=1; u.thrift[0]=thrift_>1 ? 1 : thrift_>0 ? 2 : 3; u.thrift[1]=thrift_>1 ? 0 : 1; u.thrift[2]=thrift_>1 ? 0 : 1;
+        u.block[3]=1; u.thrift[0]=thrift_>2 ? 0 : thrift_>1 ? 1 : thrift_>0 ? 2 : 3; u.thrift[1]=thrift_>1 ? 0 : 1; u.thrift[2]=thrift_>1 ? 0 : 1;
         // Metres of the level ground against metres of the cube's face, as x = u/A, y = (v - x B)/C.
         const Vec t1=planet::normalize(F.across-up*planet::dot(up,F.across)), t2=planet::cross(up,t1);
         const auto s1=f.toSceneAxis(t1), s2=f.toSceneAxis(t2), s3=f.toSceneAxis(up);
@@ -245,7 +246,7 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   if(i>3&&i<8) L.a=mix(.6,1.,L.a);   // blades and leaves lie every way within a pixel
   alb=mix(alb,ci,cover); rough=mix(rough,L.a,cover); sky=mix(1.,F.w,cover); N1-=n*dot(N1,n); n=normalize(n-N1*cover);
   // Single grains, on the plane that faces them most.
-  if(px<(MC_LEAN==1?.0015:.005)){ int k=planes.x>=planes.y&&planes.x>=planes.z?0:planes.y>=planes.z?1:2; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz;
+  if(mcThrift.x>0&&px<(MC_LEAN==1?.0015:.005)){ int k=planes.x>=planes.y&&planes.x>=planes.z?0:planes.y>=planes.z?1:2; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz;
     vec3 X=k==2?T2:T1,Y=k==0?T2:T3,Z=cross(X,Y); if(k==0)Z=T3; else if(dot(n,Z)<0.)Z=-Z; mat3 R=mat3(X,Y,Z); vec3 S=mcMore.yzw,h=n*R,a=alb; float r=rough,l=1.,much=(MC_LEAN==1?1.-smoothstep(.0008,.0015,px):1.-smoothstep(.0025,.005,px))*cover; h.z=max(h.z,.05); h=normalize(h);
     macroMost=mcThrift.x; macroShade=float(mcThrift.y); macroSkin(i,c,g,hx,hy,1.,normalize(-d*R),normalize(S*R),a,h,r,l); float level=max(dot(n,S),0.); n=normalize(mix(n,R*h,much));
     n=normalize(n+S*max(0.,level*(i==3?.6:.32)-dot(n,S))*much*.9);   // grains pass light on: a side turned from the star gets it from its neighbours
