@@ -341,7 +341,7 @@ async function bring(w){
     if(w.sown)$('#cap').textContent=T('Рисую поверхность…');
     if(!await scene.show(w,!calm&&!!landed&&!place,!landed&&pictured)||me!==mine)return;
     if(w.sown&&!((scene.view.others||{})[w.id]||{drawn:[]}).drawn?.includes('ground'))w.flies=w.sown=false;
-    landed=w;pins(w);if(flat(w)){paint();if(me===mine)tellAll('genesis:land',{world:w,view:stars.view,sky,spots});return;}$('#cap').textContent=T(w.caption||'');if(place){await settle(w,place,trip);if(me!==mine)return;}height(scene);
+    landed=w;pins(w);wonders(w).catch(e=>console.warn(e));if(flat(w)){paint();if(me===mine)tellAll('genesis:land',{world:w,view:stars.view,sky,spots});return;}$('#cap').textContent=T(w.caption||'');if(place){await settle(w,place,trip);if(me!==mine)return;}height(scene);
     const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js',w.kind==='hole'&&'world/fall.js',['enceladus','europa'].includes(w.id)&&'world/inside.js'].filter(Boolean);await Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e))));if(w.kind==='hole'&&window.GenesisFall&&!plunge)plunge=window.GenesisFall.mount(box,{view:()=>scene&&scene.view});if(['enceladus','europa'].includes(w.id)&&window.GenesisInside&&!inner)inner=window.GenesisInside.mount(box,{view:()=>scene&&scene.view});if(me!==mine)return;tellAll('genesis:land',{world:w,view:scene,sky,spots});if(place)dress(place,trip);
   }catch(e){console.warn(e);if(flat(w)){if(me===mine){landed=w;paint();}return;}if(scene)return;halt(e);$('#lift').hidden=true;$('#about').open=true;}
 }
@@ -384,6 +384,23 @@ function kinds(){const v=active(),on=!!now&&ground(now).id==='earth'&&crafts.on;
 addEventListener('genesis:satellites',kinds);
 // The same places stand in the picture; those of the Earth have marks of their own.
 const pins=w=>{if(scene&&scene.places)scene.places(w.id,w.id==='earth'||w.swarm?[]:(w.highlights||[]).map((h,at)=>({at,title:h.title,lat:h.mark?h.mark[0]:h.lat,lon:h.mark?h.mark[1]:h.lon})).filter(h=>h.lat!=null));};
+// A planet made from its numbers has places nobody has listed: the ground itself tells where they are (examples/planet/Vistas.h). One of a kind.
+const VISTAS={towers:["Каменный лес","Башни известняка вдоль реки: дожди растворили всё, кроме самых прочных. На Земле так стоит Гуйлинь."],
+  bay:["Залив каменных островов","Море затопило известняковые башни, и над водой остались вершины. На Земле это бухта Халонг."],
+  buttes:["Столовые горы","Остатки древнего плато: твёрдая плита сверху бережёт стены от разрушения. На Земле это Долина монументов."],
+  canyon:["Большой каньон","Река прорезала слои породы, и стены спускаются к ней ступенями. На Земле это Гранд-Каньон."],
+  loops:["Петли реки","Река врезалась в скалу, не меняя русла, и петля осталась на дне пропасти. На Земле это Подкова в Аризоне."],
+  cone:["Одинокий вулкан","Вулкан стоит один посреди равнины, поэтому виден целиком. На Земле так стоит Фудзияма."],
+  caldera:["Озеро в кальдере","Вулкан обрушился внутрь себя, чашу заполнила вода, посередине вырос молодой конус. На Земле это озеро Крейтер."],
+  valley:["Долина отвесных стен","Ледник выпахал прямую долину, и по её сторонам остались километровые стены. На Земле это Йосемити."],
+  horn:["Острый пик","Ледники точили гору с нескольких сторон, пока от неё не остался гранёный пик. На Земле это Маттерхорн."],
+  hoodoos:["Каменные иглы","Край плато распался на столбы: вода расширяла трещины, а твёрдые слои держались дольше. На Земле это Брайс-Каньон."],
+  stripes:["Цветные холмы","Слои глины и песка разного цвета смяло в складки и размыло. На Земле это холмы Чжанъе."]};
+async function wonders(w){
+  if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set(),list=await scene.view.vistas(w.id,24);if(!list.length){w.wonders=false;return;}
+  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).slice(0,8).map(({kind,lat,lon,distance,tilt,heading})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,go:{lat,lon,distance,tilt,heading,hour:10}}));
+  if(ground(now)===w){places(w);if(landed===w)pins(w);}
+}
 function places(w){
   const list=(w.highlights||[]).map(h=>T(h.title));story=w.cat||w.kids||w.rogue?w.line:'';spots.hidden=!list.length&&!story;
   spots.innerHTML=`<p id="story" aria-live="polite"></p><div>${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;if(story)say(story);spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;kinds();
