@@ -25,6 +25,8 @@ public:
     /// A phone that cannot draw at every tick of its screen draws at every second one, if it has room to spare for that: pictures after one, two and three ticks in turn
     /// look like jerks, however many of them there are. Once it has gone well for a while in full size, a second shows whether it can do more.
     bool paced() const { return paced_; }
+    /// Since when the scene has waited for the card, ms.
+    double stood(double now) const { return since_<0 ? 0 : now-since_; }
     /// The card has not finished the frames before.
     void wait(double now) { if (since_<0) since_=now; }
     /// A frame is drawn now; idle: ms since the last one in which the page did nothing at all. True when the size of the picture has just changed.
