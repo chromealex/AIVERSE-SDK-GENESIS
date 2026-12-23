@@ -21,6 +21,7 @@
 #include "../planet/Json.h"
 #include "../planet/Seabed.h"
 #include "CloudAir.h"
+#include "Ice.h"
 #include "Lamp.h"
 #include "Mud.h"
 #include "Volume.h"
