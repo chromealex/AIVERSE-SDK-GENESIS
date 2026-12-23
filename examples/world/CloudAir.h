@@ -55,7 +55,7 @@ public:
         at_.ray.w=float(a.groundPermille[0]/most); at_.haze.w=float(a.groundPermille[1]/most); at_.lost.w=float(a.groundPermille[2]/most);
         // At the 460 C of Venus rock glows just below what an eye used to the dark can see; drawn a little brighter than it is. A cold one
         // like that of Titan keeps only what comes round from the day and from the planet in its sky.
-        const double glow=std::clamp((a.hotC-380)/80,0.0,2.0); at_.hot=closed() ? float4{float(.0022+.0053*glow),float(.0013+.0006*glow),.0005f,0} : float4{};
+        const double glow=std::clamp((a.hotC-380)/80,0.0,2.0); at_.hot=closed() ? float4{float(.0022+.0078*glow),float(.0015+.0012*glow),.0007f,0} : float4{};
         fresh_=false;
     }
     /// Under so thick an air that its light on the ground is the calculated one.
