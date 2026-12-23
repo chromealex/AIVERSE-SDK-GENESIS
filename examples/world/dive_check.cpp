@@ -23,5 +23,12 @@ int main() {
         d.wheel(-.3,by); for (int k=0;k<200;++k) d.step(.016,R,ground);
         const Vec way=d.eye(R)-eye; const double l=planet::length(way); need(l>1 && planet::dot(way,look)>l*.9995,"the wheel goes to the pointer");
     }
+    // Along slopes of hills on hills the eye rises before they are there and is not knocked about.
+    for (bool fast:{false,true}) for (double from:{.4,2.,8.,40.}) for (double look:{0.,-.15,-.4}) {
+        const auto hills=[&](Vec v) { const Vec p=v*R; double h=0, a=120, l=1800; for (int o=0;o<11;++o) { h+=a*std::sin(p.x/l*6.28+o*1.7)*std::cos(p.y/l*6.28+o*.9)*std::sin(p.z/l*6.28+1.1*o+.6); a*=.52; l*=.5; } return h; };
+        const Vec at=planet::direction(14.5,-130.5); d.start(0,at,hills(at)+from,.3,look,false,hills(at)); d.stroke(1,0,0,fast); Vec one, two; double knock=0, low=1e9;
+        for (int k=0;k<900;++k) { d.step(1/60.,R,hills); const Vec e=d.eye(R); const double r=planet::length(e), high=r-R-hills(e*(1/r)); low=std::min(low,high); if (k>40) knock=std::max(knock,planet::length(e-one*2+two)/std::max(high,.4)*2.5); two=one; one=e; }
+        need(knock<.7,"a slope does not knock the flight about"); need(low>.3,"nor lets it in");
+    }
     if (!bad) std::puts("dive: the bed stays in sight while it loads"); return bad ? 1 : 0;
 }
