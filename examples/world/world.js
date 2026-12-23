@@ -48,8 +48,9 @@ async function solar(o) {
 // on it the planet stands nobody knows: the orbits lie along the line of sight, as those of planets that pass before their star do, the rest comes from the
 // name. A second answer about the same planet stands a thousand astronomical units aside: out of sight, near enough for a short flight.
 // What the first body will ask for is asked for at once, beside the engine and not after it: two or three seconds of a first visit. grab() is fetch() that finds it.
-const EARLY = new Map(), hurry = url => { if (!EARLY.has(url)) EARLY.set(url, fetch(url).catch(() => null)); };
-const grab = async url => { const p = EARLY.get(url); EARLY.delete(url); const r = p && await p; return r && r.ok ? r : fetch(url); };
+// The page may have asked before this file came: its answers lie in GENESIS_EARLY by whole address. Safari took a preloaded module a second time.
+const EARLY = window.GENESIS_EARLY || new Map(), whole = url => new URL(url, location.href).href, hurry = url => { url = whole(url); if (!EARLY.has(url)) EARLY.set(url, fetch(url).catch(() => null)); };
+const grab = async url => { url = whole(url); const p = EARLY.get(url); EARLY.delete(url); const r = p && await p; return r && r.ok ? r : fetch(url); };
 // A site made by examples/site.py (lighten()) also has lighter files for a first visit and says so: the modules in brotli, a quarter less than what the
 // server sends, for browsers that open it themselves (Safari from 18.4, Firefox from 147), and maps of half the size for the first picture.
 const PACKED = !!window.GENESIS_PACKED, BROTLI = PACKED && (() => { try { return !!new DecompressionStream('brotli'); } catch (e) { return false; } })();
