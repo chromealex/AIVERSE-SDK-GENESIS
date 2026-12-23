@@ -445,7 +445,7 @@ const draw={
     const gs=w.gases||[];let a=-Math.PI/2;g.lineWidth=l;
     if(!gs.length||!(w.pressurePa>1e-6)){g.setLineDash([2,5]);g.lineWidth=1;g.strokeStyle='#a9b4cf';g.beginPath();g.arc(x,y,r*.8,0,7);g.stroke();g.setLineDash([]);}
     else for(const [n,q] of gs){const s=q/gs.reduce((k,x)=>k+x[1],0);g.strokeStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x,y,r-l/2,a,a+Math.max(.04,s*2*Math.PI)-(s<.98?.03:0));g.stroke();a+=s*2*Math.PI;}
-    g.textAlign='left';const row=Math.min(19,(H-14)/2);gs.slice(0,3).forEach(([n,s],i)=>{if(!s)return;const yy=y+3+(i-1)*row;g.fillStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x+r+14,yy-4,4,0,7);g.fill();g.fillStyle='#e4e9f5';g.fillText(`${n} ${s<.001?T('следы'):fmt(s*100,s<.1?1:0)+' %'}`,x+r+24,yy);});},
+    g.textAlign='left';const row=Math.min(19,(H-14)/2);gs.slice(0,row<12?1:3).forEach(([n,s],i)=>{if(!s)return;const yy=y+3+(row<12?0:i-1)*row;g.fillStyle=GAS[n]||'#9cb0c9';g.beginPath();g.arc(x+r+14,yy-4,4,0,7);g.fill();g.fillStyle='#e4e9f5';g.fillText(`${n} ${s<.001?T('следы'):fmt(s*100,s<.1?1:0)+' %'}`,x+r+24,yy);});},
   jump(w,t){const p=pen('i-jump');if(!p||!w.gravity)return;const {g,w:W,h:H}=p,v=2.97,G=9.81*w.gravity,top=v*v/2/G,earth=.45,tall=Math.max(.7,top*1.1),r=clamp(H*.13,8,14),k=Math.max(1,H-10-2*r)/tall,y0=H-6;
     const air=2*v/G,u=calm?air/2:(bounce%1)*(air+.5),h=u<air?v*u-G*u*u/2:0,X=W*.3;
     g.fillStyle='#ffffff30';g.fillRect(0,y0,W,1);g.fillStyle='#a9b4cf';if(w.id!=='earth'){const e=y0-earth*k-2*r;g.textAlign='right';const er=T('на Земле');g.fillText(er,W,e+4);const q=W-g.measureText(er).width-6;g.fillRect(q-Math.min(28,q-W*.5),e,Math.min(28,q-W*.5),1);}
@@ -533,7 +533,7 @@ function cells(w){                         // what the panel says about a world;
   if(w.meanC!=null)cell('heat',giant?T('У верхушек облаков'):w.gassy?T('Температура'):T('На поверхности'),fmt(w.meanC)+' °C',w.notes?w.notes.heat:giant||w.minC==null||w.maxC-w.minC<3?'':w.set==='solar'&&!w.then?T('Белая точка: в среднем за год. Края полосы: рекорды холода и жары'):T('Белая точка: в среднем за год. Края полосы: самое холодное и самое тёплое место летом'),true);
   if(w.au&&w.periodDays)cell('orbit',T('Год'),w.periodDays>800?T.n(+(w.periodDays/365.25).toFixed(1),'год'):T.n(+w.periodDays.toFixed(w.periodDays<20?1:0),'день'),
     [w.locked?T('Одна сторона всегда к звезде'):w.dayHours?T('Сутки {t}',{t:w.dayHours>240?T.n(Math.round(w.dayHours/24),'день'):fmt(w.dayHours,1)+' '+T('ч')}):'',w.guess?T('Форма орбиты неизвестна, принят круг'):T('Слева ближе всего к звезде, справа дальше'),T('Зелёное кольцо: вода может быть жидкой')].filter(Boolean).join('. '),true);
-  if(w.pressurePa!=null)cell('air',giant?T('Воздух'):T('Давление воздуха'),giant?T('без дна'):w.pressurePa<1?T('почти пустота'):near2(w.pressurePa/101325)+' '+T('атм'),
+  if(w.pressurePa!=null)cell('air',giant?T('Воздух'):T('Давление воздуха'),giant?T('без дна'):w.pressurePa<1?T('почти пустота'):w.pressurePa<100?near2(w.pressurePa)+' '+T('Па'):near2(w.pressurePa/101325)+' '+T('атм'),
     giant?T('Чем глубже, тем плотнее газ, твёрдой земли нет'):w.pressurePa<1?T('Дышать нечем'):w.id==='earth'&&!w.then?T('Столько у моря'):T('На Земле у моря 1 атм'));
   if(giant)cell('kids',T('Спутники'),fmt(w.moons),w.then?T('Как сегодня, для другого времени не посчитано'):T('Одна точка: один спутник'));
   else if(w.gravity){const fly=2*w.gravity*9.81*(w.radiusKm||1e4)*1000<=9,h=.45/w.gravity;cell('jump',T('Высота прыжка'),fly?T('улетите'):h>=1?fmt(h,h<20?1:0)+' '+T('м'):fmt(h*100)+' '+T('см'),
