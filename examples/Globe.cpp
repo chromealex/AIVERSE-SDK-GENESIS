@@ -34,11 +34,10 @@
 #pragma GCC diagnostic pop
 #endif
 #include "Exoplanet.h"
-#include "Globe.h"
+#include "GlobeFiles.h"
 #include "Mineral.h"
 #include "Sky.h"
 #include "Surface.h"
-#include "planet/Imagine.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
 #include <cstdio>
@@ -191,7 +190,7 @@ int numbers(const char* list) {
         const auto id=text(v,"id"); Value ask=Value::object();
         for (const auto& [k,x]:v.obj) if (k!="id") ask.set(k,x);
         const auto d=describe(plugins::json::dump(ask),ask.find("planet") ? 1 : seedOf(id));       // a planet of the atlas keeps its seed
-        if (d.in.rocky) std::cout<<quote(id)<<":"<<d.fixed<<",\"relief\":\"drawn\",\"color\":\"model\",\"cover\":\"model\",\"photo\":false,\"make\":"<<::genesis::planet::recipe(d.in)<<"}\n";
+        if (d.in.rocky) std::cout<<quote(id)<<":"<<d.fixed<<",\"relief\":\"drawn\",\"color\":\"model\",\"cover\":\"model\",\"photo\":false,\"make\":"<<g::globe::recipe(d.in)<<"}\n";
     } catch (const std::exception& x) { ++bad; std::cerr<<x.what()<<": "<<line<<"\n"; }
     return bad ? 1 : 0;
 }
@@ -259,11 +258,11 @@ int main(int argc,char** argv) try {
         std::free(px);
         m.iceShare=white/all;
     }
-    const auto files=::genesis::planet::packed(m,!relief.empty() && !m.plates && in.rocky);
+    const auto files=g::globe::packed(m,!relief.empty() && !m.plates && in.rocky);
     save(out/"height.bin",heights(files.relief));
     const int w=m.w/2, h=m.h/2;
     std::vector<unsigned char> c(m.cloud.size()*3);
-    for (std::size_t i=0;i<m.cloud.size();++i) { c[3*i]=::genesis::planet::share(m.cloud[i]); c[3*i+1]=::genesis::planet::share(m.cirrus[i]); c[3*i+2]=0; }
+    for (std::size_t i=0;i<m.cloud.size();++i) { c[3*i]=g::globe::share(m.cloud[i]); c[3*i+1]=g::globe::share(m.cirrus[i]); c[3*i+2]=0; }
     if (!photo.empty()) std::filesystem::copy_file(photo,out/"photo.jpg",std::filesystem::copy_options::overwrite_existing);
     jpeg(out/"life.jpg",files.life,w,h,95); jpeg(out/"ground.jpg",files.ground,w,h,95);      // up to 90 the colours are packed by fours: trees that end at a coast became ice there
     jpeg(out/"clouds.jpg",c,m.w,m.h,84);
