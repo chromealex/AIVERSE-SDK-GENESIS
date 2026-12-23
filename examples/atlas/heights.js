@@ -18,7 +18,7 @@
 const HERE = typeof document !== "undefined" && document.currentScript && document.currentScript.src.replace(/[^/]*$/, "") || "";
 
 function core(send) {
-  const SERVERS = ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/", "https://elevation-tiles-prod-eu.s3.eu-central-1.amazonaws.com/terrarium/"];
+  const SERVERS = ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/", "https://elevation-tiles-prod.s3.us-east-1.amazonaws.com/terrarium/"];
   const TAU = Math.PI * 2, RE = 6371000, DEG = RE * Math.PI / 180, NONE = -32768, DRY = -20000, SEA = 1850, N = 128, SIDE = N + 5;   // a patch: samples -2 .. N + 2
   // How far apart the measurements of each source are, metres.
   const STEPS = [[/^ned19/, 3], [/^(ned13|ned_topobathy)/, 10], [/^uk_lidar/, 2], [/^(pgdc_5m|arcticdem|au_)/, 5], [/^(austria|kartverket|norway|nzlinz|at_)/, 10], [/^(nrcan|cdem)/, 20], [/^(srtm|ned|eudem|mx_|inegi)/, 30], [/mea075/, 225], [/^gmted/, 900], [/^etopo1/, SEA]];
@@ -52,7 +52,7 @@ function core(send) {
     const key = z + "/" + x + "/" + y; let t = tiles.get(key); if (t) { tiles.delete(key); tiles.set(key, t); return t; }
     t = turn(async () => {
       if (performance.now() < quiet) throw new Error("offline"); let got;
-      try { got = await file(SERVERS[server] + key + ".png"); } catch (e) { server = 1 - server; try { got = await file(SERVERS[server] + key + ".png"); } catch (e2) { if (++failed > 5) { quiet = performance.now() + 15000; failed = 0; } throw e2; } }
+      const first = server; try { got = await file(SERVERS[first] + key + ".png"); } catch (e) { try { got = await file(SERVERS[1 - first] + key + ".png"); server = 1 - first; } catch (e2) { if (++failed > 5) { quiet = performance.now() + 15000; failed = 0; } throw e2; } }
       failed = 0; loaded++; const names = got[1] ? got[1].split(",").map(s => s.trim()) : []; let step = names.length ? 1e9 : 30, rock = false; for (const n of names) { const s = STEPS.find(q => q[0].test(n)); step = Math.min(step, s ? s[1] : 30); rock = rock || /^etopo1/.test(n); }
       const arctic = names.some(n => /^pgdc/.test(n)), shore = names.some(n => /^(ned_topobathy|uk_lidar)/.test(n)), h = await png(got[0]); return { h, step, rock, names, arctic, shore };
     }).then(t => t.arctic && z > 9 ? level(t, z, x, y) : t);

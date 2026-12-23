@@ -1,5 +1,5 @@
 // Stones on the ground of any body (examples/planet/Scree.h): they stand on the ground, the same ones every time, few in
-// sand and none in the sea, every level half the size of the one above.
+// sand, none in shallow water and few on the bed of the deep, every level half the size of the one above.
 #include "../examples/planet/Drifts.h"
 #include "../examples/planet/Scree.h"
 #include <cstdio>
@@ -14,7 +14,7 @@ void check(bool ok,const char* what,double value) {
     std::fprintf(stderr,"FAILED %s: %g\n",what,value);
 }
 /// A wavy ball of one kind of ground, half of it under the sea if asked.
-struct Ball final : Surface {
+struct Ball : Surface {
     double r, wave; Cover cover; double level;
     Ball(double r,double wave,Cover c,double level=-1e30) : r(r), wave(wave), cover(c), level(level) {}
     double radius() const override { return r; }
@@ -57,8 +57,22 @@ int main() {
     Cover rock; rock.rock=255; rock.color[0]=120; rock.color[1]=110; rock.color[2]=100;
     Cover sand=rock; sand.rock=0; sand.sand=255;
     Cover snow=rock; snow.snow=255;
+    {   // The bed of the deep has stones of its own, half sunk in mud; nodules only from about four kilometres down, and in fields.
+        const double R=6.371e6; const Ball land(R,2,rock), slope(R,2,sand,2000), plain(R,2,sand,5000);
+        std::size_t dry=0, few=0, ore=0, stones=0, early=0; double high=-1e9;
+        for (int l=Scree::last(R)-3;l<=Scree::last(R);++l) for (int k=0;k<24;++k) {
+            const Tile t{2,l,std::int32_t(std::ldexp(.31+.02*k,l)),std::int32_t(std::ldexp(.4,l))}; Vec middle;
+            dry+=Scree::scatter(land,t,middle).size();
+            for (const auto& s : Scree::scatter(slope,t,middle)) { ++few; early+=s.green==255; }
+            for (const auto& s : Scree::scatter(plain,t,middle)) { ++(s.green==255 ? ore : stones); high=std::max(high,length(middle+Vec{s.at[0],s.at[1],s.at[2]})-R); }
+        }
+        check(few>0 && few<dry/4,"far fewer stones in the mud of the deep than on bare rock",double(few));
+        check(early==0,"no nodules at two kilometres",double(early));
+        check(ore>stones,"nodules on the plain",double(ore));
+        check(high<4,"they lie on the bed",high);
+    }
     for (const double R : {262.5,2.6e5,1.7374e6,6.371e6}) {
-        const Ball ball(R,2,rock), dunes(R,2,sand), white(R,2,snow), wet(R,2,rock,1e3), shore(R,2,rock,0);
+        const Ball ball(R,2,rock), dunes(R,2,sand), white(R,2,snow), wet(R,2,rock,50), shore(R,2,rock,0);
         const int first=Scree::first(R), last=Scree::last(R);
         check(first<last && last<=30,"levels with stones",last-first);
         double before=0;
@@ -71,7 +85,7 @@ int main() {
             check(all.size()>500 && all.size()<=Scree::kSide*Scree::kSide,"stones on rock",double(all.size()));
             check(Scree::scatter(dunes,t,middle).size()*5<all.size(),"few in sand",l);
             check(Scree::scatter(white,t,middle).empty(),"none in snow",l);
-            check(Scree::scatter(wet,t,middle).empty(),"none in the sea",l);
+            check(Scree::scatter(wet,t,middle).empty(),"none in shallow water",l);
             double large=0, off=0, turn=0;
             for (const auto& s : all) {
                 const Vec p=again+Vec{s.at[0],s.at[1],s.at[2]}, d=normalize(p);
@@ -122,6 +136,19 @@ int main() {
         check(gap==0,"tiles meet across drifts",gap);
         check(apart<1e-6,"the height felt is the height drawn",apart);
         check(high>.1 && high<2,"drifts, metres",high);
+    }
+    {   // Titan: rounded cobbles up to a size, hardly a block above it.
+        struct Stream : Ball { using Ball::Ball; double cobbles() const override { return .075; } };
+        constexpr double R=2.5747e6;
+        Cover soil=rock; soil.rock=0;
+        const Drifts titan(std::make_unique<Stream>(R,.2,soil),true);
+        int broken=0, large=0, small=0;
+        for (int l=Scree::first(R);l<=Scree::last(R);++l) for (int k=0;k<20;++k) {
+            Vec middle; const auto at=std::int32_t(std::ldexp(.37,l));
+            for (const auto& s : Scree::scatter(titan,Tile{2,l,at+k,at},middle)) { broken+=s.kind%12<4 || s.kind%12>7; (s.size>.18 ? large : small)++; }
+        }
+        check(broken==0,"every stone of a stream is rounded",broken);
+        check(large*8<small,"blocks among cobbles",double(large)/std::max(small,1));
     }
     if (!failures) std::puts("planet scree: ok");
     return failures ? 1 : 0;

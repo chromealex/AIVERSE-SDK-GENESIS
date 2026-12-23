@@ -1,7 +1,7 @@
 #pragma once
 // Famous buildings with models of their own, docs/landmarks.md. Where they stand is the table of planet/Landmarks.h: the city leaves their
 // place empty. A model has five details, tools/landmarks/pack.py; one melts into the next through a net of dots, so nothing jumps.
-// Eighteen stuffs (Stuffs.h) carry the look close by: brick, plaster, scales, gold; they are fetched when the first building is near.
+// Twenty-one stuffs (Stuffs.h) carry the look close by: brick, plaster, scales, gold; they are fetched when the first building is near.
 //
 //   Wants: face 0, level the detail, x the building: eight bytes, the height of the ground as a double, then the opened file of pack.py
 //          face 1, level 0, x the stuff, y side / 256:  every level of `look`, then of `form`, from the largest to one dot, RGBA
@@ -45,7 +45,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
-        draw_.clear(); open_.clear(); now_=f.seconds; share_=1; close_=1e300; if (!air_(body_) || f.altitude>kHigh*1.2) return;
+        draw_.clear(); open_.clear(); now_=f.seconds; share_=1; close_=1e300; if (!air_(body_) || f.altitude>kHigh*1.2 || f.altitude<-20) { if (stuffSide_>1 && now_>usedStuffs_+60) rest(dev,body_); return; }
         const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; std::size_t all=0, have=0; bool wantStuffs=false;
         for (std::size_t i=0;i<one_.size();++i) {
             auto& o=one_[i]; const auto& w=town::kLandmarks[i]; const Vec up=planet::direction(w.lat,w.lon), at=up*(f.radius+(o.known ? o.high : planet::length(f.eye)-f.altitude-f.radius)); const Vec to=at-f.eye; const double flat=planet::length(to);
@@ -54,18 +54,21 @@ public:
             const Vec turned=axis(w,0), north=axis(w,1); const double x=-planet::dot(to,turned), y=-planet::dot(to,north), z=-planet::dot(to,up); const float* m=o.box; double d;
             if (o.known) { const double dx=std::max(std::fabs(x-m[0])-m[3],0.), dy=std::max(std::fabs(y-m[1])-m[4],0.), dz=std::max(std::fabs(z-m[2])-m[5],0.); d=std::sqrt(dx*dx+dy*dy+dz*dz); } else d=std::max(flat-w.clear,0.);
             const double tall=o.known ? 2*std::max(m[5],m[3]) : 60, seen=tall/std::max(d,1.)/pixel; if (seen<.7) continue;
+            const double need=f.needed(o.known ? at+turned*double(m[0])+north*double(m[1])+up*double(m[2]) : at,o.known ? std::sqrt(double(m[3])*m[3]+double(m[4])*m[4]+double(m[5])*m[5]) : w.clear+400.);
+            if (need>0) o.view=now_; const bool idle=now_-o.view>Frame::kIdle && o.mesh[std::size_t(kDetails-1)].points.valid();       // behind the camera the coarsest one stands
             // Which details this distance needs and how much of each: `a` is the finer one.
-            int a=kDetails-1; double mix=0; for (int k=0;k<kDetails-1;++k) { const double e=kUpTo[k]*near; if (d<e) { a=k; mix=std::clamp((d/e-.8)/.2,0.,1.); break; } }
+            int a=kDetails-1; double mix=0; for (int k=0;k<kDetails-1 && !idle;++k) { const double e=kUpTo[k]*near; if (d<e) { a=k; mix=std::clamp((d/e-.8)/.2,0.,1.); break; } }
             const int fine=std::max(a,finest), coarse=std::max(a+(mix>0 ? 1 : 0),finest); if (fine==coarse) mix=0;
-            for (const int k:{kDetails-1,coarse,fine}) { auto& s=o.mesh[std::size_t(k)]; s.used=now_; if (&s==&o.mesh[std::size_t(kDetails-1)] || k!=kDetails-1) ++all; if (s.points.valid()) ++have; else if (now_>=s.failed) open_.push_back({body_,{0,k,int(i),0},(k==kDetails-1 ? 60 : 30)/(1+d*.002)}); }
+            if (idle) for (int k=0;k<kDetails-1;++k) if (k!=fine && o.mesh[std::size_t(k)].points.valid()) drop(dev,o.mesh[std::size_t(k)]);
+            for (const int k:{kDetails-1,coarse,fine}) { if (need<=0 && k!=kDetails-1 && !o.mesh[std::size_t(k)].points.valid()) continue; auto& s=o.mesh[std::size_t(k)]; s.used=now_; if (&s==&o.mesh[std::size_t(kDetails-1)] || k!=kDetails-1) ++all; if (s.points.valid()) ++have; else if (now_>=s.failed) open_.push_back({body_,{0,k,int(i),0},(k==kDetails-1 ? 60 : 30)/(1+d*.002)}); }
             // Until a detail comes the nearest one that is here stands for it.
             const auto stand=[&](int k) { for (int j=k;j<kDetails;++j) if (o.mesh[std::size_t(j)].points.valid()) return j; for (int j=k-1;j>=0;--j) if (o.mesh[std::size_t(j)].points.valid()) return j; return -1; };
             const int p=stand(fine), q=stand(coarse); const float whole=float(std::clamp((seen-.7)/1.6,0.,1.));
             if (p>=0 && o.known) { if (p==q || mix<=0) draw_.push_back({&o,&o.mesh[std::size_t(p)],at,d,0,whole,p,int(i)}); else { draw_.push_back({&o,&o.mesh[std::size_t(p)],at,d,float(mix),1,p,int(i)}); draw_.push_back({&o,&o.mesh[std::size_t(q)],at,d,0,float(mix),q,int(i)}); } }
-            if (d<3500*near) { wantStuffs=true; usedStuffs_=now_; for (const auto s:o.stuffs) needs_|=1u<<s; } close_=std::min(close_,std::max(d,.15));
+            if (d<3500*near && !idle) { wantStuffs=true; usedStuffs_=now_; for (const auto s:o.stuffs) needs_|=1u<<s; } close_=std::min(close_,std::max(d,.15));
         }
         for (auto& o:one_) for (int k=0;k<kDetails-1;++k) if (auto& s=o.mesh[std::size_t(k)]; s.points.valid() && s.used<now_-(k<2 ? 20 : 90)) drop(dev,s);
-        if (wantStuffs) { if (stuffSide_!=side) { if (!stuffs(dev,side)) { error_="landmarks: textures"; side=1; } }
+        if (wantStuffs) { if (stuffSide_!=side || (side>1 && room_<kStuffs && needs_>>room_)) { if (!stuffs(dev,side)) { error_="landmarks: textures"; side=1; } }
             for (int i=0;i<kStuffs && side>1;++i) if (needs_>>i&1) { ++all; if (has_>>i&1) ++have; else if (now_>=stuffFailed_) open_.push_back({body_,{1,0,i,side/256},25.}); } }
         else if (stuffSide_>1 && now_>usedStuffs_+60) stuffs(dev,1);
         share_=all ? double(have)/double(all) : 1;
@@ -79,7 +82,7 @@ public:
         // Five streams go back into points of twenty bytes.
         std::vector<std::uint8_t> v(N*20); static constexpr std::size_t at[]{0,8,12,16,20}; const auto* from=b; std::array<bool,32> met{};
         for (int k=0;k<4;++k) { const auto w=at[k+1]-at[k]; for (std::size_t i=0;i<N;++i) std::memcpy(&v[i*20+at[k]],from+i*w,w); from+=N*w; }
-        for (std::size_t i=0;i<N;++i) met[v[i*20+6]&31]=true;
+        for (std::size_t i=0;i<N;++i) met[std::min<std::size_t>(v[i*20+6],kStuffs-1)]=true;
         gfx::BufferDesc q; q.type=gfx::BufferType::Vertex; q.size=v.size(); q.data=v.data(); s.points=dev.createBuffer(q); q.type=gfx::BufferType::Index; q.size=std::size_t(n[1])*4; q.data=from; s.index=dev.createBuffer(q); s.count=n[1];
         if (!o.known) { o.known=true; o.high=high; } o.stuffs.clear(); for (int i=0;i<kStuffs;++i) if (met[std::size_t(i)]) o.stuffs.push_back(i);
         o.box[0]=s.box[0]; o.box[1]=s.box[1]; o.box[2]=s.box[2]; for (int k=0;k<3;++k) o.box[3+k]=s.box[3+k]; }
@@ -88,16 +91,21 @@ public:
         if (f.body!=body_ || draw_.empty() || f.altitude>9000) return;
         dev.setPipeline(castPipe_);
         for (std::size_t i=0;i<draw_.size();++i) { const auto& d=draw_[i]; if (d.lo>0 || d.distance>4000) continue;     // the coarser of two, and never the finest: the map of the sun has no dots for it
-            Drawn e=d; for (int k=std::max(d.detail,1);k<kDetails;++k) if (d.of->mesh[std::size_t(k)].points.valid()) { e.mesh=&d.of->mesh[std::size_t(k)]; break; }
+            Drawn e=d; if (d.detail==0 && d.of->mesh[1].points.valid()) e.mesh=&d.of->mesh[1];      // not a still coarser one: its pavements lie higher and would shade these
             put(dev,f,e,f.sunClip); }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || draw_.empty()) return; const Air* air=air_(body_); if (!air || !air->sheets) return;
-        dev.setPipeline(pipe_); renderer_.bindCustomSunFrame(); air->bind(dev,1); dev.bindTextureView(4,view_[0],sampler_); dev.bindTextureView(5,view_[1],sampler_);
+        dev.setPipeline(pipe_); bindSun(renderer_); air->bind(dev,1); dev.bindTextureView(4,view_[0],sampler_); dev.bindTextureView(5,view_[1],sampler_);
         for (const auto& d:draw_) if (inView(f,d)) put(dev,f,d,{});
     }
     double nearest(int body, Vec, double) override { return body==body_ ? close_ : 1e300; }
+    int host() const override { return body_; }
     double ready() const override { return share_; }
+    void rest(gfx::Device& dev, int body) override {
+        if (body!=body_) return;
+        draw_.clear(); open_.clear(); for (auto& o:one_) for (auto& s:o.mesh) drop(dev,s); if (stuffSide_>1) stuffs(dev,1);
+    }
     void shutdown(gfx::Device& dev) override {
         for (auto& o:one_) for (auto& s:o.mesh) drop(dev,s); clear(dev); if (sampler_.valid()) dev.destroySampler(sampler_); sampler_={};
         for (auto* p:{&pipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&castShader_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
@@ -106,7 +114,7 @@ public:
 private:
     static constexpr int kDetails=5; static constexpr double kUpTo[kDetails-1]{55,220,800,3000}, kHigh=130000;      // metres to the box of the model
     struct Mesh { gfx::BufferHandle points, index; std::uint32_t count=0; float box[7]{}; double used=0, failed=0; };
-    struct One { bool known=false; double high=0; float box[6]{}; std::array<Mesh,kDetails> mesh; std::vector<int> stuffs; };
+    struct One { bool known=false; double high=0, view=-1e9; float box[6]{}; std::array<Mesh,kDetails> mesh; std::vector<int> stuffs; };
     struct Drawn { One* of; Mesh* mesh; Vec at; double distance; float lo, hi; int detail, place; };
     struct Block { float east[4], north[4], up[4], at[4], middle[4], half[4], more[4], clip[16]; };
 
@@ -130,18 +138,19 @@ private:
     void clear(gfx::Device& dev) { for (int i=0;i<2;++i) { if (view_[i].valid()) dev.destroyTextureView(view_[i]); view_[i]={}; if (sheet_[i].valid()) dev.destroyTexture(sheet_[i]); sheet_[i]={}; } has_=0; }
     /// The two arrays of the stuffs, empty. One dot a side: nothing is near.
     bool stuffs(gfx::Device& dev, int n) {
-        clear(dev); stuffSide_=n; int levels=1; while (n>>levels) ++levels;
-        for (int i=0;i<2;++i) { gfx::TextureDesc t; t.dimension=gfx::TextureDimension::Texture2DArray; t.width=t.height=n; t.arrayLayers=kStuffs; t.mipLevels=levels; t.label=i ? "stuffs, form" : "stuffs"; sheet_[i]=dev.createTexture(t); gfx::TextureViewDesc v; v.dimension=t.dimension; v.mipLevelCount=levels; v.arrayLayerCount=kStuffs; view_[i]=dev.createTextureView(sheet_[i],v); if (!view_[i].valid()) return false; }
+        clear(dev); stuffSide_=n; if (n<2) needs_=0; room_=needs_>>kUsual ? kStuffs : kUsual; int levels=1; while (n>>levels) ++levels;
+        for (int i=0;i<2;++i) { gfx::TextureDesc t; t.dimension=gfx::TextureDimension::Texture2DArray; t.width=t.height=n; t.arrayLayers=room_; t.mipLevels=levels; t.label=i ? "stuffs, form" : "stuffs"; sheet_[i]=dev.createTexture(t); gfx::TextureViewDesc v; v.dimension=t.dimension; v.mipLevelCount=levels; v.arrayLayerCount=room_; view_[i]=dev.createTextureView(sheet_[i],v); if (!view_[i].valid()) return false; }
         return true;
     }
     bool stuff(gfx::Device& dev, int layer, int n, const std::uint8_t* b, std::size_t size) {
-        if (layer<0 || layer>=kStuffs || n!=stuffSide_ || n<2) return n!=stuffSide_; std::size_t all=0; for (int k=n;k;k/=2) all+=std::size_t(k)*std::size_t(k)*4; if (size!=2*all) return false;
+        if (layer>=room_ && layer<kStuffs) return true; if (layer<0 || layer>=kStuffs || n!=stuffSide_ || n<2) return n!=stuffSide_; std::size_t all=0; for (int k=n;k;k/=2) all+=std::size_t(k)*std::size_t(k)*4; if (size!=2*all) return false;
         for (int i=0;i<2;++i) { int level=0; for (int k=n;k;k/=2,++level) { gfx::TextureUploadDesc u; u.mipLevel=level; u.arrayLayer=layer; u.width=u.height=k; u.rowPitchBytes=k*4; u.data=b; if (!dev.updateTextureRegion(sheet_[i],u)) return false; b+=std::size_t(k)*std::size_t(k)*4; } }
         has_|=1u<<layer; return true;
     }
 
     int body_; aiverse::render::Renderer3D& renderer_; std::function<const Air*(int)> air_; std::string error_; double now_=0, share_=1, close_=1e300, usedStuffs_=0, stuffFailed_=0; std::array<One,town::kLandmarks.size()> one_; std::vector<Drawn> draw_; std::vector<Want> open_;
-    gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_; gfx::TextureHandle sheet_[2]; gfx::TextureViewHandle view_[2]; gfx::SamplerHandle sampler_; int stuffSide_=0; std::uint32_t has_=0, needs_=0;
+    gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_; gfx::TextureHandle sheet_[2]; gfx::TextureViewHandle view_[2]; gfx::SamplerHandle sampler_; static constexpr int kUsual=17; int stuffSide_=0, room_=kStuffs;       // cities use the first seventeen stuffs, the rest are for places of disasters: eleven megabytes each
+    std::uint32_t has_=0, needs_=0;
 
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U0 { vec4 lEast, lNorth, lUp, lAt, lMiddle, lHalf, lMore; mat4 lClip; };
@@ -199,16 +208,17 @@ void main(){
   if(s<2&&v_gloss<.5){ look.a=mix(look.a,1.,.85); if(s==1) look.rgb=mix(look.rgb,vec3(.707),.35); }        // painted bricks, their joints too, and plaster under fresh paint
   vec3 base=look.rgb*look.rgb; base=mix(base,base*2.*v_c,look.a); rough=clamp(rough*mix(1.35,.65,v_gloss),.06,1.);
   // Soot and rain: darker in the hollows, dust near the pavement.
-  float dust=smoothstep(1.4,0.,v_z)*.35; base*=mix(1.,.8+.4*deep,1.-metal); base=mix(base,vec3(.16,.145,.125),dust*(1.-metal));
+  float dust=lMore.z>=0.?smoothstep(1.4,0.,v_z)*.35:0.;      // ruins count their heights from the middle of a square, not from the ground
+  base*=mix(1.,.8+.4*deep,1.-metal); base=mix(base,vec3(.16,.145,.125),dust*(1.-metal));
   float nl=max(dot(n,aTo.xyz),0.), nv=clamp(dot(n,v),.02,1.), shade=nl>0.?sunShade(v_pos,normalize(face)):0., day=smoothstep(-.02,.04,mu), lift=dot(n,up); shade*=smoothstep(0.,.08,dot(normalize(face),aTo.xyz)+.04);
-  vec3 low=v_sky*.22+v_sun*vec3(1.06,1.,.90)*max(mu,0.)*.21, light=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+low*(.5-.5*lift);
+  vec3 low=v_sky*.22+v_sun*vec3(1.06,1.,.90)*max(mu,0.)*(lMore.z<0.?.30:.21), light=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+low*(.5-.5*lift);
   vec3 F0=mix(vec3(s==8?.11:.04),base,metal), h=normalize(v+aTo.xyz); float a=rough*rough, a2=a*a, nh=max(dot(n,h),0.), D=a2/(3.14159265*pow(nh*nh*(a2-1.)+1.,2.)), k=a*.5, vis=.25/((nv*(1.-k)+k)*(max(nl,.001)*(1.-k)+k)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.);
   vec3 re=reflect(-v,n); float t=dot(re,up), wide=.04+rough*.9; vec3 seen=mix(low,v_sky*mix(1.5,1.05,smoothstep(0.,.7,t)),smoothstep(-wide,wide,t)); vec3 Fs=F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.);
   vec3 c=base*(1.-metal)*light*(s==8?.4:1.)+seen*Fs*mix(.35+.65*deep,1.,metal)+v_sun*3.14159265*min(D*vis,60.)*F*nl*shade*day;
   // At night lamps at the foot light the walls from below.
-  if(night>0.){ vec3 lamp=vec3(1.,.72,.42)*night*lMore.z*(.35+.65*clamp(.55-lift*.6,0.,1.))*mix(1.,.45,clamp(v_z/max(lMiddle.z+lHalf.z,1.),0.,1.)); c+=lamp*(base*(1.-metal)+F0*.7*metal); c+=vec3(1.,.66,.36)*night*.05*base*smoothstep(12.,0.,v_z); }
+  if(night>0.){ vec3 lamp=vec3(1.,.72,.42)*night*max(lMore.z,0.)*(.35+.65*clamp(.55-lift*.6,0.,1.))*mix(1.,.45,clamp(v_z/max(lMiddle.z+lHalf.z,1.),0.,1.)); c+=lamp*(base*(1.-metal)+F0*.7*metal); c+=vec3(1.,.66,.36)*night*.05*base*smoothstep(12.,0.,v_z); }
   if(v_gloss<.002) c=v_c*.31830989*(light*.6+night*22.);      // gloss 0: glass of a lamp or a garland, it shines at night
-  if(aTorch.x>0.) c+=(base*(1.-metal)+F0*.4*metal)*torchLight(v_pos*lAt.w,n);
+  if(aTorch.x>0.) c+=(base*(1.-metal)+F0*.4*metal)*torchOn(v_pos,n,normalize(face),lAt.w);
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.); }
 )";
 };

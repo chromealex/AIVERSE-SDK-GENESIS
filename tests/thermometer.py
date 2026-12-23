@@ -39,13 +39,15 @@ const deep = H.read(at(18, 0, -132000, sun, { dive: { pressurePa: 2.2e6, tempera
 // The AIVERSE scene has no stage and names the place under its star.
 near(H.read({ state: () => ({ lat: 0, lon: 90, altitude: 100, sun: { lat: 0, lon: 90 } }) }, moon).c, M(0, 0), 1e-6, "noon in the scene"); near(H.read({ state: () => ({ lat: 0, lon: 90, altitude: 100, sun: { lat: 0, lon: -90 } }) }, moon).c, M(0, 180), 1e-6, "midnight in the scene");
 for (const w of [{ kind: "belt" }, { kind: "craft" }]) if (H.read(at(0, 0, 5, sun), w)) throw new Error("nothing to measure");
+// A star is not a ground: its own words and a scale from zero, also for the one beside a black hole.
+for (const kind of ["star", "companion"]) { const s = H.read(at(0, 0, 5e8, sun), { id: "x", kind, meanC: 30827 }); if (s.kind !== "star" || s.basis !== "light" || s.range[0] !== 0 || s.range[1] !== 40000) throw new Error("star " + JSON.stringify(s)); }
 const r = H.widen([-250, 50], 740); if (r[1] !== 1000 || H.marks(r).length > 8) throw new Error("scale " + r);
 """
 
 
 def main():
     keys = set(re.findall(r"'([А-Яа-яё][^'\n]*)'", PAGE.read_text(encoding="utf-8")))
-    assert len(keys) == 15, sorted(keys)
+    assert len(keys) == 17, sorted(keys)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = {json.loads(k) for k in re.findall(r'^("(?:[^"\\]|\\.)*"):"', lang.read_text(encoding="utf-8"), re.M)}
         assert not keys - have, (lang.name, sorted(keys - have))

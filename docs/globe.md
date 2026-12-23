@@ -30,8 +30,8 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 |---|---|---|
 | Земля | доли деревьев, трав и льда | ESA WorldCover 2021 v200, 10 м; в карте шаг 20 км. Антарктиды в данных нет, она покрыта льдом |
 | Земля | цвет голого грунта | композит Copernicus Sentinel-2 из того же набора; в карте шаг 10 км, под растениями средний цвет почвы |
-| Марс | рельеф | MGS MOLA DEM, 463 м; в карте шаг 10 км, высоты через 8 м |
-| Марс | цвет поверхности, полярные шапки | Viking Global Color Mosaic, 925 м; в карте шаг 5 км |
+| Марс | рельеф | MGS MOLA DEM, 463 м; в карте шаг 10 км, высоты через 8 м; просмотрщик на AIVERSE берёт [1,85 км, местами 463 и 232 м](moon-heights.md#марс) |
+| Марс | цвет поверхности, полярные шапки | Viking Global Color Mosaic, 925 м; в карте шаг 5 км; просмотрщик на AIVERSE добавляет [светлоту с шагом 1,85 км, у Олимпа 232 м](moon-heights.md#светлота-по-снимкам) |
 | Венера | рельеф | Magellan Global Topography, 4641 м; 8 % пробелов закрыты соседними высотами |
 
 Карты Земли собирает `tools/site/earth_cover.py`. Лицензия CC BY 4.0, указывать обязательно: © ESA WorldCover
@@ -110,7 +110,19 @@ ETOPO1 −10 832 м. Проверка без сети: CTest `heights`.
 Снег в горах Земли не измерен: его граница посчитана по широте и высоте (около 3 км в Альпах, 5,8 км у Эвереста), потому что модель
 климата в средних широтах теплее настоящей.
 
-Не измерено или неточно: озёра показаны как ровная суша на высоте воды; береговая линия у отмелей и лагун гуляет до 2 км;
+### Линия берега
+
+Радар и лидар у берега ошибаются: море в плитках стоит от −5 до +5 м. Поэтому в сцене на AIVERSE на Земле линию моря даёт не
+высота, а открытая карта: слой `water` темы `base` Overture Maps (OpenStreetMap, ODbL), плитка 11-го уровня, точки через 5 м
+(`examples/planet/Shore.h`). Это та же линия, что у городов, поэтому грунт, море, прибой и улицы сходятся на одном берегу.
+
+- Суша по карте стоит выше воды, самое меньшее на 30 см у линии и на 1,2 м дальше; польдеры ниже моря остаются как были.
+- Дно от линии уходит вниз: 3 м в 60 м от берега, около 8 м в 240 м, дальше дно ETOPO1. **Этот склон нарисован**, измерена только
+  линия; где есть съёмка дна (США, Англия), остаётся она.
+- Реки, лагуны и доки, где высота меньше 2 м, полны морской водой; выше 4 м река остаётся рекой карты.
+- С высоты больше примерно 30 км и без сети берег прежний, по высотам. Проверка: CTest `planet_ground`.
+
+Не измерено или неточно: озёра показаны как ровная суша на высоте воды; в старом просмотрщике береговая линия у отмелей и лагун гуляет до 2 км;
 вулканы и ледники сняты в 2000–2015 годах; выше 85° с. ш. дно по карте с шагом 20 км.
 
 ## Просмотрщик
@@ -345,9 +357,34 @@ water and an underside), glaciers with crevasses and icefalls, double ridges and
 the calm middle of an ice sheet, clear ice shows at its rims and on slopes. `Cover::ice` is the share of clear ice above the
 water, and of floating ice too small for the mesh below it. A tile under ice costs about one and a half to two times a mountain one.
 
+The crust of an icy moon without air has no drifts and no ripples: hummocks, rounded lumps, cracks of the cold, bowls where ice goes to
+vapour, fields of frost, clear ice and dark dust, stains along ridges. `CrustKind` holds the shares, `crustOf` in `Open.cpp` those of Europa,
+Enceladus, Ganymede, Callisto, Triton and Pluto. The forms follow Galileo's pictures of 9 to 26 m a pixel (PIA01126, PIA01177, PIA01178):
+pairs of ridges with slopes of about 20 degrees, one line in each layer of a lattice of the planet, so that they run on for tens of
+kilometres; the wide ones lie on the narrow ones; bands, rafts that drifted, lanes of grooves on Ganymede, bright peaks on Callisto.
+Where each of them lies is computed. The colour of a tile is that of its four parts, so levels do not show side by side (`planet_ice`
+measures it): what a finer mesh adds must have the mean of zero (`kMean`, `tinge()`). The lines are worked out in doubles
+on meshes finer than 0.2 m (`Ground::fill`), or a step stands beside the edge two tiles share; CTest `planet_ice` measures it.
+
 `Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long.
 The water line follows from the weight of the ice against that of the sea, and a berg that would roll over is made lower.
 `bergAt()` says which berg a cell of the planet holds, `meshPart()` gives a cube of its mesh for a viewer that refines towards the
 eye. Which seas have bergs comes from the ice of the map; their places are drawn, they are not today's icebergs.
 
 Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, the same ice in floats and doubles).
+
+## Планета из одних чисел
+
+Каменные планеты каталога не имеют своих файлов: страница строит их карты при выборе. `examples/world/worlds.json` хранит для каждой строку чисел,
+посчитанных полной моделью экзопланет: `globe.json` без того, что решают карты, и `make` со входом генератора.
+
+- `examples/planet/Imagine.h`: `imagine(числа, ширина)` вызывает `src/Globe.h` и отдаёт те же данные, что `genesis_globe` пишет в файлы. Те же числа
+  дают ту же планету на любой машине; у планет атласа зерно прежнее.
+- В `ground.wasm`: `world_imagine`, `world_imagined`, `world_imagined_size`, `world_imagined_drop`. В `world.js`: `imagine(числа)`; работает отдельный
+  воркер, который потом закрывается и забирает свою память. Ширина 1024, на телефоне 512.
+- `python3 tools/world/worlds.py --bin BUILD` считает файл заново после правки модели или каталога (около 10 минут).
+- Грунт горячее 700 °C светится сам: доля к свету звезды по закону Планка, у расплава тёмная корка с трещинами. На ночной стороне этого свечения пока нет.
+- Проверка `planet_imagine` (CTest): голый камень, лава, суша со льдом и сплошной океан.
+
+Радиус, масса, орбита и звезда измерены или оценены в архиве NASA; воздух, тепло и доля моря посчитаны; где лежат материки, горы и кратеры, никто не
+знает, они нарисованы по зерну. Страница обязана это говорить.

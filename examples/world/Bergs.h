@@ -57,7 +57,7 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
         if (drop_) { for (auto& [k,b]:all_) free(dev,b); all_.clear(); made_.clear(); near_.clear(); drop_=false; stale_=-1e9; }
-        now_+=std::max(double(f.dt),1e-3); wish_.clear(); shown_.clear(); wanted_=have_=0;
+        radius_=f.radius+sea_; now_+=std::max(double(f.dt),1e-3); wish_.clear(); shown_.clear(); wanted_=have_=0;
         if (f.pixels<40 || !h_.water) return;
         const Lens lens=Lens::of(f); const double pixel=2*lens.wide[1]/f.height;
         gather(f,pixel);
@@ -83,11 +83,45 @@ public:
         for (auto& [k,b]:all_) if (b.here && b.place.seed.seed==part.berg.seed && b.place.seed.length==part.berg.length) { put(dev,b,part,mesh); return; }
     }
 
+    /// Every berg around the eye as a whole, also what is out of the picture, with Frame::sunClip into a map of depths.
+    void cast(gfx::Device& dev, const Frame& f, double within) {
+        if (f.body!=body_) return;
+        std::vector<Shown> whole; for (const Body* b:shown_) if (planet::length(b->at-f.eye)-b->half<within) if (const auto i=b->nodes.find(key(0,0,0,0));i!=b->nodes.end() && i->second.count) whole.push_back({b,&i->second,{},planet::bergStep(b->place.seed.length,0)});
+        whole.swap(draw_); all(dev,f,cast_,f.sunClip,within,false); whole.swap(draw_);
+    }
+    bool around(const Frame& f, double reach) const { for (const Body* b:near_) if (planet::length(b->at-f.eye)-b->half<reach) return true; return false; }
+    /// No way through the ice: the place (from the planet's centre), moved out of it and `room` metres off its walls.
+    Vec push(Vec place, double room) {
+        for (Body* b:near_) {
+            const double reach=b->half*1.6+room; Vec d=place-b->at; if (planet::dot(d,d)>reach*reach) continue;
+            const auto& s=shape(b->place.seed); const double step=std::max(.25,b->place.seed.length*.004), e=step*1.5;
+            for (int round=0;round<6;++round) {
+                d=place-b->at; const double q[3]={planet::dot(d,b->x),planet::dot(d,b->y),planet::dot(d,b->z)}; planet::Vec3<planet::Real> P;
+                for (int l=0;l<planet::kLanes;++l) { const int a=l>>1; P.x[l]=float(q[0]+(a==0 ? l&1 ? -e : e : 0)); P.y[l]=float(q[1]+(a==1 ? l&1 ? -e : e : 0)); P.z[l]=float(q[2]+(a==2 ? l&1 ? -e : e : 0)); }
+                const auto f=s.solid(P,step); const double here=double(f[6]); if (here>=room) break;
+                Vec out=b->x*double(f[0]-f[1])+b->y*double(f[2]-f[3])+b->z*double(f[4]-f[5]); const double n=planet::length(out); out=n>1e-9 ? out*(1/n) : planet::normalize(d);
+                place=place+out*((room-here)*1.05+.01);
+            }
+        }
+        return place;
+    }
+    /// Height over the still sea of the ice that stands in a direction; -1e9: none.
+    double top(Vec direction) {
+        const double R=radius_; for (Body* b:near_) {
+            const Vec d=direction*R-b->at; if (planet::dot(d,d)>b->half*b->half*2) continue;
+            const auto& s=shape(b->place.seed); const double step=std::max(.25,b->place.seed.length*.004), x=planet::dot(d,b->x), z=planet::dot(d,b->z), high=s.top(); double was=high;
+            for (int k=0;k<6;++k) { planet::Vec3<planet::Real> P; for (int l=0;l<planet::kLanes;++l) { P.x[l]=float(x); P.z[l]=float(z); P.y[l]=float(high*(1-(k*planet::kLanes+l)/(6.*planet::kLanes))); }
+                const auto f=s.solid(P,step); for (int l=0;l<planet::kLanes;++l) { if (f[l]<0) return was; was=double(P.y[l]); } }
+        }
+        return -1e9;
+    }
+
     void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override { if (f.body==body_) all(dev,f,bare_,clip,1e30,false); }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body==body_) all(dev,f,lit_,f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(),1e30,true);
     }
     void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_) all(dev,f,cast_,f.sunClip,4000,false); }
+    int host() const override { return body_; }
     double ready() const override { return wanted_ ? double(have_)/wanted_ : 1; }
     void shutdown(gfx::Device& dev) override {
         for (auto& [k,b]:all_) free(dev,b);
@@ -198,14 +232,14 @@ private:
         dev.setPipeline(pipe); if (lit && h_.bind) h_.bind(dev,f);
         const double pixel=2*std::tan(double(f.camera.fovY)*.5)/f.height; Uniforms u{}; std::copy(clip.m,clip.m+16,u.clip); const Body* was=nullptr;
         for (const auto& s:draw_) {
-            const Body& b=*s.body; if (planet::length(b.at-f.eye)-b.half>within) continue;
+            const Body& b=*s.body; if (planet::length(b.at-f.eye)-b.half>within || (!lit && !f.column.meets(b.at-f.eye,b.half))) continue;
             if (&b!=was) { const auto axis=[&](Vec v, double w) { const auto q=f.toSceneAxis(v); return float4{q.x,q.y,q.z,float(w)}; }; u.x=axis(b.x,0); u.y=axis(b.y,pixel); u.z=axis(b.z,f.unit); was=&b; }
             u.x.w=float(s.step); const auto at=f.toScene(b.at+b.x*s.middle.x+b.y*s.middle.y+b.z*s.middle.z); u.at={at.x,at.y,at.z,0}; u.middle=pack(s.middle);
             dev.setUniforms(0,&u,sizeof(u)); dev.setVertexBuffer(s.node->points); dev.setIndexBuffer(s.node->index); dev.drawIndexed(s.node->count);
         }
     }
 
-    Hooks h_; int body_=-1; double sea_=0; std::uint32_t seed_=11; bool instant_=false, drop_=true;
+    Hooks h_; int body_=-1; double sea_=0, radius_=1; std::uint32_t seed_=11; bool instant_=false, drop_=true;
     double now_=0, stale_=-1e9; Vec from_; int wanted_=0, have_=0, held_=0;
     std::unordered_map<std::uint64_t,Body> all_; std::vector<Body*> near_, shown_; std::vector<Wish> wish_; std::vector<Shown> draw_; std::list<planet::IcebergShape> made_;
     gfx::PipelineHandle lit_, bare_, cast_; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
@@ -229,12 +263,23 @@ void main(){ vAt=bMiddle.xyz+aPlace; vNormal=aNormal.xyz*255./127.; vNormal-=ste
   float mu=dot(bY.xyz,aTo.xyz); airThrough(normalize(vPos),length(vPos)*B_UNIT,vHaze,vLeft); vSun=airSunAt(aSize.x+max(vAt.y,1.),mu); vSky=airSky(mu)*.31830989; }
 )";
     static constexpr const char* kFragment=R"(
+// Hollows that the sea melts into a wall: bowls side by side with rims between them. Gives the way from the middle of the nearest one, in its sizes.
+vec3 meltHollow(vec3 p){ vec3 i=floor(p-.5), to=vec3(0.); float all=1e-5;
+  for(int k=0;k<8;k++){ vec3 g=i+vec3(float(k&1),float(k>>1&1),float(k>>2)), h=fract(sin(vec3(dot(g,vec3(12.9,78.2,37.7)),dot(g,vec3(26.9,18.3,24.6)),dot(g,vec3(11.3,83.1,54.5))))*4375.85), d=p-g-.2-.6*h; float w=exp(-dot(d,d)*13.)*(.5+h.x); to+=d*w*(.35+.9*h.y); all+=w; }
+  return to/all; }
 in vec3 vAt,vNormal,vLook,vPos,vHaze,vLeft,vSun,vSky; layout(location=0) out vec4 o;
 void main(){ mat3 m=mat3(bX.xyz,bY.xyz,bZ.xyz); vec3 S=aTo.xyz*m, V=-normalize(vPos)*m, up=vec3(0.,1.,0.), G=normalize(vNormal), N=G, c; float dist=length(vPos)*B_UNIT, ice, rough;
   bergSurface(vAt,up,B_STEP,dist*B_PIXEL/max(dot(G,V),.25),vLook.x,vLook.y,vLook.z*2.-1.,N,c,ice,rough);
+  float wet=smoothstep(.3,-.7,vAt.y);
+  if(wet>0.) for(int k=0;k<2;k++){ float size=k==0?1.1:.21, clear=smoothstep(.35,.12,dist*B_PIXEL/size); if(clear<=0.) continue; vec3 h=meltHollow((vAt+.12*sin(vAt.zxy*(k==0?1.7:7.)))*vec3(1.,.72,1.)*mat3(.48,.60,.64,-.80,.60,.0,-.36,-.52,.768)/size); N=normalize(N-(h-G*dot(h,G))*(k==0?.55:.75)*wet*clear); }
   float mu=dot(N,S), shade=dot(G,S)>-.1?bergShade(vPos+bY.xyz*0.,m*G):0.; vec3 E=vSun*shade;
   // What reaches a wall that looks away from the sun has come through the ice, or from the sea and the snow around.
   vec3 L=c*(E*max(mu,0.)*.31830989+vSky*(.62+.38*N.y)+vSun*max(S.y,0.)*.31830989*vec3(.05,.065,.075)*(1.-.6*N.y))+vSun*.31830989*vec3(.012,.045,.065)*max(.35-mu,0.)*ice;
+  // Under the water: the sun bent and spread, daylight from above, the glow of the sea from the sides and from below, and light that has gone
+  // through the ice, most of all where it is thin against the eye. The loss on the way down and to the eye is the sea's (Sea.h).
+  if(wet>0.){ vec3 R=S*.75, day=vSky+vSun*max(S.y,0.)*.31830989; R=normalize(vec3(R.x,sqrt(max(1.-dot(R.xz,R.xz),.05)),R.z)); float rim=1.-abs(dot(G,V)), inside=iceInside(vAt,up,dist*B_PIXEL);
+    vec3 W=mix(c,vec3(.84,.87,.86),.7)*(1.+.22*(inside-.3)*ice)*(E*max(S.y,.12)*.31830989*(.85*max(dot(N,R),0.)+.12*max(dot(N,R)*.5+.5,0.))+vSky*(.34+.36*N.y)+day*vec3(.05,.12,.15)*(1.-.5*N.y));
+    W+=day*vec3(.04,.11,.14)*(rim*rim*(.35+.65*ice)+.25*max(dot(-V,R),0.)); L=mix(L,W,wet); }
   if(vAt.y>-.3) L+=iceLight(vAt,N,V,S,E*step(0.,mu),vSky*mix(vec3(.55,.8,1.1),vec3(1.3,1.2,1.1),smoothstep(.6,0.,reflect(-V,N).y)),ice,dist);
   if(aTorch.x>0.) L+=c*torchLight(vPos*B_UNIT,m*N)+torchShine(vPos*B_UNIT,m*N,40.)*.5;
   o=vec4(rtsEncodeScene(L*vLeft+vHaze),1.); }

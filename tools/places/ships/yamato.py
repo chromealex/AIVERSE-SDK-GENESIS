@@ -70,6 +70,12 @@ def bow(m):
             for d in (-1.3, 1.3):
                 p.bar("iron", q + [0, -.2, d], q + [.35, 1.6, d * 1.05], (.30, .10), 8)
     p.hatch((0, p.y_deck(94), 94), 1.1, 1.5, .5, True)
+    for name, n, big in (("fresh", 200, .07), ("drip", 620, .09), ("pale", 420, .07)):                          # a crust on the stem and the edges of the deck
+        for s in (-1, 0, 1):
+            u = R.random(n)
+            q = p.deck_(130.6 - 34 * u ** 1.6, s) if s else np.stack([0 * u, float(p.top(1.)) * u, p.z(1., u)], 1)
+            S = big * R.uniform(.4, 1.6, n)
+            p.grow("crust", q + R.normal(0, .05, (n, 3)), np.stack([S * 2.2, S * 1.6, S * .6], 1), [s, 0, .3 if s else 1], name)
     p.bend(lambda q: q + np.stack([.5 * wob(q, 19, 3), .45 * wob(q, 17, 5), 0 * q[:, 0]], 1))
     p.pose(kit.move(0, 0, -80))
     return p
@@ -118,7 +124,7 @@ def stern(m):
 
 def build():
     m = Hulk("yamato").lines(263, 38.9, D, sheer=(.8, 4.4), stem=.05, counter=.05, fore=(1.15, .76), aft=(.95, .46), bilge=.18)
-    m.hang = .7
+    m.hang, m.beards = .7, 3.
     m.place(bow(m), (12, 0, 62), .35, 97, 3.6)
     m.place(stern(m), (-10, 0, -66), -.12, 176, 5.)
     p = m.part()                                                                                                   # the turret: on its roof, its barrels in the mud

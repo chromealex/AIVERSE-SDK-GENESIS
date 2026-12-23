@@ -9,7 +9,7 @@
 #include <span>
 namespace genesis::town {
 /// What of the map is taken away inside an outline.
-enum Gone : unsigned { GoneHouses=1, GoneAreas=2, GoneWays=4, GoneLamps=8, GoneTrees=16, GoneThings=32, GoneAll=63 };
+enum Gone : unsigned { GoneHouses=1, GoneAreas=2, GoneWays=4, GoneLamps=8, GoneTrees=16, GoneThings=32, GoneAll=63, GonePeople=64 };
 /// Metres to the east and to the north of the place's own point.
 struct Spot { double e, n; };
 /// Stuff of the ground; colours are given apart. Cobbles lie in fans, Setts in straight rows.
@@ -63,6 +63,10 @@ private:
 #include "places/Relief.h"
 #include "places/RedSquare.h"
 #include "places/Eiffel.h"
+#include "places/Disasters.h"
+#include "places/LosRodeos.h"
+#include "places/Osutaka.h"
+namespace genesis::town::places { inline constexpr Spot kMesaMota[]={{-50,-50},{50,-50},{50,50},{-50,50}}; }        // nobody strolls before the memorial, tools/landmarks/mesamota.py
 #include "places/NotreDame.h"
 #include "places/Tver.h"
 #include "places/WorldTrade.h"
@@ -72,12 +76,21 @@ private:
 namespace genesis::town {
 inline constexpr Place kPlaces[]={
     {"redsquare",55.7537,37.6199,places::kRedSquare,std::size(places::kRedSquare),GoneAll,places::redSquare},
+    {"vajont",46.26723,12.32894,places::kVajont,std::size(places::kVajont),GoneAll,nullptr},
+    {"banqiao",32.98,113.62329,places::kBanqiao,std::size(places::kBanqiao),GoneAll&~GoneAreas,nullptr},
+    {"beirutsilos",33.90081,35.51811,places::kSilos,std::size(places::kSilos),GoneHouses|GoneTrees|GoneThings,nullptr},
+    {"losrodeos",28.4830,-16.3420,places::kLosRodeos,std::size(places::kLosRodeos),GoneLamps|GoneTrees|GoneThings,places::losRodeos},
+    {"osutaka",36.00139,138.69389,places::kOsutaka,std::size(places::kOsutaka),GoneTrees|GoneThings|GonePeople,places::osutaka},
+    {"mesamota",28.50681,-16.31834,places::kMesaMota,std::size(places::kMesaMota),GoneThings|GonePeople,nullptr},
     {"champ-west",48.8582603,2.2945005,places::kChampWest,std::size(places::kChampWest),GoneAll,places::champWest},
     {"champ-rueff",48.8582603,2.2945005,places::kRueff,std::size(places::kRueff),GoneAll,places::rueff},
     {"champ-east",48.8582603,2.2945005,places::kChampEast,std::size(places::kChampEast),GoneAll,places::champEast},
     {"seine",48.8582603,2.2945005,places::kSeine,std::size(places::kSeine),GoneHouses,places::seine},
     {"iena",48.8582603,2.2945005,places::kIena,std::size(places::kIena),GoneAll,places::iena},
     {"trocadero",48.8582603,2.2945005,places::kTrocadero,std::size(places::kTrocadero),GoneAll,places::trocadero},
+    {"losrodeos",28.4830,-16.3420,places::kLosRodeos,std::size(places::kLosRodeos),GoneLamps|GoneTrees|GoneThings,places::losRodeos},
+    {"osutaka",36.00139,138.69389,places::kOsutaka,std::size(places::kOsutaka),GoneTrees|GoneThings|GonePeople,places::osutaka},
+    {"mesamota",28.50681,-16.31834,places::kMesaMota,std::size(places::kMesaMota),GoneThings|GonePeople,nullptr},
     {"notredame",48.8530165,2.3499099,places::kNotreDame,std::size(places::kNotreDame),GoneAll,places::notreDame},
     {"tver",56.8621970,35.8998448,places::kTver,std::size(places::kTver),GoneAll,places::tver},
     {"memorial",40.7129991,-74.0131895,places::kMemorial,std::size(places::kMemorial),GoneAll&~GoneTrees,places::memorial},
@@ -89,6 +102,20 @@ inline constexpr Place kPlaces[]={
     {"lagos",6.4764630,3.3694866,places::kLagos,std::size(places::kLagos),GoneHouses|GoneThings|GoneLamps,places::lagos},
 };
 namespace detail {
+/// Parks whose own drives are closed to cars, while the map calls them streets. The big through roads (Secondary and up) stay open:
+/// in Central Park these are the four sunken transverses of 65th, 79th, 86th and 97th Street; its drives have been without cars since June 2018,
+/// those of Prospect Park since January of the same year.
+struct Quiet { double corners[5][2]; };
+inline constexpr Quiet kQuiet[]{{{{40.7681,-73.9819},{40.7644,-73.9730},{40.7969,-73.9493},{40.8003,-73.9581},{40.8003,-73.9581}}},{{{40.6735,-73.9705},{40.6608,-73.9803},{40.6507,-73.9722},{40.6545,-73.9618},{40.6633,-73.9622}}}};
+inline void carFree(Cell& c) {
+    if (c.z!=14) return; const double n=16384;
+    for (const auto& q:kQuiet) { std::vector<Ring> area(1); bool near=false; for (const auto& p:q.corners) { const double x=((p[1]+180)/360*n-c.x)*kUnit, y=((.5-std::asinh(std::tan(p[0]*planet::kPi/180))/(2*planet::kPi))*n-c.y)*kUnit; near|=std::fabs(x)<4.*kUnit && std::fabs(y)<4.*kUnit; area[0].push_back({std::int32_t(std::lround(x)),std::int32_t(std::lround(y))}); }
+        if (near) for (auto& r:c.roads) if (r.way>=Motorway && r.way<=Service && !r.line.empty()) { std::size_t in=0; for (const auto& p:r.line) in+=within(area,p.x,p.y); if (in*3>r.line.size()*2) (r.way>Secondary ? r.closed : r.through)=true; } }
+}
+/// Nobody strolls where a place keeps its ground to itself.
+inline void hush(Cell& c) {
+    for (const auto& p:c.kept.places) if (p.gone&GonePeople) std::erase_if(c.lanes,[&](const auto& w) { return w.lane.phase==128 && within(p.outline,w.at.x,w.at.y); });
+}
 /// The map gives way: houses and areas inside go, ways are cut at the outline. Lamps, trees and things follow when the town has put its own (settle()).
 inline void clearPlaces(Cell& c, std::span<const Place> all=kPlaces) {
     if (c.z!=14) return;

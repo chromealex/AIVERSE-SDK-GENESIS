@@ -40,11 +40,16 @@ const EVENTS={
   oxygen:()=>[T('Кислород в воздухе'),T('Микробы, живущие на свету, наполнили воздух кислородом. Насовсем он остался 2,2 млрд лет назад.')],
   animals:()=>[T('Первые животные'),T('Дикинсония, плоское существо на дне моря. В её отпечатках нашли следы животного жира.')],
   landplants:()=>[T('Растения выходят на сушу'),T('Споры первых наземных растений найдены в породах Аргентины. До этого суша была голой.')],
-  pangaea:()=>[T('Новый суперконтинент'),T('Материки могут снова сойтись в один, и внутри него станет слишком жарко для большинства млекопитающих. Здесь материки оставлены на сегодняшних местах.')],
+  columbia:()=>[T('Суперконтинент Колумбия'),T('Почти вся суша того времени сошлась вместе. Она голая: растений на ней ещё нет.')],
+  rodinia:()=>[T('Суперконтинент Родиния'),T('Материки снова собрались вместе. Позже они разойдутся, и начнутся великие оледенения.')],
+  gondwana:()=>[T('Гондвана'),T('Африка, Южная Америка, Индия, Австралия и Антарктида срослись в один большой материк.')],
+  oldPangaea:()=>[T('Пангея'),T('Почти вся суша стала одним материком. На юге его накрывали ледники.')],
+  atlantic:()=>[T('Открывается Атлантический океан'),T('Пангея раскололась, Америка отходит от Африки. Океан между ними растёт до сих пор.')],
+  pangaea:(e,d)=>[T('Новый суперконтинент'),d&&d.moves?T('Материки могут снова сойтись в один, и внутри него станет слишком жарко для большинства млекопитающих. Как они пойдут, неизвестно: здесь показан один из возможных путей.'):T('Материки могут снова сойтись в один, и внутри него станет слишком жарко для большинства млекопитающих. Здесь материки оставлены на сегодняшних местах.')],
   c3:()=>[T('Большинству растений не хватает углекислого газа'),T('Его остаётся меньше 150 частей на миллион. Деревья уходят; дольше держатся травы вроде кукурузы, которым хватает и меньшего.')],
   valleys:()=>[T('Реки на Марсе'),T('Высохшие русла говорят, что тогда по Марсу текла вода. Модель его согреть не может и показывает лёд. Почему Марс был тёплым, до сих пор спорят.')],
   venusSea:()=>[T('Был ли на Венере океан?'),T('Работы спорят: в одних расчётах пар так и не пролился дождём, в других океан был почти три миллиарда лет. Модель здесь на стороне первых.')],
-  runaway:()=>[T('Океан выкипает'),T('Звезда стала ярче, и пар запирает тепло. Чем жарче, тем больше пара: остановить это нечему. Потом вода уходит в космос.')],
+  runaway:(e,d)=>{const b=d&&blur(d);return [T('Океан выкипает'),T('Воздух так влажен, что пар запирает тепло, и остановить нагрев нечему. Океан выкипает за десятки тысяч лет, а пар уходит в космос сотни миллионов лет.')+(b?' '+T('По ошибкам измерений и по спору моделей это случится между {a} и {b}.',{a:span(b[0]),b:span(b[1])}):'')];},
   frozen:()=>[T('Планета замерзает'),T('Воздуха стало мало, и он больше не удерживает тепло. Вода остаётся только льдом.')],
   airless:()=>[T('Воздуха почти не осталось'),T('Звезда сдула атмосферу. Открытая вода при таком давлении не держится.')],
   thaw:()=>[T('Лёд начинает таять'),T('Звезда разгорелась, и в самых низких местах может появиться вода. Это самый край возможного, и модель тут может ошибаться.')],
@@ -60,16 +65,22 @@ function state(f,d){
   if(f.climate==='steam')return [T('Горячий пар'),T('Кора уже застыла, но вся вода ещё в воздухе. Планету закрывают облака.')];
   if(f.climate==='snowball')return [T('«Земля-снежок»'),T('Лёд от полюсов до экватора.')];
   if(f.climate==='giant-star')return [f.swallow?T('Внутри звезды'):T('Под красным гигантом'),f.surfaceC>1200?T('Камень снова плавится.'):T('Звезда раздувается и печёт всё сильнее. Жизни на поверхности больше нет.')];
+  if(f.climate==='runaway'&&f.steam>.25)return [T('Океан выкипел'),T('Вся вода висит паром над раскалённой поверхностью и медленно уходит в космос.')];
   if(f.climate==='runaway')return [T('Раскалённая печь'),T('Океана нет, облака закрывают всё небо, под ними жар и огромное давление.')];
   if(f.climate==='airless')return [T('Почти без воздуха'),f.ice>.003?T('Сухой холодный камень и лёд у полюсов.'):T('Голый камень, по которому бьют метеориты.')];
   if(f.climate==='frozen')return [T('Замёрзшая планета'),f.ice>.003?T('Вода есть только в виде льда.'):T('Холодно и сухо. Воды на поверхности почти нет.')];
   if(f.climate!=='temperate')return [T('Климат другого рода'),''];
   const a=f.ocean>.85?T('Планета-океан'):f.ocean>.35?T('Моря и суша'):f.ocean>.03?T('Суша с небольшими морями'):T('Почти сухая планета');
-  const earth=d.record&&f.t<=d.nowGyr+.004;
+  const earth=d.record&&f.t<=d.nowGyr+.004,edge=!earth&&blur(d);
+  if(edge&&f.t>=edge[0])return [T('На пороге: океан может выкипеть'),T('По расчёту вода ещё жидкая, но порог близко: из-за ошибок измерений и спора моделей он может лежать между {a} и {b}.',{a:span(edge[0]),b:span(edge[1])})];
   const b=earth?(f.t<d.record.life?T('Суша голая. Бесспорных следов жизни из этого времени нет.'):f.t<d.nowGyr-.47?T('Жизнь есть только в воде и на камнях. Суша без растений.'):T('Живая планета: леса, травы, животные.'))
     :f.surfaceC>45?T('Уже очень жарко, но вода ещё жидкая.'):f.stage==='animals'?T('Условия подходят растениям, а воздух уже годится и животным.'):f.stage==='plants'?T('Условия подходят растениям. Кислорода для животных мало.'):f.stage==='microbial'?T('Условия подходят микробам в воде.'):T('Вода уже есть. Для жизни, похоже, ещё слишком рано.');
   return [a,b+(f.locked&&f.ocean<.9?' '+T('Одна сторона всегда смотрит на звезду, на другой вечная ночь.'):'')];
 }
+// A word for the track itself, where the colour changes.
+const BRIEF={runaway:()=>T('океан выкипает'),frozen:()=>T('вода замерзает'),airless:()=>T('воздух улетучился'),thaw:()=>T('лёд тает')};
+// Continents move only in the scene of the page (examples/world/age.js); what is known of them at this age.
+const land=(d,t)=>!d.moves?(d.measured&&t>=d.bornGyr&&Math.abs(t-d.nowGyr)>=.004?T('Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.'):''):t<d.bornGyr||t>d.mainSequenceGyr||Math.abs(t-d.nowGyr)<.004?'':t>d.nowGyr||t<d.drift.known?T('Положение материков предположительное: надёжных данных о нём нет.'):t<d.drift.dated?T('Положение материков восстановлено по горным породам, рельеф нарисован.'):T('Положение и рельеф материков восстановлены по горным породам.');
 const FROM={model:()=>T('расчёт модели'),rocks:()=>T('следы в породах и на поверхности'),papers:()=>T('научные работы, модель это время не считает')};
 
 // ---- the frame at an age ------------------------------------------------------------------------------
@@ -96,17 +107,33 @@ function facts(d,t){
   const s=at(d,clamp(t,0,d.endGyr)),near=Math.abs(t-d.nowGyr)<1e-6,gas=[['CO₂',s.co2],['O₂',s.o2],['CH₄',s.ch4]].filter(g=>g[1]!=null),known=s.co2!=null;
   return {t:s.t,x:toX(d,s.t),when:when(s.t,d.nowGyr),now:near,from:s.from,climate:s.climate,stage:s.stage,title:state(s,d)[0],text:state(s,d)[1],
     meanC:s.surfaceC,minC:s.warm&&s.warm[0],maxC:s.warm&&s.warm[1],pressurePa:s.pressurePa,gases:known?[['N₂',Math.max(0,1-gas.reduce((a,g)=>a+g[1],0))],...gas.filter(g=>g[1]>1e-4)]:null,
-    starK:s.starK,starL:s.lum,starRad:s.starRad,flux:s.flux,ocean:s.ocean*s.wet,ice:s.ice,plants:s.trees>.002,color:tint(s),grow:s.grow,
-    gravity:d.gravityG,radiusKm:d.radiusKm,au:d.semiMajorAU,periodDays:d.periodDays,dayHours:d.dayHours,locked:s.locked};
+    starK:s.starK,starL:s.lum,starRad:s.starRad,flux:s.flux,ocean:s.ocean*s.wet,ice:s.ice,plants:s.trees>.002,color:tint(s),steam:s.steam,grow:s.grow,
+    gravity:d.gravityG,radiusKm:d.radiusKm,au:d.semiMajorAU,periodDays:d.periodDays,dayHours:d.dayHours,locked:s.locked,land:land(d,s.t)};
 }
 // The colour of the track: what the eye would see from far away.
-function tint(s){
+function hue(s){
   const mix=(a,b,k)=>a.map((x,i)=>lerp(x,b[i],k));
   let c=mix(s.soil.map(v=>v*1.5),s.leafC.map((v,i)=>v*1.4+[.01,.05,.01][i]),clamp(s.trees*4,0,.8));
   c=mix(c,[.03,.13,.30],clamp(s.ocean*1.15,0,1)*s.wet);c=mix(c,[.80,.88,.95],clamp(s.ice*1.1,0,1));
   c=mix(c,[.82,.68,.42],s.over*.9);c=mix(c,[.82,.84,.86],s.steam*.75);c=mix(c,[.95,.26,.04],s.melt*.95);
   c=mix(c,[.75,.10,.03],smooth(.02,.35,s.starRad)*.8);
-  return 'rgb('+c.map(v=>Math.round(255*Math.pow(clamp(v,0,1),1/2.2))).join(',')+')';
+  return c;
+}
+const ink=c=>'rgb('+c.map(v=>Math.round(255*Math.pow(clamp(v,0,1),1/2.2))).join(',')+')',tint=s=>ink(hue(s));
+// The same for the track: no change of climate is a line there, each takes a stretch of time.
+function shade(d,t){
+  const x=toX(d,t),c=[0,0,0];let w=0;for(let i=-4;i<=4;i++){const y=x+i*.003;if(y<0||y>1)continue;const k=1-Math.abs(i)/5;hue(at(d,i?toT(d,y):t)).forEach((v,j)=>{c[j]+=v*k;});w+=k;}
+  return ink(c.map(v=>v/w));
+}
+// How well the time is known at which the ocean boils off: [from, to] in billions of years, null where it never does.
+// The light that starts it: from 1.015 of the Earth's (Kopparapu et al. 2013) to 1.21 (Wolf & Toon 2015) for a planet like ours, where the model has 1.11.
+// The light the planet gets: one-sigma errors of the catalogue (src/ExoplanetCatalog.h), a star's luminosity by its radius and temperature.
+const LIGHT={'kepler-452b':[.176,.28],'toi-700d':[.13,.115]};
+function blur(d){
+  if(d.blur!==undefined)return d.blur;const e=d.events.find(v=>v.id==='runaway');if(!e||e.t<d.nowGyr)return d.blur=null;
+  const [up,down]=LIGHT[d.id]||[0,0],F=d.frames.filter(f=>f.t>.2),f0=at(d,e.t).flux,lo=f0/(1+Math.hypot(up,.083)),hi=f0*(1+Math.hypot(down/(1-down),.094));
+  const when_=q=>{for(let i=1;i<F.length;i++)if(F[i].flux>=q){const a=F[i-1],b=F[i];return a.flux>=q?a.t:lerp(a.t,b.t,(q-a.flux)/(b.flux-a.flux));}return d.endGyr;};
+  return d.blur=[Math.min(when_(lo),e.t),Math.max(when_(hi),e.t)];
 }
 const curve=(rows,t,n)=>{if(!rows||!rows.length)return null;let i=0;while(i<rows.length-1&&rows[i+1][0]<=t)i++;const a=rows[i],b=rows[Math.min(i+1,rows.length-1)];if(t<a[0])return a[n]*clamp(t/a[0],0,1);return b[0]>a[0]?lerp(a[n],b[n],clamp((t-a[0])/(b[0]-a[0]),0,1)):a[n];};
 const toX=(d,t)=>{const s=d.scale;for(let i=1;i<s.length;i++)if(t<=s[i][0]||i===s.length-1)return clamp(lerp(s[i-1][1],s[i][1],(t-s[i-1][0])/(s[i][0]-s[i-1][0])),0,1);};
@@ -291,6 +318,7 @@ const CSS=`.gt{position:relative;container:gt/inline-size;background:var(--gt-bg
 .gt-track canvas{position:absolute;left:0;right:0;top:19px;width:100%;height:18px;border-radius:9px;display:block}
 .gt-track input{position:absolute;inset:0;width:100%;height:56px;margin:0;opacity:0;cursor:pointer;touch-action:pan-y}
 .gt-knob{position:absolute;top:6px;width:6px;height:44px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 3px #04060a;pointer-events:none}.gt-track input:focus-visible~.gt-knob{outline:3px solid #fff;outline-offset:5px}
+.gt-blur{position:absolute;top:19px;height:18px;border-radius:9px;pointer-events:none;background:repeating-linear-gradient(115deg,#fff9 0 1.5px,transparent 1.5px 7px)}.gt-word{position:absolute;top:0;transform:translateX(-2px);padding-left:6px;border-left:1.5px solid #ffffffb0;height:19px;font-size:12px;line-height:1.2;color:#dbe3f3;white-space:nowrap;pointer-events:none}.gt-word.left{transform:translateX(calc(-100% + 2px));padding:0 6px 0 0;border:0;border-right:1.5px solid #ffffffb0}
 .gt-dot{position:absolute;top:37px;width:24px;height:24px;margin-left:-12px;border:0;background:none;padding:0;cursor:pointer}.gt-dot::before{content:"";position:absolute;left:11px;top:3px;width:2px;height:8px;background:#ffffffb0;transition:height .2s}.gt-dot:hover::before,.gt-dot.on::before{height:15px;background:#fff}
 .gt-marks{position:relative;height:42px;font-size:14px;color:#a9b4cf;font-variant-numeric:tabular-nums}.gt-marks span{position:absolute;top:8px;transform:translateX(-50%);white-space:nowrap}.gt-marks span.now{color:#fff;font-weight:500}.gt-marks span.first{transform:none}.gt-marks span.last{transform:translateX(-100%)}
 .gt-foot{grid-area:foot;font-size:14px;color:#a9b4cf;max-width:none;columns:2 420px;gap:40px;margin-top:8px}.gt-foot p{margin:0 0 8px;break-inside:avoid}
@@ -311,7 +339,7 @@ function mount(box,opt){
     box.className=opt.age?'gt gt-aside':'gt';box.innerHTML=`<canvas class="gt-sky" aria-hidden="true"></canvas><div class="gt-shade"></div><div class="gt-in"><h2>${T('От рождения до далёкого будущего')}</h2><div class="gt-globe"></div>
 <div class="gt-say"><div class="gt-when"><span></span></div><p class="gt-age"></p><h3></h3><p class="gt-text"></p><p class="gt-src"></p></div>
 <div class="gt-life"><div class="gt-figs"></div><div class="gt-rows"></div></div>
-<div class="gt-bar"><button type="button" class="gt-b gt-play" aria-label="${T('Показать всю историю')}">${PLAY}</button><div class="gt-line"><div class="gt-track"><canvas height="1"></canvas><input type="range" min="0" max="4000" step="1" aria-label="${T('Возраст планеты')}"><div class="gt-knob"></div></div><div class="gt-marks"></div></div>
+<div class="gt-bar"><button type="button" class="gt-b gt-play" aria-label="${T('Показать всю историю')}">${PLAY}</button><div class="gt-line"><div class="gt-track"><canvas height="1"></canvas><input type="range" data-edge="0" min="0" max="4000" step="1" aria-label="${T('Возраст планеты')}"><div class="gt-knob"></div></div><div class="gt-marks"></div></div>
 <div class="gt-steps"><button type="button" class="gt-b" data-step="-1" aria-label="${T('Предыдущее событие')}" title="${T('Предыдущее событие')}">${BACK}</button><button type="button" class="gt-b" data-step="1" aria-label="${T('Следующее событие')}" title="${T('Следующее событие')}">${NEXT}</button></div></div>
 <div class="gt-foot"></div></div>`;
     const input=$('input');input.oninput=()=>{play(false);set(input.value/4000);};
@@ -347,9 +375,9 @@ function mount(box,opt){
     let e=null;for(const v of d.events){const q=Math.abs(toX(d,v.t)-x);if(q<.011&&(!e||q<e.q))e={...v,q};}
     if(Math.abs(t-d.nowGyr)<1e-6)e=null;
     const [title,text]=e&&EVENTS[e.id]?EVENTS[e.id](e,d):state(s,d),from=e?e.from:s.from;
-    $('.gt-say h3').textContent=title;$('.gt-text').textContent=text;
+    $('.gt-say h3').textContent=title;$('.gt-text').textContent=text;const ground=d.moves?land(d,t):'';
     const cite=e&&e.cite?e:s.from==='papers'?d.events.find(v=>v.id===(s.climate==='giant-star'?'giant':'magma')&&v.cite):null;
-    $('.gt-src').innerHTML=`<b>${T('Откуда это:')}</b> ${esc((FROM[from]||FROM.model)())}${cite?'. '+(cite.url?`<a href="${esc(cite.url)}" target="_blank" rel="noopener">${esc(cite.cite)}</a>`:esc(cite.cite)):''}`;
+    $('.gt-src').innerHTML=`<b>${T('Откуда это:')}</b> ${esc((FROM[from]||FROM.model)())}${cite?'. '+(cite.url?`<a href="${esc(cite.url)}" target="_blank" rel="noopener">${esc(cite.cite)}</a>`:esc(cite.cite)):''}${ground?'. '+esc(ground):''}`;
     const no=T('нет расчёта'),f=[[T('Поверхность'),s.surfaceC==null?null:num(s.surfaceC,0)+' °C'],[T('Давление'),s.pressurePa==null?null:pressure(s.pressurePa)],[T('Кислород'),share(s.o2)],[T('Углекислый газ'),share(s.co2)],[T('Море и лёд на нём'),s.from==='papers'&&s.climate!=='giant-star'?null:num(100*s.ocean*s.wet,0)+' %'],[T('Звезда, сегодня = 1'),num(s.lum/d.lumNow,s.lum/d.lumNow<10?2:0)]];
     $('.gt-figs').innerHTML=f.map(([k,v])=>`<div><b${v==null?' class="no"':''}>${esc(v??no)}</b><span>${esc(k)}</span></div>`).join('');
     $('.gt-rows').innerHTML=rows(s,t);
@@ -372,15 +400,15 @@ function mount(box,opt){
       return `<div class="gt-row"><div><span>${label}</span><em>${esc(say)}</em></div><i><u style="width:${a*100}%"></u><u style="width:${b*100}%"></u></i></div>`;}).join('');
   }
   function dress(){
-    const c=$('.gt-track canvas'),W=c.width=1000,g=c.getContext('2d');for(let i=0;i<W;i++){g.fillStyle=tint(at(d,toT(d,(i+.5)/W)));g.fillRect(i,0,1,1);}
-    const track=$('.gt-track');track.querySelectorAll('.gt-dot').forEach(b=>b.remove());
+    const c=$('.gt-track canvas'),W=c.width=1000,g=c.getContext('2d');for(let i=0;i<W;i++){g.fillStyle=shade(d,toT(d,(i+.5)/W));g.fillRect(i,0,1,1);}
+    const track=$('.gt-track');track.querySelectorAll('.gt-dot,.gt-blur,.gt-word').forEach(b=>b.remove());track.insertAdjacentHTML('beforeend',marks(d,t=>toX(d,t),'gt'));
     for(const e of d.events){if(!EVENTS[e.id])continue;const b=document.createElement('button');b.type='button';b.className='gt-dot';b.tabIndex=-1;b.dataset.id=e.id;b.title=EVENTS[e.id](e,d)[0];b.setAttribute('aria-label',b.title);b.style.left=toX(d,e.t)*100+'%';b.onclick=()=>{play(false);set(toX(d,e.t));};track.append(b);}
     const m=[[0,T('рождение'),'first'],[toX(d,d.nowGyr),T('сегодня'),'now']],end=toX(d,d.endGyr);m.push([end,d.endGyr<19.99?T('гибель звезды'):span(d.endGyr),'last']);
 const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+18,l=q*W0-(k==='first'?0:k==='last'?w:w/2);return [l,l+w];},free=(q,t)=>{const [l,h]=box_(q,t,'');return l>0&&m.every(v=>{const [a,b]=box_(...v);return h<a||l>b;});};
     for(const n of [2,4,6,8,10,12,14,16,18]){const q=toX(d,n),t=small?num(n):span(n);if(n<d.endGyr&&free(q,t))m.push([q,t,'']);}
     $('.gt-marks').innerHTML=m.map(([q,t,k])=>`<span class="${k}" style="left:${q*100}%">${esc(t)}</span>`).join('');
-    const land=d.measured?T('Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.'):T('Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.');
-    $('.gt-foot').innerHTML=`<p>${T('Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.')} ${land}${d.cover==='measured'?' '+T('Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.'):''}</p><p>${T('Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.')} ${d.record?T('Прошлое жизни на Земле взято из горных пород.'):T('Шанс жизни дан вилкой: по двум прочтениям земной истории. Даже там, где условия подходят, жизнь могла не начаться.')} ${T('Шкала неравномерная: рождение и конец растянуты, чтобы их было видно.')}</p>`;
+    const lies=d.moves?T('Материки движутся по реконструкциям Cao et al. 2024 и Scotese & Wright 2018. Раньше 1,8 млрд лет назад и в будущем их положение предположительное.'):d.measured?T('Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.'):T('Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.');
+    $('.gt-foot').innerHTML=`<p>${T('Температура, воздух, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.')} ${lies}${d.cover==='measured'?' '+T('Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.'):''}</p><p>${T('Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.')} ${d.record?T('Прошлое жизни на Земле взято из горных пород.'):T('Шанс жизни дан вилкой: по двум прочтениям земной истории. Даже там, где условия подходят, жизнь могла не начаться.')} ${T('Шкала неравномерная: рождение и конец растянуты, чтобы их было видно.')}</p>`;
   }
 
   // ---- picture ----
@@ -434,7 +462,7 @@ const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+1
   const api={
     async show(p){
       const mine=++turnNo;playing=false;base=p.base;begun=false;let got=null;
-      try{got=await read(base);}catch(e){}
+      try{got=await read(base,!!opt.age);}catch(e){}
       if(mine!==turnNo)return api;if(!got){d=null;box.hidden=true;return api;}
       box.hidden=false;
       d=got;shown=null;yaw=0;pitch=.16;spin=opt.spin??2.0;
@@ -447,12 +475,22 @@ const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+1
   };
   return api;
 }
+// The stretch where the ocean may boil off, and a word beside every change that ends or begins the open water.
+function marks(d,x,k){
+  const b=blur(d),e=d.events.filter(v=>BRIEF[v.id]&&v.t>d.nowGyr);
+  return (b?`<i class="${k}-blur" title="${esc(T('Когда именно, неизвестно: порог лежит где-то здесь'))}" style="left:${x(b[0])*100}%;width:${(x(b[1])-x(b[0]))*100}%"></i>`:'')+e.map((v,i)=>`<span class="${k}-word${x(v.t)>.7?' left':''}" style="left:${x(v.t)*100}%">${esc(BRIEF[v.id]())}</span>`).join('');
+}
 function ready(d){
+  // Between the seas and the dry furnace the model has nothing: the steam is told by the water that is left, the haze before it by the heat
+  // (from 340 K at the ground the air is wet up to the stratosphere, and water leaves to space: Kasting et al. 1993).
+  for(const f of d.frames)if(f.from==='model'){
+    if(f.climate==='runaway'&&f.over){const wet=smooth(.02,.6,f.waterOceans||0);f.steam=Math.max(f.steam,wet);f.over=1-.9*wet;}
+    else if(f.climate==='temperate'&&f.surfaceC>38&&f.ocean>.02)f.steam=Math.max(f.steam,.55*smooth(38,68,f.surfaceC));}
   const now=d.frames.find(f=>Math.abs(f.t-d.nowGyr)<1e-6)||d.frames[0];
   d.lumNow=now.lum;d.fluxNow=now.flux;d.radNow=now.starRad;d.lock=now.locked;d.shift=now.level!=null&&Math.abs(now.level)<200?now.level:0;return d;
 }
-const read=async base=>{const r=await fetch(base+'evolution/evolution.json');if(!r.ok)return null;const d=await r.json();return d.schema===1?ready(d):null;};
+const read=async(base,moves)=>{const r=await fetch(base+'evolution/evolution.json');if(!r.ok)return null;const d=await r.json();d.moves=!!(moves&&d.drift);if(!d.moves)d.events=d.events.filter(e=>!e.moves);return d.schema===1?ready(d):null;};
 // The story without the picture: numbers of any moment for other instruments.
-const story=async base=>{const d=await read(base);return d&&{data:d,nowGyr:d.nowGyr,endGyr:d.endGyr,at:t=>at(d,clamp(t,0,d.endGyr)),facts:t=>facts(d,t),x:t=>toX(d,t),t:x=>toT(d,x),event:t=>{const e=d.events.find(v=>v.t===t);return e&&{...e,words:EVENTS[e.id](e,d)};}};};
-window.GenesisTime={mount,story,facts,at,toX,toT,heights,EVENTS};
+const story=async base=>{const d=await read(base,true);return d&&{data:d,nowGyr:d.nowGyr,endGyr:d.endGyr,at:t=>at(d,clamp(t,0,d.endGyr)),facts:t=>facts(d,t),x:t=>toX(d,t),t:x=>toT(d,x),event:t=>{const e=d.events.find(v=>v.t===t);return e&&{...e,words:EVENTS[e.id](e,d)};}};};
+window.GenesisTime={mount,story,facts,at,toX,toT,heights,shade,blur,marks,EVENTS};
 })();

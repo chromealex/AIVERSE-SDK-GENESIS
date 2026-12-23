@@ -1443,7 +1443,7 @@
    },
    "caption": "Форма: Томас и коллеги, по снимкам «Галилео», 1993. Мелкие кратеры, грунт и валуны вблизи дорисованы. Подробно снята одна сторона.",
    "view": {
-    "type": "rock",
+    "type": "rock", "pole": [168.76, -87.12], "spinHours": 4.634,
     "from": [
      10,
      -150
@@ -1663,7 +1663,7 @@
    "highlights": [
     {
      "title": "Удар DART",
-     "text": "Земля впервые сдвинула небесное тело. В декабре 2026 года сюда должен прийти европейский аппарат «Гера»."
+     "text": "Земля впервые сдвинула небесное тело. В ноябре 2026 года сюда пришёл европейский аппарат «Гера»."
     }
    ],
    "source": {
@@ -1677,7 +1677,7 @@
    },
    "caption": "Форма: команда DART, 2023. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
    "view": {
-    "type": "rock",
+    "type": "rock", "pole": [69.58, -72.68], "spinHours": 2.26,
     "from": [
      5,
      20
@@ -1787,9 +1787,10 @@
    },
    "caption": "Карта облаков собрана по снимкам «Юноны» и «Кассини». Мелкие вихри вблизи дорисованы. Спутники: 115 по каталогу JPL, движение ускорено.",
    "view": {
+    "faintRings": [1.4, 2.56],
     "type": "giant",
     "flattening": 0.0649,
-    "gain": 1.25,
+    "gain": 1.05,
     "detail": [
      0.007,
      0.13,
@@ -1810,7 +1811,523 @@
      -6,
      -60
     ],
-    "radiusKm": 71492
+    "radiusKm": 71492,
+    "storm": [
+     1,
+     1
+    ],
+    "hurricanes": [
+     {
+      "id": "great-red-spot",
+      "name": {
+       "ru": "Большое красное пятно",
+       "en": "Great Red Spot"
+      },
+      "kind": "oval",
+      "lat": -22,
+      "lon": -53.6,
+      "km": [
+       13400,
+       10000
+      ],
+      "wallKm": 8,
+      "spin": 1.5,
+      "windMs": 170,
+      "shown": 1.42,
+      "tint": [
+       0.54,
+       0.15,
+       0.055,
+       0.78
+      ],
+      "year": 2025,
+      "seen": "eye",
+      "basis": "11.6 degrees long in December 2025 (BAA Jupiter section, report 4), latitude Simon et al. 2024, doi:10.3847/PSJ/ad71d1; wind over 640 km/h in its outer ring (Hubble, Wong et al. 2021); 300-500 km deep (Juno); height over its surroundings and north-south size approximate; longitude as on the map, it drifts",
+      "depthKm": 3
+     },
+     {
+      "id": "north-polar-cyclone",
+      "name": {
+       "ru": "Северный полярный циклон",
+       "en": "North polar cyclone"
+      },
+      "kind": "eye",
+      "lat": 89.5,
+      "lon": 0,
+      "km": [
+       4000,
+       4000
+      ],
+      "eyeKm": 900,
+      "standKm": 14,
+      "wallKm": 18,
+      "depthKm": 14,
+      "spin": 7,
+      "windMs": 74,
+      "tint": [
+       0.03,
+       0.06,
+       0.15,
+       0.8
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-1",
+      "name": {
+       "ru": "Северный циклон 1",
+       "en": "North cyclone 1"
+      },
+      "kind": "eye",
+      "lat": 83.3,
+      "lon": 0,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-2",
+      "name": {
+       "ru": "Северный циклон 2",
+       "en": "North cyclone 2"
+      },
+      "kind": "eye",
+      "lat": 82.5,
+      "lon": 45,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-3",
+      "name": {
+       "ru": "Северный циклон 3",
+       "en": "North cyclone 3"
+      },
+      "kind": "eye",
+      "lat": 83.3,
+      "lon": 90,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-4",
+      "name": {
+       "ru": "Северный циклон 4",
+       "en": "North cyclone 4"
+      },
+      "kind": "eye",
+      "lat": 82.5,
+      "lon": 135,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-5",
+      "name": {
+       "ru": "Северный циклон 5",
+       "en": "North cyclone 5"
+      },
+      "kind": "eye",
+      "lat": 83.3,
+      "lon": -180,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-6",
+      "name": {
+       "ru": "Северный циклон 6",
+       "en": "North cyclone 6"
+      },
+      "kind": "eye",
+      "lat": 82.5,
+      "lon": -135,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-7",
+      "name": {
+       "ru": "Северный циклон 7",
+       "en": "North cyclone 7"
+      },
+      "kind": "eye",
+      "lat": 83.3,
+      "lon": -90,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 5,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "north-cyclone-8",
+      "name": {
+       "ru": "Северный циклон 8",
+       "en": "North cyclone 8"
+      },
+      "kind": "eye",
+      "lat": 82.5,
+      "lon": -45,
+      "km": [
+       4300,
+       4300
+      ],
+      "eyeKm": 850,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": 6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "place and size measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-polar-cyclone",
+      "name": {
+       "ru": "Южный полярный циклон",
+       "en": "South polar cyclone"
+      },
+      "kind": "eye",
+      "lat": -88.5,
+      "lon": 20,
+      "km": [
+       5800,
+       5800
+      ],
+      "eyeKm": 1100,
+      "standKm": 14,
+      "wallKm": 18,
+      "depthKm": 14,
+      "spin": -7,
+      "windMs": 83,
+      "tint": [
+       0.03,
+       0.06,
+       0.15,
+       0.8
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-cyclone-1",
+      "name": {
+       "ru": "Южный циклон 1",
+       "en": "South cyclone 1"
+      },
+      "kind": "eye",
+      "lat": -83.3,
+      "lon": 150,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-cyclone-2",
+      "name": {
+       "ru": "Южный циклон 2",
+       "en": "South cyclone 2"
+      },
+      "kind": "eye",
+      "lat": -83.3,
+      "lon": -142,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-cyclone-3",
+      "name": {
+       "ru": "Южный циклон 3",
+       "en": "South cyclone 3"
+      },
+      "kind": "eye",
+      "lat": -83.3,
+      "lon": -74,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-cyclone-4",
+      "name": {
+       "ru": "Южный циклон 4",
+       "en": "South cyclone 4"
+      },
+      "kind": "eye",
+      "lat": -83.3,
+      "lon": -4,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "south-cyclone-5",
+      "name": {
+       "ru": "Южный циклон 5",
+       "en": "South cyclone 5"
+      },
+      "kind": "eye",
+      "lat": -83.3,
+      "lon": 66,
+      "km": [
+       6300,
+       6300
+      ],
+      "eyeKm": 1050,
+      "standKm": 14,
+      "wallKm": 16,
+      "depthKm": 12,
+      "spin": -6,
+      "windMs": 80,
+      "tint": [
+       0.04,
+       0.07,
+       0.15,
+       0.7
+      ],
+      "year": 2017,
+      "seen": "infrared",
+      "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "galileo-hot-spot",
+      "name": {
+       "ru": "Сухое пятно зонда «Галилео»",
+       "en": "Dry spot of the Galileo probe"
+      },
+      "kind": "dry",
+      "lat": 7.5,
+      "lon": -4.5,
+      "km": [
+       7000,
+       4000
+      ],
+      "depthKm": 20,
+      "spin": 0,
+      "tint": [
+       0.16,
+       0.19,
+       0.25,
+       0.55
+      ],
+      "year": 1995,
+      "seen": "infrared",
+      "basis": "the probe fell at 6.5 N (planetocentric), 4.5 W on 7 Dec 1995 at the edge of a clearing where dry gas comes down; size that of another one, 7000 x 4000 km (Galileo NIMS, PIA00848); such spots drift and change, depth and outline assumed"
+     }
+    ],
+    "tones": [
+     [
+      0.22,
+      0.105,
+      0.05
+     ],
+     [
+      0.055,
+      0.085,
+      0.125
+     ],
+     [
+      0.84,
+      0.75,
+      0.62
+     ],
+     [
+      0.77,
+      0.745,
+      0.69
+     ]
+    ]
    },
    "ready": true
   },
@@ -1981,10 +2498,37 @@
    "highlights": [
     {
      "title": "Локи",
-     "text": "Озеро лавы поперечником 200 км, самый мощный вулкан системы.",
-     "lat": 13.01,
-     "lon": 51.21,
-     "distanceKm": 700
+     "text": "Озеро лавы поперечником 200 км, самый мощный вулкан системы. Берег и остров сняты «Вояджером»; светится лишь там, где корка тонет.",
+     "go": {
+      "lat": 13.02,
+      "lon": 51.17,
+      "distance": 430000,
+      "tilt": 40,
+      "heading": 20,
+      "sun": [
+       8,
+       118
+      ]
+     },
+     "mark": [
+      13.2,
+      50.9
+     ]
+    },
+    {
+     "title": "Лава Локи вблизи",
+     "text": "Корка остывает, тонет и открывает расплав. Так озеро обновляется примерно за полтора года. Трещины и складки дорисованы.",
+     "go": {
+      "lat": 11.35071,
+      "lon": 52.28565,
+      "distance": 3,
+      "tilt": 62,
+      "heading": 100,
+      "sun": [
+       -12,
+       95
+      ]
+     }
     },
     {
      "title": "Пеле",
@@ -1992,6 +2536,44 @@
      "lat": -18.71,
      "lon": 104.72,
      "distanceKm": 1500
+    },
+    {
+     "title": "Прометей",
+     "text": "Зонт из газа и пыли высотой 75 км. Он бил на всех снимках с 1979 года.",
+     "go": {
+      "lat": -1.52,
+      "lon": -153.93,
+      "distance": 900000,
+      "tilt": 80,
+      "heading": 90,
+      "sun": [
+       38,
+       -112
+      ]
+     },
+     "mark": [
+      -1.52,
+      -153.93
+     ]
+    },
+    {
+     "title": "Тваштар",
+     "text": "Выброс высотой 330 км снял аппарат «Новые горизонты» в 2007 году.",
+     "go": {
+      "lat": 62.77,
+      "lon": -123.53,
+      "distance": 1700000,
+      "tilt": 80,
+      "heading": 0,
+      "sun": [
+       22,
+       -20
+      ]
+     },
+     "mark": [
+      62.77,
+      -123.53
+     ]
     },
     {
      "title": "Горы Боосаулэ",
@@ -2076,6 +2658,22 @@
     }
    ],
    "highlights": [
+    {
+     "title": "Выбросы воды: возможны, не подтверждены",
+     "text": "Намёки на них видели «Галилео» и «Хаббл», но в 2026 году авторы снизили уверенность с 99,9 % до менее 90 %. Так они могли бы выглядеть.",
+     "maybe": true,
+     "go": {
+      "lat": -5,
+      "lon": 115,
+      "distance": 45000,
+      "tilt": 80,
+      "heading": 100,
+      "sun": [
+       -2,
+       198
+      ]
+     }
+    },
     {
      "title": "Хаос Конамара",
      "text": "Льдины ломались, сдвигались и вмерзали снова: под ними была вода или мягкий лёд.",
@@ -2366,6 +2964,21 @@
      }
     },
     {
+     "title": "Кольцо E",
+     "text": "Ледяная пыль из гейзеров Энцелада. Видно её почти только против Солнца.",
+     "go": {
+      "lat": 9,
+      "lon": 0,
+      "distance": 900000000,
+      "tilt": 0,
+      "heading": 0,
+      "sun": [
+       -3,
+       176
+      ]
+     }
+    },
+    {
      "title": "Облачные полосы",
      "text": "Ветер у экватора до 500 метров в секунду.",
      "lat": 8,
@@ -2411,7 +3024,95 @@
      16,
      0
     ],
-    "radiusKm": 60268
+    "radiusKm": 60268,
+    "storm": [
+     0.28,
+     0.18
+    ],
+    "tones": [
+     [
+      0.34,
+      0.17,
+      0.06
+     ],
+     [
+      0.24,
+      0.17,
+      0.1
+     ],
+     [
+      0.92,
+      0.78,
+      0.5
+     ],
+     [
+      0.8,
+      0.72,
+      0.56
+     ]
+    ],
+    "hexagon": 78.1,
+    "hurricanes": [
+     {
+      "id": "north-polar-hurricane",
+      "name": {
+       "ru": "Ураган на северном полюсе",
+       "en": "North polar hurricane"
+      },
+      "kind": "eye",
+      "lat": 90,
+      "lon": 0,
+      "km": [
+       7000,
+       7000
+      ],
+      "eyeKm": 2000,
+      "standKm": 20,
+      "wallKm": 35,
+      "depthKm": 25,
+      "spin": 8,
+      "windMs": 150,
+      "tint": [
+       0.1,
+       0.075,
+       0.05,
+       0.8
+      ],
+      "year": 2012,
+      "seen": "eye",
+      "basis": "eye 2000 km across, wind 150 m/s at its edge: Cassini, NASA/JPL news of 29 Apr 2013; heights taken from the southern one"
+     },
+     {
+      "id": "south-polar-hurricane",
+      "name": {
+       "ru": "Ураган на южном полюсе",
+       "en": "South polar hurricane"
+      },
+      "kind": "eye",
+      "lat": -90,
+      "lon": 0,
+      "km": [
+       8000,
+       8000
+      ],
+      "eyeKm": 4900,
+      "standKm": 22,
+      "innerKm": 2560,
+      "wallKm": 40,
+      "depthKm": 30,
+      "spin": -8,
+      "windMs": 150,
+      "tint": [
+       0.1,
+       0.075,
+       0.05,
+       0.8
+      ],
+      "year": 2006,
+      "seen": "eye",
+      "basis": "walls at 87.9 and 88.9 S, 20-70 km high, wind 150 m/s: Dyudina et al. 2009, authors.library.caltech.edu/14801; disputed: Sromovsky et al. 2019, arXiv:1908.08096, take the shadows for steps in thin haze, not high walls"
+     }
+    ]
    },
    "ready": true
   },
@@ -3147,6 +3848,21 @@
      "distanceKm": 200
     },
     {
+     "title": "Гейзеры против Солнца",
+     "text": "Сто гейзеров, которые нашёл «Кассини». Пыль нарисована гуще, чем есть: так её видно на снимках с долгой выдержкой.",
+     "go": {
+      "lat": -84,
+      "lon": 0,
+      "distance": 420000,
+      "tilt": 86,
+      "heading": 180,
+      "sun": [
+       -12,
+       175
+      ]
+     }
+    },
+    {
      "title": "Самаркандские борозды",
      "text": "Лёд растягивало, и он пошёл складками.",
      "lat": 30,
@@ -3615,11 +4331,11 @@
     "color": "measured",
     "drawn": "мелкая рябь облаков",
     "links": [
-     "https://archive.stsci.edu/hlsp/opal",
+     "https://doi.org/10.17189/2bp8-k793",
      "https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranusfact.html"
     ]
    },
-   "caption": "Цвет: снимки «Хаббла» 2024 года, неснятые широты заполнены. Кольца узкие и тёмные, их ширина и плотность измерены.",
+   "caption": "Цвет посчитан по измеренному спектру, таким планету увидел бы глаз. Ширина и плотность колец измерены, на общем виде они осветлены: на деле кольца чёрные, как уголь.",
    "view": {
     "type": "giant",
     "flattening": 0.0229,
@@ -3649,7 +4365,94 @@
      30,
      0
     ],
-    "radiusKm": 25559
+    "radiusKm": 25559,
+    "storm": [
+     0.06,
+     0
+    ],
+    "ice": {
+     "base": 0.7,
+     "threads": 0.8,
+     "heightKm": 40
+    },
+    "hurricanes": [
+     {
+      "id": "north-polar-cyclone",
+      "name": {
+       "ru": "Полярный циклон",
+       "en": "Polar cyclone"
+      },
+      "kind": "hidden",
+      "lat": 90,
+      "lon": 0,
+      "km": [
+       9000,
+       9000
+      ],
+      "eyeKm": 4400,
+      "standKm": -105,
+      "wallKm": 0,
+      "depthKm": 60,
+      "spin": 6,
+      "windMs": 20,
+      "year": 2022,
+      "seen": "radio",
+      "basis": "radio waves alone show it (VLA, Akins et al. 2023, arXiv:2305.15521): warm dry air at 10-50 bar inside a dark collar at 80 N; nothing of it is seen from above; its eye, walls and wind assumed"
+     },
+     {
+      "id": "dark-spot-2006",
+      "name": {
+       "ru": "Тёмное пятно 2006 года",
+       "en": "Dark Spot of 2006"
+      },
+      "kind": "dark",
+      "lat": 27,
+      "lon": 40,
+      "km": [
+       3000,
+       1700
+      ],
+      "wallKm": 3,
+      "depthKm": 14,
+      "spin": -2,
+      "windMs": 20,
+      "tint": [
+       0.22,
+       0.42,
+       0.5,
+       0.45
+      ],
+      "year": 2006,
+      "gone": true,
+      "seen": "eye",
+      "basis": "Hubble, 23 Aug 2006, NASA release; gone; longitude and colour approximate; depth of the clearing and its rim assumed"
+     },
+     {
+      "id": "storm-2014",
+      "name": {
+       "ru": "Буря 2014 года",
+       "en": "Storm of 2014"
+      },
+      "kind": "bright",
+      "lat": 15,
+      "lon": -30,
+      "km": [
+       10000,
+       3100
+      ],
+      "spin": 0.6,
+      "tint": [
+       1.4,
+       1.5,
+       1.5,
+       0.5
+      ],
+      "year": 2014,
+      "gone": true,
+      "seen": "infrared",
+      "basis": "Keck, 6 Aug 2014, near infrared, 0.3-0.7 bar: de Pater et al. 2015, arXiv:1501.01309; to the eye it would be faint; gone; longitude approximate"
+     }
+    ]
    },
    "ready": true
   },
@@ -4042,18 +4845,18 @@
     "color": "measured",
     "drawn": "мелкая рябь облаков",
     "links": [
-     "https://archive.stsci.edu/hlsp/opal",
+     "https://doi.org/10.17189/2bp8-k793",
      "https://nssdc.gsfc.nasa.gov/planetary/factsheet/neptunefact.html"
     ]
    },
-   "caption": "Цвет: снимки «Хаббла» 2025 года, неснятые широты заполнены. Кольца на самом деле ещё прозрачнее: здесь они усилены в 30 раз.",
+   "caption": "Цвет посчитан по измеренному спектру: синева на снимках «Вояджера» усилена. Пятна и белые облака стоят, как в августе 1989 года. Кольца усилены, на деле они почти прозрачны.",
    "view": {
     "type": "giant",
     "flattening": 0.0171,
     "gain": 1.3,
     "detail": [
      0.006,
-     0.03,
+     0.035,
      3
     ],
     "haze": [
@@ -4076,7 +4879,76 @@
      -20,
      0
     ],
-    "radiusKm": 24764
+    "radiusKm": 24764,
+    "storm": [
+     0.18,
+     0
+    ],
+    "hurricanes": [
+     {
+      "id": "great-dark-spot",
+      "name": {
+       "ru": "Большое тёмное пятно",
+       "en": "Great Dark Spot"
+      },
+      "kind": "dark",
+      "lat": -22,
+      "lon": -60,
+      "km": [
+       13000,
+       6600
+      ],
+      "wallKm": 3,
+      "depthKm": 14,
+      "spin": 2.5,
+      "windMs": 100,
+      "tint": [
+       0.05,
+       0.13,
+       0.27,
+       0.6
+      ],
+      "year": 1989,
+      "gone": true,
+      "seen": "eye",
+      "basis": "Voyager 2, 1989; gone by 1994; particles of the layer near 5 bar are darker, Irwin et al. 2023 (eso2314); drier and clearer air over it in the model of Hadland et al. 2020, doi:10.1093/mnras/staa1799; longitude approximate; depth of the clearing and its rim assumed"
+     },
+     {
+      "id": "small-dark-spot",
+      "name": {
+       "ru": "Малое тёмное пятно",
+       "en": "Small Dark Spot D2"
+      },
+      "kind": "dark",
+      "lat": -54,
+      "lon": -30,
+      "km": [
+       5000,
+       3200
+      ],
+      "wallKm": 3,
+      "depthKm": 14,
+      "spin": -2.5,
+      "windMs": 60,
+      "core": 0.7,
+      "tint": [
+       0.05,
+       0.13,
+       0.27,
+       0.55
+      ],
+      "year": 1989,
+      "gone": true,
+      "seen": "eye",
+      "basis": "Voyager 2, 1989, PIA00064; gone by 1994; size and longitude approximate; depth of the clearing and its rim assumed"
+     }
+    ],
+    "ice": {
+     "base": 0.44,
+     "threads": 1,
+     "heightKm": 50,
+     "ringShadow": false
+    }
    },
    "ready": true
   },
@@ -4220,9 +5092,40 @@
     {
      "title": "Гейзер Хили",
      "text": "Тёмный столб азота и пыли поднимается на 8 км.",
-     "lat": -57,
-     "lon": 35,
-     "distanceKm": 400
+     "go": {
+      "lat": -57,
+      "lon": 28,
+      "distance": 42000,
+      "tilt": 87,
+      "heading": 0,
+      "sun": [
+       -35,
+       75
+      ]
+     },
+     "mark": [
+      -57,
+      28
+     ]
+    },
+    {
+     "title": "Гейзер Махилани",
+     "text": "Ветер вытянул его облако больше чем на 100 км. Таким его снял «Вояджер-2» в 1989 году.",
+     "go": {
+      "lat": -49,
+      "lon": 2,
+      "distance": 42000,
+      "tilt": 87,
+      "heading": 0,
+      "sun": [
+       -35,
+       50
+      ]
+     },
+     "mark": [
+      -49,
+      2
+     ]
     },
     {
      "title": "Область Бубембе",

@@ -144,11 +144,116 @@ void keels() {
     }
     check(tiles>3 && under>5000,"there are floes to look at",under);
     check(over>under*.97,"every keel has its floe above",double(over)/std::max(under,1));
-    check(apart<.05,"keels of two tiles meet",apart);
+    check(apart<.08,"keels of two tiles meet",apart);      // keels are metres deep and steep; floats counted from two middles differ by centimetres there
+}
+// Floating ice is no part of the ground: under it lies the bed at every size of the mesh, tiles meet, a tile carries about as much ice as
+// its four parts, and the water of an icy coast has the ice of the sea off it, whatever the map says of the cells it shares with the land.
+void decks() {
+    Look look;
+    look.sea=look.earth=true; look.seed=7;
+    Fields maps;
+    maps.width=256; maps.height.assign(256*128,-4000.f); maps.life.assign(128*64*3,0); maps.ground.assign(128*64*3,0);
+    for (int y=0;y<64;++y) for (int x=0;x<128;++x) maps.life[std::size_t(y*128+x)*3+2]=x>=100 || (x>=96 && x<100) ? 0 : 215;       // land from column 100 on, without ice in the map from 96 on
+    for (int y=0;y<128;++y) for (int x=200;x<256;++x) maps.height[std::size_t(y*256+x)]=300;
+    Ground ground(look,std::move(maps),128);
+    ground.afloat();
+    check(ground.ice(direction(-62,(98.5/128-.5)*360))>.6,"the ice of the sea reaches the coast",ground.ice(direction(-62,(98.5/128-.5)*360)));
+    constexpr int n=64, row=n+3;
+    static Ground::Deck one[row*row], two[row*row];
+    static double high[row*row];
+    const auto mean=[&](const Tile& t) { double s=0; ground.deck(t,n,two); for (int j=1;j<=n+1;++j) for (int i=1;i<=n+1;++i) s+=two[j*row+i].share; return s/((n+1)*(n+1)); };
+    double top=-1e9, apart=0, uneven=0;
+    int floes=0;
+    for (const int level : {4,8,12,14,16,18}) for (int k=0;k<4;++k) {
+        double a=0, b=0;
+        const int face=faceOf(direction(-62.36+k*.004,.07),a,b);
+        const double q=std::ldexp(1.,level-1);
+        const Tile t{face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)}, right{face,level,t.x+1,t.y};
+        ground.fill(t,n,high,nullptr);
+        for (int i=0;level>4 && i<row*row;++i) top=std::max(top,high[i]);
+        ground.deck(t,n,one);
+        double whole=0;
+        for (int j=1;j<=n+1;++j) for (int i=1;i<=n+1;++i) { const auto& d=one[j*row+i]; whole+=d.share; floes+=d.share>.5f; check(d.share>=0 && d.share<=1.001f && d.up<12,"a floe is a few metres thick",d.up); }
+        double parts=0;
+        for (int p=0;p<4;++p) parts+=mean({face,level+1,2*t.x+(p&1),2*t.y+(p>>1)})/4;
+        uneven=std::max(uneven,std::fabs(whole/((n+1)*(n+1))-parts));
+        ground.deck(right,n,two);
+        for (int j=0;j<=n;++j) { const auto i=std::size_t((j+1)*row); if (one[i+n+1].share>.9f && two[i+1].share>.9f) apart=std::max(apart,std::fabs(double(one[i+n+1].up)-two[i+1].up)); }
+    }
+    // On the line of the sea: what bears no ice lies under the water, else it is drawn as a floe without a colour, black, over the beach.
+    int bare=0, iced=0; double lifted=-9;
+    for (int k=0;k<8;++k) {
+        double west=(98./128-.5)*360, east=(103./128-.5)*360; const double lat=-62.3+k*.05;
+        for (int i=0;i<60;++i) { const double m=(west+east)/2; (ground.height(direction(lat,m),.3)<0 ? west : east)=m; }
+        double a=0, b=0; const int face=faceOf(direction(lat,west),a,b), level=19; const double q=std::ldexp(1.,level-1);
+        ground.deck({face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)},n,one);
+        for (const auto& d:one) { iced+=d.share>.5f; if (d.there<=0) { ++bare; lifted=std::max(lifted,double(d.up)); } }
+    }
+    check(bare>200 && iced>200,"the coast has ice and beach",std::min(bare,iced));
+    check(lifted<-1,"no floe where there is no ice",lifted);
+    check(top<-1000,"under floating ice lies the bed",top);
+    check(floes>5000,"there are floes from above",floes);
+    check(apart<.05,"tops of two tiles meet",apart);
+    check(uneven<.2,"a tile has as much ice as its parts",uneven);
+}
+// The crust of an icy moon: beside the edge two tiles share there is no step, frost and clear ice and dust fill the ground, and each has its place.
+void crusts() {
+    for (const bool young : {true,false}) {
+        Look look;
+        look.radiusM=young ? 1560800 : 2410300; look.pressurePa=0; look.icy=true; look.seed=5; look.coldC=-220; look.hotC=-140;
+        if (young) { look.crust.salt=1; look.crust.clear=.2; look.crust.dust=.05; } else { look.crust.ridges=look.crust.chaos=0; look.crust.dust=.8; look.crust.pits=.5; }
+        Fields maps;
+        maps.width=256; maps.height.assign(256*128,0.f); maps.life.assign(128*64*3,0); maps.ground.assign(128*64*3,128);
+        const Ground ground(look,std::move(maps),128);
+        constexpr int n=64, row=n+3;
+        static double one[row*row], two[row*row];
+        static Cover here[row*row], there[row*row];
+        double worst=0, most=0, least=2;
+        for (const int level : {10,14,18,21}) for (const auto& [lat,lon] : {std::pair{7.756882,65.902039},{-40.,120.},{61.,-20.}}) {
+            double a=0, b=0;
+            const int face=faceOf(direction(lat,lon),a,b);
+            const double q=std::ldexp(1.,level-1);
+            const Tile t{face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)}, right{face,level,t.x+1,t.y};
+            ground.fill(t,n,one,here); ground.fill(right,n,two,there);
+            const double step=t.side(look.radiusM)/n;
+            for (int j=0;j<=n;++j) {
+                const auto i=std::size_t((j+1)*row);
+                check(one[i+n+1]==two[i+1],"tiles of a crust share their edge",one[i+n+1]-two[i+1]);
+                worst=std::max({worst,std::fabs(one[i+n+2]-two[i+2])/step,std::fabs(one[i+n]-two[i])/step});
+            }
+            for (int j=1;j<=n+1;++j) for (int i=1;i<=n+1;++i) {
+                const Cover& c=here[j*row+i];
+                check(int(c.snow)+int(c.ice)<=257,"frost and clear ice share the ground",c.snow+c.ice);
+                most=std::max(most,(c.snow+c.ice)/255.); least=std::min(least,(c.snow+c.ice)/255.);
+            }
+        }
+        check(worst<.1,"no step beside the edge of two tiles of a crust",worst);
+        check(most>.9 && least<.1,"a crust has white places and dusty ones",most-least);
+    }
+}
+// A tile has the colour of its four parts on every level from orbit to the ground: else the levels lie side by side as squares.
+void shades() {
+    CrustKind salty{1,1,.7,.85,.16,.03,0,1,1,{.76,.56,.43},{.60,.50,.42}}, dusty{0,0,.55,1,.05,.90,.25,.7,0,{1,1,1},{.42,.37,.32},0,0,1};
+    for (const auto& crust : {salty,dusty}) {
+        Look look; look.radiusM=1560800; look.pressurePa=0; look.icy=true; look.seed=5; look.coldC=-220; look.hotC=-140; look.crust=crust; look.measuredColor=true;
+        Fields maps; maps.width=256; maps.height.assign(256*128,0.f); maps.life.assign(128*64*3,0); maps.ground.assign(128*64*3,128); maps.seenWidth=256; maps.seen.assign(256*128*3,0);
+        for (std::size_t i=0;i<maps.seen.size();i+=3) { maps.seen[i]=125; maps.seen[i+1]=113; maps.seen[i+2]=100; }
+        const Ground ground(look,std::move(maps),128);
+        constexpr int n=128, row=n+3; static double up[row*row]; static Cover is[row*row];
+        const auto mean=[&](const Tile& t) { ground.fill(t,n,up,is); std::array<double,3> o{}; for (int j=1;j<=n;++j) for (int i=1;i<=n;++i) for (std::size_t c=0;c<3;++c) { const double v=is[j*row+i].color[c]/255.; o[c]+=v*v/(n*n); } return o; };
+        double worst=0;
+        for (int level=5;level<18;++level) for (const auto& [lat,lon] : {std::pair{-6.4,116.52},{31.,-20.}}) {
+            double a=0, b=0; const int face=faceOf(direction(lat,lon),a,b); const double q=std::ldexp(1.,level-1);
+            const Tile t{face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)}; const auto whole=mean(t); std::array<double,3> parts{};
+            for (int i=0;i<4;++i) { const auto p=mean({face,level+1,t.x*2+(i&1),t.y*2+(i>>1)}); for (std::size_t c=0;c<3;++c) parts[c]+=p[c]/4; }
+            for (std::size_t c=0;c<3;++c) worst=std::max(worst,std::fabs(parts[c]/whole[c]-1));
+        }
+        check(worst<.15,"a tile of a crust has the colour of its parts",worst);
+    }
 }
 }
 int main() {
-    bergs(); parts(); places(); fields(); keels();
+    bergs(); parts(); places(); fields(); keels(); decks(); crusts(); shades();
     if (!failures) std::puts("planet ice: ok");
     return failures!=0;
 }

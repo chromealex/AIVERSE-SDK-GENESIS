@@ -2,6 +2,7 @@
 // Towns straight from the public tiles of Overture Maps (vector tiles of Mapbox, unzipped): any settlement of the Earth.
 // Houses and streets of a tile of zoom 14 become the same town::Cell that the files of the site give; docs/cities.md.
 #include "Town.h"
+#include <unordered_set>
 #include <cstdlib>
 #include <span>
 #include <string>
@@ -169,15 +170,15 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
         // A line mostly below the ground stays below: a railway of the underground must not come up in the middle of a street.
         double below=0; for (const auto& p:parts) if (p.below) below+=p.b-p.a;
         bool torn=s.lines.size()>1; for (const auto& l:s.lines) for (const auto& p:{l.front(),l.back()}) torn|=p.x<=-504 || p.y<=-504 || p.x>=kUnit+504 || p.y>=kUnit+504;
-        std::sort(cuts.begin(),cuts.end());
+        if (torn) cuts={0,1}; std::sort(cuts.begin(),cuts.end());
         for (const auto& l:s.lines) {
             if (l.size()<2) continue;
             std::vector<double> way{0}; for (std::size_t i=1;i<l.size();++i) way.push_back(way.back()+std::hypot(l[i].x-l[i-1].x,l[i].y-l[i-1].y));
             for (std::size_t k=1;k<cuts.size();++k) {
-                double from=cuts[k-1], to=cuts[k]; if (to-from<1e-6) continue; if (torn) { if (k>1) break; from=0; to=1; }
+                const double from=cuts[k-1], to=cuts[k]; if (to-from<1e-6) continue;
                 Road q=r; bool gone=false; for (const auto& p:parts) if (torn ? p.a<=0 && p.b>=1 : p.a<=from+1e-9 && p.b>=to-1e-9) { q.bridge|=p.bridge; q.tunnel|=p.below; gone|=p.gone; }
                 if (torn && q.way>=Rail && below>.5) q.tunnel=true;
-                if (gone || (q.tunnel && q.way<Rail)) continue;
+                if (gone) continue;
                 const double A=from*way.back(), B=to*way.back(); Ring o; const auto at=[&](double d) { std::size_t i=1; while (i+1<way.size() && way[i]<d) ++i; const double u=way[i]>way[i-1] ? (d-way[i-1])/(way[i]-way[i-1]) : 0; return Point{std::int32_t(std::lround(l[i-1].x+(l[i].x-l[i-1].x)*u)),std::int32_t(std::lround(l[i-1].y+(l[i].y-l[i-1].y)*u))}; };
                 o.push_back(at(A)); for (std::size_t i=0;i<l.size();++i) if (way[i]>A+.5 && way[i]<B-.5) o.push_back(l[i]); o.push_back(at(B));
                 for (auto& e:pieces(o,q.bridge || q.way>=Rail ? 0 : 500)) { Road f=q; f.line=std::move(e); c.roads.push_back(std::move(f)); }
@@ -198,6 +199,7 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
             else if (name=="runway" || name=="taxiway") for (const auto& l:lines) for (auto& e:pieces(l,500)) { Road r; r.way=Service; r.wide=name=="runway" ? 45 : 18; r.strip=true; r.line=std::move(e); c.roads.push_back(std::move(r)); }
             return;
         }
+        if (layer=="water" && (name=="ocean")) { for (const auto& l:lines) if (l.size()>2) if (auto e=clipped(l); e.size()>2) c.sea.push_back(std::move(e)); return; }
         const Area kind=layer=="water" ? text(a[1])=="physical" ? NoArea : Water : pick(areas,name,NoArea); if (kind==NoArea) return;
         const bool flows=kind==Water && (text(a[1])=="river" || text(a[1])=="canal" || name=="river" || name=="canal" || name=="dock");
         std::vector<Patch> all; bool skip=false;
@@ -207,6 +209,11 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
     });
     std::stable_sort(found.begin(),found.end(),[](const auto& a, const auto& b) { return a.first>b.first; });       // the small lie on the large
     for (auto& [size,p]:found) c.patches.push_back(std::move(p));
+    // A flyover that runs through a house or under a roof is a tunnel to the map: between two bridges it stays one. Other tunnels are not drawn.
+    { std::unordered_set<std::uint64_t> high; const auto at=[](Point p) { return std::uint64_t(std::uint32_t(p.x))<<32|std::uint32_t(p.y); }; const auto rim=[](Point p) { return p.x<=0 || p.y<=0 || p.x>=kUnit || p.y>=kUnit; };
+      for (int pass=0;pass<3;++pass) { for (const auto& r:c.roads) if (r.bridge && !r.tunnel && r.way<Rail && !r.line.empty()) { high.insert(at(r.line.front())); high.insert(at(r.line.back())); }
+          for (auto& r:c.roads) if (r.tunnel && r.way<=Living && r.line.size()>1) { const bool a=high.contains(at(r.line.front())), b=high.contains(at(r.line.back())); if ((a && (b || rim(r.line.back()))) || (b && rim(r.line.front()))) r.tunnel=false, r.bridge=true; } }
+      std::erase_if(c.roads,[](const Road& r) { return r.tunnel && r.way<Rail; }); }
     std::stable_sort(c.roads.begin(),c.roads.end(),[](const Road& a, const Road& b) { return a.way>b.way; });
     return true;
 }

@@ -1,7 +1,9 @@
 // Volcanoes of the sea floor (examples/planet/Volcanoes.h under Seabed.h): summits at their measured depth, tiles that meet, one bed for
-// both ways to ask, detail that only grows; and what stands on them (VentPlaces.h) stands on the bed.
+// both ways to ask, detail that only grows; and what stands on them (VentPlaces.h) stands on the bed,
+// the warm springs of the Lost City at the tips of its towers.
 #include "../examples/planet/VentPlaces.h"
 #include <cstdio>
+#include <cstring>
 #include <set>
 #include <string>
 
@@ -14,13 +16,13 @@ void check(bool ok,const std::string& what,double value) {
     std::fprintf(stderr,"FAILED %s: %g\n",what.c_str(),value);
 }
 /// A sea floor 4 km down with a slow swell, one continent far from every volcano of the list.
-std::unique_ptr<Surface> land() {
+std::unique_ptr<Surface> land(double level=-4000) {
     Look l;
     l.radiusM=6371000; l.pressurePa=101325; l.rainMm=800; l.seed=7; l.sea=true; l.earth=true;
     Fields f;
     f.width=256;
     f.height.resize(256*128); f.life.resize(128*64*3); f.ground.resize(128*64*3);
-    for (int y=0;y<128;++y) for (int x=0;x<256;++x) f.height[std::size_t(y*256+x)]=float(-4000+200*std::sin(x*2*kPi/64)*std::cos(y*kPi/32)+(y>118 ? 4600 : 0));
+    for (int y=0;y<128;++y) for (int x=0;x<256;++x) f.height[std::size_t(y*256+x)]=float(level+(level<-1000 ? 200 : 20)*std::sin(x*2*kPi/64)*std::cos(y*kPi/32)+(y>118 ? 4600 : 0));
     for (std::size_t i=0;i<f.ground.size();i+=3) f.ground[i+1]=128;
     return std::make_unique<Ground>(l,std::move(f),128);
 }
@@ -85,7 +87,8 @@ int main() {
                     VentThing q; std::memcpy(&q,out.data()+p,sizeof q); p+=sizeof q;
                     const Vec w=mid+Vec{q.at[0],q.at[1],q.at[2]};
                     const double off=length(w)-bed.radius()-bed.height(normalize(w),.05);
-                    check(std::fabs(off)<.05,id+": stands on the bed, m off",off);
+                    if (own && v.smoke==Volcano::Carbonate && q.kind==VentThing::Seep) check(off>15 && off<61,id+": a mouth at the tip of a tower, m over the bed",off);       // the towers are models of Wrecks.h; its animals sit on the bed
+                    else check(std::fabs(off)<.05,id+": stands on the bed, m off",off);
                     check(q.size>0 && q.size<=60,id+": size",q.size);
                 }
             }
@@ -94,6 +97,19 @@ int main() {
     }
     const auto drawn=Volcanoes::imagine(*land(),5,60);
     check(drawn.size()>20,"a computed planet has volcanoes",double(drawn.size()));
+    {   // Land below the level of the sea: as the land made it on the dry side, a bed on the other, and tiles meet across.
+        Seabed::Model low; low.width=128; low.warmth.assign(128*64,200); low.ice.assign(128*64,0);
+        Seabed sunk(land(-80),std::move(low)); sunk.drained([](Vec d) { return d.x>0; });
+        const Vec dry=direction(10,5), wet=direction(10,175); const double step=8;
+        check(dry.x>0 && wet.x<0,"the two sides",dry.x);
+        for (const int level:{12,16}) {
+            const Tile a=tileAt(dry,level), b=tileAt(wet,level); std::vector<double> h(row*row), g(row*row); std::vector<Cover> c(row*row), e(row*row);
+            const auto same=[&](Tile t) { sunk.fill(t,n,h.data(),c.data()); sunk.land().fill(t,n,g.data(),e.data()); int k=0; for (std::size_t i=0;i<c.size();++i) k+=h[i]==g[i] && std::memcmp(&c[i],&e[i],sizeof(Cover))==0; return double(k)/double(c.size()); };
+            check(same(a)==1,"no bed on sunken land, share as the land, level "+std::to_string(level),same(a)); check(same(b)<.1,"a bed under water, share as the land, level "+std::to_string(level),same(b));
+        }
+        check(sunk.height(dry,step)==sunk.land().height(dry,step),"the height of sunken land",sunk.height(dry,step));
+        for (int k=-3;k<3;++k) { const Tile t=tileAt(direction(10,90+k*.01),14); const auto one=bake(sunk,t), next=bake(sunk,{t.face,14,t.x+1,t.y}); double off=0; for (int j=0;j<=n;++j) off=std::max(off,std::fabs(at(one,n,j)-at(next,0,j))); check(off==0,"tiles meet where the sea ends",off); }
+    }
     if (!failures) std::printf("%zu volcanoes, %zu imagined\n",all.size(),drawn.size());
     return failures ? 1 : 0;
 }

@@ -5,6 +5,7 @@
 #include "Light.h"
 #include "engine/render/Model.h"
 #include "engine/render/Renderer3D.h"
+#include <utility>
 #include <array>
 #include <functional>
 #include <map>
@@ -28,6 +29,8 @@ public:
     /// A direction of space (ICRF equator) in the turning axes of a body.
     using Own=std::function<Vec(int body, double julianDay, Vec)>;
     Craft(Want, Read, Height, Own);
+    /// Of the level that heights of what flies are told from, over the radius: a giant is flat, and its zero is the place of 1 bar.
+    std::function<double(int body, Vec direction)> level;
 
     /// The cards of one body, examples/craft/<body>.json. gm in m^3/s^2 shapes the flybys, 0 if unknown.
     void add(int body, double radius, double gm, const std::string& cards, bool star=false, bool airless=true);
@@ -40,10 +43,12 @@ public:
     void under(int body, const CloudAir::Block& air, bool airy, float3 soil) { auto& u=under_[body]; u.air=air; u.airy=airy; u.soil=soil; }
     /// Once a frame, before light(): milliseconds for the light that bounces between a craft and its ground; 0: none.
     void bounce(double milliseconds) { tracing_=broken_ ? 0 : milliseconds; glows_=false; }
+    /// Did a craft in orbit ask for the engine's shadow map in the last frame.
+    bool shaded() { return std::exchange(shaded_,false); }
     /// That light is still on its way: the picture is not final.
     bool settling() const { return glows_ && bounce_.ready()<1; }
 
-    struct Place { Vec at, x, y, z; double size=1, middle=0; bool stands=false; };  // metres; axes of the model in the body's
+    struct Place { Vec at, x, y, z; double size=1, middle=0; bool stands=false, hangs=false; };  // metres; axes of the model in the body's
     /// False while the ground or the card is not there yet. `id` is the card's or the live one.
     bool place(int body, const std::string& id, double julianDay, Place&);
     /// What to mark at a body now: number of the card in the file, place in the body's axes, the orbit (null on the ground).
@@ -58,12 +63,18 @@ public:
     void light(aiverse::render::Renderer3D&, const Frame&) override;
     void submit(aiverse::render::Renderer3D&, const Frame&) override;
     double nearest(int body, Vec eye, double julianDay) override;
+    /// The ball round the models nearer than `within` metres to the eye: its middle, axes of the body, and its radius. Zero: none is there.
+    double huddle(int body, Vec eye, double julianDay, double within, Vec& middle);
+    /// Where a look meets the model of a craft: metres from `eye` along `dir`, axes of the model. Below zero: past it, NaN: no model yet.
+    double touch(int body, const std::string& id, Vec eye, Vec dir);
     bool roams(int body) const override { return bodies_.contains(body); }
     double ready() const override;
     void shutdown(aiverse::gfx::Device&) override;
     std::size_t resident() const;
 
 private:
+    struct Item;
+    double rise(int body, const Item& it) const;
     struct Shape {
         std::unique_ptr<aiverse::render::Model> model;
         double size=1, middle=0;
@@ -100,7 +111,7 @@ private:
     std::vector<float3> means_;                      // of every finish: what it gives back without its metal
     std::map<int,Under> under_;
     Daylight day_; Bounce bounce_;
-    double tracing_=2; std::uint64_t standing_=0; Vec stood_, east_; double since_=0; Vec foot_; bool glows_=false, broken_=false;
+    double tracing_=2; std::uint64_t standing_=0; Vec stood_, east_; double since_=0; Vec foot_; bool glows_=false, broken_=false, shaded_=false;
     bool dressed_=false, loaded_=false;              // one model a frame
     int aimBody_=-1; std::string aim_;
     double now_=0; std::size_t waiting_=0, wanted_=0;

@@ -17,11 +17,13 @@ public:
     bool shown=true;                    // the same at any time, to see and to measure what it does
 
     bool init(gfx::Device& dev) {
-        gfx::TextureDesc d; d.width=d.height=on ? kSide : 4; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="town heights"; heights_=dev.createTexture(d);
+        map(dev,4);
         gfx::TextureDesc p; p.width=2*kWide; p.height=kGrids*kTall*kWide; p.format=gfx::PixelFormat::RGBA32F; p.filter=gfx::Filter::Nearest; p.label="town bounce"; probes_=dev.createTexture(p);
-        sheet_.assign(std::size_t(kGrids*kCount)*2,{});
+        sheet_.assign(std::size_t(kGrids*kCount)*2,{}); sent_.clear();
         return heights_.valid() && probes_.valid();
     }
+    /// The map of heights, 16 MB: there while one is among the houses.
+    void rest(gfx::Device& dev) { if (side_>4) map(dev,4); mapped_=false; u_.map.w=0; }
     void shutdown(gfx::Device& dev) { drop(dev,heights_); drop(dev,probes_); squares_.clear(); scene_.reset(); }
 
     /// A square of houses has come (town::Mesh of detail 0): its large faces are kept for the rays. centre: metres from the body's.
@@ -81,7 +83,7 @@ public:
                 u_.grid[l]={float(g.at[0]*g.cell),float(g.at[1]*g.cell),float(g.at[2]*g.cell),float(1/g.cell)};
             }
             if (grids_[1].cpu.scheduler().pending()<std::size_t(kCount/2)) meter(f,e,sky_.sunDirection,day,instant ? 256 : 10);
-            gfx::TextureUploadDesc t; t.width=2*kWide; t.height=kGrids*kTall*kWide; t.rowPitchBytes=t.width*16; t.slicePitchBytes=t.rowPitchBytes*t.height; t.data=sheet_.data(); dev.updateTextureRegion(probes_,t); u_.size={float(kWide),float(kTall),float(kWide),1};
+            gfx::TextureUploadDesc t; t.width=2*kWide; t.height=kGrids*kTall*kWide; t.rowPitchBytes=t.width*16; t.slicePitchBytes=t.rowPitchBytes*t.height; t.data=sheet_.data(); if (moved() && dev.updateTextureRegion(probes_,t)) sent_=sheet_; u_.size={float(kWide),float(kTall),float(kWide),1};
         }
         spent_=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-began).count();
     }
@@ -94,7 +96,8 @@ public:
             Frame g=f; auto& m=g.sunClip; m={}; const auto row=[&](int r, float4 a, double k, double add) { m.at(r,0)=float(a.x*k*f.unit); m.at(r,1)=float(a.y*k*f.unit); m.at(r,2)=float(a.z*k*f.unit); m.at(r,3)=float(add); };
             const bool zero=dev.info().clipDepthZeroToOne; const double s=1/(high-low);
             row(0,u_.x,1/kHalf,(e.x-mid_.x)/kHalf); row(1,u_.z,1/kHalf,(e.z-mid_.z)/kHalf); row(2,u_.y,zero ? -s : -2*s,zero ? (high-e.y)*s : (high-e.y)*2*s-1); m.at(3,0)=m.at(3,1)=m.at(3,2)=0; m.at(3,3)=1;
-            gfx::RenderTargetPassDesc r; r.depth.texture=heights_; mapped_=dev.beginRenderTargets(r); if (mapped_) { draw(g); dev.endPass(); }
+            if (side_<kSide) map(dev,kSide);
+            gfx::RenderTargetPassDesc r; r.depth.texture=heights_; mapped_=heights_.valid() && dev.beginRenderTargets(r); if (mapped_) { draw(g); dev.endPass(); }
             low_=low; high_=high;
         }
         if (mapped_) { u_.map={float(mid_.x),float(mid_.z),float(kHalf),1}; u_.tall={float(low_),float(high_),0,0}; }
@@ -158,7 +161,18 @@ private:
         }
     };
     std::array<Grid,kGrids> grids_{Grid{3.5},Grid{8}};
-    aiverse::render::GiChunkedGeometryBuilder all_; std::shared_ptr<const Snapshot> scene_; aiverse::render::GiEnvironmentLight sky_{}; std::vector<float4> sheet_;
+    /// Whether the light differs from what the card has by a five hundredth anywhere.
+    bool moved() const {
+        if (sent_.size()!=sheet_.size()) return true;
+        const float *a=&sheet_[0].x, *b=&sent_[0].x; for (std::size_t i=0;i<sheet_.size()*4;++i) if (std::fabs(a[i]-b[i])>.002f*std::fabs(b[i])+1e-6f) return true;
+        return false;
+    }
+
+    aiverse::render::GiChunkedGeometryBuilder all_; std::shared_ptr<const Snapshot> scene_; aiverse::render::GiEnvironmentLight sky_{}; std::vector<float4> sheet_, sent_;       // what the card has
+    void map(gfx::Device& dev, int side) {
+        drop(dev,heights_); gfx::TextureDesc d; d.width=d.height=side_=side; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="town heights"; heights_=dev.createTexture(d);
+    }
+    int side_=0;
     Daylight day_; gfx::TextureHandle heights_, probes_; Vec origin_, x_, y_, z_, mid_; double low_=0, high_=1, spent_=0; std::size_t houses_=0; std::uint64_t revision_=0; std::uint32_t frame_=0;
     bool home_=false, dirty_=false, fresh_=false, near_=false, mapped_=false;
 
@@ -225,7 +239,7 @@ vec4 townProbes(int l,vec3 q,vec3 n){ vec4 g=wGrid[l]; if(g.w<=0.) return vec4(0
 // The engine follows a ray to one wall; what goes on from there to the next is 0.4 of it, as light as the walls of a town are.
 vec4 townBounce(vec3 q,vec3 n){ vec4 a=townProbes(0,q,n); if(a.a<.99){ vec4 b=townProbes(1,q,n); float w=b.a*(1.-a.a), all=a.a+w; a=vec4((a.rgb*a.a+b.rgb*w)/max(all,1e-4),all); } a.rgb*=1.4; return a; }
 // The street lamps on a wall.
-vec3 townLamps(vec3 q,vec3 n){ if(wTint.w<=0.) return vec3(0.); float s=0.; for(int i=0;i<16;i++){ if(wLamp[i].w<.5) break; vec3 d=wLamp[i].xyz-q; float l2=dot(d,d); if(l2>676.) continue; vec3 l=d/sqrt(l2); float f=1.-l2/676.; s+=max(dot(l,n),0.)*f*f/(1.+l2)*clamp((l.y+.05)/.30,0.,1.); } return wTint.rgb*wTint.w*60.*s; }
+vec3 townLamps(vec3 q,vec3 n){ if(wTint.w<=0.) return vec3(0.); float s=0.; for(int i=0;i<16;i++){ if(wLamp[i].w<.5) break; vec3 d=wLamp[i].xyz-q; float l2=dot(d,d); if(l2>676.) continue; vec3 l=d/sqrt(l2); float f=1.-l2/676.; s+=max(dot(l,n),0.)*f*f/(9.+l2)*clamp((l.y+.05)/.30,0.,1.); } return wTint.rgb*wTint.w*72.*s; }
 )";
 };
 

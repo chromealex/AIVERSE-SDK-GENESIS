@@ -75,6 +75,31 @@ saturated, reduced.
 The bodies in examples/world/town/street/people.bin are derived from the base mesh and
 targets of MakeHuman (github.com/makehumancommunity/makehuman), released under CC0 1.0.
 
+examples/world/traces.txt: the searched sea floor, the 7th arc and the finds of flight MH370
+are taken from mh370-open-search-map (github.com/lilani-dk/mh370-open-search-map), CC BY 4.0,
+which contains data of Geoscience Australia, CC BY 4.0; simplified. The points of Challenger
+and the strip of Columbia are read from the reports of the Presidential Commission (1986) and
+of the Columbia Accident Investigation Board (2003), works of the U.S. Government. The letters
+on the hull of the airship in examples/world/landmarks/hindenburg-*.bin are shapes from the
+fonts Barlow Semi Condensed and UnifrakturMaguntia, SIL Open Font License 1.1.
+
+examples/world/plots/*.webp contain modified Copernicus Sentinel data processed by ESA,
+opened from the Sentinel-2 cloud-optimised archive on AWS, and classes of ESA WorldCover
+2021 v200 (© ESA WorldCover project, contains modified Copernicus Sentinel data), CC BY 4.0.
+examples/planet/Pompeii*.inc, examples/world/landmarks/pompeii*.bin, the outline of the cenote in examples/planet/EarthPatches.h
+and the pools of chicxulub in examples/world/traces.txt are made from Overture Maps, © OpenStreetMap contributors, ODbL 1.0.
+
+Positions of the continents of the past (examples/planets/earth-plates.json and
+earth-plates.png, made by tools/globe/earth_plates.py) are derived from the plate model of
+Cao, Collins, Pisarevsky, Flament, Li, Hasterok and Mueller (2024), "Earth's tectonic and
+plate boundary evolution over 1.8 billion years", Geoscience Frontiers 15, 101922,
+https://doi.org/10.5281/zenodo.13628813, CC BY 4.0: small plates are joined to their
+neighbours and turns are given against today's places. Heights of the past
+(examples/planets/earth-past.png) are derived from the PaleoDEMs of Scotese and Wright
+(2018), https://doi.org/10.5281/zenodo.5460860, CC BY 4.0: resampled and moved to the
+places of today. Relief before 540 million years ago, positions before 1.8 billion years
+ago and all of the future are assumptions of this project, not of those authors.
+
 Spacecraft models in examples/craft/models and examples/solar that come from NASA 3D
 Resources, and the maps, shapes, orbits and catalogues of the Solar System, are listed one
 by one, with authors and licences, in examples/solar/CREDITS.md. These files there are
@@ -91,11 +116,12 @@ NASA/JPL/Space Science Institute. Names in examples/solar/names.json: Wikidata, 
 Buildings and monuments. Our models of existing buildings are ours, but a licence for the model
 gives no right to the building's or monument's own design. The authors or their heirs may still
 hold rights to these: One World Trade Center, the National Theatre in Lagos, Tokyo Tower, the
-Palais de Chaillot with its sculptures, the rebuilt Transfiguration Cathedral in Tver and Kazan
-Cathedral in Moscow (examples/world/landmarks); the monument on Mesa Mota, Tenerife, by Rudi van
-de Wint, and the memorial of Osutaka, if a version of the scene holds them. Clear these rights
-yourself before any use beyond this viewer. The night lighting of the Eiffel Tower is protected
-and is not shown.
+Palais de Chaillot, the rebuilt Transfiguration Cathedral in Tver and Kazan Cathedral in Moscow
+(examples/world/landmarks), and the memorial of Osutaka, if a version of the scene holds it.
+Clear these rights yourself before any use beyond this viewer. Figures of our own stand where the
+Palais de Chaillot and the Trocadero have their sculptures; the monument on Mesa Mota, Tenerife,
+by Rudi van de Wint is not shown, a plain sign of ours marks the place. The night lighting of the
+Eiffel Tower is protected and is not shown.
 
 Recordings in examples/site/sound: NASA, and NASA / The University of Iowa (CC BY 4.0);
 see examples/site/sound/CREDITS.md.
@@ -105,6 +131,13 @@ Visualization Studio, Ernie Wright (USRA), Noah Petro (NASA/GSFC), LRO LROC WAC 
 teams; LOLA LDEM 118 m, USGS Astrogeology; SLDEM2015, LOLA and SELENE Terrain Camera teams,
 NASA/GSFC/MIT and JAXA. Places of spacecraft and walks: NASA/GSFC/Arizona State University
 (LROC). Rover routes are positions read from the publications named in docs/lunar-sites.md.
+The heights in examples/solar/mars/heights: MOLA Mission Experiment Gridded Data Record, 463 m,
+MOLA Team, NASA/GSFC, mosaic of USGS Astrogeology, public domain; around Olympus Mons "HRSC and
+MOLA Blended Digital Elevation Model at 200 m v2" (Fergason, Hare and Laura, 2018, USGS
+Astrogeology), stereo pictures of HRSC on Mars Express, ESA/DLR/FU Berlin: CC BY-SA 3.0 IGO,
+resampled, gaps filled from MOLA. heights.bin and heights.json stay under that licence. The tones
+in them: Viking Colorized Global Mosaic 925 m, NASA/JPL/USGS, and THEMIS-IR Day Global
+Mosaic 100 m v12 of Mars Odyssey, NASA/JPL/ASU, public domain.
 tools/reproduce/lunar/EarthSamples.inc holds colours of examples/planets/earth-photo.jpg,
 made from Copernicus Sentinel data as above.
 

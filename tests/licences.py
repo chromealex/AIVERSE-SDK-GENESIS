@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CODE = {"bat", "c", "cjs", "cmake", "cpp", "cs", "css", "f90", "glsl", "h", "html", "inc", "inl", "js", "metal", "mjs", "ps1", "py", "sh", "swift"}
-NAMES = {"Apache-2.0", "PolyForm-Noncommercial-1.0.0", "CC-BY-NC-4.0", "none"}
+NAMES = {"Apache-2.0", "PolyForm-Noncommercial-1.0.0", "CC-BY-NC-4.0", "CC-BY-4.0", "none"}
 PICTURES = {"bin", "gif", "glb", "jpeg", "jpg", "mp3", "mp4", "png", "svg", "usd", "wasm", "webp"}          # the media of docs/, its text is the SDK's
 # Folders of examples/ and tools/ that belong to the SDK. A new one must be put here or into LICENSE.map.
 SDK = {"examples/" + n for n in "game netplay scene terraformer tutorials".split()} | {"tools/" + n for n in "android bench reproduce validation".split()}
@@ -51,7 +51,7 @@ for f in sdk:
             if name in modules: bad.append(f"{f} needs examples/{name}.py, which is not the SDK's")
 plugin = json.loads((ROOT / "plugin.json").read_text(encoding="utf-8"))
 if plugin["license"] != "Apache-2.0" or "LICENSE-APACHE.txt" not in plugin["notices"]: bad.append("plugin.json: the SDK is under Apache-2.0 and carries its text")
-for name, start in (("LICENSE-APACHE.txt", "Apache License"), ("LICENSE-NONCOMMERCIAL.txt", "PolyForm Noncommercial License 1.0.0"), ("LICENSE-CC-BY-NC.txt", "Attribution-NonCommercial 4.0 International")):
+for name, start in (("LICENSE-APACHE.txt", "Apache License"), ("LICENSE-NONCOMMERCIAL.txt", "PolyForm Noncommercial License 1.0.0"), ("LICENSE-CC-BY-NC.txt", "Attribution-NonCommercial 4.0 International"), ("LICENSE-CC-BY.txt", "Attribution 4.0 International")):
     if start not in (ROOT / name).read_text(encoding="utf-8")[:300]: bad.append(f"{name}: not the text it should be")
 if len(sys.argv) > 1: print(*(f"{licence(f)}\t{f}" for f in files), sep="\n")
 if bad: sys.exit("\n".join(bad))

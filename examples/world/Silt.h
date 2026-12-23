@@ -2,7 +2,7 @@
 // Sand and mud that rise from the bed when somebody swims low over it. Only numbers, no renderer: SiltPass.h draws them as a volume.
 //
 //   Silt silt(3000);
-//   silt.swimmer(eye, up, dt, bed);                 // what the diver stirs: the nearer to the bed and the faster, the more
+//   silt.swimmer(eye, look, radius, dt, bed);                 // what the diver stirs: the nearer to the bed and the faster, the more
 //   silt.stir({...});                               // what somebody else does: a fish that takes off, a touch of a wreck
 //   silt.step(dt, sea);                             // Sea: heights of the bed, the current, the surge of the waves
 //   silt.pack(box, cells);                          // density and the way it has come, on a lattice for a 3D texture
@@ -42,38 +42,41 @@ public:
     std::array<Vec,3> axes() const { return {east_,up_,north_}; }
     void clear() { grains_.clear(); whirls_.clear(); known_=false; }
 
-    /// The diver: called every frame. radius: of the still sea; bed: what lies under a direction.
-    void swimmer(Vec eye, double radius, double dt, const std::function<SiltBed(Vec)>& bed) {
+    /// The diver: called every frame. look: where the eyes go; radius: of the still sea; bed: what lies under a direction.
+    /// What is stirred is a wake: it rises under the swimmer and behind, never before the eyes, whichever way one swims.
+    void swimmer(Vec eye, Vec look, double radius, double dt, const std::function<SiltBed(Vec)>& bed) {
         home(eye); const V here=in(eye);
         if (!known_ || dt<=0) { last_=here; known_=dt>0; return; }
         const V v=mul(sub(here,last_),float(1/dt)); last_=here;
         if (len(v)>25) { speed_={}; return; }                           // carried off, not swum
-        const float k=float(1-std::exp(-dt*6)); const V was=speed_; speed_=add(speed_,mul(sub(v,speed_),k));
+        const float k=float(1-std::exp(-dt*6)); speed_=add(speed_,mul(sub(v,speed_),k));
         const double pace=std::hypot(double(speed_.x),double(speed_.z)), sink=std::max(0.f,-speed_.y); if (len(speed_)<.05f) return;
-        const Vec up=planet::normalize(eye), along=pace>.05 ? planet::normalize(out(speed_)-up*planet::dot(out(speed_),up)) : north_, side=planet::cross(along,up);
-        stroke_+=dt*(.75+.35*std::min(pace,3.));
-        const auto spot=[&](double ahead, double aside, double force, Vec push, double size) {
-            const Vec at=eye+along*ahead+side*aside; const SiltBed b=bed(planet::normalize(at)); const double gap=std::max(planet::length(eye)-radius-b.height,.3);
+        const Vec up=planet::normalize(eye), flat=look-up*planet::dot(look,up); if (planet::length(flat)>.05) ahead_=dir(flat*(1/planet::length(flat)));
+        const Vec front=planet::normalize(out(ahead_)-up*planet::dot(out(ahead_),up)), along=pace>.05 ? planet::normalize(out(speed_)-up*planet::dot(out(speed_),up)) : front, side=planet::cross(along,up);
+        const double strong=std::min(pace,3.);
+        stroke_+=dt*(.75+.35*strong);
+        const auto behind=[&](Vec d, double least) { return d-front*std::max(planet::dot(d,front)+least,0.); };      // a way or a place moved back until it lies behind the eyes
+        const auto spot=[&](Vec from, double force, Vec push, double size) {
+            const Vec at=eye+behind(from,kBack); const SiltBed b=bed(planet::normalize(at)); const double gap=std::max(planet::length(eye)-radius-b.height,.3);
             const double near=std::exp(-std::max(gap-.4,0.)/.5)*(1-.94*b.rock); if (near*force<.01) return;
-            Stir s; s.at=planet::normalize(at)*(radius+b.height+.03); s.push=push; s.amount=near*force*dt; s.size=size; s.kind=b.mud>luck() ? 1 : 0; stir(s);
+            Stir s; s.at=planet::normalize(at)*(radius+b.height+.03); s.push=behind(push,0); s.amount=near*force*dt; s.size=size; s.kind=b.mud>luck() ? 1 : 0; stir(s);
         };
         // Fins: they beat in turn, a metre and a half behind the eye, and throw the water back and down; it comes up again on both sides.
         const double beat=std::sin(stroke_*2*planet::kPi), left=beat>0 ? 1 : -1, hard=std::fabs(beat);
-        spot(-1.45,.22*left,2.6*std::min(pace,4.)*(.35+hard),along*(-.25*pace)+side*(left*(.25+.2*pace))+up*(.22+.22*pace),.20);
-        // The body pushes water before it and to the sides: thin wisps ahead, where one sees them.
+        spot(along*-1.45+side*(.22*left),2.6*std::min(pace,4.)*(.35+hard),along*(-.25*strong)+side*(left*(.25+.15*strong))+up*(.20+.11*strong),.20);
+        // The body draws water after it: thin wisps to both sides of the way.
         const double arm=std::sin(stroke_*2*planet::kPi*.5+1), hand=arm>0 ? 1 : -1;
-        spot(1.5+.7*luck(),(.30+.6*luck())*hand,1.7*std::min(pace,4.)*std::pow(std::fabs(arm),2.),along*(.45*pace)+side*(hand*(.18+.14*pace))+up*(.16+.13*pace),.17);
-        // Down onto the bed: all of it goes out in a ring.
-        if (sink>.25) { const double a=luck()*2*planet::kPi, r=.3+.5*luck(); const Vec o=along*std::cos(a)+side*std::sin(a); spot(.7+std::cos(a)*r,std::sin(a)*r,3*sink,o*(.5*sink+.2)+up*.22,.18); }
-        // Whirls: a roll under each stroke of a fin, and a ring's worth where one stops or turns.
+        spot(along*(-.9-.5*luck())+side*((.45+.6*luck())*hand),1.0*std::min(pace,4.)*std::pow(std::fabs(arm),2.),side*(hand*(.18+.10*strong))+up*(.12+.07*strong),.17);
+        // Down onto the bed or up from it: what is under one goes out to the sides and back.
+        const double heave=std::max(sink,.6*std::max(0.f,speed_.y));
+        if (heave>.25) { const double a=luck()*2*planet::kPi, r=.3+.5*luck(); const Vec o=front*std::cos(a)+planet::cross(front,up)*std::sin(a); spot(o*r,3*std::min(heave,3.),o*(.4*std::min(heave,2.)+.2)+up*.18,.18); }
+        // Whirls: a roll under each stroke of a fin.
         const double gap=std::max(planet::length(eye)-radius-bed(up).height,.3), near=std::exp(-std::max(gap-.4,0.)/.8);
         if ((beat>0)!=(beat_>0) && pace*near>.08) {
-            const Vec at=eye+along*(-1.5)+side*(.25*left)-up*(gap*.55); const double g=.16*std::min(pace,4.)*near;
+            const Vec at=eye+behind(along*(-1.5)+side*(.25*left),kBack+.3)-up*(gap*.55); const double g=.16*strong*near;
             whirl(at,side*g+along*(left*g*.7),.22); whirl(at+side*(.35*left)+up*.1,along*(left*g*.8)+up*(left*g*.5),.18);
-            whirl(eye+along*1.4+side*(.5*hand)-up*(gap*.6),side*(-.45*g)+along*(hand*g*.6),.25);
         }
         beat_=beat;
-        const float brake=len(sub(speed_,was))/float(dt); if (brake>2.5f && pace*near>.2 && luck()<dt*8) whirl(eye+along*(.3+luck())-up*(gap*.6)+side*(luck()-.5),side*(.22*pace*near),.3);
     }
     /// amount: what one call brings; small ones add up.
     void stir(const Stir& s) {
@@ -112,7 +115,7 @@ public:
             // Water stands still at the bed and slides along it.
             u.x+=(flow.x+sway*east2_)*(.35f+.65f*low); u.z+=(flow.z+sway*north2_)*(.35f+.65f*low); u.y+=flow.y; if (u.y<0) u.y*=low;
             g.way=mul(g.way,std::exp(-t*1.5f));
-            const V s=mul(add(u,g.way),t); g.at=add(g.at,s); g.went=add(g.went,s); g.at.y-=g.fall*t; g.went.y-=g.fall*t;
+            const V s=mul(add(u,g.way),t); g.at=add(g.at,s); g.went=add(g.went,add(mul(s,.5f),mul(flow,.5f*t)));      // half of its own way: with all of it a cloud that rose from one place would be one long thread g.at.y-=g.fall*t; g.went.y-=g.fall*t*.5f;
             const float least=g.floor+g.size*.3f; if (g.at.y<least) { g.at.y=least; g.way.y=std::fabs(g.way.y)*.2f; if (g.fall>.01f && g.age>1.2f) g.life=std::min(g.life,g.age+1.6f); }      // the sand lies down again
             g.size=std::min(std::sqrt(g.size*g.size+2*t*(.0085f*std::exp(-g.age*.12f)+.0012f)),.95f);
         }
@@ -143,8 +146,9 @@ public:
     }
 
 private:
+    static constexpr double kBack=.45;                                  // no cloud is born nearer to the front than this behind the eyes, m
     int most_; float heavy_=1; std::size_t next_=0, turn_=0, tick_=0; std::vector<Grain> grains_; std::vector<Whirl> whirls_; std::vector<float> field_;
-    Vec origin_{}, east_, up_, north_; V last_{}, speed_{}; bool known_=false; double stroke_=0, beat_=0, owed_=0; std::uint32_t seed_=12345; float east2_=.93f, north2_=.37f;
+    Vec origin_{}, east_, up_, north_; V last_{}, speed_{}, ahead_{0,0,1}; bool known_=false; double stroke_=0, beat_=0, owed_=0; std::uint32_t seed_=12345; float east2_=.93f, north2_=.37f;
 
     double luck() { seed_=seed_*1664525u+1013904223u; return (seed_>>8)/16777216.; }
     void home(Vec eye) {

@@ -8,6 +8,22 @@
 #include <string>
 
 namespace genesis::world {
+/// A picture of fewer pixels over the whole screen, its edges a little sharpened: where a phone can not draw them all in time.
+class Blow {
+public:
+    bool init(gfx::Device& dev) { return draw_.init(dev,"smaller picture",{R"(
+uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o;
+void main(){ vec2 s=.75/vec2(textureSize(tex0,0)); vec3 c=texture(tex0,vUv).rgb, r=(texture(tex0,vUv+s).rgb+texture(tex0,vUv-s).rgb+texture(tex0,vUv+vec2(s.x,-s.y)).rgb+texture(tex0,vUv+vec2(-s.x,s.y)).rgb)*.25; o=vec4(clamp(c+clamp((c-r)*.8,-.08,.08),0.,1.),1.); }
+)",1,0,{gfx::PixelFormat::RGBA8}}); }
+    gfx::TextureHandle target(gfx::Device& dev, int w, int h) {
+        if (w!=w_ || h!=h_ || !small_.valid()) { drop(dev,small_); small_=world::target(dev,w,h,gfx::PixelFormat::RGBA8,false,"smaller picture"); w_=w; h_=h; }
+        return small_;
+    }
+    void draw(gfx::Device& dev) { draw_.use(dev); dev.setTexture(0,small_); dev.draw(3); }
+private:
+    Program draw_; gfx::TextureHandle small_; int w_=0, h_=0;
+};
+
 class WetLens {
 public:
     static constexpr double kDry=2.9;                   // seconds until the last drop is gone

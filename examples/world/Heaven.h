@@ -100,8 +100,8 @@ void main() {
     float px=length(fwidth(d));
     float a=2.0*asin(min(length(d-aTo.xyz)*0.5,1.0)),R=max(aTo.w,px*0.8);
     float x=a/R;
-    // Its true size; the glow is what a lens adds.
-    if(d_sun.x>0.0)c+=AIR_WHITE*(60.0*smoothstep(1.0+px/R,1.0-px/R,x)*sqrt(max(1.0-min(x*x,1.0),0.09))+d_sun.x*(0.9*exp(-max(x-1.0,0.0)*0.9)+0.02*exp(-max(a,0.0)*9.0)));
+    // Its true size; the glow is what a lens adds, so round a giant it is not wider than the lens makes it.
+    if(d_sun.x>0.0)c+=AIR_WHITE*(d_sun.y*smoothstep(1.0+px/R,1.0-px/R,x)*sqrt(max(1.0-min(x*x,1.0),0.09))+d_sun.x*mix(1.0,0.35,d_sun.z)*(0.9*exp(-max(x-1.0,0.0)*0.9*(1.0+R*33.0))+0.02*exp(-max(a,0.0)*9.0)))*mix(vec3(1),vec3(0.42,0.25,0.17),d_sun.z);     // red as its face is close by (Star.h)
     o_color=vec4(rtsEncodeScene(c),1.0);
 })";
         const std::string airF=shared+domeBlock+R"(
@@ -113,7 +113,7 @@ void main() {
     // A ray that ends on the ground is the ground's own business.
     vec2 g=hit(aEye.xyz,d,aSize.x-20000.0);
     if(g.x>0.0 && g.x<1e29)s.y=min(s.y,g.x);
-    airWalk(aEye.xyz,d,aTo.xyz,max(s.x,0.0),s.y,20,L,T);
+    airWalk(aEye.xyz,d,aTo.xyz,max(s.x,0.0),s.y,AIR_RIM,L,T);
     o_color=vec4(rtsEncodeScene(L*aOzone.w),1.0-dot(T,vec3(0.3,0.4,0.3)));
 })";
         gfx::ShaderDesc d; d.uniformSlots=3;
@@ -148,8 +148,8 @@ void main() {
         put(d.right,right,sx); put(d.up,up,sy); put(d.back,back,th*float(f.width)/float(f.height)); d.pole[3]=th;
         return d;
     }
-    void space(gfx::Device& dev, const Frame& f, const Air& air, float3 right, float3 up, float3 back, float glow) const {
-        auto d=dome(f,right,up,back); d.sun[0]=glow;
+    void space(gfx::Device& dev, const Frame& f, const Air& air, float3 right, float3 up, float3 back, float glow, float disc=60, float cool=0) const {
+        auto d=dome(f,right,up,back); d.sun[0]=glow; d.sun[1]=disc; d.sun[2]=cool;      // light of the star's face beside white; 1: a red giant
         dev.setPipeline(spacePipe); dev.setUniforms(0,&d,sizeof d); air.bind(dev,2); dev.setVertexBuffer(screen); dev.draw(3);
     }
     void air(gfx::Device& dev, const Frame& f, const Air& a, float3 right, float3 up, float3 back, bool zeroToOne) const {
@@ -165,14 +165,14 @@ void main() {
     }
     void ball(gfx::Device& dev, aiverse::render::Renderer3D& r, const Frame& f, const Body& b, const Air& a, const Skin& s) const {
         auto u=uniforms(f,b); u.map[0]=s.map.valid(); u.map[1]=s.gain; u.map[2]=a.airy || b.look==Body::Giant ? .1f : .6f;
-        dev.setPipeline(ballPipe); r.bindCustomSunFrame(); dev.setUniforms(0,&u,sizeof u); a.bind(dev,2);
+        dev.setPipeline(ballPipe); bindSun(r); dev.setUniforms(0,&u,sizeof u); a.bind(dev,2);
         dev.setTexture(0,s.map.valid() ? s.map : white); dev.setTexture(1,s.rings.valid() ? s.rings : white);
         dev.setVertexBuffer(ballVb); dev.setIndexBuffer(ballIb); dev.drawIndexed(ballCount);
     }
     void rings(gfx::Device& dev, aiverse::render::Renderer3D& r, const Frame& f, const Body& b, const Air& a, const Skin& s) const {
         if (!s.rings.valid() || b.rings[1]<=0) return;
         auto u=uniforms(f,b);
-        dev.setPipeline(ringPipe); r.bindCustomSunFrame(); dev.setUniforms(0,&u,sizeof u); a.bind(dev,2);
+        dev.setPipeline(ringPipe); bindSun(r); dev.setUniforms(0,&u,sizeof u); a.bind(dev,2);
         dev.setTexture(0,s.rings); dev.setVertexBuffer(ringVb); dev.setIndexBuffer(ringIb); dev.drawIndexed(ringCount);
     }
 };

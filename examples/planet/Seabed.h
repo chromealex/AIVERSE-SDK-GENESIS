@@ -11,6 +11,7 @@
 #include "Noise.h"
 #include "Tile.h"
 #include "Volcanoes.h"
+#include <functional>
 #include <map>
 #include <memory>
 #include <string_view>
@@ -44,13 +45,16 @@ public:
     /// Depths somebody measured, more than the map knows: a wreck lies there. The bed is brought to them over ten kilometres and is calm around.
     struct Deep { Vec at; double metres=0; };
     void deeps(std::vector<Deep> d) { deeps_=std::move(d); }
+    /// Land below the level of the sea that no sea reaches (Heights::sunken): no bed there. Asked down to kSunken.
+    void drained(std::function<bool(Vec)> dry) { dry_=std::move(dry); }
+    bool drained(Vec d, double h) const { return dry_ && h<sea_ && h>sea_-kSunken && dry_(d); }
     double radius() const override { return R_; }
     double sea() const override { return sea_; }
     double height(Vec direction, double step) const override {
         const Vec d=normalize(direction);
         double h=land_->height(d,step);
         const double calm=sound(d,h), z=sea_-h;
-        if (!(z>0)) return h;
+        if (!(z>0) || drained(d,h)) return h;
         const auto skin=fire_ ? fire_->skin(d) : Volcanoes::Skin{};
         static const Frame<Exact> whole{};
         Three<Exact> n{Exact(d.x),Exact(d.y),Exact(d.z)};
@@ -74,6 +78,8 @@ public:
         for (int i=0;i<row*row;++i) low=std::min(low,height[i]);
         if (!(low<sea_)) return;
         const double step=tile.side(R_)/n;
+        dryAt_.assign(std::size_t(row*row),0);
+        if (dry_) for (int j=0;j<row;++j) for (int i=0;i<row;++i) dryAt_[std::size_t(j*row+i)]=drained(tile.at(double(i-1)/n,double(j-1)/n),height[j*row+i]);
         shapes_.resize(std::size_t(row)*std::size_t(groups));
         const Frame<Real> f=frame(tile);
         const bool hot=fire_ && fire_->near(tile);
@@ -84,7 +90,7 @@ public:
                 const int i=std::min(g*kLanes+l,row-1);
                 const Vec d=tile.at(double(i-1)/n,double(j-1)/n), p=(d-f.middle)*R_;
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z); up.x[l]=float(d.x); up.y[l]=float(d.y); up.z[l]=float(d.z);
-                z[l]=float(sea_-height[j*row+i]); w[l]=float(warm(d)); r[l]=z[l]>0 ? float(rugged(d,step)) : 0.f; if (sounded) c[l]=calm_[std::size_t(j*row+i)];
+                z[l]=dryAt_[std::size_t(j*row+i)] ? -1.f : float(sea_-height[j*row+i]); w[l]=float(warm(d)); r[l]=z[l]>0 ? float(rugged(d,step)) : 0.f; if (sounded) c[l]=calm_[std::size_t(j*row+i)];
                 if (hot) { const auto k=fire_->skin(d); young[l]=k.lava; own[l]=k.own; ore[l]=k.crust*(1-k.pale); stack[l]=k.stack; }
             }
             auto& s=shapes_[std::size_t(j)*std::size_t(groups)+std::size_t(g)];
@@ -108,7 +114,7 @@ public:
             const double x=(h[1]-h[-1])*per, y=(h[row]-h[-row])*per;
             const auto& s=shapes_[std::size_t(j+1)*std::size_t((row+kLanes-1)/kLanes)+std::size_t((i+1)/kLanes)];
             const int l=(i+1)%kLanes;
-            const bool under=*h<sea_;
+            const bool under=*h<sea_ && !drained(tile.at(double(i)/n,double(j)/n),*h);
             wet|=under;
             *out++={float(*h),under ? s.reef[l] : 0.f,under ? s.rocky[l] : 0.f,float(1/std::sqrt(1+x*x+y*y))};
         }
@@ -122,6 +128,9 @@ private:
     Model m_;
     double R_, sea_;
     const Volcanoes* fire_;
+    static constexpr double kSunken=450;             // m; the shore of the Dead Sea lies 430 under the ocean
+    std::function<bool(Vec)> dry_;
+    mutable std::vector<std::uint8_t> dryAt_;
     std::vector<Deep> deeps_;
     static constexpr double kSounded=12000;
     mutable std::vector<float> calm_;
@@ -252,6 +261,9 @@ private:
         o.reef=warm*smooth(1.5,4,z)*smooth(55,25,z)*smooth(-.80,-.25,patchy+broad*F(.5)+value(f,10,P,m_.seed+903u)*F(.25));
         o.rocky=most(o.rocky,most(young,ore)); o.reef=o.reef*(unit-young);
         const F loose=(unit-o.rocky)*(unit-o.reef), bare=smooth(.35,.7,o.rocky)*(unit-o.reef), hard=most(o.rocky,o.reef*F(.55));
+        // Hills of kilometres ask whether the country is rock, not whether this patch of it is: turned on and off by patches of a hundred metres
+        // they stood as pillars.
+        const F country=clamp01(rough+smooth(-.6,1.0,broad)*mix(F(.55),F(.35),far))*(unit-calm)*(unit-o.reef);
         const bool shallow=any(z<F(70)), reefs=any(o.reef>F(.02)), abyss=any(far>F(.3)) || any(young>F(.05)), plain=any(loose>F(.05));
         F add(0), below(0);
         for (int k=2;k<sizes-1;++k) {
@@ -262,16 +274,18 @@ private:
             const Three<F> x=lattice<F>(f.plain[std::size_t(k)],k,P), n=turned(k,up);
             const F nz=noise<false>(from,x,m_.seed+910u+unsigned(k)).v;
             const double small=ramp(200,2,l);
-            const F ridge=F(.42)-F(1.5)*root(nz*nz+F(.01)), v=mix(nz,ridge,bare*F(.75));       // bare rock breaks into ledges
-            const F slope=mix(F(lerp(.022,.006,small)),F(lerp(.17,.13,small)),hard);
+            const F ridge=F(.42)-F(1.5)*root(nz*nz+F(.01)), v=mix(nz,ridge,(l>300 ? smooth(.15,.95,country) : bare)*F(.75));       // bare rock breaks into ledges
+            // On a plain of mud rock shows through in places, but the lie of the land stays gentle: only broken country is steep.
+            const F firm=mix(l>300 ? country : hard,most(rough*rough,most(young,o.reef*F(.55))),far*F(ramp(5,30,l)));
+            const F slope=mix(F(lerp(.022,.006,small)),F(lerp(.17,.13,small)),firm)*F(std::min(1.,1300/l));     // what is wider and higher the map would know
             add+=least(slope*F(l)*mix(F(.25),unit,most(far,F(small))),z*F(.3))*w*v*(unit-own*F(.85*ramp(12,60,l)));
             o.hollow+=v*F(shown*.10*ramp(60,4,l))*o.rocky;
             if (reefs && l<1.6) {                       // knobs and folds of the colonies themselves
                 const F knob=F(.45)-F(1.9)*root(nz*nz+F(.0016));
                 add+=knob*F(l*(l>.3 ? .20 : .13))*w*o.reef*(F(.6)+F(.8)*o.tint); below+=knob*F(shown*(l>.3 ? .5 : .35));
             }
-            if (l<2.6 && l>.04) {                       // blocks fallen from the ledges
-                const auto d=domes(from,x,n,m_.seed+930u,mix((F(.10)+F(.35)*o.rocky)*smooth(-.35,.4,patchy*F(.5)+nz)*(unit-o.reef),F(.80),ore*F(ramp(2.2,.7,l))),.10,.36,true);
+            if (l<2.6 && l>.04) {                       // blocks fallen from the ledges; in the deep the smaller ones, as the nodules, are stones of Scree.h
+                const auto d=domes(from,x,n,m_.seed+930u,mix((F(.10)+F(.35)*o.rocky)*smooth(-.35,.4,patchy*F(.5)+nz)*(unit-o.reef)*(l<1 ? smooth(90,60,z) : unit-far*smooth(.75,.35,o.rocky)),F(.80),ore*F(ramp(2.2,.7,l))),.10,.36,true);
                 const F h=least(d.high*F(l)*(F(.45)+F(.3)*d.tone)*F(lerp(1,.55,ramp(.7,2.4,l))),z*F(.5))*w;
                 add+=h; o.stone=most(o.stone,smooth(0,.05,d.high)*F(shown)); o.tint=pick(d.high>zero,d.tone,o.tint);
             }
@@ -289,10 +303,6 @@ private:
                 const F there=most(bare*smooth(.4,.7,far),young)*(unit-ore*F(.8));        // under a talus of fallen chimneys no pillow shows
                 const auto d=domes(from,x,n,m_.seed+960u,F(.92)*smooth(.1,.3,there),.34,.52,false);
                 add+=d.high*mix(d.round,unit,F(.4))*F(l*.75)*w*there; o.hollow+=pick(d.high>zero,(d.round-F(.5))*F(shown*.6),zero)*there; o.tint=pick(d.high>zero,d.tone,o.tint);
-            }
-            if ((k==18 || k==19) && any(z>F(3900))) {   // nodules of manganese
-                const auto d=domes(from,x,n,m_.seed+970u,F(.42)*smooth(-.1,.4,patchy)*most(unit-o.rocky*F(2),zero)*smooth(3900,4300,z),.16,.36,false);
-                add+=most(d.high*F(l)-F(.02),zero)*w; o.stone=most(o.stone,smooth(.01,.03,d.high*F(l))*F(shown)); o.tint=pick(d.high>zero,F(.02),o.tint);
             }
             if (k==15 && abyss && plain) {              // mounds of those who dig
                 const auto d=domes(from,x,n,m_.seed+980u,F(.14)*smooth(.3,.5,far)*smooth(.5,.4,o.rocky),.12,.30,false);
@@ -334,7 +344,7 @@ private:
         const auto put=[&](int i, int j) {
             const int at=(j+1)*row+i+1;
             const double was=double(shapes_[std::size_t(j+1)*std::size_t(groups)+std::size_t((i+1)/kLanes)].add[(i+1)%kLanes]), base=std::floor((height[at]-was)*1048576+.5)/1048576;
-            if (!(base<sea_)) return;
+            if (!(base<sea_) || dryAt_[std::size_t(at)]) return;
             d[std::size_t(have)]=tile.at(double(i)/n,double(j)/n); to[std::size_t(have)]=at; bases_[std::size_t(have)]=base;
             if (++have==kLanes) flush();
         };
@@ -361,7 +371,7 @@ private:
                 const double* q=height+y*row+x;
                 const double hx=(q[1]-q[-1])*.5/step, hy=(q[row]-q[-row])*.5/step;
                 slope[l]=float(1/std::sqrt(1+hx*hx+hy*hy)); bend[l]=float((4*q[0]-q[1]-q[-1]-q[row]-q[-row])/step*2.2);
-                z[l]=float(sea_-height[j*row+i]); under|=z[l]>0;
+                z[l]=dryAt_[std::size_t(j*row+i)] ? -1.f : float(sea_-height[j*row+i]); under|=z[l]>0;
                 const Vec d=tile.at(double(i-1)/n,double(j-1)/n), p=(d-f.middle)*R_;
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z);
                 const double t=(m_.reefC-m_.coldC)/std::max(1.,m_.hotC-m_.coldC);
@@ -371,15 +381,15 @@ private:
             if (!under) continue;
             bend=clamp(bend,Real(-1),Real(1));
             const Real n2=patch(8,P,34)+patch(9,P,35)*Real(.6)+patch(10,P,36)*Real(.4), n3=patch(12,P,37)+patch(13,P,38)*Real(.7)+patch(14,P,39)*Real(.5), n4=patch(16,P,40)+patch(18,P,41)*Real(.7);
-            const Real far=smooth(80,900,z), red=smooth(4300,5300,z), hollow=clamp(s.hollow,Real(-.5),Real(.5));
-            const Three<Real> shell=mix(rgb(.60,.52,.38),rgb(.33,.28,.20),cold), mud=mix(rgb(.34,.30,.235),rgb(.25,.155,.10),red);
+            const Real far=smooth(80,900,z), red=smooth(4800,5900,z), hollow=clamp(s.hollow,Real(-.5),Real(.5));
+            const Three<Real> shell=mix(rgb(.60,.52,.38),rgb(.33,.28,.20),cold), mud=mix(rgb(.265,.215,.155),rgb(.235,.165,.115),red);
             const Three<Real> loose=mix(shell,mud,far)*(unit+n3*Real(.10)+n4*Real(.10)+n2*Real(.05));
             const Three<Real> stone=mix(rgb(m_.rock[0]*.8,m_.rock[1]*.8,m_.rock[2]*.8),rgb(.045,.043,.043),far)*(unit+(s.tint-Real(.5))*Real(.5)+n3*Real(.25)+n4*Real(.22));
             // Mud and sand settle on what lies flat; steep faces stay bare.
             const Real settled=smooth(.62,.94,slope+n3*Real(.05)-bend*Real(.12));
             Real bare=clamp01(s.rocky*Real(1.25)-settled*mix(Real(.85),Real(.62),far));
             bare=mix(bare,unit,young*(unit-settled*Real(.18)));                                // no mud has fallen on it yet
-            bare=most(bare,s.stone*smooth(.35,0,settled-Real(.62)));
+            bare=most(bare,s.stone*mix(Real(.7),Real(1),smooth(.35,0,settled-Real(.62))));      // dust lies thin on stones: from above they are dark spots on the mud
             Three<Real> col=mix(loose,mix(stone,rgb(.020,.019,.021)*(unit+(s.tint-Real(.5))*Real(.6)+n4*Real(.35)),young),bare);
             if (any(crust>zero)) {                      // what the springs leave: rust and black sulphide, or pale lime, silica and sulphur
                 const Three<Real> rust=mix(rgb(.040,.036,.034)*(unit+(s.tint-Real(.5))*Real(1.1)+n4*Real(.5)),mix(rgb(.155,.060,.018),rgb(.23,.135,.040),smooth(-.1,.7,n4)),smooth(.12,.85,n3+n4*Real(.5))), lime=mix(rgb(.62,.60,.54),rgb(.55,.50,.27),smooth(.1,.6,n3)*(unit-pale));
@@ -392,8 +402,6 @@ private:
                 col=mix(col,rust*(unit+n4*Real(.35)),smooth(-.75,.15,n3*Real(.8)+n2*Real(.5)+iron*Real(1.5)-Real(.75)+hollow)*iron*Real(.95));
             }
             if (any(mats>zero)) col=mix(col,mix(rgb(.30,.295,.28),rgb(.20,.19,.155),smooth(0,.8,n4)),smooth(.25,.75,n3+n4*Real(.35)+mats*Real(.7)-Real(.2))*mats*Real(.85));
-            const Real ore=pick(s.stone>Real(.9),unit,zero)*pick(s.tint<Real(.03),unit,zero)*smooth(3900,4300,z);
-            col=mix(col,rgb(.035,.028,.024),ore*(unit-settled*Real(.35)));
             if (any(s.reef>zero)) {                     // a skin of coralline pink, brown and ochre colonies with sand between
                 const Real a=patch(13,P,71)+patch(15,P,72)*Real(.6), b=patch(14,P,73)+patch(16,P,74)*Real(.6);
                 // Every head has the colour of its own kind: brown and ochre most of all, some olive, some pink or violet.
@@ -413,8 +421,11 @@ private:
                 const int i=g*kLanes+l;
                 if (i>=row || !(z[l]>0)) continue;
                 Cover& c=cover[j*row+i];
+                // The beach goes on under the water: its wet sand turns into the sand of the bed over the first metre, not along a line.
+                const Cover beach=c; const float in=std::clamp(z[l],0.f,1.f), deep=std::max(in*in*(3-2*in),std::max(float(bare[l]),float(s.reef[l])));
                 c={}; c.wet=255; c.rock=byte(std::max(bare[l],s.reef[l])); c.sand=byte((1-far[l])*(1-c.rock/255.f)); c.soil=byte(far[l]*(1-c.rock/255.f)); c.lava=byte(bare[l]*std::max(young[l],.7f*far[l])*(1-crust[l]));
                 c.color[0]=byte(std::sqrt(std::max(col.x[l],.002f))); c.color[1]=byte(std::sqrt(std::max(col.y[l],.002f))); c.color[2]=byte(std::sqrt(std::max(col.z[l],.002f)));
+                for (int k=0;k<3;++k) c.color[k]=std::uint8_t(beach.color[k]+(c.color[k]-beach.color[k])*deep+.5f);
             }
         }
     }

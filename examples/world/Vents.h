@@ -61,7 +61,6 @@ public:
             !fume_.init(dev,"vent smoke",{optics+kBlock+two+VolumePass::kAtGlsl+kFume,far+2,5,scene,gfx::BlendMode::Premultiplied}) ||
             !haze_.init(dev,"hot water",{optics+kBlock+"uniform sampler2D tex"+std::to_string(far)+";\nuniform highp sampler3D tex"+std::to_string(far+1)+";\n#define SHOT tex"+std::to_string(far)+"\n#define BOX tex"+std::to_string(far+1)+"\n"+kHaze,far+2,5,scene}) ||
             !smoke_.init(dev,"uniform highp sampler3D tex2;\n"+GasTape::glsl("tex2")+kSmoke,2)) { error_=light_.error()+fume_.error()+haze_.error()+smoke_.error(); return false; }
-        shapes(dev);
         return bubbles_.valid();
     }
 
@@ -110,6 +109,7 @@ public:
         for (const auto& t:around_) if (const auto i=tiles_.find(key(t));i!=tiles_.end()) for (const auto& c:i->second) if (const double r=planet::length(Vec{c.v.at[0],c.v.at[1],c.v.at[2]}-f.eye);r<close) { close=r; best=&c; }
         if (best!=shown_) { shown_=best; ready_=false; reset_=true; }
         if (!shown_ || !wet_) return;
+        if (meshes_.empty()) shapes(dev);        // sixteen megabytes that a flight over a city has no need of
         if (!ready_) upload(dev);
         const auto clip=f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view();
         block(f,clip);
@@ -146,6 +146,7 @@ public:
         haze_.use(dev); water_.bind(dev,f); const int n=water_.textures(); dev.setTexture(n,behind); dev.setTexture(n+1,noise_.body()); dev.setUniforms(4,&u_,sizeof(u_)); dev.draw(3);
     }
     void hazeOff(gfx::Device& dev) { drop(dev,scene_); w_=0; }
+    int host() const override { return body_; }
     double ready() const override {
         if (around_.empty()) return 1;
         int have=0; for (const auto& t:around_) have+=tiles_.contains(key(t));

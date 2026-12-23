@@ -113,7 +113,18 @@
      "radiusEarth": 2.535,
      "au": 0.0931,
      "days": 16.0511,
-     "e": 0.033
+     "e": 0.033,
+     "gas": {
+      "massEarth": 6.96,
+      "gravityG": 1.08,
+      "fluxEarth": 2.51,
+      "teqK": 350.7,
+      "locked": true,
+      "hours": 385.226,
+      "estimated": [
+       "mass"
+      ]
+     }
     },
     {
      "id": "toi-700d",
@@ -295,6 +306,476 @@
      "days": 6.10101,
      "e": 0.0051,
      "globe": "trappist-1e-atmosphere-retained"
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "eps-eri",
+    "name": "eps Eri",
+    "kelvin": 5020.38,
+    "radiusSun": 0.759106,
+    "massSun": 0.82
+   },
+   "ra": 53.228431,
+   "dec": -9.4581715,
+   "pc": 3.2026,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "eps-eri-b",
+     "name": "eps Eri b",
+     "radiusEarth": 13.8,
+     "au": 3.53,
+     "days": 2680.0,
+     "e": 0.06,
+     "gas": {
+      "massEarth": 317.8,
+      "gravityG": 1.67,
+      "fluxEarth": 0.027,
+      "teqK": 112.9,
+      "locked": false,
+      "hours": null,
+      "estimated": [
+       "radius"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "bet-pic",
+    "name": "bet Pic",
+    "kelvin": 8038.68,
+    "radiusSun": 1.54416,
+    "massSun": 1.789
+   },
+   "ra": 86.821234,
+   "dec": -51.066148,
+   "pc": 19.7442,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "bet-pic-b",
+     "name": "bet Pic b",
+     "radiusEarth": 18.4948,
+     "au": 10.07,
+     "days": 8682.0,
+     "e": 0.105,
+     "gas": {
+      "massEarth": 2765,
+      "gravityG": 8.08,
+      "fluxEarth": 0.089,
+      "teqK": 152.2,
+      "locked": false,
+      "hours": 9.0,
+      "estimated": [],
+      "ownK": 1612
+     }
+    },
+    {
+     "id": "bet-pic-c",
+     "name": "bet Pic c",
+     "radiusEarth": 12.5,
+     "au": 2.7,
+     "days": 1202.0,
+     "e": 0.307,
+     "gas": {
+      "massEarth": 2765,
+      "gravityG": 17.7,
+      "fluxEarth": 1.29,
+      "teqK": 296.9,
+      "locked": false,
+      "hours": null,
+      "estimated": [
+       "radius"
+      ],
+      "ownK": 1250
+     }
+    },
+    {
+     "id": "bet-pic-d",
+     "name": "bet Pic d",
+     "radiusEarth": 14.1233,
+     "au": 26.0,
+     "days": 33200.0,
+     "e": 0.44,
+     "gas": {
+      "massEarth": 762.8,
+      "gravityG": 3.82,
+      "fluxEarth": 0.015,
+      "teqK": 97.5,
+      "locked": false,
+      "hours": null,
+      "estimated": [],
+      "ownK": 600
+     }
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "gj-1214",
+    "name": "GJ 1214",
+    "kelvin": 3101.0,
+    "radiusSun": 0.2162,
+    "massSun": 0.182
+   },
+   "ra": 258.8314,
+   "dec": 4.9606795,
+   "pc": 14.6427,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "gj-1214-b",
+     "name": "GJ 1214 b",
+     "radiusEarth": 2.733,
+     "au": 0.01505,
+     "days": 1.5804,
+     "e": 0.0062,
+     "gas": {
+      "massEarth": 8.41,
+      "gravityG": 1.13,
+      "fluxEarth": 17.2,
+      "teqK": 567.4,
+      "locked": true,
+      "hours": 37.93,
+      "estimated": []
+     }
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "gj-436",
+    "name": "GJ 436",
+    "kelvin": 3586.11,
+    "radiusSun": 0.455,
+    "massSun": 0.47
+   },
+   "ra": 175.55054,
+   "dec": 26.703067,
+   "pc": 9.75321,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "gj-436-b",
+     "name": "GJ 436 b",
+     "radiusEarth": 4.17,
+     "au": 0.0291,
+     "days": 2.64388,
+     "e": 0.1383,
+     "gas": {
+      "massEarth": 22.1,
+      "gravityG": 1.27,
+      "fluxEarth": 36.8,
+      "teqK": 686.2,
+      "locked": true,
+      "hours": 63.453,
+      "estimated": []
+     }
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "wasp-107",
+    "name": "WASP-107",
+    "kelvin": 4425.0,
+    "radiusSun": 0.657,
+    "massSun": 0.683
+   },
+   "ra": 188.38643,
+   "dec": -10.146214,
+   "pc": 64.7414,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "wasp-107-b",
+     "name": "WASP-107 b",
+     "radiusEarth": 10.4804,
+     "au": 0.055,
+     "days": 5.72149,
+     "e": 0.052,
+     "gas": {
+      "massEarth": 33.02,
+      "gravityG": 0.301,
+      "fluxEarth": 49.4,
+      "teqK": 738.6,
+      "locked": true,
+      "hours": 137.316,
+      "estimated": []
+     }
+    },
+    {
+     "id": "wasp-107-c",
+     "name": "WASP-107 c",
+     "radiusEarth": 13.0,
+     "au": 1.826543,
+     "days": 1091.0,
+     "e": 0.315,
+     "gas": {
+      "massEarth": 111.2,
+      "gravityG": 0.76,
+      "fluxEarth": 0.047,
+      "teqK": 129.7,
+      "locked": false,
+      "hours": null,
+      "estimated": [
+       "radius"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "wasp-39",
+    "name": "WASP-39",
+    "kelvin": 5485.0,
+    "radiusSun": 0.939,
+    "massSun": 0.913
+   },
+   "ra": 217.32665,
+   "dec": -3.4444994,
+   "pc": 213.982,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "wasp-39-b",
+     "name": "WASP-39 b",
+     "radiusEarth": 14.3363,
+     "au": 0.04828,
+     "days": 4.05529,
+     "e": 0,
+     "gas": {
+      "massEarth": 89.31,
+      "gravityG": 0.435,
+      "fluxEarth": 308,
+      "teqK": 1167.1,
+      "locked": true,
+      "hours": 97.327,
+      "estimated": []
+     }
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "hd-189733",
+    "name": "HD 189733",
+    "kelvin": 5052.0,
+    "radiusSun": 0.75,
+    "massSun": 0.79
+   },
+   "ra": 300.18212,
+   "dec": 22.709776,
+   "pc": 19.7638,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "hd-189733-b",
+     "name": "HD 189733 b",
+     "radiusEarth": 12.6662,
+     "au": 0.03126,
+     "days": 2.21858,
+     "e": 0,
+     "gas": {
+      "massEarth": 359.1,
+      "gravityG": 2.24,
+      "fluxEarth": 338,
+      "teqK": 1194.6,
+      "locked": true,
+      "hours": 53.246,
+      "estimated": []
+     }
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "51-peg",
+    "name": "51 Peg",
+    "kelvin": 5761.0,
+    "radiusSun": 1.19,
+    "massSun": 1.07
+   },
+   "ra": 344.36754,
+   "dec": 20.769096,
+   "pc": 15.4614,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "51-peg-b",
+     "name": "51 Peg b",
+     "radiusEarth": 14.1,
+     "au": 0.052,
+     "days": 4.2308,
+     "e": 0.0063,
+     "gas": {
+      "massEarth": 193.9,
+      "gravityG": 0.975,
+      "fluxEarth": 520,
+      "teqK": 1330.4,
+      "locked": true,
+      "hours": 101.539,
+      "estimated": [
+       "radius"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "hd-209458",
+    "name": "HD 209458",
+    "kelvin": 6091.0,
+    "radiusSun": 1.19,
+    "massSun": 1.23
+   },
+   "ra": 330.79502,
+   "dec": 18.884242,
+   "pc": 48.3016,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "hd-209458-b",
+     "name": "HD 209458 b",
+     "radiusEarth": 15.5805,
+     "au": 0.04707,
+     "days": 3.52475,
+     "e": 0,
+     "gas": {
+      "massEarth": 232,
+      "gravityG": 0.956,
+      "fluxEarth": 793,
+      "teqK": 1478.4,
+      "locked": true,
+      "hours": 84.594,
+      "estimated": []
+     }
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "wasp-121",
+    "name": "WASP-121",
+    "kelvin": 6628.0,
+    "radiusSun": 1.461,
+    "massSun": 1.33
+   },
+   "ra": 107.60023,
+   "dec": -39.097271,
+   "pc": 269.898,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "wasp-121-b",
+     "name": "WASP-121 b",
+     "radiusEarth": 19.526,
+     "au": 0.02571,
+     "days": 1.27493,
+     "e": 0.0085,
+     "gas": {
+      "massEarth": 371.9,
+      "gravityG": 0.975,
+      "fluxEarth": 5620,
+      "teqK": 2412.2,
+      "locked": true,
+      "hours": 30.598,
+      "estimated": []
+     }
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "wasp-12",
+    "name": "WASP-12",
+    "kelvin": 6265.0,
+    "radiusSun": 1.69,
+    "massSun": 1.325
+   },
+   "ra": 97.636645,
+   "dec": 29.672266,
+   "pc": 427.246,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "wasp-12-b",
+     "name": "WASP-12 b",
+     "radiusEarth": 22.0256,
+     "au": 0.0234,
+     "days": 1.09142,
+     "e": 0.0447,
+     "gas": {
+      "massEarth": 467.2,
+      "gravityG": 0.963,
+      "fluxEarth": 7250,
+      "teqK": 2570.8,
+      "locked": true,
+      "hours": 26.194,
+      "estimated": []
+     }
+    }
+   ]
+  },
+  {
+   "star": {
+    "id": "kelt-9",
+    "name": "KELT-9",
+    "kelvin": 9270.0,
+    "radiusSun": 2.418,
+    "massSun": 2.32
+   },
+   "ra": 307.8599,
+   "dec": 39.938916,
+   "pc": 204.455,
+   "drawn": [
+    "orbit"
+   ],
+   "planets": [
+    {
+     "id": "kelt-9-b",
+     "name": "KELT-9 b",
+     "radiusEarth": 21.7006,
+     "au": 0.03368,
+     "days": 1.48112,
+     "e": 0,
+     "gas": {
+      "massEarth": 915.3,
+      "gravityG": 1.94,
+      "fluxEarth": 34300,
+      "teqK": 3791.4,
+      "locked": true,
+      "hours": 35.547,
+      "estimated": []
+     }
     }
    ]
   }
