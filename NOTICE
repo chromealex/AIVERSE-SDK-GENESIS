@@ -117,6 +117,8 @@ Visualization Studio, Ernie Wright (USRA), Noah Petro (NASA/GSFC), LRO LROC WAC 
 teams; LOLA LDEM 118 m, USGS Astrogeology; SLDEM2015, LOLA and SELENE Terrain Camera teams,
 NASA/GSFC/MIT and JAXA. Places of spacecraft and walks: NASA/GSFC/Arizona State University
 (LROC). Rover routes are positions read from the publications named in docs/lunar-sites.md.
+The heights in examples/solar/mars/heights: MOLA Mission Experiment Gridded Data Record, 463 m,
+MOLA Team, NASA/GSFC, mosaic of USGS Astrogeology, public domain.
 tools/reproduce/lunar/EarthSamples.inc holds colours of examples/planets/earth-photo.jpg,
 made from Copernicus Sentinel data as above.
 

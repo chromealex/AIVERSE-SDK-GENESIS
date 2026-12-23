@@ -1206,12 +1206,31 @@ private:
         return (at(ix,iz)*(1-sx)+at(ix+1,iz)*sx)*(1-sz)+(at(ix,iz+1)*(1-sx)+at(ix+1,iz+1)*sx)*sz;
     }
 
+    // Heights of a tile's vertices and one ring around them, (n+3)^2. A wider spacing averages the ground
+    // over its own cell (a tent of samples 1 or 2 m apart): a gully narrower than the cell grows shallow
+    // with distance instead of catching some vertices and missing others, which drew its walls as teeth.
+    void tileHeights(float x0,float z0,int n,int step,std::vector<float>& ys) const {
+        const int s=step<=2 ? 1 : 2, r=step/s, side=n+3, m=(side+1)*r-1;   // samples from r-1 before the ring to r-1 after
+        const auto coord=[&](float o,int k) { return o+float((k-(2*r-1))*s); };
+        std::vector<float> raw(std::size_t(m*m)), row(std::size_t(m*side));
+        for (int j=0;j<m;++j) for (int i=0;i<m;++i) raw[std::size_t(j*m+i)]=ground_.height(coord(x0,i),coord(z0,j));
+        const auto tent=[&](auto&& value,int v) {
+            float sum=0;
+            for (int k=1-r;k<r;++k) sum+=float(r-std::abs(k))*value((v+1)*r-1+k);
+            return sum/float(r*r);
+        };
+        for (int j=0;j<m;++j) for (int i=0;i<side;++i)
+            row[std::size_t(j*side+i)]=tent([&](int k) { return raw[std::size_t(j*m+k)]; },i);
+        for (int j=0;j<side;++j) for (int i=0;i<side;++i)
+            ys[std::size_t(j*side+i)]=tent([&](int k) { return row[std::size_t(k*side+i)]; },j);
+    }
+
     void buildTile(gfx::Device& dev,Tile& t,int cx,int cz,int step) {
         const int n=int(kTile)/step;
         const float x0=float(cx)*kTile, z0=float(cz)*kTile, st=float(step);
         std::vector<float> ys(std::size_t((n+3)*(n+3)));
         auto at=[&](int i,int j) -> float& { return ys[std::size_t((j+1)*(n+3)+(i+1))]; };
-        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) at(i,j)=ground_.height(x0+float(i)*st,z0+float(j)*st);
+        tileHeights(x0,z0,n,step,ys);
         if (!materials_.textured) { t.mesh=tileMesh(dev,n,x0,z0,st,at); return; }
         // Textured: one vertex grid, one primitive per surface (grass, forest floor, sand, rock).
         auto m=std::make_unique<render::Model>();
@@ -1244,6 +1263,13 @@ private:
         for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
             const uint32_t a=uint32_t(j*(n+1)+i), bb=a+1, c=a+uint32_t(n+1), d=c+1;
             const auto& V=m->vertices;
+            // The quad folds along its flatter diagonal: a fixed one saws the walls of gullies that cross it.
+            if (std::fabs(V[a].pos.y-V[d].pos.y)<std::fabs(V[bb].pos.y-V[c].pos.y)) {
+                const int s1=surface(V[a].pos,V[c].pos,V[d].pos), s2=surface(V[a].pos,V[d].pos,V[bb].pos);
+                tris[std::size_t(s1)].insert(tris[std::size_t(s1)].end(),{a,c,d});
+                tris[std::size_t(s2)].insert(tris[std::size_t(s2)].end(),{a,d,bb});
+                continue;
+            }
             const int s1=surface(V[a].pos,V[c].pos,V[bb].pos), s2=surface(V[bb].pos,V[c].pos,V[d].pos);
             tris[std::size_t(s1)].insert(tris[std::size_t(s1)].end(),{a,c,bb});
             tris[std::size_t(s2)].insert(tris[std::size_t(s2)].end(),{bb,c,d});

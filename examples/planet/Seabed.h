@@ -252,6 +252,9 @@ private:
         o.reef=warm*smooth(1.5,4,z)*smooth(55,25,z)*smooth(-.80,-.25,patchy+broad*F(.5)+value(f,10,P,m_.seed+903u)*F(.25));
         o.rocky=most(o.rocky,most(young,ore)); o.reef=o.reef*(unit-young);
         const F loose=(unit-o.rocky)*(unit-o.reef), bare=smooth(.35,.7,o.rocky)*(unit-o.reef), hard=most(o.rocky,o.reef*F(.55));
+        // Hills of kilometres ask whether the country is rock, not whether this patch of it is: turned on and off by patches of a hundred metres
+        // they stood as pillars.
+        const F country=clamp01(rough+smooth(-.6,1.0,broad)*mix(F(.55),F(.35),far))*(unit-calm)*(unit-o.reef);
         const bool shallow=any(z<F(70)), reefs=any(o.reef>F(.02)), abyss=any(far>F(.3)) || any(young>F(.05)), plain=any(loose>F(.05));
         F add(0), below(0);
         for (int k=2;k<sizes-1;++k) {
@@ -262,8 +265,10 @@ private:
             const Three<F> x=lattice<F>(f.plain[std::size_t(k)],k,P), n=turned(k,up);
             const F nz=noise<false>(from,x,m_.seed+910u+unsigned(k)).v;
             const double small=ramp(200,2,l);
-            const F ridge=F(.42)-F(1.5)*root(nz*nz+F(.01)), v=mix(nz,ridge,bare*F(.75));       // bare rock breaks into ledges
-            const F slope=mix(F(lerp(.022,.006,small)),F(lerp(.17,.13,small)),hard);
+            const F ridge=F(.42)-F(1.5)*root(nz*nz+F(.01)), v=mix(nz,ridge,(l>300 ? smooth(.15,.95,country) : bare)*F(.75));       // bare rock breaks into ledges
+            // On a plain of mud rock shows through in places, but the lie of the land stays gentle: only broken country is steep.
+            const F firm=mix(l>300 ? country : hard,most(rough*rough,most(young,o.reef*F(.55))),far*F(ramp(5,30,l)));
+            const F slope=mix(F(lerp(.022,.006,small)),F(lerp(.17,.13,small)),firm)*F(std::min(1.,1300/l));     // what is wider and higher the map would know
             add+=least(slope*F(l)*mix(F(.25),unit,most(far,F(small))),z*F(.3))*w*v*(unit-own*F(.85*ramp(12,60,l)));
             o.hollow+=v*F(shown*.10*ramp(60,4,l))*o.rocky;
             if (reefs && l<1.6) {                       // knobs and folds of the colonies themselves
