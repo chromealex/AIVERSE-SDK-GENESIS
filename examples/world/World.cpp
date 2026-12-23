@@ -84,6 +84,7 @@ EM_JS(void, pageFrozen, (int body, const void* ice, int w, int h), { Module['wor
 EM_JS(int, pageLean, (), { return Module['world'].lean ? 1 : 0; });
 /// The share of the page's pixels that is drawn; the engine reads it when the page changes its size.
 EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
+EM_JS(void, pageSharpen, (int beast), { Module['world'].sharpen(beast); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
 EM_JS(void, pageWreck, (const char* name, int whole), { Module['world'].wreck(UTF8ToString(name), !!whole); });
@@ -636,9 +637,11 @@ public:
         if (n) fauna->kinds(body,seed,std::move(k)); dirty=true; return n;
     }
     void animal(int body, int kind, int beast) { if (fauna && herd) { if (herd->alive(beast)) { fauna->model(body,kind,beast,herd->stride(beast)); herd->need(beast); } else if (beast>=0) fauna->again(body,kind); } dirty=true; }
+    bool sharpen(int beast, const std::string& glb) { dirty=true; return herd && herd->sharpen(*dev,beast,glb); }
+    std::pair<int,int> beastsKept() const { return herd ? herd->kept() : std::pair{0,0}; }
     bool beastHere(int beast) const { return herd && herd->alive(beast); }
     /// Every frame, whoever is shown: pictures of animals are packed a little, models nobody is near are given back.
-    void tend(double dt) { if (!herd) return; const auto keep=[&](int beast) { herd->need(beast); }; if (fauna) fauna->keeps(keep); if (stroll.on()) stroll.keeps(keep); for (int beast:herd->tend(*dev,dt)) if (fauna) fauna->gone(beast); if (herd->busy()) dirty=true; }
+    void tend(double dt) { if (!herd) return; const auto keep=[&](int beast) { herd->need(beast); }; if (fauna) fauna->keeps(keep); if (stroll.on()) stroll.keeps(keep); for (int beast:herd->tend(*dev,dt)) if (fauna) fauna->gone(beast); for (int beast:herd->blurred()) pageSharpen(beast); if (herd->busy()) dirty=true; }
     void seek(int body, int kind, Vec from) {
         if (!fauna || !fauna->has(body)) return;
         need(body,4); fauna->turnTo(body,space.bodies[std::size_t(body)].radius); if (kind>=0 && kind<fauna->rules.kinds()) { fauna->rules.seek(kind,from); seeking=true; } dirty=true;
@@ -1903,6 +1906,10 @@ EMSCRIPTEN_KEEPALIVE int world_beast(const char* name, const char* glb, int size
 /// A picture of a model that came without them: 0 colour, 1 normals, 2 roughness. It is drawn when all three are here.
 EMSCRIPTEN_KEEPALIVE int world_beast_picture(int beast, int which, int w, int h, const std::uint8_t* rgba) { return app->dress(beast,which,w,h,rgba); }
 /// Whether a model is still kept; one that nobody has been near for half a minute is not, and its file is to be fetched again.
+/// The page brings what was let go: the file of world_beast() once more; pictures that lie beside it follow with world_beast_picture().
+EMSCRIPTEN_KEEPALIVE int world_beast_sharpen(int beast, const char* glb, int size) { return app->sharpen(beast,std::string(glb,std::size_t(size))) ? 1 : 0; }
+/// How many models are here; `fine`: how many of them whole.
+EMSCRIPTEN_KEEPALIVE int world_beasts(int* fine) { const auto n=app->beastsKept(); *fine=n.first; return n.second; }
 EMSCRIPTEN_KEEPALIVE int world_beast_here(int beast) { return app->beastHere(beast) ? 1 : 0; }
 /// Opens the walk at a place; body -1 closes it.
 EMSCRIPTEN_KEEPALIVE void world_walk(int body, double lat, double lon) { if (body<0) app->walkOver(); else app->walk(body,planet::direction(lat,lon)); }

@@ -363,6 +363,7 @@ async function mount(canvas, o) {
   const poor = new Set(), name = t => [t.body, t.face, t.level, t.x, t.y].join();      // tiles drawn from the map alone, for want of measured heights
   // What did not come is named in the log and asked for again, later each time; the line of loading speaks of it from the second failure on and falls
   // silent once it has come. What the server does not have, or what has failed eight times, is given up: `over` says what then.
+  const fine = new Map();      // number of an animal's model: what brings its fine part again
   const missed = new Map(), came_ = key => { const t = missed.get(key); if (t) { clearTimeout(t.timer); missed.delete(key); } };
   const miss = (key, e, again, over) => {
     const why = String(e && e.message || e), t = missed.get(key) || { n: 0 }, end = /: 4\d\d$/.test(why) || t.n >= 8; clearTimeout(t.timer);
@@ -676,6 +677,7 @@ async function mount(canvas, o) {
       const p = await (what === 1 ? scene.bodies[body].map || pixels(o.solar + names[body] + '/color.jpg', big) : scene.bodies[body].ringPicture || exact(o.solar + names[body] + '/rings.png')); heap(p.data, a => M._world_picture(body, what, p.width, p.height, a));
     },
     /// The engine sees a kind for the first time: its model is fetched.
+    async sharpen(id) { const again = fine.get(id); if (again) try { await again(); } catch (e) { console.warn('world: animal: ' + e.message); } },
     async animal(body, kind) { const w = view.wild, own = w.table.planets[names[body]].kinds[kind % 1000], k = kind < 1000 ? own : { speed: own.speed, ...own.forms[(kind / 1000 | 0) - 1] }; try { M._world_animal(body, kind, await view.beast(k.file, w.base, k.speed)); } catch (e) { console.warn('world: ' + k.file + ': ' + e.message); } },
     // How thin the clouds are over the picture, read behind the frames.
     veiled(gl, w, h) {
@@ -1053,15 +1055,20 @@ async function mount(canvas, o) {
       const n = M._malloc(4), a = M._world_herds(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n);
       for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(a + i * 5, a + i * 5 + 5), k = p.kinds[r[0]]; out.push({ file: k.file, name: k.name, latin: k.latin || null, real: p.real, count: r[1], distance: r[2], x: r[3], y: r[4] }); } return out;
     },
+    /// Models of animals in memory: {all, fine}. Out of the picture a model keeps only its far copies and small pictures, and comes whole again when it is seen.
+    beasts_() { const n = M._malloc(4), all = M._world_beasts(n), fine = M.HEAP32[n >> 2]; M._free(n); return { all, fine }; },
     /// The engine's number of an animal, its file fetched once for as long as the scene keeps it.
     async beast(file, base, speed) {
       const all = this.models = this.models || {}, rest = () => new Promise(r => setTimeout(r, 0)), had = all[file];
       if (had) { const id = await had; if (M._world_beast_here(id)) return id; if (all[file] === had) delete all[file]; }
       return all[file] = all[file] || (async () => {      // the browser takes the pictures apart beside the page, and each goes over in a frame of its own
         const got = async (n, w) => { const r = await fetch(base + file + n); if (!r.ok) throw new Error(r.status); return r[w](); };
-        const [glb, ...pics] = await Promise.all([got('.glb.gz', 'arrayBuffer').then(inflate), ...['.webp', '.n.webp', '.m.webp'].map(n => pixels(base + file + n, o.lean ? 1024 : 1 << 20))]), b = new Uint8Array(glb);
-        const id = heap(new TextEncoder().encode(file + '\0'), n => heap(b, p => M._world_beast(n, p, b.length, speed))); if (id < 0) throw new Error('does not open');
-        for (let i = 0; i < 3; i++) { await rest(); heap(pics[i].data, p => M._world_beast_picture(id, i, pics[i].width, pics[i].height, p)); } return id;
+        const bring = async put => {
+          const [glb, ...pics] = await Promise.all([got('.glb.gz', 'arrayBuffer').then(inflate), ...['.webp', '.n.webp', '.m.webp'].map(n => pixels(base + file + n, o.lean ? 1024 : 1 << 20))]), b = new Uint8Array(glb), id = put(b);
+          for (let i = 0; i < 3 && id >= 0; i++) { await rest(); heap(pics[i].data, p => M._world_beast_picture(id, i, pics[i].width, pics[i].height, p)); } return id;
+        };
+        const id = await bring(b => heap(new TextEncoder().encode(file + '\0'), n => heap(b, p => M._world_beast(n, p, b.length, speed)))); if (id < 0) throw new Error('does not open');
+        fine.set(id, () => bring(b => heap(b, p => M._world_beast_sharpen(id, p, b.length)) ? id : -1)); return id;
       })().catch(e => { delete all[file]; throw e; });
     },
     /// The walk among animals, as in walk/amboseli.json. w: {body, lat, lon, distance, tilt, heading, hour (by the sun), without: [layers], herds: [{file, speed, count, east, north, heading, spread, pace, young, grazes}]}, files from base. null: over.
@@ -1070,7 +1077,7 @@ async function mount(canvas, o) {
       if (this.strolled) { const q = this.strolled; this.strolled = null; if (q.sun) this.sunOver(null); if (q.jd) this.time(q.jd); }      // the sun goes on from where it was
       if (!w) { M._world_walk(-1, 0, 0); return this; } if (!names.includes(w.body)) await join(w.body); for (const l of this.hidden) this.layer(l, false);
       const kinds = this.beasts = this.beasts || {}, files = [...new Set(w.herds.map(h => h.file))];
-      await Promise.all(files.filter(f => kinds[f] === undefined || !M._world_beast_here(kinds[f])).map(async f => { const [glb, about] = await Promise.all([fetch(base + f + '.glb').then(r => r.arrayBuffer()).then(inflate), json(base + f + '.json')]), name = new TextEncoder().encode(f + '\0'), b = new Uint8Array(glb); kinds[f] = heap(name, n => heap(b, p => M._world_beast(n, p, b.length, about.speed))); kinds[f + '.speed'] = about.speed; }));
+      await Promise.all(files.filter(f => kinds[f] === undefined || !M._world_beast_here(kinds[f])).map(async f => { const whole = () => fetch(base + f + '.glb').then(r => r.arrayBuffer()).then(inflate), [glb, about] = await Promise.all([whole(), json(base + f + '.json')]), name = new TextEncoder().encode(f + '\0'), b = new Uint8Array(glb); kinds[f] = heap(name, n => heap(b, p => M._world_beast(n, p, b.length, about.speed))); kinds[f + '.speed'] = about.speed; if (kinds[f] >= 0) fine.set(kinds[f], async () => { const b = new Uint8Array(await whole()); heap(b, p => M._world_beast_sharpen(kinds[f], p, b.length)); }); }));
       if (w.hour != null) {      // by the sun of the place; other worlds have their own day, there the sun is put by hand
         this.strolled = w.body === 'earth' ? { jd: this.jd || o.jd } : { sun: true };
         if (w.body === 'earth') this.time(Math.floor((this.jd || o.jd) - .5) + .5 + (w.hour - w.lon / 15) / 24);;

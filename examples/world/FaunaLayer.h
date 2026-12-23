@@ -38,7 +38,7 @@ public:
     /// The page could not keep what it was asked for: once more, when it is needed.
     void again(int body, int code) { if (body==body_) std::erase(wished_,code); }
 
-    void wants(std::vector<Want>& w) override { for (const auto& a:rules.asks()) w.push_back({body_,a.tile,a.weight}); }
+    void wants(std::vector<Want>& w) override { if (body_>=0) for (const auto& a:rules.asks()) w.push_back({body_,a.tile,a.weight}); }
     void give(aiverse::gfx::Device&, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override { if (body==body_) rules.give(t,bytes,size); }
 
     Fauna rules;
