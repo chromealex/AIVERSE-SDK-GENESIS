@@ -401,7 +401,7 @@ void main(){
   if(hazy>0.){ g=g*T+seenG; q=q*T+seenQ; n=normalize(sEye.xyz+sLow.xyz+q); bent=q+(east*w0.a+north*(w0.g*.8))*150e3*big*fine; foot=mix(foot,length(q)*uMore.x,hazy); }
   float heat=g.y; heat=min(heat,mix(1.,.25+.75*broad+smoothstep(-.03,.24,g.z)*.9,1.-smoothstep(.08,.35,foot/sLow.w)));
   vec3 slope=vec3(0.);
-  if(fine>0.){ float e=90e3*big, a=cells(bent+east*e,n,lod,false).x-g.x, b=cells(bent+north*e,n,lod,false).x-g.x; slope=clamp((east*a+north*b)*520e3*big/e,-.6,.6)*fine; }
+  if(fine>0.){ float e=90e3*big, a=cells(bent+east*e,n,lod,false).x-g.x, b=cells(bent+north*e,n,lod,false).x-g.x; slope=clamp((east*a+north*b)*520e3*big/e,-.6,.6)*fine*mix(1.,smoothstep(.02,.3,g.z),low_); }
   // Gas spreads from the middle of a granule to its edges and takes the fine pattern along.
   float calm=1.;
   float grain=0.;
@@ -462,7 +462,7 @@ void main(){
   if(low_>0.){ float m0=clamp(-dot(d,n0),0.,1.), e=low_*(1.-smoothstep(.004,.045,m0)); s=mix(s,.985,e); mu=mix(mu,m0,e); }
   vec3 I=pow(vec3(max(s,.4)/.982),sHeat.xyz)*limb(mix(mu,.30+.70*mu,low_));
   I=pow(I,1.+vec3(.12,.75,1.7)*sTint.w*(1.-.8*uMore.z)*uMore.w)*sTint.rgb*mix(mix(vec3(1.),vec3(1.45,.80,.24),sTint.w),vec3(1.05+.45*sKind.y),uMore.z);     // uMore.z: its own colour, not gold
-  I*=exp(-tuft*vec3(.72,1.9,3.)); I*=1.+.3*low_;
+  I*=exp(-tuft*vec3(.72,1.9,3.)); I*=1.+vec3(.75,.42,.03)*low_;
   I+=arches(d,t,uMore.x);
   I+=vec3(.86,.95,1.1)*blaze*3.;
   gl_FragDepth=lensDepth(t,lensAlong(d)); o=vec4(rtsEncodeScene(I*sSize.w),1.);
