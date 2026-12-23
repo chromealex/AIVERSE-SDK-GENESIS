@@ -570,7 +570,9 @@ new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting;if(seen&&!tick)ti
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!tick)tick=requestAnimationFrame(beat);});
 
 // ---- choice ------------------------------------------------------------------------
-const name=w=>{$('#h1').textContent=w.title;$('#stage').textContent=w.line;};
+// A world somebody made up says so under its name and has nothing measured to tell of: no «Что измерено» there.
+const made=w=>!!w.invented||w.set==='mine'||/hypothetical/.test(w.id);
+const name=w=>{$('#h1').textContent=w.title;$('#stage').textContent=w.invented?T(w.kids?'Придуманная система':'Придуманный мир')+'. '+w.line:w.line;hide($('#about'),made(w));};
 function choose(w){
   if(standing&&w&&standing.id!==w.id)standing=null;if(!w||now===w)return;if(then&&then[1]!==w.id)back2();if(descent&&!descent.going&&ground(w)!==descent.w){descent=null;homeward();}const was=now&&ground(now);if(forge&&w.set!=='mine')forge.hide();if(w.group)opened.add(w.id);now=w;aboard(w);
   company(w);wheel.show(host.id);box.classList.toggle('bare',w.kind==='belt');
