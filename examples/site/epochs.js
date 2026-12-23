@@ -4,6 +4,7 @@
 //   GenesisEpochs.t            the age shown, billions of years after the birth of the star; null is today
 //   GenesisEpochs.set(t)       another age; null: back to today
 //   GenesisEpochs.follow(t)    the same from another slider (article.js), which has its own words
+//   GenesisEpochs.run(t)       the Solar System from that age on, as a film that ends today (universe.js)
 //
 // Numbers: world/era.js (the star, orbits, which bodies are there), atlas/<planet>/evolution/ by atlas/time.js (the planet itself).
 // Drawing: view.era() and view.age() of world/world.js. A body without a story of its own keeps today's look, and the panel says so.
@@ -112,11 +113,13 @@ function words() {
   const [a, b, from] = line(); $('.say b').textContent = a + (/[.!?]$/.test(a) ? '' : '.'); $('.say span').textContent = b; $('.say em').textContent = MADE[from] ? MADE[from]() : ''; $('.say p').title = a + '. ' + b;
   $('.now').textContent = T('Сегодня'); $('.now').disabled = t == null; $('.all span').textContent = solar() ? T('Вся система') : ''; $('.all').hidden = !solar(); $('.all').title = T('Посмотреть на всю систему');
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
-  for (const s of el.querySelectorAll('.step')) { const n = near(+s.dataset.step); s.disabled = n == null; s.title = n ? n.words()[0] : ''; s.setAttribute('aria-label', +s.dataset.step < 0 ? T('Предыдущее событие') : T('Следующее событие')); }
+  for (const s of el.querySelectorAll('.step')) { const n = near(+s.dataset.step) || +s.dataset.step < 0 && before(); s.disabled = n == null; s.title = n ? n.words()[0] : ''; s.setAttribute('aria-label', +s.dataset.step < 0 ? T('Предыдущее событие') : T('Следующее событие')); }
   input.value = Math.round(x * 1e4); input.setAttribute('aria-label', $('.age small').textContent); input.setAttribute('aria-valuetext', span(q) + '. ' + $('.when').textContent + '. ' + a);
   $('.fold span').textContent = t == null ? $('.age small').textContent : $('.when').textContent; $('.fold b').textContent = t == null ? span(q) : ''; $('.fold').setAttribute('aria-label', $('.age small').textContent + ': ' + span(q));
   $('.knob').style.left = x * 100 + '%'; el.classList.toggle('past', t != null); box.classList.toggle('epoch', t != null); box.classList.toggle('adrift', t != null && !!(story && story.data.drift));
 }
+// Before the Sun there was a Universe: the first step back from the birth of the star goes there.
+const before = () => solar() && window.GENESIS_UNIVERSE ? { words: () => [T('История Вселенной')], go: () => window.GENESIS_UNIVERSE(104) } : null;
 const near = way => { const q = age(), l = [...events, { t: NOW(), words: () => [T('Сегодня')] }].sort((a, b) => a.t - b.t); return way < 0 ? l.filter(e => e.t < q - 1e-6).pop() : l.find(e => e.t > q + 1e-6); };
 function dress() {      // the track: the planet from afar above, the light of its star below
   const N = 900, paint = (c, f) => { const g = c.getContext('2d'); for (let i = 0; i < N; i++) { g.fillStyle = f(toT((i + .5) / N)); g.fillRect(i, 0, 1, 1); } }, rgb = k => `rgb(${GenesisStar.colour(k).map(v => Math.round(255 * v))})`;
@@ -131,7 +134,7 @@ input.addEventListener('input', () => { const x = input.value / 1e4, n = toX(NOW
 input.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault();
   if (e.shiftKey) { const n = near(d); if (n) set(n.t); } else { const x = clamp(toX(age()) + d * .01, 0, 1); set(Math.abs(x - toX(NOW())) < .006 ? null : toT(x)); } });      // a step longer than the reach of today
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('now')) set(null); else if (b.classList.contains('step')) { const n = near(+b.dataset.step); if (n) set(n.t); }
+  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('now')) set(null); else if (b.classList.contains('step')) { const n = near(+b.dataset.step) || +b.dataset.step < 0 && before(); if (n) n.go ? n.go() : set(n.t); }
   else if (b.classList.contains('all')) overview(); });
 // The maps of other ages take seconds to open: they are asked for as soon as a hand comes near the scale.
 el.addEventListener('pointerenter', () => { if (t == null && story && view && world) view.ready(story, base, world.id).catch(() => {}); });
@@ -153,10 +156,16 @@ el.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.classList.co
 $('.fold').addEventListener('click', () => unfold(true));
 $('.fold').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); e.stopPropagation(); unfold(true); input.focus(); });      // the scene has uses of its own for keys
 async function overview() { const x = window.GENESIS_EXPLORE; if (world.id !== 'sun') await x.go('sun'); view.go({ body: 'sun', lat: 32, lon: 0, distance: 3.2e12, tilt: 0, heading: 0, fly: !calm.matches }); }
-function play(on) { if (on === playing) return; playing = on; if (on) { if (age() >= END() - 1e-6) set(0, true); then = performance.now(); raf = raf || requestAnimationFrame(tick); } words(); }
+async function run(from) {
+  const x = window.GENESIS_EXPLORE, at = { body: 'sun', lat: 32, lon: 0, distance: 3.2e12, tilt: 0, heading: 0, fly: false }; scene().view.go(at); if (world && world.id === 'sun') await come(world); else await x.go('sun');
+  for (let i = 0; i < 100 && !(world && world.id === 'sun' && view && !view.state().flying); i++) await new Promise(ok => setTimeout(ok, 100)); if (!world || world.id !== 'sun') return;
+  view.go(at); set(from); await new Promise(ok => setTimeout(ok, 400)); play(true); goal = toX(NOW()); unfold(true);
+}
+let goal = null;
+function play(on) { goal = null; if (on === playing) return; playing = on; if (on) { if (age() >= END() - 1e-6) set(0, true); then = performance.now(); raf = raf || requestAnimationFrame(tick); } words(); }
 function tick(now) {      // the whole history in a minute and a half, slower beside an event
   raf = 0; if (!playing) return; const dt = Math.min(.1, (now - then) / 1000), x = toX(age()); then = now; if (el.hidden) { play(false); return; }
-  const d = Math.min(...events.map(e => Math.abs(toX(e.t) - x)), 1), v = d < .004 ? .3 : 1, y = Math.min(1, x + v * dt / 60); set(toT(y), true); if (y >= 1) play(false); raf = requestAnimationFrame(tick);
+  const d = Math.min(...events.map(e => Math.abs(toX(e.t) - x)), 1), v = d < .004 ? .3 : 1, y = Math.min(1, x + v * dt / 60); if (goal != null && x < goal && y >= goal) { set(null); return; } set(toT(y), true); if (y >= 1) play(false); raf = requestAnimationFrame(tick);
 }
 
 // ---- the world on the screen ------------------------------------------------------------------------------
@@ -175,5 +184,5 @@ async function come(w) {
 addEventListener('genesis:leave', e => { const w = e.detail && e.detail.world; if (world && w && !el.hidden) come(w).catch(x => console.warn(x)); });
 addEventListener('genesis:land', e => { if (e.detail.world !== world || el.hidden) come(e.detail.world).catch(x => console.warn(x)); else if (t != null) draw(); });
 T.onchange(() => { if (world && !el.hidden) dress(); });
-window.GenesisEpochs = { set, follow(q) { set(q); }, get t() { return t; }, get world() { return world; } };
+window.GenesisEpochs = { set, run, follow(q) { set(q); }, get t() { return t; }, get world() { return world; } };
 })();
