@@ -20,7 +20,7 @@ inline Vec turned(Vec v, Vec about, double angle) {
 }
 
 struct Body {
-    enum Look { Point, Star, Giant, Globe, Rock, Hole, Neutron, Place };      // Place: light-years of stars or gas one flies into; radius: its middle, where the wheel ends, fit: how much wider all of it is
+    enum Look { Point, Star, Giant, Globe, Rock, Hole, Neutron, Place, Station };      // Station: an armoured ball somebody built, Station.h has its forms. Place: light-years of stars or gas one flies into; radius: its middle, where the wheel ends, fit: how much wider all of it is
     std::string id;
     int parent=-1;                          // -1: the middle of the system
     Look look=Point;

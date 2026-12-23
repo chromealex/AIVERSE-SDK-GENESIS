@@ -89,11 +89,12 @@ function other(q, infos, epoch = 0) {
     // A planet without a ground: its clouds, colours and map are worked out from its numbers by gas.js; until that is here it is a plain ball.
     if (p.gas && window.GenesisGas) {
       const { dayHours, map, ...look } = GenesisGas.of(p, q.star); Object.assign(b, look, { look: 'giant', sunlight: p.gas.fluxEarth, map: map && { width: map.width, height: map.height, data: map.rgba } });
+      if (p.tint && b.map) { const from = b.map.data, to = b.map.data = new Uint8ClampedArray(from.length); for (let i = 0; i < from.length; i += 4) { const v = .3 * from[i] + .6 * from[i + 1] + .1 * from[i + 2]; for (let k = 0; k < 3; k++) to[i + k] = v * p.tint[k]; to[i + 3] = from[i + 3]; } }      // the colour a film gave it
       if (dayHours && !p.gas.locked && p.dayHours == null) b.pole[3] = 360 / (dayHours / 24) + days;
     }
     const host = out.push(b) - 1; b.sign = [b.look, p.gas && JSON.stringify(p.gas), g && (p.key || g.seed), g && p.radiusEarth, b.rings && p.rings.key].join();
     for (const m of p.moons || []) {
-      const i = infos[m.id], w = drawn(m.id + ' apsis') * 2 * Math.PI, c = { id: m.id, parent: host, radius: m.radiusKm * 1e3, look: i ? 'globe' : 'point', flat: 0, gain: 1, color: m.color || [.13, .125, .12], ...bodyOf(m.km * 1e3, m.e || 0, m.phase != null ? since(m.phase, m.days) : drawn(m.id + ' phase') * 2 * Math.PI, 2 * Math.PI / m.days, m.apsis ?? w), pole: [b.pole[0], b.pole[1], 0, 0], faces: true, info: i };
+      const i = infos[m.id], w = drawn(m.id + ' apsis') * 2 * Math.PI, c = { id: m.id, parent: host, radius: m.radiusKm * 1e3, look: i ? 'globe' : 'point', flat: 0, gain: 1, color: i && m.bright ? [1, .95, .9].map(c => c * m.bright) : m.color || [.13, .125, .12], ...bodyOf(m.km * 1e3, m.e || 0, m.phase != null ? since(m.phase, m.days) : drawn(m.id + ' phase') * 2 * Math.PI, 2 * Math.PI / m.days, m.apsis ?? w), pole: [b.pole[0], b.pole[1], 0, 0], faces: true, info: i }; if (m.station) Object.assign(c, { look: 'station', faces: false, pole: [b.pole[0], b.pole[1], m.turn || 0, days] });      // it keeps one side to the star
       c.sign = [c.look, i && (m.key || i.seed), i && m.radiusKm].join(); out.push(c);
     }
   }
@@ -812,7 +813,7 @@ async function mount(canvas, o) {
   };
   // Rocky planets of the catalogue have no maps on the server: they are made here from their numbers when somebody goes to one, a second or two, and kept.
   let sown = null; const worlds = () => sown = sown || json(o.worlds).catch(e => { sown = null; console.warn('world: ' + e.message); return {}; }), made = {}, tried = new Set();
-  const planetOf = async id => { const all = (await systems()).filter(q => q.planets.some(p => p.id === id)), v = view.others[id], q = all.find(q => v && q.star.id === v.star) || all[0]; return q ? [q, q.planets.find(p => p.id === id)] : [null, null]; };       // a page may bring a system that systems.json knows under another star
+  const rows = q => q.planets.flatMap(p => [p, ...p.moons || []]), planetOf = async id => { const all = (await systems()).filter(q => rows(q).some(p => p.id === id)), v = view.others[id], q = all.find(q => v && q.star.id === v.star) || all[0]; return q ? [q, rows(q).find(p => p.id === id)] : [null, null]; };       // a page may bring a system that systems.json knows under another star
   async function sow(id) {
     if (tried.has(id)) return null; tried.add(id); const [q, p] = await planetOf(id); if (!p || p.globe || p.gas) return null;      // a moon of a page's own system has no row of planets: once is enough, or join() asks for ever
     const numbers = p.numbers || (await worlds())[id]; if (!numbers) return null;      // an invented planet brings its own

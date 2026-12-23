@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Planets of films for the site (examples/site/films, docs/film-planets.md): the system of the black hole of "Interstellar".
+"""Planets of films for the site (examples/site/films, docs/film-planets.md): the system of the black hole of "Interstellar", the giant of "Star Wars" with its moon and the Death Star.
 
     python3 tools/world/films.py --bin BUILD        # BUILD holds genesis_globe; writes examples/site/films/systems.json
 
@@ -30,12 +30,45 @@ PLANETS = [
      "vistas": "canyon,loops,buttes,hoodoos", "soil": [.255, .162, .102], "sand": [.402, .287, .190], "air": {"pressurePa": 95000, "oxygenPpm": 205000, "carbonDioxidePpm": 500, "oceanPermille": 15}},
 ]
 
+# "Star Wars": the battle station goes round a red giant planet, whose fourth moon it is about to fire at. 160 km across is what the reference books agree on;
+# the giant and the moon have their sizes from there too. Star, mass and orbits are ours.
+YAVIN = {"star": {"id": "film-yavin-star", "name": "Yavin's star", "kelvin": 5200, "radiusSun": .9, "massSun": .9}, "ra": 95, "dec": 38, "pc": 1.5e7}
+GIANT = {"id": "film-yavin", "name": "Yavin", "radiusEarth": 15.56, "au": .75, "e": .02, "phase": 1.1, "dayHours": 14, "tiltDeg": 6, "color": "#c0603a", "tint": [1.22, .62, .40]}
+GIANT_MASS = 600                        # Earths
+MOONS = [
+    {"id": "film-yavin-4", "name": "Yavin 4", "radiusKm": 5100, "km": 1500000, "phase": .9, "mass": .5, "light": 1.0, "color": [.05, .09, .04], "bright": .2, "rain": 2400, "air": {"pressurePa": 125000, "oxygenPpm": 200000, "carbonDioxidePpm": 700, "oceanPermille": 620}},
+    {"id": "film-death-star", "name": "Death Star", "radiusKm": 80, "km": 420000, "phase": 5.2, "station": True, "turn": 230, "color": [.2, .2, .2]},
+]
+
+
+def yavin(numbers):
+    s = YAVIN["star"]
+    sun = s["radiusSun"] ** 2 * (s["kelvin"] / 5772) ** 4
+    row = {**YAVIN, "drawn": ["place", "orbit", "planet"], "planets": []}
+    p = {**GIANT, "days": round(365.25 * math.sqrt(GIANT["au"] ** 3 / s["massSun"]), 4), "gas": {"massEarth": GIANT_MASS, "gravityG": round(GIANT_MASS / GIANT["radiusEarth"] ** 2, 2), "fluxEarth": round(sun / GIANT["au"] ** 2, 3), "teqK": 262, "locked": False, "hours": GIANT["dayHours"], "estimated": ["mass"]}, "moons": []}
+    for m in MOONS:
+        days = 2 * math.pi * math.sqrt((m["km"] * 1000) ** 3 / (3.986004e14 * GIANT_MASS)) / 86400
+        o = {**{k: m[k] for k in ("id", "name", "radiusKm", "km", "phase", "color")}, "e": 0, "days": round(days, 4)}
+        if "air" in m:
+            o["bright"] = m["bright"]
+            n = numbers[m["id"]]
+            n["name"], n["locked"], n["dayHours"], n["tiltDeg"] = m["name"], False, round(days * 24, 1), GIANT["tiltDeg"]
+            n["make"]["env"][10:12] = GIANT["tiltDeg"] * 10, round(days * 24)
+            n["rainMm"] = n["make"]["env"][7] = m["rain"]           # jungle, as the film shows it: the model alone gives half of this
+            o["numbers"] = n
+            print(f"{m['id']}: {n['climate']} {n['surfaceC']} C, {n['gravityG']} g, sea {n['sea']}, {o['days']} days")
+        else:
+            o["station"], o["turn"] = True, m["turn"]
+        p["moons"].append(o)
+    row["planets"].append(p)
+    return row
+
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--bin", type=Path, required=True)
     tool = p.parse_args().bin / "genesis_globe"
-    asks = [{"id": q["id"], "exoplanet": {"starTemperatureK": 5700, "starMassSun": 1, "ageGyr": 4.5, "semiMajorAU": round(q["light"] ** -.5, 4), "starLuminositySun": 1, "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}} for q in PLANETS]
+    asks = [{"id": q["id"], "exoplanet": {"starTemperatureK": 5700, "starMassSun": 1, "ageGyr": 4.5, "semiMajorAU": round(q["light"] ** -.5, 4), "starLuminositySun": 1, "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}} for q in PLANETS + [{**m, "radius": m["radiusKm"] / 6371} for m in MOONS if "air" in m]]
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as f:
         f.write("".join(json.dumps(a) + "\n" for a in asks))
         f.flush()
@@ -64,7 +97,7 @@ def main():
             o["surge"] = q["surge"]
         row["planets"].append({**o, "numbers": n})
         print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {o['days']} days, {o['au']} au")
-    (ROOT / "examples/site/films/systems.json").write_text('{"systems":[\n' + json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n]}\n", encoding="utf-8")
+    (ROOT / "examples/site/films/systems.json").write_text('{"systems":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in (row, yavin(numbers))) + "\n]}\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

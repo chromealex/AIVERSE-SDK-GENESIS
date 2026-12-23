@@ -691,6 +691,10 @@ add_test(NAME world_smokes COMMAND world_smokes "${CMAKE_SOURCE_DIR}/examples/pl
 add_executable(world_surge examples/world/surge_check.cpp)
 target_include_directories(world_surge PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_surge COMMAND world_surge)
+# A battle station as large as a small moon, from the same film pages.
+add_executable(world_station examples/world/station_check.cpp)
+target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_station COMMAND world_station)
 # Wrecks of examples/places in the common scene: models, measured depths, marks (docs/places.md).
 add_executable(world_wrecks examples/world/wrecks_check.cpp)
 target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
