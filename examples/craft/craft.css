@@ -38,7 +38,8 @@
 .explore.crafts .lift,.explore.near.crafts .lift{right:calc(var(--edge) + var(--sheet) + 14px)}.explore.crafts .spots,.explore.near.crafts .spots{left:var(--edge);right:calc(var(--edge) + var(--sheet) + 84px)}
 @media(max-width:820px){.craft-panel{position:fixed;z-index:9;top:auto;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));width:auto;max-height:50svh;padding:14px}.craft-panel header{padding-bottom:10px}.sheet-reel{margin:0 -14px;padding:3px 14px}.sheet-reel.one button{aspect-ratio:2.4}.craft-grid{grid-template-columns:repeat(3,1fr);gap:8px}.craft-grid button{padding:0 8px 10px;font-size:13px}
 .explore.crafts .lift,.explore.near.crafts .lift{right:var(--edge)}.explore.crafts .spots,.explore.near.crafts .spots{right:var(--edge)}}
-.explore.crafts .foot,.explore.crafts .thermo{display:none}
+.explore.crafts .foot{display:none}@media(max-width:1699px),(max-height:500px){.explore.crafts .thermo{display:none}}
+.explore.crafts .thermo{right:calc(var(--edge) + var(--sheet) + 156px)}
 @media(min-width:1101px){.explore.crafts .spots,.explore.near.crafts .spots{left:36vw}}
 @media(min-width:821px){.explore.crafts>.daytime,.explore.near.crafts>.daytime{left:var(--edge);right:calc(var(--edge) + var(--sheet) + 86px)}}
 @media(min-width:1101px){.explore.crafts>.daytime,.explore.near.crafts>.daytime{left:max(34vw,440px)}}
