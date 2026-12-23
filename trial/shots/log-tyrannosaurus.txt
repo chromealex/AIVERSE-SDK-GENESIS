@@ -1,6 +1,0 @@
-67:tyrannosaurus found none 0 s
-["load",{"body":"earth","craft":null,"lat":-10.957797978559977,"lon":-16.541720447897305,"distance":21261246.773358632,"ground":0,"tilt":0,"heading":0,"altitude":21261246.773358632,"share":0,"flying":false,"frames":13,"tiles":0,"between":0,"galaxy":0,"sun":{"lat":-23.431344882916907,"lon":-65.24313303401728,"real":true},"shadow":false,"eye":{"lat":-10.957797978559977,"lon":-16.54172044789731},"radius":6371000,"cloudPace":5400,"orbit":true,"sea":false,"bed":null,"near":false}]
-67:tyrannosaurus found {"body":"earth","lat":53.698507287520414,"lon":-66.63298284934947,"distance":58.24850884107136,"tilt":74,"heading":0,"file":"tyrannosaurus","name":"Тираннозавр","latin":"Tyrannosaurus rex","real":true,"past":true,"known":"скелеты, следы, мелкая чешуя на отпечатках кожи","guess":"окраска, складки кожи и поведение","as":null} 6 s
-  herd {"fps":24,"p95":45,"max":52} height 16.1 ground 34 [["tyrannosaurus",2,58],["edmontosaurus",13,1013]]
-  near {"fps":10,"p95":120,"max":481} height 4.8 ground 34 [["tyrannosaurus",2,29],["edmontosaurus",13,986]]
-  memory of wasm MB {"engine":144769024,"workers":[86507520,86507520,86507520],"fresh":[86507520,86507520,86507520],"jobs":[0,0,0],"rest":21.773000000000046,"breaths":0,"hired":0,"packs":0,"quiet":24,"high":0,"held":["earth-now","earth"]}
