@@ -1617,6 +1617,13 @@ public:
         for (std::size_t i=0;i<extra.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) share=0;
         for (const auto& l:layers) if (counts(*l) && (l.get()!=cities || hostOf(course.body())==earth)) share=std::min(share,l->ready());        // elsewhere the cities keep what they said last
     }
+    std::string waits() const {
+        std::string s; const auto add=[&](std::string t) { s+=(s.empty() ? "" : " ")+t; };
+        if (ground.have<ground.wanted || ground.wanted==0) add("ground "+std::to_string(ground.have)+"/"+std::to_string(ground.wanted)+" wishes "+std::to_string(ground.wishes.size()));
+        for (std::size_t i=0;i<extra.size() && i<views.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) add("maps of "+space.bodies[i].id);
+        for (const auto& l:layers) if (counts(*l)) if (const double r=l->ready(); r<1) add(std::string(l->name())+" "+std::to_string(r).substr(0,4));
+        return s;
+    }
     static render::quat quaternion(float3 x, float3 y, float3 z) {
         const float t=x.x+y.y+z.z; render::quat q;
         if (t>0) { const float s=2*std::sqrt(t+1); q={(y.z-z.y)/s,(z.x-x.z)/s,(x.y-y.x)/s,s/4}; }
@@ -1638,6 +1645,8 @@ EMSCRIPTEN_KEEPALIVE void world_unseen(int on) { app->unseen=on; app->dirty=true
 EMSCRIPTEN_KEEPALIVE void world_bare(int body) { app->bald(body); }
 /// How many sights of 960 fall through the ground; the place of the last one, degrees.
 EMSCRIPTEN_KEEPALIVE int world_holes(double* place) { return app->gaps(place); }
+/// What the line of loading waits for: "ground 12/18 Pack 0.4 ...", the unready ones only.
+EMSCRIPTEN_KEEPALIVE const char* world_waits() { static std::string s; s=app->waits(); return s.c_str(); }
 /// Another age of a body: forty numbers of EpochState, null for today; its maps before that, see Epoch::map().
 /// The whole system at another age, numbers of Era::set. Null: today.
 EMSCRIPTEN_KEEPALIVE void world_era(int body, const double* p, int count) { app->setEra(body,p,count); }
