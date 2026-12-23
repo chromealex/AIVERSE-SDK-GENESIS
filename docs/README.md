@@ -49,6 +49,7 @@ Labels:
 | The sound of the worlds on the site: recordings, data turned into sound, calculations | `examples/site/sound.js` | experimental | [sound.md](sound.md) *RU* |
 | Systems people put together on the site: star, planets, moons, orbits that hold or fall apart, links and files | `examples/site/forge` | experimental | [own-system.md](own-system.md) *RU* |
 | Six invented systems with life unlike the Earth's: floating grazers, groves that face a still sun, mirrored colonies | `examples/site/alien` | experimental | [alien-systems.md](alien-systems.md) *RU* |
+| Moons of invented planets, worked out from the planet, its star and its age | `examples/site/forge/moons.js`, `tools/world/moons.py` | experimental | [invented-moons.md](invented-moons.md) *RU* |
 | The public site: home page, atlas, TOI-715 b | `examples/site.py` | experimental | [site.md](site.md) *RU* |
 | The site as an application for the Mac, without a network | `tools/desktop` | experimental | [desktop.md](desktop.md) *RU* |
 | A breeding, evolving population | `ecosystem` | stable | [ecosystem.md](ecosystem.md) *RU*, [tutorial 3](tutorials/03-living-population.md) |
