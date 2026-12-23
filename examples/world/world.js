@@ -284,6 +284,11 @@ async function mount(canvas, o) {
     // A heap never gets smaller: one that has swollen over a town is let go in a quiet minute, once a fresh worker holds the same bodies.
     else if (pool.length === few && !hired.size && !packs.size && (calm || far && load < few)) { const old = pool.find(w => w.heap > 1.4 * Math.max(w.fresh || 0, 9e7)); if (old) { const w = hire(); w.old = old; w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); } }
   };
+  // Tiles of the ground come from all workers at once and each one is four uploads: a part in every picture, or a dozen of them stands before one.
+  const landed = [], lay = () => {
+    const t = performance.now(), most = !shown ? 30 : landed.length > 60 ? 8 : 3;
+    while (landed.length) { const [m, w] = landed.shift(); heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); w.postMessage({ spare: m.sheet }, [m.sheet]); if (performance.now() - t > most) break; }
+  };
   const hire = () => {
     const w = new Worker(HERE + 'ground-worker.js'); w.jobs = 0;
     w.onerror = e => view.lost = view.lost || String(e.message);
@@ -292,7 +297,7 @@ async function mount(canvas, o) {
       if (m.opened !== undefined) { open[m.opened] = (open[m.opened] || 0) + 1; return; } if (m.failed !== undefined) { view.lost = m.why; M._world_bare(m.failed); return; }
       if (m.grow) { w.jobs--; if (m.heap) w.heap = m.heap; jobs[m.body]--; const name = new TextEncoder().encode(m.grow + '\0'), b = new Uint8Array(m.bytes); heap(name, l => heap(b, p => M._world_give(l, m.body, m.face, m.level, m.x, m.y, p, b.length))); return; }
       w.jobs--; jobs[m.body]--; w.heap = m.heap; w.fresh = w.fresh || m.heap; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
-      heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); w.postMessage({ spare: m.sheet }, [m.sheet]);
+      landed.push([m, w]);
     };
     return w;
   };
@@ -499,7 +504,7 @@ async function mount(canvas, o) {
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); veil.gl = gl; veil.w = w; veil.h = h; veil.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     },
     // Reading back waits until the other process has done all it was sent, so it stands before the work of a frame, never after it.
-    before() { const v = veil, gl = v.gl; if (v.sync && gl.getSyncParameter(v.sync, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(v.sync); v.sync = null; v.age = 0; v.thin ||= new Uint8Array(v.w * v.h * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, v.pack); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, v.thin); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); } },
+    before() { lay(); const v = veil, gl = v.gl; if (v.sync && gl.getSyncParameter(v.sync, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(v.sync); v.sync = null; v.age = 0; v.thin ||= new Uint8Array(v.w * v.h * 4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, v.pack); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, v.thin); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); } },
     // A short timer that comes on time says that the page is free; while it works, or stands in a drawing call, the timer is late.
     idle() { if (!rest.on) { rest.on = setInterval(() => { const n = performance.now(); if (n - rest.at < 12) rest.free += n - rest.at; rest.at = n; }, 4); rest.at = performance.now(); } const f = rest.free; rest.free = 0; return f; },
     frame(drawn) { if (drawn) veil.age = (veil.age || 0) + 1;
