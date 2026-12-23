@@ -380,7 +380,7 @@ private:
         Vec lean;                    // the turn towards the destination, in the camera's axes
         bool on=false, abroad=false, wide=false;    // wide: to a belt, `end` metres from its star
         double end=0;
-        int from=0, to=0;
+        int from=0, to=0; bool shoved=false;        // shoved: the straight way led through a body
         course::Quat q, mid;            // at the start and on the top
         Vec off;                        // the point looked at when it all began, from the centre of `from`
         double distance=1, s=0, v=0, seconds=5, aside=0, brisk=1;      // brisk: how much shorter than an easy flight of this length
@@ -717,7 +717,15 @@ private:
         for(const int i:{t.to,b.host,t.from,w.anchor(t.from).host}) if(i>=0) {       // never through a body
             const Anchor o=w.anchor(i);
             const Vec c=w.apart(base,i), r=v.eye-c; const double l=length(r), min=o.radius*1.02;
-            if(l<min && !(i==t.to && k>=1)) v.eye=c+(l>0 ? r*(min/l) : Vec{0,min,0});
+            if(l<min && !(i==t.to && k>=1)) { v.eye=c+(l>0 ? r*(min/l) : Vec{0,min,0}); t.shoved=true; }
+        }
+        if(t.shoved && !t.abroad) {     // the straight way leads through a body, and past its middle the nearest side is all at once the other one: the eye goes round and catches up
+            const Vec was=view_.eye+w.apart(base,view_.body), by=v.eye-was; const double most=.2*p.distance*std::min(2.,dt*60), l=length(by);
+            if(l<=most) { if(length(v.eye-(f+look.z*p.distance))<=0) t.shoved=false; }
+            else {
+                v.eye=was+by*(most/l);
+                for(const int i:{t.to,b.host,t.from,w.anchor(t.from).host}) if(i>=0) { const Vec c=w.apart(base,i), r=v.eye-c; const double d=length(r), min=w.anchor(i).radius*1.02; if(d<min && d>0) v.eye=c+r*(min/d); }
+            }
         }
         v.altitude=length(v.eye)-w.anchor(base).radius; v.galaxy=smooth(-4.6,-1.4,std::log(p.distance/kTop));
         v.between=smooth(.03,.12,k)*(1-smooth(.88,.97,k)); t.aside+=(1-t.aside)*std::min(1.,dt*4); shift_=t.aside; v.axes=look; upright(w,v,k,dt); lens(v); view_=v;
