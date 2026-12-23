@@ -21,7 +21,7 @@ const CSS = `
 .g-fall .more{margin-top:8px;color:#d2d9e8;font-size:12px}.g-fall .more summary{cursor:pointer;font-weight:600;padding:4px 0}.g-fall .more p{margin:4px 0 0}
 .g-fall dl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:6px 0}.g-fall dd{margin:0;text-align:right;color:#f6f8fc;font-weight:600;white-space:nowrap}
 .g-fall .do{display:flex;gap:8px;margin-top:12px}
-.g-fall button{flex:1 1 auto;min-width:0;min-height:44px;padding:0 6px;border:0;border-radius:22px;font:inherit;font-weight:600;color:inherit;background:#ffffff24;cursor:pointer}
+.g-fall button{flex:1 1 auto;min-height:44px;padding:0 6px;border:0;border-radius:22px;font:inherit;font-weight:600;color:inherit;background:#ffffff24;cursor:pointer}
 .g-fall button:hover{background:#ffffff38}.g-fall .fall:hover{background:#fff}.g-fall button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .g-fall .fall{background:#f6f8fc;color:#10162a}
 .g-fall-dark{position:absolute;inset:0;z-index:5;background:#000;pointer-events:none;opacity:0}
