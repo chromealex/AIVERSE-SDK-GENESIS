@@ -123,6 +123,8 @@ public:
     /// The ice of the sea is no part of the ground: fill() and height() give the bed under it, and deck() and underside() the floes.
     /// Otherwise a mesh has to run from every floe down to the bed, kilometres of it.
     void afloat() { if (!look.sea || floating) return; closeness=packed(); floating=true; }
+    /// The ice of the sea at another time of the year, a byte a cell, w x w/2. Instead of the ice of the map; to be set between two calls of fill().
+    void frozen(std::vector<std::uint8_t> ice,int w) { if (!floating || ice.size()!=std::size_t(w)*std::size_t(w/2)) return; closeness=std::move(ice); packWidth=w; }
     double radius() const override { return R; }
     double warmth(Vec direction) const override {
         const int w=maps.width/2, h=w/2;
@@ -281,6 +283,7 @@ private:
     std::function<double(Vec)> built_;
     int largest, larger=0;
     bool floating=false;
+    int packWidth=0;                                 // of closeness, 0: that of the map
     std::vector<std::uint8_t> closeness;             // the share of ice on the sea alone, as large as the map of life
     double bedM=62;                                  // of a bed of rock, metres
     double R=0, wet=0, crater=0, smallest=.4, lapse=6.5;
@@ -369,7 +372,7 @@ private:
         return o;
     }
     double packAt(double u,double v) const {
-        const int w=maps.width/2;
+        const int w=packWidth ? packWidth : maps.width/2;
         const Window q=window(u,v,w);
         double o=0;
         for (std::size_t j=0;j<4;++j) for (std::size_t i=0;i<4;++i) o+=closeness[std::size_t(q.y[j])*std::size_t(w)+std::size_t(q.x[i])]*q.wx[i]*q.wy[j];
@@ -587,14 +590,18 @@ private:
         struct Spot { int k; std::uint32_t s; int patch; double much; };
         static constexpr Spot spots[]={{0,28,0,1},{1,29,0,.7},{2,30,0,.6},{3,31,0,.5},{4,31,1,1},{5,32,1,.5},{6,33,1,.3},{8,34,2,1},{9,35,2,.6},{10,36,2,.4},
                                        {12,37,3,1},{13,38,3,.7},{14,39,3,.5},{16,40,4,1},{18,41,4,.7}};
+        const bool known=look.measuredColor && !look.earth;      // over a photograph spots gain their contrast over four levels, or the tiles that first carry them stand out as squares
         for (const Spot& q : spots) {
-            const double shown=ramp(2,4,wave(q.k)/step);
+            const double shown=known ? std::clamp(std::log2(wave(q.k)/step/2)/4,0.,1.) : ramp(2,4,wave(q.k)/step);
             if (q.k>=k0 && q.k<k1 && shown>0) s.patch[q.patch]+=value(f,q.k,P,seed+q.s)*F(q.much*shown);
         }
         if (k0==0 && !f.nodes) s.patch[5]=value(f,sizes,P,seed+26u)+F(.7)*value(f,sizes+1,P,seed+27u);
         if (!any(s.deep<unit)) return;
         const F mt=s.mountain, wild=F(wet)+mt;
-        const bool ranges=any(mt>zero), running=any(wild>F(.15)), sandy=any(s.dunes>zero);
+        // Lava, dust and rubble run down the measured slopes of Mars in streams narrower than the altimeter could see.
+        const F stream=survey && look.measuredRelief && !look.earth && !airless ? pick(s.finer>zero,smooth(.025,.07,s.scarp)*(unit-F(.8)*s.sand)*(unit-s.ice),zero) : zero;
+        const bool streams=any(stream>zero);
+        const bool ranges=any(mt>zero), running=any(wild>F(.15)) || streams, sandy=any(s.dunes>zero);
         if (k0==0 && !f.nodes) for (int k=sizes;k<sizes+larger;++k) {    // craters between the pixels of the map and the first size, where no spacecraft has measured the ground
             const double l=wave(k);
             const auto c=craters(f.plain[std::size_t(k)].c,lattice<F>(f.plain[std::size_t(k)],k,P),turned(k,n),seed+unsigned(k-sizes)*7u+401u,F(crater)*(unit-s.ice),l,step);
@@ -643,10 +650,12 @@ private:
                     *mix(unit,F(.25)+F(1.1)*smooth(-.30,.35,nz.v),mt)*(unit-F(.55*ramp(1500,150,l))*mt);
                 if (survey) cut*=pick(s.finer>zero,F(.6)*smooth(-.05,.45,nz.v),unit);      // a measured flank turns too little to break the stripes up: here and there, not a comb
                 cut*=quiet*(unit-F(.8)*smooth(.7,1.3,root(dot(s.slope,s.slope))));      // the flanks of a gully rest too
-                if (any(cut>zero)) {
+                F flow(0);
+                if (streams && l<1200) flow=stream*smooth(.02,.06,turn)*smooth(-.55,.35,nz.v)*F(ramp(1200,600,l)*lerp(.018,.030,small))*rest*quiet*w;
+                if (any(cut>zero) || any(flow>zero)) {
                     const Three<F> side=cross(n,s.earlier*(unit/(turn+F(1e-5))));
                     const auto st=stripes(from.c,x,turned(k,side),1.35,id+3u);
-                    const F deep=cut*w*F(.052*(1-.4*ramp(600,3000,l))*light[std::size_t(k)])*s.inland;
+                    const F deep=cut*w*F(.052*(1-.4*ramp(600,3000,l))*light[std::size_t(k)])*s.inland+flow;
                     add+=deep*F(l)*(st.c-F(.35*ramp(2200,600,l)));     // wide ones do not lower the land between them: a crest, where they end, stood out as a blade
                     s.slope=s.slope-side*(st.s*deep*F(6.8));
                     s.hollow+=cut*st.c*w*F(.16*ramp(12000,300,l));

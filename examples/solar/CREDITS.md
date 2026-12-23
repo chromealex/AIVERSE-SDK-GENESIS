@@ -52,6 +52,7 @@
 | `live/` на сайте | CelesTrak и JPL Horizons, <https://ssd.jpl.nasa.gov/horizons>, обновляются раз в сутки | с указанием источника |
 | `satellites.bin`, `satellites.txt` | CelesTrak, <https://celestrak.org>, по данным U.S. Space Force через Space-Track.org, снимок 17.10.2026 | с указанием источника |
 | `examples/atlas/climate.js`: температура воздуха Земли | ERA5 за 1990–2019, Copernicus Climate Change Service / ECMWF, климатология WeatherBench 2, `tools/reproduce/air_temperature.py`. Contains modified Copernicus Climate Change Service information | CC BY 4.0, с указанием источника |
+| `examples/world/seasons/earth.bin`: снег, лёд моря, влага почвы и тепло Земли по месяцам | ERA5 за 2016–2025, Copernicus Climate Change Service / ECMWF, копия ARCO-ERA5, `tools/seasons/pack.py`. Contains modified Copernicus Climate Change Service information 2026; ни Европейская комиссия, ни ECMWF за это использование не отвечают | CC BY 4.0, с указанием источника |
 | Положения материков Земли в прошлом (`examples/planets/earth-plates.*`) | Cao et al. 2024, Geoscience Frontiers 15, 101922, [Zenodo](https://doi.org/10.5281/zenodo.13628813), изменены: мелкие плиты присоединены к соседним | CC BY 4.0 |
 | Рельеф Земли в прошлом (`examples/planets/earth-past.png`) | Scotese & Wright 2018, PaleoDEM, [Zenodo](https://doi.org/10.5281/zenodo.5460860), изменён: уменьшен и перенесён на сегодняшние места | CC BY 4.0 |
 | `names.json` | названия из [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (`tools/solar/names.txt`); большая часть русских имён задана нами | CC0 1.0 |
@@ -94,7 +95,7 @@
 | Пути луноходов | числа из публикаций, список в `docs/lunar-sites.md`; для «Юйту» и «Юйту-2» прочитаны по картам Phil Stooke, сами карты не копировались | числа |
 | Астронавт и посадочная ступень | NASA 3D Resources, астронавт: DigitalSpace Corporation | свободно, с указанием NASA |
 | Рельеф Олимпа в `mars/heights` | HRSC and MOLA Blended DEM 200 m v2: Fergason, Hare, Laura, 2018, USGS Astrogeology; камера HRSC аппарата Mars Express, ESA/DLR/FU Berlin; пересчитан на свою сетку, дыры закрыты высотами MOLA | CC BY-SA 3.0 IGO, `heights.bin` и `heights.json` тоже |
-| Светлота Марса в `mars/heights` | мозаики Viking 925 м и MDIM2.1 232 м, NASA/JPL/USGS Astrogeology | общественное достояние |
+| Светлота Марса в `mars/heights` | мозаика Viking 925 м, NASA/JPL/USGS Astrogeology; у Олимпа дневная тепловая съёмка THEMIS аппарата Mars Odyssey, 100 м, NASA/JPL/ASU | общественное достояние |
 | Рельеф и цвет Марса, рельеф Венеры | MGS MOLA, Viking, Magellan: NASA, JPL, USGS Astrogeology | общественное достояние |
 | Пути марсоходов и вертолёта | NASA/JPL-Caltech | с указанием источника |
 

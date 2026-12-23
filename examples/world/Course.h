@@ -330,7 +330,13 @@ public:
         if(near_ && (!aimed_ || climb_.on)) land(w);
         if(glide_.on) slide(dt);
         else {
-            if(std::fabs(speed_)>1e-3) { const double s=clamp(speed_*std::min(1.,dt*9),-6*dt,6*dt); speed_-=s; if(aimed_) grab(w); zoom(w,std::exp(s)); still_=.8; } else { speed_=0; if(aimed_ && (still_-=dt)<0) aimed_=false; }
+            // A click of a mouse's wheel is a step: its way is gone with a speed that grows and fades, or the picture would be knocked at every click.
+            if(!speed_) pull_=0;
+            if(std::fabs(speed_)>1e-3 || std::fabs(pull_)>2e-3) {
+                constexpr double c=12; const double was=speed_, e=std::exp(-c*dt), q=(c*was-pull_)*dt; double left=(was+q)*e; pull_=clamp((pull_+c*q)*e,-6,6);
+                if(left*was<0) left=pull_=0;      // turned back half way: it stops there and does not swing
+                const double s=clamp(was-left,-6*dt,6*dt); speed_=was-s; if(aimed_) grab(w); zoom(w,std::exp(s)); still_=.8;
+            } else { speed_=pull_=0; if(aimed_ && (still_-=dt)<0) aimed_=false; }
             sail(w,b,dt); settle(w,b,dt);
         }
         // Far out the pointer lets go of a point that was not the ground, and the body comes back to the middle.
@@ -355,7 +361,7 @@ public:
     double progress() const { return trip_.on && trip_.path.length>0 ? trip_.s/trip_.path.length : goal_>=0 ? 0 : 1; }
     const Spot& spot() const { return spot_; }
     /// Still moving by itself: frames are needed.
-    bool moving() const { return flying() || glide_.on || climb_.on || turning_ || toDay_ || slack_ || speed_ || aimed_ || homing() || gap_<1 || margin_<1 || sail_[0] || sail_[1] || std::fabs(want_[0]-have_[0])+std::fabs(want_[1]-have_[1])+std::fabs(want_[2]-have_[2])>1e-4; }
+    bool moving() const { return flying() || glide_.on || climb_.on || turning_ || toDay_ || slack_ || speed_ || pull_ || aimed_ || homing() || gap_<1 || margin_<1 || sail_[0] || sail_[1] || std::fabs(want_[0]-have_[0])+std::fabs(want_[1]-have_[1])+std::fabs(want_[2]-have_[2])>1e-4; }
 
 private:
     struct Climb { bool on=false, quick=false; double t=0, top=0; };
@@ -374,12 +380,12 @@ private:
     Spot spot_;
     std::optional<Spot> then_;
     bool overview_=true, turning_=false, turnQuick_=false, toDay_=false, ready_=true, fresh_=true;
-    double slack_=0, shift_=-1, speed_=0, far_=1, radius_=1, ground_=0, head_=0, tilt_=0;
+    double slack_=0, shift_=-1, speed_=0, pull_=0, far_=1, radius_=1, ground_=0, head_=0, tilt_=0;
     static constexpr double kAir=1.42, kPole=1.48;   // kPole: the overview may be dragged so near a pole
     // What the pointer holds while the wheel turns. Ground: a point of the body, which turns under the camera until the point is under the pointer again.
     // Loose: a point of something else; then the camera looks at `aside_`, from the centre of the body, and moves without turning.
     enum Grip { None, Nothing, Beside, Ground, Loose } grip_=None;
-    Aim aim_; bool near_=false; Vec eye_, ray_; Axes own_; double lift_=0, rise_=0, nod_=0, keep_=1e30, from_=1;     // from_: how far the held point was when it was taken; keep_: whoever came lower over the ground than the foot would let it is not pushed up
+    Aim aim_; bool near_=false; Vec eye_, ray_; Axes own_; double lift_=0, rise_=0, nod_=0, keep_=1e30, from_=1, floor_=0;     // from_: how far the held point was when it was taken; keep_: whoever came lower over the ground than the foot would let it is not pushed up
         // the straight way close to the ground
     bool aimed_=false, free_=false, open_=false;       // open_: free among the planets and belts of a star
     double still_=0; Vec point_, aside_;
@@ -501,7 +507,7 @@ private:
             if(std::isnan(other)) other=length(eye+d*t)<(b.craft ? b.radius : b.gas) ? t : -1;
         } else if(b.level<=0 && b.span<=0 && !free_ && !gaze_ && spot_.distance<b.radius*kNear) {
             solid=meet(w,b,eye,d); if(solid<=0) { if(near_) { land(w); grip_=Nothing; } return; }      // over the horizon: to the ground in the middle
-            point_=eye+d*solid; grip_=Ground; climb_={}; turning_=false; eye_=eye; ray_=d; lift_=nod_=0; if(!near_) rise_=0; keep_=std::max(view_.altitude,.012); from_=solid; near_=true; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; return;
+            point_=eye+d*solid; grip_=Ground; climb_={}; turning_=false; eye_=eye; ray_=d; lift_=nod_=0; if(!near_) rise_=0; keep_=std::max(view_.altitude,.012); from_=solid; floor_=under(w); near_=true; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; return;
         } else {
             double R=b.radius+w.skin(on_,course::unit(eye),clamp_(spot_.distance));
             for(int k=0;k<12;++k) { solid=ball(eye,d,R); if(solid<=0) break; const double next=b.radius+w.skin(on_,course::unit(eye+d*solid),clamp_(solid)); if(std::fabs(next-R)<1e-3) break; R+=(next-R)*(k<6 ? 1 : .5); }
@@ -536,13 +542,17 @@ private:
     void close(const Worlds& w, double f) {
         // A stone on the way is what the eye comes to: it holds that point of it now, on the same line of sight. It may have come only when the eye got near.
         if(f<1) { const Anchor b=w.anchor(on_); const Vec eye=b.axes.in(view_.eye), d=course::unit(point_-eye); const double t=w.stone(on_,eye,d,length(point_-eye)-.001);
-            if(t>0) { point_=eye+d*t; eye_=eye; ray_=d; lift_=nod_=0; keep_=std::max(view_.altitude,.012); from_=t; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; } }
+            if(t>0) { point_=eye+d*t; eye_=eye; ray_=d; lift_=nod_=0; keep_=std::max(view_.altitude,.012); from_=t; floor_=under(w); own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; } }
         const double s=length(point_-eye_), r=length(eye_), h=std::max(r-w.anchor(on_).radius-w.ground(on_,eye_*(1/r),clamp_(s)),.05);
         const double to=std::max(s+(f-1)*std::min(s,h*30),std::min(s,w.anchor(on_).closest)); eye_=point_-ray_*to;
     }
     /// What stays free under the eye t metres from the held point; never more than it had where it took hold, or the first click at a far slope would throw it up and it would not come back to its height.
     double room(double t) const { return std::max(std::min(course::clamp(t*.1,.012,40.),keep_*std::max(1.,t/from_))*margin_,.005); }
+    /// How high the ground lies under the held point.
+    double under(const Worlds& w) const { return w.ground(on_,course::unit(point_),clamp_(.012)); }
     void hover(const Worlds& w, const Anchor& b, double dt) {
+        // The true ground came in place of a rough one: close to it the eye goes with it, or it would hang over a hollow or sit in a hill.
+        if(const double now=under(w), by=now-floor_;by!=0) { floor_=now; if(std::fabs(by)>length(point_-eye_)*.25) { const Vec up=course::unit(point_); point_=point_+up*by; eye_=eye_+up*by; } }
         const double s=length(point_-eye_), k=clamp_(s), v=speed_*9; const auto need=[&](double t) { const Vec p=point_-ray_*t; const double r=length(p), m=room(t); return b.radius+w.ground(on_,p*(1/r),k)+m-r; };
         margin_=std::min(1.,margin_+dt*.6);
         // What the way of the next moments asks for, the nearer the more: the eye is up before the slope is there.

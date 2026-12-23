@@ -70,7 +70,5 @@ if __name__ == "__main__":
     north, south, west, east = CLOSE
     mount = np.rint(fine_heights(north, south, west, east, CLOSER) / 2).astype(np.int16) * 2
     corners = [(y, x) for y in range(0, mount.shape[0] - SIZE + 1, STRIDE) for x in range(0, mount.shape[1] - SIZE + 1, STRIDE)]
-    near = np.concatenate([near, [mount[y:y + SIZE, x:x + SIZE] for y, x in corners]])
-    per = [FINE] * len(spots) + [CLOSER] * len(corners)
-    spots += [((90 - north) * CLOSER + y, (west + 180) * CLOSER + x) for y, x in corners]
-    write(whole, near, spots, Path(sys.argv[1]), UNIT, (FINE, 1), "MOLA MEGDR 463 m, MOLA Team, GSFC/USGS; HRSC and MOLA 200 m, ESA/DLR/FU Berlin/GSFC/USGS", {"nearM": 1000, "per": per}, radiusM=3389500)
+    closer = {"perDegree": CLOSER, "corners": [c for y, x in corners for c in ((90 - north) * CLOSER + y, (west + 180) * CLOSER + x)], "pieces": [mount[y:y + SIZE, x:x + SIZE] for y, x in corners]}
+    write(whole, near, spots, Path(sys.argv[1]), UNIT, (FINE, 1), "MOLA MEGDR 463 m, MOLA Team, GSFC/USGS; HRSC and MOLA 200 m, ESA/DLR/FU Berlin/GSFC/USGS", closer, radiusM=3389500, nearM=1000)

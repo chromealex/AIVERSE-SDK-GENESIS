@@ -40,7 +40,7 @@ inline constexpr Plume kPlumes[]={
     // Io. Heights: Pele, Prometheus, Ra: McEwen et al. 1997; Tvashtar, Thor: Turtle et al. 2004; Pillan, Masubi: Lopes 2015. The others are
     // dust plumes, "typically less than 100 km" (Geissler, McMillan 2008).
     {"io","pele",-18.72,104.72,Plume::Umbrella,Plume::Measured,300e3,560e3,{.86f,.62f,.42f},.055f,9000,0,0,0,0,1979},
-    {"io","prometheus",-1.52,206.07,Plume::Umbrella,Plume::Measured,75e3,125e3,{.80f,.86f,1.f},.24f,5200,3000,0,0,0,1996},
+    {"io","prometheus",-1.52,206.07,Plume::Umbrella,Plume::Measured,75e3,125e3,{.80f,.86f,1.f},.18f,5200,3000,0,0,0,1996},
     {"io","tvashtar",62.77,236.47,Plume::Umbrella,Plume::Measured,330e3,520e3,{.70f,.82f,1.f},.075f,14000,0,0,0,0,2007},
     {"io","loki",17.9,57.4,Plume::Umbrella,Plume::Seen,90e3,140e3,{.92f,.88f,.80f},.16f,100e3,-194.37e3,-153.13e3,0,0,1979},
     {"io","amirani",24.47,245.32,Plume::Umbrella,Plume::Seen,80e3,120e3,{.86f,.88f,.95f},.17f,5000,0,0,0,0,1979},
@@ -138,19 +138,37 @@ inline const std::vector<Jet>& jetsOfEnceladus() {
     return all;
 }
 
+/// The crack a suspected plume of Europa would rise from. Nobody has seen it: its line, its jets and its walls are drawn.
+struct Cleft {
+    static constexpr double kHalf=8000; struct Spout { Vec at, up, axis; float strength=1; };
+    Axes3 axes; Vec on, over; std::uint32_t seed=0; std::vector<Spout> jets;
+    double sway(double a) const { return 170*Stripes::wave(a/2600,seed)+42*Stripes::wave(a/610,seed+1)+9*Stripes::wave(a/95,seed+2)+2.4*Stripes::wave(a/21,seed+3); }
+    static const Cleft& of(std::size_t plume) {
+        static const auto all=[] { std::array<Cleft,std::size(kPlumes)> out; std::uint32_t n=0;
+            for (std::size_t i=0;i<out.size();++i) { if (kPlumes[i].kind!=Plume::Vapour) continue;
+                Cleft& c=out[i]; c.seed=700+31*n; c.axes=standing(direction(kPlumes[i].lat,kPlumes[i].lon)); const double az=(60+75.*n++)*kPi/180, R=1560.8e3;
+                c.on=c.axes.east*std::sin(az)+c.axes.north*std::cos(az); c.over=cross(c.axes.up,c.on);
+                for (int k=0;k<14;++k) { const auto luck=[&](std::uint32_t s) { return Stripes::wave(k*1.7+.31,c.seed+s); };      // in three bunches, as at Enceladus
+                    const double a=(k%3-1)*4300+(k-6.5)*150+900*luck(10); Spout o; o.at=normalize(c.axes.up+(c.on*a+c.over*c.sway(a))*(1/R)); o.up=o.at;
+                    o.axis=normalize(o.up+c.on*(.16*luck(11))+c.over*(.13*luck(12))); o.strength=float(std::clamp(.75+.75*luck(13),.18,1.4)); c.jets.push_back(o); } }
+            return out; }();
+        return all[plume];
+    }
+};
+
 /// Where the lava of a plume of Io lies: the axes of its middle.
 inline Axes3 lakeOf(const Plume& p, double R) { const auto a=standing(direction(p.lat,p.lon)); return standing(normalize(a.up+a.east*(p.lavaEast/R)+a.north*(p.lavaNorth/R))); }
 
 class Vented final : public Surface {
 public:
-    static bool knows(std::string_view name) { return name=="Enceladus" || name=="Io" || name=="Triton"; }
+    static bool knows(std::string_view name) { return name=="Enceladus" || name=="Io" || name=="Triton" || name=="Europa"; }
     static std::unique_ptr<Surface> over(std::unique_ptr<Surface> land, std::string_view name) {
         if (!land || !knows(name)) return land;
         return std::make_unique<Vented>(std::move(land),name);
     }
     Vented(std::unique_ptr<Surface> land, std::string_view name) : land_(std::move(land)), R_(land_->radius()), ice_(name=="Enceladus") {
-        for (const auto& p:kPlumes) if (std::string_view(p.body)==(name=="Io" ? "io" : name=="Triton" ? "triton" : "")) {
-            const auto a=standing(direction(p.lat,p.lon)); const double wide=p.lava>3e4 ? 210e3 : p.lava*4; spots_.push_back({&p,a,lakeOf(p,R_),p.kind==Plume::Wind ? 26000. : std::max(wide+std::hypot(p.lavaEast,p.lavaNorth),3000.),wide});
+        for (const auto& p:kPlumes) if (std::string_view(p.body)==(name=="Io" ? "io" : name=="Triton" ? "triton" : name=="Europa" ? "europa" : "")) {
+            const auto a=standing(direction(p.lat,p.lon)); const double wide=p.lava>3e4 ? 210e3 : p.lava*4; spots_.push_back({&p,a,lakeOf(p,R_),p.kind==Plume::Wind ? 26000. : p.kind==Plume::Vapour ? Cleft::kHalf+1800 : std::max(wide+std::hypot(p.lavaEast,p.lavaNorth),3000.),wide});
         }
         if (ice_) for (const auto& j:jetsOfEnceladus()) { mouths_.push_back(j.at); axes_.push_back(standing(j.at)); }
     }
@@ -187,6 +205,14 @@ private:
         const auto fade=[](double t) { return t*t*t*(t*(t*6-15)+10); }; const auto mix=[](double a, double b, double t) { return a+(b-a)*t; };
         return mix(mix(corner(0,0),corner(1,0),fade(u)),mix(corner(0,1),corner(1,1),fade(u)),fade(w))*1.5;
     }
+    /// Angular lumps that broke off a wall, up to l metres wide, one in a cell of the plane at most; `share` of the cells have one.
+    static double blocks(double x, double y, double l, double share, std::uint32_t s) {
+        const double cell=l*1.45, i=std::floor(x/cell), j=std::floor(y/cell); std::uint32_t h=s*0x9E3779B1u^std::uint32_t(std::int64_t(i))*0x85EBCA77u; h^=h>>15; h=(h^std::uint32_t(std::int64_t(j)))*0xC2B2AE3Du; h^=h>>13; h*=0x27D4EB2Fu; h^=h>>16;
+        if ((h&255u)/255.>share) return 0;
+        const double r=cell*(.10+.24*((h>>8)&255u)/255.), a=((h>>16)&255u)*.0246, u=x/cell-i-.5, v=y/cell-j-.5, ox=(((h>>24)&15u)/15.-.5)*.3, oy=((h>>28)/15.-.5)*.3;
+        const double p=std::fabs((u-ox)*std::cos(a)+(v-oy)*std::sin(a))*cell, q=std::fabs((v-oy)*std::cos(a)-(u-ox)*std::sin(a))*cell*1.25, d=std::max({p,q,(p+q)*.74});
+        return d>=r ? 0 : r*.85*std::min(1.,(1-d/r)*2.6)*(1-.25*p/r);
+    }
     static void tint(Cover& c, const double* linear, double k) { for (int i=0;i<3;++i) { const double was=c.color[i]/255., v=was*was*(1-k)+linear[i]*k; c.color[i]=std::uint8_t(std::lround(std::sqrt(std::clamp(v,0.,1.))*255)); } }
     double shape(Vec d, double step, double land, Cover* c, const std::vector<int>* near=nullptr) const { return ice_ ? stripe(d,step,c,near) : spots(d,step,land,c); }
 
@@ -205,6 +231,9 @@ private:
             double form=-deep*(t*t*(1.65-.65*t))+105*(1+.5*Stripes::wave(a/2600,s+6))*std::exp(-std::pow((std::fabs(x)-Stripes::kRidge*wide)/560,2));
             const double wall=ramp(1.1,.75,bent)*ramp(.02,.12,bent);
             if (wall>0) form+=wall*(26*grain(300,x,a*.35,300,s+8)+11*grain(90,x,a*.5,90,s+9)+4.2*grain(28,x,a,28,s+10)+1.3*std::fabs(grain(9,x,a,9,s+11))+.45*grain(3,x,a,3,s+12));
+            // Slides run down the walls side by side; what they brought lies in blocks at the foot and thins out up to the plain.
+            if (wall>0) form+=wall*(7*grain(85,a,x*.16,85,s+90)+3*grain(30,a,x*.2,30,s+91));
+            const double strewn=ramp(1.5,.55,bent)*(.30+.35*wavy(x,a,600,s+92)); if (strewn>0) for (const double l:{52.,21.,8.5,3.4,1.4}) { const double on=seen(l*.6); if (on<=0) break; form+=on*blocks(x+13*l,a,l,strewn*(l>40 ? .2 : 1),s+unsigned(l)); }
             // Lesser cracks run along the great one.
             if (seen(60)>0) for (int k=0;k<4;++k) { const double off=(k<2 ? 1 : -1)*(260+430*(k&1)+90*Stripes::wave(a/1500,s+20u+std::uint32_t(k)))+18*Stripes::wave(a/130,s+30u+std::uint32_t(k)), y=std::fabs(x-off); if (y>140) continue; const double w=5+4*Stripes::wave(a/300,s+40u+std::uint32_t(k)); form-=seen(12)*14*ramp(w+3,w*.3,y)*ramp(-.1,.4,Stripes::wave(a/2100,s+50u+std::uint32_t(k)));
                 form+=seen(60)*6*std::exp(-std::pow((y-34)/22,2)); }
@@ -213,16 +242,17 @@ private:
             const double open=ramp(half+1.1,half-.5,y);
             if (y<140 && seen(60)>0) form+=seen(60)*13*std::exp(-std::pow(y/30,2))*(1+.4*wavy(x,a,24,s+16));
             if (y<40 && seen(12)>0) form+=seen(12)*2.4*std::exp(-std::pow((y-half-2.4)/2.6,2))*(1+.6*wavy(x,a,5,s+17))+.16*grain(1.2,x,a,1.2,s+18)*ramp(40,6,y);
-            form-=seen(8)*open*70;
+            form-=seen(8)*open*12;
             h+=form*ends;
             if (c) {
-                const double fresh=ramp(2600,300,std::fabs(x))*ends, snow[3]{.86,.90,.94}, blue[3]{.44,.66,.80}, black[3]{.015,.03,.05};
+                const double fresh=ramp(2600,300,std::fabs(x))*ends, snow[3]{.76,.79,.82}, blue[3]{.44,.66,.80}, firn[3]{.58,.68,.76}, black[3]{.015,.03,.05};
                 tint(*c,snow,.55*fresh);                                                        // new snow
                 const double bare=wall>0 ? wall*ramp(-.15,.45,wavy(x,a*.4,420,s+60)+.5*grain(60,x,a,60,s+61)) : 0;
-                tint(*c,blue,.62*bare*ends); c->ice=std::max(c->ice,std::uint8_t(std::lround(190*bare*ends)));
+                tint(*c,firn,.40*bare*ends); c->ice=std::max(c->ice,std::uint8_t(std::lround(60*bare*ends)));
+                c->open=std::min(c->open,std::uint8_t(std::lround(255*(1-.48*t*ends))));      // the other wall takes a part of the sky
                 tint(*c,blue,.75*ramp(half+7,half+1,y)*seen(8)*ends);
                 tint(*c,black,(step>4 ? std::min(2*half/step,1.)*ramp(half+step,0,y)*.7 : open*.95)*ends);     // where a mesh is too coarse the crack is a dark line
-                c->snow=std::max(c->snow,std::uint8_t(std::lround(235*fresh*(1-bare))));
+                c->snow=std::max(c->snow,std::uint8_t(std::lround(235*fresh*(1-.55*bare))));
             }
         }
         // Where a geyser stands the crack opens into a mouth.
@@ -230,7 +260,7 @@ private:
             const std::size_t i=near ? std::size_t((*near)[n]) : n;
             const Vec o=(d-mouths_[i])*R_; const double r=length(o); if (r>400) continue;
             const auto& f=axes_[i]; const double x=dot(o,f.east), y=dot(o,f.north), size=11+7*Stripes::wave(double(i)*1.9,71), e=r*(1+.24*wavy(x,y,15,std::uint32_t(i)+80)+.10*wavy(x,y,4,std::uint32_t(i)+81)*seen(4));
-            h+=seen(90)*17*std::exp(-std::pow(r/85,2))+seen(24)*4*std::exp(-std::pow((e-size-5)/6,2))-seen(14)*52*ramp(size+2,size*.35,e);
+            h+=seen(90)*17*std::exp(-std::pow(r/85,2))+seen(24)*4*std::exp(-std::pow((e-size-5)/6,2))-seen(14)*16*ramp(size+2,size*.35,e);
             if (c) { const double blue[3]{.40,.64,.80}, black[3]{.012,.025,.045}; tint(*c,blue,.7*ramp(size+16,size,e)*seen(14)); tint(*c,black,.93*ramp(size*.95,size*.45,e)*seen(14)); }
         }
         return h;
@@ -285,6 +315,24 @@ private:
         return s.level=sum-(R>3e4 ? 420 : 240);
     }
 
+    /// A trough between two low ridges, the open crack on its floor, frost that fell back round it.
+    static double cleft(const Cleft& q, Vec o, double, double, double step, Cover* c) {
+        const auto seen=[&](double l) { return ramp(1.5,3.5,l/step); };
+        const double a=dot(o,q.on), x=dot(o,q.over)-q.sway(a), y=std::fabs(x), ends=ramp(Cleft::kHalf,Cleft::kHalf*.8,std::fabs(a)); const auto k=q.seed+40;
+        if (ends<=0) return 0;
+        const double wide=1+.25*Stripes::wave(a/1900,k), half=3.6+1.8*Stripes::wave(a/57,k+1)+.8*Stripes::wave(a/11,k+2), bent=y/wide+22*wavy(x,a,190,k+3)*seen(190);
+        double h=-95*std::exp(-std::pow(bent/150,2))+38*(1+.4*Stripes::wave(a/800,k+4))*std::exp(-std::pow((bent-330)/120,2)), open=ramp(half+1,half-.5,y);
+        const double wall=ramp(330,240,bent)*ramp(20,60,bent); if (wall>0) h+=wall*(9*wavy(x,a*.5,70,k+5)*seen(70)+3.4*wavy(x,a*.6,22,k+6)*seen(22)+1.1*wavy(x,a,7,k+7)*seen(7)+.3*wavy(x,a,2.2,k+8)*seen(2.2));
+        const double strewn=ramp(520,120,bent)*(.32+.3*wavy(x,a,500,k+20)); if (strewn>0) for (const double l:{34.,14.,5.5,2.2}) { const double on=seen(l*.6); if (on<=0) break; h+=on*blocks(x+13*l,a,l,strewn*(l>30 ? .4 : 1),k+unsigned(l)); }
+        if (y<40) h+=seen(12)*2.2*std::exp(-std::pow((y-half-2.4)/2.4,2))*(1+.6*wavy(x,a,5,k+9))+.15*wavy(x,a,1.2,k+10)*seen(1.2)*ramp(40,6,y);
+        double hole=0; if (step<8) for (const auto& j:q.jets) { const Vec e=o-(j.at-q.axes.up)*1560.8e3; const double r=length(e)*(1+.2*wavy(x,a,14,k+11)); if (r<40) hole=std::max(hole,ramp(13,5,r)); }
+        open=std::max(open,hole); h-=seen(8)*open*(12+4*hole);
+        if (c) { const double frost[3]{.80,.86,.92}, blue[3]{.42,.62,.78}, black[3]{.015,.03,.05}, fresh=std::exp(-std::pow((y+300*wavy(x,a,900,k+12)*seen(900))/900,2)-std::pow(a/4600,2))*(.7+.5*wavy(x,a*.6,1500,k+15)*seen(1500));
+            c->open=std::min(c->open,std::uint8_t(std::lround(255*(1-.40*std::exp(-std::pow(bent/210,2))*ends)))); tint(*c,frost,.2*fresh); tint(*c,blue,.45*wall*ends*ramp(-.1,.5,wavy(x,a*.5,140,k+13))); tint(*c,blue,.7*ramp(half+6,half+1,y)*seen(8)*ends); tint(*c,black,(step>4 ? std::min(2*half/step,1.)*ramp(half+step,0,y)*.7 : open*.95)*ends);
+            c->snow=std::uint8_t(std::clamp<int>(std::max<int>(c->snow,int(std::lround(130*fresh*(.55+.45*wavy(x,a,420,k+14)*seen(420))*(1-open)))),0,255-c->ice)); }
+        return h*ends;
+    }
+
     double spots(Vec d, double step, double land, Cover* c) const {
         const auto seen=[&](double l) { return ramp(1.5,3.5,l/step); }; double h=0;
         for (std::size_t i=0;i<spots_.size();++i) {
@@ -297,7 +345,8 @@ private:
                 h+=seen(500)*38*std::exp(-std::pow(r/420,2))+seen(60)*9*std::exp(-std::pow((e-size-16)/18,2))-seen(60)*70*ramp(size+6,size*.4,e);
                 if (c) { const double a=std::max(down,0.)+std::max(-down,0.)*4, soot=std::exp(-std::pow(a/9000,1.2)-std::pow(over/(900+.22*std::fabs(down)),2))*(.75+.5*wavy(down*.3,over,1700,k+2)+.25*wavy(down*.3,over,380,k+3)*seen(380));
                     const double dark[3]{.12,.10,.085}, hole[3]{.02,.018,.016}; tint(*c,dark,std::clamp(.72*soot,0.,.85)); tint(*c,hole,.9*ramp(size,size*.5,e)*seen(60)); c->snow=std::uint8_t(c->snow*(1-std::clamp(soot,0.,1.))); }
-            } else if (s.plume->lava>0) h+=patera(i,d,step,land,c);
+            } else if (s.plume->kind==Plume::Vapour) h+=cleft(Cleft::of(std::size_t(s.plume-kPlumes)),o,x,y,step,c);
+            else if (s.plume->lava>0) h+=patera(i,d,step,land,c);
         }
         return h;
     }

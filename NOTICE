@@ -74,6 +74,11 @@ saturated, reduced.
 
 The bodies in examples/world/town/street/people.bin are derived from the base mesh and
 targets of MakeHuman (github.com/makehumancommunity/makehuman), released under CC0 1.0.
+How they walk is captured from people: the data used in this project was obtained from
+mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217 (Carnegie Mellon
+University Graphics Lab Motion Capture Database; free to use, also in products that are sold,
+but not to be resold as motion data; BVH conversion by B. Hahne). Trials: see GAITS in
+tools/street/people.py.
 
 examples/world/traces.txt: the searched sea floor, the 7th arc and the finds of flight MH370
 are taken from mh370-open-search-map (github.com/lilani-dk/mh370-open-search-map), CC BY 4.0,
@@ -136,7 +141,8 @@ MOLA Team, NASA/GSFC, mosaic of USGS Astrogeology, public domain; around Olympus
 MOLA Blended Digital Elevation Model at 200 m v2" (Fergason, Hare and Laura, 2018, USGS
 Astrogeology), stereo pictures of HRSC on Mars Express, ESA/DLR/FU Berlin: CC BY-SA 3.0 IGO,
 resampled, gaps filled from MOLA. heights.bin and heights.json stay under that licence. The tones
-in them: Viking Colorized Global Mosaic 925 m and MDIM2.1 232 m, NASA/JPL/USGS, public domain.
+in them: Viking Colorized Global Mosaic 925 m, NASA/JPL/USGS, and THEMIS-IR Day Global
+Mosaic 100 m v12 of Mars Odyssey, NASA/JPL/ASU, public domain.
 tools/reproduce/lunar/EarthSamples.inc holds colours of examples/planets/earth-photo.jpg,
 made from Copernicus Sentinel data as above.
 
@@ -150,8 +156,9 @@ published with the site are a derived database under the same licence. Built-up 
 WorldCover, as above. Night lights: Black Marble, NASA Earth Observatory.
 
 examples/catalog/archive.csv: NASA Exoplanet Archive, operated by the California Institute
-of Technology under contract with NASA. Contents of examples/atlas/climate.js: modified
-Copernicus Climate Change Service information (ERA5, through WeatherBench 2), CC BY 4.0;
+of Technology under contract with NASA. Contents of examples/atlas/climate.js (through
+WeatherBench 2) and of examples/world/seasons/earth.bin (through ARCO-ERA5): modified
+Copernicus Climate Change Service information (ERA5), CC BY 4.0;
 neither the European Commission nor ECMWF is responsible for any use of it. Sea temperature
 in examples/atlas/sea/surface.json: NOAA OISST v2.1.
 
