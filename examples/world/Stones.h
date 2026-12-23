@@ -118,7 +118,7 @@ public:
         if (over_>=0 && ready_==f.seconds && readyBody_==f.body) return;
         if (f.seconds!=now_) { now_=f.seconds; wants_.clear(); wanted_=have_=0; trim(); left_=instant_ ? 1<<20 : 24; changes_=town_.changes ? town_.changes() : 0; }
         auto& v=views_[f.body];
-        v.drawn=0;
+        v.drawn=0; v.close=1e300; v.eye=f.eye;
         if (!points_.valid() || !grounds_.contains(f.body) || f.altitude>quality_.reach*planet::Scree::kLargest || (f.altitude<-1 && over_<0)) return;
         const double over=over_>=0 ? over_ : f.altitude;
         for (auto& l : v.lists) l.clear();
@@ -149,6 +149,7 @@ public:
         if (town_.glow) { town_.glow(u.lamp); for (int i=0;i<3;++i) u.lamp[i]/=Paving::kStep; }
         u.view[0]=float(pixel); u.view[1]=float(f.radius);
     }
+    double brush(int body, Vec eye, double) const override { const auto i=views_.find(body); return i==views_.end() || !i->second.drawn ? 1e300 : std::max(i->second.close-planet::length(eye-i->second.eye),0.); }
     void submit(aiverse::render::Renderer3D& r, const Frame&) override { renderer_=&r; }
     /// The eye is so many metres over the bed of the sea, below zero: it is not under water. There the stones are part of the ground's
     /// sheet, and the layer of the deep lights them with its lamp.
@@ -206,6 +207,7 @@ private:
     struct View {
         std::vector<Instance> lists[kModels*kLevels];
         std::uint32_t first[kModels*kLevels]{}, count[kModels*kLevels]{};
+        double close=1e300; Vec eye;                                    // metres to the nearest stone in sight, seen from there
         gfx::TextureHandle sheet; int rows=0;
         Block block{}; Air air; int drawn=0;
     };
@@ -269,6 +271,7 @@ private:
             if (z<-more || x>std::max(z,0.)*wideX+more || y>std::max(z,0.)*wideY+more) continue;
             const double d=std::sqrt(dd), grow=std::clamp((1-d/far)/.3,0.,1.)*age;       // comes out of the ground, does not pop up
             if (grow<=.02) continue;
+            v.close=std::min(v.close,std::max(d-s.size*grow*1.4,0.));
             const double r=s.size*grow, px=r/std::max(d,r)/pixel;
             const int level=px>150 ? 4 : px>55 ? 3 : px>20 ? 2 : px>7 ? 1 : 0;
             Instance i;
@@ -294,7 +297,9 @@ private:
         dev.setTexture(1,v.sheet); dev.setIndexBuffer(index_);
         for (int i=0;i<kModels*kLevels;++i) {
             if (!v.count[i]) continue;
-            const Part& p=parts_[shade ? i-std::min(i%kLevels,1) : i];      // a shadow is one level coarser
+            // The shadow of a small stone is one level coarser: it is read well above the stone and never falls on it. A large one is thrown by the
+            // very model that is seen, or hollows between the two would lie in the shade as dark patches.
+            const Part& p=parts_[shade && i%kLevels==1 ? i-1 : i];
             u.view[2]=float(v.first[i]);
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(points_,p.point*sizeof(Point));
             dev.drawIndexed(p.count,p.index,0,v.count[i]);
