@@ -803,7 +803,7 @@ private:
                 if (street ? d>town : d*(t.age<0 ? 5.f : 1.f)>reach) continue;
                 if (d>all && !planet::woodStays(t.a)) continue;
                 const Form& form=l.forms[std::size_t(t.model)]; const float H=street ? t.keep-kStreet : form.size.x*1.35f, r=H*.6f+(street ? t.age*10 : form.size.y*1.9f)*1.3f;
-                if (d<shadowReach_+r) quad(casting_,std::uint32_t(i));
+                if (f.kept ? s.d<=shadowReach_ : d<shadowReach_+r) quad(casting_,std::uint32_t(i));
                 const float cx=x+float(up.x)*H*.5f, cy=y+float(up.y)*H*.5f, cz=z+float(up.z)*H*.5f; bool in=s.seen;
                 for (const auto& p:side) in&=p[0]*cx+p[1]*cy+p[2]*cz+p[3]>-r*p[4];
                 if (in) quad(sifted_,std::uint32_t(i));
