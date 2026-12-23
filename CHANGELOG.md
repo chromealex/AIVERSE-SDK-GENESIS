@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: [gas giants of other stars](docs/giants.md#рисунок-у-каждой-свой) each have a drawing of their own, worked out on the page from the planet's seed and numbers: how many bands and how wide, winds, storms and their places, colours, haze. Before, all of them had the same eddies at the same places and a dotted ripple. The map takes half the memory it did.
+- Site: the scale of layers on the way down into a giant now stands for every gas planet, computed and invented ones too, and reaches the middle: clouds, hot gas, liquid and metallic hydrogen, core, with the depth of each. Giants of other stars have insides (a model) and can be entered down to the core.
 - Site: a crossfade between pages that the browser called off no longer shows the card "The live view has stopped".
 - Engine pin raised to AIVERSE `aba3bbed`: branch 5.2.0, which holds release 5.1.0, the sea, grown trees and sun shadows that came after it, and the surf without teeth (PR 673). The browser is no longer asked for WebGL errors every frame (PR 665).
 - World viewer: [15 nebulae](docs/nebulae.md) one flies through: Orion, the Pillars of Creation, the Crab around its pulsar, the Ring and others as volumes of gas and dust at their measured places and size. The view from Earth is the photograph, the depth is drawn and said to be so; colours as on photographs or as the eye would see them (`Nebulae.h`, `tools/world/nebulae.py`, `examples/site/nebulae.js`).
