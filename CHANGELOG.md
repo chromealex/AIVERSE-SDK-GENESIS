@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the three planets with walking animals have seven kinds each instead of three: browsers, small hunters, horned or woolly grazers and flyers with wings of skin, with the measures GENESIS computed. Their dry open country has trees of its own.
 - World viewer: the clouds of Jupiter and Saturn stand out from 9000 km down, at the places where the volume draws them below 1450 km; before, a flat map was all one saw up there. The Great Red Spot has a closed cover of clouds and its haze is no redder than the Spot ([docs](docs/giants.md)).
 - World viewer: the clouds of the giant planets stay what they are when the camera moves. Their large shapes had been asked for in the axes of the eye, so towers and ridges slid and jumped with every step; now they belong to the planet, and a nearer eye only sees more of them ([docs](docs/giants.md), `giant_steady_check.cpp`).
 - Cities: roads lie on graded ground, level lengthways and across, with a verge beside them, instead of running over humps that the ground thinks up; roads in open country have two lanes and a bare verge, no pavements, kerbs, parked cars or made-up lamps ([docs](docs/cities.md#ровные-дороги-и-дороги-за-городом)).
