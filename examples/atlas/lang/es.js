@@ -4403,6 +4403,7 @@ GENESIS_LANG({
 "Из фильма":"De la película",
 "В фильме":"En la película",
 "Здесь":"Aquí",
+"Неофициальная работа поклонников, не связана с Lucasfilm и Disney.":"Obra no oficial de aficionados, sin relación con Lucasfilm ni Disney.",
 "Это работа поклонников, а не создателей фильма. Все места построены заново по описаниям: кадров, музыки и моделей из фильма здесь нет. Права на фильм принадлежат его владельцам.":"Esto es obra de aficionados, no de los creadores de la película. Todos los lugares se han construido de nuevo a partir de descripciones: aquí no hay imágenes, música ni modelos de la película. Los derechos de la película pertenecen a sus titulares.",
 "Планеты из фильмов":"Planetas de películas",
 "Конец февраля 1986 года. Голубой хвост из газа вытянулся не меньше чем на 50 млн км, рядом желтоватый хвост из пыли. Вдали от Солнца хвоста нет. Яркость нарисована: глаз увидел бы хвост слабее.":"Finales de febrero de 1986. La cola azul de gas se extendía al menos 50 millones de km, y a su lado una cola amarillenta de polvo. Lejos del Sol no hay cola. El brillo es dibujado: el ojo vería la cola más tenue.",

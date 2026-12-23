@@ -45,6 +45,8 @@ def main():
     assert half * 2 == 1400 and narrow * 2 == 75 and abs(2 * 80 * math.sin(math.radians(dish)) - 43) < 1 and all(k in text for k in ("1,4 км шириной", "75 м шириной", "'43 км'"))
     speed = 2 * 3.14159265 * miller["radiusEarth"] * 6371 / miller["surge"]["ridges"] / miller["surge"]["hours"]
     assert abs(speed - 440) < 10 and "440 километров в час" in text, speed
+    # A place can be taken off the site by one line, and the station says whose work it is not.
+    assert re.search(r"^const AWAY = \[[^\]]*\];$", text, re.M) and "не связана с Lucasfilm и Disney" in text
     said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)//[^\n]*$", "", text)) if re.search("[А-Яа-яЁё]", k)} | {"Планеты из фильмов"}
     assert len(said) > 30, len(said)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):

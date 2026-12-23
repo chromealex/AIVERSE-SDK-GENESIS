@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site and world viewer: the [Death Star](docs/film-planets.md) looks as in the film of 1977: tall panels between bright parallels, a deep dish with a flat rim, black shadows, a night side with thousands of lamps, guns along the narrow trench. The page says that it is an unofficial work of fans; one line of `films.js` (`AWAY`) takes a place off the site.
 - World viewer: a chosen place [stands on the screen sooner](docs/world-viewer.md#what-is-loaded-and-in-what-order). Its ground and houses are asked for at the press and not on arrival, the ground first in a packed form of 2 KB a tile (branch `relief`), and a flight over one planet takes about two seconds. The ground of a place in the Alps, Paris, Labrador, on the Moon and Mars is there after 0.4 to 2 s instead of 4 to 8.
 - World viewer: the clouds of a [giant](docs/giants.md#цвет-внизу-из-того-же-рисунка) keep the colour of the place one flies into, over them, between them and below. Before, methane coloured all the light of a cold gas planet the same blue green, whichever band one entered. Bright zones stand higher and closer, dark belts lower and with gaps; softer on Jupiter and Saturn.
 - Site: the picture of a gas planet in the lists and on the card is painted from the same map as the planet in the scene (`GenesisGas.face`), for the invented systems, the catalogue and one's own system. Gas planets of one's own system take their drawing from their seed.
