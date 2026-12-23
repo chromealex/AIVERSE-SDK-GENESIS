@@ -35,8 +35,9 @@
 @container (max-width:290px){.epochs .age b{font-size:15px}.epochs .when{font-size:11px;letter-spacing:-.03em}.epochs .now{padding:0 7px;font-size:12px}.epochs .run{width:30px;height:30px}.epochs .head{gap:5px}}
 @container (max-width:330px){.epochs .say{min-height:82px}.epochs .say p{-webkit-line-clamp:5}.epochs .step{width:24px}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore:has(.epochs:not([hidden])) .galaxy button{width:40px}}
-/* Things of our days: their places, animals and verdicts have no meaning in another age. */
-.explore.epoch :is(.spots,.gauge.life,.name p,.herds){visibility:hidden}
+/* Things of our days: their places and verdicts have no meaning in another age. The animals of that age have: their button, their names and what is known of them (wildlife.js). */
+.explore.epoch :is(.gauge.life,.name p){visibility:hidden}
+.explore.epoch .spots :is(p:not(.past),.clock,div>button:not([data-herds])),.explore:not(.epoch) .spots p.past{display:none}
 /* A low window keeps the scale itself: the words of the chapter wait for more room, else the panel lies on the planet and on its buttons. */
 @media(min-width:821px) and (min-height:501px) and (max-height:760px){.epochs .say{display:none}.explore:has(.epochs:not([hidden])){--epochs:152px}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.spots .craft-button{white-space:nowrap}}
