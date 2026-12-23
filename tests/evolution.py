@@ -16,12 +16,12 @@ sys.path.insert(0, str(ROOT / "examples"))
 def words():
     """Every Russian string of time.js has a line in each dictionary, and every event has its words."""
     page = (ROOT / "examples/atlas/time.js").read_text(encoding="utf-8")
-    keys = set(re.findall(r"T\('((?:[^'\\]|\\.)*)'", page))
+    keys = set(re.findall(r"T\('((?:[^'\\]|\\.)*)'", page + (ROOT / "examples/site/epochs.js").read_text(encoding="utf-8")))
     assert len(keys) > 100, len(keys)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = set(json.loads(f'"{k}"') for k in re.findall(r'^"((?:[^"\\]|\\.)*)":', lang.read_text(encoding="utf-8"), re.M))
         assert not keys - have, (lang.name, sorted(keys - have)[:5])
-    told = set(re.findall(r"^  (\w+):(?:e|\(\)|\(e,d\))=>\[T\(", page, re.M))
+    told = set(re.findall(r"^  (\w+):(?:e|\(\)|\(e,d\))=>", page, re.M))
     story = (ROOT / "examples/evolution.py").read_text(encoding="utf-8")
     said = set(re.findall(r'"id": "(\w+)"', story)) | set(re.findall(r'say\("(\w+)"', story)) | {"runaway", "frozen", "airless", "thaw", "climate", "swallowed", "tip"}
     assert said <= told, said - told
