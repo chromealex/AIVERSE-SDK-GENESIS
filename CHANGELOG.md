@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: a baobab for the savanna, grown by the engine's Terra from a form kept here (`tools/plants/species.h`): a bottle of a trunk, leaves cut like a hand, bark of its own far and near. Not planted yet.
+- Engine pin raised to AIVERSE `65d26da9`: 5.1.0 with PR 671. Far crowns of the engine's grown trees are no longer dark and patchy, and keep closer to the light of the near tree when shadows are on.
 
 - Site: Safari before 16.4 reads the page again (an iPad showed it half empty) and says that the live view needs a newer version; `site.py --publish` refuses scripts with patterns that look back.
 - World viewer: scrub of the town maps is no longer painted as a dark green wood: it lay over the salt of Death Valley with edges like cut paper.
