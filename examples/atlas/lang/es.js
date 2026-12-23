@@ -330,7 +330,7 @@ GENESIS_LANG({
 "1 км":"1 km",
 "10 м":"10 m",
 "Показания":"Lecturas",
-"Дальше":"Más abajo",
+"Дальше":"Siguiente",
 "Дальше: тяжесть и звери":"Más abajo: gravedad y animales",
 "Вернуться на орбиту":"Volver a la órbita",
 "Травоядное на фоне равнины, рядом рейка высотой два метра":"Un herbívoro en una llanura junto a una vara de dos metros",

@@ -330,7 +330,7 @@ GENESIS_LANG({
 "1 км":"1 km",
 "10 м":"10 m",
 "Показания":"Readings",
-"Дальше":"More below",
+"Дальше":"Next",
 "Дальше: тяжесть и звери":"More below: gravity and animals",
 "Вернуться на орбиту":"Back to orbit",
 "Травоядное на фоне равнины, рядом рейка высотой два метра":"A grazer on a plain beside a two-metre pole",
