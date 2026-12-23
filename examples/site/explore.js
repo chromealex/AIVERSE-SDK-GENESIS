@@ -298,7 +298,7 @@ async function clear(w){const me=waiting=mine,t=performance.now();let touched=fa
   for(const u=performance.now();whole&&waiting===me&&mine===me&&!touched&&performance.now()-u<2000&&(performance.now()-u<400||scene.state().share<.9);)await new Promise(ok=>setTimeout(ok,80));waiting=0;sky.removeEventListener('pointerdown',hand,true);}
 let raising=null;                           // the scene is being started: whoever chooses another world meanwhile waits for it
 async function bring(w){
-  tellAll('genesis:leave',{world:w});const me=++mine;box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;const place=arrive;arrive=null;
+  tellAll('genesis:leave',{world:w});const me=++mine;box.classList.remove('near');plaque.hidden=$('#home').hidden=$('#spot').hidden=true;const place=arrive;arrive=null;
   // .31 is half of the scene's angle of view (examples/world/World.cpp, fovY).
   const paint=()=>{const v=stars.view;still.hidden=true;const own=scene&&landed===w&&scene.state().body===w.id;v.ball=own?()=>{const q=scene.state(),a=scene.view.anchor,k=q.radius/q.distance;return k<1?{x:a.x,y:a.y,radius:live.clientHeight/2*Math.tan(Math.asin(k))/Math.tan(.31)}:null;}:null;v.layout(anchor());v.show(w);sky.classList.add('on','flat');clock();height(v);$('#cap').textContent=w.caption;const far=own?scene.state().distance:0;v.follow=far?k=>scene.view.go({distance:far/k,fly:false}):null;};
   if(stars){stars.view.follow=null;stars.view.leave();}sky.classList.remove('flat');
