@@ -79,6 +79,8 @@ EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
 EM_JS(void, pageWreck, (const char* name, int whole), { Module['world'].wreck(UTF8ToString(name), !!whole); });
+EM_JS(void, pageWreckless, (), { Module['world'].wreckless(); });
+EM_JS(void, pageFelled, (), { Module['world'].felled(); });
 EM_JS(void, pageVeil, (int w, int h), { Module['world'].veiled(GLctx,w,h); });
 /// What the page read back is taken here, while nothing of this frame has been sent yet.
 EM_JS(void, pageBefore, (), { Module['world'].before(); });
@@ -105,7 +107,7 @@ class World {
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
-    struct Extra { std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0, close=0; bool behind=false, airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::unique_ptr<Bc7> packing; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
+    struct Extra { std::vector<float> shades; AirModel model; double mieFar=0; int haze=0, smoke=0; std::optional<float3> soil; std::optional<ForestPlan> wood; CloudSky clouds; std::unique_ptr<CloudAir> sheets; double uneven=1.03, gravity=9.81, g=9.81, pressure=101325, day=24; double last=0, close=0, low=0, land=0; bool behind=false, airy=false, cloudy=false, globe=false, pictured=false, mapped=false, sea=false, seen=false; int asked=0; Heaven::Skin skin; gfx::TextureHandle photo, finer; int photoWide=0; std::unique_ptr<Bc7> packing; std::string id, life; double coldC=-19, middleC=15; bool locked=false; int sstWidth=0; std::vector<std::uint8_t> sst; double sstScale=1, sstLow=0; };
     CloudAir vacuum;                            // the same sheets for all bodies without air
     Air bare;                                   // for the sky at the star
     Clouds* clouds=nullptr; Forest* forest=nullptr;
@@ -241,7 +243,7 @@ public:
     int home_=0; Vec eyeOver{0,1,0}; bool shaded=false;
     /// The star that lights a body; of a star, itself.
     int sunOf(int i) const { return std::max(0,space.starOf(hostOf(i))); }
-    bool ready=false, dirty=true;
+    bool ready=false, dirty=true; int breaths=0; double breath=0, breathe=5;       // seconds
     int frames=0, tiles=0;
     double grown_=0, grew_=0;       // the share that is ready, and when it last changed
     bool away=false;                          // the picture is out of the page's window
@@ -512,6 +514,7 @@ public:
         auto trees=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+kShadowGlsl,.bind=[this](gfx::Device&, int) { bindSun(renderer); }},small ? ForestQuality::phone() : ForestQuality{});
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
+        if (forest) forest->felled=[] { pageFelled(); };
         if (cities && forest) forest->town({[this] { return cities->changes+1; },[this](int body, Vec d) { return body==cities->body() && cities->taken(d); },
             [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },cities->lamps});
         if (!belt.init(d)) pageFail(belt.error().c_str());
@@ -526,7 +529,7 @@ public:
         // Ships and aircraft on the bed of the sea: a part of the sheet of the ground, so the sea lies over them.
         auto h=std::make_unique<Wrecks>(Wrecks::Hooks{airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
         if (wrecks=h.get(); !add(std::move(h))) wrecks=nullptr;
-        if (wrecks) { wrecks->normals(true); wrecks->askModel=[](const std::string& n, bool whole) { pageWreck(n.c_str(),whole); }; if (lean) wrecks->fineness(.45); }
+        if (wrecks) { wrecks->normals(true); wrecks->askModel=[](const std::string& n, bool whole) { pageWreck(n.c_str(),whole); }; wrecks->gone=[] { pageWreckless(); }; if (lean) wrecks->fineness(.45); }
         // The sea goes before the clouds that hang over it.
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; },lean);
@@ -1092,7 +1095,7 @@ public:
         if (!forest->model(*dev,q["name"].str(),{{reinterpret_cast<const char*>(bin),std::size_t(size)},q["leaves"].str(),q["relief"].str(),q["bark"].str()})) pageFail(forest->error().c_str());
     }
     void bark(const char* name, int w, int h, const std::uint8_t* rgba, bool repeat) { if (forest) forest->picture(*dev,name,{w,h,rgba},repeat); }
-    void plant(int i) { if (const auto& w=extra[std::size_t(i)].wood; forest && w && !forest->add(i,*w)) pageFail(forest->error().c_str()); dirty=true; }
+    void plant(int i) { if (const auto& w=extra[std::size_t(i)].wood; forest && w && (extra[std::size_t(i)].asked&64) && forest->stocked(*w) && !forest->add(i,*w)) pageFail(forest->error().c_str()); dirty=true; }
     /// How bright the land is by place, linear: 512 by 256 means of the body's picture, coarse enough to change smoothly on the way.
     static constexpr int kShades=512;
     static std::vector<float> shadesOf(int w, int h, const std::uint8_t* rgba) {
@@ -1281,6 +1284,10 @@ public:
         const bool alive=aged<0 && (!era.on || era.today) && wild(near,dir,dt);        // herds are of our days; round a body that is not there they would be looked for without end
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
         const bool waves=busy || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
+        // Safari keeps what is deleted, half a gigabyte and more, as long as the page draws without a stop. After a journey the scene holds its
+        // breath for five seconds (it takes one to three) as soon as all has come and nobody touches it, high up where clouds hardly move, and once more when what was left behind has been given back. Any touch ends that.
+        if (course.moving() || dive.on()) breaths=0;
+        if (breaths<2 && still>(breaths ? 45 : 5) && share>=1 && !waves && !dive.on() && altitude>3e5) { if ((breath+=dt)<breathe) { pageFrame(0); return; } ++breaths; breath=0; } else breath=0;
         const bool blows=clouds && !atOnce && aged<0 && !submerged && extra[std::size_t(near)].seen && R/(R+altitude)/pixel>40 && cloudPace(near)>0;
         if (away || (still>1.2 && !waves && !blows)) { pageFrame(0); return; }
         // At rest only the weather goes on, a few pixels in a second: thirty pictures are enough, on a phone fifteen, and nothing runs hot.
@@ -1310,6 +1317,7 @@ public:
         const double reference=std::max(sunOf(lit)==sun ? length(space.from(sun,lit,jd)) : space.bodies[std::size_t(sun)].radius*215,space.bodies[std::size_t(sun)].radius*3);
         if (cities) cities->light().shown=tracing!=0;       // view.bounce(0) puts out all light that is traced
         const double paved=cities && near==cities->body() && altitude<6000 ? cities->paved(dir,altitude,R) : 0;
+        { const double want=1-.5*clampd((paved-.08)/.25,0,1)*clampd((3000-altitude)/1500,0,1); if (std::fabs(want-ground.town)>.03) { ground.town+=clampd(want-ground.town,-dt*.25,dt*.25); dirty=true; } }
         // Near dry land its own shade counts, not that of the whole world: the highlands of the Moon are ten times as bright as its seas.
         // Under a closed sky the light is given as the eye sees it.
         const auto& shades=extra[std::size_t(near)].shades;
@@ -1434,7 +1442,10 @@ public:
             if (px>30 && x.pictured) need(int(i),32);
             if (px>30 && x.pictured && !lean && (d-b.radius)*pixel<b.radius*.0015) need(int(i),256);      // closer than a dot of the picture of 4096
             if (x.globe && int(i)==near && int(i)!=aged && altitude<b.radius*.05 && altitude<3e4) need(int(i),16);
-            if (forest && x.wood && int(i)!=aged && f.altitude<150000) { need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
+            // Half a minute high above the ground its materials go, far from trees or under the sea the trees; a lower look brings both again.
+            if (f.altitude<1e5) x.low=seconds; else if ((x.asked&16) && seconds-x.low>30) { x.asked&=~16; macro.drop(*dev,int(i)); }
+            if (f.altitude<2e5 && f.altitude>-20) x.land=seconds; else if (forest && (x.asked&64) && seconds-x.land>30 && forest->grows(int(i))) { x.asked&=~64; forest->rest(*dev,int(i)); }
+            if (forest && x.wood && int(i)!=aged && f.altitude<150000 && f.altitude>-20) { need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
             if (!b.stands) items.push_back({int(i),d});
             v.photo=x.photo; v.ago=era.on && b.id=="moon" ? float(std::max(era.ago,0.0)) : 0.f; v.layered=x.sea && sea && seaOf==int(i);
             if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); if (int(i)==near) stones->under(submerged && undersea && seaOf==near ? std::max(f.altitude-bedAt(near,planet::normalize(f.eye)),.05) : -1); }
@@ -1583,7 +1594,7 @@ public:
         // Prisma keeps its targets for three sizes of the picture, 90 to 110 MB each. Once the size holds, the others go; inside a frame, or they stay for good.
         if (w!=sizedW_ || h!=sizedH_) { sizedW_=w; sizedH_=h; sizedAt_=seconds; } else if (seconds-sizedAt_>.6) prisma.retireUnreferencedSizeCaches();
         renderer.collectRetiredTargets();
-        ground.trim(*dev,lean ? 320 : 900,lean ? 200 : 500,home_,home_>=0 ? views[std::size_t(home_)].frame.eye : Vec{});
+        ground.trim(*dev,lean ? 360 : 1000,lean ? 230 : 570,home_,home_>=0 ? views[std::size_t(home_)].frame.eye : Vec{});
         if (pageLate()) dirty=true;                 // go on drawing until all of it is there
         ++frames; pageFrame(1);
     }
@@ -1937,6 +1948,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_near() {
     return o.c_str();
 }
 /// Share of the sides of the picture that is drawn now. fix: hold it at that, for measurements; 0: by itself; below 0: only ask.
+/// Seconds the scene stands still after a journey, for measurements.
+EMSCRIPTEN_KEEPALIVE void world_breath(double seconds) { app->breathe=seconds; app->breaths=0; }
 EMSCRIPTEN_KEEPALIVE double world_scale(double fix) { if (fix>=0) { app->tempo.hold(fix); app->dirty=true; } return app->tempo.scale(); }
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy;
 /// has it a star in the sky, the place under the star, is that the true one, is the craft in shadow; the place under the eye, radius of the body there

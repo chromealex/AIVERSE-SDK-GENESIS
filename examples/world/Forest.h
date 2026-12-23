@@ -14,6 +14,7 @@
 #include "Air.h"
 #include "Closeup.h"
 #include "Layer.h"
+#include <algorithm>
 #include <cstring>
 #include <array>
 #include <functional>
@@ -91,6 +92,7 @@ public:
     /// A species for every planet that asks for it by name; its pictures must be there. The bytes may go away after the call.
     bool model(gfx::Device& dev, const std::string& name, const ForestModel& m) {
         if (species_.count(name)) return true;
+        for (const auto& n:{m.leaves,m.relief}) if (const auto i=pictures_.find(std::string(n)); i==pictures_.end() || !i->second.valid()) return true;      // they went while this was on its way
         Species s; if (!unpack(dev,m,s)) { error_="forest: "+name+" is not a model of tools/plants/pack.py"; return false; }
         s.skin[0]=pictures_[m.leaves]; s.skin[1]=pictures_[m.relief]; s.skin[2]=pictures_[m.bark]; s.rind=Closeup::rindOf(m.bark);
         species_[name]=std::move(s); return true;
@@ -126,7 +128,10 @@ public:
     }
     /// The light a body stands in, its block in scene axes; every frame before the main pass. Without it no trees are drawn.
     void light(int body, const Air& a) { if (const auto l=lands_.find(body); l!=lands_.end()) l->second->air=a; }
-    void rest(gfx::Device& dev, int body) override { if (const auto i=lands_.find(body); i!=lands_.end()) { i->second->shutdown(dev); lands_.erase(i); } }
+    void rest(gfx::Device& dev, int body) override { if (const auto i=lands_.find(body); i!=lands_.end()) { i->second->shutdown(dev); lands_.erase(i); if (lands_.empty()) strip(dev); } }
+    /// The page has to bring models and pictures anew: no planet with a wood is near any more.
+    std::function<void()> felled;
+    bool stocked(const ForestPlan& plan) const { return std::all_of(plan.wood.kinds.begin(),plan.wood.kinds.end(),[&](const auto& k) { return species_.count(std::string(k.model))>0; }); }
 
     /// Tiles without trees yet. The answer is planet::growWood().
     void wants(std::vector<Want>& out) override { out.insert(out.end(),needs_.begin(),needs_.end()); needs_.clear(); }
@@ -157,8 +162,11 @@ public:
         l->zoom=std::clamp(wide*f.height/2300.0,.5,2.5);                    // a long lens and a large picture bring trees nearer
         const double cards=reach*std::min(l->zoom,1.5);
         std::fill(l->ground,l->ground+2,float4{-2,-1,0,0});
-        if (f.altitude>cards) { block(*l,f,cards); ground(*l,f,0); return; }
-        if (!l->baked) { world::drop(dev,l->skin); world::drop(dev,l->shape); bake(dev,*l); l->baked=true; }
+        if (f.altitude>cards || f.altitude<-20) {        // the cards are 180 MB: they go when the eye has been far from trees, or under the sea, for a while
+            if (l->baked && now_-l->near>30) { world::drop(dev,l->skin); world::drop(dev,l->shape); l->baked=false; }
+            block(*l,f,cards); ground(*l,f,0); return;
+        }
+        l->near=now_; if (!l->baked) { world::drop(dev,l->skin); world::drop(dev,l->shape); bake(dev,*l); l->baked=true; }
         choose(*l,f,cards); settle(*l,f); fill(dev,*l,f); block(*l,f,cards); ground(*l,f,cards); l->drawn=true;
         if (l->patches.size()>700) for (auto i=l->patches.begin();i!=l->patches.end();) {
             if (i->second.planted && i->second.seen<now_-4) { world::drop(dev,i->second.sheet); i=l->patches.erase(i); } else ++i;
@@ -204,15 +212,20 @@ public:
 
     void shutdown(gfx::Device& dev) override {
         for (auto& [i,l]:lands_) l->shutdown(dev);
-        for (auto& [n,t]:pictures_) world::drop(dev,t);
-        for (auto& [n,s]:species_) world::drop(dev,s.leaves.data);
+        lands_.clear(); felled={}; strip(dev);
         close_.shutdown(dev);
-        for (auto& [n,s]:species_) for (auto& v:s.variants) for (auto& m:v.level) { if (m.vertices.valid()) dev.destroyBuffer(m.vertices); if (m.indices.valid()) dev.destroyBuffer(m.indices); }
-        lands_.clear(); species_.clear(); pictures_.clear(); for (auto* s:{&model_,&modelCast_,&card_,&cardCast_,&snap_}) s->shutdown(dev);
+        for (auto* s:{&model_,&modelCast_,&card_,&cardCast_,&snap_}) s->shutdown(dev);
         hollow_.shutdown(dev); half_.shutdown(dev);
     }
 
 private:
+    void strip(gfx::Device& dev) {
+        if (species_.empty() && pictures_.empty()) return;
+        for (auto& [n,t]:pictures_) world::drop(dev,t);
+        for (auto& [n,s]:species_) world::drop(dev,s.leaves.data);
+        for (auto& [n,s]:species_) for (auto& v:s.variants) for (auto& m:v.level) { if (m.vertices.valid()) dev.destroyBuffer(m.vertices); if (m.indices.valid()) dev.destroyBuffer(m.indices); }
+        species_.clear(); pictures_.clear(); if (felled) felled();
+    }
     static constexpr std::size_t kForms=64;
     /// Trees that people plant. Metres of a grown one in a street: height, radius of the crown.
     struct Park { std::string_view model; float high, wide, tint, hue; };
@@ -249,7 +262,7 @@ private:
         std::unordered_map<std::uint64_t,Patch> patches; std::vector<Shown> shown; std::vector<Run> runs, castRuns;
         struct RindRun { const Form* form; int first, count; bool fine, green; }; std::vector<RindRun> rinds; float leaves=0, rind=0;      // Closeup.h: metres to which it comes in this frame
         Air air; gfx::TextureHandle skin, shape, trees; int room=0;
-        Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1; bool baked=false, drawn=false; Patch street;
+        Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1, near=0; bool baked=false, drawn=false; Patch street;
         std::array<int,kPlanted> park=[] { std::array<int,kPlanted> a; a.fill(-1); return a; }(), parked{}; unsigned wanted=0; double since=-1; bool asks=false, waits=false; Vec streetEye;      // forms of the planted trees, how many of each, which are needed
         int cols() const { return forms.size()>10 ? 4 : 2; }                // of forms on the sheet of cards
         int rows() const { return kRises*((int(forms.size())+cols()-1)/cols()); }
@@ -373,7 +386,7 @@ private:
     void bake(gfx::Device& dev, Land& l) {
         const int cols=l.cols(), rows=l.rows(), W=cols*kSides*q_.cell, H=rows*q_.cell; constexpr int mips=5;
         const auto sheet=[&](int w, int h, const char* label) { return target(dev,w,h,gfx::PixelFormat::RGBA8,false,label); };
-        gfx::TextureDesc d; d.width=W; d.height=H; d.renderTarget=true; d.mipLevels=mips; d.label="forest cards"; l.skin=dev.createTexture(d); l.shape=dev.createTexture(d);
+        gfx::TextureDesc d; d.width=W; d.height=H; d.renderTarget=true; d.mipLevels=mips; d.label="forest cards";
         gfx::TextureDesc z; z.width=W; z.height=H; z.format=gfx::PixelFormat::Depth; z.filter=gfx::Filter::Nearest; z.renderTarget=true; auto depth=dev.createTexture(z);
         gfx::TextureHandle a=sheet(W,H,"forest snap"), b=sheet(W,H,"forest snap");
         gfx::RenderTargetPassDesc p; p.colorCount=2; p.colors[0].texture=a; p.colors[1].texture=b; const float flat[4]={.5f,.9f,.5f,.7f}; std::copy(flat,flat+4,p.colors[1].clearColor); p.depth.texture=depth; p.requireLinkedPrograms=true;
@@ -397,12 +410,14 @@ private:
         const auto pass=[&](const Program& g, gfx::TextureHandle x, gfx::TextureHandle y, gfx::TextureHandle to, gfx::TextureHandle to2, int mip, const float* u) {
             if (!openTargets(dev,{to,to2},false,true,mip)) return;
             g.use(dev); dev.setTexture(0,x); dev.setTexture(1,y); if (&g==&hollow_) dev.setTexture(2,depth); dev.setUniforms(0,u,16); dev.draw(3); dev.endPass(); };
-        pass(hollow_,a,b,c,e,0,cells); pass(half_,c,e,l.skin,l.shape,0,one);
+        // Seven sheets of 50 to 70 MB at once are a peak that some browsers never give back: these three go before the two that stay come.
+        pass(hollow_,a,b,c,e,0,cells); for (auto* t:{&a,&b,&depth}) world::drop(dev,*t);
+        l.skin=dev.createTexture(d); l.shape=dev.createTexture(d); pass(half_,c,e,l.skin,l.shape,0,one);
         for (int k=1;k<mips;++k) {
             auto x=sheet(W>>k,H>>k,"forest snap"), y=sheet(W>>k,H>>k,"forest snap");
             pass(half_,c,e,x,y,0,two); pass(half_,x,y,l.skin,l.shape,k,one); world::drop(dev,c); world::drop(dev,e); c=x; e=y;
         }
-        for (auto* t:{&a,&b,&c,&e,&depth}) world::drop(dev,*t);
+        for (auto* t:{&c,&e}) world::drop(dev,*t);
     }
     static float4 color(const float* c, float k) { return {c[0]*k,c[1]*k,c[2]*k,1}; }
 

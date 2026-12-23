@@ -3,8 +3,9 @@
 #include "../planet/Tile.h"
 
 namespace genesis::world {
-inline constexpr int kGrid=128;                 // steps of the ground across a tile, one texel each
-inline constexpr int kMesh=32;                  // quads of the mesh across a tile
+// Metal keeps a picture of 129 texels as if it were 192: 121 fit into 128 and take less than half of the memory.
+inline constexpr int kGrid=120;                 // steps of the ground across a tile, one texel each
+inline constexpr int kMesh=40;                  // quads of the mesh across a tile; its half is a multiple of four, for the quarters and their bounds
 inline constexpr int kTexels=kGrid+1;
 inline constexpr std::uint8_t kCrown[3]={46,56,38};      // look of a common wood from above, square root of linear
 struct Knot { float at[3], morph, sea; };       // from the tile's centre, body axes, m; way to the parent's mesh; sea level over the ground
