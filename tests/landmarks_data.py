@@ -1,5 +1,4 @@
 """The famous buildings of examples/planet/Landmarks.h have their models, and the models are sound (docs/landmarks.md)."""
-import struct, zlib
 import pathlib
 import re
 import struct
