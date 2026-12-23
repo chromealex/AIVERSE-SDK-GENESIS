@@ -200,9 +200,9 @@ function mount(parent,opt){
     const t=face(h);put(clock,t);room(clock,[t]);knob.setAttribute('aria-valuetext',t);const D=w.dayHours,part=x=>span(x/24*D,true);
     // What the panel says at an hour x with the star y degrees high: the same line for now and for the room it needs all day.
     const whole=D&&T(own?'Сутки: {t}':'Сутки: {t} (допущение)',{t:span(D)}),even=lit>0&&lit<24,day=x=>x>=up&&x<down,left=x=>part(day(x)?down-x:day24(up-x));
-    const next=(x,y)=>lit>=24?T('полярный день'):lit<=0?T('полярная ночь'):!D?T(y>0?'сейчас день':'сейчас ночь'):T(day(x)?'до заката {t}':'до восхода {t}',{t:left(x)});
+    const next=(x,y)=>lit>=24?T('полярный день'):lit<=0?T('полярная ночь'):!D?T(y>0?'сейчас день':'сейчас ночь'):T(own?day(x)?'до заката {t}':'до восхода {t}':day(x)?'до захода звезды {t}':'до восхода звезды {t}',{t:left(x)});
     const first=(x,y)=>!D?T('Тело кувыркается, постоянных суток у него нет'):whole+(even?', '+T('день {a}, ночь {b}',{a:part(lit),b:part(24-lit)}):' · '+next(x,y));
-    const then_=(x,y)=>[...(D&&!even?[]:[next(x,y)]),T(own?y>0?'Солнце на высоте {x}°':'Солнце под горизонтом, {x}°':y>0?'Звезда на высоте {x}°':'Звезда под горизонтом, {x}°',{x:T.num(Math.abs(y))}),...(D&&Math.abs(D/24-1)>.02?[T('местный час длится {t}',{t:span(D/24)})]:[]),...(s<0?[T('планета вращается в обратную сторону, восход на западе')]:[])].join(' · ');
+    const then_=(x,y)=>[...(D&&!even?[]:[next(x,y)]),T(own?y>0?'Солнце на высоте {x}°':'Солнце под горизонтом, {x}°':y>0?'Звезда на высоте {x}°':'Звезда под горизонтом, {x}°',{x:T.num(Math.abs(y))}),...(D&&Math.abs(D/24-1)>.02?[T('местный час длится {t}',{t:span(D/24)})]:[]),...(s<0?[T(own?'планета вращается в обратную сторону, восход на западе':'планета вращается в обратную сторону, звезда восходит на западе')]:[])].join(' · ');
     signs.hidden=!D;if(D){                       // the same two facts as signs: how long until the star sets or rises, how long a day is
       next_.classList.toggle('gone',!even);if(even){const k=day(h)?'set':'rise';if(k!==arrow){arrow=k;next_.firstElementChild.outerHTML=ICON[k];}put(left_,left(h));}put(whole_.lastElementChild,(own?'':'≈ ')+span(D));}
     put(long,first(h,high));put(more,then_(h,high));
@@ -223,7 +223,7 @@ function mount(parent,opt){
   signs.onclick=()=>signs.setAttribute('aria-expanded',box.classList.toggle('told-all'));
   const beat=setInterval(()=>{if(w&&!going&&!document.hidden)draw();},matchMedia('(pointer:coarse)').matches?400:220);
   return {box,hour:turn,play,words,toStar,
-    show(world){play(false);w=world&&!world.rogue&&!/^(star|belt|ring|craft|hole|companion|cluster|galaxy)$/.test(world.kind||'')?{...world,live:false}:null;box.classList.toggle('fixed',!!(w&&w.locked));if(w)words();else box.hidden=true;},
+    show(world){play(false);w=world&&!world.rogue&&!/^(star|belt|ring|craft|hole|companion|cluster|nebula|galaxy)$/.test(world.kind||'')?{...world,live:false}:null;box.classList.toggle('fixed',!!(w&&w.locked));if(w)words();else box.hidden=true;},
     hide(){play(false);w=null;box.hidden=true;},
     dispose(){play(false);clearInterval(beat);box.remove();}};
 }

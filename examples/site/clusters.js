@@ -48,7 +48,7 @@ const make=({T,fmt,near2})=>{
     let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});return words(w);});
   function cells(w,cell){const q=w.cluster,round=q.kind==='globular';
     cell('count',T('Звёзды'),round?'≈ '+large(q.seen):fmt(q.seen),round?T('Посчитано по свету скопления'):T('Столько его звёзд различает телескоп Gaia'));
-    cell('wide',T('Поперечник'),T('{n} св. лет',{n:near2(2*q.half*LY)}),T('В этом шаре половина звёзд'));
+    cell('across',T('Поперечник'),T('{n} св. лет',{n:near2(2*q.half*LY)}),T('В этом шаре половина звёзд'));
     if(round)cell('gap',T('До соседней звезды в середине'),T('{n} св. лет',{n:near2(apart(q))}),T('Оценка. От Солнца до ближайшей звезды 4,2 св. года'),true);
     cell('old',T('Возраст'),round?T('больше {t}',{t:years(1e4)}):years(q.age),round?T('Так у почти всех шаровых скоплений'):T('оценка'));
     if(q.mass)cell('heavy',T('Масса'),T('{n} масс Солнца',{n:large(q.mass)}),T('Посчитано по движению звёзд'));

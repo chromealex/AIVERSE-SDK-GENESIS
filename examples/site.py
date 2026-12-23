@@ -240,7 +240,7 @@ def card(entry, data, src):
 # The main screen of phones, with its own viewers, until the scene on AIVERSE runs well there. Without this file they are not on the site.
 OLD_VIEWER = HERE / "site" / "explore-old.js"
 # What the pages take from examples/atlas: words, panels and the parts of an article. The planets themselves are world/.
-PARTS = ("i18n", "star", "glass", "daytime", "lamp", "touch", "detail", "thermometer", "climate", "time", "words", "life")
+PARTS = ("i18n", "star", "glass", "daytime", "lamp", "weather", "touch", "detail", "thermometer", "climate", "time", "words", "life")
 
 
 def replaced(text, old, new):
@@ -263,7 +263,7 @@ def dressed(folder, nav):
 def viewer(world):
     """The commit the viewer was built from, 7 letters. A viewer that does not fit the page is not published: files it cannot do without,
     world.js of these sources, and an engine built from the same C++ (COMMIT.txt in its folder, first word)."""
-    lost = [f for f in ("engine.wasm", "engine.js", "ground.wasm", "helm.js", "era.js", "inside.js", "neutrons.json", "rogues.json", "clusters.json", "clusters", "galaxies", "worlds.json", "wreck/skin.json", "landmarks", "sea", "walk") if not (world / f).exists()]
+    lost = [f for f in ("engine.wasm", "engine.js", "ground.wasm", "helm.js", "era.js", "inside.js", "neutrons.json", "rogues.json", "clusters.json", "clusters", "nebulae.json", "nebulae", "galaxies", "worlds.json", "wreck/skin.json", "landmarks", "sea", "walk") if not (world / f).exists()]
     if lost:
         raise SystemExit(f"{world}: no {', '.join(lost)}")
     if (world / "world.js").read_bytes() != (HERE / "world" / "world.js").read_bytes():
