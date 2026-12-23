@@ -12,6 +12,7 @@ def main():
     text = (ALIEN / "alien.js").read_text(encoding="utf-8")
     life = {planet: re.findall(r"\['(\w+\.\w+)', '([^']+)'", part) for planet, part in re.findall(r"^  '(life-\w+)': (.*?\]\] \})", text, re.M | re.S)}
     systems = json.loads((ALIEN / "systems.json").read_text(encoding="utf-8"))["systems"]
+    homes = json.loads((ALIEN / "places.json").read_text(encoding="utf-8"))
     fauna = json.loads((ROOT / "examples/world/fauna.json").read_text(encoding="utf-8"))["planets"]
     ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
@@ -30,6 +31,8 @@ def main():
         for file, _ in life[p["id"]]:
             assert file not in forms, file
             forms.add(file)
+            # A press has somewhere to go at once, and not to one place alone.
+            assert len(homes[file]) >= 4 and all(abs(a) <= 70 and abs(o) <= 180 and 4 < d < 120 and 60 < t < 90 for a, o, d, t in homes[file]), file
             for end in (".glb.gz", ".webp", ".n.webp", ".m.webp"):
                 assert (ROOT / "examples/world/animals" / (file + end)).exists(), file + end
             assert (ALIEN / "pictures" / f"{file}.webp").stat().st_size < 120000, file
