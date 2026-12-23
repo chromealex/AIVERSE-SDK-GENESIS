@@ -105,7 +105,7 @@ EM_JS(int, pageFile, (const char* name), { return Module['world'].file(UTF8ToStr
 EM_JS(void, pageFail, (const char* what), { Module['world'].fail(UTF8ToString(what)); });
 
 namespace {
-struct Patient { explicit Patient(bool on=true) { pagePatient(on); } ~Patient() { pagePatient(0); } };
+struct Patient { bool after; explicit Patient(bool on=true, bool after=false) : after(after) { pagePatient(on); } ~Patient() { pagePatient(after); } };
 double clampd(double x, double a, double b) { return std::max(a,std::min(b,x)); }
 
 class World {
@@ -269,7 +269,7 @@ public:
     void addTraffic(bool phone) {
         auto t=std::make_unique<Traffic>(-1,[](const std::string& name) { return pageFile(("traffic/"+name).c_str()); },
             [](const std::string& name, std::string& out) {
-                const std::string path="/craft/traffic/"+name; { std::ifstream in(path,std::ios::binary); if (!in) return false; out.assign(std::istreambuf_iterator<char>(in),{}); }
+                const std::string path="/craft/traffic/"+name; { std::ifstream in(path,std::ios::binary); if (!in) return false; in.seekg(0,std::ios::end); out.resize(std::size_t(in.tellg())); in.seekg(0); in.read(out.data(),std::streamsize(out.size())); }
                 if (name=="models.bin") std::remove(path.c_str());      // read once, 6 MB
                 return true;
             },
@@ -293,7 +293,7 @@ public:
             [](const std::string& name, std::string& out) {
                 std::ifstream in("/craft/"+name,std::ios::binary);
                 if (!in) return false;
-                out.assign(std::istreambuf_iterator<char>(in),{});
+                in.seekg(0,std::ios::end); out.resize(std::size_t(in.tellg())); in.seekg(0); in.read(out.data(),std::streamsize(out.size()));
                 return true;
             },
             [this](int body, Vec dir, double) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) || !extra[std::size_t(body)].globe ? h : NAN; },
@@ -1596,6 +1596,7 @@ public:
             renderer.setShadowBounds(mid-half,mid+half);
         }
         const bool lit_=searched && shade.lamp(front.frame,std::min(torch.reach*6.,altitude*4+4000));
+        for (auto& v:views) v.frame.mapCount=0; if (shadows) shade.tell(views[std::size_t(near)].frame);
         shade.rest(seconds); belt.rest(*dev,seconds);
         // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
         if (forest) forest->shadowReach(lit_ ? shade.within() : shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
@@ -1652,7 +1653,7 @@ public:
         });
         const bool zero=dev->info().clipDepthZeroToOne;
         renderer.drawCustomOpaque([&](gfx::Device& d) {
-            const Patient patient;
+            const Patient patient(true,frames>20);     // the engine's models come right after this, up to drawCustom: a craft whose program is not built held the picture for seconds
             bindSun(renderer);              // slot 1 as everybody expects it, also when no ball is drawn after the marches
             for (auto i=items.rbegin();i!=items.rend();++i) {
                 const auto k=std::size_t(i->body); const auto& v=views[k];
@@ -1703,7 +1704,7 @@ public:
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
         const bool wet=lens_.wet(), hot=!wet && vents && seaOf>=0 && vents->hazy(); if (wet) pass.colorTarget=lens_.target(*dev,outW,outH); else if (hot) pass.colorTarget=vents->hazeTarget(*dev,outW,outH); else if (outW!=allW || outH!=allH) pass.colorTarget=blow_.target(*dev,outW,outH);
         const bool blown=!wet && !hot && pass.colorTarget.valid();
-        renderer.render(pass,&prisma);
+        renderer.render(pass,&prisma); pagePatient(0);
         renderer.resolvePrisma();
         dev->endPass();
         if (blown) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); blow_.draw(*dev); dev->endPass(); }
@@ -1769,6 +1770,7 @@ public:
         dirty=true;
     }
     void fine(double k) { ground.fine=std::clamp(k,.2,2.0); dirty=true; }
+    void coarse(double pixels, double stand, double rise) { ground.coarse=pixels; ground.stand=stand; ground.rise=rise; dirty=true; }
     void ask() {
         auto& w=ground.wishes;
         std::sort(w.begin(),w.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; });
@@ -1827,6 +1829,7 @@ EMSCRIPTEN_KEEPALIVE int world_age_sheets(const float* v, int corners) { app->di
 EMSCRIPTEN_KEEPALIVE void world_age_turns(const float* q, int n, float fine) { app->dirty=true; if (app->epoch) app->epoch->turns(q,n,fine); }
 /// Points of the ground a pixel gets, 0.9 by itself; for measurements.
 EMSCRIPTEN_KEEPALIVE void world_fine(double k) { app->fine(k); }
+EMSCRIPTEN_KEEPALIVE void world_coarse(double pixels, double stand, double rise) { app->coarse(pixels,stand,rise); }      // for measurements
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
 EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->ready=true; }
 /// Bodies change in place or leave, see World::reshape(); the page passes a list.

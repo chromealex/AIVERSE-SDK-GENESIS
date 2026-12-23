@@ -83,6 +83,7 @@ public:
         pipeline_={}; alone_={}; shader_={};
     }
     bool valid() const { return pipeline_.valid(); }
+    gfx::PipelineHandle pipeline() const { return pipeline_; }
     const std::string& error() const { return error_; }
 private:
     std::string text_, error_;

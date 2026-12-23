@@ -30,11 +30,12 @@ const WAYS = {
 
 // ---- before the page's own scripts: a clock on every drawing call, on every message of a worker and on every picture
 const probe = `(() => { const now = () => performance.now(), G = WebGL2RenderingContext.prototype, L = window.__glide = { on: false, rows: [], ev: [], work: 0, mail: 0, gl: 0, bytes: 0, free: 0, longest: 0 };
-  const note = (k, ms, d) => { if (L.on && L.ev.length < 60) L.ev.push([k, +ms.toFixed(1), d]); }, heads = new WeakMap(), of = new WeakMap(); let cur = null;
+  const note = (k, ms, d) => { if (L.on && L.ev.length < 60) L.ev.push([k, +ms.toFixed(1), d]); }, heads = new WeakMap(), of = new WeakMap(), drawn = new WeakSet(); let cur = null;
   const size = a => { const i = a.findIndex(x => x && x.byteLength), x = a[i]; if (!x) return 0; if (i === 1 && a.length >= 5) return a[4] * (x.BYTES_PER_ELEMENT || 1); return typeof a[i + 2] === 'number' ? a[i + 2] * (x.BYTES_PER_ELEMENT || 1) : a.length >= 9 && typeof a[i - 2] === 'number' ? a[a.length > 9 && i > 9 ? 5 : 4] * a[a.length > 9 && i > 9 ? 6 : 5] * 4 : x.byteLength - (x.BYTES_PER_ELEMENT || 1) * (a[i + 1] || 0); };
   for (const k of Object.getOwnPropertyNames(G)) { const d = Object.getOwnPropertyDescriptor(G, k); if (typeof d.value !== 'function') continue; const f = d.value;
     G[k] = function (...a) { const t = now(), r = f.apply(this, a), e = now() - t; L.gl += e;
       if (k === 'shaderSource') heads.set(a[0], a[1].slice(a[1].lastIndexOf('void main')).replace(/\\s+/g, ' ').slice(0, 90) + ' #' + a[1].length); else if (k === 'attachShader') of.set(a[0], (of.get(a[0]) || '') + ' | ' + heads.get(a[1])); else if (k === 'useProgram') cur = a[0];
+      if (cur && k.startsWith('draw') && k !== 'drawBuffers' && !drawn.has(cur)) { drawn.add(cur); if (L.on) L.firsts.push([+(t - L.t0).toFixed(1), of.get(cur) || '']); }
       if (k === 'linkProgram') note(k, e, of.get(a[0])); else if (e > 3) note(k, e, k === 'getProgramParameter' ? of.get(a[0]) : k.startsWith('draw') ? (cur && of.get(cur) || '') + ' n=' + a[1] : k.startsWith('tex') || k.startsWith('buffer') ? a.filter(x => typeof x === 'number').join() + ' b=' + size(a) : '');
       else if (k === 'texStorage2D' || k === 'texStorage3D') { if (a[3] * a[4] > 3e5) note(k, e, a.slice(1).join()); } if (/^(tex(Sub)?Image|buffer(Sub)?Data)/.test(k)) L.bytes += size(a); return r; }; }
   const raf = window.requestAnimationFrame.bind(window); let tick = 0;
@@ -47,14 +48,14 @@ const page = `(() => { if (window.__ride) return; const L = window.__glide, V = 
     if (L.on) L.rows.push([+(n - L.t0).toFixed(1), +(n - last).toFixed(1), +L.work.toFixed(1), +L.mail.toFixed(1), +L.gl.toFixed(1), +L.free.toFixed(1), L.letters || 0, Math.round(L.bytes / 1e3), +s.altitude.toPrecision(6), +s.distance.toPrecision(6), v.sharp ? +v.sharp().toFixed(3) : 1, +s.share.toFixed(2), s.tiles, L.ev, s.eye ? [s.eye.lat, s.eye.lon, s.radius + s.ground + s.altitude] : null]);
     last = n; L.work = L.mail = L.gl = L.free = L.bytes = L.letters = 0; L.ev = []; }; requestAnimationFrame(tick);
   const settle = async ms => { const a = performance.now(); let q = 0; while (performance.now() - a < ms && q < 6) { await wait(150); const s = V().state(); q = !s.flying && s.share >= .98 ? q + 1 : 0; } };
-  const begin = () => { L.rows = []; L.t0 = performance.now(); last = L.t0; L.on = true; }, end = () => { L.on = false; hand = null; return L.rows; };
+  const begin = () => { L.rows = []; L.firsts = []; L.t0 = performance.now(); last = L.t0; L.on = true; }, end = () => { L.on = false; hand = null; return L.rows; };
   window.__ride = async (w, pace) => { const v = V();
     if (w.fly) { if (v.state().body !== w.from) { v.show(w.from, false); if (v.coming) await v.coming; } await settle(30000); await wait(1500); begin(); v.show(w.fly, true); if (v.coming) await v.coming; const a = performance.now(); let q = 0; while (performance.now() - a < 60000 && q < 8) { await wait(100); const s = v.state(); q = !s.flying && s.body === w.fly && s.share >= .98 ? q + 1 : 0; } return end(); }
     v.sunOver && v.sunOver(w.lat > 0 ? 10 : -10, w.lon - 25);
     if (w.along) { v.go({ body: w.body, lat: w.lat, lon: w.lon, distance: w.distance, tilt: w.tilt, heading: 30, fly: false }); await settle(30000); await wait(1500); begin(); let t0 = 0; hand = t => { const d = t0 ? Math.min(50, t - t0) : 16; t0 = t; v.pan(0, d * .35); }; await wait(w.along * 1000); return end(); }
     v.show(w.body, false); await wait(300); const R = v.state().radius; v.go({ body: w.body, lat: w.lat, lon: w.lon, distance: R * 2.5, tilt: 0, heading: 0, fly: false }); await settle(30000); await wait(1500); begin();
     const ride = (sign, done) => new Promise(ok => { const a = performance.now(), c = document.querySelector('canvas'), r = c.getBoundingClientRect(); let t0 = 0, next = 0; hand = t => { const d = t0 ? Math.min(50, t - t0) : 16; t0 = t; if (w.click) { if (t >= next) { next = t + 90; c.dispatchEvent(new WheelEvent('wheel', { deltaY: sign * w.click, clientX: r.left + r.width * .55, clientY: r.top + r.height * .47, bubbles: true, cancelable: true })); } } else v.wheel(sign * pace * d / 16.7); if (done(v.state()) || performance.now() - a > 45000) { hand = null; ok(); } }; });
-    await ride(-1, s => s.distance < w.to * 1.05 || s.altitude < w.to); await wait(2500); const low = L.rows.length; await ride(1, s => s.distance > R * 1.5); await wait(1000); const rows = end(); rows.low = low; return Object.assign([], rows, {}).concat([[-1, low]]); }; })()`;
+    await ride(-1, s => s.distance < w.to * 1.05 || s.altitude < w.to); await wait(2500); const low = L.rows.length; await ride(1, s => s.distance > R * 1.5); await wait(1000); const rows = end(); return rows.concat([[-1, low]]); }; })()`;
 
 // ---- a browser to ask
 const sleep = ms => new Promise(r => setTimeout(r, ms)); let ev, close, cdp = null;
@@ -79,24 +80,24 @@ function stretches(p) {
 
 // ---- what a row means
 const KEYS = ['t', 'gap', 'work', 'mail', 'gl', 'free', 'letters', 'kB', 'altitude', 'distance', 'sharp', 'share', 'tiles', 'ev', 'eye'];
-function read(way, raw) {
+function read(way, raw, firsts) {
   const low = raw.length && raw[raw.length - 1][0] === -1 ? raw.pop()[1] : null, rows = raw.slice(1).map(r => Object.fromEntries(KEYS.map((k, i) => [k, r[i]]))), g = rows.map(r => r.gap).sort((a, b) => a - b), q = k => g[Math.min(g.length - 1, g.length * k | 0)] || 0, all = g.reduce((a, b) => a + b, 0), jumps = [];
   // Steps of the height a second of time, against the middle of the ones around.
   const v = rows.map((r, i) => i ? Math.log(r.distance / rows[i - 1].distance) / Math.max(r.gap, 4) * 1000 : 0);
   if (!WAYS[way].fly) for (let i = 4; i < v.length - 4; i++) { const m = [...v.slice(i - 4, i), ...v.slice(i + 1, i + 5)].sort((a, b) => a - b)[4], step = (v[i] - m) * Math.max(rows[i].gap, 4) / 1000; if (Math.abs(step) > .04) jumps.push([rows[i].t, +step.toFixed(3), rows[i].altitude]); }
   // How even the way of the eye is: the change of its speed from picture to picture, in heights over the ground a second. A click of the wheel that is felt is 1 and more.
   const at = rows.map(r => { if (!r.eye) return null; const [a, b, l] = [r.eye[0] * Math.PI / 180, r.eye[1] * Math.PI / 180, r.eye[2]]; return [l * Math.cos(a) * Math.cos(b), l * Math.cos(a) * Math.sin(b), l * Math.sin(a)]; }), knocks = [];
-  for (let i = 2; i < rows.length; i++) if (at[i] && at[i - 1] && at[i - 2] && rows[i].gap > 4 && rows[i - 1].gap > 4) knocks.push([+(Math.hypot(...at[i].map((x, k) => (x - at[i - 1][k]) / rows[i].gap - (at[i - 1][k] - at[i - 2][k]) / rows[i - 1].gap)) * 1000 / Math.max(rows[i].altitude, .3)).toFixed(2), rows[i].t, rows[i].altitude]);
+  for (let i = 2; i < rows.length; i++) if (at[i] && at[i - 1] && at[i - 2] && rows[i].gap > 4 && rows[i - 1].gap > 4) knocks.push([+(Math.hypot(...at[i].map((x, k) => (x - at[i - 1][k]) / rows[i].gap - (at[i - 1][k] - at[i - 2][k]) / rows[i - 1].gap)) * 1000 / Math.max(rows[i].altitude, .3)).toFixed(2), rows[i].t, rows[i].altitude, i]);
   const sharps = []; rows.forEach((r, i) => { if (i && r.sharp !== rows[i - 1].sharp) sharps.push([r.t, r.sharp, r.altitude]); });
-  return { way, fps: +(rows.length / all * 1000).toFixed(1), n: rows.length, seconds: +(all / 1000).toFixed(1), p50: q(.5), p95: q(.95), max: q(1), over34: g.filter(x => x > 34).length, over50: g.filter(x => x > 50).length, over100: g.filter(x => x > 100).length, low, knock: knocks.filter(k => k[0] > 1).length, knocks: knocks.sort((a, b) => b[0] - a[0]).slice(0, 12), sharps, jumps: jumps.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 20),
-    stands: rows.filter(r => r.gap > late).sort((a, b) => b.gap - a.gap).slice(0, 40).map(r => ({ ...r, ev: r.ev.sort((a, b) => b[1] - a[1]).slice(0, 12) })) };
+  return { way, fps: +(rows.length / all * 1000).toFixed(1), n: rows.length, seconds: +(all / 1000).toFixed(1), p50: q(.5), p95: q(.95), max: q(1), over34: g.filter(x => x > 34).length, over50: g.filter(x => x > 50).length, over100: g.filter(x => x > 100).length, low, knock: knocks.filter(k => k[0] > 1).length, knocks: knocks.sort((a, b) => b[0] - a[0]).slice(0, 12).map(([k, t, h, i]) => [k, t, h, rows.slice(Math.max(0, i - 4), i + 3).map(r => [r.t, r.gap, r.altitude, r.distance, r.tiles])]), sharps, jumps: jumps.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 20),
+    stands: rows.filter(r => r.gap > late).sort((a, b) => b.gap - a.gap).slice(0, 40).map(r => ({ ...r, first: firsts.filter(f => f[0] > r.t - r.gap - 60 && f[0] <= r.t).map(f => f[1]), ev: r.ev.sort((a, b) => b[1] - a[1]).slice(0, 12) })) };
 }
 try {
   const t0 = Date.now(); let up = false; while (!up && Date.now() - t0 < 60000) { up = await ev('!!((window.GenesisWorld&&GenesisWorld.view||window.view||{}).state)').catch(() => false); await sleep(200); } if (!up) throw new Error('the scene did not start');
   await ev(page); await sleep(8000); fs.appendFileSync(out, JSON.stringify({ start: new Date().toISOString(), url, chrome, pace, size: [W, H] }) + '\n');
   for (const way of only ? only.split(',') : Object.keys(WAYS)) try {
-    if (cdp) await cdp.send('Profiler.start'); const r = read(way, await ev(`__ride(${JSON.stringify(WAYS[way])},${pace})`)); if (cdp) r.profile = stretches((await cdp.send('Profiler.stop')).profile); fs.appendFileSync(out, JSON.stringify(r) + '\n');
-    console.log(`${way}: ${r.fps} fps, p95 ${r.p95}, max ${r.max}, >50: ${r.over50}, >100: ${r.over100}, jumps ${r.jumps.length}, knocks ${r.knock} (${r.knocks[0] ? r.knocks[0][0] : 0}), sharp ${r.sharps.length}, ${r.seconds} s`); for (const s of r.stands.slice(0, 6)) console.log(`   ${(s.t / 1000).toFixed(1)} s ${s.gap} ms: work ${s.work} gl ${s.gl} mail ${s.mail}/${s.letters} free ${s.free} kB ${s.kB} alt ${s.altitude} sharp ${s.sharp} | ${s.ev.slice(0, 3).map(e => e[0] + ' ' + e[1] + ' ' + String(e[2] || '').slice(0, 70)).join(' ; ')}`);
+    if (cdp) await cdp.send('Profiler.start'); const r = read(way, await ev(`__ride(${JSON.stringify(WAYS[way])},${pace})`), await ev('__glide.firsts')); if (cdp) r.profile = stretches((await cdp.send('Profiler.stop')).profile); fs.appendFileSync(out, JSON.stringify(r) + '\n');
+    console.log(`${way}: ${r.fps} fps, p95 ${r.p95}, max ${r.max}, >50: ${r.over50}, >100: ${r.over100}, jumps ${r.jumps.length}, knocks ${r.knock} (${r.knocks[0] ? r.knocks[0][0] : 0}), sharp ${r.sharps.length}, ${r.seconds} s`); for (const s of r.stands.slice(0, 6)) console.log(`   ${(s.t / 1000).toFixed(1)} s ${s.gap} ms: work ${s.work} gl ${s.gl} mail ${s.mail}/${s.letters} free ${s.free} kB ${s.kB} alt ${s.altitude} sharp ${s.sharp} | ${s.ev.slice(0, 3).map(e => e[0] + ' ' + e[1] + ' ' + String(e[2] || '').slice(0, 70)).join(' ; ')}${s.first.length ? ' | drawn for the first time: ' + s.first.map(f => f.slice(-80)).join(' ; ') : ''}`);
     for (const q of r.profile || []) console.log(`   = ${q.s} s, ${q.ms} ms: ${q.own.map(x => x.join(' ')).join(' ; ')}\n     in: ${q.all.map(x => x.join(' ')).join(' ; ')}`);
   } catch (e) { console.log(way + ': ' + e.message); fs.appendFileSync(out, JSON.stringify({ way, error: e.message.slice(0, 200), jumps: [] }) + '\n'); if (/closed/.test(e.message)) throw e; }
 } catch (e) { console.log('stopped:', e.message); } finally { await close(); } process.exit(0);
