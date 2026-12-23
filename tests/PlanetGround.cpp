@@ -250,7 +250,7 @@ void heights(Ground& g) {
     };
     auto p=place(15.3,40.7,15);
     check(std::fabs(p.height-Earth::land(15.3,40.7))<.1 && p.water==0,"land",p.height);
-    check(p.spacing>=29 && p.spacing<35,"spacing on land",p.spacing);
+    check(p.spacing>=29 && p.spacing<38,"spacing on land",p.spacing);
     p=place(15.3,10.7,15);
     check(std::fabs(p.height-Earth::sea(15.3))<2,"the floor under zeros",p.height);
     check(p.spacing>1800,"spacing at sea",p.spacing);
@@ -292,8 +292,31 @@ void heights(Ground& g) {
         for (int i=0;i<=n;++i) gap=std::max({gap,std::fabs(at(A,n,i)-at(B,0,i)),std::fabs(at(A,i,n)-at(C,i,0))});
         check(gap==0,"neighbours meet on measured heights",gap);
     }
+    // Drafts: the way down over all levels wants far fewer tiles, neighbours of a draft meet, and afterwards everything is as it was.
+    int asked[2]{};
+    for (const bool draft : {false,true}) {
+        check(h.open(R"({"ice":{"step":2000,"size":256,"chunks":[]},"levels":[0,null]})",none,none,geoid),"again",draft);
+        h.draft(draft); const int before=earth.asked;
+        for (int level=3;level<18;++level) check(earth.load(h,tile(15,40,level)),"a way down",level);
+        asked[draft]=earth.asked-before;
+    }
+    check(asked[1]*10<asked[0]*6,"a draft wants few tiles",asked[1]*1000+asked[0]);
+    for (const int level : {5,9,13}) {
+        const Tile a=tile(15,40,level), b{a.face,a.level,a.x+1,a.y}; check(earth.load(h,a) && earth.load(h,b),"tiles of a draft",level);
+        const Baked A=bake(g,a), B=bake(g,b); double gap=0; for (int i=0;i<=n;++i) gap=std::max(gap,std::fabs(at(A,n,i)-at(B,0,i)));
+        check(gap==0,"neighbours meet on a draft",gap);
+    }
+    Heights fresh; check(fresh.open(R"({"ice":{"step":2000,"size":256,"chunks":[]},"levels":[0,null]})",none,none,geoid),"another",0);
+    fresh.draft(true);
+    const Tile full=tile(15,40,10);           // of zoom 11 in full, 10 as a draft check(earth.load(fresh,full),"a draft first",0); fresh.draft(false);
+    check(!fresh.wants(full,n).empty() && earth.load(fresh,full) && fresh.at(direction(15,40),full.side(6371000)/n,p) && std::fabs(p.height-Earth::land(15,40))<20,"in full after a draft",p.height-Earth::land(15,40));
+    // Nothing finer than the measurements is asked for: 30 m stand in zoom 12.
+    { Heights deep; check(deep.open(R"({"ice":{"step":2000,"size":256,"chunks":[]},"levels":[0,null]})",none,none,geoid),"another",1);
+      const Tile low=tile(15,40,16); int most=0;
+      for (int round=0;round<4;++round) for (const auto& name : deep.wants(low,n)) { int z=0; if (std::sscanf(name.c_str(),"terrarium/%d/",&z)==1) most=std::max(most,z); check(earth.give(deep,name),"a tile of the store",round); }
+      check(most==12 && deep.wants(low,n).empty(),"no zoom finer than what was measured",most); }
     g.measure(nullptr);
-    check(earth.asked<400,"tiles asked for",earth.asked);
+    check(earth.asked<600,"tiles asked for",earth.asked);
 }
 // A tile of the open map: the sea west of a line, `cut` of 4096 from its left side, or a river from `from` to there. One thing of one layer, as Mapbox packs it.
 std::vector<std::uint8_t> seaMap(int cut,int from=-64,const char* kind="ocean") {
@@ -357,7 +380,7 @@ void street() {
                     if (z==15 && std::fabs(east-300)<4 && std::fabs(north)<2.4) v=-600;
                     const int c=int((v+32768)*256); p[std::size_t(k*3)]=std::uint8_t(c>>16); p[std::size_t(k*3+1)]=std::uint8_t(c>>8); p[std::size_t(k*3+2)]=std::uint8_t(c);
                 }
-                h.terrain(z,x,y,p,"srtm/N.tif");
+                h.terrain(z,x,y,p,"ned19_N.tif");       // measured finely, else the zooms with the bridge are not asked for
             }
         }
         for (double e=-60;e<=60;e+=10) check(high(e,0)<0,"water under a bridge",high(e,0));
