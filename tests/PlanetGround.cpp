@@ -270,6 +270,24 @@ void heights(Ground& g) {
         const double off=std::hypot((up(e)-up(e*-1.))/(2*aside)-p.east,(up(o)-up(o*-1.))/(2*aside)-p.north);
         check(std::hypot(p.east,p.north)>.05 && off<.02,"the slope of the measured ground",off);
     }
+    // A lake: well inside its outline all lies under its water, at the edge only what is as low as it; beside it nothing changes.
+    {
+        const double up=Earth::land(15.3,40.7); const Vec d=direction(15.3,40.7); const Tile t=tile(15.3,40.7,15);
+        const double u=40.7/360+.5, v=.5-std::log((1+d.y)/(1-d.y))/(4*kPi); const int column=int(u*65536)&255, row=int(v*65536)&255;
+        const std::vector<std::uint8_t> where{std::uint8_t(u*256),std::uint8_t(v*256)};
+        const auto pond=[&](double level,int code) {
+            std::vector<std::uint8_t> b(15*4+256); const float l=float(level); std::memcpy(b.data(),&l,4); b[std::size_t(60+row)]=2;
+            for (const int q:{column,code,column+1,0}) b.push_back(std::uint8_t(q));
+            check(h.lakes(where,b),"lakes open",level); check(earth.load(h,t),"tiles of a lake",level);
+        };
+        double level=0; Survey::Place q; const double step=t.side(6371000)/n;
+        pond(up,17); check(h.at(d,step,q) && std::fabs(q.water-up)<.1 && q.height<up-1 && h.lake(d,q.height,level) && std::fabs(level-up)<.1,"a lake has water",q.height-up);
+        pond(up-5,17); check(h.at(d,step,q) && h.lake(d,q.height,level),"what a survey put over the water is water",q.height-up);
+        pond(up-5,1); check(h.at(d,step,q) && std::fabs(q.height-up)<.1 && !h.lake(d,q.height,level),"a shore stays land",q.height-up);
+        pond(up+1e4+30,1); check(h.at(d,step,q) && h.lake(d,q.height,level) && std::fabs(level-up-30)<.1,"a lake over its measured bed",level-up);
+        check(!h.sunken(d),"a high lake is not below the sea",up); pond(-40,17); check(h.sunken(d),"a lake below the sea",0);
+        const std::vector<std::uint8_t> torn(100); check(!h.lakes(where,torn),"a torn list of lakes",0); check(h.lakes(none,none),"no lakes",0);
+    }
     // One zoom fades into the next, with the latitude and with the mesh.
     double last=0, jump=0;
     for (int i=0;i<=4000;++i) {

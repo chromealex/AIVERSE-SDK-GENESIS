@@ -165,6 +165,10 @@ EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, c
     if (auto* bed=planet::bedOf(bodies[std::size_t(body)].get())) { bed->measure(h.get()); bed->drained([of=h.get()](Vec d) { return of->sunken(d); }); }
     h->level(builtAt); ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
 }
+/// Lakes of a body, once, after its heights: lakes.bin as planet/Heights.h takes it. 0: it does not open.
+EMSCRIPTEN_KEEPALIVE int world_lakes(int body, const std::uint8_t* names, int n, const std::uint8_t* blocks, int m) {
+    return std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)] && heightsOf[std::size_t(body)]->lakes({names,std::size_t(n)},{blocks,std::size_t(m)});
+}
 /// The next place of a walk; `begins`: after a jump or a new one.
 EMSCRIPTEN_KEEPALIVE void world_tread(int body, double lat, double lon, int begins) {
     auto& s=bodies[std::size_t(body)]; s=planet::Tracks::bare(std::move(s)); static_cast<planet::Tracks*>(s.get())->tread(planet::direction(lat,lon),begins);
@@ -223,6 +227,9 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     const planet::Tile t{face,level,x,y};
     s.fill(t,N,heights,cover);
     const double R=s.radius(), sea=s.sea();
+    // A lake is drawn by the ground itself: its mesh lies at the water, its texels say so by ice and grass both full, which no other ground has (Ground.h).
+    static bool lake[W*W]; const planet::Heights* lakes=std::isfinite(sea) && t.side(R)/N<12000 && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
+    for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k],level))) heights[k]=level; }
     for (int j=0;j<W;++j) for (int i=0;i<W;++i) points[j*W+i]=t.at(double(i-1)/N,double(j-1)/N)*(R+heights[j*W+i]);
     auto& o=sheet;
     const auto at=[](int i, int j) { return (j+1)*W+i+1; };
@@ -256,10 +263,11 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     for (int j=0;j<=N;++j) for (int i=0;i<=N;++i) {
         const int k=j*world::kTexels+i; const auto& c=cover[at(i,j)];
         const double deep=std::clamp((brim(at(i,j))-heights[at(i,j)])/shore,-1.0,1.0);
-        const std::uint8_t f[4]{byte(nx[k]),byte(ny[k]),c.trees,std::uint8_t(dry ? c.open/2 : 128+(deep>0 ? std::max(std::lround(deep*127),1l) : std::lround(deep*127)))}, q[4]{flow(c.sand,c.lava),c.ice,flow(c.rock,c.lava),c.grass};
+        std::uint8_t f[4]{byte(nx[k]),byte(ny[k]),c.trees,std::uint8_t(dry ? c.open/2 : 128+(deep>0 ? std::max(std::lround(deep*127),1l) : std::lround(deep*127)))}, q[4]{flow(c.sand,c.lava),c.ice,flow(c.rock,c.lava),c.grass};
         std::uint8_t l[4]{c.color[0],c.color[1],c.color[2],c.snow};
         // Where the picture of a satellite ends, the ground under trees takes the tone the shader holds for an ordinary crown.
         if (seen) { const double w=(255-c.seen)/255.*c.trees/255.; for (int m=0;m<3;++m) l[m]=std::uint8_t(std::lround(l[m]+(world::kCrown[m]-l[m])*w)); }
+        if (lake[at(i,j)]) { f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=q[2]=0; q[1]=q[3]=255; l[0]=38; l[1]=62; l[2]=72; l[3]=0; }
         std::copy(f,f+4,o.form+4*k); std::copy(l,l+4,o.look+4*k); std::copy(q,q+4,o.kind+4*k);
     }
     constexpr int step=N/world::kMesh, M=world::kMesh;
