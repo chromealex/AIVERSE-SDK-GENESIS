@@ -24,6 +24,8 @@ struct StarSpec {
     bool spots=true;                        // the measured map of spots; it belongs to the Sun
     bool gilded=true;                       // golden as pictures of the Sun are; false: the star's own colour, for stars are told apart by it
     std::uint32_t seed=1;                   // of the prominences
+    double spin=0;                          // s, one turn: a star that spins fast is flattened by it, its poles are hotter; 0: too slow to show
+    Vec face{0,0,0};                        // the middle of the brighter half of a star of two faces, own axes; how much brighter is its length
     float tint[3]{1,1,1};                   // light beside the Sun's, linear: GenesisStar.linear() of star.js, luminance 1
     /// Distance between granules, m: 1300 km on the Sun.
     double granule() const { return 1300e3*(kelvin/5772)*(274/gravity); }
@@ -87,15 +89,16 @@ public:
         if (!ok_) error_="star: "+dev.lastError()+noise_.error()+around_.error();
         return ok_;
     }
-    void add(int body, const StarSpec& s) { Sun& q=suns_[body]; q=Sun{}; q.spec=s; plant(q); }
+    void add(int body, const StarSpec& s) { Sun& q=suns_[body]; q=Sun{}; q.spec=s; q.shape=Drop::spinning(s); plant(q); }
     /// Another size or heat of the same star; its gas goes on.
-    void change(int body, const StarSpec& s) { const auto i=suns_.find(body); if (i==suns_.end()) { add(body,s); return; } i->second.spec=s; plant(i->second); }
+    void change(int body, const StarSpec& s) { const auto i=suns_.find(body); if (i==suns_.end()) { add(body,s); return; } i->second.spec=s; if (s.spin>0) i->second.shape=Drop::spinning(s); plant(i->second); }
     void remove(int body) { suns_.erase(body); }
     /// A heavy neighbour: `to` metres from the star's centre in its own axes, gm: G times its mass, m3/s2. A close one draws the
     /// star out into a drop and gathers its wind; a far one changes nothing. Call it when it moves, before prepare().
     void partner(int body, Vec to, double gm) {
         const auto i=suns_.find(body); if (i==suns_.end()) return; Sun& s=i->second; const double far=length(to), own=s.spec.gravity*s.spec.radius*s.spec.radius;
         s.toward=to*(1/std::max(far,1.0)); const double q=gm/std::max(own,1.0);
+        if (s.shape.spun) s.shape=Drop{};
         if (std::fabs(far/std::max(s.shape.apart,1.0)-1)<.002 && std::fabs(q/std::max(s.shape.q,1e-12)-1)<.002 && s.shape.radius==s.spec.radius) return;
         s.shape=Drop::of(q,far,s.spec.radius);
     }
@@ -173,22 +176,26 @@ public:
 private:
     static constexpr int kLoops=5, kMarks=8;
     struct View { float lens[4]; float4 x, y, z; float clip[4]; float4 more; };
-    struct Block { float4 eye, low, size, tint, heat, spot, time, at[5], loop[kLoops], arch[kLoops], kind, pull, form, mark[kMarks], flash; };     // as kBlock
+    struct Block { float4 eye, low, size, tint, heat, spot, time, at[5], loop[kLoops], arch[kLoops], kind, pull, form, mark[kMarks], flash, face; };     // as kBlock
     struct Loop { Vec up; double turn=0, half=0, high=0, thick=0, kind=0; };
     // The shape of a star beside a heavy neighbour: a surface of equal potential of both and of their turning (Roche). Lengths
     // in distances between the two, potential in G times the star's mass over that distance.
     struct Drop {
-        bool on=false; double q=0, apart=0, radius=0, level=0, top=0, pull=1;
+        bool on=false, spun=false; double q=0, apart=0, radius=0, level=0, top=0, pull=1;
         double psi(Vec p, Vec to) const { return 1/length(p)+q*(1/length(p-to)-dot(p,to))+.5*(1+q)*(dot(p,p)-p.y*p.y); }
         double reach(Vec d, Vec to) const { double lo=.02, hi=top; for (int i=0;i<40;++i) { const double m=(lo+hi)/2; (psi(d*m,to)>level ? lo : hi)=m; } return (lo+hi)/2; }
         double size() const { double v=0; constexpr int n=16; for (int i=0;i<n;++i) for (int j=0;j<2*n;++j) { const double y=(i+.5)*2/n-1, a=(j+.5)*std::numbers::pi/n, c=std::sqrt(1-y*y); v+=std::pow(reach({c*std::cos(a),y,c*std::sin(a)},{1,0,0}),3); } return std::cbrt(v/(2*n*n)); }
         static Drop of(double q, double apart, double radius) {
-            Drop d; d.q=q; d.apart=apart; d.radius=radius; const double r=radius/std::max(apart,1.0); if (q*r*r*r<.004) return d;
+            Drop d; d.q=q; d.apart=apart; d.radius=radius; const double r=radius/std::max(apart,1.0); if ((q>0 ? q : 1)*r*r*r<.004) return d;
             // The neck between the two: beyond it gas falls to the neighbour, so the star cannot be larger.
             const Vec to{1,0,0}; double lo=.01, hi=.99; for (int i=0;i<50;++i) { const double x=(lo+hi)/2, g=-1/(x*x)+q*(1/((1-x)*(1-x))-1)+(1+q)*x; (g<0 ? lo : hi)=x; }
             d.on=true; d.top=lo; const double neck=d.psi({lo,0,0},to); double a=neck*1.0005, b=neck*4+4/r;
             for (int i=0;i<36;++i) { d.level=(a+b)/2; (d.size()>r ? a : b)=d.level; }
             const double far=d.reach({0,1,0},to); d.pull=1/(far*far); d.top=std::min(d.top,d.reach(to,to)*1.002); return d;
+        }
+        /// Turning alone, no neighbour: lengths in the radius at which a stone would circle the star in one turn of it.
+        static Drop spinning(const StarSpec& s) {
+            if (!(s.spin>0)) return {}; const double w=2*std::numbers::pi/s.spin; Drop d=of(0,std::cbrt(s.gravity*s.radius*s.radius/(w*w)),s.radius); d.spun=true; return d;
         }
     };
     struct Sun { StarSpec spec; Block block{}; std::array<Loop,kLoops> loops; std::array<Loop,kMarks> marks; Drop shape; Vec toward{1,0,0}; double age=0; bool ready=false; };
@@ -233,6 +240,7 @@ private:
         const double beat=t/2600, k=beat-std::floor(beat); const auto n=std::uint32_t(std::fmod(std::floor(beat),1e6))*2654435761u; const auto& m=s.marks[(n>>13)%5];
         const double blaze=q.flares() ? std::min(k/.03,1.)*std::exp(-k*7)*(.25+double(n>>22)/1024) : 0;
         b.flash={float(q.spotHeat()),float((n>>13)%5),float(blaze<.004 ? 0 : blaze),float(s.shape.on ? s.shape.pull : 1)};
+        const double two=length(q.face); b.face=pack(two>0 ? q.face*(1/two) : Vec{1,0,0},two);
     }
     void bind(gfx::Device& dev, const Sun& s, const Frame& f) {
         const Lens l=Lens::of(f); View v{};
@@ -283,6 +291,7 @@ layout(std140) uniform U3 {     // U1 is the engine's
   vec4 sForm;     // mass of the neighbour against the star's, metres between them, potential of the surface, its farthest point
   vec4 sMark[8];  // spots of other stars: place, radius in radians
   vec4 sFlash;    // heat of spots against the star's; a flare: beside which spot, how bright; gravity at the poles
+  vec4 sFace;     // the middle of the brighter half of a star of two faces, how much brighter
 };
 )";
     static constexpr const char* kShared=R"(
@@ -407,6 +416,9 @@ void main(){
   if(sKind.w>0.){ vec3 p=n*1.7; float a=fract(sTime.w/21600.), w=abs(2.*a-1.); vec3 drift=vec3(0.,.12,.05); vec2 x=textureLod(uWide,p+drift*a,0.).rg, y=textureLod(uWide,p.yzx+.4+drift*fract(a+.5),0.).rg; vec3 p2=n*4.3; float f=mix(textureLod(uGas,p2-drift*a,0.).a,textureLod(uGas,p2.zxy+.2-drift*fract(a+.5),0.).a,w);
     s+=(mix(x.g+x.r*.5,y.g+y.r*.5,w)-.72+(f-.5)*.5)*.13*sKind.w; }
   // Where gravity is weaker the gas is cooler: the drawn out side of a hot star is dimmer (von Zeipel), of a cool one hardly.
+  // Gas that does not boil is even; a faint slow shimmer is drawn so that the ball is not a flat disc.
+  if(!boils){ vec3 w=vec3(textureLod(uGas,n*.7+.2,0.).ga,textureLod(uGas,n.zxy*.7+.6,0.).g)-.5; float a=textureLod(uWide,n*.55+w*.35+sTime.w*3e-6,0.).g+textureLod(uGas,n*1.7+w*.6-sTime.w*5e-6,0.).a*.6-.8; s*=1.+a*.10*(1.-.5*sKind.y*step(sHeat.w,1.)); }
+  if(sFace.w>0.) s*=1.+sFace.w*(smoothstep(-.16,.16,dot(n,sFace.xyz)+(textureLod(uGas,n*1.1+.3,0.).a-.5)*.5)-.5);
   if(pulled) s*=pow(clamp(weight,.05,1.5),mix(.08,.25,sKind.y));
   // Spots of other stars: none has been seen in place, only their share of the disc is known.
   float blaze=0.;
@@ -432,6 +444,8 @@ void main(){
   vec3 e=sEye.xyz+sLow.xyz; float len=length(e), b=-dot(e,d), over=sEye.w*(sEye.w+2.*R), r, high; vec3 q;
   if(b>0.){ high=(over-b*b)/(sqrt(max(R*R+over-b*b,1.))+R); r=R+high; q=d*b; } else { high=sEye.w; r=len; q=vec3(0.); }
   high=max(high,0.); vec3 n=(e+q)/r, c=vec3(0.); float solid=0.; float x=r/R;
+  // A star flattened by its turning: heights are counted from its own edge.
+  if(pulled&&sForm.x<=0.){ float c2=dot(n.xz,n.xz), k=1./sForm.z; for(int i=0;i<8;i++) k=1./(sForm.z-.5*k*k*c2); x=max(r/(k*sForm.y),1.); }
   // The corona: electrons scatter the light of the disc; its brightness falls as in an eclipse, compressed to fit a picture.
   float edge=sqrt(max(over,1.));
   if(x<9.&&sKind.z>0.){ n=normalize(e+d*edge); float a=textureLod(uWide,n*.62+.2+sMark[0].xyz*.6,0.).g, f=textureLod(uGas,n*1.35+sMark[1].xyz*.6+vec3(0.,sTime.w*2e-7,0.),0.).a, f2=textureLod(uGas,n*3.1+.4,0.).a;
