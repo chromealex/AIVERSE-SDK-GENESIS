@@ -268,7 +268,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
             if (!p.world.valid()) p.world=sheet();
             if (!openTargets(dev,{p.world},false,true)) return;
             paint(dev,p,p.block,whole); dev.endPass(); p.painted=true; p.worldAge=p.age;
-        } else if (p.row<0 && (p.age-p.worldAge)*std::fabs(p.sky.windMS)>2e4) {
+        } else if (p.row<0 && (p.age-p.worldAge)*std::fabs(p.sky.windMS)>(quality_.parts>1 ? 1.2e5 : 2e4)) {      // a phone lets the wind carry the old sheet longer: a strip costs it as much as the clouds of the whole picture
             if (!p.spare.valid()) p.spare=sheet();
             p.row=0; p.nextAge=p.age; std::copy(p.two,p.two+4,p.nextTwo);
         }
