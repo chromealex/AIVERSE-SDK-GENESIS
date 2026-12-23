@@ -36,6 +36,9 @@ function bring(body, name) {
     if (name.startsWith('built/')) {      // where towns stand the ground is level (Cities.h)
       const n = name.slice(6), [j, i] = n.split('-').map(Number), b = squares.has(n) ? await single('world/' + name + '.png', 1440, 1440) : new Uint8Array(0); held([b], p => ground._world_built(bodies[body], j, i, p, b.length)); return;
     }
+    if (name.startsWith('shore/')) {      // where the sea ends, by the map the towns come from (planet/Shore.h)
+      const [, z, x, y] = name.split('/').map(Number), b = await mapTile('base', z, x, y); held([b], p => ground._world_shore(bodies[body], z, x, y, p, b.length)); return;
+    }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
     let got; try { got = await load(SERVERS[server] + name + '.png'); } catch (e) { server = 1 - server; got = await load(SERVERS[server] + name + '.png'); }
     const raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
