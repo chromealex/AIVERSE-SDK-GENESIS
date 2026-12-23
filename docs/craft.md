@@ -9,6 +9,7 @@
 | --- | --- |
 | `examples/craft/<тело>.json` | аппараты одного тела, `<тело>` — id из `examples/solar/bodies.json` |
 | `examples/craft/index.json` | какие тела есть; пишет `tools/craft/build.py --index` |
+| `examples/craft/sheet.js` | вид карточки, общий с [местами катастроф](places.md): стекло, лента видов, полоса погибших и спасшихся, разрез глубины, «Подробнее» с оговорками и источниками |
 | `examples/craft/craft.js`, `craft.css` | метки, полёт, карточка, загрузка и отрисовка моделей |
 | `examples/craft/models/<model>.glb` | модели, метры, +Y вверх, +Z вперёд, начало координат на грунте |
 | `tools/craft/venus.py`, `far.py`, `near.py`, `more.py` | эти модели в Blender: словарь `CRAFT = {имя: функция}`, детали из `tools/reproduce/lunar/hardware/kit.py` |

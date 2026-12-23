@@ -151,14 +151,24 @@ function ringName(planet, km) {
   return name;
 }
 
+// A neutron star of neutrons.json (tools/world/neutrons.py), its companion and its planets. What is measured and what is drawn: docs/neutron-stars.md.
+function pulsar(q, epoch, infos) {
+  const ra = q.ra * RAD, dec = q.dec * RAD, way = b => ({ a: b.au * AU, e: b.e, m: (b.phase + 360 / b.days * (epoch - 2451545)) % 360 * RAD, n: 2 * Math.PI / b.days, p: b.p, q: b.q });
+  const ball = s => ({ id: s.id, radius: s.radiusKm * 1000, look: 'neutron', flat: 0, gain: 1, color: [.3, .3, .3], kelvin: s.kelvin, gravity: 1.327e20 * s.massSun / (s.radiusKm * 1000) ** 2, light: heatOf(4e4), fit: 4, neutron: s });
+  const out = [{ ...ball(q), parent: -1, pole: q.pole, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) }], m = q.mate;
+  if (m) out.push(m.kind === 'neutron' ? { ...ball({ lean: q.lean, spots: [], ...m }), parent: 0, pole: q.pole, ...way(m) } : { id: m.id, parent: 0, radius: m.radiusKm ? m.radiusKm * 1000 : m.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [q.pole[0], q.pole[1], 0, 4], color: [1, 1, 1], kelvin: m.kelvin, gravity: 274 * m.massSun / (m.radiusKm ? m.radiusKm / 695700 : m.radiusSun) ** 2, light: heatOf(m.kelvin), ...way(m) });
+  for (const p of q.planets || []) { const g = infos[p.id]; out.push({ id: p.id, parent: 0, radius: p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: [.2, .18, .16], pole: [q.pole[0], q.pole[1], 0, 360 / ((g && g.dayHours || 24) / 24)], info: g, ...way(p) }); }
+  return out;
+}
+
 async function mount(canvas, o) {
-  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: matchMedia('(pointer: coarse)').matches, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(matchMedia('(pointer: coarse)').matches ? (navigator.deviceMemory || 8) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: matchMedia('(pointer: coarse)').matches, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: Math.max(1, Math.min(matchMedia('(pointer: coarse)').matches ? (navigator.deviceMemory || 8) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
   await Promise.all(scene.bodies.map(async (b, i) => {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
     try { known(b, b.info = await json(url + 'globe.json')); } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
   }));
-  let unhand = () => {}, dust = 0; const pool = [], open = {}, waiting = [], packs = new Map(); let M = null, building = null, turn = 0, stones = null, layers = null, hulls = null, sunk = null; const skins = [];
+  let unhand = () => {}, dust = 0; const pool = [], open = {}, waiting = [], packs = new Map(); let M = null, building = null, turn = 0, stones = null, layers = null, hulls = null, grown = null, sunk = null; const came = {};      // came: how much of each wreck is here
   // Neighbours go to one worker: they stand on the same measured heights. Where those come over the net, tiles mostly wait, so more are on their way.
   const net = () => !!o.heights && open[names.indexOf('earth')] === pool.length;
   const hand = (face, level, x, y) => { const least = pool.reduce((a, b) => b.jobs < a.jobs ? b : a), own = pool[(face * 7 + level * 5 + (x >> 2) * 3 + (y >> 2) * 11) % pool.length]; return own.jobs <= least.jobs + 2 ? own : least; };
@@ -232,6 +242,15 @@ async function mount(canvas, o) {
   const text = s => { const b = new TextEncoder().encode(s + '\0'); return heap(b, p => M._world_scene(p)); };
   const pixels = async (url, most = 1 << 20) => { const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), k = Math.min(1, most / im.width); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); im.close(); c.width = c.height = 1; return out; };
   // A canvas keeps colour multiplied by alpha: the dense rings, nearly closed to light, would lose theirs. WebGL gives the bytes as they are.
+  /// The bytes of a file, `tell` hears the share that has come. A line that says nothing for twenty seconds is given up.
+  const fetched = async (url, tell) => {
+    const stop = new AbortController(); let still = setTimeout(() => stop.abort(new Error(url + ': no answer')), 20000), got = 0; const parts = [];
+    try {
+      const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw new Error(url + ': ' + r.status); const all = +r.headers.get('content-length') || 0, from = r.body.getReader();
+      for (;;) { const { done, value } = await from.read(); clearTimeout(still); if (done) break; still = setTimeout(() => stop.abort(new Error(url + ': no answer')), 20000); parts.push(value); got += value.length; if (tell && all) tell(Math.min(got / all, .99)); }
+    } finally { clearTimeout(still); }
+    const b = new Uint8Array(got); let at = 0; for (const p of parts) { b.set(p, at); at += p.length; } return b.buffer;
+  };
   const exact = async url => {
     const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status);
     const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), g = document.createElement('canvas').getContext('webgl2'); if (!g) return pixels(url);
@@ -243,7 +262,7 @@ async function mount(canvas, o) {
   // A large picture goes over in squares, for a canvas of all of it is more than a phone allows; half the size where memory is short.
   const photo = async (body, url, first) => {
     const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const b = await r.blob(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-    const im = await createImageBitmap(b, { colorSpaceConversion: 'none' }); const most = o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(im.width, most, first ? 4096 : 8192), h = w / 2, S = Math.min(2048, h); c.width = c.height = S;
+    const im = await createImageBitmap(b, { colorSpaceConversion: 'none' }); const most = o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(im.width, most, first ? 4096 : 8192), h = w / 2, S = Math.min(512, h); c.width = c.height = S;
     for (let y = 0; y < h; y += S) for (let x = 0; x < w; x += S) { const k = im.width / w; g.drawImage(im, x * k, y * k, S * k, S * k, 0, 0, S, S); heap(g.getImageData(0, 0, S, S).data, a => M._world_photo(body, w, h, x, y, S, S, a)); await new Promise(f => setTimeout(f, 0)); }
     im.close(); c.width = c.height = 1;
   };
@@ -317,18 +336,21 @@ async function mount(canvas, o) {
         heap(name, n => heap(b, q => heap(p.data, a => heap(s.data, d => M._world_model(n, q, b.length, p.width, p.height, a, s.width, s.height, d)))));
       } catch (e) { console.warn('world: ' + e.message); heap(name, n => M._world_model(n, 0, 0, 0, 0, 0, 0, 0, 0)); }
     },
-    /// What lies on the bed of the sea: its model; the surfaces and the shapes of rust come with the first one.
-    async wreck(name) {
+    /// What lies on the bed of the sea: the light twin of a model or the whole one. Small surfaces come with the first of them, the fine ones and
+    /// the shapes of rust after it, so that there is something to look at as early as possible.
+    async wreck(name, whole) {
       hulls = hulls || (async () => {
-        const [text, shapes] = await Promise.all([fetch(o.wreck + 'skin.json').then(r => r.text()), fetch(o.wreck + 'rusticles.bin').then(r => r.arrayBuffer())]), names = heapText(text, p => M.UTF8ToString(M._world_wreck_skins(p))).split(',').filter(Boolean);
-        heap(new Uint8Array(shapes), p => M._world_wreck_shapes(p, shapes.byteLength));
-        const skin = async (n, i) => { const [form, look] = await Promise.all([exact(o.wreck + n + '_form.webp'), exact(o.wreck + n + '_look.webp')]); heap(form.data, f => heap(look.data, l => M._world_wreck_skin(i, f, l))); };
-        return lime => skins[+lime] = skins[+lime] || Promise.all(names.map((n, i) => i > 4 === lime && skin(n, i)));        // the last three are the lime and the rock of the Lost City
-      })();
-      try {
-        await hulls.then(f => f(name.startsWith('lost-city'))).catch(e => console.warn('world: wrecks: ' + e.message)); const r = await fetch(o.places + 'models/' + name + '.glb'); if (!r.ok) throw new Error(name + '.glb: ' + r.status);
-        const b = new Uint8Array(await inflate(await r.arrayBuffer())); if (!heapText(name, n => heap(b, p => M._world_wreck_model(n, p, b.length)))) throw new Error(name + '.glb does not open');
-      } catch (e) { console.warn('world: ' + e.message); heapText(name, n => M._world_wreck_model(n, 0, 0)); }
+        const text = await fetched(o.wreck + 'skin.json').then(b => new TextDecoder().decode(b)), all = heapText(text, p => M.UTF8ToString(M._world_wreck_skins(p))).split(',').filter(Boolean), done = {};
+        const skin = async (n, i, small) => { const [form, look] = await Promise.all(['form', 'look'].map(k => exact(o.wreck + n + '_' + k + (small ? '_small' : '') + '.webp'))); heap(form.data, f => heap(look.data, l => M._world_wreck_skin(i, f, l, form.width))); };
+        return (lime, small) => done[[lime, small]] = done[[lime, small]] || Promise.all(all.map((n, i) => i > 4 === lime && skin(n, i, small))).catch(e => { delete done[[lime, small]]; throw e; });        // the last three are the lime and the rock of the Lost City
+      })().catch(e => { hulls = null; throw e; });
+      const lime = name.startsWith('lost-city'), at = came[name] = came[name] || {}, file = (whole ? 'models/' : 'models/light/') + name + '.glb', key = whole ? 'whole' : 'light', quiet = e => console.warn('world: wrecks: ' + e.message);
+      for (let turn = 0; ; turn++) try {
+        const surfaces = hulls.then(f => f(lime, !whole)).catch(quiet), b = new Uint8Array(await inflate(await fetched(o.places + file, k => { at[key] = k; }))); if (!whole) await surfaces;
+        if (!heapText(name, n => heap(b, p => M._world_wreck_model(n, +whole, p, b.length)))) throw new Error(file + ' does not open');
+        at[key] = 1; if (whole) grown = grown || fetched(o.wreck + 'rusticles.bin').then(q => heap(new Uint8Array(q), p => M._world_wreck_shapes(p, q.byteLength))).catch(e => { grown = null; quiet(e); });
+        return;
+      } catch (e) { console.warn('world: ' + e.message); at[key] = 0; if (turn > 1 || /does not open|: 404/.test(e.message)) return void heapText(name, n => M._world_wreck_model(n, +whole, 0, 0)); await new Promise(r => setTimeout(r, 1500 * 3 ** turn)); }
     },
     /// Who lives in the seas: Earth has its list in the module and a measured temperature, other worlds what GENESIS computed.
     async seas(body) {
@@ -381,6 +403,7 @@ async function mount(canvas, o) {
   const scenery = list => text(JSON.stringify({ epoch: scene.epoch, bodies: list.map(({ info, map, ringPicture, sign, assumed, ...b }) => b) })), coming = {}; let far = null, asked = 0;
   const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.planets]) view.others[p.id] = { name: p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn, gas: p.gas || null }; return s.systems; }, e => { far = null; throw e; });
   let pits = null; const holes = () => pits = pits || json(o.holes).then(s => { for (const q of s.holes) { view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, hole: q }; if (q.star) view.others[q.star.id] = { name: q.star.name, star: q.star.id, drawn: q.drawn, hole: q }; } return s.holes; }, e => { pits = null; throw e; });
+  let dead = null; const neutrons = () => dead = dead || json(o.neutrons).then(s => { for (const q of s.neutrons) for (const b of [q, q.mate, ...q.planets || []]) if (b) view.others[b.id] = { name: b.name, star: b === q ? null : q.id, drawn: q.drawn, neutron: q }; return s.neutrons; }, e => { dead = null; throw e; });
   const starJs = async () => { if (!window.GenesisStar) await once('star.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'star.js'; s.onload = ok; s.onerror = () => no(new Error('star.js')); document.head.append(s); })); };
   // Four hundred small moons and the far dwarf planets (solar/moons.json, tools/solar/moons.py) are points until somebody goes to one: then it is a body, and stays.
   let small = null; const smalls = () => small = small || json(o.solar + 'moons.json').then(s => new Map(s.bodies.map(b => [b.id, b])), e => { small = null; throw e; });
@@ -471,7 +494,13 @@ async function mount(canvas, o) {
   async function join(id) {
     if (names.includes(id) ? !bare(id) : await moon(id)) return; const h = (await holes()).find(q => q.id === id || q.star && q.star.id === id);
     if (h) return coming[h.id] = coming[h.id] || (async () => { await starJs(); const list = pit(h, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[h.id]; throw e; });
-    const has = q => q.star.id === id || q.planets.some(p => p.id === id || (p.moons || []).some(m => m.id === id)), list = await systems(), held = view.others[id], q = list.find(q => held && q.star.id === held.star && has(q)) || list.find(has); if (!q) throw new Error('no world ' + id);
+    const n = (await neutrons()).find(q => [q, q.mate, ...q.planets || []].some(b => b && b.id === id));
+    if (n) return coming[n.id] = coming[n.id] || (async () => {
+      const infos = {}, urls = {}; await Promise.all([starJs(), ...(n.planets || []).map(async p => { const u = urls[p.id] = HERE + 'neutrons/' + p.id + '/'; infos[p.id] = await json(u + 'globe.json').catch(() => null); })]);
+      const list = pulsar(n, scene.epoch, infos), first = scene.bodies.length; for (const b of list) { if (b.info) { known(b, b.info); globes[names.length] = urls[b.id]; } names.push(b.id); }
+      scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first });
+    })().catch(e => { delete coming[n.id]; throw e; });
+    const has = q => q.star.id === id || q.planets.some(p => p.id === id || (p.moons || []).some(m => m.id === id)), list = await systems(), own = view.others[id], q = list.find(q => own && q.star.id === own.star && has(q)) || list.find(has); if (!q) throw new Error('no world ' + id);
     if (names.includes(id)) { const q = await sow(id); if (q) await (turns = turns.then(() => change(q)).catch(e => console.warn('world: ' + e.message))); return; }
     if (!coming[q.star.id]) await sow(id);
     await (coming[q.star.id] = coming[q.star.id] || (async () => {
@@ -600,8 +629,8 @@ async function mount(canvas, o) {
     },
     /// Up from under water, by itself, to three metres over it. False when the camera is not there.
     surface() { return !!M._world_surface_up(); },
-    /// What the hand rules now: 'orbit' | 'travel' | 'craft' | 'air' (of a giant) | 'fly' | 'swim' | 'walk' | 'fall' | 'low': near the ground, the next key flies.
-    get mode() { return ['orbit', 'travel', 'craft', 'air', 'fly', 'swim', 'walk', 'fall', 'low'][M._world_mode()]; },
+    /// What the hand rules now: 'orbit' | 'travel' | 'craft' | 'air' (of a giant) | 'fly' | 'swim' | 'walk' | 'fall' | 'low': near the ground, the next key flies | 'inside' an icy moon.
+    get mode() { return ['orbit', 'travel', 'craft', 'air', 'fly', 'swim', 'walk', 'fall', 'low', 'inside'][M._world_mode()]; },
     /// Held keys, the same everywhere: ahead, aside, up -1..1 and seconds since the last call; zeros once they are let go. The page's own keys do it by themselves (gestures()).
     keys(ahead, aside = 0, up = 0, fast = false, dt = 1 / 60) { return !!M._world_keys(ahead, aside, up, fast ? 1 : 0, dt); },
     /// The captured mouse: pixels to the right and down. captured: the pointer belongs to the picture until Esc.
@@ -610,6 +639,12 @@ async function mount(canvas, o) {
     /// The trail of a meteor in the sky, while the card of its place is open; no name: none. True: it has one (Smokes.h).
     smoke(id = '') { return !!heapText(id, p => M._world_smoke(p)); },
     async wreck(id, part = 0) { await wrecks(); return !!heapText(id, p => M._world_wreck(p, part)); },
+    /// How far a part of a place is: { step: 'lost' | 'coming' | 'light' | 'whole', share }. again: once more after a failure.
+    wreckState(id, part = 0) {
+      const p = (this.places || []).find(q => q.id === id), q = p && p.parts && p.parts[part]; if (!q || !q.model) return null; const at = came[q.model] || {}, s = heapText(id, n => M._world_wreck_state(n, part));
+      return { step: ['lost', 'coming', 'light', 'whole'][s + 1], share: s === 1 ? at.whole || 0 : s === 2 ? 1 : at.light || 0 };
+    },
+    again(id, part = 0) { heapText(id, n => M._world_wreck_again(n, part)); },
     /// 1: the water of a dive is shown clear and lit, 0: as dark as it is. Pages say so beside the picture.
     thin(k) { M._world_thin(k); return this; },
     /// Keys or a stick held, ahead and aside -1..1, until the next call: over a sea and under it the camera goes where it looks. False where there is no sea.
@@ -623,6 +658,9 @@ async function mount(canvas, o) {
     /// Share of the sides of the picture that is drawn: less than one while the video card is busy. sharp(.5) holds it for a measurement, sharp(0) lets go.
     sharp(fix = -1) { return M._world_scale(fix); },
     near() { return M.UTF8ToString(M._world_near()).split('\n').filter(Boolean).map(l => { const [name, latin, d] = l.split('\t'); return { name, latin, distance: +d }; }); },
+    /// Neutron stars: how many times slower than in truth the one in view is shown turning, null if it is none; beams and lines of the field, which no eye would see, drawn or not.
+    get slower() { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'neutron' ? M._world_slower(i) : null; },
+    unseen(on) { M._world_unseen(on ? 1 : 0); return this; },
     /// Into the black hole in view (Fall.h): fall() lets go, hang() holds on the engine, gaze() gives the head back to the camera. Keys W and S, the wheel and the left stick push down and up.
     fall(what = 0) { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'hole' && !!M._world_fall(i, what); },
     hang() { return this.fall(1); }, gazeFree() { return this.fall(2); },
@@ -633,6 +671,13 @@ async function mount(canvas, o) {
       const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 18); if (!s[0]) return null;
       return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], earth: s[14], pace: s[15], sinking: !!s[16], zoom: s[17], inside: s[1] <= 2 };
     },
+    /// Inside an icy moon (docs/inside.md): to a stop there, one movement: 'out' | 'water' (in the crack) | 'ice' (its lower side) | 'bed'. False where there is no way in.
+    inside(stop = 'bed', body) { return !!M._world_inside(names.indexOf(body || this.state().body), ['out', 'water', 'ice', 'bed'].indexOf(stop)); },
+    /// 1: the room is lit as a whole, which the page has to call invented; 0: only the lamp.
+    insideLit(k) { M._world_inside_clear(k); return this; },
+    /// null, or: coming (still over the mouth), depthM, waterM over the eye, pressurePa, temperatureC, wet, stop passed, goal (null: at rest or by hand), bedM, climb m/s, iceM, oceanM, coreM, levelM of the water, known: an open crack.
+    get within() { const p = M._world_within() >> 3, s = M.HEAPF64.subarray(p, p + 15), at = ['out', 'water', 'ice', 'bed']; if (!s[0]) return null; if (s[0] === 2) return { coming: true };
+      return { coming: false, depthM: s[1], waterM: s[2], pressurePa: s[3], temperatureC: s[4], wet: !!s[5], stop: at[s[6]], goal: s[7] < 0 ? null : at[s[7]], bedM: s[8], climb: s[9], iceM: s[10], oceanM: s[11], coreM: s[12], levelM: s[13], known: !!s[14] }; },
     home() { M._world_rise(); return this; },
     /// Sticks for fingers (atlas/touch.js): x to the right, y ahead or up, -1..1, and seconds since the last call. Swimming up to the surface with the head up goes through it.
     get steers() { const s = this.state(); return !s.craft && !s.flying; },
@@ -767,7 +812,7 @@ async function mount(canvas, o) {
   });
   for (const t = performance.now(); building && building() && performance.now() - t < 60000;) await new Promise(r => setTimeout(r, 30));      // the page stays alive meanwhile
   scenery(scene.bodies);
-  view.time(o.jd); view.layout(o.anchor || {}); if (!names.includes(o.start)) await join(o.start).catch(e => { console.warn('world: ' + e.message); o.start = 'earth'; }); view.show(o.start, false); for (const f of [systems, holes]) f().catch(e => console.warn('world: ' + e.message));
+  view.time(o.jd); view.layout(o.anchor || {}); if (!names.includes(o.start)) await join(o.start).catch(e => { console.warn('world: ' + e.message); o.start = 'earth'; }); view.show(o.start, false); for (const f of [systems, holes, neutrons]) f().catch(e => console.warn('world: ' + e.message));
   (async () => {      // the sky behind everything
     try {
       const b = new Uint8Array(await (await fetch(o.sky + 'stars.bin')).arrayBuffer()); heap(b, p => M._world_stars(p, b.length));
@@ -829,7 +874,7 @@ function gestures(c, view) {
   // Keys, the same everywhere: W A S D ahead and aside, E and Q up and down, Shift faster. From orbit the body moves under the camera, near the ground
   // the camera flies where it looks, over land, into the water and out of it; on the ground it walks and Space jumps. The arrows only where nothing else needs them.
   const held_ = new Set(), way = { KeyW: [1, 0, 0], ArrowUp: [1, 0, 0], KeyS: [-1, 0, 0], ArrowDown: [-1, 0, 0], KeyD: [0, 1, 0], ArrowRight: [0, 1, 0], KeyA: [0, -1, 0], ArrowLeft: [0, -1, 0], KeyE: [0, 0, 1], Space: [0, 0, 1], KeyQ: [0, 0, -1] };
-  const free = m => m === 'fly' || m === 'swim' || m === 'walk'; let last = 0, fast = false, raf = 0, freed = -1e9;
+  const free = m => m === 'fly' || m === 'swim' || m === 'walk' || m === 'inside'; let last = 0, fast = false, raf = 0, freed = -1e9;
   const push = now => {
     raf = 0; const dt = Math.min(.1, Math.max(0, now - last) / 1000), sum = [0, 0, 0]; last = now; if (!held_.size) { view.keys(0, 0, 0, false, 0); return; }
     for (const k of held_) way[k].forEach((v, i) => sum[i] += v); view.keys(...sum.map(Math.sign), fast, dt); raf = requestAnimationFrame(push);
@@ -839,7 +884,7 @@ function gestures(c, view) {
     fast = e.shiftKey; const m = view.mode;
     if (e.code === 'Escape') {
       if (performance.now() - freed < 400) { e.stopPropagation(); return; }                     // this one only gave the mouse back
-      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); }
+      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.inside('out'); }
       return;
     }
     if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable || !c.offsetWidth) return;
@@ -853,7 +898,7 @@ function gestures(c, view) {
   let from = null; const mark = e => { from = e.button || e.pointerType !== 'mouse' ? null : [e.clientX, e.clientY]; };
   const catchIt = e => {
     if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5 || view.captured || !free(view.mode) || !c.requestPointerLock) return;
-    const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (view.mode !== 'swim' && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
+    const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (view.mode !== 'swim' && view.mode !== 'inside' && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
     try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
   };
   let caught = 0;                     // Infinity until the first movement after a capture: the browser puts the pointer elsewhere as it captures it and reports that as a movement of the mouse

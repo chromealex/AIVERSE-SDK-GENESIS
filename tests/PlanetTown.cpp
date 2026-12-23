@@ -102,6 +102,11 @@ int main() {
         check(q.lamps.size()==2 && q.wood.size()==9 && q.cars.size()==1 && q.patches.size()==1,"what a place puts",double(q.wood.size()));
     }
 
+    {   // Where people went away nothing drives and no lamp burns; the towns beside live.
+        const double n=16384, la=51.4053, lo=30.0585; town::Cell p; p.z=14; p.metres=1526; p.x=std::uint32_t((lo+180)/360*n); p.y=std::uint32_t((.5-std::asinh(std::tan(la*planet::kPi/180))/(2*planet::kPi))*n); town::detail::Zones zones(p);
+        check(zones.at(16384,16384)==town::Deserted,"Pripyat lies deserted",zones.at(16384,16384)); p.x+=40; check(town::detail::Zones(p).near.empty(),"another town lives",0);
+    }
+
     {   // A street eight metres wide from wall to wall keeps pavements on both sides, with a stone along each of them.
         town::Cell q; q.z=14; q.x=X; q.y=Y; q.place(); const double u=q.metres/town::kUnit; const auto at=[&](double e, double m) { return town::Point{std::int32_t(12000+e/u),std::int32_t(12000+m/u)}; };
         for (int side=0;side<2;++side) for (int k=0;k<6;++k) { town::House_ h; const double y0=side ? 4 : -16, x0=k*15; h.rings={{at(x0,y0),at(x0+15,y0),at(x0+15,y0+12),at(x0,y0+12)}}; h.height=15; h.measured=true; town::detail::measure(h,u); q.houses.push_back(h); }

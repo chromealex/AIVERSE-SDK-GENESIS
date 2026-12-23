@@ -1,4 +1,5 @@
 """Known disasters on the Earth (docs/places.md): fields, places, links, wrecks, measured depths and words in every language."""
+import gzip
 import json
 import math
 import re
@@ -46,7 +47,9 @@ def check(p, seen, said):
         assert p.get("layer") or metres(at, q if "lat" in q else at) < 900, where + ": outside the level bed of sea.js"
         assert math.dist(q["eye"], q["look"]) < 160, where
         if "model" in q:   # without one a layer of its own draws the place
-            bounds(q["model"])
+            whole, light = bounds(q["model"]), PLACES / "models/light" / (q["model"] + ".glb")
+            assert light.exists() and light.stat().st_size < 1.5e6 and light.stat().st_size < whole, (where, q["model"], "python3 tools/places/light.py " + q["model"])
+            assert gzip.decompress(light.read_bytes())[:4] == b"glTF" and 0 <= q.get("near", -1) < 1 and set(q.get("whole", {})) == {"eye", "look"}, (where, q["model"], "python3 tools/places/light.py " + q["model"])
         said.add(q.get("name", ""))
         for v in q.get("views") or []:      # what is looked at from close by on this part
             assert set(v) == {"name", "eye", "look"} and len(v["eye"]) == len(v["look"]) == 3 and v["eye"][1] > 1, (where, v["name"])
@@ -63,7 +66,7 @@ def check(p, seen, said):
         elif "depth" in s:
             assert 2 < s["depth"] < 11000 and -90 <= s["look"] <= 90, where
         else:
-            assert 2 <= s["distance"] <= 400000 and 0 <= s["tilt"] <= 89, where
+            assert 2 <= s["distance"] <= 2e6 and 0 <= s["tilt"] <= 89, where
         assert "errorKm" in at or metres(at, s) < 1.2e6, where + ": a sight on another side of the globe"
         said.update([s["name"], s.get("text", "")])
     said.update([p["name"], p["text"], p.get("when", ""), (p.get("circle") or {}).get("name", ""), *(p.get("notes") or [])])

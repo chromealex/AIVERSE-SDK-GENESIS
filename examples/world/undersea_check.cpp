@@ -113,12 +113,13 @@ int main(int argc, char** argv) {
     if (!wreck.empty()) {
         const auto t=read("examples/places/earth.json"); wrecks.add(3,surface.radius(),surface.sea(),{reinterpret_cast<const char*>(t.data()),t.size()});
         for (const auto& s:each) dynamic_cast<gp::Seabed&>(*s).deeps(wrecks.deeps());
-        wrecks.askModel=[&](const std::string& n) { const auto b=read("examples/places/models/"+n+".glb"); if (!wrecks.model(*dev,n,b.data(),b.size())) std::fprintf(stderr,"no model %s\n",n.c_str()); };
+        wrecks.askModel=[&](const std::string& n, bool whole) { const char* light=std::getenv("LIGHT"); if (light && whole) return; const auto b=read((light ? std::string(light) : "examples/places/models")+"/"+n+".glb");      // LIGHT: a folder of unpacked twins, to see them alone
+            if (!wrecks.model(*dev,n,whole,b.data(),b.size())) std::fprintf(stderr,"no model %s\n",n.c_str()); };
     }
     const double rad=gp::kPi/180, R=surface.radius(); double pitch=arg(7,0)*rad, heading=arg(8,0)*rad; const double high=arg(9,50)*rad, sunTo=arg(10,0)*rad;
     Vec up=gp::direction(std::atof(argv[4]),std::atof(argv[5])), at, look; double stand=0;
     if (!wreck.empty()) {
-        dev->beginFrame(16,16); const bool there=wrecks.view(wreck,part,at,look); dev->endFrame(); if (!there) { std::fprintf(stderr,"no wreck %s\n",wreck.c_str()); return 1; }
+        dev->beginFrame(16,16); const bool there=wrecks.view(wreck,part,at,look,std::getenv("THIN") && std::atof(std::getenv("THIN"))<.5); dev->endFrame(); if (!there) { std::fprintf(stderr,"no wreck %s\n",wreck.c_str()); return 1; }
         if (const char* a=std::getenv("EYE"))          // "x y z x y z": where from and where to in the axes of the model
             for (const auto& q:wrecks.places()) if (q.id==wreck) { const auto& t=q.parts[std::size_t(part)]; double e[6]{}; std::istringstream in(a); for (double& v:e) in>>v;
                 const Vec o=t.up*(surface.radius()+surface.sea()-q.depth); const auto put=[&](const double* v) { return o+t.side*v[0]+t.up*v[1]+t.bow*v[2]; }; at=put(e); look=put(e+3); }
