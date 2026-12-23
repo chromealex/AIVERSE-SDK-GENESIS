@@ -25,7 +25,7 @@ function carried(drift, lat, lon) {
 /// A box of latitudes and longitudes round a place, as `lands` of fauna.json has it.
 const box = ([lat, lon], r) => { const wide = Math.min(180, r / Math.max(.05, Math.cos(Math.min(89, Math.abs(lat) + r / 2) * RAD))); return [Math.max(-90, lat - r), Math.min(90, lat + r), lon - wide, lon + wide]; };
 function table(list, parts) {
-  const ma = (parts.nowGyr - parts.state.t) * 1000, kinds = [];
+  const ma = Math.round((parts.nowGyr - parts.state.t) * 1e6) / 1e3, kinds = [];
   if (parts.id !== 'earth') return null;
   for (const { sites, ma: [from, to], ...k } of list.kinds) {
     if (ma > from || ma < to) continue;
