@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: every airliner in sight can be pressed, near or far, with the mouse or a finger: a card with its flight, type, height, speed and the age of the measurement, and a flight beside it (`examples/site/planes.js`). Trains too, with the note that they are calculated. Trains again run on real railways: all of them had been taken for tram lines, and a station with many tracks had room for one train ([docs/world-viewer.md](docs/world-viewer.md)).
 - Cities: large bridges over water are built as they are: suspension, cable-stayed, arch, truss and opening bridges by the generator of the engine, where the map tells the structure and the places of piers and pylons after it ([docs](docs/cities.md#мосты-и-развязки)).
 
 - Site: everybody gets the scene on AIVERSE at the plain address; `?scene=old` opens the viewer before it for one visit.
