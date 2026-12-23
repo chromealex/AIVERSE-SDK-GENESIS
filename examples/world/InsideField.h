@@ -93,17 +93,21 @@ GENESIS_BOTH(Field,kFieldGlsl,
     // Rock in broken blocks, metres over the ground they stand in; silt has filled what lies low between them.
     float rockAt(float x, float z) {
         float s=0.f; if (bored()) { s=stepOff(x,z)-3.f; s=.42f*exp(-s*s/130.f)-.05f; } else s=.10f*exp(-(x*x+z*z)/900.f);
-        float stony=smoothstep(.36f,.62f,flat2(x/38.f,z/38.f,24)+s);
+        float stony=smoothstep(.36f,.62f,flat2(x/38.f,z/38.f,24)+s); if (stony<=0.f) return 0.f;      // silt alone
         float u=flat2(x/23.f,z/23.f,22)*2.f-1.f; float v=flat2(x/7.3f,z/7.3f,23)*2.f-1.f; float a=1.f-sqrt(u*u+.03f); float b=1.f-sqrt(v*v+.03f);
         float bx=x/3.4f+flat2(x/6.f,z/6.f,27)*1.5f; float bz=z/3.1f+flat2(x/6.f,z/6.f,28)*1.5f; float block=luck(int(floor(bx)),29,int(floor(bz))); float ex=abs(bx-floor(bx)-.5f); float ez=abs(bz-floor(bz)-.5f);
         float cx=x/1.07f+flat2(x/2.f,z/2.f,42); float cz=z/.93f+flat2(x/2.f,z/2.f,43); float chip=luck(int(floor(cx)),44,int(floor(cz))); float fx=abs(cx-floor(cx)-.5f); float fz=abs(cz-floor(cz)-.5f);
         return stony*(a*a*4.2f+b*b*1.5f+block*smoothstep(.5f,.27f,max(ex,ez))*1.4f+chip*smoothstep(.5f,.24f,max(fx,fz))*.20f+(flat2(x/1.9f,z/1.9f,25)-.5f)*.35f);
     }
     float siltAt(float x, float z) { return 1.05f+(flat2(x/14.f,z/14.f,45)-.5f)*1.5f+(flat2(x/5.f,z/5.f,26)-.5f)*.35f+(flat2(x/1.3f,z/1.3f,46)-.5f)*.06f; }
-    float bedAt(float x, float z) {
+    // What the rock and the silt lie on.
+    float under(float x, float z) {
         float r2=x*x+z*z; float middle=9.f*exp(-r2/760.f); if (bored()) middle=13.f*smoothstep(-10.f,12.f,stepOff(x,z))-5.f;
+        return (flat2(x/85.f,z/85.f,21)-.5f)*22.f*smoothstep(100.f,3600.f,r2)+middle;
+    }
+    float bedAt(float x, float z) {
         float rock=rockAt(x,z); float silt=siltAt(x,z); float h=max(.4f-abs(rock-silt),0.f);
-        return (flat2(x/85.f,z/85.f,21)-.5f)*22.f*smoothstep(100.f,3600.f,r2)+middle+max(rock,silt)+h*h*.625f;
+        return under(x,z)+max(rock,silt)+h*h*.625f;
     }
     // Loose stones, most at the foot of the blocks. up: metres over the bed.
     float stones(vec3 p, float up, float cell, int s) {
@@ -137,7 +141,9 @@ GENESIS_BOTH(Field,kFieldGlsl,
     }
     // Blocks are steep: a third of the height is a safe step near them, far over them more.
     float roomBed(vec3 p) {
-        float up=p.y-bedAt(p.x,p.z); float d=max(up*.36f,(up-7.f)*.62f);
+        float high=p.y-under(p.x,p.z)-7.8f;       // no block is higher: over them there is nothing to look at closely
+        if (high>1.5f) return p.y<45.f && p.y>-12.f?min(high*.62f,pipes(p)):high*.62f;
+        float up=p.y-bedAt(p.x,p.z); float d=max(up*.36f,(up-7.8f)*.62f);
         if (up<.7f && up>-.2f) d=min(d,min(stones(p,up,.83f,50),stones(p,up,.29f,60))*.5f);
         return p.y<45.f && p.y>-12.f?min(d,pipes(p)):d; }
 )
