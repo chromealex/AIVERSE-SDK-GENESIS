@@ -475,6 +475,8 @@ public:
         }
         dirty=true;
     }
+    /// How far a small disc of a star outshines white. A cool one gives many times less light from each metre of its face.
+    float glare_(int star) const { return float(std::max(60*std::pow(std::min(space.bodies[std::size_t(star)].starK/5772,1.),6),1.)); }
     static StarSpec specOf(const Body& b) {
         StarSpec q; q.radius=b.radius; q.kelvin=b.starK; q.gravity=b.starG; q.spots=q.gilded=b.id=="sun"; if (!q.spots) for (char c:b.id) q.seed=q.seed*131+std::uint8_t(c); std::copy_n(b.light,3,q.tint);
         for (char c:b.id) q.seed=q.seed*131+std::uint8_t(c);
@@ -1425,7 +1427,7 @@ public:
                 if (star && b.parent>=0 && space.bodies[std::size_t(b.parent)].look==Body::Hole) star->partner(int(i),ax.in(space.fromHost(int(i),jd)*-1),space.bodies[std::size_t(b.parent)].radius*4.493776e16);
                 if (px<(star ? kStarFrom : 4000)) continue;     // the sky draws it
                 // A small disc blinds, a large one has to show its cells.
-                if (star && int(i)==sun) star->exposure(float(std::exp(std::log(60.)*(1-clampd(std::log(px/kStarFrom)/std::log(4.),0,1)))));
+                if (star && int(i)==sun) star->exposure(float(std::exp(std::log(glare_(sun))*(1-clampd(std::log(px/kStarFrom)/std::log(4.),0,1)))));
             }
             if (int(i)==beacon) continue;
             if (((!in || px<.02) && !space.heavy(int(i))) || (aged>=0 && b.parent==aged && epoch->now().moons<.5f)) continue;     // before the birth of its moons there are none
@@ -1588,7 +1590,7 @@ public:
             Air blank; if (pit==near) { blank=views[std::size_t(near)].air; }
             // Nothing shines beside a lone hole, and a star close to it is drawn below.
             if (pit==near && (beacon>=0 || space.companion(pit)<0 || space.bodies[std::size_t(pit)].look==Body::Neutron)) heaven.space(d,jittered,blank,cx,cy,cz,0); else
-            heaven.space(d,jittered,near==sun ? bare : views[std::size_t(near)].air,cx,cy,cz,near!=sun ? 1.f : float(.35*(star ? 1-clampd(R/(R+altitude)/pixel/kStarFrom-1,0,1) : 1)));
+            heaven.space(d,jittered,near==sun ? bare : views[std::size_t(near)].air,cx,cy,cz,near!=sun ? 1.f : float(.35*(star && star->shown(sun) ? 1-clampd(R/(R+altitude)/pixel/kStarFrom-1,0,1) : 1)),glare_(sun),float(clampd((4700-space.bodies[std::size_t(sun)].starK)/1700,0,1)));
             // Under a lit sky the stars drown in it.
             const auto& f=front.frame; const auto& air=front.air;
             const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;

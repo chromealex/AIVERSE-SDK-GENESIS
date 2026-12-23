@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer on AIVERSE: a planet before the Sun hides its corona; a red giant is red, has no corona and does not outshine the picture (`Star.h`, `Heaven.h`). Site: the panel, the thermometer and the manometer of every body follow the age of the Sun (`GenesisEra.body`); what cannot be worked out is hidden or marked as today's.
 - Site: the scale of ages at the foot of the scene is folded to a small plate with the age and opens under the mouse, a finger or Enter (`examples/site/epochs.js`).
 
 - World viewer on AIVERSE: the bed of the deep costs less. Where no daylight is left the ground is drawn black, for its depth alone; phones take larger tiles, a shorter sight and a simpler mud ([docs/sea.md](docs/sea.md)).
