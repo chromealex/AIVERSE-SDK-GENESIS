@@ -24,7 +24,7 @@ const $ = s => el.querySelector(s), rail = $('.rail'), input = $('input');
 document.querySelector('#spots').after(el);
 
 // ---- words ------------------------------------------------------------------------------------------
-const num = (x, d) => T.num(x, d), span = g => g >= .9995 ? T('{n} млрд лет', { n: num(g, g < 10 ? 2 : 1), e: num(g * 10, g < 10 ? 1 : 0) }) : T('{n} млн лет', { n: num(g * 1000, g < .01 ? 1 : 0), w: num(g * 1e5, 0) });
+const num = (x, d) => T.num(x, d), span = g => g >= .9995 ? T('{n} млрд лет', { n: num(g, g < 10 || g > 12.1 && g < 12.4 ? 2 : 1), e: num(g * 10, g < 10 ? 1 : 0) }) : T('{n} млн лет', { n: num(g * 1000, g < .01 ? 1 : 0), w: num(g * 1e5, 0) });
 const MADE = { model: () => T('расчёт'), rocks: () => T('по измерениям пород'), papers: () => T('расчёт по научным работам'), guess: () => T('предположение') };
 // The system itself: what happens to the star and to the family as a whole. `at` in billions of years.
 const SUN = [
@@ -63,11 +63,14 @@ function draw() {      // everything the scene shows of the moment
 }
 // The panel on the right takes the numbers of the moment; no detail brings today back.
 let quiet = true; function gauges(e) {
-  if (!e) { if (!quiet) dispatchEvent(new CustomEvent('genesis:world', {})); quiet = true; return; } quiet = false; const d = { starK: e.kelvin, starL: e.lum, was: null };
+  if (!e) { if (!quiet) dispatchEvent(new CustomEvent('genesis:world', {})); quiet = true; return; } quiet = false; const d = { starK: e.kelvin, starL: e.lum, was: null, then: true };
   if (own()) { const f = story.facts(t); Object.assign(d, { meanC: f.meanC, minC: f.minC, maxC: f.maxC, pressurePa: f.pressurePa, gases: f.gases || [] }); if (f.grow < .995 && world.radiusKm) Object.assign(d, { radiusKm: world.radiusKm * f.grow, gravity: world.gravity * f.grow }); }
+  else if (solar() && world.kind !== 'star' && world.kind !== 'belt') { Object.assign(d, GenesisEra.body(world, e.t)); d.notes = { heat: T('Расчёт только по свету Солнца того времени') }; }
   if (world.kind === 'star') { const c = e.kelvin - 273; Object.assign(d, { meanC: c, minC: c * .985, maxC: c * 1.015, radiusKm: world.radiusKm * e.size, gravity: world.gravity * e.mass / e.size ** 2, layers: null, cls: GenesisStar.klass(e.kelvin, world.radiusKm * e.size / 695700) }); }
   if (world.set === 'solar' && world.au && e.mass !== 1) { d.au = world.au / e.mass; if (world.periodDays) d.periodDays = world.periodDays / e.mass ** 2; }
-  const w = world.set === 'solar' ? GenesisEra.wide(world.id, e.t) : 1; if (w > 1 && world.radiusKm) Object.assign(d, { radiusKm: world.radiusKm * w, gravity: world.gravity / w ** 2 });
+  // Where the Earth stands that day nobody can tell, nor how fast most worlds turned; the Earth's own day follows from the place of the Moon.
+  if (world.set === 'solar') { d.awayKm = null; if (!/^(mars|jupiter|saturn|uranus|neptune)$/.test(world.id)) d.dayHours = world.id === 'earth' && t < NOW() ? GenesisEra.day(NOW() - t) : null; }
+  if (world.set === 'solar' && !own() && world.kind !== 'star' && world.radiusKm) { const w = GenesisEra.wide(world.id, e.t), s = (e.bodies[world.id] || [1])[0] || 1; if (s !== 1) Object.assign(d, { radiusKm: world.radiusKm * s, gravity: world.gravity * s / w ** 3 }); }
   if (world.id === 'moon' && e.bodies.moon) { d.orbitKm = world.orbitKm * e.bodies.moon[1]; d.periodDays = world.periodDays * e.bodies.moon[1] ** 1.5; d.awayKm = null; }
   dispatchEvent(new CustomEvent('genesis:world', { detail: d }));
 }
@@ -95,11 +98,12 @@ function line() {      // what is told of the moment: [title, text, from]
   if (t == null) return story ? [story.facts(q).title, T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''] : [T('Так всё выглядит сейчас'), T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''];
   if (own()) { const f = story.facts(q); return [f.title, f.land ? f.text + ' ' + f.land : f.text, f.from]; }
   if (world.id === 'moon' && !late && q < NOW()) return moon(NOW() - q);
+  if (solar() && world.kind !== 'star' && world.kind !== 'belt' && q > NOW() && GenesisEra.body(world, q).melts) return [T('Льды тают'), T('Солнце греет так сильно, что лёд здесь стал бы водой и паром. Поверхность показана сегодняшняя: какой она станет, посчитать не по чему.'), 'model'];
   const own_ = q > .01 && q < NOW() && (q < 3 && GenesisEra.wide(world.id, q) > 1.0055 ? [T('Молодой гигант'), T('Он ещё не остыл после рождения и на {n} % шире, чем сейчас. Облака показаны сегодняшние.', { n: num(100 * (GenesisEra.wide(world.id, q) - 1), 0) })]
     : world.id === 'mercury' && q > .06 ? q < 1.07 ? [T('Лава заливает Меркурий'), T('Гладкие равнины ещё не застыли, большие извержения закончились около 3,5 млрд лет назад. Поверхность показана сегодняшняя.')] : [T('Меркурий остывает'), T('С тех пор как застыла лава, он сжался на несколько километров и покрылся уступами. Поверхность показана сегодняшняя.')] : null);
   if (own_) return [...own_, 'papers'];
   const [a, b] = late || q >= 10 ? between(q)[2]() : calmDay(q), same = world.kind !== 'star' && world.kind !== 'belt';
-  return [a, b + (same ? ' ' + T('Сама поверхность показана сегодняшней: какой она была, точно не известно.') : ''), 'papers'];
+  return [a, b + (same ? ' ' + (q > NOW() ? T('Сама поверхность показана сегодняшней: какой она станет, точно не известно.') : T('Сама поверхность показана сегодняшней: какой она была, точно не известно.')) : ''), 'papers'];
 }
 function words() {
   if (!world) return; const q = age(), d = NOW() - q, x = toX(q);

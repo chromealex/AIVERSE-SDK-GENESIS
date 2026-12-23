@@ -7,9 +7,15 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - Site: every "Fly there" of the atlas lands in daylight with the Sun behind the camera ([docs/site.md](docs/site.md)): the hour is moved, and in a polar night the season, no farther than the axis leans. The way back, by the button, O, Esc or the browser, leads to the same chapter. The strip of chapters shows views taken from the scene (`tools/site/film.js`) instead of the same ball.
+- World viewer on AIVERSE: a planet before the Sun hides its corona; a red giant is red, has no corona and does not outshine the picture (`Star.h`, `Heaven.h`). Site: the panel, the thermometer and the manometer of every body follow the age of the Sun (`GenesisEra.body`); what cannot be worked out is hidden or marked as today's.
 - Site: the scale of ages at the foot of the scene is folded to a small plate with the age and opens under the mouse, a finger or Enter (`examples/site/epochs.js`).
 
 - World viewer on AIVERSE: the bed of the deep costs less. Where no daylight is left the ground is drawn black, for its depth alone; phones take larger tiles, a shorter sight and a simpler mud ([docs/sea.md](docs/sea.md)).
+- World viewer: the silt that a wreck has ploughed up runs out into the bed of the sea without an edge: towards its foot it takes the colour of the bed and the same marks, on phones too (`toBed()` in `examples/world/Wrecks.h`).
+- World viewer: sunsets on Mars are blue. The dust sends blue light ahead in a narrow beam and red widely, after Mie's sums for grains of 1.5 µm: a blue glow round the low sun, a tan sky by day. No new passes or steps.
+- World viewer: the horizon of clouds is clean. No steps and torn strips where the clouds meet the sky, no line across them where the edge of the ground lies behind, no hard edge of the thin clouds against the sky.
+- World viewer: far slopes of Mars are seen again. The dust had the measured amount but was pressed into 7 km instead of 11.5, and gave back too little green and blue: a brown fog. Now its height and colour are measured ones too ([docs](docs/world-viewer.md)).
+- World viewer on AIVERSE: Olympus Mons and the other volcanoes of Mars keep [their measured shape](docs/moon-heights.md): an even slope is no longer taken for a mountain range, ridges and craters that the altimeter would have seen are not drawn, smooth young lava has few craters.
 - World viewer: no more sand in cells over shallow seas after a flight up to orbit. The light shaders of the ground did not know that the sea layer draws the water and drew the bed as well.
 - Licence: the papers, their figures and data (`paper/`) are under CC BY 4.0; the scripts beside them stay under Apache-2.0. What was published before keeps Apache-2.0 too.
 - Engine pin raised to AIVERSE `581b650d`, the head of PR 668, not merged into 5.1.0 yet. In the world viewer the horizon of the sea is a clean line: the water stopped in steps where the deep behind it shows no ground, and islands under the horizon shone through it.
