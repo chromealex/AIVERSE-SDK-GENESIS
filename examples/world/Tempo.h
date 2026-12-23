@@ -22,7 +22,7 @@ public:
     /// For a phone: what is wanted there, ms a picture, and the last of kSteps it may come to.
     void aim(double goal, int least) { goal_=goal; late_ms_=goal*1.12; slow_=true; least_=std::clamp(least,1,int(kSteps.size())-1); }
     bool early(double now) const { return drew_>0 && now>=drew_ && now-drew_<(paced_ ? kEven : kApart)-.5; }
-    /// A phone that cannot draw at every tick of its screen draws at every second one: pictures after one, two and three ticks in turn
+    /// A phone that cannot draw at every tick of its screen draws at every second one, if it has room to spare for that: pictures after one, two and three ticks in turn
     /// look like jerks, however many of them there are. Once it has gone well for a while in full size, a second shows whether it can do more.
     bool paced() const { return paced_; }
     /// The card has not finished the frames before.
@@ -32,8 +32,10 @@ public:
         const double gap=now-drew_, stood=since_<0 ? 0 : now-since_; drew_=now; since_=-1;
         if (gap<=0 || gap>1500 || rest_) { count_=late_=row_=ticks_=0; sum_=long_=all_=0; return false; }       // the scene slept, the page was hidden or something was built
         if (slow_) {
-            if (!paced_) { all_+=gap; if (++ticks_>=30) { paced_=all_/ticks_>kGoal*1.25; ticks_=0; all_=0; eased_=0; } }
-            else if ((eased_=step_>0 || gap>kEven*1.4 ? 0 : eased_+gap)>trust_) { paced_=false; ticks_=0; all_=0; trust_=std::min(trust_*2,120000.0); }
+            if (!paced_) { all_+=gap; if (++ticks_>=30) { const double m=all_/ticks_; paced_=m>kGoal*1.25 && m<kRoom && age2_<=0; age2_=std::max(0.0,age2_-all_); ticks_=0; all_=0; eased_=0; } }
+            else if (all_+=gap; ++ticks_>=30) {      // it only loses pictures here: let go, and do not try again soon
+                if (all_/ticks_>kEven*1.18) { paced_=false; age2_=60000; } ticks_=0; all_=0; }
+            if (paced_ && (eased_=step_>0 || gap>kEven*1.4 ? 0 : eased_+gap)>trust_) { paced_=false; ticks_=0; all_=0; trust_=std::min(trust_*2,120000.0); }
         }
         // Most of a late frame must have been spent on waiting.
         const bool late=gap>(paced_ ? kEven*1.3 : late_ms_) && (stood>gap*(paced_ ? .15 : .4) || idle>gap*.6);
@@ -68,11 +70,11 @@ public:
     double effort() const { return spare_; }
 
 private:
-    static constexpr double kEven=30;                               // ms: two ticks of a screen of 60 Hz, three of 90, four of 120
+    static constexpr double kRoom=25, kEven=30;                               // ms: two ticks of a screen of 60 Hz, three of 90, four of 120
     static constexpr int kWindow=14; double goal_=kGoal, late_ms_=kLate; int least_=int(kSteps.size())-1;
     bool set(int to) { if (to==step_) return false; step_=to; calm_=age_=0; return true; }
     double drew_=0, since_=-1, sum_=0, long_=0, calm_=0, age_=1e9, hold_=4000, spare_=1, held_=0; int count_=0, late_=0, row_=0, step_=0; bool rose_=false, rest_=false;
-    double all_=0, eased_=0, trust_=8000; int ticks_=0; bool slow_=false, paced_=false;
+    double all_=0, eased_=0, trust_=8000, age2_=0; int ticks_=0; bool slow_=false, paced_=false;
 };
 
 } // namespace genesis::world

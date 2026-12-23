@@ -47,8 +47,11 @@ async function solar(o) {
 // A system of systems.json (tools/world/systems.py) as such a tree. Sizes and distances are the catalogue's. How the orbit is turned in the sky and where
 // on it the planet stands nobody knows: the orbits lie along the line of sight, as those of planets that pass before their star do, the rest comes from the
 // name. A second answer about the same planet stands a thousand astronomical units aside: out of sight, near enough for a short flight.
+// What the first body will ask for is asked for at once, beside the engine and not after it: two or three seconds of a first visit. grab() is fetch() that finds it.
+const EARLY = new Map(), hurry = url => { if (!EARLY.has(url)) EARLY.set(url, fetch(url).catch(() => null)); };
+const grab = async url => { const p = EARLY.get(url); EARLY.delete(url); const r = p && await p; return r && r.ok ? r : fetch(url); };
 // The maps of a globe: a folder, or files made in the page, {'height.bin': address, ...}. get(): one that is not there answers 404 as a server would.
-const partOf = (u, n) => typeof u === 'string' ? u + n : u[n] || 'data:text/plain;missing', get = (u, n) => typeof u === 'string' || u[n] ? fetch(partOf(u, n)) : Promise.resolve({ ok: false, status: 404 });
+const partOf = (u, n) => typeof u === 'string' ? u + n : u[n] || 'data:text/plain;missing', get = (u, n) => typeof u === 'string' || u[n] ? grab(partOf(u, n)) : Promise.resolve({ ok: false, status: 404 });
 const PC = 3.0857e16, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], lean = (a, b, t) => a.map((v, i) => v * Math.cos(t) + b[i] * Math.sin(t));
 const poleOf = v => [((Math.atan2(v[1], v[0]) / RAD) + 360) % 360, Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD], drawn = name => { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822519); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 // A planet may bring numbers of its own: tiltDeg, dayHours (0: one side to the star), phase and apsis (radians), rings {inner, outer in radii, picture}, moons
@@ -244,10 +247,12 @@ function pulsar(q, epoch, infos) {
 
 async function mount(canvas, o) {
   o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  for (const [f, as] of [['engine.js', 'script'], ['engine.wasm', 'fetch'], ['ground.js', ''], ['ground.wasm', '']]) { const l = document.createElement('link'); l.rel = as ? 'preload' : 'prefetch'; l.href = HERE + f; if (as) l.as = as; if (as === 'fetch') l.crossOrigin = 'anonymous'; document.head.append(l); }
+  { const u = o.globes(o.start); if (typeof u === 'string') { for (const n of ['height.bin', 'photo.jpg', 'life.jpg', 'ground.jpg']) hurry(u + n); if (o.start === 'earth' && o.places) hurry(o.places + 'earth.json'); } }
   const scene = await solar(o), names = scene.bodies.map(b => b.id), globes = {};
   await Promise.all(scene.bodies.map(async (b, i) => {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
-    try { known(b, b.info = await json(url + 'globe.json')); } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
+    try { known(b, b.info = o.infos && o.infos(url) || await json(url + 'globe.json')); } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
   }));
   let unhand = () => {}, dust = 0; const pool = [], open = {}, waiting = [], packs = new Map(); let M = null, building = null, turn = 0, stones = null, layers = null, hulls = null, grown = null, sunk = null; const came = {};      // came: how much of each wreck is here
   // Neighbours go to one worker: they stand on the same measured heights. Where those come over the net, tiles mostly wait, so more are on their way.
@@ -328,7 +333,7 @@ async function mount(canvas, o) {
     }));
   }
   const text = s => { const b = new TextEncoder().encode(s + '\0'); return heap(b, p => M._world_scene(p)); };
-  const pixels = async (url, most = 1 << 20) => { const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), k = Math.min(1, most / im.width); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); im.close(); c.width = c.height = 1; return out; };
+  const pixels = async (url, most = 1 << 20) => { const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), k = Math.min(1, most / im.width); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); im.close(); c.width = c.height = 1; return out; };
   // A canvas keeps colour multiplied by alpha: the dense rings, nearly closed to light, would lose theirs. WebGL gives the bytes as they are.
   /// The bytes of a file, `tell` hears the share that has come. A line that says nothing for twenty seconds is given up.
   const fetched = async (url, tell) => {
@@ -349,7 +354,7 @@ async function mount(canvas, o) {
   };
   // A large picture goes over in squares, for a canvas of all of it is more than a phone allows; half the size where memory is short.
   const photo = async (body, url, first) => {
-    const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const b = await r.blob(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+    const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status); const b = await r.blob(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
     const im = await createImageBitmap(b, { colorSpaceConversion: 'none' }); const most = SPARE || o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(im.width, most, first ? 4096 : 8192), h = w / 2, S = Math.min(512, h); c.width = c.height = S;
     for (let y = 0; y < h; y += S) for (let x = 0; x < w; x += S) { const k = im.width / w; g.drawImage(im, x * k, y * k, S * k, S * k, 0, 0, S, S); heap(g.getImageData(0, 0, S, S).data, a => M._world_photo(body, w, h, x, y, S, S, a)); await new Promise(f => setTimeout(f, 0)); }
     im.close(); c.width = c.height = 1;
@@ -398,7 +403,7 @@ async function mount(canvas, o) {
   /// Places of disasters: their file, and the measured depths the workers lay the bed at.
   const wrecks = () => sunk = sunk || (async () => {
     const body = names.indexOf('earth'), none = { deeps: null }; if (body < 0 || !o.places) return none;
-    try { const t = await (await fetch(o.places + 'earth.json')).text(); view.places = JSON.parse(t).places; heapText(t, p => M._world_places(body, p)); } catch (e) { console.warn('world: places: ' + e.message); return none; }
+    try { const t = await (await grab(o.places + 'earth.json')).text(); view.places = JSON.parse(t).places; heapText(t, p => M._world_places(body, p)); } catch (e) { console.warn('world: places: ' + e.message); return none; }
     const n = M._malloc(4), p = M._world_wreck_deeps(n) >> 3, c = M.HEAP32[n >> 2]; M._free(n); return { deeps: M.HEAPF64.slice(p, p + c * 4) };
   })();
   // The workers let go of the maps of a body nobody has looked at for a while: a phone keeps none, a computer the last one.

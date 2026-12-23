@@ -48,7 +48,7 @@ int main() {
     for (double hz:{60.,90.,120.}) for (double cost:{3.,20.,26.,36.,60.,90.}) {
         Tempo t; t.aim(38,3); double now=1000; run(t,now,30,hz,[&](double) { return cost; }); const auto s=run(t,now,60,hz,[&](double) { return cost; });
         std::printf("phone %.0f Hz, %.0f ms: scale %.3f, %.1f a second, %d of %d uneven\n",hz,cost,t.scale(),s.frames/60.,s.rough,s.frames);
-        check(s.frames/60.>=(cost<10 ? 55 : 25),"a phone keeps its pace"); check(cost>80 || s.rough<s.frames*.25,"and its pictures come evenly");
+        check(s.frames/60.>=(cost<10 ? 55 : 25),"a phone keeps its pace"); check(cost>=26 || s.rough<s.frames*.25,"and its pictures come evenly");
     }
     if (!bad) std::printf("tempo: ok\n");
     return bad!=0;
