@@ -86,7 +86,7 @@ def even(a):
     return out
 
 
-def write(whole, near, boxes, out, unit=UNIT, fine=(FINE, .5), source="LOLA LDEM 118 m, LRO LOLA Team, GSFC/USGS", per=None, **more):
+def write(whole, near, boxes, out, unit=UNIT, fine=(FINE, .5), source="LOLA LDEM 118 m, LRO LOLA Team, GSFC/USGS", closer=None, **more):
     out.mkdir(parents=True, exist_ok=True)
     blob, levels, at = bytearray(), [], []
 
@@ -109,9 +109,16 @@ def write(whole, near, boxes, out, unit=UNIT, fine=(FINE, .5), source="LOLA LDEM
     for v in near:
         add(v)
     at.append(len(blob))
+    if closer:                              # pieces of another fineness, in a list of their own for the sake of older viewers
+        begins, pieces = at, closer.pop("pieces")
+        at = []
+        for v in pieces:
+            add(v)
+        more["closer"] = {**closer, "at": at + [len(blob)]}
+        at = begins
     (out / "heights.bin").write_bytes(blob)
     (out / "heights.json").write_text(json.dumps({"schema": 1, **more, "source": source, "size": SIZE, "unitM": unit, "levels": levels,
-                                                  "places": {"first": first, "perDegree": fine[0], "unitM": fine[1], "corners": [c for b in boxes for c in b], **(per or {})}, "at": at}, separators=(",", ":")) + "\n")
+                                                  "places": {"first": first, "perDegree": fine[0], "unitM": fine[1], "corners": [c for b in boxes for c in b]}, "at": at}, separators=(",", ":")) + "\n")
     print(f"{len(at) - 1} pieces, {len(boxes)} of places, {len(blob) / 1e6:.1f} MB")
 
 
