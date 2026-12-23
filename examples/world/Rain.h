@@ -71,8 +71,8 @@ public:
     double dull() const { return clime.mars ? std::lerp(1.,.45,now.dust) : 1-.22*now.fall-.12*now.dust; }
     /// For the block of the air of the body at hand.
     float4 mist() const {
-        using R=planet::WeatherRules; const bool dusty=now.dust>0 && !clime.mars, foggy=now.fog>now.dust;
-        const double loss=foggy ? R::thickFog(now.fog) : dusty ? R::thickDust(now.dust) : 0, tall=foggy ? 45 : 700;
+        using R=planet::WeatherRules; const bool dusty=now.dust>0, foggy=now.fog>now.dust;
+        const double loss=foggy ? R::thickFog(now.fog) : dusty ? R::thickDust(now.dust)*(clime.mars ? .35 : 1) : 0, tall=foggy ? 45 : 700;
         return {float(loss),float(place_.ground),float(tall),float(1-.84*std::max(std::min(now.fall*2.,1.),now.fall>0 ? .7*now.cover : 0.))};
     }
     float4 falls() const {
@@ -80,7 +80,7 @@ public:
         return {float(k*std::lerp(R::thickRain(now.mmh),R::thickSnow(std::min(now.mmh,6.)*.45),now.snow)),float(soaked.wet),float(soaked.white),float(std::max(base_-place_.high,30.))};
     }
     float4 tint() const {
-        const bool dusty=now.dust>now.fog; const auto t=dusty ? float3{.78f,.60f,.40f} : clime.kind==planet::Clime::Methane ? float3{.85f,.62f,.34f} : float3{.92f,.95f,1.f};
+        const bool dusty=now.dust>now.fog; const auto t=dusty ? (clime.mars ? float3{.84f,.47f,.25f} : float3{.78f,.60f,.40f}) : clime.kind==planet::Clime::Methane ? float3{.85f,.62f,.34f} : float3{.92f,.95f,1.f};
         return {t.x,t.y,t.z,float(flash_)};
     }
 
@@ -245,7 +245,7 @@ void main(){ int id=gl_VertexID/6, k=gl_VertexID%6; vec2 c=vec2(k==1||k==2||k==4
     if(flake){ float t=r_more.x*(.8+r.y)+r.z*6.283; p+=vec3(sin(t),.3*sin(t*1.7),cos(t*.8))*.16; }
     float d=length(p); w*=.55+.9*r.y; if(wide&&!flake) w*=1.5; float least=d*r_size.y*(flake?1.35:1.), hw=max(w,least); a=pow(min(w/hw,1.),flake?1.2:.5); a*=smoothstep(.25,.9,d)*(1.-smoothstep(.36,.5,d/side));
     vec3 v=r_fall.xyz; if(flake) v*=vec3(1.); vec3 run=v*r_fall.w; if(flake){ vec3 e=p/max(d,1e-4), x=normalize(cross(vec3(0.,1.,0.01),e)), y=cross(e,x); q=p+(x*c.x+y*c.y)*hw+run*.18*c.y*sign(dot(run,y)+1e-9); kind=1.; light=light*1.0+sun*.55*max(dot(up,aTo.xyz)+.25,0.); a*=.95; }
-    else { float len=length(run); vec3 l=run/max(len,1e-5); vec3 x=normalize(cross(l,p)+1e-6); q=p+x*c.x*hw+l*(c.y*.5)*max(len,hw*2.); kind=dust?2.:0.; float glow=pow(max(dot(normalize(p),aTo.xyz),0.),6.); light=dust?(light+sun)*aTint.rgb:light*(1.15+.5*r.z)+sun*(.10+.9*glow); a*=dust?.2:.6; }
+    else { float len=length(run); vec3 l=run/max(len,1e-5); vec3 x=normalize(cross(l,p)+1e-6); q=p+x*c.x*hw+l*(c.y*.5)*max(len,hw*2.); kind=dust?2.:0.; float glow=pow(max(dot(normalize(p),aTo.xyz),0.),6.); light=dust?(light+sun)*aTint.rgb:light*(1.15+.5*r.z)+sun*(.10+.9*glow); a*=dust?.07:.6; }
     if(q.y<-r_more.z+.01) a*=0.; if(r_more.w>.5) light*=vec3(.62,.44,.23);
     light+=aTorch.x>0.?aTorch.rgb*torchBeam(p)*(flake?.6:.35):vec3(0.); v_way=vec4(c,kind,r.z); v_light=vec4(light,a); }
   gl_Position=r_clip*vec4(place(q*r_size.w),1.); if(a<=.002) gl_Position=vec4(2.,2.,2.,1.); }
