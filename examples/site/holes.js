@@ -38,7 +38,7 @@ const make=({T,fmt,near2})=>{
   function worlds(s){
     const all=[];s.holes.forEach((q,i)=>{const km=KM*q.massSun;
       all.push(words({id:q.id,set:'holes',kind:'hole',hole:q,order:i,parent:null,star:[q.ra,q.dec,q.pc*LY],gas:q.gas,massSun:q.massSun,massError:q.massError||0,ly:q.pc*LY,radiusKm:km,starK:q.gas==='hot'?3200:q.gas==='thin'?9500:5772,
-        thumb:`hole-${q.gas==='hot'?'hot':q.gas==='none'?'quiet':/^(giant|quasar)$/.test(q.group)?'disc':'thin'}.webp`,links:q.sources.map(x=>x.url),mate:q.star||null,drawn:q.drawn,highlights:q.quasar&&q.quasar.jet?[{title:'Струя со стороны',text:'Сбоку видно всю струю, она почти в десять раз длиннее, чем кажется с Земли. Длина посчитана по наклону, яркость и толщина узлов нарисованы.',go:{lat:12,lon:90,distance:4.2e22,heading:35}}]:undefined}));
+        thumb:`hole-${q.gas==='hot'?'hot':q.gas==='none'?'quiet':/^(giant|quasar)$/.test(q.group)?'disc':'thin'}.webp`,links:q.sources.map(x=>x.url),mate:q.star||null,drawn:q.drawn,highlights:q.quasar&&q.quasar.jet?[{title:'Струя со стороны',text:'Сбоку видно всю струю, она почти в десять раз длиннее, чем кажется с Земли. Длина посчитана по наклону, яркость и толщина узлов нарисованы.',go:{lat:12,lon:90,distance:5.2e22,heading:35}}]:undefined}));
       if(q.star)all.push(words({id:q.star.id,set:'holes',kind:'companion',of:q,order:i,parent:q.id,thumb:disc(q.star.kelvin||5772),starK:q.star.kelvin,starM:q.star.massSun,radiusKm:q.star.radiusSun*695700,meanC:q.star.kelvin&&Math.round(q.star.kelvin-273.15),hot:6000,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY]}));
     });return all;
   }
