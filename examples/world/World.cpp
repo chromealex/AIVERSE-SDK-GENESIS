@@ -236,6 +236,7 @@ public:
     int sunOf(int i) const { return std::max(0,space.starOf(hostOf(i))); }
     bool ready=false, dirty=true;
     int frames=0, tiles=0;
+    double grown_=0, grew_=0;       // the share that is ready, and when it last changed
     bool away=false;                          // the picture is out of the page's window
     bool lean=false;                            // a phone: one layer of a material, no shadows of grains
     /// The body a craft belongs to; a body is its own.
@@ -1245,7 +1246,11 @@ public:
         const bool sinks=fall.on() && (std::fabs(fall.r()-lastSink[0])>1e-10 || std::fabs(fall.fov()/lastSink[1]-1)>1e-5); lastSink[0]=fall.on() ? fall.r() : 0; lastSink[1]=fall.on() ? fall.fov() : 1;
         const bool moved=way.on() || (dive.on() && (submerged || dive.swimming())) || (raft.on() && raft.moving()) || sinks || base!=lastBody || std::fabs(look.lens[0]-lastLens[0])+std::fabs(look.lens[1]-lastLens[1])>pixel*.1 || length(eye-lastEye)>nearest*2e-4 || length(e.turn.z-lastAxes.z)>pixel*.05 || std::fabs(unit/lastUnit-1)>1e-3;
         lastBody=base; lastEye=eye; lastAxes=e.turn; lastUnit=unit; lastLens[0]=look.lens[0]; lastLens[1]=look.lens[1];
-        if (moved || dirty || course.moving() || ground.fading() || (craft && craft->settling())) still=0; else still+=dt;
+        // Clouds, forests and the like are made ready a piece a frame, so a scene that fell asleep over them never had them. It stays awake
+        // while the share grows; what does not come at all lets it sleep after some seconds.
+        if (share!=grown_) { grown_=share; grew_=seconds; }
+        const bool growing=share<1 && seconds-grew_<4;
+        if (moved || dirty || growing || course.moving() || ground.fading() || (craft && craft->settling())) still=0; else still+=dt;
         dirty=false;
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
         // Animals come when the ground under the place is there in full.
