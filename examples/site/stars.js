@@ -142,7 +142,7 @@ function draw(){
   form.querySelector('.chips').innerHTML=CHIPS.map(([k,t])=>`<button type="button" data-f="${k}" aria-pressed="${want.on.has(k)}">${esc(T(t,{n:NEAR}))}</button>`).join('')+(nested?`<span class="classes" role="group" aria-label="${esc(T('Класс звезды'))}">${GenesisStar.LETTERS.filter(k=>suns.some(w=>w.badge===k)).map(k=>`<button type="button" data-k="${k}" title="${esc(T('Класс звезды'))} ${k}" style="--k:${GenesisStar.tint(k)}" aria-pressed="${classes.has(k)}">${k}</button>`).join('')}</span>`:'');
   form.querySelector('[data-reset]').textContent=T('Сбросить отбор');count();
 }
-function count(){if(!form)return;form.querySelector('output').textContent=list.length?deep.some(d=>want.on.has(d.key))?T('Найдено: {n}',{n:T.num(list.length)}):nested?T('Звёзд: {s}, планет: {p}',{s:T.num(list.length),p:T.num(found)}):T('Найдено: {n}',{n:T.num(list.length)}):T('Таких планет в каталоге нет. Попробуйте убрать часть условий.');form.querySelector('[data-reset]').hidden=free();}
+function count(){if(!form)return;form.querySelector('output').textContent=list.length?deep.some(d=>want.on.has(d.key))||want.q&&list.some(w=>w.deep)?T('Найдено: {n}',{n:T.num(list.length)}):nested?T('Звёзд: {s}, планет: {p}',{s:T.num(list.length),p:T.num(found)}):T('Найдено: {n}',{n:T.num(list.length)}):T('Таких планет в каталоге нет. Попробуйте убрать часть условий.');form.querySelector('[data-reset]').hidden=free();}
 function reset(){want.q='';want.on.clear();classes.clear();if(form&&form.q)form.q.value='';choose();}
 
 // ---- the picture: a ball that turns, comes nearer and goes away -------------------------------------

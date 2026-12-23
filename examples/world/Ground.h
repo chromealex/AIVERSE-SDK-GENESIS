@@ -958,10 +958,8 @@ public:
     void casters(const Frame& f, double pixel, double reach, std::vector<Shown>& out) {
         out.clear(); pixel=std::max(pixel,2*std::tan(.31)/1440); const double R=f.radius;
         const auto show=[&](const Node& n, const Key& k, int quarter, bool rough) {
-            Shown s{&n,uniforms(f,n,k,pixel),quarter,{n.centre,n.reach}}; s.u.misc[0]=float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0); s.u.misc[1]=sea_ && n.tile.side(R)/kGrid>=30 ? 1.f : layered_ ? -1.f : 0.f; s.u.misc[2]=.12f; if (folds(f.body)) s.u.turn[1][3]=2; s.few=stride==1 && coarse>0 && n.tile.side(R)/kMesh<coarse*pixel*std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
-            // Ground out of sight stays coarse for good, and a coarse mesh stands over the edge of the fine one beside it: lowered by what it may be wrong.
-            if (rough) { s.low=true; const float3 o=f.toScene(n.centre-planet::normalize(n.centre)*(n.tile.side(R)/kMesh*std::clamp(n.slope,.05,1.)*.5)); put(s.u.offset,o,float(f.unit)); }
-            out.push_back(s);
+            Shown s{&n,{},quarter,{n.centre,n.reach}}; s.u.misc[0]=float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0); s.few=stride==1 && coarse>0 && n.tile.side(R)/kMesh<coarse*pixel*std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
+            s.low=rough; out.push_back(s);
         };
         const auto walk=[&](auto&& self, const Key& k) -> void {
             const auto i=nodes.find(k); if (i==nodes.end() || !i->second.ready) return;
@@ -975,6 +973,16 @@ public:
             show(n,k,-1,finer);
         };
         for (int face=0;face<6;++face) walk(walk,{f.body,face,0,0,0});
+    }
+    /// What the shader wants to know of each of them: only for a frame that draws some.
+    void dress(const Frame& f, double pixel, std::vector<Shown>& out) const {
+        pixel=std::max(pixel,2*std::tan(.31)/1440); const double R=f.radius;
+        for (auto& s:out) {
+            const Node& n=*s.node; const auto& t=n.tile; const float fresh=s.u.misc[0]; s.u=uniforms(f,n,{f.body,t.face,t.level,t.x,t.y},pixel);
+            s.u.misc[0]=fresh; s.u.misc[1]=sea_ && t.side(R)/kGrid>=30 ? 1.f : layered_ ? -1.f : 0.f; s.u.misc[2]=.12f; if (folds(f.body)) s.u.turn[1][3]=2;
+            // Ground out of sight stays coarse for good, and a coarse mesh stands over the edge of the fine one beside it: lowered by what it may be wrong.
+            if (s.low) { const float3 o=f.toScene(n.centre-planet::normalize(n.centre)*(t.side(R)/kMesh*std::clamp(n.slope,.05,1.)*.5)); put(s.u.offset,o,float(f.unit)); }
+        }
     }
     static std::uint64_t number(const Shown& s) { const auto& t=s.node->tile; return (std::uint64_t(s.node->made)*4+s.few*2+s.low)*0x9E3779B97F4A7C15ull^(std::uint64_t(s.quarter+1)<<61|std::uint64_t(t.face)<<58|std::uint64_t(t.level)<<52|std::uint64_t(std::uint32_t(t.x))<<26|std::uint32_t(t.y)); }
     /// For checks: how many of these sights (unit, axes of the body) meet ground that is loaded and not drawn, a hole in the picture.

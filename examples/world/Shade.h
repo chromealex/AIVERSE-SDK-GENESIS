@@ -192,8 +192,8 @@ public:
     /// pages: tiles of the virtual maps, 0: none.
     bool init(gfx::Device& dev, bool lean, int pages) {
         if (pages) {
-            aiverse::render::SunVirtualShadowsConfig c; c.pages=pages; c.reach=kReach; c.point.glsl=std::string(kPlaceGlsl)+"vec3 sunVsmReceiverPoint(vec3 p) { float d=length(p); return d>50.0 ? p*(unplace(d)/d) : p; }\n";
-            auto v=std::make_unique<Virtual>(); if (v->initialize(dev,c)) pages_=std::move(v); else v->releaseAfterIdle();
+            aiverse::render::SunVirtualShadowsConfig c; c.pages=pages; c.pagesPerFrame=96; c.sunStepDegrees=.2f; c.reach=kReach; c.point.glsl=std::string(kPlaceGlsl)+"vec3 sunVsmReceiverPoint(vec3 p) { float d=length(p); return d>50.0 ? p*(unplace(d)/d) : p; }\n";
+            auto v=std::make_unique<Virtual>(); if (v->initialize(dev,c)) { pages_=std::move(v); pagesMost_=pages; } else v->releaseAfterIdle();
         }
         sunPaged=pages_!=nullptr;
         dev_=&dev; lean_=lean; count_=lean ? 3 : kLevels; side_=lean ? 1024 : 2048;
@@ -264,6 +264,7 @@ public:
     /// Are the virtual maps in use this frame? Decided by look().
     bool paged() const { return paged_ && live_; }
     const aiverse::render::SunVirtualShadowsStats* stats() const { return paged_ ? &pages_->stats() : nullptr; }
+    double blunt() const { return blunt_; }
     static constexpr double kPage=15./2048;           // metres in a texel of the finest page
     static constexpr double kReach=2500, kTop=1200;     // metres from the eye that the virtual maps reach, and the height over the ground up to which they serve
     /// The virtual maps, before draw() and in the same callback. cast(frame) as there, for the pieces that are missing; false: the ground is not there yet.
@@ -272,7 +273,7 @@ public:
         dev.endPass();
         using namespace aiverse::render; const auto world=[](Vec v) { return float3{float(v.x),float(v.y),float(v.z)}; }; const auto point=[](Vec v) { return SunVirtualShadowPoint{v.x,v.y,v.z}; };
         SunVirtualShadowsFrame s; s.eye=point(f.eye); s.x=world(f.turn[0]); s.y=world(f.turn[1]); s.z=world(f.turn[2]); s.sun=world(planet::normalize(f.toBodyAxis(f.sun)));
-        s.world=std::uint64_t(f.body)+1; s.unit=float(f.unit); s.pixel=float(2*std::tan(f.camera.fovY*.5)/f.height);
+        s.world=std::uint64_t(f.body)+1; s.unit=float(f.unit); s.pixel=float(2*std::tan(f.camera.fovY*.5)/f.height*std::exp2(blunt_));
         if (!pages_->begin(dev,s)) { settled_=false; return; }
         for (const auto& b:told.changed) pages_->changed(point(b.at),b.radius);
         movers_.clear(); for (const auto& b:told.moving) movers_.push_back({point(b.at),b.radius});
@@ -284,6 +285,9 @@ public:
         // Until the first pieces are there the nested maps hold everything.
         const auto& q=pages_->stats(); if (!good) settled_=false; else if (q.answered && q.missing*8<q.requests) settled_=true;
         whole_=good && settled_;
+        // A picture that asks for more pieces than there is room for asks for others every frame, and they push each other out for ever: then
+        // all are a little coarser. The two bounds lie farther apart than one step, or it would go to and fro.
+        if (settled_ && !q.stepping && f.seconds>eased_+1) { const double full=double(q.requests)/pagesMost_, was=blunt_; if (full>.95) blunt_=std::min(blunt_+.25,2.); else if (full<.55) blunt_=std::max(blunt_-.25,0.); if (blunt_!=was) eased_=f.seconds; } else if (f.seconds<eased_) eased_=f.seconds;
     }
     /// Which pieces the picture needs: after the scene, with its depth.
     void ask(gfx::Device& dev, gfx::TextureHandle depth, const mat4& viewProj) { if (paged()) pages_->request(dev,depth,viewProj); }
@@ -380,7 +384,7 @@ private:
         return m;
     }
     Renderer& renderer_; gfx::Device* dev_=nullptr; gfx::TextureHandle sheet_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipe_; std::string text_;
-    using Virtual=aiverse::render::SunVirtualShadows; std::unique_ptr<Virtual> pages_; std::vector<aiverse::render::SunVirtualShadowMover> movers_;
+    using Virtual=aiverse::render::SunVirtualShadows; std::unique_ptr<Virtual> pages_; double pagesMost_=1, blunt_=0, eased_=0;      // blunt_: levels by which all pieces are coarser than the picture could show std::vector<aiverse::render::SunVirtualShadowMover> movers_;
     bool paged_=false, was_=false, whole_=false, settled_=false, models_=false, feet_=false; int first_=0;     // whole_: they hold all that is near in this frame
     static constexpr int kKeep=3;        // frames a phone lives on the same maps
     unsigned due_=~0u; int turn_=0;       // which maps are drawn this frame
