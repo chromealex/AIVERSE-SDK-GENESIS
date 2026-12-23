@@ -40,7 +40,7 @@ public:
         Names out;
         if (!air) out={"regolith","regolith","rock","","","","",""};
         else if (g.getStr("climate")=="titan") out={"sand_organic","soil_organic","rock","","","","",""};
-        else if (g.getBool("overcast")) out={"dust","dust","rock","","","","",""};
+        else if (g.getBool("overcast")) out={"dust_basalt","dust_basalt","rock","","","","",""};
         const std::map<std::string,double> flag{{"air",air},{"life",life},{"wet",water},{"shore",water},{"dry",!water && !life},{"hot",warm>300},{"cold",warm< -20},
             {"volcanic",g.getBool("volcanic")},{"drysea",!water && air && warm>-20 && warm<120}},
             range{{"rain",rain},{"warm",warm},{"dark",1-std::min(1.0,light(rock)/.30)},{"rust",std::clamp((soil[0]/std::max(soil[2],.004)-1.6)/5,0.0,1.0)}};
