@@ -8,6 +8,6 @@
 extern "C" EMSCRIPTEN_KEEPALIVE const char* genesis_globe_run(const char* planet, const char* seed, const char* width) {
     static std::string out;
     std::ostringstream said; auto* const was=std::cerr.rdbuf(said.rdbuf());
-    std::string a[]{"genesis_globe",planet,"/globe","--seed",seed,"--width",width,"--face","1"}; char* argv[9]; for (int i=0;i<9;++i) argv[i]=a[i].data();
-    const int code=genesis_globe_main(9,argv); std::cerr.rdbuf(was); out=code ? said.str()+"." : ""; return out.c_str();
+    std::string a[]{"genesis_globe",planet,"/globe","--seed",seed,"--width",width}; char* argv[7]; for (int i=0;i<7;++i) argv[i]=a[i].data();
+    const int code=genesis_globe_main(7,argv); std::cerr.rdbuf(was); out=code ? said.str()+"." : ""; return out.c_str();
 }

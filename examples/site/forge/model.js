@@ -5,11 +5,30 @@
 'use strict';
 importScripts('orbits.js');
 const core = {}, load = (name, make) => core[name] = core[name] || (importScripts(name + '.js'), self[make]({ locateFile: f => f }));
+// The heights in metres as examples/Globe.cpp packs them: rows from the north, columns from 180 W, differences along a row, low bytes and then high ones.
+async function heights(packed, w) {
+  const raw = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), n = raw.length / 2, z = new Float32Array(n);
+  for (let i = 0, last = 0; i < n; i++) { if (i % w === 0) last = 0; const u = raw[i] | raw[n + i] << 8, v = last = (last + (u >> 1 ^ -(u & 1))) << 16 >> 16; z[i] = v > 0 ? v * 2 : v * 8; }
+  return z;
+}
+// The planet as it looks from afar without clouds, for a ball that stands in while the ground loads: rock, soil and sand, then what grows, the sea and the ice.
+async function face(files, info, z) {
+  const open = async n => { const b = await createImageBitmap(new Blob([files[n]])), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d'); x.drawImage(b, 0, 0); return x.getImageData(0, 0, b.width, b.height); };
+  const [life, ground] = await Promise.all([open('life.jpg'), open('ground.jpg')]), w = life.width, h = life.height, o = new ImageData(w, h), W = info.width, mix = (a, b, t) => a + (b - a) * t;
+  const leaf = (p, c) => p && p.leafColor || c, wood = leaf(info.plants.canopy, [.03, .06, .02]), herb = leaf(info.plants.ground, [.07, .11, .035]), deep = [.012, .035, .075], shoal = [.04, .13, .15], G = info.ground, wet = info.sea !== 'none';
+  for (let i = 0; i < w * h; i++) {
+    const at = (i / w | 0) * 2 * W + i % w * 2, high = (z[at] + z[at + 1] + z[at + W] + z[at + W + 1]) / 4, L = k => life.data[4 * i + k] / 255, S = k => ground.data[4 * i + k] / 255, edge = Math.exp(high / 60);
+    for (let k = 0; k < 3; k++) {
+      let c = mix(mix(mix(mix(G.rock[k], G.soil[k], S(2)), G.sand[k], S(0)), herb[k], L(1) * .9), wood[k], L(0) * .95); if (wet && high <= 0) c = mix(deep[k], shoal[k], edge);
+      o.data[4 * i + k] = 255 * Math.pow(mix(c, .82, L(2)), 1 / 2.2);
+    }
+    o.data[4 * i + 3] = 255;
+  }
+  const c = new OffscreenCanvas(w, h); c.getContext('2d').putImageData(o, 0, 0); return new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: .9 })).arrayBuffer());
+}
 // Where to come down: a low shore with hills behind it, not far from the equator; on a dry world the foot of the highest slope near.
-// The heights as examples/Globe.cpp packs them: rows from the north, columns from 180 W, differences along a row, low bytes and then high ones.
-async function shore(packed, width) {
-  const raw = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), n = raw.length / 2, w = width, h = n / w, z = new Float32Array(n);
-  for (let y = 0; y < h; y++) for (let x = 0, last = 0; x < w; x++) { const i = y * w + x, u = raw[i] | raw[n + i] << 8, v = last = (last + (u >> 1 ^ -(u & 1))) << 16 >> 16; z[i] = v > 0 ? v * 2 : v * 8; }
+function shore(z, w) {
+  const n = z.length, h = n / w;
   let best = null, wet = 0; for (let i = 0; i < n; i++) wet += z[i] <= 0; const seas = wet > n * .01 && wet < n * .995;
   for (let y = Math.floor(h * .27); y < h * .73; y++) for (let x = 0; x < w; x++) {
     const here = z[y * w + x]; if (seas && here <= 0) continue; let water = 0, high = -1e9, to = 0;
@@ -37,7 +56,8 @@ onmessage = async e => {
     const M = await load('surface-core', 'GenesisSurface'), F = M.FS; if (!F.analyzePath('/globe').exists) F.mkdir('/globe'); for (const n of F.readdir('/globe')) if (n[0] !== '.') F.unlink('/globe/' + n);
     const lost = M.ccall('genesis_globe_run', 'string', ['string', 'string', 'string'], [JSON.stringify({ exoplanet: m.ground }), String(m.seed), String(m.width)]); if (lost) throw new Error(lost);
     const files = {}; for (const n of F.readdir('/globe')) if (/\.(bin|jpg)$/.test(n)) files[n] = F.readFile('/globe/' + n).slice();
-    const info = JSON.parse(F.readFile('/globe/globe.json', { encoding: 'utf8' })), spot = await shore(files['height.bin'], info.width).catch(() => null);
+    const info = JSON.parse(F.readFile('/globe/globe.json', { encoding: 'utf8' })), z = await heights(files['height.bin'], info.width), spot = shore(z, info.width);
+    try { files['face.jpg'] = await face(files, info, z); } catch (_) { delete files['face.jpg']; }      // an old browser: the small ball stays plain
     postMessage({ id: m.id, info, spot, files }, Object.values(files).map(f => f.buffer));
   } catch (x) { postMessage({ id: m.id, error: String(x && x.message || x) }); }
 };
