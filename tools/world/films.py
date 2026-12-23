@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parents[2]
 METRE, AU, SUN = 1476.625, 1.495978707e11, 1.32712440018e20       # GM/c2 of the Sun, m
 
 # mass: of the black hole, Suns. outer: of its gas, GM/c2. kelvin: its hottest ring, as in James et al. 2015 (10.1088/0264-9381/32/6/065001). even: the film took the difference between the two sides of the gas away, here a quarter of it stays. leans: degrees from the gas to the orbits.
-HOLE = {"id": "film-gargantua", "name": "Gargantua", "massSun": 1e8, "kelvin": 5200, "hole": {"outer": 20, "kelvin": 4500, "even": .75, "leans": 4, "crowd": .03}}
+# spin: 1.3e-14 short of the greatest one, so that an hour at the last steady orbit is seven years (Thorne, "The Science of Interstellar"; Kerr.h, CTest world_fall). The pictures of the film were made for .6.
+SPIN = 1 - 1.3e-14
+HOLE = {"id": "film-gargantua", "name": "Gargantua", "massSun": 1e8, "kelvin": 5200, "hole": {"outer": 20, "kelvin": 4500, "even": .75, "leans": 4, "crowd": .03, "spin": {"a": SPIN, "kind": "film"}}}
 PLACE = {"ra": 303, "dec": -17, "pc": 3.07e9, "turn": 0}                     # ten billion light years; the place in the sky is ours; turn: so that the galaxies about us are not behind it
 
 # at: GM/c2 from the middle; light: against the Earth's, for the climate only

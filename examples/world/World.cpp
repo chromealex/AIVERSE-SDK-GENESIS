@@ -523,7 +523,7 @@ public:
             }
             if (b.look==Body::Hole) {
                 if (!pits && !(pits=holes.init(*dev,lean ? Holes::Quality::phone() : Holes::Quality{}))) pageFail(holes.error().c_str());
-                HoleSpec h; const auto gas=q["gas"].str(); h.gas=gas=="thin" ? HoleSpec::Thin : gas=="hot" ? HoleSpec::Hot : HoleSpec::None; h.metre=b.radius/2; h.watts=q["watts"].toDouble();
+                HoleSpec h; const auto gas=q["gas"].str(); h.gas=gas=="thin" ? HoleSpec::Thin : gas=="hot" ? HoleSpec::Hot : HoleSpec::None; h.metre=b.radius/2; h.spin=q["spin"]["a"].toDouble(); h.watts=q["watts"].toDouble();
                 h.inner=h.gas==HoleSpec::Hot ? 2 : 6; h.outer=q["outer"].toDouble(); h.peak=q["peak"].toDouble(); h.even=q["even"].toDouble(); h.crowd=q["crowd"].toDouble(); for (char c:b.id) h.seed=h.seed*131+std::uint8_t(c);
                 holes.add(int(space.bodies.size()),h);
             }
@@ -2351,15 +2351,15 @@ EMSCRIPTEN_KEEPALIVE int world_fall(int body, int what) {
     if (what==3 || what==4) { f.known(what==4); return 1; }
     if (!f.on()) {
         if ((what>1 && what!=5) || app->dive.on() || app->course.flying() || app->course.body()!=body) return 0;
-        const auto& v=app->course.view(); if (v.body!=body) return 0; const double R=app->space.bodies[std::size_t(body)].radius; if (what==0) f.tour(body,R,v.eye,v.axes,v.lens); else f.start(body,R,v.eye,v.axes,v.lens,what==1); return 1;
+        const auto& v=app->course.view(); if (v.body!=body) return 0; const double R=app->space.bodies[std::size_t(body)].radius; if (const auto* s=app->holes.spec(body)) f.spin(s->spin,dot(course::unit(v.eye),app->space.axes(body,app->jd).y)); if (what==0) f.tour(body,R,v.eye,v.axes,v.lens); else f.start(body,R,v.eye,v.axes,v.lens,what==1); return 1;
     }
     if (what==0 || what==5) f.release(); else if (what==1) return f.hang(); else f.gaze();
     return 1;
 }
 /// Fall.h in numbers, the first one: 0 not falling, 1 falling, 2 hanging, 3 braking.
 EMSCRIPTEN_KEEPALIVE const double* world_falling() {
-    static double s[22]; const auto& f=app->fall; s[0]=!f.on() ? 0 : f.hanging() ? 2 : f.braking() ? 3 : 1; if (!f.on()) return s;
-    s[1]=f.r(); s[2]=f.v(); s[3]=f.own(); s[4]=f.far(); s[5]=f.rate(); s[6]=f.tempo(); s[7]=f.felt(); s[8]=f.tide(); s[9]=f.left(); s[10]=f.dark(); s[11]=f.person(); s[12]=f.craft(); s[13]=f.metres(); s[14]=f.earth(); s[15]=f.pace(); s[16]=f.sinking(); s[17]=f.zoom(); s[18]=f.running(); s[19]=f.height(); s[20]=f.wait(); s[21]=f.touring();
+    static double s[25]; const auto& f=app->fall; s[0]=!f.on() ? 0 : f.hanging() ? 2 : f.braking() ? 3 : 1; if (!f.on()) return s;
+    s[1]=f.r(); s[2]=f.v(); s[3]=f.own(); s[4]=f.far(); s[5]=f.rate(); s[6]=f.tempo(); s[7]=f.felt(); s[8]=f.tide(); s[9]=f.left(); s[10]=f.dark(); s[11]=f.person(); s[12]=f.craft(); s[13]=f.metres(); s[14]=f.earth(); s[15]=f.pace(); s[16]=f.sinking(); s[17]=f.zoom(); s[18]=f.running(); s[19]=f.height(); s[20]=f.wait(); s[21]=f.touring(); s[22]=f.spin(); s[23]=f.rim(); s[24]=f.drag();
     return s;
 }
 /// On foot over any solid ground: a step (false: nobody can walk here), a jump, back to the camera.
