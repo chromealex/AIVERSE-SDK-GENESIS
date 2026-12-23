@@ -122,7 +122,7 @@ public:
         if (over_>=0 && ready_==f.seconds && readyBody_==f.body) return;
         if (f.seconds!=now_) { now_=f.seconds; wants_.clear(); wanted_=have_=0; trim(); left_=instant_ ? 1<<20 : 24; changes_=town_.changes ? town_.changes() : 0; }
         auto& v=views_[f.body];
-        v.drawn=0; v.close=1e300; v.eye=f.eye;
+        v.drawn=v.hidden=0; v.close=1e300; v.eye=f.eye;
         if (!points_.valid() || !grounds_.contains(f.body) || f.altitude>quality_.reach*planet::Scree::kLargest || (f.altitude<-1 && over_<0)) return;
         const double over=over_>=0 ? over_ : f.altitude;
         for (auto& l : v.lists) l.clear();
@@ -249,7 +249,7 @@ private:
         std::uint32_t first[kModels*kLevels]{}, count[kModels*kLevels]{}, cast[kModels*kLevels]{};
         double close=1e300; Vec eye;                                    // metres to the nearest stone in sight, seen from there
         gfx::TextureHandle sheet; int rows=0;
-        Block block{}; Air air; int drawn=0;
+        Block block{}; Air air; int drawn=0, hidden=0;
         struct Near { Vec at; double radius, step; std::uint64_t key; bool young; }; std::vector<Near> beds;     // in sight, for casts()
     };
     StonesQuality quality_;
@@ -305,13 +305,13 @@ private:
         const double farther=reach/(planet::Scree::kLargest*.22)*(planet::Scree::kLargest/(t.side(f.radius)/planet::Scree::kSide)), wideX=lens.wide[0]*(1+std::fabs(lens.wide[2])), wideY=lens.wide[1]*(1+std::fabs(lens.wide[3]));
         if (f.kept) v.beds.push_back({b.middle,t.side(f.radius)*.8+planet::Scree::kLargest,reach*.12,std::uint64_t(t.face)<<58|std::uint64_t(t.level)<<52|std::uint64_t(std::uint32_t(t.x))<<26|std::uint32_t(t.y),!instant_ && now_-b.born<.5});
         for (const auto& s : b.stones) {
-            if (int(room(v))>=quality_.most) return; const std::size_t k0=std::size_t(&s-b.stones.data()); const int lamp=k0<b.lamp.size() ? b.lamp[k0] : 0; if (lamp==255) continue;
+            if (v.drawn>=quality_.most && (!f.kept || v.hidden>=quality_.most)) return; const std::size_t k0=std::size_t(&s-b.stones.data()); const int lamp=k0<b.lamp.size() ? b.lamp[k0] : 0; if (lamp==255) continue;
             const Vec p=from+Vec{s.at[0],s.at[1],s.at[2]};
             const double dd=planet::dot(p,p), far=farther*s.size;
             if (dd>far*far) continue;
             // Beside the picture only what may throw a shadow into it.
             const double z=-planet::dot(p,lens.z), x=std::fabs(planet::dot(p,lens.x)), y=std::fabs(planet::dot(p,lens.y)), more=s.size*9;
-            const bool out=z<-more || x>std::max(z,0.)*wideX+more || y>std::max(z,0.)*wideY+more; if (out && !f.kept) continue;       // a kept shadow stays when the eye turns: the whole tile throws it
+            const bool out=z<-more || x>std::max(z,0.)*wideX+more || y>std::max(z,0.)*wideY+more; if (out ? !f.kept || v.hidden>=quality_.most : v.drawn>=quality_.most) continue;       // a kept shadow stays when the eye turns: the whole tile throws it
             const double d=std::sqrt(dd), grow=std::clamp((1-d/far)/.3,0.,1.)*age;       // comes out of the ground, does not pop up
             if (grow<=.02) continue;
             if (!out) v.close=std::min(v.close,std::max(d-s.size*grow*1.4,0.));
@@ -335,10 +335,9 @@ private:
             for (int k=0;k<3;++k) { const float c=s.color[k]/255.f; i.look[k]=c*c; }
             i.look[3]=float(s.green)+float(s.chance[1])/256+256*float(lamp);
             (out ? v.beside : v.lists)[(s.kind%kModels)*kLevels+level].push_back(i);
-            ++v.drawn;
+            ++(out ? v.hidden : v.drawn);      // those that only throw shadows take no room from those that are seen
         }
     }
-    static std::size_t room(const View& v) { return std::size_t(v.drawn); }
     void draw(gfx::Device& dev, View& v, Block& u, bool shade) {
         dev.setTexture(1,v.sheet); dev.setIndexBuffer(index_);
         for (int i=0;i<kModels*kLevels;++i) {

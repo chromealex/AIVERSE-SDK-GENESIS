@@ -357,10 +357,11 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_season tests/PlanetSeason.cpp)
     add_test(NAME planet_season COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/seasons.py" $<TARGET_FILE:planet_season>)
     # What falls from the sky of a planet, how fast and out of what cloud (examples/planet/Weather.h, docs/weather.md).
-    add_executable(planet_weather tests/PlanetWeather.cpp)
-    add_test(NAME planet_weather COMMAND planet_weather)
-    # Tornadoes and hurricanes on PHYSIS of the engine, in both numeric modes (examples/world/Vortex.h).
+    # Tornadoes, hurricanes and lightning (examples/world/Vortex.h, Thunder.h). All on PHYSIS of the engine, in both numeric modes.
     foreach(mode IN ITEMS 0 1)
+      add_executable(planet_weather${mode} tests/PlanetWeather.cpp ${AIVERSE_ROOT}/engine/core/FixedMath.cpp)
+      target_link_libraries(planet_weather${mode} PRIVATE host${mode})
+      add_test(NAME planet_weather${mode} COMMAND planet_weather${mode})
       add_executable(planet_vortex${mode} tests/PlanetVortex.cpp ${AIVERSE_ROOT}/engine/core/FixedMath.cpp)
       target_include_directories(planet_vortex${mode} PRIVATE examples)
       target_link_libraries(planet_vortex${mode} PRIVATE host${mode})
@@ -621,6 +622,8 @@ add_test(NAME site_forge COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 set_tests_properties(site_forge PROPERTIES SKIP_RETURN_CODE 77)
 # Invented systems with life unlike the Earth's.
 add_test(NAME site_alien COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/alien.py")
+# Places that films have made up.
+add_test(NAME site_films COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/films.py")
 # The camera's way between worlds (needs node).
 add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
 set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
@@ -692,6 +695,14 @@ add_test(NAME world_ground COMMAND world_ground)
 add_executable(world_smokes tests/Smokes.cpp)
 target_include_directories(world_smokes PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_smokes COMMAND world_smokes "${CMAKE_SOURCE_DIR}/examples/places/earth.json")
+# Waves as high as mountains on a planet of a film (docs/film-planets.md).
+add_executable(world_surge examples/world/surge_check.cpp)
+target_include_directories(world_surge PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_surge COMMAND world_surge)
+# A battle station as large as a small moon, from the same film pages.
+add_executable(world_station examples/world/station_check.cpp)
+target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_station COMMAND world_station)
 # Wrecks of examples/places in the common scene: models, measured depths, marks (docs/places.md).
 add_executable(world_wrecks examples/world/wrecks_check.cpp)
 target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
