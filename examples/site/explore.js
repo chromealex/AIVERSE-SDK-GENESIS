@@ -276,7 +276,9 @@ let first=false,waiting=0,pictured=null;      // pictured: the picture made from
 async function clear(w){const me=waiting=mine,t=performance.now();let touched=false;const hand=()=>{touched=scene.state().share>=.5;};sky.addEventListener('pointerdown',hand,true);
   // view.first: the promise of the viewer that its first picture is whole, ground, clouds and shaders. A viewer without it is asked for its share.
   const sure=scene.view.first;let whole=false;if(sure)sure.then(()=>{whole=true;},()=>{whole=true;});
-  while(waiting===me&&mine===me&&!touched&&performance.now()-t<25e3){const s=scene.state();if(sure?whole:s.body===w.id&&s.share>=.95)break;await new Promise(ok=>setTimeout(ok,120));}waiting=0;sky.removeEventListener('pointerdown',hand,true);}
+  while(waiting===me&&mine===me&&!touched&&performance.now()-t<25e3){const s=scene.state();if(sure?whole:s.body===w.id&&s.share>=.95)break;await new Promise(ok=>setTimeout(ok,120));}
+  // Mars stood as a black ball for its first moments: a little longer for the ground to come up, a hand does not wait.
+  for(const u=performance.now();whole&&waiting===me&&mine===me&&!touched&&performance.now()-u<2000&&(performance.now()-u<400||scene.state().share<.9);)await new Promise(ok=>setTimeout(ok,80));waiting=0;sky.removeEventListener('pointerdown',hand,true);}
 let raising=null;                           // the scene is being started: whoever chooses another world meanwhile waits for it
 async function bring(w){
   tellAll('genesis:leave',{world:w});const me=++mine;box.classList.remove('near');$('#home').hidden=$('#spot').hidden=true;const place=arrive;arrive=null;
