@@ -66,6 +66,12 @@ public:
         if (open) *open=w.open;
         return w.any && height<w.level+(w.inner ? 8 : 0);
     }
+    /// The edge of such land: a cell beside it, whose low places are the slope of the same basin and not a sea.
+    bool rim(Vec d) const {
+        const Spot s=spot(d); if (!ready || s.lat<-60) return false;
+        for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) { const int code=codeAt(s.x+i/65536.,s.y+j/65536.); if (code==1) return true; }
+        return false;
+    }
     /// The relief of the globe for the Arctic beyond the tiles, 84 degrees and up. Must outlive the heights.
     void around(const Fields& map) { polar=&map; }
     /// How much of the land is built over, 0..1, as Ground::level() has it: there the ground is as smooth as the survey is coarse. The fine tiles are that
