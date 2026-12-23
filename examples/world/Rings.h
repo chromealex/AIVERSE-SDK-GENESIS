@@ -459,7 +459,7 @@ private:
             }
         }
     }
-    static constexpr double kStale[2]={1,4};            // seconds of the scene until the shadows are drawn anew: the blocks go by millimetres a second
+    static constexpr double kStale[2]={2.5,10};         // seconds of the ring until the shadows are drawn anew: the blocks have gone by a point of the map
     static constexpr double kShadow[2]={12,84}, kSlack[2]={1,6};        // half widths of the two shadow maps and how far the eye goes before a new one, m
 
     bool gather(Ring& r, const Frame& f) {
@@ -731,7 +731,7 @@ void main(){
 // Measured transparency at a place, coarse as held() of Rings: a block is there or not by its own radius, not by where the ray meets the plane.
 float heldAt(vec3 q){ vec3 p=uEye.xyz+q/uEye.w; float u=(uSlab.y+around(q).x/uEye.w-uBand.x)/(uBand.y-uBand.x); return u<0.||u>1.?1.:1.-(1.-textureLod(tex1,vec2(u,.5+uTurn.z+atan(-p.z,p.x)/6.2831853),0.).a)*uBand.w; }
 bool strike(int k,vec3 d,float t0,float t1,out float tHit,out vec3 N,out uint id,out float gone){      // walks the cells of one kind; gone: metres left out
-  const int STEPS=96; vec4 K=KIND[k]; float c=K.x, a=K.y; gone=0.; vec3 F=vec3(uCellF[k].xy,0.), s=sign(d+1e-20), di=c/max(abs(d),1e-6), f=F+d*t0/c; ivec3 i=ivec3(floor(f)); int m=MANY[k], n=bandOf(i.x,m), z=lane(k,n,F.z); f.z+=F.z; i.z=int(floor(f.z)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; float t=0., L=t1-t0, ha=heldAt(d*t0), hb=heldAt(d*t1), p=share(k,depthOf(min(ha,hb),uSlab.w*1.1,0.)); int ny=int(2.*K.z/c+.5);
+  const int STEPS=64; vec4 K=KIND[k]; float c=K.x, a=K.y; gone=0.; vec3 F=vec3(uCellF[k].xy,0.), s=sign(d+1e-20), di=c/max(abs(d),1e-6), f=F+d*t0/c; ivec3 i=ivec3(floor(f)); int m=MANY[k], n=bandOf(i.x,m), z=lane(k,n,F.z); f.z+=F.z; i.z=int(floor(f.z)); f-=vec3(i); vec3 tn=mix(f,1.-f,step(0.,d))*di; float t=0., L=t1-t0, ha=heldAt(d*t0), hb=heldAt(d*t1), p=share(k,depthOf(min(ha,hb),uSlab.w*1.1,0.)); int ny=int(2.*K.z/c+.5);
   for(int j=0;j<STEPS;j++){ int yy=i.y+uCellB[k].y; if(yy>=0&&yy<ny){ uint h=hash(ivec3(i.x+uCellB[k].x,yy,i.z+z),uint(200+k)); float u=r01(h); if(u<p){ uint q=h*0x9E3779B1u; q^=q>>15; float A; vec3 cell=(vec3(i)+.5-F)*c, to=cell+stoneOf(k,q,A); float D=length(to);
       if(D>=(k<4?uSplit[k]:uLast.x)){ float w=drawn(k,D); vec3 x=to-d*dot(to,d); float R=A*.86, g=R*R-dot(x,x); if(g>0.&&r01(h*7919u)<w){ if(uSlab.w>0.||ha!=hb){ R*=grown(u,share(k,depthOf(mix(ha,hb,clamp((D-t0)/L,0.,1.)),clump(around(cell),0.),0.))); g=R*R-dot(x,x); } if(g>0.){ tHit=dot(to,d)-sqrt(g); if(tHit>0.){ id=q; float turn=spinOf(q,A); N=turned(hull(turned(normalize(d*tHit-to),q,-turn),q).xyz,q,turn); return true; } } } } } }
     t=min(tn.x,min(tn.y,tn.z)); if(t>L) return false; if(t==tn.x){ tn.x+=di.x; i.x+=int(s.x); int o=bandOf(i.x,m); if(o!=n){ n=o; z=lane(k,n,F.z); f.z=F.z+d.z*(t0+t)/c; i.z=int(floor(f.z)); f.z-=float(i.z); tn.z=t+(d.z>=0.?1.-f.z:f.z)*di.z; } } else if(t==tn.y){ tn.y+=di.y; i.y+=int(s.y); } else { tn.z+=di.z; i.z+=int(s.z); } }
