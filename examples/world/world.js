@@ -158,7 +158,7 @@ async function mount(canvas, o) {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
     try { known(b, b.info = await json(url + 'globe.json')); } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
   }));
-  let unhand = () => {}, dust = 0; const pool = [], open = {}, waiting = [], packs = new Map(); let M = null, building = null, turn = 0, stones = null, layers = null, hulls = null, sunk = null; const skins = [];
+  let unhand = () => {}, dust = 0; const pool = [], open = {}, waiting = [], packs = new Map(); let M = null, building = null, turn = 0, stones = null, layers = null, hulls = null, grown = null, sunk = null; const came = {};      // came: how much of each wreck is here
   // Neighbours go to one worker: they stand on the same measured heights. Where those come over the net, tiles mostly wait, so more are on their way.
   const net = () => !!o.heights && open[names.indexOf('earth')] === pool.length;
   const hand = (face, level, x, y) => { const least = pool.reduce((a, b) => b.jobs < a.jobs ? b : a), own = pool[(face * 7 + level * 5 + (x >> 2) * 3 + (y >> 2) * 11) % pool.length]; return own.jobs <= least.jobs + 2 ? own : least; };
@@ -232,6 +232,15 @@ async function mount(canvas, o) {
   const text = s => { const b = new TextEncoder().encode(s + '\0'); return heap(b, p => M._world_scene(p)); };
   const pixels = async (url, most = 1 << 20) => { const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), k = Math.min(1, most / im.width); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); im.close(); c.width = c.height = 1; return out; };
   // A canvas keeps colour multiplied by alpha: the dense rings, nearly closed to light, would lose theirs. WebGL gives the bytes as they are.
+  /// The bytes of a file, `tell` hears the share that has come. A line that says nothing for twenty seconds is given up.
+  const fetched = async (url, tell) => {
+    const stop = new AbortController(); let still = setTimeout(() => stop.abort(new Error(url + ': no answer')), 20000), got = 0; const parts = [];
+    try {
+      const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw new Error(url + ': ' + r.status); const all = +r.headers.get('content-length') || 0, from = r.body.getReader();
+      for (;;) { const { done, value } = await from.read(); clearTimeout(still); if (done) break; still = setTimeout(() => stop.abort(new Error(url + ': no answer')), 20000); parts.push(value); got += value.length; if (tell && all) tell(Math.min(got / all, .99)); }
+    } finally { clearTimeout(still); }
+    const b = new Uint8Array(got); let at = 0; for (const p of parts) { b.set(p, at); at += p.length; } return b.buffer;
+  };
   const exact = async url => {
     const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status);
     const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), g = document.createElement('canvas').getContext('webgl2'); if (!g) return pixels(url);
@@ -316,18 +325,21 @@ async function mount(canvas, o) {
         heap(name, n => heap(b, q => heap(p.data, a => heap(s.data, d => M._world_model(n, q, b.length, p.width, p.height, a, s.width, s.height, d)))));
       } catch (e) { console.warn('world: ' + e.message); heap(name, n => M._world_model(n, 0, 0, 0, 0, 0, 0, 0, 0)); }
     },
-    /// What lies on the bed of the sea: its model; the surfaces and the shapes of rust come with the first one.
-    async wreck(name) {
+    /// What lies on the bed of the sea: the light twin of a model or the whole one. Small surfaces come with the first of them, the fine ones and
+    /// the shapes of rust after it, so that there is something to look at as early as possible.
+    async wreck(name, whole) {
       hulls = hulls || (async () => {
-        const [text, shapes] = await Promise.all([fetch(o.wreck + 'skin.json').then(r => r.text()), fetch(o.wreck + 'rusticles.bin').then(r => r.arrayBuffer())]), names = heapText(text, p => M.UTF8ToString(M._world_wreck_skins(p))).split(',').filter(Boolean);
-        heap(new Uint8Array(shapes), p => M._world_wreck_shapes(p, shapes.byteLength));
-        const skin = async (n, i) => { const [form, look] = await Promise.all([exact(o.wreck + n + '_form.webp'), exact(o.wreck + n + '_look.webp')]); heap(form.data, f => heap(look.data, l => M._world_wreck_skin(i, f, l))); };
-        return lime => skins[+lime] = skins[+lime] || Promise.all(names.map((n, i) => i > 4 === lime && skin(n, i)));        // the last three are the lime and the rock of the Lost City
-      })();
-      try {
-        await hulls.then(f => f(name.startsWith('lost-city'))).catch(e => console.warn('world: wrecks: ' + e.message)); const r = await fetch(o.places + 'models/' + name + '.glb'); if (!r.ok) throw new Error(name + '.glb: ' + r.status);
-        const b = new Uint8Array(await inflate(await r.arrayBuffer())); if (!heapText(name, n => heap(b, p => M._world_wreck_model(n, p, b.length)))) throw new Error(name + '.glb does not open');
-      } catch (e) { console.warn('world: ' + e.message); heapText(name, n => M._world_wreck_model(n, 0, 0)); }
+        const text = await fetched(o.wreck + 'skin.json').then(b => new TextDecoder().decode(b)), all = heapText(text, p => M.UTF8ToString(M._world_wreck_skins(p))).split(',').filter(Boolean), done = {};
+        const skin = async (n, i, small) => { const [form, look] = await Promise.all(['form', 'look'].map(k => exact(o.wreck + n + '_' + k + (small ? '_small' : '') + '.webp'))); heap(form.data, f => heap(look.data, l => M._world_wreck_skin(i, f, l, form.width))); };
+        return (lime, small) => done[[lime, small]] = done[[lime, small]] || Promise.all(all.map((n, i) => i > 4 === lime && skin(n, i, small))).catch(e => { delete done[[lime, small]]; throw e; });        // the last three are the lime and the rock of the Lost City
+      })().catch(e => { hulls = null; throw e; });
+      const lime = name.startsWith('lost-city'), at = came[name] = came[name] || {}, file = (whole ? 'models/' : 'models/light/') + name + '.glb', key = whole ? 'whole' : 'light', quiet = e => console.warn('world: wrecks: ' + e.message);
+      for (let turn = 0; ; turn++) try {
+        const surfaces = hulls.then(f => f(lime, !whole)).catch(quiet), b = new Uint8Array(await inflate(await fetched(o.places + file, k => { at[key] = k; }))); if (!whole) await surfaces;
+        if (!heapText(name, n => heap(b, p => M._world_wreck_model(n, +whole, p, b.length)))) throw new Error(file + ' does not open');
+        at[key] = 1; if (whole) grown = grown || fetched(o.wreck + 'rusticles.bin').then(q => heap(new Uint8Array(q), p => M._world_wreck_shapes(p, q.byteLength))).catch(e => { grown = null; quiet(e); });
+        return;
+      } catch (e) { console.warn('world: ' + e.message); at[key] = 0; if (turn > 1 || /does not open|: 404/.test(e.message)) return void heapText(name, n => M._world_wreck_model(n, +whole, 0, 0)); await new Promise(r => setTimeout(r, 1500 * 3 ** turn)); }
     },
     /// Who lives in the seas: Earth has its list in the module and a measured temperature, other worlds what GENESIS computed.
     async seas(body) {
@@ -581,6 +593,12 @@ async function mount(canvas, o) {
     /// The trail of a meteor in the sky, while the card of its place is open; no name: none. True: it has one (Smokes.h).
     smoke(id = '') { return !!heapText(id, p => M._world_smoke(p)); },
     async wreck(id, part = 0) { await wrecks(); return !!heapText(id, p => M._world_wreck(p, part)); },
+    /// How far a part of a place is: { step: 'lost' | 'coming' | 'light' | 'whole', share }. again: once more after a failure.
+    wreckState(id, part = 0) {
+      const p = (this.places || []).find(q => q.id === id), q = p && p.parts && p.parts[part]; if (!q || !q.model) return null; const at = came[q.model] || {}, s = heapText(id, n => M._world_wreck_state(n, part));
+      return { step: ['lost', 'coming', 'light', 'whole'][s + 1], share: s === 1 ? at.whole || 0 : s === 2 ? 1 : at.light || 0 };
+    },
+    again(id, part = 0) { heapText(id, n => M._world_wreck_again(n, part)); },
     /// 1: the water of a dive is shown clear and lit, 0: as dark as it is. Pages say so beside the picture.
     thin(k) { M._world_thin(k); return this; },
     /// Keys or a stick held, ahead and aside -1..1, until the next call: over a sea and under it the camera goes where it looks. False where there is no sea.

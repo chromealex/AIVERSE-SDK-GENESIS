@@ -11,6 +11,7 @@
 #include "GasGrow.h"
 #include "SeaKinds.h"
 #include "Sheet.h"
+#include "../planet/Scars.h"
 #include "VentGrow.h"
 #include "../planet/Scars.h"
 #include "../planet/Seabed.h"
@@ -299,6 +300,6 @@ EMSCRIPTEN_KEEPALIVE int world_town_grow(int body, int kind, int detail, int x, 
 EMSCRIPTEN_KEEPALIVE const char* world_landmark(int i) { return i>=0 && i<int(town::kLandmarks.size()) ? town::kLandmarks[std::size_t(i)].name : ""; }
 EMSCRIPTEN_KEEPALIVE int world_landmark_cell(int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return int((.5-std::asinh(std::tan(w.lat*planet::kPi/180))/(2*planet::kPi))*16384)<<16|int((w.lon/360+.5)*16384); }
 // A small thing stands on the ground as it is drawn close up, a building on the ground of the measured heights.
-EMSCRIPTEN_KEEPALIVE double world_landmark_high(int body, int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return bodies[std::size_t(body)]->height(planet::direction(w.lat,w.lon),w.clear<5 ? .5 : 30); }
+EMSCRIPTEN_KEEPALIVE double world_landmark_high(int body, int i) { const auto& w=town::kLandmarks[std::size_t(i)]; return w.level>-1e8 ? w.level : bodies[std::size_t(body)]->height(planet::direction(w.lat,w.lon),w.clear<5 ? .5 : 30); }
 EMSCRIPTEN_KEEPALIVE double world_height(int body, double x, double y, double z, double step) { return bodies[std::size_t(body)]->height({x,y,z},step); }
 }

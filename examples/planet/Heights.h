@@ -8,6 +8,7 @@
 //   ice/n_1_2         examples/atlas/heights/ice, the surface of the polar ice
 //   shore/z/x/y       a tile of the theme `base` of Overture Maps, unzipped: the line of the sea (Shore.h)
 // A height is worked out from the direction and the mesh step alone, in doubles, smooth between the measurements.
+#include "Gorges.h"
 #include "places/Relief.h"
 #include "Ground.h"
 #include "Json.h"
@@ -161,6 +162,7 @@ public:
             const Vec e=normalize({d.z+1e-9,0,-d.x}), down=a*(-4*add*kRadius/(m.reach*m.reach));
             o.east+=dot(down,e); o.north+=dot(down,cross(d,e));
         }
+        carve(d,step,o.height,o.east,o.north);
         const double deep=o.water>dry ? smooth(0,40,o.water-o.height) : 0;      // the floor of the sea was measured far more coarsely
         o.spacing=finer+(std::max(finer,kSea)-finer)*deep;
         if (town::places::relief(s.lat,s.lon,step,o.height)) { o.east=o.north=std::numeric_limits<double>::quiet_NaN(); o.spacing=std::min(o.spacing,1.); }      // a place made by hand

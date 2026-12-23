@@ -69,7 +69,7 @@ EM_JS(int, pageLean, (), { return Module['world'].lean ? 1 : 0; });
 EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
-EM_JS(void, pageWreck, (const char* name), { Module['world'].wreck(UTF8ToString(name)); });
+EM_JS(void, pageWreck, (const char* name, int whole), { Module['world'].wreck(UTF8ToString(name), !!whole); });
 EM_JS(void, pageVeil, (int w, int h), { Module['world'].veiled(GLctx,w,h); });
 /// What the page read back is taken here, while nothing of this frame has been sent yet.
 EM_JS(void, pageBefore, (), { Module['world'].before(); });
@@ -502,7 +502,7 @@ public:
         // Ships and aircraft on the bed of the sea: a part of the sheet of the ground, so the sea lies over them.
         auto h=std::make_unique<Wrecks>(Wrecks::Hooks{airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
         if (wrecks=h.get(); !add(std::move(h))) wrecks=nullptr;
-        if (wrecks) { wrecks->normals(true); wrecks->askModel=[](const std::string& n) { pageWreck(n.c_str()); }; if (lean) wrecks->fineness(.45); }
+        if (wrecks) { wrecks->normals(true); wrecks->askModel=[](const std::string& n, bool whole) { pageWreck(n.c_str(),whole); }; if (lean) wrecks->fineness(.45); }
         // The sea goes before the clouds that hang over it.
         auto s=std::make_unique<Sea>(SeaAir{CloudAir::kTextures,[](int n) { return CloudAir::glsl(n); },[this](gfx::Device& g, int n) { extra[std::size_t(seaOf)].sheets->bind(g,n); }},
             [this](Vec dir, double) { double h=-4000; ground.height(seaOf,dir,space.bodies[std::size_t(seaOf)].radius,h); return h; },lean);
@@ -669,9 +669,10 @@ public:
         return bergs && body==seaOf ? std::max(h,bergs->top(dir)) : h;
     }
     /// Lets the free camera go from where the eye is. False: no ground known there, a flight, another age.
+    /// Not while it is on its way down to a named place: a key pressed there would leave it over the water for good.
     bool loose() {
         if (dive.on()) return true;
-        const int i=pose_.body; if (i<0 || course.flying() || fall.on() || aged>=0 || !extra[std::size_t(i)].globe) return false;
+        const int i=pose_.body; if (i<0 || course.flying() || later.on || fall.on() || aged>=0 || !extra[std::size_t(i)].globe) return false;
         const double R=space.bodies[std::size_t(i)].radius, r=length(pose_.eye); const Vec up=pose_.eye*(1/r), to=pose_.look.z*-1; double bed=0;
         if (r-R>ceiling(i)*1.5 || !ground.height(i,up,R,bed)) return false;
         const Vec east=std::fabs(up.y)>.999999 ? Vec{0,0,1} : normalize(cross(Vec{0,1,0},up)), north=cross(up,east), level=cross(up,pose_.look.x);
@@ -815,26 +816,22 @@ public:
         fine_=steps_.size(); if (all) { steps_.clear(); fine_=0; }
     }
     std::vector<Vec> steps_; std::size_t fine_=0; double footUntil_=0, drop_=0, renewed_=0;
-    struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0, waited=0; std::string wreck; int part=0; bool near=false; } later;
+    struct Later { bool on=false; int body=0; Vec to; double depth=0, heading=0, look=0, waited=0; } later;
     void sinkTo(int body, Vec to, double depth, double heading, double look) {
         // Between places of one water the way is under it, not up to the air and down again.
         const double R=space.bodies[std::size_t(body)].radius;
-        if (dive.on() && dive.body()==body && !dive.air() && planet::length(planet::normalize(to)-dive.direction())*R<kGlide) { later.on=false; after_={}; dive.glide(R,to,-depth,heading,look); dirty=true; return; }
+        if (dive.on() && dive.body()==body && !dive.air() && planet::length(planet::normalize(to)-dive.direction())*R<kGlide) { later.on=false; after_={}; dive.glide(R,to,-depth,heading,look,[&](Vec d) { return bedAt(body,d)+(wrecks ? wrecks->top(body,d,9) : 0); }); dirty=true; return; }
         hold();
         worlds.date=jd; course.start(worlds,body,Spot{to,40,heading,.6}); later={true,body,planet::normalize(to),depth,heading,look}; dirty=true;
     }
     /// Down to a part of a wreck, where one sees it best; false when there is nothing to dive to.
-    bool wreck(const char* id, int part, bool near=false) {
-        const std::string name=id; Vec eye, look; if (!wrecks || !wrecks->view(name,part,eye,look,clear_>.5 ? 0 : kLampReach)) return false;
+    bool wreck(const char* id, int part) {
+        Vec eye, look; if (!wrecks || !wrecks->view(id,part,eye,look,clear_<=.5)) return false;
         const int b=wrecks->body(); const Vec up=planet::normalize(eye), to=planet::normalize(look-eye);
         const Vec east=planet::normalize(cross({0,1,0},up)), north=cross(up,east);
-        sinkTo(b,up,space.bodies[std::size_t(b)].radius-length(eye),std::atan2(dot(to,east),dot(to,north)),std::asin(clampd(dot(to,up),-1,1)));
-        later.wreck=name; later.part=part; later.near=near;
-        if (dive.gliding() && !near) later.on=true, later.body=b, later.waited=0;      // nearer still once the hull is there
-        return true;
+        sinkTo(b,up,space.bodies[std::size_t(b)].radius-length(eye),std::atan2(dot(to,east),dot(to,north)),std::asin(clampd(dot(to,up),-1,1))); return true;
     }
     static constexpr double kGlide=2500;       // metres swum from one part of a wreck to another
-    static constexpr double kLampReach=9;      // metres: farther off the searchlight shows no plates
     double clear_=0;
     void thin(double k) { clear_=k; if (sea) sea->thin(k); dirty=true; }
     std::vector<float> placeMarks() const {
@@ -875,20 +872,13 @@ public:
     }
     /// The finest ground there before a dive to a named depth; a slow machine goes down after four seconds, the bed gets finer on the way.
     void waitForBed(double dt) {
-        if (later.on && dive.on()) {
-            if (!dive.led() || (later.waited+=dt)>60) later.on=false;
-            else if (wrecks && wrecks->ready()>=1) { later.on=false; if (clear_<=.5) { const std::string id=later.wreck; wreck(id.c_str(),later.part,true); } }
-            return;
-        }
         if (!later.on || course.body()!=later.body || course.flying()) return;
         if (!ground.has(later.body) || frames<3) return;
         later.waited+=std::min(dt,.5); if ((share<.98 || (wrecks && later.body==wrecks->body() && wrecks->ready()<1)) && later.waited<4) return;
         // Without the water's own layer or any bed at all there is nowhere to dive yet; a first visit waits for them, not forever.
         double known=0; if ((!undersea || !ground.height(later.body,later.to,space.bodies[std::size_t(later.body)].radius,known)) && later.waited<40) return;
-        // The hull has come while the camera flew: in the dark the place to look from is nearer to it.
-        if (!later.near && !later.wreck.empty() && clear_<=.5) { const std::string id=later.wreck; if (wreck(id.c_str(),later.part,true)) return; }
         later.on=false; const double bed=bedAt(later.body,later.to); if (!undersea || dive.on() || !extra[std::size_t(later.body)].sea || bed>Dive::kShallow) return;
-        after_={}; dive.start(later.body,later.to,-clampd(later.depth,.35,-bed-.4),later.heading,later.look,true,bed); dive.sent(-later.depth); dirty=true;
+        after_={}; dive.start(later.body,later.to,-clampd(later.depth,.35,-bed-.4),later.heading,later.look,true,bed); dive.lead(-std::max(later.depth,.35)); dirty=true;
     }
 
     // ---- another age of a body
@@ -1706,12 +1696,15 @@ EMSCRIPTEN_KEEPALIVE const double* world_wreck_deeps(int* count) {
 }
 /// The surfaces: text is wreck/skin.json, the answer their names in order, with commas. Then each with its two pictures, and the shapes once.
 EMSCRIPTEN_KEEPALIVE const char* world_wreck_skins(const char* text) { static std::string o; o.clear(); if (app->wrecks) for (const auto& n:app->wrecks->skins(text)) o+=(o.empty() ? "" : ",")+n; return o.c_str(); }
-EMSCRIPTEN_KEEPALIVE int world_wreck_skin(int i, const std::uint8_t* form, const std::uint8_t* look) { app->dirty=true; return app->wrecks && app->wrecks->skin(*app->device(),i,form,look); }
+EMSCRIPTEN_KEEPALIVE int world_wreck_skin(int i, const std::uint8_t* form, const std::uint8_t* look, int side) { app->dirty=true; return app->wrecks && app->wrecks->skin(*app->device(),i,form,look,side); }
 EMSCRIPTEN_KEEPALIVE int world_wreck_shapes(const std::uint8_t* p, int size) { app->dirty=true; return app->wrecks && app->wrecks->shapes(*app->device(),p,std::size_t(size)); }
-/// A model that pageWreck() asked for; size 0: it could not be loaded.
-EMSCRIPTEN_KEEPALIVE int world_wreck_model(const char* name, const std::uint8_t* p, int size) {
-    app->dirty=true; if (!app->wrecks) return 0; if (size>0) return app->wrecks->model(*app->device(),name,p,std::size_t(size)); app->wrecks->lost(name); return 0;
+/// A model that pageWreck() asked for, the whole one or its light twin; size 0: it could not be loaded.
+EMSCRIPTEN_KEEPALIVE int world_wreck_model(const char* name, int whole, const std::uint8_t* p, int size) {
+    app->dirty=true; if (!app->wrecks) return 0; if (size>0) return app->wrecks->model(*app->device(),name,whole!=0,p,std::size_t(size)); app->wrecks->lost(name,whole!=0); return 0;
 }
+/// -1: a part of a place could not be loaded, 0: it is on its way, 1: its light twin stands there, 2: the whole model. again: after a failure.
+EMSCRIPTEN_KEEPALIVE int world_wreck_state(const char* id, int part) { return app->wrecks ? app->wrecks->state(id,part) : -1; }
+EMSCRIPTEN_KEEPALIVE void world_wreck_again(const char* id, int part) { app->dirty=true; if (app->wrecks) app->wrecks->again(id,part); }
 EMSCRIPTEN_KEEPALIVE int world_wreck(const char* id, int part) { return app->wreck(id,part); }
 /// 1: the water of a dive is drawn as clear as at the surface and lit by the day, 0: as it is.
 EMSCRIPTEN_KEEPALIVE void world_thin(double k) { app->thin(k); }
