@@ -1,6 +1,6 @@
 #pragma once
 // Animals of the world viewer, drawn by AIVERSE: the skin and bones of tools/blender/beasts.py through the engine's glTF loader and
-// animation code, feet on the ground that is loaded, light, shadow and haze of the scene. Who stands where is not decided here:
+// animation code, feet on the ground that is drawn (Tread.h), light, shadow and haze of the scene. Who stands where is not decided here:
 // show() takes the list every frame, from the walk or from the rules of a planet's fauna.
 //   tools/world/herd.mjs makes the files: meshes near, middle, far and mark, the last one for animals of a few pixels.
 // Nobody appears before the eye: an animal grows out of less than a pixel in the distance, or waits until nobody looks at its place.
@@ -9,6 +9,7 @@
 // gives back its pictures and meshes; its number stays, alive() is false, and the page fetches the file again when it is needed.
 #include "Bc7.h"
 #include "Beast.h"
+#include "Tread.h"
 #include "Volume.h"
 #include "engine/render/Animation.h"
 #include "engine/render/Model.h"
@@ -29,6 +30,8 @@ public:
     Herd(Air air, std::function<void()> sunFrame, std::string shadowGlsl, std::function<bool(int,Vec,double&)> height)
         : air_(std::move(air)), sunFrame_(std::move(sunFrame)), shade_(std::move(shadowGlsl)), height_(std::move(height)) {}
     const char* name() const override { return "herd"; }
+    /// The ground as it is drawn in this frame, with its normal: feet stand on it. Without one they stand on height().
+    std::function<std::function<bool(Vec,double&,Vec*)>(const Frame&)> floor;
 
     /// Adds a model, speed in metres a second at which its clip Walk keeps the feet still. -1: broken.
     int kind(gfx::Device& dev, const std::string& name, const std::string& glb, double speed) {
@@ -117,6 +120,7 @@ public:
         if (f.body!=body_) return;
         rows_=0; stand_.clear(); for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;
         if (all_.empty() || kinds_.empty()) return;
+        drawn_=floor ? floor(f) : nullptr;
         // Which are in sight or may throw a shadow into it, and how detailed.
         struct Seen { int beast, level; float far, fade; }; std::vector<Seen> seen; seen.reserve(all_.size());
         const mat4 view=f.camera.view(); const float th=std::tan(f.camera.fovY*.5f), wide=th*float(f.width)/float(f.height), pixel=2*th/float(f.height);
@@ -188,20 +192,19 @@ private:
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
     struct Part { std::uint32_t first=0, count=0; int look=0; bool two=false; float color[4]{1,1,1,1}; float rough=.8f; };    // look: 0 skin, 1 hair, 2 eye
     struct Level { std::vector<Part> parts; int first=0, count=0; };
-    struct Leg { int a=-1, b=-1, c=-1, foot=-1; float3 at; };
     struct Kind {
         std::unique_ptr<aiverse::render::Model> model;
         gfx::BufferHandle vb, ib, farVb, farIb; gfx::TextureHandle tex[3], small[3];      // the fine part comes and goes, the light one stays while anybody is near
         bool light=false, close=false; double unseen=0, asked=0;
         int finest() const { return vb.valid() ? 0 : kFine; }
-        Level levels[kCopies]; std::vector<Leg> legs; std::vector<int> neck, nose, tail, ears; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1;
+        Level levels[kCopies]; Tread::Rig rig; std::vector<int> neck, nose, tail, ears; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1;
         std::vector<mat4> beats[6][kBeats];     // bones of the smallest copy, made once for every deed
         bool dressed() const { return small[0].valid() && small[1].valid() && small[2].valid(); }
         Pose rest; std::vector<quat> own;       // turn of every node's axes at rest, to bend it about the axes of the model
         double speed=1, stride=1, top=1, length=1, reach=1, unused=0; float bend=0; bool gone=false;
     };
     struct Job { int kind, which, w, h; std::vector<std::uint8_t> rgba; Bc7 to; int x=0, y=0; };
-    struct Place { int kind=0; Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; int level=0, before=0; float turn=0, shown=1; };
+    struct Place { int kind=0; Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; int level=0, before=0; float turn=0, shown=1; Tread::State tread; };
     struct Uniform { float clip[16]; float to[4], misc[4], color[4], bounce[4]; float4 torch[3]; };
 
     static bool packs(const gfx::Device& dev, int w, int h) { return w>=512 && h>=512 && w%4==0 && h%4==0 && Bc7::fits(dev); }
@@ -248,7 +251,7 @@ private:
     static void release(gfx::Device& dev, Kind& k) {
         coarse(dev,k); for (auto* b:{&k.farVb,&k.farIb}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
         for (auto& t:k.small) if (t.valid()) { dev.destroyTexture(t); t={}; }
-        k.gone=true; k.model.reset(); k.rest={}; k.own={}; k.legs={}; for (auto& l:k.levels) l={}; for (auto& deed:k.beats) for (auto& b:deed) b={};
+        k.gone=true; k.model.reset(); k.rest={}; k.own={}; k.rig={}; for (auto& l:k.levels) l={}; for (auto& deed:k.beats) for (auto& b:deed) b={};
     }
     bool prepare(gfx::Device& dev, Kind& k, double speed) {
         auto& m=*k.model; if (m.skins.empty() || m.skins[0].joints.size()>std::size_t(kJoints)) { error_="needs one skin of up to 64 bones"; return false; }
@@ -259,10 +262,7 @@ private:
         for (int i=0;i<int(m.nodes.size());++i) {
             const auto& n=m.nodes[std::size_t(i)].name;
             if (starts(n,"neck")) k.neck.push_back(i); else if (starts(n,"nose")) k.nose.push_back(i); else if (starts(n,"tail")) k.tail.push_back(i); else if (starts(n,"ear")) k.ears.push_back(i); else if (n=="head") k.head=i;
-            if (!starts(n,"hoof") && !starts(n,"toe") && !starts(n,"mtoe")) continue;
-            Leg l; l.foot=i; std::vector<int> up{i};
-            for (int p=m.nodes[std::size_t(i)].parent;p>=0;p=m.nodes[std::size_t(p)].parent) { up.push_back(p); const auto& q=m.nodes[std::size_t(p)].name; if (starts(q,"humerus") || starts(q,"femur") || starts(q,"mfemur")) break; }
-            if (up.size()<3) continue; const auto e=up.size(); l.a=up[e-1]; l.b=up[e-2]; l.c=up[e-3]; l.at=at(i); k.legs.push_back(l);
+            Tread::leg(m,i,k.rig);
         }
         for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; }
         k.speed=speed; k.stride=k.walk>=0 ? std::max(.05,speed*double(m.clips[std::size_t(k.walk)].duration)) : 1;
@@ -273,6 +273,8 @@ private:
                 lo={std::min(lo.x,x.pos.x),std::min(lo.y,x.pos.y),std::min(lo.z,x.pos.z)}; hi={std::max(hi.x,x.pos.x),std::max(hi.y,x.pos.y),std::max(hi.z,x.pos.z)};
                 if (k.head>=0 && m.skins[0].joints[x.joints[0]]==k.head && x.weights[0]>200 && x.pos.z>muzzle.z) muzzle=x.pos; }
         k.top=hi.y; k.length=hi.z-lo.z; k.reach=.5*double(aiverse::render::length(hi-lo));
+        Tread::measure(m,k.rest,k.walk>=0 ? &m.clips[std::size_t(k.walk)] : nullptr,speed,k.top,[&](const auto& take) {
+            for (const auto& p:m.meshes[0].primitives) for (std::uint32_t v=p.firstVertex;v<p.firstVertex+p.vertexCount;++v) for (int j=0;j<4;++j) if (const auto& x=m.vertices[v];x.weights[j]) take(x.pos,x.joints[j],x.weights[j]/255.); },k.rig);
         // How far the neck bends for the muzzle to touch the grass. A trunk does the work instead of a neck.
         if (k.head>=0 && !k.neck.empty() && k.nose.empty() && muzzle.z>-1e8f) {
             const float3 off=muzzle-at(k.head); float a=0, b=2.2f;
@@ -317,12 +319,13 @@ private:
         const bool tiny=p.on && p.level==kCopies-1; const double most=tiny ? .5 : .01;       // far away a step is less than a pixel
         if (length(b.dir-p.dir)*f.radius<most && std::fabs(p.heading-b.heading)<most && f.seconds-p.asked<(tiny ? 1.5 : .5)) return p;
         const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const double half=kinds_[std::size_t(b.kind)]->length*b.size*.28;
-        double front=0, back=0; const bool a=height_(f.body,normalize(b.dir+way*(half/f.radius)),front), c=height_(f.body,normalize(b.dir-way*(half/f.radius)),back);
+        double front=0, back=0; const auto under=[&](Vec d, double& h) { return (drawn_ && drawn_(normalize(d),h,nullptr)) || height_(f.body,normalize(d),h); };
+        const bool a=under(b.dir+way*(half/f.radius),front), c=under(b.dir-way*(half/f.radius),back);
         // What stands on one foot is asked about on all four sides, or it hangs over a slope that falls to its side.
-        const Vec flank=cross(b.dir,way); double left=front, right=back; if (b.rooted) { height_(f.body,normalize(b.dir+flank*(half/f.radius)),left); height_(f.body,normalize(b.dir-flank*(half/f.radius)),right); }
+        const Vec flank=cross(b.dir,way); double left=front, right=back; if (b.rooted) { under(b.dir+flank*(half/f.radius),left); under(b.dir-flank*(half/f.radius),right); }
         const auto fall=[&](double x, double y) { return b.rooted && !b.low ? 0 : std::clamp((x-y)/(2*half),-.6,.6); };
-        const double h=b.rooted && !b.low ? std::min({front,back,left,right}) : (front+back)/2, s=fall(front,back), l=b.low ? fall(left,right) : 0, k=p.asked<0 ? 1 : std::min(1.0,double(f.dt)*8+(f.seconds-p.asked)*.5);
-        if (a && c) { p.height+=(h-p.height)*(length(b.dir-p.dir)*f.radius>.01 && !tiny ? 1 : k); p.slope+=(s-p.slope)*k; p.lean+=(l-p.lean)*k; }
+        const double h=b.rooted && !b.low ? std::min({front,back,left,right}) : (front+back)/2, s=fall(front,back), l=b.low ? fall(left,right) : 0, k=p.asked<0 || std::fabs(h-p.height)>.1*kinds_[std::size_t(b.kind)]->top*b.size ? 1 : std::min(1.0,double(f.dt)*8+(f.seconds-p.asked)*.5);
+        if (a && c && f.seconds-p.tread.at>.2) { p.height+=(h-p.height)*(length(b.dir-p.dir)*f.radius>.01 && !tiny ? 1 : k); p.slope+=(s-p.slope)*k; p.lean+=(l-p.lean)*k; }
         p.dir=b.dir; p.heading=b.heading; p.asked=f.seconds; return p;
     }
     const std::vector<mat4>& beat(Kind& k, const Beast& b, float t) {
@@ -338,17 +341,15 @@ private:
         if (!mark) act(k,b,b.act,t,now_);
         if (!mark && blend<1) { act(k,b,b.was,t,then_); const float w=blend*blend*(3-2*blend); for (std::size_t i=0;i<now_.size();++i) { now_[i].t=then_[i].t+(now_[i].t-then_[i].t)*w; now_[i].r=aiverse::render::nlerp(then_[i].r,now_[i].r,w); } }
         if (!mark) aiverse::render::worldMatrices(m,now_,world_);
-        const Place& p=place(b,f); const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading);
+        Place& p=place(b,f); const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const double size=b.size;
         // The trunk lies along the slope, the legs stand on what is under each of them.
-        const Vec fore=normalize(way+b.dir*p.slope), up=normalize(b.dir-way*p.slope-cross(b.dir,way)*p.lean), side=cross(up,fore); const double size=b.size; const Vec root=b.dir*(f.radius+p.height+b.lift);
-        const bool ground=b.lift<=0 && b.act!=Deed::Fly && b.act!=Deed::Glide;
-        if (ground && level<2) for (const Leg& l:k.legs) {
-            const auto& w=world_[std::size_t(l.foot)]; const Vec foot=root+(side*double(w.at(0,3))+fore*double(w.at(2,3)))*size; double h=0; if (!height_(f.body,normalize(foot),h)) continue;
-            const double d=std::clamp((f.radius+h-length(foot))/size,-.12*k.top,.12*k.top); if (std::fabs(d)<.002) continue;
-            const auto& c=world_[std::size_t(l.c)]; const auto& g=world_[std::size_t(l.b)]; const quat was=aiverse::render::rotationOf(c); const float3 knee{g.at(0,3),g.at(1,3),g.at(2,3)}, hip{world_[std::size_t(l.a)].at(0,3),world_[std::size_t(l.a)].at(1,3),world_[std::size_t(l.a)].at(2,3)}, end{c.at(0,3),c.at(1,3),c.at(2,3)};
-            aiverse::render::solveTwoBoneIK(m,now_,world_,l.a,l.b,l.c,end+float3{0,float(d),0},knee+(knee-(hip+end)*.5f)*4.f);
-            const quat parent=aiverse::render::rotationOf(world_[std::size_t(l.b)]); now_[std::size_t(l.c)].r=aiverse::render::qnormalize(back(parent)*was); aiverse::render::worldMatrices(m,now_,world_);
+        Tread::Body body{b.dir,cross(b.dir,way),way,f.radius,size,p.height+b.lift,p.slope,p.lean}; Tread::Axes ax=Tread::axes(body);
+        if (level<kFine && k.rig.any() && b.lift<=0 && b.act!=Deed::Fly && b.act!=Deed::Glide) {
+            const double w=blend*blend*(3-2*blend), going=(b.act==Deed::Walk ? w : 0)+(b.was==Deed::Walk ? 1-w : 0);
+            ax=Tread::tread(m,k.rig,p.tread,body,going,b.phase,f.seconds,[&](Vec d, double& h, Vec* up) { return (drawn_ && drawn_(d,h,up)) || height_(f.body,d,h); },now_,world_);
+            p.height=body.height; p.slope=body.slope; p.lean=body.lean;
         }
+        const Vec &side=ax.side, &up=ax.up, &fore=ax.fore, &root=ax.root;
         const float3 X=f.toSceneAxis(side), Y=f.toSceneAxis(up), Z=f.toSceneAxis(fore), at=f.toScene(root); const float s=float(size/f.unit);
         const float3 middle=f.toScene(root+b.dir*(k.top*size*.5));
         out[0]=middle.x; out[1]=middle.y; out[2]=middle.z; out[3]=float(b.id%61); for (int i=0;i<3;++i) out[4+i]=b.tint[i]; out[7]=0;
@@ -421,7 +422,7 @@ void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y
   if(q.x<2){ airThrough(normalize(p),length(p),L,T); o=vec4(q.x==0?L:T,1.0); }
   else { vec2 open=q.x==2?cloudOpen(p):vec2(1.0,0.0); o=vec4((q.x==2?airSunAt(max(r,aSize.x),mu)*smoothstep(-0.02,0.05,mu)*(open.x+open.y):airSky(mu))*0.31830989,1.0); } }
 )";
-    Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_, error_; std::function<bool(int,Vec,double&)> height_;
+    Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_, error_; std::function<bool(int,Vec,double&)> height_; std::function<bool(Vec,double&,Vec*)> drawn_;
     std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;
     std::unordered_map<std::uint32_t,Place> places_; Pose now_, then_; std::vector<mat4> world_; std::vector<float> rowsData_;
     std::deque<Job> jobs_; std::vector<std::uint8_t> square_;
