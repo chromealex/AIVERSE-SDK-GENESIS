@@ -45,6 +45,8 @@ public:
     const Lamp& lamp() const { return lantern_; }
     /// It is dark enough for the lamp to burn.
     bool lit() const { return lamp_>4; }
+    /// No day at all: whatever the sun lights in the picture is black, only the lamp's own passes show the ground.
+    bool black() const { return shown_ && dark_>=1 && lit(); }
     /// The lamp alone gives the picture its light: a camera at its highest gain, with grain. By day it needs none.
     bool night() const { return lit() && share_>.5; }
     SeaLife& life() { return life_; }
