@@ -11,6 +11,7 @@
 #include "Layer.h"
 #include "Paving.h"
 #include <algorithm>
+#include <functional>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -55,6 +56,8 @@ public:
         return points_.valid() && index_.valid();
     }
     /// A body has a ground to lie on, or no longer has.
+    /// `middle`: of a body that hangs over itself, where a tile lies (Ground::middle); for others it is empty.
+    std::function<Vec(int, const planet::Tile&)> middle; std::function<bool(int)> folded;
     void stand(int body, bool on) { if (on) grounds_.insert(body); else grounds_.erase(body); }
 
     /// Tiles the last frame missed, all of them every time: who asks knows what is on its way and how many fit.
@@ -252,8 +255,8 @@ private:
         const double side=t.side(f.radius), cell=side/planet::Scree::kSide;
         // Lattices of all the levels below reach no farther than this one.
         const double reach=quality_.reach*std::min(cell,planet::Scree::kLargest);
-        Vec c=t.at(.5,.5)*foot;
-        double half=side*.75*std::max(1.0,foot/f.radius);
+        const bool fold=folded && folded(f.body); Vec c=fold ? middle(f.body,t) : t.at(.5,.5)*foot;
+        double half=side*(fold ? 1.1 : .75*std::max(1.0,foot/f.radius));
         const bool carries=t.level>=first && t.level<=last;
         Bed* b=nullptr;
         if (carries) {
