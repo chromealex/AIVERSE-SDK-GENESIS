@@ -387,6 +387,7 @@ async function mount(canvas, o) {
     },
     /// The scene gave the hulls and their surfaces back: the next dive brings them anew.
     wreckless() { hulls = null; for (const n of Object.keys(came)) delete came[n]; },
+    felled() { for (const n of Object.keys(plants)) if (n !== 'plants.json') delete plants[n]; },
     /// Who lives in the seas: Earth has its list in the module and a measured temperature, other worlds what GENESIS computed.
     async seas(body) {
       try {

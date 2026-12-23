@@ -14,6 +14,7 @@
 #include "Air.h"
 #include "Closeup.h"
 #include "Layer.h"
+#include <algorithm>
 #include <cstring>
 #include <array>
 #include <functional>
@@ -91,6 +92,7 @@ public:
     /// A species for every planet that asks for it by name; its pictures must be there. The bytes may go away after the call.
     bool model(gfx::Device& dev, const std::string& name, const ForestModel& m) {
         if (species_.count(name)) return true;
+        for (const auto& n:{m.leaves,m.relief}) if (const auto i=pictures_.find(std::string(n)); i==pictures_.end() || !i->second.valid()) return true;      // they went while this was on its way
         Species s; if (!unpack(dev,m,s)) { error_="forest: "+name+" is not a model of tools/plants/pack.py"; return false; }
         s.skin[0]=pictures_[m.leaves]; s.skin[1]=pictures_[m.relief]; s.skin[2]=pictures_[m.bark]; s.rind=Closeup::rindOf(m.bark);
         species_[name]=std::move(s); return true;
@@ -126,7 +128,10 @@ public:
     }
     /// The light a body stands in, its block in scene axes; every frame before the main pass. Without it no trees are drawn.
     void light(int body, const Air& a) { if (const auto l=lands_.find(body); l!=lands_.end()) l->second->air=a; }
-    void rest(gfx::Device& dev, int body) override { if (const auto i=lands_.find(body); i!=lands_.end()) { i->second->shutdown(dev); lands_.erase(i); } }
+    void rest(gfx::Device& dev, int body) override { if (const auto i=lands_.find(body); i!=lands_.end()) { i->second->shutdown(dev); lands_.erase(i); if (lands_.empty()) strip(dev); } }
+    /// The page has to bring models and pictures anew: no planet with a wood is near any more.
+    std::function<void()> felled;
+    bool stocked(const ForestPlan& plan) const { return std::all_of(plan.wood.kinds.begin(),plan.wood.kinds.end(),[&](const auto& k) { return species_.count(std::string(k.model))>0; }); }
 
     /// Tiles without trees yet. The answer is planet::growWood().
     void wants(std::vector<Want>& out) override { out.insert(out.end(),needs_.begin(),needs_.end()); needs_.clear(); }
@@ -207,15 +212,20 @@ public:
 
     void shutdown(gfx::Device& dev) override {
         for (auto& [i,l]:lands_) l->shutdown(dev);
-        for (auto& [n,t]:pictures_) world::drop(dev,t);
-        for (auto& [n,s]:species_) world::drop(dev,s.leaves.data);
+        lands_.clear(); felled={}; strip(dev);
         close_.shutdown(dev);
-        for (auto& [n,s]:species_) for (auto& v:s.variants) for (auto& m:v.level) { if (m.vertices.valid()) dev.destroyBuffer(m.vertices); if (m.indices.valid()) dev.destroyBuffer(m.indices); }
-        lands_.clear(); species_.clear(); pictures_.clear(); for (auto* s:{&model_,&modelCast_,&card_,&cardCast_,&snap_}) s->shutdown(dev);
+        for (auto* s:{&model_,&modelCast_,&card_,&cardCast_,&snap_}) s->shutdown(dev);
         hollow_.shutdown(dev); half_.shutdown(dev);
     }
 
 private:
+    void strip(gfx::Device& dev) {
+        if (species_.empty() && pictures_.empty()) return;
+        for (auto& [n,t]:pictures_) world::drop(dev,t);
+        for (auto& [n,s]:species_) world::drop(dev,s.leaves.data);
+        for (auto& [n,s]:species_) for (auto& v:s.variants) for (auto& m:v.level) { if (m.vertices.valid()) dev.destroyBuffer(m.vertices); if (m.indices.valid()) dev.destroyBuffer(m.indices); }
+        species_.clear(); pictures_.clear(); if (felled) felled();
+    }
     static constexpr std::size_t kForms=64;
     /// Trees that people plant. Metres of a grown one in a street: height, radius of the crown.
     struct Park { std::string_view model; float high, wide, tint, hue; };
