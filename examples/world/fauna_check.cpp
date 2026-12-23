@@ -46,6 +46,12 @@ int main(int argc, char** argv) {
             ++seen; const auto& kind=lands[std::size_t(k)];
             if (!kind.lands.empty()) { const double a=planet::latitude(at.dir), o=planet::longitude(at.dir); check(std::any_of(kind.lands.begin(),kind.lands.end(),[&](const auto& l) { return a>=l.south && a<=l.north && o>=l.west && o<=l.east; }),name+" is out of its land"); }
             check(toy.height(at.dir,1)>1.5,name+" stands in the sea");
+            // Asked again from that very place, however late the tile around it comes, the search stays there (alien/places.json leans on it).
+            if (!lands[std::size_t(k)].flies()) { Fauna g; g.set(toy.radius(),7,kinds); g.seek(k,at.dir); Fauna::Found again; turns=0;
+                planet::Tile own; bool first=true;      // the tile around the place is the slowest of all to come
+                while (!g.found(again) && ++turns<4000) { g.step(at.dir,at.dir,1e6,0,ground); const auto asks=g.asks(); if (first && !asks.empty()) { own=asks[0].tile; first=false; }
+                    for (const auto& a:asks) if (turns>40 || !(a.tile==own)) { std::vector<std::uint8_t> b; growFauna(toy,a.tile,b); g.give(a.tile,b.data(),b.size()); } }
+                check(again.kind==k && metres(again.dir,at.dir)<1,name+": the search went off from its own place by "+std::to_string(metres(again.dir,at.dir))+" m"); }
             // Two minutes beside them.
             std::map<std::uint32_t,Beast> last; double slip=0; std::set<Deed> deeds; const double dt=1/30.;
             for (int i=0;i<3600;++i) {
