@@ -19,6 +19,7 @@ import argparse, json, math, pathlib, re, subprocess, sys, zlib
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import dwarfs
+import guests
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOLAR = ROOT / "examples/solar"
@@ -170,12 +171,13 @@ def main():
     # Orbits that orbits.py's sources lack: a clump in Saturn's ring B, the moons of dwarf planets and asteroids. Written once more on every run.
     sky = read("orbits.json"); hosts = sky["hosts"]; own = dwarfs.rows(draw); hosts["saturn"] = [r for r in hosts["saturn"] if r[0] != "s-2009-s-1"]
     hosts["saturn"].insert(next(i for i, r in enumerate(hosts["saturn"]) if r[0] == "s-2009-s-2"), ["s-2009-s-1", "S/2009 S 1", round(116914 / UNIT["saturn"], 5), 0.0, round(360 * next(draw("s-2009-s-1 phase")), 4), round(360 / .47203, 8), 1.0, -0.0, -0.0, 0.0, -0.0, -1.0, None, "inner"])
+    hosts["sun"] = [r for r in hosts["sun"] if r[13] != "guest"] + guests.rows()
     hosts.update(own); (SOLAR / "orbits.json").write_text(json.dumps(sky, ensure_ascii=False, separators=(",", ":")).replace("],[", "],\n["), encoding="utf8")
     for host, rows in hosts.items():
         if host == "sun" or host in own: continue
         cold = [b["facts"]["temperatureC"] for b in bodies if b["parent"] == host and b["kind"] == "moon" and "temperatureC" in b["facts"]]
         out += [entry(host, r, names, sorted(cold)[len(cold) // 2]) for r in rows if r[13] != "craft" and r[0] not in have]
-    out += dwarfs.bodies(draw, names, LANGS)
+    out += dwarfs.bodies(draw, names, LANGS) + guests.bodies(draw, dwarfs.tint)
     for b in out: b["name"].setdefault("ru", b["name"]["en"])
     (SOLAR / "moons.json").write_text('{"bodies":[\n' + ",\n".join(json.dumps(b, ensure_ascii=False, separators=(",", ":")) for b in out) + "\n]}\n", encoding="utf8")
     print(len(out), "moons,", sum("radiusGuess" in b["facts"] for b in out), "sizes from brightness")

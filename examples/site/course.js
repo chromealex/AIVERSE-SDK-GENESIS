@@ -55,8 +55,9 @@ function abroad(w0,w1,u){
 
 // ---- where everything is ------------------------------------------------------------
 // The galactic pole and the way to the centre of the Galaxy, HUB kiloparsecs from the Sun
-function orbit(r,t){const e=r[3],M=((r[4]*RAD+r[5]*RAD*t+Math.PI)%TAU+TAU)%TAU-Math.PI;let E=e<.8?M+e*Math.sin(M):Math.sign(M)*3;for(let i=0;i<12;i++)E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));return [E,point(r,E)];}
-const point=(r,E)=>add(mul(r.slice(6,9),r[2]*(Math.cos(E)-r[3])),r.slice(9,12),r[2]*Math.sqrt(1-r[3]*r[3])*Math.sin(E));
+function orbit(r,t){const e=r[3];if(e>1){const M=(r[4]+r[5]*t)*RAD;let H=Math.asinh(M/e);for(let i=0;i<40;i++)H-=(e*Math.sinh(H)-H-M)/(e*Math.cosh(H)-1);return [H,point(r,H)];}      // a guest from another star: open, never round
+  const M=((r[4]*RAD+r[5]*RAD*t+Math.PI)%TAU+TAU)%TAU-Math.PI;let E=e<.8?M+e*Math.sin(M):Math.sign(M)*3;for(let i=0;i<12;i++)E-=(E-e*Math.sin(E)-M)/(1-e*Math.cos(E));return [E,point(r,E)];}
+const point=(r,E)=>r[3]>1?add(mul(r.slice(6,9),r[2]*(r[3]-Math.cosh(E))),r.slice(9,12),r[2]*Math.sqrt(r[3]*r[3]-1)*Math.sinh(E)):add(mul(r.slice(6,9),r[2]*(Math.cos(E)-r[3])),r.slice(9,12),r[2]*Math.sqrt(1-r[3]*r[3])*Math.sin(E));
 function sunward(ra,dec){const a=286.13*RAD,d=63.87*RAD,N=[-Math.sin(a),Math.cos(a),0],Z=[Math.cos(d)*Math.cos(a),Math.cos(d)*Math.sin(a),Math.sin(d)],v=[Math.cos(dec*RAD)*Math.cos(ra*RAD),Math.cos(dec*RAD)*Math.sin(ra*RAD),Math.sin(dec*RAD)];return [dot(v,N),dot(v,Z),-dot(v,cross(Z,N))];}
 const POLE=unit(sunward(192.8595,27.1284)),CENTRE=sunward(266.405,-28.9362);
 function places({data,worlds,where,sky}){
