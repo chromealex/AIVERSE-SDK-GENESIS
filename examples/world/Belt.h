@@ -124,7 +124,7 @@ public:
         Dust u{}; put(u.clip,c.proj(float(w)/float(h),dev.info().clipDepthZeroToOne)*c.view());
         for (int i=0;i<3;++i) { const Vec e=ecliptic_[i]; u.turn[i]={float(planet::dot(scene_[0],e)),float(planet::dot(scene_[1],e)),float(planet::dot(scene_[2],e)),0}; }
         const Vec e{planet::dot(eye_,ecliptic_[0])/kAu,planet::dot(eye_,ecliptic_[1])/kAu,planet::dot(eye_,ecliptic_[2])/kAu};
-        u.eye={float(e.x),float(e.y),float(e.z),float(kAu/unit_)}; u.more={float(date_-epoch_),float(w)/float(h),2.f/float(h)*std::max(1.f,float(h)/1080.f),strength};
+        u.eye={float(e.x),float(e.y),float(e.z),float(kAu/unit_)}; u.more={float(date_-epoch_),float(w)/float(h),float(2*Dot::size(h)/h),strength};
         dev.setPipeline(dustPipe_); dev.setUniforms(0,&u,sizeof u);
         // The brightest come first. Where the dust is a breath in a dark sky, the rest of it can not be told apart.
         for (const auto& p:pieces_) { if (left<1) break; dev.setTexture(0,p.shape); dev.setTexture(1,p.place); dev.draw(std::uint32_t(std::min(left,double(p.count)))*3); left-=p.count; }

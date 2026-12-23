@@ -105,11 +105,11 @@ public:
         const double kpc=1/(1000*kPc); const Vec g=galactic(eye_)*kpc;       // from the Sun: to the centre, along the rotation, up
         const double out=have_[Galaxy] ? smooth(.25,1.6,std::fabs(g.z)) : 0; const bool gone=length(g)>4e4;       // the Galaxy is less than a dot
         for(int i=0;i<3;++i) u.eye[i]=float(at(eye_,i)/kPc);
-        u.eye[3]=float(std::max(1.,height/1080.)*2/height); u.more[0]=asp; u.more[1]=float(night); u.more[2]=float(out); u.more[3]=float(night*(1-smooth(1,6,length(g))));
+        u.eye[3]=float(Dot::size(height)*2/height); u.more[0]=asp; u.more[1]=float(night); u.more[2]=float(out); u.more[3]=float(night*(1-smooth(1,6,length(g))));
         // Rays: the camera's axes in the Galaxy.
         const mat4 v=camera.view(); const auto row=[&](int k) { const Vec s{v.m[k],v.m[k+4],v.m[k+8]}; return galactic(scene_[0]*s.x+scene_[1]*s.y+scene_[2]*s.z); };
         const Vec r=row(0), t=row(1), b=row(2); const Vec mid=b*-1-r*((camera.lensShift.x+camera.jitter.x)*th*asp)-t*((camera.lensShift.y+camera.jitter.y)*th);
-        store(u.right,r*(th*asp),0); store(u.up,t*th,0); store(u.back,mid,float(2*th/height)); store(u.home,g,0);
+        store(u.right,r*(th*asp),0); store(u.up,t*th,0); store(u.back,mid,float(2*th*Dot::part/height)); store(u.home,g,0);
         if((have_[MilkyWay] || have_[Galaxy]) && night>.003 && !lines && !gone) {
             dev.setPipeline(farPipe_); dev.setTexture(0,maps_[MilkyWay]); dev.setTexture(1,maps_[Galaxy]); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
         }
@@ -121,7 +121,7 @@ public:
         if(!indices_.empty()) {
             for(int i=0;i<3;++i) for(int k=0;k<4;++k) u.turn[i][k]=clip.m[i*4+k];
             for(int k=0;k<4;++k) u.home[k]=clip.m[12+k];
-            u.eye[0]=2.f/float(width); u.eye[1]=2.f/float(height); if(indices_.size()&1) indices_.push_back(0);
+            u.eye[0]=float(2*Dot::part/width); u.eye[1]=float(2*Dot::part/height); if(indices_.size()&1) indices_.push_back(0);
             dev.updateBuffer(lineVb_,vertices_.data(),vertices_.size()*sizeof(Vertex)); dev.updateBuffer(lineIb_,indices_.data(),indices_.size()*2);
             dev.setPipeline(linePipe_); dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(lineVb_); dev.setIndexBuffer(lineIb_); dev.drawIndexed(std::uint32_t(indices_.size()/3*3));
         }

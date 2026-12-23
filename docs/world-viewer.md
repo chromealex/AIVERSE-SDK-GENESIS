@@ -722,6 +722,10 @@ view.herds();                                       // стада на карт�
 
 Список, вид, что измерено и что нарисовано: [neutron-stars.md](neutron-stars.md).
 
+## Звёзды, непохожие на Солнце
+
+Сверхгиганты, белые и коричневые карлики, тесные двойные: [odd-stars.md](odd-stars.md).
+
 ## Квазары, гости от других звёзд, планеты без звезды
 
 Квазары: [quasars.md](quasars.md). ʻОумуамуа, Борисов и 3I/ATLAS: [guests.md](guests.md). Миры без солнца: [rogue-planets.md](rogue-planets.md).
