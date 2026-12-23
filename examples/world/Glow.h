@@ -15,6 +15,7 @@
 #include <vector>
 
 namespace genesis::world {
+namespace gfx=aiverse::gfx;
 
 /// Activity of a comet: how bright its dust and gas are (0: it has none) and how long its tail grows at one astronomical unit, m.
 struct CometLook { double dust=0, gas=0, tail=0; };
@@ -24,6 +25,7 @@ struct QuasarLook { double watts=0, jetTurn=0, jetTilt=0, jetFrom=0, jetTo=0; st
 class Glow {
 public:
     static constexpr int kMost=28;
+    static constexpr std::size_t kFine=2+11+8, kPlain=2+3+2;      // clouds of a comet that fills the picture, and of one that is small on it
     static constexpr double kAu=149597870700., kKpc=course::kKpc;
     enum Kind { Bell, Dust, Star };
     struct Item { float at[4], axis[4], how[4], light[4]; };        // at: centre from the eye against its scale, kind; axis: unit, squeeze along it less one; how: width, way from the nucleus the light is given for, sunward share; light
@@ -41,7 +43,10 @@ public:
 
     void look(const Space& space, const Worlds& worlds, const View& view, const Vec scene[3], double jd, int width, int height) {
         items_.clear(); for(int i=0;i<3;++i) scene_[i]=scene[i]; px_=2*Course::kLens/std::max(height,1); (void)width;
-        for(const auto& [i,l]:comets_) if(i<int(space.bodies.size()) && !space.bodies[std::size_t(i)].gone) tails(space,worlds,view,i,l,jd);
+        // The widest tails on the picture first: the clouds are few, and a comet far behind must not take those of the one before the eye.
+        std::vector<std::pair<double,int>> wide; for(const auto& [i,l]:comets_) if(i<int(space.bodies.size()) && !space.bodies[std::size_t(i)].gone) if(const double s=share(space,worlds,view,i,l,jd); s>=px_*4) wide.push_back({-s,i});
+        std::sort(wide.begin(),wide.end());
+        for(const auto& [s,i]:wide) { const std::size_t left=std::size_t(kMost)-items_.size(); if(left<kPlain) break; const bool fine=left>=kFine && (-s>px_*60 || wide.size()==1); tails(space,worlds,view,i,comets_.at(i),jd,fine ? 11 : 3,fine ? 8 : 2); }
         for(const auto& [i,l]:quasars_) if(i<int(space.bodies.size()) && !space.bodies[std::size_t(i)].gone) core(space,worlds,view,i,l);
         if(items_.size()>std::size_t(kMost)) items_.resize(std::size_t(kMost));
     }
@@ -68,23 +73,29 @@ private:
         const double s=std::max(d,l); Item i{}; store(i.at,at*(1/s),Bell); store(i.axis,axis,float(w/l-1)); i.how[0]=float(w/s); store(i.light,light,0); items_.push_back(i);
     }
 
-    void tails(const Space& space, const Worlds& worlds, const View& view, int body, const CometLook& l, double jd) {
-        const int star=space.starOf(body); if(star<0) return; const Vec sun=space.from(star,body,jd); const double far=length(sun), au=far/kAu, k=active(au); if(k<.004) return;
-        const Vec eye=view.from(worlds,body); const double way=std::max(length(eye),1.), size=l.tail*std::pow(k,.7); if(size/way<px_*4) return;
+    static double grown(const CometLook& l, double au) { const double k=active(au); return k<.004 ? 0 : l.tail*std::pow(k,.7); }
+    /// How wide the tail may stand on the sky, 0: there is none.
+    static double share(const Space& space, const Worlds& worlds, const View& view, int body, const CometLook& l, double jd) {
+        const int star=space.starOf(body); return star<0 ? 0 : grown(l,length(space.from(star,body,jd))/kAu)/std::max(length(view.from(worlds,body)),1.);
+    }
+    void tails(const Space& space, const Worlds& worlds, const View& view, int body, const CometLook& l, double jd, int dusts, int ions) {
+        const int star=space.starOf(body); const Vec sun=space.from(star,body,jd); const double far=length(sun), au=far/kAu, k=active(au);
+        const Vec eye=view.from(worlds,body); const double way=std::max(length(eye),1.), size=grown(l,au);
         const Vec out=sun*(1/far), v=space.from(star,body,jd+.02)-sun; Vec aside=v-out*dot(v,out); aside=course::unit(aside*-1);       // the dust falls behind the comet on its way
         const Vec at=eye*-1; const Vec dust{1,.80,.58}, gas{.34,.78,.62}, ion{.36,.58,1};
         // Dust that thins as the square of the way looks the same from any distance, only brighter from near; the eye opens less there. So the light is given for a
         // share of the way to the nucleus, and the wide clouds, inside which the eye then is, turn into a thin haze.
+        // With few clouds the first ones are long: they are held back from standing out towards the Sun.
         const double r0=std::min(size*.012,way*.12), calm=.012+.988*way/(way+size*.05);
         { Item i{}; const double s=std::max(way,r0); store(i.at,at*(1/s),Dust); store(i.axis,out,0); i.how[0]=float(std::max(space.bodies[std::size_t(body)].radius*2.5,way*px_*.7)/s); i.how[1]=float(r0/s); i.how[2]=.35f; i.how[3]=float(size*.10/s); const double b=.30*k*l.dust; store(i.light,dust*b,0); items_.push_back(i); }
         bell(at,out,size*.016,size*.016,gas*(.30*k*l.gas*calm));
-        for(int j=0;j<11;++j) {
-            const double t=(j+.35)/11, x=size*std::pow(t,1.75), step=size*(std::pow(std::min(t+.09,1.),1.75)-std::pow(std::max(t-.09,0.),1.75)), y=.42*x*std::sqrt(x/size); const Vec along=course::unit(out+aside*(.63*std::sqrt(x/size)));
-            bell(at+out*(x+size*.006)+aside*y,along,std::max(step*.62,size*.012),size*.008+x*.115,dust*(.50*calm*k*l.dust*std::pow(1-t,1.1)/(1+7*t)));
+        for(int j=0;j<dusts;++j) {
+            const double t=(j+.35)/dusts, h=.99/dusts, x=size*std::pow(t,1.75), step=size*(std::pow(std::min(t+h,1.),1.75)-std::pow(std::max(t-h,0.),1.75)), y=.42*x*std::sqrt(x/size); const Vec along=course::unit(out+aside*(.63*std::sqrt(x/size)));
+            bell(at+out*(x+size*.006)+aside*y,along,std::max(std::min(step*.62,x+size*.02),size*.012),size*.008+x*.115,dust*(.50*calm*k*l.dust*std::pow(1-t,1.1)/(1+7*t)));
         }
-        for(int j=0;j<8;++j) {
-            const double t=(j+.4)/8, x=1.35*size*std::pow(t,1.5), step=1.35*size*(std::pow(std::min(t+.125,1.),1.5)-std::pow(std::max(t-.125,0.),1.5));
-            bell(at+out*x+aside*(x*.03),out,step*.62,size*.005+x*.022,ion*(.17*calm*k*l.gas*(1-t)));
+        for(int j=0;j<ions;++j) {
+            const double t=(j+.4)/ions, h=1./ions, x=1.35*size*std::pow(t,1.5), step=1.35*size*(std::pow(std::min(t+h,1.),1.5)-std::pow(std::max(t-h,0.),1.5));
+            bell(at+out*x+aside*(x*.03),out,std::min(step*.62,x+size*.05),size*.005+x*.022,ion*(.17*calm*k*l.gas*(1-t)));
         }
     }
 
