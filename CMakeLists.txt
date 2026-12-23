@@ -696,6 +696,13 @@ target_compile_options(world_tread PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffu
 target_link_options(world_tread PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections> $<$<PLATFORM_ID:Darwin>:-Wl,-dead_strip>)      # the baking of clips for a video card is not used here
 add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/world/fauna.json" "${CMAKE_SOURCE_DIR}/examples/world/animals"
          "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone")
+# The same for the bodies made from the numbers of invented planets: world_made writes them, world_tread walks them.
+if(TARGET world_made)
+    add_test(NAME world_made_bodies COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" --bodies "${CMAKE_BINARY_DIR}/made-bodies")
+    set_tests_properties(world_made_bodies PROPERTIES FIXTURES_SETUP made_bodies TIMEOUT 300)
+    add_test(NAME world_made_tread COMMAND world_tread "${CMAKE_BINARY_DIR}/made-bodies/table.json" "${CMAKE_BINARY_DIR}/made-bodies")
+    set_tests_properties(world_made_tread PROPERTIES FIXTURES_REQUIRED made_bodies TIMEOUT 600)
+endif()
 # The diver and the schools of fish (docs/sea.md).
 add_executable(world_sea examples/world/sea_check.cpp)
 target_include_directories(world_sea PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

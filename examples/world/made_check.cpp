@@ -5,6 +5,7 @@
 #include "Made.h"
 #include "../planet/Imagine.h"
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -44,9 +45,18 @@ void planet_(const std::string& id, const std::string& numbers, Report& r) {
 }
 }
 
+/// The walking bodies of all planets with a table of their speeds, for world_tread: do their feet stand on the ground?
+int bodies(const std::vector<std::pair<std::string,std::string>>& living, const std::string& to) {
+    std::filesystem::create_directories(to); std::vector<std::string> rows(living.size()); std::vector<std::thread> hands;
+    for (std::size_t p=0;p<living.size();++p) hands.emplace_back([&,p] { made::List l; const planet::Json j(living[p].second); if (!made::read(j,l.in)) return; l.kinds=made::B::make(l.in);
+        for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; if (k.top>0) continue; const std::string name=living[p].first+"-"+std::to_string(i); std::ofstream(to+"/"+name+".glb.gz",std::ios::binary)<<made::C::glb(made::C::make(k.genome)); rows[p]+="{\"file\":\""+name+"\",\"speed\":"+std::to_string(k.genome.speed)+"}\n"; } });
+    for (auto& h:hands) h.join(); std::ofstream out(to+"/table.json"); int n=0; for (const auto& r:rows) { out<<r; n+=int(std::count(r.begin(),r.end(),'\n')); } std::printf("%d bodies\n",n); return n==0;
+}
+
 int main(int argc, char** argv) {
-    const std::string all=slurp(argc>1 ? argv[1] : "examples/site/alien/systems.json"), want=argc>2 ? argv[2] : ""; std::vector<std::pair<std::string,std::string>> living;
+    const std::string all=slurp(argc>1 ? argv[1] : "examples/site/alien/systems.json"), want=argc==3 ? argv[2] : ""; std::vector<std::pair<std::string,std::string>> living;
     for (std::size_t at=0;(at=all.find("\"numbers\"",at))!=std::string::npos;) { const std::string own=object(all,all.find('{',at)); at+=9; const planet::Json j(own); if (j.word("stage")!="animals" || (!want.empty() && j.word("name")!=want)) continue; std::string id="life-"+j.word("name"); for (auto& c:id) c=char(std::tolower(c)); living.push_back({id,own}); }
+    if (argc>3 && std::string(argv[2])=="--bodies") return bodies(living,argv[3]);
     std::vector<Report> r(living.size()); std::vector<std::thread> hands; for (std::size_t i=0;i<living.size();++i) hands.emplace_back([&,i] { planet_(living[i].first,living[i].second,r[i]); }); for (auto& h:hands) h.join();
     int bad=living.empty(); for (const auto& q:r) { std::fputs(q.text.c_str(),stdout); bad+=q.bad; } std::printf("%zu planets, %d faults\n",living.size(),bad); return bad!=0;
 }

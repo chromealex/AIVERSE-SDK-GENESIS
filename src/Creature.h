@@ -253,6 +253,13 @@ struct Maker {
         if (g.shield>0) shield();
     }
     /// Weights along a sheet change softly from bone to bone.
+    /// What lies below the joint of a foot hangs on that foot alone, however near the trunk or the next leg is.
+    void sole(Point& o, int foot) const {
+        const double y=body.bones[std::size_t(foot)].at.y, k=1-smooth(y*.85,y*1.5,o.p.y); if (k<=0) return;
+        int own=-1, least=0; for (int i=0;i<4;++i) { if (o.weight[i]>0 && o.joint[i]==foot) own=i; if (o.weight[i]<o.weight[least]) least=i; }
+        if (own<0) { own=least; o.joint[own]=std::uint8_t(foot); o.weight[own]=0; }
+        double sum=0; for (int i=0;i<4;++i) { double w=o.weight[i]*(1-k); if (i==own) w+=k; o.weight[i]=float(w); sum+=w; } for (float& w:o.weight) w=float(w/sum);
+    }
     void blend(Thin& t) const { const auto w=t.weights; const int n=int(w.size()); for (int i=0;i<n;++i) { std::vector<std::pair<int,double>> o; for (int j=-4;j<=4;++j) for (const auto& [b,k]:w[std::size_t(std::clamp(i+j,0,n-1))]) { auto at=std::find_if(o.begin(),o.end(),[&](const auto& q) { return q.first==b; }); if (at==o.end()) o.push_back({b,k/9}); else at->second+=k/9; } t.weights[std::size_t(i)]=o; } }
     void shield() {     // plates over the back, one band over the next
         Thin t; const int n=48, m=16; const double wide=g.shield*kPi*.56; for (int i=0;i<=n;++i) { const double f=mix(.0,1.0,double(i)/n), band=std::fmod(f*7,1.), lift=g.deep*(.035+.05*(1-band))*smooth(0,.05,f)*smooth(1,.95,f); std::vector<V> outer, inner; const V c{0,mix(g.hip+g.deep*.22,g.hip+g.deep*.22+g.slope*g.hip,f),-g.trunk/2+g.trunk*mix(.02,.98,f)};
@@ -277,7 +284,7 @@ struct Maker {
             const bool end=(!i && !c) || i==rows-1; double cap=1; V way1=t1; if (!i && !c) way1=t1*-1; 
             for (int a=0;a<=cols;++a) { const double g0=-kPi/2-2*kPi*a/cols; Point& o=s.points[std::size_t(i*(cols+1)+a)]; const V out=side*(std::cos(g0)*w)+up*(std::sin(g0)*d); V x=end ? p+way1*((w+d)*.5)+out*.02 : p+out*cap; if (a==cols) { o=s.points[std::size_t(i*(cols+1))]; o.u=float(q); o.v=1; continue; }
                 const double e=std::max((w+d)*.02,1e-4); for (int m=0;m<7;++m) { const double f=flesh.at(x); if (std::fabs(f)<e*.02) break; x=x-flesh.slope(x,e)*(f*.92); }
-                o.p=x; o.n=flesh.slope(x,e); o.u=float(q); o.v=float(a)/float(cols); flesh.hang(o); const double far=scale()*.22; o.open=float(std::clamp(.5+.5*std::min(flesh.at(x+o.n*far)/far,flesh.at(x+o.n*far*.4)/(far*.4)),.25,1.)); } }
+                o.p=x; o.n=flesh.slope(x,e); o.u=float(q); o.v=float(a)/float(cols); flesh.hang(o); if (h.foot>=0) sole(o,h.foot); const double far=scale()*.22; o.open=float(std::clamp(.5+.5*std::min(flesh.at(x+o.n*far)/far,flesh.at(x+o.n*far*.4)/(far*.4)),.25,1.)); } }
         s.long_=metres; s.round=round; return s;
     }
     Sheet plain(const Thin& t, int rows, int cols) {
@@ -301,7 +308,7 @@ struct Maker {
         if (g.plan==Plan::serpent) { const double wave=g.trunk*.62; Clip c=clip("Walk",wave/g.speed); double amp=.34; std::vector<int> all=spine; all.insert(all.end(),necks.begin(),necks.end()); for (std::size_t i=0;i<all.size();++i) sway(c,all[i],{0,1,0},i ? amp*(i>spine.size() ? .45 : 1) : amp*.8,-double(i)*2*kPi/(all.size()*.62)); body.clips.push_back(c); return; }
         if (legs.empty()) return;
         // The feet stand still while they are down; what they reach in a step sets how often they step.
-        const double duty=g.legs<=1 ? .58 : g.plan==Plan::radial ? .66 : g.legs==2 ? .62 : g.legs==3 ? .58 : .70; double reach=g.hip*.62; if (g.plan==Plan::walker && g.legs>2) reach=std::min(reach,g.trunk*.67/(g.legs-1)*.85); const double seconds=reach/duty/g.speed; Clip c=clip("Walk",seconds);
+        const double duty=g.legs<=1 ? .58 : g.plan==Plan::radial ? .66 : g.legs==2 ? .62 : g.legs==3 ? .58 : .70; double reach=g.hip*.62; if (g.plan==Plan::walker && g.legs>2) reach=std::min(reach,g.trunk*.67/(g.legs-1)*.85); if (g.plan==Plan::radial) reach=g.hip*.5; const double seconds=reach/duty/g.speed; Clip c=clip("Walk",seconds);
         const auto at=[&](int b) { return body.bones[std::size_t(b)].at; }; const double bob=g.hip*(g.legs==1 ? .025 : .012);
         for (int k=0;k<kKeys;++k) { const double t=double(k)/kKeys; c.root[std::size_t(k)]={0,bob*std::cos(4*kPi*t)-bob,0};
             for (const auto& l:legs) { const V H=at(l.a), K=at(l.b), C=at(l.c), F=at(l.foot); const double p=std::fmod(t+l.phase+2,1.), s=p<duty ? p/duty : (p-duty)/(1-duty); const bool down=p<duty; const double z=(down ? .5-s : -.5+s*s*(3-2*s))*reach, lift=down ? 0 : std::sin(kPi*s)*g.hip*.13;
