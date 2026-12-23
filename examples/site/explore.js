@@ -194,7 +194,9 @@ for(const n of ['keydown','keyup']){addEventListener(n,e=>{if(own(e))Object.defi
 // The engine itself stopped: its frames do not come back without a new page.
 // A lost picture ends the engine too, and then the page is on its way to open anew: the word comes only if it did not.
 const stopped=(m,like)=>{m=String(m||'');if(like.test(m))setTimeout(()=>{if(sky.classList.contains('on')||!document.querySelector('#halt'))halt(m);},2500);};
-addEventListener('error',e=>stopped(e.message,/RuntimeError|Aborted|out of memory|unreachable/i));addEventListener('unhandledrejection',e=>stopped(e.reason&&e.reason.message||e.reason,/Aborted|out of memory|unreachable/i));
+addEventListener('error',e=>stopped(e.message,/RuntimeError|Aborted|out of memory|unreachable/i));
+// A browser that gives up its own crossfade between pages, or a request called off, is no stop of the engine, though its words say "aborted".
+addEventListener('unhandledrejection',e=>/^(AbortError|InvalidStateError)$/.test(e.reason&&e.reason.name)||stopped(e.reason&&e.reason.message||e.reason,/Aborted|out of memory|unreachable/i));
 let reading=false,aside=0;                  // the «Atlas» tab, and how far the planet has moved aside for it
 function anchor(){const a=middle();if(!aside)return a;const k=(p,q)=>p+(q-p)*aside;if(thin())return {x:.5,y:k(a.y,.53),radius:k(a.radius,Math.min(.36,sky.clientWidth*.43/sky.clientHeight))};return {x:k(a.x,.65),y:k(a.y,.46),radius:k(a.radius,Math.min(.37,innerWidth*.29/sky.clientHeight))};}
 function middle(){
@@ -252,11 +254,13 @@ function sign(s,near){
 const clockBox=$('#clock');
 function clock(t=scene&&scene.timing){const e=clockBox;box2();e.hidden=!t||!t.text;if(e.hidden)return;spots.hidden=false;letter(e.firstElementChild,t.text);}
 // A small globe with the place under the camera (here.js); a press goes back up over it. It lives on the page, whatever draws the world.
-let here=null,hereOf='';
+let here=null,hereOf='',hereMap=null;
 function locate(s,near){
   const e=$('#here'),w=now.tiny?ground(now):now,on=near&&isFinite(s.lat)&&!s.rings&&w.kind!=='belt'&&w.kind!=='craft'&&w.set!=='holes'&&(!w.deep||w.rogue);if(e.hidden===on)e.hidden=!on;if(!on)return;
   if(!here){if(here===null){here=0;need('here.js').then(()=>{here=window.GenesisHere(e);hereOf='';}).catch(x=>console.warn(x));}return;}
-  if(hereOf!==w.id+(w.face||'')){hereOf=w.id+(w.face||'');const v=((raw.find(b=>b.id===w.id)||{}).view)||{};here.show(w.face?{map:w.face}:w.maps?{globe:w.maps}:v.type==='globe'?{globe:`solar/${w.id}/globe/`}:v.type==='rock'&&v.map!==false||v.type==='giant'?{map:`solar/${w.id}/color.jpg`}:{});e.title=T('Подняться на орбиту над этим местом');e.setAttribute('aria-label',e.title);}
+  // What has no files on the server the scene has made itself; its map may come after the planet, or be another one when an age or a slider changes it.
+  const q=scene&&active()===scene&&scene.view.chart&&s.body?scene.view.chart(s.body):null,v=((raw.find(b=>b.id===w.id)||{}).view)||{},own=q&&!w.face&&(q.files&&q.files.ready||!w.maps&&!v.type)?q:null;
+  if(hereOf!==w.id+(w.face||'')||hereMap!==(own&&own.of)){hereOf=w.id+(w.face||'');hereMap=own&&own.of;here.show(own?{scene:own}:w.face?{map:w.face}:w.maps?{globe:w.maps}:v.type==='globe'?{globe:`solar/${w.id}/globe/`}:v.type==='rock'&&v.map!==false||v.type==='giant'?{map:`solar/${w.id}/color.jpg`}:{});e.title=T('Подняться на орбиту над этим местом');e.setAttribute('aria-label',e.title);}
   here.move(s);
 }
 $('#here').addEventListener('click',()=>{const v=active();if(!v)return;v.rise?v.rise(true):v.home();if(v.wake)v.wake();});
@@ -568,7 +572,9 @@ new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting;if(seen&&!tick)ti
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!tick)tick=requestAnimationFrame(beat);});
 
 // ---- choice ------------------------------------------------------------------------
-const name=w=>{$('#h1').textContent=w.title;$('#stage').textContent=w.line;};
+// A world somebody made up says so under its name and has nothing measured to tell of: no «Что измерено» there.
+const made=w=>!!w.invented||w.set==='mine'||/hypothetical/.test(w.id);
+const name=w=>{$('#h1').textContent=w.title;$('#stage').textContent=w.invented?T(w.kids?'Придуманная система':'Придуманный мир')+'. '+w.line:w.line;hide($('#about'),made(w));};
 function choose(w){
   if(standing&&w&&standing.id!==w.id)standing=null;if(!w||now===w)return;if(then&&then[1]!==w.id)back2();if(descent&&!descent.going&&ground(w)!==descent.w){descent=null;homeward();}const was=now&&ground(now);if(forge&&w.set!=='mine')forge.hide();if(w.group)opened.add(w.id);now=w;aboard(w);
   company(w);wheel.show(host.id);box.classList.toggle('bare',w.kind==='belt');
