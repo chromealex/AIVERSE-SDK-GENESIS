@@ -172,7 +172,7 @@ public:
         static const Frame<Exact> whole{};
         IceField<Exact> lines(iceKind(),whole,step);
         const bool fine=step<.2 && crusted();
-        if (fine) lines.around(frame.middle*R,step*(n+4)*.75);
+        if (fine) { lines.around(frame.middle*R,step*(n+4)*.75); if (!lines.idle()) wide.lay(lines,tile,n,step,R); else wide.off(); }
         const SlabField<Real> slabs(iceKind(),frame,step);
         std::array<Vec,kLanes> d;
         for (int j=0;j<row;++j) {
@@ -194,7 +194,7 @@ public:
                 else start(p.s,d,step,base);
                 climb(p.s,frame,P,p.n,step,frame.first,sizes);
                 land(p.s,frame,P,step);
-                freeze(p.s,ice,P,p.n,base,fine ? &lines : nullptr,d);
+                freeze(p.s,ice,P,p.n,base,fine ? &lines : nullptr,d,fine ? &at : nullptr,j-1);
                 if (paved) pave(p.s,slabs,P,p.n);
             }
         }
@@ -647,10 +647,68 @@ private:
         }
     }
 
+    // The wide lines of a crust are smooth from one sample of a fine tile to the next: worked out at every eighth and blended by cubics.
+    // Where two of them meet they are not, so the middle of each square is worked out too, and a square that misses it is done in full.
+    struct Wide {
+        static constexpr int kGap=kLanes;
+        static constexpr double kMiss=.04;           // of a step
+        int from=1, cells=0, across=0;               // sizes from here on are left to the samples; 1: nothing is laid
+        const IceField<Exact>* field=nullptr;
+        const Tile* tile=nullptr;
+        double R=1, n=1;
+        std::vector<std::array<double,4>> nodes;     // up, light, salt, near
+        std::vector<char> bent;
+        void off() { from=1; }
+        static std::array<double,4> weights(double t) { return {((2-t)*t-1)*t*.5,((3*t-5)*t*t+2)*.5,((4-3*t)*t+1)*t*.5,(t-1)*t*t*.5}; }
+        void exact(const std::array<Vec,kLanes>& d,IceAt<Exact>& e,Exact& near) const {
+            Three<Exact> up;
+            for (int l=0;l<kLanes;++l) { const Vec q=d[std::size_t(l)]; up.x[l]=q.x; up.y[l]=q.y; up.z[l]=q.z; }
+            near=field->lines(up*Exact(R),up,e,1,from);
+        }
+        std::array<double,4> blended(double x,double y) const {
+            const int i=std::clamp(int(std::floor(x)),-1,cells), j=std::clamp(int(std::floor(y)),-1,cells);
+            const auto u=weights(x-i), v=weights(y-j);
+            std::array<double,4> r{};
+            for (int b=0;b<4;++b) for (int a=0;a<4;++a) { const auto& q=nodes[std::size_t((j+b+1)*across+i+a+1)]; const double w=u[std::size_t(a)]*v[std::size_t(b)]; for (std::size_t c=0;c<4;++c) r[c]+=q[c]*w; }
+            return r;
+        }
+        // Squares go from -1 to `cells`: the samples outside the tile lie in the outer ones.
+        void lay(const IceField<Exact>& lines,const Tile& at,int count,double step,double radius) {
+            from=IceField<Exact>::narrow(step*kGap); field=&lines; tile=&at; R=radius; n=count; cells=count/kGap; across=cells+5;
+            if (from<=1) return;
+            nodes.resize(std::size_t(across*across)); bent.assign(std::size_t((cells+2)*(cells+2)),0);
+            std::array<Vec,kLanes> d;
+            const auto all=[&](int many,const auto& where,const auto& put) {
+                for (int g=0;g<many;g+=kLanes) {
+                    for (int l=0;l<kLanes;++l) { const auto [x,y]=where(std::min(g+l,many-1)); d[std::size_t(l)]=tile->at(x*kGap/n,y*kGap/n); }
+                    IceAt<Exact> e; Exact near(0.); exact(d,e,near);
+                    for (int l=0;l<kLanes && g+l<many;++l) put(g+l,std::array{e.up[l],e.light[l],e.salt[l],near[l]});
+                }
+            };
+            all(across*across,[&](int i) { return std::pair{double(i%across-2),double(i/across-2)}; },[&](int i,const auto& v) { nodes[std::size_t(i)]=v; });
+            const int side=cells+2;
+            all(side*side,[&](int i) { return std::pair{i%side-.5,i/side-.5}; },[&](int i,const auto& v) {
+                const auto b=blended(i%side-.5,i/side-.5);
+                bent[std::size_t(i)]=std::fabs(b[0]-v[0])>step*kMiss || std::fabs(b[1]-v[1])>.02 || std::fabs(b[2]-v[2])>.02 || std::fabs(b[3]-v[3])>.02;
+            });
+        }
+        void take(const std::array<int,kLanes>& at,int row,IceAt<Exact>& e,Exact& near) const {
+            const int side=cells+2, j=int(std::floor(double(row)/kGap));
+            std::array<Vec,kLanes> d;
+            for (int l=0;l<kLanes;++l) if (bent[std::size_t((j+1)*side+int(std::floor(double(at[std::size_t(l)])/kGap))+1)]) {
+                for (int m=0;m<kLanes;++m) d[std::size_t(m)]=tile->at(at[std::size_t(m)]/n,row/n);
+                exact(d,e,near);
+                return;
+            }
+            for (int l=0;l<kLanes;++l) { const auto b=blended(double(at[std::size_t(l)])/kGap,double(row)/kGap); e.up[l]=b[0]; e.light[l]=b[1]; e.salt[l]=std::max(b[2],0.); near[l]=std::max(b[3],0.); }
+        }
+    };
+    mutable Wide wide;
+
     IceKind iceKind() const { return {R,seed,look.pressurePa<2000 ? .22 : 1.,look.pressurePa<2000 ? 1. : 0.,look.crust}; }
     bool crusted() const { return look.icy && look.pressurePa<2000 && !look.sea; }
     // Ice has the last word: floes on the water, glaciers, the crust of a moon that still breaks (an old one has craters instead).
-    template<class F> void freeze(State<F>& s,const IceField<F>& field,const Three<F>& P,const Three<F>& n,double base,const IceField<Exact>* lines=nullptr,const std::array<Vec,kLanes>& d={}) const {
+    template<class F> void freeze(State<F>& s,const IceField<F>& field,const Three<F>& P,const Three<F>& n,double base,const IceField<Exact>* lines=nullptr,const std::array<Vec,kLanes>& d={},const std::array<int,kLanes>* at=nullptr,int row=0) const {
         const F unit(1), zero(0);
         s.iced=s.glaze=s.rime=zero; s.icing={zero,zero,zero};
         if (crusted()) {
@@ -659,7 +717,15 @@ private:
                 Three<Exact> up;
                 for (int l=0;l<kLanes;++l) { const Vec q=d[std::size_t(l)]; up.x[l]=q.x; up.y[l]=q.y; up.z[l]=q.z; }
                 IceAt<Exact> e;
-                const auto near=lines->lines(up*Exact(R),up,e);
+                Exact near(0.);
+                if (at && wide.from>1) {
+                    wide.take(*at,row,e,near);
+                    if (wide.from<12) {
+                        IceAt<Exact> thin;
+                        const auto by=lines->lines(up*Exact(R),up,thin,wide.from);
+                        e.up+=thin.up; e.light+=thin.light; e.salt=most(e.salt,thin.salt); near=most(near,by);
+                    }
+                } else near=lines->lines(up*Exact(R),up,e);
                 i.up=F(e.up); i.light=F(e.light); i.salt=F(e.salt);
                 field.coat(P,n,F(near),i);
             } else i=field.crust(P,n);

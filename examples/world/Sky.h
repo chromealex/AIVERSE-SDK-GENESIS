@@ -47,7 +47,8 @@ public:
         p.shader=starShader_; p.indexType=gfx::IndexType::UInt16; p.label="Sky stars"; starPipe_=dev.createPipeline(p);
         p.shader=lineShader_; p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::Float4,16}; p.attrCount=2; p.stride=32; p.label="Sky orbits"; linePipe_=dev.createPipeline(p);
         const std::uint16_t quad[6]{0,1,2,2,1,3}; quad_=buffer(dev,gfx::BufferType::Index,sizeof quad,quad,false);
-        lineVb_=buffer(dev,gfx::BufferType::Vertex,1<<21,nullptr,true); lineIb_=buffer(dev,gfx::BufferType::Index,1<<19,nullptr,true);
+        // Small: every frame the driver gives them new memory of their whole size, and a browser keeps the old. The engine makes them larger when they are full.
+        lineVb_=buffer(dev,gfx::BufferType::Vertex,1<<16,nullptr,true); lineIb_=buffer(dev,gfx::BufferType::Index,1<<14,nullptr,true);
         const std::uint32_t none=0; for(auto& t:maps_) { gfx::TextureDesc d; d.width=d.height=1; d.data=&none; t=dev.createTexture(d); }
         return farPipe_.valid() && starPipe_.valid() && linePipe_.valid() && quad_.valid() && lineVb_.valid() && lineIb_.valid();
     }

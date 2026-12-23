@@ -146,6 +146,11 @@ public:
     /// Only a planet with clouds in the picture waits for the noise.
     double ready() const override { return std::exchange(asked_,false) ? noise_.share() : 1; }
     const std::string& error() const { return error_; }
+    /// The sheets of a body left behind, up to 75 MB; they are drawn anew on the way back.
+    void rest(gfx::Device& dev, int body) override {
+        const auto i=planets_.find(body); if (i==planets_.end()) return; Planet& p=*i->second;
+        drop(dev,p.world); drop(dev,p.spare); drop(dev,p.near); p.painted=p.middle=false; p.row=-1;
+    }
     void shutdown(gfx::Device& dev) override {
         for (auto& [i,p]:planets_) p->shutdown(dev);
         planets_.clear(); noise_.shutdown(dev); veil_.shutdown(dev); drop(dev,thin_); weather_.shutdown(dev); place_.shutdown(dev); flat_.shutdown(dev); ok_=false;
@@ -263,7 +268,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
             if (openTargets(dev,{p.spare},false,true)) {
                 Block b=p.block; b.gale.z=0; b.blow={float(p.nextTwo[0]),float(p.nextTwo[1]),float(p.nextTwo[2]),float(p.nextTwo[3])};
                 dev.setScissor({0,p.row,W,h}); paint(dev,p,b,whole); dev.setScissor({0,0,0,0}); dev.endPass();
-                if ((p.row+=h)>=H) { std::swap(p.world,p.spare); p.worldAge=p.nextAge; p.row=-1; }
+                if ((p.row+=h)>=H) { std::swap(p.world,p.spare); p.worldAge=p.nextAge; p.row=-1; drop(dev,p.spare); }      // 34 MB, not wanted again before the wind has gone 20 km
             }
         }
         if (f.altitude>R*1.2) { p.middle=false; return; }

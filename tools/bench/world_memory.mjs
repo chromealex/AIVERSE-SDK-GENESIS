@@ -30,7 +30,7 @@ const count = () => {
   wrap('texStorage2D', (gl, [t, ls, f, w, h]) => { for (let l = 0; l < ls; l++) level(gl, t, l, f, Math.max(1, w >> l), Math.max(1, h >> l), t === G.TEXTURE_CUBE_MAP ? 6 : 1); });
   wrap('texStorage3D', (gl, [t, ls, f, w, h, d]) => { for (let l = 0; l < ls; l++) level(gl, t, l, f, Math.max(1, w >> l), Math.max(1, h >> l), t === G.TEXTURE_3D ? Math.max(1, d >> l) : d); });
   const packed = (gl, t, l, w, h, d, bytes) => { level(gl, t, l, G.R8, w, h, d); book.tex.get(tex(gl, t)).levels[t + ' ' + l] = bytes; };
-  wrap('compressedTexImage2D', (gl, a) => packed(gl, a[0], a[1], a[3], a[4], 1, a[6].byteLength ?? a[6])); wrap('compressedTexImage3D', (gl, a) => packed(gl, a[0], a[1], a[3], a[4], a[5], a[7].byteLength ?? a[7]));
+  wrap('compressedTexImage2D', (gl, a) => packed(gl, a[0], a[1], a[3], a[4], 1, a[8] || (a[6].byteLength ?? a[6]))); wrap('compressedTexImage3D', (gl, a) => packed(gl, a[0], a[1], a[3], a[4], a[5], a[9] || (a[7].byteLength ?? a[7])));
   wrap('generateMipmap', (gl, [t]) => { const e = book.tex.get(tex(gl, t)); if (e) { const l0 = Object.entries(e.levels).filter(([k]) => k.endsWith(' 0')).reduce((s, [, v]) => s + v, 0); e.levels = { [t + ' 0']: l0, mips: l0 / 3 }; } });
   wrap('deleteTexture', (gl, [x]) => book.tex.delete(x));
   wrap('bindBuffer', (gl, [t, b]) => state(gl).buf[t] = b); wrap('bindBufferBase', (gl, [t, , b]) => state(gl).buf[t] = b); wrap('bindBufferRange', (gl, [t, , b]) => state(gl).buf[t] = b); wrap('bindVertexArray', gl => delete state(gl).buf[G.ELEMENT_ARRAY_BUFFER]);
