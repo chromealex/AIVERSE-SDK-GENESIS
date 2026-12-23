@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.GENESIS_V='?v=a12041c66c'</script>
+<head><script>window.GENESIS_V='?v=52bdc020c2'</script>
 <script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
 if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
 <meta charset="utf-8">
@@ -48,7 +48,7 @@ input[type=range]::-moz-range-thumb{width:40px;height:40px;border-radius:50%;bor
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
 
-.pair{display:inline-flex;margin:8px 0 2px;padding:3px;border-radius:99px;background:#ffffff14}.pair button{min-height:40px;padding:0 13px;border-radius:99px;font-size:14px;line-height:1.15;color:#c5cfe4;transition:background .3s,color .3s}.pair button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f}
+.pair:not(.gauge){display:inline-flex;margin:8px 0 2px;padding:3px;border-radius:99px;background:#ffffff14}.pair button{min-height:40px;padding:0 13px;border-radius:99px;font-size:14px;line-height:1.15;color:#c5cfe4;transition:background .3s,color .3s}.pair button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f}
 </style>
 <style>/* The main screen: a wheel of worlds on the left, the chosen one alive on the right, its instruments beside it. */
 .explore{position:relative;isolation:isolate;height:100svh;min-height:640px;overflow:hidden;background:#000;color:#f3f6fb;--edge:max(20px,2.6vw);user-select:none;-webkit-user-select:none}
@@ -639,7 +639,7 @@ if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.
 <body>
 <header class="explore" id="top">
   <div class="sky" id="sky"><img id="still" alt="" hidden></div>
-<script>window.GENESIS_OPEN={"amalthea":{"lat":12.379,"lon":-82.688,"sun":[-0.03,-131.389]},"bennu":{"lat":17.907,"lon":-27.401,"sun":[5.823,-76.102]},"ceres":{"lat":8.41,"lon":32.778,"sun":[-4.16,-15.924]},"churyumov-gerasimenko":{"lat":17.063,"lon":174.557,"sun":[4.922,125.855]},"deimos":{"lat":27.015,"lon":30.422,"sun":[15.712,-18.279]},"didymos":{"lat":6.084,"lon":-121.968,"sun":[-6.552,-170.67]},"earth":{"lat":-10.962,"east":48.7},"hygiea":{"lat":15.072,"lon":-2.895,"sun":[2.807,-51.597]},"io":{"lat":12.379,"lon":67.153,"sun":[-0.03,18.451]},"juno":{"lat":9.729,"lon":179.613,"sun":[-2.794,130.912]},"jupiter":{"lat":12.379,"lon":-123.489,"sun":[-0.03,-172.191]},"lutetia":{"lat":14.812,"lon":39.597,"sun":[2.532,-9.105]},"mars":{"lat":27.015,"lon":-48.477,"sun":[15.712,-97.179]},"mathilde":{"lat":5.9,"lon":96.883,"sun":[-6.741,48.182]},"mercury":{"lat":12.384,"lon":142.334,"sun":[-0.024,93.632]},"moon":{"lat":12.416,"lon":57.582,"sun":[0.009,8.881]},"pallas":{"lat":32.524,"lon":-40.697,"sun":[21.834,-89.398]},"phobos":{"lat":27.017,"lon":-158.724,"sun":[15.714,152.575]},"psyche":{"lat":12.35,"lon":-94.742,"sun":[-0.06,-143.443]},"ryugu":{"lat":7.845,"lon":111.394,"sun":[-4.743,62.693]},"trappist-1e":{"lat":12.407,"lon":48.701,"sun":[0,0]},"venus":{"lat":10.04,"lon":28.922,"sun":[-2.472,-19.779]},"vesta":{"lat":18.618,"lon":44.034,"sun":[6.585,-4.668]}};
+<script>window.GENESIS_OPEN={"amalthea":{"lat":12.379,"lon":-82.688,"sun":[-0.03,-131.389]},"bennu":{"lat":17.907,"lon":-27.401,"sun":[5.823,-76.102]},"callisto":{"lat":12.379,"lon":-28.244,"sun":[-0.03,-76.946]},"ceres":{"lat":8.41,"lon":32.778,"sun":[-4.16,-15.924]},"churyumov-gerasimenko":{"lat":17.063,"lon":174.557,"sun":[4.922,125.855]},"deimos":{"lat":27.015,"lon":30.422,"sun":[15.712,-18.279]},"didymos":{"lat":6.084,"lon":-121.968,"sun":[-6.552,-170.67]},"earth":{"lat":-10.962,"east":48.7},"europa":{"lat":12.379,"lon":137.573,"sun":[-0.03,88.871]},"ganymede":{"lat":12.379,"lon":-83.928,"sun":[-0.03,-132.63]},"hygiea":{"lat":15.072,"lon":-2.895,"sun":[2.807,-51.597]},"io":{"lat":12.379,"lon":67.153,"sun":[-0.03,18.451]},"juno":{"lat":9.729,"lon":179.613,"sun":[-2.794,130.912]},"jupiter":{"lat":12.379,"lon":-123.489,"sun":[-0.03,-172.191]},"lutetia":{"lat":14.812,"lon":39.597,"sun":[2.532,-9.105]},"mars":{"lat":27.015,"lon":-48.477,"sun":[15.712,-97.179]},"mathilde":{"lat":5.9,"lon":96.883,"sun":[-6.741,48.182]},"mercury":{"lat":12.384,"lon":142.334,"sun":[-0.024,93.632]},"moon":{"lat":12.416,"lon":57.582,"sun":[0.009,8.881]},"pallas":{"lat":32.524,"lon":-40.697,"sun":[21.834,-89.398]},"phobos":{"lat":27.017,"lon":-158.724,"sun":[15.714,152.575]},"psyche":{"lat":12.35,"lon":-94.742,"sun":[-0.06,-143.443]},"ryugu":{"lat":7.845,"lon":111.394,"sun":[-4.743,62.693]},"saturn":{"lat":-22,"lon":-140.204,"sun":[-8.905,171.095]},"thebe":{"lat":12.379,"lon":63.968,"sun":[-0.03,15.267]},"trappist-1e":{"lat":12.407,"lon":48.701,"sun":[0,0]},"venus":{"lat":10.04,"lon":28.922,"sun":[-2.472,-19.779]},"vesta":{"lat":18.618,"lon":44.034,"sun":[6.585,-4.668]}};
 // The first thing on the screen: a picture of the world as the scene will draw it, in the same place, turned the same way, in the same light.
 // examples/site.py writes this file into the page itself, so it runs before any other script is asked for. The scene takes over when it is sharp
 // (clear() in explore.js) and opens on the view of the picture, so nothing moves then. Pictures: site/open/, made by tools/site/opening.js.
@@ -669,7 +669,7 @@ still.fetchPriority = 'high'; still.dataset.square = 1; still.src = src; still.h
 Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', left: x - r * 5 / 4 + 'px', top: y - r * 5 / 4 + 'px' });
 })();
 </script>
-<script src="atlas/i18n.js?v=a12041c66c"></script>
+<script src="atlas/i18n.js?v=52bdc020c2"></script>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><span style="position:relative;display:block;line-height:0"><img src="genesis.svg" alt="GENESIS" width="126" height="48"><span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>
     <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
@@ -699,23 +699,23 @@ Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', 
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
-<script src="site.js?v=a12041c66c"></script>
-<script src="atlas/star.js?v=a12041c66c"></script>
-<script src="atlas/glass.js?v=a12041c66c"></script><script src="atlas/slide.js?v=a12041c66c"></script>
-<script src="atlas/daytime.js?v=a12041c66c"></script>
-<script src="atlas/lamp.js?v=a12041c66c"></script>
-<script src="atlas/touch.js?v=a12041c66c"></script>
-<script src="atlas/detail.js?v=a12041c66c"></script>
-<script src="atlas/manometer.js?v=a12041c66c"></script>
-<script src="atlas/thermometer.js?v=a12041c66c"></script>
-<script src="article.js?v=a12041c66c"></script>
-<script src="satellites.js?v=a12041c66c"></script>
-<script src="arc.js?v=a12041c66c"></script>
-<script src="holes.js?v=a12041c66c"></script>
-<script src="neutrons.js?v=a12041c66c"></script>
+<script src="site.js?v=52bdc020c2"></script>
+<script src="atlas/star.js?v=52bdc020c2"></script>
+<script src="atlas/glass.js?v=52bdc020c2"></script><script src="atlas/slide.js?v=52bdc020c2"></script>
+<script src="atlas/daytime.js?v=52bdc020c2"></script>
+<script src="atlas/lamp.js?v=52bdc020c2"></script>
+<script src="atlas/touch.js?v=52bdc020c2"></script>
+<script src="atlas/detail.js?v=52bdc020c2"></script>
+<script src="atlas/manometer.js?v=52bdc020c2"></script>
+<script src="atlas/thermometer.js?v=52bdc020c2"></script>
+<script src="article.js?v=52bdc020c2"></script>
+<script src="satellites.js?v=52bdc020c2"></script>
+<script src="arc.js?v=52bdc020c2"></script>
+<script src="holes.js?v=52bdc020c2"></script>
+<script src="neutrons.js?v=52bdc020c2"></script>
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
-<script src="sound.js?v=a12041c66c"></script>
-<script src="wildlife.js?v=a12041c66c"></script>
-<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 10:46 · 4c34f04 · 042c7e3</small>
+<script src="sound.js?v=52bdc020c2"></script>
+<script src="wildlife.js?v=52bdc020c2"></script>
+<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 11:01 · 74a598f · 042c7e3</small>
 </body>
 </html>
