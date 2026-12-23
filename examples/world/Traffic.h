@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -62,7 +63,7 @@ public:
     }
 
     /// True when something has moved by a third of a pixel since the last frame: the viewer draws again even if the camera stands.
-    bool lively() const { return drawn_ && clock()>=next_; }
+    bool lively() const { return making_ || (drawn_ && clock()>=next_); }
     /// What is under a point of the picture, shares of the page: an airliner or a train, the nearest within `most`, a share of the height. Everything that is seen
     /// counts, also the lamps or the trail of an airliner that is too small itself; an airliner goes before a train.
     struct Hit { const Flight* flight=nullptr; const Train* train=nullptr; };
@@ -85,8 +86,8 @@ public:
     /// The same of a train. kind: fast, local, long (distance), freight, metro, tram.
     std::string card(const Train& t) const {
         const Vec up=planet::normalize(t.here); const bool goods=!t.cars.empty() && t.cars.back().stock>=Stock::Van; char b[300];
-        std::snprintf(b,sizeof b,"{\"train\":\"%08x\",\"kind\":\"%s\",\"cars\":%d,\"length\":%.0f,\"speed\":%.1f,\"lat\":%.5f,\"lon\":%.5f}",unsigned(t.seed),goods ? "freight" : t.kind==0 ? "fast" : t.kind==1 ? "local" : t.kind==3 ? "metro" : t.kind==4 ? "tram" : "long",int(t.cars.size()),t.length,t.speed,
-            std::asin(std::clamp(up.y,-1.,1.))*180/planet::kPi,std::atan2(-up.z,up.x)*180/planet::kPi);
+        std::snprintf(b,sizeof b,"{\"train\":\"%08x\",\"kind\":\"%s\",\"cars\":%d,\"length\":%.0f,\"speed\":%.1f,\"lat\":%.5f,\"lon\":%.5f,\"tunnel\":%s}",unsigned(t.seed),goods ? "freight" : t.kind==0 ? "fast" : t.kind==1 ? "local" : t.kind==3 ? "metro" : t.kind==4 ? "tram" : "long",int(t.cars.size()),t.length,t.speed,
+            std::asin(std::clamp(up.y,-1.,1.))*180/planet::kPi,std::atan2(-up.z,up.x)*180/planet::kPi,t.buried(t.head-t.length*.5) ? "true" : "false");
         return where(b,[&](const Pick& q) { return q.flight<0 && q.train==t.seed; });
     }
     const Flight* find(std::uint32_t icao) const {
@@ -104,10 +105,10 @@ public:
         s.at=p.up*(radius+h); s.y=p.up; s.x=planet::normalize(planet::cross(p.up,p.ahead)); s.z=planet::cross(s.x,s.y); s.size=m.length>1 ? m.length : 40; gone_={icao,s}; return true;
     }
     /// The same of a train, its middle car. It is worked out up to the last picture: the way since then is added, or it would tremble before the camera.
-    bool ride(std::uint32_t seed, Stand& s) const {
+    bool ride(std::uint32_t seed, Stand& s) {
         const auto* t=train(seed); if (!t || t->cars.empty()) { if (rode_.first!=seed) return false; s=rode_.second; return true; }
         const double on=t->speed*std::clamp(clock()-last_,0.,1.); const auto& c=t->cars[t->cars.size()/2]; const auto& m=models_[std::size_t(c.stock)];
-        Trains::place(*t,c,m.beam[0]>0 ? m.beam[0] : 14,s.at,s.x,s.y,s.z,on); s.at=s.at+s.y*double(m.mid>0 ? m.mid : 2); s.size=std::min(t->length,60.); rode_={seed,s}; return true;
+        Trains::place(*t,c,m.beam[0]>0 ? m.beam[0] : 14,s.at,s.x,s.y,s.z,on); trains.keep(seed); s.at=s.at+s.y*double(m.mid>0 ? m.mid : 2); s.size=std::min(t->length,60.); rode_={seed,s}; return true;
     }
     struct Drawn { int models=0, signs=0, lights=0, trails=0; };
     const Drawn& drawn() const { return count_; }
@@ -134,9 +135,9 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
         for (auto& l:lists_) l.clear();
-        marks_.clear(); lamps_.clear(); tails_.clear(); picks_.clear(); count_={}; drawn_=false; next_=1e300; radius_=f.radius; width_=f.width; height2_=f.height;
+        marks_.clear(); lamps_.clear(); tails_.clear(); picks_.clear(); count_={}; drawn_=making_=false; next_=1e300; radius_=f.radius; width_=f.width; height2_=f.height;
         const double now=clock(), dt=std::clamp(now-last_,0.,1.); const bool pause=now-last_>20; last_=now;
-        if (f.pixels<40 || f.altitude>kLow || f.altitude<-20) { if (farColor_.valid() && now-low_>30) rest(dev,body_); return; }
+        if (f.pixels<40 || f.altitude>kLow || f.altitude<-20) { leave(dev); if (farColor_.valid() && now-low_>30) rest(dev,body_); return; }
         low_=now; if (!load(dev)) return;      // nothing is drawn from higher, and the pictures take 43 MB
         frame_=&f; lens_=Lens::of(f); pixel_=2*lens_.wide[1]/f.height; ++turn_;
         nearest_=1e300;
@@ -181,12 +182,12 @@ public:
     void rest(gfx::Device& dev, int body) override {
         if (body!=body_) return;
         for (auto& l:lists_) l.clear();
-        for (auto& m:models_) for (auto* t:{&m.color,&m.finish}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
+        leave(dev); for (auto& m:models_) for (auto* t:{&m.color,&m.finish}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
         for (auto* t:{&farColor_,&farFinish_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
         drawn_=false;
     }
     void shutdown(gfx::Device& dev) override {
-        for (auto& m:models_) for (auto* t:{&m.color,&m.finish}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
+        leave(dev); for (auto& m:models_) for (auto* t:{&m.color,&m.finish}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
         for (auto* t:{&farColor_,&farFinish_,&bodies_.sheet,&quads_.sheet,&ribbons_.sheet}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
         for (auto* b:{&points_,&index_,&ribbon_,&ribbonIndex_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
         for (auto* p:{&pipe_,&castPipe_,&signPipe_,&trailPipe_}) if (p->valid()) { dev.destroyPipeline(*p); *p={}; }
@@ -219,7 +220,7 @@ private:
     aiverse::render::Renderer3D* renderer_=nullptr; const Frame* frame_=nullptr; Lens lens_; Block block_{}; Drawn count_; std::string error_;
     mutable int held_=0; mutable std::pair<std::uint32_t,Stand> gone_{}, rode_{};
     double radius_=6371000, pixel_=1e-3, last_=0, next_=0, nearest_=1e300; Vec lastEye_; int width_=1, height2_=1, lampFirst_=0, wants_=0, has_=0; std::uint32_t turn_=0;
-    bool drawn_=false, ran_=false, loaded_=false, broken_=false;
+    bool drawn_=false, ran_=false, loaded_=false, broken_=false, making_=false; int dressing_=-1;
 
     static double smooth(double a, double b, double x) { x=std::clamp((x-a)/(b-a),0.,1.); return x*x*(3-2*x); }
     static std::uint32_t mix(std::uint32_t h) { h^=h>>16; h*=0x7feb352du; h^=h>>15; h*=0x846ca68bu; return h^(h>>16); }
@@ -230,10 +231,9 @@ private:
         if (broken_) return false;
         bool all=true; for (const char* n:{"models.bin","far_c.jpg","far_f.jpg"}) { const int k=wanted_(n); all&=k==1; if (k<0) { error_=std::string("traffic: no ")+n; broken_=true; } }
         if (!all) return false;
-        std::string b; int w=0; broken_=true;
-        if (!loaded_ && (!read_("models.bin",b) || !models(dev,b))) { error_="traffic: models.bin is broken"; return false; }
-        if (!picture(dev,"far_c.jpg",0,farColor_,w) || !picture(dev,"far_f.jpg",0,farFinish_,w)) { error_="traffic: no far pictures"; return false; }
-        loaded_=true; broken_=false; return true;
+        if (!loaded_) { std::string b; if (!read_("models.bin",b) || !models(dev,b)) { error_="traffic: models.bin is broken"; broken_=true; return false; } loaded_=true; making_=true; return false; }
+        const int k=pair(dev,"far",0,0,farColor_,farFinish_); if (k<0) { error_="traffic: no far pictures"; broken_=true; }
+        return k>0;
     }
     bool models(gfx::Device& dev, const std::string& b) {
         std::size_t at=12; const auto u32=[&](std::size_t p) { std::uint32_t v=0; if (p+4<=b.size()) std::memcpy(&v,b.data()+p,4); return v; };
@@ -259,11 +259,38 @@ private:
         gfx::BufferDesc d; d.size=points.size()*sizeof(Point); d.data=points.data(); d.label="traffic"; points_=dev.createBuffer(d); d.type=gfx::BufferType::Index; d.size=index.size()*4; d.data=index.data(); index_=dev.createBuffer(d);
         return points_.valid() && index_.valid();
     }
-    bool picture(gfx::Device& dev, const std::string& name, int halves, gfx::TextureHandle& to, int& side) {
-        std::string b; aiverse::render::Image im; if (!read_(name,b) || !aiverse::render::decodeImage(b,im) || im.width<2) return false;
-        std::vector<std::uint8_t> p=std::move(im.rgba); int w=im.width, h=im.height;
-        for (;halves>0 && w>255;--halves) { for (int y=0;y<h/2;++y) for (int x=0;x<w/2;++x) for (int c=0;c<4;++c) { const auto q=[&](int i, int j) { return int(p[std::size_t(((2*y+j)*w+2*x+i)*4+c)]); }; p[std::size_t((y*(w/2)+x)*4+c)]=std::uint8_t((q(0,0)+q(1,0)+q(0,1)+q(1,1)+2)/4); } w/=2; h/=2; }
-        gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=p.data(); t.label="traffic"; to=w>=2048 ? Bc7::picture(dev,w,h,p.data(),"traffic") : dev.createTexture(t); side=w; return to.valid();
+    /// A picture on its way to the card. Opening and packing one takes 80 ms and more, so it goes on for a few in every frame.
+    struct Work { std::string name; std::vector<std::uint8_t> rgba; int w=0, h=0, halves=0, next=0; std::unique_ptr<Bc7> pack; gfx::TextureHandle first; };
+    Work work_;
+    /// 1: `to` is there, 0: not yet, -1: never.
+    int picture(gfx::Device& dev, const std::string& name, int halves, gfx::TextureHandle& to) {
+        making_=true; auto& k=work_; const auto t0=std::chrono::steady_clock::now(); constexpr int S=256;
+        if (k.name!=name) {
+            std::string b; aiverse::render::Image im; if (!read_(name,b) || !aiverse::render::decodeImage(b,im) || im.width<2) return -1;
+            k.name=name; k.rgba=std::move(im.rgba); k.w=im.width; k.h=im.height; k.halves=halves; k.next=0; k.pack.reset(); return 0;
+        }
+        auto& p=k.rgba; int& w=k.w; int& h=k.h;
+        if (k.halves>0 && w>255) { for (int y=0;y<h/2;++y) for (int x=0;x<w/2;++x) for (int c=0;c<4;++c) { const auto q=[&](int i, int j) { return int(p[std::size_t(((2*y+j)*w+2*x+i)*4+c)]); }; p[std::size_t((y*(w/2)+x)*4+c)]=std::uint8_t((q(0,0)+q(1,0)+q(0,1)+q(1,1)+2)/4); } w/=2; h/=2; --k.halves; return 0; }
+        if (w>=2048 && Bc7::fits(dev)) {
+            if (!k.pack) k.pack=std::make_unique<Bc7>(w,h);
+            std::vector<std::uint8_t> square; const int across=(w+S-1)/S, all=across*((h+S-1)/S);
+            while (k.next<all) {
+                const int x=k.next%across*S, y=k.next/across*S, a=std::min(S,w-x), b=std::min(S,h-y); square.resize(std::size_t(a)*std::size_t(b)*4);
+                for (int i=0;i<b;++i) std::memcpy(square.data()+std::size_t(i)*std::size_t(a)*4,p.data()+(std::size_t(y+i)*std::size_t(w)+std::size_t(x))*4,std::size_t(a)*4);
+                k.pack->add(x,y,a,b,square.data()); ++k.next;
+                if (std::chrono::steady_clock::now()-t0>std::chrono::milliseconds(4)) return 0;
+            }
+            to=k.pack->texture(dev,"traffic");
+        }
+        if (!to.valid()) { gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=p.data(); t.label="traffic"; to=dev.createTexture(t); }
+        k.name.clear(); k.rgba={}; k.pack.reset(); return to.valid() ? 1 : -1;
+    }
+    void leave(gfx::Device& dev) { if (work_.first.valid()) dev.destroyTexture(work_.first); work_={}; dressing_=-1; making_=false; }
+    /// The colour and the finish of a thing, both or none.
+    int pair(gfx::Device& dev, const std::string& name, int halfColor, int halfFinish, gfx::TextureHandle& color, gfx::TextureHandle& finish) {
+        if (!work_.first.valid()) { gfx::TextureHandle t; const int k=picture(dev,name+"_c.jpg",halfColor,t); if (k<0) { leave(dev); return -1; } work_.first=t; return 0; }
+        gfx::TextureHandle t; const int k=picture(dev,name+"_f.jpg",halfFinish,t); if (k<0) { leave(dev); return -1; } if (!k) return 0;
+        color=work_.first; finish=t; work_.first={}; return 1;
     }
     /// Own pictures for the models that are large in the picture, one a frame; those not seen for longest go.
     void dress(gfx::Device& dev) {
@@ -272,11 +299,15 @@ private:
             const bool there=m.color.valid(); have+=there; if (m.pixels>90) m.seen=last_;
             if (m.pixels>90 && !m.failed) { ++wants_; has_+=there; if (!there && (!next || m.pixels>next->pixels)) next=&m; }
         }
+        if (dressing_>=0) next=&models_[std::size_t(dressing_)];      // one that has been begun is finished
         if (next) {
-            const int a=wanted_(next->name+"_c.jpg"), b=wanted_(next->name+"_f.jpg"); int w=0; if (a<0 || b<0) next->failed=true;
+            const int a=wanted_(next->name+"_c.jpg"), b=wanted_(next->name+"_f.jpg"); if (a<0 || b<0) next->failed=true;
             if (a==1 && b==1) {
-                if (have>=quality_.sheets) { Model* old=nullptr; for (auto& m:models_) if (m.color.valid() && m.pixels<=90 && (!old || m.seen<old->seen)) old=&m; if (!old) return; dev.destroyTexture(old->color); dev.destroyTexture(old->finish); old->color=old->finish={}; }
-                if (!picture(dev,next->name+"_c.jpg",quality_.half,next->color,w) || !picture(dev,next->name+"_f.jpg",1,next->finish,w)) { next->failed=true; for (auto* t:{&next->color,&next->finish}) if (t->valid()) { dev.destroyTexture(*t); *t={}; } }
+                Model* old=nullptr; if (have>=quality_.sheets) { for (auto& m:models_) if (m.color.valid() && m.pixels<=90 && (!old || m.seen<old->seen)) old=&m; if (!old && dressing_<0) return; }
+                dressing_=int(next-models_.data()); gfx::TextureHandle color, finish; const int k=pair(dev,next->name,quality_.half,1,color,finish);
+                if (k<0) next->failed=true;
+                if (k>0) { if (old) { dev.destroyTexture(old->color); dev.destroyTexture(old->finish); old->color=old->finish={}; } next->color=color; next->finish=finish; }
+                if (k) dressing_=-1;
             }
             next_=0;
         }
@@ -381,7 +412,8 @@ private:
             const double night=dark(planet::normalize(t.here)), px=25/(pixel_*far); static constexpr std::array<std::array<float,3>,8> tone{{{.55f,.03f,.03f},{.03f,.12f,.38f},{.03f,.28f,.13f},{.62f,.24f,.02f},{.32f,.33f,.34f},{.02f,.24f,.36f},{.45f,.36f,.05f},{.20f,.05f,.10f}}};
             const auto& line=tone[t.seed%8];
             for (std::size_t n=0;n<t.cars.size();++n) {
-                const auto& c=t.cars[n]; const auto& m=models_[std::size_t(c.stock)]; Vec p, x, y, z; Trains::place(t,c,m.beam[0],p,x,y,z); const Vec from=p-f.eye; const double d=planet::length(from), own=m.length/(pixel_*d);
+                const auto& c=t.cars[n]; const auto& m=models_[std::size_t(c.stock)]; Vec p, x, y, z; Trains::place(t,c,m.beam[0],p,x,y,z); if (trains.gone(t,c,p)) continue;
+                const Vec from=p-f.eye; const double d=planet::length(from), own=m.length/(pixel_*d);
                 const bool freight=c.stock>=Stock::Van; const auto& paint=freight ? tone[c.seed%8] : line;
                 if (inside(from,m.length)) {
                     if (double u, v; (own>=3 || (sign>.3 && t.length>5*pixel_*d)) && spot(from,u,v)) picks_.push_back({-1,u,v,own,t.seed});
