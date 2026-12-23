@@ -60,6 +60,21 @@ function solar(t, ids = Object.keys(AU).concat('moon').map(id => [id, id === 'mo
   return { t, today, ago: NOW - t, size: today ? 1 : s.R, kelvin: today ? 5772 : s.K, light: today ? [1, 1, 1] : v.map(q => q / y), lum: s.L, mass: s.M, dust: (1 - smooth(.002, .009, t)) + .10 * (1 - smooth(.01, .05, t)), hole: lerp(.05, 2.5, smooth(.003, .009, t)),
     rings: t > NOW - .3 && t < NOW + .2, bodies: today ? {} : bodies, au };
 }
+/// Hours of the Earth's day by the distance of its Moon: what the Moon's orbit has gained the spin has lost (angular momenta of today in 1e34 kg m2/s).
+const dayOf = ago => ago > 0 ? 23.934 * .586 / (.586 + 2.878 * (1 - Math.sqrt(along(MOON, ago, 1) / MOON[0][1]))) : 24;
+// Heat of their own against what they take from the Sun, today: Li et al. 2018 (Nature Communications 9, 3709) for Jupiter, Pearl & Conrath 1991 for the
+// others. It runs out about as age to the power -1.25 (Fortney et al. 2007).
+const INNER = { jupiter: 1.13, saturn: .78, uranus: .06, neptune: 1.61 };
+/// What the panel of a body says at that age, by sunlight alone: w = {id, kind, parent, meanC, pressurePa, layers, ...} of today. `times`: kelvins against today's.
+/// Null: nobody can tell from these numbers, and today's would be a lie. A planet with a story of its own (atlas/time.js) knows better.
+function body(w, t) {
+  const s = sun(t), flux = s.L * s.M * s.M, own = INNER[w.id] || 0, times = Math.pow((flux + own * Math.pow(Math.max(t, .005) / NOW, -1.25)) / (1 + own), .25), hot = c => c == null ? null : (c + 273.15) * times - 273.15;
+  const icy = !!w.parent && !/^(earth|mars)$/.test(w.parent) && w.id !== 'io' || w.kind === 'dwarf' || w.kind === 'comet', giant = !!own, off = Math.abs(times - 1), o = { times, meanC: hot(w.meanC), minC: hot(w.minC), maxC: hot(w.maxC) };
+  // Air: a vacuum over dry rock stays one; frosts and lakes give much more gas from a little warmth, and what is lost by then nobody knows.
+  if (w.pressurePa != null && !giant && !(w.pressurePa < 1e-3 && !icy) && off > (w.pressurePa > 1e4 ? .1 : .03)) Object.assign(o, { pressurePa: null, gases: [] });
+  o.melts = icy && (o.meanC ?? 278 * Math.pow(flux, .25) / Math.sqrt(w.au || AU[w.parent] || 40) - 273.15) > 0; if (o.melts) o.layers = null;
+  return o;
+}
 /// The star of another system: its size, heat and light from the story of the planet.
 function other(story, t) {
   const f = story.at(t), d = story.data, S = window.GenesisStar, w = S.linear(f.starK), b = S.balance(w), v = w.map((x, i) => x * b[i]), y = .2126 * v[0] + .7152 * v[1] + .0722 * v[2], today = Math.abs(t - d.nowGyr) < 1e-6;
@@ -68,5 +83,5 @@ function other(story, t) {
 
 const SCALE = [[0, 0], [.01, .06], [.1, .13], [NOW, .5], [GIANT, .79], [12, .84], [12.165, .88], [TIP, .905], [AGB, .94], [12.31, .955], [END, 1]];
 const toX = t => along(SCALE, t, 1), toT = x => { let i = 0; while (i < SCALE.length - 2 && SCALE[i + 1][1] <= x) i++; const a = SCALE[i], b = SCALE[i + 1]; return clamp(lerp(a[0], b[0], (x - a[1]) / (b[1] - a[1])), 0, END); };
-window.GenesisEra = { NOW, END, TIP, GIANT, AGB, sun, solar, other, toX, toT, EATEN, BORN, STORIES, wide, moon: ago => along(MOON, ago, 1) * 6378.137 };
+window.GenesisEra = { NOW, END, TIP, GIANT, AGB, sun, solar, other, body, day: dayOf, toX, toT, EATEN, BORN, STORIES, wide, moon: ago => along(MOON, ago, 1) * 6378.137 };
 })();
