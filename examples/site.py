@@ -361,11 +361,21 @@ def build(a):
         built.write_text(dressed(built.parent, nav), encoding="utf-8")
     else:
         home = re.sub(r"<!--showcase-->.*<!--/showcase-->", "", home, flags=re.S)
+    # The first picture needs one answer of the server: the looks and what puts the picture in its place are in the page itself.
+    opening = HERE / "site" / "open" / "open.json"
+    home = re.sub(r'<link rel="stylesheet" href="([\w/]+\.css)">\n?', lambda m: "<style>" + (HERE / "site" / m[1]).read_text(encoding="utf-8") + "</style>\n", home)
+    home = home.replace('<script src="opening.js"></script>', "<script>window.GENESIS_OPEN=" + (opening.read_text(encoding="utf-8").strip() if opening.exists() else "{}") + ";\n" + (HERE / "site" / "opening.js").read_text(encoding="utf-8") + "</script>")
+    if opening.exists():
+        shutil.copytree(opening.parent, a.out / "open", ignore=shutil.ignore_patterns("*.json"))
     (a.out / "index.html").write_text(home, encoding="utf-8")
     shutil.copytree(HERE / "site" / "stories", a.out / "stories")   # the articles, one file a language
+    if (HERE / "site" / "film").exists():
+        shutil.copytree(HERE / "site" / "film", a.out / "film")     # what is seen from the places of the atlas (tools/site/film.js)
     for f in (HERE / "site").iterdir():
         if f.is_file() and f.name != "index.html":
             shutil.copy(f, a.out)
+    globes = {f"{f.parent.relative_to(a.out).as_posix()}/": json.loads(f.read_text(encoding="utf-8")) for d in ("atlas", "solar") for f in sorted((a.out / d).glob("*/globe/globe.json"))}
+    (a.out / "globes.json").write_text(json.dumps(globes, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")     # one request instead of one for every globe (scene.js)
     (a.out / "ground").mkdir()                      # the ground under the grazers of the gravity block (weight.js)
     for kind in ("earth", "rock"):
         for part in ("colour", "normal", "orm"):
