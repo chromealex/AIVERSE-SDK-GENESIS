@@ -179,9 +179,9 @@ function thrift(gl) {
 // Here a program goes to the driver when it draws first, and what was asked about it is answered then: most of the two hundred are never drawn at the
 // place one has come to, and an iPhone built them all before it showed anything. The rest follow behind the finished picture, a few at a time.
 // Returns what sends the next ones, for the page to call once the scene stands. An own shader's textures are named tex0, tex1 and so on, its blocks U0, U1.
-// What every start draws with, by words of the shaders: tables of the air, waves and foam of the sea, noise and weather of the clouds, the last pass over a picture. These are
+// What every start draws with, by words in the last lines of their shaders: tables of the air, waves and foam of the sea, noise and weather of the clouds, the last pass over a picture. These are
 // drawn once into textures and cannot be put off, so they are built at once, side by side: one after another they held the page for two seconds.
-const FIRST = /aLost\.rgb|seaSky\(vec3\(cos|\bfoam\(\(floor|iz=im\(z\)|turn\(texelFetch|old=texelFetch|void main\(\)\{ mean\(|\?wide\(p\):body|pfEdgeMask|pfLuma|weatherPut\(weather/;
+const FIRST = /exp\(-\(aRay\.rgb\*t\.x|\(1\.-exp\(-over\)\),1\.\)|under the air of Venus|s\+=foam\(\(floor|iz=im\(z\)|turn\(texelFetch|old=texelFetch|\{ mean\(|seaSky\(vec3\(cos|\?wide\(p\):body|col \*= pfEdgeMask|mix\(r, cM, |weatherPut\(weather/;
 function ahead(gl) {
   // Phones often have no way to ask whether a program is ready (Galaxy A05s): each one holds the page, for up to six seconds. There one is built in a picture, and nothing ahead.
   const later = gl.getExtension('KHR_parallel_shader_compile'), waits = new Map(); let built = -1;
@@ -208,7 +208,7 @@ function ahead(gl) {
   own('uniform1i', (l, v) => { if (!l || !l.late) { use(); raw.uniform1i(l, v); return; } const q = open(l.late); if (q) q.units.set(l.name, v); else { use(); raw.uniform1i(raw.getUniformLocation(l.late, l.name), v); } });
   own('getUniformBlockIndex', (p, n) => { const q = open(p); if (!q) return raw.getUniformBlockIndex(p, n); q.blocks.push([n, null]); return 1e6 + q.blocks.length - 1; });
   own('uniformBlockBinding', (p, i, v) => { const q = made.get(p); if (i < 1e6) raw.uniformBlockBinding(p, i, v); else if (q && !q.done) q.blocks[i - 1e6][1] = v; });
-  own('compileShader', s => { if (!texts.has(s)) raw.compileShader(s); }); own('linkProgram', p => { const q = open(p); if (!q) raw.linkProgram(p); else if (later && q.parts.some(s => FIRST.test(texts.get(s) || ''))) send(p, q); });
+  own('compileShader', s => { if (!texts.has(s)) raw.compileShader(s); }); own('linkProgram', p => { const q = open(p); if (!q) raw.linkProgram(p); else if (later && q.parts.some(s => FIRST.test((texts.get(s) || '').slice(-400)))) send(p, q); });
   own('detachShader', (p, s) => { const w = open(p) && waits.get(s); if (w) w.off = true; else raw.detachShader(p, s); }); own('deleteShader', s => { const w = waits.get(s); if (w) w.gone = true; else raw.deleteShader(s); });
   own('useProgram', p => { want = p; });
   own('deleteProgram', p => { const q = open(p); if (q) for (const s of q.parts) { const w = waits.get(s); waits.delete(s); if (w && w.gone) raw.deleteShader(s); } made.delete(p); if (real === p) { raw.useProgram(null); real = null; } if (want === p) want = null; raw.deleteProgram(p); });

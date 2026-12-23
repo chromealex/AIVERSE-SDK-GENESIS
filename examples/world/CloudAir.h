@@ -24,8 +24,7 @@ public:
         multi_=target(dev,32,32,gfx::PixelFormat::RGBA16F,false,"air many times scattered");
         sky_=target(dev,128,1,gfx::PixelFormat::RGBA16F,false,"air sky light");
         const std::string head=glsl(0)+"in vec2 vUv; layout(location=0) out vec4 o;\n";
-        return trans_.valid() && multi_.valid() && sky_.valid() && drawTrans_.init(dev,"air transmittance",{head+kTrans,3,3}) &&
-               drawMulti_.init(dev,"air many times scattered",{head+kMulti,3,3}) && drawSky_.init(dev,"air sky light",{head+kSky,3,3});
+        return trans_.valid() && multi_.valid() && sky_.valid() && draws(dev,head);
     }
     /// How much of the light of the air stays before what it covers, 0..1: from space a camera is exposed for the ground, not for the veil.
     void veil(float share) { at_.ozone.w=share; }
@@ -74,13 +73,19 @@ public:
         return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n#define AIR_FAR "+(lean ? "4" : "6")+"\n#define AIR_RIM "+(lean ? "8" : "20")+(lean ? "\n#define SHADE_TAPS 1\n#define SHADE_AT(j) vec2(0.)\n" : "\n#define SHADE_TAPS 4\n#define SHADE_AT(j) ((vec2(float(j&1),float(j>>1))-0.5)*1.5)\n")+kAirBlock+kTorchGlsl+kAir;
     }
     std::string error() const { return drawTrans_.error()+drawMulti_.error()+drawSky_.error(); }
-    void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); drawTrans_.shutdown(dev); drawMulti_.shutdown(dev); drawSky_.shutdown(dev); }
+    void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); }
 private:
     Block at_{};
     bool fresh_=false;
     float drawn_=0;
     gfx::TextureHandle trans_, multi_, sky_;
-    Program drawTrans_, drawMulti_, drawSky_;
+    /// The three shaders are the same for every body: built once, kept for all that come. Anew for each world they held the page for a fifth of a second.
+    static bool draws(gfx::Device& dev, const std::string& head) {
+        static gfx::Device* made=nullptr; if (made==&dev && drawSky_.valid()) return true;
+        drawTrans_={}; drawMulti_={}; drawSky_={}; made=&dev;
+        return drawTrans_.init(dev,"air transmittance",{head+kTrans,3,3}) && drawMulti_.init(dev,"air many times scattered",{head+kMulti,3,3}) && drawSky_.init(dev,"air sky light",{head+kSky,3,3});
+    }
+    static inline Program drawTrans_, drawMulti_, drawSky_;
 
     static constexpr const char* kAir=R"(
 vec2 hit(vec3 o,vec3 d,float r){ float b=dot(o,d), c=(length(o)-r)*(length(o)+r), q=b*b-c; if(q<0.) return vec2(1e30,-1e30); q=sqrt(q); return vec2(-b-q,-b+q); }
