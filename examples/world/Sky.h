@@ -8,6 +8,7 @@
 //   sky.names(worlds, view, to, from, w, h)                                   // for the page, any time after look()
 //
 // Data and their sources: tools/world/sky.py. Stars keep their places in parsecs: on the way to another star they pass by.
+#include "Bc7.h"
 #include "Course.h"
 #include "Layer.h"
 #include <cstring>
@@ -46,7 +47,8 @@ public:
         p.shader=starShader_; p.indexType=gfx::IndexType::UInt16; p.label="Sky stars"; starPipe_=dev.createPipeline(p);
         p.shader=lineShader_; p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::Float4,16}; p.attrCount=2; p.stride=32; p.label="Sky orbits"; linePipe_=dev.createPipeline(p);
         const std::uint16_t quad[6]{0,1,2,2,1,3}; quad_=buffer(dev,gfx::BufferType::Index,sizeof quad,quad,false);
-        lineVb_=buffer(dev,gfx::BufferType::Vertex,1<<21,nullptr,true); lineIb_=buffer(dev,gfx::BufferType::Index,1<<19,nullptr,true);
+        // Small: every frame the driver gives them new memory of their whole size, and a browser keeps the old. The engine makes them larger when they are full.
+        lineVb_=buffer(dev,gfx::BufferType::Vertex,1<<16,nullptr,true); lineIb_=buffer(dev,gfx::BufferType::Index,1<<14,nullptr,true);
         const std::uint32_t none=0; for(auto& t:maps_) { gfx::TextureDesc d; d.width=d.height=1; d.data=&none; t=dev.createTexture(d); }
         return farPipe_.valid() && starPipe_.valid() && linePipe_.valid() && quad_.valid() && lineVb_.valid() && lineIb_.valid();
     }
@@ -64,7 +66,7 @@ public:
     }
     void picture(gfx::Device& dev, Picture what, int w, int h, const std::uint8_t* rgba) {
         if(maps_[what].valid()) dev.destroyTexture(maps_[what]);
-        gfx::TextureDesc t; t.width=w; t.height=h; t.data=rgba; t.mipmaps=true; t.repeat=what==MilkyWay; t.label=what==MilkyWay ? "Milky Way" : "Galaxy"; maps_[what]=dev.createTexture(t); have_[what]=true;
+        maps_[what]=Bc7::picture(dev,w,h,rgba,what==MilkyWay ? "Milky Way" : "Galaxy",what==MilkyWay); have_[what]=true;
         if(what==Galaxy) giants(dev,w,h,rgba);
     }
     bool ready() const { return near_.count && have_[0] && have_[1]; }
