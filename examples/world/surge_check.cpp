@@ -21,5 +21,8 @@ int main() {
     must(front>.7 && front<1.3 && -back<front*.5,"slopes");
     // before(): the way to the crest is what is left until it stands there.
     const auto p=genesis::planet::direction(7,40); const double left=s.before(p,jd+.013), then=jd+.013+left/(s.speed()*std::cos(7*genesis::planet::kPi/180))/86400; must(s.heightAt(p,then)>=top*.97,"the crest comes when before() says so");
+    // The sea draws back before a crest and never behind one: a minute before it the shoals are dry, half an hour before it nothing has moved yet.
+    const auto off=[&](double metres) { return s.ebb(p,jd+.013+(left-metres)/(s.speed()*std::cos(7*genesis::planet::kPi/180))/86400); };
+    must(off(7000)<-3 && off(12900)>-.1 && off(20000)==0 && off(-500)==0,"the sea draws back before the crest"); must(s.ebb(genesis::planet::direction(80,40),jd)==0,"and not at the poles");
     std::printf("speed %.1f m/s, height %.0f m, slopes %.2f and %.2f\n",s.speed(),top,front,-back);
 }

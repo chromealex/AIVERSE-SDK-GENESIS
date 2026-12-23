@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer and site: the [great wave of Miller's planet](docs/film-planets.md#гигантские-волны) anew: an uneven crest, a slope with folds, foam and small whitecaps, spray behind the crest, its shadow and mirror in the sea before it. The bed is uneven (`examples/planet/Shoals.h`), shoals to the knee and hollows 30 m deep, and the sea draws back before the wave. The page says what of it is science and what is not.
 - World viewer: the bank of a road along the shore no longer lifts the bed of the sea out of the water: near Arica a strip of green "bed" lay dry between the surf and the cliff.
 - World viewer: waves roll out on the beach and back, with foam at the edge and wet sand after them; half as many rows of surf in the shallows. Low coasts of the Earth come down to the water as sand of seven in a hundred instead of a step of metres. Engine pin `d9b1ccf8`, a branch on 5.2.0.
 - World viewer: animals [stand on the ground with bending legs](docs/world-viewer.md#животные). Feet of every walking body, with two legs or twelve, keep their place on slopes instead of sliding, hanging or sinking, and the trunk follows the ground (`Tread.h`, two-bone IK of the engine). The mirror and the disc of the invented planets got closed feet with toes. Test `world_tread`.

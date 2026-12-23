@@ -1,8 +1,7 @@
 // Stills of the giant waves of Surge.h over a knee-deep sea, on a headless GLES 3 context: what World.cpp does with the layers, without clouds.
 //   genesis_surge_stills OUT.jpg METRES HEIGHT PITCH TURN SUN_ELEVATION SUN_SIDE [WIDTH HEIGHT SECONDS LATITUDE]
 // METRES: from the eye to the crest that comes; below zero it has passed. HEIGHT: of the eye over the water it stands on. PITCH: degrees over the horizon.
-// TURN: degrees from the crest to the right. SUN_SIDE: degrees from the crest to the star. Environment: BED=0.5 depth of the sea, m; FOV radians; PHONE=1; GAIN;
-// DULL=0..1: the share of clouds that keep the rays off and scatter them.
+// TURN: degrees from the crest to the right. SUN_SIDE: degrees from the crest to the star. Environment: BED=0.5 depth of the sea, m, EVEN=1 the same everywhere, else hollows between the shoals; FOV radians; PHONE=1; GAIN; WIND.
 #include "Surge.h"
 #include "Sea.h"
 #include <EGL/egl.h>
@@ -30,10 +29,10 @@ layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore; };      // more: de
 in vec2 vUv;
 )";
 static const char* kBackMain=R"(
-void main(){ vec3 d=lensRay(vUv); vec2 g=hit(aEye.xyz,d,aSize.x-uMore.x); bool on=g.x>0.&&g.x<1e29; float t=on?g.x:6e4; vec3 p=d*t, up=normalize(aEye.xyz+p), alb=vec3(.17,.165,.15);
+void main(){ vec3 d=lensRay(vUv); vec2 g=hit(aEye.xyz,d,aSize.x-uMore.x); bool on=g.x>0.&&g.x<1e29; float t=on?g.x:6e4; vec3 p=d*t, up=normalize(aEye.xyz+p), alb=vec3(.17,.165,.15); float low=uMore.z>0.?0.:20.*smoothstep(.35,1.,sin(p.x/610.+1.)*sin(p.z/430.+p.x/900.)+.2*sin(p.x/97.)*sin(p.z/71.))+.12*sin(p.x/53.)*sin(p.z/37.)+.02*sin(p.z/.9+p.x/3.);
   gl_FragDepth=on?lensDepth(t,lensAlong(d)):1.;
 #ifdef SHEET
-  o=vec4(on?alb:vec3(0.),on?-uMore.x:6e4); b=vec4(0.,0.,0.,1.);
+  o=vec4(on?alb:vec3(0.),on?-uMore.x-low:6e4); b=vec4(0.,0.,0.,1.);
 #else
   vec3 L=vec3(0.), hL, hT; if(on){ float mu=dot(up,aTo.xyz); L=alb*(airSun(aSize.x,mu)*max(mu,0.)+airSky(mu))*.3183; } else L=vec3(40.)*smoothstep(.99995,.99997,dot(d,aTo.xyz))*airTrans(aSize.x+1.,dot(up,aTo.xyz));
   airHaze(d,on?t:1e30,hL,hT); o=vec4(rtsEncodeScene(L*hT+hL),1.);
@@ -83,7 +82,7 @@ int main(int argc, char** argv) {
     const auto color=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot"); const auto z=depth(f.width,f.height);
     f.groundDepth=depth(hw,hh); f.groundSheet=gw::target(*dev,hw,hh,gfx::PixelFormat::RGBA16F,false,"sheet"); f.groundMarks=gw::target(*dev,hw,hh,gfx::PixelFormat::RGBA8,false,"marks"); f.groundWidth=hw; f.groundHeight=hh;
     const auto lens=gw::Lens::of(f); struct { float lens[4]; gw::float4 x,y,z; float clip[4]; gw::float4 more; } v{};
-    std::copy(lens.wide,lens.wide+4,v.lens); std::copy(lens.clip,lens.clip+4,v.clip); v.x=gw::pack(lens.x); v.y=gw::pack(lens.y); v.z=gw::pack(lens.z); v.more={float(bed),float(2*lens.wide[1]/f.height),0,0};
+    std::copy(lens.wide,lens.wide+4,v.lens); std::copy(lens.clip,lens.clip+4,v.clip); v.x=gw::pack(lens.x); v.y=gw::pack(lens.y); v.z=gw::pack(lens.z); v.more={float(bed),float(2*lens.wide[1]/f.height),std::getenv("EVEN") ? 1.f : 0.f,0};
     air.prepare(*dev,f,lens);
     // The block of the air for shaders that count in the axes of the scene, as World.cpp fills it; the bed here counts in those of the body.
     sheets.block=air.block(); sheets.block.eye={0,float(R+alt),0,float(alt)}; sheets.block.to={f.sun.x,f.sun.y,f.sun.z,.0046f};

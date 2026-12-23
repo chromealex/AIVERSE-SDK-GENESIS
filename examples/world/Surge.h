@@ -36,6 +36,8 @@ public:
     double phase(double jd) const { const double t=(jd-2451545)*24/spec_.hours; return t-std::floor(t); }
     /// Longitude of the crest nearest to a longitude, both radians.
     double crest(double longitude, double jd) const { const double step=2*planet::kPi/spec_.ridges, p=phase(jd); return (std::round(longitude/step+p)-p)*step; }
+    /// Metres the sea has drawn back by, below zero, before the crest that comes: shoals fall dry. The same as waveEbb() below.
+    double ebb(Vec up, double jd) const { const double s=-before(up,jd), lat=std::asin(std::clamp(up.y,-1.,1.)); return s>0 ? 0 : -4*ease(-13000,-6000,s)*(1-ease(.87,1.26,std::fabs(lat))); }
     double speed() const { return 2*planet::kPi*radius_/spec_.ridges/(spec_.hours*3600); }        // m/s at the equator
     /// Metres of a wave over the still sea; 0 between them.
     double heightAt(Vec up, double jd) const {
@@ -57,7 +59,7 @@ public:
             const auto h=dev.createPipeline(d); if (!h.valid()) error_=std::string(label)+": "+dev.lastError(); return h; };
         const std::string wave=shape+kVertex, sea=shape+"#define STILL\n"+kVertex, spray=shape+"#define SPRAY\n"+kVertex;
         lit_=make(wave,air+kLit,CloudAir::kTextures,3,Kind::Lit,"giant wave"); bare_=make(wave,shape+kSheet,0,1,Kind::Sheet,"giant wave, sheet");
-        still_=make(sea,air+kStill,CloudAir::kTextures,3,Kind::Blend,"giant wave in the sea before it"); spray_=make(spray,air+kSpray,CloudAir::kTextures,3,Kind::Blend,"giant wave, spray");
+        still_=make(sea,air+"uniform sampler2D tex"+std::to_string(CloudAir::kTextures)+";\n#define tBed tex"+std::to_string(CloudAir::kTextures)+"\n"+kStill,CloudAir::kTextures+1,3,Kind::Blend,"giant wave in the sea before it"); spray_=make(spray,air+kSpray,CloudAir::kTextures,3,Kind::Blend,"giant wave, spray");
         std::vector<float> v; std::vector<std::uint16_t> k;
         for (int j=0;j<=ny_;++j) for (int i=0;i<=nx_;++i) { v.push_back(float(i)); v.push_back(float(j)); }
         for (int j=0;j<ny_;++j) for (int i=0;i<nx_;++i) { const int a=j*(nx_+1)+i; for (int q:{a,a+1,a+nx_+2,a,a+nx_+2,a+nx_+1}) k.push_back(std::uint16_t(q)); }
@@ -78,6 +80,7 @@ public:
         // Water stays where it is while a wave goes through it: ripples belong to places, not to the wave. Counted from the eye, or single floats would shake.
         const double e=lon*round, n=lat*f.radius; for (int i=0;i<10;++i) { const double cell=kCell/double(1<<i), run=std::sqrt(9.81*cell/(2*planet::kPi))*std::fmod(f.seconds,36000.), turn=.7+i*2.4; const auto in=[&](double v) { return float(v-std::floor(v/kCell)*kCell); };
             (&u.drift[i/2].x)[i%2*2]=in(e+run*std::cos(turn)); (&u.drift[i/2].x)[i%2*2+1]=in(n+run*std::sin(turn)); }
+        u.place={float(e-std::floor(e/kCell)*kCell),float(n-std::floor(n/kCell)*kCell),float(std::fmod(f.seconds,36000.)),0};
         for (int k=-kMost;k<=kMost;++k) {
             const double off=near+k*step-lon, far=std::fabs(off)*round; if (far>sight+spec_.back*8 || std::fabs(off)>1.4) continue;
             const double at=-off*round-aside(n); u.ridge={float(off),float(at),0,0};
@@ -96,7 +99,7 @@ public:
     void opaque(gfx::Device& dev, const Frame& f) override { if (const Air* a=lights(f)) for (auto& u:shown_) one(dev,lit_,clipOf(dev,f),a,u); }
     void blend(gfx::Device& dev, const Frame& f) override {
         const Air* a=lights(f); if (!a) return;
-        for (auto& o:over_) { if (o.before) one(dev,still_,clipOf(dev,f),a,o.still); one(dev,spray_,clipOf(dev,f),a,o.spray); }
+        for (auto& o:over_) { if (o.before) { dev.setTexture(CloudAir::kTextures,f.groundSheet); o.still.lens={1.f/float(f.width),1.f/float(f.height),0,0}; one(dev,still_,clipOf(dev,f),a,o.still); } one(dev,spray_,clipOf(dev,f),a,o.spray); }
     }
     int host() const override { return body_; }
     bool moves() const { return !shown_.empty(); }
@@ -109,7 +112,7 @@ public:
 private:
     static constexpr double kGone=3e5, kSink=1.5, kCell=512, kBanner=4200;    // m: from here up no wave is seen; its foot lies so deep in the sea; the longest ripple; so far behind the crest its spray hangs
     static constexpr int kMost=4;
-    struct Uniforms { float clip[16]; float4 x, y, z, at, form, ridge, drift[5]; float columns[34*4], rows[51*4]; };
+    struct Uniforms { float clip[16]; float4 x, y, z, at, form, ridge, drift[5], place, lens; float columns[34*4], rows[51*4]; };
     struct Over { Uniforms still, spray; bool before; };
     static double ease(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
     // The same three as in kShape below. Steepest just under the crest, hollow towards the foot: a slope that falls e times in so many metres, its top rounded.
@@ -138,11 +141,13 @@ private:
     // sX, sY, sZ: east, north, up at the eye in the scene; w: radius, metres in a scene unit, height of the eye. sAt: sine and cosine of its latitude, metres
     // from the equator, metres to the north and south that are drawn. sForm: height, front, back, a pixel at one metre. sRidge: the crest from the eye, radians of
     // longitude; the eye from the crest, m. sDrift: the ripples. sColumns, sRows: metres from the crest and from the eye's own parallel of the points of the mesh.
-    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 sClip; vec4 sX,sY,sZ,sAt,sForm,sRidge,sDrift[5],sColumns[34],sRows[51]; };\n";
+    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 sClip; vec4 sX,sY,sZ,sAt,sForm,sRidge,sDrift[5],sPlace,sLens,sColumns[34],sRows[51]; };\n";
     static constexpr const char* kShape=R"(
 float waveAside(float y){ return 1500.*sin(y/47000.)+420.*sin(y/13000.+2.)+130.*sin(y/2900.+1.)+40.*sin(y/1070.+4.); }
 float waveTall(float y){ return sForm.x*(1.-smoothstep(.87,1.26,abs(y)/sX.w))*(.84+.06*sin(y/31000.)+.045*sin(y/9300.+1.)+.035*sin(y/3700.+3.)+.02*sin(y/1500.+5.)); }
 float waveBell(float s){ float r=s<0.?110.:420.; return exp(-(sqrt(s*s+r*r)-r)/(s<0.?sForm.y:sForm.z)); }
+// The sea draws back before a crest, as before a tsunami: its level, m.
+float waveEbb(float s){ return -4.*smoothstep(-13000.,-6000.,s); }
 float waveHigh(float s,float y){ return waveTall(y)*waveBell(s)-1.5; }
 float sprayTop(float s){ return 260.*smoothstep(-160.,60.,s)*(1.-smoothstep(1800.,4200.,s)); }
 )";
@@ -171,12 +176,6 @@ float waveClear(float s,float h,float y,vec3 up,vec3 east){ if(s>=-20.) return 1
 // How much of what a ray along `to`, from a place s before the crest and h over the sea, meets is the slope of the wave; soft: slopes too small to see. waveWall: what comes from there.
 float waveMet(vec3 to,float s,float h,float y,vec3 up,vec3 east,float soft){ float z=dot(to,up), l=max(length(to-up*z),1e-3), way=dot(to,east)/l; if(s>-60.||way<.02) return 0.; return smoothstep(-soft,soft,(waveTall(y)-h)*way/(60.-s)-z/l-soft*.4); }
 vec3 waveWall(vec3 E,vec3 sky,vec3 up,vec3 east){ return (vec3(.030,.044,.046)*(E*max(dot(normalize(up-east),S0()),0.)+sky*.75)+sky*.06)*.3183; }
-uint mixed(uvec3 q){ uint h=q.x*374761393u+q.y*668265263u+q.z*2246822519u; h=(h^(h>>13))*1274126177u; return h^(h>>16); }
-float grain(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.-2.*f); uvec3 q=uvec3(ivec3(i)); vec4 a, b; for(int k=0;k<4;k++){ uvec3 c=uvec3(uint(k&1),uint(k>>1),0u); a[k]=float(mixed(q+c)&65535u); b[k]=float(mixed(q+c+uvec3(0u,0u,1u))&65535u); }
-  vec4 m=mix(a,b,f.z)/65535.; vec2 n=mix(m.xz,m.yw,f.x); return mix(n.x,n.y,f.y); }
-)";
-    static constexpr const char* kLit=R"(
-in vec3 vPos; in vec4 vWave; layout(location=0) out vec4 o;
 vec2 rnd(vec2 c){ uvec2 q=uvec2(ivec2(c)); uint h=q.x*374761393u+q.y*668265263u; h=(h^(h>>13))*1274126177u; h^=h>>16; float a=float(h&65535u)*9.5873799e-5; return vec2(cos(a),sin(a)); }
 // Soft noise that repeats after n cells, and its slopes.
 vec3 ripple(vec2 p,vec2 n){ vec2 i=floor(p), f=p-i, u=f*f*f*(f*(f*6.-15.)+10.), du=30.*f*f*(f*(f-2.)+1.); vec2 i0=mod(i,n), i1=mod(i+1.,n);
@@ -184,6 +183,12 @@ vec3 ripple(vec2 p,vec2 n){ vec2 i=floor(p), f=p-i, u=f*f*f*(f*(f*6.-15.)+10.), 
   return vec3(A+u.x*(B-A)+u.y*(C-A)+u.x*u.y*k, a+u.x*(b-a)+u.y*(c-a)+u.x*u.y*(a-b-c+d)+du*(vec2(B-A,C-A)+u.yx*k)); }
 // The same in cells of `cell` metres, north and east; 512 of both have to be whole cells.
 float drawn(vec2 cell,vec2 at){ return ripple(at/cell,512./cell).x; }
+uint mixed(uvec3 q){ uint h=q.x*374761393u+q.y*668265263u+q.z*2246822519u; h=(h^(h>>13))*1274126177u; return h^(h>>16); }
+float grain(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.-2.*f); uvec3 q=uvec3(ivec3(i)); vec4 a, b; for(int k=0;k<4;k++){ uvec3 c=uvec3(uint(k&1),uint(k>>1),0u); a[k]=float(mixed(q+c)&65535u); b[k]=float(mixed(q+c+uvec3(0u,0u,1u))&65535u); }
+  vec4 m=mix(a,b,f.z)/65535.; vec2 n=mix(m.xz,m.yw,f.x); return mix(n.x,n.y,f.y); }
+)";
+    static constexpr const char* kLit=R"(
+in vec3 vPos; in vec4 vWave; layout(location=0) out vec4 o;
 void main(){
   float s=vWave.x, y=vWave.y, Y=y+sAt.z, h=vWave.z; if(h<.3) discard;
   float dist=length(vPos)*sY.w; vec3 d=normalize(vPos), up=normalize(vPos*sY.w+aEye.xyz), V=-d, S=S0();
@@ -202,9 +207,9 @@ void main(){
   // The slope before the crest leans over what lies under it and sees half of the sky at most.
   float open=.5+.5*dot(normalize(up-east*hs),up); vec3 Ed=E*max(dot(N,S),0.)*.95+sky*open;
   // The mirror of the sky, brighter to the horizon; what looks down is the sea before the wave.
-  vec3 R=reflect(d,N); float rise=dot(R,up), fr=.02+.98*pow(1.-nv,5.)/(1.+30.*lost); vec3 mirror=sky*.3183*mix(1.35,.75,smoothstep(0.,.8,rise))*mix(.25,1.,smoothstep(-.35,.05,rise));
+  vec3 R=reflect(d,N); float rise=dot(R,up), fr=.02+.98*pow(1.-nv,5.)/(1.+30.*lost); vec3 mirror=mix(sky,vec3(dot(sky,vec3(.33))),.4)*.3183*mix(1.35,.75,smoothstep(0.,.8,rise))*mix(.25,1.,smoothstep(-.35,.05,rise));
   float met=waveMet(R,s,h,Y,up,east,.12); mirror=mix(mirror,waveWall(airSunAt(r,mu)*cloudLit(vPos,1.),sky,up,east),met);
-  vec3 H=normalize(V+S); float a2=.03+lost*2., ch=max(dot(N,H),1e-3), c2=ch*ch, Dg=exp(-(1.-c2)/(c2*a2))/(3.14159*a2*c2*c2), F=.02+.98*pow(1.-max(dot(V,H),0.),5.), ns=max(dot(N,S),0.); vec3 glit=E*min(F*Dg/(4.*max(nv,.1)*max(ns,.1)+.004)*ns,.55);
+  vec3 H=normalize(V+S); float a2=.03+lost*2., ch=max(dot(N,H),1e-3), c2=ch*ch, Dg=exp(-(1.-c2)/(c2*a2))/(3.14159*a2*c2*c2), F=.02+.98*pow(1.-max(dot(V,H),0.),5.), ns=max(dot(N,S),0.); vec3 glit; { float g0=F*Dg/(4.*max(nv,.1)*max(ns,.1)+.004)*ns*(.55+.9*smoothstep(-.35,.45,rough+drawn(vec2(64.,16.),vec2(y,vWave.w)+sDrift[1].yx))); glit=E*g0*.32/(g0+.32); }
   // Cold grey-green water that carries the silt it has torn off the bed; only the last metres under the crest are thin enough to glow with the star behind them.
   float q=clamp(h/max(T,1.),0.,1.), back=max(dot(d,S),0.), sun=cloudLit(vPos,1.); vec3 Es=airSunAt(r,mu)*sun, body=vec3(.020,.034,.036)/3.14159*Ed;
   body+=Es*.3183*vec3(.012,.055,.050)*smoothstep(.965,1.,q)*(s<90.?1.:0.)*(.15+.85*back*back)*(1.-.5*ns);
@@ -216,7 +221,7 @@ void main(){
   // From afar the webs run together into pale bands that hang down from the crest.
   float some=drawn(vec2(512.,512.),a0+sDrift[0].yx*.5+bend*90.), bands=smoothstep(.0,.6,fold.x*.8+furrow.x*.6+patches*.45+some*.9-.05)*smoothstep(.10,.85,q)*steep*(.55+.45*(1.-fine));
   float front=s<0.?1.:.45, torn=drawn(vec2(64.,32.),web)+.6*drawn(vec2(16.,16.),a0+sDrift[2].wz)*fine, top=smoothstep(.93,1.,q+torn*.035)*(s<0.?1.:smoothstep(900.,60.,s));
-  float white=clamp(mix(.035,cap*.6,fine)*(.35+.65*steep)*front+net*.34*steep*front+bands*.20*front+top*(.35+.5*smoothstep(-.35,.35,torn)),0.,.92);
+  float white=clamp(mix(.035,cap*.6,fine)*(.35+.65*steep)*front+net*.34*steep*front+bands*.20*front+(s<0.?smoothstep(5.,.8,h+torn*3.)*(.15+.6*smoothstep(-.1,.45,torn+rough*.2)):0.)+top*(.35+.5*smoothstep(-.35,.35,torn)),0.,.92);
   vec3 L=mix(body*(1.-fr)+mirror*fr+glit,vec3(.80,.83,.84)*.3183*(E*max(dot(N,S)*.7+.2,0.)+Es*.16*back*back*top+sky*open),white);
   vec3 hL,hT; airThrough(d,dist,hL,hT); L=L*hT+hL; if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=sky*.02;
   o=vec4(rtsEncodeScene(L),1.); }
@@ -228,8 +233,17 @@ void main(){ float s=vWave.x, Y=vWave.y+sAt.z; if(waveHigh(s,Y)>.3) discard; flo
   float z=max(-dot(d,up),1e-4), share=waveMet(d+2.*up*z,s,0.,Y,up,east,.10);
   float nv=clamp(z+.05,0.,1.), fr=.02+.98*pow(1.-nv,5.), mu=dot(S0(),up); float open=cloudLit(vPos,1.); vec3 E=airSunAt(aSize.x,mu)*open*max(mu,0.), sky=airSky(mu);
   float dir=dot(E,vec3(.33)), dif=dot(sky,vec3(.33)), mirror=fr*dif*.38, bed=(1.-fr)*.028*(dir+dif), a=share*mirror/max(mirror+bed,1e-6), dark=(1.-waveClear(s,0.,Y,up,east))*(1.-fr*.55)*dir/max(dir+dif,1e-6);
-  vec3 hL,hT; airThrough(d,dist,hL,hT); float fade=smoothstep(-22.,-15.,s/sForm.x*1.), k=(1.-(1.-a)*(1.-dark))*fade; vec3 L=waveWall(airSunAt(aSize.x,mu)*open,sky,up,east)*share*fr*fade; k*=dot(hT,vec3(.33)); if(k<.003) discard;
-  o=vec4(rtsEncodeScene(L*hT),k); }
+  vec3 hL,hT; airThrough(d,dist,hL,hT); float fade=smoothstep(-22.,-15.,s/sForm.x*1.), k=(1.-(1.-a)*(1.-dark))*fade; vec3 L=waveWall(airSunAt(aSize.x,mu)*open,sky,up,east)*share*fr*fade; k*=dot(hT,vec3(.33)); 
+  // Where the sea has drawn back the bed lies bare: wet silt, a film of water that still runs off it, pools and froth at the edge of what is left.
+  vec4 bed0=texture(tBed,gl_FragCoord.xy*sLens.xy); float over=bed0.a-waveEbb(s)*(1.-smoothstep(.87,1.26,abs(Y)/sX.w)), bare=bed0.a<0.?smoothstep(-.02,.03,over):0.; vec3 base=vec3(0.);
+  if(bare>0.){ vec2 a0=vec2(vWave.y+sPlace.y,vWave.w+sPlace.x), run=vec2(0.,sPlace.z*2.2); float pixel=dist*sForm.w/max(z,.03), fine=smoothstep(8.,2.,pixel), wide=drawn(vec2(32.,128.),a0)+.6*drawn(vec2(8.,16.),a0+vec2(3.,5.))*fine, streak=drawn(vec2(2.,16.),a0-run+wide*3.)*smoothstep(1.5,.3,pixel);
+    vec3 fur=ripple((a0+vec2(wide*1.5,0.))/vec2(4.,.5),vec2(128.,1024.))*smoothstep(.25,.06,pixel), grit=ripple(a0/.25,vec2(2048.))*smoothstep(.12,.03,pixel);
+    float film=clamp(smoothstep(.9,.0,over)+smoothstep(-.02,.22,wide+streak*.35-fur.x*.35),0.,1.), clear=waveClear(s,0.,Y,up,east); vec3 light=E*clear+sky*(1.-.3*share), alb=bed0.rgb*mix(.62,.42,film)*(1.+(.7*fur.z*.3+grit.x*.5)*(1.-.8*film));
+    float sheen=fr*mix(.35,1.,film)*(1.-.35*abs(streak)); vec3 mirror=mix(mix(sky,vec3(dif),.55)*.3183*1.1,waveWall(airSunAt(aSize.x,mu)*open,sky,up,east),share); vec3 hs=normalize(S0()-d); float glint=mix(18.,160.,film)*pow(max(dot(hs,up),0.),mix(90.,900.,film));
+    base=alb*light*.3183*(1.-fr)+mirror*sheen+E*clear*min(glint*.02,.6)*film;
+    float froth=(smoothstep(.16,.03,over)*smoothstep(-.1,.25,drawn(vec2(2.,4.),a0-run*.3)+.5*drawn(vec2(.5,1.),a0))*.55*smoothstep(3.,.8,pixel)+smoothstep(.55,.8,wide+streak)*smoothstep(.0,.3,fur.x*.6+drawn(vec2(1.,2.),a0-run*.3)+.6*drawn(vec2(.25,.25),a0))*.3)*fine; base=mix(base,vec3(.78,.80,.80)*.3183*light,froth); base=base*hT+hL; }
+  if(max(k,bare)<.003) discard;
+  o=vec4(rtsEncodeScene(L*hT)*(1.-bare)+rtsEncodeScene(base)*bare,mix(k,1.,bare)); }
 )";
     // Drops hang where the wave has thrown them while it goes on at a hundred metres a second: a banner behind the crest, long streaks in it. A walk from the hull of it down the ray.
     static constexpr const char* kSpray=R"(

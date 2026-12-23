@@ -31,6 +31,7 @@ def main():
     # What the film gives: waves of 4,000 feet every hour over a sea without land, 130 % and 80 % of the Earth's gravity, 67 hours of day and of night.
     miller, mann, edmunds = (planets[f"film-{k}"] for k in ("miller", "mann", "edmunds"))
     assert miller["surge"]["heightM"] == 1200 and miller["surge"]["hours"] == 1 and miller["numbers"]["sea"] == "water" and miller["dayHours"] == 0
+    assert miller["numbers"]["shallowM"] == .5 and miller["numbers"]["deepM"] == 30      # both told on the page
     assert abs(miller["numbers"]["gravityG"] - 1.3) < .02 and abs(mann["numbers"]["gravityG"] - .8) < .02
     assert mann["dayHours"] == 134 and mann["numbers"]["climate"] == "frozen" and mann["numbers"]["surfaceC"] < -40
     assert edmunds["numbers"]["climate"] == "temperate" and 5 < edmunds["numbers"]["surfaceC"] < 30
