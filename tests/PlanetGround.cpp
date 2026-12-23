@@ -285,6 +285,7 @@ void heights(Ground& g) {
         pond(up-5,17); check(h.at(d,step,q) && h.lake(d,q.height,level),"what a survey put over the water is water",q.height-up);
         pond(up-5,1); check(h.at(d,step,q) && std::fabs(q.height-up)<.1 && !h.lake(d,q.height,level),"a shore stays land",q.height-up);
         pond(up+1e4+30,1); check(h.at(d,step,q) && h.lake(d,q.height,level) && std::fabs(level-up-30)<.1,"a lake over its measured bed",level-up);
+        bool open=true; h.lake(d,q.height,level,&open); check(!open,"an ordinary lake freezes",0); pond(up+2e4,17); check(h.lake(d,up-9,level,&open) && open && std::fabs(level-up)<.1,"a deep lake stays open",level-up); pond(up+1e4+30,1);
         check(!h.sunken(d),"a high lake is not below the sea",up); pond(-40,17); check(h.sunken(d),"a lake below the sea",0);
         const std::vector<std::uint8_t> torn(100); check(!h.lakes(where,torn),"a torn list of lakes",0); check(h.lakes(none,none),"no lakes",0);
     }
