@@ -264,28 +264,31 @@ vec3 mcClump(ivec2 b,vec2 p,float px,uint k){ vec3 sum=vec3(0); float size=.0062
 // mcBedC: shares of dark, amber and pale grains; the rest have the colour of the ground, and so has their mean; how grey the dark and the amber are.
 // alb, n, rough, sky, lit: what the larger relief gives, changed in place; h: the normal in the chart, v to the eye, sun to the star.
 void mcBed(int i,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout vec3 alb,inout vec3 h,inout float rough,inout float sky,inout float lit){
-  vec4 A=mcBedA[i],B=mcBedB[i]; float D=A.x; if(D<=0.) return; uint key=uMcK[i].x; vec3 w=normalize(vec3(v.xy,max(v.z,.16)));
+  vec4 A=mcBedA[i],B=mcBedB[i]; float D=A.x; if(D<=0.) return; px*=mix(1.,sqrt(max(v.z,.1)),.7);      // seen aslant a grain is as wide as ever, if not as long
+  uint key=uMcK[i].x; vec3 w=normalize(vec3(v.xy,max(v.z,.16)));
   float fine=smoothstep(1.4,3.6,D/px),some=smoothstep(1.4,3.6,D*1.7/px),gran=smoothstep(1.6,4.,.0011/px);
   // Grains too small to be seen one by one still lie in clumps, so the ground does not turn smooth where they end.
   vec3 heaps=mcClump(block,p,px,key+90u),clump=heaps*(1.-fine*.85); h=normalize(h+vec3(clump.xy*.16,0)); alb*=1.+clump.z*.16;
+  // Between the sheet, whose finest mark is a millimetre, and the grain: loose ground is rough at every size, so it does not blur on the way down.
+  { vec3 q=macroGrit(key+95u,block,p,.0024,px)*(1.-.7*fine); h=normalize(h+vec3(q.xy*.07,0)); alb*=1.+q.z*.13; }
   if(gran<=0.) return;
   McHit hit=McHit(-1e9,vec3(0,0,1),uvec2(0),0.,0.); float far=.02;
   // Dust fills the bed up to a level that rises and falls.
-  float swell=mcNoise(block,p,.015625,41u)*.6+mcNoise(block,p,.00390625,42u)*.4,level=D*mix(-1.2,1.5,smoothstep(0.,1.,B.y+(swell-.5)*.9*B.y));
+  float swell=mcNoise(block,p,.015625,41u)*.6+mcNoise(block,p,.00390625,42u)*.4,level=D*mix(-1.8,1.5,smoothstep(0.,1.,B.y+(swell-.5)*.9*B.y));
   hit.t=level/w.z; bool grain=false; McHit bare=hit;
   if(B.z>0.){ mcPile(block,.0088,B.z*.5,vec2(.10,.30),vec2(.02,.10),A.z*.7,A.w,key+11u,vec3(p,0),w,-far,far,hit); mcPile(block,.0034,B.z,vec2(.10,.30),vec2(.0,.12),A.z*.8,A.w,key+12u,vec3(p,0),w,-far,far,hit); }
-  if(some>0.) mcPile(block,D*2.7,A.y,vec2(.28,.46),vec2(-.10,.10),A.z,A.w,key+13u,vec3(p,0),w,-far,far,hit);
-  if(fine>0.){ mcPile(block,D*1.02,1.,vec2(.36,.60),vec2(-.34,.16),A.z,A.w,key+14u,vec3(p,0),w,-far,far,hit); if(hit.t<0.) mcPile(block,D*.90,1.,vec2(.40,.62),vec2(-.95,-.45),A.z,A.w,key+15u,vec3(p,0),w,-far,far,hit); }
-  grain=hit.t>bare.t; float seen=grain?smoothstep(1.4,3.6,2.*hit.r/px):0.; vec3 at=vec3(p,0)+w*hit.t; vec3 grit=macroGrit(key+77u,block,at.xy,.0005,px);
+  if(some>0.) mcPileTurned(block,D*1.9,.38+A.y*.5,vec2(.17,.44),vec2(-.24,.14),A.z,A.w,key+13u,vec3(p,0),w,-far,far,hit);
+  if(fine>0.){ mcPile(block,D*1.02,.74,vec2(.28,.60),vec2(-.42,.18),A.z,A.w,key+14u,vec3(p,0),w,-far,far,hit); if(hit.t<0.) mcPileTurned(block,D*.90,1.,vec2(.40,.62),vec2(-.95,-.45),A.z,A.w,key+15u,vec3(p,0),w,-far,far,hit); }
+  grain=hit.t>bare.t; float seen=grain?smoothstep(1.4,3.6,2.*hit.r/px):0.; vec3 at=vec3(p,0)+w*hit.t; vec3 grit=macroGrit(key+77u,block,at.xy,D*1.2,px);
   // The star reaches it past its neighbours?
   float shade=1.,cast_=1.; if(sun.z>.02){ McHit s=McHit(D*.10,vec3(0),uvec2(0),0.,0.); vec3 l=normalize(vec3(sun.xy,max(sun.z,.2))),o=at+hit.n*D*.03; float e=D*.10;
-    if(fine>0.){ mcPile(block,D*1.02,1.,vec2(.36,.60),vec2(-.34,.16),A.z,A.w,key+14u,o,l,e,far,s); if(s.t<=e) mcPile(block,D*2.7,A.y,vec2(.28,.46),vec2(-.10,.10),A.z,A.w,key+13u,o,l,e,far,s); }
-    if(s.t>e&&s.id!=hit.id) shade=B.x*.55;
+    if(fine>0.){ mcPile(block,D*1.02,.74,vec2(.28,.60),vec2(-.42,.18),A.z,A.w,key+14u,o,l,e,far,s); if(s.t<=e) mcPileTurned(block,D*1.9,.38+A.y*.5,vec2(.17,.44),vec2(-.24,.14),A.z,A.w,key+13u,o,l,e,far,s); }
+    if(s.t>e&&s.id!=hit.id) shade=max(B.x*.55,.30);
     if(B.z>0.){ s.t=e; mcPile(block,.0034,B.z,vec2(.10,.30),vec2(.0,.12),A.z*.8,A.w,key+12u,o,l,e,far,s); mcPile(block,.0088,B.z*.5,vec2(.10,.30),vec2(.02,.10),A.z*.7,A.w,key+11u,o,l,e,far,s); if(s.t>e&&s.id!=hit.id) cast_=0.; }
     if(grain&&hit.r>D*1.2) cast_*=smoothstep(-.02,.42,dot(hit.n,sun)); cast_=max(cast_,B.x*.85); }
-  float deep=clamp((at.z-max(level,-D*.8))/(D*.9)+.10,0.,1.),open=mix(.30,1.,deep);
-  if(grain){ vec4 e=mcBytes(hit.id.y*0x9E3779B1u^hit.id.x); vec4 M=mcBedC[i]; float c1=M.x,c2=c1+M.y,c3=c2+M.z; vec3 K1=mix(vec3(.56,.53,.50),vec3(.52),M.w),K2=mix(vec3(1.48,.98,.66),vec3(1.25,1.18,1.05),M.w); const vec3 K3=vec3(1.95,1.80,1.55); vec3 k=e.y<c1?K1:e.y<c2?K2:e.y<c3?K3:vec3(1); k/=1.+(K1-1.)*M.x+(K2-1.)*M.y+(K3-1.)*M.z; if(hit.r>D*1.5) k=mix(k,vec3(dot(k,vec3(.3333))),.35)*.5+.5; float body=.78+.44*e.x;
-    vec3 stone=alb*k*body*(1.+grit.z*.35); alb=mix(alb,stone,seen); vec3 N=normalize(hit.n+vec3(grit.xy*.16,0)); N=normalize(mix(N,sun,B.x*.30)); h=normalize(mix(h,N,seen)); rough=mix(rough,mix(.88,.34,B.w*step(.45,e.z)),seen); }
+  float deep=clamp((at.z-max(level,-D*.8))/(D*.9)+.10,0.,1.),open=mix(.42,1.,deep);
+  if(grain){ vec4 e=mcBytes(hit.id.y*0x9E3779B1u^hit.id.x); vec4 M=mcBedC[i]; float c1=M.x,c2=c1+M.y,c3=c2+M.z; vec3 K1=mix(vec3(.70,.68,.66),vec3(.62),M.w),K2=mix(vec3(1.22,1.01,.86),vec3(1.16,1.12,1.04),M.w); const vec3 K3=vec3(1.50,1.45,1.36); vec3 k=e.y<c1?K1:e.y<c2?K2:e.y<c3?K3:vec3(1); k/=1.+(K1-1.)*M.x+(K2-1.)*M.y+(K3-1.)*M.z; if(hit.r>D*1.1) k=mix(k,vec3(dot(k,vec3(.3333))),.35)*.5+.5; float body=.86+.28*e.x;
+    vec3 stone=alb*k*body*(1.+grit.z*.5); alb=mix(alb,stone,seen); vec3 N=normalize(hit.n+vec3(grit.xy*.34,0)); N=normalize(mix(N,sun,B.x*.30)); h=normalize(mix(h,N,seen)); rough=mix(rough,mix(.88,.34,B.w*step(.45,e.z)),seen); }
   else { h=normalize(h+vec3(grit.xy*.10*gran+heaps.xy*.16*fine,0)); alb*=mix(1.,.92+.16*swell,gran*B.y)*(1.+heaps.z*.18*fine); }
   float all_=grain?seen:fine; sky*=mix(1.,open,all_); lit*=mix(1.,shade,all_)*mix(1.,cast_,gran); alb*=mix(1.,1.42,fine*(1.-B.y)); alb/=max(1.,max(alb.r,max(alb.g,alb.b))/.97); }
 #endif
