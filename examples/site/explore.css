@@ -155,7 +155,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore .g-in{right:calc(var(--edge) + clamp(330px,27vw,430px) + 128px);bottom:64px}.explore.near .g-in{right:auto;left:var(--edge);bottom:20px}.explore.reading .g-in{display:none}
 @media(min-width:821px){.explore .g-in.far{bottom:auto;top:190px}}
 /* The instruments and the time of day speak of the surface: inside, the panel has its own numbers */
-.explore.within :is(.thermo,.mano,.daytime,.spots){visibility:hidden}
+.explore.within :is(.thermo,.mano,.daytime,.spots,.epochs,.spot){visibility:hidden}
 @media(max-width:1100px) and (min-width:821px){.explore .g-in{right:calc(var(--edge) + 330px);bottom:20px}}
 .gauge.known small{display:block!important}.gauge.known canvas{display:none}
 @media(max-height:830px) and (min-width:821px){.gauge.known small{font-size:12px;line-height:1.25;margin-top:1px}}
