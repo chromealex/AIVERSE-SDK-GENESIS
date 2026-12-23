@@ -6,7 +6,7 @@ window.GENESIS_BEGUN=true;
 // A file of the page that did not come, or came empty, is asked for again; without holes, neutron stars and sound the rest goes on.
 const again=(...list)=>Promise.all(list.map(([src,name])=>window[name]?0:GENESIS_LOAD(src,name)));
 await again(['site.js','SITE'],['atlas/star.js','GenesisStar'],['article.js','GenesisArticle'],['satellites.js','GENESIS_SATELLITES']);
-await again(['holes.js','GenesisHoles'],['neutrons.js','GenesisNeutrons'],['suns.js','GenesisSuns'],['rogues.js','GenesisRogues'],['guests.js','GenesisGuests'],['clusters.js','GenesisClusters'],['nebulae.js','GenesisNebulae'],['galaxies.js','GenesisGalaxies']).catch(e=>console.warn(e));
+await again(['skies.js','GenesisSkies'],['holes.js','GenesisHoles'],['neutrons.js','GenesisNeutrons'],['suns.js','GenesisSuns'],['rogues.js','GenesisRogues'],['guests.js','GenesisGuests'],['clusters.js','GenesisClusters'],['nebulae.js','GenesisNebulae'],['galaxies.js','GenesisGalaxies']).catch(e=>console.warn(e));
 const $=s=>document.querySelector(s),S=window.SITE,box=$('#top'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const forms={},fmt=(x,d=0)=>(forms[T.locale+d]=forms[T.locale+d]||new Intl.NumberFormat(T.locale,{maximumFractionDigits:d})).format(x).replace('-','\u2212');      // asked for with every frame: one maker of numbers for all
