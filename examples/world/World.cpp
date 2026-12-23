@@ -266,7 +266,7 @@ public:
     void addTraffic(bool phone) {
         auto t=std::make_unique<Traffic>(-1,[](const std::string& name) { return pageFile(("traffic/"+name).c_str()); },
             [](const std::string& name, std::string& out) {
-                const std::string path="/craft/traffic/"+name; { std::ifstream in(path,std::ios::binary); if (!in) return false; out.assign(std::istreambuf_iterator<char>(in),{}); }
+                const std::string path="/craft/traffic/"+name; { std::ifstream in(path,std::ios::binary); if (!in) return false; in.seekg(0,std::ios::end); out.resize(std::size_t(in.tellg())); in.seekg(0); in.read(out.data(),std::streamsize(out.size())); }
                 if (name=="models.bin") std::remove(path.c_str());      // read once, 6 MB
                 return true;
             },
@@ -290,7 +290,7 @@ public:
             [](const std::string& name, std::string& out) {
                 std::ifstream in("/craft/"+name,std::ios::binary);
                 if (!in) return false;
-                out.assign(std::istreambuf_iterator<char>(in),{});
+                in.seekg(0,std::ios::end); out.resize(std::size_t(in.tellg())); in.seekg(0); in.read(out.data(),std::streamsize(out.size()));
                 return true;
             },
             [this](int body, Vec dir, double) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) || !extra[std::size_t(body)].globe ? h : NAN; },
