@@ -14,8 +14,9 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), esc = s => String(s ?? '
 const once = {}, script = u => once[u] = once[u] || new Promise((ok, no) => { const s = document.createElement('script'); s.src = u + V; s.onload = ok; s.onerror = () => { delete once[u]; no(new Error(u)); }; document.head.append(s); });
 const icon = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
-const el = document.createElement('section'); el.className = 'epochs glass'; el.id = 'epochs'; el.hidden = true;
-el.innerHTML = `<div class="head"><button type="button" class="glass-round run">${icon('<path class="go-on" d="M8 5.5v13l10.5-6.500z" fill="currentColor"/><path class="halt" d="M8.500 6v12M15.500 6v12"/>')}</button>
+const el = document.createElement('section'); el.className = 'epochs glass folded'; el.id = 'epochs'; el.hidden = true;
+el.innerHTML = `<button type="button" class="fold" aria-expanded="false">${icon('<circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M21 12a9 9 0 1 1-2.640-6.360M21 3.500v4.500h-4.500"/>')}<span></span><b></b></button>
+<div class="head"><button type="button" class="glass-round run">${icon('<path class="go-on" d="M8 5.5v13l10.5-6.500z" fill="currentColor"/><path class="halt" d="M8.500 6v12M15.500 6v12"/>')}</button>
 <div class="age"><small></small><div><b></b><span class="when"></span></div></div><button type="button" class="now"></button><button type="button" class="all">${icon('<circle cx="12" cy="12" r="2.6" fill="currentColor"/><ellipse cx="12" cy="12" rx="9.500" ry="4.600" transform="rotate(-18 12 12)"/>')}<span></span></button></div>
 <div class="rail"><canvas width="900" height="1"></canvas><canvas class="sunny" width="900" height="1"></canvas><div class="marks"></div><i class="today"></i><div class="dots"></div><i class="knob"></i><input type="range" min="0" max="10000" step="1"></div>
 <div class="say" aria-live="polite"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><p><b></b> <em></em> <span></span></p><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div>`;
@@ -109,6 +110,7 @@ function words() {
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
   for (const s of el.querySelectorAll('.step')) { const n = near(+s.dataset.step); s.disabled = n == null; s.title = n ? n.words()[0] : ''; s.setAttribute('aria-label', +s.dataset.step < 0 ? T('Предыдущее событие') : T('Следующее событие')); }
   input.value = Math.round(x * 1e4); input.setAttribute('aria-label', $('.age small').textContent); input.setAttribute('aria-valuetext', span(q) + '. ' + $('.when').textContent + '. ' + a);
+  $('.fold span').textContent = t == null ? $('.age small').textContent : $('.when').textContent; $('.fold b').textContent = span(q); $('.fold').setAttribute('aria-label', $('.age small').textContent + ': ' + span(q));
   $('.knob').style.left = x * 100 + '%'; el.classList.toggle('past', t != null); box.classList.toggle('epoch', t != null); box.classList.toggle('adrift', t != null && !!(story && story.data.drift));
 }
 const near = way => { const q = age(), l = [...events, { t: NOW(), words: () => [T('Сегодня')] }].sort((a, b) => a.t - b.t); return way < 0 ? l.filter(e => e.t < q - 1e-6).pop() : l.find(e => e.t > q + 1e-6); };
@@ -122,12 +124,30 @@ function dress() {      // the track: the planet from afar above, the light of i
   $('.dots').innerHTML = events.map(e => `<i style="left:${toX(e.t) * 100}%" title="${esc(e.words()[0])}"></i>`).join(''); $('.today').style.left = toX(NOW()) * 100 + '%'; words();
 }
 input.addEventListener('input', () => { const x = input.value / 1e4, n = toX(NOW()); set(Math.abs(x - n) < .006 ? null : toT(x)); });      // today catches the knob
-input.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && e.shiftKey) { e.preventDefault(); const n = near(d); if (n) set(n.t); } });
+input.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault();
+  if (e.shiftKey) { const n = near(d); if (n) set(n.t); } else { const x = clamp(toX(age()) + d * .01, 0, 1); set(Math.abs(x - toX(NOW())) < .006 ? null : toT(x)); } });      // a step longer than the reach of today
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('now')) set(null); else if (b.classList.contains('step')) { const n = near(+b.dataset.step); if (n) set(n.t); }
   else if (b.classList.contains('all')) overview(); });
 // The maps of other ages take seconds to open: they are asked for as soon as a hand comes near the scale.
 el.addEventListener('pointerenter', () => { if (t == null && story && view && world) view.ready(story, base, world.id).catch(() => {}); });
+
+// ---- folded, till a hand comes ------------------------------------------------------------------------------
+// A small plate with the age at rest. The mouse opens it by coming, a finger or a key by pressing; it closes when they are elsewhere, never in the middle of a drag.
+let wait = 0; const hot = () => el.matches(':hover');
+function unfold(on, ms = 0) {
+  clearTimeout(wait); if (ms) { wait = setTimeout(() => unfold(on), ms); return; }
+  if (on !== el.classList.contains('folded')) return; el.classList.toggle('folded', !on); box.classList.toggle('ages', on); $('.fold').setAttribute('aria-expanded', on);
+}
+el.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') unfold(true, 90); });
+el.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !e.buttons && !el.querySelector(':focus-visible')) unfold(false, 450); });
+addEventListener('pointerup', e => {      // let go away from it, after a drag
+  const r = el.getBoundingClientRect(); if (e.pointerType !== 'touch' && !el.classList.contains('folded') && !(e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)) unfold(false, 450); }, true);
+addEventListener('pointerdown', e => { if (!el.contains(e.target)) unfold(false); }, true);
+el.addEventListener('focusout', e => { if (e.relatedTarget && !el.contains(e.relatedTarget) && !hot()) unfold(false); });
+el.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.classList.contains('folded')) { e.stopPropagation(); unfold(false); $('.fold').focus(); } });
+$('.fold').addEventListener('click', () => unfold(true));
+$('.fold').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); e.stopPropagation(); unfold(true); input.focus(); });      // the scene has uses of its own for keys
 async function overview() { const x = window.GENESIS_EXPLORE; if (world.id !== 'sun') await x.go('sun'); view.go({ body: 'sun', lat: 32, lon: 0, distance: 3.2e12, tilt: 0, heading: 0, fly: !calm.matches }); }
 function play(on) { if (on === playing) return; playing = on; if (on) { if (age() >= END() - 1e-6) set(0, true); then = performance.now(); raf = raf || requestAnimationFrame(tick); } words(); }
 function tick(now) {      // the whole history in a minute and a half, slower beside an event

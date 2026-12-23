@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.GENESIS_V='?v=6aec6ffd29'</script>
+<head><script>window.GENESIS_V='?v=49dace897a'</script>
 <script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
 if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
 <meta charset="utf-8">
@@ -13,14 +13,14 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="home.css?v=6aec6ffd29">
-<link rel="stylesheet" href="explore.css?v=6aec6ffd29">
-<link rel="stylesheet" href="article.css?v=6aec6ffd29">
-<link rel="stylesheet" href="alive.css?v=6aec6ffd29">
-<link rel="stylesheet" href="stars.css?v=6aec6ffd29">
-<link rel="stylesheet" href="epochs.css?v=6aec6ffd29">
-<link rel="stylesheet" href="forge/forge.css?v=6aec6ffd29">
-<script src="atlas/i18n.js?v=6aec6ffd29"></script>
+<link rel="stylesheet" href="home.css?v=49dace897a">
+<link rel="stylesheet" href="explore.css?v=49dace897a">
+<link rel="stylesheet" href="article.css?v=49dace897a">
+<link rel="stylesheet" href="alive.css?v=49dace897a">
+<link rel="stylesheet" href="stars.css?v=49dace897a">
+<link rel="stylesheet" href="epochs.css?v=49dace897a">
+<link rel="stylesheet" href="forge/forge.css?v=49dace897a">
+<script src="atlas/i18n.js?v=49dace897a"></script>
 </head>
 <body>
 <header class="explore" id="top">
@@ -54,26 +54,26 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
-<script src="site.js?v=6aec6ffd29"></script>
-<script src="atlas/star.js?v=6aec6ffd29"></script>
-<script src="atlas/glass.js?v=6aec6ffd29"></script><script src="atlas/slide.js?v=6aec6ffd29"></script>
-<script src="atlas/daytime.js?v=6aec6ffd29"></script>
-<script src="atlas/lamp.js?v=6aec6ffd29"></script>
-<script src="atlas/touch.js?v=6aec6ffd29"></script>
-<script src="atlas/detail.js?v=6aec6ffd29"></script>
-<script src="atlas/manometer.js?v=6aec6ffd29"></script>
-<script src="atlas/thermometer.js?v=6aec6ffd29"></script>
-<script src="article.js?v=6aec6ffd29"></script>
-<script src="satellites.js?v=6aec6ffd29"></script>
-<script src="arc.js?v=6aec6ffd29"></script>
-<script src="holes.js?v=6aec6ffd29"></script>
-<script src="neutrons.js?v=6aec6ffd29"></script>
+<script src="site.js?v=49dace897a"></script>
+<script src="atlas/star.js?v=49dace897a"></script>
+<script src="atlas/glass.js?v=49dace897a"></script><script src="atlas/slide.js?v=49dace897a"></script>
+<script src="atlas/daytime.js?v=49dace897a"></script>
+<script src="atlas/lamp.js?v=49dace897a"></script>
+<script src="atlas/touch.js?v=49dace897a"></script>
+<script src="atlas/detail.js?v=49dace897a"></script>
+<script src="atlas/manometer.js?v=49dace897a"></script>
+<script src="atlas/thermometer.js?v=49dace897a"></script>
+<script src="article.js?v=49dace897a"></script>
+<script src="satellites.js?v=49dace897a"></script>
+<script src="arc.js?v=49dace897a"></script>
+<script src="holes.js?v=49dace897a"></script>
+<script src="neutrons.js?v=49dace897a"></script>
 <script>/* The scene on AIVERSE is on trial: ?scene=new opens it and the browser remembers that; a copy on the own computer opens it at once. Everybody else keeps the old viewer until the new one has passed its checks. ?scene=old forgets. */
 window.GENESIS_SCENE=(q=>{let kept='';try{if(q==='new')localStorage.setItem('genesis-scene','new');else if(q==='old')localStorage.removeItem('genesis-scene');kept=localStorage.getItem('genesis-scene');}catch(_){}
 return q==='new'||q!=='old'&&(kept==='new'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname))?'new':'old';})(new URLSearchParams(location.search).get('scene'));
 document.write('<script src="'+(GENESIS_SCENE==='new'?'explore':'explore-old')+'.js'+(window.GENESIS_V||'')+'"><\/script>'+(GENESIS_SCENE==='new'?'<script src="epochs.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
-<script src="sound.js?v=6aec6ffd29"></script>
-<script src="wildlife.js?v=6aec6ffd29"></script>
-<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 08:26 · 6171bab · ac2763e</small>
+<script src="sound.js?v=49dace897a"></script>
+<script src="wildlife.js?v=49dace897a"></script>
+<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">23.12.2026 09:02 · 87e912e · ac2763e</small>
 </body>
 </html>
