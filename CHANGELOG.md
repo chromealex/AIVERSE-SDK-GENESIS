@@ -7,7 +7,6 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - Cities: large bridges over water are built as they are: suspension, cable-stayed, arch, truss and opening bridges by the generator of the engine, where the map tells the structure and the places of piers and pylons after it ([docs](docs/cities.md#мосты-и-развязки)).
-||||||| 3ad6f8b7
 - Site: on a wide screen the panels over the picture begin at one line and end at another (`--line`, `--foot` in `examples/site/explore.css`): the clock, the scale of height with the globe under it, the thermometer and the manometer, the cards; the numbers of a card stand in one row.
 - World viewer: sprays of leaves no longer hang in the air beside their boughs. Limbs thinner than 5 cm and the shoots to every spray, which the models of trees left out, are drawn (`tools/plants/wood.cpp`, `Forest.h`, `ctest -R plant_twigs`); 15 kinds of trees and bushes, 6-25 % more to load for a kind.
 - [Sound on the site](docs/sound.md): neutron stars beat in the true time of their turning; other stars are no longer called the Sun, and giants are heard.
