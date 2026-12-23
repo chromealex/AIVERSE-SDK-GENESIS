@@ -9,7 +9,7 @@ async function pixels(blob, most = Infinity) {
 }
 
 // Measured heights: planet/Heights.h names what a tile lacks, here it is downloaded and unpacked.
-const SERVERS = ['https://s3.amazonaws.com/elevation-tiles-prod/', 'https://elevation-tiles-prod-eu.s3.eu-central-1.amazonaws.com/'];
+const SERVERS = ['https://s3.amazonaws.com/elevation-tiles-prod/', 'https://elevation-tiles-prod.s3.us-east-1.amazonaws.com/'];      // two doors of one store: its twin in Europe answers 403 to all since Dec 2026 at the latest
 const measured = {}, loading = new Map(); let server = 0, quiet = 0, bad = 0;
 const inflate = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 const put = a => { const p = ground._malloc(a.byteLength); ground.HEAPU8.set(a, p); return p; }, text = s => put(new TextEncoder().encode(s + '\0'));
@@ -52,7 +52,7 @@ function bring(body, name) {
       const [, z, x, y] = name.split('/').map(Number), b = await mapTile('base', z, x, y); held([b], p => ground._world_shore(bodies[body], z, x, y, p, b.length)); return;
     }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
-    let got; try { got = await load(SERVERS[server] + name + '.png'); } catch (e) { server = 1 - server; got = await load(SERVERS[server] + name + '.png'); }
+    const first = server; let got; try { got = await load(SERVERS[first] + name + '.png'); } catch (e) { got = await load(SERVERS[1 - first] + name + '.png'); server = 1 - first; }
     const raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
   })().finally(() => loading.delete(key));
   loading.set(key, t); return t;
