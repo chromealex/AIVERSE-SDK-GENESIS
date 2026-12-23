@@ -372,6 +372,15 @@ int main() {
       if(!(c.view().altitude<std::max(from*asked*2.5,1500.))) fail(what+": stuck"); if(most>.35) fail(what+": a jump"); if(how<3 && std::fabs(course::wrap(side()-north))>.1) fail(what+": turns by itself"); if(how==3 && std::fabs(course::wrap(side()-north))<.3) fail(what+": does not turn"); }
 
     // Another choice on the way, and a destination that is slow to load.
+    // From one foreign galaxy to another: M82, M31 and M51 where they stand. As calm as from the Earth, and no longer.
+    { using course::kKpc; Space g=s; const auto isle=[&](const char* id, double ra, double dec, double mpc, double kpc) {
+          B b; b.id=id; b.look=B::Place; b.radius=kpc*kKpc*.2; b.fit=5; b.at=course::sky(ra,dec)*(mpc*1e3*kKpc); g.bodies.push_back(b); return int(g.bodies.size())-1; };
+      const int m82=isle("galaxy-m82",148.97,69.68,3.53,6.6), m31=isle("galaxy-m31",10.68,41.27,.78,22), m51=isle("galaxy-m51",202.47,47.2,8.4,16); Test f{g}; f.date=w.date;
+      for(const auto [a,b]:{std::pair{earth,m31},{earth,m51},{m82,m31},{m31,m51},{m51,earth}}) {
+          const std::string what=g.bodies[std::size_t(a)].id+" to "+g.bodies[std::size_t(b)].id; Course c; c.start(f,a); for(int k=0;k<5;++k) c.step(f,dt); c.fly(f,b); Watch one; double t=0; one.see(f,c.view(),what);
+          while(c.flying() && t<60) { c.step(f,dt); t+=dt; one.see(f,c.view(),what); }
+          std::printf("%s: %.1f s, turn %.2f, jump %.3f, zoom %.3f\n",what.c_str(),t,one.turn,one.jump,one.zoom);
+          if(c.body()!=b || t<8 || t>19) fail(what+": "+std::to_string(t)+" s"); if(one.turn>3 || one.jump>.35) fail(what+": "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)); } }
     { Course c; c.start(w,earth); Watch one; c.step(w,dt); one.see(w,c.view(),"again"); c.fly(w,saturn); const int next[]={mars,iss,kepler,moon};
       for(int b:next) { for(int k=0;k<100;++k) { c.step(w,dt); one.see(w,c.view(),"again"); } c.fly(w,b); }
       for(int k=0;k<1500;++k) { c.step(w,dt); one.see(w,c.view(),"again"); }
