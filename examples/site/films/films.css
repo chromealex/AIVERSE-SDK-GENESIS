@@ -1,0 +1,5 @@
+/* «Планеты из фильмов» (films.js): the page of a place of a film in the tab «Атлас». */
+.films .view{width:100%;height:auto;aspect-ratio:18/11;object-fit:cover;border-radius:18px;margin:22px 0 6px;display:block}
+.films h3{font-size:21px;margin:26px 0 6px}
+.films button{margin:20px 10px 0 0;padding:11px 20px;border:0;border-radius:99px;background:#ffffff1c;color:#fff;font:inherit;font-size:16px;cursor:pointer}.films button:hover,.films button:focus-visible{background:#ffffff30}
+.films nav{display:flex;flex-wrap:wrap;gap:14px 22px;margin-top:32px}.films nav a{display:flex;flex-direction:column;align-items:center;gap:6px;color:#dbe2f2;text-decoration:none;font-size:15px}.films nav img{width:64px;height:64px;border-radius:50%;object-fit:cover}

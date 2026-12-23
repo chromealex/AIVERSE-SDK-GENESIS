@@ -25,8 +25,9 @@ const TOLD={
   'carina-nebula':'Одна из самых больших туманностей Галактики. В ней стоит Эта Киля, звезда, которая может взорваться.',
   'trifid-nebula':'Тёмные полосы пыли делят её на три части. Красный газ светится сам, голубая пыль рядом отражает свет звёзд.'};
 const make=({T,fmt,near2,bare})=>{
+  const skies=root.GenesisSkies&&root.GenesisSkies({T}),where=q=>skies?skies.line(q.ra,q.dec):'';      // skies.js
   const self={key:'nebula',chip:'Туманности'}; let grey=false;
-  function words(w){const q=w.nebula;w.title=T(q.name.ru);w.type=w.sub=T(KIND[q.kind]);w.line=T(TOLD[q.id]);w.about='';w.caption=T('Вид с Земли взят со снимка, глубина нарисована');
+  function words(w){const q=w.nebula;w.title=T(q.name.ru);w.type=w.sub=T(KIND[q.kind]);w.line=T(TOLD[q.id])+where(q);w.about='';w.caption=T('Вид с Земли взят со снимка, глубина нарисована');
     w.find=[w.title,q.name.en,q.name.ru,...q.also,...q.also.map(s=>s.replace(' ',''))].join(' ').toLowerCase();w.notes={heat:'',size:'',mass:'',light:''};return w;}
   const stars=s=>s.nebulae.map((q,i)=>words({id:q.id,set:'far',kind:'nebula',deep:self,nebula:q,inGalaxy:q.galaxy,parent:null,order:i,kids:[],moons:0,starK:9000,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY],radiusKm:q.half*PC,system:()=>null,thumb:`world/nebulae/${q.id}-face.webp`,links:[q.photo.page,...q.sources.map(s=>s.url)]}));
   const age=q=>q.born===1054?[T('Взрыв видели в {y} году',{y:q.born}),'']:q.born?[T('Взрыв случился около {y} года',{y:q.born}),T('оценка')]:q.kyr?[T('≈ {n} лет',{n:fmt(q.kyr*1000)}),T('оценка')]:q.myr?['≈ '+T('{n} млн лет',{n:near2(q.myr),w:fmt(q.myr*100)}),T('Возраст её молодых звёзд, оценка')]:null;

@@ -68,6 +68,9 @@ examples/world/data/milkyway.jpg is made from "Milky Way 360 equirectangular ren
 with foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,
 ESA/Gaia/DPAC, and is distributed under CC BY-SA 4.0: smoothed where dark, less saturated.
 
+examples/site/skies.js holds the borders of constellations of "Identification of a Constellation
+From a Position" (Roman 1987, PASP 99, 695; CDS catalogue VI/42).
+
 examples/world/galaxies/galaxies.bin is made from the 2MASS Redshift Survey (Huchra and
 others 2012, ApJS 199, 26) and the Updated Nearby Galaxy Catalog (Karachentsev and others
 2013, AJ 145, 101), both by way of NASA HEASARC, and position angles of OpenNGC by Mattia
