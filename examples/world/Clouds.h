@@ -521,7 +521,7 @@ void main(){ vec3 S=mS.xyz, q=mX.xyz*(vUv.x*2.-1.)+mY.xyz*(vUv.y*2.-1.), w=cEye.
   float a=low.y>low.x?low.y:-dot(w,S), b=min(top.y,a+4e5), od=0., m=0., mm=0.; if(b<=a) return; weatherFrom(normalize(w+S*(a+b)*.5));
   // Most clouds are shallow and stand at the bottom of the layer: the steps are short there, else small ones threw no shade.
   for(int i=0;i<LOOKS;i++){ float u=float(i)/float(LOOKS), v=float(i+1)/float(LOOKS); u=u*u*sqrt(u); v=v*v*sqrt(v); float dt=(b-a)*(v-u); vec3 p=q+S*(a+(b-a)*(u+v)*.5); float e=body(p,max(mHow.x*.4,dt*.2),false)*dt; if(e>0.){ float h=(high(p)-cDeck.x)/(cDeck.y-cDeck.x); od+=e; m+=e*h; mm+=e*h*h; } }
-  if(od<=0.) return; m/=od; mm=sqrt(max(mm/od-m*m,0.)); float ray=exp(-1.6*od), all=max(1./(1.+.5*od),.16); o=vec4(ray,max(all-ray,0.),m,mm*1.7+.01); }
+  if(od<=0.) return; m/=od; mm=sqrt(max(mm/od-m*m,0.)); float ray=exp(-3.5*od), all=max(1./(1.+.9*od),.16); o=vec4(ray,max(all-ray,0.),m,mm*1.7+.01); }
 )";
     // Shafts of light. The air drawn everywhere else is that of an open sky: here its glow is taken back where a cloud stands before the star. Under
     // clouds the air is moist and drops swell in it: a thin haze up to their lower side, thicker the cloudier the climate, shows the light that
