@@ -2,12 +2,12 @@ AIVERSE GENESIS: which licence covers what
 
 Required Notice: Copyright 2026 The AIVERSE GENESIS SDK authors (https://github.com/chromealex/AIVERSE-SDK-GENESIS)
 
-This repository holds three things under three licences.
+This repository holds four things under four licences.
 
 1. The SDK: Apache License 2.0 (LICENSE-APACHE.txt).
    You may build games and other products on it, paid ones too.
 
-       src/  studio/  templates/  skills/  morphospace/  research/  tests/  paper/
+       src/  studio/  templates/  skills/  morphospace/  research/  tests/
        tools/android/  tools/bench/  tools/reproduce/ (without lunar/)  tools/validation/
        examples/game/  examples/netplay/  examples/terraformer/  examples/tutorials/
        examples/scene/ (without WildScene.cpp, Scene.cpp and kit/)
@@ -33,11 +33,16 @@ This repository holds three things under three licences.
    Attribution-NonCommercial 4.0 International (LICENSE-CC-BY-NC.txt). Name "GENESIS" and link
    to this repository when you share them.
 
+4. The papers: text, figures and data in paper/: Creative Commons Attribution 4.0 International
+   (LICENSE-CC-BY.txt). You may share, change and use them for any purpose, a commercial one
+   too, if you name the authors, link to the source and say what you changed. The scripts in
+   paper/ are Apache-2.0, as the programs in tools/reproduce/ that compute the data.
+
 LICENSE.map says the same file by file, in a form a program can read. Where the two differ,
 LICENSE.map is right.
 
 Work of other people inside these folders keeps its own licence, and nothing here narrows the
-rights that licence gives you: see NOTICE, examples/solar/CREDITS.md and
+rights that licence gives you: see NOTICE, the references of the papers, examples/solar/CREDITS.md and
 examples/site/sound/CREDITS.md. The 30 source models of examples/sources.json are CC0 1.0.
 
 The names GENESIS and AIVERSE, their logos and brand/ are not covered by any of these licences.
