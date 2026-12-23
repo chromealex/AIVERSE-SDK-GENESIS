@@ -244,3 +244,4 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .gauges.long .gauge canvas{flex:none;height:60px}.gauges.long .gauge.photo canvas{height:auto;aspect-ratio:var(--as,4/3);max-height:42svh;border-radius:14px;margin:6px 0 4px}
 @media(max-width:820px){.gauges.long{overflow:visible;margin-right:20px;padding-right:0}.gauges.long .gauge.photo canvas{max-height:none}}
 .gauge.isle{cursor:pointer}.gauge.isle:hover b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+@media(min-width:821px) and (min-height:501px){.explore:not(.near):has(.g-fall:not([hidden])) .spots{bottom:172px}}
