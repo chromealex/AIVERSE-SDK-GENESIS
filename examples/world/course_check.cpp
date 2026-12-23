@@ -191,6 +191,16 @@ int main() {
         if(leap>.35 || turn>.09) fail(what+": a leap of "+std::to_string(leap)+", a turn of "+std::to_string(turn));
     }
 
+    // From the ground of one age to that of another, which is higher or lower there: the camera keeps its height, on foot and on the way.
+    for(const double drop:{-900.,-40.,700.}) for(const int wait:{5,40,900}) {
+        struct Hills final : Test { using Test::Test; double drop=0; bool made=false; double ground(int i, Vec d, double k) const override { return Test::ground(i,d,k)+(made ? 0 : drop); } } e{s}; e.drop=drop; e.date=w.date;
+        const std::string what="ground of another age "+std::to_string(-drop)+" m higher, after "+std::to_string(wait)+" frames"; Course c; Spot far, to; far.direction=genesis::planet::direction(45,-100.02); to.direction=genesis::planet::direction(45,-100); far.distance=to.distance=60; far.tilt=to.tilt=1.2;
+        c.start(e,earth,far); c.step(e,dt); c.fly(e,earth,to); for(int k=0;k<wait;++k) c.step(e,dt);
+        const Axes b=e.anchor(earth).axes; const View v=c.view(); e.made=true; c.pass(e,earth,b.in(v.eye),{b.in(v.axes.x),b.in(v.axes.y),b.in(v.axes.z)}); for(int k=0;k<900;++k) c.step(e,dt);
+        const Vec p=b.in(c.view().eye); const double r=length(p), high=r-s.bodies[std::size_t(earth)].radius-e.ground(earth,p*(1/r),.01);
+        if(high<10 || high>45) fail(what+": stands at "+std::to_string(high)+" m");
+    }
+
     // Over the poles: a hand drags the overview up to one and beyond, the wheel goes in and out to a point beside it, a glide passes by. North never jumps to the other side.
     for(int i:{earth,saturn,mars}) for(int south=0;south<2;++south) {
         const std::string what=name(i)+(south ? " south pole" : " north pole"); const double side=south ? -1 : 1; const Axes b=w.anchor(i).axes;

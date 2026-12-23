@@ -215,9 +215,11 @@ public:
     }
     /// The same camera over a body that takes the place of another: a wheel that still turns goes on, and so does a flight to a place. A camera that hung
     /// on the floor of the old body, higher than it had been sent, goes down to its place by itself; one the hand had pressed to that floor goes on along its look.
+    /// Where the new ground stands higher, the camera rises with it: it keeps its height and is never left inside a hill.
     void pass(const Worlds& w, int body, Vec eye, const Axes& look) {
-        const bool way=glide_.on, placed=way || placed_, foot=!free_ && !overview_; const double v=speed_, s=still_, r=length(eye); Spot to=way ? glide_.to : spot_;
-        const double high=r-w.anchor(body).radius-w.ground(body,eye*(1/r),.01), asked=to.distance*std::cos(to.tilt);
+        const bool way=glide_.on, placed=way || placed_, foot=!free_ && !overview_; const double v=speed_, s=still_, r=length(eye); Spot to=way ? glide_.to : spot_; const Vec up=eye*(1/r);
+        const double floor=w.anchor(body).radius+w.ground(body,up,.01), high=r-floor, asked=to.distance*std::cos(to.tilt), kept=std::max(foot || way ? asked : r-w.anchor(on_).radius-w.ground(on_,up,.01),.5);
+        const bool under=high<kept*.5; if(under) eye=up*(floor+kept);
         take(w,body,eye,look); speed_=v; still_=s;
         if(way || (foot && asked<high*(placed ? .5 : .1))) { if(!placed) { const double d=std::max(to.distance,spot_.distance*.05); to=spot_; to.distance=d; } glide(w,to); }
     }
@@ -812,6 +814,7 @@ public:
         // A cluster or a nebula is met as it is known from here, and the wheel leads to whatever in it the pointer is at.
         if(b.look==world::Body::Place) { a.closest=b.radius*.5; a.gas=b.radius*a.fit; a.side=course::unit(a.axes.in(space.place(i,date)*-1)); }
         if(b.look==world::Body::Neutron) { a.closest=3; a.side=course::unit(Vec{.8,.42,.45}); }      // a little above the equator: both beams and the arches of the field are in the picture
+        if(b.look==world::Body::Star && b.fit>1.5) a.side=course::unit(Vec{.60,.40,.69});      // a close pair whole, a little from above: the stream and the disc are open
         int star=i; while(star>=0 && !world::Space::shines(space.bodies[std::size_t(star)])) star=space.bodies[std::size_t(star)].parent;
         if(star>=0 && star!=i) a.star=space.from(i,star,date);
         return a;
