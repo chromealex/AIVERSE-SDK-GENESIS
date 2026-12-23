@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Weather of the scene: a chosen storm has a torn rim from orbit instead of a round disc; far curtains of rain no longer lie over the horizon as a net of dots.
+- World viewer: the weather takes its numbers from PHYSIS of the engine: how fast drops and flakes fall, how far one sees through rain, snow, fog and dust, the wind of a hurricane as one storm of measured shape, and lightning, whose time, kind, ends and channel are those of the engine (`examples/world/Thunder.h`). Engine pin raised to `62fa405f` of branch 5.2.0, which holds them.
 - World viewer and site: the Death Star of *Star Wars* as a body 160 km across that one can fly along (`examples/world/Station.h`): two trenches, a dish, plates, lamps and towers down to the size of a hand, all counted from numbers; with it the red giant Yavin and its fourth moon
 - World viewer and site: [planets of films](docs/film-planets.md), a tab with places built anew from what a film says. First the system of *Interstellar*: the black hole Gargantua as the light of its planets, Miller's sea with waves 1,200 m high every hour, Mann's ice, Edmunds' stones
 - Site: the thermometer and the manometer stay on the screen beside a chosen spacecraft; before, both were hidden as soon as one was selected, on Venus too. Their words say "temperature" and "there is no atmosphere here", and in all eight languages the pages about other worlds speak of an atmosphere: the word "air" is kept for the Earth.

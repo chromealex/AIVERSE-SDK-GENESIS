@@ -4,6 +4,7 @@
 // are a part of the air (airMist() of CloudAir.h), so everything that has air has them. docs/weather.md
 #include "Air.h"
 #include "Clouds.h"
+#include "Thunder.h"
 #include "Twister.h"
 #include "Vortex.h"
 #include "../planet/Weather.h"
@@ -35,7 +36,7 @@ public:
     planet::Clime clime; planet::Weather now; planet::Soaked soaked; planet::Wish wish=planet::Wish::Real;
     double haze=1;              // Mars: how many times the dust is thicker than on the clearest days
     /// The last strike of lightning: metres to it, seconds since it; below 0: none yet.
-    double strikeAway() const { return strike_.away; }
+    double strikeAway() const { return strike_.away>0 ? strike_.heard : -1; }
     /// Metres to a tornado, below 0: there is none.
     double twisterAway() const { return vortex_.grown()>.02 ? twisterAway_ : -1; }
     double strikeAge() const { return strike_.away>0 ? strike_.age : -1; }
@@ -47,7 +48,7 @@ public:
 
     /// Once a frame, before the air of the body is made ready. True: the picture must go on.
     bool step(const Place& p, const planet::Clime& c, double dt) {
-        if (p.body!=body_) { body_=p.body; now={}; soaked={}; strike_={}; vortex_.clear(); amount_=-9; about_=0; wish=planet::Wish::Real; haze=1; }
+        if (p.body!=body_) { body_=p.body; now={}; soaked={}; strike_={}; storm_.clear(); vortex_.clear(); amount_=-9; about_=0; wish=planet::Wish::Real; haze=1; }
         clime=c; place_=p; time_+=dt; if ((known_+=dt)>4) { amount_=-9; about_=0; }
         const auto* sky=hooks_.clouds ? hooks_.clouds->sky(p.body) : nullptr; base_=sky ? sky->baseM : 1e9;
         auto w=planet::WeatherRules::at(c,wish,amount_,top_,p.groundC,p.fogged,p.ls);
@@ -62,7 +63,7 @@ public:
         const double k=1-std::exp(-dt/1.4), far=c.mars ? planet::WeatherRules::marsHaze(p.ls)/planet::WeatherRules::marsHaze(90) : 1;
         const auto go=[&](double& a, double b) { a+=(b-a)*k; if (std::fabs(a-b)<.0015) a=b; };
         const double was=now.fall+now.fog+now.dust;
-        go(now.fall,w.fall); go(now.fog,w.fog); go(now.dust,w.dust); go(now.storm,w.storm); go(now.snow,w.snow); go(now.wind,w.wind); go(now.cover,w.cover); now.speed=w.speed>0 ? w.speed : now.speed; now.sizeMm=w.sizeMm; now.mmh=planet::WeatherRules::rate(now.fall);
+        go(now.fall,w.fall); go(now.fog,w.fog); go(now.dust,w.dust); go(now.storm,w.storm); go(now.snow,w.snow); go(now.wind,w.wind); go(now.cover,w.cover); now.speed=w.speed>0 ? w.speed : now.speed; now.sizeMm=w.sizeMm; now.mmh=planet::WeatherRules::rate(c,now.fall);
         haze+=((c.mars ? std::lerp(far,planet::WeatherRules::kMarsStorm/planet::WeatherRules::marsHaze(90),w.dust) : 1)-haze)*(1-std::exp(-dt/2.5));
         const bool drying=c.kind==planet::Clime::Acid ? false : soaked.step(now,dt);
         thunder(dt);
@@ -103,7 +104,7 @@ public:
     }
 
     /// For stills: a strike now, so many metres away in a direction of the scene (0: ahead, -z).
-    void strike(double metres, double heading, bool along=false) { hit(metres,heading,along ? 2 : 1); strike_.age=.03; flash_=light(); }
+    void strike(double metres, double heading, bool along=false) { hit(Thunder::put(std::sin(heading)*metres,-std::cos(heading)*metres,base_-place_.high+place_.ground,place_.ground,along,12)); strike_.age=.03; flash_=light(); }
     double hurry=0;             // for stills: seconds the weather has gone on already
     void grow(double metres) { still_=metres; twists_=true; }      // for stills: a tornado that far ahead
 
@@ -136,38 +137,24 @@ private:
         if (strike_.away>0 && strike_.age<1 && base_<1e8) { const double a=strike_.heading; at=f.turn[0]*(std::sin(a)*strike_.away)+f.turn[2]*(-std::cos(a)*strike_.away)+f.turn[1]*(base_+strike_.deep-place_.high); strong=pulses()*strike_.power; }
         hooks_.clouds->flash(f.body,at,strong);
     }
-    static constexpr int kPoints=72;
-    struct Strike { double away=-1, age=1e9, heading=0, deep=2500, power=1; bool seen=false, along=false; std::array<float4,kPoints> points{}; int count=0; double unit=1; };
+    static constexpr int kPoints=Thunder::kPoints;
+    struct Strike { double away=-1, heard=-1, age=1e9, heading=0, deep=2500, power=1; int flashes=1; bool seen=false; std::array<float4,kPoints> points{}; int count=0; };
 
-    // ---- lightning
-    double dice() { seed_=seed_*6364136223846793005ull+1442695040888963407ull; return double(seed_>>40)/16777216.; }
+    // ---- lightning: PHYSIS knows when, where and how, Thunder.h
     void thunder(double dt) {
-        strike_.age+=dt; next_-=dt*now.storm; if (now.storm>.15 && next_<=0) { next_=-std::log(1-dice()*.98)*7+1.2; const double u=dice(); const double v=dice(); hit(900+15000*u*u,dice()*2*planet::kPi,v<.45 ? 1 : v<.68 ? 2 : 0); }
+        strike_.age+=dt; Thunder::Strike s; const double floor=place_.high-place_.ground; if (storm_.step(dt,now.storm,base_-floor,place_.ground,0x7d+std::uint64_t(std::max(body_,0)),s)) hit(s);
         flash_=light();
     }
-    /// Two or three strokes along one channel, a twentieth of a second each, and the glow after them.
-    double light() const {
-        return pulses()*.5*std::pow(std::max(strike_.away,1500.)/1500,-.8);
-    }
+    /// The strokes along one channel, a twentieth of a second each, and the glow after them.
+    double light() const { return pulses()*.5*std::pow(std::max(strike_.away,1500.)/1500,-.8); }
     double pulses() const {
-        const double t=strike_.age; if (t>1 || strike_.away<0) return 0; const auto pulse=[&](double at, double of) { return t<at ? 0. : of*std::exp(-(t-at)/.055); }; return pulse(0,1)+pulse(.13,.7)+pulse(.29,.45);
+        const double t=strike_.age; if (t>1.2 || strike_.away<0) return 0; double sum=0, of=1; for (int i=0;i<strike_.flashes;++i,of*=.68) if (t>=i*.13) sum+=of*std::exp(-(t-i*.13)/.055); return sum;
     }
-    /// how: 0 inside a cloud, only its glow is seen; 1 down to the ground; 2 along the underside of the clouds.
-    void hit(double metres, double heading, int how) {
-        strike_={}; strike_.away=metres; strike_.age=0; strike_.heading=heading; strike_.deep=how ? 900 : 1800+3200*dice(); strike_.power=how ? .7 : 1.6; strike_.seen=how>0; strike_.along=how==2; if (!how || base_>1e8) { strike_.seen=false; return; }
-        if (how==2) {
-            // It crawls under the lid of the cloud and branches again and again.
-            const auto put=[&](Vec p, double w) { if (strike_.count<kPoints) strike_.points[std::size_t(strike_.count++)]=pack(p,w); }; const double turn=dice()*2*planet::kPi, h=base_-60; std::array<Vec,25> run;
-            for (int i=0;i<25;++i) { const double x=(i-12)*260.; run[std::size_t(i)]={std::cos(turn)*x+(dice()-.5)*260,h-140*dice()*std::sin(i*planet::kPi/24),std::sin(turn)*x+(dice()-.5)*260}; put(run[std::size_t(i)],1-.5*std::fabs(i-12)/12.); }
-            for (int b=0;b<5;++b) { put({},0); Vec p=run[std::size_t(3+b*4)]; const double way=turn+(b&1 ? 1 : -1)*(.5+.6*dice()); for (int i=0;i<8;++i) { put(p,.5*(1-i/9.)); p=p+Vec{std::cos(way)*230+(dice()-.5)*220,-60*dice()+20,std::sin(way)*230+(dice()-.5)*220}; } }
-            return;
-        }
-        // The channel in metres: x, z round the foot, y up from the foot. Halved again and again, every middle pushed aside.
-        std::array<Vec,33> way; way[0]={(dice()-.5)*900,base_+400,(dice()-.5)*900}; way[32]={0,0,0};
-        for (int s=16;s;s/=2) for (int i=s;i<33;i+=2*s) { const double off=s*base_/32*.30; way[std::size_t(i)]=(way[std::size_t(i-s)]+way[std::size_t(i+s)])*.5+Vec{(dice()-.5)*2*off,(dice()-.5)*.5*off,(dice()-.5)*2*off}; }
-        const auto put=[&](Vec p, double w) { if (strike_.count<kPoints) strike_.points[std::size_t(strike_.count++)]=pack(p,w); };
-        for (const Vec& p:way) put(p,1);
-        for (int b=0;b<4;++b) { put({},0); Vec p=way[std::size_t(5+b*6)]; const double turn=dice()*2*planet::kPi, run=base_*(.05+.03*dice()); for (int i=0;i<7;++i) { put(p,.45*(1-i/8.)); p=p+Vec{std::cos(turn)*run*(.5+dice()),-run*(.4+.7*dice()),std::sin(turn)*run*(.5+dice())}; } }
+    void hit(const Thunder::Strike& s) {
+        const double off=std::max(std::hypot(s.east,s.south),1.), away=std::max(off,450.);       // never into the eye
+        strike_={}; strike_.away=away; strike_.heard=std::max(s.heard,300.); strike_.age=0; strike_.heading=std::atan2(s.east,-s.south); strike_.flashes=s.flashes; strike_.power=(s.seen ? .7 : 1.6)*std::clamp(s.power,.7,1.6);
+        strike_.deep=s.seen ? 900 : std::max(s.up+place_.high-place_.ground-base_,900.); strike_.seen=s.seen && base_<1e8; strike_.count=strike_.seen ? s.count : 0;
+        for (int i=0;i<strike_.count;++i) { const auto& p=s.points[std::size_t(i)]; strike_.points[std::size_t(i)]=pack(Vec{p.east,p.up,p.south},p.bright); }
     }
     void bolt(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) {
         if (!strike_.seen || strike_.age>.9 || strike_.count<2 || !make(dev,bolt_,"lightning",kBoltVs,kBoltFs,1)) return;
@@ -237,8 +224,8 @@ private:
 
     static constexpr double kSide[2]={7,22};       // metres of the boxes round the eye the drops go through again and again
     Hooks hooks_; RainQuality quality_; std::string error_;
-    int body_=-1; Place place_; double time_=0, base_=1e9, amount_=-9, top_=0, about_=0, known_=0, flash_=0, next_=2, lit_=0; std::uint64_t seed_=77;
-    Vec last_, off_[2]; Strike strike_; Vec devilFrom_; double devilN_[3]={-1,-1,-1};
+    int body_=-1; Place place_; double time_=0, base_=1e9, amount_=-9, top_=0, about_=0, known_=0, flash_=0, lit_=0;
+    Vec last_, off_[2]; Strike strike_; Thunder storm_; Vec devilFrom_; double devilN_[3]={-1,-1,-1};
     Program far_, devil_; bool farTried_=false, devilTried_=false; Made drop_, bolt_;
 
     static constexpr const char* kBitVs=R"(
@@ -285,7 +272,7 @@ void main(){ vec2 c=v_way.xy; float a=v_light.a; vec3 L=v_light.rgb;
   if(a<=.002) discard; o=vec4(rtsEncodeScene(L)*a,a); }
 )";
     static constexpr const char* kBoltVs=R"(
-layout(std140) uniform U0 { mat4 b_clip; vec4 b_at; vec4 b_more; vec4 b_p[72]; }; out vec2 v_c; out float v_a;
+layout(std140) uniform U0 { mat4 b_clip; vec4 b_at; vec4 b_more; vec4 b_p[74]; }; out vec2 v_c; out float v_a;
 vec3 place(vec3 p){ float d=length(p); return d>50.0?p*(50.0*(1.0+log(d/50.0))/d):p; }
 void main(){ int i=gl_VertexID/6, k=gl_VertexID%6; vec2 c=vec2(k==1||k==2||k==4?1.:-1.,k==2||k==4||k==5?1.:0.); vec4 A=b_p[i], B=b_p[i+1]; vec3 a=b_at.xyz+A.xyz, b=b_at.xyz+B.xyz, p=mix(a,b,c.y), l=normalize(b-a+vec3(1e-4)); float w=mix(A.w,B.w,c.y), d=length(p), hw=max(1.6*w,d*b_more.x*1.6*(.5+.5*w))*2.6;
   p+=normalize(cross(l,p))*c.x*hw; v_c=c; v_a=b_more.y*w; gl_Position=A.w<=0.||B.w<=0.?vec4(2.,2.,2.,1.):b_clip*vec4(place(p*b_at.w),1.); }
@@ -308,11 +295,12 @@ void main(){ vec3 d=lensRay(vUv), up=normalize(aEye.xyz), S=aTo.xyz; float along
   vec3 L=vec3(0.); float T=1., tm=0., wm=0.;
   // Curtains under the clouds. Nearer than the haze of the rain round the eye reaches there is nothing to add.
   float far=min(end,7e4), ceil=uMore.w; if(ceil>0.&&rise>0.) far=min(far,ceil/rise); float from=uMore.z>.01?1200.:500.; if(ceil<0.) from=rise<0.?max(from,-ceil/-rise):1e9;
-  if(far>from){ vec3 D=turn*d; float e=log(far/from), jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), az=atan(dot(d,uEast.xyz),dot(d,uNorth.xyz));
+  if(far>from){ vec3 D=turn*d; float e=log(far/from), az=atan(dot(d,uEast.xyz),dot(d,uNorth.xyz));
     weatherFrom(normalize(cEye.xyz+D*min(far,2e4)));
-    for(int i=0;i<STEPS;i++){ float t0=from*exp(e*float(i)/float(STEPS)), t1=from*exp(e*float(i+1)/float(STEPS)), t=mix(t0,t1,jit); vec3 p=cEye.xyz+D*t; float h=length(p)-cGale.w, down=clamp(1.-h/cDeck.x,0.,1.); vec2 w=weatherAt(normalize(p),t*uMore.x*2.+200.); float f=pourOf(w); if(f<=.004||h>cDeck.x*1.15) continue;
+    // Shells looked at in their middles: a share of a step by the pixel would stand over the horizon as a net of dots, the streaks are that fine.
+    for(int i=0;i<STEPS;i++){ float t0=from*exp(e*float(i)/float(STEPS)), t1=from*exp(e*float(i+1)/float(STEPS)), t=sqrt(t0*t1); vec3 p=cEye.xyz+D*t; float h=length(p)-cGale.w, down=clamp(1.-h/cDeck.x,0.,1.); vec2 w=weatherAt(normalize(p),t*uMore.x*2.+200.); float f=pourOf(w)*smoothstep(-.15,.45,1.-h/cDeck.x); if(f<=.004) continue;
       // Streaks: heavier and lighter falls side by side, leaning with the wind; over a dry land they end in the air.
-      float x=az*t/420.+down*1.1; f*=.45+1.1*vN(vec2(x,h/2600.+uMore.y*.004+floor(log2(t))*7.)); f*=mix(1.,smoothstep(.75,.25,down),uFoot.w); float mm=40.*pow(f,2.2), k=mix(3.65e-4*pow(mm,.63),2.2e-3*pow(min(mm,6.),.7),uFoot.z), a=1.-exp(-k*(t1-t0)); tm+=T*a*t; wm+=T*a; T*=1.-a; if(T<.02) break; }
+      float x=az*t/420.+down*1.1; f*=.45+1.1*vN(vec2(x,h/2600.+uMore.y*.004+float(i)*7.)); f*=mix(1.,smoothstep(.75,.25,down),uFoot.w); float mm=40.*pow(f,2.2), k=mix(3.65e-4*pow(mm,.63),2.2e-3*pow(min(mm,6.),.7),uFoot.z), a=1.-exp(-k*(t1-t0)); tm+=T*a*t; wm+=T*a; T*=1.-a; if(T<.02) break; }
     if(wm>.001){ tm/=wm; vec3 q=normalize(cEye.xyz+D*tm), s=turn*S; vec3 g=normalize(q+s*(cDeck.x*1.6/cGale.w/max(mu,.08))); float od=mu>0.?cloudDepth(weatherAt(g,600.)):60., lit=exp(-od*.16)*smoothstep(-.02,.06,mu); vec3 sun=airSunAt(max(R,aSize.x),mu), sky=airSky(mu);
       L=(sky*.42+sun*(lit*(.10+.45*airPhM(dot(d,S)))+max(mu,0.)*.35/(1.+.04*od)))*.3183*1.6; if(mu>0.&&lit>.05) L+=sun*lit*bow(degrees(acos(clamp(-dot(d,S),-1.,1.))))*.055*smoothstep(0.,.25,wm)/max(wm,.25);
       vec3 hL,hT; airThrough(d,tm,hL,hT); L=L*hT*wm+hL*wm; } }
