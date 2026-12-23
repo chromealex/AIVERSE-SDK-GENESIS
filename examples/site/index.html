@@ -34,7 +34,7 @@ window.GENESIS_LOAD=(src,name,left=3)=>new Promise((ok,no)=>{const s=document.cr
 s.src=src+(window.GENESIS_V||'')+(left<3?(window.GENESIS_V?'&':'?')+'again='+(3-left):'');s.onload=()=>!name||window[name]?ok():again();s.onerror=again;document.head.append(s);});
 window.GENESIS_HALT=(why,title,soft)=>{const box=document.querySelector('#top');let d=document.querySelector('#halt');if(!box)return;why=String(why&&why.message||why).slice(0,300);
 if(!soft)try{localStorage.setItem('genesis-scene-error',new Date().toISOString()+' '+(window.GENESIS_V||'')+' '+why);}catch(_){}
-if(!d){d=document.createElement('div');d.id='halt';d.className='halt glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>location.reload();box.append(d);}
+if(!d){d=document.createElement('div');d.id='halt';d.className='stopped glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>location.reload();box.append(d);}
 d.dataset.soft=soft?1:'';d.children[0].textContent=title||T('Живой вид остановился');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');};
 if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.on'),t=setInterval(()=>{const d=document.querySelector('#halt');if(on()){clearInterval(t);if(d&&d.dataset.soft)d.remove();return;}if(document.hidden||--left||d)return;GENESIS_HALT(T('Связь медленная или файл не пришёл'),T('Живой вид запускается дольше обычного'),true);},1000);}
 </script>
