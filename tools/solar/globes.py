@@ -7,13 +7,15 @@ Takes the mosaics and height models of USGS Astrogeology (public domain) into CA
 github.com/CelestiaProject/CelestiaContent (CC BY-SA 4.0), and writes
 examples/solar/<id>/globe/ in the format of genesis_globe (docs/globe.md): globe.json, height.bin,
 color.jpg, life.jpg, ground.jpg, clouds.jpg. What was measured and what is drawn is written in
-globe.json (`relief`, `color`, `gap`) and repeated in the captions of examples/solar/bodies.json.
+globe.json (`relief`, `color`, `gap`, `made`) and repeated in the captions of examples/solar/bodies.json.
 """
-import argparse, concurrent.futures as pool, json, math, os, pathlib, threading, urllib.request, zipfile, zlib
+import argparse, base64, concurrent.futures as pool, io, json, math, os, pathlib, subprocess, threading, urllib.request, zipfile, zlib
 import numpy as np
 from PIL import Image
+import mend
 
 Image.MAX_IMAGE_PIXELS = None
+BEFORE = "9bcfbe2f"                      # the last commit with the maps of Uranus' moons as CelestiaContent gives them
 BASE = "https://asc-pds-services.s3.us-west-2.amazonaws.com/mosaic/"
 HW, CW = 2048, 4096                      # width of the height map and of the colour map
 ENC = "Enceladus/enceladus_cassini_iss_shapemodel_bland_2019/enceladus_2019pm_topography.tif"
@@ -44,6 +46,21 @@ BODIES = {
     "oberon": dict(name="Oberon", km=761.4, g=.0365, albedo=.31, tint=(1.07, 1.0, .90), map="celestia:medres/oberon.jpg", au=19.2, craters=1, ice=.6),
     "ceres": dict(name="Ceres", km=469.7, g=.029, albedo=.09, tint=(1.0, 1.0, .97), dem="Ceres_Dawn_FC_HAMO_DTM_DLR_Global_60ppd_Oct2016.tif", map="Ceres_Dawn_FC_DLR_global_20ppd_Oct2015.tif", au=2.77, craters=1),
 }
+
+# Where a spacecraft came too late or stood too far, mend.py takes the rings and streaks out and draws what is missing.
+# share: of the ground under new craters of each size (twofold); sun: where the light of the mosaic comes from, east and north;
+# the rest as in mend().
+MEND = {
+    "pluto": dict(share=.022, sun=(.2, .9), two=(28, 150)), "charon": dict(share=.035, sun=(.3, .8), calm=.45), "triton": dict(share=.0015, sun=(.4, -.8), rough=.8),
+    "enceladus": dict(share=.006, rough=.4, force=.5, big=.012), "tethys": dict(share=.07), "dione": dict(share=.06), "rhea": dict(share=.08), "iapetus": dict(share=.07, soft=1),
+    "ceres": dict(share=.06, sun=(-.6, .6)),
+    "miranda": dict(share=.03, sun=(.2, -.9), soft=1, north=1), "ariel": dict(share=.03, sun=(.2, -.9), soft=1, north=1), "umbriel": dict(share=.08, sun=(.2, -.9), soft=1, north=1),
+    "titania": dict(share=.05, sun=(.2, -.9), soft=1, north=1), "oberon": dict(share=.07, sun=(.2, -.9), soft=1, north=1),
+}
+# Pluto as an eye would see it: MVIC on New Horizons, 14 July 2015, colours worked out by A. Parker (NASA, JHUAPL, SwRI). The place of the
+# camera was found by laying the mosaic over the picture: latitude, longitude, middle and radius in pixels, turn.
+PLUTO_EYE = "https://planetary.s3.amazonaws.com/web/assets/pictures/20200113_933_BIG_P_COLOR_2_TRUE_COLOR1_1980.jpg"
+PLUTO_FROM = (28.76, 164.07, 978.7, 993.4, 878.3, -.0129)
 
 
 class Tif:
@@ -148,28 +165,60 @@ def encode(z):
     return zlib.compress((q & 255).astype(np.uint8).tobytes() + (q >> 8).astype(np.uint8).tobytes(), 9)
 
 
+def pluto_hue(cache, v):
+    """Red and blue against the brightness, linear: measured where the camera was, elsewhere what ground as bright on the same latitude has."""
+    path = cache / PLUTO_EYE.rsplit("/", 1)[1]
+    if not path.exists(): urllib.request.urlretrieve(PLUTO_EYE, path)
+    p = (np.asarray(Image.open(path)).astype(np.float32) / 255) ** 2.2; h, w = v.shape; lat, lon, cx, cy, r, turn = PLUTO_FROM; D = 35445 / 1188.3
+    n = mend.directions(h, w); la, lo = math.radians(lat), math.radians(lon); up = np.array([math.cos(la) * math.cos(lo), math.cos(la) * math.sin(lo), math.sin(la)]); E = np.array([-math.sin(lo), math.cos(lo), 0]); N = np.cross(up, E)
+    u, e, q = (np.tensordot(a, n, 1) for a in (up, E, N)); k = math.sqrt(D * D - 1) / (D - u); X, Y = e * k, q * k; c, s = math.cos(turn), math.sin(turn); X, Y = c * X + s * Y, c * Y - s * X
+    from scipy.ndimage import map_coordinates
+    at = [cy - Y * r, cx + X * r]; rgb = np.stack([map_coordinates(mend.gaussian_filter(p[..., i], 3), at, order=1) for i in range(3)], -1); y = rgb @ [.3, .59, .11]
+    seen = (u > .25) & (y > .012); good = seen & (np.random.default_rng(1).random(v.shape) < .05); ratio = np.log(np.maximum(rgb, 1e-3) / np.maximum(y, 1e-3)[..., None])
+    b = v / 160; z = n[2]; terms = lambda m: np.stack([np.ones(m.sum()), b[m], b[m] ** 2, z[m], z[m] ** 2, b[m] * z[m], np.exp(-b[m] / .15)], -1); every = np.ones_like(seen); out = np.empty((h, w, 3)); part = mend.smooth(.5, 1, mend.blur(seen.astype(np.float32), 60))
+    south = np.maximum(z, -.35); z = south                                                                     # nothing is known of the far south: no trend is drawn on
+    for i in range(3): fit = np.linalg.lstsq(terms(good), ratio[..., i][good], rcond=None)[0]; guess = (terms(every) @ fit).reshape(h, w); most = (.42, .3, .85)[i]; out[..., i] = np.exp(most * np.tanh((guess + (ratio[..., i] - guess) * part) / most))      # the darkest pixels of a JPEG are redder than the ground
+    return out / (out @ [.3, .59, .11])[..., None]
+
+
 def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
 
 def make(key, cache, out):
     b = BODIES[key]; to = out / key / "globe"; to.mkdir(parents=True, exist_ok=True)
-    own = b["map"].startswith("celestia:"); a = voyager(CELESTIA / "textures" / b["map"][9:], CW) if own else Tif(cache, b["map"]).reduced(CW)
+    own = b["map"].startswith("celestia:")
+    if own and not CELESTIA:                              # without a checkout: the map as it was before it was mended
+        old = subprocess.run(["git", "show", f"{BEFORE}:examples/solar/{key}/globe/color.jpg"], cwd=pathlib.Path(__file__).parent, capture_output=True, check=True).stdout
+        a = (np.asarray(Image.open(io.BytesIO(old)).convert("L")).astype(np.float64) / 255) ** (2 / 1.9); a = (a * 255)[..., None]
+    else: a = voyager(CELESTIA / "textures" / b["map"][9:], CW) if own else Tif(cache, b["map"]).reduced(CW)
     hole = np.isnan(a[..., 0]); a, gap = filled(a)
-    if own:                                               # these maps keep the true, weak contrast: a little more for the eye, and the unseen half gets quiet blotches
+    if own and CELESTIA:                                  # these maps keep the true, weak contrast: a little more for the eye, and the unseen half gets quiet blotches
         m, sd = a[~hole].mean(), a[~hole].std(); a = m + (a - m) * 1.7 + (hole * drawn(hole.shape, len(key)) * sd * .6)[..., None]
-    a = np.clip(round_poles(a) / 255, 0, 1) ** 1.9                          # mosaics are stretched for the eye
+    if key == "ceres":                                    # the poles lie in their own shadows: lit as the rest
+        g = a[..., 0].astype(np.float32); la = np.abs(mend.directions(*g.shape)[2]); a = a * (1 + (np.clip(g[la < .8].mean() / np.maximum(mend.blur(g, 50), 1), 1, 3) - 1) * smooth(.86, .97, la))[..., None]
+    a = round_poles(a); z = drawn_part = None
+    if "dem" in b: z = Tif(cache, b["dem"]).reduced(HW); zhole = np.isnan(z[..., 0]); z, zgap = filled(z); z = round_poles(z)[..., 0]
+    if key in MEND:
+        m = dict(MEND[key]); share = m.pop("share"); grey = a @ [.3, .59, .11] if a.shape[2] == 3 else a[..., 0]
+        v, drawn_part, heights = mend.mend(grey.astype(np.float32), hole, b["km"], b["g"], sum(map(ord, key)) * 7919, share, dem=None if z is None else (z.astype(np.float32), zhole), **m)
+        if a.shape[2] == 3:                               # the colour of a far picture is noise: only its wide part stays
+            known = mend.blur(hole.astype(np.float32), 12) < .02; hue = np.stack([mend.continued(np.where(known, a[..., i] - grey, 0).astype(np.float32), known) for i in range(3)], -1); wide = np.stack([mend.blur(hue[..., i], 40) for i in range(3)], -1); a = v[..., None] + hue + (wide - hue) * drawn_part[..., None]
+        else: a = v[..., None]
+        if heights: z = heights[0].astype(np.float64)
+    a = np.clip(a / 255, 0, 1); mark = a[..., 0]
+    a = .10 + .9 * a ** 1.25 if key == "charon" else .032 + .968 * a ** 1.9 if key == "pluto" else a ** 1.9      # mosaics are stretched for the eye; the darkest ground of Pluto throws back a tenth of the light, the pole of Charon half of what the rest does
     Y = a @ [.3, .59, .11] if a.shape[2] == 3 else a[..., 0]
     lat = np.cos((np.arange(CW // 2) + .5) / (CW // 2) * np.pi - np.pi / 2); w = lat[:, None] / (lat.sum() * CW)
     if a.shape[2] == 3: a = Y[..., None] + (a - Y[..., None]) * b["sat"]           # colour mosaics are stretched too: closer to what an eye would see
-    a = a * np.array(b["tint"])
+    a = a * (pluto_hue(cache, mark * 255) if key == "pluto" else np.array(b["tint"]))
+    if key == "charon": k = ((1 - smooth(.10, .42, mark)) * smooth(.62, .92, mend.directions(*mark.shape)[2]))[..., None]; a = a * (1 + k * np.array([.16, -.05, -.20]))      # tholins on the pole
     if b.get("rust"):                                                             # Europa: the cracks are brown, the plains are white ice
         k = 1 - smooth(.45, 1.15, Y / (Y * w).sum())[..., None]; a = a * (1 - k * np.array([.02, .16, .32]))
     if key == "iapetus": k = 1 - smooth(.35, 1.0, Y / (Y * w).sum())[..., None]; a = a * (1 + k * np.array([.10, -.08, -.22]))
     # A camera sets its exposure for the body: dark worlds are shown lighter than they are.
     goal = .13 + .30 * min(1, b["albedo"]); a = a * goal / (Y * w).sum(); a = np.clip(a, .004, .86 + .1 * np.tanh(a - .86))
     Image.fromarray(np.uint8(np.sqrt(a) * 255 + .5)).save(to / "color.jpg", quality=86, optimize=True, progressive=True)
-    if "dem" in b:
-        z, zgap = filled(Tif(cache, b["dem"]).reduced(HW)); z = round_poles(z)[..., 0]; lo = float(z.min()); lift = -lo + 100
+    if z is not None: lo = float(z.min()); lift = -lo + 100
     else: z, zgap, lift = np.zeros((HW // 2, HW)), 1., 1000.
     (to / "height.bin").write_bytes(encode(z + lift))
     mean = (a * w[..., None]).sum((0, 1)); half = (HW // 4, HW // 2)
@@ -185,6 +234,8 @@ def make(key, cache, out):
          "relief": "measured" if "dem" in b else "drawn", "color": "measured", "gap": round(gap, 4), "reliefGap": round(zgap, 4), "plates": False, "sea": "none", "overcast": titan, "cratered": b["craters"] > 0, "craters": b["craters"], "rainMm": 0,
          "shares": {"ocean": 0, "ice": 0, "cloud": 0, "trees": 0}, "ground": {"kind": "ice" if b.get("ice") else "regolith", "soil": c, "rock": [round(v * .9, 4) for v in c], "sand": c},
          "plants": {"canopy": None, "ground": None, "aquatic": None}, "star": {"temperatureK": 5772, "color": [1, 1, 1], "radiusRad": round(.00465 / b["au"], 6), "fluxEarth": round(1 / b["au"] ** 2, 5)}, "air": air}
+    if drawn_part is not None and drawn_part.max() > .5:                                     # where the picture is drawn: 90 x 45 bits from 180 W 90 N, rows to the south, the first pixel is the highest bit
+        cell = drawn_part[:CW // 2 // 45 * 45, :CW // 90 * 90].reshape(45, CW // 2 // 45, 90, CW // 90).mean((1, 3)); g["made"] = {"width": 90, "share": round(float((drawn_part * w).sum()), 3), "bits": base64.b64encode(np.packbits(cell > .5).tobytes()).decode()}
     if key == "io": g["volcanic"] = True                                                    # loads the set lava of Macro.h
     if titan: g["deckColor"] = [.80, .52, .20]; g["deckMarks"] = 0; g["deckAltM"] = 200000
     (to / "globe.json").write_text(json.dumps(g, ensure_ascii=False) + "\n", encoding="utf-8")
