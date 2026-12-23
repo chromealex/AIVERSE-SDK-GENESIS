@@ -794,6 +794,9 @@ inline Flat flat(const Cell& c) {
     const auto id=[](Point p) { return std::uint64_t(std::uint32_t(p.x))<<32|std::uint32_t(p.y); };
     std::unordered_map<std::uint64_t,int> met; for (const auto& r:c.roads) if (carriage(r) && !r.tunnel) for (std::size_t i=0;i<r.line.size();++i) met[id(r.line[i])]+=i && i+1<r.line.size() ? 2 : 1;
     const auto ends=[&](const Road& r) { return (met[id(r.line.front())]>2 ? 0 : 1)|(met[id(r.line.back())]>2 ? 0 : 2); };
+    const auto tone=[&](const Road& r) { return r.earth ? earth : r.paved ? gray(104,4) : r.way==Service ? gray(92,1) : gray(82+int(chance(mix(std::uint32_t(r.line[0].x)*31u+std::uint32_t(r.line[0].y)))*18),1); }; const auto stuff=[](const Road& r) { return r.earth ? 120 : r.paved ? 50 : 0; };
+    // The street under a ramp that comes down to it: where its deck lies in the ground by a hand, or is not built yet far off, the road is still seen.
+    for (const auto& r:c.roads) if (r.ramp && carriage(r) && !r.tunnel) ribbon(r.line,r.wide,tone(r),stuff(r),0,ends(r));
     for (const auto& r:c.roads) if (carriage(r) && !r.bridge && !same(r)) ribbon(r.line,r.wide+(walks(r) ? 5.2 : .6),walks(r) ? gray(124,4) : gray(104,3),40,0,ends(r));
     const auto quad=[&](Plan::At p, double ux, double uy, double u, double w, double a, double b, Color k, int kind) { std::uint32_t v[4]; for (int i=0;i<4;++i) { const double s=(u+(i&1 ? a : -a))/unit, t=(w+(i&2 ? b : -b))/unit; v[i]=vertex(p.x+ux*s-uy*t,p.y+uy*s+ux*t,k,kind); } for (const int i:{0,1,2,2,1,3}) f.index.push_back(v[i]); };
     // Round corners: what lies between the point where two edges meet and the arc, `more` metres farther into the pavement for the stone.
@@ -805,7 +808,6 @@ inline Flat flat(const Cell& c) {
         if (r.way==Rail) ribbon(r.line,3.4,Color{100,93,85},120);
         for (const double s:{-.76,.76}) ribbon(r.line,.14,gray(128,3),40,s);
     }
-    const auto tone=[&](const Road& r) { return r.earth ? earth : r.paved ? gray(104,4) : r.way==Service ? gray(92,1) : gray(82+int(chance(mix(std::uint32_t(r.line[0].x)*31u+std::uint32_t(r.line[0].y)))*18),1); }; const auto stuff=[](const Road& r) { return r.earth ? 120 : r.paved ? 50 : 0; };
     for (int k=Service;k>=Motorway;--k) for (const auto& r:c.roads) if (r.way==k && !r.bridge && !same(r)) ribbon(r.line,r.wide,tone(r),stuff(r),0,ends(r));
     // The middle of a crossing is one piece, up to its round corners.
     for (const auto& k:c.plan.corners) round(k,0,tone(c.roads[std::size_t(k.road)]),stuff(c.roads[std::size_t(k.road)]));
@@ -1233,7 +1235,7 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             const auto face=[&](const Corner& a, const Corner& b, double a0, double a1, double b0, double b1, Vec nn, int kind, double u0, double u1, double deep, double g0, double g1) {      // upright, from a to b
                 const auto A=put(a,a0,std::max(a0-g0,3.),nn,kind,u0,a0-g0,deep), B=put(b,b0,std::max(b0-g1,3.),nn,kind,u1,b0-g1,deep), C=put(a,a1,std::max(a1-g0,3.),nn,kind,u0,a1-g0,deep), D=put(b,b1,std::max(b1-g1,3.),nn,kind,u1,b1-g1,deep); tri(A,B,D); tri(A,D,C); };
             for (std::size_t i=1;i<n;++i) { const auto &e=d.edge[i-1], &f=d.edge[i]; const double w0=e[0].off+e[1].off, w1=f[0].off+f[1].off; if (w0<.08 && w1<.08) continue; const std::size_t j=i-1; const double g0=d.ground[j], g1=d.ground[i];
-                form[2]=std::uint8_t(code); paintWith(floor,0); const int top=rail ? 6 : 3;
+                form[2]=std::uint8_t(code); paintWith(floor,Decks::lit(r) ? std::uint8_t(1+(d.road&1)) : std::uint8_t(0)); const int top=rail ? 6 : 3;
                 // The way across: edge, kerb, middle, kerb, edge.
                 struct Rib { double x[2], h[2]; }; std::vector<Rib> rib; const auto side=[&](int k) { const auto &a=e[std::size_t(k)], &b=f[std::size_t(k)]; const double s=k ? 1 : -1; const double in0=std::min(cw,a.off), in1=std::min(cw,b.off); const bool walk=a.walk && b.walk; std::array<Rib,3> o{Rib{{s*in0,s*in1},{a.joined ? a.top : d.top[j],b.joined ? b.top : d.top[i]}},Rib{{s*in0,s*in1},{d.top[j]+.14,d.top[i]+.14}},Rib{{s*a.off,s*b.off},{a.top+(walk ? .14 : 0),b.top+(walk ? .14 : 0)}}}; if (!a.joined) o[0].h[0]=d.top[j]; if (!b.joined) o[0].h[1]=d.top[i]; if (!walk) o[1]=o[0]; return o; };
                 const auto L=side(0), Q=side(1); rib={L[2],L[1],L[0],Q[0],Q[1],Q[2]}; const auto place2=[&](const Rib& q, int k) { const std::size_t at=k ? i : j; return spot(at,q.x[k]>0,std::fabs(q.x[k])); };
@@ -1266,9 +1268,9 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
                 i=e+1; } } }
     form[2]=100;
     if (detail==1 && banks) {
-        for (const auto& r:c.roads) if (const auto* d=r.bridge && !r.known ? raise().of(std::int32_t(&r-c.roads.data())) : nullptr) { paintWith({142,136,124},0);
-            banks.piers(r,[&](P2 p, P2 way, double half, double at) { const double top=Decks::at(*d,at)-1.2, foot=ground(p.x,p.y)-.4; if (top>foot+.2) box(p.x,p.y,way.x,way.y,1.5,half,foot,0,top-foot,5); }); }
-        paintWith({158,151,136},0);
+        for (const auto& r:c.roads) if (const auto* d=r.bridge && !r.known ? raise().of(std::int32_t(&r-c.roads.data())) : nullptr) { form[2]=80; paintWith({142,136,124},0);       // of the stuff of a deck: iron is drawn nearer than it is and would come up through the road
+            banks.piers(r,[&](P2 p, P2 way, double half, double at) { const double top=Decks::at(*d,at)-1.2, foot=ground(p.x,p.y)-.4; if (top>foot+.2) box(p.x,p.y,way.x,way.y,1.5,half,foot,0,top-foot,3); }); }
+        form[2]=100; paintWith({158,151,136},0);
         banks.walls([&](P2 p, P2 q) { const double dx=q.x-p.x, dy=q.y-p.y, l=std::hypot(dx,dy); box((p.x+q.x)/2,(p.y+q.y)/2,dx/l,dy/l,l*unit/2+.05,.22,std::min(ground(p.x,p.y),ground(q.x,q.y))-.3,0,1.25,5); });
     }
     m.part[17]=std::uint32_t(m.index.size());

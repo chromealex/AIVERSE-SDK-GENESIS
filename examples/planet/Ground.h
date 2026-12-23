@@ -88,6 +88,9 @@ public:
     virtual double spacing(double step) const=0;
     /// False where nothing is at hand: the map stands in.
     virtual bool at(Vec direction,double step,Place&) const=0;
+    /// How many times brighter than the colour map the ground was seen here, one on the whole; only a survey that is toned() knows.
+    virtual double tone(Vec,double) const { return 1; }
+    virtual bool toned() const { return false; }
 };
 
 class Ground final : public Surface, private Craters {
@@ -175,7 +178,7 @@ public:
         static const Frame<Exact> whole{};
         IceField<Exact> lines(iceKind(),whole,step);
         const bool fine=step<.2 && crusted();
-        if (fine) { lines.around(frame.middle*R,step*(n+4)*.75); if (!lines.idle()) wide.lay(lines,tile,n,step,R); else wide.off(); }
+        if (fine) { if (!lines.idle()) wide.lay(lines,tile,n,step,R); else wide.off(); }
         const SlabField<Real> slabs(iceKind(),frame,step);
         std::array<Vec,kLanes> d;
         for (int j=0;j<row;++j) {
@@ -490,7 +493,7 @@ private:
         s.mountain=most(s.fold,F(.45*wet)*smooth(500,2200,s.map)*s.inland);
         if (look.measuredRelief && !look.earth) s.mountain=most(s.mountain,F(.6)*smooth(.11,.28,s.scarp));      // a steep flank is gullied though it runs even: in sizes the altimeter could not see
         s.rolling=look.measuredRelief ? F(.2)+F(.8)*F(smooth(4,80,broken)) : unit;      // a plain that was measured flat stays flat
-        if (built_ && step<800) for (int l=0;l<kLanes;++l) { using L=std::remove_cvref_t<decltype(s.levelled.v[0])>; s.levelled[l]=L(ramp(.03,.22,built_(d[std::size_t(l)]))); }
+        if (built_ && step<800) for (int l=0;l<kLanes;++l) { using L=std::remove_cvref_t<decltype(s.levelled.v[0])>; s.levelled[l]=L(ramp(.008,.07,built_(d[std::size_t(l)]))); }
         s.high=unit; s.dune=F(.5);
         if (beds) {
             s.layered=F(noise<false>({0,0,0},scaled(d,0),seed+911u).v);
@@ -591,7 +594,10 @@ private:
         if (k0==0 && !f.nodes) s.patch[5]=value(f,sizes,P,seed+26u)+F(.7)*value(f,sizes+1,P,seed+27u);
         if (!any(s.deep<unit)) return;
         const F mt=s.mountain, wild=F(wet)+mt;
-        const bool ranges=any(mt>zero), running=any(wild>F(.15)), sandy=any(s.dunes>zero);
+        // Lava, dust and rubble run down the measured slopes of Mars in streams narrower than the altimeter could see.
+        const F stream=survey && look.measuredRelief && !look.earth && !airless ? pick(s.finer>zero,smooth(.025,.07,s.scarp)*(unit-F(.8)*s.sand)*(unit-s.ice),zero) : zero;
+        const bool streams=any(stream>zero);
+        const bool ranges=any(mt>zero), running=any(wild>F(.15)) || streams, sandy=any(s.dunes>zero);
         if (k0==0 && !f.nodes) for (int k=sizes;k<sizes+larger;++k) {    // craters between the pixels of the map and the first size, where no spacecraft has measured the ground
             const double l=wave(k);
             const auto c=craters(f.plain[std::size_t(k)].c,lattice<F>(f.plain[std::size_t(k)],k,P),turned(k,n),seed+unsigned(k-sizes)*7u+401u,F(crater)*(unit-s.ice),l,step);
@@ -640,10 +646,12 @@ private:
                     *mix(unit,F(.25)+F(1.1)*smooth(-.30,.35,nz.v),mt)*(unit-F(.55*ramp(1500,150,l))*mt);
                 if (survey) cut*=pick(s.finer>zero,F(.6)*smooth(-.05,.45,nz.v),unit);      // a measured flank turns too little to break the stripes up: here and there, not a comb
                 cut*=quiet*(unit-F(.8)*smooth(.7,1.3,root(dot(s.slope,s.slope))));      // the flanks of a gully rest too
-                if (any(cut>zero)) {
+                F flow(0);
+                if (streams && l<1200) flow=stream*smooth(.02,.06,turn)*smooth(-.55,.35,nz.v)*F(ramp(1200,600,l)*lerp(.018,.030,small))*rest*quiet*w;
+                if (any(cut>zero) || any(flow>zero)) {
                     const Three<F> side=cross(n,s.earlier*(unit/(turn+F(1e-5))));
                     const auto st=stripes(from.c,x,turned(k,side),1.35,id+3u);
-                    const F deep=cut*w*F(.052*(1-.4*ramp(600,3000,l))*light[std::size_t(k)])*s.inland;
+                    const F deep=cut*w*F(.052*(1-.4*ramp(600,3000,l))*light[std::size_t(k)])*s.inland+flow;
                     add+=deep*F(l)*(st.c-F(.35*ramp(2200,600,l)));     // wide ones do not lower the land between them: a crest, where they end, stood out as a blade
                     s.slope=s.slope-side*(st.s*deep*F(6.8));
                     s.hollow+=cut*st.c*w*F(.16*ramp(12000,300,l));
@@ -758,18 +766,18 @@ private:
     struct Wide {
         static constexpr int kGap=kLanes;
         static constexpr double kMiss=.04;           // of a step
-        int from=1, cells=0, across=0;               // sizes from here on are left to the samples; 1: nothing is laid
+        int from=0, cells=0, across=0;               // sizes from here on are left to the samples; 0: nothing is laid
         const IceField<Exact>* field=nullptr;
         const Tile* tile=nullptr;
         double R=1, n=1;
         std::vector<std::array<double,4>> nodes;     // up, light, salt, near
         std::vector<char> bent;
-        void off() { from=1; }
+        void off() { from=0; }
         static std::array<double,4> weights(double t) { return {((2-t)*t-1)*t*.5,((3*t-5)*t*t+2)*.5,((4-3*t)*t+1)*t*.5,(t-1)*t*t*.5}; }
         void exact(const std::array<Vec,kLanes>& d,IceAt<Exact>& e,Exact& near) const {
             Three<Exact> up;
             for (int l=0;l<kLanes;++l) { const Vec q=d[std::size_t(l)]; up.x[l]=q.x; up.y[l]=q.y; up.z[l]=q.z; }
-            near=field->lines(up*Exact(R),up,e,1,from);
+            near=field->lines(up*Exact(R),up,e,0,from);
         }
         std::array<double,4> blended(double x,double y) const {
             const int i=std::clamp(int(std::floor(x)),-1,cells), j=std::clamp(int(std::floor(y)),-1,cells);
@@ -781,7 +789,7 @@ private:
         // Squares go from -1 to `cells`: the samples outside the tile lie in the outer ones.
         void lay(const IceField<Exact>& lines,const Tile& at,int count,double step,double radius) {
             from=IceField<Exact>::narrow(step*kGap); field=&lines; tile=&at; R=radius; n=count; cells=count/kGap; across=cells+5;
-            if (from<=1) return;
+            if (from<=0) return;
             nodes.resize(std::size_t(across*across)); bent.assign(std::size_t((cells+2)*(cells+2)),0);
             std::array<Vec,kLanes> d;
             const auto all=[&](int many,const auto& where,const auto& put) {
@@ -792,10 +800,19 @@ private:
                 }
             };
             all(across*across,[&](int i) { return std::pair{double(i%across-2),double(i/across-2)}; },[&](int i,const auto& v) { nodes[std::size_t(i)]=v; });
+            // The crest of a ridge is a bend that no cubic follows, and the middle of a square may miss it.
+            const auto sharp=[&](int i,int j) {
+                double most=0;
+                for (int b=0;b<4;++b) for (int a=0;a<4;++a) for (const int by : {1,across}) if ((by==1 ? a : b)<2) {
+                    const auto k=std::size_t((j+b)*across+i+a), next=std::size_t(by);
+                    most=std::max(most,std::fabs(nodes[k][0]-2*nodes[k+next][0]+nodes[k+2*next][0]));
+                }
+                return most>step*.25;
+            };
             const int side=cells+2;
             all(side*side,[&](int i) { return std::pair{i%side-.5,i/side-.5}; },[&](int i,const auto& v) {
                 const auto b=blended(i%side-.5,i/side-.5);
-                bent[std::size_t(i)]=std::fabs(b[0]-v[0])>step*kMiss || std::fabs(b[1]-v[1])>.02 || std::fabs(b[2]-v[2])>.02 || std::fabs(b[3]-v[3])>.02;
+                bent[std::size_t(i)]=sharp(i%side,i/side) || std::fabs(b[0]-v[0])>step*kMiss || std::fabs(b[1]-v[1])>.02 || std::fabs(b[2]-v[2])>.02 || std::fabs(b[3]-v[3])>.02;
             });
         }
         void take(const std::array<int,kLanes>& at,int row,IceAt<Exact>& e,Exact& near) const {
@@ -806,7 +823,7 @@ private:
                 exact(d,e,near);
                 return;
             }
-            for (int l=0;l<kLanes;++l) { const auto b=blended(double(at[std::size_t(l)])/kGap,double(row)/kGap); e.up[l]=b[0]; e.light[l]=b[1]; e.salt[l]=std::max(b[2],0.); near[l]=std::max(b[3],0.); }
+            for (int l=0;l<kLanes;++l) { const auto b=blended(double(at[std::size_t(l)])/kGap,double(row)/kGap); e.up[l]=b[0]; e.light[l]=b[1]; e.salt[l]=b[2]; near[l]=std::clamp(b[3],0.,1.); }
         }
     };
     mutable Wide wide;
@@ -824,12 +841,12 @@ private:
                 for (int l=0;l<kLanes;++l) { const Vec q=d[std::size_t(l)]; up.x[l]=q.x; up.y[l]=q.y; up.z[l]=q.z; }
                 IceAt<Exact> e;
                 Exact near(0.);
-                if (at && wide.from>1) {
+                if (at && wide.from>0) {
                     wide.take(*at,row,e,near);
-                    if (wide.from<12) {
+                    if (wide.from<IceField<Exact>::kLines) {        // the wide ones are later and lie on them
                         IceAt<Exact> thin;
                         const auto by=lines->lines(up*Exact(R),up,thin,wide.from);
-                        e.up+=thin.up; e.light+=thin.light; e.salt=most(e.salt,thin.salt); near=most(near,by);
+                        const Exact left=Exact(1)-near; e.up+=thin.up*left; e.light+=thin.light*left; e.salt+=thin.salt*left; near+=by*left;
                     }
                 } else near=lines->lines(up*Exact(R),up,e);
                 i.up=F(e.up); i.light=F(e.light); i.salt=F(e.salt);
@@ -1069,11 +1086,13 @@ private:
         }
         Three<Real> seen{zero,zero,zero};
         if (maps.pictured()) {                    // the colour a satellite saw gives the tone, the drawn ground its pattern
+            const bool toned=survey && survey->toned();
             for (int l=0;l<kLanes;++l) {
                 double u, v;
                 onMap({double(p.n.x[l]),double(p.n.y[l]),double(p.n.z[l])},u,v);
+                const double tone=toned ? survey->tone({double(p.n.x[l]),double(p.n.y[l]),double(p.n.z[l])},step) : 1;
                 const Window q=window(u,v,maps.seenWidth); const Vec c=maps.seen.empty() ? pixels(maps.tones,q) : pixels(maps.seen,maps.seenWidth,q);
-                seen.x[l]=float(c.x*c.x); seen.y[l]=float(c.y*c.y); seen.z[l]=float(c.z*c.z);
+                seen.x[l]=float(c.x*c.x*tone); seen.y[l]=float(c.y*c.y*tone); seen.z[l]=float(c.z*c.z*tone);
             }
             const double near=ramp(8000,200,step);
             const Real k=luma(col)*Real(1/luma(look.soil));
@@ -1124,7 +1143,7 @@ private:
         const auto floating=s.iced>Real(1.5);
         const Real frozen=clamp01(s.iced)*pick(floating,unit,unit-smooth(.38,.50,steep)), glaze=s.glaze*pick(s.iced>zero,frozen,unit);
         if (any(s.iced<zero)) {
-            const auto on=s.iced<zero; const Real white=pick(on,(s.rime+s.glaze)*Real(look.crust.pure*ramp(200,2,step)),zero), l=luma(col)*Real(1.22);
+            const auto on=s.iced<zero; const Real white=pick(on,(s.rime+s.glaze-Real(1-look.crust.dust))*Real(look.crust.pure),zero), l=luma(col)*Real(1.22);
             col=mix(col,Three<Real>{l*Real(.985),l,l*Real(1.03)},white);
             col.x*=pick(on,s.icing.x,unit); col.y*=pick(on,s.icing.y,unit); col.z*=pick(on,s.icing.z,unit);
         }

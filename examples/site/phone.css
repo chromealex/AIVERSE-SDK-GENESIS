@@ -41,7 +41,7 @@
 .explore.slim .lift,.explore.slim.near .lift{right:var(--r);top:calc(var(--row) + 52px);bottom:auto;transform:none;gap:4px}.explore.slim .pull{--glass-r:20px;padding:2px;gap:2px}.explore.slim .lift button{width:36px;height:36px;font-size:20px}
 .explore.slim .rod{width:36px;height:clamp(30px,100dvh - 540px,120px)}.explore.slim .rod::before{left:17px}.explore.slim .rod i{left:10px;width:16px;height:16px;margin-top:-8px}.explore.slim .rod span,.explore.slim .pace{display:none}
 .explore.slim .lift output{width:40px}.explore.slim .lift output b,.explore.slim.near .lift output b{font-size:14px}.explore.slim .lift output small,.explore.slim.near .lift output small{font-size:11px}
-.explore.slim .thermo .from{display:none}.explore.slim>.detail{top:auto;bottom:calc(var(--panel) + 44px);right:var(--r);font-size:12px}
+.explore.slim .thermo .from{display:none}
 .explore.slim .foot{left:0!important;right:0!important;top:auto;bottom:calc(var(--panel) + 44px)}.explore.slim #home{min-height:36px;padding:0 16px;font-size:13px}
 .explore.slim>.spot{left:var(--l);top:auto;bottom:calc(var(--panel) + 44px);min-height:36px;font-size:12px}.explore.slim>.here{right:var(--r);top:auto;bottom:calc(var(--panel) + 44px);width:64px}
 .explore.slim:not(.pilot)>.spot:not([hidden])~.foot{bottom:calc(var(--panel) + 88px)}
@@ -68,7 +68,7 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 .explore.slim.pilot>.here{right:var(--r);bottom:calc(var(--low) + var(--stick) + 10px);width:64px}.explore.slim.pilot>.spot{left:var(--l);right:auto;bottom:calc(var(--low) + var(--stick) + 12px);max-width:calc(100% - 96px)}
 .explore.slim.pilot .foot{bottom:calc(var(--low) + var(--stick)/2 - 24px)}.explore.slim.pilot #home{width:48px;min-height:48px;height:48px;padding:0;font-size:0}
 .explore.slim.pilot .thermo{right:calc(var(--r) + 86px);top:calc(var(--row) + 30px);height:84px}.explore.slim.pilot .mano{width:64px;height:64px;right:-28px}.explore.slim.pilot .thermo b{font-size:16px}.explore.slim.pilot .thermo small{font-size:11px}
-.explore.slim.pilot .scene-credit{bottom:2px}.explore.slim.pilot>.detail{bottom:calc(var(--low) + var(--stick) + 82px)}
+.explore.slim.pilot .scene-credit{bottom:2px}
 /* An open card of a craft or a wreck takes the lower half: over it only the picture and the height. */
 .explore.slim.crafts:has(.craft-panel:not([hidden])) :is(.dial,.spots,.name,.foot,.galaxy,.tool){display:none}.explore.slim .craft-panel{max-height:46dvh}
 /* On its side: the wheel stands at the left as on a wide screen, the rest keeps to the corners. */
@@ -77,7 +77,7 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 #top.slim.low .dial{inset:0 auto 0 env(safe-area-inset-left,0px);width:min(52vw,440px);height:auto}#top.slim.low .sets{left:calc(152px + var(--l));right:auto;top:calc(3px + var(--t));max-width:calc(100vw - 440px);justify-content:flex-start}
 #top.slim.low #wheel{inset:var(--row) 0 0;height:auto}#top.slim.low #moons{inset:var(--row) 0 0 calc(var(--l) + 120px);height:auto}
 .explore.slim.low .spots{left:46%;right:calc(var(--r) + 60px)}.explore.slim.low .name{left:46%;right:calc(var(--r) + 60px)}
-.explore.slim.low:not(.hours,.pilot)>.daytime,.explore.slim.low:not(.pilot) .epochs.folded{left:46%}.explore.slim.low .galaxy{display:none}.explore.slim.low>.detail{right:auto;left:46%;bottom:calc(var(--panel) + 40px)}.explore.slim.low:not(.pilot) .epochs.folded{top:calc(var(--row) + 48px)}
+.explore.slim.low:not(.hours,.pilot)>.daytime,.explore.slim.low:not(.pilot) .epochs.folded{left:46%}.explore.slim.low .galaxy{display:none}.explore.slim.low:not(.pilot) .epochs.folded{top:calc(var(--row) + 48px)}
 .explore.slim.low .lift{top:calc(var(--row) + 48px);flex-direction:column}.explore.slim.low .rod{height:clamp(24px,100dvh - 260px,90px)}
 .explore.slim.low.facts .gauges{left:auto;top:0;max-height:none;width:min(54vw,430px);grid-auto-rows:130px;border-radius:22px 0 0 22px;padding-left:16px}.explore.slim.low.facts .terms{left:auto;width:min(54vw,430px)}
 /* On its side near the ground: the scale of height lies in the corner, the sticks have the rest of both edges. */
@@ -86,7 +86,7 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 .explore.slim.low.pilot .thermo{right:calc(var(--r) + 176px);top:calc(var(--row) + 6px);height:52px}.explore.slim.low.pilot .thermo :is(.pane,.marks){display:none}.explore.slim.low.pilot .mano{top:calc(100% + 8px);width:56px;height:56px}
 .explore.slim.low.pilot>.here{display:block;right:calc(var(--r) + var(--stick) + 22px);bottom:var(--low);width:56px}.explore.slim.low.pilot>.here[hidden]{display:none}
 .explore.slim.low.pilot>.spot{left:calc(var(--l) + var(--stick) + 22px);bottom:var(--low);max-width:calc(50% - var(--l) - var(--stick) - 54px)}.explore.slim.low.pilot .foot{bottom:var(--low)}
-.explore.slim.low.pilot>.detail{top:auto;left:0;right:0;margin:auto;bottom:calc(var(--low) + 62px)}
+
 .explore.slim.pilot :is(.dive-panel,.sea-panel){left:var(--l);top:calc(var(--row) + 102px)}.explore.slim .dive-panel b{font-size:19px}.explore.slim .dive-read .p{font-size:15px}
 .explore.slim.pilot>.helm{left:0;right:0;transform:none;justify-content:center;bottom:calc(var(--low) + var(--stick) + 66px)}.explore.slim .helm .go{min-height:38px;font-size:13px}
 .explore.slim.low.pilot :is(.dive-panel,.sea-panel){left:calc(var(--l) + 190px);top:var(--row);width:36vw}.explore.slim.low.pilot>.helm{bottom:calc(var(--low) + 60px)}
@@ -94,3 +94,5 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 .explore.slim.pilot .g-in{bottom:calc(var(--low) + var(--stick) + 12px)}
 /* The article keeps the row of tabs at the top; whose data it is stands under «i». */
 .explore.phone.reading .bar{position:fixed;left:0;right:0;top:0;z-index:8;background:linear-gradient(#000c,transparent)}.explore.phone.reading .terms{display:none}
+/* Fingers mean a phone or a tablet: what changes while the camera moves is painted on sheets of its own, and small, so that the panels around it are not painted again. */
+@media(pointer:coarse){.scene-names{contain:strict}.scene-names span{text-shadow:none;background:#05080f80;border-radius:9px;padding:5px 7px}.scene-names .left span{margin-right:0}#rod i,#high b{will-change:transform}#high,.daytime,.thermo .says{contain:layout style}}
