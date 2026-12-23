@@ -1033,7 +1033,9 @@ async function mount(canvas, o) {
     },
     /// The camera moves at once: to a body that stands in the scene, though its ground is still being made; from here outwards, while its place is not known yet.
     fetch(id, on, fly = true) {
-      const n = ++asked; making = null; M._world_making(-1); if (fly) M._world_lift(); const way = this.coming = (fly ? enter(id) : join(id)).then(() => { if (n !== asked) return; on(); if (this.coming !== way) return this.coming; }, e => { console.warn('world: ' + e.message); throw e; }); way.catch(() => {}); return this; },
+      const n = ++asked; making = null; M._world_making(-1); if (fly) this.lift(); const drift = fly ? setInterval(() => { if (n === asked) M._world_lift(1); else clearInterval(drift); }, 350) : 0, way = this.coming = (fly ? enter(id) : join(id)).finally(() => clearInterval(drift)).then(() => { if (n !== asked) return; on(); if (this.coming !== way) return this.coming; }, e => { console.warn('world: ' + e.message); throw e; }); way.catch(() => {}); return this; },
+    /// Away from here at once: somebody has chosen a world the page has yet to find.
+    lift() { M._world_lift(0); return this; },
     /// Can the camera set out for it, or stand there at once (fly: false)?
     ready_(id, fly) { return names.includes(id) && (fly || !bare(id)); },
     ripe_(id) {

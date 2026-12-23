@@ -235,7 +235,8 @@ public:
         if(then_) then_.reset();
     }
     /// Asked for a world that is not in the scene yet: the camera draws back at once, the flight goes on from there when it has come.
-    void lift() { if(busy()) return; if(overview_ || open_) wheel(.9); else rise(true); }
+    /// Asked again and again until then it goes on, more slowly: `more`.
+    void lift(bool more=false) { if(busy() || climb_.on) return; if(overview_ || open_ || spot_.distance>far_*.6) wheel(more ? .1 : .9); else rise(true); }
     /// Another number for the same body: what it looks like has come, and the page has put it in anew in the same place. Whatever the camera is doing goes on.
     void become(const Worlds& w, int from, int to) {
         if(from==to) return; const Anchor a=w.anchor(from), b=w.anchor(to); const bool stood=on_==from && !trip_.on;

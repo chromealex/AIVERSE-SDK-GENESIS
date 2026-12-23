@@ -1320,7 +1320,7 @@ public:
         if (from<0 || to<0 || std::size_t(to)>=space.bodies.size()) return;
         worlds.date=jd; course.become(worlds,from,to); for (int* i:{&landing.body,&later.body,&after_.body,&pose_.body,&goal,&making}) if (*i==from) *i=to; dirty=true;
     }
-    void lift() { if (ready && !surface()) { later.on=false; fall.leave(); quit(); hold(); course.lift(); dirty=true; } }
+    void lift(bool more) { if (more) { course.lift(true); dirty=true; } else if (ready && !surface()) { later.on=false; fall.leave(); quit(); hold(); course.lift(); dirty=true; } }
     bool await(int body) { awaited=body; dirty=true; return body>=0 && ground.has(body); }
     /// Its files did not come: it stays a plain ball, and nobody waits for more.
     void bald(int i) { extra[std::size_t(i)].globe=false; dirty=true; }
@@ -2135,7 +2135,7 @@ EMSCRIPTEN_KEEPALIVE void world_making(int body) { app->making=body; app->dirty=
 /// The body `to` has taken the place of `from`, which goes; the camera stays or flies on.
 EMSCRIPTEN_KEEPALIVE void world_become(int from, int to) { app->become(from,to); }
 /// Away from here at once: where to is not known yet.
-EMSCRIPTEN_KEEPALIVE void world_lift() { app->lift(); }
+EMSCRIPTEN_KEEPALIVE void world_lift(int more) { app->lift(more); }
 EMSCRIPTEN_KEEPALIVE int world_await(int body) { return app->await(body) ? 1 : 0; }
 /// The file of a layer; 0: broken or no such layer.
 EMSCRIPTEN_KEEPALIVE int world_file(const char* layer, const std::uint8_t* p, int size) { return app->file(layer,p,std::size_t(size)); }
