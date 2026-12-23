@@ -86,7 +86,7 @@ static int compareHeights() {
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3); gw::nereid::SeaWaves waves; gw::nereid::SeaModel model; double worst=0, sum=0, rms=0, took=0; int n=0;
     dev->beginFrame(16,16);
     gw::Program probe;
-    if (!waves.init(*dev,256) || !probe.init(*dev,"probe",{gw::nereid::SeaWaves::glsl(0)+"in vec2 vUv; layout(location=0) out vec4 o; void main(){ vec2 q=vec2(0.); vec3 m=vec3(0.); for(int i=0;i<5;i++){ m=seaMove(q,900.,900.,.02); q=-m.xy; } float z=clamp((m.z+8.)/16.,0.,1.)*255.; o=vec4(floor(z)/255.,fract(z),0.,1.); }\n",2,2,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s%s\n",waves.error().c_str(),probe.error().c_str()); return 1; }
+    if (!waves.init(*dev,256) || !probe.init(*dev,"probe",{gw::nereid::SeaWaves::glsl(0)+"in vec2 vUv; layout(location=0) out vec4 o; void main(){ vec2 q=vec2(0.); vec3 m=vec3(0.); for(int i=0;i<5;i++){ m=seaMove(q,900.,900.,.02,vec2(1.),0.); q=-m.xy; } float z=clamp((m.z+8.)/16.,0.,1.)*255.; o=vec4(floor(z)/255.,fract(z),0.,1.); }\n",2,2,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s%s\n",waves.error().c_str(),probe.error().c_str()); return 1; }
     waves.set(model); const auto one=gw::target(*dev,4,4,gfx::PixelFormat::RGBA8,false,"probe"); dev->endFrame();
     for (double t:{3.0,17.0,44.0,91.0,200.0,333.0,1000.0,1400.0}) for (double lon:{0.0,.01,.5}) {
         const Vec at=genesis::planet::direction(20,lon)*(model.radius+5); const gw::nereid::Vec eye{at.x,at.y,at.z}; double got=0;
