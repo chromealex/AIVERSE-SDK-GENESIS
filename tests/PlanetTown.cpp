@@ -93,6 +93,10 @@ int main() {
     const auto* tail=s.data()+sizeof head+head.points*sizeof(town::FlatVertex)+head.index*4+head.lights*sizeof(town::LightVertex);
     const auto back=town::railLines(tail,head.rails); bool same=back.size()==lines.size(); for (std::size_t i=0;same && i<back.size();++i) same=back[i].line.size()==lines[i].line.size() && !std::memcmp(back[i].line.data(),lines[i].line.data(),back[i].line.size()*sizeof(Vec)); check(same,"rails through the parcel",double(back.size()));
     check(head.trees==c.wood.size() && head.trees>=1 && s.size()==std::size_t(tail-s.data())+head.rails+head.trees*sizeof(town::Tree)+town::Mask::bytes(int(head.mask)),"parcel of the streets",double(s.size()));
+    {   // The map calls it land, the heights put it under water: no tree stands there, and all stand where the water is far below.
+        const auto count=[&](double level) { const auto o=town::streets(c,R,high,[=](Vec) { return level; }); town::Parcel p; std::memcpy(&p,o.data(),sizeof p); return p.trees; };
+        check(count(45)==0,"trees below the level of the water",count(45)); check(count(30)==head.trees && count(-1e300)==head.trees,"trees on dry land stay",count(30));
+    }
     const town::Mask mask(X,Y,14,int(head.mask),tail+head.rails+head.trees*sizeof(town::Tree)); check(mask.taken(c.direction(8400,8200)) && mask.taken(c.direction(4000,12000)) && !mask.taken(c.direction(4800,4800)),"where nothing may grow",0);
 
     {   // A place made by hand: the map gives way inside its outline, ways are cut there, the rest stays.
@@ -163,6 +167,10 @@ int main() {
         check(low>76 && low<95,"the beach down in the water",low); check(high>-9 && high<4,"the upper edge of the beach",high); check(longest<9,"a straight edge of a beach",longest);
         town::Patch lawn; lawn.kind=town::Lawn; lawn.rings={{at(-140,-200),at(440,-200),at(440,-20),at(-140,-20)}}; if (town::detail::area2(lawn.rings[0])<0) std::reverse(lawn.rings[0].begin(),lawn.rings[0].end()); q.patches.push_back(lawn);
         town::finish(q); int wet=0, dry=0; for (const auto& t:q.wood) { const double e=(t.at.x-12000)*u, m=(t.at.y-12000)*u; const bool in=e>-140 && e<440 && m>85 && m<390; wet+=in; dry+=!in; } check(!wet && dry>20,"trees in the sea",wet);
+        // A park whose outline runs out into the sea and over its own pond, and trees of the map drawn in the water.
+        town::Cell e; e.z=14; e.x=X; e.y=Y; e.place(); const auto box=[&](double x0, double y0, double x1, double y1) { town::Ring r{at(x0,y0),at(x1,y0),at(x1,y1),at(x0,y1)}; if (town::detail::area2(r)<0) std::reverse(r.begin(),r.end()); return r; };
+        town::Patch pond, park; pond.kind=town::Water; pond.rings={box(0,-80,60,-20)}; park.kind=town::Wood_; park.rings={box(-140,-200,440,200)}; e.patches={pond,park}; e.sea={box(-150,75,450,400)}; e.trees={at(100,150),at(30,-50),at(200,-100)};
+        town::finish(e); wet=dry=0; for (const auto& t:e.wood) { const double x=(t.at.x-12000)*u, y=(t.at.y-12000)*u; const bool in=(x>-150 && x<450 && y>75) || (x>0 && x<60 && y>-80 && y<-20); wet+=in; dry+=!in; } check(!wet && dry>20,"trees of a park in its water",wet);
     }
 
     {   // Three streets cross two others; the traffic of three minutes: on the asphalt, never in one another, never in a parked car, without jumps, and it does not jam.
