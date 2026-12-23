@@ -260,7 +260,7 @@ private:
     /// What Closeup.h stands on: corners of the cards (below left and right, above left and right) and of the bark, shares of height and crown.
     struct Twig { float at[4][3], hang[3], bow[3][3]; float phase, sway[2], open; int cell; bool turned; };
     struct Skin { float at[3], normal[3], open, radius, turn[2], along; };
-    struct Variant { double height=1, crown=1, bark=1, low=0; Mesh level[3], thin; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint16_t> faces; std::size_t stalks=0; };      // the faces from `stalks` on are leaf stalks and nuts of a palm
+    struct Variant { double height=1, crown=1, bark=1, low=0; bool palm=false; Mesh level[3], thin; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint16_t> faces; std::size_t stalks=0; };      // the faces from `stalks` on are leaf stalks and nuts of a palm
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[3]; Closeup::Leaves leaves; int rind=0; };
     struct Form { const Species* species; int variant; float4 size; float low() const { return float(species->variants[std::size_t(variant)].low); } };
     struct Patch { planet::Grove grove; std::vector<planet::Tree> whole; unsigned town=0; gfx::TextureHandle sheet; double reach=0, seen=0, born=0, view=-1e9; bool planted=false, fresh=false; };
@@ -336,7 +336,7 @@ private:
             }
             if (l==1 && !leaves.empty()) { const auto tenth=leaves.begin()+std::ptrdiff_t(leaves.size()/14); std::nth_element(leaves.begin(),tenth,leaves.end()); w.low=std::clamp(double(*tenth),0.,.7); }
             if (l==0) close(to,index,w);
-            if (l==1) w.thin=thin(dev,to,index);
+            if (l==1) w.thin=thin(dev,to,index,w.palm);
             Mesh& mesh=w.level[l]; mesh.count=ni;
             gfx::BufferDesc d; d.label="tree"; d.size=to.size()*sizeof(Vertex); d.data=to.data(); mesh.vertices=dev.createBuffer(d);
             d.type=gfx::BufferType::Index; d.size=index.size()*2; d.data=index.data(); mesh.indices=dev.createBuffer(d);
@@ -347,13 +347,16 @@ private:
         return true;
     }
     /// The same crown of half the sprays, each larger, for trees so far that nobody can tell: half the triangles.
-    static Mesh thin(gfx::Device& dev, const std::vector<Vertex>& v, const std::vector<std::uint16_t>& index) {
+    static Mesh thin(gfx::Device& dev, const std::vector<Vertex>& v, const std::vector<std::uint16_t>& index, bool& palm) {
         std::vector<int> root(v.size()); std::iota(root.begin(),root.end(),0);
         const auto top=[&](int i) { while (root[std::size_t(i)]!=i) i=root[std::size_t(i)]=root[std::size_t(root[std::size_t(i)])]; return i; };
         for (std::size_t i=0;i+2<index.size();i+=3) for (int k=1;k<3;++k) root[std::size_t(top(index[i+std::size_t(k)]))]=top(index[i]);
         struct Part { float middle[3]{}; int count=0; bool gone=false; }; std::map<int,Part> parts;
         for (std::size_t i=0;i<v.size();++i) if (v[i].at[3]>1.5f) { auto& p=parts[top(int(i))]; ++p.count; for (int a=0;a<3;++a) p.middle[a]+=v[i].at[a]; }
-        // Neighbours in the file grow side by side: one of each two goes. Only true cards; the fronds of a palm are one long piece.
+        // More than half of a palm are the round stalks of its fronds, thinner than a pixel from afar. Its third mesh has every leaf and
+        // plain stalks: a third of the triangles and a fuller crown than half of the leaves would give.
+        int stalks=0; for (const auto& [k,p]:parts) stalks+=p.count>6; if ((palm=stalks>8)) return {};
+        // Neighbours in the file grow side by side: one of each two goes. Only true cards.
         int n=0; for (auto& [k,p]:parts) if (p.count==4 || p.count==6) p.gone=n++&1;
         if (n<40) return {};
         constexpr float kWider=1.36f; std::vector<Vertex> out; std::vector<std::uint16_t> ix, as(v.size(),65535);
@@ -778,7 +781,7 @@ private:
         if (!runs.empty()) {
             dev.setPipeline(models.pipe); light(); dev.setTexture(4,l.trees); const Species* last=nullptr;
             for (const auto& r:runs) {
-                const Form& form=l.forms[std::size_t(r.form)]; const Variant& v=form.species->variants[std::size_t(form.variant)]; const Mesh& m=cast || r.level<2 || q_.sift ? v.level[r.level] : v.thin.count ? v.thin : v.level[1];
+                const Form& form=l.forms[std::size_t(r.form)]; const Variant& v=form.species->variants[std::size_t(form.variant)]; const Mesh& m=cast || r.level<2 || q_.sift || v.palm ? v.level[r.level] : v.thin.count ? v.thin : v.level[1];
                 if (form.species!=last) { last=form.species; for (int s=0;s<3;++s) dev.setTexture(1+s,last->skin[s]); }
                 const float4 u[3]={{float(v.height),float(v.crown),form.size.w,float(v.low)},{cast || !form.species->leaves.valid() ? 0.f : l.leaves,cast ? 0.f : l.rind,0,0},{float(r.first),0,0,0}};
                 dev.setUniforms(0,u,sizeof u); dev.setVertexBuffer(m.vertices); dev.setIndexBuffer(m.indices); dev.drawIndexed(m.count,0,0,r.count);
