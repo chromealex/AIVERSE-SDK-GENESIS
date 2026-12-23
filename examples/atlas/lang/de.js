@@ -3057,4 +3057,6 @@ GENESIS_LANG({
 "сумерки":"Dämmerung",
 "вечная темнота":"ewige Dunkelheit",
 "Аппарат":"Raumsonde",
+"Вблизи":"Aus der Nähe",
+"Показан день, а вода прозрачнее, чем там обычно бывает.":"Gezeigt ist der Tag, und das Wasser ist klarer, als es dort meist ist.",
 });

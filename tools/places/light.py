@@ -21,6 +21,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 PLACES, SKINS = ROOT / "examples/places", ROOT / "examples/world/wreck"
+DAY = 250                                       # metres: above that a wreck is shown by day (places.js)
 REACH = 7.                                      # metres from the first look to the nearest plate: under the 9 of the lamp (World.cpp)
 CELL, GROW, MOST = .10, .014, 70000             # metres near the look, their growth with every metre from it, triangles at most
 HAND = {"titanic-debris": .4}                    # chosen by eye: the third of the plates says nothing about a sheet that lies flat
@@ -162,7 +163,7 @@ def nearer(v, eye, look):
 def main():
     names, file = [a for a in sys.argv[1:] if not a.startswith("-")], PLACES / "earth.json"
     text = file.read_text()
-    parts = [dict(q, deep=p["depthM"] > 200) for p in json.loads(text)["places"] for q in p.get("parts", []) if q.get("model")]
+    parts = [dict(q, deep=p["depthM"] > DAY) for p in json.loads(text)["places"] for q in p.get("parts", []) if q.get("model")]
     for path in sorted((PLACES / "models").glob("*.glb")):
         if names and path.stem not in names:
             continue

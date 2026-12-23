@@ -3056,4 +3056,6 @@ GENESIS_LANG({
 "сумерки":"penumbra",
 "вечная темнота":"escuridão permanente",
 "Аппарат":"Nave",
+"Вблизи":"De perto",
+"Показан день, а вода прозрачнее, чем там обычно бывает.":"Mostrado de dia, com a água mais clara do que costuma ser ali.",
 });

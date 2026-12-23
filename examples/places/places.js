@@ -12,6 +12,8 @@ const RAD = Math.PI / 180, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const HERE = (document.currentScript && document.currentScript.src || "").replace(/[^/]*$/, ""), V = window.GENESIS_V || "";
 const T = window.T || Object.assign((t, v) => v ? t.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m) : t, { num: (x, d = 0) => Number(x).toLocaleString("ru-RU", { maximumFractionDigits: d }), locale: "ru-RU", onchange() {} });
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Where the day reaches the bed a wreck is shown by day and in water clearer than it mostly is: in the true one there is a wall of mist.
+const DAY = 250, daily = p => !!(p.parts && p.parts[0].model && p.depthM <= DAY);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const KINDS = [["ship", "Корабли"], ["sub", "Подводные лодки"], ["air", "Воздух и космос"], ["tech", "Аварии"], ["volcano", "Вулканы"], ["seamount", "Подводные вулканы"], ["quake", "Землетрясения"], ["impact", "Удары из космоса"]];
 
@@ -44,12 +46,13 @@ class Atlas {
     if (this.wet !== !!u) { this.wet = !!u; this.panel.classList.toggle("deep", this.wet); }
     if (p !== this.near) { this.near = p; if (!p) this.lit = false; if (!this.panel.hidden && this.shown) this.card(this.shown, true); }
     const bed = !!u && this.deep(this.shown); if (this.bed !== bed) { this.bed = bed; if (!bed && !p) this.lit = false; if (!this.panel.hidden && this.shown) this.card(this.shown, true); }
-    const to = (p || bed) && this.lit ? 1 : 0; if (this.clear !== to) this.view.thin(this.clear = calm ? to : clamp(this.clear + Math.sign(to - this.clear) * .05, 0, 1));
+    const lit = !!(p || bed) && this.lit, to = lit ? 1 : p && daily(p) ? .45 : 0; if (this.clear !== to) this.view.thin(this.clear = calm || Math.abs(to - this.clear) < .05 ? to : this.clear + Math.sign(to - this.clear) * .05);
+    if (this.bright !== to > 0) this.noon(p || this.shown, this.bright = to > 0);
   }
   // Clear water is lit by the day: a low sun or none would leave the camera at its highest gain. The true sun comes back with the dark.
-  noon(p) {
+  noon(p, on) {
     const q = this.deep(p) ? p.sights[this.sight] : p.at, s = this.view.state().sun;
-    if (!this.lit) { if (this.sunny) this.view.sunOver(null); this.sunny = false; return; }
+    if (!on) { if (this.sunny) this.view.sunOver(null); this.sunny = false; return; }
     if (s && Math.sin(q.lat * RAD) * Math.sin(s.lat * RAD) + Math.cos(q.lat * RAD) * Math.cos(s.lat * RAD) * Math.cos((q.lon - s.lon) * RAD) < .5) { this.sunny = true; this.view.sunOver(q.lat / 2, q.lon); }
   }
   // The chosen view of a place on land can lie on the sea floor as well.
@@ -110,7 +113,7 @@ class Atlas {
   card(p, keep) {
     const S = window.GenesisSheet, same = keep || this.shown === p; this.shown = p; this.view.trace?.(p.id); const here = this.near === p, at = p.at, notes = (p.layer && !p.parts ? [] : p.notes || []).map(n => T(n)), m = p.magnitude, model = p.parts && p.parts[0].model, deep = p.depthM && T("{x} м", { x: T.num(p.depthM) });
     if (at.errorKm) notes.unshift(T(model ? "Место известно с ошибкой до {r}, модель поставлена в центр этого круга." : "Место известно с ошибкой до {r}.", { r: metres(at.errorKm * 1000) })); if (model) notes.push(T("Модель сделана по описаниям и съёмкам экспедиций, мелкие детали условные."));
-    const wet = here || this.bed, clear = wet && this.lit; if (!wet && !p.parts && !p.sights) notes.push(p.layer ? T("Сам вулкан под водой здесь не нарисован, отмечено только его место.") : T("Постройки и следы разрушений на поверхности не нарисованы, только само место.")); if (this.lent && !here) notes.push(T("Солнце передвинуто, чтобы место было видно."));
+    const wet = here || this.bed, clear = wet && this.lit; if (!wet && !p.parts && !p.sights) notes.push(p.layer ? T("Сам вулкан под водой здесь не нарисован, отмечено только его место.") : T("Постройки и следы разрушений на поверхности не нарисованы, только само место.")); if (daily(p)) notes.push(T("Показан день, а вода прозрачнее, чем там обычно бывает.")); if (this.lent && !here) notes.push(T("Солнце передвинуто, чтобы место было видно."));
     const [first, rest] = S.split(T(p.text)), rows = this.rows(p.kind), i = rows.indexOf(p), side = (d, t) => { const n = rows[(i + d + rows.length) % rows.length]; return n === p ? null : { id: n.id, word: T(t), name: T(n.name), img: `${HERE}views/${n.id}-${n.parts ? 0 : "s0"}.webp${V}` }; }, sight = !here && p.sights && p.sights[this.sight];
     const acts = wet ? [{ do: "light", icon: "light", name: T("Показать целиком"), on: this.lit }, { do: "up", icon: "up", name: T("Всплыть") }] : p.parts ? [{ do: "dive", icon: "down", main: true, name: T("Погрузиться на {x}", { x: deep }) }] : p.sights ? [] : [{ do: "fly", icon: "fly", main: true, name: T("Подлететь") }];
     this.show(S.head({ title: T(p.name), sub: when(p), back: T("Все места") }) + S.reel(this.looks(p, here)) + `<p class="sheet-wait" hidden></p>` + S.acts(acts) + (clear ? `<p class="sheet-aside">${esc(T("Вода показана прозрачной и светлой, чтобы было видно целиком. На самом деле там темно, а видно на десяток метров."))}</p>` : "")

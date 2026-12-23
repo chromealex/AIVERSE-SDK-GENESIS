@@ -2960,4 +2960,6 @@ GENESIS_LANG({
 "сумерки":"twilight",
 "вечная темнота":"permanent darkness",
 "Аппарат":"Spacecraft",
+"Вблизи":"Close up",
+"Показан день, а вода прозрачнее, чем там обычно бывает.":"It is shown by day, and the water is clearer than it usually is there.",
 });
