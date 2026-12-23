@@ -1194,7 +1194,7 @@ public:
         }
         shade.look(front.frame,cz*-1.f,shadows && !searched);
         const bool lit_=searched && shade.lamp(front.frame,std::min(torch.reach*6.,altitude*4+4000));
-        shade.rest(seconds);
+        shade.rest(seconds); belt.rest(*dev,seconds);
         // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
         if (forest) forest->shadowReach(lit_ ? shade.within() : shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=camera;
@@ -1499,6 +1499,10 @@ EMSCRIPTEN_KEEPALIVE void world_stars(const std::uint8_t* p, int size) { app->st
 /// orbits-N.bin of examples/solar/small, unpacked.
 EMSCRIPTEN_KEEPALIVE void world_belt(const std::uint8_t* p, int size, double low, double step, double epoch) { app->belt.piece(*app->device(),p,std::size_t(size),low,step,epoch); app->dirty=true; }
 /// 0..1: stones drawn closer together than they are stand in the picture, the page must say so.
+/// The belts come by pieces when they are to be seen: how many asteroids there will be, are here, are wanted.
+EMSCRIPTEN_KEEPALIVE void world_belts(double all) { app->belt.expect(all); }
+EMSCRIPTEN_KEEPALIVE double world_belt_have() { return app->belt.have(); }
+EMSCRIPTEN_KEEPALIVE double world_belt_want() { return app->belt.want(); }
 EMSCRIPTEN_KEEPALIVE double world_stones() { return app->belt.shown(); }
 /// Rows of six floats: body (-1: the centre of the Galaxy), x and y in shares of the page, radius in pixels, strength, rank.
 EMSCRIPTEN_KEEPALIVE const float* world_names(int* count) {

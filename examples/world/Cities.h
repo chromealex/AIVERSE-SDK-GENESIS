@@ -331,7 +331,7 @@ public:
         if (!cells_.empty()) { cells_.clear(); ++changes; }
         for (auto& [k,n]:nets_) if (n.part.there) { if (onTracks) onTracks(8,int(k&0xfffff),int(k>>20),{}); free(dev,n.part); n.part.told=false; n.part.asked=-1; }
         for (auto& [k,b]:blocks_) { drop(dev,b.color); drop(dev,b.light); b.asked=-1; }
-        fronts(dev); street_.rest(dev); if (big_.valid()) paper(dev,false); frontAsked_=carsAsked_=0;
+        fronts(dev); street_.rest(dev); light_.rest(dev); if (big_.valid()) paper(dev,false); frontAsked_=carsAsked_=0;
     }
 
     void shutdown(gfx::Device& dev) override {
