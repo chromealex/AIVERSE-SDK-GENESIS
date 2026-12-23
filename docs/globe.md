@@ -375,6 +375,13 @@ Where each of them lies is computed. The colour of a tile is that of its four pa
 measures it): what a finer mesh adds must have the mean of zero (`kMean`, `tinge()`). The lines are worked out in doubles
 on meshes finer than 0.2 m (`Ground::fill`), or a step stands beside the edge two tiles share; CTest `planet_ice` measures it.
 
+`Blades.h` sets fields of ice blades (penitentes) on a planet: rows from east to west, leaning to the noon sun, in three sizes, each in the
+hollows of the larger. Old snow lies on the crests, clear blue ice in the hollows, level beds of dust between. A planet has them when
+its numbers ask for it, `"blades": [1500, 560]`: metres from row to row and height of the largest. They stand only where the sun of noon is high,
+in fields with open ground between, and for now only on planets without a sea. In nature they grow where ice goes to vapour without melting: metres tall in the Andes
+([Claudin et al. 2015](https://doi.org/10.1103/PhysRevE.92.033015)), some 500 m on Pluto ([Moores et al. 2017](https://doi.org/10.1038/nature20779)).
+The sizes are given, not computed, and the layer does not check that the air of the planet is thin and dry enough. Check: `planet_blades`.
+
 `Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long, and tables of up to 7 km.
 The water line follows from the weight of the ice against that of the sea, and a berg that would roll over is made lower.
 `bergAt()` says which berg a cell of the planet holds, `meshPart()` gives a cube of its mesh for a viewer that refines towards the
