@@ -1147,7 +1147,7 @@ async function mount(canvas, o) {
     /// Inside the horizon: false (as it is) draws the sky closing into a point, true shows what the formulas give.
     knownInside(yes) { return this.fall(yes ? 4 : 3); },
     /// null, or: mode 'fall' | 'hang' | 'brake', r in GM/c2 (the horizon is 2), v of c outwards against free fall, own and earth: seconds passed for the traveller and on the Earth
-    /// (stands still inside), pace: seconds of the Earth in one of his (0 inside), far and rate: the Earth's clock as a telescope shows it, sinking: on the way down to the edge, zoom of the lens, running: false on the way in, where the clocks stand at zero, height: m to the horizon by a ruler, wait: s until it falls by itself or null, tour: it will fall by itself in the end,
+    /// (stands still inside), pace: seconds of the Earth in one of his (0 inside), far and rate: the Earth's clock as a telescope shows it, sinking: on the way down to the edge, zoom of the lens, running: false on the way in, which is shown quicker (the clocks go second for second all the same), height: m to the horizon by a ruler, wait: s until it falls by itself or null, tour: it will fall by itself in the end,
     /// tempo (seconds of the traveller in one of ours), felt m/s2, tide 1/s2, left s to the centre or null, dark 0..1, where a person and a craft are torn (r), metres in one r.
     get falling() {
       const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 22); if (!s[0]) return null;

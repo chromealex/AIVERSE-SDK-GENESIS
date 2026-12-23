@@ -15,9 +15,10 @@ const CSS = `
 .g-fall .faces{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
 .g-fall .faces>div{padding:10px 4px;border-radius:16px;background:#0b1020a6;box-shadow:inset 0 0 0 .5px #ffffff40}
 .g-fall .faces span{display:block;font-size:12px;color:#dfe5f1;white-space:nowrap}.g-fall .faces b{display:block;font-size:24px;line-height:1.3;font-weight:700;white-space:nowrap}
-.g-fall .faces em{display:block;font-style:normal;min-height:1.35em;color:#dfe5f1;white-space:nowrap}.g-fall .far b{color:#ffc27d}.g-fall .still b{opacity:.5}
+.g-fall .faces em{display:block;font-style:normal;min-height:1.35em;color:#dfe5f1;white-space:nowrap}.g-fall .far b{color:#ffc27d}
 .g-fall small{display:block;font-size:12px;font-weight:500;color:#d2d9e8}
-.g-fall .say{margin:12px 0 0;text-align:center}
+.g-fall .pace{display:flex;justify-content:center;align-items:baseline;gap:6px;margin:10px 0 0;white-space:nowrap}.g-fall .pace b{min-width:4.5em;color:#ffc27d}
+.g-fall .say{margin:6px 0 0;text-align:center}
 .g-fall .more{margin-top:8px;color:#d2d9e8;font-size:12px}.g-fall .more summary{cursor:pointer;font-weight:600;padding:4px 0}.g-fall .more p{margin:4px 0 0}
 .g-fall dl{display:grid;grid-template-columns:1fr auto;gap:3px 10px;margin:6px 0}.g-fall dd{margin:0;text-align:right;color:#f6f8fc;font-weight:600;white-space:nowrap}
 .g-fall .do{display:flex;gap:8px;margin-top:12px}
@@ -30,10 +31,10 @@ const CSS = `
 `;
 const num = (x, d = 0) => x.toLocaleString(T.locale, { minimumFractionDigits: d, maximumFractionDigits: d });
 const YEAR = 31557600, years = n => n < 1e4 && n % 10 === 1 && n % 100 !== 11 ? T('год') : n < 1e4 && n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? T('года') : T('лет');
-/// A face of a clock, a large line and a small one: 47 s; 12 min, 5 s; 3 h, 40 min; 120 days, 7 h; 18 years, 84 days.
+/// A face of a clock, a large line and a small one: 47.3 s, for far out the two part by tenths; 12 min, 5 s; 3 h, 40 min; 120 days, 7 h; 18 years, 84 days.
 function face(s) {
   s *= 1 + 1e-9; const n = (x, u) => num(Math.floor(x)) + ' ' + T(u);
-  if (s < 60) return [n(s, 'с'), '']; if (s < 3600) return [n(s / 60, 'мин'), n(s % 60, 'с')]; if (s < 86400) return [n(s / 3600, 'ч'), n(s % 3600 / 60, 'мин')];
+  if (s < 60) return [num(Math.floor(s * 10) / 10, 1) + ' ' + T('с'), '']; if (s < 3600) return [n(s / 60, 'мин'), n(s % 60, 'с')]; if (s < 86400) return [n(s / 3600, 'ч'), n(s % 3600 / 60, 'мин')];
   if (s < YEAR) return [n(s / 86400, 'сут'), n(s % 86400 / 3600, 'ч')]; const y = Math.floor(s / YEAR); return [large(y) + ' ' + years(y), y < 1e4 ? n(s % YEAR / 86400, 'сут') : ''];
 }
 /// The same in a line, and shorter times: 28 s, 4 min 12 s, 10 years.
@@ -55,25 +56,25 @@ function mount(parent, o) {
   function words() {
     box.setAttribute('aria-label', T('Падение в чёрную дыру'));
     const clock = (k, name) => `<div class="${k}"><span>${T(name)}</span><b></b><em></em></div>`, row = (k, name) => `<dt class="${k}">${T(name)}</dt><dd class="${k}"></dd>`;
-    box.innerHTML = `<div class="run"><div class="faces">${clock('own', 'Ваши часы')}${clock('far', 'На Земле прошло')}</div><p class="say hold" role="status"></p><details class="more"><summary>${T('Подробнее')}</summary><p>${T('Висеть у края можно только на двигателе, и чем ближе к горизонту, тем быстрее стареет Земля. В свободном падении там не остановиться: это место пролетают за доли секунды, и на Земле проходят минуты.')}</p><dl>${row('pace', 'За вашу секунду на Земле')}${row('high', 'до горизонта')}${row('felt', 'перегрузка')}${row('zoom', 'увеличение')}${row('seen', 'Ход часов Земли в телескоп')}</dl><p>${T('Небо показано таким, каким его видит падающий рядом с вами. Для того, кто висит, оно сжалось бы в пятнышко уже здесь.')}</p><p>${T('Время Земли здесь отсчитано по часам далёкого наблюдателя. Одного «сейчас» для вас и Земли у чёрной дыры нет, это принятый способ счёта.')}</p></details></div>`
+    box.innerHTML = `<div class="run"><div class="faces">${clock('own', 'Ваши часы')}${clock('far', 'На Земле прошло')}</div><p class="pace"><small>${T('За вашу секунду на Земле')}</small><b></b></p><p class="say hold" role="status"></p><details class="more"><summary>${T('Подробнее')}</summary><p>${T('Висеть у края можно только на двигателе, и чем ближе к горизонту, тем быстрее стареет Земля. В свободном падении там не остановиться: это место пролетают за доли секунды, и на Земле проходят минуты.')}</p><dl>${row('high', 'до горизонта')}${row('felt', 'перегрузка')}${row('zoom', 'увеличение')}${row('seen', 'Ход часов Земли в телескоп')}</dl><p>${T('Путь к дыре показан ускоренно, в настоящем времени он занял бы много минут или часов. Часы идут с самого начала: ваши секунда в секунду, земные настолько быстрее, насколько это верно для места, где вы находитесь.')}</p><p>${T('Небо показано таким, каким его видит падающий рядом с вами. Для того, кто висит, оно сжалось бы в пятнышко уже здесь.')}</p><p>${T('Время Земли здесь отсчитано по часам далёкого наблюдателя. Одного «сейчас» для вас и Земли у чёрной дыры нет, это принятый способ счёта.')}</p></details></div>`
       + `<div class="do"><button type="button" class="fall">${T('Падать')}</button><button type="button" class="hang">${T('Висеть дальше')}</button><button type="button" class="plunge">${T('Без остановки')}</button><button type="button" class="out">${T('На орбиту')}</button></div>`;
     $('.fall').onclick = () => o.view().fall(); $('.hang').onclick = () => o.view().hang(); $('.plunge').onclick = () => o.view().plunge(); $('.out').onclick = () => o.view().home(); was = '';
-    keep('.say', [[T(COMING), T(WAIT)], [T(NEVER), T(DRAWN)], [T('Аппарат уже разорван притяжением'), quick(1e6)], [T('Двигатель держит'), quick(1e6)], [T('Падение, вы невесомы'), quick(1e6)]]);
+    keep('.say', [[T(COMING), quick(1e6)], [T(NEVER), T(DRAWN)], [T('Аппарат уже разорван притяжением'), quick(1e6)], [T('Двигатель держит'), quick(1e6)], [T('Падение, вы невесомы'), quick(1e6)]]);
   }
   // Lines of a place: a text, or a text and a small line under it. The first child is what is said, the unseen ones keep the room.
   const line = (e, t) => { const [a, b] = [].concat(t); e.replaceChildren(a); if (b) { const s = document.createElement('small'); s.textContent = b; e.append(s); } return e; };
   const keep = (q, all) => $(q).replaceChildren(document.createElement('span'), ...all.map(t => { const i = line(document.createElement('i'), t); i.setAttribute('aria-hidden', true); return i; }));
-  const COMING = 'Подлёт к чёрной дыре', WAIT = 'часы пойдут у самого края', NEVER = 'Для Земли вы падаете вечно', DRAWN = 'что внутри, не знает никто: это рисунок';
-  const quick = k => k > 1.05 ? T('показ ускорен в') + ' ' + large(k) + ' ' + T('раз') : k < .95 ? T('показ замедлен в') + ' ' + large(1 / k) + ' ' + T('раз') : '';
-  const show = (k, [a, b], still) => { const e = $(k), [, big, low] = e.children; big.textContent = a; low.textContent = b; e.classList.toggle('still', still); };
+  const COMING = 'Подлёт к чёрной дыре', NEVER = 'Для Земли вы падаете вечно', DRAWN = 'что внутри, не знает никто: это рисунок';
+  const quick = k => k > 1.05 ? T('путь ускорен в') + ' ' + large(k) + ' ' + T('раз') : k < .95 ? T('путь замедлен в') + ' ' + large(1 / k) + ' ' + T('раз') : '';
+  const show = (k, [a, b]) => { const e = $(k), [, big, low] = e.children; big.textContent = a; low.textContent = b; };
   /// The one thing worth saying now, and a line under it.
   function say(f) {
-    if (f.inside) return [T(NEVER), T(DRAWN)]; if (!f.running) return [T(COMING), T(WAIT)];
+    if (f.inside) return [T(NEVER), T(DRAWN)]; if (!f.running) return [T(COMING), quick(f.tempo)];
     return [f.r <= f.craft ? T('Аппарат уже разорван притяжением') : f.mode === 'brake' ? T('Торможение') : f.mode === 'fall' ? T('Падение, вы невесомы') : f.sinking ? T('Спуск к самому краю') : T('Двигатель держит'), f.wait !== null ? T('падение через') + ' ' + num(Math.ceil(f.wait)) + ' ' + T('с') : quick(f.tempo)];
   }
   function more(f) {
     const put = (k, t) => { for (const e of box.querySelectorAll('dl .' + k)) e.hidden = !t; if (t) $('dd.' + k).textContent = t; };
-    put('pace', f.inside ? '' : span(f.pace)); put('high', f.inside ? '' : far(f.height)); put('felt', f.inside || f.felt < 1 ? '' : large(f.felt / 9.80665) + ' g'); put('zoom', f.zoom > 1.5 && !f.inside ? '×' + times(f.zoom) : ''); put('seen', f.inside ? '' : '×' + times(f.rate));
+    put('high', f.inside ? '' : far(f.height)); put('felt', f.inside || f.felt < 1 ? '' : large(f.felt / 9.80665) + ' g'); put('zoom', f.zoom > 1.5 && !f.inside ? '×' + times(f.zoom) : ''); put('seen', f.inside ? '' : '×' + times(f.rate));
   }
   function draw(now) {
     if (!live) return; requestAnimationFrame(draw); const v = o.view(); if (!v || !v.state) return;
@@ -83,7 +84,8 @@ function mount(parent, o) {
     // Out of it: the whole way, or without a stop. On the way: let go, stay, or home.
     $('.run').hidden = $('.out').hidden = !f; $('.plunge').hidden = !!f; $('.fall').hidden = !!f && (f.inside || f.mode === 'fall'); $('.hang').hidden = !f || f.inside || f.mode === 'brake' || f.mode === 'hang' && !f.tour;
     const name = (k, t) => { if ($(k).textContent !== t) $(k).textContent = t; }; name('.fall', f ? T('Упасть') : T('Падать')); name('.hang', f && f.mode === 'fall' ? T('Зависнуть') : T('Висеть дальше')); if (!f) return;
-    if (f.dark < 1) { show('.own', face(f.own), !f.running); show('.far', f.inside ? ['∞', T('вечность')] : face(f.earth), !f.running); }
+    if (f.dark < 1) { show('.own', face(f.own)); show('.far', f.inside ? ['∞', T('вечность')] : face(f.earth)); }
+    $('.pace').style.visibility = f.inside ? 'hidden' : ''; if (!f.inside) $('.pace b').textContent = span(f.pace);
     if ($('.more').open) more(f); const said = say(f), all = said.join('|'); if (all !== was) { was = all; line($('.say').firstChild, said); }
   }
   words(); requestAnimationFrame(draw);

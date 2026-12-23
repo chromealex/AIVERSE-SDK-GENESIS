@@ -14,9 +14,9 @@
 // far() is the picture in a telescope: light that comes straight down brings the hands, rate e^n/(1+b). For one who hangs both
 // go alike; for one who falls the light is late, half pace at the horizon. What light brings is v=t+r*, r*=r+2 ln(r/2-1).
 //
-// The clocks are for reading, so a second of the traveller is a second of the page. The way in, minutes and hours long, is shown
-// quicker and is not on the clocks: they start from zero where the pace becomes true, below 3.1 M or standing. Only the fall into a
-// hole much heavier or lighter than Sagittarius A* keeps a pace of its own, tempo().
+// The clocks are for reading: from the first moment a second of the traveller is a second of the page, and the Earth's goes pace()
+// times that, true for the place he is at. Only the way is shortened: hours of it are shown quicker, tempo() times, below 3.1 M and
+// standing at the true pace. The fall into a hole much heavier or lighter than Sagittarius A* keeps a tempo of its own.
 // Beside the horizon a wall of the Earth's years stands: at the height h over it, measured by a ruler, the Earth goes 4M/h times
 // faster. There r-2 drowns in rounding, so the place is kept as x_, the logarithm of that number.
 // What is inside nobody has seen. By default the picture there is a drawing: the sky closes into a circle and the circle into a point,
@@ -80,7 +80,7 @@ public:
     /// The engine is off; from afar it first brings the camera to the speed of a fall from infinity.
     void release() { if(!hang_) return; hang_=sink_=tour_=false; join_=r_>6;
         // Lower than the picture shows the horizon is passed at once, and from rest E=0: as far inside as it was outside.
-        if(x_>std::log(kFast)) { r_=4-kClosest; n_=std::atanh(std::sqrt(r_/2)); own_+=4/kFast; if(!known_) close(); } else n_=fall::still(r_);
+        if(x_>std::log(kFast)) { r_=4-kClosest; n_=std::atanh(std::sqrt(r_/2)); if(!known_) close(); } else n_=fall::still(r_);
         x_=0;
     }
     /// The engine brakes until the camera hangs, then lets it down to the edge, where the clocks part most; a push stops that. False: too late.
@@ -127,7 +127,7 @@ public:
     bool braking() const { return brake_ || (!hang_ && stroke_<0); }
     bool inside() const { return r_<=2; }
     double own() const { return own_*unit_; }                                   // s since the start by the traveller's clock
-    bool running() const { return run_; }                                       // false: on the way in, the clocks are at zero
+    bool running() const { return run_; }                                       // false: the way in, shown quicker
     double earth() const { return earth_*unit_; }                               // what has passed on the Earth; stands still inside
     double pace() const { return x_>0 ? std::exp(x_)*std::cosh(n_-fall::still(r_)) : r_>2 ? fall::energy(r_,n_)/(1-2/r_) : 0; }     // and in one second of the traveller; 0: no common time
     double far() const { return far_*unit_; }                                   // the Earth's clock as it is seen
@@ -177,7 +177,7 @@ private:
         stroke_+=(hand-stroke_)*(1-std::exp(-5*dt)); if(std::fabs(stroke_)<1e-3) stroke_=0;
         tempo_*=std::exp(course::clamp(std::log(want()/tempo_),-3*dt,3*dt));
         if(!hang_ || (x_==0 && stroke_!=0)) tempo_=std::min(tempo_,want());     // a light hole at a pace too quick would be over at once
-        double rest=dt*tempo_/unit_; felt_=0;
+        double rest=dt*tempo_/unit_; felt_=0; const double own=own_, far=far_, earth=earth_, quick=tempo_;
         if(hang_ && x_>0) edge(dt);
         else if(hang_) hover(rest);
         else {
@@ -196,8 +196,9 @@ private:
             if(!run_) run_=true;
             if(!known_) { if(!shut()) close(); shut_+=dt; dark_=std::max(dark_,course::smooth(kShut*.9,kShut,shut_)); }
         } else {
-            run_=std::fabs(tempo_/(hang_ ? 1 : base())-1)<.02 && !(hang_ && x_==0 && stroke_!=0) && !join_; if(!run_) own_=far_=earth_=0;
+            run_=std::fabs(tempo_/(hang_ ? 1 : base())-1)<.02 && !(hang_ && x_==0 && stroke_!=0) && !join_;
         }
+        if(own_>own) { own_=own+dt/unit_; far_=far+(far_-far)/quick; earth_=earth+(earth_-earth)/quick; }
         if(known_ && r_<end()*5) dark_=r_<=end()*1.0001 ? 1 : std::max(dark_,1-(r_/end()-1)/4);
         const double seen=known_ || !hang_ ? n_ : n_*course::smooth(2.4,9,r_); sight_=known_ ? n_ : sight_+(seen-sight_)*(1-std::exp(-4*dt));
         steer(dt); return true;

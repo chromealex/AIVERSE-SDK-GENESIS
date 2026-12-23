@@ -37,7 +37,7 @@ int main() {
           if(f.r()>2) { near("the Earth's pace over the horizon",f.pace(),f.rate()+(fall::river(f.r())*std::cosh(std::atanh(f.v()))-std::sinh(std::atanh(f.v())))/(1-2/f.r()),1e-6); must(f.pace()>=1,"the Earth is never behind"); fast=std::max(fast,f.pace()); }
           if(r0 && f.r()>2.01) { near("falling from far away",f.pace(),1/(1-2/f.r()),2e-3); sum+=f.pace()*(f.own()-last); near("time on the Earth",f.earth()-earth0,sum,.02); } last=f.own();
           if(!r0 && f.running() && std::fabs(f.v())<1e-3) { r0=f.r(); own0=f.own(); far0=f.far(); earth0=f.earth(); }
-          if(!f.running()) { must(f.own()==0 && f.earth()==0,"the clocks wait on the way in"); start=page; } else if(f.dark()<1) near("a second is a second",f.own(),page-start,.03);
+          if(!f.running()) start=page; if(f.dark()<1) near("a second is a second, from the first",f.own(),page,2e-3);
           if(in) must(f.earth()==stop && f.pace()==0,"no time of the Earth inside");
           if(!in && f.inside()) { in=true; stop=f.earth(); must(fast>50,"the Earth races at the horizon: "+std::to_string(fast)); must(stop>f.far(),"more has passed than is seen"); wall=page; own=f.own(); sky=f.left(); near("seen from the horizon the far clock goes at half pace",f.rate(),.5,.02); near("tempo",f.tempo(),1,1e-6); must(!f.hang(),"no hanging inside"); }
           if(f.dark()<1 && in) wall+=0;
@@ -58,7 +58,7 @@ int main() {
     // Hanging: the rate, the weight, down to the closest place and up again, and let go from rest: a cycloid.
     { Fall f=over(kSgrA,6,true); f.push(1e-9); for(int i=0;i<60;++i) f.step(dt); near("stands",f.r(),6,1e-9); near("rate",f.rate(),1/std::sqrt(1-2/6.),1e-9); near("clocks",f.far()/f.own(),1/std::sqrt(1-2/6.),1e-9); near("pace",f.pace(),f.rate(),1e-9); near("the Earth",f.earth(),f.far(),1e-9);
       near("v",f.v(),std::sqrt(2/6.),1e-9); near("weight",f.felt(),fall::kLight/fall::seconds(kSgrA)/(36*std::sqrt(1-2/6.)),1e-9); must(f.left()<0,"does not fall");
-      f.push(-1); f.step(dt); must(!f.running() && f.own()==0,"moving starts the clocks anew"); while(f.r()<5 && f.r()>4) f.step(dt); for(int i=0;i<300;++i) f.step(dt);
+      f.push(-1); f.step(dt); must(!f.running() && f.own()>1,"moving does not stop the clocks"); while(f.r()<5 && f.r()>4) f.step(dt); for(int i=0;i<300;++i) f.step(dt);
       const double r=2.8; f=over(kSgrA,r,true); f.push(1e-9); for(int i=0;i<200;++i) f.step(dt); const double own=f.own(); near("stands low",f.r(),r,1e-9); f.release(); must(!f.hanging(),"let go"); near("energy",fall::energy(f.r(),std::atanh(f.v())),std::sqrt(1-2/r),1e-9);
       near("left",f.left()>0 ? f.left() : fall::left(r,std::sqrt(1-2/r))*fall::seconds(kSgrA),kPi*std::sqrt(r*r*r/8)*fall::seconds(kSgrA),2e-3);
       while(f.dark()<1) f.step(dt);
@@ -66,7 +66,7 @@ int main() {
 
     // The button alone lets it down to where ten years of the Earth pass in a second, from an orbit and from a fall, for a hole of any mass.
     for(double mass:{9.6*fall::kSun,kSgrA,kM87}) for(double r:{8.,30.,60.}) { Fall f=over(mass,r,true); double t=0, start=0, sum=0, own=0; bool bad=false;
-      for(;t<120 && (f.sinking() || !f.running());t+=dt) { f.step(dt); if(!f.running()) start=t; else if(mass==kSgrA) { sum+=f.pace()*(f.own()-own); bad|=std::fabs(f.earth()-sum)>.03*sum+1; } own=f.own(); }
+      for(;t<120 && (f.sinking() || !f.running());t+=dt) { f.step(dt); if(!f.running()) start=t; { sum+=f.pace()*(f.own()-own); bad|=std::fabs(f.earth()-sum)>.03*sum+1; } own=f.own(); }
       must(t<60,"to the edge by itself: "+std::to_string(t)); must(!bad,"time on the Earth adds up"); std::printf("%.3g suns, from %.0f M: clocks after %.0f s, at the edge after %.0f s, %.2f years on the Earth, %.3g m over the horizon\n",mass/fall::kSun,r,start,t,f.earth()/Fall::kYear,f.height());
       for(int i=0;i<300;++i) f.step(dt); near("ten years a second",f.pace(),Fall::kRest,1e-3); near("seen the same",f.rate(),f.pace(),1e-9); near("true time",f.tempo(),1,1e-3); near("height",f.height(),4*f.metres()/f.pace(),1e-9); near("weight at the edge",f.felt()/(fall::kLight/fall::seconds(mass)),f.pace()/4,1e-9);
       const double own0=f.own(), earth0=f.earth(); for(int i=0;i<600;++i) f.step(dt); near("ten seconds, a hundred years",(f.earth()-earth0)/Fall::kYear,100,2e-3); near("ten seconds",f.own()-own0,10,2e-3);
