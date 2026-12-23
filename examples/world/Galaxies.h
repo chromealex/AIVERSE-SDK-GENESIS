@@ -255,7 +255,7 @@ void main(){ vec3 d=normalize(vD), e=uHome.xyz; float kind=uRight.w, tile=uUp.w,
       float t=clamp(-e.z/z,t0,t1), w=max(t*px,.03*length(d.xy)/abs(z)-.03), k=cloudy(e.xy+d.xy*t,w,26.); c=c*mix(vec3(1.),T,.5)+L*exp(.42*k)*clamp(2.*abs(d.z),.16,1.)*(kind==2.?.55:1.); } }
   if(uFirst.w>0.){ // the jet of M87, blue light of fast electrons in knots
     vec3 J=uBox.xyz; float L=uFirst.w, dj=dot(d,J), ej=dot(e,J), ed=dot(e,d), g=max(1.-dj*dj,1e-5), t=max((dj*ej-ed)/g,0.), s=clamp(ej+dj*t,0.,L); t=max(dot(J*s-e,d),0.); vec3 p=e+d*t-J*s; float w=.0007+.045*s*.35, x=s/L, r2=dot(p,p); c+=vec3(.42,.66,1.)*exp(-r2/(w*w))*(.35+.65*pow(.5+.5*sin(x*37.+sin(x*11.)*2.),3.))*smoothstep(0.,.06,x)*smoothstep(1.,.75,x)*2.2; }
-  c*=eye*mix(1.35,1.,smoothstep(.2,2.,away)); o=vec4(rtsEncodeScene(seen(max(c,0.)*1.5)*uMore.x*.8),0.); }
+  c*=eye*mix(1.35,1.,smoothstep(.2,2.,away)); c=seen(max(c,0.)*1.5)*uMore.x*.8; o=vec4(rtsEncodeScene(c),min(max(c.r,max(c.g,c.b))*1.2,.96)); }      // what is behind the light does not shine through it
 )";
     // Stars around the eye in a box that repeats, all of them drawn; they thin out away from the middle as the light does.
     static constexpr const char* kSwarmV=R"(
