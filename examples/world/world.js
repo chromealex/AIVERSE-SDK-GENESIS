@@ -357,7 +357,7 @@ function sun(q, epoch) {
 }
 
 async function mount(canvas, o) {
-  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', suns: HERE + 'suns.json', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', suns: HERE + 'suns.json', cities: HERE + 'cities/', peaks: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', galaxies: HERE + 'galaxies/', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   { const l = document.createElement('link'); l.rel = 'preload'; l.href = HERE + 'engine.js' + PAIR; l.as = 'script'; document.head.append(l); }
   // The lighter maps of the first body: they stand for the first picture, the whole ones take their place after it (refine()).
   const lighter = u => PACKED && typeof u === 'string' && !!o.infos && !!(o.infos(u) || {}).first, cloudsOf = u => partOf(u, o.lean && lighter(u) ? 'cloud-light.jpg' : 'cloud-layer.jpg'), facePhoto = o.lean && PACKED ? HERE + 'earth-small.webp' : HERE + 'earth-half.jpg';
@@ -373,6 +373,7 @@ async function mount(canvas, o) {
   // Neighbours go to one worker: they stand on the same measured heights. Where those come over the net, tiles mostly wait, so more are on their way.
   const net = () => !!o.heights && open[names.indexOf('earth')] === pool.length;
   const hand = (face, level, x, y) => { const least = pool.reduce((a, b) => b.jobs < a.jobs ? b : a), own = pool[(face * 7 + level * 5 + (x >> 2) * 3 + (y >> 2) * 11) % pool.length]; return own.jobs <= least.jobs + 2 ? own : least; };
+  let others_ = null, abroad = 0;      // names of the other galaxies, in the order of galaxies.bin, while the scene holds them
   const heap = (bytes, call) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); try { return call(p); } finally { M._free(p); } };
   // Every worker costs a hundred megabytes, so from afar a few of them do. The others come when the camera goes down, and stand in the pool
   // once they hold the same bodies; they go when it has been far away for half a minute, and their heaps with them.
@@ -479,7 +480,7 @@ async function mount(canvas, o) {
     // The site has no room for the models: `o.models` is the address where they lie, craft/ and places/ (away() of examples/site.py).
     const at = packed.has(name) ? o.craft + name + '.gz' : name.startsWith('traffic/') ? HERE + name : o.models && /^models\/[^/]*\.glb$/.test(name) ? o.models + 'craft/' + name.slice(7) : o.craft + name;
     const ask = (left = 2) => fetch(at).then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return r.arrayBuffer(); }).catch(async e => { if (!left || / 404$/.test(e.message)) throw e; await new Promise(r => setTimeout(r, left > 1 ? 1500 : 6000)); return ask(left - 1); });
-    ask().then(inflate).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); });
+    ask().then(inflate).then(b => { const dir = '/craft/' + name.replace(/[^/]*$/, ''); M.FS.mkdirTree(dir); M.FS.writeFile('/craft/' + name, new Uint8Array(b)); files.set(name, 1); }).catch(e => { console.warn('world: ' + e.message); files.set(name, -1); }).then(() => M._world_traffic(moving.planes ? 1 : 0, moving.trains ? 1 : 0));      // the scene sleeps four seconds after the last arrival: a model that took longer was not drawn until a touch
     return 0;
   };
   const heapText = (s, call) => heap(new TextEncoder().encode(s + '\0'), call);
@@ -903,7 +904,7 @@ async function mount(canvas, o) {
       return flight({ ...place(p), distance, tilt, heading });
     },
     /// What to write over the picture now: {id (null: the centre of the Galaxy), x, y in shares of the page, radius in pixels, strength, rank: the larger gives way}; a craft has its card in `craft`.
-    names() { const n = M._malloc(4), S = this.state().sun, moved = S && !S.real, p = M._world_names(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(p + i * 6, p + i * 6 + 6); if (moved && scene.bodies[r[0]]?.look === 'star') continue; out.push({ id: r[0] < 0 ? null : names[r[0]], x: r[1], y: r[2], radius: r[3], strength: r[4], rank: r[5] }); }
+    names() { const n = M._malloc(4), S = this.state().sun, moved = S && !S.real, p = M._world_names(n) >> 2, c = M.HEAP32[n >> 2], out = []; M._free(n); for (let i = 0; i < c; i++) { const r = M.HEAPF32.subarray(p + i * 6, p + i * 6 + 6); if (moved && scene.bodies[r[0]]?.look === 'star') continue; const g = r[0] < -1 && others_ ? others_[-2 - r[0]] : null; if (r[0] < -1 && !g) continue; out.push({ id: r[0] < 0 ? null : names[r[0]], ...g && { galaxy: g }, x: r[1], y: r[2], radius: r[3], strength: r[4], rank: r[5] }); }
       const m = M._malloc(4), g = M._world_marks(m) >> 2, k = M.HEAP32[m >> 2]; M._free(m);
       for (let i = 0; i < k; i++) { const r = M.HEAPF32.subarray(g + i * 6, g + i * 6 + 6), craft = decks[r[0]][r[1]]; if (this.past || this.aged && craft.body === this.aged) continue; const strength = craft.at && !craft.orbit ? r[4] * Math.min(1, Math.max(0, this.clear(r[2], r[3]) * 4 - .6)) : r[4]; if (strength > .01) out.push({ id: craft.id, craft, x: r[2], y: r[3], radius: 0, strength, rank: r[5] }); }
       if (this.places && !this.past && this.aged !== 'earth') { const q = M._malloc(4), a = M._world_place_marks(q) >> 2, l = M.HEAP32[q >> 2]; M._free(q); for (let i = 0; i < l; i++) { const [k, x, y, metres] = M.HEAPF32.subarray(a + i * 4, a + i * 4 + 4), place = this.places[k], strength = place.depthM && this.under ? 1 : Math.min(1, Math.max(0, this.clear(x, y) * 4 - .6)); if (strength > .01) out.push({ id: place.id, place, metres, x, y, radius: 0, strength, rank: 6 + (place.rank || 0) }); } }
@@ -1160,7 +1161,7 @@ async function mount(canvas, o) {
     sleep(on) { M._world_sleep(on ? 1 : 0); return this; },
     /// For checks: 'clouds', 'sea' and the other layers by name.
     layer(name, on) { heap(new TextEncoder().encode(name + '\0'), p => M._world_layer(p, on ? 1 : 0)); return this; },
-    dispose() { unhand(); building = null; clearInterval(dust); removeEventListener('genesis:satellites', box); for (const w of [...pool, ...hired]) w.terminate(); }
+    dispose() { unhand(); building = null; clearInterval(dust); clearInterval(abroad); removeEventListener('genesis:satellites', box); for (const w of [...pool, ...hired]) w.terminate(); }
   };
   // Apple's cards keep the corners of all triangles of a pass until its end, and Safari holds that room: up to three gigabytes over Paris.
   // A pass cut into slices needs a quarter of it, draws the same picture and is no slower.
@@ -1219,6 +1220,17 @@ async function mount(canvas, o) {
       const b = new Uint8Array(await (await fetch(o.sky + 'stars.bin')).arrayBuffer()); heap(b, p => M._world_stars(p, b.length));
       for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await pixels(u, big); heap(p.data, a => M._world_picture(-1, i, p.width, p.height, a)); }
     } catch (e) { console.warn('world: sky ' + e.message); }
+    // The other galaxies: brought when a flight leaves ours, given back a minute after nobody is out there.
+    let left = 0, asked = false; abroad = setInterval(async () => {
+      if (asked || document.hidden) return; const want = M._world_abroad(); if (want) left = 0;
+      if (!want) { if (others_ && ++left > 240) { others_ = null; left = 0; M._world_galaxies(0, 0, 0, 0, 0); } return; }
+      if (others_) return; asked = true;
+      try {
+        const [bin, disc, list] = await Promise.all([fetched(o.galaxies + 'galaxies.bin'), pixels(o.galaxies + 'galaxies.webp', TOUCH ? 1024 : 2048), json(o.galaxies + 'galaxies.json')]), b = new Uint8Array(bin);
+        others_ = Object.entries(list.names).map(([id, name]) => ({ id, name })); heap(b, p => heap(disc.data, a => M._world_galaxies(p, b.length, disc.width, disc.height, a)));
+      } catch (e) { others_ = null; clearInterval(abroad); console.warn('world: galaxies ' + e.message); }
+      asked = false;
+    }, 250);
     try { await circle(); } catch (e) { console.warn('world: satellites ' + e.message); }
     // The belts: every known asteroid, the brightest first; a phone takes three pieces. o.small: false leaves them out.
     if (o.small !== false) try {
