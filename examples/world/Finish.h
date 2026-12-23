@@ -37,9 +37,8 @@ public:
         std::snprintf(text,sizeof text,R"({"hdr":"on","effects":[%s
             {"type":"temporalResolve","historyWeight":%.2f,"jitterPixels":%.3f,"renderScale":%.4f,"reconstructionSharpness":%.2f,"minQuality":"high"},
             {"type":"bloom","intensity":0.12,"threshold":1.6},%s
-            {"type":"fxaa"}%s]})",corners,n.history,n.shake,n.scale,n.scale<1 ? .3 : 0.,grade,
+            {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}%s]})",corners,n.history,n.shake,n.scale,n.scale<1 ? .3 : 0.,grade,
             n.film ? R"(,{"type":"vignette","intensity":0.25},{"type":"grain","intensity":0.045,"size":1.5})" : "");
-        // No SMAA: edges are smoothed by the frames before, and FXAA stands in where there are none. It held three more sheets of the whole picture.
         prisma.configure(aiverse::Json::parse(text),aiverse::Json());
     }
 private:
