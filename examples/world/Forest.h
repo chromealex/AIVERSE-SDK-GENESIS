@@ -261,7 +261,7 @@ private:
         ForestPlan plan; std::vector<Form> forms; std::vector<int> first, count;
         std::unordered_map<std::uint64_t,Patch> patches; std::vector<Shown> shown; std::vector<Run> runs, castRuns;
         struct RindRun { const Form* form; int first, count; bool fine, green; }; std::vector<RindRun> rinds; float leaves=0, rind=0;      // Closeup.h: metres to which it comes in this frame
-        Air air; gfx::TextureHandle skin, shape, trees; int room=0;
+        Air air; gfx::TextureHandle skin, shape, trees; int room=0; std::vector<std::uint8_t> sent;
         Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1, near=0; bool baked=false, drawn=false; Patch street;
         std::array<int,kPlanted> park=[] { std::array<int,kPlanted> a; a.fill(-1); return a; }(), parked{}; unsigned wanted=0; double since=-1; bool asks=false, waits=false; Vec streetEye;      // forms of the planted trees, how many of each, which are needed
         int cols() const { return forms.size()>10 ? 4 : 2; }                // of forms on the sheet of cards
@@ -573,8 +573,12 @@ private:
             for (std::size_t k=0;k<kinds;++k) if (!from[k].empty()) { runs.push_back({int(k/3),int(k%3),std::uint32_t(all.size()),std::uint32_t(from[k].size())}); all.insert(all.end(),from[k].begin(),from[k].end()); } };
         lay(look,l.runs); lay(cast,l.castRuns);
         const int rows=int((all.size()+kInRow-1)/kInRow);
-        if (rows>l.room) { world::drop(dev,l.trees); l.room=std::max(rows*3/2,8); l.trees=data(dev,l.room,nullptr); }
-        if (rows) { all.resize(std::size_t(rows)*kInRow); dev.updateTexture(l.trees,0,0,kInRow*2,rows,all.data(),kInRow*int(sizeof(Inst))); }
+        if (rows>l.room) { l.sent.clear(); world::drop(dev,l.trees); l.room=std::max(rows*3/2,8); l.trees=data(dev,l.room,nullptr); }
+        if (rows) {      // while the camera stands nothing goes to the card
+            all.resize(std::size_t(rows)*kInRow); const auto size=all.size()*sizeof(Inst);
+            const auto* bytes=reinterpret_cast<const std::uint8_t*>(all.data());
+            if (l.sent.size()<size || std::memcmp(l.sent.data(),bytes,size)) { dev.updateTexture(l.trees,0,0,kInRow*2,rows,all.data(),kInRow*int(sizeof(Inst))); l.sent.assign(bytes,bytes+size); }
+        }
         for (const auto& s:l.shown) if (auto* p=const_cast<Patch*>(s.patch); p->fresh && !p->grove.trees.empty()) {
             const int n=int((p->grove.trees.size()+kInRow-1)/kInRow); auto trees=p->grove.trees; trees.resize(std::size_t(n)*kInRow);
             world::drop(dev,p->sheet); p->sheet=data(dev,n,trees.data()); p->fresh=false;
