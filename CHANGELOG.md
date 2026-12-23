@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: names in the scene keep their buttons and are written only when they change, numbers beside the picture go four times a second on phones: the panels no longer take most of the frames of a zoom. A tab left open offers the newer build (`examples/site/scene.js`, `explore.js`).
 - World viewer: a frozen sea has no waves. Under solid ice and at a frozen coast there is no surf any more, water in the leads only ripples, and behind the edge of the ice waves die out within some hundred metres. The surface seen from right beneath it has no holes, and a known sea bed is no longer asked again in every frame (12 ms on a Galaxy A05s before). Engine pin raised to AIVERSE `993e0a6e`: 5.1.0 with PRs 669 and 670, not merged there yet.
 - Site: the line about loading of details stands at the top, under the panel of the time of day; on a phone in the row of the clock, also near the ground (`examples/atlas/detail.js`).
 - Site: every "Fly there" of the atlas lands in daylight with the Sun behind the camera ([docs/site.md](docs/site.md)): the hour is moved, and in a polar night the season, no farther than the axis leans. The way back, by the button, O, Esc or the browser, leads to the same chapter. The strip of chapters shows views taken from the scene (`tools/site/film.js`) instead of the same ball.
