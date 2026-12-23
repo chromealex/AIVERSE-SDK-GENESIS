@@ -48,7 +48,7 @@ node tools/world/herd.mjs --apart examples/world/bygone OUT/stegosaurus.glb
 | Игуанодон | 126–122 | Norman 1980, Mémoires de l'Institut royal des sciences naturelles de Belgique 178 |
 | Платеозавр | 214–204 | две ноги: Mallison 2010, doi:10.4202/app.2009.0075 |
 | Целофиз | 215–202 | Colbert 1989, Museum of Northern Arizona Bulletin 57 |
-| Листрозавр | 252–248 | кожа по мумии: Smith и др. 2022, Palaeogeography, Palaeoclimatology, Palaeoecology 604, 111192 |
+| Листрозавр | 252–248 | кожа по мумии: Smith и др. 2022, Palaeogeography, Palaeoclimatology, Palaeoecology |
 | Диметродон | 295–272 | Romer и Price 1940, GSA Special Paper 28; осанка по следам: Abbott и др. 2017, GSA Annual Meeting |
 
 Остальные записи (массоспондил, ранние завроподы, игуанодонты, титанозавры, кархародонтозавры, гадрозавры, тираннозавриды,
