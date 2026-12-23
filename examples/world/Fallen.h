@@ -131,6 +131,7 @@ void main(){
   if(cut){ c=vec3(0.30,0.245,0.18)*(0.7+0.5*h21(floor(q.xy*60.0))*step(foot,0.01)); }
   float lift=dot(N,up), green=v_own.y*smoothstep(0.35,0.8,lift*0.55+mid*0.45+big*0.25)*(0.55+0.45*v_own.y); c=mix(c,vec3(0.065,0.085,0.022)*(0.55+0.9*fine*grain*2.0),green);
   if(foot<0.02){ vec3 T=normalize(cross(v_axis,N)); float e=1.5/61.0, g2=ring(vec2(x*3.2+own,(y+e)*61.0),61.0), k2=ring(vec2(x*1.1+own*1.3,(y+e)*19.0),19.0), slope=(g2-grain)*0.55+(abs(k2-0.5)<0.075&&crack<0.4?-0.5:0.0)*0.8; N=normalize(N+T*slope*smoothstep(0.02,0.006,foot)*(cut?0.0:1.0)); }
+  c=snowed(c,N,up,1.0);
   float nl=max(dot(N,L),0.0), shade=nl>0.0?sunShade(v_pos,face):0.0, low=0.5-0.5*lift; vec3 H=normalize(V+L); float spec=0.035*pow(max(dot(N,H),0.0),14.0);
   vec3 light=v_sun*nl*shade+v_sky*(0.5+0.5*lift)*0.95+(v_sky*0.16+v_sun*max(dot(up,L),0.0)*0.10)*low; vec3 o=c*light+v_sun*shade*spec*(1.0-green);
   if(aTorch.x>0.0) o+=c*torchLight(q,N);

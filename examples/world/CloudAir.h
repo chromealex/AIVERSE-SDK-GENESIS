@@ -19,7 +19,7 @@ struct AirModel {
 class CloudAir {
 public:
     static constexpr int kTextures=3;
-    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[3]; };
+    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[3], season; };
     bool init(gfx::Device& dev) {
         trans_=target(dev,256,64,gfx::PixelFormat::RGBA16F,false,"air transmittance");
         multi_=target(dev,32,32,gfx::PixelFormat::RGBA16F,false,"air many times scattered");

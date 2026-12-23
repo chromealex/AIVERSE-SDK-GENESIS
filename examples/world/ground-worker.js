@@ -1,7 +1,7 @@
 // One worker of the ground: keeps the maps of the bodies it was given and answers with sheets.
 'use strict';
 importScripts('ground.js' + self.location.search);      // the mark of the build, as in world.js
-let ground = null; const bodies = {}, deeps = {};      // deeps: depths that came before the maps they belong to
+let ground = null; const bodies = {}, deeps = {}, colds = {};      // deeps: depths that came before the maps they belong to
 // The page compiles the module once for all workers and sends it; null: this one fetches its own.
 let boot; const ready = new Promise(ok => { boot = ok; }).then(wasm => GenesisGround(wasm ? { instantiateWasm: (info, done) => { WebAssembly.instantiate(wasm, info).then(i => done(i, wasm)); return {}; } } : { locateFile: (f, at) => at + f + self.location.search })).then(m => { ground = m; });
 const lighter = new Set(); let halt = false;      // lighter: bodies that stand on the maps of the first picture
@@ -236,6 +236,8 @@ onmessage = async e => {
   }
   const deepen = (body, d) => held([new Uint8Array(d.buffer, d.byteOffset, d.byteLength)], p => g._world_deeps(bodies[body], p, d.length / 4));
   if (m.sink !== undefined) { if (bodies[m.sink] !== undefined) deepen(m.sink, m.deeps); else deeps[m.sink] = m.deeps; return; }
+  const freeze = (body, ice, wide) => held([ice], p => g._world_frozen(bodies[body], p, ice.length, wide));
+  if (m.frozen !== undefined) { if (bodies[m.frozen] !== undefined) freeze(m.frozen, m.ice, m.wide); else colds[m.frozen] = m; return; }
   if (m.open !== undefined) {
     // Whole maps in place of the lighter ones: what is in hand is finished on the old ground, what waits is made on the new.
     const old = m.again ? bodies[m.open] : undefined; if (m.again) { if (old === undefined) return postMessage({ refined: m.open }); halt = true; while (doing.size) await new Promise(ok => setTimeout(ok, 4)); g._world_close(old); delete bodies[m.open]; }      // the old one goes first: a heap never gets smaller
@@ -255,6 +257,7 @@ onmessage = async e => {
         }
       } catch (x) { console.warn('heights: ' + x.message); }
       const d = m.deeps || deeps[m.open]; delete deeps[m.open]; if (d) deepen(m.open, d);
+      const cold = colds[m.open] || m.cold; delete colds[m.open]; if (cold) freeze(m.open, cold.ice, cold.wide);
       if (m.tracks) try { const [b] = await load(m.tracks); held([b], p => g._world_tracks(bodies[m.open], p, b.length)); } catch (x) { console.warn('tracks: ' + x.message); }
       postMessage(m.again ? { refined: m.open } : { opened: m.open });
     } catch (x) { postMessage(m.again ? { refined: m.open, why: String(x) } : { failed: m.open, why: String(x) }); }
