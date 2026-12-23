@@ -536,8 +536,9 @@ public:
         }
     };
 
-    bool init(gfx::Device& dev) {
-        const auto v=vertex(), l=head()+"#define WET 1\n"+Forest::groundGlsl(4)+mariaGlsl()+land, w=head()+water;
+    /// A phone's plain ground is the short one: no other is drawn from above two hundred kilometres, nor over land with air.
+    bool init(gfx::Device& dev, bool lean=false) {
+        lean_=lean; const auto v=vertex(), l=lean ? head()+words(kWet)+Forest::groundGlsl(4)+landFar : head()+"#define WET 1\n"+Forest::groundGlsl(4)+mariaGlsl()+land, w=head()+water;
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n";
         gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=5; d.textureSlots=13;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
@@ -613,7 +614,7 @@ void main() {
         lean_=lean; bool done=false; dev.setDeferredShaderBuild(true);
         // What has never been asked for is not in the shaders: the seas of a young Moon, and on a phone the searchlight.
         if (((ages_ && !aged_) || (lamp_ && !lit_)) && building<0) {
-            const bool all=lamp_ && !lit_ && lean, young=ages_ && !aged_; aged_|=ages_; lit_|=lamp_; for (int i=0;i<kKinds;++i) if ((all || (young && (i&kVoid))) && i!=kWet && kin[std::size_t(i)].state>1) { auto& n=kin[std::size_t(i)]; if (n.pipe.valid()) dev.destroyPipeline(n.pipe); if (n.shader.valid()) dev.destroyShader(n.shader); n={}; }
+            const bool all=lamp_ && !lit_ && lean, young=ages_ && !aged_; aged_|=ages_; lit_|=lamp_; for (int i=0;i<kKinds;++i) if ((all || (young && (i&kVoid))) && kin[std::size_t(i)].state>1) { auto& n=kin[std::size_t(i)]; if (n.pipe==landPipe) { if (all) n={}; continue; } if (n.pipe.valid()) dev.destroyPipeline(n.pipe); if (n.shader.valid()) dev.destroyShader(n.shader); n={}; }
         }
         if (building<0) {
             for (const int k:{int(kNear),kNear|kVoid}) for (int i=0;i<kKinds && building<0;++i) if ((asks>>i&1) && kin[std::size_t(i)].state==0 && !(i&kGrains) && (i&(kNear|kVoid))==k) building=i;      // what covers most of the picture first
@@ -635,6 +636,7 @@ void main() {
         return done;
     }
     std::uint32_t version() const { return epoch; }       // another one whenever a tile has come or gone
+    bool bare() const { return lean_ && ((asks&0xf0f0f0f0u) || building>=0); }      // a phone lacks a shader for a body without air: the plain one is for the Earth
     void lamp(bool on) { lamp_|=on; }                 // the searchlight is on
     bool failed() const { return broken; }
     std::vector<std::uint8_t> small_;
