@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: [the history of the Universe](docs/cosmos.md) (button «Большой взрыв»): a film from the first instant to the birth of the Sun that can be stopped, turned and looked at; then the scale of the Solar System goes on to today. The relic light is Planck's map, the web of matter a calculation of 4 million particles (`tools/world/cosmos.py`), today's neighbours are measured. No engine edits.
 - World viewer: [other galaxies](docs/galaxies.md) on the way between galaxies: 44 thousand at their measured places, clusters, the galaxy around the goal, a drawn web beyond the catalogue (`Galaxies.h`, `tools/world/galaxies.py`). Loaded only for a flight out of ours, 0.75 MB.
 - World viewer: a baobab for the savanna, grown by the engine's Terra from a form kept here (`tools/plants/species.h`): a bottle of a trunk, leaves cut like a hand, bark of its own far and near. Not planted yet.
 - Engine pin raised to AIVERSE `65d26da9`: 5.1.0 with PR 671. Far crowns of the engine's grown trees are no longer dark and patchy, and keep closer to the light of the near tree when shadows are on.

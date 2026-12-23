@@ -20,10 +20,10 @@ namespace gfx=aiverse::gfx;
 
 struct CosmosQuality {
     int tracers=160000, galaxies=7000, stars=26000;     // of the web, of the files; around the growing galaxy
-    int fog=18, disc=26;                                // steps along a ray
-    int soft=3;                                         // fog and glow are drawn so many times smaller
+    int fog=24, disc=26, cloud=36;                                // steps along a ray
+    int soft=2;                                         // fog and glow are drawn so many times smaller
     double scale=1;                                     // of the sides of the picture
-    static CosmosQuality phone() { CosmosQuality q; q.tracers=45000; q.galaxies=3000; q.stars=7000; q.fog=8; q.disc=12; q.soft=3; q.scale=.7; return q; }
+    static CosmosQuality phone() { CosmosQuality q; q.tracers=45000; q.galaxies=3000; q.stars=7000; q.fog=12; q.cloud=16; q.disc=12; q.soft=3; q.scale=.7; return q; }
 };
 
 class Cosmos {
@@ -44,7 +44,7 @@ public:
     struct Mark { float x=0, y=0, strength=0; };
 
     bool init(gfx::Device& dev, const CosmosQuality& q={}) {
-        q_=q; const std::string b=kBlock, steps="#define FOG "+std::to_string(q.fog)+"\n#define DISC "+std::to_string(q.disc)+"\n", noise=kNoise;
+        q_=q; const std::string b=kBlock, steps="#define FOG "+std::to_string(q.fog)+"\n#define CLOUD "+std::to_string(q.cloud)+"\n#define DISC "+std::to_string(q.disc)+"\n", noise=kNoise;
         const auto golden=[](double g) { return std::to_string(std::uint32_t(std::llround((g-std::floor(g))*4294967296.)))+"u"; }; constexpr double g=1.2207440846057596;
         const std::string even="const uvec3 G=uvec3("+golden(1/g)+","+golden(1/(g*g))+","+golden(1/(g*g*g))+");\n";
         struct Made { Part part; std::string v, f; int textures; gfx::BlendMode blend; bool indexed; const char* name; } all[]{
@@ -113,7 +113,7 @@ public:
 
     void frame(gfx::Device& dev, int outW, int outH, double dt) {
         seconds_+=dt; held_+=dt; if(held_>4) yaw_+=spin*dt*std::min(1.,(held_-4)/3); const int w=std::max(16,int(outW*q_.scale)), h=std::max(16,int(outH*q_.scale)); targets(dev,w,h);
-        const bool inside=now.galaxy>.5; dist_=inside ? farGalaxy*closer_ : far*close_;
+        const bool inside=now.galaxy>.5; dist_=inside ? farGalaxy*closer_*std::max(1.,.8*h/w) : far*close_;      // the disc fits an upright screen too
         const double cp=std::cos(pitch_), sp=std::sin(pitch_); const Vec back{cp*std::cos(yaw_),cp*std::sin(yaw_),sp}, right{-std::sin(yaw_),std::cos(yaw_),0}, up=cross(back,right);
         Block u{}; const double asp=double(w)/h; put(u.right,right,kLens*asp); put(u.up,up,kLens); put(u.back,back,double(q_.soft)); put(u.view,back*dist_,2*kLens/h);
         // Between two keys of the calculation places are mixed by the growth of the waves; before the first one the ways are only shorter.
@@ -122,7 +122,7 @@ public:
         put(u.focus,c,now.a); u.key[0]=float(part); u.key[1]=float(less); u.key[2]=float(k*rows_); u.key[3]=float(rows_);
         // The size of space goes on without an end; the shader takes the part that has not come round yet.
         u.fog[0]=float(std::fmod(std::log2(std::max(now.a,1e-30))+200.,4096.)); u.fog[1]=float(now.fog); u.fog[2]=float(now.relic); u.fog[3]=float(std::fmod(seconds_,4096.));
-        u.show[0]=float(now.web*(1-now.galaxy)); u.show[1]=float(now.galaxy*(1-smooth(.1,.6,now.cloud))); u.show[2]=float(now.cloud); u.show[3]=float(now.early); u.more[0]=float(now.measured); u.more[1]=float(now.gyr); u.more[2]=float(size_[0]); u.more[3]=float(outH)/1080;
+        u.show[0]=float(now.web*(1-now.galaxy)); u.show[1]=float(now.galaxy*(1-smooth(.0,.2,now.cloud))); u.show[2]=float(now.cloud); u.show[3]=float(now.early); u.more[0]=float(now.measured); u.more[1]=float(now.gyr); u.more[2]=float(size_[0]); u.more[3]=float(outH)/1080;
         body(now.kelvin*.84,u.cold); body(now.kelvin*1.12,u.hot); u.cold[3]=float(now.kelvin); galaxy(u);
         const auto run=[&](Part p, gfx::TextureHandle a={}, gfx::TextureHandle b={}) { dev.setPipeline(pipes_[p]); if(a.valid()) dev.setTexture(0,a); if(b.valid()) dev.setTexture(1,b); dev.setUniforms(0,&u,sizeof u); };
         const auto dots=[&](std::uint32_t n) { dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,n); };
@@ -212,9 +212,13 @@ void main(){ vec3 d=normalize(vD), c=vec3(0.);
     c=L+T*c; }
   if(uShow.w>.002){ float k=smoothstep(-1.1,1.35,lumps(d*.8)); c=mix(c,glow(vec3(.80,.70,1.05),k)*1.1,uShow.w); }
   // The cloud the Sun was born in: cold dust before warm light, and the light gathers in the middle.
-  if(uShow.z>.002){ float T=1., t=1.9-1.*uShow.z; vec3 L=vec3(0.); float hot=smoothstep(.45,1.,uShow.z); for(int i=0;i<FOG;++i){ float s=3.4/float(FOG); vec3 p=uBack.xyz*(3.6-1.*uShow.z)+d*(t+s*j); float r=length(p); vec3 q=p*2.6+vec3(0.,0.,uFog.w*.02); float n=ns(q)*.5+ns(q*2.1+9.)*.27+ns(q*4.3+3.)*.15+ns(q*8.7)*.08, k=smoothstep(.47,.66,n+.12*exp(-r*r*1.5))*smoothstep(1.75,.9,r), a=1.-exp(-s*k*9.);
-      vec3 lit=vec3(.060,.024,.017)*(.1+2.2*smoothstep(.47,.72,n))+vec3(1.9,1.0,.45)*hot*.035/(r*r+.04)+vec3(.05,.09,.20)*smoothstep(.45,.8,ns(p*.9+20.)); L+=T*a*lit; T*=1.-a; t+=s; }
-    float s=dot(-uBack.xyz,d); L+=T*vec3(1.,.8,.55)*hot*.00035/(1.0002-s); c=mix(c,L,smoothstep(0.,.35,uShow.z)); }
+  if(uShow.z>.002){ float T=1., t=1.9-1.1*uShow.z, hot=smoothstep(.45,1.,uShow.z); vec3 L=vec3(0.), sky=vec3(.010,.014,.030)+vec3(.05,.018,.03)*smoothstep(.45,.75,ns(d*3.+5.));
+    for(int i=0;i<CLOUD;++i){ float s=3.4/float(CLOUD); vec3 p=uBack.xyz*(3.6-1.1*uShow.z)+d*(t+s*j); float r=length(p); if(r<1.7){ vec3 q=p*2.1+vec3(3.,1.,uFog.w*.015); q+=(ns(q*.9+30.)-.5)*1.3;
+        float big=ns(q)*.6+ns(q*2.1+9.)*.4, n=big*.62+(1.-abs(ns(q*4.3+3.)*2.-1.))*.25+ns(q*9.1)*.13, k=smoothstep(.53,.74,n+.20*exp(-r*r*3.))*smoothstep(1.7,.8,r), a=1.-exp(-s*k*13.);
+        // Light of the newborn star falls on the side that looks to it; a blue neighbour lights the rim from outside.
+        vec3 b=q-normalize(p)*.42, e=q+vec3(-.25,.3,.3); float shade=exp(-5.*smoothstep(.45,.7,ns(b)*.6+ns(b*2.1+9.)*.4)), rim=exp(-6.*smoothstep(.42,.66,ns(e)*.6+ns(e*2.1+9.)*.4));
+        vec3 lit=vec3(.016,.009,.008)+vec3(1.5,.62,.22)*hot*shade*.16/(r*r+.05)+vec3(.13,.24,.52)*rim*smoothstep(.3,1.4,r)*.42+vec3(.42,.10,.07)*rim*smoothstep(.6,1.5,r)*.30; L+=T*a*lit; T*=1.-a; } t+=s; }
+    float s=dot(-uBack.xyz,d); L+=T*sky+(T+.6*hot*hot*hot)*vec3(1.,.8,.55)*hot*(.00022/(1.0001-s)+.02*exp(-(1.-s)*60.)); c=mix(c,L,smoothstep(.1,.42,uShow.z)); }
   o=vec4(c,1.); }
 )";
     // Points of matter. The same place as start() of cosmos.py, in whole numbers: a float forgets the last digits of a long sequence.
@@ -222,7 +226,7 @@ void main(){ vec3 d=normalize(vD), c=vec3(0.);
 uniform highp sampler2D tex0; uniform highp sampler2D tex1; out vec2 vQ; out vec3 vC;
 uint mixed(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; return x^x>>16; }
 void main(){ int i=gl_InstanceID; ivec2 at=ivec2(i&511,i>>9); vec4 v=mix(texelFetch(tex0,at,0),texelFetch(tex1,at,0),uKey.x)*vec4(vec3(uKey.y),uKey.y);
-  vec3 q=vec3(uvec3(uint(i)+1u)*G+0x80000000u)/4294967296.+(vec3(mixed(uint(i)*3u),mixed(uint(i)*3u+1u),mixed(uint(i)*3u+2u))/4294967296.-.5)/48., p=fract(q+v.xyz-uFocus.xyz+.5)-.5; float r=length(p); vec3 w=p-uView.xyz; float z=-dot(w,uBack.xyz), wide=uPass.x;
+  vec3 q=vec3(uvec3(uint(i)+1u)*G+0x80000000u)/4294967296.+(vec3(mixed(uint(i)*3u),mixed(uint(i)*3u+1u),mixed(uint(i)*3u+2u))/4294967296.-.5)/24., p=fract(q+v.xyz-uFocus.xyz+.5)-.5; float r=length(p); vec3 w=p-uView.xyz; float z=-dot(w,uBack.xyz), wide=uPass.x;
   float den=v.w, warm=smoothstep(1.5,7.,den), px=uView.w*uPass.x*uBack.w+uView.w*(1.-uPass.x), size=wide>.5?.013:mix(.0011,.0007,warm), s=max(size,1.25*px*z), light=min(size*size/(s*s),1.);
   float k=uShow.x*(1.-uMore.x)*smoothstep(.5,.34,r)*smoothstep(.0,.05,z);
   vec3 c=mix(mix(vec3(.10,.17,.42),vec3(.46,.34,.80),smoothstep(-1.,3.5,den)),vec3(1.,.66,.36),warm)*(wide>.5?.012+.03*smoothstep(0.,5.,den):.16+.75*smoothstep(-1.,6.,den))*pow(light,.8);
@@ -253,7 +257,7 @@ void main(){ vec2 q=vQ; if(vN.z<1.5){ vec2 a=normalize(vN.xy+1e-5); float along=
     // Measured neighbours, megaparsecs from us; the catalogue thins out with distance, so the far ones fade.
     static constexpr const char* kNearV=R"(
 uniform highp sampler2D tex0; out vec2 vQ; out vec3 vC; flat out vec3 vN;
-void main(){ int i=gl_InstanceID; vec4 a=texelFetch(tex0,ivec2(i&511,i>>9),0); vec3 p=a.xyz/uMore.z; float r=length(p), h=fract(float(i)*.618034); vec3 w=p-uView.xyz; float z=-dot(w,uBack.xyz), px=uView.w, size=mix(.0009,.0022,a.w), s=max(size,1.2*px*z), k=uShow.x*uMore.x*smoothstep(.95,.5,r)*smoothstep(0.,.03,z)*(.5+2.2*a.w)*pow(min(size*size/(s*s),1.),.5);
+void main(){ int i=gl_InstanceID; vec4 a=texelFetch(tex0,ivec2(i&511,i>>9),0); vec3 p=a.xyz/uMore.z; float r=length(p), h=fract(float(i)*.618034); vec3 w=p-uView.xyz; float z=-dot(w,uBack.xyz), px=uView.w, size=mix(.0009,.0022,a.w), s=max(size,1.2*px*z), k=uShow.x*uMore.x*smoothstep(.95,.5,r)*smoothstep(0.,.03,z)*(.3+1.4*a.w)*pow(min(size*size/(s*s),1.),.5);
   if(k<.002 || z<.001){ gl_Position=vec4(0.,0.,-2.,1.); vQ=vec2(0.); vC=vec3(0.); vN=vec3(0.); return; }
   float th=h*6.2831853, ph=fract(h*7.13)*2.-1.; vec3 n=vec3(sqrt(1.-ph*ph)*vec2(cos(th),sin(th)),ph); vN=vec3(dot(n,uRight.xyz),dot(n,uUp.xyz),s>1.8*px*z?abs(dot(n,uBack.xyz)):2.);
   vQ=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*2.4; vC=mix(vec3(.66,.79,1.),vec3(1.,.80,.56),clamp(h*1.4-.2,0.,1.))*k; gl_Position=seat(w+(uRight.xyz*vQ.x+uUp.xyz*vQ.y)*s); }
@@ -288,7 +292,7 @@ void main(){ uint h=mixed(uint(gl_InstanceID)+17u); vec4 a,b; for(int i=0;i<4;++
   vec3 w=p-uView.xyz; float z=-dot(w,uBack.xyz), size=.014*(.6+2.2*pow(b.z,9.)), s=max(size,.8*uView.w*z); k*=uShow.y*(.30+2.4*pow(b.z,9.))*pow(min(size*size/(s*s),1.),.22)*smoothstep(1.,4.,z);
   if(k<.003 || z<.5){ gl_Position=vec4(0.,0.,-2.,1.); vQ=vec2(0.); vC=c; return; } vQ=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*2.; vC=c*k; gl_Position=seat(w+(uRight.xyz*vQ.x+uUp.xyz*vQ.y)*s); }
 )";
-    static constexpr const char* kLiftF="uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o; void main(){ vec2 e=.9/vec2(textureSize(tex0,0)); o=.25*(texture(tex0,vUv+e)+texture(tex0,vUv-e)+texture(tex0,vUv+vec2(e.x,-e.y))+texture(tex0,vUv+vec2(-e.x,e.y))); }\n";
+    static constexpr const char* kLiftF="uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o; void main(){ vec2 e=1./vec2(textureSize(tex0,0)); o=vec4(0.); for(int i=0;i<9;++i) o+=texture(tex0,vUv+vec2(i%3-1,i/3-1)*e); o/=9.; }\n";
     static constexpr const char* kBlurF=R"(
 uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o;
 void main(){ vec2 e=1./vec2(textureSize(tex0,0)); vec3 c=vec3(0.); if(uPass.y<1.5){ for(int i=0;i<4;++i){ vec2 q=vec2(i&1,i>>1)*2.-1.; c+=min(texture(tex0,vUv+q*e).rgb,vec3(6.)); } o=vec4(c*.25,1.); return; }

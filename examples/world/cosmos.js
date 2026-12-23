@@ -29,7 +29,7 @@ function moment(s, view = null, part = null) {
   const years = at(s), q = space(years), g = part ?? (view === 'web' ? 0 : view === 'galaxy' ? smooth(56, 58, s) : film(s)), l = Math.log10(years), K = q.kelvin;
   // The camera goes down to the galaxy as the film turns to it, and up again at the end.
   const down = view === 'web' ? 0 : Math.max(smooth(73, 79.5, s) * (1 - smooth(80, 81, s)), smooth(115.5, 116.5, s) * (1 - smooth(116.5, 121, s)));
-  return { s, years, ...q, fog: 3 * (1 - smooth(5.36, 5.68, l)), relic: smooth(600, 2500, K) ** 1.4 * smooth(5.3, 5.6, l), web: smooth(6.5, 7.7, l), galaxy: g, cloud: view === 'web' ? 0 : smooth(105.5, 109.8, s) * (1 - smooth(110.2, 111.5, s)),
+  return { s, years, ...q, fog: 3 * (1 - smooth(5.36, 5.68, l)), relic: smooth(600, 2500, K) ** 1.4 * smooth(5.3, 5.6, l), web: smooth(6.25, 7.4, l), galaxy: g, cloud: view === 'web' ? 0 : smooth(105.5, 109.8, s) * (1 - smooth(110.2, 111.5, s)),
     measured: smooth(12.6e9, 13.7e9, years), early: 1 - smooth(S - 13, S - 7, l), far: mix(mix(1.05, .72, smooth(50, 72, s)), .035, down), farGalaxy: mix(mix(22, 47, smooth(60, 98, s)), 30, smooth(103, 109, s) * (1 - smooth(110, 112, s))) };
 }
 const api = { space, at, second, moment, film, NOW, END, SUN }; if (typeof module !== 'undefined') module.exports = api; else window.GenesisCosmos = api;

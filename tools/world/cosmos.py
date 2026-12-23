@@ -21,7 +21,10 @@ factor of the birth times 255, one of uint8 for the light, then keys as before w
 """
 import argparse, gzip, struct, sys
 from pathlib import Path
-import numpy as np
+try:
+    import numpy as np
+except ImportError as e:
+    print(e); sys.exit(77)      # skipped, says ctest
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'examples/world/cosmos'
@@ -29,7 +32,7 @@ OM, OB, H, NS, S8 = .3153, .0493, .6736, .9649, .8111     # Planck 2018 VI, tabl
 BOX, CELLS, PARTS = 80., 320, 160                         # Mpc/h
 KEYS = [1 / (1 + z) for z in (14, 7, 4, 2.4, 1.3, .55, 0)]
 TRACERS, GALAXIES = 160000, 7000
-SHAKE = 1 / 48                                            # of the box; the same number stands in Cosmos.h
+SHAKE = 1 / 24                                            # of the box; the same number stands in Cosmos.h
 
 def E(a): return np.sqrt(OM / a**3 + 1 - OM)
 def growth(a):          # of the linear waves, 1 today
@@ -119,7 +122,8 @@ def check():
     ok('way of matter to today against the linear law', s[-1] / way, .7, 1.25)
     d = 2.**(t[:, 3] / 16.); ok('share of matter in places five times denser than the mean, redshift 14', (d[0] > 5).mean(), 0, .001); ok('the same today', (d[-1] > 5).mean(), .3, .75)
     ok('first galaxy, scale factor', w['born'].min(), .03, .2); ok('galaxies there by today', (w['born'] < 1).mean(), .95, 1)
-    from PIL import Image
+    try: from PIL import Image
+    except ImportError as e: print(e); sys.exit('wrong: ' + ', '.join(bad) if bad else 77)
     m = np.asarray(Image.open(OUT / 'relic.webp').convert('L')).astype(float) * 600 / 255 - 300; area = np.cos((np.arange(len(m)) + .5) / len(m) * np.pi - np.pi / 2)
     ok('spread of the relic light, microkelvin', np.sqrt(np.average((m * m).mean(1), weights=area)), 70, 120); H_, W = m.shape
     y, x = np.mgrid[:H_, :W]; b, l = np.pi / 2 - (y + .5) / H_ * np.pi, np.pi - (x + .5) / W * 2 * np.pi; cb, cl = np.radians(-57), np.radians(209)
