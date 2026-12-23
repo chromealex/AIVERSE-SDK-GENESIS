@@ -238,10 +238,11 @@ inline void plant(Cell& c) {
         int y0=N, y1=-1; for (const auto& r:rings) for (const auto& p:r) y0=std::min(y0,int(p.y*q)), y1=std::max(y1,int(p.y*q)); std::vector<double> x;
         for (int j=std::max(y0,0);j<=std::min(y1,N-1);++j) { const double y=(j+.5)/q; across(rings,y,x);
             for (std::size_t i=0;i+1<x.size();i+=2) for (int k=std::max(int(x[i]*q),0);k<=std::min(int(x[i+1]*q),N-1);++k) what[std::size_t(j)*N+std::size_t(k)]=v; } };
-    enum : std::uint8_t { Open, Grass, Grove, Hard, Street, Built };
-    fill(c.sea,Hard);
+    enum : std::uint8_t { Open, Grass, Grove, Hard, Street, Wet, Built };
     for (const auto& a:c.patches) if (a.kind==Lawn) fill(a.rings,Grass);       // a grove in a park lies on its lawn, whatever the order of the map
-    for (const auto& a:c.patches) if (a.kind!=Lawn) fill(a.rings,a.kind==Wood_ ? Grove : Hard);
+    for (const auto& a:c.patches) if (a.kind!=Lawn && a.kind!=Water) fill(a.rings,a.kind==Wood_ ? Grove : Hard);
+    for (const auto& a:c.patches) if (a.kind==Water) fill(a.rings,Wet);       // over the parks, whose outlines run across their ponds and out into the sea
+    fill(c.sea,Wet);
     for (const auto& r:c.roads) if (!r.tunnel && !r.strip) { const double w=(r.wide*.5+(r.way>=Rail ? 2 : .5))*q/unit; for (std::size_t i=1;i<r.line.size();++i) { const Point a=r.line[i-1], b=r.line[i]; const int n=1+int(std::hypot(b.x-a.x,b.y-a.y)*q); for (int k=0;k<=n;++k) { const double x=(a.x+double(b.x-a.x)*k/n)*q, y=(a.y+double(b.y-a.y)*k/n)*q; for (int j=std::max(int(y-w),0);j<=std::min(int(y+w),N-1);++j) for (int g=std::max(int(x-w),0);g<=std::min(int(x+w),N-1);++g) if (std::hypot(g+.5-x,j+.5-y)<=w+.5) what[std::size_t(j)*N+std::size_t(g)]=Street; } } }
     for (const auto& h:c.houses) if (h.low<3) fill(h.rings,Built);
     for (const auto& r:c.models) fill(r,Built);
@@ -251,10 +252,11 @@ inline void plant(Cell& c) {
         for (const auto& w:kLandmarks) round(w,w.clear*.9); for (const auto& w:kCleared) round(w,w.metres); }
     const auto at=[&](double x, double y) { const int i=int(std::floor(x*q)), j=int(std::floor(y*q)); return i<0 || j<0 || i>=N || j>=N ? std::uint8_t(Built) : what[std::size_t(j)*N+std::size_t(i)]; };
     const auto wallNear=[&](double x, double y, double metres) { const double e=metres/unit; for (int k=0;k<8;++k) if (at(x+std::cos(k*.7854)*e,y+std::sin(k*.7854)*e)==Built) return true; return false; };
+    const auto waterNear=[&](double x, double y) { const double e=1.5/unit; for (int k=0;k<8;++k) if (at(x+std::cos(k*.7854)*e,y+std::sin(k*.7854)*e)==Wet) return true; return false; };       // a bank is not known to the metre
     const bool north=std::fabs(c.lat)>50, hot=std::fabs(c.lat)<26;
     const auto stand=[&](double x, double y, float age, std::uint32_t s) { Sapling p; p.at={std::int32_t(x),std::int32_t(y)}; p.a=chance(s)*.7f; p.age=std::clamp(age+(chance(s^3)-.5f)*.35f,.05f,1.f); const float k=chance(s^7); p.kind=hot ? (k<.45f ? 4 : 0) : north ? (k<.66f ? 0 : k<.95f ? 1 : k<.965f ? 2 : 3) : k<.93f ? 0 : k<.985f ? 1 : 3; c.wood.push_back(p); };
     constexpr std::size_t kMost=14000;
-    for (const auto& t:c.trees) if (at(t.x,t.y)!=Built && c.wood.size()<kMost) stand(t.x,t.y,.42f,mix(std::uint32_t(t.x*31+t.y)));
+    for (const auto& t:c.trees) if (at(t.x,t.y)<Wet && c.wood.size()<kMost) stand(t.x,t.y,.42f,mix(std::uint32_t(t.x*31+t.y)));
     // The blue spruces along the wall of the Kremlin on both sides of the Mausoleum: they do stand there, the map does not name them.
     if (c.lat>55.70 && c.lat<55.80 && c.lon>37.55 && c.lon<37.68) {
         constexpr double from[2]{55.754340,37.618428}, to[2]{55.752625,37.621297};
@@ -268,7 +270,7 @@ inline void plant(Cell& c) {
         if (r.bridge || r.tunnel || r.link || r.strip || r.earth || r.way<Primary || r.way>Living || r.wide<(way.palette==1 ? 9 : 5)) continue;
         const float street=chance(mix(std::uint32_t(r.line[0].x*7+r.line[0].y))); if (street>rows*1.3f) continue; double s=6;
         for (std::size_t i=1;i<r.line.size();++i) { const double dx=r.line[i].x-r.line[i-1].x, dy=r.line[i].y-r.line[i-1].y, l=std::hypot(dx,dy)*unit; if (l<.01) continue; const double ux=dx/l, uy=dy/l;
-            for (;s<l;s+=8.4) for (const double side:{-1.,1.}) { const double off=(r.wide*.5+1.5)*side, x=r.line[i-1].x+ux*s-uy*off, y=r.line[i-1].y+uy*s+ux*off; const auto k=mix(std::uint32_t(int(x))*31u+std::uint32_t(int(y))); if (chance(k^5)>.8f || told(x,y) || at(x,y)>=Street || wallNear(x,y,2.4) || c.wood.size()>kMost) continue; stand(x,y,.24f+.2f*street,k); }
+            for (;s<l;s+=8.4) for (const double side:{-1.,1.}) { const double off=(r.wide*.5+1.5)*side, x=r.line[i-1].x+ux*s-uy*off, y=r.line[i-1].y+uy*s+ux*off; const auto k=mix(std::uint32_t(int(x))*31u+std::uint32_t(int(y))); if (chance(k^5)>.8f || told(x,y) || at(x,y)>=Street || wallNear(x,y,2.4) || waterNear(x,y) || c.wood.size()>kMost) continue; stand(x,y,.24f+.2f*street,k); }
             s-=l; } }
     // Who drew the trees of a park drew all of them: none are added near those, but in a grove, which is drawn as one outline.
     // Open ground has trees of yards only where people live, fifty metres and more round a house; beyond that the forest of the planet knows better, and a map may call a tidal flat land.
@@ -280,7 +282,7 @@ inline void plant(Cell& c) {
         const bool wild=zones.at(x,y)==Deserted;
         if (seen && !wild) { const Vec d=c.direction(x,y); if (planet::pictured(planet::latitude(d),planet::longitude(d))) continue; }      // its trees are in the picture
         if (w==Open && !wild && !lived[std::size_t(std::clamp(int(y)>>9,0,63)*64+std::clamp(int(x)>>9,0,63))]) continue;
-        const float want=wild ? (w==Open || w==Grass ? .62f : .85f) : w==Grove ? (told(x,y) ? .3f : .6f) : w==Grass ? .16f : way.palette==1 ? .10f : way.palette==3 ? .03f : .11f; if (chance(k^2)>want || (w!=Grove && told(x,y,w==Grass ? 5 : 1)) || wallNear(x,y,3)) continue; stand(x,y,w==Grove ? .55f : w==Grass ? .45f : .32f,k); }
+        const float want=wild ? (w==Open || w==Grass ? .62f : .85f) : w==Grove ? (told(x,y) ? .3f : .6f) : w==Grass ? .16f : way.palette==1 ? .10f : way.palette==3 ? .03f : .11f; if (chance(k^2)>want || (w!=Grove && told(x,y,w==Grass ? 5 : 1)) || wallNear(x,y,3) || waterNear(x,y)) continue; stand(x,y,w==Grove ? .55f : w==Grass ? .45f : .32f,k); }
 }
 }
 
@@ -1503,9 +1505,10 @@ inline std::vector<std::uint8_t> parcel(const Cell& c, const Flat& f, const std:
     put(trees.data(),trees.size()*sizeof(Tree)); put(mask.bits().data(),mask.bits().size()); put(flow.data(),flow.size()*sizeof(Flow));
     const auto t=std::uint32_t(trees.size()), m=std::uint32_t(mask.side()); std::memcpy(o.data()+offsetof(Parcel,trees),&t,4); std::memcpy(o.data()+offsetof(Parcel,mask),&m,4); return o;
 }
-/// Everything of a cell but its houses, as the viewer takes it; height as in mesh().
-inline std::vector<std::uint8_t> streets(const Cell& c, double radius, const std::function<double(Vec)>& height) {
-    const Flat f=flat(c); std::vector<Tree> trees; trees.reserve(c.wood.size()); for (const auto& t:c.wood) { const Vec d=c.direction(t.at.x,t.at.y); trees.push_back({d*(radius+height(d)-.05),t.a,t.age,t.kind,std::uint32_t(std::clamp(t.at.y*4/kUnit,0,3)*4+std::clamp(t.at.x*4/kUnit,0,3))}); }
+/// Everything of a cell but its houses, as the viewer takes it; height as in mesh(). water: the level of the sea or the lake at a place, -infinity where there is
+/// none; no tree stands in it, whatever the map calls the ground there: its coast and the heights are not of one hand.
+inline std::vector<std::uint8_t> streets(const Cell& c, double radius, const std::function<double(Vec)>& height, const std::function<double(Vec)>& water={}) {
+    const Flat f=flat(c); std::vector<Tree> trees; trees.reserve(c.wood.size()); for (const auto& t:c.wood) { const Vec d=c.direction(t.at.x,t.at.y); const double h=height(d); if (water && h<water(d)+planet::kAshore) continue; trees.push_back({d*(radius+h-.05),t.a,t.age,t.kind,std::uint32_t(std::clamp(t.at.y*4/kUnit,0,3)*4+std::clamp(t.at.x*4/kUnit,0,3))}); }
     return parcel(c,f,tracks(c,radius,height),trees,Mask(c,f),flows(c,radius,height),middle(c,radius));
 }
 
