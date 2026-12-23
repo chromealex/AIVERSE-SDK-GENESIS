@@ -25,6 +25,7 @@
 | Форма Психеи | Michael K. Shepard et al., 2021, Planet. Sci. J. 2, 125 | CC BY 4.0 |
 | Формы Никты и Гидры | Simon Porter, 2021 | CC BY 4.0 |
 | `moons.json`: размеры, оси, цвета и вращение малых спутников | Grav et al., 2015 (NEOWISE); Denk & Mottola, 2019 (Cassini ISS); Graykowski & Jewitt, 2018; Hedman et al., 2020; Karkoschka, 2001 и 2003; остальное JPL и Minor Planet Center, часть чисел по таблицам Википедии; весь список в начале `tools/solar/moons.py` | факты; форма, грунт и значки `moons/` рассчитаны нами |
+| `moons.json`: Орк, Хаумеа, Квавар, Макемаке, Гун-гун, Эрида, Седна, их спутники, Диморф и Дактиль | Brown & Schaller, 2007; Holler et al., 2021; Proudfoot et al., 2024; Ortiz et al., 2017; Braga-Ribas et al., 2025; Brown & Butler, 2018 и 2023; Kiss et al., 2019; Parker et al., 2016; Pál et al., 2012; Daly et al., 2023; Richardson et al., 2024; Belton et al., 1996. Числа взяты по статьям Википедии о каждом теле | факты; форма, грунт и значки `moons/` рассчитаны нами |
 | Форма Итокавы; форма и карта Рюгу | Gaskell et al.; Watanabe et al., 2019; Yokota et al., 2021, Planet. Sci. J. 2, 177; Askaniy Anpilogov, 2026; ISAS / JAXA | CC BY 4.0 |
 | Форма и карта кометы Чурюмова — Герасименко | ESA / Rosetta / NAVCAM; карта: ItzImcool, 2026, ESA / Rosetta / MPS for OSIRIS Team MPS / UPD / LAM / IAA / SSO / INTA / UPM / DASP / IDA | форма CC BY-SA 3.0 IGO, карта CC BY-SA 4.0, наши файлы тоже |
 | Формы Пана, Дафниса, Атласа, Прометея, Пандоры, Эпиметея, Януса, Елены, Телесто, Калипсо, Гипериона | Thomas, Joseph, Ansty, NASA PDS | CC0 |
@@ -64,7 +65,7 @@
 
 - Поиск MH370 (`examples/world/traces.txt`): осмотренное дно, дуга и находки из [mh370-open-search-map](https://github.com/lilani-dk/mh370-open-search-map), CC BY 4.0, внутри данные Geoscience Australia, CC BY 4.0; контуры упрощены.
 - «Челленджер» и «Колумбия»: отчёты комиссии Роджерса (1986) и CAIB (2003), общественное достояние США.
-
+- Земля в местах землетрясений (`examples/world/plots`): изменённые данные Copernicus Sentinel-2 (2025–2026), классы [ESA WorldCover 2021](https://esa-worldcover.org) (© ESA WorldCover project, содержит изменённые данные Copernicus Sentinel), CC BY 4.0. Планы построек из Overture Maps (© OpenStreetMap contributors, ODbL).
 - Звёзды общей сцены (`examples/world/data/stars.bin`): каталог [HYG 4.1](https://github.com/astronexus/HYG-Database), David Nash. CC BY-SA 4.0, наш файл тоже.
 - Млечный Путь общей сцены (`examples/world/data/milkyway.jpg`): тот же автор, источник и лицензия, что выше.
 
