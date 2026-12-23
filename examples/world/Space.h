@@ -43,13 +43,21 @@ struct Space {
     std::vector<Body> bodies;
     double epoch=2451545;
 
+    /// e over 1: an open way past the host, a hyperbola; a is then positive too, and the anomaly m0+n*days grows without an end.
     static Vec ellipse(const Body& b, double days) {
+        if (b.e>1) { const double h=open(b,days); return b.p*(b.a*(b.e-std::cosh(h)))+b.q*(b.a*std::sqrt(b.e*b.e-1)*std::sinh(h)); }
         double m=std::remainder(b.m0+b.n*days,2*kPi), k=b.e<.8 ? m+b.e*std::sin(m) : std::copysign(kPi*.9,m);
         for (int i=0;i<12;++i) {
             const double d=(k-b.e*std::sin(k)-m)/(1-b.e*std::cos(k));
             k-=d; if (std::fabs(d)<1e-14) break;
         }
         return b.p*(b.a*(std::cos(k)-b.e))+b.q*(b.a*std::sqrt(1-b.e*b.e)*std::sin(k));
+    }
+    /// The hyperbolic anomaly.
+    static double open(const Body& b, double days) {
+        const double m=b.m0+b.n*days; double h=std::asinh(m/b.e);
+        for (int i=0;i<40;++i) { const double d=(b.e*std::sinh(h)-h-m)/(b.e*std::cosh(h)-1); h-=d; if (std::fabs(d)<1e-14*std::max(1.,std::fabs(h))) break; }
+        return h;
     }
     /// Axes that keep the pole and do not turn: x to the node of the body's equator, z to longitude 90 W.
     static Axes still(const Body& b) {

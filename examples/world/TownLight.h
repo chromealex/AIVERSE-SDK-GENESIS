@@ -222,14 +222,15 @@ float townKnown(vec3 q){ vec2 e=abs(q.xz-wMap.xy)/wMap.z; return wMap.w*smoothst
 float townRoof(vec2 p){ vec2 u=(p-wMap.xy)/wMap.z*.5+.5; float z=textureLod(TOWN_HEIGHTS,u,0.).r; return z>=1.?-1e4:mix(wTall.y,wTall.x,z); }
 float townNoise(vec2 p){ p+=5.588238*wMore.x; return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 // The light of an even sky on a surface among houses, 1: level ground in an open field. Six slices of the sky, in each the horizon.
-float townSky(vec3 q,vec3 n,float j){ float sum=0., B=n.y; q+=n*.45; vec2 nh=n.xz;
+// No roof of the map is above `top`: where the horizon already stands higher than such a roof would, the rest of the way changes nothing.
+float townSky(vec3 q,vec3 n,float j){ float sum=0., B=n.y; q+=n*.45; vec2 nh=n.xz; float top=max(wTall.x,wTall.y)-q.y;
   for(int i=0;i<6;i++){ float a=(float(i)+j)*1.0471976; vec2 d=vec2(cos(a),sin(a)); float A=dot(d,nh); if(A<=0.&&B<.02) continue;
-    float rise=0., r=1.1+.6*fract(j*7.+float(i)*.618); for(int k=0;k<6;k++){ rise=max(rise,(townRoof(q.xz+d*r)-q.y)/r); r*=2.05; }
+    float rise=0., r=1.1+.6*fract(j*7.+float(i)*.618); for(int k=0;k<6;k++){ if(top<=rise*r) break; rise=max(rise,(townRoof(q.xz+d*r)-q.y)/r); r*=2.05; }
     float h=atan(rise); if(A<0.) h=max(h,atan(-A/B)); else if(B<0.) { float top=atan(A/-B); if(h>=top) continue; sum+=A*((top-h)*.5+(sin(2.*top)-sin(2.*h))*.25)+B*(cos(h)*cos(h)-cos(top)*cos(top))*.5; continue; }
     float c=cos(h); sum+=max(A*((1.5707963-h)*.5-sin(2.*h)*.25)+B*c*c*.5,0.); }
   return sum/3.; }
 // Is there a house on the way in this direction: 1 free, for the sun where its own map ends and for what a pane mirrors.
-float townFree(vec3 q,vec3 d,float j,float far){ float l=max(length(d.xz),1e-3), t=1.5+j*1.2, s=1.; for(int k=0;k<14;k++){ if(t>far) break; vec3 p=q+d/l*t; float over=p.y-townRoof(p.xz); s=min(s,clamp(over/(.25+t*.010)+1.,0.,1.)); if(s<=0.) return 0.; t*=1.32; t+=.4; } return s; }
+float townFree(vec3 q,vec3 d,float j,float far){ float l=max(length(d.xz),1e-3), t=1.5+j*1.2, s=1.; for(int k=0;k<14;k++){ vec3 p=q+d/l*t; if(t>far||(d.y>=0.&&p.y>=max(wTall.x,wTall.y))) break; float over=p.y-townRoof(p.xz); s=min(s,clamp(over/(.25+t*.010)+1.,0.,1.)); if(s<=0.) return 0.; t*=1.32; t+=.4; } return s; }
 // The light sent back by walls and streets, for a white surface; w: how far the probes know the place. First the fine lattice, then the wide one.
 vec4 townProbes(int l,vec3 q,vec3 n){ vec4 g=wGrid[l]; if(g.w<=0.) return vec4(0.); vec3 p=(q+n*.25/g.w-g.xyz)*g.w-.5, size=wSize.xyz; vec3 e=min(p,size-1.-p); float known=smoothstep(-.5,1.5,min(e.x,e.z))*smoothstep(-1.,.0,e.y+.5); if(known<=0.) return vec4(0.);
   p=clamp(p,vec3(0.),size-1.001); ivec3 b=ivec3(floor(p)); vec3 f=p-vec3(b), sum=vec3(0.); float all=0.;
