@@ -291,7 +291,7 @@ async function mount(canvas, o) {
   };
   const lay = () => {
     const t = performance.now(), most = !shown ? 30 : landed.length > 60 ? 8 : 3;
-    while (landed.length) { const [m, w] = landed.shift(); if (!m.short || !anew(m)) heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); if (m.short) anew(m); else if (short.size) short.delete([m.body, m.face, m.level, m.x, m.y].join()); w.postMessage({ spare: m.sheet }, [m.sheet]); if (performance.now() - t > most) break; }
+    while (landed.length) { const [m, w] = landed.shift(); if (!m.short || !anew(m)) heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); if (m.short) anew(m); else if (short.delete([m.body, m.face, m.level, m.x, m.y].join())) view.short = short.size; w.postMessage({ spare: m.sheet }, [m.sheet]); if (performance.now() - t > most) break; }
   };
   const hire = () => {
     const w = new Worker(HERE + 'ground-worker.js'); w.jobs = 0;
