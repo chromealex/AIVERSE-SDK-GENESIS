@@ -35,13 +35,7 @@ public:
         for (int l=0;l<3;++l) { first_[l]=std::uint32_t(x.size()); sheet(sides[l],rings[l],0); if (l<2) { for (int e=0;e<2;++e) { const int c=int(v.size()/3); v.insert(v.end(),{float(e),0,-1}); for (int i=0;i<=sides[l];++i) v.insert(v.end(),{float(e),float(i)/sides[l],1}); for (int i=0;i<sides[l];++i) for (const int k:{c,c+1+i,c+2+i}) x.push_back(std::uint16_t(k)); }
             for (int k=0;k<(l ? 5 : 9);++k) sheet(l ? 3 : 6,l ? 1 : 4,float(2+k)); } count_[l]=std::uint32_t(x.size())-first_[l]; }
         gfx::BufferDesc b; b.size=v.size()*4; b.data=v.data(); b.label="fallen"; vb_=dev.createBuffer(b); b.type=gfx::BufferType::Index; b.size=x.size()*2; b.data=x.data(); ib_=dev.createBuffer(b);
-<<<<<<< HEAD
-        const std::string vs=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+kPlaceGlsl+kVertex, fs=std::string(AIVERSE_GLSL_FRAME)+kAirBlock+kTorchGlsl+shade_+kFragment, cast="#define GENESIS_CAST\n"+vs;
-=======
-        gfx::TextureDesc t; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.width=planet::felled::kLogs*2; t.height=kPatches; t.label="fallen trunks"; logs_=dev.createTexture(t);
-        t.width=kPatches; t.height=1; t.label="fallen patches"; patches_=dev.createTexture(t); t.width=kRow; t.height=kList; t.label="fallen list"; list_=dev.createTexture(t);
         const std::string vs=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+kPlaceGlsl+kVertex, fs=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(4)+shade_+kFragment, cast="#define GENESIS_CAST\n"+vs;
->>>>>>> origin/main
         gfx::ShaderDesc s; s.glslVertex=vs.c_str(); s.glslFragment=fs.c_str(); s.textureSlots=4+air_.textures; s.uniformSlots=3; s.label="fallen"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.stride=12; p.attrCount=1; p.indexType=gfx::IndexType::UInt16; p.cull=gfx::CullMode::None; p.label="fallen"; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; pipe_=dev.createPipeline(p);
         s.glslVertex=cast.c_str(); s.glslFragment="void main(){}"; s.label="fallen shadow"; castShader_=dev.createShader(s); p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=1; p.depthBiasSlope=1.5f; castPipe_=dev.createPipeline(p);
