@@ -9,13 +9,13 @@ struct McHit { float t; vec3 n; uvec2 id; float r, z; };
 float mcPitch=8.;        // metres of a block that a whole number of cells fills
 // Grains of one size along the ray o + v t, t from a to b; keeps the last one the ray leaves, which is the first the eye meets.
 void mcPile(ivec2 block,float cell,float keep,vec2 wide,vec2 lies,float angular,float flat_,uint key,vec3 o,vec3 v,float a,float b,inout McHit hit){
-  float n=floor(mcPitch/cell+.5); cell=mcPitch/n; ivec2 start=block*int(n); float top=lies.y+wide.y,low=lies.x-wide.y*.5; o/=cell; float t0=max(a/cell,(low-o.z)/v.z),t1=min(b/cell,(top-o.z)/v.z); if(t1<=t0) return;
+  float n=floor(mcPitch/cell+.5); cell=mcPitch/n; ivec2 start=block*int(n); float top=lies.y+wide.y,low=lies.x-wide.y*.5; o/=cell; float t0=max(a/cell,(low-o.z)/v.z),t1=min(b/cell,(top-o.z)/v.z); if(t1<=t0||max(hit.t,a)>=(top-o.z)/v.z*cell) return;
   // What has been looked at a step before is not asked again, and what cannot come before the grain that is there is left as soon as that is known: the same picture for less.
   vec2 was=vec2(1e6); int steps=int(clamp(ceil((t1-t0)*length(v.xy)/.8),1.,float(MC_STEPS)));
   for(int s=0;s<steps;s++){ float ts=mix(t1,t0,(float(s)+.5)/float(steps)); if(hit.t>0.&&hit.t/cell>ts+(t1-t0)/float(steps)) break; vec2 c0=floor(o.xy+v.xy*ts-.5),past=was; was=c0; if(c0==past) continue;
     for(int k=0;k<4;k++){ vec2 c=c0+vec2(k&1,k>>1),off=c-past; if(min(off.x,off.y)>-.5&&max(off.x,off.y)<1.5) continue; uvec2 id=mcDice(ivec2(c)+start,key); vec4 e=mcBytes(id.x),g=mcBytes(id.y); if(g.w>keep) continue;
       float r=mix(wide.x,wide.y,e.x*e.x); vec3 m=vec3(c+.5+(e.yz-.5)*.62,mix(lies.x,lies.y,e.w));
-      vec3 w=o-m,c1=w-v*dot(w,v); if(dot(c1,c1)>r*r*1.02) continue;
+      vec3 w=o-m,c1=w-v*dot(w,v); float over=r*r*1.02-dot(c1,c1); if(over<0.||(sqrt(over)-dot(w,v))*cell<=max(hit.t,a)) continue;      // past its ball, or all of the ball behind the grain that is there
       // Turned by a quaternion; flat ones lie rather than stand.
       vec4 q=vec4(g.xyz*2.-1.,.9+flat_); q.xz*=1.-.6*flat_; q=normalize(q); vec3 R=r*vec3(1.,1.-.45*g.y*flat_-.18*g.x,1.-.62*flat_-.22*g.z*(1.-flat_)).xzy;
       #define MCQ(x) ((x)+2.*cross(cross((x),q.xyz)+q.w*(x),q.xyz))
