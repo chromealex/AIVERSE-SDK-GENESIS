@@ -145,6 +145,8 @@ public:
             v.more={p->slab[i],float(i),float(lines_),0}; shine_.use(dev); dev.setTexture(0,shafts_[std::size_t(3+i)]); dev.setTexture(1,f.groundDepth); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); }
     }
 
+    /// A phone sees a sheet from afar: the programs of the clouds as bodies are made while it rests there, not in the flight.
+    void warm(gfx::Device& dev, int body, bool march) const { if (const auto i=planets_.find(body); ok_ && i!=planets_.end()) { if (march) i->second->pass.make(dev); else place_.make(dev); } }
     /// Off: nothing is shaded by the clouds and no shafts of light are drawn, for comparisons.
     void through(bool on) { through_=on; }
     /// Before anything of the frame is drawn, outside any pass: the light under the clouds of this body goes into the sheets of its air, some

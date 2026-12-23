@@ -417,6 +417,8 @@ public:
         const struct { float at[4], block[4], known[64][4]; } k{};
         if (openTargets(dev,{color_,mark_},true,true,0,0)) { resolve_.use(dev); dev.setTexture(0,big_); dev.setTexture(1,bigKind_); dev.setTexture(2,glow_); dev.setUniforms(0,&k,sizeof k); dev.draw(3); dev.endPass(); }
     }
+    /// The programs before the flight needs them: 0 the streets from above the houses, 1 the houses, the longest of all, 2 the streets over the roofs.
+    void warm(gfx::Device& dev, int what) { if (!lean) return; if (what==1) dev.warmPipelineColorStatus(housePipe_,gfx::PixelFormat::RGBA16F); else (what ? mid_ : thin_).make(dev); }
     /// The houses, streets, fronts, cars and people: a third of a gigabyte that is only seen from under kHigh.
     void rest(gfx::Device& dev, int body) override {
         if (body!=body_) return;

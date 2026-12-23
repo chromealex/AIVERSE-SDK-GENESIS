@@ -76,6 +76,8 @@ public:
     }
     bool broken() const { return broken_; }
     void use(gfx::Device& dev, bool alone=false) const { dev.setPipeline(alone && alone_.valid() ? alone_ : pipeline_); }
+    /// Builds what a drawing into the picture binds (there it is the engine's twin for linear light), for a phone that has no way to build behind the picture.
+    void make(gfx::Device& dev) const { if (!valid()) return; dev.warmPipelineColorStatus(pipeline_,gfx::PixelFormat::RGBA16F); if (first_==gfx::PixelFormat::RGBA16F) { use(dev); dev.draw(0); } }
     void shutdown(gfx::Device& dev) {
         if (pipeline_.valid()) dev.destroyPipeline(pipeline_);
         if (alone_.valid()) dev.destroyPipeline(alone_);
@@ -202,6 +204,7 @@ public:
     }
     bool ready(gfx::Device& dev) { const bool a=march_.ready(dev), b=gather_.ready(dev); return a && b; }
     bool broken() const { return march_.broken() || gather_.broken(); }
+    void make(gfx::Device& dev) const { march_.make(dev); }      // the long one of the two
     struct Shot {
         Lens lens; Vec move;            // metres the eye went since the last frame, body axes
         int width=1, height=1;          // of the march

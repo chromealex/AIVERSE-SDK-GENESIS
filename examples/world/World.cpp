@@ -1773,8 +1773,23 @@ public:
         const bool shadows=searched || (!submerged && !front.tiles.empty() && altitude<(lean ? 25000 : 150000) && front.frame.sun.y>-.02f);      // on a phone a pixel is wider than the shade of a mountain above that
         // The engine makes its map anew whenever this changes, so a craft in orbit that asks for one (Craft::light) keeps it from frame to frame.
         const bool kept=craft && craft->shaded();
-        // Both maps of the shadows and the sheets of the streets get their memory while a phone stands high above a planet, one in two and a half seconds; in a flight the first of each held it for half a second.
-        const bool warms=lean && stands && altitude>2e5 && !front.tiles.empty() && readied_<3 && seconds>readiedAt_+2.5; if (warms) { readiedAt_=seconds; if (readied_==0 && pack) pack->ready(); if (readied_==1) shade.warm(); if (readied_==2 && cities) cities->warm(*dev); ++readied_; dirty=true; }
+        // The maps of the shadows and the sheets of the streets get their memory, and the programs of the way down are built, while a phone stands high above a planet,
+        // one thing in a second and a half; in a flight the first of each held it for up to half a second. What only the planet with towns has waits for that planet.
+        const bool towns=cities && cities->body()==near, warms=lean && stands && altitude>2e5 && !front.tiles.empty() && readied_<(towns ? 8 : 2) && seconds>readiedAt_+1.5;
+        if (warms) {
+            readiedAt_=seconds; dirty=true; pageDemand(1);
+            switch (readied_++) {
+            case 0: if (pack) pack->ready(); break;
+            case 1: shade.warm(); break;
+            case 2: cities->warm(*dev,0); break;
+            case 3: if (clouds) clouds->warm(*dev,near,true); break;
+            case 4: cities->warm(*dev); break;
+            case 5: if (clouds) clouds->warm(*dev,near,false); break;
+            case 6: cities->warm(*dev,1); break;
+            default: cities->warm(*dev,2);
+            }
+            pageDemand(0);
+        }
         renderer.setShadowQuality(shadows || kept || (lean && readied_) ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
         shade.look(front.frame,cz*-1.f,shadows && !searched);
         if (shadows) {
