@@ -21,6 +21,7 @@ struct HoleSpec {
     double metre=1477;                  // GM/c2, m
     Gas gas=None;
     double watts=0;                     // of a thin disc: its heat follows from it
+    double peak=0, even=0;              // of a thin disc drawn after a film: K of its hottest ring instead of watts; 0..1, how much is taken off what its motion does to its light
     double inner=6, outer=30;           // of the gas, GM/c2
     double crowd=0;                     // 0: the sky of the Sun's neighbourhood; above: the drawn sky of the middle of a galaxy, light of its stars
     std::uint32_t seed=1;
@@ -103,7 +104,7 @@ public:
         const auto* s=spec(body); on_=false; if (!s) return;
         const double far=length(eye)/s->metre; if (!watched_ && far>std::max(kFar,s->gas==HoleSpec::None ? 0 : s->outer*400)) return;
         const double r=watched_ ? r_ : std::max(far,2.0005), v=watched_ ? v_ : hole::hover(r);
-        if (r!=madeR_ || v!=madeV_) {
+        if (std::fabs(r-madeR_)>1e-7*r || v!=madeV_) {      // from a planet every step of the eye changes r by a hair, and no ray with it
             const hole::Eye e(r,v); shadow_.make(e); image_.make(shadow_); base_=e.base(); slope_=e.slope(); madeR_=r; madeV_=v;
             dev.updateTexture(rays_,0,0,hole::Rays::kWidth,2,shadow_.texels.data(),hole::Rays::kWidth*16); dev.updateTexture(images_,0,0,hole::Images::kWidth,1,image_.texels.data(),hole::Images::kWidth*16);
         }
@@ -136,7 +137,8 @@ public:
         const Uniforms u=numbers(dev,camera,w,h,own,eye); gfx::PassDesc p; p.colorTarget=sheet_; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=p.clearColor[3]=0; dev.beginPass(p); lens(dev,smallPipe_,u,sky); dev.endPass(); small_=true;
     }
     /// own: rows, the hole's axes in space. eye: from the Sun, m.
-    void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, const Sky& sky, const Axes& own, Vec eye) {
+    /// dark: 1 in space, less under the lit sky of a planet, where stars drown.
+    void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, const Sky& sky, const Axes& own, Vec eye, double dark=1) {
         if (!on_ || !sky.picture(Sky::MilkyWay).valid()) return;
         Uniforms u=numbers(dev,camera,width,height,own,eye); const float dense=now_->crowd>0 ? u.size[2]/float(now_->crowd) : 0, home=u.galaxy[0][3];
         const auto stars=[&](gfx::TextureHandle places, std::uint32_t count, Vec from, const Axes& axes, float strength) {
@@ -144,7 +146,7 @@ public:
             put(u.home,from,strength); const Vec e[3]{{1,0,0},{0,1,0},{0,0,1}}; for (int i=0;i<3;++i) put(u.space[i],axes.in(e[i]),0);
             dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,places); dev.setTexture(1,rays_); dev.setTexture(2,ways_); dev.setTexture(3,images_); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,quality_.fine ? count*2 : count);
         };
-        stars(sky.places(),std::uint32_t(sky.count()*sky.keep),eye*(1/Sky::kPc),own,home); if (now_->crowd>0) stars(crowd_,crowds_,{},Axes{},dense);
+        stars(sky.places(),std::uint32_t(sky.count()*sky.keep),eye*(1/Sky::kPc),own,home*float(dark)); if (now_->crowd>0) stars(crowd_,crowds_,{},Axes{},dense*float(dark));
         // Over the stars: a disc hides those behind it.
         if (small_) { dev.setPipeline(sheetPipe_); dev.setTexture(0,sheet_); dev.draw(3); } else lens(dev,lensPipe_,u,sky);
     }
@@ -172,11 +174,11 @@ private:
         const Vec x=row(0), y=row(1), b=row(2), mid=b*-1-x*((camera.lensShift.x+camera.jitter.x)*th*asp)-y*((camera.lensShift.y+camera.jitter.y)*th);       // the smoothing takes the jitter back
         put(u.right,x*(th*asp),clock_>0 ? std::fmod(clock_/kCycle,1.) : 0); put(u.up,y*th,std::fmod(std::floor(clock_/kCycle),64.)); put(u.back,mid,2*th/height); put(u.eye,out_,madeR_);
         u.ray[0]=float(base_); u.ray[1]=float(slope_); u.ray[2]=float(shadow_.edge); u.ray[3]=float(shadow_.narrow); u.size[0]=float(shadow_.reach[0]); u.size[1]=float(shadow_.reach[1]);
-        const auto& s=*now_; const double heat=s.watts>0 ? std::pow(3*s.watts/(8*hole::kPi*5.670374e-8*.057*s.metre*s.metre),.25) : 0;
+        const auto& s=*now_; const double heat=s.peak>0 ? s.peak/.1273 : s.watts>0 ? std::pow(3*s.watts/(8*hole::kPi*5.670374e-8*.057*s.metre*s.metre),.25) : 0;
         u.size[2]=float(s.crowd*(1-course::smooth(std::log(3e4),std::log(kFar),std::log(std::max(from_,1.))))); u.size[3]=asp;
         u.gas[0]=float(s.gas); u.gas[1]=float(s.inner); u.gas[2]=float(s.outer);
         const double open=s.metre>1e11 ? 1 : std::clamp(std::pow(std::max(madeR_,1.)/60,.3),.55,6.);      // the eye opens far out on a wide disc, where the gas is cooler and dimmer
-        u.gas[3]=s.gas==HoleSpec::Thin ? float(1.3*open/warm(heat*.488)) : 1; u.heat[0]=float(heat); u.heat[1]=s.metre>1e11 ? 1.f : 0.f; u.heat[2]=float(eyes()); u.heat[3]=float(kCycle);
+        u.gas[3]=s.gas==HoleSpec::Thin ? float(1.3*open/warm(s.peak>0 ? s.peak : heat*.488)) : 1; u.light[3]=float(s.even); u.heat[0]=float(heat); u.heat[1]=s.metre>1e11 ? 1.f : 0.f; u.heat[2]=float(eyes()); u.heat[3]=float(kCycle);
         const float dense=s.crowd>0 ? u.size[2]/float(s.crowd) : 0; const double d=length(lamp_.at); if (d>0) { put(u.lamp,normalize(lamp_.at),std::asin(std::min(lamp_.radius/d,1.))); std::copy_n(lamp_.light,3,u.light); }
         const Vec axis[3]{{1,0,0},{0,1,0},{0,0,1}};
         // In another galaxy there is no Milky Way, only the stars of its middle.
@@ -310,6 +312,7 @@ vec4 ray(float aside,float fine,float px){
         bool outward=!sky || (b>=5.19615242 && s>way_.whole*.5); float still=sqrt(1.-3./r)/E, g=gas(r,b,side,outward)/E, T=uHeat.x*pow(r,-.75)*pow(max(1.-sqrt(uGas.y/r),0.),.25); vec3 p=e*cos(f)+t*sin(f);
         float away=sqrt(max(r*r+uEye.w*uEye.w-2.*r*uEye.w*cos(f),0.)), n=threads(r,atan(p.z,p.x),float(LAYERS-1-layer)*.37,px*max(away,1.2*r*r*abs(sin(f))/(uEye.w*max(sa*sa,1e-7)*(1.-x))));      // a pixel along the disc, far off it is long
         float m=smoothstep(uGas.y,uGas.y*1.03,r)*smoothstep(uGas.z,uGas.z*.6,r*(1.25-.25*min(n,2.))); if(layer<LAYERS-1)m*=smoothstep(.75,.2,x)*smoothstep(.5,2.6,n)*.75;
+        g=mix(g,1.,uLight.w);
         // The eye gets used to the heat of the gas, not to its motion: the side that comes nearer stays as much brighter as it is.
         vec3 l=heat(T*g)*uGas.w*(.25+.75*n); float top=max(heat(T*still).g*uGas.w,1e-5); l*=(uHeat.y>.5?pow(top,-.42):pow(top,-.12))*min(open*1.5,1.);
         float lum=l.g; l=mix(l,vec3(lum),.8*smoothstep(.7,3.,lum)); c+=(1.-cover)*m*l; cover+=(1.-cover)*m; } }

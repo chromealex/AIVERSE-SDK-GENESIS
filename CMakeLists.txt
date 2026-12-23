@@ -621,6 +621,8 @@ add_test(NAME site_forge COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 set_tests_properties(site_forge PROPERTIES SKIP_RETURN_CODE 77)
 # Invented systems with life unlike the Earth's.
 add_test(NAME site_alien COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/alien.py")
+# Places that films have made up.
+add_test(NAME site_films COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/films.py")
 # The camera's way between worlds (needs node).
 add_test(NAME site_course COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/course.py")
 set_tests_properties(site_course PROPERTIES SKIP_RETURN_CODE 77)
@@ -688,6 +690,14 @@ add_test(NAME world_sea COMMAND world_sea)
 add_executable(world_smokes tests/Smokes.cpp)
 target_include_directories(world_smokes PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_smokes COMMAND world_smokes "${CMAKE_SOURCE_DIR}/examples/places/earth.json")
+# Waves as high as mountains on a planet of a film (docs/film-planets.md).
+add_executable(world_surge examples/world/surge_check.cpp)
+target_include_directories(world_surge PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_surge COMMAND world_surge)
+# A battle station as large as a small moon, from the same film pages.
+add_executable(world_station examples/world/station_check.cpp)
+target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_station COMMAND world_station)
 # Wrecks of examples/places in the common scene: models, measured depths, marks (docs/places.md).
 add_executable(world_wrecks examples/world/wrecks_check.cpp)
 target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
@@ -699,6 +709,7 @@ add_test(NAME world_traces COMMAND world_traces "${CMAKE_SOURCE_DIR}/examples/wo
 if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
     add_test(NAME system_era COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/era.js")
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
+    add_test(NAME site_skies COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_skies.js")   # constellations, words of black holes
     add_test(NAME world_gas_giants COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/gas_giants.js")   # giants of other stars (docs/giants.md)
     add_test(NAME world_gas_check COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/gas_check.mjs")
     add_test(NAME world_cosmos_film COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cosmos.js")   # the history of the Universe (docs/cosmos.md)

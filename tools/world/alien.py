@@ -5,13 +5,14 @@
 
 Stars and planets are invented; the climate, the air, the sea and the relief are what the model makes of them. What it says of plants is
 taken away, for the life of these planets is drawn, not computed: only the colour of their ground cover stays, given here.
+Their moons follow from the planets by the laws of examples/site/forge/moons.js (moons.py, docs/invented-moons.md).
 """
 import argparse
 import json
 import math
-import subprocess
-import tempfile
 from pathlib import Path
+
+import moons
 
 ROOT = Path(__file__).resolve().parents[2]
 SUN, EARTH = 1.32712440018e20, 1.495978707e11
@@ -61,6 +62,10 @@ SYSTEMS = [
 ]
 
 
+# Which throw of the dice a planet's moons come from: those of the six worlds with life were chosen among a few, all of them follow the same laws.
+THROW = {"life-aera": ".4", "life-lethe": ".8", "life-grava": ".8"}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--bin", type=Path, required=True)
@@ -73,15 +78,7 @@ def main():
             x = {"starTemperatureK": s["kelvin"], "starMassSun": s["massSun"], "ageGyr": s["age"], "semiMajorAU": q["au"], "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}
             x.update({"starLuminositySun": s["light"]} if s["light"] else {"starRadiusSun": s["radiusSun"]})
             asks.append({"id": q["id"], "exoplanet": x})
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as f:
-        f.write("".join(json.dumps(a) + "\n" for a in asks))
-        f.flush()
-        run = subprocess.run([str(tool), "--numbers", f.name], capture_output=True, text=True, encoding="utf-8")
-    if run.stderr:
-        raise SystemExit(run.stderr)
-    numbers = json.loads("{" + ",".join(run.stdout.split("\n")[:-1]) + "}")
-    # The seed needs all its digits; json keeps whole numbers of any length.
-    out = []
+    numbers, out, hosts = moons.globes(tool, asks), [], []
     for s, planets in SYSTEMS:
         light = s["light"] or s["radiusSun"] ** 2 * (s["kelvin"] / 5772) ** 4
         row = {"star": {k: s[k] for k in ("id", "name", "kelvin", "radiusSun", "massSun")}, "ra": s["ra"], "dec": s["dec"], "pc": s["pc"], "drawn": ["place", "orbit", "planet"], "planets": []}
@@ -108,13 +105,22 @@ def main():
                     n["plants"]["ground"] = {"habit": "mat", "leaf": "none", "stem": "none", "heightM": .02, "crownM": 1, "cover": 1, "leafColor": q["cover"], "stemColor": q["cover"]}
                 o["numbers"] = n
             row["planets"].append(o)
+            day = q.get("day") or (o["gas"]["hours"] if "gas" in o else 24)
+            hosts.append({"id": q["id"], "seed": q["id"] + THROW.get(q["id"], ""), "light": light, "star": {"starTemperatureK": s["kelvin"], "starMassSun": s["massSun"], "ageGyr": s["age"], "starLuminositySun": round(light, 6)},
+                          "planet": {"m": q["mass"], "r": q["radius"], "a": q["au"], "e": 0, "day": day, "locked": o["gas"]["locked"] if "gas" in o else numbers[q["id"]]["locked"]}})
         out.append(row)
+    found = moons.grow(tool, hosts)
+    for r in out:
+        for q in r["planets"]:
+            if found[q["id"]]:
+                q["moons"] = found[q["id"]]
     lines = ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in out)
     (ROOT / "examples/site/alien/systems.json").write_text('{"systems":[\n' + lines + "\n]}\n", encoding="utf-8")
     for r in out:
         for q in r["planets"]:
             if n := q.get("numbers"):
                 print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {q['days']} days")
+    moons.tell(found)
 
 
 if __name__ == "__main__":
