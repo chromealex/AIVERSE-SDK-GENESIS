@@ -94,14 +94,14 @@ private:
         // Where the disc itself can be made out, it is drawn by Holes.h.
         const double left=course::smooth(std::log(1.5e4),std::log(1.5e5),std::log(way/metre)), seen=course::smooth(7,-16,mag)*left;      // from a megaparsec it is a Venus, from ten thousand parsecs brighter than the full Moon
         if(seen>.003) { Item i{}; store(i.at,at*(1/way),Star); i.how[0]=float(std::max(px_*1.3,.0011)*(1+2.2*seen+5*seen*seen*seen)); i.how[1]=float(.02+.40*seen*seen*seen); store(i.light,Vec{.80,.90,1.}*(.35+7*seen),0); items_.push_back(i); }
-        if(l.jetTo<=0 || way>4e5*kKpc) return;
+        const double near_=course::smooth(std::log(2*kKpc),std::log(12*kKpc),std::log(way)); if(l.jetTo<=0 || way>4e5*kKpc || near_<=.003) return;      // beside the hole the stream would only be a mist over everything, and dear
         const Vec d=course::unit(space.place(body,2451545)), east=course::unit(Vec{-d.y,d.x,0}), north=cross(d,east); const double a=l.jetTurn*planet::kPi/180, t=l.jetTilt*planet::kPi/180;
         const Vec j=(north*std::cos(a)+east*std::sin(a))*std::sin(t)-d*std::cos(t);
         // Light of what flies nearly as fast as light goes ahead of it: from the Earth one jet is seen, from beside both are, and pale. The difference is drawn milder than it is.
         const Vec to=eye*(1/way); const auto beam=[&](double c) { return std::pow((1-.8*std::cos(t))/(1-.8*c),.45+.9*std::max(-c,0.)); };
         const double whole=1/std::sin(t);
         for(int side=0;side<2;++side) {
-            const Vec way_=j*(side ? -1. : 1.); const double end=l.jetTo*whole*kKpc, much=beam(dot(way_,to)); if(end/way<px_*3) return;
+            const Vec way_=j*(side ? -1. : 1.); const double end=l.jetTo*whole*kKpc, much=near_*beam(dot(way_,to)); if(end/way<px_*3) return;
             // The stream up to the first knot is faint, and it widens; then the knots, where it runs into the gas between the galaxies.
             const double from=l.jetFrom*whole*kKpc;
             for(int k=0;k<4;++k) { const double x=from*(k+.5)/4; bell(at+way_*x,way_,from*.16,std::max(.35*kKpc+x*.004,way*px_),Vec{.42,.62,1.}*(.07*much)); }
