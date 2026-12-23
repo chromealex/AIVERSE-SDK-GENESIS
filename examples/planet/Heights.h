@@ -83,6 +83,7 @@ public:
     /// Drafts are made from few wide tiles, one zoom for several levels of the ground: wants() and at() alike, until it is switched off.
     void draft(bool on) { drafts=on; }
     bool draft() const { return drafts; }
+    bool sketch(bool on) const override { return std::exchange(drafts,on); }
     /// The zooms up to this one come packed, next to nothing each: drafts keep to them and take each level's own. 0: none do.
     void packed(int zoom) { light=zoom; }
     /// Whether a draft with this mesh step differs from the tile in full.
@@ -272,7 +273,7 @@ private:
     mutable std::unordered_map<std::uint64_t,Coast> shores;
     std::size_t keep;
     std::function<double(Vec)> built_;
-    bool ready=false, drafts=false; int light=0;
+    bool ready=false; mutable bool drafts=false; int light=0;
     double sheetStep=0;
     int sheetSize=0;
     const Fields* polar=nullptr;
