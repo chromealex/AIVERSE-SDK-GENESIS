@@ -13,6 +13,7 @@ import json
 import os
 import re
 import shutil
+import time
 import urllib.request
 from pathlib import Path
 
@@ -86,19 +87,29 @@ def own(f):
     f.write_bytes(data)
 
 
+def bring(ask):
+    for turn in range(5):
+        try:
+            with urllib.request.urlopen(ask, timeout=60) as r:
+                return r.read()
+        except OSError:                              # the server of the fonts likes to hang up
+            if turn == 4:
+                raise
+            time.sleep(2 + 3 * turn)
+
+
 def fonts(out):
     """The type of the page and the letters of Chinese and Japanese, from Google Fonts (all of them under the SIL Open Font License)."""
     (out / "fonts").mkdir()
     for name, weights in (("Geologica", "100..900"), ("Noto Sans SC", "300..800"), ("Noto Sans JP", "300..800")):
         word, url = name.lower().replace(" ", "-"), f"https://fonts.googleapis.com/css2?family={name.replace(' ', '+')}:wght@{weights}&display=swap"
         ask = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"})
-        css = urllib.request.urlopen(ask, timeout=30).read().decode()
+        css = bring(ask).decode()
         files = {u: f"{word}-{i}.woff2" for i, u in enumerate(dict.fromkeys(re.findall(r"url\((https://[^)]+)\)", css)))}
         with cf.ThreadPoolExecutor(8) as pool:
-            for f, data in zip(files.values(), pool.map(lambda u: urllib.request.urlopen(u, timeout=60).read(), files)):
+            for f, data in zip(files.values(), pool.map(bring, files)):
                 (out / "fonts" / f).write_bytes(data)
-        with urllib.request.urlopen(f"https://raw.githubusercontent.com/google/fonts/main/ofl/{word.replace('-', '')}/OFL.txt", timeout=30) as r:
-            (out / "fonts" / f"{word}-OFL.txt").write_bytes(r.read())      # the licence travels with the letters
+        (out / "fonts" / f"{word}-OFL.txt").write_bytes(bring(f"https://raw.githubusercontent.com/google/fonts/main/ofl/{word.replace('-', '')}/OFL.txt"))      # the licence travels with the letters
         (out / "fonts" / f"{word}.css").write_text(re.sub(r"url\((https://[^)]+)\)", lambda m: f"url({files[m[1]]})", css), encoding="utf-8")
 
 
@@ -117,8 +128,7 @@ def main():
         shutil.copy(a.shelf / f, out / "cities")
     lay(a.shelf / "peaks", out / "peaks")
     lay(a.earth, out / "far")
-    with urllib.request.urlopen(RAW + "aircraft/aircraft.bin", timeout=60) as r:
-        (out / "far" / "aircraft.bin").write_bytes(r.read())
+    (out / "far" / "aircraft.bin").write_bytes(bring(RAW + "aircraft/aircraft.bin"))
     for f in ("index.html", "site.js", "explore.js", "scene.js", "world/world.js", "world/ground-worker.js", "toi-715b/index.html", "atlas/i18n.js"):
         own(out / f)
     fonts(out)
