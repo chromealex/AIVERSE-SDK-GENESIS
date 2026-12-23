@@ -85,7 +85,7 @@ public:
     }
     double ready() const override { return shown_ && !far_ && !sea_.ready() ? .5 : 1; }
     void shutdown(gfx::Device& dev) override { sea_.shutdown(dev); shaded_.shutdown(dev); afar_.shutdown(dev); drop(dev,shade_); }
-    const std::string& error() const { return sea_.error().empty() ? shaded_.error()+afar_.error() : sea_.error(); }
+    std::string error() const { return sea_.error().empty() ? shaded_.error()+afar_.error() : sea_.error(); }
 
     /// Metres the surface stands over the still sea at a place (from the body's centre); for the eye and for what floats.
     double heightAt(Vec place) const { return sea_.heightAt({place.x,place.y,place.z}); }
