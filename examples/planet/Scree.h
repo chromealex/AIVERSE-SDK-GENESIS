@@ -53,11 +53,12 @@ struct Scree {
         constexpr int n=kSide, row=n+3;
         std::vector<double> h(row*row);
         std::vector<Cover> cover(row*row);
-        s.fill(t,n,h.data(),cover.data());
+        const bool folded=s.folded(); std::vector<Vec> skin(folded ? row*row : 0), ups(skin.size());      // a body that hangs over itself tells points, not heights
+        if (folded) s.lay(t,n,skin.data(),ups.data(),cover.data()); else s.fill(t,n,h.data(),cover.data());
         const double R=s.radius(), cell=t.side(R)/n, sea=s.sea();
         const auto at=[&](int i, int j) { return std::size_t((j+1)*row+i+1); };
-        const auto point=[&](int i, int j) { return t.at(double(i)/n,double(j)/n)*(R+h[at(i,j)]); };
-        middle=t.at(.5,.5)*(R+h[at(n/2,n/2)]);
+        const auto point=[&](int i, int j) { return folded ? skin[at(i,j)] : t.at(double(i)/n,double(j)/n)*(R+h[at(i,j)]); };
+        middle=point(n/2,n/2);
         // Level fine ground is grown over with small stones, its boulders lie far apart.
         const bool slabby=s.slabby();       // pebbles lie in the soil between the slabs, few on top; what is larger than a slab's edge is rare
         const double base=.16/std::sqrt(1+cell*.5);
@@ -88,7 +89,7 @@ struct Scree {
             if (chosen>(under ? std::max(bed,.5*ore*(1-rock)) : want)) continue;
             const bool nodule=under && chosen>bed;
             const double r=place.r;
-            const Vec dir=t.at(place.u,place.v), up=normalize(cross(point(i+1,j)-point(i,j),point(i,j+1)-point(i,j)));
+            const Vec dir=folded ? ups[at(i,j)] : t.at(place.u,place.v), up=normalize(cross(point(i+1,j)-point(i,j),point(i,j+1)-point(i,j)));
             const double lean=dot(up,dir);
             // Loose stones roll off what is steeper than their angle of repose, save on the walls of a body that hardly pulls.
             if (!lies(lean,R,d)) continue;
@@ -101,9 +102,16 @@ struct Scree {
             const double wide=r*.75;
             std::array<Vec,8> feel;
             std::array<double,8> f;
-            for (std::size_t k=0;k<7;++k) feel[k]=normalize(dir+(aside*kCos[k]+along*kSin[k])*(wide/R));
-            feel[7]=dir;
-            s.heights(feel,slabby ? .003 : std::max(r*.5,.01),f);
+            const double fine=slabby ? .003 : std::max(r*.5,.01); Vec base=dir*R;       // the heights count from it along `dir`
+            if (folded) {       // which way on the tile leads aside and along, by the ground between points of the lattice
+                const Vec x=(point(i+1,j)-point(i,j))*double(n), y=(point(i,j+1)-point(i,j))*double(n); const double xx=dot(x,x), xy=dot(x,y), yy=dot(y,y), det=xx*yy-xy*xy; if (!(det>xx*yy*1e-4)) continue;
+                const auto way=[&](Vec w) { const double a=dot(x,w), b=dot(y,w); return std::array<double,2>{(a*yy-b*xy)/det*wide,(b*xx-a*xy)/det*wide}; }; const auto p=way(aside), q=way(along);
+                for (std::size_t k=0;k<7;++k) feel[k]=t.at(place.u+p[0]*kCos[k]+q[0]*kSin[k],place.v+p[1]*kCos[k]+q[1]*kSin[k]);
+                feel[7]=t.at(place.u,place.v); std::array<Vec,8> p8, u8; s.spots(feel,fine,p8,u8); base=p8[7]; for (std::size_t k=0;k<8;++k) f[k]=dot(p8[k]-base,dir);
+            } else {
+                for (std::size_t k=0;k<7;++k) feel[k]=normalize(dir+(aside*kCos[k]+along*kSin[k])*(wide/R));
+                feel[7]=dir; s.heights(feel,fine,f);
+            }
             double high=0, gx=0, gy=0, low=0, bump=0;
             for (std::size_t k=0;k<7;++k) { high+=f[k]/7; gx+=f[k]*kCos[k]*2/(7*wide); gy+=f[k]*kSin[k]*2/(7*wide); }
             if (under ? high>sea-r*2 : high<sea+r*.3) continue;
@@ -114,7 +122,7 @@ struct Scree {
             // As deep as the lowest place under it, so that no side stands clear of the ground.
             const double turn=d.next()*2*kPi, bank=swarms && place.a<=lag ? place.bank : 0;
             const double sink=under ? std::min((nodule ? mixed(.10,.45,d.next()) : mixed(.15,.75,d.next()))+low/r,tall*.8) : std::min(mixed(.04,.30,d.next())+low/r+bank,tall*(bank>0 ? .75 : .55));
-            const Vec p=dir*(R+high)-stand*(r*sink)-middle;
+            const Vec p=base+dir*high-stand*(r*sink)-middle;
             // The shortest turn from y to the stone's upright, after a turn of its own round y.
             const double w=std::sqrt(std::max(0.,(1+stand.y)/2)), k=w>1e-4 ? 1/(2*w) : 0;
             double q[4]{stand.z*k,0,-stand.x*k,w};
