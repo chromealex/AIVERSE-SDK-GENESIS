@@ -243,6 +243,8 @@ public:
         if (f.altitude<kHigh && !polar) for (int y=int(std::floor((my-40)/64));y<=int(std::floor((my+40)/64));++y) for (int x=int(std::floor((mx-40)/64));x<=int(std::floor((mx+40)/64));++x) {
             const auto i=nets_.find(key(x&255,y)); if (i==nets_.end()) continue; auto& s=i->second.part; s.used=now_; if (!s.there && now_>s.asked) wishes.push_back({f.altitude<4500 ? 3. : 40.,{Wish::Net,x&255,y,0}}); }
         if (f.altitude<9500 && !polar) {
+            const double foot=planet::length(f.eye)-f.altitude;     // of the middle of a square on the ground
+            const auto middle=[&](double x, double y) { const double lo=(x/kCells*2-1)*planet::kPi, la=std::atan(std::sinh(planet::kPi*(1-2*y/kCells))); return Vec{std::cos(la)*std::cos(lo),std::sin(la),-std::cos(la)*std::sin(lo)}*foot; };
             const double end=lean ? 3500 : 8000, plain=lean ? 1300 : 3000, near=lean ? 260 : kNear, far=end/metres; const int n=int(std::ceil(far));
             for (int y=int(ey)-n;y<=int(ey)+n;++y) for (int x=int(ex)-n;x<=int(ex)+n;++x) {
                 const auto k=key(x,y); const bool ready=known_.count(k)>0;
@@ -250,13 +252,17 @@ public:
                 if (side>far*metres || (!ready && (!live || f.altitude>4500 || side>std::min(3200.,f.altitude*1.2+1300)))) continue;
                 auto& c=cells_[k]; c.x=x; c.y=y; c.metres=float(metres); c.seen=now_;
                 const auto want=[&](int part, double weight) { auto& s=c.part[part]; s.used=now_; if (!s.there && now_>s.asked) wishes.push_back({weight*(1.5-(ready ? 0 : .5)),{part==3 ? Wish::Flat : Wish::Mesh,x,y,part}}); };
-                if (!ready || side<std::max(1600.,std::min(f.altitude*1.4,6000.))) want(3,3e4/(d+300));
-                const int part=d<plain ? 1 : 2; if (part==2 && d>end) continue;
-                want(part,(part==2 ? .3 : 1)*4e4/(d+300));
+                // The fine houses are for what the camera sees (Frame::needed); behind it the coarse ones stand.
+                const double need=f.needed(middle(x+.5,y+.5),metres*.71+300); if (need>0) c.part[1].view=now_;
+                if (!ready || side<std::max(1600.,std::min(f.altitude*1.4,6000.))) want(3,(need>0 ? 3e4 : 1e4)/(d+300));
+                const bool fine=d<plain && (need>0 || (c.part[1].there && now_-c.part[1].view<Frame::kIdle)); const int part=fine ? 1 : 2; if (part==2 && d>end) continue;
+                want(part,(part==2 ? .3 : need)*4e4/(d+300));
                 bool full[16]{};
                 if (d<near) for (int q=0;q<16;++q) {
                     const double x0=x+(q&3)*.25, y0=y+(q>>2)*.25, sx=std::max({x0-ex,ex-x0-.25,0.})*metres, sy=std::max({y0-ey,ey-y0-.25,0.})*metres, e=std::hypot(sx,sy,f.altitude); if (e>near) continue;
-                    const Wish w{Wish::Mesh,x*4+(q&3),y*4+(q>>2),0}; auto& s=this->part(w); s.used=now_; if (s.there) { full[q]=true; draw_.push_back({&s,e,0,s.count}); } else if (now_>s.asked) wishes.push_back({3e4/(e+300),w});
+                    const double must=f.needed(middle(x0+.125,y0+.125),metres*.18+120);
+                    const Wish w{Wish::Mesh,x*4+(q&3),y*4+(q>>2),0}; auto& s=this->part(w); if (must>0) s.view=now_;
+                    if (s.there) { if (c.part[1].there ? now_-s.view>Frame::kIdle : c.part[2].there) continue; s.used=now_; full[q]=true; draw_.push_back({&s,e,0,s.count}); } else if (must>0 && now_>s.asked) wishes.push_back({must*3e4/(e+300),w});
                 }
                 const int i=c.part[part].there ? part : c.part[1].there ? 1 : 2; auto& s=c.part[i]; if (!s.there) continue; s.used=now_;
                 if (i==2) { if (s.count) draw_.push_back({&s,d,0,s.count}); continue; }
@@ -395,7 +401,7 @@ private:
     static std::int64_t key(int x, int y) { return std::int64_t(y)<<20|std::int64_t(x&16383); }
     static std::pair<double,double> mercator(Vec d) { return {(planet::longitude(d)/360+.5)*kCells,(1-std::asinh(d.y/std::max(std::hypot(d.x,d.z),1e-9))/planet::kPi)*.5*kCells}; }
 
-    struct Part { std::int64_t light=-1; std::uint32_t squares[19]{}; std::vector<town::Stand> stands; std::vector<town::Lane> lanes; std::vector<town::Run> tracks; bool there=false, told=false; double asked=-1, used=0, born=0; std::size_t bytes=0; std::uint32_t count=0, lightCount=0, flowCount=0, first[town::Flat::Layers+1]{}; Vec centre; float reach=0; gfx::BufferHandle points, index, lights, flow; };
+    struct Part { std::int64_t light=-1; std::uint32_t squares[19]{}; std::vector<town::Stand> stands; std::vector<town::Lane> lanes; std::vector<town::Run> tracks; bool there=false, told=false; double asked=-1, used=0, born=0, view=-1e9; std::size_t bytes=0; std::uint32_t count=0, lightCount=0, flowCount=0, first[town::Flat::Layers+1]{}; Vec centre; float reach=0; gfx::BufferHandle points, index, lights, flow; };
     struct Cell { int x=0, y=0; float metres=1; double seen=0; Part part[4]; std::unique_ptr<std::array<Part,16>> near; std::vector<town::Tree> trees; town::Mask mask; };       // three details of the houses and the flat sheet
     struct Level { double x=-1e9, y=0, half=1; bool stale=true, drawn=false, live=false; bool touches(int cx, int cy) const { return cx+1>x-half && cx<x+half && cy+1>y-half && cy<y+half; } };
     struct Sheet6 { std::vector<std::uint8_t> share[3]; double used=0; bool asked=false, missing=false; };
@@ -436,6 +442,12 @@ private:
         drop(dev,frontLook_); drop(dev,frontForm_);
     }
     void trim(gfx::Device& dev) {
+        // What the camera has not seen for a while goes at once, if something coarser is there or the place is out of reach.
+        for (auto& [k,c]:cells_) {
+            const bool out=c.seen<now_; const auto idle=[&](const Part& p) { return p.there && p.used<now_ && now_-p.view>Frame::kIdle; };
+            if (c.near && (out || c.part[1].there || c.part[2].there)) for (auto& p:*c.near) if (idle(p)) { free(dev,p); p.asked=-1; }
+            if (idle(c.part[1]) && (out || c.part[2].there)) { free(dev,c.part[1]); c.part[1].asked=-1; }
+        }
         while (held_>most) { Part* old=nullptr; for (auto& [k,c]:cells_) { const auto look=[&](Part& p) { if (p.there && p.used<now_ && (!old || p.used<old->used)) old=&p; }; for (auto& p:c.part) look(p); if (c.near) for (auto& p:*c.near) look(p); } for (auto& [k,n]:nets_) if (n.part.there && n.part.used<now_ && (!old || n.part.used<old->used)) old=&n.part; if (!old) return;
             for (auto& [k,c]:cells_) if (old==&c.part[3] && old->told) { c.trees={}; c.mask={}; ++changes; if (onTracks) onTracks(14,c.x,c.y,{}); }
             if (onTracks) { for (auto& [k,n]:nets_) if (old==&n.part) onTracks(8,int(k&0xfffff),int(k>>20),{}); }

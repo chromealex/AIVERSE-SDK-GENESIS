@@ -54,15 +54,18 @@ public:
             const Vec turned=axis(w,0), north=axis(w,1); const double x=-planet::dot(to,turned), y=-planet::dot(to,north), z=-planet::dot(to,up); const float* m=o.box; double d;
             if (o.known) { const double dx=std::max(std::fabs(x-m[0])-m[3],0.), dy=std::max(std::fabs(y-m[1])-m[4],0.), dz=std::max(std::fabs(z-m[2])-m[5],0.); d=std::sqrt(dx*dx+dy*dy+dz*dz); } else d=std::max(flat-w.clear,0.);
             const double tall=o.known ? 2*std::max(m[5],m[3]) : 60, seen=tall/std::max(d,1.)/pixel; if (seen<.7) continue;
+            const double need=f.needed(o.known ? at+turned*double(m[0])+north*double(m[1])+up*double(m[2]) : at,o.known ? std::sqrt(double(m[3])*m[3]+double(m[4])*m[4]+double(m[5])*m[5]) : w.clear+400.);
+            if (need>0) o.view=now_; const bool idle=now_-o.view>Frame::kIdle && o.mesh[std::size_t(kDetails-1)].points.valid();       // behind the camera the coarsest one stands
             // Which details this distance needs and how much of each: `a` is the finer one.
-            int a=kDetails-1; double mix=0; for (int k=0;k<kDetails-1;++k) { const double e=kUpTo[k]*near; if (d<e) { a=k; mix=std::clamp((d/e-.8)/.2,0.,1.); break; } }
+            int a=kDetails-1; double mix=0; for (int k=0;k<kDetails-1 && !idle;++k) { const double e=kUpTo[k]*near; if (d<e) { a=k; mix=std::clamp((d/e-.8)/.2,0.,1.); break; } }
             const int fine=std::max(a,finest), coarse=std::max(a+(mix>0 ? 1 : 0),finest); if (fine==coarse) mix=0;
-            for (const int k:{kDetails-1,coarse,fine}) { auto& s=o.mesh[std::size_t(k)]; s.used=now_; if (&s==&o.mesh[std::size_t(kDetails-1)] || k!=kDetails-1) ++all; if (s.points.valid()) ++have; else if (now_>=s.failed) open_.push_back({body_,{0,k,int(i),0},(k==kDetails-1 ? 60 : 30)/(1+d*.002)}); }
+            if (idle) for (int k=0;k<kDetails-1;++k) if (k!=fine && o.mesh[std::size_t(k)].points.valid()) drop(dev,o.mesh[std::size_t(k)]);
+            for (const int k:{kDetails-1,coarse,fine}) { if (need<=0 && k!=kDetails-1 && !o.mesh[std::size_t(k)].points.valid()) continue; auto& s=o.mesh[std::size_t(k)]; s.used=now_; if (&s==&o.mesh[std::size_t(kDetails-1)] || k!=kDetails-1) ++all; if (s.points.valid()) ++have; else if (now_>=s.failed) open_.push_back({body_,{0,k,int(i),0},(k==kDetails-1 ? 60 : 30)/(1+d*.002)}); }
             // Until a detail comes the nearest one that is here stands for it.
             const auto stand=[&](int k) { for (int j=k;j<kDetails;++j) if (o.mesh[std::size_t(j)].points.valid()) return j; for (int j=k-1;j>=0;--j) if (o.mesh[std::size_t(j)].points.valid()) return j; return -1; };
             const int p=stand(fine), q=stand(coarse); const float whole=float(std::clamp((seen-.7)/1.6,0.,1.));
             if (p>=0 && o.known) { if (p==q || mix<=0) draw_.push_back({&o,&o.mesh[std::size_t(p)],at,d,0,whole,p,int(i)}); else { draw_.push_back({&o,&o.mesh[std::size_t(p)],at,d,float(mix),1,p,int(i)}); draw_.push_back({&o,&o.mesh[std::size_t(q)],at,d,0,float(mix),q,int(i)}); } }
-            if (d<3500*near) { wantStuffs=true; usedStuffs_=now_; for (const auto s:o.stuffs) needs_|=1u<<s; } close_=std::min(close_,std::max(d,.15));
+            if (d<3500*near && !idle) { wantStuffs=true; usedStuffs_=now_; for (const auto s:o.stuffs) needs_|=1u<<s; } close_=std::min(close_,std::max(d,.15));
         }
         for (auto& o:one_) for (int k=0;k<kDetails-1;++k) if (auto& s=o.mesh[std::size_t(k)]; s.points.valid() && s.used<now_-(k<2 ? 20 : 90)) drop(dev,s);
         if (wantStuffs) { if (stuffSide_!=side || (side>1 && room_<kStuffs && needs_>>room_)) { if (!stuffs(dev,side)) { error_="landmarks: textures"; side=1; } }
@@ -111,7 +114,7 @@ public:
 private:
     static constexpr int kDetails=5; static constexpr double kUpTo[kDetails-1]{55,220,800,3000}, kHigh=130000;      // metres to the box of the model
     struct Mesh { gfx::BufferHandle points, index; std::uint32_t count=0; float box[7]{}; double used=0, failed=0; };
-    struct One { bool known=false; double high=0; float box[6]{}; std::array<Mesh,kDetails> mesh; std::vector<int> stuffs; };
+    struct One { bool known=false; double high=0, view=-1e9; float box[6]{}; std::array<Mesh,kDetails> mesh; std::vector<int> stuffs; };
     struct Drawn { One* of; Mesh* mesh; Vec at; double distance; float lo, hi; int detail, place; };
     struct Block { float east[4], north[4], up[4], at[4], middle[4], half[4], more[4], clip[16]; };
 

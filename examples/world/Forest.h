@@ -169,8 +169,9 @@ public:
         }
         l->near=now_; if (!l->baked) { world::drop(dev,l->skin); world::drop(dev,l->shape); bake(dev,*l); l->baked=true; }
         choose(*l,f,cards); settle(*l,f); fill(dev,*l,f); block(*l,f,cards); ground(*l,f,cards); corners(dev,*l); if (q_.sift) sift(dev,*l,f,cards); l->drawn=true;
-        if (l->patches.size()>700) for (auto i=l->patches.begin();i!=l->patches.end();) {
-            if (i->second.planted && i->second.seen<now_-4) { world::drop(dev,i->second.sheet); i=l->patches.erase(i); } else ++i;
+        const double late=now_-(l->patches.size()>700 ? 4 : 20);
+        for (auto i=l->patches.begin();i!=l->patches.end();) {
+            if (i->second.seen<late && (i->second.planted || i->second.seen<now_-60)) { world::drop(dev,i->second.sheet); i=l->patches.erase(i); } else ++i;
         }
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
@@ -255,7 +256,7 @@ private:
     struct Variant { double height=1, crown=1, bark=1, low=0; Mesh level[3]; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint16_t> faces; std::size_t stalks=0; };      // the faces from `stalks` on are leaf stalks and nuts of a palm
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[3]; Closeup::Leaves leaves; int rind=0; };
     struct Form { const Species* species; int variant; float4 size; float low() const { return float(species->variants[std::size_t(variant)].low); } };
-    struct Patch { planet::Grove grove; std::vector<planet::Tree> whole; unsigned town=0; gfx::TextureHandle sheet; double reach=0, seen=0, born=0; bool planted=false, fresh=false; };
+    struct Patch { planet::Grove grove; std::vector<planet::Tree> whole; unsigned town=0; gfx::TextureHandle sheet; double reach=0, seen=0, born=0, view=-1e9; bool planted=false, fresh=false; };
     struct Run { int form, level; std::uint32_t first, count; };
     struct Block { float clip[16]; float4 turn[3], eye, up, sun, face, leaf, bark, reach, more, forms[kForms], low[kForms/4]; };
     struct GroundBlock { float4 leaf{}, bark{}, reach{-2,-1,0,0}, cell[3]{}, part[3]{}; };
@@ -451,7 +452,10 @@ private:
             const auto child=[&](int i, int n) { const int k=1<<n; return planet::Tile{t.face,t.level+n,t.x*k+i%k,t.y*k+i/k}; };
             if (t.level<far) { for (int i=0;i<4;++i) self(self,child(i,1)); return; }
             const int deep=near-far, n=1<<(2*deep);
-            if (d<=all) {                                                   // all of its small tiles, or the large one until they are there
+            Patch& big=l.patches[key(t)]; big.seen=now_; if (f.needed(t.at(.5,.5)*foot,t.side(f.radius)*.8+w.heightM)>0) big.view=now_;
+            const bool idle=now_-big.view>Frame::kIdle;                     // behind the camera the large one is enough
+            if (d<=all && !(idle && big.planted)) {                         // all of its small tiles, or the large one until they are there
+                if (idle) patch(t,d);
                 std::vector<std::pair<Patch*,double>> set; bool whole=true;
                 for (int i=0;i<n;++i) { const auto c=child(i,deep); const double e=away(c); Patch* p=patch(c,e); whole&=p!=nullptr; set.push_back({p,e}); }
                 if (whole) { for (const auto& [p,e]:set) show(p,e); return; }
