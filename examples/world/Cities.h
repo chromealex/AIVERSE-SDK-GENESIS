@@ -314,7 +314,7 @@ public:
         // The traffic goes on wherever its streets are loaded, also behind the eye.
         if (street_.ready() && f.altitude<2000) { std::vector<town::Drivers::Part> parts; for (const auto& d:draw_) if (!d.part->tracks.empty() || !d.part->lanes.empty()) parts.push_back({d.part,d.part->centre,&d.part->lanes,&d.part->tracks}); drivers_.most=lean ? 160 : 900; drivers_.roads(parts); const double dt=std::clamp(now_-drove_,0.,.5); drove_=now_; drivers_.seconds=now_-dt; if (dt>0) drivers_.step(dt,f.eye); street_.drive(f,drivers_); }
         static_assert(sizeof shared_.car/sizeof(float4)==2*Street::kBeams); street_.shine(shared_.car,lean ? 3 : Street::kBeams);
-        people_.seconds=now_; { const auto u=f.toSceneAxis(up); people_.begin(std::clamp(.22f+(u.x*f.sun.x+u.y*f.sun.y+u.z*f.sun.z)*3,.12f,1.f)); } if (people_.ready() && f.altitude<700) for (const auto& d:draw_) { if (!d.part->stands.empty()) people_.stay(f,d.part->centre,d.part->stands); if (!d.part->lanes.empty()) people_.walk(f,d.part->centre,d.part->lanes); }
+        people_.seconds=now_; { const auto u=f.toSceneAxis(up); people_.begin(std::clamp(.22f+(u.x*f.sun.x+u.y*f.sun.y+u.z*f.sun.z)*3,.12f,1.f)); } if (people_.ready() && f.altitude<700) for (const auto& d:draw_) { if (!d.part->stands.empty()) people_.stay(f,d.part->centre,d.part->stands); if (!d.part->lanes.empty()) people_.walk(f,d.part->centre,d.part->lanes); } people_.end(f);
         for (const auto& t:people_.feet) street_.tread(t.at,t.ahead,t.up,t.size);
     }
 
