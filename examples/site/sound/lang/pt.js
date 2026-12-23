@@ -91,5 +91,6 @@ GENESIS_LANG({
 "он нарастает, когда к нам поворачивается её горячая сторона.":"ele cresce quando o lado quente se volta para nós.",
 "удар на каждом обороте, когда её луч проходит мимо нас.":"uma batida a cada volta, quando seu feixe passa por nós.",
 "На экране вращение замедлено, звук не замедлен.":"Na tela a rotação está mais lenta, o som não.",
-"Период измерен, сила и форма ударов рассчитаны примерно.":"O período foi medido; a força e a forma das batidas são um cálculo aproximado."
+"Период измерен, сила и форма ударов рассчитаны примерно.":"O período foi medido; a força e a forma das batidas são um cálculo aproximado.",
+"Такие маленькие звёзды дрожат не так, как Солнце. Рассчитать их звук пока не по чему.":"Estrelas tão pequenas vibram de um jeito diferente do Sol. Ainda não há como calcular seu som."
 });

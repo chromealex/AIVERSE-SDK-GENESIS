@@ -48,7 +48,7 @@ public:
         const auto i=stars_.find(f.body); if (!ok_ || i==stars_.end() || f.pixels<kLeast) return;
         asked_=true; ready_=noise_.step(dev,instant_ ? 1<<30 : 6); Star& s=i->second; s.age+=std::min(double(f.dt),.1)+std::exchange(ahead_,0);
         const auto& q=s.spec; Block& b=s.block; const auto turn=[](double v) { return float(v-std::floor(v)); }; const double t=s.age/kPass;
-        b.eye=pack(f.eye,q.radius); b.size={float(q.gaps),float(q.belts),float(q.seed%97)*.137f,float(f.altitude)}; b.time={turn(t),turn(t*2),turn(t*.2),q.ice ? 1.f : 0.f};
+        b.eye=pack(f.eye,q.radius); b.size={float(q.gaps),float(q.belts),float(q.seed%97)*.137f,float(length(f.eye)-q.radius)}; b.time={turn(t),turn(t*2),turn(t*.2),q.ice ? 1.f : 0.f};
         // Bodies this cool glow a dull red; the light is shown as an eye opened for the dark would see it, each one brightened for itself.
         const double warm=std::clamp((q.kelvin-250)/1200,0.,1.); b.glow={1,float(.16-.02*warm),float(.05-.015*warm),exposure_*float(.10-.01*warm)};
     }

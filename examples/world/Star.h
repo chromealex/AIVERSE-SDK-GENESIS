@@ -26,6 +26,7 @@ struct StarSpec {
     std::uint32_t seed=1;                   // of the prominences
     double spin=0;                          // s, one turn: a star that spins fast is flattened by it, its poles are hotter; 0: too slow to show
     Vec face{0,0,0};                        // the middle of the brighter half of a star of two faces, own axes; how much brighter is its length
+    double faceTurn=0;                      // s in which it goes round; 0: it stands in the star's axes
     float tint[3]{1,1,1};                   // light beside the Sun's, linear: GenesisStar.linear() of star.js, luminance 1
     /// Distance between granules, m: 1300 km on the Sun.
     double granule() const { return 1300e3*(kelvin/5772)*(274/gravity); }
@@ -240,7 +241,8 @@ private:
         const double beat=t/2600, k=beat-std::floor(beat); const auto n=std::uint32_t(std::fmod(std::floor(beat),1e6))*2654435761u; const auto& m=s.marks[(n>>13)%5];
         const double blaze=q.flares() ? std::min(k/.03,1.)*std::exp(-k*7)*(.25+double(n>>22)/1024) : 0;
         b.flash={float(q.spotHeat()),float((n>>13)%5),float(blaze<.004 ? 0 : blaze),float(s.shape.on ? s.shape.pull : 1)};
-        const double two=length(q.face); b.face=pack(two>0 ? q.face*(1/two) : Vec{1,0,0},two);
+        const double two=length(q.face), way=q.faceTurn>0 ? std::fmod(f.julianDay*86400,q.faceTurn)/q.faceTurn*2*std::numbers::pi : 0, fc=std::cos(way), fs=std::sin(way);
+        b.face=pack(two>0 ? Vec{q.face.x*fc+q.face.z*fs,q.face.y,q.face.z*fc-q.face.x*fs}*(1/two) : Vec{1,0,0},two);
     }
     void bind(gfx::Device& dev, const Sun& s, const Frame& f) {
         const Lens l=Lens::of(f); View v{};

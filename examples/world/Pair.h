@@ -52,8 +52,6 @@ public:
     explicit Pairs(PairQuality q={}) : quality_(q) {}
     const char* name() const override { return "pairs"; }
     static constexpr double kTurn=26;           // seconds here in which the rim of a disc goes round once
-    /// Disc and stream sit around the gaining star, but are as wide as the pair: they are drawn while that is seen.
-    bool roams(int body) const override { return pairs_.count(body)>0; }
 
     bool init(gfx::Device& dev) override {
         const std::string head="#define MARCH "+std::to_string(quality_.march)+"\n"+kPlaceGlsl+kBlocks+kLensGlsl+kShared;
