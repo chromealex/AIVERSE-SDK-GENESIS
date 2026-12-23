@@ -232,7 +232,7 @@ AO PRISMA включён по умолчанию с профиля high (пол�
 
 ```sh
 git clone https://github.com/chromealex/AIVERSE "$AIVERSE_ROOT"
-git -C "$AIVERSE_ROOT" checkout 89c1eb64ee488a66f7acfd9475c5b7633dc6b430
+git -C "$AIVERSE_ROOT" checkout ddd399ac74acb9d5097ca790fa606305c56dfaf8
 cmake -S . -B "$BUILD_ROOT/genesis" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"
@@ -281,7 +281,7 @@ GitHub Actions (`.github/workflows/ci.yml`) автоматически запу�
 - **Тела животных расходятся с частью земных данных**: 9 из 20 сверок в
   [docs/body-validation.md](docs/body-validation.md) — известные промахи (тундра, крупные
   холоднокровные травоядные, отношение травоядного к хищнику, скорость бега и плавания).
-- Актуальный пин движка `89c1eb64` указан в [AGENTS.md](AGENTS.md).
+- Актуальный пин движка `ddd399ac` указан в [AGENTS.md](AGENTS.md).
 - Хищник в `world` остаётся художественной производной травоядного. Для офлайн-экспорта есть отдельный силуэт и [три уровня детализации](docs/world.md#уровни-детализации-животных). Демо-сцена рисует планы тела (`bodyplan`) через C++ мешер (`src/Bake.h`),
   кроме летунов: их крылья мешер не строит за 5 минут. Мешер на части планов оставляет
   сложенные грани или теряет тонкие части; сцена обходит это лестницей разрешений, см.

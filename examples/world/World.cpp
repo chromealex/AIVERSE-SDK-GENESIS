@@ -421,6 +421,7 @@ public:
             }
         }
         auto t=std::make_unique<Stones>(lean ? StonesQuality::phone() : StonesQuality{}); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
+        if (cities && stones) stones->town(paving());
         auto spray=std::make_unique<Fountains>(-1,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (fountains=spray.get(); !add(std::move(spray))) fountains=nullptr;
         auto c=std::make_unique<Clouds>(lean ? CloudQuality::phone() : CloudQuality{});
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr;
@@ -444,6 +445,7 @@ public:
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
         auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { renderer.bindCustomSunFrame(); },kShadowGlsl,[this](int body, Vec dir) { return ground.depth(body,dir); });
         if (grass=g.get(); !add(std::move(g))) grass=nullptr;
+        if (cities && grass) grass->town(paving());
         if (grass && lean) grass->quality(.5f,45);
         return true;
     }
@@ -503,6 +505,12 @@ public:
     }
     // ---- under water
     /// Height of the bed that is loaded there; land and unknown places are above the sea.
+    /// What the streets do to grass and stones.
+    Paving paving() {
+        return {[this] { return (cities->changes*4099+cities->lit)+1; },[this](int body, Vec d) { return body==cities->body() ? Paving::What(cities->ground(d)) : Paving::Wild; },
+            [this](int body, Vec at, double reach, std::vector<Vec>& out) { if (body==cities->body()) cities->lampsNear(at,reach,out); },[this](float* c) { c[0]=cities->lampGlow; c[1]=cities->lampGlow*.70f; c[2]=cities->lampGlow*.40f; },
+            [this](int body, Vec d, double& h) { return ground.height(body,d,space.bodies[std::size_t(body)].radius,h); }};
+    }
     double bedAt(int body, Vec dir) const { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : 0; }
     /// What lives in the seas of a body: lines of SeaKinds.h; Earth has its own list.
     void lives(int body, const std::string& text) { extra[std::size_t(body)].life=text; if (body==seaOf) inhabit(); }
