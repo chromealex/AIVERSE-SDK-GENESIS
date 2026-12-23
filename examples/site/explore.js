@@ -106,7 +106,7 @@ function ring(el,circle,small,pick,pin){            // pin: an element that stan
   el.addEventListener('pointerdown',e=>{grab={x:e.clientX,y:e.clientY,to,moved:0};});
   addEventListener('pointermove',e=>{if(!grab)return;if(e.pointerType!=='touch'&&!e.buttons){grab=null;turn(to,true);return;}const d=thin()?e.clientX-grab.x:e.clientY-grab.y;grab.moved=Math.max(grab.moved,Math.abs(d));if(grab.moved>6)turn(grab.to-d/(thin()?100:small?78:126));});
   addEventListener('pointerup',e=>{if(!grab)return;const g=grab;grab=null;if(g.moved<=6){const it=e.target.closest&&e.target.closest('.world-item');if(it&&el.contains(it))turn(+it.dataset.i,true);}else turn(to,true);});
-  addEventListener('pointercancel',()=>{if(grab){grab=null;turn(to,true);}});
+  addEventListener('pointercancel',()=>{if(!grab)return;const g=grab;grab=null;if(g.moved>6)turn(to,true);});       // a finger that did not turn it chooses nothing: a pinch took it over (pinch.js)
   el.addEventListener('keydown',e=>{const d={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();turn(Math.round(to)+d,true);}});
   return {place,roll(d){if(items.length)turn(clamp(to+clamp(d,-120,120)/150,0,last()));},refit(){for(const e of shown.values())e.remove();shown.clear();},has:id=>items.some(w=>w.id===id),some:f=>items.some(f),
     fill(list,id){clearTimeout(settle);items=list;for(const e of shown.values())e.remove();shown.clear();at=to=Math.max(0,items.findIndex(w=>w.id===id));place();wake();},
