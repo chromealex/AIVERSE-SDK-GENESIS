@@ -144,7 +144,7 @@ public:
     bool init(gfx::Device& dev, const std::string& light, int slots, int depthSlot, bool phone) {
         phone_=phone; size_=phone ? 768 : 2048; slots_=slots; depthSlot_=depthSlot;
         map(dev,4); bounce.init(dev);
-        return depth_.valid() && glow_.init(dev,"lamp glow",{light+(phone ? "#define GLOW 9\n" : "#define GLOW 20\n")+kGlow,slots,5});
+        return depth_.valid() && glow_.init(dev,"lamp glow",{light+(phone ? "#define GLOW 7\n" : "#define GLOW 20\n")+kGlow,slots,5});
     }
     const std::string& error() const { return glow_.error(); }
     LampBounce bounce;
@@ -179,7 +179,7 @@ public:
 
     /// Head for every shader in the light of the lamp, before lampOn(): the map and what stands before it.
     static std::string glsl(int depthSlot, bool phone) {
-        return "uniform highp sampler2D tex"+std::to_string(depthSlot)+";\n#define LAMP_MAP tex"+std::to_string(depthSlot)+(phone ? "\n#define SEEK 4\n#define SOFT 6\n" : "\n#define SEEK 9\n#define SOFT 16\n")+kSeen;
+        return "uniform highp sampler2D tex"+std::to_string(depthSlot)+";\n#define LAMP_MAP tex"+std::to_string(depthSlot)+(phone ? "\n#define LAMP_PLAIN\n" : "\n#define SEEK 9\n#define SOFT 16\n")+kSeen;
     }
 
 private:
@@ -200,13 +200,20 @@ bool offMap(vec3 q){ return any(lessThan(q.xy,vec2(.002)))||any(greaterThan(q.xy
 float lampSees(vec3 p){ if(kMap.z<=0.) return 1.; vec3 q=lampMap(p); return offMap(q)||lampBack(q.xy)>q.z-.02?1.:0.; }
 // The lamp has a face, so a shadow is sharp where it begins and soft far from what throws it.
 float lampShade(vec3 p,vec3 N,vec3 l,float j){ if(kMap.z<=0.) return 1.; float texel=2.*kMap.z/float(textureSize(LAMP_MAP,0).x), r=length(lLamp.xyz-p); p+=N*(r*texel*mix(3.,1.2,max(dot(N,l),0.))+.003); vec3 q=lampMap(p); if(offMap(q)) return 1.;
+#ifdef LAMP_PLAIN
+  // Four looks across the face of the lamp, as if what throws the shadow stood an eighth of the way off.
+  float a=j*6.2832, R=max(kMap.w*.14/(2.*kMap.z*q.z),texel*.65/kMap.z), z=q.z-(.006+q.z*texel*2.4); vec2 u=vec2(cos(a),sin(a))*R, v=vec2(-u.y,u.x)*.6;
+  return dot(step(vec4(z),vec4(lampBack(q.xy+u),lampBack(q.xy-u),lampBack(q.xy+v),lampBack(q.xy-v))),vec4(.25));
+#else
   float wide=1./(2.*kMap.z*q.z), turn=j*6.2832, front=0., n=0., bias=.004+q.z*texel*1.2;
   for(int i=0;i<SEEK;i++){ float k=(float(i)+.5)/float(SEEK), a=turn+float(i)*2.39996, z=lampBack(q.xy+vec2(cos(a),sin(a))*sqrt(k)*kMap.w*wide*2.2); if(z<q.z-bias*2.){ front+=z; n+=1.; } }
   if(n<.5) return 1.; front/=n; float R=max(kMap.w*(q.z-front)/front*wide,texel*.65/kMap.z), open=0.;
   // Along the surface itself the way from the lamp changes too: this is no shadow.
   vec3 X=vec3(kClip[0][0],kClip[1][0],kClip[2][0]), Y=vec3(kClip[0][1],kClip[1][1],kClip[2][1]); vec2 g=vec2(dot(X,N),dot(Y,N))*(2.*kMap.z*kMap.z*lUnit.x); float face=min(dot(N,p-lLamp.xyz)/q.z,-.08);
   for(int i=0;i<SOFT;i++){ float k=(float(i)+.5)/float(SOFT), a=turn+1.7+float(i)*2.39996, w=sqrt(k)*R, side=w/wide; vec2 v=vec2(cos(a),sin(a))*w; float z=q.z*face/min(face+dot(g,v),-.02); if(lampBack(q.xy+v)>clamp(z,q.z-side*2.,q.z+side)-bias-side*.25) open+=1.; }
-  return open/float(SOFT); }
+  return open/float(SOFT);
+#endif
+}
 )";
     // What is right before the glass is out of the light of a torch held beside it.
     // Water throws a little back towards the lamp, evenly, and bits in it do more. The way of the light: lamp, water, eye.
@@ -219,6 +226,10 @@ void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e
 public:
     // For the picture: the glow without a step at the edges of things, and the light from the neighbours of a place.
     static constexpr const char* kGather=R"(
+#ifdef LAMP_PLAIN
+vec3 glowAt(vec2 uv,float t){ return textureLod(LAMP_GLOW,uv,0.).rgb; }
+vec3 thrownOn(vec3 p,vec3 N){ return vec3(0.); }
+#else
 vec3 glowAt(vec2 uv,float t){ vec2 z=vec2(textureSize(LAMP_GLOW,0)), q=uv*z-.5, f=floor(q); q-=f; vec3 s=vec3(0.); float n=1e-5; for(int y=-1;y<=2;y++) for(int x=-1;x<=2;x++){ vec2 a=vec2(float(x),float(y)); vec4 g=texelFetch(LAMP_GLOW,clamp(ivec2(f+a),ivec2(0),ivec2(z)-1),0); vec2 b=max(1.-abs(a-q)*.5,0.); float w=b.x*b.y/(.03+abs(g.a-min(t,1e3))/max(t,.1)); s+=g.rgb*w; n+=w; } return s/n; }
 vec3 giRow(int i,vec4 n){ ivec2 a=ivec2((i%128)*3,i/128); return max(vec3(dot(texelFetch(LAMP_GI,a,0),n),dot(texelFetch(LAMP_GI,a+ivec2(1,0),0),n),dot(texelFetch(LAMP_GI,a+ivec2(2,0),0),n)),vec3(0.)); }
 // Eight probes round the place; one behind the surface says nothing about its front.
@@ -226,6 +237,7 @@ vec3 thrownOn(vec3 p,vec3 N){ if(kGi[0].w<=0.) return vec3(0.); vec3 n=vec3(dot(
   vec3 e=min(c+.5,S-.5-c); float in1=clamp(min(e.x,min(e.y,e.z)),0.,1.); if(in1<=0.) return vec3(0.); c=clamp(c,vec3(0.),S-1.001); vec3 b=floor(c), f=c-b, s=vec3(0.); float sum=1e-4;
   for(int i=0;i<8;i++){ vec3 k=vec3(float(i&1),float((i>>1)&1),float(i>>2)), w3=mix(1.-f,f,k); float w=w3.x*w3.y*w3.z; vec3 to=b+k-c+n*.35; w*=.03+pow(max(dot(normalize(to+n*1e-3),n)*.5+.5,0.),2.); ivec3 g=ivec3(b+k); s+=giRow(g.x+12*(g.y+8*g.z),vec4(1.,n))*w; sum+=w; }
   return s*(1.35*in1/sum); }      // the engine traces one bounce; the later ones add about a third
+#endif
 )";
 };
 
