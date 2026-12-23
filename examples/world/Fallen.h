@@ -134,7 +134,7 @@ void main(){
   c=snowed(c,N,up,1.0);
   float nl=max(dot(N,L),0.0), shade=nl>0.0?sunShade(v_pos,face):0.0, low=0.5-0.5*lift; vec3 H=normalize(V+L); float spec=0.035*pow(max(dot(N,H),0.0),14.0);
   vec3 light=v_sun*nl*shade+v_sky*(0.5+0.5*lift)*0.95+(v_sky*0.16+v_sun*max(dot(up,L),0.0)*0.10)*low; vec3 o=c*light+v_sun*shade*spec*(1.0-green);
-  if(aTorch.x>0.0) o+=c*torchLight(q,N);
+  if(aTorch.x>0.0) o+=c*(torchLight(q,N)+torchBack(q,N));
   o_color=vec4(rtsEncodeScene(o*v_left+v_haze),1.0); }
 )";
     Air air_; std::function<void()> sunFrame_; std::string shade_; float far_=850, near_=1; int body_=-1; double now_=0; std::size_t drawn_=0; std::map<std::uint64_t,Patch> map_; std::vector<int> free_; std::vector<Want> missing_; std::array<std::vector<float>,3> lists_; std::vector<float> rows_;

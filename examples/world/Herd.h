@@ -199,7 +199,7 @@ private:
     };
     struct Job { int kind, which, w, h; std::vector<std::uint8_t> rgba; Bc7 to; int x=0, y=0; };
     struct Place { int kind=0; Vec dir; double height=0, slope=0, lean=0, heading=1e9, seen=0, asked=-1; bool on=false; int level=0, before=0; float turn=0, shown=1; };
-    struct Uniform { float clip[16]; float to[4], misc[4], color[4], bounce[4]; float4 torch[3]; };
+    struct Uniform { float clip[16]; float to[4], misc[4], color[4], bounce[4]; float4 torch[4]; };
 
     static bool packs(const gfx::Device& dev, int w, int h) { return w>=512 && h>=512 && w%4==0 && h%4==0 && Bc7::fits(dev); }
     void pack(int kind, int which, int w, int h, const std::uint8_t* rgba) { jobs_.push_back({kind,which,w,h,{rgba,rgba+std::size_t(w)*h*4},Bc7(w,h)}); }
@@ -366,7 +366,7 @@ private:
                 dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(p.count,p.first,0,std::uint32_t(l.count)); } }
     }
 
-    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 h_clip; vec4 aTo; vec4 h_misc; vec4 h_color; vec4 h_bounce; vec4 aTorch,aTorchAt,aTorchTo; };\n";
+    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 h_clip; vec4 aTo; vec4 h_misc; vec4 h_color; vec4 h_bounce; vec4 aTorch,aTorchAt,aTorchTo,aTorchSpot; };\n";
 #define GENESIS_HERD_SKIN R"(
 layout(location=0) in vec3 a_pos; layout(location=1) in vec3 a_nrm; layout(location=2) in vec2 a_uv; layout(location=3) in vec4 a_tan; layout(location=4) in vec4 a_col; layout(location=5) in vec4 a_joint; layout(location=6) in vec4 a_weight;
 uniform highp sampler2D tex4;
