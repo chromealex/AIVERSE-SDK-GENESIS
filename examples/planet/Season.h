@@ -143,7 +143,7 @@ private:
             const auto edge=frost(ls); for (int y=0;y<H;++y) {
                 const double lat=(.5-(y+.5)/H)*180, in=std::fabs(lat)-(lat<0 ? edge[0] : edge[1]);
                 for (int x=0;x<W;++x) {      // frost keeps to no height; the edge is torn, a degree or two
-                    const double lon=(x+.5)/W*2*kPi, torn=1.1*std::sin(lon*3+1.7)+.8*std::sin(lon*7+lat*.9)+.5*std::sin(lon*17+lat*2.1), q=std::clamp((in+torn)/3+.5,0.,1.);
+                    const double lon=(x+.5)/W*2*kPi, torn=1.1*std::sin(lon*3+1.7)+.8*std::sin(lon*7+lat*.06)+.4*std::sin(lon*17+lat*.11), q=std::clamp((in+torn)/3+.5,0.,1.);
                     const std::size_t c=std::size_t(y*W+x); map[c*4]=byte(255*(1-q)); map[c*4+1]=128; map[c*4+2]=map[c*4+3]=0; whole[c*2]=whole[c*2+1]=0; }
             }
             return;
