@@ -1988,6 +1988,7 @@ GENESIS_LANG({
 "до аппарата":"to the spacecraft",
 "до колец":"to the rings",
 "до середины пояса":"to the middle of the belt",
+"до середины":"to the middle",
 "В числах":"In numbers",
 "О планете":"About the planet",
 "Описание":"About",

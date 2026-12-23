@@ -53,7 +53,7 @@ const make=({T,fmt,near2})=>{
     cell('old',T('Возраст'),round?T('больше {t}',{t:years(1e4)}):years(q.age),round?T('Так у почти всех шаровых скоплений'):T('оценка'));
     if(q.mass)cell('heavy',T('Масса'),T('{n} масс Солнца',{n:large(q.mass)}),T('Посчитано по движению звёзд'));
     cell('away',T('От Земли'),T('{n} св. лет',{n:fmt(+w.ly.toPrecision(3))}),T('измерено'));
-    cell('known',T('Что здесь нарисовано'),q.kind==='open'&&!q.drawn.includes('depth')?T('Место каждой звезды измерено'):round&&!q.placed?T('Число и плотность звёзд измерены'):T('Места звёзд на небе измерены'),T('Не измерено, нарисовано: {list}.',{list:q.drawn.map(k=>T(MADE[k])).join(', ')})+' '+T('Яркость показана как на снимке с выдержкой.'),true);}
+    cell('known',T('Что здесь нарисовано'),q.kind==='open'&&!q.drawn.includes('depth')?T('Место каждой звезды измерено'):round&&!q.placed?T('Число и плотность звёзд измерены'):T('Места звёзд на небе измерены'),(q.drawn.length?T('Не измерено, нарисовано: {list}.',{list:q.drawn.map(k=>T(MADE[k])).join(', ')})+' ':'')+T('Яркость показана как на снимке с выдержкой.'),true);}
   const draw={
     // The neighbours of the middle and, below in the same scale, the Sun with the nearest star.
     gap(g,w,W,H){if(w.cluster.kind!=='globular')return;const k=(W-16)/4.24,d=apart(w.cluster)*k,x=8,a=H*.32,b=H*.74,dot=(x,y,r,c)=>{const q=g.createRadialGradient(x,y,0,x,y,r*2.4);q.addColorStop(0,c);q.addColorStop(.35,c);q.addColorStop(1,c+'00');g.fillStyle=q;g.beginPath();g.arc(x,y,r*2.4,0,7);g.fill();};
