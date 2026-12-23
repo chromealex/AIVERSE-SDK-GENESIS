@@ -43,7 +43,7 @@ def rogue(id, name, ra, dec, pc, mass, sources, *, year, radius=None, kelvin=Non
     if massOff: q['massOff'] = [round(v, 2) for v in massOff]
     if lean is not None: q['lean'] = lean
     if kelvin: q['kelvin'] = kelvin
-    if solid: q['dim'] = 4 * DIM      # its soil is five times darker than clouds
+    if solid: q['dim'] = 1.8 * DIM      # its soil is darker than clouds, its ice is not
     else:
         own = kelvin or round(100 * math.sqrt(mass / MJ)); glows = own > 700; q['dim'] = .001 if glows else DIM
         q['gas'] = dict(massEarth=round(mass, 1), gravityG=round(mass / radius ** 2, 2), fluxEarth=float(f'{eye(own):.4g}') if glows else 1., teqK=3, ownK=own, locked=False, hours=hours)
