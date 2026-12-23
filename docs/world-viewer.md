@@ -676,3 +676,9 @@ view.herds();                                       // стада на карт�
 ## What did not come
 
 A file that fails is named in the log (`world: photo of earth: ...`) and asked for again after 2, 4, 8 seconds and so on up to a minute; `view.missed` lists what is being asked for. `view.loading.lost` is true only while something has failed twice and is still awaited. A file the server does not have (404) and one that has failed eight times are given up.
+
+Measured heights come through the page (`archive` in `world.js`): each tile of the archive is fetched once and handed to every ground worker that asks, at most six at a time. Workers used to fetch for themselves, and the Alps from 2 km asked for 148 tiles 544 times. `view.fetched` counts them.
+
+## The sea on phones
+
+`slim()` in `world.js` puts plainer functions into the engine's sea shader where memory and pixels are short; `?slim=` with letters chooses them, `?slim=0` draws the sea as it is. Letter `p` replaces the main part of the surface: bed depth and shore come from the corners of the mesh, two foam textures, no caustics. If the engine renames what it replaces, the log says so and the whole shader is drawn.
