@@ -47,6 +47,7 @@ public:
         gfx::BlendMode blend=gfx::BlendMode::Opaque;
         bool depthTest=false, depthWrite=false;
         bool behind=false;          // built behind the picture: use() only after ready()
+        bool alone=false;           // use(dev,true) lays it over the picture instead of blending
     };
     bool init(gfx::Device& dev, const char* label, Desc d) {
         text_=std::move(d.fragment);
@@ -61,8 +62,9 @@ public:
         p.colorFormat=d.colors[0]; p.colorAttachmentCount=int(d.colors.size());
         for (std::size_t i=1;i<d.colors.size();++i) p.additionalColorFormats[i-1]=d.colors[i];
         pipeline_=dev.createPipeline(p);
+        if (d.alone) { p.blend=gfx::BlendMode::Opaque; alone_=dev.createPipeline(p); }
         if (d.behind) dev.setDeferredShaderBuild(false);
-        if (!pipeline_.valid()) error_=std::string(label)+": "+dev.lastError();
+        if (!pipeline_.valid() || (d.alone && !alone_.valid())) error_=std::string(label)+": "+dev.lastError();
         return pipeline_.valid();
     }
     /// One that is built behind the picture: may it be used now. Ask once a frame; broken() when it never will.
@@ -73,17 +75,19 @@ public:
         waits_=false; if (s==S::Failed) { error_=dev.lastError(); broken_=true; } return !broken_;
     }
     bool broken() const { return broken_; }
-    void use(gfx::Device& dev) const { dev.setPipeline(pipeline_); }
+    void use(gfx::Device& dev, bool alone=false) const { dev.setPipeline(alone && alone_.valid() ? alone_ : pipeline_); }
     void shutdown(gfx::Device& dev) {
         if (pipeline_.valid()) dev.destroyPipeline(pipeline_);
+        if (alone_.valid()) dev.destroyPipeline(alone_);
         if (shader_.valid()) dev.destroyShader(shader_);
-        pipeline_={}; shader_={};
+        pipeline_={}; alone_={}; shader_={};
     }
     bool valid() const { return pipeline_.valid(); }
     const std::string& error() const { return error_; }
 private:
     std::string text_, error_;
     gfx::ShaderHandle shader_;
+    gfx::PipelineHandle alone_;
     gfx::PipelineHandle pipeline_;
     gfx::PixelFormat first_=gfx::PixelFormat::RGBA16F; bool waits_=false, broken_=false;
 };
