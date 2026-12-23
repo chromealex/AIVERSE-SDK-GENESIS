@@ -596,7 +596,7 @@ public:
         // After the rings: seen from within, they lie behind the air.
         auto o=std::make_unique<Swarm>([this](int b, double day, Vec v) { const auto& q=space.bodies[std::size_t(b)]; const Vec h=space.still(q).in(space.axes(b,day).out(v)); return Vec{h.z,h.x,h.y}; });
         if (swarm=o.get(); !add(std::move(o))) swarm=nullptr;
-        if (swarm && lean) swarm->every=3;
+        if (swarm && lean) swarm->every=5;
         auto y=std::make_unique<Epoch>([this](gfx::Device& g, int n) { views[std::size_t(aged)].air.bind(g,n); },[this] { bindSun(renderer); });
         if (epoch=y.get(); !add(std::move(y))) epoch=nullptr;
         auto j=std::make_unique<Giant>(lean ? GiantQuality::phone() : GiantQuality{});
@@ -1701,7 +1701,7 @@ public:
             if (!submerged && (!holes.on() || beacon<0)) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
             // Dust belongs to the view from afar: from a planet the belts are not to be seen.
             if (era.dusty() && sunOf(near)==era.sun) { era.dust(d,jittered.camera,cx,cy,cz,to[std::size_t(era.sun)],rows,w,h,seconds); bindSun(renderer); }
-            if (ours>=0 && !submerged && (!era.on || era.today)) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-1)/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
+            if (ours>=0 && !submerged && (!era.on || era.today)) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-(lean ? 2.1 : 1))/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
         });
         renderer.drawCustom([&](gfx::Device& d) {
             const Patient patient;

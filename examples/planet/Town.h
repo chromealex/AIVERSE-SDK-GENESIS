@@ -94,7 +94,7 @@ struct Cell {
     std::vector<Point> lamps, trees, signals; std::vector<Car> cars; std::vector<Sapling> wood; std::vector<detail::Course> lanes; std::vector<Run> tracks; Plan plan; std::vector<std::vector<Ring>> models;       // lanes: of Street.h; models: outlines of houses a famous building stands for (Landmarks.h)
     double lat=0, lon=0, metres=1;          // the middle; metres across the cell
     Kept kept;                              // what Places.h took and what it wants
-    bool finished=false, live=false;
+    bool finished=false, peopled=false, live=false;
     void place() {
         const double n=std::ldexp(1.0,z);
         lon=(x+.5)/n*360-180; lat=std::atan(std::sinh(planet::kPi*(1-2*(y+.5)/n)))*180/planet::kPi;
@@ -381,7 +381,15 @@ inline void overWater(Cell& c);
 inline void approaches(Cell& c);
 inline void survey(Cell& c);
 inline void clearDecks(Cell& c);
-inline void finish(Cell& c) {
+/// The second half of finish(), five times as long as the first: how cars drive, what stands in the streets and what grows there.
+inline void people(Cell& c) {
+    using namespace detail;
+    if (c.peopled) return;
+    c.peopled=true; if (c.z<14) return;       // not for the roads of a whole region
+    const Zones zones(c); furnish(c); hush(c); plant(c); weed(c); quiet(c,zones); settle(c,GoneTrees|GoneThings); overWater(c); clearDecks(c);
+}
+/// all: false leaves out people(). Plain houses, mesh() of detail 2, are the same without it.
+inline void finish(Cell& c, bool all=true) {
     using namespace detail;
     if (c.finished) return;
     c.finished=true;
@@ -561,7 +569,7 @@ inline void finish(Cell& c) {
         for (const auto& r:c.roads) if (r.way<=Service && r.way!=NoWay) for (const auto& q:r.line) { root[std::size_t(find(at(q)))]=find(at(r.line[0])); if (r.way<Service || border(q)) root[std::size_t(find(at(q)))]=find(street); }
         for (auto& r:c.roads) if (r.way==Service && !r.strip && !r.tunnel && find(at(r.line[0]))!=find(street)) r.way=Pedestrian;
     }
-    settle(c,GoneLamps); land(c); if (c.z>=14) { furnish(c); hush(c); plant(c); weed(c); quiet(c,zones); settle(c,GoneTrees|GoneThings); overWater(c); clearDecks(c); }       // not for the roads of a whole region
+    settle(c,GoneLamps); land(c); if (all) people(c);
 }
 
 // ---- triangles
