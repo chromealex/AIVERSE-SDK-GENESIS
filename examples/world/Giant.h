@@ -304,7 +304,7 @@ private:
         struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; Body body; } v{}; const Lens l=Lens::of(f);
         std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z); v.more={float(2*l.wide[1]/f.height),0,0,0};
         v.body=p.body; v.body.more={float(p.share),float(p.z/p.look.radius),0,0};
-        if (false && ball && p.open && noisy_ && noise_.ready()) { const auto& d=p.air.decks()[1]; v.body.more.z=float(p.air.scale()); v.body.more.w=float(d.cover); v.body.rings.w=float(.5*(d.low+d.high)); }      // the ball has clouds that stand out
+        if (ball && p.open && noisy_ && noise_.ready()) { const auto& d=p.air.decks()[1]; v.body.more.z=float(p.air.scale()); v.body.more.w=float(d.cover); v.body.rings.w=float(.5*(d.low+d.high)); }      // the ball has clouds that stand out
         dev.setUniforms(0,&v,sizeof v);
     }
 
