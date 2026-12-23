@@ -590,8 +590,9 @@ private:
         struct Spot { int k; std::uint32_t s; int patch; double much; };
         static constexpr Spot spots[]={{0,28,0,1},{1,29,0,.7},{2,30,0,.6},{3,31,0,.5},{4,31,1,1},{5,32,1,.5},{6,33,1,.3},{8,34,2,1},{9,35,2,.6},{10,36,2,.4},
                                        {12,37,3,1},{13,38,3,.7},{14,39,3,.5},{16,40,4,1},{18,41,4,.7}};
+        const bool known=look.measuredColor && !look.earth;      // over a photograph spots gain their contrast over four levels, or the tiles that first carry them stand out as squares
         for (const Spot& q : spots) {
-            const double shown=ramp(2,4,wave(q.k)/step);
+            const double shown=known ? std::clamp(std::log2(wave(q.k)/step/2)/4,0.,1.) : ramp(2,4,wave(q.k)/step);
             if (q.k>=k0 && q.k<k1 && shown>0) s.patch[q.patch]+=value(f,q.k,P,seed+q.s)*F(q.much*shown);
         }
         if (k0==0 && !f.nodes) s.patch[5]=value(f,sizes,P,seed+26u)+F(.7)*value(f,sizes+1,P,seed+27u);
