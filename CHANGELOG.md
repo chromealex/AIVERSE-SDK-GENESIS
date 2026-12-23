@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: the scale of ages at the foot of the scene is folded to a small plate with the age and opens under the mouse, a finger or Enter (`examples/site/epochs.js`).
 
 - World viewer on AIVERSE: the bed of the deep costs less. Where no daylight is left the ground is drawn black, for its depth alone; phones take larger tiles, a shorter sight and a simpler mud ([docs/sea.md](docs/sea.md)).
 - World viewer on AIVERSE: the bed of the deep costs less. Where no daylight is left the ground is drawn black, for its depth alone; the water itself is not drawn there and the lamp needs one full-screen pass instead of four; phones take larger tiles, a shorter sight, a simpler mud and plainer shadows of the lamp ([docs/sea.md](docs/sea.md)).
