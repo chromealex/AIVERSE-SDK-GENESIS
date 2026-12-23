@@ -231,9 +231,11 @@ public:
     /// For the shader that puts the body into the picture: volumeAt(color, far, uv, end, t).
     static constexpr const char* kAtGlsl=R"(
 float farGet(vec2 q){ return q.x<-900.?-1.:exp2(q.x+q.y); }
+// A thick cloud in front of an edge hides it: there the edge must not show in how the cloud is smoothed.
+float volumeHides(float T,float t,float end){ return t>0.?(1.-T)*(1.-T)*(1.-smoothstep(.85,.97,t/max(end,1e-3))):0.; }
 // Light and transmittance at a full pixel; end: how far that pixel looks. Neighbours that look past an edge do not count.
 vec4 volumeAt(sampler2D color,sampler2D far,vec2 uv,float end,out float t){ vec2 z=vec2(textureSize(color,0)), q=uv*z-.5, b=floor(q); q-=b; vec4 s=vec4(0.); float w=0., wt=0.; t=-1.; end=min(end,1e30);
-  for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1), i=clamp(ivec2(b)+e,ivec2(0),ivec2(z)-1); vec2 m=mix(1.-q,q,vec2(e)); vec4 g=texelFetch(far,i,0); vec2 f=vec2(farGet(g.xy),farGet(g.zw)); float a=m.x*m.y*exp(-min(abs(log2(max(f.y,1e-3)/max(end,1e-3)))*6.,16.))+1e-7*m.x*m.y+1e-12; s+=texelFetch(color,i,0)*a; w+=a; if(f.x>0.){ t=wt>0.?mix(t,f.x,a/(wt+a)):f.x; wt+=a; } }
+  for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1), i=clamp(ivec2(b)+e,ivec2(0),ivec2(z)-1); vec2 m=mix(1.-q,q,vec2(e)); vec4 g=texelFetch(far,i,0); vec2 f=vec2(farGet(g.xy),farGet(g.zw)); float same=exp(-min(abs(log2(max(f.y,1e-3)/max(end,1e-3)))*6.,16.)), a=m.x*m.y*mix(same,1.,volumeHides(g.a,f.x,min(f.y,end)))+1e-7*m.x*m.y+1e-12; s+=texelFetch(color,i,0)*a; w+=a; if(f.x>0.){ t=wt>0.?mix(t,f.x,a/(wt+a)):f.x; wt+=a; } }
   if(t<=0.&&s.a<w) for(int y=-2;y<3;y++) for(int x=-2;x<3;x++) t=max(t,farGet(texelFetch(far,clamp(ivec2(b)+ivec2(x,y),ivec2(0),ivec2(z)-1),0).xy));   // the gathering has spread it a little
   return s/w; }
 )";
@@ -298,8 +300,9 @@ void main(){ vec3 d=lensRay(vUv); float end=volumeEnd(vUv,d), steps=uMore.z; vec
     static constexpr const char* kGather=R"(
 layout(std140) uniform U1 { vec4 oLens,oX,oY,oZ,oClip,oMore,uMove; };
 uniform sampler2D tex0,tex1,tex2; layout(location=0) out vec4 o;
+float hides(float T,float t,float end){ return t>0.?(1.-T)*(1.-T)*(1.-smoothstep(.85,.97,t/max(end,1e-3))):0.; }   // see volumeHides
 void main(){ ivec2 i=ivec2(gl_FragCoord.xy), z=textureSize(tex0,0)-1; vec4 c=texelFetch(tex0,i,0), g=texelFetch(tex1,i,0), a=vec4(0.), b=vec4(0.), m=vec4(0.); float n=0., t=farGet(g.xy), e=farGet(g.zw), soft=uMore.w;
-  for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ ivec2 j=clamp(i+ivec2(x,y),ivec2(0),z); vec4 q=texelFetch(tex0,j,0), r=texelFetch(tex1,j,0); a+=q; b+=q*q; if(t<=0.) t=farGet(r.xy); if(soft>0.&&abs(log2(max(farGet(r.zw),1e-3)/max(e,1e-3)))<.1){ float k=x==0&&y==0?1.:soft; m+=q*k; n+=k; } }
+  for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ ivec2 j=clamp(i+ivec2(x,y),ivec2(0),z); vec4 q=texelFetch(tex0,j,0), r=texelFetch(tex1,j,0); a+=q; b+=q*q; if(t<=0.) t=farGet(r.xy); if(soft>0.){ float w=farGet(r.zw), k=(x==0&&y==0?1.:soft)*(abs(log2(max(w,1e-3)/max(e,1e-3)))<.1?1.:hides(q.a,farGet(r.xy),min(w,e))); m+=q*k; n+=k; } }
   if(n>0.) c=m/n;   // the grain of the uneven steps evens out over three by three pixels that look equally far
   o=c; if(uMove.w<=0.) return; a/=9.; vec4 v=sqrt(max(b/9.-a*a,0.))*1.5+.004; if(t<=0.) t=min(e,1e12);
   vec3 p=lensRay(vUv)*min(t,1e12)+uMove.xyz; float k=-dot(p,oZ.xyz); if(k<=0.) return; vec2 u=(vec2(dot(p,oX.xyz),dot(p,oY.xyz))/k/oLens.xy+oLens.zw)*.5+.5; if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.)))) return;
