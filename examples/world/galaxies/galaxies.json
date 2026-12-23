@@ -1,0 +1,116 @@
+{
+ "source": "tools/world/galaxies.py",
+ "retrieved": "2026-12-23",
+ "galaxies": 44220,
+ "measured": 44208,
+ "names": {
+  "milky-way": {
+   "ru": "Млечный Путь",
+   "en": "Milky Way"
+  },
+  "m31": {
+   "ru": "Туманность Андромеды",
+   "en": "Andromeda Galaxy"
+  },
+  "m87": {
+   "ru": "M87",
+   "en": "M87"
+  },
+  "cen-a": {
+   "ru": "Центавр A",
+   "en": "Centaurus A"
+  },
+  "ngc-4258": {
+   "ru": "NGC 4258",
+   "en": "NGC 4258"
+  },
+  "perseus-a": {
+   "ru": "NGC 1275",
+   "en": "NGC 1275"
+  },
+  "lmc": {
+   "ru": "Большое Магелланово Облако",
+   "en": "Large Magellanic Cloud"
+  },
+  "smc": {
+   "ru": "Малое Магелланово Облако",
+   "en": "Small Magellanic Cloud"
+  },
+  "m33": {
+   "ru": "Треугольник",
+   "en": "Triangulum Galaxy"
+  },
+  "m81": {
+   "ru": "M81, Боде",
+   "en": "M81, Bode’s Galaxy"
+  },
+  "m82": {
+   "ru": "M82, Сигара",
+   "en": "M82, Cigar Galaxy"
+  },
+  "m83": {
+   "ru": "M83",
+   "en": "M83"
+  },
+  "ngc-253": {
+   "ru": "Скульптор",
+   "en": "Sculptor Galaxy"
+  },
+  "m51": {
+   "ru": "M51, Водоворот",
+   "en": "M51, Whirlpool"
+  },
+  "m101": {
+   "ru": "M101, Вертушка",
+   "en": "M101, Pinwheel"
+  },
+  "m104": {
+   "ru": "M104, Сомбреро",
+   "en": "M104, Sombrero"
+  },
+  "ngc-6946": {
+   "ru": "NGC 6946",
+   "en": "NGC 6946"
+  },
+  "ic-342": {
+   "ru": "IC 342",
+   "en": "IC 342"
+  },
+  "m49": {
+   "ru": "M49, скопление Девы",
+   "en": "M49, Virgo Cluster"
+  },
+  "m100": {
+   "ru": "M100",
+   "en": "M100"
+  },
+  "ngc-1399": {
+   "ru": "Скопление Печи",
+   "en": "Fornax Cluster"
+  },
+  "ngc-4696": {
+   "ru": "Скопление Центавра",
+   "en": "Centaurus Cluster"
+  },
+  "ngc-3311": {
+   "ru": "Скопление Гидры",
+   "en": "Hydra Cluster"
+  },
+  "eso-137-6": {
+   "ru": "Скопление Наугольника",
+   "en": "Norma Cluster"
+  },
+  "ngc-4889": {
+   "ru": "Скопление Волос Вероники",
+   "en": "Coma Cluster"
+  },
+  "ngc-6166": {
+   "ru": "Скопление Abell 2199",
+   "en": "Abell 2199 Cluster"
+  },
+  "ngc-383": {
+   "ru": "Скопление Рыб",
+   "en": "Pisces Cluster"
+  }
+ }
+}

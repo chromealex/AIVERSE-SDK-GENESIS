@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: [other galaxies](docs/galaxies.md) on the way between galaxies: 44 thousand at their measured places, clusters, the galaxy around the goal, a drawn web beyond the catalogue (`Galaxies.h`, `tools/world/galaxies.py`). Loaded only for a flight out of ours, 0.75 MB.
 - World viewer: lions, blue wildebeest, Thomson's gazelles and ostriches live on the African savanna, where they really do ([docs](docs/world-viewer.md#животные)). Herds are made of males, females, young and coats of their own, and zebras, wildebeest and gazelles graze together. Pictures of animals take a quarter of the video memory on computers, and a kind nobody has needed for half a minute gives its memory back.
 - World viewer: a baobab for the savanna, grown by the engine's Terra from a form kept here (`tools/plants/species.h`): a bottle of a trunk, leaves cut like a hand, bark of its own far and near. It stands alone in warm open country.
 - Engine pin raised to AIVERSE `65d26da9`: 5.1.0 with PR 671. Far crowns of the engine's grown trees are no longer dark and patchy, and keep closer to the light of the near tree when shadows are on.
