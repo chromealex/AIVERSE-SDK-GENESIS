@@ -52,7 +52,9 @@ public:
         ok_=noise_.init(dev,quality_.noise) &&
             weather_.init(dev,"cloud weather",{sky+"#define uCloud tex0\n#define uFluff tex1\nuniform sampler2D tex0; uniform highp sampler3D tex1;\n"+kWeather,2,2,{gfx::PixelFormat::RGBA8}}) &&
             place_.init(dev,"clouds",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kAtGlsl+sky+CloudAir::glsl(5)+kGround+(quality_.cirrus ? "" : "#define BARE\n")+kPlace,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
-        if (ok_ && quality_.sheet>0) ok_=flat_.init(dev,"clouds from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kShared+std::string(kFlatNames)+sky+kSheets+CloudAir::glsl(5)+kGround+kFlat,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+        // The air before a cloud is thin: on a phone two steps through it instead of four.
+        std::string air=CloudAir::glsl(5); if (const auto at=air.find("#define AIR_FAR 4"); at!=std::string::npos) air.replace(at,17,"#define AIR_FAR 2");
+        if (ok_ && quality_.sheet>0) ok_=flat_.init(dev,"clouds from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kShared+std::string(kFlatNames)+(quality_.parts>1 ? "#define CALM\n" : "")+sky+kSheets+air+kGround+kFlat,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
         if (!ok_) error_=noise_.error()+weather_.error()+place_.error()+flat_.error();
         return ok_;
     }
@@ -266,7 +268,7 @@ void main(){ o=vec4(texture(tex0,vUv).a,0.,0.,1.); }
             if (!p.world.valid()) p.world=sheet();
             if (!openTargets(dev,{p.world},false,true)) return;
             paint(dev,p,p.block,whole); dev.endPass(); p.painted=true; p.worldAge=p.age;
-        } else if (p.row<0 && (p.age-p.worldAge)*std::fabs(p.sky.windMS)>2e4) {
+        } else if (p.row<0 && (p.age-p.worldAge)*std::fabs(p.sky.windMS)>(quality_.parts>1 ? 1.2e5 : 2e4)) {      // a phone lets the wind carry the old sheet longer: a strip costs it as much as the clouds of the whole picture
             if (!p.spare.valid()) p.spare=sheet();
             p.row=0; p.nextAge=p.age; std::copy(p.two,p.two+4,p.nextTwo);
         }
@@ -354,6 +356,9 @@ float cloudDepth(vec2 w){ float x=clamp(w.x*1.1,0.,1.); return cDeck.z*(x*1.2+x*
 )";
     static constexpr const char* kSheets=R"(
 vec3 gFar=vec3(0.), gNear=vec3(0.);     // how far the air around has come since the sheets were drawn, once for a ray
+#ifdef CALM
+#define drift belt     // the storms turn only when the sheets are drawn anew, a third of a pixel from orbit
+#endif
 void weatherFrom(vec3 n){ gFar=drift(n,cGale.z)-n; gNear=cSheet[0].w>0.?drift(n,cSheet[1].w)-n:vec3(0.); }
 vec2 weatherFar(vec3 n){ return weatherGet(textureLod(uWorld,mapUv(normalize(n+gFar)),0.)); }
 vec2 weatherAt(vec3 at,float foot){ vec3 n=normalize(at+gNear); float k=dot(n,cSheet[0].xyz); if(cSheet[0].w>0.&&k>.8){ vec2 g=vec2(dot(n,cSheet[1].xyz),dot(n,cSheet[2].xyz))/k*cGale.w; float m=max(abs(g.x),abs(g.y));
@@ -407,7 +412,7 @@ bool volumeSpan(vec3 d,float end,out vec2 s){ vec2 a=hit(cEye.xyz,d,cGale.w+cDec
   s.y=min(min(s.y,s.x+5e5),end); if(s.y<=s.x) return false;
   vec3 e=normalize(cEye.xyz); weatherFrom(e); vec2 w=weatherAt(e,300.); gIn=1.-smoothstep(200.,900.,cEye.w-cDeck.x-cloudTop(w+vec2(.3,.05))*(cDeck.y-cDeck.x));   // is the eye among the clouds
   weatherFrom(normalize(cEye.xyz+d*s.x)); return true; }
-float volumeStep(vec3 p,float t,float foot,float last){ float h=cDeck.y-cDeck.x, f=clamp(t*.018,h*.003,h*.03); float g=max(gTall*mix(.045,.16,clamp(gTall*.2/foot,0.,1.)),h*.003), j=mix(.6,.85,clamp(foot/300.,0.,1.))+mix(.8,.3,clamp(foot/300.,0.,1.))*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.00583715,.06711056)))+uJit*7.+(gStep+=.618034)); return last>1e-8?min(min(max(f,foot),g),1./last)*j:max(min(max(f*2.6,min(h*.05,t*.10+h*.006)),g*1.5)*j,gGap); }   // uneven steps: even ones draw contour lines
+float volumeStep(vec3 p,float t,float foot,float last){ float h=cDeck.y-cDeck.x, f=clamp(t*.018,h*.003,h*.03); float g=max(gTall*mix(.045,.16,clamp(gTall*.2/foot,0.,1.)),h*.003), j=mix(.6,.85,clamp(foot/300.,0.,1.))+mix(.8,.3,clamp(foot/300.,0.,1.))*fract(volumeGrain()*4.+uJit*7.+(gStep+=.618034)); return last>1e-8?min(min(max(f,foot),g),1./last)*j:max(min(max(f*2.6,min(h*.05,t*.10+h*.006)),g*1.5)*j,gGap); }   // uneven steps: even ones draw contour lines
 float body(vec3 p,float foot,bool fine){ float H=cDeck.y-cDeck.x, a=high(p)-cDeck.x, s=cDeck.w; if(a<=0.||a>=H) return 0.; vec2 w=weatherAt(normalize(cEye.xyz+p),foot); float big=1.-smoothstep(700.*s,2600.*s,foot), low=1.-smoothstep(.12,.45,w.y), peak=w.x+.36*big+.42*mix(.16,.62,low)*(1.-smoothstep(110.*s,500.*s,foot)), most=max(cloudTop(vec2(peak,w.y))*H,peak>0.?170.*s:0.); if(fine){ gTall=max(most,.02*H); gGap=max(a-most,0.); gGap*=mix(.99,.5,smoothstep(80.,500.,gGap)); } if(a>=most) return 0.;
   // The sheet says how high the cloud grows here; cells of falling size bite into its sides and its top. Two turned
   // lattices of the coarse noise together never repeat; a shallow cloud is made of smaller cells than a tower.

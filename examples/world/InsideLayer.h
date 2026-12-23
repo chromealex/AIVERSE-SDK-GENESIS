@@ -181,7 +181,7 @@ void main(){
   float jit=dots(gl_FragCoord.xy+iSize.w*5.588); vec2 q=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*q.x+uY.xyz*q.y-uZ.xyz), e=iEye.xyz, L; bool wet=iSize.z>.5; float t, far=iAim.w, level=iEye.w<.5?(iCave.x-e.y)/d.y:-1.;
   bool out_=!wet&&d.y>0.&&e.y<0.; if(out_) far=min(far*3.,-e.y/d.y);
   // From over the ground: through the opening alone. It closes some way off, where the ground is no longer the plane it is cut in.
-  float t0=.02, hole=1.; if(iEye.w<.5&&e.y>0.){ if(d.y>-1e-3) discard; t0=-e.y/d.y; vec3 p0=vec3(e.x+d.x*t0,0.,e.z+d.z*t0); hole=smoothstep(-.12-t0*iSize.x,.12+t0*iSize.x,walls(p0)-9.*smoothstep(25.,110.,abs(p0.x))); if(hole<=0.) discard; far+=t0; }
+  float t0=.02, hole=1.; if(iEye.w<.5&&!wet&&e.y>0.){ if(d.y>-1e-3) discard; t0=-e.y/d.y; vec3 p0=vec3(e.x+d.x*t0,0.,e.z+d.z*t0); hole=smoothstep(-.12-t0*iSize.x,.12+t0*iSize.x,walls(p0)-9.*smoothstep(25.,110.,abs(p0.x))); if(hole<=0.) discard; far+=t0; }
   vec3 lost=lossTo(wet), air;
   if(level>0.&&level<far){                     // the ray meets the water in the crack
     t=walk(e,d,t0,level); if(t<level) L=lit(e+d*t,d,t); else {
