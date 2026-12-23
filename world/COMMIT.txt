@@ -1,1 +1,5 @@
-1eca24f3858f5a17a39e09450f56c554adef7bbe on branch claude/project-thread-1tdkth. Engine 61c1902413ad39314e60096b2a8cce0c48abd081. engine.wasm, ground.wasm, ground.js and ground-worker.js belong together. Take examples/solar, examples/places and examples/site of the same commit. New since 519f7f48: animals are drawn again (Shade.h, Herd.h), animals of the Earth's past (bygone.js, bygone.json, bygone/), nebulae (nebulae.json, nebulae/). Full CTest 337/337 in both modes on 59770a41 (src the same), 92/92 of scene, site and studio on 91a57768, 7/7 of the site on this commit.
+205256620afc485aff15b6f30f187699b0aabc8c (branch claude/project-thread-1tdkth; main 8b287900 + small guard in Shade.h)
+engine aba3bbed9c88a47f43b09bf1a02d936a26484da1 (5.2.0)
+New since 1eca24f3: weather (rain, snow, storm, fog, Mars dust, tornado, hurricane), comet tails, trees out of the sea (ground.wasm rebuilt), Tempo 30-fps fix in Safari, engine 5.2.0. Virtual shadows (f6473022, ?pages=1) are NOT in this build.
+Tests: full CTest both modes on fa849f75 (same src/) 342/342 (morph_blend over its time limit under load, passed alone); scene/site/studio 97/97 on this commit; 276 shaders compile.
+Unchecked: Mac, phones, hurricane.

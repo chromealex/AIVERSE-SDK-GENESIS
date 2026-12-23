@@ -111,7 +111,7 @@ const wait = ms => new Promise(ok => setTimeout(ok, ms)), veil = async on => { e
 async function scene() { for (let i = 0; i < 600; i++) { const x = window.GENESIS_EXPLORE, v = x && x.flight && x.flight.view; if (v && v.cosmos) return v; await wait(100); } throw new Error('no scene'); }
 async function open(at = 0) {
   const me = ++opening; if (!el.hidden && view) { seek(at); return true; } back = document.activeElement; const e = window.GenesisEpochs; if (e && e.t != null) e.set(null);
-  el.hidden = false; el.classList.add('dark'); box.classList.add('cosmos');
+  el.hidden = false; el.classList.add('dark'); box.classList.add('cosmos'); dispatchEvent(new Event('genesis:universe'));
   try { view = await scene(); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) view.cosmos(false); return false; } } catch (x) { if (me === opening) leave(); throw x; }
   view.roam(); s = 0; look = part = null; tick.x = -1; seek(at); then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(!calm && at < C.SUN); words(true); $('.run').focus({ preventScroll: true }); await veil(false); return true;
 }
