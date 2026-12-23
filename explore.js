@@ -211,7 +211,7 @@ const away=m=>{if(now.set==='holes'&&m>=1e10)return pits.large(m/1e3)+' '+T('к�
 let heard=0,later=0;const hear=v=>{const t=performance.now();if(t-heard>=110){heard=t;clearTimeout(later);later=0;height(v);}else if(!later)later=setTimeout(()=>{later=0;heard=performance.now();if(active()===v)height(v);},110);};
 function height(v){
   const s=v.state(),h=s.altitude;if(!isFinite(h)||v.flying)return;const R=body(),far=Math.max(R*2.2,v.far||0);
-  const t=away(Math.abs(h));if(t!==shown)$('#high b').textContent=shown=t;
+  const deep=h<0&&v.view&&v.view.within,say_=window.GenesisInside&&window.GenesisInside.metres,t=deep&&!deep.coming&&say_?say_(deep.depthM):away(Math.abs(h));if(t!==shown)$('#high b').textContent=shown=t;
   const on=ground(now),giant=on.kind==='planet'&&(on.gassy||on.radiusKm>20000&&!on.atlas&&!on.cat),craft=now.kind==='craft'&&!now.swarm&&!now.tiny,q=s.rings?'до колец':craft&&h>=0?'до аппарата':giant?(h<0?'глубина под облаками':'до облаков'):h<0?(v.view&&v.view.within?'глубина':'глубина под водой'):craft?'до аппарата':now.kind==='belt'?'до середины пояса':now.kind==='hole'?'до горизонта':'до поверхности';   // what the number measures
   if(q!==what){what=q;$('#high small').textContent=T(q);}
   const n=s.cloudPace>=10?+s.cloudPace.toPrecision(2):0;if(n!==pace){pace=n;$('#high .pace').textContent=n?T('облака ускорены в {n} раз',{n:fmt(n)}):'';}      // seen from orbit the wind of the clouds is hurried: say how much
