@@ -1936,7 +1936,7 @@ public:
             const Patient patient(true,frames>20); const auto t=pulse.scope("opaque");     // the engine's models come right after this, up to drawCustom: a craft whose program is not built held the picture for seconds
             bindSun(renderer);              // slot 1 as everybody expects it, also when no ball is drawn after the marches
             // Grass, trees and animals go before the ground they stand on: its shader is the longest of all, and under them the card then leaves it out.
-            const auto stands=[&](const Layer* l) { return l==grass || l==forest || l==herd || l==fauna; }; const bool before=!submerged && !views[std::size_t(near)].tiles.empty() && !(epoch->stands() && near==aged);
+            const auto stands=[&](const Layer* l) { return l==grass || l==forest || l==herd || l==fauna; }; const bool before=!submerged && !views[std::size_t(near)].tiles.empty() && !(epoch->stands() && near==aged) && !(cities && cities->lays(near));     // the map of streets and fields goes over the bare ground
             if (before) { for (const auto& l:layers) if (stands(l.get()) && shows(*l,near)) { const auto own=pulse.scope("opaque.layers",l->name()); l->opaque(d,views[std::size_t(near)].frame); } bindSun(renderer); }
             for (auto i=items.rbegin();i!=items.rend();++i) {
                 const auto k=std::size_t(i->body); const auto& v=views[k];
