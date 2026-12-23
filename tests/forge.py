@@ -1,0 +1,27 @@
+"""«Собрать свою систему» (docs/own-system.md): its laws and links (tests/forge.mjs, needs node) and its words in every language."""
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FORGE = ROOT / "examples" / "site" / "forge"
+
+
+def main():
+    text = (FORGE / "forge.js").read_text(encoding="utf-8")
+    starts = (FORGE / "system.js").read_text(encoding="utf-8").split("const STARTS", 1)[1].split("\n};", 1)[0]
+    said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"//[^\n]*", "", text) + starts) if re.search("[А-Яа-яЁё]", k)} - {"год"}
+    assert len(said) > 120, len(said)
+    for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
+        have = set(re.findall(r'^"((?:[^"\\]|\\.)*)":', lang.read_text(encoding="utf-8"), re.M))
+        assert not said - have, f"{lang.name} has no words for {sorted(said - have)}"
+    if not shutil.which("node"):
+        print("words are there; no node to check the laws")
+        return 77
+    return subprocess.run(["node", ROOT / "tests" / "forge.mjs"]).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

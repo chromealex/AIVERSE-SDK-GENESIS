@@ -143,8 +143,7 @@ public:
     static constexpr double kNear=.25, kFar=40, kHalf=.96;     // metres; half the opening of the map, radians: a little more than the cone of light
     bool init(gfx::Device& dev, const std::string& light, int slots, int depthSlot, bool phone) {
         phone_=phone; size_=phone ? 768 : 2048; slots_=slots; depthSlot_=depthSlot;
-        gfx::TextureDesc d; d.width=d.height=size_; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="lamp shadow"; depth_=dev.createTexture(d);
-        bounce.init(dev);
+        map(dev,4); bounce.init(dev);
         return depth_.valid() && glow_.init(dev,"lamp glow",{light+(phone ? "#define GLOW 9\n" : "#define GLOW 20\n")+kGlow,slots,5});
     }
     const std::string& error() const { return glow_.error(); }
@@ -155,8 +154,9 @@ public:
         using aiverse::render::mat4; const double unit=f.unit;
         const auto p=f.toSceneAxis(at*(1/unit)), t=f.toSceneAxis(to), u=f.toSceneAxis(up);
         Frame g=f; g.sunClip=mat4::perspective(float(2*kHalf),1,float(kNear/unit),float(kFar/unit),dev.info().clipDepthZeroToOne)*mat4::lookAt(p,p+t,u);
+        if (side_<size_) map(dev,size_);
         gfx::RenderTargetPassDesc r; r.depth.texture=depth_;
-        if ((good_=dev.beginRenderTargets(r))) { if (stage.cast) stage.cast(dev,g); own(g); dev.endPass(); }
+        if ((good_=depth_.valid() && dev.beginRenderTargets(r))) { if (stage.cast) stage.cast(dev,g); own(g); dev.endPass(); }
         mat4 turn; const Vec body[3]={{1,0,0},{0,1,0},{0,0,1}};
         for (int c=0;c<3;++c) { const auto v=f.toSceneAxis(body[c]); turn.at(0,c)=v.x; turn.at(1,c)=v.y; turn.at(2,c)=v.z; }
         const auto m=g.sunClip*turn; std::copy(m.m,m.m+16,u_.clip);
@@ -173,6 +173,8 @@ public:
     /// The map on its slot and the block U4.
     void bind(gfx::Device& dev) const { dev.setTexture(depthSlot_,depth_); dev.setUniforms(4,&u_,sizeof(u_)); }
     gfx::TextureHandle sheet() const { return sheet_; }
+    /// The map takes 16 MB, so it is there only after the first dive and until its body is left.
+    void rest(gfx::Device& dev) { if (side_>4) map(dev,4); drop(dev,sheet_); good_=false; u_.map.z=0; }
     void shutdown(gfx::Device& dev) { bounce.shutdown(dev); drop(dev,depth_); drop(dev,sheet_); glow_.shutdown(dev); }
 
     /// Head for every shader in the light of the lamp, before lampOn(): the map and what stands before it.
@@ -182,6 +184,10 @@ public:
 
 private:
     struct Block { float clip[16]; float4 map, more, gi[4]; } u_{};
+    void map(gfx::Device& dev, int side) {
+        drop(dev,depth_); gfx::TextureDesc d; d.width=d.height=side_=side; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="lamp shadow"; depth_=dev.createTexture(d);
+    }
+    int side_=0;
     gfx::TextureHandle depth_, sheet_; Program glow_; int size_=1024, slots_=0, depthSlot_=0, w_=0, h_=0; std::uint32_t frame_=0; bool phone_=false, good_=false;
 
     static constexpr const char* kSeen=R"(
@@ -202,11 +208,12 @@ float lampShade(vec3 p,vec3 N,vec3 l,float j){ if(kMap.z<=0.) return 1.; float t
   for(int i=0;i<SOFT;i++){ float k=(float(i)+.5)/float(SOFT), a=turn+1.7+float(i)*2.39996, w=sqrt(k)*R, side=w/wide; vec2 v=vec2(cos(a),sin(a))*w; float z=q.z*face/min(face+dot(g,v),-.02); if(lampBack(q.xy+v)>clamp(z,q.z-side*2.,q.z+side)-bias-side*.25) open+=1.; }
   return open/float(SOFT); }
 )";
+    // What is right before the glass is out of the light of a torch held beside it.
     // Water throws a little back towards the lamp, evenly, and bits in it do more. The way of the light: lamp, water, eye.
     static constexpr const char* kGlow=R"(
 in vec2 vUv;
 void main(){ vec3 d=lensRay(vUv), L=vec3(0.), l; float t=min(groundFar(vUv,d),1e4), e=min(t,24.), j=fract(ign()+kMore.x);
-  for(int i=0;i<GLOW;i++){ float k=(float(i)+j)/float(GLOW), r=e*k*k; vec3 q=d*r, I=lampOn(q,l); I.r=min(I.r,I.g); float c=dot(d,l); float n=dot(q-lLamp.xyz,q-lLamp.xyz); vec3 T=exp(-uLost.rgb*r)*2.*e*k/float(GLOW)*4./((1.+n)*(1.+.22*n)); L+=min(lTint.rgb,lTint.ggb)*exp(-uLost.rgb*sqrt(n))*lLamp.w*.55*T; if(max(I.g,I.b)<1e-5) continue; L+=.5*I*T*(1.+n*lTint.w)*(lampSees(q)*(.75+.25*c*c)); }
+  for(int i=0;i<GLOW;i++){ float k=(float(i)+j)/float(GLOW), r=e*k*k; vec3 q=d*r, I=lampOn(q,l); I.r=min(I.r,I.g); float c=dot(d,l); float n=dot(q-lLamp.xyz,q-lLamp.xyz); vec3 T=exp(-uLost.rgb*r)*2.*e*k/float(GLOW)*4./((1.+n)*(1.+.22*n))*smoothstep(.15,1.3,r); L+=min(lTint.rgb,lTint.ggb)*exp(-uLost.rgb*sqrt(n))*lLamp.w*.55*T; if(max(I.g,I.b)<1e-5) continue; L+=.5*I*T*(1.+n*lTint.w)*(lampSees(q)*(.75+.25*c*c)); }
   o=vec4(L,min(t,1e3)); }
 )";
 public:

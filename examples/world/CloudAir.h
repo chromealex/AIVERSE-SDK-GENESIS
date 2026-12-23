@@ -42,6 +42,8 @@ public:
         at_.ray.w=float(a.groundPermille[0]/most); at_.haze.w=float(a.groundPermille[1]/most); at_.lost.w=float(a.groundPermille[2]/most);
         fresh_=false;
     }
+    /// Under so thick an air that its light on the ground is the calculated one.
+    bool closed() const { return at_.ray.w>0; }
     /// Once a frame, outside any pass.
     void prepare(gfx::Device& dev, const Frame& f, const Lens& lens) {
         constexpr float pi=3.14159265f;
@@ -64,10 +66,12 @@ public:
     void bind(gfx::Device& dev, int first, const Block& b) const {
         dev.setTexture(first,trans_); dev.setTexture(first+1,multi_); dev.setTexture(first+2,sky_); dev.setUniforms(2,&b,sizeof(b));
     }
+    /// A phone takes fewer steps along a ray. Set before the first shader is made.
+    static inline bool lean=false;
     /// The functions, with the sheets in three slots from `first`.
     static std::string glsl(int first) {
         const auto t=[&](int i) { return "tex"+std::to_string(first+i); };
-        return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n"+kAirBlock+kTorchGlsl+kAir;
+        return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n#define AIR_FAR "+(lean ? "4" : "6")+"\n#define AIR_RIM "+(lean ? "8" : "20")+(lean ? "\n#define SHADE_TAPS 1\n#define SHADE_AT(j) vec2(0.)\n" : "\n#define SHADE_TAPS 4\n#define SHADE_AT(j) ((vec2(float(j&1),float(j>>1))-0.5)*1.5)\n")+kAirBlock+kTorchGlsl+kAir;
     }
     std::string error() const { return drawTrans_.error()+drawMulti_.error()+drawSky_.error(); }
     void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); drawTrans_.shutdown(dev); drawMulti_.shutdown(dev); drawSky_.shutdown(dev); }
@@ -88,10 +92,12 @@ float airPhM(float c){ const float g=.78; float k=1.+g*g-2.*g*c; return .0795775
 vec3 airSun(float r,float mu){ return aSun.rgb*airTrans(r,mu); }
 vec3 airSky(float mu){ return textureLod(AIR_SKY,vec2(mu*.5+.5,.5),0.).rgb; }
 void airWalk(vec3 p,vec3 d,vec3 s,float a,float b,int n,out vec3 L,out vec3 T){ float c=dot(d,s), e=b-a; L=vec3(0.); T=vec3(1.); if(e<=0.) return;
-  for(int i=0;i<n;i++){ float u0=float(i)/float(n), u1=float(i+1)/float(n); u0*=u0; u1*=u1; vec3 x=p+d*(a+e*(u0+u1)*.5); float dt=e*(u1-u0), r=length(x), mu=dot(x,s)/r; vec3 q=airDens(r-aSize.x), ex=aRay.rgb*q.x+aLost.rgb*q.y+aOzone.rgb*q.z, st=exp(-ex*dt);
+  // Short steps where the air is thick: at the far end of a way down, at the near end of a way up; evenly along the edge of a planet.
+  float ra=length(p+d*a), rb=length(p+d*b), even=a>0.&&abs(ra-rb)<1e-4*ra?1.:0.; bool down=ra>rb;
+  for(int i=0;i<n;i++){ float u0=float(i)/float(n), u1=float(i+1)/float(n); u0=mix(down?u0*(2.-u0):u0*u0,u0,even); u1=mix(down?u1*(2.-u1):u1*u1,u1,even); vec3 x=p+d*(a+e*(u0+u1)*.5); float dt=e*(u1-u0), r=length(x), mu=dot(x,s)/r; vec3 q=airDens(r-aSize.x), ex=aRay.rgb*q.x+aLost.rgb*q.y+aOzone.rgb*q.z, st=exp(-ex*dt);
     vec3 S=(aRay.rgb*q.x*airPhR(c)+aHaze.rgb*q.y*airPhM(c))*airTrans(r,mu)+(aRay.rgb*q.x+aHaze.rgb*q.y)*airMulti(r,mu); L+=T*S*(1.-st)/max(ex,vec3(1e-12)); T*=st; }
   L*=aSun.rgb; }
-void airHaze(vec3 d,float t,out vec3 L,out vec3 T){ vec2 h=hit(aEye.xyz,d,aSize.y); if(h.y<=0.||h.x>=t){ L=vec3(0.); T=vec3(1.); return; } airWalk(aEye.xyz,d,aTo.xyz,max(h.x,0.),min(h.y,t),14,L,T); L*=aOzone.w; }
+void airHaze(vec3 d,float t,out vec3 L,out vec3 T){ vec2 h=hit(aEye.xyz,d,aSize.y); if(h.y<=0.||h.x>=t){ L=vec3(0.); T=vec3(1.); return; } float a=max(h.x,0.), b=min(h.y,t); airWalk(aEye.xyz,d,aTo.xyz,a,b,b-a<aSize.w?2:b-a<aSize.w*8.?3:AIR_FAR,L,T); L*=aOzone.w; }
 )";
     static constexpr const char* kTrans=R"(
 void main(){ float r=aSize.x+vUv.y*vUv.y*(aSize.y-aSize.x), q=vUv.x*2.-1., mu=sign(q)*q*q; vec3 p=vec3(0.,r,0.), d=vec3(sqrt(1.-mu*mu),mu,0.); vec2 g=hit(p,d,aSize.x);

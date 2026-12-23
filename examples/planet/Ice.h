@@ -5,7 +5,7 @@
 //
 //   sea()     floes with cliffs, leads, young grey ice, ridges, ponds of meltwater (icebergs are bodies: Iceberg.h)
 //   land()    crevasses, icefalls, bands of flow, blue ice; polygons where it never thaws
-//   crust()   double ridges, rafts of broken plates and blocks of an icy moon
+//   crust()   double ridges, rafts of broken plates, frost, clear ice and dust of an icy moon
 //
 // Sizes are those of the Earth: floes from 10 km to a metre in falling numbers (Rothrock & Thorndike 1984), 0.1-0.6 m of ice
 // above the water, ridges of 1-3 m. Where they lie is drawn; how much ice there is comes from the map.
@@ -16,8 +16,22 @@
 
 namespace genesis::planet {
 
+/// The crust of a moon without air, 0..1 each. No spacecraft has seen one closer than some metres a pixel (Huygens on Titan apart), so
+/// what is smaller is worked out: frost grows and sinters where water vapour or nitrogen settles, clear ice shows where slabs broke,
+/// dust stays behind when the ice under it goes to vapour. Colours multiply that of the map.
+struct CrustKind {
+    double ridges=1, chaos=1;       // double ridges; rafts of broken plates
+    double blocks=.6, rough=.8;     // lumps lying about; how uneven the ground is between them
+    double clear=.12;               // share of clear ice without frost
+    double dust=.3;                 // share under a dark crust of dust
+    double pits=0;                  // bowls of ice that goes to vapour
+    double pure=.6;                 // how far frost and clear ice are whiter than the map, which mixes them with what stains them
+    double salt=0;                  // stains along ridges and in chaos
+    double stain[3]={1,1,1}, dark[3]={.62,.57,.52};
+};
+
 /// How the ice of a planet behaves. flow: 1 where glaciers creep, .22 in air too thin for meltwater; frost: 1 where the cold cracks the ground.
-struct IceKind { double radius=6371000; std::uint32_t seed=1; double flow=1, frost=0; };
+struct IceKind { double radius=6371000; std::uint32_t seed=1; double flow=1, frost=0; CrustKind crust{}; };
 
 /// The ice at eight places. `up` is metres above the ground, or above the still sea.
 template<class F> struct IceAt {
@@ -29,12 +43,13 @@ template<class F> struct IceAt {
     F away{1e6};            // metres to the nearest floe the mesh shows, 0 on it
     F pack{0.};             // 1 inside the ice fields, 0 in the open sea
     F deep{0.}, thick{0.};  // metres from the edge of the floe inwards; its height over the water with the ridges, without snow and grains
+    F frost{1.}, salt{0.}, dust{0.};    // of a crust: grains of frost on it, stains, dark dust
     F ledge{.9};            // how far its foot stands out under the water, metres
 };
 
 /// Waves melt a floe at the water line, so under it stands a ledge, wider than the floe. The ground's mesh carries its upper side
-/// down to kIceLedge metres; the wall of the mesh from there to the bed is to be left out (iceCut in examples/world/Ice.h), and
-/// the underside is a mesh of its own (under()).
+/// down to kIceLedge metres; Ground::afloat() leaves the floes out of the ground, for a viewer that draws them apart,
+/// and the underside is a mesh of its own (under()).
 inline constexpr double kIceLedge=.5;
 
 template<class F> class IceField : protected Lattice {
@@ -51,9 +66,9 @@ public:
     IceAt<F> sea(const V& P, const V& n, const F& closeness) const {
         IceAt<F> o; const F unit(1), none(0); if (!any(closeness>F(.004))) return o;
         // How closely the ice is packed: the map, torn by currents.
-        V torn=P; for (int k=0;k<5;++k) { const double w=drawn(k,2,4); if (w<=0) break; torn=torn+slope(k,torn,881u+unsigned(k))*F(wave(k)*.09*w); }
-        const F edge=F(4)*closeness*(unit-closeness), tear=value(0,torn,891)+F(.75)*value(1,torn,892)+F(.6)*value(2,torn,893)+F(.45)*value(3,torn,894)+F(.32)*value(4,torn,895)+F(.2)*value(5,torn,896);
-        const F c=pick(closeness>F(.004),closeness*F(1.16)+tear*(F(.17)+F(.52)*edge)-F(.07),F(-1)); o.pack=smooth(0,.12,c);
+        V torn=P; for (int q=-2;q<5;++q) { const int k=q<0 ? sizes+2+q : q; const double w=drawn(k,2,4); if (w<=0) break; torn=torn+slope(k,torn,881u+unsigned(k))*F(wave(k)*(q<0 ? .05 : .09)*w); }
+        const F edge=F(4)*closeness*(unit-closeness), tear=F(1.1)*value(sizes,torn,888)+F(1.1)*value(sizes+1,torn,889)+value(0,torn,891)+F(.75)*value(1,torn,892)+F(.6)*value(2,torn,893)+F(.52)*value(3,torn,894)+F(.45)*value(4,torn,895)+F(.36)*value(5,torn,896)+F(.26)*value(6,torn,898);
+        const F c=pick(closeness>F(.004),closeness*F(1.16)+tear*(F(.13)+F(.30)*edge)-F(.07)-leads(torn,n)*F(.92),F(-1)); o.pack=smooth(0,.12,c);
         if (!any(c>F(.01)) && !any(closeness>F(.02))) return o;
         const V bent=bend(P), q=P+bent;
         // Sizes from 10 km to 2.5 m, large to small; each fills what the larger ones left. A size the mesh cannot carry enters as its mean share.
@@ -105,6 +120,7 @@ public:
             }
             o.up*=floe; o.bare*=floe; o.light*=floe; o.pond*=floe;
         }
+        if (step_>20) o.light+=(clamp(tear,F(-1),F(1))*F(.26)+F(.08))*F(ramp(20,200,step_));       // fields of old and of new ice
         if (any(floe<unit)) {               // young grey ice in the leads: sheets with sharp edges, cracked again
             const F cold=smooth(.70,1,c+F(.40)*value(3,P,846)+F(.30)*value(5,P,847))*(unit-floe);
             if (any(cold>none)) {
@@ -141,27 +157,79 @@ public:
         skin(P,n,F(.10)-F(.10)*run+F(.9)*(unit-rim),o); o.up*=o.share; o.bare*=o.share; o.light*=o.share; return o;
     }
 
-    /// The crust of an icy moon: double ridges along old cracks, rafts of broken plates, a rough skin of frost.
-    IceAt<F> crust(const V& P, const V& n) const {
-        IceAt<F> o; const F unit(1), none(0); o.share=unit; V bent=bend(P)*F(1.4);
-        for (int k=0;k<4;++k) { const double w=drawn(k,2,5); if (w<=0) break; bent=bent+slope(k,P,905u+unsigned(k))*F(wave(k)*.075*w); }
-        const V q=P+bent; F calm(1);
-        if (const F chaos=smooth(.16,.34,value(0,P,881)+F(.7)*value(1,P,882)+F(.4)*value(3,P,883)); any(chaos>none)) for (int k=4;k<9;k+=2) {
+    /// The crust of an icy moon: double ridges along old cracks, rafts of broken plates, and over them frost, clear ice and dust.
+    IceAt<F> crust(const V& P, const V& n) const { IceAt<F> o; const F near=lines(P,n,o); coat(P,n,near,o); return o; }
+    /// The wide lines alone; how near a ridge is comes back. They want doubles where the mesh is fine: see Ground::freeze.
+    /// from, to: the sizes of ridges wanted; the rafts come with the widest.
+    F lines(const V& P, const V& n, IceAt<F>& o, int from=1, int to=12) const {
+        const CrustKind& c=kind_.crust; const F unit(1), none(0); F near(0); o.share=unit; if (idle_ || (c.ridges<=0 && c.chaos<=0)) return near;
+        const V q=P+folds(P); F calm(1);
+        if (from==1 && c.chaos>0 && !calm_) if (const F chaos=smooth(.16,.34,value(0,P,881)+F(.7)*value(1,P,882)+F(.4)*value(3,P,883))*F(c.chaos); any(chaos>none)) for (int k=4;k<9;k+=2) {
             const double shown=drawn(k,4,9); if (shown<=0) break;
             const F w=chaos*F(shown); const Piece v=piece(k,q,n,885u+unsigned(k),F(.55),.03,2); const F raft=pick(v.id<F(.55),smooth(.03,.11,v.edge),none);
-            o.up+=w*F(wave(k))*(raft*(F(.020)+F(.030)*fract(v.id*F(9)))-F(.012)+(unit-raft)*F(.012)*value(k+2,P,887)); o.light+=w*(raft-F(.55))*F(.35); calm*=unit-w*F(.8); o.bare=most(o.bare,(unit-raft)*w*F(.4));
+            o.up+=w*F(wave(k))*(raft*(F(.020)+F(.030)*fract(v.id*F(9)))-F(.012)+(unit-raft)*F(.012)*value(k+2,P,887)); o.light+=w*(raft-F(.55))*F(.35); calm*=unit-w*F(.8); o.salt=most(o.salt,(unit-raft)*w*F(.8));
         }
-        for (int k=1;k<12;k+=2) {
-            const double lam=wave(k), shown=ramp(.35,1.6,lam*.033/step_); if (shown<=0) break;
-            const Piece v=piece(k,q,n,889u+unsigned(k),unit,.004,2); const F half=F(.5)+fract(v.border*F(13)), wide=F(lam*.022)*half, x=v.edge*F(1/.022)/half;
-            const F on=pick(v.border>F(.52),v.fork*(k<6 ? mix(unit,calm,F(.7)) : unit)*F(shown),none), crest=bell((x-unit)*(x-unit)*F(4)), trough=bell(x*x*F(5));
-            o.up+=on*wide*(F(.30)*crest-F(.16)*trough); o.light+=on*(crest*F(.35)-trough*F(.8)); o.bare=most(o.bare,on*trough*F(.6));
+        if (c.ridges>0) for (int k=from;k<to;k+=2) {
+            const double lam=wave(k), shown=ramp(.35,1.6,lam*kRidge*1.5/step_)*c.ridges; if (shown<=0) break;
+            if (away_[k/2]) continue;
+            const Piece v=piece(k,q,n,889u+unsigned(k),unit,.004,2); const F half=F(.5)+fract(v.border*F(13)), wide=F(lam*kRidge)*half, x=v.edge*F(1/kRidge)/half;
+            const F on=pick(v.border>F(.52),v.fork*(k<6 ? mix(unit,calm,F(.7)) : unit)*F(shown),none), crest=bell((x-unit)*(x-unit)*F(4)), trough=bell(x*x*F(5)), flank=most(bell(x*x*F(.16))*F(1.02)-F(.02),none)*on;       // nothing is left at five widths
+            o.up+=on*wide*(F(.30)*crest-F(.16)*trough); o.light+=on*(crest*F(.25)-trough*F(.5)); o.salt=most(o.salt,flank*(F(.35)+F(.65)*fract(v.border*F(29)))); near=most(near,flank);
         }
-        if (step_<4) {
-            const F heap=mix(F(.05),F(.42),smooth(.05,.5,value(8,P,893)+F(.6)*value(10,P,894)));
-            for (int k=13;k<20;++k) { const double w=drawn(k,2.5,6); if (w<=0) break; const Slab v=slabs(k,P,n,895u+unsigned(k),heap); o.up+=v.up*F(wave(k)*w*.8); o.light+=pick(v.up>none,(v.id-F(.4))*F(.35*w),none); o.tint=pick(v.up>none,v.id,o.tint); }
+        return near;
+    }
+    bool idle() const { return idle_; }
+    /// The first size of ridges too narrow to be worked out every `gap` metres and blended between: the narrowest is half as wide as its size.
+    static int narrow(double gap) { int k=1; while (k<12 && wave(k)*kRidge*.5>gap*4) k+=2; return k; }
+    /// The tile lies round `middle` (of the planet, metres), no place farther than `reach`: ridges that do not come so far are left out.
+    void around(const Vec& middle, double reach) requires std::is_same_v<F,Exact> {
+        const V P{F(middle.x),F(middle.y),F(middle.z)}, n=P*F(1/kind_.radius), q=P+folds(P);
+        for (int k=1;k<12;k+=2) { const double lam=wave(k); away_[k/2]=reach*1.6<lam*.2 && (piece(k,q,n,889u+unsigned(k),unit_(),.004,2).edge[0]-reach*1.6/lam)/kRidge/1.5>5; }
+        // No noise climbs by more than four over one of its cells.
+        calm_=kind_.crust.chaos<=0 || (value(0,P,881)+F(.7)*value(1,P,882)+F(.4)*value(3,P,883))[0]+reach*4*(1/wave(0)+.7/wave(1)+.4/wave(3))<.16;
+        idle_=calm_; for (int k=1;k<12;k+=2) if (!away_[k/2] && kind_.crust.ridges>0 && ramp(.35,1.6,wave(k)*kRidge*1.5/step_)>0) idle_=false;
+    }
+
+    /// What lies on a crust. No wind has ever blown here: no drifts and no ripples, only hummocks, cracks of the cold, lumps thrown
+    /// about, and frost that rounds everything. Below some centimetres the mesh leaves the word to the grains of the shader.
+    void coat(const V& P, const V& n, const F& near, IceAt<F>& o) const {
+        const CrustKind& c=kind_.crust; const F unit(1), none(0); const V near_=bend(P,9);      // no wide bends: their metres would cost the last digits of a float
+        const F broken=smooth(-.10,.40,value(8,P,893)+F(.6)*value(10,P,894)+F(.35)*value(12,P,895)+near*F(.5)), uneven=(F(.35)+F(.65)*broken)*F(c.rough);
+        F low(0), film(0), lag(0);
+        for (int k=8;k<sizes;++k) { const double lam=wave(k), w=drawn(k,2,4); if (w<=0) break; const F v=value(k,P,951u+unsigned(k)); o.up+=v*F(lam*(k<15 ? .040 : k<18 ? .032 : .020))*uneven; if (k>9 && k<16) low+=v*F(.5); o.light+=v*F(.07);
+            // Frost is left on what stands up and dust gathers below, so both follow the same waves; clear ice mixes them another way.
+            const double part=1/(1+.30*std::max(0,k-9)); lag-=v*F(part); film+=v*F((k&1 ? -1.15 : 1.)*part); }
+        if (c.pits>0) for (int k=9;k<17;k+=3) {         // each bowl has eaten into its neighbours: sharp rims between round floors
+            const double lam=wave(k), w=drawn(k,4,9)*c.pits; if (w<=0) break;
+            const F some=smooth(-.40,.05,value(k-3,P,972)); if (!any(some>none)) continue;
+            const Piece v=piece(k,P+near_,n,971u+unsigned(k),unit,.03); const F floor=smooth(0,.34,v.edge);
+            o.up-=floor*some*F(lam*.055*w)*(F(.6)+F(.8)*v.id); o.light+=(F(.45)-floor)*some*F(.35*w); low-=floor*some*F(.12*w);
         }
-        const F was=o.bare; skin(P,n,F(.22),o); o.bare=most(was,o.bare*F(.6)); return o;
+        const double seen=drawn(13,2,6);                // fields of clear ice and of dust have edges once the mesh can carry them
+        const auto part=[&](const F& v, double share) { return share<=0 ? none : mix(F(share),smooth(-.32,.32,v+F((share-.5)*1.9)),F(seen)); };
+        o.dust=part(lag,c.dust); F bare=part(film-near*F(.1),c.clear);
+        V lump{none,none,none}; for (int k=12;k<21;k+=3) { const double w=drawn(k,2,5); if (w<=0) break; lump=lump+slope(k,P,937u+unsigned(k))*F(wave(k)*.11*w); }     // no straight edges
+        if (step_<8) for (int k=11;k<18;k+=3) {         // cracks of the cold, the ice in them is clear
+            const double lam=wave(k), w=drawn(k,5,10); if (w<=0) break;
+            const F here=smooth(-.15,.10,value(k-2,P,943)); if (!any(here>none)) continue;
+            const Piece v=piece(k,P+near_+lump,n,941u+unsigned(k),unit,.01); const F t=fract(v.border*F(5.3)), wide=F(lam*.004)+F(lam*.012)*t*t, on=pick(v.border>F(.60),v.fork*F(w)*here*(F(.55)+F(1.2)*value(k+2,P,944)),none), cut=line(v.edge*F(lam),wide)*on;
+            o.up-=cut*wide*F(.9); o.light-=cut*F(.9); bare=most(bare,cut*F(.8)); o.dust*=unit-cut*F(.7);
+        }
+        if (step_<4 && c.blocks>0) {
+            const F heap=mix(F(.03),F(.34),broken*broken)*F(c.blocks);
+            for (int k=13;k<20;++k) { const double w=drawn(k,2.5,6); if (w<=0) break; const Slab v=slabs(k,P+lump,n,895u+unsigned(k),heap,.13); const auto there=v.up>none;
+                o.up+=v.up*F(wave(k)*w*(k<15 ? .55 : .75)); o.light+=pick(there,(v.id-F(.4))*F(.2*w),none); o.tint=pick(there,v.id,o.tint);
+                const F face=smooth(.02,.10,v.up)*F(w); bare=mix(bare,pick(v.id>F(1-c.clear*1.6),unit,none),face*F(.8)); o.dust*=unit-face*F(k<16 ? .6 : .2); o.salt*=unit-face*F(.5); }
+        }
+        o.salt*=mix(F(.35),smooth(-.4,.5,lag),F(seen)); o.bare=clamp01(bare)*(unit-o.dust); o.frost=(unit-o.bare)*(unit-o.dust);
+    }
+
+    /// Colour of the crust as a factor to that of the map, one on the whole.
+    V tinge(const IceAt<F>& i) const {
+        const CrustKind& c=kind_.crust; const F unit(1); const auto rgb=[](double r, double g, double b) { return V{F(r),F(g),F(b)}; };
+        const V white=rgb(1,1,1), clear=rgb(.80,.89,.96), dark=rgb(c.dark[0],c.dark[1],c.dark[2]), ground=mix(mix(white,clear,i.bare),dark,i.dust), mean=mix(mix(white,clear,F(c.clear)),dark,F(c.dust));
+        const V a{ground.x/mean.x,ground.y/mean.y,ground.z/mean.z}, s=mix(white,rgb(c.stain[0],c.stain[1],c.stain[2]),clamp01(i.salt)*F(c.salt)*(unit-F(.35)*i.bare));
+        return V{a.x*s.x,a.y*s.y,a.z*s.z}*(unit+F(.12)*clamp01(i.light)-F(.30)*clamp01(-i.light));
     }
 
     /// Linear reflectance of ice or of the snow on it. tone: of the ground, about -1..1.
@@ -198,13 +266,25 @@ public:
     }
 
 protected:       // broken slabs of rock are pieces of a sheet too: Slabs.h
-    IceKind kind_; double step_;
+    static constexpr double kRidge=.022;    // half the width of a double ridge, of its cell
+    IceKind kind_; double step_; bool away_[6]{}, calm_=false, idle_=false;     // what no point of the tile sees: see around()
+    static F unit_() { return F(1); }
     const std::array<typename Frame<F>::Origin,sizes+2>& from_;
     double less_[3][3], more_[3][3];    // of the middle: differences and sums of its turned axes, for the borders where the pieces change their axis
 
     static GENESIS_LANES F bell(const F& x) { return exp2(x*F(-1.4426950409)); }
     static GENESIS_LANES V unitary(const V& a) { return a*(F(1)/root(dot(a,a))); }
     /// 0 for waves the mesh cannot carry, 1 for those it draws in full.
+    /// Long cracks through the pack, 0..1, kilometres wide where the plates of 82 km part. A mesh too coarse for them has them wider and paler.
+    F leads(const V& P, const V& n) const {
+        F o(0);
+        for (int q=0;q<3;++q) {
+            const int k=q ? 2*q-1 : sizes+1; const double lam=wave(k), wide=lam*(q ? .010 : .016), shown=std::max(wide,step_*1.3), pale=wide/shown; if (pale<.06) continue;
+            const Piece v=piece(k,P,n,861u+unsigned(q),F(1),.02); const F half=most(F(wide)*(F(.35)+F(.9)*fract(v.border*F(17.3)))*clamp(F(.9)+F(1.7)*value(3,P,865)+F(1.2)*value(5,P,866)+F(.7)*value(7,P,867),F(.12),F(2)),F(step_*1.3));      // no two banks run alike
+            o=most(o,pick(v.border>F(.40),(F(1)-smooth(half*F(.5),half,v.edge*F(lam)))*smooth(0,.3,v.fork)*F(std::sqrt(pale)),F(0)));
+        }
+        return o;
+    }
     double drawn(int k, double a, double b) const { return ramp(a,b,wave(k)/step_); }
     /// A thing narrower than a step fades out of the ground.
     F seen(const F& size) const { return smooth(.35,1.6,size*F(1/step_)); }
@@ -259,9 +339,9 @@ protected:       // broken slabs of rock are pieces of a sheet too: Slabs.h
         return {most(least(d1,seam),none),least(d2,seam),one<F>(ih),one<F>(ih+with),smooth(0,.09,next-near)*smooth(0,.25,seam),ox,oy};
     }
 
-    /// Broken slabs lying across each other: height in cells, and which one.
+    /// Broken slabs lying across each other: height in cells, and which one. worn: how wide their edges have rounded off, cells.
     struct Slab { F up, id; };
-    Slab slabs(int k, const V& P, const V& up, std::uint32_t s, const F& keep) const {
+    Slab slabs(int k, const V& P, const V& up, std::uint32_t s, const F& keep, double worn=.022) const {
         const F none(0), half(.5), unit(1); s+=kind_.seed; Slab best{none,none}; if (!any(keep>none)) return best;
         const V f=lattice(k,P)-V{half,half,half}, fl{whole(f.x),whole(f.y),whole(f.z)}, w=f-fl, n=turned(k,up); const auto& o=from_[std::size_t(k)];
         const Bits x=cells(fl.x)+Bits(o.c[0]), y=cells(fl.y)+Bits(o.c[1]), z=cells(fl.z)+Bits(o.c[2]);
@@ -271,14 +351,17 @@ protected:       // broken slabs of rock are pieces of a sheet too: Slabs.h
             const F off=dot(c,n), aside=planet::size(off); c=c-n*off; V e{r.y-half,r.z-half,r.x-half}; e=unitary(e-n*dot(e,n)+V{F(1e-4),F(2e-4),none});
             const F b=dot(c,cross(n,e)), t=fract(id*F(71.3)), u=fract(id*F(31.7)), a=dot(c,e)+b*(t-half)*half;
             const F d=most(most(planet::size(a)-(F(.24)+F(.20)*t),planet::size(b)-(F(.15)+F(.17)*u)),(planet::size(a)+planet::size(b)-F(.46)-F(.1)*u)*F(.75));
-            const F high=most((F(.10)+F(.20)*r.x+a*(F(.25)+F(.7)*r.y)+b*(r.z-half)*half)*smooth(.45,.33,aside),F(.02))*smooth(0,-.022,d)*smooth(none,F(.10)*keep+F(.004),keep-id)*pick(aside<F(.45),unit,none);
+            const F high=most((F(.10)+F(.20)*r.x+a*(F(.25)+F(.7)*r.y)+b*(r.z-half)*half)*smooth(.45,.33,aside),F(.02))*smooth(0,-worn,d)*smooth(none,F(.10)*keep+F(.004),keep-id)*pick(aside<F(.45),unit,none);
             const auto over=high>best.up; best.up=pick(over,high,best.up); best.id=pick(over,fract(id*F(17.9)),best.id);
         }
         return best;
     }
 
     /// Bends the borders of all pieces, so that they are not straight.
-    V bend(const V& P) const { V w{F(0),F(0),F(0)}; for (int k=3;k<19;k+=3) { const double on=drawn(k,6,14); if (on<=0) break; w=w+slope(k,P,901u+unsigned(k))*F(wave(k)*(k<13 ? .040 : .026)*on); } return w; }
+    V bend(const V& P, int from=3) const { V w{F(0),F(0),F(0)}; for (int k=from;k<19;k+=3) { const double on=drawn(k,6,14); if (on<=0) break; w=w+slope(k,P,901u+unsigned(k))*F(wave(k)*(k<13 ? .040 : .026)*on); } return w; }
+
+    /// Folds of the lines of a crust.
+    V folds(const V& P) const { V w=bend(P)*F(1.4); for (int k=0;k<4;++k) { const double on=drawn(k,2,5); if (on<=0) break; w=w+slope(k,P,905u+unsigned(k))*F(wave(k)*.075*on); } return w; }
 
     /// The skin of old ice and snow: drifts along the wind, sastrugi, crust, grains.
     void skin(const V& P, const V& n, const F& deep, IceAt<F>& o) const {

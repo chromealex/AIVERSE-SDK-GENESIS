@@ -357,6 +357,11 @@ water and an underside), glaciers with crevasses and icefalls, double ridges and
 the calm middle of an ice sheet, clear ice shows at its rims and on slopes. `Cover::ice` is the share of clear ice above the
 water, and of floating ice too small for the mesh below it. A tile under ice costs about one and a half to two times a mountain one.
 
+The crust of an icy moon without air has no drifts and no ripples: hummocks, rounded lumps, cracks of the cold, bowls where ice goes to
+vapour, fields of frost, clear ice and dark dust, stains along ridges. `CrustKind` holds the shares, `crustOf` in `Open.cpp` those of Europa,
+Enceladus, Ganymede, Callisto, Triton and Pluto. All of it below the maps is computed, not seen. The lines are worked out in doubles
+on meshes finer than 0.2 m (`Ground::fill`), or a step stands beside the edge two tiles share; CTest `planet_ice` measures it.
+
 `Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long.
 The water line follows from the weight of the ice against that of the sea, and a berg that would roll over is made lower.
 `bergAt()` says which berg a cell of the planet holds, `meshPart()` gives a cube of its mesh for a viewer that refines towards the

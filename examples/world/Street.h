@@ -106,7 +106,10 @@ public:
         if (!floor) return; const auto on=[&](Vec p, Vec& o) { const Vec d=planet::normalize(f.eye+p); double h=0; if (!floor(d,h,nullptr)) return false; o=d*(f.radius+h)-f.eye; return true; };
         if (points==1) { on(e,e); return; } const Vec fore=planet::normalize(ahead), left=planet::normalize(planet::cross(top,fore)); Vec a, b, c, d; const Vec x=fore*(length*(points==2 ? .5 : .30)), y=left*(wide*.42);
         if (points==2) { if (!on(e+x,a) || !on(e-x,b)) return; e=(a+b)*.5; ahead=planet::normalize(a-b); top=planet::normalize(planet::cross(ahead,left)); return; }
-        if (!on(e+x+y,a) || !on(e+x-y,b) || !on(e-x+y,c) || !on(e-x-y,d)) return; e=(a+b+c+d)*.25; ahead=planet::normalize(a+b-c-d); top=planet::normalize(planet::cross(ahead,planet::normalize(a+c-b-d)));
+        // Ground out of sight is not drawn: a wheel there stands on the slope under the others, or a car would drop at the edge of the picture.
+        const Vec want[4]{e+x+y,e+x-y,e-x+y,e-x-y}; Vec* const got[4]{&a,&b,&c,&d}; bool has[4]; int one=-1; for (int i=0;i<4;++i) if ((has[i]=on(want[i],*got[i]))) one=i; if (one<0) return;
+        if (!has[0] || !has[1] || !has[2] || !has[3]) { double h=0; Vec n; floor(planet::normalize(f.eye+want[one]),h,&n); for (int i=0;i<4;++i) if (!has[i]) { const Vec up=planet::normalize(f.eye+want[i]); *got[i]=want[i]+up*(planet::dot(*got[one]-want[i],n)/std::max(planet::dot(up,n),.2)); } }
+        e=(a+b+c+d)*.25; ahead=planet::normalize(a+b-c-d); top=planet::normalize(planet::cross(ahead,planet::normalize(a+c-b-d)));
     }
     /// The check of the wheels: how far each wheel of the cars in sight is from the ground that is drawn; cars on bridges left out. After drive().
     struct Gaps { int wheels=0, over=0; double sum=0, worst=0; };            // metres; over: more than 2 cm
@@ -153,12 +156,16 @@ public:
             lot(i,l,n);
         }
     }
+    /// The pictures go, lacks() asks for them again; the models are small.
+    void rest(gfx::Device& dev) {
+        for (auto& v:view_) if (v.valid()) { dev.destroyTextureView(v); v={}; } for (auto* t:{&look_,&form_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
+        if (sampler_.valid()) { dev.destroySampler(sampler_); sampler_={}; } has_=0;
+    }
     void shutdown(gfx::Device& dev) {
         for (auto* b:{&points_,&index_,&quad_,&quadIndex_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
         for (auto* p:{&pipe_,&clearPipe_,&castPipe_,&underPipe_,&sparkPipe_}) if (p->valid()) { dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&shader_,&castShader_,&underShader_,&sparkShader_}) if (s->valid()) { dev.destroyShader(*s); *s={}; }
-        for (auto& v:view_) if (v.valid()) { dev.destroyTextureView(v); v={}; } for (auto* t:{&look_,&form_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
-        kinds_.clear(); heap_.clear(); has_=0;
+        rest(dev); kinds_.clear(); heap_.clear();
     }
 private:
     static constexpr int kDeck=64;
@@ -169,7 +176,7 @@ private:
         const bool wire=kind==town::Wire; const float span=wire ? paint[0]*.25f : 0;
         const auto o0=f.toSceneAxis(e); const float z=-(v.at(2,0)*o0.x+v.at(2,1)*o0.y+v.at(2,2)*o0.z), x=std::fabs(v.at(0,0)*o0.x+v.at(0,1)*o0.y+v.at(0,2)*o0.z), y=std::fabs(v.at(1,0)*o0.x+v.at(1,1)*o0.y+v.at(1,2)*o0.z), reach=float(size)*1.2f+1+span+(rides ? 22 : 0);
         const bool seen=z>-reach && x<z*eye.th*eye.as+reach*1.4f && y<z*eye.th+reach*1.4f, flat=kind==town::Manhole || kind==town::Grate || kind==town::TreeGrate, casts=!flat && far<90+size*8 && z>-40; if (!seen && !casts) return;
-        if (!(rides&kDeck) && !wire && far<560) seat(f,e,ahead,top,m.size[0],m.size[1],kind<town::Lamp || flat ? 4 : 1); const auto o=f.toSceneAxis(e); rides&=15;
+        if (!(rides&kDeck) && !wire) seat(f,e,ahead,top,m.size[0],m.size[1],kind<town::Lamp || flat ? 4 : 1); const auto o=f.toSceneAxis(e); rides&=15;
         const auto a=f.toSceneAxis(planet::normalize(ahead)), u=f.toSceneAxis(planet::normalize(top)); const double near=far/std::max(eye.zoom,.5)/std::clamp(size/4.,.35,2.); const int l=near<15 ? 0 : near<48 ? 1 : near<130 ? 2 : 3;
         float tint=float(paint[0]|paint[1]<<8|paint[2]<<16); if (kind==town::Signal || kind==town::SignalArm) { double t=std::fmod(seconds-(seed&1)*32.,64.); if (t<0) t+=64; tint=t<25 ? 3 : t<28 ? 2 : t<62.5 ? 1 : 1+256; }       // green, amber, red, red with amber
         One q{{o.x*eye.k,o.y*eye.k,o.z*eye.k,tint},{a.x,a.y,a.z,float(grown)},{u.x,u.y,u.z,float(kind)},{float(seed&255),float(kit),(l==0 ? 1.f : 0.f)+2.f*float(rides),float(std::fmod(roll,500.))}};
@@ -279,7 +286,7 @@ void main(){
   float nl=max(dot(n,aTo.xyz),0.), shade=sunShade(v_pos,n)*v_town.x, high=clamp(v_at.z,0.,3.), nu=dot(n,up);
   float open=mix(.42,1.,smoothstep(.0,.9,high+max(nu,0.)*.6)); if(made>11.5&&made<12.5) open*=.30; open*=v_town.y;
   vec3 low=v_sky*.16+v_sun*max(mu,0.)*.10; low=mix(low,v_back.rgb,v_back.a); vec3 day=v_sun*nl*smoothstep(-.02,.04,mu)*shade+v_sky*open*(.52+.48*nu)*.92+low*mix((1.-nu)*.6*open,1.,v_back.a); day+=vec3(1.,.66,.36)*night*.10*open*(1.-v_back.a);
-  day+=vec3(1.,.68,.38)*night*(.10+.26*max(nu,0.)+.12*max(dot(n,normalize(v_y*sign(v_at.y+.001)+up*.8)),0.))*mix(open,1.,.4)*(1.-v_back.a);       // the lamps of the street stand over it and at its sides
+  day+=vec3(1.,.68,.38)*night*(.10+.26*max(nu,0.)+.12*max(dot(n,normalize(v_y*sign(v_at.y+.001)+up*.8)),0.))*mix(open,1.,.4)*(1.-v_back.a)+torchOn(v_pos,n,n,cMore.x);       // the lamps of the street stand over it and at its sides
   if(night>0.) day+=carLight(v_pos*cMore.x,n)*night;
   float nv=max(dot(n,v),0.02); vec3 re=reflect(-v,n), h2=normalize(v+aTo.xyz); float nh=max(dot(n,h2),0.), fd=pow(1.-max(dot(h2,v),0.),5.), fe=pow(1.-nv,5.);
   float r=clamp(rough,.03,1.), a2=pow(max(r,.045),4.), k=nh*nh*(a2-1.)+1., spec=a2/(k*k*3.14159*4.*max(nl,.1))*nl*shade*step(0.,mu);

@@ -8,6 +8,7 @@
 //   sky.names(worlds, view, to, from, w, h)                                   // for the page, any time after look()
 //
 // Data and their sources: tools/world/sky.py. Stars keep their places in parsecs: on the way to another star they pass by.
+#include "Bc7.h"
 #include "Course.h"
 #include "Layer.h"
 #include <cstring>
@@ -39,14 +40,15 @@ public:
             gfx::ShaderDesc d; d.glslVertex=v; d.glslFragment=f.c_str(); d.textureSlots=textures; d.uniformSlots=1; d.label=name;
             const auto h=dev.createShader(d); if(!h.valid()) error_=std::string(name)+": "+std::string(dev.lastError()); return h;
         };
-        starShader_=shader(kStarV,kStarF,1,"Sky stars"); farShader_=shader(kFarV,kFarF,2,"Sky far light"); lineShader_=shader(kLineV,kLineF,0,"Sky orbits");
+        starShader_=shader(kStarV,kStarF,1,"Sky stars"); farShader_=shader(kFarV,std::string(kFarBlock)+kMilkyGlsl+kFarF,2,"Sky far light"); lineShader_=shader(kLineV,kLineF,0,"Sky orbits");
         if(!starShader_.valid() || !farShader_.valid() || !lineShader_.valid()) return false;
         gfx::PipelineDesc p; p.cull=gfx::CullMode::None; p.blend=gfx::BlendMode::Premultiplied; p.depthWrite=false; p.depthTest=true;
         p.shader=farShader_; p.indexType=gfx::IndexType::None; p.label="Sky far light"; farPipe_=dev.createPipeline(p);
         p.shader=starShader_; p.indexType=gfx::IndexType::UInt16; p.label="Sky stars"; starPipe_=dev.createPipeline(p);
         p.shader=lineShader_; p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::Float4,16}; p.attrCount=2; p.stride=32; p.label="Sky orbits"; linePipe_=dev.createPipeline(p);
         const std::uint16_t quad[6]{0,1,2,2,1,3}; quad_=buffer(dev,gfx::BufferType::Index,sizeof quad,quad,false);
-        lineVb_=buffer(dev,gfx::BufferType::Vertex,1<<21,nullptr,true); lineIb_=buffer(dev,gfx::BufferType::Index,1<<19,nullptr,true);
+        // Small: every frame the driver gives them new memory of their whole size, and a browser keeps the old. The engine makes them larger when they are full.
+        lineVb_=buffer(dev,gfx::BufferType::Vertex,1<<16,nullptr,true); lineIb_=buffer(dev,gfx::BufferType::Index,1<<14,nullptr,true);
         const std::uint32_t none=0; for(auto& t:maps_) { gfx::TextureDesc d; d.width=d.height=1; d.data=&none; t=dev.createTexture(d); }
         return farPipe_.valid() && starPipe_.valid() && linePipe_.valid() && quad_.valid() && lineVb_.valid() && lineIb_.valid();
     }
@@ -64,7 +66,7 @@ public:
     }
     void picture(gfx::Device& dev, Picture what, int w, int h, const std::uint8_t* rgba) {
         if(maps_[what].valid()) dev.destroyTexture(maps_[what]);
-        gfx::TextureDesc t; t.width=w; t.height=h; t.data=rgba; t.mipmaps=true; t.repeat=what==MilkyWay; t.label=what==MilkyWay ? "Milky Way" : "Galaxy"; maps_[what]=dev.createTexture(t); have_[what]=true;
+        maps_[what]=Bc7::picture(dev,w,h,rgba,what==MilkyWay ? "Milky Way" : "Galaxy",what==MilkyWay); have_[what]=true;
         if(what==Galaxy) giants(dev,w,h,rgba);
     }
     bool ready() const { return near_.count && have_[0] && have_[1]; }
@@ -76,7 +78,12 @@ public:
         eye_=worlds.place(view.body)+view.eye; galaxy_=view.galaxy; vertices_.clear(); indices_.clear(); orbits_=0;
         const double radius=worlds.anchor(view.body).radius; if(lines<0) lines=std::max(view.between,smooth(std::log(6.),std::log(20.),std::log(view.focus/radius)));
         lines*=1-smooth(.02,.3,view.galaxy); if(lines<=.003) return;
+        for(const auto& z:zones_) zone(space,worlds,view,z,unit,height,lines);
         for(std::size_t i=0;i<space.bodies.size();++i) orbit(space,worlds,view,int(i),date,unit,height,lines);
+    }
+    /// Where water can be liquid around a star: four distances, m, the light grows between the first two and fades between the last two; all zero: no zone.
+    void zone(int star, const double at[4]) {
+        std::erase_if(zones_,[&](const Zone& z) { return z.star==star; }); if(at[3]>0) zones_.push_back({star,{at[0],at[1],at[2],at[3]}});
     }
     /// After look(): the orbit of a craft. eye: from the centre of its host; low, along: the pericentre's direction and the
     /// one of the motion there, all in space. Straight ways (e<0) have no line.
@@ -87,29 +94,30 @@ public:
         if(e<1) { const double E=2*std::atan(h); curve<180>(view,[&](double t, double step) { const double x=E-2*kPi*t+step; return p*(std::cos(x)-e)+q*std::sin(x)-eye; },unit,strength); }
         else { const double H=2*std::atanh(std::clamp(h,-.999999,.999999)), start=std::min(H,0.)-1.5; curve<180>(view,[&](double t, double step) { const double x=course::mix(H,start,t)+step; return p*(e-std::cosh(x))+q*std::sinh(x)-eye; },unit,strength); }
     }
-    /// camera: of the scene, jittered like everything else. night: 0 under a blue sky, 1 in space and in the dark.
-    void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, double night=1) {
+    /// camera: of the scene, jittered like everything else. night: 0 under a blue sky, 1 in space and in the dark. lines: only the orbits,
+    /// the stars are drawn by somebody else.
+    void draw(gfx::Device& dev, const aiverse::render::Camera& camera, int width, int height, double night=1, bool lines=false) {
         using namespace course;
         const float asp=float(width)/float(std::max(height,1)), th=std::tan(camera.fovY*.5f); const mat4 clip=camera.proj(asp,dev.info().clipDepthZeroToOne)*camera.view();
         Uniforms u{};
         const auto turned=[&](Vec v) { return float4{float(dot(scene_[0],v)),float(dot(scene_[1],v)),float(dot(scene_[2],v)),0}; };
         const Vec axis[3]{{1,0,0},{0,1,0},{0,0,1}}; for(int i=0;i<3;++i) store(u.turn[i],clip*turned(axis[i]));
         const double kpc=1/(1000*kPc); const Vec g=galactic(eye_)*kpc;       // from the Sun: to the centre, along the rotation, up
-        const double out=have_[Galaxy] ? smooth(.25,1.6,std::fabs(g.z)) : 0;
+        const double out=have_[Galaxy] ? smooth(.25,1.6,std::fabs(g.z)) : 0; const bool gone=length(g)>4e4;       // the Galaxy is less than a dot
         for(int i=0;i<3;++i) u.eye[i]=float(at(eye_,i)/kPc);
         u.eye[3]=float(std::max(1.,height/1080.)*2/height); u.more[0]=asp; u.more[1]=float(night); u.more[2]=float(out); u.more[3]=float(night*(1-smooth(1,6,length(g))));
         // Rays: the camera's axes in the Galaxy.
         const mat4 v=camera.view(); const auto row=[&](int k) { const Vec s{v.m[k],v.m[k+4],v.m[k+8]}; return galactic(scene_[0]*s.x+scene_[1]*s.y+scene_[2]*s.z); };
-        const Vec r=row(0), t=row(1), b=row(2); const Vec mid=b*-1-r*(camera.lensShift.x*th*asp)-t*(camera.lensShift.y*th);
+        const Vec r=row(0), t=row(1), b=row(2); const Vec mid=b*-1-r*((camera.lensShift.x+camera.jitter.x)*th*asp)-t*((camera.lensShift.y+camera.jitter.y)*th);
         store(u.right,r*(th*asp),0); store(u.up,t*th,0); store(u.back,mid,float(2*th/height)); store(u.home,g,0);
-        if((have_[MilkyWay] || have_[Galaxy]) && night>.003) {
+        if((have_[MilkyWay] || have_[Galaxy]) && night>.003 && !lines && !gone) {
             dev.setPipeline(farPipe_); dev.setTexture(0,maps_[MilkyWay]); dev.setTexture(1,maps_[Galaxy]); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
         }
         const auto cloud=[&](const Cloud& c, float strength) {
             if(!c.count || strength<=.003f) return;
             u.more[3]=strength; dev.setPipeline(starPipe_); dev.setUniforms(0,&u,sizeof u); dev.setTexture(0,c.places); dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,std::max(1u,std::uint32_t(c.count*keep)));
         };
-        cloud(near_,u.more[3]); cloud(giants_,float(out*night*9));
+        if(!lines && !gone) { cloud(near_,u.more[3]); cloud(giants_,float(out*night*9)); }
         if(!indices_.empty()) {
             for(int i=0;i<3;++i) for(int k=0;k<4;++k) u.turn[i][k]=clip.m[i*4+k];
             for(int k=0;k<4;++k) u.home[k]=clip.m[12+k];
@@ -132,25 +140,31 @@ public:
         for(std::size_t i=0;i<n;++i) { seen[i]=project(view.from(worlds,int(i))*-1,space.bodies[i].radius); if(seen[i].px>3 || seen[i].far<space.bodies[i].radius*300) large.push_back(int(i)); }
         const auto gap=[&](const Seen& a, const Seen& b) { return std::hypot((a.x-b.x)*width/2,(a.y-b.y)*height/2); };
         for(std::size_t i=0;i<n;++i) {
-            const Seen& s=seen[i]; const auto& b=space.bodies[i]; const bool end=int(i)==to || int(i)==from; if(!s.in) continue;
-            double k=1-smooth(height*.1,height*.2,s.px);
+            const Seen& s=seen[i]; const auto& b=space.bodies[i]; const bool end=int(i)==to || int(i)==from; if(!s.in || b.gone) continue;
+            double k=space.heavy(int(i)) ? 1-smooth(1.5,4,s.px*2.6) : 1-smooth(height*.1,height*.2,s.px);       // nothing is written over the shadow of a hole once it is seen
             for(const int j:large) if(j!=int(i) && seen[std::size_t(j)].far<s.far) {    // close to a body its outline is wider than its radius: ask the ray
                 const Vec& c=seen[std::size_t(j)].at; const double t=dot(c,s.at)/s.far; if(t>0 && length(c-s.at*(t/s.far))<space.bodies[std::size_t(j)].radius) k=0;
             }
             // Another star's planets have no names here, and the star itself has one only on a flight through the Galaxy.
-            if(!end && view.galaxy<.02 && space.starOf(int(i))!=space.starOf(from) && space.starOf(int(i))!=space.starOf(to)) continue;
+            if(!end && view.galaxy<.02 && space.root(int(i))!=space.root(from) && space.root(int(i))!=space.root(to)) continue;
             if(!end) {
                 const auto apart=[&](int j) { if(j>=0 && j!=int(i) && seen[std::size_t(j)].in) k*=smooth(12,30,gap(s,seen[std::size_t(j)])-seen[std::size_t(j)].px); };
                 apart(b.parent); apart(to); apart(from); if(view.galaxy>.01 && b.parent>=0) k=0;
             }
             if(k<=.01) continue;
-            const bool star=b.look==world::Body::Star, planet=!star && b.look!=world::Body::Point && (b.parent<0 || space.bodies[std::size_t(b.parent)].look==world::Body::Star);
+            const bool star=b.look==world::Body::Star || space.heavy(int(i)), planet=!star && b.look!=world::Body::Point && (b.parent<0 || world::Space::shines(space.bodies[std::size_t(b.parent)]));
             out.push_back({int(i),float(s.x*.5+.5),float(.5-s.y*.5),float(s.px),float(k),int(i)==to ? 0 : int(i)==from ? 1 : star ? 2 : planet ? 3 : 4});
         }
         if(view.galaxy>.2) { const Seen s=project(kGalaxyCentre*(kHub*1000*kPc)-eye_,0); if(s.in) out.push_back({-1,float(s.x*.5+.5),float(.5-s.y*.5),0,float(smooth(.2,.6,view.galaxy)),2}); }
         return out;
     }
     int orbits() const { return orbits_; }
+    /// For the sky around a black hole (Holes.h): the picture, the near stars and how many. Any may be missing yet.
+    gfx::TextureHandle picture(Picture p) const { return maps_[p]; }
+    gfx::TextureHandle places() const { return near_.places; }
+    std::uint32_t count() const { return near_.count; }
+    static Vec toGalaxy(Vec v) { return galactic(v); }
+    static const char* milky() { return kMilkyGlsl; }
 
     void shutdown(gfx::Device& dev) {
         for(auto* p:{&starPipe_,&farPipe_,&linePipe_}) if(p->valid()) dev.destroyPipeline(*p);
@@ -162,7 +176,8 @@ public:
 
 private:
     struct Point { float at[4]; };       // parsecs from the Sun; (absolute magnitude + 12) * 8, its fraction the temperature
-    struct Vertex { float at[4], edge[4]; };        // scene; strength; to the edge of the line, pixels; which edge
+    struct Vertex { float at[4], edge[4]; };        // scene; strength; to the edge of the line, pixels; which edge; 1: not a line but the zone of a star
+    struct Zone { int star; double at[4]; };
     struct Cloud { gfx::TextureHandle places; std::uint32_t count=0; };    // a texture: not every backend steps a vertex stream by instances
     struct Uniforms { float turn[3][4], eye[4], more[4], right[4], up[4], back[4], home[4]; };
     gfx::ShaderHandle starShader_, farShader_, lineShader_;
@@ -175,6 +190,7 @@ private:
     Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, eye_;
     double galaxy_=0;
     int orbits_=0;
+    std::vector<Zone> zones_;
     std::vector<Vertex> vertices_;
     std::vector<std::uint16_t> indices_;
 
@@ -207,12 +223,23 @@ private:
         put(dev,giants_,all);
     }
 
+    /// A flat ring of light in the plane of the star's equator, where the orbits of a drawn system lie.
+    void zone(const Space& space, const Worlds& worlds, const View& view, const Zone& z, double unit, int height, double lines) {
+        const Vec eye=view.from(worlds,z.star); const double px=z.at[3]/std::max(length(eye),z.at[3]*.05)*height/(2*Course::kLens), all=lines*course::smooth(14,60,px)*course::smooth(.9,1.6,length(eye)/z.at[3]); if(all<=.003) return;      // from inside, beside a planet, it would only tint the sky
+        const Axes host=Space::still(space.bodies[std::size_t(z.star)]); constexpr int N=160; const auto first=vertices_.size();
+        for(int k=0;k<=N;++k) for(int i=0;i<4;++i) {
+            const double a=2*kPi*k/N; const Vec r=(host.x*std::cos(a)+host.z*std::sin(a))*z.at[i]-eye;
+            const double d=length(r)/unit, squeeze=d>kPlain ? kPlain*(1+std::log(d/kPlain))/d : 1; const Vec s=r*(squeeze/unit);
+            vertices_.push_back({{float(dot(scene_[0],s)),float(dot(scene_[1],s)),float(dot(scene_[2],s)),float(i==1 || i==2 ? all : 0)},{0,0,0,1}});
+            if(k && i) { const int v=int(first)+k*4+i; for(const int o:{-5,-4,-1,-1,-4,0}) indices_.push_back(std::uint16_t(v+o)); }
+        }
+    }
     void orbit(const Space& space, const Worlds& worlds, const View& view, int i, double date, double unit, int height, double lines) {
         using namespace course;
         const auto& b=space.bodies[std::size_t(i)]; if(b.a<=0 || b.n==0 || b.e>=1 || b.parent<0) return;
         const Vec eye=view.from(worlds,b.parent); const double scale=height/(2*Course::kLens), px=b.a/std::max(length(eye),b.a*.05)*scale;
         // A hundred asteroids would cover the picture with lines: theirs shows only when the camera is with them.
-        const double all=lines*smooth(10,45,px)*(i==view.body ? .7 : .04+.46*smooth(150e3,1200e3,b.radius)); if(all<=.003) return;
+        const double all=lines*smooth(10,45,px)*(i==view.body ? .7 : .04+.46*smooth(150e3,1200e3,b.radius))*(b.look==world::Body::Neutron ? smooth(100,1000,length(view.from(worlds,i))/b.radius) : 1); if(all<=.003) return;     // beside a neutron star a line would pass for one more beam
         const Axes host=Space::still(space.bodies[std::size_t(b.parent)]); const Vec p=host.out(b.p)*b.a, q=host.out(b.q)*(b.a*std::sqrt(1-b.e*b.e));
         double m=std::remainder(b.m0+b.n*(date-space.epoch),2*kPi), e0=b.e<.8 ? m : std::copysign(kPi*.9,m); for(int k=0;k<12;++k) e0-=(e0-b.e*std::sin(e0)-m)/(1-b.e*std::cos(e0));
         // Backwards from where it is. A step against the motion turns the ribbon over, nothing more.
@@ -223,16 +250,18 @@ private:
     template<int N, class Point> void curve(const View& view, const Point& point, double unit, double strength) {
         if(vertices_.size()+std::size_t(N+1)*2>65000) return;
         ++orbits_; bool had=false; const auto first=vertices_.size();
+        // Steps grow with the way from the body: at it they are a small part of its distance from the eye, be the orbit a billion times as long.
+        const Vec body=point(0,0); const double tight=std::clamp(std::asinh(length(point(.5,0)-body)/std::max(length(body),1e-3)),2.,24.), whole=2*std::sinh(tight);
         for(int k=0;k<=N;++k) {
-            // Close steps at the body, where the camera may be; behind it the line fades.
-            const double t=double(k)/N, back=t<.5 ? 2*t*t : 1-2*(1-t)*(1-t);
+            // Behind the body the line fades.
+            const double t=double(k)/N, back=t<.5 ? std::sinh(tight*2*t)/whole : 1-std::sinh(tight*2*(1-t))/whole, worn=back<.5 ? std::sqrt(back/2) : 1-std::sqrt((1-back)/2);
             const Vec r=point(back,0), c{dot(r,view.axes.x),dot(r,view.axes.y),-dot(r,view.axes.z)};
             const bool seen=c.z>length(r)*.02;
             // The direction on the screen, from the neighbours on the ellipse.
             const Vec r2=point(back,1e-3), c2{dot(r2,view.axes.x),dot(r2,view.axes.y),-dot(r2,view.axes.z)};
             double dx=c2.x*c.z-c.x*c2.z, dy=c2.y*c.z-c.y*c2.z; const double l=std::hypot(dx,dy); if(l>0) { dx/=l; dy/=l; }
             const double d=length(r)/unit, squeeze=d>kPlain ? kPlain*(1+std::log(d/kPlain))/d : 1; const Vec s=r*(squeeze/unit);
-            const double fade=strength*(seen ? 1 : 0)*course::mix(1.,.12,std::sqrt(t));
+            const double fade=strength*(seen ? 1 : 0)*course::mix(1.,.12,std::sqrt(worn));
             const float at[3]{float(dot(scene_[0],s)),float(dot(scene_[1],s)),float(dot(scene_[2],s))};
             for(const float side:{-1.f,1.f}) vertices_.push_back({{at[0],at[1],at[2],float(fade)},{float(-dy)*side,float(dx)*side,side,0}});
             if(k && seen && had) { const auto v=std::uint16_t(first+std::size_t(k)*2); for(const int o:{-2,-1,0,0,-1,1}) indices_.push_back(std::uint16_t(v+o)); }
@@ -241,6 +270,7 @@ private:
     }
 
 #define GENESIS_SKY_BLOCK "layout(std140) uniform U0 { vec4 uTurn[3]; vec4 uEye; vec4 uMore; vec4 uRight; vec4 uUp; vec4 uBack; vec4 uHome; };\n"
+    static constexpr const char* kFarBlock=GENESIS_SKY_BLOCK;
     static constexpr const char* kStarV=GENESIS_SKY_BLOCK R"(
 uniform highp sampler2D tex0;
 out vec2 vQ; out vec3 vC;
@@ -260,21 +290,26 @@ void main(){ float r=dot(vQ,vQ); o=vec4(rtsEncodeScene(vC*exp(-r*1.15)*smoothste
 out vec3 vD;
 void main(){ vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2))*2.-1.; vD=uRight.xyz*q.x+uUp.xyz*q.y+uBack.xyz; gl_Position=vec4(q,.99997,1.); }
 )";
-    // Galactic axes at the Sun: x to the centre, y along the rotation, z north. The picture of the Galaxy: 36 kpc, the Sun below the centre.
-    static constexpr const char* kFarF=GENESIS_SKY_BLOCK R"(
-uniform sampler2D tex0; uniform sampler2D tex1; in vec3 vD; layout(location=0) out vec4 o;
+    /// tex0: the picture of the Milky Way. d: galactic axes, px: radians in a pixel. crowd: below zero the faint stars melt into their glow, -1 all of them.
+    static constexpr const char* kMilkyGlsl=R"(
+uniform sampler2D tex0;
 uint mixed(uvec2 p,uint s){ uint h=s*0x9E3779B1u; h=(h^p.x)*0x85EBCA77u; h^=h>>15; h=(h^p.y)*0xC2B2AE3Du; h^=h>>13; return h*0x165667B1u^h>>16; }
 float value(vec2 p,uint s){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); uvec2 k=uvec2(ivec2(i)); vec4 h=vec4(mixed(k,s),mixed(k+uvec2(1u,0u),s),mixed(k+uvec2(0u,1u),s),mixed(k+uvec2(1u,1u),s))/4294967295.; return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y)*2.-1.; }
 // The Milky Way by four samples of a smooth kernel: no squares when a pixel of the picture is wider than one of the screen.
 vec3 band(vec2 uv,float px){ vec2 n=vec2(textureSize(tex0,0)); float lod=log2(max(px*n.x*.159154943,1e-4)); if(lod>0.) return textureLod(tex0,uv,lod).rgb;
   vec2 p=uv*n-.5, f=fract(p), f2=f*f, f3=f2*f; p-=f; vec2 w0=(1.-f)*(1.-f)*(1.-f)/6., w1=(4.-6.*f2+3.*f3)/6., w3=f3/6., w2=1.-w0-w1-w3, a=w0+w1, b=w2+w3, s=(p-.5+w1/a)/n, t=(p+1.5+w3/b)/n;
   return a.y*(a.x*textureLod(tex0,s,0.).rgb+b.x*textureLod(tex0,vec2(t.x,s.y),0.).rgb)+b.y*(a.x*textureLod(tex0,vec2(s.x,t.y),0.).rgb+b.x*textureLod(tex0,t,0.).rgb); }
-void main(){ vec3 d=normalize(vD), c=vec3(0.); float px=uBack.w;
-  if(uMore.z<1.){ vec2 uv=vec2(.5-atan(d.y,d.x)*.159154943,.5-asin(clamp(d.z,-1.,1.))*.318309886); vec3 m=band(uv,px); m*=m*mix(vec3(1.),m,.2);
+vec3 milky(vec3 d,float px,float crowd){ vec2 uv=vec2(.5-atan(d.y,d.x)*.159154943,.5-asin(clamp(d.z,-1.,1.))*.318309886); vec3 m; { m=band(uv,px); m*=m*mix(vec3(1.),m,.2); }
     // Closer than the picture is sharp, its light falls apart into faint stars: drawn, as many as there is light.
     float l=max(m.r,max(m.g,m.b)), g=0.; for(int k=0;k<2;++k){ vec2 n=vec2(2600.,1300.)*(k==0?1.:2.3), q=uv*n; uvec2 i=uvec2(q); uint h=mixed(i,50u+uint(k)); vec2 a=vec2(h&1023u,h>>10&1023u)/1023.*.7+.15, e=(fract(q)-a)/n*vec2(6.2831853*sqrt(max(1.-d.z*d.z,0.)),3.14159265)/px;
       float r=float(h>>20)/4095.; g+=exp(-dot(e,e)*1.6)*step(r,.75*sqrt(l))*(.25+r*r*2.); }
-    c+=(m*.065+(m/max(l,.02)*.5+.5)*g*.07*min(1.,.0007/px))*(1.-uMore.z); }
+    return m*.065+(m/max(l,.02)*.5+.5)*g*.07*min(1.,.0007/px)*(1.+crowd)+m*.03*-crowd; }
+)";
+    // Galactic axes at the Sun: x to the centre, y along the rotation, z north. The picture of the Galaxy: 36 kpc, the Sun below the centre.
+    static constexpr const char* kFarF=R"(
+uniform sampler2D tex1; in vec3 vD; layout(location=0) out vec4 o;
+void main(){ vec3 d=normalize(vD), c=vec3(0.); float px=uBack.w;
+  if(uMore.z<1.)c+=milky(d,px,0.)*(1.-uMore.z);
   if(uMore.z>0.){ const float H=.55, R=17.5; vec3 e=vec3(-uHome.y,uHome.x-8.15,uHome.z), r=vec3(-d.y,d.x,d.z);
     float z=abs(r.z)<1e-5?1e-5:r.z, a=(-H-e.z)/z, b=(H-e.z)/z, t0=max(min(a,b),0.), t1=max(a,b);
     float A=max(dot(r.xy,r.xy),1e-6), B=dot(e.xy,r.xy), D=B*B-A*(dot(e.xy,e.xy)-R*R); t0=max(t0,(-B-sqrt(max(D,0.)))/A); t1=min(t1,(-B+sqrt(max(D,0.)))/A);
@@ -289,12 +324,12 @@ void main(){ vec3 d=normalize(vD), c=vec3(0.); float px=uBack.w;
   o=vec4(rtsEncodeScene(c*uMore.y),0.); }
 )";
     static constexpr const char* kLineV=GENESIS_SKY_BLOCK R"(
-layout(location=0) in vec4 a_at; layout(location=1) in vec4 a_edge; out vec2 vE;
-void main(){ vec4 c=uTurn[0]*a_at.x+uTurn[1]*a_at.y+uTurn[2]*a_at.z+uHome; c.xy+=a_edge.xy*uEye.xy*1.6*c.w; gl_Position=c; vE=vec2(a_edge.z*1.6,a_at.w); }
+layout(location=0) in vec4 a_at; layout(location=1) in vec4 a_edge; out vec3 vE;
+void main(){ vec4 c=uTurn[0]*a_at.x+uTurn[1]*a_at.y+uTurn[2]*a_at.z+uHome; c.xy+=a_edge.xy*uEye.xy*1.6*c.w; gl_Position=c; vE=vec3(a_edge.z*1.6,a_at.w,a_edge.w); }
 )";
     static constexpr const char* kLineF=R"(
-in vec2 vE; layout(location=0) out vec4 o;
-void main(){ float a=vE.y*smoothstep(1.5,.3,abs(vE.x))*.55; o=vec4(rtsEncodeScene(vec3(.42,.55,.85)*a),a*.5); }
+in vec3 vE; layout(location=0) out vec4 o;
+void main(){ if(vE.z>.5){ o=vec4(rtsEncodeScene(vec3(.05,.34,.17)*vE.y*.24),vE.y*.06); return; } float a=vE.y*smoothstep(1.5,.3,abs(vE.x))*.55; o=vec4(rtsEncodeScene(vec3(.42,.55,.85)*a),a*.5); }
 )";
 #undef GENESIS_SKY_BLOCK
 };

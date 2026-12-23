@@ -17,11 +17,13 @@ public:
     bool shown=true;                    // the same at any time, to see and to measure what it does
 
     bool init(gfx::Device& dev) {
-        gfx::TextureDesc d; d.width=d.height=on ? kSide : 4; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="town heights"; heights_=dev.createTexture(d);
+        map(dev,4);
         gfx::TextureDesc p; p.width=2*kWide; p.height=kGrids*kTall*kWide; p.format=gfx::PixelFormat::RGBA32F; p.filter=gfx::Filter::Nearest; p.label="town bounce"; probes_=dev.createTexture(p);
         sheet_.assign(std::size_t(kGrids*kCount)*2,{});
         return heights_.valid() && probes_.valid();
     }
+    /// The map of heights, 16 MB: there while one is among the houses.
+    void rest(gfx::Device& dev) { if (side_>4) map(dev,4); mapped_=false; u_.map.w=0; }
     void shutdown(gfx::Device& dev) { drop(dev,heights_); drop(dev,probes_); squares_.clear(); scene_.reset(); }
 
     /// A square of houses has come (town::Mesh of detail 0): its large faces are kept for the rays. centre: metres from the body's.
@@ -94,7 +96,8 @@ public:
             Frame g=f; auto& m=g.sunClip; m={}; const auto row=[&](int r, float4 a, double k, double add) { m.at(r,0)=float(a.x*k*f.unit); m.at(r,1)=float(a.y*k*f.unit); m.at(r,2)=float(a.z*k*f.unit); m.at(r,3)=float(add); };
             const bool zero=dev.info().clipDepthZeroToOne; const double s=1/(high-low);
             row(0,u_.x,1/kHalf,(e.x-mid_.x)/kHalf); row(1,u_.z,1/kHalf,(e.z-mid_.z)/kHalf); row(2,u_.y,zero ? -s : -2*s,zero ? (high-e.y)*s : (high-e.y)*2*s-1); m.at(3,0)=m.at(3,1)=m.at(3,2)=0; m.at(3,3)=1;
-            gfx::RenderTargetPassDesc r; r.depth.texture=heights_; mapped_=dev.beginRenderTargets(r); if (mapped_) { draw(g); dev.endPass(); }
+            if (side_<kSide) map(dev,kSide);
+            gfx::RenderTargetPassDesc r; r.depth.texture=heights_; mapped_=heights_.valid() && dev.beginRenderTargets(r); if (mapped_) { draw(g); dev.endPass(); }
             low_=low; high_=high;
         }
         if (mapped_) { u_.map={float(mid_.x),float(mid_.z),float(kHalf),1}; u_.tall={float(low_),float(high_),0,0}; }
@@ -159,6 +162,10 @@ private:
     };
     std::array<Grid,kGrids> grids_{Grid{3.5},Grid{8}};
     aiverse::render::GiChunkedGeometryBuilder all_; std::shared_ptr<const Snapshot> scene_; aiverse::render::GiEnvironmentLight sky_{}; std::vector<float4> sheet_;
+    void map(gfx::Device& dev, int side) {
+        drop(dev,heights_); gfx::TextureDesc d; d.width=d.height=side_=side; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="town heights"; heights_=dev.createTexture(d);
+    }
+    int side_=0;
     Daylight day_; gfx::TextureHandle heights_, probes_; Vec origin_, x_, y_, z_, mid_; double low_=0, high_=1, spent_=0; std::size_t houses_=0; std::uint64_t revision_=0; std::uint32_t frame_=0;
     bool home_=false, dirty_=false, fresh_=false, near_=false, mapped_=false;
 

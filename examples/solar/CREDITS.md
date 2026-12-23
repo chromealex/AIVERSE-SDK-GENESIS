@@ -15,8 +15,8 @@
 | `jupiter/color.jpg` | Askaniy Anpilogov, 2018, по снимкам NASA / JPL-Caltech / SSI / SwRI / MSSS / ASI / INAF / JIRAM / Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
 | `saturn/color.jpg` | Askaniy Anpilogov, 2019, по снимкам NASA / JPL-Caltech и карте Björn Jónsson (CelestiaContent); усилен контраст, сглажены полюса | CC BY 3.0 |
 | `saturn/rings.png` | прозрачность: покрытие Беты Центавра кольцами 18.08.2008, Cassini UVIS, NASA PDS, Ring-Moon Systems Node, [COUVIS_8001](https://pds-rings.seti.org/cassini/uvis/) (Colwell et al., 2010, Astron. J. 140, 1569); оттенок: мозаика [PIA08389](https://science.nasa.gov/photojournal/expanse-of-ice/), NASA / JPL / Space Science Institute, ослаблен; яркость задана нами по плотности кольца | свободно, с указанием источника |
-| `uranus/color.jpg`, `neptune/color.jpg` | программа OPAL, NASA / ESA / STScI, «Хаббл», 9.11.2024 и 25.08.2025; неснятые широты заполнены (проект Cosmos, Apache-2.0) | общественное достояние, правки Apache-2.0 |
-| `uranus/rings.png`, `neptune/rings.png` | радиусы, ширины и оптические толщины из литературы (проект stellata); у Нептуна толщина умножена на 30 | числа |
+| `uranus/color.jpg`, `neptune/color.jpg` | `tools/solar/ice.py`: цвет посчитан по спектрам E. Karkoschka (PDS, gbat_0001, doi:10.17189/2bp8-k793), широты и места облаков из литературы, рисунок облаков свой | числа: общественное достояние; карты наши |
+| `uranus/rings.png`, `neptune/rings.png` | `tools/solar/ice.py`: радиусы, ширины, эксцентриситеты и оптические толщины из литературы (docs/ice-giants.md); у Нептуна толщина умножена на 10 | числа |
 | `sun/color.jpg` | Ruslan Kabatsayev, 2025, по снимкам SDO / HMI (Stellarium); уменьшена | CC BY-SA 4.0, этот файл тоже |
 | Миранда, Ариэль, Умбриэль, Титания, Оберон: карты | ItzImcool, 2024–2026, Paul Schenk, 2020, NASA / JPL / Ted Stryk, у Умбриэля ещё Phil Stooke, 2006 (CelestiaContent); повёрнуты к северу МАС, усилен контраст, неснятая половина продолжена | CC BY-SA 4.0, эти карты (`miranda`, `ariel`, `umbriel`, `titania`, `oberon`: `globe/color.jpg`) тоже |
 | Веста: высоты и мозаика | Dawn, NASA / JPL-Caltech / UCLA / MPS / DLR / IDA, USGS Astrogeology | общественное достояние |
@@ -24,6 +24,8 @@
 | Формы Паллады, Гигеи, Юноны | Vernazza et al., 2021, A&A 654, A56 | CC BY 4.0 |
 | Форма Психеи | Michael K. Shepard et al., 2021, Planet. Sci. J. 2, 125 | CC BY 4.0 |
 | Формы Никты и Гидры | Simon Porter, 2021 | CC BY 4.0 |
+| `moons.json`: размеры, оси, цвета и вращение малых спутников | Grav et al., 2015 (NEOWISE); Denk & Mottola, 2019 (Cassini ISS); Graykowski & Jewitt, 2018; Hedman et al., 2020; Karkoschka, 2001 и 2003; остальное JPL и Minor Planet Center, часть чисел по таблицам Википедии; весь список в начале `tools/solar/moons.py` | факты; форма, грунт и значки `moons/` рассчитаны нами |
+| `moons.json`: Орк, Хаумеа, Квавар, Макемаке, Гун-гун, Эрида, Седна, их спутники, Диморф и Дактиль | Brown & Schaller, 2007; Holler et al., 2021; Proudfoot et al., 2024; Ortiz et al., 2017; Braga-Ribas et al., 2025; Brown & Butler, 2018 и 2023; Kiss et al., 2019; Parker et al., 2016; Pál et al., 2012; Daly et al., 2023; Richardson et al., 2024; Belton et al., 1996. Числа взяты по статьям Википедии о каждом теле | факты; форма, грунт и значки `moons/` рассчитаны нами |
 | Форма Итокавы; форма и карта Рюгу | Gaskell et al.; Watanabe et al., 2019; Yokota et al., 2021, Planet. Sci. J. 2, 177; Askaniy Anpilogov, 2026; ISAS / JAXA | CC BY 4.0 |
 | Форма и карта кометы Чурюмова — Герасименко | ESA / Rosetta / NAVCAM; карта: ItzImcool, 2026, ESA / Rosetta / MPS for OSIRIS Team MPS / UPD / LAM / IAA / SSO / INTA / UPM / DASP / IDA | форма CC BY-SA 3.0 IGO, карта CC BY-SA 4.0, наши файлы тоже |
 | Формы Пана, Дафниса, Атласа, Прометея, Пандоры, Эпиметея, Януса, Елены, Телесто, Калипсо, Гипериона | Thomas, Joseph, Ansty, NASA PDS | CC0 |
@@ -53,11 +55,18 @@
 | Положения материков Земли в прошлом (`examples/planets/earth-plates.*`) | Cao et al. 2024, Geoscience Frontiers 15, 101922, [Zenodo](https://doi.org/10.5281/zenodo.13628813), изменены: мелкие плиты присоединены к соседним | CC BY 4.0 |
 | Рельеф Земли в прошлом (`examples/planets/earth-past.png`) | Scotese & Wright 2018, PaleoDEM, [Zenodo](https://doi.org/10.5281/zenodo.5460860), изменён: уменьшен и перенесён на сегодняшние места | CC BY 4.0 |
 | `names.json` | названия из [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (`tools/solar/names.txt`); большая часть русских имён задана нами | CC0 1.0 |
+| Возраст лунных морей (шкала возраста) | счёт кратеров: Hiesinger et al. 2000, 2003, 2010, 2011 | числа из научных статей |
 | Названия деталей поверхности | IAU Gazetteer of Planetary Nomenclature, USGS | общественное достояние |
 
 ## Ночное небо
 
 - Млечный Путь (`examples/atlas/milkyway.jpg`): «Milky Way 360 equirectangular rendering with foreground stars removed», Kevin Loch (Kevinmloch, bsrender), по каталогу Gaia EDR3, ESA/Gaia/DPAC. CC BY-SA 4.0, изменён: сглажен в тёмных местах, цвет ослаблен, уменьшен.
+
+## Места катастроф на Земле
+
+- Поиск MH370 (`examples/world/traces.txt`): осмотренное дно, дуга и находки из [mh370-open-search-map](https://github.com/lilani-dk/mh370-open-search-map), CC BY 4.0, внутри данные Geoscience Australia, CC BY 4.0; контуры упрощены.
+- «Челленджер» и «Колумбия»: отчёты комиссии Роджерса (1986) и CAIB (2003), общественное достояние США.
+- Земля в местах землетрясений (`examples/world/plots`): изменённые данные Copernicus Sentinel-2 (2025–2026), классы [ESA WorldCover 2021](https://esa-worldcover.org) (© ESA WorldCover project, содержит изменённые данные Copernicus Sentinel), CC BY 4.0. Планы построек из Overture Maps (© OpenStreetMap contributors, ODbL).
 - Звёзды общей сцены (`examples/world/data/stars.bin`): каталог [HYG 4.1](https://github.com/astronexus/HYG-Database), David Nash. CC BY-SA 4.0, наш файл тоже.
 - Млечный Путь общей сцены (`examples/world/data/milkyway.jpg`): тот же автор, источник и лицензия, что выше.
 
@@ -73,6 +82,7 @@
 | Города, дороги, рельсы, планы знаменитых зданий | © OpenStreetMap contributors, Overture Maps Foundation; дома также Microsoft, Google, Esri Community Maps contributors | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), готовые клетки на сайте тоже |
 | Огни городов | Black Marble, NASA Earth Observatory | общественное достояние |
 | Самолёты | [adsb.lol](https://adsb.lol) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), файл `aircraft.bin` тоже |
+| Прогулка в Амбосели | рельеф и Килиманджаро: SRTM через Terrain Tiles, как выше; слоны, жирафы и зебры: свои модели, Blender | как у GENESIS |
 | Тела людей на улицах | основа [MakeHuman](https://github.com/makehumancommunity/makehuman) | CC0 1.0 |
 
 ## Луна, Марс и Венера

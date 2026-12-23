@@ -16,28 +16,74 @@ namespace {
 int failed=0;
 void check(bool ok, const char* what) { std::printf("%s %s\n",ok ? "ok  " : "FAIL",what); failed+=!ok; }
 
+bool planet_same(Vec a, Vec b) { return genesis::planet::length(a-b)<1e-9; }
 void flight() {
     constexpr double R=6371000; const Vec from=genesis::planet::direction(-16.6,145.9);
     const auto flat=[](Vec) { return -20.; };
     for (const double dt:{1/120.,1/30.,.25}) {
-        Dive d; d.start(3,from,-3,0,.6,false); d.stroke(1,0,false);
+        Dive d; d.start(3,from,-3,0,.6); d.stroke(1,0,0,false);
         double last=d.height(), jump=0; bool up=false;
-        for (double t=0;t<8 && d.on();t+=dt) { d.step(dt,R,flat); jump=std::max(jump,std::fabs(d.height()-last)/dt); last=d.height(); up|=d.height()>.5; }
+        for (double t=0;t<8;t+=dt) { d.step(dt,R,flat); jump=std::max(jump,std::fabs(d.height()-last)/dt); last=d.height(); up|=d.height()>.5; }
         check(up && d.on(),"swims up and out of the water");
         check(jump<12,"without a jump at the surface");
         d.look(0,-1.4/.0032); bool down=false; for (double t=0;t<12;t+=dt) { d.step(dt,R,flat); down|=d.height()<-2; }
         check(down,"and back into it by the same key");
+        // The wheel goes through the surface downwards, never out of the water, and never turns the head.
+        for (const double look:{-1.5,-.7,-.2}) {
+            d.start(3,from,1.4,.8,look); for (int k=0;k<12;++k) { d.wheel(-.16); for (double t=0;t<.2;t+=dt) d.step(dt,R,flat); }
+            check(d.height()<-1 && d.pitch()==look && std::fabs(d.heading()-.8)<1e-6,"the wheel dives where the eyes look and does not turn them");
+            for (int k=0;k<60;++k) { d.wheel(.4); for (double t=0;t<.1;t+=dt) d.step(dt,R,flat); }
+            check(d.height()<=Dive::kLid+1e-9 && d.pitch()==look,"backwards it stops under the surface");
+        }
+        // The button: out of any depth within seconds, straight up.
+        for (const double depth:{-1.,-19.,-4000.}) {
+            const auto deep=[&](Vec) { return depth-1; };
+            d.start(3,from,depth,1,.9); d.lift(3,true); double t=0; for (;!d.arrived() && t<20;t+=dt) d.step(dt,R,deep);
+            check(t<9 && std::fabs(d.height()-3)<.01 && d.pitch()<.2 && std::fabs(d.heading()-1)<1e-6 && planet_same(d.direction(),from),"the way to the surface ends over it");
+        }
+        d.start(3,from,2,1,-.9); d.lift(-500,false); for (double t=0;t<20;t+=dt) d.step(dt,R,flat);
+        check(std::fabs(d.height()+20-Dive::kClear)<1e-6 && d.pitch()==-.9,"down to a depth it stops over the bed");
+        // Over land below the level of a sea that is not there nothing swims.
+        d.start(3,from,-3990,0,-.3,false,-4000); d.stroke(1,0,0,false); for (double t=0;t<20;t+=dt) d.step(dt,R,[](Vec) { return -4000.; });
+        check(d.air() && std::fabs(d.height()+4000-Dive::kClear)<.01,"in a hollow of a dry planet it flies");
     }
+    { Dive d; d.start(3,genesis::planet::direction(89.99999,10),50,.3,0); const auto a=d.axes(); d.stroke(1,0,0,true); double turn=0; auto was=a; for (int k=0;k<600;++k) { d.step(1/60.,R,flat); const auto t=d.axes(); turn=std::max(turn,genesis::planet::length(t.back-was.back)); was=t; } check(turn<1e-3,"over the pole the view does not turn"); }
     // A wall of rock across the way: a ridge ninety metres high and four metres thick, met at full speed.
     for (const double dt:{1/60.,.1,.5}) {
         const Vec north=genesis::planet::cross(from,genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},from)));
         const auto ridge=[&](Vec p) { const double y=genesis::planet::dot(p,north)*R; return y>30 && y<34 ? -10. : -100.; };
-        Dive d; d.start(3,from,-60,0,0,false); d.stroke(1,0,true); double least=1e9;
+        Dive d; d.start(3,from,-60,0,0); d.stroke(1,0,0,true); double least=1e9;
         for (double t=0;t<12;t+=dt) { d.step(dt,R,ridge); least=std::min(least,d.height()-ridge(d.direction())); }
         check(least>=Dive::kClear-1e-6,"no speed goes through rock");
-        d.start(3,from,-60,0,-1.4,false); d.stroke(1,0,true); least=1e9;
+        d.start(3,from,-60,0,-1.4); d.stroke(1,0,0,true); least=1e9;
         for (double t=0;t<20;t+=dt) { d.step(dt,R,ridge); least=std::min(least,d.height()-ridge(d.direction())); }
         check(least>=Dive::kClear-1e-6 && least<Dive::kClear+.2,"straight down it stops over the bed");
+    }
+    // From one end of a wreck to the other: over the hull between them, to the very place, and a key takes the camera back.
+    for (const double dt:{1/60.,.1}) {
+        const Vec north=genesis::planet::cross(from,genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},from))), there=genesis::planet::normalize(from+north*(120/R));
+        const auto hull=[&](Vec p) { const double y=genesis::planet::dot(p,north)*R; return y>30 && y<90 ? -80. : -100.; };
+        Dive d; d.start(3,from,-95,3,0); d.glide(R,there,-96,-3,-.3,hull); double least=1e9, t=0, leap=0, turn=0; Vec was=d.eye(R); double facing=d.heading(), speed=0;
+        for (;t<30 && d.gliding();t+=dt) {
+            d.step(dt,R,hull); least=std::min(least,d.height()-hull(d.direction())); const double now=genesis::planet::length(d.eye(R)-was)/dt; leap=std::max(leap,std::fabs(now-speed)/dt); speed=now; was=d.eye(R);
+            turn=std::max(turn,std::fabs(d.heading()-facing)/dt); facing=d.heading();
+        }
+        check(t<16.5 && least>=Dive::kClear-1e-6,"glides over what stands in the way");
+        check(dt>.05 || (least>1.5 && leap<90 && turn<1.2),("smoothly: "+std::to_string(least)+" m over it, "+std::to_string(leap)+" m/s2, "+std::to_string(turn)+" rad/s").c_str());
+        check(genesis::planet::length(d.direction()-there)*R<.01 && std::fabs(d.height()+96)<.01 && std::fabs(std::remainder(d.heading()+3,2*genesis::planet::kPi))<1e-6 && d.led(),"and comes to the place, the short way round");
+        { Dive e; e.start(3,from,-59,0,0,true,-60); e.lead(-90); e.step(dt,R,[](Vec) { return -60.; }); const double held=e.height(); e.step(dt,R,[](Vec) { return -100.; }); const double next=e.height(); for (int i=0;i<600;++i) e.step(dt,R,[](Vec) { return -100.; }); check(held>-60 && held-next<32*(1-std::exp(-dt*2)) && std::fabs(e.height()+90)<.02 && !e.swimming(),"finer ground comes: down to the height it was sent to, not to the bed"); }
+        d.glide(R,from,-95,0,0,hull); d.step(dt,R,hull); d.stroke(1,0,0,false); check(!d.gliding() && !d.led(),"a key ends the glide");
+    }
+    // Floating ice: a berg as a ball of forty metres, half under the water, and a floe with its keel at 1.5 m. Neither lets the camera in.
+    for (const double dt:{1/60.,.1,.25}) {
+        const Vec north=genesis::planet::cross(from,genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},from))), middle=from*R+north*70.; double least=1e9;
+        const auto berg=[&](Vec p) { const Vec d=p-middle; const double n=genesis::planet::length(d); return n<40.5 ? middle+d*(40.5/n) : p; };
+        Dive d; d.start(3,from,-12,0,0); d.stroke(1,0,0,true);
+        for (double t=0;t<20;t+=dt) { d.step(dt,R,[](Vec) { return -900.; },berg); least=std::min(least,genesis::planet::length(d.eye(R)-middle)); }
+        check(least>=40.5-1e-3,"no way through a berg");
+        const auto floe=[&](Vec p) { const double r=genesis::planet::length(p); return r<R && r-R>-1.85 ? p*((R-1.85)/r) : p; };
+        d.start(3,from,-6,0,.9); d.stroke(1,0,0,true); double top=-1e9; for (double t=0;t<10 && d.on();t+=dt) { d.wheel(.05); d.step(dt,R,[&](Vec) { return d.air() ? .4 : -900.; },floe); top=std::max(top,d.height()); }
+        check(d.on() && top<=-1.849,"nor up through a floe");
     }
 }
 

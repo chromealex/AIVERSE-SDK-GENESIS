@@ -105,6 +105,11 @@ int main() {
         check(q.lamps.size()==2 && q.wood.size()==9 && q.cars.size()==1 && q.patches.size()==1,"what a place puts",double(q.wood.size()));
     }
 
+    {   // Where people went away nothing drives and no lamp burns; the towns beside live.
+        const double n=16384, la=51.4053, lo=30.0585; town::Cell p; p.z=14; p.metres=1526; p.x=std::uint32_t((lo+180)/360*n); p.y=std::uint32_t((.5-std::asinh(std::tan(la*planet::kPi/180))/(2*planet::kPi))*n); town::detail::Zones zones(p);
+        check(zones.at(16384,16384)==town::Deserted,"Pripyat lies deserted",zones.at(16384,16384)); p.x+=40; check(town::detail::Zones(p).near.empty(),"another town lives",0);
+    }
+
     {   // A street eight metres wide from wall to wall keeps pavements on both sides, with a stone along each of them.
         town::Cell q; q.z=14; q.x=X; q.y=Y; q.place(); const double u=q.metres/town::kUnit; const auto at=[&](double e, double m) { return town::Point{std::int32_t(12000+e/u),std::int32_t(12000+m/u)}; };
         for (int side=0;side<2;++side) for (int k=0;k<6;++k) { town::House_ h; const double y0=side ? 4 : -16, x0=k*15; h.rings={{at(x0,y0),at(x0+15,y0),at(x0+15,y0+12),at(x0,y0+12)}}; h.height=15; h.measured=true; town::detail::measure(h,u); q.houses.push_back(h); }
@@ -136,6 +141,7 @@ int main() {
         town::Patch a; a.kind=town::Sand; a.rings={{at(0,0),at(300,0),at(300,60),at(0,60)}}; if (town::detail::area2(a.rings[0])<0) std::reverse(a.rings[0].begin(),a.rings[0].end()); q.sea={{at(-150,75),at(450,75),at(450,400),at(-150,400)}}; if (town::detail::area2(q.sea[0])<0) std::reverse(q.sea[0].begin(),q.sea[0].end());
         const town::Beaches b(q); const auto o=b.grown(a.rings,0,73); double low=-1e9, high=1e9, longest=0; check(o.size()==1,"rings of a beach",double(o.size())); if (!o.empty()) for (std::size_t i=0;i<o[0].size();++i) { const auto p=o[0][i], w=o[0][(i+1)%o[0].size()]; const double m=(p.y-12000)*u, e=(p.x-12000)*u; low=std::max(low,m); high=std::min(high,m); if (m<30) longest=std::max(longest,std::hypot(w.x-p.x,w.y-p.y)*u); (void)e; }
         check(low>76 && low<95,"the beach down in the water",low); check(high>-9 && high<4,"the upper edge of the beach",high); check(longest<9,"a straight edge of a beach",longest);
+        town::Patch lawn; lawn.kind=town::Lawn; lawn.rings={{at(-140,-200),at(440,-200),at(440,-20),at(-140,-20)}}; if (town::detail::area2(lawn.rings[0])<0) std::reverse(lawn.rings[0].begin(),lawn.rings[0].end()); q.patches.push_back(lawn);
         town::finish(q); int wet=0, dry=0; for (const auto& t:q.wood) { const double e=(t.at.x-12000)*u, m=(t.at.y-12000)*u; const bool in=e>-140 && e<440 && m>85 && m<390; wet+=in; dry+=!in; } check(!wet && dry>20,"trees in the sea",wet);
     }
 

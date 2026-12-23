@@ -106,6 +106,7 @@ inline std::vector<Swimmer> earthSwimmers() {
     swim({"sardine","Европейская сардина","Sardina pilchardus",1,9,.7},.9,Swims::School,{4,90},{2,200},420,[](const Haunt& e) { return (e.in("med") || (atl(e) && e.lon>-32)) && within(e.lat,14,62) && within(e.sst,9,24) && e.bed<400; });
     swim({"sardine","Тихоокеанская сардина","Sardinops sagax",1,9,.7},.9,Swims::School,{4,90},{2,200},420,[](const Haunt& e) { return west(e) && within(e.sst,10,23) && std::fabs(e.lat)<58 && e.bed<400; });
     swim({"cod","Атлантическая треска","Gadus morhua",1,3,.6},.5,Swims::School,{5,420},{.5,14},9,[](const Haunt& e) { return (atl(e) || (e.in("arctic") && within(e.lon,-60,60))) && e.lat>40 && e.sst<15 && e.bed<500; });
+    swim({"wreckfish","Полиприон (каменный окунь)","Polyprion americanus",1,1.6,.5},.35,Swims::Roam,{100,1000},{1,60},1,[](const Haunt& e) { return atl(e) && std::fabs(e.lat)<55 && within(e.bed,120,1050); });
     swim({"moonjelly","Ушастая аурелия","Aurelia aurita",4,2.2,1},.06,Swims::Drift,{1,60},{1,200},9,[](const Haunt& e) { return ((atl(e) && e.lat>30) || e.in("med")) && within(e.sst,5,24) && e.bed<250; });
     swim({"hatchetfish","Рыба-топорик","Argyropelecus aculeatus",1,6,.5},.12,Swims::Roam,{200,900},{30,9e3},7,[](const Haunt& e) { return oceans(e) && within(e.lat,-42,50) && e.bed>350; });
     swim({"lanternfish","Светящийся анчоус","Benthosema glaciale",1,7,.7},.3,Swims::School,{250,1100},{20,9e3},60,[](const Haunt& e) { return (atl(e) && e.lat>25) || e.in("med"); });

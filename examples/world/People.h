@@ -160,7 +160,7 @@ void main(){
   if(sheen>.5){ float near=1.-smoothstep(.0006,.0022,foot); vec2 w=vec2(atan(v_at.y,v_at.x+.0001)*.16+v_at.x*.3,v_at.z)*900.; color*=1.+near*.22*(sin(w.x)*sin(w.y))+.10*(grain(vec2(v_at.y,v_at.z)*38.+seed*40.,4096.)-.5); }
   float mu=dot(up,aTo.xyz), night=nightAt(mu)*sMore.x, raw=dot(n,aTo.xyz), nl=max(raw,0.), shade=sunShade(v_pos,n)*v_town.x, nu=dot(n,up), open=mix(.55,1.,smoothstep(0.,1.2,v_high+max(nu,0.)*.5))*v_town.y;
   vec3 low=v_sky*.16+v_sun*max(mu,0.)*.10, lit=vec3(nl); low=mix(low,v_back.rgb,v_back.a); if(soft>.5) lit=max((raw+vec3(.16,.07,.04))/(1.+vec3(.16,.07,.04)),0.);          // light goes on under the skin
-  vec3 day=v_sun*lit*smoothstep(-.02,.04,mu)*shade+v_sky*open*(.52+.48*nu)*.92+low*mix((1.-nu)*.6*open,1.,v_back.a); day+=vec3(1.,.66,.36)*night*.10*open*(1.-v_back.a); if(night>0.) day+=carLight(v_pos*cMore.x,n)*night;
+  vec3 day=v_sun*lit*smoothstep(-.02,.04,mu)*shade+v_sky*open*(.52+.48*nu)*.92+low*mix((1.-nu)*.6*open,1.,v_back.a); day+=vec3(1.,.66,.36)*night*.10*open*(1.-v_back.a)+torchOn(v_pos,n,n,cMore.x); if(night>0.) day+=carLight(v_pos*cMore.x,n)*night;
   day+=vec3(1.,.72,.44)*night*(.24+.30*max(nu,0.)+.14*max(dot(n,v),0.))*(1.-.45*v_back.a);       // floodlights of squares and shop windows, which the lamps of the street do not know of
   float nv=max(dot(n,v),.02), fe=pow(1.-nv,5.); vec3 h=normalize(v+aTo.xyz); float nh=max(dot(n,h),0.), a2=pow(max(rough,.08),4.), k=nh*nh*(a2-1.)+1., spec=a2/(k*k*3.14159*4.*max(nl,.12))*nl*shade*step(0.,mu);
   if(strand>.5){ vec3 t=normalize(up-n*nu+vec3(1e-4)); float th=dot(t,h); spec=.10*pow(max(1.-th*th,0.),40.)*nl*shade; }

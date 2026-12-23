@@ -1,16 +1,19 @@
 #pragma once
-// The camera that goes where it looks, under water and low over it, through the surface both ways. Only numbers, no renderer.
+// The camera that goes where it looks: over land and sea, under water, through the surface both ways. Only numbers, no renderer.
 //
-//   Dive dive;  dive.start(body, direction, -.35, heading, look, true);     // through the surface; or at a depth at once
-//   dive.start(body, direction, 12, heading, look, false);                  // from the air
-//   dive.stroke(ahead,aside,fast);                                          // -1..1, holds until the next call
-//   dive.wheel(.3); dive.look(dx,dy); dive.sink(.5);                        // 0 the surface, 1 the bed
-//   each frame:  if (dive.on()) dive.step(dt, radius, ground); ...  dive.eye(radius), dive.axes()       in the body's axes
+//   Dive dive;  dive.start(body, direction, height, heading, look, sea, bed);     // from any camera: nothing turns, nothing moves
+//   dive.stroke(ahead,aside,up,fast);                                      // -1..1, holds until the next call
+//   dive.look(dx,dy);  dive.wheel(-.16);                                   // a step along the gaze; from below it never leaves the water
+//   dive.lift(3); dive.lift(-40);  if (dive.arrived()) ...                 // by itself to a height: to the surface, down to a depth
+//   dive.sink(.5);                                                         // 0 the surface, 1 the bed
+//   each frame:  if (dive.on()) dive.step(dt, radius, ground, solid);  dive.eye(radius), dive.axes()       in the body's axes
 //
-// ground(direction) is the height of the land or the bed over the still sea. The way of a frame is walked in short steps, so no speed
-// goes through a wall. step() is false when the camera that circles a point on the ground takes over again.
+// ground(direction) is the height of the land or the bed over the radius of the body; solid(place) moves a place from the planet's
+// centre out of what floats there, as ice (default: nothing floats). The way of a frame is walked in short steps, so no
+// speed goes through a wall. Only a hand turns the head; the one exception is the way to the surface, where the eyes come to the horizon.
 #include "../planet/Tile.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace genesis::world {
@@ -19,67 +22,116 @@ class Dive {
     using Vec=planet::Vec;
 public:
     static constexpr double kShallow=-1.2, kTouch=1.6;      // no way under water over a bed higher than this; the wheel goes through the surface from here, m
+    static constexpr double kClear=.4, kLid=-.6;            // over the ground; the wheel stops here on its way up, m
     struct Turn { Vec right, up, back; };
 
     bool on() const { return on_; }
     int body() const { return body_; }
-    /// Height over the still sea, below zero; heading from north eastwards, look up from the level, radians.
-    void start(int body, Vec direction, double height, double heading, double look, bool splash) {
-        on_=true; body_=body; to_=planet::normalize(direction); height_=height; heading_=heading; look_=look;
-        level_=splash; goal_=-.22; rise_=0; wide_=splash || height>0 ? 0 : 1; bed_=0; landing_=false; way_={}; ahead_=aside_=0;
+    /// Height over the radius, on a body with a sea over the still water; heading from north eastwards, look up from the level, radians.
+    void start(int body, Vec direction, double height, double heading, double look, bool sea=true, double bed=0) {
+        *this={}; on_=true; body_=body; to_=planet::normalize(direction); height_=height; heading_=heading; look_=std::clamp(look,-kUp,kUp); sea_=sea; bed_=bed;
     }
-    bool air() const { return height_>=0; }
+    bool air() const { return !sea_ || height_>=0; }
     void leave() { on_=false; }
-    /// Logarithm of a distance as the wheel over the ground gives it, positive outwards. Deep water is passed faster.
-    void wheel(double f) { if (air()) landing_=true; else rise_+=f*(1.1+.85*std::fabs(height_)); }
-    void look(double dx, double dy) { heading_-=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.5,1.5); level_=landing_=false; }
-    void stroke(double ahead, double aside, bool fast) { ahead_=ahead; aside_=aside; fast_=fast; if (ahead!=0 || aside!=0) level_=landing_=false; }
+    /// On to another place in the same water: back from what one looked at, along the bed, over what stands between the two, and up to the
+    /// next thing with the eyes on it. A touch of the controls ends it. `floor`: of a direction, metres over the still water that have to stay below.
+    template<class Floor> void glide(double radius, Vec direction, double height, double heading, double look, const Floor& floor) {
+        const Vec to=planet::normalize(direction), over=(to-to_)*radius; const double flat=planet::length(over), way=std::hypot(flat,height-height_), from=heading_;
+        const auto [east,north]=axesAt(); const auto ahead=[&,e=east,n=north](double h) { return n*std::cos(h)+e*std::sin(h); };
+        Glide& g=glide_; g={}; g.time=std::clamp(1.6+.46*std::sqrt(way),1.8,14.); g.radius=radius; g.start=to_; g.over=over;
+        const double back=flat>25 ? std::clamp(flat*.3,8.,60.) : flat*.25; g.out=ahead(from)*-back; g.in=ahead(heading)*-back;
+        g.height0=height_; g.height1=height; g.look0=look_; g.look1=look; g.heading0=from; g.heading1=from+std::remainder(heading-from,2*planet::kPi); g.far=flat>60;
+        if (g.far) { const Vec t=over*(1/flat); g.course=from+std::remainder(std::atan2(planet::dot(t,east),planet::dot(t,north))-from,2*planet::kPi); g.heading1=g.course+std::remainder(heading-g.course,2*planet::kPi); }
+        // Nobody turns round faster than sixty degrees a second.
+        g.time=std::clamp(std::max(g.time,g.far ? 3.7*std::max(std::fabs(g.course-from),std::fabs(g.heading1-g.course)) : 1.7*std::max(std::fabs(g.heading1-from),std::fabs(look-look_))),1.8,16.);
+        // How high it has to be: 48 looks down along the way, each holds for its neighbours too, then a smooth line over them.
+        std::array<double,kLooks> need; for (int i=0;i<kLooks;++i) { const double k=double(i)/(kLooks-1); need[std::size_t(i)]=i==0 || i==kLooks-1 ? -1e9 : floor(planet::normalize(g.at(k)))+(g.far ? 6. : 2.); }
+        std::array<double,kLooks> rise; for (int i=0;i<kLooks;++i) {
+            const double k=double(i)/(kLooks-1); double most=0; for (int j=std::max(0,i-4);j<=std::min(kLooks-1,i+4);++j) most=std::max(most,need[std::size_t(j)]-g.line(k)); rise[std::size_t(i)]=std::min(most,std::max(0.,-1.-g.line(k))); }
+        for (int i=0;i<kLooks;++i) { double sum=0, weight=0; for (int j=-4;j<=4;++j) if (i+j>=0 && i+j<kLooks) { const double w=5-std::abs(j); sum+=rise[std::size_t(i+j)]*w; weight+=w; } const double k=double(i)/(kLooks-1); g.rise[std::size_t(i)]=i<2 || i>kLooks-3 ? 0 : sum/weight*soft(0,.16,k)*soft(1,.84,k); }
+        lead(height); lifting_=level_=false; reach_=0; way_={}; ahead_=aside_=up_=0;
+    }
+    bool gliding() const { return glide_.time>0; }
+    /// Until a hand moves it, it stays at this height, whatever the bed below does while finer ground comes.
+    void lead(double height) { led_=true; stay_=height; }
+    /// Where it is now is where glide() took it; false once a hand has moved it.
+    bool led() const { return led_; }
+    /// Logarithm of a distance as the wheel over the ground gives it, positive outwards.
+    /// `by`: along which look, right, up and ahead of the eyes; what is under the pointer stays there.
+    void wheel(double f, Vec by={0,0,1}) {
+        free(); lifting_=false; by_=by; const double room=std::max(.5,this->room());
+        reach_-=f*(air() ? std::max(5.,3*std::min(room/std::max(-(std::sin(look_)*by.z+std::cos(look_)*by.y),.1),room*4)) : 5+.6*room);
+    }
+    void look(double dx, double dy) { free(); heading_-=dx*.0032; look_=std::clamp(look_+dy*.0032,-kUp,kUp); level_=false; }
+    void stroke(double ahead, double aside, double up, bool fast) {
+        const double l=std::max(1.,std::sqrt(ahead*ahead+aside*aside+up*up)); ahead_=ahead/l; aside_=aside/l; up_=up/l; fast_=fast;
+        if (ahead!=0 || aside!=0 || up!=0) { free(); lifting_=level_=false; reach_=0; }
+    }
+    bool pushed() const { return ahead_!=0 || aside_!=0 || up_!=0; }
+    /// To a height by itself, straight up or down, gently at both ends; `level`: the eyes come to the horizon on the way. A hand on the keys or the wheel ends it.
+    void lift(double height, bool level) { free(); lifting_=true; arrived_=false; goal_=height; ramp_=0; reach_=0; level_=level; }
+    bool lifting() const { return lifting_; }
+    /// Once, when lift() has come to its end.
+    bool arrived() { const bool a=arrived_; arrived_=false; return a; }
     /// The page's own slider of depth: a share of the way to the bed, finer near the surface.
     void sink(double to) {
         const double now=std::asinh(-height_/5), want=std::clamp(to,0.,1.)*std::asinh(std::max(-bed_-.4,1.)/5);
-        rise_=0; height_=-std::sinh(now+std::clamp(want-now,-.25,.25)*.5)*5;
+        free(); lifting_=false; reach_=0; height_=-std::sinh(now+std::clamp(want-now,-.25,.25)*.5)*5;
     }
     double level() const { return std::clamp(std::asinh(-height_/5)/std::asinh(std::max(-bed_-.4,1.)/5),0.,1.); }
-    template<class Ground> bool step(double dt, double radius, const Ground& ground) {
-        bed_=ground(to_); wide_+=((air() ? 0 : 1)-wide_)*(1-std::exp(-dt*3));
-        if (landing_) { level_=true; goal_=std::min(look_,-.2); }
-        if (level_) { look_+=(goal_-look_)*(1-std::exp(-dt*(landing_ ? 5 : 1.6))); if (std::fabs(look_-goal_)<.01) level_=false; }
-        if (landing_ && !level_) return on_=false;
-        // The wheel: down to the bed or up and out.
-        const double way=rise_*std::min(1.,dt*5); rise_-=way;
-        height_+=way<0 ? -std::min(-way,std::max(0.,(height_-bed_-.45)*.5)) : way;
-        const bool wheeled=std::fabs(rise_)>.02;
-        if (wheeled && way>0 && height_>-.12) return on_=false;
-        // The keys. Near the bed and near the surface it is a swimmer's speed, far from both it grows with the room there is.
-        const double room=std::max(.5,air() ? std::min(height_,height_-bed_) : height_-bed_), full=air() ? std::clamp(room*(fast_ ? 2.4 : .8),fast_ ? 9. : 3.,2e4) : fast_ ? std::clamp(room*1.6,2.4,14.) : 2.4;
-        const V2 want{ahead_*full,aside_*full}; const double k=1-std::exp(-dt*5);
-        way_.ahead+=(want.ahead-way_.ahead)*k; way_.aside+=(want.aside-way_.aside)*k;
-        const double metres=std::hypot(way_.ahead,way_.aside)*dt;
+    template<class Ground> void step(double dt, double radius, const Ground& ground) { step(dt,radius,ground,[](Vec p) { return p; }); }
+    template<class Ground, class Solid> void step(double dt, double radius, const Ground& ground, const Solid& solid) {
+        const auto clear=[&] { const Vec p=eye(radius), q=solid(p), d=q-p; if (planet::dot(d,d)>1e-12) { const double r=planet::length(q); keep(q*(1/r)); height_=r-radius; known_=false; } };
+        if (gliding()) {
+            Glide& g=glide_; g.gone=std::min(1.,g.gone+dt/g.time); const double u=g.gone, k=u*u*u*(10+u*(6*u-15));
+            to_=planet::normalize(g.at(k)); bed_=ground(to_); known_=false;
+            if (g.far) { heading_=g.heading0+(g.course-g.heading0)*soft(.05,.42,u)+(g.heading1-g.course)*soft(.60,.96,u); look_=g.look0+(-.2-g.look0)*soft(.05,.4,u)+(g.look1+.2)*soft(.62,.98,u); }
+            else { heading_=g.heading0+(g.heading1-g.heading0)*k; look_=g.look0+(g.look1-g.look0)*k; }
+            height_=std::max(g.line(k)+g.up(k),bed_+kClear); clear();
+            if (u>=1) g.time=0;
+            return;
+        }
+        // Finer ground has come and the bed here lies elsewhere now, in the ocean by hundreds of metres: who swam over it goes with it
+        // and is not left in open water with nothing in sight.
+        const double was=bed_, above=height_-was; bed_=ground(to_);
+        if (led_ && !air()) { const double to=std::max(stay_,bed_+kClear); height_=height_<to || height_-to<.01 ? to : height_+(to-height_)*(1-std::exp(-dt*2)); }      // a coarse bed had lifted it: down without a jump
+        else if (known_ && !air() && !lifting_ && bed_!=was) height_=std::min(height_+(bed_-was)*std::clamp((60-above)/45,0.,1.),std::max(kLid,height_));
+        known_=true; const bool wet=!air();
+        // The keys. Near the ground, the bed and the surface it is a walker's speed, far from them it grows with the room there is.
+        const double room=std::max(.5,this->room()), full=wet ? fast_ ? std::clamp(room*1.2,8.,120.) : std::clamp(room*.35,2.4,40.) : std::clamp(room*(fast_ ? 2.4 : .8),fast_ ? 9. : 3.,2e4);
+        const double k=1-std::exp(-dt*5);
+        way_=way_+(Vec{ahead_*full,aside_*full,up_*full}-way_)*k; if (!pushed() && planet::length(way_)<1e-3) way_={};
+        // The wheel: what is left of its step.
+        const double part=reach_*std::min(1.,dt*7); reach_-=part; if (std::fabs(reach_)<1e-3) reach_=0;
+        const double ahead=way_.x*dt+part*by_.z, aside=way_.y*dt+part*by_.x, up=way_.z*dt+part*by_.y*std::cos(look_), level=part*-by_.y*std::sin(look_), metres=std::sqrt(ahead*ahead+aside*aside+up*up);
         if (metres>1e-6) {
-            const int n=std::clamp(int(std::ceil(metres/.5)),1,24);
+            const int n=std::clamp(int(std::ceil(metres/.5)),1,48); const double lid=std::max(kLid,height_);
             for (int i=0;i<n;++i) {
-                height_+=way_.ahead*dt/n*std::sin(look_);
+                height_+=(ahead*std::sin(look_)+up)/n;
+                if (wet && part!=0 && !pushed()) height_=std::min(height_,lid);
                 const auto [east,north]=axesAt(); const Vec a=north*std::cos(heading_)+east*std::sin(heading_), b=planet::cross(a,to_);
-                to_=planet::normalize(to_+a*(way_.ahead*dt/n*std::cos(look_)/radius)+b*(way_.aside*dt/n/radius));
-                height_=std::max(height_,ground(to_)+kClear);
+                const Vec next=planet::normalize(to_+a*((ahead*std::cos(look_)+level)/n/(radius+height_))+b*(aside/n/(radius+height_)));
+                keep(next); height_=std::max(height_,ground(to_)+kClear); clear();
             }
             bed_=ground(to_);
         }
-        height_=std::max(height_,bed_+kClear);
-        return true;
+        if (lifting_) {
+            ramp_=std::min(1.,ramp_+dt/.8); const double to=std::max(goal_,bed_+kClear), left=to-height_, most=(std::fabs(left)*2.2+.7)*ramp_*dt;
+            height_+=std::clamp(left,-most,most); if (std::fabs(to-height_)<1e-3) { lifting_=false; arrived_=true; }
+        }
+        if (level_) { const double to=std::clamp(look_,-.2,.1); look_+=(to-look_)*(1-std::exp(-dt*1.8)); if (std::fabs(look_-to)<.002) level_=false; }
+        height_=std::max(height_,bed_+kClear); clear();
     }
     /// Metres a second.
-    double speed() const { return std::hypot(way_.ahead,way_.aside); }
-    static constexpr double kClear=.4;
-    bool swimming() const { return std::fabs(rise_)>1e-3 || level_ || speed()>1e-3; }
+    double speed() const { return planet::length(way_); }
+    bool sinking() const { return led_ && !air() && height_>std::max(stay_,bed_+kClear)+.01; }
+    bool swimming() const { return gliding() || sinking() || lifting_ || level_ || reach_!=0 || speed()>1e-3; }
 
     Vec direction() const { return to_; }
     double height() const { return height_; }
     double bed() const { return bed_; }
     double heading() const { return heading_; }
     double pitch() const { return look_; }
-    /// 0..1: a mask shows more to the sides than the lens over the ground.
-    double wide() const { return wide_; }
     Vec eye(double radius) const { return to_*(radius+height_); }
     Turn axes() const {
         const auto [east,north]=axesAt();
@@ -88,13 +140,32 @@ public:
     }
 
 private:
-    bool on_=false, level_=false, landing_=false, fast_=false;
+    static constexpr double kUp=1.5707;
+    static constexpr int kLooks=48;
+    static double soft(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
+    struct Glide {
+        double gone=0, time=0, radius=1; Vec start{}, over{}, out{}, in{}; bool far=false;      // over: to the goal, out and in: where one backs off to and comes from, metres
+        double height0=0, height1=0, heading0=0, course=0, heading1=0, look0=0, look1=0; std::array<double,kLooks> rise{};
+        Vec at(double k) const { const double q=1-k; return start*radius+out*(3*q*q*k)+(over+in)*(3*q*k*k)+over*(k*k*k); }
+        double line(double k) const { return height0+(height1-height0)*k; }
+        double up(double k) const {      // a cubic spline over the looks: no kink the eye could feel
+            const double x=std::clamp(k,0.,1.)*(kLooks-1), t=x-std::floor(x); const int i=int(x); const auto q=[&](int j) { return rise[std::size_t(std::clamp(j,0,kLooks-1))]; };
+            return (q(i-1)*(1-t)*(1-t)*(1-t)+q(i)*(3*t*t*t-6*t*t+4)+q(i+1)*(1+3*t*(1+t-t*t))+q(i+2)*t*t*t)/6;
+        }
+    } glide_;
+    void free() { glide_.time=0; led_=false; }
+    bool on_=false, led_=false, sea_=true, level_=false, fast_=false, lifting_=false, arrived_=false, known_=false;
     int body_=-1;
-    Vec to_{0,0,1};
-    double height_=0, heading_=0, look_=0, goal_=0, rise_=0, bed_=0, wide_=1, ahead_=0, aside_=0;
-    struct V2 { double ahead=0, aside=0; } way_;
+    Vec to_{0,0,1}, by_{0,0,1}, way_{0,0,0};            // way_: ahead, aside, up, metres a second
+    double height_=0, heading_=0, look_=0, goal_=0, stay_=0, ramp_=0, reach_=0, bed_=0, ahead_=0, aside_=0, up_=0;
+    double room() const { const double over=height_-bed_; return !sea_ ? over : height_>=0 ? std::min(height_,over) : std::min(-height_,over); }
     struct Flat { Vec east, north; };
-    Flat axesAt() const { const Vec e=std::fabs(to_.y)>.9999 ? Vec{0,0,1} : planet::normalize(planet::cross(Vec{0,1,0},to_)); return {e,planet::cross(to_,e)}; }
+    Flat axesAt() const { const Vec e=std::fabs(to_.y)>.999999 ? Vec{0,0,1} : planet::normalize(planet::cross(Vec{0,1,0},to_)); return {e,planet::cross(to_,e)}; }
+    /// To the next place with the same view: near a pole the north itself turns, the eyes must not.
+    void keep(Vec next) {
+        const auto [east,north]=axesAt(); Vec a=north*std::cos(heading_)+east*std::sin(heading_); to_=next; a=planet::normalize(a-to_*planet::dot(a,to_));
+        const auto [e,n]=axesAt(); heading_+=std::remainder(std::atan2(planet::dot(a,e),planet::dot(a,n))-heading_,2*planet::kPi);
+    }
 };
 
 } // namespace genesis::world

@@ -36,32 +36,38 @@ struct Look {
     bool measuredRelief=false, measuredColor=false, locked=false;
     double cobbles=0;                                // radius of the largest rounded stone, metres; 0: stones are broken rock
     Wood wood;                                       // where canopy
+    CrustKind crust;                                 // where icy and without air
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};
 };
 // Height is width x width/2 in metres. Life (trees, herbs, ice) and ground (sand, warmth, tone) are half as wide, three
-// bytes a pixel; seen is a measured colour of any width, sRGB, and may be empty.
+// bytes a pixel; seen is a measured colour of any width, sRGB, and may be empty. The heights may come packed instead, half the size:
+// every worker of a page keeps maps of its own.
 struct Fields {
     int width=0, seenWidth=0;
     std::vector<float> height;
+    std::vector<std::int16_t> packed;                // of height.bin: steps of 2 m above the sea, of 8 m below it
     std::vector<std::uint8_t> life, ground, seen;
+    Tones tones;                                     // instead of `seen`
+    bool pictured() const { return !seen.empty() || !tones.tone.empty(); }
     // The differences of height.bin, already out of zlib: the low bytes, then the high ones.
-    static std::vector<float> heights(std::span<const std::uint8_t> raw,int width) {
+    static std::vector<std::int16_t> heights(std::span<const std::uint8_t> raw,int width) {
         const auto n=std::size_t(width)*std::size_t(width/2);
-        std::vector<float> h(raw.size()==2*n ? n : 0);
+        std::vector<std::int16_t> h(raw.size()==2*n ? n : 0);
         std::uint16_t last=0;
         for (std::size_t i=0;i<h.size();++i) {
             if (i%std::size_t(width)==0) last=0;
             const unsigned zig=unsigned(raw[i])|unsigned(raw[n+i])<<8;
             last=std::uint16_t(last+std::uint16_t((zig>>1)^(0u-(zig&1u))));
-            const int v=std::int16_t(last);
-            h[i]=float(v>0 ? v*2 : v*8);
+            h[i]=std::int16_t(last);
         }
         return h;
     }
+    double high(std::size_t i) const { if (packed.empty()) return height[i]; const int v=packed[i]; return v>0 ? v*2 : v*8; }
     bool whole() const {
         const auto n=std::size_t(width)*std::size_t(width/2);
-        return width>=8 && height.size()==n && life.size()==n/4*3 && ground.size()==n/4*3 &&
-               (seen.empty() || seen.size()==std::size_t(seenWidth)*std::size_t(seenWidth/2)*3);
+        return width>=8 && (packed.empty() ? height.size() : packed.size())==n && life.size()==n/4*3 && ground.size()==n/4*3 &&
+               (seen.empty() || seen.size()==std::size_t(seenWidth)*std::size_t(seenWidth/2)*3) &&
+               (tones.tone.empty() || (tones.whole() && tones.width==seenWidth && tones.height*2==seenWidth));
     }
 };
 
@@ -111,6 +117,9 @@ public:
         rowValues.resize(std::size_t(cells/kLanes+1)*numbers);
         if (look.earth) loadSeas();
     }
+    /// The ice of the sea is no part of the ground: fill() and height() give the bed under it, and deck() and underside() the floes.
+    /// Otherwise a mesh has to run from every floe down to the bed, kilometres of it.
+    void afloat() { if (!look.sea || floating) return; closeness=packed(); floating=true; }
     double radius() const override { return R; }
     double warmth(Vec direction) const override {
         const int w=maps.width/2, h=w/2;
@@ -161,6 +170,12 @@ public:
         const Frame<Real> frame=blend(tile,n,step);
         const double base=frame.base;
         const IceField<Real> ice(iceKind(),frame,step);
+        // The lines of a crust are worked out in doubles where the mesh is fine. Its ridges stand hundreds of metres wide on lines bent by
+        // kilometres; in floats two tiles put the same point millimetres apart, and beside the edge they share, which is exact, stood a step.
+        static const Frame<Exact> whole{};
+        IceField<Exact> lines(iceKind(),whole,step);
+        const bool fine=step<.2 && crusted();
+        if (fine) { lines.around(frame.middle*R,step*(n+4)*.75); if (!lines.idle()) wide.lay(lines,tile,n,step,R); else wide.off(); }
         const SlabField<Real> slabs(iceKind(),frame,step);
         std::array<Vec,kLanes> d;
         for (int j=0;j<row;++j) {
@@ -182,7 +197,7 @@ public:
                 else start(p.s,d,step,base);
                 climb(p.s,frame,P,p.n,step,frame.first,sizes);
                 land(p.s,frame,P,step);
-                freeze(p.s,ice,P,p.n,base);
+                freeze(p.s,ice,P,p.n,base,fine ? &lines : nullptr,d,fine ? &at : nullptr,j-1);
                 if (paved) pave(p.s,slabs,P,p.n);
             }
         }
@@ -198,44 +213,59 @@ public:
     /// The lower side of the floating ice, (n+3)^2 points as in fill(). low: metres from the sea level down to it, minus; there: it ends
     /// where this falls under a half (IceField::Under). False: no floe over this tile.
     bool underside(const Tile& tile,int n,float* low,float* there) const {
-        if (!look.sea || n<kLanes || n>largest || n%kLanes) return false;
-        const double step=tile.side(R)/n;
-        const int row=n+3;
-        const Frame<Real> frame=blend(tile,n,step);
-        const IceField<Real> ice(iceKind(),frame,step);
-        std::array<Vec,kLanes> d;
         bool any_=false;
-        for (int j=0;j<row;++j) {
-            if (frame.nodes) rowOfNodes(n,j-1);
-            for (int g=0;g<row;g+=kLanes) {
-                std::array<int,kLanes> at;                       // groups as in fill(), i=-1 stands in the last
-                for (int l=0;l<kLanes;++l) at[std::size_t(l)]=g+l<=n+1 ? g+l : -1;
-                Three<Real> P, up;
-                for (int l=0;l<kLanes;++l) {
-                    const Vec q=d[std::size_t(l)]=tile.at(double(at[std::size_t(l)])/n,double(j-1)/n);
-                    up.x[l]=float(q.x); up.y[l]=float(q.y); up.z[l]=float(q.z);
-                    P.x[l]=float((q.x-frame.middle.x)*R); P.y[l]=float((q.y-frame.middle.y)*R); P.z[l]=float((q.z-frame.middle.z)*R);
-                }
-                State<Real> s;
-                if (frame.nodes) fromNodes(s,n,at);
-                else start(s,d,step,frame.base);
-                Real depth(0.f), sheet(-1.f);
-                if (any(s.ice>Real(.004))) {
-                    climb(s,frame,P,up,step,frame.first,sizes);
-                    land(s,frame,P,step);
-                    const Real h=s.coarse+s.fine+Real(frame.base)-s.water, share=pick(h<=Real(0),s.ice,Real(0));
-                    if (any(share>Real(.004))) {
-                        const auto u=ice.under(ice.sea(P,up,share));
-                        depth=u.low; sheet=pick(h<u.low,u.there,Real(0));
-                    }
-                }
-                for (int l=0;l<kLanes;++l) {
-                    const std::size_t k=std::size_t(j*row+at[std::size_t(l)]+1);
-                    low[k]=depth[l]; there[k]=sheet[l]; any_|=sheet[l]>=.5f;
-                }
-            }
-        }
+        std::fill(there,there+(n+3)*(n+3),-1.f);
+        overSea(tile,n,Real(0),[&](const IceField<Real>& ice,const Three<Real>& P,const Three<Real>& up,const Real& h,const Real& share,const std::array<std::size_t,kLanes>& at) {
+            const auto u=ice.under(ice.sea(P,up,share));
+            const Real sheet=pick(h<u.low,pick(share>Real(0),u.there,Real(0)),Real(0));
+            for (int l=0;l<kLanes;++l) { low[at[std::size_t(l)]]=u.low[l]; there[at[std::size_t(l)]]=sheet[l]; any_|=sheet[l]>=.5f; }
+        });
         return any_;
+    }
+    /// The floating ice from above at one place of deck().
+    struct Deck {
+        float up=0;                                  // metres over the still sea; below it on the ledge that waves leave under the edge of a floe
+        float share=0;                               // of the water it covers: about 0 or 1 where the mesh carries the floes, anything between from afar
+        float there=0;                               // the ledge ends where this falls under a half
+        float bare=0;                                // ice without snow, meltwater
+        std::array<float,3> color{};                 // linear, of the ice alone
+    };
+    /// (n+3)^2 places as in fill(). False: open water all over the tile.
+    bool deck(const Tile& tile,int n,Deck* out) const {
+        bool any_=false;
+        std::fill(out,out+(n+3)*(n+3),Deck{});
+        const double step=tile.side(R)/n;
+        // Where a step is wider than a floe the ice runs on under the edge of the land, which hides it: a mesh that ends at the last place
+        // in the water leaves a dark line of sea along the whole coast, a step wide, and from orbit that is a pixel.
+        const Real ashore(step>4 ? float(20+step*.5) : 0);
+        overSea(tile,n,ashore,[&](const IceField<Real>& ice,const Three<Real>& P,const Three<Real>& up,const Real& h,const Real& close,const std::array<std::size_t,kLanes>& at) {
+            const Real unit(1), none(0);
+            auto i=ice.sea(P,up,close);
+            i.up*=smooth(0,-1.5,h-ashore);           // no cliff where the ice lies on the beach
+            const Real sea=smooth(0,-.3,h-ashore)*pick(close>none,unit,none), young=pick(i.away<=none,none,i.young), cover=most(i.share,young*Real(.9))*sea;
+            const Real wide=i.ledge, down=(step<.5 ? Real(.015)+Real(kIceLedge)*root(clamp01(i.away/wide)) : i.away*Real(.3));
+            const Real floe=pick(i.away<=none,unit,none), top=pick(floe>none,most(i.up,Real(.01)),pick(cover>=Real(.5),Real(.012),most(-down,Real(-2))));
+            const Real there=pick(floe>none,unit,clamp01(Real(.5)+(wide-i.away)*Real(.25/step)))*sea;
+            const auto grey=Three<Real>{Real(.17),Real(.215),Real(.25)}*(Real(.55)+Real(.45)*young), white=IceField<Real>::color(i,Real(0));
+            const Real whole=clamp01(i.share/most(cover,Real(.01)));
+            auto col=mix(grey,white,whole);
+            if (step<=.5) {                          // the ledge goes dark towards its end: the water takes it away without an edge
+                const Real on=pick(top<Real(-.005),unit,none), far=smooth(.05,.95,i.away/wide);
+                col=mix(col,mix(Three<Real>{Real(.42),Real(.62),Real(.68)},Three<Real>{Real(.006),Real(.05),Real(.075)},far),on);
+            }
+            const Real bare=most(most(i.bare,i.pond)*whole,Real(.35)*(unit-whole));
+            for (int l=0;l<kLanes;++l) {
+                auto& o=out[at[std::size_t(l)]];
+                o={top[l],cover[l],there[l],bare[l],{col.x[l],col.y[l],col.z[l]}}; any_|=cover[l]>.004f || (step<1 && there[l]>.5f);
+            }
+        });
+        return any_;
+    }
+    /// Share of the sea under ice at a place, as the map has it.
+    double ice(Vec direction) const {
+        if (!look.sea) return 0;
+        double u, v; onMap(normalize(direction),u,v);
+        return floating ? packAt(u,v) : pixels(maps.life,maps.width/2,window(u,v,maps.width/2)).z;
     }
 
 private:
@@ -244,6 +274,8 @@ private:
     const Survey* survey=nullptr;
     std::function<double(Vec)> built_;
     int largest, larger=0;
+    bool floating=false;
+    std::vector<std::uint8_t> closeness;             // the share of ice on the sea alone, as large as the map of life
     double bedM=62;                                  // of a bed of rock, metres
     double R=0, wet=0, crater=0, smallest=.4, lapse=6.5;
     std::uint32_t seed=0;
@@ -263,6 +295,8 @@ private:
         F patch[6];                                  // patches of colour, from tens of kilometres to a hand; the last: whole countries
         Three<F> slope, before, earlier, bend;       // slopes now, one and two sizes back; how far the ground is pushed aside
         F bedRock, keep;
+        F rime;                                      // frost on a crust
+        F pack;                                      // share of the sea under ice
         F iced, glaze;                               // ice on it, 2 on water, 1 on land, below zero a crust; Cover::ice
         F slab, glow, sky;                           // paved ground: share of stone, its brightness, the open part of the sky
         Three<F> broad, icing;                       // the slope of the wide relief, the way ice flows; its colour
@@ -272,6 +306,40 @@ private:
     mutable std::vector<Point> points;
     mutable std::vector<State<Exact>> nodeStates;
     mutable std::vector<float> nodeValues, rowValues;
+
+    /// `each` for groups of eight places of the tile, with the border, where the sea may bear ice: the field of ice, the places, the ground
+    /// over the level of the water, the share of ice of the map there (0 on land higher than `ashore`), and where the places stand in an array of (n+3)^2.
+    template<class Each> void overSea(const Tile& tile,int n,const Real& ashore,const Each& each) const {
+        if (!look.sea || n<kLanes || n>largest || n%kLanes) return;
+        const double step=tile.side(R)/n;
+        const int row=n+3;
+        const Frame<Real> frame=blend(tile,n,step);
+        const IceField<Real> ice(iceKind(),frame,step);
+        std::array<Vec,kLanes> d;
+        for (int j=0;j<row;++j) {
+            if (frame.nodes) rowOfNodes(n,j-1);
+            for (int g=0;g<row;g+=kLanes) {
+                std::array<int,kLanes> at;                       // groups as in fill(), i=-1 stands in the last
+                std::array<std::size_t,kLanes> to;
+                Three<Real> P, up;
+                for (int l=0;l<kLanes;++l) {
+                    const auto k=std::size_t(l);
+                    at[k]=g+l<=n+1 ? g+l : -1; to[k]=std::size_t(j*row+at[k]+1);
+                    const Vec q=d[k]=tile.at(double(at[k])/n,double(j-1)/n);
+                    up.x[l]=float(q.x); up.y[l]=float(q.y); up.z[l]=float(q.z);
+                    P.x[l]=float((q.x-frame.middle.x)*R); P.y[l]=float((q.y-frame.middle.y)*R); P.z[l]=float((q.z-frame.middle.z)*R);
+                }
+                State<Real> s;
+                if (frame.nodes) fromNodes(s,n,at);
+                else start(s,d,step,frame.base);
+                if (!any(s.pack>Real(.004))) continue;
+                const Real level=Real(frame.base)-s.water;
+                if (any(s.coarse+level>Real(-400))) { climb(s,frame,P,up,step,frame.first,sizes); land(s,frame,P,step); }      // over the deep no hill comes near the surface
+                const Real h=s.coarse+s.fine+level, share=pick(h<=ashore,s.pack,Real(0));
+                if (any(share>Real(.004))) each(ice,P,up,h,share,to);
+            }
+        }
+    }
 
     // ----- maps ----------------------------------------------------------------------------------------------------
     struct Window { std::array<int,4> x, y; std::array<double,4> wx, wy, sx, sy; };
@@ -294,12 +362,61 @@ private:
         }
         return o;
     }
+    double packAt(double u,double v) const {
+        const int w=maps.width/2;
+        const Window q=window(u,v,w);
+        double o=0;
+        for (std::size_t j=0;j<4;++j) for (std::size_t i=0;i<4;++i) o+=closeness[std::size_t(q.y[j])*std::size_t(w)+std::size_t(q.x[i])]*q.wx[i]*q.wy[j];
+        return o/255;
+    }
+    /// The ice of the sea from the map of life. There a cell on a shore is a mixture with the land and says nothing about the water, so
+    /// a wreath without ice stood round every icy coast: such cells take what the open sea beside them has. Then all is spread over some
+    /// sixty kilometres: a map of forty kilometres a cell knows no sharper edge, and what tears it is the noise of IceField::sea().
+    std::vector<std::uint8_t> packed() const {
+        const int w=maps.width/2, h=w/2;
+        const auto at=[&](int x,int y) { return std::size_t(std::clamp(y,0,h-1))*std::size_t(w)+std::size_t((x%w+w)%w); };
+        std::vector<float> a(std::size_t(w)*std::size_t(h)), known(a.size()), b(a.size()), c(a.size());
+        const auto wide=[&](int y,double cells) { return std::min(int(std::ceil(cells/std::max(std::cos((90-(y+.5)*180/h)*kPi/180),.02))),w/6); };       // as many metres along a parallel
+        std::vector<std::uint8_t> dry(a.size());
+        for (int y=0;y<h;++y) for (int x=0;x<w;++x) for (int k=0;k<4;++k) dry[at(x,y)]|=maps.high(std::size_t(2*y+(k>>1))*std::size_t(maps.width)+std::size_t(2*x+(k&1)))>0;
+        // Means along a row and down a column, twice each: near to a bell.
+        const auto spread=[&](std::vector<float>& f,double cells) {
+            for (int pass=0;pass<2;++pass) {
+                for (int y=0;y<h;++y) {
+                    const int r=wide(y,cells); double sum=0;
+                    for (int x=-r;x<=r;++x) sum+=f[at(x,y)];
+                    for (int x=0;x<w;++x) { c[at(x,y)]=float(sum/(2*r+1)); sum+=f[at(x+r+1,y)]-f[at(x-r,y)]; }
+                }
+                const int r=std::max(int(cells+.5),1);
+                for (int x=0;x<w;++x) for (int y=0;y<h;++y) { double sum=0; for (int k=-r;k<=r;++k) sum+=c[at(x,y+k)]; f[at(x,y)]=float(sum/(2*r+1)); }
+            }
+        };
+        b.assign(dry.begin(),dry.end()); spread(b,2);
+        for (std::size_t i=0;i<a.size();++i) { known[i]=b[i]<.02f ? 1.f : 0.f; a[i]=known[i]*float(maps.life[i*3+2])/255; }
+        // Wider and wider, until every cell has heard of the open sea.
+        std::vector<float> out=a, sure=known;
+        for (double cells=2;cells<40;cells*=2) {
+            auto x=a, k=known; spread(x,cells); spread(k,cells);
+            for (std::size_t i=0;i<a.size();++i) if (sure[i]<.05f && k[i]>.01f) { out[i]=x[i]/k[i]; sure[i]=1; }
+        }
+        // A computed map knows the water of a shore from the land beside it, the pictures of the Earth do not.
+        if (!look.earth) for (std::size_t i=0;i<a.size();++i) if (!dry[i]) out[i]=std::max(out[i],maps.life[i*3+2]/255.f);
+        spread(out,1);
+        std::vector<std::uint8_t> o(a.size());
+        for (std::size_t i=0;i<o.size();++i) o[i]=std::uint8_t(std::lround(std::clamp(double(out[i]),0.,1.)*255));
+        return o;
+    }
     static Vec pixels(const std::vector<std::uint8_t>& m,int w,const Window& q) {
         Vec o;
         for (std::size_t j=0;j<4;++j) for (std::size_t i=0;i<4;++i) {
             const auto* p=&m[(std::size_t(q.y[j])*std::size_t(w)+std::size_t(q.x[i]))*3];
             o=o+Vec{double(p[0]),double(p[1]),double(p[2])}*(q.wx[i]*q.wy[j]/255);
         }
+        return o;
+    }
+    static Vec pixels(const Tones& m,const Window& q) {
+        Vec o;
+        for (std::size_t j=0;j<4;++j) for (std::size_t i=0;i<4;++i) o=o+m.at(q.x[i],q.y[j])*(q.wx[i]*q.wy[j]/255);
         return o;
     }
     static void onMap(const Vec& n,double& u,double& v) {
@@ -331,7 +448,7 @@ private:
             onMap(n,u,v);
             u+=bx[l]*per/std::max(c,.12); v+=by[l]*per*2;
             const Window q=window(u,v,maps.width), half=window(u,v,maps.width/2);
-            const auto cell=[&](std::size_t i,std::size_t j) { return double(maps.height[std::size_t(q.y[j])*std::size_t(maps.width)+std::size_t(q.x[i])]); };
+            const auto cell=[&](std::size_t i,std::size_t j) { return maps.high(std::size_t(q.y[j])*std::size_t(maps.width)+std::size_t(q.x[i])); };
             const double h0=cell(1,1);
             double m=0, mm=0, x=0, y=0;
             for (std::size_t j=0;j<4;++j) for (std::size_t i=0;i<4;++i) {
@@ -351,7 +468,7 @@ private:
             const Vec g=east[std::size_t(l)]*(x/(px*std::max(c,.05)))-north[std::size_t(l)]*(y/px);
             s.slope.x[l]=T(g.x); s.slope.y[l]=T(g.y); s.slope.z[l]=T(g.z);
             const Vec life=pixels(maps.life,maps.width/2,half), gr=pixels(maps.ground,maps.width/2,half);
-            s.trees[l]=T(life.x); s.herbs[l]=T(life.y); s.ice[l]=T(life.z);
+            s.trees[l]=T(life.x); s.herbs[l]=T(life.y); s.ice[l]=T(life.z); s.pack[l]=T(floating ? packAt(u,v) : life.z);
             s.sand[l]=T(gr.x*(1-life.z)); s.warmth[l]=T(gr.y); s.tone[l]=T(gr.z);
             s.coarse[l]=T(h[l]-base);
         }
@@ -629,21 +746,96 @@ private:
         }
     }
 
-    IceKind iceKind() const { return {R,seed,look.pressurePa<2000 ? .22 : 1.,look.pressurePa<2000 ? 1. : 0.}; }
+    // The wide lines of a crust are smooth from one sample of a fine tile to the next: worked out at every eighth and blended by cubics.
+    // Where two of them meet they are not, so the middle of each square is worked out too, and a square that misses it is done in full.
+    struct Wide {
+        static constexpr int kGap=kLanes;
+        static constexpr double kMiss=.04;           // of a step
+        int from=1, cells=0, across=0;               // sizes from here on are left to the samples; 1: nothing is laid
+        const IceField<Exact>* field=nullptr;
+        const Tile* tile=nullptr;
+        double R=1, n=1;
+        std::vector<std::array<double,4>> nodes;     // up, light, salt, near
+        std::vector<char> bent;
+        void off() { from=1; }
+        static std::array<double,4> weights(double t) { return {((2-t)*t-1)*t*.5,((3*t-5)*t*t+2)*.5,((4-3*t)*t+1)*t*.5,(t-1)*t*t*.5}; }
+        void exact(const std::array<Vec,kLanes>& d,IceAt<Exact>& e,Exact& near) const {
+            Three<Exact> up;
+            for (int l=0;l<kLanes;++l) { const Vec q=d[std::size_t(l)]; up.x[l]=q.x; up.y[l]=q.y; up.z[l]=q.z; }
+            near=field->lines(up*Exact(R),up,e,1,from);
+        }
+        std::array<double,4> blended(double x,double y) const {
+            const int i=std::clamp(int(std::floor(x)),-1,cells), j=std::clamp(int(std::floor(y)),-1,cells);
+            const auto u=weights(x-i), v=weights(y-j);
+            std::array<double,4> r{};
+            for (int b=0;b<4;++b) for (int a=0;a<4;++a) { const auto& q=nodes[std::size_t((j+b+1)*across+i+a+1)]; const double w=u[std::size_t(a)]*v[std::size_t(b)]; for (std::size_t c=0;c<4;++c) r[c]+=q[c]*w; }
+            return r;
+        }
+        // Squares go from -1 to `cells`: the samples outside the tile lie in the outer ones.
+        void lay(const IceField<Exact>& lines,const Tile& at,int count,double step,double radius) {
+            from=IceField<Exact>::narrow(step*kGap); field=&lines; tile=&at; R=radius; n=count; cells=count/kGap; across=cells+5;
+            if (from<=1) return;
+            nodes.resize(std::size_t(across*across)); bent.assign(std::size_t((cells+2)*(cells+2)),0);
+            std::array<Vec,kLanes> d;
+            const auto all=[&](int many,const auto& where,const auto& put) {
+                for (int g=0;g<many;g+=kLanes) {
+                    for (int l=0;l<kLanes;++l) { const auto [x,y]=where(std::min(g+l,many-1)); d[std::size_t(l)]=tile->at(x*kGap/n,y*kGap/n); }
+                    IceAt<Exact> e; Exact near(0.); exact(d,e,near);
+                    for (int l=0;l<kLanes && g+l<many;++l) put(g+l,std::array{e.up[l],e.light[l],e.salt[l],near[l]});
+                }
+            };
+            all(across*across,[&](int i) { return std::pair{double(i%across-2),double(i/across-2)}; },[&](int i,const auto& v) { nodes[std::size_t(i)]=v; });
+            const int side=cells+2;
+            all(side*side,[&](int i) { return std::pair{i%side-.5,i/side-.5}; },[&](int i,const auto& v) {
+                const auto b=blended(i%side-.5,i/side-.5);
+                bent[std::size_t(i)]=std::fabs(b[0]-v[0])>step*kMiss || std::fabs(b[1]-v[1])>.02 || std::fabs(b[2]-v[2])>.02 || std::fabs(b[3]-v[3])>.02;
+            });
+        }
+        void take(const std::array<int,kLanes>& at,int row,IceAt<Exact>& e,Exact& near) const {
+            const int side=cells+2, j=int(std::floor(double(row)/kGap));
+            std::array<Vec,kLanes> d;
+            for (int l=0;l<kLanes;++l) if (bent[std::size_t((j+1)*side+int(std::floor(double(at[std::size_t(l)])/kGap))+1)]) {
+                for (int m=0;m<kLanes;++m) d[std::size_t(m)]=tile->at(at[std::size_t(m)]/n,row/n);
+                exact(d,e,near);
+                return;
+            }
+            for (int l=0;l<kLanes;++l) { const auto b=blended(double(at[std::size_t(l)])/kGap,double(row)/kGap); e.up[l]=b[0]; e.light[l]=b[1]; e.salt[l]=std::max(b[2],0.); near[l]=std::max(b[3],0.); }
+        }
+    };
+    mutable Wide wide;
+
+    IceKind iceKind() const { return {R,seed,look.pressurePa<2000 ? .22 : 1.,look.pressurePa<2000 ? 1. : 0.,look.crust}; }
+    bool crusted() const { return look.icy && look.pressurePa<2000 && !look.sea; }
     // Ice has the last word: floes on the water, glaciers, the crust of a moon that still breaks (an old one has craters instead).
-    template<class F> void freeze(State<F>& s,const IceField<F>& field,const Three<F>& P,const Three<F>& n,double base) const {
+    template<class F> void freeze(State<F>& s,const IceField<F>& field,const Three<F>& P,const Three<F>& n,double base,const IceField<Exact>* lines=nullptr,const std::array<Vec,kLanes>& d={},const std::array<int,kLanes>* at=nullptr,int row=0) const {
         const F unit(1), zero(0);
-        s.iced=s.glaze=zero; s.icing={zero,zero,zero};
-        if (look.icy && look.pressurePa<2000 && !look.sea) {
-            const double fresh=ramp(.55,.25,look.cratered ? look.craterShare : 0);
-            if (fresh<=0) return;
-            const auto i=field.crust(P,n);
-            s.fine+=i.up*F(fresh); s.iced=F(-fresh); s.glaze=i.bare*F(fresh); s.icing=IceField<F>::color(i,zero);
+        s.iced=s.glaze=s.rime=zero; s.icing={zero,zero,zero};
+        if (crusted()) {
+            IceAt<F> i;
+            if (lines) {
+                Three<Exact> up;
+                for (int l=0;l<kLanes;++l) { const Vec q=d[std::size_t(l)]; up.x[l]=q.x; up.y[l]=q.y; up.z[l]=q.z; }
+                IceAt<Exact> e;
+                Exact near(0.);
+                if (at && wide.from>1) {
+                    wide.take(*at,row,e,near);
+                    if (wide.from<12) {
+                        IceAt<Exact> thin;
+                        const auto by=lines->lines(up*Exact(R),up,thin,wide.from);
+                        e.up+=thin.up; e.light+=thin.light; e.salt=most(e.salt,thin.salt); near=most(near,by);
+                    }
+                } else near=lines->lines(up*Exact(R),up,e);
+                i.up=F(e.up); i.light=F(e.light); i.salt=F(e.salt);
+                field.coat(P,n,F(near),i);
+            } else i=field.crust(P,n);
+            s.fine+=i.up; s.iced=-unit; s.glaze=i.bare; s.rime=i.frost; s.icing=field.tinge(i);
             return;
         }
         if (!any(s.ice>F(.004))) return;
         const F level=F(base)-s.water, h=s.coarse+s.fine+level, wet=look.sea ? pick(h<=zero,unit,zero) : zero;
-        if (const F share=wet*s.ice; any(share>F(.004))) {
+        if (floating) s.ice*=unit-wet;
+        else
+        if (const F share=wet*s.pack; any(share>F(.004))) {
             auto i=field.sea(P,n,share);
             i.up*=smooth(0,-1.5,h);                  // no cliff where the ice lies on the beach
             F top=h; Three<F> color{zero,zero,zero};
@@ -853,7 +1045,7 @@ private:
         const Three<Real> rock=color(look.rock)*((unit+tone*Real(.45)+mott*Real(.34)+finest*Real(.20))*(unit+layer*Real(.2)*smooth(.16,.42,steep)*Real(.6)));
         Three<Real> col=mix(mix(soil,rock,rocky),sand,sandy);
         if (look.sea) {
-            const Real beach=smooth(4.5,1.2,above+mid*Real(2))*smooth(.22,.05,steep)*(unit-Real(.55)*most(trees,herbMap));
+            const Real beach=smooth(4.5,1.2,above+mid*Real(2))*smooth(.22,.05,steep)*(unit-Real(.55)*most(trees,herbMap))*Real(std::min(1.,150/step));      // a beach is a hundred metres wide, not a point of a coarse tile
             const Three<Real> strand=mix(uSand,Three<Real>{Real(.36),Real(.32),Real(.25)},Real(.4));
             col=mix(col,strand*mix(Real(.62),Real(1.05),smooth(.2,2,above)),beach*Real(.85));
             sandy=most(sandy,beach); trees*=unit-beach; herbMap*=unit-beach;
@@ -866,11 +1058,11 @@ private:
             rocky=mix(rocky,s.slab,Real(near)); sandy=mix(sandy,(unit-s.slab)*Real(.55),Real(near));
         }
         Three<Real> seen{zero,zero,zero};
-        if (!maps.seen.empty()) {                    // the colour a satellite saw gives the tone, the drawn ground its pattern
+        if (maps.pictured()) {                    // the colour a satellite saw gives the tone, the drawn ground its pattern
             for (int l=0;l<kLanes;++l) {
                 double u, v;
                 onMap({double(p.n.x[l]),double(p.n.y[l]),double(p.n.z[l])},u,v);
-                const Vec c=pixels(maps.seen,maps.seenWidth,window(u,v,maps.seenWidth));
+                const Window q=window(u,v,maps.seenWidth); const Vec c=maps.seen.empty() ? pixels(maps.tones,q) : pixels(maps.seen,maps.seenWidth,q);
                 seen.x[l]=float(c.x*c.x); seen.y[l]=float(c.y*c.y); seen.z[l]=float(c.z*c.z);
             }
             const double near=ramp(8000,200,step);
@@ -885,7 +1077,7 @@ private:
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);
             Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));
-            if (!maps.seen.empty()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85));    // dry grass has the tone the satellite saw
+            if (maps.pictured()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85));    // dry grass has the tone the satellite saw
             col=mix(col,blade,grass*Real(.93));
             // Woods: their crowns from afar; near, where a viewer stands the trees, the floor under them.
             const double afar=ramp(1,3,step);
@@ -921,9 +1113,13 @@ private:
         // Ice: on land no crevasse is deep enough to show rock, but a wall is.
         const auto floating=s.iced>Real(1.5);
         const Real frozen=clamp01(s.iced)*pick(floating,unit,unit-smooth(.38,.50,steep)), glaze=s.glaze*pick(s.iced>zero,frozen,unit);
-        if (any(s.iced<zero)) { const Real on=most(zero-s.iced,zero)*Real(.72); col.x*=mix(unit,s.icing.x*Real(1/.69),on); col.y*=mix(unit,s.icing.y*Real(1/.74),on); col.z*=mix(unit,s.icing.z*Real(1/.79),on); }
+        if (any(s.iced<zero)) {
+            const auto on=s.iced<zero; const Real white=pick(on,(s.rime+s.glaze)*Real(look.crust.pure*ramp(200,2,step)),zero), l=luma(col)*Real(1.22);
+            col=mix(col,Three<Real>{l*Real(.985),l,l*Real(1.03)},white);
+            col.x*=pick(on,s.icing.x,unit); col.y*=pick(on,s.icing.y,unit); col.z*=pick(on,s.icing.z,unit);
+        }
         col=mix(col,s.icing,frozen);
-        const Real white=mix(pick(s.iced<zero,snow*(unit-glaze),snow),pick(above>zero,unit-s.glaze,zero),frozen);
+        const Real white=mix(pick(s.iced<zero,s.rime,snow),pick(above>zero,unit-s.glaze,zero),frozen);
         const Real herb=grass*(unit-sandy)*(unit-frozen), dryLand=unit-under, open=dryLand*(unit-snow)*(unit-frozen);
         const auto byte=[](float v) { return std::uint8_t(std::clamp(v,0.f,1.f)*255+.5f); };
         // Rock above 700 C glows. Its light is counted as a share of the star's, by Planck's law at 610, 550 and 465 nm, so that it stands in the colour.

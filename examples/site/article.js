@@ -23,8 +23,8 @@ const STOPS={
   earth:[[-22,120,3800],[5,-150,10500],[29,86.5,3000],[-4,-61,4200]],
   moon:[null,[32,-16,2400],[0,180,4200],[-86,0,1100]],
   mars:[[82,-30,3000],[24,-62,2300],[18.65,-133.8,1500],[-9,-70,2700],[-5.4,137.8,700]],
-  ceres:[null,0],vesta:[null,0],phobos:[0],jupiter:[null,1,null],io:[null,1],europa:[0,2],ganymede:[null,2],callisto:[0,null],
-  saturn:[null,null,[80,0,50000]],titan:[null,1,0],enceladus:[0,null],mimas:[0],iapetus:[0,null],uranus:[null,null,1],triton:[null,0],pluto:[null,0,null],charon:[0],
+  ceres:[null,0],vesta:[null,0],phobos:[0],jupiter:[null,1,null],io:[null,2],europa:[1,3],ganymede:[null,2],callisto:[0,null],
+  saturn:[null,null,[80,0,50000]],titan:[null,1,0],enceladus:[0,null],mimas:[0],iapetus:[0,null],uranus:[null,null,1],triton:[null,[-57,28,300]],pluto:[null,0,null],charon:[0],
 };
 // The height of Olympus Mons along the line from west to east (MOLA), every 16 km from 320 km west of the top, km; and Everest beside it.
 const OLYMPUS=[0,.8,2.5,5,7.1,7.7,8.2,9,9.9,10.8,11.6,12.6,13.7,15.1,16.1,17.6,18.6,19.6,19.9,19.2,18.5,18.4,18.5,20,19.7,18.7,17.3,15.7,14.1,12.3,10.9,9.3,7.6,6.2,4.9,3.1,2,1.4,1.1,.8,0];
@@ -164,13 +164,13 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
     dock.hidden=false;dock.setAttribute('aria-label',T('Колесо миров'));dock.innerHTML=out.map(m=>`<button type="button" data-world="${esc(m.id)}" class="${near.includes(m)?'moon':''}"${m.id===w.id?' aria-current="true"':''}><img src="${esc(m.thumb)}" alt=""><span>${esc(m.title)}</span></button>`).join('')+(o?`<button type="button" data-world="${esc(o.id)}" class="set"><img src="${esc(o.thumb)}" alt=""><span>${esc(T(other[1]))}</span></button>`:'');
     const on=dock.querySelector('[aria-current]');if(on)dock.scrollLeft=on.offsetLeft-dock.clientWidth/2+on.offsetWidth/2;
   }
-  function clean(){stopGlide();clearTimeout(rest);kept=null;grown.disconnect();for(const f of watch)f();watch=[];if(life)life.close();life=time=null;if(aged){aged=false;age()(null);}clearTimeout(aim.wait);cancelAnimationFrame(run);cancelAnimationFrame(pinning);pins.hidden=film.hidden=true;list=[];current=null;posed=undefined;box.classList.remove('dense','aging');if(el.contains(gauges))home.insertBefore(gauges,after);el.textContent='';}
+  function clean(){stopGlide();clearTimeout(rest);kept=null;grown.disconnect();for(const f of watch)f();watch=[];if(life)life.close();life=time=null;if(aged){aged=false;if(!window.GenesisEpochs)age()(null);}clearTimeout(aim.wait);cancelAnimationFrame(run);cancelAnimationFrame(pinning);pins.hidden=film.hidden=true;list=[];current=null;posed=undefined;box.classList.remove('dense','aging');if(el.contains(gauges))home.insertBefore(gauges,after);el.textContent='';}
   async function show(w,species){
     const me=++turn,same=now&&now.id===w.id;now=w;clean();if(!same)scroller().scrollTop=0;el.classList.remove('in');void el.offsetWidth;el.classList.add('in');
     const top=part('opening','',`<h2></h2><p class="lead"></p>`,{film:{img:w.thumb,name:w.title}}),about=w.about||w.line||'';top.querySelector('h2').textContent=w.title;
     top.querySelector('.lead').outerHTML=fold(about).replace('<p>','<p class="lead">');list=[top];track();root.classList.add('paged');
     const [told,all,craft]=await Promise.all([json(`stories/${T.code}.json`),family(w),S.craft&&(w.solar||w.set==='solar')?json('craft/index.json').then(i=>i&&i[w.id]?json(`craft/${w.id}.json`):null):null]);if(me!==turn)return;
-    const text=told&&(told[w.id]||told[w.like])||[],stops=STOPS[w.id]||[],spots=w.swarm?[]:(w.highlights||[]).map((h,i)=>({h,i,pose:h.lat!=null?[h.lat,h.lon,h.distanceKm||w.radiusKm]:null})).filter(p=>p.h.text);
+    const text=told&&(told[w.id]||told[w.like])||[],stops=STOPS[w.id]||[],spots=w.swarm?[]:(w.highlights||[]).map((h,i)=>({h,i,pose:h.lat!=null?[h.lat,h.lon,h.distanceKm||w.radiusKm]:h.go&&h.go.lat!=null?[...(h.mark||[h.go.lat,h.go.lon]),Math.max(h.go.distance/1000,w.radiusKm*.2)]:null})).filter(p=>p.h.text);
     const down=(p,i)=>p||i!=null?`<button type="button" class="flyto" ${p?`data-dive="${p.join()}"`:`data-place="${i}"`}>${esc(T('Подлететь'))}</button>`:'';
     text.forEach(([h,...p],i)=>{const q=stops[i],spot=typeof q==='number'?spots.find(x=>x.i===q):null,pose=spot?spot.pose:Array.isArray(q)?q:null,fig=FIGURES[w.id]&&FIGURES[w.id][i];if(spot)spots.splice(spots.indexOf(spot),1);
       const s=part('story'+i,h,p.map(fold).join('')+down(pose,spot?spot.i:null),{pose,film:pose?{at:pose,name:h}:{img:w.thumb,name:h}});if(fig){const a=document.createElement('aside');a.className='figure glass';a.innerHTML=fig(h);s.append(a);}if(spot)s.dataset.pin=T(spot.h.title);});
@@ -187,14 +187,14 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
     const others=all.filter(m=>m.id!==w.id);
     if(others.length){const t=w.parent||w.kind!=='planet'?T('Рядом'):T('Спутники');part('family',t,`<div>${others.slice(0,24).map(m=>`<button type="button" data-world="${esc(m.id)}"><img src="${esc(m.thumb)}" alt="" loading="lazy" width="64" height="64"><span>${esc(m.title)}</span></button>`).join('')}</div>`,{dense:others.length>8,film:{img:others[0].thumb,name:t}});}
     if(w.atlas)living(w,me,species);
-    if(w.caption||w.links&&w.links.length)part('sources',T('Откуда это известно'),`${w.caption?`<p>${esc(T(w.caption))}</p>`:''}${(w.links||[]).map(u=>`<p><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''))}</a></p>`).join('')}`);
+    part('sources',T('Откуда это известно'),`${w.caption?`<p>${esc(T(w.caption))}</p>`:''}${w.id==='earth'?'<p lang="en">© OpenStreetMap contributors, Overture Maps Foundation (ODbL) · ESA WorldCover (CC BY 4.0) · adsb.lol (ODbL)</p>':''}${(w.links||[]).map(u=>`<p><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,'').replace(/\/$/,''))}</a></p>`).join('')}<p><a href="https://github.com/chromealex/AIVERSE-SDK-GENESIS/blob/main/examples/solar/CREDITS.md">${T('Авторы снимков, карт и каталогов')}</a> · <a href="LICENSE.txt">${T('Условия использования: продавать нельзя')}</a></p>`);
     shelf(w,all);strip();
   }
   // What the model says about life here. Everything heavy waits until the reader comes near it.
   function living(w,me,species){
     const p=w.atlas,base=`atlas/${p.slug}/`,beast=p.crew&&p.crew[0]?{img:base+p.crew[0],cls:'whole'}:{icon:ICON.living};
     if(p.ages){const s=part('ages','','',{dense:!(age&&age()),film:{img:w.thumb,name:T('Эволюция'),cls:'young'}});const slot=document.createElement('section');s.words.append(slot);
-      near(s,async()=>{try{await script('atlas/time.js');if(me!==turn)return;time=window.GenesisTime.mount(slot,age&&age()?{age:t=>{aged=t!=null;age()(t,base);}}:{});const notes=new MutationObserver(()=>{const f=slot.querySelector('.gt-in>.gt-foot');if(f){const d=document.createElement('details');d.className='gt-more';d.innerHTML=`<summary>${esc(T('Подробнее'))}</summary>`;f.replaceWith(d);d.append(f);}});notes.observe(slot,{childList:true});watch.push(()=>notes.disconnect());time.show({base});}catch(e){console.warn(e);s.hidden=true;strip();}});}
+      near(s,async()=>{try{await script('atlas/time.js');if(me!==turn)return;time=window.GenesisTime.mount(slot,age&&age()?{age:t=>{aged=t!=null;age()(t,base);}}:{});const notes=new MutationObserver(()=>{const f=slot.querySelector('.gt-in>.gt-foot');if(f){const d=document.createElement('details');d.className='gt-more';d.innerHTML=`<summary>${esc(T('Подробнее'))}</summary>`;f.replaceWith(d);d.append(f);}});notes.observe(slot,{childList:true});watch.push(()=>notes.disconnect());time.show({base}).then(()=>{const m=window.GenesisEpochs&&GenesisEpochs.t;if(m!=null&&time)time.go(m);});}catch(e){console.warn(e);s.hidden=true;strip();}});}
     if(S.walks&&S.walks.includes(p.slug)){const s=part('walk','','',{dense:true,film:{...beast,name:T('Звери')}});
       near(s,async()=>{try{const {walk}=await import('./walk.js'+V);if(me!==turn)return;const q=await walk(s.words,p.slug);if(!q){s.hidden=true;strip();}else if(me!==turn)q.close();else watch.push(()=>q.close());}catch(e){console.warn(e);s.hidden=true;strip();}});}
     if(p.stage==='animals'&&S.gravity){const s=part('weight','','',{dense:true});near(s,async()=>{try{await script('weight.js');if(me!==turn)return;const stop=await window.GenesisWeight(s.words,p);if(me!==turn)stop();else watch.push(stop);}catch(e){console.warn(e);s.hidden=true;}});}

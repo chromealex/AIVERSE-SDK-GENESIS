@@ -62,8 +62,8 @@ vec3 siltAxes(vec3 p){ return vec3(dot(p,sX.xyz),dot(p,sY.xyz),dot(p,sZ.xyz)); }
 vec4 siltGrid(vec3 q){ vec3 u=(q-sAt.xyz)*sAt.w*vec3(sX.w,sY.w,sZ.w); if(any(lessThan(u,vec3(0.)))||any(greaterThan(u,vec3(1.)))) return vec4(0.); vec3 e=min(u,1.-u); return textureLod(GRID,u,0.)*smoothstep(0.,.06,min(e.x,e.z)); }
 // Extinction per metre at a place along the axes of the lattice; foot: a pixel there.
 float siltAt(vec3 q,float foot){ vec4 g=siltGrid(q); if(g.a<=.004) return 0.; vec3 n=(q+sDrift.xyz-g.rgb/g.a)*sDrift.w; float l=max(log2(foot*sDrift.w*64.),0.);
-  float a=textureLod(FLUFF,n,l).r, b=textureLod(FLUFF,n*3.1+vec3(.3,.7,.1),l+1.6).r, c=a*.60+b*.40, s=1.-exp(-g.a*.75), lo=.66-s*.46;      // billows with thin places between them; the thin edge of a cloud falls into wisps
-  return min(g.a,1.6)*2.3*smoothstep(lo,lo+.34,c)*(.30+1.25*b); }
+  float a=textureLod(FLUFF,n,l).r, b=textureLod(FLUFF,n*2.7+vec3(.3,.7,.1),l+1.43).r, e=textureLod(FLUFF,n*6.9+vec3(.6,.2,.8),l+2.79).r, c=a*.50+b*.32+e*.18, s=1.-exp(-g.a*.55), lo=.61-s*.30;      // billows with thin places between them; the thin edge of a cloud falls into wisps
+  return min(g.a,1.5)*3.3*smoothstep(lo,lo+.26,c)*(.20+1.0*b+.6*e); }
 float siltSoft(vec3 q){ return siltGrid(q).a*1.15; }
 )";
     static constexpr const char* kMarch=R"(
@@ -77,7 +77,7 @@ void main(){ vec3 d=lensRay(vUv), D=siltAxes(d); float end=min(groundFar(vUv,d),
   // Nine parts of a step in nine neighbours, a magic square: the picture takes the mean of just such a square, and no pattern is left.
   // First where on the way there is anything at all: the steps go there and not into clear water.
   if(t1>t0){ float e=(t1-t0)/float(LOOKS), f0=1e9, f1=-1.; for(int n=0;n<LOOKS;n++){ float t=t0+(float(n)+j2)*e; if(siltGrid(D*t).a>.004){ f0=min(f0,t-e); f1=max(f1,t+e); } } t0=max(t0,f0); t1=min(t1,f1); }
-  if(t1>t0){ float len=t1-t0, was=0.; for(float n=0.;n<STEPS;n++){ float k0=n/STEPS, k1=(n+1.)/STEPS, k=(n+j)/STEPS, t=t0+len*mix(k,k*k,.55), dt=len*(mix(k1,k1*k1,.55)-mix(k0,k0*k0,.55)); vec3 p=d*t, q=D*t; float m=siltAt(q,max(t*uB.w*2.,dt*.7))*smoothstep(.06,.5,t); if(m<=0.) continue;
+  if(t1>t0){ float len=t1-t0, was=0.; for(float n=0.;n<STEPS;n++){ float k0=n/STEPS, k1=(n+1.)/STEPS, k=(n+j)/STEPS, t=t0+len*mix(k,k*k,.55), dt=len*(mix(k1,k1*k1,.55)-mix(k0,k0*k0,.55)); vec3 p=d*t, q=D*t; float m=siltAt(q,max(t*uB.w*2.,dt*.22))*smoothstep(.06,.5,t); if(m<=0.) continue;
       float al=1.-exp(-m*dt); vec3 l, c=vec3(0.), lost=exp(-uLost.rgb*t);
       if(lLamp.w>0.){ vec3 I=lampOn(p,l); if(max(I.g,I.b)>1e-5){ float o1=siltShade(q,siltAxes(l),length(lLamp.xyz-p),j), f=dot(d,l); L+=T*al*sColour.rgb*I*lampSees(p)*(exp(-o1*1.5)*(.75+.35*f*f)+.20*exp(-o1*.35))*.19*lost; } }
       if(dark<.98){ float o2=siltShade(q,sunQ,3.,j), f=dot(d,sun); c=dayAt(p)*sColour.rgb*(exp(-o2*1.05)*(.6+.9*pow(max(f,0.),6.))+.46*exp(-o2*.3))*.40; S+=T*al*(c*lost); }

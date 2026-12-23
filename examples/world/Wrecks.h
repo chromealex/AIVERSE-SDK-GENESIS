@@ -11,7 +11,10 @@
 //   grown     rusticles, fallen flakes and clods: a hull only says where each stands, the shapes are one set for all (wreck/rusticles.bin).
 //             Every one is drawn as finely as it is near, so what one swims up to is round and porous and the file of a hull stays small
 //
-//   wrecks.askModel=[](const std::string& name) {...};      later  wrecks.model(dev, name, bytes, size);     models/<name>.glb, whole
+//   twins     every model has a light one of some hundreds of kilobytes (tools/places/light.py). It is asked for first and shown until the
+//             whole one is there; the whole one is asked for near the eye only and given back when the eye has long gone away
+//
+//   wrecks.askModel=[](const std::string& name, bool whole) {...};      later  wrecks.model(dev, name, whole, bytes, size);
 //
 // Add it before the sea. Water thin enough to see a whole ship is Sea::thin().
 #include "../../tools/macro/EngineGlsl.h"
@@ -38,11 +41,11 @@ public:
         /// float wreckShade(vec3 place, vec3 normal): 1 in the sun. bind() sets its textures and blocks; U0 is ours.
         std::string glsl; int textures=0; std::function<void(gfx::Device&, const Frame&)> bind;
     };
-    struct Part { std::string model; Vec up, side, bow; double eye[3]{}, look[3]{}, rust=1; };      // axes: port, up, bow in the body's
+    struct Part { std::string model; Vec up, side, bow; double eye[3]{}, look[3]{}, near=0, rust=1, growth=1; };      // axes: port, up, bow in the body's
     struct Place { std::string id, name, kind; Vec at; double depth=0; int rank=0; std::vector<Part> parts; };
 
     explicit Wrecks(Hooks h) : h_(std::move(h)) {}
-    std::function<void(const std::string&)> askModel;
+    std::function<void(const std::string&, bool)> askModel;
     const char* name() const override { return "wrecks"; }
     const std::string& error() const { return error_; }
     /// The host wants the normal of the ground in groundMarks while under water (Undersea::normals).
@@ -68,7 +71,9 @@ public:
                 const double h=j.number(s+"heading")*planet::kPi/180;
                 a.bow=north*std::cos(h)+east*std::sin(h); a.side=planet::cross(a.up,a.bow);
                 a.rust=j.number(s+"rust",1);                                                // how far rust has come, 1 as on the Titanic
+                a.growth=j.number(s+"growth",1);                                            // how much the sea has settled on it, 1 after decades
                 for (int c=0;c<3;++c) { a.eye[c]=j.number(s+"eye."+std::to_string(c)); a.look[c]=j.number(s+"look."+std::to_string(c)); }
+                a.near=j.number(s+"near");                                                  // light.py: so much of the way from eye to look and the lamp reaches it
                 q.parts.push_back(std::move(a));
             }
             places_.push_back(std::move(q));
@@ -80,14 +85,37 @@ public:
         std::vector<planet::Seabed::Deep> d; for (const auto& p:places_) if (!p.parts.empty()) d.push_back({p.at,p.depth}); return d;
     }
     /// Where a diver looks at a part from, metres from the body's centre. False when there is nothing to dive to.
-    bool view(const std::string& id, int part, Vec& eye, Vec& look) {
-        for (const auto& p:places_) if (p.id==id) {
-            if (part<0 || std::size_t(part)>=p.parts.size()) return false;
-            const Part& a=p.parts[std::size_t(part)]; const Vec o=a.up*(bed_-p.depth);
-            eye=o+a.side*a.eye[0]+a.up*a.eye[1]+a.bow*a.eye[2]; look=o+a.side*a.look[0]+a.up*a.look[1]+a.bow*a.look[2];
-            ask(a.model); return true;
+    /// `dark`: with nothing but the searchlight one comes nearer along the line of sight, as far as the file says; the model need not be there yet.
+    bool view(const std::string& id, int part, Vec& eye, Vec& look, bool dark=false) {
+        const Part* found=find(id,part); if (!found) return false;
+        const Part& a=*found; Vec o; for (const auto& p:places_) if (p.id==id) o=a.up*(bed_-p.depth);
+        eye=o+a.side*a.eye[0]+a.up*a.eye[1]+a.bow*a.eye[2]; look=o+a.side*a.look[0]+a.up*a.look[1]+a.bow*a.look[2];
+        if (dark) eye=eye+(look-eye)*a.near;
+        chosen_=a.model; ask(chosen_,false); return true;
+    }
+    /// How far the loading of a part is: -1 lost, 0 on its way, 1 the light twin stands there, 2 the whole model.
+    int state(const std::string& id, int part) const {
+        const Part* a=find(id,part); if (!a) return -1;
+        const auto l=hulls_.find(a->model), w=whole_.find(a->model);
+        if (w!=whole_.end() && w->second.state==Hull::Ready) return 2;
+        if (l!=hulls_.end() && l->second.state==Hull::Ready) return 1;
+        return l!=hulls_.end() && l->second.state==Hull::Lost && w!=whole_.end() && w->second.state==Hull::Lost ? -1 : 0;
+    }
+    /// Once more after a failure.
+    void again(const std::string& id, int part) {
+        const Part* a=find(id,part); if (!a) return;
+        for (auto* all:{&hulls_,&whole_}) if (const auto h=all->find(a->model); h!=all->end() && h->second.state==Hull::Lost) all->erase(h);
+        ask(a->model,false);
+    }
+    /// The highest point of the hulls round a place over the bed there, metres; 0 where nothing stands. For a way that leads over them.
+    double top(int body, Vec d, double round) const {
+        double best=0; if (body!=body_) return best;
+        for (const auto& p:places_) for (const auto& a:p.parts) {
+            const auto h=hulls_.find(a.model); if (h==hulls_.end() || h->second.state!=Hull::Ready) continue;
+            const Vec r=(d-a.up)*(bed_-p.depth); const double x=planet::dot(r,a.side), z=planet::dot(r,a.bow), far=h->second.radius+round; if (x*x+z*z>far*far) continue;
+            for (const auto& q:h->second.skin) if ((q[0]-x)*(q[0]-x)+(q[2]-z)*(q[2]-z)<round*round) best=std::max(best,double(q[1]));
         }
-        return false;
+        return best;
     }
     /// Places in the picture: x and y in shares of it from the upper left corner, metres to them. Those behind the body are left out.
     struct Mark { int place; float x, y; double distance; };
@@ -105,16 +133,20 @@ public:
         return o;
     }
 
-    /// A model came: a GLB of tools/places/wrecks.py. False when it is broken.
-    bool model(gfx::Device& dev, const std::string& name, const std::uint8_t* bytes, std::size_t size) {
-        Hull h; std::vector<Point> points; std::vector<std::uint32_t> index;
-        h.state=read(bytes,size,points,index,h) ? Hull::Ready : Hull::Lost; if (h.state==Hull::Ready) thin(points,index,h);
+    /// A model came: a GLB of tools/places, or its light twin. False when it is broken.
+    bool model(gfx::Device& dev, const std::string& name, bool whole, const std::uint8_t* bytes, std::size_t size) {
+        Hull h; std::vector<Point> points; std::vector<std::uint32_t> index; auto& all=whole ? whole_ : hulls_;
+        h.state=read(bytes,size,points,index,h) ? Hull::Ready : Hull::Lost;
+        // What the lamps, the swimmer and the way over it need to know of a hull is taken from the light one: it is always there, and quickly read.
+        const auto light=hulls_.find(name); const bool base=!whole || light==hulls_.end() || light->second.state!=Hull::Ready;
+        if (h.state==Hull::Ready && base) thin(points,index,h); if (!base) h.skin.clear();
         if (h.state==Hull::Ready) {
             gfx::BufferDesc b; b.size=points.size()*sizeof(Point); b.data=points.data(); b.label="wreck"; h.points=dev.createBuffer(b);
             b.type=gfx::BufferType::Index; b.size=index.size()*4; b.data=index.data(); h.index=dev.createBuffer(b); h.count=std::uint32_t(index.size());
         }
-        free(dev,hulls_[name]); hulls_[name]=std::move(h);
-        return hulls_[name].state==Hull::Ready;
+        shown_.clear(); free(dev,all[name]); auto& to=all[name]; to=std::move(h);
+        if (to.state!=Hull::Ready && !whole) ask(name,true);          // no twin: the whole one at once
+        return to.state==Hull::Ready;
     }
     /// For a check without a video card: triangles of a model, 0 when it does not open; the length of its hull in metres.
     static std::size_t count(const std::uint8_t* bytes, std::size_t size, double& length) {
@@ -141,26 +173,26 @@ public:
         const Vec look=Lens::of(f).z*-1;
         for (const auto& s:shown_) {
             const Vec r=f.eye-s.at; const double p[3]={planet::dot(r,s.part->side),planet::dot(r,s.part->up),planet::dot(r,s.part->bow)}, d[3]={planet::dot(look,s.part->side),planet::dot(look,s.part->up),planet::dot(look,s.part->bow)};
-            for (const auto& q:s.hull->skin) { const double x=q[0]-p[0], y=q[1]-p[1], z=q[2]-p[2], along=x*d[0]+y*d[1]+z*d[2]; const double far=x*x+y*y+z*z; if (along<=.1 || along*along<.78*far) continue; near=std::min(near,far); if (along<best && along*along>.955*far) best=along; }
+            for (const auto& q:s.base->skin) { const double x=q[0]-p[0], y=q[1]-p[1], z=q[2]-p[2], along=x*d[0]+y*d[1]+z*d[2]; const double far=x*x+y*y+z*z; if (along<=.1 || along*along<.78*far) continue; near=std::min(near,far); if (along<best && along*along>.955*far) best=along; }
         }
         return near>1e8 ? 1e9 : best>1e8 ? std::sqrt(near)*1.5 : std::sqrt(best*std::sqrt(near));
     }
     /// Hulls near a place for the light that goes from surface to surface (Stage::solids): cells of half a metre are fine enough for it.
     void solids(Vec place, double reach, Solids& out) const {
         for (const auto& s:shown_) {
-            const Vec r=s.at-place; const auto& a=*s.part; std::uint32_t paint[4]; for (int k=0;k<4;++k) paint[k]=out.paint(kBare[k]);
+            const Vec r=s.at-place; const auto& a=*s.part; std::uint32_t paint[6]; for (int k=0;k<6;++k) paint[k]=out.paint(kBare[k]);
             const auto put=[&](const std::array<float,3>& q) { const Vec v=r+a.side*double(q[0])+a.up*double(q[1])+a.bow*double(q[2]); return aiverse::render::float3{float(v.x),float(v.y),float(v.z)}; };
             const double c[3]={-planet::dot(r,a.side),-planet::dot(r,a.up),-planet::dot(r,a.bow)};
-            for (const auto& t:s.hull->coarse) {
-                const auto& q=s.hull->corners[t[0]]; if (std::fabs(q[0]-c[0])>reach || std::fabs(q[1]-c[1])>reach || std::fabs(q[2]-c[2])>reach) continue;
-                out.add(put(q),put(s.hull->corners[t[1]]),put(s.hull->corners[t[2]]),paint[t[3]]);
+            for (const auto& t:s.base->coarse) {
+                if (!s.base->near(t,c,reach)) continue;
+                out.add(put(s.base->corners[t[0]]),put(s.base->corners[t[1]]),put(s.base->corners[t[2]]),paint[t[3]]);
             }
         }
     }
-    void lost(const std::string& name) { hulls_[name].state=Hull::Lost; }
+    void lost(const std::string& name, bool whole) { (whole ? whole_ : hulls_)[name].state=Hull::Lost; if (!whole) ask(name,true); }
 
     bool init(gfx::Device& dev) override {
-        const std::string vs=std::string(kPlaceGlsl)+kBlock+kVertex, look=std::string(kBlock)+kNoiseGlsl+kFinish, lit=h_.glsl+skins(h_.textures,3,false)+look+kLit, sheet=skins(0,1,false)+look+kSheet, close=skins(0,1,true)+look+kSheet;
+        const std::string vs=std::string(kPlaceGlsl)+kBlock+kVertex, look=std::string(kBlock)+kNoiseGlsl+kFinish, lit=h_.glsl+skins(h_.textures,3,false)+look+kLit, sheet=skins(0,1,false)+look+kSheet, close=skins(0,1,true)+look+kSheet, cast=std::string(kNoiseGlsl)+kCast;
         const auto make=[&](const std::string& f, int textures, int blocks, const char* label, int kind, bool grown=false) {
             const std::string v=(kind==2 ? "#define WRECK_CAST\n" : "")+(grown ? "#define WRECK_GROWN\nuniform highp sampler2D tex"+std::to_string(textures-1)+";\n#define PLACES tex"+std::to_string(textures-1)+"\n" : std::string())+vs;      // the sun's map is flat: no place() there
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=textures; s.uniformSlots=blocks; s.label=label;
@@ -171,15 +203,13 @@ public:
             if (kind==1) { p.colorFormat=gfx::PixelFormat::RGBA16F; p.colorAttachmentCount=2; p.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; }
             if (kind==2) { p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; }
             const auto h=dev.createPipeline(p); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h; };
-        lit_=make(lit,h_.textures+2,4,"wrecks",0); bare_=make(sheet,2,2,"wrecks sheet",1); near_=make(close,2,2,"wrecks close",1); cast_=make("void main() {}\n",0,1,"wrecks shadow",2);
-        grownLit_=make(lit,h_.textures+3,4,"rusticles",0,true); grownBare_=make(sheet,3,2,"rusticles sheet",1,true); grownNear_=make(close,3,2,"rusticles close",1,true); grownCast_=make("void main() {}\n",1,1,"rusticles shadow",2,true);
-        gfx::TextureDesc d; d.width=d.height=kSide; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=kSkins; d.mipLevels=11; d.mipmaps=true;
-        d.label="wreck forms"; form_=dev.createTexture(d); d.label="wreck looks"; look_=dev.createTexture(d);
-        d={}; d.width=kRow*4; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="rusticle places"; grownAt_=dev.createTexture(d);
+        lit_=make(lit,h_.textures+2,4,"wrecks",0); bare_=make(sheet,2,2,"wrecks sheet",1); near_=make(close,2,2,"wrecks close",1); cast_=make(cast,0,1,"wrecks shadow",2);
+        grownLit_=make(lit,h_.textures+3,4,"rusticles",0,true); grownBare_=make(sheet,3,2,"rusticles sheet",1,true); grownNear_=make(close,3,2,"rusticles close",1,true); grownCast_=make(cast,1,1,"rusticles shadow",2,true);
+        sheets(dev,1); gfx::TextureDesc d; d.width=kRow*4; d.height=kRows; d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.label="rusticle places"; grownAt_=dev.createTexture(d);
         return lit_.valid() && bare_.valid() && near_.valid() && cast_.valid() && form_.valid() && look_.valid() && grownLit_.valid() && grownBare_.valid() && grownNear_.valid() && grownCast_.valid();
     }
 
-    void prepare(gfx::Device& dev, const Frame& f) override { if (f.body==body_) { choose(f); grow(dev,f); } }
+    void prepare(gfx::Device& dev, const Frame& f) override { forget(dev,f.seconds); if (f.body==body_) { choose(f); grow(dev,f); } }
     void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override {
         if (f.body!=body_) return;
         choose(f); grow(dev,f);         // this pass comes before prepare()
@@ -194,15 +224,16 @@ public:
         double best=1e300; if (body!=body_) return best;
         for (const auto& s:shown_) {
             const Vec r=eye-s.at; const double p[3]={planet::dot(r,s.part->side),planet::dot(r,s.part->up),planet::dot(r,s.part->bow)};
-            for (const auto& q:s.hull->skin) { const double x=p[0]-q[0], y=p[1]-q[1], z=p[2]-q[2]; best=std::min(best,x*x+y*y+z*z); }
+            for (const auto& q:s.base->skin) { const double x=p[0]-q[0], y=p[1]-q[1], z=p[2]-q[2]; best=std::min(best,x*x+y*y+z*z); }
         }
         return best<1e299 ? std::max(std::sqrt(best)*.7,.05) : best;
     }
     bool roams(int body) const override { return body==body_ && !shown_.empty(); }
+    int host() const override { return body_; }
     double ready() const override { return wanted_ ? double(wanted_-waiting_)/wanted_ : 1; }
     /// The surfaces: skin.json of examples/world/wreck once, then both pictures of each, 1024 x 2048 RGBA8 straight alpha as they are in the files.
     std::vector<std::string> skins(const std::string& text) {
-        const planet::Json j(text); std::vector<std::string> names{"curtain","crust","paint","planks","litter"}; static_assert(kSkins==5);
+        const planet::Json j(text); std::vector<std::string> names{"curtain","crust","paint","planks","litter","frost","lime","serpent"}; static_assert(kSkins==8);
         for (std::size_t i=0;i<names.size();++i) {
             const auto p=names[i]+"."; const auto n=[&](const std::string& k, double other=0) { return float(j.number(p+k,other)); }; const auto at=[&](const char* k, int c) { return n("packed."+std::string(k)+"."+std::to_string(c)); };
             const auto four=[&](const char* k) { return float4{at(k,0),at(k,1),at(k,2),at(k,3)}; };
@@ -215,19 +246,34 @@ public:
         }
         return names;
     }
-    bool skin(gfx::Device& dev, int i, const std::uint8_t* form, const std::uint8_t* look) {
-        if (i<0 || i>=kSkins || !form_.valid()) return false; bool good=true;
+    /// `side`: of the largest level in the pictures. The small ones come first; the levels they lack are drawn from their largest, smoothly.
+    bool skin(gfx::Device& dev, int i, const std::uint8_t* form, const std::uint8_t* look, int side=kSide) {
+        if (i<0 || i>=kSkins || side<1 || side>kSide) return false; bool good=true;
+        if (side<kSide && skin_.form[i].w>0) return true;      // the fine ones are there already
+        if (side_<kSide && !sheets(dev,kSide)) return false;
         for (int level=0,size=kSide;size>0;++level,size/=2) for (int k=0;k<2;++k) {
-            gfx::TextureUploadDesc d; d.mipLevel=level; d.arrayLayer=i; d.width=d.height=size; d.rowPitchBytes=kSide*4; d.data=(k ? look : form)+std::size_t(2*kSide-2*size)*kSide*4;
+            const std::uint8_t* from=k ? look : form; std::vector<std::uint8_t> wide;
+            gfx::TextureUploadDesc d; d.mipLevel=level; d.arrayLayer=i; d.width=d.height=size;
+            if (size>side) { wide=widen(from,side,size); d.rowPitchBytes=size*4; d.data=wide.data(); } else { d.rowPitchBytes=side*4; d.data=from+std::size_t(2*side-2*size)*side*4; }
             good=dev.updateTextureRegion(k ? look_ : form_,d) && good;
         }
         skin_.form[i].w=good; return good;
     }
-    static constexpr int kSkins=5, kSide=1024;
+    /// A tile of side x side drawn larger, its edges meeting each other.
+    static std::vector<std::uint8_t> widen(const std::uint8_t* from, int side, int size) {
+        std::vector<std::uint8_t> o(std::size_t(size)*size*4); const int times=size/side;
+        for (int y=0;y<size;++y) for (int x=0;x<size;++x) {
+            const int u=(2*x+1)*128/times-128, v=(2*y+1)*128/times-128, a=(u>>8)&(side-1), b=(v>>8)&(side-1), p=u&255, q=v&255, a1=(a+1)&(side-1), b1=(b+1)&(side-1);
+            for (int c=0;c<4;++c) { const auto at=[&](int i, int j) { return int(from[(std::size_t(j)*side+i)*4+c]); };
+                o[(std::size_t(y)*size+x)*4+c]=std::uint8_t(((at(a,b)*(256-p)+at(a1,b)*p)*(256-q)+(at(a,b1)*(256-p)+at(a1,b1)*p)*q+32768)>>16); }
+        }
+        return o;
+    }
+    static constexpr int kSkins=8, kSide=1024;      // the last three are those of the Lost City
     int hulls() const { return int(shown_.size()); }
     void shutdown(gfx::Device& dev) override {
-        for (auto& [n,h]:hulls_) free(dev,h);
-        hulls_.clear(); shown_.clear();
+        for (auto* all:{&hulls_,&whole_}) { for (auto& [n,h]:*all) free(dev,h); all->clear(); }
+        shown_.clear();
         for (auto* t:{&form_,&look_,&grownAt_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; }
         for (auto* b:{&shapePoints_,&shapeIndex_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; }
         for (auto* p:{&lit_,&bare_,&near_,&cast_,&grownLit_,&grownBare_,&grownNear_,&grownCast_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
@@ -236,17 +282,35 @@ public:
     }
 
 private:
-    static constexpr double kAsk=2e4, kDrawn=2500;      // metres: a model is asked for, a hull is drawn at all
+    /// The surfaces, 56 MB: a texel of each until the first wreck is asked for.
+    bool sheets(gfx::Device& dev, int side) {
+        for (auto* t:{&form_,&look_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; }
+        gfx::TextureDesc d; d.width=d.height=side; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=kSkins; d.mipLevels=side>1 ? 11 : 1; d.mipmaps=side>1;
+        d.label="wreck forms"; form_=dev.createTexture(d); d.label="wreck looks"; look_=dev.createTexture(d);
+        side_=side; return form_.valid() && look_.valid();
+    }
+    int side_=0;
+    static constexpr double kAsk=2e4, kDrawn=2500, kWhole=260;      // metres: a model is asked for, a hull is drawn at all, the whole one is worth its megabytes
     struct Point { float at[3], rise; std::uint8_t normal[4], tint[4]; };      // tint.w: 0 sound, 1 eaten away
     //      // rise: metres above the keel along the plates of a hull, 0 elsewhere; normal.w: number of the finish
     struct Grown { float at[3]; std::int16_t axes[9]; std::uint8_t shape, finish, tint[3], none; };        // one that hangs or lies: place, its axes with their lengths in 1/8192 m
     static_assert(sizeof(Grown)==36);
+    /// Metres it is seen by.
+    static double extent(const Grown& g) {
+        double size=0; for (int k=0;k<9;k+=3) size=std::max(size,(std::abs(g.axes[k])+std::abs(g.axes[k+1])+std::abs(g.axes[k+2]))/8192.);
+        return g.shape>=30 && g.shape<37 ? size*.45 : size;                     // a stream is long but thin
+    }
     struct Level { std::uint32_t first, count; };
     struct Heap { std::size_t hull; std::uint32_t level, first, count; };                       // so many of one shape in the texture of places
     static constexpr int kRow=256, kRows=192;
-    struct Hull { enum State { Asked, Ready, Lost } state=Asked; gfx::BufferHandle points, index; std::uint32_t count=0; double radius=1; std::vector<std::array<float,3>> skin, corners; std::vector<std::array<std::uint32_t,4>> coarse; std::vector<Grown> grown; };      // coarse: three corners and the paint of kBare
-    struct Shown { const Place* place; const Part* part; const Hull* hull; Vec at; };
-    inline static const aiverse::render::float3 kBare[4]{{.17f,.115f,.075f},{.24f,.13f,.065f},{.20f,.17f,.13f},{.33f,.29f,.22f}};      // steel under rust, hanging rust, planks, mud: what they throw back on the whole
+    struct Hull { enum State { Asked, Ready, Lost } state=Asked; gfx::BufferHandle points, index; std::uint32_t count=0; double radius=1; std::vector<std::array<float,3>> skin, corners; std::vector<std::array<std::uint32_t,4>> coarse; std::vector<Grown> grown;      // coarse: three corners and the paint of kBare
+        /// Does the box of a coarse triangle come within reach of a place? A deck is a few triangles tens of metres long, its corners say nothing.
+        bool near(const std::array<std::uint32_t,4>& t, const double* p, double reach) const {
+            for (std::size_t c=0;c<3;++c) { const auto [a,b]=std::minmax({corners[t[0]][c],corners[t[1]][c],corners[t[2]][c]}); if (a>p[c]+reach || b<p[c]-reach) return false; }
+            return true;
+        } };
+    struct Shown { const Place* place; const Part* part; const Hull* hull; const Hull* base; Vec at; };      // hull: what is drawn, base: the one that knows its shape
+    inline static const aiverse::render::float3 kBare[6]{{.17f,.115f,.075f},{.24f,.13f,.065f},{.20f,.17f,.13f},{.33f,.29f,.22f},{.58f,.54f,.45f},{.08f,.08f,.065f}};      // steel under rust, hanging rust, planks, mud, lime, serpentinite: what they throw back on the whole
     // Corners that share a cell become one; what falls together is dropped.
     static void thin(const std::vector<Point>& points, const std::vector<std::uint32_t>& index, Hull& h) {
         constexpr float cell=.5f; std::unordered_map<std::uint64_t,std::uint32_t> cells; std::vector<std::uint32_t> of(points.size());
@@ -263,44 +327,68 @@ private:
             const int fin=points[index[i]].normal[3]; if (fin==16) continue;
             std::uint32_t b[3]={a[0],a[1],a[2]}; std::sort(b,b+3); if (!seen.insert((std::uint64_t(b[0])<<42)^(std::uint64_t(b[1])<<21)^b[2]).second) continue;
             const bool lies=points[index[i]].normal[1]>210 && fin!=19 && fin!=21;       // silt lies on whatever looks up
-            h.coarse.push_back({a[0],a[1],a[2],fin==20 || lies ? 3u : fin==12 || fin==13 ? 2u : fin==19 || fin==21 ? 1u : 0u});
+            h.coarse.push_back({a[0],a[1],a[2],fin==31 ? 5u : fin>=30 ? 4u : fin==20 || lies ? 3u : fin==12 || fin==13 ? 2u : fin==19 || fin==21 ? 1u : 0u});
         }
     }
     struct Uniforms { float clip[16]; float4 x, y, z, at, how, turn[3]; };
 
-    struct alignas(16) Skin { float4 form[5], mean[5], a[5], b[5], g[5], s[5], t[5]; std::uint32_t k[5][4]; float4 l[45]; };
+    struct alignas(16) Skin { float4 form[8], mean[8], a[8], b[8], g[8], s[8], t[8]; std::uint32_t k[8][4]; float4 l[72]; };
     /// The program with the grains of the engine is long: only for a hull one could touch.
     static bool closeBy(const Shown& s, Vec eye) {
         const Vec r=eye-s.at; const double p[3]={planet::dot(r,s.part->side),planet::dot(r,s.part->up),planet::dot(r,s.part->bow)};
-        for (const auto& q:s.hull->skin) { const double x=p[0]-q[0], y=p[1]-q[1], z=p[2]-q[2]; if (x*x+y*y+z*z<36) return true; }
+        for (const auto& q:s.base->skin) { const double x=p[0]-q[0], y=p[1]-q[1], z=p[2]-q[2]; if (x*x+y*y+z*z<36) return true; }
         return false;
     }
     static std::string skins(int texture, int block, bool close) {
         const auto t=[&](int i) { return "tex"+std::to_string(texture+i); };
         return "uniform highp sampler2DArray "+t(0)+";\nuniform highp sampler2DArray "+t(1)+";\n#define SK_FORM "+t(0)+"\n#define SK_LOOK "+t(1)+"\nlayout(std140) uniform U"+std::to_string(block)+
-            " { vec4 skForm[5]; vec4 skMean[5]; vec4 uMcA[5]; vec4 uMcB[5]; vec4 uMcG[5]; vec4 uMcS[5]; vec4 uMcT[5]; uvec4 uMcK[5]; vec4 uMcL[45]; };\n"+(close ? "#define WRECK_NEAR 1\n#define MC_POPULATIONS 3\n"+macro::engineGlsl(true)+kMacroSkin : std::string());
+            " { vec4 skForm[8]; vec4 skMean[8]; vec4 uMcA[8]; vec4 uMcB[8]; vec4 uMcG[8]; vec4 uMcS[8]; vec4 uMcT[8]; uvec4 uMcK[8]; vec4 uMcL[72]; };\n"+(close ? "#define WRECK_NEAR 1\n#define MC_POPULATIONS 3\n"+macro::engineGlsl(true)+kMacroSkin : std::string());
     }
     inline static const std::string kMacroSkin=
 #include "MacroSkin.inc"
     ;
     static void free(gfx::Device& dev, Hull& h) { if (h.points.valid()) dev.destroyBuffer(h.points); if (h.index.valid()) dev.destroyBuffer(h.index); h.points={}; h.index={}; }
-    Hull* ask(const std::string& name) {
-        const auto [i,fresh]=hulls_.try_emplace(name);
-        if (fresh && askModel) askModel(name);
-        return &hulls_[name];       // the answer may have come at once
+    const Part* find(const std::string& id, int part) const {
+        for (const auto& p:places_) if (p.id==id) return part>=0 && std::size_t(part)<p.parts.size() ? &p.parts[std::size_t(part)] : nullptr;
+        return nullptr;
+    }
+    Hull* ask(const std::string& name, bool whole) {
+        auto& all=whole ? whole_ : hulls_; const bool fresh=all.try_emplace(name).second;
+        if (fresh && askModel) askModel(name,whole);
+        return &all[name];       // the answer may have come at once
     }
     void choose(const Frame& f) {
         shown_.clear(); wanted_=waiting_=0;
         if (planet::length(f.eye)-bed_>kAsk) return;
-        const Vec look=Lens::of(f).z*-1;
+        const Vec look=Lens::of(f).z*-1; struct Near { double d; const Place* place; const Part* part; Vec at; }; std::vector<Near> all;
         for (const auto& p:places_) for (const auto& a:p.parts) {
-            const Vec at=a.up*(bed_-p.depth), to=at-f.eye; const double d=planet::length(to);
-            if (d>kAsk) continue;
-            const Hull* h=ask(a.model); ++wanted_; waiting_+=h->state==Hull::Asked;
-            if (h->state!=Hull::Ready || d>kDrawn || d-h->radius>sight_ || planet::dot(to,look)<-h->radius) continue;
-            shown_.push_back({&p,&a,h,at});
+            if (std::any_of(p.parts.data(),&a,[&](const Part& b) { return b.model==a.model && planet::length(b.up-a.up)==0; })) continue;        // one more look at the same thing
+            const Vec at=a.up*(bed_-p.depth); const double d=planet::length(at-f.eye); if (d<=kAsk) all.push_back({d,&p,&a,at});
+        }
+        std::sort(all.begin(),all.end(),[&](const Near& a, const Near& b) { return (a.part->model==chosen_)!=(b.part->model==chosen_) ? a.part->model==chosen_ : a.d<b.d; });      // the one a diver goes to first
+        int coming=0; for (const auto& [n,h]:whole_) coming+=h.state==Hull::Asked;
+        for (const auto& n:all) {
+            const Hull* l=ask(n.part->model,false); ++wanted_; waiting_+=l->state==Hull::Asked && !drawn(n.part->model);
+            if (l->state==Hull::Asked) continue;
+            // The whole one: near the eye, one after another, the nearest first.
+            if (n.d-l->radius<kWhole && (coming==0 || whole_.count(n.part->model))) { const Hull* w=ask(n.part->model,true); coming+=w->state==Hull::Asked; seen_[n.part->model]=f.seconds; }
+        }
+        for (const auto& n:all) {
+            const Hull* h=drawn(n.part->model); if (!h) continue; const auto l=hulls_.find(n.part->model);
+            const Hull* base=l!=hulls_.end() && l->second.state==Hull::Ready ? &l->second : h; const Vec to=n.at-f.eye;
+            if (n.d>kDrawn || n.d-base->radius>sight_ || planet::dot(to,look)<-base->radius) continue;
+            shown_.push_back({n.place,n.part,h,base,n.at});
         }
         std::sort(shown_.begin(),shown_.end(),[&](const Shown& a, const Shown& b) { return planet::length(a.at-f.eye)<planet::length(b.at-f.eye); });
+    }
+    /// What there is of a model: the whole one, the light one, nothing yet.
+    const Hull* drawn(const std::string& name) const {
+        for (const auto* all:{&whole_,&hulls_}) if (const auto h=all->find(name); h!=all->end() && h->second.state==Hull::Ready) return &h->second;
+        return nullptr;
+    }
+    /// Whole models the eye left half a minute ago are given back, all of them when the body itself is behind.
+    void forget(gfx::Device& dev, double now) {
+        for (auto h=whole_.begin();h!=whole_.end();) if (h->second.state==Hull::Ready && now-seen_[h->first]>30) { shown_.clear(); free(dev,h->second); h=whole_.erase(h); } else ++h;
     }
     /// Sorts what grows near the eye by shape and by how finely it is drawn, and sends the places to the card. Only when the eye has moved.
     void grow(gfx::Device& dev, const Frame& f) {
@@ -309,15 +397,22 @@ private:
         if (all==sortedAll_ && planet::length(f.eye-sortedEye_)<.05 && planet::dot(look,sortedLook_)>.9998) return;
         sortedAll_=all; sortedEye_=f.eye; sortedLook_=look; heaps_.clear(); rows_.clear();
         std::vector<std::vector<const Grown*>> bins(levels_.size());
+        // How many of its own sizes away a thing is still drawn: less where so many stand about that the sheet of places cannot hold them.
+        double reach=320*fine_;
+        for (int k=0;k<12;++k) {
+            std::size_t near=0;
+            for (const auto& s:shown_) { const Vec r=f.eye-s.at; const double e[3]={planet::dot(r,s.part->side),planet::dot(r,s.part->up),planet::dot(r,s.part->bow)};
+                for (const auto& g:s.hull->grown) { const double d=std::hypot(g.at[0]-e[0],g.at[1]-e[1],g.at[2]-e[2]); near+=d<=extent(g)*reach; } }
+            if (near<=std::size_t(kRow*kRows)) break;
+            reach*=.75;
+        }
         for (std::size_t h=0;h<shown_.size();++h) {
             const auto& s=shown_[h]; const Vec r=f.eye-s.at; const auto own=[&](Vec v) { return std::array<double,3>{planet::dot(v,s.part->side),planet::dot(v,s.part->up),planet::dot(v,s.part->bow)}; };
             const auto e=own(r), l=own(look); for (auto& b:bins) b.clear();
             for (const auto& g:s.hull->grown) {
                 if (g.finish!=20 && s.part->rust<1 && ((&g-s.hull->grown.data())*2654435761u&0xffffffu)/16777216.>s.part->rust) continue;
-                const double x=g.at[0]-e[0], y=g.at[1]-e[1], z=g.at[2]-e[2], d=std::sqrt(x*x+y*y+z*z); double size=0;
-                for (int k=0;k<9;k+=3) size=std::max(size,(std::abs(g.axes[k])+std::abs(g.axes[k+1])+std::abs(g.axes[k+2]))/8192.);
-                if (g.shape>=30 && g.shape<37) size*=.45;                       // a stream is long but thin
-                if (d>size*320*fine_ || x*l[0]+y*l[1]+z*l[2]<-size) continue;
+                const double x=g.at[0]-e[0], y=g.at[1]-e[1], z=g.at[2]-e[2], d=std::sqrt(x*x+y*y+z*z), size=extent(g);
+                if (d>size*reach || x*l[0]+y*l[1]+z*l[2]<-size) continue;
                 bins[std::size_t(g.shape)*3+(d<size*9*fine_ ? 0 : d<size*45*fine_ ? 1 : 2)].push_back(&g);
             }
             for (std::size_t b=0;b<bins.size();++b) {
@@ -344,7 +439,7 @@ private:
             const auto axis=[&](Vec v, double w) { const auto q=f.toSceneAxis(v); return float4{q.x,q.y,q.z,float(w)}; };
             u.x=axis(s.part->side,f.unit); u.y=axis(s.part->up,2*std::tan(double(f.camera.fovY)*.5)/f.height); u.z=axis(s.part->bow,(normals_ ? 1 : -1)*(1+s.part->rust)); u.at=axis(s.at-f.eye,-s.place->depth);
             // Mud settles on what looks up, less where currents run; life needs light and what falls from it.
-            const double z=s.place->depth; u.how={float(.85-.10*rise(100,1500,z)),float(1-rise(60,420,z)),float(std::min(1-.78*std::exp(-z*.018),.6)),first};
+            const double z=s.place->depth; u.how={float(.85-.10*rise(100,1500,z)),float((1-rise(60,420,z))*s.part->growth),float(std::min(1-.78*std::exp(-z*.018),.6)),first};
             const double far=rise(80,900,z), red=rise(4300,5300,z), shell[3]={.33,.28,.20}, mud[3]={.34,.30,.235}, clay[3]={.25,.155,.10};      // what has settled is the bed around it (Seabed.h)
             for (int c=0;c<3;++c) u.turn[c]=pack(f.turn[c],shell[c]+(mud[c]+(clay[c]-mud[c])*red-shell[c])*far);
             dev.setUniforms(0,&u,sizeof(u)); };
@@ -390,13 +485,14 @@ private:
                 const std::string p=mesh+std::to_string(k)+".", m="materials."+j.word(p+"material")+".extras.";
                 const Array at=array(j.word(p+"attributes.POSITION")), up=array(j.word(p+"attributes.NORMAL")), ix=array(j.word(p+"indices"));
                 if (!at.count || up.count!=at.count || !ix.count) return false;
-                const auto first=std::uint32_t(points.size()); const double finish=j.number(m+"finish");
+                const auto first=std::uint32_t(points.size()); const std::uint8_t finish=byte(j.number(m+"finish")); std::uint8_t tint[3]; for (int c=0;c<3;++c) tint[c]=byte(std::sqrt(j.number(m+"tint."+std::to_string(c),.1))*255);
+                points.reserve(points.size()+at.count); index.reserve(index.size()+ix.count); const std::size_t every=std::clamp<std::size_t>(at.count/1500,3,41);
                 for (std::size_t i=0;i<at.count;++i) {
                     Point q; double r=0, v[3], l=0;
                     for (int c=0;c<3;++c) { q.at[c]=float(at.at(i,c)*s[c]+t[c]); r+=double(q.at[c])*q.at[c]; v[c]=up.at(i,c)/s[c]; l+=v[c]*v[c]; }
-                    for (int c=0;c<3;++c) { q.normal[c]=byte(v[c]/std::sqrt(std::max(l,1e-12))*127+128); q.tint[c]=byte(std::sqrt(j.number(m+"tint."+std::to_string(c),.1))*255); }
-                    q.rise=at.step>=8 && at.type==5122 ? float(at.at(i,3)*s[0]) : 0; q.normal[3]=byte(finish); q.tint[3]=up.step>=4 && up.type==5120 ? byte(up.at(i,3)*255) : 0; hull.radius=std::max(hull.radius,std::sqrt(r));
-                    if (i%41==0 && q.at[1]>.6f) hull.skin.push_back({q.at[0],q.at[1],q.at[2]});
+                    for (int c=0;c<3;++c) { q.normal[c]=byte(v[c]/std::sqrt(std::max(l,1e-12))*127+128); q.tint[c]=tint[c]; }
+                    q.rise=at.step>=8 && at.type==5122 ? float(at.at(i,3)*s[0]) : 0; q.normal[3]=finish; q.tint[3]=up.step>=4 && up.type==5120 ? byte(up.at(i,3)*255) : 0; hull.radius=std::max(hull.radius,std::sqrt(r));
+                    if (i%every==0 && q.at[1]>.6f) hull.skin.push_back({q.at[0],q.at[1],q.at[2]});
                     points.push_back(q);
                 }
                 for (std::size_t i=0;i<ix.count;++i) { const double v=ix.at(i,0); if (v>=double(at.count)) return false; index.push_back(first+std::uint32_t(v)); }
@@ -408,7 +504,7 @@ private:
     }
 
     Hooks h_; int body_=-1; double bed_=6371000, sight_=900; bool normals_=false;
-    std::vector<Place> places_; std::map<std::string,Hull> hulls_; std::vector<Shown> shown_; int wanted_=0, waiting_=0;
+    std::vector<Place> places_; std::map<std::string,Hull> hulls_, whole_; std::map<std::string,double> seen_; std::string chosen_; std::vector<Shown> shown_; int wanted_=0, waiting_=0;      // hulls_: the light ones
     gfx::PipelineHandle lit_, bare_, near_, cast_; gfx::TextureHandle form_, look_; Skin skin_{}; gfx::PipelineHandle grownLit_, grownBare_, grownNear_, grownCast_; gfx::TextureHandle grownAt_; gfx::BufferHandle shapePoints_, shapeIndex_;
     std::vector<Level> levels_; std::vector<Heap> heaps_; std::vector<float> rows_; std::size_t sortedAll_=~std::size_t(0); Vec sortedEye_{}, sortedLook_{}; double fine_=1; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
 
@@ -468,8 +564,31 @@ void grains(int i,vec3 p,vec3 px,vec3 py,vec3 toward,inout vec3 alb,inout vec3 n
   vec2 u=k==0?p.zy:k==1?p.xz:p.xy, gx=k==0?px.zy:k==1?px.xz:px.xy, gy=k==0?py.zy:k==1?py.xz:py.xy; vec2 b=floor(u/8.); vec3 X=k==0?vec3(0.,0.,1.):vec3(1.,0.,0.), Y=k==1?vec3(0.,0.,1.):vec3(0.,1.,0.), Z=vec3(k==0,k==1,k==2); if(dot(n,Z)<0.) Z=-Z;
   mat3 R=mat3(X,Y,Z); vec3 h=n*R, c=alb; h.z=max(h.z,.05); h=normalize(h); vec3 t=toward*R; t.z=max(t.z,.08); t=normalize(t); float rough=.9, lit=1.; macroSkin(i,ivec2(b),u-b*8.,gx,gy,1.,t,normalize(t+vec3(-.25,.35,.1)),c,h,rough,lit); n=normalize(mix(n,R*h,much)); alb=mix(alb,c*mix(.55,1.,lit),much); }
 #endif
+// Lime of the Lost City and the rock under it (tools/places/lost_city.py). Young lime is snow white and stands up in fingers; with age it
+// turns grey and brown, knobby and pitted. vWorn, or the tint of what is grown, is its age; on rock it is how much lime has run over it.
+void limeSurface(int fin,float foot,vec3 px,vec3 py,inout vec3 alb,inout vec3 n){
+  vec3 p=vAt, G=n; float up=n.y, mid=fb(p*.8,23u,foot*.8), fine=fb(p*5.,37u,foot*5.), age=fin==32?sqrt(vTint.r):vWorn, m; int A, B; vec3 q=p, qx=px, qy=py;
+  if(fin==32){ q=p*1.7; qx*=1.7; qy*=1.7; }
+  if(fin==31){ A=7; B=6; m=smoothstep(.40,.72,age+.30*mid+.16*fine+.25*up-.12); }
+  else { A=5; B=6; m=smoothstep(.20,.52,age+.22*mid+.10*fine); }
+  vec3 s=vec3(0.),sb; vec2 h=vec2(.5,1.),hb; vec4 l=vec4(0.),lb;
+  if(m<.98) skin(A,q,G,qx,qy,s,h,l);
+  if(m>.02){ skin(B,q,G,qx,qy,sb,hb,lb); float w=m<.98?smoothstep(-.16,.16,(m-.5)*1.5+(hb.x-h.x)*.6*(1.-abs(2.*m-1.))):1.; s=mix(s,sb,w); h=mix(h,hb,w); l=mix(l,lb,w); m=w; } else m=0.;
+  alb=l.rgb;
+  if(fin!=31||m>.3){ float old=fin==31?.75:smoothstep(.35,1.05,age+.30*mid);                                          // whole faces are browner than their neighbours
+    float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,y*vec3(1.02,.80,.50),old*.55*(fin==31?m:1.)); alb*=mix(1.,.62,old*(fin==31?m:1.));
+    float ochre=smoothstep(.10,.75,nz(p*vec3(.75,.42,.75)+13.,83u)+.55*fine+.35*mid+.5*(.6-h.y)-.12*up)*(fin==31?.3*m:.6); alb=mix(alb,y*vec3(.88,.62,.27),ochre);      // microbes and old seams stain it
+    alb*=.52*(1.+.30*mid+.16*fine); }                                    // a camera set for the rock around it would burn white lime out
+  else alb*=.75+.6*smoothstep(-.4,.4,mid);
+  vec3 dust=vec3(wTurn[0].w,wTurn[1].w,wTurn[2].w)*1.25; alb=mix(alb,dust*(1.+.2*fine),smoothstep(.62,.97,up+.25*mid+.12*fine)*(fin==31?.62:.35*smoothstep(.3,.8,age)));
+  alb*=mix(.16,1.,h.y*h.y); n=normalize(n-(s-G*dot(s,G))*1.25);
+#ifdef WRECK_NEAR
+  int g=m>.5?B:A; if(skForm[g].w>.5){ vec3 v=-normalize(vPos); grains(g,p,px,py,vec3(dot(v,wX.xyz),dot(v,wY.xyz),dot(v,wZ.xyz)),alb,n); }
+#endif
+  alb=max(alb,vec3(.002)); }
 void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   n=normalize(vNormal); if(!gl_FrontFacing) n=-n; vec3 p=vAt, G=n; int fin=int(vTint.w+.5); bool fresh=fin==21, pale=fin==23; if(fresh||pale) fin=19; float foot=length(vPos)*wY.w, up=n.y; alb=vTint.rgb; gloss=0.; vec3 px=dFdx(p), py=dFdy(p);
+  if(fin>=30){ limeSurface(fin,foot,px,py,alb,n); return; }
   float rim=0.; if(vWorn>.02){ float e=vWorn*1.5-.75-(nz(p*1.1,95u)*.55+nz(p*3.7,96u)*.36+nz(p*13.,97u)*.20*smoothstep(.1,.02,foot)); if(e>0.) discard; rim=fin==20?0.:smoothstep(-.16,0.,e); }
   vec3 bed=vec3(wTurn[0].w,wTurn[1].w,wTurn[2].w)*.80/max(skMean[4].rgb,vec3(.2)); float rusty=abs(wZ.w)-1.;
   float broad=fb(p*.13,11u,foot*.13), mid=fb(p*.9,23u,foot*.9), fine=fb(p*6.,37u,foot*6.);
@@ -479,25 +598,35 @@ void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   vec3 pl=vec3(0.,0.,9.); if(vRise>.05&&(fin==10||fin==11)) pl=plates(n,foot);
   if(pl.z<8.){ float hollow=.5+.5*nz(vec3(vRise*.55,p.z*.4,3.),71u), a=6.2832*p.z/.91; vec3 T=normalize(cross(G,vec3(0.,1.,0.))+vec3(1e-4)); n=normalize(n+T*sin(a)*.11*hollow*sign(T.z)+vec3(0.,1.,0.)*nz(vec3(vRise*.8,p.z*.8,9.),72u)*.16); }
   // Which surface lies here, and which lies on it.
-  bool wood=fin==12||fin==13, steel=fin==10||fin==11||fin==17||fin==15; int A=wood?3:fin==20?4:1, B=-1; float w=0.;
+  bool wood=fin==12||fin==13, steel=fin==10||fin==11||fin==17||fin==15; int A=wood?3:fin==20?4:1, B=-1; float w=0., kept=0., stain=0.;
   float hang=1.-smoothstep(.45,.9,abs(up)), drape=hang*smoothstep(-.12,.16,broad*.8+.75*mid+.62*exp(-pl.z*1.6)-.66+.22*nz(vec3(p.x*1.3,p.y*.25,p.z*1.3),84u));
-  if(steel){ B=0; w=drape*min(rusty*1.4,1.); if(fin==11){ float worn=smoothstep(-.10,.26,(rusty-1.)*.45+mid*.8+fine*.35+broad*.7-.06+.35*pl.y+.30*exp(-pl.z*2.)); if(worn<.5){ A=2; B=1; w=worn; } else if(drape<.02){ A=2; B=1; w=worn; } } }
+  if(steel){ B=0; w=drape*min(rusty*1.4,1.); if(fin==11){ float worn=smoothstep(-.10,.26,(rusty-1.)*.45+mid*.8+fine*.35+broad*.7-.06+.35*pl.y+.30*exp(-pl.z*2.));
+    kept=1.-smoothstep(.70,1.15,rusty);                                      // paint that has held: small pits in flocks and thin runs of rust below them, no blotches
+    if(kept>0.){ float flock=.55*mid+.45*broad+(rusty-.3)*.35, pits=fb(p*vec3(4.7,3.4,4.7),88u,foot*4.7)*.8+.55*fb(p*17.,89u,foot*17.)+1.3*flock-.37+.25*pl.y;
+      stain=hang*smoothstep(-.05,.45,fb(p*vec3(4.3,.24,4.3),90u,foot*4.3)*1.1+.6*flock-.02+.25*exp(-pl.z*1.5)); worn=mix(worn,smoothstep(-.04,.10,max(pits,stain*1.2-1.05)),kept); } if(worn<.5){ A=2; B=1; w=worn; } else if(drape<.02){ A=2; B=1; w=worn; } } }
   float mud=(fin==20||fin==19?0.:wHow.x*(1.+clamp(vRise,-1.,0.)))*smoothstep(.50,.95,n.y+.35*mid+.12*fine-(wood?.55*smoothstep(-.2,.3,broad+.7*mid):0.)); if(mud>.02&&mud>w*.5){ B=4; w=mud; }
-  vec3 s,sb; vec2 h,hb; vec4 l,lb; vec3 q=fin==19?p*2.3:p; float qk=fin==19?2.3:1.; skin(A,q,G,px*qk,py*qk,s,h,l); if(A==2) l.rgb=mix(l.rgb,l.rgb*vTint.rgb*2.2*(1.+.25*pl.x),l.a);
+  vec3 s,sb; vec2 h,hb; vec4 l,lb; vec3 q=fin==19?p*2.3:p; float qk=fin==19?2.3:1.; skin(A,q,G,px*qk,py*qk,s,h,l); if(A==2&&kept>0.){ float whole=kept*.85*(1.-l.a); l.rgb=mix(l.rgb,skMean[2].rgb,whole); l.a=mix(l.a,1.,whole); } if(A==2) l.rgb=mix(l.rgb,l.rgb*vTint.rgb*2.2*(1.+.25*pl.x),l.a);
   if(B>=0&&w>.02){ skin(B,p,G,px,py,sb,hb,lb); float m=smoothstep(-.18,.18,(w-.5)*1.5+(hb.x-h.x)*.6*(1.-abs(2.*w-1.))); s=mix(s,sb,m); h=mix(h,hb,m); l=mix(l,lb,m); A=m>.5?B:A; w=m; } else w=0.;
   if(A==4) l.rgb*=bed; if(fin!=14){ alb=l.rgb;
     // Whole walls differ: some still dark steel, some pale with silt, a few bright with fresh rust.
     if(fin!=20&&!wood){ float y=dot(alb,vec3(.3,.59,.11)); alb=mix(alb,vec3(y)*(fin==19?vec3(1.04,1.,.88):vec3(.93,1.,.93)),.30+.45*smoothstep(-.35,.45,broad+.3*mid)); alb*=mix(.42,1.12,smoothstep(-.45,.40,.8*broad+.6*mid)); alb=mix(alb,alb*vec3(1.9,.92,.45),smoothstep(.28,.55,(rusty-1.)*.3+nz(p*vec3(.55,.22,.55)+31.,83u)+.35*fine)*.75*(B==4?1.-w:1.)); }
     if(steel){ float bare=hang*(1.-w)*min(rusty,1.); alb*=mix(vec3(1.),vec3(.62,.47,.37),bare); s*=1.-.55*bare; }                 // bare plates between the runs are nearly black
-    if(fin==19){ float y=dot(alb,vec3(.3,.59,.11)); alb=pale?mix(y*vec3(1.02,1.14,.96)*1.75,y*vec3(1.35,.95,.62),smoothstep(-.12,.22,nz(p*vec3(3.4,1.1,3.4),64u)+.45*fine)*.9):mix(alb*.95,y*vec3(2.75,.66,.16),fresh?mix(.40,.96,smoothstep(-.30,.12,nz(p*3.3,67u)+.3*fine)):.06+.40*smoothstep(.05,.45,nz(p*1.3,64u)+.4*broad)); alb*=.72+.5*smoothstep(-.4,.4,nz(p*vec3(5.,1.1,5.),66u)); if(fresh) alb=mix(alb*1.6,y*vec3(1.5,1.55,1.3)*1.4,smoothstep(.55,.9,up+.5*nz(p*7.,65u))*.8); }
-    if(fin==15) alb=mix(alb,alb*vec3(.75,1.10,.92),.6);
-    if(fin==17) alb*=.85; if(fin==13) alb*=.8;
+    if(fin==19){ float y=dot(alb,vec3(.3,.59,.11)); alb=pale?mix(y*vec3(1.14,1.13,.88)*1.6,y*vec3(1.30,.95,.64),smoothstep(-.24,.16,nz(p*vec3(3.4,1.1,3.4),64u)+.45*fine)*.9):mix(alb*.95,y*mix(vec3(2.6,.72,.17),vec3(2.45,.95,.24),smoothstep(-.25,.3,nz(p*2.1,68u)+.3*fine)),fresh?mix(.40,.96,smoothstep(-.30,.12,nz(p*3.3,67u)+.3*fine)):.06+.40*smoothstep(.05,.45,nz(p*1.3,64u)+.4*broad)); alb*=.72+.5*smoothstep(-.4,.4,nz(p*vec3(5.,1.1,5.),66u)); if(fresh) alb=mix(alb*1.6,y*vec3(1.5,1.55,1.3)*1.4,smoothstep(.55,.9,up+.5*nz(p*7.,65u))*.8); }
+    if(fin==15){ alb=mix(mix(alb,vec3(.21,.12,.05)*(.6+.9*fine)*mix(.45,1.,h.y),.7),alb*vec3(.75,1.10,.92),smoothstep(0.,.4,nz(p*4.3,69u)+.3*fine)*.7); s*=.28; }
+    if(kept>0.) alb=mix(alb,alb*vec3(1.02,.76,.40),stain*kept*.75);
+    if(fin==17) alb*=.85; if(fin==13) alb*=vTint.rgb*vec3(7.6,12.9,23.5);      // timber takes the paint of the ship
     alb*=(1.+.25*pl.x*(1.-w))*(1.-.55*pl.y*(1.-w*.6)); alb*=mix(.30,1.,h.y); n=normalize(n-(s-G*dot(s,G))); alb=mix(alb,alb*vec3(1.5,.72,.42),rim*.8); }
 #ifdef WRECK_NEAR
   if(skForm[A].w>.5) { vec3 v=-normalize(vPos); grains(A,p,px,py,vec3(dot(v,wX.xyz),dot(v,wY.xyz),dot(v,wZ.xyz)),alb,n); }
 #endif
   if(!(fin==20)){ float g=wHow.y*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine)*mix(.4,1.,h.y),g*.8); }
   alb=max(alb,vec3(.002)); }
+)";
+    // Light falls through what is eaten away: the same edge as in wreckSurface(), without its finest teeth.
+    static constexpr const char* kCast=R"(
+in vec3 vAt; in float vWorn;
+float nz(vec3 p,uint s){ return noisy(ivec3(0),p,s); }
+void main(){ if(vWorn>.5&&vWorn*1.5-.75>nz(vAt*1.1,95u)*.55+nz(vAt*3.7,96u)*.36) discard; }
 )";
     static constexpr const char* kSheet=R"(
 layout(location=0) out vec4 o; layout(location=1) out vec4 oMarks;
