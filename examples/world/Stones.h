@@ -210,6 +210,11 @@ public:
         dev.setPipeline(pipe_); bindSun(*renderer_); i->second.air.bind(dev,4);
         draw(dev,i->second,i->second.block,false);
     }
+    void heavy(std::vector<gfx::PipelineHandle>& to) const override { to.push_back(pipe_); }
+    bool dress(gfx::Device& dev, const Frame& f, std::size_t) override {
+        const auto i=views_.find(f.body); if (i==views_.end() || !renderer_ || !i->second.air.sheets) return false;
+        dev.setPipeline(pipe_); bindSun(*renderer_); i->second.air.bind(dev,4); dev.setTexture(1,i->second.sheet); return true;
+    }
     double ready() const override { return wanted_ ? double(have_)/wanted_ : 1; }
     int drawn(int body) const { const auto i=views_.find(body); return i==views_.end() ? 0 : i->second.drawn; }
     void shutdown(gfx::Device& dev) override {
