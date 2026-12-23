@@ -409,6 +409,7 @@ public:
     double tracing=-1; bool corners=true;       // for checks: ms a frame for the light between a craft and its ground, -1: as the machine has it; shade in corners
     /// For checks: a layer by its name, off or on again (then the last one).
     void layer(std::string_view name, bool on) {
+        if (clouds && (name=="cloudlight" || name==clouds->name())) clouds->through(on);       // what is not drawn throws no shade
         auto &from=on ? asleep : layers, &to=on ? layers : asleep;
         for (std::size_t i=0;i<from.size();++i) if (name==from[i]->name()) { to.push_back(std::move(from[i])); from.erase(from.begin()+std::ptrdiff_t(i)); break; }
         dirty=true;
@@ -485,7 +486,6 @@ public:
             }
             star->add(int(i),specOf(b));
         }
-        if (galaxies.ready()) neighbours();
         if (clusters.ready()) clusters.hosts(space);
         dirty=true;
     }
@@ -576,11 +576,11 @@ public:
         auto k=std::make_unique<Floes>(Floes::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
         if (floes=k.get(); !add(std::move(k))) floes=nullptr;
         // Icebergs; the sea refracts what of them is under it.
-        auto i=std::make_unique<Bergs>(Bergs::Hooks{airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
+        auto i=std::make_unique<Bergs>(Bergs::Hooks{airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return cloudLit(p,1.); }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
             [this](Vec dir) { return Bergs::Water{brinkAt(seaOf,dir),pack ? pack->share(dir) : 0}; },{}});
         if (bergs=i.get(); !add(std::move(i))) bergs=nullptr;
         // Ships and aircraft on the bed of the sea: a part of the sheet of the ground, so the sea lies over them.
-        auto h=std::make_unique<Wrecks>(Wrecks::Hooks{airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return 1.; }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
+        auto h=std::make_unique<Wrecks>(Wrecks::Hooks{airGlsl(0)+"float wreckShade(vec3 p,vec3 n){ return cloudLit(p,1.); }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
         if (wrecks=h.get(); !add(std::move(h))) wrecks=nullptr;
         if (wrecks) { wrecks->normals(true); wrecks->askModel=[](const std::string& n, bool whole) { pageWreck(n.c_str(),whole); }; wrecks->gone=[] { pageWreckless(); }; if (lean) wrecks->fineness(.45); }
         // The sea goes before the clouds that hang over it.
@@ -1304,7 +1304,7 @@ public:
     /// Somebody is beyond our Galaxy or goes there: then the page brings the others.
     /// Other galaxies are drawn brighter than they are; at a cluster they would be taken for its stars. .2 at it, 1 far from it.
     double outskirts() const {
-        const auto& v=course.view(); if (craftAt(v.body)) return 1; const auto& b=space.bodies[std::size_t(v.body)]; if (b.look!=Body::Place || b.fit<=0) return 1;
+        const auto& v=course.view(); if (craftAt(v.body)) return 1; const auto& b=space.bodies[std::size_t(v.body)]; if (b.look!=Body::Place || b.fit<=0 || Galaxies::own(b)) return 1;
         return .2+.8*course::smooth(std::log(3.),std::log(40.),std::log(std::max(length(v.eye)/(b.radius*b.fit),1.)));
     }
     bool abroadBound() const {
@@ -1315,11 +1315,11 @@ public:
         galaxies.shutdown(*dev); dirty=true; if (!p) return;
         dev->setDeferredShaderBuild(true); const bool ok=galaxies.init(*dev,lean ? GalaxyQuality::phone() : GalaxyQuality{}); dev->setDeferredShaderBuild(false);
         if (!ok || !galaxies.data(*dev,p,std::size_t(size))) { pageFail(("galaxies: "+galaxies.error()).c_str()); galaxies.shutdown(*dev); return; }
-        galaxies.picture(*dev,w,h,rgba); neighbours();
+        galaxies.picture(*dev,w,h,rgba);
     }
     /// Whose stars are wanted: the cluster or nebula somebody is at or on the way to; -1: nobody's; -2: all of them, the Galaxy is seen from outside.
     int placeBound() const {
-        for (const int b:{hostOf(course.wanted()),hostOf(course.body())}) if (space.airy(b)) return b;
+        for (const int b:{hostOf(course.wanted()),hostOf(course.body())}) if (space.airy(b) && !Galaxies::own(space.bodies[std::size_t(b)])) return b;
         return !lean && galaxies.ready() ? -2 : -1;
     }
     /// clusters.bin; nothing: given back.
@@ -1329,7 +1329,6 @@ public:
         if (!ok || !clusters.data(*dev,p,std::size_t(size))) { pageFail(("clusters: "+clusters.error()).c_str()); clusters.shutdown(*dev); return; }
         clusters.hosts(space);
     }
-    void neighbours() { galaxies.hosts(space,[&](int b) { return space.bodies[std::size_t(b)].radius*Galaxies::kNearHole; }); }
     void picture(int i, int what, int w, int h, const std::uint8_t* rgba) {
         if (i<0) { stars.picture(*dev,Sky::Picture(what),w,h,rgba); dirty=true; return; }
         auto& x=extra[std::size_t(i)]; if (space.bodies[std::size_t(i)].gone) return;
@@ -1750,6 +1749,8 @@ public:
         // Trees throw theirs as far as the second widest map reaches; low over the ground as far as the widest.
         if (forest) forest->shadowReach(lit_ ? shade.within() : shade.live() ? std::max(shade.half(lean ? 1 : 2),std::min(shade.widest()*1.6,280.)) : 0);
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=camera;
+        // What the clouds leave of the star's light, before anything that stands under them is drawn.
+        if (clouds) for (const auto& i:items) if (const auto k=std::size_t(i.body); extra[k].airy) clouds->roof(*dev,views[k].frame,Lens::of(views[k].frame),*extra[k].sheets,views[k].air.block);
         if (!layers.empty()) {
             std::vector<int> order; for (auto i=items.rbegin();i!=items.rend();++i) if (i->body!=aged) order.push_back(i->body);
             groundPass(w,h,order);
@@ -1779,8 +1780,8 @@ public:
             holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,swirl);
             if (holes.on()) holes.prepare(*dev,camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
         }
-        clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,rows,h); glow.look(space,worlds,look,rows,jd,w,h);
-        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH); galaxies.names(look,labels,allW,allH); clusters.names(look,labels,allW,allH);
+        clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,hostOf(course.wanted()),[&](int b) { const auto& x=space.bodies[std::size_t(b)]; return x.look==Body::Hole ? x.radius*Galaxies::kNearHole : 0.; },rows,h); glow.look(space,worlds,look,rows,jd,w,h);
+        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH); galaxies.names(space,look,labels,allW,allH); clusters.names(look,labels,allW,allH);
         {
             const auto k=std::size_t(near); const bool heavy=extra[k].airy && extra[k].pressure>1.2e5;
             open_=space.bodies[k].look==Body::Giant ? (giant && giant->deep(near) ? course::smooth(-1.5e4,-2e3,over) : 1) : heavy ? course::smooth(4.5e4,6e4,altitude) : 1;
@@ -2185,6 +2186,13 @@ EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int 
 /// The other galaxies (Galaxies.h): are they wanted; here they are, or no bytes to give them back.
 EMSCRIPTEN_KEEPALIVE int world_abroad() { return app->abroadBound(); }
 EMSCRIPTEN_KEEPALIVE void world_galaxies(const std::uint8_t* p, int size, int w, int h, const std::uint8_t* rgba) { app->others(p,size,w,h,rgba); }
+/// The disc of one of them from a photograph of its own (no bytes: given back); the galaxy the flight goes to or the camera is at, -1: none.
+EMSCRIPTEN_KEEPALIVE void world_galaxy_own(int row, int w, int h, const std::uint8_t* rgba) { app->galaxies.own(*app->device(),row,w,h,rgba); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE int world_galaxy_goal() { return app->galaxies.wanted(); }
+/// The galaxy at a point of the page, slack in pixels; the one the camera is in. -1: none. Its row: kpc from the Sun, ICRF, radius, kpc, kind.
+EMSCRIPTEN_KEEPALIVE int world_galaxy_at(double x, double y, double slack) { return app->galaxies.pick(x,y,app->device()->framebufferWidth(),app->device()->framebufferHeight(),slack); }
+EMSCRIPTEN_KEEPALIVE int world_galaxy_in() { return app->galaxies.inside(); }
+EMSCRIPTEN_KEEPALIVE const double* world_galaxy(int i) { static double s[5]; if (i<0 || std::size_t(i)>=app->galaxies.count()) return nullptr; const auto& g=app->galaxies.at(std::size_t(i)); s[0]=g.at.x; s[1]=g.at.y; s[2]=g.at.z; s[3]=g.radius; s[4]=g.kind; return s; }
 /// Clusters of stars (Clusters.h): the body whose layer is wanted, -1: none, -2: all of them from afar; the file, or nothing to give it back.
 EMSCRIPTEN_KEEPALIVE int world_airy() { return app->placeBound(); }
 EMSCRIPTEN_KEEPALIVE void world_clusters(const std::uint8_t* p, int size) { app->crowds(p,size); }

@@ -10,7 +10,7 @@ DIR holds
                         K magnitude, of the logarithm of the whole radius (arcsec) and of the axis ratio, all times 1000, int32 cz (km/s);
                         types: morph_type of the rows, joined by |
   near.json             Updated Nearby Galaxy Catalog, 869 galaxies (Karachentsev and others 2013, AJ 145, 101), table neargalcat, rows as objects
-  ngc.csv               database_files/NGC.csv of github.com/mattiaverga/OpenNGC (CC BY-SA 4.0): only the place angles of the long axes
+  ngc.csv               database_files/NGC.csv of github.com/mattiaverga/OpenNGC (CC BY-SA 4.0): place angles, names, magnitudes, and the galaxies the survey does not have
   *.webp                pictures of SDSS (CC BY 4.0), 560 px, 1.25 diameters of PICTURES wide, north above:
                         https://skyserver.sdss.org/dr18/SkyServerWS/ImgCutout/getjpeg
 
@@ -21,10 +21,12 @@ galaxies.bin, little endian: "GXY1", three uint32: galaxies, named ones, points 
   a named one, 16 letters; they stand first, those in holes.json under the same name
   a point of the web, three uint16: a place in a box that repeats. Drawn: nobody has counted the galaxies there
 galaxies.webp: 4 x 4 discs, laid flat, the long axis to the right, 1.18 radii from the middle to the edge.
-galaxies.json: names for the page.
+galaxies.json: names for the page. facts/: what is known of each, galaxy_facts.py.
 """
-import csv, json, math, struct, sys
+import json, math, struct, sys
 from pathlib import Path
+
+import galaxy_facts as facts
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "examples/world/galaxies"
@@ -49,7 +51,7 @@ NAMED = [
     ("3c-273", 187.277915, 2.052388, 647, 40, B, "n488", .72, 55, 1, "", ""),
     ("lmc", 80.8938, -69.7561, .0496, 5, R, "n4449", .85, 170, 1, "Большое Магелланово Облако", "Large Magellanic Cloud"),
     ("smc", 13.1867, -72.8286, .0628, 3.5, R, "n4214", .6, 45, 1, "Малое Магелланово Облако", "Small Magellanic Cloud"),
-    ("m33", 23.4621, 30.6599, .85, 8.7, D, "m74", .61, 23, 1, "Треугольник", "Triangulum Galaxy"),
+    ("m33", 23.4621, 30.6599, .85, 8.7, D, "m74", .61, 23, 1, "M33, Треугольник", "M33, Triangulum"),
     ("m81", 148.8882, 69.0653, 3.63, 15.7, D, "n488", .52, 157, 1, "M81, Боде", "M81, Bode’s Galaxy"),
     ("m82", 148.9697, 69.6794, 3.53, 6.6, R, "n4449", .4, 66, 1, "M82, Сигара", "M82, Cigar Galaxy"),
     ("m83", 204.2538, -29.8657, 4.92, 14.1, D, "m61", .89, 45, 1, "M83", "M83"),
@@ -70,6 +72,32 @@ NAMED = [
     ("ngc-383", 16.8540, 32.4126, 68, 30, B, "n488", .9, 30, 1, "Скопление Рыб", "Pisces Cluster"),
 ]
 CLUSTERS = {"m87": (8, 3000, 16.8, 1.1), "ngc-1399": (3.5, 2400, 20, .7), "perseus-a": (2.2, 8500, 77.5, 1.6), "ngc-4889": (2, 9800, 100, 1.8), "ngc-4696": (3, 5600, 42, 1.2), "ngc-3311": (2.2, 5200, 55, 1.1), "eso-137-6": (2.2, 7000, 70, 1.4)}      # degrees, cz up to, Mpc, depth Mpc
+
+
+# Names in the other languages of the site; what is not here is written as in English.
+WORDS = {
+    "milky-way": {"de": "Milchstraße", "es": "Vía Láctea", "fr": "Voie lactée", "ja": "天の川銀河", "pt": "Via Láctea", "zh": "银河系"},
+    "m31": {"de": "Andromedagalaxie", "es": "Galaxia de Andrómeda", "fr": "Galaxie d’Andromède", "ja": "アンドロメダ銀河", "pt": "Galáxia de Andrômeda", "zh": "仙女座星系"},
+    "cen-a": {"es": "Centauro A", "fr": "Centaurus A", "ja": "ケンタウルス座A", "pt": "Centauro A", "zh": "半人马座A"},
+    "lmc": {"de": "Große Magellansche Wolke", "es": "Gran Nube de Magallanes", "fr": "Grand Nuage de Magellan", "ja": "大マゼラン雲", "pt": "Grande Nuvem de Magalhães", "zh": "大麦哲伦云"},
+    "smc": {"de": "Kleine Magellansche Wolke", "es": "Pequeña Nube de Magallanes", "fr": "Petit Nuage de Magellan", "ja": "小マゼラン雲", "pt": "Pequena Nuvem de Magalhães", "zh": "小麦哲伦云"},
+    "m33": {"de": "M33, Dreiecksgalaxie", "es": "M33, galaxia del Triángulo", "fr": "M33, galaxie du Triangle", "ja": "M33、さんかく座銀河", "pt": "M33, galáxia do Triângulo", "zh": "M33，三角座星系"},
+    "m81": {"de": "M81, Bodes Galaxie", "es": "M81, galaxia de Bode", "fr": "M81, galaxie de Bode", "ja": "M81、ボーデの銀河", "pt": "M81, galáxia de Bode", "zh": "M81，波德星系"},
+    "m82": {"de": "M82, Zigarrengalaxie", "es": "M82, galaxia del Cigarro", "fr": "M82, galaxie du Cigare", "ja": "M82、葉巻銀河", "pt": "M82, galáxia do Charuto", "zh": "M82，雪茄星系"},
+    "ngc-253": {"de": "Sculptor-Galaxie", "es": "Galaxia del Escultor", "fr": "Galaxie du Sculpteur", "ja": "ちょうこくしつ座銀河", "pt": "Galáxia do Escultor", "zh": "玉夫座星系"},
+    "m51": {"de": "M51, Whirlpool-Galaxie", "es": "M51, galaxia del Remolino", "fr": "M51, galaxie du Tourbillon", "ja": "M51、子持ち銀河", "pt": "M51, galáxia do Redemoinho", "zh": "M51，涡状星系"},
+    "m101": {"de": "M101, Feuerradgalaxie", "es": "M101, galaxia del Molinete", "fr": "M101, galaxie du Moulinet", "ja": "M101、回転花火銀河", "pt": "M101, galáxia do Cata-vento", "zh": "M101，风车星系"},
+    "m104": {"de": "M104, Sombrerogalaxie", "es": "M104, galaxia del Sombrero", "fr": "M104, galaxie du Sombrero", "ja": "M104、ソンブレロ銀河", "pt": "M104, galáxia do Sombreiro", "zh": "M104，草帽星系"},
+    "m49": {"de": "M49, Virgo-Haufen", "es": "M49, cúmulo de Virgo", "fr": "M49, amas de la Vierge", "ja": "M49、おとめ座銀河団", "pt": "M49, aglomerado de Virgem", "zh": "M49，室女座星系团"},
+    "ngc-1399": {"de": "Fornax-Haufen", "es": "Cúmulo de Fornax", "fr": "Amas du Fourneau", "ja": "ろ座銀河団", "pt": "Aglomerado de Fornax", "zh": "天炉座星系团"},
+    "ngc-4696": {"de": "Centaurus-Haufen", "es": "Cúmulo de Centauro", "fr": "Amas du Centaure", "ja": "ケンタウルス座銀河団", "pt": "Aglomerado de Centauro", "zh": "半人马座星系团"},
+    "ngc-3311": {"de": "Hydra-Haufen", "es": "Cúmulo de Hidra", "fr": "Amas de l’Hydre", "ja": "うみへび座銀河団", "pt": "Aglomerado da Hidra", "zh": "长蛇座星系团"},
+    "eso-137-6": {"de": "Norma-Haufen", "es": "Cúmulo de Norma", "fr": "Amas de la Règle", "ja": "じょうぎ座銀河団", "pt": "Aglomerado de Norma", "zh": "矩尺座星系团"},
+    "ngc-4889": {"de": "Coma-Haufen", "es": "Cúmulo de Coma", "fr": "Amas de la Chevelure", "ja": "かみのけ座銀河団", "pt": "Aglomerado de Coma", "zh": "后发座星系团"},
+    "ngc-6166": {"de": "Haufen Abell 2199", "es": "Cúmulo Abell 2199", "fr": "Amas Abell 2199", "ja": "銀河団 Abell 2199", "pt": "Aglomerado Abell 2199", "zh": "星系团 Abell 2199"},
+    "ngc-383": {"de": "Fische-Haufen", "es": "Cúmulo de Piscis", "fr": "Amas des Poissons", "ja": "うお座銀河団", "pt": "Aglomerado de Peixes", "zh": "双鱼座星系团"},
+}
+ROUND = {"m49", "ngc-1399", "ngc-4696", "ngc-3311", "eso-137-6", "ngc-4889", "ngc-6166", "ngc-383"}       # the name is that of a cluster, its middle galaxy stands for it
 
 
 def chance(*key):
@@ -124,16 +152,8 @@ def survey(raw):
         low = 0 if name in ("m87", "ngc-1399") else top - 3800
         m = (sep < deg) & (a["v"] > low) & (a["v"] < top)
         mpc[m] = dist + np.clip(rnd.normal(size=m.sum()), -2, 2) * deep * .6
-    return p, mpc, 10 ** (a["r"] / 1000) / 206265 * mpc * 1000, a["k"] / 1000 - 5 * np.log10(mpc) - 25, np.clip(a["q"] / 1000, .1, 1), t
-
-
-def angles(raw):
-    out = []
-    for r in csv.DictReader(open(raw / "ngc.csv", encoding="utf-8"), delimiter=";"):
-        if r["Type"].startswith("G") and r["PosAng"] and r["RA"]:
-            h, m, s = map(float, r["RA"].split(":")); g, n, e = r["Dec"].split(":")
-            out.append((way(15 * (h + m / 60 + s / 3600), (-1 if g[0] == "-" else 1) * (abs(float(g)) + float(n) / 60 + float(e) / 3600)), float(r["PosAng"])))
-    return out
+        many |= m; m &= many; group[m] = n + list(CLUSTERS).index(name)
+    return p, mpc, 10 ** (a["r"] / 1000) / 206265 * mpc * 1000, a["k"] / 1000 - 5 * np.log10(mpc) - 25, np.clip(a["q"] / 1000, .1, 1), t, a, np.where(many, group, -1)
 
 
 def spiral(kind, key):
@@ -189,38 +209,101 @@ def flat(raw):
 def make(raw):
     import numpy as np
     from scipy.spatial import cKDTree
-    rows = [row(way(q[1], q[2]), q[3], q[4], q[5], 3 if q[0] != "smc" else 2, TILE[q[6]], q[7], q[8], q[9]) for q in NAMED]
-    taken = [np.array(way(q[1], q[2])) for q in NAMED[1:]]; taken_tree = cKDTree(taken)
-    ngc = angles(raw); ngc_tree = cKDTree([g[0] for g in ngc])
-    def angle(p, key):
-        d, i = ngc_tree.query(p); return ngc[i][1] if d < 1.5 / 3438 else chance("angle", key) * 180
-    rest = []
+    ngc = facts.opened(raw); ngc_at = np.array([way(r["ra"], r["dec"]) for r in ngc]); used = set()
+    # A row of OpenNGC belongs to the galaxy nearest to it, and only to one.
+    def fit(places, reach):
+        d, i = cKDTree(places).query(ngc_at, distance_upper_bound=reach / 3438); best = {}
+        for n in np.argsort(d):
+            if d[n] < 9 and i[n] not in best and n not in used: best[int(i[n])] = int(n); used.add(int(n))
+        return best
+    rows, known = [], []
+    named_at = np.array([way(q[1], q[2]) for q in NAMED]); taken_tree = cKDTree(named_at[1:])
     near = [g for g in json.loads((raw / "near.json").read_text()) if g["distance"] > .03 and g["linear_diameter"] == g["linear_diameter"]]
-    near_at = np.array([way(g["ra"], g["dec"]) for g in near])
-    for g, p in zip(near, near_at):
+    near_at = np.array([way(g["ra"], g["dec"]) for g in near]); near_tree = cKDTree(near_at); own, all_near, k = fit(named_at[1:], 3), fit(near_at, 1.5), 0
+    for n, q in enumerate(NAMED):
+        rows.append(row(way(q[1], q[2]), q[3], q[4], q[5], 3 if q[0] != "smc" else 2, TILE[q[6]], q[7], q[8], q[9]))
+        d, i = near_tree.query(named_at[n]); f = {"names": [q[11]] if q[11] else []}
+        if n and d < 4 / 3438 and near[i]["distance"] > .5 * q[3] and near[i]["linear_diameter"] > q[4] * .5: f = facts.near(near[i]); f["names"].insert(0, q[11])
+        if n - 1 in own: facts.add(f, ngc[own[n - 1]])
+        elif d < 4 / 3438 and int(i) in all_near: facts.add(f, ngc[all_near[int(i)]])
+        f.update(ra=q[1], dec=q[2], d=q[3], r=q[4], kd=q[5], pa=q[8]); known.append(f)
+    rest = []
+    for n, (g, p) in enumerate(zip(near, near_at)):
         if taken_tree.query(p)[0] < 4 / 3438: continue
         t, key = g["morph_type"], g["name"]; q = g["axial_ratio"] if g["axial_ratio"] == g["axial_ratio"] else .8
         kind = B if t <= 0 else R if t >= 9 else D
         tile = 0 if kind == B else 14 + int(chance("tile", key) * 2) if kind == R else spiral((t, False), key)
-        m = g["abs_bmag"] if g["abs_bmag"] == g["abs_bmag"] else -12
-        rest.append((m, row(p, g["distance"], g["linear_diameter"] / 2, kind, 3 if m < -19 else 2 if m < -16 else 1 if m < -13 else 0, tile, q, angle(p, key), 1 if chance("side", key) < .5 else -1)))
-    p, mpc, radius, light, ratio, types = survey(raw); known = cKDTree(near_at)
-    skip = (known.query(p)[0] < 2.5 / 3438) & (mpc < 25) | (taken_tree.query(p)[0] < 3 / 3438)
-    count = 0
-    for i in np.nonzero(~skip)[0]:
+        m = g["abs_bmag"] if g["abs_bmag"] == g["abs_bmag"] else -12; f = facts.near(g); r = ngc[all_near[n]] if n in all_near else None
+        if r: facts.add(f, r)
+        f.update(ra=g["ra"], dec=g["dec"], r=g["linear_diameter"] / 2, kd=kind, pa=r and facts.number(r["PosAng"])); turn = float(r["PosAng"]) if r and r["PosAng"] else chance("angle", key) * 180
+        rest.append((m, row(p, g["distance"], g["linear_diameter"] / 2, kind, 3 if m < -19 else 2 if m < -16 else 1 if m < -13 else 0, tile, q, turn, 1 if chance("side", key) < .5 else -1), f, -1))
+    p, mpc, radius, light, ratio, types, a, group = survey(raw)
+    skip = (near_tree.query(p)[0] < 2.5 / 3438) & (mpc < 25) | (taken_tree.query(p)[0] < 3 / 3438)
+    index = np.nonzero(~skip)[0]; mine = fit(p[index], 1.5); count = len(index)
+    for n, i in enumerate(index):
         s = types[i]; digits = "".join(c for c in s[:3] if c in "-0123456789"); t = int(digits) if digits.lstrip("-") else 98; bar = "B" in s or "X" in s; key = f"{p[i][0]:.5f}{p[i][1]:.5f}"
+        f = {"names": [], "t": None if t >= 11 or t < -9 else facts.TYPES.get(max(t, -5)), "v": int(a["v"][i]), "k": float(a["k"][i]) / 1000, "q": float(ratio[i]), "how": "c" if group[i] >= 0 else "v"}
+        r = ngc[mine[n]] if n in mine else None
+        if r:
+            wide = [facts.number(r[c]) for c in ("MajAx", "MinAx")]           # the infrared survey sees the bar where blue light has the whole disc
+            if all(wide): ratio[i] = f["q"] = min(wide[1] / wide[0], 1)
+        if r: facts.add(f, r)
+        h = r["Hubble"] if r else ""
+        if (t >= 11 or t < -9) and h and "?" not in h: t = -4 if h[:1] == "E" else -1 if h[:2] == "S0" else 9 if h[:1] == "I" or h.endswith("m") else {"a": 1, "b": 3, "c": 5, "d": 6}.get(h[-1:], t); bar = h[:2] in ("SA", "SB") and "B" in h
         if t >= 11 or t < -9:       # no type: by chance, as often as among those that have one
             t = -4 if chance("type", key) < (.45 if light[i] < -25 else .25) else 1 + int(chance("spiral", key) * 6); bar = chance("bar", key) < .4
-        kind = B if t <= 0 else R if t >= 9 else D
+        kind = B if t <= 0 else R if t >= 9 else D; turn = float(r["PosAng"]) if r and r["PosAng"] else chance("angle", key) * 180
         tile = 0 if kind == B else 14 + int(chance("tile", key) * 2) if kind == R else spiral((t, bar), key); m = light[i] + 3.8
-        rest.append((m, row(p[i], mpc[i], min(radius[i], 90), kind, 3 if m < -20.5 else 2 if m < -18.5 else 1 if m < -16.5 else 0, tile, ratio[i], angle(p[i], key), 1 if chance("side", key) < .5 else -1))); count += 1
-    # The brightest first, but the neighbours of the Galaxy, dim as they are, before everything: a phone takes the beginning.
-    rest.sort(key=lambda q: q[0]); w = web(); rows += [q[1] for q in rest]
-    OUT.mkdir(parents=True, exist_ok=True)
+        x = p[i]; f.update(ra=math.degrees(math.atan2(x[1], x[0])) % 360, dec=math.degrees(math.asin(x[2])), d=float(mpc[i]), r=float(min(radius[i], 90)), s=.4 * (3.28 - float(light[i])) + math.log10(.6), i=facts.tilt(float(ratio[i]), .2) if kind == D else None, kd=kind, pa=r and facts.number(r["PosAng"]))
+        f.setdefault("a", 2 * 10 ** (float(a["r"][i]) / 1000) / 60)
+        rest.append((m, row(x, mpc[i], min(radius[i], 90), kind, 3 if m < -20.5 else 2 if m < -18.5 else 1 if m < -16.5 else 0, tile, ratio[i], turn, 1 if chance("side", key) < .5 else -1), f, int(group[i])))
+    # NGC and IC to the last: what the survey is too shallow for has its speed there.
+    pole, centre = np.array(way(192.8595, 27.1284)), np.array(way(266.405, -28.9362)); all_tree = cKDTree(np.concatenate([p, near_at, named_at])); more = 0
+    for n, r in enumerate(ngc):
+        v, size = facts.number(r["RadVel"]), facts.number(r["MajAx"])
+        if n in used or r["Type"] != "G" or v is None or v < 1000 or v > 40000 or not size or all_tree.query(ngc_at[n])[0] < 1.5 / 3438: continue
+        d = (v + 300 * float(ngc_at[n] @ np.cross(pole, centre))) / 73; f = {"names": [], "how": "v"}; facts.add(f, r); key, h = r["Name"], r["Hubble"]; q = f.get("q") or .8
+        t = -4 if h[:1] == "E" else -1 if h[:2] == "S0" else 9 if h[:1] == "I" or h.endswith("m") else {"a": 1, "b": 3, "c": 5, "d": 6}.get(h[-1:], 0) or (-4 if chance("type", key) < .25 else 1 + int(chance("spiral", key) * 6))
+        kind = B if t <= 0 else R if t >= 9 else D; tile = 0 if kind == B else 14 + int(chance("tile", key) * 2) if kind == R else spiral((t, "B" in h), key)
+        kpc = min(size / 2 / 3438 * d * 1000, 90); m = (f.get("b") or 15) - 5 * math.log10(d) - 25; f.update(ra=r["ra"], dec=r["dec"], d=d, r=kpc, i=facts.tilt(q, .2) if kind == D else None, kd=kind, pa=facts.number(r["PosAng"]))
+        if f.get("k"): f["s"] = .4 * (3.28 - (f["k"] - 5 * math.log10(d) - 25)) + math.log10(.6)
+        rest.append((m, row(ngc_at[n], d, kpc, kind, 3 if m < -20.5 else 2 if m < -18.5 else 1 if m < -16.5 else 0, tile, q, float(r["PosAng"]) if r["PosAng"] else chance("angle", key) * 180, 1 if chance("side", key) < .5 else -1), f, -1)); more += 1
+    # Known by their pictures and in neither list: name, others, right ascension, declination, speed, B, type, half of the long axis in minutes, axis ratio, place angle.
+    for names, ra, dec, v, blue, t, half, q, turn in (
+            (["Cartwheel Galaxy", "ESO 350-40", "PGC 2248"], 9.4213, -33.7163, 9050, 15.2, "S-R", .55, .80, 165), (["Hoag's Object", "PGC 54559"], 229.3115, 21.5854, 12740, 16.2, "RSA0", .28, .96, 0),
+            (["NGC 3310", "UGC 5786", "Arp 217", "PGC 31650"], 159.6911, 53.5034, 991, 11.28, "SABb", .95, .96, 10), (["ESO 137-1"], 243.3640, -60.7640, 4680, 14.2, "SBc", .6, .45, 9)):
+        x = np.array(way(ra, dec)); d = 18. if v < 1000 else v / 73; kpc = half / 3438 * d * 1000; m = blue - 5 * math.log10(d) - 25
+        f = dict(names=names, ra=ra, dec=dec, d=d, r=kpc, v=v, b=blue, t=t, q=q, how="v", kd=D, pa=turn, a=2 * half, i=facts.tilt(q, .2))
+        rest.append((m, row(x, d, kpc, D, 3 if m < -20.5 else 2 if m < -18.5 else 1, spiral((4, False), names[0]), q, turn, 1), f, -1)); more += 1
+    for q in rest:
+        if "NGC 4039" in q[2]["names"] and "NGC 4038" not in q[2]["names"]: q[2]["names"].insert(1, "NGC 4038")
+    # The brightest first: a phone takes the beginning.
+    rest.sort(key=lambda q: q[0]); w = web(); rows += [q[1] for q in rest]; lead, many = {}, {}
+    for n, q in enumerate(rest):
+        if q[3] >= 0: lead.setdefault(q[3], n + len(NAMED)); many[q[3]] = many.get(q[3], 0) + 1
+    for q in rest:
+        if q[3] >= 0 and many[q[3]] > 3: q[2].update(g=many[q[3]], l=lead[q[3]])
+        elif q[2]["how"] == "c": q[2]["how"] = "v"
+        known.append(q[2])
+    OUT.mkdir(parents=True, exist_ok=True); people = facts.more(raw, known); facts.write(OUT / "facts", known, people)
     (OUT / "galaxies.bin").write_bytes(b"GXY1" + struct.pack("<3I", len(rows), len(NAMED), len(w)) + b"".join(rows) + b"".join(q[0].encode().ljust(16, b"\0") for q in NAMED) + w.tobytes())
     flat(raw).save(OUT / "galaxies.webp", quality=84, method=6)
-    (OUT / "galaxies.json").write_text(json.dumps({"source": "tools/world/galaxies.py", "retrieved": "2026-12-23", "galaxies": len(rows), "measured": count + len(near), "names": {q[0]: {"ru": q[10], "en": q[11]} for q in NAMED if q[10]}}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(len(rows), "galaxies,", count, "of 2MRS,", *(f"{f.name} {f.stat().st_size}" for f in OUT.iterdir()))
+    listed(count + len(near) + more)
+    print(len(rows), "galaxies,", count, "of 2MRS,", more, "of OpenNGC alone,", *(f"{f.name} {f.stat().st_size}" for f in OUT.iterdir()))
+
+
+def listed(measured):
+    """galaxies.json: what the page has to know of the named ones; the number of galaxies around the middle of a cluster is counted in galaxies.bin."""
+    b = (OUT / "galaxies.bin").read_bytes(); n = struct.unpack("<I", b[4:8])[0]; places = []
+    for i in range(n):
+        x, y, z, d = struct.unpack("<3hH", b[16 + i * 12:][:8]); m = .5 * 2 ** (d / 1950) / 1e6; k = m / math.hypot(x, y, z); places.append((x * k, y * k, z * k))
+    names = {}
+    for id, ra, dec, mpc, kpc, kind, tile, q, turn, _, ru, en in NAMED:
+        if not ru: continue
+        g = names[id] = {"ru": ru, "en": en, **WORDS.get(id, {}), "ra": ra, "dec": dec, "mpc": mpc, "kpc": kpc, "kind": ["disc", "ball", "ragged", "home"][kind], "flat": q, "turn": turn}
+        if tile == id: g["own"] = True          # the picture of its disc is its own
+        if id in ROUND: c = [v * mpc for v in way(ra, dec)]; g["round"] = sum(math.dist(c, p) < 3 for p in places)      # within 3 Mpc
+    (OUT / "galaxies.json").write_text(json.dumps({"source": "tools/world/galaxies.py", "retrieved": "2026-12-23", "galaxies": n, "measured": measured, "rows": [q[0] for q in NAMED], "names": names}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 def check():
@@ -238,6 +321,15 @@ def check():
         if k in holes:
             h = holes[k]; c = sum(p * q for p, q in zip(way(h["ra"], h["dec"]), (x, y, z))) / math.hypot(x, y, z)
             if c < math.cos(math.radians(.02)) or abs(mpc / (h["pc"] / 1e6) - 1) > .002: bad.append(f"{k}: {mpc} Mpc, not where its hole is")
+    parts = [json.loads((OUT / f"facts/{i}.json").read_text(encoding="utf-8")) for i in range(math.ceil(n / facts.PART))]; told = [r for q in parts for r in q["r"]]; find = json.loads((OUT / "facts/find.json").read_text(encoding="utf-8"))
+    if len(told) != n or any(q["k"] != facts.KEYS for q in parts) or len(find["names"]) != len(find["rows"]) or find["names"] != sorted(find["names"]) or max(find["rows"]) >= n: bad.append("facts: rows or names")
+    else:
+        for i in range(0, n, 97):       # the rows tell of the same galaxies
+            x, y, z, d = struct.unpack("<3hH", b[16 + i * 12:][:8]); f = dict(zip(facts.KEYS, told[i])); c = way(f["ra"], f["dec"])
+            if (x * c[0] + y * c[1] + z * c[2]) / math.hypot(x, y, z) < math.cos(math.radians(.03)) or abs(.5 * 2 ** (d / 1950) / 1e6 / f["d"] - 1) > .007: bad.append(f"facts: row {i} is another galaxy")
+    shots = json.loads((OUT / "photos.json").read_text(encoding="utf-8")); discs = json.loads((OUT / "own/list.json").read_text(encoding="utf-8"))
+    if {q[0] for q in shots.values()} != {f.name for f in (OUT / "photos").iterdir()} or not all(len(q) == 5 and all(q) for q in shots.values()): bad.append("photos.json: a picture, an author or a licence is missing")
+    if {k + ".webp" for k in discs} != {f.name for f in (OUT / "own").glob("*.webp")} or not set(discs) <= set(shots): bad.append("own/list.json: discs, or their authors")
     # Measured: Virgo is the crowd it is, and nothing stands inside our Galaxy.
     near = virgo = 0; c = way(187.7, 12.4)
     for i in range(1, n):
@@ -250,6 +342,7 @@ def check():
 
 
 if __name__ == "__main__":
+    if "--names" in sys.argv: sys.exit(listed(json.loads((OUT / "galaxies.json").read_text(encoding="utf-8"))["measured"]))      # galaxies.json alone, without the raw tables
     if "--check" in sys.argv: sys.exit(check())
     if "--raw" not in sys.argv: sys.exit(__doc__)
     make(Path(sys.argv[sys.argv.index("--raw") + 1]))
