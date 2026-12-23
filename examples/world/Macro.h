@@ -249,6 +249,7 @@ void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out MC_P vec
 // Patches of tens of metres, the same from every eye: size in whole blocks of 8 m.
 float mcBroad(ivec2 b,vec2 p,int size,uint k){ ivec2 c=ivec2(floor(vec2(b)/float(size))); vec2 f=(vec2(b-c*size)+p/8.)/float(size); f=f*f*(3.-2.*f); return mix(mix(mcHash(c,k),mcHash(c+ivec2(1,0),k),f.x),mix(mcHash(c+ivec2(0,1),k),mcHash(c+ivec2(1,1),k),f.x),f.y); }
 vec3 mcSlope=vec3(0);    // the lie of the ground over a hand's breadth, set before macroGround(); without it every pixel asks its own normal
+float mcSpread=0.;  // -1..1, the caller's: what tells one place from the next on a phone, where no trees grow and a noise of its own costs too much
 float mcSea=-1.;    // metres of water over the ground, set before macroGround(); lava that came out there lies in pillows
 // bed_: single bright stones of a sheet are drawn as bodies near by, so the sheet only keeps its broad tones.
 vec3 mcEven(vec3 c){ float l=dot(c,vec3(.33333)); c=mix(c,vec3(l),.55); return c*(min(l,1.+.20*(1.-exp(-max(l-1.,0.)*2.5)))/max(l,.001)); }
@@ -298,7 +299,7 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   ivec2 bb=b.xy; vec2 q=at.xy;
 #if MC_LEAN
   planes=planes.x>=planes.y&&planes.x>=planes.z?vec3(1,0,0):planes.y>=planes.z?vec3(0,1,0):vec3(0,0,1);
-  MC_P float n0=mcNoise(bb,q,2.,11u)*.55,n1=.2+n0,n2=.2-n0,
+  MC_P float n0=(grow.y>.02?mcNoise(bb,q,2.,11u):mcSpread)*.55,n1=.2+n0,n2=.2-n0,
 #else
   float fine=mcNoise(bb,q,.125,15u)*.2,n1=mcNoise(bb,q,2.,11u)*.45+mcNoise(bb,q,.5,12u)*.35+fine,n2=mcNoise(bb,q,4.,13u)*.45+mcNoise(bb,q,.8,14u)*.35+fine,
 #endif

@@ -137,7 +137,7 @@ void main() {
 #if defined(FROST)&&!defined(AIRY)
     if(g_misc.z>0.3&&max(kind.g,look.a)>0.004)crustParts(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,length(fwidth(v_pos))*g_offset.w,look.a,kind.g,base);
 #endif
-    mcSea=v_sea;
+    mcSea=v_sea; mcSpread=clamp((form.x+form.y-1.0)*3.0,-1.0,1.0);
 #if !defined(ICE_LEAN)||defined(MC_GRAINS)
     vec2 broad=(textureLod(tex1,v_uv,4.5).xy*(255.0/254.0)*2.0-1.0)*g_across.w; mcSlope=a*broad.x+b*broad.y+up*sqrt(max(0.05,1.0-dot(broad,broad)));
 #endif
@@ -179,7 +179,9 @@ void main() {
 #endif
     if(shine>0.0&&v_sea<0.0)c+=shine*open*(glint(n,v,max(rough,0.25))*shade+v_sky*(0.03+0.6*pow(1.0-max(dot(n,v),0.0),5.0)));
 #endif
+#ifndef LAMPLESS
     if(aTorch.x>0.0)c+=base*torchOn(v_pos,n,up,g_offset.w)*open;
+#endif
 #ifdef WET
     if(g_misc.y>0.5) {
         float sea=smoothstep(0.5,0.53,form.w+0.012),below=max(v_sea,0.0);
@@ -228,7 +230,7 @@ private:
     /// one by one behind the picture when a tile first asks; a wider one or the plain ground stands in until then.
     enum Kind { kGrains=1, kFrost=2, kVoid=4, kWet=8, kNear=16, kKinds=32 };
     struct Kin { gfx::ShaderHandle shader; gfx::PipelineHandle pipe; int state=0; };       // 0 not asked, 1 the driver works on it, 2 ready, 3 failed
-    bool lean_=false, aged_=false, ages_=false; std::array<Kin,kKinds> kin;      // aged_: the shaders know the seas of a young Moon, ages_: somebody has asked for one
+    bool lean_=false, aged_=false, ages_=false, lit_=false, lamp_=false; std::array<Kin,kKinds> kin;      // aged_: the shaders know the seas of a young Moon, ages_: somebody has asked for one
     mutable std::uint32_t asks=0; int building=-1; bool broken=false;
     static std::string words(int kind) {
         std::string s=kind&kVoid ? "#define VOID 1\n" : "#define AIRY 1\n"; if (kind&kFrost) s+="#define FROST 1\n"; if (kind&kWet) s+="#define WET 1\n"; if (kind&kNear) s+="#define NEAR 1\n"; return s; }
@@ -389,8 +391,9 @@ void main() {
     /// Builds the shaders that tiles have asked for, one at a time, behind the picture. True when one has just become ready.
     bool warm(gfx::Device& dev, bool lean) {
         lean_=lean; bool done=false; dev.setDeferredShaderBuild(true);
-        if (ages_ && !aged_ && building<0) {
-            aged_=true; for (int i=0;i<kKinds;++i) if ((i&kVoid) && kin[std::size_t(i)].state>1) { auto& n=kin[std::size_t(i)]; if (n.pipe.valid()) dev.destroyPipeline(n.pipe); if (n.shader.valid()) dev.destroyShader(n.shader); n={}; }
+        // What has never been asked for is not in the shaders: the seas of a young Moon, and on a phone the searchlight.
+        if (((ages_ && !aged_) || (lamp_ && !lit_)) && building<0) {
+            const bool all=lamp_ && !lit_ && lean, young=ages_ && !aged_; aged_|=ages_; lit_|=lamp_; for (int i=0;i<kKinds;++i) if ((all || (young && (i&kVoid))) && i!=kWet && kin[std::size_t(i)].state>1) { auto& n=kin[std::size_t(i)]; if (n.pipe.valid()) dev.destroyPipeline(n.pipe); if (n.shader.valid()) dev.destroyShader(n.shader); n={}; }
         }
         if (building<0) {
             for (const int k:{int(kNear),kNear|kVoid}) for (int i=0;i<kKinds && building<0;++i) if ((asks>>i&1) && kin[std::size_t(i)].state==0 && !(i&kGrains) && (i&(kNear|kVoid))==k) building=i;      // what covers most of the picture first
@@ -398,7 +401,7 @@ void main() {
             asks=0;
             if (building>=0) {
                 const int k=building; auto& n=kin[std::size_t(k)];
-                const auto v=vertex(), f=head()+words(k)+(lean ? "#define ICE_LEAN 1\n" : "")+(k&kFrost ? kIceGlsl : "")+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? aged_ ? mariaGlsl() : "#define YOUNG 1\n" : std::string())+land;
+                const auto v=vertex(), f=head()+words(k)+(lean ? lit_ ? "#define ICE_LEAN 1\n" : "#define ICE_LEAN 1\n#define LAMPLESS 1\n" : "")+(k&kFrost ? kIceGlsl : "")+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? aged_ ? mariaGlsl() : "#define YOUNG 1\n" : std::string())+land;
                 gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=12; d.label=k&kNear ? "World ground, close" : "World ground"; n.shader=dev.createShader(d);
                 auto p=landDesc; p.shader=n.shader; n.pipe=dev.createPipeline(p); n.state=n.shader.valid() && n.pipe.valid() ? 1 : 3;
             }
@@ -411,6 +414,7 @@ void main() {
         dev.setDeferredShaderBuild(false);
         return done;
     }
+    void lamp(bool on) { lamp_|=on; }                 // the searchlight is on
     bool failed() const { return broken; }
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
     void begin(double seconds) { now=seconds; wishes.clear(); wanted=have=0; }
