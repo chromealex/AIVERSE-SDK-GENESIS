@@ -307,6 +307,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
 }
 // ---- cities: examples/world/Cities.h, docs/cities.md
 /// Names of files of the heights a cell of zoom 14 still waits for, as world_lacks() gives them.
+/// close: 1 heights as fine as streets need them, 2 plain houses that come first, they do not wait for graded roads.
 EMSCRIPTEN_KEEPALIVE const char* world_town_lacks(int body, int x, int y, int close) {
     words.clear(); if (std::size_t(body)>=heightsOf.size() || !heightsOf[std::size_t(body)]) return words.c_str();
     std::vector<planet::Tile> tiles; constexpr int level=13;        // a side of 1.2 km, half a cell or less
@@ -314,9 +315,9 @@ EMSCRIPTEN_KEEPALIVE const char* world_town_lacks(int body, int x, int y, int cl
         const double lon=(x+i*.25)/16384*360-180, lat=std::atan(std::sinh(planet::kPi*(1-2*(y+j*.25)/16384)))*180/planet::kPi; double a, b; planet::Tile t; t.level=level; t.face=planet::faceOf(planet::direction(lat,lon),a,b);
         const int n=1<<level; t.x=std::clamp(int((a+1)*.5*n),0,n-1); t.y=std::clamp(int((b+1)*.5*n),0,n-1); if (std::find(tiles.begin(),tiles.end(),t)==tiles.end()) tiles.push_back(t);
     }
-    std::vector<std::string> all; for (const auto& t:tiles) for (auto& w:heightsOf[std::size_t(body)]->wants(t,int(std::lround(t.side(bodies[std::size_t(body)]->radius())/(close ? kStreets : 30.))))) if (std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w);
+    std::vector<std::string> all; for (const auto& t:tiles) for (auto& w:heightsOf[std::size_t(body)]->wants(t,int(std::lround(t.side(bodies[std::size_t(body)]->radius())/(close&1 ? kStreets : 30.))))) if (std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w);
     if (builtOf==body) for (int k=0;k<4;++k) { const int i=std::clamp(int((x+(k&1)*1.)/16384*60),0,59), j=std::clamp(int((.5-std::atan(std::sinh(planet::kPi*(1-2*(y+(k>>1)*1.)/16384)))/planet::kPi)*30),0,29); if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !builtHas(j*60+i) && std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w); }
-    { std::vector<std::string> list; for (int j=0;j<=4;++j) for (int i=0;i<=4;++i) { const double lon=(x+i*.25)/16384*360-180, lat=std::atan(std::sinh(planet::kPi*(1-2*(y+j*.25)/16384)))*180/planet::kPi; gradeWants(body,planet::direction(lat,lon),list); }
+    if (!(close&2)) { std::vector<std::string> list; const double lat=std::atan(std::sinh(planet::kPi*(1-2*(y+.5)/16384)))*180/planet::kPi; gradeWants(body,planet::direction(lat,(x+.5)/16384*360-180),list);        // its own roads; those of the cells around come with the ground
       for (auto& w:list) if (std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w); }
     for (const auto& w:all) { words+=w; words+='\n'; }
     return words.c_str();
