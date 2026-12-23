@@ -1,5 +1,4 @@
-205256620afc485aff15b6f30f187699b0aabc8c (branch claude/project-thread-1tdkth; main 8b287900 + small guard in Shade.h)
-engine aba3bbed9c88a47f43b09bf1a02d936a26484da1 (5.2.0)
-New since 1eca24f3: weather (rain, snow, storm, fog, Mars dust, tornado, hurricane), comet tails, trees out of the sea (ground.wasm rebuilt), Tempo 30-fps fix in Safari, engine 5.2.0. Virtual shadows (f6473022, ?pages=1) are NOT in this build.
-Tests: full CTest both modes on fa849f75 (same src/) 342/342 (morph_blend over its time limit under load, passed alone); scene/site/studio 97/97 on this commit; 276 shaders compile.
-Unchecked: Mac, phones, hurricane.
+8bc1980e05f38fb94af32d59effe4674010922e9
+engine aba3bbed9c88a47f43b09bf1a02d936a26484da1
+Branch claude/project-thread-1tdkth. New since 20525662: the walk of the slide with animals (open ground at the camera, morning, clear sky, animals wait for the ground only), the view comes back on leaving a slide (walk-live.js, article.js), full-size pixels on computers, trees and animals no longer painted over, snow near, dinosaurs' camera height, odd stars, gas giants' drawings.
+Tests: full CTest 351/351 in both modes on 895e635a (same src/), scene and site tests 101/101 on this commit. Shaders 272 ok on 7df8306b.
