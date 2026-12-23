@@ -119,7 +119,7 @@ def suns():
     q = system(star('t-crb', said('T Северной Короны', 'T Coronae Borealis'), 1.37, .0033, 60000, drawn=['radius', 'heat']), hms(15, 59, 30.16), dms(1, 25, 55, 12.6), 887, 'pair', [('Hinkle et al.: orbit and masses (2025)', 'https://arxiv.org/abs/2502.20664')], made=['turn'])
     add(pair(mate(q, star('t-crb-b', said('T Северной Короны B', 'T Coronae Borealis B'), .69, 63.5, 3561), days=227.545, tilt=55.1, low=270, peri=2455029.0), disc=62, high=.05, hot=30000, cool=3700, spot=9000, gas=3900))
     q = system(star('hm-cancri', said('HM Рака', 'HM Cancri'), 1.0, .0079, 42500), hms(8, 6, 22.95), dms(1, 15, 27, 31), 1900, 'pair', [('Munday et al.: two decades of timing (2023)', 'https://arxiv.org/abs/2211.09834')], made=['disc', 'radius'])
-    add(pair(mate(q, star('hm-cancri-b', said('HM Рака B', 'HM Cancri B'), .17, .0254, 18600), days=321.529 / 86400), gas=16000, spot=60000, stream=.035))
+    add(pair(mate(q, star('hm-cancri-b', said('HM Рака B', 'HM Cancri B'), .17, .0254, 18600), days=321.529 / 86400), gas=16000, spot=60000, stream=.02))
     return out
 
 
