@@ -153,14 +153,16 @@ async function company(w){                 // the second arc for a planet, or fo
   if(!S.solar||h.set!=='solar')return;const l=await arc(h,w);if(!l||now!==w)return;const all=await arc(h,w,true);if(now!==w)return;full=all;put(l,'swap');
 
 }
-function sets(){box.classList.toggle('stars',set==='far');box.classList.toggle('holes',set==='holes');if(set==='far')heavens();$('#sets').innerHTML=[['solar','Солнечная система'],['far','Другие звёзды'],...(worlds.some(w=>w.set==='holes')?[['holes','Чёрные дыры']]:[]),...(S.alien?[['life','Неземная жизнь']]:[]),...(S.forge?[['mine','Собрать свою систему']]:[])].map(([k,t])=>`<button type="button" data-set="${k}" aria-pressed="${k===set}">${T(t)}</button>`).join('');line();}
+function sets(){box.classList.toggle('stars',set==='far');box.classList.toggle('holes',set==='holes');if(set==='far')heavens();$('#sets').innerHTML=[['solar','Солнечная система'],['far','Другие звёзды'],...(worlds.some(w=>w.set==='holes')?[['holes','Чёрные дыры']]:[]),...(S.alien?[['life','Неземная жизнь']]:[]),...(S.forge?[['mine','Собрать свою систему']]:[]),['birth','Большой взрыв']].map(([k,t])=>`<button type="button" data-set="${k}" aria-pressed="${k===set}">${T(t)}</button>`).join('');line();}
 // The sets stand in one line beside the tabs where there is room for all of them, else in two rows over the wheel.
 function line(){const e=$('#sets');if(innerWidth<821||slim()){box.classList.remove('line');return;}box.classList.add('line');const from=$('#tabs').getBoundingClientRect().right+28;box.style.setProperty('--sets',from+'px');
   const next=[...document.querySelectorAll('#top .bar>*')].map(x=>x.getBoundingClientRect()).filter(q=>q.width&&q.left>=from-28).reduce((a,q)=>Math.min(a,q.left),innerWidth);box.classList.toggle('line',!!e.lastChild&&e.lastChild.getBoundingClientRect().right<next-20);}
 {const o=new ResizeObserver(()=>line());for(const q of document.querySelectorAll('#top .bar>*'))o.observe(q);o.observe(box);}
-$('#sets').addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;const was=set,k=set=b.dataset.set;sets();if(k==='far'){await heavens();if(set!==k)return;if(stars)stars.reset();}if(k==='mine'){if(!await workshop()){set=was;sets();return;}if(set!==k)return;}
+$('#sets').addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;if(b.dataset.set==='birth'){universe();return;}const was=set,k=set=b.dataset.set;sets();if(k==='far'){await heavens();if(set!==k)return;if(stars)stars.reset();}if(k==='mine'){if(!await workshop()){set=was;sets();return;}if(set!==k)return;}
   if(k==='life'){if(!await strange()){set=was;sets();return;}if(set!==k)return;const w=alien.find(alien.lead);wheel.fill(row(),w.parent);choose(w);return;}
   const id={solar:'earth',far:stars?stars.lead:S.lead,holes:'sgr-a',mine:'my-star'}[k];wheel.fill(row(),id);choose(worlds.find(w=>w.id===id)||stars.find(id));});
+// The history of the Universe stands over the whole screen and changes nothing under it (universe.js).
+let telling=null;const universe=window.GENESIS_UNIVERSE=at=>(telling=telling||(()=>{const l=document.createElement('link'),styled=new Promise((ok,no)=>{l.onload=ok;l.onerror=no;});l.rel='stylesheet';l.href='universe.css'+(window.GENESIS_V||'');document.head.append(l);return Promise.all([styled,need('world/cosmos.js').then(()=>need('universe.js'))]);})()).then(()=>window.GenesisUniverse.open(at)).catch(e=>{telling=null;console.warn(e);});
 // The tab «Неземная жизнь» (alien/alien.js): invented systems, on the wheel like all others.
 let alien=null,inventing=null,wanted=null;const strange=()=>inventing=inventing||need('alien/alien.js').then(()=>window.GenesisAlien({wanted:()=>{const f=wanted;wanted=null;return f;},dive:f=>descend(()=>{const w=now.main?alien.find(now.main):now;if(w===now)alien.visit(f);else{wanted=f;choose(w);}})})).then(a=>{alien=a;worlds.push(...a.worlds);return a;}).catch(e=>{inventing=null;console.warn(e);return null;});
 // The tab «Собрать свою систему» (forge/forge.js): its worlds stand on the wheel like all others.
@@ -616,7 +618,7 @@ addEventListener('genesis:panel',()=>requestAnimationFrame(()=>paint()));
   document.addEventListener('visibilitychange',ask);addEventListener('pageshow',e=>{if(e.persisted){asked=-1e9;ask();}});setInterval(ask,18e5);window.GENESIS_RENEW=()=>{asked=-1e9;return ask();};}
 // Addresses: #mars, #mars@lat,lon,…, #atlas/mars, #atlas/mars/<species>. The blocks that stood under the first screen are in the article of the Earth now.
 async function route(hash){
-  let h=hash.replace(/^#/,'');try{h=decodeURIComponent(h);}catch(e){}const m=/^atlas(?:\/([^/]*)(?:\/(.+))?)?$/.exec(h),old=/^(planets|gravity|world)$/.test(h);
+  let h=hash.replace(/^#/,'');try{h=decodeURIComponent(h);}catch(e){}if(h==='universe'){if(!now)await go('earth');universe();return;}const m=/^atlas(?:\/([^/]*)(?:\/(.+))?)?$/.exec(h),old=/^(planets|gravity|world)$/.test(h);
   if(old)return route(h==='planets'?'':'#atlas/earth');
   if(m){const id=m[1]||(now?now.id:'earth'),species=m[2];if(!await go(id))await go('earth');tab(true,species,true);history.replaceState(null,'',where2()+(species?'/'+species:''));return;}
   if(reading)tab(false,null,true);if(!h||!await go(h)){if(!now||!h)await go('earth');}

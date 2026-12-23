@@ -22,6 +22,7 @@
 #include "Dive.h"
 #include "Foot.h"
 #include "Galaxies.h"
+#include "Cosmos.h"
 #include "../planet/Tracks.h"
 #include "Fall.h"
 #include "Holes.h"
@@ -240,6 +241,7 @@ public:
     Neutrons* neutrons=nullptr; bool unseen=true;       // unseen: beams and fields of neutron stars, which no eye would see, are drawn
     Fall fall; Holes holes; bool pits=false; double swirl=0;      // pits: the layer of black holes stands
     Galaxies galaxies;                          // only while somebody is beyond ours, or on the way there
+    Cosmos cosmos;                              // the history of the Universe: while it is on, nothing else is drawn
     Undersea* undersea=nullptr; bool submerged=false;
     Sky stars;
     Belt belt; int ours=-1;                     // ours: our Sun, the only star whose small bodies are known
@@ -1170,6 +1172,16 @@ public:
     float3 dayAtMouth() const { if (moonOf<0) return {1,1,1}; const int s=sunOf(moonOf); const double k=.12+.8*clampd(dot(planet::normalize(space.axes(moonOf,jd).in(starward(moonOf,s))),door(way.at()).up)*2.2,0,1); return {float(k),float(k*.985),float(k*.96)}; }
     Frame inFrame(double dt, int w, int h) const { Frame f; f.camera=camera; f.width=w; f.height=h; f.seconds=seconds; f.dt=float(dt); return f; }
     /// Nothing outside is seen: a picture of the room alone.
+    void frameCosmos(double dt) {
+        const Patient patient; tempo.rest(false); cosmos.frame(*dev,dev->framebufferWidth(),dev->framebufferHeight(),dt);
+        prior=std::exchange(submitted,dev->gpuSubmissionFence()); still=0; dirty=true; ++frames; pageFrame(1);
+    }
+    /// The history of the Universe comes or goes; what the common scene holds stays as it is.
+    int history(bool on) {
+        dirty=true; if (!on) { cosmos.shutdown(*dev); lastBody=-1; return 1; } if (cosmos.on()) return 1;
+        if (cosmos.init(*dev,lean ? CosmosQuality::phone() : CosmosQuality{})) return 1;
+        pageFail(("history of the Universe: "+cosmos.error()).c_str()); cosmos.shutdown(*dev); return 0;
+    }
     void frameInside(double dt, int outW, int outH) {
         altitude=way.eye().y; home_=moonOf; submerged=false; labels.clear(); share=1; tiles=0; still=0;
         camera=render::Camera{}; camera.fovY=float(wider()); camera.zNear=kNear; camera.zFar=kFar; camera.distance=1; camera.setPose({0,0,0},{0,0,0,1}); const View v=course.view(); camera.lensShift={float(v.lens[0]),float(v.lens[1])};
@@ -1345,6 +1357,7 @@ public:
         if (tempo.early(tick)) return;                                  // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
         dt=elapsed; elapsed=0; seconds+=dt; pace(); pageBefore(); if (tempo.draw(tick,lean ? 0 : pageIdle())) dirty=true;
+        if (cosmos.on()) { frameCosmos(dt); return; }
         // Black holes are made ready behind the first quiet picture: at the start of a flight to one it would stand still for that. A phone
         // builds its programs in the open, so it waits until it is asked.
         if (!lean && !pits && frames>240 && !course.moving() && !ground.warming()) holes.prepare(*dev,Holes::Quality{},3);
@@ -2107,6 +2120,20 @@ EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int 
 /// The other galaxies (Galaxies.h): are they wanted; here they are, or no bytes to give them back.
 EMSCRIPTEN_KEEPALIVE int world_abroad() { return app->abroadBound(); }
 EMSCRIPTEN_KEEPALIVE void world_galaxies(const std::uint8_t* p, int size, int w, int h, const std::uint8_t* rgba) { app->others(p,size,w,h,rgba); }
+/// The history of the Universe (Cosmos.h, cosmos.js): on or off; what: 0 web.bin unpacked, 1 the relic light, 2 our Galaxy from above, 3 galaxies.bin.
+EMSCRIPTEN_KEEPALIVE int world_cosmos(int on) { return app->history(on!=0); }
+EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int size, int w, int h) {
+    auto& c=app->cosmos; auto& d=*app->device(); if (!c.on()) return 0; app->dirty=true; if (what==0) return c.web(d,p,std::size_t(size));
+    if (what==3) { const auto rows=genesis::world::Galaxies::places(p,std::size_t(size)); c.around(d,rows.data(),int(rows.size()/4)); return !rows.empty(); }
+    c.picture(d,what==1 ? genesis::world::Cosmos::Relic : genesis::world::Cosmos::Disc,w,h,p); return 1;
+}
+/// The moment: gyr, a, kelvin, growth, fog, relic, web, galaxy, cloud, measured, early, far, farGalaxy, spin.
+EMSCRIPTEN_KEEPALIVE void world_cosmos_set(const double* p) {
+    auto& c=app->cosmos; auto& n=c.now; double* to[]{&n.gyr,&n.a,&n.kelvin,&n.growth,&n.fog,&n.relic,&n.web,&n.galaxy,&n.cloud,&n.measured,&n.early,&c.far,&c.farGalaxy,&c.spin}; for (auto* t:to) *t=*p++; app->dirty=true;
+}
+EMSCRIPTEN_KEEPALIVE void world_cosmos_hand(double dx, double dy, double zoom) { if (zoom<=0) app->cosmos.settle(); else { if (dx!=0 || dy!=0) app->cosmos.turn(dx,dy); if (zoom!=1) app->cosmos.zoom(zoom); } app->dirty=true; }
+/// What fits into the height of the picture (kpc in the galaxy, Mpc of today in the web), the box of the web in Mpc; the Sun: x, y in shares, strength.
+EMSCRIPTEN_KEEPALIVE const double* world_cosmos_state() { static double s[5]; const auto& c=app->cosmos; s[0]=c.across(); s[1]=c.box(); s[2]=c.sun().x; s[3]=c.sun().y; s[4]=c.sun().strength; return s; }
 EMSCRIPTEN_KEEPALIVE void world_stars(const std::uint8_t* p, int size) { app->stars.stars(*app->device(),p,std::size_t(size)); app->dirty=true; }
 /// orbits-N.bin of examples/solar/small, unpacked.
 EMSCRIPTEN_KEEPALIVE void world_belt(const std::uint8_t* p, int size, double low, double step, double epoch) { app->belt.piece(*app->device(),p,std::size_t(size),low,step,epoch); app->dirty=true; }

@@ -78,6 +78,12 @@ public:
         gfx::TextureDesc d; d.width=kWide; d.height=int(t.size()/kWide); d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.data=t.data(); d.label="Galaxies"; places_=dev.createTexture(d);
         return places_.valid();
     }
+    /// The same file for the history of the Universe (Cosmos.h): the galaxies alone, rows of four floats, megaparsecs from the Sun and light 0..1.
+    static std::vector<float> places(const std::uint8_t* p, std::size_t size) {
+        std::uint32_t n=0; std::vector<float> o; if(size<16 || std::memcmp(p,"GXY1",4)) return o; std::memcpy(&n,p+4,4); if(size<16+std::size_t(n)*kRow) return o; o.reserve(4*std::size_t(n));
+        for(std::uint32_t i=0;i<n;++i) { const auto g=read(p+16+i*kRow,i); for(double v:{g.at.x,g.at.y,g.at.z}) o.push_back(float(v*1e-3)); o.push_back(float(std::min(g.light/1.4,1.))); }
+        return o;
+    }
     /// Discs of real galaxies laid flat, kTilesX by kTilesY.
     void picture(gfx::Device& dev, int w, int h, const std::uint8_t* rgba) {
         if(discs_.valid()) dev.destroyTexture(discs_); discs_=Bc7::picture(dev,w,h,rgba,"Discs of galaxies"); tile_=float(w)/kTilesX;
