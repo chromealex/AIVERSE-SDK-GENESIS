@@ -440,6 +440,8 @@ GENESIS_LANG({
 "Солнечная система":"Sistema Solar",
 "Другие звёзды":"Otras estrellas",
 "У других звёзд":"En torno a otras estrellas",
+"Этот браузер слишком старый для живого вида":"Este navegador es demasiado antiguo para la vista en vivo",
+"Нужна iPadOS или iOS 16.4 и новее, на компьютере свежий Safari, Chrome или Firefox.":"Hace falta iPadOS o iOS 16.4 o posterior, o una versión actual de Safari, Chrome o Firefox en un ordenador.",
 "Живой вид не запустился: нужен браузер с WebGL 2.":"La vista en vivo no se inició: hace falta un navegador con WebGL 2.",
 "лёд тает":"funde el hielo",
 "вода кипит":"hierve el agua",
