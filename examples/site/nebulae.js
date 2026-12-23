@@ -29,7 +29,7 @@ const make=({T,fmt,near2,bare})=>{
   function words(w){const q=w.nebula;w.title=T(q.name.ru);w.type=w.sub=T(KIND[q.kind]);w.line=T(TOLD[q.id]);w.about='';w.caption=T('Вид с Земли взят со снимка, глубина нарисована');
     w.find=[w.title,q.name.en,q.name.ru,...q.also,...q.also.map(s=>s.replace(' ',''))].join(' ').toLowerCase();w.notes={heat:'',size:'',mass:'',light:''};return w;}
   const stars=s=>s.nebulae.map((q,i)=>words({id:q.id,set:'far',kind:'nebula',deep:self,nebula:q,parent:null,order:i,kids:[],moons:0,starK:9000,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY],radiusKm:q.half*PC,system:()=>null,thumb:`world/nebulae/${q.id}-face.webp`,links:[q.photo.page,...q.sources.map(s=>s.url)]}));
-  const age=q=>q.born===1054?[T('Взрыв видели в {y} году',{y:q.born}),'']:q.born?[T('Взрыв случился около {y} года',{y:q.born}),T('оценка')]:q.kyr?[T('≈ {n} лет',{n:fmt(q.kyr*1000)}),T('оценка')]:q.myr?[T('≈ {n} млн лет',{n:near2(q.myr)}),T('Возраст её молодых звёзд, оценка')]:null;
+  const age=q=>q.born===1054?[T('Взрыв видели в {y} году',{y:q.born}),'']:q.born?[T('Взрыв случился около {y} года',{y:q.born}),T('оценка')]:q.kyr?[T('≈ {n} лет',{n:fmt(q.kyr*1000)}),T('оценка')]:q.myr?['≈ '+T('{n} млн лет',{n:near2(q.myr),w:fmt(q.myr*100)}),T('Возраст её молодых звёзд, оценка')]:null;
   function cells(w,cell){const q=w.nebula,old=age(q);
     cell('wide',T('Поперечник'),T('{n} св. лет',{n:near2(2*q.half*LY)}),T('По снимку и расстоянию'));
     cell('away',T('От Земли'),T('{n} св. лет',{n:fmt(+w.ly.toPrecision(3))}),T('измерено'));

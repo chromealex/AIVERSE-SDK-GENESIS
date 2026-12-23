@@ -134,6 +134,7 @@ def build(raw, only, look):
         if only and n['id'] != only: continue
         file = next(p for e in ('webp', 'jpg', 'png') if (p := raw / f"{n['shot']}.{e}").exists())
         img = cv2.imread(str(file))[..., ::-1] / 255.; img = cut(img, SHOTS[n['shot']].get('crop')); k = 1024 / max(img.shape[:2]); img = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA).astype(np.float32); h, w = img.shape[:2]
+        side = min(h, w); y0, x0 = (h - side) // 2, (w - side) // 2; cv2.imwrite(str(OUT / (n['id'] + '-face.webp')), np.round(np.clip(cv2.resize(img[y0:y0 + side, x0:x0 + side], (176, 176), interpolation=cv2.INTER_AREA), 0, 1)[..., ::-1] * 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 82])       # its face on the wheel of the site
         big = {'noao-m45': [(518, 136, 70), (377, 370, 60), (752, 475, 65), (517, 668, 70), (836, 605, 55), (720, 517, 26), (915, 450, 45), (678, 690, 40)], 'heic1501a': [(103, 272, 60), (405, 378, 40), (302, 53, 30)], 'heic0609a': [(757, 382, 40)], 'eso0202a': [(790, 75, 48), (46, 317, 42), (829, 914, 34), (887, 1007, 50), (860, 114, 20), (976, 487, 22), (57, 270, 22), (289, 18, 18)]}.get(n['shot'], [])
         clean, stars = starless(img, big); lin = linear(np.clip(clean, 0, 1)).astype(np.float32); L = lin @ np.array([.2126, .7152, .0722], np.float32)
         big_ = max(w, h) / 2; ax, ay, deep = w / 2 / big_, h / 2 / big_, n['deep']; nx, ny, nz = (int(np.ceil(SIDE * v / 8 - 1e-6)) * 8 for v in (ax, ay, .5)); nz = DEEP
@@ -328,7 +329,7 @@ def rows():
 def check():
     bad = [] if LIST.exists() and LIST.read_text(encoding='utf-8') == text() else ['nebulae.json is not what nebulae.py writes: run nebulae.py --list']
     for n in NEBULAE:
-        for e in ('.webp', '-gas.webp', '-dust.webp'):
+        for e in ('.webp', '-gas.webp', '-dust.webp', '-face.webp'):
             f = OUT / (n['id'] + e); head = f.read_bytes()[:12] if f.exists() else b''
             if head[:4] != b'RIFF' or head[8:] != b'WEBP': bad.append(f'{f.name}: no picture')
         f = OUT / (n['id'] + '.bin'); b = f.read_bytes() if f.exists() else b''

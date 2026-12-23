@@ -92,5 +92,6 @@ GENESIS_LANG({
 "удар на каждом обороте, когда её луч проходит мимо нас.":"uma batida a cada volta, quando seu feixe passa por nós.",
 "На экране вращение замедлено, звук не замедлен.":"Na tela a rotação está mais lenta, o som não.",
 "Период измерен, сила и форма ударов рассчитаны примерно.":"O período foi medido; a força e a forma das batidas são um cálculo aproximado.",
-"Между звёздами пустота, звуку не в чем идти.":"Entre as estrelas há vazio: o som não tem por onde viajar."
+"Между звёздами пустота, звуку не в чем идти.":"Entre as estrelas há vazio: o som não tem por onde viajar.",
+"Газ здесь реже, чем в лучшем вакууме на Земле. Человек ничего бы не услышал.":"O gás aqui é mais rarefeito que o melhor vácuo da Terra. Uma pessoa não ouviria nada."
 });
