@@ -358,7 +358,7 @@ function crowd(q) {
 // A galaxy of galaxies.json (tools/world/galaxies.py), a place too: the wheel leads among its stars, the overview holds all of it, or the middle of the cluster it stands for.
 function island(q) {
   const ra = q.ra * RAD, dec = q.dec * RAD, core = q.kpc * .25;
-  return { id: q.id, parent: -1, radius: core * 1000 * PC, look: 'place', flat: 0, gain: 1, color: [0, 0, 0], pole: [q.ra, q.dec, 0, 0], fit: (q.round ? 600 : q.kpc * 1.5) / core, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.mpc * 1e6 * PC) };
+  return { id: q.id, parent: -1, radius: core * 1000 * PC, look: 'place', flat: 0, gain: 1, color: [0, 0, 0], pole: [q.ra, q.dec, 0, 0], fit: (q.round ? 600 : q.kpc * .9) / core, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.mpc * 1e6 * PC) };
 }
 
 async function mount(canvas, o) {
