@@ -995,28 +995,31 @@ public:
     /// The mouth of the way in, body axes: up, along the crack, across it.
     struct Door { Vec up, along, across; };
     static constexpr double kAside=900;         // metres along the crack from the jet: within it one sees nothing but light
-    static Door door(const inside::Moon& m) {
+    /// Where the crack was entered by hand: along which and how far; -1: the usual mouth.
+    struct Gap { int crack=-1; double along=0; } gap;
+    double rise_=0;
+    Door door(const inside::Moon& m) const {
         Vec up=planet::direction(m.lat,m.lon); const Vec east=planet::normalize(cross(Vec{0,1,0},up)), north=cross(up,east); const double a=m.azimuth*kPi/180; Vec along=north*std::cos(a)+east*std::sin(a);
 #ifdef GENESIS_PLUMES
-        if (m.jet>=0) { const auto& j=planet::jetsOfEnceladus()[std::size_t(m.jet)]; const auto& s=planet::Stripes::get(); const double on=clampd(j.along+kAside,20,s.length_(j.crack)-20); up=s.mouth(j.crack,on); along=s.mouth(j.crack,on+12)-s.mouth(j.crack,on-12); }
+        if (m.jet>=0) { const auto& j=planet::jetsOfEnceladus()[std::size_t(m.jet)]; const auto& s=planet::Stripes::get(); const int c=gap.crack>=0 ? gap.crack : j.crack; const double on=clampd(gap.crack>=0 ? gap.along : j.along+kAside,20,s.length_(c)-20); up=s.mouth(c,on); along=s.mouth(c,on+12)-s.mouth(c,on-12); }
 #endif
         along=planet::normalize(along-up*dot(along,up)); return {up,along,cross(along,up)};
     }
-    /// The ground beside the mouth: the crack itself is open in it.
-    double brim(int body, const Door& d) const { const double k=11/space.bodies[std::size_t(body)].radius; return std::max(floorAt(body,planet::normalize(d.up+d.across*k)),floorAt(body,planet::normalize(d.up-d.across*k))); }
+    /// The ground beside the mouth: a crack itself is open in it, a shaft is not.
+    double brim(int body, const Door& d) const { if (const auto* m=inside::moon(space.bodies[std::size_t(body)].id); m && m->bored()) return floorAt(body,d.up); const double k=11/space.bodies[std::size_t(body)].radius; return std::max(floorAt(body,planet::normalize(d.up+d.across*k)),floorAt(body,planet::normalize(d.up-d.across*k))); }
     /// 0: out, 1: the water in the crack, 2: the lower side of the ice, 3: the bed. False where there is no way in.
     bool inward(int body, int stop) {
         const auto* m=body>=0 && std::size_t(body)<space.bodies.size() ? inside::moon(space.bodies[std::size_t(body)].id) : nullptr; stop=std::clamp(stop,0,3);
         if (!m || aged>=0 || deepBroken) return false; dirty=true;
         if (way.on() && moonOf==body) { way.to(inside::Stop(stop)); return true; }
         if (!stop) return false;
-        const Door d=door(*m); go(body,Spot{planet::normalize(d.up+d.across*(16/space.bodies[std::size_t(body)].radius)),80,0,.75},true); entry={true,body,stop,0}; return true;
+        gap={}; const Door d=door(*m); go(body,Spot{planet::normalize(d.up+d.across*(16/space.bodies[std::size_t(body)].radius)),80,0,.75},true); entry={true,body,stop,0}; return true;
     }
     /// Out at once: the room fades while the camera outside goes on.
     void quit() { entry.on=false; if (way.on()) { veil_=InsideLayer::cover(way); way.leave(); dirty=true; } }
     View inView() {
         const Door d=door(way.at()); const Axes a=space.axes(moonOf,jd); const auto t=way.axes(); const Vec e=way.eye(); const double R=space.bodies[std::size_t(moonOf)].radius+brim(moonOf,d);
-        const auto own=[&](Vec v) { return d.along*v.x+d.up*v.y+d.across*v.z; }; const Vec at=d.up*(R+std::max(e.y,.5))+d.along*e.x+d.across*e.z;
+        const auto own=[&](Vec v) { return d.along*v.x+d.up*v.y+d.across*v.z; }; const Vec at=d.up*(R+(rise_>0 && e.y<=0 ? 12 : std::max(e.y,.5)))+d.along*e.x+d.across*e.z;
         const View before=course.view(); View look{}; look.body=moonOf; look.eye=a.out(at); look.axes={a.out(own(t.right)),a.out(own(t.up)),a.out(own(t.back))}; look.lens[0]=before.lens[0]; look.lens[1]=before.lens[1]; return look;
     }
     void inwards(double dt) {
@@ -1039,11 +1042,27 @@ public:
                 hold(); way.enter(m,Vec{dot(over_,d.along),std::max(dot(over_,d.up),1.),dot(over_,d.across)},std::atan2(dot(to,d.across),dot(to,d.along)),std::asin(clampd(dot(to,d.up),-1,1))); way.to(inside::Stop(entry.stop)); entry.on=false;
             }
         }
+        slip(near);
         if (deep && moonOf>=0 && !deep->smokes() && way.on() && way.eye().y<way.at().table() && seconds-taped_>20 && pageRoom()>0) { if (pageGrow("inside",moonOf,kGasTape.face,kGasTape.level,kGasTape.x,kGasTape.y)) taped_=seconds; }
         drawn_=emscripten_get_now();
         if (!way.on()) { if (veil_>0) { veil_=std::max(0.,veil_-dt*1.4); dirty=true; } return; }
+        // On the way up the ground at the mouth is called for while the walls still hide it, and nobody comes out before it stands.
+        const bool up=way.eye().y>-60 && (way.leaving() || !way.going()); if (up) { rise_+=std::min(dt,.1); way.lid(rise_>.4 && (share>.93 || rise_>8) ? 1e9 : -9); } else { rise_=0; way.lid(1e9); }
         way.step(std::min(dt,.1)); dirty=true;
-        if (way.out()) { const Vec e=way.eye(); (void)e; const View v=inView(); const Axes a=space.axes(moonOf,jd); way.leave(); course.take(worlds,moonOf,a.in(v.eye),{a.in(v.axes.x),a.in(v.axes.y),a.in(v.axes.z)}); }
+        if (way.out()) { const Vec e=way.eye(); (void)e; const View v=inView(); const Axes a=space.axes(moonOf,jd); way.leave(); rise_=0; course.take(worlds,moonOf,a.in(v.eye),{a.in(v.axes.x),a.in(v.axes.y),a.in(v.axes.z)}); }
+    }
+    /// Whoever sinks by hand below the rim of an open crack is in the room at once: the grid of the ground cannot hold a slit so steep.
+    void slip(int near) {
+#ifdef GENESIS_PLUMES
+        if (way.on() || entry.on || !deep || deepBroken || aged>=0 || near<0 || std::size_t(near)>=space.bodies.size() || course.flying() || altitude>3000 || pose_.body!=near || frames<3) return;
+        const auto* m=inside::moon(space.bodies[std::size_t(near)].id); if (!m || m->jet<0 || !deep->ready(*dev)) return;
+        const auto& s=planet::Stripes::get(); const Vec dir=planet::normalize(pose_.eye); const auto q=s.nearest(dir,400); if (q.crack<0 || std::fabs(q.away)>400) return;
+        if (!warm_) { warm_=true; moonOf=near; veil_=.004; dirty=true; return; }
+        gap={q.crack,q.along}; const Door d=door(*m); const double R=space.bodies[std::size_t(near)].radius, side=dot(pose_.eye,d.across), over=dot(pose_.eye,d.up)-R-brim(near,d);
+        if (over>.6 || std::fabs(side)>(over<-3 ? 16 : 6.5)) return;
+        const Vec to=pose_.look.z*-1; const double turn=std::atan2(dot(to,d.across),dot(to,d.along)), tilt=std::asin(clampd(dot(to,d.up),-1,1));
+        moonOf=near; hold(); way.enter(*m,Vec{0,std::clamp(over,-40.,.4),inside::Way::fieldOf(*m).midst(0,0)+clampd(side,-1,1)},turn,tilt); way.free(); dirty=true;
+#endif
     }
     double wider() const { return way.on() ? .62+.33*planet_smooth((46-way.eye().y)/44) : .62; }
     static double planet_smooth(double t) { t=clampd(t,0,1); return t*t*(3-2*t); }
@@ -1218,7 +1237,7 @@ public:
         if (dive.on()) soar(dt);
         if (raft.on()) float_(dt);
         inwards(dt);
-        if (InsideLayer::whole(way)) { frameInside(dt,allW,allH); return; }
+        if (InsideLayer::whole(way) && rise_<=0) { frameInside(dt,allW,allH); return; }
         View look=way.on() ? inView() : course.view();
         if (dive.on()) {
             const Axes a=space.axes(dive.body(),jd); const auto t=dive.axes(); const View before=look;
