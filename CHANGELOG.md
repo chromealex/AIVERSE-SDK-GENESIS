@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: land below the level of the sea (Death Valley, the shores of the Dead Sea, polders) is land: no water, no sea bed on it, and one walks there.
 - World viewer on AIVERSE: [eruptions](docs/plumes.md) of Europa, Enceladus and Io are torn into jets instead of smooth beams, bright against the Sun and nearly clear from the side. They stand in their cracks at every distance; Europa has a crack of its own, Enceladus lit walls, blocks and slides. Dust is drawn at half size, 1.5 to 14 times cheaper without a video card.
 - Site: every "Fly there" of the atlas lands in daylight with the Sun behind the camera ([docs/site.md](docs/site.md)): the hour is moved, and in a polar night the season, no farther than the axis leans. The way back, by the button, O, Esc or the browser, leads to the same chapter. The strip of chapters shows views taken from the scene (`tools/site/film.js`) instead of the same ball.
 - World viewer on AIVERSE: a planet before the Sun hides its corona; a red giant is red, has no corona and does not outshine the picture (`Star.h`, `Heaven.h`). Site: the panel, the thermometer and the manometer of every body follow the age of the Sun (`GenesisEra.body`); what cannot be worked out is hidden or marked as today's.
