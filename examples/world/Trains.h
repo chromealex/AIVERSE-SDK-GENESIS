@@ -69,9 +69,9 @@ public:
             return ((d>reach*1.6+3000 || (t.ended && t.speed<.1) || t.stuck>40) && hidden(p,t.length*.5)) || d>reach*3+10000;
         });
     }
-    /// Middle and axes of a car: x to the left, y up, z ahead of the car.
-    static void place(const Train& t, const Car& c, double trucks, Vec& p, Vec& x, Vec& y, Vec& z) {
-        const Vec a=t.at(t.head-c.at+trucks*.5), b=t.at(t.head-c.at-trucks*.5); p=(a+b)*.5+t.slip*(t.slid*t.slid*(3-2*t.slid));
+    /// Middle and axes of a car: x to the left, y up, z ahead of the car. on: metres farther than the train has come.
+    static void place(const Train& t, const Car& c, double trucks, Vec& p, Vec& x, Vec& y, Vec& z, double on=0) {
+        const Vec a=t.at(t.head+on-c.at+trucks*.5), b=t.at(t.head+on-c.at-trucks*.5); p=(a+b)*.5+t.slip*(t.slid*t.slid*(3-2*t.slid));
         z=planet::normalize(a-b)*(c.back ? -1. : 1.); const Vec up=planet::normalize(p); y=planet::normalize(up-z*planet::dot(up,z)); x=planet::cross(y,z);
     }
 
@@ -247,12 +247,23 @@ private:
                 Spot s; s.line=id; const double r=l.run.back()*double(mix(t.seed)&0xffff)/65536; s.part=std::size_t(std::clamp<std::ptrdiff_t>(std::upper_bound(l.run.begin(),l.run.end(),r)-l.run.begin(),1,std::ptrdiff_t(l.run.size())-1))-1; s.k=std::clamp((r-l.run[s.part])/std::max(l.run[s.part+1]-l.run[s.part],1e-9),0.,1.);
                 const Vec p=l.rail.line[s.part]+(l.rail.line[s.part+1]-l.rail.line[s.part])*s.k, d=planet::normalize(l.rail.line[s.part+1]-l.rail.line[s.part]); s.forward=right(id,p,d,t.seed);
                 if (!first && !hidden(p,t.length)) continue;
-                bool free=true; const double gap=l.rail.tram ? 500 : l.rail.metro ? 900 : 2200; for (const auto& o:all) free&=(o.kind==4 && t.kind!=4) || planet::length(o.at(o.head-o.length*.5)-p)>(o.length+t.length)*.5+(o.far ? 9000 : gap);
+                bool free=true; const double gap=l.rail.tram ? 500 : l.rail.metro ? 900 : 2200; for (const auto& o:all) free&=(o.kind==4 && t.kind!=4) || apart(o,p,d,t.length,o.far || l.rail.far ? 9000 : gap);
                 if (!free) continue;
                 start(t,s,l.rail.far); if (t.run.back()-t.head<30 && !l.rail.far) continue;
                 double v=t.top; for (std::size_t i=0;i<t.run.size();++i) if (t.run[i]>t.head-t.length && t.run[i]<t.head+300) v=std::min(v,t.limit[i]); t.speed=v; t.slid=0; t.here=t.at(t.head); all.push_back(std::move(t));
             }
         }
+    }
+    // Room for a train of this length with its head at p, along d: `gap` metres free on its own track, on the ones beside it only no collision. Without this a
+    // station with thirty tracks would have one train.
+    static bool apart(const Train& o, Vec p, Vec d, double length, double gap) {
+        const Vec up=planet::normalize(p); if (planet::length(o.here-p)>o.length+length+gap) return true;
+        if (o.far) return planet::length(o.at(o.head-o.length*.5)-p)>(o.length+length)*.5+gap;
+        for (double s=0;s<=o.length;s+=std::max(o.length/12,5.)) {
+            const Vec v=o.at(o.head-s)-p; const double a=planet::dot(v,d), side=planet::length(v-d*a-up*planet::dot(v,up));
+            if (planet::length(v)<length+gap && side<3+std::fabs(a)*.02) return false;
+        }
+        return true;
     }
     // Which way the trains of a track go: of two tracks side by side the right one. A single one is for both.
     bool right(int id, Vec p, Vec d, std::uint32_t seed) const {

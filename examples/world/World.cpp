@@ -223,11 +223,12 @@ public:
     Cities* cities=nullptr;
     Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
-    /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits.
-    static bool flies(const std::string& id) { return id.starts_with("flight-"); }
+    /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
+    static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
     bool placed(const Visit& v, double day, Craft::Place& p) const {
         if (!flies(v.id)) return craft && craft->place(v.body,v.id,day,p);
-        Traffic::Stand s; if (!traffic || !traffic->stand(std::uint32_t(std::strtoul(v.id.c_str()+7,nullptr,16)),space.bodies[std::size_t(v.body)].radius,s)) return false;
+        Traffic::Stand s; const bool train=v.id[0]=='t'; if (!traffic) return false;
+        const auto number=std::uint32_t(std::strtoul(v.id.c_str()+(train ? 6 : 7),nullptr,16)); if (!(train ? traffic->ride(number,s) : traffic->stand(number,space.bodies[std::size_t(v.body)].radius,s))) return false;
         p.at=s.at; p.x=s.x; p.y=s.y; p.z=s.z; p.size=s.size; return true;
     }
     Space space;
@@ -776,6 +777,33 @@ public:
         const Vec eye=b.stands ? b.stand+pose_.eye : pose_.eye; const double R=space.bodies[std::size_t(host)].radius;
         if (length(eye)>R*60 || (!any && !b.stands && RingEye::ahead(bandOf(host),R,eye,d)>1e29)) return false;
         const Axes& a=pose_.look; course.take(worlds,host,eye,a); raft.start(host,eye,{a.x,a.y,a.z}); pose_={host,eye,a}; later.on=false; return dirty=true;
+    }
+    // ---- what a link has to say where there is no latitude; angles in degrees
+    /// 1: round a craft, in its own axes: latitude, longitude, distance (m), tilt, heading. 2: over the rings: km from the axis, m over their plane, longitude,
+    /// heading from the way outwards (so it stays while the ring carries the camera on), pitch, over 90 with the head down. 0: a latitude tells it all.
+    int placing(double* o) const {
+        if (raft.on()) {
+            const Vec e=raft.eye(); const double lon=std::atan2(e.z,e.x);
+            const auto t=raft.axes(); const double up=std::asin(clampd(-t.back.y,-1,1)); const bool down=t.up.y<0;
+            o[0]=std::hypot(e.x,e.z)/1000; o[1]=e.y; o[2]=lon*180/kPi; o[3]=std::remainder(raft.heading()+lon+(down ? kPi : 0),2*kPi)*180/kPi; o[4]=(down ? kPi-up : up)*180/kPi; return 2;
+        }
+        if (!craftAt(course.body()) || course.flying()) return 0;
+        const Spot at=course.spot(); const Vec d=normalize(at.direction);
+        o[0]=planet::latitude(d); o[1]=planet::longitude(d); o[2]=at.distance; o[3]=at.tilt*180/kPi; o[4]=at.heading*180/kPi; return 1;
+    }
+    /// The camera stands there at once. False: it is not beside that craft yet, or these rings are not ready.
+    bool place(int kind, const double* q) {
+        for (int i=0;i<5;++i) if (!std::isfinite(q[i])) return false;
+        if (kind==1) {
+            if (!craftAt(course.body()) || course.flying() || q[2]<=0) return false;
+            go(course.body(),{planet::direction(q[0],q[1]),q[2],q[4]*kPi/180,clampd(q[3],0,180)*kPi/180},false); return true;
+        }
+        const int host=course.body()>=0 && space.bodies[std::size_t(course.body())].stands ? space.bodies[std::size_t(course.body())].parent : course.body();
+        if (kind!=2 || !rings || host<0 || !rings->has(host) || course.flying()) return false;
+        const double R=space.bodies[std::size_t(host)].radius, r=q[0]*1000, lon=q[2]*kPi/180, h=q[3]*kPi/180-lon, p=q[4]*kPi/180; const Vec eye{r*std::cos(lon),q[1],r*std::sin(lon)};
+        if (length(eye)<R*1.02 || length(eye)>R*60) return false;
+        const Vec f{std::sin(h)*std::cos(p),std::sin(p),std::cos(h)*std::cos(p)}, x{-std::cos(h),0,std::sin(h)}; const Axes look{x,cross(x,f),f*-1};
+        hold(); course.take(worlds,host,eye,look); raft.start(host,eye,{look.x,look.y,look.z}); pose_={host,eye,look}; later.on=false; landing.body=-1; cut_=seconds; return dirty=true;
     }
     // Seconds of the ring in a second here. True time shows next to nothing: two blocks ten metres apart part by four millimetres a second. Close to one block
     // the time is true, else crumbs would whirl under the lens; so high that no motion is seen it stands, and the machine rests.
@@ -1935,9 +1963,14 @@ EMSCRIPTEN_KEEPALIVE int world_visit(int body, const char* id, int fly) { return
 EMSCRIPTEN_KEEPALIVE int world_trace(const char* id) { app->dirty=true; return app->traces && app->traces->choose(id) ? 1 : 0; }
 EMSCRIPTEN_KEEPALIVE void world_traffic(int planes, int trains) { if (app->traffic) { app->traffic->planes=planes; app->traffic->railways=trains; } app->dirty=true; }
 /// Data of the airliner under a point of the page, or (x<0) of the one with this address; empty: none.
-EMSCRIPTEN_KEEPALIVE const char* world_flight(double x, double y, unsigned icao) {
-    static std::string s; const auto* t=app->traffic; const auto* f=t ? x<0 ? t->find(icao) : t->pick(x,y) : nullptr; s=f ? t->card(*f) : ""; return s.c_str();
+EMSCRIPTEN_KEEPALIVE const char* world_flight(double x, double y, unsigned icao, double most) {
+    static std::string s; s.clear(); const auto* t=app->traffic; if (!t) return s.c_str();
+    if (x<0) { if (const auto* f=t->find(icao)) s=t->card(*f); }
+    else if (const auto h=t->hit(x,y,most); h.flight) s=t->card(*h.flight); else if (h.train) s=t->card(*h.train);
+    return s.c_str();
 }
+/// A train by its number; empty: it runs no more.
+EMSCRIPTEN_KEEPALIVE const char* world_train(unsigned number) { static std::string s; const auto* t=app->traffic; const auto* r=t ? t->train(number) : nullptr; s=r ? t->card(*r) : ""; return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE const char* world_craft() { return app->craftName().c_str(); }
 /// The nearest moment from now on with the Sun well above this place; the best one of the local day where it never is.
 EMSCRIPTEN_KEEPALIVE double world_daylight(int body, double lat, double lon) {
@@ -1997,6 +2030,9 @@ EMSCRIPTEN_KEEPALIVE const double* world_ring() {
     static double s[6]; const auto& r=app->raft; s[0]=r.on(); if (!r.on()) return s;
     const auto p=r.eye(); s[1]=r.room(app->bandOf(r.body())); s[2]=std::hypot(p.x,p.z); s[3]=p.y; s[4]=app->ringOpen(r.body(),p); s[5]=app->flowing; return s;
 }
+/// For links (examples/site/address.js): what is told, 0 nothing, 1 round a craft, 2 over the rings, and its five numbers (App::placing).
+EMSCRIPTEN_KEEPALIVE const double* world_placing() { static double s[6]; s[0]=app->placing(s+1); return s; }
+EMSCRIPTEN_KEEPALIVE int world_place(int kind, double a, double b, double c, double d, double e) { const double q[5]{a,b,c,d,e}; return app->place(kind,q); }
 /// Seconds of the rings in a second here, 0..3600; 1: true time.
 EMSCRIPTEN_KEEPALIVE void world_flow(double rate) { app->flow=std::isfinite(rate) ? clampd(rate,0,3600) : 1; app->dirty=true; }
 /// Into a black hole from where the camera stands. what: 0 let go, 1 hang on the engine, 2 the head goes by itself again. 0: not possible here.

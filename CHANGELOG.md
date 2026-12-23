@@ -7,8 +7,12 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - World viewer: scrub of the town maps is no longer painted as a dark green wood: it lay over the salt of Death Valley with edges like cut paper.
+- Site: the thermometer goes by the same date as snow and leaves, not by a star put higher for daylight; the slider of the year is shown on the main screen (the page had kept it from the panel).
+- Site: every airliner in sight can be pressed, near or far, with the mouse or a finger: a card with its flight, type, height, speed and the age of the measurement, and a flight beside it (`examples/site/planes.js`). Trains too, with the note that they are calculated. Trains again run on real railways: all of them had been taken for tram lines, and a station with many tracks had room for one train ([docs/world-viewer.md](docs/world-viewer.md)).
 - Cities: large bridges over water are built as they are: suspension, cable-stayed, arch, truss and opening bridges by the generator of the engine, where the map tells the structure and the places of piers and pylons after it ([docs](docs/cities.md#мосты-и-развязки)).
 
+- Site: everybody gets the scene on AIVERSE at the plain address; `?scene=old` opens the viewer before it for one visit.
+- Site: near a world its name stands at the top of the picture, under water and inside too, with the craft or the place that is shown.
 - Site: the tabs and the logo answer clicks again on a wide screen; the box of the wheel had lain over them.
 - Site: 285 MB of models asked for only close up (spacecraft, whole wrecks) lie in the branch `cities` under `models/`, and a build asks for them at the address of one commit (`site.py --push-models`). `--publish` refuses a site larger than 950 MB.
 - Site: a tab "Unearthly life" with [six invented systems](docs/alien-systems.md), each with one trait taken to the edge and three creatures of its own (`examples/site/alien`). GENESIS computes the climate, the creatures are invented and labelled so. World viewer: rooted groves, creatures that lie along the slope, ground cover without blades.
@@ -16,6 +20,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 - World viewer on AIVERSE: the wheel, a trackpad, the keys and the sticks go through the surface of the sea [both ways](docs/world-viewer.md#управление), and nothing turns the eyes there. Before, the wheel held the camera over the water and tipped it down, and from below it stopped 0.6 m under the surface.
 - World viewer on AIVERSE: no blue slits between the tiles of a sea bed. Its shape no longer hangs on what a worker knew when it was first asked (`Seabed::leans`, `Survey::arrivals`), and in the deep the edge of a tile no longer hangs on its neighbours in the same bundle of numbers (up to 66 m at steep walls). Sea grass grows out of the sand in shoots with smooth leaves.
 - Site: on a wide screen the panels over the picture begin at one line and end at another (`--line`, `--foot` in `examples/site/explore.css`): the clock, the scale of height with the globe under it, the thermometer and the manometer, the cards; the numbers of a card stand in one row.
+- World viewer: thin clouds seen from below are smooth. A slanting net lay on them, for the uneven steps of neighbouring points did not even out, and the edges of small clouds were cut off in squares.
 - World viewer: sprays of leaves no longer hang in the air beside their boughs. Limbs thinner than 5 cm and the shoots to every spray, which the models of trees left out, are drawn (`tools/plants/wood.cpp`, `Forest.h`, `ctest -R plant_twigs`); 15 kinds of trees and bushes, 6-25 % more to load for a kind.
 - [Sound on the site](docs/sound.md): neutron stars beat in the true time of their turning; other stars are no longer called the Sun, and giants are heard.
 - World viewer: land below the level of the sea (Death Valley, the shores of the Dead Sea, polders) is land: no water, no sea bed on it, and one walks there.
