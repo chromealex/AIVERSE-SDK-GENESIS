@@ -32,7 +32,7 @@ public:
     }
     /// What the four pictures of an atlas show.
     struct Leaves {
-        std::vector<float4> kept; gfx::TextureHandle data; struct Sprig { int blades=0, bladeAt=0, stems=0, stemAt=0; } sprig[4]; int kind=0; float card=0, longest=0;
+        std::vector<float4> kept; gfx::TextureHandle data; struct Sprig { int blades=0, bladeAt=0, stems=0, stemAt=0; } sprig[4]; int kind=0; float card=0, longest=0; std::size_t bytes=0;      // `bytes`: what load() read
         bool valid() const { return data.valid(); }
     };
     /// A card as it stands: middle of its bottom edge, its width, its height, how far its sides hang; metres from the eye.
@@ -69,7 +69,7 @@ public:
                 t.push_back({s8(at+12),s8(at+13),s8(at+14),float(b[at+22])}); t.push_back({s8(at+15),s8(at+16),s8(at+17),0});
             }
         }
-        out.kept=t; const int rows=int((t.size()+kRow-1)/kRow); t.resize(std::size_t(rows)*kRow); out.data=table(dev,rows,t.data(),"leaves close up"); return out.data.valid();
+        out.bytes=at; out.kept=t; const int rows=int((t.size()+kRow-1)/kRow); t.resize(std::size_t(rows)*kRow); out.data=table(dev,rows,t.data(),"leaves close up"); return out.data.valid();
     }
 
     void begin() { texels_.clear(); runs_.clear(); faceAt_[0]=faceAt_[1]=0; faces_[0].clear(); faces_[1].clear(); }
@@ -370,7 +370,7 @@ in vec4 vU;
 void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999)); if(d>d_form.w) discard; vec3 V=normalize(-vP), up=normalize(vUp), G=normalize(vN); if(dot(G,V)<-.2) G=-G;
   float R=vU.w; vec3 q=vec3(normalize(vU.xy)*R,vU.z); float px=length(vec2(length(dFdx(vP)),length(dFdy(vP))))*.75; vec4 k; int kind=int(d_form.y+.5); float small=min(1.,R*9.), h=rind(kind,q,R,px,k)*small; vec3 N=raised(G,h*.001);
   float mu=dot(up,w_sun.xyz), ao=(.2+.8*clamp(vAo.x,0.,1.))*mix(1.,k.w,.85), nl=dot(N,w_sun.xyz), sh=sunShade(toScene(vP),toScene(G)/w_turn[0].w)*mix(1.,smoothstep(.15,.75,k.w+nl*.4),.7);
-  float b=clamp(k.x,.08,1.); b=mix(.62,b,mix(.6,1.,small)); vec3 alb=barked(w_bark.rgb*(.30+2.7*b*b*.62)*vTint);
+  float b=clamp(k.x,.08,1.); b=mix(.62,b,mix(.6,1.,small)); vec3 alb=young(barked(w_bark.rgb*(.30+2.7*b*b*.62)*vTint),vTint*(.6+.65*b),R);
   alb*=kind==2?mix(vec3(.86,.95,1.05),vec3(1.55,.86,.50),clamp(k.y,0.,1.)):kind==5?mix(vec3(1.),k.y>0.?vec3(.78,.86,.62):vec3(1.25,1.22,1.),min(abs(k.y),1.)):kind==4?mix(vec3(1.),vec3(1.18,.90,.68),k.y):mix(vec3(1.),vec3(1.22,.92,.66),clamp(k.y,-.3,1.));
   if(kind==6) alb=mix(greens()*vTint*vec3(1.75,1.55,1.05)*b*1.6,vec3(.26,.17,.085)*b*1.6,k.y*.7);
   if(kind==0) alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.08,1.02,.92),.45);

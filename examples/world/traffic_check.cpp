@@ -72,10 +72,10 @@ int aiverseMain(int argc, char** argv) {
         if (!any) { std::fprintf(stderr,"no airliner of that type\n"); return 1; }
     }
     const Vec north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up);
-    struct Line { std::vector<Vec> line; int way=0; bool metro=false, siding=false, tunnel=false; };
+    struct Line { std::vector<Vec> line; int way=genesis::town::Rail; bool metro=false, siding=false, tunnel=false; };
     if (const char* s=std::getenv("RAIL")) {
         double to=90, aside=0; std::sscanf(s,"%lf %lf",&to,&aside); const Vec a=north*std::cos(to*rad)+east*std::sin(to*rad), b=pl::cross(a,up); int tile=0;
-        for (double x=-12000;x<12000;x+=1000) { std::vector<Line> l; for (double q:{0.,4.2}) { Line r; r.way=std::getenv("TRAM") ? 1 : 0; r.metro=std::getenv("METRO")!=nullptr; for (double k=0;k<=1000;k+=25) { const Vec v=pl::normalize(up+(a*(x+k)+b*(aside+q+60*std::sin((x+k)/500)))*(1/R)); double h=0; for (double e:{-60.,-30.,0.,30.,60.}) h+=floorAt(pl::normalize(v+a*(e/R)))*.2; r.line.push_back(v*(R+std::max(h,floorAt(v))+.6)); } l.push_back(r); } traffic.rails(14,++tile,1,l); }
+        for (double x=-12000;x<12000;x+=1000) { std::vector<Line> l; for (double q:{0.,4.2}) { Line r; r.way=std::getenv("TRAM") ? genesis::town::Tram : genesis::town::Rail; r.metro=std::getenv("METRO")!=nullptr; for (double k=0;k<=1000;k+=25) { const Vec v=pl::normalize(up+(a*(x+k)+b*(aside+q+60*std::sin((x+k)/500)))*(1/R)); double h=0; for (double e:{-60.,-30.,0.,30.,60.}) h+=floorAt(pl::normalize(v+a*(e/R)))*.2; r.line.push_back(v*(R+std::max(h,floorAt(v))+.6)); } l.push_back(r); } traffic.rails(14,++tile,1,l); }
     }
 
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3); render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::Ground::View v; auto& f=v.frame;

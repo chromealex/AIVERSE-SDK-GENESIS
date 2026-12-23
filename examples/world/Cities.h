@@ -210,8 +210,8 @@ public:
         { gfx::PipelineDesc q; q.shader=haloShader_; q.cull=gfx::CullMode::None; q.indexType=gfx::IndexType::None; q.depthWrite=false; q.blend=gfx::BlendMode::Premultiplied; q.label="Cities lamps"; haloPipe_=dev.createPipeline(q); if (!haloPipe_.valid()) return fail("cities: lamps"); }
         { const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kHouseBlockPlain+kFlowVertex, f=std::string(AIVERSE_GLSL_FRAME)+kFlow; gfx::ShaderDesc q; q.glslVertex=v.c_str(); q.glslFragment=f.c_str(); q.uniformSlots=3; q.textureSlots=3; q.label="Cities, traffic from afar"; flowShader_=dev.createShader(q); if (!flowShader_.valid()) return fail("cities: traffic from afar");
           gfx::PipelineDesc p; p.shader=flowShader_; p.stride=sizeof(town::Flow); p.cull=gfx::CullMode::None; p.indexType=gfx::IndexType::None; p.depthWrite=false; p.blend=gfx::BlendMode::Premultiplied; p.attrCount=3; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4,16}; p.label="Cities, traffic from afar"; flowPipe_=dev.createPipeline(p); if (!flowPipe_.valid()) return fail("cities: traffic from afar"); }
-        const std::string block=(lean ? "#define FAR 3500.\n#define PLAIN 1300.\n" : "#define FAR 8000.\n#define PLAIN 3000.\n")+std::string(kHouseBlock);      // where houses rise: as in prepare()
-        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+block+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+TownLight::glsl(TownLight::kHeights,TownLight::kProbes)+kShared+block+pave(lean)+kHouse, cast=block+kCast;
+        const std::string block=(lean ? "#define LEAN\n#define FAR 3500.\n#define PLAIN 1300.\n" : "#define FAR 8000.\n#define PLAIN 3000.\n")+std::string(kHouseBlock);      // where houses rise: as in prepare()
+        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+block+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+(lean ? "#define LEAN\n" : "")+airGlsl(1)+kShadowGlsl+(lean ? std::string(kNoTownLight) : TownLight::glsl(TownLight::kHeights,TownLight::kProbes))+kShared+block+pave(lean)+kHouse, cast=block+kCast;
         d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=kFrontSlot+3; d.label="Cities houses"; houseShader_=dev.createShader(d);
         if (!houseShader_.valid()) return fail("cities: houses");
         // Only the railing of a bridge drops pixels. A program that can drop them makes the tiled cards of Apple shade every wall behind a wall:
@@ -317,7 +317,7 @@ public:
         // The traffic goes on wherever its streets are loaded, also behind the eye.
         if (street_.ready() && f.altitude<2000) { std::vector<town::Drivers::Part> parts; for (const auto& d:draw_) if (!d.part->tracks.empty() || !d.part->lanes.empty()) parts.push_back({d.part,d.part->centre,&d.part->lanes,&d.part->tracks}); drivers_.most=lean ? 160 : 900; drivers_.roads(parts); const double dt=std::clamp(now_-drove_,0.,.5); drove_=now_; drivers_.seconds=now_-dt; if (dt>0) drivers_.step(dt,f.eye); street_.drive(f,drivers_); }
         static_assert(sizeof shared_.car/sizeof(float4)==2*Street::kBeams); street_.shine(shared_.car,lean ? 3 : Street::kBeams);
-        people_.seconds=now_; { const auto u=f.toSceneAxis(up); people_.begin(std::clamp(.22f+(u.x*f.sun.x+u.y*f.sun.y+u.z*f.sun.z)*3,.12f,1.f)); } if (people_.ready() && f.altitude<700) for (const auto& d:draw_) { if (!d.part->stands.empty()) people_.stay(f,d.part->centre,d.part->stands); if (!d.part->lanes.empty()) people_.walk(f,d.part->centre,d.part->lanes); }
+        people_.seconds=now_; { const auto u=f.toSceneAxis(up); people_.begin(std::clamp(.22f+(u.x*f.sun.x+u.y*f.sun.y+u.z*f.sun.z)*3,.12f,1.f)); } if (people_.ready() && f.altitude<700) for (const auto& d:draw_) { if (!d.part->stands.empty()) people_.stay(f,d.part->centre,d.part->stands); if (!d.part->lanes.empty()) people_.walk(f,d.part->centre,d.part->lanes); } people_.end(f);
         for (const auto& t:people_.feet) street_.tread(t.at,t.ahead,t.up,t.size);
     }
 
@@ -644,9 +644,11 @@ void main(){ vec2 e=uBlock.xy+(vUv*2.-1.)*uBlock.z; vec2 dx=dFdx(e),dy=dFdy(e); 
     static constexpr const char* kShared=R"(
 layout(std140) uniform U3 { vec4 sUp, sMore, sLook, sCar[24]; };
 // The lamps of the nearest cars: two cones cut off flat a little below the horizon in front, two red ones behind. p: metres from the eye.
+#ifndef LEAN
 vec3 carLight(vec3 p,vec3 n){ vec3 s=vec3(0.); for(int i=0;i<12;++i){ vec4 a=sCar[2*i], b=sCar[2*i+1]; if(a.w<.5) break; vec3 v=p-a.xyz; float x=dot(v,b.xyz); vec3 side=cross(sUp.xyz,b.xyz);
     if(x>.05){ if(x<60.) for(int k=-1;k<2;k+=2){ vec3 w=v-side*(float(k)*.62); float y=dot(w,side)/x, z=dot(w,sUp.xyz)/x, l2=dot(w,w); float beam=exp(-y*y*5.5)*smoothstep(.03,-.03,z)*(.18+.82*exp(-(z+.05)*(z+.05)*90.)); s+=vec3(1.,.93,.80)*620.*beam*max(-dot(n,w),0.)/(sqrt(l2)*(l2+.6))*smoothstep(60.,35.,x); } }
     else { x=-x-b.w; vec3 w=v+b.xyz*b.w; float l2=dot(w,w); if(x>-.4&&l2<144.) s+=vec3(1.,.035,.015)*(a.w>1.5?1.1:.32)*max(-dot(n,w)+.06,0.)/(sqrt(l2)*(l2+.35))*smoothstep(-.4,.4,x)*(1.-l2/144.); } } return s; }
+#endif
 float nightAt(float mu){ return smoothstep(.05,-.07,mu); }
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float grain(vec2 p,float wrap){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 a=mod(i,wrap),b=mod(i+1.,wrap); return mix(mix(hash(a),hash(vec2(b.x,a.y)),f.x),mix(hash(vec2(a.x,b.y)),hash(b),f.x),f.y); }
@@ -817,6 +819,11 @@ void main(){
     if(pv>0&&foot<.004){ vec3 X=normalize(uEast.xyz), Y=-normalize(uNorth.xyz), h=vec3(dot(gn,X),dot(gn,Y),max(dot(gn,up),.05)); vec2 b=floor(pm/8.); paveMacro(pv,pm-b*8.,ivec2(b),foot,vec3(-dot(d,X),-dot(d,Y),-dot(d,up)),vec3(dot(aTo.xyz,X),dot(aTo.xyz,Y),mu),pool,base,h,pvRough,pvSky,pvLit); gn=normalize(X*h.x+Y*h.y+up*h.z); }
 #endif
   }
+  // The time of the year: lawns dry up, and snow lies whole on them, trodden on the pavements, ploughed to the edges of the streets.
+  if(!wet&&!stone){ float lawn=smoothstep(55.,75.,kind)*step(kind,130.)*step(.001,A), woods=lawn*step(.5,cover)*(1.-smoothstep(.075,.11,a.g));      // Town.h: woods are darker than lawns; half of their trees shed
+    vec3 leaf=mix(vec3(.24,.135,.028),vec3(.088,.075,.062),aSeason.z)*(.55+.9*grain(pm*.11+31.,256.)); base=mix(base,leaf,woods*max(aSeason.w,aSeason.z)*.5); lawn*=1.-woods;
+    base=mix(base,vec3(.175,.140,.072)*(.7+.6*grain(pm*.9,256.)),lawn*max(aSeason.y,0.)*.75);
+    if(aSeason.x>0.){ float heap=mix(.5,grain(pm*.22+17.,256.)*.6+grain(pm*1.7+5.,512.)*.4,1.-smoothstep(.5,3.,foot)), share2=kind>60.||cover<.5?.95:kind>30.?.50:.16; float lies=clamp(aSeason.x*1.35*share2+(heap-.5)*(share2>.9?.35:1.1)*aSeason.x,0.,1.); lies*=smoothstep(.2,.7,dot(gn,up))*(1.-.4*woods); base=mix(base,mix(vec3(.46,.46,.47),vec3(.80,.83,.87),smoothstep(.2,.8,share2)),lies); pool*=1.-lies; rub=mix(rub,1.,lies); } }
   float shade=sunShade(P/uClip.w,up); vec3 spot=townAt(P), wn=townWay(gn); float near2=townKnown(spot), jit=townNoise(gl_FragCoord.xy), open=mix(1.,.72,smoothstep(3.,.2,foot)*cover); vec4 sent=vec4(0.); shade*=pvLit; open*=pvSky;
   if(near2>0.&&!wet){ if(mu>0.) shade*=mix(1.,townFree(spot,townWay(aTo.xyz),jit,260.),near2); open=mix(open,townSky(spot,wn,jit),near2); sent=townBounce(spot,wn); } vec3 L,T; airThrough(d,t,L,T); vec3 sun=airSunAt(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989;
   float tone=m.g/max(m.r,1e-4); vec3 e=mix(vec3(1.,.50,.17),vec3(1.,.88,.72),tone)*m.r*night*6.;                   // light of the lamps on the ground
@@ -831,7 +838,9 @@ void main(){
     vec3 n=normalize(up+(normalize(uEast.xyz)*k.x-normalize(uNorth.xyz)*k.y)*(1.-smoothstep(1.,6.,foot))); float c1=max(-dot(d,n),.03), f=.02+.98*pow(1.-c1,5.); vec3 b=reflect(d,n); float bu=max(dot(b,up),.03); vec3 back=sky*(1.25-.45*bu);
     if(deep>.2){ vec3 bh=b-up*dot(b,up); vec2 way=vec2(dot(bh,uEast.xyz)/length(uEast.xyz),-dot(bh,uNorth.xyz)/length(uNorth.xyz)); float h=bank(lev,low,way*min(deep/bu,120.)*uAt.w,10.); if(h<1.5) back=ashlar(vec2(dot(low+way,vec2(37.,61.)),deep*(1.-h)),deep*h,1.)*(sky*.62+sun*max(mu,0.)*.3);
       if(mu>.05){ vec2 to=vec2(dot(aTo.xyz,uEast.xyz)/length(uEast.xyz),-dot(aTo.xyz,uNorth.xyz)/length(uNorth.xyz)); if(bank(lev,low,to*deep/mu*uAt.w,8.)<1.5) shade=0.; } }
-    float nh=max(dot(n,normalize(aTo.xyz-d)),0.); r=vec3(.030,.036,.024)*(sun*max(mu,0.)*shade+sky+e*.5)+back*f*1.1+sun*shade*f*pow(nh,600.)*50.+e*f*.6; }
+    float nh=max(dot(n,normalize(aTo.xyz-d)),0.); r=vec3(.030,.036,.024)*(sun*max(mu,0.)*shade+sky+e*.5)+back*f*1.1+sun*shade*f*pow(nh,600.)*50.+e*f*.6;
+    // Where snow lies for good, lakes, ponds and canals are under ice: snow on it in drifts, the dark ice bare between them.
+    float ice=smoothstep(.55,.8,aSeason.x); if(ice>0.){ float lies=smoothstep(.30,.52,grain(q*.055+23.,256.)*.6+grain(q*.4+7.,512.)*.4); r=mix(r,mix(vec3(.17,.21,.23),vec3(.74,.78,.83),mix(lies,.85,smoothstep(1.,8.,foot)))*(sun*max(mu,0.)*shade+sky+e),ice); } }
 #ifdef KERB
   r*=ao;
 #endif
@@ -879,6 +888,9 @@ void main(){ mat3 m=mat3(hTurn[0].xyz,hTurn[1].xyz,hTurn[2].xyz); float tall; ve
   v_pos=s; v_n=normalize(m*(a_normal.xyz/127.-1.)); v_way=a_way; v_tall=tall; uvec4 t=uvec4(a_tint+.5); uvec3 k=uvec3(vec3(a_form.zw,a_normal.w)+.5); v_pack=uvec2(t.x|t.y<<8|t.z<<16|t.w<<24,k.x|k.y<<8|k.z<<16); v_deep=a_normal.w<2.5?floor(a_deep.y):a_deep.y; float kind=mod(a_normal.w,16.);
   airThrough(normalize(s),dist,v_haze,v_left); if(kind>4.5&&kind<6.5) s*=.988; else if(kind>2.5&&kind<3.5) s*=.9985; else if(kind<.5) s*=1.-.0012*a_tint.w/255.; gl_Position=u_viewProj*vec4(place(s),1.); }       // of two houses the map puts into one wall one is nearer; rails and their bed: nearer than the coarse ground under them; decks a little, so that a ramp is not lost in it
 )";
+    /// Without the light between houses (TownLight.h): the same questions, answered as if nothing were known of the town.
+    static constexpr const char* kNoTownLight="vec3 townAt(vec3 m){ return m; }\nvec3 townWay(vec3 n){ return n; }\nfloat townKnown(vec3 q){ return 0.; }\nfloat townNoise(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }\n"
+        "float townSky(vec3 q,vec3 n,float j){ return 1.; }\nfloat townFree(vec3 q,vec3 d,float j,float far){ return 1.; }\nvec4 townBounce(vec3 q,vec3 n){ return vec4(0.); }\nvec3 townLamps(vec3 q,vec3 n){ return vec3(0.); }\n";
     static constexpr const char* kHouse=R"(
 uniform highp sampler2DArray tex6; uniform highp sampler2DArray tex7; uniform highp sampler2DArray tex8;
 in vec3 v_pos; in vec3 v_n; in vec2 v_way; in vec3 v_haze; in vec3 v_left; in float v_tall; flat in uvec2 v_pack; flat in float v_deep;
@@ -889,6 +901,7 @@ float row(float x,float w,float a,float b){ w=max(w,1e-4); vec2 t=vec2(x-w*.5,x+
 float one(float x,float w,float a,float b){ w=max(w,1e-4); return clamp((min(x+w*.5,b)-max(x-w*.5,a))/w,0.,1.); }
 // Which module stands in a bay of a storey. Columns keep to themselves: a loggia over a loggia, a stair over a door.
 // What shopkeepers paint their fronts: bottle green, black, navy, oxblood, cream, bare oak, grey blue.
+#ifndef LEAN
 // What stands on the shelves of a shop: rows .42 m high, goods of unlike width and colour; far off they run together.
 vec3 shelf(vec2 p, float own, float foot){ float r=floor(p.y/.42), y=p.y-r*.42, bay=floor(p.x/1.2), w=mix(.06,.22,hash(vec2(r+bay*3.,own*91.))), c=floor(p.x/w), a=hash(vec2(c,r+own*57.)), b=hash(vec2(r+7.,c+own*33.)), x=fract(p.x/w); vec3 hue=.5+.5*cos(6.28*(a*.55+own+vec3(0.,.33,.67))); hue=mix(vec3(dot(hue,vec3(.33))),hue,.38)*vec3(1.08,1.,.86)*mix(.14,.78,b*b);
   float high=.14+.20*hash(vec2(bay,r+own*13.))+.05*a, in1=step(y,high)*step(.05,x)*step(.10,a); vec3 k=mix(vec3(.085,.075,.062),hue*(.62+.38*sin(3.14*x))*mix(1.,1.5,step(abs(y-high*.45),high*.16)),in1); k=mix(k,vec3(.42,.36,.28),max(step(y,.03),step(fract(p.x/1.2),.03))); k=p.y>2.3?vec3(.46,.44,.40):k; return mix(k,vec3(.20,.18,.155),smoothstep(.03,.12,foot)); }
@@ -898,6 +911,7 @@ vec4 display(vec2 p, float own, float foot){ if(p.y<.42) return vec4(own>.5?vec3
     if(t<.47&&b>.45&&abs(x)<.018) half2=0.; hue*=1.-.55*step(t,.77)*step(.46,t)*smoothstep(.018,.0,abs(abs(x)-.135)); hue*=.86+.14*grain(vec2(x*26.+a*9.,y*3.),4096.); }
   else { if(a>.80) return vec4(0.); float high=.12+.50*b; half2=y>high?0.:a<.3?.17:(.07+.05*sin(y/high*5.+a*9.)); hue=mix(hue,vec3(.62,.56,.46),step(abs(y-high*.5),high*.12)*step(a,.3)); }
   float edge=max(foot,.004), in1=clamp((half2-abs(x))/edge+.5,0.,1.)*step(.001,half2); float round2=sqrt(max(1.-pow(x/max(half2,.01),2.),0.)); return vec4(hue*(.40+.60*round2),in1*(1.-.5*smoothstep(.05,.2,foot))); }
+#endif
 vec3 joinery(float a){ return a<.20?vec3(.018,.050,.032):a<.38?vec3(.014,.014,.016):a<.54?vec3(.016,.028,.070):a<.68?vec3(.110,.018,.018):a<.78?vec3(.44,.40,.31):a<.89?vec3(.13,.065,.030):vec3(.10,.15,.18); }
 float door5(vec2 id,float seed){ return step(mod(id.x+floor(seed*5.),7.),.5); }
 float module(vec2 id,float front,float floors,float seed,bool trade){
@@ -917,8 +931,10 @@ float module(vec2 id,float front,float floors,float seed,bool trade){
   if(front<8.5){ if(ground) return door>.5?23.:12.; return col<.3?13.:12.; }
   if(front<9.5){ if(ground) return door>.5?24.:14.; return mod(id.x+floor(seed*7.),3.)<.5+step(.6,fract(seed*3.))?15.:14.; }
   if(front<10.5) return 16.; if(front<11.5) return id.y>floors-1.5&&col<.85?18.:17.; return 19.; }
+#ifndef LEAN
 // What a pane mirrors: the sky where the way is free, else the houses across the street in the light they have.
 vec3 across(vec3 q,vec3 wall,vec3 re,vec3 sky,float known,float j){ if(known<=0.) return sky; vec3 d=townWay(re); vec4 b=townBounce(q+wall*2.,d); return mix(sky,mix(mix(v_sky*.25,b.rgb,b.a),sky,d.y<-.02?0.:townFree(q+wall*.6,d,j,160.)),known); }
+#endif
 void main(){
   { uvec2 k=v_pack; v_tint=vec4(k.x&255u,k.x>>8&255u,k.x>>16&255u,k.x>>24)/255.; v_form=vec4(float(k.y&255u)/40.,float(k.y>>12&15u),float(k.y>>8&7u),v_deep); v_kind=float(k.y>>16&15u);
     float high=dot(sUp.xyz,aTo.xyz); v_sun=airSunAt(max(length(v_pos*hOffset.w+aEye.xyz),aSize.x),high)*.31830989; v_sky=airSky(high)*.31830989; }
@@ -931,6 +947,14 @@ void main(){
     float W=max(v_form.x,.3), front=floor(v_form.w/256.), floors=mod(v_form.w,256.), y=v_way.y, H=use==3||use==7?3.7:use==5?5.:use==4?4.:3.1; bool blank=W>6.2||use==8||use==9;
     vec2 m=v_way*vec2(W,H);
     if(sLook.y>.5&&!blank&&front>.5&&y>-1.&&y<floors+.02){
+#ifdef LEAN
+      // Phones: the picture of the front with its slopes, panes that mirror the sky, a lamp behind some of them. A long program stops the page there while it is compiled.
+      vec3 side=normalize(cross(up,n)), wall=n; bool trade=use==4||use==3||((use==1||use==0)&&seed>(front<1.5?.3:.55)&&floors>2.5); vec2 id=floor(v_way); float layer=module(id,front,floors,seed,trade), melt=1.+1.6*smoothstep(.16,.45,max(fw.x,fw.y)); vec3 at=vec3(v_way.x,-v_way.y,layer); vec2 dx=vec2(gx.x,-gx.y)*melt, dy=vec2(gy.x,-gy.y)*melt;
+      vec4 look=textureGrad(tex6,at,dx,dy), form=textureGrad(tex7,at,dx,dy); vec3 k=look.rgb*look.rgb; if(layer>32.5&&layer<34.5) base=joinery(hash(vec2(floor((id.x+floor(seed*7.))*.5)+9.,seed*19.))); base=mix(k,base*k/.6,look.a);
+      vec3 t=vec3(form.rg*2.-1.,0.); t.z=sqrt(max(1.-dot(t.xy,t.xy),.04)); n=normalize(side*t.x+up*t.y+wall*t.z); base*=(.86+.28*grain(m*.31+seed*17.,4096.))*(1.-.4*smoothstep(1.7,0.,v_tall));
+      bool shop=layer>19.5&&layer<21.5||layer>32.5&&layer<35.5, tower=front>6.5&&front<7.5; float calm=smoothstep(.35,.9,max(fw.x,fw.y)), h=mix(hash(id+seed*91.),.5,calm), glass=form.a, facing=clamp(dot(wall,v),0.,1.), f=max(.04+.96*pow(1.-facing,5.),tower?.40:.09), part=use==10?0.:shop?.8:use==3?.17:.24; vec3 re=reflect(-v,wall);
+      mirror=glass*(mix(v_sky*.30+v_sun*max(mu,0.)*.07,v_sky*1.15,smoothstep(-.02,.46,dot(re,up)))*f*(tower?mix(vec3(1.),v_tint.rgb*v_tint.rgb*3.5,.5):vec3(1.))+(v_sky*.10+vec3(.02)*night)*(1.-f)*mix(.5,1.2,h)); glow=glass*vec3(1.,.74,.45)*mix(step(h,part),part,calm)*night*(shop?.45:.16); base*=1.-glass; relief=true; open*=mix(.90,1.,fract(v_way.y)); } else {
+#else
       // The front is a relief .9 m deep whose outermost things lie on the wall of the map: the eye's ray runs into it.
       vec3 side=normalize(cross(up,n)), wall=n; float vz=max(dot(v,n),.16), near=1.-smoothstep(.05,.16,foot); vec2 run=vec2(dot(v,side),dot(v,up))/vz/vec2(W,H)*near; run*=min(1.,2.4/max(abs(run.x),1e-3)); vec2 uv=v_way-run*.45; bool trade=use==4||use==3||((use==1||use==0)&&seed>(front<1.5?.3:.55)&&floors>2.5); float d=.45;
       if(foot<.05){ float last=0., gap=0., steps=mix(48.,12.,smoothstep(.15,.7,vz)); d=0.; vec2 hx=vec2(gx.x,-gx.y), hy=vec2(gy.x,-gy.y), pace=vec2(run.x,-run.y)*.9/steps*smoothstep(.55,.25,vz)*.8; if(dot(pace,pace)>dot(hx,hx)) hx=pace;      // a bar thinner than the step would be hit by one pixel and missed by the next
@@ -977,7 +1001,7 @@ void main(){
         // A tower mirrors the houses across the street: blocks of unlike height with rows of windows.
         if(tower){ vec3 re=reflect(-v,normalize(wall+side*bend.x*.005+up*bend.y*.005)); seen=mix(low+v_sun*max(mu,0.)*.09,v_sky*1.25,smoothstep(-.12,.10,dot(re,up))); vec2 to=vec2(atan(dot(re,side),max(dot(re,wall),.02)),dot(re,up)/max(length(vec2(dot(re,side),dot(re,wall))),.05)); to.x+=m.x*.012; to.y+=(m.y-floors*H*.35)*.012; float b2=floor(to.x*3.2+seed*7.), rise2=.10+.75*hash(vec2(b2,seed*31.)); vec2 w2=fract(vec2(to.x*3.2*7.,to.y*26.)); float hole=step(.28,w2.x)*step(.30,w2.y)*(1.-smoothstep(.05,.3,foot)), in2=smoothstep(rise2+.012,rise2-.012,to.y); vec3 k2=1.7*mix(vec3(.30,.27,.23),vec3(.42,.40,.36),hash(vec2(b2,3.)))*(v_sky*.55+v_sun*(.10+.22*hash(vec2(b2,7.)))*max(mu,0.)); seen=mix(seen,k2*(1.-.38*hole)+vec3(1.,.74,.45)*night*.25*hole*step(.7,hash(floor(vec2(to.x*22.4,to.y*26.)))),in2*step(.0,dot(re,wall))*smoothstep(.45,.10,foot)); } float hot=pow(max(dot(re,aTo.xyz),0.),1800.);
         mirror=glass*(seen*f*(tower?mix(vec3(1.),v_tint.rgb*v_tint.rgb*3.5,.5):vec3(1.))+v_sun*hot*f*24.*sunShade(v_pos,wall)+room*(1.-f)*(tower?.35:.9)); glow=glass*warm*(tower?.55:1.);
-        if(tower) mirror*=(.72+.5*smoothstep(0.,1.,uv.y/max(floors,1.)))*mix(1.,.62+.76*hash(id*1.7+seed*23.),.55*(1.-calm))*(1.-.30*(1.-calm)*step(hash(vec2(id.y,seed*41.)),.06)); }
+        if(tower) mirror*=(.72+.5*smoothstep(0.,1.,uv.y/max(floors,1.)))*mix(1.,.80+.40*hash(id*1.7+seed*23.),.55*(1.-calm))*(1.-.30*(1.-calm)*step(hash(vec2(id.y,seed*41.)),.06)); }
       if(wood&&sLook.w>.5&&foot<.25){ // gilt letters on the fascia
         float n=floor((id.x+floor(seed*7.))*.5), pick=1.+floor(hash(vec2(n,seed*77.))*6.99), x2=fract(uv.x); vec2 cell=vec2(pick,sLook.w-1.), at=vec2((x2-.5)*W/1.15*.92+.5,.70-.40*clamp((fract(uv.y)-.775)/.12,0.,1.)); vec3 board=textureLod(tex8,vec3((cell+vec2(.5,.13))*.125,10.),2.).rgb, name=abs(at.x-.5)<.44?textureLod(tex8,vec3((cell+at)*.125,10.),log2(max(foot*110.,1.))).rgb:board;
         float ink=smoothstep(.12,.45,length(name-board))*step(abs(at.y-.5),.145)*(1.-mod(id.x+floor(seed*7.),2.))*step(.775,fract(uv.y))*step(fract(uv.y),.895)*(1.-smoothstep(.10,.25,foot)); base=mix(base,trade2>.68&&trade2<.78?vec3(.02):trade2<.38?vec3(.50,.38,.14):vec3(.62,.58,.48),ink); }
@@ -989,6 +1013,7 @@ void main(){
       if(foot<.004&&look.a>.5&&glass<.01&&!wood){ int pv=stuff==2&&(layer<5.5||layer>9.5)?7:stuff==3||stuff==6?2:8; vec2 q=mod(m,256.), b=floor(q/8.); vec3 h=vec3(dot(n,side),dot(n,up),max(dot(n,wall),.05)); float rough=.9, o2=1., l2=1.; paveMacro(pv,q-b*8.,ivec2(b)+ivec2(seed*4096.),foot,vec3(dot(v,side),dot(v,up),dot(v,wall)),vec3(dot(aTo.xyz,side),dot(aTo.xyz,up),dot(aTo.xyz,wall)),0.,base,h,rough,o2,l2); n=normalize(side*h.x+up*h.y+wall*h.z); open*=o2; hidden*=l2; }
 #endif
       relief=true; open*=mix(.90,1.,fract(uv.y)); } else {
+#endif
     // Rows of courses, panels, plaster: gone before they could shimmer.
     float close=1.-smoothstep(.01,.05,foot);
     if(stuff==2&&close>0.){ float r=floor(m.y/.075); vec2 b=vec2(fract(m.x/.25+mod(r,2.)*.5),fract(m.y/.075)); float line=max(step(b.x,.05),step(b.y,.14)); base*=mix(1.,mix(.82+.36*hash(vec2(r,floor(m.x/.25+mod(r,2.)*.5))),1.5,line),close*.8); }
@@ -1006,7 +1031,11 @@ void main(){
       float bars=stuff==4||shop?0.:one(fract(at.x),fw.x,.48,.52)*(1.-calm)+one(fract(at.y),fw.y,r.w-.17,r.w-.14)*(1.-calm); glass*=1.-clamp(bars,0.,1.)*.9;
       vec3 re=reflect(-v,n); float fr=.04+.96*pow(1.-clamp(dot(n,v),0.,1.),5.), f=stuff==4?max(fr,.28):max(fr,.07); if(use==10) f*=mix(step(.62,h2),.4,calm);
       vec3 room=vec3(.022,.024,.026); float drawn=smoothstep(.45,.5,h2)*(1.-calm)+calm*.5; if(stuff!=4&&!shop&&use!=5&&use!=10) room=mix(room,vec3(.30,.28,.25)*(v_sky*.6+v_sun*.12),drawn*.6); else room*=v_sky+v_sun*.3;
-      vec3 seen=mix(v_sky*.32+v_sun*max(mu,0.)*.06,v_sky*1.15,smoothstep(-.12,.35,dot(re,up))); if(stuff!=4) seen=across(stead,wall0,re,seen,known,jit); float hot=pow(max(dot(re,aTo.xyz),0.),2500.);
+      vec3 seen=mix(v_sky*.32+v_sun*max(mu,0.)*.06,v_sky*1.15,smoothstep(-.12,.35,dot(re,up)));
+#ifndef LEAN
+      if(stuff!=4) seen=across(stead,wall0,re,seen,known,jit);
+#endif
+      float hot=pow(max(dot(re,aTo.xyz),0.),2500.);
       mirror=(seen*f+v_sun*hot*f*30.*sunShade(v_pos,n))*(stuff==4?mix(vec3(1.),base*4.,.4)*(.72+.5*smoothstep(0.,1.,y/max(floors,1.)))*mix(1.,.62+.76*h,.55*(1.-calm)):vec3(1.));
       float part=use==10?0.:use==1||use==0?.30:use==2?.24:use==3?.17:use==5?.08:use==8?.0:.15; part*=.55+.9*fract(seed*37.); if(shop) part=.75; float lit=mix(step(h,part),part,calm);
       vec3 lamp=mix(vec3(1.,.60,.27),stuff==4||use==3||shop?vec3(1.,.90,.74):vec3(1.,.74,.45),h2); glow=lamp*lit*(shop?.45:.05+.42*h2*h2*mix(1.,.8,calm))*night*glass;
@@ -1044,6 +1073,9 @@ void main(){
       glow=vec3(1.,.62,.3)*base*night*.16; } }
   else if(kind==6){ float near=1.-smoothstep(.01,.06,foot); base*=.8+.4*mix(.5,grain(v_way*9.,4096.),near); float s=one(v_way.x,fw.x,-1.3,1.3)*row(v_way.y/.62,fw.y/.62,.0,.42); base=mix(base,seed>.25?vec3(.27,.26,.24):vec3(.09,.07,.055),s*.9); open=1.; }
   else if(kind==7){      // the skin of a dome: standing seams, or what the old masters laid
+#ifdef LEAN
+    float gold=step(.2,base.r-base.b)*step(base.r*.45,base.g), hot=pow(max(dot(reflect(-v,n),aTo.xyz),0.),60.); mirror=(v_sky*.6+v_sun*hot*3.)*mix(vec3(.05),vec3(1.,.74,.32)*.75,gold); base*=1.-.7*gold; }
+#else
     float a=v_way.x, t=v_way.y, code=floor(v_form.x*40.+.5), skin=mod(code,32.), pick=floor(code/32.), wa=max(fw.x,1e-5); if(wa>.5) wa=.004; vec3 other=pick<.5?vec3(.80,.78,.72):pick<1.5?vec3(.62,.42,.07):vec3(.05,.20,.09), side=normalize(cross(up,n)); float N=skin<.5?24.:skin<1.5?16.:skin<2.5?12.:skin<3.5?10.:16., x=a*N, soft=N*wa+.02;
     if(skin<.5){ float s=one(x,soft,-.05,.05); base*=1.-.35*s; n=normalize(n+side*(fract(x)-.5)*.10); }
     else if(skin<1.5){ x+=t*5.; float f=fract(x); base=mix(base,other,smoothstep(.5-soft,.5+soft,f)*(1.-smoothstep(1.-soft,1.,f))); n=normalize(n+side*cos(f*12.566)*.55); }
@@ -1052,21 +1084,34 @@ void main(){
     else n=normalize(n+side*cos(fract(x)*6.283)*.5);
     base*=.86+.28*grain(vec2(a*60.,t*9.)+seed*20.,4096.); float gold=step(.2,base.r-base.b)*step(base.r*.45,base.g); vec3 re=reflect(-v,n); float fr=.05+.95*pow(1.-clamp(dot(n,v),0.,1.),5.); vec3 seen=mix(v_sky*.32+v_sun*max(mu,0.)*.06,v_sky*1.15,smoothstep(-.12,.35,dot(re,up))); float hot=pow(max(dot(re,aTo.xyz),0.),60.);
     mirror=(seen+v_sun*hot*3.*sunShade(v_pos,n))*mix(vec3(fr*.6),vec3(1.,.74,.32)*.75,gold); base*=1.-.7*gold; }
+#endif
   else if(kind==9){      // signs one above another, each lit from within
     float cellAt=floor(v_way.y), fy=fract(v_way.y), frame=max(step(.94,fy),step(fy,.06)); base=vec3(.30);
+#ifndef LEAN
     if(v_form.w>.5){ float gap=step(.12,hash(vec2(cellAt,seed*37.))); vec3 board=.5+.5*cos(6.28*(hash(vec2(cellAt,seed*91.))+vec3(0.,.33,.67))); board=mix(vec3(dot(board,vec3(.33))),board,.75)*.6; vec3 name=board;
       if(sLook.w>.5){ vec2 cell=vec2(mod(floor(seed*63.)+cellAt*3.,8.),sLook.w-1.), at=vec2((v_way.x-.5)*.9+.5,.70-.40*fy); name=textureLod(tex8,vec3((cell+at)*.125,10.),log2(max(foot*150.,1.))).rgb; name*=name; }
-      name=mix(vec3(.62,.62,.58),name,gap); base=mix(name*.9,vec3(.22),frame); glow=name*night*.85*(1.-frame)*step(.15,hash(vec2(cellAt,seed*13.))); } }
+      name=mix(vec3(.62,.62,.58),name,gap); base=mix(name*.9,vec3(.22),frame); glow=name*night*.85*(1.-frame)*step(.15,hash(vec2(cellAt,seed*13.))); }
+#endif
+    }
   else if(kind==5&&seed>.99) glow=vec3(1.,.76,.46)*2.2*night*smoothstep(.2,-.4,dot(n,up));
   // Forty years without paint: soot under every ledge, moss where water stands, plates that fell off and left the grey wall.
+#ifndef LEAN
   if(use==10&&(kind==0||kind==1)){ vec2 m=kind==0?v_way*vec2(max(v_form.x,.3),3.1):v_way; float a=grain(m*.35+seed*23.,4096.), b=grain(m*1.9+seed*5.,4096.), run=grain(vec2(m.x*1.4,m.y*.09)+seed*41.,4096.); base*=mix(.62,1.05,a)*mix(1.,.55,smoothstep(.5,.85,run)*(kind==0?1.:0.)); vec3 moss=mix(vec3(.050,.062,.026),vec3(.10,.10,.045),b); float wet=kind==1?smoothstep(.42,.62,a*.6+b*.4):smoothstep(3.2,0.,v_tall)*smoothstep(.35,.6,a*.5+b*.5); base=mix(base,moss,wet*.8); }
+#endif
+  // Snow on roofs and ledges; it slides off what is steep and off sheet iron first.
+  if(aSeason.x>0.&&!(kind==3&&v_form.x*40.<79.5)){ vec3 bare=base; base=snowed(base,relief?normalize(mix(normalize(v_n),n,.6)):n,up,kind==2?.95:kind==7?.45:1.); mirror*=1.-clamp(length(base-bare)*1.4,0.,1.); }
+  else if(aSeason.x>0.) base=snowed(base,n,up,abs(v_way.x)>v_form.w?.5:.12);
   float nl=max(dot(n,aTo.xyz),0.), shade=nl>0.?sunShade(v_pos,relief?normalize(v_n):n)*hidden:0.; if(kind==4||kind==5) open=1.;
   vec3 wn=townWay(n), wall=townWay(normalize(v_n)); float sunny=dot(normalize(v_n),aTo.xyz)>0.&&mu>0.?(known>0.?mix(1.,townFree(stead+wall*.5,townWay(aTo.xyz),jit,260.),known):1.):0.; if(known>0.) shade*=sunny;
   sees*=mix(1.,(.56+.44*dot(n,up))/max(over,.12),relief?.6:1.); vec4 back=townBounce(stead,relief?normalize(wn+wall):wn);      // what hangs over a wall has light from the wall
   vec3 light=v_sun*nl*shade*smoothstep(-.02,.04,mu)+v_sky*open*sees+mix((v_sun*max(mu,0.)*.6+v_sky*.4)*.30*(1.-.75*dot(n,up))*mix(.42,1.,clamp(v_tall/16.,0.,1.)),back.rgb,back.a)*open;
   // The hollows of a relief are lit by the sunny wall around them, too small a thing for the probes.
   if(relief) light+=v_sun*max(dot(normalize(v_n),aTo.xyz),0.)*(1.-hidden)*sunny*.16;
-  { float lamps=known*smoothstep(130.,80.,dist); light+=mix(vec3(1.,.64,.36)*night*.34*exp(-v_tall/8.)*(kind==0||kind==5?1.:.2)+lamped,townLamps(stead,wn),lamps); if(night>0.&&dist<220.) light+=carLight(v_pos*hOffset.w,n)*night; }
+  { float lamps=known*smoothstep(130.,80.,dist); light+=mix(vec3(1.,.64,.36)*night*.34*exp(-v_tall/8.)*(kind==0||kind==5?1.:.2)+lamped,townLamps(stead,wn),lamps);
+#ifndef LEAN
+    if(night>0.&&dist<220.) light+=carLight(v_pos*hOffset.w,n)*night;
+#endif
+  }
   light+=vec3(1.,.74,.5)*night*.03+torchOn(v_pos,n,relief?normalize(v_n):n,hOffset.w);
   vec3 c=base*light+mirror+glow; o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.); }
 )";

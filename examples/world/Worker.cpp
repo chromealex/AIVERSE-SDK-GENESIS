@@ -1,4 +1,5 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
+#include "Archon.h"
 #include "FaunaPlace.h"
 #include "../planet/Heights.h"
 #include "../planet/Imagine.h"
@@ -94,6 +95,7 @@ double builtAt(Vec d) {
     return o;
 }
 constexpr double kStreets=10;
+std::map<int,std::vector<town::Great>> spanned;     // large bridges by squares of zoom 6, y*64+x
 std::list<town::Cell> towns;        // cells of zoom 14 read last: their streets and their houses are asked for one after another
 }
 
@@ -119,6 +121,8 @@ EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, 
     if (auto* g=planet::groundOf(bodies.back().get())) g->afloat();      // the layers Pack and Floes draw the ice of the sea
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
+/// The ice of the sea for a time of the year (planet/Season.h), w x w/2 bytes.
+EMSCRIPTEN_KEEPALIVE void world_frozen(int body, const std::uint8_t* ice, int size, int w) { if (auto* g=planet::groundOf(bodies[std::size_t(body)].get())) g->frozen({ice,ice+size},w); }
 /// A rocky planet from its numbers alone (planet/Imagine.h, worlds.json): a globe.json and the files that would lie beside it. Seconds of work.
 /// `which`: 0 globe.json, 1 the relief as height.bin unpacked, 2 life and 3 ground, half as wide, 4 the clouds; three bytes a pixel. 0: not such numbers.
 EMSCRIPTEN_KEEPALIVE planet::Imagined* world_imagine(const char* json, int length, int width) {
@@ -180,6 +184,8 @@ EMSCRIPTEN_KEEPALIVE int world_moon(int body, const char* json, int length) {
     ground->measure(h.get()); lolaOf[std::size_t(body)]=std::move(h); return 1;
 }
 EMSCRIPTEN_KEEPALIVE int world_moon_piece(int body, int piece, const std::uint8_t* raw, int size) { return lolaOf[std::size_t(body)]->piece(piece,{raw,std::size_t(size)}); }
+/// Until it is switched off, the measured heights of a body are taken as for a draft (planet/Heights.h): by world_lacks() and world_sheet() alike.
+EMSCRIPTEN_KEEPALIVE void world_draft(int body, int on) { if (std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) heightsOf[std::size_t(body)]->draft(on); }
 /// Names of files a tile still waits for, one a line; empty: it may be filled. Of the Moon lola/PIECE/FIRST BYTE/LENGTH.
 EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int x, int y) {
     words.clear();
@@ -295,6 +301,8 @@ EMSCRIPTEN_KEEPALIVE int world_town_known(int x, int y) {
     for (auto i=towns.begin();i!=towns.end();++i) if (int(i->x)==x && int(i->y)==y) { towns.splice(towns.begin(),towns,i); return 1; }
     return 0;
 }
+/// Large bridges of a square of zoom 6 (town/bridges.bin); a town takes those that touch it, so the square comes first.
+EMSCRIPTEN_KEEPALIVE void world_bridges(int square, const std::uint8_t* bytes, int size) { genesis::world::bridgesFromEngine(); spanned[square]=town::readGreat({bytes,std::size_t(size)}); }
 /// A cell of the site (tools/cities), or with no `ready` three tiles of Overture Maps; each may be empty.
 EMSCRIPTEN_KEEPALIVE int world_town(int x, int y, const std::uint8_t* ready, int size, const std::uint8_t* houses, int h, const std::uint8_t* roads, int r, const std::uint8_t* land, int l) {
     if (world_town_known(x,y)) return 1;
@@ -304,6 +312,7 @@ EMSCRIPTEN_KEEPALIVE int world_town(int x, int y, const std::uint8_t* ready, int
     // A cell of Paris is seven megabytes once worked out, and a heap never shrinks: few cells, no spare room in their lists, and the last ones
     // go before the new one is worked out.
     while (towns.size()>5) towns.pop_back();
+    for (const auto& [square,all]:spanned) if (std::abs((square&63)*256+128-x)<=132 && std::abs((square>>6)*256+128-y)<=132) for (const auto& g:all) if (town::detail::Laid(c,g).near()) c.greats.push_back(g);
     town::finish(c); c.lanes.shrink_to_fit(); c.cars.shrink_to_fit(); c.tracks.shrink_to_fit(); towns.push_front(std::move(c)); return 1;
 }
 /// Streets and bridges follow the ground as it is drawn close up: from heights thirty metres apart a road went under every bank the finer ones know.
