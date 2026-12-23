@@ -377,6 +377,7 @@ public:
     }
     /// How many times faster than in truth the clouds of a body move; 0: none.
     double cloudPace(int body) const { return clouds && aged<0 ? clouds->pace(body) : 0; }
+    bool lately=true;          // nobody has seen a picture yet
     void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
         // The Solar System first; systems of other stars are added when somebody goes there, each with parents of its own.
@@ -506,7 +507,7 @@ public:
         AirModel none; none.rayleighPermille=none.miePermille=0; vacuum.set(none,1e6);
         ground.stride=lean ? 2 : 1; if (!ground.init(d) || !heaven.init(d)) return false;
         if (!stars.init(d)) pageFail(stars.error().c_str());
-        const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.6; stars.keep=.4; }
+        const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.56; stars.keep=.4; }
         // Cities lie on the bare ground, so they come before everything that stands on it.
         auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
         if (small) { town->lean=true; town->side=256; town->most=120u<<20; }
@@ -565,7 +566,7 @@ public:
         if (cities && stones) stones->town(paving());
         auto spray=std::make_unique<Fountains>(-1,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (fountains=spray.get(); !add(std::move(spray))) fountains=nullptr;
         auto c=std::make_unique<Clouds>(lean ? CloudQuality::phone() : CloudQuality{});
-        if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); };
+        if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->hurry(lately), clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); };
         // Steam, a jet of water and the trail of a meteor, after the clouds: the trail hangs far over them.
         auto smoke=std::make_unique<Smokes>([this](int body, Vec dir) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : NAN; },
             [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (smokes=smoke.get(); !add(std::move(smoke))) smokes=nullptr;
@@ -1073,6 +1074,9 @@ public:
 
     render::Camera camera;
 
+    /// The page shows the picture from now on.
+    void shown() { lately=false; if (clouds) clouds->hurry(false); }
+    bool grounded(int body) const { return body>=0 && ground.has(body); }
     bool await(int body) { awaited=body; dirty=true; return body>=0 && ground.has(body); }
     /// Its files did not come: it stays a plain ball, and nobody waits for more.
     void bald(int i) { extra[std::size_t(i)].globe=false; dirty=true; }
@@ -1288,7 +1292,7 @@ public:
         if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
         const bool alive=aged<0 && (!era.on || era.today) && wild(near,dir,dt);        // herds are of our days; round a body that is not there they would be looked for without end
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
-        const bool waves=busy || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
+        const bool stirs=era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100), waves=busy || stirs;     // the gas of a star boils
         // Safari keeps what is deleted, half a gigabyte and more, as long as the page draws without a stop. After a journey the scene holds its
         // breath for five seconds (it takes one to three) as soon as all has come and nobody touches it, high up where clouds hardly move, and once more when what was left behind has been given back. Any touch ends that.
         if (course.moving() || dive.on()) breaths=0;
@@ -1298,12 +1302,14 @@ public:
         // At rest only the weather goes on, a few pixels in a second: thirty pictures are enough, on a phone fifteen, and nothing runs hot.
         if (still>1.2 && !waves && held+dt<(lean ? .062 : .031)) { held+=dt; pageFrame(0); return; }
         dt+=held; held=0;
-        tempo.rest(still>.35 && !waves);
+        // A picture drawn anew because an airliner has crept on by a part of a pixel is still one at rest: were it taken for a moving one, it alone would
+        // have fewer pixels and another history, and the whole planet would twitch with its shores every time.
+        tempo.rest(still>.35 && !stirs);
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
         // the corners the sky does not reach are darker; a phone goes without.
         // The camera is shaken by a part of a pixel only over a picture that stands: the frames before take it out again. With
         // anything moving they weigh too little, and the whole planet trembled.
-        const bool calm=still>.05 && !waves;
+        const bool calm=still>.05 && !stirs;
         finish.set(prisma,{.history=among || alive ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.lean=lean,.scale=float(tempo.scale()),.shake=calm ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH);
@@ -1712,6 +1718,8 @@ EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double dist
     app->go(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180},fly);
 }
 /// The ground of a body made ready before it is shown; 1: its six faces are there. -1: none any more.
+EMSCRIPTEN_KEEPALIVE void world_shown() { app->shown(); }
+EMSCRIPTEN_KEEPALIVE int world_has(int body) { return app->grounded(body) ? 1 : 0; }
 EMSCRIPTEN_KEEPALIVE int world_await(int body) { return app->await(body) ? 1 : 0; }
 /// The file of a layer; 0: broken or no such layer.
 EMSCRIPTEN_KEEPALIVE int world_file(const char* layer, const std::uint8_t* p, int size) { return app->file(layer,p,std::size_t(size)); }
