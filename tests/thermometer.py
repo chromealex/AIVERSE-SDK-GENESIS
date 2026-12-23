@@ -47,7 +47,7 @@ const r = H.widen([-250, 50], 740); if (r[1] !== 1000 || H.marks(r).length > 8) 
 
 def main():
     keys = set(re.findall(r"'([А-Яа-яё][^'\n]*)'", PAGE.read_text(encoding="utf-8")))
-    assert len(keys) == 16, sorted(keys)
+    assert len(keys) == 17, sorted(keys)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = {json.loads(k) for k in re.findall(r'^("(?:[^"\\]|\\.)*"):"', lang.read_text(encoding="utf-8"), re.M)}
         assert not keys - have, (lang.name, sorted(keys - have))

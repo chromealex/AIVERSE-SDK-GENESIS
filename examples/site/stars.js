@@ -91,7 +91,7 @@ function system(w){
   return {star:{id:w.id,name:w.host,kelvin:w.starK,radiusSun:w.starR,massSun:w.massSun},ra:w.cats[0].ra,dec:w.cats[0].dec,pc:w.cats[0].pc||1e3,drawn:w.ly?['orbit']:['place','orbit'],planets};
 }
 for(const w of suns){w.system=()=>system(w);w.span=Math.max(0,...w.kids.map(k=>(k.au||0)*(1+(k.ecc||0))));}
-if(nested)for(const p of all){const w=byId.get(p.id);if(w.cat)w.flies=p.surface==='envelope'&&!!(p.flux&&p.mass&&p.g&&(p.au||p.period&&p.mstar));}       // a planet without a ground: the scene works out its clouds from its numbers
+if(nested)for(const p of all){const w=byId.get(p.id);if(!w.cat)continue;const orbit=!!(p.au||p.period&&p.mstar);w.sown=nested&&p.solid&&orbit;w.flies=w.sown||p.surface==='envelope'&&!!(p.flux&&p.mass&&p.g&&orbit);}       // a planet without a ground: the scene works out its clouds from its numbers
 
 // ---- search and filters ---------------------------------------------------------------------------
 const want={q:'',on:new Set()},TYPE={rock:['rock','ocean'],neptune:['mini','neptune'],giant:['giant']},NEAR=50;

@@ -1,0 +1,36 @@
+// The tab «Собрать свою систему» without a page: examples/site/forge/orbits.js and system.js (docs/own-system.md).
+import { createRequire } from 'module'; import { fileURLToPath } from 'url'; import path from 'path';
+const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/site/forge/'), need = createRequire(import.meta.url), O = need(here + 'orbits.js'), S = need(here + 'system.js');
+let bad = 0; const is = (ok, what) => { if (!ok) { bad++; console.log('FAIL', what); } }, near = (a, b, share, what) => is(Math.abs(a / b - 1) <= share, `${what}: ${a}, expected ${b}`);
+
+// Stars, planets, moons against known values
+near(O.star(1).light, 1, .01, 'light of the Sun'); is(O.star(1).kind === 'G2V' && O.star(.08).kind[0] === 'M' && O.star(30).kind[0] === 'O', 'classes');
+near(O.star({ m: 1, age: 4.57 }).light, 1, .01, 'the Sun today'); is(O.star({ m: 1, age: .1 }).light < .75, 'the young Sun is fainter');
+near(O.period(1, 1), 365.25, .001, 'year'); near(O.period(5.203, 1), 4333, .003, 'year of Jupiter');
+const sun = S.clean({ v: 1, ...S.STARTS.sun }), [, , earth, , jupiter, saturn] = sun.planets;
+near(S.moonDays(earth, earth.moons[0]), 27.32, .01, 'month'); near(S.moonDays(jupiter, jupiter.moons[0]), 1.769, .02, 'Io');
+is(O.roche(earth) > 15000 && O.roche(earth) < 20000, 'Roche limit of the Earth'); is(O.leash(earth, 1) > 6e5 && O.leash(earth, 1) < 8e5, 'the farthest moon of the Earth');
+is(O.made(1, 1) === 'rock' && O.made(317.8, 10.97) === 'gas' && O.made(3.2, 1.72) === 'water', 'what planets are made of');
+
+// Rules that answer at once
+const P = (m, a, more = {}) => ({ m, a, ...more }), of = (...planets) => S.clean({ v: 1, name: 'x', star: { m: 1 }, planets }), what = q => O.check(q).map(f => f.what).join();
+is(!/burnt|ring|lost|cross|close|moons/.test(what(sun)), 'the Solar System holds: ' + what(sun)); is(what(of(P(1, .005))) === 'burnt', 'burnt');
+is(what(of(P(1, 1, { moons: [{ r: 1000, a: 12000 }] }))) === 'ring', 'ring'); is(what(of(P(1, 1, { moons: [{ r: 1000, a: 9e5 }] }))) === 'lost', 'lost'); is(what(of(P(1, 1, { e: .4 }), P(1, 1.3))) === 'cross', 'crossing orbits');
+
+// The pulls: a wide system holds and keeps its energy, a tight one falls apart
+const run = (q, orbits) => { const it = O.future(q, { orbits }); for (let i = 0; i < 400 && !it.done && it.fate !== 'breaks'; i++) it.run(50); return it; };
+const calm = O.future(sun, { orbits: 4000 }), e0 = calm.energy(); while (!calm.done) calm.run(50); is(calm.fate === 'holds', 'the Solar System after ' + calm.years + ' years'); near(calm.energy(), e0, 1e-4, 'energy');
+is(run(of(P(300, 1, { f: 0 }), P(500, 1.25, { f: 2 }), P(300, 1.6, { f: 4 })), 1e5).fate !== 'holds', 'three giants side by side');
+
+// Links and files
+const same = (a, b) => a.planets.length === b.planets.length && a.planets.every((p, i) => ['m', 'r', 'a', 'e', 'water', 'air'].every(k => Math.abs(p[k] - b.planets[i][k]) <= 1e-3 * Math.abs(p[k])) && p.moons.length === b.planets[i].moons.length && p.n === b.planets[i].n);
+for (const k of Object.keys(S.STARTS)) { const q = S.clean({ v: 1, ...S.STARTS[k] }), t = await S.encode(q); is(t.length < 1500 && /^[\w-]+$/.test(t), k + ': link of ' + t.length); is(same(q, await S.decode(t)), k + ': the link brings the same system'); }
+let seed = 1; const dice = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+for (let i = 0; i < 300; i++) { const q = S.random(dice); is(JSON.stringify(S.clean(q)) === JSON.stringify(q), 'random system ' + i); is(q.planets.length >= 2 && !/burnt|ring|lost|cross/.test(what(q)), 'random system ' + i + ': ' + what(q)); }
+for (const x of ['', 'z', 'zAAAA', 'j!!', 'q123', 'jW10', 'x'.repeat(3e4)]) is(await S.decode(x).then(() => false, () => true), 'broken link ' + x.slice(0, 8));
+for (const x of [null, 5, {}, { planets: [] }, { v: 99, star: {}, planets: [] }]) { let refused = false; try { S.clean(x); } catch (e) { refused = true; } is(refused, 'not a system: ' + JSON.stringify(x)); }
+const odd = S.clean({ star: { m: 'NaN' }, name: '<img src=x>'.repeat(20), planets: Array(40).fill({ id: 'p1', m: -5, r: 1e9, a: 1e9, e: 7, n: '<b>', moons: Array(30).fill({ id: 'm1', r: 1e9, a: -1 }) }) }), ids = odd.planets.flatMap(p => [p.id, ...p.moons.map(m => m.id)]);
+is(odd.planets.length === S.MOST && new Set(ids).size === ids.length && !/[<>]/.test(JSON.stringify(odd)) && odd.name.length <= 40 && odd.star.m === 1 && odd.planets.every(p => p.m >= .01 && p.r <= 22 && p.a <= 80 && p.e <= .9 && p.moons.length <= S.MOONS), 'anything foreign is brought within limits');
+const day = O.period(1, 1), moved = S.advance(S.clean({ v: 1, ...S.STARTS.sun }), day); near(moved.planets[2].f + 1, earth.f + 1, 1e-3, 'a year later the Earth is where it was');
+const ask = S.climate(sun, earth, { ...earth.moons[0], r: 60 }); is(ask.massEarth >= .001 && ask.radiusEarth >= .1, 'the model is asked within its limits');
+console.log(bad ? bad + ' failed' : 'own systems: laws, links and limits hold'); process.exit(bad ? 1 : 0);
