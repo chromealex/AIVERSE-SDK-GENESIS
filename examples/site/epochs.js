@@ -59,7 +59,7 @@ function draw() {      // everything the scene shows of the moment
 // The panel on the right takes the numbers of the moment; no detail brings today back.
 let quiet = true; function gauges(e) {
   if (!e) { if (!quiet) dispatchEvent(new CustomEvent('genesis:world', {})); quiet = true; return; } quiet = false; const d = { starK: e.kelvin, starL: e.lum, was: null };
-  if (own()) { const f = story.facts(t); Object.assign(d, { meanC: f.meanC, minC: f.minC, maxC: f.maxC, pressurePa: f.pressurePa, gases: f.gases || [] }); }
+  if (own()) { const f = story.facts(t); Object.assign(d, { meanC: f.meanC, minC: f.minC, maxC: f.maxC, pressurePa: f.pressurePa, gases: f.gases || [] }); if (f.grow < .995 && world.radiusKm) Object.assign(d, { radiusKm: world.radiusKm * f.grow, gravity: world.gravity * f.grow }); }
   if (world.kind === 'star') { const c = e.kelvin - 273; Object.assign(d, { meanC: c, minC: c * .985, maxC: c * 1.015, radiusKm: world.radiusKm * e.size, gravity: world.gravity * e.mass / e.size ** 2, layers: null, cls: GenesisStar.klass(e.kelvin, world.radiusKm * e.size / 695700) }); }
   if (world.set === 'solar' && world.au && e.mass !== 1) { d.au = world.au / e.mass; if (world.periodDays) d.periodDays = world.periodDays / e.mass ** 2; }
   const w = world.set === 'solar' ? GenesisEra.wide(world.id, e.t) : 1; if (w > 1 && world.radiusKm) Object.assign(d, { radiusKm: world.radiusKm * w, gravity: world.gravity / w ** 2 });
@@ -120,6 +120,8 @@ input.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('now')) set(null); else if (b.classList.contains('step')) { const n = near(+b.dataset.step); if (n) set(n.t); }
   else if (b.classList.contains('all')) overview(); });
+// The maps of other ages take seconds to open: they are asked for as soon as a hand comes near the scale.
+el.addEventListener('pointerenter', () => { if (t == null && story && view && world) view.ready(story, base, world.id).catch(() => {}); });
 async function overview() { const x = window.GENESIS_EXPLORE; if (world.id !== 'sun') await x.go('sun'); view.go({ body: 'sun', lat: 32, lon: 0, distance: 3.2e12, tilt: 0, heading: 0, fly: !calm.matches }); }
 function play(on) { if (on === playing) return; playing = on; if (on) { if (age() >= END() - 1e-6) set(0, true); then = performance.now(); raf = raf || requestAnimationFrame(tick); } words(); }
 function tick(now) {      // the whole history in a minute and a half, slower beside an event
