@@ -50,7 +50,7 @@ public:
     std::function<double()> clock=[] { return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count(); };
 
     /// aircraft.bin, again and again. False: broken, the old one stays.
-    bool snapshot(const std::uint8_t* b, std::size_t n) { if (!flights.read(b,n,clock(),radius_)) return false; state_.assign(flights.all.size(),State{}); picks_.clear(); return true; }
+    bool snapshot(const std::uint8_t* b, std::size_t n) { if (!flights.read(b,n,clock(),radius_)) return false; state_.assign(flights.all.size(),State{}); rest_.clear(); picks_.clear(); return true; }
     bool file(gfx::Device&, const std::uint8_t* b, std::size_t n) override { return snapshot(b,n); }
     /// What Cities::onTracks tells: zoom 14 near the eye with true heights, zoom 8 on the sphere, none: the cell is gone.
     template<class Line> void rails(int z, int x, int y, const std::vector<Line>& lines) {
@@ -119,7 +119,9 @@ public:
         if (f.pixels<40 || f.altitude>kLow || !load(dev)) return;      // nothing is drawn from higher, and the pictures take 43 MB
         frame_=&f; lens_=Lens::of(f); pixel_=2*lens_.wide[1]/f.height; ++turn_;
         nearest_=1e300;
-        if (planes) for (std::size_t i=0;i<flights.all.size();++i) plane(i,now);
+        // Of ten thousand planes most are behind the planet, and stay there for the next second unless the eye jumps.
+        if (rest_.size()!=flights.all.size() || planet::length(f.eye-restEye_)>2000+f.altitude*.02 || pause) { rest_.assign(flights.all.size(),0); restEye_=f.eye; }
+        if (planes) for (std::size_t i=0;i<flights.all.size();++i) if (now>=rest_[i]) plane(i,now);
         if (railways && f.altitude<kTrainTop) run(dt,pause); else ran_=false; lastEye_=f.eye;
         // Largest first: their own pictures are worth most.
         dress(dev);
@@ -189,7 +191,7 @@ private:
 
     int body_; Wanted wanted_; Read read_; Height height_; std::function<const Air*(int)> air_; TrafficQuality quality_;
     std::array<Model,kModels> models_; std::array<std::vector<Instance>,std::size_t(kModels*kLevels)> lists_; std::array<int,std::size_t(kModels*kLevels)> first_{};
-    std::vector<Instance> marks_, lamps_, tails_; std::vector<State> state_; std::vector<Pick> picks_;
+    std::vector<Instance> marks_, lamps_, tails_; std::vector<State> state_; std::vector<double> rest_; Vec restEye_; std::vector<Pick> picks_;
     gfx::ShaderHandle shader_, cast_, signs_, trails_; gfx::PipelineHandle pipe_, castPipe_, signPipe_, trailPipe_;
     gfx::BufferHandle points_, index_, ribbon_, ribbonIndex_; gfx::TextureHandle farColor_, farFinish_; Table bodies_, quads_, ribbons_;
     aiverse::render::Renderer3D* renderer_=nullptr; const Frame* frame_=nullptr; Lens lens_; Block block_{}; Drawn count_; std::string error_;
@@ -282,11 +284,12 @@ private:
         double d=planet::length(s.at-f.eye); const double wait=d<40000 ? 0 : d<400000 ? .8 : 5+double(n%64)*.05;
         if (now-s.stamp>wait) {
             s.is=Flights::place(w,now,radius_); const auto& o=s.is;
-            if (o.sure<=0) { s.at={}; s.speed={}; s.stamp=now; return; }
+            if (o.sure<=0) { s.at={}; s.speed={}; s.stamp=now; rest_[n]=now+1; return; }
             s.at=o.up*(radius_+o.altitude); s.speed=o.ahead*o.speed+o.up*o.climb; s.stamp=now;
         } else if (s.is.sure<=0) return;
         const auto& o=s.is; Vec at=s.at+s.speed*(now-s.stamp), from=at-f.eye; d=planet::length(from);
         if (o.ground && (d>40000 || f.altitude>12000)) return;
+        if (d>60000 && beyond(from)) { rest_[n]=now+1+double(n%64)/64; return; }
         if (!inside(from,d<60000 ? 14000 : m.length) || beyond(from)) return;
         double low=0; if (d<40000) { if (now-s.asked>1) { const double h=height_(body_,o.up); s.ground=std::isfinite(h) ? h : 0; s.asked=now; } low=s.ground; }
         if (o.ground) { at=o.up*(radius_+low+m.mid); from=at-f.eye; d=planet::length(from); }
