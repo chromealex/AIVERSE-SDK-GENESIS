@@ -1,8 +1,9 @@
 {
 "asis": [],
-"no shadows of grains": [["if(shadowStrength>0.0&&result.grainHit)", "if(false)"]],
-"one population": [["#define MC_POPULATIONS 3", "#define MC_POPULATIONS 1"]],
-"no grains": [["px<(MC_LEAN==1?.0015:.005)", "px<0."]],
+"no star between grains": [["if(sun.z>.02){ McHit s=", "if(false){ McHit s="]],
+"no clumps": [["vec3 heaps=mcClump(block,p,px,key+90u)", "vec3 heaps=vec3(0)"]],
+"no gravel": [["if(B.z>0.){ mcPile(block,.0088,B.z*.5,vec2(.10,.30),vec2(.02,.10),A.z*.7,A.w,key+11u,vec3(p,0)", "if(false){ mcPile(block,.0088,B.z*.5,vec2(.10,.30),vec2(.02,.10),A.z*.7,A.w,key+11u,vec3(p,0)"]],
+"no bed": [["if(bed&&much>0.) mcBed(", "if(false) mcBed("]],
 "no macro": [["  mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A", "  if(d.x<1e30) return;\n  mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A"]],
 "no shadow of the sun": [["shade=sunShadeOff(v_pos,up,0.1)", "shade=1.0"]],
 "nothing": [["    float fade=g_misc.z>0.3?", "    if(g_misc.z>-9.0){o_color=vec4(v_sun*0.2,1.0);return;}\n    float fade=g_misc.z>0.3?"]]
