@@ -33,6 +33,7 @@
 #include "Star.h"
 #include "Bergs.h"
 #include "Epoch.h"
+#include "Era.h"
 #include "Stones.h"
 #include "Swarm.h"
 #include "Vents.h"
@@ -505,6 +506,7 @@ public:
         if (cities && forest) forest->town({[this] { return cities->changes+1; },[this](int body, Vec d) { return body==cities->body() && cities->taken(d); },
             [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },cities->lamps});
         if (!belt.init(d)) pageFail(belt.error().c_str());
+        if (!era.init(d)) pageFail(era.error().c_str());
         // The lower sides of the floes, for the sea to lie over them.
         auto k=std::make_unique<Floes>(Floes::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
         if (floes=k.get(); !add(std::move(k))) floes=nullptr;
@@ -899,6 +901,24 @@ public:
         after_={}; dive.start(later.body,later.to,-clampd(later.depth,.35,-bed-.4),later.heading,later.look,true,bed); dive.lead(-std::max(later.depth,.35)); dirty=true;
     }
 
+    // ---- another age of the whole system (Era.h): the star, the orbits, who is there
+    Era era;
+    /// The star of the body the camera is at; no numbers: back to today.
+    void setEra(int body, const double* p, int count) {
+        const int before=era.on ? era.sun : -1; era.set(space,p ? sunOf(body) : -1,p,count);
+        if (star) {
+            if (before>=0 && before!=era.sun) star->change(before,specOf(space.bodies[std::size_t(before)]));
+            if (era.on) { StarSpec q=specOf(space.bodies[std::size_t(era.sun)]); if (!era.today) { q.spots=false; q.gilded=q.gilded && era.kelvin>5300 && era.kelvin<6300; } star->change(era.sun,q); }
+        }
+        if (era.on && !era.today) { hold(); later.on=false; walkOver(); }
+        dirty=true;
+    }
+    /// Cities, craft, animals and wrecks belong to our days; ice, stone, clouds and gas do not.
+    bool ours_(const Layer& l) const {
+        const Layer* now[]{craft,swarm,traffic,cities,landmarks,wrecks,fountains,smokes,traces,fallen,herd,fauna,grass,forest,vents,undersea};
+        return std::find(std::begin(now),std::end(now),&l)!=std::end(now);
+    }
+
     // ---- another age of a body
     int aged=-1;                    // the body that stands at another age; -1: all are today's
     struct Today { AirModel model; bool airy=false, sea=false; double star=1; } today;
@@ -907,7 +927,7 @@ public:
         if (!epoch) return;
         if (aged>=0 && (!s || body!=aged)) {
             auto& x=extra[std::size_t(aged)]; x.model=today.model; x.airy=today.airy; x.sea=today.sea; if (x.sheets) x.sheets->set(x.model,space.bodies[std::size_t(aged)].radius);
-            auto& s0=space.bodies[std::size_t(sunOf(aged))]; s0.radius=today.star; if (star) star->change(sunOf(aged),specOf(s0)); aged=-1; epoch->off();
+            if (!era.on) { auto& s0=space.bodies[std::size_t(sunOf(aged))]; s0.radius=today.star; if (star) star->change(sunOf(aged),specOf(s0)); } aged=-1; epoch->off();
         }
         dirty=true; if (!s || body<0) return; const int sun=sunOf(body); if (body==sun) return;
         auto& x=extra[std::size_t(body)]; auto& light=space.bodies[std::size_t(sun)];
@@ -915,11 +935,12 @@ public:
         epoch->set(body,*s);
         auto& m=x.model; m.rayleighPermille=s->rayleigh; m.rayleighHeightM=s->rayleighHeight; m.miePermille=s->mie; m.mieHeightM=s->mieHeight; std::copy_n(s->mieTint,3,m.mieTint); m.ozone=s->ozone>.5f;
         x.airy=m.rayleighPermille>.01 || m.miePermille>.01; if (x.airy) x.sheets->set(m,space.bodies[std::size_t(body)].radius);
+        if (era.on) return;             // the star is the whole system's then
         // The star at its true size of that time. When it takes the planet in, its surface stops just short of it: the layer draws the fire.
         light.radius=std::min(today.star*double(s->star),.97*length(space.from(body,sun,jd)));
         if (star) { StarSpec q=specOf(light); q.kelvin=s->kelvin; q.gravity*=std::pow(today.star/light.radius,2); q.spots=false; star->change(sun,q); }
     }
-    bool shows(const Layer& l, int body) const { return open(l) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
+    bool shows(const Layer& l, int body) const { return open(l) && !(era.on && ((!era.today && ours_(l)) || (!era.rings && &l==rings))) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
 
     /// Height of what the camera may stand on: the ground that is loaded, or the sea over it.
     double floorAt(int body, Vec dir) const {
@@ -1231,7 +1252,7 @@ public:
         if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
         const bool alive=aged<0 && wild(near,dir,dt);
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
-        const bool waves=busy || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
+        const bool waves=busy || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100);     // the gas of a star boils
         const bool blows=clouds && !atOnce && aged<0 && !submerged && extra[std::size_t(near)].seen && R/(R+altitude)/pixel>40 && cloudPace(near)>0;
         if (away || (still>1.2 && !waves && !blows)) { pageFrame(0); return; }
         // At rest only the weather goes on, a few pixels in a second: thirty pictures are enough, on a phone fifteen, and nothing runs hot.
@@ -1322,7 +1343,7 @@ public:
         struct Item { int body; double distance; };
         std::vector<Item> items;
         for (std::size_t i=0;i<n;++i) {
-            const Body& b=space.bodies[i]; Extra& x=extra[i]; auto& v=views[i];
+            const Body& b=space.bodies[i]; Extra& x=extra[i]; auto& v=views[i]; if (era.gone(int(i))) { v.tiles.clear(); v.sea=x.seen=false; continue; }
             v.tiles.clear(); v.sea=false; x.seen=false;
             const double d=length(to[i]), size=std::max(b.radius,b.rings[1]);
             const double px=d>b.radius ? std::asin(b.radius/d)/pixel : 1e9;
@@ -1385,7 +1406,7 @@ public:
             if (x.globe && int(i)==near && int(i)!=aged && altitude<b.radius*.05 && altitude<3e4) need(int(i),16);
             if (forest && x.wood && int(i)!=aged && f.altitude<150000) { need(int(i),64); if (forest->asks(int(i))) pageNeed(int(i),64); }
             if (!b.stands) items.push_back({int(i),d});
-            v.photo=x.photo; v.layered=x.sea && sea && seaOf==int(i);
+            v.photo=x.photo; v.ago=era.on && b.id=="moon" ? float(std::max(era.ago,0.0)) : 0.f; v.layered=x.sea && sea && seaOf==int(i);
             if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); if (int(i)==near) stones->under(submerged && undersea && seaOf==near ? std::max(f.altitude-bedAt(near,planet::normalize(f.eye)),.05) : -1); }
             if (px>30 && x.globe && int(i)!=aged) {
                 // Under water nothing is seen far; by the lamp still less, and its bed does with few tiles: each is drawn three times, and what is smaller than their step comes from Mud.h and the stones.
@@ -1451,7 +1472,9 @@ public:
         // A far world behind a mountain of this one: no word and no dot of it over the slope.
         if (space.bodies[std::size_t(near)].look==Body::Globe && altitude<3e4)
             std::erase_if(labels,[&](const Name& l) { return l.body>=0 && l.body!=near && behindHill(near,to[std::size_t(near)],space.from(near,l.body,jd)); });
+        if (era.on) std::erase_if(labels,[&](const Name& l) { return era.gone(l.body); });
         signs(look,e.body,e.at,unit,outW,outH); point(front.frame,outW,outH);
+        if (era.on && !era.today) marks_.clear();
         if (submerged) labels.clear();
         if (beacon>=0) std::erase_if(labels,[&](const Name& l) { return l.body==beacon; });      // its light comes from elsewhere
         const bool roomToo=deep && (way.on() || veil_>0);
@@ -1497,14 +1520,15 @@ public:
             if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
             if (!submerged && (!holes.on() || beacon<0)) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
             // Dust belongs to the view from afar: from a planet the belts are not to be seen.
-            if (ours>=0 && !submerged) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-1)/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
+            if (era.dusty() && sunOf(near)==era.sun) { era.dust(d,jittered.camera,cx,cy,cz,to[std::size_t(era.sun)],rows,w,h,seconds); bindSun(renderer); }
+            if (ours>=0 && !submerged && (!era.on || era.today)) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-1)/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
         });
         renderer.drawCustom([&](gfx::Device& d) {
             const Patient patient;
             bindSun(renderer);
             for (const auto& i:items) {
                 const auto k=std::size_t(i.body); const auto& v=views[k];
-                if (!rings || !rings->has(i.body)) heaven.rings(d,renderer,v.frame,space.bodies[k],v.air,extra[k].skin);
+                if ((!rings || !rings->has(i.body)) && (!era.on || era.rings)) heaven.rings(d,renderer,v.frame,space.bodies[k],v.air,extra[k].skin);
                 ground.drawSea(d,renderer,v);
                 if (extra[k].airy && v.frame.pixels>3 && !(submerged && i.body==near)) { Frame f=v.frame; f.camera=jittered.camera; heaven.air(d,f,v.air,cx,cy,cz,zero); }
                 for (const auto& l:layers) if (shows(*l,i.body)) l->blend(d,v.frame);
@@ -1594,6 +1618,8 @@ EMSCRIPTEN_KEEPALIVE void world_bare(int body) { app->bald(body); }
 /// How many sights of 960 fall through the ground; the place of the last one, degrees.
 EMSCRIPTEN_KEEPALIVE int world_holes(double* place) { return app->gaps(place); }
 /// Another age of a body: forty numbers of EpochState, null for today; its maps before that, see Epoch::map().
+/// The whole system at another age, numbers of Era::set. Null: today.
+EMSCRIPTEN_KEEPALIVE void world_era(int body, const double* p, int count) { app->setEra(body,p,count); }
 EMSCRIPTEN_KEEPALIVE void world_age(int body, const float* p) { EpochState s; if (p) std::memcpy(&s,p,sizeof s); app->age(body,p ? &s : nullptr); }
 EMSCRIPTEN_KEEPALIVE int world_age_map(int which, int w, int h, const std::uint8_t* p) { app->dirty=true; return app->epoch && app->epoch->map(*app->device(),which,w,h,p); }
 /// Plates of another age, see Epoch: their sheets (null: none), and where they are now (`n` turns x, y, z, w).

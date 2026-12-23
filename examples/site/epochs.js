@@ -73,6 +73,12 @@ function set(q, still) {
 function away() { if (view && world && t != null && told && !view.there(world.id) && !playing) window.GENESIS_EXPLORE.go('sun'); }
 
 // ---- the panel ------------------------------------------------------------------------------------------
+// The Moon has a story of its own: its seas are lava (Maria.h).
+function moon(ago) {
+  const [a, b] = ago > 4 ? [T('Луна без морей'), T('Тёмных равнин ещё нет: лава начнёт заливать низины около 4 млрд лет назад.')] : ago > 3 ? [T('Лава заполняет низины'), T('Застывая, она становится тёмными морями. Больше всего её вышло 3,8–3,6 млрд лет назад.')]
+    : ago > 1.2 ? [T('Последняя лава'), T('Она выходит всё реже, позже всего на западе видимой стороны, около 1,2 млрд лет назад.')] : ago > .11 ? [T('Моря готовы'), T('Лучей Тихо ещё нет: кратер появился 110 млн лет назад.')] : [T('Луна почти как сейчас'), T('Кратер Тихо уже раскинул свои лучи.')];
+  return [a, b + ' ' + T('Разлив и рельеф условны.'), 'papers'];
+}
 function line() {      // what is told of the moment: [title, text, from]
   const q = age(), hit = events.find(e => Math.abs(e.t - q) < 1e-6); if (hit) return [...hit.words(), hit.from];
   const late = solar() && (q >= 12.1674 || q < .06), gone = told && !view.there(world.id);
@@ -80,6 +86,7 @@ function line() {      // what is told of the moment: [title, text, from]
   if (t == null && story) { const f = story.facts(q), b = GenesisTime.blur(story.data); if (b && b[0] <= q) return [f.title, f.text, f.from]; }      // at the edge already today: that is the news
   if (t == null) return story ? [story.facts(q).title, T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''] : [T('Так всё выглядит сейчас'), T('Потяните бегунок: в прошлое влево, в будущее вправо.'), ''];
   if (own()) { const f = story.facts(q); return [f.title, f.land ? f.text + ' ' + f.land : f.text, f.from]; }
+  if (world.id === 'moon' && !late && q < NOW()) return moon(NOW() - q);
   const [a, b] = late || q >= 10 ? between(q)[2]() : calmDay(q), same = world.kind !== 'star' && world.kind !== 'belt';
   return [a, b + (same ? ' ' + T('Сама поверхность показана сегодняшней: какой она была, точно не известно.') : ''), 'papers'];
 }
