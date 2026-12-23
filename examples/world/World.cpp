@@ -21,6 +21,7 @@
 #include "Floes.h"
 #include "Dive.h"
 #include "Foot.h"
+#include "Clusters.h"
 #include "Galaxies.h"
 #include "../planet/Tracks.h"
 #include "Fall.h"
@@ -239,6 +240,7 @@ public:
     Dive dive; Foot foot; Swarm* swarm=nullptr;
     Neutrons* neutrons=nullptr; bool unseen=true;       // unseen: beams and fields of neutron stars, which no eye would see, are drawn
     Fall fall; Holes holes; bool pits=false; double swirl=0;      // pits: the layer of black holes stands
+    Clusters clusters;                          // only while somebody is at one or on the way there
     Galaxies galaxies;                          // only while somebody is beyond ours, or on the way there
     Undersea* undersea=nullptr; bool submerged=false;
     Sky stars;
@@ -464,6 +466,7 @@ public:
             star->add(int(i),specOf(b));
         }
         if (galaxies.ready()) neighbours();
+        if (clusters.ready()) clusters.hosts(space);
         dirty=true;
     }
     /// Bodies that are there already move and grow where they stand: [{"i": number, "gone": true}] or the numbers of load(). What a body looks
@@ -1273,6 +1276,18 @@ public:
         if (!ok || !galaxies.data(*dev,p,std::size_t(size))) { pageFail(("galaxies: "+galaxies.error()).c_str()); galaxies.shutdown(*dev); return; }
         galaxies.picture(*dev,w,h,rgba); neighbours();
     }
+    /// Whose stars are wanted: the cluster or nebula somebody is at or on the way to; -1: nobody's; -2: all of them, the Galaxy is seen from outside.
+    int placeBound() const {
+        for (const int b:{hostOf(course.wanted()),hostOf(course.body())}) if (space.airy(b)) return b;
+        return !lean && galaxies.ready() ? -2 : -1;
+    }
+    /// clusters.bin; nothing: given back.
+    void crowds(const std::uint8_t* p, int size) {
+        clusters.shutdown(*dev); dirty=true; if (!p) return;
+        dev->setDeferredShaderBuild(true); const bool ok=clusters.init(*dev,lean ? ClusterQuality::phone() : ClusterQuality{}); dev->setDeferredShaderBuild(false);
+        if (!ok || !clusters.data(*dev,p,std::size_t(size))) { pageFail(("clusters: "+clusters.error()).c_str()); clusters.shutdown(*dev); return; }
+        clusters.hosts(space);
+    }
     void neighbours() { galaxies.hosts(space,[&](int b) { return space.bodies[std::size_t(b)].radius*Galaxies::kNearHole; }); }
     void picture(int i, int what, int w, int h, const std::uint8_t* rgba) {
         if (i<0) { stars.picture(*dev,Sky::Picture(what),w,h,rgba); dirty=true; return; }
@@ -1710,8 +1725,8 @@ public:
             holes.look(*dev,pit,pit>=0 ? f.eye : Vec{},f.turn,lamps,swirl);
             if (holes.on()) holes.prepare(*dev,camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
         }
-        galaxies.look(space,worlds,look,rows,h);
-        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH); galaxies.names(look,labels,allW,allH);
+        clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,rows,h);
+        labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH); galaxies.names(look,labels,allW,allH); clusters.names(look,labels,allW,allH);
         {
             const auto k=std::size_t(near); const bool heavy=extra[k].airy && extra[k].pressure>1.2e5;
             open_=space.bodies[k].look==Body::Giant ? (giant && giant->deep(near) ? course::smooth(-1.5e4,-2e3,over) : 1) : heavy ? course::smooth(4.5e4,6e4,altitude) : 1;
@@ -1772,6 +1787,7 @@ public:
             const double dark=1-veil*clampd((f.sun.y+.22)/.2,0,1);
             if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
             if (!submerged && (!holes.on() || beacon<0)) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
+            if (!submerged && !holes.on()) clusters.draw(d,jittered.camera,w,h,dark);
             if (!submerged) galaxies.draw(d,jittered.camera,w,h,dark);
             // Dust belongs to the view from afar: from a planet the belts are not to be seen.
             if (era.dusty() && sunOf(near)==era.sun) { era.dust(d,jittered.camera,cx,cy,cz,to[std::size_t(era.sun)],rows,w,h,seconds); bindSun(renderer); }
@@ -2107,6 +2123,11 @@ EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int 
 /// The other galaxies (Galaxies.h): are they wanted; here they are, or no bytes to give them back.
 EMSCRIPTEN_KEEPALIVE int world_abroad() { return app->abroadBound(); }
 EMSCRIPTEN_KEEPALIVE void world_galaxies(const std::uint8_t* p, int size, int w, int h, const std::uint8_t* rgba) { app->others(p,size,w,h,rgba); }
+/// Clusters of stars (Clusters.h): the body whose layer is wanted, -1: none, -2: all of them from afar; the file, or nothing to give it back.
+EMSCRIPTEN_KEEPALIVE int world_airy() { return app->placeBound(); }
+EMSCRIPTEN_KEEPALIVE void world_clusters(const std::uint8_t* p, int size) { app->crowds(p,size); }
+/// Name of a star of a cluster, by the number world_names() gives.
+EMSCRIPTEN_KEEPALIVE const char* world_star_name(int body) { return app->clusters.named(body).c_str(); }
 EMSCRIPTEN_KEEPALIVE void world_stars(const std::uint8_t* p, int size) { app->stars.stars(*app->device(),p,std::size_t(size)); app->dirty=true; }
 /// orbits-N.bin of examples/solar/small, unpacked.
 EMSCRIPTEN_KEEPALIVE void world_belt(const std::uint8_t* p, int size, double low, double step, double epoch) { app->belt.piece(*app->device(),p,std::size_t(size),low,step,epoch); app->dirty=true; }
@@ -2116,7 +2137,7 @@ EMSCRIPTEN_KEEPALIVE void world_belts(double all) { app->belt.expect(all); }
 EMSCRIPTEN_KEEPALIVE double world_belt_have() { return app->belt.have(); }
 EMSCRIPTEN_KEEPALIVE double world_belt_want() { return app->belt.want(); }
 EMSCRIPTEN_KEEPALIVE double world_stones() { return app->belt.shown(); }
-/// Rows of six floats: body (-1: the centre of the Galaxy, -2 and below: a named galaxy, -2-its number), x and y in shares of the page, radius in pixels, strength, rank.
+/// Rows of six floats: body (-1: the centre of the Galaxy, -2 and below: a named galaxy, -2-its number; -1000 and below: a star of a cluster), x and y in shares of the page, radius in pixels, strength, rank.
 EMSCRIPTEN_KEEPALIVE const float* world_names(int* count) {
     static std::vector<float> o; o.clear();
     for (const auto& n:app->names()) o.insert(o.end(),{float(n.body),n.x,n.y,n.pixels,n.strength,float(n.rank)});
