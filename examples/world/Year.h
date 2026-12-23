@@ -43,6 +43,9 @@ public:
         if (body!=body_ || body_<0 || kind_==planet::YearOf::Mars) return {0,0,0,0};
         const auto s=season_.here(dir,high); return {float(s.snow),float(s.wither),float(s.bare),float(s.amber)};
     }
+    /// Mean temperature of the air there at this time of the year, C; NaN: not known.
+    double warmth(int body, Vec dir, double high) const { return body==body_ && body_>=0 ? season_.warmth(dir,high) : std::nan(""); }
+    double ls() const { return season_.ls; }
     /// The ice of the sea for the workers, once the season has stood still for half a second; nullptr: they have it.
     const std::vector<std::uint8_t>* ice(double seconds) {
         if (body_<0 || season_.ice.empty() || seconds-made_<.5 || (iceOf_==body_ && std::fabs(std::remainder(season_.ls-iceLs_,360.))<3)) return nullptr;

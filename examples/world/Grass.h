@@ -131,13 +131,14 @@ public:
         if (models_.empty() || f.altitude<200) return false; if (f.body!=body_) { clear(); body_=f.body; } dev.setPipeline(k>1 ? closePipe_ : k ? pipe_ : wholePipe_); sunFrame_(); air_.bind(dev,5); dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setTexture(4,pieces_); return true;
     }
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,false); }
+    double breeze=1;            // how much the wind bends it against that of a usual day
     /// Every blade and spikelet beside the eye, where stand() and place() of the shader have it, wind and all.
     double brush(int body, Vec eye, double seconds) const override {
         if (body!=body_ || beside_.empty()) return 1e300;
         const auto scene=[&](Vec v) { return Vec{dot(turn_[0],v),dot(turn_[1],v),dot(turn_[2],v)}; }; const Vec up=scene(normalize(eye)), e=normalize(planet::cross(std::fabs(up.z)<.9 ? Vec{0,0,1} : Vec{1,0,0},up)), n=planet::cross(up,e), lean=e*.8+n*.6; const double w=std::fmod(seconds,3600.); constexpr double kFar=1.2; double best=kFar;
         for (const auto& b:beside_) {
             const Model& m=models_[std::size_t(b.model)]; const double size=std::fabs(b.size), flat=b.size<=0 ? .34 : 1, c=std::cos(b.turn), s=std::sin(b.turn), reach=m.top*size*1.6; const Vec o=scene(b.at-eye); if (planet::length(o)-reach>best) continue; const Vec X=e*c+n*s, Z=n*c-e*s;
-            const double sway=(std::sin(w*1.7+b.turn*3)*.5+std::sin(w*.6+b.in[0]*.31+b.in[1]*.17+b.in[2]*.23)*.9)*kSway*size*m.top*2;
+            const double sway=(std::sin(w*1.7+b.turn*3)*.5+std::sin(w*.6+b.in[0]*.31+b.in[1]*.17+b.in[2]*.23)*.9)*kSway*breeze*size*m.top*2;
             const auto at=[&](const float* q) { const double tall=std::clamp(q[1]/double(m.top),0.,1.); return o+X*(q[0]*size)+Z*(q[2]*size)+up*(q[1]*size*flat-.012)+lean*(sway*tall*tall); };
             const auto passed=[&](int i) { const float* q=&balls_[std::size_t(m.ballAt+i)*4]; const Vec p=at(q); const double r=q[3]*size+std::fabs(sway)+best; return dot(p,p)>r*r; };
             for (int i=0;i<m.strips;++i) { if (passed(i)) continue; const float* q=&nodes_[std::size_t(m.stripAt+i*14)*4]; Vec a=at(q); for (int k=1;k<7;++k) { const Vec z=at(q+k*8); best=std::min(best,Closeup::away(a,z)-1.2*size*std::max(q[k*8-5],q[k*8+3])); a=z; } }
@@ -168,7 +169,7 @@ private:
         struct { float turn[3][4], misc[4], eye[4], wind[4], clip[16], piece[4], lamp[4]; } u{}; if (town_.glow) { town_.glow(u.lamp); for (int i=0;i<3;++i) u.lamp[i]/=Paving::kStep; } std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); for (int i=0;i<3;++i) { u.turn[i][0]=float(f.turn[i].x); u.turn[i][1]=float(f.turn[i].y); u.turn[i][2]=float(f.turn[i].z); }
         dev.setPipeline(cast ? castPipe_ : wholePipe_); if (!cast) sunFrame_(); air_.bind(dev,5);   // the shadow shares the vertex shader, block U2 with it
         dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setTexture(4,pieces_); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_);
-        u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=float(std::fmod(f.seconds,3600.)); u.wind[1]=float(kSway); u.wind[2]=cast ? 0 : here_; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
+        u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=float(std::fmod(f.seconds,3600.)); u.wind[1]=float(kSway*breeze); u.wind[2]=cast ? 0 : here_; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
         if (const int k=f.column.level; cast && f.column.half<1e299 && !f.column.lamp && (mapped_>>k&1)) {
             std::size_t at=maps_[k].from;
             for (std::size_t i=0;i<maps_[k].lists.size();++i) { const auto n=maps_[k].lists[i].size(); if (n) { const Model& m=models_[i/2]; const int l=i%2 ? 3 : 1; u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
