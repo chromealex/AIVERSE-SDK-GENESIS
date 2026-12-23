@@ -238,3 +238,4 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore.slim>.where{--glass-r:20px;top:calc(var(--row) + 4px);left:var(--after,var(--l));right:auto;margin:0;height:40px;max-width:calc(100vw - var(--after,var(--l)) - var(--r) - 48px);padding:0 14px 0 6px;gap:7px}.explore.slim>.where img{width:26px;height:26px}
 .explore.slim>.where b{font-size:14px}.explore.slim>.where small{font-size:11px}.explore.slim:is(.hours,.ages,.facts)>.where{visibility:hidden}
 .explore.slim.low>.where{top:calc(var(--t) + 2px);left:170px;max-width:calc(100vw - 430px);height:38px}
+@media(min-width:821px) and (min-height:501px){.explore:not(.near):has(.g-fall:not([hidden])) .spots{bottom:172px}}
