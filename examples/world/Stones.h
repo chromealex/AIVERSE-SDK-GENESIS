@@ -297,7 +297,9 @@ private:
         dev.setTexture(1,v.sheet); dev.setIndexBuffer(index_);
         for (int i=0;i<kModels*kLevels;++i) {
             if (!v.count[i]) continue;
-            const Part& p=parts_[shade ? i-std::min(i%kLevels,1) : i];      // a shadow is one level coarser
+            // The shadow of a small stone is one level coarser: it is read well above the stone and never falls on it. A large one is thrown by the
+            // very model that is seen, or hollows between the two would lie in the shade as dark patches.
+            const Part& p=parts_[shade && i%kLevels==1 ? i-1 : i];
             u.view[2]=float(v.first[i]);
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(points_,p.point*sizeof(Point));
             dev.drawIndexed(p.count,p.index,0,v.count[i]);
