@@ -295,16 +295,16 @@ void heights(Ground& g) {
     g.measure(nullptr);
     check(earth.asked<400,"tiles asked for",earth.asked);
 }
-// A tile of the open map: the sea west of a line, `cut` of 4096 from its left side. One thing of one layer, as Mapbox packs it.
-std::vector<std::uint8_t> seaMap(int cut) {
+// A tile of the open map: the sea west of a line, `cut` of 4096 from its left side, or a river from `from` to there. One thing of one layer, as Mapbox packs it.
+std::vector<std::uint8_t> seaMap(int cut,int from=-64,const char* kind="ocean") {
     std::vector<std::uint8_t> line;
     const auto number=[](std::vector<std::uint8_t>& to,unsigned v) { for (;v>127;v>>=7) to.push_back(std::uint8_t(v|128)); to.push_back(std::uint8_t(v)); };
     const auto part=[&](std::vector<std::uint8_t>& to,int k,const auto& b) { number(to,unsigned(k)<<3|2); number(to,unsigned(b.size())); to.insert(to.end(),b.begin(),b.end()); };
     const auto step=[&](int v) { number(line,unsigned(v<0 ? -2*v-1 : 2*v)); };
-    number(line,9); step(-64); step(-64); number(line,3<<3|2); step(cut+64); step(0); step(0); step(4224); step(-cut-64); step(0); number(line,15);
+    number(line,9); step(from); step(-64); number(line,3<<3|2); step(cut-from); step(0); step(0); step(4224); step(from-cut); step(0); number(line,15);
     std::vector<std::uint8_t> thing, value, layer, tile;
     part(thing,2,std::string("\0\0",2)); number(thing,3<<3); number(thing,3); part(thing,4,line);
-    part(value,1,std::string("ocean")); part(layer,1,std::string("water")); part(layer,2,thing); part(layer,3,std::string("subtype")); part(layer,4,value); number(layer,5<<3); number(layer,4096);
+    part(value,1,std::string(kind)); part(layer,1,std::string("water")); part(layer,2,thing); part(layer,3,std::string("subtype")); part(layer,4,value); number(layer,5<<3); number(layer,4096);
     part(tile,3,layer); return tile;
 }
 // The survey leaves the sea at +3 m and the beach at -2: the line of the map decides, and both sides meet it at the water.
@@ -334,6 +334,36 @@ void coast() {
         for (const double east : {-3*step,-2*step}) check(high(east)<0,"water before the line",high(east));
         for (const double east : {3*step,2*step,300.}) check(high(east)>0,"land behind the line",high(east));
         double last=high(-90); for (double e=-90;e<90;e+=1) { const double v=high(e); check(std::fabs(v-last)<5,"no cliff at the shore",v-last); last=v; }
+    }
+}
+// A town by a river near the sea. Its survey has the bridge in it as a wall, two pixels without a value and a flight of steps; the map of the river comes last.
+void street() {
+    constexpr int X=1100, Y=1000; const double lat=std::atan(std::sinh(kPi*(1-2*(Y+.5)/2048)))*180/kPi, mid=(X+.5)/2048*360-180, metre=360/(2*kPi*6371000*std::cos(lat*kPi/180)), up=360/(2*kPi*6371000);
+    const std::vector<std::uint8_t> none, geoid(360*41*2); const std::string meta=R"({"ice":{"step":2000,"size":256,"chunks":[]},"levels":[0,null]})";
+    for (const bool town : {true,false}) {
+        Heights h; check(h.open(meta,none,none,geoid),"a town opens",0); if (town) h.level([](Vec) { return .5; });
+        const auto high=[&](double east,double north) { Survey::Place p; return h.at(direction(lat+north*up,mid+east*metre),4,p) ? p.height : 1e9; };
+        double a=0, b=0; const int level=int(std::lround(std::log2(6371000*kPi/2/n/4.))), face=faceOf(direction(lat,mid),a,b); const double q=std::ldexp(1.,level-1);
+        for (int j=-2;j<3;++j) for (int i=-2;i<3;++i) for (int round=0;;++round) {
+            const auto list=h.wants({face,level,std::int32_t((a+1)*q)+i,std::int32_t((b+1)*q)+j},n); if (list.empty()) break;
+            check(round<5,"a town gets all it wants",level); if (round>4) return;
+            for (const auto& name : list) {
+                int z=0, x=0, y=0;
+                if (std::sscanf(name.c_str(),"shore/%d/%d/%d",&z,&x,&y)==3) { high(0,0); h.shore(z,x,y,x==X ? seaMap(2068,2028,"river") : none); continue; }       // some 190 m of water
+                std::sscanf(name.c_str(),"terrarium/%d/%d/%d",&z,&x,&y); std::vector<std::uint8_t> p(65536*3); const double size=std::ldexp(256.,z);
+                for (int k=0;k<65536;++k) {
+                    const double east=((x*256.+k%256+.5)/size*360-180-mid)/metre, north=(std::atan(std::sinh(kPi*(1-2*(y*256.+k/256+.5)/size)))*180/kPi-lat)/up;
+                    double v=std::fabs(east)<95 ? std::fabs(north)<15 ? 8 : 1 : 12+(z>12 && std::fabs(std::fmod(std::fabs(east),40.)-20)<10 ? 3 : 0);
+                    if (z==15 && std::fabs(east-300)<4 && std::fabs(north)<2.4) v=-600;
+                    const int c=int((v+32768)*256); p[std::size_t(k*3)]=std::uint8_t(c>>16); p[std::size_t(k*3+1)]=std::uint8_t(c>>8); p[std::size_t(k*3+2)]=std::uint8_t(c);
+                }
+                h.terrain(z,x,y,p,"srtm/N.tif");
+            }
+        }
+        for (double e=-60;e<=60;e+=10) check(high(e,0)<0,"water under a bridge",high(e,0));
+        double least=1e9, most=-1e9; for (double e=200;e<=400;e+=2) for (double m=-8;m<=8;m+=2) { const double v=high(e,m); least=std::min(least,v); most=std::max(most,v); }
+        check(least>8,"no pit where the survey has no value",least);
+        if (town) check(most-least<.6,"a street is level",most-least); else check(most-least>2,"open land keeps what was measured",most-least);
     }
 }
 // The files of genesis_globe as the page hands them over.
@@ -369,7 +399,7 @@ int main() {
     Ground living=planet(false), bare=planet(true), slabs=planet(false,true);
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
-    survey(living); heights(living); coast();
+    survey(living); heights(living); coast(); street();
     pillars(); flanks();
     steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:");
     if (!failures) std::puts("planet ground: ok");
