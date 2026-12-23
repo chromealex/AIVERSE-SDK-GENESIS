@@ -9,6 +9,9 @@
 //   clouds.jpg    red thick cloud, green cirrus: a flat picture of the sky
 //   cloud-layer.jpg  the same sky for clouds with a body, only on planets with separate clouds: red amount (the edge of a
 //                 cloud at a fifth), green cirrus, blue how high the clouds of the place reach in the layer `clouds` of globe.json
+// genesis_globe --numbers FILE: for every line of FILE, a planet request with "id", prints that id and the planet as numbers without maps:
+// the page makes the maps itself (examples/planet/Imagine.h). Planets without a surface are left out.
+//
 // `--relief`: measured heights, a height.bin or a 16-bit big-endian PGM (32768 = sea level, metres); else
 // the relief is drawn from the seed.
 // `--photo`: the land as it looks from above, black where unknown; goes along as photo.jpg for the viewer on AIVERSE.
@@ -31,7 +34,7 @@
 #pragma GCC diagnostic pop
 #endif
 #include "Exoplanet.h"
-#include "Globe.h"
+#include "GlobeFiles.h"
 #include "Mineral.h"
 #include "Sky.h"
 #include "Surface.h"
@@ -45,7 +48,7 @@
 
 using namespace aiverse;
 using plugins::json::Value;
-namespace g=genesis;
+namespace g=aiverse::genesis;
 
 namespace {
 Value call(const std::string& method,const std::string& request) {
@@ -69,20 +72,10 @@ void save(const std::filesystem::path& p,const std::string& data) {
     std::ofstream f(p,std::ios::binary); f.write(data.data(),std::streamsize(data.size()));
     if (!f) throw std::runtime_error("cannot write "+p.string());
 }
-unsigned char byte(double v) { return (unsigned char)(std::clamp(v,0.0,1.0)*255+.5); }
 void jpeg(const std::filesystem::path& p,const std::vector<unsigned char>& px,int w,int h,int quality) {
     std::string out;
     stbi_write_jpg_to_func([](void* c,void* d,int n) { static_cast<std::string*>(c)->append(static_cast<char*>(d),std::size_t(n)); },&out,w,h,3,px.data(),quality);
     save(p,out);
-}
-// Half the resolution: slow fields do not need more.
-std::vector<float> half(const std::vector<float>& f,int w,int h) {
-    std::vector<float> o(std::size_t(w/2)*std::size_t(h/2));
-    for (int y=0;y<h/2;++y) for (int x=0;x<w/2;++x) {
-        const auto a=std::size_t(2*y)*std::size_t(w)+std::size_t(2*x), b=a+std::size_t(w);
-        o[std::size_t(y)*std::size_t(w/2)+std::size_t(x)]=(f[a]+f[a+1]+f[b]+f[b+1])/4;
-    }
-    return o;
 }
 std::vector<float> readRelief(const std::string& path,int w) {
     std::ifstream f(path,std::ios::binary);
@@ -112,45 +105,19 @@ std::vector<float> readRelief(const std::string& path,int w) {
     for (std::size_t i=0;i<h.size();++i) h[i]=float(raw[2*i]*256+raw[2*i+1])-32768.f;
     return h;
 }
-std::string heights(const g::globe::Maps& m) {
-    const auto n=m.height.size();
-    std::vector<unsigned char> raw(n*2);
-    for (int y=0;y<m.h;++y) {
-        std::uint16_t last=0;
-        for (int x=0;x<m.w;++x) {
-            const auto i=std::size_t(y)*std::size_t(m.w)+std::size_t(x);
-            const float z=m.height[i];
-            const int v=std::clamp(int(std::lround(z>0 ? std::max(z/2,1.f) : z/8)),-32768,32767);
-            const auto u=std::uint16_t(std::int16_t(v)), d=std::uint16_t(u-last);
-            const auto zig=std::uint16_t((d<<1)^std::uint16_t(-(d>>15)));      // small differences, small bytes
-            last=u; raw[i]=(unsigned char)(zig&255); raw[n+i]=(unsigned char)(zig>>8);
-        }
-    }
+std::string heights(std::vector<std::uint8_t> raw) {
     int size=0;
     unsigned char* z=stbi_zlib_compress(raw.data(),int(raw.size()),&size,64);
     std::string out(reinterpret_cast<char*>(z),std::size_t(size));
     std::free(z);
     return out;
 }
-} // namespace
-
-int main(int argc,char** argv) try {
-    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm] [--color file.jpg] [--cover file.jpg] [--photo file.jpg]\n"; return 2; }
-    g::globe::Input in;
-    std::string relief, color, cover, photo;
-    for (int i=3;i+1<argc;i+=2) {
-        const std::string k=argv[i];
-        if (k=="--seed") in.seed=std::stoull(argv[i+1]);
-        else if (k=="--width") in.width=std::clamp(std::stoi(argv[i+1])/4*4,64,8192);
-        else if (k=="--relief") relief=argv[i+1];
-        else if (k=="--color") color=argv[i+1];
-        else if (k=="--cover") cover=argv[i+1];
-        else if (k=="--photo") photo=argv[i+1];
-        else throw std::runtime_error("unknown option "+k);
-    }
-    plugins::configureGame(R"({"plugins":{"genesis":{}}})");
+std::uint64_t seedOf(const std::string& id) { std::uint64_t s=1; for (const char c:id) s=s*1099511628211ull^std::uint64_t((unsigned char)c); return s; }
+/// A planet as the model sees it: the generator's input and the entries of globe.json that no map decides, the last brace left open.
+struct Described { g::globe::Input in; std::string fixed, name; };
+Described describe(const std::string& asked,std::uint64_t seed) {
     Value request;
-    if (!plugins::json::parse(argv[1],request) || !request.isObject()) throw std::runtime_error("expected a JSON object");
+    if (!plugins::json::parse(asked,request) || !request.isObject()) throw std::runtime_error("expected a JSON object");
     const auto* nested=request.find("exoplanet");
     const Value astro=nested ? *nested : request;
     const Value exo=call("exoplanet",plugins::json::dump(astro));
@@ -159,6 +126,7 @@ int main(int argc,char** argv) try {
     const Value& D=exo["derived"]; const Value& sum=world["exoplanet"]; const Value& P=world["planet"];
 
     // The planet as Biome.h and Surface.h see it.
+    g::globe::Input in; in.seed=seed;
     auto& e=in.planet.env;
     e.gravity_mg=std::llround(num(P,"gravityMilliG",1000)); e.pressure_Pa=std::llround(num(sum,"pressurePa",101325));
     e.oxygen_permille=std::llround(num(P,"oxygenPermille",0)); e.temperature_C=std::llround(num(sum,"surfaceC",15));
@@ -189,9 +157,63 @@ int main(int argc,char** argv) try {
         else if (layer=="ground" && ok) herbs=p; else if (layer=="aquatic" && ok) kelp=p;
     }
     in.landPlants=herbs.isObject() || canopy.isObject();
-    if (request.find("planet") && in.seed==1) for (char c:text(request,"planet")) in.seed=in.seed*1099511628211ull^std::uint64_t((unsigned char)c);
+    if (request.find("planet") && in.seed==1) in.seed=seedOf(text(request,"planet"));
     // The cloud cover the climate was solved with (Exoplanet.h).
     if (sp.liquidWater && !in.overcast) in.cloudCover=e.locked ? g::exoplanet::detail::lockedCover(num(D,"fluxEarth",1)*1361) : g::exoplanet::detail::earthShortwave().cover*std::sqrt(std::min(1.6,double(e.rain_mm)/892));
+    const double starK=num(D,"starTemperatureK",5772), lum=num(D,"starLuminositySun",1), au=num(D,"semiMajorAU",1);
+    // From the light that arrives and the temperature: the printed luminosity of a small star has one digit (Proxima 0.002).
+    const double starRad=.00465*std::sqrt(std::max(num(D,"fluxEarth",lum/std::max(au*au,1e-8)),1e-9))*(5772/starK)*(5772/starK);
+    auto plant=[&](const Value& p) {
+        if (!p.isObject()) return std::string("null");
+        const auto& L=p["leafColor"].arr; const auto& S=p["stemColor"].arr;
+        const auto col=[](const std::vector<Value>& v) { return v.size()==3 ? "["+fix(v[0].num(0))+","+fix(v[1].num(0))+","+fix(v[2].num(0))+"]" : std::string("[0.05,0.1,0.02]"); };
+        return "{\"habit\":"+quote(text(p,"habit"))+",\"leaf\":"+quote(text(p,"leaf"))+",\"stem\":"+quote(text(p,"stem"))+",\"heightM\":"+fix(num(p,"heightMm",1000)/1000)+
+            ",\"crownM\":"+fix(num(p,"crownMm",500)/1000)+",\"cover\":"+fix(num(p,"coverPermille",0)/1000)+",\"leafColor\":"+col(L)+",\"stemColor\":"+col(S)+"}";
+    };
+    const std::string fixed="{\"schema\":1,\"name\":"+quote(text(sum,"name"))+",\"seed\":"+std::to_string(in.seed)+
+        ",\"radiusKm\":"+fix(in.radiusKm,6)+",\"gravityG\":"+fix(double(e.gravity_mg)/1000)+",\"dayHours\":"+fix(double(in.planet.dayHours),6)+",\"tiltDeg\":"+fix(num(D,"tiltDeg",0))+
+        ",\"locked\":"+(e.locked ? "true" : "false")+",\"rocky\":"+(in.rocky ? "true" : "false")+
+        ",\"stage\":"+quote(sp.stage)+",\"climate\":"+quote(sp.climate)+",\"surfaceC\":"+fix(num(sum,"surfaceC",15))+",\"pressurePa\":"+fix(double(e.pressure_Pa),6)+
+        ",\"sea\":"+quote(g::surface::name(look.sea))+",\"overcast\":"+(look.overcast ? "true" : "false")+",\"rainMm\":"+std::to_string(e.rain_mm)+
+        ",\"ground\":{\"kind\":"+quote(g::surface::name(look.ground))+",\"soil\":"+rgb(look.minerals.soilR,.001)+",\"rock\":"+rgb(look.minerals.rockR,.001)+",\"sand\":"+rgb(look.minerals.sandR,.001)+"}"+
+        (look.ground==g::surface::Ground::lava ? ",\"volcanic\":true" : "")+",\"plants\":{\"canopy\":"+plant(canopy)+",\"ground\":"+plant(herbs)+",\"aquatic\":"+plant(kelp)+"}"+
+        ",\"star\":{\"temperatureK\":"+fix(starK,5)+",\"color\":"+rgb(air.star,.001)+",\"radiusRad\":"+fix(starRad)+",\"fluxEarth\":"+fix(num(D,"fluxEarth",1))+"}"+
+        ",\"air\":"+g::sky::json(air);
+    return {in,fixed,text(sum,"name")};
+}
+/// The planets of a list without maps, one `"id":{...}` a line.
+int numbers(const char* list) {
+    plugins::configureGame(R"({"plugins":{"genesis":{}}})");
+    std::ifstream f(list); int bad=0;
+    for (std::string line;std::getline(f,line);) try {
+        Value v; if (!plugins::json::parse(line,v) || !v.isObject()) throw std::runtime_error("expected a JSON object a line");
+        const auto id=text(v,"id"); Value ask=Value::object();
+        for (const auto& [k,x]:v.obj) if (k!="id") ask.set(k,x);
+        const auto d=describe(plugins::json::dump(ask),ask.find("planet") ? 1 : seedOf(id));       // a planet of the atlas keeps its seed
+        if (d.in.rocky) std::cout<<quote(id)<<":"<<d.fixed<<",\"relief\":\"drawn\",\"color\":\"model\",\"cover\":\"model\",\"photo\":false,\"make\":"<<g::globe::recipe(d.in)<<"}\n";
+    } catch (const std::exception& x) { ++bad; std::cerr<<x.what()<<": "<<line<<"\n"; }
+    return bad ? 1 : 0;
+}
+} // namespace
+
+int main(int argc,char** argv) try {
+    if (argc==3 && std::string(argv[1])=="--numbers") return numbers(argv[2]);
+    if (argc<3) { std::cerr<<"usage: genesis_globe '<planet request>' OUT [--seed N] [--width 2048] [--relief height.bin|file.pgm] [--color file.jpg] [--cover file.jpg] [--photo file.jpg]\n       genesis_globe --numbers FILE\n"; return 2; }
+    std::uint64_t seed=1; int width=0;
+    std::string relief, color, cover, photo;
+    for (int i=3;i+1<argc;i+=2) {
+        const std::string k=argv[i];
+        if (k=="--seed") seed=std::stoull(argv[i+1]);
+        else if (k=="--width") width=std::clamp(std::stoi(argv[i+1])/4*4,64,8192);
+        else if (k=="--relief") relief=argv[i+1];
+        else if (k=="--color") color=argv[i+1];
+        else if (k=="--cover") cover=argv[i+1];
+        else if (k=="--photo") photo=argv[i+1];
+        else throw std::runtime_error("unknown option "+k);
+    }
+    plugins::configureGame(R"({"plugins":{"genesis":{}}})");
+    auto [in,fixed,name]=describe(argv[1],seed);
+    if (width) in.width=width;
     if (!relief.empty()) in.relief=readRelief(relief,in.width);
 
     auto m=g::globe::make(in);
@@ -236,51 +258,20 @@ int main(int argc,char** argv) try {
         std::free(px);
         m.iceShare=white/all;
     }
-    save(out/"height.bin",heights(m));
+    const auto files=g::globe::packed(m,!relief.empty() && !m.plates && in.rocky);
+    save(out/"height.bin",heights(files.relief));
     const int w=m.w/2, h=m.h/2;
-    const auto trees=half(m.trees,m.w,m.h), grass=half(m.grass,m.w,m.h), ice=half(m.ice,m.w,m.h), sand=half(m.sand,m.w,m.h), temp=half(m.warm,m.w,m.h), tone=half(m.tone,m.w,m.h);
-    std::vector<unsigned char> a(trees.size()*3), b(trees.size()*3), c(m.cloud.size()*3);
-    const double cold=*std::min_element(temp.begin(),temp.end()), hot=std::max<double>(*std::max_element(temp.begin(),temp.end()),cold+1);
-    for (std::size_t i=0;i<trees.size();++i) {
-        a[3*i]=byte(trees[i]); a[3*i+1]=byte(grass[i]); a[3*i+2]=byte(ice[i]);
-        b[3*i]=byte(sand[i]); b[3*i+1]=byte((temp[i]-cold)/(hot-cold)); b[3*i+2]=byte(tone[i]);
-    }
-    for (std::size_t i=0;i<m.cloud.size();++i) { c[3*i]=byte(m.cloud[i]); c[3*i+1]=byte(m.cirrus[i]); c[3*i+2]=0; }
+    std::vector<unsigned char> c(m.cloud.size()*3);
+    for (std::size_t i=0;i<m.cloud.size();++i) { c[3*i]=g::globe::share(m.cloud[i]); c[3*i+1]=g::globe::share(m.cirrus[i]); c[3*i+2]=0; }
     if (!photo.empty()) std::filesystem::copy_file(photo,out/"photo.jpg",std::filesystem::copy_options::overwrite_existing);
-    jpeg(out/"life.jpg",a,w,h,95); jpeg(out/"ground.jpg",b,w,h,95);      // up to 90 the colours are packed by fours: trees that end at a coast became ice there
+    jpeg(out/"life.jpg",files.life,w,h,95); jpeg(out/"ground.jpg",files.ground,w,h,95);      // up to 90 the colours are packed by fours: trees that end at a coast became ice there
     jpeg(out/"clouds.jpg",c,m.w,m.h,84);
-    const bool bodies=!m.cloudAmount.empty();
-    if (bodies) {
-        for (std::size_t i=0;i<m.cloudAmount.size();++i) { c[3*i]=byte(m.cloudAmount[i]); c[3*i+1]=byte(m.cloudVeil[i]); c[3*i+2]=byte(m.cloudTop[i]); }
-        jpeg(out/"cloud-layer.jpg",c,m.w,m.h,91);
-    }
+    if (!files.clouds.empty()) jpeg(out/"cloud-layer.jpg",files.clouds,m.w,m.h,91);
 
-    const double starK=num(D,"starTemperatureK",5772), lum=num(D,"starLuminositySun",1), au=num(D,"semiMajorAU",1);
-    // From the light that arrives and the temperature: the printed luminosity of a small star has one digit (Proxima 0.002).
-    const double starRad=.00465*std::sqrt(std::max(num(D,"fluxEarth",lum/std::max(au*au,1e-8)),1e-9))*(5772/starK)*(5772/starK);
-    auto plant=[&](const Value& p) {
-        if (!p.isObject()) return std::string("null");
-        const auto& L=p["leafColor"].arr; const auto& S=p["stemColor"].arr;
-        const auto col=[](const std::vector<Value>& v) { return v.size()==3 ? "["+fix(v[0].num(0))+","+fix(v[1].num(0))+","+fix(v[2].num(0))+"]" : std::string("[0.05,0.1,0.02]"); };
-        return "{\"habit\":"+quote(text(p,"habit"))+",\"leaf\":"+quote(text(p,"leaf"))+",\"stem\":"+quote(text(p,"stem"))+",\"heightM\":"+fix(num(p,"heightMm",1000)/1000)+
-            ",\"crownM\":"+fix(num(p,"crownMm",500)/1000)+",\"cover\":"+fix(num(p,"coverPermille",0)/1000)+",\"leafColor\":"+col(L)+",\"stemColor\":"+col(S)+"}";
-    };
-    std::string j="{\"schema\":1,\"name\":"+quote(text(sum,"name"))+",\"seed\":"+std::to_string(in.seed)+",\"width\":"+std::to_string(m.w)+
-        ",\"radiusKm\":"+fix(in.radiusKm,6)+",\"gravityG\":"+fix(double(e.gravity_mg)/1000)+",\"dayHours\":"+fix(double(in.planet.dayHours),6)+",\"tiltDeg\":"+fix(num(D,"tiltDeg",0))+
-        ",\"locked\":"+(e.locked ? "true" : "false")+",\"rocky\":"+(in.rocky ? "true" : "false")+
-        ",\"stage\":"+quote(sp.stage)+",\"climate\":"+quote(sp.climate)+",\"surfaceC\":"+fix(num(sum,"surfaceC",15))+",\"pressurePa\":"+fix(double(e.pressure_Pa),6)+
-        ",\"heightM\":["+fix(m.low,6)+","+fix(m.high,6)+"],\"warmC\":["+fix(cold)+","+fix(hot)+"]"+
-        ",\"relief\":"+quote(!relief.empty() ? "measured" : "drawn")+",\"color\":"+quote(!color.empty() ? "measured" : "model")+",\"cover\":"+quote(!cover.empty() ? "measured" : "model")+",\"photo\":"+(photo.empty() ? "false" : "true")+",\"plates\":"+(m.plates ? "true" : "false")+
-        ",\"sea\":"+quote(g::surface::name(look.sea))+",\"overcast\":"+(look.overcast ? "true" : "false")+",\"cratered\":"+(m.craters>0 || (!relief.empty() && !m.plates && in.rocky) ? "true" : "false")+
-        ",\"rainMm\":"+std::to_string(e.rain_mm)+
-        ",\"shares\":{\"ocean\":"+fix(m.oceanShare)+",\"ice\":"+fix(m.iceShare)+",\"cloud\":"+fix(m.cloudShare)+",\"trees\":"+fix(m.treeShare)+"}"+
-        (bodies ? ",\"clouds\":{\"baseM\":"+fix(m.cloudBaseM)+",\"topM\":"+fix(m.cloudTopM)+",\"windMS\":"+fix(m.cloudWindMS)+",\"cells\":"+std::to_string(m.cloudCells)+"}" : std::string())+
-        ",\"ground\":{\"kind\":"+quote(g::surface::name(look.ground))+",\"soil\":"+rgb(look.minerals.soilR,.001)+",\"rock\":"+rgb(look.minerals.rockR,.001)+",\"sand\":"+rgb(look.minerals.sandR,.001)+"}"+
-        ",\"plants\":{\"canopy\":"+plant(canopy)+",\"ground\":"+plant(herbs)+",\"aquatic\":"+plant(kelp)+"}"+
-        ",\"star\":{\"temperatureK\":"+fix(starK,5)+",\"color\":"+rgb(air.star,.001)+",\"radiusRad\":"+fix(starRad)+",\"fluxEarth\":"+fix(num(D,"fluxEarth",1))+"}"+
-        ",\"air\":"+g::sky::json(air)+"}\n";
+    const auto word=[](bool measured,const char* other) { return measured ? "\"measured\"" : other; };
+    const std::string j=fixed+",\"relief\":"+word(!relief.empty(),"\"drawn\"")+",\"color\":"+word(!color.empty(),"\"model\"")+",\"cover\":"+word(!cover.empty(),"\"model\"")+",\"photo\":"+(photo.empty() ? "false" : "true")+","+files.globe+"}\n";
     save(out/"globe.json",j);
-    std::cout<<text(sum,"name")<<": sea "<<fix(m.oceanShare*100,3)<<" %, ice "<<fix(m.iceShare*100,3)<<" %, cloud "<<fix(m.cloudShare*100,3)<<" %, trees "<<fix(m.treeShare*100,3)
+    std::cout<<name<<": sea "<<fix(m.oceanShare*100,3)<<" %, ice "<<fix(m.iceShare*100,3)<<" %, cloud "<<fix(m.cloudShare*100,3)<<" %, trees "<<fix(m.treeShare*100,3)
              <<" %, heights "<<fix(m.low)<<".."<<fix(m.high)<<" m, craters "<<m.craters<<"\n";
     return 0;
 } catch (const std::exception& x) { std::cerr<<"genesis_globe: "<<x.what()<<"\n"; return 1; }

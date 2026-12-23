@@ -2,9 +2,9 @@
 //
 //   GenesisLamp.mount(parent, {view: () => view});   // -> {box, show(world), hide(), put(on), words(), dispose()}
 //
-// The beam follows the pointer (without one it stands in the middle) and goes out by itself over the lit side. A viewer reads
+// The beam goes from the camera where it looks, like a torch in the hand, and goes out by itself over the lit side. A viewer reads
 // `view.lamp`, {power 0..1, x, y: where it points, shares of the canvas}, and takes the light from here: GLSL is the light in a
-// shader, beam() its uniforms. It is the lamp of a ship that comes down: a spot with a sharp edge that grows and pales with the
+// shader, beam() its uniforms. It is a strong lamp: a spot with a sharp edge that grows and pales with the
 // height, nothing from orbit, so the button comes from NEAR metres down. A viewer that keeps its light to itself (the AIVERSE
 // scene) has a method instead: `searchlight(power, x, y)`, and `state().sun` = {lat, lon}, the place under the star.
 (function(){
@@ -26,12 +26,12 @@ const NEAR=6000,HALF=300,CONE=.25;                  // metres: the button comes,
 // How bright the spot is for an eye that opens in the dark, r metres away: paler with the height, nothing from twice NEAR.
 const pale=r=>{const k=Math.min(Math.max(2-r/NEAR,0),1);return Math.pow(1+r*r/(HALF*HALF),-.75)*k*k*(3-2*k);};
 // The uniforms of a view {x, y, z, th, asp, ox, oy} (axes of the camera, half its height at one metre, shift of the middle).
-// far(d): how far the beam goes in that direction, metre: metres in a unit of the view. The lamp hangs above and to the left of
-// the eye, on the side of the ship, or nothing would have a form.
+// far(d): how far the beam goes in that direction, metre: metres in a unit of the view. The lamp is held in the right hand, a
+// little below and beside the eye: just enough for things to have a form.
 function beam(lamp,a,strength,far,metre=1){
   const off={uTorch:[0,0,0],uTorchAt:[0,0,0],uTorchTo:[0,0,1,1],uTorchCut:[1,1]};if(!lamp||!(lamp.power>0)||!a)return off;
   const x=(lamp.x*2-1-a.ox)*a.th*a.asp,y=(1-lamp.y*2-a.oy)*a.th,d=unit([0,1,2].map(i=>a.x[i]*x+a.y[i]*y-a.z[i])),r=far(d),q=lamp.power*lamp.power*strength*pale(r*metre);if(!(q>0))return off;
-  const hang=Math.min(r*.2,14/metre),at=[0,1,2].map(i=>(a.y[i]*.8-a.x[i]*.6)*hang);
+  const hang=Math.min(r*.06,2/metre),at=[0,1,2].map(i=>(a.x[i]*.8-a.y[i]*.6)*hang);
   return {uTorch:COLOR.map(c=>c*q),uTorchAt:at,uTorchTo:[...unit([0,1,2].map(i=>d[i]*r-at[i])),Math.cos(Math.atan(CONE))],uTorchCut:[Math.cos(Math.atan(CONE*.97)),r]};
 }
 // The way from an eye to a ball of radius R; past its rim, to the horizon.
@@ -71,18 +71,17 @@ function mount(parent,opt){
   function look(){
     const q=shown?scene():null;dark=!!q&&q.high<(dark?DUSK+.02:DUSK);
     if(b.classList.contains('ready')!==dark){b.classList.toggle('ready',dark);b.tabIndex=dark?0:-1;if(!dark){if(document.activeElement===b)b.blur();press(false);}}
-    if(!q&&lit){power=0;give(null);}
+    if(!q&&lit){power=0;give(null);}else if(q&&on){middle(q);if(Math.hypot(to.x-at.x,to.y-at.y)>5e-4)run();}
   }
   function press(v){if(on===v)return;on=v;b.setAttribute('aria-pressed',on);b.title=T(on?'Выключить прожектор':'Включить прожектор');b.setAttribute('aria-label',T('Прожектор'));if(on){middle(scene());if(!power)Object.assign(at,to);}run();}
-  const aim=e=>{if(!on||e.pointerType==='touch'||e.buttons)return;if(document.pointerLockElement){middle(scene());run();return;}const q=scene(),c=q&&(q.v.el||q.v.canvas||q.s&&q.s.canvas);if(!c||!c.getBoundingClientRect||b.contains(e.target))return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x>=0&&x<=1&&y>=0&&y<=1){to.x=x;to.y=y;run();}};
   function words(){b.title=T(on?'Выключить прожектор':'Включить прожектор');b.setAttribute('aria-label',T('Прожектор'));b.setAttribute('aria-pressed',on);}
-  b.onclick=()=>press(!on);addEventListener('pointermove',aim,{passive:true});const beat=setInterval(()=>{if(!document.hidden)look();},200);words();
+  b.onclick=()=>press(!on);const beat=setInterval(()=>{if(!document.hidden)look();},200);words();
   return {box:b,put:press,words,look,get on(){return on;},get power(){return power;},
     show(){shown=true;look();},hide(){shown=false;look();},
-    dispose(){clearInterval(beat);removeEventListener('pointermove',aim);cancelAnimationFrame(raf);power=0;give(null);b.remove();}};
+    dispose(){clearInterval(beat);cancelAnimationFrame(raf);power=0;give(null);b.remove();}};
 }
 const api=window.GenesisLamp={mount,GLSL,beam,reach,pale,NEAR};if(typeof module!=='undefined')module.exports=api;
 const top=document.querySelector('.explore#top');
 if(top){let view=null;const lamp=api.site=mount(top,{view:()=>{const m=window.GENESIS_EXPLORE&&window.GENESIS_EXPLORE.view;return m&&m.canvas&&m.canvas.dataset&&m.canvas.dataset.solarMinutes?null:view;}});   // the lunar demo has a lamp of its own, it goes on by itself
-  addEventListener('genesis:leave',()=>{view=null;lamp.hide();});addEventListener('genesis:land',e=>{view=e.detail.view;if(e.detail.world&&e.detail.world.set==='holes')lamp.hide();else lamp.show();});if(T.onchange)T.onchange(()=>lamp.words());}
+  addEventListener('genesis:leave',()=>{view=null;lamp.hide();});addEventListener('genesis:land',e=>{view=e.detail.view;lamp.show();});if(T.onchange)T.onchange(()=>lamp.words());}
 })();

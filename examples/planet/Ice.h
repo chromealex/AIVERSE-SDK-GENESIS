@@ -48,8 +48,8 @@ template<class F> struct IceAt {
 };
 
 /// Waves melt a floe at the water line, so under it stands a ledge, wider than the floe. The ground's mesh carries its upper side
-/// down to kIceLedge metres; the wall of the mesh from there to the bed is to be left out (iceCut in examples/world/Ice.h), and
-/// the underside is a mesh of its own (under()).
+/// down to kIceLedge metres; Ground::afloat() leaves the floes out of the ground, for a viewer that draws them apart,
+/// and the underside is a mesh of its own (under()).
 inline constexpr double kIceLedge=.5;
 
 template<class F> class IceField : protected Lattice {

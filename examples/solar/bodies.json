@@ -1443,7 +1443,7 @@
    },
    "caption": "Форма: Томас и коллеги, по снимкам «Галилео», 1993. Мелкие кратеры, грунт и валуны вблизи дорисованы. Подробно снята одна сторона.",
    "view": {
-    "type": "rock",
+    "type": "rock", "pole": [168.76, -87.12], "spinHours": 4.634,
     "from": [
      10,
      -150
@@ -1663,7 +1663,7 @@
    "highlights": [
     {
      "title": "Удар DART",
-     "text": "Земля впервые сдвинула небесное тело. В декабре 2026 года сюда должен прийти европейский аппарат «Гера»."
+     "text": "Земля впервые сдвинула небесное тело. В ноябре 2026 года сюда пришёл европейский аппарат «Гера»."
     }
    ],
    "source": {
@@ -1677,7 +1677,7 @@
    },
    "caption": "Форма: команда DART, 2023. Мелкие кратеры, грунт и валуны вблизи дорисованы.",
    "view": {
-    "type": "rock",
+    "type": "rock", "pole": [69.58, -72.68], "spinHours": 2.26,
     "from": [
      5,
      20
@@ -1787,6 +1787,7 @@
    },
    "caption": "Карта облаков собрана по снимкам «Юноны» и «Кассини». Мелкие вихри вблизи дорисованы. Спутники: 115 по каталогу JPL, движение ускорено.",
    "view": {
+    "faintRings": [1.4, 2.56],
     "type": "giant",
     "flattening": 0.0649,
     "gain": 1.05,
@@ -1841,7 +1842,8 @@
       ],
       "year": 2025,
       "seen": "eye",
-      "basis": "11.6 degrees long in December 2025 (BAA Jupiter section, report 4), latitude Simon et al. 2024, doi:10.3847/PSJ/ad71d1; wind over 640 km/h in its outer ring (Hubble, Wong et al. 2021); 300-500 km deep (Juno); height over its surroundings and north-south size approximate; longitude as on the map, it drifts"
+      "basis": "11.6 degrees long in December 2025 (BAA Jupiter section, report 4), latitude Simon et al. 2024, doi:10.3847/PSJ/ad71d1; wind over 640 km/h in its outer ring (Hubble, Wong et al. 2021); 300-500 km deep (Juno); height over its surroundings and north-south size approximate; longitude as on the map, it drifts",
+      "depthKm": 3
      },
      {
       "id": "north-polar-cyclone",
@@ -2277,6 +2279,31 @@
       "year": 2017,
       "seen": "infrared",
       "basis": "size and spacing measured by Juno, Adriani et al. 2018, Nature 555, 216, doi:10.1038/nature25491; latitude about 83 degrees, longitudes, the eye's width, the height of its wall and the depth of its floor assumed"
+     },
+     {
+      "id": "galileo-hot-spot",
+      "name": {
+       "ru": "Сухое пятно зонда «Галилео»",
+       "en": "Dry spot of the Galileo probe"
+      },
+      "kind": "dry",
+      "lat": 7.5,
+      "lon": -4.5,
+      "km": [
+       7000,
+       4000
+      ],
+      "depthKm": 20,
+      "spin": 0,
+      "tint": [
+       0.16,
+       0.19,
+       0.25,
+       0.55
+      ],
+      "year": 1995,
+      "seen": "infrared",
+      "basis": "the probe fell at 6.5 N (planetocentric), 4.5 W on 7 Dec 1995 at the edge of a clearing where dry gas comes down; size that of another one, 7000 x 4000 km (Galileo NIMS, PIA00848); such spots drift and change, depth and outline assumed"
      }
     ],
     "tones": [
@@ -2471,10 +2498,37 @@
    "highlights": [
     {
      "title": "Локи",
-     "text": "Озеро лавы поперечником 200 км, самый мощный вулкан системы.",
-     "lat": 13.01,
-     "lon": 51.21,
-     "distanceKm": 700
+     "text": "Озеро лавы поперечником 200 км, самый мощный вулкан системы. Берег и остров сняты «Вояджером»; светится лишь там, где корка тонет.",
+     "go": {
+      "lat": 13.02,
+      "lon": 51.17,
+      "distance": 430000,
+      "tilt": 40,
+      "heading": 20,
+      "sun": [
+       8,
+       118
+      ]
+     },
+     "mark": [
+      13.2,
+      50.9
+     ]
+    },
+    {
+     "title": "Лава Локи вблизи",
+     "text": "Корка остывает, тонет и открывает расплав. Так озеро обновляется примерно за полтора года. Трещины и складки дорисованы.",
+     "go": {
+      "lat": 11.35071,
+      "lon": 52.28565,
+      "distance": 3,
+      "tilt": 62,
+      "heading": 100,
+      "sun": [
+       -12,
+       95
+      ]
+     }
     },
     {
      "title": "Пеле",
@@ -2482,6 +2536,44 @@
      "lat": -18.71,
      "lon": 104.72,
      "distanceKm": 1500
+    },
+    {
+     "title": "Прометей",
+     "text": "Зонт из газа и пыли высотой 75 км. Он бил на всех снимках с 1979 года.",
+     "go": {
+      "lat": -1.52,
+      "lon": -153.93,
+      "distance": 900000,
+      "tilt": 80,
+      "heading": 90,
+      "sun": [
+       38,
+       -112
+      ]
+     },
+     "mark": [
+      -1.52,
+      -153.93
+     ]
+    },
+    {
+     "title": "Тваштар",
+     "text": "Выброс высотой 330 км снял аппарат «Новые горизонты» в 2007 году.",
+     "go": {
+      "lat": 62.77,
+      "lon": -123.53,
+      "distance": 1700000,
+      "tilt": 80,
+      "heading": 0,
+      "sun": [
+       22,
+       -20
+      ]
+     },
+     "mark": [
+      62.77,
+      -123.53
+     ]
     },
     {
      "title": "Горы Боосаулэ",
@@ -2566,6 +2658,22 @@
     }
    ],
    "highlights": [
+    {
+     "title": "Выбросы воды: возможны, не подтверждены",
+     "text": "Намёки на них видели «Галилео» и «Хаббл», но в 2026 году авторы снизили уверенность с 99,9 % до менее 90 %. Так они могли бы выглядеть.",
+     "maybe": true,
+     "go": {
+      "lat": -5,
+      "lon": 115,
+      "distance": 1500000,
+      "tilt": 82,
+      "heading": 90,
+      "sun": [
+       3,
+       180
+      ]
+     }
+    },
     {
      "title": "Хаос Конамара",
      "text": "Льдины ломались, сдвигались и вмерзали снова: под ними была вода или мягкий лёд.",
@@ -2853,6 +2961,21 @@
       "distance": 95,
       "tilt": 78,
       "heading": -30
+     }
+    },
+    {
+     "title": "Кольцо E",
+     "text": "Ледяная пыль из гейзеров Энцелада. Видно её почти только против Солнца.",
+     "go": {
+      "lat": 9,
+      "lon": 0,
+      "distance": 900000000,
+      "tilt": 0,
+      "heading": 0,
+      "sun": [
+       -3,
+       176
+      ]
      }
     },
     {
@@ -3725,6 +3848,21 @@
      "distanceKm": 200
     },
     {
+     "title": "Гейзеры против Солнца",
+     "text": "Сто гейзеров, которые нашёл «Кассини». Пыль нарисована гуще, чем есть: так её видно на снимках с долгой выдержкой.",
+     "go": {
+      "lat": -84,
+      "lon": 0,
+      "distance": 420000,
+      "tilt": 86,
+      "heading": 180,
+      "sun": [
+       -12,
+       175
+      ]
+     }
+    },
+    {
      "title": "Самаркандские борозды",
      "text": "Лёд растягивало, и он пошёл складками.",
      "lat": 30,
@@ -4274,6 +4412,8 @@
        3000,
        1700
       ],
+      "wallKm": 3,
+      "depthKm": 14,
       "spin": -2,
       "windMs": 20,
       "tint": [
@@ -4285,7 +4425,7 @@
       "year": 2006,
       "gone": true,
       "seen": "eye",
-      "basis": "Hubble, 23 Aug 2006, NASA release; gone; longitude and colour approximate"
+      "basis": "Hubble, 23 Aug 2006, NASA release; gone; longitude and colour approximate; depth of the clearing and its rim assumed"
      },
      {
       "id": "storm-2014",
@@ -4758,6 +4898,8 @@
        13000,
        6600
       ],
+      "wallKm": 3,
+      "depthKm": 14,
       "spin": 2.5,
       "windMs": 100,
       "tint": [
@@ -4769,7 +4911,7 @@
       "year": 1989,
       "gone": true,
       "seen": "eye",
-      "basis": "Voyager 2, 1989; gone by 1994; no hole: particles of the layer near 5 bar are darker, Irwin et al. 2023 (eso2314); longitude approximate"
+      "basis": "Voyager 2, 1989; gone by 1994; particles of the layer near 5 bar are darker, Irwin et al. 2023 (eso2314); drier and clearer air over it in the model of Hadland et al. 2020, doi:10.1093/mnras/staa1799; longitude approximate; depth of the clearing and its rim assumed"
      },
      {
       "id": "small-dark-spot",
@@ -4784,6 +4926,8 @@
        5000,
        3200
       ],
+      "wallKm": 3,
+      "depthKm": 14,
       "spin": -2.5,
       "windMs": 60,
       "core": 0.7,
@@ -4796,7 +4940,7 @@
       "year": 1989,
       "gone": true,
       "seen": "eye",
-      "basis": "Voyager 2, 1989, PIA00064; gone by 1994; size and longitude approximate"
+      "basis": "Voyager 2, 1989, PIA00064; gone by 1994; size and longitude approximate; depth of the clearing and its rim assumed"
      }
     ],
     "ice": {
@@ -4948,9 +5092,40 @@
     {
      "title": "Гейзер Хили",
      "text": "Тёмный столб азота и пыли поднимается на 8 км.",
-     "lat": -57,
-     "lon": 35,
-     "distanceKm": 400
+     "go": {
+      "lat": -57,
+      "lon": 28,
+      "distance": 42000,
+      "tilt": 87,
+      "heading": 0,
+      "sun": [
+       -35,
+       75
+      ]
+     },
+     "mark": [
+      -57,
+      28
+     ]
+    },
+    {
+     "title": "Гейзер Махилани",
+     "text": "Ветер вытянул его облако больше чем на 100 км. Таким его снял «Вояджер-2» в 1989 году.",
+     "go": {
+      "lat": -49,
+      "lon": 2,
+      "distance": 42000,
+      "tilt": 87,
+      "heading": 0,
+      "sun": [
+       -35,
+       50
+      ]
+     },
+     "mark": [
+      -49,
+      2
+     ]
     },
     {
      "title": "Область Бубембе",

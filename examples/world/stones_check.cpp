@@ -1,7 +1,7 @@
 // Stills of the ground and its stones on a headless GLES 3 context: what World.cpp and its workers do, in one thread.
 //   genesis_stones_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT] [stones.bin]
 // AIR=1: with the air of globe.json; EXPOSURE: how far the camera opens, 1; FULL=1: the long shader of single grains, minutes without a video card.
-// SEA=1: with its sea and the lower sides of floes (AIR=1 too); TILES=N: the picture after so many tiles of the ground have arrived, LOOSE=1: in any order.
+// SEA=1: with its sea and the lower sides of floes (AIR=1 too); TILES=N: the picture after so many tiles of the ground and as many of the ice have arrived, BEDS=N: of the ground alone, LOOSE=1: in any order.
 // BODY: a folder of examples/solar with shape.bin, or one written by genesis_globe. PITCH: degrees above the horizon.
 #include "Stones.h"
 #include "Macro.h"
@@ -59,19 +59,23 @@ int aiverseMain(int argc, char** argv) {
     if (argc<9) { std::fprintf(stderr,"genesis_stones_check BODY OUT.jpg LAT LON HEIGHT_M PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT] [stones.bin]\n"); return 2; }
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     const std::filesystem::path body(argv[1]);
-    const auto picture=[&](const char* name, std::intptr_t* p) { int w=0, h=0, n=0; auto* d=stbi_load((body/name).c_str(),&w,&h,&n,4); p[0]=d ? w : 0; p[1]=d ? h : 0; p[2]=reinterpret_cast<std::intptr_t>(d); };
-    std::intptr_t p[12]{};
+    // Maps as the page fills them in. A color with even sides would go in apart as Tones, so it loses a column.
+    const auto maps=[&](const std::string& relief, std::initializer_list<const char*> names) {
+        std::uint8_t* d[3]{}; int w[3]{}, h[3]{}, had[3]{}, k=3-int(names.size());
+        for (const char* name : names) { int n=0; d[k]=stbi_load((body/name).c_str(),&had[k],&h[k],&n,3); if (!d[k]) had[k]=h[k]=0; w[k]=k==2 && had[k]%2==0 ? std::max(had[k]-1,0) : had[k]; ++k; }
+        auto* m=world_maps(int(relief.size()),w[0],h[0],w[1],h[1],w[2],h[2]); std::copy(relief.begin(),relief.end(),world_maps_at(m,0));
+        for (k=0;k<3;++k) { for (int y=0;y<h[k];++y) std::copy(d[k]+y*had[k]*3,d[k]+(y*had[k]+w[k])*3,world_maps_at(m,k+1)+y*w[k]*3); stbi_image_free(d[k]); }
+        return m;
+    };
     int at=-1;
     if (std::filesystem::exists(body/"shape.bin")) {
         const auto all=aiverse::Json::parse(file(body.parent_path()/"bodies.json"));
         std::string json="{}"; for (const auto& b : all["bodies"].items()) if (b["id"].str()==body.filename().string()) json=b.dump();
-        const auto mesh=file(body/"shape.bin"); picture("color.jpg",p);
-        at=world_open_rock(json.data(),int(json.size()),bytes(mesh),int(mesh.size()),int(p[0]),int(p[1]),reinterpret_cast<const std::uint8_t*>(p[2]));
+        at=world_open_rock(json.data(),int(json.size()),maps(file(body/"shape.bin"),{"color.jpg"}));
     } else {
-        const auto json=file(body/"globe.json"), relief=inflated(file(body/"height.bin"));
-        const char* names[]={"life.jpg","ground.jpg","clouds.jpg","color.jpg"}; for (int i=0;i<4;++i) picture(names[i],p+3*i);
+        const auto json=file(body/"globe.json");
         const int w=int(aiverse::Json::parse(json)["width"].toDouble());
-        at=world_open(json.data(),int(json.size()),w,w/2,bytes(relief),p);
+        at=world_open(json.data(),int(json.size()),w,w/2,maps(inflated(file(body/"height.bin")),{"life.jpg","ground.jpg","color.jpg"}));
     }
     if (at<0) { std::fprintf(stderr,"no such body\n"); return 1; }
     const auto& surface=*bodies[std::size_t(at)];
@@ -126,12 +130,12 @@ int aiverseMain(int argc, char** argv) {
     const double t0=clock(); double scree=0; int tiles=0, beds=0, lain=0;
     v.layered=std::getenv("SEA") && v.air.airy;
     const int most=std::getenv("TILES") ? std::atoi(std::getenv("TILES")) : 1<<30; std::uint32_t dice=7;
-    const int beds_=std::getenv("BEDS") ? std::atoi(std::getenv("BEDS")) : most;
-    for (int i=0;i<40 && tiles<beds_;++i) {
+    const int bare=std::getenv("BEDS") ? std::atoi(std::getenv("BEDS")) : most;
+    for (int i=0;i<40 && tiles<bare;++i) {
         ground.begin(100+i*20); ground.choose(f,pixel,planes,surface.sea()>-1e9 && !v.layered,v);
         if (ground.wishes.empty()) break;
         if (std::getenv("LOOSE")) for (std::size_t k=ground.wishes.size();k>1;--k) { dice=dice*1664525u+1013904223u; std::swap(ground.wishes[k-1],ground.wishes[dice%k]); }
-        for (const auto& w : ground.wishes) if (tiles<beds_) { ground.take(*dev,w.key,*world_sheet(at,w.key.face,w.key.level,w.key.x,w.key.y)); ++tiles; }
+        for (const auto& w : ground.wishes) if (tiles<bare) { ground.take(*dev,w.key,*world_sheet(at,w.key.face,w.key.level,w.key.x,w.key.y)); ++tiles; }
     }
     ground.begin(1e4); ground.choose(f,pixel,planes,surface.sea()>-1e9 && !v.layered,v);
     const double t1=clock();
@@ -154,9 +158,10 @@ int aiverseMain(int argc, char** argv) {
         const int hw=(f.width+1)/2, hh=(f.height+1)/2; gfx::TextureDesc d; d.width=hw; d.height=hh; d.filter=gfx::Filter::Nearest; d.renderTarget=true;
         d.format=gfx::PixelFormat::Depth; f.groundDepth=dev->createTexture(d); d.format=gfx::PixelFormat::RGBA16F; f.groundSheet=dev->createTexture(d); d.format=gfx::PixelFormat::RGBA8; f.groundMarks=dev->createTexture(d); f.groundWidth=hw; f.groundHeight=hh;
         std::vector<gw::Want> w; const double p0=clock(); int rafts=0;
-        for (gw::Layer* l : {static_cast<gw::Layer*>(pack.get()),static_cast<gw::Layer*>(floes.get())}) for (int i=0;i<40;++i) {       // TILES counts here anew: the page asks for all the layers side by side
+        for (gw::Layer* l : {static_cast<gw::Layer*>(pack.get()),static_cast<gw::Layer*>(floes.get())}) for (int i=0;i<400;++i) {      // TILES counts here anew: the page asks for all the layers side by side, eight tiles at a time
             l->prepare(*dev,f); w.clear(); l->wants(w); if (w.empty() || rafts>=most) break;
             std::stable_sort(w.begin(),w.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; });
+            if (w.size()>8) w.resize(8);
             for (const auto& q : w) if (rafts<most) { const int n=world_grow(l->name(),at,q.tile.face,q.tile.level,q.tile.x,q.tile.y); l->give(*dev,0,q.tile,world_grown(),std::size_t(n)); ++rafts; } }
         pack->prepare(*dev,f); floes->prepare(*dev,f); std::printf("ice: %d tiles, %.1f ms each, %d drawn, share here %.2f\n",rafts,(clock()-p0)/std::max(rafts,1)*1000,pack->parts(),pack->share(up));
         const auto clip=f.camera.proj(float(f.width)/float(f.height),dev->info().clipDepthZeroToOne)*f.camera.view();

@@ -17,6 +17,9 @@ as listed by the Minor Planet Center and JPL, by way of Wikipedia's tables of De
 """
 import argparse, json, math, pathlib, re, subprocess, sys, zlib
 
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import dwarfs
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOLAR = ROOT / "examples/solar"
 UNIT = dict(jupiter=71492, saturn=60268, uranus=25559, neptune=24764, pluto=1188.3)
@@ -89,7 +92,8 @@ WORDS = {
     "anthe": "Меньше двух километров в поперечнике. Летит внутри дуги из пыли, которую сама и создаёт.",
     "aegaeon": "Вытянутый камень длиной 1,4 км внутри дуги кольца G. Самый тёмный из внутренних спутников Сатурна.",
     "polydeuces": "Делит орбиту с Дионой: летит в 60° позади неё, в точке, где притяжение Сатурна и Дионы уравновешено.",
-    "s-2009-s-2": "Комок льда в кольце B, поперечником около 300 метров. Его выдала тень на кольцах в 2009 году.",
+    "s-2009-s-1": "Комок льда в кольце B, поперечником около 300 метров. Его выдала тень на кольцах в 2009 году.",
+    "s-2009-s-2": "Второй известный комок льда в кольце B. «Кассини» снял его в 2009 году, а спутником его признали только в июне 2026-го.",
     "ymir": "Крупнейший после Фебы из встречных спутников Сатурна, около 19 км. По кривой блеска видно, что форма его угловатая.",
     "kiviuq": "Самый вытянутый из известных спутников: длина больше ширины по меньшей мере в 2,3 раза. Возможно, это два тела, которые касаются друг друга.",
     "puck": "Крупнейший из внутренних спутников Урана, 162 км. «Вояджер-2» снял его издали: тёмный, почти круглый, с большими кратерами.",
@@ -109,6 +113,8 @@ SEEN = {        # who was seen as more than a point
     "pale": "Размер и орбита измерены. Таких снимков, где видна поверхность, нет: форма, цвет, кратеры и грунт рассчитаны.",
     "hue": "Измерены орбита, блеск и цвет. Размер оценён по блеску, форма, кратеры и грунт рассчитаны: вблизи этот спутник никто не снимал.",
     "turning": "Измерены орбита и блеск, вытянутость найдена по его колебаниям. Размер оценён по блеску, форма в деталях, кратеры и грунт рассчитаны.",
+    "shadow": "Измерена орбита, размер оценён по тени на кольце. Место на орбите, форма, цвет и грунт рассчитаны: вблизи этот спутник никто не снимал.",
+    "lump": "Измерена только орбита. Размер не оценён никем и взят как у соседа, форма, цвет и грунт рассчитаны: вблизи этот спутник никто не снимал.",
     "egg": "Размер и форма измерены «Кассини». Грунт вблизи рассчитан.",
 }
 LANGS = "ru en es pt fr de zh ja".split()
@@ -124,7 +130,7 @@ def entry(host, row, names, cold):
     k, title, a, e, _, n, *_rest = row; km, family = row[12], row[13]; dice = draw(k)
     size, axes, albedo = MEASURED.get(k, (None, None, None)); known = size is not None
     if size is None:
-        size = .3 if k == "s-2009-s-2" else round(1329 / math.sqrt(.06) * 10 ** (-H[k] / 5), 1) if k in H else None
+        size = .3 if k in ("s-2009-s-1", "s-2009-s-2") else round(1329 / math.sqrt(.06) * 10 ** (-H[k] / 5), 1) if k in H else None
         if k == "mab": size = 12         # as bright as ice or twice as wide: nobody knows
         if k in ("prospero", "setebos", "stephano", "francisco", "trinculo", "margaret", "ferdinand"): size = dict(prospero=50, setebos=47, stephano=32, francisco=22, trinculo=18, margaret=20, ferdinand=21)[k]
         if size is None: raise SystemExit(f"{k}: neither a size nor a brightness; add it to the tables")
@@ -150,6 +156,8 @@ def entry(host, row, names, cold):
     if k in ("kerberos", "styx"): view["spinHours"] = day = HOURS[k]; view["pole"] = [round(360 * next(dice)), 20]
     if day: facts["dayHours"] = round(day, 3)
     said = SEEN["egg" if egg and k != "anthe" else "long" if axes or known and (long or k == "kerberos") else "turning" if long or k == "kiviuq" else ("far" if k in COLOUR else "pale") if known else "hue" if k in COLOUR else "point"]
+    if k == "s-2009-s-1": said = SEEN["shadow"]
+    if k == "s-2009-s-2": said = SEEN["lump"]
     if k != "himalia": said += " Тяжесть прикинута по обычной плотности льда и камня."       # Himalia's mass is known from its pull on its neighbours
     text = WORDS.get(k) or GROUP.get(f"{family}:{host}") or GROUP[family]
     return {"id": k, "name": {"en": title, **{l: names[l][k] for l in LANGS if k in names.get(l, {})}}, "kind": "moon", "parent": host, "order": 200, "blurb": text, "facts": facts,
@@ -159,10 +167,15 @@ def entry(host, row, names, cold):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--thumbs", type=pathlib.Path); ap.add_argument("--size", type=int, default=176); a = ap.parse_args()
     read = lambda n: json.loads((SOLAR / n).read_text(encoding="utf8")); bodies = read("bodies.json")["bodies"]; have = {b["id"] for b in bodies}; names = read("names.json"); out = []
-    for host, rows in read("orbits.json")["hosts"].items():
-        if host == "sun": continue
+    # Orbits that orbits.py's sources lack: a clump in Saturn's ring B, the moons of dwarf planets and asteroids. Written once more on every run.
+    sky = read("orbits.json"); hosts = sky["hosts"]; own = dwarfs.rows(draw); hosts["saturn"] = [r for r in hosts["saturn"] if r[0] != "s-2009-s-1"]
+    hosts["saturn"].insert(next(i for i, r in enumerate(hosts["saturn"]) if r[0] == "s-2009-s-2"), ["s-2009-s-1", "S/2009 S 1", round(116914 / UNIT["saturn"], 5), 0.0, round(360 * next(draw("s-2009-s-1 phase")), 4), round(360 / .47203, 8), 1.0, -0.0, -0.0, 0.0, -0.0, -1.0, None, "inner"])
+    hosts.update(own); (SOLAR / "orbits.json").write_text(json.dumps(sky, ensure_ascii=False, separators=(",", ":")).replace("],[", "],\n["), encoding="utf8")
+    for host, rows in hosts.items():
+        if host == "sun" or host in own: continue
         cold = [b["facts"]["temperatureC"] for b in bodies if b["parent"] == host and b["kind"] == "moon" and "temperatureC" in b["facts"]]
         out += [entry(host, r, names, sorted(cold)[len(cold) // 2]) for r in rows if r[13] != "craft" and r[0] not in have]
+    out += dwarfs.bodies(draw, names, LANGS)
     for b in out: b["name"].setdefault("ru", b["name"]["en"])
     (SOLAR / "moons.json").write_text('{"bodies":[\n' + ",\n".join(json.dumps(b, ensure_ascii=False, separators=(",", ":")) for b in out) + "\n]}\n", encoding="utf8")
     print(len(out), "moons,", sum("radiusGuess" in b["facts"] for b in out), "sizes from brightness")

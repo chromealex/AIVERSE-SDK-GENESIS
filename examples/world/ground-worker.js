@@ -33,8 +33,8 @@ async function png(b) {
 /// A piece of a file; from a server that knows no ranges the whole of it, once.
 const wholes = {};
 async function part(url, from, size) {
-  if (!wholes[url]) { const r = await fetch(url, { headers: { Range: `bytes=${from}-${from + size - 1}` } }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (!r.ok) throw new Error(url + ': ' + r.status); wholes[url] = r.arrayBuffer(); }
-  return new Uint8Array(await wholes[url], from, size);
+  if (!wholes[url]) { const r = await fetch(url, { headers: { Range: `bytes=${from}-${from + size - 1}` } }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (!r.ok) throw new Error(url + ': ' + r.status); wholes[url] = r.blob(); }
+  return new Uint8Array(await (await wholes[url]).slice(from, from + size).arrayBuffer());      // a blob lies with the browser, not in the heap of every worker
 }
 function bring(body, name) {
   const key = body + ' ' + name; let t = loading.get(key); if (t) return t;
@@ -43,6 +43,11 @@ function bring(body, name) {
       const n = name.slice(6), [j, i] = n.split('-').map(Number), b = squares.has(n) ? await single('world/' + name + '.png', 1440, 1440) : new Uint8Array(0); held([b], p => ground._world_built(bodies[body], j, i, p, b.length)); return;
     }
     if (name.startsWith('lola/')) { const [, id, from, size] = name.split('/').map(Number), raw = await inflate(await part(measured[body] + 'heights.bin', from, size)); held([raw], p => ground._world_moon_piece(bodies[body], id, p, raw.length)); return; }
+    if (name.startsWith('plot/')) {      // a piece of land as a satellite sees it (planet/Scars.h)
+      const id = name.slice(5); let a = null, got; try { got = await load('plots/' + id + '.webp'); } catch (x) { if (!/: 4\d\d$/.test(x.message)) throw x; }      // a slow net is asked again, a missing file is not
+      try { if (got) a = await pixels(new Blob([got[0]], { type: 'image/webp' })); } catch (x) { console.warn('plot ' + id + ': ' + x.message); }
+      held([id, a ? new Uint8Array(a.data.buffer) : new Uint8Array(4)], (n, p) => ground._world_plot(bodies[body], n, p, a ? a.width : 0, a ? a.height : 0)); return;
+    }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
     let got; try { got = await load(SERVERS[server] + name + '.png'); } catch (e) { server = 1 - server; got = await load(SERVERS[server] + name + '.png'); }
     const raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
@@ -52,8 +57,8 @@ function bring(body, name) {
 /// Everything the tile needs is at hand, or the net is silent and the map alone has to do.
 async function at(body, face, level, x, y) {
   if (!measured[body]) return;
-  for (let i = 0; i < 6 && performance.now() > quiet; i++) {
-    const list = ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y)).split('\n').filter(Boolean); if (!list.length) return;
+  for (let i = 0; i < 6; i++) {      // the pictures of plots are the site's own: they come though the archives are silent
+    const still = performance.now() <= quiet, list = ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y)).split('\n').filter(n => still ? n.startsWith('plot/') : n); if (!list.length) return;
     const lost = (await Promise.allSettled(list.map(n => bring(body, n)))).filter(r => r.status === 'rejected').length; if (lost && ++bad > 3) { bad = 0; quiet = performance.now() + 15000; }
   }
 }
@@ -131,7 +136,7 @@ async function city(body, kind, detail, x, y) {
   return take(g._world_town_grow(bodies[body], kind, detail, px, py, 0, 0));
 }
 // ---- famous buildings (Landmarks.h, docs/landmarks.md)
-const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flowers rubble wood copper concrete cast lime'.split(' ');
+const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flowers rubble wood copper concrete cast lime panel incertum basalt tiles'.split(' ');
 async function landmark(body, kind, detail, i, y) {
   const g = ground;
   if (kind === 1) {      // three pictures one under another: look, form, and what they keep in alpha (share of the paint, height)
@@ -148,22 +153,47 @@ async function landmark(body, kind, detail, i, y) {
   for (let n = 0; measured[body] && n < 6 && performance.now() > quiet; n++) { const list = g.UTF8ToString(g._world_town_lacks(bodies[body], cell & 65535, cell >> 16)).split('\n').filter(Boolean); if (!list.length) break; await Promise.allSettled(list.map(w => bring(body, w))); }
   const b = await unzip((await file)[0], 'deflate'), o = new Uint8Array(8 + b.length); new DataView(o.buffer).setFloat64(0, g._world_landmark_high(bodies[body], i), true); o.set(b, 8); return o;
 }
+// The maps of a body are taken apart once, by one worker, for all of them: the picture, its canvas and its bytes are 33 megabytes each at
+// 4096 x 2048, and a browser clears them away when it likes. They go to the others as blobs: one copy that lies with the browser.
+async function strips(blob, most, tones) {
+  const im = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), k = Math.min(1, most / im.width), w = Math.floor(im.width * k), h = Math.floor(im.height * k), H = Math.min(h, 256), c = new OffscreenCanvas(w, H), g = c.getContext('2d', { willReadFrequently: true }), out = [], hues = [], apart = tones && !(w & 1) && !(h & 1);
+  for (let y = 0; y < h; y += H) {
+    const n = Math.min(H, h - y); g.clearRect(0, 0, w, H); g.drawImage(im, 0, -y, w, h); const p = g.getImageData(0, 0, w, n).data;
+    if (apart) {      // planet::Tones: the tone of every pixel, the hue of every two by two
+      const o = new Uint8Array(w * n), c = new Uint8Array(w * n / 2);
+      for (let i = 0, j = 0; j < o.length; i += 4, j++) o[j] = .299 * p[i] + .587 * p[i + 1] + .114 * p[i + 2] + .5;
+      for (let v = 0, k = 0; v < n; v += 2) for (let u = 0; u < w; u += 2, k += 2) {
+        const a = 4 * (v * w + u), b = a + 4 * w, R = p[a] + p[a + 4] + p[b] + p[b + 4], G = p[a + 1] + p[a + 5] + p[b + 1] + p[b + 5], B = p[a + 2] + p[a + 6] + p[b + 2] + p[b + 6];
+        c[k] = Math.min(255, (-.168736 * R - .331264 * G + .5 * B) / 4 + 128.5); c[k + 1] = Math.min(255, (.5 * R - .418688 * G - .081312 * B) / 4 + 128.5);
+      }
+      out.push(new Blob([o])); hues.push(new Blob([c])); continue;
+    }
+    const o = new Uint8Array(w * n * 3); for (let i = 0, j = 0; j < o.length; i += 4, j += 3) { o[j] = p[i]; o[j + 1] = p[i + 1]; o[j + 2] = p[i + 2]; } out.push(new Blob([o]));
+  }
+  im.close(); c.width = c.height = 1; return { width: w, height: h, blob: new Blob(out), hue: apart ? new Blob(hues) : null };
+}
+/// A blob straight into the heap at `to`, piece by piece.
+async function pour(blob, to) { const r = blob.stream().getReader(); for (;;) { const { done, value } = await r.read(); if (done) return; ground.HEAPU8.set(value, to); to += value.length; } }
 onmessage = async e => {
   await ready; const m = e.data, g = ground;
+  // A planet from its numbers (planet/Imagine.h): what `pack` gives for one with files, its globe.json and its clouds. The asker lets this worker go
+  // afterwards, for a heap never gets smaller.
+  if (m.imagine) {
+    const text = new TextEncoder().encode(JSON.stringify(m.imagine)), width = m.width || 1024, o = held([text], p => g._world_imagine(p, text.length, width));
+    if (!o) { postMessage({ why: 'not the numbers of a planet' }); return; }
+    const part = k => { const at = g._world_imagined(o, k); return g.HEAPU8.slice(at, at + g._world_imagined_size(o, k)); }, picture = k => ({ width: width / 2, height: width / 4, blob: new Blob([part(k)]), hue: null });
+    const clouds = part(4); postMessage({ info: JSON.parse(new TextDecoder().decode(part(0))), relief: new Blob([part(1)]), pictures: [picture(2), picture(3), null], clouds: clouds.length ? { width, height: width / 2, data: clouds } : null }); return;
+  }
+  if (m.pack !== undefined) {
+    try { const pictures = []; for (const [i, b] of m.pictures.entries()) pictures.push(b ? await strips(b, m.most, i === 2) : null); postMessage({ packed: m.pack, relief: m.zipped ? await new Response(m.relief.stream().pipeThrough(new DecompressionStream('deflate'))).blob() : m.relief, pictures }); }
+    catch (x) { postMessage({ packed: m.pack, why: String(x) }); } return;
+  }
   if (m.open !== undefined) {
-    const put = a => { const p = g._malloc(a.byteLength); g.HEAPU8.set(new Uint8Array(a.buffer || a, a.byteOffset || 0, a.byteLength), p); return p; };
     try {
-      const failed = n => { if (n < 0) throw new Error('the files do not open'); return n; };
-      if (m.mesh) {
-        const picture = m.picture ? await pixels(m.picture, m.most) : null, bytes = new TextEncoder().encode(m.json), t = put(bytes), mesh = m.mesh.byteLength ? put(new Uint8Array(m.mesh)) : 0, color = picture ? put(picture.data) : 0;
-        try { bodies[m.open] = failed(g._world_open_rock(t, bytes.length, mesh, m.mesh.byteLength, picture ? picture.width : 0, picture ? picture.height : 0, color)); } finally { for (const p of [t, mesh, color]) if (p) g._free(p); }
-        postMessage({ opened: m.open }); return;
-      }
-      const info = JSON.parse(m.json), pictures = await Promise.all(m.pictures.map(b => b ? pixels(b, m.most) : null)), text = put(new TextEncoder().encode(m.json)), relief = put(new Uint8Array(m.relief)), table = g._malloc(48);
-      const row = []; for (const p of pictures) row.push(p ? p.width : 0, p ? p.height : 0, p ? put(p.data) : 0);
-      g.HEAP32.set(row, table >> 2);
-      bodies[m.open] = failed(g._world_open(text, new TextEncoder().encode(m.json).length, info.width, info.width / 2, relief, table));
-      for (const p of [text, relief, table, row[2], row[5], row[8], row[11]]) if (p) g._free(p);
+      const size = m.pictures.flatMap(p => p ? [p.width, p.height] : [0, 0]), maps = g._world_maps(m.relief.size, ...size); let n;
+      try { for (const [i, p] of [m.relief, ...m.pictures.map(p => p && p.blob), m.pictures[2] && m.pictures[2].hue].entries()) if (p) await pour(p, g._world_maps_at(maps, i)); } catch (x) { g._world_maps_drop(maps); throw x; }
+      const text = new TextEncoder().encode(m.json); if (m.rock) n = held([text], t => g._world_open_rock(t, text.length, maps)); else { const w = JSON.parse(m.json).width; n = held([text], t => g._world_open(t, text.length, w, w / 2, maps)); }
+      if (n < 0) throw new Error('the files do not open'); bodies[m.open] = n; if (m.rock) { postMessage({ opened: m.open }); return; }
       if (m.cities) CITIES = m.cities;
       if (m.lola) try { const [j] = await load(m.lola + 'heights.json'); if (held([j], p => g._world_moon(bodies[m.open], p, j.length))) measured[m.open] = m.lola; } catch (x) { console.warn('heights: ' + x.message); }
       if (m.heights) try {

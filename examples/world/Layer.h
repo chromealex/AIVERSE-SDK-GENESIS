@@ -10,7 +10,7 @@
 namespace genesis::world {
 using planet::Vec;
 
-/// The searchlight of a ship that comes down: it hangs beside the eye, throws a spot with a sharp edge and does not reach the ground from orbit. Metres from the eye along the axes of the scene, the same for every body; colour zero: out.
+/// The searchlight, a torch in the hand: it shines from beside the eye where the camera looks, throws a spot with a sharp edge and does not reach the ground from orbit. Metres from the eye along the axes of the scene, the same for every body; colour zero: out.
 /// Shaders take it from the block of the air (torchLight() of CloudAir.h), a layer with a block of its own from pack().
 struct Torch {
     aiverse::render::float3 colour{0,0,0}, at{0,0,0}, to{0,0,-1};   // the light on a white wall at `reach`; the lamp; the way it looks
@@ -97,6 +97,8 @@ public:
     virtual bool init(aiverse::gfx::Device&) { return true; }
     /// What this layer's file on the page holds (world.js, LAYER_FILES), once. False: broken.
     virtual bool file(aiverse::gfx::Device&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) { return false; }
+    /// The body is far behind: whatever only a near look needs, and can be brought again, goes. Not called while the body is in view.
+    virtual void rest(aiverse::gfx::Device&, int /*body*/) {}
     virtual void prepare(aiverse::gfx::Device&, const Frame&) {}    // no pass is open: own targets, sheets, marches
     /// Before the engine begins its frame: a layer the eye is close to may set the light of the models and the box of the sun's map.
     virtual void light(aiverse::render::Renderer3D&, const Frame&) {}

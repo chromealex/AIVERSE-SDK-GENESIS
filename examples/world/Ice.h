@@ -5,7 +5,6 @@
 // kIceGlsl needs nothing around it. Lengths are metres. `q` is a place that stays with the ground: iceAt() of the frame plus
 // the way from the eye in the body's axes. `ice` is Cover::ice, 0..1.
 //
-//   bool  iceCut(float height, float ice, vec3 way, vec3 up)     true: throw the pixel away (wall of the mesh under a floe); way: from the eye, any axes, those of up
 //   void  iceSurface(q, up, pixel, height, snow, ice, N, albedo, rough)   height: above the sea, 1e6 on land
 //   vec3  iceLight(q, N, V, S, E, sky, ice, dist)                 radiance beside the matte part; E sunlight with shadow, sky from reflect(-V,N)
 //   void  crustParts(q, pixel, snow, ice, albedo)                  the borders between frost, ice and dust, drawn finer than the tiles know them
@@ -28,7 +27,6 @@ inline constexpr const char* kIceGlsl=R"(
 const vec3 kIceSea=vec3(.60,.66,.71);
 uint iceHash(ivec3 p,uint s){ uvec3 q=uvec3(p); uint h=s*0x9E3779B1u; h=(h^q.x)*0x85EBCA77u; h^=h>>15; h=(h^q.y)*0xC2B2AE3Du; h^=h>>13; h=(h^q.z)*0x27D4EB2Fu; h^=h>>16; return h*0x165667B1u^(h>>11); }
 vec3 ice3(uint h){ return vec3(h&1023u,(h>>10)&1023u,(h>>20)&1023u)/1023.; }
-bool iceCut(float height,float ice,vec3 way,vec3 up){ vec3 n=cross(dFdx(way),dFdy(way)); return ice>.001&&height<-.6&&abs(dot(n,up))<.6*length(n); }
 // The two nearest seeds of a lattice with `per` cells a metre. xy: way to them, z: hash of the nearest, w: hash of the pair.
 vec4 iceCells(vec3 q,float per,uint s,out vec3 to){ vec3 x=q*per, i=floor(x), f=x-i; int wrap=int(64.*per)-1; float d1=9., d2=9.; uint a=0u, b=0u; to=vec3(0);
   for(int z=-1;z<2;z++) for(int y=-1;y<2;y++) for(int k=-1;k<2;k++){ ivec3 o=ivec3(k,y,z); uint h=iceHash((ivec3(i)+o)&wrap,s); vec3 e=vec3(o)+.5+(ice3(h)-.5)*.8-f; float d=dot(e,e); if(d<d1){ d2=d1; b=a; d1=d; a=h; to=e; } else if(d<d2){ d2=d; b=h; } }

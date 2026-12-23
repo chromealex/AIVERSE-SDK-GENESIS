@@ -50,8 +50,8 @@ function star(w){
 // A struck hole rings with gravitational waves. A hole that does not turn, l=2 and l=3, the slowest to die (Leaver 1985; Berti et al. 2009):
 // M w = .37367-.08896i and .59944-.09270i, so 12074 Hz over the mass in suns, gone in two thirds of a period: a knock more than a note.
 const RING=[[12074.27,55.366e-6,1],[19369.51,53.132e-6,.35]];
-// Holes of stars ring where people hear. The great ones are speeded up a million times, those over a billion suns a billion times: one step cannot hold them all.
-const hole=w=>{const m=w.massSun,faster=m<1e4?1:m<1e9?1e6:1e9;return {faster,seconds:m/RING[0][0],hz:RING[0][0]/m*faster,with:{m:m/faster,busy:!!w.gas&&w.gas!=='none'}};};
+// Holes of stars ring where people hear. The great ones are speeded up a million times, the heaviest ten million or a billion times: one step cannot hold them all.
+const hole=w=>{const m=w.massSun,faster=m<1e4?1:m<2e8?1e6:m<1e9?1e7:1e9;return {faster,seconds:m/RING[0][0],hz:RING[0][0]/m*faster,with:{m:m/faster,busy:!!w.gas&&w.gas!=='none'}};};
 // How a traveller hears waves that come in from outside, as the light of the sky: r in GM/c2, v against free fall from far away (examples/world/Fall.h).
 const caught=f=>Math.sqrt((1+f.v)/(1-f.v))/(1+Math.sqrt(2/f.r));
 
@@ -118,7 +118,9 @@ const FILES={
   'mars-rover':{cut:true,credit:'NASA/JPL-Caltech',link:'https://science.nasa.gov/resource/sounds-of-perseverance-mars-rover-driving-sol-16-90-second-highlights/'},
   earth:{credit:IOWA,link:'https://space-audio.org/sounds/EarthChorus/'},
   jupiter:{credit:IOWA,link:'https://space.physics.uiowa.edu/plasma-wave/juno/audio/201608/jno-bKOM-16-240.html'},
-  saturn:{credit:IOWA,link:'https://space.physics.uiowa.edu/space-audio/cassini/SKR1/'}};
+  saturn:{credit:IOWA,link:'https://space.physics.uiowa.edu/space-audio/cassini/SKR1/'},
+  perseus:{credit:'NASA/CXC/SAO/K. Arcand, SYSTEM Sounds (M. Russo, A. Santaguida)',link:'https://chandra.si.edu/sound/perseus.html'},
+  gw150914:{credit:'LIGO, GWOSC, CC BY 4.0',link:'https://gwosc.org/audio/'}};
 const KINDS={record:'Запись',data:'Данные, переведённые в звук',model:'Расчёт',none:'Тишина'};
 const MARS=[['mars-wind','Ветер','Ветер на Марсе','Микрофон марсохода Perseverance, 22 февраля 2021 года. Шум самого марсохода убран, громкость поднята.'],
   ['mars-helicopter','Вертолёт','Вертолёт Ingenuity','Четвёртый полёт, 30 апреля 2021 года, микрофон марсохода в 80 метрах. Гул винтов, 84 колебания в секунду, выделен из шума ветра.'],
@@ -127,6 +129,11 @@ const RADIO={
   earth:['Хор Земли','Радиоволны из магнитного поля Земли. Их частота и так лежит в пределах слуха, спутнику осталось превратить их в звук. Ухом в космосе этого не услышать.'],
   jupiter:['Радиоголос Юпитера','Радиоволны полярных сияний, аппарат Juno, 27 августа 2016 года. Частота понижена до слышимой, 13 часов сжаты в 25 секунд.'],
   saturn:['Радиоголос Сатурна','Радиоволны полярных сияний, аппарат Cassini, 2003 год. Частота понижена в 44 раза, 27 минут сжаты в 73 секунды.']};
+
+// Two holes of the list have been heard: hole -> the file, the name of the choice, the title, the words.
+const HEARD={
+  'perseus-a':['perseus','Волны в газе','Волны вокруг дыры в Персее','Здесь звук настоящий: скопление Персея полно горячего газа, и дыра гонит по нему волны давления. Обсерватория Chandra сняла их в рентгене, а NASA подняла их тон на 57 и 58 октав, в 144 и 288 квадриллионов раз.'],
+  gw150914:['gw150914','Слияние','Первое пойманное слияние дыр','Гравитационные волны от слияния двух дыр, из которых родилась эта. Детектор LIGO в Хэнфорде поймал их 14 сентября 2015 года. Скорость настоящая, тон поднят на 400 Гц, чтобы его было слышно. Короткий взлёт тона повторяется, шум вокруг него принадлежит детектору.']};
 
 // The Earth's radio is heard where something receives it: beside a satellite, whole up to HEAR metres, gone at LOST.
 const HEAR=1e3,LOST=1e5,AFAR=dB(-8),beside=m=>{const k=clamp(Math.log(LOST/Math.max(m,1))/Math.log(LOST/HEAR),0,1);return k*k*(3-2*k);};
@@ -137,8 +144,10 @@ function pick(w,s,choice){
   if(w.kind==='hole'){
     const q=hole(w),f=s.fall,k=f?caught(f):1,t=q.seconds,span=t<5400?T('{x} мин',{x:T.num(t/60,t<600?1:0)}):t<172800?T('{x} ч',{x:T.num(t/3600,t<36e3?1:0)}):T('{x} сут',{x:T.num(t/86400,t<864e3?1:0)});
     const pitch=f?T(f.inside?'Горизонт позади. Волны снаружи ещё догоняют вас, обратно не выйдет ни одна. В центре расчёт кончается, и наступает тишина.':f.mode==='hang'?'Вы висите над дырой: время снаружи идёт быстрее, и тон выше. У самого горизонта он уходит за предел слуха.':'Вы падаете вместе с волнами, поэтому тон ниже: у горизонта вдвое.')
-      :q.faster===1?T('Высота настоящая, {hz} Гц: чем тяжелее дыра, тем ниже.',{hz:T.num(q.hz)}):T(q.faster===1e6?'Одно колебание длится {t}, мы ускорили его в миллион раз. Чем тяжелее дыра, тем оно дольше.':'Одно колебание длится {t}, мы ускорили его в миллиард раз. Чем тяжелее дыра, тем оно дольше.',{t:span});
-    return {key:'hole:'+w.id,kind:'model',title:T('Звон чёрной дыры'),text:T('В пустоте звука нет. Это гравитационные волны, переведённые в звук: так дрожит пространство у дыры, когда в неё что-то падает.')+' '+pitch+' '+T('Как часто и как сильно дыру толкают, взято на глаз. Её вращение не учтено.'),
+      :q.faster===1?T('Высота настоящая, {hz} Гц: чем тяжелее дыра, тем ниже.',{hz:T.num(q.hz)}):T(q.faster===1e6?'Одно колебание длится {t}, мы ускорили его в миллион раз. Чем тяжелее дыра, тем оно дольше.':q.faster===1e7?'Одно колебание длится {t}, мы ускорили его в десять миллионов раз. Чем тяжелее дыра, тем оно дольше.':'Одно колебание длится {t}, мы ускорили его в миллиард раз. Чем тяжелее дыра, тем оно дольше.',{t:span});
+    const ring='hole:'+w.id,rec=HEARD[w.id],choices=rec&&!f?[[rec[0],T(rec[1])],[ring,T('Звон дыры')]]:[];
+    if(choices.length&&choice!==ring)return {...file(rec[0],{title:T(rec[2]),text:T(rec[3])}),layers:[{file:rec[0],gain:AFAR}],choices};
+    return {key:ring,choices,kind:'model',title:T('Звон чёрной дыры'),text:T('В пустоте звука нет. Это гравитационные волны, переведённые в звук: так дрожит пространство у дыры, когда в неё что-то падает.')+' '+pitch+' '+T('Как часто и как сильно дыру толкают, взято на глаз. Её вращение не учтено.'),
       layers:[{make:'hole',with:q.with,gain:AFAR*(q.hz*k>9e3?0:1)*(f?1-clamp(f.dark||0,0,1):1),rate:clamp(k,.05,30)}]};}
   if(w.kind==='companion')return none(T('Здесь тихо'),T('Звенит сама чёрная дыра рядом: перейдите к ней.'));
   const a=air(w,s.dive&&s.dive.windMs!=null?s.dive:null),h=s.orbit||!isFinite(s.altitude)?Infinity:s.altitude,R=(w.radiusKm||6371)*1000,body=!/^(star|belt|craft)$/.test(w.kind||''),wet=s.dive&&s.dive.depthM!=null,giant=w.radiusKm>20000&&!w.atlas;

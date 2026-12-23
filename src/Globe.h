@@ -145,11 +145,15 @@ inline double ridged(V p,int octaves,std::uint32_t seed) {
     return s/n;
 }
 template<class F> inline void rows(int n,F f) {
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+    for (int y=0;y<n;++y) f(y);              // a page without shared memory has no threads
+#else
     const int t=std::clamp(int(std::thread::hardware_concurrency()),1,16);
     if (t==1) { for (int y=0;y<n;++y) f(y); return; }
     std::vector<std::thread> pool;
     for (int k=0;k<t;++k) pool.emplace_back([&,k] { for (int y=k;y<n;y+=t) f(y); });
     for (auto& q:pool) q.join();
+#endif
 }
 // The grid: pixel centres, x from longitude -180, y from the north pole; +Y north, longitude 0 at +X, east towards -Z.
 struct Grid {
