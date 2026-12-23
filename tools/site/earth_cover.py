@@ -124,7 +124,9 @@ def photo(work, width=8192, height=4096):
     # Past the shore the nearest land goes on for a few pixels, so that no edge of the picture falls on the beach.
     far, at = ndimage.distance_transform_edt(~known, return_indices=True)
     rgb = np.sqrt(np.clip(s / np.maximum(n, 1) / 1e4, 0, 1))[:, at[0], at[1]] * np.clip((12 - far) / 4, 0, 1)
-    Image.fromarray((np.moveaxis(rgb, 0, -1) * 255 + .5).astype(np.uint8)).save(OUT / "earth-photo.jpg", quality=82, optimize=True)
+    photo = Image.fromarray((np.moveaxis(rgb, 0, -1) * 255 + .5).astype(np.uint8))
+    photo.save(OUT / "earth-photo.jpg", quality=82, optimize=True)
+    photo.resize((4096, 2048), Image.BOX).save(OUT / "earth-photo-half.jpg", quality=80, optimize=True)      # what the scene begins with
 
 
 def main(work):
