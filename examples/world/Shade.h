@@ -48,6 +48,20 @@ vec3 torchOn(vec3 p,vec3 n,vec3 flat_,float metre) {
 }
 float sunShadeOff(vec3 p,vec3 n,float off) {
     if(u_quality.y<0.5||u_sunFar.x<-0.5)return 1.0;
+#if SHADE_TAPS==1
+    // A phone looks into one map, the finest that holds the place, and does not blend it with the next.
+    float k=0.5+2.0*(1.0-clamp(dot(n,aTo.xyz),0.0,1.0)); int c=int(u_sunFar.x+0.5);
+    for(int i=0;i<max(c,1);++i) {
+        vec4 l=c>0?u_sunFarViewProj[i]:vec4(0.0,0.0,1.0,0.0),q=u_lightViewProj*vec4(p+n*off*k*(c>0?u_sunFar.y/l.z:u_quality.w),1.0);
+        vec2 at=(q.xy-l.xy)*l.z; float e=max(abs(at.x),abs(at.y)),d=q.z*u_shadow.y+u_shadow.z;
+        if(e>=0.95)continue;
+        if(d>=1.0)return 1.0;
+        if(u_shadow.x>0.5)at.y=-at.y;
+        ivec2 side=textureSize(tex0,0); if(c>0)side/=2; ivec2 lo=c>0?ivec2(i&1,i>>1)*side:ivec2(0);
+        return mix(sunCompare(vec2(lo)+(at*0.5+0.5)*vec2(side)-0.5,d,lo,lo+side-1),1.0,i+1<c?0.0:smoothstep(0.84,0.95,e));
+    }
+    return 1.0;
+#else
     float k=0.5+2.0*(1.0-clamp(dot(n,aTo.xyz),0.0,1.0)),sum=0.0,left=1.0;
     int c=int(u_sunFar.x+0.5); ivec2 side=textureSize(tex0,0); if(c>0)side/=2;
     for(int i=0;i<max(c,1);++i) {
@@ -64,6 +78,7 @@ float sunShadeOff(vec3 p,vec3 n,float off) {
         sum+=w*lit; left-=w; if(left<0.01)break;
     }
     return sum+left;
+#endif
 }
 float sunShade(vec3 p,vec3 n) { return sunShadeOff(p,n,1.0); }
 )";
