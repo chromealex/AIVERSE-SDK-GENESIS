@@ -55,6 +55,11 @@ class Atlas {
     if (!on) { if (this.sunny) this.view.sunOver(null); this.sunny = false; return; }
     if (s && Math.sin(q.lat * RAD) * Math.sin(s.lat * RAD) + Math.cos(q.lat * RAD) * Math.cos(s.lat * RAD) * Math.cos((q.lon - s.lon) * RAD) < .5) { this.sunny = true; this.view.sunOver(q.lat / 2, q.lon); }
   }
+  // Clear water and from as far off as it takes to see all of it, then back to the look one came from.
+  light(p) {
+    this.lit = !this.lit; const q = this.near === p && p.parts && p.parts[this.part]; this.card(p, true);
+    if (q && q.whole) this.lit ? this.down(p, { ...q, ...q.whole }) : this.dive(p.id, this.part, this.closer); else if (this.deep(p)) this.fly(p, this.sight);
+  }
   // The chosen view of a place on land can lie on the sea floor as well.
   deep(p) { const s = p && p.sights && p.sights[this.sight]; return !!(s && s.depth); }
   // A part may have views of its own, seen from close by; under water the camera swims from one to the next.
@@ -124,7 +129,7 @@ class Atlas {
   click(e) {
     const b = e.target.closest("button"); if (!b) return; const d = b.dataset, p = this.shown;
     if (d.id) this.open(d.id, true); else if (d.tab) { this.tab = d.tab; this.catalog(); } else if (d.part) this.dive(p.id, +d.part, d.view ? +d.view : -1); else if (d.sight) { this.fly(p, +d.sight); this.card(p, true); }
-    else ({ close: () => this.close(), list: () => this.browse(), fly: () => this.fly(p), dive: () => this.dive(p.id), light: () => { this.lit = !this.lit; this.card(p, true); }, up: () => this.fly(p), again: () => { this.view.again(p.id, this.part); this.wait(); } })[d.do]?.();
+    else ({ close: () => this.close(), list: () => this.browse(), fly: () => this.fly(p), dive: () => this.dive(p.id), light: () => this.light(p), up: () => this.fly(p), again: () => { this.view.again(p.id, this.part); this.wait(); } })[d.do]?.();
   }
 }
 

@@ -8,7 +8,7 @@ cells are small where a diver looks from (`eye`, `look` and `views` of earth.jso
 true shape. The largest of what grows on the hull comes along, nearest first.
 
 Also writes `near` of each part into earth.json: the share of the way from `eye` to `look` at which the searchlight reaches the hull.
-The camera goes there at once and does not have to know the model. --skins: surfaces of 256 instead of 1024 for the first seconds.
+The camera goes there at once and does not have to know the model. And `whole`: from where all of it is seen in clear water. --skins: surfaces of 256 instead of 1024 for the first seconds.
 """
 import gzip
 import json
@@ -160,6 +160,18 @@ def nearer(v, eye, look):
     return best[1] / 100
 
 
+def afar(v, eye):
+    """From where one sees all of it in clear water: as far as it is long, on the side of the first look, never in line with the keel."""
+    low, high = np.percentile(v, 1, axis=0), np.percentile(v, 99, axis=0)
+    middle, half = (low + high) / 2, max(np.hypot(*(high - low)[[0, 2]]) / 2, 4.)
+    way = (eye - middle)[[0, 2]] / half
+    way = way / max(np.linalg.norm(way), 1e-6)
+    way[0] = np.copysign(max(abs(way[0]), .62), way[0] or 1)                  # x: across the ship
+    way *= min(half * 1.4, 140) / np.linalg.norm(way)
+    at = np.array([middle[0] + way[0], max(high[1], 2) + np.linalg.norm(way) * .22, middle[2] + way[1]])
+    return {"eye": [round(float(x), 1) for x in at], "look": [round(float(x), 1) for x in (middle[0], max(low[1], 0) * .5 + high[1] * .4, middle[2])]}
+
+
 def main():
     names, file = [a for a in sys.argv[1:] if not a.startswith("-")], PLACES / "earth.json"
     text = file.read_text()
@@ -175,7 +187,7 @@ def main():
             eye, look = np.array(q["eye"], float), np.array(q["look"], float)
             share = HAND.get(path.stem) or nearer(solid, eye, look) if q["deep"] else 0.          # by daylight one sees it whole from where the record says
             looks += [eye + (look - eye) * share] + [np.array(w["look"], float) for w in q.get("views", [])]
-            q["near"] = share
+            q["near"], q["whole"] = share, afar(solid, eye)
         bend = 0.
         while True:
             out = simplify(v, n, rise, t, m, looks or [v.mean(0)], bend)
@@ -193,9 +205,9 @@ def main():
     for q in parts:
         if "near" not in q:
             continue
-        found = re.compile(r'"look": \[[^\]]*\](, "near": [\d.]+)?').search(text, text.index('"model": "' + q["model"] + '"', at))
+        found = re.compile(r'"look": \[[^\]]*\](, "near": [\d.]+)?(, "whole": \{[^}]*\})?').search(text, text.index('"model": "' + q["model"] + '"', at))
         at = found.start()
-        text = text[:at] + re.sub(r', "near": [\d.]+$', "", found[0]) + f', "near": {q["near"]:g}' + text[found.end():]
+        text = text[:at] + re.sub(r', "near": .*$', "", found[0]) + f', "near": {q["near"]:g}, "whole": {json.dumps(q["whole"])}' + text[found.end():]
     file.write_text(text)
     if "--skins" in sys.argv:
         from PIL import Image

@@ -49,7 +49,7 @@ def check(p, seen, said):
         if "model" in q:   # without one a layer of its own draws the place
             whole, light = bounds(q["model"]), PLACES / "models/light" / (q["model"] + ".glb")
             assert light.exists() and light.stat().st_size < 1.5e6 and light.stat().st_size < whole, (where, q["model"], "python3 tools/places/light.py " + q["model"])
-            assert gzip.decompress(light.read_bytes())[:4] == b"glTF" and 0 <= q.get("near", -1) < 1, (where, q["model"], "python3 tools/places/light.py " + q["model"])
+            assert gzip.decompress(light.read_bytes())[:4] == b"glTF" and 0 <= q.get("near", -1) < 1 and set(q.get("whole", {})) == {"eye", "look"}, (where, q["model"], "python3 tools/places/light.py " + q["model"])
         said.add(q.get("name", ""))
         for v in q.get("views") or []:      # what is looked at from close by on this part
             assert set(v) == {"name", "eye", "look"} and len(v["eye"]) == len(v["look"]) == 3 and v["eye"][1] > 1, (where, v["name"])
