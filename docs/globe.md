@@ -344,12 +344,13 @@ library: only the standard library, so it builds for wasm as it is.
 - Speed on one core with 128-bit vectors: a tile of 131 x 131 points takes 12-24 ms on the Earth, 20-40 ms on Mars.
 - `ctest -R planet_ground` checks that tiles meet, that both ways give one ground, that a closer tile only adds detail and
   that the ground has no steps.
-- Small bodies are not round: `Rock.h` (`openRock()`) takes the measured mesh `examples/solar/<body>/shape.bin` of 36 asteroids,
-  small moons and comet 67P. Between the points of the mesh the ground is the blend of their tangent planes, so no triangle
+- Small bodies are not round: `Rock.h` (`openRock()`) takes the measured mesh `examples/solar/<body>/shape.bin` of 49 asteroids,
+  small moons and comets. Between the points of the mesh the ground is the blend of their tangent planes, so no triangle
   shows; craters, roughness and fields of rubble or fine ground go on down to centimetres and stand along the upright of the
   slope. A tile takes 18-46 ms, a mesh opens in 25-100 ms. `ctest -R planet_rock` checks all the shapes: no holes, volume
   within 3 %, tiles meet.
-- Six bodies hang over themselves or stand steep: comet 67P, Arrokoth, Itokawa, Toutatis, Eros, Ida. One height in a direction
+- Thirteen bodies hang over themselves or stand steep: comets 67P, Halley, Borrelly, Wild 2 and Hartley 2, Arrokoth, Itokawa,
+  Toutatis, Eros, Ida, Donaldjohanson, Torifune, Selam. One height in a direction
   cannot tell their necks and hollows, so `tools/solar/fold.py` lays their skin out on a ball without a fold, and a tile is a
   piece of that skin (`Surface::folded()`, `lay()`, `spots()`). Whoever asks what lies in a direction or along a look is answered
   by a ray through the loaded tiles (`Ground::cast()`, `nearest()`, `height()` with the place of the asker).
