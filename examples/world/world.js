@@ -566,7 +566,7 @@ async function mount(canvas, o) {
       // Under a tile whose heights came one that lacks its own waits, and so does a second try of one drawn without them.
       const up = { body, face, level: level - 1, x: x >> 1, y: y >> 1 };
       give(hand(face, level, x, y), { body, face, level, x, y, rank, hold: poor.has(name({ body, face, level, x, y })) || (level > 3 && !poor.has(name(up))) }); },
-    grow(layer, body, face, level, x, y, rank = 0) { if (!there(body)) return false; const w = layer === 'cities' && face > 3 && face < 6 ? pool[face === 5 && !level ? ((x >> 2) * 31 + (y >> 2)) % pool.length : (x * 31 + y) % pool.length] : pool.reduce((a, b) => b.jobs < a.jobs ? b : a); give(w, { grow: layer, body, face, level, x, y, rank }); return true; },
+    grow(layer, body, face, level, x, y, rank = 0) { if (!there(body)) return false; const w = layer === 'cities' && (face > 3 && face < 6 || face === 9) ? pool[face === 5 && !level ? ((x >> 2) * 31 + (y >> 2)) % pool.length : (x * 31 + y) % pool.length] : pool.reduce((a, b) => b.jobs < a.jobs ? b : a); give(w, { grow: layer, body, face, level, x, y, rank }); return true; },
     /// It has left the picture. The worker says so when it has let go; if it is wanted again before that, it stays.
     drop(layer, body, face, level, x, y) { const t = flying.get([layer, body, face, level, x, y].join()); if (t && !t.off) { t.off = true; t.w.postMessage({ drop: t.m.key }); } else if (!t) for (let i = waiting.length; i-- > 0;) if (!layer && waiting[i].slice(0, 5).join() === [body, face, level, x, y].join()) waiting.splice(i, 1); },
     /// Soles in the dust: every worker presses the same walk.

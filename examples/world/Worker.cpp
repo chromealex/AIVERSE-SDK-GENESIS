@@ -93,6 +93,7 @@ double builtAt(Vec d) {
     for (int k=0;k<4;++k) { const int x=((i+(k&1))%86400+86400)%86400, y=std::clamp(j+(k>>1),0,43199); const auto s=built.find(y/1440*60+x/1440); if (s==built.end()) continue; const double w=s->second.at(x%1440,y%1440)/255.; o+=w*w*((k&1) ? u-i : 1-u+i)*((k>>1) ? v-j : 1-v+j); }
     return o;
 }
+constexpr double kStreets=10;
 std::list<town::Cell> towns;        // cells of zoom 14 read last: their streets and their houses are asked for one after another
 }
 
@@ -157,7 +158,7 @@ EMSCRIPTEN_KEEPALIVE int world_heights(int body, const char* json, int length, c
     auto h=std::make_unique<planet::Heights>(120);
     if (!h->open({json,std::size_t(length)},{names,std::size_t(n)},{blocks,std::size_t(m)},{geoid,std::size_t(g)})) return 0;
     if (heightsOf.size()<=std::size_t(body)) heightsOf.resize(std::size_t(body)+1);
-    ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
+    h->level(builtAt); ground->measure(h.get()); heightsOf[std::size_t(body)]=std::move(h); return 1;
 }
 /// The next place of a walk; `begins`: after a jump or a new one.
 EMSCRIPTEN_KEEPALIVE void world_tread(int body, double lat, double lon, int begins) {
@@ -273,14 +274,14 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
 }
 // ---- cities: examples/world/Cities.h, docs/cities.md
 /// Names of files of the heights a cell of zoom 14 still waits for, as world_lacks() gives them.
-EMSCRIPTEN_KEEPALIVE const char* world_town_lacks(int body, int x, int y) {
+EMSCRIPTEN_KEEPALIVE const char* world_town_lacks(int body, int x, int y, int close) {
     words.clear(); if (std::size_t(body)>=heightsOf.size() || !heightsOf[std::size_t(body)]) return words.c_str();
     std::vector<planet::Tile> tiles; constexpr int level=13;        // a side of 1.2 km, half a cell or less
     for (int j=0;j<=4;++j) for (int i=0;i<=4;++i) {
         const double lon=(x+i*.25)/16384*360-180, lat=std::atan(std::sinh(planet::kPi*(1-2*(y+j*.25)/16384)))*180/planet::kPi; double a, b; planet::Tile t; t.level=level; t.face=planet::faceOf(planet::direction(lat,lon),a,b);
         const int n=1<<level; t.x=std::clamp(int((a+1)*.5*n),0,n-1); t.y=std::clamp(int((b+1)*.5*n),0,n-1); if (std::find(tiles.begin(),tiles.end(),t)==tiles.end()) tiles.push_back(t);
     }
-    std::vector<std::string> all; for (const auto& t:tiles) for (auto& w:heightsOf[std::size_t(body)]->wants(t,int(std::lround(t.side(bodies[std::size_t(body)]->radius())/30)))) if (std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w);
+    std::vector<std::string> all; for (const auto& t:tiles) for (auto& w:heightsOf[std::size_t(body)]->wants(t,int(std::lround(t.side(bodies[std::size_t(body)]->radius())/(close ? kStreets : 30.))))) if (std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w);
     if (builtOf==body) for (int k=0;k<4;++k) { const int i=std::clamp(int((x+(k&1)*1.)/16384*60),0,59), j=std::clamp(int((.5-std::atan(std::sinh(planet::kPi*(1-2*(y+(k>>1)*1.)/16384)))/planet::kPi)*30),0,29); if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !builtHas(j*60+i) && std::find(all.begin(),all.end(),w)==all.end()) all.push_back(w); }
     for (const auto& w:all) { words+=w; words+='\n'; }
     return words.c_str();
@@ -300,12 +301,13 @@ EMSCRIPTEN_KEEPALIVE int world_town(int x, int y, const std::uint8_t* ready, int
     while (towns.size()>5) towns.pop_back();
     town::finish(c); c.lanes.shrink_to_fit(); c.cars.shrink_to_fit(); c.tracks.shrink_to_fit(); towns.push_front(std::move(c)); return 1;
 }
+/// Streets and bridges follow the ground as it is drawn close up: from heights thirty metres apart a road went under every bank the finer ones know.
 /// kind as Cities::Wish: 3 main roads of a cell of zoom 8 (its file), 4 streets, 5 houses. Returns the number of bytes at world_grown().
 EMSCRIPTEN_KEEPALIVE int world_town_grow(int body, int kind, int detail, int x, int y, const std::uint8_t* net, int size) {
     std::vector<std::uint8_t>().swap(grown); const auto& s=*bodies[std::size_t(body)]; const double R=s.radius();
     if (kind==3) { town::Cell c; if (!town::read(net,std::size_t(size),c)) return 0; town::finish(c); grown=town::parcel(c,town::net(c),town::tracks(c,R,{})); return int(grown.size()); }
     const int sub=kind==5 && detail==0 ? (y&3)*4+(x&3) : 0; if (kind==5 && detail==0) x>>=2, y>>=2;       // the nearest houses go by sixteenths
-    if (!world_town_known(x,y)) return 0; const auto& c=towns.front(); const std::function<double(Vec)> high=[&](Vec v) { return s.height(v,30); };
+    if (!world_town_known(x,y)) return 0; const auto& c=towns.front(); const std::function<double(Vec)> high=[&,step=kind==4 || detail==1 ? kStreets : 30.](Vec v) { return s.height(v,step); };
     grown=kind==4 ? town::streets(c,R,high) : town::parcel(c,town::mesh(c,detail,R,high,sub),detail,sub); return int(grown.size());
 }
 /// Famous buildings, Landmarks.h: the name of the i-th, the cell of zoom 14 it stands in (y<<16|x), the height of the ground there.
