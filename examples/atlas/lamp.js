@@ -83,5 +83,5 @@ function mount(parent,opt){
 const api=window.GenesisLamp={mount,GLSL,beam,reach,pale,NEAR};if(typeof module!=='undefined')module.exports=api;
 const top=document.querySelector('.explore#top');
 if(top){let view=null;const lamp=api.site=mount(top,{view:()=>{const m=window.GENESIS_EXPLORE&&window.GENESIS_EXPLORE.view;return m&&m.canvas&&m.canvas.dataset&&m.canvas.dataset.solarMinutes?null:view;}});   // the lunar demo has a lamp of its own, it goes on by itself
-  addEventListener('genesis:leave',()=>{view=null;lamp.hide();});addEventListener('genesis:land',e=>{view=e.detail.view;if(e.detail.world&&e.detail.world.set==='holes')lamp.hide();else lamp.show();});if(T.onchange)T.onchange(()=>lamp.words());}
+  addEventListener('genesis:leave',()=>{view=null;lamp.hide();});addEventListener('genesis:land',e=>{view=e.detail.view;lamp.show();});if(T.onchange)T.onchange(()=>lamp.words());}
 })();

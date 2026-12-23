@@ -1155,7 +1155,7 @@ public:
             exposure=frames && !atOnce ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }
-        // The searchlight of a ship that comes down: near the ground its spot is as bright as the day looks here, higher up it is wider and
+        // The searchlight, a strong torch in the hand: near the ground its spot is as bright as the day looks here, higher up it is wider and
         // paler, from orbit the planet stays dark. As in examples/atlas/lamp.js.
         low_=std::min(altitude,nearest)<Torch::kNear;
         Torch torch;
@@ -1169,8 +1169,8 @@ public:
             far=std::max(far,.01);
             // Dust without air sends light back where it came from, a lamp from the side finds it twice as dark as its map.
             const double power=lampPower*1.3*.85*clampd(std::pow(.2/(greyOf(home)*(extra[std::size_t(home)].airy ? .7 : shades.empty() ? .5 : .35)),1.15),1,8)*Torch::pale(far);
-            // It hangs on the side of the ship, above and to the left of the eye: what stands on the ground throws a shadow that is seen.
-            torch.at=(cy*.75f-cx*.66f)*float(std::min(far*.45,30.)); torch.reach=float(far); torch.to=normalize(to_*float(far)-torch.at);
+            // Light from the camera, a torch in the right hand: a little below and beside the eye, just enough for a shadow to be seen.
+            torch.at=(cx*.8f-cy*.6f)*float(std::min({far*.06,std::max(altitude,.02)*.5,2.})); torch.reach=float(far); torch.to=normalize(to_*float(far)-torch.at);
             torch.colour=float3{1,.985f,.94f}*float(power>2e-4 ? power : 0);
             torch.rim=float(std::cos(std::atan(Torch::kCone))); torch.full=float(std::cos(std::atan(Torch::kCone*.97)));
         }
