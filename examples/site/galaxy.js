@@ -17,7 +17,7 @@ const N=unit(192.8595*R,27.1284*R),C=unit(266.405*R,-28.9362*R),L=[N[1]*C[2]-N[2
 function spot(p){const d=p.ly/KPC,v=p.ly?unit(p.ra*R,p.dec*R):[0,0,0];return [-dot(v,L)*d,dot(v,C)*d-SUN];}
 function map(el,go){
   const T=window.T;el.innerHTML='<button type="button"><img alt="" draggable="false"><i></i></button><span></span>';const [b,s]=el.children,[im,dot]=b.children;im.src=HERE+'galaxy.webp'+(window.GENESIS_V||'');b.addEventListener('click',go);
-  return {show(w){const p=where(w),far=w.set!=='solar',out=p.ly>2e5,n=x=>x.toLocaleString(T.locale,{maximumFractionDigits:x<10?1:0});b.setAttribute('aria-label',T('Показать место в Галактике'));b.title=T('Показать место в Галактике');
+  return {show(w){const p=where(w),far=w.set!=='solar',out=p.ly>2e5||!!w.galaxy,n=x=>x.toLocaleString(T.locale,{maximumFractionDigits:x<10?1:0});b.setAttribute('aria-label',T('Показать место в Галактике'));b.title=T('Показать место в Галактике');
     dot.hidden=!!p.made||out;if(!dot.hidden){const [x,y]=spot(p);dot.style.left=50+50*x/HALF+'%';dot.style.top=50-50*y/HALF+'%';}
     s.textContent=p.made?T('Гипотетическая планета, места в Галактике у неё нет'):out?T('За пределами Млечного Пути, {d} млн св. лет от нас',{d:n(p.ly/1e6)}):far?T('Млечный Путь, {d} св. лет от Солнца',{d:n(p.ly)}):T('Млечный Путь, Солнечная система');}};
 }
