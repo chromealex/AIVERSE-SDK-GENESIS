@@ -1,0 +1,239 @@
+== build e6670e08: new kinds
+20:42  up 7 days, 23:40, 2 users, load averages: 15.28 16.22 18.99
+67:ankylosaurus found {"body":"earth","lat":53.95378805846809,"lon":-67.70923281291532,"distance":27.07972,"tilt":74,"heading":0,"file":"ankylosaurus","name":"Анкилозавр","latin":"Ankylosaurus magniventris","real":true,"past":true,"known":"неполные скелеты, костяные пластины, булава на хвосте","guess":"окраска, складки кожи и поведение","as":null} 7 s
+  arrived 24 m
+  herd {"fps":29,"p95":45,"max":67} height 8.3 ground 207 [["ankylosaurus",1,27],["tyrannosaurus",2,1428],["triceratops",3,1982],["triceratops",2,2450]]
+  arrived 0 m
+  near {"fps":13,"p95":95,"max":104} height 2.8 ground 207 [["ankylosaurus",1,14],["tyrannosaurus",2,1421],["triceratops",3,1970],["triceratops",2,2440]]
+  memory of wasm MB {"engine":159383552,"workers":[86835200,86835200,86835200],"fresh":[86835200,86835200,86835200],"jobs":[0,0,0],"rest":16.991,"breaths":0,"hired":0,"packs":0,"quiet":19,"high":0,"held":["earth-now","earth"]}
+285:dimetrodon found {"body":"earth","lat":3.1508994589014216,"lon":-29.155188767810134,"distance":15.11448,"tilt":74,"heading":0,"file":"dimetrodon","name":"Диметродон","latin":"Dimetrodon limbatus","real":true,"past":true,"known":"десятки скелетов, следы: ходил, подняв живот над землёй; ближе к нам, чем к динозаврам","guess":"окраска, парус из сплошной кожи и поведение","as":null} 14 s
+  arrived 3 m
+  herd {"fps":24,"p95":72,"max":82} height 4 ground 216 [["dimetrodon",1,15],["dimetrodon",2,991],["dimetrodon",2,2195],["dimetrodon",2,2558]]
+  arrived 13 m
+  near {"fps":16,"p95":71,"max":76} height 1.5 ground 215 [["dimetrodon",2,9],["dimetrodon",1,2015]]
+  memory of wasm MB {"engine":176160768,"workers":[95223808,95223808,95223808],"fresh":[95223808,95223808,95223808],"jobs":[0,0,0],"rest":14.090000000000009,"breaths":0,"hired":0,"packs":0,"quiet":21,"high":0,"held":["earth"]}
+250:lystrosaurus found {"body":"earth","lat":-58.315500957467584,"lon":-16.872919422541692,"distance":12.149275873575618,"tilt":74,"heading":0,"file":"lystrosaurus","name":"Листрозавр","latin":"Lystrosaurus murrayi","real":true,"past":true,"known":"тысячи скелетов на четырёх материках, мумии с голой кожей в ямочках; пережил самое большое вымирание","guess":"окраска и поведение","as":null} 12 s
+  arrived 0 m
+  herd {"fps":38,"p95":43,"max":46} height 3.7 ground 313 [["lystrosaurus",11,12],["lystrosaurus",7,767],["lystrosaurus",6,2276]]
+  arrived 0 m
+  near {"fps":19,"p95":60,"max":70} height 1.3 ground 313 [["lystrosaurus",11,6],["lystrosaurus",7,765],["lystrosaurus",6,2272]]
+  memory of wasm MB {"engine":184549376,"workers":[53280768,53280768,53280768],"fresh":[53280768,53280768,53280768],"jobs":[0,0,0],"rest":12.066999999999956,"breaths":0,"hired":0,"packs":0,"quiet":23,"high":0,"held":["earth"]}
+152:allosaurus found {"body":"earth","lat":35.95146307971415,"lon":-37.04340676141565,"distance":30.299519999999998,"tilt":74,"heading":0,"file":"allosaurus","name":"Аллозавр","latin":"Allosaurus fragilis","real":true,"past":true,"known":"десятки скелетов, отпечатки мелкой чешуи","guess":"окраска, складки кожи и поведение","as":null} 8 s
+  arrived 0 m
+  herd {"fps":25,"p95":66,"max":80} height 3.6 ground 1966 [["allosaurus",1,29],["allosaurus",1,2014]]
+  arrived 0 m
+  near {"fps":21,"p95":51,"max":59} height 1.8 ground 1962 [["allosaurus",1,15],["allosaurus",1,2001],["stegosaurus",3,2591]]
+  memory of wasm MB {"engine":201326592,"workers":[44892160,44892160,44892160],"fresh":[44892160,44892160,44892160],"jobs":[0,0,0],"rest":11.323000000000013,"breaths":0,"hired":0,"packs":0,"quiet":13,"high":0,"held":["earth"]}
+rc=0
+20:45  up 7 days, 23:43, 2 users, load averages: 14.96 15.60 18.21
+
+== build e6670e08: speed in turn with the deer of today. 'hidden' is NOT valid here: layer fauna only looks for herds, layer herd draws them
+20:50  up 7 days, 23:48, 2 users, load averages: 14.65 14.18 16.68
+20:52:18 ? find deer did not come: false
+20:52:18 now:deer found 0 121 s
+20:52:18 [null,{"body":"earth","craft":null,"lat":-10.957025969838044,"lon":-39.47712020116633,"distance":21261246.773358632,"ground":280.9569543234307,"tilt":0,"heading":0,"altitude":21260965.81640431,"share":1,"flying":false,"frames":2411,"tiles":130,"between":0,"galaxy":0,"starless":false,"sun":{"lat":-23.43060593807512,"lon":-88.17853278728629,"real":true},"shadow":false,"eye":{"lat":-10.957025969838044,"lon":-39.47712020116632},"radius":6371000,"cloudPace":5400,"orbit":true,"sea":false,"bed":null,"near":false}]
+20:52:24 67:tyrannosaurus found {"body":"earth","lat":53.698507287520414,"lon":-66.63298284934947,"distance":72.8106360513392,"tilt":80,"heading":0,"file":"deer","name":"Благородный олень","latin":"Cervus elaphus","real":true} 6 s
+20:52:26   arrived 9 m
+20:52:56   herd {"fps":10,"p95":101,"max":102} height 12.4 ground 34 [["tyrannosaurus",2,73],["edmontosaurus",13,1015],["triceratops",1,2398]]
+20:52:59   arrived 0 m
+20:53:21   near {"fps":11,"p95":96,"max":112} height 4.4 ground 35 [["tyrannosaurus",2,29],["edmontosaurus",13,981],["triceratops",1,2388]]
+20:53:39   near animals shown  {"fps":11,"p95":96,"max":112}
+20:53:58   near animals hidden {"fps":11,"p95":97,"max":100}
+20:54:16   near animals shown  {"fps":11,"p95":96,"max":103}
+20:54:35   near animals hidden {"fps":11,"p95":97,"max":108}
+20:54:35   memory of wasm MB {"engine":250937344,"workers":[86835200,86835200,86835200],"fresh":[86835200,86835200,86835200],"jobs":[0,0,0],"rest":18.426000000000045,"breaths":0,"hired":0,"packs":0,"quiet":121,"high":0,"held":["earth-now","earth"]}
+20:54:40 now:deer found {"body":"earth","lat":48.56721948060378,"lon":16.136971429617105,"distance":23.3979,"tilt":80,"heading":0,"file":"deer","name":"Благородный олень","latin":"Cervus elaphus","real":true} 5 s
+20:54:48   arrived 27 m
+20:55:03 ? detail did not come: false
+20:55:15   herd {"fps":20,"p95":53,"max":53} height 2.8 ground 312 [["deer",4,23],["kite",8,23],["deer",6,943],["deer",5,1598]]
+20:55:17   arrived 0 m
+20:55:31   near {"fps":20,"p95":51,"max":54} height 1.4 ground 311 [["deer",4,12],["deer",6,937],["deer",5,1587],["deer",7,1767]]
+20:55:31   memory of wasm MB {"engine":250937344,"workers":[103612416,120389632,120389632],"fresh":[86835200,61669376,61669376],"jobs":[0,0,0],"rest":12.56999999999997,"breaths":0,"hired":0,"packs":0,"quiet":13,"high":0,"held":["earth"]}
+20:55:40 152:diplodocus found {"body":"earth","lat":36.64421634863242,"lon":-34.50470104536221,"distance":151.41375812290002,"tilt":74,"heading":0,"file":"tyrannosaurus","name":"Тираннозавр","latin":"Tyrannosaurus rex","real":true,"past":true,"known":"скелеты, следы, мелкая чешуя на отпечатках кожи","guess":"окраска, складки кожи и поведение","as":null} 9 s
+20:55:42   arrived 2 m
+20:56:02   herd {"fps":20,"p95":55,"max":97} height 41.5 ground 119 [["diplodocus",5,151],["allosaurus",2,1043],["stegosaurus",2,1678]]
+20:56:04   arrived 0 m
+20:56:30   near {"fps":8,"p95":122,"max":125} height 13.8 ground 118 [["diplodocus",5,76],["allosaurus",2,972],["stegosaurus",2,1623]]
+20:56:52   near animals shown  {"fps":9,"p95":120,"max":127}
+20:57:14   near animals hidden {"fps":9,"p95":116,"max":128}
+20:57:36   near animals shown  {"fps":9,"p95":115,"max":128}
+20:57:57   near animals hidden {"fps":9,"p95":122,"max":129}
+20:57:57   memory of wasm MB {"engine":284033024,"workers":[78446592,86835200,86835200],"fresh":[78446592,78446592,78446592],"jobs":[0,0,0],"rest":19.342999999999858,"breaths":0,"hired":0,"packs":0,"quiet":129,"high":0,"held":["earth-now","earth"]}
+20:58:03 now:deer found {"body":"earth","lat":48.52021101736338,"lon":15.986681571353435,"distance":28.94685,"tilt":80,"heading":0,"file":"deer","name":"Благородный олень","latin":"Cervus elaphus","real":true} 6 s
+20:58:14   arrived 10 m
+20:58:30 ? detail did not come: false
+20:58:47   herd {"fps":13,"p95":82,"max":89} height 3.5 ground 337 [["deer",9,29],["kite",8,1261],["deer",4,1637],["deer",6,1683]]
+20:58:50   arrived 0 m
+20:59:07   near {"fps":14,"p95":74,"max":80} height 1.7 ground 335 [["deer",9,14],["kite",8,1250],["deer",4,1636],["kite",3,1670]]
+20:59:07   memory of wasm MB {"engine":300810240,"workers":[112001024,112001024,120389632],"fresh":[61669376,61669376,61669376],"jobs":[0,0,0],"rest":0.13899999999989632,"breaths":0,"hired":0,"packs":0,"quiet":1,"high":0,"held":["earth"]}
+20:59:17 67:tyrannosaurus found {"body":"earth","lat":53.698507287520414,"lon":-66.63298284934947,"distance":58.24850884107136,"tilt":74,"heading":0,"file":"diplodocus","name":"Диплодок","latin":"Diplodocus carnegii","real":true,"past":true,"known":"полные скелеты, ряд роговых шипов вдоль спины","guess":"окраска, складки кожи и поведение","as":null} 11 s
+20:59:19   arrived 6 m
+20:59:36   herd {"fps":25,"p95":44,"max":50} height 15.7 ground 34 [["tyrannosaurus",2,58],["edmontosaurus",13,1003],["triceratops",1,2394]]
+20:59:38   arrived 0 m
+20:59:58   near {"fps":11,"p95":95,"max":106} height 4.4 ground 35 [["tyrannosaurus",2,29],["edmontosaurus",13,981],["triceratops",1,2388]]
+21:00:15   near animals shown  {"fps":11,"p95":95,"max":106}
+21:00:33   near animals hidden {"fps":11,"p95":95,"max":97}
+21:00:51   near animals shown  {"fps":11,"p95":95,"max":100}
+21:01:09   near animals hidden {"fps":11,"p95":96,"max":98}
+21:01:09   memory of wasm MB {"engine":309198848,"workers":[78446592,78446592,78446592],"fresh":[78446592,78446592,78446592],"jobs":[0,0,0],"rest":17.900000000000045,"breaths":0,"hired":0,"packs":0,"quiet":92,"high":0,"held":["earth-now","earth"]}
+rc=done
+21:01  up 7 days, 23:59, 2 users, load averages: 16.04 17.57 17.55
+
+== load average (1, 5, 15 min) during it
+20:50:10 { 14.65 14.18 16.68 }
+20:50:15 { 15.40 14.35 16.73 }
+20:50:20 { 15.12 14.31 16.70 }
+20:50:25 { 15.19 14.34 16.69 }
+20:50:30 { 14.86 14.28 16.66 }
+20:50:35 { 14.23 14.16 16.60 }
+20:50:40 { 15.17 14.36 16.66 }
+20:50:45 { 15.96 14.53 16.71 }
+20:50:50 { 17.72 14.92 16.83 }
+20:50:55 { 18.38 15.10 16.88 }
+20:51:00 { 19.96 15.48 17.01 }
+20:51:05 { 19.72 15.51 17.01 }
+20:51:10 { 20.06 15.65 17.05 }
+20:51:15 { 20.14 15.74 17.07 }
+20:51:20 { 20.52 15.89 17.12 }
+20:51:25 { 19.36 15.73 17.05 }
+20:51:30 { 19.73 15.86 17.09 }
+20:51:35 { 19.03 15.78 17.06 }
+20:51:40 { 18.23 15.67 17.01 }
+20:51:45 { 17.81 15.63 16.98 }
+20:51:50 { 17.18 15.53 16.94 }
+20:51:55 { 16.85 15.49 16.92 }
+20:52:00 { 18.14 15.78 17.01 }
+20:52:05 { 17.49 15.68 16.97 }
+20:52:10 { 16.89 15.59 16.93 }
+20:52:15 { 16.66 15.56 16.91 }
+20:52:21 { 16.12 15.47 16.87 }
+20:52:26 { 15.71 15.40 16.84 }
+20:52:31 { 15.82 15.42 16.84 }
+20:52:36 { 16.63 15.60 16.89 }
+20:52:41 { 16.98 15.69 16.92 }
+20:52:46 { 17.54 15.82 16.96 }
+20:52:51 { 17.42 15.83 16.95 }
+20:52:56 { 16.99 15.76 16.92 }
+20:53:01 { 16.67 15.72 16.90 }
+20:53:06 { 16.93 15.79 16.92 }
+20:53:11 { 16.86 15.79 16.91 }
+20:53:16 { 17.59 15.96 16.96 }
+20:53:21 { 21.23 16.74 17.23 }
+20:53:26 { 20.89 16.75 17.23 }
+20:53:31 { 20.18 16.67 17.20 }
+20:53:36 { 19.52 16.59 17.17 }
+20:53:41 { 19.32 16.59 17.17 }
+20:53:46 { 19.69 16.72 17.21 }
+20:53:51 { 19.32 16.69 17.20 }
+20:53:56 { 19.37 16.74 17.21 }
+20:54:01 { 19.18 16.75 17.21 }
+20:54:06 { 19.89 16.93 17.27 }
+20:54:11 { 20.14 17.03 17.31 }
+20:54:16 { 21.97 17.46 17.46 }
+20:54:21 { 21.41 17.42 17.44 }
+20:54:26 { 20.98 17.40 17.43 }
+20:54:31 { 20.82 17.43 17.44 }
+20:54:36 { 20.43 17.40 17.43 }
+20:54:41 { 21.60 17.69 17.54 }
+20:54:46 { 21.87 17.82 17.58 }
+20:54:51 { 21.48 17.80 17.58 }
+20:54:56 { 20.64 17.69 17.54 }
+20:55:01 { 20.19 17.64 17.52 }
+20:55:06 { 19.93 17.63 17.52 }
+20:55:11 { 19.30 17.54 17.49 }
+20:55:16 { 18.55 17.41 17.44 }
+20:55:21 { 18.11 17.34 17.42 }
+20:55:26 { 17.70 17.27 17.39 }
+20:55:31 { 17.40 17.21 17.37 }
+20:55:36 { 17.61 17.26 17.39 }
+20:55:41 { 18.36 17.42 17.44 }
+20:55:46 { 18.57 17.48 17.46 }
+20:55:51 { 18.53 17.49 17.47 }
+20:55:56 { 17.68 17.33 17.41 }
+20:56:01 { 16.99 17.19 17.36 }
+20:56:06 { 16.67 17.12 17.33 }
+20:56:11 { 16.05 16.99 17.29 }
+20:56:16 { 15.73 16.90 17.25 }
+20:56:21 { 15.75 16.89 17.25 }
+20:56:26 { 15.45 16.81 17.22 }
+20:56:31 { 14.93 16.68 17.17 }
+20:56:36 { 14.46 16.55 17.12 }
+20:56:41 { 14.26 16.47 17.09 }
+20:56:46 { 14.08 16.40 17.06 }
+20:56:51 { 13.99 16.34 17.03 }
+20:56:56 { 13.59 16.22 16.99 }
+20:57:01 { 18.67 17.23 17.34 }
+20:57:07 { 19.50 17.42 17.41 }
+20:57:12 { 19.06 17.37 17.39 }
+20:57:17 { 18.49 17.28 17.35 }
+20:57:22 { 17.89 17.17 17.32 }
+20:57:27 { 17.34 17.07 17.28 }
+20:57:32 { 16.91 16.99 17.25 }
+20:57:37 { 16.60 16.92 17.22 }
+20:57:42 { 16.55 16.90 17.22 }
+20:57:47 { 18.19 17.24 17.33 }
+20:57:52 { 20.01 17.63 17.47 }
+20:57:57 { 21.21 17.92 17.57 }
+20:58:02 { 23.20 18.39 17.74 }
+20:58:07 { 25.26 18.89 17.92 }
+20:58:12 { 27.96 19.56 18.16 }
+20:58:17 { 26.77 19.45 18.13 }
+20:58:22 { 25.66 19.34 18.10 }
+20:58:27 { 24.33 19.17 18.05 }
+20:58:32 { 23.42 19.07 18.02 }
+20:58:37 { 22.75 19.00 18.00 }
+20:58:42 { 21.89 18.88 17.97 }
+20:58:47 { 20.93 18.74 17.92 }
+20:58:52 { 20.46 18.67 17.90 }
+20:58:57 { 19.62 18.53 17.85 }
+20:59:02 { 18.93 18.40 17.81 }
+20:59:07 { 17.97 18.21 17.75 }
+20:59:12 { 17.66 18.14 17.73 }
+20:59:17 { 17.04 18.01 17.68 }
+20:59:22 { 16.88 17.96 17.67 }
+20:59:27 { 16.73 17.91 17.65 }
+20:59:32 { 16.03 17.75 17.59 }
+20:59:37 { 15.47 17.60 17.54 }
+20:59:42 { 15.11 17.49 17.50 }
+20:59:47 { 14.78 17.38 17.47 }
+20:59:52 { 14.88 17.36 17.46 }
+20:59:57 { 14.41 17.22 17.41 }
+21:00:02 { 16.78 17.66 17.56 }
+21:00:07 { 19.36 18.18 17.75 }
+21:00:12 { 19.33 18.20 17.75 }
+21:00:17 { 19.38 18.23 17.77 }
+21:00:22 { 19.35 18.24 17.77 }
+21:00:27 { 19.40 18.27 17.79 }
+21:00:32 { 19.21 18.25 17.78 }
+21:00:37 { 18.47 18.11 17.74 }
+21:00:42 { 18.11 18.04 17.71 }
+21:00:47 { 18.10 18.04 17.72 }
+21:00:52 { 17.29 17.87 17.66 }
+21:00:57 { 16.95 17.79 17.63 }
+21:01:02 { 16.39 17.66 17.59 }
+21:01:07 { 16.04 17.57 17.55 }
+
+== build 2827917e: layer herd off, the animals are gone from the picture
+21:09  up 8 days, 8 mins, 2 users, load averages: 14.83 17.97 18.20
+21:10:04 67:tyrannosaurus found {"body":"earth","lat":53.698507287520414,"lon":-66.63298284934947,"distance":58.24850884107136,"tilt":74,"heading":0,"file":"tyrannosaurus","name":"Тираннозавр","latin":"Tyrannosaurus rex","real":true,"past":true,"known":"скелеты, следы, мелкая чешуя на отпечатках кожи","guess":"окраска, складки кожи и поведение","as":null} 7 s
+21:10:06   arrived 19 m
+21:10:28   herd {"fps":20,"p95":54,"max":58} height 15.7 ground 34 [["tyrannosaurus",2,58],["edmontosaurus",13,1003],["triceratops",1,2394]]
+21:10:29   arrived 0 m
+21:10:50   near {"fps":11,"p95":101,"max":106} height 4.4 ground 35 [["tyrannosaurus",2,29],["edmontosaurus",13,981],["triceratops",1,2388]]
+21:11:09   near animals shown  {"fps":11,"p95":102,"max":112}
+21:11:27   near animals hidden {"fps":11,"p95":104,"max":108}
+21:11:45   near animals shown  {"fps":11,"p95":100,"max":127}
+21:12:06   near animals hidden {"fps":9,"p95":120,"max":129}
+21:12:06   memory of wasm MB {"engine":330301440,"workers":[86835200,86835200,86835200],"fresh":[86835200,86835200,86835200],"jobs":[0,0,0],"rest":18.946999999999953,"breaths":0,"hired":0,"packs":0,"quiet":112,"high":0,"held":["earth-now","earth"]}
+21:12:20 152:diplodocus found {"body":"earth","lat":36.64421634863242,"lon":-34.50470104536221,"distance":151.41375812290002,"tilt":74,"heading":0,"file":"diplodocus","name":"Диплодок","latin":"Diplodocus carnegii","real":true,"past":true,"known":"полные скелеты, ряд роговых шипов вдоль спины","guess":"окраска, складки кожи и поведение","as":null} 14 s
+21:12:22   arrived 2 m
+21:12:42   herd {"fps":20,"p95":64,"max":110} height 41.5 ground 121 [["diplodocus",5,151],["allosaurus",2,1043],["stegosaurus",2,1678]]
+21:12:50   arrived 14 m
+21:13:21   near {"fps":9,"p95":117,"max":122} height 12.9 ground 157 [["diplodocus",7,87],["stegosaurus",4,1543],["allosaurus",2,2206]]
+21:13:42   near animals shown  {"fps":9,"p95":117,"max":125}
+21:14:04   near animals hidden {"fps":9,"p95":121,"max":129}
+21:14:28   near animals shown  {"fps":8,"p95":135,"max":146}
+21:14:49   near animals hidden {"fps":10,"p95":106,"max":109}
+21:14:49   memory of wasm MB {"engine":338690048,"workers":[95223808,95223808,95223808],"fresh":[95223808,95223808,95223808],"jobs":[0,0,0],"rest":19.416999999999675,"breaths":0,"hired":0,"packs":0,"quiet":126,"high":0,"held":["earth"]}
+rc=done
+21:14  up 8 days, 13 mins, 2 users, load averages: 13.29 16.11 17.38
