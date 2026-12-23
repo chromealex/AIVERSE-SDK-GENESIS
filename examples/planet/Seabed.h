@@ -11,6 +11,7 @@
 #include "Noise.h"
 #include "Tile.h"
 #include "Volcanoes.h"
+#include <functional>
 #include <map>
 #include <memory>
 #include <string_view>
@@ -44,13 +45,16 @@ public:
     /// Depths somebody measured, more than the map knows: a wreck lies there. The bed is brought to them over ten kilometres and is calm around.
     struct Deep { Vec at; double metres=0; };
     void deeps(std::vector<Deep> d) { deeps_=std::move(d); }
+    /// Land below the level of the sea that no sea reaches (Heights::sunken): no bed there. Asked down to kSunken.
+    void drained(std::function<bool(Vec)> dry) { dry_=std::move(dry); }
+    bool drained(Vec d, double h) const { return dry_ && h<sea_ && h>sea_-kSunken && dry_(d); }
     double radius() const override { return R_; }
     double sea() const override { return sea_; }
     double height(Vec direction, double step) const override {
         const Vec d=normalize(direction);
         double h=land_->height(d,step);
         const double calm=sound(d,h), z=sea_-h;
-        if (!(z>0)) return h;
+        if (!(z>0) || drained(d,h)) return h;
         const auto skin=fire_ ? fire_->skin(d) : Volcanoes::Skin{};
         static const Frame<Exact> whole{};
         Three<Exact> n{Exact(d.x),Exact(d.y),Exact(d.z)};
@@ -74,6 +78,8 @@ public:
         for (int i=0;i<row*row;++i) low=std::min(low,height[i]);
         if (!(low<sea_)) return;
         const double step=tile.side(R_)/n;
+        dryAt_.assign(std::size_t(row*row),0);
+        if (dry_) for (int j=0;j<row;++j) for (int i=0;i<row;++i) dryAt_[std::size_t(j*row+i)]=drained(tile.at(double(i-1)/n,double(j-1)/n),height[j*row+i]);
         shapes_.resize(std::size_t(row)*std::size_t(groups));
         const Frame<Real> f=frame(tile);
         const bool hot=fire_ && fire_->near(tile);
@@ -84,7 +90,7 @@ public:
                 const int i=std::min(g*kLanes+l,row-1);
                 const Vec d=tile.at(double(i-1)/n,double(j-1)/n), p=(d-f.middle)*R_;
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z); up.x[l]=float(d.x); up.y[l]=float(d.y); up.z[l]=float(d.z);
-                z[l]=float(sea_-height[j*row+i]); w[l]=float(warm(d)); r[l]=z[l]>0 ? float(rugged(d,step)) : 0.f; if (sounded) c[l]=calm_[std::size_t(j*row+i)];
+                z[l]=dryAt_[std::size_t(j*row+i)] ? -1.f : float(sea_-height[j*row+i]); w[l]=float(warm(d)); r[l]=z[l]>0 ? float(rugged(d,step)) : 0.f; if (sounded) c[l]=calm_[std::size_t(j*row+i)];
                 if (hot) { const auto k=fire_->skin(d); young[l]=k.lava; own[l]=k.own; ore[l]=k.crust*(1-k.pale); stack[l]=k.stack; }
             }
             auto& s=shapes_[std::size_t(j)*std::size_t(groups)+std::size_t(g)];
@@ -108,7 +114,7 @@ public:
             const double x=(h[1]-h[-1])*per, y=(h[row]-h[-row])*per;
             const auto& s=shapes_[std::size_t(j+1)*std::size_t((row+kLanes-1)/kLanes)+std::size_t((i+1)/kLanes)];
             const int l=(i+1)%kLanes;
-            const bool under=*h<sea_;
+            const bool under=*h<sea_ && !drained(tile.at(double(i)/n,double(j)/n),*h);
             wet|=under;
             *out++={float(*h),under ? s.reef[l] : 0.f,under ? s.rocky[l] : 0.f,float(1/std::sqrt(1+x*x+y*y))};
         }
@@ -122,6 +128,9 @@ private:
     Model m_;
     double R_, sea_;
     const Volcanoes* fire_;
+    static constexpr double kSunken=450;             // m; the shore of the Dead Sea lies 430 under the ocean
+    std::function<bool(Vec)> dry_;
+    mutable std::vector<std::uint8_t> dryAt_;
     std::vector<Deep> deeps_;
     static constexpr double kSounded=12000;
     mutable std::vector<float> calm_;
@@ -335,7 +344,7 @@ private:
         const auto put=[&](int i, int j) {
             const int at=(j+1)*row+i+1;
             const double was=double(shapes_[std::size_t(j+1)*std::size_t(groups)+std::size_t((i+1)/kLanes)].add[(i+1)%kLanes]), base=std::floor((height[at]-was)*1048576+.5)/1048576;
-            if (!(base<sea_)) return;
+            if (!(base<sea_) || dryAt_[std::size_t(at)]) return;
             d[std::size_t(have)]=tile.at(double(i)/n,double(j)/n); to[std::size_t(have)]=at; bases_[std::size_t(have)]=base;
             if (++have==kLanes) flush();
         };
@@ -362,7 +371,7 @@ private:
                 const double* q=height+y*row+x;
                 const double hx=(q[1]-q[-1])*.5/step, hy=(q[row]-q[-row])*.5/step;
                 slope[l]=float(1/std::sqrt(1+hx*hx+hy*hy)); bend[l]=float((4*q[0]-q[1]-q[-1]-q[row]-q[-row])/step*2.2);
-                z[l]=float(sea_-height[j*row+i]); under|=z[l]>0;
+                z[l]=dryAt_[std::size_t(j*row+i)] ? -1.f : float(sea_-height[j*row+i]); under|=z[l]>0;
                 const Vec d=tile.at(double(i-1)/n,double(j-1)/n), p=(d-f.middle)*R_;
                 P.x[l]=float(p.x); P.y[l]=float(p.y); P.z[l]=float(p.z);
                 const double t=(m_.reefC-m_.coldC)/std::max(1.,m_.hotC-m_.coldC);
