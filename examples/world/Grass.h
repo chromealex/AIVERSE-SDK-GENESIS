@@ -55,11 +55,13 @@ public:
         gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=5+air_.textures; s.uniformSlots=3; s.label="grass"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.attrCount=3; p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="grass";
         p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; pipe_=dev.createPipeline(p);
+        // Without a discard the card shades only the blade in front, however many stand behind it.
+        wholeFs_="#define WHOLE\n"+fs_; s.glslFragment=wholeFs_.c_str(); s.label="grass, whole tufts"; wholeShader_=dev.createShader(s); p.shader=wholeShader_; p.label=s.label; wholePipe_=dev.createPipeline(p);
         cast_="#define GENESIS_CAST\n"+vs_; s.glslVertex=cast_.c_str(); s.glslFragment="void main(){}"; s.label="grass shadow"; castShader_=dev.createShader(s); p.shader=castShader_; p.depthOnly=true; p.depthBiasConstant=1; p.depthBiasSlope=1.5f; castPipe_=dev.createPipeline(p);
         closeVs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+kPlaceGlsl+kCommon+kCloseVs; closeFs_=std::string(AIVERSE_GLSL_FRAME)+kAirBlock+kTorchGlsl+shade_+Closeup::kNoise+kLight+kCloseFs;
         s.glslVertex=closeVs_.c_str(); s.glslFragment=closeFs_.c_str(); s.label="grass close up"; closeShader_=dev.createShader(s); { gfx::PipelineDesc c; c.shader=closeShader_; c.stride=8; c.attrCount=1; c.attrs[0]={0,gfx::VertexFormat::Float2,0}; c.indexType=gfx::IndexType::UInt16; c.cull=gfx::CullMode::None; c.label="grass close up"; closePipe_=dev.createPipeline(c); }
         for (int i=kPatches-1;i>=0;--i) free_.push_back(i);
-        if (!pipe_.valid() || !closePipe_.valid() || !castPipe_.valid() || !tufts_.valid() || !patches_.valid() || !list_.valid()) return false;
+        if (!pipe_.valid() || !wholePipe_.valid() || !closePipe_.valid() || !castPipe_.valid() || !tufts_.valid() || !patches_.valid() || !list_.valid()) return false;
         rows_.resize(std::size_t(kRow)*kList*4); return true;
     }
     void wants(std::vector<Want>& out) override { out.insert(out.end(),missing_.begin(),missing_.end()); }
@@ -75,7 +77,7 @@ public:
         if (f.body!=body_) { if (f.altitude>200 || models_.empty()) return; clear(); body_=f.body; }
         bodyRadius_=f.radius; missing_.clear(); drawn_=0; now_=f.seconds; beside_.clear(); for (int i=0;i<3;++i) turn_[i]=f.turn[i]; if (f.altitude>200 || models_.empty()) return;
         const Vec up=normalize(f.eye); const int level=Meadow::level(f.radius); double a, b; const int face=planet::faceOf(up,a,b); const double k=std::ldexp(1.0,level), side=f.radius*planet::kPi/2/k; const int cx=int((a+1)/2*k), cy=int((b+1)/2*k), reach=int(far_/side)+1;
-        std::vector<float> places(std::size_t(kPatches)*4); lists_.resize(models_.size()*5); struct Near { float d, id; int model; }; std::vector<Near> close; for (auto& l:lists_) l.clear();
+        std::vector<float> places(std::size_t(kPatches)*4); lists_.resize(models_.size()*6); struct Near { float d, id; int model; }; std::vector<Near> close; for (auto& l:lists_) l.clear();
         mapped_=0; for (int k=0;k<f.mapCount;++k) if (const auto& c=f.maps[k];c.texel<.03) { mapped_|=1u<<c.level; auto& m=maps_[c.level]; m.lists.resize(models_.size()*2); for (auto& l:m.lists) l.clear(); }
         int left=32; const unsigned changes=town_.changes ? town_.changes() : 0; const mat4 view=f.camera.view(); const float th=std::tan(f.camera.fovY*.5f), wide=th*float(f.width)/float(f.height), unit=float(f.unit);
         // The camera's axes in those of the body: a tile is wide, most of its tufts may stand beside the picture. Two metres are left for their shadows.
@@ -101,11 +103,11 @@ public:
                 if (d<1.5f && beside_.size()<120) beside_.push_back({p.middle+Vec{q.at[0],q.at[1],q.at[2]},{q.at[0],q.at[1],q.at[2]},q.size,q.turn,m});
                 // Into each map of the sun only the tufts that stand under it: the finest is a few metres wide.
                 if (l<2 && mapped_) { const Vec at{dx,dy,dz}; for (int k=0;k<f.mapCount;++k) if (const auto& c=f.maps[k];(mapped_>>c.level&1) && c.meets(at,1.2)) maps_[c.level].lists[std::size_t(m*2+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
-                if (d<close_) close.push_back({d,float(p.row*Meadow::kTufts+int(n)),m}); lists_[std::size_t(m*3+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
+                if (d<close_) close.push_back({d,float(p.row*Meadow::kTufts+int(n)),m}); lists_[d<close_*1.02f+.02f ? models_.size()*3+std::size_t(m) : std::size_t(m*3+l)].push_back(float(p.row*Meadow::kTufts+int(n))); }
         }
         // Too many at the feet: all of them come from less far.
         std::sort(close.begin(),close.end(),[](const Near& a, const Near& b) { return a.d<b.d; }); here_=close_; if (int(close.size())>tuftsClose_) { here_=close[std::size_t(tuftsClose_)].d; close.resize(std::size_t(tuftsClose_)); }
-        int fine=0; for (const auto& c:close) if (c.d<here_) lists_[models_.size()*3+std::size_t(c.model)*2+(c.d<.6f && ++fine<=4 ? 0 : 1)].push_back(c.id);
+        int fine=0; for (const auto& c:close) if (c.d<here_) lists_[models_.size()*4+std::size_t(c.model)*2+(c.d<.6f && ++fine<=4 ? 0 : 1)].push_back(c.id);
         double triangles=0; for (std::size_t l=0;l<models_.size()*3;++l) triangles+=double(lists_[l].size())*models_[l/3].count[l%3]/3;
         thin_=std::clamp(thin_*std::clamp(float(most_/std::max(triangles,1.0)),.9f,1.05f),.05f,1.f);
         std::size_t at=0; const std::size_t most=std::size_t(kRow)*kList*4; for (auto& l:lists_) { if (at+l.size()>most) l.resize(most-at); std::copy(l.begin(),l.end(),rows_.begin()+std::ptrdiff_t(at)); at+=l.size(); }
@@ -115,9 +117,9 @@ public:
     }
     /// Tufts within twenty metres darken the ground and the legs among them; their far copies do for that.
     void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_ && f.column.texel<.03) draw(dev,f,true); }
-    void heavy(std::vector<gfx::PipelineHandle>& to) const override { to.push_back(pipe_); to.push_back(closePipe_); }
+    void heavy(std::vector<gfx::PipelineHandle>& to) const override { to.push_back(wholePipe_); to.push_back(pipe_); to.push_back(closePipe_); }
     bool dress(gfx::Device& dev, const Frame& f, std::size_t k) override {
-        if (models_.empty() || f.altitude<200) return false; if (f.body!=body_) { clear(); body_=f.body; } dev.setPipeline(k ? closePipe_ : pipe_); sunFrame_(); air_.bind(dev,5); dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setTexture(4,pieces_); return true;
+        if (models_.empty() || f.altitude<200) return false; if (f.body!=body_) { clear(); body_=f.body; } dev.setPipeline(k>1 ? closePipe_ : k ? pipe_ : wholePipe_); sunFrame_(); air_.bind(dev,5); dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setTexture(4,pieces_); return true;
     }
     void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && drawn_) draw(dev,f,false); }
     /// Every blade and spikelet beside the eye, where stand() and place() of the shader have it, wind and all.
@@ -152,7 +154,7 @@ private:
     }
     void draw(gfx::Device& dev, const Frame& f, bool cast) {
         struct { float turn[3][4], misc[4], eye[4], wind[4], clip[16], piece[4], lamp[4]; } u{}; if (town_.glow) { town_.glow(u.lamp); for (int i=0;i<3;++i) u.lamp[i]/=Paving::kStep; } std::memcpy(u.clip,f.sunClip.m,sizeof u.clip); for (int i=0;i<3;++i) { u.turn[i][0]=float(f.turn[i].x); u.turn[i][1]=float(f.turn[i].y); u.turn[i][2]=float(f.turn[i].z); }
-        dev.setPipeline(cast ? castPipe_ : pipe_); if (!cast) sunFrame_(); air_.bind(dev,5);   // the shadow shares the vertex shader, block U2 with it
+        dev.setPipeline(cast ? castPipe_ : wholePipe_); if (!cast) sunFrame_(); air_.bind(dev,5);   // the shadow shares the vertex shader, block U2 with it
         dev.setTexture(1,tufts_); dev.setTexture(2,patches_); dev.setTexture(3,list_); dev.setTexture(4,pieces_); dev.setVertexBuffer(vb_); dev.setIndexBuffer(ib_);
         u.misc[1]=float(1/f.unit); u.misc[2]=far_; u.wind[0]=float(std::fmod(f.seconds,3600.)); u.wind[1]=float(kSway); u.wind[2]=cast ? 0 : here_; const Vec up=normalize(f.eye); u.eye[0]=float(dot(f.turn[0],up)); u.eye[1]=float(dot(f.turn[1],up)); u.eye[2]=float(dot(f.turn[2],up));
         if (const int k=f.column.level; cast && f.column.half<1e299 && !f.column.lamp && (mapped_>>k&1)) {
@@ -160,11 +162,11 @@ private:
             for (std::size_t i=0;i<maps_[k].lists.size();++i) { const auto n=maps_[k].lists[i].size(); if (n) { const Model& m=models_[i/2]; const int l=int(i%2)+1; u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
             return;
         }
-        std::size_t at=0;
-        for (std::size_t i=0;i<models_.size()*3;++i) { const auto n=lists_[i].size(); if (n && (!cast || i%3<2)) { const Model& m=models_[i/3]; const int l=cast ? int(i%3)+1 : int(i%3); u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
+        std::size_t at=0; const std::size_t far=models_.size()*3, whole=models_.size()*4;      // up to far: tufts drawn whole, up to whole: those at the feet, that turn into single blades
+        for (std::size_t i=0;i<whole;++i) { const auto n=lists_[i].size(); const int rough=i<far ? int(i%3) : 0; if (i==far && !cast) dev.setPipeline(pipe_); if (n && (!cast || rough<2)) { const Model& m=models_[i<far ? i/3 : i-far]; const int l=cast ? rough+1 : rough; u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
         if (cast) return;
         bool set=false;
-        for (std::size_t i=models_.size()*3;i<lists_.size();++i) { const auto n=lists_[i].size(); const std::size_t k=i-models_.size()*3; const Model& m=models_[k/2]; const bool fine=k%2==0;
+        for (std::size_t i=whole;i<lists_.size();++i) { const auto n=lists_[i].size(); const std::size_t k=i-whole; const Model& m=models_[k/2]; const bool fine=k%2==0;
             if (n) for (const bool seeds:{false,true}) { const int count=seeds ? m.seeds : m.strips; if (!count) continue; if (!set) { dev.setPipeline(closePipe_); set=true; }
                 const Piece& g=grids_[(seeds ? 2 : 0)+(fine ? 0 : 1)]; u.misc[0]=float(at); u.misc[3]=m.top; u.piece[0]=float(seeds ? m.seedAt : m.stripAt); u.piece[1]=float(count); u.piece[2]=seeds; u.piece[3]=float(m.kind); dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(g.vertices); dev.setIndexBuffer(g.indices); dev.drawIndexed(g.count,0,0,std::uint32_t(n*std::size_t(count))); }
             at+=n; }
@@ -176,7 +178,7 @@ public:
     void shutdown(gfx::Device& dev) override {
         for (auto& g:grids_) { dev.destroyBuffer(g.vertices); dev.destroyBuffer(g.indices); } grids_.clear(); if (closePipe_.valid()) dev.destroyPipeline(closePipe_); if (closeShader_.valid()) dev.destroyShader(closeShader_); closePipe_={}; closeShader_={};
         for (auto* t:{&tufts_,&patches_,&list_,&pieces_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; } for (auto* b:{&vb_,&ib_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
-        if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); pipe_={}; shader_={}; if (castPipe_.valid()) dev.destroyPipeline(castPipe_); if (castShader_.valid()) dev.destroyShader(castShader_); castPipe_={}; castShader_={}; map_.clear(); models_.clear();
+        if (pipe_.valid()) dev.destroyPipeline(pipe_); if (shader_.valid()) dev.destroyShader(shader_); pipe_={}; shader_={}; if (wholePipe_.valid()) dev.destroyPipeline(wholePipe_); if (wholeShader_.valid()) dev.destroyShader(wholeShader_); wholePipe_={}; wholeShader_={}; if (castPipe_.valid()) dev.destroyPipeline(castPipe_); if (castShader_.valid()) dev.destroyShader(castShader_); castPipe_={}; castShader_={}; map_.clear(); models_.clear();
     }
 private:
     struct Map { std::vector<std::vector<float>> lists; std::size_t from=0; }; Map maps_[4]; unsigned mapped_=0;       // tufts by map of the sun, model and detail
@@ -237,7 +239,10 @@ vec3 blade(vec3 base,vec3 N,vec3 V,float tall,float pass,float shade,float open)
   if(aTorch.x>0.0) c+=base*(torchLight(v_pos*v_metre.x,N)*0.7+torchLight(v_pos*v_metre.x,V)*0.25)*deep*torchShade(v_pos,up); return c; }
 )";
     static constexpr const char* kFragment=R"(
-void main(){ if(v_metre.y>0.0&&grain()<v_metre.y) discard;
+void main(){
+#ifndef WHOLE
+  if(v_metre.y>0.0&&grain()<v_metre.y) discard;
+#endif
   vec3 V=-normalize(v_pos), L=aTo.xyz, up=vec3(0.0,1.0,0.0), N=normalize(v_nrm); if(dot(N,V)<0.0) N=-N; N=normalize(mix(N,up,(0.35+0.35*v_look.w)*smoothstep(0.02,0.2,v_look.w)+.12));
   float shade=sunShade(v_pos,up), open=v_look.w<0.6?max(shade,sunShade(v_pos+L/v_metre.x,up)):shade, tall=v_look.x; vec3 H=normalize(V+L), base=v_col*(0.55+0.6*v_look.y);
   vec3 c=blade(base,N,V,tall,v_look.z,shade,open)+v_sun*shade*0.05*pow(max(dot(N,H),0.0),18.0)*tall;
@@ -300,7 +305,7 @@ void main(){ if(grain()>=v_metre.y) discard;
     std::function<int(int,Vec)> depth_; Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_; float share_=1, far_=85, near_=1.6f, thin_=1; double most_=1e9;
     std::vector<Model> models_; std::map<std::uint64_t,Patch> map_; std::vector<int> free_; std::vector<Want> missing_; std::vector<std::vector<float>> lists_; std::vector<float> rows_; int body_=-1; double now_=0; std::size_t drawn_=0;
     std::vector<Beside> beside_; std::vector<float> nodes_, balls_; Vec turn_[3];
-    gfx::BufferHandle vb_, ib_; std::vector<Piece> grids_; float close_=1.4f, here_=1.4f; int tuftsClose_=40; std::string closeVs_, closeFs_; gfx::ShaderHandle closeShader_; gfx::PipelineHandle closePipe_; gfx::TextureHandle tufts_, patches_, list_, pieces_; gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_;
+    gfx::BufferHandle vb_, ib_; std::vector<Piece> grids_; float close_=1.4f, here_=1.4f; int tuftsClose_=40; std::string closeVs_, closeFs_, wholeFs_; gfx::ShaderHandle closeShader_; gfx::PipelineHandle closePipe_; gfx::TextureHandle tufts_, patches_, list_, pieces_; gfx::ShaderHandle shader_, wholeShader_, castShader_; gfx::PipelineHandle pipe_, wholePipe_, castPipe_;
 };
 
 } // namespace genesis::world
