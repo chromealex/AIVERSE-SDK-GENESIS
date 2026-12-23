@@ -20,7 +20,8 @@ const make=({T,fmt,near2})=>{
   const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const said=n=>n[T.code]||(T.code==='ru'?n.ru:n.en),tag=(q,k)=>T(q.drawn.includes(k)?'оценка':'измерено'),glows=q=>q.kelvin>GLOWS;
   const mass=q=>q.massEarth>30?T('×{x} Юпитера',{x:near2(q.massEarth/JUPITER)}):T('×{x} Земли',{x:near2(q.massEarth)});
-  function words(w){const q=w.rogue;w.title=said(q.name);w.sub=T('планета без звезды');w.line=T(TOLD[w.id]);
+  const self={key:'lone',chip:'Планеты без звезды'};
+  function words(w){const q=w.rogue;w.title=said(q.name);w.sub=T('планета без звезды');w.line=T(TOLD[w.id]);w.find=[w.title,w.sub,q.name.en,w.id,w.id.replace(/-/g,' ')].join(' ').toLowerCase();
     w.caption=T(glows(q)?'Планета светится сама, рисунок облаков рассчитан':'Вид рассчитан. Света здесь почти нет, он усилен');w.notes={heat:tag(q,'heat'),size:tag(q,'radius'),mass:T('измерено')};return w;}
   // Its face on the wheel: an ember that shines all round, or a ball the Milky Way hardly lights.
   function portrait(w){
@@ -32,7 +33,7 @@ const make=({T,fmt,near2})=>{
     else for(let i=0;i<16;i++){const a=i*2.4,d=r*.9*Math.sqrt((i+.5)/16);g.fillStyle=i%2?'#ffffff12':'#00000040';g.beginPath();g.arc(m+d*Math.cos(a),m+d*Math.sin(a),4+i%5*3,0,7);g.fill();}
     g.restore();if(!glows(q)){g.strokeStyle='#8fa3c840';g.lineWidth=2;g.beginPath();g.arc(m,m,r-1,-2.6,-.4);g.stroke();}
     return c.toDataURL('image/png');}
-  const worlds=s=>s.rogues.map((q,i)=>{const w=words({id:q.id,set:'far',kind:'planet',rogue:q,parent:null,order:99+i,moons:0,gassy:!!q.gas,starK:5772,starL:null,radiusKm:q.radiusEarth*EARTH,meanC:q.kelvin?q.kelvin-273.15:undefined,gravity:q.gas?undefined:q.massEarth/q.radiusEarth**2,
+  const worlds=s=>s.rogues.map((q,i)=>{const w=words({id:q.id,set:'far',kind:'planet',deep:self,rogue:q,kids:[],parent:null,order:99+i,moons:0,gassy:!!q.gas,starK:5772,starL:null,radiusKm:q.radiusEarth*EARTH,meanC:q.kelvin?q.kelvin-273.15:undefined,gravity:q.gas?undefined:q.massEarth/q.radiusEarth**2,
       ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY],year:q.year,links:q.sources.map(s=>s.url)});let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});return w;});
   function cells(w,cell){
     const q=w.rogue,off=(a,x)=>a?T('от {a} до {b}',{a:near2(x-a[0]),b:near2(x+a[1])}):'',big=q.massEarth>30?JUPITER:1;
@@ -63,7 +64,7 @@ const make=({T,fmt,near2})=>{
     row('Возраст',q.ageMyr&&T('{n} млн лет',{n:fmt(q.ageMyr)}),T('оценка'));row('Расстояние от нас',T('{n} св. лет',{n:fmt(+w.ly.toPrecision(3))}),tag(q,'place'));row('Звезда',T('нет'),'');row('Открыта',String(q.year),T(q.kelvin?'Прямой снимок':'Микролинзирование'));
     el.innerHTML=`<section class="far-paper"><p class="kind">${esc(w.sub)}</p><h2>${esc(w.title)}</h2><p>${esc(w.line)}</p><p>${esc(T(q.kelvin?'Откуда берутся такие планеты, пока неизвестно. Одни могли сжаться из облака газа сами, как маленькие звёзды, другие выбросило из их планетных систем.':'Своего света от неё не видно. Планета прошла точно перед далёкой звездой, её тяжесть ненадолго собрала свет этой звезды, как линза, и звезда стала ярче. По длине и форме вспышки посчитали массу.'))}</p><dl>${out.join('')}</dl>
 <p class="fine">${esc(T('Не измерено, нарисовано: {list}.',{list:q.drawn.map(k=>T(MADE[k])).join(', ')}))}</p><p class="ways">${q.sources.map(s=>`<a href="${esc(s.url)}">${esc(s.title)}</a>`).join('')}</p></section>`;}
-  return {worlds,words,cells,draw,paper};
+  return Object.assign(self,{worlds,words,cells,draw,paper});
 };
 if(typeof module!=='undefined')module.exports=make;else root.GenesisRogues=make;
 })(this);

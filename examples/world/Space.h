@@ -20,7 +20,7 @@ inline Vec turned(Vec v, Vec about, double angle) {
 }
 
 struct Body {
-    enum Look { Point, Star, Giant, Globe, Rock, Hole, Neutron };
+    enum Look { Point, Star, Giant, Globe, Rock, Hole, Neutron, Place };      // Place: light-years of stars or gas one flies into; radius: its middle, where the wheel ends, fit: how much wider all of it is
     std::string id;
     int parent=-1;                          // -1: the middle of the system
     Look look=Point;
@@ -81,6 +81,8 @@ struct Space {
     int companion(int hole) const { for (std::size_t k=0;k<bodies.size();++k) if (bodies[k].parent==hole && bodies[k].look==Body::Star) return int(k); return -1; }
     /// Neutron stars and black holes: they bend the light, their own layers draw them.
     bool heavy(int i) const { return i>=0 && (bodies[std::size_t(i)].look==Body::Hole || bodies[std::size_t(i)].look==Body::Neutron); }
+    /// A cluster of stars or a nebula: nothing to stand on and no ball to draw, a layer of its own draws it (Clusters.h, Nebulae.h).
+    bool airy(int i) const { return i>=0 && bodies[std::size_t(i)].look==Body::Place; }
     /// A star, also a dead one that shines: planets may go round it.
     static bool shines(const Body& b) { return b.look==Body::Star || b.look==Body::Neutron; }
     /// The middle of the system: a star or a black hole.

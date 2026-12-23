@@ -137,11 +137,11 @@ public:
             s.x=dot(v,view.axes.x)/(z*th*asp)+view.lens[0]; s.y=dot(v,view.axes.y)/(z*th)+view.lens[1]; s.px=radius/s.far*scale; s.in=std::fabs(s.x)<1 && std::fabs(s.y)<1; return s;
         };
         std::vector<int> large;
-        for(std::size_t i=0;i<n;++i) { seen[i]=project(view.from(worlds,int(i))*-1,space.bodies[i].radius); if(seen[i].px>3 || seen[i].far<space.bodies[i].radius*300) large.push_back(int(i)); }
+        for(std::size_t i=0;i<n;++i) { seen[i]=project(view.from(worlds,int(i))*-1,space.bodies[i].radius); if(!space.airy(int(i)) && (seen[i].px>3 || seen[i].far<space.bodies[i].radius*300)) large.push_back(int(i)); }
         const auto gap=[&](const Seen& a, const Seen& b) { return std::hypot((a.x-b.x)*width/2,(a.y-b.y)*height/2); };
         for(std::size_t i=0;i<n;++i) {
             const Seen& s=seen[i]; const auto& b=space.bodies[i]; const bool end=int(i)==to || int(i)==from; if(!s.in || b.gone) continue;
-            double k=space.heavy(int(i)) ? 1-smooth(1.5,4,s.px*2.6) : 1-smooth(height*.1,height*.2,s.px);       // nothing is written over the shadow of a hole once it is seen
+            double k=space.airy(int(i)) ? 1-smooth(height*.25,height*.6,s.px*b.fit) : space.heavy(int(i)) ? 1-smooth(1.5,4,s.px*2.6) : 1-smooth(height*.1,height*.2,s.px);       // nothing is written over the shadow of a hole once it is seen
             for(const int j:large) if(j!=int(i) && seen[std::size_t(j)].far<s.far) {    // close to a body its outline is wider than its radius: ask the ray
                 const Vec& c=seen[std::size_t(j)].at; const double t=dot(c,s.at)/s.far; if(t>0 && length(c-s.at*(t/s.far))<space.bodies[std::size_t(j)].radius) k=0;
             }
@@ -152,7 +152,7 @@ public:
                 apart(b.parent); apart(to); apart(from); if(view.galaxy>.01 && b.parent>=0) k=0;
             }
             if(k<=.01) continue;
-            const bool star=b.look==world::Body::Star || space.heavy(int(i)), planet=!star && b.look!=world::Body::Point && (b.parent<0 || world::Space::shines(space.bodies[std::size_t(b.parent)]));
+            const bool star=b.look==world::Body::Star || space.heavy(int(i)) || space.airy(int(i)), planet=!star && b.look!=world::Body::Point && (b.parent<0 || world::Space::shines(space.bodies[std::size_t(b.parent)]));
             out.push_back({int(i),float(s.x*.5+.5),float(.5-s.y*.5),float(s.px),float(k),int(i)==to ? 0 : int(i)==from ? 1 : star ? 2 : planet ? 3 : 4});
         }
         if(view.galaxy>.2) { const Seen s=project(kGalaxyCentre*(kHub*1000*kPc)-eye_,0); if(s.in) out.push_back({-1,float(s.x*.5+.5),float(.5-s.y*.5),0,float(smooth(.2,.6,view.galaxy)),2}); }
