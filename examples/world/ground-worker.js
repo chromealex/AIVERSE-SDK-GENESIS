@@ -9,7 +9,7 @@ async function pixels(blob, most = Infinity) {
 }
 
 // Measured heights: planet/Heights.h names what a tile lacks, here it is downloaded and unpacked.
-const measured = {}, loading = new Map(), users = new Map();      // users: the tasks that wait for a download
+const measured = {}, loading = new Map(), users = new Map(), gone = new Set();      // users: the tasks that wait for a download
 const OFF = 'nobody waits for it';
 let quiet = 0, bad = 0;
 const inflate = async b => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
@@ -64,13 +64,15 @@ function bring(body, name, task) {
   })().finally(() => { if (loading.get(key) === t) { loading.delete(key); users.delete(key); } });
   loading.set(key, t); users.set(key, own); return t;
 }
-/// Everything the tile needs is at hand, or the net is silent and the map alone has to do.
+/// Everything the tile needs is at hand (true), or the net is silent and the map alone has to do (false). What a server says it does not have is no loss.
 async function at(body, face, level, x, y, task) {
-  if (!measured[body]) return;
+  if (!measured[body]) return true;
+  const lacks = () => ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y)).split('\n').filter(n => n && !gone.has(body + ' ' + n));
   for (let i = 0; i < 6; i++) {      // the pictures of plots are the site's own: they come though the archives are silent
-    const still = performance.now() <= quiet, list = ground.UTF8ToString(ground._world_lacks(bodies[body], face, level, x, y)).split('\n').filter(n => still ? n.startsWith('plot/') : n); if (!list.length) return;
-    const lost = (await Promise.allSettled(list.map(n => bring(body, n, task)))).filter(r => r.status === 'rejected' && r.reason !== OFF).length; if (task.off) throw OFF; if (lost && ++bad > 3) { bad = 0; quiet = performance.now() + 15000; }
+    const still = performance.now() <= quiet, all = lacks(), list = still ? all.filter(n => n.startsWith('plot/')) : all; if (!list.length) return !all.length;
+    const lost = (await Promise.allSettled(list.map(n => bring(body, n, task)))).filter((r, k) => { if (r.status !== 'rejected' || r.reason === OFF) return false; if (/: 4(?!08|29)\d\d$/.test(r.reason && r.reason.message)) gone.add(body + ' ' + list[k]); return true; }).length; if (task.off) throw OFF; if (lost && ++bad > 3) { bad = 0; quiet = performance.now() + 15000; }
   }
+  return !lacks().length;
 }
 
 // ---- cities (Cities.h, docs/cities.md). What lies on the site: `cities/`; any other settlement comes straight from the vector
@@ -253,12 +255,14 @@ async function work(m) {
     let bytes = new Uint8Array(0); try { bytes = await landmark(m.body, m.face, m.level, m.x, m.y, m); } catch (x) { if (x === OFF) throw x; console.warn('landmarks: ' + x.message); }
     postMessage({ ...m, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
   }
-  await at(m.body, m.face, m.level, m.x, m.y, m);
+  const whole = await at(m.body, m.face, m.level, m.x, m.y, m);
   if (m.grow) {
     const name = new TextEncoder().encode(m.grow + '\0'), at = g._malloc(name.length); g.HEAPU8.set(name, at);
     const n = g._world_grow(at, bodies[m.body], m.face, m.level, m.x, m.y), from = g._world_grown(), bytes = g.HEAPU8.slice(from, from + n); g._free(at);
     postMessage({ ...m, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
   }
+  // Beside tiles with measured heights one from the map alone stands metres higher or lower: a mosaic of land and water. The coarser one stays instead.
+  if (!whole && m.hold) { postMessage({ ...m, later: true, heap: g.HEAPU8.length }); return; }
   const t = performance.now(), p = g._world_sheet(bodies[m.body], m.face, m.level, m.x, m.y), s = sheet(p, g._world_sheet_size());
-  postMessage({ ...m, sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
+  postMessage({ ...m, whole, sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
 };

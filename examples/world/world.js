@@ -299,7 +299,10 @@ function pulsar(q, epoch, infos) {
   const ball = s => ({ id: s.id, radius: s.radiusKm * 1000, look: 'neutron', flat: 0, gain: 1, color: [.3, .3, .3], kelvin: s.kelvin, gravity: 1.327e20 * s.massSun / (s.radiusKm * 1000) ** 2, light: heatOf(4e4), fit: 4, neutron: s });
   const out = [{ ...ball(q), parent: -1, pole: q.pole, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) }], m = q.mate;
   if (m) out.push(m.kind === 'neutron' ? { ...ball({ lean: q.lean, spots: [], ...m }), parent: 0, pole: q.pole, ...way(m) } : { id: m.id, parent: 0, radius: m.radiusKm ? m.radiusKm * 1000 : m.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [q.pole[0], q.pole[1], 0, 4], color: [1, 1, 1], kelvin: m.kelvin, gravity: 274 * m.massSun / (m.radiusKm ? m.radiusKm / 695700 : m.radiusSun) ** 2, light: heatOf(m.kelvin), ...way(m) });
-  for (const p of q.planets || []) { const g = infos[p.id]; out.push({ id: p.id, parent: 0, radius: p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: [.2, .18, .16], pole: [q.pole[0], q.pole[1], 0, 360 / ((g && g.dayHours || 24) / 24)], info: g, ...way(p) }); }
+  for (const p of q.planets || []) { const g = infos[p.id]; let more = {};
+    // A planet of gas as in other(). One that the pulsar's gamma rays heat shines by itself, by day; no light falls on it that an eye would see.
+    if (p.gas && window.GenesisGas) { const { dayHours, map, ...look } = GenesisGas.of(p, { kelvin: 6000 }); more = { ...look, look: 'giant', sunlight: p.gas.fluxEarth, map: { width: map.width, height: map.height, data: map.rgba } }; if (p.glow) more.glow = p.glow; if (p.tint) for (let i = 0; i < map.rgba.length; i += 4) { const v = .3 * map.rgba[i] + .6 * map.rgba[i + 1] + .1 * map.rgba[i + 2]; for (let k = 0; k < 3; k++) map.rgba[i + k] = v * p.tint[k]; } }
+    out.push({ id: p.id, parent: 0, radius: p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: [.2, .18, .16], pole: [q.pole[0], q.pole[1], 0, 360 / ((g && g.dayHours || p.gas && p.gas.hours || 24) / 24)], ...(p.days < 5 && { pole: [q.pole[0], q.pole[1], 0, 0], faces: true }), info: g, ...way(p), ...more }); }
   return out;
 }
 
@@ -334,6 +337,7 @@ async function mount(canvas, o) {
     // A heap never gets smaller: one that has swollen over a town is let go in a quiet minute, once a fresh worker holds the same bodies.
     else if (pool.length === few && !hired.size && !packs.size && (calm || far && load < few)) { const old = pool.find(w => w.heap > 1.4 * Math.max(w.fresh || 0, 9e7)); if (old) { const w = hire(); w.old = old; w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); } }
   };
+  const poor = new Set(), name = t => [t.body, t.face, t.level, t.x, t.y].join();      // tiles drawn from the map alone, for want of measured heights
   // What did not come is named in the log and asked for again, later each time; the line of loading speaks of it from the second failure on and falls
   // silent once it has come. What the server does not have, or what has failed eight times, is given up: `over` says what then.
   const missed = new Map(), came_ = key => { const t = missed.get(key); if (t) { clearTimeout(t.timer); missed.delete(key); } };
@@ -352,7 +356,10 @@ async function mount(canvas, o) {
     const next = () => { while (going < 6 && queue.length) run(queue.shift()); };
     const run = async t => {
       going++; const first = server; t.runs = true;
-      try { try { t.got = await load(SERVERS[first] + t.name, t); } catch (e) { if (!t.asks.size) throw e; t.stop = new AbortController(); t.got = await load(SERVERS[1 - first] + t.name, t); server = 1 - first; } if (all.get(t.name) === t) kept += t.got[0].byteLength; }
+      try { try { t.got = await load(SERVERS[first] + t.name, t); } catch (e) { if (!t.asks.size) throw e; t.stop = new AbortController();
+        // A refusal counts as "there is no such tile" only when both doors refuse.
+        t.got = await load(SERVERS[1 - first] + t.name, t).catch(x => { throw /: 4\d\d$/.test(e.message) ? x : e; }); server = 1 - first;
+      } if (all.get(t.name) === t) kept += t.got[0].byteLength; }
       catch (e) { t.why = String(e && e.message || e); if (all.get(t.name) === t) all.delete(t.name); }
       going--; for (const { w, id } of t.asks) tell(t, w, id); t.asks.clear(); view.fetched = (view.fetched || 0) + 1;
       for (const [n, x] of all) { if (kept <= most) break; if (x.got) { all.delete(n); kept -= x.got[0].byteLength; } } next();
@@ -379,8 +386,9 @@ async function mount(canvas, o) {
       if (m.failed !== undefined) { const b = m.failed; miss(`maps of ${names[b]}, worker ${w.id}`, m.why, () => { if (opens.has(b) && pool.includes(w)) w.postMessage(opens.get(b)); else came_(`maps of ${names[b]}, worker ${w.id}`); }, () => M._world_bare(b)); return; }
       if (m.dropped) { const t = flying.get(m.dropped); if (t) { landed(w, t.m); if (!t.off && !m.broken) give(w, t.m); } return; }      // wanted again in the meantime: once more
       if (m.grow) { landed(w, m); const name = new TextEncoder().encode(m.grow + '\0'), b = new Uint8Array(m.bytes); heap(name, l => heap(b, p => M._world_give(l, m.body, m.face, m.level, m.x, m.y, p, b.length))); return; }
-      landed(w, m); w.fresh = w.fresh || m.heap; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
-      heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); w.postMessage({ spare: m.sheet }, [m.sheet]);
+      landed(w, m); if (m.later) return;      // the net is silent: asked for again in a while
+      w.fresh = w.fresh || m.heap; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
+      heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); if (m.whole) poor.delete(name(m)); else { poor.add(name(m)); M._world_sheet_poor(m.body, m.face, m.level, m.x, m.y); } w.postMessage({ spare: m.sheet }, [m.sheet]);
     };
     return w;
   };
@@ -430,7 +438,8 @@ async function mount(canvas, o) {
   }
   const text = s => { const b = new TextEncoder().encode(s + '\0'); return heap(b, p => M._world_scene(p)); };
   const owed = new Set(); let shown = false;      // shown: the first picture stands
-  const pixels = async (url, most = 1 << 20) => { const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), k = Math.min(1, most / im.width); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); im.close(); c.width = c.height = 1; return out; };
+  // Pictures that may have alpha go by exact(): Safari's canvas returns their colours brighter, and the slopes of a material lean.
+  const pixels = async (url, most = 1 << 20) => { if (/\.(webp|png)(\?|$)/.test(url)) return smaller(await exact(url), most); const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status); const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), c = document.createElement('canvas'), k = Math.min(1, most / im.width); c.width = im.width * k; c.height = im.height * k; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); im.close(); c.width = c.height = 1; return out; };
   // A canvas keeps colour multiplied by alpha: the dense rings, nearly closed to light, would lose theirs. WebGL gives the bytes as they are.
   /// The bytes of a file, `tell` hears the share that has come. A line that says nothing for twenty seconds is given up.
   const fetched = async (url, tell) => {
@@ -441,13 +450,25 @@ async function mount(canvas, o) {
     } finally { clearTimeout(still); }
     const b = new Uint8Array(got); let at = 0; for (const p of parts) { b.set(p, at); at += p.length; } return b.buffer;
   };
+  let bench = null;      // one context for all pictures: a browser allows few
   const exact = async url => {
-    const r = await fetch(url); if (!r.ok) throw new Error(url + ': ' + r.status);
-    const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), g = document.createElement('canvas').getContext('webgl2'); if (!g) return pixels(url);
-    g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); g.bindFramebuffer(g.FRAMEBUFFER, g.createFramebuffer());
-    g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, g.getParameter(g.TEXTURE_BINDING_2D), 0);
-    const wide = im.width, high = im.height, data = new Uint8Array(wide * high * 4); g.readPixels(0, 0, wide, high, g.RGBA, g.UNSIGNED_BYTE, data); g.deleteTexture(g.getParameter(g.TEXTURE_BINDING_2D)); im.close(); g.canvas.width = g.canvas.height = 1; const lose = g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+    const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status);
+    const im = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), wide = im.width, high = im.height;
+    if (!bench || bench.isContextLost()) bench = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('webgl2');
+    const g = bench; if (!g) { const c = Object.assign(document.createElement('canvas'), { width: wide, height: high }).getContext('2d', { willReadFrequently: true }); c.drawImage(im, 0, 0); im.close(); return c.getImageData(0, 0, wide, high); }
+    const from = g.createTexture(), to = g.createFramebuffer(); g.bindTexture(g.TEXTURE_2D, from); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im); g.bindFramebuffer(g.FRAMEBUFFER, to);
+    g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, from, 0);
+    const data = new Uint8Array(wide * high * 4); g.readPixels(0, 0, wide, high, g.RGBA, g.UNSIGNED_BYTE, data); g.deleteFramebuffer(to); g.deleteTexture(from); im.close();
     return { data, width: wide, height: high };
+  };
+  const smaller = (p, most) => {
+    let { data, width, height } = p;
+    for (; width > most && !(width & 1) && !(height & 1); width /= 2, height /= 2) {      // by halves, the bytes as they are
+      const w = width / 2, h = height / 2, o = new Uint8Array(w * h * 4), row = width * 4;
+      for (let y = 0, k = 0; y < h; y++) for (let x = 0, a = y * 2 * row; x < w; x++, a += 8) for (let c = 0; c < 4; c++, k++) o[k] = (data[a + c] + data[a + 4 + c] + data[a + row + c] + data[a + row + 4 + c] + 2) >> 2;
+      data = o;
+    }
+    return { data, width, height };
   };
   // A large picture goes over in squares, for a canvas of all of it is more than a phone allows; half the size where memory is short.
   const photo = async (body, url, first) => {
@@ -523,7 +544,10 @@ async function mount(canvas, o) {
   const page = {
     lean: !!o.lean, pixels: o.pixels || (SPARE ? 5e5 : o.lean ? 1.2e6 : 3e6),
     room: () => pool.length * (net() ? 8 : 3) - pool.reduce((n, w) => n + w.jobs, 0),
-    wish(body, face, level, x, y, rank = 0) { if (!there(body)) return waiting.push([body, face, level, x, y, rank]); give(hand(face, level, x, y), { body, face, level, x, y, rank }); },
+    wish(body, face, level, x, y, rank = 0) { if (!there(body)) return waiting.push([body, face, level, x, y, rank]);
+      // Under a tile whose heights came one that lacks its own waits, and so does a second try of one drawn without them.
+      const up = { body, face, level: level - 1, x: x >> 1, y: y >> 1 };
+      give(hand(face, level, x, y), { body, face, level, x, y, rank, hold: poor.has(name({ body, face, level, x, y })) || (level > 3 && !poor.has(name(up))) }); },
     grow(layer, body, face, level, x, y, rank = 0) { if (!there(body)) return false; const w = layer === 'cities' && face > 3 && face < 6 ? pool[face === 5 && !level ? ((x >> 2) * 31 + (y >> 2)) % pool.length : (x * 31 + y) % pool.length] : pool.reduce((a, b) => b.jobs < a.jobs ? b : a); give(w, { grow: layer, body, face, level, x, y, rank }); return true; },
     /// It has left the picture. The worker says so when it has let go; if it is wanted again before that, it stays.
     drop(layer, body, face, level, x, y) { const t = flying.get([layer, body, face, level, x, y].join()); if (t && !t.off) { t.off = true; t.w.postMessage({ drop: t.m.key }); } else if (!t) for (let i = waiting.length; i-- > 0;) if (!layer && waiting[i].slice(0, 5).join() === [body, face, level, x, y].join()) waiting.splice(i, 1); },
@@ -704,7 +728,7 @@ async function mount(canvas, o) {
     if (h) return coming[h.id] = coming[h.id] || (async () => { await starJs(); const list = pit(h, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[h.id]; throw e; });
     const n = (await neutrons()).find(q => [q, q.mate, ...q.planets || []].some(b => b && b.id === id));
     if (n) return coming[n.id] = coming[n.id] || (async () => {
-      const infos = {}, urls = {}; await Promise.all([starJs(), ...(n.planets || []).map(async p => { const u = urls[p.id] = HERE + 'neutrons/' + p.id + '/'; infos[p.id] = await json(u + 'globe.json').catch(() => null); })]);
+      const infos = {}, urls = {}; await Promise.all([starJs(), (n.planets || []).some(p => p.gas) && !window.GenesisGas && once('gas.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'gas.js'; s.onload = ok; s.onerror = () => no(new Error('gas.js')); document.head.append(s); })).catch(e => console.warn('world: ' + e.message)), ...(n.planets || []).filter(p => !p.gas).map(async p => { const u = urls[p.id] = HERE + 'neutrons/' + p.id + '/'; infos[p.id] = await json(u + 'globe.json').catch(() => null); })]);
       const list = pulsar(n, scene.epoch, infos), first = scene.bodies.length; for (const b of list) { if (b.info) { known(b, b.info); globes[names.length] = urls[b.id]; } names.push(b.id); }
       scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first });
     })().catch(e => { delete coming[n.id]; throw e; });
@@ -804,8 +828,10 @@ async function mount(canvas, o) {
     fetch(id, on) { const n = ++asked; this.coming = join(id).then(() => { if (n === asked) on(); }, e => { console.warn('world: ' + e.message); throw e; }); this.coming.catch(() => {}); return this; },
     /// To another body or place: out until both are in the picture, across, and in. Without a place: its overview. A planet of another star is fetched
     /// first; `coming` is done when the way there has begun.
-    /// Over the rings or among their blocks: {planet, name, distance (m, to the nearest block), radiusKm (from the axis), height (m over their plane), open (share of light through), drawn (how many times denser than it is the dust is shown from afar)}, else null.
-    get ring() { const p = M._world_ring() >> 3, [on, distance, r, height, open] = M.HEAPF64.subarray(p, p + 5); if (!on) return null; const planet = this.state().body, km = r / 1000; return { planet, name: ringName(planet, km), drawn: { neptune: 10, jupiter: 4000 }[planet] || 1, distance, radiusKm: km, height, open }; },
+    /// Over the rings or among their blocks: {planet, name, distance (m, to the nearest block), radiusKm (from the axis), height (m over their plane), open (share of light through), drawn (how many times denser than it is the dust is shown from afar), flow (seconds of the rings in one here)}, else null.
+    get ring() { const p = M._world_ring() >> 3, [on, distance, r, height, open, flow] = M.HEAPF64.subarray(p, p + 6); if (!on) return null; const planet = this.state().body, km = r / 1000; return { planet, name: ringName(planet, km), drawn: { neptune: 10, jupiter: 4000 }[planet] || 1, distance, radiusKm: km, height, open, flow }; },
+    /// How fast the rings go round, and the planet, its moons and the light with them, while the camera is there: 1 is true time, 20 at first; within a metre of a block it is true anyway.
+    flow(rate = 20) { M._world_flow(rate); return this; },
     /// How many times a world was asked for: tells whether somebody chose another one meanwhile.
     get asked() { return asked; }, canvas,
     show(id, fly = true) { if (!names.includes(id) || bare(id)) return this.fetch(id, () => this.show(id, fly)); asked++; this.coming = null; if (id === 'saturn-rings' || id === 'uranus-rings') return this.rings(id, fly);
