@@ -3,6 +3,7 @@
 #include "FaunaPlace.h"
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
+#include "../planet/Iceberg.h"
 #include "../planet/Imagine.h"
 #include "../planet/MoonHeights.h"
 #include "../planet/Tracks.h"
@@ -57,6 +58,7 @@ constexpr Grow kGrow[]{
     {"smokes",world::growTape},
     {"plumes",world::growTape},
     {"floes",world::Keels::grow},
+    {"bergs",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { planet::growBerg(t,out); }},
     {"pack",world::Rafts::grow},
     {"stones",planet::Scree::grow},
     {"undersea",world::growBed},
@@ -286,6 +288,8 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     // Land below the sea that no sea reaches: there the level lies under the ground instead.
     static bool sunken[W*W]; const planet::Heights* measured=!dry && low<0 && high>-450 && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
     for (int k=0;k<W*W;++k) sunken[k]=measured && heights[k]<0 && heights[k]>-450 && measured->sunken(planet::normalize(points[k]));
+    // A few texels beside the outline of a basin are no sea: where there is one, it takes more than a two hundredth of some tile.
+    bool coast=false; if (low<0 && !dry) { int wet=0; for (int k=0;k<W*W && !coast;++k) if (heights[k]<-.2 && !sunken[k] && !lake[k] && !(measured && heights[k]>-450 && measured->rim(planet::normalize(points[k])))) coast=++wet>W*W/200; }
     const auto brim=[&](int k) { return sunken[k] ? heights[k]-std::max(shore,5.) : sea; };
     bool seen=false; for (int j=0;j<=N && !seen;++j) for (int i=0;i<=N;++i) seen|=cover[at(i,j)].seen>0;
     const auto byte=[&](float v) { return std::uint8_t(std::lround((v/most*.5f+.5f)*254)); };
@@ -321,7 +325,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     for (int i=0;i<=M;++i) o.knots[n++]=knot(0,M-i,skirt);
     const auto put=[](double* d, Vec v) { d[0]=v.x; d[1]=v.y; d[2]=v.z; };
     put(o.centre,centre); put(o.across,across); put(o.along,along);
-    o.reach=reach; o.low=float(low); o.high=float(high); o.slope=most; o.seen=seen; o.folded=folded;
+    o.reach=reach; o.low=float(low); o.high=float(high); o.slope=most; o.seen=seen; o.coast=coast; o.folded=folded;
     return &o;
 }
 // ---- cities: examples/world/Cities.h, docs/cities.md

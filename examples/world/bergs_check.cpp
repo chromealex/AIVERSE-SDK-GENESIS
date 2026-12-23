@@ -2,6 +2,7 @@
 //   genesis_bergs_check OUT.jpg LAT LON HEIGHT PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT [SUN_AZIMUTH]]
 // AT="LENGTH DISTANCE" in the environment: the eye goes to the nearest berg at least so long and stands so far from it.
 // ICE=SHARE: that much of the sea lies under floes, 0..1; their lower side is drawn (Floes.h), their tops belong to the viewer's ground.
+// HAUNT=1: bergs where they are known to go on the Earth (planet/Bergways.h), in an open sea, instead of everywhere.
 // HEIGHT: of the eye over the still sea, below zero under it. PITCH: degrees above the horizon. SUN_AZIMUTH: from the way looked at.
 #include "Air.h"
 #include "Bergs.h"
@@ -55,7 +56,7 @@ int main(int argc, char** argv) {
 
     gw::CloudAir air; gw::AirModel am; am.ozone=true; gw::CloudAir::Block scene{};
     gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); }},[](Vec, double) { return -4000.0; }); sea.instant(true); sea.set(3,model);
-    gw::Bergs bergs({gw::airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return 1.; }\n",gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { air.bind(d,0,scene); },[](Vec) { return gw::Bergs::Water{-4000,.3}; },{}}); bergs.instant(true); bergs.set(3);
+    gw::Bergs bergs({gw::airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return 1.; }\n",gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { air.bind(d,0,scene); },[](Vec d) { return std::getenv("HAUNT") ? gw::Bergs::Water{-4000,0,gp::bergHaunt(d)} : gw::Bergs::Water{-4000,.3}; }}); bergs.instant(true); bergs.set(3);
     // A deep sea with as much ice everywhere, for the floes.
     const double share=std::getenv("ICE") ? std::atof(std::getenv("ICE")) : 0;
     gp::Look look; look.radiusM=f.radius; look.sea=look.earth=true; look.seed=7;
@@ -75,7 +76,7 @@ int main(int argc, char** argv) {
             if (const char* wall=std::getenv("WALL")) { const double room=std::atof(wall); Vec p=up*(f.radius+alt); const Vec go=e*std::sin(heading)+n*std::cos(heading);
                 for (int i=0;i<4000;++i) { const Vec q=bergs.push(p,room); if (gp::length(q-p)>1e-3) break; p=gp::normalize(p+go*.1)*(f.radius+alt); }
                 // SWIM=1: a diver at full speed against it for a minute; how close it comes and whether it ever is inside.
-                if (std::getenv("SWIM")) { gw::Dive d; d.start(0,p*(1/gp::length(p)),alt,heading,0,false); d.stroke(1,0,true); double worst=0, along=0; const Vec from=p;
+                if (std::getenv("SWIM")) { gw::Dive d; d.start(0,p*(1/gp::length(p)),alt,heading,0,false); d.stroke(1,0,0,true); double worst=0, along=0; const Vec from=p;
                     for (int k=0;k<3600;++k) { d.step(1/60.,f.radius,[](Vec) { return -900.; },[&](Vec q) { return bergs.push(q,.5); }); const Vec q=d.eye(f.radius); worst=std::max(worst,gp::length(bergs.push(q,.5)-q)); along=gp::length(q-from); }
                     std::printf("swam %.0f m, at most %.3f m into the half metre before the ice, ",along,worst); }
                 const Vec way=b.at-u*gp::dot(b.at-p,u)-p; const auto up_=gp::normalize(p); heading=std::atan2(gp::dot(way,e),gp::dot(way,n)); to=heading+arg(10,50)*rad; up=up_; f.altitude=gp::length(p)-f.radius; std::printf("eye %.2f m high, ",f.altitude); stand(); f.eye=p; gaze(); } }
