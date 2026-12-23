@@ -62,7 +62,8 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         asked_=true; ready_=noise_.step(dev,instant_ ? 1<<30 : 6); const auto i=stars_.find(f.body); if (!ok_ || i==stars_.end()) return;      // until the noise is made the star shines without its pattern: never a black ball
         Star& s=i->second; const auto& q=s.spec; s.slow=neutron::slower(q.turn,f.altitude,q.radius);
-        const double turn=q.turn>0 ? q.turn : 7; s.phase=std::fmod(s.phase+2*kPi*std::min(double(f.dt),.1)/(turn*s.slow),2*kPi); s.age=std::fmod(s.age+std::min(double(f.dt),.1),4096.);
+        const double turn=q.turn>0 ? q.turn : 7; s.phase=std::fmod(s.phase+2*kPi*std::min(double(f.dt),.1)/(turn*s.slow),2*kPi); s.age=std::fmod(s.age+std::min(double(f.dt),.1),3600.);      // whole numbers of everything that runs by it
+        flow(s,f,std::min(double(f.dt),.1));
         // From several places at once only the one at hand has its cloud.
         if (ready_ && q.nebula.kind!=NebulaSpec::None) { s.cloud=nebula_.draw(dev,f.body,q.nebula,noise_,Lens::of(f),f.eye,f.width,f.height); s.outside=Nebula::outside(q.nebula,length(f.eye)); }
         const double R=q.wide(), r=std::max((q.radius+std::max(f.altitude,.5))/q.metre,R*(1+1e-6)), edge=neutron::edge(R,r);
@@ -88,8 +89,8 @@ public:
 private:
     static constexpr int kBent=192;
     struct View { float lens[4]; float4 x, y, z; float clip[4]; float4 more; };
-    struct Block { float4 out, ray, size, turn, magnet, look, at[6], spot[4], heat[4]; };       // as kBlocks
-    struct Star { NeutronSpec spec; Block block{}; double phase=0, age=0, slow=1; gfx::TextureHandle cloud; bool outside=false; };
+    struct Block { float4 out, ray, size, turn, magnet, look, at[6], bend[7], spot[4], heat[4]; };       // as kBlocks
+    struct Star { NeutronSpec spec; Block block{}; double phase=0, age=0, slow=1; Vec flow[6]{}; gfx::TextureHandle cloud; bool outside=false; };
 
     static double reach(const NeutronSpec& s) { return std::max(s.turn>0 ? neutron::cylinder(s.turn)*4 : 0,s.radius*40); }
     void block(Star& s, const Frame& f, double R, double r, double edge) const {
@@ -105,9 +106,20 @@ private:
         double facing=0; if (q.turn>0) { const double back=std::min(eye/b.size.w,50.); const Vec e=own(out); const double a=back, x=e.x*std::cos(a)-e.z*std::sin(a), z=e.x*std::sin(a)+e.z*std::cos(a); (void)z;
             const double along=std::fabs(x*std::sin(q.lean)+e.y*std::cos(q.lean)), off=std::acos(std::min(along,1.)); facing=std::exp(-off*off/(b.size.z*b.size.z*1.4)); }
         b.look={float(far),float(unseen_ && q.turn>0 ? q.dim*gone : 0),float(unseen_ && q.field ? gone : 0),float(facing*(unseen_ ? 1 : 0))};
-        const double box[6]={q.radius*1.7,q.radius*.31,460,57,7.1,.83}; const Vec ground=own(out)*q.radius;
-        for (int i=0;i<6;++i) { const auto part=[&](double v) { v=v/box[i]+q.seed%17*.0571*(i+1); return float(v-std::floor(v)); }; b.at[i]={part(ground.x),part(ground.y),part(ground.z),float(1/box[i])}; }
+        // Noise repeats after one box: only what is read at whole multiples of its place may be cut at one, so the bending, wider than its box, has a place of its own.
+        const Vec ground=own(out)*q.radius;
+        const auto place=[&](double box, double shift, Vec moved) { const auto part=[&](double v, double m) { v=v/box+shift+m; return float(v-std::floor(v)); }; return float4{part(ground.x,moved.x),part(ground.y,moved.y),part(ground.z,moved.z),float(1/box)}; };
+        for (int i=0;i<6;++i) { const double box=boxOf(q,i), shift=q.seed%17*.0571*(i+1); b.at[i]=place(box,shift,s.flow[i]); if (i>1) b.bend[i]=place(box/kBend,shift*kBend,s.flow[i]*(-.6)); if (i<3) b.bend[i<2 ? i : 6]=place(box/1.3,shift,{}); }
         for (int i=0;i<4;++i) { const auto& p=q.spots[std::size_t(i)]; b.spot[i]=pack(Vec{std::sin(p.low)*std::cos(p.lon),std::cos(p.low),-std::sin(p.low)*std::sin(p.lon)},p.wide); b.heat[i]={float(p.heat),float(p.inner),0,0}; }
+    }
+    static constexpr double kBend=.37;
+    static double boxOf(const NeutronSpec& q, int i) { return std::array{q.radius*1.7,q.radius*.31,460.,57.,7.1,.83}[std::size_t(i)]; }
+    /// The pattern lives without going anywhere: the noise is a volume, the ground cuts it, and the cut goes down through it. What is seen
+    /// swells, parts and closes in place. The way is added up step by step, so neither a turn of the star nor a flight makes it leap.
+    static void flow(Star& s, const Frame& f, double dt) {
+        if (!(length(f.eye)>0)) return; const Vec o=normalize(f.eye); const double c=std::cos(s.phase), n=std::sin(s.phase); const Vec down{o.x*c-o.z*n,o.y,o.x*n+o.z*c};
+        constexpr double pace[6]={0,0,.0025,.004,.006,.009};      // boxes a second: the wider, the slower
+        for (int i=2;i<6;++i) { Vec& at=s.flow[i]; at=at+down*(pace[i]*dt); }
     }
     void bind(gfx::Device& dev, const Star& s, const Frame& f) {
         const Lens l=Lens::of(f); View v{}; std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z);
@@ -127,6 +139,7 @@ layout(std140) uniform U3 {
   vec4 nMagnet;   // sine and cosine of the lean of the magnetic axis; a magnetar; how many spots
   vec4 nLook;     // how far beams go, radii; their light; that of the field; does a beam hit the eye
   vec4 nAt[6];    // the ground under the eye in the boxes of noise, 1/box
+  vec4 nBend[7];  // the same for the wide noise that bends the threads; 0, 1 and 6: for the cracks of a magnetar
   vec4 nSpot[4];  // middle, radius
   vec4 nHeat[4];  // heat, hole of a ring
 };
@@ -155,10 +168,10 @@ void main(){
   for(int i=0;i<int(nMagnet.w);i++){ float g=2.*asin(min(length(ns-nSpot[i].xyz)*.5,1.)), w=nSpot[i].w, soft=w*.16+foot/nSize.x, jag=(w1-.5)*w*.5; float in_=smoothstep(w+soft,w-soft,g+jag); if(nHeat[i].y>0.) in_*=smoothstep(nHeat[i].y-soft,nHeat[i].y+soft,g+jag); T=mix(T,nHeat[i].x*(1.+(w1-.5)*.5),in_); }
   // Close up: threads of the hot thin air, a few centimetres deep, combed by the field, over a crust without a hill higher than a millimetre.
   float grain=0.; vec3 mag=normalize(vec3(nMagnet.x,nMagnet.y,0.)-ns*dot(vec3(nMagnet.x,nMagnet.y,0.),ns)+1e-5);
-  for(int i=2;i<FINE;i++){ float k=nAt[i].w, lod=log2(foot*k*64.), see=1.-smoothstep(2.,4.5,lod); if(see<=0.) continue; vec3 p=nAt[i].xyz+qs*k; vec3 e=p+mag*(textureLod(tex1,p*.37+nTurn.z*.004,0.).g-.5)*.35;
-    float v=textureLod(tex0,e,max(lod,0.)).a, v2=textureLod(tex0,e.zxy+vec3(.3)+nTurn.z*.006,max(lod,0.)).a; grain+=see*((ridge(v,6.)*ridge(v2,4.)-.3)*.34+(v-.5)*.36); }
+  for(int i=2;i<FINE;i++){ float k=nAt[i].w, lod=log2(foot*k*64.), see=1.-smoothstep(2.,4.5,lod); if(see<=0.) continue; vec3 p=nAt[i].xyz+qs*k; vec3 e=p+mag*(textureLod(tex1,nBend[i].xyz+qs*nBend[i].w,0.).g-.5)*.35;
+    float v=textureLod(tex0,e,max(lod,0.)).a, v2=textureLod(tex0,e.zxy+vec3(.3),max(lod,0.)).a; grain+=see*((ridge(v,6.)*ridge(v2,4.)-.3)*.34+(v-.5)*.36); }
   T*=1.+grain*.62;
-  if(nMagnet.z>.5){ float k=0.; for(int i=0;i<3;i++){ vec3 p=nAt[i].xyz+qs*nAt[i].w*1.3; float lod=max(log2(foot*nAt[i].w*83.),0.); float v=ridge(textureLod(tex0,p.yzx,lod).a,30./(1.+lod*2.)); k+=v*v*(i==0?.9:i==1?.6:.3)*(1.-smoothstep(2.5,5.,lod)); } T*=1.+k*(1.1+.5*sin(nTurn.z*.7+w0*20.)); }     // the field of a magnetar strains the crust until it cracks
+  if(nMagnet.z>.5){ float k=0.; for(int i=0;i<3;i++){ vec4 at=nBend[i<2?i:6]; vec3 p=at.xyz+qs*at.w; float lod=max(log2(foot*at.w*64.),0.); float v=ridge(textureLod(tex0,p.yzx,lod).a,30./(1.+lod*2.)); k+=v*v*(i==0?.9:i==1?.6:.3)*(1.-smoothstep(2.5,5.,lod)); } T*=1.+k*(1.1+.5*sin(nTurn.z*.69813170+w0*20.)); }     // the field of a magnetar strains the crust until it cracks
   // The side that comes at the eye is seen hotter, the one that runs away cooler.
   vec3 back=nOut.xyz*s-t*cos(psi), v=vec3(n.z,0.,-n.x)*nSize.y; float g=nTurn.w*sqrt(1.-dot(v,v))/(1.-dot(v,back)*x*1.0);
   float H=T*g/nTurn.w, near=smoothstep(.12,.0008,nRay.w); vec3 c=glow(H*mix(.92,1.2,near))*pow(H,mix(1.7,3.2,near))*(1.+.5*near)*(.28+.72*mix(mu,1.,near*.6));   // over the ground the whole view glows: it goes white hot
@@ -187,9 +200,11 @@ void main(){
   float far=nLook.x; if(nLook.y+nLook.z>.003){
     vec3 p, v; float w=0.; bool in_=r<far;
     if(in_){ p=nOut.xyz*r; v=normalize(t*sa-nOut.xyz*(ca*sqrt(1.-2.*m/r))); w=1.; } else { float b=r*sa, q=far*far-b*b; if(q>0.&&ca>0.){ p=t*(b*ca)+nOut.xyz*(b*sa); p=p*(b/max(length(p),1e-9)); p-=d*sqrt(q); v=d; w=1.; } }
+    // The ground ends the ray: from low over it a step is longer than the way to the horizon and would come out behind.
+    float wall=1e9; if(ball){ float R0=nRay.y, b=r*sa/sqrt(1.-2.*m/r), x=b/R0, mu2=max(1.-x*x,0.), D=nRay.w/r, A=mu2/max(b*b,1e-12), psi=0., was=sqrt(A); for(int i=0;i<8;i++){ float t1=float(i+1)*.125, u=1.-D*(t1-.0625), K=(1.+u)-2.*m*(1.+u+u*u), now=sqrt(A+D*K*t1); psi+=.25*D/max(was+now,1e-9); was=now; } float h=sin(psi*.5); wall=sqrt(nRay.w*nRay.w+4.*r*h*h); }
     if(w>0.){ float core=max(1.,r*.012), k=max(2.*(1.+log(2.*far/core))/float(STEPS),.05), h2=dot(cross(p,v),cross(p,v)), jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uMore.y), R=length(p); vec3 s=seen(p,R); float beam=0., field=0., S=nSize.z, y=shellOf(s,R), gone=0.;
-      for(int i=0;i<STEPS;i++){ float h=k*max(R,core)*(i==0?.8+.2*jit:1.); vec3 f=p*(-3.*m*h2/(R*R*R*R*R)); vec3 p1=p+v*h+f*(.5*h*h); float R1=length(p1); vec3 f1=p1*(-3.*m*h2/(R1*R1*R1*R1*R1)); v+=(f+f1)*(.5*h);
-        vec3 s1=seen(p1,R1); float M=.5*(R+R1); if(R1<1.&&ball) break;
+      for(int i=0;i<STEPS;i++){ float h=min(k*max(R,core)*(i==0?.8+.2*jit:1.),wall-gone); if(h<=0.) break; vec3 f=p*(-3.*m*h2/(R*R*R*R*R)); vec3 p1=p+v*h+f*(.5*h*h); float R1=length(p1); vec3 f1=p1*(-3.*m*h2/(R1*R1*R1*R1*R1)); v+=(f+f1)*(.5*h);
+        vec3 s1=seen(p1,R1); float M=.5*(R+R1); if(R1<.98&&ball) break;
         if(nLook.y>.003){ vec2 e0=s.xy/R, e=s1.xy/R1-e0; float n=length(e), at=n>1e-6?-dot(e0,e)/(n*n):.5, off=n>1e-6?length(e0+e*at):length(e0), g=exp(-off*off/(S*S))*(n>S*.02?S/n*1.7724539*(upTo((1.-at)*n/S)-upTo(-at*n/S)):exp(-pow((.5-at)*n/S,2.)));
           if(g>1e-4){ float z=abs(s.z+s1.z)*.5/M; vec2 e2=(s.xy+s1.xy)*.5/M/S; float flow=textureLod(tex1,vec3(e2*.22+sign(s.z)*.3,log(M)*.55-nTurn.z*.09),0.).g; beam+=g*h/(S*M*1.7724539)*pow(M/core,-.42)*(.35+1.3*flow)*smoothstep(far,far*.3,M)*smoothstep(4.4,1.5,M/nSize.w)*step(.5,z); } }
         // Lines of the field: where the ray goes through one of a few nested shells of a dipole, twelve lines lie on each.
@@ -200,7 +215,7 @@ void main(){
                 field+=exp(-off*off/(wide*wide))*pow(Q,-.7)*smoothstep(.12,.5,way/r)*min(way*px*4./wide+.35,1.); }
               a0=a1; a1=s1; ya=yb; yb=y1; ga+=h*.5; } }
           y=y1; }
-        if(R1>far*1.01||(R1<1.)) break; gone+=h; p=p1; R=R1; s=s1; }
+        if(R1>far*1.01||R1<1.&&!ball) break; gone+=h; p=p1; R=R1; s=s1; }
       c+=mix(vec3(.26,.42,1.),vec3(.55,.40,1.),nMagnet.z)*(beam*.06*nLook.y); c+=mix(vec3(.16,.42,.95),vec3(.85,.34,.75),nMagnet.z)*(field*(.10+.08*nMagnet.z)*nLook.z); } }
   o=vec4(rtsEncodeScene(c),clamp(cover*.8,0.,1.));
 }

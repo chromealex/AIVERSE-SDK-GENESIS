@@ -33,10 +33,12 @@ inline double cylinder(double turn) { return kLight*turn/(2*kPi); }
 /// Beyond 14 degrees it is not followed and below 3 nothing would be seen: the page says that the beam is drawn.
 inline double beam(double turn) { return std::clamp(2.45/std::sqrt(std::max(turn,1e-4)),3.,14.)*kPi/180; }
 /// How many times slower than in nature the star is shown turning. Thirty flashes a second cannot be shown on a screen and may harm people;
-/// close to the ground the surface would run away under the eye, so there it slows down further.
+/// close to the ground the surface would run away under the eye, so there it slows down further, and under half a kilometre the eye
+/// stands on the star: infinity.
 inline double slower(double turn, double altitude, double radius) {
     constexpr double kTurn=7;
-    return std::max(turn>0 ? kTurn/turn : 1.,1.)*std::max(1.,std::pow(.6*radius/std::max(altitude,1.),1.2));
+    const double k=std::clamp(std::log(std::max(altitude,1.)/500)/std::log(30.),0.,1.), free=k*k*(3-2*k);
+    return std::max(turn>0 ? kTurn/turn : 1.,1.)*std::max(1.,std::pow(.6*radius/std::max(altitude,1.),1.2))/free;
 }
 /// Pull at the surface, m/s2, for somebody who stands there.
 inline double pull(double suns, double metres) { const double gm=1.32712440018e20*suns; return gm/(metres*metres)/std::sqrt(1-2*gm/(kLight*kLight*metres)); }

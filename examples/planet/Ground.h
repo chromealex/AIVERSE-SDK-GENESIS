@@ -233,8 +233,11 @@ public:
     /// (n+3)^2 places as in fill(). False: open water all over the tile.
     bool deck(const Tile& tile,int n,Deck* out) const {
         bool any_=false;
-        std::fill(out,out+(n+3)*(n+3),Deck{});
         const double step=tile.side(R)/n;
+        // Close by the height says where a floe ends (Pack.h). A place without ice, a beach above all, must lie deep under the water then:
+        // at zero it was drawn as a floe without a colour, black squares over the shore.
+        Deck none_; if (step<.5) none_.up=-2;
+        std::fill(out,out+(n+3)*(n+3),none_);
         // Where a step is wider than a floe the ice runs on under the edge of the land, which hides it: a mesh that ends at the last place
         // in the water leaves a dark line of sea along the whole coast, a step wide, and from orbit that is a pixel.
         const Real ashore(step>4 ? float(20+step*.5) : 0);
@@ -256,7 +259,7 @@ public:
             const Real bare=most(most(i.bare,i.pond)*whole,Real(.35)*(unit-whole));
             for (int l=0;l<kLanes;++l) {
                 auto& o=out[at[std::size_t(l)]];
-                o={top[l],cover[l],there[l],bare[l],{col.x[l],col.y[l],col.z[l]}}; any_|=cover[l]>.004f || (step<1 && there[l]>.5f);
+                o={top[l],cover[l],there[l],bare[l],{col.x[l],col.y[l],col.z[l]}}; if (step<.5 && there[l]<=0) o.up=-2; any_|=cover[l]>.004f || (step<1 && there[l]>.5f);
             }
         });
         return any_;
