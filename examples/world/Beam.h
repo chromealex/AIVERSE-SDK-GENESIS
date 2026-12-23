@@ -22,7 +22,7 @@ public:
     /// Inside the main pass after everything else. f: with the camera of this pass.
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const Frame& f, const Air& air) {
         if (!f.torch.on() || !air.airy || !f.groundDepth.valid()) return;
-        const auto& a=air.block; const double far=f.torch.reach, close=std::min(far/20.,1.), gas=std::min(double(a.ray.y)*std::exp(-std::max(f.altitude,0.)/std::max(double(a.size.z),1.)),.018/far)*close, fog=std::min(thick(a,f.altitude)+a.mist.x,.03/far)*close;      // from afar the beam must not hide its spot
+        const auto& a=air.block; const double far=f.torch.reach, close=std::min(far/20.,1.), gas=std::min(double(a.ray.y)*std::exp(-std::max(f.altitude,0.)/std::max(double(a.size.z),1.)),.009/far)*close, fog=std::min(thick(a,f.altitude)+a.mist.x,.03/far)*close;      // from afar the beam must not hide its spot
         if ((gas+fog)*far<1e-4) return;
         Frame flat=f; flat.turn[0]={1,0,0}; flat.turn[1]={0,1,0}; flat.turn[2]={0,0,1};
         const Lens l=Lens::of(flat); Block b{pack(l.x),pack(l.y),pack(l.z),{l.wide[0],l.wide[1],l.wide[2],l.wide[3]},{l.clip[0],l.clip[1],l.clip[2],l.clip[3]},{},{float(gas/std::max(double(a.ray.y),1e-12)),f.torch.grey,float(kSlabs),0}};

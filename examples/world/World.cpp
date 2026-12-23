@@ -1730,14 +1730,14 @@ public:
             far=std::max(far,.01);
             // An eye opens for the ground it stands on, not for the clouds above: those of Venus are white, its soil is dark.
             const auto& own=extra[std::size_t(home)]; const bool pictured=!own.shades.empty() && !(own.sheets && own.sheets->closed());
-            const double grey=std::max(own.sea || home!=near ? greyOf(home) : pictured ? shadeAt(own.shades,dir) : own.soil ? double(.2126f*own.soil->x+.7152f*own.soil->y+.0722f*own.soil->z) : greyOf(home),.03);
+            const double grey=std::max(own.sea || home!=near ? greyOf(home) : pictured ? shadeAt(own.shades,dir) : own.soil ? double(.2126f*own.soil->x+.7152f*own.soil->y+.0722f*own.soil->z) : greyOf(home),std::lerp(.03,.7,home==near ? clampd(double(underEye.x),0,1) : 0.));      // snow is white whatever lies under it
             // Dust without air sends light back where it came from, a lamp from the side finds it twice as dark as its map.
             const double power=lampPower*1.1*clampd(std::pow(.2/(grey*(own.airy ? .7 : own.shades.empty() ? .5 : .35)),1.15),1,8)*Torch::pale(far);
             // What is left of the light in thick air; for what it takes on the way to the ground the eye opens too.
             if (own.airy && own.sheets) { const auto& b=own.sheets->block(); const double high=std::max(tall,0.); torch.loss=float(b.ray.y*std::exp(-high/std::max(double(b.size.z),1.))+b.lost.y*std::exp(-high/std::max(double(b.size.w),1.))); if (rain && rain->host()==home) torch.loss+=rain->mist().x; }
             // A torch in the right hand: beside the eye and a little below, enough for a shadow to be seen. At the ground no lower than the eye, or every pebble throws its shadow over the picture.
             const double hand=clampd((tall-.4)/1.6,0,1); torch.at=(cx*.8f-cy*float(std::lerp(-.35,.6,hand)))*float(std::min({far*.06,std::max(tall,.02)*.4,2.})); torch.reach=float(far); torch.aim=to_; torch.to=normalize(to_*float(far)-torch.at);
-            torch.colour=float3{1,.985f,.94f}*float(power>2e-4 ? power*std::min(std::exp(torch.loss*far),2.) : 0);
+            torch.colour=float3{1,.985f,.94f}*float(power>2e-4 ? power*std::lerp(1.45,1.,hand)*std::min(std::exp(torch.loss*far),2.) : 0);      // light that skims the ground lifts it less
             // The lit ground as a lamp for all around it: where the beam meets it, or, with a look at the horizon, where its lower side does.
             { const double low=std::max(-double(to_.y),.2), off=std::asin(low)-std::asin(clampd(-double(to_.y),-1,1)), l=std::hypot(double(to_.x),double(to_.z)), way=tall/low, k=std::sqrt(1-low*low)/std::max(l,1e-6), t=std::tan(std::min(off,1.4));
               torch.spot=l>1e-6 ? float3{float(to_.x*k*way),float(-low*way),float(to_.z*k*way)} : to_*float(way); torch.round=float(way*.25); torch.grey=float(grey); torch.back=float(grey*Torch::cone(t*t)*torch.fade(way)*std::max(low,.3)); }

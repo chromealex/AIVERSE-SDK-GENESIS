@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer and site: the [searchlight](docs/world-viewer.md#прожектор-и-время-суток) is an even round spot at every height, turn and tilt, bright in the middle and soft at the edge, as strong as the ground at hand needs (Venus was lit by the shade of its white clouds and stayed dark), with the light the ground throws back at things around. Near the ground of a dark place it goes on by itself and goes out at dawn; put out by hand, it stays out.
 - World viewer and site: 31 stars unlike the Sun in 19 real systems: red supergiants with a few huge cells (Betelgeuse, Antares), flattened stars (Achernar, Vega), white and brown dwarfs (Sirius B, Luhman 16), close pairs with gas flowing between them (Algol, SS Cygni), with cards in eight languages ([docs](docs/odd-stars.md)).
 - World viewer: Venus has no more ridges of dunes a hundred metres high all over its plains. Dunes stand only in its three named fields; the plains have low wrinkle ridges as wide as the measured ones, slabs and rubble.
 - World viewer: [gas giants of other stars](docs/giants.md#рисунок-у-каждой-свой) each have a drawing of their own, worked out on the page from the planet's seed and numbers: how many bands and how wide, winds, storms and their places, colours, haze. Before, all of them had the same eddies at the same places and a dotted ripple. The map takes half the memory it did.
