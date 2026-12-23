@@ -68,8 +68,11 @@ namespace platform=aiverse::platform;
 namespace render=aiverse::render;
 using aiverse::Json;
 
-EM_JS(void, pageWish, (int body, int face, int level, int x, int y), { Module['world'].wish(body,face,level,x,y); });
-EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, int y), { return Module['world'].grow(UTF8ToString(layer),body,face,level,x,y); });
+// rank: the smaller goes first in every worker.
+EM_JS(void, pageWish, (int body, int face, int level, int x, int y, double rank), { Module['world'].wish(body,face,level,x,y,rank); });
+EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, int y, double rank), { return Module['world'].grow(UTF8ToString(layer),body,face,level,x,y,rank); });
+// Nobody waits for it any more; an empty layer: a tile of the ground.
+EM_JS(void, pageDrop, (const char* layer, int body, int face, int level, int x, int y), { Module['world'].drop(UTF8ToString(layer),body,face,level,x,y); });
 EM_JS(int, pageRoom, (), { return Module['world'].room(); });
 EM_JS(void, pageTread, (int body, double lat, double lon, int begins), { Module['world'].tread(body,lat,lon,begins); });
 EM_JS(void, pageNeed, (int body, int what), { Module['world'].need(body,what); });
@@ -1038,7 +1041,7 @@ public:
                 hold(); way.enter(m,Vec{dot(over_,d.along),std::max(dot(over_,d.up),1.),dot(over_,d.across)},std::atan2(dot(to,d.across),dot(to,d.along)),std::asin(clampd(dot(to,d.up),-1,1))); way.to(inside::Stop(entry.stop)); entry.on=false;
             }
         }
-        if (deep && moonOf>=0 && !deep->smokes() && way.on() && way.eye().y<way.at().table() && seconds-taped_>20 && pageRoom()>0) { if (pageGrow("inside",moonOf,kGasTape.face,kGasTape.level,kGasTape.x,kGasTape.y)) taped_=seconds; }
+        if (deep && moonOf>=0 && !deep->smokes() && way.on() && way.eye().y<way.at().table() && seconds-taped_>20 && pageRoom()>0) { if (pageGrow("inside",moonOf,kGasTape.face,kGasTape.level,kGasTape.x,kGasTape.y,0)) taped_=seconds; }
         drawn_=emscripten_get_now();
         if (!way.on()) { if (veil_>0) { veil_=std::max(0.,veil_-dt*1.4); dirty=true; } return; }
         way.step(std::min(dt,.1)); dirty=true;
@@ -1625,8 +1628,9 @@ public:
         return b;
     }
     // Tiles of trees, stones and houses, after the ground itself. An answer may be lost with a body that is opened anew: then ask again.
-    struct Asked { std::string layer; Want want; double at; };
-    std::vector<Asked> growing; bool hungry=false;
+    struct Asked { std::string layer; Want want; double at, seen; };     // seen: when the layer last wished for it
+    static constexpr double kPatience=.6;       // s: what was not wished for that long is out of the picture
+    std::vector<Asked> growing; std::vector<Ground::Key> flying; bool hungry=false;
     // The layers that got a body in this picture. One whose body is out of sight still holds the numbers and wishes of the last time:
     // beside the Moon the sea ice of an Earth left too early kept the share at nothing for good.
     std::unordered_set<const Layer*> fed;
@@ -1643,14 +1647,18 @@ public:
         for (const auto& l:layers) {
             if (!counts(*l)) continue;
             some.clear(); l->wants(some); std::sort(some.begin(),some.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; });
+            for (auto& a:growing) if (a.layer==l->name() && std::any_of(some.begin(),some.end(),[&](const Want& w) { return w.body==a.want.body && w.tile==a.want.tile; })) a.seen=seconds;
             for (std::size_t i=0;i<some.size();++i) all.push_back({double(i+1)/(l.get()==forest ? 3 : 1),l.get(),some[i]});
         }
+        std::erase_if(growing,[&](const Asked& a) {
+            if (seconds-a.seen<=kPatience) return false;
+            const auto& t=a.want.tile; pageDrop(a.layer.c_str(),a.want.body,t.face,t.level,t.x,t.y); return true; });
         std::stable_sort(all.begin(),all.end(),[](const Turn& a, const Turn& b) { return a.at<b.at; });
         hungry=!all.empty(); int room=pageRoom();
         for (const auto& [at,l,w]:all) {
             if (room<=0) break;
             if (std::any_of(growing.begin(),growing.end(),[&](const Asked& a) { return a.want.body==w.body && a.want.tile==w.tile && a.layer==l->name(); })) continue;
-            if (pageGrow(l->name(),w.body,w.tile.face,w.tile.level,w.tile.x,w.tile.y)) { growing.push_back({l->name(),w,seconds}); --room; }
+            if (pageGrow(l->name(),w.body,w.tile.face,w.tile.level,w.tile.x,w.tile.y,at)) { growing.push_back({l->name(),w,seconds,seconds}); --room; }
         }
         if ((hungry=!all.empty())) dirty=true;
     }
@@ -1666,7 +1674,14 @@ public:
         auto& w=ground.wishes;
         std::sort(w.begin(),w.end(),[](const auto& a, const auto& b) { return a.weight>b.weight; });
         int room=pageRoom()-(hungry ? 2 : 0);          // the layers wait for the same workers
-        for (const auto& q:w) { if (room--<=0) break; ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y); }
+        std::erase_if(flying,[&](const Ground::Key& k) {
+            const auto way=ground.still(k,kPatience); if (way==Ground::Way::Gone) pageDrop("",k.body,k.face,k.level,k.x,k.y); return way!=Ground::Way::Wanted; });
+        double rank=0;
+        for (const auto& q:w) {
+            if (room--<=0) break;
+            ground.asked(q.key); pageWish(q.key.body,q.key.face,q.key.level,q.key.x,q.key.y,(q.later ? 1000 : 0)+rank++);
+            if (std::find(flying.begin(),flying.end(),q.key)==flying.end()) flying.push_back(q.key);
+        }
         share=ground.wanted ? double(ground.have)/ground.wanted : w.empty() ? 1 : 0;
         for (std::size_t i=0;i<extra.size();++i) if (extra[i].globe && (extra[i].asked&4) && views[i].frame.pixels>30 && extra[i].seen && !ground.has(int(i))) share=0;
         for (const auto& l:layers) if (counts(*l) && (l.get()!=cities || hostOf(course.body())==earth)) share=std::min(share,l->ready());        // elsewhere the cities keep what they said last
