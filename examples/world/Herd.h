@@ -224,7 +224,7 @@ private:
     Place& place(const Beast& b, const Frame& f) {
         auto& p=places_[b.id]; p.seen=f.seconds;
         const bool tiny=p.on && p.level==kCopies-1; const double most=tiny ? .5 : .01;       // far away a step is less than a pixel
-        if (length(b.dir-p.dir)*f.radius<most && std::fabs(p.heading-b.heading)<most && f.seconds-p.asked<(b.rooted ? 3 : tiny ? 1.5 : .5)) return p;
+        if (length(b.dir-p.dir)*f.radius<most && std::fabs(p.heading-b.heading)<most && f.seconds-p.asked<(tiny ? 1.5 : .5)) return p;
         const Vec e=east(b.dir), n=cross(b.dir,e), way=n*std::cos(b.heading)+e*std::sin(b.heading); const double half=kinds_[std::size_t(b.kind)]->length*b.size*.28;
         double front=0, back=0; const bool a=height_(f.body,normalize(b.dir+way*(half/f.radius)),front), c=height_(f.body,normalize(b.dir-way*(half/f.radius)),back);
         const double h=b.rooted ? std::min(front,back) : (front+back)/2, s=b.rooted ? 0 : std::clamp((front-back)/(2*half),-.6,.6), k=p.asked<0 ? 1 : std::min(1.0,double(f.dt)*8+(f.seconds-p.asked)*.5);
