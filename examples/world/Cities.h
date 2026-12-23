@@ -203,8 +203,8 @@ public:
         const std::string lay=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+TownLight::glsl(13,14)+kShared+pave(lean)+kLay;
         if (!lay_.init(dev,"Cities laid",{lay,15,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=lay_.error(); return false; }
         if (lean && !spread_.init(dev,"Cities from afar",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kPlaceGlsl+kShared+kSpread,11,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=spread_.error(); return false; }
-        if (lean && !thin_.init(dev,"Cities from above the houses",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+"#define THIN\n"+kShared+kLay,13,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=thin_.error(); return false; }
-        if (lean && !mid_.init(dev,"Cities over the roofs",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+"#define MID\n"+kShared+kLay,13,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=mid_.error(); return false; }
+        if (lean && !thin_.init(dev,"Cities from above the houses",{std::string(AIVERSE_GLSL_FRAME)+brief(airGlsl(3))+kShadowGlsl+kPlaceGlsl+"#define THIN\n"+kShared+kLay,13,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=thin_.error(); return false; }
+        if (lean && !mid_.init(dev,"Cities over the roofs",{std::string(AIVERSE_GLSL_FRAME)+brief(airGlsl(3))+kShadowGlsl+kPlaceGlsl+"#define MID\n"+kShared+kLay,13,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=mid_.error(); return false; }
         // The kerb is ground too: a low step under the same streets, painted by the same shader. A phone goes without: one more long shader to build.
         if (!lean) { const std::string low=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+kKerbVertex, stone=std::string(AIVERSE_GLSL_FRAME)+"#define KERB\n"+airGlsl(3)+kShadowGlsl+kPlaceGlsl+TownLight::glsl(13,14)+kShared+pave(lean)+kLay;
         d.glslVertex=low.c_str(); d.glslFragment=stone.c_str(); d.uniformSlots=5; d.textureSlots=15; d.label="Cities kerbs"; kerbShader_=dev.createShader(d); if (!kerbShader_.valid()) return fail("cities: kerbs");
@@ -416,6 +416,11 @@ public:
         for (int l=0;l<kLevels;++l) if (openTargets(dev,{color_,mark_},true,true,0,l)) dev.endPass();
         const struct { float at[4], block[4], known[64][4]; } k{};
         if (openTargets(dev,{color_,mark_},true,true,0,0)) { resolve_.use(dev); dev.setTexture(0,big_); dev.setTexture(1,bigKind_); dev.setTexture(2,glow_); dev.setUniforms(0,&k,sizeof k); dev.draw(3); dev.endPass(); }
+    }
+    /// The air before the streets in two steps instead of up to four: a phone works it out for the whole picture.
+    static std::string brief(std::string air) {
+        for (const auto& [a,b]:{std::pair<std::string,std::string>{"b-a<aSize.w*8.?3:AIR_FAR","2"}}) if (const auto at=air.find(a); at!=std::string::npos) air.replace(at,a.size(),b);
+        return air;
     }
     /// The programs before the flight needs them: 0 the streets from above the houses, 1 the houses, the longest of all, 2 the streets over the roofs.
     void warm(gfx::Device& dev, int what) { if (!lean) return; if (what==1) dev.warmPipelineColorStatus(housePipe_,gfx::PixelFormat::RGBA16F); else (what ? mid_ : thin_).make(dev); }
@@ -835,7 +840,7 @@ void main(){
       smoothstep(130000.,95000.,sMore.z);
 #endif
        known=m.b*fade; cover=a.a*fade; } }
-#ifdef THIN
+#if defined(THIN) || defined(MID)
   if(max(cover,built*1.3*dry)<.004&&(night<=0.||max(shine*shine*.03,m.r)*night<1e-5)) discard;     // bare land, nearly all of the Earth: nothing below is worked out for it
 #endif
   // Built land seen from afar keeps the mean colour of roofs and streets.
