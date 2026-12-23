@@ -17,6 +17,8 @@ using namespace genesis; using namespace genesis::towns; namespace td=genesis::t
 namespace {
 
 std::uint32_t curve(Point p) { std::uint32_t d=0, x=std::uint32_t(std::clamp(p.x+512,0,8191)), y=std::uint32_t(std::clamp(p.y+512,0,8191)); for (std::uint32_t s=4096;s;s/=2) { const std::uint32_t a=(x&s)>0, b=(y&s)>0; d+=s*s*((3*a)^b); if (!b) { if (a) { x=8191-x; y=8191-y; } std::swap(x,y); } } return d; }
+/// In the order of the curve, what `at` names of every one.
+template<class T,class F> void inOrder(std::vector<T>& all,const F& at) { std::vector<std::pair<std::uint32_t,std::uint32_t>> k; for (std::uint32_t i=0;i<all.size();++i) k.push_back({curve(at(all[i])),i}); std::sort(k.begin(),k.end()); std::vector<T> o; o.reserve(all.size()); for (const auto& [q,j]:k) o.push_back(std::move(all[j])); all=std::move(o); }
 double off(Point p,Point a,Point b) { const double x=b.x-a.x, y=b.y-a.y, l=x*x+y*y, t=l>0 ? std::clamp(((p.x-a.x)*x+(p.y-a.y)*y)/l,0.,1.) : 0; return std::hypot(a.x+x*t-p.x,a.y+y*t-p.y); }
 void thin(const Line& l,std::size_t a,std::size_t b,double most,std::vector<char>& keep) { double far=0; std::size_t at=a; for (auto i=a+1;i<b;++i) if (const double d=off(l[i],l[a],l[b%l.size()]);d>far) far=d, at=i; if (far>most) { keep[at]=1; thin(l,a,at,most,keep); thin(l,at,b,most,keep); } }
 /// Points no nearer to the line than `most` steps of the map stay.
@@ -43,7 +45,7 @@ void houses(td::Span b,Tile& t) {
         if (part) { hosts.emplace_back(text(a[13])); t.parts.push_back(std::move(h)); } else { ids.emplace_back(text(a[0])); t.houses.push_back(std::move(h)); }
     };
     td::things(b,"building",names,[&](const auto& a,const td::Shape& s) { take(a,s,false); }); td::things(b,"building_part",names,[&](const auto& a,const td::Shape& s) { take(a,s,true); });
-    std::vector<std::size_t> order(t.houses.size()); for (std::size_t i=0;i<order.size();++i) order[i]=i; std::stable_sort(order.begin(),order.end(),[&](auto a,auto b) { return curve(t.houses[a].lines[0][0])<curve(t.houses[b].lines[0][0]); });
+    std::vector<std::size_t> order(t.houses.size()); for (std::size_t i=0;i<order.size();++i) order[i]=i; inOrder(order,[&](auto a) { return t.houses[a].lines[0][0]; });
     std::unordered_map<std::string,int> at; std::vector<Thing> sorted; for (const auto i:order) { sorted.push_back(std::move(t.houses[i])); at[ids[i]]=int(sorted.size()); } t.houses=std::move(sorted);
     for (std::size_t i=0;i<hosts.size();++i) if (const auto q=at.find(hosts[i]);q!=at.end()) t.parts[i].host=q->second;
     std::stable_sort(t.parts.begin(),t.parts.end(),[](const Thing& a,const Thing& b) { return a.host<b.host; }); int was=0; for (auto& p:t.parts) { const int h=p.host; p.host-=was; was=h; }
@@ -63,7 +65,7 @@ void ways(td::Span b,Tile& t) {
         }
         w.lines=lines(s,w.parts.empty() ? 1. : 0.,false); std::erase_if(w.lines,[](const Line& l) { return l.size()<2; }); if (!w.lines.empty()) t.ways.push_back(std::move(w));
     });
-    std::stable_sort(t.ways.begin(),t.ways.end(),[](const Thing& a,const Thing& b) { return curve(a.lines[0][0])<curve(b.lines[0][0]); });
+    inOrder(t.ways,[](const Thing& a) { return a.lines[0][0]; });
 }
 void ground(td::Span g,bool shore,Tile& t) {
     static constexpr std::array<std::string_view,2> names{"class","subtype"};
@@ -81,7 +83,7 @@ void ground(td::Span g,bool shore,Tile& t) {
         if (!w.kind) return; w.lines=lines(s,1.,true); if (shore && w.kind!=Ocean) std::erase_if(w.lines,[](const Line& r) { double a=0; for (std::size_t i=0,j=r.size()-1;i<r.size();j=i++) a+=double(r[j].x)*r[i].y-double(r[i].x)*r[j].y; return std::fabs(a)<240; });      // a hectare: ponds do not count from up there
         if (!w.lines.empty()) t.areas.push_back(std::move(w));
     });
-    for (int k=0;k<3;++k) if (!points[k].empty()) { std::sort(points[k].begin(),points[k].end(),[](Point a,Point b) { return curve(a)<curve(b); }); Thing w; w.kind=Trees+k; w.lines.push_back(std::move(points[k])); t.areas.push_back(std::move(w)); }
+    for (int k=0;k<3;++k) if (!points[k].empty()) { inOrder(points[k],[](Point a) { return a; }); Thing w; w.kind=Trees+k; w.lines.push_back(std::move(points[k])); t.areas.push_back(std::move(w)); }
 }
 
 /// What is left of a tile that is not kept whole.
