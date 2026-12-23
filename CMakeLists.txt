@@ -150,7 +150,7 @@ list(APPEND files Sky.h)
 # Any planet as ground to stand on: soil, rust, regolith, basalt, ice; seas; life; suit (ROADMAP 2e).
 list(APPEND files Surface.h Mineral.h)
 # The whole planet as maps, seen from orbit down to the ground (docs/globe.md).
-list(APPEND files Globe.h)
+list(APPEND files Globe.h GlobeFiles.h)
 # Real planets from catalogue values (ROADMAP 2e).
 list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
@@ -345,6 +345,11 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
     add_test(NAME planet_ground COMMAND planet_ground)
     set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
+    # Rocky planets of the catalogue made on the page from their numbers (examples/planet/Imagine.h, examples/world/worlds.json).
+    add_executable(planet_imagine tests/PlanetImagine.cpp examples/planet/Open.cpp)
+    target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_imagine PRIVATE Threads::Threads)
+    add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
@@ -363,6 +368,8 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_moon_heights tests/PlanetMoonHeights.cpp)
     add_test(NAME planet_moon_heights COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_moon_heights.py"
              $<TARGET_FILE:planet_moon_heights> "${CMAKE_SOURCE_DIR}/examples/solar/moon/heights")
+    add_test(NAME planet_mars_heights COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/planet_moon_heights.py"
+             $<TARGET_FILE:planet_moon_heights> "${CMAKE_SOURCE_DIR}/examples/solar/mars/heights" mars)
     # The walker of the viewer on AIVERSE: pace and jump by gravity, slopes, obstacles, fresh footprints.
     add_executable(world_foot examples/world/foot_check.cpp)
     target_include_directories(world_foot PRIVATE "${CMAKE_SOURCE_DIR}")
