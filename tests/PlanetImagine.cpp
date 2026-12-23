@@ -27,8 +27,9 @@ int main(int argc, char** argv) {
         const Json g(o.globe); const double sea=g.number("shares.ocean");
         check(g.has("warmC.1") && g.has("heightM.1") && g.number("width")==256 && g.has("air.starK"),id+": globe.json is whole");
         check(ocean ? sea>.999 : land ? sea>.02 && sea<.5 : sea==0,id+": share of the sea",sea); check(o.clouds.empty()==(dry || lava),id+": clouds"); check(g.yes("cratered")==(dry || lava),id+": craters");
-        const Picture life{128,64,nullptr,std::move(o.life)}, ground{128,64,nullptr,std::move(o.ground)};
-        const auto s=open({o.globe,256,128,o.relief.data(),life,ground,{},{}}); check(bool(s),id+" opens"); if (!s) continue;
+        const auto rgba=[](const std::vector<std::uint8_t>& v) { std::vector<std::uint8_t> q; for (std::size_t i=0;i<v.size();i+=3) q.insert(q.end(),{v[i],v[i+1],v[i+2],255}); return q; };
+        const auto life=rgba(o.life), ground=rgba(o.ground);
+        const auto s=open({o.globe,256,128,o.relief.data(),{128,64,life.data()},{128,64,ground.data()},{},{}}); check(bool(s),id+" opens"); if (!s) continue;
         check((s->sea()>-1e9)==(land || ocean),id+": sea level",s->sea());
         // From orbit and from three metres: heights apart by no more than the relief that the coarse mesh cannot show.
         const Tile far{0,3,2,5}, near{0,21,(2<<18)+99,(5<<18)+99}; double flows=0;
