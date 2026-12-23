@@ -48,7 +48,7 @@ public:
     /// That light is still on its way: the picture is not final.
     bool settling() const { return glows_ && bounce_.ready()<1; }
 
-    struct Place { Vec at, x, y, z; double size=1, middle=0; bool stands=false; };  // metres; axes of the model in the body's
+    struct Place { Vec at, x, y, z; double size=1, middle=0; bool stands=false, hangs=false; };  // metres; axes of the model in the body's
     /// False while the ground or the card is not there yet. `id` is the card's or the live one.
     bool place(int body, const std::string& id, double julianDay, Place&);
     /// What to mark at a body now: number of the card in the file, place in the body's axes, the orbit (null on the ground).
