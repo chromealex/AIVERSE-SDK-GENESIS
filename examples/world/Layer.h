@@ -5,6 +5,8 @@
 #include "engine/gfx/Gfx.h"
 #include "engine/render/Renderer3D.h"
 #include <algorithm>
+#include <unordered_map>
+#include <vector>
 #include <cmath>
 #include <vector>
 
@@ -65,8 +67,15 @@ struct Frame {
     struct Column {
         int level=0; double half=1e300, texel=0, cx=0, cy=0; Vec x, y;
         bool lamp=false; Vec to;        // the map of the searchlight instead: one, seen from the lamp, which looks along `to` (axes of the body)
+        /// pages: a piece of the engine's virtual shadow maps, kept while it is seen and nothing in it changes: draw what stands still and
+        /// tell of every change in casts(). moving: only what moves, drawn every frame over the kept piece.
+        bool pages=false, moving=false;
+        bool still() const { return !moving; }
+        bool moves() const { return moving || !pages; }
         bool meets(Vec p, double r) const { return half>1e299 || (std::fabs(planet::dot(x,p)-cx)<half+r && std::fabs(planet::dot(y,p)-cy)<half+r); }
     } column;
+    /// The shadows of this frame are kept from one to the next: what stands near throws one, whether it is in the picture or not, as long as its tile is.
+    bool kept=false;
     /// The nested maps that will be drawn this frame, known before prepare(): a layer with many bodies sorts them by map there.
     Column maps[4]; int mapCount=0;
 
@@ -120,6 +129,33 @@ vec3 torchBack(vec3 p,vec3 n){ if(aTorchSpot.w<=0.) return vec3(0.); vec3 v=aTor
 vec3 torchShine(vec3 p,vec3 n,float sharp){ if(aTorch.x<=0.) return vec3(0.); vec3 v=-normalize(p), h=normalize(v+normalize(aTorchAt.xyz-p)); return aTorch.rgb*(torchBeam(p)*(.02+.98*pow(1.-max(dot(v,h),0.),5.))*(sharp+8.)*.125*pow(max(dot(n,h),0.),sharp)); }
 )";
 
+/// What a layer tells the kept pieces of the sun's shadow. Balls: metres from the body's centre, its axes.
+struct Casts {
+    struct Ball { Vec at; double radius; };
+    std::vector<Ball> changed, moving;      // came, went or became different; moves now, with everything it can throw a shadow from
+};
+/// Which tiles of things have told of themselves: a tile tells again when it comes back into sight or the eye has gone `step` since,
+/// for what it throws depends on how far it is.
+class CastLog {
+public:
+    /// ball: where it stands, if sweep() is to say where something has gone.
+    bool tell(std::uint64_t key, Vec eye, double step=1e300, Casts::Ball ball={}) {
+        auto [i,fresh]=told_.try_emplace(key,Told{eye,ball,turn_,false}); auto& t=i->second; t.turn=turn_;
+        if (!fresh && !t.again && planet::length(eye-t.eye)<=step) return false;
+        t.eye=eye; t.ball=ball; t.again=false; return true;
+    }
+    void again(std::uint64_t key) { if (const auto i=told_.find(key); i!=told_.end()) i->second.again=true; }
+    /// After all of a frame. gone: gets the balls of what has not told of itself this time: a coarse tile stood higher than the fine ones that
+    /// came in its place, so its shadow lay where theirs never do.
+    void sweep(std::vector<Casts::Ball>* gone=nullptr) {
+        for (auto i=told_.begin();i!=told_.end();) { if (i->second.turn==turn_) { ++i; continue; } if (gone && i->second.ball.radius>0) gone->push_back(i->second.ball); i=told_.erase(i); }
+        ++turn_;
+    }
+private:
+    struct Told { Vec eye; Casts::Ball ball; unsigned turn; bool again; };
+    std::unordered_map<std::uint64_t,Told> told_; unsigned turn_=0;
+};
+
 /// A tile of things a layer asks the workers for: trees, stones, houses. Heavier ones go first.
 struct Want { int body=0; planet::Tile tile; double weight=0; };
 
@@ -149,6 +185,8 @@ public:
     /// of an iceberg. Pipelines: RGBA16F and RGBA8, depth. clip: scene to clip, for place().
     virtual void sheet(aiverse::gfx::Device&, const Frame&, const aiverse::render::mat4& /*clip*/) {}
     virtual void shadow(aiverse::gfx::Device&, const Frame&) {}     // for every map of the sun, see Frame::column
+    /// After prepare(), only with Frame::kept: what changed since the last frame and what moves.
+    virtual void casts(const Frame&, Casts&) {}
     virtual void opaque(aiverse::gfx::Device&, const Frame&) {}     // main pass, depth written
     virtual void blend(aiverse::gfx::Device&, const Frame&) {}      // main pass after all opaque, premultiplied, far to near
     /// Shaders of the opaque pass so long that their first drawing holds the picture. While the planet is looked at from afar and nothing moves the

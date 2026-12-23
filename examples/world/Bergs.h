@@ -121,7 +121,11 @@ public:
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body==body_) all(dev,f,lit_,f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view(),1e30,true);
     }
-    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_) all(dev,f,cast_,f.sunClip,4000,false); }
+    void shadow(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && f.column.still()) all(dev,f,cast_,f.sunClip,4000,false); }
+    void casts(const Frame& f, Casts& out) override {
+        if (f.body==body_) for (const auto& s:draw_) if (planet::length(s.body->at-f.eye)-s.body->half<4000 && log_.tell(std::uint64_t(reinterpret_cast<std::uintptr_t>(s.node)),f.eye)) out.changed.push_back({s.body->at,s.body->half});
+        log_.sweep();
+    }
     int host() const override { return body_; }
     double ready() const override { return wanted_ ? double(have_)/wanted_ : 1; }
     void shutdown(gfx::Device& dev) override {
@@ -239,7 +243,7 @@ private:
         }
     }
 
-    Hooks h_; int body_=-1; double sea_=0, radius_=1; std::uint32_t seed_=11; bool instant_=false, drop_=true;
+    CastLog log_; Hooks h_; int body_=-1; double sea_=0, radius_=1; std::uint32_t seed_=11; bool instant_=false, drop_=true;
     double now_=0, stale_=-1e9; Vec from_; int wanted_=0, have_=0, held_=0;
     std::unordered_map<std::uint64_t,Body> all_; std::vector<Body*> near_, shown_; std::vector<Wish> wish_; std::vector<Shown> draw_; std::list<planet::IcebergShape> made_;
     gfx::PipelineHandle lit_, bare_, cast_; std::vector<gfx::ShaderHandle> shaders_; std::string error_;
