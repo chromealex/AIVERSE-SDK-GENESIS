@@ -82,6 +82,7 @@
 | Города, дороги, рельсы, планы знаменитых зданий | © OpenStreetMap contributors, Overture Maps Foundation; дома также Microsoft, Google, Esri Community Maps contributors | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), готовые клетки на сайте тоже |
 | Огни городов | Black Marble, NASA Earth Observatory | общественное достояние |
 | Самолёты | [adsb.lol](https://adsb.lol) | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), файл `aircraft.bin` тоже |
+| Прогулка в Амбосели | рельеф и Килиманджаро: SRTM через Terrain Tiles, как выше; слоны, жирафы и зебры: свои модели, Blender | как у GENESIS |
 | Тела людей на улицах | основа [MakeHuman](https://github.com/makehumancommunity/makehuman) | CC0 1.0 |
 
 ## Луна, Марс и Венера
