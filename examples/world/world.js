@@ -609,20 +609,17 @@ async function mount(canvas, o) {
     await Promise.all(names.map(name => once(name, async () => {
       const q = list[name]; if (!q) throw new Error('no tree ' + name);
       const [bin] = await Promise.all([fetch(HERE + 'plants/' + name + '.bin').then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); }),
-        ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => { const i = await pixels(HERE + 'plants/' + p + '.webp', o.lean ? 512 : undefined);      // whole they are 22 megabytes each with their smaller copies; a phone gets more only of those it stands before, sharpen()
+        ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => {
+          if (M._world_packs()) {      // for a phone packed by tools/world/etc.py: "ETC2", side and count, then the levels
+            const r = await fetch(HERE + 'plants/' + p + '.etc'); if (!r.ok) throw new Error(p + ': ' + r.status); const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), side = b[4] | b[5] << 8;
+            return gently(() => heapText(p, n => heap(b.subarray(8), a => M._world_wood_packed(n, side, a, b.length - 8, p === q.bark ? 1 : 0))));
+          }
+          const i = await pixels(HERE + 'plants/' + p + '.webp', o.lean ? 1024 : undefined);      // whole they are 22 megabytes each with their smaller copies
          await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, p === q.bark ? 1 : 0)))); }))]);
       await gently(() => heapText(JSON.stringify({ name, ...q }), t => heap(new Uint8Array(bin), a => M._world_wood_model(t, a, bin.byteLength))));
     })));
     M._world_wood_start(body);
   }
-  // Leaves and bark of the trees that stand before a phone's camera come at twice the size, and go back when it has left them.
-  const sharp = new Set(); let sharpens = false;
-  const sharpen = async () => {
-    if (sharpens || !M._world_wood_close) return; const near = new Set(M.UTF8ToString(M._world_wood_close()).split(',').filter(Boolean)), name = [...near].find(n => !sharp.has(n)) || [...sharp].find(n => !near.has(n)); if (!name) return;
-    sharpens = true; const on = near.has(name);
-    try { const i = await pixels(HERE + 'plants/' + name + '.webp', on ? 1024 : 512); if (plants[name + '.webp']) await gently(() => heapText(name, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, name.startsWith('bark') ? 1 : 0)))); if (on) sharp.add(name); else sharp.delete(name); }
-    catch (e) { console.warn('world: ' + e.message); } finally { sharpens = false; }
-  };
   // The maps of a body stand in every worker, tens of megabytes each: those nobody has asked about for a while go, and come again when needed.
   const used = {}, jobs = {}, coming_ = {}, big = o.lean ? 2048 : 1 << 20;
   // A rocky planet of the catalogue, made here from its numbers (worlds.json): info is its globe.json, relief and pictures go to the workers as those of
@@ -677,7 +674,7 @@ async function mount(canvas, o) {
     const now = performance.now(), v = window.GenesisWorld.view, here = v ? names.indexOf(v.state().body) : 0, idle = Object.keys(open).filter(b => +b !== here && open[b] === pool.length && !(jobs[b] > 0) && used[b] < now - 8000).sort((a, b) => used[a] - used[b]);
     while (idle.length > (o.lean ? 0 : 1)) { const b = +idle.shift(); delete open[b]; tell({ close: b }); }
   };
-  setInterval(tidy, 4000); if (o.lean) setInterval(sharpen, 1000); setInterval(() => { const v = window.GenesisWorld.view; if (v) crew(v.state().altitude); }, 400);
+  setInterval(tidy, 4000); setInterval(() => { const v = window.GenesisWorld.view; if (v) crew(v.state().altitude); }, 400);
   const chart = body => { const key = 'maps of ' + names[body]; return maps(body).then(() => came_(key), e => miss(key, e, () => names[body] ? chart(body) : came_(key), () => M._world_bare(body))); };
   const there = body => { used[body] = performance.now(); if (open[body] === undefined && !missed.has('maps of ' + names[body])) chart(body); return open[body] === pool.length && deepen !== body; };
   // What the workers have in hand, each thing once.
@@ -728,7 +725,7 @@ async function mount(canvas, o) {
     },
     /// The scene gave the hulls and their surfaces back: the next dive brings them anew.
     wreckless() { hulls = null; for (const n of Object.keys(came)) delete came[n]; },
-    felled() { sharp.clear(); for (const n of Object.keys(plants)) if (n !== 'plants.json') delete plants[n]; },
+    felled() { for (const n of Object.keys(plants)) if (n !== 'plants.json') delete plants[n]; },
     /// Who lives in the seas: Earth has its list in the module and a measured temperature, other worlds what GENESIS computed.
     async seas(body) {
       try {

@@ -590,16 +590,16 @@ public:
         const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.56; ground.spare=250; ground.thrifty=true; stars.keep=.4; }
         // Cities lie on the bare ground, so they come before everything that stands on it.
         auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
-        if (small) { town->lean=true; town->side=256; town->most=120u<<20; }
+        if (small) { town->lean=true; town->side=256; town->most=120u<<20; town->packed=lean && etcFits(d); }
         if (cities=town.get(); !add(std::move(town))) cities=nullptr;
         if (cities) cities->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto known=std::make_unique<Landmarks>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
-        if (small) { known->side=512; known->finest=1; known->near=.5; }
+        if (small) { known->side=512; known->finest=1; known->near=.5; known->packed=lean && etcFits(d); }
         if (landmarks=known.get(); !add(std::move(known))) landmarks=nullptr;
         auto trees=std::make_unique<Forest>(ForestLight{.shade=std::string(AIVERSE_GLSL_FRAME)+"#define SHADE_HARD\n"+kShadowGlsl,.bind=[this](gfx::Device&, int) { bindSun(renderer); }},small ? ForestQuality::phone() : ForestQuality{});
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
-        if (forest) { forest->felled=[] { pageFelled(); }; forest->spare=lean; }
+        if (forest) forest->felled=[] { pageFelled(); };
         if (cities && forest) forest->town({[this] { return cities->changes+1; },[this](int body, Vec d) { return body==cities->body() && cities->taken(d); },
             [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },cities->lamps});
         if (!belt.init(d)) pageFail(belt.error().c_str());
@@ -2248,7 +2248,9 @@ EMSCRIPTEN_KEEPALIVE const char* world_wood(int body) { static std::string s; s=
 EMSCRIPTEN_KEEPALIVE void world_wood_picture(const char* name, int w, int h, const std::uint8_t* p, int repeat) { app->bark(name,w,h,p,repeat); }
 /// text: {name, leaves, relief, bark}; the pictures come first
 EMSCRIPTEN_KEEPALIVE void world_wood_model(const char* text, const std::uint8_t* p, int size) { app->tree(text,p,size); }
-EMSCRIPTEN_KEEPALIVE const char* world_wood_close() { static std::string s; s=app->forest ? app->forest->close() : std::string(); return s.c_str(); }
+/// Whether this page takes its pictures packed (Etc.h): a phone whose card knows the format.
+EMSCRIPTEN_KEEPALIVE int world_packs() { return app->lean && etcFits(*app->dev); }
+EMSCRIPTEN_KEEPALIVE void world_wood_packed(const char* name, int side, const std::uint8_t* p, int size, int repeat) { if (app->forest) app->forest->packed(*app->dev,name,side,p,std::size_t(size),repeat); }
 EMSCRIPTEN_KEEPALIVE void world_wood_start(int body) { app->plant(body); }
 EMSCRIPTEN_KEEPALIVE void world_picture(int body, int what, int w, int h, const std::uint8_t* p) { app->picture(body,what,w,h,p); }
 /// The materials of a body: names to fetch, by spaces. Then each as two pictures 512 x 1024.

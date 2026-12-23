@@ -5,6 +5,7 @@
 //   models(dev, bytes, size)            town/street/things.bin: 'GST2', tools/street/pack.py
 //   picture(dev, i, side, rgba)         town/street/<i>.webp: look and form, one over the other
 //   begin(); add(stand, centre) ...; draw(dev, f, Pass)     the same list three times: shadow, opaque, glass
+#include "Etc.h"
 #include "TownLight.h"
 #include "../planet/Drivers.h"
 #include "Ground.h"
@@ -21,6 +22,7 @@ public:
     static constexpr int kPictures=town::kStreetPictures, kDetails=4, kLot=128;
     enum Pass { Cast, Solid, Clear, Under, Sparks }; static constexpr int kBeams=12;
     int side=1024;                                  // of a picture; 512 on a phone
+    bool packed=false;                              // pictures come as Etc.h says
     double seconds=0;
     /// The ground as this frame draws it, a height over the radius along a direction; Ground::Floor. Without it everybody stands where the worker put them.
     std::function<bool(Vec, double&, Vec*)> floor;
@@ -57,7 +59,16 @@ public:
     }
     /// rgba: side x side of look, then of form.
     bool picture(gfx::Device& dev, int layer, const std::uint8_t* rgba, std::size_t size) {
-        if (layer<0 || layer>=kPictures || size!=std::size_t(side)*std::size_t(side)*8) return false;
+        if (layer<0 || layer>=kPictures) return false;
+        if (packed) {
+            if (!stack_.on()) stack_.start(side,kPictures);
+            if (!stack_.put(layer,rgba,size)) return false;
+            has_|=1u<<layer; const bool all=has_==(1u<<kPictures)-1; if (!stack_.due(seconds,all)) return true;
+            gfx::TextureHandle t[2]{look_,form_}; const bool good=stack_.build(dev,seconds,t,view_,"street, packed"); look_=t[0]; form_=t[1];
+            if (!sampler_.valid()) { gfx::SamplerDesc s; s.maxAnisotropy=8; sampler_=dev.createSampler(s); }
+            if (all) stack_.stop(); if (!good) error_="street: pictures"; return good;
+        }
+        if (size!=std::size_t(side)*std::size_t(side)*8) return false;
         if (!look_.valid()) {
             int levels=1; while (side>>levels) ++levels;
             gfx::TextureDesc t; t.dimension=gfx::TextureDimension::Texture2DArray; t.width=t.height=side; t.arrayLayers=kPictures; t.mipLevels=levels; t.label="street, look"; look_=dev.createTexture(t); t.label="street, form"; form_=dev.createTexture(t);
@@ -159,7 +170,7 @@ public:
     /// The pictures go, lacks() asks for them again; the models are small.
     void rest(gfx::Device& dev) {
         for (auto& v:view_) if (v.valid()) { dev.destroyTextureView(v); v={}; } for (auto* t:{&look_,&form_}) if (t->valid()) { dev.destroyTexture(*t); *t={}; }
-        if (sampler_.valid()) { dev.destroySampler(sampler_); sampler_={}; } has_=0;
+        if (sampler_.valid()) { dev.destroySampler(sampler_); sampler_={}; } has_=0; stack_.stop();
     }
     void shutdown(gfx::Device& dev) {
         for (auto* b:{&points_,&index_,&quad_,&quadIndex_}) if (b->valid()) { dev.destroyBuffer(*b); *b={}; }
@@ -196,7 +207,7 @@ private:
     static bool clear(std::size_t kind) { return kind<town::kThings && town::kGlazed[kind]; }
     std::vector<Kind> kinds_; std::vector<std::array<std::vector<One>,kDetails>> heap_; std::vector<std::vector<Casts>> cast_; std::vector<Below> under_; std::vector<One> sparks_; std::vector<Beam> beams_; float dusk_=0;
     gfx::BufferHandle points_, index_, quad_, quadIndex_; gfx::ShaderHandle shader_, castShader_, underShader_, sparkShader_; gfx::PipelineHandle pipe_, clearPipe_, castPipe_, underPipe_, sparkPipe_;
-    gfx::TextureHandle look_, form_; gfx::TextureViewHandle view_[2]; gfx::SamplerHandle sampler_; std::uint32_t has_=0; std::string error_;
+    EtcStack stack_; gfx::TextureHandle look_, form_; gfx::TextureViewHandle view_[2]; gfx::SamplerHandle sampler_; std::uint32_t has_=0; std::string error_;
 
     static constexpr const char* kBlock=R"(
 struct One { vec4 at, ahead, up, more; };

@@ -10,6 +10,7 @@
 // same light and agree in brightness. Metres from the eye in the body's axes everywhere; +Y of a model is up.
 //
 // The trees of a tile come from a worker, planet::growWood(), by wants() and give().
+#include "Etc.h"
 #include "../planet/Wood.h"
 #include "Air.h"
 #include "Closeup.h"
@@ -93,24 +94,19 @@ public:
     }
 
     void picture(gfx::Device& dev, const std::string& name, const planet::Picture& p, bool repeat) {
-        auto& now=pictures_[name]; if (now.valid() && (!spare || wide_[name]==p.width)) return;
-        const auto old=now; wide_[name]=p.width;
-        gfx::TextureDesc d; d.width=p.width; d.height=p.height; d.data=p.rgba; d.mipmaps=true; d.repeat=repeat; d.label="forest picture"; now=dev.createTexture(d);
-        if (old.valid()) { dev.destroyTexture(old); for (auto& [n,s]:species_) for (int k=0;k<3;++k) if (s.from[k]==name) s.skin[k]=now; }
+        if (pictures_[name].valid()) return;
+        gfx::TextureDesc d; d.width=p.width; d.height=p.height; d.data=p.rgba; d.mipmaps=true; d.repeat=repeat; d.label="forest picture"; pictures_[name]=dev.createTexture(d);
     }
-    /// A phone holds the pictures of leaves and bark small: all the trees of the Earth have them here, and only few stand near enough to show them.
-    /// These are the ones wanted in full, names with commas: models of their trees were drawn in the last twenty seconds.
-    bool spare=false;
-    std::string close() const {
-        std::vector<std::string> list; for (const auto& [n,s]:species_) if (now_-s.near<20) for (const auto& f:s.from) if (pictures_.count(f) && std::find(list.begin(),list.end(),f)==list.end()) list.push_back(f);
-        std::string o; for (const auto& n:list) { if (!o.empty()) o+=','; o+=n; } return o;
+    /// The same, packed (Etc.h).
+    void packed(gfx::Device& dev, const std::string& name, int side, const std::uint8_t* bytes, std::size_t size, bool repeat) {
+        if (auto& t=pictures_[name]; !t.valid()) t=etcPicture(dev,side,bytes,size,repeat,"forest picture");
     }
     /// A species for every planet that asks for it by name; its pictures must be there. The bytes may go away after the call.
     bool model(gfx::Device& dev, const std::string& name, const ForestModel& m) {
         if (species_.count(name)) return true;
         for (const auto& n:{m.leaves,m.relief}) if (const auto i=pictures_.find(std::string(n)); i==pictures_.end() || !i->second.valid()) return true;      // they went while this was on its way
         Species s; if (!unpack(dev,m,s)) { error_="forest: "+name+" is not a model of tools/plants/pack.py"; return false; }
-        s.skin[0]=pictures_[m.leaves]; s.skin[1]=pictures_[m.relief]; s.skin[2]=pictures_[m.bark]; s.from[0]=m.leaves; s.from[1]=m.relief; s.from[2]=m.bark; s.rind=Closeup::rindOf(m.bark); s.sheds=sheds(name);
+        s.skin[0]=pictures_[m.leaves]; s.skin[1]=pictures_[m.relief]; s.skin[2]=pictures_[m.bark]; s.rind=Closeup::rindOf(m.bark); s.sheds=sheds(name);
         species_[name]=std::move(s); return true;
     }
     bool has(const std::string& model) const { return species_.count(model)>0; }
@@ -249,7 +245,7 @@ private:
         for (auto& [n,t]:pictures_) world::drop(dev,t);
         for (auto& [n,s]:species_) world::drop(dev,s.leaves.data);
         for (auto& [n,s]:species_) for (auto& v:s.variants) for (auto* m:{&v.level[0],&v.level[1],&v.level[2],&v.shoots,&v.half}) { if (m->vertices.valid()) dev.destroyBuffer(m->vertices); if (m->indices.valid()) dev.destroyBuffer(m->indices); }
-        stood_.clear(); species_.clear(); pictures_.clear(); wide_.clear(); if (felled) felled();
+        stood_.clear(); species_.clear(); pictures_.clear(); if (felled) felled();
     }
     static constexpr std::size_t kForms=64;
     /// Trees that people plant. Metres of a grown one in a street: height, radius of the crown.
@@ -278,7 +274,7 @@ private:
     struct Wooden { std::vector<std::uint8_t> strands; std::vector<std::array<std::int16_t,4>> points; std::size_t limbs=0; };
     struct Lump { std::size_t first, count; bool thin; };                   // of faces, to pass by the far ones
     struct Variant { double height=1, crown=1, bark=1, low=0; bool palm=false; Mesh level[3], shoots, half; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint32_t> faces; std::vector<Lump> lumps; Wooden wood; std::size_t stalks=0, thin=~std::size_t(0); };      // the faces from `stalks` on are leaf stalks and nuts of a palm
-    struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[3]; Closeup::Leaves leaves; int rind=0; bool sheds=false; std::string from[3]; mutable double near=-1e9; };      // sheds: bare in winter
+    struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[3]; Closeup::Leaves leaves; int rind=0; bool sheds=false; };      // sheds: bare in winter
     /// Trees that shed their leaves in the cold. Those of hot countries never meet it (planet/Season.h).
     static bool sheds(std::string_view n) { for (const std::string_view k:{"oak","birch","shrub","linden","maple","plane","chestnut","poplar","silver-birch"}) if (n==k) return true; return false; }
     struct Ball { float3 at; float r; };
@@ -876,7 +872,7 @@ private:
             dev.setPipeline(models.pipe); light(); dev.setTexture(4,l.trees); const Species* last=nullptr; bool thin=false;
             for (const auto& r:runs) {
                 const Form& form=l.forms[std::size_t(r.form)]; const Variant& v=form.species->variants[std::size_t(form.variant)]; const bool shoots=r.level==3; const Mesh& m=shoots ? v.shoots : cast || r.level<2 || q_.sift || v.palm ? v.level[r.level] : v.half.count ? v.half : v.level[1]; if (shoots!=thin) { thin=shoots; dev.setPipeline(thin ? shoots_ : models.pipe); light(); dev.setTexture(4,l.trees); last=nullptr; }
-                if (form.species!=last) { last=form.species; if (!cast) last->near=now_; for (int s=0;s<3;++s) dev.setTexture(1+s,last->skin[s]); }
+                if (form.species!=last) { last=form.species; for (int s=0;s<3;++s) dev.setTexture(1+s,last->skin[s]); }
                 const float4 u[3]={{float(v.height),float(v.crown),form.size.w,float(v.low)},{cast || !form.species->leaves.valid() || bald(form,l) ? 0.f : l.leaves,cast ? 0.f : shoots ? l.round : l.rind,shoots ? float(q_.shoots) : 0.f,form.species->sheds ? 1.f : 0.f},{float(r.first),0,0,0}};
                 dev.setUniforms(0,u,sizeof u); dev.setVertexBuffer(m.vertices); dev.setIndexBuffer(m.indices); dev.drawIndexed(m.count,0,0,r.count);
             }
@@ -898,7 +894,7 @@ private:
     }
 
     ForestLight light_; ForestQuality q_; ForestTown town_; std::string error_;
-    std::unordered_map<std::string,Species> species_; std::unordered_map<int,std::unique_ptr<Land>> lands_; std::vector<Want> needs_; std::unordered_map<std::string,gfx::TextureHandle> pictures_; std::unordered_map<std::string,int> wide_;
+    std::unordered_map<std::string,Species> species_; std::unordered_map<int,std::unique_ptr<Land>> lands_; std::vector<Want> needs_; std::unordered_map<std::string,gfx::TextureHandle> pictures_;
     gfx::BufferHandle whole_, picked_[3]; std::size_t wholeRoom_=0; std::vector<std::uint32_t> sifted_, casting_; int turn_=0;
     std::vector<std::unique_ptr<Stood>> stood_; long round_=0;
     Closeup close_; int beside_=-1; Vec besideEye_; Shader model_, modelCast_, card_, cardCast_, snap_; gfx::PipelineHandle shoots_; Program hollow_, half_;
