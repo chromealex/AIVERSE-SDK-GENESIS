@@ -315,7 +315,7 @@ public:
         std::size_t h=std::size_t(k.body*6+k.face)*31+std::size_t(k.level); h=h*1000003u+std::size_t(k.x); return h*1000003u+std::size_t(k.y); } };
     struct Wish { Key key; double weight; bool later=false, draft=false; };      // later: out of the picture, only a guess
     struct Ball { Vec centre; double reach=0; };
-    struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; bool deep=false; int kind=0; bool few=false, far=false; };      // few: every second knot will do; far: the same for a phone, in every pass alike; deep: under water that hides it, only its depth is wanted      // quarter: only that one of the four, where its own tile is not there yet
+    struct Shown { const Node* node; Uniforms u; int quarter=-1; Ball ball; bool deep=false; int kind=0; bool few=false, far=false, low=false; };      // low: a rough stand-in that only throws a shadow; few: every second knot will do; far: the same for a phone, in every pass alike; deep: under water that hides it, only its depth is wanted      // quarter: only that one of the four, where its own tile is not there yet
     std::unordered_map<Key,Node,Hash> nodes; bool sea_=false, layered_=false; double born_=-1;      // when the last one came
     struct Known { Key key{}; const Node* node=nullptr; std::uint32_t epoch=0; };
     mutable std::array<Known,8> known{}; mutable std::size_t knownAt=0; std::uint32_t epoch=1;      // for height(): epoch changes with every tile that comes or goes
@@ -837,23 +837,26 @@ void main() {
     /// After choose(): the tiles that throw shadows within `reach`, in sight or not, from what is loaded. In sight they are those that are drawn.
     void casters(const Frame& f, double pixel, double reach, std::vector<Shown>& out) {
         out.clear(); pixel=std::max(pixel,2*std::tan(.31)/1440); const double R=f.radius;
-        const auto show=[&](const Node& n, const Key& k, int quarter) {
-            Shown s{&n,uniforms(f,n,k,pixel),quarter,{n.centre,n.reach}}; s.u.misc[0]=float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0); s.u.misc[1]=sea_ && n.tile.side(R)/kGrid>=30 ? 1.f : layered_ ? -1.f : 0.f; s.u.misc[2]=.12f; s.few=stride==1 && coarse>0 && n.tile.side(R)/kMesh<coarse*pixel*std::max(planet::length(n.centre-f.eye)-n.reach,0.0); out.push_back(s);
+        const auto show=[&](const Node& n, const Key& k, int quarter, bool rough) {
+            Shown s{&n,uniforms(f,n,k,pixel),quarter,{n.centre,n.reach}}; s.u.misc[0]=float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0); s.u.misc[1]=sea_ && n.tile.side(R)/kGrid>=30 ? 1.f : layered_ ? -1.f : 0.f; s.u.misc[2]=.12f; s.few=stride==1 && coarse>0 && n.tile.side(R)/kMesh<coarse*pixel*std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
+            // Ground out of sight stays coarse for good, and a coarse mesh stands over the edge of the fine one beside it: lowered by what it may be wrong.
+            if (rough) { s.low=true; const float3 o=f.toScene(n.centre-planet::normalize(n.centre)*(n.tile.side(R)/kMesh*std::clamp(n.slope,.05,1.)*.5)); put(s.u.offset,o,float(f.unit)); }
+            out.push_back(s);
         };
         const auto walk=[&](auto&& self, const Key& k) -> void {
             const auto i=nodes.find(k); if (i==nodes.end() || !i->second.ready) return;
             Node& n=i->second; const double d=std::max(planet::length(n.centre-f.eye)-n.reach,0.0); if (d>reach) return;
             const auto child=[&](int c) { return Key{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)}; }; const auto there=[&](int c) { const auto q=nodes.find(child(c)); return q!=nodes.end() && q->second.ready; };
             n.seen=now; const bool drawn=n.opened==now;
-            if (drawn || (k.level<24 && n.tile.side(R)/kGrid>.008 && d<split(k.level,R,pixel) && there(0) && there(1) && there(2) && there(3))) {
-                for (int c=0;c<4;++c) if (there(c)) self(self,child(c)); else show(n,k,c);
+            const bool finer=k.level<24 && n.tile.side(R)/kGrid>.008 && d<split(k.level,R,pixel); if (drawn || (finer && there(0) && there(1) && there(2) && there(3))) {
+                for (int c=0;c<4;++c) if (there(c)) self(self,child(c)); else show(n,k,c,true);
                 return;
             }
-            show(n,k,-1);
+            show(n,k,-1,finer);
         };
         for (int face=0;face<6;++face) walk(walk,{f.body,face,0,0,0});
     }
-    static std::uint64_t number(const Shown& s) { const auto& t=s.node->tile; return s.node->made*0x9E3779B97F4A7C15ull^(std::uint64_t(s.quarter+1)<<61|std::uint64_t(t.face)<<58|std::uint64_t(t.level)<<52|std::uint64_t(std::uint32_t(t.x))<<26|std::uint32_t(t.y)); }
+    static std::uint64_t number(const Shown& s) { const auto& t=s.node->tile; return (std::uint64_t(s.node->made)*4+s.few*2+s.low)*0x9E3779B97F4A7C15ull^(std::uint64_t(s.quarter+1)<<61|std::uint64_t(t.face)<<58|std::uint64_t(t.level)<<52|std::uint64_t(std::uint32_t(t.x))<<26|std::uint32_t(t.y)); }
     /// For checks: how many of these sights (unit, axes of the body) meet ground that is loaded and not drawn, a hole in the picture.
     /// `where`: the last such place. The first `far` metres count.
     int bare(const View& v, const std::vector<Vec>& sights, double far, Vec* where=nullptr) const {
