@@ -1144,6 +1144,7 @@ private:
         if (look.herbs) {
             Real straw=smooth(.85,.15,herbMap+mott*Real(.45)+tone*Real(.3));
             straw=most(straw,Real(.85)*smooth(12,21,temp+mott*Real(3))*smooth(.34,.04,trees+mott*Real(.10)));   // hot open country is straw most of the year
+            if (!look.earth && look.rainMm>1800) straw=straw*Real(1-.85*std::clamp((look.rainMm-1800)/700,0.,1.));      // but not under rain that does not end
             grass=clamp01(herbMap*Real(1.2)+(mott*Real(.62)+tone*Real(.3))*(unit-herbMap*Real(.5)))*smooth(.46,.20,steep)*(unit-rocky*Real(.8));
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);

@@ -1,0 +1,39 @@
+#pragma once
+// GENESIS creature as the bytes of a .glb: four copies of the mesh (near, middle, far, mark), one skin, the clips, no pictures.
+// The same shape as the files of tools/world/herd.mjs --apart, so the scene opens it by the same way (examples/world/Herd.h).
+#include "Creature.h"
+#include <cstring>
+
+namespace aiverse::genesis::creature {
+
+inline std::string glb(const Body& b) {
+    std::string bin, views, access, meshes, nodes, clips; int nv=0, na=0; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.6g",std::isfinite(v) ? v : 0.); return std::string(t); };
+    const auto put=[&](const void* p, std::size_t bytes, int target) { while (bin.size()%4) bin.push_back('\0'); views+=(nv ? ",{\"buffer\":0,\"byteOffset\":" : "{\"buffer\":0,\"byteOffset\":")+std::to_string(bin.size())+",\"byteLength\":"+std::to_string(bytes)+(target ? ",\"target\":"+std::to_string(target) : "")+"}"; bin.append(static_cast<const char*>(p),bytes); return nv++; };
+    const auto accessor=[&](int view, int type, std::size_t count, const char* kind, const std::string& more="") { access+=(na ? ",{" : "{")+std::string("\"bufferView\":")+std::to_string(view)+",\"componentType\":"+std::to_string(type)+",\"count\":"+std::to_string(count)+",\"type\":\""+kind+"\""+more+"}"; return na++; };
+    const auto floats=[&](const std::vector<float>& v, int wide, const char* kind, int target, bool bounds=false) { std::string more; if (bounds) { std::string lo, hi; for (int c=0;c<wide;++c) { float a=1e30f, z=-1e30f; for (std::size_t i=std::size_t(c);i<v.size();i+=std::size_t(wide)) { a=std::min(a,v[i]); z=std::max(z,v[i]); } char t[32]; std::snprintf(t,sizeof t,"%.9g",double(a)); lo+=(c ? "," : "")+std::string(t); std::snprintf(t,sizeof t,"%.9g",double(z)); hi+=(c ? "," : "")+std::string(t); } more=",\"min\":["+lo+"],\"max\":["+hi+"]"; } return accessor(put(v.data(),v.size()*4,target),5126,v.size()/std::size_t(wide),kind,more); };
+    static constexpr const char* names[]{"near","middle","far","mark"};
+    for (std::size_t l=0;l<b.copies.size();++l) { std::string prims; for (int mat=0;mat<2;++mat) {
+            std::vector<float> pos, nrm, uv, weights; std::vector<std::uint8_t> joints; std::vector<std::uint32_t> index;
+            for (const auto& s:b.copies[l]) { if ((s.what==4)!=(mat==1)) continue; const auto base=std::uint32_t(pos.size()/3); const float size=1024;
+                for (const auto& p:s.points) { for (double v:{p.p.x,p.p.y,p.p.z}) pos.push_back(float(v)); for (double v:{p.n.x,p.n.y,p.n.z}) nrm.push_back(float(v)); uv.push_back(float(s.x+p.v*s.w)/size); uv.push_back(float(s.y+p.u*s.h)/size); for (int k=0;k<4;++k) { joints.push_back(p.joint[k]); weights.push_back(p.weight[k]); } }
+                for (int i=0;i+1<s.rows;++i) for (int j=0;j+1<s.cols;++j) { const std::uint32_t q=base+std::uint32_t(i*s.cols+j), w=q+std::uint32_t(s.cols); const auto& P=s.points; const auto face=[&](std::uint32_t x, std::uint32_t y, std::uint32_t z) { const auto& A=P[x-base]; const auto& B=P[y-base]; const auto& C=P[z-base]; const V n=cross(B.p-A.p,C.p-A.p); if (len(n)<1e-10*b.size) return; if (dot(n,A.n+B.n+C.n)<0) std::swap(y,z); index.insert(index.end(),{x,y,z}); }; face(q,w,q+1); face(q+1,w,w+1); } }
+            if (index.empty()) continue;
+            const int p=floats(pos,3,"VEC3",34962,true), n=floats(nrm,3,"VEC3",34962), t=floats(uv,2,"VEC2",34962), j=accessor(put(joints.data(),joints.size(),34962),5121,joints.size()/4,"VEC4"), w=floats(weights,4,"VEC4",34962), i=accessor(put(index.data(),index.size()*4,34963),5125,index.size(),"SCALAR");
+            prims+=(prims.empty() ? "" : ",")+std::string("{\"attributes\":{\"POSITION\":")+std::to_string(p)+",\"NORMAL\":"+std::to_string(n)+",\"TEXCOORD_0\":"+std::to_string(t)+",\"JOINTS_0\":"+std::to_string(j)+",\"WEIGHTS_0\":"+std::to_string(w)+"},\"indices\":"+std::to_string(i)+",\"material\":"+std::to_string(mat)+"}"; }
+        meshes+=(l ? "," : "")+std::string("{\"name\":\"")+names[l]+"\",\"primitives\":["+prims+"]}"; }
+    const int nb=int(b.bones.size()); std::vector<float> inverse; std::string joints;
+    for (int i=0;i<nb;++i) { const auto& q=b.bones[std::size_t(i)]; const V at=q.parent<0 ? q.at : q.at-b.bones[std::size_t(q.parent)].at; std::string kids; for (int k=0;k<nb;++k) if (b.bones[std::size_t(k)].parent==i) kids+=(kids.empty() ? "" : ",")+std::to_string(k); nodes+=(i ? "," : "")+std::string("{\"name\":\"")+q.name+"\",\"translation\":["+num(at.x)+","+num(at.y)+","+num(at.z)+"]"+(kids.empty() ? "" : ",\"children\":["+kids+"]")+"}"; joints+=(i ? "," : "")+std::to_string(i); for (float v:{1.f,0.f,0.f,0.f,0.f,1.f,0.f,0.f,0.f,0.f,1.f,0.f,float(-q.at.x),float(-q.at.y),float(-q.at.z),1.f}) inverse.push_back(v); }
+    std::string scene="0"; for (std::size_t l=0;l<b.copies.size();++l) { nodes+=",{\"name\":\"body"+std::to_string(l)+"\",\"mesh\":"+std::to_string(l)+",\"skin\":0}"; scene+=","+std::to_string(nb+int(l)); }
+    const int bind=floats(inverse,16,"MAT4",0);
+    for (std::size_t c=0;c<b.clips.size();++c) { const auto& q=b.clips[c]; std::vector<float> time; for (int k=0;k<=kKeys;++k) time.push_back(float(q.seconds*k/kKeys)); const int t=floats(time,1,"SCALAR",0,true); std::string samplers, channels; int n=0; const auto add=[&](int node, const char* path, int out) { samplers+=(n ? "," : "")+std::string("{\"input\":")+std::to_string(t)+",\"output\":"+std::to_string(out)+"}"; channels+=(n ? "," : "")+std::string("{\"sampler\":")+std::to_string(n)+",\"target\":{\"node\":"+std::to_string(node)+",\"path\":\""+path+"\"}}"; ++n; };
+        std::vector<float> root; for (int k=0;k<=kKeys;++k) { const V v=b.bones[0].at+q.root[std::size_t(k%kKeys)]; for (double x:{v.x,v.y,v.z}) root.push_back(float(x)); } add(0,"translation",floats(root,3,"VEC3",0));
+        for (int i=0;i<nb;++i) { double most=0; std::vector<float> turn; for (int k=0;k<=kKeys;++k) { const Q v=q.turns[std::size_t(i)][std::size_t(k%kKeys)]; most=std::max(most,std::fabs(v.x)+std::fabs(v.y)+std::fabs(v.z)); for (double x:{v.x,v.y,v.z,v.w}) turn.push_back(float(x)); } if (most>1e-5) add(i,"rotation",floats(turn,4,"VEC4",0)); }
+        clips+=(c ? "," : "")+std::string("{\"name\":\"")+q.name+"\",\"samplers\":["+samplers+"],\"channels\":["+channels+"]}"; }
+    const V& a=b.genome.accent; while (bin.size()%4) bin.push_back('\0');
+    std::string text="{\"asset\":{\"version\":\"2.0\",\"generator\":\"GENESIS src/Creature.h\"},\"scene\":0,\"scenes\":[{\"nodes\":["+scene+"]}],\"nodes\":["+nodes+"],\"meshes\":["+meshes+"],\"skins\":[{\"joints\":["+joints+"],\"inverseBindMatrices\":"+std::to_string(bind)+",\"skeleton\":0}],\"animations\":["+clips+"],"
+        "\"materials\":[{\"name\":\"skin\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}},{\"name\":\"eye\",\"pbrMetallicRoughness\":{\"baseColorFactor\":["+num(.006+.05*a.x)+","+num(.005+.05*a.y)+","+num(.005+.05*a.z)+",1],\"roughnessFactor\":0.08,\"metallicFactor\":0}}],"
+        "\"bufferViews\":["+views+"],\"accessors\":["+access+"],\"buffers\":[{\"byteLength\":"+std::to_string(bin.size())+"}]}"; while (text.size()%4) text.push_back(' ');
+    std::string o; const auto u32=[&](std::uint32_t v) { o.append(reinterpret_cast<const char*>(&v),4); }; u32(0x46546c67u); u32(2); u32(std::uint32_t(28+text.size()+bin.size())); u32(std::uint32_t(text.size())); u32(0x4e4f534au); o+=text; u32(std::uint32_t(bin.size())); u32(0x004e4942u); o+=bin; return o;
+}
+
+} // namespace aiverse::genesis::creature

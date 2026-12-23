@@ -929,20 +929,21 @@ vec3 greens(){ return mix(w_leaf.rgb,vec3(1.02,1.05,.52)*dot(w_leaf.rgb,vec3(.3,
 vec3 turned(vec3 tint,float a,float sheds){ float k=clamp(w_year.w*sheds*1.6-.6*fract(a*53.7),0.,1.); vec3 y=mix(vec3(.165,.105,.018),vec3(.125,.047,.016),smoothstep(.5,.95,fract(a*19.3))); return k>0.?mix(tint,y*(.8+.4*fract(a*7.7))/greens(),k*.92):tint; }
 vec3 white(vec3 c,vec3 N,vec3 up,float much){ return mix(c,vec3(.80,.83,.87),w_year.x*much*smoothstep(.25,.9,dot(N,up))); }
 )";
-    static constexpr const char* kAirOff="#define LIGHT(p,up)\n";
+    static constexpr const char* kAirOff="#define LIGHT(p,up)\n#define LIVES 0.\n";
     // Light is the same for a whole tree: worked out at its foot.
     static constexpr const char* kAirOn=R"(
 flat out vec3 vSun; flat out vec3 vSky; out vec3 vHaze; out vec3 vLeft;
 void woodLight(vec3 b,vec3 p,vec3 up){ float r=length(b+w_eye.xyz), mu=dot(up,w_sun.xyz); vSun=airSun(max(r,w_turn[1].w+1.),mu)*smoothstep(-.02,.03,mu); vSky=airSky(mu);
   float t=length(p); airWalk(w_eye.xyz,p/max(t,1e-3),w_sun.xyz,0.,t,3,vHaze,vLeft); vHaze*=aOzone.w; airMist(toScene(p/max(t,1e-3))/w_turn[0].w,t,vHaze,vLeft); }
 #define LIGHT(p,up) woodLight(b,p,up)
+#define LIVES aLife.x
 )";
     static constexpr const char* kModelHead=R"(
 layout(location=0) in vec4 a_at; layout(location=1) in vec2 a_uv; layout(location=2) in vec4 a_n; layout(location=3) in vec4 a_d;
 )";
     static constexpr const char* kModelVs=R"(
 uniform highp sampler2D tex4;
-out vec3 vP; out vec3 vN; out vec3 vD; out vec3 vUp; out vec4 vQ; out vec3 vTint; out float vAo; out float vLamp; flat out float vFade;
+out vec3 vP; out vec3 vN; out vec3 vD; out vec3 vUp; out vec4 vQ; out vec3 vTint; out float vAo; out vec2 vLamp; flat out float vFade;
 void main(){
   int i=int(d_at.x)+gl_InstanceID; ivec2 at=ivec2(i%512*2,i/512); vec4 A=texelFetch(tex4,at,0), S=texelFetch(tex4,at+ivec2(1,0),0);
   vec3 b=A.xyz, up=normalize(b+w_eye.xyz), x, z; float H=S.x, W=S.y, a=S.z, leaf=step(1.5,a_at.w), ph=a_at.w-2.*leaf; axes(up,a,x,z); mat3 M=mat3(x,up,z);
@@ -950,11 +951,11 @@ void main(){
   vec3 pl=vec3(a_at.x,y,a_at.z)*vec3(W,H,W); pl.xz*=mix(1.,lumps(wide>0.?atan(a_at.z,a_at.x):0.,y,a),wide); pl.x+=lean(a)*H*y*y;
   float T=w_turn[2].w, gust=(sin(T*.9+dot(b+w_eye.xyz,x)*.05)*.6+sin(T*.37+a*9.)*.5)*.5, flut=sin(T*(3.1+ph*4.)+ph*60.+a*30.);
   vec3 q=M*pl+x*gust*H*.014*(pl.y/H)*(pl.y/H)+(x*flut+up*flut*.6)*max(d.w,0.)*.022*leaf;
-  vP=b+q; vN=normalize(M*n.xyz); vD=M*d.xyz; vUp=up; vQ=vec4(a_uv,leaf,leaf>.5&&d.w<-.99?-ph-.001:leaf>.5?ph:max(-d.w,0.)); vTint=toned(mod(S.w,4.)*(.86+.28*fract(ph*31.7)),d_form.z); if(leaf>.5) vTint=turned(vTint,a,d_view.w); vAo=n.w; vFade=A.w; vLamp=lamps(up,pl.y)*floor(S.w/128.)/9.; LIGHT(vP,up);
+  vP=b+q; vN=normalize(M*n.xyz); vD=M*d.xyz; vUp=up; vQ=vec4(a_uv,leaf,leaf>.5&&d.w<-.99?-ph-.001:leaf>.5?ph:max(-d.w,0.)); vTint=toned(mod(S.w,4.)*(.86+.28*fract(ph*31.7)),d_form.z); if(leaf>.5) vTint=turned(vTint,a,d_view.w); vAo=n.w; vFade=A.w; vLamp=LIVES>0.?vec2(-1.-a,pl.y):vec2(lamps(up,pl.y)*floor(S.w/128.)/9.,0.); LIGHT(vP,up);
   vec3 s=toScene(vP); gl_Position=w_clip*vec4(w_face.w>.5?s:place(s),1.); }
 )";
     static constexpr const char* kModelIn=R"(
-in vec3 vP; in vec3 vN; in vec3 vD; in vec3 vUp; in vec4 vQ; in vec3 vTint; in float vAo; in float vLamp; flat in float vFade;
+in vec3 vP; in vec3 vN; in vec3 vD; in vec3 vUp; in vec4 vQ; in vec3 vTint; in float vAo; in vec2 vLamp; flat in float vFade;
 uniform sampler2D tex1,tex2,tex3;   // leaves: brightness, light let through, wood, cover; their relief; bark
 )";
     // Small pictures of leaves average to air: keep the crown closed.
@@ -984,7 +985,13 @@ vec3 torched(vec3 g,vec3 N,vec3 G,vec3 alb,float ao,float back){
 #endif
   return vec3(0.); }
 )";
-    static inline const std::string kModelFs=std::string(kLeafLight)+kTorch+R"(
+    // The light the living give at night (docs/film-planets.md). a: the number of the tree, 0..1; some trees give much, most a little, each breathes in its own time.
+    static constexpr const char* kLife=R"(
+float lifeOf(float a){ return (.30+1.25*smoothstep(.45,.95,fract(a*61.3)))*(.80+.20*sin(aLife.z*(.35+.5*fract(a*7.1))+a*97.)); }
+// Dots of light on a leaf, as many as the pixel can hold; finer than it they become their mean.
+float lifeDots(vec2 uv,float n,float share){ vec2 q=uv*n, c=floor(q), f=fract(q)-.5; float h=fract(sin(dot(c,vec2(127.1,311.7)))*43758.5), w=max(fwidth(q.x),fwidth(q.y)), dot_=step(1.-share,h)*smoothstep(.40,.10,length(f)); return mix(dot_,share*.22,smoothstep(.35,1.1,w)); }
+)";
+    static inline const std::string kModelFs=std::string(kLeafLight)+kTorch+kLife+R"(
 void main(){ fade(vFade); float leafy=step(.5,vQ.z), near=leafy>.5&&vQ.w>=0.?d_view.x:d_view.y, away=length(vP); if(d_view.z>0.) fade(clamp((d_view.z-away)/(d_view.z*.3),.004,1.)); if(near>0.&&away<near) fade(min(-(near-away)/(near*.22),-1e-4)); vec4 c=spray(); if(leafy>.5&&(c.a<.5||fallen(c,w_year.z*d_view.w)||abs(dot(normalize(cross(dFdx(vP),dFdy(vP))),normalize(vP)))<.06+.22*grain())) discard;   // a spray seen from its edge is a streak, not leaves
   vec3 bk=texture(tex3,vQ.xy).rgb, m;
   vec3 up=normalize(vUp), G=normalize(vN), V=normalize(-vP), Y=normalize(vD-G*dot(vD,G)+1e-5), X=cross(Y,G);
@@ -997,14 +1004,18 @@ void main(){ fade(vFade); float leafy=step(.5,vQ.z), near=leafy>.5&&vQ.w>=0.?d_v
   alb=white(alb,leafy>.5?normalize(N+G):N,up,mix(.7,.3,w_year.z*d_view.w));
   float nl=dot(N,w_sun.xyz), ao=.2+.8*clamp(vAo,0.,1.), k=leafy>.5?max(nl*.72+.18,0.)*mix(.75,1.,smoothstep(-.4,.4,dot(G,w_sun.xyz))):max(nl,0.);
   float back=leafy*(max(-nl,0.)*.30+.10+pow(max(dot(-V,w_sun.xyz),0.),4.)*.85); vec3 through=alb*vec3(1.25,1.2,.45);   // yellower, strongest against the sun
-  vec3 L=alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*vLamp*mix(.5,4.,leafy)*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*vSun*back*sh*mix(.4,1.,ao);
+  vec3 L=alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*max(vLamp.x,0.)*mix(.5,4.,leafy)*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*vSun*back*sh*mix(.4,1.,ao);
   vec3 h=normalize(V+w_sun.xyz); float nh=max(dot(N,h),0.), fr=.04+.96*pow(1.-max(dot(V,h),0.),5.); if(leafy>.5) L+=(vSun*sh*max(nl,0.)*fr*pow(nh,22.)*1.7+vSky*.012*pow(1.-max(dot(N,V),0.),3.))*ao;
+  float dark=lifeDark(mu); if(dark>0.){ float a=-1.-vLamp.x, own=lifeOf(a)*dark; vec3 tone=lifeTone(.12+.55*fract(a*23.7));
+    // Leaves: their veins faintly and dots along them; bark: threads in its cracks, most of them near the root. What is lit so lights the leaves around.
+    if(leafy>.5){ float vein=smoothstep(.45,.95,s); L+=own*(tone*(.10*vein+2.6*lifeDots(vQ.xy,34.,.16))+alb*tone*1.1*ao); }
+    else { float low=exp(-max(vLamp.y,0.)*.35), vein=smoothstep(.42,.10,bk.r)*smoothstep(.40,.62,textureLod(tex3,vQ.xy*.21+a,3.).r+.12*low); L+=own*(lifeTone(.80+.2*fract(a*5.3))*vein*(.25+1.9*low)+alb*tone*.9); } }
   put(L+torched(vP,N,G,alb,ao,.35*leafy)); }
 )";
     // A tree's picture is chosen between the two nearest by the dither: no card turns at a stroke.
     static constexpr const char* kCardVs=R"(
 uniform highp sampler2D tex4;
-out vec3 vP; out vec3 vUp; out vec2 vU; out vec3 vTint; out vec2 vLow; flat out mat3 vM; flat out vec4 vCell; flat out vec4 vBend; flat out float vSide; out float vLamp; flat out float vFade; flat out float vLimb;
+out vec3 vP; out vec3 vUp; out vec2 vU; out vec3 vTint; out vec2 vLow; flat out mat3 vM; flat out vec4 vCell; flat out vec4 vBend; flat out float vSide; out vec2 vLamp; flat out float vFade; flat out float vLimb;
 void main(){
   int i=gl_VertexID/4, k=gl_VertexID%4; ivec2 at=ivec2(i%512*2,i/512); vec4 A=texelFetch(tex4,at,0), S=texelFetch(tex4,at+ivec2(1,0),0);
   float a=A.w, age=S.x, keep=S.z, model=floor(S.w), lit=fract(S.w)/.9; vec3 b=d_at.xyz+A.xyz, up=normalize(b+w_eye.xyz), x, z; axes(up,a,x,z); vM=mat3(x,up,z);
@@ -1017,13 +1028,13 @@ void main(){
   float el=degrees(asin(clamp(w.y,0.,1.))), row=el<36.?(el-8.)/28.:1.+(el-36.)/30., sn=max(w.y,0.), cs=sqrt(1.-sn*sn);
   vec2 q=vec2(k%2,k/2), half_=vec2(W*1.3,H*.56*cs+W*1.3*sn);
   vCell=vec4(mod(atan(w.z,w.x)/6.2831853*8.+8.,8.),clamp(row,0.,2.),mod(model,w_more.x/8.)*8.,floor(model*8./w_more.x)*3.); vU=q; vBend=vec4(low,bare(low,own.z,H),H*max(cs,.25)/(2.*half_.y),a); vSide=atan(dot(r,z),dot(r,x));
-  vTint=toned((.80+.4*fract(a*17.3))*F.z,F.w); { float sheds=w_shed[int(model)/4][int(model)%4]; vTint=mix(turned(vTint,a,sheds),vTint,w_year.z*sheds); vLimb=mix(.7,.25,w_year.z*sheds); } vUp=up; vLow=vec2(q.y,street?0.:keep); vLamp=lamps(up,q.y*H)*lit; vP=b+up*H*.5+r*(q.x*2.-1.)*half_.x+u*(q.y*2.-1.)*half_.y;      // twigs hold less snow than needles
+  vTint=toned((.80+.4*fract(a*17.3))*F.z,F.w); { float sheds=w_shed[int(model)/4][int(model)%4]; vTint=mix(turned(vTint,a,sheds),vTint,w_year.z*sheds); vLimb=mix(.7,.25,w_year.z*sheds); } vUp=up; vLow=vec2(q.y,street?0.:keep); vLamp=LIVES>0.?vec2(-1.-a,q.y*H):vec2(lamps(up,q.y*H)*lit,0.); vP=b+up*H*.5+r*(q.x*2.-1.)*half_.x+u*(q.y*2.-1.)*half_.y;      // twigs hold less snow than needles
   vP+=x*lean(a)*H*q.y*q.y;
   if(vFade<=0.||size<.03){ vP=b; gl_Position=vec4(2.,2.,2.,1.); LIGHT(vP,up); return; } LIGHT(vP,up);
   vec3 s=toScene(vP); gl_Position=w_clip*vec4(w_face.w>.5?s:place(s),1.); }
 )";
     static constexpr const char* kCardIn=R"(
-in vec3 vP; in vec3 vUp; in vec2 vU; in vec3 vTint; in vec2 vLow; flat in mat3 vM; flat in vec4 vCell; flat in vec4 vBend; flat in float vSide; in float vLamp; flat in float vFade; flat in float vLimb; uniform sampler2D tex1,tex2;
+in vec3 vP; in vec3 vUp; in vec2 vU; in vec3 vTint; in vec2 vLow; flat in mat3 vM; flat in vec4 vCell; flat in vec4 vBend; flat in float vSide; in vec2 vLamp; flat in float vFade; flat in float vLimb; uniform sampler2D tex1,tex2;
 // The place in the picture for a place on the card: the picture shows the form, the card its tree with lower boughs and lumps of its own.
 vec2 drawn(vec2 q){ float y=(q.y-.5)/vBend.z+.5, f=y<vBend.y?y*vBend.x/max(vBend.y,.01):vBend.x+(y-vBend.y)*(1.-vBend.x)/(1.-vBend.y), s=q.x*2.-1.;
   s/=mix(1.,lumps(vSide+(s<0.?3.14159:0.),clamp(y,0.,1.),vBend.w),smoothstep(.04,.23,abs(s))); return mix(vec2(.02),vec2(.98),clamp(vec2(s*.5+.5,q.y+(f-y)*step(0.,y)*step(y,1.)*vBend.z),0.,1.)); }
@@ -1032,17 +1043,18 @@ vec4 card(out vec4 shape){ vec2 p=drawn(vU); vec2 g=floor(gl_FragCoord.xy), n=fr
   vec4 c=textureGrad(tex1,u,dx,dy); if(c.a<.45) discard; c.rgb/=max(c.a,.05); shape=textureGrad(tex2,u,dx,dy); return c; }
 )";
     static constexpr const char* kCardCastFs="void main(){ vec4 s; card(s); }\n";
-    static inline const std::string kCardFs=std::string(kLeafLight)+kTorch+R"(
+    static inline const std::string kCardFs=std::string(kLeafLight)+kTorch+kLife+R"(
 void main(){ fade(vFade); vec4 m, c=card(m); vec3 alb=c.rgb*c.rgb*vTint, up=normalize(vUp), N=normalize(vM*(m.xyz*2.-1.)+up*.02), V=normalize(-vP); float ao=.2+.8*m.a, mu=dot(up,w_sun.xyz), nl=dot(N,w_sun.xyz), d=length(vP); alb=white(alb,N,up,vLimb);
   float sh=sunShade(toScene(vP+w_sun.xyz*w_up.w*.5),toScene(up)/w_turn[0].w), k=max(nl*.72+.18,0.)*mix(.72,1.1,smoothstep(-.4,.4,nl));
   float back=max(-nl,0.)*.30+.10+pow(max(dot(-V,w_sun.xyz),0.),4.)*.85; vec3 through=alb*vec3(1.25,1.2,.45);
   sh*=smoothstep(0.,.3,m.a)*mix(1.,mix(.25,1.,smoothstep(.1,.75,vLow.x)),vLow.y*smoothstep(w_sun.w*.55,w_sun.w,d));   // beyond the shadow map the lower half stands in the shade of the neighbours
-  put(alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*vLamp*3.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*vSun*back*sh*mix(.4,1.,ao)+torched(vP,N,N,alb,ao,.35)*smoothstep(0.,.3,m.a)); }
+  float dark=lifeDark(mu); vec3 own=vec3(0.); if(dark>0.){ float a=-1.-vLamp.x; vec3 tone=lifeTone(.12+.55*fract(a*23.7)); own=lifeOf(a)*dark*smoothstep(0.,.3,m.a)*(tone*(.03+2.2*lifeDots(vU*vec2(1.,1.3)+a,38.,.20))*smoothstep(.10,.45,c.g)+alb*tone*1.1*ao); }
+  put(own+alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*max(vLamp.x,0.)*3.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*vSun*back*sh*mix(.4,1.,ao)+torched(vP,N,N,alb,ao,.35)*smoothstep(0.,.3,m.a)); }
 )";
     static constexpr const char* kSnapVs=R"(
-out vec3 vP; out vec3 vN; out vec3 vD; out vec3 vUp; out vec4 vQ; out vec3 vTint; out float vAo; out float vLamp; flat out float vFade;
+out vec3 vP; out vec3 vN; out vec3 vD; out vec3 vUp; out vec4 vQ; out vec3 vTint; out float vAo; out vec2 vLamp; flat out float vFade;
 void main(){ vec3 v=-d_view.xyz, up=vec3(0.,1.,0.), r=normalize(cross(v,up)), u=cross(r,v), q=a_at.xyz*d_form.yxy; float leaf=step(1.5,a_at.w), ph=a_at.w-2.*leaf; vec4 n=a_n*2.0079-1.0079;
-  vP=v; vN=n.xyz; vD=a_d.xyz*2.0079-1.0079; vUp=up; vLamp=0.; vQ=vec4(a_uv,leaf,ph); vTint=vec3(.86+.28*fract(ph*31.7)); vAo=n.w; vFade=2.;
+  vP=v; vN=n.xyz; vD=a_d.xyz*2.0079-1.0079; vUp=up; vLamp=vec2(0.); vQ=vec4(a_uv,leaf,ph); vTint=vec3(.86+.28*fract(ph*31.7)); vAo=n.w; vFade=2.;
   vec3 c=q-up*d_form.x*.5; float sn=d_view.y, cs=sqrt(1.-sn*sn); vec2 s=clamp(vec2(dot(c,r)/(d_form.y*1.3),dot(c,u)/(d_form.x*.56*cs+d_form.y*1.3*sn))*.96,-1.,1.)*.5+.5;
   gl_Position=vec4((d_at.xy+s)/w_more.xy*2.-1.,dot(c,v)/(d_form.x+d_form.y*2.),1.); }
 )";
