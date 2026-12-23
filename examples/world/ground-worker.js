@@ -177,7 +177,10 @@ async function strips(blob, most, tones) {
 }
 /// A blob straight into the heap at `to`, piece by piece.
 async function pour(blob, to) { const r = blob.stream().getReader(); for (;;) { const { done, value } = await r.read(); if (done) return; ground.HEAPU8.set(value, to); to += value.length; } }
+// Sheets of tiles go to the page and their memory comes back: hundreds of megabytes of litter would lie about before a browser clears it away.
+const spare = [], sheet = (p, n) => { const s = new Uint8Array(spare.length ? spare.pop() : n); s.set(ground.HEAPU8.subarray(p, p + n)); return s; };
 onmessage = async e => {
+  if (e.data.spare) { if (spare.length < 4) spare.push(e.data.spare); return; }
   await ready; const m = e.data, g = ground;
   // A planet from its numbers (planet/Imagine.h): what `pack` gives for one with files, its globe.json and its clouds. The asker lets this worker go
   // afterwards, for a heap never gets smaller.
@@ -227,6 +230,6 @@ onmessage = async e => {
     const n = g._world_grow(at, bodies[m.body], m.face, m.level, m.x, m.y), from = g._world_grown(), bytes = g.HEAPU8.slice(from, from + n); g._free(at);
     postMessage({ ...m, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
   }
-  const t = performance.now(), p = g._world_sheet(bodies[m.body], m.face, m.level, m.x, m.y), s = g.HEAPU8.slice(p, p + g._world_sheet_size());
+  const t = performance.now(), p = g._world_sheet(bodies[m.body], m.face, m.level, m.x, m.y), s = sheet(p, g._world_sheet_size());
   postMessage({ ...m, sheet: s.buffer, ms: performance.now() - t, heap: g.HEAPU8.length }, [s.buffer]);
 };

@@ -237,7 +237,7 @@ async function mount(canvas, o) {
       if (m.opened !== undefined) { open[m.opened] = (open[m.opened] || 0) + 1; return; } if (m.failed !== undefined) { view.lost = m.why; M._world_bare(m.failed); return; }
       if (m.grow) { w.jobs--; if (m.heap) w.heap = m.heap; jobs[m.body]--; const name = new TextEncoder().encode(m.grow + '\0'), b = new Uint8Array(m.bytes); heap(name, l => heap(b, p => M._world_give(l, m.body, m.face, m.level, m.x, m.y, p, b.length))); return; }
       w.jobs--; jobs[m.body]--; w.heap = m.heap; w.fresh = w.fresh || m.heap; view.ms = view.ms ? view.ms * .95 + m.ms * .05 : m.ms;
-      heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p));
+      heap(new Uint8Array(m.sheet), p => M._world_sheet_in(m.body, m.face, m.level, m.x, m.y, p)); w.postMessage({ spare: m.sheet }, [m.sheet]);
     };
     return w;
   };
