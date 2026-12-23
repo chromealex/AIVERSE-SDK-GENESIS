@@ -46,7 +46,7 @@ const CSS=`.detail{position:absolute;right:0;top:calc(100% + 12px);width:max-con
 .detail i{display:block;height:3px;margin-top:6px;border-radius:3px;background:#ffffff40;overflow:hidden;box-shadow:0 0 6px #0008}
 .detail i::before{content:"";display:block;height:100%;width:100%;border-radius:3px;background:var(--star,#fff6e0);transform:scaleX(var(--share,0));transform-origin:0 50%;transition:transform .25s}
 .detail.wait i{animation:detail 1.4s ease-in-out infinite}@keyframes detail{50%{background:#ffffff80}}
-.explore>.detail{z-index:6;right:auto;bottom:auto;top:76px;left:50%;transform:translateX(-50%);padding:8px 18px 10px;border-radius:16px;background:#0a0f1fcc;box-shadow:0 0 0 1px #ffffff2e,0 6px 20px #0008;font-size:15px;text-align:center;white-space:nowrap}
+.explore>.detail{z-index:6;right:auto;bottom:auto;top:76px;left:50%;transform:translateX(-50%);padding:8px 18px 10px;border-radius:16px;background:var(--window);box-shadow:var(--rim),0 6px 20px #0005;-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);font-size:15px;text-align:center;white-space:nowrap}
 .explore.slim>.detail{padding:6px 12px 7px;border-radius:13px;font-size:12px}.explore.slim>.detail i{margin-top:4px}
 .detail.alone{position:fixed;z-index:61;right:20px;top:50%}
 @media(prefers-reduced-motion:reduce){.detail.wait i{animation:none}.detail,.detail i::before{transition:none}}`;

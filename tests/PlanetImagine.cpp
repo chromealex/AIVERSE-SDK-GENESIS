@@ -3,6 +3,7 @@
 #include "../examples/planet/Imagine.h"
 #include "../examples/planet/Ground.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <iostream>
@@ -38,6 +39,13 @@ int main(int argc, char** argv) {
         s->fill(near,n,h.data(),c.data()); const double low=h[row+1]; for (const auto& q:c) flows+=q.lava;
         s->fill(far,n,h.data(),c.data()); double lo=1e9, hi=-1e9; for (int j=0;j<8;++j) for (int i=0;i<8;++i) { const double v=h[std::size_t((j+1)*row+i+1)]; lo=std::min(lo,v); hi=std::max(hi,v); }
         check(low>lo-900 && low<hi+900,id+": one world from orbit and near",low); check(ocean || (flows>0)==lava,id+": skin of lava",flows);      // the deep bed of an ocean has pillows of its own
+    }
+    // Moons without air (docs/invented-moons.md): craters and no volcanoes, heights like those of Mimas and our Moon, frozen water is the ground they stand in.
+    for (const auto& [km,mg,water]:std::vector<std::array<int,3>>{{100,9,0},{640,55,234},{640,55,1000},{1737,150,0},{2600,220,1000}}) {
+        const std::string id="moon of "+std::to_string(km)+" km, water "+std::to_string(water);
+        const auto o=imagine("{\"name\":\"Moon\",\"seed\":77,\"radiusKm\":"+std::to_string(km)+",\"cratered\":true,\"ground\":{\"kind\":\"regolith\"},\"make\":{\"env\":["+std::to_string(mg)+",0,0,-60,300,565,"+std::to_string(water)+",0,0,0,0,627,1630,0],\"is\":[1,0,0,0,0],\"ageGyr\":4.5,\"oceans\":1,\"cloud\":-1}}",512);
+        const Json g(o.globe); const double tall=(g.number("heightM.1")-g.number("heightM.0"))/(km*1000.0);
+        check(tall>.004 && tall<(km<200 ? .10 : km<1000 ? .035 : .016),id+": height of the relief against the radius",tall); check(g.number("shares.ocean")==0 && g.number("shares.ice")==0,id+": no sea and no caps",g.number("shares.ice"));
     }
     // Mountains of ten kilometres on a planet with a sea: hollows are filled up there, and rounding must not lay steps along the slope (dark lines on the snow of Lethe).
     std::ifstream tall(argc>2 ? argv[2] : ""); const std::string all{std::istreambuf_iterator<char>(tall),{}}; const auto from=all.find("{",all.find("\"numbers\"",all.find("\"life-lethe\"")));
