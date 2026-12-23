@@ -288,7 +288,7 @@ void mcBed(int i,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout vec3 alb,inou
     bool turned=k==2||k==4; float cell=k==0?.0088:k==1?.0034:k==2?D*1.9:k==3?D*1.02:D*.90,keep=k==0?B.z*.5:k==1?B.z:k==2?.38+A.y*.5:k==3?.74:1.;
     vec4 how=k==0?vec4(.10,.30,.02,.10):k==1?vec4(.10,.30,.0,.12):k==2?vec4(.17,.44,-.24,.14):k==3?vec4(.28,.60,-.42,.18):vec4(.40,.62,-.95,-.45);
     // Turned by the angle of a triangle 3, 4, 5: see mcPileTurned.
-    McHit one=met; mcPitch=turned?1.6:8.; mcPile(turned?ivec2(3*block.x+4*block.y,3*block.y-4*block.x):block,cell,keep,how.xy,how.zw,A.z*(k==0?.7:k==1?.8:1.),A.w,key+11u+uint(k),turned?vec3(T*o.xy,o.z):o,turned?vec3(T*ray.xy,ray.z):ray,from,far,one);
+    McHit one=met; mcPitch=turned?1.6:8.; mcPile(turned?ivec2(3*block.x+4*block.y,3*block.y-4*block.x):block,cell,keep,how.xy,how.zw,j<5?A.z*(k==0?.7:k==1?.8:1.)*smoothstep(1.,2.5,cell*how.y/px):-.97,A.w,key+11u+uint(k),turned?vec3(T*o.xy,o.z):o,turned?vec3(T*ray.xy,ray.z):ray,from,far,one);
     if(one.t!=met.t){ if(turned) one.n.xy=one.n.xy*T; met=one; } }
   mcPitch=8.; if(sun.z>.02){ if(met.t>e&&met.id!=hit.id) cast_=0.; if(grain&&hit.r>D*1.2) cast_*=smoothstep(-.02,.42,dot(hit.n,sun)); cast_=max(cast_,B.x*.85); }
   float deep=clamp((at.z-max(level,-D*.8))/(D*.9)+.10,0.,1.),open=mix(.42,1.,deep);
