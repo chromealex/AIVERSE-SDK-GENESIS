@@ -11,6 +11,7 @@
 #include "Ground.h"
 #include "Layer.h"
 #include "Trains.h"
+#include "../planet/Town.h"
 #include "engine/render/Model.h"
 #include <array>
 #include <chrono>
@@ -56,25 +57,37 @@ public:
     /// What Cities::onTracks tells: zoom 14 near the eye with true heights, zoom 8 on the sphere, none: the cell is gone.
     template<class Line> void rails(int z, int x, int y, const std::vector<Line>& lines) {
         std::vector<Rail> r; r.reserve(lines.size());
-        for (const auto& l:lines) r.push_back({l.line,int(l.way)!=0,l.metro,l.siding,l.tunnel,z<14});
+        for (const auto& l:lines) r.push_back({l.line,l.way==town::Tram,l.metro,l.siding,l.tunnel,z<14});
         trains.tile(std::uint64_t(z)<<48|std::uint64_t(x)<<24|std::uint64_t(y),r);
     }
 
     /// True when something has moved by a third of a pixel since the last frame: the viewer draws again even if the camera stands.
     bool lively() const { return drawn_ && clock()>=next_; }
-    /// The airliner under a point of the picture, shares of the page; null when there is none within `most` pixels.
-    const Flight* pick(double x, double y, double most=16) const {
-        const Pick* best=nullptr; double d=most;
-        for (const auto& p:picks_) if (const double q=std::hypot((p.x-x)*width_,(p.y-y)*height2_)-p.size*.5; q<d) { d=q; best=&p; }
-        return best && std::size_t(best->flight)<flights.all.size() ? &flights.all[std::size_t(best->flight)] : nullptr;
+    /// What is under a point of the picture, shares of the page: an airliner or a train, the nearest within `most`, a share of the height. Everything that is seen
+    /// counts, also the lamps or the trail of an airliner that is too small itself; an airliner goes before a train.
+    struct Hit { const Flight* flight=nullptr; const Train* train=nullptr; };
+    Hit hit(double x, double y, double most) const {
+        const Pick* best=nullptr; double d=most*height2_;
+        for (const auto& p:picks_) if (const double q=std::hypot((p.x-x)*width_,(p.y-y)*height2_)-p.size*.5+(p.flight<0 ? most*height2_*.4 : 0); q<d) { d=q; best=&p; }
+        if (!best) return {};
+        if (best->flight<0) return {nullptr,train(best->train)};
+        return {std::size_t(best->flight)<flights.all.size() ? &flights.all[std::size_t(best->flight)] : nullptr,nullptr};
     }
+    const Train* train(std::uint32_t seed) const { for (const auto& t:trains.all) if (t.seed==seed) return &t; return nullptr; }
     /// For its card. age: seconds since a receiver last heard it, everything after that is an estimate.
     std::string card(const Flight& f) const {
         const double now=clock(); const auto p=Flights::place(f,now,radius_); char b[400];
         const auto word=[](const std::string& s) { std::string o; for (char c:s) if ((c>='A' && c<='Z') || (c>='a' && c<='z') || (c>='0' && c<='9') || c=='-') o+=c; return o; };
         std::snprintf(b,sizeof b,"{\"icao\":\"%06x\",\"call\":\"%s\",\"type\":\"%s\",\"lat\":%.4f,\"lon\":%.4f,\"altitude\":%.0f,\"speed\":%.0f,\"course\":%.0f,\"climb\":%.1f,\"ground\":%s,\"age\":%.0f,\"taken\":%.0f}",unsigned(f.icao),word(f.call).c_str(),word(f.type).c_str(),
             std::asin(std::clamp(p.up.y,-1.,1.))*180/planet::kPi,std::atan2(-p.up.z,p.up.x)*180/planet::kPi,p.altitude,p.speed,f.fixes[0].course,p.climb,p.ground ? "true" : "false",f.age(now),flights.taken);
-        return b;
+        return where(b,[&](const Pick& q) { return q.flight>=0 && &flights.all[std::size_t(q.flight)]==&f; });
+    }
+    /// The same of a train. kind: fast, local, long (distance), freight, metro, tram.
+    std::string card(const Train& t) const {
+        const Vec up=planet::normalize(t.here); const bool goods=!t.cars.empty() && t.cars.back().stock>=Stock::Van; char b[300];
+        std::snprintf(b,sizeof b,"{\"train\":\"%08x\",\"kind\":\"%s\",\"cars\":%d,\"length\":%.0f,\"speed\":%.1f,\"lat\":%.5f,\"lon\":%.5f}",unsigned(t.seed),goods ? "freight" : t.kind==0 ? "fast" : t.kind==1 ? "local" : t.kind==3 ? "metro" : t.kind==4 ? "tram" : "long",int(t.cars.size()),t.length,t.speed,
+            std::asin(std::clamp(up.y,-1.,1.))*180/planet::kPi,std::atan2(-up.z,up.x)*180/planet::kPi);
+        return where(b,[&](const Pick& q) { return q.flight<0 && q.train==t.seed; });
     }
     const Flight* find(std::uint32_t icao) const {
         if (std::size_t(held_)<flights.all.size() && flights.all[std::size_t(held_)].icao==icao) return &flights.all[std::size_t(held_)];
@@ -89,6 +102,12 @@ public:
         const auto p=Flights::place(*f,clock(),radius); if (p.sure<=0 && gone_.first==icao) { s=gone_.second; return true; }
         double h=p.altitude; const auto& m=models_[std::size_t(f->model)]; if (p.ground) { const double g=height_(body_,p.up); h=(std::isfinite(g) ? g : 0)+m.mid; }
         s.at=p.up*(radius+h); s.y=p.up; s.x=planet::normalize(planet::cross(p.up,p.ahead)); s.z=planet::cross(s.x,s.y); s.size=m.length>1 ? m.length : 40; gone_={icao,s}; return true;
+    }
+    /// The same of a train, its middle car. It is worked out up to the last picture: the way since then is added, or it would tremble before the camera.
+    bool ride(std::uint32_t seed, Stand& s) const {
+        const auto* t=train(seed); if (!t || t->cars.empty()) { if (rode_.first!=seed) return false; s=rode_.second; return true; }
+        const double on=t->speed*std::clamp(clock()-last_,0.,1.); const auto& c=t->cars[t->cars.size()/2]; const auto& m=models_[std::size_t(c.stock)];
+        Trains::place(*t,c,m.beam[0]>0 ? m.beam[0] : 14,s.at,s.x,s.y,s.z,on); s.at=s.at+s.y*double(m.mid>0 ? m.mid : 2); s.size=std::min(t->length,60.); rode_={seed,s}; return true;
     }
     struct Drawn { int models=0, signs=0, lights=0, trails=0; };
     const Drawn& drawn() const { return count_; }
@@ -190,7 +209,7 @@ private:
     struct Block { float sun[4], view[4], sheet[4], hub[4], clip[16]; };   // sun, unit; pixel, first, time; place on the sheet; hub, whether a screw turns
     struct Table { gfx::TextureHandle sheet; int rows=0; };
     struct State { double stamp=-1e9, ground=0, asked=-1e9; Vec at, speed; Flying is; };
-    struct Pick { int flight; double x, y, size; };
+    struct Pick { int flight; double x, y, size; std::uint32_t train=0; };       // flight below zero: a car of a train
 
     int body_; Wanted wanted_; Read read_; Height height_; std::function<const Air*(int)> air_; TrafficQuality quality_;
     std::array<Model,kModels> models_; std::array<std::vector<Instance>,std::size_t(kModels*kLevels)> lists_; std::array<int,std::size_t(kModels*kLevels)> first_{};
@@ -198,7 +217,7 @@ private:
     gfx::ShaderHandle shader_, cast_, signs_, trails_; gfx::PipelineHandle pipe_, castPipe_, signPipe_, trailPipe_;
     gfx::BufferHandle points_, index_, ribbon_, ribbonIndex_; gfx::TextureHandle farColor_, farFinish_; Table bodies_, quads_, ribbons_;
     aiverse::render::Renderer3D* renderer_=nullptr; const Frame* frame_=nullptr; Lens lens_; Block block_{}; Drawn count_; std::string error_;
-    mutable int held_=0; mutable std::pair<std::uint32_t,Stand> gone_{};
+    mutable int held_=0; mutable std::pair<std::uint32_t,Stand> gone_{}, rode_{};
     double radius_=6371000, pixel_=1e-3, last_=0, next_=0, nearest_=1e300; Vec lastEye_; int width_=1, height2_=1, lampFirst_=0, wants_=0, has_=0; std::uint32_t turn_=0;
     bool drawn_=false, ran_=false, loaded_=false, broken_=false;
 
@@ -271,6 +290,18 @@ private:
     }
     /// Behind the round of the Earth.
     bool beyond(Vec from) const { const Vec e=frame_->eye; const double q=planet::dot(from,from), t=-planet::dot(e,from)/q; return t>0 && t<1 && planet::length(e+from*t)<radius_-300; }
+    /// Its place in the picture, shares of it; false: outside.
+    bool spot(Vec from, double& x, double& y) const {
+        const double c=-planet::dot(from,lens_.z); if (c<=0) return false;
+        x=planet::dot(from,lens_.x)/(c*lens_.wide[0])+lens_.wide[2]; y=planet::dot(from,lens_.y)/(c*lens_.wide[1])+lens_.wide[3]; if (std::fabs(x)>=1 || std::fabs(y)>=1) return false;
+        x=x*.5+.5; y=.5-y*.5; return true;
+    }
+    /// Adds to a card where in the picture the thing is, shares of it, and its size, a share of the height.
+    template<class Is> std::string where(std::string card, Is is) const {
+        const Pick* best=nullptr; for (const auto& p:picks_) if (is(p) && (!best || p.size>best->size)) best=&p;
+        if (best) { char b[90]; std::snprintf(b,sizeof b,",\"x\":%.5f,\"y\":%.5f,\"size\":%.5f}",best->x,best->y,best->size/height2_); card.pop_back(); card+=b; }
+        return card;
+    }
     void moves(double speed, double d) { next_=std::min(next_,last_+std::clamp(pixel_*d*.35/std::max(speed,.1),0.,60.)); }
     static void put(float* to, aiverse::render::float3 v, double w) { to[0]=v.x; to[1]=v.y; to[2]=v.z; to[3]=float(w); }
     Instance quad(Vec at, Vec x, Vec y, double shape, double alpha, const float* color, double glow) const {
@@ -326,9 +357,9 @@ private:
             const double fade=o.sure*smooth(8500,9300,o.altitude)*(1-smooth(160000,260000,d)); const float pale[3]{.92f,.94f,.97f};
             Instance i=quad(at-z*(m.length*.5),z*(6000+double(mix(w.icao)%9000)),y,0,fade,pale,m.hub[0]>0 ? m.hub[0] : m.width*.17); i.look[3]=float(mix(w.icao)%1000); tails_.push_back(i);
         }
-        if (px>2 && risen>.3) {
-            const double c=-planet::dot(from,lens_.z); if (c>0) { const double sx=planet::dot(from,lens_.x)/(c*lens_.wide[0])+lens_.wide[2], sy=planet::dot(from,lens_.y)/(c*lens_.wide[1])+lens_.wide[3]; if (std::fabs(sx)<1 && std::fabs(sy)<1) picks_.push_back({int(n),sx*.5+.5,.5-sy*.5,px}); }
-        }
+        // Small ones too: what is seen of them are the lamps or the trail.
+        const bool trail=o.altitude>8500 && w.icao%3 && d<120000 && w.model!=11;
+        if (double u, v; ((px>2 && risen>.3) || (d<45000 && (px>.8 || night>.3)) || trail) && spot(from,u,v)) picks_.push_back({int(n),u,v,px});
     }
     /// Not the real livery: one colour for all flights of an operator, taken from the letters of its code.
     static std::array<float,3> operatorColor(const Flight& f) {
@@ -353,6 +384,7 @@ private:
                 const auto& c=t.cars[n]; const auto& m=models_[std::size_t(c.stock)]; Vec p, x, y, z; Trains::place(t,c,m.beam[0],p,x,y,z); const Vec from=p-f.eye; const double d=planet::length(from), own=m.length/(pixel_*d);
                 const bool freight=c.stock>=Stock::Van; const auto& paint=freight ? tone[c.seed%8] : line;
                 if (inside(from,m.length)) {
+                    if (double u, v; (own>=3 || (sign>.3 && t.length>5*pixel_*d)) && spot(from,u,v)) picks_.push_back({-1,u,v,own,t.seed});
                     if (own>=14) {
                         Instance i; put(i.at,f.toScene(p),1/f.unit); put(i.x,f.toSceneAxis(x),1); put(i.y,f.toSceneAxis(y),0); for (int k=0;k<3;++k) i.look[k]=paint[std::size_t(k)]; i.look[3]=float(freight ? 0 : night);
                         lists_[std::size_t(int(c.stock)*kLevels+level(own))].push_back(i); auto& q=models_[std::size_t(c.stock)]; q.pixels=std::max(q.pixels,own); nearest_=std::min(nearest_,std::max(d-m.length*.6,.5));

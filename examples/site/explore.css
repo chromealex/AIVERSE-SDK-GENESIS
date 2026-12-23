@@ -202,3 +202,5 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 /* The engine covers the whole page when the driver takes the picture away for good; the site says it itself, in the place of the picture (#halt). */
 #aiverse-context-lost{display:none!important}
 .renew{position:absolute;z-index:7;left:50%;bottom:26px;transform:translateX(-50%);max-width:calc(100% - 32px);min-height:44px;padding:8px 20px;border-radius:99px;background:#fff;color:#04060a;font-weight:500;font-size:15px;box-shadow:0 6px 24px #000a}
+/* What flies or runs under the pointer (planes.js) */
+.plane-ring{position:absolute;left:-15px;top:-15px;width:30px;height:30px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 6px #000a,inset 0 0 6px #0006;pointer-events:none;will-change:transform}.plane-ring[hidden]{display:none}

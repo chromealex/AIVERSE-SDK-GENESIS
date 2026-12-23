@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: every airliner in sight can be pressed, near or far, with the mouse or a finger: a card with its flight, type, height, speed and the age of the measurement, and a flight beside it (`examples/site/planes.js`). Trains too, with the note that they are calculated. Trains again run on real railways: all of them had been taken for tram lines, and a station with many tracks had room for one train ([docs/world-viewer.md](docs/world-viewer.md)).
 - Site: names in the scene keep their buttons and are written only when they change, numbers beside the picture go four times a second on phones: the panels no longer take most of the frames of a zoom. A tab left open offers the newer build (`examples/site/scene.js`, `explore.js`).
 - World viewer: a frozen sea has no waves. Under solid ice and at a frozen coast there is no surf any more, water in the leads only ripples, and behind the edge of the ice waves die out within some hundred metres. The surface seen from right beneath it has no holes, and a known sea bed is no longer asked again in every frame (12 ms on a Galaxy A05s before). Engine pin raised to AIVERSE `993e0a6e`: 5.1.0 with PRs 669 and 670, not merged there yet.
 - Site: the line about loading of details stands at the top, under the panel of the time of day; on a phone in the row of the clock, also near the ground (`examples/atlas/detail.js`).
