@@ -115,7 +115,8 @@ struct Path {
     Path()=default;
     Path(double from, double to, double u, bool abroad) : w0(from), w1(to), across(u), galaxy(abroad) {
         if(galaxy) {
-            const double t=std::max({kTop,w0*3,w1*3,u*1.1});     // another galaxy: both are in the picture
+            // Another galaxy: a near one shares the picture with ours; to a far one the way goes among the others, or they would all be dots.
+            const double t=std::max({kTop,w0*3,w1*3,u*mix(1.1,.35,smooth(std::log(1.5e3*kKpc),std::log(1.2e4*kKpc),std::log(std::max(u,1.))))});
             a=std::log(t/w0); b=std::log(t/w1); length=(a+b)/kRho; top=a/kRho;
         } else if(u<1e-6*std::max(w0,w1)) { straight=true; length=std::fabs(std::log(w1/w0))/kRho; top=w1>w0 ? length : 0; }
         else { r0=lean(w0,w1); r1=lean(w1,w0); length=-(r0+r1)/kRho; top=-r0/kRho; }
@@ -657,7 +658,7 @@ private:
             if(ha==hb) { const Vec o=u*.5+w.apart(ha,t.from); if(length(o)>far*.05) back=unit(o)+kNorth*.3; }      // among the moons the planet stays behind them
             t.mid=far>0 ? looking(back,kNorth) : t.q;
         }
-        t.wide=wide(w,to); t.end=t.wide ? then_->distance : 0; trip_=t; route(w); trip_.seconds=t.abroad ? (trip_.path.top>std::log(3*kTop/t.distance)/kRho ? 11 : 8) : clamp(1.6+trip_.path.length*kRho*.17,2.2,7.5);
+        t.wide=wide(w,to); t.end=t.wide ? then_->distance : 0; trip_=t; route(w); trip_.seconds=t.abroad ? (trip_.path.top>std::log(3*kTop/t.distance)/kRho ? 14 : 8) : clamp(1.6+trip_.path.length*kRho*.17,2.2,7.5);
         spot_=meeting(w,to,b); overview_=!t.wide; if(t.wide) { spot_=*then_; spot_.direction=course::unit(spot_.direction); then_.reset(); } slack_=0; climb_={}; glide_={}; turning_=toDay_=aimed_=free_=near_=false; aside_={}; speed_=0;
     }
     Vec line_;                  // from the point looked at when it began to the destination
