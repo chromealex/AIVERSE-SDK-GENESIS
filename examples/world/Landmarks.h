@@ -87,8 +87,12 @@ public:
         if (!o.known) { o.known=true; o.high=high; } o.stuffs.clear(); for (int i=0;i<kStuffs;++i) if (met[std::size_t(i)]) o.stuffs.push_back(i);
         o.box[0]=s.box[0]; o.box[1]=s.box[1]; o.box[2]=s.box[2]; for (int k=0;k<3;++k) o.box[3+k]=s.box[3+k]; }
 
+    void casts(const Frame& f, Casts& out) override {
+        if (f.body==body_) for (const auto& d:draw_) if (d.lo<=0 && d.distance<4000 && log_.tell(std::uint64_t(d.place)<<4|std::uint64_t(d.detail),f.eye)) { const auto* m=d.of->box; out.changed.push_back({d.at,std::hypot(std::fabs(double(m[0]))+m[3],std::fabs(double(m[1]))+m[4],std::fabs(double(m[2]))+m[5])}); }
+        log_.sweep();
+    }
     void shadow(gfx::Device& dev, const Frame& f) override {
-        if (f.body!=body_ || draw_.empty() || f.altitude>9000) return;
+        if (f.body!=body_ || draw_.empty() || f.altitude>9000 || f.column.moving) return;
         dev.setPipeline(castPipe_);
         for (std::size_t i=0;i<draw_.size();++i) { const auto& d=draw_[i]; if (d.lo>0 || d.distance>4000 || !falls(f,d)) continue;     // the coarser of two, and never the finest: the map of the sun has no dots for it
             Drawn e=d; if (d.detail==0 && d.of->mesh[1].points.valid()) e.mesh=&d.of->mesh[1];      // not a still coarser one: its pavements lie higher and would shade these
@@ -115,6 +119,7 @@ private:
     static constexpr int kDetails=5; static constexpr double kUpTo[kDetails-1]{55,220,800,3000}, kHigh=130000;      // metres to the box of the model
     struct Mesh { gfx::BufferHandle points, index; std::uint32_t count=0; float box[7]{}; double used=0, failed=0; };
     struct One { bool known=false; double high=0, view=-1e9; float box[6]{}; std::array<Mesh,kDetails> mesh; std::vector<int> stuffs; };
+    CastLog log_;
     struct Drawn { One* of; Mesh* mesh; Vec at; double distance; float lo, hi; int detail, place; };
     struct Block { float east[4], north[4], up[4], at[4], middle[4], half[4], more[4], clip[16]; };
 
