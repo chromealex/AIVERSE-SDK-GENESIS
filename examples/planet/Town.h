@@ -5,6 +5,7 @@
 //   town::Cell c; if (town::read(bytes, c)) town::finish(c);           // or town::readTiles() for tiles straight from Overture
 //   town::Flat f=town::flat(c);  town::Mesh m=town::mesh(c, 0, height);  // height(direction): metres over the radius
 #include "Landmarks.h"
+#include "Great.h"
 #include "Plots.h"
 #include "Tile.h"
 #include <algorithm>
@@ -93,6 +94,7 @@ struct Cell {
     std::vector<House_> houses; std::vector<Road> roads; std::vector<Patch> patches; std::vector<Ring> sea;      // sea: outlines of the ocean, for the beaches; it is not drawn from here
     std::vector<Point> lamps, trees, signals; std::vector<Car> cars; std::vector<Sapling> wood; std::vector<detail::Course> lanes; std::vector<Run> tracks; Plan plan; std::vector<std::vector<Ring>> models;       // lanes: of Street.h; models: outlines of houses a famous building stands for (Landmarks.h)
     double lat=0, lon=0, metres=1;          // the middle; metres across the cell
+    std::vector<Great> greats;              // large bridges that touch it
     Kept kept;                              // what Places.h took and what it wants
     bool finished=false, peopled=false, live=false;
     void place() {
@@ -380,6 +382,7 @@ inline void quiet(Cell& c, const Zones& zones) {
 inline void overWater(Cell& c);
 inline void approaches(Cell& c);
 inline void survey(Cell& c);
+inline void span(Cell& c);
 inline void clearDecks(Cell& c);
 /// The second half of finish(), five times as long as the first: how cars drive, what stands in the streets and what grows there.
 inline void people(Cell& c) {
@@ -410,7 +413,7 @@ inline void finish(Cell& c, bool all=true) {
         const double n=std::ldexp(1.,c.z); Ring ring; for (const auto& p:r.around) { const double la=r.lat+p.y/north, lo=r.lon+p.x/east; ring.push_back({std::int32_t(std::lround(((lo+180)/360*n-c.x)*kUnit)),std::int32_t(std::lround(((.5-std::log(std::tan(planet::kPi/4+la*planet::kPi/360))/(2*planet::kPi))*n-c.y)*kUnit))}); }
         c.patches.push_back({Ruins,{std::move(ring)}}); }
     if (c.z==14) { for (const auto& w:kLandmarks) clear(w,w.clear); for (const auto& w:kCleared) clear(w,w.metres); }
-    clearPlaces(c); survey(c); carFree(c);
+    clearPlaces(c); survey(c); span(c); carFree(c);
     const Zones zones(c);
     for (const auto& w:zones.near) if (w.tanks) std::erase_if(c.houses,[&](const House_& h) { if (h.rings.empty() || std::hypot(h.middle.x-w.x,h.middle.y-w.y)>w.r) return false; const auto& r=h.rings[0]; double a=0, l=0;
         for (std::size_t i=0;i<r.size();++i) { const auto& p=r[i]; const auto& q=r[(i+1)%r.size()]; a+=double(p.x)*q.y-double(q.x)*p.y; l+=std::hypot(q.x-p.x,q.y-p.y); } return 2*planet::kPi*std::fabs(a)>.9*l*l; });
@@ -784,9 +787,11 @@ inline Flat flat(const Cell& c) {
                 const double in=w*(pass ? 3.2+beaches.wave(x,y,19,81)*1.8+beaches.wave(x,y,6,82)*.5 : 7.5+beaches.wave(x,y,31,83)*3+beaches.wave(x,y,8,84)*.8), out=w*16; const Color k2=pass ? Color{118,103,82} : Color{150,132,104}; const auto p=vertex(x+nx*in,y+ny*in,k2,120), q=vertex(x-nx*out,y-ny*out,k2,120); if (open) for (const auto v:{last[0],last[1],p,p,last[1],q}) f.index.push_back(v); last[0]=p; last[1]=q; open=true; } } } }
     for (const auto& a:c.patches) if (a.kind==Water) fill(a.rings,sea,a.flows ? 255 : 236);
     for (const auto& a:c.patches) if (a.kind==Ruins) fill(a.rings,earth,200);       // over the water too: ice lies there
-    if (const Banks banks(c); banks) for (const auto& r:c.roads) if (!r.known) banks.piers(r,[&](P2 p, P2 way, double half, double) {      // their feet: the water of Cities.h lies deeper than the sheet and they reach down to it
+    if (const Banks banks(c); banks) { const auto great=laid(c,banks); const auto sole=[&](P2 p, P2 way, double half) {      // the feet of piers: the water of Cities.h lies deeper than the sheet and they reach down to it
         std::uint32_t v[4]; const double n=1.5/unit, w=half/unit; for (int i=0;i<4;++i) { const double a=i&1 ? n : -n, b=i&2 ? w : -w; v[i]=vertex(p.x+way.x*a-way.y*b,p.y+way.y*a+way.x*b,gray(138,6),40); }
-        for (const int i:{0,1,2,2,1,3}) f.index.push_back(v[i]); });
+        for (const int i:{0,1,2,2,1,3}) f.index.push_back(v[i]); };
+        for (const auto& r:c.roads) if (!r.known) banks.piers(r,[&](P2 p, P2 way, double half, double) { if (std::none_of(great.begin(),great.end(),[&](const Laid& g) { return g.holds(p.x,p.y); })) sole(p,way,half); });
+        for (const auto& g:great) if (g.g->scheme!=Floating) { const auto at=footings(c,g,banks); for (std::size_t i=1;i+1<at.size();++i) if (const auto p=g.point(at[i],0); banks.wet(p.x,p.y)) sole(p,g.way(),g.g->width*.5); } }
     for (const auto& a:c.patches) if (a.made && !a.bare && a.look!=20) fill(a.rings,a.paint,a.look);
     close(Flat::Areas);
     // A way over a paved square is the square itself.
@@ -1227,11 +1232,33 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
         }
     }
     if (m.points.empty()) m.low=m.high=float(base0);
-    if (detail==2) { m.low=std::min(m.low,float(base0)); return m; }
+    // What carries the large bridges: whole, by the cell of their middle.
+    const auto great=[&](const Laid& w, const std::vector<double>& ends, const Decks& all, const Banks& banks) {
+        const Great& g=*w.g; const double L=g.length; const int N=std::clamp(int(L/5),12,1200); std::vector<double> top(std::size_t(N+1),0), many(std::size_t(N+1),0); double lo=1e9, hi=-1e9;
+        for (const auto& d:all.all()) { const auto& r=c.roads[std::size_t(d.road)]; const auto& l=r.line; for (std::size_t i=1;i<l.size() && i<d.top.size();++i) { const auto a=w.at(l[i-1].x,l[i-1].y), b=w.at(l[i].x,l[i].y); const double x=b.x-a.x, y=b.y-a.y, far=std::hypot(x,y); if (far<.05 || std::fabs(x)<.93*far) continue; const int n=std::max(1,int(far/2.5));
+                for (int k=0;k<=n;++k) { const double t=double(k)/n, s=a.x+x*t, o=a.y+y*t; if (std::fabs(s)>L*.5 || std::fabs(o)>g.width*.5+1.5) continue; const auto at=std::size_t(std::lround((s/L+.5)*N)); top[at]+=std::lerp(d.top[i-1],d.top[i],t); ++many[at]; const double e=d.edge.size()>i ? std::max(d.edge[i][0].off,d.edge[i][1].off) : Decks::half(r)+(Decks::walks(r) ? Decks::kWalk : 0); lo=std::min(lo,o-e); hi=std::max(hi,o+e); } } }
+        int first=-1, last=-1, seen=0; for (int i=0;i<=N;++i) if (many[std::size_t(i)]>0) { top[std::size_t(i)]/=many[std::size_t(i)]; if (first<0) first=i; else for (int k=last+1;k<i;++k) top[std::size_t(k)]=std::lerp(top[std::size_t(last)],top[std::size_t(i)],double(k-last)/(i-last)); last=i; ++seen; }
+        if (seen*3<N) return; for (int i=0;i<first;++i) top[std::size_t(i)]=top[std::size_t(first)]; for (int i=last+1;i<=N;++i) top[std::size_t(i)]=top[std::size_t(last)];
+        const auto road=[&](double s) { const double u=std::clamp((s/L+.5)*N,0.,double(N)); const int i=std::min(int(u),N-1); return std::lerp(top[std::size_t(i)],top[std::size_t(i+1)],u-i); };
+        double bed=2.5, water=1e9; int wet=0; for (int i=0;i<=40;++i) { const double s=(i/40.-.5)*L; const auto p=w.point(s,0); const double h=height(c.direction(p.x,p.y)), level=h<-8 && h>-300 ? 0 : h; if (i && i<40) bed=std::max(bed,road(s)-std::max(h,level-25)+.6); if (Laid::blue(c,banks,p.x,p.y)) water=std::min(water,road(s)-level), ++wet; } if (!wet) water=std::max(bed-1,1.5); water=std::max(water,1.);
+        Great q=g; const double shift=(lo+hi)*.5; q.width=float(std::clamp(hi-lo+.8,3.,g.width+9.)); std::vector<double> at(ends); for (auto& s:at) s+=L*.5; const auto o=greatWorks(q,at,bed,water,detail);
+        const Vec ahead=axis(w.way().x,w.way().y), right=axis(-w.way().y,w.way().x), up=c.direction(w.point(0,0).x,w.point(0,0).y); const auto seed=mix(std::uint32_t(std::int64_t(g.lon*1e4))*31U^std::uint32_t(std::int64_t(g.lat*1e4))); static constexpr Color steel[]={{150,154,154},{126,134,132},{112,126,118},{166,168,164},{98,108,116},{138,132,120}};
+        const Color paints[]={{146,142,134},{150,140,122},steel[seed%6],{178,180,178},{104,82,60},gray8(80)};
+        for (std::size_t s=0;s<o.index.size();++s) { if (o.index[s].empty()) continue; form[2]=std::uint8_t(s==1 ? 81 : 80); paintWith(paints[s],std::uint8_t(s==2 || s==3 ? 40 : seed)); std::unordered_map<std::uint32_t,std::uint32_t> is;
+            for (std::size_t i=0;i<o.index[s].size();++i) { const auto k=o.index[s][i]; const auto [v,fresh]=is.try_emplace(k,0); if (fresh) { const auto& p=o.points[k]; const double at2=p.s-L*.5; const auto e=w.point(at2,p.o+shift); const double h=road(at2)+p.up; const bool flat=std::fabs(p.nu)>.7, end=std::fabs(p.ns)>.7; v->second=put(corner(e.x,e.y),h,std::max(double(p.up)+bed,3.),planet::normalize(ahead*p.ns+up*p.nu+right*p.no),3,end ? p.o : p.s,flat ? p.o : p.up+bed,1); } m.index.push_back(v->second); } }
+        if (detail==2) { form[2]=80; paintWith({118,117,114},std::uint8_t(seed)); std::uint32_t was[4]{}; for (int i=0;i<=N;i+=std::max(1,N/60)) { const double s=(double(i)/N-.5)*L; std::uint32_t v[4]; int k=0; for (const auto& [side,low]:{std::pair{-.5,1.1},{-.5,0.},{.5,0.},{.5,1.1}}) { const auto e=w.point(s,shift+side*(q.width-.8)); const auto p=corner(e.x,e.y); v[k++]=put(p,road(s)-low,3,low>0 ? right*(side>0 ? 1. : -1.) : p.up,3,s,low,1); } if (i) for (int j=0;j<3;++j) { tri(was[j],v[j+1],v[j]); tri(was[j],was[j+1],v[j+1]); } std::copy(v,v+4,was); } }
+        form[2]=100; };
+    if (detail==2) { if (greatWorks && std::any_of(c.greats.begin(),c.greats.end(),[&](const Great& g) { return Laid(c,g).ours(); })) { const Banks banks(c); std::optional<Decks> all;
+            // From afar a height every eighty metres will do: asked for at every knot of the web they took a second in the browser.
+            constexpr int n=30, in=3; constexpr double step=double(kUnit)/(n-2*in); std::vector<double> kept(std::size_t((n+1)*(n+1)),1e9);
+            const auto knot=[&](int i, int j) { auto& h=kept[std::size_t(j*(n+1)+i)]; if (h>1e8) h=height(c.direction((i-in)*step,(j-in)*step)); return h; };
+            const auto low=[&](double x, double y) { const double u=x/step+in, v=y/step+in; const int i=int(std::floor(u)), j=int(std::floor(v)); if (i<0 || j<0 || i>=n || j>=n) return height(c.direction(x,y)); const double f=u-i, g=v-j; return (knot(i,j)*(1-f)+knot(i+1,j)*f)*(1-g)+(knot(i,j+1)*(1-f)+knot(i+1,j+1)*f)*g; };
+            for (const auto& w:laid(c,banks)) if (w.ours()) { if (!all) all.emplace(c,low,false); great(w,footings(c,w,banks),*all,banks); } } m.low=std::min(m.low,float(base0)); return m; }
     if (detail==1) while (square<16) m.part[++square]=std::uint32_t(m.index.size());
 
     // Bridges: what a road lies on where it leaves the ground (Bridges.h). way: across from the middle, along; deep: half the carriageway.
     form[3]=0; form[2]=100; const Banks banks(c); std::optional<Decks> decks; const auto raise=[&]() -> const Decks& { if (!decks) decks.emplace(c,[&](double x, double y) { return height(c.direction(x,y)); }); return *decks; };
+    const auto greats=detail==1 ? laid(c,banks) : std::vector<Laid>{}; const auto borne=[&](double x, double y) { return std::any_of(greats.begin(),greats.end(),[&](const Laid& g) { return g.holds(x,y); }); };
     if (detail==1) { const Decks& all=raise(); Near lie; for (std::size_t k=0;k<c.roads.size();++k) if (const auto& r=c.roads[k]; !raised(r) && !r.tunnel && r.way!=NoWay && (r.way<=Pedestrian || r.way>=Rail)) lie.add(r,std::int32_t(k));
         for (const auto& d:all.all()) { const auto& r=c.roads[std::size_t(d.road)]; const auto& l=r.line; const std::size_t n=l.size(); if (d.top.size()!=n || n<2) continue;
             const double whole=d.s.back(), cw=r.way>=Pedestrian && r.way<Rail ? Decks::half(r) : r.wide*.5; const bool foot=r.way>=Pedestrian && r.way<Rail, rail=r.way>=Rail, fast=r.way<=Trunk, old=Decks::arched(r,whole), stone=!rail && !fast && !r.link && (old || r.ramp) && r.way!=Steps;
@@ -1270,14 +1297,15 @@ inline Mesh mesh(const Cell& c, int detail, double radius, const std::function<d
             // Piers where nobody drives.
             if (old || foot || r.known || whole<24) continue; form[2]=80; paintWith({136,133,126},std::uint8_t(d.road*37));
             for (std::size_t i=1;i<n;) { if (!open[i]) { ++i; continue; } std::size_t e=i; while (e+1<n && open[e+1]) ++e; const double a=d.s[i-1], b=d.s[e]; const int count=int((b-a)/31); for (int k=1;k<=count;++k) { const double want=a+(b-a)*k/(count+1);
-                    for (const double shift:{0.,4.,-4.,8.,-8.,12.,-12.}) { const double s=want+shift; if (s<a+3 || s>b-3) continue; std::size_t q=1; while (q+1<n && d.s[q]<s) ++q; const double t=std::clamp((s-d.s[q-1])/std::max(d.s[q]-d.s[q-1],1e-6),0.,1.), x=l[q-1].x+(l[q].x-l[q-1].x)*t, y=l[q-1].y+(l[q].y-l[q-1].y)*t, dx=l[q].x-l[q-1].x, dy=l[q].y-l[q-1].y, len=std::max(std::hypot(dx,dy),1e-9); if (banks.wet(x,y)) break; const double top=d.top[q-1]+(d.top[q]-d.top[q-1])*t-thick, foot2=height(c.direction(x,y))-.8, half=std::max(r.wide*.5-1.2,.8);
+                    for (const double shift:{0.,4.,-4.,8.,-8.,12.,-12.}) { const double s=want+shift; if (s<a+3 || s>b-3) continue; std::size_t q=1; while (q+1<n && d.s[q]<s) ++q; const double t=std::clamp((s-d.s[q-1])/std::max(d.s[q]-d.s[q-1],1e-6),0.,1.), x=l[q-1].x+(l[q].x-l[q-1].x)*t, y=l[q-1].y+(l[q].y-l[q-1].y)*t, dx=l[q].x-l[q-1].x, dy=l[q].y-l[q-1].y, len=std::max(std::hypot(dx,dy),1e-9); if (banks.wet(x,y) || borne(x,y)) break; const double top=d.top[q-1]+(d.top[q]-d.top[q-1])*t-thick, foot2=height(c.direction(x,y))-.8, half=std::max(r.wide*.5-1.2,.8);
                         const auto busy=[&](const Near& where, bool decks2) { bool hit=false; const double m2=24/unit; where.each(x-m2,y-m2,x+m2,y+m2,[&](const Near::Piece& p) { if (hit || p.road==d.road) return; const auto& o=c.roads[std::size_t(p.road)]; const Point u=o.line[p.i-1], v=o.line[p.i]; for (const double z:{-half,0.,half}) { const double px=x-dy/len*z/unit, py=y+dx/len*z/unit, ex=v.x-u.x, ey=v.y-u.y, w=std::clamp(((px-u.x)*ex+(py-u.y)*ey)/std::max(ex*ex+ey*ey,1e-9),0.,1.); if (std::hypot(u.x+ex*w-px,u.y+ey*w-py)*unit>o.wide*.5+1.3) continue; if (decks2) { const auto* f=all.of(p.road); if (!f || f->top[p.i]>top-1) continue; } hit=true; } }); return hit; };
                         if (busy(lie,false) || busy(all.web(),true)) continue; if (top-foot2>1.5) { box(x,y,dx/len,dy/len,.75,half*.62,foot2,0,top-foot2,3,false); box(x,y,dx/len,dy/len,.95,half,top-1.1,2,1.1,3,true); } break; } }
                 i=e+1; } } }
+    for (const auto& w:greats) if (w.ours()) great(w,footings(c,w,banks),raise(),banks);
     form[2]=100;
     if (detail==1 && banks) {
         for (const auto& r:c.roads) if (const auto* d=r.bridge && !r.known ? raise().of(std::int32_t(&r-c.roads.data())) : nullptr) { form[2]=80; paintWith({142,136,124},0);       // of the stuff of a deck: iron is drawn nearer than it is and would come up through the road
-            banks.piers(r,[&](P2 p, P2 way, double half, double at) { const double top=Decks::at(*d,at)-1.2, foot=ground(p.x,p.y)-.4; if (top>foot+.2) box(p.x,p.y,way.x,way.y,1.5,half,foot,0,top-foot,3); }); }
+            banks.piers(r,[&](P2 p, P2 way, double half, double at) { if (borne(p.x,p.y)) return; const double top=Decks::at(*d,at)-1.2, foot=ground(p.x,p.y)-.4; if (top>foot+.2) box(p.x,p.y,way.x,way.y,1.5,half,foot,0,top-foot,3); }); }
         form[2]=100; paintWith({158,151,136},0);
         banks.walls([&](P2 p, P2 q) { const double dx=q.x-p.x, dy=q.y-p.y, l=std::hypot(dx,dy); box((p.x+q.x)/2,(p.y+q.y)/2,dx/l,dy/l,l*unit/2+.05,.22,std::min(ground(p.x,p.y),ground(q.x,q.y))-.3,0,1.25,5); });
     }

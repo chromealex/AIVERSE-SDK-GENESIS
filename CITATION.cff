@@ -35,4 +35,4 @@ references:
       - given-names: Alex
         family-names: Silaev
     repository-code: "https://github.com/chromealex/AIVERSE"
-    commit: 993e0a6e2b6d6da6ea20dfe6f0ea2433578cd98e
+    commit: 597269d9405cd248e6c193415ad6df055a0f9773
