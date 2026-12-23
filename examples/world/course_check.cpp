@@ -343,6 +343,16 @@ int main() {
           if(k>1) most=std::max(most,length(e-b*2+a)/dt/std::max(c.view().altitude,.1)); a=b; b=e; there=f<0 ? c.view().altitude<30 : c.view().altitude>5e6; } if(!there) fail("clicks of the wheel do not lead there"); } }
       if(most>.8) fail("clicks of the wheel knock the camera: "+std::to_string(most)); std::printf("clicks of the wheel from orbit to 30 m and back: the speed changes by at most %.2f heights a second a frame\n",most); }
 
+    // Two fingers from 1000 km to the ground: several moves a picture, the middle between them wanders, and the hand turns or tilts a little all the while.
+    for(int how=0;how<4;++how) for(int moves:{1,3}) { Hills h{s}; h.date=w.date; Course c; Spot at; at.direction=genesis::planet::direction(46,8); at.distance=1e6; c.start(h,earth,at); for(int k=0;k<60;++k) c.step(h,dt);
+      const std::string what="two fingers "+std::to_string(how)+" by "+std::to_string(moves); const auto side=[&] { const Axes a=h.anchor(earth).axes; const Vec x=a.in(c.view().axes.x), up=course::unit(a.in(c.view().eye)), e=course::unit(cross(Vec{0,1,0},up)); return std::atan2(dot(x,cross(up,e)),dot(x,e)); };      // which way the right side of the picture points: straight down the heading means nothing
+      const double from=c.view().altitude, north=side(); double most=0, asked=1; Vec was;
+      for(int pinch=0;pinch<10;++pinch) { for(int k=0;k<20;++k) { for(int m=0;m<moves;++m) { const double x=(how ? .01 : 0.)*((k*moves+m)%3-1), f=std::exp(-1./(20*moves)); if(c.view().altitude>300) asked*=f; c.zoom(h,f,{x,-x,Course::kLens*.5,Course::kLens}); if(how>1) c.turn(h,how==2 ? ((k*moves+m)%2 ? .4 : -.4) : 1.,how==2 ? 0. : -.2); }
+          c.step(h,dt); const Vec e=h.anchor(earth).axes.in(c.view().eye); if(!std::isfinite(length(e))) { fail(what+": not a number"); return 1; } if(length(was)>0) most=std::max(most,length(e-was)/std::max(c.view().focus,300.)); was=e; }
+        for(int k=0;k<20;++k) c.step(h,dt); }
+      std::printf("%s: %.0f km to %.3f km, asked for %.3f, at most %.2f of the distance a frame, turned by %.2f, tilt %.2f\n",what.c_str(),from/1e3,c.view().altitude/1e3,from*asked/1e3,most,course::wrap(side()-north),c.spot().tilt);
+      if(!(c.view().altitude<std::max(from*asked*2.5,1500.))) fail(what+": stuck"); if(most>.35) fail(what+": a jump"); if(how<3 && std::fabs(course::wrap(side()-north))>.1) fail(what+": turns by itself"); if(how==3 && std::fabs(course::wrap(side()-north))<.3) fail(what+": does not turn"); }
+
     // Another choice on the way, and a destination that is slow to load.
     { Course c; c.start(w,earth); Watch one; c.step(w,dt); one.see(w,c.view(),"again"); c.fly(w,saturn); const int next[]={mars,iss,kepler,moon};
       for(int b:next) { for(int k=0;k<100;++k) { c.step(w,dt); one.see(w,c.view(),"again"); } c.fly(w,b); }

@@ -409,6 +409,14 @@ public:
     std::size_t bytes() const { return held_; }
     std::size_t houses() const { std::size_t n=0; for (const auto& d:draw_) n+=d.count/3; return n; }
 
+    /// The sheets of the streets while a phone's eye rests high above: a card gives them their memory at the first drawing, a tenth of a second of a flight.
+    void warm(gfx::Device& dev) {
+        if (!lean || !shown_ || big_.valid() || worldHas_!=0x3ff || !paper(dev,true)) return;
+        if (openTargets(dev,{big_,bigKind_},true,true)) dev.endPass(); if (openTargets(dev,{glow_},true,true)) dev.endPass();
+        for (int l=0;l<kLevels;++l) if (openTargets(dev,{color_,mark_},true,true,0,l)) dev.endPass();
+        const struct { float at[4], block[4], known[64][4]; } k{};
+        if (openTargets(dev,{color_,mark_},true,true,0,0)) { resolve_.use(dev); dev.setTexture(0,big_); dev.setTexture(1,bigKind_); dev.setTexture(2,glow_); dev.setUniforms(0,&k,sizeof k); dev.draw(3); dev.endPass(); }
+    }
     /// The houses, streets, fronts, cars and people: a third of a gigabyte that is only seen from under kHigh.
     void rest(gfx::Device& dev, int body) override {
         if (body!=body_) return;
@@ -517,14 +525,14 @@ private:
         for (int r=std::max(down(cy-kWindow/2,side),0);r<=std::min(down(cy+kWindow/2,side),29);++r) for (int c=down(cx-kWindow/2,side);c<=down(cx+kWindow/2,side);++c) {
             const auto i=sheets_.find(r*60+(c+120)%60); if (i==sheets_.end()) continue; i->second.used=now_; if (!i->second.share[0].empty()) { ++has; continue; }
             if (i->second.missing || i->second.asked) continue; const Wish w{Wish::Raster,r,(c+120)%60,0}; if (ask) { i->second.asked=true; ask(w); } else open_.push_back({200,w}); }
-        if (windowAt_[0]>=0 && windowMip_==mip && std::abs(cx-windowAt_[0])<kWindow/8 && std::abs(cy-windowAt_[1])<kWindow/8 && (has==windowHas_ || now_<windowTime_+.5) && !(instant && has!=windowHas_)) return;
-        const int x0=cx-kWindow/2, y0=cy-kWindow/2, round=60*side; std::vector<std::uint8_t> o(std::size_t(kWindow)*kWindow*4,0);
+        if (windowAt_[0]>=0 && windowMip_==mip && std::abs(cx-windowAt_[0])<kWindow/8 && std::abs(cy-windowAt_[1])<kWindow/8 && (has==windowHas_ || now_<windowTime_+(lean ? 2 : .5)) && !(instant && has!=windowHas_)) return;
+        const int x0=cx-kWindow/2, y0=cy-kWindow/2, round=60*side; std::vector<std::uint8_t> o(std::size_t(kWindow)*kWindow,0);      // a byte: 0 unknown, else one more than the share; four of them held a phone for 40 ms, ten times on the way down
         for (int y=0;y<kWindow;++y) { const int gy=y0+y; if (gy<0 || gy>=30*side) continue;
-            for (int x=0;x<kWindow;) { const int gx=((x0+x)%round+round)%round, run=std::min(kWindow-x,side-gx%side); const auto i=sheets_.find(gy/side*60+gx/side); auto* d=&o[(std::size_t(y)*kWindow+std::size_t(x))*4];
-                if (i!=sheets_.end() && !i->second.share[0].empty()) { const auto* s=&i->second.share[mip][std::size_t(gy%side)*std::size_t(side)+std::size_t(gx%side)]; for (int q=0;q<run;++q) { d[4*q]=s[q]; d[4*q+3]=255; } }
-                else if (i==sheets_.end()) for (int q=0;q<run;++q) d[4*q+3]=255;       // nothing is built there
+            for (int x=0;x<kWindow;) { const int gx=((x0+x)%round+round)%round, run=std::min(kWindow-x,side-gx%side); const auto i=sheets_.find(gy/side*60+gx/side); auto* d=&o[std::size_t(y)*kWindow+std::size_t(x)];
+                if (i!=sheets_.end() && !i->second.share[0].empty()) { const auto* s=&i->second.share[mip][std::size_t(gy%side)*std::size_t(side)+std::size_t(gx%side)]; for (int q=0;q<run;++q) d[q]=std::uint8_t(1+(s[q]*254+127)/255); }
+                else if (i==sheets_.end()) std::fill_n(d,run,std::uint8_t(1));       // nothing is built there
                 x+=run; } }
-        gfx::TextureDesc t; t.width=t.height=kWindow; t.data=o.data(); t.mipmaps=true; t.label="built-up window"; drop(dev,window_); window_=dev.createTexture(t);
+        gfx::TextureDesc t; t.width=t.height=kWindow; t.format=gfx::PixelFormat::R8; t.data=o.data(); t.mipmaps=true; t.label="built-up window"; drop(dev,window_); window_=dev.createTexture(t);
         windowAt_[0]=cx; windowAt_[1]=cy; windowHas_=has; windowMip_=mip; windowTime_=now_; windowLon_=x0/(60.*side); windowLat_=y0/(30.*side);
         std::size_t held=0; for (const auto& [q,s]:sheets_) held+=!s.share[0].empty();
         while (held>70) { Sheet6* old=nullptr; for (auto& [q,s]:sheets_) if (!s.share[0].empty() && s.used<now_ && (!old || s.used<old->used)) old=&s; if (!old) break; for (auto& v:old->share) v={}; old->asked=false; --held; }
@@ -726,7 +734,7 @@ void main(){
   float foot=t*uClip.z; vec3 up=normalize(P+aEye.xyz); float mu=dot(up,aTo.xyz), nv=max(-dot(d,up),.02), night=nightAt(mu)*sMore.x, wide=foot/sqrt(nv);
   vec2 g=vec2(uGeo.x+dl/6.2831853,uGeo.y-df/3.14159265), gw=vec2(fract(g.x),g.y); float shine=textureLod(tex9,gw,max(0.,log2(wide/4887.))).r, built=textureLod(tex10,gw,max(0.,log2(wide/9774.))).r; shine*=shine; built*=built;
   if(uWindow.z>0.){ vec2 e=vec2(fract(g.x-uWindow.x+.25)-.25,g.y-uWindow.y)*uWindow.zw; vec2 m=abs(e-.5); float in1=smoothstep(.5,.44,max(m.x,m.y));
-    if(in1>0.){ vec4 b=textureLod(tex8,e,max(0.,log2(wide*uWindow.z/19575.))); float f=b.r*b.r; in1*=b.a*smoothstep(12000.,4500.,wide); shine=mix(shine,min(shine*(.15+f)/(.15+built),1.)*smoothstep(0.,.06,f)*min(.22+1.05*f,1.),in1); built=mix(built,f,in1); } }
+    if(in1>0.){ float b=textureLod(tex8,e,max(0.,log2(wide*uWindow.z/19575.))).r*255., f=max(b-1.,0.)/254.; f*=f; in1*=min(b,1.)*smoothstep(12000.,4500.,wide); shine=mix(shine,min(shine*(.15+f)/(.15+built),1.)*smoothstep(0.,.06,f)*min(.22+1.05*f,1.),in1); built=mix(built,f,in1); } }
   float A=min(built*1.3,.93)*smoothstep(-6.,-.5,sea); vec3 glow=mix(vec3(1.2,.72,.33),vec3(1.12,.74,.42),smoothstep(.1,.9,shine))*(shine*shine*.030)*night;
   if(A<.004&&dot(glow,vec3(1.))<1e-5) discard;
   vec3 L,T; airThrough(d,t,L,T); vec3 sun=airSunAt(max(length(P+aEye.xyz),aSize.x),mu)*.31830989, sky=airSky(mu)*.31830989;
@@ -797,7 +805,7 @@ void main(){
   vec2 g=vec2(uGeo.x+dl/6.2831853,uGeo.y-df/3.14159265); float wide=foot/sqrt(nv);
   vec2 gw=vec2(fract(g.x),g.y); float shine=textureLod(tex9,gw,max(0.,log2(wide/4887.))).r, built=textureLod(tex10,gw,max(0.,log2(wide/9774.))).r; shine*=shine; built*=built;
   if(uWindow.z>0.){ vec2 e=vec2(fract(g.x-uWindow.x+.25)-.25,g.y-uWindow.y)*uWindow.zw; vec2 m=abs(e-.5); float in1=smoothstep(.5,.44,max(m.x,m.y));
-    if(in1>0.){ vec4 b=textureLod(tex8,e,max(0.,log2(wide*uWindow.z/19575.))); float f=b.r*b.r; in1*=b.a*smoothstep(12000.,4500.,wide); shine=mix(shine,min(shine*(.15+f)/(.15+built),1.)*smoothstep(0.,.06,f)*min(.22+1.05*f,1.),in1); built=mix(built,f,in1); } }
+    if(in1>0.){ float b=textureLod(tex8,e,max(0.,log2(wide*uWindow.z/19575.))).r*255., f=max(b-1.,0.)/254.; f*=f; in1*=min(b,1.)*smoothstep(12000.,4500.,wide); shine=mix(shine,min(shine*(.15+f)/(.15+built),1.)*smoothstep(0.,.06,f)*min(.22+1.05*f,1.),in1); built=mix(built,f,in1); } }
   float sea=
 #ifdef KERB
   1.;
