@@ -24,7 +24,7 @@ KNOWN = [('Крымский мост', 55.734, 37.599, [(-131, 131, SUSPENSION, 
          ('Большеохтинский мост', 59.9427, 30.3995, [(-68, 68, TIED, STEEL, [])]),                        # one of its two arches of 136 m; the map has no outline of the other
          ('Erasmusbrug', 51.9092, 4.4866, [(-156, 226, STAYED, STEEL, [(-58, 139)])]),                    # one pylon; the map calls it a suspension bridge
          ('Brooklyn Bridge', 40.7057, -73.9964, [(-526, 526, SUSPENSION, STONE, None)]),
-         ('Tower Bridge', 51.5055, -.0753, [(-122, 122, SUSPENSION, STONE, [(-40, 65), (40, 65)])])]      # 82 + 61 + 82 m between its towers, 21 m thick
+         ('Tower Bridge', 51.5055, -.0753, [(-122, -41, HAUNCHED, STEEL, []), (-31, 31, BASCULE, STEEL, []), (41, 122, HAUNCHED, STEEL, [])])]      # 82 + 61 + 82 m; its towers are houses of the map
 
 # Two pylons and no word of the structure: these hang from cables, the others of that kind are taken for cable-stayed.
 HANGING = {'Verrazzano–Narrows Bridge', 'Williamsburg Bridge', 'Robert F. Kennedy Bridge', 'Bidwell Bar Bridge', 'Punalur Suspension Bridge', 'Ingeniero Candioti', 'Kvalsundbrua', '坭洲水道特大桥', '大沙水道特大桥', '花江峡谷大桥'}
