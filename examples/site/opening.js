@@ -22,6 +22,7 @@ const w = innerWidth, h = innerHeight; let x, y, r;
 if (phone && low) { const l = Math.max(w * .46, 330); r = Math.max(50, Math.min((h - 114) / 2 - 4, (w - 70 - l) / 2)); x = w - 64 - r; y = (h - 34) / 2; }
 else if (phone) { r = Math.max(60, Math.min((h - 312) / 2 - 4, w / 2 - 50)); x = w / 2; y = (h - 216) / 2; }
 else { const edge = Math.max(20, w * .026), room = w * .67 - (w > 1100 ? clamp(w * .27, 330, 430) : 300) - edge - 70, top = w > 1360 && h > 830 ? 200 : 142; r = Math.max(60, Math.min(.37 * h, room * .52, (h - top - 228) / 2)); x = w * .33 + room / 2; y = clamp(top + r, h * .5, h * .6); }
+still.onerror = () => { still.onerror = null; still.hidden = true; window.GENESIS_OPENING = null; };      // no such picture: the scene comes out of the dark
 still.fetchPriority = 'high'; still.dataset.square = 1; still.src = src; still.hidden = false;
 Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', left: x - r * 5 / 4 + 'px', top: y - r * 5 / 4 + 'px' });
 })();
