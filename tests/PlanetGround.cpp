@@ -486,6 +486,22 @@ void beds() {
         check(gap==0,"beds of two workers meet",gap); check(low<0,"it is a bed",low);
     }
 }
+// Venus: where its map has dust there are no dunes but in the three fields known by name; the folds of the plains are low.
+void venus(const Ground& g) {
+    const auto steepest=[&](double lat,double lon) {
+        double a=0, b=0, most=0;
+        const int face=faceOf(direction(lat,lon),a,b), level=11;
+        for (int i=0;i<4;++i) {
+            const Tile t{face,level,std::int32_t((a+1)*1024)+i*2,std::int32_t((b+1)*1024)};
+            const Baked one=bake(g,t);
+            const double step=t.side(g.radius())/n;
+            for (int y=0;y<n;++y) for (int x=0;x<n;++x) most=std::max(most,std::hypot(at(one,x+1,y)-at(one,x,y),at(one,x,y+1)-at(one,x,y))/step);
+        }
+        return most;
+    };
+    for (const auto& p : {std::pair{12.,60.},{-33.,135.},{30.,72.},{-20.,-130.}}) { const double s=steepest(p.first,p.second); check(s<.25,"the plains of Venus have no dunes, steepest slope",s); }
+    const double s=steepest(-24.8,339.4); check(s>.12 && s<.7,"Menat Undae has its dunes",s);
+}
 int main() {
     files(); gorge();
     Ground living=planet(false), bare=planet(true), slabs=planet(false,true);
@@ -493,7 +509,7 @@ int main() {
     tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
     survey(living); heights(living); coast(); street(); early(); beds();
     pillars(); flanks();
-    steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:");
+    steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:"); venus(slabs);
     if (!failures) std::puts("planet ground: ok");
     return failures ? 1 : 0;
 }
