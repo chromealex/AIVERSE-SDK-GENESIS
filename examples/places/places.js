@@ -27,7 +27,7 @@ const angle = (v, a, b) => T(v < 0 ? b : a, { x: T.num(Math.abs(v), 2) });
 /* ---------- the places of one planet ---------------------------------------------------------------------- */
 class Atlas {
   constructor(d, data) {
-    this.scene = d.view; this.view = d.view.view; this.spots = d.spots; this.box = d.sky.closest(".explore") || d.sky.parentNode; this.list = data.places; this.lit = false; this.clear = 0; this.near = null; this.part = 0; this.sight = -1;
+    this.scene = d.view; this.view = d.view.view; this.spots = d.spots; this.box = d.sky.closest(".explore") || d.sky.parentNode; this.list = data.places; this.lit = this.bright = false; this.clear = 0; this.near = null; this.part = 0; this.sight = -1;
     const make = (tag, c, to) => { const e = document.createElement(tag); e.className = c; if (to) to.append(e); if (tag === "button") e.type = "button"; return e; };
     this.panel = make("aside", "craft-panel place-panel", this.box); this.panel.hidden = true; this.panel.onclick = e => this.click(e);
     this.button = make("button", "craft-button place-button"); this.button.onclick = () => this.panel.hidden ? this.browse() : this.close();
@@ -51,9 +51,14 @@ class Atlas {
   }
   // Clear water is lit by the day: a low sun or none would leave the camera at its highest gain. The true sun comes back with the dark.
   noon(p, on) {
-    const q = this.deep(p) ? p.sights[this.sight] : p.at, s = this.view.state().sun;
     if (!on) { if (this.sunny) this.view.sunOver(null); this.sunny = false; return; }
+    const q = this.deep(p) ? p.sights[this.sight] : p.at, s = this.view.state().sun;
     if (s && Math.sin(q.lat * RAD) * Math.sin(s.lat * RAD) + Math.cos(q.lat * RAD) * Math.cos(s.lat * RAD) * Math.cos((q.lon - s.lon) * RAD) < .5) { this.sunny = true; this.view.sunOver(q.lat / 2, q.lon); }
+  }
+  // Clear water and from as far off as it takes to see all of it, then back to the look one came from.
+  light(p) {
+    this.lit = !this.lit; const q = this.near === p && p.parts && p.parts[this.part]; this.card(p, true);
+    if (q && q.whole) this.lit ? this.down(p, { ...q, ...q.whole }) : this.dive(p.id, this.part, this.closer); else if (this.deep(p)) this.fly(p, this.sight);
   }
   // The chosen view of a place on land can lie on the sea floor as well.
   deep(p) { const s = p && p.sights && p.sights[this.sight]; return !!(s && s.depth); }
@@ -124,7 +129,7 @@ class Atlas {
   click(e) {
     const b = e.target.closest("button"); if (!b) return; const d = b.dataset, p = this.shown;
     if (d.id) this.open(d.id, true); else if (d.tab) { this.tab = d.tab; this.catalog(); } else if (d.part) this.dive(p.id, +d.part, d.view ? +d.view : -1); else if (d.sight) { this.fly(p, +d.sight); this.card(p, true); }
-    else ({ close: () => this.close(), list: () => this.browse(), fly: () => this.fly(p), dive: () => this.dive(p.id), light: () => { this.lit = !this.lit; this.card(p, true); }, up: () => this.fly(p), again: () => { this.view.again(p.id, this.part); this.wait(); } })[d.do]?.();
+    else ({ close: () => this.close(), list: () => this.browse(), fly: () => this.fly(p), dive: () => this.dive(p.id), light: () => this.light(p), up: () => this.fly(p), again: () => { this.view.again(p.id, this.part); this.wait(); } })[d.do]?.();
   }
 }
 
