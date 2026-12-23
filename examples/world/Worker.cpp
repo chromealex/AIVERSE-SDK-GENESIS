@@ -2,6 +2,7 @@
 #include "Archon.h"
 #include "FaunaPlace.h"
 #include "../planet/Heights.h"
+#include "../planet/Iceberg.h"
 #include "../planet/Imagine.h"
 #include "../planet/MoonHeights.h"
 #include "../planet/Tracks.h"
@@ -56,6 +57,7 @@ constexpr Grow kGrow[]{
     {"smokes",world::growTape},
     {"plumes",world::growTape},
     {"floes",world::Keels::grow},
+    {"bergs",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { planet::growBerg(t,out); }},
     {"pack",world::Rafts::grow},
     {"stones",planet::Scree::grow},
     {"undersea",world::growBed},

@@ -10,7 +10,7 @@ from craft_data import words
 
 ROOT = Path(__file__).resolve().parents[1]
 PLACES = ROOT / "examples/places"
-KINDS = {"ship", "sub", "air", "tech", "volcano", "seamount", "quake", "impact"}
+KINDS = {"ship", "sub", "air", "tech", "volcano", "seamount", "quake", "impact", "ice"}
 DATE = re.compile(r"-?\d{4,}(-\d{2}(-\d{2})?)?$")
 
 

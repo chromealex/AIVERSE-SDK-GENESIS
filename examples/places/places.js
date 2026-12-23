@@ -15,7 +15,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 // Where the day reaches the bed a wreck is shown by day and in water clearer than it mostly is: in the true one there is a wall of mist.
 const DAY = 250, daily = p => !!(p.parts && p.parts[0].model && p.depthM <= DAY);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const KINDS = [["ship", "Корабли"], ["sub", "Подводные лодки"], ["air", "Воздух и космос"], ["tech", "Аварии"], ["volcano", "Вулканы"], ["seamount", "Подводные вулканы"], ["quake", "Землетрясения"], ["impact", "Удары из космоса"]];
+const KINDS = [["ship", "Корабли"], ["sub", "Подводные лодки"], ["air", "Воздух и космос"], ["tech", "Аварии"], ["volcano", "Вулканы"], ["seamount", "Подводные вулканы"], ["quake", "Землетрясения"], ["impact", "Удары из космоса"], ["ice", "Айсберги"]];
 
 /* ---------- words ---------------------------------------------------------------------------------------- */
 function when(p) { if (p.when) return T(p.when); const [y, m, d] = p.date.split("-").map(Number); return new Intl.DateTimeFormat(T.locale, { year: "numeric", month: "long", ...(d ? { day: "numeric" } : {}), timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d || 1))); }
