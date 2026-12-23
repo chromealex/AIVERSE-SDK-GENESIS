@@ -152,7 +152,7 @@ async function city(body, kind, detail, x, y, task) {
   }
   if (kind === 2) return new Uint8Array((await pixels(await (await siteFile(`over/${x}-${y}.jpg`)).blob())).data.buffer);
   if (kind === 3) { const b = await unzip(await (await siteFile(`net/${x}-${y}.bin`)).blob(), 'deflate'); return held([b], p => take(g._world_town_grow(bodies[body], 3, 0, x, y, p, b.length))); }
-  if (kind === 9 && !detail) { await Promise.allSettled([mapTile('buildings', 14, x, y, 1), mapTile('transportation', 14, x, y, 1), mapTile('base', 13, x >> 1, y >> 1, 1)]); return new Uint8Array(0); }      // the camera may come here (early() in Cities.h)
+  if (kind === 9 && !detail) { await Promise.allSettled([mapTile('buildings', 14, x, y, 1), mapTile('transportation', 14, x, y, 1), mapTile('base', 13, x >> 1, y >> 1, 1), bridges(x, y)]); return new Uint8Array(0); }      // the camera may come here (early() in Cities.h)
   const px = x, py = y; if (kind === 5 && !detail) { x >>= 2; y >>= 2; }      // the nearest houses go by sixteenths of a cell
   // Heights and map must both be here in the same moment: while one is waited for, another job may push the other out, and a deck on coarser
   // heights than the ground around it lies in the ground.
