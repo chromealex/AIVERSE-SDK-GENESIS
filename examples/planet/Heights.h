@@ -54,21 +54,26 @@ public:
 
     /// What the ground needs before fill(tile,n,..) or height() inside the tile. Empty: everything is at hand.
     std::vector<std::string> wants(const Tile& tile,int n) const {
+        std::vector<Vec> places;
+        for (int j=0;j<=16;++j) for (int i=0;i<=16;++i) places.push_back(tile.at(i/16.,j/16.));
+        return wants(places,tile.side(kRadius)/n);
+    }
+    /// The same for at() at single places with a mesh of `step` metres.
+    std::vector<std::string> wants(std::span<const Vec> places,double step) const {
         std::vector<std::string> list;
-        const double step=tile.side(kRadius)/n;
         if (!ready || spacing(step)<=0) return list;
         ++clock;
         std::vector<std::uint64_t> need;
-        for (int j=0;j<=16;++j) for (int i=0;i<=16;++i) {
-            const Spot s=spot(tile.at(i/16.,j/16.));
+        for (const Vec& place : places) {
+            const Spot s=spot(place);
             const Zoom z=zoom(s,step);
             if (s.lat<-kEdge || s.lat>kEdge) { double h, share; ice(s.lat,s.lon,h,share,&list); continue; }
+            if (built_ && step<90 && s.lat>-60) { const double size=std::ldexp(256.,kTown); for (int k=0;k<4;++k) need.push_back(key(kTown,int(std::floor((s.x*size+(k&1 ? kSeam+3 : -kSeam-3))/256)),int(std::floor((s.y*size+(k>>1 ? kSeam+3 : -kSeam-3))/256)))); }
             for (int zoom=z.a;zoom<=z.b;++zoom) {
                 const double size=std::ldexp(256.,zoom);
                 for (int k=0;k<4;++k) need.push_back(key(zoom,int(std::floor((s.x*size+(k&1 ? kSeam+3 : -kSeam-3))/256)),int(std::floor((s.y*size+(k>>1 ? kSeam+3 : -kSeam-3))/256))));
             }
         }
-        if (built_ && step<90 && spot(tile.at(.5,.5)).lat>-60) for (int j=0;j<=4;++j) for (int i=0;i<=4;++i) { const Spot s=spot(tile.at(i/4.,j/4.)); const double size=std::ldexp(256.,kTown); for (int k=0;k<4;++k) need.push_back(key(kTown,int(std::floor((s.x*size+(k&1 ? kSeam+3 : -kSeam-3))/256)),int(std::floor((s.y*size+(k>>1 ? kSeam+3 : -kSeam-3))/256)))); }
         std::sort(need.begin(),need.end());
         need.erase(std::unique(need.begin(),need.end()),need.end());
         for (const auto k : need) {
@@ -98,7 +103,7 @@ public:
             p.rock|=s.starts_with("etopo1"); p.arctic|=s.starts_with("pgdc"); p.shore|=s.starts_with("ned_topobathy") || s.starts_with("uk_lidar");
             p.mixed|=!s.starts_with("pgdc") && !s.starts_with("gmted") && !s.starts_with("etopo");
         }
-        p.used=clock; recent=nullptr;
+        p.used=clock; recent=nullptr; ++come;
         all[key(z,x,y)]=std::move(p);
         while (all.size()>keep) {                    // the longest unused goes, never one of the tile asked for last
             auto old=all.begin();
@@ -126,9 +131,14 @@ public:
             if (old->second.used>=clock) break;
             shores.erase(old);
         }
-        recent=nullptr; shores.insert_or_assign(key(z,x,y),Coast{Shore(tile),clock,!tile.empty()}); return true;
+        const auto k=key(z,x,y); shores.insert_or_assign(k,Coast{Shore(tile),clock,!tile.empty()});
+        // Somebody may have asked for a height between the piece and its line of the sea: that height would stay in this worker alone.
+        recent=nullptr; ++come;
+        return true;
     }
 
+    std::uint64_t guesses() const override { return guessed; }
+    std::uint64_t arrivals() const override { return come; }
     /// Dry land below the level of the sea, behind a mountain or a dam: Death Valley, the shores of the Dead Sea, polders.
     bool sunken(Vec d) const { const Spot s=spot(d); if (!ready || s.lat<-60) return false; const int code=codeAt(s.x,s.y); return code<int(levels.size()) && levels[std::size_t(code)]<=dry; }
     double spacing(double step) const override { return !ready || step>12000 ? 0 : std::max(step,3.); }
@@ -144,7 +154,7 @@ public:
             finer=2*kPi*kRadius/polar->width;
         } else if (s.lat<-kEdge) {
             double share=0;
-            if (!ice(s.lat,s.lon,o.height,share,nullptr)) return false;
+            if (!ice(s.lat,s.lon,o.height,share,nullptr)) { ++guessed; return false; }
             finer=kSheet;
         } else {
             const Zoom z=zoom(s,step);
@@ -157,7 +167,7 @@ public:
                     Slope flat{}; double h=0, coarse=0; if (look(kTown,s,h,coarse,flat,true)) { w*=smooth(1,3,h); o.height+=(h-o.height)*w; o.east+=(flat.east-o.east)*w; o.north+=(flat.north-o.north)*w; }
                 }
             } else {                                 // not what this mesh needs, but a camera may ask for any: the nearest there is
-                bool found=false;
+                bool found=false; ++guessed;
                 for (int k=1;k<6 && !found;++k) found=(z.b>=k && look(z.b-k,s,o.height,finer,one)) || (z.b+k<=kFinest && look(z.b+k,s,o.height,finer,one));
                 if (!found) return false;
             }
@@ -211,7 +221,8 @@ private:
     std::vector<std::int16_t> undulation;            // of the geoid over the ellipsoid, decimetres, 90 to 50 N
     std::map<int,std::vector<std::int16_t>> sheets;  // empty: exists, not downloaded
     mutable std::unordered_map<std::uint64_t,Piece> all;
-    mutable std::uint64_t clock=1, last=0;
+    mutable std::uint64_t clock=1, last=0, guessed=0;
+    std::uint64_t come=0;
     mutable const Piece* recent=nullptr;
 
     static double smooth(double a,double b,double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }

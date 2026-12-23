@@ -2,6 +2,7 @@
 // and its inside, coming closer only adds detail, and the same place always has the same height.
 #include "../examples/planet/Heights.h"
 #include "../examples/planet/Gorges.h"
+#include "../examples/planet/Seabed.h"
 #include <cstdio>
 #include <string>
 
@@ -394,12 +395,61 @@ void gorge() {
 }
 } // namespace
 
+// A camera that asks for a height between a piece and its line of the sea must not leave a shore of its own in that worker.
+void early() {
+    Heights late, whole; const std::vector<std::uint8_t> none, geoid(360*41*2); const auto json=R"({"ice":{"step":2000,"size":256,"chunks":[]},"levels":[0,null]})";
+    check(late.open(json,none,none,geoid) && whole.open(json,none,none,geoid),"no corrections",0);
+    constexpr int X=1100, Y=1000; const double lat=std::atan(std::sinh(kPi*(1-2*(Y+.5)/2048)))*180/kPi, line=(X+.5)/2048*360-180, metre=360/(2*kPi*6371000*std::cos(lat*kPi/180)), step=4;
+    std::vector<Vec> places; for (int i=-20;i<=20;++i) places.push_back(direction(lat,line+i*20*metre));
+    for (Heights* h : {&late,&whole}) for (int round=0;round<5;++round) {
+        auto list=h->wants(places,step); std::sort(list.rbegin(),list.rend());      // the pieces first, the lines after them
+        for (const auto& name : list) {
+            int z=0, x=0, y=0;
+            if (std::sscanf(name.c_str(),"shore/%d/%d/%d",&z,&x,&y)==3) { h->shore(z,x,y,seaMap(x<X ? 4160 : x>X ? -64 : 2048)); continue; }
+            std::sscanf(name.c_str(),"terrarium/%d/%d/%d",&z,&x,&y); std::vector<std::uint8_t> p(65536*3); for (std::size_t i=0;i<65536;++i) p[i*3]=128, p[i*3+1]=z<9 ? 0 : 3;
+            if (z<9) for (std::size_t i=0;i<65536;++i) p[i*3]=127, p[i*3+1]=206;
+            h->terrain(z,x,y,p,"srtm/N.tif");
+        }
+        if (h==&late) { Survey::Place q; for (const Vec& d : places) h->at(d,step,q); }
+    }
+    check(late.wants(places,step).empty(),"the line of the sea is asked for all the same",0);
+    double off=0, low=0; for (const Vec& d : places) { Survey::Place a, b; check(late.at(d,step,a) && whole.at(d,step,b),"an answer at the shore",0); off=std::max(off,std::fabs(a.height-b.height)); low=std::min(low,a.height); }
+    check(off==0,"an early question leaves no trace",off); check(low<-1,"the sea is there",low);
+}
+// The bed of the sea made by two workers, each with heights of its own that came in another order: their tiles meet to the bit.
+void beds() {
+    struct Worker {
+        Heights h; Earth earth; Ground* ground; Seabed bed;
+        static std::unique_ptr<Ground> land() { return std::make_unique<Ground>(planet(false)); }
+        explicit Worker(std::unique_ptr<Ground> g) : ground(g.get()), bed(std::move(g),{}) {
+            const std::vector<std::uint8_t> none, geoid(360*41*2);
+            check(h.open(R"({"ice":{"step":2000,"size":256,"chunks":[]},"levels":[0,null]})",none,none,geoid),"no corrections",0);
+            ground->measure(&h); bed.measure(&h);
+        }
+        void load(const Tile& t) {
+            check(earth.load(h,t),"a tile of the bed gets all it wants",t.level);
+            for (int round=0;round<4;++round) for (const auto& [step,places] : bed.leans(t,n)) for (const auto& name : h.wants(places,step)) check(earth.give(h,name),"what the bed leans on",t.level);
+        }
+        std::vector<double> bake(const Tile& t) { load(t); std::vector<double> o(row*row); bed.fill(t,n,o.data(),nullptr); return o; }
+    };
+    for (const int level : {9,13,17,22}) for (const double lon : {19.99,19.7,19.2}) {
+        Worker one(Worker::land()), two(Worker::land());
+        double a=0, b=0; const int face=faceOf(direction(15,lon),a,b); const double q=std::ldexp(1.,level-1);
+        const Tile t{face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)}, right{face,level,t.x+1,t.y}, up{face,level,t.x,t.y+1};
+        // The second has been asked for heights here, as a camera asks, before anything came, and has made a tile elsewhere.
+        two.bed.height(t.at(.5,.5),t.side(6371000)/n); two.bake({face,level,t.x+(1<<std::max(level-9,0)),t.y});
+        const auto A=one.bake(t), B=two.bake(right), C=two.bake(up); double gap=0, low=1e9;
+        for (int i=0;i<=n;++i) { const auto k=[](int x,int y) { return std::size_t((y+1)*row+x+1); }; gap=std::max({gap,std::fabs(A[k(n,i)]-B[k(0,i)]),std::fabs(A[k(i,n)]-C[k(i,0)])}); }
+        for (const double h : A) low=std::min(low,h);
+        check(gap==0,"beds of two workers meet",gap); check(low<0,"it is a bed",low);
+    }
+}
 int main() {
     files(); gorge();
     Ground living=planet(false), bare=planet(true), slabs=planet(false,true);
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
-    survey(living); heights(living); coast(); street();
+    survey(living); heights(living); coast(); street(); early(); beds();
     pillars(); flanks();
     steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:");
     if (!failures) std::puts("planet ground: ok");
