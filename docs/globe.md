@@ -30,7 +30,7 @@ genesis_globe '{"planet":"mars"}' OUT --relief examples/planets/mars-relief.bin 
 |---|---|---|
 | Земля | доли деревьев, трав и льда | ESA WorldCover 2021 v200, 10 м; в карте шаг 20 км. Антарктиды в данных нет, она покрыта льдом |
 | Земля | цвет голого грунта | композит Copernicus Sentinel-2 из того же набора; в карте шаг 10 км, под растениями средний цвет почвы |
-| Марс | рельеф | MGS MOLA DEM, 463 м; в карте шаг 10 км, высоты через 8 м |
+| Марс | рельеф | MGS MOLA DEM, 463 м; в карте шаг 10 км, высоты через 8 м; просмотрщик на AIVERSE берёт [1,85 км и 463 м](moon-heights.md#марс) |
 | Марс | цвет поверхности, полярные шапки | Viking Global Color Mosaic, 925 м; в карте шаг 5 км |
 | Венера | рельеф | Magellan Global Topography, 4641 м; 8 % пробелов закрыты соседними высотами |
 
@@ -356,3 +356,19 @@ The water line follows from the weight of the ice against that of the sea, and a
 eye. Which seas have bergs comes from the ice of the map; their places are drawn, they are not today's icebergs.
 
 Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, the same ice in floats and doubles).
+
+## Планета из одних чисел
+
+Каменные планеты каталога не имеют своих файлов: страница строит их карты при выборе. `examples/world/worlds.json` хранит для каждой строку чисел,
+посчитанных полной моделью экзопланет: `globe.json` без того, что решают карты, и `make` со входом генератора.
+
+- `examples/planet/Imagine.h`: `imagine(числа, ширина)` вызывает `src/Globe.h` и отдаёт те же данные, что `genesis_globe` пишет в файлы. Те же числа
+  дают ту же планету на любой машине; у планет атласа зерно прежнее.
+- В `ground.wasm`: `world_imagine`, `world_imagined`, `world_imagined_size`, `world_imagined_drop`. В `world.js`: `imagine(числа)`; работает отдельный
+  воркер, который потом закрывается и забирает свою память. Ширина 1024, на телефоне 512.
+- `python3 tools/world/worlds.py --bin BUILD` считает файл заново после правки модели или каталога (около 10 минут).
+- Грунт горячее 700 °C светится сам: доля к свету звезды по закону Планка, у расплава тёмная корка с трещинами. На ночной стороне этого свечения пока нет.
+- Проверка `planet_imagine` (CTest): голый камень, лава, суша со льдом и сплошной океан.
+
+Радиус, масса, орбита и звезда измерены или оценены в архиве NASA; воздух, тепло и доля моря посчитаны; где лежат материки, горы и кратеры, никто не
+знает, они нарисованы по зерну. Страница обязана это говорить.

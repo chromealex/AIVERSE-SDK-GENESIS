@@ -63,12 +63,22 @@ void flight() {
     for (const double dt:{1/60.,.1,.25}) {
         const Vec north=genesis::planet::cross(from,genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},from))), middle=from*R+north*70.; double least=1e9;
         const auto berg=[&](Vec p) { const Vec d=p-middle; const double n=genesis::planet::length(d); return n<40.5 ? middle+d*(40.5/n) : p; };
-        Dive d; d.start(3,from,-12,0,0,true); d.stroke(1,0,0,true);
+        Dive d; d.start(3,from,-12,0,0); d.stroke(1,0,0,true);
         for (double t=0;t<20;t+=dt) { d.step(dt,R,[](Vec) { return -900.; },berg); least=std::min(least,genesis::planet::length(d.eye(R)-middle)); }
         check(least>=40.5-1e-3,"no way through a berg");
         const auto floe=[&](Vec p) { const double r=genesis::planet::length(p); return r<R && r-R>-1.85 ? p*((R-1.85)/r) : p; };
-        d.start(3,from,-6,0,.9,true); d.stroke(1,0,0,true); double top=-1e9; for (double t=0;t<10 && d.on();t+=dt) { d.wheel(.05); d.step(dt,R,[&](Vec) { return d.air() ? .4 : -900.; },floe); top=std::max(top,d.height()); }
+        d.start(3,from,-6,0,.9); d.stroke(1,0,0,true); double top=-1e9; for (double t=0;t<10 && d.on();t+=dt) { d.wheel(.05); d.step(dt,R,[&](Vec) { return d.air() ? .4 : -900.; },floe); top=std::max(top,d.height()); }
         check(d.on() && top<=-1.849,"nor up through a floe");
+    }
+    // From one end of a wreck to the other: over the hull between them, to the very place, and a key takes the camera back.
+    for (const double dt:{1/60.,.1}) {
+        const Vec north=genesis::planet::cross(from,genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},from))), there=genesis::planet::normalize(from+north*(120/R));
+        const auto hull=[&](Vec p) { const double y=genesis::planet::dot(p,north)*R; return y>30 && y<90 ? -80. : -100.; };
+        Dive d; d.start(3,from,-95,3,0); d.glide(R,there,-96,-3,-.3); double least=1e9, t=0;
+        for (;t<30 && d.gliding();t+=dt) { d.step(dt,R,hull); least=std::min(least,d.height()-hull(d.direction())); }
+        check(t<8 && least>=Dive::kClear-1e-6,"glides over what stands in the way");
+        check(genesis::planet::length(d.direction()-there)*R<.01 && std::fabs(d.height()+96)<.01 && std::fabs(std::remainder(d.heading()+3,2*genesis::planet::kPi))<1e-6 && d.led(),"and comes to the place, the short way round");
+        d.glide(R,from,-95,0,0); d.step(dt,R,hull); d.stroke(1,0,0,false); check(!d.gliding() && !d.led(),"a key ends the glide");
     }
 }
 

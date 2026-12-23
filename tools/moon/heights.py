@@ -86,7 +86,7 @@ def even(a):
     return out
 
 
-def write(whole, near, boxes, out):
+def write(whole, near, boxes, out, unit=UNIT, fine=(FINE, .5), source="LOLA LDEM 118 m, LRO LOLA Team, GSFC/USGS", **more):
     out.mkdir(parents=True, exist_ok=True)
     blob, levels, at = bytearray(), [], []
 
@@ -96,7 +96,7 @@ def write(whole, near, boxes, out):
     a = even(whole)
     for k in range(3):
         h, w = a.shape
-        q = np.rint(a / UNIT)
+        q = np.rint(a / unit)
         rows = -(-h // SIZE)
         q = np.pad(q, ((0, rows * SIZE - h), (0, 0)), mode="edge")
         levels.append({"width": w, "height": h, "columns": w // SIZE if w % SIZE == 0 else -(-w // SIZE), "rows": rows, "first": len(at)})
@@ -110,8 +110,8 @@ def write(whole, near, boxes, out):
         add(v)
     at.append(len(blob))
     (out / "heights.bin").write_bytes(blob)
-    (out / "heights.json").write_text(json.dumps({"schema": 1, "source": "LOLA LDEM 118 m, LRO LOLA Team, GSFC/USGS", "size": SIZE, "unitM": UNIT, "levels": levels,
-                                                  "places": {"first": first, "perDegree": FINE, "unitM": .5, "corners": [c for b in boxes for c in b]}, "at": at}, separators=(",", ":")) + "\n")
+    (out / "heights.json").write_text(json.dumps({"schema": 1, **more, "source": source, "size": SIZE, "unitM": unit, "levels": levels,
+                                                  "places": {"first": first, "perDegree": fine[0], "unitM": fine[1], "corners": [c for b in boxes for c in b]}, "at": at}, separators=(",", ":")) + "\n")
     print(f"{len(at) - 1} pieces, {len(boxes)} of places, {len(blob) / 1e6:.1f} MB")
 
 

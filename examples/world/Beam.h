@@ -22,7 +22,7 @@ public:
     /// Inside the main pass after everything else. f: with the camera of this pass.
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const Frame& f, const Air& air) {
         if (!f.torch.on() || !air.airy || !f.groundDepth.valid()) return;
-        const double fog=std::min(thick(air.block,f.altitude),.0035/f.torch.reach); if (fog*f.torch.reach<1e-5) return;      // from afar the beam must not hide its spot
+        const double fog=std::min(thick(air.block,f.altitude),.0035/f.torch.reach)*std::min(f.torch.reach/40.,1.); if (fog*f.torch.reach<1e-5) return;      // from afar the beam must not hide its spot
         Frame flat=f; flat.turn[0]={1,0,0}; flat.turn[1]={0,1,0}; flat.turn[2]={0,0,1};
         const Lens l=Lens::of(flat); Block b{pack(l.x),pack(l.y),pack(l.z),{l.wide[0],l.wide[1],l.wide[2],l.wide[3]},{l.clip[0],l.clip[1],l.clip[2],l.clip[3]},{}};
         turn_=(turn_+1)%64; draw_.use(dev); bindSun(r); air.bind(dev,1); dev.setTexture(4,f.groundDepth);
@@ -35,18 +35,16 @@ private:
     static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,uClip,uHow; };\n";
     static constexpr const char* kFragment=R"(
 uniform highp sampler2D tex4; in vec2 vUv; layout(location=0) out vec4 o;
-// The piece of the ray inside the cone.
-vec2 inside(vec3 d){ vec3 c=aTorchTo.xyz, w=-aTorchAt.xyz; float k=aTorchTo.w*aTorchTo.w, dc=dot(d,c), wc=dot(w,c), A=dc*dc-k, B=dc*wc-k*dot(w,d), C=wc*wc-k*dot(w,w), q=B*B-A*C;
-  if(q<=0.||abs(A)<1e-7) return A>0.&&dc>0.&&q<=0.?vec2(0.,1e9):vec2(0.); q=sqrt(q); float a=(-B-q)/A, b=(-B+q)/A, lo=min(a,b), hi=max(a,b);
-  if(A>0.) return dc>0.?vec2(hi,1e9):vec2(0.,lo); return wc+dc*(lo+hi)*.5>0.?vec2(lo,hi):vec2(0.); }
-void main(){ vec3 d=lensRay(vUv); float along=lensAlong(d), end=min(lensFar(1.-textureLod(tex4,vUv,0.).r,along),aTorchAt.w*4.); vec2 s=inside(d); s=vec2(max(s.x,.0),min(s.y,end)); if(s.y<=s.x) discard;
-  // Even steps in the angle at which the lamp sees the ray: most of them where the light is strong. The first third of the way is taken for
-  // paler than it is: an eye beside the lamp would see nothing but fog.
-  float m=dot(aTorchAt.xyz,d), D=length(vec2(length(aTorchAt.xyz-d*m),aTorchAt.w*.3)), a=atan((s.x-m)/D), b=atan((s.y-m)/D), wide=(b-a)*uHow.z, from=a+(b-a)*uHow.y, t0=m+D*tan(from);
+// The holder of a torch looks along its beam: the air glows in the spot and nowhere else, no pillar comes from the side. So the air is lit
+// from the eye itself; the lamp a hand's breadth away only gives the shadows.
+void main(){ vec3 d=lensRay(vUv), to=normalize(aTorchAt.xyz+aTorchTo.xyz*aTorchAt.w); float cone=max(1.-(1.-dot(d,to))/(1.-aTorchTo.w),0.); cone*=cone; if(cone<=0.) discard;      // gone at the rim: near the ground the spot of the lamp lies a little aside
+  float along=lensAlong(d), end=min(lensFar(1.-textureLod(tex4,vUv,0.).r,along),aTorchAt.w*4.);
+  // Even steps in an angle: most of them where the light is strong. The first third of the way is taken for paler than it is: nothing but fog
+  // would be seen through it.
+  float D=aTorchAt.w*.3, wide=atan(end/D)*uHow.z, from=atan(end/D)*uHow.y, t0=D*tan(from);
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uHow.w), sum=0.;
-  for(int i=0;i<STEPS;i++){ float t=m+D*tan(from+wide*(float(i)+j)/float(STEPS)); vec3 p=d*t, v=aTorchAt.xyz-p; float r=length(v), back=dot(d,-v)/r;
-    sum+=torchCone(v)*torchShade(p/uClip.w,vec3(0.))*exp(-uHow.x*(r+t))*(.55+.45*back*back); }
-  vec3 L=aTorch.rgb*(aLost.x>0.?aHaze.rgb/max(aHaze.r,max(aHaze.g,aHaze.b)):vec3(1.))*(sum*wide/float(STEPS)*aTorchAt.w*aTorchAt.w/D*uHow.x*.25);
+  for(int i=0;i<STEPS;i++){ float t=D*tan(from+wide*(float(i)+j)/float(STEPS)); sum+=torchShade(d*t/uClip.w,vec3(0.))*exp(-uHow.x*2.*t); }
+  vec3 L=aTorch.rgb*(aLost.x>0.?aHaze.rgb/max(aHaze.r,max(aHaze.g,aHaze.b)):vec3(1.))*(cone*sum*wide/float(STEPS)*aTorchAt.w*aTorchAt.w/D*uHow.x*.14);
   gl_FragDepth=lensDepth(max(t0,.01),along); o=vec4(rtsEncodeScene(L),0.); }
 )";
 };
