@@ -683,6 +683,10 @@ add_test(NAME world_glow COMMAND world_glow)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
+# Fur that walks with the animal (examples/world/Pelt.h).
+add_executable(world_pelt examples/world/pelt_check.cpp)
+target_include_directories(world_pelt PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_pelt COMMAND world_pelt)
 # The diver and the schools of fish (docs/sea.md).
 add_executable(world_sea examples/world/sea_check.cpp)
 target_include_directories(world_sea PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
