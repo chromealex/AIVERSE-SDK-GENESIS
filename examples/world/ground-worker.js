@@ -219,13 +219,12 @@ async function pour(blob, to) { const r = blob.stream().getReader(); for (;;) { 
 const spare = [], sheet = (p, n) => { const s = new Uint8Array(spare.length ? spare.pop() : n); s.set(ground.HEAPU8.subarray(p, p + n)); return s; };
 // Work stands in a line of its own, and between two pieces of it the worker hears what the page says: something nearer goes first, what has left the
 // picture is taken out, and a download only it waited for is broken off. A few wait for the net at a time, the sums are done one by one.
-let abreast = 4;      // pieces of a layer at a time: a phone has room for the towns of two
 const line = [], doing = new Set(), breath = new MessageChannel(), air = []; breath.port1.onmessage = () => { const f = air.shift(); if (f) f(); };
 const breathe = () => new Promise(ok => { air.push(ok); breath.port2.postMessage(0); });
 function next() {
   while (!halt) {
     // Trees and stones wait for finer heights than the ground they stand on: they have places of their own, or they would hold all of them while the ground stands in the line.
-    let stands = 0, b = -1; for (const m of doing) if (m.grow) stands++; const full = [doing.size - stands >= 6, stands >= abreast];
+    let stands = 0, b = -1; for (const m of doing) if (m.grow) stands++; const full = [doing.size - stands >= 6, stands >= 4];
     for (let i = 0; i < line.length; i++) if (!full[line[i].grow ? 1 : 0] && (b < 0 || (turnOf(line[i]) - turnOf(line[b]) || line[i].rank - line[b].rank) < 0)) b = i;
     if (b < 0) return; const m = line.splice(b, 1)[0]; doing.add(m);
     breathe().then(() => { if (m.off) throw OFF; return work(m); }).catch(x => { if (x !== OFF) console.warn('ground: ' + x); postMessage({ dropped: m.key, broken: x !== OFF }); }).finally(() => { doing.delete(m); next(); }); }
@@ -260,7 +259,7 @@ onmessage = async e => {
     // Whole maps in place of the lighter ones: what is in hand is finished on the old ground, what waits is made on the new.
     const old = m.again ? bodies[m.open] : undefined; if (m.again) { if (old === undefined) return postMessage({ refined: m.open }); halt = true; while (doing.size) await new Promise(ok => setTimeout(ok, 4)); g._world_close(old); delete bodies[m.open]; }      // the old one goes first: a heap never gets smaller
     try {
-      if (m.cities) CITIES = m.cities; if (m.towns) { g._world_towns(m.towns); abreast = 2; }
+      if (m.cities) CITIES = m.cities;
       // Lists of heights and of towns: asked for now, they are here by the time the maps lie in place.
       const lists = m.heights ? Promise.all(['heights.json', 'dry.bin', 'geoid.bin', 'lakes.bin'].map(n => load(m.heights + n).then(r => r[0], x => { if (n !== 'lakes.bin') throw x; return null; }))) : null, towns = lists && sites(); if (lists) { lists.catch(() => {}); towns.catch(() => {}); }
       const peaks = m.lola ? load(m.lola + 'heights.json') : null; if (peaks) peaks.catch(() => {});
