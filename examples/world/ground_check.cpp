@@ -1,0 +1,74 @@
+// The ground while its tiles are on their way, without a renderer: they come in any order, some as drafts whose heights are metres off, and the
+// eye moves and turns over the bed of a sea and over land. No piece of ground in the picture may be missing or drawn twice, and no fine draft
+// may stand beside tiles made in full. Where all is of drafts still, as at the end of a flight, they are to be seen.
+#include "Ground.h"
+#include <cstdio>
+#include <random>
+#include <string>
+
+using namespace genesis::world;
+using genesis::planet::Vec;
+namespace pl=genesis::planet;
+
+namespace {
+int failed=0;
+void check(bool ok, const std::string& what, double got) { std::printf("%s %s: %g\n",ok ? "ok  " : "FAIL",what.c_str(),got); failed+=!ok; }
+constexpr double R=6371000;
+double land(Vec d, double level) { return level+3*std::sin(d.x*R/170)*std::sin(d.z*R/230)+.4*std::sin(d.x*R/19+d.y*R/27); }
+void bake(const Ground::Key& k, double level, double off, Sheet& o) {
+    const pl::Tile t{k.face,k.level,k.x,k.y}; constexpr int M=kMesh; o={}; std::vector<Vec> p((M+1)*(M+1)); double low=1e30, high=-1e30;
+    for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) { const Vec d=pl::normalize(t.at(double(i)/M,double(j)/M)); const double h=land(d,level)+off; low=std::min(low,h); high=std::max(high,h); p[std::size_t(j*(M+1)+i)]=d*(R+h); }
+    const Vec mid=pl::normalize(t.at(.5,.5)), c=mid*(R+(low+high)/2), a=pl::normalize(t.at(1,.5)-t.at(0,.5)), b=pl::normalize(pl::cross(mid,a)); double reach=0;
+    const auto put=[](double* q, Vec v) { q[0]=v.x; q[1]=v.y; q[2]=v.z; }; put(o.centre,c); put(o.across,a); put(o.along,b);
+    for (std::size_t i=0;i<p.size();++i) { const Vec d=p[i]-c; o.knots[i]={{float(d.x),float(d.y),float(d.z)},0,float(-pl::length(p[i])+R)}; reach=std::max(reach,pl::length(d)); }
+    o.reach=float(reach); o.low=float(low); o.high=float(high); o.slope=.1f;
+}
+void travel(aiverse::gfx::Device& dev, const std::string& name, double level, double over, double within) {
+    Ground ground; ground.smaller=false; Ground::View v; std::mt19937 dice(7); const auto random=[&] { return dice()/4294967296.; };
+    Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; v.layered=level<0;
+    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; auto sheet=std::make_unique<Sheet>();
+    const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
+    for (int step=0;step<900;++step) {
+        const bool rest=step>700; if (!rest) { heading+=step%150<100 ? .012 : -.05; const Vec n=pl::normalize(Vec{0,1,0}-up*up.y), e=pl::cross(n,up); up=pl::normalize(up+(n*std::cos(heading)+e*std::sin(heading))*(.35/R)); }
+        const Vec north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up);
+        f.eye=up*(R+land(up,level)+over); f.altitude=level<0 ? level+over : over; f.seconds=step*.05; f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
+        const auto turn=aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},-.25f); f.camera.setPose({0,0,0},turn);
+        float3 planes[4]; const auto cx=turn.rotate({1,0,0}), cy=turn.rotate({0,1,0}), cz=turn.rotate({0,0,-1});
+        const float th=std::tan(f.camera.fovY*.5f), tw=th*float(f.width)/float(f.height); planes[0]=normalize(cx+cz*tw); planes[1]=normalize(cx*-1.f+cz*tw); planes[2]=normalize(cy+cz*th); planes[3]=normalize(cy*-1.f+cz*th);
+        ground.begin(step*.05); ground.choose(f,pixel,planes,false,v,within);
+        if (step<60) ground.scout(f,pixel,planes,v);
+        const auto list=ground.wishes;
+        int draft=0, whole=0; for (const auto& t:v.tiles) if (t.node->tile.side(R)/kGrid<=6) ++(t.node->draft ? draft : whole);
+        mixed+=draft && whole; early+=step<60 && draft>3; last=step>890 ? last+draft : 0;
+        if (step>40) {
+            ++frames;
+            for (int i=-9;i<=9;++i) for (int j=0;j<14;++j) {
+                const double far=1.5*std::pow(1.42,j), a=heading+i*.055; if (far>std::min(within,2000.)*.8) break;
+                const Vec d=pl::normalize(up+(north*std::cos(a)+east*std::sin(a))*(far/R)), at=d*(R+land(d,level))-f.eye; const float3 q=f.toSceneAxis(at); bool in=true;
+                for (const auto& p:planes) in&=p.x*q.x+p.y*q.y+p.z*q.z>.02*far; if (!in) continue;
+                for (double k=.02;k<.98 && in;k+=.02) { const Vec w=f.eye+at*k; in=pl::length(w)-R-land(pl::normalize(w),level)>.05*far*(1-k)*.2+.02*far; if (k>.9) break; } if (!in) continue;
+                double x, y; const int face=pl::faceOf(d,x,y); int n=0; ++seen;
+                for (const auto& t:v.tiles) {
+                    const auto& s=t.node->tile; if (s.face!=face) continue; const double k=std::ldexp(1.,s.level), u=(x+1)/2*k-s.x, w=(y+1)/2*k-s.y; if (u<0 || u>=1 || w<0 || w>=1) continue;
+                    if (t.quarter>=0 && t.quarter!=(u>=.5)+2*(w>=.5)) continue; ++n;
+                }
+                holes+=!n; twice+=n>1;
+            }
+        }
+        // Coarse ones come soon, the rest in any order; a picture may wait for some for seconds.
+        for (const auto& w:list) if (w.key.level<4 || random()<(rest || w.draft ? .5 : .06)) {
+            bake(w.key,level,w.draft && pl::Tile{0,w.key.level,0,0}.side(R)/kGrid<=6 ? 2.4 : 0,*sheet); ground.take(dev,w.key,*sheet); if (w.draft) ground.draft(w.key);
+        }
+        if (step==899) for (const auto& t:v.tiles) if (const double way=std::max(pl::length(t.ball.centre-f.eye)-t.ball.reach,0.); way<over*2) coarse=std::max(coarse,t.node->tile.level);
+    }
+    check(seen>20000,name+": places looked at",seen); check(holes==0,name+": places without ground",holes); check(twice==0,name+": places drawn twice",twice);
+    check(mixed==0,name+": pictures with fine drafts beside whole tiles, of "+std::to_string(frames),mixed);
+    check(early>10,name+": pictures of fine drafts at the end of a flight",early); check(last==0,name+": drafts left at rest",last); check(coarse>=20,name+": at rest all of it comes, level under the eye",coarse);
+}
+}
+
+int main() {
+    const auto dev=aiverse::gfx::createCpuDevice(); if (!dev) return 2;
+    travel(*dev,"the bed of a sea",-66,5,260); travel(*dev,"land",300,3,1e30);
+    std::printf(failed ? "%d failed\n" : "all good\n",failed); return failed!=0;
+}
