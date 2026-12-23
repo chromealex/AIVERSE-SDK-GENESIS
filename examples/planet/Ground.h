@@ -177,7 +177,7 @@ public:
         static const Frame<Exact> whole{};
         IceField<Exact> lines(iceKind(),whole,step);
         const bool fine=step<.2 && crusted();
-        if (fine) { lines.around(frame.middle*R,step*(n+4)*.75); if (!lines.idle()) wide.lay(lines,tile,n,step,R); else wide.off(); }
+        if (fine) { if (!lines.idle()) wide.lay(lines,tile,n,step,R); else wide.off(); }
         const SlabField<Real> slabs(iceKind(),frame,step);
         std::array<Vec,kLanes> d;
         for (int j=0;j<row;++j) {
@@ -761,18 +761,18 @@ private:
     struct Wide {
         static constexpr int kGap=kLanes;
         static constexpr double kMiss=.04;           // of a step
-        int from=1, cells=0, across=0;               // sizes from here on are left to the samples; 1: nothing is laid
+        int from=0, cells=0, across=0;               // sizes from here on are left to the samples; 0: nothing is laid
         const IceField<Exact>* field=nullptr;
         const Tile* tile=nullptr;
         double R=1, n=1;
         std::vector<std::array<double,4>> nodes;     // up, light, salt, near
         std::vector<char> bent;
-        void off() { from=1; }
+        void off() { from=0; }
         static std::array<double,4> weights(double t) { return {((2-t)*t-1)*t*.5,((3*t-5)*t*t+2)*.5,((4-3*t)*t+1)*t*.5,(t-1)*t*t*.5}; }
         void exact(const std::array<Vec,kLanes>& d,IceAt<Exact>& e,Exact& near) const {
             Three<Exact> up;
             for (int l=0;l<kLanes;++l) { const Vec q=d[std::size_t(l)]; up.x[l]=q.x; up.y[l]=q.y; up.z[l]=q.z; }
-            near=field->lines(up*Exact(R),up,e,1,from);
+            near=field->lines(up*Exact(R),up,e,0,from);
         }
         std::array<double,4> blended(double x,double y) const {
             const int i=std::clamp(int(std::floor(x)),-1,cells), j=std::clamp(int(std::floor(y)),-1,cells);
@@ -784,7 +784,7 @@ private:
         // Squares go from -1 to `cells`: the samples outside the tile lie in the outer ones.
         void lay(const IceField<Exact>& lines,const Tile& at,int count,double step,double radius) {
             from=IceField<Exact>::narrow(step*kGap); field=&lines; tile=&at; R=radius; n=count; cells=count/kGap; across=cells+5;
-            if (from<=1) return;
+            if (from<=0) return;
             nodes.resize(std::size_t(across*across)); bent.assign(std::size_t((cells+2)*(cells+2)),0);
             std::array<Vec,kLanes> d;
             const auto all=[&](int many,const auto& where,const auto& put) {
@@ -795,10 +795,19 @@ private:
                 }
             };
             all(across*across,[&](int i) { return std::pair{double(i%across-2),double(i/across-2)}; },[&](int i,const auto& v) { nodes[std::size_t(i)]=v; });
+            // The crest of a ridge is a bend that no cubic follows, and the middle of a square may miss it.
+            const auto sharp=[&](int i,int j) {
+                double most=0;
+                for (int b=0;b<4;++b) for (int a=0;a<4;++a) for (const int by : {1,across}) if ((by==1 ? a : b)<2) {
+                    const auto k=std::size_t((j+b)*across+i+a), next=std::size_t(by);
+                    most=std::max(most,std::fabs(nodes[k][0]-2*nodes[k+next][0]+nodes[k+2*next][0]));
+                }
+                return most>step*.25;
+            };
             const int side=cells+2;
             all(side*side,[&](int i) { return std::pair{i%side-.5,i/side-.5}; },[&](int i,const auto& v) {
                 const auto b=blended(i%side-.5,i/side-.5);
-                bent[std::size_t(i)]=std::fabs(b[0]-v[0])>step*kMiss || std::fabs(b[1]-v[1])>.02 || std::fabs(b[2]-v[2])>.02 || std::fabs(b[3]-v[3])>.02;
+                bent[std::size_t(i)]=sharp(i%side,i/side) || std::fabs(b[0]-v[0])>step*kMiss || std::fabs(b[1]-v[1])>.02 || std::fabs(b[2]-v[2])>.02 || std::fabs(b[3]-v[3])>.02;
             });
         }
         void take(const std::array<int,kLanes>& at,int row,IceAt<Exact>& e,Exact& near) const {
@@ -809,7 +818,7 @@ private:
                 exact(d,e,near);
                 return;
             }
-            for (int l=0;l<kLanes;++l) { const auto b=blended(double(at[std::size_t(l)])/kGap,double(row)/kGap); e.up[l]=b[0]; e.light[l]=b[1]; e.salt[l]=std::max(b[2],0.); near[l]=std::max(b[3],0.); }
+            for (int l=0;l<kLanes;++l) { const auto b=blended(double(at[std::size_t(l)])/kGap,double(row)/kGap); e.up[l]=b[0]; e.light[l]=b[1]; e.salt[l]=b[2]; near[l]=std::clamp(b[3],0.,1.); }
         }
     };
     mutable Wide wide;
@@ -827,12 +836,12 @@ private:
                 for (int l=0;l<kLanes;++l) { const Vec q=d[std::size_t(l)]; up.x[l]=q.x; up.y[l]=q.y; up.z[l]=q.z; }
                 IceAt<Exact> e;
                 Exact near(0.);
-                if (at && wide.from>1) {
+                if (at && wide.from>0) {
                     wide.take(*at,row,e,near);
-                    if (wide.from<12) {
+                    if (wide.from<IceField<Exact>::kLines) {        // the wide ones are later and lie on them
                         IceAt<Exact> thin;
                         const auto by=lines->lines(up*Exact(R),up,thin,wide.from);
-                        e.up+=thin.up; e.light+=thin.light; e.salt=most(e.salt,thin.salt); near=most(near,by);
+                        const Exact left=Exact(1)-near; e.up+=thin.up*left; e.light+=thin.light*left; e.salt+=thin.salt*left; near+=by*left;
                     }
                 } else near=lines->lines(up*Exact(R),up,e);
                 i.up=F(e.up); i.light=F(e.light); i.salt=F(e.salt);
@@ -1127,7 +1136,7 @@ private:
         const auto floating=s.iced>Real(1.5);
         const Real frozen=clamp01(s.iced)*pick(floating,unit,unit-smooth(.38,.50,steep)), glaze=s.glaze*pick(s.iced>zero,frozen,unit);
         if (any(s.iced<zero)) {
-            const auto on=s.iced<zero; const Real white=pick(on,(s.rime+s.glaze)*Real(look.crust.pure*ramp(200,2,step)),zero), l=luma(col)*Real(1.22);
+            const auto on=s.iced<zero; const Real white=pick(on,(s.rime+s.glaze-Real(1-look.crust.dust))*Real(look.crust.pure),zero), l=luma(col)*Real(1.22);
             col=mix(col,Three<Real>{l*Real(.985),l,l*Real(1.03)},white);
             col.x*=pick(on,s.icing.x,unit); col.y*=pick(on,s.icing.y,unit); col.z*=pick(on,s.icing.z,unit);
         }
