@@ -23,13 +23,13 @@ const LIFE = {
     ['grava.rug', 'Ползучий ковёр', 2.4, 'Без ног и без рта: течёт волнами и переваривает то, на чём лежит.'],
     ['grava.dome', 'Витой купол', 3.3, 'Дерево здесь сломалось бы. Купол завит, как раковина, а зелень спрятана в ямках.']] },
   'life-lethe': { name: 'Лета', line: 'Треть земной тяжести: можно расти вверх почти даром', beasts: [
-    ['lethe.strider', 'Ходульник', 9.4, 'Пять тонких ног держат тело размером с корову. Хобот достаёт до земли с высоты третьего этажа.'],
+    ['lethe.strider', 'Ходульник', 9.4, 'Пять тонких ног держат тело длиной почти в четыре метра. Хобот достаёт до земли с высоты третьего этажа.'],
     ['lethe.comb', 'Гребенник', 3.1, 'Семь пар узких крыльев машут по очереди: волна бежит вдоль тела и несёт его.'],
     ['lethe.helix', 'Винтовая башня', 26, 'Высота девятиэтажного дома почти из ничего: три нити и один лист, закрученный винтом.']] },
   'life-vihor': { name: 'Вихор', line: 'Пустыня, где вместо мышц работает ветер', beasts: [
     ['vihor.wheel', 'Катун', 1.25, 'Шар из упругих рёбер. Его катит ветер, а живое тело висит внутри.'],
     ['vihor.net', 'Туманная сеть', 5.2, 'Стоит поперёк ветра и ловит туман: капли стекают по нитям к корню.'],
-    ['vihor.salt', 'Соляной дом', 2, 'Строит из соли прозрачные клинки. Они затеняют живую середину.']] },
+    ['vihor.salt', 'Соляной дом', 2, 'Строит из соли светлые клинки. Они затеняют живую середину.']] },
   'life-quartz': { name: 'Кварц', line: 'Белая звезда жжёт: здесь живут под зеркалами', beasts: [
     ['quartz.mirror', 'Зеркальник', 3.2, 'Колония под общей крышей: пластины отражают жгучий свет, а живые спрятаны под ними.'],
     ['quartz.organ', 'Стеклянный орган', 5.4, 'Стенки пропускают свет и задерживают ультрафиолет. Зелень живёт внутри труб.'],
@@ -42,7 +42,7 @@ const sun = (k, r) => { const c = document.createElement('canvas'); c.width = c.
 
 window.GenesisAlien = async o => {
   const got = await fetch('alien/systems.json' + V); if (!got.ok) throw new Error('alien/systems.json: ' + got.status); const { systems } = await got.json();
-  const homes = await fetch('alien/places.json' + V).then(r => r.json()).catch(() => ({})); for (const f in homes) homes[f] = homes[f].map(([lat, lon, distance, tilt]) => ({ lat, lon, distance, tilt }));
+  const place = ([lat, lon, distance, tilt]) => ({ lat, lon, distance, tilt }), homes = await fetch('alien/places.json' + V).then(r => r.json()).catch(() => ({})); for (const f in homes) homes[f] = homes[f].map(place);
   const worlds = [], star = window.GenesisStar;
   systems.forEach((q, n) => {
     const s = q.star, light = { starK: s.kelvin, starL: s.radiusSun ** 2 * (s.kelvin / 5772) ** 4, starM: s.massSun }, main = q.planets.find(p => LIFE[p.id]), cls = star.klass(s.kelvin, s.radiusSun);
@@ -65,10 +65,12 @@ window.GenesisAlien = async o => {
   speak(); if (T.onchange) T.onchange(speak);
 
   // ---- on the picture: a button for everybody who lives here
+  /// Who lives on a world: the three of LIFE, then those the scene itself makes from the numbers of the planet (`made` in its list).
+  const folk = w => [...(LIFE[w.id] ? LIFE[w.id].beasts : []), ...(at && at.world === w && at.view.fauna ? at.view.fauna.kinds.filter(k => k.made).map(k => { if (k.at) homes[k.file] = k.at.map(place); return [k.file, k.name, Math.max(k.tall, k.length), k.line]; }) : [])];
   let at = null, run = 0; const spots = () => at && at.spots.querySelector('div:not(.clock)');
   function buttons() {
     if (!at || !at.world.living) return; let row = spots(); if (!row) { row = document.createElement('div'); at.spots.prepend(row); }
-    row.innerHTML = LIFE[at.world.id].beasts.map(([f, n]) => `<button type="button" data-beast="${f}" aria-pressed="false">${esc(T(n))}</button>`).join(''); at.spots.hidden = false;
+    row.innerHTML = folk(at.world).map(([f, n]) => `<button type="button" data-beast="${f}" aria-pressed="false">${esc(T(n))}</button>`).join(''); at.spots.hidden = false;
   }
   // Where each of them stands is known ahead (places.json), so the camera leaves at once; the scene then says where the herd is now, and only if that is
   // elsewhere the flight is led there. Pressed again beside one of them, it goes on to the next place.
@@ -81,10 +83,10 @@ window.GenesisAlien = async o => {
     const R = Math.PI / 180, up = sun ? sun.lat * R : 0, turn = (locked && sun ? sun.lon - to.lon : 45) * R, la = to.lat * R, az = Math.atan2(Math.sin(turn) * Math.cos(up), Math.cos(la) * Math.sin(up) - Math.sin(la) * Math.cos(up) * Math.cos(turn)) / R;
     view.go({ lat: to.lat, lon: to.lon, distance: flies ? Math.max(16, d[2] * 4.5) : Math.max(to.distance, 6), tilt: flies ? 88 : to.tilt, heading: az + 140, ...(locked ? {} : { hour: 9 }) });
   }
-  async function visit(file, place) {
-    mark(file); const mine = at, me = ++run, d = mine && mine.world.living && LIFE[mine.world.id].beasts.find(b => b[0] === file); if (!d) { late = file; return false; }      // asked for on the way there: it waits for the landing
+  async function visit(file, there) {
+    mark(file); const mine = at, me = ++run, d = mine && mine.world.living && folk(mine.world).find(b => b[0] === file); if (!d) { late = file; return false; }      // asked for on the way there: it waits for the landing
     const view = mine.view, p = mine.spots.querySelector('p'), s = view.state(), list = homes[file] || []; if (p) p.textContent = T(d[3]);
-    const to = place || (last && last.file === file && last.mine === mine ? list[(list.indexOf(last.to) + 1) % list.length] : list.reduce((a, q) => !a || apart(s, q) < apart(s, a) ? q : a, null));
+    const to = there || (last && last.file === file && last.mine === mine ? list[(list.indexOf(last.to) + 1) % list.length] : list.reduce((a, q) => !a || apart(s, q) < apart(s, a) ? q : a, null));
     if (to) { last = { file, mine, to }; lead(mine, d, to); } if (!view.fauna) return !!to;
     const sun = s.sun, here = await view.fauna.find(file, to || (sun && mine.world.locked ? { lat: sun.lat + 4, lon: sun.lon - 42 } : null)).catch(() => null);
     if (at !== mine || me !== run) return false; if (!here) return !!to;
@@ -97,40 +99,42 @@ window.GenesisAlien = async o => {
 
   // ---- beside the planet: portraits of those who live there, drawn from the very models of the scene by the engine of the cards (docs/stage.md)
   const size = m => T('{x} м', { x: T.num(m, m < 10 && m % 1 ? 1 : 0) });
-  const faces = {}, card = w => w.living && LIFE[w.id] ? `<h2>${esc(T('Кто здесь живёт'))}</h2><div class="kin">${LIFE[w.id].beasts.map(([f, n, m]) => `<button type="button" data-beast="${f}" aria-pressed="false"><span data-face="${f}">${faces[f] ? `<img src="${faces[f]}" alt="">` : ''}</span><b>${esc(T(n))}</b><i>${esc(size(m))}</i></button>`).join('')}</div>` : '';
+  const faces = {}, card = w => w.living && LIFE[w.id] ? `<h2>${esc(T('Кто здесь живёт'))}</h2><div class="kin">${folk(w).map(([f, n, m]) => `<button type="button" data-beast="${f}" aria-pressed="false"><span data-face="${f}">${faces[f] ? `<img src="${faces[f]}" alt="">` : ''}</span><b>${esc(T(n))}</b><i>${esc(size(m))}</i></button>`).join('')}</div>` : '';
   const face = (f, src) => { faces[f] = src; for (const e of document.querySelectorAll(`[data-face="${f}"]`)) if (!e.firstChild) { const i = new Image(); i.alt = ''; i.src = src; e.append(i); } };
   const unzip = b => { const u = new Uint8Array(b); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };
   /// The model as the cards read it: the near body alone, its three pictures put back into the file.
   async function whole(f) {
-    const got = async e => { const r = await fetch('world/animals/' + f + e); if (!r.ok) throw new Error(f + e + ': ' + r.status); return r.arrayBuffer(); }, [glb, ...pics] = await Promise.all([got('.glb.gz').then(unzip), got('.webp'), got('.n.webp'), got('.m.webp')]);
-    const v = new DataView(glb), n = v.getUint32(12, true), d = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, n))), bin = new Uint8Array(glb, 28 + n, v.getUint32(20 + n, true)), parts = [bin]; let at = bin.length;
-    const pad = k => { if (k % 4) { parts.push(new Uint8Array(4 - k % 4)); return 4 - k % 4; } return 0; }; at += pad(at);
-    d.images = []; d.textures = []; pics.forEach((p, i) => { d.images.push({ mimeType: 'image/webp', bufferView: d.bufferViews.length }); d.textures.push({ extensions: { EXT_texture_webp: { source: i } } }); d.bufferViews.push({ buffer: 0, byteOffset: at, byteLength: p.byteLength }); parts.push(new Uint8Array(p)); at += p.byteLength + pad(p.byteLength); });
-    d.buffers[0].byteLength = at; for (const o of d.nodes) if (o.mesh != null && d.meshes[o.mesh].name !== 'near') delete o.mesh;
+    const made = at && at.view.fauna && at.view.fauna.kinds.some(k => k.file === f && k.made) && await at.view.fauna.bodyOf(f), got = async e => { const r = await fetch('world/animals/' + f + e); if (!r.ok) throw new Error(f + e + ': ' + r.status); return r.arrayBuffer(); }, [glb, ...pics] = made ? [made.glb, ...made.pictures] : await Promise.all([got('.glb.gz').then(unzip), got('.webp'), got('.n.webp'), got('.m.webp')]);
+    const v = new DataView(glb), n = v.getUint32(12, true), d = JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, n))), bin = new Uint8Array(glb, 28 + n, v.getUint32(20 + n, true)), parts = [bin]; let end = bin.length;
+    const pad = k => { if (k % 4) { parts.push(new Uint8Array(4 - k % 4)); return 4 - k % 4; } return 0; }; end += pad(end);
+    d.images = []; d.textures = []; pics.forEach((p, i) => { d.images.push({ mimeType: 'image/webp', bufferView: d.bufferViews.length }); d.textures.push({ extensions: { EXT_texture_webp: { source: i } } }); d.bufferViews.push({ buffer: 0, byteOffset: end, byteLength: p.byteLength }); parts.push(new Uint8Array(p)); end += p.byteLength + pad(p.byteLength); });
+    d.buffers[0].byteLength = end; for (const o of d.nodes) if (o.mesh != null && d.meshes[o.mesh].name !== 'near') delete o.mesh;
     for (const m of d.materials) if (m.name === 'skin') { m.pbrMetallicRoughness = { ...m.pbrMetallicRoughness, baseColorTexture: { index: 0 }, metallicRoughnessTexture: { index: 2 } }; m.normalTexture = { index: 1 }; }
     let text = new TextEncoder().encode(JSON.stringify(d)); if (text.length % 4) { const t = new Uint8Array(text.length + 4 - text.length % 4).fill(32); t.set(text); text = t; }
-    return new Blob([new Uint32Array([0x46546C67, 2, 28 + text.length + at, text.length, 0x4E4F534A]), text, new Uint32Array([at, 0x004E4942]), ...parts]);
+    return new Blob([new Uint32Array([0x46546C67, 2, 28 + text.length + end, text.length, 0x4E4F534A]), text, new Uint32Array([end, 0x004E4942]), ...parts]);
   }
   const engine = () => window.GenesisStage || new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'stage/stage.js' + V; e.onload = () => ok(window.GenesisStage); e.onerror = () => no(new Error('stage.js')); document.head.append(e); });
   let drawing = false, wait = 0, eye = null;
   /// Once the planet stands in the picture, the cards are in sight (a phone keeps them folded away) and the page has a quiet moment.
   function later(w) {
-    clearTimeout(wait); if (eye) eye.disconnect(); eye = null; if (LIFE[w.id].beasts.every(b => faces[b[0]])) return;
+    clearTimeout(wait); if (eye) eye.disconnect(); eye = null; if (folk(w).every(b => faces[b[0]])) return;
     wait = setTimeout(() => { const box = document.querySelector('.kin'); if (!box || !at || at.world !== w) return;
-      eye = new IntersectionObserver(e => { if (!e[e.length - 1].isIntersecting) return; eye.disconnect(); (window.requestIdleCallback || setTimeout)(() => shoot(w)); }); eye.observe(box); }, 1200);
+      eye = new IntersectionObserver(e => { if (!e[e.length - 1].isIntersecting) return; eye.disconnect(); (window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 2500 }) : setTimeout)(() => shoot(w)); }); eye.observe(box); }, 1200);
   }
   /// The engine of the cards lives for three pictures and is given back.
   async function shoot(w) {
-    const list = LIFE[w.id].beasts.map(b => b[0]).filter(f => !faces[f]); if (!list.length || drawing) return;
+    const list = folk(w).map(b => b[0]).filter(f => !faces[f]); if (!list.length || drawing) return;
     drawing = true; const canvas = document.createElement('canvas'); canvas.width = canvas.height = 320; let p = null;
     try {
       p = await (await engine()).portraits(canvas);
       for (const f of list) { if (!at || at.world !== w) break; const url = URL.createObjectURL(await whole(f)); try { face(f, await p.shoot(url)); } finally { URL.revokeObjectURL(url); } await new Promise(r => setTimeout(r, 60)); }
-    } catch (e) { console.warn(e); for (const f of list) if (!faces[f]) face(f, `alien/pictures/${f}.webp${V}`); }      // no engine: a frame of the scene, taken before
+    } catch (e) { console.warn(e); for (const f of list) if (!faces[f]) if (LIFE[w.id].beasts.some(b => b[0] === f)) face(f, `alien/pictures/${f}.webp${V}`); }      // no engine: a frame of the scene, taken before
     const gl = canvas.getContext('webgl2'); if (gl && !gl.isContextLost()) (gl.getExtension('WEBGL_lose_context') || { loseContext() {} }).loseContext(); drawing = false; if (at && at.world !== w && at.world.living) later(at.world);
   }
-  /// Marks on the ball: the place of each kind the nearest to the middle of the day side.
-  const pins = w => (LIFE[w.id] ? LIFE[w.id].beasts : []).flatMap(([f, n]) => (homes[f] || []).slice(0, 2).map(q => ({ ...q, title: n, beast: f })));
+  /// Marks on the ball, three for every kind: from any side somebody is in sight.
+  const pins = w => (LIFE[w.id] ? LIFE[w.id].beasts : []).flatMap(([f, n]) => (homes[f] || []).slice(0, 3).map(q => ({ ...q, title: n, beast: f })));
+
+  addEventListener('genesis:kinds', () => { if (!at || !at.world.living) return; buttons(); const box = document.querySelector('.gauge.life'); if (box) box.innerHTML = card(at.world); later(at.world); });      // the scene has made more of them
 
   // ---- the page
   function paper(el, w) {
