@@ -29,7 +29,7 @@ struct GiantLook {
     double unit=1;                          // metres in the lengths this layer counts by, see Giant::unit()
     double storm[2]{0,0};                   // 0..1: how much the clouds are wound up in ovals and curls, how much light and dark they show
     double tones[4][3]{{.28,.085,.02},{.030,.055,.13},{.86,.74,.55},{.76,.82,.90}};      // holes and tops of the clouds: in the belts, at the poles; then the same for the tops
-    double glow[4]{0,0,0,0};                // own light of hot gas beside a white cloud in full sun, by day; its share by night
+    double glow[4]{0,0,0,0};                // own light of hot gas beside a white cloud in full sun, by day; its share by night, over 1: contrast of a planet without a star
     double hexagon=0;                       // sine of the latitude of a jet with six corners; 0: none
     IceLook ice;                            // Uranus and Neptune: clouds of methane high over the others
     std::vector<Hurricane> hurricanes;
@@ -395,7 +395,9 @@ void main(){
   float relief=dot(sl,bSun.xyz-n*m0)*uDetail.y*.55, lit=max(m0+relief*smoothstep(0.,.3,m0),0.), day=pow(lit,.92)*pow(max(mu,.04),-.06)*smoothstep(-.02,.10,m0); if(uStorm.w>0.) day*=stormLight(normalize(p),n,bSun.xyz);
   if(bRings.y>0.&&abs(bSun.y)>.002){ float ts=-p.y/bSun.y; if(ts>0.){ float r=length(p.xz+bSun.xz*ts), u=(r-bRings.x)/(bRings.y-bRings.x); if(u>0.&&u<1.){ float T=1.-(1.-textureLod(uRing,vec2(u,.5),max(log2(max(max(w,fwidth(r)),ts*.0011)/(bRings.y-bRings.x)*float(textureSize(uRing,0).x)),0.)).a)*bRings.z; day*=mix(1.,pow(max(T,1e-4),1./max(abs(bSun.y),.08)),.96); } } }
   vec3 col=c*day*uDetail.w; float fog=1.-exp(-.10*(1./max(mu,.03)-1.)); col=mix(col,bHaze.rgb*max(m0,0.)*.8,fog*.55); if(bRings.y>0.) col+=c*.012*smoothstep(-.6,0.,m0+.4);
-  if(bGlow.r>0.) col+=bGlow.rgb*clamp(1.-.45*k.w,.3,1.6)*mix(bGlow.w,1.,smoothstep(-.35,.75,m0))*mix(.55,1.,mu)/max(bLight.rgb,vec3(.05));      // hot gas shines between the clouds, less so near the rim
+  // bGlow.w over 1: a planet without a star, seen by this light alone. A little colder is much darker for the eye there, so what differs is raised to that power; dark belts are the deeper and hotter ones.
+  float seam=clamp(1.-(bGlow.w>1.?.25:.45)*k.w,.3,1.6)*mix(.55,1.,mu); if(bGlow.w>1.) seam=pow(seam*clamp(exp(6.*(.17-dot(c,vec3(.3333)))),.4,1.5),bGlow.w);
+  if(bGlow.r>0.) col+=bGlow.rgb*seam*mix(min(bGlow.w,1.),1.,smoothstep(-.35,.75,m0))/max(bLight.rgb,vec3(5e-4));      // hot gas shines between the clouds, less so near the rim
   gl_FragDepth=lensDepth(t*bLight.w,lensAlong(d)); o=vec4(rtsEncodeScene(col*bLight.rgb),1.); }
 )";
     // Under the clouds, to the middle. Hydrogen this dense is as dark as ink, so what is drawn is what one would see if it let light through: the heat of every depth, the

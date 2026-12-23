@@ -148,7 +148,13 @@ def holes():
         [('Reid, Pesce, Riess: NGC 4258 (2019)', 'https://arxiv.org/abs/1908.05625')], massError=4e5, gas='hot', outer=24, crowd=.04, group='giant'))
     # The light has been on its way for 10.8 billion years; the place is where it stands now.
     out.append(lone('ton-618', said('TON 618', 'TON 618'), hms(12, 28, 24.9), dms(1, 31, 28, 38), 5.58e9, 4.07e10, 30, 360 * drawn('ton-618 turn'), ['disc', 'gas', 'crowd'],
-        [('Ge et al., mass from C IV (2019)', 'https://arxiv.org/abs/1903.08830')], massMost=6.6e10, gas='thin', watts=4e40, outer=600, crowd=.02, group='giant'))
+        [('Ge et al., mass from C IV (2019)', 'https://arxiv.org/abs/1903.08830')], massMost=6.6e10, gas='thin', watts=4e40, outer=600, crowd=.02, group='quasar', quasar={}))
+    # The first quasar whose distance became known, the brightest on the sky. Mass and tilt from the clouds round the hole, seen by GRAVITY; its near side goes with the
+    # jet, whose way on the sky, length and tilt are measured (Meyer et al.). The places of the knots along it are near those of the pictures of Hubble, no more.
+    # Kiloparsecs are across the sky, 2.7 a second of arc. Redshift .158339, the place is where it stands now.
+    out.append(lone('3c-273', said('3C 273', '3C 273'), hms(12, 29, 6.6997), dms(1, 2, 3, 8.598), 6.47e8, 2.6e8, 12, 222, ['gas', 'knots'],
+        [('GRAVITY Collaboration, clouds round the hole (2018)', 'https://arxiv.org/abs/1811.11195'), ('Meyer et al., the large jet (2016)', 'https://arxiv.org/abs/1601.03687'), ('Punsly, Kharb, light and power (2016)', 'https://arxiv.org/abs/1610.00658')],
+        massError=1.1e8, gas='thin', watts=8.9e39, outer=1500, crowd=.02, group='quasar', quasar={'jet': {'turn': 222, 'tilt': 6, 'fromKpc': 32, 'toKpc': 62, 'knotsKpc': [34.5, 38.5, 42, 45.5, 48.5, 52, 55.5, 59]}}))
     # The middle of the Perseus cluster of galaxies. Its tilt is that of the gas fifty parsecs out, that of the hot cloud at the hole is not known;
     # the jet that comes at us goes south, across the disc. Farther than its angular size says by 1 + z.
     out.append(lone('perseus-a', said('NGC 1275*, скопление Персея', 'NGC 1275*, Perseus Cluster'), hms(3, 19, 48.1601), dms(1, 41, 30, 42.103), 77.5e6, 8e8, 45, 158, ['disc', 'gas', 'crowd'],
@@ -184,7 +190,7 @@ def check(all):
     for id, source in (('gaia-bh1', 4373465352415301632), ('gaia-bh2', 5870569352746779008), ('gaia-bh3', 4318465066420528000)):
         q = next(q for q in all if q['id'] == id); ra, dec = place(source)
         assert math.hypot((ra - q['ra']) * math.cos(dec * RAD), dec - q['dec']) < 1.2 / 60, (id, ra, dec, q['ra'], q['dec'])
-    assert len({q['id'] for q in all}) == len(all) == 38
+    assert len({q['id'] for q in all}) == len(all) == 39
     for q in all:
         s = q.get('star')
         if not s: continue
