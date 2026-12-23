@@ -13,6 +13,7 @@ wait %1
 cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$BUILD_ROOT/world/pictures.js" "$BUILD_ROOT/world/pictures.wasm" "$src/world.js" "$src/age.js" "$src/then.js" "$src/era.js" "$src/fall.js" "$src/helm.js" "$src/inside.js" "$src/gas.js" "$src/holes.json" "$src/neutrons.json" "$src/rogues.json" "$src/clusters.json" "$src/../atlas/time.js" "$src/../atlas/star.js" "$src/../atlas/glass.js" "$src/../atlas/touch.js" "$src/ground-worker.js" "$src/index.html" "$src/systems.json" "$src/worlds.json" "$out/"
 mkdir -p "$out/plants"; cp "$src"/../atlas/plants/* "$out/plants/"
 cp -r "$src/clusters" "$src/galaxies" "$src/neutrons" "$src/plants" "$src/town" "$src/landmarks" "$src/plots" "$src/walk" "$src/sun" "$src/../atlas/sea" "$src/../atlas/heights" "$src/wreck" "$out/"
+cp "$src/cosmos.js" "$out/"; cp -r "$src/cosmos" "$out/"      # the history of the Universe
 rm -rf "$out/animals"; cp -r "$src/animals" "$out/animals"; cp "$src/fauna.json" "$out/animals/"
 rm -rf "$out/bygone"; cp -r "$src/bygone" "$out/bygone"; cp "$src/bygone.js" "$src/bygone.json" "$out/"
 mkdir -p "$out/sky"; cp "$src/data/stars.bin" "$src/data/milkyway.jpg" "$src/../site/galaxy.webp" "$out/sky/"
