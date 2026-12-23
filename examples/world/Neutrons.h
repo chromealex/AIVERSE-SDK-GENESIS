@@ -60,11 +60,11 @@ public:
     void face(int body, double angle) { const auto i=stars_.find(body); if (i!=stars_.end()) i->second.phase=angle; }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
-        asked_=true; ready_=noise_.step(dev,instant_ ? 1<<30 : 6); const auto i=stars_.find(f.body); if (!ok_ || !ready_ || i==stars_.end()) return;
+        asked_=true; ready_=noise_.step(dev,instant_ ? 1<<30 : 6); const auto i=stars_.find(f.body); if (!ok_ || i==stars_.end()) return;      // until the noise is made the star shines without its pattern: never a black ball
         Star& s=i->second; const auto& q=s.spec; s.slow=neutron::slower(q.turn,f.altitude,q.radius);
         const double turn=q.turn>0 ? q.turn : 7; s.phase=std::fmod(s.phase+2*kPi*std::min(double(f.dt),.1)/(turn*s.slow),2*kPi); s.age=std::fmod(s.age+std::min(double(f.dt),.1),4096.);
         // From several places at once only the one at hand has its cloud.
-        if (q.nebula.kind!=NebulaSpec::None) { s.cloud=nebula_.draw(dev,f.body,q.nebula,noise_,Lens::of(f),f.eye,f.width,f.height); s.outside=Nebula::outside(q.nebula,length(f.eye)); }
+        if (ready_ && q.nebula.kind!=NebulaSpec::None) { s.cloud=nebula_.draw(dev,f.body,q.nebula,noise_,Lens::of(f),f.eye,f.width,f.height); s.outside=Nebula::outside(q.nebula,length(f.eye)); }
         const double R=q.wide(), r=std::max((q.radius+std::max(f.altitude,.5))/q.metre,R*(1+1e-6)), edge=neutron::edge(R,r);
         if (s.cloud.valid() && !s.outside && r<1e5 && (r!=bentAt_ || bentOf_!=f.body)) {
             const hole::Eye eye(r,hole::hover(r)); std::array<float,kBent*4> all{};
@@ -74,11 +74,11 @@ public:
         block(s,f,R,r,edge);
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
-        const auto i=stars_.find(f.body); if (!ok_ || !ready_ || i==stars_.end() || f.pixels<.4) return;
+        const auto i=stars_.find(f.body); if (!ok_ || i==stars_.end() || f.pixels<.4) return;
         surface_.use(dev); bind(dev,i->second,f); dev.draw(3);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
-        const auto i=stars_.find(f.body); if (!ok_ || !ready_ || i==stars_.end()) return;
+        const auto i=stars_.find(f.body); if (!ok_ || i==stars_.end()) return;
         around_.use(dev); bind(dev,i->second,f); dev.setTexture(2,bent_); dev.setTexture(3,i->second.cloud.valid() ? i->second.cloud : none_); dev.draw(3);
     }
     double ready() const override { return std::exchange(asked_,false) ? noise_.share() : 1; }
