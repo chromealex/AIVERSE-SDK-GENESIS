@@ -61,7 +61,7 @@ NEBULAE = [
          name={'ru': 'Туманность Розетка', 'en': 'Rosette Nebula'}, also=['NGC 2237', 'NGC 2244', 'Caldwell 49'], depth='cavity', myr=2, sources=[VILLA, T('Mužić et al.: stars of the Rosette (2022)', 'https://arxiv.org/abs/2209.13302')]),
     dict(id='tarantula', shot='heic1206a', kind='birth', galaxy='lmc', pc=49590, deep=.7, mid=[-.42, .28, 0], bright=19.5,
          name={'ru': 'Туманность Тарантул', 'en': 'Tarantula Nebula'}, also=['30 Doradus', 'NGC 2070', 'LMC'], depth='cloud', myr=2, sources=[T('Pietrzyński et al.: distance of the Large Magellanic Cloud (2019)', 'https://arxiv.org/abs/1903.08096')]),
-    dict(id='merope-nebula', shot='noao-m45', kind='mirror', pc=135.8, deep=.45, mid=[-.25, .06, 0], bright=22.5,
+    dict(id='merope-nebula', shot='noao-m45', kind='mirror', pc=135.8, deep=.72, mid=[-.25, .06, 0], bright=22.5,
          name={'ru': 'Туманность Меропы', 'en': 'Merope Nebula'}, also=['NGC 1435', 'NGC 1432', 'M45'], depth='veil', myr=None, sources=[T('Gaia Collaboration: distance of the Pleiades (2018)', 'https://arxiv.org/abs/1804.09378')]),
     dict(id='ring-nebula', shot='heic1310a', kind='death', pc=790, deep=.95, mid=[.0115, -.0052, 0], bright=17.9,
          name={'ru': 'Туманность Кольцо', 'en': 'Ring Nebula'}, also=['M57', 'NGC 6720'], depth='barrel', kyr=4, sources=[T('Wesson et al.: distance and shape, Webb (2024)', 'https://arxiv.org/abs/2308.09027')]),
@@ -205,8 +205,9 @@ def build(raw, only, look):
             cx, cy, R = -.06, -.27, .62; sides = .6; r = np.hypot(X - cx, Y - cy); sr = small(r)[..., None]; r3 = np.sqrt(sr ** 2 + z * z) / R + .06 * N(3) + .05 * N(9, 2.6); sharp, back = split(9, .8); ball = ramp(1.08, .9, r3); far = small(ramp(.85, 1.15, r / R))[..., None]
             prior = ball * (.35 + ramp(.35, .8, r3)) * np.exp(.7 * N(5, 2.8)) + far * bell((z + .25 - .10 * N2(6)[..., None]) / .14) * np.exp(.8 * N(7)); haze = ball + far * bell((z + .25) / .2); dark = small(ramp(.80, .40, G(L, 1.5) / np.maximum(G(L, 26), 1e-3)))[..., None]; front = np.sqrt(np.maximum(.55 ** 2 - sr ** 2, .0)) * .75
             dust = 16 * dark * bell((z - front - .04 * N2(8)[..., None]) / .05) + .8 * prior; fade = ramp(1.12, .62, np.hypot(X / ax, Y / ay))
-        elif kind == 'veil':
-            sharp, back = split(20, .8); S = small(G(L, 25)); S = S / S.max(); z0 = .10 * N2(3, 3.4); prior = bell((z - z0[..., None] - .03 * N(4)) / .05); haze = bell((z - .6 * z0[..., None] - .05 * N(6)) / (.06 + .12 * S[..., None])); dust = .5 * prior * S[..., None]; fade = ramp(1.0, .5, np.hypot(X / ax, Y / ay))
+        elif kind == 'veil':        # the dust lies at the bright stars that light it: Alcyone, Electra, Maia, Merope at their distances (Hipparcos)
+            near = [np.exp(-((x - px) ** 2 + (y - py) ** 2) / .06) + 1e-6 for px, py in ((-.002, .503), (0, -.532), (.451, -.162), (-.281, .047))]
+            sharp, back = split(20, .8); S = small(G(L, 25)); S = S / S.max(); z0 = .07 * N2(3, 3.4) + sum(pz * v for pz, v in zip((.421, .569, -.552, .251), near)) / sum(near); prior = bell((z - z0[..., None] - .03 * N(4)) / .05); haze = bell((z - .6 * z0[..., None] - .05 * N(6)) / (.06 + .12 * S[..., None])); dust = .5 * prior * S[..., None]; fade = ramp(1.0, .5, np.hypot(X / ax, Y / ay))
         if back is None: back = np.zeros_like(lin)
         if haze is None: haze = np.zeros_like(prior)
         fade3 = small(fade)[..., None]; ends = ramp(deep, deep * .80, np.abs(z)); prior = np.maximum(prior, 0) * (.35 + fine) * ends + 1e-6 * ends; haze = np.maximum(haze, 0) * ends + 1e-7 * ends; dust = np.maximum(dust, 0) * ends * fade3
