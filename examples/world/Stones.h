@@ -78,7 +78,7 @@ public:
 
     bool init(gfx::Device& dev) override {
         const std::string v=std::string(AIVERSE_GLSL_FRAME)+kBlock+kPlaceGlsl+airGlsl(4)+kModel+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+kBlock+airGlsl(4)+kShadowGlsl+kGrain+kFragment;
-        const std::string c=std::string(kBlock)+kModel+"void main() { vec3 n; vec4 s; vec3 p=stone(n,s); gl_Position=s_clip*vec4(p,1.0); }\n";
+        const std::string c=std::string("#define STONE_CAST\n")+kBlock+kModel+"void main() { vec3 n; vec4 s; vec3 p=stone(n,s); gl_Position=s_clip*vec4(p,1.0); }\n";
         gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.uniformSlots=3; s.textureSlots=7; s.label="stones";
         shader_=dev.createShader(s);
         s.glslVertex=c.c_str(); s.glslFragment="void main() {}\n"; s.uniformSlots=1; s.textureSlots=2; s.label="stones, depth";
@@ -90,7 +90,7 @@ public:
         if (!shader_.valid() || !depth_.valid() || !dark_.valid()) return false;
         gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(Point); p.indexType=gfx::IndexType::UInt16; p.label="stones";
         p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,16}; p.attrCount=2;
-        pipe_=dev.createPipeline(p);
+        p.blend=gfx::BlendMode::Alpha; pipe_=dev.createPipeline(p); p.blend=gfx::BlendMode::Opaque;
         const std::string bv=std::string(kBlock)+kPlaceGlsl+kModel+kBedVertex, bf=std::string(kBlock)+kGrain+kBedFragment;
         s.glslVertex=bv.c_str(); s.glslFragment=bf.c_str(); s.uniformSlots=1; s.textureSlots=2; s.label="stones of the deep"; bed_=dev.createShader(s); if (!bed_.valid()) return false;
         { auto q=p; q.shader=bed_; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheet_=dev.createPipeline(q); }
@@ -283,7 +283,10 @@ private:
             // The model's x and y in the scene; z is their cross product, so eight numbers carry the whole turn.
             const Vec ax{1-2*(w[1]*w[1]+w[2]*w[2]),2*(w[0]*w[1]+w[2]*w[3]),2*(w[0]*w[2]-w[1]*w[3])}, ay{2*(w[0]*w[1]-w[2]*w[3]),1-2*(w[0]*w[0]+w[2]*w[2]),2*(w[1]*w[2]+w[0]*w[3])};
             const auto X=f.toSceneAxis(ax), Y=f.toSceneAxis(ay);
-            i.turn[0]=X.x; i.turn[1]=X.y; i.turn[2]=X.z; i.turn[3]=s.chance[0]/255.f;
+            i.turn[0]=X.x; i.turn[1]=X.y; i.turn[2]=X.z; 
+            // Loose ground is banked up against its foot: half of what shows, most of it where little does, or that lies on the ground as a plate with a sharp rim.
+            const double shows=planet::Scree::tall(s.kind)-s.deep/200.;
+            i.turn[3]=float(std::floor(std::clamp(shows*(.30+.18*s.sand/255.+.30*std::clamp((.40-shows)/.25,0.,1.)),0.,std::min(.30,.10/s.size))*200))+s.chance[0]/256.f;
             const float tall=s.kind>=planet::Scree::kFlat ? .38f : 1.f;       // its length is the height of the model
             i.up[0]=Y.x*tall; i.up[1]=Y.y*tall; i.up[2]=Y.z*tall; i.up[3]=std::floor(s.sand/2.56f)+128*std::floor(s.deep/2.f)+16384*std::floor(s.open/2.f)+2097152*float(s.dark);      // whole numbers a float keeps
             for (int k=0;k<3;++k) { const float c=s.color[k]/255.f; i.look[k]=c*c; }
@@ -297,7 +300,9 @@ private:
         dev.setTexture(1,v.sheet); dev.setIndexBuffer(index_);
         for (int i=0;i<kModels*kLevels;++i) {
             if (!v.count[i]) continue;
-            const Part& p=parts_[shade ? i-std::min(i%kLevels,1) : i];      // a shadow is one level coarser
+            // The shadow of a small stone is one level coarser: it is read well above the stone and never falls on it. A large one is thrown by the
+            // very model that is seen, or hollows between the two would lie in the shade as dark patches.
+            const Part& p=parts_[shade && i%kLevels==1 ? i-1 : i];
             u.view[2]=float(v.first[i]);
             dev.setUniforms(0,&u,sizeof u); dev.setVertexBuffer(points_,p.point*sizeof(Point));
             dev.drawIndexed(p.count,p.index,0,v.count[i]);
@@ -312,25 +317,33 @@ private:
     static constexpr const char* kModel=R"(
 uniform highp sampler2D tex1;
 layout(location=0) in vec4 a_point; layout(location=1) in vec4 a_normal;
-float a_seen; vec4 a_at,a_turn,a_look,a_up; vec3 a_lies; float a_lamp;      // a_lies: how deep it is in the ground, radii; share of the sky; how dark the stone is
+float a_seen,a_bank,a_foot; vec4 a_at,a_turn,a_look,a_up; vec3 a_lies; float a_lamp;      // a_lies: how deep it is in the ground, radii; share of the sky; how dark the stone is; a_bank: how high the bank at its foot is, radii; a_foot: 0 on the bare stone, 1 where the bank runs out on the ground, more below it
 // Place in the scene; n: normal in the scene; s: place in the model in radii of the stone, openness.
 vec3 stone(out vec3 n,out vec4 s) {
     int k=gl_InstanceID+int(s_view.z+0.5); ivec2 t=ivec2((k&255)*4,k>>8);
-    a_at=texelFetch(tex1,t,0); a_seen=step(0.0,a_at.w); a_at.w=abs(a_at.w); a_turn=texelFetch(tex1,t+ivec2(1,0),0); a_look=texelFetch(tex1,t+ivec2(2,0),0); a_lamp=floor(a_look.w/256.0); a_look.w-=256.0*a_lamp; a_up=texelFetch(tex1,t+ivec2(3,0),0);
+    a_at=texelFetch(tex1,t,0); a_seen=step(0.0,a_at.w); a_at.w=abs(a_at.w); a_turn=texelFetch(tex1,t+ivec2(1,0),0); a_look=texelFetch(tex1,t+ivec2(2,0),0); a_lamp=floor(a_look.w/256.0); a_look.w-=256.0*a_lamp; a_up=texelFetch(tex1,t+ivec2(3,0),0); a_bank=floor(a_turn.w)*0.005; a_turn.w=fract(a_turn.w);
     float three=a_up.w,dark=floor(three/2097152.0); three-=dark*2097152.0; float sky=floor(three/16384.0); three-=sky*16384.0; float deep=floor(three/128.0); a_up.w=(three-deep*128.0)/99.0; a_lies=vec3(deep*0.01,sky/127.0,dark/7.0);
     s=a_point; vec3 m=normalize(a_normal.xyz*255.0-128.0);
     vec3 high=normalize(a_up.xyz);
     float flat_=(0.72+0.55*fract(a_look.w))*length(a_up.xyz);
     s.y*=flat_; m=normalize(m*vec3(1.0,1.0/flat_,1.0));
     mat3 r=mat3(a_turn.xyz,high,cross(a_turn.xyz,high));
+    // The foot of the model is drawn out into that bank: steep at the stone, almost level where it meets the ground. A shadow is thrown by
+    // the stone alone, a little narrower there, or the ground at its foot would lie in it on the sunny side.
+    a_foot=clamp((a_lies.x+a_bank-s.y)/max(a_bank,0.01),0.0,1.5); vec3 q=s.xyz; vec2 out_=q.xz/max(length(q.xz),1e-3);
+#ifdef STONE_CAST
+    q.xz*=1.0-0.12*min(a_foot,1.0);
+#else
+    q.xz+=out_*min(a_foot*a_foot,1.0+a_foot*0.2)*a_bank*1.1; m=normalize(mix(m,vec3(0.12*out_.x,1.0,0.12*out_.y),smoothstep(0.1,0.8,a_foot))); s.xz=q.xz;
+#endif
     n=r*m;
-    return a_at.xyz+r*s.xyz*a_at.w;
+    return a_at.xyz+r*q*a_at.w;
 }
 )";
     static constexpr const char* kVertex=R"(
-out vec3 v_pos; out vec3 v_n; out vec4 v_s; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out vec3 v_lies; flat out float v_lit;
+out vec3 v_pos; out vec3 v_n; out vec4 v_s; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out vec3 v_lies; flat out float v_lit; out float v_foot;
 void main() {
-    v_pos=stone(v_n,v_s); v_look=a_look; v_up=a_up; v_at=a_at; v_x=a_turn; v_lies=a_lies; v_lit=a_lamp;
+    v_pos=stone(v_n,v_s); v_look=a_look; v_up=a_up; v_at=a_at; v_x=a_turn; v_lies=a_lies; v_foot=a_foot; v_lit=a_lamp;
     vec3 far=v_pos*s_sun.w,up=normalize(far+aEye.xyz);
     float mu=dot(up,aTo.xyz);
     airThrough(normalize(v_pos),length(far),v_haze,v_left);
@@ -369,11 +382,11 @@ vec4 grain(vec3 p) {
 )";
     // Under water: colour and normal alone. Mud lies on what looks up and drifts against the foot.
     static constexpr const char* kBedVertex=R"(
-out vec3 v_pos; out vec3 v_n; out vec4 v_s; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out float v_deep;
-void main() { v_pos=stone(v_n,v_s); v_deep=a_lies.x; v_look=a_look; v_up=a_up; v_at=a_at; v_x=a_turn; gl_Position=s_clip*vec4(place(v_pos),1.0); }
+out vec3 v_pos; out vec3 v_n; out vec4 v_s; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out float v_deep; out float v_foot;
+void main() { v_pos=stone(v_n,v_s); v_deep=a_lies.x; v_foot=a_foot; v_look=a_look; v_up=a_up; v_at=a_at; v_x=a_turn; gl_Position=s_clip*vec4(place(v_pos),1.0); }
 )";
     static constexpr const char* kBedFragment=R"(
-in vec3 v_pos; in vec3 v_n; in vec4 v_s; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in float v_deep;
+in vec3 v_pos; in vec3 v_n; in vec4 v_s; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in float v_deep; in float v_foot;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
 void main() {
     float px=length(v_pos)*s_sun.w*s_view.x,size=v_at.w*s_sun.w,ore=step(200.0,v_look.w); vec3 N=normalize(v_n),up=normalize(v_up.xyz);
@@ -382,40 +395,69 @@ void main() {
     mat3 r=mat3(v_x.xyz,up,cross(v_x.xyz,up)); g=r*g; g-=N*dot(g,N); N=normalize(N-g);
     float big=smoothstep(2.0,9.0,2.0*size/px); N=normalize(mix(up,N,0.4+0.6*big));
     vec3 rock=mix(vec3(0.085,0.077,0.066),v_look.rgb,0.15)*(0.65+0.8*v_x.w),base=mix(rock,vec3(0.034,0.028,0.024)*(0.8+0.5*v_x.w),ore)*clamp(1.0+tone+pits,0.4,1.7);
-    float lie=smoothstep(0.62,0.93,dot(N,up)+tone*0.6)*mix(0.85,0.28,ore),foot=1.0-smoothstep(0.0,0.16,v_s.y-v_deep+tone*0.15);
-    base=mix(base,v_look.rgb*0.92,clamp(max(lie,foot*0.85),0.0,0.95));
-    o_sheet=vec4(base*mix(0.5,1.0,clamp(v_s.w,0.0,1.0)),-100.0);
+    float lie=smoothstep(0.62,0.93,dot(N,up)+tone*0.6)*mix(0.85,0.28,ore),foot=1.0-smoothstep(0.0,0.16,v_s.y-v_deep+tone*0.15),bank=smoothstep(0.25,0.60,v_foot+tone*0.2);
+    base=mix(base,v_look.rgb*0.92,max(clamp(max(lie,foot*0.85),0.0,0.95),bank));
+    // The lamp hangs at the eye, and what is dusty is as bright at its rim as in its middle, like the full Moon: no black line round a stone.
+    vec3 eye=-normalize(v_pos); N=normalize(mix(N,up,bank*0.55)); N=normalize(N+eye*max(0.0,0.62-dot(N,eye)));
+    o_sheet=vec4(base*mix(0.5,1.0,max(clamp(v_s.w,0.0,1.0),bank)),-100.0);
     o_marks=vec4(normalize(vec3(dot(N,s_body[0].xyz),dot(N,s_body[1].xyz),dot(N,s_body[2].xyz)))*0.5+0.5,1.0);
 }
 )";
     static constexpr const char* kFragment=R"(
-in vec3 v_pos; in vec3 v_n; in vec4 v_s; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in vec3 v_lies; flat in float v_lit;
+// What the stone is made of, by the millimetre: crystals dark and pale in a finer mass, bubbles of old lava in some, cracks in most.
+// Returns the tint and how open it is; adds to the slope. Only what is wider than two pixels is worked out.
+const mat3 kTurn=mat3(0.36,0.48,-0.8,-0.8,0.6,0.0,0.48,0.64,0.6);
+float cells(vec3 p,out uint id,out vec3 to) {
+    ivec3 c=ivec3(floor(p-0.5)); float a=9.0,b=9.0; id=0u; to=vec3(0.0);
+    for(int i=0;i<8;++i) { ivec3 o=c+ivec3(i&1,(i>>1)&1,i>>2); uint h=mixed(o); vec3 d=p-vec3(o)-0.15-0.7*vec3(uvec3(h,h>>8,h>>16)&255u)/255.0; float e=dot(d,d); if(e<a) { b=a; a=e; id=h; to=d; } else b=min(b,e); }
+    return sqrt(b)-sqrt(a);
+}
+vec4 minerals(vec3 m,float size,float px,float chance,inout vec3 g) {
+    vec4 o=vec4(1.0); float kind=fract(chance*17.3),wide=min(mix(0.0009,0.0026,fract(chance*5.7)),size*0.3); uint id; vec3 to;
+    float seen=smoothstep(2.0,5.0,wide/px); vec3 bent=vec3(0.0);
+    if(seen>0.0) {
+        bent=grain(m*kTurn/(wide*0.45)+5.3).yzw*0.055;       // no crystal has straight sides
+        cells(kTurn*m/wide+bent*1.6,id,to); float which=float(id>>24)/255.0,r=length(to),edge=1.0-smoothstep(0.28,0.28+max(0.08,px/wide),r+0.10*sin(float(id&63u)+to.x*9.0));
+        if(kind<0.4) { float in_=step(which,0.34)*edge*seen; g+=(to*kTurn)*in_*1.6; o.w*=1.0-0.62*in_; o.rgb*=1.0-0.25*in_; }                       // bubbles
+        else { float pale=step(which,0.22),dark=step(0.80,which); o.rgb*=mix(vec3(1.0),pale>0.5?vec3(1.42,1.40,1.36):vec3(0.58,0.58,0.60),(pale+dark)*edge*seen*0.85); g+=(vec3(uvec3(id,id>>8,id>>16)&255u)/255.0-0.5)*(pale+dark)*edge*seen*0.5; }
+    }
+    wide*=0.17; seen=smoothstep(2.0,5.0,wide/px);
+    if(seen>0.0) { float e=cells(m*kTurn/wide+bent*4.0,id,to); vec3 f=vec3(uvec3(id,id>>8,id>>16)&255u)/255.0-0.5; float in_=smoothstep(0.0,0.30,e); g+=f*seen*in_*0.40; o.rgb*=1.0+(float(id>>24)/255.0-0.5)*0.40*seen*in_; o.w*=1.0-0.22*seen*(1.0-in_); }
+    float l=clamp(size*0.8,0.012,0.35),gap=min(l*0.012,0.0012); vec4 q=grain(m*kTurn/l+31.7); float away=abs(q.x+0.12)/max(length(q.yzw),0.35)*l,line=(1.0-smoothstep(gap*0.5,gap+px,away))*smoothstep(0.25,1.0,gap/px)*step(0.35,fract(chance*9.1))*smoothstep(-0.25,0.15,grain(m/l*1.7).x);
+    o.w*=1.0-0.75*line; o.rgb*=1.0-0.35*line; return o;
+}
+in vec3 v_pos; in vec3 v_n; in vec4 v_s; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in vec3 v_lies; in float v_foot; flat in float v_lit;
 layout(location=0) out vec4 o_color;
 void main() {
     float far=length(v_pos)*s_sun.w,px=far*s_view.x,size=v_at.w*s_sun.w;       // metres
     vec3 N=normalize(v_n),G=N,up=normalize(v_up.xyz),v=-normalize(v_pos),sun=aTo.xyz;
     // The skin of the stone, from a third of it down to a fifth of a millimetre: always the same, finer when nearer.
     vec3 m=v_s.xyz*size+vec3(v_x.w*13.7,v_look.w*0.37,v_x.w*5.1),g=vec3(0.0); float tone=0.0,pits=0.0,l=exp2(floor(log2(size*0.9)));
-    for(int i=0;i<10;++i) {
-        float w=smoothstep(1.6,4.5,l/px); if(w<=0.0||l<0.0002) break;
-        vec4 q=grain(m/l+float(i)*7.3);
+    // Every step is turned against the one before it, or the cells of all of them line up into bricks. What is wider than the picture is left out.
+    vec3 at=m; mat3 back_=mat3(1.0); if(l>px*400.0) l=exp2(floor(log2(px*400.0)));
+    for(int i=0;i<9;++i) {
+        float w=smoothstep(1.6,4.5,l/px)*(1.0-smoothstep(200.0,400.0,l/px)*step(l,size*0.44)); if(l<0.00005||l<px*1.6) break;
+        at=kTurn*at; back_=back_*transpose(kTurn); vec4 q=grain(at/l+float(i)*7.3); q.yzw=back_*q.yzw;
         float cut=smoothstep(-0.55,0.05,q.x);                                    // flat faces between broken edges
-        g+=q.yzw*w*(i<2?0.10:0.13)*mix(1.0,1.9*cut*(1.0-cut)*2.0,0.45); float fine=smoothstep(0.006,0.0015,l); tone+=q.x*w*(i<3?0.10:0.07+0.11*fine); pits+=min(q.x+0.35,0.0)*w*(0.16+0.24*fine);
-        l*=0.46;
+        g+=q.yzw*w*(i<2?0.10:0.13)*mix(1.0,1.9*cut*(1.0-cut)*2.0,0.45); float fine=smoothstep(0.006,0.0015,l); tone+=q.x*w*(0.07+0.11*fine); pits+=min(q.x+0.35,0.0)*w*(0.16+0.24*fine);
+        l*=0.5;
     }
+    vec4 rock=minerals(m,size,px,v_x.w,g);
     mat3 r=mat3(v_x.xyz,up,cross(v_x.xyz,up));
-    g=r*g; g-=N*dot(g,N); N=normalize(N-g);
+    // The bank: its edge on the stone is uneven, the skin of the stone does not show through it.
+    float bank=smoothstep(0.25,0.60,v_foot+tone*0.12);
+    g=r*g*(1.0-0.25*bank); g-=N*dot(g,N); N=normalize(N-g);
     // A stone of a few pixels is seen as part of the ground.
     float big=smoothstep(2.0,9.0,2.0*size/px); N=normalize(mix(up,N,0.4+0.6*big)); G=normalize(mix(up,G,0.4+0.6*big));
     // Plants colour the ground, not the stone.
     vec3 bare=mix(v_look.rgb,vec3(0.21,0.20,0.185),floor(v_look.w)/255.0);
     bare=mix(bare,vec3(dot(bare,vec3(0.3,0.5,0.2)))*vec3(0.80,0.60,0.49),v_lies.z*0.85);       // dark stone in bright dust
-    vec3 base=bare*(0.72+0.66*v_x.w)*mix(vec3(1.03,1.0,0.96),vec3(0.98,1.0,1.03),fract(v_x.w*7.3))*clamp(1.0+tone,0.45,1.7);
+    vec3 base=bare*(0.72+0.66*v_x.w)*mix(vec3(1.03,1.0,0.96),vec3(0.98,1.0,1.03),fract(v_x.w*7.3))*clamp(1.0+tone,0.45,1.7)*mix(vec3(1.0),rock.rgb,0.8);
     float lie=smoothstep(0.55,0.95,dot(N,up))*(0.25+0.6*v_up.w)*step(0.35,fract(v_look.w*7.7)),low=1.0-smoothstep(0.0,0.12,v_s.y);
-    base=mix(base,v_look.rgb,clamp(max(lie,low*0.7),0.0,0.65));
-    float open=mix(0.35,1.0,clamp(v_s.w,0.0,1.0))*clamp(1.0+pits,0.5,1.0)*v_lies.y;
+    base=mix(mix(base,v_look.rgb,clamp(max(lie,low*0.7),0.0,0.65)),v_look.rgb*(1.0+tone*1.5),bank);
+    float open=mix(0.35,1.0,clamp(v_s.w,0.0,1.0))*clamp(1.0+pits,0.5,1.0)*mix(1.0,rock.w,1.0-bank)*v_lies.y;
     // Next to the ground half of the sky is hidden, under an overhang all of it.
-    open*=mix(smoothstep(-0.05,0.75,v_s.y-v_lies.x)*0.65+0.35,1.0,clamp(dot(N,up),0.0,1.0)); float given=0.60+0.40*open;       // light from the ground gets where the sky does not: a dark side is never a black slit
+    open=mix(open*mix(smoothstep(-0.05,0.75,v_s.y-v_lies.x)*0.65+0.35,1.0,clamp(dot(N,up),0.0,1.0)),v_lies.y*mix(0.75,1.0,smoothstep(0.4,1.0,v_foot)),bank); float given=0.60+0.40*open;       // light from the ground gets where the sky does not: a dark side is never a black slit
     float nl=max(dot(N,sun),0.0)*smoothstep(-0.12,0.10,dot(G,sun)),nv=max(dot(N,v),0.0);
     // Read the shadow a little towards the sun: a small stone must not lie in its own.
     float shade=nl>0.0?sunShade(v_pos+sun*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),G):0.0;
@@ -423,7 +465,8 @@ void main() {
     // What the lit ground throws back: the only light in the shade where there is no air.
     vec3 back=v_look.rgb*v_sun*max(dot(up,sun),0.0)*(0.5-0.5*dot(N,up));
     vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*airOn(dot(N,up),v_sun,v_sky,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun))+back*given/max(open,0.05)+(aTorch.x>0.0?torchLight(v_pos*s_sun.w,N)*torchShade(v_pos+normalize(aTorchAt.xyz/s_sun.w-v_pos)*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),G):vec3(0.0))+s_lamp.rgb*v_lit*(0.45+0.55*max(dot(N,up),0.0)))*open);
-    o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
+    // Where the bank runs out the ground itself shows through, with its own grain and colour.
+    o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0-smoothstep(0.42,0.95,v_foot+tone*0.2));
 }
 )";
 };
