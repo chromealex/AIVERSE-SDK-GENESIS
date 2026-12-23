@@ -1,5 +1,6 @@
 // Where the common scene stumbles while somebody moves through it: every picture that came late, with what the page did meanwhile.
 //   node tools/bench/world_glide.mjs URL OUT.jsonl [ways] [--chrome] [--pace .02] [--late 34] [--size 2200x1250]
+//   --cold: every shader gets a number of its own, so that the driver has never seen it, as on the first visit; macOS keeps what it has built between runs
 //   node tools/bench/world_glide.mjs --table OUT.jsonl [...]
 //   ... --chrome --profile: which functions of the module stood in the way; needs a build with their names (PROFILE=1 examples/world/build.sh)
 // The other bench (world_pace.mjs) stands at a place and turns; this one goes the way a visitor does: the wheel from orbit to the ground and back,
@@ -15,7 +16,7 @@ if (flag('--table')) {
   for (const k of keys) console.log(`| ${k} | ${files.map(f => { const r = f.get(k); return !r ? '' : r.error || `${r.fps} к/с; дольше 50 мс: ${r.over50}, 100 мс: ${r.over100}; худший ${r.max} мс; скачков ${r.jumps.length}${r.knock === undefined ? '' : `, толчков ${r.knock}`}`; }).join(' | ')} |`);
   process.exit(0);
 }
-const profile = flag('--profile'), chrome = flag('--chrome') || profile, pace = +opt('--pace', .02), late = +opt('--late', 34), [W, H] = opt('--size', '2200x1250').split('x').map(Number), [url, out, only] = args;
+const cold = flag('--cold') ? 1e6 + Math.random() * 1e6 | 0 : 0, profile = flag('--profile'), chrome = flag('--chrome') || profile, pace = +opt('--pace', .02), late = +opt('--late', 34), [W, H] = opt('--size', '2200x1250').split('x').map(Number), [url, out, only] = args;
 
 // ---- the ways: a start, then what the hand does in every picture until the end is reached
 const down = (body, lat, lon, to = 2, tilt = 0) => ({ body, lat, lon, to, tilt });
@@ -33,7 +34,7 @@ const probe = `(() => { const now = () => performance.now(), G = WebGL2Rendering
   const note = (k, ms, d) => { if (L.on && L.ev.length < 60) L.ev.push([k, +ms.toFixed(1), d]); }, heads = new WeakMap(), of = new WeakMap(), drawn = new WeakSet(); let cur = null;
   const size = a => { const i = a.findIndex(x => x && x.byteLength), x = a[i]; if (!x) return 0; if (i === 1 && a.length >= 5) return a[4] * (x.BYTES_PER_ELEMENT || 1); return typeof a[i + 2] === 'number' ? a[i + 2] * (x.BYTES_PER_ELEMENT || 1) : a.length >= 9 && typeof a[i - 2] === 'number' ? a[a.length > 9 && i > 9 ? 5 : 4] * a[a.length > 9 && i > 9 ? 6 : 5] * 4 : x.byteLength - (x.BYTES_PER_ELEMENT || 1) * (a[i + 1] || 0); };
   for (const k of Object.getOwnPropertyNames(G)) { const d = Object.getOwnPropertyDescriptor(G, k); if (typeof d.value !== 'function') continue; const f = d.value;
-    G[k] = function (...a) { const t = now(), r = f.apply(this, a), e = now() - t; L.gl += e;
+    G[k] = function (...a) { if (${cold} && k === 'shaderSource') a[1] = a[1].replace(/void\\s+main\\s*\\(\\s*(void)?\\s*\\)\\s*\\{/, m => m + (/gl_Position/.test(a[1]) ? ' if(gl_VertexID<-${cold}) return;' : ' if(gl_FragCoord.x<-${cold}.) return;')); const t = now(), r = f.apply(this, a), e = now() - t; L.gl += e;
       if (k === 'shaderSource') heads.set(a[0], a[1].slice(a[1].lastIndexOf('void main')).replace(/\\s+/g, ' ').slice(0, 90) + ' #' + a[1].length); else if (k === 'attachShader') of.set(a[0], (of.get(a[0]) || '') + ' | ' + heads.get(a[1])); else if (k === 'useProgram') cur = a[0];
       if (cur && k.startsWith('draw') && k !== 'drawBuffers' && !drawn.has(cur)) { drawn.add(cur); if (L.on) L.firsts.push([+(t - L.t0).toFixed(1), of.get(cur) || '']); }
       if (k === 'linkProgram') note(k, e, of.get(a[0])); else if (e > 3) note(k, e, k === 'getProgramParameter' ? of.get(a[0]) : k.startsWith('draw') ? (cur && of.get(cur) || '') + ' n=' + a[1] : k.startsWith('tex') || k.startsWith('buffer') ? a.filter(x => typeof x === 'number').join() + ' b=' + size(a) : '');
