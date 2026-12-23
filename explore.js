@@ -4,7 +4,7 @@
 'use strict';
 const $=s=>document.querySelector(s),S=window.SITE,box=$('#top'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=(x,d=0)=>Number(x).toLocaleString(T.locale,{maximumFractionDigits:d}).replace('-','\u2212');
+const forms={},fmt=(x,d=0)=>(forms[T.locale+d]=forms[T.locale+d]||new Intl.NumberFormat(T.locale,{maximumFractionDigits:d})).format(x).replace('-','\u2212');      // asked for with every frame: one maker of numbers for all
 const near2=x=>fmt(x,Math.max(0,1-Math.floor(Math.log10(Math.abs(x)||1))));                // two figures
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),thin=()=>innerWidth<821;
 const STAGES={animals:'Условия допускают животных',plants:'Условия допускают растения',microbial:'Условия допускают микробов',subsurface:'Микробы возможны под поверхностью',none:'Условий для жизни нет'},STAGE=k=>T(STAGES[k]);
@@ -48,7 +48,7 @@ for(const w of worlds)if(w.id==='sun'||w.kind==='companion')Object.assign(w,{cls
 const ORDER={sun:-1,mercury:0,venus:1,earth:2,mars:3};
 // Every known planet of other stars, with the search and the filters (stars.js): 1.5 MB, so only when somebody goes there.
 let stars=null,far=null;const quest=$('#seek');
-const heavens=()=>far=far||Promise.all([need('catalog/view.js'),T.code==='ru'?0:need(`catalog/lang/${T.code}.js`),need('stars.js'),read('world/neutrons.json',{neutrons:[]})]).then(all=>window.GenesisStars({nested:true,dead:{stars:pulsars.stars(all.at(-1)),dress:pulsars.dress,words:pulsars.words},sky,anchor:()=>anchor(),onFrame:height,open:id=>go(id),atlas:worlds.filter(w=>w.set==='far'&&!w.like)})).then(s=>{
+const heavens=()=>far=far||Promise.all([need('catalog/view.js'),T.code==='ru'?0:need(`catalog/lang/${T.code}.js`),need('stars.js'),read('world/neutrons.json',{neutrons:[]})]).then(all=>window.GenesisStars({nested:true,dead:{stars:pulsars.stars(all.at(-1)),dress:pulsars.dress,words:pulsars.words},sky,anchor:()=>anchor(),onFrame:hear,open:id=>go(id),atlas:worlds.filter(w=>w.set==='far'&&!w.like)})).then(s=>{
   stars=s;twins();s.seek(quest,(list,typing)=>{if(set!=='far')return;const here=list.includes(host);if(here)wheel.swap(list,host.id);else wheel.fill(list,list[0]&&list[0].id);clearTimeout(late);if(!here&&list[0])late=setTimeout(()=>{if(set==='far'&&stars.list===list)choose(list[0]);},typing?700:0);});
   if(set==='far'&&host&&s.has(host))wheel.swap(s.list,host.id);return s;}).catch(e=>{far=null;console.warn(e);quest.textContent=T('Каталог не загрузился. Обновите страницу.');return null;});
 const twins=()=>{for(const w of worlds)if(w.like&&w.set==='far'){const m=worlds.find(x=>x.id===w.like);if(m)w.title=m.title;}};      // two answers for one planet carry one name
@@ -188,6 +188,8 @@ const once={};function need(src){return once[src]=once[src]||script(src);}
 let shown='',what='',pace=0,level=1;const body=()=>now.sizeM?now.sizeM/2:(now.radiusKm||6371)*1000;
 // Below a kilometre metres, below ten metres metres and centimetres, below a metre centimetres. In orbit of a small craft metres go on to 2 km.
 const away=m=>{if(now.set==='holes'&&m>=1e10)return pits.large(m/1e3)+' '+T('км');const cm=Math.round(m*100);return cm<100?fmt(Math.max(cm,1))+' '+T('см'):cm<1000?fmt(Math.floor(cm/100))+' '+T('м')+(cm%100?' '+fmt(cm%100)+' '+T('см'):''):m<999.5||now.sizeM&&m<2e3?fmt(m)+' '+T('м'):m>=1e5?fmt(Math.round(m/1e4)*10)+' '+T('км'):fmt(m/1000,m<1e4?1:0)+' '+T('км');};
+// The words beside the picture follow it nine times a second, and once more when it comes to rest: a phone has no time for more.
+let heard=0,later=0;const hear=v=>{const t=performance.now();if(t-heard>=110){heard=t;clearTimeout(later);later=0;height(v);}else if(!later)later=setTimeout(()=>{later=0;heard=performance.now();if(active()===v)height(v);},110);};
 function height(v){
   const s=v.state(),h=s.altitude;if(!isFinite(h)||v.flying)return;const R=body(),far=Math.max(R*2.2,v.far||0);
   const t=away(Math.abs(h));if(t!==shown)$('#high b').textContent=shown=t;
@@ -267,7 +269,7 @@ async function bring(w){
     // flies there, and the picture drawn from the numbers (stars.js) comes up over the ball. Opened by its address, with nothing to fly from, it is drawn at once.
     if(flat(w)&&!landed)paint();
     if(raising)await raising;if(!scene){raising=(async()=>{still.hidden=!w.still||flat(w);if(w.still)still.src=w.still;lay();await Promise.all([need('world/world.js'),need('scene.js'),need('depths.js'),need('galaxy.js')]);
-      const made=await window.GenesisScene(live,{herds:S.herds,anchor2:anchor,star:w=>w.set==='mine'?forge:stars.find(w.parent),worlds:()=>worlds,start:w.kind==='craft'?w.parent||'earth':w.kind==='belt'?'sun':w.kids||w.cat||w.set==='mine'?'sun':w.id,anchor:anchor(),onFrame:v=>{if(active()===v)height(v);},onHover:tell,onPlace:n=>{const b=spots.querySelector(`[data-i="${n.at}"]`);if(b)b.click();},title:id=>(inSight(id)||worlds.find(x=>x.id===id)||stars&&stars.find(id)||{}).title,
+      const made=await window.GenesisScene(live,{herds:S.herds,anchor2:anchor,star:w=>w.set==='mine'?forge:stars.find(w.parent),worlds:()=>worlds,start:w.kind==='craft'?w.parent||'earth':w.kind==='belt'?'sun':w.kids||w.cat||w.set==='mine'?'sun':w.id,anchor:anchor(),onFrame:v=>{if(active()===v)hear(v);},onHover:tell,onPlace:n=>{const b=spots.querySelector(`[data-i="${n.at}"]`);if(b)b.click();},title:id=>(inSight(id)||worlds.find(x=>x.id===id)||stars&&stars.find(id)||{}).title,
         onPick:async n=>{const x=n.craft||n.place?null:inSight(n.id);if(n.craft)window.GenesisCraft?window.GenesisCraft.card(n.id):go(n.id);else if(n.place)window.GenesisPlaces&&window.GenesisPlaces.open(n.id,true);else if(x)choose(x);else go(n.id);}});
       scene=made;still.hidden=true;need('world/helm.js').then(()=>{helm=helm||window.GenesisHelm.mount(box,{view:()=>scene&&scene.view,orbit:false});}).catch(e=>console.warn(e));lay();})();try{await raising;}finally{raising=null;}}if(me!==mine)return;sky.classList.add('on');
     if(w.sown)$('#cap').textContent=T('Рисую поверхность…');

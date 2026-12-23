@@ -177,7 +177,7 @@ function mount(parent,opt){
     signs.hidden=!D;if(D){                       // the same two facts as signs: how long until the star sets or rises, how long a day is
       next_.classList.toggle('gone',!even);if(even){const k=day(h)?'set':'rise';if(k!==arrow){arrow=k;next_.firstElementChild.outerHTML=ICON[k];}put(left_,left(h));}put(whole_.lastElementChild,(own?'':'≈ ')+span(D));}
     put(long,first(h,high));put(more,then_(h,high));
-    const place=[w.id,D,la.toFixed(1),dec.toFixed(1)].join();if(place!==old.get(box)){old.set(box,place);const all=HOURS.map(x=>[x,height(la,dec,x)]);room(left_,HOURS.map(left));room(long,all.map(q=>first(...q)));room(more,all.map(q=>then_(...q)));}
+    const place=[w.id,D,Math.round(la/5),Math.round(dec)].join();if(place!==old.get(box)){old.set(box,place);const all=HOURS.map(x=>[x,height(la,dec,x)]);room(left_,HOURS.map(left));room(long,all.map(q=>first(...q)));room(more,all.map(q=>then_(...q)));}
   }
   // The star of the page, as #rrggbb.
   function colour(){const c=getComputedStyle(box).getPropertyValue('--star').trim();return /^#[\da-f]{6}$/i.test(c)?c:'#fff6e0';}
@@ -190,7 +190,7 @@ function mount(parent,opt){
   knob.addEventListener('keydown',e=>{const k={ArrowRight:.25,ArrowUp:.25,ArrowLeft:-.25,ArrowDown:-.25,PageUp:2,PageDown:-2}[e.key];if(!k)return;e.preventDefault();e.stopPropagation();play(false);turn(day24(+knob.value+k));draw();});
   sunny.onclick=toStar;knob.addEventListener('click',e=>{const p=pic.star,r=pic.getBoundingClientRect();if(p&&e.detail&&Math.hypot(e.clientX-r.left-p[0],e.clientY-r.top-p[1])<16&&Math.abs(+knob.value-from_)<.6)toStar();});
   signs.onclick=()=>signs.setAttribute('aria-expanded',box.classList.toggle('told-all'));
-  const beat=setInterval(()=>{if(w&&!going&&!document.hidden)draw();},150);
+  const beat=setInterval(()=>{if(w&&!going&&!document.hidden)draw();},220);
   return {box,hour:turn,play,words,toStar,
     show(world){play(false);w=world&&!/^(star|belt|ring|craft|hole|companion)$/.test(world.kind||'')?{...world,live:false}:null;box.classList.toggle('fixed',!!(w&&w.locked));if(w)words();else box.hidden=true;},
     hide(){play(false);w=null;box.hidden=true;},
