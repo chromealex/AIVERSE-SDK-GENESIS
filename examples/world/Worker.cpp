@@ -46,6 +46,7 @@ constexpr Grow kGrow[]{
     {"grass",world::Meadow::grow},
     {"vents",world::growVentTile},
     {"floes",world::Keels::grow},
+    {"pack",world::Rafts::grow},
     {"stones",planet::Scree::grow},
     {"undersea",world::growBed},
 };
@@ -64,6 +65,7 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE int world_open(const char* json, int length, int w, int h, const std::uint8_t* relief, const std::intptr_t* p) {
     const auto pic=[&](int i) { return planet::Picture{int(p[3*i]),int(p[3*i+1]),reinterpret_cast<const std::uint8_t*>(p[3*i+2])}; };
     bodies.push_back(planet::open({std::string_view(json,std::size_t(length)),w,h,relief,pic(0),pic(1),pic(2),pic(3)}));
+    if (auto* g=planet::groundOf(bodies.back().get())) g->afloat();      // the layers Pack and Floes draw the ice of the sea
     return bodies.back() ? int(bodies.size())-1 : -1;
 }
 /// Its maps are not needed any more; the number stays taken.
