@@ -637,6 +637,7 @@ add_test(NAME world_holes_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMA
 add_test(NAME world_galaxies_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/galaxies.py" --check)
 add_test(NAME world_clusters_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/clusters.py" --check)
 add_test(NAME world_neutrons_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/neutrons.py" --check)
+add_test(NAME world_rogues_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/rogues.py" --check)
 add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/systems.py" --check)
 # Boiling granules of the Sun (docs/world-viewer.md).
 add_executable(world_granules examples/world/granules_check.cpp)
