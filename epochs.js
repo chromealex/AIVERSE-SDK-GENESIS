@@ -51,11 +51,13 @@ const era = () => solar() ? GenesisEra.solar(age(), kin[world.id] = kin[world.id
 const own = () => story && age() <= story.endGyr + 1e-9;
 
 function draw() {      // everything the scene shows of the moment
-  if (!view || !world) return; const e = t == null ? null : era(); told = e; const id = world.id;
+  if (!view || !world) return; const e = t == null ? null : era(); told = e; const id = world.id; clearTimeout(draw.back);
+  // Today comes back when a flight away from a world of another age is over: its ground is the start of the way.
+  if (!e && view.aged && view.state().flying) { draw.back = setTimeout(draw, 300); gauges(e); return; }
   // The scene never shrinks a world to nothing while the camera is at it: the world stays until the camera has come to the star.
   clearTimeout(draw.late); if (e && e.bodies[id] && !e.bodies[id][0]) { const s = view.state(); if (s.body === id || s.flying) { e.bodies = { ...e.bodies, [id]: [1, e.bodies[id][1]] }; draw.late = setTimeout(() => { away(); draw(); }, 500); } }
   if (e) { view.era(e, id); if (story && view.there(id)) view.age(story, Math.min(t, story.endGyr), base, id); }
-  else { if (story) view.age(story, null, base, id); view.era(null, id); }
+  else { view.age(null, null, '', view.aged || id); view.era(null, id); }      // the camera may be at the star by now: the world of another age is another one
   gauges(e);
 }
 // The panel on the right takes the numbers of the moment; no detail brings today back.
@@ -70,7 +72,8 @@ let quiet = true; function gauges(e) {
 }
 function set(q, still) {
   if (!world) return; if (q != null) { q = clamp(q, 0, END()); if (Math.abs(q - NOW()) < 1e-6) q = null; } t = q; if (!still) play(false);
-  if (!busy) busy = requestAnimationFrame(() => { busy = 0; draw(); }); words(); clearTimeout(set.late); set.late = setTimeout(away, 700);
+  if (q == null) draw();      // at once: a flight that is asked for next starts from the world of today
+  else if (!busy) busy = requestAnimationFrame(() => { busy = 0; draw(); }); words(); clearTimeout(set.late); set.late = setTimeout(away, 700);
 }
 // The world the camera is at has not been born yet, or is gone: the star is there always.
 const gone = (id, q) => { const b = q == null ? null : GenesisEra.solar(q, view.kin(id)).bodies[id]; return !!b && !b[0]; };
