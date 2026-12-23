@@ -158,10 +158,12 @@ void main(){
 )";
     static constexpr const char* kStream=R"(
 void main(){
-  vec3 dir=lensRay(vUv), d=axes(dir), e=pEye.xyz; int n=int(pMore.x); float best=1e9, at=0., tb=0., side=0., cut=1., wide=1.;
+  vec3 dir=lensRay(vUv), d=axes(dir), e=pEye.xyz; int n=int(pMore.x); float best=0., at=0., tb=0., side=0., cut=0., sum=1e-30;
   { vec3 m=(pWay[0].xyz+pWay[n-1].xyz)*.5-e; float R=length(pWay[0].xyz-pWay[n-1].xyz)*.75+pWay[0].w*4.; float b=dot(m,d); if(dot(m,m)-b*b>R*R) discard; }
   for(int i=0;i<n-1;i++){ vec3 A=pWay[i].xyz, v=pWay[i+1].xyz-A, w=e-A; float vv=dot(v,v), dv=dot(d,v), D=max(vv-dv*dv,1e-9), u=clamp((dot(w,v)-dot(w,d)*dv)/D,0.,1.), t=max(dot(A+v*u-e,d),0.); vec3 g=e+d*t-(A+v*u); float W=mix(pWay[i].w,pWay[i+1].w,u), x=length(g)/W;
-    if(x<best){ best=x; at=float(i)+u; tb=t; wide=W; vec3 T=v/sqrt(vv); side=x*sign(dot(g,cross(T,vec3(0.,1.,0.))+vec3(0.,.35,0.))); cut=max(length(cross(d,T)),.28); } }
+    // All pieces have a say, the near ones by far the most: taking the nearest alone showed their borders as steps.
+    vec3 T=v/sqrt(vv); float w_=exp(-7.*min(x,9.)); sum+=w_; best+=w_*x; at+=w_*(float(i)+u); tb+=w_*t; side+=w_*dot(g,normalize(cross(T,vec3(0.,1.,0.))+vec3(0.,.35,0.)))/W; cut+=w_*max(length(cross(d,T)),.28); }
+  best/=sum; at/=sum; tb/=sum; side/=sum; cut/=sum;
   vec3 c=vec3(0.); float a=0., s=at/float(n-1);
   if(best<2.6){ // Threads run along the stream; the gas quickens as it falls.
     float run=s*2.; vec3 q=vec3(run-pTime.y,side*.30,pTime.w); float th=grainOf(q)+.6*grainOf(q*vec3(2.,2.3,1.)+vec3(0.,.4,.3)), lump=textureLod(uWide,vec3(s*1.-pTime.y,side*.12,pTime.w+.3),0.).g-.5;
