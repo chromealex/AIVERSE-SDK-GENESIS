@@ -45,7 +45,8 @@ Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover co
 CC BY 4.0; averaged, resampled and recoloured.
 
 The viewer reads heights of the Earth from Terrain Tiles (Mapzen, AWS Open Data) while it
-runs; the tiles are not part of this repository. Their sources, by
+runs; the tiles are not part of this repository, but for the branch `relief`, which holds
+their zooms 0 to 9 packed with losses (tools/globe/earth_relief.py). Their sources, by
 https://github.com/tilezen/joerd/blob/master/docs/attribution.md:
 3DEP, SRTM, GMTED2010 courtesy of the U.S. Geological Survey; ETOPO1 - NOAA; ArcticDEM -
 Polar Geospatial Center, DigitalGlobe, NSF awards 1043681, 1559691, 1542736; EU-DEM -
@@ -66,6 +67,9 @@ examples/world/data/stars.bin is derived from the HYG Database 4.1 by David Nash
 examples/world/data/milkyway.jpg is made from "Milky Way 360 equirectangular rendering
 with foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,
 ESA/Gaia/DPAC, and is distributed under CC BY-SA 4.0: smoothed where dark, less saturated.
+
+examples/site/skies.js holds the borders of constellations of "Identification of a Constellation
+From a Position" (Roman 1987, PASP 99, 695; CDS catalogue VI/42).
 
 examples/world/galaxies/galaxies.bin is made from the 2MASS Redshift Survey (Huchra and
 others 2012, ApJS 199, 26) and the Updated Nearby Galaxy Catalog (Karachentsev and others
