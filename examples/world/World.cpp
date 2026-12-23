@@ -713,7 +713,7 @@ public:
             [this](int body, Vec dir, bool drafts) { return ground.depth(body,dir,drafts); },[this](int body) { const auto& n=macro.names(body); return (n[4]=="moss" ? Moss::Crust : 0)|(n[6]=="moss" ? Moss::Wood : 0); });
         if (moss=pad.get(); !add(std::move(pad))) moss=nullptr;
         if (cities && moss) moss->town(paving());
-        if (moss && lean) moss->quality(.9f,2,8e4);
+        if (moss && lean) moss->quality(.75f,1.5f,2e5);
         auto l=std::make_unique<Fallen>(Fallen::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(earth)].air.bind(g,n); }},[this] { bindSun(renderer); },pagedShadowGlsl());
         if (fallen=l.get(); !add(std::move(l))) fallen=nullptr;
         if (fallen && lean) fallen->quality(350,2.5f);

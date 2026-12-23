@@ -178,9 +178,11 @@ void main(){
   // A rib along the middle and rows of long cells, each full of green grains; the wall between two of them lets more light through.
   vec3 v_col_=v_col; if(v_leaf.y>=0.0){ vec2 q=vec2(v_leaf.x*5.0,v_leaf.y*26.0+0.5*mod(floor(v_leaf.x*5.0),2.0)), w=max(fwidth(v_leaf.xy)*vec2(5.0,26.0),vec2(1e-4)), g=abs(fract(q)-0.5); float seen=smoothstep(0.55,0.15,max(w.x,w.y)), h=fract(sin(dot(floor(q)+v_leaf.z,vec2(12.99,78.23)))*437.58), wall=max(smoothstep(0.5-0.16-w.x,0.5,g.x),smoothstep(0.5-0.12-w.y,0.5,g.y));
     v_col_*=1.0+seen*(0.30*(h-0.5)+0.38*wall-0.10)+0.30*smoothstep(0.16+w.x*0.2,0.04,abs(v_leaf.x))*smoothstep(0.35,0.10,w.x*0.2)*smoothstep(1.0,0.8,v_leaf.y); N=normalize(N+seen*0.12*(h-0.5)*V.yzx); }
-  // The mat, all that is left of a tuft farther off: every shoot is a spot on it, its tip light and what is between them dark.
-  else { vec2 q=v_leaf.xz/0.0011+0.35*sin(v_leaf.zx/0.0017), g=fract(q)-0.5; float w=max(length(dFdx(q)),length(dFdy(q))), seen=smoothstep(1.1,0.35,w), h=fract(sin(dot(floor(q),vec2(12.99,78.23)))*437.58), wide=smoothstep(2.6,0.9,w/3.0), k=fract(sin(dot(floor(q/3.0),vec2(39.3,11.1)))*437.58);
-    v_col_*=1.0+seen*(1.15*smoothstep(0.55,0.10,length(g))*(0.35+0.9*h)-0.52)+wide*0.55*(k-0.5); N=normalize(N+(seen*0.55*vec3(g.x,0.0,g.y)+wide*0.35*(k-0.5)*V.zxy)); }
+  // The mat, all that is left of a tuft farther off: shoots seen from above, each a tuft of rays round a light tip, no two alike, dark between them.
+  else { vec2 q=v_leaf.xz/0.0014,o=floor(q-0.5),to=vec2(9.0); float w=max(length(dFdx(q)),length(dFdy(q))),seen=smoothstep(0.9,0.25,w),near=9.0,own=0.0,k=fract(sin(dot(floor(q/3.5+0.6*sin(q.yx*0.7)),vec2(39.3,11.1)))*437.58);
+    if(seen>0.0) for(int i=0;i<4;i++){ vec2 c=o+vec2(i&1,i>>1),r=fract(sin(vec2(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3))))*437.585),e=q-c-0.5-(r-0.5)*0.9; float l=dot(e,e)*(0.7+0.8*r.x); if(l<near){ near=l; to=e; own=r.y; } }
+    float ray=0.5+0.5*cos(atan(to.y,to.x)*(own<0.5?5.0:7.0)+own*40.0),tip=smoothstep(0.62,0.05,sqrt(near)+0.22*(1.0-ray)),wide=smoothstep(1.6,0.6,w/3.5);
+    v_col_*=1.0+seen*(1.75*tip*(0.45+0.75*own)-0.72)+wide*0.35*(k-0.5); N=normalize(N+seen*0.75*vec3(to.x,0.0,to.y)*step(near,8.0)); }
   vec3 glow=v_col_*vec3(1.10,1.12,mix(0.55,0.95,smoothstep(0.35,0.75,v_col.b/max(v_col.g,1e-3)))), H=normalize(V+L);
   vec3 c=v_col_*(v_sun*shade*day*(max(nl,0.0)*0.80+0.22*mu)+v_sky*(0.62+0.38*dot(N,up))*(0.55+0.45*v_tall))+glow*v_sun*shade*day*(max(-nl,0.0)*0.60+0.25*pow(max(dot(-V,L),0.0),3.0)*v_tall);
   c+=v_sun*shade*day*0.035*pow(max(dot(N,H),0.0),24.0)*v_tall; if(aTorch.x>0.0) c+=v_col*(torchLight(v_pos*v_metre,N)*0.7+torchLight(v_pos*v_metre,V)*0.3)*torchShade(v_pos,up);

@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: [moss](docs/macro-materials.md#мох) is grown by the engine's own generator and stands as bodies, cushions, creeping mats and turf with capsules, instead of flat stars; on worlds whose meadow is a crust it lies in patches where water stays and the star looks in less (`Moss.h`, `MossBed.h`, `tools/world/moss.py`). No two kinds of ground meet along a smooth line any more: their border is torn down to a grain, and fallen leaves lie over it whole.
 - World viewer on AIVERSE, another age: the ground of that age is worked out while the camera is still on its way down, so that it no longer waits 191 km up.
 - Site: Hubble, the ISS, Webb and LRO have pictures of their models on the cards like all other spacecraft; before, a stand-in icon was shown.
 - World viewer: [virtual sun shadows](docs/world-viewer.md#виртуальные-тени-солнца) of the engine on computers, for now only with `?pages=1`.

@@ -196,7 +196,7 @@ int aiverseMain(int argc, char** argv) {
     const auto& what=macro.names(0); const int where=(what[4]=="moss" ? gw::Moss::Crust : 0)|(what[6]=="moss" ? gw::Moss::Wood : 0);
     gw::Moss moss({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& d, int n) { v.air.bind(d,n); }},[&] { renderer.bindCustomSunFrame(); },std::string("#define SHADE_HARD\n")+gw::kShadowGlsl,[&](int, Vec dir, bool drafts) { return ground.depth(0,dir,drafts); },[&](int) { return std::getenv("BARE") ? 0 : where; });
     { const auto raw=file("examples/world/plants/moss.bin"); if (!moss.init(*dev) || !moss.file(*dev,bytes(raw),raw.size())) { std::fprintf(stderr,"moss: %s\n",std::string(dev->lastError()).c_str()); return 1; } }
-    if (!std::getenv("FULL")) moss.quality(.9f,2,8e4);
+    if (!std::getenv("FULL")) moss.quality(.75f,1.5f,2e5);
     double sown=0; int beds2=0; for (int i=0;i<4;++i) { moss.prepare(*dev,f); std::vector<gw::Want> w; moss.wants(w); if (w.empty()) break; for (const auto& q:w) { const double t=clock(); const int n=world_grow("moss",at,q.tile.face,q.tile.level,q.tile.x,q.tile.y); sown+=clock()-t; ++beds2; moss.give(*dev,0,q.tile,world_grown(),std::size_t(n)); } }
     for (int i=0;i<40;++i) moss.prepare(*dev,f);
     if (where) std::printf("moss: %d beds %.1f ms each, %d tufts, %.0f triangles, nearest %.4f m\n",beds2,beds2 ? sown/beds2*1000 : 0,int(moss.tufts()),moss.triangles(),moss.brush(0,f.eye,0));
