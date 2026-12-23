@@ -7,6 +7,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - World viewer: comet 67P keeps its whole measured mesh, with the ledges and hollows of its neck; before, one height in every direction drew streaks and holes there. So do Arrokoth, Itokawa, Toutatis, Eros and Ida. The camera measures the way to the nearest wall, stones lie on walls and under ledges ([docs](docs/globe.md), `tools/solar/fold.py`).
+- World viewer: [other galaxies](docs/galaxies.md) on the way between galaxies: 44 thousand at their measured places, clusters, the galaxy around the goal, a drawn web beyond the catalogue (`Galaxies.h`, `tools/world/galaxies.py`). Loaded only for a flight out of ours, 0.75 MB.
+- World viewer: a baobab for the savanna, grown by the engine's Terra from a form kept here (`tools/plants/species.h`): a bottle of a trunk, leaves cut like a hand, bark of its own far and near. Not planted yet.
+- Engine pin raised to AIVERSE `65d26da9`: 5.1.0 with PR 671. Far crowns of the engine's grown trees are no longer dark and patchy, and keep closer to the light of the near tree when shadows are on.
+
 - Site: Safari before 16.4 reads the page again (an iPad showed it half empty) and says that the live view needs a newer version; `site.py --publish` refuses scripts with patterns that look back.
 - World viewer: scrub of the town maps is no longer painted as a dark green wood: it lay over the salt of Death Valley with edges like cut paper.
 - Site: the thermometer goes by the same date as snow and leaves, not by a star put higher for daylight; the slider of the year is shown on the main screen (the page had kept it from the panel).
