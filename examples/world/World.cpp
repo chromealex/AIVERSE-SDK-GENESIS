@@ -718,8 +718,25 @@ public:
     int beast(const std::string& name, const std::string& glb, double speed) { if (!herd) return -1; const int k=herd->kind(*dev,name,glb,speed); if (k<0) pageFail(herd->error().c_str()); return k; }
     bool dress(int beast, int which, int w, int h, const std::uint8_t* p) { dirty=true; return herd && herd->picture(*dev,beast,which,w,h,p); }
     void walk(int body, Vec place) { if (herd) stroll.open(body,place,space.bodies[std::size_t(body)].radius); dirty=true; }
-    void walkers(const Stroll::Group& g) { if (herd && stroll.body()>=0) stroll.add(*herd,g); dirty=true; }
-    void walkOver() { if (herd) stroll.close(*herd); dirty=true; }
+    void walkers(const Stroll::Group& g) {
+        if (herd && stroll.body()>=0) { stroll.add(*herd,g); if (!glades.empty() && gladeOf==stroll.body()) {
+            const Vec d=normalize(glades[0].b), e=normalize(cross({0,1,0},d)), n=cross(d,e); glades.push_back({glades[0].a,normalize(gladeAt+(e*g.east+n*g.north)*(1/length(glades[0].a)))*length(glades[0].a),g.spread*1.5+8}); if (forest) forest->glade(gladeOf,glades); } }
+        dirty=true;
+    }
+    std::vector<Forest::Glade> glades; int gladeOf=-1; Vec gladeAt;
+    /// Open ground for a view of animals: from the camera, `back` metres behind the place, to `ahead` metres past it, r metres to either side. body -1: the trees come back.
+    void glade(int body, Vec dir, double heading, double back, double ahead, double r) {
+        glades.clear(); gladeOf=body; gladeAt=dir; dirty=true;
+        if (body>=0) { const double R=space.bodies[std::size_t(body)].radius; const Vec e=normalize(cross({0,1,0},dir)), way=e*std::sin(heading)+cross(dir,e)*std::cos(heading); glades.push_back({normalize(dir-way*(back/R))*R,normalize(dir+way*(ahead/R))*R,r}); }
+        if (forest) forest->glade(body,glades);
+    }
+    /// Whether something of the land stands between the eye and a place: a hill or a crown. For names, which belong to what one sees.
+    bool behind(const Frame& f, Vec to) const {
+        const Vec way=to-f.eye; const double all=length(way);
+        for (int i=1;i<16;++i) { const Vec p=f.eye+way*(i/16.); double h=0; if (all*i/16>3 && ground.height(f.body,normalize(p),f.radius,h) && length(p)<f.radius+h-.3) return true; }
+        return forest && forest->hides(f.body,f.eye,to);
+    }
+    void walkOver() { if (herd) stroll.close(*herd); glade(-1,{},0,0,0,0); }
 
     // ---- animals that live on a planet by its own rules
     int animals(int body, const std::string& table, const std::string& key) {
@@ -766,7 +783,7 @@ public:
     std::vector<float> herds() const {
         std::vector<float> o; if (!fauna || !herd || herd->body()<0 || herd->body()!=fauna->body() || views.empty()) return o;
         const auto& f=views[std::size_t(fauna->body())].frame; const auto v=camera.view(); const double th=std::tan(camera.fovY*.5), asp=double(f.width)/f.height;
-        for (const auto& n:fauna->rules.herds()) { const float3 c=v.transformPoint(f.toScene(n.over*(f.radius+n.lift))); if (c.z>=0) continue;
+        for (const auto& n:fauna->rules.herds()) { const float3 c=v.transformPoint(f.toScene(n.over*(f.radius+n.lift))); if (c.z>=0 || behind(f,n.over*(f.radius+n.lift))) continue;
             o.insert(o.end(),{float(n.kind),float(n.count),float(n.distance),float(.5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x)),float(.5-.5*(c.y/(-c.z*th)+camera.lensShift.y))}); }
         return o;
     }
@@ -780,7 +797,7 @@ public:
     std::vector<float> walkersSeen() const {
         std::vector<float> o; if (!herd || !stroll.on() || views.empty()) return o;
         const auto& f=views[std::size_t(stroll.body())].frame; const auto v=camera.view(); const double th=std::tan(camera.fovY*.5), asp=double(f.width)/f.height;
-        for (const auto& b:stroll.beasts()) { double h=0; ground.height(stroll.body(),b.dir,f.radius,h); const Vec top=b.dir*(f.radius+h+herd->tall(b.kind)*b.size*1.06); const float3 c=v.transformPoint(f.toScene(top)); if (c.z>=0) continue;
+        for (const auto& b:stroll.beasts()) { double h=0; ground.height(stroll.body(),b.dir,f.radius,h); const Vec top=b.dir*(f.radius+h+herd->tall(b.kind)*b.size*1.06); const float3 c=v.transformPoint(f.toScene(top)); if (c.z>=0 || behind(f,top)) continue;
             o.insert(o.end(),{float(b.kind),float(b.id),float(length(top-f.eye)),float(.5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x)),float(.5-.5*(c.y/(-c.z*th)+camera.lensShift.y))}); }
         return o;
     }
@@ -2153,6 +2170,8 @@ EMSCRIPTEN_KEEPALIVE int world_beast_sharpen(int beast, const char* glb, int siz
 /// How many models are here; `fine`: how many of them whole.
 EMSCRIPTEN_KEEPALIVE int world_beasts(int* fine) { const auto n=app->beastsKept(); *fine=n.first; return n.second; }
 EMSCRIPTEN_KEEPALIVE int world_beast_here(int beast) { return app->beastHere(beast) ? 1 : 0; }
+/// Trees give way to a view of animals: World::glade().
+EMSCRIPTEN_KEEPALIVE void world_glade(int body, double lat, double lon, double heading, double back, double ahead, double r) { app->glade(body,planet::direction(lat,lon),heading*kPi/180,back,ahead,r); }
 /// Opens the walk at a place; body -1 closes it.
 EMSCRIPTEN_KEEPALIVE void world_walk(int body, double lat, double lon) { if (body<0) app->walkOver(); else app->walk(body,planet::direction(lat,lon)); }
 /// A herd of it: how many, metres east and north, heading in degrees, metres around its middle, speed, share of young, whether it grazes.

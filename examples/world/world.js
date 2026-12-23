@@ -992,7 +992,8 @@ async function mount(canvas, o) {
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },
     spotted() { const n = (this.placed || []).length; if (!n) return []; const p = M._world_spotted() >> 2, out = []; for (let i = 0; i < n; i++) { const [x, y, strength, metres] = M.HEAPF32.subarray(p + i * 4, p + i * 4 + 4); if (strength > .05) out.push({ i, x, y, strength, metres }); } return out; },
     /// Puts the star over a place of the body the camera is at: only its light and its disc move, orbits keep the true time. null: back.
-    sunOver(lat, lon) { if (lat === null) M._world_season(-1); M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
+    /// During a walk the Sun is the walk's own: what the page asks of it meanwhile (a chapter that glides somewhere else) is kept and comes after it.
+    sunOver(lat, lon, own = false) { if (this.strolled && !own) { this.strolled.stood = lat === null ? null : { lat, lon }; return this; } if (lat === null) M._world_season(-1); M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
     /// The time of the year at the body in view, or null where there are no seasons. ls: longitude of its star, degrees: 0 the northern spring, 90 summer, 180 autumn, 270 winter;
     /// real: that of the date; tilt of the axis, days in a year; snow 0..1, wither -1..1, bare and amber 0..1 (leaves) at the place under the eye.
     get year() { if (this.past || this.aged) return null; const p = M._world_year() >> 3, s = M.HEAPF64.subarray(p, p + 9); return s[0] ? { ls: s[1], real: !!s[2], tilt: s[3], days: s[4], snow: s[5], wither: s[6], bare: s[7], amber: s[8] } : null; },
@@ -1214,7 +1215,7 @@ async function mount(canvas, o) {
       for (let i = 0; i < (file ? 1 : n); i++) {
         const k = file ? p.kinds.findIndex(q => (q.id || q.file) === file) : w.turn = ((w.turn ?? -1) + 1) % n; if (k < 0) return null;
         const turn = this.sought = (this.sought || 0) + 1; M._world_seek(names.indexOf(s.body), k, s.lat, s.lon); let f = 0; for (const from = performance.now(); !(f = M._world_found());) { await new Promise(r => setTimeout(r, 30)); if (turn !== this.sought || performance.now() - from > 9e4) return null; }      // a newer search takes the place of this one
-        const [kind, lat, lon, distance, tilt] = M.HEAPF64.subarray(f >> 3, (f >> 3) + 5); if (kind >= 0) { const q = p.kinds[k]; await Promise.all([q, ...(q.forms || []).filter(f => f.file)].map(f => this.beast(f.file, w.base, f.speed || q.speed).catch(() => 0))); return { body: s.body, lat, lon, distance: distance * (p.past ? .8 : 1), tilt: p.past ? Math.min(tilt, 74) : tilt, heading: 0, file: q.file, name: q.name, latin: q.latin || null, real: p.real, ...(p.past ? { past: true, known: q.known, guess: q.guess, as: q.as || null } : {}) }; }
+        const [kind, lat, lon, distance, tilt] = M.HEAPF64.subarray(f >> 3, (f >> 3) + 5); if (kind >= 0) { const q = p.kinds[k]; await Promise.all([q, ...(q.forms || []).filter(f => f.file)].map(f => this.beast(f.file, w.base, f.speed || q.speed).catch(() => 0))); M._world_glade(names.indexOf(s.body), lat, lon, 0, distance + 4, Math.min(distance * .6, 60), Math.max(9, Math.min(distance * .45, 40))); return { body: s.body, lat, lon, distance: distance * (p.past ? .8 : 1), tilt: p.past ? Math.min(tilt, 74) : tilt, heading: 0, file: q.file, name: q.name, latin: q.latin || null, real: p.real, ...(p.past ? { past: true, known: q.known, guess: q.guess, as: q.as || null } : {}) }; }
       }
       return null;
     },
@@ -1242,19 +1243,23 @@ async function mount(canvas, o) {
     },
     /// The walk among animals, as in walk/amboseli.json. w: {body, lat, lon, distance, tilt, heading, hour (by the sun), without: [layers], herds: [{file, speed, count, east, north, heading, spread, pace, young, grazes}]}, files from base. null: over.
     async walk(w, base = HERE + 'walk/') {
+      const turn = this.walking = {}, over = () => this.walking !== turn;      // a walk that was closed or replaced while its files were on their way moves nobody any more
       for (const l of this.hidden || []) this.layer(l, true); this.hidden = w && w.without || [];      // layers that have no place there
-      if (this.strolled) { const q = this.strolled; this.strolled = null; if (q.sun) this.sunOver(null); if (q.jd) this.time(q.jd); }      // the sun goes on from where it was
-      if (!w) { M._world_walk(-1, 0, 0); return this; } if (!names.includes(w.body)) await join(w.body); for (const l of this.hidden) this.layer(l, false);
+      if (this.strolled) { const q = this.strolled; this.strolled = null; if (q.sun) this.sunOver(null); if (q.jd) this.time(q.jd); if (q.stood) this.sunOver(q.stood.lat, q.stood.lon); if (q.clear && this.weather?.chosen === 'clear') this.sky(null); }      // the sun goes on from where it was
+      if (!w) { M._world_walk(-1, 0, 0); return this; } if (!names.includes(w.body)) await join(w.body); if (over()) return this; for (const l of this.hidden) this.layer(l, false);
       const kinds = this.beasts = this.beasts || {}, files = [...new Set(w.herds.map(h => h.file))];
       await Promise.all(files.filter(f => kinds[f] === undefined || !M._world_beast_here(kinds[f])).map(async f => { const whole = () => fetch(base + f + '.glb').then(r => r.arrayBuffer()).then(inflate), [glb, about] = await Promise.all([whole(), json(base + f + '.json')]), name = new TextEncoder().encode(f + '\0'), b = new Uint8Array(glb); kinds[f] = heap(name, n => heap(b, p => M._world_beast(n, p, b.length, about.speed))); kinds[f + '.speed'] = about.speed; if (kinds[f] >= 0) fine.set(kinds[f], async () => { const b = new Uint8Array(await whole()); heap(b, p => M._world_beast_sharpen(kinds[f], p, b.length)); }); }));
+      if (over()) return this;
       if (w.hour != null) {      // by the sun of the place; other worlds have their own day, there the sun is put by hand
-        this.strolled = w.body === 'earth' ? { jd: this.jd || o.jd } : { sun: true };
-        if (w.body === 'earth') this.time(Math.floor((this.jd || o.jd) - .5) + .5 + (w.hour - w.lon / 15) / 24);;
+        const s = this.state().sun, mine = this.strolled = { ...(w.body === 'earth' ? { jd: this.jd || o.jd } : { sun: true }), stood: s && s.real === false ? { lat: s.lat, lon: s.lon } : null };
+        // Somebody may have moved the Sun by hand or stand under a storm: the walk has its own morning, and a clear one.
+        if (w.body === 'earth') { this.sunOver(null, 0, true); this.time(Math.floor((this.jd || o.jd) - .5) + .5 + (w.hour - w.lon / 15) / 24); }
+        (async () => { for (let i = 0; i < 900 && this.strolled === mine; i++) { const q = this.state(); if (q.body === w.body && q.altitude < 60 && this.weather) { if (this.weather.choices.includes('clear')) { mine.clear = true; this.sky('clear'); } return; } await new Promise(r => setTimeout(r, 100)); } })();
       }
-      const body = names.indexOf(w.body); M._world_walk(body, w.lat, w.lon);
+      const body = names.indexOf(w.body), away = (w.distance || 30) * Math.sin((w.tilt || 86) * Math.PI / 180); M._world_walk(body, w.lat, w.lon); M._world_glade(body, w.lat, w.lon, w.heading || 0, away + 4, w.open || 110, w.room || 30);
       for (const h of w.herds) if (kinds[h.file] >= 0) M._world_walkers(kinds[h.file], h.count || 1, h.east || 0, h.north || 0, h.heading || 0, h.spread || 6, h.pace || kinds[h.file + '.speed'], h.young || 0, h.grazes === false ? 0 : 1);
       M._world_go(body, w.lat, w.lon, w.distance || 30, w.tilt || 86, w.heading || 0, w.fly ? 1 : 0);
-      if (this.strolled && this.strolled.sun) { for (let i = 0; i < 600 && this.state().body !== w.body; i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 50)); if (this.strolled) this.sunOver(w.sunLat || 0, w.lon + (12 - w.hour) * 15); }
+      if (this.strolled && this.strolled.sun) { for (let i = 0; i < 600 && !over() && this.state().body !== w.body; i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 50)); if (over()) return this; if (this.strolled) this.sunOver(w.sunLat || 0, w.lon + (12 - w.hour) * 15, true); }
       return this;
     },
     /// Animals of the walk in the picture: {file, id, distance, x, y in shares of the page, above the head}.
