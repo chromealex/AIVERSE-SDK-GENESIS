@@ -21,12 +21,12 @@
 namespace aiverse::genesis::bestiary {
 using creature::Dice; using creature::V; using creature::Plan; using creature::Head; using creature::Cover; using creature::Marks; using creature::Horn;
 
-struct Input { biome::Planet planet; std::uint64_t seed=1; double starK=5772, airKg=1.2; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; };
+struct Input { biome::Planet planet; std::uint64_t seed=1; double starK=5772, airKg=1.2; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; bool folk=false; };       // folk: a people of the woods lives there
 struct Range { double lo=-1e3, hi=1e3; };
-enum class Way { giant, herd, small, hunter, stalker, soarer, flock, drifter };
+enum class Way { giant, herd, small, hunter, stalker, soarer, flock, drifter, folk };
 struct Species {
     creature::Genome genome; Way way=Way::herd; std::string name, line; double massKg=1, density=1; int biome=0;       // density: animals to a square kilometre, by the model
-    int least=3, most=8; double share=1; Range warm, cover; double low=0, top=0; bool hunts=false; std::vector<int> with; double length=1, tall=1;
+    int least=3, most=8; double share=1; Range warm, cover, trees{0,.97}; double low=0, top=0; bool hunts=false; std::vector<int> with; double length=1, tall=1;
 };
 
 namespace detail {
@@ -37,11 +37,20 @@ inline V tone(V c, double hue, double rich, double light) {       // turned abou
 struct Line { Plan plan=Plan::walker; int legs=2, eyes=2; double sprawl=0, tail=1, hue=0; bool hard=false; V accent; Head heads[3]{Head::snout,Head::beak,Head::blunt}; };
 }
 
+/// The people of the woods: upright, with two pairs of arms, one to climb and one to work, under a coat of long locks that the rain runs down.
+/// Weight from food as for beasts of that size; legs and arms from gravity, the coat from warmth, its colour from the leaves they hide among.
+inline Species people(const Input& in) {
+    using namespace detail; Species s; s.way=Way::folk; auto& c=s.genome; c.seed=in.seed^0xf01cull; Dice d(c.seed); const double G=double(in.planet.env.gravity_mg)/1000, t=double(in.planet.env.temperature_C), cold=creature::smooth(24,4,t), tall=d.in(1.02,1.12)*std::pow(G,-.18), stout=std::pow(G,.30);
+    c.plan=Plan::upright; c.cover=Cover::fur; c.marks=Marks::plain; c.gravity=G*9.80665; c.legs=1; c.arms=2; c.eyes=2; c.hip=.88*tall; c.trunk=.64*tall; c.wide=.49*tall*stout; c.deep=.35*tall*stout; c.thick=.112*tall*stout; c.neck=.05*tall; c.skull=.32*tall; c.arm=d.in(.95,1.08)*tall; c.shag=(.14+.08*cold)*d.in(.95,1.15); c.eye=c.skull*(in.starK<3900 ? .135 : .11); c.ears=c.skull*d.in(.65,.95); c.gloss=.7;
+    c.base=tone(creature::mix(in.cover,in.soil,.30),d.in(-.25,.25),.75,.105); c.belly=tone(creature::mix(in.cover,in.soil,.6),0,.45,.40); c.mark=tone(c.base,0,.8,.034); c.accent=tone(in.cover,d.in(2.,4.2),1.5,.24);
+    s.massKg=1000*.55*c.trunk*c.wide*c.deep*1.9; c.speed=.36*std::sqrt(c.gravity*c.hip); s.density=1; s.least=4; s.most=9; s.share=16; s.warm={-5,45}; s.cover={0,1}; s.trees={.25,1}; return s; }
+
 inline std::vector<Species> make(const Input& in, int most=14) {
     using namespace detail; std::vector<Species> all; const auto atlas=biome::atlas(in.planet); const auto& env=in.planet.env; const double G=double(env.gravity_mg)/1000, g9=G*9.80665, bar=double(env.pressure_Pa)/1e5, o2=bar*double(env.oxygen_permille)/1000, red=in.starK<3900 ? 1 : 0, hard=std::clamp((in.starK-6000)/900,0.,1.);
     Dice luck(in.seed^0xbe57);
     // The lands, one of each kind and warmth, the largest first.
-    struct Land { const biome::Biome* b; int zone; }; std::vector<Land> lands; for (const auto& b:atlas.biomes) { if (biome::marine(b.kind) || !b.animals[0].present) continue; const double t=double(b.meanMilliC)/1000; const int zone=t<7 ? 0 : t<20 ? 1 : 2, kind=b.kind==biome::Kind::desert || b.kind==biome::Kind::shrubland ? 1 : 0; bool had=false; for (const auto& l:lands) had|=l.zone==zone*2+kind; if (!had) lands.push_back({&b,zone*2+kind}); }
+    struct Land { const biome::Biome* b; int zone; }; std::vector<Land> lands; double dryLand=0; for (const auto& b:atlas.biomes) if (!biome::marine(b.kind)) dryLand+=double(b.areaPpm);
+    for (const auto& b:atlas.biomes) { if (biome::marine(b.kind) || !b.animals[0].present || (!lands.empty() && double(b.areaPpm)<.02*dryLand)) continue; const double t=double(b.meanMilliC)/1000; const int zone=t<7 ? 0 : t<20 ? 1 : 2, kind=b.kind==biome::Kind::desert || b.kind==biome::Kind::shrubland ? 1 : 0; bool had=false; for (const auto& l:lands) had|=l.zone==zone*2+kind; if (!had) lands.push_back({&b,zone*2+kind}); }
     if (lands.empty()) return all;
     // Three lines of beasts. The first two come from the seed as far as gravity lets them; the third are those without bones, or without legs.
     std::vector<Line> lines; const V wild=in.cover; const auto line=[&](Plan p, int legs) { Line l; l.plan=p; l.legs=legs; l.eyes=std::array<int,5>{2,2,4,4,6}[std::size_t(luck.pick(5))]; l.sprawl=p==Plan::radial ? luck.in(.2,.75) : std::clamp(luck.in(-.15,.35)+.22*(G-1),0.,.8); l.tail=luck.luck(.3) ? 0 : luck.in(.5,1.6); l.hue=luck.in(-.9,.9); l.accent=tone(wild,luck.in(1.6,4.6),luck.in(2.2,3.8),luck.in(.16,.32)); for (auto& h:l.heads) h=Head(luck.pick(6)); lines.push_back(l); return int(lines.size())-1; };
@@ -84,8 +93,9 @@ inline std::vector<Species> make(const Input& in, int most=14) {
     if (!many()) add(Way::stalker,lines[2].plan==Plan::serpent ? 2 : 1,lands[n-1],std::clamp(kg(hunter(lands[n-1]))*.8,4.,500.),hunter(lands[n-1]));
     for (std::size_t i=1;i<n && !many();++i) if (flyer(lands[i]).present) add(Way::flock,3,lands[i],std::clamp(kg(flyer(lands[i]))*(i%2 ? .9 : .15),.05,8.),flyer(lands[i]));
     for (std::size_t i=1;i<n && !many();++i) add(Way::hunter,int(i%2),lands[i],std::clamp(kg(hunter(lands[i]))*.6,4.,400.),hunter(lands[i]));
+    if (in.folk) all.insert(all.begin(),people(in));
     // Grazers of one land go together.
-    for (std::size_t i=0;i<all.size();++i) for (std::size_t j=0;j<all.size();++j) if (i!=j && !all[i].hunts && !all[j].hunts && all[i].low==0 && all[j].low==0 && all[i].warm.lo==all[j].warm.lo && all[i].cover.hi==all[j].cover.hi) all[i].with.push_back(int(j));
+    for (std::size_t i=0;i<all.size();++i) for (std::size_t j=0;j<all.size();++j) if (i!=j && all[i].way!=Way::folk && all[j].way!=Way::folk && !all[i].hunts && !all[j].hunts && all[i].low==0 && all[j].low==0 && all[i].warm.lo==all[j].warm.lo && all[i].cover.hi==all[j].cover.hi) all[i].with.push_back(int(j));
     return all;
 }
 
