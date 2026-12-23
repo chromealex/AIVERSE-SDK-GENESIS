@@ -67,6 +67,14 @@ examples/world/data/milkyway.jpg is made from "Milky Way 360 equirectangular ren
 with foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,
 ESA/Gaia/DPAC, and is distributed under CC BY-SA 4.0: smoothed where dark, less saturated.
 
+examples/world/galaxies/galaxies.bin is made from the 2MASS Redshift Survey (Huchra and
+others 2012, ApJS 199, 26) and the Updated Nearby Galaxy Catalog (Karachentsev and others
+2013, AJ 145, 101), both by way of NASA HEASARC, and position angles of OpenNGC by Mattia
+Verga (github.com/mattiaverga/OpenNGC, CC BY-SA 4.0); it is distributed under CC BY-SA 4.0.
+examples/world/galaxies/galaxies.webp is made from pictures of 16 galaxies of the Sloan
+Digital Sky Survey (sdss.org), CC BY 4.0: foreground stars removed, the discs turned to
+face the viewer, reduced. It is distributed under CC BY 4.0.
+
 examples/atlas/milkyway.jpg is made from "Milky Way 360 equirectangular rendering with
 foreground stars removed" by Kevin Loch (Kevinmloch, bsrender) from Gaia EDR3,
 ESA/Gaia/DPAC, and is distributed under CC BY-SA 4.0: smoothed where dark, less
@@ -74,6 +82,11 @@ saturated, reduced.
 
 The bodies in examples/world/town/street/people.bin are derived from the base mesh and
 targets of MakeHuman (github.com/makehumancommunity/makehuman), released under CC0 1.0.
+How they walk is captured from people: the data used in this project was obtained from
+mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217 (Carnegie Mellon
+University Graphics Lab Motion Capture Database; free to use, also in products that are sold,
+but not to be resold as motion data; BVH conversion by B. Hahne). Trials: see GAITS in
+tools/street/people.py.
 
 examples/world/traces.txt: the searched sea floor, the 7th arc and the finds of flight MH370
 are taken from mh370-open-search-map (github.com/lilani-dk/mh370-open-search-map), CC BY 4.0,

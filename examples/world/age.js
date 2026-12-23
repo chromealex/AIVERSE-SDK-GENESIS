@@ -13,13 +13,14 @@ const PLATES = 128, decode = b => { const a = b * 2 / 255 - 1.00392; return Math
 const halves = v => { const half = new Uint16Array(v.length), f = new Float32Array(1), n = new Int32Array(f.buffer); for (let i = 0; i < half.length; i++) { f[0] = v[i]; const x = n[0], e = (x >> 23 & 255) - 112; half[i] = e <= 0 ? 0 : x >> 16 & 0x8000 | e << 10 | x >> 13 & 1023; } return new Uint8Array(half.buffer); };
 
 // The plates of a planet (docs/planet-time.md): turns of every plate by age, the maps of drift.jpg, whose first half lies in the places of today.
-async function plates(base, z, map, sheets) {
-  const d = await (await fetch(base + 'evolution/drift.json')).json(), [w, h] = d.cell, [sheet, names] = await Promise.all([picture(base + 'evolution/drift.jpg'), exact(base + 'evolution/plates.png')]);
+const drifts = base => { const all = Promise.all([fetch(base + 'evolution/drift.json').then(r => r.json()), picture(base + 'evolution/drift.jpg'), exact(base + 'evolution/plates.png')]); all.catch(() => {}); return all; };
+async function plates(files, z, map, sheets) {
+  const [d, sheet, names] = await files, [w, h] = d.cell;
   const W = names.width, H = names.height, rgba = pixels(names, W, H), id = new Uint8Array(W * H); for (let i = 0; i < id.length; i++) id[i] = rgba[i * 4]; map(4, W, H, id);
-  // Sheets of 2 x 2 degrees wherever the plate has any ground; the shader cuts them to the plate.
+  // Sheets of 2 x 2 degrees wherever the plate has any ground or has it two cells away: the shader tears the edge by less and cuts them to the plate.
   const S = 2, out = [], corner = (i, j, p) => { const a = (90 - j * S) * Math.PI / 180, o = (i * S - 180) * Math.PI / 180, c = Math.cos(a); out.push(c * Math.cos(o), Math.sin(a), -c * Math.sin(o), p); };
   const list = []; for (let j = 0; j < 180 / S; j++) for (let i = 0; i < 360 / S; i++) {
-    const has = new Set(); for (let y = Math.floor(j * S * H / 180); y < (j + 1) * S * H / 180; y++) for (let x = Math.floor(i * S * W / 360); x < (i + 1) * S * W / 360; x++) { const p = id[y * W + x]; if (p < d.plates) has.add(p); }
+    const has = new Set(); for (let y = Math.max(0, Math.floor(j * S * H / 180) - 2); y < Math.min(H, (j + 1) * S * H / 180 + 2); y++) for (let x = Math.floor(i * S * W / 360) - 2; x < (i + 1) * S * W / 360 + 2; x++) { const p = id[y * W + (x + W) % W]; if (p < d.plates) has.add(p); }
     for (const p of has) list.push([p, i, j]); }
   list.sort((a, b) => a[0] - b[0]);
   for (const [p, i, j] of list) for (const [x, y] of [[i, j], [i, j + 1], [i + 1, j], [i + 1, j + 1]]) corner(x, y, p);
@@ -51,9 +52,10 @@ async function open(story, base, tell, lay, spread, spin) {
   let live = false; const kept = new Map(), later = (key, f) => { if (live) return f(); kept.set(key, f); return 1; };
   const send = s => later('numbers', () => tell(s)), map = (k, w, h, b) => { const c = live ? b : b.slice(); return later('map' + k, () => lay(k, w, h, c)); };
   const sheets = spread && ((b, n) => later('sheets', () => spread(b, n))), turns = spin && ((q, n, fine) => { const c = live ? q : q.slice(); return later('turns', () => spin(c, n, fine)); });
-  const d = story.data, [w, h] = d.cell, globe = await (await fetch(base + 'globe/globe.json')).json(), measured = globe.color === 'measured';
-  const [sheet, ground, colour, raw] = await Promise.all([picture(base + 'evolution/maps.jpg'), picture(base + 'globe/ground.jpg'), measured ? picture(base + 'globe/color.jpg') : null, fetch(base + 'globe/height.bin').then(r => r.blob())]);
-  const z = await GenesisTime.heights(raw), drift = d.drift && sheets ? await plates(base, z, map, sheets) : null;
+  // All files at once: one after another they took a quarter of a minute. The maps of still continents are not needed beside those that move.
+  const d = story.data, [w, h] = d.cell, moves = d.drift && sheets ? drifts(base) : null, globe = await (await fetch(base + 'globe/globe.json')).json(), measured = globe.color === 'measured';
+  const [sheet, ground, colour, raw] = await Promise.all([moves ? null : picture(base + 'evolution/maps.jpg'), picture(base + 'globe/ground.jpg'), measured ? picture(base + 'globe/color.jpg') : null, fetch(base + 'globe/height.bin').then(r => r.blob())]);
+  const z = await GenesisTime.heights(raw), drift = moves ? await plates(moves, z, map, sheets) : null;
   if (!drift) { if (sheets) sheets(null, 0); map(0, z.w, z.h, halves(z.v)); }
   const W = Math.min(2048, (colour || ground).width), tone = pixels(ground, W, W / 2), rgb = colour ? pixels(colour, W, W / 2) : tone.slice(); for (let i = 0; i < tone.length; i += 4) rgb[i + 3] = tone[i + 2];
   map(3, W, W / 2, rgb);
@@ -77,6 +79,7 @@ async function open(story, base, tell, lay, spread, spin) {
     base,
     /// May one go down to the ground of this moment? Not while it melts, grows, or lies under a deck of sulphur clouds; age.js draws those from afar.
     get solid() { return !!want && want[3] > .995 && want[7] < .02 && want[11] < .02 && want[21] < .01 && want[24] < .01 && want[25] < .01; },
+    get why() { return !want ? 'soon' : want[7] >= .02 ? 'melt' : want[3] <= .995 || want[24] >= .01 ? 'grow' : want[11] >= .02 ? 'steam' : want[21] >= .01 ? 'cloud' : 'melt'; },
     get settled() { return settled; }, get t() { return aim; },
     /// The moment as shown, for then.js: the maps of the cell and what they are laid on.
     parts: () => ({ id: d.id, nowGyr: d.nowGyr, state: story.at(aim), globe, cell: [w, h], now: now.slice(), z, tone: { w: W, h: W / 2, rgba: tone }, air: [...want.slice(32, 39)], photo: want[22],

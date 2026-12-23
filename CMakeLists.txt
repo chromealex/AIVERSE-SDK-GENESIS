@@ -592,6 +592,8 @@ add_test(NAME atlas_lamp COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 set_tests_properties(atlas_lamp PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_touch COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/touch.py")
 add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
+add_test(NAME site_address COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/address.py")
+set_tests_properties(site_address PROPERTIES SKIP_RETURN_CODE 77)
 set_tests_properties(atlas_detail PROPERTIES SKIP_RETURN_CODE 77)
 # The sound of the site: its labels, words, files and sums (needs node for the sums).
 add_test(NAME site_sound COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/sound.py")
@@ -632,6 +634,7 @@ add_executable(world_dive examples/world/dive_check.cpp)
 target_include_directories(world_dive PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_dive COMMAND world_dive)
 add_test(NAME world_holes_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/holes.py" --check)
+add_test(NAME world_galaxies_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/galaxies.py" --check)
 add_test(NAME world_neutrons_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/neutrons.py" --check)
 add_test(NAME world_systems COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/world/systems.py" --check)
 # Boiling granules of the Sun (docs/world-viewer.md).

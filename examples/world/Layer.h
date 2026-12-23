@@ -66,7 +66,11 @@ struct Frame {
     } column;
     /// The shadows of this frame are kept from one to the next: what stands near throws one, whether it is in the picture or not, as long as its tile is.
     bool kept=false;
+    /// The nested maps that will be drawn this frame, known before prepare(): a layer with many bodies sorts them by map there.
+    Column maps[4]; int mapCount=0;
 
+    /// Does a thing `metres` in size at a place of the scene throw its shadow into the map that is drawn now, and is it more than a dot there?
+    bool falls(const float* scene, double metres) const { return column.half>1e299 || (metres>column.texel*.75 && column.meets(toBodyAxis({scene[0],scene[1],scene[2]})*unit,metres)); }
     /// How much a ball (metres from the body's centre) is needed now: 1 in the picture or a fifth of its width beside it, .35 out of it but so near
     /// that a turn of the head shows it, 0 not at all. Fine details load where it is above 0 and go once it has been 0 for kIdle seconds and
     /// something coarser stands in their place, so a look aside and back loads nothing anew. The coarse ones never go for this reason.

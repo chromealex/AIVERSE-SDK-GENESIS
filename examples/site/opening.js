@@ -7,7 +7,7 @@
 'use strict';
 if (window.GENESIS_SCENE !== 'new') return;
 const box = document.querySelector('#top'), still = document.querySelector('#still'), all = window.GENESIS_OPEN || {}, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const phone = matchMedia('(max-width:820px),(max-height:500px)').matches, low = innerHeight < 501, [, atlas, id] = /^#?(atlas\/)?([\w-]*)$/.exec(decodeURIComponent(location.hash)) || [0, 0, '?'];
+const phone = matchMedia('(max-width:820px),(max-height:500px)').matches, low = innerHeight < 501, [, atlas, id, spot] = /^#?(atlas\/)?([\w-]*)(@.*)?$/.exec(location.hash) || [0, 0, '?'];      // spot: a link to a place (address.js), the picture of its world stands until the scene is there
 if (phone) box.classList.add('phone', ...(atlas || id === 'mine' ? [] : ['slim', ...(low ? ['low'] : [])]));
 let name = id || 'earth', turn = '', at = all[name];
 if (name === 'earth' && at) {      // one of 24, by where the Sun stands now: the page opens as far east of it as the scene does
@@ -16,7 +16,7 @@ if (name === 'earth' && at) {      // one of 24, by where the Sun stands now: th
   turn = '-' + k; at = { ...at, lon: k * 15 - 180, real: true };
 }
 if (!at || atlas) return;
-const src = 'open/' + name + turn + '.webp' + (window.GENESIS_V || ''); window.GENESIS_OPENING = { id: name, src, ...at };
+const src = 'open/' + name + turn + '.webp' + (window.GENESIS_V || ''); window.GENESIS_OPENING = { id: name, src, ...at, ...(spot ? { spot: true } : {}) };
 // The place of the world: the sums of middle() in explore.js, before there is anything to measure.
 const w = innerWidth, h = innerHeight; let x, y, r;
 if (phone && low) { const l = Math.max(w * .46, 330); r = Math.max(50, Math.min((h - 114) / 2 - 4, (w - 70 - l) / 2)); x = w - 64 - r; y = (h - 34) / 2; }

@@ -69,6 +69,8 @@
 - «Челленджер» и «Колумбия»: отчёты комиссии Роджерса (1986) и CAIB (2003), общественное достояние США.
 - Земля в местах землетрясений (`examples/world/plots`): изменённые данные Copernicus Sentinel-2 (2025–2026), классы [ESA WorldCover 2021](https://esa-worldcover.org) (© ESA WorldCover project, содержит изменённые данные Copernicus Sentinel), CC BY 4.0. Планы построек из Overture Maps (© OpenStreetMap contributors, ODbL).
 - Звёзды общей сцены (`examples/world/data/stars.bin`): каталог [HYG 4.1](https://github.com/astronexus/HYG-Database), David Nash. CC BY-SA 4.0, наш файл тоже.
+- Другие галактики (`examples/world/galaxies/galaxies.bin`): обзор 2MRS (Huchra и др., 2012) и каталог близких галактик (Караченцев и др., 2013) через NASA HEASARC, позиционные углы из [OpenNGC](https://github.com/mattiaverga/OpenNGC) (Mattia Verga). CC BY-SA 4.0, наш файл тоже. Дальше края каталога галактики нарисованы.
+- Рисунки дисков галактик (`examples/world/galaxies/galaxies.webp`): снимки 16 галактик [Sloan Digital Sky Survey](https://www.sdss.org), CC BY 4.0, изменены: убраны звёзды переднего плана, диски повёрнуты плашмя, уменьшены.
 - Млечный Путь общей сцены (`examples/world/data/milkyway.jpg`): тот же автор, источник и лицензия, что выше.
 
 ## Земля

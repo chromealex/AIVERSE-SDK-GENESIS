@@ -953,8 +953,15 @@ def kelp(k=None):  # stands in until Terra grows it: a stalk of Macrocystis with
 
 @kind
 def seagrass():  # stands in until Terra grows it: Posidonia oceanica
-    k = Skin((.05, .09, .02), (.05, .09, .02), (.05, .09, .02), deep=.0006); k.leaf((.045, .095, .018), (.11, .13, .035), (.20, .13, .06), ribs=7, wavy=0); m = Mesh(); r = np.random.default_rng(1); t = np.linspace(0, 1, 8)
-    for i in range(46): a = 2.4 * i; d = .32 * math.sqrt(i / 46); l = .45 + .35 * r.random(); b = r.random() * 6.28; lean = r.normal(0, .22, 2); c = np.stack([d * math.cos(a) + lean[0] * l * t**2, l * t * (1 - .12 * t), d * math.sin(a) + lean[1] * l * t**2], -1); x = np.array([math.cos(b), 0, math.sin(b)]) * .0048; p = np.stack([c - x * (1 - .5 * t**6)[:, None], c + x * (1 - .5 * t**6)[:, None]], 1); m.grid(p, fin_uv(*np.broadcast_arrays(np.array([0, 1.])[None], t[:, None])), np.broadcast_to(t[:, None], (8, 2)), 2)
+    k = Skin((.05, .09, .02), (.05, .09, .02), (.05, .09, .02), deep=.0006); k.leaf((.045, .095, .018), (.11, .13, .035), (.20, .13, .06), ribs=7, wavy=0); m = Mesh(); r = np.random.default_rng(1); t = np.linspace(-.2, 1, 17); g = np.maximum(t, 0)  # below 0: roots in the sand, y = 0 is the bed
+    for s in range(9):  # shoots, five or six leaves from one sheath each: a leaf alone in the sand looks cut off
+        a = 2.4 * s; o = .32 * math.sqrt((s + .3) / 9); at = np.array([o * math.cos(a), o * math.sin(a)]) + r.normal(0, .02, 2); w = r.random() * 6.28
+        for q in range(5 + s % 2):
+            l = .45 + .35 * r.random(); b = w + r.normal(0, .35); lean = r.normal(0, .22, 2); side = (q - 2.3) * .0035; f = np.array([-math.sin(w), math.cos(w)]) * side; out = 1 + 5 * np.minimum(g, .3)
+            c = np.stack([at[0] + f[0] * out + lean[0] * l * g**2, l * t * (1 - .12 * g), at[1] + f[1] * out + lean[1] * l * g**2], -1); x = np.array([math.cos(b), 0, math.sin(b)]) * .0048; p = np.stack([c - x * (1 - .5 * g**6)[:, None], c + x * (1 - .5 * g**6)[:, None]], 1)
+            m.grid(p, fin_uv(*np.broadcast_arrays(np.array([0, 1.])[None], g[:, None])), np.broadcast_to(g[:, None], (17, 2)), 2)
+        h = np.array([-.09, -.02, .025, .055, .075]); e = np.array([.010, .013, .011, .008, .005]); u = np.linspace(0, 2 * math.pi, 7)  # the brown sheath of old leaf bases, half in the sand
+        p = np.stack([at[0] + e[:, None] * np.cos(u), np.repeat(h[:, None], 7, 1), at[1] + e[:, None] * np.sin(u)], -1); m.grid(p, fin_uv(*np.broadcast_arrays((u / 6.2832)[None], np.linspace(1, .93, 5)[:, None])), np.zeros((5, 7)), 2)
     return m, k, (1, .4, .12)
 
 

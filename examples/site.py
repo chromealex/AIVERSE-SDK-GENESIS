@@ -35,6 +35,8 @@ ROOT = HERE.parent
 LIVE = "live"                                      # fresh orbits, written every day by .github/workflows/sky.yml
 MOON, OLD = "moon", "genesis"                      # the lunar demo's folder; where the site lived until Dec 22 2026
 SHELF = "cities"                                   # the branch with what does not fit into the site: cities, heights, heavy models
+AHEAD = re.compile(r"\(\?<[=!]|\bstatic\s*\{")
+PAST = "bygone"                                    # world/bygone/ of the viewer: animals of the Earth's past, asked for in their own age
 ROOM = 950                                         # MB: GitHub Pages takes a gigabyte, and a day of work adds tens of megabytes
 MOVED = """<!DOCTYPE html><html lang="ru"><meta charset="utf-8"><title>GENESIS</title><meta http-equiv="refresh" content="1;url={to}">
 <script>location.replace("{to}"+location.search+location.hash)</script><a href="{to}">Сайт GENESIS переехал</a></html>
@@ -392,6 +394,7 @@ def build(a):
             f.unlink()
     for model in (m for d in ("craft/models", "world/walk", "places/models") for m in (a.out / d).glob("*.glb")):      # packed under the same name: craft.js and world.js see it by the first bytes
         model.write_bytes(gzip.compress(model.read_bytes(), 9, mtime=0))
+    past = (a.out / "world" / PAST).exists()
     address = away(a.out, a.models, a.keep_models)
     walks = {c["slug"]: {"slug": c["slug"], "live": STROLLS[c["slug"]], "cast": c["cast"], "surfaceC": c["surfaceC"], "environment": c["environment"]} for c in cards
              if c.get("cast") and c["slug"] in STROLLS and (a.world / "walk" / f"{STROLLS[c['slug']]}.json").exists()}
@@ -403,7 +406,7 @@ def build(a):
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
-            "cities": a.cities, "peaks": a.peaks, "models": address, "forge": bool(a.model), "alien": (a.out / "world" / "animals" / "aera.drifter.glb.gz").exists(), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
+            "cities": a.cities, "peaks": a.peaks, "models": address and address + "models/", "past": address and past and address + PAST + "/", "forge": bool(a.model), "alien": (a.out / "world" / "animals" / "aera.drifter.glb.gz").exists(), "places": (places / "places.js").exists(), "pages": {"toi-715-b": "toi-715b/"} if a.showcase else {},
              "herds": (a.out / "world" / "animals" / "fauna.json").exists(),
              "walks": list(walks), "gravity": slider(a.atlas)}
     (a.out / "site.js").write_text("window.SITE=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8")
@@ -416,7 +419,8 @@ def build(a):
 def heavy(out):
     """Models that only a visit close up asks for, {name in the branch: file of the site}: spacecraft and whole wrecks. The light twins of wrecks and the
     probes of the first picture (*.glb.gz) stay in the site."""
-    return {f"models/{d}/{f.name}": f for d in ("craft", "places") for f in sorted((out / d / "models").glob("*.glb"))}
+    return {**{f"models/{d}/{f.name}": f for d in ("craft", "places") for f in sorted((out / d / "models").glob("*.glb"))},
+            **{f"{PAST}/{f.relative_to(out / 'world' / PAST).as_posix()}": f for f in sorted((out / "world" / PAST).rglob("*")) if f.is_file()}}      # animals of the Earth's past
 
 
 def blobs(files):
@@ -430,12 +434,12 @@ def shelf():
     git = lambda *a: subprocess.run(["git", *a], cwd=ROOT, check=True, capture_output=True, text=True).stdout
     git("fetch", "--depth", "1", "origin", SHELF)
     commit = git("rev-parse", "FETCH_HEAD").strip()
-    return commit, {name: head.split()[2] for head, name in (line.split("\t") for line in git("ls-tree", "-r", commit, "models/").splitlines())}
+    return commit, {name: head.split()[2] for head, name in (line.split("\t") for line in git("ls-tree", "-r", commit, "models/", PAST + "/").splitlines())}
 
 
 def away(out, address, keep=False):
     """GitHub Pages holds a gigabyte: the heavy models lie in the branch `cities`, and the site asks for them at the address of a commit, so that a build
-    always gets its own models. Returns that address."""
+    always gets its own models. Returns that address: models/ and bygone/ lie under it."""
     if not address:
         return None
     files = heavy(out)
@@ -446,7 +450,7 @@ def away(out, address, keep=False):
     if not keep:
         for f in files.values():
             f.unlink()
-    return f"{address}{commit}/models/"
+    return f"{address}{commit}/"
 
 
 def push_models(a):
@@ -530,7 +534,7 @@ def stamp(out, engine):
     # Which build a screenshot shows: the commit and the time, small in the corner of every page.
     head = subprocess.run(["git", "rev-parse", "--short=7", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     when = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3))).strftime("%d.%m.%Y %H:%M")
-    mark = f'<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.5;mix-blend-mode:difference">{when} · {head} · {engine}</small>\n'
+    mark = f'<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.85;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 5px #000">{when} · {head} · {engine}</small>\n'
     for p in pages:
         text = own.sub(lambda m: m.group(1) + v + '"', p.read_text(encoding="utf-8"))
         text = text.replace("<head>", f"<head><script>window.GENESIS_V='{v}';window.GENESIS_PAIR='{pair}';window.GENESIS_PACKED=true</script>", 1)
@@ -545,6 +549,9 @@ def publish(a):
         raise SystemExit(f"{a.out} is not a built site")
     broken = [str(f.relative_to(a.out)) for f in sorted(a.out.rglob("*.js")) if "three" not in f.parts and (re.search(rb"^(<<<<<<< |>>>>>>> )", f.read_bytes(), re.M)
               or f.parent.name == "lang" and subprocess.run(["node", "--check", str(f)], capture_output=True).returncode)]
+    old = [str(f.relative_to(a.out)) for f in sorted(a.out.rglob("*")) if f.suffix in (".js", ".html") and MOON not in f.parts and AHEAD.search(f.read_text(encoding="utf-8", errors="replace"))]
+    if old:                                        # one such place and Safari before 16.4 drops the whole file: an iPad showed an empty page
+        raise SystemExit("not published, Safari before 16.4 cannot read (?<= or (?<! or static {} in: " + ", ".join(old))
     if broken:                                     # a merge left half done takes a language or the whole page away
         raise SystemExit("not published, these scripts are broken: " + ", ".join(broken))
     source = git("rev-parse", "--short", "HEAD")
