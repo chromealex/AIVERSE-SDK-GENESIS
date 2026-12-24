@@ -411,10 +411,11 @@ void main(){ vec3 d=normalize(vRay), eye=vec3(0.,sRidge.x,0.); float R=sX.w, b=d
   vec3 up=n, east=normalize(cross(pole,n)); float m=dot(up,S0()), open=cloudLit(d*(t/sY.w),1.); vec3 Es=airSunAt(R,m)*open, sky=airSky(m), hL, hT; airThrough(d,t,hL,hT);
   float face=max(dot(normalize(up-east*.75),S0()),0.); vec3 white=vec3(.74,.78,.80)*.3183*(Es*max(m,0.)+sky), wall=vec3(.055,.085,.095)*.3183*(Es*face*1.6+sky), silt=vec3(.215,.180,.128)*.3183*(Es*max(m,0.)+sky);
   float show=sColumns[5].w*mix(.15,1.,smoothstep(4.,17.,gap/wide)), rough=max(wide*3.,5000.), blot=mix(.52,1.,smoothstep(14000.,5000.,wide))*(.6*grain(vec3(Y/(rough*1.5),s/rough+wave0*9.,2.))+.4*grain(vec3(Y/(rough*.45),s/(rough*.4)+wave0*5.,4.)))+.52*(1.-mix(.52,1.,smoothstep(14000.,5000.,wide))),
+    // white: a pixel from afar holds more than the crest, and brighter than a cloud it would shine through one.
     // seen: from tens of thousands of kilometres every other wave is left out, else the planet looks scratched all over; they come back on the way down.
     // Hollows keep their water, so the bed shows in patches with a ragged edge; the foam trails behind in rags, longer where the crest has broken.
     reach=max(26000.*min(w,1.6),3.2*wide)/w, seen=mix(1.,smoothstep(.56,.44,dice(id,6u)),smoothstep(5000.,14000.,wide)), power=smoothstep(.40,.88,high)*seen, rag=smoothstep(-reach,-min(2000.,reach*.3),u)*smoothstep(.36,.60,blot+.16*smoothstep(-reach*.6,-reach*.15,u)), tail=smoothstep(-100.,900.,u)*exp(-max(s,0.)/(7000.*min(w,2.2)))*smoothstep(.45,.72,blot*.7+.3*part), aB=max(bare*(.62+.38*smoothstep(.30,.50,blot)),rag*smoothstep(-1500.,-2600.,u)*.9)*mix(.94,.45,smoothstep(2.5,7.,w))*smoothstep(.05,.4,T), aS=slope*.85, aW=clamp(crest*.95*(.30+.62*part)+foam*(.12+.55*part)+tail*.45,0.,.95);
-  silt*=mix(.55,1.1,smoothstep(.34,.62,blot)); aB*=power; aS*=mix(.22,1.,power); aW*=mix(.10*smoothstep(9000.,2500.,wide),1.,power)*mix(1.,.74,smoothstep(8000.,20000.,wide)); vec3 L=silt*aB; float al=aB; L=mix(L,wall,aS); al=mix(al,1.,aS); L=L*(1.-aW)+white*aW; al=al*(1.-aW)+aW; show*=mix(seen,1.,.12); al*=show; L*=show; if(al<.004) discard;
+  silt*=mix(.55,1.1,smoothstep(.34,.62,blot)); white*=mix(1.,.62,smoothstep(500.,4000.,wide)); aB*=power; aS*=mix(.22,1.,power); aW*=mix(.10*smoothstep(9000.,2500.,wide),1.,power)*mix(1.,.74,smoothstep(8000.,20000.,wide)); vec3 L=silt*aB; float al=aB; L=mix(L,wall,aS); al=mix(al,1.,aS); L=L*(1.-aW)+white*aW; al=al*(1.-aW)+aW; show*=mix(seen,1.,.12); al*=show; L*=show; if(al<.004) discard;
   o=vec4(rtsEncodeScene((L/al)*hT+hL)*al,al); }
 )";
 };
