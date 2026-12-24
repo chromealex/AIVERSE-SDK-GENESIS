@@ -359,6 +359,12 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(world_made PRIVATE Threads::Threads)
     add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     set_tests_properties(world_made PROPERTIES TIMEOUT 300)
+    # Plants from the numbers of an invented planet: storeys, lineages, bodies that grow (src/Herbarium.h, docs/flora.md).
+    add_executable(flora_herbarium tests/Herbarium.cpp)
+    target_include_directories(flora_herbarium PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(flora_herbarium PRIVATE Threads::Threads)
+    add_test(NAME flora_herbarium COMMAND flora_herbarium)
+    set_tests_properties(flora_herbarium PROPERTIES TIMEOUT 300)
     # Unique places of invented planets: towers, canyons, lone volcanoes, drawn into the ground from the seed (examples/planet/Vistas.h).
     add_executable(planet_vistas tests/PlanetVistas.cpp examples/planet/Open.cpp)
     target_include_directories(planet_vistas PRIVATE "${CMAKE_SOURCE_DIR}/src")
