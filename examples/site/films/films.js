@@ -87,13 +87,14 @@ window.GenesisFilms = async o => {
     e.innerHTML = go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join(''); at.spots.hidden = false;
   }
   function visit(k) {
-    if (!at || !at.world.film) return; const v = at.view, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
+    // `v` is the view of the page, `world` the scene behind it.
+    if (!at || !at.world.film) return; const v = at.view, world = v.view || v, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
     // The way there takes some ten seconds; the wave is then so far that one sees all of it, and comes in half a minute.
-    if (k === 'wave') { const q = v.surge && v.surge(at.world.id, 5200, 10); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: 70, tilt: 88 }); }
+    if (k === 'wave') { const q = world.surge && world.surge(at.world.id, 5200, 10); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: 70, tilt: 88 }); }
     // Over the clouds, and from far north: there the disc lies along the horizon, at the equator it would stand upright.
     // Along the great trench low over its floor; along the narrow one between its walls; over the edge of the dish.
     // Into the station and through it (world/Deck.h): one movement of the camera each.
-    if (['hangar', 'shaft', 'reactor', 'out'].includes(k)) { if (v.deck) v.deck(k, at.world.id); return; }
+    if (['hangar', 'shaft', 'reactor', 'out'].includes(k)) { if (world.deck) world.deck(k, at.world.id); return; }
     if (k === 'trench') v.go({ lat: 0, lon: 50, heading: 90, distance: 1900, tilt: 80 });
     if (k === 'run') v.go({ lat: 24, lon: 90, heading: 0, distance: 170, tilt: 80 });
     if (k === 'dish') v.go({ lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 });
