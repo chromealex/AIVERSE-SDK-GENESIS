@@ -114,7 +114,7 @@ public:
         // and is not left in open water with nothing in sight.
         const double was=bed_, above=height_-was; bed_=ground(to_);
         if (led_ && !air()) { const double to=std::max(stay_,bed_+kClear); height_=height_<to || height_-to<.01 ? to : height_+(to-height_)*(1-std::exp(-dt*2)); }      // a coarse bed had lifted it: down without a jump
-        else if (known_ && !air() && !lifting_ && bed_!=was) {      // by a little, as with every finer tile, it goes softly: in one frame that was a knock
+        else if (known_ && !air() && !lifting_ && !awaiting() && bed_!=was) {      // by a little, as with every finer tile, it goes softly: in one frame that was a knock
             const double by=(bed_-was)*std::clamp((60-above)/45,0.,1.); if (std::fabs(by)<3) owed_+=by; else height_=std::min(height_+by,std::max(-.6,height_));
         }
         if (owed_!=0) { const double part=std::fabs(owed_)<1e-3 || air() ? owed_ : owed_*(1-std::exp(-dt*4)); if (!air()) height_=std::min(height_+part,std::max(-.6,height_)); owed_-=part; if (bed_+kClear>height_) owed_=std::max(0.,owed_-(bed_+kClear-height_)); }
