@@ -175,8 +175,8 @@ function float(g) {
 /// From where the film has come to, straight down out of space to the herd, round it, and up a little before the film takes over again. g: 0..1, C.ground(). One even breath down: nothing is hidden on the way, the sky over the place is clear.
 const STAY = C.CLOUD[1] - C.CLOUD[0], HIGH = 1.59e6, FAIR = 1500;
 function pose(v, g) {
-  const t = g * STAY, even = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, down = even(-1.2, 9), up = clamp((t - STAY + 1.8) / 1.8, 0, 1) ** 2, far = Math.exp(Math.log(HIGH) * (1 - down) + Math.log(24 - 4 * g) * down) * Math.exp(up * Math.log(5));
-  return { body: v.spot.body, lat: v.spot.lat, lon: v.spot.lon, distance: far * hand.near, tilt: clamp(82 * even(3.4, 9.6) - 10 * up + hand.tilt, 0, 86), heading: 255 + 30 * even(0, 9) + 30 * g + hand.turn };
+  const t = g * STAY, even = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, down = even(-1.2, 9), up = clamp((t - STAY + 1.8) / 1.8, 0, 1) ** 2, far = Math.exp(Math.log(HIGH) * (1 - down) + Math.log(28 - 4 * g) * down) * Math.exp(up * Math.log(5));
+  return { body: v.spot.body, lat: v.spot.lat, lon: v.spot.lon, distance: far * hand.near, tilt: clamp(83 * even(3.4, 9.6) - 10 * up + hand.tilt, 0, 86), heading: 240 + 30 * even(0, 9) + 24 * g + hand.turn };
 }
 function part() { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
   view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
