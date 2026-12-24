@@ -70,6 +70,7 @@ public:
     void give(gfx::Device& dev, int, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override { if (t==kGasTape) tape_.take(dev,bytes,size); }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
+        clock_=f.seconds;
         const auto i=bodies_.find(f.body); if (i==bodies_.end() || !wanted(i->second,f)) return;
         if (i->second.id=="triton" && f.altitude<6e5) gasFor_=f.body;
         noise_.step(dev,instant_ ? 1<<20 : 3);
@@ -101,7 +102,7 @@ public:
         if (after_) after_();
         if (inside_>.02) { dev.setPipeline(grain_); dev.setUniforms(0,&u_,sizeof(u_)); dev.draw(std::uint32_t((phone_ ? 500 : 1800)*inside_)*6); }
     }
-    double ready() const override { return asked_ ? noise_.share() : 1; }
+    double ready() const override { return asked_ && clock_-looked_<1 ? noise_.share() : 1; }      // nobody waits for the jets of a moon that is left behind
     void shutdown(gfx::Device& dev) override {
         noise_.shutdown(dev); tape_.shutdown(dev); drop(dev,small_); half_=-1;
         for (auto* p:{&dust_,&gas_,&lava_,&grain_,&spray_,&ring_,&dustSmall_,&lay_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
@@ -121,7 +122,7 @@ private:
     // drift: the lattice of the grains, its side; axis: their way, length of a streak; tint: gravity, picture's size
     struct Moon { std::string id; std::vector<Item> items, lakes, smoke, spray; std::map<std::pair<int,int>,double> heights; };
 
-    Height height_; std::function<void()> after_; bool phone_, possible_=false, instant_=false, asked_=false;
+    Height height_; std::function<void()> after_; bool phone_, possible_=false, instant_=false, asked_=false; double clock_=0, looked_=-1e9;
     std::map<int,Moon> bodies_;
     Noise noise_;
     std::vector<gfx::ShaderHandle> shaders_;
@@ -141,7 +142,7 @@ private:
         if (m.id=="europa" && !possible_) return false;
         // The ring is wide: the planet itself may be small or behind the eye.
         const bool on=m.id=="saturn" ? f.pixels>12 && planet::length(f.eye)<4e9 : f.pixels>12;
-        asked_|=on; return on;
+        asked_|=on; if (on) looked_=f.seconds; return on;
     }
 
     void block(gfx::Device& dev, const Frame& f, int by=1) {
