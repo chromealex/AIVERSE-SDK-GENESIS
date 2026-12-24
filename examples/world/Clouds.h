@@ -105,6 +105,7 @@ public:
     /// The noise all clouds are made of, for what hangs from them.
     const Noise& noise() const { return noise_; }
     /// Fog and rain before the clouds, the same numbers as in the air of the body (CloudAir::weather).
+    void crystals(int body, const Crystals& c, double over) { const auto i=planets_.find(body); if (i!=planets_.end()) i->second->air.crystals(c,over); }
     void weather(int body, float4 mist, float4 fall, float4 tint) { const auto i=planets_.find(body); if (i!=planets_.end()) i->second->air.weather(mist,fall,tint); }
     const CloudSky* sky(int body) const { const auto i=planets_.find(body); return i==planets_.end() ? nullptr : &i->second->sky; }
     /// For stills: the weather of all planets this many seconds on.
