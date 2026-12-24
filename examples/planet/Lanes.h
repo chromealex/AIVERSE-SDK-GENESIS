@@ -8,7 +8,8 @@
 #if defined(__GNUC__) || defined(__clang__)
 #define GENESIS_LANES inline __attribute__((always_inline))
 #else
-#define GENESIS_LANES __forceinline
+// MSVC builds the checks only, never the page. Told to inline every operator it ran out of memory on one ground function.
+#define GENESIS_LANES inline
 #endif
 
 namespace genesis::planet {

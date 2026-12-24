@@ -6,7 +6,8 @@ import { chromium } from 'playwright'; import fs from 'node:fs';
 const [, , url, channel, secs, out, angle = 'd3d11-warp'] = process.argv; fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel, headless: false, args: [`--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-logging=stderr', ...(process.env.OPEN ? ['--disable-domain-blocking-for-3d-apis'] : [])], logger: { isEnabled: n => n === 'browser', log: (n, s, m) => { m = String(m); if (/ERROR|rror X|recompil|HLSL|Dynamic|watchdog/i.test(m) && !/<launching>|CONTEXT_LOST|CONSOLE/.test(m)) console.log('#', m.slice(0, 1500)); } } });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-page.on('console', m => { if (/warn|error/.test(m.type())) if (!/CONTEXT_LOST_KHR/.test(m.text())) console.log('>', m.text().slice(0, 900)); }); let faults = 0; page.on('pageerror', e => { if (faults++ < 5) console.log('!', e.message.slice(0, 300)); });
+let spoilt = ''; page.on('console', m => { if (/loseContext|WebGL2 context lost|a shader failed: .*error X/s.test(m.text())) spoilt ||= m.text().slice(0, 300);      // also after the last place, and before a page that began anew
+  if (/warn|error/.test(m.type())) if (!/CONTEXT_LOST_KHR/.test(m.text())) console.log('>', m.text().slice(0, 900)); }); let faults = 0; page.on('pageerror', e => { if (faults++ < 5) console.log('!', e.message.slice(0, 300)); });
 let pages = 0; page.on('framenavigated', f => { if (f === page.mainFrame()) { console.log('page', f.url()); if (/^http/.test(f.url())) pages++; }; });
 await page.addInitScript(() => {
   const P = WebGL2RenderingContext.prototype, T = window.T_ = { programs: [], holds: [], lost: [], none: 0, card: '' }, text = new WeakMap(), of = new WeakMap(), now = () => performance.now(), wrap = (n, f) => { const o = P[n]; P[n] = function (...a) { return f.call(this, o, a); }; };
@@ -42,5 +43,5 @@ if (all) {
   console.log('holds', JSON.stringify(all.holds.sort((a, b) => b[2] - a[2]).slice(0, 40)));
   all.programs.sort((a, b) => (b.ms ?? 1e9) - (a.ms ?? 1e9)).slice(0, 40).forEach((p, i) => { const f = p.src?.at(-1) || ''; console.log(i, p.ms === null ? 'NOT READY' : Math.round(p.ms) + ' ms', 'sent', Math.round(p.at), 'link', Math.round(p.link), 'length', (p.src || []).map(s => s.length).join('+'), f.slice(-160).replace(/\s+/g, ' ')); (p.src || []).forEach((s, k) => fs.writeFileSync(`${out}/${i}.${k}.glsl`, s)); });
 }
-const verdict = last && last.on && !last.halt && !gone && !missed.length; console.log(verdict ? 'GOOD: the scene stands and the browser kept the picture' : 'BAD: ' + (missed.length ? 'never came to ' + missed.join(', ') : 'the scene did not come up or lost the card')); process.exitCode = verdict ? 0 : 1;
+const verdict = last && last.on && !last.halt && !gone && !spoilt && !missed.length; console.log(verdict ? 'GOOD: the scene stands and the browser kept the picture' : 'BAD: ' + (missed.length ? 'never came to ' + missed.join(', ') : 'the scene did not come up or lost the card. ' + spoilt)); process.exitCode = verdict ? 0 : 1;
 await page.screenshot({ path: `${out}/page.png`, timeout: 20000 }).catch(e => console.log(e.message.slice(0, 100))); await browser.close();
