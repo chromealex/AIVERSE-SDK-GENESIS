@@ -63,7 +63,7 @@ private:
         base_=std::max(ground_->height(up_,4000),ground_->sea()>-1e30 ? ground_->sea()+90 : -1e30);
         if (const Wood* w=ground_->wood()) {
             wood_.emplace(*w); wood_->glade=0;
-            for (std::size_t k=0;k<w->kinds.size();++k) if (w->kinds[k].model==std::string_view("oak")) wood_->alone.push_back({normalize(up_*R_+east_*kTree[0]+north_*kTree[1]),int(k)});
+            for (std::size_t k=0;k<w->kinds.size();++k) if (w->kinds[k].model==std::string_view("oak")) wood_->alone.push_back({normalize(up_*R_+east_*kTree[0]+north_*kTree[1]),int(k),28,24});
         }
     }
     Spot spot(Vec d) const { if (dot(d,up_)<.99) return {}; Spot p; p.x=dot(d,east_)*R_; p.y=dot(d,north_)*R_; p.r=std::hypot(p.x,p.y); return p; }
