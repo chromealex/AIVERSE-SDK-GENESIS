@@ -802,7 +802,7 @@ void main() {
     }
     /// The tile in full takes the place of its draft. What it leaves is let go at the next chance: there is no device at hand here.
     void swap(Node& n) {
-        auto full=std::move(n.next); full->asked=n.asked; full->born=n.born; full->seen=n.seen; full->opened=n.opened; full->made=n.made+1;
+        auto full=std::move(n.next); full->asked=n.asked; full->stale=n.stale; full->born=n.born; full->seen=n.seen; full->opened=n.opened; full->made=n.made+1;
         graves_.push_back(std::move(n)); n=std::move(*full); ++epoch;
     }
     void bury(gfx::Device& dev) { for (auto& n:graves_) free(dev,n); graves_.clear(); }
