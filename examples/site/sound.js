@@ -318,6 +318,9 @@ function look(){
   const c=q('.credit');c.replaceChildren();if(p.credit){c.append(T('Источник:')+' ');const x=document.createElement('a');x.href=p.link;x.target='_blank';x.rel='noopener';x.textContent=p.credit;c.append(x);if(FILES[p.key])c.append('. '+T(FILES[p.key].cut?'Мы выровняли громкость и срезали самый низкий гул.':'Мы выровняли громкость.'));}
 }
 const slim=matchMedia('(max-width:1000px)'),open=x=>{card.hidden=!x;tell.setAttribute('aria-expanded',!!x);};
+// An iPhone switched to silent mutes sums of sound (Web Audio) along with the ringer, unless the page says that it plays like a film does (audioSession, iOS 16.4).
+// Only the film about the Universe says so, while it stands with its sound on; the quiet sounds of the worlds obey the switch.
+window.GENESIS_LOUD=yes=>{const s=navigator.audioSession,type=yes?'playback':'auto';try{if(s&&s.type!==type)s.type=type;}catch(e){}};
 let rest=0;
 function set(x){
   on=x;turn.setAttribute('aria-pressed',on);words();clearTimeout(rest);
@@ -332,7 +335,9 @@ knob.oninput=()=>{volume=+knob.value;if(on)out.gain.setTargetAtTime(volume*volum
 addEventListener('pointerdown',e=>{if(!card.hidden&&!box.contains(e.target))open(false);},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!card.hidden){e.stopPropagation();open(false);(slim.matches?turn:tell).focus();}},true);
 addEventListener('genesis:land',e=>{world=e.detail.world;look();});addEventListener('genesis:leave',()=>{world=null;look();});
-document.addEventListener('visibilitychange',()=>{if(ctx&&on)document.hidden?ctx.suspend():ctx.resume();});
+// After a call or another app an iPhone gives the sound back only to a finger that is lifted.
+const wake=()=>{if(ctx&&on&&!document.hidden&&ctx.state!=='running')ctx.resume().catch(()=>{});};for(const n of ['pointerup','touchend','click'])addEventListener(n,wake,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(ctx&&on)document.hidden?ctx.suspend():wake();});
 setInterval(look,250);words();if(T.onchange)T.onchange(words);if(T.words){T.words('sound/lang/');addEventListener('DOMContentLoaded',words);}
 api.site={box,look,get on(){return on;},set on(x){if(x!==on)set(!!x);}};
 })();
