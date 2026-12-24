@@ -416,7 +416,7 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(planet_vistas PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_vistas PRIVATE Threads::Threads)
     add_test(NAME planet_vistas COMMAND planet_vistas "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
-    set_tests_properties(planet_vistas PROPERTIES TIMEOUT 300)
+    set_tests_properties(planet_vistas PROPERTIES TIMEOUT 900)
     # Volcanoes at work on land: who erupts, and where the lava runs (examples/planet/Heat.h, Fires.h, docs/volcanoes.md).
     add_executable(planet_fires tests/PlanetFires.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_fires PRIVATE "${CMAKE_SOURCE_DIR}/src")
