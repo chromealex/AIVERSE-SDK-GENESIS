@@ -65,11 +65,11 @@ private:
         float3 along=own.lie-n*dot(own.lie,n); const float flat=length(along); along=flat>1e-3f ? along*(1/flat) : unit(cross(n,{1,0,0})); const float3 across=cross(along,n);
         const float slow=wave(at,26), quick=wave(at,71), lay=.80f+.20f*dice(2), side=.20f*slow+.16f*quick+.26f*(dice(3)-.5f), guard=dice(4)*dice(4)*dice(4);
         const float reach=style_.length*own.part*(.72f+.42f*dice(5)+.14f*slow+.35f*guard), wide=style_.width*(.30f+.70f*own.part)*(.70f+.55f*dice(6));
-        const float3 way=unit(along*lay+across*side), up=n*(.10f+.10f*dice(7)+.24f*guard), tip=(way+up)*reach; const float bend=(.05f+.05f*dice(2))*reach, tone=.94f+.09f*quick+.05f*slow;
-        const auto point=[&](float3 centre, float dx, float gain, float t) { Vertex v; v.pos=centre+across*(.5f*wide*dx); v.uv=uv; v.nrm=unit(n+across*(dx*.16f)+along*(.10f*t-.03f)); const auto g=std::uint32_t(std::clamp(gain*tone,0.f,1.f)*255+.5f); v.color=0xff000000u|g<<16|g<<8|g; for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
+        const float3 way=unit(along*lay+across*side), up=n*(.10f+.10f*dice(7)+.24f*guard), tip=(way+up)*reach; const float bend=(.05f+.05f*dice(2))*reach, tone=.90f+.12f*quick+.06f*slow+.20f*(dice(6)-.5f);      // locks throw no shadow on each other: a dark root and their own shades stand for it
+        const auto point=[&](float3 centre, float dx, float gain, float t) { Vertex v; v.pos=centre+across*(.5f*wide*dx); v.uv=uv; v.nrm=unit(n+across*(dx*.42f)+along*(.22f*t-.10f)); const auto g=std::uint32_t(std::clamp(gain*tone,0.f,1.f)*255+.5f); v.color=0xff000000u|g<<16|g<<8|g; for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
         const float3 foot=at-n*(.04f*reach+.0008f), mid=at+tip*.46f+n*bend; const float lean=.22f*quick, late=dice(1);
-        point(foot,-.42f,.86f,0); point(foot,.42f,.86f,0);
-        point(mid,-.84f,.90f,.46f); point(mid+n*(.28f*bend),-.31f,.90f,.46f); point(mid+n*(.32f*bend),.24f,.91f,.46f); point(mid,.81f,.91f,.46f);
+        point(foot,-.42f,.62f,0); point(foot,.42f,.62f,0);
+        point(mid,-.84f,.84f,.46f); point(mid+n*(.28f*bend),-.31f,.92f,.46f); point(mid+n*(.32f*bend),.24f,.95f,.46f); point(mid,.81f,.86f,.46f);
         point(at+tip*(.74f+.22f*late)+n*(bend*.6f),-.64f+lean,1.06f,.9f); point(at+tip+n*bend,.04f+lean,1.14f,1); point(at+tip*(.95f-.19f*late)+n*(bend*.7f),.61f+lean,1.08f,.9f);
     }
 
