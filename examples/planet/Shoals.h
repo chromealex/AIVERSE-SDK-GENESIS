@@ -71,6 +71,7 @@ private:
         Vec3<Exact> q=p; q.y=q.y*Exact(.22); const double fine=keep(.45,step); const Exact ripple=fine>0 ? Lattice::bump(q*Exact(1/.45),907u)*Exact(.035*fine) : Exact(0.);
         // Hollows: a third of the sea. What cuts them is as wide as the swells, so their shores wind.
         const Exact cut=part(1,310000,911u,.55)+part(0,38000,912u,.55)+part(2,5200,913u,.40)+part(1,700,914u,.16)+part(0,95,915u,.05);
+        const Exact fuzz=part(2,1.3,916u,.5)+part(0,.37,917u,.45)+part(1,.09,918u,.35);
         Form f; const Exact all=wide*Exact(.5)+mid*Exact(.6)+small; f.tone=wide+mid+small*Exact(1.5);
         for (int k=0;k<kLanes;++k) {
             const double low=std::clamp((cut.v[k]-kShore)/.42,0.,1.); double hollow=low*low*(3-2*low), mound=0;
@@ -78,8 +79,9 @@ private:
                 const Vec q=d[std::size_t(k)]-springs_[i].up; const double e=dot(q,springs_[i].east)*R_, n=dot(q,springs_[i].north)*R_, r=std::hypot(e,n); if (dot(d[std::size_t(k)],springs_[i].up)<0 || r>1500) continue;
                 hollow=std::max(hollow,1-soft(300,1500,r)); if (r>60 || step>4) continue;
                 // One field of warmth of all mouths; its edge is ragged, tongues of it run off with the water.
-                double cold=1; for (int o=0;o<kOutlets;++o) { const Outlet w=outletOf(int(i),o); const double far=std::hypot(e-w.east,n-w.north), to=far/(w.size*(7.5+2.5*std::sin(std::atan2(n-w.north,e-w.east)*3+o*1.7))); cold*=soft(.02,1.15,to*(1+.30*small.v[k]/.28)+.12*mid.v[k]); mound+=w.size*.45*std::exp(-far*far/(1.7*w.size*w.size)); }
-                f.mat[std::size_t(k)]=1-soft(.86,1,cold); f.skin[std::size_t(k)]=skin(cold);
+                double cold=1; for (int o=0;o<kOutlets;++o) { const Outlet w=outletOf(int(i),o); const double far=std::hypot(e-w.east,n-w.north), to=far/(w.size*(7.5+2.5*std::sin(std::atan2(n-w.north,e-w.east)*3+o*1.7))); cold=std::min(cold,to*(1+.30*small.v[k]/.28)+.12*mid.v[k]); mound+=w.size*.45*std::exp(-far*far/(1.7*w.size*w.size)); }
+                const double grain=fuzz.v[k]; cold=std::clamp(cold+.16*grain,0.,1.); f.mat[std::size_t(k)]=1-soft(.84,1,cold); f.skin[std::size_t(k)]=skin(cold); for (double& c:f.skin[std::size_t(k)]) c*=1+.45*grain;
+                mound+=.05*(1-soft(.5,1,cold))*(grain+.5);        // cushions a hand high
             }
             f.height.v[k]=std::min(-depth_*(1-.55*std::clamp(all.v[k],-1.,1.))+ripple.v[k],-.3*depth_)-deep_*hollow+mound; f.tone.v[k]-=1.2*hollow; f.low[std::size_t(k)]=hollow;
         }
