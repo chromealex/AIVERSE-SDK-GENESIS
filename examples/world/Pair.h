@@ -159,15 +159,15 @@ void main(){
   if(s1<=s0) discard;
   float dt=(s1-s0)/float(MARCH), jig=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uMore.y), left=1., mean=0.; vec3 sum=vec3(0.);
   // Gas near the star runs round faster; two copies of the pattern take turns, so that it is never wound up.
-  float ph=pTime.x, f2=fract(ph+.5), w=abs(2.*ph-1.), even=1./sqrt((1.-w)*(1.-w)+w*w), calm=clamp(1.15-3.6*pDisc.z/pDisc.y,.4,1.);     // a thick disc hides its own unrest
+  float ph=pTime.x, f2=fract(ph+.5), w=abs(2.*ph-1.), even=1./sqrt((1.-w)*(1.-w)+w*w), calm=clamp(1.15-3.6*pDisc.z/pDisc.y,.4,1.), thick=smoothstep(.08,.20,pDisc.z/pDisc.y);     // a thick disc hides its own unrest; its rim is no wall but a round shoulder in tatters
   for(int i=0;i<MARCH;i++){ float t=s0+dt*(float(i)+jig); vec3 p=e+d*t; float r=length(p.xz), x=r/pDisc.y; if(r<pDisc.x*.9) continue;
     float az=atan(-p.z,p.x), k=around(az), H=heightAt(x,k), y=p.y/H; if(abs(y)>1.7) continue;
     float fast=min(pow(1./max(x,.02),1.5),14.)*2.2, l=log(max(x,.004)); vec2 g=vec2(0.);
     for(int j=0;j<2;j++){ float A=az-fast*((j==0?ph:f2)-.5)+float(j)*1.7+l*1.2; vec3 v=vec3(cos(A)*.34,sin(A)*.34,l*1.1+p.y/r*1.3)+pTime.w+float(j)*.37;
       vec4 n0=textureLod(uGas,v,0.), n1=textureLod(uGas,v*vec3(2.,2.,3.7)+(n0.gab-.5)*.22,0.); g+=(j==0?1.-w:w)*(vec2(n0.a*.6+n0.g*.4,n1.a*.55+n1.g*.45)-.5); }
-    g*=even; float arms=cos(2.*(az+2.6*l-.6)), knot=(g.x*1.25+g.y)*calm+.10*arms*smoothstep(.15,.6,x);
+    g*=even; y/=mix(1.,sqrt(max(1.-pow(max(x-.45,0.)/.66,2.),.04)),thick); float arms=cos(2.*(az+2.6*l-.6)), knot=(g.x*1.25+g.y)*calm+.10*arms*smoothstep(.15,.6,x);
     float hit=smoothstep(.55,.92,x)*exp(-(k>0.?k*k*3.2:k*k*50.));
-    float rim=(1.-smoothstep(.55,1.04,x-knot*.34-hit*.10))*smoothstep(1.11,.96,x), den=exp(-2.*y*y)*rim*smoothstep(pDisc.x*.9,pDisc.x*1.25,r)*exp(knot*mix(2.,4.6,smoothstep(.1,.8,x))-.15);
+    float rim=(1.-smoothstep(.55,1.04,x-knot*.34-hit*.10))*smoothstep(1.11,mix(.96,.62,thick),x-thick*(g.x*.9+g.y*.6+.08)), den=exp(-2.*y*y)*rim*smoothstep(pDisc.x*.9,pDisc.x*1.25,r)*exp(knot*mix(2.,4.6,smoothstep(.1,.8,x))-.15);
     float cut=1.-exp(-den*dt/H*mix(5.,1.7+4.*(1.-calm),smoothstep(.1,.9,x))); if(cut<=0.) continue;
     float T=min(pHeat.y*pow(max(x,1e-4),-.75),pHeat.x)*(1.+knot*.42); T=mix(T,pHeat.z,clamp(hit*(.75+knot),0.,1.));
     vec3 I=ember(T)*exp(knot*1.5)*(.55+.45*exp(-y*y))*(1.+1.4*hit);

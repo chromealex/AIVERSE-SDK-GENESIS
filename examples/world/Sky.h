@@ -150,7 +150,7 @@ public:
             if(!end && view.galaxy<.02 && space.root(int(i))!=space.root(from) && space.root(int(i))!=space.root(to)) continue;
             if(!end) {
                 const bool sun=b.look==world::Body::Star && b.parent>=0;
-                const auto apart=[&](int j) { if(j>=0 && j!=int(i) && seen[std::size_t(j)].in) { const Seen& q=seen[std::size_t(j)]; if(sun && q.px<6) return; k*=smooth(12,30,gap(s,q)-q.px); } };      // suns that fall together keep their names: the page makes one of them
+                const auto apart=[&](int j) { if(j>=0 && j!=int(i) && seen[std::size_t(j)].in) { const Seen& q=seen[std::size_t(j)]; if(sun && (q.px<6 || s.far<q.far)) return; k*=smooth(12,30,gap(s,q)-q.px); } };      // suns that fall together keep their names: the page makes one of them, and so does a star in front of its neighbour
                 apart(b.parent); apart(to); apart(from); if(view.galaxy>.01 && b.parent>=0) k=0;
             }
             if(k<=.01) continue;
