@@ -24,8 +24,8 @@ PLACE = {"ra": 303, "dec": -17, "pc": 3.07e9, "turn": 0}                     # t
 
 # at: GM/c2 from the middle; light: against the Earth's, for the climate only
 PLANETS = [
-    {"id": "film-miller", "name": "Miller", "at": 40, "e": 0, "phase": .8, "mass": 1.57, "radius": 1.1, "light": .9, "day": 0, "tilt": 0, "color": "#5d7078", "bright": .2, "cloud": .34,
-     "surge": {"heightM": 1200, "hours": 1, "ridges": 99}, "clock": "steady", "air": {"pressurePa": 110000, "oxygenPpm": 0, "carbonDioxidePpm": 2500, "oceanPermille": 1000}},
+    {"id": "film-miller", "name": "Miller", "at": 40, "e": 0, "phase": .8, "mass": 1.57, "radius": 1.1, "light": .9, "day": 0, "tilt": 0, "color": "#5d7078", "bright": .2, "cloud": .62,
+     "shallow": (.5, 30), "soil": [.105, .108, .104], "sand": [.165, .166, .158], "surge": {"heightM": 1200, "hours": 1, "ridges": 99}, "clock": "steady", "air": {"pressurePa": 110000, "oxygenPpm": 0, "carbonDioxidePpm": 2500, "oceanPermille": 1000}},
     {"id": "film-mann", "name": "Mann", "at": 250, "e": .3, "phase": 2.1, "mass": .52, "radius": .806, "light": .42, "day": 134, "tilt": 9, "color": "#c3ccd2", "bright": .45, "cloud": .5,
      "vistas": "horn,valley", "soil": [.56, .66, .75], "sand": [.40, .48, .56], "rock": [.115, .125, .145], "haze": [860, 940, 1000], "air": {"pressurePa": 80000, "oxygenPpm": 0, "carbonDioxidePpm": 400, "oceanPermille": 300}},
     {"id": "film-edmunds", "name": "Edmunds", "at": 400, "e": .02, "phase": 4.4, "mass": .8, "radius": .94, "light": .95, "day": 27, "tilt": 14, "color": "#b08a66", "bright": .26, "cloud": .12,
@@ -191,6 +191,8 @@ def main():
             n["air"]["mieTint"] = q["haze"]
         if "vistas" in q:
             n["vistas"] = q["vistas"]
+        if "shallow" in q:         # metres of water over a bed that is flat from pole to pole (planet/Shoals.h)
+            n["shallowM"], n["deepM"] = q["shallow"]
         o = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "au": round(a / AU, 4), "days": round(2 * math.pi * math.sqrt(a ** 3 / (SUN * HOLE["massSun"])) / 86400, 4), "e": q["e"], "phase": q["phase"], "dayHours": q["day"], "tiltDeg": q["tilt"], "color": q["color"], "bright": q["bright"]}
         if "surge" in q:
             o["surge"] = q["surge"]
