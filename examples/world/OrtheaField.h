@@ -1,5 +1,5 @@
 #pragma once
-// The ocean of Orthea, a planet of our own (docs/film-planets.md): a thick living liquid that stirs by itself and raises from itself things hundreds of metres
+// The ocean of Orthea, a planet of our own (docs/living-ocean.md): a thick living liquid that stirs by itself and raises from itself things hundreds of metres
 // tall. Their forms come from real liquids: spikes of a ferrofluid, loops of the Sun's prominences, columns of a lava lamp. One text for the processor and the card,
 // as in InsideField.h, so nobody flies through what is drawn.
 //

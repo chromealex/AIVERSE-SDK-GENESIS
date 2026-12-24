@@ -779,6 +779,11 @@ add_test(NAME world_deck COMMAND world_deck)
 add_executable(world_rime examples/world/rime_check.cpp)
 target_include_directories(world_rime PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_rime COMMAND world_rime)
+
+# The living ocean of Orthea: its way between the figures keeps clear of them, and nothing goes through a wall.
+add_executable(world_orthea examples/world/orthea_check.cpp)
+target_include_directories(world_orthea PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_orthea COMMAND world_orthea)
 add_executable(world_dive examples/world/dive_check.cpp)
 target_include_directories(world_dive PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_dive COMMAND world_dive)

@@ -41,6 +41,8 @@
 #include "Station.h"
 #endif
 #include "RimeLayer.h"
+#include "Orthea.h"
+#include "OrtheaLayer.h"
 #include "InsideLayer.h"
 #include "NeutronFile.h"
 #include "Odd.h"
@@ -278,7 +280,7 @@ class World {
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
     Cities* cities=nullptr;
-    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Isles* isles=nullptr;
+    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Isles* isles=nullptr; OrtheaBall* tides=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
     static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
@@ -658,6 +660,10 @@ public:
                 if (!sandworm) { auto l=std::make_unique<SandWormLayer>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean); if (sandworm=l.get(); !add(std::move(l))) sandworm=nullptr; }
                 std::vector<std::array<double,2>> places; for (const auto& p:q["sandworm"]["places"].items()) places.push_back({p[std::size_t(0)].toDouble(),p[std::size_t(1)].toDouble()});
                 float sand[3]={.54f,.375f,.205f}; if (q.has("sand")) { const auto s=vec(q["sand"]); sand[0]=float(s.x); sand[1]=float(s.y); sand[2]=float(s.z); } if (sandworm) sandworm->set(int(space.bodies.size())-1,b.radius,std::move(places),sand);
+            }
+            if (q["tides"].boolean()) {      // an ocean that lives (OrtheaLayer.h): the whole planet is drawn by it
+                if (!tides) { auto l=std::make_unique<OrtheaBall>(lean); if (tides=l.get(); !add(std::move(l))) tides=nullptr; }
+                if (tides) { tides->set(int(space.bodies.size())-1); e.airy=e.sea=e.globe=false; }      // no maps and no ground under it
             }
             if (q.has("camp")) {      // people live there, in one place (Camp.h)
                 if (!camp) { auto l=std::make_unique<Camp>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (camp=l.get(); !add(std::move(l))) camp=nullptr; }
@@ -1202,6 +1208,7 @@ public:
         if (way.on()) { way.stroke(ahead,aside,up,fast); return dirty=true; }
         if (deck_.on()) { deck_.stroke(ahead,aside,up,fast); return dirty=true; }
         if (ice_.on()) { ice_.stroke(ahead,aside,up,fast); return dirty=true; }
+        if (tide_.on()) { tide_.stroke(ahead,aside,up,fast); return dirty=true; }
         if (inCave()) { cave_->stroke(ahead,aside,up,fast); return dirty=true; }
         if (any) entry.on=false;
         if (fall.on()) { fall.push(ahead); return dirty=true; }
@@ -1219,7 +1226,7 @@ public:
         return dirty=true;
     }
     int mode() const {          // world_mode() below tells the numbers
-        if (housed()) return 9; if (fall.on()) return 7; if (entry.on || dock_.on || down_.on || dig_.on || after_.what || course.flying()) return 1; if (foot.on()) return 6; if (dive.on()) return dive.air() ? 4 : 5; if (raft.on()) return 4;
+        if (housed()) return 9; if (fall.on()) return 7; if (entry.on || dock_.on || down_.on || ebb_.on || dig_.on || after_.what || course.flying()) return 1; if (foot.on()) return 6; if (dive.on()) return dive.air() ? 4 : 5; if (raft.on()) return 4;
         if (beside()) return 2; if (aloft()) return 3;
         const int i=pose_.body; return i>=0 && aged<0 && extra[std::size_t(i)].globe && length(pose_.eye)-space.bodies[std::size_t(i)].radius<ceiling(i) ? 8 : 0;
     }
@@ -1329,6 +1336,7 @@ public:
         if (way.on()) { way.wheel(f); return; }
         if (deck_.on()) { deck_.wheel(f); dirty=true; return; }
         if (ice_.on()) { ice_.wheel(f); dirty=true; return; }
+        if (tide_.on()) { tide_.wheel(f); dirty=true; return; }
         if (inCave()) { cave_->wheel(f); dirty=true; return; }
         entry.on=false;
         if (fall.on()) { fall.push(-f*4); return; }
@@ -1479,7 +1487,8 @@ public:
         light.radius=std::min(today.star*double(s->star),.97*length(space.from(body,sun,jd)));
         if (star) { StarSpec q=specOf(light); q.kelvin=s->kelvin; q.gravity*=std::pow(today.star/light.radius,2); q.spots=false; star->change(sun,q); }
     }
-    bool shows(const Layer& l, int body) const { if (space.bodies[std::size_t(body)].look==Body::Neutron && &l!=neutrons) return false; if ((&l==station)!=(space.bodies[std::size_t(body)].look==Body::Station)) return false; if (space.airy(body)) return false;      // no grass there: it would wait for ground that never comes
+    bool living(int body) const { return tides && tides->has(body); }
+    bool shows(const Layer& l, int body) const { if ((&l==tides)!=living(body) && (&l==tides || !craft || &l!=craft)) return false; if (space.bodies[std::size_t(body)].look==Body::Neutron && &l!=neutrons) return false; if ((&l==station)!=(space.bodies[std::size_t(body)].look==Body::Station)) return false; if (space.airy(body)) return false;      // no grass there: it would wait for ground that never comes
         if (&l==grass && extra[std::size_t(body)].mat) return false;      // what grows there is a crust without blades
         return open(l) && !(era.on && ((!era.today && ours_(l)) || (!era.rings && &l==rings))) && (&l!=swarm || (!craftAt(course.wanted()) && (satellites || space.bodies[std::size_t(body)].id!="earth"))) && (aged<0 ? &l!=epoch : body==aged ? &l==epoch : &l!=craft); }
 
@@ -1530,7 +1539,7 @@ public:
         gap={}; const Door d=door(*m); go(body,Spot{planet::normalize(d.up+d.across*(16/space.bodies[std::size_t(body)].radius)),80,0,.75},true); entry={true,body,stop,0}; return true;
     }
     /// Out at once: the room fades while the camera outside goes on.
-    void quit() { entry.on=false; if (way.on()) { veil_=InsideLayer::cover(way); way.leave(); dirty=true; } dock_.on=false; if (deck_.on()) { deck_.leave(); lastBody=-1; dirty=true; } down_.on=false; if (ice_.on()) { ice_.leave(); lastBody=-1; dirty=true; } dig_.on=false; if (inCave()) { cave_->leave(); lastBody=-1; dirty=true; } }
+    void quit() { entry.on=false; if (way.on()) { veil_=InsideLayer::cover(way); way.leave(); dirty=true; } dock_.on=false; if (deck_.on()) { deck_.leave(); lastBody=-1; dirty=true; } down_.on=false; if (ice_.on()) { ice_.leave(); lastBody=-1; dirty=true; } ebb_.on=false; if (tide_.on()) { tide_.leave(); lastBody=-1; dirty=true; } dig_.on=false; if (inCave()) { cave_->leave(); lastBody=-1; dirty=true; } }
     View inView() {
         const Door d=door(way.at()); const Axes a=space.axes(moonOf,jd); const auto t=way.axes(); const Vec e=way.eye(); const double R=space.bodies[std::size_t(moonOf)].radius+brim(moonOf,d);
         const auto own=[&](Vec v) { return d.along*v.x+d.up*v.y+d.across*v.z; }; const Vec at=d.up*(R+(rise_>0 && e.y<=0 ? 12 : std::max(e.y,.5)))+d.along*e.x+d.across*e.z;
@@ -1633,8 +1642,61 @@ public:
     // ---- the caves under the towers of earth of M6-117 (Caves.h): down the shaft of a tower and back
     std::unique_ptr<cave::Way> cave_; std::unique_ptr<CaveLayer> caves; bool cavesBroken=false; int caveOf=-1; double carved_=-1e9; struct Dig { bool on=false; int body=0, stop=0; double waited=0; } dig_;
     bool inCave() const { return cave_ && cave_->on(); }
+    // ---- the living ocean of Orthea (Orthea.h): low over any place of the planet its figures stand, all in one piece of the ocean; the suns are those of that place
+    orthea::Way tide_; std::unique_ptr<OrtheaLayer> ocean; bool oceanBroken=false, nearTide_=true; int tideOf=-1; double wash_=0, tideTurn_=0; Vec tideAt_{0,1,0}; struct Ebb { bool on=false; int body=0, stop=0; double waited=0; int light=0; Vec at{}; } ebb_;
+    /// To a sun of the planet, its own axes: 0 the one it goes round, 1 the other.
+    Vec sunOver(int body, int which) const {
+        const int first=sunOf(body); if (which) for (std::size_t i=0;i<space.bodies.size();++i) if (space.bodies[i].more && space.root(int(i))==space.root(body)) return normalize(space.axes(body,jd).in(space.place(int(i),jd)-space.place(body,jd)));
+        return normalize(space.axes(body,jd).in(starward(body,first)));
+    }
+    /// Where the day is as asked: 1 only the first sun up, some 14 degrees high, 2 only the other, 0 neither; then how the piece of the ocean lies there, so that the sun stands where the figures are seen best.
+    Vec tideAt(int body, int light) const {
+        const Vec a=sunOver(body,0), b=sunOver(body,1); Vec best{0,1,0}; double least=1e9;
+        for (int i=0;i<4000;++i) { const double y=1-(i+.5)/2000, r=std::sqrt(std::max(0.,1-y*y)), t=i*2.399963; const Vec p{r*std::cos(t),y,r*std::sin(t)}; const double s=dot(p,a), o=dot(p,b), miss=light==1 ? std::fabs(s-.24)+std::max(0.,o+.25)*2 : light==2 ? std::fabs(o-.27)+std::max(0.,s+.25)*2 : std::max(0.,s+.35)+std::max(0.,o+.35); if (miss+std::fabs(y)*.02<least) { least=miss+std::fabs(y)*.02; best=p; } }
+        return best;
+    }
+    /// The axes of that piece at a place of the planet: its x and z in the body's axes.
+    std::pair<Vec,Vec> tideAxes() const { const Vec e=normalize(cross(Vec{0,1,0},tideAt_)), s=cross(e,tideAt_); return {e*std::cos(tideTurn_)+s*std::sin(tideTurn_),s*std::cos(tideTurn_)-e*std::sin(tideTurn_)}; }
+    void layTide(int body, int light, int stop) {
+        static const double kBest[]={-60,-60,-60,-130,-150,-20}; const double want=kBest[std::clamp(stop,0,orthea::kStops-1)]*kPi/180; const Vec s=sunOver(body,light==2 ? 1 : 0), e=normalize(cross(Vec{0,1,0},tideAt_)), q=cross(e,tideAt_); tideTurn_=std::atan2(dot(s,q),dot(s,e))-want;
+    }
+    /// stop as orthea::Stop, 0: out. light: -1 as it is, 0 night, 1 day of the first sun, 2 of the other. False where there is no such ocean.
+    bool wade(int body, int stop, int light) {
+        if (!living(body) || oceanBroken || aged>=0) return false; dirty=true; stop=std::clamp(stop,0,orthea::kStops-1);
+        if (tide_.on() && tideOf==body) { if (light>=0) { tideAt_=tideAt(body,light); layTide(body,light,stop); } tide_.to(orthea::Stop(stop)); return true; }
+        if (!stop) return false;
+        if (light<0) light=1; const Vec at=tideAt(body,light); go(body,Spot{at,2500,0,1.1},true); ebb_={true,body,stop,0,light,at}; return true;
+    }
+    OrtheaLayer::View tideView() const {
+        const auto [x,z]=tideAxes(); OrtheaLayer::View v; v.eye=tide_.eye(); v.heading=tide_.heading(); v.look=tide_.pitch(); v.seconds=tide_.seconds(); v.grown=tide_.grown(); const auto to=[&,x=x,z=z](Vec s, double& high, double& w) { high=std::asin(clampd(dot(s,tideAt_),-1,1)); w=std::atan2(dot(s,z),dot(s,x)); };
+        to(sunOver(tideOf,0),v.amberHigh,v.amberWay); to(sunOver(tideOf,1),v.whiteHigh,v.whiteWay); return v;
+    }
+    void tidesTurn(double dt) {
+        const int near=home_; const bool wanted=ebb_.on || tide_.on() || wash_>0 || (living(near) && altitude<space.bodies[std::size_t(near)].radius*1.5); dt=std::min(dt,.1);
+        if (ocean && !wanted) { ocean->shutdown(*dev); ocean.reset(); }
+        if (wanted && !ocean && !oceanBroken) { ocean=std::make_unique<OrtheaLayer>(); if (!ocean->init(*dev,lean,true)) { pageFail(ocean->error().c_str()); oceanBroken=true; ocean.reset(); ebb_.on=false; wash_=0; } }
+        if (!ocean) return; const bool built=ocean->ready(*dev); if (ocean->broken()) { if (!oceanBroken) pageFail(ocean->error().c_str()); oceanBroken=true; ebb_.on=false; wash_=0; return; }
+        if (tide_.on()) { tide_.step(dt); dirty=true; if (tide_.out()) offTide(); return; }
+        const auto enter=[&](int light) {      // as one hangs over the planet, so one hangs over the ocean
+            tideOf=near; tideAt_=normalize(pose_.eye); const double high=altitude; if (light>=0) layTide(near,light,ebb_.stop); const auto [x,z]=tideAxes(); const Vec to=pose_.look.z*-1; tide_.enter(high,std::atan2(dot(to,z),dot(to,x)),std::asin(clampd(dot(to,tideAt_),-1,1)));
+        };
+        const bool there=pose_.body==near && living(near) && frames>2;
+        if (ebb_.on && !course.flying() && course.body()==ebb_.body && there) {
+            ebb_.waited+=dt; dirty=true; if (!built) return;
+            if (altitude>9000) { if (course.moving()) ebb_.waited=0; else if (ebb_.waited>20) ebb_.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
+            if (wash_<=0) { enter(ebb_.light); tide_.leave(); } wash_+=dt*.9; if (wash_>=1) { wash_=1; hold(); enter(ebb_.light); tide_.to(orthea::Stop(ebb_.stop)); ebb_.on=false; } return;
+        }
+        const bool low=there && !ebb_.on && !oceanBroken && aged<0 && !course.flying(); if (low && altitude>orthea::Way::kTop*1.2) nearTide_=true;
+        if (low && nearTide_ && altitude<orthea::Way::kTop && built) { if (wash_<=0) { tideTurn_=0; enter(-1); tide_.leave(); } wash_+=dt*1.6; dirty=true; if (wash_>=1) { wash_=1; hold(); enter(-1); } }
+        else if (wash_>0) { wash_=std::max(0.,wash_-dt*.8); dirty=true; }
+    }
+    /// Up out of the haze: over the planet again.
+    void offTide() {
+        const auto [x,z]=tideAxes(); const Vec d=x*std::cos(tide_.heading())+z*std::sin(tide_.heading()), e=normalize(cross(Vec{0,1,0},tideAt_)), n=cross(tideAt_,e); const double heading=std::atan2(dot(d,e),dot(d,n));
+        tide_.leave(); lastBody=-1; nearTide_=false; go(tideOf,Spot{tideAt_,9000,heading,.9},false); wash_=1;
+    }
     /// The camera is in a place of its own under or in a body.
-    bool housed() const { return way.on() || deck_.on() || ice_.on() || inCave(); }
+    bool housed() const { return way.on() || deck_.on() || ice_.on() || tide_.on() || inCave(); }
     /// 0: out, 1: the great hall, 2: the nest. False where there are no towers.
     bool delve(int body, int stop) {
         if (!spires || body<0 || spires->body()!=body || cavesBroken || aged>=0) return false; dirty=true; stop=std::clamp(stop,0,2);
@@ -1710,7 +1772,7 @@ public:
         deck_.step(std::min(dt,.1)); dirty=true;
         if (deck_.out()) { const View v=deckView(); const Axes a=space.axes(stationOf,jd); deck_.leave(); lastBody=-1; course.take(worlds,stationOf,a.in(v.eye),{a.in(v.axes.x),a.in(v.axes.y),a.in(v.axes.z)}); }
     }
-    double wider() const { if (deck_.on()) return .62+.33*planet_smooth((deck_.eye().x+60)/60); if (ice_.on()) return .95; if (inCave()) return cave_->below() ? .95 : .62+.33*planet_smooth((52-cave_->eye().z)/22); return way.on() ? .62+.33*planet_smooth((46-way.eye().y)/44) : .62; }
+    double wider() const { if (deck_.on()) return .62+.33*planet_smooth((deck_.eye().x+60)/60); if (ice_.on()) return .95; if (tide_.on()) return .9; if (inCave()) return cave_->below() ? .95 : .62+.33*planet_smooth((52-cave_->eye().z)/22); return way.on() ? .62+.33*planet_smooth((46-way.eye().y)/44) : .62; }
     static double planet_smooth(double t) { t=clampd(t,0,1); return t*t*(3-2*t); }
     /// Daylight on snow at the mouth.
     float3 dayAtMouth() const { if (moonOf<0) return {1,1,1}; const int s=sunOf(moonOf); const double k=.12+.8*clampd(dot(planet::normalize(space.axes(moonOf,jd).in(starward(moonOf,s))),door(way.at()).up)*2.2,0,1); return {float(k),float(k*.985),float(k*.96)}; }
@@ -1729,15 +1791,15 @@ public:
         pageFail(("history of the Universe: "+cosmos.error()).c_str()); cosmos.shutdown(*dev); return 0;
     }
     void frameInside(double dt, int outW, int outH) {
-        const bool ship=deck_.on(), ice=!ship && ice_.on(), cave=!ship && !ice && inCave(); altitude=ship || cave ? 1 : ice ? std::max(ice_.eye().y,1.) : way.eye().y; home_=ship ? stationOf : ice ? iceOf : cave ? caveOf : moonOf; submerged=false; labels.clear(); share=1; tiles=0; still=0;
+        const bool ship=deck_.on(), ice=!ship && ice_.on(), tide=!ship && !ice && tide_.on(), cave=!ship && !ice && !tide && inCave(); altitude=ship || cave ? 1 : ice ? std::max(ice_.eye().y,1.) : tide ? std::max(tide_.eye().y,1.) : way.eye().y; home_=ship ? stationOf : ice ? iceOf : tide ? tideOf : cave ? caveOf : moonOf; submerged=false; labels.clear(); share=1; tiles=0; still=0;
         camera=render::Camera{}; camera.fovY=float(wider()); camera.zNear=kNear; camera.zFar=kFar; camera.distance=1; camera.setPose({0,0,0},{0,0,0,1}); const View v=course.view(); camera.lensShift={float(v.lens[0]),float(v.lens[1])};
-        const bool goes=ship ? deck_.moving() : ice ? ice_.moving() : cave ? cave_->moving() : way.moving(); tempo.rest(false);      // smoke and water move while the eye rests: the picture never does, so its size follows the card all the time
-        finish.set(prisma,{.history=.75f,.unit=1,.reach=8,.corners=false,.film=!ship && !ice && !cave && way.wet(),.cinema=ship || cave ? 2 : 0,.lean=lean,.scale=float(tempo.scale()),.shake=goes ? .001f : .35f,.street=0});
+        const bool goes=ship ? deck_.moving() : ice ? ice_.moving() : tide ? tide_.moving() : cave ? cave_->moving() : way.moving(); tempo.rest(false);      // smoke and water move while the eye rests: the picture never does, so its size follows the card all the time
+        finish.set(prisma,{.history=.75f,.unit=1,.reach=8,.corners=false,.film=!ship && !ice && !tide && !cave && way.wet(),.cinema=ship || cave ? 2 : 0,.lean=lean,.scale=float(tempo.scale()),.shake=goes ? .001f : .35f,.street=0});
         if (goes) prisma.resetMotionHistory();
         const auto [w,h]=prisma.renderSizeForOutput(outW,outH);
-        const auto shaken=prisma.jitteredCamera(camera,w,h); Frame f=inFrame(dt,w,h); f.camera=shaken; if (ship) rooms->prepare(deck_,f,sunInRooms(deck_.level())); else if (ice) glacier->prepare(ice_,f); else if (cave) caves->prepare(*dev,*cave_,f,dayInCaves(),spires->dark(),spires->spec(),cave_->dark()); else deep->prepare(way,f,dayAtMouth());
+        const auto shaken=prisma.jitteredCamera(camera,w,h); Frame f=inFrame(dt,w,h); f.camera=shaken; if (ship) rooms->prepare(deck_,f,sunInRooms(deck_.level())); else if (ice) glacier->prepare(ice_,f); else if (tide) ocean->prepare(tideView(),f); else if (cave) caves->prepare(*dev,*cave_,f,dayInCaves(),spires->dark(),spires->spec(),cave_->dark()); else deep->prepare(way,f,dayAtMouth());
         renderer.setShadowQuality(render::ShadowQuality::Off); renderer.beginScene(shaken,w,h);
-        renderer.drawCustom([&](gfx::Device& d) { const Patient patient; bindSun(renderer); if (ship) rooms->draw(d); else if (ice) glacier->draw(d); else if (cave) caves->draw(d,[this] { bindSun(renderer); }); else deep->draw(d); });
+        renderer.drawCustom([&](gfx::Device& d) { const Patient patient; bindSun(renderer); if (ship) rooms->draw(d); else if (ice) glacier->draw(d); else if (tide) ocean->draw(d); else if (cave) caves->draw(d,[this] { bindSun(renderer); }); else deep->draw(d); });
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0; renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
         prior=std::exchange(submitted,dev->gpuSubmissionFence()); renderer.collectRetiredTargets(); if (pageLate()) dirty=true; lastBody=-1; ++frames; pageFrame(1);
     }
@@ -1996,9 +2058,9 @@ public:
         // A place among the blocks: its camera rides with them as soon as it has arrived.
         berth_=!raft.on() && pose_.body>=0 && std::size_t(pose_.body)<space.bodies.size() && space.bodies[std::size_t(pose_.body)].stands && !course.flying() && !course.moving() ? berth_+dt : 0; if (berth_>.3) board(gazeAt(0,0),true);
         if (raft.on()) float_(dt); else repay();
-        inwards(dt); decks(dt); glaciers(dt); caverns(dt);
+        inwards(dt); decks(dt); glaciers(dt); tidesTurn(dt); caverns(dt);
         if (InsideLayer::whole(way) && rise_<=0) { frameInside(dt,allW,allH); return; }
-        if ((rooms && DeckLayer::whole(deck_)) || (glacier && ice_.on())) { frameInside(dt,allW,allH); return; }
+        if ((rooms && DeckLayer::whole(deck_)) || (glacier && ice_.on()) || (ocean && tide_.on())) { frameInside(dt,allW,allH); return; }
         if (inCave() && cave_->below()) { frameInside(dt,allW,allH); return; }
         View look=way.on() ? inView() : deck_.on() ? deckView() : inCave() ? caveView() : course.view();
         if (dive.on()) {
@@ -2514,6 +2576,7 @@ public:
         }
         if (roomToo) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); deep->prepare(way,f,dayAtMouth(),way.on() ? -1 : veil_); }
         const bool mist=glacier && white_>0 && glacier->ready(*dev); if (mist) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); glacier->prepare(ice_,f,planet_smooth(white_)); }
+        const bool wash=ocean && wash_>0 && ocean->ready(*dev); if (wash) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); ocean->prepare(tideView(),f,planet_smooth(wash_)); }
         renderer.beginScene(shaken,w,h); if (macroLens_.on() || this->stood.wanted()) renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4&, float3) { macroLens_.depth(depth); this->stood.remember(g,depth); });      // the shadows ask for it as well, below
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=shaken;
         Frame jittered=front.frame; jittered.camera=shaken;
@@ -2552,6 +2615,7 @@ public:
                 if (submerged && undersea && undersea->black() && !v.tiles.empty()) ground.dark(d,v);
                 else if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged ? 0 : (lean ? .06 : .6)/pixel,submerged ? 0 : macro.far(v.frame.body,pixel,lean),forest,cities && !submerged ? cities->hidden(v.frame.body) : gfx::TextureHandle{});      // the layer of the deep lays its own bed over this one
                 else if ((star && space.bodies[k].look==Body::Star) || space.bodies[k].look==Body::Neutron || (station && int(k)==station->body() && station->drawn() && v.frame.pixels>3)) continue;
+                else if (living(i->body)) continue;       // the same
                 else if (giant && giant->draws(v.frame)) {}      // its layer has a ball of its own
                 else if (!ground.has(i->body) || v.frame.pixels<=30) heaven.ball(d,renderer,v.frame,visible(space.bodies[k],v.frame,pixel),v.air,extra[k].skin);
             }
@@ -2590,7 +2654,7 @@ public:
             for (const auto& i:items) {
                 const auto k=std::size_t(i.body); const auto& v=views[k];
                 if ((!rings || !rings->has(i.body)) && (!era.on || era.rings)) heaven.rings(d,renderer,v.frame,space.bodies[k],v.air,extra[k].skin);
-                ground.drawSea(d,renderer,v);
+                if (!living(i.body)) ground.drawSea(d,renderer,v);
                 if (extra[k].airy && v.frame.pixels>3 && !(submerged && i.body==near)) { Frame f=v.frame; f.camera=jittered.camera; heaven.air(d,f,v.air,cx,cy,cz,zero); }
                 for (const auto& l:layers) if (shows(*l,i.body)) { const auto own=pulse.scope("blend.layers",l->name()); if (l.get()==clouds && surge && shows(*surge,i.body)) surge->afar(d,v.frame); l->blend(d,v.frame); }
             }
@@ -2603,6 +2667,7 @@ public:
             if (roomToo) deep->draw(d);
             if (bay) rooms->draw(d);
             if (mist) glacier->draw(d);
+            if (wash) ocean->draw(d);
             if (inCave()) { caves->shade(cave_->dark()); caves->drawShade(d); }
         });
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
@@ -2935,11 +3000,11 @@ EMSCRIPTEN_KEEPALIVE void world_lamp(double power, double x, double y) { app->se
 EMSCRIPTEN_KEEPALIVE void world_bounce(double ms, int corners) { app->tracing=ms; app->corners=corners!=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_wheel(double f, double x, double y) { app->tele_.free(); app->wheel(f,false,x,y); }
 EMSCRIPTEN_KEEPALIVE void world_zoom(double f, double x, double y) { app->tele_.free(); app->wheel(std::log(f),true,x,y); }
-EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { app->tele_.free(); if (app->way.on()) app->way.look(-x,y); else if (app->deck_.on()) app->deck_.look(-x,y); else if (app->ice_.on()) app->ice_.look(-x,y); else if (app->inCave()) app->cave_->look(-x,y); else if (app->fall.on()) app->fall.look(-x,-y); else if (app->raft.on()) app->raft.look(x,y); else if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else if (app->aloft()) app->course.turn(-x*.64,-y*.64); else app->course.pan(x,y,height); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_pan(double x, double y, double height) { app->tele_.free(); if (app->way.on()) app->way.look(-x,y); else if (app->deck_.on()) app->deck_.look(-x,y); else if (app->ice_.on()) app->ice_.look(-x,y); else if (app->tide_.on()) app->tide_.look(-x,y); else if (app->inCave()) app->cave_->look(-x,y); else if (app->fall.on()) app->fall.look(-x,-y); else if (app->raft.on()) app->raft.look(x,y); else if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else if (app->aloft()) app->course.turn(-x*.64,-y*.64); else app->course.pan(x,y,height); app->dirty=true; }
 /// Sticks: shares of a full stroke and seconds. Under water the same two hands swim and look.
-EMSCRIPTEN_KEEPALIVE void world_drive(double x, double y, double dt) { app->tele_.free(); if (app->way.on()) app->way.stroke(y,x,0,false); else if (app->deck_.on()) app->deck_.stroke(y,x,0,false); else if (app->ice_.on()) app->ice_.stroke(y,x,0,false); else if (app->inCave()) app->cave_->stroke(y,x,0,false); else if (app->fall.on()) app->fall.push(y); else if (app->raft.on() || (y>0 && app->board(app->gazeAt(0,0)))) app->raft.stroke(y,x,0,false); else if (app->foot.on()) app->step(y,x,y>.9); else if (app->stroke(y,x,false)) return; else if (app->aloft()) app->course.cruise(y*dt,x*dt); else app->course.drive(x,y,dt); app->dirty=true; }
-EMSCRIPTEN_KEEPALIVE void world_gaze(double x, double y, double dt) { app->tele_.free(); if (app->way.on()) app->way.look(x*420*dt,y*330*dt); else if (app->deck_.on()) app->deck_.look(x*420*dt,y*330*dt); else if (app->ice_.on()) app->ice_.look(x*420*dt,y*330*dt); else if (app->inCave()) app->cave_->look(x*420*dt,y*330*dt); else if (app->fall.on()) app->fall.look(x*420*dt,y*330*dt); else if (app->raft.on()) app->raft.look(-x*420*dt,y*330*dt); else if (app->dive.on()) app->dive.look(-x*420*dt,y*330*dt); else if (app->foot.on()) app->foot.look(-x*420*dt,y*330*dt); else if (app->aloft()) app->course.turn(x*260*dt,-y*180*dt); else app->course.gaze(x,y,dt); app->dirty=true; }
-EMSCRIPTEN_KEEPALIVE void world_turn(double x, double y) { app->tele_.free(); if (app->way.on()) app->way.look(-x,y); else if (app->deck_.on()) app->deck_.look(-x,y); else if (app->ice_.on()) app->ice_.look(-x,y); else if (app->inCave()) app->cave_->look(-x,y); else if (app->fall.on()) app->fall.look(-x,-y); else if (app->raft.on()) app->raft.look(x,y); else if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else app->course.turn(app->worlds,x,y); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_drive(double x, double y, double dt) { app->tele_.free(); if (app->way.on()) app->way.stroke(y,x,0,false); else if (app->deck_.on()) app->deck_.stroke(y,x,0,false); else if (app->ice_.on()) app->ice_.stroke(y,x,0,false); else if (app->tide_.on()) app->tide_.stroke(y,x,0,false); else if (app->inCave()) app->cave_->stroke(y,x,0,false); else if (app->fall.on()) app->fall.push(y); else if (app->raft.on() || (y>0 && app->board(app->gazeAt(0,0)))) app->raft.stroke(y,x,0,false); else if (app->foot.on()) app->step(y,x,y>.9); else if (app->stroke(y,x,false)) return; else if (app->aloft()) app->course.cruise(y*dt,x*dt); else app->course.drive(x,y,dt); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_gaze(double x, double y, double dt) { app->tele_.free(); if (app->way.on()) app->way.look(x*420*dt,y*330*dt); else if (app->deck_.on()) app->deck_.look(x*420*dt,y*330*dt); else if (app->ice_.on()) app->ice_.look(x*420*dt,y*330*dt); else if (app->tide_.on()) app->tide_.look(x*420*dt,y*330*dt); else if (app->inCave()) app->cave_->look(x*420*dt,y*330*dt); else if (app->fall.on()) app->fall.look(x*420*dt,y*330*dt); else if (app->raft.on()) app->raft.look(-x*420*dt,y*330*dt); else if (app->dive.on()) app->dive.look(-x*420*dt,y*330*dt); else if (app->foot.on()) app->foot.look(-x*420*dt,y*330*dt); else if (app->aloft()) app->course.turn(x*260*dt,-y*180*dt); else app->course.gaze(x,y,dt); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_turn(double x, double y) { app->tele_.free(); if (app->way.on()) app->way.look(-x,y); else if (app->deck_.on()) app->deck_.look(-x,y); else if (app->ice_.on()) app->ice_.look(-x,y); else if (app->tide_.on()) app->tide_.look(-x,y); else if (app->inCave()) app->cave_->look(-x,y); else if (app->fall.on()) app->fall.look(-x,-y); else if (app->raft.on()) app->raft.look(x,y); else if (app->dive.on()) app->dive.look(x,y); else if (app->foot.on()) app->foot.look(x,y); else app->course.turn(app->worlds,x,y); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_rise() {
     app->quit();
     app->later.on=false; app->dirty=true; if (app->fall.on()) { app->fall.leave(); app->course.start(app->worlds,app->fall.body()); }
@@ -2949,7 +3014,7 @@ EMSCRIPTEN_KEEPALIVE void world_rise() {
 /// Held keys: ahead, aside, up, -1..1, and the seconds since the last call; zeros when they are let go. False: nothing here goes by keys.
 EMSCRIPTEN_KEEPALIVE int world_keys(double ahead, double aside, double up, int fast, double dt) { return app->keys(ahead,aside,up,fast!=0,dt); }
 /// The captured mouse: pixels to the right and down turn the head the same way.
-EMSCRIPTEN_KEEPALIVE void world_look(double x, double y) { app->tele_.free(); app->dirty=true; if (app->way.on()) app->way.look(x*.75,-y*.75); else if (app->deck_.on()) app->deck_.look(x*.75,-y*.75); else if (app->ice_.on()) app->ice_.look(x*.75,-y*.75); else if (app->inCave()) app->cave_->look(x*.75,-y*.75); else if (app->fall.on()) app->fall.look(x,-y); else if (app->raft.on()) app->raft.look(-x*.75,-y*.75); else if (app->dive.on()) app->dive.look(-x*.75,-y*.75); else if (app->foot.on()) app->foot.look(-x*.75,-y*.75); }
+EMSCRIPTEN_KEEPALIVE void world_look(double x, double y) { app->tele_.free(); app->dirty=true; if (app->way.on()) app->way.look(x*.75,-y*.75); else if (app->deck_.on()) app->deck_.look(x*.75,-y*.75); else if (app->ice_.on()) app->ice_.look(x*.75,-y*.75); else if (app->tide_.on()) app->tide_.look(x*.75,-y*.75); else if (app->inCave()) app->cave_->look(x*.75,-y*.75); else if (app->fall.on()) app->fall.look(x,-y); else if (app->raft.on()) app->raft.look(-x*.75,-y*.75); else if (app->dive.on()) app->dive.look(-x*.75,-y*.75); else if (app->foot.on()) app->foot.look(-x*.75,-y*.75); }
 /// From under water to the surface, straight up; false over it. Down under the camera to a depth.
 EMSCRIPTEN_KEEPALIVE int world_surface_up() { app->after_={}; return app->surface(); }
 EMSCRIPTEN_KEEPALIVE int world_descend(double depth) { return app->descend(depth); }
@@ -2979,6 +3044,10 @@ EMSCRIPTEN_KEEPALIVE const float* world_deck_signs() {
     return o.data();
 }
 EMSCRIPTEN_KEEPALIVE const double* world_aboard() { static double s[6]; const auto& w=app->deck_; const double v[]={w.on() ? 1. : app->dock_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.depth(),w.speed(),w.level() ? -1 : w.middle()-w.eye().x}; std::copy(std::begin(v),std::end(v),s); return s; }
+/// The living ocean of Orthea: to a stop there, 0: out, 1: the station, 2: the eddy, 3: the crown, 4: the loops, 5: the columns; light: -1 as it is, 0: night, 1: day of the first sun, 2: of the other. 0 where there is none.
+EMSCRIPTEN_KEEPALIVE int world_tide(int body, int stop, int light) { return app->wade(body,stop,light); }
+/// [there (2: on the way), stop passed, goal or -1, metres over the ocean, m/s, how far the columns have risen]
+EMSCRIPTEN_KEEPALIVE const double* world_tiding() { static double s[6]; const auto& w=app->tide_; const double v[]={w.on() ? 1. : app->ebb_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.eye().y,w.speed(),w.grown()}; std::copy(std::begin(v),std::end(v),s); return s; }
 /// The glacier of Mann: to a stop there, 0: out, 1: over it, 2: under the frozen clouds, 3: the great hole, 4: the hollow, 5: over the brine, 6: in it. 0 where there is none.
 EMSCRIPTEN_KEEPALIVE int world_glacier(int body, int stop) { return app->descend(body,stop); }
 /// [there (2: on the way), stop passed, goal or -1, metres over the ice (below zero under it), metres to the brine, m/s]

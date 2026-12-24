@@ -37,6 +37,11 @@ def sandy(id, name, au, mass, radius, day, tilt, soil, rock_, sand, colour, brig
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air, "dunes": {"day": day, "tilt": tilt, "soil": soil, "rock": rock_, "sand": sand, "bright": bright, "share": share, "ridger": ridger}}
 
 
+def tidal(id, name, au, mass, radius, day, tilt, colour, bright, **air):
+    """No land at all: one ocean that lives, drawn by examples/world/OrtheaLayer.h (docs/living-ocean.md). It has no moon, whose tides would tear its figures."""
+    return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air, "tides": {"day": day, "tilt": tilt, "bright": bright}}
+
+
 def rock(id, name, au, mass, radius, colour, **air):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air}
 
@@ -91,6 +96,10 @@ SYSTEMS = [
         rock("life-zyb-b", "Zyb b", .27, .5, .82, "#8f6f5c"),
         sandy("life-zyb", "Zyb", .78, .16, .66, 27, 14, (.300, .150, .078), (.150, .098, .070), (.500, .292, .150), "#c98e58", .28, .72, RINGS, pressurePa=110000, oxygenPpm=190000, carbonDioxidePpm=30000, oceanPermille=2),
         gas("life-zyb-d", "Zyb d", 2.3, 80, 9.1, "#cdb48f"), gas("life-zyb-e", "Zyb e", 6.4, 16, 4.0, "#86a4bd")]),
+    # Two stars: the planet goes round the amber one, the white one stands twelve times farther off and gives it a second kind of day.
+    ({**star("life-orthea-star", "Orthea's star", 4700, .74, .71, .222, 5.2, 188, 52, 320), "around": "main", "companions": [
+        {"id": "life-orthea-white", "name": "Orthea's white star", "kelvin": 6600, "radiusSun": 1.55, "massSun": 1.35, "au": 5.6, "e": .04, "phase": 2.05, "apsis": .4, "tilt": 9}]}, [
+        tidal("life-orthea", "Orthea", .47, 1.05, 1.02, 29, 7, "#6f8f78", .24, pressurePa=120000, oxygenPpm=20000, carbonDioxidePpm=10000, oceanPermille=1000)]),
 ]
 
 
@@ -127,6 +136,8 @@ def main():
     for s, planets in SYSTEMS:
         light = s["light"] or s["radiusSun"] ** 2 * (s["kelvin"] / 5772) ** 4
         row = {"star": {k: s[k] for k in ("id", "name", "kelvin", "radiusSun", "massSun")}, "ra": s["ra"], "dec": s["dec"], "pc": s["pc"], "drawn": ["place", "orbit", "planet"], "planets": []}
+        if "companions" in s:
+            row["star"].update(around=s["around"], companions=[{**c, "days": round(365.25 * math.sqrt(c["au"] ** 3 / (s["massSun"] + c["massSun"])), 2)} for c in s["companions"]])
         for i, q in enumerate(planets):
             days = 2 * math.pi * math.sqrt((q["au"] * EARTH) ** 3 / (SUN * s["massSun"])) / 86400
             o = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "au": q["au"], "days": round(days, 4), "e": 0, "phase": round((.13 + i * .37) % 1, 3), "color": q["color"]}
@@ -150,6 +161,12 @@ def main():
                     n["ground"].update({k: d[k] for k in ("soil", "rock", "sand")})
                     n["make"]["env"][10:12] = d["tilt"] * 10, d["day"]
                     n["make"]["sandSea"], o["bright"], o["ridger"] = d["share"], d["bright"], {"places": d["ridger"]}
+                if d := q.get("tides"):
+                    if n["climate"] != "temperate" or n["sea"] != "water":
+                        raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no open ocean there")
+                    n.update(dayHours=d["day"], tiltDeg=d["tilt"], locked=False)
+                    n["make"]["env"][10:12] = d["tilt"] * 10, d["day"]
+                    o["bright"], o["tides"] = d["bright"], True
                 if "cover" in q:
                     if n["climate"] != "temperate" or n["sea"] != "water":
                         raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no place for what lives there")
@@ -164,13 +181,15 @@ def main():
                 o["numbers"] = n
             row["planets"].append(o)
             day = q.get("day") or (o["gas"]["hours"] if "gas" in o else 24)
+            if "tides" in q:
+                continue
             hosts.append({"id": q["id"], "seed": q["id"] + THROW.get(q["id"], ""), "light": light, "star": {"starTemperatureK": s["kelvin"], "starMassSun": s["massSun"], "ageGyr": s["age"], "starLuminositySun": round(light, 6)},
                           "planet": {"m": q["mass"], "r": q["radius"], "a": q["au"], "e": 0, "day": day, "locked": o["gas"]["locked"] if "gas" in o else numbers[q["id"]]["locked"]}})
         out.append(row)
     found = moons.grow(tool, hosts)
     for r in out:
         for q in r["planets"]:
-            if found[q["id"]]:
+            if found.get(q["id"]):
                 q["moons"] = found[q["id"]]
     for s, planets in SYSTEMS:
         for q in planets:
