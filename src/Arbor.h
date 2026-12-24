@@ -273,7 +273,7 @@ struct Maker {
 
     Body make(bool whole) {
         body.genome=g; const auto bone=[&](const char* n, int parent, V at) { body.bones.push_back({n,parent,at}); }; bone("root",-1,{0,0,0}); bone("trunk",0,middle(H*.5)+V{0,H*.5,0}); for (int i=0;i<4;++i) bone(i==0 ? "bough1" : i==1 ? "bough2" : i==2 ? "bough3" : "bough4",1,middle(H*.7)+V{0,H*.7,0});
-        for (copy=whole ? 0 : kCopies-1;copy<kCopies;++copy) { all.clear(); grow(); body.copies.push_back(std::move(all)); all={}; }
+        for (copy=whole ? 0 : kCopies-1;copy<kCopies;++copy) { all.clear(); grow(); for (auto& q:all) for (auto& p:q.points) p.tint=mix(V{1,1,1},p.tint,.58); body.copies.push_back(std::move(all)); all={}; }
         V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; for (const auto& s:body.copies[0]) for (const auto& p:s.points) { lo={std::min(lo.x,p.p.x),std::min(lo.y,p.p.y),std::min(lo.z,p.p.z)}; hi={std::max(hi.x,p.p.x),std::max(hi.y,p.p.y),std::max(hi.z,p.p.z)}; }
         Clip c; c.name="Idle"; c.seconds=9; c.turns.assign(body.bones.size(),std::vector<Q>(kKeys)); c.root.assign(kKeys,{}); for (int k=0;k<kKeys;++k) { const double t=2*kPi*k/kKeys; c.turns[1][std::size_t(k)]=about({0,0,1},.0035*std::sin(t)); for (int i=0;i<4;++i) c.turns[std::size_t(2+i)][std::size_t(k)]=about(unit(V{std::cos(i*1.6),0,std::sin(i*1.6)}),.011*std::sin(t*(1+i%2)+i*1.3)); } body.clips.push_back(c);
         body.length=hi.z-lo.z; body.wide=hi.x-lo.x; body.tall=hi.y; body.speed=1; body.size=H; body.eye=.1; return std::move(body);

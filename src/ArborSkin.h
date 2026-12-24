@@ -8,7 +8,7 @@ namespace aiverse::genesis::creature::arbor {
 /// Natural colours, linear, with a little of the planet's own.
 struct Stain { V wood, grey, ridge, furrow, straw, moss, cord, hide; };
 inline Stain stain(const Genome& g) {
-    Stain o; o.wood=mix(V{.185,.120,.072},g.belly,.18); o.grey=mix(V{.165,.146,.120},g.belly,.08); o.ridge=mix(V{.118,.081,.057},g.base,.35); o.furrow=o.ridge*.22; o.straw=mix(V{.270,.198,.100},g.belly,.12); o.moss=mix(V{.050,.075,.016},g.mark,.25); o.cord={.215,.160,.092}; o.hide={.150,.088,.050}; return o;
+    Stain o; o.wood=mix(V{.185,.120,.072},g.belly,.18); o.grey=mix(V{.165,.146,.120},g.belly,.08); o.ridge=mix(V{.205,.148,.108},g.base,.30); o.furrow=o.ridge*.26; o.straw=mix(V{.270,.198,.100},g.belly,.12); o.moss=mix(V{.050,.075,.016},g.mark,.25); o.cord={.215,.160,.092}; o.hide={.150,.088,.050}; return o;
 }
 
 /// A place in the pictures with the height of what lies on it. x runs across (v), y along (u); both meet themselves at the ends.
