@@ -19,6 +19,7 @@ struct Beast {
     int kind=0;                     // index given by Herd::kind()
     Vec dir{0,1,0};                 // unit, own axes of the body
     double lift=0;                  // metres over the ground, for birds
+    bool flies=false; double high=0;        // a bird: metres over the radius, its own way, whatever ground is drawn under it
     double heading=0;               // radians from north towards east
     double phase=0;                 // steps walked, whole cycles: metres walked / Herd::stride(kind) / size
     float size=1;                   // of the grown animal
