@@ -54,8 +54,11 @@ SUMMITS = [
     ("Aoraki / Mount Cook", -43.5950, 170.1419, 3724), ("Kosciuszko", -36.4559, 148.2636, 2228),
     ("Vinson", -78.5254, -85.6171, 4892),
 ]
-DEEPS = [("Challenger Deep", 11.3730, 142.5920, -10935), ("Horizon Deep", -23.2580, -174.7270, -10816),
-         ("Milwaukee Deep", 19.7100, -67.3110, -8408), ("Molloy Deep", 79.1370, 2.8170, -5550)]
+# Greenaway 2021 (Challenger), Bongiovanni 2021 (Brownson, Meteor, Java, Molloy), Stewart & Jamieson 2019 (Horizon), stations of cruise SO250 of 2016 (Kuril-Kamchatka).
+DEEPS = [("Challenger Deep", 11.3717, 142.5883, -10935), ("Horizon Deep", -23.2583, -174.7267, -10816),
+         ("Kuril-Kamchatka Trench", 44.2067, 150.6005, -9540), ("Brownson Deep", 19.7120, -67.3110, -8378),
+         ("Meteor Deep", -55.2245, -26.1705, -8265), ("Java Trench", -11.1290, 114.9420, -7187),
+         ("Molloy Deep", 79.1940, 2.7060, -5551)]
 # Water that is not at the sea level: where (Natural Earth's hole or a box), how high it stood when it was measured.
 CASPIAN, DEADSEA = -27.0, -411.0
 
@@ -333,7 +336,7 @@ def summits(tiles):
     """Where the tiles have the top and how much is missing there."""
     out = []
     for name, lat, lon, high in SUMMITS + DEEPS:
-        deep = high < 0; z = 8 if deep else 13; reach = 25000 if deep else 800
+        deep = high < 0; z = 8 if deep else 13; reach = 6000 if deep else 800      # the deepest place of the map is not always the measured one: look near that
         if lat < -60:
             z = None
         px = 2 * math.pi * 6378137 * math.cos(math.radians(lat)) / 256 / 2 ** (z or 8)
@@ -356,7 +359,7 @@ def summits(tiles):
             x, y = int(X) + k[1] - r + .5, int(Y) + k[0] - r + .5; lo = x / size * 360 - 180; la = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / size))))
         add = high - v; print(f"{name:20} survey {high:7} tiles {v:9.1f} missing {add:7.1f}")
         if deep and abs(add) >= 1 or add >= 1:             # a volcano may have lost height since: the tiles stay
-            radius = 12000 if deep else 5000 if z is None else min(max(add * 4, 120), 900)
+            radius = (12000 if abs(add) < 300 else 7000) if deep else 5000 if z is None else min(max(add * 4, 120), 900)
             out.append([name, round(la, 5), round(lo, 5), high, round(add, 1), round(radius)])
     return out
 
