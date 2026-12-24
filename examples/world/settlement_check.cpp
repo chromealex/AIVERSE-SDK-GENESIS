@@ -1,0 +1,23 @@
+// The farm, the machine and the town of Settlement.h without a picture: whole forms, light far forms, houses that keep off the streets and the bays, and what it all weighs.
+#include "CrawlerForm.h"
+#include "FarmForm.h"
+#include "TownForm.h"
+#include <cstdio>
+
+using namespace genesis::world; namespace si=genesis::planet::sites;
+static int bad=0;
+static void must(bool ok, const char* what, double got) { std::printf("%s %s: %.6g\n",ok ? "ok  " : "FAILED",what,got); bad+=!ok; }
+
+int main() {
+    const char* names[]{"farm","crawler","town"}; int n=0;
+    for (const auto& s:{hamlet::farm(),hamlet::crawler(),hamlet::town()}) {
+        std::printf("%s: %zu forms, %zu stands\n",names[n],s.forms.size(),s.stands.size()); std::size_t bytes=0, far=0, near=0; double turned=0, odd=0; std::vector<int> used(s.forms.size());
+        for (const auto& o:s.stands) { if (o.form<0 || o.form>=int(s.forms.size())) { must(false,"a stand of no form",o.form); return 1; } ++used[std::size_t(o.form)]; far+=(s.forms[std::size_t(o.form)].far.index.empty() ? s.forms[std::size_t(o.form)].near : s.forms[std::size_t(o.form)].far).triangles()*(s.forms[std::size_t(o.form)].far.index.empty() ? 0 : 1); }
+        for (std::size_t k=0;k<s.forms.size();++k) { const auto& f=s.forms[k]; if (!used[k]) must(false,"a form that stands nowhere",double(k)); if (f.near.index.empty()) must(false,"an empty form",double(k)); near=std::max(near,f.near.triangles()); if (!f.far.index.empty() && f.far.triangles()*4>f.near.triangles()) must(false,"a far form that is hardly lighter",double(k));
+            for (const auto* m:{&f.near,&f.far}) { bytes+=m->points.size()*32+m->index.size()*4; int wrong=0; for (const auto& p:m->points) odd+=!(std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z)); for (std::size_t i=0;i<m->index.size();i+=3) { camp::V v[3]; for (int q=0;q<3;++q) { if (m->index[i+std::size_t(q)]>=m->points.size()) { must(false,"index",double(k)); return 1; } const auto& p=m->points[m->index[i+std::size_t(q)]]; v[q]={p.x,p.y,p.z}; } const auto& p=m->points[m->index[i]]; const camp::V g=camp::cross(v[1]-v[0],v[2]-v[0]), t{p.n[0]/127.5-1,p.n[1]/127.5-1,p.n[2]/127.5-1}; const double z=std::sqrt(camp::dot(g,g)); wrong+=z>1e-5 && camp::dot(g,t)<-.2*z; } if (!m->index.empty()) { const double share=double(wrong)/(double(m->index.size())/3); if (share>.06) std::printf("form %zu %s: %.3g turned\n",k,m==&f.near ? "near" : "far",share); turned=std::max(turned,share); } } }
+        must(odd==0,"points that are no numbers",odd); must(turned<.06,"share of faces that look the other way than their light",turned); must(bytes<9e6*(n==2 ? 2 : 1),"bytes",double(bytes)); must(far<2'000'000,"triangles of all far forms",double(far));
+        if (n==2) { int street=0, bay=0; for (const auto& o:s.stands) if (o.form<14) { street+=si::street(o.x,o.y)<4; for (const auto& b:si::kBays) bay+=std::hypot(o.x-b.x,o.y-b.y)<b.r+10; } must(!street,"houses in a street",street); must(!bay,"houses on a bay",bay); must(s.stands.size()>2500 && s.stands.size()<9000,"stands",double(s.stands.size())); }
+        ++n;
+    }
+    return bad!=0;
+}
