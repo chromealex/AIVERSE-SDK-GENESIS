@@ -959,3 +959,9 @@ A draft waits for its packed heights and for nothing else: neither for the squar
 ## The sea on phones
 
 `slim()` in `world.js` puts plainer functions into the engine's sea shader where memory and pixels are short; `?slim=` with letters chooses them, `?slim=0` draws the sea as it is. Letter `p` replaces the main part of the surface: bed depth and shore come from the corners of the mesh, two foam textures, no caustics. If the engine renames what it replaces, the log says so and the whole shader is drawn.
+
+## Windows
+
+Chrome и Edge на Windows рисуют через Direct3D 11: ANGLE переводит шейдер в HLSL, и его компилятор отказывается от того, что берут все остальные машины. 24 декабря 2026 года так сломались погода облаков и последний их проход: в одном шейдере по переменному номеру спрашивали и вектор блока (`cBlow[k]`), и свой вектор (`m[j]`), ANGLE дважды написал одну вспомогательную функцию (`X3003: redefinition of 'dyn_index_vec4_float4_int'`). Ошибка приходит при первом рисовании, браузер отбирает контекст, а после второй потери подряд не даёт странице WebGL минуту-другую. Поэтому в облаках вектор по переменному номеру спрашивает только `nth()`.
+
+Перед каждой публикацией собранный сайт открывают на Windows: коммит кладут в ветку, которая не раздаётся, и запускают `Windows start` (`.github/workflows/windows-start.yml`, вход `site` это ветка или коммит, пустой: то, что уже на сайте). Публикуют, когда зелёные обе работы, Chrome и Edge. Видеокарты там нет, рисует WARP: скорость ничего не говорит, компилятор настоящий. Тяжёлый шейдер земли вблизи собирается там минутами.
