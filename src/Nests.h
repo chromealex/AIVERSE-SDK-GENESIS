@@ -19,11 +19,25 @@ struct Maker : arbor::Maker {
 
     // ---- The tree ----
     V axis(double y) const { const double q=std::max(0.,y)/fork; return {R*(1.75*q*q+.25*std::sin(q*3.4)),y,R*(.55*q+.35*std::sin(q*2.6))}; }
-    double stout(double y) const { const double q=std::clamp(y/fork,0.,1.2); return R*(1-.30*q+.16*q*q*q)*std::sqrt(std::max(.0004,1-std::pow(smooth(.42,.80,q),2.))); }      // closes between the limbs
-    V bole(double a, double y, double off=0) const { const double low=std::exp(-std::max(0.,y+.4)/(H*.060)), turn=a+y*.10, r=stout(y)*(1+.085*std::sin(turn*3+.7)+.045*std::sin(turn*5-y*.3)+.022*std::sin(a*9+y*.8))+R*1.9*low*fin(a,y)+off; return axis(y)+V{std::cos(a)*r,0,std::sin(a)*r}; }
+    double stout(double y) const { const double q=std::clamp(y/fork,0.,1.2); return R*(1-.30*q+.16*q*q*q); }
+    double round(double a, double y) const { const double low=std::exp(-std::max(0.,y+.4)/(H*.060)), turn=a+y*.10; return stout(y)*(1+.085*std::sin(turn*3+.7)+.045*std::sin(turn*5-y*.3)+.022*std::sin(a*9+y*.8))+R*1.9*low*fin(a,y); }
+    /// The trunk and the limbs are one wood: how far a place is from the skin of them all, with the corners between them filled.
+    static constexpr int kKnots=36; std::vector<std::array<std::pair<V,double>,kKnots+1>> knots;
+    void knot() { knots.assign(limbs.size(),{}); for (std::size_t i=0;i<limbs.size();++i) for (int k=0;k<=kKnots;++k) { const double t=std::pow(double(k)/kKnots,1.4); knots[i][std::size_t(k)]={on(limbs[i],t),girth(limbs[i],t)}; } }
+    double skin(const V& p) const {
+        const double top=fork*.36, y=std::min(p.y,top); const V x=axis(y); const V o=p-x; double d=len(o)-round(std::atan2(o.z,o.x),y);
+        for (const auto& l:knots) { double best=1e9, r=1; for (int k=0;k<kKnots;++k) { const auto& [a,ra]=l[std::size_t(k)]; const auto& [b,rb]=l[std::size_t(k+1)]; const V e=b-a; const double t=std::clamp(dot(p-a,e)/dot(e,e),0.,1.), g=mix(ra,rb,t), w=len(p-a-e*t)-g; if (w<best) { best=w; r=g; } }
+            const double soft=std::max(.05,r*1.15), h=std::max(0.,soft-std::fabs(d-best))/soft; d=std::min(d,best)-h*h*soft*.25; }
+        return d;
+    }
+    /// From a place under the skin outwards along a way, no farther than `most`.
+    double reach(const V& from, const V& way, double least, double most) const { double s=least; for (int i=0;i<16;++i) { const double d=skin(from+way*s); if (std::fabs(d)<.004) break; s=std::clamp(s-d*.75,least,most); } return s; }
+    V bole(double a, double y, double off=0) const {
+        const double q=y/fork, r=round(a,y); const V x=axis(y), d{std::cos(a),0,std::sin(a)}; const double s=q>.12 ? reach(x,d,q>.33 ? r*.2 : r,r+R) : r; return x+d*((s+off-R*.45*smooth(.46,.70,q))*std::sqrt(std::max(.0004,1-std::pow(smooth(.70,.81,q),2.))));      // sinks under the limbs and closes there
+    }
     static V on(const Limb& l, double t) { const double s=1-t; return l.a*(s*s*s)+l.b*(3*s*s*t)+l.c*(3*s*t*t)+l.d*(t*t*t)+l.side*(l.L*.022*std::sin(t*9+l.wave)*t)+V{0,l.L*.016*std::sin(t*12+l.wave*2)*t,0}; }
     static V along(const Limb& l, double t) { return unit(on(l,std::min(1.,t+.01))-on(l,std::max(0.,t-.01))); }
-    static double girth(const Limb& l, double t) { return l.r*(std::pow(1-t*.97,.72)+.30*std::exp(-t*13))+.035; }
+    static double girth(const Limb& l, double t) { return l.r*(std::pow(1-t*.97,.72)+.16*std::exp(-t*13))+.035; }
     Limb limb(const V& from, const V& way, double turn, double reach, double top, double r) {
         const V d{std::cos(turn),0,std::sin(turn)}; Limb l; l.a=from; l.d=V{from.x+d.x*reach,top,from.z+d.z*reach}; l.L=len(l.d-l.a)*1.08; l.b=from+way*(l.L*.20); l.c=mix(from,l.d,.52)+V{0,(top-from.y)*.50,0}; l.side={-d.z,0,d.x}; l.r=r; l.wave=dice.in(0,6); return l;
     }
@@ -31,7 +45,7 @@ struct Maker : arbor::Maker {
         fork=H*.27; limbs.clear(); drops.clear(); dice=Dice(g.seed^0x4e57); const double y0=fork*.50, a0=dice.in(-.25,.25); const V start=axis(y0), way=unit(axis(fork)-axis(y0)), s=V{std::cos(a0),0,std::sin(a0)}; const double D=g.deep;
         limbs.push_back(limb(start+s*(R*.10),unit(way+s*.35),a0,D*1.02,H*.50,R*.80)); limbs.push_back(limb(start-s*(R*.14),unit(way-s*.95),a0+kPi+.35,D*.98,H*.58,R*.76));
         const auto off=[&](int from, double t, double turn, double reach, double top, double k) { const Limb p=limbs[std::size_t(from)]; const V d{std::cos(turn),0,std::sin(turn)}; limbs.push_back(limb(on(p,t),unit(along(p,t)*.8+d*.35+up*.25),turn,reach,top,girth(p,t)*k)); };
-        off(0,.22,a0+1.25,D*.88,H*.60,.82); off(1,.24,a0+kPi+1.45,D*.90,H*.52,.82); off(0,.30,a0-.80,D*.66,H*.70,.74); off(1,.32,a0+kPi-.85,D*.74,H*.68,.74); off(2,.24,a0+2.15,D*.46,H*.80,.72);
+        off(0,.22,a0+1.25,D*.88,H*.60,.82); off(1,.24,a0+kPi+1.45,D*.90,H*.52,.82); off(0,.30,a0-.80,D*.66,H*.70,.74); off(1,.32,a0+kPi-.85,D*.74,H*.68,.74); off(2,.24,a0+2.15,D*.46,H*.80,.72); knot();
         // Where a drop hangs free: far from the trunk, the limbs and the other drops.
         for (int go=0;go<4000 && int(drops.size())<g.legs;++go) {
             const std::size_t k=go<2000 ? drops.size()%6 : dice.pick(int(limbs.size())); const Limb& l=limbs[k]; const double t=dice.in(.34,.86); Drop q; const V p=on(l,t); q.limb=girth(l,t); q.r=dice.in(.98,1.32); q.h=q.r*dice.in(3.2,3.6); q.hold=p-up*q.limb*.9; q.neck=q.hold-up*dice.in(.7,go<1200 ? 3.6 : 5.5)+V{dice.in(-.1,.1),0,dice.in(-.1,.1)}; q.foot=q.neck-up*q.h; if (q.foot.y<2.3) continue;
@@ -50,7 +64,7 @@ struct Maker : arbor::Maker {
             sheet(Bark,0,rows,cols,cut>0 ? rough : plain,{},{1,1,1},[&](double u) { return hold((k+u)/n); },&plain); }
     }
     void wood() {
-        const double y0=-1.8, y1=fork*.81;
+        const double y0=-1.8, y1=fork*.60;
         // The bole: strips laid by the way round the fins below, evenly above.
         constexpr int N=360; std::vector<double> way(N+1,0.); for (int i=0;i<N;++i) way[std::size_t(i+1)]=way[std::size_t(i)]+len(bole(2*kPi*(i+1)/N,.5)-bole(2*kPi*i/N,.5));
         const auto angle=[&](double part, double y) { const double want=part*way.back(); const int i=std::clamp(int(std::upper_bound(way.begin(),way.end(),want)-way.begin())-1,0,N-1); return 2*kPi*mix((i+(want-way[std::size_t(i)])/std::max(way[std::size_t(i+1)]-way[std::size_t(i)],1e-9))/N,part,smooth(.5,H*.18,y)); };
@@ -59,7 +73,7 @@ struct Maker : arbor::Maker {
             sheet(Bark,0,fewer(26,4),fewer(30,3),copy<2 ? rough : plain,{},{1,1,1},{},&plain);
             for (auto& p:all.back().points) { const double y=p.p.y, r=std::atan2(p.p.z-axis(y).z,p.p.x-axis(y).x), foot=smooth(4.2,.2,y+std::sin(r*7)*.9), top=smooth(.1,.9,p.n.y), wet=.5+.5*std::sin(r*2+1+y*.2), moss=std::clamp(.62*foot+.35*smooth(.4,.95,wet)+.4*top,0.,1.), in=smooth(.0,1.,fin(r,y)); const V t=mix(V{1,1,1},V{.66,.88,.40},moss)*((1-.45*smooth(.9,-.2,y))*(1-.22*smooth(2.4,0,y)*(1-in))); p.tint={p.tint.x*t.x,p.tint.y*t.y,p.tint.z*t.z}; } }
         for (std::size_t i=0;i<limbs.size();++i) { const Limb& l=limbs[i]; const int bone=2+int(i)%4; const std::size_t from=all.size();
-            bark([&](double a, double t, double off) { const V d=along(l,t), s=unit(cross(up,d)+V{1e-6,0,0}), q=cross(d,s); const double r=girth(l,t)*(1+.07*std::sin(a*3+t*7+l.wave)+.035*std::sin(a*5-t*11))+off; return on(l,t)+s*(std::cos(a)*r)+q*(std::sin(-a)*-r); },2*kPi*l.r,l.L,fewer(16,3),fewer(l.r>.5 ? 18 : 14,4),[=](double t) { return t<.75 ? 1 : bone; });
+            bark([&](double a, double t, double off) { const V d=along(l,t), s=unit(cross(up,d)+V{1e-6,0,0}), q=cross(d,s); const double r=girth(l,t)*(1+.07*std::sin(a*3+t*7+l.wave)+.035*std::sin(a*5-t*11))+off; const V c=on(l,t), w=s*std::cos(a)+q*std::sin(a); const double bare=r-off, near=girth(l,t), out=reach(c,w,bare,bare+near*1.1); return c+w*((mix(bare*.55,out,smooth(.0,.035,t))+off)); },2*kPi*l.r,l.L,fewer(16,3),fewer(l.r>.5 ? 18 : 14,4),[=](double t) { return t<.75 ? 1 : bone; });
             for (std::size_t k=from;k<all.size();++k) for (auto& p:all[k].points) { const double moss=smooth(.15,.95,p.n.y)*(.45+.35*std::sin(p.p.x*1.3+p.p.z*.9)), low=.86+.14*p.n.y; const V t=mix(V{1,1,1},V{.66,.90,.40},std::max(0.,moss))*low; p.tint={p.tint.x*t.x,p.tint.y*t.y,p.tint.z*t.z}; }
             if (copy<2) for (int k=0;k<9;++k) { const double t=dice.in(.05,.7); const V d=along(l,t), s=unit(cross(up,d)); fern(on(l,t)+up*(girth(l,t)*.93),unit(up+s*dice.in(-.6,.6)),dice.in(.35,.7)); } }
         if (copy<2) for (int i=0;i<16;++i) { const double y=std::pow(dice.in(.0,1.),1.4)*fork*.95, a=dice.in(0,2*kPi); fern(bole(a,y,-.03),V{std::cos(a),.2,std::sin(a)},dice.in(.35,.75)); }
@@ -67,20 +81,20 @@ struct Maker : arbor::Maker {
     }
     /// A leaf of the crown, with both its faces: a narrow foot, widest at a third, a hanging point.
     void blade(const V& root, V out, double L, double w, int kind, int bone, double sag, double twist, const V& tint) {
-        out=unit(out); const V side=unit(cross(out,up)+V{1e-6,0,0}); static constexpr double at[]{0,.30,.66,1}, broad[]{.22,.97,.80,.03}; const int cols=copy ? 1 : 2, rows=copy>1 ? 3 : 4; const auto way=[&](double q) { return root+out*(L*(.62*q-.22*q*q))-up*(L*sag*.80*q*q); };
-        for (int face:{1,-1}) { Sheet s=blank(Leaf,kind,rows,cols); for (int i=0;i<rows;++i) { const int k=rows==4 ? i : i==2 ? 3 : i; const double q=at[k]; const V p=way(q), d=unit(way(std::min(1.,q+.02))-way(std::max(0.,q-.02))), a=unit(side*std::cos(twist*q)+cross(d,side)*std::sin(twist*q)), n=unit(cross(a,d));
+        out=unit(out); const V side=unit(cross(out,up)+V{1e-6,0,0}); static constexpr double at[]{0,.30,.66,1}, broad[]{.22,.97,.80,.03}; const int rows=copy>1 ? 3 : 4; const auto way=[&](double q) { return root+out*(L*(.62*q-.22*q*q))-up*(L*sag*.80*q*q); };
+        for (int face:{1,-1}) { const int cols=copy || face<0 ? 1 : 2; Sheet s=blank(Leaf,kind,rows,cols); for (int i=0;i<rows;++i) { const int k=rows==4 ? i : i==2 ? 3 : i; const double q=at[k]; const V p=way(q), d=unit(way(std::min(1.,q+.02))-way(std::max(0.,q-.02))), a=unit(side*std::cos(twist*q)+cross(d,side)*std::sin(twist*q)), n=unit(cross(a,d));
                 for (int j=0;j<s.cols;++j) { Point& o=s.points[std::size_t(i*s.cols+j)]; const double x=(2.*j/cols-1)*face; o.p=p-a*(x*w*broad[k])-n*(w*.32*broad[k]*x*x)-n*(face<0 ? .004 : 0.); o.n=unit(n-a*(.45*x))*face; o.u=float(q); o.v=float(.5+.5*x); o.joint[0]=std::uint8_t(bone); o.weight[0]=1; } }
             put(std::move(s),tint*(face>0 ? 1 : .92)); }
     }
     /// Boughs, twigs and leaves: a low broad dome, so that the drops hang in its shade.
     void leaves() {
         const int few=copy==0 ? 1 : copy==1 ? 2 : copy==2 ? 4 : 9; int count=0;
-        for (std::size_t i=0;i<limbs.size();++i) { const Limb& l=limbs[i]; const int bone=2+int(i)%4, boughs=i<4 ? 10 : 8; for (int b=0;b<boughs;++b) { const double t=.26+.73*b/(boughs-1); const V d=along(l,t), s=unit(cross(up,d))*(b%2 ? 1. : -1.), root=on(l,t); const double L=g.deep*mix(.46,.28,t)*dice.in(.85,1.15), rise=dice.in(.15,.85), r0=std::min(girth(l,t)*.62,.17); const V o=unit(d*dice.in(.3,.9)+s*dice.in(.5,1.)+up*rise);
+        for (std::size_t i=0;i<limbs.size();++i) { const Limb& l=limbs[i]; const int bone=2+int(i)%4, boughs=i<4 ? 10 : 8; for (int b=0;b<boughs;++b) { const double t=.26+.73*b/(boughs-1); const V d=along(l,t), s=unit(cross(up,d))*(b%2 ? 1. : -1.), root=on(l,t); const double L=g.deep*mix(.46,.28,t)*dice.in(.85,1.15), rise=dice.in(.25,.75+.7*t), r0=std::min(girth(l,t)*.62,.17); const V o=unit(d*dice.in(.3,.9)+s*dice.in(.5,1.)+up*rise);
             const auto way=[=](double p) { return root+o*(L*p)+up*(L*(.10*std::sin(kPi*p)-.20*p*p)); }; const auto hold=[=](double p) { return p<.08 ? 1 : bone; };
             tube(Bark,0,way,[=](double p) { return r0*(1-p*.8)+.012; },L,fewer(10,3),fewer(8,3),V{.9,.9,.85},hold);
             const int twigs=9; for (int k=0;k<twigs;++k) { const double q=.18+.82*k/(twigs-1), l2=L*.42*dice.in(.8,1.25); const V from=way(q), z=unit(cross(up,o))*(k%2 ? 1. : -1.), w=unit(o*.6+z*dice.in(.4,1.)+up*dice.in(-.05,.55)); const auto twig=[=](double p) { return from+w*(l2*p)-up*(l2*.22*p*p); };
                 if (copy<3) tube(Bark,1,twig,[=](double p) { return .030*(1-p*.75); },l2,fewer(4,2),fewer(5,3),V{.55,.50,.45},[=](double) { return bone; });
-                const int many=9; for (int j=0;j<many;++j) { const double p=.12+.88*(j+dice.in(0,1))/many, turn=dice.in(0,2*kPi), long_=g.shag*dice.in(.7,1.2), wide=g.shag*dice.in(.13,.18); const V out=unit(w*.6+z*std::cos(turn)+up*(.25+.5*std::sin(turn))+o*(.6*std::sin(turn*1.7))); const int kind=dice.luck(.14) ? 1 : 0; const double sag=dice.in(.6,1.15), twist=dice.in(-.5,.5), tone=dice.in(.80,1.14); if ((count++)%few) continue;
+                const int many=12; for (int j=0;j<many;++j) { const double p=.12+.88*(j+dice.in(0,1))/many, turn=dice.in(0,2*kPi), long_=g.shag*dice.in(.7,1.2), wide=g.shag*dice.in(.14,.20); const V out=unit(w*.6+z*std::cos(turn)+up*(.25+.5*std::sin(turn))+o*(.6*std::sin(turn*1.7))); const int kind=dice.luck(.14) ? 1 : 0; const double sag=dice.in(.25,.85), twist=dice.in(-.5,.5), tone=dice.in(.80,1.14); if ((count++)%few) continue;
                     const double inside=.62+.38*smooth(.1,.8,q*.6+p*.5); blade(twig(std::min(p,1.)),out,long_*(few>1 ? std::pow(few,.22) : 1),wide*(few>1 ? std::pow(few,.62) : 1),kind,bone,sag,twist,V{1,1,1}*std::min(1.05,tone*inside)); } } } }
     }
 
@@ -156,7 +170,7 @@ struct Maker : arbor::Maker {
     }
     void village() {
         const std::size_t first=all.size(); const std::size_t n=drops.size(); const auto sill=[&](const Drop& q, const V& to) { const V o{std::cos(q.a),0,std::sin(q.a)}, s{-o.z,0,o.x}, c=wall(q,q.a,.385); const double e=dot(to-c,s)>0 ? 1 : -1; return c-up*.47+o*.36+s*(e*.62); };
-        for (std::size_t i=0;i<n;++i) { dice=Dice(g.seed^(0xd40full+i*977)); drop(drops[i],int(i)); }
+        for (std::size_t i=0;i<n;++i) { dice=Dice(g.seed^(0xd40full+i*977)); const std::size_t from=all.size(); drop(drops[i],int(i)); for (std::size_t k=from;k<all.size();++k) for (auto& p:all[k].points) p.joint[0]=std::uint8_t(6+i); }
         dice=Dice(g.seed^0x9e7); if (copy<3) {
             struct Way2 { double L; std::size_t i, j; }; std::vector<Way2> ways; for (std::size_t i=0;i<n;++i) for (std::size_t j=i+1;j<n;++j) { const Drop &p=drops[i], &q=drops[j]; const V a=sill(p,q.foot), b=sill(q,p.foot); const double L=std::hypot(b.x-a.x,b.z-a.z); bool free=L<11 && L>1.9 && std::fabs(b.y-a.y)<L*.60; const V d=unit(V{b.x-a.x,0,b.z-a.z});
                 if (dot(d,V{std::cos(p.a),0,std::sin(p.a)})<-.80 || dot(d,V{std::cos(q.a),0,std::sin(q.a)})>.80) free=false;
@@ -169,15 +183,15 @@ struct Maker : arbor::Maker {
             for (int i=0;i<7;++i) { const Limb& l=limbs[dice.pick(int(limbs.size()))]; const double t=dice.in(.40,.90), rope=dice.in(.5,1.8), r=dice.in(.26,.40); const V p=on(l,t)-up*girth(l,t)*.8; bool free=true; for (const auto& q:drops) if (std::hypot(p.x-q.foot.x,p.z-q.foot.z)<q.r+r+.5) free=false; if (free) pantry(p,rope,r); }
             if (copy<2) for (int i=0;i<14;++i) { const Limb& l=limbs[dice.pick(int(limbs.size()))]; const double t=dice.in(.25,.92), rope=dice.in(.3,2.2); const V p=on(l,t)-up*girth(l,t)*.8; bool free=true; for (const auto& q:drops) if (std::hypot(p.x-q.foot.x,p.z-q.foot.z)<q.r+.4) free=false; if (free) { cord(p+up*.1,p-up*rope,0,.009,2,4); lantern(p-up*rope); } }
         }
-        for (std::size_t k=first;k<all.size();++k) for (auto& p:all[k].points) p.joint[0]=1;
+        for (std::size_t k=first;k<all.size();++k) for (auto& p:all[k].points) if (p.joint[0]<6) p.joint[0]=1;
     }
     void grow() { lay(); dice=Dice(g.seed^0x77e1); wood(); dice=Dice(g.seed^0xb0b5); leaves(); village(); }
 
     Body make(bool whole) {
-        lay(); body.genome=g; body.bones.push_back({"root",-1,{0,0,0}}); body.bones.push_back({"trunk",0,axis(fork*.5)}); for (int i=0;i<4;++i) body.bones.push_back({i==0 ? "bough1" : i==1 ? "bough2" : i==2 ? "bough3" : "bough4",1,on(limbs[std::size_t(i)],.4)});
+        lay(); body.genome=g; body.bones.push_back({"root",-1,{0,0,0}}); body.bones.push_back({"trunk",0,axis(fork*.5)}); for (int i=0;i<4;++i) body.bones.push_back({i==0 ? "bough1" : i==1 ? "bough2" : i==2 ? "bough3" : "bough4",1,on(limbs[std::size_t(i)],.4)}); for (std::size_t i=0;i<drops.size();++i) body.bones.push_back({"drop"+std::to_string(i+1),1,drops[i].hold});      // a drop swings on its rope, by no more than the nets give
         for (copy=whole ? 0 : kCopies-1;copy<kCopies;++copy) { all.clear(); grow(); for (auto& q:all) for (auto& p:q.points) p.tint=mix(V{1,1,1},p.tint,.75); body.copies.push_back(std::move(all)); all={}; }
         V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; for (const auto& s:body.copies[0]) for (const auto& p:s.points) { lo={std::min(lo.x,p.p.x),std::min(lo.y,p.p.y),std::min(lo.z,p.p.z)}; hi={std::max(hi.x,p.p.x),std::max(hi.y,p.p.y),std::max(hi.z,p.p.z)}; }
-        Clip c; c.name="Idle"; c.seconds=9; c.turns.assign(body.bones.size(),std::vector<Q>(kKeys)); c.root.assign(kKeys,{}); for (int k=0;k<kKeys;++k) { const double t=2*kPi*k/kKeys; c.turns[1][std::size_t(k)]=about({0,0,1},.0035*std::sin(t)); for (int i=0;i<4;++i) c.turns[std::size_t(2+i)][std::size_t(k)]=about(unit(V{std::cos(i*1.6),0,std::sin(i*1.6)}),.011*std::sin(t*(1+i%2)+i*1.3)); } body.clips.push_back(c);
+        Clip c; c.name="Idle"; c.seconds=9; c.turns.assign(body.bones.size(),std::vector<Q>(kKeys)); c.root.assign(kKeys,{}); for (int k=0;k<kKeys;++k) { const double t=2*kPi*k/kKeys; c.turns[1][std::size_t(k)]=about({0,0,1},.0035*std::sin(t)); for (int i=0;i<4;++i) c.turns[std::size_t(2+i)][std::size_t(k)]=about(unit(V{std::cos(i*1.6),0,std::sin(i*1.6)}),.011*std::sin(t*(1+i%2)+i*1.3)); for (std::size_t i=0;i<drops.size();++i) c.turns[6+i][std::size_t(k)]=about(unit(V{std::cos(i*2.4),0,std::sin(i*2.4)}),.010*std::sin(t*(2+int(i)%2)+double(i)*1.9)); } body.clips.push_back(c);
         body.length=hi.z-lo.z; body.wide=hi.x-lo.x; body.tall=hi.y; body.speed=1; body.size=H; body.eye=.1; return std::move(body);
     }
 };
