@@ -240,7 +240,8 @@ public:
         }
         age_=0;
         const Vec sun=planet::normalize(f.toBodyAxis(f.sun)), pole=std::fabs(sun.z)>.99 ? Vec{1,0,0} : Vec{0,0,1};
-        const bool still=whole && planet::length(sun-z_)<2e-6; Vec X=x_, Y=y_;
+        // The sun moves on every frame. Its maps lie by the sun they were drawn in until the tip of the longest shadow has gone a tenth of a texel.
+        const bool still=whole && planet::length(sun-z_)<std::clamp(.2*half_[first_]/side_/std::max(deep_,1.),2e-6,5e-5); Vec X=x_, Y=y_;
         if (!still) { X=planet::normalize(planet::cross(pole,sun)); Y=planet::cross(sun,X); z_=sun; } x_=X; y_=Y;
         double was[kLevels], ox[kLevels], oy[kLevels]; for (int i=0;i<count_;++i) { was[i]=half_[i]; ox[i]=cx_[i]-planet::dot(x_,went); oy[i]=cy_[i]-planet::dot(y_,went); }
         const double mid0=mid_-planet::dot(z_,went), deep0=deep_;
@@ -259,13 +260,19 @@ public:
         // Towards the sun as far as hills and trees that may throw a shadow here.
         deep_=half_[count_-1]*1.5+600; mid_=planet::dot(z_,down+to*std::min(far,half_[count_-1]*.75));
         // A computer draws the finest map every frame and of the others one in turn: they stay where they were till then, or till the eye has left their middle.
+        // From high above no texel is fine enough to show wind in leaves or a walking animal: then one map every other frame does, the finest every other time.
         bool same=still && std::fabs(mid0-mid_)<deep_*.05; for (int i=0;i<count_;++i) same=same && was[i]==half_[i];
         if (same) {
-            mid_=mid0; deep_=deep0; due_=1u|1u<<(1+turn_++%(count_-1));
-            for (int i=1;i<count_;++i) if (!(due_>>i&1)) { if (std::hypot(cx_[i]-ox[i],cy_[i]-oy[i])>half_[i]*.1) due_|=1u<<i; else { cx_[i]=ox[i]; cy_[i]=oy[i]; } }
+            mid_=mid0; deep_=deep0; const int t=turn_++, k=1+t%(count_-1); const auto coarse=[&](int i) { return 2*half_[i]/side_>kCoarse; };
+            if (fresh_) due_=~0u; else if (coarse(0) && !models_) due_=t&1 ? 0u : 1u<<(t&2 ? 1+(t>>2)%(count_-1) : 0); else due_=1u|(coarse(k) && !models_ && t/(count_-1)&1 ? 0u : 1u<<k);
+            for (int i=0;i<count_;++i) if (!(due_>>i&1)) { if (std::hypot(cx_[i]-ox[i],cy_[i]-oy[i])>half_[i]*.1) due_|=1u<<i; else { cx_[i]=ox[i]; cy_[i]=oy[i]; } }
         }
-        place(f);
+        fresh_=false; place(f);
     }
+    /// The next picture draws all maps: the last ones before the viewer rests.
+    void fresh() { fresh_=true; }
+    /// Maps of several suns take turns: each starts at another count.
+    void turn(int at) { turn_=at; }
 private:
     void place(const Frame& f) {
         unit_=f.unit; zero_=dev_->info().clipDepthZeroToOne;
@@ -344,6 +351,7 @@ public:
         int first=0; if (whole_ && !lamp_) while (first<count_-1 && half_[first]*1.7<kReach) ++first;
         if (first<first_ || models!=models_) due_=~0u;
         first_=first; models_=models; feet_=first>0 && 2*half_[0]/side_<kPage;
+        if (!due_) { f.column={}; drawn_=true; return; }
         Renderer::CustomSunFrame engine; if (models) renderer_.bindCustomSunFrame(&engine);
         dev.endPass();
         gfx::PassDesc p; p.depthTarget=sheet_; p.clearColorEnabled=false; p.clearDepthEnabled=lamp_ || due_==~0u; dev.beginPass(p);
@@ -418,7 +426,8 @@ private:
     using Virtual=aiverse::render::SunVirtualShadows; std::unique_ptr<Virtual> pages_; double pagesMost_=1, blunt_=0, eased_=0; std::vector<aiverse::render::SunVirtualShadowMover> movers_;      // blunt_: levels by which all pieces are coarser than the picture could show
     bool paged_=false, was_=false, whole_=false, settled_=false, models_=false, feet_=false; int first_=0;     // whole_: they hold all that is near in this frame
     static constexpr int kKeep=3;        // frames a phone lives on the same maps
-    unsigned due_=~0u; int turn_=0;       // which maps are drawn this frame
+    static constexpr double kCoarse=.25;     // metres in a texel from which on nothing that moves is seen in a map
+    unsigned due_=~0u; int turn_=0; bool fresh_=false;       // which maps are drawn this frame
     bool lean_=false, kept_=false; int age_=0, body_=-1; Vec eye_{};
     int count_=kLevels, side_=2048; bool on_=false, live_=false, drawn_=false, zero_=false, lamp_=false; float near_=0, far_=1, wide_=0; double within_=0;
     double half_[kLevels]{}, cx_[kLevels]{}, cy_[kLevels]{}, deep_=1, mid_=0, unit_=1; Vec x_, y_, z_; float3 sx_, sy_, sz_; mat4 base_; Renderer::CustomSunFrame frame_;
