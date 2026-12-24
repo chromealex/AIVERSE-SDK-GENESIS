@@ -1266,6 +1266,7 @@ private:
             c.grass=byte(herb[l]*open[l]); c.trees=byte(woods[l]); c.wet=byte(damp[l]);
             if (paved) c.open=byte(s.sky[l]);
             c.color[0]=byte(shown.x[l]); c.color[1]=byte(shown.y[l]); c.color[2]=byte(shown.z[l]);
+            c.silt=byte(s.mud[l]*under[l]);
         }
     }
 };
