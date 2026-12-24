@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: fog lies only between slopes and thins out to 30 km, no white disc round the camera on plains; trees and stones stand in it at their true distance. A cloud that lies on a slope no longer breaks into flickering squares.
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
 - World viewer: low beaches run into the sea without a step. The folds drawn between the measurements could cut the bed up to two metres down right at the water's edge (Paphos): a jagged rim instead of surf. Test `planet_ground`.
 - Site, Tatooine: the button of the canyon leads there again, the storm comes from any place and is thinner (`stormVeil` in a planet's numbers), so that rocks a kilometre away show in it; both suns of the sunset stand clear of the panel of time.
