@@ -36,6 +36,9 @@ struct Body {
     bool stands=false; Vec stand;           // a place that turns with the host, its axes, m: a block in the rings
     Vec at;                                 // of a system's star, neutron star or black hole, from the Sun, m, axes of space
     double fit=0;                           // how much wider than the body its overview is; 0: as wide as its rings
+    bool paired=false;                      // of the first star of two that go round each other: a, e, p, q are of its own way round the point between them, which stands at `at`; axes as of its planets
+    bool round=false;                       // goes round that point and not round the star
+    bool more=false;                        // of another star of the system: one more sun of its planets (Suns.h)
     bool lit=false;                         // of a black hole: its gas lights the planets that go round it (docs/film-planets.md)
     bool own=false;                         // a star with a layer of its own: Supergiant.h or Dwarf.h, not StarBody
     int mate=-1; bool drop=false;           // the star so close to it that gas goes over; is it drawn out by that one
@@ -75,7 +78,9 @@ struct Space {
         if (b.stands) return axes(b.parent,jd).out(b.stand);
         if (b.a<=0) return b.at;
         const Vec v=ellipse(b,jd-epoch);
-        return b.parent<0 ? b.at+v : still(bodies[std::size_t(b.parent)]).out(v);
+        if (b.parent<0) return b.at+(b.paired ? still(b).out(v) : v);
+        const Body& host=bodies[std::size_t(b.parent)];
+        return still(host).out(b.round && host.paired ? v-ellipse(host,jd-epoch) : v);
     }
     Vec place(int i, double jd) const {
         Vec v;

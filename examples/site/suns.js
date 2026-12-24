@@ -91,7 +91,7 @@ const make=({T,fmt,near2})=>{
   // A planet that somebody has seen once: it stands in its place with a word about that.
   const unsure=(q,b)=>{const s=q.bodies[b.parent];let face='';const w={id:b.id,set:'far',kind:'planet',candidate:true,parent:s.id,sun:q,member:b,gassy:true,flies:true,radiusKm:b.radiusEarth*6371,meanC:b.kelvin-273.15,massEarth:b.gas.massEarth,au:b.au,ecc:b.e,periodDays:b.days,phase0:b.phase,starK:s.kelvin,starM:s.massSun,starL:s.radiusSun**2*(s.kelvin/5772)**4,ly:q.pc*LY,star:[q.ra,q.dec,q.pc*LY],links:q.sources.map(s=>s.url)};
     Object.defineProperty(w,'thumb',{enumerable:true,get:()=>{const c=!face&&root.GenesisGas&&root.GenesisGas.face(b,s,176);return face||(face=c?c.toDataURL('image/png'):'');}});return words(w);};
-  const stars=s=>s.suns.map((q,i)=>{const all=q.bodies.map(b=>b.gas?unsure(q,b):one(q,b)),first=all[0];for(const w of all)if(w!==first)all[Math.max(0,w.member.parent)].kids.push(w);for(const w of all)if(w.kids){w.kids.sort((a,b)=>(a.au||1e9)-(b.au||1e9));w.moons=w.kids.length;}first.all=all;first.guests=q.guests;first.order=i;return first;});
+  const stars=s=>s.suns.map((q,i)=>{const all=q.bodies.map(b=>b.gas?unsure(q,b):one(q,b)),first=all[0];for(const w of all)if(w!==first)all[Math.max(0,w.member.parent)].kids.push(w);for(const w of all)if(w.kids){w.kids.sort((a,b)=>(a.au||1e9)-(b.au||1e9));w.moons=w.kids.length;}first.all=all;for(const w of all)w.clan=all;first.guests=q.guests;first.order=i;return first;});
 
   // How many times faster than in nature the gas runs here, as the layers count it.
   function hurry(w){const b=w.member,o=b.odd||{};if(o.kind==='supergiant')return (o.turnover||150)*86400/LIVE;if(o.kind==='dwarf')return w.radiusKm*1e3*DRIFT/PASS/(o.wind||300);
@@ -105,6 +105,7 @@ const make=({T,fmt,near2})=>{
       cell('heavy',T('Масса'),T('×{x} Земли',{x:near2(w.massEarth)}),w.notes.mass);
       cell('away',T('От Земли'),T('{n} св. лет',{n:fmt(+w.ly.toFixed(2),2)}),'');return;
     }
+    if(w.fate&&root.GenesisStarLives.cells(w,cell))return;
     const b=w.member,q=w.sun,R=w.starR,small=b.massSun<.075?'jove':R<.05?'earth':'',mate=b.parent<0?mateOf(q,b):b,fast=hurry(w);
     const km=T('Поперечник {d} км',{d:large(2*w.radiusKm)})+', '+w.notes.size;
     if(small==='earth')cell('scale',T('Размер рядом с Землёй'),'×'+near2(w.radiusKm/6371),km,true);
@@ -117,7 +118,7 @@ const make=({T,fmt,near2})=>{
     if(b.turnHours)cell('spin',T('Один оборот'),span(b.turnHours/24),b.equatorSun?T('Экватор шире полюсов в {x} раза',{x:near2(b.equatorSun/b.polarSun)}):'',!!b.equatorSun);
     if(b.odd&&b.odd.pulse)cell('beat2',T('Раздувается и сжимается'),span(b.odd.period),T('Здесь это показано за {n} с',{n:fmt(Math.round(b.odd.period*86400/fast))}));
     if(b.gauss)cell('magnet',T('Магнитное поле'),'×'+large(b.gauss/.5),T('Сильнее земного'));
-    if(mate)cell('dance',T(b.parent<0?'Звезда рядом':'Оборот вокруг соседней звезды'),span(mate.days),T('Между ними {n} км',{n:large(mate.au*AU)}),true);
+    if(mate&&mate.days)cell('dance',T(b.parent<0?'Звезда рядом':'Оборот вокруг соседней звезды'),span(mate.days),T('Между ними {n} км',{n:large(mate.au*AU)}),true);
     if(w.loose)cell('loose',T('Связана ли она с парой'),T('Не доказано'),T('Она стоит на своём измеренном месте, без орбиты'),true);
     cell('away',T('От Земли'),T('{n} св. лет',{n:fmt(w.ly<100?+w.ly.toFixed(w.ly<10?2:1):+w.ly.toPrecision(3),w.ly<10?2:w.ly<100?1:0)}),w.ly<1900?T('Мы видим её такой, какой она была около {y} года',{y:Math.floor(new Date().getFullYear()-w.ly)}):T('Свет оттуда идёт {t}',{t:T.n(+w.ly.toPrecision(3),'год')}));
     const list=made(w).map(k=>T(MADE[k]));cell('known',T('Что здесь нарисовано'),fast>1.5?T('Газ движется быстрее: ×{n}',{n:large(fast)}):T('Узор поверхности'),(fast>5e3?T('В жизни за минуту здесь ничего бы не сдвинулось.')+' ':'')+(b.odd&&b.odd.face?T('Разница половин усилена.')+' ':'')+(list.length?T('Не измерено, нарисовано: {list}.',{list:list.join(', ')}):''),true);

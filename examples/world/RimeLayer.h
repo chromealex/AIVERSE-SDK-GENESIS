@@ -11,8 +11,10 @@ class RimeLayer {
 public:
     bool init(gfx::Device& dev, bool phone=false) {
         const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; };
-        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone ? 110 : 190)+n("SHADE",phone ? 14 : 28)+n("GLOW",phone ? 10 : 20)+rime::kRimeGlsl+"\n"+kRoom;
-        if (!room_.init(dev,"the glacier of Mann",{text,0,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,false})) { error_=room_.error(); return false; } return true;
+        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone ? 110 : 190)+n("SHADE",phone ? 14 : 28)+n("GLOW",phone ? 10 : 20)+rime::kNumbersGlsl+rime::kRimeGlsl+"\n"+kRoom;
+        if (!room_.init(dev,"the glacier of Mann",{text,1,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,false})) { error_=room_.error(); return false; }
+        const auto n4=rime::Numbers::texels(); gfx::TextureDesc d; d.width=rime::Numbers::kWide; d.height=rime::Numbers::kHigh; d.format=gfx::PixelFormat::RGBA8; d.filter=gfx::Filter::Nearest; d.repeat=false; d.data=n4.data(); d.label="numbers of the glacier"; numbers_=dev.createTexture(d);
+        if (!numbers_.valid()) error_=std::string("the glacier of Mann: ")+dev.lastError(); return numbers_.valid();
     }
     bool ready(gfx::Device& dev) { return room_.ready(dev); }
     bool broken() const { return room_.broken(); }
@@ -26,12 +28,12 @@ public:
         u.x=pack(l.x,0); u.y=pack(l.y,0); u.z=pack(l.z,0); std::copy(l.wide,l.wide+4,&u.lens.x); u.eye=pack(w.eye(),w.lamp()); u.plan={float(w.on() ? w.mist() : std::max(w.mist(),1-covers)),float(std::clamp(covers,0.,1.)),0,float(std::fmod(f.seconds*60,64))};
         u.sun=pack(sun(),0); u.size={float(2*l.wide[1]/f.height),float(std::fmod(f.seconds*60,64)),float(std::fmod(f.seconds,3600)),1.06f};
     }
-    void draw(gfx::Device& dev) { if (u_.plan.y<=0) return; room_.use(dev); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3); }
-    void shutdown(gfx::Device& dev) { room_.shutdown(dev); }
+    void draw(gfx::Device& dev) { if (u_.plan.y<=0) return; room_.use(dev); dev.setTexture(0,numbers_); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3); }
+    void shutdown(gfx::Device& dev) { room_.shutdown(dev); drop(dev,numbers_); }
 
 private:
     struct Block { float4 x, y, z, lens, eye, plan, sun, size; };
-    Program room_; Block u_{}; std::string error_;
+    Program room_; gfx::TextureHandle numbers_; Block u_{}; std::string error_;
     // rEye: in the place, w the lamp at the camera; rPlan: the mist it comes out of, how much of the picture; rSun: to the Sun; rSize: a pixel at one metre, noise, seconds, brightness.
     static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,rEye,rPlan,rSun,rSize; };\n";
     static constexpr const char* kRoom=R"(
@@ -46,7 +48,7 @@ float shade(vec3 p,vec3 v,float far,float soft){ float s=1., t=.4; for(int i=0;i
 float hollow(vec3 p,vec3 n,float k){ float a=0., w=.5; for(int i=0;i<4;i++){ float h=k*pow(2.7,float(i)); a+=w*clamp(rime(p+n*h)/(h*.42),0.,1.); w*=.62; } return a/1.14; }
 vec3 sky(vec3 d){ d.y=max(d.y,.02); float up=min(d.y,1.), c=max(dot(d,rSun.xyz),0.); vec3 L=mix(vec3(.70,.73,.74),vec3(.40,.47,.53),pow(up,.55)); vec2 q=d.xz/(d.y+.16); float veil=fbm(q*1.7+3.,81); L*=.80+.40*veil; return L+SUN*(.30*pow(c,8.)+.55*pow(c,60.))*(.5+.8*veil); }
 // Daylight that comes down a hole: at p, from the hole of one square. A tall pit sends it straight down.
-float shaft(vec3 p,float i,float k){ float mid=abs(i)+abs(k)<.5?1.:0., l=luck(int(i),31,int(k)); if(mid<.5&&(l<.45||abs(k)>1.5)) return 0.; vec2 at=vec2(i,k)*620.; if(mid<.5) at+=(vec2(luck(int(i),32,int(k)),luck(int(i),33,int(k)))-.5)*260.; float r=mid>.5?46.:10.+18.*l, down=max(-p.y-220.,0.), w=r*(1.+down*.0017); float d=length(p.xz-at)/w; return (1.-smoothstep(.30,1.05,d))*r*r/(w*w)*(mid>.5?1.:.8); }
+float shaft(vec3 p,float i,float k){ float mid=abs(i)+abs(k)<.5?1.:0., l=corners(int(i),int(k),31).x; if(mid<.5&&(l<.45||abs(k)>1.5)) return 0.; vec2 at=vec2(i,k)*620.; if(mid<.5) at+=(vec2(corners(int(i),int(k),32).x,corners(int(i),int(k),33).x)-.5)*260.; float r=mid>.5?46.:10.+18.*l, down=max(-p.y-220.,0.), w=r*(1.+down*.0017); float d=length(p.xz-at)/w; return (1.-smoothstep(.30,1.05,d))*r*r/(w*w)*(mid>.5?1.:.8); }
 float shafts(vec3 p){ vec2 c=floor(p.xz/620.+.5); return max(shaft(p,c.x,c.y),shaft(p,0.,0.)); }
 // The same on a wall, whichever way it stands: seen along x and along z, the two mixed where it turns.
 float wallBy(vec3 n){ return smoothstep(.25,.75,n.z*n.z/max(n.x*n.x+n.z*n.z,1e-4)); }
