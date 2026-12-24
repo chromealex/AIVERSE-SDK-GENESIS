@@ -395,7 +395,7 @@ void main(){ vec3 d=normalize(vRay); float R=sX.w, H=max(sZ.w,.02), b=dot(d,sZ.x
   vec4 bed0=texture(tBed,gl_FragCoord.xy*sLens.xy); float level=waveEbb(s)*(1.-smoothstep(.87,1.26,abs(Y)/sX.w)), raw=bed0.a-level; vec4 c=vec4(rtsEncodeScene(L*hT),k);
   float pixel=dist*sForm.w/max(z,.03), under=max((sZ.w-min(bed0.a,0.))/max(sZ.w,.5),1.); vec2 on=mix(way,wavePlace(vPos*min(under,4.)),smoothstep(1500.,700.,dist)), a0=vec2(on.x+sPlace.y,on.y+sPlace.x);
   if(bed0.a<1.&&level<-.01&&raw>-3.9){
-    vec2 flow=vec2(0.,sPlace.z*.35); float big=drawn(vec2(32.,64.),a0), mid=drawn(vec2(8.),a0+big*5.), small=drawn(vec2(2.),a0+mid*1.5), tiny=drawn(vec2(.5),a0), near=smoothstep(2.,.4,pixel), over=raw+.16*big+.11*mid*smoothstep(8.,2.,pixel)+.05*small*near+.018*tiny*smoothstep(.5,.1,pixel);
+    vec2 flow=vec2(0.,sPlace.z*.35); float big=drawn(vec2(32.,64.),a0)*smoothstep(18.,6.,pixel), mid=drawn(vec2(8.),a0+big*5.), small=drawn(vec2(2.),a0+mid*1.5), tiny=drawn(vec2(.5),a0), near=smoothstep(2.,.4,pixel), over=raw+.16*big+.11*mid*smoothstep(8.,2.,pixel)+.05*small*near+.018*tiny*smoothstep(.5,.1,pixel);
     float real=smoothstep(2300.,1500.,dist)*smoothstep(-.24,-.03,over), clear=waveClear(s,0.,Y,up,east), wide1=.35*smoothstep(1.,14.,pixel), wet=1.-smoothstep(-.02-wide1,wide1*.7,over);
     // Rills that still run down to it, thin and winding, and pools in the hollows between the ripples.
     vec2 bend=vec2(drawn(vec2(16.),a0+7.),drawn(vec2(16.),a0+61.))*9.; float rill=smoothstep(.075+.3*pixel/16.,.0,abs(drawn(vec2(16.,64.),a0+bend)))*smoothstep(-.25,.15,big)*smoothstep(6.,1.,pixel), pool=smoothstep(.20,.34,mid*.8+small*.4-over*.15)*near;
@@ -411,7 +411,8 @@ void main(){ vec3 d=normalize(vRay); float R=sX.w, H=max(sZ.w,.02), b=dot(d,sZ.x
     base=mix(base,foam,white); vec4 full=vec4(rtsEncodeScene(base*hT+hL),1.);
     // Over the ground of the scene: its own light stays, the wet takes a share of it and the shadow of the wave the rest.
     float keep=(1.-(1.-clear)*dir/max(dir+dif,1e-6))*mix(1.,mix(.80,.60,film),damp)*(1.-f1*film)*(1.-white); vec4 glaze=vec4(rtsEncodeScene((shine*(1.-white)+foam*white)*hT/max(1.-keep,.02))*(1.-keep),1.-keep);
-    float bare=smoothstep(-3.4,-.45,raw+.5*big); vec4 q=mix(full,glaze,real); c=mix(c,q,bare); }
+    float bare=smoothstep(-3.4,-.45,raw+.5*big)*mix(smoothstep(-.02,-.75,level),1.,real);      // where the sea only begins to draw back it is still the sea: no line between the two
+     vec4 q=mix(full,glaze,real); c=mix(c,q,bare); }
   // The wave comes first as a thin sheet, its edge torn by every hollow of the bed, foam thick at the rim. Where there still is a sea, no edge: over kilometres that water becomes the water of the wave.
   { vec2 c0=vec2(way.x+sPlace.y,s+mod(sPlace.z*3.,512.)); float deep=smoothstep(-.35,-1.6,bed0.a<1.?raw:-9.), behind=washed(c0,s,Y,clamp(-(bed0.a<1.?bed0.a:0.)-.5,-.4,2.),pixel), slow=smoothstep(-6500.,-800.,behind+900.*(grain(vec3(Y/1700.,s/2600.,31.))-.5)), over1=mix(smoothstep(-1.-pixel*2.,2.+pixel*2.,behind)*max(froth(c0,Y,s,behind,pixel).x,smoothstep(0.,40.,behind)*.96),slow*slow,deep);
     if(over1>.003){ vec3 W=waveWater(vPos,way,s,max(waveHigh(s,Y),0.),dist,d,up,north,east,mix(1.,.45*smoothstep(.75,1.,slow),deep)); vec4 q=vec4(rtsEncodeScene(W*hT+hL),1.); c=mix(c,q,over1); } }
