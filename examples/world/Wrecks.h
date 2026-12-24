@@ -581,7 +581,7 @@ void grains(int i,vec3 p,vec3 px,vec3 py,vec3 toward,inout vec3 alb,inout vec3 n
 #endif
 // Lime of the Lost City and the rock under it (tools/places/lost_city.py). Young lime is snow white and stands up in fingers; with age it
 // turns grey and brown, knobby and pitted. vWorn, or the tint of what is grown, is its age; on rock it is how much lime has run over it.
-void limeSurface(int fin,float foot,vec3 px,vec3 py,inout vec3 alb,inout vec3 n){
+int limeSurface(int fin,float foot,vec3 px,vec3 py,inout vec3 alb,inout vec3 n){
   vec3 p=vAt, G=n; float up=n.y, mid=fb(p*.8,23u,foot*.8), fine=fb(p*5.,37u,foot*5.), age=fin==32?sqrt(vTint.r):vWorn, m; int A, B; vec3 q=p, qx=px, qy=py;
   if(fin==32){ q=p*1.7; qx*=1.7; qy*=1.7; }
   if(fin==31){ A=7; B=6; m=smoothstep(.40,.72,age+.30*mid+.16*fine+.25*up-.12); }
@@ -597,10 +597,7 @@ void limeSurface(int fin,float foot,vec3 px,vec3 py,inout vec3 alb,inout vec3 n)
   else alb*=.75+.6*smoothstep(-.4,.4,mid);
   vec3 dust=vec3(wTurn[0].w,wTurn[1].w,wTurn[2].w)*1.25; alb=mix(alb,dust*(1.+.2*fine),smoothstep(.62,.97,up+.25*mid+.12*fine)*(fin==31?.62:.35*smoothstep(.3,.8,age)));
   alb*=mix(.16,1.,h.y*h.y); n=normalize(n-(s-G*dot(s,G))*1.25);
-#ifdef WRECK_NEAR
-  int g=m>.5?B:A; if(skForm[g].w>.5){ vec3 v=-normalize(vPos); grains(g,p,px,py,vec3(dot(v,wX.xyz),dot(v,wY.xyz),dot(v,wZ.xyz)),alb,n); }
-#endif
-  alb=max(alb,vec3(.002)); }
+  return m>.5?B:A; }
 // Where the mud that a hull has thrown up runs out into the bed around it: what lies on it thins out in patches, and under it is the bed itself,
 // of its colour and with its marks, so that no line shows where the one cuts the other.
 void toBed(vec3 p,vec3 G,vec3 px,vec3 py,float mid,float fine,inout vec3 alb,inout vec3 n){
@@ -611,24 +608,25 @@ void toBed(vec3 p,vec3 G,vec3 px,vec3 py,float mid,float fine,inout vec3 alb,ino
   alb=mix(c,alb,own); n=normalize(mix(g,n,own)); }
 void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
   n=normalize(vNormal); if(!gl_FrontFacing) n=-n; vec3 p=vAt, G=n; int fin=int(vTint.w+.5); bool fresh=fin==21, pale=fin==23; if(fresh||pale) fin=19; float foot=length(vPos)*wY.w, up=n.y; alb=vTint.rgb; gloss=0.; vec3 px=dFdx(p), py=dFdy(p);
-  if(fin>=30){ limeSurface(fin,foot,px,py,alb,n); return; }
+  int A; vec2 h=vec2(.5,1.); float broad=0.,mid=0.,fine=0.;
+  if(fin>=30) A=limeSurface(fin,foot,px,py,alb,n); else {
   float rim=0.; if(vWorn>.02){ float e=vWorn*1.5-.75-(nz(p*1.1,95u)*.55+nz(p*3.7,96u)*.36+nz(p*13.,97u)*.20*smoothstep(.1,.02,foot)); if(e>0.) discard; rim=fin==20?0.:smoothstep(-.16,0.,e); }
   vec3 bed=vec3(wTurn[0].w,wTurn[1].w,wTurn[2].w)*.80/max(skMean[4].rgb,vec3(.2)); float rusty=abs(wZ.w)-1.;
-  float broad=fb(p*.13,11u,foot*.13), mid=fb(p*.9,23u,foot*.9), fine=fb(p*6.,37u,foot*6.);
+  broad=fb(p*.13,11u,foot*.13); mid=fb(p*.9,23u,foot*.9); fine=fb(p*6.,37u,foot*6.);
   if(fin==16){ alb=vec3(.0025); return; }
   if(fin==22){ alb=vTint.rgb*(.8+.35*fine); return; }
   if(fin==14){ alb=mix(alb*.55,alb*.30,smoothstep(-.1,.4,mid))*(1.+.4*fine); gloss=.5; n=bump(n,p,9.,.10,foot,4u); }
   vec3 pl=vec3(0.,0.,9.); if(vRise>.05&&(fin==10||fin==11)) pl=plates(n,foot);
   if(pl.z<8.){ float hollow=.5+.5*nz(vec3(vRise*.55,p.z*.4,3.),71u), a=6.2832*p.z/.91; vec3 T=normalize(cross(G,vec3(0.,1.,0.))+vec3(1e-4)); n=normalize(n+T*sin(a)*.11*hollow*sign(T.z)+vec3(0.,1.,0.)*nz(vec3(vRise*.8,p.z*.8,9.),72u)*.16); }
   // Which surface lies here, and which lies on it.
-  bool wood=fin==12||fin==13, steel=fin==10||fin==11||fin==17||fin==15; int A=wood?3:fin==20?4:1, B=-1; float w=0., kept=0., stain=0.;
+  bool wood=fin==12||fin==13, steel=fin==10||fin==11||fin==17||fin==15; int B=-1; A=wood?3:fin==20?4:1; float w=0., kept=0., stain=0.;
   float hang=1.-smoothstep(.45,.9,abs(up)), drape=hang*smoothstep(-.12,.16,broad*.8+.75*mid+.62*exp(-pl.z*1.6)-.66+.22*nz(vec3(p.x*1.3,p.y*.25,p.z*1.3),84u));
   if(steel){ B=0; w=drape*min(rusty*1.4,1.); if(fin==11){ float worn=smoothstep(-.10,.26,(rusty-1.)*.45+mid*.8+fine*.35+broad*.7-.06+.35*pl.y+.30*exp(-pl.z*2.));
     kept=1.-smoothstep(.70,1.15,rusty);                                      // paint that has held: small pits in flocks and thin runs of rust below them, no blotches
     if(kept>0.){ float flock=.55*mid+.45*broad+(rusty-.3)*.35, pits=fb(p*vec3(4.7,3.4,4.7),88u,foot*4.7)*.8+.55*fb(p*17.,89u,foot*17.)+1.3*flock-.37+.25*pl.y;
       stain=hang*smoothstep(-.05,.45,fb(p*vec3(4.3,.24,4.3),90u,foot*4.3)*1.1+.6*flock-.02+.25*exp(-pl.z*1.5)); worn=mix(worn,smoothstep(-.04,.10,max(pits,stain*1.2-1.05)),kept); } if(worn<.5){ A=2; B=1; w=worn; } else if(drape<.02){ A=2; B=1; w=worn; } } }
   float mud=(fin==20||fin==19?0.:wHow.x*(1.+clamp(vRise,-1.,0.)))*smoothstep(.50,.95,n.y+.35*mid+.12*fine-(wood?.55*smoothstep(-.2,.3,broad+.7*mid):0.)); if(mud>.02&&mud>w*.5){ B=4; w=mud; }
-  vec3 s,sb; vec2 h,hb; vec4 l,lb; vec3 q=fin==19?p*2.3:p; float qk=fin==19?2.3:1.; skin(A,q,G,px*qk,py*qk,s,h,l); if(A==2&&kept>0.){ float whole=kept*.85*(1.-l.a); l.rgb=mix(l.rgb,skMean[2].rgb,whole); l.a=mix(l.a,1.,whole); } if(A==2) l.rgb=mix(l.rgb,l.rgb*vTint.rgb*2.2*(1.+.25*pl.x),l.a);
+  vec3 s,sb; vec2 hb; vec4 l,lb; vec3 q=fin==19?p*2.3:p; float qk=fin==19?2.3:1.; skin(A,q,G,px*qk,py*qk,s,h,l); if(A==2&&kept>0.){ float whole=kept*.85*(1.-l.a); l.rgb=mix(l.rgb,skMean[2].rgb,whole); l.a=mix(l.a,1.,whole); } if(A==2) l.rgb=mix(l.rgb,l.rgb*vTint.rgb*2.2*(1.+.25*pl.x),l.a);
   if(B>=0&&w>.02){ skin(B,p,G,px,py,sb,hb,lb); float m=smoothstep(-.18,.18,(w-.5)*1.5+(hb.x-h.x)*.6*(1.-abs(2.*w-1.))); s=mix(s,sb,m); h=mix(h,hb,m); l=mix(l,lb,m); A=m>.5?B:A; w=m; } else w=0.;
   if(A==4) l.rgb*=bed; if(fin!=14){ alb=l.rgb;
     // Whole walls differ: some still dark steel, some pale with silt, a few bright with fresh rust.
@@ -639,10 +637,12 @@ void wreckSurface(out vec3 alb,out vec3 n,out float gloss){
     if(kept>0.) alb=mix(alb,alb*vec3(1.02,.76,.40),stain*kept*.75);
     if(fin==17) alb*=.85; if(fin==13) alb*=vTint.rgb*vec3(7.6,12.9,23.5);      // timber takes the paint of the ship
     alb*=(1.+.25*pl.x*(1.-w))*(1.-.55*pl.y*(1.-w*.6)); alb*=mix(.30,1.,h.y); n=normalize(n-(s-G*dot(s,G))); alb=mix(alb,alb*vec3(1.5,.72,.42),rim*.8); }
+  }
 #ifdef WRECK_NEAR
+  // Grains of every surface in one place: the compiler of Direct3D writes out each call of a function as long as this in full.
   if(skForm[A].w>.5) { vec3 v=-normalize(vPos); grains(A,p,px,py,vec3(dot(v,wX.xyz),dot(v,wY.xyz),dot(v,wZ.xyz)),alb,n); }
 #endif
-  if(!(fin==20)){ float g=wHow.y*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine)*mix(.4,1.,h.y),g*.8); }
+  if(fin<30&&fin!=20){ float g=wHow.y*smoothstep(.02,.30,mid*.7+fine*.4+broad*.6+.12); vec3 life=mix(vec3(.20,.17,.10),vec3(.30,.13,.09),smoothstep(-.1,.3,nz(p*1.7,61u))); life=mix(life,vec3(.42,.38,.30),smoothstep(.18,.42,nz(p*4.1,62u))); alb=mix(alb,life*(1.+.8*fine)*mix(.4,1.,h.y),g*.8); }
   if(fin==20) toBed(p,G,px,py,mid,fine,alb,n);
   alb=max(alb,vec3(.002)); }
 )";

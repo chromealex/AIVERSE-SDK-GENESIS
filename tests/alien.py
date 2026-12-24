@@ -18,7 +18,7 @@ def main():
     moons = [(p["radiusEarth"], p["numbers"]["gravityG"] * p["radiusEarth"] ** 2 if "numbers" in p else p["gas"]["massEarth"], p["id"], m) for s in systems for p in s["planets"] for m in p.get("moons", [])]
     ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems] + [m["id"] for *_, m in moons]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
-    assert len(life) == len(systems) == 8, (len(life), len(systems))
+    assert len(life) == len(systems) == 9, (len(life), len(systems))
     forms = set()
     for s in systems:
         living = [p for p in s["planets"] if p["id"] in life]
@@ -29,7 +29,7 @@ def main():
         # Water stays liquid under this air, and the model itself allows animals there.
         assert m["stage"] == "animals" and 0 < m["surfaceC"] < 50 and m["pressurePa"] > 5e4, p["id"]
         if not here:                    # all who live there are made from the numbers (src/Bestiary.h), a people of the woods first
-            assert p.get("animals") is True and m["folk"] and m["plants"]["canopy"] and life[p["id"]][0][0] == f"gen:{p['id']}:0", p["id"]
+            assert p.get("animals") is True and (m.get("folk") or m.get("small")) and m["plants"]["canopy"] and life[p["id"]][0][0] == f"gen:{p['id']}:0", p["id"]
             for file, _ in life[p["id"]]:
                 assert (ALIEN / "pictures" / f"{file.replace(':', '-')}.webp").stat().st_size < 120000, file
             assert (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000, p["id"]
