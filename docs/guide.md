@@ -124,6 +124,12 @@ Do not mix replies from the two modes in one networked session. For multiplayer,
 from player inputs alone ([multiplayer.md](multiplayer.md)); game-side code that must stay in step calls `dmath::`
 (`src/DetMath.h`) instead of `std::sin`, `std::exp` and friends.
 
+### Saving the game
+
+`src/Save.h` writes the living world, the realm, the quests and your own structs into a file that later builds of
+the SDK still read; `World::snapshot()` is for the same build only. Keep the reply of `world` in the save: another
+SDK may answer the same request with other animals. Code and rules: [saves.md](saves.md).
+
 ## 6. Designer and agent tools
 
 - **AIVERSE Studio**: the Studio plugin in `studio/` gives the Studio agent `genesis_world` and
