@@ -66,7 +66,8 @@ public:
         const double k=1-std::exp(-dt/1.4), far=c.mars ? planet::WeatherRules::marsHaze(p.ls)/planet::WeatherRules::marsHaze(90) : 1;
         const auto go=[&](double& a, double b) { a+=(b-a)*k; if (std::fabs(a-b)<.0015) a=b; };
         const double was=now.fall+now.fog+now.dust;
-        go(now.fall,w.fall); go(now.fog,w.fog); go(now.dust,w.dust); go(now.storm,w.storm); go(now.snow,w.snow); go(now.wind,w.wind); go(now.cover,w.cover); now.speed=w.speed>0 ? w.speed : now.speed; now.sizeMm=w.sizeMm; now.mmh=c.showers.virga() ? 0 : planet::WeatherRules::rate(c,now.fall);
+        if (c.showers.virga()) now.fall=w.fall; else go(now.fall,w.fall);       // where it ends in the air, it ends with the height
+        go(now.fog,w.fog); go(now.dust,w.dust); go(now.storm,w.storm); go(now.snow,w.snow); go(now.wind,w.wind); go(now.cover,w.cover); now.speed=w.speed>0 ? w.speed : now.speed; now.sizeMm=w.sizeMm; now.mmh=c.showers.virga() ? 0 : planet::WeatherRules::rate(c,now.fall);
         haze+=((c.mars ? std::lerp(far,planet::WeatherRules::kMarsStorm/planet::WeatherRules::marsHaze(90),w.dust) : 1)-haze)*(1-std::exp(-dt/2.5));
         const bool drying=c.showers.virga() ? false : soaked.step(now,dt);
         thunder(dt);
@@ -350,7 +351,7 @@ void main(){ vec3 d=lensRay(vUv), up=normalize(aEye.xyz); float along=lensAlong(
     float k=1.-exp(-fall*reach*uMore.z*.13*(t1-t0)*smoothstep(0.,.10,under)*smoothstep(1.,.8,t/top)); tm+=T*k*t; wm+=T*k; glow+=T*k*mix(.20,.52,under); T*=1.-k; if(T<.01) break; }
   // The lower side of the layer: light comes through it, less where it is deeper.
   if(uMore.x>0.&&top<min(end,1.6e5)){ vec2 p=here+way*top; p.x+=uFoot.x; float b=vN(p/9000.)*.5+vN(p/3100.+3.)*.3+vN(p/1100.)*.2, k=(1.-exp(-uMore.z*2200.))*smoothstep(-600.,600.,uMore.x+600.)*(1.-smoothstep(5e4,1.5e5,top)); tm+=T*k*top; wm+=T*k; glow+=T*k*(.30+.95*smoothstep(.28,.72,b)); T*=1.-k; }
-  if(wm<.002) discard; tm/=wm; vec3 L=(airSky(mu)*.5+airSunAt(length(aEye.xyz),mu)*max(mu,0.)*.3)*.3183*aTint.rgb*glow, hL, hT; airThrough(d,tm,hL,hT); L=L*hT+hL*wm; if(any(isnan(L))) discard; gl_FragDepth=lensDepth(min(tm,end*.985),along); o=vec4(rtsEncodeScene(L),1.-T)*uFoot.z; }
+  if(wm<.002) discard; tm/=wm; vec3 L=(airSky(mu)*.5+airSunAt(length(aEye.xyz),mu)*max(mu,0.)*.3)*.3183, hL, hT; L=mix(vec3(dot(L,vec3(.3,.5,.2))),L,.35)*aTint.rgb*glow; airThrough(d,tm,hL,hT); L=L*hT+hL*wm; if(any(isnan(L))) discard; gl_FragDepth=lensDepth(min(tm,end*.985),along); o=vec4(rtsEncodeScene(L),1.-T)*uFoot.z; }
 )";
     // A column of dust: thin at the foot, wider and paler higher up, leaning a little. The way through it is worked out in one step.
     static constexpr const char* kDevils=R"(
