@@ -8,6 +8,7 @@
 // Where a wave is depends on nothing but the date, so the camera, the page and the picture agree: crest(), heightAt().
 #include "Air.h"
 #include "Layer.h"
+#include "SurgeLift.h"
 #include "Volume.h"
 #include <algorithm>
 #include <cmath>
@@ -70,6 +71,7 @@ public:
     /// Metres the sea has drawn back by, below zero, before the crest that comes: shoals fall dry. The same as waveEbb() below.
     double ebb(Vec up, double jd) const { const double s=-before(up,jd), lat=std::asin(std::clamp(up.y,-1.,1.)); return s>0 ? 0 : -4*ease(-13000,-6000,s)*(1-ease(.87,1.26,std::fabs(lat))); }
     int ridges() const { return spec_.ridges; }
+    double height() const { return spec_.height; }
     double speed() const { return 2*planet::kPi*radius_/spec_.ridges/(spec_.hours*3600); }        // m/s at the equator
     /// Metres of a wave over the still sea; 0 between them.
     double heightAt(Vec up, double jd) const {
@@ -78,6 +80,15 @@ public:
     }
     /// Metres to the west of the nearest crest that comes this way; below zero: it has just passed.
     double before(Vec up, double jd) const { const double lat=std::asin(std::clamp(up.y,-1.,1.)), lon=planet::longitude(up)*planet::kPi/180; return (crest(lon,lat,jd)-lon)*radius_*std::cos(lat)+aside(lat*radius_); }
+
+    /// What the clouds over an eye have to know of the waves there; from so high that no wave stands any more, nothing.
+    SurgeLift lift(Vec eye, double jd) const {
+        SurgeLift l; const double r=planet::length(eye), grow=1-ease(std::log(.35*kGone),std::log(kGone),std::log(std::max(r-radius_,1.))); if (grow<=0) return l;
+        const Vec up=eye*(1/r); const double lat=std::asin(std::clamp(up.y,-1.,1.)), lon=planet::longitude(up)*planet::kPi/180, y=lat*radius_, step=2*planet::kPi/spec_.ridges, t=turns(jd), m=std::round(lon/step+t);
+        l.east=pack(planet::normalize(planet::cross({0,1,0},up)),spec_.height*SurgeLift::kShare*grow*(1-ease(.87,1.26,std::fabs(lat)))); l.at={float(std::sin(lat)),float(std::cos(lat)),float(radius_),float(y)};
+        for (int k=0;k<3;++k) { const int id=ident(m+k-1); const Way w(id); l.wave[k]={float((m+k-1-t)*step+w.early/radius_-lon),float(std::remainder(y/kLong+w.a,2*planet::kPi)),float(std::remainder(y/kShort+w.b,2*planet::kPi)),float(big(id,lat))}; }
+        return l;
+    }
 
     bool init(gfx::Device& dev) override {
         const std::string shape=std::string(kPlaceGlsl)+"#define COLUMNS "+std::to_string(nx_/4+1)+"\n#define ROWS "+std::to_string(ny_/4+1)+"\n"+kBlock+kShape, air=shape+airGlsl(0)+(phone_ ? "#define OCTAVES 7\n#define WALK 8\n#define FOAMS 4\n" : "#define OCTAVES 11\n#define WALK 22\n#define FOAMS 7\n")+kLightGlsl;
@@ -103,7 +114,7 @@ public:
 
     void prepare(gfx::Device&, const Frame& f) override {
         if (f.body!=body_) return;
-        shown_.clear(); over_.clear(); globe_=laid_=false; const double r=planet::length(f.eye), high=std::max(r-f.radius,0.); if (f.pixels<12) return;
+        shown_.clear(); over_.clear(); globe_=laid_=torn_=false; const double r=planet::length(f.eye), high=std::max(r-f.radius,0.); if (f.pixels<12) return;
         jd_=f.julianDay; const Vec up=f.eye*(1/r); const double lat=std::asin(std::clamp(up.y,-1.,1.)), lon=planet::longitude(up)*planet::kPi/180, step=2*planet::kPi/spec_.ridges, t=turns(jd_), mid=std::round(lon/step+t);
         const double sight=std::min((std::sqrt(2*f.radius*high+high*high)+std::sqrt(2*f.radius*spec_.height))*1.05,f.radius*1.2), round=f.radius*std::max(std::cos(lat),.2);
         const double grow=1-ease(std::log(.35*kGone),std::log(kGone),std::log(std::max(high,1.)));
@@ -139,14 +150,18 @@ public:
     }
     void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override { if (f.body==body_) for (auto& u:shown_) one(dev,bare_,clip,nullptr,u); }
     void opaque(gfx::Device& dev, const Frame& f) override { if (const Air* a=lights(f)) for (auto& u:shown_) one(dev,lit_,clipOf(dev,f),a,u); }
-    void blend(gfx::Device& dev, const Frame& f) override {
+    void blend(gfx::Device& dev, const Frame& f) override { under(dev,f,true); }
+    /// The waves as space shows them, the thin back of one and what it does to the sea before it lie under the clouds, so the scene asks for them before it draws those: this layer comes after
+    /// the clouds, and drawn there the water covered them in a broad band. The spray goes with them for an eye over the clouds; one below them sees it before them.
+    void under(gfx::Device& dev, const Frame& f, bool spray) {
         const Air* a=lights(f); if (!a) return;
-        for (auto& u:shown_) { u.lens.z=1; one(dev,thin_,clipOf(dev,f),a,u); u.lens.z=0; }
-        for (auto& o:over_) { if (o.before) { dev.setTexture(CloudAir::kTextures,f.groundSheet); o.still.lens={1.f/float(f.width),1.f/float(f.height),0,0}; one(dev,still_,clipOf(dev,f),a,o.still); } whole(dev,spray_,a,o.spray); }
-        if (!laid_) afar(dev,f);
+        if (!laid_) {
+            if (globe_) whole(dev,far_,a,all_);
+            for (auto& u:shown_) { u.lens.z=1; one(dev,thin_,clipOf(dev,f),a,u); u.lens.z=0; }
+        }
+        for (auto& o:over_) { if (o.before && !laid_) { dev.setTexture(CloudAir::kTextures,f.groundSheet); o.still.lens={1.f/float(f.width),1.f/float(f.height),0,0}; one(dev,still_,clipOf(dev,f),a,o.still); } if (spray && !torn_) whole(dev,spray_,a,o.spray); }
+        laid_=true; torn_=torn_ || spray;
     }
-    /// The waves as space shows them: over the sea and under the clouds, so the scene asks for them before it draws those.
-    void afar(gfx::Device& dev, const Frame& f) { if (const Air* a=globe_ ? lights(f) : nullptr) whole(dev,far_,a,all_); laid_=true; }
     int host() const override { return body_; }
     bool moves() const { return !shown_.empty() || globe_; }
     void shutdown(gfx::Device& dev) override {
@@ -208,7 +223,7 @@ private:
     }
 
     std::function<const Air*(int)> air_; bool phone_; int nx_, ny_, body_=-1; double radius_=1, jd_=0; SurgeSpec spec_; std::vector<Uniforms> shown_; std::vector<Over> over_; std::vector<std::pair<double,double>> way_; std::string error_;
-    Uniforms all_{}; bool globe_=false, laid_=false; double gone_=0, live_=0, pace_=1, wait_=0; bool passed_=false;       // seconds the waves have gone and those of the page
+    Uniforms all_{}; bool globe_=false, laid_=false, torn_=false; double gone_=0, live_=0, pace_=1, wait_=0; bool passed_=false;       // seconds the waves have gone and those of the page
     gfx::PipelineHandle lit_, thin_, bare_, still_, spray_, far_; std::vector<gfx::ShaderHandle> shaders_; gfx::BufferHandle points_, index_; std::uint32_t count_=0;
 
     // sX, sY, sZ: east, north, up at the eye in the scene; w: radius, metres in a scene unit, height of the eye. sAt: sine and cosine of its latitude, metres

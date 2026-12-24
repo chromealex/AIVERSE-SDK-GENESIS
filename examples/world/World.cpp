@@ -638,7 +638,7 @@ public:
             e.dim=q["dim"].toDouble(1e-3);
             if (q.has("surge")) {      // the only planets with such waves are those of films: nothing of it is made before one of them is there
                 if (!surge) { auto l=std::make_unique<Surge>([this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (surge=l.get(); !add(std::move(l))) surge=nullptr; }
-                const auto& c=q["surge"]; SurgeSpec w; w.height=c["heightM"].toDouble(w.height); w.hours=c["hours"].toDouble(w.hours); w.ridges=int(c["ridges"].toDouble(w.ridges)); if (surge) surge->set(int(space.bodies.size())-1,b.radius,w);
+                const auto& c=q["surge"]; SurgeSpec w; w.height=c["heightM"].toDouble(w.height); w.hours=c["hours"].toDouble(w.hours); w.ridges=int(c["ridges"].toDouble(w.ridges)); if (surge) { surge->set(int(space.bodies.size())-1,b.radius,w); if (clouds) clouds->waves(*dev,int(space.bodies.size())-1,[this](Vec eye) { return surge->lift(eye,jd); }); }
             }
             if (q.has("ridger")) {      // a giant that swims in the sand (RidgerLayer.h); its buffers and shaders come with somebody who is near it
                 if (!ridger) { auto l=std::make_unique<RidgerLayer>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean); if (ridger=l.get(); !add(std::move(l))) ridger=nullptr; }
@@ -2528,7 +2528,7 @@ public:
                 if ((!rings || !rings->has(i.body)) && (!era.on || era.rings)) heaven.rings(d,renderer,v.frame,space.bodies[k],v.air,extra[k].skin);
                 ground.drawSea(d,renderer,v);
                 if (extra[k].airy && v.frame.pixels>3 && !(submerged && i.body==near)) { Frame f=v.frame; f.camera=jittered.camera; heaven.air(d,f,v.air,cx,cy,cz,zero); }
-                for (const auto& l:layers) if (shows(*l,i.body)) { const auto own=pulse.scope("blend.layers",l->name()); if (l.get()==clouds && surge && shows(*surge,i.body)) surge->afar(d,v.frame); l->blend(d,v.frame); }
+                for (const auto& l:layers) if (shows(*l,i.body)) { const auto own=pulse.scope("blend.layers",l->name()); if (l.get()==clouds && surge && shows(*surge,i.body)) surge->under(d,v.frame,altitude>surge->height()*1.3); l->blend(d,v.frame); }
             }
             if (sparks.ready() && !holes.on()) for (std::size_t k=0;k<n;++k) {
                 const Body& b=space.bodies[k]; if (b.look!=Body::Star || (int(k)==sun && (near!=sun || !paired(sun))) || era.gone(int(k)) || space.root(int(k))!=space.root(near) || space.heavy(space.root(near))) continue;
