@@ -10,7 +10,7 @@ grazers, a red star gives scaly animals, an ocean world gives a big lake full of
 ## Play
 
 ```sh
-export AIVERSE_ROOT=…                 # AIVERSE checkout at the pin in AGENTS.md
+export AIVERSE_ROOT=…                 # AIVERSE checkout at the pin in src/Api.h
 examples/game/run.sh                  # earth, seed 7
 examples/game/run.sh redStar 3        # another planet and seed
 examples/game/run.sh --capture shot.png --frames 600   # autopilot, save frame 600, exit

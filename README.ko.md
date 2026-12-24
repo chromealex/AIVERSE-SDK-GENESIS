@@ -32,7 +32,10 @@ GENESIS는 텍스처가 있는 GLB 모델과 PNG 이미지를 생성합니다. O
 게임 프로젝트에서 아래 명령을 실행하고 game.json에 JSON 블록을 추가한 후 aiversebuild로 다시 빌드하세요.
 
 ```sh
-git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+# 6 MB, docs/package.md
+git clone --depth 1 --filter=blob:none --no-checkout https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+git -C plugins/genesis show HEAD:tools/package/sdk.txt | git -C plugins/genesis sparse-checkout set --no-cone --stdin
+git -C plugins/genesis checkout
 ```
 
 ```json

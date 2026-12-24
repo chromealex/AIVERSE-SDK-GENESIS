@@ -81,6 +81,7 @@ public:
         p.wild=p.tufts; p.wildLow=p.low; if (!settle(dev,p,true)) return;
         map_[key(t)]=std::move(p);
     }
+    void again(int body, const planet::Tile* t) override { if (body==body_) for (auto& [k,p]:map_) if (!t || p.tile==*t) p.old=true; }
     /// Other plants grow within `metres` of a place now: its tufts stand until the new ones come.
     void again(int body, Vec dir, double R, double metres) { if (body==body_) for (auto& [k,p]:map_) if (length(p.tile.at(.5,.5)-dir)*R<metres+20) p.old=true; }
     void prepare(gfx::Device& dev, const Frame& f) override {

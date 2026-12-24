@@ -9,6 +9,7 @@
 //   macro.give(device, body, name, form, look);                     // both as 512 x 1024 RGBA8 straight alpha, as they are in the files
 //   macro.bind(device, frame, texture, block);                      // before the ground of frame.body is drawn
 //   fragment = ... + Macro::glsl(texture, block, lean) + ... macroGround(...)
+#include "Etc.h"
 #include "Grains.h"
 #include "Layer.h"
 #include "Leaves.h"
@@ -127,6 +128,17 @@ public:
         if (any) --b.left;
         return any && good;
     }
+    /// The same packed (Etc.h), look, then form: the arrays are made once a second and a half from what has come, and once more when all have.
+    bool give(gfx::Device& dev, int body, const std::string& name, const std::uint8_t* bytes, std::size_t size, double now) {
+        const auto i=bodies_.find(body); if (i==bodies_.end()) return false; auto& b=i->second;
+        if (!b.stack.on()) { int n=0; for (int s=0;s<kSlots;++s) if (!b.names[std::size_t(s)].empty()) n=s+1; b.stack.start(kSize,std::max(n,2)); }
+        bool any=false; for (int s=0;s<kSlots;++s) if (b.names[std::size_t(s)]==name && !(b.came>>s&1)) { if (!b.stack.put(s,bytes,size)) return false; b.came|=1u<<s; any=true; }
+        if (any) --b.left;
+        if (!b.stack.due(now,b.left<=0)) return any;
+        gfx::TextureHandle t[2]{b.look,b.form}; const bool good=b.stack.build(dev,now,t,"macro, packed"); b.look=t[0]; b.form=t[1]; if (b.left<=0) b.stack.stop();
+        if (good) for (int s=0;s<kSlots;++s) if (b.came>>s&1) b.u.ready[s/4][s%4]=1;
+        return good;
+    }
     double ready(int body) const { const auto i=bodies_.find(body); return i==bodies_.end() || !i->second.all ? 1 : 1-double(i->second.left)/i->second.all; }
     void drop(gfx::Device& dev, int body) { const auto i=bodies_.find(body); if (i==bodies_.end()) return; if (auto& b=i->second; b.form.valid()) { for (auto& v:b.views) if (v.valid()) dev.destroyTextureView(v); if (b.slant.valid()) dev.destroySampler(b.slant); dev.destroyTexture(b.form); dev.destroyTexture(b.look); } bodies_.erase(i); }
     void shutdown(gfx::Device& dev) { while (!bodies_.empty()) drop(dev,bodies_.begin()->first); }
@@ -189,7 +201,7 @@ private:
         float axis[3][4]; std::int32_t block[4]; float flat[3][4], more[4], ready[3][4], form[kSlots][4], mean[kSlots][4], own[kSlots][4];
         float mcA[kSlots][4], mcB[kSlots][4], mcG[kSlots][4], mcS[kSlots][4], mcT[kSlots][4]; std::uint32_t mcK[kSlots][4]; float mcL[kSlots*9][4], bedA[kSlots][4], bedB[kSlots][4], bedC[kSlots][4], leafA[kSlots][4], leafB[kSlots][4], near_[3][4]; std::int32_t nearBlock[4], thrift[4];
     };
-    struct Body { Names names; Uniforms u{}; gfx::TextureHandle form, look; gfx::TextureViewHandle views[2]; gfx::SamplerHandle slant; int left=0, all=0; };
+    struct Body { Names names; Uniforms u{}; gfx::TextureHandle form, look; gfx::TextureViewHandle views[2]; gfx::SamplerHandle slant; int left=0, all=0; EtcStack stack; unsigned came=0; };
     int thrift_=0; std::map<int,Body> bodies_; aiverse::Json table_;
 
     template<class A, class B, class C, class D> static void set(float* f, A a, B b, C c, D d) { f[0]=float(a); f[1]=float(b); f[2]=float(c); f[3]=float(d); }
