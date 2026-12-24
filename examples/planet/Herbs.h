@@ -49,6 +49,11 @@ inline std::vector<herbal::Species> herbs(const Json& j) {
         // What lives between and under trees, the main land's first; then the flowers.
         const double roof=j.number("plants.canopy.heightM",20); std::erase_if(all,[&](const auto& s) { return !storey(s.tallM,roof) || s.land; }); if (all.size()>std::size_t(kUnder)) { std::stable_sort(all.begin(),all.end(),[&](const auto& a, const auto& b) { return a.share>b.share; }); all.resize(std::size_t(kUnder)); }
         for (auto& s:herbal::blooming(in,int(j.number("plants.blooming",0)))) { s.share*=1.6; all.push_back(std::move(s)); }
+    } else if (j.has("plants.canopy.leafColor.2")) {
+        // As dark as the planet's numbers say its wood is: the species keep their own hues, and which of them is lighter, but not all their light.
+        const auto lum=[](const auto& c) { return .2126*c.x+.7152*c.y+.0722*c.z; }; const double roof=roofOf(all); double sum=0, light=0;
+        for (const auto& s:all) if (!storey(s.tallM,roof) && s.genome.leaf.present) { const auto& f=s.genome.leaf; const double part=s.share*s.wideM*s.wideM; sum+=part; light+=part*lum(f.top*.75+f.under*.10+f.young*.15); }
+        if (sum>0) if (const double k=std::clamp(1.35*lum(in.cover)*sum/std::max(light,1e-9),.3,1.); k<1) for (auto& s:all) for (auto* c:{&s.genome.leaf.top,&s.genome.leaf.under,&s.genome.leaf.young,&s.genome.leaf.vein}) *c=*c*k;
     }
     return all;
 }
