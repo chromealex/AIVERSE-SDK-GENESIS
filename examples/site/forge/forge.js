@@ -415,16 +415,18 @@ function play() {
 function stop(back) { if (!film) return; const f = film; film = null; if (back) sys = f.was; else { past.push(f.was); ahead = []; dirty = true; } epoch = day; settle(true); panel(); }
 
 // ---- the tab opens and closes ------------------------------------------------------------------------------------------------------------------
-let running = 0, before = 0;
+let running = 0, before = 0, rushed = 0;
 function run(t) {
   running = 0; if (!open) return; const v = view(), w = o.now(), dt = Math.min(.1, (t - before) / 1000); before = t;
-  if (v && there() && w && w.id === STAR && !o.calm && !document.hidden) { const s = v.state(); if (s.body === STAR && s.distance > 5 * w.radiusKm * 1e3) { day += pace() * dt; v.time(day); held = true; } }
+  // Over the star the planets go round by themselves: the viewer runs its date (`rush`) and the camera stays among the stars. At a planet the panel of the day sets the speed.
+  let days = 0; if (v && there() && w && w.id === STAR && !o.calm && !document.hidden) { const s = v.state(); if (s.body === STAR && s.distance > 5 * w.radiusKm * 1e3) days = pace(); }
+  if (days) held = true; if (!v || !v.rush) { if (days) { day += days * dt; v.time(day); } } else { if (days !== rushed) v.rush(rushed = days); if (held && there()) day = v.jd; }
   running = requestAnimationFrame(run);
 }
 const forge = {
   get worlds() { return list; }, system: () => system(), star: STAR, get film() { return !!film; },
   show(w) { const first = !open; open = true; for (const e of [side, pill, strip]) e.hidden = false; o.box.classList.add('mine'); if (film && w.id !== STAR) stop(true); if (first) { before = performance.now(); settle(true); } if (!running) running = requestAnimationFrame(run); panel(); paintGrounds(); },
-  hide() { if (!open) return; if (film) stop(true); open = false; for (const e of [side, pill, strip, sheet, tip]) e.hidden = true; o.box.classList.remove('mine', 'looking'); cancelAnimationFrame(running); running = 0; thinker.tell({ stop: true }); rebase(); store(); if (held) { held = false; const v = view(); if (v) v.time(real()); day = epoch = real(); } },
+  hide() { if (!open) return; if (film) stop(true); open = false; for (const e of [side, pill, strip, sheet, tip]) e.hidden = true; o.box.classList.remove('mine', 'looking'); cancelAnimationFrame(running); running = 0; thinker.tell({ stop: true }); rebase(); store(); if (held) { held = false; const v = view(); if (v && rushed) v.rush(rushed = 0); if (v) v.time(real()); day = epoch = real(); } },
   async load(text) { const q = proper(await S.decode(text)); if (dirty && sys.planets.length) shelve(true); sys = q; forget(); sid = null; dirty = true; past = []; ahead = []; epoch = day; store(); faults = O.check(sys); refresh(); if (open) settle(true); },
   speak() { rename(sys); learn(); store(); side.setAttribute('aria-label', T('Собрать свою систему')); stability.h = ''; refresh(); panel(); if (!sheet.hidden) shelfSheet(); }, get state() { return sys; }, edit, body, get faults() { return faults; }, get verdict() { return verdict; }, get made() { return made; }, act: (k, v) => ACTS[k](v)
 };
