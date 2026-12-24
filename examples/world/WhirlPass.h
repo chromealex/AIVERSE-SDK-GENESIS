@@ -68,7 +68,7 @@ void main(){ vec3 d=lensRay(vUv), up=uUp.xyz; float a=aWhirl[0].w, H=aWhirl[4].x
   vec3 star=airSun(uA.w,uSun.w), sky=airSky(uSun.w); float gl=dot(d,uSun.xyz), face=.13+.75*pow(max(gl,0.),7.)+.12*gl*gl;
 #endif
   for(int i=0;i<STEPS;i++){ float k0=float(i)/float(STEPS), k=(float(i)+jit)/float(STEPS), h=(t1-t0)/float(STEPS), t=t0+(t1-t0)*k; vec2 v=e*t-m; float y=y0+rise*t, s=length(v), skin=-pit*(1.5707963-atan(s*s)), z=y-skin, x=0.; if(T<.02) break;
-    float foot=t*uB.w+h*.06;
+    float foot=t*uB.w+h*.16;
 #ifdef UNDER
     if(z>0.){ if(rise>0.) break; continue; } z=-z; float R=.62*exp(-z*.7)+.30+.05*z, g=s/R; if(g>2.4) continue;
     // A rope of bubbles, wound the way the water turns, thinner and torn the deeper it is; about it single threads go down with the stream.
