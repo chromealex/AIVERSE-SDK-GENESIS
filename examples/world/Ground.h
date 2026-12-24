@@ -109,7 +109,6 @@ void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,flo
     float steep=1.0-dot(lie,up),foot=smoothstep(0.05,0.13,max(steep,0.7*(1.0-dot(n,up)))),wall=smoothstep(0.18,0.38,max(steep,0.8*(1.0-dot(n,up)))),sheer=0.25+0.75*smoothstep(0.26,0.52,steep);
     wall*=mix(bare,1.0,smoothstep(0.34,0.50,steep));
     vec3 dx=dFdx(v_pos)*g_offset.w,dy=dFdy(v_pos)*g_offset.w; if(foot<=0.0)return;
-#ifdef ROCK      // the rock is out until its fix is in: it tore gentle slopes and left white rags on them
     float h=0.0,tone=0.0,hold=0.0,a,slow=yearNoise(at*0.0078125,32),bent=slow*0.9,thick=88.0,far=96.0,last=0.0; vec3 level=at-rise*z*0.8;      // drawn out down the wall
 #if defined(ICE_LEAN)||defined(LAND_FAR)
     const int kBeds=2;
@@ -144,7 +143,6 @@ void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,flo
     vec3 r1=cross(dy,m),r2=cross(m,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); float l=length(g)/max(abs(det),1e-9); g*=min(1.0,1.1/max(l,1e-6));
     if(abs(det)>1e-9)n=normalize(mix(m,normalize(abs(det)*m-g),foot));
     float most=max(dot(m,aTo.xyz)*2.5+0.12,0.0),over=dot(n,aTo.xyz)-most; if(over>0.0)n=normalize(n-aTo.xyz*over*foot);      // no crack of a wall that lies in its own shadow is lit
-#endif
 }
 #endif
 )";
