@@ -93,11 +93,11 @@ public:
         const bool ready=sea_->ready(); far_=phone_ && !instant_ && thin_<=0 && (f.altitude>kFar || (!ready && !rests_ && f.altitude>kNear));
         if (far_ && (ready ? f.altitude>kFar*1.5 : !rests_)) return;
         clear(f);
-        sea_->setWaveInterval(unseen_ ? 1<<20 : phone_ ? 2 : 1);              // a phone moves the water in every second frame
-        sea_->prepare(dev,look(f)); if (unseen_) u_={}; else shade(dev,f);
+        sea_->setWaveInterval(unseen_ || within_ ? 1<<20 : phone_ ? 2 : 1);              // a phone moves the water in every second frame
+        sea_->prepare(dev,look(f)); if (unseen_ || within_) u_={}; else shade(dev,f);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
-        if (!shown_ || f.body!=body_ || unseen_) return;
+        if (!shown_ || f.body!=body_ || unseen_ || within_) return;
         if (far_) { distant(dev,f); return; }
         sea_->draw(dev,look(f));
         if (u_.on.x>0 && shown()) { shaded_.use(dev); bind(dev,f); dev.setTexture(textures(),shade_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(3); }
@@ -121,6 +121,8 @@ public:
     void thin(double k) { thin_=k; }              // a drawing, to see a whole wreck: say so beside the picture
     /// So deep that nothing the day lights comes to the eye: the waves stand still and the water is not drawn, all of it would be black.
     void unseen(bool on) { unseen_=on; }
+    /// The eye is inside a giant wave (Surge.h), which has its own surface: the still sea far below its top is part of the same water and is not drawn.
+    void within(bool on) { within_=on; }
     double litDepth() const { return sea_->litDepth(); }
     Vec lossDown() const { const auto v=sea_->lossDown(); return {v.x,v.y,v.z}; }
     Vec lossAlong() const { const auto v=sea_->lossAlong(); return {v.x,v.y,v.z}; }
@@ -216,7 +218,7 @@ void main(){
         s.seconds=f.seconds; s.width=f.width; s.height=f.height; s.depth=f.groundDepth; s.sheet=f.groundSheet; s.marks=f.groundMarks;
         return s;
     }
-    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, rests_=false, shown_=false, instant_=false, polar_=false, unseen_=false; int body_=-1; double frozen_=-1, thin_=0;
+    SeaAir air_; SeaIce ice_; Heights heights_; bool phone_=false, far_=false, rests_=false, shown_=false, instant_=false, polar_=false, unseen_=false, within_=false; int body_=-1; double frozen_=-1, thin_=0;
     struct { float4 x, y, z, on; } u_{}; gfx::TextureHandle shade_; Program shaded_, afar_; SeaModel model_; std::unique_ptr<nereid::NereidSea> sea_=std::make_unique<nereid::NereidSea>();
 };
 
