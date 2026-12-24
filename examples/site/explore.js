@@ -178,7 +178,7 @@ $('#sets').addEventListener('click',async e=>{const b=e.target.closest('[data-se
 // The history of the Universe stands over the whole screen and changes nothing under it (universe.js).
 // The screen is black in the frame of the press; while everything loads, words in the middle say what will be told. universe.js lifts it (`curtain.lift`) when the film is
 // ready and the words have been read. The sound of the film must be allowed by the press itself, so its context is made here too.
-// The film is written in AIVERSE Display, the typeface of the engine (fonts/). It is asked for when somebody reaches for the button, never by the page itself.
+// The two screens of words before the film are written in AIVERSE Display, the typeface of the engine (fonts/); all else keeps the face of the site. It is asked for when somebody reaches for the button, never by the page itself.
 const FACE='"AIVERSE Display"';let faces=null;const lettered=()=>faces=faces||(()=>{try{return Promise.all([['400','regular'],['700','bold']].map(([weight,name])=>{const f=new FontFace('AIVERSE Display',`url(fonts/aiverse_full-${name}.woff2)`,{weight});document.fonts.add(f);return f.load();})).then(()=>true,e=>{console.warn(e);return false;});}catch(e){return Promise.resolve(false);}})();
 for(const n of ['pointerover','focusin','pointerdown'])$('#sets').addEventListener(n,e=>{if(e.target.closest('[data-set=birth]'))lettered();},{passive:true});
 let telling=null,curtain=null;function darken(at){
