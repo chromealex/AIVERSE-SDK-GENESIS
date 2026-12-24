@@ -6,10 +6,10 @@ jobs:
     name: part ${{ matrix.part }}
     runs-on: windows-latest
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3] } }
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] } }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/bench }
       - run: npm install --no-save playwright
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
-      - run: node tools/bench/tmp/var.mjs ${{ matrix.part }} 4 8011
+      - run: node tools/bench/tmp/var.mjs ${{ matrix.part }} 8 8011
