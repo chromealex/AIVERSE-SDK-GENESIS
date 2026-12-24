@@ -113,9 +113,9 @@ vec4 cragAbs(vec4 a) { return a.x<0.0?-a:a; }
 // There only their mean stays, and the rock is worked out in space: beds with a ledge under each, joints that go through one bed and miss the next, rubble at the foot, snow
 // where a ledge holds it. at: metres on the lattice of 4096 m, turned with the body; z: height, metres; mean: colour and snow of the ground over several texels, lie: its upright.
 // bare: how little of it is overgrown, for a meadow lies whole on a slope where it can hold. h: how far the rock stands out. A scale is worked out only where a pixel can show it, three or four at a time.
-// The slope of h comes from its gradient and not from the pixel beside: under the lens a pixel is no wider than the last digit of a height, and every such digit was a dash.
+// A trace of snow in the mean is no snow: noise alone must not lift it to white, or slopes of the tropics lie under white rags. The slope of h comes from its gradient and not from the pixel beside: under the lens a pixel is no wider than the last digit of a height, and every such digit was a dash.
 void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,float px,mat3 turn,inout vec3 raw,inout float snow,inout vec3 n) {
-    float steep=1.0-dot(lie,up),foot=smoothstep(0.05,0.13,max(steep,0.7*(1.0-dot(n,up)))),wall=smoothstep(0.18,0.38,max(steep,0.8*(1.0-dot(n,up)))),sheer=0.25+0.75*smoothstep(0.26,0.52,steep);
+    float steep=1.0-dot(lie,up),foot=smoothstep(0.09,0.20,max(steep,0.7*(1.0-dot(n,up)))),wall=smoothstep(0.20,0.40,max(steep,0.8*(1.0-dot(n,up)))),sheer=0.25+0.75*smoothstep(0.26,0.52,steep);
     wall*=mix(bare,1.0,smoothstep(0.34,0.50,steep));
     if(foot<=0.0)return;
     vec4 h=vec4(0.0),slow=cragNoise(at*0.0078125,32)*vec4(1.0,vec3(0.0078125)),bent=slow*0.9,fray=vec4(0.0); float tone=0.0,hold=0.0,a,thick=88.0,far=96.0,last=0.0,grit=0.0; vec3 level=at-rise*z*0.8;      // drawn out down the wall
@@ -146,10 +146,10 @@ void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,flo
 #if !defined(ICE_LEAN)&&!defined(LAND_FAR)
     a=smoothstep(0.40,0.12,px); if(a>0.0){ vec4 q=cragNoise(at.yzx*4.0+1.0,16384); q=vec4(q.x,q.wyz*4.0); grit+=a*0.5*q.x; h-=a*0.05*cragAbs(q); tone+=a*0.22*(0.35-abs(q.x)); }
 #endif
-    a=smoothstep(9.0,3.0,px)*(1.0-wall); float block=0.0; if(a>0.0){ vec4 q=cragNoise(at*0.25,1024); q.yzw*=0.25; block=a*smoothstep(0.05,0.40,q.x); if(q.x>0.0)h+=a*1.1*q; tone+=block*0.25*q.x; }      // what has fallen lies at the foot
+    a=smoothstep(9.0,3.0,px)*(1.0-wall); float block=0.0; if(a>0.0){ vec4 q=cragNoise(at*0.25,1024); q.yzw*=0.25; block=a*smoothstep(0.05,0.40,q.x); if(q.x>0.0)h+=a*2.2*vec4(q.x*q.x*0.5,q.x*q.yzw); tone+=block*0.25*q.x; }      // what has fallen lies at the foot
     const vec3 kWhite=vec3(0.80,0.83,0.87);
     vec3 rock=max((mean.rgb-kWhite*mean.a*0.9)/max(1.0-mean.a*0.9,0.12),vec3(0.02)); rock=mix(vec3(0.14,0.137,0.13),rock,smoothstep(0.85,0.55,mean.a)); rock=mix(rock,vec3(dot(rock,vec3(0.3,0.59,0.11)))*vec3(1.06,1.0,0.92),0.35);
-    float lies=mean.a*(1.0-0.75*wall)+hold*smoothstep(0.02,0.25,mean.a)*0.9+(0.30*slow.x+0.45*grit)*step(0.004,mean.a)-0.42*block,soft=0.05+0.10*smoothstep(1.0,8.0,px),white=smoothstep(0.42-soft,0.42+soft,lies);
+    float lies=mean.a*(1.0-0.75*wall)+hold*smoothstep(0.08,0.30,mean.a)*0.9+(0.30*slow.x+0.45*grit)*smoothstep(0.05,0.35,mean.a)-0.42*block,soft=0.05+0.10*smoothstep(1.0,8.0,px),white=smoothstep(0.42-soft,0.42+soft,lies);
     raw=mix(raw,mix(mix(raw,rock,max(wall,snow))*max(1.0+tone,0.32),kWhite,white),foot); snow=mix(snow,white,foot);
     vec3 m=normalize(mix(n,lie,0.7*foot)),g=turn*h.yzw*(g_offset.w*(1.0-0.8*white)); g-=m*dot(g,m); g*=min(1.0,1.1/max(length(g),1e-6));
     n=normalize(mix(m,normalize(m-g),foot));
