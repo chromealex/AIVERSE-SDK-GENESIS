@@ -1377,6 +1377,22 @@ async function mount(canvas, o) {
       const w = ages.twin, rows = Object.entries({ ...(w ? { [w.id]: [1, 1] } : {}), ...e.bodies }).flatMap(([id, [s, a]]) => w && w.id === id ? [[w.old, 0, a], [w.now, s, a]] : [[names.indexOf(id), s, a]]).concat([...ages.hidden].map(i => [i, 0, 1])).filter(r => r[0] >= 0), v = new Float64Array([1, e.size, e.kelvin, ...e.light, e.dust || 0, e.hole || .05, e.today ? 1 : 0, e.rings === false ? 0 : 1, e.mass || 1, e.ago || 0, ...rows.flat()]);
       heap(new Uint8Array(v.buffer), p => M._world_era(names.indexOf(body), p, v.length)); return this;
     },
+    /// The stars of a system at another moment of their lives: what GenesisLives.of(q).at(t) gives (lives.js). null: as they are today. Bodies that are
+    /// not stars keep their size, their orbits widen as their star grows lighter.
+    lives(s) {
+      if (!s || s.today) { this.past = null; heapText('[]', p => M._world_fates(p)); return this; }
+      const G = 1.32712440018e20, day = 86400, rows = [], bodies = {}, B = scene.bodies, root = i => { while (B[i].parent >= 0) i = B[i].parent; return i; }, own = new Set(Object.keys(s.stars).map(id => names.indexOf(id)).filter(i => i >= 0));
+      for (const [id, v] of Object.entries(s.stars)) {
+        const i = names.indexOf(id); if (i < 0) continue; const o = s.orbits[id], r = v.R * 695700e3, row = { i, radius: r, kelvin: v.K, gravity: G * v.M / (r * r), light: heatOf(v.K) }; rows.push(row);
+        if (v.kind === 'gone') { Object.assign(row, { gone: true, radius: 1, gravity: 274 }); bodies[id] = [0, 1]; continue; }
+        if (v.kind === 'hole') Object.assign(row, { look: 'hole', radius: 2 * 1476.625 * v.M, fit: 12 });
+        if (v.kind === 'neutron') { const q = GenesisLives.ember(v.since); Object.assign(row, { look: 'neutron', fit: 4, light: heatOf(4e4), kelvin: q.kelvin, neutron: { id, radiusKm: r / 1000, massSun: v.M, kelvin: q.kelvin, ms: q.ms, gauss: 3e12, lean: 40, dim: q.ms > 700, spots: [[40, 0, 4, 2.2, 0], [140, 180, 4, 2.2, 0]], ...(q.cloud && { nebula: { kind: 'shell', pc: [q.cloud, q.cloud], ring: 0, torus: 0 } }) } }); }
+        if (o && o.free) { const fast = (o.kms * 1000) ** 2, GM = G * 3, a = GM / fast; Object.assign(row, { a, e: 1 + o.au * AU / a, n: Math.sqrt(GM / a ** 3) * day, since: o.since * 365.25e9 }); }
+        else if (o) { const a = o.au * AU; Object.assign(row, { a, e: o.e, n: Math.sqrt(G * o.m / a ** 3) * day }); }
+      }
+      if (rows.length) { const top = root(rows[0].i); B.forEach((b, i) => { if (b.parent < 0 || own.has(i) || root(i) !== top || !own.has(b.parent) || !b.a) return; const k = s.thinner; rows.push({ i, a: b.a / k, e: b.e, n: b.n * k * k }); }); }
+      this.past = { bodies, lives: s }; heapText(JSON.stringify(rows), p => M._world_fates(p)); return this;
+    },
     /// All bodies of the system a body belongs to, rows [id, what it goes round]; the star first, round null.
     kin(body = this.state().body) { const B = scene.bodies, root = i => { while (B[i].parent >= 0) i = B[i].parent; return i; }, i = names.indexOf(body); if (i < 0) return []; const r = root(i); return B.flatMap((b, k) => root(k) === r && called(k) ? [[called(k), b.parent >= 0 ? called(b.parent) : null]] : []); },
     /// Is the body there at the age shown?

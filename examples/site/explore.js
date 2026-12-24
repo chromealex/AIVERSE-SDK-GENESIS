@@ -119,6 +119,7 @@ function ring(el,circle,small,pick,pin){            // pin: an element that stan
     fill(list,id){clearTimeout(settle);items=list;for(const e of shown.values())e.remove();shown.clear();at=to=Math.max(0,items.findIndex(w=>w.id===id));place();wake();},
     swap(list,id){if(list.length===items.length&&list.every((w,i)=>w===items[i])){for(const [i,e] of shown){const b=e.children[1].firstChild;if(b.textContent!==list[i].title)b.textContent=list[i].title;}this.show(id);return;}   // the list grows or folds round the chosen one, which stays where it is
       const a=items.findIndex(w=>w.id===id),b=list.findIndex(w=>w.id===id);if(a<0||b<0||!items.length){this.fill(list,id);return;}clearTimeout(settle);items=list;for(const e of shown.values())e.remove();shown.clear();at=clamp(at+b-a,0,last());to=b;place();wake();},
+    renew(){for(const [i,e] of shown){const w=items[i],[im,tx,em]=e.children,face=w.thumb;if(im.getAttribute('src')!==face)im.src=face;if(tx.lastChild.textContent&&w.sub)tx.lastChild.textContent=w.sub;if(em&&w.badge&&em.textContent!==w.badge){em.textContent=w.badge;em.style.setProperty('--k',GenesisStar.tint(w.badge==='BH'?'NS':w.badge));}}},      // the same worlds, grown older (lives.js)
     show(id){const i=items.findIndex(w=>w.id===id);if(i>=0)to=i;wake();el.setAttribute('aria-activedescendant',(small?'m-':'w-')+id);}};
 }
 const wheel=ring($('#wheel'),$('#arc circle'),false,w=>choose(w)),moons=ring($('#moons'),$('#arc .second'),true,w=>choose(w),window.GENESIS_SATELLITES.line);
@@ -257,7 +258,7 @@ function height(v){
   where(s,h);
   const off=now.atlas&&now.set==='far';hide($('#how'),!off||/hypothetical/.test(now.id));const alive=off&&!s.orbit&&h>-200&&h<3e3&&/plants|animals/.test(now.atlas.stage),built=!alive&&h<R*4&&!!(v.view&&v.view.built)&&s.body===ground(now).id&&v.view.built(s.lat,s.lon);      // nobody has seen life there; or no spacecraft came near this place
   if(alive||built){const t=T(alive?'Облик условный: жизнь здесь не обнаружена':'Здесь поверхность достроена: вблизи это место не снимали');if($('#guess').textContent!==t)$('#guess').textContent=t;}hide($('#guess'),!alive&&!built);
-  const near=!reading&&(!!(v.view&&(v.view.falling||v.view.within||ship||icy))||(!s.orbit||now.nebula)&&h<R*1.1||!!descent&&now.kind!=='craft'&&!v.flying);if(box.classList.contains('near')!==near){box.classList.toggle('near',near);homeward();}box.classList.toggle('within',!!(v.view&&v.view.within&&!v.view.within.coming));hide($('#home'),!(near||descent&&!reading)||!!(v.view&&(v.view.falling||v.view.within||ship||icy)));locate(s,near);sign(s,near);
+  const near=!reading&&(!!(v.view&&(v.view.falling||v.view.within||ship||icy))||(!s.orbit||now.nebula)&&h<R*1.1||!!descent&&now.kind!=='craft'&&!v.flying);if(box.classList.contains('near')!==near){box.classList.toggle('near',near);homeward();}box.classList.toggle('within',!!(v.view&&v.view.within&&!v.view.within.coming));box.classList.toggle('enclosed',!!(ship||icy&&sunk.metres<0));hide($('#home'),!(near||descent&&!reading)||!!(v.view&&(v.view.falling||v.view.within||ship||icy)));locate(s,near);sign(s,near);
 }
 // Down there the picture alone does not tell which world it is: its name stands at the top all the way, under water and inside too. A craft or a chosen place
 // goes by its own name, with the world under it.
@@ -716,7 +717,7 @@ if(window.GENESIS_LUNAR)(async()=>{
   if(window.GenesisCraft&&now&&now.id==='moon')window.GenesisCraft.card(c.id);
 })().catch(e=>console.warn(e));
 addEventListener('popstate',()=>route(location.hash));addEventListener('genesis:universe',()=>history.replaceState(null,'',where2()));      // the history of the Universe has come or gone
-window.GENESIS_EXPLORE={link,tab,get reading(){return reading;},get flight(){return scene;},get at(){return now&&(now.card||now.group?now.parent:now.id);},go,worlds,sorted,pairOf,get view(){return active();}};
+window.GENESIS_EXPLORE={link,tab,get reading(){return reading;},get flight(){return scene;},get at(){return now&&(now.card||now.group?now.parent:now.id);},go,worlds,sorted,pairOf,renew(){wheel.renew();moons.renew();},again(w){if(scene&&landed===w&&now===w)scene.show(w,!calm);},get view(){return active();}};
 dispatchEvent(new Event('genesis-worlds'));
 T.onchange(async()=>{                      // another language: the same world, the same view, other words
   words();homeward();if(forge)forge.speak();aboard(now);if(plunge)plunge.words();if(helm)helm.words();tiny=null;dispatchEvent(new Event('genesis-worlds'));const id=now.id,w=now,h=host;sets();if(stars){if(T.code!=='ru')await need(`catalog/lang/${T.code}.js`);stars.speak();twins();}wheel.fill(row(),h.id);host=null;

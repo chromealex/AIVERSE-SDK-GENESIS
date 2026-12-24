@@ -152,17 +152,17 @@ window.GenesisFilms = async o => {
     e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false;
   }
   // Pandora: its giant stands over longitude 0 for ever. Places: a glade in a wood on the other side, the shore from where the giant is seen a third of the way up.
-  const GLOW = { lat: 23.999661, lon: -140.001054 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 110, heading: 95 };
-  // To the next noon of longitude 0, when the giant covers the star: a day there is 1.911 of ours. The real moment comes back when one leaves.
+  const GLOW = { lat: 23.999661, lon: -140.001054 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 118, heading: 95 };
+  // To the next noon of longitude 0, when the giant covers the star, a day there is 1.911 of ours: it grows dark over the wood, and the wood begins to shine. The real moment comes back when one leaves.
   function noon(v) {
     v.sunOver(null); requestAnimationFrame(() => requestAnimationFrame(() => {
-      const s = v.state().sun; if (!s || !v.jd) return; was = was || [v, v.jd]; v.time(v.jd + ((s.lon % 360 + 360) % 360) / 360 * 1.9114); v.go({ ...GIANT, lat: 4, lon: -40 });
+      const s = v.state().sun; if (!s || !v.jd) return; was = was || [v, v.jd]; const start = v.jd + (((s.lon - 11) % 360 + 360) % 360) / 360 * 1.9114; v.time(start); v.go({ ...GIANT, lat: 4, lon: -40, tilt: 84 }); roll(v, ++run, start, 7 / 360 * 1.9114, 4e4);
     }));
   }
   function visit(k) {
     // `v` is the view of the page, `world` the scene behind it.
     if (!at || !at.world.film) return; const v = whole(at.view), world = at.view.view || at.view, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
-    if (k === 'white' || LOOK[k]) return three(k, v);
+    run++; if (k === 'white' || LOOK[k]) return three(k, v);
     // The way there takes some ten seconds; the wave is then so far that one sees all of it and of the sea that draws back, and comes in a minute.
     if (k === 'wave') { const q = world.surge && world.surge(at.world.id, 9500, 10); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: 70, tilt: 88 }); }
     // To the bed of a hollow, seven metres from the first of the springs of examples/planet/Shoals.h.
@@ -179,7 +179,7 @@ window.GenesisFilms = async o => {
     // Pandora keeps one side to its giant. There the nights are lit by it, so the wood shines on the other side; and at every noon under the giant, when it covers the star.
     if (k === 'glow' || k === 'grove' || k === 'giant') shone = v;
     if (k === 'glow' || k === 'grove') { v.sunOver(0, 25); if (k === 'glow') v.go({ ...GLOW, distance: 15.4, tilt: 84 }); else if (v.fauna) v.fauna.find('pandora.lantern', GLOW).then(h => { if (h && at && at.world.id === 'film-pandora') v.go({ lat: h.lat, lon: h.lon, distance: Math.max(h.distance, 11), tilt: h.tilt }); }); }
-    if (k === 'giant') { v.sunOver(6, GIANT.lon - 91); v.go(GIANT); }
+    if (k === 'giant') { v.sunOver(6, GIANT.lon - 87); v.go(GIANT); }
     if (k === 'noon') noon(v);
     // Tatooine: places of examples/planet/Vistas.h with the suns where the picture is best; a storm goes when another place is chosen.
     const spot = SPOTS[k === 'dust' ? 'buttes' : k];
@@ -200,6 +200,8 @@ window.GenesisFilms = async o => {
   // The planet of three suns. They stand together, or its neighbour before the near one, only on certain days: the date goes there, and back when one leaves.
   // Of the finest places of the planet and the hours of those days the best is taken: rocks before the camera and the suns where they should be.
   let was = null, run = 0; const home = () => { run++; if (was) was[0].time(was[1]); was = null; };
+  // Days go by in so many milliseconds once the camera stands.
+  function roll(v, mine, start, days, ms) { let since = null; const step = clock => { if (mine !== run) return; if (v.state().flying) return requestAnimationFrame(step); since ??= clock; const x = Math.min(1, (clock - since) / ms); v.time(start + x * days); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
   async function three(k, v) {
     const world = at.world, id = world.id, { jd } = systems.find(q => q.planets.some(p => p.id === id)), mine = ++run, now = v.jd; if (v.suns(id).length < 3) return; was = was || [v, now];
     if (k === 'white') { v.time(jd + 1.5); const [a, b] = v.suns(id); if (!b) return; const s = [way(a), way(b)], m = [s[0][1] * s[1][2] - s[0][2] * s[1][1], s[0][2] * s[1][0] - s[0][0] * s[1][2], s[0][0] * s[1][1] - s[0][1] * s[1][0]], l = Math.hypot(...m) * (m[2] < 0 ? -1 : 1); return void v.go({ lat: Math.asin(m[2] / l) / RAD, lon: Math.atan2(m[1] / l, m[0] / l) / RAD, distance: 2.4e7, tilt: 0, heading: 0 }); }
@@ -223,7 +225,7 @@ window.GenesisFilms = async o => {
     v.go({ ...(side === null ? { lat: p.lat, lon: p.lon } : back(p, p.heading, p.distance * Math.sin(p.tilt * RAD), world.radiusKm * 1000)), heading, distance: 3, tilt: k === 'dark' ? 98 : 93 });
     if (k !== 'dark') return;
     // Almost four hours pass in three quarters of a minute once the camera stands.
-    let since = null; const step = clock => { if (mine !== run) return; if (v.state().flying) return requestAnimationFrame(step); since ??= clock; const x = Math.min(1, (clock - since) / 45e3); v.time(start + 2 * x * DARK / 24); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+    roll(v, mine, start, 2 * DARK / 24, 45e3);
   }
   // Where a moon of Arrakis stands low in a dark sky, in the middle of the picture, clear of the panels, the fuller of the two first. The light is the true one: moving the star would leave the moons their old phase.
   function moonrise(v) {
