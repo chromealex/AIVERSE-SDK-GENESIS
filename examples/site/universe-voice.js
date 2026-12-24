@@ -1,16 +1,16 @@
-// The teller of the history of the Universe (universe.js): one recorded line for each chapter, in the language of the page. The voice is synthetic, the page says so.
+// The teller of the history of the Universe (universe.js): one recorded line for each chapter (but one, SILENT), in the language of the page. The voice is synthetic, the page says so.
 //
 //   GenesisUniverseVoice.open(starts)    the film stands; starts: the seconds at which its chapters begin
 //   GenesisUniverseVoice.at(s, plays)    every frame, after the sound: a line begins at its cue, stops with the film and goes on from the same word
 //   GenesisUniverseVoice.set(on)         the button of the voice, remembered; the button of the sound silences the voice too
 //
-// Recordings: universe-voice/<language>/<chapter, two digits>.mp3, their lengths in universe-voice/index.json, both made by tools/site/voice.py from tools/site/voice/<language>.json.
+// Recordings: universe-voice/<language>/<line, two digits>.mp3, their lengths in universe-voice/index.json, both made by tools/site/voice.py from tools/site/voice/<language>.json.
 (() => {
 'use strict';
 // A line begins this long after its chapter; the longer waits leave room for the blow of the asteroid.
 const LATE = { 0: .8, 29: .8, 39: 1.2, 40: 1.6, 42: .3 }, cue = (starts, i) => starts[i] + (LATE[i] ?? .5);
-// The last line is told over the last two chapters: the second of them changes only the words on the screen.
-const told = starts => starts.slice(0, 43);
+// The line about the Earth of today is told over two chapters: the second of them, SILENT, changes only the words on the screen. From here on the lines are counted without it.
+const SILENT = 43, told = starts => starts.filter((_, i) => i !== SILENT);
 if (typeof module !== 'undefined') { module.exports = { cue, told }; return; }
 
 const HOME = new URL('universe-voice/', document.baseURI).href, V = window.GENESIS_V || '', S = window.GenesisUniverseSound, T = window.T, TARDY = 1.5;      // a line later than this is left out
