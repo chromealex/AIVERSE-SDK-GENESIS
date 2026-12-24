@@ -229,7 +229,9 @@ private:
             // The plain that fits the land best, and how far the land departs from it.
             std::array<Vec,8> ring, wide; const double far=7000;
             for (int i=0;i<8;++i) { const double c=std::cos(i*kPi/4), s=std::sin(i*kPi/4); ring[std::size_t(i)]=normalize(d+(east*c+north*s)*(far/R_)); wide[std::size_t(i)]=normalize(d+(east*std::cos(i*kPi/4+.4)+north*std::sin(i*kPi/4+.4))*(far*.45/R_)); }
-            std::array<double,8> a, b; ground_.heights(ring,2000,a); if (l.sea && *std::max_element(a.begin(),a.end())<-260) { dice.next(); continue; } ground_.heights(wide,2000,b);
+            std::array<double,8> a, b; ground_.heights(ring,2000,a); if (l.sea && *std::max_element(a.begin(),a.end())<-260) { dice.next(); continue; }
+            if (std::array<double,8> sand{}; ground_.drowned(ring.data(),8,sand.data()) && *std::max_element(sand.begin(),sand.end())>.05) { dice.next(); continue; }      // giant dunes would bury it
+            ground_.heights(wide,2000,b);
             double mean=0, gx=0, gy=0; for (int i=0;i<8;++i) { mean+=(a[std::size_t(i)]+b[std::size_t(i)])/16; gx+=a[std::size_t(i)]*std::cos(i*kPi/4)/(4*far); gy+=a[std::size_t(i)]*std::sin(i*kPi/4)/(4*far); }
             double off=0, low=1e9, high=-1e9; for (int i=0;i<8;++i) { off+=std::fabs(a[std::size_t(i)]-mean-far*(gx*std::cos(i*kPi/4)+gy*std::sin(i*kPi/4)))/8; low=std::min({low,a[std::size_t(i)],b[std::size_t(i)]}); high=std::max({high,a[std::size_t(i)],b[std::size_t(i)]}); }
             const auto s=ground_.site(d); const double steep=std::hypot(gx,gy), above=l.sea ? low : 1e4, flat=ramp(420,60,off)*ramp(.09,.02,steep);
