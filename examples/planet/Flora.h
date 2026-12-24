@@ -81,9 +81,9 @@ template<class K> std::vector<K> flora(double heightM, std::string_view habit, s
             add({.model="veil",.share=.6,.tall=.5,.wide=1.05,.tint=1.12,.hue=-.12});
             add({.model="skyroof",.share=.08,.tall=1.5,.wide=1.9,.tint=.88,.open=-1});
         } else {
-            add({.model="skyroof",.tall=.92,.wide=1.05,.tint=.95});
-            add({.model="terrace",.share=.55,.tall=.7,.wide=1,.tint=.88,.hue=.08});
-            add({.model="skyroof",.share=.35,.tall=1.45,.wide=1.35,.tint=.95,.open=-1});
+            add({.model="skyroof",.tall=.92,.wide=1.5,.tint=.95});
+            add({.model="terrace",.share=.75,.tall=.72,.wide=1.45,.tint=.88,.hue=.08});
+            add({.model="skyroof",.share=.25,.tall=1.45,.wide=1.7,.tint=.95,.open=-1});
             add({.model="veil",.share=.35,.tall=.5,.wide=.85,.tint=1.1,.hue=.05});
             add({.model="cocos",.share=.35,.tall=.6,.wide=.7,.tint=1.1});
         }
