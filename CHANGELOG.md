@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- «Неземная жизнь»: a ninth world, [Тишь](docs/alien-systems.md): a quiet wood with golden leaves, and in it листвяки, a small people of the woods with ears like leaves (`src/Folk.h`: lamp bearer, gatherer, elder, child), and their nest trees with woven drops under the boughs, nets and rope ladders (`src/Nests.h`).
 - World viewer: the house trees of [Krona](docs/alien-systems.md) made anew, near to a photograph: furrowed bark that is relief and not only a picture, planks on joists, struts, wattled huts under layers of straw, stairs, lanterns; the shade under decks and eaves is in the body itself. Their pictures are painted as heaps of real rods and straws (`src/ArborSkin.h`), 2048 pixels wide on a computer.
 - World viewer: large animals and house trees darken the corners under them where the sky does not reach: the foot of a trunk, a stone in the grass, paws in the moss (`Herd::fills`).
 - World viewer: the walls of glacial valleys (`valley`) are no longer one smooth sweep: buttresses and bays that shift from bed to bed, gullies with cones of rubble at their mouths, ledges, a notched rim, darker stone with short wet streaks, green in cracks and on ledges where it is warm and wet. The gorge under the floating islands of Pandora is one of them.
