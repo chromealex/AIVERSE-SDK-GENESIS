@@ -47,7 +47,7 @@ public:
 
     bool init(gfx::Device& dev) override {
         if (!noise_.init(dev,phone_ ? 32 : 64)) { error_=noise_.error(); return false; }
-        const std::string head=std::string(kPlaceGlsl)+kBlock, rays=std::string(kPlaceGlsl)+kBlock+kLensGlsl+kGround;
+        const std::string head=std::string(kPlaceGlsl)+kBlock+kTorchGlsl, rays=std::string(kPlaceGlsl)+kBlock+kTorchGlsl+kLensGlsl+kGround;
         const std::string hull=head+kItems+kHull, dust=rays+kItems+kDust, lava=rays+kItems+planet::kLakeGlsl+kLavaGlsl+kLava, gas="#define GAS\n"+rays+"uniform highp sampler3D tex2;\n"+GasTape::glsl("tex2")+kItems+kDust, grain=head+kGrain, spray=head+kItems+kSpray, ring=rays+kRing;
         const auto pipe=[&](gfx::PipelineHandle& out, const std::string& v, const std::string& f, gfx::CullMode cull, gfx::BlendMode blend, const char* label) {
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=3; s.uniformSlots=2; s.label=label;
@@ -116,7 +116,7 @@ private:
     /// along a curtain, whose look.w and axis.w are the slants of its two ends and how.z and how.y its strengths there (it widens by .085); look.w: 0 falls back under its own weight, above it: a pipe so many metres long.
     struct Item { float4 base, axis, how, look; };
     struct All { Item items[kMost]; };
-    struct Block { float clip[16]; float4 x, y, z; float lens[4], depth[4]; float4 eye, sun, light, how, drift, axis, tint; float4 torch[3]; };
+    struct Block { float clip[16]; float4 x, y, z; float lens[4], depth[4]; float4 eye, sun, light, how, drift, axis, tint; float4 torch[4]; };
     // eye.w radius of the body; sun.w seconds; light.w size of a pixel at one metre; how: steps, ground's depth is there, radius of the ball that hides, Io's warmth;
     // drift: the lattice of the grains, its side; axis: their way, length of a streak; tint: gravity, picture's size
     struct Moon { std::string id; std::vector<Item> items, lakes, smoke, spray; std::map<std::pair<int,int>,double> heights; };
@@ -257,7 +257,7 @@ private:
     // Hulls are drawn by their far side: once a pixel, and also with the eye within.
     // ----- shaders: metres from the eye in the body's axes ---------------------------------------------------------------------
     static constexpr const char* kBlock=R"(
-layout(std140) uniform U0 { mat4 pClip; vec4 uX,uY,uZ,uLens,uClip,pEye,pSun,pLight,pHow,pDrift,pAxis,pTint,aTorch,aTorchAt,aTorchTo; };
+layout(std140) uniform U0 { mat4 pClip; vec4 uX,uY,uZ,uLens,uClip,pEye,pSun,pLight,pHow,pDrift,pAxis,pTint,aTorch,aTorchAt,aTorchTo,aTorchSpot; };
 #define pShot pTint.zw
 void frameOf(vec3 a,out vec3 u,out vec3 v){ u=normalize(abs(a.y)>.9?cross(a,vec3(1.,0.,0.)):cross(a,vec3(0.,1.,0.))); v=cross(a,u); }
 )";
@@ -305,7 +305,7 @@ float glow(float c){ const float g=.80; float a=1.+g*g-2.*g*c; return min((1.-g*
 float lit(vec3 p){ vec3 c=pEye.xyz+p; float s=dot(c,pSun.xyz); if(s>0.) return 1.; float r=length(c-pSun.xyz*s); return smoothstep(-.0012,.0012,r/pEye.w-1.+s/pEye.w*.0004); }
 // A bell that ends at r2 = 6.76, where the hull does.
 float bell(float r2){ return max(exp(-.5*r2)-.0341,0.)*1.0353; }
-vec3 lamp(vec3 p){ if(aTorch.x<=0.) return vec3(0.); vec3 v=aTorchAt.xyz-p; return aTorch.rgb*smoothstep(aTorchTo.w,aTorch.w,dot(normalize(p),aTorchTo.xyz))*min(aTorchAt.w*aTorchAt.w/max(dot(v,v),1e-6),2.2)*.35; }
+vec3 lamp(vec3 p){ return aTorch.x>0.?aTorch.rgb*(torchBeam(p)*.35):vec3(0.); }
 )";
     static constexpr const char* kDust=R"(
 flat in int vId; layout(location=0) out vec4 o;
@@ -426,7 +426,7 @@ out vec2 vQ; flat out float vK;
 void main(){ int id=gl_VertexID/6, c=gl_VertexID%6; vec2 q=vec2(c==1||c==2||c==4?1.:-1.,c==2||c==4||c==5?1.:-1.); uint h=uint(id)*0x9E3779B1u; h^=h>>15; h*=0x85EBCA77u; h^=h>>13; uint g=h*0xC2B2AE3Du; g^=g>>16; vec3 r=vec3(h&0xffffu,h>>16,g&0xffffu)/65535.; float k=float(g>>16)/65535., side=pDrift.w;
   vec3 p=(fract(r+pDrift.xyz)-.5)*side; float d=length(p); vQ=q; vK=0.; gl_Position=vec4(2.,2.,2.,1.); vec3 a=pAxis.xyz, s=cross(a,p); float sl=length(s); if(d<.35||sl<.02) return; s/=sl; float big=(.0009+.0045*k*k*k), w=max(big,d*pLight.w*.55);
   vK=min(1.,big/w)*smoothstep(side*.5,side*.3,d)*smoothstep(.35,1.2,d); p+=a*q.y*pAxis.w*(.35+.65*k)*.5+s*q.x*w; gl_Position=pClip*vec4(place(p/uZ.w),1.);
-  vec3 e=pEye.xyz; float cc=dot(normalize(p),pSun.xyz); const float G=.72; float A=1.+G*G-2.*G*cc; vK*=(.25+min((1.-G*G)/(A*sqrt(A))*.35,4.))*step(0.,max(dot(e,pSun.xyz),length(e-pSun.xyz*dot(e,pSun.xyz))-pEye.w)); if(aTorch.x>0.) vK+=aTorch.x*.8*smoothstep(aTorchTo.w,aTorch.w,dot(normalize(p),aTorchTo.xyz)); }
+  vec3 e=pEye.xyz; float cc=dot(normalize(p),pSun.xyz); const float G=.72; float A=1.+G*G-2.*G*cc; vK*=(.25+min((1.-G*G)/(A*sqrt(A))*.35,4.))*step(0.,max(dot(e,pSun.xyz),length(e-pSun.xyz*dot(e,pSun.xyz))-pEye.w)); if(aTorch.x>0.) vK+=aTorch.x*.8*torchCone(p); }
 )";
     // Lumps too heavy for the gas: every one flies its own parabola out of the mouth and falls back beside it. 700 a mouth, 200 on a phone (pHow.x).
     static constexpr const char* kSpray=R"(
@@ -438,7 +438,7 @@ void main(){ int many=pHow.x<12.?200:700, all=gl_VertexID/6, id=all%many, c=gl_V
   float d=length(at), big=min(.04+.34*r.w*r.w*r.w,d*.004); vec3 s=cross(way,at); float sl=length(s); vQ=q; vK=0.; gl_Position=vec4(2.,2.,2.,1.); if(d<.5||sl<1e-3) return; s/=sl;
   float wd=max(big,d*pLight.w*.6), len=max(wd,length(way)*.012); at+=normalize(way)*q.y*len+s*q.x*wd; gl_Position=pClip*vec4(place(at/uZ.w),1.);
   vec3 e=pEye.xyz; float cc=dot(normalize(at),pSun.xyz), A=1.52-1.44*cc; vK=min(1.,big/wd*4.)*min(1.,wd*5./len)*j.how.z*(.7+min(.48/(A*sqrt(A))*.35,3.))*step(0.,max(dot(e,pSun.xyz),length(e-pSun.xyz*dot(e,pSun.xyz))-pEye.w));
-  if(aTorch.x>0.) vK+=min(1.,big/wd)*aTorch.x*.8*smoothstep(aTorchTo.w,aTorch.w,dot(normalize(at),aTorchTo.xyz)); }
+  if(aTorch.x>0.) vK+=min(1.,big/wd)*aTorch.x*.8*torchCone(at); }
 )";
     static constexpr const char* kGrainSkin=R"(
 in vec2 vQ; flat in float vK; layout(location=0) out vec4 o; void main(){ float k=(1.-vQ.x*vQ.x)*(1.-vQ.y*vQ.y); k*=k*vK; o=vec4(rtsEncodeScene(vec3(.95,.97,1.)*k*.55),1.); }
