@@ -382,6 +382,8 @@ foreach(mode IN ITEMS 0 1)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
+    add_executable(planet_isles tests/PlanetIsles.cpp)
+    add_test(NAME planet_isles COMMAND planet_isles)
     # Every spray of leaves of the site's trees hangs on a limb or a shoot (tools/plants/wood.cpp).
     add_executable(plant_twigs tests/PlantTwigs.cpp)
     target_include_directories(plant_twigs SYSTEM PRIVATE "${AIVERSE_ROOT}")
@@ -752,6 +754,10 @@ add_test(NAME world_surge COMMAND world_surge)
 add_executable(world_suns examples/world/suns_check.cpp)
 target_include_directories(world_suns PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_suns COMMAND world_suns)
+# The pillar whose three shadows show the three suns of another such planet.
+add_executable(world_pillar examples/world/pillar_check.cpp)
+target_include_directories(world_pillar PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_pillar COMMAND world_pillar)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

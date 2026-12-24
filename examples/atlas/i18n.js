@@ -3,8 +3,9 @@
 // T(text, {name: value}) translates and fills in, T.n(5,'день') counts, T.num formats a number the local way.
 // Fixed text of the page is translated by T.page(); what has no translation stays as it is written.
 // T.menu() is the switch for the page's navigation. A page that can speak another language at once sets T.live=true and
-// redraws its own words in T.onchange(fn); any other page is opened again in the new language, at the same place.
-// T.words('lang/') adds a folder with more dictionaries.
+// redraws its own words in T.onchange(fn, stage): stage 0 (left out) names the things, 1 fills the page with them, 2 is
+// for what reads the page; any other page is opened again in the new language, at the same place.
+// T.words('lang/') adds a folder with more dictionaries, T.book('lang/') does so once the page is read.
 // The language: ?lang=, then the visitor's choice, then the browser, then English.
 (()=>{
 const V=window.GENESIS_V||'';                  // site.py stamps every build, so no browser mixes old files with new ones
@@ -13,12 +14,12 @@ const store={get(){try{return localStorage.getItem('genesis-lang');}catch(e){ret
 const known=c=>{c=String(c||'').slice(0,2).toLowerCase();return NAMES[c]?c:/^(be|uk|kk)$/.test(c)?'ru':null;};
 const asked=known(new URLSearchParams(location.search).get('lang'));if(asked)store.set(asked);
 let code=asked||known(store.get())||(navigator.languages||[navigator.language]).map(known).find(Boolean)||'en';
-const LOCALES={ru:'ru-RU',en:'en-GB',es:'es-ES',pt:'pt-BR',fr:'fr-FR',de:'de-DE',zh:'zh-CN',ja:'ja-JP'},books={},folders=new Set();
+const LOCALES={ru:'ru-RU',en:'en-GB',es:'es-ES',pt:'pt-BR',fr:'fr-FR',de:'de-DE',zh:'zh-CN',ja:'ja-JP'},books={},folders=new Set(),got=new Map();      // got: the dictionaries asked for, by address
 let LOCALE,words,plural;const speak=c=>{code=c;LOCALE=LOCALES[c];words=books[c]=books[c]||{};plural=new Intl.PluralRules(LOCALE);};speak(code);
 const RU={'планета':['планета','планеты','планет'],'день':['день','дня','дней'],'год':['год','года','лет'],'нога':['нога','ноги','ног'],'вид животных':['вид животных','вида животных','видов животных'],
   'вид':['вид','вида','видов'],'форма':['форма','формы','форм'],'форма растений':['форма растений','формы растений','форм растений'],'3D-модель':['3D-модель','3D-модели','3D-моделей'],'крыло':['крыло','крыла','крыльев'],
   'ласт':['ласт','ласта','ластов'],'плавник':['плавник','плавника','плавников'],'щупальце':['щупальце','щупальца','щупалец']};
-window.GENESIS_LANG=o=>{const m=/^(.*\/)(\w\w)\.js/.exec(document.currentScript&&document.currentScript.src||''),c=m&&NAMES[m[2]]?m[2]:code;if(m)folders.add(m[1]);Object.assign(books[c]=books[c]||{},o);};
+window.GENESIS_LANG=o=>{const m=/^(.*\/)(\w\w)\.js/.exec(document.currentScript&&document.currentScript.src||''),c=m&&NAMES[m[2]]?m[2]:code;if(m){folders.add(m[1]);got.set(m[1]+m[2]+'.js',null);}Object.assign(books[c]=books[c]||{},o);};
 const T=(text,v)=>{let s=words[text];if(s==null){const m=/^(\s*)([^]*?)(\s*)$/.exec(text);s=words[m[2]]!=null?m[1]+words[m[2]]+m[3]:text;}if(v)s=s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);return s;};
 T.names=NAMES;const tell=()=>{T.code=code;T.locale=LOCALE;};tell();
 const forms={};T.num=(x,d=0)=>(forms[LOCALE+d]=forms[LOCALE+d]||new Intl.NumberFormat(LOCALE,{maximumFractionDigits:d})).format(x).replace('-','\u2212');
@@ -60,17 +61,18 @@ T.prose=(root=document.body)=>{
 };
 // ---- another language --------------------------------------------------------------
 const hears=[],load=src=>new Promise(ok=>{const e=document.createElement('script');e.src=src;e.onload=e.onerror=ok;document.head.append(e);});
-T.onchange=fn=>{hears.push(fn);};
-T.words=dir=>{const u=new URL(dir,document.baseURI).href;folders.add(u);if(code!=='ru'&&document.readyState==='loading')document.write(`<script src="${u+code}.js${V}"><\/script>`);else if(code!=='ru')return load(u+code+'.js'+V);};
-const got=new Set([code]);
+T.onchange=(fn,stage=0)=>{hears.push([fn,stage]);};
+const book=(u,c)=>{const src=u+c+'.js';if(c==='ru')return null;if(!got.has(src))got.set(src,load(src+V));return got.get(src);};
+T.book=dir=>{const u=new URL(dir,document.baseURI).href;folders.add(u);return book(u,code);};
+T.words=dir=>{const u=new URL(dir,document.baseURI).href;folders.add(u);if(code!=='ru'&&document.readyState==='loading')document.write(`<script src="${u+code}.js${V}"><\/script>`);else return book(u,code);};
 T.set=async c=>{
   if(!NAMES[c]||c===code)return;store.set(c);
   if(!T.live){try{sessionStorage.setItem('genesis-scroll',scrollY);}catch(e){}const u=new URL(location.href);u.searchParams.set('lang',c);location.replace(u.href);return;}
-  if(c!=='ru'&&!got.has(c))await Promise.all([...folders].map(f=>load(f+c+'.js'+V)));got.add(c);font(c);
-  const turn=()=>{speak(c);tell();document.documentElement.lang=c;for(let i=fixed.length;i--;)if(fixed[i].n.isConnected||fixed[i].n===document.documentElement)put(fixed[i]);else fixed.splice(i,1);
-    for(const fn of hears)try{fn(c);}catch(e){console.error(e);}
+  await Promise.all([...folders].map(f=>book(f,c)));font(c);
+  const turn=async()=>{speak(c);tell();document.documentElement.lang=c;for(let i=fixed.length;i--;)if(fixed[i].n.isConnected||fixed[i].n===document.documentElement)put(fixed[i]);else fixed.splice(i,1);
+    for(const k of [0,1,2])await Promise.all(hears.filter(h=>h[1]===k).map(async h=>{try{await h[0](c);}catch(e){console.error(e);}}));
     const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.delete('lang');history.replaceState(null,'',u.href);}};
-  if(document.startViewTransition&&!document.hidden&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const v=document.startViewTransition(turn);v.finished.catch(()=>{});await v.updateCallbackDone;}else turn();
+  if(document.startViewTransition&&!document.hidden&&!matchMedia('(prefers-reduced-motion:reduce)').matches){const v=document.startViewTransition(turn);v.finished.catch(()=>{});await v.updateCallbackDone;}else await turn();
 };
 // The switch: every language by its own name, the whole list at a glance.
 const GLOBE='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5.4 5 12.6 0 18M12 3c-5 5.4-5 12.6 0 18"/></svg>';
@@ -87,7 +89,7 @@ T.menu=()=>{
   box.addEventListener('focusout',e=>{if(e.relatedTarget&&!box.contains(e.relatedTarget))show(false);});
   box.onkeydown=e=>{if(list.hidden){if(e.key==='ArrowDown'){e.preventDefault();show(true);}return;}const i=all.indexOf(document.activeElement),to={ArrowDown:i+2,ArrowUp:i-2,ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:all.length-1}[e.key];
     if(e.key==='Escape'){e.stopPropagation();show(false,true);}else if(to!=null){e.preventDefault();all[(to+all.length)%all.length].focus();}};
-  hears.push(mark);return box;};
+  T.onchange(mark);return box;};
 window.T=T;
 const here=document.currentScript.src.replace(/[^/]*$/,'');folders.add(here+'lang/');
 if(code!=='ru')document.write(`<script src="${here}lang/${code}.js${V}"><\/script>`);
