@@ -206,8 +206,8 @@ class World {
         if (!dev->beginRenderTargets(p)) return;
         const Patient patient(frames>20);      // drawn anew in every picture: a program that is not built yet is missing for a moment instead of holding it
         const mat4 clip=camera.proj(float(w)/h,dev->info().clipDepthZeroToOne)*camera.view();
-        // Only water, clouds and what grows out of them read it: where there are none in the picture it stays clear.
-        const bool read=submerged || std::any_of(bodies.begin(),bodies.end(),[&](int i) { const auto k=std::size_t(i); return (extra[k].sea || extra[k].cloudy) && extra[k].seen && views[k].frame.pixels>6; });
+        // Only water, clouds, lava and what grows out of them read it: where there are none in the picture it stays clear.
+        const bool read=submerged || std::any_of(bodies.begin(),bodies.end(),[&](int i) { const auto k=std::size_t(i); return (extra[k].sea || extra[k].cloudy || extra[k].melt || (eruptions && eruptions->host()==i && eruptions->shown()>=0)) && extra[k].seen && views[k].frame.pixels>6; });
         if (read) for (int i:bodies) if (!views[std::size_t(i)].tiles.empty()) {
             const auto& f=views[std::size_t(i)].frame; const bool few=lean && !submerged && !(sea && seaOf==i && !sea->dry) && !(cities && cities->taken(planet::normalize(f.eye)));
             ground.sheet(*dev,views[std::size_t(i)],clip,submerged && i==dive.body(),few,!submerged && !extra[std::size_t(i)].sea && !(cities && cities->taken(planet::normalize(f.eye))));

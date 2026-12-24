@@ -18,7 +18,7 @@ def main():
     moons = [(p["radiusEarth"], p["numbers"]["gravityG"] * p["radiusEarth"] ** 2 if "numbers" in p else p["gas"]["massEarth"], p["id"], m) for s in systems for p in s["planets"] for m in p.get("moons", [])]
     ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems] + [m["id"] for *_, m in moons]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
-    assert len(life) == len(systems) == 10, (len(life), len(systems))
+    assert len(life) == len(systems) == 11, (len(life), len(systems))
     forms = set()
     for s in systems:
         living = [p for p in s["planets"] if p["id"] in life]
@@ -33,8 +33,12 @@ def main():
             assert f"'Гребнеход', {long:.0f}," in text and f"{pace * 3.6:.0f} километра в час" in text and "Его придумали мы" in text and "world.ridger(" in text and len(p["ridger"]["places"]) >= 6
             assert (ALIEN / "pictures/ridger.webp").stat().st_size < 120000 and (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000
             continue
+        if "melt" in m.get("vistas", ""):    # rivers of molten rock (examples/planet/Melt.h): no water, and the page says that its dwellers are made up
+            assert m["climate"] == "dry" and m["sea"] == "none" and m["stage"] == "none" and m["heatMw"] == 2500 and p["camp"]["yard"] > 50, p["id"]
+            assert "обоих жителей придумали мы" in text and "2,5 ватта" in text and len(re.findall(r"^      \['[^']+', \[-?[\d.]+, -?[\d.]+, \d+, \d+, \d+\], '", text, re.M)) == 4
         # Water stays liquid under this air, and the model itself allows animals there.
-        assert m["stage"] == "animals" and 0 < m["surfaceC"] < 50 and m["pressurePa"] > 5e4, p["id"]
+        else:
+            assert m["stage"] == "animals" and 0 < m["surfaceC"] < 50 and m["pressurePa"] > 5e4, p["id"]
         if not here:                    # all who live there are made from the numbers (src/Bestiary.h), a people of the woods first
             assert p.get("animals") is True and (m.get("folk") or m.get("small")) and m["plants"]["canopy"] and life[p["id"]][0][0] == f"gen:{p['id']}:0", p["id"]
             for file, _ in life[p["id"]]:
@@ -54,7 +58,7 @@ def main():
                 assert (ALIEN / "pictures" / f"{file}.webp").stat().st_size < 120000, file
         # Those made from the numbers too: without a known place a press stays silent for as long as the scene searches (tools/world/alien_places.js).
         made = [f for f in homes if f.startswith(f"gen:{p['id']}:")]
-        assert len(made) >= 10 and all(homes[f] and 2 < d < 500 and 60 < t < 90 for f in made for *_, d, t in homes[f]), (p["id"], len(made))
+        assert (len(made) >= 10 or m["stage"] == "none") and all(homes[f] and 2 < d < 500 and 60 < t < 90 for f in made for *_, d, t in homes[f]), (p["id"], len(made))
         for q in s["planets"]:
             assert ("numbers" in q) != ("gas" in q), q["id"]
             # Kepler's third law holds for every orbit.
