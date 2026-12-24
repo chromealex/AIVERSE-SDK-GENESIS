@@ -174,7 +174,7 @@ private:
             if (any || !fresh) { for (std::size_t k=0;k<p.wild.size();++k) { const auto& q=p.wild[k]; const auto what=town_.what(body_,normalize(p.middle+Vec{q.at[0],q.at[1],q.at[2]})); if (what==Paving::Hard || what==Paving::Lawn) continue; (int(k)<p.wildLow ? low : tall).push_back(q); }
                 p.low=int(low.size()); low.insert(low.end(),tall.begin(),tall.end()); if (low.size()>std::size_t(Meadow::kTufts)) low.resize(Meadow::kTufts); p.low=std::min(p.low,int(low.size())); p.tufts=std::move(low); } }
         p.order.resize(p.tufts.size()); std::iota(p.order.begin(),p.order.end(),std::uint16_t(0)); std::sort(p.order.begin(),p.order.end(),[&](std::uint16_t a, std::uint16_t b) { return p.tufts[a].rank<p.tufts[b].rank; });
-        p.model.resize(p.tufts.size()); for (std::size_t n=0;n<p.tufts.size();++n) { const auto& q=p.tufts[n]; p.model[n]=std::uint8_t(pick(q.dry<-1 ? 3 : int(n)<p.low ? 0 : q.dry>.45f ? 1 : 2,q.turn)); }
+        p.model.resize(p.tufts.size()); for (std::size_t n=0;n<p.tufts.size();++n) { const auto& q=p.tufts[n]; p.model[n]=std::uint8_t(pick(q.turn>Meadow::kFern-1 ? 4 : q.dry<-1 ? 3 : int(n)<p.low ? 0 : q.dry>.45f ? 1 : 2,q.turn)); }
         p.reach=0; for (const auto& q:p.tufts) p.reach=std::max(p.reach,length(Vec{q.at[0],q.at[1],q.at[2]}));
         p.town=now; if (p.tufts.empty()) return true;
         if (p.row<0) { if (free_.empty()) drop(); if (free_.empty()) return false; p.row=free_.back(); free_.pop_back(); }

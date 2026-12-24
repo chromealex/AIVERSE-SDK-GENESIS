@@ -1,5 +1,6 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
 #include "Blades.h"
+#include "Canyons.h"
 #include "Drifts.h"
 #include "Graded.h"
 #include "EarthPatches.h"
@@ -52,6 +53,7 @@ CrustKind crustOf(std::string_view name, double craters) {
 /// Where people have a camp, life spreads from it (Verdure.h).
 std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g, const Json& of) {
     const Ground& own=*g; std::unique_ptr<Surface> land=std::move(g); if (Vistas::suits(own.planet())) land=std::make_unique<Vistas>(std::move(land),own);
+    if (Canyons::suits(own.planet())) land=std::make_unique<Canyons>(std::move(land),own);
     return of.has("camp.lat") ? Verdure::over(std::move(land),of.number("camp.lat"),of.number("camp.lon"),own.planet().rainMm) : std::move(land);
 }
 } // namespace
@@ -65,7 +67,8 @@ std::unique_ptr<Surface> open(Maps m) {
     l.craterShare=g.number("craters",1); l.sandSea=g.number("sandSea",0);
     const auto seed=g.word("seed");
     std::from_chars(seed.data(),seed.data()+seed.size(),l.seed); l.vistas=g.word("vistas");
-    if (g.has("camp.place.3")) l.kept={g.word("camp.kind"),g.number("camp.place.0"),g.number("camp.place.1"),g.number("camp.place.2"),std::uint32_t(g.number("camp.place.3"))};
+    const auto keep=[&](const std::string& at) { if (!g.has(at+".place.3")) return false; const auto n=[&](const char* k) { return g.number(at+".place."+k); }; l.kept.push_back({std::string(g.word(at+".kind")),n("0"),n("1"),n("2"),std::uint32_t(n("3"))}); return true; };
+    keep("camp"); for (int i=0;i<16 && keep("kept."+std::to_string(i));++i) {}
     l.sea=g.has("sea") && g.word("sea")!="none" && g.number("shares.ocean")>0;
     l.starK=g.number("star.temperatureK",5772); if (g.word("relief")!="measured") l.starRad=g.number("star.radiusRad");
     l.flows=g.word("ground.kind")=="lava"; l.cratered=g.yes("cratered"); l.locked=g.yes("locked"); l.overcast=g.yes("overcast"); l.icy=g.word("ground.kind")=="ice" || g.word("name")=="Callisto"; l.crust=crustOf(g.word("name"),l.cratered ? l.craterShare : 0); l.earth=g.word("name")=="Earth";
@@ -73,7 +76,8 @@ std::unique_ptr<Surface> open(Maps m) {
     l.soil=g.color("ground.soil",l.soil); l.rock=g.color("ground.rock",l.rock); l.sand=g.color("ground.sand",l.sand);
     l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit"); l.mat=g.word("plants.ground.habit")=="mat"; l.ferns=g.number("plants.ground.agoMa",0)>30;
     if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{});
-        l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth,g.number("plants.canopy.agoMa",0)); l.wood.glade=g.number("glade",0); }
+        const auto stem=g.word("plants.canopy.stem"), flora=g.word("plants.canopy.flora");
+        l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth,g.number("plants.canopy.agoMa",0),{l.gravityG,g.number("surfaceC",15),l.rainMm,l.pressurePa,stem,flora}); l.wood.glade=g.number("glade",0); }
     l.herb=g.color("plants.ground.leafColor",l.leaf);
     Fields f;
     f.width=m.width;

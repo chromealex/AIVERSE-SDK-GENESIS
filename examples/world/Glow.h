@@ -41,13 +41,13 @@ public:
     /// How bright the core is from here against the Sun over the Earth.
     static double against(double watts, double metres) { const double k=kAu/std::max(metres,1.); return watts/3.828e26*k*k; }
 
-    void look(const Space& space, const Worlds& worlds, const View& view, const Vec scene[3], double jd, int width, int height) {
+    void look(const Space& space, const Worlds& worlds, const View& view, const Vec scene[3], double jd, int width, int height, int only=-1) {
         items_.clear(); for(int i=0;i<3;++i) scene_[i]=scene[i]; px_=2*Course::kLens/std::max(height,1); (void)width;
         // The widest tails on the picture first: the clouds are few, and a comet far behind must not take those of the one before the eye.
-        std::vector<std::pair<double,int>> wide; for(const auto& [i,l]:comets_) if(i<int(space.bodies.size()) && !space.bodies[std::size_t(i)].gone) if(const double s=share(space,worlds,view,i,l,jd); s>=px_*4) wide.push_back({-s,i});
+        std::vector<std::pair<double,int>> wide; for(const auto& [i,l]:comets_) if(only<0 && i<int(space.bodies.size()) && !space.bodies[std::size_t(i)].gone) if(const double s=share(space,worlds,view,i,l,jd); s>=px_*4) wide.push_back({-s,i});
         std::sort(wide.begin(),wide.end());
         for(const auto& [s,i]:wide) { const std::size_t left=std::size_t(kMost)-items_.size(); if(left<kPlain) break; const bool fine=left>=kFine && (-s>px_*60 || wide.size()==1); tails(space,worlds,view,i,comets_.at(i),jd,fine ? 11 : 3,fine ? 8 : 2); }
-        for(const auto& [i,l]:quasars_) if(i<int(space.bodies.size()) && !space.bodies[std::size_t(i)].gone) core(space,worlds,view,i,l);
+        for(const auto& [i,l]:quasars_) if((only<0 || i==only) && i<int(space.bodies.size()) && !space.bodies[std::size_t(i)].gone) core(space,worlds,view,i,l);
         if(items_.size()>std::size_t(kMost)) items_.resize(std::size_t(kMost));
     }
     bool on() const { return !items_.empty(); }
