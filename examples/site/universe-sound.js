@@ -72,7 +72,7 @@ function at(s, plays) {
 const LAST = (C.LOGO ?? C.END) - .01;
 function level() { if (out) to(out.gain, open && on && (ended ? under : ran) ? volume() ** 2 * 1.3 * (under ? .38 : 1) : 0, !open || !on ? .35 : ended && !under ? 1.7 : ran ? .25 : .35); }
 // A finger allows sound only when it is lifted, a mouse already when it is pressed.
-const TOUCHES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'], loud = yes => { if (window.GENESIS_LOUD) window.GENESIS_LOUD('film', yes); };
+const TOUCHES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'], loud = yes => { if (window.GENESIS_LOUD) window.GENESIS_LOUD(yes); };
 const wake = () => { if (ctx && open && on) ctx.resume().catch(() => {}); };
 window.GenesisUniverseSound = { at, get on() { return on; }, get ctx() { return open ? ctx : null; }, get volume() { return volume(); }, under(x) { if (under !== !!x) { under = !!x; level(); } }, set(x) { on = !!x; loud(on && open); try { localStorage.setItem('genesis-film-sound', on ? 'on' : 'off'); } catch (e) {} wake(); level(); },
   open(context) {

@@ -319,11 +319,11 @@ function look(){
 }
 const slim=matchMedia('(max-width:1000px)'),open=x=>{card.hidden=!x;tell.setAttribute('aria-expanded',!!x);};
 // An iPhone switched to silent mutes sums of sound (Web Audio) along with the ringer, unless the page says that it plays like a film does (audioSession, iOS 16.4).
-// It says so only while something is asked to be heard: 'site' is this button, 'film' the history of the Universe. Then the music of other apps may go on again.
-const heard=new Set();window.GENESIS_LOUD=(who,yes)=>{heard[yes?'add':'delete'](who);const s=navigator.audioSession,type=heard.size?'playback':'auto';try{if(s&&s.type!==type)s.type=type;}catch(e){}};
+// Only the film about the Universe says so, while it stands with its sound on; the quiet sounds of the worlds obey the switch.
+window.GENESIS_LOUD=yes=>{const s=navigator.audioSession,type=yes?'playback':'auto';try{if(s&&s.type!==type)s.type=type;}catch(e){}};
 let rest=0;
 function set(x){
-  on=x;GENESIS_LOUD('site',on);turn.setAttribute('aria-pressed',on);words();clearTimeout(rest);
+  on=x;turn.setAttribute('aria-pressed',on);words();clearTimeout(rest);
   if(on){
     if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();out=ctx.createGain();const guard=ctx.createDynamicsCompressor();guard.threshold.value=-10;out.gain.value=0;out.connect(guard).connect(ctx.destination);api.context=ctx;api.out=out;}
     ctx.resume();out.gain.setTargetAtTime(volume*volume*LOUD,ctx.currentTime,.25);shown='';look();if(slim.matches&&api.now)open(true);
