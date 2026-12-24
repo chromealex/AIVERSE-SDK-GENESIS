@@ -15,7 +15,9 @@ public:
     static constexpr double kFinest=16, kCoarsest=40;       // metres: a mesh of tiles with a wider step waits for no roads; nothing is graded beyond the second
     static constexpr double kShoulder=3, kReach=48;         // metres beside the road: level; where the ground is its own again
     static constexpr double kQuay=1.2;                      // metres over the sea of the lowest road
-    static constexpr double kBeach=1.5, kBank=4;            // metres over the sea from which a bank is as wide as anywhere; how wide it is in the water
+    static constexpr double kBeach=4;                       // metres over the sea from which a bank is as gentle as inland
+    static constexpr double kFall=.6;                       // the steepest bank, a slope of loose stones: metres a metre
+    static constexpr double kCoast=48;                      // metres: a road looks for the sea as far as this
     explicit Graded(std::unique_ptr<Surface> ground) : ground_(std::move(ground)) {}
     const Surface* under() const override { return ground_.get(); }
     double radius() const override { return ground_->radius(); }
@@ -44,7 +46,7 @@ public:
         for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) {
             const auto at=std::size_t((j+1)*(n+3)+i+1); auto& h=height[at]; const double own=h; h=graded(normalize(tile.at(double(i)/n,double(j)/n)),own,step);
             // What the ground painted there is a bed seen through water. Out of the water stand the stones of the bank.
-            if (cover && h!=own && own<=sea() && h>sea() && ground_->water(normalize(tile.at(double(i)/n,double(j)/n)),step)>own) { auto& c=cover[at]; c.color[0]=112; c.color[1]=107; c.color[2]=100; c.rock=235; c.sand=20; c.soil=c.grass=c.trees=0; c.wet=std::uint8_t(std::clamp(255*(1-(h-sea())/2.5),0.,255.)); }
+            if (cover && h!=own && own<=sea() && h>sea() && ground_->water(normalize(tile.at(double(i)/n,double(j)/n)),step)>own) { auto& c=cover[at]; c.color[0]=112; c.color[1]=99; c.color[2]=85; c.rock=235; c.sand=20; c.soil=c.grass=c.trees=0; c.wet=std::uint8_t(std::clamp(255*(1-(h-sea())/2.5),0.,255.)); }
         }
     }
 
@@ -57,7 +59,7 @@ private:
         int x=0, y=0; std::vector<float> high; std::vector<std::uint8_t> away;       // away: quarters of a metre; 255: no road near
         Belt(const town::Cell& c, const std::function<bool(Vec,double&)>& measured) : x(int(c.x)), y(int(c.y)) {
             using namespace town; const double unit=c.metres/kUnit;
-            struct Knot { Point p; double h=0, own=0; bool land=true, pinned=false; }; std::vector<Knot> knots; std::unordered_map<std::uint64_t,int> id; struct Link { int a, b; float half; }; std::vector<Link> links;
+            struct Knot { Point p; double h=0, own=0, most=1e9; bool land=true, pinned=false; }; std::vector<Knot> knots; std::unordered_map<std::uint64_t,int> id; struct Link { int a, b; float half; }; std::vector<Link> links;
             const auto knot=[&](Point p) { const auto [i,fresh]=id.try_emplace(std::uint64_t(std::uint32_t(p.x))<<32|std::uint32_t(p.y),int(knots.size())); if (fresh) { Knot k; k.p=p; knots.push_back(k); } return i->second; };
             for (const auto& r:c.roads) {
                 if (r.bridge || r.tunnel || r.line.size()<2 || !(r.way<=Pedestrian || r.way>=Rail) || r.way==NoWay) continue;
@@ -67,14 +69,15 @@ private:
             }
             if (links.empty()) return;
             for (auto& k:knots) {      // a mean over the width of two measurements, water counts as a low shore (or a road at the foot of a cliff climbs it), the same for both cells that meet at a border
-                double sum=0; int n=0; for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) { double h=0; if (measured(c.direction(k.p.x+i*25/unit,k.p.y+j*25/unit),h)) sum+=h, ++n; else if (!i && !j) k.land=false; else if (h<0) sum+=kQuay, ++n; }
-                k.own=k.h=n ? sum/n : 0; k.land&=n>0; k.pinned=k.p.x<=2 || k.p.y<=2 || k.p.x>=kUnit-2 || k.p.y>=kUnit-2;
+                double sum=0; int n=0; bool wet=false; for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) { double h=0; if (measured(c.direction(k.p.x+i*25/unit,k.p.y+j*25/unit),h)) sum+=h, ++n, wet|=h<=kQuay; else if (!i && !j) k.land=false; else if (h<0) sum+=kQuay, ++n, wet=true; }
+                k.own=k.h=n ? sum/n : 0; k.land&=n>0; if (k.land && wet) k.h=std::min(k.h,k.most=highest(c,k.p,measured));
+                k.pinned=k.p.x<=2 || k.p.y<=2 || k.p.x>=kUnit-2 || k.p.y>=kUnit-2;
             }
             std::vector<double> all(knots.size()), share(knots.size());
             for (int round=0;round<kRounds;++round) {
                 std::fill(all.begin(),all.end(),0.); std::fill(share.begin(),share.end(),0.);
                 for (const auto& l:links) { const auto &a=knots[std::size_t(l.a)], &b=knots[std::size_t(l.b)]; if (!a.land || !b.land) continue; all[std::size_t(l.a)]+=b.h; ++share[std::size_t(l.a)]; all[std::size_t(l.b)]+=a.h; ++share[std::size_t(l.b)]; }
-                for (std::size_t i=0;i<knots.size();++i) if (auto& k=knots[i];share[i]>0 && !k.pinned) k.h=k.h*.5+all[i]/share[i]*.5;
+                for (std::size_t i=0;i<knots.size();++i) if (auto& k=knots[i];share[i]>0 && !k.pinned) { k.h=k.h*.5+all[i]/share[i]*.5; if (round<kRounds-12) k.h=std::min(k.h,k.most); }
             }
             // Every point of the grid near a road: the nearest road counts most, and where two are as near they agree half way.
             constexpr auto all2=std::size_t(kAll)*kAll; std::vector<Mix> mix(all2); const double cell=double(kUnit)/kSide, metres=cell*unit;
@@ -84,6 +87,12 @@ private:
                 for (int j=j0;j<=j1;++j) for (int i=i0;i<=i1;++i) { const double t=l2>0 ? std::clamp(((i-ax)*dx+(j-ay)*dy)/l2,0.,1.) : 0, off=std::hypot(i-ax-dx*t,j-ay-dy*t)*metres; auto& m=mix[std::size_t(j)*kAll+std::size_t(i)];
                     const double q=off+2, w=1/(q*q*q*q); m.sum+=(a.h+(b.h-a.h)*t)*w; m.share+=w; m.near=std::min(m.near,off-l.half); } }
             high.assign(all2,0); away.assign(all2,255); for (std::size_t i=0;i<all2;++i) if (mix[i].share>0) { high[i]=float(mix[i].sum/mix[i].share); away[i]=std::uint8_t(std::clamp(std::lround((mix[i].near+kIn)*4),0l,255l)); }
+        }
+        /// How high a road may lie by the sea: so that a bank of loose stones ends at the water, and cut into the slope no deeper than a third. Else it would stand on a wall.
+        static double highest(const town::Cell& c, town::Point p, const std::function<bool(Vec,double&)>& measured) {
+            const double unit=c.metres/town::kUnit; double here=0, sea=kCoast; if (!measured(c.direction(p.x,p.y),here)) return 1e9;
+            for (int a=0;a<12;++a) { const double e=std::cos(a*kPi/6), n=std::sin(a*kPi/6); for (double m=6;m<sea;m+=6) { double h=0; if (!measured(c.direction(p.x+e*m/unit,p.y+n*m/unit),h) ? h<0 : h<=kQuay) { sea=m; break; } } }
+            return sea>=kCoast ? 1e9 : std::max(kQuay+kFall*std::max(sea-kShoulder-5,0.),here*.7);
         }
         static constexpr double kStep=12, kIn=8; static constexpr int kRounds=90;      // a road is smoothed over 80 m to both sides
         /// u, v: 0..1 in the cell and a little beyond. False: no road near.
@@ -98,11 +107,21 @@ private:
         double sum=0, share=0, near=1e9;
         cells(d,[&](int x, int y, double u, double v) { for (const auto& b:belts_) if (b.x==x && b.y==y) { double h, off; if (b.at(u,v,h,off)) { const double q=std::max(off,0.)+2, w=1/(q*q*q*q); sum+=h*w; share+=w; near=std::min(near,off); } break; } });
         if (share<=0) return own;
-        // A bank as steep as one in four, no shorter than a dozen metres and gone where the roads end.
-        const double to=sum/share; double wide=std::clamp(std::fabs(to-own)*4,12.,kReach-kShoulder);
-        // It ends at the shore: the bed of the sea beside a coast road is not lifted out of the water. Where the road itself stands in the sea it has a bank of stones.
-        if (const double high=own-sea(); near>kShoulder && to>own && high<kBeach && ground_->water(d,step)>=sea()) { const double q=std::clamp(high/kBeach,0.,1.); wide=kBank+(wide-kBank)*q*q*(3-2*q); }
-        const double t=std::clamp((near-kShoulder)/wide,0.,1.); return own+(to-own)*(1-t*t*(3-2*t));
+        const double to=sum/share; if (near<=kShoulder) return to;
+        // No bank is a ruled one: the ground beside a road wavers as wind and rain leave it.
+        const Vec at=d*radius(); const double wave=waver(at*(1/9.))*.6+waver(at*(1/3.7))*.4, off=(near-kShoulder)*(1+.3*wave);
+        // As steep as one in four, no shorter than a dozen metres and gone where the roads end.
+        const double wide=std::clamp(std::fabs(to-own)*4,12.,kReach-kShoulder), t=std::clamp(off/wide,0.,1.), gentle=own+(to-own)*(1-t*t*(3-2*t));
+        // Towards the sea it is a slope of stones that ends at the shore: the bed beside a coast road is not lifted out of the water.
+        if (const double high=own-sea(); to>own && high<kBeach && ground_->water(d,step)>=sea()) {
+            const double q=std::clamp(high/kBeach,0.,1.), stones=to-kFall*std::max(off,near-kShoulder)-2*std::max(-high,0.); return std::max(own,stones+(gentle-stones)*q*q*(3-2*q));
+        }
+        return gentle;
+    }
+    static double waver(Vec p) {
+        const auto at=[](std::int64_t x, std::int64_t y, std::int64_t z) { std::uint64_t h=std::uint64_t(x)*0x9E3779B97F4A7C15ull^std::uint64_t(y)*0xC2B2AE3D27D4EB4Full^std::uint64_t(z)*0x165667B19E3779F9ull; h=(h^h>>29)*0xBF58476D1CE4E5B9ull; return double((h^h>>32)&0xffffff)/8388607.5-1; };
+        const double x=std::floor(p.x), y=std::floor(p.y), z=std::floor(p.z); const auto s=[](double f) { return f*f*(3-2*f); }; const double u=s(p.x-x), v=s(p.y-y), w=s(p.z-z); double o=0;
+        for (int k=0;k<8;++k) o+=at(std::int64_t(x)+(k&1),std::int64_t(y)+(k>>1&1),std::int64_t(z)+(k>>2))*((k&1) ? u : 1-u)*((k>>1&1) ? v : 1-v)*((k>>2) ? w : 1-w); return o;
     }
     std::unique_ptr<Surface> ground_; mutable std::list<Belt> belts_;
 };

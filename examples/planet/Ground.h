@@ -35,7 +35,7 @@ struct Look {
     std::uint64_t seed=0;
     double sandSea=0;                                // the shore of a planet-wide sea of sand, metres: giant dunes, and islands of rock that stand out of them; 0: none
     bool flows=false;                                // all of its rock is the skin of set lava
-    bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, mat=false, overcast=false, earth=false;
+    bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, mat=false, ferns=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
     double cobbles=0;                                // radius of the largest rounded stone, metres; 0: stones are broken rock
     std::string vistas;                              // kinds of places it should have more of, "canyon,buttes" (Vistas.h)
@@ -1192,9 +1192,15 @@ private:
         if (look.herbs) {
             Real straw=smooth(.85,.15,herbMap+mott*Real(.45)+tone*Real(.3));
             straw=most(straw,Real(.85)*smooth(12,21,temp+mott*Real(3))*smooth(.34,.04,trees+mott*Real(.10)));   // hot open country is straw most of the year
+            if (look.ferns) straw*=Real(.45);      // no grass yet to dry up: what grows is green or does not grow
             const double rains=(1-parched())/.85; if (rains>0) straw=straw*Real(parched());      // but not under rain that does not end
             grass=clamp01(herbMap*Real(1.2)+(mott*Real(.62)+tone*Real(.3))*(unit-herbMap*Real(.5)))*smooth(.46,.20,steep)*(unit-rocky*Real(.8));
             if (rains>0) grass=most(grass,Real(.85*rains)*smooth(.05,.30,herbMap+trees+mott*Real(.12))*smooth(.80,.45,steep)*(unit-rocky*Real(.8)));    // there it covers slopes and bald places, too
+            // Ferns and horsetails stand in clumps from metres to tens of metres, bare soil between them. From afar their mean.
+            if (look.ferns) {
+                const Real clump=smooth(-.26,.04,mid*Real(.42)+fine*Real(.34)+finest*Real(.12)+tone*Real(.25)+(herbMap-Real(.5))*Real(.6))*Real(.74)+Real(.05);
+                grass=mix(Real(.53),clump,Real(ramp(60,8,step)))*smooth(.04,.34,herbMap)*smooth(.46,.20,steep)*(unit-rocky*Real(.8));
+            }
             // A crust of moss is no meadow: it lies where water stays and the star looks in less, in patches from tens of metres to a hand. From afar their mean.
             if (look.mat) {
                 const Three<Real> way=look.locked ? Three<Real>{unit,zero,zero} : Three<Real>{p.n.x,zero,p.n.z}; const Real turned=clamp(dot(s.slope,way-p.n*dot(way,p.n)),Real(-.5),Real(.5));
@@ -1204,8 +1210,18 @@ private:
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);
             Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));
-            if (maps.pictured()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85));    // dry grass has the tone the satellite saw
+            if (maps.pictured()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85))*(unit+clamp(mott*Real(.75)+tone*Real(.35)+(hollow-Real(.5))*Real(.5),Real(-.38),Real(.38))*straw*Real(ramp(3000,150,step)));    // dry grass has the tone the satellite saw, and the patches of the ground it stands on
             col=mix(col,blade,grass*Real(.93));
+            // Flats a few metres over a hot sea, where the satellite saw no green: the tide and the rains leave salt on what dries first and dark mud in
+            // what stays wet, in patches from hundreds of metres to a stride (the Rann of Kutch).
+            if (look.earth && look.sea && maps.pictured() && step<600) {
+                const Real dry=smooth(1.04,1.22,seen.x/most(seen.y,Real(.004))), flat=smooth(9,3,above)*smooth(.3,.8,above)*smooth(.03,.008,steep)*smooth(19,24,temp)*dry*(unit-trees)*(unit-smooth(.45,.8,herbMap))*Real(ramp(600,120,step));
+                if (any(flat>zero)) {
+                    const Real lies=mott*Real(1.25)+tone*Real(.45)+finest*Real(.12)+(hollow-Real(.5))*Real(.8), light=luma(seen);
+                    col=mix(col,Three<Real>{Real(1.0),Real(.95),Real(.87)}*most(light*Real(2.3),Real(.30)),flat*smooth(.03,.34,lies)*Real(.72));
+                    col=mix(col,Three<Real>{Real(1.0),Real(.86),Real(.72)}*light*Real(.58),flat*smooth(-.12,-.55,lies)*Real(.62));
+                }
+            }
             // Woods: their crowns from afar; near, where a viewer stands the trees, the floor under them.
             const double afar=ramp(1,3,step);
             const Real lum=Real(look.leaf.r*.3+look.leaf.g*.6+look.leaf.b*.1);
