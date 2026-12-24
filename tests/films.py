@@ -74,7 +74,7 @@ def main():
         if "numbers" in q:
             assert abs(q["numbers"]["radiusKm"] - q.get("radiusKm", q.get("radiusEarth", 0) * 6371)) < .05, q["id"]
     for m, p in moons.values():
-        assert abs((m["days"] * 86400) ** 2 * 3.986004e14 * (p["gas"]["massEarth"] if "gas" in p else p["massEarth"]) / (4 * 3.14159265 ** 2 * (m["km"] * 1000) ** 3) - 1) < .01, m["id"]
+        assert abs((m["days"] * 86400) ** 2 * (3.986004e14 * (p["gas"]["massEarth"] if "gas" in p else p["massEarth"]) if "round" not in m else 6.6743e-11 * 4 / 3 * math.pi * 80000 ** 3 * 1000) / (4 * 3.14159265 ** 2 * (m["km"] * 1000) ** 3) - 1) < .01, m["id"]
     form = (ROOT / "examples/world/Station.h").read_text(encoding="utf-8")
     half, narrow, dish = (float(re.search(rf"\b{k}=([\d.]+)", form).group(1)) for k in ("half", "narrow", "dish"))
     assert half * 2 == 1400 and narrow * 2 == 75 and abs(2 * 80 * math.sin(math.radians(dish)) - 47) < 1 and all(k in text for k in ("1,4 км шириной", "75 м шириной", "'47 км'"))
