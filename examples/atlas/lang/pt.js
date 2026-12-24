@@ -1849,6 +1849,7 @@ GENESIS_LANG({
 "Не хватило памяти. Закройте лишние вкладки и попробуйте ещё раз.":"Faltou memória. Feche algumas abas e tente de novo.",
 "Браузер не даёт странице видеокарту. Перезапустите его и проверьте, что в настройках включено аппаратное ускорение.":"O navegador não deixa a página usar a placa de vídeo. Reinicie-o e verifique se a aceleração por hardware está ligada.",
 "Код: {code}":"Código: {code}",
+"Центр Галактики":"Centro da Galáxia",
 "Живой вид остановился":"A vista ao vivo parou",
 "Попробовать ещё раз":"Tentar de novo",
 "Есть ли жизнь":"Há vida?",

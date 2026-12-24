@@ -1850,6 +1850,7 @@ GENESIS_LANG({
 "Не хватило памяти. Закройте лишние вкладки и попробуйте ещё раз.":"Zu wenig Speicher. Schließen Sie einige Tabs und versuchen Sie es erneut.",
 "Браузер не даёт странице видеокарту. Перезапустите его и проверьте, что в настройках включено аппаратное ускорение.":"Der Browser gibt der Seite die Grafikkarte nicht frei. Starten Sie ihn neu und prüfen Sie, ob die Hardwarebeschleunigung eingeschaltet ist.",
 "Код: {code}":"Code: {code}",
+"Центр Галактики":"Zentrum der Galaxis",
 "Живой вид остановился":"Die Live-Ansicht wurde angehalten",
 "Попробовать ещё раз":"Noch einmal versuchen",
 "Есть ли жизнь":"Gibt es Leben?",
