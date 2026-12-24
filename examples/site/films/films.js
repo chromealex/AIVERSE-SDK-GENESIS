@@ -240,8 +240,8 @@ window.GenesisFilms = async o => {
     if (k === 'dunes' && at.world.id === 'film-arrakis') v.go({ lat: 10, lon: -120, heading: 200, distance: 5000, tilt: 83, sun: [0, 166] });
     // Low over the sand, the sun behind: the wall of dust rises in front and comes nearer.
     if (k === 'sandstorm') { const id = at.world.id, lat = 10, lon = -121.19; shone = v; if (v.sky) v.sky(null); v.go({ lat, lon, heading: 90, distance: 120, tilt: 97, sun: [24, -178] }); hold(v, ++trip, id, [lat, lon], 'dust'); }
-    // The worm: half from ahead, so that its mouth is seen. It comes out when the camera has just arrived; the star is low before it.
-    if (k === 'sandworm') { const q = world.sandworm && world.sandworm(at.world.id, 13); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: innerWidth < innerHeight ? 350 : 240, tilt: 84, sun: [0, turn(q.lon + 64)] }); }
+    // The worm: half from ahead, so that its mouth is seen. It comes out when the camera has just arrived; the star is low, before it and on the near flank.
+    if (k === 'sandworm') { const q = world.sandworm && world.sandworm(at.world.id, 13); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: innerWidth < innerHeight ? 350 : 240, tilt: 84, sun: [-30, turn(q.lon + 58)] }); }
     if (k === 'icecap') { const s = v.state().sun; if (s) v.go({ lat: 74, lon: s.lon, heading: 0, distance: 2.6e6, tilt: 30 }); }
     if (k === 'moons') { const q = moonrise(v); if (q) v.go(q); }
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
