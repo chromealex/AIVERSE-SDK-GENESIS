@@ -253,7 +253,7 @@ window.GenesisFilms = async o => {
     if (k === 'sandstorm') { const id = at.world.id, lat = 10, lon = -121.19; shone = v; if (v.sky) v.sky(null); v.go({ lat, lon, heading: 90, distance: 120, tilt: 97, sun: [24, -178] }); hold(v, ++trip, id, [lat, lon], 'dust'); }
     // The worm: half from ahead, so that its mouth is seen. It comes out when the camera has just arrived; the star is low, before it and on the near flank.
     if (k === 'sandworm') { const q = world.sandworm && world.sandworm(at.world.id, 13); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: innerWidth < innerHeight ? 350 : 240, tilt: 84, sun: [-30, turn(q.lon + 58)] }); }
-    // Our town in the bowl among rocks (examples/world/TownForm.h), over the street to the stronghold; the star is low, so that the rocks throw long shadows.
+    // Our town in the bowl among rocks (examples/world/ShellTown.h), over the street to the stronghold; the star is low, so that the rocks throw long shadows.
     if (k === 'town') v.go({ lat: 4.4007, lon: 35.7949, heading: -81, distance: innerWidth < innerHeight ? 900 : 620, tilt: 78, sun: [3, 88] });
     if (k === 'icecap') { const s = v.state().sun; if (s) v.go({ lat: 74, lon: s.lon, heading: 0, distance: 2.6e6, tilt: 30 }); }
     if (k === 'moons') { const q = moonrise(v); if (q) v.go(q); }

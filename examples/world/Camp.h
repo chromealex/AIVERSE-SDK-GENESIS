@@ -153,7 +153,7 @@ void main(){ vec3 s=scene(a_at), n=a_n.xyz/127.5-1.; float dist=length(s)*cAt.w;
   v_pos=s; v_own=a_at; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_uv=a_uv; v_stuff=a_n.w;
   float mu=dot(up,aTo.xyz); v_sun=airSunAt(max(length(s*cAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(s),dist,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
 )";
-    // Stuffs of CampForm.h: 0 paint, 1 cloth, 2 cells, 3 glass, 4 lamp, 5 metal, 6 rubber, 7 film of the greenhouse, 8 plaster of the ground of the place (TownForm.h).
+    // Stuffs of CampForm.h: 0 paint, 1 cloth, 2 cells, 3 glass, 4 lamp, 5 metal, 6 rubber, 7 film of the greenhouse, 8 plaster of the ground of the place (ShellTown.h).
     static constexpr const char* kFragment=R"(
 in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec2 v_uv; flat in float v_stuff;
 layout(location=0) out vec4 o_color;

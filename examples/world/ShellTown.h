@@ -3,7 +3,7 @@
 // a stronghold of three such shells one inside the other, gardens in trenches under cloth, stands for flying craft. The shapes, the plan and the names are our own.
 #include "CampForm.h"
 
-namespace genesis::world::town {
+namespace genesis::world::shelltown {
 using camp::Colour; using camp::Mesh; using camp::V;
 inline constexpr Colour kPlaster{.50,.36,.215,.12}, kPale{.60,.46,.30,.12}, kRust{.38,.21,.115,.12}, kDark{.035,.028,.022,.2}, kShade{.42,.20,.09,.1}, kIndigo{.075,.10,.16,.1}, kLeaf{.075,.13,.040,.15}, kStone{.29,.26,.23,.2}, kWarm{1,.74,.42,.8};
 
@@ -93,4 +93,4 @@ inline std::vector<camp::Stand> plan(double turn) {
     for (int j=0;j<5;++j) for (int i=0;i<3;++i) put(kGarden,-40+i*66+j*17,640+j*22+6*std::sin(i*1.3),-7+4*i,false);
     put(kPad,760,170,20); put(kPad,835,95,20); put(kPad,735,60,20); return o;
 }
-} // namespace genesis::world::town
+} // namespace genesis::world::shelltown
