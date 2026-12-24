@@ -44,7 +44,7 @@
 .explore.slim .thermo .from{display:none}
 .explore.slim .foot{left:0!important;right:0!important;top:auto;bottom:calc(var(--panel) + 44px)}.explore.slim #home{min-height:36px;padding:0 16px;font-size:13px}
 .explore.slim>.spot{left:var(--l);top:auto;bottom:calc(var(--panel) + 44px);min-height:36px;font-size:12px}.explore.slim>.here{right:var(--r);top:auto;bottom:calc(var(--panel) + 44px);width:64px}
-.explore.slim:not(.pilot)>.spot:not([hidden])~.foot{bottom:calc(var(--panel) + 88px)}
+.explore.slim:not(.pilot)>.spot:not([hidden])~.foot{bottom:calc(var(--panel) + 88px)}.explore.slim.near:not(.pilot):has(>.spot:not([hidden])):has(#home:not([hidden])) .spots p{margin-bottom:94px}.explore.slim.low.near .spots p{display:none}
 .explore.slim .flight-words p{left:var(--l);right:64px;top:calc(var(--row) + 100px);font-size:12px}
 .explore.slim .scene-credit{left:var(--l);right:var(--r);bottom:calc(2px + var(--b));text-align:center;font-size:11px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body:has(.explore.slim:not(.facts)) .build{display:none}
