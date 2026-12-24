@@ -4307,6 +4307,8 @@ GENESIS_LANG({
 "Мост без перил ведёт к колонне луча.":"A bridge without rails leads to the column of the beam.",
 "Здесь отключили луч, и корабль смог улететь.":"Here the beam was switched off, and the ship could get away.",
 "Здесь командование решало судьбу планет.":"Here the command decided the fate of planets.",
+"Зал семи лезвий":"The hall of seven blades",
+"Зал правителя станции. Он придуман нами целиком: такого места в фильме нет.":"The hall of the station's ruler. It is entirely our own invention: the film has no such place.",
 "Лифт: {n}":"Lift: {n}",
 "Пост стрельбы":"Gunnery post",
 "Башни лифтов":"Lift towers",

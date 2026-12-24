@@ -12,6 +12,7 @@
 #include "Gun.h"
 #include "Chasm.h"
 #include "Docks.h"
+#include "SevenHall.h"
 
 namespace genesis::world::deck {
 GENESIS_LEVEL(Ward,kWardGlsl,
