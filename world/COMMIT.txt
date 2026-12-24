@@ -1,4 +1,5 @@
-f17d107ee9c0d8fb019782446ee42165d454f96a
+907791ff362fc9fc623c17310cf0eea06e22fc14
 engine a3955cf21e4e62e851ed090d7ddd21206fdf5086
-8d651e2c and nothing but examples/world/Clouds.h: two cloud shaders that Direct3D refused (site fell in Chrome and Edge on Windows). Branch claude/project-thread-1tdkth. own-system/model.tgz stays as it is.
-Checked: shaders of the start, none bad; Earth and Venus opened in the cloud. Scene tests were run on 8d651e2c (124/124), not again: only shader text differs.
+main f5df85c6 with both cloud shaders for Direct3D. Branch claude/project-thread-1tdkth. own-system/model.tgz is new too, from the same sources (src/ changed).
+New since f17d107e: fog and flicker of Yavin 4, greenery of Edmunds, rock on steep sides, rivers, Miller, three shadows of M6-117, beasts of film planets.
+Tests: scene and site tests 133/133 on 3ac57ea1; after it only world.js, explore.js and css changed. Full CTest not run here (src/ was changed by the beasts). Shaders of the start none bad; Mars, ISS, Hubble opened.
