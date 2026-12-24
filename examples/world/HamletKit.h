@@ -90,10 +90,13 @@ private:
 /// What the camera goes round: a box with its own turn about the upright, or a drum (half.x: its radius, half.y 0).
 struct Wall { V mid, half; double turn=0; };
 /// near: with everything; far: under a fifth of its triangles, may be empty. Drawn as `far` from `until` metres on, not at all when smaller than a dot.
-struct Form { Mesh near, far; double until=250; std::vector<Wall> walls; };
+/// step: of a part that moves, shown only while the gate of the site stands at this step; -1 always.
+struct Form { Mesh near, far; double until=250; std::vector<Wall> walls; int step=-1; };
 /// One of them: place, turn in degrees, size. follows: it stands on the ground under it (outside the levelled place); else z counts from the level of the site.
 struct Stand { int form=0; double x=0, y=0, z=0, turn=0, scale=1; bool follows=false; };
-struct Site { std::vector<Form> forms; std::vector<Stand> stands; };
+/// A gate opens for an eye nearer than `open` metres to its place and shuts beyond `shut`.
+struct Gate { double x=0, y=0, z=0, open=0, shut=0; };
+struct Site { std::vector<Form> forms; std::vector<Stand> stands; Gate gate; };
 
 // Roots of nothing here: shares of light given back. Plaster of the film's houses: warm, pale, dirty.
 inline constexpr Colour kChalk{.66,.56,.43,.12}, kClay{.55,.425,.29,.1}, kUmber{.36,.25,.155,.1}, kSoot{.05,.04,.032,.1}, kRusty{.205,.085,.038,.25}, kRustDark{.095,.045,.026,.25}, kIron{.24,.225,.205,.45}, kWarm{1.,.74,.42,1};
