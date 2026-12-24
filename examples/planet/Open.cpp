@@ -1,5 +1,6 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
 #include "Blades.h"
+#include "Canyons.h"
 #include "Drifts.h"
 #include "Graded.h"
 #include "EarthPatches.h"
@@ -52,6 +53,7 @@ CrustKind crustOf(std::string_view name, double craters) {
 /// Where people have a camp, life spreads from it (Verdure.h).
 std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g, const Json& of) {
     const Ground& own=*g; std::unique_ptr<Surface> land=std::move(g); if (Vistas::suits(own.planet())) land=std::make_unique<Vistas>(std::move(land),own);
+    if (Canyons::suits(own.planet())) land=std::make_unique<Canyons>(std::move(land),own);
     return of.has("camp.lat") ? Verdure::over(std::move(land),of.number("camp.lat"),of.number("camp.lon"),own.planet().rainMm) : std::move(land);
 }
 } // namespace

@@ -605,7 +605,7 @@ private:
     template<class F> struct Waves { F height, seen, lee; };
     // Crests run along whole numbers of cells, so they do not break between tiles; slow noise bends them and lets them die
     // out. One wind rules, the others blow only where it would blow into the ground.
-    template<class F> Waves<F> waves(const Frame<F>& f,int k,const Three<F>& P,const Three<F>& n,double tall,double step) const {
+    template<class F> Waves<F> waves(const Frame<F>& f,int k,const Three<F>& P,const Three<F>& n,double tall,double step,const F* thin=nullptr) const {
         const double l=wave(k), face=tall*1.9/l;
         const Three<F> x=lattice<F>(f.plain[std::size_t(k)],k,P), m=turned(k,n);
         const F wide=value(f,k-2,P,seed+931u+unsigned(k)), near=value(f,k-1,P,seed+941u+unsigned(k)), unit(1), zero(0);
@@ -617,13 +617,27 @@ private:
             q[i]=a16*a16*a8*F(i==0 ? 1 : i==1 ? .02 : .0004)+F(1e-7);
             total+=q[i];
         }
+        // The draa of a sea of sand are not of one make. Over a hundred kilometres the wind has another direction; where sand is short a row falls apart into sickles,
+        // whose low ends run ahead of the middle; and where winds come from all sides arms meet in stars, the highest dunes there are.
+        F far(0), broken(0), star(0), body=lift;
+        if (thin) {
+            const F broad=value(f,sizes+1,P,seed+981u); far=value(f,sizes,P,seed+982u)*F(6.5)+value(f,1,P,seed+983u)*F(1.6); star=smooth(.16,.40,broad+value(f,0,P,seed+984u)*F(.35));
+            broken=*thin*(unit-star); body=lift*mix(unit,smooth(-.05,.42,value(f,k,P,seed+988u)+near*F(.35))*F(1.3),broken); body=body*mix(unit,F(.55)+F(.9)*smooth(-.4,.5,value(f,0,P,seed+985u)),unit-star);
+        }
+        const F ahead=broken*F(.42)*(unit-clamp01(body*F(1.4)));
         Waves<F> o{zero,zero,zero};
         for (int i=0;i<3;++i) {
             const F share=q[i]/total, w=share*smooth(.02,.03,share);
             if (!any(w>zero)) continue;
-            const F p=fract(along[i]+(i==1 ? -bend : bend)), slip=clamp(most(F(face)*lift,F(step*3/l))*root(most(tilt[i],F(.05))),F(.02),F(.45));
-            o.seen+=w*profile(p,slip)*lift;
-            o.lee+=w*most(smooth(unit-slip*F(1.4),unit-slip,p),unit-smooth(0,.10,p))*least(lift*F(2),unit);
+            const F p=fract(along[i]+(i==1 ? -bend : bend)+far-ahead), slip=clamp(most(F(face)*body,F(step*3/l))*root(most(tilt[i],F(.05))),F(.02),F(.45));
+            o.seen+=w*profile(p,slip)*body;
+            o.lee+=w*most(smooth(unit-slip*F(1.4),unit-slip,p),unit-smooth(0,.10,p))*least(body*F(2),unit);
+        }
+        if (thin && any(star>zero)) {
+            // Crests of two winds that wander on their own, with two like sides each; where they cross stands the top and arms run down from it.
+            const auto crest=[&](std::uint32_t id) { const F v=noise<false>(f.plain[std::size_t(k)].c,x,seed+id).v+near*F(.12), a=root(v*v+F(.0004)); return most(unit-a*F(1.9),zero); };
+            const F a=crest(986u), b=crest(987u), arms=(a*a+b*b)*F(.36)+a*b*F(.75), high=arms*(F(.75)+F(.5)*lift);
+            o.seen=mix(o.seen,high,star); o.lee=o.lee*(unit-star);
         }
         o.height=o.seen*F(tall);
         return o;
@@ -639,6 +653,10 @@ private:
             const Noise<F> q=noise<true>(f.plain[std::size_t(k)].c,lattice<F>(f.plain[std::size_t(k)],k,P),seed+971u+unsigned(k)*7u);
             v+=q.v*F(shown); g=g+back(k,q.d)*F(shown/wave(k));
         }
+        // The shore is torn: tongues of sand run out into the desert, bays of gravel come in, and in the midst of the sand lie bare pans.
+        const F ragged=value(f,sizes,P,seed+991u)*F(.55)+value(f,0,P,seed+992u)*F(.38)+value(f,1,P,seed+993u)*F(.24)+value(f,2,P,seed+994u)*F(.13);
+        const F bare=smooth(.30,.52,value(f,0,P,seed+995u)*F(.8)+value(f,1,P,seed+996u)*F(.45)+value(f,2,P,seed+997u)*F(.2));
+        s.dunes=(unit-s.mountain)*smooth(.12,.85,s.sand+ragged*F(4)*s.sand*(unit-s.sand))*(unit-bare); s.sand=least(s.sand,s.dunes*F(.75)+s.sand*F(.25));
         // They come in archipelagos: over wide stretches there is nothing but sand.
         const F rare=value(f,sizes,P,seed+965u), t=clamp01((v-F(.50)+rare*F(.35))*F(1/.15)), up=t*t*(F(3)-F(2)*t), tall=F(330)+F(220)*value(f,1,P,seed+966u), on=s.dunes*F(1/std::max(look.gravityG,.4));
         s.coarse+=up*tall*on;
@@ -662,14 +680,14 @@ private:
         // Lava, dust and rubble run down the measured slopes of Mars in streams narrower than the altimeter could see.
         const F stream=survey && look.measuredRelief && !look.earth && !airless ? pick(s.finer>zero,smooth(.025,.07,s.scarp)*(unit-F(.8)*s.sand)*(unit-s.ice),zero) : zero;
         const bool streams=any(stream>zero);
-        const bool ranges=any(mt>zero), running=any(wild>F(.15)) || streams, sandy=any(s.dunes>zero);
+        const bool ranges=any(mt>zero), running=any(wild>F(.15)) || streams, sandy=any(s.dunes>zero) || (look.sandSea>0 && any(s.sand>zero));
         if (k0==0 && !f.nodes) for (int k=sizes;k<sizes+larger;++k) {    // craters between the pixels of the map and the first size, where no spacecraft has measured the ground
             const double l=wave(k);
             const auto c=craters(f.plain[std::size_t(k)].c,lattice<F>(f.plain[std::size_t(k)],k,P),turned(k,n),seed+unsigned(k-sizes)*7u+401u,F(crater)*(unit-s.ice),l,step);
             const F on=(unit-F(.85)*s.laid)*(unit-s.deep);
             s.coarse+=c.height*F(l)*on; s.dug+=c.height*F(l)*on; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid);
         }
-        if (look.sandSea>0 && k0==0 && !f.nodes && any(s.dunes>zero)) skerries(s,f,P,n,step);
+        if (look.sandSea>0 && k0==0 && !f.nodes && any(s.sand>zero)) skerries(s,f,P,n,step);
         for (int k=k0;k<k1;++k) {
             const double l=wave(k), shown=ramp(1.9,3.6,l/step);
             if (shown<=0) break;
@@ -750,10 +768,10 @@ private:
                 add=add*(unit-F(.85)*s.dunes)+d.height*s.dunes*w; s.lee=most(s.lee,d.lee*s.dunes); s.hollow+=(d.seen-F(.4))*F(.25)*w*s.dunes;
             }
             // On a sea of sand one size more: draa five kilometres apart and 350 m high, the best formed 470, as the tallest of the Earth in Badain Jaran.
-            const bool draa=look.sandSea>0;
+            const bool draa=look.sandSea>0; const F thin=draa && k==3 ? unit-smooth(.35,.95,s.dunes) : zero;
             if (sandy && !paved && (k==5 || k==7 || k==9 || (draa && k==3))) {   // giant dunes, dunes on their backs, low ones on those; nothing stands on a slip face
-                const Waves<F> d=waves(f,k,P,n,l*(k==3 ? .068 : k==5 ? (draa ? .062 : .100) : k==7 ? (draa ? .055 : .072) : .034),step);
-                const F supply=k==(draa ? 3 : 5) ? s.dunes : s.dunes*mix(F(.25),unit,s.dune)*(unit-s.lee);
+                const Waves<F> d=waves(f,k,P,n,l*(k==3 ? .068 : k==5 ? (draa ? .062 : .100) : k==7 ? (draa ? .055 : .072) : .034),step,draa && k==3 ? &thin : nullptr);
+                const F supply=draa && k==3 ? smooth(.02,.40,s.dunes) : k==5 && !draa ? s.dunes : s.dunes*mix(F(.25),unit,s.dune)*(unit-s.lee);
                 add=add*(unit-F(.85)*s.dunes)+d.height*supply*w;
                 if (k==(draa ? 3 : 5)) s.dune=clamp01(d.seen);
                 s.lee=most(s.lee,d.lee*s.dunes);
@@ -1011,7 +1029,7 @@ private:
             for (int c=0;c<4;++c) d[std::size_t(c)]=tile.at(c&1,c>>1);
             start(s,d,step,0);
             bool sandy=false;
-            for (int l=0;l<kLanes;++l) sandy|=s.dunes[l]>0;
+            for (int l=0;l<kLanes;++l) sandy|=s.dunes[l]>0 || (look.sandSea>0 && s.sand[l]>0);
             if (sandy) first=std::min(first,look.sandSea>0 ? 3 : 5);
             f.nodes=true;
         }
