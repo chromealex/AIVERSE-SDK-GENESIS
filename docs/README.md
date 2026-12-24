@@ -32,6 +32,7 @@ Labels:
 | Biomes, food webs, seasons, migrations | `biomes` | stable | [biomes.md](biomes.md) *RU*, [tutorial 4](tutorials/04-climate-and-biomes.md) |
 | Real planets from catalogue values (star, orbit, mass, radius) to air, climate and life | `exoplanet` | experimental | [exoplanet.md](exoplanet.md), [validation.md](validation.md), [organisms.md](organisms.md), [surface.md](surface.md) |
 | Atlas of a planet's life: possible flora and fauna as a tree with GLB, pictures and reasons | `atlas`, `examples/atlas.py` | experimental | [atlas.md](atlas.md) |
+| Plants of other worlds grown from a genome: which kinds live on a planet, their wood, leaves, fleshy bodies and bark as meshes and pictures | `src/Flora.h`, `src/FloraGrow.h`, `src/Herbarium.h`, `examples/flora` | experimental | [flora.md](flora.md) *RU* |
 | The whole planet from orbit down to the ground: maps from the model and a WebGL viewer | `genesis_globe`, `examples/atlas/orbit.js` | experimental | [globe.md](globe.md) *RU* |
 | Macro materials for close-up views: sand, soil, rock, snow, litter, bark | `examples/atlas/macro.js`, `tools/macro/pack.py` | experimental | [macro-materials.md](macro-materials.md) *RU* |
 | Places of known disasters on the Earth, wrecks on the sea floor to dive to | `examples/places`, `tools/places/wrecks.py` | experimental | [places.md](places.md) *RU* |
