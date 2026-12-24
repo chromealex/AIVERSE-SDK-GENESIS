@@ -99,17 +99,18 @@ struct WeatherRules {
         return hour*(1-ramp(.1,.5,cover))*(.5+4*luck);
     }
 
-    /// Everything at once. amount, top: the cloud overhead; below -1: it is not known, then nothing falls.
-    static Weather at(const Clime& c, Wish wish, double amount, double top, double groundC, double fogged, double ls) {
+    /// Everything at once. amount, top: the cloud overhead; below -1: it is not known, then nothing falls. front: share of the dust of a chosen storm here, for it
+    /// stands in its own place (DustFront.h) and one can walk out of it.
+    static Weather at(const Clime& c, Wish wish, double amount, double top, double groundC, double fogged, double ls, double front=1) {
         Weather w; if (c.kind==Clime::None) { w.wind=0; return w; }
         w.wind=c.kind==Clime::Methane ? .5 : c.mars ? 7 : c.kind==Clime::Acid ? 1 : 4;
         w.cover=std::clamp(amount,0.,1.);
         if (c.kind==Clime::Dust) {
             (void)ls;
-            if (c.storms) {     // a hundred kilometres an hour, as in the hardest walls of dust on the Earth; a chosen storm waits for its cloud as rain does
-                w.dust=amount<-1 ? 0 : wish==Wish::Dust ? ramp(.1,.6,amount) : wish==Wish::Real ? ramp(.05,.75,amount) : 0; w.wind=4+24*w.dust; return w;
+            if (c.storms) {     // a hundred kilometres an hour, as in the hardest walls of dust on the Earth
+                w.dust=wish==Wish::Dust ? front : amount>=-1 && wish==Wish::Real ? ramp(.05,.75,amount) : 0; w.wind=4+24*w.dust; return w;
             }
-            w.dust=wish==Wish::Dust ? 1 : 0; if (w.dust>0) w.wind=c.mars ? 24 : 17; return w;
+            w.dust=wish==Wish::Dust ? front : 0; w.wind=std::lerp(w.wind,c.mars ? 24. : 17.,w.dust); return w;
         }
         if (c.kind==Clime::Methane) { w.fall=wish==Wish::Fall ? .6 : wish==Wish::Storm ? 1 : 0; if (w.fall>0) w.wind=1.2; }
         else if (c.kind==Clime::Acid) w.fall=.12;
@@ -121,7 +122,7 @@ struct WeatherRules {
             // Thunder needs towers of ice over warm ground.
             w.storm=wish==Wish::Storm || wish==Wish::Tornado ? sure*(1-w.snow*.7) : wish==Wish::Hurricane ? .5*own : wish==Wish::Real ? own*ramp(.62,.9,top)*ramp(8,20,groundC) : 0;
             w.fog=wish==Wish::Fog ? 1 : wish==Wish::Real ? fogged*(w.fall>.02 ? 0 : 1) : 0;
-            w.dust=wish==Wish::Dust ? 1 : 0;
+            w.dust=wish==Wish::Dust ? front : 0;
             w.wind=w.fog>.3 ? 1 : w.dust>0 ? 17 : 4+6*w.fall+7*w.storm;
         }
         w.mmh=rate(c,w.fall); w.speed=fallSpeed(c,w.snow); w.sizeMm=std::lerp(c.air.dropMillimetres.toDouble(),4.,c.kind==Clime::Water ? w.snow : 0);

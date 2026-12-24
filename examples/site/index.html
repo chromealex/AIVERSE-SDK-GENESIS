@@ -20,7 +20,7 @@ if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(loca
 <link rel="stylesheet" href="alive.css">
 <link rel="stylesheet" href="stars.css">
 <link rel="stylesheet" href="epochs.css">
-<link rel="stylesheet" href="forge/forge.css"><link rel="stylesheet" href="alien/alien.css"><link rel="stylesheet" href="films/films.css">
+<link rel="stylesheet" href="forge/forge.css"><link rel="stylesheet" href="alien/alien.css"><link rel="stylesheet" href="films/films.css"><link rel="stylesheet" href="ancient/ancient.css">
 <link rel="stylesheet" href="phone.css">
 <script>/* Everybody gets the scene on AIVERSE at the plain address (the owner's word of Dec 23 2026). ?scene=old: the viewer before it, for this visit; nothing is remembered, and what a browser remembered of the trial is forgotten. */
 window.GENESIS_SCENE=new URLSearchParams(location.search).get('scene')==='old'?'old':'new';try{localStorage.removeItem('genesis-scene');}catch(_){}
@@ -53,12 +53,17 @@ if(lost)return ['GL-LOST',T('Браузер отключил страницу о
 if(/out of memory|allocation failed|could not allocate|cannot enlarge/i.test(why))return ['MEM',T('Не хватило памяти. Закройте лишние вкладки и попробуйте ещё раз.')];
 if(!document.createElement('canvas').getContext('webgl2'))return ['GL-OFF',T('Браузер не даёт странице видеокарту. Перезапустите его и проверьте, что в настройках включено аппаратное ускорение.')];
 return /memory access|unreachable|RuntimeError|table index/i.test(why)?['WASM','']:['',''];};
+// What the scene wrote down when it lost its picture (world.js): the page opened again is refused one, and says only that. The first cause is the news.
+window.GENESIS_NOTE=()=>{try{const n=JSON.parse(localStorage.getItem('genesis:lost-note'));return n&&Date.now()-Date.parse(n.at)<6e5?n:null;}catch(_){return null;}};
 window.GENESIS_HALT=(why,title,soft,lost)=>{const box=document.querySelector('#top');let d=document.querySelector('#halt');const T=window.T||(t=>t);if(!box)return;why=String(why&&why.message||why).slice(0,300);
 if(!soft)try{localStorage.setItem('genesis-scene-error',new Date().toISOString()+' '+(window.GENESIS_V||'')+' '+why);}catch(_){}
-if(!d){d=document.createElement('div');d.id='halt';d.className='stopped glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>{d.lastChild.disabled=true;GENESIS_FRESH();};box.append(d);}
+if(!d){d=document.createElement('div');d.id='halt';d.className='stopped glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button><button type="button" class="report"></button>';d.children[2].onclick=()=>{d.children[2].disabled=true;GENESIS_FRESH();};box.append(d);}
 if(GENESIS_OLD&&GENESIS_SCENE==='new'){title=T('Живое 3D не запустится на этой версии системы или браузера');why=/iPhone|iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1?T('Обновите устройство: «Настройки», «Основные», «Обновление ПО». Нужна iPadOS или iOS 16.4 и новее.'):T('Обновите браузер: нужен свежий Safari, Chrome, Edge или Firefox.');d.children[2].hidden=true;}
-const [code,say]=soft||d.children[2].hidden?['','']:GENESIS_WHY(why,lost);if(say)why=say+(lost&&why?' '+why:'');if(code)why+=' '+T('Код: {code}',{code:code+' '+String(window.GENESIS_V||'').replace(/^\?v=/,'').slice(0,7)});
-d.dataset.soft=soft?1:'';d.children[0].textContent=title||T('Живой вид остановился');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');};
+const [code,say]=soft||d.children[2].hidden?['','']:GENESIS_WHY(why,lost);const note=GENESIS_NOTE(),first=code==='GL-OFF'&&note,build=String(window.GENESIS_V||'');
+if(say)why=(first?T('Браузер отключил страницу от видеокарты: ей не хватило памяти или сбился драйвер.')+' ':'')+say+(lost&&why?' '+why:'');
+if(code)why+=' '+T('Код: {code}',{code:(first?'GL-LOST '+Math.round(note.after||0)+' s, ':'')+code+' '+String(window.GENESIS_V||'').replace(/^\?v=/,'').slice(0,7)});
+d.dataset.soft=soft?1:'';d.children[0].textContent=title||T('Живой вид остановился');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');
+const b=d.children[3];b.hidden=!code;b.textContent=T('Скопировать отчёт');b.onclick=async()=>{const text=JSON.stringify({code,build,why,note,agent:navigator.userAgent},null,1);let ok=true;try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;d.append(a);a.select();ok=document.execCommand('copy');a.remove();}b.textContent=ok?T('Скопировано'):T('Скопировать отчёт');};};
 if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.on'),t=setInterval(()=>{const d=document.querySelector('#halt');if(on()){clearInterval(t);if(d&&d.dataset.soft)d.remove();return;}if(!d&&left===33&&GENESIS_OLD)GENESIS_HALT('');if(!d&&left===31&&!document.createElement('canvas').getContext('webgl2'))GENESIS_HALT('',T('Живой вид не запустился'));if(document.hidden||--left||d)return;GENESIS_HALT(T('Связь медленная или файл не пришёл'),T('Живой вид запускается дольше обычного'),true);},1000);}
 </script>
 </head>
@@ -125,5 +130,6 @@ if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
 <script fetchpriority="high" src="sound.js"></script>
 <script fetchpriority="high" src="wildlife.js"></script>
+<script src="ancient/ancient.js"></script>
 </body>
 </html>
