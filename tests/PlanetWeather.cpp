@@ -27,6 +27,10 @@ int main() {
     check(R::at(earth,Wish::Clear,1.5,.9,15,0,0).fall==0,"a chosen clear day");
     const auto thunder=R::at(earth,Wish::Storm,1.6,.95,20,0,0); check(thunder.storm>.9 && thunder.wind>14,"thunder",thunder.wind);
     check(R::at(mars,Wish::Storm,1,1,-60,0,0).fall==0,"no rain on Mars"); check(R::at(mars,Wish::Dust,0,0,-60,0,0).dust==1,"dust of Mars"); check(R::at(titan,Wish::Real,0,0,-179,0,0).fall==0,"years pass between the rains of Titan"); check(R::at(titan,Wish::Fall,-9,0,-179,0,0).fall>0,"methane");
+    // A dry world with storms of sand: dust blows under a storm and nowhere else, a chosen one waits until its cloud is there.
+    auto sands=Clime::of("film-arrakis",95000,8.69,0,-46,46,26); check(sands.kind==Clime::Dust,"a dry world"); sands.storms=true;
+    check(R::at(sands,Wish::Real,-.5,0,30,0,0).dust==0 && R::at(sands,Wish::Dust,-9,0,30,0,0).dust==0,"a clear sky over sand"); const auto wall=R::at(sands,Wish::Real,1,.8,30,0,0); check(wall.dust==1 && near(wall.wind,28,.01),"under a storm of sand",wall.wind);
+    check(R::at(sands,Wish::Dust,1.2,.8,30,0,0).dust==1 && R::at(sands,Wish::Clear,1,.8,30,0,0).dust==0,"a chosen storm of sand");
     // One sees 2 to 3 km through a strong rain, 150 m through fog; the share that is left falls with more of it.
     check(near(3.912/R::thickRain(10),2500,.2),"sight in the rain",3.912/R::thickRain(10)); check(near(3.912/R::thickFog(1),150,1e-3),"sight in fog",3.912/R::thickFog(1)); check(R::thickSnow(2)>5*R::thickRain(2),"snow hides more");
     check(R::marsHaze(90)<.45 && R::marsHaze(240)>.9 && std::fabs(R::marsHaze(359.9)-R::marsHaze(0))<.01 && std::fabs(R::marsHaze(-30)-R::marsHaze(330))<1e-9,"dust by the season");
