@@ -60,8 +60,9 @@ struct ForestQuality {
     double leaves=2.6, rind=3.4;                // metres to which cards give way to leaves and bark is a relief; 0: never
     int twigs=150, faces=2400;                 // of those at most, the nearest ones
     double shoots=7, round=1.6; int bits=900;   // metres to which the thin shoots between boughs and sprays are drawn, 0: never; to which they are a relief as well, of how many pieces
+    bool spare=false;                           // what near leaves and bark are made of is fetched when somebody stands in a crown, see dress()
     bool sift=false;                            // cards nobody sees are left out one by one, not by tiles: vertices are dear on a phone
-    static ForestQuality phone() { ForestQuality q{{.8,4,4},36,150,64,2,1500}; q.leaves=.6; q.rind=1; q.twigs=12; q.faces=160; q.shoots=3; q.round=.6; q.bits=80; q.sift=true; return q; }
+    static ForestQuality phone() { ForestQuality q{{.8,4,4},36,150,64,2,1500}; q.leaves=.6; q.rind=1; q.twigs=12; q.faces=160; q.shoots=3; q.round=.6; q.bits=80; q.sift=true; q.spare=true; return q; }
 };
 
 class Forest final : public Layer {
@@ -112,15 +113,16 @@ public:
     /// The same in parts, a mesh at each call of more(): a whole tree at once is a tenth of a second of a phone's flight. The bytes are copied.
     bool begin(gfx::Device& dev, const std::string& name, const ForestModel& m) {
         if (species_.count(name) || makes_.count(name)) return true;
-        Making k; k.bin=std::string(m.bin); k.model={{},m.leaves,m.relief,m.bark};
+        Making k; k.bin=std::string(m.bin); k.model={{},m.leaves,m.relief,m.bark}; k.spare=q_.spare;
         if (!open(dev,k)) { world::drop(dev,k.out.leaves.data); return spoilt(name); }
         makes_[name]=std::move(k); return true;
     }
     bool making(const std::string& name) const { return makes_.count(name)>0; }
     bool more(gfx::Device& dev, const std::string& name) {
         const auto i=makes_.find(name); if (i==makes_.end()) return true;
-        Making& k=i->second; if (!mesh(dev,k)) { fell(dev,k.out); makes_.erase(i); return spoilt(name); }
+        Making& k=i->second; if (!mesh(dev,k)) { if (k.dress) { makes_.erase(i); return true; } fell(dev,k.out); makes_.erase(i); return spoilt(name); }
         if (k.next<k.count) return true;
+        if (k.dress) { dressed(name.substr(0,name.size()-1),k); makes_.erase(i); return true; }
         Species s=std::move(k.out); const ForestModel m=k.model; makes_.erase(i);
         for (const auto& v:s.variants) for (const auto& l:v.level) if (!l.count) { fell(dev,s); return spoilt(name); }
         for (const auto& n:{m.leaves,m.relief}) if (const auto p=pictures_.find(n); p==pictures_.end() || !p->second.valid()) { fell(dev,s); return true; }      // they went meanwhile
@@ -128,6 +130,14 @@ public:
         species_[name]=std::move(s); return true;
     }
     bool has(const std::string& model) const { return species_.count(model)>0; }
+    /// What Closeup.h stands on is a megabyte or two for every tree, and only an eye in its crown sees it: with ForestQuality::spare it is not kept.
+    /// Then `bare` asks for the file of a model once more, dress() takes it, and more(name+"*") works it out like a new tree.
+    std::function<void(const std::string&)> bare;
+    bool dress(gfx::Device& dev, const std::string& name, std::string_view bin) {
+        const auto w=wanted_.find(name); if (w==wanted_.end() || !species_.count(name) || makes_.count(name+"*")) return false;
+        Making k; k.bin=std::string(bin); k.dress=w->second.variants; if (!open(dev,k)) return false;
+        makes_[name+"*"]=std::move(k); return true;
+    }
     /// The trees people plant: what a town here still lacks, names with commas; asks() says once that there is something new.
     std::string lacks(int body) const {
         std::string o; const auto l=lands_.find(body); if (l==lands_.end()) return o;
@@ -325,7 +335,7 @@ private:
     /// Wood the meshes leave out, from tools/plants/wood.cpp: strands of points, 5 mm, radius 0.1 mm. Limbs join the finest mesh, shoots are a mesh of their own.
     struct Wooden { std::vector<std::uint8_t> strands; std::vector<std::array<std::int16_t,4>> points; std::size_t limbs=0; };
     struct Lump { std::size_t first, count; bool thin; };                   // of faces, to pass by the far ones
-    struct Variant { double height=1, crown=1, bark=1, low=0; bool palm=false; Mesh level[3], shoots, half; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint32_t> faces; std::vector<Lump> lumps; Wooden wood; std::size_t stalks=0, thin=~std::size_t(0); };      // the faces from `stalks` on are leaf stalks and nuts of a palm
+    struct Variant { double height=1, crown=1, bark=1, low=0; bool palm=false; Mesh level[3], shoots, half; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint32_t> faces; std::vector<Lump> lumps; Wooden wood; std::size_t stalks=0, thin=~std::size_t(0); bool dressed=false; double touched=0; };      // dressed: what Closeup.h stands on is here; the faces from `stalks` on are leaf stalks and nuts of a palm
     struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[3]; Closeup::Leaves leaves; int rind=0; bool sheds=false; };      // sheds: bare in winter
     /// Trees that shed their leaves in the cold. Those of hot countries never meet it (planet/Season.h).
     static bool sheds(std::string_view n) { for (const std::string_view k:{"oak","birch","shrub","linden","maple","plane","chestnut","poplar","silver-birch"}) if (n==k) return true; return false; }
@@ -380,8 +390,9 @@ private:
         for (auto& v:s.variants) for (auto* m:{&v.level[0],&v.level[1],&v.level[2],&v.shoots,&v.half}) { if (m->vertices.valid()) dev.destroyBuffer(m->vertices); if (m->indices.valid()) dev.destroyBuffer(m->indices); }
     }
     /// A species on its way: which mesh is next and where its bytes begin.
-    struct Making { std::string bin; ForestModel model; Species out; std::vector<Wooden> wood; std::uint32_t next=0, count=0; std::size_t at=0; };
+    struct Making { std::string bin; ForestModel model; Species out; std::vector<Wooden> wood; std::uint32_t next=0, count=0; std::size_t at=0; bool spare=false; unsigned dress=0; };      // dress: the variants whose twigs and bark are wanted, nothing goes to the card
     std::map<std::string,Making> makes_;
+    struct Wanted { unsigned variants=0; double asked=-1e9; }; std::map<std::string,Wanted> wanted_;
     static bool open(gfx::Device& dev, Making& k) {
         const auto* b=reinterpret_cast<const std::uint8_t*>(k.bin.data()); const std::size_t size=k.bin.size();
         const auto word=[&](std::size_t at) { std::uint32_t v; std::memcpy(&v,b+at,4); return v; };
@@ -390,6 +401,7 @@ private:
         if (n<1 || n>64 || at>size) return false;
         std::size_t tail=at; for (std::uint32_t i=0;i<n;++i) tail+=std::size_t(word(4+i*head+8))*28+std::size_t(word(4+i*head+12))*2;
         if (tail<size && Closeup::load(dev,b+tail,size-tail,k.out.leaves)) k.wood=wooden(b+tail+k.out.leaves.bytes,size-tail-k.out.leaves.bytes);
+        if (k.dress) world::drop(dev,k.out.leaves.data);
         k.count=n; k.at=at; return true;
     }
     static bool mesh(gfx::Device& dev, Making& making) {
@@ -400,6 +412,7 @@ private:
             const std::size_t h=4+i*head; const std::uint32_t v=word(h), l=word(h+4), nv=word(h+8), ni=word(h+12);
             const std::size_t bytes=std::size_t(nv)*28+std::size_t(ni)*2;
             if (v>7 || l>2 || nv>65535 || at+bytes>size) return false;
+            if (making.dress && (l || !(making.dress>>v&1))) { at+=bytes; return true; }
             std::vector<std::uint8_t> raw(std::size_t(nv)*28); std::vector<std::uint16_t> index(ni);
             {
                 const auto planes=[&](std::uint8_t* o, std::size_t count, std::size_t width) { for (std::size_t p=0;p<width;++p) { std::uint8_t a=0; for (std::size_t k=0;k<count;++k) { a=std::uint8_t(a+*(b+at+p*count+k)); o[k*width+p]=a; } } };
@@ -422,7 +435,9 @@ private:
             if (l==1 && !leaves.empty()) { const auto tenth=leaves.begin()+std::ptrdiff_t(leaves.size()/14); std::nth_element(leaves.begin(),tenth,leaves.end()); w.low=std::clamp(double(*tenth),0.,.7); }
             if (l==0) {
                 if (v<wood.size()) { w.wood=std::move(wood[v]); auto more=to; auto wide=std::vector<std::uint32_t>(index.begin(),index.end()); tubes(w,0,w.wood.limbs,more,wide,nullptr); if (more.size()<65536) { to=std::move(more); index.assign(wide.begin(),wide.end()); } }
-                close(to,index,w); lump(w,0);
+                close(to,index,w);
+                if (making.spare) undress(w); else { lump(w,0); w.dressed=true; }
+                if (making.dress) return true;
             }
             if (l==1) w.half=halved(dev,to,index,w.palm);
             Mesh& mesh=w.level[l]; mesh.count=std::uint32_t(index.size());
@@ -489,6 +504,23 @@ private:
             p+=n;
         }
     }
+    static void undress(Variant& w) { drain(w.twigs); drain(w.skin); drain(w.faces); drain(w.lumps); w.stalks=0; w.thin=~std::size_t(0); w.dressed=false; }
+    /// What came goes to the trees that stand, with their shoots if those are out already.
+    void dressed(const std::string& name, Making& k) {
+        wanted_.erase(name); const auto s=species_.find(name); if (s==species_.end()) return;
+        for (std::size_t i=0;i<std::min(s->second.variants.size(),k.out.variants.size());++i) if (Variant& from=k.out.variants[i], &to=s->second.variants[i]; from.dressed && !to.dressed) {
+            if (to.shoots.count) { std::vector<Vertex> v; std::vector<std::uint32_t> index; sprouts(from,v,index); }
+            to.twigs=std::move(from.twigs); to.skin=std::move(from.skin); to.faces=std::move(from.faces); to.lumps=std::move(from.lumps); to.stalks=from.stalks; to.thin=from.thin; to.dressed=true; to.touched=now_;
+        }
+    }
+    /// The bodies of trees that somebody is beside are asked for, those left half a minute ago go.
+    void wear(const Species& s, const Variant& v) {
+        const_cast<Variant&>(v).touched=now_; if (v.dressed || !bare) return;
+        for (const auto& [name,k]:species_) if (&k==&s) { auto& w=wanted_[name]; w.variants|=1u<<(&v-s.variants.data()); if (now_-w.asked>30) { w.asked=now_; bare(name); } }
+    }
+    void doff() {
+        for (auto& [name,s]:species_) for (auto& v:s.variants) if (v.dressed && now_-v.touched>30) { std::erase_if(stood_,[&](const auto& o) { return o->variant==&v; }); undress(v); }
+    }
     static void lump(Variant& w, std::size_t from) {
         for (std::size_t i=from;i<w.faces.size();) {
             const std::size_t end=std::min(w.faces.size(),i<w.stalks ? std::min(i+144,w.stalks) : i+144); Lump l{}; l.first=i; l.count=end-i; l.thin=i>=w.thin; w.lumps.push_back(l); i=end;
@@ -496,10 +528,12 @@ private:
     }
     /// The shoots of a tree that somebody comes close to: made then, most trees never need them.
     static void shoot(gfx::Device& dev, Variant& w) {
-        std::vector<Vertex> v; std::vector<std::uint32_t> index; std::vector<Skin> skin; tubes(w,w.wood.limbs,w.wood.strands.size(),v,index,&skin); w.shoots.count=std::uint32_t(index.size()); if (index.empty()) return;
+        std::vector<Vertex> v; std::vector<std::uint32_t> index; sprouts(w,v,index); drain(w.wood.points); drain(w.wood.strands); w.shoots.count=std::uint32_t(index.size()); if (index.empty()) return;
         gfx::BufferDesc d; d.label="shoots"; d.size=v.size()*sizeof(Vertex); d.data=v.data(); w.shoots.vertices=dev.createBuffer(d); d.type=gfx::BufferType::Index; d.size=index.size()*4; d.data=index.data(); w.shoots.indices=dev.createBuffer(d);
+    }
+    static void sprouts(Variant& w, std::vector<Vertex>& v, std::vector<std::uint32_t>& index) {
+        std::vector<Skin> skin; tubes(w,w.wood.limbs,w.wood.strands.size(),v,index,&skin); if (index.empty() || !w.dressed) return;
         const std::uint32_t base=std::uint32_t(w.skin.size()); const std::size_t from=w.faces.size(); w.skin.insert(w.skin.end(),skin.begin(),skin.end()); const bool palm=w.stalks<from; if (!palm) w.stalks=from+index.size(); w.thin=from; for (const auto i:index) w.faces.push_back(base+i); lump(w,from);
-        w.wood.points={}; w.wood.strands={};
     }
     /// The cards and the bark of the finest mesh as pieces.
     static void close(std::vector<Vertex>& v, const std::vector<std::uint16_t>& index, Variant& w) {
@@ -791,6 +825,7 @@ private:
     }
     /// The leaves and the bark within arm's reach: Closeup.h. A point of a tree goes where kModelVs puts it, less the wind.
     void near(gfx::Device& dev, Land& l, const Frame& f) {
+        if (q_.spare) doff();
         close_.begin(); beside_=f.body; besideEye_=f.eye; l.rinds.clear(); l.leaves=l.rind=l.round=0; if (q_.leaves<=0) return;
         struct Own { Vec foot, x, up, z; float H, W, a, tint, light, low, to; const Form* form; };
         struct Found { float d; int tree, piece; }; std::vector<Own> trees; std::vector<Found> twigs, faces, thin;
@@ -805,7 +840,7 @@ private:
                 q.up=planet::normalize(q.foot+f.eye); q.a=t.a; const Vec e=planet::normalize(std::fabs(q.up.y)<.99 ? Vec{q.up.z,0,-q.up.x} : Vec{1,0,0}), g=planet::cross(q.up,e); const double c=std::cos(t.a*39.7f), n=std::sin(t.a*39.7f); q.x=e*c+g*n; q.z=g*c-e*n;
                 q.tint=(.80f+.4f*part(t.a*17.3f))*form.size.z; q.light=std::round(part(t.model)*10)/9; const float open=(street ? 16.f : std::round(own.open*15))/15.f; q.low=form.low();
                 q.to=open>1.02f && q.low>.1f ? (q.H>4 ? std::max(q.low,std::min(3.2f/q.H,.45f)) : q.low) : q.low*(1-.8f*open);
-                trees.push_back(q);
+                wear(*form.species,form.species->variants[std::size_t(form.variant)]); trees.push_back(q);
             }
         }
         const auto local=[&](const Own& t, const float* p) {

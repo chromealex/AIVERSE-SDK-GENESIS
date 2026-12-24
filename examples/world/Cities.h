@@ -530,7 +530,7 @@ private:
 
     /// Six corners of a lamp for every piece of a lane : its number goes into the two lowest bits of `share`.
     static std::vector<town::Flow> corners(const std::vector<town::Flow>& l) { std::vector<town::Flow> o; o.reserve(l.size()*6); for (auto p:l) for (const int c:{0,1,2,2,1,3}) { p.share=std::uint8_t((p.share&~3)|c); o.push_back(p); } return o; }
-    void free(gfx::Device& dev, Part& s) { if (s.light>=0) { light_.forget(s.light); s.light=-1; } for (auto* b:{&s.points,&s.index,&s.lights,&s.flow}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } if (s.there) held_-=s.bytes; s.there=false; s.bytes=0; s.count=0; s.stands={}; s.lanes={}; s.tracks={}; }
+    void free(gfx::Device& dev, Part& s) { if (s.light>=0) { light_.forget(s.light); s.light=-1; } for (auto* b:{&s.points,&s.index,&s.lights,&s.flow}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } if (s.there) held_-=s.bytes; s.there=false; s.bytes=0; s.count=0; drain(s.stands); drain(s.lanes); drain(s.tracks); }
     /// What the streets are painted on, a hundred and fifty megabytes: only under kHigh; above it a dot stands for them.
     bool paper(gfx::Device& dev, bool on) {
         for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_}) drop(dev,*t); for (auto& l:levels_) l=Level{};
@@ -551,7 +551,7 @@ private:
             if (idle(c.part[1]) && (out || c.part[2].there)) { free(dev,c.part[1]); c.part[1].asked=-1; }
         }
         while (held_>most) { Part* old=nullptr; for (auto& [k,c]:cells_) { const auto look=[&](Part& p) { if (p.there && p.used<now_ && (!old || p.used<old->used)) old=&p; }; for (auto& p:c.part) look(p); if (c.near) for (auto& p:*c.near) look(p); } for (auto& [k,n]:nets_) if (n.part.there && n.part.used<now_ && (!old || n.part.used<old->used)) old=&n.part; if (!old) return;
-            for (auto& [k,c]:cells_) if (old==&c.part[3] && old->told) { c.trees={}; c.mask={}; ++changes; if (onTracks) onTracks(14,c.x,c.y,{}); }
+            for (auto& [k,c]:cells_) if (old==&c.part[3] && old->told) { drain(c.trees); c.mask={}; ++changes; if (onTracks) onTracks(14,c.x,c.y,{}); }
             if (onTracks) { for (auto& [k,n]:nets_) if (old==&n.part) onTracks(8,int(k&0xfffff),int(k>>20),{}); }
             free(dev,*old); old->told=false; old->asked=-1; }
         if (cells_.size()>4000) std::erase_if(cells_,[&](const auto& c) { for (const auto& p:c.second.part) if (p.there) return false; if (c.second.near) for (const auto& p:*c.second.near) if (p.there) return false; return c.second.seen<now_-60; });
@@ -586,7 +586,7 @@ private:
         gfx::TextureDesc t; t.width=t.height=kWindow; t.format=gfx::PixelFormat::R8; t.data=o.data(); t.mipmaps=true; t.label="built-up window"; drop(dev,window_); window_=dev.createTexture(t);
         windowAt_[0]=cx; windowAt_[1]=cy; windowHas_=has; windowMip_=mip; windowTime_=now_; windowLon_=x0/(60.*side); windowLat_=y0/(30.*side);
         std::size_t held=0; for (const auto& [q,s]:sheets_) held+=!s.share[0].empty();
-        while (held>70) { Sheet6* old=nullptr; for (auto& [q,s]:sheets_) if (!s.share[0].empty() && s.used<now_ && (!old || s.used<old->used)) old=&s; if (!old) break; for (auto& v:old->share) v={}; old->asked=false; --held; }
+        while (held>(lean ? 12 : 70)) { Sheet6* old=nullptr; for (auto& [q,s]:sheets_) if (!s.share[0].empty() && s.used<now_ && (!old || s.used<old->used)) old=&s; if (!old) break; for (auto& v:old->share) drain(v); old->asked=false; --held; }
     }
     bool paint(gfx::Device& dev, int l, double metres) {
         const auto& s=levels_[std::size_t(l)]; const double t=texel(l); using F=town::Flat;
