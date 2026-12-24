@@ -12,9 +12,9 @@ template<class T> void honest(const char* name, float x0, float x1, float y0, fl
         const vec3 p(x0+(x1-x0)*u(r),y0+(y1-y0)*u(r),z*g(r)); const float d=f.room(p); if (d<=0) continue; ++free; const float a=g(r), b=g(r), c=g(r), l=std::sqrt(a*a+b*b+c*c)+1e-6f, s=d*u(r); if (f.room(vec3(p.x+a/l*s,p.y+b/l*s,p.z+c/l*s))<-.002f) ++lies; }
     std::printf("%s: %d points in the open, %d lies\n",name,free,lies); if (lies || free<1000) fail(name,lies,free);
 }
-struct Way0 : Field { float room(vec3 p) { return deck(p); } };
+struct Hall : Core { Hall() { dPlan={2,0,0,0}; } };
 int main() {
-    honest<Way0>("hangar",-8,111,-9,26,42); honest<Way0>("its walls",2,110,0,26,42.5f); honest<Way0>("way to the tunnel",104,300,-20,30,33); honest<Ward>("cells",-1,78,0,4,6); honest<Ward>("press",58,75,-18,2,19); honest<Well>("chasm",-1,55,-20,20,15); honest<Well>("column",50,96,-30,30,22); honest<Dock>("great hangar",0,268,0,46,70); honest<Bay>("small hangar",0,58,0,13,17); honest<Council>("council",-1,33,0,5.5,9); honest<Duct>("port",-8,132,-2,13,9);
+    honest<Front>("hangar",-8,111,-9,26,42); honest<Front>("its walls",2,110,0,26,42.5f); honest<Front>("way to the lift",104,168,-2,8,6); honest<Core>("shaft of the reactor",260,400,-5,13,9); honest<Hall>("hall of the reactor",-900,900,-900,900,900); honest<Hall>("its lift",-890,-840,-2,14,13); honest<Gun>("great gun",-1,62,-8,14,11); honest<Ward>("cells",-1,78,0,4,6); honest<Ward>("press",58,75,-18,2,19); honest<Well>("chasm",-1,55,-20,20,15); honest<Well>("column",50,96,-30,30,22); honest<Dock>("great hangar",0,268,0,46,70); honest<Bay>("small hangar",0,58,0,13,17); honest<Command>("bridge and council",-1,33,0,5.5,9); honest<Duct>("port",-8,132,-2,13,9);
     // The press: its long walls come together, the ends stand still.
     { const auto free=[](float near_, float x, float z) { Ward f; f.dRoom={0,near_,0,0}; return f.room(vec3(x,-12.6f,z)); }; for (const float n:{0.f,.5f,1.f}) {
         if (free(n,61.5f,15)<.1f || free(n,72.9f,15)<.1f || free(n,60.6f,15)>0) fail("an end of the press moved",n); if (free(n,67.2f,15)<1) fail("no room in the press",n); }
@@ -25,14 +25,14 @@ int main() {
         for (;w.going() && !w.out() && t<200;t+=1/60.) { const int level=w.level(); w.step(1/60.); if (w.eye().x>1 || !w.opening().wide) close=std::min(close,w.room(w.eye())); const auto a=w.axes(); if (level==w.level()) turn=std::max(turn,genesis::planet::length(a.back-head.back)); head=a; if (!std::isfinite(w.eye().x+w.eye().y+w.eye().z)) { fail("lost"); return; } }
         std::printf("stop %d in %.1f s, nearest wall %.2f, fastest turn %.3f\n",int(s),t,close,turn); within("time",t,.5,most); within("wall",close,.3,1e9); within("turn a frame",turn,0,.045); if (s!=Mouth && w.stop()!=s) fail("stop",w.stop(),s);
     };
-    trip(Hangar,40); trip(Corridor,40); trip(Shaft,40); trip(Reactor,70); trip(Hangar,90); trip(Reactor,90); trip(Shaft,70); trip(Prison,45); trip(Rubbish,30); trip(Abyss,50); trip(Tractor,30); trip(GreatHangar,50); trip(SmallHangar,40); trip(Meeting,40); trip(Shaft,40); trip(Rubbish,50); trip(Mouth,90); if (!w.out() || w.level()) fail("not out");
+    trip(Hangar,40); trip(Duel,40); trip(Reactor,70); trip(Hangar,90); trip(Reactor,90); trip(Prison,45); trip(Rubbish,30); trip(Abyss,50); trip(Tractor,30); trip(GreatHangar,50); trip(SmallHangar,40); trip(Meeting,40); trip(Gunnery,40); trip(Barrel,30); trip(Duel,40); trip(Rubbish,50); trip(Mouth,90); if (!w.out() || w.level()) fail("not out");
     for (const int level:{3,4,6}) { w.enter({-90,level==6 ? 1. : 10.,0},0,0,kDown,level); trip(level==3 ? GreatHangar : level==4 ? SmallHangar : Port,60); trip(Mouth,40); if (!w.out() || w.level()!=level) fail("not out of level",level); }
     // From the port straight to the reactor and back, and on from there: the two tubes are one, no leap where one goes over into the other.
-    w.enter({-90,1,0},0,0,kDown,6); trip(Reactor,120); if (w.level()) fail("the port does not reach the reactor",w.level()); trip(Port,120); if (w.level()!=6) fail("not back in the port",w.level()); trip(Prison,120); trip(Port,120);
+    w.enter({-90,1,0},0,0,kDown,6); trip(Reactor,120); if (w.level()!=kCore) fail("the port does not reach the reactor",w.level()); trip(Port,120); if (w.level()!=kDuct) fail("not back in the port",w.level()); trip(Prison,120); trip(Port,120);
     // Another goal in the middle of a ride: the lift comes to rest first. A level that is not ready holds it.
-    w.enter({-90,11,0},0,0,kDown); w.set(Corridor); w.to(Prison); while (w.state().z<.5) w.step(1/60.); w.wait(true); for (int i=0;i<600;++i) w.step(1/60.); if (w.level()!=0 || w.state().x>0) fail("the lift did not wait",w.level(),w.state().x); w.wait(false); w.to(Tractor); { double t=0; for (;w.going() && t<90;t+=1/60.) w.step(1/60.); if (w.stop()!=Tractor) fail("another goal",w.stop()); }
+    w.enter({-90,11,0},0,0,kDown); w.set(Duel); w.to(Prison); while (w.state().z<.5) w.step(1/60.); w.wait(true); for (int i=0;i<600;++i) w.step(1/60.); if (w.level()!=0 || w.state().x>0) fail("the lift did not wait",w.level(),w.state().x); w.wait(false); w.to(Tractor); { double t=0; for (;w.going() && t<90;t+=1/60.) w.step(1/60.); if (w.stop()!=Tractor) fail("another goal",w.stop()); }
     std::mt19937 r(7); std::uniform_real_distribution<double> u(-1,1);
-    for (const Stop s:{Hangar,Corridor,Shaft,Reactor,Prison,Rubbish,Abyss,Tractor,GreatHangar,SmallHangar,Meeting,Port}) {
+    for (int i=Hangar;i<kStops;++i) if (const Stop s=Stop(i);nodeOf(s)>=0) {
         w.enter({-90,11,0},0,0,kDown); w.set(s); within("at the stop",w.room(w.eye()),.4,1e3);
         for (int k=0;k<80;++k) { w.stroke(u(r),u(r),u(r)*.6,k%5==0); w.look(u(r)*900,u(r)*300); for (int i=0;i<60;++i) { w.step(1/60.); const double d=w.room(w.eye()); if (d<.05) fail("in the wall",d,w.level()*1000+w.eye().x); if (w.opening().wide && w.eye().x<-70) break; } }
         w.stroke(0,0,0,false); w.to(Mouth); double t=0; for (;t<300 && !w.out();t+=1/30.) { w.step(1/30.); } if (!w.out()) fail("no way home from",w.eye().y,w.eye().x);

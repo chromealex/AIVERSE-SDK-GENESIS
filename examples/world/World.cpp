@@ -1622,7 +1622,7 @@ public:
         if (!hasRooms(body) || roomsBroken || aged>=0) return false; dirty=true; stop=std::clamp(stop,0,deck::kStops-1);
         if (deck_.on() && stationOf==body) { deck_.to(deck::Stop(stop)); return true; }
         if (!stop) return false;
-        const int level=stop==deck::GreatHangar ? 3 : stop==deck::SmallHangar ? 4 : stop==deck::Port ? 6 : 0;
+        if (deck::nodeOf(deck::Stop(stop))<0) return false; const int level=deck::entryOf(deck::Stop(stop));
         stationOf=body; go(body,Spot{planet::direction(deck::kGates[level].lat,deck::kGates[level].lon),level==6 ? 60. : 260.,0,0},true); dock_={true,body,level==6 ? int(deck::Reactor) : stop,0,level}; return true;      // what falls into the port falls to the reactor
     }
     View deckView() {
@@ -2909,7 +2909,7 @@ EMSCRIPTEN_KEEPALIVE const float* world_deck_signs() {
     for (const auto& s:way.signs()) { const Vec d=s.at-way.eye(); const double z=-dot(d,t.back); if (z<=.1) continue; const float x=float(.5+.5*(dot(d,t.right)/(z*k*wide)+c.lensShift.x)), y=float(.5-.5*(dot(d,t.up)/(z*k)+c.lensShift.y)); if (x<0 || x>1 || y<0 || y>1) continue; ++o[0]; o.insert(o.end(),{float(s.stop),s.lift ? 1.f : 0.f,x,y,float(length(d))}); }
     return o.data();
 }
-EMSCRIPTEN_KEEPALIVE const double* world_aboard() { static double s[6]; const auto& w=app->deck_; const double v[]={w.on() ? 1. : app->dock_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.depth(),w.speed(),w.level() ? -1 : w.middle()-w.eye().x}; std::copy(std::begin(v),std::end(v),s); return s; }
+EMSCRIPTEN_KEEPALIVE const double* world_aboard() { static double s[6]; const auto& w=app->deck_; const double v[]={w.on() ? 1. : app->dock_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.depth(),w.speed(),w.level()==deck::kCore ? w.middle()-w.eye().x : -1}; std::copy(std::begin(v),std::end(v),s); return s; }
 /// The glacier of Mann: to a stop there, 0: out, 1: over it, 2: under the frozen clouds, 3: the great hole, 4: the hollow, 5: over the brine, 6: in it. 0 where there is none.
 EMSCRIPTEN_KEEPALIVE int world_glacier(int body, int stop) { return app->descend(body,stop); }
 /// [there (2: on the way), stop passed, goal or -1, metres over the ice (below zero under it), metres to the brine, m/s]

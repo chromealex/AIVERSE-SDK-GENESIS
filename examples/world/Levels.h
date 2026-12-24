@@ -6,7 +6,10 @@
 // Levels with a lift alone count from the middle of its cabin, x out of its door; hangars from their opening, x inwards. y up from the deck.
 // How the film shows them: cells along a corridor over a lit grating, a chasm with a narrow bridge, a column with a ledge over a shaft without a bottom, a black table
 // under a ring of light. Their sizes and how they lie to each other are ours.
-#include "DeckField.h"
+#include "Hangar.h"
+#include "Core.h"
+#include "Command.h"
+#include "Gun.h"
 
 namespace genesis::world::deck {
 GENESIS_LEVEL(Ward,kWardGlsl,
@@ -91,21 +94,11 @@ GENESIS_LEVEL(Bay,kBayGlsl,
     float room(vec3 p) { float d=cabin(vec3(56.f-p.x,p.y,-p.z)); if (p.x>41.f && p.x<55.f) d=max(d,passage(p,41.5f,54.1f)); if (p.x<46.f) d=max(d,bay(p)); return min(d,leaves(vec3(56.f-p.x,p.y,-p.z))); }
 )
 
-GENESIS_LEVEL(Council,kCouncilGlsl,
-    float council(vec3 p) {
-        float x=p.x-21.f; float z=abs(p.z); float d=min(min(p.y,5.4f-p.y),min(11.f-abs(x),8.4f-z)); d=min(d,(16.2f-abs(x)-z)*.7071f);
-        d=min(d,max(abs(abs(every(p.x-21.f,3.2f))-1.6f)-.16f,min(8.4f-z,(16.2f-abs(x)-z)*.7071f)-.28f));                                        // ribs
-        float tx=max(abs(x)-3.7f,0.f); float t=sqrt(tx*tx+p.z*p.z)-2.f; d=min(d,max(t,abs(p.y-.80f)-.07f)); d=min(d,max(t+.9f,p.y-.8f)); d=min(d,max(max(abs(x)-3.4f,z-.34f),abs(p.y-.89f)-.03f));      // the table
-        float cx=every(x,1.6f); if (abs(x)>4.f) cx=abs(x)-3.2f; float cz=z-2.75f; float chair=min(max(max(abs(cx)-.36f,abs(cz-.30f+(p.y-.8f)*-.14f)-.07f),abs(p.y-.98f)-.62f),max(max(abs(cx)-.36f,abs(cz)-.34f),abs(p.y-.46f)-.10f)); chair=min(chair,max(max(abs(cx)-.10f,abs(cz)-.10f),p.y-.4f)); chair=min(chair,max(max(abs(abs(cx)-.38f)-.05f,abs(cz)-.30f),abs(p.y-.68f)-.05f)); d=min(d,chair*.98f);
-        float hx=abs(x)-6.6f; if (x>0.f) d=min(d,min(max(max(abs(p.z)-.42f,abs(hx-.34f+(p.y-.8f)*-.14f)-.08f),abs(p.y-1.12f)-.78f),max(max(abs(p.z)-.42f,abs(hx)-.36f),p.y-.56f))*.98f);
-        float rx=max(abs(x)-4.4f,0.f); float ring=sqrt(rx*rx+p.z*p.z)-3.1f; return min(d,max(abs(ring)-.45f,4.9f-p.y)); }
-    float room(vec3 p) { float d=cabin(p); if (p.x>1.3f && p.x<13.f) d=max(d,passage(p,1.9f,12.f)); if (p.x>9.9f) d=max(d,council(p)); return min(d,leaves(p)); }
-)
 /// The shaft under the exhaust port at the end of the narrow trench: two metres wide at its mouth, wider step by step, and then the tunnel of DeckField.h, whose frames
 /// stand here kJoin metres nearer: that far in it goes over into level 0 and nothing of it is seen.
 inline constexpr double kJoin=168;
 #undef GENESIS_LEVEL
-#define GENESIS_LEVEL(TYPE,TEXT,...) struct TYPE : Field { __VA_ARGS__ }; inline constexpr const char* TEXT=#__VA_ARGS__;
+#define GENESIS_LEVEL(TYPE,TEXT,...) struct TYPE : Core { __VA_ARGS__ }; inline constexpr const char* TEXT=#__VA_ARGS__;
 GENESIS_LEVEL(Duct,kDuctGlsl,
     // A tube round the height y0, its rings s apart and w deep.
     float tube(vec3 p, float y0, float wide, float s, float w) { float y=p.y-y0; float r=sqrt(y*y+p.z*p.z); return min(wide-r,max(abs(every(p.x-s*.5f,s))-.06f*s,wide-w-r)); }
