@@ -22,7 +22,7 @@ struct AirModel {
 class CloudAir {
 public:
     static constexpr int kTextures=3;
-    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[3], season, roofX, roofY, roof, roofMap, pixel[3], mist, fall, tint, hot; };
+    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[4], season, roofX, roofY, roof, roofMap, pixel[3], mist, fall, tint, hot; };
     /// What the clouds let through, drawn by Clouds::roof() into the sheet of the sky, so that no shader needs one more texture: squares across
     /// the rays, each `ratio` times wider than the last. A place on the ground, on a slope or in the air finds its own ray in them.
     struct Roof {
