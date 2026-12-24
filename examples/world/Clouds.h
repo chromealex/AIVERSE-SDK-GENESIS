@@ -550,8 +550,11 @@ void torn(vec3 q,vec3 up1,float old,float foot,float much,inout float e,inout fl
 float passing(vec3 n,float a,float other){ float q=cos(a), p=sin(a); return textureLod(uFluff,vec3(n.x*q-n.z*p,n.y,n.z*q+n.x*p)*.62+vec3(other,cGone.z,0.),0.).g; }
 // The climate, coarse as a sea or a half of a continent, stays where it is; what stands out of it goes with the wind, and the
 // noise is read ever higher over the ground, so that clouds grow and melt on their way.
+// Direct3D (ANGLE) writes its helper for v[i] twice when a vector of a block and one of the shader are both asked by a number that changes:
+// HLSL refuses it, and Chrome takes the picture away. So no such numbers here.
+float nth(vec4 v,int i){ return i<1?v.x:i<2?v.y:i<3?v.z:v.w; }
 vec2 weather(vec3 n,float foot){ float e=0., lost=0., up=0.; vec4 turn=stormy(n), m=vec4(cBlow.zw*(1.-turn.w),cBlow.zw*turn.w); m/=length(m); int l=int(max(log2(float(textureSize(uCloud,0).x)/12.),0.)); vec2 c=smoothCover(n,l);
-  for(int j=0;j<4;j++) if(m[j]>.01){ int k=j&1; vec3 v=belt(j<2?n:turn.xyz,cBlow[k]), q=v*cGale.w; c+=m[j]*(smoothCover(v,0)-smoothCover(v,l)); float old=cBlow[k]*1.1e-6; if(k<1) torn(q,v,old,foot,m[j],e,up,lost); else torn(q.yzx+3.1e5,v.yzx,old,foot,m[j],e,up,lost); }
+  for(int j=0;j<4;j++) if(nth(m,j)>.01){ int k=j&1; vec3 v=belt(j<2?n:turn.xyz,nth(cBlow,k)), q=v*cGale.w; c+=nth(m,j)*(smoothCover(v,0)-smoothCover(v,l)); float old=nth(cBlow,k)*1.1e-6; if(k<1) torn(q,v,old,foot,nth(m,j),e,up,lost); else torn(q.yzx+3.1e5,v.yzx,old,foot,nth(m,j),e,up,lost); }
   float wet=smoothstep(.04,.22,c.x), foul=mix(passing(n,cGone.y,.3),passing(n,cGone.x,0.),smoothstep(.36,.60,abs(n.y)));
   c+=wet*(foul-.5)*vec2(.62,.3);
   for(int k=cGyre.x>0.?2:0;k<20;k+=2){ vec4 s=cStorm[k], g=cStorm[k+1]; vec3 d=n-s.xyz; float r=length(d)/s.w; if(g.x<=0.||r>1.9) continue;
