@@ -25,12 +25,16 @@ struct NebulaeQuality {
 
 class Nebulae {
 public:
-    static constexpr double kPc=Sky::kPc, kSeen=36, kFull=20;      // halves of a nebula: where it begins to be drawn, where all of it is there. The photograph of the Milky Way has them all as they look from the Sun
+    static constexpr double kPc=Sky::kPc, kSeen=30, kFull=16;      // halves of a nebula: where it begins to be drawn, where all of it is there. Farther off NebulaeFar.h has it; the Veil stands 40 from the Sun, and nothing is to be brought for a look at the sky
     /// Middle, right and up of the photograph in space, parsecs; half its longer side; its light for a bare eye; metres-to-star rule: inside `calm` parsecs of `star` the layer of a neutron star has the sky.
     struct Row { float at[3], half, right[3], eye, up[3], calm, star[3], spare; };
 
     void list(const Row* r, int n) { all_.assign(r,r+n); }
     int count() const { return int(all_.size()); }
+    const Row& row(int i) const { return all_[std::size_t(i)]; }
+    /// Whether look() can draw this one now: its files are here and its programs built.
+    bool drawn(int i) const { return i==here_ && !waits_; }
+    bool bare() const { return bare_; }
     /// eye, goal: parsecs from the Sun.
     int wanted(Vec eye, Vec goal) const {
         int best=-1; double most=1e30;

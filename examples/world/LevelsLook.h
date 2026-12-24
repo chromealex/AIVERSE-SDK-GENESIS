@@ -156,4 +156,22 @@ vec3 lightAt(vec3 p,vec3 n,bool s){
   float edge=min(min(11.-abs(x),8.4-z),(16.2-abs(x)-z)*.7071); L+=COOL*a*.30*exp(-max(edge,0.)*.55)*(.4+.6*(1.-abs(n.y))); return L; }
 vec4 air(vec3 e){ return vec4(COOL*.05,260.); }
 )";
+// The shaft of the port: bare metal scorched by what comes up it, a ring of light behind every rib; from the end of the third tube on it is the tunnel of kWay, 168 m farther on.
+inline constexpr const char* kDuctLook=R"(
+const vec3 JOIN=vec3(168.,0.,0.), HOT=vec3(1.,.50,.20);
+bool inWay(vec3 p){ return p.x>91.&&length(p.yz-vec2(4.,0.))<9.1; }
+vec4 ductAt(float x){ return x<21.5?vec4(1.,1.,2.,.07):x<56.?vec4(1.4,2.6,4.,.22):vec4(3.4,5.2,8.,.5); }      // height of the middle, how wide, how far apart the ribs, how deep
+Look lookAt(vec3 p,vec3 n,float px){
+  if(inWay(p)) return wayLook(p+JOIN,n,px); vec4 u=ductAt(p.x); Look m; m.shine=vec3(0.); m.gloss=.12; m.bend=vec2(0.); m.sheen=.30; m.sharp=34.; vec2 z=p.yz-vec2(u.x,0.); float r=length(z), t=atan(z.y,z.x), e=every(p.x-u.z*.5,u.z); vec2 q=vec2(p.x,t*u.y);
+  if(abs(n.x)>.7){ float ring=abs(r-u.y-.25); m.color=vec3(.17,.175,.185)*(1.+.5*worn(p.zy*2.,px*2.,171)); vec2 k=plates(vec2(t*2.,r),vec2(.785,.6),px,172); m.color*=(1.+.5*k.x)*(1.-.6*k.y); if(p.x>1.) m.shine=COOL*mark(ring,.05*u.y,px)*.8; return m; }
+  vec2 k=plates(q,vec2(u.z*.5,u.y*.7853982),px,173); float soot=smoothstep(.35,.75,haze2(vec2(p.x*.35,t*2.2),174)); m.color=vec3(.20,.205,.215)*(1.+.5*k.x)*(1.-.65*k.y)*(1.+.5*worn(q*2.,px*2.,175))*(1.-.55*soot); if(r>u.y-.02) dress(m,q,vec2(u.z*.25,u.y*.3926991),px,176,.7);
+  if(r<u.y-.5*u.w){ m.color=vec3(.30,.305,.32)*(1.-.4*soot); m.sheen=.6; return m; }      // the ribs, worn bright
+  m.shine=mix(COOL,HOT,step(.78,dLuck(int(floor((p.x-u.z*.5)/u.z+.5)),3,177)))*mark(abs(abs(e)-.10*u.z)-.012*u.z,.010*u.z,px)*2.2; return m; }
+vec3 lightAt(vec3 p,vec3 n,bool s){
+  if(inWay(p)) return wayLight(p+JOIN,n,s); vec4 u=ductAt(p.x); float a=s?open(p,n):.8, x=every(p.x-u.z*.5,u.z); vec3 v=vec3(-x,(u.x-p.y)*.7,-p.z*.7); float d=length(v); gTo=v/max(d,.05); gLit=COOL*1.2; vec3 q=p+n*(.01+gNear);
+  return COOL*a*(.10+.95/(1.+x*x*5./(u.z*u.z))*(.35+.65*max(dot(n,gTo),0.)))+sunIn(p,q,n,s); }
+vec3 along(vec3 p,vec3 n){ return inWay(p)?wayAlong(p+JOIN,n):vec3(1.,0.,0.); }
+vec4 air(vec3 e){ return mix(vec4(COOL*.05,260.),vec4(COOL*.10,420.),smoothstep(60.,100.,e.x)); }
+vec3 rays(vec3 e,vec3 d,float t){ return vec3(0.); }
+)";
 } // namespace genesis::world

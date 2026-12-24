@@ -3,6 +3,7 @@
 
   nebulae.py --raw DIR [--only ID] [--look DIR]   builds the bodies of gas from the photographs in DIR (<file of SHOTS>.webp or .jpg)
   nebulae.py --list                                writes nebulae.json alone
+  nebulae.py --far                                 writes nebulae/far.webp: all of them as they stand in a distant sky, made of the bodies already built
   nebulae.py --rows                                 the places for nebulae_check.cpp
   nebulae.py --check                               the list is the one written here and every file fits it (ctest world_nebulae_data)
 
@@ -19,6 +20,8 @@ A body, all in units of half the longer side of the photograph, x to its right, 
   <id>.webp        what the photograph has finer than the slices: the share of light, (2 v)^2
   <id>.bin         'GNB2', u16 columns, rows, slices, 0, stars, 1 for bodies seen through; f32 half width, half height, half depth, densest light, densest dust, 0;
                    stars: i16 x, y, z (1/16384), u8 r, g, b, light
+  far.webp         8 x 6 pictures of 128: every body seen from the Sun, from its right and from above, in the order of the list; square roots of light,
+                   alpha: what goes through its dust, from a quarter up
 """
 import argparse, json, pathlib, struct, sys
 
@@ -26,6 +29,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / 'examples/world/nebulae'
 LIST = ROOT / 'examples/world/nebulae.json'
 SIDE, DEEP, STARS = 128, 64, 900
+FAR = 8, 6            # pictures of far.webp across and down: three for a nebula
 
 ESA = 'https://esahubble.org/images/{}/'
 LAB = 'https://noirlab.edu/public/images/{}/'
@@ -293,6 +297,36 @@ def pillar_masks(img, X, Y, np, cv2, nd, G, ramp):
     keep = nd.binary_fill_holes(keep).astype(np.float32); return keep, Z / np.maximum(W, 1e-3) * ramp(0, .02, W)
 
 
+# ---- the pictures of a distant sky
+
+def far():
+    import cv2, numpy as np
+    sheet = np.zeros((FAR[1] * SIDE, FAR[0] * SIDE, 4), np.float32); sheet[..., 3] = 1
+    for i, n in enumerate(NEBULAE):
+        nx, ny, nz, _, _, _, ax, ay, deep, *top = struct.unpack('<6H6f', (OUT / (n['id'] + '.bin')).read_bytes()[4:40])
+        part = lambda e: cv2.imread(str(OUT / f"{n['id']}-{e}.webp"))
+        cube = lambda a: np.stack([a[s // 8 * SIDE:s // 8 * SIDE + ny, s % 8 * SIDE:s % 8 * SIDE + nx] for s in range(nz)], 2).astype(np.float32) / 255       # row down, column, slice to the Sun
+        gas, dust = cube(part('gas')) ** 2 * top[0], cube(part('dust')[..., :1]) ** 2 * top[1]
+        fine = cv2.resize(cv2.imread(str(OUT / (n['id'] + '.webp'))), (nx, ny), interpolation=cv2.INTER_AREA).astype(np.float32) / 127.5
+        # Three ways to look, each as the shader of Nebulae.h adds the light up: from the Sun; from the right, up stays up; from above, the Sun below.
+        for k, (order, step, wide, high) in enumerate((((0, 1, 2), 2 * deep / nz, ax, ay), ((0, 2, 1), 2 * ax / nx, deep, ay), ((2, 1, 0), 2 * ay / ny, ax, deep))):
+            g, d = gas.transpose(*order, 3), dust.transpose(*order, 3)
+            if k == 1: g, d = g[:, ::-1], d[:, ::-1]            # its right is away from the Sun
+            if k == 2: g, d = g[:, :, ::-1], d[:, :, ::-1]      # rows of the photograph go down: the last of them is the lowest
+            x = d * step; before = np.cumsum(x[:, :, ::-1], 2)[:, :, ::-1] - x; seen = np.exp(-before) * np.where(x > 1e-3, (1 - np.exp(-x)) / np.maximum(x, 1e-3), 1)
+            light, through = (g * seen).sum(2) * step, np.exp(-x.sum(2)); light = light * fine ** 2 if k == 0 else light
+            light *= .85 * light.max(-1, keepdims=True) / (light.max(-1, keepdims=True) + .006)
+            w, h = max(8, round(SIDE * wide)), max(8, round(SIDE * high)); at = i * 3 + k; y, x0 = at // FAR[0] * SIDE + (SIDE - h) // 2, at % FAR[0] * SIDE + (SIDE - w) // 2
+            tile = cv2.resize(np.concatenate([np.sqrt(np.clip(light, 0, 1)), through], -1), (w, h), interpolation=cv2.INTER_AREA)
+            sheet[max(y, 0):y + h, max(x0, 0):x0 + w] = tile[:SIDE, :SIDE]
+    # No light at the edge of a picture: the small ones of the video card would carry it to the neighbour.
+    e = np.minimum(np.arange(SIDE), np.arange(SIDE)[::-1]) / 8; e = np.clip(np.tile(np.minimum(e[:, None], e[None]), (FAR[1], FAR[0])), 0, 1)[..., None]
+    sheet[..., :3] *= e; sheet[..., 3:] = 1 - (1 - sheet[..., 3:]) * e
+    sheet[..., 3] = .25 + .75 * sheet[..., 3]        # under an alpha of nothing WebP keeps no light
+    cv2.imwrite(str(OUT / 'far.webp'), np.round(sheet * 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 84])
+    print('far.webp', sheet.shape[1], sheet.shape[0], (OUT / 'far.webp').stat().st_size // 1024, 'KB')
+
+
 # ---- the list
 
 def framed(shot):        # a photograph cut to a part of itself has another middle and another width
@@ -330,6 +364,8 @@ def rows():
 
 def check():
     bad = [] if LIST.exists() and LIST.read_text(encoding='utf-8') == text() else ['nebulae.json is not what nebulae.py writes: run nebulae.py --list']
+    f = OUT / 'far.webp'; b = f.read_bytes()[:30] if f.exists() else b''
+    if b[12:16] != b'VP8X' or [int.from_bytes(b[k:k + 3], 'little') + 1 for k in (24, 27)] != [v * SIDE for v in FAR] or len(NEBULAE) * 3 > FAR[0] * FAR[1]: bad.append('far.webp: missing or of another size, run nebulae.py --far')
     for n in NEBULAE:
         for e in ('.webp', '-gas.webp', '-dust.webp', '-face.webp'):
             f = OUT / (n['id'] + e); head = f.read_bytes()[:12] if f.exists() else b''
@@ -346,11 +382,12 @@ def check():
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('--raw', type=pathlib.Path); a.add_argument('--only'); a.add_argument('--look', type=pathlib.Path); a.add_argument('--list', action='store_true'); a.add_argument('--rows', action='store_true'); a.add_argument('--check', action='store_true'); o = a.parse_args()
+    a.add_argument('--raw', type=pathlib.Path); a.add_argument('--only'); a.add_argument('--look', type=pathlib.Path); a.add_argument('--list', action='store_true'); a.add_argument('--rows', action='store_true'); a.add_argument('--far', action='store_true'); a.add_argument('--check', action='store_true'); o = a.parse_args()
     if o.check: return check()
     if o.rows: rows(); return 0
+    if o.far: far(); return 0
     if not o.raw and not o.list: a.error('nothing to do: --raw, --list or --check')
-    if o.raw: build(o.raw, o.only, o.look)
+    if o.raw: build(o.raw, o.only, o.look); far()
     LIST.write_text(text(), encoding='utf-8'); print('nebulae.json', len(NEBULAE)); return 0
 
 
