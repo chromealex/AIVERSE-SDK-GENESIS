@@ -318,9 +318,12 @@ function look(){
   const c=q('.credit');c.replaceChildren();if(p.credit){c.append(T('Источник:')+' ');const x=document.createElement('a');x.href=p.link;x.target='_blank';x.rel='noopener';x.textContent=p.credit;c.append(x);if(FILES[p.key])c.append('. '+T(FILES[p.key].cut?'Мы выровняли громкость и срезали самый низкий гул.':'Мы выровняли громкость.'));}
 }
 const slim=matchMedia('(max-width:1000px)'),open=x=>{card.hidden=!x;tell.setAttribute('aria-expanded',!!x);};
+// An iPhone switched to silent mutes sums of sound (Web Audio) along with the ringer, unless the page says that it plays like a film does (audioSession, iOS 16.4).
+// It says so only while something is asked to be heard: 'site' is this button, 'film' the history of the Universe. Then the music of other apps may go on again.
+const heard=new Set();window.GENESIS_LOUD=(who,yes)=>{heard[yes?'add':'delete'](who);const s=navigator.audioSession,type=heard.size?'playback':'auto';try{if(s&&s.type!==type)s.type=type;}catch(e){}};
 let rest=0;
 function set(x){
-  on=x;turn.setAttribute('aria-pressed',on);words();clearTimeout(rest);
+  on=x;GENESIS_LOUD('site',on);turn.setAttribute('aria-pressed',on);words();clearTimeout(rest);
   if(on){
     if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();out=ctx.createGain();const guard=ctx.createDynamicsCompressor();guard.threshold.value=-10;out.gain.value=0;out.connect(guard).connect(ctx.destination);api.context=ctx;api.out=out;}
     ctx.resume();out.gain.setTargetAtTime(volume*volume*LOUD,ctx.currentTime,.25);shown='';look();if(slim.matches&&api.now)open(true);
@@ -332,7 +335,9 @@ knob.oninput=()=>{volume=+knob.value;if(on)out.gain.setTargetAtTime(volume*volum
 addEventListener('pointerdown',e=>{if(!card.hidden&&!box.contains(e.target))open(false);},true);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!card.hidden){e.stopPropagation();open(false);(slim.matches?turn:tell).focus();}},true);
 addEventListener('genesis:land',e=>{world=e.detail.world;look();});addEventListener('genesis:leave',()=>{world=null;look();});
-document.addEventListener('visibilitychange',()=>{if(ctx&&on)document.hidden?ctx.suspend():ctx.resume();});
+// After a call or another app an iPhone gives the sound back only to a finger that is lifted.
+const wake=()=>{if(ctx&&on&&!document.hidden&&ctx.state!=='running')ctx.resume().catch(()=>{});};for(const n of ['pointerup','touchend','click'])addEventListener(n,wake,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(ctx&&on)document.hidden?ctx.suspend():wake();});
 setInterval(look,250);words();if(T.onchange)T.onchange(words);if(T.words){T.words('sound/lang/');addEventListener('DOMContentLoaded',words);}
 api.site={box,look,get on(){return on;},set on(x){if(x!==on)set(!!x);}};
 })();
