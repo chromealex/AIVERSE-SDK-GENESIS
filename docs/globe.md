@@ -388,7 +388,7 @@ planet's `air`: the share of the star's light they scatter on the way straight d
 flat plates falling level. Drawn: the ring at 22° from the star with its red inner edge, the faint one at 46°, and with plates the two false suns, the pillar
 through a low star and its mirror image under the horizon. The angles follow from the refraction of ice (Warren and Brandt 2008, doi 10.1029/2007JD009744), and the brightness is laid
 over rays traced through hexagonal prisms. The ring lies over near ground too, for the crystals hang before it. Not checked: that the air is
-cold enough for ice, that is for whoever gives the numbers. Not drawn: single sparkles. The crystals are perfect, so the rings are as clear as on the best days on Earth. No planet of the
+cold enough for ice, that is for whoever gives the numbers. Not drawn: single sparkles, and rings round the second and third sun of a system. The crystals are perfect, so the rings are as clear as on the best days on Earth. No planet of the
 site has them yet. Check: `world_crystals`; a still: `CRYSTALS=0.08,600,0.3 AIR=1 SUN_AT=0 genesis_stones_check`.
 
 `Vaults.h` makes vaults of rime: ice that settles out of freezing fog and closes over a hollow from both sides. It is a closed body with an underside, so
@@ -434,6 +434,7 @@ Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, th
 | `cone`, `caldera` | одинокий вулкан над озером, озеро в кальдере | Фудзи, Крейтер |
 | `valley`, `horn` | долина, вырезанная льдом, и острый пик | Йосемити, Маттерхорн |
 | `hoodoos`, `stripes` | каменные столбы, цветные холмы | Брайс, Чжанъе |
+| `dunes`, `playa` | море дюн, дно высохшего солёного озера; встают только там, где о них попросили в `vistas` | Руб-эль-Хали, Уюни |
 | `braids` | река рукавами по гальке между лесистыми склонами | Аляска |
 | `gate` | проём между горами, в котором садится звезда | вечер в горах |
 

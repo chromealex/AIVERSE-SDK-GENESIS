@@ -697,6 +697,10 @@ add_test(NAME world_storms COMMAND world_storms "${CMAKE_SOURCE_DIR}/examples/so
 # Light around a black hole: the shadow, the sky, the tables of examples/world/Holes.h.
 add_executable(world_hole examples/world/hole_check.cpp)
 add_test(NAME world_hole COMMAND world_hole)
+# How much of a star is left behind a planet, a moon or rings.
+add_executable(world_eclipse examples/world/eclipse_check.cpp)
+target_include_directories(world_eclipse PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_eclipse COMMAND world_eclipse)
 # Neutron stars: the bent disc, the arc to the place seen, the slowed turn of examples/world/Neutron.h.
 add_executable(world_neutron examples/world/neutron_check.cpp)
 add_test(NAME world_neutron COMMAND world_neutron)
@@ -744,6 +748,10 @@ add_test(NAME world_smokes COMMAND world_smokes "${CMAKE_SOURCE_DIR}/examples/pl
 add_executable(world_surge examples/world/surge_check.cpp)
 target_include_directories(world_surge PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_surge COMMAND world_surge)
+# Two suns over one planet: where they stand, whether its orbit holds, the air for both.
+add_executable(world_suns examples/world/suns_check.cpp)
+target_include_directories(world_suns PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_suns COMMAND world_suns)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

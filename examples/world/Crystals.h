@@ -5,6 +5,7 @@
 // Drawn: the ring at 22 degrees, red inside, and the faint one at 46; with plates the two false suns beside the star, the pillar through it and its mirror
 // image under the horizon. Edges are softened by the disc of the star and by 0.4 degrees, what crystals of 80 micrometres spread light by. Not drawn: single sparkles, and the crystals are perfect, so the rings are as clear as on the best days.
 //
+// Under several suns (Suns.h) only the first has them.
 // kCrystalsGlsl is one text for the shaders and for the test (iceRing and the rest below), angles in degrees, light against that of a grain which
 // scatters evenly to all sides. The curve is laid over rays traced through 18 million prisms of ice twice as long as their radius; the test traces its own.
 #include <algorithm>
@@ -63,7 +64,7 @@ void airCrystals(vec3 d,float t,inout vec3 L,inout vec3 T){
       if(abs(y)<9.) for(int i=0;i<3;i++){ float w=.5*sqrt((kRingN[i]*kRingN[i]-mu*mu)/low); if(w<1.) F[i]=iceDog(x-degrees(2.*asin(w))+60.,y,disc)*(1.-smoothstep(.6,.87,mu)); } }
     vec3 h=aTo.xyz-d; float l=length(h); if(l>1e-4){ h/=l; float z=dot(h,u), tilt=degrees(asin(min(sqrt(max(1.-z*z,0.)),1.))); if(tilt<14.) F+=1.57*iceGlass(clamp(dot(h,aTo.xyz),0.,1.))*iceTilt(tilt)/max(abs(up),.1); }
     P=mix(P,P*.4+F,aDust.w); }
-  vec3 sun=airSun(max(r,aSize.x),mu)*exp(-aDust.x*H*e/max(mu,.05))*cloudOpen(vec3(0.)).x; float keep=exp(-od);
+  vec3 sun=aSun.rgb*airTrans(max(r,aSize.x),mu)*exp(-aDust.x*H*e/max(mu,.05))*cloudOpen(vec3(0.)).x; float keep=exp(-od);
   L=mix((sun*P*.0795775+airSky(mu)*.31830989)*vec3(.98,.99,1.),L,keep); T*=keep; }
 )";
 }

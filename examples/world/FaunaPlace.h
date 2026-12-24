@@ -1,22 +1,13 @@
 #pragma once
 // What the workers tell the rules of the fauna (Fauna.h) about places where a herd could stand. No renderer.
-#include "../planet/Tile.h"
+#include "../planet/Spot.h"
 #include <algorithm>
 #include <cstring>
 #include <vector>
 
 namespace genesis::world {
 
-/// The planet is divided into tiles of about 1.3 km; one herd, and one flock over it, may live in each.
-inline int faunaLevel(double radius) { return std::max(2,int(std::lround(std::log2(radius*planet::kPi/2/1250)))); }
-
-/// A number that hangs on the tile alone, the same in the workers and on the page.
-inline std::uint32_t faunaDice(const planet::Tile& t) {
-    std::uint32_t h=std::uint32_t(t.x)*73856093u^std::uint32_t(t.y)*19349663u^std::uint32_t(t.face+1)*83492791u;
-    h^=h>>16; h*=0x7feb352du; h^=h>>15; h*=0x846ca68bu; return h^h>>16;
-}
-/// Where in its tile a herd stands.
-inline planet::Vec faunaSpot(const planet::Tile& t) { const auto h=faunaDice(t); return t.at(.2+.6*double(h&0xffff)/65535,.2+.6*double(h>>16)/65535); }
+using planet::faunaDice, planet::faunaLevel, planet::faunaSpot;
 
 /// What is at the spot of one tile of faunaLevel().
 struct Site {
