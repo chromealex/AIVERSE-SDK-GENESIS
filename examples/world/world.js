@@ -1412,8 +1412,8 @@ async function mount(canvas, o) {
     /// Down to a wreck of places/earth.json, to a part of it. False: there is nothing to dive to.
     /// The trail of a meteor in the sky, while the card of its place is open; no name: none. True: it has one (Smokes.h).
     /// Where a wave as high as a mountain comes next to a planet that has them (Surge.h): the place so many metres before it, in so many seconds, for go(). Null: none here.
-    /// The giant wave nearest to the camera: {metres: to the crest that comes, below zero it has passed, times: how much faster than in truth the waves go in this picture, spin: of the hole by which the clocks of the planet go, or null}. null: no such waves here.
-    get wave() { const p = M._world_wave() >> 3, i = names.indexOf(this.state().body), b = p && M.HEAPF64[p + 2] === i && scene.bodies[i]; return b ? { metres: M.HEAPF64[p], times: M.HEAPF64[p + 1], spin: b.clock ? b.clock.spin.a : null } : null; },
+    /// The giant wave nearest to the camera: {metres: to the crest that comes, below zero it has passed, times: how much faster than in truth the waves go in this picture, spin: of the hole by which the clocks of the planet go, or null, under: metres of its water over the eye, 0: out of it}. null: no such waves here.
+    get wave() { const p = M._world_wave() >> 3, i = names.indexOf(this.state().body), b = p && M.HEAPF64[p + 2] === i && scene.bodies[i]; return b ? { metres: M.HEAPF64[p], times: M.HEAPF64[p + 1], under: M.HEAPF64[p + 3], spin: b.clock ? b.clock.spin.a : null } : null; },
     surge(id, metres = 5000, seconds = 0) { const p = M._world_surge(names.indexOf(id), metres, seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2], speed: M.HEAPF64[p + 3] } : null; },
     /// Where the giant that swims in the sand is seen from (RidgerLayer.h): the middle of its ring and the heading for go(); it comes out in so many seconds. Null: none here.
     ridger(id, seconds = 12) { const p = M._world_ridger(names.indexOf(id), seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2] } : null; },
