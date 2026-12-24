@@ -426,12 +426,12 @@ const VISTAS={towers:["Каменный лес","Башни известняка
 async function wonders(w){      // four at most where creatures live: those come first, and the ball stays in sight
   const first=v=>v.kind==='gate'||v.kind==='braids';
   if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set(),list=await scene.view.vistas(w.id,24);if(!list.length){w.wonders=false;return;}
-  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living?4:9).map(({kind,lat,lon,distance,tilt,heading,sun})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:10})}}));
+  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living||w.set==='films'?4:9).map(({kind,lat,lon,distance,tilt,heading,sun})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:10})}}));
   if(ground(now)===w){const p=$('#story'),told=p?p.textContent:'';places(w);if(told)say(told);if(landed===w)pins(w);}
 }
 function places(w){
   const list=(w.highlights||[]).map(h=>T(h.title));story=w.cat||w.kids||w.sun||w.rogue?w.line:'';spots.hidden=!list.length&&!story;
-  spots.innerHTML=`<p id="story" aria-live="polite"></p><div class="scrolls">${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;if(story)say(story);spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;kinds();if(w.living&&alien)alien.buttons();
+  spots.innerHTML=`<p id="story" aria-live="polite"></p><div class="scrolls">${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;if(story)say(story);spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;kinds();if(w.living&&alien)alien.buttons();if(w.film&&films)films.buttons();
 }
 const polar=v=>{if(v.polar)say(story=(story?story+' ':'')+T('Сейчас здесь полярная ночь, показан летний полдень.'));};      // the light of another season is said beside the picture
 const say=t=>{const p=$('#story');if(p&&p.textContent!==t)p.textContent=t;};

@@ -26,7 +26,7 @@ public:
     struct Skin { gfx::TextureHandle map, rings; float gain=1; };
 
     bool init(gfx::Device& dev) {
-        const std::string shared=std::string(AIVERSE_GLSL_FRAME)+airGlsl(2);
+        const std::string shared=std::string(AIVERSE_GLSL_FRAME)+(Suns::many ? "#define SUNS_APART\n" : "")+airGlsl(2);
         const std::string ballV=shared+ballBlock+kPlaceGlsl+R"(
 layout(location=0) in vec3 a_pos;
 out vec3 v_dir; out vec3 v_pos; out vec3 v_n; out vec3 v_haze; out vec3 v_left;
@@ -64,7 +64,11 @@ void main() {
         if(k>0.0 && r>b_rings.x && r<b_rings.y)lit=1.0-(1.0-textureLod(tex1,vec2((r-b_rings.x)/(b_rings.y-b_rings.x),0.5),2.0).a)*0.92;   // alpha: the light let through
     }
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),b_map.z);
-    o_color=vec4(rtsEncodeScene(c*(AIR_WHITE*disk*lit+torchLight(v_pos*b_centre.w,n))*v_left+v_haze),1.0);
+    vec3 more=vec3(0.0);
+#ifdef SUNS
+    for(int i=0;i<SUNS;i++){float l=max(dot(n,aMore[i].xyz),0.0);more+=aMoreSun[i].rgb*0.31830989*mix(l,2.0*l/(l+nv+0.05),b_map.z);}
+#endif
+    o_color=vec4(rtsEncodeScene(c*(AIR_WHITE*disk*lit+more+torchLight(v_pos*b_centre.w,n))*v_left+v_haze),1.0);
 })";
         const std::string ringF=shared+ballBlock+R"(
 uniform mediump sampler2D tex0;
@@ -102,7 +106,18 @@ vec3 starFace(vec3 d,float px){ float a=2.0*asin(min(length(d-aTo.xyz)*0.5,1.0))
 in vec3 v_dir;
 layout(location=0) out vec4 o_color;
 void main() {
-    vec3 d=normalize(v_dir),c=starFace(d,length(fwidth(d)));
+    vec3 d=normalize(v_dir); float px=length(fwidth(d)); vec3 c=starFace(d,px);
+#ifdef SUNS
+    float a=2.0*asin(min(length(d-aTo.xyz)*0.5,1.0));
+    // Each sun through the air in its own place: the lower one is redder. A face is as much brighter than that of the first as it gives more light from a like piece of the sky.
+    float r=length(aEye.xyz),m0=dot(aEye.xyz,aTo.xyz)/r; const vec3 w=vec3(0.3,0.4,0.3); vec3 t=airy()?airTrans(max(r,aSize.x),max(m0,-0.02)):vec3(1.0); c*=t/max(dot(t,w),1e-3); t=pow(aSun.rgb,vec3(5)); if(d_sun.x>0.0)c+=c*0.6*d_sun.z+vec3(0.35*d_sun.x*d_sun.z*exp(-a*38.0)); c*=t/max(dot(t,w),1e-6);      // beside others its colour is told by more than white
+    for(int i=0;i<SUNS;i++) if(d_sun.x!=0.0&&aMoreSun[i].w>0.75){      // below zero: the first light is a planet, it has no such face
+        float b=2.0*asin(min(length(d-aMore[i].xyz)*0.5,1.0)),q=max(aMore[i].w,px*0.8),y=b/q; vec3 l=aMoreSun[i].rgb*0.31830989;
+        float dense=clamp(aTo.w*aTo.w/max(aMore[i].w*aMore[i].w,1e-12),0.05,20.0); t=airy()?airTrans(max(r,aSize.x),max(dot(aEye.xyz,aMore[i].xyz)/r,-0.02)):vec3(1.0); l*=t/max(dot(t,w),1e-3);
+        vec3 tint=l*l*l; tint*=dot(l,w)/max(dot(tint,w),1e-6);      // the face burns out white, so the glow round it tells the colour
+        c+=l*(min(d_sun.y*dense,60.0/max(dot(l,w),1e-3))*smoothstep(1.0+px/q,1.0-px/q,y)*sqrt(max(1.0-min(y*y,1.0),0.09)))+tint*abs(d_sun.x)*(0.9*sqrt(dense)*(exp(-max(y-1.0,0.0)*0.9*(1.0+q*33.0))+0.12*exp(-b*60.0))+0.02*exp(-b*9.0));
+    }
+#endif
     o_color=vec4(rtsEncodeScene(c),1.0);
 })";
         const std::string airF=shared+domeBlock+face+R"(
@@ -118,7 +133,7 @@ void main() {
     if(s.x<=0.0)airMist(d,s.y,L,T);     // the dust or the fog one stands in hides the sky too
     // The blending knows one grey loss for all colours; what the star itself has lost of each is made good here: a low one is red.
     float g1=dot(T,vec3(0.3,0.4,0.3));
-#if AIVERSE_HDR
+#if AIVERSE_HDR && !defined(SUNS)       // several suns take their colours in space() already
     if(s.x<=0.0)L+=starFace(d,px)*(T-g1);
 #endif
     o_color=vec4(rtsEncodeScene(L),1.0-g1);
@@ -150,6 +165,11 @@ void main() {
         return ballPipe.valid() && ringPipe.valid() && airPipe.valid() && spacePipe.valid() && ballIb.valid() && ringIb.valid() && screen.valid();
     }
     mutable float face_[3]={0,0,0};         // of the star, as space() has drawn it in this frame
+    /// Several suns from now on (Suns.h).
+    bool suns(gfx::Device& dev) {
+        dev.waitIdle(); for (auto* p:{&ballPipe,&ringPipe,&spacePipe,&airPipe}) if (p->valid()) dev.destroyPipeline(*p); for (auto* s:{&ballShader,&ringShader,&spaceShader,&airShader}) if (s->valid()) dev.destroyShader(*s);
+        for (auto* b:{&ballVb,&ballIb,&ringVb,&ringIb,&screen}) if (b->valid()) dev.destroyBuffer(*b); if (white.valid()) dev.destroyTexture(white); return init(dev);
+    }
     static Dome dome(const Frame& f, float3 right, float3 up, float3 back) {
         Dome d{};
         const float th=std::tan(f.camera.fovY*.5f), sx=-f.camera.lensShift.x-f.camera.jitter.x, sy=-f.camera.lensShift.y-f.camera.jitter.y;       // the ray of a pixel: back from the shifted picture

@@ -99,6 +99,7 @@ public:
         far(dev,f,lens); twist(dev,f,lens); bolt(dev,f,clip); drops(dev,f,clip,leap ? Vec{} : went);
     }
     const std::string& error() const { return error_; }
+    bool suns(gfx::Device& dev) override { dev.waitIdle(); shutdown(dev); farTried_=devilTried_=false; return true; }      // each comes back when it is needed
     void shutdown(gfx::Device& dev) override {
         far_.shutdown(dev); devil_.shutdown(dev); twister_.shutdown(dev);
         for (auto* p:{&drop_,&bolt_,&bits_}) { if (p->pipe.valid()) dev.destroyPipeline(p->pipe); if (p->shader.valid()) dev.destroyShader(p->shader); *p={}; }

@@ -58,6 +58,10 @@ struct Frame {
     double pixels=0;            // radius of the body on the screen
     aiverse::render::Camera camera;     // stands at the scene's zero
     aiverse::render::float3 sun{0,1,0}, sunColor{1,1,1}; // scene axes; linear, at the top of the air
+    /// The other suns of this sky, where a planet goes round two or three (Suns.h). way, colour: as sun and sunColor; wide: angular radius;
+    /// power: share of the light that comes through, below one behind another body; body: its number.
+    struct More { aiverse::render::float3 way{0,1,0}, colour{0,0,0}; double wide=0, power=1; int body=-1; bool planet=false; };      // planet: a lit planet, no disc of a star is drawn for it
+    More more[2]; int moreCount=0;
     Torch torch;
     double seconds=0, julianDay=0;
     float dt=0;
@@ -114,12 +118,19 @@ inline constexpr const char* kPlaceGlsl=
     "vec3 place(vec3 p) { float d=length(p); return d>50.0 ? p*(50.0*(1.0+log(d/50.0))/d) : p; }\n"
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
 
+/// Colours of living light, for shaders with and without the block of the air.
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot; };\n"
+#define GENESIS_LIFE_TONE "vec3 lifeTone(float k) { return mix(mix(vec3(0.05,0.16,0.95),vec3(0.03,0.48,0.88),smoothstep(0.05,0.30,k)),vec3(0.10,0.86,0.40),smoothstep(0.55,0.92,k)); }\n"
+inline constexpr const char* kLifeTone=GENESIS_LIFE_TONE;
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aLife; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
     // The weather there (Rain.h). aMist: loss of light in fog or dust at the ground, 1/m, the eye over the ground, m, the height the fog thins out in, share of the
     // day under the clouds. aFall: loss of light in what falls, 1/m, how wet the ground is, fresh snow on it, metres up to the cloud. aTint: colour of the fog,
     // light of a lightning. aHot: the glow of an air so thick and hot that it is never quite dark under it. wetted(): water fills the pores of a thing, and more light stays in them.
+    // aLife: the light living things give at night: its strength, how much of the star's light an eclipse leaves, seconds, how much of the dark another light
+    // in the sky takes. lifeDark(): what of it is seen where the star stands at mu; lifeTone(): its colour, from the blue of the sea to the green of fungi.
+    "float lifeDark(float mu) { return aLife.x<=0.0 ? 0.0 : aLife.x*(1.0-smoothstep(-0.16,0.05,mu)*aLife.y)*(1.0-aLife.w); }\n"
+    GENESIS_LIFE_TONE
     "vec3 wetted(vec3 c) { return c*mix(vec3(1.0),vec3(0.50,0.52,0.56),aFall.y); }\n"
     "vec3 snowed(vec3 c,vec3 n,vec3 up,float share) { c=mix(c,wetted(c),0.35+0.65*clamp(dot(n,up),0.0,1.0)); return aSeason.x>0.0 ? mix(c,vec3(0.80,0.83,0.87),clamp(aSeason.x*1.3*share*smoothstep(0.45,0.8,dot(n,up)),0.0,1.0)) : c; }\n";
 
@@ -199,6 +210,8 @@ public:
     /// Shaders of the opaque pass so long that their first drawing holds the picture. While the planet is looked at from afar and nothing moves the
     /// scene draws each once with nothing to see: dress() sets the k-th and its pictures, false: not possible yet.
     virtual void heavy(std::vector<aiverse::gfx::PipelineHandle>&) const {}
+    /// The first system with several suns is there: shaders whose light has to know of them are made anew (Suns.h). False: broken.
+    virtual bool suns(aiverse::gfx::Device&) { return true; }
     virtual bool dress(aiverse::gfx::Device&, const Frame&, std::size_t /*k*/) { return false; }
     /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.
     virtual double nearest(int /*body*/, Vec /*eye*/, double /*julianDay*/) { return 1e300; }
