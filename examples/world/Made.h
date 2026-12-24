@@ -29,6 +29,7 @@ inline bool read(const planet::Json& j, B::Input& in) {
 /// A name from what is seen first on the body; keys of examples/atlas/lang.
 inline std::vector<const char*> names(const B::Species& s) {
     using W=B::Way; using P=C::Plan; using H=C::Horn; const auto& g=s.genome; std::vector<const char*> n; const auto say=[&](bool is, const char* w) { if (is) n.push_back(w); };
+    using K=B::Kin; const std::vector<std::vector<const char*>> like{{"Страхозуб","Двуногий ловец"},{"Башнешей","Высокошей"},{"Воротничник","Трирог"},{"Булавохвост","Панцирник"},{"Гребнелёт","Пальцекрыл"}}; if (s.kin!=K::none) { n=like[std::size_t(s.kin)-1]; if (g.seed/7%2) std::swap(n[0],n[1]); return n; }
     if (g.plan==P::upright) return {g.gravity<6 ? "Верховники" : "Шелохи"};
     if (g.plan==P::home) return {"Дом-дерево"};
     if (g.plan==P::floater) return {"Небесный кит","Пузырник","Облачник"};
@@ -44,12 +45,20 @@ inline std::vector<const char*> names(const B::Species& s) {
 /// Why it is so, from the numbers that made it.
 inline const char* reason(const B::Species& s, const B::Input& in) {
     using W=B::Way; const double g=double(in.planet.env.gravity_mg)/1000; const bool cold=s.warm.hi<15, dry=s.cover.hi<.5;
+    switch (s.kin) {
+        case B::Kin::tyrant: return "Похож на хищных динозавров Земли, но не родня им: крупная добыча и две быстрые ноги дают похожее тело.";
+        case B::Kin::tower: return "Похож на длинношеих динозавров: достаёт листву, до которой другим не дотянуться. Высоту головы ограничивает тяжесть: сердцу надо поднять туда кровь.";
+        case B::Kin::horned: return "Похож на рогатых динозавров: рога и костяной воротник защищают стадо от крупных хищников.";
+        case B::Kin::armoured: return "Похож на панцирных динозавров: вместо быстрых ног у него броня и тяжёлый хвост.";
+        case B::Kin::membrane: return "Похож на птерозавров: крыло из кожи натянуто на один длинный палец. Размах посчитан по тяжести и атмосфере.";
+        case B::Kin::none: break;
+    }
     switch (s.way) {
         case W::folk: return "Лесной народ. Верхними руками лазают, нижними работают, а по длинной шерсти стекает дождь.";
         case W::home: return "Дерево-великан: в кроне настилы, плетёные хижины и лестницы лесного народа. Тяжесть мала, поэтому ствол вырос таким высоким.";
-        case W::drifter: return "Воздух здесь такой плотный, что мешок с лёгким газом держит всё тело на весу.";
-        case W::soarer: return in.airKg>1.8 ? "Плотный воздух хорошо держит крылья: он кружит часами почти без взмахов." : "Размах крыльев такой, какого требуют здешние воздух и тяжесть.";
-        case W::flock: return "Летает стаей. Размер крыльев посчитан по весу тела и плотности воздуха.";
+        case W::drifter: return "Атмосфера здесь такая плотная, что мешок с лёгким газом держит всё тело на весу.";
+        case W::soarer: return in.airKg>1.8 ? "Плотная атмосфера хорошо держит крылья: он кружит часами почти без взмахов." : "Размах крыльев такой, какого требуют здешние атмосфера и тяжесть.";
+        case W::flock: return "Летает стаей. Размер крыльев посчитан по весу тела и плотности атмосферы.";
         case W::hunter: return "Охотится на стада, держится парой или небольшой стаей.";
         case W::stalker: return "Охотник-одиночка: подкрадывается, а не гонится.";
         case W::giant: return g<.8 ? "Тяжесть здесь мала, а еды много, поэтому он вырос таким большим." : "Самый крупный зверь там, где больше всего корма.";
@@ -67,7 +76,7 @@ inline std::string table(const std::string& id, List& l, int most=14) {
     l.kinds=B::make(l.in,most); l.bodies.clear(); std::string grounds, kinds; std::set<std::string> taken; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.5g",v); return std::string(t); }; const auto file=[&](int i) { return "gen:"+id+":"+std::to_string(i); };
     for (int i=0;i<int(l.kinds.size());++i) { auto& s=l.kinds[std::size_t(i)]; auto body=C::make(s.genome,false); s.length=body.length; s.tall=body.tall; const bool cold=s.warm.hi<15;
         for (const char* w:names(s)) { s.name=w; if (taken.insert(w).second) break; } s.line=reason(s,l.in); const std::string ground="gen-"+id+"-"+std::to_string(i);
-        grounds+=(i ? "," : "")+std::string("\"")+ground+"\":{\"trees\":["+num(s.trees.lo)+","+(s.way>=B::Way::folk || s.trees.hi==1 ? num(s.trees.hi) : s.top>0 ? "1" : s.way==B::Way::giant ? "0.8" : "0.97")+"],\"ice\":[0,"+(cold ? "0.85" : "0.25")+"],\"grass\":["+num(s.cover.lo)+","+num(s.cover.hi)+"],\"warm\":["+num(s.warm.lo)+","+num(s.warm.hi)+"],\"high\":[-500,6000]}";
+        grounds+=(i ? "," : "")+std::string("\"")+ground+"\":{\"trees\":["+num(s.trees.lo)+","+(s.way>=B::Way::folk || s.trees.hi==1 ? num(s.trees.hi) : s.top>0 ? "1" : s.way==B::Way::giant ? "0.8" : s.massKg>1500 ? "0.88" : "0.97")+"],\"ice\":[0,"+(cold ? "0.85" : "0.25")+"],\"grass\":["+num(s.cover.lo)+","+num(s.cover.hi)+"],\"warm\":["+num(s.warm.lo)+","+num(s.warm.hi)+"],\"high\":[-500,6000]}";
         kinds+=(i ? ",{" : "{")+std::string("\"file\":\"")+file(i)+"\",\"made\":true,\"name\":\""+s.name+"\",\"line\":\""+s.line+"\",\"ground\":\""+ground+"\",\"herd\":["+std::to_string(s.least)+","+std::to_string(s.most)+"],\"share\":"+num(s.share)+",\"speed\":"+num(s.genome.speed)+",\"length\":"+num(s.length)+",\"tall\":"+num(s.tall)+",\"massKg\":"+num(s.massKg);
         if (s.top>0) kinds+=",\"fly\":["+num(s.low)+","+num(s.top)+"]"; if (s.hunts) kinds+=",\"hunts\":true"; if (s.spread>0) kinds+=",\"grove\":["+num(s.glade)+","+num(s.spread)+"]"; if (!s.with.empty()) { kinds+=",\"with\":["; for (std::size_t w=0;w<s.with.size();++w) kinds+=(w ? ",\"" : "\"")+file(s.with[w])+"\""; kinds+="]"; } kinds+="}"; }
     return l.text="{\"grounds\":{"+grounds+"},\"kinds\":["+kinds+"]}";
