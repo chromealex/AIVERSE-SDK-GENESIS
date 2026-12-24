@@ -137,7 +137,7 @@ struct Scree {
             if (w<=1e-4) { q[0]=1; q[3]=0; }
             const double a=std::cos(turn/2), b=std::sin(turn/2);
             const double z[4]{q[0]*a-q[2]*b,q[3]*b+q[1]*a,q[2]*a+q[0]*b,q[3]*a-q[1]*b};
-            Stone o{{float(p.x),float(p.y),float(p.z)},float(r),{},{c.color[0],c.color[1],c.color[2]},std::uint8_t(std::lround(sand*255)),kind,std::uint8_t(under ? (nodule ? 255 : 0) : std::lround(green*255)),{},std::uint8_t(std::min(255.,sink*200)),c.open,windy && !(cobbles>0) ? std::uint8_t(2+d.next()*5.99) : std::uint8_t(0),0,{}};
+            const std::uint8_t* own=c.stone[0]|c.stone[1]|c.stone[2] ? c.stone : c.color; Stone o{{float(p.x),float(p.y),float(p.z)},float(r),{},{own[0],own[1],own[2]},std::uint8_t(std::lround(sand*255)),kind,std::uint8_t(under ? (nodule ? 255 : 0) : own==c.stone ? 0 : std::lround(green*255)),{},std::uint8_t(std::min(255.,sink*200)),c.open,windy && !(cobbles>0) ? std::uint8_t(2+d.next()*5.99) : std::uint8_t(0),0,{}};
             if (cobbles>0) for (auto& e : o.color) e=std::uint8_t(std::min(255.,e*1.10));      // washed, paler than the sand they lie on
             for (int e=0;e<4;++e) o.turn[e]=std::int16_t(std::lround(std::clamp(z[e],-1.,1.)*32767));
             for (auto& e : o.chance) e=std::uint8_t(d.next()*255.99);
