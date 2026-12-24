@@ -941,26 +941,47 @@ def smoker():  # a chimney of sulphides at a hot vent
     v, f = rough(m, (.16, .05), (.55, .10), .050, .45); k = Skin((.075, .066, .060), (.10, .088, .078), (.075, .066, .060), gloss=.2, rough=.5, deep=.05); k.blotch(9, 12, (.17, .10, .055), .56, .74, .6).blotch(20, 26, (.34, .32, .28), .62, .76, .45).blotch(30, 40, (.22, .18, .10), .66, .78, .5, seed=3).grain(16, 22, .6, .35).grain(60, 80, .45, .35).warts(60, 80, .3, .4, .3, share=.6); return stony(v, f, k, (4, 1.1)), k, (1, .3, .08)
 
 
-@kind
-def kelp(k=None):  # stands in until Terra grows it: a stalk of Macrocystis with blades and floats
-    if k is None: k = Skin((.10, .075, .012), (.12, .09, .015), (.10, .075, .012), gloss=.5, deep=.012); k.leaf((.15, .105, .014), (.24, .185, .03), (.05, .035, .008))
-    m = Mesh(); H1 = 14.0; r = np.random.default_rng(3); s = np.linspace(0, 1, 40)
+def frond(k, young=(.16, .095, .008), ripe=(.36, .225, .020), old_=(.055, .036, .008), moss=(.36, .33, .24)):
+    """The panel of the fins as a blade of Macrocystis: x from its float to the tip, y across. No middle rib: ridges and hollows run lengthwise, meet and part again."""
+    n = H - BODY; run = lambda fx, fy, q: 1 - np.abs(2 * noise(W, n, fx, fy, k.seed + q, 4) - 1)
+    ridge = ease(.72, .98, run(9, 11, 300)); small = ease(.70, .98, run(22, 26, 301)); broad = noise(W, n, 5, 5, k.seed + 302, 3); r = np.clip(.42 + .34 * ridge + .16 * small + .22 * (broad - .5), 0, 1)
+    old = ease(.60, .74, noise(W, n, 16, 9, k.seed + 303, 4) + .20 * ease(.75, 1, X)); crust = ease(.24, .15, cells(W, n, 70, 16, k.seed + 304)[0]) * ease(.60, .68, noise(W, n, 8, 5, k.seed + 305, 2))      # moss animals in small pale discs
+    c = mixc(np.broadcast_to(rgb(*young), (n, W, 3)), rgb(*ripe), np.clip(.25 + .9 * (r - .35) + .5 * (broad - .5) + .25 * X, 0, 1)); c = mixc(c, rgb(*old_), old * .6); c = mixc(c, rgb(*moss), crust * .55)
+    k.fin = c * (1 + .22 * (noise(W, n, 120, 40, 7, 2) - .5))[..., None]; k.fr = r + .05 * crust; k.fg = .62 - .25 * old - .3 * crust; k.ft = np.clip(.95 - .35 * (r - .3) - .5 * old - .5 * crust, 0, 1); return k
+
+
+def kelp_form(near):  # the same plant twice: `near` for a camera among its blades, the other for all distances past that
+    m = Mesh(); H1 = 14.0; r = np.random.default_rng(3); s = np.linspace(0, 1, 90 if near else 40); nt, ne, na = (25, 7, 8) if near else (9, 5, 5); stalk = lambda a, b: along(a * .5, b)
     for g in range(3):
-        a = 2.1 * g; st = np.stack([.10 * math.cos(a) + .5 * s * math.cos(a) + .15 * np.sin(s * 9 + g), H1 * (1 - .12 * g) * s, .10 * math.sin(a) + .5 * s * math.sin(a) + .15 * np.cos(s * 8 + g)], -1); tube(m, st, .009, 5, flex=[0, 1])
-        for i in range(46): u = .05 + .94 * i / 46; c = np.array([np.interp(u, s, st[:, j]) for j in range(3)]); b = 2.4 * i + g; d = np.array([math.cos(b), .35, math.sin(b)]); l = .55 + .25 * r.random(); t = np.linspace(0, 1, 8); w = .10 * np.sin(np.clip(t * .93 + .07, 0, 1) * math.pi)**.7; x = np.array([-math.sin(b), .3, math.cos(b)]); q = c + d[None] * (l * t)[:, None] - np.stack([0 * t, .30 * l * t**2, 0 * t], -1); e = np.linspace(-1, 1, 4); p = q[:, None] + x * (w[:, None] * e[None])[..., None] + np.array([0, 1, 0]) * (.02 * np.sin(t * 16)[:, None] * e[None])[..., None]; m.grid(p, fin_uv(*np.broadcast_arrays(np.abs(e)[None], t[:, None])), np.broadcast_to(u + 0 * t[:, None], (8, 4)), 2); tube(m, c + d[None] * (np.linspace(0, .09, 5))[:, None], [.005, .022, .027, .020, .004], 6, flex=[u, u])
-    return m, k, (1, .3, .08)
+        a = 2.1 * g; st = np.stack([.10 * math.cos(a) + .5 * s * math.cos(a) + .15 * np.sin(s * 9 + g), H1 * (1 - .12 * g) * s, .10 * math.sin(a) + .5 * s * math.sin(a) + .15 * np.cos(s * 8 + g)], -1); tube(m, st, .0065 * (1.25 - .5 * s), 10 if near else 5, stalk, flex=[0, 1])
+        for i in range(46):
+            u = .05 + .94 * i / 46; c = np.array([np.interp(u, s, st[:, j]) for j in range(3)]); b = 2.4 * i + g; l = .45 + .35 * r.random(); wide = (.055 + .035 * r.random()) * (.8 + .4 * l); f = r.random(6) * 6.283; d = np.array([math.cos(b), .45 + .35 * math.sin(f[5]), math.sin(b)]); d /= np.linalg.norm(d)
+            # A short stalk, the float as a smooth pear, and the blade that grows out of its end.
+            q = np.linspace(0, 1, 9 if near else 6); body_ = np.interp(q, [0, .16, .28, .42, .58, .74, .88, 1], [.0024, .0024, .0062, .0125, .0145, .0115, .0055, .003]); long = .085; tube(m, c + d * (q * long)[:, None], body_, na, lambda a, b: along(.55 + a * .4, b), flex=[u, u], cap=False)
+            t = np.linspace(0, 1, nt); e = np.linspace(-1, 1, ne); w = wide * np.interp(t, [0, .05, .14, .30, .50, .70, .86, .95, 1], [.05, .30, .66, .94, 1, .84, .52, .24, .02]); drop = .34 + .20 * math.sin(f[0]); path = c + d * (long * .97 + l * t)[:, None]; path[:, 1] -= drop * l * t**2; side = np.array([-math.sin(b), 0, math.cos(b)]); path += side * (.05 * l * np.sin(t * 3.4 + f[1]) * t)[:, None]
+            ahead = np.gradient(path, axis=0); ahead /= np.linalg.norm(ahead, axis=1)[:, None]; turn = .35 * math.sin(f[2]) + .55 * np.sin(t * 2.6 + f[3]) * t; x0 = side - ahead * (ahead @ side)[:, None]; x0 /= np.linalg.norm(x0, axis=1)[:, None]; z0 = np.cross(ahead, x0); x = x0 * np.cos(turn)[:, None] + z0 * np.sin(turn)[:, None]; z = np.cross(ahead, x)
+            # Folds: the blade is a shallow trough, and its rims are longer than its middle, so they go up and down, each in its own time.
+            T, E = np.meshgrid(t, e, indexing="ij"); rim = np.abs(E)**2.2; own = np.where(E > 0, f[4], f[5]); lift = w[:, None] * (.20 * E**2 - .06) + ease(.02, .25, T) * ease(1.02, .8, T) * wide * rim * (.22 * np.sin(T * l * 24 + own) + .08 * np.sin(T * l * 43 + 2 * own)) + .06 * w[:, None] * np.sin(E * 5 + T * 7 + f[1])
+            m.grid(path[:, None] + x[:, None] * (w[:, None] * E)[..., None] + z[:, None] * lift[..., None], fin_uv(T, (E + 1) / 2), np.broadcast_to(u + .10 * T, T.shape), 7)
+    return m
+
+
+@kind
+def kelp():  # stands in until Terra grows it: Macrocystis pyrifera, stalks with blades and floats. Kind 7: a blade, its toothed edge is cut in the shader
+    canvas(3); k = Skin((.17, .105, .010), (.23, .145, .015), (.32, .21, .022), turn=(.4, .8), gloss=.62, deep=.0045, rough=.05, thin=.45); frond(k); return kelp_form(False), k, (kelp_form(True), 1, .3, .08)
 
 
 @kind
 def seagrass():  # stands in until Terra grows it: Posidonia oceanica
-    k = Skin((.05, .09, .02), (.05, .09, .02), (.05, .09, .02), deep=.0006); k.leaf((.045, .095, .018), (.11, .13, .035), (.20, .13, .06), ribs=7, wavy=0); m = Mesh(); r = np.random.default_rng(1); t = np.linspace(-.2, 1, 17); g = np.maximum(t, 0)  # below 0: roots in the sand, y = 0 is the bed
+    k = Skin((.05, .09, .02), (.05, .09, .02), (.05, .09, .02), deep=.0006); k.leaf((.045, .095, .018), (.11, .13, .035), (.20, .13, .06), ribs=7, wavy=0); m = Mesh(); r = np.random.default_rng(1); t = np.concatenate([np.linspace(-.2, .93, 16), [.965, .988, 1]]); g = np.maximum(t, 0); wide = .0048 * np.sqrt(np.clip(1 - np.clip((g - .93) / .072, 0, 1)**2, .02, 1)); n = len(t)  # a leaf ends round; below 0: roots in the sand, y = 0 is the bed
     for s in range(9):  # shoots, five or six leaves from one sheath each: a leaf alone in the sand looks cut off
         a = 2.4 * s; o = .32 * math.sqrt((s + .3) / 9); at = np.array([o * math.cos(a), o * math.sin(a)]) + r.normal(0, .02, 2); w = r.random() * 6.28
         for q in range(5 + s % 2):
             l = .45 + .35 * r.random(); b = w + r.normal(0, .35); lean = r.normal(0, .22, 2); side = (q - 2.3) * .0035; f = np.array([-math.sin(w), math.cos(w)]) * side; out = 1 + 5 * np.minimum(g, .3)
-            c = np.stack([at[0] + f[0] * out + lean[0] * l * g**2, l * t * (1 - .12 * g), at[1] + f[1] * out + lean[1] * l * g**2], -1); x = np.array([math.cos(b), 0, math.sin(b)]) * .0048; p = np.stack([c - x * (1 - .5 * g**6)[:, None], c + x * (1 - .5 * g**6)[:, None]], 1)
-            m.grid(p, fin_uv(*np.broadcast_arrays(np.array([0, 1.])[None], g[:, None])), np.broadcast_to(g[:, None], (17, 2)), 2)
-        h = np.array([-.09, -.02, .025, .055, .075]); e = np.array([.010, .013, .011, .008, .005]); u = np.linspace(0, 2 * math.pi, 7)  # the brown sheath of old leaf bases, half in the sand
+            c = np.stack([at[0] + f[0] * out + lean[0] * l * g**2, l * t * (1 - .12 * g), at[1] + f[1] * out + lean[1] * l * g**2], -1); own = 6.283 * (.618 * (6 * s + q) % 1); turn = b + .9 * g * np.sin(own + 2.2 * g); x = np.stack([np.cos(turn), 0 * g, np.sin(turn)], -1); z = np.stack([-np.sin(turn), 0 * g, np.cos(turn)], -1)
+            c += z * (.018 * g * np.sin(own + 5 * g))[:, None]; e = np.array([-1., 0, 1]); p = c[:, None] + x[:, None] * (wide[:, None] * e)[..., None] + z[:, None] * (.0011 * (1 - e**2) + 0 * wide[:, None])[..., None]      # a shallow trough that turns on its way up
+            m.grid(p, fin_uv(*np.broadcast_arrays((e[None] + 1) / 2, g[:, None])), np.broadcast_to(g[:, None], (n, 3)), 2)
+        h = np.array([-.18, -.02, .025, .055, .075]); e = np.array([.010, .013, .011, .008, .005]); u = np.linspace(0, 2 * math.pi, 7)  # the brown sheath of old leaf bases, half in the sand
         p = np.stack([at[0] + e[:, None] * np.cos(u), np.repeat(h[:, None], 7, 1), at[1] + e[:, None] * np.sin(u)], -1); m.grid(p, fin_uv(*np.broadcast_arrays((u / 6.2832)[None], np.linspace(1, .93, 5)[:, None])), np.zeros((5, 7)), 2)
     return m, k, (1, .4, .12)
 
@@ -1015,7 +1036,7 @@ def plan_frond():  # a water plant of fronds, one metre tall
 
 @kind
 def plan_tall():  # fronds of a plant taller than three metres: its leaves do not grow with it. 14 metres, like the kelp
-    k = plan_skin(); k.deep = .012; k.leaf((.80, .10, .0), (.95, .16, .0), (.30, .30, .0)); return kelp(k)
+    canvas(3); k = plan_skin(); k.deep = .0045; frond(k, (.72, .08, .0), (.97, .16, .0), (.30, .22, .0), (.60, .30, .12)); return kelp_form(False), k, (kelp_form(True), 1, .3, .08)
 
 
 @kind
@@ -1031,7 +1052,7 @@ if __name__ == "__main__":
     for name in sys.argv[2:] or KINDS:
         FINE = 1.0; canvas(2); m, skin, levels = KINDS[name]()
         if name not in REMESHED:
-            levels = [m]
+            levels = [x for x in levels if isinstance(x, Mesh)] + [m]      # a model for the nearest metres comes before the rest
             for FINE in (.5, .25): levels.append(KINDS[name]()[0])
             FINE = 1.0
         save(out, name, m, skin, levels)
