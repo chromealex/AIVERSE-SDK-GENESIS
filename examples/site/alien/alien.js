@@ -125,7 +125,7 @@ window.GenesisAlien = async o => {
   }
   /// Where one hides from it (examples/world/Refuge.h): before the gate, or in the hall behind it, on whose axis the camera looks in. The clock stays as it is here too.
   function shelter(mine, d) {
-    const q = systems.flatMap(k => k.planets).find(k => k.id === mine.world.id).refuge, p = mine.spots.querySelector('p'), inside = d[0] === 'hall', R = Math.PI / 180, on = inside ? 14 : 0, m = mine.world.radiusKm * 1000 * R; if (p) p.textContent = T(d[3]);
+    const q = systems.flatMap(k => k.planets).find(k => k.id === mine.world.id).refuge, p = mine.spots.querySelector('p'), inside = d[0] === 'hall', R = Math.PI / 180, on = inside ? 45 : 0, m = mine.world.radiusKm * 1000 * R; if (p) p.textContent = T(d[3]);
     const to = { lat: q.lat + on * Math.cos(q.turn * R) / m, lon: q.lon + on * Math.sin(q.turn * R) / m / Math.cos(q.lat * R) }; last = { file: d[0], mine, to };
     mine.view.go({ ...to, heading: q.turn - (inside ? 0 : 15), distance: inside ? 26 : innerWidth < innerHeight ? 80 : 52, tilt: inside ? 84 : 86 }); return true;
   }
