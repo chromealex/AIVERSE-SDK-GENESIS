@@ -198,7 +198,9 @@ let telling=null,curtain=null;function darken(at,again){
   // Opened by its link, the film may not sound before a press: a word says so, and that press begins the first screen anew, with the voice, instead of turning the page.
   const mute=()=>{const c=mine.sound;return !!c&&c.state!=='running'&&said&&!silent()&&!mine.read;},ask=document.createElement('p'),first=p.textContent;ask.style.cssText='position:absolute;left:0;right:0;bottom:max(9vh,calc(28px + env(safe-area-inset-bottom)));margin:0;padding:0 28px;text-align:center;font-size:16px;color:#f6f8fcb0;opacity:0;transition:opacity .5s';ask.textContent=T('Нажмите, чтобы включить звук');el.append(ask);
   const asked=setInterval(()=>{if(curtain!==mine)return void clearInterval(asked);const on=mute()&&performance.now()-mine.since>1500;ask.style.opacity=on?1:0;el.style.cursor=on?'pointer':'default';},200);
-  function press(){if(!mute()||mine.anew){mine.passed=true;return;}mine.anew=true;Promise.race([mine.sound.resume().catch(()=>{}),nap(600)]).then(()=>{mine.back=mine.sound.state==='running';mine.anew=mine.back;mine.passed=true;});}el.onclick=press;
+  // The sound may already run by the time of the click: what counts is whether it was silent when the finger came down.
+  let held=false;el.addEventListener('pointerdown',()=>{held=mute();});
+  function press(){const dumb=held||mute();held=false;if(!dumb||mine.anew){mine.passed=true;return;}mine.anew=true;Promise.race([mine.sound.resume().catch(()=>{}),nap(600)]).then(()=>{mine.back=mine.sound.state==='running';mine.anew=mine.back;mine.passed=true;});}el.onclick=press;
   // The teller reads both screens too (universe-voice/<language>/t0.mp3 and t1.mp3, docs/cosmos.md): a screen stays until he is done. No sound, no waiting.
   let page=-1,spoken=null,until=0;
   const takes=[0,1].map(i=>{const b=said&&voiced()['t'+i];return b?b.then(b=>b&&new Promise((ok,no)=>mine.sound.decodeAudioData(b.slice(0),ok,no))).catch(()=>null):null;});
