@@ -3,45 +3,16 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/project-thread-96xe60]
-    paths: ['.github/workflows/windows-start.yml', 'tools/bench/windows_start.mjs']
+    paths: ['.github/workflows/windows-start.yml', 'tools/bench/tmp/**']
 permissions:
   contents: read
 jobs:
-  open:
+  try:
     runs-on: windows-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chrome]
-        query: ['', '?lean=1', '?instant=1&sea=0']
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/bench }
       - run: npm install --no-save playwright
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
-      - run: node tools/bench/windows_start.mjs "https://chromealex.github.io/AIVERSE-SDK-GENESIS/${{ matrix.query }}" ${{ matrix.browser }} 60 out
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: 'start-${{ strategy.job-index }}', path: out }
-  # Published builds of before, served by the machine itself: since when does it fail?
-  before:
-    runs-on: windows-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        site: [44f5dc44, 29f95f23, 9f5c5018]
-    steps:
-      - uses: actions/checkout@v4
-        with: { path: tools, sparse-checkout: tools/bench }
-      - uses: actions/checkout@v4
-        with: { path: site, ref: gh-pages, fetch-depth: 40 }
-      - run: git -C site checkout -q ${{ matrix.site }}
-      - run: npm install --no-save playwright
-        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
-      - shell: pwsh
-        run: |
-          Start-Process python -ArgumentList '-m','http.server','8010','-d','site' -WindowStyle Hidden
-          Start-Sleep 4
-          node tools/tools/bench/windows_start.mjs http://localhost:8010/ chrome 60 out
+      - run: node tools/bench/tmp/try.mjs
