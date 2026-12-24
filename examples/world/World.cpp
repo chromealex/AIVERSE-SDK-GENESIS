@@ -1184,6 +1184,7 @@ public:
     /// One frame of it. Where it comes down on land the walker takes over; high above, the camera that circles.
     void soar(double dt) {
         const int i=dive.body(); const double R=space.bodies[std::size_t(i)].radius, was=dive.height(); const bool sea=extra[std::size_t(i)].sea && !sunken(i,dive.direction());
+        if (dive.awaiting() && ground.settled(i,dive.direction(),R,dive.height())) dive.settled();
         dive.wet(sea); dive.step(dt,R,[&](Vec d) { return solidAt(i,d); },[&](Vec p) { return outOfIce(i,p); });
         const auto t=dive.axes(); pose_={i,dive.eye(R),{t.right,t.up,t.back}};
         if (dive.arrived() && after_.what) { const After q=after_; hold(); if (q.what==1) course.rise(); else course.fly(worlds,q.body,q.spot); course.step(worlds,0); return; }
@@ -1310,8 +1311,10 @@ public:
         later.waited+=std::min(dt,.5); if ((share<.98 || (wrecks && later.body==wrecks->body() && wrecks->ready()<1)) && later.waited<4) return;
         // Without the water's own layer or any bed at all there is nowhere to dive yet; a first visit waits for them, not forever.
         double known=0; if ((!undersea || !ground.height(later.body,later.to,space.bodies[std::size_t(later.body)].radius,known)) && later.waited<40) return;
-        later.on=false; const double bed=brinkAt(later.body,later.to); if (!undersea || dive.on() || !extra[std::size_t(later.body)].sea || bed>Dive::kShallow) return;
-        after_={}; dive.start(later.body,later.to,-clampd(later.depth,.35,-bed-.4),later.heading,later.look,true,bed); dive.lead(-std::max(later.depth,.35)); dirty=true;
+        // The first bed is a guess from wide pieces: over the Great Blue Hole 3 m of water instead of 124. The depth that was named is the better word until the true one is here.
+        const double R=space.bodies[std::size_t(later.body)].radius, deep=std::max(later.depth,.35); const bool sure=ground.settled(later.body,later.to,R,-deep);
+        later.on=false; const double bed=brinkAt(later.body,later.to); if (!undersea || dive.on() || !extra[std::size_t(later.body)].sea || (sure && bed>Dive::kShallow)) return;
+        after_={}; dive.start(later.body,later.to,sure ? -clampd(deep,.35,-bed-.4) : -deep,later.heading,later.look,true,sure ? bed : std::min(bed,-deep-1.5)); dive.lead(-deep); if (!sure) dive.await(); dirty=true;
     }
 
     // ---- another age of the whole system (Era.h): the star, the orbits, who is there
@@ -1908,7 +1911,7 @@ public:
         }
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
-        const double R=space.bodies[std::size_t(near)].radius, solid=submerged ? under(near,dir) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Station || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir,length(to[std::size_t(near)])) : 0;
+        const double R=space.bodies[std::size_t(near)].radius, solid=submerged ? dive.awaiting() ? dive.bed() : under(near,dir) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Station || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir,length(to[std::size_t(near)])) : 0;
         // The floor of another age keeps the camera off its coarse maps; the height is told from the true ball.
         altitude=length(to[std::size_t(near)])-R-(near==aged ? 0 : solid); footing=near==aged ? 0 : solid;
         const bool indoors=deck_.on() && near==stationOf; if (indoors) altitude=std::max(-deck_.eye().x,1.);
