@@ -18,6 +18,8 @@
 #include "Microfauna.h"
 #include "Sapience.h"
 #include "Coat.h"
+#include "WildFlora.h"
+#include "Wildlife.h"
 #include "ExoplanetReply.h"
 #include "engine/platform/PluginJson.h"
 #include "engine/platform/Plugins.h"
@@ -656,6 +658,162 @@ std::string biomesReply(const std::string& args) {
     return "{\"schema\":1,\"experiment\":\"biomes\",\"preset\":\""+preset+"\","+biome::json(atlas,x.full).substr(1);
 }
 
+std::string base64(const std::string& bytes) {
+    static constexpr char digits[]="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.reserve((bytes.size()+2)/3*4);
+    for (std::size_t i=0;i<bytes.size();i+=3) {
+        std::uint32_t v=0;
+        for (std::size_t k=0;k<3;++k) v=v<<8|(i+k<bytes.size() ? std::uint32_t(static_cast<unsigned char>(bytes[i+k])) : 0u);
+        for (std::size_t k=0;k<4;++k) out.push_back(i+k>bytes.size() ? '=' : digits[v>>(18-6*k)&63]);
+    }
+    return out;
+}
+
+Value draftMesh(const wildlife::Draft& d,int body) {
+    // The layout of a Studio draft mesh: whole numbers, and a colour for every face by its part.
+    auto positions=Value::array(), faces=Value::array(), owners=Value::array(), parts=Value::array();
+    for (float x : d.positions) positions.push(Value::number(static_cast<long long>(std::llround(double(x)*10000))));
+    for (auto i : d.index) faces.push(Value::number(static_cast<long long>(i)));
+    std::map<int,int> palette;
+    for (const auto& c : d.colours) {
+        const auto [at,fresh]=palette.try_emplace((c[0]>>4)<<8|(c[1]>>4)<<4|(c[2]>>4),int(palette.size()));
+        if (fresh) {
+            auto part=Value::object(), rgb=Value::array();
+            for (auto x : c) rgb.push(Value::number(int(std::lround((int(x>>4)*16+8)/.255))));
+            part.set("id",Value::string("tone"+std::to_string(at->second))).set("role",Value::string("hide")).set("colorPermille",std::move(rgb));
+            parts.push(std::move(part));
+        }
+        owners.push(Value::number(at->second));
+    }
+    auto v=Value::object();
+    v.set("number",Value::number(body)).set("scale",Value::number(10000)).set("vertices",Value::number(static_cast<long long>(d.positions.size()/3)))
+     .set("triangles",Value::number(static_cast<long long>(d.colours.size()))).set("positions",std::move(positions)).set("faces",std::move(faces))
+     .set("faceParts",std::move(owners)).set("parts",std::move(parts));
+    return v;
+}
+
+// Generated animals of a planet (Wildlife.h): the list of kinds, and one of them as a .glb when `body` names it.
+Value wildlifeReply(const std::string& args) {
+    Value obj;
+    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    wildlife::Options o;
+    int body=0, texture=512;
+    bool draft=false;
+    auto rest=Value::object();
+    for (const auto& [key,v] : obj.obj) {
+        if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
+        if (key=="seed") o.seed=std::uint64_t(integerKey(v,"seed",0,4294967295LL));
+        else if (key=="most") o.most=int(integerKey(v,"most",1,32));
+        else if (key=="sea") o.sea=integerKey(v,"sea",0,1)==1;
+        else if (key=="people") o.people=integerKey(v,"people",0,1)==1;
+        else if (key=="waterMm") o.waterM=double(integerKey(v,"waterMm",0,20000000))/1000;
+        else if (key=="body") body=int(integerKey(v,"body",1,999));
+        else if (key=="draft") draft=integerKey(v,"draft",0,1)==1;
+        else if (key=="texture") texture=int(integerKey(v,"texture",128,2048));
+        else rest.set(key,v);
+    }
+    std::string preset;
+    const auto planet=biomePlanet(plugins::json::dump(rest),preset);
+    const auto in=wildlife::input(planet,o.seed);
+    const auto kinds=wildlife::kinds(in,o);
+    const auto whole=[](double x) { return Value::number(static_cast<long long>(wildlife::detail::digits(x))); };
+    auto list=Value::array();
+    const wildlife::Kind* wanted=nullptr;
+    for (const auto& k : kinds) {
+        auto v=plugins::json::parseOr(bodyplan::json(k.plan));
+        v.set("number",Value::number(k.number)).set("description",Value::string(k.description)).set("way",Value::string(k.way))
+         .set("groupMin",Value::number(k.least)).set("groupMax",Value::number(k.most)).set("speedMmS",whole(k.speed*1000))
+         .set("heightMm",whole(k.heightM*1000));
+        if (!k.like.empty()) v.set("like",Value::string(k.like));
+        if (k.land) v.set("warmFromC",Value::number(int(std::max(-100.,k.warmFrom)))).set("warmToC",Value::number(int(std::min(100.,k.warmTo))))
+                     .set("coverFromPermille",Value::number(int(std::lround(k.coverFrom*1000)))).set("coverToPermille",Value::number(int(std::lround(k.coverTo*1000))));
+        list.push(std::move(v));
+        if (k.number==body) wanted=&k;
+    }
+    auto result=Value::object();
+    result.set("schema",Value::number(1)).set("experiment",Value::string("wildlife")).set("preset",Value::string(preset))
+          .set("seed",Value::number(static_cast<long long>(o.seed))).set("kinds",std::move(list));
+    if (body) {
+        if (!wanted) throw std::invalid_argument("No kind with body "+std::to_string(body)+" on this planet; see kinds[].number");
+        if (draft) {
+            result.set("mesh",draftMesh(wildlife::draft(*wanted),body));
+            return result;
+        }
+        const auto b=wildlife::body(*wanted,texture);
+        auto clips=Value::array(), gaits=Value::array();
+        for (const auto& c : b.clips) clips.push(Value::string(c));
+        for (const auto& [name,speed] : b.gaits) {
+            auto g=Value::object();
+            g.set("name",Value::string(name)).set("speedMmS",whole(speed*1000));
+            gaits.push(std::move(g));
+        }
+        auto v=Value::object();
+        v.set("number",Value::number(body)).set("clips",std::move(clips)).set("gaits",std::move(gaits)).set("faces",Value::number(b.faces))
+         .set("hipMm",whole(b.hip*1000)).set("glb",Value::string(base64(b.glb)));
+        result.set("body",std::move(v));
+    }
+    return result;
+}
+
+// Generated plants of a planet (WildFlora.h): the list, and any of them as a .glb.
+Value wildfloraReply(const std::string& args) {
+    Value obj;
+    if (args.size()>1024 || !plugins::json::parse(args,obj) || !obj.isObject())
+        throw std::invalid_argument("Expected a JSON object up to 1024 bytes");
+    wildflora::Options o;
+    int body=0, texture=512, variant=0;
+    bool draft=false;
+    auto rest=Value::object();
+    for (const auto& [key,v] : obj.obj) {
+        if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter");
+        if (key=="seed") o.seed=std::uint64_t(integerKey(v,"seed",0,4294967295LL));
+        else if (key=="most") o.most=int(integerKey(v,"most",1,32));
+        else if (key=="body") body=int(integerKey(v,"body",1,999));
+        else if (key=="variant") variant=int(integerKey(v,"variant",0,7));
+        else if (key=="draft") draft=integerKey(v,"draft",0,1)==1;
+        else if (key=="texture") texture=int(integerKey(v,"texture",128,2048));
+        else rest.set(key,v);
+    }
+    std::string preset;
+    const auto planet=biomePlanet(plugins::json::dump(rest),preset);
+    const auto kinds=wildflora::kinds(planet,o);
+    const auto whole=[](double x) { return Value::number(static_cast<long long>(wildlife::detail::digits(x))); };
+    const auto colour=[](creature::V c) {
+        auto a=Value::array();
+        for (auto x : wildlife::detail::colour(c)) a.push(Value::number(static_cast<long long>(x)));
+        return a;
+    };
+    auto list=Value::array();
+    const wildflora::Kind* wanted=nullptr;
+    for (const auto& k : kinds) {
+        auto v=Value::object();
+        v.set("number",Value::number(k.number)).set("layer",Value::string(k.layer)).set("description",Value::string(k.description))
+         .set("heightMm",whole(k.heightM*1000)).set("crownMm",whole(k.wideM*1000)).set("sharePermille",Value::number(int(std::lround(k.share*1000))))
+         .set("warmFromC",Value::number(int(std::lround(k.warmFrom)))).set("warmToC",Value::number(int(std::lround(k.warmTo))))
+         .set("rainFromMm",whole(k.rainFrom)).set("rainToMm",whole(k.rainTo)).set("open",Value::number(k.open))
+         .set("leafPermille",colour(k.leaf)).set("stemPermille",colour(k.stem));
+        list.push(std::move(v));
+        if (k.number==body) wanted=&k;
+    }
+    auto result=Value::object();
+    result.set("schema",Value::number(1)).set("experiment",Value::string("wildflora")).set("preset",Value::string(preset))
+          .set("seed",Value::number(static_cast<long long>(o.seed))).set("kinds",std::move(list));
+    if (!body) return result;
+    if (!wanted) throw std::invalid_argument("No kind with body "+std::to_string(body)+" on this planet; see kinds[].number");
+    if (draft) {
+        result.set("mesh",draftMesh(wildflora::draft(*wanted,variant),body));
+        return result;
+    }
+    const auto b=wildflora::body(*wanted,texture,variant);
+    auto v=Value::object();
+    v.set("number",Value::number(body)).set("faces",Value::number(b.faces)).set("heightMm",whole(b.tall*1000)).set("crownMm",whole(b.wide*1000))
+     .set("glb",Value::string(base64(b.glb)));
+    result.set("body",std::move(v));
+    return result;
+}
+
 // The planet's history: evolution in every biome, catastrophes, the tree of life.
 std::string historyReply(const std::string& args) {
     HistoryArgs x;
@@ -1286,6 +1444,8 @@ class GenesisPlugin final : public plugins::NativePlugin {
             if (method=="depths") return ok(depthsReply(args));
             if (method=="microfauna") return ok(microfaunaReply(args));
             if (method=="sapience") return ok(plugins::json::dump(sapienceReply(args)));
+            if (method=="wildlife") return ok(plugins::json::dump(wildlifeReply(args)));
+            if (method=="wildflora") return ok(plugins::json::dump(wildfloraReply(args)));
             if (method=="coat") return ok(coatReply(args));
             if (method=="plantplan") return ok(plugins::json::dump(plantplanReply(read(args,true,true,true))));
             if (method=="world") {
