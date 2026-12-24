@@ -20,6 +20,7 @@ namespace gfx=aiverse::gfx;
 class RidgerLayer final : public Layer {
 public:
     static constexpr double kSeen=7000, kGone=10000;        // metres from the eye to the middle of a ring
+    static constexpr double kPatience=5;                    // seconds before it comes out, once there is something to see
     /// sun: bindSun() of Shade.h. ground: height of the ground that is drawn, NAN where there is none yet.
     RidgerLayer(std::function<void()> sun, std::function<const Air*(int)> air, std::function<double(int, Vec)> ground, bool lean=false) : sun_(std::move(sun)), air_(std::move(air)), ground_(std::move(ground)), lean_(lean) {}
     const char* name() const override { return "ridger"; }
@@ -30,14 +31,15 @@ public:
     /// Something of it is in the picture: it needs one after another.
     bool moves() const { return shown_; }
     bool made() const { return points_.valid(); }
-    void run(double dt) { clock_+=dt; }
+    /// Who was called to meet it and is still on the way, or sees no sand yet, is waited for under the sand.
+    void run(double dt) { if (called_>0 && !shown_) { dt=std::min(dt,std::max(called_-kPatience,0.)); called_=std::max(called_-dt,kPatience); } else called_=0; clock_+=dt; }
     double nose() const { return clock_*planet::Ridger::kSpeed; }
 
     struct Meet { double lat, lon, heading; };
     /// Where to look at it from: the first of its places, the eye beside the ring. It comes out `seconds` from now at the leap nearer to that eye, unless somebody watches it already.
     bool meet(double seconds, Meet& m) {
         if (body_<0 || places_.empty()) return false;
-        if (!shown_) clock_+=way_.wrap(way_.leap(1)-planet::Ridger::gate()-seconds*planet::Ridger::kSpeed-nose())/planet::Ridger::kSpeed;
+        if (!shown_) clock_+=way_.wrap(way_.leap(1)-planet::Ridger::gate()-seconds*planet::Ridger::kSpeed-nose())/planet::Ridger::kSpeed, called_=seconds;
         // Leaps are at a quarter of the ring and at three quarters, north and south of the middle: from the south both are seen from the side.
         m={places_[0][0],places_[0][1],0}; return true;
     }
@@ -181,7 +183,7 @@ private:
         land_=std::vector<double>(); grains_=std::vector<Grain>(); at_=std::vector<Vec>(); puffs_=std::vector<Puff>(); place_=-1;
     }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; std::function<double(int, Vec)> ground_; bool lean_=false, shown_=false, out_=false, broken_=false, waits_=false; int body_=-1, place_=-1, next_=0; double radius_=1, clock_=0, ready_=1; float sand_[3]{.54f,.375f,.205f};
+    std::function<void()> sun_; std::function<const Air*(int)> air_; std::function<double(int, Vec)> ground_; bool lean_=false, shown_=false, out_=false, broken_=false, waits_=false; int body_=-1, place_=-1, next_=0; double radius_=1, called_=0, clock_=0, ready_=1; float sand_[3]{.54f,.375f,.205f};
     planet::Ridger way_; std::vector<std::array<double,2>> places_; Vec up_{0,1,0}, middle_; std::array<Vec,kSpine> spine_; std::array<double,kSpine> lift_{}; std::vector<double> land_; std::vector<Grain> grains_; std::vector<Vec> at_; std::vector<Puff> puffs_; std::string error_;
     gfx::BufferHandle points_, index_, heap_, heapIndex_; std::uint32_t count_=0, heapCount_=0; std::vector<gfx::ShaderHandle> shaders_; gfx::PipelineHandle bodyPipe_, castPipe_, heapPipe_, dustPipe_;
 
