@@ -157,8 +157,9 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
         const auto kind=text(a[1]), name=text(a[0]), sub=text(a[2]); if (kind=="water" || name=="funicular" || name=="monorail") return;
         Road r; r.way=kind=="rail" ? name=="tram" ? Tram : Rail : pick(ways,name,Service); r.metro=name=="subway" || name=="light_rail"; r.siding=sub=="siding" || sub=="yard" || sub=="spur"; r.link=sub=="link" || text(a[4]).find("is_link")!=std::string_view::npos; r.crossing=sub=="crosswalk";
         r.wide=usual[r.way]*((r.link || sub=="sidewalk") && r.way<Footway ? .6f : 1.f);
-        if (const auto w=text(a[6]), key=std::string_view("\"value\":"); w.find(key)!=w.npos) { const double v=std::atof(std::string(w.substr(w.find(key)+key.size(),12)).c_str()); if (v>.5 && v<60) r.wide=float(v); }
+        bool given=false; if (const auto w=text(a[6]), key=std::string_view("\"value\":"); w.find(key)!=w.npos) { const double v=std::atof(std::string(w.substr(w.find(key)+key.size(),12)).c_str()); if (v>.5 && v<60) r.wide=float(v), given=true; }
         const auto surface=text(a[3]); r.earth=surface.find("gravel")!=surface.npos || surface.find("dirt")!=surface.npos || surface.find("unpaved")!=surface.npos; r.paved=surface.find("paving_stones")!=surface.npos;
+        if (r.earth && !given && r.way>=Motorway && r.way<=Service) r.wide=std::min(r.wide,7.f);      // a main road of a park is a dirt road all the same, not four lanes
         // Bridges and tunnels: {"between":[a,b],"values":["is_bridge"]}; without `between` it is the whole of it.
         struct Part { double a, b; bool bridge, gone, below; }; std::vector<Part> parts; std::vector<double> cuts{0,1};
         for (const auto rules:{text(a[4]),text(a[5])}) for (std::size_t p=rules.find('{');p!=rules.npos;p=rules.find('{',p+1)) {
