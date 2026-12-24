@@ -192,8 +192,8 @@ async function city(body, kind, detail, x, y, task) {
   const px = x, py = y; if (kind === 5 && !detail) { x >>= 2; y >>= 2; }      // the nearest houses go by sixteenths of a cell
   // Heights and map must both be here in the same moment: while one is waited for, another job may push the other out, and a deck on coarser
   // heights than the ground around it lies in the ground.
-  // Plain houses wait six seconds for their heights and no longer: finer ones take their place.
-  const late = kind === 5 && detail === 2 ? new Promise(ok => setTimeout(ok, 6000, true)) : null;
+  // Plain houses wait two and a half seconds for their heights and no longer: on a phone one stood over bare ground for ten. Finer ones take their place.
+  const late = kind === 5 && detail === 2 ? new Promise(ok => setTimeout(ok, 2500, true)) : null;
   for (let i = 0; i < 9; i++) {
     if (!g._world_town_known(x, y)) { const key = x + '-' + y; let t = towns.get(key); if (!t) { t = town(body, x, y, turnOf(task)).finally(() => towns.delete(key)); towns.set(key, t); } await t; if (task.off) throw OFF; }
     const list = measured[body] && performance.now() > quiet ? g.UTF8ToString(g._world_town_lacks(bodies[body], x, y, kind === 4 || kind === 9 || detail === 1 ? 1 : late ? 2 : 0)).split('\n').filter(Boolean) : [];

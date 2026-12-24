@@ -660,6 +660,7 @@ async function mount(canvas, o) {
           const i = await pixels(HERE + 'plants/' + p + '.webp', o.lean ? 1024 : undefined);      // whole they are 22 megabytes each with their smaller copies
          await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, p === q.bark ? 1 : 0)))); }))]);
       await gently(() => heapText(JSON.stringify({ name, ...q }), t => heap(new Uint8Array(bin), a => M._world_wood_model(t, a, bin.byteLength))));
+      while (await gently(() => heapText(name, n => { const t = performance.now(); let left; do left = M._world_wood_more(n); while (left && canvas.getContext('webgl2').calm && performance.now() - t < 5); return left; })));      // a mesh in a picture, a few milliseconds of them while the eye rests
     })));
     M._world_wood_start(body);
   }
@@ -1109,6 +1110,8 @@ async function mount(canvas, o) {
     /// Named places of a body: [{lat, lon, ...}], replaced by the next call; spotted(): those in sight, {i: its number, x, y in shares of the page, strength, metres}.
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },
     spotted() { const n = (this.placed || []).length; if (!n) return []; const p = M._world_spotted() >> 2, out = []; for (let i = 0; i < n; i++) { const [x, y, strength, metres] = M.HEAPF32.subarray(p + i * 4, p + i * 4 + 4); if (strength > .05) out.push({ i, x, y, strength, metres }); } return out; },
+    /// The place {lat, lon} of a body over which another one of its system stands now: a moon in the sky is looked for from there. Null: one of them is not in the scene.
+    facing(id, other) { const a = names.indexOf(id), b = names.indexOf(other); if (a < 0 || b < 0) return null; const p = M._world_facing(a, b) >> 3; return { lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1] }; },
     /// Puts the star over a place of the body the camera is at: only its light and its disc move, orbits keep the true time. null: back.
     /// During a walk the Sun is the walk's own: what the page asks of it meanwhile (a chapter that glides somewhere else) is kept and comes after it.
     sunOver(lat, lon, own = false) { if (this.strolled && !own) { this.strolled.stood = lat === null ? null : { lat, lon }; return this; } if (lat === null) M._world_season(-1); M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
@@ -1503,6 +1506,10 @@ async function mount(canvas, o) {
       if (o.slice !== 0 && /Mac|iPhone|iPad/.test(navigator.platform)) slices(g, o.slice || 5e5);
       if (o.lean) g.slim = (/[?&]slim=(\w*)/.exec(location.search) || [0, 'nbscwop'])[1]; if (!o.check && !building) building = ahead(g); return g;
     };
+    // The engine asks for the size of the canvas in every picture, and each asking makes the browser lay out the page anew if anything on it was written.
+    // The answer is kept for a quarter of a second at most, and thrown away at once when the canvas changes or the hand does anything.
+    { const ask = canvas.getBoundingClientRect.bind(canvas); let box = null, at = 0; canvas.getBoundingClientRect = () => { const now = performance.now(); if (!box || now - at > 250) { box = ask(); at = now; } return box; };
+      const drop = () => { box = null; }; if (window.ResizeObserver) new ResizeObserver(drop).observe(canvas); for (const n of ['pointerdown', 'pointermove', 'mousedown', 'mousemove', 'touchstart', 'wheel', 'scroll', 'resize', 'transitionend']) addEventListener(n, drop, { capture: true, passive: true }); }
     starts(true);
     const begin = (info, ok) => { engineCode.then(m => WebAssembly.instantiate(m, info).then(i => ok(i, m))).catch(async e => { if (!(window.GENESIS_FRESH && await GENESIS_FRESH(true))) page.fail('engine.wasm: ' + e.message); }); return {}; };
     window.Module = M = { canvas, world: page, instantiateWasm: begin, locateFile: f => HERE + f + PAIR, printErr: s => console.warn(s), onAbort: w => page.fail('engine: ' + w) };

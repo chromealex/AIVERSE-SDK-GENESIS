@@ -352,7 +352,7 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_imagine tests/PlanetImagine.cpp examples/planet/Open.cpp)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_imagine PRIVATE Threads::Threads)
-    add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
+    add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
     # Animals from the numbers of an invented planet: many kinds, each with a place to live, bodies the scene can open (examples/world/Made.h).
     add_executable(world_made examples/world/made_check.cpp examples/planet/Open.cpp)
     target_include_directories(world_made PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
