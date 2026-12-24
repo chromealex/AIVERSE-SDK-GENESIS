@@ -10,6 +10,7 @@
 #include "Air.h"
 #include "Ground.h"
 #include "Layer.h"
+#include "Lying.h"
 #include "Paving.h"
 #include <algorithm>
 #include <functional>
@@ -24,7 +25,8 @@ namespace genesis::world {
 struct StonesQuality {
     double reach=60;                            // how far stones are seen, in steps of their lattice
     int most=9000;                              // in one frame
-    static StonesQuality phone() { return {30,3000}; }
+    double lying=4.5;                           // metres: how far the stones of the pictures of the ground stand as bodies
+    static StonesQuality phone() { return {30,3000,2.2}; }
 };
 
 class Stones final : public Layer {
@@ -75,17 +77,23 @@ public:
     }
 
     void again(int body, planet::Vec dir, double R, double metres) { for (auto i=beds_.lower_bound({body,0,0,0,0});i!=beds_.end() && std::get<0>(i->first)==body;++i) { const planet::Tile t{std::get<1>(i->first),std::get<2>(i->first),std::get<3>(i->first),std::get<4>(i->first)}; if (planet::length(t.at(.5,.5)-dir)*R<metres+t.side(R)*.8) i->second.old=true; } }
+    /// The stones of the ground's own pictures (Lying.h): their file, and what the pictures of a body show, empty as long as nobody knows. lean: as Macro::glsl().
+    bool lying(const std::uint8_t* p, std::size_t size) { return laid_.file(p,size); }
+    std::function<std::vector<Lying::Kind>(int)> pictures; bool lean=false;
 
     /// Tiles the last frame missed, all of them every time: who asks knows what is on its way and how many fit.
     void wants(std::vector<Want>& out) override { out.insert(out.end(),wants_.begin(),wants_.end()); }
     void give(int body, const planet::Tile& tile, Vec middle, const planet::Stone* s, std::size_t n) {
         Bed& b=beds_[key(body,tile)]; if (b.ready) gone(body,b,tile);
-        b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.ready=true; b.old=b.off=false; b.looked=-1; b.born=b.seen=now_;
+        b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.ground.clear(); b.ready=true; b.old=b.off=false; b.looked=-1; b.born=b.seen=now_;
     }
     /// The same from the bytes of a worker, Scree::grow().
     void give(gfx::Device&, int body, const planet::Tile& tile, const std::uint8_t* bytes, std::size_t size) override {
-        if (size<24 || (size-24)%sizeof(planet::Stone)) return;
-        Vec m;
+        Vec m; if (size<24) return;
+        if (tile.level>=0 && size>24 && (size-24)%sizeof(planet::Stone)!=0) {     // the ground alone, for the stones of its pictures
+            std::memcpy(&m,bytes,24); give(body,tile,m,nullptr,0); beds_[key(body,tile)].ground.assign(bytes+24,bytes+size); return;
+        }
+        if ((size-24)%sizeof(planet::Stone)) return;
         std::vector<planet::Stone> s((size-24)/sizeof(planet::Stone));
         std::memcpy(&m,bytes,24);
         if (!s.empty()) std::memcpy(s.data(),bytes+24,size-24);
@@ -152,6 +160,7 @@ public:
         const Lens lens=Lens::of(f);
         const double pixel=2*lens.wide[1]/f.height, foot=planet::length(f.eye)-over;
         const int first=planet::Scree::first(f.radius), last=planet::Scree::last(f.radius);
+        beside(v,f,lens,pixel,over);      // before the others: they are what is nearest
         for (int face=0;face<6;++face) walk(v,f,lens,pixel,foot,first,last,{face,0,0,0});
         std::vector<Instance> all;
         for (int i=0;i<kModels*kLevels;++i) {
@@ -264,7 +273,7 @@ private:
     struct Instance { float at[4], turn[4], look[4], up[4], foot[4]; };         // scene units; look: colour, plants and chance; up: of the ground; sand, depth and sky as three numbers in one; foot: the ground round it, three bytes a number: Stone::foot from the first on, then Stone::under
     struct Block { float sun[4], view[4], clip[16], body[3][4], lamp[4]; };
     static constexpr int kTexels=sizeof(Instance)/16;
-    struct Bed { Vec middle; std::vector<planet::Stone> stones; double born=0, seen=0; bool ready=false, old=false, off=false; double looked=-1; unsigned town=0; std::vector<std::uint8_t> lamp; };       // lamp: light of the street on a stone, 255: it is not there; old: laid on a ground that is no more, others are on their way; off: they do not lie on the ground that is drawn
+    struct Bed { Vec middle; std::vector<planet::Stone> stones; std::vector<std::uint8_t> ground; double born=0, seen=0; bool ready=false, old=false, off=false; double looked=-1; unsigned town=0; std::vector<std::uint8_t> lamp; };       // ground: of a tile whose pictures have not been asked for their stones; lamp: light of the street on a stone, 255: it is not there; old: laid on a ground that is no more, others are on their way; off: they do not lie on the ground that is drawn
     using Key=std::tuple<int,int,int,int,int>;
     static Key key(int body, const planet::Tile& t) { return {body,t.face,t.level,t.x,t.y}; }
     struct View {
@@ -282,7 +291,7 @@ private:
     gfx::ShaderHandle shader_, depth_, dark_, bed_; gfx::PipelineHandle pipe_, cast_, under_, sheet_;
     aiverse::render::Renderer3D* renderer_=nullptr;
     std::map<int,View> views_;
-    std::map<Key,Bed> beds_;
+    std::map<Key,Bed> beds_; Lying laid_;
     std::set<int> grounds_;
     std::vector<Want> wants_;
     std::vector<std::pair<int,Casts::Ball>> gone_;
@@ -314,6 +323,28 @@ private:
         }
         if (t.level<last) for (int k=0;k<4;++k) walk(v,f,lens,pixel,foot,first,last,{t.face,t.level+1,2*t.x+(k&1),2*t.y+(k>>1)});
     }
+    /// The tiles round the eye whose stones are those of the pictures of the ground.
+    void beside(View& v, const Frame& f, const Lens& lens, double pixel, double over) {
+        const double reach=quality_.lying; if (!laid_.ready() || !pictures || std::fabs(over)>reach || (folded && folded(f.body))) return;
+        const Vec up=planet::normalize(f.eye); double a, b; const int level=Lying::level(f.radius), face=planet::faceOf(up,a,b); const double k=std::ldexp(1.,level), side=f.radius*planet::kPi/2/k; const int cx=int((a+1)/2*k), cy=int((b+1)/2*k), around=int(reach/(side*.7))+1;
+        std::vector<Lying::Kind> kinds; struct Near { double way; planet::Tile t; }; std::vector<Near> all;
+        for (int j=-around;j<=around;++j) for (int i=-around;i<=around;++i) {
+            planet::Tile t{face,level,cx+i,cy+j}; const Vec there=t.at(.5,.5); const double way=std::hypot(std::max(0.,planet::length(there-up)*f.radius-side*.75),over); if (way>reach) continue;
+            if (t.x<0 || t.y<0 || t.x>=int(k) || t.y>=int(k)) { double p, q; const int g=planet::faceOf(there,p,q); t={g,level,std::clamp(int((p+1)/2*k),0,int(k)-1),std::clamp(int((q+1)/2*k),0,int(k)-1)}; }
+            all.push_back({way,t});
+        }
+        std::sort(all.begin(),all.end(),[](const Near& p, const Near& q) { return p.way<q.way; }); int room=instant_ ? 1<<20 : 2;
+        for (const auto& [way,t]:all) {
+            const auto found=beds_.find(key(f.body,t)); if (found==beds_.end() || !found->second.ready) { wants_.push_back({f.body,t,.05/(1+way)}); continue; }
+            Bed& b=found->second; b.seen=now_; if (b.old) wants_.push_back({f.body,t,.05/(1+way)});
+            if (!b.ground.empty()) {
+                if (room<=0) continue; if (kinds.empty() && (kinds=pictures(f.body)).empty()) return;
+                --room; b.stones=laid_.lay(t,b.middle,b.ground.data(),b.ground.size(),kinds,lean); b.ground={}; b.town=0; b.born=now_;
+            }
+            if (b.stones.empty()) continue; const Vec c=b.middle-f.eye; lies(f,b,t,.3,way*pixel); if (b.off || !inside(lens,c,side*.75,.3)) continue;
+            if (town_.changes && b.town!=changes_ && (!b.town || left_>0)) { --left_; settle(f.body,b); } place(v,f,lens,pixel,reach,b,t,way);
+        }
+    }
     /// The kept shadow of a tile whose stones are taken away.
     void gone(int body, const Bed& b, const planet::Tile& t) { if (gone_.size()<512) gone_.push_back({body,{b.middle,t.side(planet::length(b.middle))*.8+planet::Scree::kLargest}}); }
     /// Stones lie as high as the ground was when a worker laid them. Where the picture shows another ground, a coarse one on its way to the finer
@@ -332,16 +363,17 @@ private:
         const double z=half-planet::dot(p,lens.z), x=std::fabs(planet::dot(p,lens.x))-half, y=std::fabs(planet::dot(p,lens.y))-half, far=std::max(z,0.);
         return z>-more && x<=far*lens.wide[0]*(1+std::fabs(lens.wide[2]))+more && y<=far*lens.wide[1]*(1+std::fabs(lens.wide[3]))+more;
     }
-    void place(View& v, const Frame& f, const Lens& lens, double pixel, double reach, const Bed& b, const planet::Tile& t) {
+    /// lying: metres to the tile of stones that belong to pictures of the ground, below zero for all others.
+    void place(View& v, const Frame& f, const Lens& lens, double pixel, double reach, const Bed& b, const planet::Tile& t, double lying=-1) {
         const Vec from=b.middle-f.eye;
         const double age=instant_ ? 1 : std::clamp((now_-b.born)/.4,0.,1.);
         const float unit=float(1/f.unit);
-        const double farther=reach/(planet::Scree::kLargest*.22)*(planet::Scree::kLargest/(t.side(f.radius)/planet::Scree::kSide)), wideX=lens.wide[0]*(1+std::fabs(lens.wide[2])), wideY=lens.wide[1]*(1+std::fabs(lens.wide[3]));
+        const double farther=lying>=0 ? quality_.reach/.22 : reach/(planet::Scree::kLargest*.22)*(planet::Scree::kLargest/(t.side(f.radius)/planet::Scree::kSide)), wideX=lens.wide[0]*(1+std::fabs(lens.wide[2])), wideY=lens.wide[1]*(1+std::fabs(lens.wide[3]));
         if (f.kept) v.beds.push_back({b.middle,t.side(f.radius)*.8+planet::Scree::kLargest,reach*.12,std::uint64_t(t.face)<<58|std::uint64_t(t.level)<<52|std::uint64_t(std::uint32_t(t.x))<<26|std::uint32_t(t.y),!instant_ && now_-b.born<.5});
         for (const auto& s : b.stones) {
             if (v.drawn>=quality_.most && (!f.kept || v.hidden>=quality_.most)) return; const std::size_t k0=std::size_t(&s-b.stones.data()); const int lamp=k0<b.lamp.size() ? b.lamp[k0] : 0; if (lamp==255) continue;
             const Vec p=from+Vec{s.at[0],s.at[1],s.at[2]};
-            const double dd=planet::dot(p,p), far=farther*s.size;
+            const double dd=planet::dot(p,p), far=lying>=0 ? std::min(farther*s.size,reach) : farther*s.size; if (lying>far) break;      // large ones come first
             if (dd>far*far) continue;
             // Beside the picture only what may throw a shadow into it.
             const double z=-planet::dot(p,lens.z), x=std::fabs(planet::dot(p,lens.x)), y=std::fabs(planet::dot(p,lens.y)), more=s.size*9;
@@ -361,9 +393,9 @@ private:
             const Vec ax{1-2*(w[1]*w[1]+w[2]*w[2]),2*(w[0]*w[1]+w[2]*w[3]),2*(w[0]*w[2]-w[1]*w[3])}, ay{2*(w[0]*w[1]-w[2]*w[3]),1-2*(w[0]*w[0]+w[2]*w[2]),2*(w[1]*w[2]+w[0]*w[3])};
             const auto X=f.toSceneAxis(ax), Y=f.toSceneAxis(ay);
             i.turn[0]=X.x; i.turn[1]=X.y; i.turn[2]=X.z; 
-            // Loose ground is banked up against its foot: half of what shows, most of it where little does, or that lies on the ground as a plate with a sharp rim.
+            // Loose ground is banked up against its foot (not where the picture under it shows the ground as it is): half of what shows, most of it where little does, or that lies on the ground as a plate with a sharp rim.
             const double shows=planet::Scree::tall(s.kind)-s.deep/200.;
-            i.turn[3]=float(std::floor(std::clamp(shows*(.30+.18*s.sand/255.+.30*std::clamp((.40-shows)/.25,0.,1.)),0.,std::min(.30,.10*std::max(std::pow(double(s.size),.25),1.)/s.size))*200))+s.chance[0]/256.f;
+            i.turn[3]=float(std::floor(std::clamp(shows*(.30+.18*s.sand/255.+.30*std::clamp((.40-shows)/.25,0.,1.)),0.,lying>=0 ? .02 : std::min(.30,.10*std::max(std::pow(double(s.size),.25),1.)/s.size))*200))+s.chance[0]/256.f;
             const float tall=s.kind>=planet::Scree::kFlat ? .38f : 1.f;       // its length is the height of the model
             i.up[0]=Y.x*tall; i.up[1]=Y.y*tall; i.up[2]=Y.z*tall; i.up[3]=std::floor(s.sand/2.56f)+128*std::floor(s.deep/2.f)+16384*std::floor(s.open/2.f)+2097152*float(s.dark);      // whole numbers a float keeps
             for (int k=0;k<3;++k) { const float c=s.color[k]/255.f; i.look[k]=c*c; }

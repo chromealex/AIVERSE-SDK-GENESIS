@@ -156,7 +156,8 @@ public:
     virtual bool swept(Vec d, double r) const { return under() && under()->swept(d,r); }
     virtual bool windy() const { return under() && under()->windy(); }
     /// Something heavy stood here: 1 on the floor of its print, 0 beside it. What lies there is pressed into the ground (Tracks.h).
-    virtual double trodden(Vec d) const { return under() ? under()->trodden(d) : 0; }
+    /// around: metres; then more than 0 if any print is as near as that.
+    virtual double trodden(Vec d, double around=0) const { return under() ? under()->trodden(d,around) : 0; }
     /// The land before the first grasses: ferns and horsetails stand on it.
     virtual bool ferns() const { return under() && under()->ferns(); }
     /// How far grass may dry out, 1 as on the Earth, little on a world where the rain does not end.

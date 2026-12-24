@@ -1322,7 +1322,9 @@ private:
             col.x[l]+=float(std::min(.9,std::exp(-23586*a)*w)); col.y[l]+=float(std::min(.9,std::exp(-26160*a)*w)); col.z[l]+=float(std::min(.9,std::exp(-30942*a)*w));
         } }
         const Three<Real> shown{root(most(col.x,Real(.002))),root(most(col.y,Real(.002))),root(most(col.z,Real(.002)))};
-        const Real sands=pick(above<=zero,look.sea ? unit : zero,zero)+open*sandy, rocks=open*(unit-sandy)*rocky, soils=airless ? zero : open*(unit-sandy)*(unit-rocky), woods=pick(white>Real(.4),zero,s.keep)*dryLand*(unit-frozen);
+        const Real sands=pick(above<=zero,look.sea ? unit : zero,zero)+open*sandy, rocks=open*(unit-sandy)*rocky, soils=airless ? zero : open*(unit-sandy)*(unit-rocky), tops=pick(white>Real(.4),zero,s.keep)*dryLand*(unit-frozen);
+        // Before the grasses no turf hides what the trees round a clearing have dropped: leaves, twigs and moss lie in patches. Only close by, no tree is planted from tiles as fine as these.
+        const Real woods=look.ferns && look.canopy && step<=.16 ? most(tops,open*(unit-rocky*Real(.7))*smooth(-.04,.24,mid*Real(.35)+fine*Real(.6)+finest*Real(.6))*Real(.62)) : tops;
         const Real damp=look.sea ? most(under,smooth(2.5,.3,above)*(unit-frozen)) : zero;
         for (int l=0;l<kLanes;++l) {
             Cover& c=out[l];
