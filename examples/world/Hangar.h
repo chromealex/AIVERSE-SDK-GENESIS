@@ -40,7 +40,7 @@ GENESIS_LEVEL(Front,kFrontGlsl,
     // A railing along x: posts and two bars, e across it.
     float rail(float u, float y, float e) { float a=abs(e); float d=max(a-.035f,abs(abs(y-.80f)-.25f)-.035f); return min(d,max(max(a-.04f,abs(every(u,1.7f))-.04f),abs(y-.54f)-.54f)); }
     // The left side. A pier beside the opening: dark ribs, a round column, over them three tall narrow windows and a wide one. A long block leans from it along the wall: slots under its roof, a large
-    // opening with cut corners, a man in it. A bridge on trestles crosses before it, and behind the bridge stand machines in the dark.
+    // opening with cut corners. A bridge on trestles crosses before it, and behind the bridge stand machines in the dark.
     // The windows of the pier, below zero in them.
     float panes(float z, float y) {
         float d=max(min(abs(z-28.4f)-.60f,abs(z-26.98f)-.58f),abs(y-11.1f)-2.85f); d=min(d,max(abs(z-25.72f)-.48f,min(abs(y-12.05f)-1.9f,abs(y-8.75f)-.32f)));
@@ -73,19 +73,11 @@ GENESIS_LEVEL(Front,kFrontGlsl,
         float q=max(max(37.8f-p.x,p.x-62.1f),21.6f-p.z); float w=max(q-2.1f,19.5f-p.z); if (w>.8f) return min(d,w-.1f); if (q<1.f) d=min(d,max(machines(p),q)); else d=min(d,q-.1f); return min(d,max(rail(p.x,p.y,p.z-19.65f),max(38.f-p.x,p.x-62.f))); }
     // The pit before the ship, eight sides, u along it and v across from its middle; below zero in it.
     float pit(vec3 p, float grow, float cut) { float u=.993f*(p.x-34.9f)-.119f*(p.z-10.2f); float v=.119f*(p.x-34.9f)+.993f*(p.z-10.2f); float x=abs(u)-5.4f-grow; float y=abs(v)-4.5f-grow; return max(max(x,y),(x+y+cut)*.7071f); }
-    // Who has landed (Freighter.h): the ship in its berth, its middle at (23.8, 0, -0.9), its nose back into the hall and to the right; a dozen people by the pit and the opening.
+    // Who has landed (Freighter.h): the ship in its berth, its middle at (23.8, 0, -0.9), its nose back into the hall and to the right.
     vec3 berth(vec3 p) { float x=p.x-23.8f; float z=p.z+.9f; return vec3(.9417f*x-.3363f*z,p.y,.3363f*x+.9417f*z); }
-    // One of them: where he stands, where he looks, his pose.
-    vec4 who(int i) {
-        if (i<6) { if (i<3) { if (i<1) return vec4(33.4f,17.2f,2.7f,.45f); return i<2 ? vec4(28.6f,16.7f,-2.9f,0.f) : vec4(27.4f,15.4f,.9f,1.f); } if (i<4) return vec4(26.f,14.3f,-2.2f,0.f); return i<5 ? vec4(18.f,17.8f,2.9f,.5f) : vec4(17.f,18.9f,2.9f,.35f); }
-        if (i<9) { if (i<7) return vec4(17.6f,16.7f,3.f,.55f); return i<8 ? vec4(15.9f,15.7f,-1.2f,0.f) : vec4(14.6f,16.9f,-.9f,1.f); } if (i<10) return vec4(20.9f,18.4f,2.8f,.4f); if (i<12) return i<11 ? vec4(13.2f,15.3f,1.1f,0.f) : vec4(12.f,17.9f,-.4f,.3f); return vec4(15.25f,26.f,-.8f,0.f); }
-    vec3 beside(vec3 p, vec4 w) { float c=cos(w.z); float s=cos(w.z-1.5707963f); float x=p.x-w.x; float z=p.z-w.y; return vec3(x*c+z*s,p.y,z*c-x*s); }
-    float men(vec3 p) {
-        float d=max(max(abs(p.x-22.7f)-12.f,abs(p.z-16.6f)-3.7f),p.y-2.1f); { float x=p.x-15.25f; float z=p.z-26.f; d=min(d,max(sqrt(x*x+z*z)-.95f,p.y-2.1f)); } if (d>1.f) return d-.1f; d=1e3f;
-        for (int i=0;i<13;++i) { vec4 w=who(i); float x=p.x-w.x; float z=p.z-w.y; float r=max(sqrt(x*x+z*z)-.95f,p.y-2.1f); d=min(d,r>.35f ? r-.05f : man(beside(p,w),w.w)); } return d; }
     float hangar(vec3 p) {
         float d=min(min(p.y,22.f-p.y),min(p.x-1.5f,75.f-p.x)); d=max(d,min(-pit(p,0.f,2.3f),min(2.f-p.y,p.y+17.f))); if (p.y<.5f && p.x>28.f && p.x<42.f) { float o=pit(p,0.f,2.3f); d=min(d,max(max(abs(p.y+3.f+4.2f*floor((-p.y)/4.2f))-.16f,-.28f-o),-1.f)); }
-        d=min(d,ribs(p.x,p.y,p.z+29.3f)); d=min(d,side(p)); d=min(d,min(freighter(berth(p))*.99f,men(p)));
+        d=min(d,ribs(p.x,p.y,p.z+29.3f)); d=min(d,side(p)); d=min(d,freighter(berth(p))*.99f);
         d=min(d,max(abs(every(p.x-2.f,9.2f))-.6f,20.8f-p.y)); d=min(d,max(abs(abs(p.z-1.f)-12.f)-.6f,21.1f-p.y));
         d=min(d,max(p.x-2.1f,min(abs(p.z)-24.2f,p.z>0.f?9.f:abs(p.z)-24.2f)));
         // The back wall, two and a half times as large as the panels of a corridor. From here on x counts as in the rooms behind it.
@@ -145,7 +137,7 @@ Look panelLook(float u,float y,float e,int s,float px){
   return m; }
 // Metres to the edge of a corner-to-corner shape of six points, below zero in it.
 float shape(vec2 q,vec2 a,vec2 b,vec2 c,vec2 d,vec2 e,vec2 f){ vec2 v[6]=vec2[6](a,b,c,d,e,f); float r=dot(q-a,q-a), s=1.; for(int i=0,j=5;i<6;j=i,i++){ vec2 g=v[j]-v[i], w=q-v[i], h=w-g*clamp(dot(w,g)/max(dot(g,g),1e-6),0.,1.); r=min(r,dot(h,h)); bvec3 k=bvec3(q.y>=v[i].y,q.y<v[j].y,g.x*w.y>g.y*w.x); if(all(k)||all(not(k))) s=-s; } return s*sqrt(r); }
-// The paint of the deck: a broken path along the men's side, wedges with one long point round the berth. q: (x,z).
+// The paint of the deck: a broken path along the left side, wedges with one long point round the berth. q: (x,z).
 float wedges(vec2 q,float e){ if(q.x<3.||q.x>64.) return 0.; float d=1e3;
   { float v=q.y-21.2+.165*(q.x-5.5), k=every(q.x+v*1.3,6.2); d=max(abs(v)-.95,max(abs(k)-2.72,abs(q.x-33.)-28.)); }
   d=min(d,shape(q,vec2(41.6,10.6),vec2(41.4,8.0),vec2(44.0,5.2),vec2(50.5,4.0),vec2(48.5,7.4),vec2(43.6,9.9)));
@@ -185,8 +177,7 @@ Look wallAt(vec3 p,vec3 n,float px){
     if(7.-p.z<.5) return panelLook(p.x,p.y,7.-p.z,1,px); if(127.6-p.x<.25) return panelLook(p.z+.6,p.y,127.6-p.x,3,px); if(p.x<111.9) return panelLook(p.z+.6,p.y,p.x-111.6,4,px); return m; }
   // ---- the hangar: blue black steel, black glass under foot with large grey wedges round the berth, a rod of light down every rib.
   float back=110.-p.x; p=P; m.color=vec3(.038,.062,.098); m.sheen=.30; m.sharp=30.; m.gloss=0.; m.color*=1.+.45*worn(flat_(p,n)*.35,px*.35,41);
-  { vec3 q=berth(p), w=berth(p+n)-q; float r=men(p); if(freighter(q)<r+.001){ if(freighterLook(q,w,px,m)) return m; }
-    else if(r<.08+gNear&&p.y>.02) for(int i=0;i<13;i++){ vec4 o=who(i); if(length(p.xz-o.xy)<.95&&manLook(beside(p,o),o.w,beside(p+n,o)-beside(p,o),px,m)){ m.color*=1.6; return m; } } }
+  { vec3 q=berth(p); if(freighterLook(q,berth(p+n)-q,px,m)) return m; }
   float o=portal(p); if(p.x<2.9&&o>-.1&&o<1.15&&p.y>-.1){ m.color=vec3(.7); m.gloss=0.; m.shine=mix(vec3(.80,.90,1.),vec3(1.),smoothstep(0.,.3,o))*(p.x<.4?1.6:3.4); return m; }
   float hole=pit(p,0.,2.3);
   if(floor_&&p.y<.05+gNear&&p.y>-.2){ m.color=vec3(.0045,.0060,.0095); m.gloss=.95; m.sheen=.5; m.sharp=240.; float g=0., e=max(px*.6,.01);
@@ -212,7 +203,7 @@ Look wallAt(vec3 p,vec3 n,float px){
     if(p.y<3.8&&p.x>26.&&p.x<37.5&&p.z<30.5){ m.color=n.y>.7?vec3(.06,.072,.082):vec3(.115,.145,.165); return m; }
     vec2 k=plates(flat_(p,n)*vec2(1.,.6),vec2(2.4,1.7),px,66); m.color*=(1.+.5*k.x)*(1.-.6*k.y); return m; }
   return m; }
-// With the wear of years on it; the deck, the ship and the men have their own.
+// With the wear of years on it; the deck and the ship have their own.
 Look lookAt(vec3 p,vec3 n,float px){ gOn=vec2(1e9); gMuch=0.; Look m=wallAt(p,n,px); if(p.x>76.||p.z>21.5&&p.y>.05) finish(m,p,n,px,p.y,311,1.,.7); return m; }
 // Light of the lamps on a wall. s: whether shadows are asked for.
 vec3 lightAt(vec3 p,vec3 n,bool s){
