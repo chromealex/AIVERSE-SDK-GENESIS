@@ -96,9 +96,10 @@ struct Space {
     /// A star, also a dead one that shines, or a black hole whose gas does: planets may go round it.
     static bool shines(const Body& b) { return b.look==Body::Star || b.look==Body::Neutron || (b.look==Body::Hole && b.lit); }
     /// The middle of the system: a star or a black hole.
-    int root(int i) const { while (i>=0 && bodies[std::size_t(i)].parent>=0) i=bodies[std::size_t(i)].parent; return i; }
+    /// Of a craft, whose number stands past the list, there is none: -1.
+    int root(int i) const { if (std::size_t(i)>=bodies.size()) return -1; while (i>=0 && bodies[std::size_t(i)].parent>=0) i=bodies[std::size_t(i)].parent; return i; }
     /// The star a body belongs to; of a star, itself; of a black hole, its companion; -1: none.
-    int starOf(int i) const { if (i>=0 && bodies[std::size_t(i)].look==Body::Hole) return companion(i); while (i>=0 && !shines(bodies[std::size_t(i)])) i=bodies[std::size_t(i)].parent; return i; }
+    int starOf(int i) const { if (std::size_t(i)>=bodies.size()) return -1; if (bodies[std::size_t(i)].look==Body::Hole) return companion(i); while (i>=0 && !shines(bodies[std::size_t(i)])) i=bodies[std::size_t(i)].parent; return i; }
     /// The widest orbit of a star in the system of star i, m; 0: it has one star.
     double breadth(int i) const {
         double wide=0; const int top=root(i);
