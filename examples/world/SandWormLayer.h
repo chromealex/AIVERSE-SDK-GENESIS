@@ -217,7 +217,7 @@ void main(){
   float foot=length(v_pos)*rUp.w*rMisc.y, a=v_own.y, z=v_at.z, part=v_own.x; vec3 V=-normalize(v_pos), up=rUp.xyz, S=aTo.xyz, F=normalize(v_n), p=v_at.xyz; if(dot(F,V)<0.&&part>.5) F=-F;
   vec3 U=cross(v_s,v_t); float mu=dot(up,S), day=smoothstep(-.02,.04,mu), rough=.82, open=1., n0=knots(p/9.7).w, n1=knots(p/2.7).w, thin=0.; vec3 base, g=vec3(0.); float grain=0., l=3.4;
   // Hide: creases run along the body, broken by the grain of old skin.
-  for(int i=0;i<SIZES+1;i++,l*=.40){ float w=smoothstep(1.5,4.,l/max(foot,1e-4)); if(w<=0.) break; vec3 q=i<3?vec3(1.,1.,.32):vec3(1.); vec4 e=knots(p*q/l+float(i)*13.); float s=e.w<0.?1.6:.7; g+=e.xyz*q*w*(i<3?.24:.17)*s; grain+=e.w*w*.36; }
+  for(int i=0;i<SIZES+4;i++,l*=.40){ float w=smoothstep(1.5,4.,l/max(foot,1e-4)); if(w<=0.) break; vec3 q=i<3?vec3(1.,1.,.32):vec3(1.); vec4 e=knots(p*q/l+float(i)*13.); float s=e.w<0.?1.6:.7; g+=e.xyz*q*w*(i<3?.24:.17)*s; grain+=e.w*w*.36; }
   if(part<.5){ float t=v_own.w, row=floor(z/6.4), own=knot(ivec3(int(row),3,7)); open=v_own.z*(.72+.28*smoothstep(-.6,.2,grain));
     vec3 dry=mix(vec3(.285,.215,.150),vec3(.185,.146,.113),.5+.5*n0), pale=vec3(.42,.335,.24); base=mix(dry,pale,smoothstep(.45,.86,t)*.55+.15*own)*(1.+.30*grain); base*=mix(vec3(.42,.36,.33),vec3(1.),smoothstep(0.,.20,t)*smoothstep(1.,.93,t)); base=mix(base,vec3(.17,.085,.060),.7*smoothstep(3.6,0.,z)); }
   else if(part<1.5){ float v=v_own.y; base=mix(vec3(.34,.24,.15),vec3(.80,.77,.70),smoothstep(.02,.45,v))*(.8+.35*v_own.w); g*=.15; rough=.20; thin=.55*smoothstep(.1,.9,v); open=.45+.55*v; }

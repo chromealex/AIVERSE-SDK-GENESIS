@@ -91,6 +91,13 @@ final class Server {
         var h = "HTTP/1.1 \(code) \(code < 300 ? "OK" : "No")\r\nContent-Length: \(length ?? body.count)\r\nCache-Control: no-store\r\n"; for (k, v) in head { h += "\(k): \(v)\r\n" }
         return write(c, Data((h + "\r\n").utf8)) && (bare || body.isEmpty || write(c, body))
     }
+    /// Files that shrink lie packed in the bundle (bundle.py, `press`). The last ones are kept: some are asked for in pieces.
+    private let opened: NSCache<NSURL, NSData> = { let c = NSCache<NSURL, NSData>(); c.totalCostLimit = 64 << 20; return c }()
+    private func unpacked(_ f: URL) -> Data? {
+        if let d = opened.object(forKey: f as NSURL) { return d as Data }
+        guard let raw = try? NSData(contentsOf: f.appendingPathExtension("pressed"), options: .alwaysMapped), let d = try? raw.decompressed(using: .zlib) else { return nil }
+        opened.setObject(d, forKey: f as NSURL, cost: d.length); return d as Data
+    }
     private func answer(_ c: Int32, _ target: String, _ range: String?, _ bare: Bool) -> Bool {
         let cut = target.firstIndex(of: "?") ?? target.endIndex; guard var path = String(target[..<cut]).removingPercentEncoding, path.hasPrefix("/"), !path.contains("/../"), !path.contains("\0") else { return send(c, 404, [:], Data(), bare) }
         let by = "x-amz-meta-x-imagery-sources"
@@ -110,9 +117,9 @@ final class Server {
         if path == "/far/aircraft.bin", let (_, d) = Net.shared.get(Server.far["aircraft"]!) { return send(c, 200, [:], d, bare) }
         if path.hasSuffix("/") { path += "index.html" }
         let f = ROOT.appendingPathComponent(String(path.dropFirst())); var folder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: f.path, isDirectory: &folder) else { return send(c, 404, [:], Data(), bare) }
+        let whole = FileManager.default.fileExists(atPath: f.path, isDirectory: &folder), found = whole ? nil : unpacked(f); guard whole || found != nil else { return send(c, 404, [:], Data(), bare) }
         if folder.boolValue { return send(c, 301, ["Location": path + "/"], Data(), bare) }
-        guard let d = try? Data(contentsOf: f, options: .alwaysMapped) else { return send(c, 404, [:], Data(), bare) }
+        guard let d = found ?? (try? Data(contentsOf: f, options: .alwaysMapped)) else { return send(c, 404, [:], Data(), bare) }
         var head = ["Content-Type": TYPES[f.pathExtension] ?? "application/octet-stream", "Accept-Ranges": "bytes"]
         if let range, range.hasPrefix("bytes=") {
             let q = range.dropFirst(6).split(separator: "-", omittingEmptySubsequences: false); if q.count == 2, let from = Int(q[0]) {
