@@ -69,11 +69,13 @@ function at(s, plays) {
 // From the names at the end of the film the music dies away over some seconds, but not under words of the teller; a pause before them stops it at once.
 const LAST = (C.LOGO ?? C.END) - .01;
 function level() { if (out) to(out.gain, open && on && (ended ? under : ran) ? volume() ** 2 * 1.3 * (under ? .38 : 1) : 0, !open || !on ? .35 : ended && !under ? 1.7 : ran ? .25 : .35); }
+// A finger allows sound only when it is lifted, a mouse already when it is pressed.
+const TOUCHES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'], loud = yes => { if (window.GENESIS_LOUD) window.GENESIS_LOUD(yes); };
 const wake = () => { if (ctx && open && on) ctx.resume().catch(() => {}); };
-window.GenesisUniverseSound = { at, get on() { return on; }, get ctx() { return open ? ctx : null; }, get volume() { return volume(); }, under(x) { if (under !== !!x) { under = !!x; level(); } }, set(x) { on = !!x; try { localStorage.setItem('genesis-film-sound', on ? 'on' : 'off'); } catch (e) {} wake(); level(); },
+window.GenesisUniverseSound = { at, get on() { return on; }, get ctx() { return open ? ctx : null; }, get volume() { return volume(); }, under(x) { if (under !== !!x) { under = !!x; level(); } }, set(x) { on = !!x; loud(on && open); try { localStorage.setItem('genesis-film-sound', on ? 'on' : 'off'); } catch (e) {} wake(); level(); },
   open(context) {
     const S = window.GenesisSound && GenesisSound.site; site = !!(S && S.on); if (site) S.on = false;      // the sound of the scene under the film rests
-    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = context || ctx || window.GENESIS_FILM_AUDIO || (window.GENESIS_FILM_AUDIO = new A()); if (!parts) build(); open = true; ran = ended = false; was = -1; tuned = null; wake(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, true); },
-  close() { if (!open) return; open = false; level(); for (const e of ['pointerdown', 'keydown']) removeEventListener(e, wake, true); const c = ctx; setTimeout(() => { if (!open && c) c.suspend().catch(() => {}); }, 1500); const S = window.GenesisSound && GenesisSound.site; if (site && S) S.on = true; site = false; } };
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = context || ctx || window.GENESIS_FILM_AUDIO || (window.GENESIS_FILM_AUDIO = new A()); if (!parts) build(); open = true; ran = ended = false; was = -1; tuned = null; loud(on); wake(); for (const e of TOUCHES) addEventListener(e, wake, true); },
+  close() { loud(false); if (!open) return; open = false; level(); for (const e of TOUCHES) removeEventListener(e, wake, true); const c = ctx; setTimeout(() => { if (!open && c) c.suspend().catch(() => {}); }, 1500); const S = window.GenesisSound && GenesisSound.site; if (site && S) S.on = true; site = false; } };
 document.addEventListener('visibilitychange', () => { if (ctx && open) document.hidden ? ctx.suspend().catch(() => {}) : wake(); });
 })();
