@@ -57,7 +57,7 @@ inline Species leafEared(const Input& in, int guise) {
     c.plan=Plan::upright; c.guise=guise; c.cover=Cover::fur; c.marks=Marks::plain; c.gravity=G*9.80665; c.legs=1; c.arms=1; c.eyes=2; c.hip=.34*tall; c.trunk=.33*tall; c.wide=.255*tall; c.deep=.235*tall; c.thick=.066*tall; c.neck=.055*tall; c.skull=.225*tall*head; c.arm=.40*tall; c.eye=c.skull*.115; c.ears=c.skull*1.25; c.brush=.78*tall; c.gloss=.9;
     static constexpr V base[]{{.050,.075,.088},{.082,.090,.042},{.200,.195,.215},{.150,.135,.085}}, belly[]{{.42,.37,.27},{.44,.37,.22},{.55,.53,.50},{.50,.42,.28}}, mark[]{{.014,.019,.026},{.026,.024,.014},{.050,.048,.060},{.045,.036,.024}}, accent[]{{.42,.17,.045},{.40,.24,.05},{.30,.16,.12},{.45,.22,.08}};
     const auto i=std::size_t(guise-1); c.base=base[i]; c.belly=belly[i]; c.mark=mark[i]; c.accent=accent[i];
-    s.massKg=guise==4 ? 5 : 15; c.speed=.36*std::sqrt(c.gravity*c.hip); s.density=1; s.least=guise==1 ? 2 : 1; s.most=guise==1 ? 4 : 2; s.share=16; s.warm={-5,45}; s.cover={0,1}; s.trees={.12,.75}; return s; }
+    s.massKg=guise==4 ? 5 : 15; c.speed=.36*std::sqrt(c.gravity*c.hip); s.density=1; s.least=guise==1 ? 2 : 1; s.most=guise==1 ? 4 : 2; s.share=16; s.warm={-5,45}; s.cover={0,1}; s.trees={.30,.85}; return s; }
 
 /// Their homes: giant trees round a glade, with decks, huts and stairs in the crown. How high a trunk may stand is set by gravity.
 inline Species homes(const Input& in) {
@@ -71,7 +71,7 @@ inline Species nests(const Input& in) {
     using namespace detail; Species s; s.way=Way::home; auto& c=s.genome; c.seed=in.seed^0x4e575ull; Dice d(c.seed); const double G=double(in.planet.env.gravity_mg)/1000, H=std::clamp(d.in(16,18)*std::pow(G,-.40),14.,21.);
     c.plan=Plan::home; c.guise=1; c.gravity=G*9.80665; c.eyes=0; c.trunk=H; c.wide=H*d.in(.058,.064); c.deep=H*d.in(.58,.64); c.legs=8; c.arms=6+d.pick(2); c.shag=H*d.in(.066,.074); c.gloss=.8; c.speed=1;
     c.base=tone(in.soil,d.in(-.15,.15),.8,.150); c.belly=tone(in.soil,d.in(.0,.2),1.3,.29); c.mark=tone(in.cover,d.in(-.10,.15),1.1,.085); c.accent=tone(in.cover,d.in(1.6,2.6),1.5,.19);
-    s.massKg=600*creature::kPi*c.wide*c.wide*H*.5; s.density=.4; s.least=2; s.most=4; s.share=1; s.warm={-5,45}; s.cover={0,1}; s.trees={.12,.75}; s.glade=c.deep*1.15; s.spread=c.deep*2.4; return s; }
+    s.massKg=600*creature::kPi*c.wide*c.wide*H*.5; s.density=.4; s.least=2; s.most=4; s.share=1; s.warm={-5,45}; s.cover={0,1}; s.trees={.30,.85}; s.glade=c.deep*1.15; s.spread=c.deep*2.4; return s; }
 
 inline std::vector<Species> make(const Input& in, int most=14) {
     using namespace detail; std::vector<Species> all; const auto atlas=biome::atlas(in.planet); const auto& env=in.planet.env; const double G=double(env.gravity_mg)/1000, g9=G*9.80665, bar=double(env.pressure_Pa)/1e5, o2=bar*double(env.oxygen_permille)/1000, red=in.starK<3900 ? 1 : 0, hard=std::clamp((in.starK-6000)/900,0.,1.);
