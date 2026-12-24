@@ -195,6 +195,7 @@ private:
         double h=0, lift=0, own=0;                               // height; metres over the land that was; how much of the place is here, 0..1
         double water=-std::numeric_limits<double>::infinity();   // the level of a lake or a river over this point
         double bare=0, strata=0, tone=0;                         // naked rock whatever the slope; how much its beds show; brightness
+        double granite=0, moss=0;                                // rock of a trough of ice; green that hangs on it
         double wood=-1, meadow=-1;                               // plants asked for, below 0: as the land has them
         double bloom=0, foam=0, gravel=0;                        // flowers; falling water; pebbles that a river has laid down
         double tint=1;                                           // how far the place gives the ground its colour, rock and plants: near its own forms only
@@ -728,9 +729,15 @@ private:
         const double axis=y-way(v,x), side=axis>0 ? 1 : 0, w=std::hypot(axis,std::max(x-7300,0.)), closed=ramp(6200,7300,x);
         // Prows and bays of the walls, not the same on the two sides.
         const double prow=.9*wave(x+side*9000,axis*.22,1900,v.seed+71)+.34*wave(x+side*5000,axis*.35,700,v.seed+72), floor=v.wide*(1-.35*closed)*(1+.18*prow);
-        const double s=w-floor-330*prow-crag(x+side*700,axis*.5,520,2,v.seed+73,step)*110, easy=ramp(-.05,.55,wave(x+side*7000,axis*.3,2300,v.seed+70)), high=v.tall*(.84+.42*wave(x+side*4000,axis*.6,2600,v.seed+74)+.10*wave(x,axis,700,v.seed+69)), run=std::max(high*mix(.22,.95,easy),step*3.5);
-        double slab=.16*easy*(1-2*std::fabs(std::fmod(std::max(s,0.)/run*3,1.)-.5)), up=s<=0 ? 0 : s<run*.55 ? .20*std::pow(s/(run*.55),1.4) : s<run ? mix(.20,.93,std::pow((s-run*.55)/(run*.45),.9)) : .93+.07*ramp(run,run*2.6,s);
-        double h=high*(up+slab*ramp(0,.2,up)*ramp(1,.8,up)); const double wall=ramp(run*.45,run*.6,s)*ramp(run*1.25,run*.95,s)*(1-.35*easy*ramp(-.2,.3,wave(x,y,240,v.seed+68))), top=ramp(run*.95,run*1.6,s);
+        const double along=x+side*9000, easy=ramp(-.05,.55,wave(x+side*7000,axis*.3,2300,v.seed+70)), high=v.tall*(.84+.42*wave(x+side*4000,axis*.6,2600,v.seed+74)+.10*wave(x,axis,700,v.seed+69)), foot=high*mix(.24,.50,easy), steep=std::max(high*mix(.34,.62,easy),step*3), run=foot+steep;
+        // Frost has opened the joints of the rock: buttresses with bays between them, and gullies from the edge down, each with a cone of rubble at its mouth.
+        const double far=w-floor-330*prow, lift=std::clamp((far-foot)/steep,-.2,1.2)*high, gully=ramp(.11+.07*wave(along,0,2300,v.seed+48),.01,std::fabs(wave(along,axis*.10,900,v.seed+63)+.20*wave(along,axis*.45,260,v.seed+64)))*seen(260,step);
+        // No crack runs from top to foot: the blocks shift with every bed.
+        const double split=68*crag(along,axis*.4+lift*.35,330,2,v.seed+73,step)+30*crag(along+lift*.22,lift*.55,96,4,v.seed+65,step);
+        const double s=far-ramp(-foot,0,far-foot)*split-gully*ramp(foot*.5,run,far)*ramp(run*2.6,run,far)*steep*.95, t=(s-foot)/steep, sag=.09*wave(along,axis*.2,820,v.seed+62)+.035*wave(along,axis,210,v.seed+61);
+        const double shelf=ledges(std::clamp(t+sag*ramp(0,.2,t)*ramp(1,.8,t),0.,1.),easy>.6 ? 3 : 5,v.seed+60), whole=ramp(-.25,.35,wave(along,lift*.8,560,v.seed+59)), rubble=.10+.09*gully+.05*std::fabs(wave(along,0,430,v.seed+58));
+        double h=high*(s<=0 ? 0 : s<foot ? rubble*std::pow(s/foot,1.5) : t<1 ? mix(rubble,.94,mix(std::pow(t,.92),shelf,mix(1.,.6,whole))) : .94+.06*ramp(run,run*2.2,s)); const double wall=ramp(-.10,.06,t)*ramp(1.25,.97,t), top=ramp(run*.95,run*1.6,s);
+        h+=wall*4.5*crag(x,y,34,3,v.seed+57,step)+ramp(.02,.5,s/foot)*ramp(.2,-.1,t)*9*crag(x,y,48,3,v.seed+56,step)+ramp(.9,1.05,t)*ramp(run*2.4,run,s)*22*crag(x,y,170,4,v.seed+55,step);
         h+=top*(120*high_*std::max(0.,wave(x,y,1500,v.seed+75))+60*std::max(0.,wave(x,y,620,v.seed+76)));      // domes
         // Behind the walls the land climbs on to the ridges between the side valleys.
         double edge=s; h=carved(v,x,y,step,f.lift,h+.52*std::max(s-run*1.15,0.),v.tall*2.5,edge); const double line=h/v.tall/(1+.9*lush(v)), ridge=ramp(1.05,1.6,line);
@@ -739,9 +746,14 @@ private:
         if (d<1500) { const double dome=v.tall*1.42*std::sqrt(std::max(0.,1-std::pow(d/1050,2.6))), cut=face>40 ? ramp(150,40,face) : 1, one=dome*cut; if (one>h) h=one; else if (d<1050 && face>40) h=std::max(h*.9,one); }
         f.h+=h;
         // Water that falls from a side valley left hanging.
-        const double fx=x-1500-(v.seed%5u)*260; if (v.wet && axis>0 && std::fabs(fx)<60 && s>run*.40 && s<run*1.05) { const double half=5+13*ramp(run,run*.5,s); f.foam=ramp(half,half*.4,std::fabs(fx+7*wave(0,s,60,v.seed+77))); f.h-=6*f.foam; }
+        const double fx=x-1500-(v.seed%5u)*260; if (v.wet && axis>0 && std::fabs(fx)<60 && s>foot*.8 && s<run*1.05) { const double half=5+13*ramp(run,foot,s); f.foam=ramp(half,half*.4,std::fabs(fx+7*wave(0,s,60,v.seed+77))); f.h-=6*f.foam; }
         const double glade=.5+.5*wave(x,y,640,v.seed+78)+.22*wave(x,y,190,v.seed+79);
-        f.bare=ground_.planet().sea ? std::max({wall,top*.30*(1-lush(v)),ridge*.7}) : wall*.6; f.tone=.45*f.bare+wall*(.55*wave(x+side*300,h*.10,120,v.seed+66)+.35*wave(x+side*300,h*.07,38,v.seed+67)*seen(38,step)-.12); f.wood=mix(s>0 ? .85 : ramp(.50,.78,glade)*.95,.45,top)*ramp(1.25,.95,line); f.meadow=(1-.4*top)*ramp(1.6,1.1,line); f.bloom=ramp(.1,.55,wave(x,y,170,v.seed+80)+.4*wave(x,y,45,v.seed+81))*(s<0 ? .8 : 0);
+        // Bays are darker than prows; water that seeps from a ledge leaves short dark tongues; where it is warm and wet, green hangs on whatever holds soil.
+        const double stain=ramp(.08,.45,wave(along,h*.10,26,v.seed+66))*ramp(-.1,.3,wave(along,h*.7,260,v.seed+67))*seen(26,step), cut=ramp(0,120,edge);
+        f.moss=wall*cut*std::min(1.,v.herbs*1.4)*ramp(4,20,v.warmC)*.85*ramp(.10,.34,.7*wave(along,h*1.1,190,v.seed+54)+.55*wave(along,h*.8,52,v.seed+53)*seen(52,step)+.45*wave(along,h*.7,21,v.seed+50)*seen(21,step)+.20*(1-whole)-.15*std::clamp(split/45,-1.,1.));
+        f.moss=std::max(f.moss,(1-wall)*ramp(0,.3,s/foot)*.95*lush(v)*ramp(-.55,-.15,wave(x,y,310,v.seed+47)+.5*wave(x,y,90,v.seed+46)*seen(90,step)));
+        f.bare=ground_.planet().sea ? std::max({wall*.30,top*.30*(1-lush(v)),ridge*.7}) : wall*.6; f.granite=std::max(wall,.6*f.bare);
+        f.tone=-.30*std::max(f.bare-wall,0.)+wall*(-.18-.30*ramp(.12,.02,std::fabs(wave(along*.15,h,170,v.seed+49)))+.42*std::clamp(split/45,-1.,.7)+.20*wave(along,h*.8,150,v.seed+52)+.16*wave(along,h*1.3,41,v.seed+51)*seen(41,step)-.50*stain-.30*gully); f.wood=mix(s>0 ? .85 : ramp(.50,.78,glade)*.95,.45,top)*ramp(1.25,.95,line); f.meadow=(1-.4*top)*ramp(1.6,1.1,line); f.bloom=ramp(.1,.55,wave(x,y,170,v.seed+80)+.4*wave(x,y,45,v.seed+81))*(s<0 ? .8 : 0);
         if (v.wet && x<7400) {                                 // the river comes to the lake at the level of the lake
             const double level=v.plain(x,y)-4, near=v.pool.a>0 ? ramp(1500,0,shoreAt(v,x,y,step)) : 0;
             // Its bed is the wider one, the stream finds its own way in it.
@@ -891,12 +903,12 @@ private:
         const bool under=f.water>-1e29 && f.water>=f.h-1e-6 && own>=.9;       // painted first as the bed that is seen through the water
         if (l.sea && h<=0 && !under) return;
         const Cover before=c; own*=f.tint;
-        const double held=l.sea ? .20*std::max(v.trees,v.herbs*.6) : 0, cliff=ramp(.55+held,1.15+held,slope*(1+.6*ramp(20,300,step))+.16*wave(x,y,46,v.seed+107)*seen(46,step)), bare=std::clamp(std::max(cliff*ramp(.02,.25,f.own),f.bare*ramp(.02,.45,own)),0.,1.);
+        const double held=l.sea ? .20*std::max(v.trees,v.herbs*.6) : 0, cliff=ramp(.55+held,1.15+held,slope*(1+.6*ramp(20,300,step))+.16*wave(x,y,46,v.seed+107)*seen(46,step)), bare=std::clamp(std::max(cliff*ramp(.02,.25,f.own),f.bare*ramp(.02,.45,own)),0.,1.)*(1-f.moss);
         // Snow as cold as the new height makes it.
         const double temp=v.warmC-std::clamp(6.5*l.gravityG,0.,10.)*(h-v.base)/1000, cold=l.sea ? ramp(-1.5,-7,temp+2.2*wave(x,y,260,v.seed+111)+1.1*wave(x,y,60,v.seed+112))*ramp(1.5,.75,slope) : 0;
         const double was=1-c.snow/255., snow=std::clamp(std::max(cold*ramp(60,260,f.lift),c.snow/255.*mix(1,ramp(1.4,.7,slope),own)),0.,1.);
         const auto lin=[](std::uint8_t b) { const double q=b/255.; return q*q; }; double col[3]={lin(c.color[0]),lin(c.color[1]),lin(c.color[2])};
-        const double mott=.5*wave(x,y,170,v.seed+113)+.35*rough(x,y,37,4,.6,v.seed+114,step), wood=f.wood>=0 ? f.wood*std::min(1.,v.trees*1.7)*ramp(1.0,.55,slope) : c.trees/255., herb=f.meadow>=0 ? f.meadow*std::min(1.,.25+v.herbs*1.4) : c.grass/255.;
+        const double mott=.5*wave(x,y,170,v.seed+113)+.35*rough(x,y,37,4,.6,v.seed+114,step), wood=f.wood>=0 ? f.wood*std::min(1.,v.trees*1.7)*ramp(1.0+.5*f.moss,.55+.5*f.moss,slope) : c.trees/255., herb=f.meadow>=0 ? f.meadow*std::min(1.,.25+v.herbs*1.4) : c.grass/255.;
         const double green=(1-bare)*(1-snow), trees=l.canopy ? mix(c.trees/255.,wood,own)*(1-bare*.92)*(1-snow) : 0, grass=l.herbs ? mix(c.grass/255.,herb,own)*green : 0;
         // Bare rock: the planet's own, in beds where it has them; iron stains it where there was water and air.
         double red=0, pale=0; const double rust=l.sea || (l.pressurePa>300 && l.hotC<200 && l.soil.r>l.soil.b*1.5f) ? 1 : l.icy ? 0 : l.pressurePa>300 ? .5 : .12; const double lay=v.kind==Vista::Stripes ? h+.34*x+.12*y+10*wave(x,y,300,v.seed+115) : h-(v.bx*x+v.by*y)+6*wave(x,y,900,v.seed+116);
@@ -905,9 +917,9 @@ private:
         if (k>0 && rust>0) {
             const bool vivid=v.kind==Vista::Stripes; const double iron=std::clamp(.62+.9*red,0.,1.), light=vivid ? .34 : .27;
             const double hue[3]={light*mix(1.10,1.28,iron),light*mix(.92,vivid ? .50 : .60,iron),light*mix(.70,vivid ? .30 : .34,iron)}; const double much=std::min(1.,k*1.1)*rust; for (int i=0;i<3;++i) rock[i]=mix(rock[i],hue[i],much);
-        } else if (l.sea && f.tone>.2) { const double granite[3]={.29,.265,.23}; for (int i=0;i<3;++i) rock[i]=mix(rock[i],granite[i],.6); }
+        } else if (l.sea && f.granite+ramp(.2,.3,f.tone)>0) { const double sun[3]={.29,.265,.23}, damp[3]={.200,.188,.165}, much=.6*std::max(f.granite,ramp(.2,.3,f.tone)); double granite[3]; for (int i=0;i<3;++i) granite[i]=mix(sun[i],damp[i],f.granite*std::min(1.,v.herbs*1.4)*ramp(4,20,v.warmC)); for (int i=0;i<3;++i) rock[i]=mix(rock[i],granite[i],much); }
         // Where it rains, rock weathers to the colour of the soil that comes of it, here more, there less, and no edge between the two is even.
-        if (l.sea && l.pressurePa>2000) { const double soil[3]={l.soil.r,l.soil.g,l.soil.b}, much=(1-.8*std::min(k*1.1,1.))*std::clamp(.58+.55*mott+.25*wave(x,y,640,v.seed+108),.12,.92); for (int i=0;i<3;++i) rock[i]=mix(rock[i],soil[i]*.72,much); }
+        if (l.sea && l.pressurePa>2000) { const double soil[3]={l.soil.r,l.soil.g,l.soil.b}, much=(1-.8*std::min(k*1.1,1.))*(1-.6*f.granite)*std::clamp(.58+.55*mott+.25*wave(x,y,640,v.seed+108),.12,.92); for (int i=0;i<3;++i) rock[i]=mix(rock[i],soil[i]*.72,much); }
         double ground[3]; const double floor=std::min(1.,k*1.2)*own*(1-grass)*.75*rust; for (int i=0;i<3;++i) ground[i]=mix(col[i],rock[i]*1.02,floor);
         // Meadow and wood in the colours of the planet's plants.
         const double herbC[3]={l.herb.r,l.herb.g,l.herb.b}, leafC[3]={l.leaf.r,l.leaf.g,l.leaf.b}, soilC[3]={l.soil.r,l.soil.g,l.soil.b};

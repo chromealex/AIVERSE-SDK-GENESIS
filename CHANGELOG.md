@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the walls of glacial valleys (`valley`) are no longer one smooth sweep: buttresses and bays that shift from bed to bed, gullies with cones of rubble at their mouths, ledges, a notched rim, darker stone with short wet streaks, green in cracks and on ledges where it is warm and wet. The gorge under the floating islands of Pandora is one of them.
 - World viewer: places of invented planets have no rim of their own any more: their outlines are uneven, they thin out at different distances, colour, rock and plants are those of the land around, and bare beds, dust and salt lie only beside the forms they come from. Towers stand in rows and families with open ground between, tables are strewn far around, a canyon narrows towards its ends, the loops of a river differ in size, a glacial valley has hanging side valleys, bowls and ridges. Dry and icy planets have mountain belts with empty plains between them, and places keep to the provinces they belong to instead of standing evenly over the planet (`examples/planet/Vistas.h`, `Ground.h`).
 - World viewer: at the place «Закат между горами» the whole disc of the star stands clear of the farthest ridge and of the woods on it; the page leaves out gaps where the host planet or a moon covers the star (`world_free`, `view.free`).
 - World viewer: no more white patches on warm wooded slopes: snow of a place lies only where it freezes, and rock on rainy planets takes the colour of the soil that comes of it.
