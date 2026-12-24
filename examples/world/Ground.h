@@ -1003,6 +1003,10 @@ public:
         out.tiles.clear(); if (within>=1e30) { sea_=sea; layered_=out.layered; }
         const bool fold=steep_=folds(f.body);
         const double R=f.radius, eye=planet::length(f.eye);
+        // The ground straight under the eye counts as seen even when the eye looks ahead: a walker stands at its height. Out of the picture it stayed
+        // a draft, metres lower than the whole ground around it, and he stood with his eyes under that ground and looked through it. One tile a level.
+        double footA, footB; const int footFace=planet::faceOf(f.eye*(1/eye),footA,footB); footA=(footA+1)/2; footB=(footB+1)/2;
+        const auto feet=[&](int face, int level, int x, int y) { const double k=std::ldexp(1.0,level); return !fold && face==footFace && std::floor(footA*k)==x && std::floor(footB*k)==y; };
         const auto side=[&](Vec c, double reach) {
             const Vec d=c-f.eye;
             for (const auto& p:planes) if (planet::dot(f.turn[0],d)*p.x+planet::dot(f.turn[1],d)*p.y+planet::dot(f.turn[2],d)*p.z<-reach) return false;
@@ -1044,7 +1048,7 @@ public:
             if (!afloat(n)) return Ball{n.centre,n.reach};
             const double half=n.tile.side(R)*.75, thick=(n.high+60)*.5; return Ball{planet::normalize(n.centre)*(R+n.high-thick),std::min(n.reach,std::hypot(half,thick+half*half/(2*R)))};
         };
-        const auto aside=[&](const Node& n) { const auto b=ball(n); return !side(b.centre,b.reach*1.05); };
+        const auto aside=[&](const Node& n) { if (feet(n.tile.face,n.tile.level,n.tile.x,n.tile.y)) return false; const auto b=ball(n); return !side(b.centre,b.reach*1.05); };
         const auto behind=[&](const Node& n) { const auto b=ball(n); return skyline.hides(b.centre-f.eye,b.reach,n.high+(n.high-n.low)*.1+1); };
         // Children from near to far.
         const auto order=[&](const Key& k) {
@@ -1059,6 +1063,7 @@ public:
             Ball b{at(H/2,H/2)}; for (int j=0;j<=H;j+=4) for (int i=0;i<=H;i+=4) b.reach=std::max(b.reach,planet::length(at(i,j)-b.centre)); return b;
         };
         const auto outside=[&](const Key& k, const Node& in) {
+            if (feet(k.face,k.level,k.x,k.y)) return false;
             const planet::Tile t{k.face,k.level,k.x,k.y};
             if (fold) { const auto b=quarter(in,(k.x&1)+2*(k.y&1)); const double half=b.reach*1.25+t.side(R)*.04+1, r=R+floor, top=planet::length(b.centre)+half; return !side(b.centre,half) || planet::length(b.centre-f.eye)-half>std::sqrt(std::max(eye*eye-r*r,0.0))+std::sqrt(std::max(top*top-r*r,0.0)); }
             const double wide=t.side(R), more=(in.high-in.low)*.3+wide*.04+1, half=wide*.75+(in.high-in.low)*.5+more, high=in.high+more, low=R+floor, top=R+high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
