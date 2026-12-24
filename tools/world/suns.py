@@ -147,7 +147,7 @@ def suns():
     add(whole(mate(q, star('spica-b', said('Спика B', 'Spica B'), 6.4, 3.74, 20900), days=4.0145, e=.108, tilt=63.1, low=232, peri=2454189.4)))
     q = system(star('mintaka', said('Минтака Aa1', 'Mintaka Aa1'), 17.8, 13.12, 31385), hms(5, 32, .4), dms(-1, 0, 17, 56.74), 382, 'multiple', [('Oplištilová et al.: three stars of Mintaka weighed (2023)', 'https://arxiv.org/abs/2301.10290')])
     mate(q, star('mintaka-aa2', said('Минтака Aa2', 'Mintaka Aa2'), 8.52, 4.17, 24515), days=5.732436, e=.081); add(whole(mate(q, star('mintaka-ab', said('Минтака Ab', 'Mintaka Ab'), 8.79, 12.05, 27906), days=55453, e=.565)))
-    q = system(star('wr-20a', said('WR 20a, пара тяжеловесов', 'WR 20a, a pair of heavyweights'), 82.2, 14.1, 43000), hms(10, 23, 58.002), dms(-1, 57, 45, 48.99), 6300, 'multiple', [('Antokhin and Antokhina: the light of WR 20a (2025)', 'https://arxiv.org/abs/2510.16902')])
+    q = system(star('wr-20a', said('WR 20a A', 'WR 20a A'), 82.2, 14.1, 43000), hms(10, 23, 58.002), dms(-1, 57, 45, 48.99), 6300, 'multiple', [('Antokhin and Antokhina: the light of WR 20a (2025)', 'https://arxiv.org/abs/2510.16902')])
     add(whole(mate(q, star('wr-20a-b', said('WR 20a B', 'WR 20a B'), 81.4, 14, 41840), days=3.68475, tilt=74.9)))
     # Red supergiants and giants.
     q = system(star('betelgeuse', said('Бетельгейзе', 'Betelgeuse'), 17.5, 764, 3600, odd=dict(kind='supergiant', cells=10, lump=.035, mist=.035, turnover=400)), hms(5, 55, 10.3053), dms(1, 7, 24, 25.43), 168, 'super', [
@@ -184,23 +184,36 @@ def suns():
     add(system(star('wise-0855', said('WISE 0855−0714, самый холодный', 'WISE 0855−0714, the coldest'), 6 * JUP, .1074, 285, turnHours=11, odd=dict(kind='dwarf', gaps=.20, belts=7, wind=100, ice=True)), hms(8, 55, 10.83), dms(-1, 7, 14, 42.5), 2.28, 'brown', [
         ('Kühnle et al.: the air with Webb (2025)', 'https://arxiv.org/abs/2410.10933')], made=['clouds', 'mass']))
     # Close pairs.
-    q = system(star('algol', said('Алголь', 'Algol'), 3.17, 2.73, 13000), hms(3, 8, 10.13245), dms(1, 40, 57, 20.328), 28.8, 'pair', [('Baron et al.: three stars in one picture (2012)', 'https://arxiv.org/abs/1205.0754')], made=['disc'])
+    q = system(star('algol', said('Алголь A', 'Algol A'), 3.17, 2.73, 13000), hms(3, 8, 10.13245), dms(1, 40, 57, 20.328), 28.8, 'pair', [('Baron et al.: three stars in one picture (2012)', 'https://arxiv.org/abs/1205.0754')], made=['disc'])
     mate(q, star('algol-b', said('Алголь B', 'Algol B'), .70, 3.48, 4500), days=2.867328, tilt=98.7, node=43.43, low=0, peri=2441771.353)
     mate(q, star('algol-c', said('Алголь C', 'Algol C'), 1.76, 1.73, 7500), days=680.168, e=.227, tilt=83.66, node=132.66, low=310.02, peri=2446927.22); add(pair(q, gas=5200, spot=14000, stream=.035))
     n = math.floor((NOW - 2408247.968) / 12.94); n = next(k for k in range(n - 400, n + 400) if 2408247.968 + 12.913779 * k + 3.87265e-6 * k * k > NOW)
-    q = system(star('beta-lyrae', said('Шелиак (Бета Лиры)', 'Sheliak (Beta Lyrae)'), 13.05, 5.987, 30000), hms(18, 50, 4.795), dms(1, 33, 21, 45.6), 324, 'pair', [('Mourard et al.: the thick disc (2018)', 'https://arxiv.org/abs/1807.04789'), ('Beta Lyrae (2025)', 'https://arxiv.org/abs/2509.12139')])
+    q = system(star('beta-lyrae', said('Бета Лиры A', 'Beta Lyrae A'), 13.05, 5.987, 30000), hms(18, 50, 4.795), dms(1, 33, 21, 45.6), 324, 'pair', [('Mourard et al.: the thick disc (2018)', 'https://arxiv.org/abs/1807.04789'), ('Beta Lyrae (2025)', 'https://arxiv.org/abs/2509.12139')])
     add(pair(mate(q, star('beta-lyrae-b', said('Бета Лиры B', 'Beta Lyrae B'), 2.9, 15.2, 13300), days=round(12.913779 + 2 * 3.87265e-6 * n, 6), tilt=93.5, node=253.7, low=90, peri=round(2408247.968 + 12.913779 * n + 3.87265e-6 * n * n, 3)),
              disc=30.5, high=.213, hot=26000, cool=10500, spot=16000, gas=12000, stream=.05))
-    q = system(star('w-uma', said('W Большой Медведицы', 'W Ursae Majoris'), 1.139, 1.092, 6450), hms(9, 43, 45.4705), dms(1, 55, 57, 9.067), 51.87, 'pair', [wiki('W Ursae Majoris')])
-    mate(q, star('w-uma-b', said('W Большой Медведицы B', 'W Ursae Majoris B'), .551, .792, 6170), days=.3336352, tilt=88.4); w = q['bodies']; w[1]['faces'] = True
-    w[0]['odd'], w[1]['odd'] = dict(mate=1, drop=True), dict(mate=0, drop=True); w[0]['turns'] = 1; add(whole(q))
-    q = system(star('ss-cygni', said('SS Лебедя', 'SS Cygni'), .94, .0085, 35000, drawn=['heat']), hms(21, 42, 42.8034), dms(1, 43, 35, 9.864), 114, 'pair', [('Hill et al.: both stars weighed (2017)', 'https://arxiv.org/abs/1709.01349')], made=['turn'])
+    q = system(star('w-uma', said('W Большой Медведицы A', 'W Ursae Majoris A'), 1.139, 1.092, 6170), hms(9, 43, 45.4705), dms(1, 55, 57, 9.067), 51.87, 'pair', [('Gazeas et al.: both stars weighed, how deep they share gas (2021)', 'https://arxiv.org/abs/2101.10680'), ('Stępień: how the gas flows from one to the other (2009)', 'https://arxiv.org/abs/0902.1063')], made=['streams'])      # the lighter star is the hotter one
+    mate(q, star('w-uma-b', said('W Большой Медведицы B', 'W Ursae Majoris B'), .551, .792, 6450), days=.3336352, tilt=88.4); w = q['bodies']; w[1]['faces'] = True
+    w[0]['odd'], w[1]['odd'] = dict(mate=1, drop=True, fill=.22), dict(mate=0, drop=True, fill=.22); w[0]['turns'] = 1; add(whole(q))
+    q = system(star('ss-cygni', said('SS Лебедя A', 'SS Cygni A'), .94, .0085, 35000, drawn=['heat']), hms(21, 42, 42.8034), dms(1, 43, 35, 9.864), 114, 'pair', [('Hill et al.: both stars weighed (2017)', 'https://arxiv.org/abs/1709.01349')], made=['turn'])
     add(pair(mate(q, star('ss-cygni-b', said('SS Лебедя B', 'SS Cygni B'), .59, .696, 4750), days=.27512973, tilt=45, low=270, peri=2456190.6277), disc=.62, high=.045, hot=22000, cool=3900, spot=11000, gas=4700))
-    q = system(star('t-crb', said('T Северной Короны', 'T Coronae Borealis'), 1.37, .0033, 60000, drawn=['radius', 'heat']), hms(15, 59, 30.16), dms(1, 25, 55, 12.6), 887, 'pair', [('Hinkle et al.: orbit and masses (2025)', 'https://arxiv.org/abs/2502.20664')], made=['turn'])
+    q = system(star('t-crb', said('T Северной Короны A', 'T Coronae Borealis A'), 1.37, .0033, 60000, drawn=['radius', 'heat']), hms(15, 59, 30.16), dms(1, 25, 55, 12.6), 887, 'pair', [('Hinkle et al.: orbit and masses (2025)', 'https://arxiv.org/abs/2502.20664')], made=['turn'])
     add(pair(mate(q, star('t-crb-b', said('T Северной Короны B', 'T Coronae Borealis B'), .69, 63.5, 3561), days=227.545, tilt=55.1, low=270, peri=2455029.0), disc=62, high=.05, hot=30000, cool=3700, spot=9000, gas=3900))
-    q = system(star('hm-cancri', said('HM Рака', 'HM Cancri'), 1.0, .0079, 42500), hms(8, 6, 22.95), dms(1, 15, 27, 31), 1900, 'pair', [('Munday et al.: two decades of timing (2023)', 'https://arxiv.org/abs/2211.09834')], made=['disc', 'radius'])
+    q = system(star('hm-cancri', said('HM Рака A', 'HM Cancri A'), 1.0, .0079, 42500), hms(8, 6, 22.95), dms(1, 15, 27, 31), 1900, 'pair', [('Munday et al.: two decades of timing (2023)', 'https://arxiv.org/abs/2211.09834')], made=['disc', 'radius'])
     add(pair(mate(q, star('hm-cancri-b', said('HM Рака B', 'HM Cancri B'), .17, .0254, 18600), days=321.529 / 86400), gas=16000, spot=60000, stream=.02))
     return out
+
+
+def envelope(k, fill):
+    """Mean radius of a star that shares its envelope with one k times as heavy, in distances between them. As Drop::contact of Star.h."""
+    psi = lambda x, y, z: 1 / math.sqrt(x * x + y * y + z * z) + k * (1 / math.sqrt((x - 1) ** 2 + y * y + z * z) - x) + .5 * (1 + k) * (x * x + z * z)
+    neck = min((i / 2000 for i in range(200, 1800)), key=lambda x: psi(x, 0, 0))
+    far = [1.1 + i / 1000 for i in range(900)] if k < 1 else [-.1 - i / 1000 for i in range(1400)]; back = min(far, key=lambda x: psi(x, 0, 0)); level = psi(neck, 0, 0) + fill * (psi(back, 0, 0) - psi(neck, 0, 0)); v = 0; n = 14
+    for i in range(n):
+        for j in range(2 * n):
+            y = (i + .5) * 2 / n - 1; c = math.sqrt(1 - y * y); t = (j + .5) * math.pi / n; d = (c * math.cos(t), y, c * math.sin(t)); lo = .05; hi = min(1, neck / d[0] if d[0] > 0 else 1)
+            for _ in range(30): m = (lo + hi) / 2; lo, hi = (m, hi) if psi(*(x * m for x in d)) > level else (lo, m)
+            v += lo ** 3
+    return (v / (2 * n * n)) ** (1 / 3)
 
 
 def check(all):
@@ -216,6 +229,10 @@ def check(all):
             third = b['au'] ** 3 / (b['days'] / 365.25) ** 2 / heavy; assert .97 < third < 1.03, (b['id'], third)
             if (b.get('odd') or {}).get('drop'):          # it cannot be much wider than the neck of the pair lets it, and has to come near it
                 full = neck(b['massSun'] / q['bodies'][0]['massSun']) * b['au'] * AU / SUN; assert .75 < b['radiusSun'] / full < 1.12, (b['id'], b['radiusSun'] / full)
+    for q in all:          # one envelope: its size follows from the masses and the filling, and has to be the measured one
+        if not (q['bodies'][0].get('odd') or {}).get('fill'): continue
+        a, b = q['bodies'][:2]; k = b['massSun'] / a['massSun']; apart = b['au'] * AU / SUN
+        for body, r in ((a, envelope(k, a['odd']['fill'])), (b, envelope(1 / k, b['odd']['fill']))): assert abs(r * apart / body['radiusSun'] - 1) < .05, (body['id'], r * apart)
     at = {b['id']: b for q in all for b in q['bodies']}
     apart = lambda id, arc: at[id]['au'] / next(q['pc'] for q in all if any(b['id'] == id for b in q['bodies'])) / arc
     g = next(g for q in all for g in q.get('guests', []) if g['id'] == 'proxima-cen'); assert 8300 < g['au'] < 9400 and .41 < g['e'] < .58 and 507e3 < g['days'] / 365.25 < 613e3, g      # Kervella et al., table 3
