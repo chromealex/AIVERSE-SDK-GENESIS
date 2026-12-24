@@ -101,7 +101,8 @@ def suns3(numbers):
 TATOO = {"star": {"id": "film-tatoo-1", "name": "Tatoo I", "kelvin": 5650, "radiusSun": .975, "massSun": .98,
                   "companions": [{"id": "film-tatoo-2", "name": "Tatoo II", "kelvin": 4950, "radiusSun": .78, "massSun": .8, "au": .12, "e": .05, "phase": 2.3, "apsis": .7, "tilt": 0}]}, "ra": 118, "dec": 24, "pc": 1.3e7}
 TATOOINE = {"id": "film-tatooine", "name": "Tatooine", "year": 304, "e": .02, "phase": .6, "mass": .8, "radius": .93, "day": 23, "tilt": 12, "color": "#c79a68", "bright": .3, "cloud": .05,
-            "vistas": "dunes,playa,canyon,buttes,hoodoos", "veil": .14,          # a storm through which rocks a kilometre away still show
+            "kept": [{"kind": "buttes", "place": [-1.3779565243, -47.1453512517, -0.7442528844, 1317670162]}, {"kind": "buttes", "place": [34.6263941217, -131.5046430392, 2.2326185465, 3574849981]}, {"kind": "playa", "place": [-0.5942598816, 128.7270283613, -0.7402016385, 1336158406]}],      # the buttons lead there, whatever new kinds of places the generator gets (Vistas.h)
+            "vistas": "playa,gorges,buttes,hoodoos", "sandSea": .34, "veil": .14,          # a storm through which rocks a kilometre away still show
             "clear": {"miePermille": 750, "hazeMicroPerM": 78, "dustPermille": 400, "mieTint": [1000, 800, 620]},  # a calm day: the model gives the dust of a year with its storms
             "soil": [.43, .275, .155], "sand": [.56, .385, .225], "rock": [.33, .205, .125],
             "air": {"pressurePa": 90000, "oxygenPpm": 205000, "carbonDioxidePpm": 3000, "oceanPermille": 2}}
@@ -130,9 +131,10 @@ def tatooine(numbers):
     q, n, pair = TATOOINE, numbers[TATOOINE["id"]], TATOO["star"]["companions"][0]
     pair["days"] = round(365.25 * math.sqrt(pair["au"] ** 3 / (TATOO["star"]["massSun"] + pair["massSun"])), 4)
     n["name"], n["plants"], n["locked"], n["dayHours"], n["tiltDeg"], n["vistas"], n["stormVeil"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}, False, q["day"], q["tilt"], q["vistas"], q["veil"]
+    n["kept"] = q["kept"]
     n["cast"] = "tatooine"                                                # whose beasts live there: src/FilmBeasts.h
     n["make"]["env"][10:12] = q["tilt"] * 10, q["day"]
-    n["make"]["cloud"] = q["cloud"]
+    n["make"]["cloud"], n["make"]["sandSea"] = q["cloud"], q["sandSea"]
     n["air"].update(q["clear"])
     n["ground"].update({k: q[k] for k in ("soil", "sand", "rock")})
     print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['gravityG']} g, sea {n['sea']}, {q['year']} days, {au:.4f} au, light {light:.3f}, stable from {edge:.3f} au, suns round each other in {pair['days']} days")
