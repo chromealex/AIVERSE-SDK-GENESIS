@@ -418,10 +418,13 @@ const VISTAS={towers:["Каменный лес","Башни известняка
   valley:["Долина отвесных стен","Ледник выпахал прямую долину, и по её сторонам остались километровые стены. На Земле это Йосемити."],
   horn:["Острый пик","Ледники точили гору с нескольких сторон, пока от неё не остался гранёный пик. На Земле это Маттерхорн."],
   hoodoos:["Каменные иглы","Край плато распался на столбы: вода расширяла трещины, а твёрдые слои держались дольше. На Земле это Брайс-Каньон."],
-  stripes:["Цветные холмы","Слои глины и песка разного цвета смяло в складки и размыло. На Земле это холмы Чжанъе."]};
+  stripes:["Цветные холмы","Слои глины и песка разного цвета смяло в складки и размыло. На Земле это холмы Чжанъе."],
+  braids:["Река в рукавах","Река принесла больше камней, чем может унести: она бросает их в долине и расходится между ними на десятки рукавов. Такие реки есть на Аляске."],
+  gate:["Закат между горами","Здесь звезда садится точно в проём между хребтами. Размер её диска следует из звезды и расстояния до неё."]};
 async function wonders(w){      // four at most where creatures live: those come first, and the ball stays in sight
+  const first=v=>v.kind==='gate'||v.kind==='braids';
   if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set(),list=await scene.view.vistas(w.id,24);if(!list.length){w.wonders=false;return;}
-  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).slice(0,w.living?4:8).map(({kind,lat,lon,distance,tilt,heading})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:true,go:{lat,lon,distance,tilt,heading,hour:10}}));
+  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living?4:9).map(({kind,lat,lon,distance,tilt,heading,sun})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:10})}}));
   if(ground(now)===w){const p=$('#story'),told=p?p.textContent:'';places(w);if(told)say(told);if(landed===w)pins(w);}
 }
 function places(w){
@@ -437,8 +440,8 @@ function tell(o){                          // what the pointer is on: a moon, an
 }
 // A place that belongs to another day sets the clock of the scene; the next world brings today back.
 let then=null;const back2=()=>{if(then&&scene)scene.view.time(then[0]);then=null;},soon=f=>requestAnimationFrame(()=>requestAnimationFrame(f));
-// A place of an invented planet is seen in fair weather: asked for once the eye is there, the button of the weather shows it and gives the true one back.
-const fair=h=>{const w=now,t=performance.now();(function look(){if(now!==w||performance.now()-t>40000||story!==T(h.text))return;const s=scene.state();if(s.body===w.id&&s.altitude<30000&&Math.abs(s.lat-h.lat)<.3)scene.sky('clear');else setTimeout(look,400);})();};
+// A place of an invented planet is seen in fair weather, a valley in the woods in rags of mist: asked for once the eye is there, the button of the weather shows it and gives the true one back.
+const fair=h=>{const w=now,t=performance.now();(function look(){if(now!==w||performance.now()-t>40000||story!==T(h.text))return;const s=scene.state();if(s.body===w.id&&s.altitude<30000&&Math.abs(s.lat-h.lat)<.3)scene.sky(h.fair);else setTimeout(look,400);})();};
 spots.addEventListener('click',e=>{const v=active(),k=e.target.closest('[data-kind]');if(k){kind=+k.dataset.kind;kinds();return;}const b=e.target.closest('[data-i]');if(!b||!v)return;
   const was=b.getAttribute('aria-pressed')==='true';for(const x of spots.querySelectorAll('[data-i]'))x.setAttribute('aria-pressed',x===b);
   if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.rise?v.rise():v.home();return;}
