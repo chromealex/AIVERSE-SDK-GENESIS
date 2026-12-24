@@ -17,23 +17,23 @@ function button(){                          // among the places of the world, by
   const b=document.createElement('button');b.type='button';b.dataset.herds='';b.textContent=call();b.addEventListener('click',visit);
   let row=at.spots.querySelector('div:not(.clock)');if(!row){row=document.createElement('div');at.spots.prepend(row);}row.append(b);at.spots.hidden=false;
 }
-const words=k=>k.past?`${T(k.name)}, ${k.latin}. ${T('Известно по находкам')}: ${T(k.known)}. ${T('Предположение')}: ${T(k.guess)}${k.as?'; '+T('показан на модели близкого родича: {name}',{name:T(k.as)}):''}.`:k.latin?T('{name}, {latin}. Вид живёт в этих краях на самом деле, а стадо на этом месте поставила программа.',{name:T(k.name),latin:k.latin}):T('{name}. Таких животных никто не видел: их тело рассчитала модель по условиям планеты.',{name:T(k.name)});
+const words=k=>k.film?`${T('{name}. Вид из фильма, тело, кожа и походка сделаны у нас.',{name:T(k.name)})} ${T(k.line)}`:k.past?`${T(k.name)}, ${k.latin}. ${T('Известно по находкам')}: ${T(k.known)}. ${T('Предположение')}: ${T(k.guess)}${k.as?'; '+T('показан на модели близкого родича: {name}',{name:T(k.as)}):''}.`:k.latin?T('{name}, {latin}. Вид живёт в этих краях на самом деле, а стадо на этом месте поставила программа.',{name:T(k.name),latin:k.latin}):T('{name}. Таких животных никто не видел: их тело рассчитала модель по условиям планеты.',{name:T(k.name)});
 /// Words under the planet; name: of the kind they are about, null: they stay until others come.
 function say(text,past,name=null){const p=at&&at.spots.querySelector('p');if(!p)return;p.textContent=told=text;who=name;p.classList.toggle('past',!!past);}
-function show(spot){say(words(spot),spot.past,spot.name);at.view.go({lat:spot.lat,lon:spot.lon,distance:spot.distance,tilt:spot.tilt,heading:spot.heading,hour:10});}
+function show(spot,night){say(words(spot),spot.past,spot.name);at.view.go({lat:spot.lat,lon:spot.lon,distance:spot.distance,tilt:spot.tilt,heading:spot.heading,...night?{}:{hour:10}});}
 window.GENESIS_HERDS={get at(){return at;},get herds(){return herds();},say:text=>say(text,true),show};      // for ancient/ancient.js
 async function visit(e){
   const mine=at,f=herds(),b=e.currentTarget;if(!f||b.disabled)return;b.disabled=true;
-  try{await f.read();const list=f.kinds.filter(k=>!k.fly);let spot=null;
-    for(let i=0;i<list.length&&!spot;i++)spot=await f.find(list[turn++%list.length].body);
-    if(at!==mine||!spot)return;for(const x of mine.spots.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed','false');show(spot);
+  try{await f.read();const film=f.kinds.filter(k=>k.film),list=film.length?film:f.kinds.filter(k=>!k.fly&&!k.grove);let spot=null,night=null;      // night: a kind that shuns every sun is shown where and when it is dark
+    for(let i=0;i<list.length&&!spot;i++){const k=list[turn++%list.length];night=k.dark&&mine.darken?mine.darken():null;spot=await f.find(k.body,night||undefined);}
+    if(at!==mine||!spot)return;for(const x of mine.spots.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed','false');show({...list.find(k=>k.file===spot.file),...spot},night);
   }finally{b.disabled=false;}
 }
 function names(){                           // follow the herds while the camera is near them
   run=0;const f=herds();if(!at)return;const said=at.spots.querySelector('p.past');if(said){if(said.textContent!==told)said.classList.remove('past');else if(who&&(!f||!f.kinds.some(k=>k.name===who)))said.textContent=told='';}const b=at.spots.querySelector('[data-herds]');if(!at.world?.living&&(!b!==!(f&&!named())||b&&b.textContent!==call()))button();if(window.GENESIS_ANCIENT)window.GENESIS_ANCIENT.row(at);const v=stage(),low=f&&!v.orbit&&v.altitude<3000&&!document.hidden,list=low?f.near().filter(h=>h.distance<FAR&&h.x>.04&&h.x<.96&&h.y>.05&&h.y<.9):[];
   const put=[];if(list.length&&(!w||!h)){w=layer.clientWidth;h=layer.clientHeight;}
   for(const q of list){if(put.length===NAMES)break;const x=q.x*w,y=q.y*h;if(put.some(p=>Math.abs(p.x-x)<190&&Math.abs(p.y-y)<46))continue;put.push({x,y,q});}
-  tags.forEach((e,i)=>{const p=put[i];if(e.hidden!==!p)e.hidden=!p;if(!p)return;const name=T(p.q.name),more=p.q.latin||T(at.world&&at.world.living?'придумано':'расчёт модели');if(e.firstChild.textContent!==name)e.firstChild.textContent=name;if(e.lastChild.textContent!==more)e.lastChild.textContent=more;e.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`;});
+  tags.forEach((e,i)=>{const p=put[i];if(e.hidden!==!p)e.hidden=!p;if(!p)return;const name=T(p.q.name),more=p.q.latin||T(at.world&&at.world.film?'из фильма':at.world&&at.world.living?'придумано':'расчёт модели');if(e.firstChild.textContent!==name)e.firstChild.textContent=name;if(e.lastChild.textContent!==more)e.lastChild.textContent=more;e.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`;});
   if(low)run=requestAnimationFrame(names);else run=setTimeout(names,400);
 }
 addEventListener('genesis:leave',()=>{at=null;turn=0;for(const e of tags)e.hidden=true;});
