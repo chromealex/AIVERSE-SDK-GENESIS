@@ -173,7 +173,9 @@ private:
         double tx, ty; if (plan(town_,d,tx,ty)) if (const double t=std::hypot(tx,ty); t<kTownFade) {
             o.x=tx; o.y=ty; o.town=ramp(kTownFade,kTownPad,t); const double busy=ramp(3,-1,sites::street(tx,ty)); o.h=mix(o.h,town_.level+.05*fine(tx,ty,14,441,step)+.012*fine(tx,ty,1.7,442,step)-.06*busy,o.town);
             if (step<10) for (const auto& b:sites::kBays) if (const double e=std::hypot(tx-b.x,ty-b.y)-b.r; e<6) { const double z=under(e,b.deep+.1,step); if (z<0) { o.h=town_.level+z; o.dug=1; } }
-            o.track=busy*.5;
+            // What wheels and feet have worn: ruts that keep their way along a street, a hard dark middle, soft pale sand at its edges.
+            const double e=sites::street(tx,ty); double worn=ramp(1,-2.4,e); if (step<1.2 && e<1) for (int i=0;i<3;++i) { const double way=e+1.5+1.25*i+.45*wave(tx,ty,23+7*i,443+i)+.12*fine(tx,ty,3.1,447,step), in=ramp(.24,.06,std::fabs(way))*ramp(1.2,.4,step)*(.55+.45*wave(tx,ty,17,450+i)); o.h-=o.town*.055*in; worn=std::max(worn,.6*worn+.75*in); }
+            o.track=worn;
         }
         o.h=std::floor(o.h*1048576+.5)/1048576; return o;
     }
@@ -187,7 +189,7 @@ private:
             const double s[3]{.53*(1+.1*mott),.375*(1+.1*mott),.225*(1+.1*mott)}; put(s,m.floor*.9); shares(0,1,m.floor*.9);
         }
         if (m.pad>0) { const double s[3]{.47,.315,.185}, f=1+.07*wave(m.x,m.y,19,461)+.05*fine(m.x,m.y,3.1,462,step), c[3]{s[0]*f,s[1]*f,s[2]*f}; const double much=m.pad*ramp(kFade,40,std::hypot(m.x,m.y)); put(c,much); shares(0,.55,much); if (m.dug>0) shares(0,.2,m.dug); }
-        if (m.town>0) { const double f=1+.08*wave(m.x,m.y,41,463)+.06*fine(m.x,m.y,5,464,step)-.05*m.track, c[3]{.50*f,.355*f,.225*f}; put(c,m.town*.9); shares(0,.7,m.town*.9); }
+        if (m.town>0) { const double f=1+.08*wave(m.x,m.y,41,463)+.06*fine(m.x,m.y,5,464,step)+.05*(1-m.track)-.20*m.track*(1+.25*fine(m.x,m.y,2.3,465,step)), grey=.06*m.track, c[3]{(.50-.5*grey)*f,.355*f,(.225+.2*grey)*f}; put(c,m.town*.9); shares(0,.7,m.town*.9); }
         if (m.track>0 && m.town<=0) { const double c[3]{.40,.262,.150}; put(c,m.track*.6); }
     }
 };
