@@ -235,7 +235,7 @@ float macroHash(uint seed,ivec2 cell,uint channel){ uint h=macroMix32(seed^macro
     static std::string skin() { std::string s=kSkin; macro::swap(s,"MacroRayHit one=macroTraceGrains(","macroTop=top; MacroRayHit one=macroTraceGrains("); 
         // Where grains fade into the picture of them they cast no shadow that is seen, and the last of the fading is none at all.
         macro::swap(s,"T.x*macroShade)","uMcG[i].x*big>px*2.?T.x*macroShade:0.)"); macro::swap(s,"px<uMcG[i].x*1.5","px<uMcG[i].x*1.25"); macro::swap(s,"px>uMcG[i].x*big*1.5","px>uMcG[i].x*big*1.25");
-        macro::swap(s,"vec3 f=vec3(0); for(int j=0;j<three;j++) f[j]=mgMorphField(p+vec2(j==1?e:0.,j==2?e:0.),kind,u,v,a.w,b.x,b.y,seed,along,fade);","vec3 f=mcMorph3(p,e,kind,u,v,a.w,b.x,b.y,seed,along,fade);"); return kMorph3+s; }
+        macro::swap(s,"vec3 f=vec3(0); for(int j=0;j<three;j++) f=vec3(f.yz,mgMorphField(p+vec2(j==1?e:0.,j==2?e:0.),kind,u,v,a.w,b.x,b.y,seed,along,fade));","vec3 f=mcMorph3(p,e,kind,u,v,a.w,b.x,b.y,seed,along,fade);"); return kMorph3+s; }
     inline static const std::string kMorph3=R"glsl(
 // The engine's mgMorphField at p, at p+(e,0) and at p+(0,e) at once: the three stand in the same cells nearly always, so every cell is drawn by lot once,
 // not three times over, and one that lies too far to be felt draws no lots beyond its place. To the last bit the same numbers.
