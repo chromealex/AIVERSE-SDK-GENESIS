@@ -1105,7 +1105,7 @@ public:
     /// From orbit the camera keeps its place among the stars, or the whole sky would wheel round the visitor; near the ground it stays with the ground.
     /// The date waits while the camera is on its way, beside a craft, among the blocks of rings and at a black hole: they have a pace of their own.
     void hurry(double dt) {
-        const int i=course.body(); rushes_=rush_!=0 && !course.busy() && after_.what==0 && !raft.on() && !fall.on() && std::size_t(i)<space.bodies.size(); if (!rushes_) return;
+        const int i=course.body(); rushes_=rush_!=0 && !course.travels() && after_.what==0 && !raft.on() && !fall.on() && std::size_t(i)<space.bodies.size(); if (!rushes_) return;
         const double was=jd; jd+=rush_*dt; dirty=true;
         if (starOf>=0) {                        // the hour somebody chose goes on with the true star
             const int sun=sunOf(starOf); const Vec a=space.axes(starOf,was).in(space.from(starOf,sun,was)), b=space.axes(starOf,jd).in(space.from(starOf,sun,jd));

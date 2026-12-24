@@ -385,6 +385,8 @@ public:
     /// Flight where there is no ground: ahead goes where the eyes look, into the clouds and through them, back the same way out.
     /// Seconds of flight this frame, below zero backwards; aside: to the right. Spent smoothly by step().
     void cruise(double ahead, double aside) { if(!busy()) { aimed_=false; push_[0]+=ahead; push_[1]+=aside; } }
+    /// It goes somewhere by itself: a flight, a glide, or one it is about to begin.
+    bool travels() const { return busy(); }
     /// The body has turned by `angle` about its axis `up` (in space) since the last picture, and time runs so fast that it is seen. keep 1: the camera hangs over it
     /// among the stars and the ground runs away under it; 0: it goes round with the ground, as whoever stands there does.
     void carry(Vec up, double angle, double keep) {
