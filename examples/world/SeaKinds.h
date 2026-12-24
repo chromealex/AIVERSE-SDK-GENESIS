@@ -45,6 +45,8 @@ struct LifeModel {
     double scale=0;             // of a computed body, 0: the model's own size
     std::array<float,3> form{1,1,1};
     bool tinted=false; std::array<float,3> main{}, second{};
+    bool film=false, loose=false;       // of a film; a school whose fish keep far apart, as those of the twilight do
+    std::string line;           // what makes it as it is, of a kind made by the numbers of an invented planet
 };
 struct Range { double from=0, to=0; };
 struct Swimmer { LifeModel m; double speed; Swims way; Range deep, off; int count; std::function<bool(const Haunt&)> where; };
@@ -160,6 +162,9 @@ inline const Swimmer& clownfish(bool eastern) {
 /// The seas of a computed planet, as the page writes them from sea.json, a line each, numbers and words apart by blanks:
 ///   sea ID KIND LATITUDE
 ///   body PLAN ID SHARE_OF_1000 LENGTH HEIGHT WIDTH  MAIN_R G B  SECOND_R G B  SEA SEA ...
+/// An invented planet has kinds with models of their own instead (SeaMade.h):
+///   kind FILE MOTION RATE STROKE WAY SPEED COUNT  DEPTH FROM TO  OVER_THE_BED FROM TO  LENGTH LOOSE|NAME|LINE|OF_A_FILM
+/// WAY: 0 roams, 1 school, 2 cruises, 3 drifts, 4 walks on the bed, 5 sits on it.
 struct Computed {
     struct Sea { int id; std::string kind; double lat; };
     std::vector<Sea> seas;
@@ -175,12 +180,23 @@ struct Computed {
         }
         return best;
     }
+    void made(const std::string& line) {
+        std::vector<std::string> part; { std::istringstream all(line); for (std::string p;std::getline(all,p,'|');) part.push_back(p); } if (part.size()<4) return;
+        std::istringstream in(part[0]); std::string word; LifeModel m; int way=0, count=1, loose=0; double speed=0, length=1; Range deep, off;
+        if (!(in>>word>>m.file>>m.move>>m.rate>>m.stroke>>way>>speed>>count>>deep.from>>deep.to>>off.from>>off.to>>length>>loose) || way<0 || way>5) return;
+        m.name=part[1]; m.line=part[2]; m.film=part[3]=="1"; m.loose=loose;
+        if (way<5) { constexpr Swims ways[]{Swims::Roam,Swims::School,Swims::Cruise,Swims::Drift,Swims::Walk}; swim.push_back({m,speed,ways[way],deep,off,count,[](const Haunt&) { return true; }}); return; }
+        // Those that sway hold on to a stone, those that hardly do stand in the mud as well.
+        const bool hard=m.stroke>.05; Sitter s; s.m=m; s.grid=std::clamp(length*(hard ? 3.4 : 6),1.4,9.); s.share=hard ? .5 : .35; s.size={.5,1.15}; s.deep=deep; s.tilt=hard ? .7 : .2; s.hard=hard;
+        s.holds=[hard](const Bed& q, const Haunt&) { return smooth(.55,.8,q.up)*(hard ? smooth(.10,.45,std::max(q.rock,q.reef)) : .35+.65*smooth(.5,.2,q.rock)); }; sit.push_back(std::move(s));
+    }
     explicit Computed(std::string_view text) {
         std::istringstream lines{std::string(text)};
         for (std::string line;std::getline(lines,line);) {
             std::istringstream in(line); std::string word;
             in>>word;
             if (word=="sea") { Sea s; if (in>>s.id>>s.kind>>s.lat) seas.push_back(std::move(s)); continue; }
+            if (word=="kind") { made(line); continue; }
             if (word!="body") continue;
             LifeModel m; double share=0, l=0, h=0, w=0;
             in>>m.file>>m.latin>>share>>l>>h>>w;
