@@ -44,13 +44,13 @@ public:
         on_=false; if (!ok_ || !here_(f.body)) return;
         if (f.body!=body_) { body_=f.body; for (int i=0;i<kRings;++i) { held_[i]={}; there_[i]=false; } }
         // A ring moves on only when the eye has left the middle of its square well behind, so that it does not go to and fro at the border of two.
-        for (int i=0;i<kRings;++i) { const auto t=planet::MeltMap::round(f.eye,i,f.radius); if (ask_[i].level!=planet::MeltMap::kLevel || planet::length(planet::MeltMap::middle(ask_[i],f.radius)-planet::normalize(f.eye))*f.radius>planet::MeltMap::reach(i)*.52) ask_[i]=t; }
+        const float shore=sea ? sea(f.body) : 2; const bool wet=shore<=1; for (int i=0;i<kRings;++i) { const auto t=planet::MeltMap::round(f.eye,i,f.radius,wet); if (ask_[i].level!=planet::MeltMap::kLevel || planet::length(planet::MeltMap::middle(ask_[i],f.radius,wet)-planet::normalize(f.eye))*f.radius>planet::MeltMap::reach(i,f.radius,wet)*(wet && i==kRings-1 ? .30 : .52)) ask_[i]=t; }
         const Lens l=Lens::of(f); const auto turned=[&](Vec v, double w) { const auto k=f.toSceneAxis(v); return float4{k.x,k.y,k.z,float(w)}; }; auto& u=u_; std::copy(l.wide,l.wide+4,u.lens); std::copy(l.clip,l.clip+4,u.clip); u.x=turned(l.x,0); u.y=turned(l.y,0); u.z=turned(l.z,0);
         const Vec up=planet::normalize(f.eye); const double r=planet::length(f.eye); u.up=turned(up,r-f.radius); u.sun=float4{f.sun.x,f.sun.y,f.sun.z,float(std::fmod(f.seconds,4096.))}; u.fine={float(2*l.wide[1]/f.height),phone_ ? 1.f : 0.f,float(f.radius),glow_};
         for (int i=0;i<kRings;++i) { const auto& m=heads_[i]; const Vec at{m.x,m.y,m.z}, e=planet::normalize(std::fabs(at.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},at)), n=planet::cross(at,e); u.east[i]=turned(e,planet::dot(f.eye,e)); u.north[i]=turned(n,planet::dot(f.eye,n)); u.map[i]={m.half,float(m.level),m.rise,there_[i] ? 1.f : 0.f}; }
         // Where the skin of the melt counts its waves from: a corner far off that seldom changes, or they would leap under the eye.
         { double a, b; const int face=planet::faceOf(up,a,b); constexpr double kGrid=48; const Vec c=planet::onFace(face,(std::floor((a+1)*.5*kGrid)+.5)/kGrid*2-1,(std::floor((b+1)*.5*kGrid)+.5)/kGrid*2-1), e=planet::normalize(std::fabs(c.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},c)), n=planet::cross(c,e); u.ownE=turned(e,planet::dot(f.eye,e)); u.ownN=turned(n,planet::dot(f.eye,n)); }
-        u.sea=turned({1,0,0},sea ? sea(f.body) : 2);
+        u.sea=turned({1,0,0},shore);
         on_=maps_.valid() && there_[kRings-1];
     }
     void blend(gfx::Device& dev, const Frame& f) override {
@@ -102,7 +102,7 @@ vec3 blaze(float k){ return airSunAt(rFine.z,1.)*.3183*exp(vec3(-23587.,-26160.,
 // The ground at p: the melt on it, with its share of the pixel, else what the melt throws on the rock.
 vec4 molten(vec3 p,vec3 d,vec3 n,float t,out float share){ share=0.; float time=rSun.w, foot=t*rFine.x/max(-dot(n,d),.18); vec2 q; int i=ringOf(p,foot*.7,q);
   // Farther than the maps reach a sea is known from its shore alone, without its bays.
-  if(i<0){ if(rSea.w>1.) return vec4(0.); vec3 o=normalize(p+rUp.xyz*(rFine.z+rUp.w)); float w=max(foot/rFine.z,.012), k=baked(o); share=rSea.w<=-1.?.86:smoothstep(-w,w,dot(o,rSea.xyz)-rSea.w); vec3 C=heat(1360.)*.24; if(k>1400.) C=max(C,blaze(k)); return vec4(C*share,share); }
+  if(i<0){ if(rSea.w>1.) return vec4(0.); vec3 o=normalize(p+rUp.xyz*(rFine.z+rUp.w)); float w=max(foot/rFine.z,.012), k=baked(o); share=rSea.w<=-1.?1.:smoothstep(-w,w,dot(o,rSea.xyz)-rSea.w); vec3 C=heat(1360.)*.24; if(k>1400.) C=max(C,blaze(k)); return vec4(C*share,share); }
   vec4 m=mapAt(i,q,0.), l=mapAt(i,q,1.); float cell=rMap[i].x/128., e=(m.r-.5)*cell*16., wide=l.b*cell*8., h=over(p), level=(l.g*255.-128.)*rMap[i].z+rMap[i].y, mu=dot(normalize(p+rUp.xyz*(rFine.z+rUp.w)),rSun.xyz);
   vec2 a=vec2(dot(p,rOwnE.xyz)+rOwnE.w,dot(p,rOwnN.xyz)+rOwnN.w), w=m.ba*2.-1.; w/=max(length(w),.05);
   float f2=max(foot,cell*.25), rag=(fine(a/7.,201u)-.5)*3.2*smoothstep(4.,1.,foot)+(fine(a/1.7,202u)-.5)*1.1*smoothstep(1.,.2,foot); e+=rag;
@@ -118,6 +118,7 @@ vec4 molten(vec3 p,vec3 d,vec3 n,float t,out float share){ share=0.; float time=
     float K=mix(780.,mix(1190.,1400.,smoothstep(open_+.02,open_+.36,s)),hot); vec3 G=heat(K)*mix(.05,1.,hot)+heat(1130.)*rim*.4+heat(1230.)*(1.-hot)*cr*(.8-.5*fall); sum+=G*part; dark+=part*(1.-hot); }
   if(foot<.35&&dark>.2){ float hh=lavaFine(fract(a/512.)*512.,2.,96u); sum*=.8+.4*hh; }
   vec3 S=airSunAt(rFine.z+h,mu)*smoothstep(-.05,.06,mu)*max(mu,0.)+airSky(mu), C=sum+skinc*S*.3183*dark; if(foot>30.) C=mix(C,heat(1360.)*.24,smoothstep(30.,220.,foot));
+  dark*=smoothstep(220.,30.,foot);      // from afar it is one even light
   float k=baked(normalize(p+rUp.xyz*(rFine.z+rUp.w))); if(k>1400.){ vec3 B=blaze(k); float bare=smoothstep(1450.,1750.,k); C=mix(max(C,B*(1.-dark)),B*(1.-.35*dark),bare); }
   return vec4(mix(c.rgb,C,share)+C*share*5.*smoothstep(900.,6000.,foot)*step(1.5,rSea.w),share); }      // from orbit the net of rivers is brighter than it would be, as town lights are; a sea is seen as it is
 void main(){ vec3 d=lensRay(vUv), n, A, T; float far, near, share=0., along=lensAlong(d), t=meets(d,n,far,near), end=min(t,9e4); vec4 c=vec4(0.);

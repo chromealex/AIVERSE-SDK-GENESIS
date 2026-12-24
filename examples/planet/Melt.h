@@ -62,6 +62,8 @@ public:
         const double z=line(p,net), x=line(p+e*40,net)-z, y=line(p+n*40,net)-z; const Vec t=e*(-y)+n*x; const double l=length(t); if (l<=0) return {};
         const Vec u=t*(1/l); if (open) return u; return slope(p+u*400)<slope(p-u*400) ? u : u*-1.;
     }
+    /// Has it a sea of melt.
+    bool flooded() const { return sea_<=1; }
     /// Metres into the sea of melt from its shore, below 0 on land; a planet without one is all far inland.
     double seaShore(Vec p, Vec d) const {
         if (sea_>1) return -1e9; if (sea_<=-1) return (.27+wave(p,1100000,101)+.45*wave(p,310000,102)+.2*wave(p,90000,103))*110000;
@@ -77,7 +79,7 @@ public:
         // The nets of rivers.
         s.shore=-1e9; for (int i=0;i<3;++i) { const Vec q=shoreOf(p,i,e,n); if (q.x>s.shore) { s.shore=q.x; s.wide=q.y; } }
         if (!rivers_ && coast>-1e8) s.shore-=60*ramp(-120000,-260000,coast)*(1+s.wide);
-        if (coast>s.shore) { s.shore=coast; s.wide=900; }
+        if (coast>s.shore) { s.shore=coast; s.wide=1e6; }
         s.shore+=(6.5*fine(75,21)+2.6*fine(21,22)+.9*fine(6.5,23)+.35*fine(2.1,24))*std::min(1.,.25+s.wide/60);
         const double away=std::max(-s.shore,0.);
         // Rock: walls that stand over the melt in two ledges, blocks at their foot, plains of set lava behind them, and ridges like broken glass.
@@ -124,16 +126,16 @@ inline const Melt* meltOf(const Surface* s) { for (;s;s=s->under()) if (const au
 struct MeltMap {
     static constexpr int kSide=256, kRings=7; static constexpr std::size_t kBytes=kSide*kSide*8;
     double x=0, y=1, z=0, level=0; float half=0, rise=0;      // `at`; metres over the radius
-    /// Half its side: 700 m, then four times as much each.
-    static double reach(int ring) { return 700*std::pow(4.,ring); }
+    /// Half its side: 700 m, then four times as much each. sea: of a planet with a sea of melt, whose last map holds all of the side one sees.
+    static double reach(int ring, double R=0, bool sea=false) { const double r=700*std::pow(4.,ring); return sea && ring==kRings-1 ? std::max(r,R*.98) : r; }
     static constexpr int kLevel=31;
     /// The tile that names the ring round this eye: x and y are squares a third of its reach wide.
-    static Tile round(Vec eye, int ring, double R) { double a, b; const int m=std::max(1,int(R*kPi/2/(reach(ring)/1.5))), face=faceOf(normalize(eye),a,b); return {face,kLevel,ring*4000000+std::clamp(int((a+1)*.5*m),0,m-1),std::clamp(int((b+1)*.5*m),0,m-1)}; }
-    static Vec middle(const Tile& t, double R) { const int ring=t.x/4000000, m=std::max(1,int(R*kPi/2/(reach(ring)/1.5))); return onFace(t.face,-1+(t.x%4000000+.5)*2/m,-1+(t.y+.5)*2/m); }
+    static Tile round(Vec eye, int ring, double R, bool sea=false) { double a, b; const int m=std::max(1,int(R*kPi/2/(reach(ring,R,sea)/1.5))), face=faceOf(normalize(eye),a,b); return {face,kLevel,ring*4000000+std::clamp(int((a+1)*.5*m),0,m-1),std::clamp(int((b+1)*.5*m),0,m-1)}; }
+    static Vec middle(const Tile& t, double R, bool sea=false) { const int ring=t.x/4000000, m=std::max(1,int(R*kPi/2/(reach(ring,R,sea)/1.5))); return onFace(t.face,-1+(t.x%4000000+.5)*2/m,-1+(t.y+.5)*2/m); }
 };
 inline void growMelt(const Surface& ground, const Tile& t, std::vector<std::uint8_t>& out) {
     const Melt* melt=meltOf(&ground); if (!melt || t.level!=MeltMap::kLevel) return; constexpr int S=MeltMap::kSide, N=S*S; const double R=ground.radius(); const int ring=t.x/4000000;
-    MeltMap m; const Vec up=MeltMap::middle(t,R), e=normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},up)), n=cross(up,e); m.x=up.x; m.y=up.y; m.z=up.z; m.half=float(std::min(MeltMap::reach(ring),R*.98)); const double cell=2.*m.half/S;
+    const bool sea=melt->flooded(); MeltMap m; const Vec up=MeltMap::middle(t,R,sea), e=normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},up)), n=cross(up,e); m.x=up.x; m.y=up.y; m.z=up.z; m.half=float(std::min(MeltMap::reach(ring,R,sea),R*.98)); const double cell=2.*m.half/S;
     std::vector<Melt::Spot> all(std::size_t(N)+0); std::vector<std::uint8_t> on(std::size_t(N),0); m.level=melt->at(up,cell).level; m.rise=float(std::clamp(m.half*.12,160.,3200.)/127); std::vector<float> hot(std::size_t(N),0.f);
     const auto dir=[&](int i, int j, bool& in) { const double a=(-m.half+(i+.5)*cell)/R, b=(-m.half+(j+.5)*cell)/R, q=1-a*a-b*b; in=q>1e-4; return up*std::sqrt(std::max(q,1e-4))+e*a+n*b; };
     out.assign(sizeof m+MeltMap::kBytes,0); std::memcpy(out.data(),&m,sizeof m); std::uint8_t* p=out.data()+sizeof m; const auto byte=[](double v) { return std::uint8_t(std::clamp(v,0.,1.)*255+.5); };
