@@ -139,7 +139,7 @@ const DUST = { miePermille: 8890, mieHeightM: 11500, mieTint: [1010, 873, 726], 
 // numbers). Never of a real planet or of the Earth. Their models are called gen:NAME:plant:NUMBER; `herbals` has the numbers under that NAME, which changes with them.
 const herbals = new Map(), hash_ = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 const flowering = (p, n) => !n || !n.make || !n.plants || !n.plants.canopy || n.plants.generated !== undefined || !p.animals || n.stage !== 'animals' ? n : { ...n, plants: { ...n.plants, generated: true } };
-const herbal = (b, g) => { const p = g.plants; if (!p || !p.generated || !p.canopy || p.canopy.agoMa || !g.make || b.id === 'earth') return; const own = JSON.stringify(g), name = b.id + '~' + hash_(own); herbals.set(name, own); b.canopy = { ...p.canopy, own, name }; };
+const herbal = (b, g) => { const p = g.plants; if (!p || !(p.generated || p.undergrowth) || !p.canopy || p.canopy.agoMa || !g.make || b.id === 'earth') return; const own = JSON.stringify(g), name = b.id + '~' + hash_(own); herbals.set(name, own); b.canopy = { ...p.canopy, own, name }; };
 const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; if (g.shallowM) b.shallow = g.shallowM; if (g.stormVeil) b.veil = g.stormVeil; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) { b.coldC = g.warmC[0]; b.hotC = g.warmC[1]; } b.rain = g.rainMm; if (g.precipitation !== undefined) b.precipitation = g.precipitation; b.canopy = g.plants && g.plants.canopy || undefined; herbal(b, g); b.mat = !!(g.plants && g.plants.ground && g.plants.ground.habit === 'mat'); if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals', hotC: g.surfaceC }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
   if (g.glow) b.glow = g.glow;      // what lives there gives light at night (docs/film-planets.md)
   if (g.isles) b.isles = g.isles;      // rocks that float over a valley (Isles.h)
@@ -732,7 +732,7 @@ async function mount(canvas, o) {
   const limbs = async name => { while (await gently(() => heapText(name, n => { const t = performance.now(); let left; do left = M._world_wood_more(n); while (left && canvas.getContext('webgl2').calm && performance.now() - t < 5); return left; }))); };
   async function woods(body) {
     const all = M.UTF8ToString(M._world_wood(body)).split(',').filter(Boolean), grown = all.filter(n => n.startsWith('gen:')), names = all.filter(n => !n.startsWith('gen:')); if (!all.length) return;
-    if (grown.length) return sprout(body, grown);
+    if (!names.length) return sprout(body, grown);
     const list = await once('plants.json', () => json(HERE + 'plants/plants.json'));
     await Promise.all(names.map(name => once(name, async () => {
       const q = list[name]; if (!q) throw new Error('no tree ' + name);
@@ -747,11 +747,11 @@ async function mount(canvas, o) {
       await gently(() => heapText(JSON.stringify({ name, ...q }), t => heap(new Uint8Array(bin), a => M._world_wood_model(t, a, bin.byteLength))));
       await limbs(name);      // a mesh in a picture, a few milliseconds of them while the eye rests
     })));
-    M._world_wood_start(body);
+    M._world_wood_start(body); if (grown.length) await sprout(body, grown, true);      // under trees that have files: these stand already
   }
   /// Plants grown on the spot, one after another in the worker that makes the animals: the main trees first. The wood stands as soon as there are three of them,
   /// till then the ground has its colour; the others join it. One that fails is left out, but for the main tree.
-  async function sprout(body, names) {
+  async function sprout(body, names, under = false) {
     const first = Math.min(3, names.length), ahead = nests.length + 1, sown = [];      // the next ones grow while this one goes to the card; no more of them, each is fifteen megabytes
     const sow = i => { const name = names[i]; if (sown[i] || !name || plants[name]) return; const [, of, , kind] = name.split(':'), plant = herbals.get(of); if (!plant) return; (sown[i] = breed({ plant, kind: +kind, size: o.lean ? 512 : 1024, variants: o.lean ? 2 : 3 })).catch(() => {}); };
     for (const [i, name] of names.entries()) {
@@ -764,7 +764,7 @@ async function mount(canvas, o) {
           await gently(() => heapText(JSON.stringify({ name, leaves: parts[0], relief: parts[1], bark: parts[2], rind: parts[3] }), t => heap(bin, a => M._world_wood_model(t, a, bin.byteLength))));
           await limbs(name);
         }); sown[i] = null;
-      } catch (e) { sown[i] = null; if (!i) throw e; console.warn('world: ' + name + ': ' + e.message); }
+      } catch (e) { sown[i] = null; if (!i && !under) throw e; console.warn('world: ' + name + ': ' + e.message); }
       if (i + 1 >= first && ((i + 1 - first) % 4 === 0 || i + 1 === names.length)) M._world_wood_start(body);
     }
   }

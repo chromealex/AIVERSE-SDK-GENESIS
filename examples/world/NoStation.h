@@ -1,0 +1,65 @@
+#pragma once
+// For a build without the Death Star (-DGENESIS_NO_STATION=ON, the Mac application): empty stands-ins for Station.h, Deck.h and DeckLayer.h. No such body is ever made there,
+// so none of these is called with one; World.cpp stays the same but for the place where the station would be created. tools/desktop/without.py takes it out of the page.
+#include "Layer.h"
+#include <memory>
+#include <string>
+
+namespace genesis::world::deck {
+enum Stop { Mouth, GreatHangar, SmallHangar, Port, Reactor };
+inline constexpr int kStops=1, kLevels=1;
+struct Gate { double lon=0, high=0, wide=0, deep=0, lat=0; };
+inline constexpr Gate kGates[kLevels]={};
+class Way {
+public:
+    struct Turn { Vec right{1,0,0}, up{0,1,0}, back{0,0,1}; };
+    struct Sign { Stop stop=Mouth; Vec at; bool lift=false; };
+    bool on() const { return false; }
+    bool out() const { return false; }
+    bool going() const { return false; }
+    bool moving() const { return false; }
+    int level() const { return 0; }
+    int next() const { return 0; }
+    Stop stop() const { return Mouth; }
+    Stop goal() const { return Mouth; }
+    double depth() const { return 0; }
+    double speed() const { return 0; }
+    double middle() const { return 0; }
+    Vec eye() const { return {}; }
+    Turn axes() const { return {}; }
+    std::vector<Sign> signs() const { return {}; }
+    void enter(Vec, double, double, double, int=0) {}
+    void leave() {}
+    void to(Stop) {}
+    void wait(bool) {}
+    void step(double) {}
+    void look(double, double) {}
+    void stroke(double, double, double, bool) {}
+    void wheel(double) {}
+};
+} // namespace genesis::world::deck
+
+namespace genesis::world {
+class Station : public Layer {      // never made: only its pointer is asked, and it is null
+public:
+    int body() const { return -1; }
+    bool drawn() const { return false; }
+    double heightAt(Vec) const { return 0; }
+    double gap(Vec, Vec* =nullptr) const { return 1e300; }
+    Vec pass(Vec, Vec to, double) const { return to; }
+};
+class DeckLayer {
+public:
+    struct Place { Vec eye; deck::Way::Turn axes; int level=0; static Place of(const deck::Way&) { return {}; } };
+    static bool whole(const deck::Way&) { return false; }
+    void init(bool, bool) {}
+    bool want(aiverse::gfx::Device&, int) { return false; }
+    bool ready(aiverse::gfx::Device&, int) { return false; }
+    void keep(aiverse::gfx::Device&, int, int, int) {}
+    bool broken() const { return false; }
+    std::string error() const { return {}; }
+    template<class P> void prepare(const P&, const Frame&, Vec) {}
+    void draw(aiverse::gfx::Device&) {}
+    void shutdown(aiverse::gfx::Device&) {}
+};
+} // namespace genesis::world
