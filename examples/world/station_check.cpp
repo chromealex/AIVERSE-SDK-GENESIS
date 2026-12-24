@@ -1,4 +1,5 @@
 // The armoured ball of Station.h without a picture: its forms where the page says they are, blocks one can neither fall through nor fly through.
+#include "Deck.h"
 #include "Station.h"
 #include "Course.h"
 #include <cstdio>
@@ -47,7 +48,7 @@ static void flights(const Station& s) {
 }
 
 int main() {
-    const StationSpec spec; const double R=spec.radius, turn=genesis::planet::kPi/180; Station s([] {},[](int) -> const Air* { return nullptr; }); s.set(0,spec);
+    StationSpec spec; for (int i=0,k=0;i<deck::kLevels;++i) if (const auto& g=deck::kGates[i]; g.wide>0) spec.bays[k++]={g.lon,g.high,g.wide,g.lat}; const double R=spec.radius, turn=genesis::planet::kPi/180; Station s([] {},[](int) -> const Air* { return nullptr; }); s.set(0,spec);
     // Armour everywhere but in the trenches and the dish; nothing on it is higher than a tower.
     double top=0, low=0; int blocks=0, bare=0;
     for (int i=0;i<40000;++i) { const double lat=(std::fmod(i*.61803398875,1.)-.5)*50+(i%2 ? 55 : -30), lon=std::fmod(i*137.507764,360.); const Vec d=direction(std::clamp(lat,-89.,89.),lon); const double h=s.heightAt(d); if (h<0) { low=std::min(low,h); continue; } top=std::max(top,h); ++(h>0 ? blocks : bare); }
@@ -56,6 +57,8 @@ int main() {
     const double trench=floor(0,62), run=floor(24,90), dish=floor(spec.lat,spec.lon);
     must(std::fabs(trench+spec.deep+spec.half*spec.half/(2*R))<20,"depth of the great trench"); must(std::fabs(run+spec.low)<2,"depth of the narrow trench"); must(std::fabs(dish+spec.rim+spec.bowl*.831+R*(1-std::cos(spec.dish*turn)))<60,"depth of the dish");
     must(s.heightAt(direction((spec.half+400)/R/turn,62))>-1 && s.heightAt(direction((spec.half-20)/R/turn,62))<-spec.deep*.9,"a wall between them");
+    // Round every opening the floor is bare, for the camera as in the picture.
+    for (const auto& b:spec.bays) { const double least=floor(b.lat,b.lon), a=9/R/turn; for (int i=0;i<400;++i) { const double r=a*std::sqrt((i+.5)/400), t=i*2.399963; must(s.heightAt(direction(b.lat+r*std::cos(t),b.lon+r*std::sin(t)/std::cos(b.lat*turn)))<least+3,"a block over an opening"); } }
     // In a trench the wall is nearer than the floor, and a flight across it ends there.
     const Vec eye=direction(0,62)*(R-900), north{0,1,0}; must(s.nearest(0,eye,0)>50 && s.nearest(0,eye,0)<=spec.half,"nearest wall");
     const double hit=s.solidHit(0,eye,north,1e5); must(hit>spec.half-190 && hit<spec.half+1,"the wall is solid"); must(s.solidHit(0,direction(40,200)*(R+5000),direction(40,200),1e5)<0,"nothing above");

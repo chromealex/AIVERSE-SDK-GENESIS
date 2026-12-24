@@ -1,9 +1,10 @@
 // Stills of the nebulae on a headless GLES 3 context: Sky.h and Nebulae.h alone, without the engine's renderer.
 //   nebulae_check DATA LIST WxH OUT at ID HALVES ELEVATION AZIMUTH    from so far of the middle of the frame, in halves of its longer side, looking at it; the Sun is at 0 0; OUT.jpg
 //   nebulae_check DATA LIST WxH OUT through ID FROM TO COUNT          stills of a way through, along the line of sight, a little aside; OUT-0.jpg ...
+//   nebulae_check DATA LIST WxH OUT sky ID [PARSECS ELEVATION AZIMUTH]  the distant sky around a nebula from the Sun, or from so far of the nebula on another side of it
 // DATA: examples/world; LIST: lines "id row..." as nebulae.py --rows prints them. PHONE=1: the quality of phones. EYE=1: as a bare eye would have it.
 // Prints the time of a frame, here that of a software driver.
-#include "Nebulae.h"
+#include "NebulaeFar.h"
 #include <chrono>
 #include <EGL/egl.h>
 #include <cstdio>
@@ -33,7 +34,7 @@ static const char* kFull="out vec2 vUv; void main(){ vUv=vec2(float((gl_VertexID
 static const char* kFilm="uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o; void main(){ vec3 c=texture(tex0,vUv).rgb*1.4; c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14); o=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.); }";
 
 int main(int argc, char** argv) {
-    if(argc<8) return 2;
+    if(argc<7 || (argc<8 && std::string(argv[5])!="sky")) return 2;
     if(!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3); int W=1280, H=720; std::sscanf(argv[3],"%dx%d",&W,&H); const std::string data=argv[1], out=argv[4], mode=argv[5], id=argv[6];
     const auto bytes=[](const std::string& f) { std::ifstream in(f,std::ios::binary); return std::string{std::istreambuf_iterator<char>(in),{}}; };
@@ -42,6 +43,7 @@ int main(int argc, char** argv) {
     gw::Sky sky; gw::Nebulae nebulae; if(!sky.init(*dev) || !nebulae.init(*dev,std::getenv("PHONE") ? gw::NebulaeQuality::phone() : gw::NebulaeQuality{})) { std::fprintf(stderr,"%s %s\n",sky.error().c_str(),nebulae.error().c_str()); return 1; }
     const auto stars=bytes(data+"/data/stars.bin"); sky.stars(*dev,reinterpret_cast<const std::uint8_t*>(stars.data()),stars.size()); nebulae.list(rows.data(),int(rows.size())); nebulae.eyes(std::getenv("EYE")!=nullptr);
     { int w=0, h=0, n=0; auto* p=stbi_load((data+"/data/milkyway.jpg").c_str(),&w,&h,&n,4); if(!p) return 1; sky.picture(*dev,gw::Sky::MilkyWay,w,h,p); stbi_image_free(p); }
+    gw::NebulaeFar far; { int w=0, h=0, n=0; auto* p=stbi_load((std::string(std::getenv("PICTURES") ? std::getenv("PICTURES") : "/tmp")+"/far.png").c_str(),&w,&h,&n,4); if(!p || !far.picture(*dev,w,h,p)) { std::fprintf(stderr,"far.png? %s\n",far.error().c_str()); return 1; } stbi_image_free(p); }
     // stb reads no WebP: PICTURES has the three pictures of the nebula as PNG.
     { const std::string at=std::string(std::getenv("PICTURES") ? std::getenv("PICTURES") : "/tmp")+"/"+id; const auto bin=bytes(data+"/nebulae/"+id+".bin"); int w[3]{}, h[3]{}, n=0; stbi_uc* p[3]; const char* ends[]{"-gas.png","-dust.png",".png"};
       for(int i=0;i<3;++i) if(p[i]=stbi_load((at+ends[i]).c_str(),&w[i],&h[i],&n,4); !p[i]) { std::fprintf(stderr,"%s%s?\n",at.c_str(),ends[i]); return 1; }
@@ -56,17 +58,21 @@ int main(int argc, char** argv) {
         const Vec scene[3]={{0,1,0},{0,0,1},{1,0,0}}; aiverse::render::Camera camera; camera.fovY=.62f; camera.zNear=gw::kNear; camera.zFar=gw::kFar;
         const auto turned=[&](Vec v) { return aiverse::render::float3{float(dot(scene[0],v)),float(dot(scene[1],v)),float(dot(scene[2],v))}; };
         const auto x=turned(view.axes.x), y=turned(view.axes.y), z=turned(view.axes.z); const auto q=gw::course::quat({{x.x,x.y,x.z},{y.x,y.y,y.z},{z.x,z.y,z.z}}); camera.setPose({0,0,0},{float(q.x),float(q.y),float(q.z),float(q.w)});
-        const auto begun=std::chrono::steady_clock::now(); bool saved=false; const Vec eye=(worlds.place(view.body)+view.eye)*(1/gw::Sky::kPc); if(nebulae.wanted(eye,mid)!=which) { std::fprintf(stderr,"another one is wanted\n"); all=false; }
+        const auto begun=std::chrono::steady_clock::now(); bool saved=false; const Vec eye=(worlds.place(view.body)+view.eye)*(1/gw::Sky::kPc); if(mode!="sky" && nebulae.wanted(eye,mid)!=which) { std::fprintf(stderr,"another one is wanted\n"); all=false; }
         for(int k=0;k<frames;++k) { dev->beginFrame(W,H); nebulae.look(*dev,eye,scene,camera,W,H); dev->endFrame(); }
+        far.look(nebulae,eye,scene,camera,W,H);
         const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begun).count()/frames;
         dev->beginFrame(W,H); sky.look(space,worlds,view,worlds.date,std::max(1.,view.focus*.2)/gw::kNear,scene,H);
-        gfx::PassDesc p; p.colorTarget=color; p.depthTarget=depth; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); sky.draw(*dev,camera,W,H); nebulae.draw(*dev,camera,W,H); dev->endPass();
+        gfx::PassDesc p; p.colorTarget=color; p.depthTarget=depth; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); sky.draw(*dev,camera,W,H); far.draw(*dev); nebulae.draw(*dev,camera,W,H); dev->endPass();
         p={}; p.colorTarget=shot; dev->beginPass(p); dev->setPipeline(film); dev->setTexture(0,color); dev->draw(3); dev->endPass();
         dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> o) { for(std::size_t i=3;i<o.size();i+=4) o[i]=255; saved=w>0 && stbi_write_jpg(name.c_str(),w,h,4,o.data(),92); }); dev->endFrame();
         std::printf("%s: %.0f ms a frame %s\n",name.c_str(),ms,std::string(dev->lastError()).c_str()); all=all && saved && dev->lastError().empty();
     };
     const auto look=[&](Vec at, Vec back, const std::string& name, int frames) { gw::View v; v.body=1; v.eye=at*(r.half*gw::Sky::kPc); v.focus=length(v.eye); v.axes=gw::course::axes(gw::course::looking(back,up)); still(v,name,frames); };
-    if(mode=="through") {
+    if(mode=="sky") {
+        const double d=argc>7 ? std::atof(argv[7]) : length(mid), a=(argc>8 ? std::atof(argv[8]) : 0)*genesis::planet::kPi/180, b=(argc>9 ? std::atof(argv[9]) : 0)*genesis::planet::kPi/180;
+        const Vec back=to*(std::cos(a)*std::cos(b))+right*(std::cos(a)*std::sin(b))+up*std::sin(a); look(back*(d/r.half),back,out+".jpg",2);
+    } else if(mode=="through") {
         const double a=std::atof(argv[7]), b=argc>8 ? std::atof(argv[8]) : -a; const int n=argc>9 ? std::atoi(argv[9]) : 5; const Vec x=right*(argc>10 ? std::atof(argv[10]) : .12)+up*(argc>11 ? std::atof(argv[11]) : .05);
         for(int k=0;k<n;++k) look(x+to*(a+(b-a)*k/std::max(n-1,1)),to,out+"-"+std::to_string(k)+".jpg",std::getenv("N") ? std::atoi(std::getenv("N")) : 12);
     } else {
