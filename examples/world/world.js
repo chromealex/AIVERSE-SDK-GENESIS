@@ -1055,7 +1055,7 @@ async function mount(canvas, o) {
   const settled = async id => {
     if (!view.wild || !id) return; const had = view.wild.table.planets[id]; if (had && !had.invented) return;
     // Those with an entry in the table and those that ask (animals: true), by what the model gives or by a film (numbers.cast). Not a real planet.
-    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals) && (p.numbers || (await worlds())[id]); if (!numbers || numbers.stage !== 'animals' && !numbers.cast || !numbers.make) return;
+    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (!numbers || numbers.stage !== 'animals' && !numbers.cast || !numbers.make) return;
     const sign = JSON.stringify([numbers.cast, numbers.seed, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f.done;
     const own = folk[id] = { sign, numbers, turn: f ? f.turn + 1 : 1 }; own.name = id + (own.turn > 1 ? '~' + own.turn : '');
     return own.done = breed({ breed: numbers, id: own.name }).then(({ text }) => {
