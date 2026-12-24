@@ -193,7 +193,7 @@ private:
             for (int q=0;q<30;++q) { const double r=h->room*std::sqrt((j+h->roll())/n)*(1+q*.03), a=j*2.39996+h->roll(); m.x=r*std::cos(a); m.y=r*std::sin(a)*.8;
                 if (std::none_of(h->all.begin(),h->all.end(),[&](const One& o) { return std::hypot(o.x-m.x,o.y-m.y)<between(m,o)*1.15; })) break; }
             m.yaw=h->face+(h->roll()-.5)*2.2; m.size=float(young ? .52+.2*h->roll() : .92+.14*h->roll()); m.tint=float(.88+.24*h->roll())*own.tone; if (!own.forms.empty()) choose(*h,own,m,young);
-            m.beat=.9+.2*h->roll(); m.phase=h->roll(); m.left=3+18*h->roll(); m.act=m.was=!own.hunts && !own.folk && h->roll()<.62 ? Deed::Graze : rest(*h);
+            m.beat=.9+.2*h->roll(); m.phase=h->roll(); m.left=1+8*h->roll(); m.act=m.was=!own.hunts && !own.folk && h->roll()<.62 ? Deed::Graze : rest(*h);
             if (k.flies()) { const double b=h->roll()*2*planet::kPi; m.round=(22+26*h->roll())*std::pow(std::max(1.0,k.speed/9),1.5)*(h->wide>1 ? 1.8 : 1); m.x=m.round*std::cos(b)+40*h->wide*h->wide*(h->roll()-.5); m.y=m.round*std::sin(b)+40*h->wide*h->wide*(h->roll()-.5); m.yaw=-b;
                 m.act=m.was=Deed::Glide; m.size=float(.94+.1*h->roll()); m.left=4+30*h->roll(); m.lift=h->low+h->roll()*(h->top-h->low);
                 if (k.flaps) { m.act=m.was=Deed::Fly; m.x=(j%2)*k.length*2.2-j*k.length*2.5*std::sin(h->face)+h->roll(); m.y=-j*k.length*2.5*std::cos(h->face)+h->roll(); m.yaw=h->face; m.beat=1; m.lift=h->all.empty() ? m.lift : h->all[0].lift+(h->roll()-.5)*k.length*3; m.lift=std::clamp(m.lift,h->low,h->top); } }
@@ -207,7 +207,7 @@ private:
         double q=h.roll()*sum; int who=-1; for (std::size_t i=0;i<kinds_.size();++i) if (const double w=weight(kinds_[i]);w>0) { who=int(i); if ((q-=w)<=0) break; }
         const Kind& g=kinds_[std::size_t(who)]; const int n=std::clamp(int(g.least+h.roll()*3),2,7); auto& b=h.bands[1]; b.room=g.length*1.9*std::sqrt(double(n)); const double a=h.roll()*2*planet::kPi, r=std::max(30.,h.room+b.room+k.length*7); b.goalX=std::sin(a)*r; b.goalY=std::cos(a)*r; b.face=a; b.count=n; h.guests=who;
         for (int j=0;j<n;++j) { One m; m.id=++ids_; m.kind=who; m.own.band=1; const bool young=j>1 && h.roll()<g.young; m.own.calf=young; for (int t=0;t<30;++t) { const double l=b.room*std::sqrt((j+h.roll())/n)*(1+t*.03), c=j*2.39996+h.roll(); m.x=b.goalX+l*std::cos(c); m.y=b.goalY+l*std::sin(c); if (std::none_of(h.all.begin(),h.all.end(),[&](const One& o) { return std::hypot(o.x-m.x,o.y-m.y)<between(m,o)*1.15; })) break; }
-            m.yaw=a+(h.roll()-.5)*2.2; m.size=float(young ? .52+.2*h.roll() : .92+.14*h.roll()); m.tint=float(.88+.24*h.roll())*g.tone; if (!g.forms.empty()) choose(h,g,m,young); m.beat=.9+.2*h.roll(); m.phase=h.roll(); m.left=3+10*h.roll(); m.act=m.was=h.roll()<.62 ? Deed::Graze : rest(h); h.all.push_back(m); }
+            m.yaw=a+(h.roll()-.5)*2.2; m.size=float(young ? .52+.2*h.roll() : .92+.14*h.roll()); m.tint=float(.88+.24*h.roll())*g.tone; if (!g.forms.empty()) choose(h,g,m,young); m.beat=.9+.2*h.roll(); m.phase=h.roll(); m.left=1+7*h.roll(); m.act=m.was=h.roll()<.62 ? Deed::Graze : rest(h); h.all.push_back(m); }
     }
     double between(const One& a, const One& b) const { return a.kind==b.kind ? kinds_[std::size_t(a.kind)].length : (kinds_[std::size_t(a.kind)].length+kinds_[std::size_t(b.kind)].length)/2; }
     /// Sex, age and coat of one animal, by the shares of the looks and what the herd has already.

@@ -63,14 +63,14 @@ private:
         const Band& g=h.bands[m.own.band]; const double r=h.roll();
         if (k.folk) { r<.30 ? go(m,Deed::Graze,3+5*h.roll()) : go(m,r<.65 ? Deed::Look : r<.85 ? Deed::Alert : Deed::Stand,2+4*h.roll()); return; }       // they gather, look round, listen
         if (g.mood==Mood::Rest && k.lies && r<(k.hunts ? .75 : .55)) { go(m,Deed::Lie,20+45*h.roll()); return; }
-        if (k.hunts) { if (r<.16 && k.lies) go(m,Deed::Lie,14+22*h.roll()); else if (r<.32) go(m,Deed::Groom,3+4*h.roll()); else if (r<.40) go(m,Deed::Shake,1+.6*h.roll()); else go(m,r<.65 ? Deed::Alert : r<.85 ? Deed::Look : Deed::Stand,2+5*h.roll()); return; }
-        if (r<.70) go(m,Deed::Graze,3+8*h.roll()); else if (r<.80) go(m,Deed::Look,2+4*h.roll()); else if (r<.86) go(m,Deed::Alert,2+3*h.roll()); else if (r<.92) go(m,Deed::Shake,1+.6*h.roll()); else if (r<.97) go(m,Deed::Groom,3+4*h.roll()); else go(m,Deed::Stand,2+3*h.roll());
+        if (k.hunts) { if (r<.26 && k.lies) go(m,Deed::Lie,14+22*h.roll()); else if (r<.46) go(m,Deed::Groom,3+4*h.roll()); else if (r<.56) go(m,Deed::Shake,1+.6*h.roll()); else go(m,r<.78 ? Deed::Alert : Deed::Look,1.5+3*h.roll()); return; }
+        if (r<.70) go(m,Deed::Graze,3+6*h.roll()); else if (r<.80) go(m,Deed::Look,1.5+2.5*h.roll()); else if (r<.86) go(m,Deed::Alert,1.5+2.5*h.roll()); else if (r<.92) go(m,Deed::Shake,1+.6*h.roll()); else if (r<.97) go(m,Deed::Groom,3+4*h.roll()); else go(m,Deed::Stand,1.5+2*h.roll());
     }
     /// And what comes after it.
     template<class Flock, class One, class Can, class Dry> static void after(Flock& h, Band& g, One& m, const Ways& k, const Can& ways, const Dry& dry) {
         const double off=std::hypot(m.x-g.goalX,m.y-g.goalY), r=h.roll();
         if (m.act==Deed::Lie && g.mood==Mood::Rest && r<.6) { m.left=15+20*h.roll(); return; }
-        if (off>g.room*1.3 || r<(k.folk ? .60 : k.hunts ? .45 : .16)) { if (path(h,g,m,ways,dry)) { go(m,Deed::Walk,45); return; } }
+        if (off>g.room*1.3 || r<(k.folk ? .60 : k.hunts ? .62 : .24)) { if (path(h,g,m,ways,dry)) { go(m,Deed::Walk,45); return; } }
         else if (!k.hunts && !k.folk && r<.72) {       // a few steps on with the muzzle in the grass
             for (int i=0;i<3;++i) { const double a=m.yaw+(h.roll()-.5)*1.5, l=std::max(1.2,k.length)*(1.1+1.3*h.roll()), x=m.x+std::sin(a)*l, y=m.y+std::cos(a)*l; if (std::hypot(x-g.goalX,y-g.goalY)>g.room*1.3 || !clear(h,m,x,y,ways) || !dry(m.x,m.y,x,y)) continue; m.toX=x; m.toY=y; go(m,Deed::Forage,14); return; } }
         settle(h,m,k);
@@ -116,7 +116,7 @@ private:
 
     // ---- two together
     template<class Flock, class Can, class Dry> static void spark(Flock& h, int band, const Can& ways, const Dry& dry) {
-        Band& g=h.bands[band]; g.spark=9+14*h.roll(); if (g.mood==Mood::Alarm || g.mood==Mood::Flee || g.mood==Mood::Stalk || g.mood==Mood::Chase) return; (void)dry;
+        Band& g=h.bands[band]; g.spark=6+10*h.roll(); if (g.mood==Mood::Alarm || g.mood==Mood::Flee || g.mood==Mood::Stalk || g.mood==Mood::Chase) return; (void)dry;
         const auto open=[&](const auto& m) { return m.own.band==band && m.own.role==Role::None && !m.own.task && m.blend>=1 && m.act!=Deed::Lie; };
         const int n=int(h.all.size()); int a=-1, b=-1; double best=1e9; const bool play=h.roll()<.6;
         // Play is for the young, and for the grown now and then; strength is tried by the grown of one kind.
@@ -153,7 +153,7 @@ private:
     template<class Flock, class Can, class Dry> static void hunt(Flock& h, const Can& ways, const Dry& dry) {
         Band &g=h.bands[0], &r=h.bands[1]; double near=1e9; bool caught=false; int n=0; double hx=0, hy=0, fast=0;
         for (auto& m:h.all) if (m.own.role==Role::Hunts) { const auto& p=h.all[std::size_t(m.own.mate)]; const double off=std::hypot(p.x-m.x,p.y-m.y), l=ways(m).length; near=std::min(near,off/l); caught|=off<between(ways,m,p)*1.5; m.toX=p.x; m.toY=p.y; hx+=m.x; hy+=m.y; ++n; fast=std::max(fast,ways(m).run); if (!dry(m.x,m.y,m.x+std::sin(m.yaw)*l*3,m.y+std::cos(m.yaw)*l*3)) caught=true; }
-        const auto over=[&] { for (auto& m:h.all) if (m.own.role==Role::Hunts) { m.own.role=Role::None; m.own.mate=-1; m.own.task=false; m.own.haste=1; if (m.blend>=1) go(m,Deed::Stand,3+4*h.roll()); else m.left=0; } g.mood=Mood::March; g.left=20+15*h.roll(); };
+        const auto over=[&] { for (auto& m:h.all) if (m.own.role==Role::Hunts) { m.own.role=Role::None; m.own.mate=-1; m.own.task=false; m.own.haste=1; if (m.blend>=1) go(m,Deed::Stand,1.5+2.5*h.roll()); else m.left=0; } g.mood=Mood::March; g.left=20+15*h.roll(); };
         if (!n) { g.mood=Mood::Feed; g.left=10; return; }
         const double begins=std::max(5.5,14/std::max(.5,ways(h.all[0]).length));
         if (g.mood==Mood::Stalk) {
