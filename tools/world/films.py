@@ -70,7 +70,7 @@ def suns3_light():
 
 
 def suns3(numbers):
-    row = {**SUNS3, "drawn": ["place", "orbit", "planet"], "planets": []}
+    row = {**SUNS3, "cinema": True, "drawn": ["place", "orbit", "planet"], "planets": []}
     m = SUNS3["star"]["massSun"]
     for q in SUNS3_PLANETS:
         o = {k: q[k] for k in ("id", "name", "radiusEarth", "au", "e", "apsis", "lean", "node", "dayHours", "tiltDeg", "season", "color", "rings", "bright") if k in q}

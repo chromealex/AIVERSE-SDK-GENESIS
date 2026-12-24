@@ -99,9 +99,10 @@ float moreShade@(vec3 p,vec3 n,float off){
         swap("@",std::to_string(i)); swap("SHEET","tex"+std::to_string(Suns::kSheets+i)); all+=s;
     }
     all+=R"(
+// up: the side of the surface, for the step off it; whether a sun has risen the place itself tells, a stone's own side does not.
 // back: 1 where dust without air throws the light back the way it came. v: towards the eye.
-vec3 moreLight(vec3 p,vec3 n,vec3 up,vec3 v,float back,float off,float grain){ vec3 sum=vec3(0.); float r=max(length(p*UNIT+aEye.xyz),aSize.x),nv=max(dot(n,v),0.);
-  for(int i=0;i<SUNS;i++){ if(aMoreSun[i].w<=0.) continue; float mu=dot(up,aMore[i].xyz),nl=max(dot(n,aMore[i].xyz),0.),k=mix(nl,2.*nl/(nl+nv+.05),back)*smoothstep(-.02,.05,mu)*grain; if(k<=0.) continue;
+vec3 moreLight(vec3 p,vec3 n,vec3 up,vec3 v,float back,float off,float grain){ vec3 sum=vec3(0.),here=p*UNIT+aEye.xyz; float r=max(length(here),aSize.x),nv=max(dot(n,v),0.);
+  for(int i=0;i<SUNS;i++){ if(aMoreSun[i].w<=0.) continue; float mu=dot(normalize(here),aMore[i].xyz),nl=max(dot(n,aMore[i].xyz),0.),k=mix(nl,2.*nl/(nl+nv+.05),back)*smoothstep(-.02,.05,mu)*grain; if(k<=0.) continue;
     sum+=moreSun(i,r,mu)*.31830989*k*SHADES; }
 #ifdef AIR_ROOF
   if(aRoofMap.x>0.){ vec2 o=cloudOpen(p*aRoof.w); sum*=o.x+o.y; }
