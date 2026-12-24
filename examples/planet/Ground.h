@@ -1251,6 +1251,7 @@ private:
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);
             Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));
+            if (look.ferns) blade=mix(blade,Three<Real>{Real(.046),Real(.074),Real(.024)}*(unit+fine*Real(.3)+finest*Real(.3)),Real(lerp(.35,.75,ramp(.06,.4,step))));      // from afar it stands for the fronds, near by for the moss under them
             if (maps.pictured()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85))*(unit+clamp(mott*Real(.75)+tone*Real(.35)+(hollow-Real(.5))*Real(.5),Real(-.38),Real(.38))*straw*Real(ramp(3000,150,step)));    // dry grass has the tone the satellite saw, and the patches of the ground it stands on
             col=mix(col,blade,grass*Real(.93));
             // Flats a few metres over a hot sea, where the satellite saw no green: the tide and the rains leave salt on what dries first and dark mud in

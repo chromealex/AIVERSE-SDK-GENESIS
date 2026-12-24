@@ -42,7 +42,7 @@ inline Frond fern(sprig_detail::Rng& g, int fronds, float tall) {
         constexpr int M=24; V at[M+1], way[M+1]; at[0]=out*(tall*.03f); for (int k=0;k<=M;++k) { const float t=float(k)/M, e=rise-bend*t*t*.6f-bend*t*.4f; way[k]=out*std::cos(e)+V{0,1,0}*std::sin(e); if (k) at[k]=at[k-1]+(way[k-1]+way[k])*(l/M*.5f); }
         const auto on=[&](const V (&q)[M+1], float t) { const float x=std::clamp(t,0.f,.9999f)*M; const int j=int(x); return q[j]+(q[j+1]-q[j])*(x-float(j)); };
         const auto wide=[&](float t) { return l*.25f*std::pow(std::max(0.f,std::sin(kPi*std::pow(std::clamp(t,0.f,1.f),.62f))),.85f); };
-        Strip stem, whole; stem.what=1; stem.own=whole.own=own; for (int q=0;q<7;++q) { const float t=float(q)/6; const V up=cross(across,on(way,t)); for (Strip* s:{&stem,&whole}) { auto& o=s->node[q]; o.at=on(at,t); o.up=up; o.dry=dry+(s==&stem ? .25f*(1-t) : 0); o.sway=t; } stem.node[q].half=across*(.30f*(1.1f-t)); whole.node[q].half=across*std::max(wide(t)*.52f,.12f); }
+        Strip stem, whole; stem.what=1; stem.own=whole.own=own; for (int q=0;q<7;++q) { const float t=float(q)/6; const V up=cross(across,on(way,t)); for (Strip* s:{&stem,&whole}) { auto& o=s->node[q]; o.at=on(at,t); o.up=up; o.dry=dry+(s==&stem ? .25f*(1-t) : 0); o.sway=t; } stem.node[q].half=across*(.30f*(1.1f-t)); whole.node[q].half=across*std::max(wide(t)*.95f,.12f); }
         f.half.push_back(f.all.size()); f.all.push_back(stem); f.whole.push_back(whole);
         constexpr int K=15; for (int k=0;k<K;++k) for (const float side:{-1.f,1.f}) {
             const float t=.13f+.85f*(float(k)+(side>0 ? .5f : 0.f))/K, w=std::max(wide(t),l*.02f)*g.range(.9f,1.08f); const V T=on(way,t), up=cross(across,T); if (k%2==0) f.half.push_back(f.all.size());
@@ -66,7 +66,7 @@ int main(int argc, char** argv) {
     std::vector<Kind> all;
     for (const auto& [k,f,n]:{std::tuple{0,"savanna-lawn",2},{1,"savanna-tussock",1},{1,"savanna-plume",1},{2,"fescue",1},{2,"timothy",1},{3,"sedge",2}}) for (int v=0;v<n;++v)
         all.push_back(k==0 ? Kind{k,f,v,{140,55,16},{1.5f,2.6f,6}} : k==3 ? Kind{k,f,v,{150,60,20},{1.15f,1.9f,4}} : Kind{k,f,v,{230,85,26},{1.5f,2.7f,6}});
-    for (int v=0;v<4;++v) all.push_back({4,v<3 ? "fern" : "horsetail",v,{4,3,4},{1,2.1f,1}});      // of these `blades` are the rows of a ribbon
+    for (int v=0;v<4;++v) all.push_back({4,v<3 ? "fern" : "horsetail",v,{4,3,6},{1,2.1f,1}});      // of these `blades` are the rows of a ribbon
     std::string far, near="GRN1"; const auto put=[](std::string& to, const auto& v) { to.append(reinterpret_cast<const char*>(&v),sizeof v); };
     const auto byte=[](float v) { return std::uint8_t(std::lround(std::clamp(v,0.f,1.f)*255)); };
     far="GRS1"; put(far,std::uint32_t(all.size()));
@@ -105,16 +105,16 @@ int main(int argc, char** argv) {
         std::string body[3]; std::uint32_t count[3][2]{}; const int rows[3]={7,4,3};
         for (int l=0;l<3;++l) {
             std::string vs; std::vector<std::uint16_t> ix; std::uint32_t nv=0;
-            const auto ribbon=[&](const auto& at, int rows, float wide, float own, bool closed) {
+            const auto ribbon=[&](const auto& at, int rows, float wide, float own, bool closed, bool comb=false) {      // comb: a whole frond, its leaflets are cut out by the shader, which needs the side
                 const std::uint32_t base=nv;
                 for (int r=0;r<rows;++r) { const Node q=at(float(r)/float(rows-1)); const bool last=r==rows-1 && closed; const V up=normalize(q.up);
                     for (const float side:{-1.f,1.f}) { if (last && side>0) break; const V o=(last ? q.at : q.at+q.half*(side*wide))*.01f; put(vs,o.x); put(vs,o.y); put(vs,o.z);
-                        for (const float e:{up.x,up.y,up.z}) put(vs,byte(e*.5f+.5f)); put(vs,byte(std::max(o.y,0.f)/top)); put(vs,byte(.55f+.4f*own)); put(vs,byte(q.dry)); put(vs,byte(q.sway)); put(vs,byte(.62f)); ++nv; } }
+                        for (const float e:{up.x,up.y,up.z}) put(vs,byte(e*.5f+.5f)); put(vs,byte(std::max(o.y,0.f)/top)); put(vs,byte(comb ? last ? .5f : side*.5f+.5f : .55f+.4f*own)); put(vs,byte(q.dry)); put(vs,byte(q.sway)); put(vs,byte(comb ? .5f : .62f)); ++nv; } }
                 for (int r=0;r+1<rows;++r) { const auto a=std::uint16_t(base+std::uint32_t(r)*2); for (const int o:{0,1,2}) ix.push_back(std::uint16_t(a+o)); if (r+2<rows || !closed) for (const int o:{1,3,2}) ix.push_back(std::uint16_t(a+o)); }
             };
             const std::size_t many=!own_ ? std::min(rank.size(),std::size_t(k.blades[l])) : l==0 ? plant.all.size() : l==1 ? plant.half.size() : plant.whole.size();
             for (std::size_t i=0;i<many;++i) { const auto& s=!own_ ? strips[rank[i]] : l==0 ? plant.all[i] : l==1 ? plant.all[plant.half[i]] : plant.whole[i];
-                ribbon([&](float t) { const float x=t*6; const int j=std::min(int(x),5); const float f=x-float(j); const auto &a=s.node[j], &b=s.node[j+1]; Node o; o.at=a.at+(b.at-a.at)*f; o.up=a.up+(b.up-a.up)*f; o.half=a.half+(b.half-a.half)*f; o.dry=a.dry+(b.dry-a.dry)*f; o.sway=a.sway+(b.sway-a.sway)*f; return o; },own_ ? k.blades[l] : rows[l],s.what ? k.wide[l]*1.3f : k.wide[l],s.own,true); }
+                ribbon([&](float t) { const float x=t*6; const int j=std::min(int(x),5); const float f=x-float(j); const auto &a=s.node[j], &b=s.node[j+1]; Node o; o.at=a.at+(b.at-a.at)*f; o.up=a.up+(b.up-a.up)*f; o.half=a.half+(b.half-a.half)*f; o.dry=a.dry+(b.dry-a.dry)*f; o.sway=a.sway+(b.sway-a.sway)*f; return o; },own_ ? k.blades[l] : rows[l],s.what ? k.wide[l]*1.3f : k.wide[l],s.own,true,own_ && l==2); }
             for (std::size_t i=0;i<heads.size() && (l<2 || i%3==0);++i) { const auto& h=heads[i]; const V d=normalize(h.at[1]-h.at[0]), x=normalize(cross(d,V{std::sin(float(i)),.1f,std::cos(float(i))}));
                 if (form.head!=TuftHead::Spike) { // loose: some of its spikelets, larger
                     const std::size_t all=h.to-h.from, some=std::min(all,std::size_t(l==0 ? 22 : l==1 ? 9 : 5)); const float grow=std::min(l==2 ? 4.5f : 3.f,std::sqrt(float(all)/float(some)));
