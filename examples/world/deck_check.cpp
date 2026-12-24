@@ -13,6 +13,26 @@ template<class T> void honest(const char* name, float x0, float x1, float y0, fl
     std::printf("%s: %d points in the open, %d lies\n",name,free,lies); if (lies || free<1000) fail(name,lies,free);
 }
 struct Hall : Core { Hall() { dPlan={2,0,0,0}; } };
+// The lift (Lift.h): on every level one flies in and has the board before the eyes; each button takes one to its level and lets one out; nothing touches a wall.
+static void lifts(double down) {
+    struct Cabin0 : LiftField { float room(vec3 p) { return std::min(cabin(p),leaves(p)); } }; honest<Cabin0>("cabin",-1.8f,3,-.1f,2.7f,1.6f);
+    for (int from=0;from<kButtonCount;++from) for (int to=0;to<kButtonCount;++to) {
+        Way w; w.enter({-90,11,0},0,0,down); w.set(kButtons[from].stop); w.to(Cabin); double t=0; for (;w.going() && t<60;t+=1/60.) w.step(1/60.); for (int i=0;i<90;++i) w.step(1/60.);
+        if (!w.aboard() || w.stop()!=Cabin || w.door()<1) fail("not in the cabin",from,t);
+        // A ray to the middle of each button meets it, one past the board meets none; what is drawn there is the button.
+        const Vec e=w.eye(); const auto ray=[&](double y, double z) { Lift l=kLifts[w.level()]; if (w.level()==kCore) l.x+=w.middle()-Way::kHall; const double c=std::cos(l.yaw), s=std::sin(l.yaw); return Vec{l.x-1.382*c-z*s,y,l.z-1.382*s+z*c}-e; };
+        const double p=lift::pitch(kButtonCount); const auto high=[&](int i) { return 1.54+(kButtonCount*.5-.5-i)*p; }; for (int i=0;i<kButtonCount;++i) { if (w.buttonAt(ray(high(i),.2))!=i) fail("another button",i,w.buttonAt(ray(high(i),.2))); const Vec q=e+ray(high(i),0); within("the button is not where it is pressed",w.room(q),-.006,.02); }
+        if (w.buttonAt(ray(high(0)+p,0))>=0 || w.buttonAt(ray(high(0),.5))>=0 || w.buttonAt(ray(high(0),0)*-1)>=0) fail("a button beside the board");
+        if (!w.press(to)) { fail("no press",from,to); continue; } if (from!=to && w.press(from)) fail("a press during the ride"); const bool rides=from!=to; if (w.trip().on()!=rides) fail("no ride",from,to);
+        double close=1e9, most=0, turn=0; bool shut=!rides; auto head=w.axes(); int level=w.level(); t=0; do { w.step(1/60.); t+=1/60.; if (w.level()!=level) { if (w.door()>0) fail("the level changed behind an open door"); level=w.level(); head=w.axes(); } shut|=w.door()<=0; close=std::min(close,w.room(w.eye())); most=std::max(most,w.trip().speed()); turn=std::max(turn,genesis::planet::length(w.axes().back-head.back)); head=w.axes(); } while ((w.trip().on() || w.aboard()) && t<20);
+        for (int i=0;i<60;++i) w.step(1/60.); if (w.level()!=kButtons[to].level || w.aboard() || !shut) fail("the lift did not come",from,to); within("a wall in the lift",close,.3,1e9); within("speed of the lift",most,rides ? .99 : 0,1); within("turn a frame in the lift",turn,0,.045);
+    }
+    // A hand that flies in by itself; a press from the doorway draws one in before the doors shut; a page's button during a ride; a level that is not ready.
+    Way w; w.enter({-90,11,0},0,0,down); w.set(Duel); if (w.press(0)) { const Vec e=w.inCabin(w.eye()); if (e.x>3.4) fail("a press from the corridor"); }
+    w.set(Cabin); w.look(genesis::planet::kPi/.0032,0); w.stroke(1,0,0,false); for (int i=0;i<600 && w.inCabin(w.eye()).x<1.3;++i) w.step(1/60.); w.stroke(0,0,0,false); if (!w.press(1)) fail("no press from the doorway"); for (int i=0;i<900 && w.trip().on();++i) { w.step(1/60.); if (w.door()<.6 && w.inCabin(w.eye()).x>1.0) { fail("shut in the door",w.inCabin(w.eye()).x,w.door()); break; } } if (w.level()!=kButtons[1].level) fail("not taken from the doorway");
+    w.set(Cabin); w.press(3); for (int i=0;i<60;++i) w.step(1/60.); w.to(Meeting); double t=0; for (;w.going() && t<60;t+=1/60.) w.step(1/60.); if (w.stop()!=Meeting) fail("another goal in the lift",w.stop());
+    w.set(Cabin); w.press(3); w.wait(true); for (int i=0;i<900;++i) w.step(1/60.); if (w.level()!=kCommand || w.door()>0 || w.trip().speed()<.9) fail("the lift did not wait for its level"); w.wait(false); for (int i=0;i<900;++i) w.step(1/60.); if (w.level()!=kButtons[3].level || w.trip().on()) fail("the lift stayed");
+}
 int main() {
     honest<Front>("hangar",-8,111,-9,26,42); honest<Front>("its walls",2,110,0,26,42.5f); honest<Front>("hall and way to the lift",105,168,-2,8,8); honest<Front>("stairs",104,117,0,17,31.5f); honest<Front>("control room",100,114,11,18,17); honest<Front>("back of the hangar",84,111,0,14,30); honest<Core>("shaft of the reactor",260,400,-5,13,9); honest<Hall>("hall of the reactor",0,16000,-8000,8000,8000); honest<Hall>("its gate",-30,70,-60,60,40); honest<Hall>("its lift",10,60,-2,14,13); honest<Gun>("post of the great gun",-1,18,0,3.7,6.6); honest<Gun>("shaft of the beam",14,67,-25,27,60); honest<Gun>("platforms",16,24,-1,3,9); honest<Ward>("cells",-1,78,0,4,6); honest<Ward>("press",58,75,-18,2,19); honest<Well>("row of lifts",-6,46,-40,40,46); honest<Well>("chasm",60,90,-20,20,60); honest<Well>("bridge",46,110,-4,6,46); honest<Well>("column",102,148,-30,30,60); honest<Dock>("great hangar",0,268,0,46,70); honest<Bay>("small hangar",0,58,0,13,17); honest<Command>("council",-1,33,0,5.5,9); honest<Command>("bridge",31,58,-1.6,7,11.2); honest<Duct>("port",-8,132,-2,13,9);
     // The press: its long walls come together, the ends stand still.
@@ -31,6 +51,7 @@ int main() {
     w.enter({-90,1,0},0,0,kDown,6); trip(Reactor,120); if (w.level()!=kCore) fail("the port does not reach the reactor",w.level()); trip(Port,120); if (w.level()!=kDuct) fail("not back in the port",w.level()); trip(Prison,120); trip(Port,120);
     // Another goal in the middle of a ride: the lift comes to rest first. A level that is not ready holds it.
     w.enter({-90,11,0},0,0,kDown); w.set(Duel); w.to(Prison); while (w.state().z<.5) w.step(1/60.); w.wait(true); for (int i=0;i<600;++i) w.step(1/60.); if (w.level()!=0 || w.state().x>0) fail("the lift did not wait",w.level(),w.state().x); w.wait(false); w.to(Tractor); { double t=0; for (;w.going() && t<90;t+=1/60.) w.step(1/60.); if (w.stop()!=Tractor) fail("another goal",w.stop()); }
+    lifts(kDown);
     std::mt19937 r(7); std::uniform_real_distribution<double> u(-1,1);
     for (int i=Hangar;i<kStops;++i) if (const Stop s=Stop(i);nodeOf(s)>=0) {
         w.enter({-90,11,0},0,0,kDown); w.set(s); within("at the stop",w.room(w.eye()),.4,1e3);

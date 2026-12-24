@@ -5,28 +5,17 @@
 //
 // Metres. x: from the opening to the middle of the station, y: up along its axis, which is what "down" is in there, z: to the right.
 // dPlan.x is the room: 0 counts x from the opening, 1 from a frame of the tunnel far from both ends, 2 from the middle of the station.
-#include "InsideField.h"
+#include "Lift.h"
 
 namespace genesis::world::deck {
-using inside::vec3; using inside::vec4; using inside::floor; using inside::abs; using inside::sqrt; using inside::min; using inside::max; using inside::clamp; using uint=std::uint32_t;
-inline float atan(float y, float x) { return std::atan2(y,x); }
-inline float cos(float x) { return std::cos(x); }
-
-struct Given { vec4 dPlan, dRoom; };
-
-/// What every level has: numbers for its details, boxes, the lift and a fighter.
-GENESIS_BOTH(Common,kCommonGlsl,
+/// What every level has: numbers for its details, boxes and a fighter; the lift is in Lift.h.
+#define GENESIS_COMMON(TYPE,TEXT,...) struct TYPE : LiftField { __VA_ARGS__ }; inline constexpr const char* TEXT=#__VA_ARGS__;
+GENESIS_COMMON(Common,kCommonGlsl,
     float dLuck(int x, int y, int z) { uint h=(uint(x)*0x8da6b343u)^(uint(y)*0xd8163841u)^(uint(z)*0xcb1ab31fu); h^=h>>13; h*=0x5bd1e995u; h^=h>>15; h*=0x2c1b3c6du; h^=h>>12; return float(h>>8)*5.9604645e-8f; }
     // From the middle of the nearest of things that stand s apart.
     float every(float x, float s) { return x-s*floor(x/s+.5f); }
     float hollow(vec3 p, float x0, float x1, float y0, float y1, float w) { return min(min(min(p.x-x0,x1-p.x),min(p.y-y0,y1-p.y)),w-abs(p.z)); }
     float block(vec3 p, float x0, float x1, float y0, float y1, float z0, float z1) { return max(max(max(x0-p.x,p.x-x1),max(y0-p.y,p.y-y1)),max(z0-p.z,p.z-z1)); }
-    // The lift: a cabin with cut corners round (0,0,0), its door towards +x, and the way out of it, into the room beyond. dRoom.x: how far the door is open, 0..1.
-    float cabin(vec3 q) {
-        float z=abs(q.z); float x=abs(q.x-.05f); float d=min(min(1.20f-x,1.15f-z),min(min(q.y,2.55f-q.y),(1.85f-x-z)*.7071f)); d=min(d,max(max(abs(q.y-1.02f)-.03f,1.06f-z),x-.62f));
-        return max(d,min(min(q.x-.4f,3.2f-q.x),min(min(q.y,2.25f-q.y),.86f-z))); }
-    // Its two doors: metres to them.
-    float leaves(vec3 q) { return max(max(abs(q.x-1.36f)-.05f,.90f*dRoom.x-abs(q.z)),max(q.y-2.3f,abs(q.z)-1.8f)); }
     float passage(vec3 p, float a, float b) { float w=1.85f-.24f*abs(p.y-1.6f); float d=min(min(min(p.x-a,b-p.x),min(p.y,3.f-p.y)),(w-abs(p.z))*.97f); return min(d,max(abs(every(p.x-a-1.5f,3.f))-.14f,min(3.f-p.y,(w-abs(p.z))*.97f)-.12f)); }
 )
 

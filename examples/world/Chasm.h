@@ -63,7 +63,7 @@ Look hallLook(vec3 p,vec3 n,float px){ Look m; m.shine=vec3(0.); m.gloss=.05; m.
   if(n.y>.7){ m.color=vec3(.018); m.gloss=.85; return m; } if(n.y<-.7){ m.shine=COOL*mark(max(abs(p.z)-.95,abs(x)-.13),.03,px)*2.6; return m; }
   if(abs(n.z)>.5&&abs(p.x-3.-6.*floor((p.x-3.)/6.+.5))<.75){ float u=abs(every(p.x-3.,.30)), v=abs(every(p.y-.15+.27*mod(floor((p.x-3.)/.30+.5),2.),.62)); m.color=vec3(.10); m.shine=MINT*mark(length(vec2(u,max(v-.20,0.))),.045,px)*step(.35,p.y)*step(p.y,2.9)*2.6; } return m; }
 Look lookAt(vec3 p,vec3 n,float px){
-  Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.18; m.sharp=34.; if(p.x<3.2&&abs(p.z)<1.4&&p.y>-1.&&p.y<3.&&lift(p,n,px,m)) return m; vec3 a=abs(n);
+  Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.18; m.sharp=34.; if(p.x<3.2&&abs(p.z)<1.7&&p.y>-1.&&p.y<3.&&lift(p,n,px,m)) return m; vec3 a=abs(n);
   if(p.x<46.05){                                                          // ---- the canyon of the lifts
     float x=41.4-p.x, r=length(vec2(x,p.z)), t=atan(p.z,x), j=floor(p.y/26.+.5), y=p.y-26.*j, a1=t*3.3422538, i=floor(a1+.5), b=(a1-i)*.2991993, u=44.-r*cos(b), v=r*b;
     if(r<34.&&p.x<45.){ vec2 w=vec2(t*18.,p.y); float a2=t*2.2281692, i2=floor(a2+.5), v2=(a2-i2)*.4487990*r; m.color=panels(w,vec2(2.,4.33),px,221,vec3(.085,.10,.11)); m.sheen=.35;      // the dark wall
@@ -102,7 +102,7 @@ Look lookAt(vec3 p,vec3 n,float px){
   vec2 w=vec2(t*r,p.y); m.color=panels(w,vec2(5.7596,5.5),px,187,vec3(.23,.24,.265)); if(a.y<.6){ float ey=every(p.y-11.,22.); vec2 b=vec2(w.x*.7,p.y/3.), i=floor(b), f=(b-i-.5)*vec2(1.43,3.); float h=dLuck(int(i.x),int(i.y),192); m.shine=ICE*mark(max(abs(ey)-.12,20.3-r),.04,px)*2.; if(h>.72&&r>21.) m.shine+=mix(COOL,vec3(1.,.8,.5),step(.9,h))*mark(max(abs(f.x)-.34,abs(f.y)-.12),.03,px)*1.5; }
   if(x<-20.&&z<3.&&p.y>-.2&&p.y<3.6&&a.x>.4){ m.color=vec3(.24); m.shine=vec3(1.,.60,.18)*mark(max(abs(z-2.1)-.03,abs(p.y-1.5)-1.),.02,px)*1.6; } return m; }
 vec3 lightAt(vec3 p,vec3 n,bool s){
-  gKeep=0.; gLit=vec3(0.); gTo=vec3(0.,1.,0.); float a=s?open(p,n):.75; if(p.x<2.1&&abs(p.z)<1.2&&p.y>-.1&&p.y<2.6) return liftLight(p,n);
+  gKeep=0.; gLit=vec3(0.); gTo=vec3(0.,1.,0.); float a=s?open(p,n):.75; if(p.x<2.1&&abs(p.z)<1.7&&p.y>-.1&&p.y<2.6) return liftLight(p,n);
   if(p.x<46.05){                                                          // under each gangway lamps, over the void one great soft light a storey, the doors
     float x=41.4-p.x, t=atan(p.z,x), y=p.y-26.*floor(p.y/26.+.5), up=p.y-y, i=floor((p.y+9.)/26.), f=smoothstep(0.,1.,(p.y+9.)/26.-i); vec3 at=vec3(min(41.4-28.*cos(t),38.),26.*i+17.,28.*sin(t)); vec3 L=vec3(.70,.92,1.)*a*a*(.065+.04*n.y); L+=lampAt(p,n,at,MINT*2.8*f,260.,s,5.); at.y-=26.; L+=lampAt(p,n,at,MINT*2.8*(1.-f),260.,s,5.); L*=length(vec2(x,p.z))<34.||p.x>45.2?.55:1.;
     float r=length(vec2(x,p.z)), b=(floor(t*3.3422538+.5))*.2991993; if(r>33.){ at=vec3(41.4-37.6*cos(b),up+1.9,37.6*sin(b)); L+=lampAt(p,n,at,vec3(1.,.93,.80)*.8,3.,false,5.); } if(p.x>38.&&p.z>30.) L+=lampAt(p,n,vec3(43.6,2.,37.),vec3(1.,.95,.86)*1.1,7.,false,5.); return L; }

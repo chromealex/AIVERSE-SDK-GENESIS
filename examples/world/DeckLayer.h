@@ -25,8 +25,8 @@ public:
         const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; }; using namespace deck;
         const char* walls[]={kFrontGlsl,kWardGlsl,kWellGlsl,kDockGlsl,kBayGlsl,kCommandGlsl,kDuctGlsl,kCoreGlsl,kGunGlsl}; const char* looks[]={kFrontLook,kWardLook,kWellLook,kDockLook,kBayLook,kCommandLook,kDuctLook,kCoreLook,kGunLook}; const bool port=level==6, own=level==0 || port || level==7, dock=level==3 || level==4;
         const std::string first=port ? std::string("#define room wayRoom\n")+kCoreGlsl+"\n#undef room\n" : "", then=port ? std::string("#define lookAt wayLook\n#define lightAt wayLight\n#define along wayAlong\n#define air wayAir\n#define rays wayRays\n")+kCoreLook+"\n#undef lookAt\n#undef lightAt\n#undef along\n#undef air\n#undef rays\n" : "";      // the port leads into the shaft of level 7
-        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone_ ? 80 : 130)+n("SHADE",phone_ ? 14 : 34)+n("MIRROR",phone_ ? 36 : 72)+n("EDGE",phone_ ? 3 : 4)+(phone_ ? "#define SHARP .3\n" : "#define SHARP .15\n")+kCommonGlsl+"\n"+first+(dock ? kCraftGlsl : "")+"\n"+walls[level]+"\n"+"float deck(vec3 p){ return room(p); }\n"+kMetalGlsl+kTools+(own ? "" : kPlainGlsl)+then+(dock ? kCraftLook : "")+looks[level]+kDraw;
-        if (!p.init(dev,"inside the Death Star",{text,0,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,behind_})) { error_=p.error(); lost_=true; return false; } return true;
+        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone_ ? 80 : 130)+n("SHADE",phone_ ? 14 : 34)+n("MIRROR",phone_ ? 36 : 72)+n("EDGE",phone_ ? 3 : 4)+(phone_ ? "#define SHARP .3\n" : "#define SHARP .15\n")+kLiftGlsl+"\n"+kCommonGlsl+"\n"+first+(dock ? kCraftGlsl : "")+"\n"+walls[level]+"\n"+"float deck(vec3 p){ return room(p); }\n"+kMetalGlsl+kTools+kLiftLook+(own ? "" : kPlainGlsl)+then+(dock ? kCraftLook : "")+looks[level]+kDraw;
+        if (!p.init(dev,"inside the Death Star",{text,1,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,behind_})) { error_=p.error(); lost_=true; return false; } return true;
     }
     bool ready(gfx::Device& dev, int level) { return want(dev,level) && rooms_[level].ready(dev); }
     /// Gives back the levels nobody is on or going to.
@@ -36,8 +36,8 @@ public:
     static bool whole(const deck::Way& w) { return w.on() && w.eye().x>=0 && !w.gate(); }
     /// Where the camera is in the rooms; another way to look at them than walking there is from outside through the opening.
     struct Place {
-        Vec eye; deck::Way::Turn axes; int hall=0; double from=0, middle=79000, rush=0; int level=0; deck::vec4 state{};
-        static Place of(const deck::Way& w) { return {w.eye(),w.axes(),w.hall(),w.from(),w.middle(),w.rush(),w.level(),w.state()}; }
+        Vec eye; deck::Way::Turn axes; int hall=0; double from=0, middle=79000, rush=0; int level=0; deck::vec4 state{}, panel{8,.118f,-1,0}, lift{0,-1,-1,0}; Vec cab{};
+        static Place of(const deck::Way& w) { return {w.eye(),w.axes(),w.hall(),w.from(),w.middle(),w.rush(),w.level(),w.state(),w.panel(),w.lamps(),w.inCabin(w.eye())}; }
     };
     void prepare(const deck::Way& w, const Frame& f, Vec sun, Rim rim={}) { prepare(Place::of(w),f,sun,rim); }
     /// sun: to the Sun in the axes of the rooms. covers: how much of the picture; the last look at a room one has left at once fades with it.
@@ -46,18 +46,26 @@ public:
         Lens l=Lens::of(g); l.x=t.right; l.y=t.up; l.z=t.back; Block& u=u_; const auto pack=[](Vec v, double w) { return float4{float(v.x),float(v.y),float(v.z),float(w)}; };
         u.x=pack(l.x,0); u.y=pack(l.y,0); u.z=pack(l.z,0); std::copy(l.wide,l.wide+4,&u.lens.x);
         Vec e=w.eye; e.x-=w.from; u.eye=pack(e,w.rush); u.plan={float(w.hall),float(w.from),float(w.middle),float(std::fmod(f.seconds*60,64))}; u.sun=pack(sun,sun.x<-.02 ? 1 : 0);
-        level_=w.level; u.room={w.state.x,w.state.y,w.state.z,w.state.w}; const auto& g_=deck::kGates[w.level]; u.gate=w.hall ? float4{} : float4{float(g_.wide),float(g_.high),float(g_.deep),w.level==6 ? 1.f : 0.f}; u.rim={float(rim.up),float(rim.right),float(rim.from),float(std::max(rim.soft,.01))};
+        level_=w.level; u.room={w.state.x,w.state.y,w.state.z,w.state.w}; u.panel={w.panel.x,w.panel.y,w.panel.z,w.panel.w}; u.lift={w.lift.x,w.lift.y,w.lift.z,w.lift.w}; u.cab=pack(w.cab,0); const auto& g_=deck::kGates[w.level]; u.gate=w.hall ? float4{} : float4{float(g_.wide),float(g_.high),float(g_.deep),w.level==6 ? 1.f : 0.f}; u.rim={float(rim.up),float(rim.right),float(rim.from),float(std::max(rim.soft,.01))};
         u.size={float(2*l.wide[1]/f.height),float(f.width)/float(f.height),float(std::fmod(f.seconds,3600)),float(std::clamp(covers,0.,1.))};
     }
-    void draw(gfx::Device& dev) { if (u_.size.w<=0) return; rooms_[level_].use(dev); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3); }
-    void shutdown(gfx::Device& dev) { for (auto& p:rooms_) p.shutdown(dev); }
+    void draw(gfx::Device& dev) { if (u_.size.w<=0) return; rooms_[level_].use(dev); dev.setTexture(0,words(dev)); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3); }
+    void shutdown(gfx::Device& dev) { for (auto& p:rooms_) p.shutdown(dev); if (words_.valid()) dev.destroyTexture(words_); words_={}; }
+    /// The names of the levels for the board of the lift (Lift.h): kWide x kHigh*kWords pixels, one byte each, a row a button.
+    void write(std::vector<std::uint8_t> names) { names_=std::move(names); fresh_=true; }
 
 private:
-    struct Block { float4 x, y, z, lens, eye, plan, sun, size, room, gate, rim; };
+    gfx::TextureHandle words(gfx::Device& dev) {
+        if (!fresh_ && words_.valid()) return words_; fresh_=false; if (words_.valid()) dev.destroyTexture(words_);
+        const std::size_t whole=std::size_t(deck::lift::kWide*deck::lift::kHigh*deck::lift::kWords); if (names_.size()!=whole) names_.assign(whole,0);
+        gfx::TextureDesc t; t.width=deck::lift::kWide; t.height=deck::lift::kHigh*deck::lift::kWords; t.format=gfx::PixelFormat::R8; t.data=names_.data(); t.mipmaps=true; t.label="lift words"; return words_=dev.createTexture(t);
+    }
+    gfx::TextureHandle words_; std::vector<std::uint8_t> names_; bool fresh_=true;
+    struct Block { float4 x, y, z, lens, eye, plan, sun, size, room, gate, rim, panel, lift, cab; };
     Program rooms_[deck::kLevels]; int level_=0; bool phone_=false, behind_=false, lost_=false; Block u_{}; std::string error_;
     // dEye: in its room, w how fast; dPlan: the room, where its x counts from, the middle of the station, noise; dSun: to the Sun, w whether it can shine in; dSize: a pixel at one
     // metre, shape of the picture, seconds, cover; dRoom: Way::state(); dGate: half the width of the opening, its height, how far in the room behind it ends, 0 without one, w 1: it is round. dRim: Rim.
-    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,dEye,dPlan,dSun,dSize,dRoom,dGate,dRim; };\n";
+    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,dEye,dPlan,dSun,dSize,dRoom,dGate,dRim,dPanel,dLift,dCab; };\n";
     static constexpr const char* kTools=R"(
 in vec2 vUv; layout(location=0) out vec4 o;
 const vec3 COOL=vec3(.86,.94,1.), WARM=vec3(1.,.90,.74), CORE=vec3(.62,.84,1.);
@@ -90,18 +98,6 @@ void crest(inout Look m,vec2 z,float r,float px){ float d=length(z)/r, e=px/r; i
   m.bend*=.15; m.color=mix(vec3(.10,.105,.115),vec3(.60,.61,.63),on)*(1.+.25*worn(z,px,39)); m.sheen=.2; m.shine=vec3(0.); }
 vec2 flat_(vec3 p,vec3 n){ vec3 a=abs(n); return a.x>a.y&&a.x>a.z?p.zy:a.y>a.z?p.xz:p.xy; }
 vec3 gTo=vec3(0.,1.,0.), gLit=vec3(0.);      // the lamp that counts at a point, for the sheen
-// The lift. q, n: in its own axes. dRoom.z: how fast it goes, .w: how far it has gone; the lamps of the shaft run by behind its corners.
-bool lift(vec3 q,vec3 n,float px,inout Look m){
-  if(q.x>2.05||abs(q.z)>1.3||q.x<-1.4) return false; vec3 a=abs(n); m.bend=vec2(0.); m.sheen=.2; m.sharp=50.; vec2 w=a.x>a.z?vec2(q.z,q.y):vec2(q.x,q.y);
-  if(q.x>1.24){ if(abs(q.x-1.36)<.09&&a.x>.6){ vec2 z=vec2(abs(q.z)-.90*dRoom.x,q.y); m.color=vec3(.30,.31,.325)*(1.+.25*worn(w*2.,px*2.,91))*(1.-.8*mark(abs(z.x),.012,px)); float g=max(abs(z.x-.44)-.26,abs(q.y-1.28)-.62); m.color*=1.-.35*mark(abs(g),.02,px); m.shine=COOL*mark(max(abs(q.y-2.12)-.02,z.x-.75),.012,px)*1.1; }
-    else { m.color=vec3(.20,.21,.22)*(1.+.2*worn(w,px,92)); if(n.y>.7) m.color=vec3(.06); m.shine=vec3(1.,.55,.18)*mark(max(abs(q.x-1.72)-.025,abs(q.y-1.4)-.55),.012,px)*step(.6,a.z)*1.3; } return true; }
-  if(n.y>.7){ m.color=q.y>.5?vec3(.03):vec3(.035)*(1.+.5*worn(q.xz*2.,px*2.,93)); m.gloss=.6; return true; }
-  if(n.y<-.7){ float r=length(q.xz-vec2(.05,0.)); m.color=vec3(.12); if(q.y>2.) m.shine=COOL*(mark(abs(r-.62),.05,px)*2.4+mark(r,.18,px)*1.6); return true; }
-  vec2 k=plates(w+vec2(.3,.0),vec2(.62,.85),px,94); m.color=vec3(.17,.175,.185)*(1.+.25*k.x)*(1.-.6*k.y)*(1.+.25*worn(w*3.,px*3.,95)); if(abs(q.y-1.02)<.09){ m.color=vec3(.30); m.sheen=.6; return true; }
-  if(a.x>.4&&a.z>.4){ float y=q.y+dRoom.w, s=mark(abs(abs(q.x-.05)-abs(q.z)-.05),.10,px)*step(.18,q.y)*step(q.y,2.36); float still=.65, run=smoothstep(.75,.45,abs(every(y,2.2)))*1.9+.10; m.shine=COOL*s*mix(still,run,dRoom.z)*1.6; }
-  else if(a.x>.6&&q.x<0.){ vec2 b=vec2(q.z*9.,(q.y-1.45)*9.), i=floor(b); float h=dLuck(int(i.x),int(i.y),96); b=abs(fract(b)-.5); if(abs(q.z)<.34&&abs(q.y-1.45)<.28) { m.color=vec3(.03); m.shine=(h>.8?vec3(1.,.25,.10):h>.5?vec3(.35,.7,1.):vec3(.8))*step(.35,h)*mark(max(b.x,b.y)/9.,.030,px)*1.1; } }
-  return true; }
-vec3 liftLight(vec3 q,vec3 n){ vec3 v=vec3(.05,2.5,0.)-q; float d=length(v); gTo=v/max(d,.05); gLit=COOL*1.1; float go=mix(1.,.72+.28*sin(dRoom.w*2.856),dRoom.z); return COOL*(.30+.16*abs(n.x*n.z)*2.+1.15*max(dot(n,gTo),0.)/(1.+.32*d*d))*go; }
 // How far in the opening a point (y,z) of its plane is, metres, and how much of the Sun comes to it past what stands outside.
 float within(vec3 g){ return dGate.w>.5?dGate.x-length(vec2(g.y-dGate.y*.5,g.z)):min(min(g.y,dGate.y-g.y),dGate.x-abs(g.z)); }
 float shone(vec3 g){ return smoothstep(-dRim.w,dRim.w,dRim.x*g.y+dRim.y*g.z+dRim.z); }

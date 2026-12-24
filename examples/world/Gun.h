@@ -68,7 +68,7 @@ Look lookAt(vec3 p,vec3 n,float px){
   else if(r<20.7&&r>19.7){ m.color=vec3(.21,.20,.185); m.sheen=.7; m.sharp=40.; m.shine=BEAM*.9*mark(abs(abs(every(p.z-10.,20.))-.55),.03,px)*charge()*step(r,19.95); } else if(e>1.4&&g<1.4){ float s=abs(every(t*2.,1.))*r*.131; m.shine=vec3(1.,.72,.35)*mark(max(s-.12,g-.10),.04,px)*1.6; }
   else if(l>.90) m.shine=mix(COOL,vec3(1.,.75,.4),step(.96,l))*mark(max(abs(q.x)-.25,abs(q.y)-.06),.03,px)*1.3; return m; }
 vec3 lightAt(vec3 p,vec3 n,bool s){
-  gKeep=0.; gLit=vec3(0.); float a=s?open(p,n):.75, z=abs(p.z); if(p.x<1.9&&z<1.6) return liftLight(p,n);
+  gKeep=0.; gLit=vec3(0.); float a=s?open(p,n):.75, z=abs(p.z); if(p.x<1.9&&z<1.7) return liftLight(p,n);
   if(p.x<13.6&&z<6.6){ vec3 L=COOL*a*a*(.05+.03*n.y); float c=clamp(2.4*floor((p.x-3.)/2.4+.5)+3.,3.,12.6); L+=lampAt(p,n,vec3(c,3.2,clamp(p.z,-1.4,1.4)),vec3(.85,.90,.98),5.,s,5.); L+=lampAt(p,n,vec3(8.2,2.1,4.*sign(p.z)),vec3(.20,.30,.22),2.,false,4.); return L+cladLight(n,vec3(0.,0.,-sign(p.z)),p.x+.4,6.4-z,a); }
   vec2 c=vec2(41.-p.x,1.-p.y); float r=length(c); vec3 v=vec3(c/max(r,.1),0.); if(p.x<18.&&z<1.4&&p.y<2.8&&r>24.8){ gTo=vec3(0.,1.,0.); return COOL*a*(.30+.1*n.y)+BEAM*.3*max(dot(n,v),0.)*smoothstep(13.,18.,p.x); }
   float sh=s?.45+.55*shade(p+n*(.03+gNear),v,max(r-2.2,.1),14.):1., k=9./(r+3.)*charge(); gTo=v; gLit=BEAM*k*sh*.9; vec3 L=(BEAM*.55+.12)*k*sh*(.10*a+.50*max(dot(n,v),0.))+COOL*a*a*.075;

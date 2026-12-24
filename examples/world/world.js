@@ -10,7 +10,7 @@ const HERE = document.currentScript.src.replace(/[^/]*$/, ''), RAD = Math.PI / 1
 // Poles and turns of the IAU: right ascension, declination, turn at J2000, degrees a day.
 const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.4155, 329.5988, 6.1385108], venus: [272.76, 67.16, 160.2, -1.4813688], earth: [0, 90, 190.46061837, 360.98564736629], moon: [269.9949, 66.5392, 38.3213, 13.17635815], mars: [317.681, 52.887, 176.63, 350.89198226],
   jupiter: [268.057, 64.495, 284.95, 870.536], saturn: [40.589, 83.537, 38.9, 810.7939024], uranus: [257.311, -15.175, 203.81, -501.1600928], neptune: [299.36, 43.46, 249.978, 541.1397757], pluto: [132.993, -6.163, 302.695, 56.3625225] };
-const DECKS = ['out', 'hangar', 'duel', 'booth', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'dock', 'bay', 'council', 'port', 'bridge', 'gunnery', 'barrel', 'lifts'];     // stops inside the Death Star, in the order of Deck.h
+const DECKS = ['out', 'hangar', 'duel', 'booth', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'dock', 'bay', 'council', 'port', 'bridge', 'gunnery', 'barrel', 'lifts', 'lift'];     // stops inside the Death Star, in the order of Deck.h
 const ICE = ['out', 'glacier', 'clouds', 'hole', 'hollow', 'brine', 'deep'];     // stops on the glacier of Mann, in the order of Rime.h
 const SWARM = ['active', 'starlink', 'navigation', 'geostationary', 'retired', 'rocket', 'debris', 'inner', 'prograde', 'retrograde'];
 // The unit of a in orbits.json: the host's equatorial radius, km.
@@ -1456,6 +1456,14 @@ async function mount(canvas, o) {
     deck(stop = 'hangar', body) { return !!M._world_deck(names.indexOf(body || this.state().body), DECKS.indexOf(stop)); },
     /// Where one is in there: {stop, goal, metres from the opening, speed (m/s), middleM: metres to the middle of the station}; {coming: true} on the way to the opening, null outside.
     get aboard() { const p = M._world_aboard() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: DECKS[s[1]], goal: s[2] < 0 ? null : DECKS[s[2]], metres: s[3], speed: s[4], middleM: s[5] }; },
+    /// Its lift (world/Lift.h): null away from it, else {inside: in the cabin, not in its doorway; buttons: [stop that names each, from the top], here, lit, held: numbers of buttons, null for none; door, speed: 0..1, seconds: of the ride}.
+    get cabin() { if (!M._world_cabin) return null; const p = M._world_cabin() >> 3, s = M.HEAPF64.subarray(p, p + 9); if (!s[0]) return null; const n = i => s[i] < 0 ? null : s[i]; return { inside: s[0] === 2, buttons: Array.from({ length: s[1] }, (_, i) => DECKS[M._world_cabin_stop(i)]), here: n(2), lit: n(3), held: n(4), door: s[5], speed: s[6], seconds: s[7] }; },
+    /// The button under a point of the picture, shares of it; without a point: where the camera looks. -1: none. press: the same as a finger on it.
+    cabinAt(x = -1, y = 0) { return M._world_cabin_at ? M._world_cabin_at(x, y) : -1; },
+    cabinHover(i = -1) { if (M._world_cabin_hover) M._world_cabin_hover(i); },
+    cabinPress(i) { return !!(M._world_cabin_press && M._world_cabin_press(i)); },
+    /// What stands on the buttons: 640 x 1344 bytes, white on black, 96 rows of pixels a button.
+    cabinNames(bytes) { return !!(M._world_cabin_names && heap(bytes, p => M._world_cabin_names(p, bytes.length))); },
     /// The glacier of the planet Mann (docs/film-planets.md): to a stop there: 'glacier' (over it) | 'clouds' (under the frozen ones) | 'hole' | 'hollow' (under the ice) | 'brine' (over it) | 'deep' (in it, among the porous ice) | 'out'. False where there is none.
     glacier(stop = 'hollow', body) { return !!M._world_glacier(names.indexOf(body || this.state().body), ICE.indexOf(stop)); },
     /// null when away from it; {coming: true} on the way there; {stop, goal, metres over the ice (below zero under it), brineM: metres down to the brine, speed}.
@@ -1858,10 +1866,17 @@ function gestures(c, view) {
     e.preventDefault(); if (e.code.startsWith('Arrow')) e.stopPropagation(); if (held_.has(e.code)) return; held_.add(e.code); if (!raf) { last = performance.now(); raf = requestAnimationFrame(push); }
   };
   const lift = e => { fast = e.shiftKey; held_.delete(e.code); };
+  // The board of the lift in the Death Star: a button is pressed by the mouse, by a finger, or by a click while the mouse is captured and the button is looked at.
+  const under = e => { const r = c.getBoundingClientRect(); return view.captured ? view.cabinAt() : view.cabinAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
+  let tap = null, pushed = null; c.addEventListener('pointerdown', e => { tap = e.isPrimary && !e.button ? [e.clientX, e.clientY, e.timeStamp, e.pointerType] : null; });
+  const finger = e => { if (!tap || view.mode !== 'inside' || !view.aboard || Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) > (tap[3] === 'touch' ? 14 : 6)) return; const i = under(e); if (i >= 0 && view.cabinPress(i)) { pushed = e; point(-1); } };
+  c.addEventListener('pointerup', e => { if (e.pointerType === 'touch' && e.isPrimary && tap && e.timeStamp - tap[2] < 700) finger(e); }); c.addEventListener('click', e => { if (tap && tap[3] !== 'touch') finger(e); });
+  let shown = -1, last_ = null; const point = i => { if (i === shown) return; shown = i; view.cabinHover(i); c.classList.toggle('lift-button', i >= 0); };
+  c.addEventListener('pointermove', e => { if (view.mode !== 'inside' || !view.aboard) { point(-1); return; } if (e.pointerType !== 'touch' && !e.buttons) point(under(last_ = e)); }); c.addEventListener('pointerleave', () => point(-1));
   // The mouse is captured by a click while the camera is free: a turn of the head needs no button then. Esc gives it back, and so does the way to orbit.
   let from = null; const mark = e => { from = e.button || e.pointerType !== 'mouse' ? null : [e.clientX, e.clientY]; };
   const catchIt = e => {
-    if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5 || view.captured || !free(view.mode) || !c.requestPointerLock) return;
+    if (e === pushed || !from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5 || view.captured || !free(view.mode) || !c.requestPointerLock) return;
     const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (view.mode !== 'swim' && view.mode !== 'inside' && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
     try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
   };
@@ -1869,7 +1884,7 @@ function gestures(c, view) {
   const move = e => { if (!view.captured) return; if (!free(view.mode)) { document.exitPointerLock(); return; } if (caught === Infinity) caught = e.timeStamp; const age = e.timeStamp - caught, most = age < 500 ? 60 : 400; if (age > 60 && Math.abs(e.movementX) < most && Math.abs(e.movementY) < most) view.look(e.movementX, e.movementY); };
   const lock = () => { if (view.captured) { held.clear(); caught = Infinity; } else freed = performance.now(); };
   c.addEventListener('pointerdown', mark); c.addEventListener('click', catchIt); document.addEventListener('mousemove', move); document.addEventListener('pointerlockchange', lock);
-  const watch = setInterval(() => { if (view.captured && !free(view.mode)) document.exitPointerLock(); }, 200);
+  const watch = setInterval(() => { if (view.captured ? view.mode === 'inside' && view.aboard : shown >= 0) point(view.captured ? view.cabinAt() : under(last_)); if (view.captured && !free(view.mode)) document.exitPointerLock(); }, 200);
   addEventListener('keydown', down, true); addEventListener('keyup', lift, true); addEventListener('blur', drop);
   return () => { clearInterval(watch); cancelAnimationFrame(raf); if (view.captured) document.exitPointerLock(); removeEventListener('keydown', down, true); removeEventListener('keyup', lift, true); removeEventListener('blur', drop); document.removeEventListener('mousemove', move); document.removeEventListener('pointerlockchange', lock); };
 }

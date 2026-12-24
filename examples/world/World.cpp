@@ -1564,7 +1564,7 @@ public:
 #endif
     }
     // ---- inside the Death Star (Deck.h): through the opening of a hangar in the floor of its great trench to the reactor
-    deck::Way deck_; std::unique_ptr<DeckLayer> rooms; bool roomsBroken=false;  int stationOf=-1; double emerge_=0;
+    deck::Way deck_; std::unique_ptr<DeckLayer> rooms; bool roomsBroken=false; std::vector<std::uint8_t> liftNames_; int stationOf=-1; double emerge_=0;
     struct Dock { bool on=false; int body=0, stop=0; double waited=0; int level=0; } dock_;      // level: whose opening the camera is to come in by
     bool hasRooms(int body) const { return station && body>=0 && station->body()==body; }
     // ---- the glacier of the planet Mann (Rime.h): behind a mist the place takes over from the planet, over the ice, down a hole and to the brine under it
@@ -1638,7 +1638,7 @@ public:
     void decks(double dt) {
         const int near=home_; const bool wanted=dock_.on || (hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*1.5);
         if (rooms && !wanted && !deck_.on()) { rooms->shutdown(*dev); rooms.reset(); }
-        if (wanted && !rooms && !roomsBroken) { rooms=std::make_unique<DeckLayer>(); rooms->init(lean,true); }
+        if (wanted && !rooms && !roomsBroken) { rooms=std::make_unique<DeckLayer>(); rooms->init(lean,true); rooms->write(liftNames_); }
         if (dock_.on && !course.flying() && course.body()==dock_.body && frames>2 && pose_.body==dock_.body) {
             dock_.waited+=std::min(dt,.5); dirty=true;
             if (rooms && rooms->broken()) { pageFail(rooms->error().c_str()); roomsBroken=true; dock_.on=false; return; }
@@ -2910,6 +2910,22 @@ EMSCRIPTEN_KEEPALIVE const float* world_deck_signs() {
     return o.data();
 }
 EMSCRIPTEN_KEEPALIVE const double* world_aboard() { static double s[6]; const auto& w=app->deck_; const double v[]={w.on() ? 1. : app->dock_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.depth(),w.speed(),w.level()==deck::kCore ? w.middle()-w.eye().x : -1}; std::copy(std::begin(v),std::end(v),s); return s; }
+/// The lift of the Death Star (Lift.h): [one is inside or in its doorway (2: in the cabin), buttons, the button of this level, the one that is lit or -1, the one held down or -1, how far the door is open, speed 0..1, seconds of the ride, the button passed].
+EMSCRIPTEN_KEEPALIVE const double* world_cabin() {
+    static double s[9]; const auto& w=app->deck_; const auto& t=w.trip(); const bool there=w.on() && deck::kDoors[w.level()]>=0; const double v[]={!there ? 0. : w.aboard() ? 2. : w.inCabin(w.eye()).x<3.4 && w.inCabin(w.eye()).x>-2 ? 1. : 0.,double(deck::kButtonCount),double(deck::buttonOf(w.level())),t.on() ? double(t.to()) : -1.,double(t.held()),w.door(),t.speed(),t.seconds(),t.where()};
+    std::copy(std::begin(v),std::end(v),s); return s;
+}
+/// The stop that names a button, from the top of the board; -1 past the last.
+EMSCRIPTEN_KEEPALIVE int world_cabin_stop(int button) { return button>=0 && button<deck::kButtonCount ? int(deck::kButtons[button].stop) : -1; }
+/// The button under a point of the page, shares of it; x below zero: where the camera looks. -1: none.
+EMSCRIPTEN_KEEPALIVE int world_cabin_at(double x, double y) {
+    const auto& w=app->deck_; if (!w.on()) return -1; const auto t=w.axes(); const auto& c=app->camera; const double k=std::tan(c.fovY*.5), wide=double(app->device()->framebufferWidth())/app->device()->framebufferHeight();
+    const Vec d=x<0 ? t.back*-1 : t.right*((2*x-1-c.lensShift.x)*k*wide)+t.up*((1-2*y-c.lensShift.y)*k)-t.back; return w.buttonAt(d);
+}
+EMSCRIPTEN_KEEPALIVE void world_cabin_hover(int button) { if (app->deck_.hovered()!=button) { app->deck_.hover(button); app->dirty=true; } }
+EMSCRIPTEN_KEEPALIVE int world_cabin_press(int button) { app->dirty=true; return app->deck_.press(button); }
+/// The names on the board, one byte a pixel, deck::lift::kWide x kHigh*kWords. They outlive the rooms.
+EMSCRIPTEN_KEEPALIVE int world_cabin_names(const std::uint8_t* names, int n) { if (n!=deck::lift::kWide*deck::lift::kHigh*deck::lift::kWords) return 0; app->liftNames_.assign(names,names+n); if (app->rooms) app->rooms->write(app->liftNames_); app->dirty=true; return 1; }
 /// The glacier of Mann: to a stop there, 0: out, 1: over it, 2: under the frozen clouds, 3: the great hole, 4: the hollow, 5: over the brine, 6: in it. 0 where there is none.
 EMSCRIPTEN_KEEPALIVE int world_glacier(int body, int stop) { return app->descend(body,stop); }
 /// [there (2: on the way), stop passed, goal or -1, metres over the ice (below zero under it), metres to the brine, m/s]

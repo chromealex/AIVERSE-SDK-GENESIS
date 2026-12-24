@@ -23,3 +23,4 @@
 .explore.slim.near.pilot .spots:has(.film-years) :is(button,p){display:none}
 @media(max-height:500px){.explore.slim.near.pilot .spots:has(.film-years){display:none!important}}
 .explore.slim.near:not(.pilot):not(.low):has(.film-years)>.spot{bottom:calc(var(--panel) + 176px)}.explore.slim.near:not(.pilot):not(.low):has(.film-years) .foot.foot{bottom:calc(var(--panel) + 220px)}.explore.slim.near:not(.pilot):has(.film-years) .spots p{display:none}
+.lift-button{cursor:pointer!important}   /* the board of the lift in the Death Star (world/Lift.h) */

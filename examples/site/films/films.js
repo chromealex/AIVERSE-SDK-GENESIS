@@ -41,8 +41,8 @@ const PLACES = {
     ours: 'Модель сделана нами с нуля: поперечники станции и чаши взяты из справочников по фильму, размеры траншей и надстроек выбраны на глаз. Где стоят прожекторы луча притяжения и жилые районы, фильм не говорит: места выбрали мы. Ангары, тюрьма, колонна луча и другие помещения построены по мотивам фильма, а их размеры, расположение, туннель и зал реактора придуманы нами.',
     facts: [['Поперечник', '160 км', 'Как у небольшого астероида'], ['Большая траншея', '1,4 км шириной', 'Идёт по всему экватору'], ['Узкая траншея', '75 м шириной', 'По такой летели истребители'], ['Чаша излучателя', '35 км', 'Отсюда бьёт луч'], ['Тяжесть внутри', 'как на Земле', 'Так в фильме. Сама станция притягивала бы к своей середине в 400 раз слабее']], go: [['hangar', 'В ангар', 'Сюда луч притяжения посадил корабль героев.'], ['dock', 'Большой ангар', 'Истребители висят рядами в несколько ярусов, на палубе стоит челнок.'], ['bay', 'Малый ангар', 'Один истребитель на стойке, его готовят к вылету.'],
       ['port', 'Шахта порта', 'Два метра у входа, дальше шире, и так до самого реактора.'], ['shaft', 'Шахта', 'Через такую пропасть герои перелетели на тросе.'], ['reactor', 'Реактор', 'Сердце станции. Взорвётся он, и не станет её всей.'], ['prison', 'Тюрьма', 'Здесь держали принцессу: ряды камер и пост охраны.'], ['rubbish', 'Мусоросборник', 'Сюда ведёт жёлоб из тюрьмы, а стены сходятся.'], ['chasm', 'Мост через пропасть', 'Мост без перил ведёт к колонне луча.'],
-      ['beam', 'Луч притяжения', 'Здесь отключили луч, и корабль смог улететь.'], ['council', 'Зал совещаний', 'Здесь командование решало судьбу планет.'], ['out', 'Наружу']],
-    inner: ['shaft', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'council', 'out'],      // buttons of these stand only while one is inside
+      ['beam', 'Луч притяжения', 'Здесь отключили луч, и корабль смог улететь.'], ['council', 'Зал совещаний', 'Здесь командование решало судьбу планет.'], ['lift', 'Лифт', 'Выберите уровень на панели: нажмите кнопку, и лифт поедет.'], ['out', 'Наружу']],
+    inner: ['lift', 'shaft', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'council', 'out'],      // buttons of these stand only while one is inside
     // Places on the station itself: marks in the picture and buttons, as on the planets.
     sights: [
       { title: 'Чаша излучателя', text: 'Восемь лучей сходятся над чашей в один, и он раскалывает планету.', lat: 24.5, lon: 0, go: { lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 } },
@@ -191,9 +191,11 @@ window.GenesisFilms = async o => {
   }
   const green = () => at && PLACES[at.world.id]?.years && [at.view, at.view.view].find(v => v && v.verdure);      // the page hands over its own view, the scene's lies inside
   const grow = () => { const v = green(); if (v) v.verdure(at.world.id, years).catch(e => console.warn(e)); };
+  let cabin = null;      // the names on the buttons of the lift, its keys and sounds (lift.js)
   function buttons(w) {      // w: the world the page fills its places for; on the way to it `at` is still the one before
     if (w && w.id && (!at || w !== at.world)) return;
-    const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; const inner = at.view.view || at.view; if (inner && inner.deck) inner.rooms = (k, lift) => { const g = go.find(q => q[0] === k), n = k === 'hangar' ? T('Ангар') : g ? T(g[1]) : ''; return lift ? T('Лифт: {n}', { n }) : n; };      // marks inside the station
+    const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; const inner = at.view.view || at.view; if (inner && inner.deck) inner.rooms = (k, lift) => { const g = go.find(q => q[0] === k), n = k === 'hangar' ? T('Ангар') : g ? T(g[1]) : ''; return lift && k !== 'lift' ? T('Лифт: {n}', { n }) : n; };      // marks inside the station
+    if (inner && inner.deck && !cabin) cabin = window.GENESIS_LOAD('films/lift.js', 'GenesisLift').then(() => cabin && window.GenesisLift({ view: inner, name: k => inner.rooms(k) || ({ bridge: T('Мостик'), gunnery: T('Пост стрельбы'), lifts: T('Башни лифтов') })[k] || '' })).catch(e => { cabin = null; console.warn(e); });
     let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
     for (const b of e.querySelectorAll('[data-film], .film-years')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
     e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button"${(PLACES[at.world.id].inner || []).includes(k) ? ' class="inner"' : ''} data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
@@ -228,7 +230,7 @@ window.GenesisFilms = async o => {
     // Into the station and through it (world/Deck.h): one movement of the camera each.
     // Over the glacier of Mann, down through its ice and to the brine (world/Rime.h).
     if (['glacier', 'clouds', 'hollow', 'brine', 'deep'].includes(k) || k === 'out' && at.world.id === 'film-mann') { if (world.glacier) world.glacier(k, at.world.id); return; }
-    if (['hangar', 'shaft', 'reactor', 'out', 'dock', 'bay', 'prison', 'rubbish', 'chasm', 'beam', 'council', 'port'].includes(k)) {
+    if (['hangar', 'shaft', 'reactor', 'out', 'dock', 'bay', 'prison', 'rubbish', 'chasm', 'beam', 'council', 'port', 'lift'].includes(k)) {
       if (world.deck) world.deck(k, at.world.id); const place = PLACES[at.world.id].go.find(g => g[0] === k); for (const b of at.spots.querySelectorAll('[data-i]')) b.setAttribute('aria-pressed', 'false'); if (o.say) o.say(place && place[2] ? T(place[2]) : ''); return; }
     // Pandora keeps one side to its giant. There the nights are lit by it, so the wood shines on the other side; and at every noon under the giant, when it covers the star.
     if (k === 'glow' || k === 'grove' || k === 'seeds' || k === 'giant' || k === 'isles' || LAND[k]) shone = v;
@@ -336,7 +338,7 @@ window.GenesisFilms = async o => {
     const id = at.world.id, v = whole(at.view), q = systems.find(s => s.planets.some(p => p.id === id)); run++; if (!v.suns || !q.jd) return null; was = was || [v, v.jd]; if (v.sunOver) v.sunOver(null); v.time(q.jd); const s = v.suns(id)[0]; return s && { lat: s.lat, lon: s.lon };
   }
   addEventListener('genesis:land', e => { at = e.detail; if (at.world.id === 'film-m6-117') at.darken = darken; bright(); buttons(); if (years) grow(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
-  addEventListener('genesis:leave', () => { home(); trip++; if (shone) { if (shone.sky) shone.sky(null); if (shone.sunOver) shone.sunOver(null); } shone = null; at = null; });
+  addEventListener('genesis:leave', () => { if (cabin) { cabin.then(c => c && c.stop()); cabin = null; } home(); trip++; if (shone) { if (shone.sky) shone.sky(null); if (shone.sunOver) shone.sunOver(null); } shone = null; at = null; });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-film]'); if (!b) return; if (b.closest('.films')) { late = { id: b.dataset.world, k: b.dataset.film }; o.dive(b.dataset.world, () => { if (!at || at.world.id !== b.dataset.world) return; late = null; visit(b.dataset.film); }); } else visit(b.dataset.film); });
   if (T.onchange) T.onchange(buttons);
 
