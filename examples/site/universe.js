@@ -172,7 +172,8 @@ new ResizeObserver(() => el.style.setProperty('--deck', el.clientHeight - $('.de
 input.addEventListener('input', () => { play(false); seek(input.value / 100); });
 input.addEventListener('change', () => { if (s < 2.5) preface(); });
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('worlds')) onward(); else if (b.classList.contains('mine')) close().then(() => { const tab = document.querySelector('#sets [data-set=mine]'); if (tab) tab.click(); }); else if (b.classList.contains('hear')) { sound.set(!sound.on); wrote = 0; } else if (b.classList.contains('tell')) { if (sound.on) voice.set(!voice.on); else { sound.set(true); voice.set(true); } wrote = 0; }
+  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('worlds')) onward(); else if (b.classList.contains('mine')) close().then(() => { const tab = document.querySelector('#sets [data-set=mine]'); if (tab) tab.click(); }); else if (b.classList.contains('hear')) { const dumb = sound.on && performance.now() - hushed < 700; hushed = -1e9; sound.set(dumb || !sound.on); wrote = 0; }      // silent though it is on: the press brings the sound, it does not switch it off
+  else if (b.classList.contains('tell')) { if (sound.on) voice.set(!voice.on); else { sound.set(true); voice.set(true); } wrote = 0; }
   else if (b.dataset.step) { const c = step(+b.dataset.step); if (c === CHAPTERS[0]) preface(); else if (c) seek(c.s + .01); } });
 // The keys belong to the film while it stands: the engine under it hears the whole window.
 for (const n of ['keydown', 'keyup']) addEventListener(n, e => {

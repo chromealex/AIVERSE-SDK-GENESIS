@@ -220,6 +220,8 @@ inline Twin twin(const exoplanet::Input& in) {
     const std::string surface=t.dead.surface;
     if (surface=="envelope") { t.method="none"; t.reason="A deep hydrogen envelope: its gases are in the `spectrum` values."; return t; }
     if (T>=419 && T<=421 && value(t.dead,"waterOceans")>1e-3) { t.method="none"; t.reason="The climate finds no wet balance under this little air: the sea boils."; return t; }
+    // Its sunlight is that of one star; a second one with a real share would need its own ultraviolet.
+    if (t.dead.suns.size()>1 && value(t.dead,"otherStarsFluxEarth")>0.05*value(t.dead,"fluxEarth")) { t.method="none"; t.reason="Several stars light this planet: the photochemistry of their mixed ultraviolet is not modelled."; return t; }
     if (P<100) { t.method="none"; t.reason="No air worth the name."; return t; }
 
     // ---- route 1: oxygen left by the water lost around the young star ------------------------------

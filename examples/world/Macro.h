@@ -11,6 +11,7 @@
 //   fragment = ... + Macro::glsl(texture, block, lean) + ... macroGround(...)
 #include "Etc.h"
 #include "Grains.h"
+#include "Lying.h"
 #include "Layer.h"
 #include "Leaves.h"
 #include "Litter.h"
@@ -110,6 +111,12 @@ public:
     }
     const Names& names(int body) const { static const Names none; const auto i=bodies_.find(body); return i==bodies_.end() ? none : i->second.names; }
 
+    /// What the pictures of the first three slots show, for the stones that stand on them; empty: nothing is known yet.
+    std::vector<Lying::Kind> lying(int body) const {
+        std::vector<Lying::Kind> out; const auto i=bodies_.find(body); if (i==bodies_.end()) return out;
+        for (std::size_t s=0;s<3;++s) { const auto& m=table_[i->second.names[s]]; auto& k=out.emplace_back(); if (!m.isObject()) continue; k.patch=m.getStr("patch"); k.side=number(m["metres"],1); k.even=m["bed"].isArray(); k.low=colour(m["palette"][0]); k.middle=colour(m["palette"][1]); k.high=colour(m["palette"][2]); k.mean=colour(m["mean"]); for (auto& c:k.mean) c*=number(m["light"],.2); }
+        return out;
+    }
     bool init(gfx::Device&) { return true; }
     /// Both pictures of a material, 512 x 1024 x RGBA8: the mip of size s in the left corner at the row 1024 - 2 s.
     bool give(gfx::Device& dev, int body, const std::string& name, const std::uint8_t* form, const std::uint8_t* look) {
@@ -275,16 +282,17 @@ float mcHash(ivec2 c,uint k){ return macroHash(k,c,0u); }
 #endif
 float mcNoise(ivec2 b,vec2 p,float size,uint k){ int m=int(8./size+.5); vec2 q=p/size,c=floor(q),f=q-c; f=f*f*(3.-2.*f); ivec2 a=b*m+ivec2(c); return mix(mix(mcHash(a,k),mcHash(a+ivec2(1,0),k),f.x),mix(mcHash(a+ivec2(0,1),k),mcHash(a+ivec2(1,1),k),f.x),f.y); }
 )glsl"+"#ifdef MC_GRAINS\n"+kLeafGlsl+kLitterGlsl+"#endif\n"+R"glsl(
-// One copy of a sheet round a corner of the lattice, turned and shifted by the corner's own number. Loose ground only turns a little: one wind laid its ripples. fit: metres of the chart to metres of the ground.
+// One copy of a sheet round a corner of the lattice, turned and shifted by the corner's own number; seen from above it is what was photographed, not its
+// mirror image, so the stones of Lying.h stand on their own pictures: it casts the same dice. Loose ground only turns a little: one wind laid its ripples. fit: metres of the chart to metres of the ground.
 void mcLay(int i,ivec2 id,vec2 d,mat2 fit,vec2 gx,vec2 gy,MC_P float w,inout MC_P vec4 form,inout MC_P vec4 look){
 #if MC_LEAN
   uint roll=mcRoll(id,71u); vec3 own=vec3(uvec3(roll,roll>>10,roll>>20)&1023u)/512.-1.;
 #else
   vec3 own=vec3(mcHash(id,71u),mcHash(id,72u),mcHash(id,73u));
 #endif
-  float a=i==0?(own.x-.5)*.5:own.x*6.2831853,c=cos(a),s=sin(a),side=mcForm[i].x; mat2 R=mat2(c,s,-s,c)*fit; vec2 uv=R*d/side+own.yz; mat2 G=R/side;
+  float a=i==0?(own.x-.5)*.5:own.x*6.2831853,c=cos(a),s=sin(a),side=mcForm[i].x; mat2 R=mat2(c,-s,-s,-c)*fit; vec2 uv=R*d/side+own.yz; mat2 G=R/side;
   MC_P vec4 f=textureGrad(MC_FORM,vec3(uv,float(i)),G*gx,G*gy),l=textureGrad(MC_LOOK,vec3(uv,float(i)),G*gx,G*gy);
-  MC_P vec2 t=(f.xy*255.-127.5)/127.5*mcForm[i].w; form+=w*vec4(vec2(c*t.x+s*t.y,c*t.y-s*t.x),(f.z-mcForm[i].z)*mcForm[i].y,f.w); look+=w*vec4(4.*l.rgb*l.rgb,l.a); }
+  MC_P vec2 t=(f.xy*255.-127.5)/127.5*mcForm[i].w; form+=w*vec4(vec2(c*t.x-s*t.y,-s*t.x-c*t.y),(f.z-mcForm[i].z)*mcForm[i].y,f.w); look+=w*vec4(4.*l.rgb*l.rgb,l.a); }
 // Material i over a plane of the chart: three turned copies meet, so no repeat shows.
 void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out MC_P vec4 form,out MC_P vec4 look){
   float n=max(1.,floor(8./(mcForm[i].x*.62)+.5)),cell=8./n; vec2 q=p/cell,c=floor(q),f=q-c; ivec2 a=b*int(n)+ivec2(c); form=look=vec4(0);

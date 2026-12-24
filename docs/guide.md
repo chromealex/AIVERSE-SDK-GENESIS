@@ -108,7 +108,8 @@ Four ways, from quickest to richest:
    0.3-1.5 s (blended mesher; `smooth=false` gives the 10-100 ms lofted tubes), trees and bushes with leaf
    clumps so their crowns read from afar. Animals come in the coat this planet gives them and with a face
    (`kit::Look`), `kit::bakePlayer` adds a human figure. `kit::species` and `kit::config` start a `living::World`,
-   `kit::Animator` picks the clip for each animal. Bake at load time or on a worker thread.
+   `kit::Animator` picks the clip for each animal; `kit::Game` ([`src/KitGame.h`](../src/KitGame.h)) adds weather, fire,
+   villages, quests and riding. Bake at load time or on a worker thread.
 3. **C++ body generator** (`src/Morph*.h`, CLI `morph export <vector> <seed> - out.glb --gait`):
    plan vector to skinned, UV-mapped, textured GLB with gait clips. Runtime-ready but still
    experimental: see [morph-runtime.md](morph-runtime.md) for what passes quality checks.
@@ -123,6 +124,12 @@ same bytes on every machine, so a seed is a save game. The test suite runs every
 Do not mix replies from the two modes in one networked session. For multiplayer, `src/Sync.h` runs the living world in lockstep
 from player inputs alone ([multiplayer.md](multiplayer.md)); game-side code that must stay in step calls `dmath::`
 (`src/DetMath.h`) instead of `std::sin`, `std::exp` and friends.
+
+### Saving the game
+
+`src/Save.h` writes the living world, the realm, the quests and your own structs into a file that later builds of
+the SDK still read; `World::snapshot()` is for the same build only. Keep the reply of `world` in the save: another
+SDK may answer the same request with other animals. Code and rules: [saves.md](saves.md).
 
 ## 6. Designer and agent tools
 

@@ -3,7 +3,7 @@
     python3 tools/package/pack.py [--rev HEAD] [--out genesis-sdk.zip]
 The same commit gives the same bytes on every machine with the same zlib. A file that is not under Apache-2.0
 (LICENSE.map) stops the packing."""
-import argparse, io, posixpath, re, subprocess, sys, zipfile
+import argparse, hashlib, io, posixpath, re, subprocess, sys, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -57,6 +57,13 @@ def links(text, path, inside, everything, commit):
     return re.sub(r"""((?:src|srcset|href)=")([^"]+)(")""", there, text)
 
 
+def build_id(files):
+    """The hash of src/ as cmake/GenesisBuild.cmake counts it, so a package and a checkout of one commit agree."""
+    rows = "".join(f"{f[4:]} {hashlib.sha256(body.replace(bytes([13, 10]), bytes([10]))).hexdigest()}\n"
+                   for f, body in sorted(files.items()) if re.fullmatch(r"src/[^/]+\.(h|cpp)", f) and f != "src/GenesisPackage.h")
+    return hashlib.sha256(rows.encode()).hexdigest()[:12]
+
+
 def pack(rev="HEAD"):
     """The bytes of the zip and what is in it: {path: bytes}."""
     commit = git("rev-parse", rev + "^{commit}").decode().strip()
@@ -77,7 +84,9 @@ def pack(rev="HEAD"):
             modes[f] = 0o755 if f.endswith(".sh") else 0o644
             if f.endswith(".md"): files[f] = links(files[f].decode("utf-8"), f, names, all_names, commit).encode("utf-8")
     engine = re.search(r'engineRevision="([0-9a-f]{40})"', files["src/Api.h"].decode("utf-8"))[1]
-    files["PACKAGE.txt"] = (f"AIVERSE GENESIS SDK, light package\ncommit {commit}\nengine {engine}\n"
+    files["src/GenesisPackage.h"] = f'#pragma once\n#define GENESIS_BUILD "{build_id(files)}"\n'.encode()
+    modes["src/GenesisPackage.h"] = 0o644
+    files["PACKAGE.txt"] = (f"AIVERSE GENESIS SDK, light package\ncommit {commit}\nbuild {build_id(files)}\nengine {engine}\n"
                             f"licence Apache-2.0 for every file here (LICENSE-APACHE.txt, NOTICE)\nhow to use it: docs/package.md\n").encode()
     modes["PACKAGE.txt"] = 0o644
     out = io.BytesIO()

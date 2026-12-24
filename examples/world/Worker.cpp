@@ -25,6 +25,7 @@
 #include "../planet/Scars.h"
 #include "../planet/Seabed.h"
 #include "../planet/Scree.h"
+#include "Lying.h"
 #include "../planet/Tiles.h"
 #include "../planet/Verdure.h"
 #include "../planet/Vistas.h"
@@ -72,7 +73,7 @@ constexpr Grow kGrow[]{
     {"floes",world::Keels::grow},
     {"bergs",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { planet::growBerg(t,out); }},
     {"pack",world::Rafts::grow},
-    {"stones",planet::Scree::grow},
+    {"stones",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t.level==world::Lying::level(s.radius())) world::Lying::survey(s,t,out); else planet::Scree::grow(s,t,out); }},
     {"undersea",world::growBed},
     {"isles",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t.level>3) planet::growIsleGround(s,t,out); else planet::growIsle(t,out); }},
 };

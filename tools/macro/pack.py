@@ -87,7 +87,7 @@ def layer(name, material, table, out):
             quality -= 6
         files[kind] = path.stat().st_size
     print(name, files, flush=True)
-    return {"title": material["title"], "group": material["group"], "metres": row["side"], "deep": row["deep"], "middle": row["middle"], "steep": round(steep, 4),
+    return {"title": material["title"], "patch": material["patch"], "group": material["group"], "metres": row["side"], "deep": row["deep"], "middle": row["middle"], "steep": round(steep, 4),
             "light": round(light, 5), "mean": [round(float(v) / light, 4) for v in colour0], "palette": material["palette"], "tied": material.get("tied"), "roughness": material["roughness"], "through": material.get("through", 0),
             "where": material["where"], "aiverseMacro": material["aiverseMacro"], "surface": material.get("surface", [])}
 

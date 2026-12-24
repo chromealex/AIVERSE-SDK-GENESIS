@@ -6,7 +6,7 @@ What is in it says one list, [tools/package/sdk.txt](../tools/package/sdk.txt):
 
 | In | Out |
 |---|---|
-| `src/` (the plugin and the C++ headers), without the beasts of films | the site, the common scene, their models, sounds and data |
+| `src/` (the plugin and the C++ headers), without the beasts of films, and `cmake/` ([build ids](saves.md#build-ids)) | the site, the common scene, their models, sounds and data |
 | `templates/planet-game`, the examples `game`, `terraformer`, `tutorials`, `netplay`, the open headers of `examples/scene` | the demo scenes, Studio plugin, Python tools, research and papers |
 | the guides of the systems a game uses, `NOTICE`, the licence | pictures of the guides: they open from GitHub |
 

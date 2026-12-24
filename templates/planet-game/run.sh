@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Build and play the GENESIS Planet Safari template.
-#   run.sh [--capture out.png] [--frames N] [--bench [seconds]] [request] [seed]
+#   run.sh [--capture out.png] [--frames N] [--show what] [--bench [seconds]] [request] [seed]
 # Needs AIVERSE_ROOT (pinned engine checkout). Builds in BUILD_ROOT (default ~/.cache/genesis-build).
 # --capture plays frame N (default 240) on autopilot, saves it and exits (4 s of play at 60 steps a second;
 # a software renderer draws 1-3 frames a second, --frames 30 is enough for a look there); headless Linux uses xvfb-run,
 # macOS runs it with AIVERSE_BACKGROUND=1 (off-screen window, no focus change).
+# --show village|fire|storm|ride starts before one of the game's systems (Systems.h), alone or with --capture.
 # --bench walks on autopilot without vsync for 20 s (or the given seconds) and prints frame, CPU and GPU times.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -12,9 +13,10 @@ capture="" frames="" bench="" args=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --capture) capture="$2"; shift 2 ;;
+    --show) export PLANET_GAME_SHOW="$2"; shift 2 ;;
     --frames) frames="$2"; shift 2 ;;
     --bench) bench=20; shift; if [[ "${1:-}" =~ ^[0-9]+$ ]]; then bench="$1"; shift; fi ;;
-    -h|--help) sed -n 2,9p "$0"; exit 0 ;;
+    -h|--help) sed -n 2,10p "$0"; exit 0 ;;
     *) args+=("$1"); shift ;;
   esac
 done

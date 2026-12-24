@@ -52,6 +52,7 @@ struct Config {
     I coverPermille=1000;               // plant cover as fuel (forest 1000, grassland about 500, desert 100)
     I strikeRadiusMm=600000;            // lightning around the players
     I villageSearchMm=500000;           // the first village is founded this close to the first player
+    I villageAwayMm=0;                  // ... but about this far off, 0: as close as the land allows
     int startVillages=1;                // villages founded at the start (clans of one people), up to folk.maxVillages
     I historyYears=0;                   // years the people lived before the game starts (huts, tools, roads, old wars);
                                         // the land is taken as in balance then (no culls, no fires)
@@ -265,6 +266,9 @@ public:
         events_.clear(); worldEvents_.clear();
         return a.ok && a.at==b.size();
     }
+    // The world and the realm by names, for saved games (Save.h); loading ends with settle().
+    template<class A> void io(A& a) { a("world",w_); state(a); }
+    bool settle() { events_.clear(); worldEvents_.clear(); return w_.settle(); }
 
     const std::map<std::uint64_t,Ledger>& ledger() const { return ledger_; }
     const Ledger* ledgerAt(float x,float z) const {
@@ -476,7 +480,17 @@ private:
         if (!founded_ && w_.tick()>=30) {
             founded_=true;
             historyMs_=std::max<I>(cfg_.historyYears,0)*cfg_.folk.yearMs;
-            const int first=folk_.found(c,fx,fz,cfg_.villageSearchMm,ms_);
+            int first=-1;
+            // Some way off the player, on the land: eight directions, then anywhere near.
+            if (const I away=cfg_.villageAwayMm; away>0) {
+                const I edge=I(w_.config().worldM*1000.f)-away/4;
+                for (I k=0;first<0 && k<8;++k) {
+                    I dx,dz; settlement::detail::polar(away,(I(seed_%6283)+k*785)%6283,dx,dz);
+                    if (edge>0 && (std::abs(fx+dx)>edge || std::abs(fz+dz)>edge)) continue;
+                    first=folk_.found(c,fx+dx,fz+dz,std::min(away/2,cfg_.villageSearchMm),ms_);
+                }
+            }
+            if (first<0) first=folk_.found(c,fx,fz,cfg_.villageSearchMm,ms_);
             // Further clans around the first village, a few territories away.
             for (int k=1;first>=0 && k<std::min(cfg_.startVillages,cfg_.folk.maxVillages);++k) {
                 const auto& v0=folk_.villages()[std::size_t(first)];
@@ -583,16 +597,18 @@ public:
 
 private:
     template<class A> void state(A& a) {
-        sky_.io(a); fire_.io(a); folk_.io(a); lore_.io(a);
-        a(grazersKept_); a(founded_); a(droughtOn_); a(floodOn_); a(nameIndex_);
-        a(ms_); a(historyMs_); a(damage_); a(lastSurvey_); a(lastDroughtStep_);
-        a.list(actions_,[](A& a,Action& x) { a(x.kind); a(x.player); a(x.x); a(x.z); a(x.radiusM); });
-        a.map(ledger_,[](A& a,Ledger& l) {
-            for (I* v:{&l.killedGrazers,&l.killedPredators,&l.killedOther,&l.playerFires,&l.naturalFires,&l.villageFires,&l.burntM2,&l.planted,
-                       &l.tamed,&l.villageHunt,&l.droughtSteps,&l.floodSteps,&l.lastV,&l.lastG,&l.lastP}) a(*v);
-            a(l.flags);
+        a("weather",sky_); a("fire",fire_); a("people",folk_); a("culture",lore_);
+        a("grazersKept",grazersKept_); a("founded",founded_); a("droughtOn",droughtOn_); a("floodOn",floodOn_); a("nameIndex",nameIndex_);
+        a("ms",ms_); a("historyMs",historyMs_); a("damage",damage_); a("lastSurvey",lastSurvey_); a("lastDroughtStep",lastDroughtStep_);
+        a.list("actions",actions_,[](A& a,Action& x) { a("kind",x.kind); a("player",x.player); a("x",x.x); a("z",x.z); a("radiusM",x.radiusM); });
+        a.map("ledger",ledger_,[](A& a,Ledger& l) {
+            a("killedGrazers",l.killedGrazers); a("killedPredators",l.killedPredators); a("killedOther",l.killedOther);
+            a("playerFires",l.playerFires); a("naturalFires",l.naturalFires); a("villageFires",l.villageFires);
+            a("burntM2",l.burntM2); a("planted",l.planted); a("tamed",l.tamed); a("villageHunt",l.villageHunt);
+            a("droughtSteps",l.droughtSteps); a("floodSteps",l.floodSteps); a("lastV",l.lastV); a("lastG",l.lastG); a("lastP",l.lastP);
+            a("flags",l.flags);
         });
-        a.list(chronicle_,[](A& a,Consequence& q) { a(q.change); a(q.cause); a(q.x); a(q.z); a(q.cells); a(q.levelPermille); a(q.atMs); a(q.text); });
+        a.list("chronicle",chronicle_,[](A& a,Consequence& q) { a("change",q.change); a("cause",q.cause); a("x",q.x); a("z",q.z); a("cells",q.cells); a("levelPermille",q.levelPermille); a("atMs",q.atMs); a("text",q.text); });
     }
 
     living::World& w_;
