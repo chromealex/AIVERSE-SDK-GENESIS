@@ -26,6 +26,16 @@ GENESIS_BOTH(Field,kDeckGlsl,
         float a=.9f+1.2f*dLuck(int(i),int(s),2); float b=.8f+1.1f*dLuck(int(i),int(s),3); float h=1.1f+1.3f*dLuck(int(i),int(s),4); float up=l>.7f?.62f:.0f;
         float d=max(max(abs(fx-3.5f)-a,abs(fz-3.5f)-b),p.y-h); if (up>0.f) d=min(d,max(max(abs(fx-3.3f)-a*up,abs(fz-3.7f)-b*up),p.y-h*1.7f)); return min(d,edge);
     }
+    // Fighters under the beams, three on a side, nose to the opening: a ball of 3.4 m between two tall plates of six sides, held from above. Middle of the nearest one.
+    float berth(float x) { return 32.f+24.f*clamp(floor((x-20.f)/24.f),0.f,2.f); }
+    float plate(float x, float y) { return max(abs(y)-4.05f,abs(x)*.91f+abs(y)*.415f-3.1f); }
+    float fighter(vec3 p) {
+        float x=p.x-berth(p.x); float y=p.y-5.1f; float z=abs(abs(p.z)-22.f); float far=max(max(abs(x)-4.f,abs(y)-4.5f),z-3.6f); if (p.y>10.2f) far=max(max(abs(x)-.6f,z-.6f),10.2f-p.y); if (far>1.2f) return far-.6f;
+        float r=sqrt(x*x+y*y+z*z); float d=r-1.7f; float u=sqrt(y*y+z*z); d=min(d,max(max(abs(x)-.95f,u-1.12f),-1.38f-x));
+        float a=sqrt(x*x+y*y); d=min(d,max(a-(.86f-.12f*z),z-3.05f)*.96f); d=min(d,max(a-1.02f,abs(z-2.82f)-.16f));
+        float e=plate(x,y); d=min(d,max(e,abs(z-3.1f)-.06f)); d=min(d,max(max(e,-e-.24f),abs(z-3.1f)-.12f));
+        d=min(d,max(max(e,min(abs(y),abs(abs(x)-abs(y)*.40f))-.085f),abs(z-3.1f)-.10f));
+        d=min(d,max(max(abs(x)-.34f,abs(z)-.34f),max(1.55f-y,p.y-23.9f))); return min(d,max(max(abs(x)-.75f,abs(z)-.75f),abs(y-1.72f)-.16f)); }
     float hangar(vec3 p) {
         float d=hollow(p,1.5f,110.f,0.f,26.f,42.f); float ex=every(p.x-4.f,8.f); float ez=42.f-abs(p.z);
         d=max(d,hollow(p,45.f,71.f,-.35f,4.f,13.f));                                                     // the lift, a hand lower than the deck
@@ -34,7 +44,9 @@ GENESIS_BOTH(Field,kDeckGlsl,
         d=min(d,min(max(ez-5.f,abs(p.y-9.8f)-.25f),rail));
         d=min(d,block(p,104.f+.35f*abs(p.y-16.f),111.f,12.6f,19.4f,-17.f,17.f));                          // the bay of the control room
         d=min(d,max(108.6f-p.x,max(1.2f-min(3.9f-p.y,2.9f-abs(p.z))-1.2f,max(p.y-5.f,abs(p.z)-4.f))));    // the frame of the door
-        d=min(d,crates(p));
+        d=min(d,crates(p)); d=min(d,fighter(p));
+        d=min(d,max(max(abs(abs(p.z)-22.f)-.5f,abs(p.y-23.6f)-.45f),max(18.f-p.x,p.x-94.f)));                 // the beam that carries the fighters
+        float pipe=ez-1.15f; float up=p.y-20.6f; d=min(d,sqrt(pipe*pipe+up*up)-.34f); up=p.y-21.6f; d=min(d,sqrt(pipe*pipe+up*up)-.20f);
         return max(d,hollow(p,-12.f,6.f,0.f,22.f,30.f));
     }
     float corridor(vec3 p) {

@@ -7,6 +7,7 @@
 // place has one square all round the ball. Blocks stand on them as bodies near the eye, small ones on
 // the roofs of large ones; heightAt() counts the same blocks, so the camera, the page and the picture agree. What is wider than a square, the zones between
 // bright parallels and the tall panels in them, is drawn by the shader from latitude and longitude.
+#include "Metal.h"
 #include "Air.h"
 #include "Layer.h"
 #include "Shade.h"
@@ -83,7 +84,7 @@ public:
             d.indexType=gfx::IndexType::UInt16; d.cull=gfx::CullMode::None; d.label=label; d.attrs[0]={0,box ? gfx::VertexFormat::Float4 : gfx::VertexFormat::Float2,0}; d.attrCount=1; d.stride=box ? 16 : 8;
             if (cast) { d.depthOnly=true; d.depthBiasConstant=2; d.depthBiasSlope=2.5f; }
             const auto h=dev.createPipeline(d); if (!h.valid()) error_=std::string(label)+": "+dev.lastError(); return h; };
-        const std::string paint=std::string(AIVERSE_GLSL_FRAME)+kBlock+air+kShadowGlsl+kPaint, bare=std::string(kBlock)+kForm;
+        const std::string paint=std::string(AIVERSE_GLSL_FRAME)+kBlock+air+kShadowGlsl+kMetalGlsl+kPaint, bare=std::string(kBlock)+kForm;
         sheet_=make(head+kSheet,paint,false,false,"station");
         blocks_=make(head+kBoxes+"void main(){ vec4 at; vec3 n,ta,tb,p=block(n,ta,tb,at); vP=p; vN=n; vTa=ta; vTb=tb; vAt=at; gl_Position=sClip*vec4(place(p/sT.w),1.); }\n",paint,false,true,"station, blocks");
         cast_=make(bare+kBoxes+"void main(){ vec4 at; vec3 n,ta,tb,p=block(n,ta,tb,at); gl_Position=sClip*vec4(p/sT.w,1.); }\n","void main(){}\n",true,true,"station, shadows");
@@ -401,9 +402,18 @@ void main(){
     if(!dish_&&size<900.&&sPart(h,7)>(thin>0.?.985:level_?.975:.90)){ vec2 at=vec2(.2)+.6*vec2(sPart(h,8),sPart(h,9)), half_=size>9.?vec2(min(size*.004,1.6),min(size*.002,.8)):vec2(.12,.05)*min(size,3.); if(sPart(h,10)>.5) half_=half_.yx; float row=sPart(h,11)>.6?3.:0.;
       vec2 z=(q-at)*size, step_=half_*5.; if(row>0.) { if(half_.x>half_.y) z.x-=clamp(round(z.x/step_.x),-row,row)*step_.x; else z.y-=clamp(round(z.y/step_.y),-row,row)*step_.y; }
       vec2 r=max(half_,vec2(px*.55)), k=1.-smoothstep(r,r+px*.6,abs(z)); vec3 tone=mix(warm,cold,step(.7,sPart(h,12))); lamp+=tone*(k.x*k.y*seen*.45*(.10+.90*min(sqrt(half_.x*half_.y)/(px*.55),1.)));
-      float reach=size*.2, far=dot(z,z), core=max(half_.x,half_.y)*3.; core*=core; pool+=tone*(.16*seen*core/(core+far)*pow(max(1.-far/(reach*reach),0.),2.)); }
+      float reach=size*.2, far=dot(z,z), core=max(half_.x,half_.y)*3.; core*=core; pool+=tone*(.42*seen*core/(core+far)*pow(max(1.-far/(reach*reach),0.),2.)); }
     }
     seed=h; p=q*4.; size*=.25; }
+  // ---- near by: what is fixed to the plates, patches of paint, what ran down the walls, soot
+  float sheen=.10, sharp=20.;
+  if(!dish_&&px<4.){
+    float b=vAt.y+(boxy?0.:sBand.x-floor(sBand.x/3200.)*3200.); vec2 q=boxy?vAt.xy:vec2(vAt.x*sBands[clamp(int(sBand.y-sBand.z),0,79)].x+sBands[clamp(int(sBand.y-sBand.z),0,79)].y,b); int own=boxy?int(vAt.z)*3:s*7+1; bool wall_=!level_;
+    vec2 sunny=vec2(dot(S,normalize(vTa)),dot(S,normalize(vTb)))/max(dot(S,N0),.18);
+    for(int l=0;l<3;l++){ float k=l==0?64.:l==1?12.:2.4; vec2 size_=vec2(k,k*.75); if(px>k*.055) continue; vec2 at=q+float(l)*k*.31; vec4 f=fixture(at,size_,px,own+l*20+101); if(l==0&&boxy&&sBox.x<100.) continue; float much=l==0?.45:.9;
+      bend+=f.xy*much; tint+=f.w*much*1.3; seam=max(seam,f.z*much); vec4 g=fixture(at+sunny*k*.022,size_,px,own+l*20+101); seam=max(seam,clamp((g.w-f.w)*2.2,0.,.75)*much); }
+    float near_=1.-smoothstep(1.5,4.,px); tint+=(worn(q*.05,px*.05,own+3)*.55+worn(q*.8,px*.8,own+9)*.45)*near_; if(wall_) tint-=.40*runs(q*vec2(.22,.10),own+17)*near_; tint-=.55*smoothstep(.70,.86,haze2(q*.021,own+23))*smoothstep(.3,.7,haze2(q*.11,own+29))*near_;
+    float kind=mLuck(int(floor(q.x/12.)),int(floor(q.y/9.)),own+31); sheen=mix(.10,mix(.10,.5,kind*kind),near_); sharp=mix(20.,mix(14.,90.,mLuck(int(floor(q.x/12.)),int(floor(q.y/9.)),own+37)),near_); }
   // ---- the dish: a flat ring, a groove, long sectors to the plate in the middle and the mouth of the beam in it
   float mouth=0., th=0., ring=0.; vec3 K=sCut[2].xyz; float edge_=1.5707963-asin(clamp(sGap.z/R0,-1.,1.));
   if(s==8){ th=acos(clamp(X.z/length(P),-1.,1.)); float t=th/edge_, r=th*R0, across=length(P-K*X.z)+1e-3; vec3 u0=normalize(sCut[1].xyz-K*dot(sCut[1].xyz,K)), v0=cross(K,u0); float turn=atan(dot(P,v0),dot(P,u0)); ring=step(.88,t);
@@ -420,9 +430,14 @@ void main(){
     float e=dot(S,K), z0=sGap.z-sLine.w, t=(z0-X.z)/max(e,1e-4); vec3 Q=P+S*t; float in_=sin(edge_*.88)/sin(edge_)*sqrt(R*R-sGap.z*sGap.z), rq=length(Q-K*dot(Q,K)), soft=max(px,40.); sun=smoothstep(0.,.02,e); if(ring<1.) sun*=1.-smoothstep(in_-soft,in_+soft,rq);
     float zp=z0-sSlope.w*(.97*.928687-.02), tp=(zp-X.z)/max(e,1e-4); vec3 M=P+S*tp; if(tp>0.&&th>edge_*.24) sun*=smoothstep(edge_*.235*R0-soft,edge_*.235*R0+soft,length(M-K*dot(M,K))); }
   float ns=dot(N,S); if(ns>0.&&sun>0.&&s<7) sun*=sunMaps(vP/sT.w,normalize(vN),1.);
-  float a=clamp(.36*(1.+tint),.05,.75)*(1.-.72*seam)*(s>=1&&s<=3?.50:s>=4&&s<=6?.56:s==0?mix(.70,.95,smoothstep(20.,250.,px)):.95); vec3 base=a*vec3(.955,1.,1.045); vec3 E=aSun.rgb;
-  vec3 H=normalize(V+S); float sh=pow(max(dot(N,H),0.),18.)*.030*rough; vec3 L=(base*.3183*max(ns,0.)+sh*max(ns,0.))*E*sun;
+  float a=clamp(.36*(1.+tint),.05,.75)*(1.-.72*seam)*(s>=1&&s<=3?.70:s>=4&&s<=6?.72:s==0?mix(.80,.95,smoothstep(20.,250.,px)):.95); vec3 base=a*vec3(.915,1.,1.085); vec3 E=aSun.rgb;
+  vec3 H=normalize(V+S); float sh=pow(max(dot(N,H),0.),sharp)*(sharp+8.)*.0119*sheen*rough; vec3 L=(base*.3183*max(ns,0.)+sh*max(ns,0.))*E*sun;
   // No air and no sky: what the Sun does not reach is black, but for the lamps and what they light round themselves.
+  // Metal gives back what it faces: in a trench the other wall, where the Sun stands on it. The only light in the shade but the lamps.
+  if(s>=1&&s<=6){ int k=s>=4?1:0; vec3 K=sCut[k].xyz, R1=reflect(d,normalize(mix(vN,N,.6))); float W=k==0?sGap.x:sGap.y, x=dot(P,K), rk=dot(R1,K), g=rk<0.?-1.:1., tt=(W-x*g)/max(abs(rk),.02); vec3 Q=P+R1*tt, side=Q-K*dot(Q,K); float rho=length(side), depth=sqrt(R*R-W*W)-rho, face=dot(S,K)*-g, sr=dot(S,side/rho);
+    float D=k==0?W*1.43:sGap.w, own_=sqrt(R*R-W*W)-length(P-K*x), low=0.;
+    if(depth>D&&sr>0.){ low=1.; tt*=clamp((D-own_)/max(depth-own_,1e-3),0.,1.); Q=P+R1*tt; side=Q-K*dot(Q,K); depth=D; face=sr; }
+    if(depth>0.&&face>0.&&sr>0.){ float over=depth/max(sr,1e-3)*abs(dot(S,K)), lit=low>.5?1.-smoothstep(W*.85,W,abs(dot(Q,K)+dot(S,K)/max(sr,1e-3)*D)):1.-smoothstep(W*1.8,W*2.,over); vec2 q=vec2(atan(dot(Q,sT.xyz),dot(Q,sR.xyz))*R,depth); float n=W<200.?.09:.012, tone=.35+.9*haze2(q*vec2(n,n*2.),301)*haze2(q*n*5.,302)*1.6; float f=.05+sheen*.35+.7*pow(1.-nv,4.); L+=E*.3183*.36*tone*face*lit*f*(1.-.7*seam)*vec3(.955,1.,1.045); } }
   L+=base*pool*dot(E,vec3(.3333)); L+=base*torchLight(vP,N);
   L+=lamp*dot(E,vec3(.3333))*(.006+(s>=4&&s<=6?.20:.085)*(1.-sun*step(0.,ns)));
   if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=vec3(0.);
