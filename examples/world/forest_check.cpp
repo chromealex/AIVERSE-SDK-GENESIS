@@ -3,6 +3,7 @@
 // MAPS: a folder written by genesis_globe. PLANTS: examples/atlas/plants with its pictures turned into png:
 //   for f in examples/atlas/plants/*.webp; do python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2])" $f PLANTS/$(basename $f .webp).png; done
 // MAPS may be FILE.json#ID: an invented planet of such a list, made from its numbers. FLORA=1: with plants grown on the spot (planet/Herbs.h), FLORA=n: only the first n of them. PHONE=1: as a phone has it.
+// A seed above 2^53 is rounded by a page: to see its world, not a neighbour, pass the list through JSON.parse and JSON.stringify first.
 // LEVEL: every tree as this model, 0 the finest .. 2, 3 as a card; to compare the distances side by side.
 // GLADE="ahead,radius", metres: open ground before the camera, as a walk has it.
 // ALTITUDE_M: above the ground. PITCH: degrees above the horizon, -90 looks down. SUN_ELEVATION at that place.
@@ -180,6 +181,6 @@ int main(int argc, char** argv) {
     lay(pipe,false); forest.opaque(*dev,f); dev->endPass();
     p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,big); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[3],w,h,4,out.data(),93); }); dev->endFrame();
-    std::printf("picture %.1f s: %d models, %d cards%s%s\n",clock(),forest.trees(),forest.cards(),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
+    std::printf("picture %.1f s: %d models of %.2f million triangles, %d cards%s%s\n",clock(),forest.trees(),forest.triangles()*1e-6,forest.cards(),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
     return saved ? 0 : 1;
 }

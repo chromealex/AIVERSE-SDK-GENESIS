@@ -264,6 +264,8 @@ public:
     }
     const std::string& error() const { return error_; }
     int trees() const { return drawnModels_; }
+    /// Triangles of the models in sight; cards, shoots and shadows come on top.
+    double triangles() const { return drawnTriangles_; }
     int cards() const { return drawnCards_; }
 
     /// The wood in the ground's own shader, for the constants in block `slot`; bindGround() sets them.
@@ -620,8 +622,8 @@ private:
                 for (const auto p:{snap_.pipe,hollow_.pipeline(),half_.pipeline()}) waits|=dev.warmPipelineColorStatus(p,gfx::PixelFormat::RGBA8)==S::Pending;
                 dev.setDeferredShaderBuild(false); if (waits) return;
             }
-            const int w=kSides*q_.cell, h=kRises*q_.cell; const auto sheet=[&](int k) { return target(dev,w>>k,h>>k,gfx::PixelFormat::RGBA8,false,"forest snap"); };
-            gfx::TextureDesc d; d.width=s.cols*w; d.height=s.rows*q_.cell; d.renderTarget=true; d.mipLevels=kMips; d.label="forest cards"; s.skin=dev.createTexture(d); s.shape=dev.createTexture(d);
+            const int w=kSides*cellOf(l), h=kRises*cellOf(l); const auto sheet=[&](int k) { return target(dev,w>>k,h>>k,gfx::PixelFormat::RGBA8,false,"forest snap"); };
+            gfx::TextureDesc d; d.width=s.cols*w; d.height=s.rows*cellOf(l); d.renderTarget=true; d.mipLevels=kMips; d.label="forest cards"; s.skin=dev.createTexture(d); s.shape=dev.createTexture(d);
             gfx::TextureDesc z; z.width=w; z.height=h; z.format=gfx::PixelFormat::Depth; z.filter=gfx::Filter::Nearest; z.renderTarget=true; s.depth=dev.createTexture(z);
             s.colour=sheet(0); s.bend=sheet(0); for (auto& f:s.fine) for (int k=0;k<kMips;++k) f[k]=sheet(k);
             if (!instant_) return;
@@ -633,9 +635,9 @@ private:
     }
     /// One form from all sides, through its own small sheets into its place on the large ones.
     void snap(gfx::Device& dev, Land& l, std::size_t i) {
-        const Shoot& s=l.shoot; const Form& f=l.forms[i]; const Variant& v=f.species->variants[std::size_t(f.variant)]; const int w=kSides*q_.cell, h=kRises*q_.cell;
+        const Shoot& s=l.shoot; const Form& f=l.forms[i]; const Variant& v=f.species->variants[std::size_t(f.variant)]; const int w=kSides*cellOf(l), h=kRises*cellOf(l);
         gfx::RenderTargetPassDesc p; p.colorCount=2; p.colors[0].texture=s.colour; p.colors[1].texture=s.bend; const float flat[4]={.5f,.9f,.5f,.7f}; std::copy(flat,flat+4,p.colors[1].clearColor); p.depth.texture=s.depth; p.requireLinkedPrograms=true;
-        Block b{}; b.year=l.year; b.year.x=0; b.year.w=0; b.year.z=s.bare; b.leaf=color(l.plan.leaf,1); b.bark=color(l.plan.bark,.5f); b.bark.w=l.plan.green; b.more={float(kSides),float(kRises),float(q_.cell),0};
+        Block b{}; b.year=l.year; b.year.x=0; b.year.w=0; b.year.z=s.bare; b.leaf=color(l.plan.leaf,1); b.bark=color(l.plan.bark,.5f); b.bark.w=l.plan.green; b.more={float(kSides),float(kRises),float(cellOf(l)),0};
         if (dev.beginRenderTargets(p)) {
             dev.setPipeline(snap_.pipe); dev.setUniforms(4,&b,sizeof b);
             for (int k=0;k<4;++k) dev.setTexture(k<3 ? 1+k : 8,f.species->skin[k]);
@@ -651,10 +653,10 @@ private:
         const auto pass=[&](const Program& g, gfx::TextureHandle x, gfx::TextureHandle y, gfx::TextureHandle to, gfx::TextureHandle to2, int step, int mip=-1) {
             if (!openTargets(dev,{to,to2},false,true,std::max(mip,0))) return;
             float u[4]={float(step),0,0,0};
-            if (mip>=0) { const int H=(s.rows*q_.cell)>>mip; dev.setViewport({left>>mip,H-((low+h)>>mip),w>>mip,h>>mip}); u[1]=float(left>>mip); u[2]=float(low>>mip); }
+            if (mip>=0) { const int H=(s.rows*cellOf(l))>>mip; dev.setViewport({left>>mip,H-((low+h)>>mip),w>>mip,h>>mip}); u[1]=float(left>>mip); u[2]=float(low>>mip); }
             g.use(dev); dev.setTexture(0,x); dev.setTexture(1,y); if (&g==&hollow_) dev.setTexture(2,s.depth); dev.setUniforms(0,u,sizeof u); dev.draw(3); dev.endPass(); };
         // The gaps between the sprays go dark, then every coarser level is the mean of the finer one.
-        pass(hollow_,s.colour,s.bend,s.fine[0][0],s.fine[1][0],q_.cell);
+        pass(hollow_,s.colour,s.bend,s.fine[0][0],s.fine[1][0],cellOf(l));
         for (int k=0;k<kMips;++k) { if (k) pass(half_,s.fine[0][k-1],s.fine[1][k-1],s.fine[0][k],s.fine[1][k],2); pass(half_,s.fine[0][k],s.fine[1][k],s.skin,s.shape,1,k); }
     }
     static float4 color(const float* c, float k) { return {c[0]*k,c[1]*k,c[2]*k,1}; }
@@ -790,6 +792,8 @@ private:
     }
 
     /// A small plant is a small tree seen from farther off: by how much its distance counts.
+    /// Pixels of a card's picture. Plants grown on the spot: as many forms as fit, with large leaves, some of them low and near, so one size for all, in a phone too.
+    int cellOf(const Land& l) const { return l.plan.wood.own ? 96 : q_.cell; }
     float smaller(const Land& l, const Form& f) const { return std::max(1.f,float(l.plan.wood.crownM*.5)/std::max(f.size.y,.01f)); }
     float nearer(const Land& l, const planet::Tree& t) const { const int s=planet::storeyOf(t.age); return s ? smaller(l,l.forms[std::size_t(t.model)]) : t.age<0 ? 2.2f : 1.f; }
     /// The same for the distance to which it has a card at all. reach: that of a grown tree.
@@ -838,7 +842,8 @@ private:
         std::vector<Inst> all;
         const auto lay=[&](std::vector<std::vector<Inst>>& from, std::vector<Run>& runs) {
             for (std::size_t k=0;k<kinds;++k) if (!from[k].empty()) { runs.push_back({int(k/3),int(k%3),std::uint32_t(all.size()),std::uint32_t(from[k].size())}); all.insert(all.end(),from[k].begin(),from[k].end()); } };
-        lay(look,l.runs); const std::size_t before=l.runs.size(); lay(sprout,l.runs); for (std::size_t k=before;k<l.runs.size();++k) l.runs[k].level=3; lay(cast,l.castRuns); for (int k=0;k<f.mapCount;++k) if (!maps[std::size_t(k)].empty()) lay(maps[std::size_t(k)],l.mapRuns[f.maps[k].level]);
+        lay(look,l.runs); drawnTriangles_=0; for (const auto& r:l.runs) { const auto& v=l.forms[std::size_t(r.form)].species->variants[std::size_t(l.forms[std::size_t(r.form)].variant)]; drawnTriangles_+=double(r.count)*double((r.level>1 && !q_.sift && !v.palm ? v.half : v.level[r.level]).count)/3; }
+        const std::size_t before=l.runs.size(); lay(sprout,l.runs); for (std::size_t k=before;k<l.runs.size();++k) l.runs[k].level=3; lay(cast,l.castRuns); for (int k=0;k<f.mapCount;++k) if (!maps[std::size_t(k)].empty()) lay(maps[std::size_t(k)],l.mapRuns[f.maps[k].level]);
         const int rows=int((all.size()+kInRow-1)/kInRow);
         if (rows>l.room) { l.sent.clear(); world::drop(dev,l.trees); l.room=std::max(rows*3/2,8); l.trees=data(dev,l.room,nullptr); }
         if (rows) {      // while the camera stands nothing goes to the card
@@ -953,7 +958,7 @@ private:
         b.eye=pack(f.eye,band_); b.up=pack(planet::normalize(f.eye),l.plan.wood.heightM); b.sun=pack(sun,std::min(shadowReach_,1e9)); b.face={0,0,0,0};
         b.leaf=color(l.plan.leaf,1); b.leaf.w=float(town_.lamps); b.bark=color(l.plan.bark,.5f); b.bark.w=l.plan.green;
         b.reach={float(q_.models[2]*l.plan.wood.crownM*l.zoom),float(cards),float(all_),float(q_.town)};
-        b.more={float(l.cols*kSides),float(l.rows),float(q_.cell),float(2/(f.camera.proj(1,false).at(1,1)*f.height))};
+        b.more={float(l.cols*kSides),float(l.rows),float(cellOf(l)),float(2/(f.camera.proj(1,false).at(1,1)*f.height))};
         for (std::size_t i=0;i<l.forms.size();++i) { b.forms[i]=l.forms[i].size; (&b.low[i/4].x)[i%4]=l.forms[i].low(); if (const auto* s=l.forms[i].species) { (&b.shed[i/4].x)[i%4]=s->own ? 2+std::min(s->glow[0],1.f) : s->sheds ? 1.f : 0.f; (&b.small[i/4].x)[i%4]=smaller(l,l.forms[i]); } } b.year=l.year; b.floor={float(std::max(floor_,1.)),0,0,0};
     }
     void ground(Land& l, const Frame& f, double cards) {
@@ -1043,7 +1048,7 @@ private:
     std::vector<Glade> glades_; int gladeOf_=-1; Vec stood; float band_=1;
     Closeup close_; int beside_=-1; Vec besideEye_; Shader model_, modelCast_, card_, cardCast_, snap_; gfx::PipelineHandle shoots_; Program hollow_, half_;
     double leaf_=1e300, floor_=0;            // metres from the eye of near() to the nearest leaf beside() found; to which the floor of a wood is drawn
-    double now_=0, shadowReach_=400, fixed_=0, all_=1000; bool instant_=false, clipZero_=false, wide_=false; int drawnModels_=0, drawnCards_=0;
+    double now_=0, shadowReach_=400, fixed_=0, all_=1000; bool instant_=false, clipZero_=false, wide_=false; double drawnTriangles_=0; int drawnModels_=0, drawnCards_=0;
     static constexpr double kRise[3]={8,36,66};
 
     // ---- shaders ---------------------------------------------------------------------------------------------------------

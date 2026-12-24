@@ -42,7 +42,8 @@ inline std::vector<herbal::Species> herbs(const Json& j) {
 
 /// The wood of these species in place of the one `w` had. id: names the models.
 inline void settle(Wood& w, const std::vector<herbal::Species>& all, const std::string& id) {
-    if (all.empty()) return; w.kinds.clear(); w.own=true; double sum=0; float mean[3]{};
+    if (all.empty()) return;
+    w.kinds.clear(); w.own=true; double sum=0; float mean[3]{};
     // Room for crowns as wide as these have: twice as wide as the planet's plain numbers say, they would stand in one another.
     const double roof=roofOf(all); { double wide=0, n=0; for (const auto& s:all) if (!storey(s.tallM,roof) && s.warmTo>12) { wide+=s.share*s.wideM; n+=s.share; } if (n>0) w.crownM=std::clamp(wide/n*.70,2.,24.); w.heightM=roof; }
     for (std::size_t i=0;i<all.size();++i) {
