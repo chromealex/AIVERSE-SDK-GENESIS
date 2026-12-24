@@ -123,17 +123,22 @@ window.GenesisScene = async (canvas, o) => {
   // The date of the picture goes on as the true one does. It is given in steps: each turns the planet under its star by a hair and the frames before no longer
   // fit, so a picture at rest gets one a minute (and Safari its pause for breath), one in motion every five seconds. Between them `behind` tells how far the star has gone.
   // A date somebody set (a comet on its day) goes on from there. It stands on the way, beside a craft, on a walk, at another age and among the blocks of rings, which have a clock of their own.
-  const today = () => Date.now() / 864e5 + 2440587.5, opened = view.jd || today(); let given = opened, known_ = opened, shift = 0, look = '', fast = null, ridden = null;
-  const late = () => { const jd = view.jd || opened; if (jd !== known_) { known_ = jd; shift = jd >= opened && jd <= given ? 0 : jd - today(); } return (today() + shift - jd) * 86400; };
+  const today = () => Date.now() / 864e5 + 2440587.5, opened = view.jd || today(); let given = opened, known_ = opened, shift = 0, speed = 1, look = '', fast = null, ridden = null;
+  const late = () => { const jd = view.jd || opened; if (speed > 1) return 0; if (Math.abs(jd - known_) > 1e-7) { known_ = jd; shift = jd >= opened && jd <= given ? 0 : jd - today(); } return (today() + shift - jd) * 86400; };
   const hostOf = id => { const w = o.worlds().find(w => w.id === id); return w && w.parent && w.parent !== 'sun' ? w.parent : id; };
   const clock = setInterval(() => {
-    const s = view.state(); if (document.hidden || !s.body) return; if (view.ring) ridden = hostOf(s.body); else if (ridden && hostOf(s.body) !== ridden) ridden = null;
+    const s = view.state(); if (document.hidden || !s.body || speed > 1) return; if (view.ring) ridden = hostOf(s.body); else if (ridden && hostOf(s.body) !== ridden) ridden = null;
     const pose = [s.body, s.lat.toFixed(4), s.lon.toFixed(4), s.distance.toPrecision(4), s.heading.toFixed(1), s.tilt.toFixed(1)].join(), moves = pose !== look, wait = late(); look = pose;
     if (wait < (moves || !fast || fast.body !== s.body || fast.turn === null && s.sun && s.sun.real ? 5 : 60) || s.flying || s.craft || view.strolled || view.aged || view.past || ridden) return;
     const own = shift === 0; view.time(today() + shift); known_ = view.jd; if (own) given = view.jd; const n = view.state(), a = s.sun, b = n.sun;
     fast = { body: s.body, turn: a && b && a.real && b.real ? (((a.lon - b.lon + 540) % 360 + 360) % 360 - 180) / wait : fast && fast.body === s.body ? fast.turn : null };
   }, 1000);
+  // Faster than in truth the scene moves the date itself, every frame: moons go round planets, planets round stars, all of them turn, and phases and eclipses go with them.
+  // `away`: days between the date in the picture and today's; now() takes both the date and the star back.
+  const pace = r => { if (!view.rush || r === speed) return; if (speed === 1) late(); speed = r; view.rush(r > 1 ? r / 86400 : 0); if (r === 1) { known_ = view.jd; shift = known_ - today(); fast = null; } };
+  const now = () => { pace(1); cancelAnimationFrame(shining); going = null; view.time(today()); known_ = given = view.jd; shift = 0; fast = null; view.sunOver(null); };
   const scene = {
+    pace: view.rush && pace, now, get away() { return speed > 1 ? view.jd - today() : (late(), shift); }, get date() { return speed > 1 ? view.jd : today() + (late(), shift); }, get carried() { return view.carried || 0; }, rounds() { return view.rounds ? view.rounds() : null; },
     get behind() { const s = view.state(); return fast && fast.body === s.body ? late() * (fast.turn || 0) : 0; },
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },
     state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body.endsWith('-rings') || !!view.ring, altitude: s.craft && !/^(flight|train)-/.test(s.craft) ? s.distance : s.altitude, height: s.altitude, orbit: s.orbit && !s.craft }; },      // beside a craft `altitude` is the way to it, `height` is over the ground

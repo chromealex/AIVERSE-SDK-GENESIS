@@ -1393,7 +1393,10 @@ async function mount(canvas, o) {
     /// For checks: ms a frame for the light between a craft and its ground (0: none, -1: as usual), shade in its corners.
     bounce(ms = -1, corners = true) { M._world_bounce(ms, corners ? 1 : 0); return this; },
     /// x, y: shares of the picture; the ground there stays under the pointer.
-    wheel(f, x = NaN, y = NaN) { M._world_wheel(f, x, y); return this; }, zoom(f, x = NaN, y = NaN) { M._world_zoom(f, x, y); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); this.jd = jd; return this; },
+    wheel(f, x = NaN, y = NaN) { M._world_wheel(f, x, y); return this; }, zoom(f, x = NaN, y = NaN) { M._world_zoom(f, x, y); return this; }, pan(x, y) { M._world_pan(x, y, canvas.clientHeight); return this; }, turn(x, y) { M._world_turn(x, y); return this; }, time(jd) { M._world_time(jd); return this; }, get jd() { return M._world_date(); },
+    // Days of the scene in a second here: everything goes round and turns by it, the camera stays. `carried`: how far it has fallen behind the ground under it, degrees of longitude.
+    // rounds(): days of the shortest and the longest way round the body in view, null where nothing goes round it.
+    rush(days) { M._world_rush(days); return this; }, get carried() { return M._world_carried(); }, rounds(id = this.state().body) { const i = names.indexOf(id); if (i < 0) return null; const p = M._world_rounds(i) >> 3, a = M.HEAPF64[p], b = M.HEAPF64[p + 1]; return a ? [a, b] : null; },
     /// Where the body stands and how big it is in the overview, shares of the page (radius: of its height). The camera slides there by itself.
     /// Another age of a body, whole, as from orbit: t is billions of years after birth, null or today's: back to the real one.
     /// story: `await GenesisTime.story(base)` of atlas/time.js, base: the folder with evolution/ and globe/. Pages say what is drawn by eye.
