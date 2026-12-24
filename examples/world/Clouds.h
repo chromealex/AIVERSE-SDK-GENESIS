@@ -57,14 +57,12 @@ public:
         if ((b!=gfx::Backend::GLES3 && b!=gfx::Backend::GL33) || !dev.supports(gfx::PixelFormat::RGBA16F) || !dev.supportsRenderTargetPasses()) { error_="clouds: this backend cannot draw them yet"; return false; }
         const std::string sky=std::string(kBlock)+kSky;
         ok_=noise_.init(dev,quality_.noise) &&
-            weather_.init(dev,"cloud weather",{sky+"#define uCloud tex0\n#define uFluff tex1\nuniform sampler2D tex0; uniform highp sampler3D tex1;\n"+kWeather,2,2,{gfx::PixelFormat::RGBA8}}) &&
-            place_.init(dev,"clouds",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kAtGlsl+sky+CloudAir::glsl(5)+kGround+(quality_.cirrus ? "" : "#define BARE\n")+kPlace,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
-        // The air before a cloud is thin: on a phone two steps through it instead of four.
-        std::string air=CloudAir::glsl(5); if (const auto at=air.find("#define AIR_FAR 4"); at!=std::string::npos) air.replace(at,17,"#define AIR_FAR 2");
-        if (ok_ && quality_.sheet>0) ok_=flat_.init(dev,"clouds from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kShared+std::string(kFlatNames)+(quality_.parts>1 ? "#define CALM\n" : "")+sky+kSheets+air+kGround+kFlat,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+            weather_.init(dev,"cloud weather",{sky+"#define uCloud tex0\n#define uFluff tex1\nuniform sampler2D tex0; uniform highp sampler3D tex1;\n"+kWeather,2,2,{gfx::PixelFormat::RGBA8}}) && draws(dev);
         if (!ok_) error_=noise_.error()+weather_.error()+place_.error()+flat_.error();
         return ok_;
     }
+
+    bool suns(gfx::Device& dev) override { dev.waitIdle(); place_.shutdown(dev); flat_.shutdown(dev); rays_.shutdown(dev); roof_.shutdown(dev); calm_.shutdown(dev); shine_.shutdown(dev); built_=false; return !ok_ || (ok_=draws(dev)); }
 
     /// A planet gets its clouds. The picture is copied to the video card before this returns.
     bool add(gfx::Device& dev, int body, const CloudSky& s) {
@@ -239,6 +237,15 @@ public:
     }
 
 private:
+    /// What draws the clouds from afar and into the picture: with the light of the air, so anew when that changes.
+    bool draws(gfx::Device& dev) {
+        const std::string sky=std::string(kBlock)+kSky;
+        bool good=place_.init(dev,"clouds",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kAtGlsl+sky+CloudAir::glsl(5)+kGround+(quality_.cirrus ? "" : "#define BARE\n")+kPlace,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+        // The air before a cloud is thin: on a phone two steps through it instead of four.
+        std::string air=CloudAir::glsl(5); if (const auto at=air.find("#define AIR_FAR 4"); at!=std::string::npos) air.replace(at,17,"#define AIR_FAR 2");
+        if (good && quality_.sheet>0) good=flat_.init(dev,"clouds from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kShared+std::string(kFlatNames)+(quality_.parts>1 ? "#define CALM\n" : "")+sky+kSheets+air+kGround+kFlat,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+        return good;
+    }
     static constexpr const char* kVeil=R"(
 in vec2 vUv; layout(location=0) out vec4 o;
 void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.),e)), y=cross(e,x); weatherFrom(e); vec2 w=weatherAt(e,300.), g=(vUv-.5)*1.2e5/cGale.w; o=vec4(texture(tex0,vUv).a,(w.x+1.)/3.,w.y,pourOf(weatherAt(normalize(e+x*g.x+y*g.y),1500.))); }

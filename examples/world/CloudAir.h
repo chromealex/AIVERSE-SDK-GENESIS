@@ -6,6 +6,7 @@
 //   vec2 cloudOpen(vec3 p)              p: metres from the eye. x: share of the star's rays that pass the clouds over p, y: share that comes scattered from all their underside
 //   float cloudLit(vec3 p, float lit)   the same for a surface at p of the scene, lit: what other shadows leave of the rays
 // Rayleigh, haze and ozone; light scattered many times after Hillaire (2020).
+#include "Suns.h"
 #include "Volume.h"
 
 namespace genesis::world {
@@ -22,7 +23,7 @@ struct AirModel {
 class CloudAir {
 public:
     static constexpr int kTextures=3;
-    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[3], season, roofX, roofY, roof, roofMap, pixel[3], mist, fall, tint, hot; };
+    struct Block { float4 size, ray, haze, lost, ozone, sun, eye, to, torch[3], season, roofX, roofY, roof, roofMap, pixel[3], mist, fall, tint, hot; Suns suns; };
     /// What the clouds let through, drawn by Clouds::roof() into the sheet of the sky, so that no shader needs one more texture: squares across
     /// the rays, each `ratio` times wider than the last. A place on the ground, on a slope or in the air finds its own ray in them.
     struct Roof {
@@ -34,7 +35,8 @@ public:
         trans_=target(dev,256,64,gfx::PixelFormat::RGBA16F,false,"air transmittance");
         multi_=target(dev,32,32,gfx::PixelFormat::RGBA16F,false,"air many times scattered");
         sky_=target(dev,128,kSkyRows,gfx::PixelFormat::RGBA16F,false,"air sky light");
-        const std::string head=glsl(0)+"in vec2 vUv; layout(location=0) out vec4 o;\n";
+        // One star at a time: the light of another is the same sheets read at its own height.
+        const int many=std::exchange(Suns::many,0); const std::string head=glsl(0)+"in vec2 vUv; layout(location=0) out vec4 o;\n"; Suns::many=many;
         return trans_.valid() && multi_.valid() && sky_.valid() && draws(dev,head);
     }
     /// How much of the light of the air stays before what it covers, 0..1: from space a camera is exposed for the ground, not for the veil.
@@ -68,7 +70,7 @@ public:
         if (std::fabs(sun.x-drawn_)>drawn_*.005f) { fresh_=false; drawn_=sun.x; }
         at_.sun=sun; at_.eye=pack(f.eye);
         at_.to=pack(f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z)); (void)lens;
-        f.torch.pack(at_.torch,[&](aiverse::render::float3 v) { return f.toBodyAxis(v); });
+        f.torch.pack(at_.torch,[&](aiverse::render::float3 v) { return f.toBodyAxis(v); }); at_.suns.light(f,[&](aiverse::render::float3 v) { return f.toBodyAxis(v); });
         if (fresh_) return;
         fresh_=true;
         const auto run=[&](const Program& p, gfx::TextureHandle to) {
@@ -112,7 +114,7 @@ public:
     /// The functions, with the sheets in three slots from `first`.
     static std::string glsl(int first) {
         const auto t=[&](int i) { return "tex"+std::to_string(first+i); };
-        return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n#define AIR_FAR "+(lean ? "4" : "6")+"\n#define AIR_RIM "+(lean ? "8" : "20")+(lean ? "\n#define SHADE_TAPS 1\n#define SHADE_AT(j) vec2(0.)\n" : "\n#define SHADE_TAPS 4\n#define SHADE_AT(j) ((vec2(float(j&1),float(j>>1))-0.5)*1.5)\n")+kAirBlock+kTorchGlsl+kAir;
+        return "uniform sampler2D "+t(0)+","+t(1)+","+t(2)+";\n#define AIR_TRANS "+t(0)+"\n#define AIR_MULTI "+t(1)+"\n#define AIR_SKY "+t(2)+"\n#define AIR_FAR "+(lean ? "4" : "6")+"\n#define AIR_RIM "+(lean ? "8" : "20")+(lean ? "\n#define SHADE_TAPS 1\n#define SHADE_AT(j) vec2(0.)\n" : "\n#define SHADE_TAPS 4\n#define SHADE_AT(j) ((vec2(float(j&1),float(j>>1))-0.5)*1.5)\n")+(Suns::many ? sunsBlock()+kTorchGlsl+sunsAir(kAir) : std::string(kAirBlock)+kTorchGlsl+kAir);
     }
     std::string error() const { return drawTrans_.error()+drawMulti_.error()+drawSky_.error(); }
     void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); drop(dev,next_); }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Planets of films for the site (examples/site/films, docs/film-planets.md): the system of the black hole of "Interstellar", the giant of "Star Wars" with its moon and the Death Star.
+"""Planets of films for the site (examples/site/films, docs/film-planets.md): the system of the black hole of "Interstellar", the giant of "Star Wars" with its moon and the Death Star, and its desert under two suns.
 
     python3 tools/world/films.py --bin BUILD        # BUILD holds genesis_globe; writes examples/site/films/systems.json
 
@@ -41,6 +41,46 @@ MOONS = [
 ]
 
 
+# "Star Wars" again: a desert that goes round a close pair of stars, 23 hours in a day and 304 days in a year by the reference books. The film shows a white-yellow sun
+# and a redder one; what they are and how far apart is ours, so that the year comes out and the orbit stands (Holman & Wiegert 1999, 10.1086/300695).
+TATOO = {"star": {"id": "film-tatoo-1", "name": "Tatoo I", "kelvin": 5650, "radiusSun": .975, "massSun": .98,
+                  "companions": [{"id": "film-tatoo-2", "name": "Tatoo II", "kelvin": 4950, "radiusSun": .78, "massSun": .8, "au": .12, "e": .05, "phase": 2.3, "apsis": .7, "tilt": 0}]}, "ra": 118, "dec": 24, "pc": 1.3e7}
+TATOOINE = {"id": "film-tatooine", "name": "Tatooine", "year": 304, "e": .02, "phase": .6, "mass": .8, "radius": .93, "day": 23, "tilt": 12, "color": "#c79a68", "bright": .3, "cloud": .05,
+            "vistas": "canyon,buttes,hoodoos", "soil": [.43, .275, .155], "sand": [.56, .385, .225], "rock": [.33, .205, .125],
+            "air": {"pressurePa": 90000, "oxygenPpm": 205000, "carbonDioxidePpm": 3000, "oceanPermille": 2}}
+
+
+def shines(s):
+    return s["radiusSun"] ** 2 * (s["kelvin"] / 5772) ** 4
+
+
+def stable(m1, m2, au, e):
+    """The nearest orbit round both stars that stands, au (Holman & Wiegert 1999, eq. 3)."""
+    mu = m2 / (m1 + m2)
+    return au * (1.60 + 5.10 * e - 2.22 * e * e + 4.12 * mu - 4.27 * e * mu - 5.09 * mu * mu + 4.61 * e * e * mu * mu)
+
+
+def two_suns():
+    """Where the desert stands and the light it gets there, for the climate: that of both suns on the average, as if of one star of their mean colour."""
+    a, b = TATOO["star"], TATOO["star"]["companions"][0]
+    mass, light = a["massSun"] + b["massSun"], shines(a) + shines(b)
+    au = ((TATOOINE["year"] / 365.25) ** 2 * mass) ** (1 / 3)
+    return au, light / au ** 2, (shines(a) * a["kelvin"] + shines(b) * b["kelvin"]) / light, stable(a["massSun"], b["massSun"], b["au"], b["e"])
+
+
+def tatooine(numbers):
+    au, light, _, edge = two_suns()
+    q, n, pair = TATOOINE, numbers[TATOOINE["id"]], TATOO["star"]["companions"][0]
+    pair["days"] = round(365.25 * math.sqrt(pair["au"] ** 3 / (TATOO["star"]["massSun"] + pair["massSun"])), 4)
+    n["name"], n["plants"], n["locked"], n["dayHours"], n["tiltDeg"], n["vistas"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}, False, q["day"], q["tilt"], q["vistas"]
+    n["make"]["env"][10:12] = q["tilt"] * 10, q["day"]
+    n["make"]["cloud"] = q["cloud"]
+    n["ground"].update({k: q[k] for k in ("soil", "sand", "rock")})
+    print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['gravityG']} g, sea {n['sea']}, {q['year']} days, {au:.4f} au, light {light:.3f}, stable from {edge:.3f} au, suns round each other in {pair['days']} days")
+    p = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "au": round(au, 4), "days": q["year"], "e": q["e"], "phase": q["phase"], "dayHours": q["day"], "tiltDeg": q["tilt"], "color": q["color"], "bright": q["bright"], "numbers": n}
+    return {**TATOO, "drawn": ["place", "orbit", "planet"], "planets": [p]}
+
+
 def yavin(numbers):
     s = YAVIN["star"]
     sun = s["radiusSun"] ** 2 * (s["kelvin"] / 5772) ** 4
@@ -69,6 +109,8 @@ def main():
     p.add_argument("--bin", type=Path, required=True)
     tool = p.parse_args().bin / "genesis_globe"
     asks = [{"id": q["id"], "exoplanet": {"starTemperatureK": 5700, "starMassSun": 1, "ageGyr": 4.5, "semiMajorAU": round(q["light"] ** -.5, 4), "starLuminositySun": 1, "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}} for q in PLANETS + [{**m, "radius": m["radiusKm"] / 6371} for m in MOONS if "air" in m]]
+    au, light, kelvin, _ = two_suns()
+    asks.append({"id": TATOOINE["id"], "exoplanet": {"starTemperatureK": round(kelvin), "starMassSun": 1, "ageGyr": 4.5, "semiMajorAU": round(light ** -.5, 4), "starLuminositySun": 1, "massEarth": TATOOINE["mass"], "radiusEarth": TATOOINE["radius"], **TATOOINE["air"]}})
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as f:
         f.write("".join(json.dumps(a) + "\n" for a in asks))
         f.flush()
@@ -97,7 +139,7 @@ def main():
             o["surge"] = q["surge"]
         row["planets"].append({**o, "numbers": n})
         print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {o['days']} days, {o['au']} au")
-    (ROOT / "examples/site/films/systems.json").write_text('{"systems":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in (row, yavin(numbers))) + "\n]}\n", encoding="utf-8")
+    (ROOT / "examples/site/films/systems.json").write_text('{"systems":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in (row, yavin(numbers), tatooine(numbers))) + "\n]}\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
