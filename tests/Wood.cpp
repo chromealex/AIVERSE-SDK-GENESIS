@@ -75,6 +75,7 @@ int main() {
     const Wood earth=Wood::of(24,15,"branched","broad",true);
     const auto most=[&](Climate c) { const WoodKind* o=nullptr; double top=0; for (const auto& k:earth.kinds) if (const double s=earth.share(k,c);s>top) { top=s; o=&k; } return o ? o->model : std::string_view("none"); };
     check(most({3,.8})=="spruce" && most({15,.8})=="oak" && most({-5,.1})=="shrub","the Earth's trees follow the climate");
+    for (const auto& k:earth.kinds) if (k.model=="oak" || k.model=="pine" || k.model=="spruce" || k.model=="birch") check(earth.share(k,{25.9,.19})<.01,"no tree of a temperate wood in the savanna of Amboseli",earth.share(k,{25.9,.19}));
     {   // the bed of the sea and its volcanoes lie over the land; the trees must come through them
         auto land=std::make_unique<Ball>(); land->own=wood; const Seabed bed(std::make_unique<Volcanoes>(std::move(land),std::span<const Volcano>{}),Seabed::Model{});
         std::vector<std::uint8_t> out; growWood(bed,middle,out);
