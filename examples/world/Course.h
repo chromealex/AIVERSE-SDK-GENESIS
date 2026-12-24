@@ -218,10 +218,10 @@ public:
     /// The same camera over a body that takes the place of another: a wheel that still turns goes on, and so does a flight to a place. A camera that hung
     /// on the floor of the old body, higher than it had been sent, goes down to its place by itself; one the hand had pressed to that floor goes on along its look.
     /// Where the new ground stands higher, the camera rises with it: it keeps its height and is never left inside a hill.
-    void pass(const Worlds& w, int body, Vec eye, const Axes& look) {
+    void pass(const Worlds& w, int body, Vec eye, const Axes& look, bool turned=false) {
         // Sent to a place: it stays the same place and the same look, only the foot comes down from the old floor to the new ground (settling()). Two balls of one size and
-        // one turn; what is between them is height alone.
-        if((placed_ || glide_.on) && !free_ && !overview_ && !near_ && !trip_.on) {
+        // one turn; what is between them is height alone. turned: the new ball has other poles (become()), and there the place has another name.
+        if(!turned && (placed_ || glide_.on) && !free_ && !overview_ && !near_ && !trip_.on) {
             const double was=ground_+sink_; on_=body; const Anchor b=w.anchor(body); radius_=b.radius; keep_=1e30;
             ground_=w.ground(body,spot_.direction,fine())*footed(b); sink_=std::max(was-ground_,0.); sunk_=0; compose(w,b,0);
             if(const double off=length(eye)-length(view_.eye);off>0) { sink_+=off; compose(w,b,0); }
@@ -261,8 +261,8 @@ public:
         if(view_.body==from) view_.body=to;
         if(on_==from) on_=to;
         if(stood) {
-            const bool over=overview_; const int next=goal_; const auto place=then_; const double v=speed_; const Axes look{b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)};
-            pass(w,to,b.axes.in(view_.eye),look); speed_=v; goal_=next; then_=place; if(over && next<0) rise();
+            const bool over=overview_; const int next=goal_; const auto place=then_; const double v=speed_; const bool turned=dot(a.axes.x,b.axes.x)<1-1e-12 || dot(a.axes.y,b.axes.y)<1-1e-12; const Axes look{b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)};
+            pass(w,to,b.axes.in(view_.eye),look,turned); speed_=v; goal_=next; then_=place; if(over && next<0) rise();
         }
     }
     /// A craft, an airliner or a train near the eye: the way there is short and stays low, it does not go round by the overview.
