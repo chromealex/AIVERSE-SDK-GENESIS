@@ -4556,6 +4556,8 @@ GENESIS_LANG({
 "Почти вся суша собралась в один материк, Пангею. Потом она раскололась, и открылся Атлантический океан.":"Almost all land came together in one continent, Pangaea. Then it broke up, and the Atlantic Ocean opened.",
 "Падение астероида":"The asteroid strikes",
 "Земля сегодня":"The Earth today",
+"Наш дом":"Our home",
+"Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.":"More than 2 million known species live here, about 400,000 of them plants. None of this might exist had circumstances not fallen out exactly this way.",
 "От начала прошло 13,8 млрд лет. Материки и облака сняты со спутников.":"13.8 billion years have passed since the beginning. Continents and clouds were photographed by satellites.",
 "К Земле":"To the Earth",
 "До наших дней":"Until today",
