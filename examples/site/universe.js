@@ -100,6 +100,7 @@ function words(all) {
     input.setAttribute('aria-label', T('Время от начала Вселенной')); el.setAttribute('aria-label', T('История Вселенной')); $('.ticks').querySelectorAll('i').forEach((i, n) => { i.title = CHAPTERS[n + 1].words()[0]; }); told = null;
   }
   if (told !== c) { told = c; const [a, b] = c.words(); set($('h2'), a); set($('.story p'), b); $('.story').classList.remove('fresh'); void $('.story').offsetWidth; $('.story').classList.add('fresh'); }
+  if (all || fold.of !== c) { fold.of = c; fold(); }
   const ours = s > C.SUN - 6; set($('.story em'), FROM[c.from]() + (c === CHAPTERS[0] && voice.able && voice.on && sound.on ? ' · ' + T('голос синтезирован') : '')); $('.story em').className = c.from;
   const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = s > C.HOME, left = C.NOW - m.years; set($('.clock small'), ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); figure($('.clock b'), time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); figure($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = s > C.PRE + 115; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); figure($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
@@ -109,6 +110,9 @@ function words(all) {
   const next = $('[data-step="1"]'), prev = $('[data-step="-1"]'), n = step(1), p = step(-1); next.disabled = !n; prev.disabled = !p; next.title = n ? n.words()[0] : ''; prev.title = p ? p.words()[0] : ''; next.setAttribute('aria-label', T('Следующее событие')); prev.setAttribute('aria-label', T('Предыдущее событие'));
   input.setAttribute('aria-valuetext', time + '. ' + c.words()[0]);
 }
+// On a phone the picture is the film: of the words two lines stand over it, a touch opens all of them, and the next chapters keep to what was chosen (universe.css: more, whole).
+function fold() { const e = $('.story'), p = $('.story p'); e.classList.toggle('more', e.classList.contains('whole') || p.scrollHeight > p.clientHeight + 3); }
+$('.story').addEventListener('click', () => { if (!$('.story').classList.contains('more')) return; $('.story').classList.toggle('whole'); fold(); }); addEventListener('resize', () => { if (!el.hidden) fold(); });
 let hushed = -1e9, quiet = 0;
 const step = way => way < 0 ? [...CHAPTERS].reverse().find(c => c.s < s - 1.2) : CHAPTERS.find(c => c.s > s + .05);
 function tick(now) {
@@ -172,7 +176,8 @@ new ResizeObserver(() => el.style.setProperty('--deck', el.clientHeight - $('.de
 input.addEventListener('input', () => { play(false); seek(input.value / 100); });
 input.addEventListener('change', () => { if (s < 2.5) preface(); });
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('worlds')) onward(); else if (b.classList.contains('mine')) close().then(() => { const tab = document.querySelector('#sets [data-set=mine]'); if (tab) tab.click(); }); else if (b.classList.contains('hear')) { sound.set(!sound.on); wrote = 0; } else if (b.classList.contains('tell')) { if (sound.on) voice.set(!voice.on); else { sound.set(true); voice.set(true); } wrote = 0; }
+  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('worlds')) onward(); else if (b.classList.contains('mine')) close().then(() => { const tab = document.querySelector('#sets [data-set=mine]'); if (tab) tab.click(); }); else if (b.classList.contains('hear')) { const dumb = sound.on && performance.now() - hushed < 700; hushed = -1e9; sound.set(dumb || !sound.on); wrote = 0; }      // silent though it is on: the press brings the sound, it does not switch it off
+  else if (b.classList.contains('tell')) { if (sound.on) voice.set(!voice.on); else { sound.set(true); voice.set(true); } wrote = 0; }
   else if (b.dataset.step) { const c = step(+b.dataset.step); if (c === CHAPTERS[0]) preface(); else if (c) seek(c.s + .01); } });
 // The keys belong to the film while it stands: the engine under it hears the whole window.
 for (const n of ['keydown', 'keyup']) addEventListener(n, e => {

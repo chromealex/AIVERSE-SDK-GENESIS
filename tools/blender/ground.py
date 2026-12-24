@@ -242,15 +242,9 @@ def photograph(side, size, samples, ao=0):
     return px.reshape(size, size, 4)[..., :3]          # rows from the bottom up
 
 
-def patch(name, meshes, out, size):
-    p = PATCHES[name]; L = p.side; rng = np.random.default_rng(p.seed); scene = bpy.context.scene; made = []
-    cells, border = 900, .06; span = np.linspace(-border, 1 + border, cells + 1); x, y = np.meshgrid(span, span); h = p.bed(x, y)
-    i = np.arange(cells * (cells + 1)).reshape(cells, cells + 1)[:, :-1].ravel(); quads = np.stack([i, i + 1, i + cells + 2, i + cells + 1], 1)
-    mesh = bpy.data.meshes.new("bed"); mesh.vertices.add(x.size); mesh.vertices.foreach_set("co", np.stack([x * L, y * L, h], -1).astype(np.float32).ravel())
-    mesh.loops.add(quads.size); mesh.loops.foreach_set("vertex_index", quads.astype(np.int32).ravel()); mesh.polygons.add(len(quads)); mesh.polygons.foreach_set("loop_start", np.arange(0, quads.size, 4, dtype=np.int32)); mesh.update(calc_edges=True); mesh.shade_smooth()
-    look = mesh.attributes.new("look", "FLOAT_VECTOR", "POINT"); look.data.foreach_set("vector", np.stack([p.tone(x, y) if p.tone else GRITTY(x, y), p.mask(x, y) if p.mask else 0 * x, 0 * x], -1).astype(np.float32).ravel())
-    bed = bpy.data.objects.new("bed", mesh); scene.collection.objects.link(bed); mesh.materials.append(shader("bed", True, True)); made.append(bed)
-    lying = shader("stone", False, False)
+def strewn(name):
+    """Where every stone of a patch lies: x, y and radius in metres, kind, sink, tone, mask, turn, which of its kind. tools/macro/lay.py asks the same."""
+    p = PATCHES[name]; L = p.side; rng = np.random.default_rng(p.seed)
     placed = []                                # stones do not stand in each other: big ones first
     grid = {}; cell = L / 24
     for count, small, large, power, kinds, sink, tone, mask in p.scatter:
@@ -264,6 +258,19 @@ def patch(name, meshes, out, size):
             else:
                 continue
             grid.setdefault((a, b), []).append((cx, cy, r)); placed.append((cx, cy, r, KINDS[kinds[rng.integers(len(kinds))]], sink, rng.uniform(*tone), mask, rng.uniform(0, 6.2832), rng.integers(EACH)))
+    return placed
+
+
+def patch(name, meshes, out, size):
+    p = PATCHES[name]; L = p.side; scene = bpy.context.scene; made = []
+    cells, border = 900, .06; span = np.linspace(-border, 1 + border, cells + 1); x, y = np.meshgrid(span, span); h = p.bed(x, y)
+    i = np.arange(cells * (cells + 1)).reshape(cells, cells + 1)[:, :-1].ravel(); quads = np.stack([i, i + 1, i + cells + 2, i + cells + 1], 1)
+    mesh = bpy.data.meshes.new("bed"); mesh.vertices.add(x.size); mesh.vertices.foreach_set("co", np.stack([x * L, y * L, h], -1).astype(np.float32).ravel())
+    mesh.loops.add(quads.size); mesh.loops.foreach_set("vertex_index", quads.astype(np.int32).ravel()); mesh.polygons.add(len(quads)); mesh.polygons.foreach_set("loop_start", np.arange(0, quads.size, 4, dtype=np.int32)); mesh.update(calc_edges=True); mesh.shade_smooth()
+    look = mesh.attributes.new("look", "FLOAT_VECTOR", "POINT"); look.data.foreach_set("vector", np.stack([p.tone(x, y) if p.tone else GRITTY(x, y), p.mask(x, y) if p.mask else 0 * x, 0 * x], -1).astype(np.float32).ravel())
+    bed = bpy.data.objects.new("bed", mesh); scene.collection.objects.link(bed); mesh.materials.append(shader("bed", True, True)); made.append(bed)
+    lying = shader("stone", False, False)
+    placed = strewn(name)
     copies = {}
     for cx, cy, r, kind, sink, tone, mask, turn, which in placed:
         base = float(p.bed(np.array([[cx / L]]), np.array([[cy / L]]))[0, 0]) - sink * r

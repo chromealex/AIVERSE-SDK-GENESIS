@@ -193,7 +193,7 @@ let telling=null,curtain=null;function darken(at,again){
   // They wait for the voice that reads them too, HEAR milliseconds at most; a breathing dot stands there meanwhile.
   let heard;const HEAR=7000,able=new Promise(ok=>{heard=ok;}),dot=document.createElement('i');dot.style.cssText='position:absolute;width:10px;height:10px;border-radius:50%;background:#f6f8fc;opacity:0;transition:opacity .4s';dot.animate([{transform:'scale(.6)'},{transform:'scale(1.25)'},{transform:'scale(.6)'}],{duration:1600,iterations:Infinity});el.append(dot);const slow=setTimeout(()=>{dot.style.opacity=.75;},900);able.then(()=>{clearTimeout(slow);dot.style.opacity=0;setTimeout(()=>dot.remove(),500);});
   Promise.all([Promise.race([lettered(),new Promise(ok=>setTimeout(ok,700,false))]),able]).then(([ok])=>{if(ok)p.style.fontFamily=FACE+',Geologica,system-ui,sans-serif';void p.offsetWidth;setTimeout(()=>{if(!mine.hushed)p.style.opacity=1;},40);});const mine=curtain={el,said,since:performance.now(),off:false,passed:false,sound:null};
-  const go=()=>{hush();if(curtain!==mine)return;curtain=null;removeEventListener('keydown',key,true);el.remove();},drop=()=>{mine.off=true;go();if(window.GenesisUniverse)GenesisUniverse.quit();};
+  const go=()=>{hush();if(curtain!==mine)return;curtain=null;removeEventListener('keydown',key,true);el.remove();},drop=()=>{mine.off=true;go();if(window.GENESIS_LOUD)GENESIS_LOUD(false);if(window.GenesisUniverse)GenesisUniverse.quit();};
   const key=e=>{if(e.key==='Tab')return;e.stopImmediatePropagation();if(e.key==='Escape')drop();else if(e.key===' '||e.key==='Enter'){e.preventDefault();press();}};addEventListener('keydown',key,true);x.onclick=e=>{e.stopPropagation();drop();};
   // Opened by its link, the film may not sound before a press: a word says so, and that press begins the first screen anew, with the voice, instead of turning the page.
   const mute=()=>{const c=mine.sound;return !!c&&c.state!=='running'&&said&&!silent()&&!mine.read;},ask=document.createElement('p'),first=p.textContent;ask.style.cssText='position:absolute;left:0;right:0;bottom:max(9vh,calc(28px + env(safe-area-inset-bottom)));margin:0;padding:0 28px;text-align:center;font-size:16px;color:#f6f8fcb0;opacity:0;transition:opacity .5s';ask.textContent=T('Нажмите, чтобы включить звук');el.append(ask);
@@ -211,7 +211,7 @@ let telling=null,curtain=null;function darken(at,again){
     else if(mine.back===null){p.style.opacity=0;await nap(500);p.textContent=first;p.style.opacity=1;}
     const t=performance.now();mine.passed=false;read(i);while(!mine.passed&&performance.now()<Math.max(t+READ[i],until)){await nap(60);if(mine.off)return;}hush();if(mine.back){mine.back=null;i=-1;}}mine.read=true;})();
   mine.hush=()=>{mine.hushed=true;p.style.opacity=0;x.style.display='none';};mine.lift=ms=>{removeEventListener('keydown',key,true);el.style.pointerEvents='none';el.style.transition=`opacity ${ms}ms`;el.style.opacity=0;setTimeout(go,ms);};mine.drop=go;
-  try{const A=window.AudioContext||window.webkitAudioContext;if(A){mine.sound=window.GENESIS_FILM_AUDIO=window.GENESIS_FILM_AUDIO||new A();mine.sound.resume().catch(()=>{});}}catch(e){}
+  try{const A=window.AudioContext||window.webkitAudioContext;if(A){if(window.GENESIS_LOUD)GENESIS_LOUD(kept('genesis-film-sound')!=='off');mine.sound=window.GENESIS_FILM_AUDIO=window.GENESIS_FILM_AUDIO||new A();mine.sound.resume().catch(()=>{});}}catch(e){}
 }
 // Wound back to its very beginning, or seen again from the end, the film opens with both screens anew (universe.js).
 window.GENESIS_PREFACE=()=>{darken(0,true);return curtain;};
@@ -251,7 +251,8 @@ function anchor(){const a=middle();if(!aside)return a;const k=(p,q)=>p+(q-p)*asi
 function middle(){
   if(slim()){                                // between the plates above and the wheel below; on its side, right of the arc
     const w=sky.clientWidth,h=sky.clientHeight,css=getComputedStyle($('#top .bar')),up=parseFloat(css.height)||48,foot=parseFloat(getComputedStyle($('#dial')).bottom)||14;
-    if(!thin()){const l=Math.max(w*.46,330),q=h-60-foot;const R=Math.max(50,Math.min((q-up)/2-4,(w-70-l)/2));return {x:(w-64-R)/w,y:(up+q)/2/h,radius:R/h};}
+    if(!thin()){const card=box.classList.contains('crafts')&&document.querySelector('.craft-panel:not([hidden])');if(card){const free=w-card.offsetWidth-96,R=Math.max(50,Math.min(free/2-20,h/2-60));return {x:(free/2+20)/w,y:.52,radius:R/h};}      // left of an open card
+      const l=Math.max(w*.46,330),q=h-60-foot;const R=Math.max(50,Math.min((q-up)/2-4,(w-70-l)/2));return {x:(w-64-R)/w,y:(up+q)/2/h,radius:R/h};}
     const q=h-foot-250;return {x:.5,y:(up+q)/2/h,radius:Math.max(60,Math.min((q-up)/2-4,w/2-50))/h};}
   if(thin()){const h=sky.clientHeight,w=sky.clientWidth;return {x:.5,y:.56,radius:Math.min(.37,w*.4/h)};}
   const w=innerWidth,h=sky.clientHeight,g=(innerWidth>1100?clamp(innerWidth*.27,330,430):300)+edge()+70,l=w*.33,room=w-l-g;const top=innerWidth>1360&&innerHeight>830?200:142,r=Math.max(60,Math.min(.37*h,room*.52,(h-top-(set==='mine'?250:window.GenesisEpochs?228:150))/2));return {x:(l+room*.5)/w,y:set==='mine'?(top+r)/h:clamp((top+r)/h,.5,.6),radius:r/h};   // clear of the clock above and of the places below

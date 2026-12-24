@@ -8,6 +8,7 @@
     "ru": "Кварцевый песок",
     "en": "Quartz sand"
    },
+   "patch": "sand",
    "group": "loose",
    "metres": 1.6,
    "deep": 0.013723,
@@ -129,7 +130,7 @@
     0.15,
     0.45,
     0,
-    0.02,
+    0,
     0.5,
     0.01,
     0.18,
@@ -141,6 +142,7 @@
     "ru": "Красный песок",
     "en": "Red sand"
    },
+   "patch": "sand",
    "group": "loose",
    "metres": 1.6,
    "deep": 0.013723,
@@ -261,7 +263,7 @@
     0.12,
     0.35,
     0.06,
-    0.02,
+    0,
     0.3,
     0.03,
     0.5,
@@ -273,6 +275,7 @@
     "ru": "Чёрный песок вулканов",
     "en": "Black volcanic sand"
    },
+   "patch": "sand",
    "group": "loose",
    "metres": 1.6,
    "deep": 0.013723,
@@ -393,7 +396,7 @@
     0.2,
     0.05,
     0,
-    0.04,
+    0,
     0.5,
     0.35,
     0.08,
@@ -405,6 +408,7 @@
     "ru": "Ракушечный пляж",
     "en": "Shell beach"
    },
+   "patch": "shells",
    "group": "loose",
    "metres": 0.7,
    "deep": 0.022303,
@@ -517,13 +521,13 @@
    },
    "soft": 0,
    "bed": [
-    0.0006,
+    0.0004,
     0.45,
     0.5,
     0.75,
     0.3,
     0,
-    0.12,
+    0,
     0.4,
     0.05,
     0.25,
@@ -535,6 +539,7 @@
     "ru": "Вулканический пепел",
     "en": "Volcanic ash"
    },
+   "patch": "ash",
    "group": "loose",
    "metres": 0.5,
    "deep": 0.015686,
@@ -646,13 +651,13 @@
    },
    "soft": 0,
    "bed": [
-    0.0004,
-    0.4,
+    0.0002,
+    0.25,
     0.9,
     0.3,
     0.05,
     0.15,
-    0.12,
+    0,
     0.3,
     0.3,
     0.08,
@@ -664,6 +669,7 @@
     "ru": "Лунный реголит",
     "en": "Lunar regolith"
    },
+   "patch": "regolith",
    "group": "loose",
    "metres": 1.6,
    "deep": 0.025604,
@@ -781,7 +787,7 @@
     0.3,
     0.05,
     0.62,
-    0.03,
+    0,
     0.4,
     0.14,
     0.02,
@@ -794,6 +800,7 @@
     "ru": "Органический песок Титана",
     "en": "Organic sand of Titan"
    },
+   "patch": "sand",
    "group": "loose",
    "metres": 1.6,
    "deep": 0.013723,
@@ -923,6 +930,7 @@
     "ru": "Грунт Титана с ледяной крошкой",
     "en": "Ground of Titan with crumbs of ice"
    },
+   "patch": "dust",
    "group": "loose",
    "metres": 0.04,
    "deep": 0.001718,
@@ -1052,6 +1060,7 @@
     "ru": "Пыль",
     "en": "Dust"
    },
+   "patch": "dust",
    "group": "loose",
    "metres": 0.04,
    "deep": 0.001718,
@@ -1186,6 +1195,7 @@
     "ru": "Чернозём",
     "en": "Dark soil"
    },
+   "patch": "soil",
    "group": "soil",
    "metres": 1.4,
    "deep": 0.032263,
@@ -1297,13 +1307,13 @@
    },
    "soft": 0,
    "bed": [
-    0.0003,
-    0.5,
-    0.55,
+    0.00012,
+    0.15,
+    0.4,
     0.25,
     0,
     0.35,
-    0.1,
+    0,
     0.1,
     0.3,
     0.2,
@@ -1315,6 +1325,7 @@
     "ru": "Краснозём",
     "en": "Red soil"
    },
+   "patch": "soil",
    "group": "soil",
    "metres": 1.4,
    "deep": 0.032263,
@@ -1434,13 +1445,13 @@
    },
    "soft": 0,
    "bed": [
-    0.0002,
-    0.35,
+    0.0001,
+    0.12,
     0.45,
     0.2,
     0,
     0.5,
-    0.08,
+    0,
     0.05,
     0.1,
     0.3,
@@ -1452,6 +1463,7 @@
     "ru": "Потрескавшаяся глина",
     "en": "Cracked clay"
    },
+   "patch": "clay",
    "group": "soil",
    "metres": 1.5,
    "deep": 0.030976,
@@ -1573,7 +1585,7 @@
     0.5,
     0,
     0.8,
-    0.03,
+    0,
     0.02,
     0.1,
     0.1,
@@ -1585,6 +1597,7 @@
     "ru": "Мокрая грязь с лужами",
     "en": "Wet mud with puddles"
    },
+   "patch": "mud",
    "group": "soil",
    "metres": 1.5,
    "deep": 0.028196,
@@ -1711,7 +1724,7 @@
     0.5,
     0,
     0.85,
-    0.02,
+    0,
     0.2,
     0.1,
     0.1,
@@ -1723,6 +1736,7 @@
     "ru": "Галька в пыли",
     "en": "Pebbles in dust"
    },
+   "patch": "pebbles",
    "group": "soil",
    "metres": 1.6,
    "deep": 0.026592,
@@ -1835,13 +1849,13 @@
    },
    "soft": 0,
    "bed": [
-    0.0003,
-    0.4,
+    0.00013,
+    0.15,
     0.35,
     0.25,
     0.1,
     0.3,
-    0.22,
+    0,
     0.2,
     0.2,
     0.3,
@@ -1853,6 +1867,7 @@
     "ru": "Марсианский щебень",
     "en": "Martian rubble"
    },
+   "patch": "dust",
    "group": "soil",
    "metres": 0.04,
    "deep": 0.001718,
@@ -1987,6 +2002,7 @@
     "ru": "Гравий",
     "en": "Gravel"
    },
+   "patch": "gravel",
    "group": "soil",
    "metres": 0.9,
    "deep": 0.040355,
@@ -2106,6 +2122,7 @@
     "ru": "Окатанные камни",
     "en": "Rounded cobbles"
    },
+   "patch": "cobbles",
    "group": "soil",
    "metres": 1.5,
    "deep": 0.116129,
@@ -2222,6 +2239,7 @@
     "ru": "Соляная корка",
     "en": "Salt crust"
    },
+   "patch": "salt",
    "group": "soil",
    "metres": 2.4,
    "deep": 0.067323,
@@ -2353,6 +2371,7 @@
     "ru": "Марсианская корка",
     "en": "Martian duricrust"
    },
+   "patch": "duricrust",
    "group": "soil",
    "metres": 1.5,
    "deep": 0.031292,
@@ -2474,6 +2493,7 @@
     "ru": "Скала",
     "en": "Bedrock"
    },
+   "patch": "rock",
    "group": "rock",
    "metres": 2.0,
    "deep": 0.088443,
@@ -2590,6 +2610,7 @@
     "ru": "Плиты Венеры",
     "en": "Slabs of Venus"
    },
+   "patch": "slabs",
    "group": "rock",
    "metres": 2.6,
    "deep": 0.082477,
@@ -2736,6 +2757,7 @@
     "ru": "Пузырчатый базальт",
     "en": "Vesicular basalt"
    },
+   "patch": "basalt",
    "group": "rock",
    "metres": 0.5,
    "deep": 0.022063,
@@ -2939,6 +2961,7 @@
     "ru": "Канатная лава",
     "en": "Ropy lava"
    },
+   "patch": "lava",
    "group": "rock",
    "metres": 2.4,
    "deep": 0.08209,
@@ -3095,6 +3118,7 @@
     "ru": "Глыбовая лава",
     "en": "Blocky lava"
    },
+   "patch": "lava_aa",
    "group": "rock",
    "metres": 1.8,
    "deep": 0.214907,
@@ -3294,6 +3318,7 @@
     "ru": "Стекловидная корка лавы",
     "en": "Glassy lava crust"
    },
+   "patch": "lava_glass",
    "group": "rock",
    "metres": 1.2,
    "deep": 0.046771,
@@ -3450,6 +3475,7 @@
     "ru": "Подушечная лава",
     "en": "Pillow lava"
    },
+   "patch": "lava_pillow",
    "group": "rock",
    "metres": 3.4,
    "deep": 0.33603,
@@ -3606,6 +3632,7 @@
     "ru": "Гранит",
     "en": "Granite"
    },
+   "patch": "granite",
    "group": "rock",
    "metres": 0.45,
    "deep": 0.005045,
@@ -3730,6 +3757,7 @@
     "ru": "Песчаник",
     "en": "Sandstone"
    },
+   "patch": "sandstone",
    "group": "rock",
    "metres": 1.6,
    "deep": 0.045081,
@@ -3853,6 +3881,7 @@
     "ru": "Известняк",
     "en": "Limestone"
    },
+   "patch": "limestone",
    "group": "rock",
    "metres": 1.2,
    "deep": 0.038825,
@@ -4034,6 +4063,7 @@
     "ru": "Сланец",
     "en": "Slate"
    },
+   "patch": "slate",
    "group": "rock",
    "metres": 1.4,
    "deep": 0.045475,
@@ -4210,6 +4240,7 @@
     "ru": "Камень с лишайником",
     "en": "Rock with lichen"
    },
+   "patch": "lichen",
    "group": "rock",
    "metres": 0.35,
    "deep": 0.007164,
@@ -4342,6 +4373,7 @@
     "ru": "Свежий снег",
     "en": "Fresh snow"
    },
+   "patch": "snow",
    "group": "snow",
    "metres": 1.6,
    "deep": 0.037054,
@@ -4481,6 +4513,7 @@
     "ru": "Плотный снег с настом",
     "en": "Wind-packed snow"
    },
+   "patch": "snow_crust",
    "group": "snow",
    "metres": 2.4,
    "deep": 0.053461,
@@ -4620,6 +4653,7 @@
     "ru": "Иней на грунте",
     "en": "Frost on the ground"
    },
+   "patch": "soil",
    "group": "snow",
    "metres": 1.4,
    "deep": 0.032263,
@@ -4748,6 +4782,7 @@
     "ru": "Опавшая листва",
     "en": "Leaf litter"
    },
+   "patch": "soil",
    "group": "plants",
    "metres": 1.4,
    "deep": 0.032263,
@@ -4921,13 +4956,13 @@
     ]
    },
    "bed": [
-    0.0003,
-    0.5,
-    0.55,
+    0.00012,
+    0.15,
+    0.4,
     0.25,
     0,
     0.35,
-    0.1,
+    0.03,
     0.1,
     0.3,
     0.2,
@@ -4948,6 +4983,7 @@
     "ru": "Опад пальм",
     "en": "Litter of palms"
    },
+   "patch": "soil",
    "group": "plants",
    "metres": 1.4,
    "deep": 0.032263,
@@ -5121,13 +5157,13 @@
     ]
    },
    "bed": [
-    0.0003,
-    0.5,
-    0.55,
+    0.00012,
+    0.15,
+    0.4,
     0.25,
     0,
     0.35,
-    0.1,
+    0.03,
     0.1,
     0.3,
     0.2,
@@ -5148,6 +5184,7 @@
     "ru": "Опавшая хвоя",
     "en": "Needle litter"
    },
+   "patch": "needles",
    "group": "plants",
    "metres": 0.55,
    "deep": 0.025184,
@@ -5286,6 +5323,7 @@
     "ru": "Сухие ветки",
     "en": "Dry twigs"
    },
+   "patch": "twigs",
    "group": "plants",
    "metres": 1.1,
    "deep": 0.077405,
@@ -5445,13 +5483,13 @@
     0.5
    ],
    "bed": [
-    0.0003,
-    0.5,
-    0.55,
+    0.00012,
+    0.15,
+    0.4,
     0.25,
     0,
     0.35,
-    0.1,
+    0.03,
     0.1,
     0.3,
     0.2,
@@ -5463,6 +5501,7 @@
     "ru": "Мох",
     "en": "Moss"
    },
+   "patch": "moss",
    "group": "plants",
    "metres": 0.32,
    "deep": 0.018809,
@@ -5667,6 +5706,7 @@
     "ru": "Сухая трава",
     "en": "Dry grass"
    },
+   "patch": "straw",
    "group": "plants",
    "metres": 0.32,
    "deep": 0.055531,
@@ -5831,6 +5871,7 @@
     "ru": "Живая трава",
     "en": "Living grass"
    },
+   "patch": "straw",
    "group": "plants",
    "metres": 0.32,
    "deep": 0.055531,
@@ -5995,6 +6036,7 @@
     "ru": "Живой лист",
     "en": "Living leaf"
    },
+   "patch": "leaf_skin",
    "group": "plants",
    "metres": 0.055,
    "deep": 0.00099,
@@ -6183,6 +6225,7 @@
     "ru": "Лист травы",
     "en": "Blade of grass"
    },
+   "patch": "blade_skin",
    "group": "plants",
    "metres": 0.012,
    "deep": 0.000231,
@@ -6344,6 +6387,7 @@
     "ru": "Кора сосны",
     "en": "Pine bark"
    },
+   "patch": "bark_pine",
    "group": "bark",
    "metres": 0.55,
    "deep": 0.039911,
@@ -6528,6 +6572,7 @@
     "ru": "Кора берёзы",
     "en": "Birch bark"
    },
+   "patch": "bark_birch",
    "group": "bark",
    "metres": 0.36,
    "deep": 0.009188,
@@ -6720,6 +6765,7 @@
     "ru": "Гладкая кора бука",
     "en": "Smooth beech bark"
    },
+   "patch": "bark_beech",
    "group": "bark",
    "metres": 0.45,
    "deep": 0.005273,
@@ -6876,6 +6922,7 @@
     "ru": "Ствол пальмы",
     "en": "Palm trunk"
    },
+   "patch": "bark_palm",
    "group": "bark",
    "metres": 0.5,
    "deep": 0.012862,
@@ -7063,6 +7110,7 @@
     "ru": "Выветренная древесина",
     "en": "Weathered wood"
    },
+   "patch": "driftwood",
    "group": "bark",
    "metres": 0.45,
    "deep": 0.018409,
@@ -7247,6 +7295,7 @@
     "ru": "Базальтовая крошка Венеры",
     "en": "Basalt crumbs of Venus"
    },
+   "patch": "dust",
    "group": "loose",
    "metres": 0.04,
    "deep": 0.001718,
