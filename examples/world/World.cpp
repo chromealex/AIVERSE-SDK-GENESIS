@@ -1764,6 +1764,7 @@ public:
     bool overSea() const { return home_!=aged && extra[std::size_t(home_)].sea && brinkAt(home_,eyeOver)<-.5; }
     /// Sights of the picture that fall through the ground of the last frame, of a grid of 40 by 24. A check: there must be none.
     float3 sight_[3];           // the camera's axes in the scene, of the last frame
+    double walls(double* to) const { if (home_<0) return 0; const auto& v=views[std::size_t(home_)]; double b[2]; const double o=ground.walls(v,2*std::tan(v.frame.camera.fovY*.5)/std::max(v.frame.height,1),b); to[0]=b[0]; to[1]=b[1]; return o; }
     int gaps(double* place) {
         if (views.empty()) return 0; const auto& v=views[std::size_t(home_)]; if (v.tiles.empty() || !dev->framebufferHeight()) return 0;
         const double t=std::tan(camera.fovY*.5), a=double(dev->framebufferWidth())/dev->framebufferHeight(); std::vector<planet::Vec> s; Vec at{};
@@ -2501,6 +2502,7 @@ EMSCRIPTEN_KEEPALIVE double world_slower(int body) { return app->neutrons ? app-
 EMSCRIPTEN_KEEPALIVE void world_unseen(int on) { app->unseen=on; app->dirty=true; if (app->neutrons) app->neutrons->unseen(on); }
 EMSCRIPTEN_KEEPALIVE void world_bare(int body) { app->bald(body); }
 /// How many sights of 960 fall through the ground; the place of the last one, degrees.
+EMSCRIPTEN_KEEPALIVE double world_walls(double* to) { return app->walls(to); }
 EMSCRIPTEN_KEEPALIVE int world_holes(double* place) { return app->gaps(place); }
 /// What the line of loading waits for: "ground 12/18 Pack 0.4 ...", the unready ones only.
 /// For checks: the finest level of the ground that lies where the camera looks, and the one this distance asks for.

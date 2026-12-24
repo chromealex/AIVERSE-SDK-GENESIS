@@ -1050,6 +1050,22 @@ public:
         }
         return false;
     }
+    /// A check: the walls that stand between tiles of the picture where one lies higher than the next. How many pixels the highest covers, at most as many
+    /// as the eye would see of it from the side, and between which tiles: steps of the mesh, m, below zero for a draft.
+    double walls(const View& v, double pixel, double (&between)[2]) const {
+        double most=0; const double R=v.frame.radius; between[0]=between[1]=0;
+        for (const auto& t:v.tiles) {
+            const Node& n=*t.node; if (t.quarter>=0 || n.folded || t.deep) continue; const auto& q=n.tile;
+            for (int e=0;e<4;++e) for (int i=2;i<kMesh;i+=6) {
+                const double u=double(i)/kMesh, in=1e-6, out=-1e-6; const auto at=[&](double w) { return planet::normalize(e==0 ? q.at(u,w) : e==1 ? q.at(1-w,u) : e==2 ? q.at(u,1-w) : q.at(w,u)); };
+                double a=0, b=0; const Vec x=at(in), y=at(out); if (!drawn(v.frame.body,x,R,a) || !drawn(v.frame.body,y,R,b)) continue;
+                const double far=planet::length(x*(R+a)-v.frame.eye), high=std::fabs(a-b)/std::max(far,.5)/pixel; if (high<=most) continue;
+                double c, d; const int face=planet::faceOf(y,c,d); const Node* other=nullptr; for (const auto& o:v.tiles) { const auto& z=o.node->tile; const double m=std::ldexp(1.0,z.level), g=(c+1)/2*m-z.x, h=(d+1)/2*m-z.y; if (z.face==face && g>=0 && g<=1 && h>=0 && h<=1) { other=o.node; break; } }
+                most=high; between[0]=q.side(R)/kGrid*(n.draft ? -1 : 1); between[1]=other ? other->tile.side(R)/kGrid*(other->draft ? -1 : 1) : 0;
+            }
+        }
+        return most;
+    }
     /// What an eye stands over: the drawn ground, or where none is drawn the loaded one.
     bool lie(int body, Vec dir, double radius, double& out, double from=0) const { return drawn(body,dir,radius,out) || height(body,dir,radius,out,nullptr,from); }
     /// Chooses the tiles of one body. `pixel`: angle of a pixel; `planes`: the view's sides in scene axes, normals inwards;
