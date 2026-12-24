@@ -140,7 +140,7 @@ int main(int argc, char** argv) {
     if (!forest.init(*dev)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
     for (const auto& k:plan.wood.kinds) {
         const std::string name(k.model); if (forest.has(name)) continue;
-        if (plan.wood.own) { const auto n=std::size_t(&k-plan.wood.kinds.data()); if (herbs<2 || int(n)<herbs) { if (!grow(*dev,forest,name,species[n].genome,gw::sideOf(k.metres,std::getenv("PHONE") ? 512 : 1024))) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; } } continue; }
+        if (gw::Forest::grown(name)) { const auto n=std::size_t(std::atoi(name.c_str()+name.rfind(':')+1)); if (herbs<2 || int(n)<herbs) { if (!grow(*dev,forest,name,species[n].genome,gw::sideOf(k.metres,std::getenv("PHONE") ? 512 : 1024))) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; } } continue; }
         const std::string raw=file(plants+name+".bin"), list=file(plants+"plants.json"); const auto at=list.find("\""+name+"\":"); int n=0; char* bin=stbi_zlib_decode_malloc(raw.data(),int(raw.size()),&n);
         const auto part=[&](const std::string& key) { const auto i=list.find("\""+key+"\": \"",at)+key.size()+5; return list.substr(i,list.find('"',i)-i); };
         const std::string p[3]={part("leaves"),part("relief"),part("bark")};
