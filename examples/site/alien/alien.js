@@ -139,7 +139,7 @@ window.GenesisAlien = async o => {
     try {
       p = await (await engine()).portraits(canvas);
       for (const f of list) { if (!at || at.world !== w) break; const url = URL.createObjectURL(await whole(f)); try { face(f, await p.shoot(url)); } finally { URL.revokeObjectURL(url); } await new Promise(r => setTimeout(r, 60)); }
-    } catch (e) { console.warn(e); for (const f of list) if (!faces[f]) if (LIFE[w.id].beasts.some(b => b[0] === f)) face(f, `alien/pictures/${f}.webp${V}`); }      // no engine: a frame of the scene, taken before
+    } catch (e) { console.warn(e); for (const f of list) if (!faces[f]) if (LIFE[w.id].beasts.some(b => b[0] === f)) face(f, shot(f)); }      // no engine: a frame of the scene, taken before
     const gl = canvas.getContext('webgl2'); if (gl && !gl.isContextLost()) (gl.getExtension('WEBGL_lose_context') || { loseContext() {} }).loseContext(); drawing = false; if (at && at.world !== w && at.world.living) later(at.world);
   }
   /// Marks on the ball, apart from one another: from any side somebody is in sight.

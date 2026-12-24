@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- [Krona](docs/alien-systems.md), an invented world of half the Earth's gravity: giant trees with villages in their crowns, decks, woven huts, stairs and ladders, grown by the generator from the planet's numbers (`src/Arbor.h`, `Plan::home`, `"homes"`).
 - [Moros](docs/alien-systems.md), a jungle moon of an invented gas giant, and a people of its woods made by the generator: upright bodies with two pairs of arms and a coat of locks (`Plan::upright`, `bestiary::people`, `"folk"` in a planet's numbers). Hot wet woods of invented worlds have storeys. The card of Yavin 4 calls it a moon of Yavin.
 - World viewer: [moss](docs/macro-materials.md#мох) is grown by the engine's own generator and stands as bodies, cushions, creeping mats and turf with capsules, instead of flat stars; on worlds whose meadow is a crust it lies in patches where water stays and the star looks in less (`Moss.h`, `MossBed.h`, `tools/world/moss.py`). No two kinds of ground meet along a smooth line any more: their border is torn down to a grain, and fallen leaves lie over it whole.
 - World viewer: clouds lie over the land, 800 m above its mean height, not over the level of the sea. On highlands such as Amboseli or Tibet the camera stood inside a cloud: grey haze with a straight edge at the horizon and dark ground.
