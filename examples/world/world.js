@@ -337,8 +337,10 @@ function ahead(gl) {
   // What was built and what is being built, for the note a page leaves when its picture is taken away.
   const built_ = [], sign = q => (q.sign ??= q.parts.map(s => (texts.get(s) || '').length).join('+') + ' ' + (texts.get(q.parts.at(-1)) || '').slice(-60).replace(/\s+/g, ' '));
   gl.diary = () => ({ card: name, building: [...made.values()].filter(q => !q.done && q.sent).map(q => sign(q) + ' ' + Math.round((performance.now() - q.at) / 1000) + ' s'), built: built_.slice(-6), programs: built_.length });
+  // The browser builds with a few helpers, and the drawing itself needs one now and then: with all of them at long programs it stood for 39 s. So only some are given out at a time, and a long one after its short form.
+  const room = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) >> 1)), full = q => slow && !q.sent && [...made.values()].filter(x => x.sent && !x.done && !raw.getProgramParameter(x.p, later.COMPLETION_STATUS_KHR) || x.twin && !x.sent && !raw.getProgramParameter(x.twin.p, later.COMPLETION_STATUS_KHR)).length >= room;
   const own = (k, f) => { raw[k] = gl[k].bind(gl); gl[k] = f; }, open = p => { const q = made.get(p); return q && !q.done ? q : null; };
-  const send = (p, q) => { if (q.sent) return; q.sent = true; q.at = performance.now(); sign(q); short(q); for (const s of q.parts) raw.compileShader(s); raw.linkProgram(p); built = document.timeline.currentTime; };
+  const send = (p, q) => { if (q.sent) return; q.p = p; q.at ??= performance.now(); sign(q); q.sent = true; for (const s of q.parts) raw.compileShader(s); raw.linkProgram(p); built = document.timeline.currentTime; };
   const settle = (p, q) => {
     send(p, q); const t = performance.now(); q.done = true; const good = raw.getProgramParameter(p, gl.LINK_STATUS); for (const s of q.parts) { const w = waits.get(s); waits.delete(s); if (w && w.off && good) raw.detachShader(p, s); if (w && w.gone && good) raw.deleteShader(s); }
     if (!good) { if (!gl.isContextLost()) console.warn('world: a shader failed: ' + (raw.getProgramInfoLog(p) || '') + q.parts.map(s => gl.getShaderInfoLog(s) || '').join(' ')); q.broken = true; return; }
@@ -346,7 +348,7 @@ function ahead(gl) {
     for (const [n, v] of q.blocks) { const i = v === null ? gl.INVALID_INDEX : raw.getUniformBlockIndex(p, n); if (i !== gl.INVALID_INDEX) raw.uniformBlockBinding(p, i, v); } q.parts = null; alone(q); built_.push(q.sign + ' ' + Math.round((performance.now() - q.at) / 1000) + ' s' + (performance.now() - t > 1000 ? ', held ' + Math.round((performance.now() - t) / 1000) : ''));
   };
   const short = q => {
-    if (!slow || !q.long || q.twin) return; const all = q.parts.map(s => texts.get(s) || ''); if (all.some(t => /#define LEAN\b/.test(t)) || !all.some(t => /#ifn?def LEAN\b/.test(t))) return;
+    if (!slow || !q.long || q.sent || q.twin) return; const all = q.parts.map(s => texts.get(s) || ''); if (all.some(t => /#define LEAN\b/.test(t)) || !all.some(t => /#ifn?def LEAN\b/.test(t))) return;
     const p = gl.createProgram(); q.twin = { p, ready: false }; q.parts.forEach((s, i) => { const kind = raw.getShaderParameter(s, gl.SHADER_TYPE), t = gl.createShader(kind); raw.shaderSource(t, kind === gl.FRAGMENT_SHADER ? all[i].replace('\n', '\n#define LEAN\n') : all[i]); raw.compileShader(t); raw.attachShader(p, t); raw.deleteShader(t); }); raw.linkProgram(p);
   };
   const instead = q => {
@@ -356,7 +358,7 @@ function ahead(gl) {
   };
   const alone = q => { const w = q.twin; if (!w) return; q.twin = null; if (real === w.p) { raw.useProgram(null); real = null; } raw.deleteProgram(w.p); };
   // In the picture itself (gl.patient) a thing whose program is not built yet comes a moment later instead of holding everything for it.
-  const use = () => { const q = made.get(want); if (q && !q.done) { if (later && gl.patient) send(want, q); if (later ? gl.patient && !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR) : (gl.patient || q.long) && (built === document.timeline.currentTime || !gl.calm && performance.now() - ended < 2500)) { gl.late = (gl.late || 0) + 1; return instead(q); } settle(want, q); ended = performance.now(); } if (q && q.broken) return instead(q); if (real !== want) { raw.useProgram(want); real = want; } return true; };
+  const use = () => { const q = made.get(want); if (q && !q.done) { const can = gl.patient || slow && q.long; if (later && can && !full(q)) { short(q); if (!q.twin || q.twin.bad || instead(q)) send(want, q); } if (later ? can && (slow && !q.sent || !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR)) : (gl.patient || q.long) && (built === document.timeline.currentTime || !gl.calm && performance.now() - ended < 2500)) { gl.late = (gl.late || 0) + 1; return instead(q); } settle(want, q); ended = performance.now(); } if (q && q.broken) return instead(q); if (real !== want) { raw.useProgram(want); real = want; } return true; };
   own('shaderSource', (s, t) => { t = spare(t); if (gl.slim) t = slim(t, gl.slim); texts.set(s, t); raw.shaderSource(s, t); });
   own('getShaderParameter', (s, k) => k === gl.COMPILE_STATUS && texts.has(s) ? true : raw.getShaderParameter(s, k));
   own('attachShader', (p, s) => { const q = made.get(p) || { names: new Set(), parts: [], units: new Map(), blocks: [], done: false }; made.set(p, q); q.parts.push(s); q.long = q.long || (texts.get(s) || '').length > 6e4; waits.set(s, {}); for (const n of (texts.get(s) || '').match(/\btex\d+\b/g) || []) q.names.add(n); raw.attachShader(p, s); });
