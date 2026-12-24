@@ -65,6 +65,10 @@ def main():
     assert all(k in text for k in ("2,3 часа", "в 35 раз шире Луны", "до 25 м", "18 %"))
     station, giant = moons["film-death-star"]
     assert station["station"] and station["radiusKm"] == 80 and giant["radiusEarth"] * 6371 * 2 < station["km"] < moons["film-yavin-4"][0]["km"] / 2
+    # The warship keeps within the reach of the station's own pull, clear of its walls, and the page tells the length destroyer.bin has.
+    ship, _ = moons["film-star-destroyer"]
+    reach = station["km"] * (4 / 3 * math.pi * 80000 ** 3 * 1000 / (3 * 600 * 5.972e24)) ** (1 / 3)
+    assert ship["ship"] and ship["round"] == "film-death-star" and 1.5 * station["radiusKm"] < ship["km"] < reach and abs(ship["days"] * 24 - 14) < .2 and "'2,6 км'" in text and "14 часов" in text, (ship, reach)
     # A body is as large as its map: with three kilometres between the two all of Yavin 4 stood dry above its sea.
     for q in list(planets.values()) + [m for m, _ in moons.values()]:
         if "numbers" in q:

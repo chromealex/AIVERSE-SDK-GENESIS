@@ -51,6 +51,15 @@ const PLACES = {
       { title: 'Узкая траншея', text: 'По такой истребители летели к порту, а пушки били по ним с краёв.', lat: 60, lon: 90, go: { lat: 71.75, lon: 90, heading: 0, distance: 170, tilt: 80 } },
       { title: 'Выхлопной порт', text: 'Отверстие в два метра под большим главным портом, там, где траншея кончается стеной. Сюда попала торпеда, и шахта привела её к реактору.', lat: 72, lon: 90, go: { lat: 72, lon: 90, heading: 0, distance: 26, tilt: 38 } },
       { title: 'Ангары', text: 'Ворота в дне большой траншеи. Отсюда можно пройти до самого реактора.', lat: 0, lon: 22, go: { lat: 0, lon: 22, heading: 90, distance: 900, tilt: 70 } }] },
+  'film-star-destroyer': { name: 'Звёздный разрушитель', sub: 'длина 2,6 км', line: 'Боевой корабль на дежурстве у «Звезды смерти»',
+    rights: 'Неофициальная работа поклонников, не связана с Lucasfilm и Disney.',
+    told: 'Клин из стали с двумя шарами над мостиком. С такого корабля начинается фильм: он догоняет корабль принцессы и затягивает его в свой ангар.',
+    ours: 'Корпус сделан нами с нуля по схемам поклонников. Длину мы взяли больше: в справочниках у такого корабля 1,6 км. Помещения внутри придуманы нами, план корабля фильм не показывает. Орбиту вокруг станции тоже выбрали мы.',
+    facts: [['Длина', '2,6 км', 'В справочниках 1,6 км'], ['Ширина', '1,4 км', 'По самой корме'], ['Проём главного ангара', '247 м', 'Открыт вниз, под днищем'], ['Виток вокруг станции', '14 часов', 'Если станция весит как шар из воды']],
+    go: [['ship-3', 'Главный ангар', 'На палубе челнок и истребители, в полу проём в открытый космос.'], ['ship-4', 'Ангар истребителей', 'Истребители висят на стойках в три яруса.'], ['ship-0', 'Мостик', 'Две ямы с операторами, помост между ними и ряд треугольных окон.'], ['ship-5', 'Реактор', 'Шар поперечником 168 метров, посередине раскалённое ядро.'], ['ship-6', 'Двигательный отсек', 'Здесь стоит привод одного из главных двигателей.'],
+      ['ship-1', 'Шахта лифтов', 'Колодец в 400 метров через весь корабль.'], ['ship-2', 'Кубрики и столовая', 'Койки по сторонам прохода, в конце столовая.'], ['ship-7', 'Грузовой трюм', 'Контейнеры в пять ярусов и мостовой кран.'], ['ship-16', 'Совещательная', 'Круглый стол на двенадцать мест.'], ['ship-18', 'Каюта капитана', 'Койка в нише, стол и шкафы.'], ['ship-21', 'Медотсек', 'Шесть коек и бак, в котором лечат раненых.'], ['ship-31', 'Тюремные камеры', 'Десять камер, одна открыта.'],
+      ['lift', 'Лифт', 'Выберите уровень на панели: нажмите кнопку, и лифт поедет.'], ['out', 'Наружу']],
+    inner: ['ship-5', 'ship-6', 'ship-1', 'ship-2', 'ship-7', 'ship-16', 'ship-18', 'ship-21', 'ship-31', 'lift', 'out'] },
   'film-yavin': { name: 'Явин', sub: 'красный гигант', line: 'Газовая планета, вокруг которой ходит «Звезда смерти»',
     told: 'Огромная красная планета без твёрдой поверхности. Боевая станция обходит её, чтобы увидеть четвёртую луну и выстрелить.',
     ours: 'Размер взят из справочников по фильму. Облака и ветры посчитаны, красный цвет задан по фильму.' },
@@ -147,7 +156,7 @@ window.GenesisFilms = async o => {
     const s = q.star, light = { starK: s.kelvin, starL: s.radiusSun ? [s, ...s.around ? [] : s.companions || []].reduce((a, m) => a + m.radiusSun ** 2 * (m.kelvin / 5772) ** 4, 0) : null, starM: s.massSun }, common = { set: 'films', invented: true, film: s.id, calculated: true };
     const middle = { id: s.id, ...common, kind: 'star', parent: null, order: n, ...light, starR: s.radiusSun, main: q.planets[0].id, system: () => q, thumb: s.radiusSun ? sun(s.kelvin) : face(s.id), cls: null, radiusKm: s.radiusSun ? s.radiusSun * 695700 : 2.95325 * s.massSun, massSun: s.massSun, hole: !s.radiusSun, meanC: s.radiusSun ? s.kelvin - 273 : null, moons: q.planets.length + q.planets.flatMap(p => p.moons || []).length, span: Math.max(...q.planets.map(p => p.au)), notes: {} };
     // A planet, then its moons: on the wheel all of them stand beside the star.
-    middle.kids = q.planets.flatMap(p => [p, ...(p.moons || []).map(m => ({ ...m, au: p.au, around: p.id, orbitKm: m.km, radiusEarth: m.radiusKm / 6371 }))]).map(p => {
+    middle.kids = q.planets.flatMap(p => [p, ...(p.moons || []).map(m => ({ ...m, au: p.au, around: m.round || p.id, orbitKm: m.km, radiusEarth: m.radiusKm / 6371 }))]).map(p => {
       const plain = { id: p.id, ...common, kind: p.orbitKm ? 'moon' : 'planet', parent: s.id, around: p.around, flies: true, camp: p.camp, order: p.au + (p.orbitKm || 0) / 1e9, ...light, thumb: face(p.id), kids: null, cls: null, radiusKm: p.radiusEarth * 6371, meanC: null, minC: null, maxC: null, gases: [], au: p.orbitKm ? null : p.au, orbitKm: p.orbitKm, periodDays: p.days, dayHours: p.dayHours || null, locked: !!p.station, ecc: p.e, M0: p.phase, notes: {} };
       if (!p.numbers) return Object.assign(plain, p.gas ? { gravity: p.gas.gravityG } : {});
       const m = p.numbers, air = m.make.env, o2 = air[2] / 1e3, co2 = air[8] / 1e6;
@@ -194,11 +203,14 @@ window.GenesisFilms = async o => {
   const grow = () => { const v = green(); if (v) v.verdure(at.world.id, years).catch(e => console.warn(e)); };
   // What is on the levels of the Death Star, from the top, in the order of kButtons in Deck.h. The detention block is on the fifth, as the film says; the other numbers are ours.
   const LEVELS = [['Мостик', 'Зал совещаний', 'Зал семи лезвий'], ['Большой ангар', 'Малый ангар'], ['Ангар 327', 'Зал дуэли', 'Пост управления'], ['Башни лифтов', 'Выдвижной мост', 'Луч притяжения'], ['Тюрьма', 'Мусоросборник'], ['Пост стрельбы', 'Ствол луча'], ['Реактор']];
+  // The star destroyer: its rooms in the order of kRooms in ShipRooms.h (eight large ones, the corridors of the eight levels, the small ones). Their names stand over the doors too.
+  const SHIP = ['Мостик', 'Шахта лифтов', 'Кубрики и столовая', 'Главный ангар', 'Ангар истребителей', 'Реактор', 'Двигательный отсек', 'Грузовой трюм', 'Мостик', 'Каюты', 'Шахта лифтов', 'Главный ангар', 'Истребители', 'Реактор', 'Двигатели', 'Трюм', 'Совещательная', 'Вычислительный зал', 'Каюта капитана', 'Пост связи', 'Офицерская каюта', 'Медотсек', 'Офицерская каюта', 'Оружейная охраны', 'Пост ангара', 'Оружейная десанта', 'Каюта пилотов', 'Медпункт', 'Пост реактора', 'Вычислительный зал', 'Пост двигателей', 'Тюремные камеры', 'Тюремные камеры', 'Оружейная трюма'];
+  const aboard = () => at && at.world.id === 'film-star-destroyer';
   let cabin = null;      // the names on the buttons of the lift, its keys and sounds (lift.js)
   function buttons(w) {      // w: the world the page fills its places for; on the way to it `at` is still the one before
     if (w && w.id && (!at || w !== at.world)) return;
-    const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; const inner = at.view.view || at.view; if (inner && inner.deck) inner.rooms = (k, lift) => { const g = go.find(q => q[0] === k), n = k === 'hangar' ? T('Ангар') : g ? T(g[1]) : ''; return lift && k !== 'lift' ? T('Лифт: {n}', { n }) : n; };      // marks inside the station
-    if (inner && inner.deck && !cabin) cabin = window.GENESIS_LOAD('films/lift.js', 'GenesisLift').then(() => cabin && window.GenesisLift({ view: inner, name: (k, i) => T('Уровень {n}', { n: i + 1 }), note: (k, i) => LEVELS[i].map(n => T(n)).join(', ') })).catch(e => { cabin = null; console.warn(e); });
+    const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; const inner = at.view.view || at.view; if (inner && inner.deck) inner.rooms = (k, lift) => { const g = go.find(q => q[0] === k), n = k === 'hangar' ? T('Ангар') : k.startsWith('ship-') ? T(SHIP[k.slice(5)]) : g ? T(g[1]) : ''; return lift && k !== 'lift' ? T('Лифт: {n}', { n }) : n; };      // marks inside the station
+    if (inner && inner.deck && !cabin) cabin = window.GENESIS_LOAD('films/lift.js', 'GenesisLift').then(() => cabin && window.GenesisLift({ view: inner, name: (k, i) => T('Уровень {n}', { n: i + 1 }), note: (k, i) => aboard() ? T(SHIP[8 + i]) : LEVELS[i].map(n => T(n)).join(', '), plates: () => aboard() ? SHIP.filter((n, i) => i < 8 || i > 15).map(n => T(n)) : null })).catch(e => { cabin = null; console.warn(e); });
     let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
     for (const b of e.querySelectorAll('[data-film], .film-years')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
     e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button"${(PLACES[at.world.id].inner || []).includes(k) ? ' class="inner"' : ''} data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
@@ -233,7 +245,7 @@ window.GenesisFilms = async o => {
     // Into the station and through it (world/Deck.h): one movement of the camera each.
     // Over the glacier of Mann, down through its ice and to the brine (world/Rime.h).
     if (['glacier', 'clouds', 'hollow', 'brine', 'deep'].includes(k) || k === 'out' && at.world.id === 'film-mann') { if (world.glacier) world.glacier(k, at.world.id); return; }
-    if (['hangar', 'duel', 'booth', 'reactor', 'out', 'dock', 'bay', 'prison', 'rubbish', 'chasm', 'lifts', 'beam', 'council', 'bridge', 'gunnery', 'barrel', 'port', 'blades', 'lift'].includes(k)) {
+    if (['hangar', 'duel', 'booth', 'reactor', 'out', 'dock', 'bay', 'prison', 'rubbish', 'chasm', 'lifts', 'beam', 'council', 'bridge', 'gunnery', 'barrel', 'port', 'blades', 'lift'].includes(k) || k.startsWith('ship-')) {
       if (world.deck) world.deck(k, at.world.id); const place = PLACES[at.world.id].go.find(g => g[0] === k); for (const b of at.spots.querySelectorAll('[data-i]')) b.setAttribute('aria-pressed', 'false'); if (o.say) o.say(place && place[2] ? T(place[2]) : ''); return; }
     // Pandora keeps one side to its giant. There the nights are lit by it, so the wood shines on the other side; and at every noon under the giant, when it covers the star.
     if (k === 'glow' || k === 'grove' || k === 'seeds' || k === 'giant' || k === 'isles' || LAND[k]) shone = v;
