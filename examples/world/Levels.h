@@ -51,7 +51,7 @@ GENESIS_LEVEL(Well,kWellGlsl,
         d=min(d,max(r-4.55f,abs(p.y+.17f)-.17f)); float q=a*.6366198f; q=(q-floor(q+.5f))*1.5707963f*r; d=min(d,max(max(r-3.42f,abs(q)-.72f),abs(p.y-1.32f)-.52f));
         return min(d,max(max(abs(p.z)-.72f,abs(p.y+.17f)-.17f),max(p.x-74.f,51.f-p.x))); }
     float room(vec3 p) {
-        float d=cabin(p); if (p.x>1.3f && p.x<22.f) d=max(d,hall_(p,1.9f,21.6f)); if (p.x>19.f && p.x<34.f) d=max(d,chasm(p)); if (p.x>31.f && p.x<54.f) d=max(d,hall_(p,31.6f,53.6f)); if (p.x>51.9f) d=max(d,beam(p)); return min(d,leaves(p)); }
+        float d=cabin(p); if (p.x>1.3f && p.x<22.f) d=max(d,hall_(p,1.9f,21.6f)); if (p.x>19.f && p.x<34.f) d=max(d,chasm(p)); if (p.x>31.f && p.x<54.f) d=max(d,hall_(p,31.6f,55.f)); if (p.x>51.9f) d=max(d,beam(p)); return min(d,leaves(p)); }
 )
 
 GENESIS_LEVEL(Dock,kDockGlsl,

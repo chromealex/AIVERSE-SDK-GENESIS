@@ -2,11 +2,13 @@
 // The picture inside the Death Star (Deck.h): rays walk through the field of DeckField.h, for its rooms have ceilings and overhangs that no tile of ground can have.
 // Nothing is loaded and nothing is baked: walls, plates, lamps and shadows come out of the same few formulas.
 //
-//   layer.init(dev, phone);   each frame: layer.prepare(way, frame, sun);  inside the main pass: layer.draw(dev);
+//   layer.init(dev, phone);   layer.want(dev, level) for the levels that are near;   each frame: layer.prepare(way, frame, sun);  inside the main pass: layer.draw(dev);
+// Each level has a program of its own, built when it is wanted for the first time: want(), then ready(). The lift stays shut until then.
 //
 // frame needs only its camera, size, time and dt. From outside the rooms are seen through the opening of the hangar alone; whole() says that nothing outside is seen.
 #include "Metal.h"
 #include "Deck.h"
+#include "LevelsLook.h"
 #include "Layer.h"
 #include "Volume.h"
 
@@ -14,19 +16,25 @@ namespace genesis::world {
 
 class DeckLayer {
 public:
-    bool init(gfx::Device& dev, bool phone=false, bool behind=false) {
-        const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; };
-        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone ? 80 : 130)+n("SHADE",phone ? 14 : 34)+n("MIRROR",phone ? 36 : 72)+deck::kDeckGlsl+"\n"+kMetalGlsl+kRoom;
-        if (!room_.init(dev,"inside the Death Star",{text,0,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,behind})) { error_=room_.error(); return false; } return true;
+    void init(bool phone=false, bool behind=false) { phone_=phone; behind_=behind; }
+    /// Asks for the program of a level. False: it could not be made.
+    bool want(gfx::Device& dev, int level) {
+        Program& p=rooms_[level]; if (p.valid() || p.broken()) return !p.broken();
+        const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; }; using namespace deck;
+        const char* walls[]={kDeckGlsl,kWardGlsl,kWellGlsl,kDockGlsl,kBayGlsl,kCouncilGlsl}; const char* looks[]={kWay,kWardLook,kWellLook,kDockLook,kBayLook,kCouncilLook};
+        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone_ ? 80 : 130)+n("SHADE",phone_ ? 14 : 34)+n("MIRROR",phone_ ? 36 : 72)+kCommonGlsl+"\n"+walls[level]+"\n"+(level ? "float deck(vec3 p){ return room(p); }\n" : "")+kMetalGlsl+kTools+(level ? kPlainGlsl : "")+looks[level]+kDraw;
+        if (!p.init(dev,"inside the Death Star",{text,0,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,behind_})) { error_=p.error(); lost_=true; return false; } return true;
     }
-    bool ready(gfx::Device& dev) { return room_.ready(dev); }
-    bool broken() const { return room_.broken(); }
-    const std::string& error() const { return error_.empty() ? room_.error() : error_; }
+    bool ready(gfx::Device& dev, int level) { return want(dev,level) && rooms_[level].ready(dev); }
+    /// Gives back the levels nobody is on or going to.
+    void keep(gfx::Device& dev, int a, int b, int c) { for (int i=0;i<deck::kLevels;++i) if (i!=a && i!=b && i!=c && rooms_[i].valid() && !rooms_[i].broken()) { rooms_[i].shutdown(dev); rooms_[i]={}; } }
+    bool broken() const { if (lost_) return true; for (const auto& p:rooms_) if (p.broken()) return true; return false; }
+    const std::string& error() const { if (error_.empty()) for (const auto& p:rooms_) if (p.broken()) return p.error(); return error_; }
     static bool whole(const deck::Way& w) { return w.on() && w.eye().x>=0 && !w.gate(); }
     /// Where the camera is in the rooms; another way to look at them than walking there is from outside through the opening.
     struct Place {
-        Vec eye; deck::Way::Turn axes; int hall=0; double from=0, middle=79000, rush=0;
-        static Place of(const deck::Way& w) { return {w.eye(),w.axes(),w.hall(),w.from(),w.middle(),w.rush()}; }
+        Vec eye; deck::Way::Turn axes; int hall=0; double from=0, middle=79000, rush=0; int level=0; deck::vec4 state{};
+        static Place of(const deck::Way& w) { return {w.eye(),w.axes(),w.hall(),w.from(),w.middle(),w.rush(),w.level(),w.state()}; }
     };
     void prepare(const deck::Way& w, const Frame& f, Vec sun) { prepare(Place::of(w),f,sun); }
     /// sun: to the Sun in the axes of the rooms. covers: how much of the picture; the last look at a room one has left at once fades with it.
@@ -35,16 +43,17 @@ public:
         Lens l=Lens::of(g); l.x=t.right; l.y=t.up; l.z=t.back; Block& u=u_; const auto pack=[](Vec v, double w) { return float4{float(v.x),float(v.y),float(v.z),float(w)}; };
         u.x=pack(l.x,0); u.y=pack(l.y,0); u.z=pack(l.z,0); std::copy(l.wide,l.wide+4,&u.lens.x);
         Vec e=w.eye; e.x-=w.from; u.eye=pack(e,w.rush); u.plan={float(w.hall),float(w.from),float(w.middle),float(std::fmod(f.seconds*60,64))}; u.sun=pack(sun,sun.x<-.02 ? 1 : 0);
+        level_=w.level; u.room={w.state.x,w.state.y,w.state.z,w.state.w}; const auto& g_=deck::kGates[w.level]; u.gate=w.hall ? float4{} : float4{float(g_.wide),float(g_.high),float(g_.deep),0};
         u.size={float(2*l.wide[1]/f.height),float(f.width)/float(f.height),float(std::fmod(f.seconds,3600)),float(std::clamp(covers,0.,1.))};
     }
-    void draw(gfx::Device& dev) { if (u_.size.w<=0) return; room_.use(dev); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3); }
-    void shutdown(gfx::Device& dev) { room_.shutdown(dev); }
+    void draw(gfx::Device& dev) { if (u_.size.w<=0) return; rooms_[level_].use(dev); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3); }
+    void shutdown(gfx::Device& dev) { for (auto& p:rooms_) p.shutdown(dev); }
 
 private:
-    struct Block { float4 x, y, z, lens, eye, plan, sun, size; };
-    Program room_; Block u_{}; std::string error_;
+    struct Block { float4 x, y, z, lens, eye, plan, sun, size, room, gate; };
+    Program rooms_[deck::kLevels]; int level_=0; bool phone_=false, behind_=false, lost_=false; Block u_{}; std::string error_;
     // dEye: in its room, w how fast; dPlan: the room, where its x counts from, the middle of the station, noise; dSun: to the Sun, w whether it can shine in; dSize: a pixel at one
-    // metre, shape of the picture, seconds, cover.
+    // metre, shape of the picture, seconds, cover; dRoom: Way::state(); dGate: half the width of the opening, its height, how far in the room behind it ends, 0 without one.
     static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,dEye,dPlan,dSun,dSize,dRoom,dGate; };\n";
     static constexpr const char* kTools=R"(
 in vec2 vUv; layout(location=0) out vec4 o;

@@ -21,10 +21,10 @@ GENESIS_BOTH(Common,kCommonGlsl,
     float every(float x, float s) { return x-s*floor(x/s+.5f); }
     float hollow(vec3 p, float x0, float x1, float y0, float y1, float w) { return min(min(min(p.x-x0,x1-p.x),min(p.y-y0,y1-p.y)),w-abs(p.z)); }
     float block(vec3 p, float x0, float x1, float y0, float y1, float z0, float z1) { return max(max(max(x0-p.x,p.x-x1),max(y0-p.y,p.y-y1)),max(z0-p.z,p.z-z1)); }
-    // The lift: a cabin with cut corners round (0,0,0), its door towards +x, and the way out of it to x = 2.2. dRoom.x: how far the door is open, 0..1.
+    // The lift: a cabin with cut corners round (0,0,0), its door towards +x, and the way out of it, into the room beyond. dRoom.x: how far the door is open, 0..1.
     float cabin(vec3 q) {
         float z=abs(q.z); float x=abs(q.x-.05f); float d=min(min(1.20f-x,1.15f-z),min(min(q.y,2.55f-q.y),(1.85f-x-z)*.7071f)); d=min(d,max(max(abs(q.y-1.02f)-.03f,1.06f-z),x-.62f));
-        return max(d,min(min(q.x-.9f,2.2f-q.x),min(min(q.y,2.25f-q.y),.86f-z))); }
+        return max(d,min(min(q.x-.4f,3.2f-q.x),min(min(q.y,2.25f-q.y),.86f-z))); }
     // Its two doors: metres to them.
     float leaves(vec3 q) { return max(max(abs(q.x-1.36f)-.05f,.90f*dRoom.x-abs(q.z)),max(q.y-2.3f,abs(q.z)-1.8f)); }
     float passage(vec3 p, float a, float b) { float w=1.85f-.24f*abs(p.y-1.6f); float d=min(min(min(p.x-a,b-p.x),min(p.y,3.f-p.y)),(w-abs(p.z))*.97f); return min(d,max(abs(every(p.x-a-1.5f,3.f))-.14f,min(3.f-p.y,(w-abs(p.z))*.97f)-.12f)); }

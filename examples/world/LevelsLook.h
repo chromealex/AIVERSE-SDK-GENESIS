@@ -95,7 +95,7 @@ Look lookAt(vec3 p,vec3 n,float px){
   if(p.x>250.) return passageLook(p,n,px,every(p.x-250.,3.));
   float bx=place(p.x), ry=rise(p.y); vec3 f=vec3(p.x-bx,p.y-ry,abs(z-56.)); if(z>50.&&max(max(abs(f.x)-3.6,abs(f.y)-4.3),f.z-3.4)<0.&&ship(f)<.05+gNear*2.){ fighterLook(m,f,a,px); return m; }
   if(abs(p.x-150.)<13.&&z<8.&&(p.y>.3||max(abs(p.x-151.5)-1.7,abs(z-1.7)-.6)<0.)&&shuttle(p)<.05+gNear*2.){      // the shuttle: white paint, grey seams, black glass at its head
-    vec2 w=a.y>.6?p.xz:p.xy; vec2 k=plates(w,vec2(1.7,1.1),px,201); m.color=vec3(.60,.61,.62)*(1.+.12*k.x)*(1.-.5*k.y)*(1.+.22*worn(w,px,202))*(1.-.22*runs(w,203)); m.sheen=.22; m.sharp=30.; if(p.y>6.&&a.z>.5) dress(m,w,vec2(3.4,2.2),px,204,.35);
+    vec2 w=a.y>.6?p.xz:p.xy; vec2 k=plates(w,vec2(1.7,1.1),px,201); m.color=vec3(.92,.93,.94)*(1.+.12*k.x)*(1.-.5*k.y)*(1.+.22*worn(w,px,202))*(1.-.22*runs(w,203)); m.sheen=.22; m.sharp=30.; if(p.y>6.&&a.z>.5) dress(m,w,vec2(3.4,2.2),px,204,.35);
     if(p.x<139.6&&p.y>4.0&&p.y<4.62&&abs(every(p.z,.62))<.26){ m.color=vec3(.008); m.gloss=1.; m.bend=vec2(0.); } if(p.x>158.9&&a.x>.6&&abs(p.y-4.3)<.9&&z<1.7){ m.color=vec3(.05); m.shine=vec3(.35,.6,1.)*.10*step(abs(every(p.z,1.1)),.42); } if(p.y<2.9) m.color*=.45; return m; }
   vec2 k=plates(q,vec2(5.,4.),px,205), k2=plates(q+1.1,vec2(1.25,1.),px,206); m.color=vec3(.40,.41,.425)*(1.+k.x*.26+k2.x*.08)*(1.-.55*max(k.y,.16*k2.y));
   if(floor_&&p.y<.1+gNear){ float dirt=worn(p.xz,px,207), tread=smoothstep(.62,.8,haze2(vec2(p.x*.05,p.z*1.7),208))*smoothstep(40.,12.,z); vec2 s=plates(p.xz,vec2(6.,6.),px,209); m.color=vec3(.036,.038,.042)*(1.+s.x*.55)*(1.-.4*s.y)*(1.+.9*dirt); m.gloss=clamp(.75*(1.-.5*s.y)*(1.+.55*dirt+.25*s.x)*(1.-.45*tread),.1,1.); m.sheen=.25; m.sharp=120.;
