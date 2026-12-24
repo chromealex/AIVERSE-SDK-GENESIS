@@ -33,10 +33,10 @@ inline Grain grain(Bark kind, float x, float y, std::uint32_t s) {
     Grain g; const float wx=cloud(x,y,4,4,3,s+1), wy=cloud(x,y,4,4,3,s+2);
     const auto fibre=[&](float a, float b, int nx, int ny) { return .6f*noise(a*float(nx),b*float(ny),s+31,nx,ny)+.4f*noise(a*float(nx*2),b*float(ny*2),s+32,nx*2,ny*2); };
     switch (kind) {
-    case Bark::fissured: {      // Long ridges that part and meet again, cut across here and there, of torn fibre.
-        const float X=x+.035f*wx+.008f*cloud(x,y,12,16,2,s+3), Y=y+.05f*wy; const Land a=land(X,Y,10,3,s+4,.95f), b=land(X+.004f*wy,Y,22,9,s+5,.95f); const float f=fibre(X,Y,72,9), rough=cloud(x,y,34,26,4,s+6);
-        const float ridge=ease(.0f,.34f,a.edge+.05f*rough), crack=ease(.0f,.16f,b.edge+.05f*rough), id=part(b.id); g.h=std::clamp(ridge*(.62f+.16f*id+.2f*crack)+.11f*f*(.4f+ridge)+.17f*rough+.06f,0.f,1.f);
-        g.tone=.86f+.24f*id*crack+.18f*f+.36f*rough; g.patch=.55f*ease(.62f,.95f,g.h+.12f*rough)*(.5f+.5f*part(a.id)); g.rough=.92f; break; }
+    case Bark::fissured: {      // Long ridges that part and meet again, their backs cracked across and split along, of torn fibre; deep furrows between.
+        const float X=x+.050f*wx+.012f*cloud(x,y,11,9,2,s+3), Y=y+.05f*wy; const Land a=land(X,Y,8,2,s+4,.95f), b=land(X+.006f*wy,Y+.010f*cloud(x,y,14,20,2,s+7),17,7,s+5,.95f); const float f=fibre(X,Y,64,7), torn=noise(X*150,Y*26,s+33,150,26), rough=cloud(x,y,30,22,4,s+6), id=part(a.id), id2=part(b.id);
+        const float flank=std::clamp((a.edge+.05f*rough+.02f*f)*2.7f,0.f,1.f), ridge=flank*(2-flank), crack=ease(.0f,.12f,b.edge+.05f*rough), back=ridge*(.66f+.12f*id+.10f*(id2-.5f)); g.h=std::clamp(back-.15f*(1-crack)*ridge+(.10f*f+.05f*torn)*(.35f+ridge)+.15f*rough+.08f,0.f,1.f);
+        g.tone=.84f+.16f*id+.16f*(id2-.5f)*ridge+.24f*f+.12f*torn+.34f*rough; g.patch=std::clamp(.65f*ease(.62f,.92f,g.h+.14f*rough)*(.5f+.5f*id),0.f,1.f); g.deep=.35f*(1-ease(.0f,.25f,ridge)); g.rough=.92f; break; }
     case Bark::plates: {        // Plates with gaps between them, each of thin leaves that have flaked away to different depths.
         const float ragged=cloud(x,y,18,18,3,s+3), X=x+.03f*wx+.010f*ragged, Y=y+.03f*wy+.007f*cloud(x,y,20,16,2,s+9); const Land a=land(X,Y,7,4,s+4,.95f); const float gap=ease(.01f+.05f*part(a.id*5u),.10f+.12f*part(a.id*5u),a.edge+.05f*ragged), fine=cloud(x,y,40,30,3,s+5), id=part(a.id);
         const float depth=1.1f+2.6f*cloud(X+.02f*ragged,Y,11,9,3,s+6)+1.1f*(id-.5f)+1.6f*ease(0.f,.45f,a.edge), k=std::clamp(depth,0.f,2.999f), step=std::floor(k), at=k-step, flake=(step+ease(.0f,.16f,at))/3; const float under=(1-ease(0.f,.05f,at))*float(step>0);
@@ -44,7 +44,7 @@ inline Grain grain(Bark kind, float x, float y, std::uint32_t s) {
     case Bark::smooth: {        // Taut skin: faint girdling wrinkles, breathing pores in short lying rows, clouds of old lichen.
         const float X=x+.01f*wx, Y=y+.012f*wy; const Land a=land(X,Y,16,38,s+4,.95f); const float id=part(a.id), wide=.16f+.3f*part(a.id*7u), lens=id>.52f ? 1-ease(.45f,1.f,std::hypot(a.dx/wide,a.dy/.15f)) : 0.f, slit=id>.52f ? 1-ease(.2f,.8f,std::hypot(a.dx/(wide*.8f),a.dy/.05f)) : 0.f;
         const float girdle=noise(X*7,Y*56,s+5,7,56)*.5f+noise(X*14,Y*110,s+6,14,110)*.3f, bump=cloud(x,y,9,6,3,s+7), fine=cloud(x,y,48,48,3,s+8); g.h=std::clamp(.52f+.16f*bump+.07f*girdle+.05f*fine+.3f*lens-.42f*slit,0.f,1.f);
-        g.patch=.75f*ease(-.05f,.28f,cloud(x+.02f*wy,y,9,8,4,s+9)); g.deep=.75f*slit+.12f*ease(.1f,.5f,-bump); g.tone=1+.10f*girdle+.22f*fine+.18f*lens; g.rough=.68f+.12f*fine; break; }
+        g.patch=.62f*ease(-.42f,.60f,cloud(x+.02f*wy,y,7,6,5,s+9))+.20f*ease(.02f,.30f,cloud(x,y+.02f*wx,19,16,3,s+10)); g.deep=.75f*slit+.12f*ease(.1f,.5f,-bump); g.tone=1+.10f*girdle+.22f*fine+.18f*lens; g.rough=.68f+.12f*fine; break; }
     case Bark::peeling: {       // Thin sheets one on another: each ends in a torn, lifted edge and leaves the fresher one bare.
         const float X=x+.02f*wx, Y=y+.02f*wy; float h=.12f, tone=.9f, pat=0, dark=0; int top=0;
         for (int i=1;i<=4;++i) { const auto q=s+std::uint32_t(i)*17u; const float f=cloud(X,Y,4,3,4,q)+.10f*noise(X*8,Y*30,q+5,8,30)+.03f*noise(X*60,Y*20,q+6,60,20)+.10f-.05f*float(i); if (f>0) { const float lip=1-ease(0.f,.07f,f); h=.12f+.17f*float(i)*ease(0.f,.018f,f)+.07f*lip+(1-ease(0.f,.018f,f))*(h-.12f); top=i; dark=0; pat=.15f*lip; } else if (f>-.055f) dark=std::max(dark,.7f*(1+f/.055f)); }
@@ -100,20 +100,21 @@ inline Skin paintRind(const Genome& g, int size) {
     const V base=stump ? r.base : stalk ? mix(g.flesh.inside,g.flesh.skin,.28) : bare ? g.flesh.skin : r.base, deep=bare && !stump ? mix(base*.30,r.deep,.35) : r.deep; const Pattern pattern=bare && !stalk && !stump ? g.flesh.pattern : Pattern::plain; const float rough=float(std::clamp(r.rough,0.,1.)), moss=float(std::clamp(r.moss,0.,1.)), lichen=float(std::clamp(r.lichen,0.,1.));
     std::vector<Grain> all(N); std::vector<float> h(N); for (int j=0;j<n;++j) for (int i=0;i<n;++i) { const auto q=std::size_t(j*n+i); all[q]=grain(r.kind,(float(i)+.5f)/float(n),1-(float(j)+.5f)/float(n),s); h[q]=all[q].h; }
     const float depth=relief(r.kind)*(.35f+1.3f*rough); const int near_=std::max(1,n/128), wide=std::max(2,n/24); const auto low=soften(h,n,near_), broad=soften(soften(h,n,wide),n,wide);
-    // Moss first settles where water stays, then spreads in cushions; it has a height of its own and fills the cracks.
+    // Moss first settles where water stays, then spreads in cushions; it has a height of its own and fills the cracks. A stem has only that first moss in its
+    // picture: cushions and crusts would come back in every tile, so whoever draws it lays them over the whole stem (kOwnBark of examples/world/Closeup.h).
     std::vector<float> green(N,0.f), crust(N,0.f), pale(N,0.f);
     if (moss>0 || lichen>0) for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
         const auto q=std::size_t(j*n+i); const float x=(float(i)+.5f)/float(n), y=1-(float(j)+.5f)/float(n), hollow=broad[q]-h[q];
         // Both keep to small patches: a large one would be found again a tile higher.
-        if (moss>0) { const float c=cloud(x,y,8,8,4,s+301), m=ease(.0f,.16f,c+1.1f*hollow+.80f*moss-.52f); if (m>0) { const Land t=land(x+.004f*c,y,58,58,s+302,.95f), f=land(x,y,128,128,s+303,.95f); green[q]=m; crust[q]=m*(.42f+.30f*(1-t.far)+.16f*(1-f.far)+.3f*c); } }
-        if (lichen>0) { const Land a=land(x+.02f*cloud(x,y,16,16,3,s+305),y+.02f*cloud(x,y,16,16,3,s+306),11,11,s+304,.95f); const float id=part(a.id), size_=(.16f+.46f*part(a.id*3u)*part(a.id*7u))*(.5f+.7f*lichen); if (id<.25f+.7f*lichen) { const float k=a.far/size_, in=1-ease(.86f,1.f,k+.45f*cloud(x,y,34,34,3,s+307)); pale[q]=in*(1-green[q])*(.72f+.28f*ease(.45f,.95f,k)); } } }
+        if (moss>0) { const float c=cloud(x,y,8,8,4,s+301), m=bare ? ease(.0f,.16f,c+1.1f*hollow+.80f*moss-.52f) : .6f*ease(.05f,.45f,1.3f*c+1.6f*hollow+.35f*moss-.52f); if (m>0) { const Land t=land(x+.004f*c,y,58,58,s+302,.95f), f=land(x,y,128,128,s+303,.95f); green[q]=m; crust[q]=m*(.42f+.30f*(1-t.far)+.16f*(1-f.far)+.3f*c); } }
+        if (lichen>0 && bare) { const Land a=land(x+.02f*cloud(x,y,16,16,3,s+305),y+.02f*cloud(x,y,16,16,3,s+306),11,11,s+304,.95f); const float id=part(a.id), size_=(.16f+.46f*part(a.id*3u)*part(a.id*7u))*(.5f+.7f*lichen); if (id<.25f+.7f*lichen) { const float k=a.far/size_, in=1-ease(.86f,1.f,k+.45f*cloud(x,y,34,34,3,s+307)); pale[q]=in*(1-green[q])*(.72f+.28f*ease(.45f,.95f,k)); } } }
     if (moss>0) for (std::size_t q=0;q<N;++q) h[q]=blend(h[q],std::max(h[q]*.55f+crust[q]*.5f,.25f*h[q]+crust[q]),green[q]);
     if (lichen>0) for (std::size_t q=0;q<N;++q) if (pale[q]>0) h[q]+=.06f*pale[q]*(.6f+.8f*noise(float(q%std::size_t(n))*.45f,float(q/std::size_t(n))*.45f,s+308));
     const float slope=float(n)*depth*.5f; const V bright=r.glow>0 ? [&] { const V c=bare ? g.flesh.mark : r.patch; return c*(.85/std::max({c.x,c.y,c.z,.02})); }() : V{};
     for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
         const auto q=std::size_t(j*n+i), L=std::size_t(j*n+(i+n-1)%n), R=std::size_t(j*n+(i+1)%n), U=std::size_t((j+n-1)%n*n+i), D=std::size_t((j+1)%n*n+i); const Grain& a=all[q]; const float x=(float(i)+.5f)/float(n), y=1-(float(j)+.5f)/float(n);
         float nx=(h[L]-h[R])*slope, ny=(h[D]-h[U])*slope; const float steep=std::sqrt(nx*nx+ny*ny), most=2.4f; if (steep>most) { nx*=most/steep; ny*=most/steep; } const float k=1/std::sqrt(1+nx*nx+ny*ny); nx*=k; ny*=k;
-        const float dent=std::clamp((low[q]-h[q])*4,-.5f,1.f), pit=std::clamp((broad[q]-h[q])*2.2f,-.6f,1.f), shade=std::clamp(1-.45f*std::max(dent,0.f)-.55f*std::max(pit,0.f)*std::min(1.f,depth*40)+.16f*std::max(-pit,0.f),.12f,1.3f), dirt=std::clamp(a.deep+std::max(pit,0.f)*.9f*std::min(1.f,depth*30),0.f,1.f);
+        const float dent=std::clamp((low[q]-h[q])*4,-.5f,1.f), pit=std::clamp((broad[q]-h[q])*2.2f,-.6f,1.f), shade=std::clamp(1-(bare ? .45f : .34f)*std::max(dent,0.f)-(bare ? .55f : .34f)*std::max(pit,0.f)*std::min(1.f,depth*40)+.16f*std::max(-pit,0.f),.12f,1.3f), dirt=std::clamp(a.deep+std::max(pit,0.f)*(bare ? .9f : .7f)*std::min(1.f,depth*30),0.f,1.f);
         V c=mix(base,r.patch,std::clamp(a.patch*(bare ? .8f : 1.f),0.f,1.f)); if (pattern!=Pattern::plain) c=mix(c,g.flesh.mark,marking(pattern,x,y,s)*(.8f+.2f*a.tone)); c=mix(c,deep,dirt)*double(a.tone*shade);
         // Age and weather: one stem is never of one colour. Kept faint and fine, or the eye would find it again in the next tile.
         const float warm=cloud(x,y,6,6,3,s+310); c.x*=1+.10f*warm; c.z*=1-.10f*warm; c=c*(1+.10*cloud(x+.3f,y,9,9,2,s+311)); float ro=a.rough;

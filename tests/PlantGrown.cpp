@@ -24,7 +24,7 @@ struct Back {
             const auto& l=m.variants[p.variant].level[p.level]; std::size_t some=0; for (const auto* q:{&l.rind,&l.leaf}) for (const auto t:q->index) { const auto& e=q->vertices[t].p; ++some; const double w[3]={e.x,e.y,e.z}; for (int k=0;k<3;++k) { a[k]=std::min(a[k],w[k]); c[k]=std::max(c[k],w[k]); } }
             if (some) for (int k=0;k<3;++k) worst=std::max({worst,std::fabs(lo[k]-a[k]),std::fabs(hi[k]-c[k])});
         }
-        sound&=at+20<=s.size() && !s.compare(at,4,"OWN1") && !s.compare(at+20,4,"WOO2");
+        sound&=at+44<=s.size() && !s.compare(at,4,"OWN2") && !s.compare(at+44,4,"WOO2");
     }
 };
 

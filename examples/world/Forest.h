@@ -86,7 +86,7 @@ public:
         const bool snaps=snap_.init(dev,"forest pictures",wood+kModelHead+kSnapVs,wood+kModelIn+kSpray+kSnapFs,snap,error_) &&
                full(dev,hollow_,"forest hollows",{std::string(kHollowFs),3,1,two}) && full(dev,half_,"forest halves",{std::string(kHalfFs),2,1,two});
         dev.setDeferredShaderBuild(false);
-        bool ready=snaps && model_.init(dev,"forest models",lit+kAirOn+kModelHead+kModelVs,lit+kModelIn+kSpray+kDither+kModelFs,p,error_) &&
+        bool ready=snaps && model_.init(dev,"forest models",lit+kAirOn+kModelHead+kModelVs,lit+Closeup::kNoise+Closeup::kOwnBark+kModelIn+kSpray+kDither+kModelFs,p,error_) &&
                modelCast_.init(dev,"forest model shadows",wood+kAirOff+kModelHead+kModelVs,wood+kModelIn+kSpray+kDither+kModelCastFs,cast,error_) &&
                card_.init(dev,"forest cards",lit+kAirOn+kCardVs,lit+kCardIn+kDither+kCardFs,card,error_) &&
                cardCast_.init(dev,"forest card shadows",wood+kAirOff+kCardVs,wood+kCardIn+kDither+kCardCastFs,cardCast,error_) &&
@@ -332,7 +332,7 @@ private:
     struct Leafage { std::vector<float3> at; std::vector<std::uint16_t> faces; std::vector<Ball> lumps; };      // of a plant with pictures of its own: triangles, metres; a ball for every kLump of them
     static constexpr std::size_t kLump=48;
     struct Variant { double height=1, crown=1, bark=1, low=0; bool palm=false; Leafage leafage; Mesh level[3], shoots, half; std::vector<Twig> twigs; std::vector<Skin> skin; std::vector<std::uint32_t> faces; std::vector<Lump> lumps; Wooden wood; std::size_t stalks=0, thin=~std::size_t(0); };      // the faces from `stalks` on are leaf stalks and nuts of a palm
-    struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[4]; Closeup::Leaves leaves; int rind=0; bool sheds=false, own=false; float tile=1, depth=0, glow[2]{}; };      // sheds: bare in winter
+    struct Species { std::vector<Variant> variants; gfx::TextureHandle skin[4]; Closeup::Leaves leaves; int rind=0; bool sheds=false, own=false; float tile=1, depth=0, glow[2]{}; float4 coat[2]{{1,0,0,0},{}}; };      // sheds: bare in winter; coat: the block U3 of Closeup::kOwnBark
     /// Trees that shed their leaves in the cold. Those of hot countries never meet it (planet/Season.h).
     static bool sheds(std::string_view n) { for (const std::string_view k:{"oak","birch","shrub","linden","maple","plane","chestnut","poplar","silver-birch"}) if (n==k) return true; return false; }
     struct Stood { const Variant* variant=nullptr; std::array<float,5> key{}; long used=0; std::vector<float3> skin; std::vector<Ball> twigs, faces, lumps; };      // near(): a tree in metres round its own foot
@@ -421,8 +421,8 @@ private:
         const std::uint32_t n=word(0); constexpr std::size_t head=24; std::size_t at=4+n*head;
         if (n<1 || n>64 || at>size) return false;
         std::size_t tail=at; for (std::uint32_t i=0;i<n;++i) tail+=std::size_t(word(4+i*head+8))*28+std::size_t(word(4+i*head+12))*2;
-        if (tail+20<=size && !std::memcmp(b+tail,"OWN1",4)) {
-            float f[4]; std::memcpy(f,b+tail+4,16); tail+=20; k.out.own=true; k.out.tile=std::max(f[0],.001f); k.out.depth=f[1]; k.out.glow[0]=f[2]; k.out.glow[1]=f[3]; k.wood=wooden(b+tail,size-tail); for (auto& w:k.wood) w.tile=k.out.tile;
+        if (tail+44<=size && !std::memcmp(b+tail,"OWN2",4)) {
+            float f[10]; std::memcpy(f,b+tail+4,40); tail+=44; k.out.own=true; k.out.tile=std::max(f[0],.001f); k.out.depth=f[1]; k.out.glow[0]=f[2]; k.out.glow[1]=f[3]; k.out.coat[0]={k.out.tile,f[1],f[4],f[5]}; k.out.coat[1]={f[6],f[7],f[8],0}; k.wood=wooden(b+tail,size-tail); for (auto& w:k.wood) w.tile=k.out.tile;
         } else if (tail<size && Closeup::load(dev,b+tail,size-tail,k.out.leaves)) k.wood=wooden(b+tail+k.out.leaves.bytes,size-tail-k.out.leaves.bytes);
         k.count=n; k.at=at; return true;
     }
@@ -517,7 +517,7 @@ private:
                     const double t=6.283185307*(a%sides)/sides; const Vec o=x*std::cos(t)+z*std::sin(t), q=c+o*r; Vertex e; e.at[0]=float(q.x/w.crown); e.at[1]=float(q.y/w.height); e.at[2]=float(q.z/w.crown); e.at[3]=float(s%997)/1000.f;
                     e.uv[0]=float(a)/float(sides); e.uv[1]=float(along*2.0833); if (w.wood.tile>0) { e.uv[0]=float(std::min(a,sides-a)*6.283185307*r/sides/w.wood.tile); e.uv[1]=float(-along/w.wood.tile); } const auto b=[](double k) { return std::uint8_t(std::lround(k*127)+128); }; e.normal[0]=b(o.x); e.normal[1]=b(o.y); e.normal[2]=b(o.z); e.normal[3]=b(open); e.top[0]=b(d.x); e.top[1]=b(d.y); e.top[2]=b(d.z); e.top[3]=std::uint8_t(128-std::lround(127*std::clamp(1-r/.0255,.01,1.)));      // below zero: how thin
                     v.push_back(e);
-                    if (skin) { const double turn=6.283185307*a/sides; skin->push_back({{e.at[0],e.at[1],e.at[2]},{float(o.x),float(o.y),float(o.z)},float(open),float(r),{float(std::cos(turn)),float(std::sin(turn))},e.uv[1]}); if (w.wood.tile>0) std::copy(e.uv,e.uv+2,skin->back().turn); }
+                    if (skin) { const double turn=6.283185307*a/sides; skin->push_back({{e.at[0],e.at[1],e.at[2]},{float(o.x),float(o.y),float(o.z)},float(open),float(r),{float(std::cos(turn)),float(std::sin(turn))},e.uv[1]}); if (w.wood.tile>0) { std::copy(e.uv,e.uv+2,skin->back().turn); skin->back().along=0; } }
                 }
                 if (i) for (int a=0;a<sides;++a) { const std::uint32_t q=base+std::uint32_t(int(i-1)*(sides+1)+a), up=q+std::uint32_t(sides+1); index.insert(index.end(),{q,q+1,up,q+1,up+1,up}); }
             }
@@ -534,7 +534,7 @@ private:
             for (int k=0;k<3;++k) { const Vertex &a=*q[k], &b=*q[(k+1)%3]; const double turn=planet::length(normal(a)-normal(b)), r=turn>.02 ? planet::length(metres(a)-metres(b))/turn : 9; for (const auto* e:{&a,&b}) { auto [at,first]=round.try_emplace(place(*e),float(r)); if (!first) at->second=std::min(at->second,float(r)); } }
         }
         for (std::size_t i=0;i+2<index.size();i+=3) { if (v[index[i]].at[3]>1.5f) continue;
-            for (int k=0;k<3;++k) { const auto from=index[i+std::size_t(k)]; const auto& q=v[from]; if (as[from]<0) { as[from]=int(w.skin.size()); w.skin.push_back({{q.at[0],q.at[1],q.at[2]},{n(q.normal[0]),n(q.normal[1]),n(q.normal[2])},n(q.normal[3]),round[place(q)],{q.uv[0],q.uv[1]},0}); } w.faces.push_back(std::uint32_t(as[from])); } }
+            for (int k=0;k<3;++k) { const auto from=index[i+std::size_t(k)]; const auto& q=v[from]; if (as[from]<0) { as[from]=int(w.skin.size()); w.skin.push_back({{q.at[0],q.at[1],q.at[2]},{n(q.normal[0]),n(q.normal[1]),n(q.normal[2])},n(q.normal[3]),round[place(q)],{q.uv[0],q.uv[1]},std::max(n(q.top[3]),0.f)}); } w.faces.push_back(std::uint32_t(as[from])); } }
         w.stalks=w.faces.size(); auto& l=w.leafage;
         for (std::size_t i=0;i<l.faces.size();i+=kLump*3) { const std::size_t end=std::min(l.faces.size(),i+kLump*3); float3 m{}; for (std::size_t k=i;k<end;++k) m=m+l.at[l.faces[k]]*(1.f/float(end-i)); float r=0; for (std::size_t k=i;k<end;++k) { const auto e=l.at[l.faces[k]]-m; r=std::max(r,std::sqrt(e.x*e.x+e.y*e.y+e.z*e.z)); } l.lumps.push_back({m,r}); }
     }
@@ -920,7 +920,7 @@ private:
         for (const bool fine:{true,false}) { int n=0; for (const auto& i:faces) {
             if ((i.d<1.1f)!=fine) continue; const Own& t=trees[std::size_t(i.tree)]; const Variant& v=t.form->species->variants[std::size_t(t.form->variant)]; Closeup::Face q;
             const double thick=t.W/v.crown;      // a slim tree has a slim stem
-            for (int k=0;k<3;++k) { const Skin& s=v.skin[v.faces[std::size_t(i.piece+k)]]; const float3& place=known[std::size_t(i.tree)]->skin[v.faces[std::size_t(i.piece+k)]]; const Vec p{place.x,place.y,place.z}; q.corner[k]={at(world(t,p),float(p.y)/t.H),at(t.x*double(s.normal[0])+t.up*double(s.normal[1])+t.z*double(s.normal[2]),float(s.radius*thick)),{s.turn[0],s.turn[1],t.form->species->own ? 0.f : float(s.along*t.H/v.height*1.2),s.open}}; }
+            for (int k=0;k<3;++k) { const Skin& s=v.skin[v.faces[std::size_t(i.piece+k)]]; const float3& place=known[std::size_t(i.tree)]->skin[v.faces[std::size_t(i.piece+k)]]; const Vec p{place.x,place.y,place.z}; q.corner[k]={at(world(t,p),float(p.y)/t.H),at(t.x*double(s.normal[0])+t.up*double(s.normal[1])+t.z*double(s.normal[2]),float(s.radius*thick)),{s.turn[0],s.turn[1],t.form->species->own ? s.along*4.032f : float(s.along*t.H/v.height*1.2),s.open}}; }
             q.foot=at(t.foot,t.a); q.more={t.H,t.tint,t.light,0}; close_.face(q,fine);
             if (l.rinds.empty() || l.rinds.back().form!=t.form || l.rinds.back().fine!=fine || l.rinds.back().green!=green(i) || l.rinds.back().thin!=shoots(i)) l.rinds.push_back({t.form,n,0,fine,green(i),shoots(i)}); ++l.rinds.back().count; ++n; } }
         close_.upload(dev);
@@ -1020,12 +1020,12 @@ private:
                 const Form& form=l.forms[std::size_t(r.form)]; const Variant& v=form.species->variants[std::size_t(form.variant)]; const bool shoots=r.level==3; const Mesh& m=shoots ? v.shoots : cast || r.level<2 || q_.sift || v.palm ? v.level[r.level] : v.half.count ? v.half : v.level[1]; if (shoots!=thin) { thin=shoots; dev.setPipeline(thin ? shoots_ : models.pipe); light(); dev.setTexture(4,l.trees); last=nullptr; }
                 if (form.species!=last) { last=form.species; for (int s=0;s<4;++s) dev.setTexture(s<3 ? 1+s : 8,last->skin[s]); }
                 const float4 u[3]={{float(v.height),float(v.crown),form.size.w,float(v.low)},{cast || !form.species->leaves.valid() || bald(form,l) ? 0.f : l.leaves,cast ? 0.f : shoots ? l.round : l.rind,shoots ? float(q_.shoots) : 0.f,form.species->sheds ? 1.f : 0.f},{float(r.first),form.species->own ? 1.f : 0.f,form.species->glow[0],form.species->glow[1]}};
-                dev.setUniforms(0,u,sizeof u); dev.setVertexBuffer(m.vertices); dev.setIndexBuffer(m.indices); dev.drawIndexed(m.count,0,0,r.count);
+                dev.setUniforms(0,u,sizeof u); if (!cast) dev.setUniforms(3,form.species->coat,sizeof form.species->coat); dev.setVertexBuffer(m.vertices); dev.setIndexBuffer(m.indices); dev.drawIndexed(m.count,0,0,r.count);
             }
         }
         if (!cast && close_.any()) {
             close_.drawLeaves(dev,light,l.leaves);
-            for (const auto& r:l.rinds) if (const auto& s=*r.form->species; s.own) close_.drawOwn(dev,light,r.first,r.count,r.fine,s.skin[2],s.skin[3],{s.tile,s.depth,s.glow[1],0},r.thin ? l.round : l.rind); else close_.drawRind(dev,light,r.first,r.count,r.fine,r.green ? Closeup::Stalk : r.form->species->rind,r.form->size,r.thin ? l.round : l.rind);
+            for (const auto& r:l.rinds) if (const auto& s=*r.form->species; s.own) close_.drawOwn(dev,light,r.first,r.count,r.fine,s.skin[2],s.skin[3],{s.tile,s.depth,s.glow[1],0},s.coat,r.thin ? l.round : l.rind); else close_.drawRind(dev,light,r.first,r.count,r.fine,r.green ? Closeup::Stalk : r.form->species->rind,r.form->size,r.thin ? l.round : l.rind);
         }
         dev.setPipeline(cards.pipe); light(); dev.setTexture(1,l.skin); dev.setTexture(2,l.shape); if (!cast) drawnCards_=0;
         const bool some=q_.sift; dev.setIndexBuffer(some ? picked_[turn_] : whole_);
@@ -1099,7 +1099,7 @@ void main(){
   vec3 pl=vec3(a_at.x,y,a_at.z)*vec3(W,H,W); pl.xz*=mix(1.,lumps(wide>0.?atan(a_at.z,a_at.x):0.,y,a),wide); pl.x+=lean(a)*H*y*y;
   float T=w_turn[2].w, gust=(sin(T*.9+dot(b+w_eye.xyz,x)*.05)*.6+sin(T*.37+a*9.)*.5)*.5, flut=sin(T*(3.1+ph*4.)+ph*60.+a*30.);
   vec3 q=M*pl+x*gust*H*.014*(pl.y/H)*(pl.y/H)+(x*flut+up*flut*.6)*max(d.w,0.)*.022*leaf;
-  vP=b+q; vN=normalize(M*n.xyz); vD=M*d.xyz; vUp=up; vQ=vec4(a_uv,leaf,leaf>.5&&d.w<-.99?-ph-.001:leaf>.5?ph:max(-d.w,0.)); vTint=toned(mod(S.w,4.)*(.86+.28*fract(ph*31.7)),d_form.z); if(leaf>.5) vTint=turned(vTint,a,d_view.w); vAo=n.w; vFade=A.w; vLamp=LIVES>0.||d_at.y>.5?vec2(-1.-a,pl.y):vec2(lamps(up,pl.y)*floor(S.w/128.)/9.,0.); LIGHT(vP,up);
+  vP=b+q; vN=normalize(M*n.xyz); vD=d_at.y>.5&&leaf<.5?pl:M*d.xyz; vUp=up; vQ=vec4(a_uv,leaf,leaf>.5&&d.w<-.99?-ph-.001:leaf>.5?ph:d_at.y>.5?max(d.w,0.)*4.032:max(-d.w,0.)); vTint=toned(mod(S.w,4.)*(.86+.28*fract(ph*31.7)),d_form.z); if(leaf>.5) vTint=turned(vTint,a,d_view.w); vAo=n.w; vFade=A.w; vLamp=LIVES>0.||d_at.y>.5?vec2(-1.-a,pl.y):vec2(lamps(up,pl.y)*floor(S.w/128.)/9.,0.); LIGHT(vP,up);
   vec3 s=toScene(vP); gl_Position=w_clip*vec4(w_face.w>.5?s:place(s),1.); }
 )";
     static constexpr const char* kModelIn=R"(
@@ -1153,15 +1153,15 @@ void main(){ fade(vFade); float leafy=step(.5,vQ.z), near=leafy>.5&&vQ.w>=0.?d_v
   vec3 up=normalize(vUp), G=normalize(vN), V=normalize(-vP), Y=normalize(vD-G*dot(vD,G)+1e-5), X=cross(Y,G);
   if(leafy>.5) m=texture(tex2,vQ.xy).xyz*2.-1.; else { m=vec3(bk.g,bk.b,0.)*2.-1.; m.z=sqrt(max(.05,1.-dot(m.xy,m.xy))); X=-X; }
   vec3 N=normalize(X*m.x*1.15+Y*m.y*1.15+G*max(m.z,.25)*.9); float mu=dot(up,w_sun.xyz);
-  bool own=d_at.y>.5; vec4 R=vec4(.5,.5,.6,.6); if(own){ if(leafy>.5){ R=texture(tex2,vQ.xy); vec2 t=ownTilt(R); N=normalize(X*t.x+Y*t.y+G*sqrt(max(.1,1.-dot(t,t)))); } else { R=texture(tex8,vQ.xy); N=ownRelief(G,vP,vQ.xy,ownTilt(R)); } }
+  bool own=d_at.y>.5; Bark coat; vec4 R=vec4(.5,.5,.6,.6); if(own){ if(leafy>.5){ R=texture(tex2,vQ.xy); vec2 t=ownTilt(R); N=normalize(X*t.x+Y*t.y+G*sqrt(max(.1,1.-dot(t,t)))); } else { coat=barkOf(tex3,tex8,vQ.xy,vD,vQ.w,away,dot(G,up),dot(G,barkShade(up))); R=vec4(0.,0.,coat.high,coat.rough); N=ownRelief(G,vP,vQ.xy,coat.tilt); } }
   vec3 g=vP+(leafy>.5?w_sun.xyz*(own?min(.35,d_form.x*.3):.35)*(.25+1.5*fract(c.r*7.3+c.b+vQ.w*13.)):vec3(0.));   // leaves of one spray lie at different depths
   float sh=sunShade(toScene(g),toScene(leafy>.5?normalize(G+w_sun.xyz*.6):G)/w_turn[0].w);
   float s=c.r/.62; s=mix(s,s*s,.6); vec3 leaf=greens()*vTint*(.18+.80*s)*mix(vec3(1.),vec3(1.25,1.1,.7),fract(vQ.w*57.)*.35)+.0015;
   vec3 rind=young(barked(w_bark.rgb*(.30+2.7*bk.r*bk.r)*vTint),vTint*(.6+.65*bk.r),leafy>.5||vQ.w<=0.?1.:.0255-vQ.w*.0255), alb=leafy>.5?mix(leaf,w_bark.rgb*.55*s,smoothstep(.4,.8,c.b)):rind;
-  if(own){ alb=ownColour(leafy>.5?c.rgb:bk)*vTint*(leafy>.5?mix(vec3(1.),vec3(1.14,1.05,.84),fract(vQ.w*57.)*.35):vec3(1.)); s=leafy>.5?.62+R.b*.8:s; bk.r=leafy>.5?bk.r:R.b*.6;
+  if(own){ alb=(leafy>.5?ownColour(c.rgb):coat.alb)*vTint*(leafy>.5?mix(vec3(1.),vec3(1.14,1.05,.84),fract(vQ.w*57.)*.35):vec3(1.)); s=leafy>.5?.62+R.b*.8:s; bk.r=leafy>.5?bk.r:R.b*.6;
     if(leafy>.5&&away<5.){ vec2 q=vQ.xy*float(textureSize(tex1,0).x); alb*=1.+(.30*(lifePatch(q*.9)-.5)+.22*(lifePatch(q*2.7+7.)-.5))*smoothstep(5.,1.,away)*(1.-smoothstep(.25,.8,max(fwidth(q.x),fwidth(q.y)))); } }      // under the lens a texel is not flat
   alb=white(alb,leafy>.5?normalize(N+G):N,up,mix(.7,.3,w_year.z*d_view.w));
-  float nl=dot(N,w_sun.xyz), ao=.2+.8*clamp(vAo,0.,1.), k=leafy>.5?max(nl*.72+.18,0.)*mix(.75,1.,smoothstep(-.4,.4,dot(G,w_sun.xyz))):max(nl,0.);
+  float nl=dot(N,w_sun.xyz), ao=.2+.8*clamp(vAo,0.,1.); if(own&&leafy<.5){ float hole=clamp(coat.pit,0.,1.)*mix(.35,1.,clamp(o_rind.y/.012,.12,1.)); ao*=1.-.68*hole; sh*=1.-.75*hole; } float k=leafy>.5?max(nl*.72+.18,0.)*mix(.75,1.,smoothstep(-.4,.4,dot(G,w_sun.xyz))):max(nl,0.);
   float back=leafy*(max(-nl,0.)*.30+.10+pow(max(dot(-V,w_sun.xyz),0.),4.)*.85); vec3 through=alb*vec3(1.25,1.2,.45);   // yellower, strongest against the sun
   if(own) through=alb*mix(vec3(1.),alb/max(max(alb.r,max(alb.g,alb.b)),.01),.6)*1.9*R.b;
   vec3 L=alb*(vSun*k*sh*(leafy>.5?mix(.55,1.,ao):mix(.3,1.,smoothstep(.4,.8,vAo)))+skyOn(N,up,ao)+bounce(mu,ao)+vec3(1.,.62,.32)*max(vLamp.x,0.)*mix(.5,4.,leafy)*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*vSun*back*sh*mix(.4,1.,ao);
