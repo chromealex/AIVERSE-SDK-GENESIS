@@ -53,7 +53,8 @@ struct GiantLook {
 
 struct GiantQuality {
     double pixels=.3e6; int steps=76, noise=128, sheet=1024, curls=8, folds=15;      // sheet: side of the squares round the eye, pixels; how many sizes of curls and of folds
-    static GiantQuality phone() { return {.12e6,56,64,512,5,11}; }
+    int face=0, stroke=0, strips=1, deep=56;       // a phone does not work the eddies out in every pixel but paints them on squares of so many pixels, so many of them a frame; 0: never. strips: frames one march of the clouds takes; deep: steps under them, on a phone at a part of the size
+    static GiantQuality phone() { return {.036e6,40,64,512,5,11,768,12000,16,28}; }
 };
 
 class Giant final : public Layer {
@@ -70,13 +71,14 @@ public:
         const auto b=dev.info().backend;
         if ((b!=gfx::Backend::GLES3 && b!=gfx::Backend::GL33) || !dev.supports(gfx::PixelFormat::RGBA16F) || !dev.supportsRenderTargetPasses()) { error_="giants: this backend cannot draw them yet"; return false; }
         const std::string head="#define CURLS "+std::to_string(quality_.curls)+"\n#define FOLDS "+std::to_string(quality_.folds)+"\n#define SHEET "+std::to_string(quality_.sheet)+".\n"+Rings::kNoise+kOwn;
-        ok_=ball_.init(dev,"giant",{head+kPlaceGlsl+weathered(kBody)+kLensGlsl+"uniform sampler2D tex0,tex1; uniform highp sampler3D tex2;\n#define uMap tex0\n#define uRing tex1\n"+std::string(IceLook::kGlsl)+Storms::kCliff+Storms::kPaint+kEddies+kTops+kBall,3,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Opaque,true,true}) &&
+        ok_=ball_.init(dev,"giant",{head+kPlaceGlsl+weathered(kBody)+kLensGlsl+"uniform sampler2D tex0,tex1; uniform highp sampler3D tex2;\n#define uMap tex0\n#define uRing tex1\n"+std::string(IceLook::kGlsl)+Storms::kCliff+Storms::kPaint+kEddies+kTops+(quality_.face ? "#define PAINTED\n"+std::string(kPainted) : std::string())+kBall,quality_.face ? 7 : 3,quality_.face ? 3 : 1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Opaque,true,true}) &&
             sheet_.init(dev,"giant sheet",{head+weathered(kSheetBlock)+"uniform sampler2D tex0;\n#define uMap tex0\n"+std::string(IceLook::kGlsl)+Storms::kCliff+Storms::kPaint+kEddies+kSheet,1,1,{gfx::PixelFormat::RGBA16F}}) &&
-            place_.init(dev,"giant air",{std::string(kPlaceGlsl)+weathered(kBody)+kLensGlsl+VolumePass::kAtGlsl+kPut,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
-        Program::Desc deep{head+kPlaceGlsl+weathered(kBody)+kLensGlsl+"uniform sampler2D tex0; uniform highp sampler3D tex1;\n#define uMap tex0\n"+std::string(IceLook::kGlsl)+Storms::kCliff+Storms::kPaint+kEddies+kDeep,2,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied}; deep.behind=true;
-        ok_=ok_ && deep_.init(dev,"giant inside",deep);
+            (!quality_.face || face_.init(dev,"giant face",{head+weathered(kSheetBlock)+"#define FACE\nuniform sampler2D tex0;\n#define uMap tex0\n"+std::string(IceLook::kGlsl)+Storms::kCliff+Storms::kPaint+kEddies+kSheet,1,1,{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8}})) &&
+            place_.init(dev,"giant air",{std::string(kPlaceGlsl)+weathered(kBody)+kLensGlsl+VolumePass::kAtGlsl+(quality_.strips>1 ? "#define HELD\n" : "")+kPut,2,quality_.strips>1 ? 3 : 1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+        Program::Desc deep{head+kPlaceGlsl+weathered(kBody)+kLensGlsl+"uniform sampler2D tex0; uniform highp sampler3D tex1;\n#define uMap tex0\n"+std::string(IceLook::kGlsl)+Storms::kCliff+Storms::kPaint+kEddies+"#define DEPTHS "+std::to_string(quality_.deep)+"\n"+(quality_.strips>1 ? "#define ASIDE\n" : "")+kDeep,2,1,{quality_.strips>1 ? gfx::PixelFormat::RGBA16F : gfx::PixelFormat::RGBA8},quality_.strips>1 ? gfx::BlendMode::Opaque : gfx::BlendMode::Premultiplied}; deep.behind=true;
+        ok_=ok_ && deep_.init(dev,"giant inside",deep) && (quality_.strips<2 || lay_.init(dev,"giant inside in the picture",{"uniform sampler2D tex0; in vec2 vUv; layout(location=0) out vec4 o; void main(){ vec4 c=texture(tex0,vUv); o=vec4(rtsEncodeScene(c.rgb)*c.a,c.a); }",1,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied}));
         const std::uint32_t none=0; gfx::TextureDesc d; d.width=d.height=1; d.data=&none; d.label="no rings"; none_=dev.createTexture(d);
-        if (!ok_) error_=ball_.error()+sheet_.error()+place_.error()+deep_.error();
+        if (!ok_) error_=ball_.error()+sheet_.error()+face_.error()+place_.error()+deep_.error();
         return ok_ && none_.valid();
     }
     /// dive.json: every planet by its id.
@@ -96,7 +98,7 @@ public:
     /// How many metres one of Jupiter's is there: kOpen, kLow and the clouds are so much larger.
     double unit(int body) const { const auto* p=find(body); return p ? p->look.unit : 1; }
     /// Pictures of the body, owned by the caller.
-    void skin(int body, gfx::TextureHandle map, gfx::TextureHandle rings) { if (auto* p=find(body)) { p->map=map; p->rings=rings; p->fresh=true; } }
+    void skin(int body, gfx::TextureHandle map, gfx::TextureHandle rings) { if (auto* p=find(body)) { if (p->map.id!=map.id) p->ask.fill(true); p->map=map; p->rings=rings; p->fresh=true; } }
 
     /// True: this layer draws the ball, nobody else should.
     bool draws(const Frame& f) const { const auto* p=find(f.body); return ok_ && p && p->map.valid() && f.pixels>30; }
@@ -128,7 +130,7 @@ public:
         const Frame f=counted(*p,true_);
         if (p==planets_.begin()->second.get()) within_=false;
         p->share=p->under=0; if (!draws(f)) { p->seen=false; return; }
-        body(*p,f); p->lens=Lens::of(f);
+        body(*p,f); p->lens=Lens::of(f); if (quality_.face) paint(dev,*p,f);
         const double z=p->z; if (!p->open) { p->seen=false; return; }
         // The noise and the programs are made behind the picture while the planet is still far.
         if (!p->made && !p->failed) { p->made=make(dev,*p); p->failed=!p->made; }
@@ -136,50 +138,63 @@ public:
         const bool built=p->made && p->pass.ready(dev); if (p->pass.broken()) { p->failed=true; error_=p->pass.error(); }
         if (z>5e7) { if (!p->failed) noise_.step(dev,2); p->seen=false; return; }
         asked_=true; if (p->failed || !noise_.step(dev,instant_ ? 1<<30 : 5) || !built) return;
-        { const double low=p->air.decks().back().low-3e4; p->under=p->air.inside().rows.empty() || !deep_.ready(dev) ? 0 : smooth(-low,-low+2.6e5,-z); } if (p->under>=1) { within_=true; p->seen=false; return; }      // nothing of the air is left to see
+        { const double low=p->air.decks().back().low-3e4; p->under=p->air.inside().rows.empty() || !deep_.ready(dev) ? 0 : smooth(-low,-low+2.6e5,-z); } 
+        if (p->under>0 && quality_.strips>1) {      // soft and without edges: a few pixels are enough, a whole picture of it stopped a phone's card
+            const double k=std::sqrt(.013e6/(double(f.width)*f.height)); Frame small=true_; small.width=std::max(2,int(f.width*k)); small.height=std::max(2,int(f.height*k));
+            if (small.width!=insideWide_ || small.height!=insideHigh_ || !inside_.valid()) { drop(dev,inside_); inside_=target(dev,insideWide_=small.width,insideHigh_=small.height,gfx::PixelFormat::RGBA16F,false,"giant inside"); }
+            if (inside_.valid() && openTargets(dev,{inside_},true,true)) { inside(dev,*p,small); dev.endPass(); }
+        }
+        if (p->under>=1) { within_=true; p->seen=false; return; }      // nothing of the air is left to see
+        if (quality_.face && (z>=kTop || !lies(*p))) { p->seen=false; return; }      // paint() lays the sheets, stroke by stroke; until then the ball is what is seen
         if (z>=kTop) { if (z<4e6) { if (p->fresh) { for (bool& l:p->laid) l=false; p->fresh=false; } spread(dev,*p,false); } p->seen=false; return; }      // the sheets are laid on the way, one a frame
-        within_=true; spread(dev,*p,p->fresh || instant_ || (!p->seen && !lies(*p))); p->fresh=false;
+        within_=true; if (!quality_.face) spread(dev,*p,p->fresh || instant_ || (!p->seen && !lies(*p))); p->fresh=false;
+        // On a phone one march takes several frames: what it is asked with stays as it was when it began.
+        if (!p->seen || p->pass.begins()) {
         if (!p->seen) p->well=planet::normalize(f.eye);
         block(*p,f);
-        VolumePass::Shot s; s.lens=p->lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>3e5;
-        const double k=std::min(.5,std::sqrt(quality_.pixels*effort_/(double(f.width)*f.height))); s.width=std::max(2,int(std::ceil(f.width*k))); s.height=std::max(2,int(std::ceil(f.height*k))); s.steps=int(quality_.steps*(.6+.4*effort_)*(p->storm.within() ? 1.5 : 1));      // a torn wall far away takes more steps, or it is full of holes
+        VolumePass::Shot& s=p->shot; s={}; s.strips=instant_ ? 1 : quality_.strips; s.lens=p->lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>3e5;
+        const double k=std::min(.5,std::sqrt(quality_.pixels*effort_/(double(f.width)*f.height))); s.width=std::max(2,int(std::ceil(f.width*k))); s.height=std::max(2,int(std::ceil(f.height*k))); s.steps=int(quality_.steps*(.6+.4*effort_)*(p->storm.within() && quality_.strips<2 ? 1.5 : 1));      // a torn wall far away takes more steps, or it is full of holes
+        p->eye=f.eye; p->seen=true;
+        }
+        VolumePass::Shot& s=p->shot;
         bool drawn=false;
         for (int i=instant_ ? 14 : 1;i>0;--i) {
             drawn=p->pass.draw(dev,noise_,s,[&] { dev.setTexture(1,p->table); dev.setTexture(2,p->rings.valid() ? p->rings : none_); for (int j=0;j<kSheets;++j) dev.setTexture(3+j,p->sheets[j]); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.setUniforms(2,&p->storm,sizeof(p->storm)); });
             s.move={}; s.reset=false;
         }
         if (!drawn) return;
-        p->eye=f.eye; p->seen=true; p->share=1-smooth(7e5,kTop,z);
+        p->share=1-smooth(7e5,kTop,z);
     }
     /// The ball and its air, drawn first on the way to a giant: they take a sixth to a quarter of a second each.
     void heavy(std::vector<gfx::PipelineHandle>& to) const override { if (ok_) { to.push_back(ball_.pipeline()); to.push_back(place_.pipeline()); } }
-    bool dress(gfx::Device& dev, const Frame&, std::size_t k) override { (k ? place_ : ball_).use(dev); dev.setTexture(0,none_); dev.setTexture(1,none_); return true; }
+    bool dress(gfx::Device& dev, const Frame&, std::size_t k) override { (k ? place_ : ball_).use(dev); dev.setTexture(0,none_); dev.setTexture(1,none_); if (quality_.face && !k) for (int i=3;i<7;++i) dev.setTexture(i,none_); return true; }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const Planet* p=find(f.body); if (!p || !draws(f) || p->share>=1) return;
-        ball_.use(dev); dev.setTexture(0,p->map); dev.setTexture(1,p->rings.valid() ? p->rings : none_); if (noisy_) dev.setTexture(2,noise_.body()); put(dev,*p,f,true); dev.draw(3);
+        ball_.use(dev); dev.setTexture(0,p->map); dev.setTexture(1,p->rings.valid() ? p->rings : none_); if (noisy_) dev.setTexture(2,noise_.body()); put(dev,*p,f,true);
+        if (quality_.face) {
+            struct { float4 at[kFaces], east[kFaces], north[kFaces]; } u{}; for (int i=0;i<kFaces;++i) { const auto& q=p->faces[i]; dev.setTexture(3+i,q.there ? q.map : none_); dev.setTexture(5+i,q.there ? q.rise : none_); u.at[i]=pack(q.at.at,q.there ? q.half : 0); u.east[i]=pack(q.at.east); u.north[i]=pack(q.at.north); }
+            dev.setUniforms(2,&u,sizeof u);
+        }
+        dev.draw(3);
     }
     void blend(gfx::Device& dev, const Frame& f) override {
         const Planet* p=find(f.body); if (!p || !draws(f)) return;
-        if (p->under<1) { place_.use(dev); dev.setTexture(0,p->share>0 ? p->pass.color() : none_); dev.setTexture(1,p->share>0 ? p->pass.far() : none_); put(dev,*p,f); dev.draw(3); }
+        if (p->under<1) { place_.use(dev); dev.setTexture(0,p->share>0 ? p->pass.color() : none_); dev.setTexture(1,p->share>0 ? p->pass.far() : none_); put(dev,*p,f); if (quality_.strips>1) dev.setUniforms(2,&p->pass.shown(),sizeof(VolumePass::View)); dev.draw(3); }
         if (p->under<=0) return;
-        // Below the last clouds and the first glow: hydrogen as a liquid, as a metal, and the core that has no edge.
-        const auto& in=p->air.inside(); const double R=p->look.radius; const auto heat=[&](double r) { return float(p->air.reading((r-1)*R,R).kelvin); }; Planet q; q.look=p->look; q.body=p->body; q.lens=p->lens; q.share=p->under; q.z=p->z;
-        q.body.light={heat(.975),heat(in.metal),heat(in.core),heat(0)}; q.body.rings={float(in.metal),float(in.core),float(std::fmod(f.seconds,3600.)),in.ice ? 1.f : 0.f}; q.body.detail={.02f,.1f,1.4f,1.f}; q.body.glow={float(std::lerp(.22,1.,smooth(450,1000,p->air.at(p->z).kelvin))),0,0,0}; q.body.weather.storm={1,1,0,0}; q.body.weather.ice={};
-        static constexpr float tones[4][3]={{.20f,.085f,.035f},{.045f,.075f,.12f},{.86f,.74f,.55f},{.80f,.80f,.78f}}; for (int i=0;i<4;++i) q.body.weather.tones[i]={tones[i][0],tones[i][1],tones[i][2],i ? 0 : p->weather.tones[0].w};
-        deep_.use(dev); dev.setTexture(0,p->map); dev.setTexture(1,noise_.body()); put(dev,q,f); dev.draw(3);
+        if (quality_.strips<2) inside(dev,*p,f); else if (inside_.valid()) { lay_.use(dev); dev.setTexture(0,inside_); dev.draw(3); }
     }
-    double ready() const override { return std::exchange(asked_,false) && !noise_.ready() ? noise_.share() : 1; }
+    double ready() const override { return std::exchange(asked_,false) && !noise_.ready() ? noise_.share() : std::exchange(paints_,false) ? .9 : 1; }
     /// The squares around the eye, 25 MB: nobody is over this giant any more.
     void rest(gfx::Device& dev, int body) override {
-        if (auto* p=find(body)) { for (auto& s:p->sheets) drop(dev,s); for (bool& l:p->laid) l=false; p->seen=false; p->fresh=true; }
+        if (auto* p=find(body)) { for (auto& s:p->sheets) drop(dev,s); for (auto& q:p->faces) { drop(dev,q.map); drop(dev,q.rise); q.there=false; } for (auto& t:p->spare) drop(dev,t); p->job=-1; for (bool& l:p->laid) l=false; p->seen=false; p->fresh=true; }
     }
     void shutdown(gfx::Device& dev) override {
-        for (auto& [i,p]:planets_) { drop(dev,p->table); for (auto& s:p->sheets) drop(dev,s); p->pass.shutdown(dev); }
-        planets_.clear(); drop(dev,none_); noise_.shutdown(dev); ball_.shutdown(dev); sheet_.shutdown(dev); place_.shutdown(dev); deep_.shutdown(dev); ok_=false;
+        for (auto& [i,p]:planets_) { drop(dev,p->table); for (auto& s:p->sheets) drop(dev,s); for (auto& q:p->faces) { drop(dev,q.map); drop(dev,q.rise); } for (auto& t:p->spare) drop(dev,t); p->pass.shutdown(dev); }
+        planets_.clear(); drop(dev,none_); noise_.shutdown(dev); ball_.shutdown(dev); sheet_.shutdown(dev); face_.shutdown(dev); lay_.shutdown(dev); drop(dev,inside_); place_.shutdown(dev); deep_.shutdown(dev); ok_=false;
     }
 
 private:
-    static constexpr int kSheets=3; static constexpr double kTop=1.45e6, kDark=6e5;
+    static constexpr int kSheets=3, kFaces=2; int insideWide_=0, insideHigh_=0; static constexpr double kTop=1.45e6, kDark=6e5;
     static constexpr double kHalf[kSheets]={16384e3,4096e3,1024e3};                  // half sides of the sheets, m
     static constexpr double kScale=45e3;            // how high the air of the largest planets here may stand before it counts in longer lengths, m
     static constexpr double kPeriod[6]={260e3,74e3,21e3,6100,1750,500};                          // of the noise, m
@@ -190,15 +205,17 @@ private:
         float4 up, east, north, star, hub, lid, band, share, well, bolt, po[kSheets], pe[kSheets], pn[kSheets], no[6], deck[5], tint[5], wide[5], sharp;
     };
     struct Frame3 { Vec at, up, east, north; };
+    struct Square { gfx::TextureHandle map, rise; Frame3 at; double half=0; bool there=false; };      // half: of the side, radii
     struct Planet {
         std::string id; GiantLook look; Weather weather{}; double sunlight=1; GiantAir air; bool open=false, made=false, failed=false, seen=false, fresh=true;
         gfx::TextureHandle map, rings, table, sheets[kSheets]; Frame3 anchors[kSheets]; bool laid[kSheets]{};
-        VolumePass pass; Block block{}; Storms::Near storm{}; Body body{}; Lens lens; Vec eye, well; double z=0, share=0, under=0;
+        Square faces[kFaces]; gfx::TextureHandle spare[3]; int job=-1, row=0; Frame3 to; double span=0; std::array<bool,kFaces+kSheets> ask{};      // what is being painted: a face, then a sheet; its next row, place and half side; ask: painted from another map
+        VolumePass pass; VolumePass::Shot shot; Block block{}; Storms::Near storm{}; Body body{}; Lens lens; Vec eye, well; double z=0, share=0, under=0;
         double from=0, until=0; Vec bolt;                                                        // the present flash
     };
-    GiantQuality quality_; double effort_=1; bool ok_=false, instant_=false, within_=false; mutable bool asked_=false; std::string error_;
+    GiantQuality quality_; double effort_=1; bool ok_=false, instant_=false, within_=false; mutable bool asked_=false, paints_=false; std::string error_;
     aiverse::Json book_; std::map<int,std::unique_ptr<Planet>> planets_;
-    Noise noise_; bool noisy_=false; Program ball_, sheet_, place_, deep_; gfx::TextureHandle none_; std::uint32_t dice_=77;
+    Noise noise_; bool noisy_=false; Program ball_, sheet_, face_, lay_, place_, deep_; gfx::TextureHandle none_, inside_; std::uint32_t dice_=77;
 
     Planet* find(int i) const { const auto k=planets_.find(i); return k==planets_.end() ? nullptr : k->second.get(); }
     void open(Planet& p) { if (p.open || !book_.has(p.id)) return; p.open=p.air.open(book_[p.id],p.sunlight); if (!p.open) error_="giants: "+p.id+" has no profile"; }
@@ -249,14 +266,43 @@ private:
         for (int i=0;i<kSheets;++i) if (!p.laid[i] || planet::length(p.anchors[i].at-g.at)>kHalf[i]/p.look.radius*.5) return false;
         return true;
     }
+    /// Phones: the eddies cost a card like an Adreno 610 two microseconds a pixel, a second for a whole picture. They are painted once, a few rows a frame, on a square over
+    /// the whole side one sees and on a closer one, below that on the sheets of the clouds; the square on show changes only when the new one is whole.
+    void paint(gfx::Device& dev, Planet& p, const Frame& f) {
+        if (f.pixels<100) return; const Frame3 g=stand(p,planet::normalize({p.body.eye.x,p.body.eye.y,p.body.eye.z})); const double z=p.z/p.look.radius;
+        // The closer square is as wide as the picture on the ground, in steps of two.
+        const double sees=z*std::hypot(p.lens.wide[0],p.lens.wide[1])*1.25, close=sees<.6 ? std::max(std::exp2(std::ceil(std::log2(sees))),1./64) : 0;
+        const auto wide=[&](int k) { return k==0 ? 1. : k==1 ? close : kHalf[k-kFaces]/p.look.radius; };
+        for (int left=instant_ ? 64*(kFaces+kSheets) : 1;left>0;--left) {
+            if (p.job<0) {
+                const bool low=p.open && p.made && p.z<4e6; double worst=1;
+                const auto want=[&](int k) { if (!wide(k) || (k>=kFaces && !low)) return 0.; const bool face=k<kFaces; if (face && p.seen && p.z<7e5) return 0.; const bool there=face ? p.faces[k].there : p.laid[k-kFaces]; const double l=wide(k);
+                    if (!there) return (face ? 100. : p.z<kTop ? 200. : 90.)-k; if (face && std::fabs(p.faces[k].half/l-1)>.01) return 50.; if (p.ask[std::size_t(k)]) return 40.-k;
+                    return planet::length((face ? p.faces[k].at : p.anchors[k-kFaces]).at-g.at)/(l*(face ? .14 : .16)); };
+                for (int k=0;k<kFaces+kSheets;++k) if (const double w=want(k); w>worst) { worst=w; p.job=k; }
+                if (p.job<0) return; p.row=0; p.to=g; p.span=wide(p.job); p.ask[std::size_t(p.job)]=false;
+            }
+            paints_=true; const bool face=p.job<kFaces; const int side=face ? quality_.face : quality_.sheet; auto& spare=p.spare[face ? 0 : 1]; auto& rise=p.spare[2];
+            if (!spare.valid()) spare=target(dev,side,side,face ? gfx::PixelFormat::RGBA8 : gfx::PixelFormat::RGBA16F,false,"giant square"); if (face && !rise.valid()) rise=target(dev,side,side,gfx::PixelFormat::RGBA8,false,"giant slopes");
+            if (!spare.valid() || (face && !rise.valid()) || !(face ? openTargets(dev,{spare,rise},p.row==0,true) : openTargets(dev,{spare},p.row==0,true))) { p.job=-1; return; }
+            const int rows=instant_ ? side : std::max(4,quality_.stroke/side); dev.setScissor({0,p.row,side,std::min(rows,side-p.row)}); square(dev,p,p.to,p.span,face ? std::max(p.span/side*2,2*p.lens.wide[1]/f.height*z*.8) : 0);      // no finer than a pixel is just now
+            dev.setScissor({}); dev.endPass(); p.row+=rows;
+            if (p.row<side) continue;
+            if (face) { auto& q=p.faces[p.job]; std::swap(q.map,spare); std::swap(q.rise,rise); q.at=p.to; q.half=p.span; q.there=true; } else { const int i=p.job-kFaces; std::swap(p.sheets[i],spare); p.anchors[i]=p.to; p.laid[i]=true; }
+            p.job=-1;
+        }
+    }
+    void square(gfx::Device& dev, const Planet& p, const Frame3& g, double half, double pixel) {
+        const auto& k=p.look; struct { float4 at, up, east, north, detail; Weather weather; } u{pack(g.at,1-k.flat),pack(g.up,half),pack(g.east,pixel),pack(g.north),{float(k.detail[0]),float(k.detail[1]),float(k.detail[2]),float(k.gain)},p.weather};
+        (pixel>0 ? face_ : sheet_).use(dev); dev.setTexture(0,p.map); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
+    }
     // The sheets the eye has left are drawn anew, one or two a frame.
     void spread(gfx::Device& dev, Planet& p, bool all) {
         const Vec d=planet::normalize({p.body.eye.x,p.body.eye.y,p.body.eye.z}); const Frame3 g=stand(p,d); int left=all ? kSheets : p.seen ? 2 : 1;
         for (int i=0;i<kSheets && left;++i) {
             const double l=kHalf[i]/p.look.radius; if (!all && p.laid[i] && planet::length(p.anchors[i].at-g.at)<l*.16) continue;
             --left; p.anchors[i]=g; p.laid[i]=true; if (!openTargets(dev,{p.sheets[i]},true,true)) { p.laid[i]=false; continue; }
-            const auto& k=p.look; struct { float4 at, up, east, north, detail; Weather weather; } u{pack(g.at,1-k.flat),pack(g.up,l),pack(g.east),pack(g.north),{float(k.detail[0]),float(k.detail[1]),float(k.detail[2]),float(k.gain)},p.weather};
-            sheet_.use(dev); dev.setTexture(0,p.map); dev.setUniforms(0,&u,sizeof u); dev.draw(3); dev.endPass();
+            square(dev,p,g,l,0); dev.endPass();
         }
     }
     /// What stands between the eye and the star, optical depth straight up: haze with clear hydrogen, clouds, how rarely they
@@ -307,6 +353,14 @@ private:
         }
         const double t=now-p.from; if (t<0) return {}; const double k=std::exp(-t*std::lerp(9.,5.,dark))+(t>.16 ? .7*std::exp(-(t-.16)*14) : 0);
         return pack(p.bolt-f.eye,k*std::lerp(54.,7.,dark)/std::max(expose,.5));
+    }
+    void inside(gfx::Device& dev, const Planet& p_, const Frame& f) const {
+        const Planet* p=&p_;
+        // Below the last clouds and the first glow: hydrogen as a liquid, as a metal, and the core that has no edge.
+        const auto& in=p->air.inside(); const double R=p->look.radius; const auto heat=[&](double r) { return float(p->air.reading((r-1)*R,R).kelvin); }; Planet q; q.look=p->look; q.body=p->body; q.lens=p->lens; q.share=p->under; q.z=p->z;
+        q.body.light={heat(.975),heat(in.metal),heat(in.core),heat(0)}; q.body.rings={float(in.metal),float(in.core),float(std::fmod(f.seconds,3600.)),in.ice ? 1.f : 0.f}; q.body.detail={.02f,.1f,1.4f,1.f}; q.body.glow={float(std::lerp(.22,1.,smooth(450,1000,p->air.at(p->z).kelvin))),0,0,0}; q.body.weather.storm={1,1,0,0}; q.body.weather.ice={};
+        static constexpr float tones[4][3]={{.20f,.085f,.035f},{.045f,.075f,.12f},{.86f,.74f,.55f},{.80f,.80f,.78f}}; for (int i=0;i<4;++i) q.body.weather.tones[i]={tones[i][0],tones[i][1],tones[i][2],i ? 0 : p->weather.tones[0].w};
+        deep_.use(dev); dev.setTexture(0,p->map); dev.setTexture(1,noise_.body()); put(dev,q,f); dev.draw(3);
     }
     void put(gfx::Device& dev, const Planet& p, const Frame& true_, bool ball=false) const {
         const Frame f=counted(p,true_);
@@ -394,12 +448,32 @@ vec2 topAt(vec3 p,float a,float w,float calm){
   float fine=textureLod(tex2,GC*p/21e3,max(log2(w/164.),0.)).g-.476; mid-=fine*.45; float shut=smoothstep(.05,1.15,c+(mid-.5)*1.1);
   return vec2(bMore.z*(.14*a+(1.-calm)*(.30*(crest-.5)+stir*.54*(mid-.5)+.46*up*smoothstep(.2,.7,crest)))+shut*mix(.22,1.,smoothstep(.30,.95,c+(mid-.5)*.8))*bMore.z*1.1,shut); }
 )";
+    // What a phone draws instead of eddies(): the squares painted before, and where none reaches the plain map with a few folds.
+    static constexpr const char* kPainted=R"(
+uniform sampler2D tex3,tex4,tex5,tex6;
+layout(std140) uniform U2 { vec4 fAt[2],fEast[2],fNorth[2]; };
+float reach(int i,vec3 p,out vec2 uv){ vec3 v=p-fAt[i].xyz; vec2 a=vec2(dot(v,fEast[i].xyz),dot(v,fNorth[i].xyz))/max(fAt[i].w,1e-6); uv=a*.5+.5; return fAt[i].w>0.?smoothstep(.04,.16,dot(p,cross(fEast[i].xyz,fNorth[i].xyz)))*smoothstep(1.,.92,max(abs(a.x),abs(a.y))):0.; }
+vec4 face(int i,vec3 n,vec4 c,vec2 r,inout vec3 slope,float s){ vec3 up=cross(fEast[i].xyz,fNorth[i].xyz); r=(r-.5)*12.; float x=dot(n,up); vec3 v=fEast[i].xyz*r.x+fNorth[i].xyz*r.y-up*(dot(n,fEast[i].xyz)*r.x+dot(n,fNorth[i].xyz)*r.y)/max(x,.15); slope=mix(slope,v,s); return vec4(c.rgb*c.rgb,(c.a-.5)*3.2); }
+vec4 painted(vec3 p,vec3 n,float w,out vec3 slope){
+  vec2 u0,u1; float s0=reach(0,p,u0),s1=reach(1,p,u1); slope=vec3(0.); vec4 k=vec4(0.);
+  if(s0<1.){ vec3 q=p; float l=uDetail.x*mix(1.,3.4,uStorm.x),a=1.,h=0.; for(int i=0;i<3;i++){ float f=smoothstep(1.4*w,3.5*w,l); if(f<=0.) break; vec4 e=noised(q/l,uint(i+11)); q+=cross(n,e.yzw)*l*.2*f; h+=e.x*a*f; l*=.53; a*=.76; }
+    q=normalize(q); float lat=asin(clamp(q.y,-1.,1.)); lat=atan(tan(lat)/(uFlat*uFlat)); k=vec4(lin(textureLod(uMap,vec2(atan(-q.z,q.x)/6.2831853+.5,.5-lat/3.14159265),max(log2(w*.16*float(textureSize(uMap,0).x)),0.)).rgb),h); k.rgb*=1.+uDetail.y*h; }
+  else s0=1.;
+  if(s0>0.)k=mix(k,face(0,n,textureLod(tex3,u0,0.),textureLod(tex5,u0,0.).xy,slope,s0),s0);
+  if(s1>0.)k=mix(k,face(1,n,textureLod(tex4,u1,0.),textureLod(tex6,u1,0.).xy,slope,s1),s1);
+  eddyFrom=normalize(p); return k; }
+)";
     static constexpr const char* kBall=R"(
 layout(location=0) out vec4 o;
 void main(){
   vec3 d=lensRay(vUv), e=vec3(bEye.x,bEye.y/uFlat,bEye.z), g=vec3(d.x,d.y/uFlat,d.z); float a=dot(g,g), b=dot(e,g), q=b*b-a*bSun.w; if(q<0.||b>0.||bSun.w<=0.) discard; float t=bSun.w/(-b+sqrt(q));
   vec3 p=bEye.xyz+d*t, n=normalize(vec3(p.x,p.y/(uFlat*uFlat),p.z)), sl; float mu=max(-dot(n,d),0.), m0=dot(n,bSun.xyz), w=uPix*t/max(sqrt(mu),.12);
-  vec4 k=eddies(p,n,w,sl); vec3 c=k.rgb*(1.+uDetail.y*k.w); if(uIce.x>0.) c*=mix(iceShade(n,bSun.xyz,m0,w),1.,stormOwn); 
+#ifdef PAINTED
+  vec4 k=painted(p,n,w,sl); vec3 c=k.rgb;
+#else
+  vec4 k=eddies(p,n,w,sl); vec3 c=k.rgb*(1.+uDetail.y*k.w);
+#endif
+  if(uIce.x>0.) c*=mix(iceShade(n,bSun.xyz,m0,w),1.,stormOwn); 
   // High up the eddies themselves stand out, softly: billows drawn out along them, lit from the side. Lower down the single clouds come.
   vec3 px=dFdx(p),py=dFdy(p),qx=dFdx(eddyFrom),qy=dFdy(eddyFrom);
   if(bMore.z>0.&&uIce.x<=0.){ float along=t*bLight.w/max(sqrt(mu),.12),soft=(1.-smoothstep(5e6,2.2e7,along))*mix(.45,1.,uStorm.y);
@@ -431,7 +505,7 @@ void main(){
   vec3 d0=lensRay(vUv),e=vec3(bEye.x,bEye.y/uFlat,bEye.z),d=vec3(d0.x,d0.y/uFlat,d0.z); d/=length(d); float r0=length(e); vec3 up=e/max(r0,1e-4),L=vec3(0.); float T=1.,time=bRings.z;
   vec2 sea=cut(e,d,bRings.x),core=cut(e,d,bRings.y); bool over=r0>bRings.x,above=r0>bRings.y; float ts=over?sea.x:sea.y,tc=above?core.x:core.y; if(ts<=0.) ts=1e9; if(tc<=0.||tc>1e8) tc=1e9; if(!over&&ts<1e8) ts=ts;
   float near=min(abs(r0-bRings.x),abs(r0-bRings.y)),jit=fract(52.9829189*fract(dot(gl_FragCoord.xy+time*vec2(47.,17.),vec2(.06711056,.00583715)))),t=.0006*(1.+.125*jit); bool doneSea=ts>1e8,doneCore=tc>1e8;
-  for(int i=0;i<56;i++){ float dt=max(t*.125,.0008); vec3 p=e+d*t; float r=length(p); if(t>.02&&r>.965){ float a=1.-exp(-smoothstep(.965,.992,r)*dt*90.); L+=T*a*vec3(.30,.085,.02); T*=1.-a; }
+  for(int i=0;i<DEPTHS;i++){ float dt=max(t*7./float(DEPTHS),.0008); vec3 p=e+d*t; float r=length(p); if(t>.02&&r>.965){ float a=1.-exp(-smoothstep(.965,.992,r)*dt*90.); L+=T*a*vec3(.30,.085,.02); T*=1.-a; }
     if(T<.015) break;
     if(!doneSea&&t+dt>ts){ doneSea=true; float open,soft; vec3 q=e+d*ts,c=skin(q,d,bRings.x,ts,true,open,soft); float a=soft*(over?.80:.55)*smoothstep(0.,.02,ts)*(1.-.35*open); L+=T*a*c; T*=1.-a; }
     if(!doneCore&&t+dt>tc){ doneCore=true; float open,soft; vec3 q=e+d*tc,c=skin(q,d,bRings.y,tc,false,open,soft); float a=soft*(above?.97:.6)*smoothstep(0.,.03,tc); L+=T*a*c; T*=1.-a; }
@@ -444,13 +518,24 @@ void main(){
   // Helium that hydrogen no longer holds: drops, near and far. In the ice giants perhaps carbon, as diamonds.
   float rain=(bRings.w>.5?smoothstep(.66,.56,r0):smoothstep(bRings.x+.02,bRings.x-.01,r0))*smoothstep(bRings.y,bRings.y+.05,r0); if(rain>0.){ vec3 a=normalize(cross(up,abs(up.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),b=cross(up,a); float ele=dot(d,up),flat_=max(length(d-up*ele),.05),az=atan(dot(d,b),dot(d,a));
     for(int k=0;k<4;k++){ float far=1.+1.7*float(k),n=26.*far; vec2 c=vec2(az*n/6.2831853*6.,ele/flat_*n*.35+time*(1.1-.12*float(k))*2.); c.y+=r01(hash(ivec3(int(floor(c.x)),k,3),79u))*7.; ivec2 g=ivec2(floor(c)); uint h=hash(ivec3(g,k),77u); vec2 f=fract(c)-vec2(.2+.6*r01(h),.5); float drop=smoothstep(.10,.0,abs(f.x))*smoothstep(.42,.0,abs(f.y))*step(r01(h*17u),.20); L+=vec3(1.,.93,.78)*drop*rain*.30/far*smoothstep(.05,.4,flat_); } }
-  o=vec4(rtsEncodeScene(L*.62*bGlow.x)*bMore.x,bMore.x); }      // the first glow is faint
+#ifdef ASIDE
+  o=vec4(L*.62*bGlow.x,bMore.x);
+#else
+  o=vec4(rtsEncodeScene(L*.62*bGlow.x)*bMore.x,bMore.x);
+#endif
+}      // the first glow is faint
 )";
     static constexpr const char* kSheetBlock="layout(std140) uniform U0 { vec4 sAt,sUp,sEast,sNorth,uDetail; WEATHER };\n#define uFlat sAt.w\nin vec2 vUv;\n";
     static constexpr const char* kSheet=R"(
 layout(location=0) out vec4 o;
+#ifdef FACE
+layout(location=1) out vec4 o1;
+#endif
 void main(){ vec2 v=vUv*2.-1.; vec3 s=sAt.xyz+(sEast.xyz*v.x+sNorth.xyz*v.y)*sUp.w, e=vec3(s.x,s.y/uFlat,s.z), g=vec3(sUp.x,sUp.y/uFlat,sUp.z); float a=dot(g,g), b=dot(e,g), c=dot(e,e)-1., q=max(b*b-a*c,0.); vec3 p=s+sUp.xyz*((-b+sqrt(q))/a), n=normalize(vec3(p.x,p.y/(uFlat*uFlat),p.z)), sl;
-  vec4 k=eddies(p,n,sUp.w/(SHEET*.5),sl); vec3 dye=k.rgb*(1.+uDetail.y*k.w);
+  vec4 k=eddies(p,n,sEast.w>0.?sEast.w:sUp.w/(SHEET*.5),sl); vec3 dye=k.rgb*(1.+uDetail.y*k.w);
+#ifdef FACE
+  o=vec4(sqrt(clamp(dye,0.,1.)),k.w/3.2+.5); o1=vec4(dot(sl,sEast.xyz),dot(sl,sNorth.xyz),0.,0.)/12.+.5; }
+#else
   // Among the clouds the eye has no other band beside it to compare with: how this place differs from the planet's mean is told louder there. A zone is where gas rises, a belt where it sinks:
   // the clouds stand higher and closer in the one, lower and with gaps in the other.
   // Both come from the plain map, equally coarse for every square: asked of the folded colour, a cloud would change when another square takes its place.
@@ -459,16 +544,23 @@ void main(){ vec2 v=vUv*2.-1.; vec3 s=sAt.xyz+(sEast.xyz*v.x+sNorth.xyz*v.y)*sUp
     float lum=dot(here,w3),b=dot(mean,w3),band=log2(lum/b); bool made=uTones[0].w>0.;
     dye*=pow(clamp(here/lum/(mean/b),vec3(.2),vec3(5.)),vec3(made?1.8:.25))*exp2(clamp(made?.6*tanh(band*3.):.2*tanh(band*3.),-1.,1.))*(made?clamp(pow(.34/b,.7),1.,3.):1.); k.w=clamp(k.w*(made?.8:1.)+(made?.7:.2)*tanh(band*(made?3.:1.5)),-1.,1.); }
   o=vec4(dye*uDetail.w,k.w); }
+#endif
 )";
     // Into the picture: the volume, as the eye sees it that has got used to the dark, and from afar the air over the rim.
     static constexpr const char* kPut=R"(
 uniform sampler2D tex0; uniform highp sampler2D tex1; layout(location=0) out vec4 o;
+#ifdef HELD
+layout(std140) uniform U2 { vec4 hLens,hX,hY,hZ,hClip,hMore; };      // the clouds are of a moment ago: they stay where they were seen, however the eyes have turned since
+vec2 seenAt(vec3 d){ float k=max(-dot(d,hZ.xyz),1e-3); return clamp((vec2(dot(d,hX.xyz),dot(d,hY.xyz))/k/hLens.xy+hLens.zw)*.5+.5,0.,1.); }
+#else
+#define seenAt(d) vUv
+#endif
 void main(){
   vec3 d=lensRay(vUv), e=vec3(bEye.x,bEye.y/uFlat,bEye.z), g=vec3(d.x,d.y/uFlat,d.z); float a=dot(g,g), b=dot(e,g), q=b*b-a*bSun.w; bool ball=bSun.w>0.?q>0.&&b<0.:b<0.; vec3 L=vec3(0.); float A=0., away=-1.;
   if(!ball&&b<0.&&bSun.w>0.){ vec3 m=e-g*(b/a); float h=length(m)-1., k=exp(-h/bHaze.w), s=dot(normalize(m),bSun.xyz); L=bHaze.rgb*k*smoothstep(-.12,.35,s)*.55; A=k*.9;
     if(bRings.y>0.&&abs(d.y)>1e-5){ float t=-bEye.y/d.y, r=length(bEye.xz+d.xz*t); if(t>0.&&t<-b/a&&r>bRings.x&&r<bRings.y){ L*=.1; A*=.1; } } }      // the rings pass before the rim
-  if(bMore.x>0.){ float t; vec4 v=volumeAt(tex0,tex1,vUv,1e30,t); away=t;
-    if(bTone.z>0.){ vec2 px=1./vec2(textureSize(tex0,0)); vec4 m=vec4(0.); for(int k=0;k<16;k++){ float r=float(k)*2.39996; m+=texture(tex0,vUv+vec2(cos(r),sin(r))*sqrt(float(k)+.5)*px); } v=mix(v,m/16.,bTone.z); }   // glowing gas has no edges
+  if(bMore.x>0.){ float t; vec2 at=seenAt(d); vec4 v=volumeAt(tex0,tex1,at,1e30,t); away=t;
+    if(bTone.z>0.){ vec2 px=1./vec2(textureSize(tex0,0)); vec4 m=vec4(0.); for(int k=0;k<16;k++){ float r=float(k)*2.39996; m+=texture(tex0,at+vec2(cos(r),sin(r))*sqrt(float(k)+.5)*px); } v=mix(v,m/16.,bTone.z); }   // glowing gas has no edges
     v.a=max(v.a-.012,0.)*1.0122; float sky=dot(v.rgb,vec3(.33)); vec3 S=vec3(0.); if(!ball){ vec3 up=normalize(vec3(bEye.x,bEye.y/uFlat/uFlat,bEye.z)); float mu=dot(d,up),X=1./sqrt(mu*mu+bVeil.w)*(mu<0.?3.:1.);
       // The star is a million times brighter than a sky: through haze its disc stays sharp until the air stops all but one part in ten thousand, then a glow is left, under closed clouds nothing.
       float c=dot(d,bSun.xyz),open=pow(max(bVeil.z,1e-4),X)*smoothstep(.55,.95,v.a),thin=bVeil.x*X,far=mix(exp(-min(bVeil.y*X,60.)),1.,bVeil.y>0.?open:1.),T=exp(-min(thin,60.))*far,mark=smoothstep(.9990,.9999,c),wide=.0006+.010*min(thin*thin*.02,3.);
