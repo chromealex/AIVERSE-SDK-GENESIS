@@ -137,7 +137,8 @@ public:
         visit_=now_;
         const Lens lens=Lens::of(f);
         SeaLife::View v; v.eye=f.eye; v.radius=level; v.look=lens.z*-1; v.bed=sea_.bed(f.eye);
-        if (const double own=bedHeight(planet::normalize(f.eye)); own<-1.2) v.bed=own;      // the ground that is drawn; the sea's own sheet of depths comes later v.sst=surfaceC(planet::normalize(f.eye)); v.seconds=f.seconds; v.dt=f.dt; v.still=instant_; v.phone=phone_;
+        if (const double own=bedHeight(planet::normalize(f.eye)); own<-1.2) v.bed=own;      // the ground that is drawn: the sheet of depths the sea keeps for its waves may still hold the coarse mountain there
+        v.sst=surfaceC(planet::normalize(f.eye)); v.seconds=f.seconds; v.dt=f.dt; v.still=instant_; v.phone=phone_;
         if (sea_.model().locked) v.solarHigh=std::asin(std::clamp(planet::dot(planet::normalize(f.eye),f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z)),-1.,1.))*180/planet::kPi;
         v.pixels=f.height/(2*double(lens.wide[1])); shed(dev,v.bed>-1.2 && high>0 ? 0 : phone_ ? 60e6 : 160e6,30);         // over dry land nobody waits for them
         if (v.bed<-1.2 && high<kNearSea*std::min(1.,-v.bed/40+.1)) { load(v,high<150); v.sst=surfaceC(planet::normalize(f.eye)); }
