@@ -65,7 +65,7 @@ public:
         std::sort(near.begin(),near.end(),[](const Drawn& a, const Drawn& b) { return a.distance<b.distance; });
         for (auto& [k,b]:book_) b->level=-1;
         for (auto& n:near) {
-            auto& i=one_[n.isle]; auto& b=*i.body; int level=0; for (int l=1;l<(lean_ ? 3 : 4);++l) if (planet::isleStep(b.shape.thick(),l-1)/n.distance/pixel>(lean_ ? 5. : 3.)) level=l;
+            auto& i=one_[n.isle]; auto& b=*i.body; int level=0; for (int l=1;l<(lean_ ? 3 : 4);++l) if (planet::isleStep(b.shape,l-1)/n.distance/pixel>(lean_ ? 5. : 3.)) level=l;
             if (b.level>=level) level=b.level; else if (level==3 && fine>=3) level=2;     // the nearest of a form asks for the finest mesh, the others take it as it is
             if (b.level<level) { if (level==3) ++fine; for (int l=0;l<=level;l+=std::max(1,level)) { const bool counts=n.distance<16000 && n.seen; wanted+=counts; if (b.mesh[l].count || b.mesh[l].none) { have+=counts; continue; } needs_.push_back({body_,planet::isleTile(b.of,l),(l ? 1 : 4)*b.of.radius/(n.distance+100)*(n.seen ? 3 : 1)}); } b.level=level; }
             int best=-1; for (int l=level;l>=0 && best<0;--l) if (b.mesh[l].count) best=l; for (int l=level+1;l<4 && best<0;++l) if (b.mesh[l].count) best=l;
@@ -73,6 +73,8 @@ public:
         }
         for (auto& [k,b]:book_) for (int l=1;l<4;++l) if (b->mesh[l].count && f.seconds-b->used[l]>Frame::kIdle) drop(dev,b->mesh[l]);
         share_=wanted ? double(have)/wanted : 1; for (const auto& [k,c]:cells_) if (!c.here && c.off<15000) share_=std::min(share_,.5);
+        // Few at a time: a mesh takes a worker for up to a second, and the ground waits for the same ones.
+        if (const std::size_t most=lean_ ? 2 : 4; needs_.size()>most) { std::partial_sort(needs_.begin(),needs_.begin()+std::ptrdiff_t(most),needs_.end(),[](const Want& a, const Want& b) { return a.weight>b.weight; }); needs_.resize(most); }
         plant(f); creep(dev,f);
     }
     void casts(const Frame& f, Casts& out) override {

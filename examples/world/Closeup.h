@@ -24,9 +24,9 @@ public:
     static constexpr float kFine=.75f;                                      // metres to which leaves have all their vertices
     static constexpr int kRow=512;                                          // texels in a row of a data texture
     /// Bark by its name in plants.json.
-    enum Rind { Palm, Oak, Pine, Spruce, Birch, Plane, Stalk, Baobab };
+    enum Rind { Palm, Oak, Pine, Spruce, Birch, Plane, Stalk, Baobab, Fibre, Rib };
     static int rindOf(const std::string& picture) {
-        const std::pair<const char*,int> names[]={{"palm",Palm},{"pine",Pine},{"spruce",Spruce},{"birch",Birch},{"plane",Plane},{"baobab",Baobab}};
+        const std::pair<const char*,int> names[]={{"palm",Palm},{"pine",Pine},{"spruce",Spruce},{"birch",Birch},{"plane",Plane},{"baobab",Baobab},{"smooth",Baobab},{"redwood",Fibre},{"column",Rib}};
         for (const auto& [n,k]:names) if (picture.find(n)!=std::string::npos) return k;
         return Oak;
     }
@@ -349,13 +349,22 @@ float rind(int kind,vec3 q,float R,float px,out vec4 look){
     vec3 w=c+vec3(0.,0.,(fuzz(c*.035,1)-.5)*26.+(fuzz(c*.16,2)-.5)*5.); float here_=smoothstep(.35,.65,fuzz(c*.022,3)), fold=ridged(vec3(w.xy*.022,w.z*.11),4), tuck=pow(smoothstep(.66,1.,ridged(vec3(w.xy*.040,w.z*.17)+9.,5)),2.)*here_*smoothstep(.40,.62,fuzz(vec3(w.xy*.06,w.z*.04),14)), dent=many(c*vec3(.030,.030,.018),6)-.5;
     float skin=many(vec3(w.xy*.8,w.z*1.5),7)-.5, net=ridged(vec3(c.xy*1.9,c.z*2.6),8), line_=smoothstep(.80,1.,net)*SEEN(.3), fine=(fuzz(c*7.,9)-.5)*SEEN(.14), dust=(fuzz(c*25.,10)-.5)*SEEN(.04), pore=smoothstep(.79,.85,fuzz(vec3(c.xy*1.1,c.z*1.9),11))*SEEN(.5), scar=smoothstep(.76,.80,fuzz(vec3(c.xy*.12,c.z*.07),12));
     h=big*(34.*dent+9.*fold*here_-9.*tuck)+1.8*skin-.22*line_+.35*fine+.13*dust+.9*pore+scar*(2.5+3.*skin); look.x=.80+.10*skin+.06*dent-.17*tuck-.08*line_+.07*fine+.06*dust-.12*pore-.10*scar; look.y=.35*(fuzz(c*.05,13)-.45)+.25*scar+.2*tuck; look.w=1.-.5*tuck-.12*line_;
+  } else if(kind==8){
+    // A conifer giant: soft red fibre in long strips, deep furrows that part and meet.
+    vec3 w=c+vec3(fuzz(c*vec3(.05,.05,.012),1)-.5,fuzz(c*vec3(.05,.05,.012)+9.,1)-.5,0.)*14.; float cut_=fuzz(vec3(w.xy*.13,w.z*.011),2)-.5, f=exp(-cut_*cut_/.0030), less=fuzz(vec3(w.xy*.42,w.z*.035),3)-.5, g=exp(-less*less/.0016)*(1.-f);
+    float strand=(fuzz(vec3(w.xy*1.9,w.z*.07),4)-.5)*SEEN(.5), hair=(fuzz(vec3(c.xy*9.,c.z*.45),5)-.5)*SEEN(.11), dust=(fuzz(vec3(c.xy*26.,c.z*3.),6)-.5)*SEEN(.038), loose=smoothstep(.63,.72,fuzz(vec3(w.xy*.9,w.z*.05),7))*SEEN(.5);
+    h=big*(-26.*f-7.*g)+3.2*strand+1.1*hair+.25*dust+2.2*loose; look.x=.64-.40*f-.18*g+.22*strand+.24*hair+.12*dust+.10*loose; look.y=.5*strand+.35*(1.-f)*fuzz(c*.06,8)+.25*loose; look.w=1.-.8*f*big-.4*g;
+  } else if(kind==9){
+    // A green stem with ribs: cushions of short spines along each edge, wax between them.
+    float a=atan(q.y,q.x)*1.90986, n=floor(a+.5), e=a-n, z=c.z/3.5+.5*mod(n,2.), k=fract(z)-.5, wool=exp(-(e*e/.010+k*k/.050))*SEEN(1.5), pale=(fuzz(vec3(c.xy*13.,c.z*9.),2)-.5)*SEEN(.08), skin=(fuzz(vec3(c.xy*24.,c.z*24.),3)-.5)*SEEN(.042), scar=smoothstep(.72,.80,fuzz(c*vec3(.5,.5,.35),4))*SEEN(1.);
+    h=R*1000.*.10*(pow(.5+.5*cos(e*6.2831853),.8)-.6)+wool*(2.6+3.*pale)+.10*skin+.6*scar; look.x=.42+.16*cos(e*6.2831853)+.38*wool+.3*pale*wool+.07*skin+.12*scar; look.y=.3*wool-.15; look.w=1.-.35*(.5-.5*cos(e*6.2831853));
   } else {
     // A plane: plates fall and leave pale and olive maps, each a sheet lower than the last.
     vec3 w=c*vec3(.105,.105,.075); w+=(vec3(fuzz(w*3.,1),fuzz(w*3.+4.,1),fuzz(w*3.+8.,1))-.5)*.55; float a=many(w,2), b=many(w*1.7+11.,5), one=smoothstep(.50,.508,a), two=smoothstep(.53,.538,b), rim=max(smoothstep(.02,.0,abs(a-.504)),smoothstep(.02,.0,abs(b-.534)))*SEEN(.25), fine=(fuzz(c*5.,6)-.5)*SEEN(.2), dust=(fuzz(c*22.,7)-.5)*SEEN(.045), pore=smoothstep(.77,.83,fuzz(c*2.6,8))*SEEN(.3);
     h=1.6*one+1.2*two+.3*fine+.12*dust+.35*pore+3.*(many(c*.05,9)-.5); look.x=.80-.24*one-.16*two+.07*fine+.06*dust-.10*pore-.14*rim; look.y=.6*two-.5*(1.-one)*(1.-two)+.1; look.w=1.-.3*rim;
   }
   // Lichen: grey and mustard crusts with a paler rim, on the older wood.
-  vec3 lp=c+(vec3(fuzz(c*1.1,24),fuzz(c*1.1+9.,24),fuzz(c*1.1+5.,24))-.5)*2.4; float l=many(vec3(lp.xy*.21,lp.z*.17)+40.,20)+.10*(fuzz(c*2.7,21)-.5)+.05*(fuzz(c*8.,22)-.5), crust=smoothstep(.655,.685,l)*smoothstep(.03,.09,R)*smoothstep(.25,.5,fuzz(c*4.,25)+.6*(l-.6)*6.), warts=(fuzz(c*6.5,23)-.5)*SEEN(.15); if(kind==7) crust*=smoothstep(.70,.74,l); if(kind!=4&&kind!=6) { h+=crust*(.5+.9*warts); look.z=crust*(.75+.5*warts); }
+  vec3 lp=c+(vec3(fuzz(c*1.1,24),fuzz(c*1.1+9.,24),fuzz(c*1.1+5.,24))-.5)*2.4; float l=many(vec3(lp.xy*.21,lp.z*.17)+40.,20)+.10*(fuzz(c*2.7,21)-.5)+.05*(fuzz(c*8.,22)-.5), crust=smoothstep(.655,.685,l)*smoothstep(.03,.09,R)*smoothstep(.25,.5,fuzz(c*4.,25)+.6*(l-.6)*6.), warts=(fuzz(c*6.5,23)-.5)*SEEN(.15); if(kind==7) crust*=smoothstep(.70,.74,l); if(kind!=4&&kind!=6&&kind!=9) { h+=crust*(.5+.9*warts); look.z=crust*(.75+.5*warts); }
   return h; }
 )";
     static constexpr const char* kRindVs=R"(
