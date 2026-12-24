@@ -414,10 +414,13 @@ const VISTAS={towers:["Каменный лес","Башни известняка
   valley:["Долина отвесных стен","Ледник выпахал прямую долину, и по её сторонам остались километровые стены. На Земле это Йосемити."],
   horn:["Острый пик","Ледники точили гору с нескольких сторон, пока от неё не остался гранёный пик. На Земле это Маттерхорн."],
   hoodoos:["Каменные иглы","Край плато распался на столбы: вода расширяла трещины, а твёрдые слои держались дольше. На Земле это Брайс-Каньон."],
-  stripes:["Цветные холмы","Слои глины и песка разного цвета смяло в складки и размыло. На Земле это холмы Чжанъе."]};
+  stripes:["Цветные холмы","Слои глины и песка разного цвета смяло в складки и размыло. На Земле это холмы Чжанъе."],
+  braids:["Река в рукавах","Река принесла больше камней, чем может унести: она бросает их в долине и расходится между ними на десятки рукавов. Такие реки есть на Аляске."],
+  gate:["Закат между горами","Здесь звезда садится точно в проём между хребтами. Размер её диска следует из звезды и расстояния до неё."]};
 async function wonders(w){
+  const first=v=>v.kind==='gate'||v.kind==='braids';
   if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set(),list=await scene.view.vistas(w.id,24);if(!list.length){w.wonders=false;return;}
-  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).slice(0,8).map(({kind,lat,lon,distance,tilt,heading})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:true,go:{lat,lon,distance,tilt,heading,hour:10}}));
+  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,9).map(({kind,lat,lon,distance,tilt,heading,sun})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:true,go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:10})}}));
   if(ground(now)===w){places(w);if(landed===w)pins(w);}
 }
 function places(w){
