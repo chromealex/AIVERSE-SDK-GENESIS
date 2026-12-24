@@ -12,8 +12,13 @@ template<class T> void honest(const char* name, float x0, float x1, float y0, fl
         const vec3 p(x0+(x1-x0)*u(r),y0+(y1-y0)*u(r),z*g(r)); const float d=f.room(p); if (d<=0) continue; ++free; const float a=g(r), b=g(r), c=g(r), l=std::sqrt(a*a+b*b+c*c)+1e-6f, s=d*u(r); if (f.room(vec3(p.x+a/l*s,p.y+b/l*s,p.z+c/l*s))<-.002f) ++lies; }
     std::printf("%s: %d points in the open, %d lies\n",name,free,lies); if (lies || free<1000) fail(name,lies,free);
 }
+struct Way0 : Field { float room(vec3 p) { return deck(p); } };
 int main() {
-    honest<Ward>("cells",-1,78,0,4,6); honest<Ward>("press",58,75,-18,2,19); honest<Well>("chasm",-1,55,-20,20,15); honest<Well>("column",50,96,-30,30,22); honest<Dock>("great hangar",0,268,0,46,70); honest<Bay>("small hangar",0,58,0,13,17); honest<Council>("council",-1,33,0,5.5,9); honest<Duct>("port",-8,132,-2,13,9);
+    honest<Way0>("hangar",-8,111,-9,26,42); honest<Way0>("its walls",2,110,0,26,42.5f); honest<Way0>("way to the tunnel",104,300,-20,30,33); honest<Ward>("cells",-1,78,0,4,6); honest<Ward>("press",58,75,-18,2,19); honest<Well>("chasm",-1,55,-20,20,15); honest<Well>("column",50,96,-30,30,22); honest<Dock>("great hangar",0,268,0,46,70); honest<Bay>("small hangar",0,58,0,13,17); honest<Council>("council",-1,33,0,5.5,9); honest<Duct>("port",-8,132,-2,13,9);
+    // The press: its long walls come together, the ends stand still.
+    { const auto free=[](float near_, float x, float z) { Ward f; f.dRoom={0,near_,0,0}; return f.room(vec3(x,-12.6f,z)); }; for (const float n:{0.f,.5f,1.f}) {
+        if (free(n,61.5f,15)<.1f || free(n,72.9f,15)<.1f || free(n,60.6f,15)>0) fail("an end of the press moved",n); if (free(n,67.2f,15)<1) fail("no room in the press",n); }
+      for (const float s:{-1.f,1.f}) if (free(0,65.6f,15+s*3)<.1f || free(1,65.6f,15+s*3)>0) fail("a long wall of the press stands",s); }
     constexpr double kDown=78990; Way w; w.enter({-90,11,0},0,0,kDown); within("the middle",w.middle(),kDown-13,kDown+13);
     const auto trip=[&](Stop s, double most) {
         w.to(s); double t=0, close=1e9, turn=0; auto head=w.axes();

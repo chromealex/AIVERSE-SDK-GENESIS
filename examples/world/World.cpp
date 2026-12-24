@@ -1631,6 +1631,10 @@ public:
     }
     /// To the Sun in the axes of the rooms; x is above zero where it cannot shine in.
     Vec sunInRooms(int level) const { const Hatch h=hatch(level); const Vec s=planet::normalize(space.axes(stationOf,jd).in(starward(stationOf,sunOf(stationOf)))); return {dot(s,h.in),dot(s,h.up),dot(s,h.right)}; }
+    /// The shadow that a wall of the narrow trench throws over the opening in its floor, as Station.h paints it round there.
+    Rim rimInRooms(int level) const {
+        if (level!=6 || !station) return {}; const Hatch h=hatch(level); const auto& t=station->spec(); const Vec s=sunInRooms(level), run=planet::direction(0,t.lon), k{dot(run,h.in),dot(run,h.up),dot(run,h.right)}; if (s.x>-.02) return {0,0,-1,.01};
+        const double way=t.low/-s.x, drift=dot(s,k)*way, side=drift<0 ? -1 : 1; return {-side*k.y,-side*k.z,t.narrow-side*(drift-k.x*h.radius),.004*way+.05}; }
     void decks(double dt) {
         const int near=home_; const bool wanted=dock_.on || (hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*1.5);
         if (rooms && !wanted && !deck_.on()) { rooms->shutdown(*dev); rooms.reset(); }
@@ -1677,7 +1681,7 @@ public:
         finish.set(prisma,{.history=.75f,.unit=1,.reach=8,.corners=false,.film=!ship && !ice && way.wet(),.cinema=ship ? 2 : 0,.lean=lean,.scale=float(tempo.scale()),.shake=goes ? .001f : .35f,.street=0});
         if (goes) prisma.resetMotionHistory();
         const auto [w,h]=prisma.renderSizeForOutput(outW,outH);
-        const auto shaken=prisma.jitteredCamera(camera,w,h); Frame f=inFrame(dt,w,h); f.camera=shaken; if (ship) rooms->prepare(deck_,f,sunInRooms(deck_.level())); else if (ice) glacier->prepare(ice_,f); else deep->prepare(way,f,dayAtMouth());
+        const auto shaken=prisma.jitteredCamera(camera,w,h); Frame f=inFrame(dt,w,h); f.camera=shaken; if (ship) rooms->prepare(deck_,f,sunInRooms(deck_.level()),rimInRooms(deck_.level())); else if (ice) glacier->prepare(ice_,f); else deep->prepare(way,f,dayAtMouth());
         renderer.setShadowQuality(render::ShadowQuality::Off); renderer.beginScene(shaken,w,h);
         renderer.drawCustom([&](gfx::Device& d) { const Patient patient; bindSun(renderer); if (ship) rooms->draw(d); else if (ice) glacier->draw(d); else deep->draw(d); });
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0; renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
@@ -2449,7 +2453,7 @@ public:
         if (bay) {
             stationOf=near; const Hatch q=hatch(behind); DeckLayer::Place p; if (deck_.on()) p=DeckLayer::Place::of(deck_); else {
                 const auto of=[&](Vec v) { const Vec b=own.in(v); return Vec{dot(b,q.in),dot(b,q.up),dot(b,q.right)}; }; p.eye=of(eye); p.eye.x+=q.radius; p.axes={of(e.turn.x),of(e.turn.y),of(e.turn.z)}; p.level=behind; }
-            bay=p.eye.x<0 || deck_.on(); Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); if (bay) rooms->prepare(p,f,sunInRooms(behind));
+            bay=p.eye.x<0 || deck_.on(); Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); if (bay) rooms->prepare(p,f,sunInRooms(behind),rimInRooms(behind));
         }
         if (roomToo) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); deep->prepare(way,f,dayAtMouth(),way.on() ? -1 : veil_); }
         const bool mist=glacier && white_>0 && glacier->ready(*dev); if (mist) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); glacier->prepare(ice_,f,planet_smooth(white_)); }

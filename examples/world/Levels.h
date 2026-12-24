@@ -24,15 +24,20 @@ GENESIS_LEVEL(Ward,kWardGlsl,
         float ex=abs(p.x-cell(p.x)); d=min(d,max(1.42f-ex,(w-.24f-z)*.94f));
         float deep=p.z<0.f && abs(p.x-41.4f)<2.f?2.9f:2.3f; return max(d,min(min(.60f-ex,deep-z),min(p.y-1.24f,3.02f-p.y))); }
     float open_(vec3 p) { float d=hollow(p,39.9f,42.9f,1.24f,3.7f,5.9f); d=min(d,-2.62f-p.z); return min(d,block(p,39.f,44.f,1.f,1.78f,-6.f,-4.95f)); }
-    // The press: a pit of twelve metres with water on its floor and rubbish in it. Two of its walls come together and go back. dRoom.y: 1 when they are nearest.
+    // The press: a pit of twelve metres with water on its floor and rubbish in it. Its two long walls come together and go back, teeth of steel along them; the short ones
+    // stand still, and the door is in the farther of those. dRoom.y: 1 when the long walls are nearest.
+    float hatch(vec3 p, float y, float z, float c) { float a=max(abs(p.y+14.45f)-y+c,0.f); float b=max(abs(p.z-15.f)-z+c,0.f); return sqrt(a*a+b*b)+min(max(abs(p.y+14.45f)-y,abs(p.z-15.f)-z)+c,0.f)-c; }
     float press(vec3 p) {
-        float in_=dRoom.y*2.6f; float d=hollow(vec3(p.x,p.y,p.z-15.f),61.f+in_,73.4f-in_,-17.f,-10.4f,3.4f);
-        d=min(d,max(min(p.x-61.f-in_,73.4f-in_-p.x)-.28f,1.05f-abs(every(p.y+13.7f,3.3f))));
-        d=min(d,line(p,vec3(62.f+in_,-17.4f,13.2f),vec3(69.f,-15.6f,17.6f))-.20f); d=min(d,line(p,vec3(65.f,-15.3f,12.f),vec3(70.6f-in_,-17.6f,14.2f))-.14f); d=min(d,line(p,vec3(68.8f,-17.8f,16.6f),vec3(66.2f,-14.7f,18.2f))-.17f);
-        float bx=p.x*.94f+p.y*.34f; float by=p.y*.94f-p.x*.34f; return min(d,max(max(abs(bx-57.6f)-.7f,abs(by+38.8f)-.45f),abs(p.z-16.9f)-.6f)); }
+        float side=4.2f-dRoom.y*2.4f-abs(p.z-15.f); float tight=1.f-.62f*dRoom.y; float ends=min(p.x-61.f,73.4f-p.x); float d=min(min(ends,side),min(p.y+17.f,-10.4f-p.y));
+        d=min(d,max(side-.34f,abs(every(p.y+13.7f,1.1f))-.20f)); d=min(d,max(side-.16f,abs(every(p.x-67.2f,3.1f))-.24f));
+        d=min(d,max(ends-.22f,abs(every(p.z-13.35f,3.3f))-.20f));
+        float door=hatch(p,1.35f,1.15f,.42f); d=min(d,max(73.22f-p.x,abs(door-.20f)-.20f)); d=max(d,min(-door,min(p.x-72.f,73.85f-p.x)));
+        d=min(d,max(73.68f-p.x,hatch(p,1.12f,.92f,.32f))); d=min(d,max(73.58f-p.x,min(max(abs(p.y+14.45f)-.09f,abs(p.z-15.f)-.86f),max(abs(p.z-15.f)-.09f,abs(p.y+14.45f)-1.06f))));
+        d=min(d,line(p,vec3(62.4f,-17.4f,15.f-1.8f*tight),vec3(69.f,-15.6f,15.f+2.6f*tight))-.20f); d=min(d,line(p,vec3(65.f,-15.3f,15.f-3.f*tight),vec3(70.6f,-17.6f,15.f-.8f*tight))-.14f); d=min(d,line(p,vec3(68.8f,-17.8f,15.f+1.6f*tight),vec3(66.2f,-14.7f,15.f+3.2f*tight))-.17f);
+        float bx=p.x*.94f+p.y*.34f; float by=p.y*.94f-p.x*.34f; return min(d,max(max(abs(bx-57.6f)-.7f,abs(by+38.8f)-.45f),abs(p.z-15.f-1.9f*tight)-.6f)); }
     float room(vec3 p) {
         float d=cabin(p); if (p.x>1.3f && p.x<14.f && p.y>-1.f) d=max(d,min(guards(p),stairs(p))); if (p.x>10.f && p.y>-1.f) d=max(d,min(cells(p),stairs(p))); if (p.x>38.f && p.x<45.f && p.z<-1.f) d=max(d,open_(p));
-        if (p.x>58.f && p.z>-1.f) { d=max(d,.66f-line(p,vec3(67.2f,1.76f,1.3f),vec3(67.2f,-11.2f,14.2f))); if (p.y<-6.f) d=max(d,press(p)); } return min(d,leaves(p)); }
+        if (p.x>58.f && p.z>-1.f) { d=max(d,.66f-line(p,vec3(67.2f,1.76f,1.3f),vec3(67.2f,-11.2f,15.f))); if (p.y<-6.f) d=max(d,press(p)); } return min(d,leaves(p)); }
 )
 
 GENESIS_LEVEL(Well,kWellGlsl,

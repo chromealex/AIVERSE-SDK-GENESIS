@@ -41,34 +41,50 @@ GENESIS_BOTH(Common,kCommonGlsl,
 /// The way from the opening to the reactor.
 #define GENESIS_LEVEL(TYPE,TEXT,...) struct TYPE : Common { __VA_ARGS__ }; inline constexpr const char* TEXT=#__VA_ARGS__;
 GENESIS_LEVEL(Field,kDeckGlsl,
-    // Boxes along the walls of the hangar, one square of seven metres each.
+    // Boxes and barrels by the walls of the hangar, one group to a square of ten metres, most squares empty.
     float crates(vec3 p) {
-        float i=floor(p.x/7.f); float s=p.z>0.f?1.f:0.f; float fx=p.x-i*7.f; float fz=abs(p.z)-29.f; float edge=max(min(min(fx,7.f-fx),min(fz,7.f-fz)),0.f)+1.3f; if (fz<0.f || fz>7.f) return max(-fz,fz-7.f)+1.3f;      // no box comes nearer to the edge of its square
-        float l=dLuck(int(i),int(s),1); if (l<.42f || i<2.5f || i>13.5f) return edge;
-        float a=.9f+1.2f*dLuck(int(i),int(s),2); float b=.8f+1.1f*dLuck(int(i),int(s),3); float h=1.1f+1.3f*dLuck(int(i),int(s),4); float up=l>.7f?.62f:.0f;
-        float d=max(max(abs(fx-3.5f)-a,abs(fz-3.5f)-b),p.y-h); if (up>0.f) d=min(d,max(max(abs(fx-3.3f)-a*up,abs(fz-3.7f)-b*up),p.y-h*1.7f)); return min(d,edge);
+        float i=floor(p.x/10.f); int s=p.z>0.f?1:0; float fx=p.x-i*10.f; float fz=abs(p.z)-29.f; float edge=max(min(min(fx,10.f-fx),min(fz,8.f-fz)),0.f)+1.4f; if (fz<0.f || fz>8.f) return max(-fz,fz-8.f)+1.4f;      // nothing comes nearer to the edge of its square
+        float l=dLuck(int(i),s,1); if (l<.40f || i<1.5f || i>9.5f) return edge;
+        if (l<.70f) { float cx=fx-5.f; cx=cx-.80f*clamp(floor(cx/.80f+.5f),-2.f,2.f); float cz=fz-4.f; cz=cz-.80f*clamp(floor(cz/.80f+.5f),-1.f,0.f); float r=sqrt(cx*cx+cz*cz); float d=max(r-.34f,p.y-1.15f); return min(min(d,max(r-.36f,abs(abs(p.y-.58f)-.30f)-.03f)),edge); }
+        float a=1.1f+.8f*dLuck(int(i),s,2); float h=1.0f+.5f*dLuck(int(i),s,4);
+        float d=max(max(abs(fx-5.f)-a,abs(fz-4.f)-.9f),p.y-h); d=min(d,max(max(abs(fx-4.8f+a*.4f)-.7f,abs(fz-3.9f)-.7f),p.y-h-.9f)); return min(d,edge);
     }
-    // Fighters under the beams, three on a side, nose to the opening: a ball of 3.4 m between two tall plates of six sides, held from above. Middle of the nearest one.
-    float berth(float x) { return 32.f+24.f*clamp(floor((x-20.f)/24.f),0.f,2.f); }
-    float fighter(vec3 p) {
-        float x=p.x-berth(p.x); float y=p.y-5.1f; float z=abs(abs(p.z)-22.f); float far=max(max(abs(x)-4.f,abs(y)-4.5f),z-3.6f); if (p.y>10.2f) far=max(max(abs(x)-.6f,z-.6f),10.2f-p.y); if (far>1.2f) return far-.6f;
-        float r=sqrt(x*x+y*y+z*z); float d=r-1.7f; float u=sqrt(y*y+z*z); d=min(d,max(max(abs(x)-.95f,u-1.12f),-1.38f-x));
-        float a=sqrt(x*x+y*y); d=min(d,max(a-(.86f-.12f*z),z-3.05f)*.96f); d=min(d,max(a-1.02f,abs(z-2.82f)-.16f));
-        float e=plate(x,y); d=min(d,max(e,abs(z-3.1f)-.06f)); d=min(d,max(max(e,-e-.24f),abs(z-3.1f)-.12f));
-        d=min(d,max(max(e,min(abs(y),abs(abs(x)-abs(y)*.40f))-.085f),abs(z-3.1f)-.10f));
-        d=min(d,max(max(abs(x)-.34f,abs(z)-.34f),max(1.55f-y,p.y-23.9f))); return min(d,max(max(abs(x)-.75f,abs(z)-.75f),abs(y-1.72f)-.16f)); }
+    // The opening of the hangar: a rectangle with round corners that goes down to the deck, metres to its edge, below zero in it.
+    float portal(vec3 p) { float x=abs(p.z)-24.5f; float y=abs(p.y-10.5f)-6.f; float u=max(x,0.f); float v=max(y,0.f); return sqrt(u*u+v*v)+min(max(x,y),0.f)-5.f; }
+    // A doorway with cut corners in a wall, u metres from its middle.
+    float doorway(float u, float y) { float x=abs(u); return max(max(x-3.2f,y-5.8f),(x+y-7.6f)*.7071f); }
+    // The nearest lamp of a wall: a rod with round ends, three to a bay below, two above the ledge.
+    float rod(float u, float y) { float x=every(u-8.f,24.f); x=x-2.6f*clamp(floor(x/2.6f+.5f),-1.f,1.f); float v=y-clamp(y,3.2f,8.6f); float low=sqrt(x*x+v*v); x=abs(every(u-8.f,12.f))-2.2f; v=y-clamp(y,14.4f,20.4f); return min(low,sqrt(x*x+v*v)); }
+    // Steel sheets on a wall in two sizes, each as thick as chance has it; none lies nearer than told, for the edge of a sheet stays off the edge of its square.
+    float sheets(float u, float y, float e) {
+        float i=floor(u/4.f); float j=floor(y/2.75f); float x=abs(u-i*4.f-2.f); float v=abs(y-j*2.75f-1.375f); float l=dLuck(int(i),int(j),51); float side=max(x-1.90f,v-1.275f); float d=min(max(side,e-.10f-.16f*l),max(.10f-side,e-.45f));
+        if (e>=.9f) return min(d,e-.45f);
+        if (l>.52f) { float a=l>.80f?1.f:2.f; float w=l>.80f?1.375f:.6875f; i=floor(u/a); j=floor(y/w); x=abs(u-(i+.5f)*a); v=abs(y-(j+.5f)*w); float k=dLuck(int(i),int(j),53); float top=.10f+.16f*l; side=max(x-a*.5f+.09f,v-w*.5f+.09f); d=min(d,max(max(side,k>.40f?e-top-.05f-.13f*k:e),max(abs(u-floor(u/4.f)*4.f-2.f)-1.78f,abs(y-floor(y/2.75f)*2.75f-1.375f)-1.16f))); d=min(d,max(.09f-side,e-top-.19f)); }
+        return d; }
+    // A wall of the hangar: piers every twelve metres, a ledge, doorways and recesses with lamps by turns, sheets between them. u: along it, e: metres off it, end: to where it ends.
+    float side_(float d, float u, float y, float e, float end) {
+        float pier=abs(every(u-2.f,12.f)); if (e>2.4f) return min(d,e-1.8f);
+        float door=doorway(every(u-20.f,24.f),y); float r=rod(u,y);
+        d=max(d,min(min(e+1.9f,-door),min(y,end))); d=max(d,min(min(e+.30f,.50f-r),end));
+        d=min(d,max(max(sheets(u,y,e),.75f-door),.64f-r));
+        d=min(d,max(max(pier-.95f,e-1.5f),(pier+e-2.05f)*.7071f)); d=min(d,max(max(abs(y-11.3f)-.55f,e-1.2f),(e+y-12.6f)*.7071f)); d=min(d,max(abs(y-21.6f)-.35f,e-.9f));
+        d=min(d,max(max(door-.55f,-door),e-.55f));                       // the frame of a doorway
+        d=min(d,max(max(abs(every(u-20.f,24.f))-3.3f,y-5.9f),max(e+1.45f,.05f-abs(every(u-20.f,24.f)))));      // its two leaves, shut
+        r=r*r+(e+.10f)*(e+.10f); return min(d,sqrt(r)-.25f); }
     float hangar(vec3 p) {
-        float d=hollow(p,1.5f,110.f,0.f,26.f,42.f); float ex=every(p.x-4.f,8.f); float ez=42.f-abs(p.z);
-        d=max(d,hollow(p,45.f,71.f,-.35f,4.f,13.f));                                                     // the lift, a hand lower than the deck
-        d=min(d,max(abs(ex)-.7f,ez-1.f-.10f*p.y)); d=min(d,max(abs(ex)-.45f,24.6f-p.y)); d=min(d,max(abs(abs(p.z)-14.f)-.6f,23.7f-p.y));
-        float rail=max(abs(ez-4.7f)-.05f,abs(p.y-11.2f)-.05f); rail=min(rail,max(max(abs(ez-4.7f)-.04f,abs(every(p.x,4.f))-.04f),abs(p.y-10.6f)-.6f));
-        d=min(d,min(max(ez-5.f,abs(p.y-9.8f)-.25f),rail));
-        d=min(d,block(p,104.f+.35f*abs(p.y-16.f),111.f,12.6f,19.4f,-17.f,17.f));                          // the bay of the control room
-        d=min(d,max(108.6f-p.x,max(1.2f-min(3.9f-p.y,2.9f-abs(p.z))-1.2f,max(p.y-5.f,abs(p.z)-4.f))));    // the frame of the door
-        d=min(d,crates(p)); d=min(d,fighter(p));
-        d=min(d,max(max(abs(abs(p.z)-22.f)-.5f,abs(p.y-23.6f)-.45f),max(18.f-p.x,p.x-94.f)));                 // the beam that carries the fighters
-        float pipe=ez-1.15f; float up=p.y-20.6f; d=min(d,sqrt(pipe*pipe+up*up)-.34f); up=p.y-21.6f; d=min(d,sqrt(pipe*pipe+up*up)-.20f);
-        return max(d,hollow(p,-12.f,6.f,0.f,22.f,30.f));
+        float z=abs(p.z); float d=hollow(p,1.5f,110.f,0.f,26.f,42.f);
+        float pit=hollow(p,40.f,68.f,-9.f,3.f,12.f); d=max(d,pit);      // the lift is down: a pit without a rail
+        d=side_(d,p.x,p.y,42.f-z,p.x-1.6f);
+        float back=110.f-p.x; d=side_(d,z-4.f,p.y,back,42.f-z);
+        d=min(d,max(abs(every(p.x-2.f,12.f))-.8f,24.3f-p.y)); d=min(d,max(abs(abs(p.z)-14.f)-.7f,24.8f-p.y));
+        d=min(d,max((104.f+.35f*abs(p.y-16.f)-p.x)*.943f,max(abs(p.y-16.f)-3.4f,z-17.f)));                          // the window of the control room
+        float hole=max(max(z-2.9f,p.y-3.9f),(z+p.y-5.9f)*.7071f); d=min(d,max(108.2f-p.x,max(-hole,max(max(z-4.4f,p.y-5.4f),(z+p.y-8.6f)*.7071f))));
+        // Gantries at both ends, each on two posts.
+        float g=abs(p.x-56.f)-51.f; float y=p.y-8.6f;
+        d=min(d,max(max(abs(y)-.22f,abs(g-1.f)-1.3f),abs(z-37.f)-4.4f)); d=min(d,max(max(abs(abs(y-.72f)-.36f)-.045f,abs(g+.2f)-.045f),abs(z-37.f)-4.4f)); d=min(d,max(max(abs(g+.1f)-.16f,abs(abs(z-37.f)-4.1f)-.16f),p.y-8.6f));
+        d=min(d,crates(p));
+        // The frame of the opening: thick, with round corners, a step round its inner side.
+        float o=portal(p); d=max(d,min(min(min(p.x+12.f,6.f-p.x),-o),p.y)); d=min(d,max(max(-o,o-1.5f),p.x-3.6f)); return min(d,max(max(1.0f-o,o-2.6f),p.x-2.6f));
     }
     float corridor(vec3 p) {
         float w=2.45f-.32f*abs(p.y-1.7f); float d=min(min(p.y,3.4f-p.y),(w-abs(p.z))*.95f);
