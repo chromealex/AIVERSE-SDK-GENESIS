@@ -28,7 +28,7 @@ struct StationSpec {
     double radius=80000;
     double half=700, deep=1000;             // of the great trench: half its width, its depth
     double narrow=37.5, low=75;             // of the one over the poles
-    double lat=24.5, lon=0, dish=12.63;     // middle of the dish and its radius seen from the middle of the ball: 35 km across, https://starwars.fandom.com/wiki/Concave_dish_composite_beam_superlaser
+    double lat=24.5, lon=0, dish=17.08;     // middle of the dish and its radius seen from the middle of the ball: 47 km across, measured on a picture of the film; reference books say 35
     double rim=160, bowl=6600;              // step at its edge, depth of the bowl below its flat ring
     struct Bay { double lon=20, high=22, wide=30, lat=0; }; Bay bays[4];      // openings one can fly into (Deck.h): longitude, height, half the width; three in the floor of the great trench, the exhaust port in that of the narrow one
     double back=24;                         // from the sill of the port to the wall across the narrow trench, which ends there
