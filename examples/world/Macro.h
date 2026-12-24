@@ -364,9 +364,9 @@ void mcBed(int i,vec4 A,vec4 B,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout
 void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,out float rough,out float sky,out float lit){
   float flow=clamp(lie.x+lie.y-1.,0.,1.); lie.xy-=flow; rough=.92; sky=1.; lit=1.; vec3 d=p*mcMore.x, gx3=dFdx(d), gy3=dFdy(d); float px=max(length(gx3),length(gy3)); if(mcBlock.w==0||px>(MC_LEAN==1?.06:.6)) return;
   mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A+vec3(mcAxis[0].w,mcAxis[1].w,mcAxis[2].w), gx=gx3*A, gy=gy3*A, whole=floor(at/8.); at-=whole*8.; ivec3 b=mcBlock.xyz+ivec3(whole);
-  // On a steep side the sheet stands upright.
-  vec3 T1=mcFlat[0].xyz,T2=mcFlat[1].xyz,T3=mcFlat[2].xyz,seen=n,side=dot(mcLie,mcLie)>0.?mcLie:n; float steep=1.-smoothstep(.62,.74,dot(side,up)),e=smoothstep(.42,.58,abs(dot(side,T1))/(abs(dot(side,T1))+abs(dot(side,T2))+1e-4)); vec3 planes=vec3(1.-steep,steep*(1.-e),steep*e);
-  float a0=mcFlat[0].w,b0=mcFlat[1].w,c0=mcFlat[2].w; mat2 fit=mat2(1./a0,-b0/(a0*c0),0.,1./c0);
+  // On a steep side the sheet stands upright, on the side of the cube's own axes that faces it most: far from the middle of a face they all lean, and a sheet chosen by the upright of the place was drawn out several times.
+  vec3 T1=mcFlat[0].xyz,T2=mcFlat[1].xyz,T3=mcFlat[2].xyz,seen=n,side=dot(mcLie,mcLie)>0.?mcLie:n; float steep=1.-smoothstep(.62,.74,dot(side,up)); vec3 planes=vec3(1,0,0); bool wall=steep>.5; if(steep>0.){ vec3 t=side*A; t*=t; t*=t; t*=t; t/=t.x+t.y+t.z; float o=smoothstep(.5,1.,steep)*t.z,l=max(1.-2.*steep,0.); planes=vec3(l+o,(1.-l-o)*vec2(t.y,t.x)/max(t.x+t.y,1e-6)); }
+  float a0=mcFlat[0].w,b0=mcFlat[1].w,c0=mcFlat[2].w; mat2 fit=wall?mat2(1.):mat2(1./a0,-b0/(a0*c0),0.,1./c0); if(wall){ T1=A[0]; T2=A[1]; }
   // What lies here.
   ivec2 bb=b.xy; vec2 q=at.xy;
 #if MC_LEAN
@@ -412,10 +412,10 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   MC_P vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0); bool two=MC_LEAN==0&&mcThrift.z>0&&j>=0&&wj>wi*.35;
 #if MC_LEAN
   { MC_P vec4 f,v; if(planes.x>.5) mcCoat(3,i,b.xy,at.xy,fit,gx.xy,gy.xy,f,v); else if(planes.y>.5) mcCoat(3,i,b.xz,at.xz,mat2(1.),gx.xz,gy.xz,f,v); else mcCoat(3,i,b.yz,at.yz,mat2(1.),gx.yz,gy.yz,f,v);
-    F=f; L=v; N1=(planes.z>.5?T2:T1)*f.x+(planes.x>.5?T2:T3)*f.y; }
+    F=f; L=v; N1=(planes.z>.5?A[1]:planes.y>.5?A[0]:T1)*f.x+(planes.x>.5?T2:A[2])*f.y; }
 #else
   int three=2+mcBlock.w;   // always 3, but the compiler cannot know, so it does not unroll the loops: see macroSkin
-  for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==2?T2:T1,Y=k==0?T2:T3; vec4 f,v;
+  for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==0?T1:A[k-1],Y=k==0?T2:A[2]; vec4 f,v;
     mcCoat(three,l<3?i:j,c,g,M,hx,hy,f,v); vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
 #endif
   float own=1.-smoothstep(.03,.35,px); MC_P vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; if(mcBedA[i].x>0.) rel=mcEven(rel); float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf; fallen leaves keep most of the ground's colour
