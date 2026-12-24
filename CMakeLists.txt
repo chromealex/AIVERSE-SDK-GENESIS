@@ -161,7 +161,7 @@ list(APPEND files Surface.h Mineral.h)
 # The whole planet as maps, seen from orbit down to the ground (docs/globe.md).
 list(APPEND files Globe.h GlobeFiles.h)
 # Real planets from catalogue values (ROADMAP 2e).
-list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
+list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSystem.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
   ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetLifeless.h ExoplanetLifelessCheck.h ExoplanetPhotochem.h ExoplanetUltraviolet.h ExoplanetMinds.h ExoplanetOdds.h ExoplanetWater.h ExoplanetInterior.h ExoplanetEnvelope.h Fire.h
   ExoplanetSpectrum.h ExoplanetSpectrumTables.h ExoplanetSpectrumCheck.h ExoplanetTelescope.h ExoplanetForecast.h
@@ -253,6 +253,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet_minds${mode} tests/ExoplanetMinds.cpp)
   target_link_libraries(exoplanet_minds${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME exoplanet_minds_${mode} COMMAND exoplanet_minds${mode} "${CMAKE_BINARY_DIR}/exoplanet-minds-${mode}.txt")
+  # Several stars and moons against measured systems (src/ExoplanetSystem.h).
+  add_executable(exoplanet_system${mode} tests/ExoplanetSystem.cpp)
+  target_link_libraries(exoplanet_system${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME exoplanet_system_${mode} COMMAND exoplanet_system${mode} "${CMAKE_BINARY_DIR}/exoplanet-system-${mode}.txt")
   # S5 is an offline Kerr survey with its own CMB and tide checks.
   add_executable(genesis_kerr${mode} tools/reproduce/kerr/Kerr.cpp)
   target_link_libraries(genesis_kerr${mode} PRIVATE genesis_package${mode})
@@ -378,6 +382,12 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(world_made PRIVATE Threads::Threads)
     add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     set_tests_properties(world_made PROPERTIES TIMEOUT 300)
+    # Plants from the numbers of an invented planet: storeys, lineages, bodies that grow (src/Herbarium.h, docs/flora.md).
+    add_executable(flora_herbarium tests/Herbarium.cpp)
+    target_include_directories(flora_herbarium PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(flora_herbarium PRIVATE Threads::Threads)
+    add_test(NAME flora_herbarium COMMAND flora_herbarium)
+    set_tests_properties(flora_herbarium PROPERTIES TIMEOUT 300)
     foreach(film "Pandora" "Yavin 4" "Tatooine" "M6-117" "Arrakis")
         string(MAKE_C_IDENTIFIER "world_made_film_${film}" test)
         add_test(NAME ${test} COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json" ${film})
@@ -419,6 +429,9 @@ foreach(mode IN ITEMS 0 1)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
+    # Plants grown at run time: their bytes, the list of a planet, the storeys of its wood (src/FloraFile.h, examples/planet/Herbs.h).
+    add_executable(plant_grown tests/PlantGrown.cpp)
+    add_test(NAME plant_grown COMMAND plant_grown)
     add_executable(planet_isles tests/PlanetIsles.cpp)
     add_test(NAME planet_isles COMMAND planet_isles)
     # Every spray of leaves of the site's trees hangs on a limb or a shoot (tools/plants/wood.cpp).
@@ -671,6 +684,7 @@ add_test(NAME atlas_lamp COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 set_tests_properties(atlas_lamp PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_weather COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/weather.py")
 add_test(NAME atlas_touch COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/touch.py")
+add_test(NAME site_phone COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/phone.py")
 add_test(NAME atlas_detail COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/detail.py")
 add_test(NAME site_address COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/address.py")
 set_tests_properties(site_address PROPERTIES SKIP_RETURN_CODE 77)
@@ -991,6 +1005,9 @@ set_tests_properties(exoplanet_lifeless_parity PROPERTIES DEPENDS "exoplanet_lif
 add_test(NAME exoplanet_water_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-water-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-water-1.txt")
 set_tests_properties(exoplanet_water_parity PROPERTIES DEPENDS "exoplanet_water_0;exoplanet_water_1")
+add_test(NAME exoplanet_system_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-system-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-system-1.txt")
+set_tests_properties(exoplanet_system_parity PROPERTIES DEPENDS "exoplanet_system_0;exoplanet_system_1")
 add_test(NAME exoplanet_minds_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-minds-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-minds-1.txt")
 set_tests_properties(exoplanet_minds_parity PROPERTIES DEPENDS "exoplanet_minds_0;exoplanet_minds_1")

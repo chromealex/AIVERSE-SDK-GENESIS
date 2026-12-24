@@ -116,7 +116,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .sky:has(.flight:not([hidden]))~.here{display:none}
 /* On a wide screen it stands bottom right, under the scale of height: the left edge belongs to the readings of the depth. The searchlight stands beside it; with glass sticks both keep left of the right one. */
 @media(min-width:821px) and (min-height:501px){.here{left:auto;right:var(--edge);bottom:30px}.explore.near>.lamp{left:auto;right:calc(var(--edge) + clamp(96px,15svh,136px) + 14px);bottom:30px}
-.explore.pilot>.here{right:166px}.explore.pilot.near>.lamp{right:166px;bottom:calc(44px + clamp(96px,15svh,136px))}}
+.explore.pilot>.here{right:166px}.explore.pilot.near>.lamp{right:182px;bottom:calc(44px + clamp(96px,15svh,136px))}}
 @media(min-width:821px) and (min-height:501px) and (max-height:780px){.explore.near .lift{top:calc(50% - 40px)}}   /* room for the globe under the scale */
 @media(min-width:821px) and (min-height:501px){.explore:has(.craft-panel:not([hidden])):not(.pilot){--card:clamp(340px,28vw,450px)}.explore:has(.craft-panel:not([hidden])):not(.pilot)>.here{right:calc(var(--card) + 20px)}.explore.near:has(.craft-panel:not([hidden])):not(.pilot)>.lamp{right:calc(var(--card) + clamp(96px,15svh,136px) + 34px)}}      /* beside an open card, not under it */
 @media(max-width:820px){.here{right:12px;bottom:auto;top:calc(58svh - 88px);width:80px;padding:4px}}
@@ -234,7 +234,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 /* Beside an open card the hint of the keys keeps to what is left of the picture, clear of the globe and of the scale. */
 @media(min-width:821px) and (min-height:501px){.explore.near.crafts:not(.slim):not(.pilot):not(.phone)>.helm{left:var(--edge);right:calc(var(--edge) + var(--sheet) + var(--globe) + 112px);bottom:calc(var(--foot) + 60px);justify-content:center}.explore.near.crafts:not(.slim):not(.pilot):not(.phone)>.helm :is(.keys,.tale){left:50%;bottom:0;max-width:100%;box-sizing:border-box;flex-wrap:wrap;justify-content:center}}
 /* Fingers near the ground on a tablet: the sticks take both lower corners. */
-@media(min-width:821px) and (min-height:501px){.explore.pilot:not(.slim)>.spot{bottom:178px}.explore.pilot:not(.slim) #home{color:#f6f8fc}}
+@media(min-width:821px) and (min-height:501px){.explore.pilot:not(.slim)>.spot{bottom:194px}.explore.pilot:not(.slim) #home{color:#f6f8fc}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore.crafts:not(.slim):not(.near) .arcs{top:calc(var(--line) + 70px)}.explore.near.orbiting:not(.slim) .arcs{top:calc(var(--line) + 114px)}}
 /* Which world this is, while the camera is near it and the large name is away (sign() in explore.js): in the row of the tabs, over the clock. */
 .where{--glass-r:22px;position:absolute;z-index:4;top:12px;left:0;right:0;width:fit-content;max-width:max(180px,100vw - 960px);height:44px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:0 18px 0 8px;pointer-events:none;box-sizing:border-box}
