@@ -4,7 +4,9 @@
 #include "../examples/planet/Bergways.h"
 #include "../examples/planet/Iceberg.h"
 #include "../examples/planet/Ground.h"
+#include "../examples/world/Keel.h"
 #include <cstdio>
+#include <cstring>
 #include <map>
 #include <set>
 
@@ -25,6 +27,12 @@ void bergs() {
         const double step=length/60;
         const auto m=meshIceberg(berg,step);
         check(m.points.size()>500,"it has a surface",double(m.points.size()));
+        // Parts of different fineness stand side by side: twice as fine must not mean another surface, or a hole opens between them.
+        for (double s=step;s>.03;s*=.5) { double most=0, all=0; int n=0;
+            for (std::size_t i=0;i+kLanes<=m.points.size();i+=kLanes*7) {
+                Vec3<Real> P; for (int l=0;l<kLanes;++l) { const auto& q=m.points[i+std::size_t(l)].place; P.x[l]=q[0]; P.y[l]=q[1]; P.z[l]=q[2]; }
+                const Real a=berg.solid(P,s), b=berg.solid(P,s*.5); for (int l=0;l<kLanes;++l) { const double d=std::fabs(double(a[l])-double(b[l]))/s; most=std::max(most,d); all+=d; ++n; } }
+            check(all/n<.1 && most<2.5,"a finer mesh has the same surface, in cells",most); }
         // Closed: every edge is walked once each way. Volume from the faces, all of it and the part under water.
         std::map<std::pair<std::uint32_t,std::uint32_t>,int> edges;
         double volume=0;
@@ -138,6 +146,22 @@ void fields() {
         check(off<=n/200,"floats and doubles give one ice",double(off)/n);
     }
 }
+// The floes of a tile are closed bodies: every edge of the mesh lies between two triangles, so there is no slit to look through from any side.
+void shut(const Ground& ground,const Tile& tile) {
+    using genesis::world::Keels; using genesis::world::Keel;
+    std::vector<std::uint8_t> bytes; Keels::grow(ground,tile,bytes);
+    Keels::Head h; const std::size_t grid=Keels::kGrid*2;
+    check(bytes.size()>sizeof h+grid,"a tile with floes has a mesh",double(bytes.size()));
+    std::memcpy(&h,bytes.data(),sizeof h);
+    std::vector<Keel> v(h.points); std::memcpy(v.data(),bytes.data()+sizeof h+grid,v.size()*sizeof(Keel));
+    std::vector<std::uint16_t> k(h.all); std::memcpy(k.data(),bytes.data()+sizeof h+grid+v.size()*sizeof(Keel),k.size()*2);
+    std::map<std::array<float,3>,int> places; std::vector<int> name;
+    for (const auto& q : v) name.push_back(places.emplace(std::array<float,3>{q.at[0],q.at[1],q.at[2]},int(places.size())).first->second);
+    std::map<std::pair<int,int>,int> edges;
+    for (std::size_t i=0;i<k.size();i+=3) for (int e=0;e<3;++e) { const int a=name[k[i+std::size_t(e)]], b=name[k[i+std::size_t((e+1)%3)]]; if (a!=b) ++edges[{std::min(a,b),std::max(a,b)}]; }
+    int open=0; for (const auto& e : edges) open+=e.second%2;
+    check(edges.size()>300 && open==0,"no slit in the floes of a tile",open);
+}
 // The lower side of the floes: under the water, over the bed, under a floe or its ledge, the same from two tiles that meet.
 void keels() {
     Look look;
@@ -163,6 +187,7 @@ void keels() {
             ++under; check(low[i]<=-.4f && low[i]>-40,"a keel is under the water",low[i]);
             over+=high[i]>=-.75;
         }
+        shut(ground,t);
         ground.underside(right,n,next,nextThere);
         for (int j=0;j<=n;++j) { const auto i=std::size_t((j+1)*row); if (there[i+n+1]>.6f && nextThere[i+1]>.6f) apart=std::max(apart,std::fabs(double(low[i+n+1])-next[i+1])); }
     }
