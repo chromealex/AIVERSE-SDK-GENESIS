@@ -1936,6 +1936,7 @@ GENESIS_LANG({
 "На холме Меса-Мота с 2007 года стоит памятник погибшим: стальная винтовая лестница Руди ван де Винта, которая обрывается в небе. Здесь его место отмечает простой знак, сам памятник выглядит иначе.":"Auf dem Hügel Mesa Mota steht seit 2007 ein Denkmal für die Toten: eine stählerne Wendeltreppe von Rudi van de Wint, die im Himmel abbricht. Hier markiert ein schlichtes Zeichen den Ort, das Denkmal selbst sieht anders aus.",
 "Знак на холме Меса-Мота":"Zeichen auf dem Hügel Mesa Mota",
 "Глыбы посчитаны по измерениям":"Brocken nach Messungen berechnet",
+"Глыбы рассчитаны, их никто не измерял":"Brocken berechnet, niemand hat sie gemessen",
 "время идёт быстрее":"Zeit läuft schneller",
 "Глыбы посчитаны, пыль усилена":"Brocken berechnet, Staub verstärkt",
 "Форум Помпей":"Forum von Pompeji",

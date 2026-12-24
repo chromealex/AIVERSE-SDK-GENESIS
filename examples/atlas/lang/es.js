@@ -1936,6 +1936,7 @@ GENESIS_LANG({
 "На холме Меса-Мота с 2007 года стоит памятник погибшим: стальная винтовая лестница Руди ван де Винта, которая обрывается в небе. Здесь его место отмечает простой знак, сам памятник выглядит иначе.":"Desde 2007 hay en la Mesa Mota un monumento a las víctimas: una escalera de caracol de acero de Rudi van de Wint que se interrumpe en el cielo. Aquí una señal sencilla marca el lugar; el monumento es distinto.",
 "Знак на холме Меса-Мота":"Señal en la Mesa Mota",
 "Глыбы посчитаны по измерениям":"Bloques calculados a partir de mediciones",
+"Глыбы рассчитаны, их никто не измерял":"Bloques calculados, nadie los ha medido",
 "время идёт быстрее":"el tiempo va más rápido",
 "Глыбы посчитаны, пыль усилена":"Bloques calculados, polvo realzado",
 "Форум Помпей":"Foro de Pompeya",
