@@ -71,6 +71,7 @@ def main():
     said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)^ *//[^\n]*| //[^\n]*", "", text + page)) if re.search("[А-Яа-яЁё]", k)} | {"Неземная жизнь", "придумано"}
     # Names of the kinds the numbers give, and why each is so (examples/world/Made.h).
     said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', (ROOT / "examples/world/Made.h").read_text(encoding="utf-8")))
+    said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', (ROOT / "src/Waters.h").read_text(encoding="utf-8")))      # and of those in the water
     assert len(said) > 150, len(said)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = set(re.findall(r'^"((?:[^"\\]|\\.)*)":', lang.read_text(encoding="utf-8"), re.M))
