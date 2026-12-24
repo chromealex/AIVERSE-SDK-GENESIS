@@ -243,6 +243,8 @@ void main() {
 #ifdef WET
     // A lake says so by ice and grass both full (Worker.cpp); between it and its shore their lesser part is its share. A body without a sea has no lakes: there it is frost.
     float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b); kind.ga-=lake;
+    // A river tells more in the same texels: how clearly its bed is seen, where it breaks, the way it runs.
+    float bedSeen=lake>0.004?kind.r:0.0,breaks=lake>0.4?clamp((kind.b-0.64)*2.8,0.0,1.0):0.0; vec2 runs=form.xy*(255.0/254.0)*2.0-1.0; if(lake>0.004)kind.rb/=max(kind.r+kind.b,1.0);
     if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0&&length(v_pos)*g_offset.w>3e3||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
 #endif
 #ifdef NEAR
@@ -409,12 +411,20 @@ void main() {
     }
     if(lake>0.4) {
         // Still water between hills: small waves, gone from the picture before they are finer than its pixels, then only the light they scatter. Once snow stays on the land it lies on ice.
-        float px=length(fwidth(v_pos))*g_offset.w,known=smoothstep(1.2,0.15,px); vec3 wave=up,at=g_place.xyz+v_pos*g_offset.w*g_offset.w*turn;
+        float px=length(fwidth(v_pos))*g_offset.w,known=smoothstep(1.2,0.15,px),foam=0.0; vec3 wave=up,at=g_place.xyz+v_pos*g_offset.w*g_offset.w*turn;
 #ifndef VOID
 #if !defined(ICE_LEAN)||defined(NEAR)
         if(known>0.0) {
             float t=g_place.w; vec2 s=vec2(yearNoise(at*0.5+vec3(t*0.5,0.0,t*0.25),32),yearNoise(at.zxy*0.5+vec3(0.0,t*0.375,7.0),32))*0.05
                 +vec2(yearNoise(at*2.0-vec3(t*0.75,t*0.5,0.0),128),yearNoise(at.yzx*2.0+vec3(5.0,0.0,t),128))*0.035*smoothstep(0.4,0.05,px);
+            // Running water carries its waves along: two copies of them by turns, each let go before it is torn.
+            float swift=bedSeen>0.002?length(runs):0.0;
+            if(swift>0.04) {
+                vec3 way=(a*runs.x+b*runs.y)*turn; vec4 k=vec4(fract(t*0.5),fract(t*0.5+0.5),0.0,0.0); k.z=1.0-abs(2.0*k.x-1.0); vec2 r=vec2(0.0);
+                for(int i=0;i<2;i++) { vec3 p=at-way*((i==0?k.x:k.y)*3.4)+(i==0?vec3(0.0):vec3(17.0,5.0,11.0)); float m=i==0?k.z:1.0-k.z;
+                    r+=m*vec2(yearNoise(p*1.0,64),yearNoise(p.zxy*1.0+vec3(7.0),64))*0.9; r+=m*vec2(yearNoise(p*4.0,256),yearNoise(p.yzx*4.0+vec3(5.0),256))*0.7*smoothstep(0.25,0.03,px); foam+=m*(yearNoise(p*2.0+vec3(3.0),128)+0.6*yearNoise(p*8.0,512)*smoothstep(0.12,0.02,px)); }
+                s=mix(s,r*(0.06+0.10*swift+0.12*breaks),smoothstep(0.04,0.3,swift));
+            }
             wave=normalize(up+(a*s.x+b*s.y)*known);
         }
 #endif
@@ -423,10 +433,13 @@ void main() {
         float held=0.0;
 #endif
         float nw=max(dot(wave,v),0.02),fw=0.02+0.98*pow(1.0-nw,5.0)*mix(0.62,0.85,known); vec3 body=vec3(0.006,0.024,0.034);
+        // Red goes first, and at a slant the light has a longer way to the bed and back.
+        if(bedSeen>0.002)body=vec3(0.010,0.026,0.027)*(1.0-bedSeen)+look.rgb*look.rgb*pow(vec3(bedSeen),vec3(1.7,1.0,1.15)*(0.5+0.5/sqrt(1.0-(1.0-nw*nw)*0.565)));
         vec3 w=body*(v_sun*max(dot(up,aTo.xyz),0.0)*shade+v_sky)*(1.0-fw)+v_sky*fw+glint(wave,v,mix(0.34,0.16,known))*shade;
 #ifndef LAMPLESS
         w+=body*torchOn(v_pos,up,up,g_offset.w)+torchShine(v_pos*g_offset.w,up,60.0);
 #endif
+        if(breaks>0.0){float white=smoothstep(0.62,1.05,breaks+(0.30+0.5*foam)*known+0.15*(1.0-known));w=mix(w,vec3(0.62,0.66,0.67)*(v_sun*max(dot(up,aTo.xyz),0.0)*shade+v_sky),white*0.85);}
         c=mix(c,w,smoothstep(0.46,0.54,lake)*(1.0-held));
     }
 #endif
@@ -527,7 +540,7 @@ void main() {
     float sea=g_misc.y>0.5?smoothstep(0.5,0.53,form.w+0.012)*step(lake,0.5):0.0,pond=smoothstep(0.46,0.54,lake)*(1.0-(g_season.x<1.5?smoothstep(0.45,0.60,year.x)*freezes:0.0));
     if(max(sea,pond)>0.0) {
         float slant=1.0-max(dot(up,v),0.02),f=slant*slant*slant*slant*slant; bool still=pond>sea;
-        vec3 deep=still?vec3(0.006,0.024,0.034):mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-max(v_sea,0.0)*0.035));
+        vec3 deep=still?(kind.r>0.002?vec3(0.010,0.026,0.027)*(1.0-kind.r)+raw*kind.r:vec3(0.006,0.024,0.034)):mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-max(v_sea,0.0)*0.035));
         vec3 water=deep*(v_sun*max(high,0.0)+v_sky)+v_sky*(still?0.02+0.61*f:0.016+0.48*f)+glint(up,v,0.35)*shade;
         c=mix(c,water,max(sea,pond));
     }
@@ -897,7 +910,7 @@ void main() {
         n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
         n.sunk=!n.folded && n.low<0 && std::any_of(n.knots.begin(),n.knots.end(),[&](const Knot& k) { return k.sea<0 && planet::length(n.centre+Vec{k.at[0],k.at[1],k.at[2]})<radius; });
         n.coast=s.coast>0;
-        n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.knots[0].sea>-9e5f && s.kind[i*4+1]==255 && s.kind[i*4+3]==255; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
+        n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.knots[0].sea>-9e5f && s.kind[i*4+1]>127 && s.kind[i*4+1]==s.kind[i*4+3] && s.form[i*4+3]>127; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
         n.ready=n.vb.valid() && n.form.valid() && n.look.valid();
     }
     /// The tile in full takes the place of its draft. What it leaves is let go at the next chance: there is no device at hand here.

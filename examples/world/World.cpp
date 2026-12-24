@@ -53,6 +53,7 @@
 #include "Swarm.h"
 #include "Station.h"
 #include "Camp.h"
+#include "Pillar.h"
 #include "Isles.h"
 #include "Surge.h"
 #include "Vents.h"
@@ -260,7 +261,7 @@ class World {
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
     Cities* cities=nullptr;
-    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Surge* surge=nullptr; Station* station=nullptr; Camp* camp=nullptr; Isles* isles=nullptr;
+    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Surge* surge=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Isles* isles=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
     static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
@@ -313,6 +314,14 @@ public:
         const Vec mid=turned(was,{0,1,0},std::atan2(-now.z,now.x)-std::atan2(-was.z,was.x)), axis=cross(mid,now); const double s=length(axis); if (s>1e-9) v=turned(v,axis*(1/s),std::atan2(s,dot(mid,now)));
         return ax.out(v);
     }
+    /// Light on level ground at a place of a body (its axes), of what its first star gives there from straight above: all its suns, less what an eclipse takes.
+    double lightAt(int body, Vec dir) const {
+        const int first=sunOf(body); const Vec up=space.axes(body,jd).out(dir), to=up*(space.bodies[std::size_t(body)].radius+2); const double own=shinesAs(space.bodies[std::size_t(first)],std::max(length(space.from(body,first,jd)),1.)); double sum=0;
+        const auto add=[&](int k, Vec way, double gives) { if (const double high=dot(way,up); high>0) sum+=high*gives*eclipsed(body,k,to).share; };
+        add(first,starward(body,first),1);
+        if (Suns::many) for (int k=0;k<int(space.bodies.size());++k) if (space.bodies[std::size_t(k)].more && space.root(k)==space.root(body)) add(k,starwardOther(body,k,first),shinesAs(space.bodies[std::size_t(k)],std::max(length(space.from(body,k,jd)),1.))/own);
+        return sum;
+    }
     /// Several suns over one ground (Suns.h). A system that has them is about to come: shaders and maps of shadows that know of them.
     SunShade shadeMore_[Suns::kMost]{SunShade(renderer,true),SunShade(renderer,true)};
     void suns(int many) {
@@ -333,6 +342,7 @@ public:
     static double shinesAs(const Body& b, double far) { return std::pow(b.radius/far,2)*std::pow(b.starK/5772,4); }
     /// The brightest light of a night: a giant in the sky of its moon, a second sun far away. While the star is up they stand beside it (Frame::more); once it
     /// is down one of them takes its place, so that everything is lit from where the light comes. led: its light against that of the star. Gives its angular radius.
+    int dusk_=0;                                // Finish::Now::dusk
     double led=1, opens=0; bool planetLeads=false;      // opens: how far the eye may open under such a giant
     double nightLight(Frame& f, int body, int lamp, float power, double wide, double altitude, double& sunLeft) {
         const Body& b=space.bodies[std::size_t(body)]; const Vec sun=starward(body,lamp); Frame::More giant; bool shone=false;
@@ -614,6 +624,10 @@ public:
             if (q.has("camp")) {      // people live there, in one place (Camp.h)
                 if (!camp) { auto l=std::make_unique<Camp>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (camp=l.get(); !add(std::move(l))) camp=nullptr; }
                 const auto& c=q["camp"]; CampSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(); if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (camp) camp->set(int(space.bodies.size())-1,b.radius,w);
+            }
+            if (q.has("pillar")) {      // the hand of a sundial for several suns (Pillar.h)
+                if (!pillar) { auto l=std::make_unique<Pillar>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (pillar=l.get(); !add(std::move(l))) pillar=nullptr; }
+                const auto& c=q["pillar"]; PillarSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.tall=c["tallM"].toDouble(w.tall); if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (pillar) pillar->set(int(space.bodies.size())-1,b.radius,w);
             }
             if (q.has("isles")) {      // rocks that float over a valley (Isles.h)
                 if (!isles) { auto l=std::make_unique<Isles>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, std::vector<planet::Grove> g) { if (forest) forest->guests(*dev,i,std::move(g)); },lean); if (isles=l.get(); !add(std::move(l))) isles=nullptr; }
@@ -902,6 +916,7 @@ public:
         const Vec look=soon ? landing.dir : here && course.body()==near && !dive.on() ? normalize(course.spot().direction) : dir;
         if (here && soon && length(dir-landing.dir)*R<landing.distance*1.5+2000) landing.body=-1;
         const double sharp=2*std::tan(camera.fovY*.5)/std::max(1,dev->framebufferHeight());
+        rules.light=[this,b](Vec d) { return lightAt(b,d); };
         const auto& list=rules.step(here ? dir : look,look,here ? altitude : soon ? Fauna::kReady*.9 : 1e9,dt,[&](Vec d, double& h) { return ground.height(b,d,R,h); },sharp);
         // Put down at once, not flown: the ground is still being drawn, and the animals may come with it.
         herd->settling(seconds-cut_<12 && (share<.97 || seconds-cut_<3));
@@ -1928,7 +1943,7 @@ public:
         const bool calm=steady>.05 && !stirs;
         // From afar not even then: a shore or a limb is one hard edge there, and a twentieth of a pixel of trembling was left in it, which the eye sees.
         const bool fine=calm && (beside || altitude<std::min(3e5,R*.05));
-        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
+        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.dusk=dusk_,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH); Dot::part=double(h)/std::max(allH,1);
         if (clouds) clouds->effort(tempo.effort());
@@ -1998,9 +2013,12 @@ public:
             // Down in the air a look at the star meets the bright sky around it: the eye squints, or the whole picture is white.
             const Vec way=near==sun ? up : starward(near,sun); const double thick=near!=sun && extra[std::size_t(near)].airy ? std::exp(-std::max(altitude,0.0)/3e4)*clampd((dot(way,up)+.12)/.12,0,1) : 0;
             const double facing=std::pow(clampd((dot(e.turn.z*-1,way)-.45)/.5,0,1),2)*thick;
+            // A low sun is a red one and blinds less; squinting as at noon made the ground under a sunset a black hole.
+            const double low=near!=sun && extra[std::size_t(near)].cinema && !also.empty() ? 1-.5*std::exp(-std::pow(std::max(dot(way,up),0.)/.14,2)) : 1;
+            dusk_=int(std::lround(5*facing*(1-low)*2)); if (dusk_>5) dusk_=5;
             // Ice in full light is brighter than any planet's clouds: the eye squints, or its ringlets run together into white.
             const double calm=raft.on() && near==raft.body() ? std::lerp(.55,1.,clampd((std::log(raft.room(bandOf(near)))-std::log(5e6))/std::log(20.),0,1)) : 1;
-            const double want=near==sun || lonely(near) ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(calm,.5,local),std::max(std::lerp(street>0 ? 9. : 5.,14.,1-day),opens))*(1-(near!=sun && extra[std::size_t(near)].cinema ? also.size()>1 ? .76 : .56 : .78)*facing)*(near!=sun && extra[std::size_t(near)].sea ? std::lerp(1.,1.25,k) : 1.)*(rain && rain->host()==near ? rain->dull() : 1.)*(tele_.on() ? 1-.5*tele_.share() : 1.);      // clouds over a sea are white from orbit; through the long lens the body in the sky is what counts
+            const double want=near==sun || lonely(near) ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(calm,.5,local),std::max(std::lerp(street>0 ? 9. : 5.,14.,1-day),opens))*(1-(near!=sun && extra[std::size_t(near)].cinema ? also.size()>1 ? .76 : .56 : .78)*facing*low)*(near!=sun && extra[std::size_t(near)].sea ? std::lerp(1.,1.25,k) : 1.)*(rain && rain->host()==near ? rain->dull() : 1.)*(tele_.on() ? 1-.5*tele_.share() : 1.);      // clouds over a sea are white from orbit; through the long lens the body in the sky is what counts
             exposure=frames && !atOnce ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }
