@@ -489,7 +489,7 @@ private:
         const double q=std::hypot(x,y)/v.reach; if (q>=.995) { f.own=0; return; }
         f.own=1;                                                 // so near the middle it always is
         if (q>.26) {
-            const bool even=v.kind==Vista::Canyon || v.kind==Vista::Loops || v.kind==Vista::Braids || v.kind==Vista::Buttes || v.kind==Vista::Towers || v.kind==Vista::Bay; const double loose=ramp(.26,.62,q)*(even ? .35 : v.ice.empty() ? 1 : .85);
+            const bool even=v.kind==Vista::Canyon || v.kind==Vista::Loops || v.kind==Vista::Braids || v.kind==Vista::Buttes, many=v.kind==Vista::Towers || v.kind==Vista::Bay; const double loose=ramp(.26,.62,q)*(even ? .35 : many ? 1.5 : v.ice.empty() ? 1 : .85);
             const double ragged=wave(x,y,v.reach*.78,v.seed+1)+.55*wave(x,y,v.reach*.31,v.seed+3)+.14*wave(x,y,v.reach*.12,v.seed+4)+.05*wave(x,y,v.reach*.045,v.seed+6), out=q+loose*(.13+.50*ragged), width=std::min(.52+.30*wave(x,y,v.reach*.55,v.seed+10),.71); f.own=ramp(.97,.97-width,out)*ramp(.99,.88,q);
         }
         if (f.own<=0) return;
