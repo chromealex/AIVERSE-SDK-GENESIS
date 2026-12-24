@@ -220,7 +220,10 @@ window.GenesisFilms = async o => {
     if (!at || !at.world.film) return; const v = whole(at.view), world = at.view.view || at.view, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
     run++; if (k === 'white' || k === 'shades' || k === 'spires' || k === 'dark' || LOOK[k]) return three(k, v);
     // Down the highest tower into the caves the flock lives in (world/Caves.h), and back.
-    if (k === 'caves' || k === 'out' && at.world.id === 'film-m6-117') { if (world.caves) world.caves(k === 'out' ? 'out' : undefined, at.world.id); return; }
+    if (k === 'caves' || k === 'out' && at.world.id === 'film-m6-117') { const id = at.world.id, mine = run; if (!world.caves || !world.caves(k === 'out' ? 'out' : undefined, id) || k !== 'out') return;
+      // Over the mouth one sees only the plain: step back and look at the towers.
+      return void (async () => { for (let i = 0; i < 480 && world.hollow; i++) await new Promise(r => setTimeout(r, 250)); if (mine === run && at && at.world.id === id && !world.hollow) three('back', v); })();
+    }
     if (find(at.world.id).camp && (k === 'camp' || k === 'shore' || k === 'canyon')) camp(k, v);
     // The way there takes some ten seconds; the wave is then so far that one sees all of it and of the sea that draws back, and comes in a minute.
     if (k === 'wave') { const q = world.surge && world.surge(at.world.id, 9500, 10); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: 70, tilt: 88 }); }
@@ -268,10 +271,13 @@ window.GenesisFilms = async o => {
   // Of the finest places of the planet and the hours of those days the best is taken: rocks before the camera and the suns where they should be.
   let was = null, run = 0; const home = () => { run++; if (was) was[0].time(was[1]); was = null; };
   // The eclipse as it is shown: seconds of the show, hours from its middle. Slow while the flock leaves in the last light and while it goes home.
-  const DARK = [[0, -1.6], [10, -.56], [30, -.27], [40, .2], [46, .42], [76, 1.5]];
+  const DARK = [[0, -1.6], [10, -.56], [30, -.27], [40, .2], [46, .42], [54, .98], [86, 1.75]];
   // Days go by in so many milliseconds once the camera stands; `days` may be a function of the share of the show.
   /// The clock starts once the camera has come down: on the page the flight begins a little after go(), and an eclipse was over before the landing. Who flies away stops it.
-  function roll(v, mine, start, days, ms, on) { let since = null; const step = clock => { if (mine !== run) return; const s = v.state(); if (s.flying || s.altitude > 300) { if (since === null) requestAnimationFrame(step); return; } since ??= clock; const x = Math.min(1, (clock - since) / ms); v.time(start + (typeof days === 'function' ? days(x) : x * days)); if (on) on(x); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  function roll(v, mine, start, days, ms, on) {
+    // A short way may begin with a hop: the clock stands while the eye is high, and only who stays away for ten seconds has left for good.
+    let since = null, last = null, away = 0; const step = clock => { if (mine !== run) return; const s = v.state(), gone = clock - (last ?? clock); last = clock; if (s.altitude > 300 || since === null && s.flying) { if (since !== null) { since += gone; away += gone; } if (away < 1e4) requestAnimationFrame(step); return; } away = 0; since ??= clock; const x = Math.min(1, (clock - since) / ms); v.time(start + (typeof days === 'function' ? days(x) : x * days)); if (on) on(x); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  }
   /// The hand of a sundial for three suns: a thin pillar on level ground (Pillar.h) and the hour when its three shadows lie apart and are all dark enough. The two far suns
   /// are never more than 12 degrees from each other, so their shadows part only behind a thin thing; the near sun is the brightest and has to stand low, and aside of them.
   function dial(v, id, jd, n) {
@@ -295,6 +301,7 @@ window.GenesisFilms = async o => {
       const n = systems.flatMap(q => q.planets).find(p => p.id === id).pillar, best = dial(v, id, jd, n); v.time(best ? jd + best.t : now); if (!best) return;
       return void v.go({ lat: n.lat, lon: n.lon, heading: best.heading, distance: 6 * n.tallM, tilt: 52 });
     }
+    if (k === 'back') { const n = systems.flatMap(q => q.planets).find(p => p.id === id).spires; return void v.go({ lat: n.lat, lon: n.lon, heading: (sky(n, v.suns(id)[0]).side + 478) % 360, distance: 125, tilt: 87 }); }
     // The towers of earth (Spires.h): by day the near sun stands aside of them, half high. In the eclipse they stand before it: the flock comes out when the last sickle goes, and goes home
     // when the sun is back, as many seconds as it needs for that. Whoever is in the caves under them stays there and sees it leave from below.
     if (k === 'spires' || k === 'dark') {
