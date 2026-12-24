@@ -30,20 +30,33 @@ def system(first, ra, dec, pc, group, sources, up=None, made=()):
     return dict(id=first['id'], name=first['name'], ra=round(ra, 6), dec=round(dec, 6), pc=pc, group=group, bodies=[first], drawn=d, sources=[dict(title=t, url=u) for t, u in sources])
 
 
-def mate(q, body, days=None, au=None, e=0, tilt=None, node=None, low=None, peri=None, parent=0, faces=False):
-    """What goes round star `parent` of q, always the first one here. low, peri: of the thing itself."""
-    ra, dec, id = q['ra'], q['dec'], body['id']
-    if tilt is None: tilt = math.degrees(math.acos(1 - 2 * drawn(id + ' tilt'))); q['drawn'].add('tilt')
-    if node is None: node = 360 * drawn(id + ' node'); q['drawn'].add('turn')
+def weight(q, i):
+    """Star i of q with all that goes round it, Suns."""
+    return q['bodies'][i].get('massSun', 0) + sum(weight(q, k) for k, b in enumerate(q['bodies']) if b['parent'] == i)
+
+
+def apart(q, body, ra, dec, pc):
+    """A star that people name together with those of q, but nobody has shown that they are bound: at its own measured place, without an orbit."""
+    body.update(ra=round(ra, 6), dec=round(dec, 6), pc=pc, pole=None); q['bodies'].append(body); return q
+
+
+def mate(q, body, days=None, au=None, e=0, tilt=None, node=None, low=None, peri=None, parent=0, faces=False, own=0):
+    """What goes round star `parent` of q and all that goes round it already: the inner orbits first. low, peri: of the thing itself; own: the mass it brings along."""
+    ra, dec, id = q['bodies'][parent].get('ra', q['ra']), q['bodies'][parent].get('dec', q['dec']), body['id']
+    guess = set(body.get('drawn', [])) if q['group'] == 'multiple' else q['drawn']      # where some orbits are measured and some are not, each star says it for itself
+    if days is None and q['group'] == 'multiple': guess.add('orbit')
+    if tilt is None: tilt = math.degrees(math.acos(1 - 2 * drawn(id + ' tilt'))); guess.add('tilt')
+    if node is None: node = 360 * drawn(id + ' node'); guess.add('turn')
     if low is None: low = 360 * drawn(id + ' apsis')
     p, v = orbit(ra, dec, tilt, node, low); host = q['bodies'][parent]
     if host['pole'] is None: host['pole'] = pole(cross(p, v))
-    heavy = sum(b['massSun'] for b in q['bodies']) + body['massSun']
+    heavy = weight(q, parent) + body['massSun'] + own
     if days is None: days = 365.25 * (au ** 3 / heavy) ** .5
     if au is None: au = (heavy * (days / 365.25) ** 2) ** (1 / 3)
-    if peri is None: phase = 360 * drawn(id + ' phase'); q['drawn'].add('phase')
+    if peri is None: phase = 360 * drawn(id + ' phase'); guess.add('phase')
     else: phase = (2451545 - peri) * 360 / days % 360
     ax = still(host['pole']); body.update(parent=parent, pole=[*pole(cross(p, v))[:2], 0, 0], faces=faces, au=round(au, 8), e=e, days=days, tilt=round(tilt, 2), phase=round(phase, 4), p=[round(dot(a, p), 8) for a in ax], q=[round(dot(a, v), 8) for a in ax])
+    if q['group'] == 'multiple' and guess: body['drawn'] = sorted(guess)
     q['bodies'].append(body); return q
 
 
@@ -103,6 +116,39 @@ def suns():
     candidate(q, 'alpha-centauri-s1', said('Кандидат S1', 'Candidate S1'), 0, 120, 11.8, 225, 1.66, .37, 54)
     q['guests'] = [dict(id='proxima-cen', parent=0, **ellipse(q, [x * 206264.806 for x in equator((-.05622, -.00198, -.02785))], [x / 4.740470 for x in equator((-.099, .173, .187))], 2.1651))]      # table B.1 of Kervella et al., their masses
     add(q)
+    # Stars that go round one another, near and known: those with a doll in a doll first.
+    q = system(star('procyon', said('Процион', 'Procyon'), 1.478, 2.043, 6582, turnHours=552), hms(7, 39, 18.1195), dms(1, 5, 13, 29.955), 3.51, 'multiple', [('Bond et al.: orbit and masses with Hubble (2015)', 'https://arxiv.org/abs/1510.00485'), wiki('Procyon')])
+    add(mate(q, star('procyon-b', said('Процион B', 'Procyon B'), .592, .01232, 7740), days=40.84 * 365.25, e=.39785, tilt=31.408, node=100.683, low=89.23, peri=year(1968.076)))
+    q = system(star('61-cygni-a', said('61 Лебедя A', '61 Cygni A'), .6771, .667, 4398, turnHours=853), hms(21, 6, 53.9396), dms(1, 38, 44, 57.902), 3.4965, 'multiple', [('Kervella et al.: the sizes of both stars (2008)', 'https://arxiv.org/abs/0806.4049'), wiki('61 Cygni')])
+    add(mate(q, star('61-cygni-b', said('61 Лебедя B', '61 Cygni B'), .6289, .594, 4174, turnHours=829), days=707.1 * 365.25, e=.4424, tilt=52.99, node=355.73, low=330.61, peri=2596496))
+    q = system(star('capella', said('Капелла Aa', 'Capella Aa'), 2.5687, 11.98, 4970, turnHours=2496, part='A'), hms(5, 16, 41.36), dms(1, 45, 59, 52.8), 13.159, 'multiple', [('Torres et al.: orbit, masses, sizes (2015)', 'https://arxiv.org/abs/1505.07461'), wiki('Capella')])
+    mate(q, star('capella-ab', said('Капелла Ab', 'Capella Ab'), 2.4828, 8.83, 5730, turnHours=204), days=104.02128, e=.00089, tilt=137.156, node=40.522, low=162.6, peri=2448147.6)
+    mate(q, star('capella-h', said('Капелла H', 'Capella H'), .57, .54, 3700), au=10000, own=.53); mate(q, star('capella-l', said('Капелла L', 'Capella L'), .53, .5, 3600, drawn=['heat', 'radius']), days=300 * 365.25, e=.75, tilt=52, parent=2); add(q)
+    q = system(star('castor', said('Кастор Aa', 'Castor Aa'), 2.371, 2.089, 10286, part='A'), hms(7, 34, 35.863), dms(1, 31, 53, 17.79), 15.0703, 'multiple', [('Torres et al.: the six stars of Castor weighed (2022)', 'https://arxiv.org/abs/2210.16322'), wiki('Castor (star)')])
+    cool = dict(drawn=['heat', 'radius'])
+    mate(q, star('castor-ab', said('Кастор Ab', 'Castor Ab'), .3859, .38, 3450, **cool), days=9.2127496, e=.48769, tilt=35, node=95.1, low=84.968, peri=2455817.7868)
+    mate(q, star('castor-ba', said('Кастор Ba', 'Castor Ba'), 1.789, 1.648, 8842, part='B'), days=459.1 * 365.25, e=.3382, tilt=115.107, node=41.304, low=251.84, peri=year(1959.59), own=.3865)
+    mate(q, star('castor-bb', said('Кастор Bb', 'Castor Bb'), .3865, .38, 3450, **cool), days=2.92835083, tilt=110.5, node=106.47, low=180, peri=2456705.4942, parent=2)
+    mate(q, star('castor-ca', said('Кастор Ca', 'Castor Ca'), .5992, .6191, 3820, turnHours=19.543, part='C'), au=1100, own=.5992)
+    mate(q, star('castor-cb', said('Кастор Cb', 'Castor Cb'), .5992, .6191, 3820, turnHours=19.543), days=.814282, tilt=86.29, parent=4); add(q)
+    q = system(star('mizar', said('Мицар Aa', 'Mizar Aa'), 2.2224, 2.4, 9000, part='A'), hms(13, 23, 55.54), dms(1, 54, 55, 31.27), 25.4, 'multiple', [('Mamajek et al.: is Alcor bound to Mizar? (2010)', 'https://arxiv.org/abs/0911.5028'), wiki('Mizar')])
+    mate(q, star('mizar-ab', said('Мицар Ab', 'Mizar Ab'), 2.2381, 2.4, 9000), days=20.5386, e=.5415, tilt=60.5, node=106, low=105.27, peri=2454536.9904)
+    mate(q, star('mizar-ba', said('Мицар Ba', 'Mizar Ba'), 1.85, 1.8, 8280, part='B'), au=480, own=.25); mate(q, star('mizar-bb', said('Мицар Bb', 'Mizar Bb'), .25, .26, 3300, **cool), days=175.06, e=.56, low=353.1, peri=2458175.9, parent=2)
+    apart(q, star('alcor', said('Алькор A', 'Alcor A'), 1.8, 1.85, 8030, drawn=['radius']), *(hms(13, 25, 13.54), dms(1, 54, 59, 16.65)), 25.06); mate(q, star('alcor-b', said('Алькор B', 'Alcor B'), .3, .3, 3437, drawn=['radius']), au=27.8, parent=4); add(q)
+    q = system(star('epsilon-lyrae', said('Эпсилон Лиры A', 'Epsilon Lyrae A'), 2.03, 2.78, 7943), hms(18, 44, 20.35), dms(1, 39, 40, 12.45), 49, 'multiple', [('WDS 18443+3940: the orbit of A and B', 'https://www.stelledoppie.it/index2.php?iddoppia=76721'), ('The orbit of C and D', 'https://alcyone.de/SIT/mainstars/SIT000596.htm'), wiki('Epsilon Lyrae')])
+    mate(q, star('epsilon-lyrae-b', said('Эпсилон Лиры B', 'Epsilon Lyrae B'), 1.61, 1.6, 7047, drawn=['radius']), days=1725 * 365.25, e=.243, tilt=118.6, node=198, low=198, peri=year(190))
+    mate(q, star('epsilon-lyrae-c', said('Эпсилон Лиры C', 'Epsilon Lyrae C'), 2.11, 2.08, 7816), au=10500, own=2.15)
+    mate(q, star('epsilon-lyrae-d', said('Эпсилон Лиры D', 'Epsilon Lyrae D'), 2.15, 2.04, 7852), days=585 * 365.25, e=.49, tilt=120.5, node=17.4, low=267, peri=year(1644.5), parent=2); add(q)      # low: from where D stands now
+    q = system(star('albireo', said('Альбирео Aa', 'Albireo Aa'), 5.2, 58.69, 4358), hms(19, 30, 43.286), dms(1, 27, 57, 34.84), 111.9, 'multiple', [('Drimmel et al.: a celestial matryoshka (2021)', 'https://arxiv.org/abs/2012.01277'), ('Bastian and Anton: the nature of Albireo AB (2018)', 'https://www.aanda.org/10.1051/0004-6361/201834351'), wiki('Albireo')])
+    mate(q, star('albireo-ac', said('Альбирео Ac', 'Albireo Ac'), 2.7, 3, 10000), days=121.65 * 365.25, e=.2, tilt=156.15, node=84.43, low=54.72, peri=year(2026.36))
+    add(apart(q, star('albireo-b', said('Альбирео B', 'Albireo B'), 3.7, 2.59, 13200), hms(19, 30, 45.3962), dms(1, 27, 57, 54.989), 121.3))
+    # Heavy ones: these end in explosions.
+    q = system(star('spica', said('Спика A', 'Spica A'), 10, 7.47, 25300, turnHours=45.6), hms(13, 25, 11.579), dms(-1, 11, 9, 40.75), 77, 'multiple', [('Harrington et al.: the orbit of Spica (2016)', 'https://doi.org/10.1051/0004-6361/201526507'), wiki('Spica')])
+    add(whole(mate(q, star('spica-b', said('Спика B', 'Spica B'), 6.4, 3.74, 20900), days=4.0145, e=.108, tilt=63.1, low=232, peri=2454189.4)))
+    q = system(star('mintaka', said('Минтака Aa1', 'Mintaka Aa1'), 17.8, 13.12, 31385), hms(5, 32, .4), dms(-1, 0, 17, 56.74), 382, 'multiple', [('Oplištilová et al.: three stars of Mintaka weighed (2023)', 'https://arxiv.org/abs/2301.10290')])
+    mate(q, star('mintaka-aa2', said('Минтака Aa2', 'Mintaka Aa2'), 8.52, 4.17, 24515), days=5.732436, e=.081); add(whole(mate(q, star('mintaka-ab', said('Минтака Ab', 'Mintaka Ab'), 8.79, 12.05, 27906), days=55453, e=.565)))
+    q = system(star('wr-20a', said('WR 20a, пара тяжеловесов', 'WR 20a, a pair of heavyweights'), 82.2, 14.1, 43000), hms(10, 23, 58.002), dms(-1, 57, 45, 48.99), 6300, 'multiple', [('Antokhin and Antokhina: the light of WR 20a (2025)', 'https://arxiv.org/abs/2510.16902')])
+    add(whole(mate(q, star('wr-20a-b', said('WR 20a B', 'WR 20a B'), 81.4, 14, 41840), days=3.68475, tilt=74.9)))
     # Red supergiants and giants.
     q = system(star('betelgeuse', said('Бетельгейзе', 'Betelgeuse'), 17.5, 764, 3600, odd=dict(kind='supergiant', cells=10, lump=.035, mist=.035, turnover=400)), hms(5, 55, 10.3053), dms(1, 7, 24, 25.43), 168, 'super', [
         ('Joyce et al.: size, mass and distance (2020)', 'https://arxiv.org/abs/2006.09837'), ('MacLeod et al.: the companion (2024)', 'https://arxiv.org/abs/2409.11332'), ('Betelgeuse’s wake (2026)', 'https://arxiv.org/abs/2601.00470')])
@@ -158,14 +204,15 @@ def suns():
 
 
 def check(all):
-    ids = [b['id'] for q in all for b in q['bodies']]; assert len(set(ids)) == len(ids) and len(all) == 20, len(all)
+    ids = [b['id'] for q in all for b in q['bodies']]; assert len(set(ids)) == len(ids) and len(all) == 30, len(all)
     neck = lambda k: .49 * k ** (2 / 3) / (.6 * k ** (2 / 3) + math.log(1 + k ** (1 / 3)))       # Eggleton (1983)
     for q in all:
         assert q['sources'] and q['id'] == q['bodies'][0]['id'] and q['pc'] > 1, q['id']; heavy = q['bodies'][0]['massSun']
         for g in q.get('guests', []): assert abs(dot(g['p'], g['q'])) < 1e-6 and abs(dot(g['p'], g['p']) - 1) < 1e-6 and g['id'] not in ids, g['id']
         for b in q['bodies'][1:]:
             if b.get('gas'): third = b['au'] ** 3 / (b['days'] / 365.25) ** 2 / q['bodies'][b['parent']]['massSun']; assert .99 < third < 1.01 and abs(dot(b['p'], b['q'])) < 1e-6, b['id']; continue
-            heavy += b['massSun']; assert abs(dot(b['p'], b['q'])) < 1e-6 and abs(dot(b['p'], b['p']) - 1) < 1e-6, b['id']
+            if b['parent'] < 0: assert b['pc'] > 1 and 'au' not in b, b['id']; continue
+            i = q['bodies'].index(b); near = [k for k, x in enumerate(q['bodies']) if x['parent'] == b['parent'] and x.get('au', 1e99) < b['au'] and 'massSun' in x]; heavy = weight(q, i) + q['bodies'][b['parent']]['massSun'] + sum(weight(q, k) for k in near); assert abs(dot(b['p'], b['q'])) < 1e-6 and abs(dot(b['p'], b['p']) - 1) < 1e-6, b['id']
             third = b['au'] ** 3 / (b['days'] / 365.25) ** 2 / heavy; assert .97 < third < 1.03, (b['id'], third)
             if (b.get('odd') or {}).get('drop'):          # it cannot be much wider than the neck of the pair lets it, and has to come near it
                 full = neck(b['massSun'] / q['bodies'][0]['massSun']) * b['au'] * AU / SUN; assert .75 < b['radiusSun'] / full < 1.12, (b['id'], b['radiusSun'] / full)
