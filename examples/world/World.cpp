@@ -1479,7 +1479,7 @@ public:
         if (station && body==station->body()) return station->heightAt(dir);
         if (x.globe) ground.lie(body,dir,space.bodies[std::size_t(body)].radius,h,from);
         if (!x.sea || (h<0 && sunken(body,dir))) return h;
-        if (surge && body==surge->body()) h=std::max(h,surge->heightAt(dir,jd));
+        if (surge && body==surge->body()) h=std::max(h,surge->heightAt(dir,jd)-surge->deep());      // within a wave the water carries the eye up and down with it
         h=std::max(h,iceTop(body,dir));
         // Over the waves, not in them.
         if (!sea || body!=seaOf || !waved || h>25) return std::max(h,0.0);
@@ -1952,7 +1952,7 @@ public:
         }
         submerged=dive.on() && !dive.dry() && dive.height()<(sea && seaOf==dive.body() && std::fabs(dive.height())<30 ? sea->heightAt(dive.eye(space.bodies[std::size_t(dive.body())].radius)) : 0);
         mask_+=((dive.on() && !dive.air() ? 1 : 0)-mask_)*(1-std::exp(-dt*1.6)); if (mask_>.001 && mask_<.995) dirty=true; else if (mask_<=.001) mask_=0;
-        lens_.step(submerged,dt); if (lens_.wet()) dirty=true;
+        lens_.step(submerged || (surge && surge->under()>0),dt); if (lens_.wet()) dirty=true;
         if (foot.on()) {
             const Axes a=space.axes(foot.body(),jd); const auto t=foot.axes();
             look=View{}; look.body=foot.body(); look.eye=a.out(foot.direction()*(space.bodies[std::size_t(foot.body())].radius+foot.height()+drop_)); look.axes={a.out(t.right),a.out(t.up),a.out(t.back)};
@@ -1973,6 +1973,7 @@ public:
         }
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
+        if (surge) surge->stand(near==surge->body() ? length(to[std::size_t(near)])-space.bodies[std::size_t(near)].radius : 1e9,dir,jd,dt);
         const double R=space.bodies[std::size_t(near)].radius, solid=submerged ? dive.awaiting() ? dive.bed() : under(near,dir) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Station || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir,length(to[std::size_t(near)])) : 0;
         // The floor of another age keeps the camera off its coarse maps; the height is told from the true ball.
         altitude=length(to[std::size_t(near)])-R-(near==aged ? 0 : solid); footing=near==aged ? 0 : solid;
@@ -1994,7 +1995,7 @@ public:
         home_=home; { const Axes turn=space.axes(home,jd); const Vec e_=turn.in(high_); eyeOver=normalize(e_); pose_={course.flying() ? -1 : home,e_,{turn.in(e.turn.x),turn.in(e.turn.y),turn.in(e.turn.z)}}; }
         if (const int lamp=sunOf(home); home!=lamp) { const Vec s=starward(home,lamp); const double along=dot(high_,s); shaded=craftAt(look.body) && along<0 && length(high_-s*along)<homeR; } else shaded=false;
         // Size of the scene's unit: near plane at a fifth of the way to the nearest thing.
-        double nearest=altitude;
+        double nearest=altitude; if (surge && near==surge->body() && surge->under()>-1e8) nearest=std::min(nearest,std::max(std::fabs(surge->under())*.7,.05));      // the slope of a giant wave, not the bed under it
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (l->roams(int(i))) nearest=std::min(nearest,l->nearest(int(i),space.axes(int(i),jd).in(to[i]),jd));
         // Plants and stones at the lens. In the wind a blade sways to and fro, the unit does not: it takes a step only when it must.
         if (altitude<60 && altitude>-60) { double touch=1e300; const Vec at=own.in(to[std::size_t(near)]); for (const auto& l:layers) touch=std::min(touch,l->brush(near,at,seconds)); if (touch<brushed || touch>brushed*2.5) brushed=std::max(touch*.7,.004); nearest=std::min(nearest,brushed); } else brushed=1e300;
@@ -2772,10 +2773,10 @@ EMSCRIPTEN_KEEPALIVE const char* world_flight(double x, double y, unsigned icao,
 /// A train by its number; empty: it runs no more.
 EMSCRIPTEN_KEEPALIVE const char* world_train(unsigned number) { static std::string s; const auto* t=app->traffic; const auto* r=t ? t->train(number) : nullptr; if (r) app->traffic->trains.keep(number); s=r ? t->card(*r) : ""; return s.c_str(); }
 EMSCRIPTEN_KEEPALIVE const char* world_craft() { return app->craftName().c_str(); }
-/// The giant wave next to the eye: metres to the crest that comes, below zero it has passed; how many times faster than in truth the waves go in this picture. Null: none here.
+/// The giant wave next to the eye: metres to the crest that comes, below zero it has passed; how many times faster than in truth the waves go in this picture, its body, metres of its water over the eye. Null: none here.
 EMSCRIPTEN_KEEPALIVE const double* world_wave() {
-    static double s[3]; const auto* w=app->surge; if (!w) return nullptr;
-    s[0]=app->surgeAway; s[1]=w->pace(); s[2]=w->body(); return s;
+    static double s[4]; const auto* w=app->surge; if (!w) return nullptr;
+    s[0]=app->surgeAway; s[1]=w->pace(); s[2]=w->body(); s[3]=std::max(w->under(),0.); return s;
 }
 /// Where to meet a giant wave: latitude, longitude, heading; so many metres before the crest that comes there, in so many seconds from now, the star behind it. Null: none here.
 EMSCRIPTEN_KEEPALIVE const double* world_surge(int body, double metres, double seconds) {
