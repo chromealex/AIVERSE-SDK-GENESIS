@@ -1332,9 +1332,9 @@ public:
         const Vec s=planet::normalize(space.axes(body,jd).in(starward(body,sunOf(body)))); const double lat=rime::Way::kLat, a=lat*kPi/180, d=std::asin(clampd(s.y,-1,1)), c=(.292-std::sin(a)*std::sin(d))/std::max(std::cos(a)*std::cos(d),1e-6);
         return planet::direction(lat,std::remainder(planet::longitude(s)-std::acos(clampd(c,-1,1))*180/kPi,360));
     }
-    /// 0: out, 1: over the glacier, 2: under the frozen clouds, 3: in the great hole, 4: the hollow under the ice, 5: over the brine. False where there is no such place.
+    /// 0: out, 1: over the glacier, 2: under the frozen clouds, 3: in the great hole, 4: the hollow under the ice, 5: over the brine, 6: in it. False where there is no such place.
     bool descend(int body, int stop) {
-        if (!hasGlacier(body) || glacierBroken || aged>=0) return false; dirty=true; stop=std::clamp(stop,0,5);
+        if (!hasGlacier(body) || glacierBroken || aged>=0) return false; dirty=true; stop=std::clamp(stop,0,6);
         if (ice_.on() && iceOf==body) { ice_.to(rime::Stop(stop)); return true; }
         if (!stop) return false;
         iceOf=body; go(body,Spot{glacierAt(body),1500,0,1.2},true); down_={true,body,stop,0}; return true;
@@ -2450,7 +2450,7 @@ EMSCRIPTEN_KEEPALIVE void world_inside_clear(double k) { if (app->deep) app->dee
 EMSCRIPTEN_KEEPALIVE int world_deck(int body, int stop) { return app->aboard(body,stop); }
 /// [there (2: on the way to the opening), stop passed, goal or -1, metres from the opening, m/s, metres to the middle of the station]
 EMSCRIPTEN_KEEPALIVE const double* world_aboard() { static double s[6]; const auto& w=app->deck_; const double v[]={w.on() ? 1. : app->dock_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.eye().x,w.speed(),w.middle()-w.eye().x}; std::copy(std::begin(v),std::end(v),s); return s; }
-/// The glacier of Mann: to a stop there, 0: out, 1: over it, 2: under the frozen clouds, 3: the great hole, 4: the hollow, 5: the brine. 0 where there is none.
+/// The glacier of Mann: to a stop there, 0: out, 1: over it, 2: under the frozen clouds, 3: the great hole, 4: the hollow, 5: over the brine, 6: in it. 0 where there is none.
 EMSCRIPTEN_KEEPALIVE int world_glacier(int body, int stop) { return app->descend(body,stop); }
 /// [there (2: on the way), stop passed, goal or -1, metres over the ice (below zero under it), metres to the brine, m/s]
 EMSCRIPTEN_KEEPALIVE const double* world_descent() { static double s[6]; const auto& w=app->ice_; const double v[]={w.on() ? 1. : app->down_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.eye().y,w.eye().y-rime::Way::kTable,w.speed()}; std::copy(std::begin(v),std::end(v),s); return s; }

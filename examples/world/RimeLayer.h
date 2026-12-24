@@ -88,15 +88,27 @@ vec3 air(vec3 L,vec3 p,vec3 d,float t,float jit){
   for(int i=0;i<GLOW;i++){ float s=far*(float(i)+jit)/float(GLOW); vec3 q=p+d*s; vec2 c=floor(q.xz/620.+.5); if(q.y<-240.&&abs(c.x)+abs(c.y)>.5) sum+=far*shaft(q,c.x,c.y)*exp(-s/900.); }
   L=L*exp(-t/1700.)+vec3(.004,.016,.024)*(1.-exp(-t/1700.)); return L+vec3(.55,.84,1.)*.6*(1.-exp(-sum/float(GLOW)*.0105)); }
 // The brine: cold and thick, floes of porous ice on it, seams of frost between them.
-vec3 brine(vec3 p,vec3 d,float t,float jit){ float px=t*rSize.x; vec2 q=p.xz*.028; q+=(vec2(flat2(q.x*.7,q.y*.7,131),flat2(q.x*.7+9.,q.y*.7,132))-.5)*1.7; vec2 c=floor(q); float d1=9., d2=9.; vec2 id=vec2(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=c+vec2(float(x),float(y)); vec2 at=g+.5+(vec2(luck(int(g.x),133,int(g.y)),luck(int(g.x),134,int(g.y)))-.5)*.8; float r=length(q-at); if(r<d1){ d2=d1; d1=r; id=g; } else if(r<d2) d2=r; }
-  float seam=d2-d1, big=luck(int(id.x),135,int(id.y)), floe=smoothstep(.10,.20,seam-.25*flat2(p.x*.11,p.z*.11,136)+.10)*step(.42,big+.35*(flat2(p.x*.004,p.z*.004,137)-.5)); float pore=flat2(p.x*1.3,p.z*1.3,138)*.6+flat2(p.x*4.1,p.z*4.1,139)*.4; pore=mix(.5,pore,1.-smoothstep(.1,.6,px));
+// x: how much of a floe there is, y: its pores.
+vec2 floes(vec3 p,float px){ vec2 q=p.xz*.028; q+=(vec2(flat2(q.x*.7,q.y*.7,131),flat2(q.x*.7+9.,q.y*.7,132))-.5)*1.7; vec2 c=floor(q); float d1=9., d2=9.; vec2 id=vec2(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=c+vec2(float(x),float(y)); vec2 at=g+.5+(vec2(luck(int(g.x),133,int(g.y)),luck(int(g.x),134,int(g.y)))-.5)*.8; float r=length(q-at); if(r<d1){ d2=d1; d1=r; id=g; } else if(r<d2) d2=r; }
+  float seam=d2-d1, big=luck(int(id.x),135,int(id.y)), floe=smoothstep(.10,.20,seam-.25*flat2(p.x*.11,p.z*.11,136)+.10)*step(.42,big+.35*(flat2(p.x*.004,p.z*.004,137)-.5)); float pore=flat2(p.x*1.3,p.z*1.3,138)*.6+flat2(p.x*4.1,p.z*4.1,139)*.4; pore=mix(.5,pore,1.-smoothstep(.1,.6,px)); return vec2(floe,pore); }
+vec3 brine(vec3 p,vec3 d,float t,float jit){ float px=t*rSize.x; vec2 fl=floes(p,px); float floe=fl.x, pore=fl.y;
   vec2 w=vec2(flat2(p.x*.05+rSize.z*.012,p.z*.05,140)-.5,flat2(p.x*.05,p.z*.05-rSize.z*.012,141)-.5)*.045; vec3 n=normalize(vec3(w.x,1.,w.y)); vec3 r=reflect(d,n); r.y=max(r.y,.01); r=normalize(r); float t2=walk(p+vec3(0.,.3,0.),r,1.,1700.,STEPS/2); vec3 R=t2<1e8?lit(p+r*t2,r,t+t2,false):vec3(0.); R=R*exp(-min(t2,3000.)/1300.);
   float fr=.03+.97*pow(1.-max(-d.y,0.),5.); float g=shafts(p); vec3 to=rEye.xyz-p; float r2=dot(to,to), lamp=rEye.w*900./(r2+900.)*.5*max(to.y/sqrt(r2),0.); vec3 day=vec3(.50,.78,.92)*(g*1.1*1.3+1.3e5/(dot(p.xz,p.xz)+8.5e5)*.9+.015)+lamp; vec3 water=vec3(.006,.030,.034)*day*2.+R*fr; vec3 slab=vec3(.50,.60,.63)*(.55+.75*pore)*day*(1.-.45*smoothstep(.62,.8,pore)); return mix(water,slab,floe*.92); }
+// Under the brine: murk that closes in on the way down, crystals that hang in it, bridges and walls of porous ice, the light of the hollow through the surface.
+vec3 murk(vec3 e,vec3 d,float jit){ float deep=clamp((TABLE-e.y)/70.,0.,1.), k=mix(1./30.,1./13.,deep), far=150.; float t=walk(e,d,.05,far,STEPS/2), up=d.y>0.?(TABLE-e.y)/d.y:1e9; vec3 day=vec3(.42,.72,.80)*(.22+1.1*shafts(vec3(e.x,TABLE,e.z))+.25*exp(-length(e.xz)/260.)), L=vec3(0.);
+  float lampy=.75; if(up<min(t,far)){ t=up; vec3 p=e+d*up; vec2 fl=floes(p,up*rSize.x); float window=smoothstep(.55,.80,d.y+.12*(flat2(p.x*.22+rSize.z*.10,p.z*.22,151)-.5)); L=mix(day*mix(.12,1.9,window),day*.10+vec3(.10,.13,.14)*fl.y*lampy*exp(-t*k),fl.x); }
+  else if(t<far){ vec3 p=e+d*t; vec3 n=facing(p,max(.03,t*rSize.x)); float px=t*rSize.x, a=hollow(p,n,.35), near1=1.-smoothstep(.01,.14,px); float c=onWall(p,n,vec2(2.3),vec2(0.),152), h=mix(.5,onWall(p,n,vec2(7.),vec2(3.),156),near1); bool stone=p.y-bed(p.x,p.z)<porous(p)*2.; vec3 tone=stone?vec3(.05,.052,.055)*(.5+c):mix(vec3(.20,.40,.47),vec3(.60,.74,.78),smoothstep(.3,.7,c))*(1.-.62*smoothstep(.56,.70,h)); vec3 to=e-p; float r2=dot(to,to);
+    L=tone*(vec3(1.,.96,.90)*lampy*(max(dot(n,to)/sqrt(r2),0.)*.85+.15)*140./(r2+140.)*(.35+.65*a)+day*(.25+.75*max(n.y,0.))*exp(-(TABLE-p.y)/26.)*a); if(!stone) L+=vec3(.02,.09,.11)*(1.-a)*140./(r2+140.); }
+  else t=far;
+  vec3 fog=day*vec3(.11,.36,.42)*exp(-(TABLE-e.y)/34.)*(.70+.62*d.y)+vec3(.012,.030,.034)*lampy; L=mix(fog,L,exp(-t*k));
+  // Crystals: more of them the deeper one is.
+  for(int i=0;i<7;i++){ float s=.7*pow(1.55,float(i)); if(s>t) break; vec3 q=(e+d*s)/(s*.16)+vec3(0.,rSize.z*.02,float(i)*7.); vec3 c=floor(q), u=fract(q)-.5; float l=luck(int(c.x),160+i*3+int(c.y)*17,int(c.z)); if(l>.80-.25*deep){ vec3 o_=(vec3(luck(int(c.x),161,int(c.y+c.z*5.)),luck(int(c.y),162,int(c.z+c.x*3.)),luck(int(c.z),163,int(c.x+c.y*7.)))-.5)*.6; L+=vec3(.55,.70,.74)*smoothstep(.10,.02,length(u-o_))*lampy*.35/(1.+s*.35)*exp(-s*k); } }
+  return L; }
 void main(){
   vec2 c=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*c.x+uY.xyz*c.y-uZ.xyz), e=rEye.xyz; float jit=dots(gl_FragCoord.xy+rSize.y*5.588), far=e.y>-60.?9000.:4200.; if(e.y>-60.&&d.y>.0) far=min(far,(1500.-e.y)/max(d.y,1e-3)+10.);
-  float t=walk(e,d,.05,far,STEPS), sea=d.y<0.&&e.y>TABLE?(TABLE-e.y)/d.y:1e9; vec3 L;
-  if(sea<min(t,far)&&e.y+d.y*sea<-900.){ t=sea; L=brine(e+d*t,d,t,jit); } else if(t<1e8) L=lit(e+d*t,d,t,true); else { t=far; L=e.y>-60.||d.y>0.?sky(d):vec3(0.); if(e.y<=-60.&&hole(e)<-5.) L*=.0; }
-  if(!(t>=far&&e.y>-60.)) L=air(L,e,d,t,jit);
+  float t=e.y<TABLE?0.:walk(e,d,.05,far,STEPS), sea=d.y<0.&&e.y>TABLE?(TABLE-e.y)/d.y:1e9; vec3 L;
+  bool wet=e.y<TABLE; if(wet) L=murk(e,d,jit); else if(sea<min(t,far)&&e.y+d.y*sea<-900.){ t=sea; L=brine(e+d*t,d,t,jit); } else if(t<1e8) L=lit(e+d*t,d,t,true); else { t=far; L=e.y>-60.||d.y>0.?sky(d):vec3(0.); if(e.y<=-60.&&hole(e)<-5.) L*=.0; }
+  if(!wet&&!(t>=far&&e.y>-60.)) L=air(L,e,d,t,jit);
   if(rPlan.x>0.) L=mix(L,vec3(.68,.72,.745),max(smoothstep(.72,.98,rPlan.x),1.-exp(-min(t,far)*.022*rPlan.x*rPlan.x)));
   L*=rSize.w*(1.+.5*smoothstep(-200.,-420.,e.y)); L/=1.+.25*max(L.r,max(L.g,L.b)); L+=(jit-.5)*.0012; o=vec4(rtsEncodeScene(max(L,vec3(0.)))*rPlan.y,rPlan.y); }
 )";

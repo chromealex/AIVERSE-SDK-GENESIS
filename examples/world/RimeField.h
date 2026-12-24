@@ -52,6 +52,11 @@ GENESIS_BOTH(Field,kRimeGlsl,
     float next(vec3 p) { float ex=p.x-760.f*floor(p.x/760.f); float ez=p.z-760.f*floor(p.z/760.f); return max(min(min(ex,760.f-ex),min(ez,760.f-ez)),4.f); }
     // The bed of the hollow: rock that stands out of the brine as islands.
     float bed(float x, float z) { float q=flat2(x*.0043f,z*.0043f,61)*2.f-1.f; float a=1.f-sqrt(q*q+.012f); return -1290.f+150.f*a*a+34.f*flat2(x*.021f,z*.021f,62)+9.f*flat2(x*.09f,z*.09f,63); }
+    // What the brine turns into on the way down: ice full of pores, first a few bridges, then walls with holes, at last nothing but ice. Metres to the nearest wall.
+    float porous(vec3 p) {
+        float x=p.x*.21f+.8f*sin(p.z*.047f); float y=p.y*.26f+.7f*sin(p.x*.05f); float z=p.z*.21f; float g=sin(x)*sin(y+1.57f)+sin(y)*sin(z+1.57f)+sin(z)*sin(x+1.57f); float low=(-1172.f-p.y)/70.f;
+        return (1.62f-1.9f*low+.22f*(flat2(p.x*.4f+p.y*.31f,p.z*.4f-p.y*.27f,65)-.5f)-g)*1.7f;
+    }
     // Clouds that froze: heaps of rime that grew out from the ridges over the valley; flat above, hanging in folds below.
     float cloud(vec3 p) {
         float s=abs(p.z+160.f*sin(p.x*.0011f)); float at=360.f+90.f*(flat2(p.x*.0016f,p.z*.0016f,71)-.5f); if (p.y<at-190.f) return at-150.f-p.y; if (p.y>at+190.f) return p.y-at-150.f;
@@ -63,7 +68,7 @@ GENESIS_BOTH(Field,kRimeGlsl,
         if (p.y>-60.f) {
             float w=p.y-ice(p.x,p.z); float free=w*.42f; if (w<30.f) free=max(free,hole(p)*.7f); float d=free; if (p.y<900.f) { float g=p.y-rock(p.x,p.z); d=min(d,g*.34f); } return min(d,cloud(p));
         }
-        float d=hole(p)*.7f; float v=vault(p.x,p.z)-p.y; if (v>-60.f) { d=max(d,v*.6f); if (p.y<-250.f) { d=melt(d,pillar(p),58.f); d=melt(d,(p.y-bed(p.x,p.z))*.5f,34.f); if (d>4.f) d=min(d,next(p)); } } return d;
+        float d=hole(p)*.7f; float v=vault(p.x,p.z)-p.y; if (v>-60.f) { d=max(d,v*.6f); if (p.y<-250.f) { d=melt(d,pillar(p),58.f); d=melt(d,(p.y-bed(p.x,p.z))*.5f,34.f); if (d>4.f) d=min(d,next(p)); if (p.y<-1160.f) d=min(d,porous(p)); } } return d;
     }
 )
 } // namespace genesis::world::rime

@@ -4341,6 +4341,7 @@ GENESIS_LANG({
 "Над ледником":"Over the glacier",
 "Замёрзшие облака":"Frozen clouds",
 "В провал":"Into the hole",
+"В рассол":"Into the brine",
 "К рассолу":"To the brine",
 "над ледником":"above the glacier",
 "Дышать":"Breathing",

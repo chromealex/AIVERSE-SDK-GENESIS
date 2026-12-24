@@ -4437,6 +4437,7 @@ GENESIS_LANG({
 "Над ледником":"Sobre a geleira",
 "Замёрзшие облака":"Nuvens congeladas",
 "В провал":"Para o buraco",
+"В рассол":"Dentro da salmoura",
 "К рассолу":"Até a água salgada",
 "над ледником":"acima da geleira",
 "Дышать":"Respirar",

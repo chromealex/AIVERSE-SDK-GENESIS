@@ -4439,6 +4439,7 @@ GENESIS_LANG({
 "Над ледником":"Au-dessus du glacier",
 "Замёрзшие облака":"Nuages gelés",
 "В провал":"Dans le trou",
+"В рассол":"Dans la saumure",
 "К рассолу":"Vers la saumure",
 "над ледником":"au-dessus du glacier",
 "Дышать":"Respirer",

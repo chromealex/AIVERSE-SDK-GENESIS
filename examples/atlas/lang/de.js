@@ -4439,6 +4439,7 @@ GENESIS_LANG({
 "Над ледником":"Über dem Gletscher",
 "Замёрзшие облака":"Gefrorene Wolken",
 "В провал":"In das Loch",
+"В рассол":"In die Sole",
 "К рассолу":"Zur Sole",
 "над ледником":"über dem Gletscher",
 "Дышать":"Atmen",
