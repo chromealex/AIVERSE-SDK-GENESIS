@@ -9,7 +9,7 @@ CODE = {"bat", "c", "cjs", "cmake", "cpp", "cs", "css", "f90", "glsl", "h", "htm
 NAMES = {"Apache-2.0", "PolyForm-Noncommercial-1.0.0", "CC-BY-NC-4.0", "CC-BY-4.0", "none"}
 PICTURES = {"bin", "gif", "glb", "jpeg", "jpg", "mp3", "mp4", "png", "svg", "usd", "wasm", "webp"}          # the media of docs/, its text is the SDK's
 # Folders of examples/ and tools/ that belong to the SDK. A new one must be put here or into LICENSE.map.
-SDK = {"examples/" + n for n in "flora game netplay scene terraformer tutorials".split()} | {"tools/" + n for n in "android bench reproduce validation".split()}
+SDK = {"examples/" + n for n in "flora game netplay scene terraformer tutorials".split()} | {"tools/" + n for n in "android bench package reproduce validation".split()}
 
 rules = []
 for line in (ROOT / "LICENSE.map").read_text(encoding="utf-8").splitlines():
