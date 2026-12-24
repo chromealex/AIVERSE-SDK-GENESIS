@@ -62,7 +62,7 @@ GENESIS_BOTH(Field,kRimeGlsl,
     // Clouds that froze: heaps of rime that grew out from the ridges over the valley; flat above, hanging in folds below.
     float cloud(vec3 p) {
         float s=abs(p.z+160.f*sin(p.x*.0011f)); float at=360.f+90.f*(flat2(p.x*.0016f,p.z*.0016f,71)-.5f); if (p.y<at-190.f) return at-150.f-p.y; if (p.y>at+190.f) return p.y-at-150.f;
-        float mass=flat2(p.x*.0024f,p.z*.0024f,72)*.62f+flat2(p.x*.0071f,p.z*.0071f,73)*.28f+flat2(p.x*.021f,p.z*.021f,74)*.05f+.50f*smoothstep(330.f,900.f,s)-.245f; float t=mass-.60f;
+        float mass=flat2(p.x*.0024f,p.z*.0024f,72)*.78f+flat2(p.x*.0071f,p.z*.0071f,73)*.10f+flat2(p.x*.021f,p.z*.021f,74)*.05f+.75f*smoothstep(420.f,950.f,s)-.42f; float t=mass-.60f;
         float under=(flat2(p.x*.018f,p.z*.018f,75))*20.f+(1.f-abs(flat2(p.x*.045f,p.z*.045f,76)*2.f-1.f))*9.f; float thick=t*620.f; float mid=p.y-at; float d=mid>0.f?mid-thick*.55f-under*.6f:-mid-thick*.32f-under; return max(d*.5f,-t*260.f)*.8f;
     }
     // Metres to the nearest wall, less rather than more; below zero inside it.
