@@ -18,8 +18,8 @@ int main(int argc, char** argv) {
     const auto m=imagine(all.substr(from,end-from),512); check(!m.globe.empty(),"the numbers make a planet",double(m.globe.size())); if (m.globe.empty()) return 1;
     const auto s=open({m.globe,m.width,m.width/2,m.relief.data(),{m.width/2,m.width/4,nullptr,m.life},{m.width/2,m.width/4,nullptr,m.ground},{},{}}); const auto* b=basinOf(s.get()); check(b!=nullptr,"a layer with the bowl",b!=nullptr); if (!b) return 1;
     // The floor: level enough for houses.
-    double steep=0, off=0; for (int i=-10;i<=10;++i) for (int j=-10;j<=10;++j) if (i*i+j*j<=100) { const double x=i*90., y=j*90., h=b->height(b->place(x,y),4); off=std::max(off,std::fabs(h-b->base())); steep=std::max(steep,std::hypot(b->height(b->place(x+8,y),4)-h,b->height(b->place(x,y+8),4)-h)/8); }
-    check(off<8,"metres off the level of the floor",off); check(steep<.12,"slope of the floor",steep);
+    double steep=0, off=0; for (int i=-10;i<=10;++i) for (int j=-10;j<=10;++j) if (i*i+j*j<=100) { const double x=i*90., y=j*90., h=b->height(b->place(x,y),4); off=std::max(off,std::fabs(h-b->base()-Basin::lie(x,y))); steep=std::max(steep,std::hypot(b->height(b->place(x+8,y),4)-h,b->height(b->place(x,y+8),4)-h)/8); }
+    check(off<.02,"metres off the floor the houses stand on",off); check(steep<.12,"slope of the floor",steep);
     // Rocks all round, open one way only.
     int closed=0, open_=0; double least=1e9, most=0; for (int i=0;i<180;++i) { const double a=i*kPi/90, away=std::fabs(std::remainder(a-Basin::kGate,2*kPi)); double top=0, edge=0; for (double r=700;r<4600;r+=12) { const double h=b->height(b->place(r*std::cos(a),r*std::sin(a)),12)-b->base(); if (!edge && h>60) edge=r; top=std::max(top,h); }
         if (away>.35) { closed+=top>220; ++open_; if (edge) { least=std::min(least,edge); most=std::max(most,edge); } } }
