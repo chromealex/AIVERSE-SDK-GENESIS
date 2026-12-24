@@ -353,18 +353,18 @@ public:
     }
 
     template<class A> void io(A& a) {
-        a(stepAt_);
-        a.list(folk_,[](A& a,Folk& f) {
-            a(f.techs); a(f.speciality); a(f.importMilli); a(f.toolsPermille); a(f.tradeMilli); a(f.overlord); a(f.surplusSteps); a(f.warLosses);
-            a.list(f.sites,[](A& a,Site& s) { a(s.kind); a(s.xMm); a(s.zMm); a(s.yawMilliRad); a(s.widthMm); a(s.heightMm); a(s.toXMm); a(s.toZMm); a.list(s.path,[](A& a,Point& p) { a(p.xMm); a(p.zMm); }); a(s.other); a(s.builtMs); });
+        a("stepAt",stepAt_);
+        a.list("folk",folk_,[](A& a,Folk& f) {
+            a("techs",f.techs); a("speciality",f.speciality); a("importMilli",f.importMilli); a("toolsPermille",f.toolsPermille); a("tradeMilli",f.tradeMilli); a("overlord",f.overlord); a("surplusSteps",f.surplusSteps); a("warLosses",f.warLosses);
+            a.list("sites",f.sites,[](A& a,Site& s) { a("kind",s.kind); a("xMm",s.xMm); a("zMm",s.zMm); a("yawMilliRad",s.yawMilliRad); a("widthMm",s.widthMm); a("heightMm",s.heightMm); a("toXMm",s.toXMm); a("toZMm",s.toZMm); a.list("path",s.path,[](A& a,Point& p) { a("xMm",p.xMm); a("zMm",p.zMm); }); a("other",s.other); a("builtMs",s.builtMs); });
         });
-        a.list(ties_,[](A& a,Tie& t) {
-            a(t.a); a(t.b); a(t.met); a(t.war); a(t.road); a(t.relation); a(t.trades); a(t.raids); a(t.lastTradeMs); a(t.warSinceMs); a(t.truceUntilMs);
-            a(t.peopleAtWar[0]); a(t.peopleAtWar[1]); a(t.lastWinner);
-            a.list(t.path,[](A& a,Point& p) { a(p.xMm); a(p.zMm); }); a(t.pathFrom[0]); a(t.pathFrom[1]); a(t.pathTo[0]); a(t.pathTo[1]); a(t.pathSet);
+        a.list("ties",ties_,[](A& a,Tie& t) {
+            a("a",t.a); a("b",t.b); a("met",t.met); a("war",t.war); a("road",t.road); a("relation",t.relation); a("trades",t.trades); a("raids",t.raids); a("lastTradeMs",t.lastTradeMs); a("warSinceMs",t.warSinceMs); a("truceUntilMs",t.truceUntilMs);
+            a("peopleAtWar0",t.peopleAtWar[0]); a("peopleAtWar1",t.peopleAtWar[1]); a("lastWinner",t.lastWinner);
+            a.list("path",t.path,[](A& a,Point& p) { a("xMm",p.xMm); a("zMm",p.zMm); }); a("pathFrom0",t.pathFrom[0]); a("pathFrom1",t.pathFrom[1]); a("pathTo0",t.pathTo[0]); a("pathTo1",t.pathTo[1]); a("pathSet",t.pathSet);
         });
-        a.list(trips_,[](A& a,Trip& t) { a(t.kind); a(t.from); a(t.to); a(t.startMs); a(t.endMs); a(t.people); a(t.goods); a.list(t.path,[](A& a,Point& p) { a(p.xMm); a(p.zMm); }); });
-        a.list(events_,[](A& a,Event& e) { a(e.kind); a(e.village); a(e.other); a(e.xMm); a(e.zMm); a(e.value); });
+        a.list("trips",trips_,[](A& a,Trip& t) { a("kind",t.kind); a("from",t.from); a("to",t.to); a("startMs",t.startMs); a("endMs",t.endMs); a("people",t.people); a("goods",t.goods); a.list("path",t.path,[](A& a,Point& p) { a("xMm",p.xMm); a("zMm",p.zMm); }); });
+        a.list("events",events_,[](A& a,Event& e) { a("kind",e.kind); a("village",e.village); a("other",e.other); a("xMm",e.xMm); a("zMm",e.zMm); a("value",e.value); });
     }
 
 private:

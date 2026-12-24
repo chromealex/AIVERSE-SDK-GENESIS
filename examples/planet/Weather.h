@@ -2,6 +2,7 @@
 // The weather of a place in numbers, without a renderer: what can fall from the sky of a planet, when it does, how fast it falls, how far one sees through
 // it, how wet the ground gets. It follows from the clouds that are drawn overhead, so rain comes only out of a cloud that is there. What falls, how fast, how far one
 // sees through it and the wind of a hurricane are worked out by PHYSIS of AIVERSE (PhysisWeather.h, PhysisStorm.h). docs/weather.md
+#include "Showers.h"
 #include "Tile.h"
 #include "engine/physis/PhysisStorm.h"
 #include "engine/physis/PhysisWeather.h"
@@ -20,25 +21,34 @@ struct Clime {
     enum Kind { None,           // no air to speak of: nothing falls, nothing blows
                 Water,          // rain, snow, thunder, fog
                 Methane,        // Titan: large slow drops
-                Acid,           // Venus: drizzle that dries up thirty kilometres over the ground
-                Dust };         // Mars and dry worlds
+                Acid,           // Venus: it dries up thirty kilometres over the ground
+                Dust,           // Mars and dry worlds
+                Other };        // ammonia, frozen carbon dioxide: always from a layer of its own (Showers.h)
     Kind kind=None;
     double pressurePa=0, gravity=9.80665, rainMm=0, coldC=0, hotC=0, density=1.2;     // density: of the air at the ground, kg/m3
     bool mars=false;
     bool storms=false;          // a dry world whose clouds are storms of sand: dust blows where one of them stands
     double veil=1;              // a storm of dust against the usual one of a dry world: thinner ones leave the rocks near by in sight
+    Showers showers;            // what falls from a layer of its own, not from the clouds that are drawn: acid, methane, ammonia, water that dries up on its way
     physis::WeatherAir air;     // the same for PHYSIS: drops, flakes, how fast they fall
 
-    static Clime of(std::string_view id, double pressurePa, double gravity, double rainMm, double coldC, double hotC, double middleC) {
+    static constexpr double kFine=.05;      // mm: PHYSIS takes no finer drops well; those fall as the square of their size (Stokes)
+
+    static Clime of(std::string_view id, double pressurePa, double gravity, double rainMm, double coldC, double hotC, double middleC, const Showers* own=nullptr) {
         Clime c; c.pressurePa=pressurePa; c.gravity=std::max(gravity,.01); c.rainMm=rainMm; c.coldC=coldC; c.hotC=hotC; c.mars=id=="mars";
         const double mass=c.mars || id=="venus" ? .0436 : .029; c.density=pressurePa*mass/(8.314*std::max(middleC+273.15,40.));
         if (pressurePa<300) return c;       // the air of Triton and Pluto, a pascal, carries frost and fine dust, no weather one could stand in
         c.kind=c.mars ? Dust : id=="titan" ? Methane : id=="venus" ? Acid : id=="earth" ? Water : pressurePa>2000 && rainMm>20 && hotC>-60 && coldC<90 ? Water : pressurePa<2e6 && rainMm<=20 ? Dust : None;
-        using K=physis::WeatherAirKind; auto a=physis::weatherAirPreset(c.kind==Water ? K::Water : c.kind==Methane ? K::Methane : c.kind==Acid ? K::Acid : c.kind==Dust ? K::Dust : K::None);
+        if (own) c.showers=*own; else if (c.kind==Acid) c.showers=Showers::venus();
+        // Water that reaches the ground falls from the clouds one sees.
+        if (c.showers.of==Showers::Water && !c.showers.virga()) c.showers={}; if (c.showers.any()) c.kind=c.showers.of==Showers::Acid ? Acid : c.showers.of==Showers::Methane ? Methane : c.showers.of!=Showers::Water ? Other : c.kind==None ? Dust : c.kind;
+        using K=physis::WeatherAirKind; auto a=physis::weatherAirPreset(c.kind==Water || c.showers.of==Showers::Water ? K::Water : c.kind==Methane ? K::Methane : c.kind==Acid ? K::Acid : c.kind==Dust ? K::Dust : c.kind==Other ? K::Water : K::None);
         if (c.kind==Water || c.kind==Methane) { a.gravity=fixed(std::min(c.gravity,300.)); a.density=fixed(std::clamp(c.density,.01,900.)); }
         // The common large drop: its skin holds it together against its own weight, so it grows as the root of skin over gravity. 2 mm on the Earth.
         if (c.kind==Water) a.dropMillimetres=fixed(std::clamp(2*std::sqrt(9.80665/c.gravity),.8,6.));
         if (c.kind==Acid) a.density=fixed(1.6);         // up in the clouds, where it falls
+        if (c.kind==Other) { a.gravity=fixed(std::min(c.gravity,300.)); a.density=fixed(std::clamp(c.density,.01,900.)); const bool gas=c.showers.of==Showers::CarbonDioxide; a.dropDensity=fixed(gas ? 1100 : 682); a.dropSkin=fixed(gas ? 15 : 33); }
+        if (c.showers.any()) a.dropMillimetres=fixed(std::clamp(c.showers.dropMm,kFine,9.));
         c.air=physis::prepareWeatherAir(a); return c;
     }
 };
@@ -113,7 +123,7 @@ struct WeatherRules {
             w.dust=wish==Wish::Dust ? front : 0; w.wind=std::lerp(w.wind,c.mars ? 24. : 17.,w.dust); return w;
         }
         if (c.kind==Clime::Methane) { w.fall=wish==Wish::Fall ? .6 : wish==Wish::Storm ? 1 : 0; if (w.fall>0) w.wind=1.2; }
-        else if (c.kind==Clime::Acid) w.fall=.12;
+        else if (c.kind==Clime::Acid || c.kind==Clime::Other) w.fall=0;      // from its own layer, shower()
         else {
             // A chosen rain waits for its cloud as well, but does not depend on how the noise tore it.
             const double own=amount<-1 ? 0 : pour(amount,top), sure=amount<-1 ? 0 : ramp(.1,.6,amount);
@@ -129,6 +139,12 @@ struct WeatherRules {
         return w;
     }
 };
+
+/// What falls from a layer of its own past an eye at this height; over the one who stands under it the sky is closed. Titan waits for years between its rains, so there only a chosen one falls.
+inline void shower(const Clime& c, Wish wish, double high, Weather& w) {
+    const auto& s=c.showers; if (!s.any() || w.dust>0 || (s.of==Showers::Methane && !s.virga() && wish!=Wish::Fall)) return; const double k=wish==Wish::Clear ? 0 : s.falls(high);
+    w.fall=k*(s.virga() ? .5 : .6); w.snow=s.frozen ? 1 : 0; w.cover=high<s.topM ? 1 : 0; w.fog=w.dust=w.storm=0; w.mmh=s.virga() ? 0 : WeatherRules::rate(c,w.fall); w.speed=WeatherRules::fallSpeed(c,w.snow)*(s.dropMm<Clime::kFine ? s.dropMm*s.dropMm/(Clime::kFine*Clime::kFine) : 1); w.sizeMm=s.dropMm;
+}
 
 /// What the weather leaves on the ground: water that soaks in and dries, a fresh white cover. Told in seconds of the one who looks: a real ground takes minutes to
 /// get wet and hours to dry, nobody would see either.

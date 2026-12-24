@@ -2,3 +2,4 @@
 *.png binary
 *.zip binary
 *.glb binary
+*.gsave binary

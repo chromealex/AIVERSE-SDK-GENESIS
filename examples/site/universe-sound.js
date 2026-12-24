@@ -17,10 +17,12 @@ const CHORDS = [[0, [26, 38, 45]], [P + 32, [38, 45, 52, 57]], [P + 44, [33, 45,
   [OLD(17.3), [36, 43, 52, 59, 64]], [OLD(27), [33, 45, 52, 57, 64]], [OLD(38), [29, 41, 48, 57, 64]], [OLD(49), [31, 43, 50, 57, 62]], [OLD(57.5), [26, 38, 41, 45]], [OLD(74), [28, 40, 47, 55]], [OLD(82), [33, 45, 52, 60, 67]], [OLD(89), [36, 43, 52, 60, 67]], [OLD(93), [40, 47, 59, 66]], [OLD(99), [29, 41, 53, 60, 64]], [OLD(106), [31, 43, 55, 62, 67]], [OLD(113.5), [26, 38, 44, 50]], [OLD(117), [36, 43, 52, 60, 67, 72]]];
 const chord = s => { let c = CHORDS[0]; for (const q of CHORDS) if (q[0] <= s) c = q; return c[1]; };
 /// How loud each layer is at a second of the film, 0..1.
+// Beside the dinosaurs the wind of an open plain is heard and not the sea.
+const plain = s => { const q = C.ground(s); return q < 0 ? 0 : up(0, .12, q) * (1 - up(.88, 1, q)); };
 function layers(s) {
   const t = s - SUN, flash = s - F, star = span(.3, 5, F - 1.4, F - .5, s), after = (q, long) => t > q ? Math.exp((q - t) / long) : 0;
   return { star, rise: s < F ? .8 * span(1.5, F - 1.5, F - 1.4, F - .5, s) : t < C.STRIKE - .05 ? .85 * up(C.STRIKE - 6, C.STRIKE - .1, t) ** 2 : 0, roar: flash > 0 ? Math.max(.75 * after(C.HIT, 5), .9 * after(C.STRIKE, 4), .3 * after(C.MARS, 2), .95 * Math.exp(-flash / 4.5), .30 * (1 - up(P + 20, P + 36, s))) : 0, glow: span(P + 24, P + 31, P + 34, P + 41, s), pad: flash < 0 ? .12 * up(0, 3, s) : mix_(.10, .62, up(P + 26, P + 34, s)) * (1 - .55 * span(P + 38, P + 40, P + 43, P + 47, s)) * (1 - .8 * span(OLD(57.8), OLD(58.6), OLD(60), OLD(66), s)) * (1 - .75 * span(OLD(113.2), OLD(113.6), OLD(114.6), OLD(118), s)),
-    wind: .55 * span(P + 99, P + 108, P + 114, P + 121, s) + .16 * span(SUN + 8, SUN + 13, OLD(40), OLD(52), s) + .42 * span(OLD(91), OLD(94), OLD(96.5), OLD(99), s), fire: .7 * span(SUN - 6, SUN + 1, SUN + 5, SUN + 12, s) + .55 * span(OLD(50), OLD(58), OLD(66), OLD(77), s), sea: .42 * span(OLD(74), OLD(79), OLD(90), OLD(93), s) + .36 * span(OLD(98), OLD(102), OLD(113), OLD(114), s) + .46 * up(OLD(116), OLD(120), s) };
+    wind: .55 * span(P + 99, P + 108, P + 114, P + 121, s) + .16 * span(SUN + 8, SUN + 13, OLD(40), OLD(52), s) + .42 * span(OLD(91), OLD(94), OLD(96.5), OLD(99), s) + .5 * plain(s), fire: .7 * span(SUN - 6, SUN + 1, SUN + 5, SUN + 12, s) + .55 * span(OLD(50), OLD(58), OLD(66), OLD(77), s), sea: (.42 * span(OLD(74), OLD(79), OLD(90), OLD(93), s) + .36 * span(OLD(98), OLD(102), OLD(113), OLD(114), s) + .46 * up(OLD(116), OLD(120), s)) * (1 - plain(s)) };
 }
 const mix_ = (a, b, t) => a + (b - a) * t;
 /// Blows: second, how strong, how low. Each planet ends with a soft one; the smaller ones while it gathers are thrown at random.
@@ -69,11 +71,13 @@ function at(s, plays) {
 // From the names at the end of the film the music dies away over some seconds, but not under words of the teller; a pause before them stops it at once.
 const LAST = (C.LOGO ?? C.END) - .01;
 function level() { if (out) to(out.gain, open && on && (ended ? under : ran) ? volume() ** 2 * 1.3 * (under ? .38 : 1) : 0, !open || !on ? .35 : ended && !under ? 1.7 : ran ? .25 : .35); }
+// A finger allows sound only when it is lifted, a mouse already when it is pressed.
+const TOUCHES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'], loud = yes => { if (window.GENESIS_LOUD) window.GENESIS_LOUD(yes); };
 const wake = () => { if (ctx && open && on) ctx.resume().catch(() => {}); };
-window.GenesisUniverseSound = { at, get on() { return on; }, get ctx() { return open ? ctx : null; }, get volume() { return volume(); }, under(x) { if (under !== !!x) { under = !!x; level(); } }, set(x) { on = !!x; try { localStorage.setItem('genesis-film-sound', on ? 'on' : 'off'); } catch (e) {} wake(); level(); },
+window.GenesisUniverseSound = { at, get on() { return on; }, get ctx() { return open ? ctx : null; }, get volume() { return volume(); }, under(x) { if (under !== !!x) { under = !!x; level(); } }, set(x) { on = !!x; loud(on && open); try { localStorage.setItem('genesis-film-sound', on ? 'on' : 'off'); } catch (e) {} wake(); level(); },
   open(context) {
     const S = window.GenesisSound && GenesisSound.site; site = !!(S && S.on); if (site) S.on = false;      // the sound of the scene under the film rests
-    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = context || ctx || window.GENESIS_FILM_AUDIO || (window.GENESIS_FILM_AUDIO = new A()); if (!parts) build(); open = true; ran = ended = false; was = -1; tuned = null; wake(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, true); },
-  close() { if (!open) return; open = false; level(); for (const e of ['pointerdown', 'keydown']) removeEventListener(e, wake, true); const c = ctx; setTimeout(() => { if (!open && c) c.suspend().catch(() => {}); }, 1500); const S = window.GenesisSound && GenesisSound.site; if (site && S) S.on = true; site = false; } };
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = context || ctx || window.GENESIS_FILM_AUDIO || (window.GENESIS_FILM_AUDIO = new A()); if (!parts) build(); open = true; ran = ended = false; was = -1; tuned = null; loud(on); wake(); for (const e of TOUCHES) addEventListener(e, wake, true); },
+  close() { loud(false); if (!open) return; open = false; level(); for (const e of TOUCHES) removeEventListener(e, wake, true); const c = ctx; setTimeout(() => { if (!open && c) c.suspend().catch(() => {}); }, 1500); const S = window.GenesisSound && GenesisSound.site; if (site && S) S.on = true; site = false; } };
 document.addEventListener('visibilitychange', () => { if (ctx && open) document.hidden ? ctx.suspend().catch(() => {}) : wake(); });
 })();

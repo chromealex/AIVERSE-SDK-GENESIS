@@ -32,7 +32,10 @@ GENESIS 生成带纹理的 GLB 模型和 PNG 渲染图。Origins 模拟身体对
 在游戏项目中运行下方命令，将 JSON 配置加入 game.json，然后使用 aiversebuild 重新构建。
 
 ```sh
-git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+# 6 MB, docs/package.md
+git clone --depth 1 --filter=blob:none --no-checkout https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+git -C plugins/genesis show HEAD:tools/package/sdk.txt | git -C plugins/genesis sparse-checkout set --no-cone --stdin
+git -C plugins/genesis checkout
 ```
 
 ```json
