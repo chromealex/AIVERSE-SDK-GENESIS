@@ -99,7 +99,7 @@ bool lift(vec3 q,vec3 n,float px,inout Look m){
   if(q.x>1.1&&abs(q.y-2.365)<.11&&abs(q.z)<.53){                                 // ---- the screen over the door: the level it passes or goes to, small what is there, a lamp a level
     m.color=vec3(.05); if(n.x>-.6) return true; float k=max(abs(q.y-2.365)-.090,abs(q.z)-.50); m.color=vec3(.012); m.shine=vec3(.006,.010,.016); if(k>0.){ m.color=vec3(.20,.21,.22); m.shine=vec3(0.); return true; }
     float w=.94/dPanel.x, i=clamp(floor((q.z+.47)/w),0.,dPanel.x-1.), c=q.z+.47-(i+.5)*w, on=clamp(1.2-abs(i-dLift.x),0.,1.); m.shine+=mix(vec3(.05,.07,.09),COOL*2.2,on)*mark(max(abs(c)-w*.5+.012,abs(q.y-2.291)-.006),.003,px);
-    float row=dLift.y>-.5?dLift.y:floor(dLift.x+.5); vec3 ink=mix(vec3(.55,.80,1.),vec3(1.,.52,.16),step(-.5,dLift.y)); m.shine+=ink*1.3*word(row,vec2(.5+q.z/.56,.5-(q.y-2.413)/.084),px*1.07)+ink*.9*word(row+10.,vec2(.5+q.z/.42,.5-(q.y-2.338)/.063),px*1.43); return true; }
+    float row=dLift.y>-.5?dLift.y:floor(dLift.x+.5); vec3 ink=mix(vec3(.55,.80,1.),vec3(1.,.52,.16),step(-.5,dLift.y)); m.shine+=ink*1.3*word(row,vec2(.5+q.z/.56,.5-(q.y-2.418)/.084),px*1.07)+ink*.9*word(row+10.,vec2(.5+q.z/.56,.5-(q.y-2.345)/.084),px*1.07); return true; }
   if(n.y>.7&&q.y<.02){ float e=abs(r-1.12); m.color=vec3(.022); m.gloss=.55; m.color=mix(m.color,vec3(.12),mark(e,.012,px)); m.color*=1.-.4*mark(abs(q.z),.004,px); return true; }
   if(n.y<-.7&&q.y>2.44){ m.color=vec3(.13); if(q.y>2.55) m.shine=COOL*(mark(abs(r-.86),.045,px)*2.2+mark(abs(r-.40),.03,px)*1.4); else m.shine=COOL*mark(abs(r-1.44),.018,px)*1.4; return true; }
   if(q.x<-1.30&&abs(q.z)<.42){                                                  // ---- the board
