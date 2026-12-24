@@ -178,17 +178,30 @@ $('#sets').addEventListener('click',async e=>{const b=e.target.closest('[data-se
 // The history of the Universe stands over the whole screen and changes nothing under it (universe.js).
 // The screen is black in the frame of the press; while everything loads, words in the middle say what will be told. universe.js lifts it (`curtain.lift`) when the film is
 // ready and the words have been read. The sound of the film must be allowed by the press itself, so its context is made here too.
+// The two screens of words before the film are written in AIVERSE Display, the typeface of the engine (fonts/); all else keeps the face of the site. It is asked for when somebody reaches for the button, never by the page itself.
+const FACE='"AIVERSE Display"';let faces=null;const lettered=()=>faces=faces||(()=>{try{return Promise.all([['400','regular'],['700','bold']].map(([weight,name])=>{const f=new FontFace('AIVERSE Display',`url(fonts/aiverse_full-${name}.woff2)`,{weight});document.fonts.add(f);return f.load();})).then(()=>true,e=>{console.warn(e);return false;});}catch(e){return Promise.resolve(false);}})();
+for(const n of ['pointerover','focusin','pointerdown'])$('#sets').addEventListener(n,e=>{if(e.target.closest('[data-set=birth]'))lettered();},{passive:true});
 let telling=null,curtain=null;function darken(at){
   if(curtain||window.GenesisUniverse&&GenesisUniverse.on)return;const el=document.createElement('div'),said=!at;el.className='cosmos-curtain';el.setAttribute('role','status');el.style.cssText='position:fixed;inset:0;z-index:3000;background:#000;color:#f6f8fc;display:grid;place-items:center;cursor:default';
-  const p=document.createElement('p'),x=document.createElement('button');p.style.cssText='margin:0;padding:0 28px;max-width:min(680px,calc(100vw - 56px));box-sizing:border-box;text-align:center;font-size:clamp(20px,2.3vw,30px);line-height:1.42;letter-spacing:-.01em;text-wrap:balance;opacity:0;transition:opacity .8s';if(said)p.textContent=T('Это рассказ по теории Большого взрыва. Он основан на фактах, но не претендует на точную научную достоверность.');
+  const p=document.createElement('p'),x=document.createElement('button');p.style.cssText='margin:0;padding:0 28px;max-width:min(780px,calc(100vw - 16px));box-sizing:border-box;text-align:center;font-size:clamp(17px,1.8vw,25px);line-height:1.6;text-wrap:balance;opacity:0;transition:opacity .8s';if(said)p.textContent=T('Это рассказ по теории Большого взрыва. Он основан на фактах, но не претендует на точную научную достоверность.');
   x.type='button';x.textContent='×';x.setAttribute('aria-label',T('Закрыть'));x.style.cssText='position:absolute;right:max(20px,env(safe-area-inset-right));top:max(20px,env(safe-area-inset-top));width:48px;height:48px;border:0;border-radius:50%;background:none;color:#ffffffa0;font-size:36px;font-weight:300;line-height:1;cursor:pointer';
-  el.append(p,x);document.body.append(el);requestAnimationFrame(()=>requestAnimationFrame(()=>{p.style.opacity=1;}));const mine=curtain={el,said,since:performance.now(),off:false,passed:false,sound:null};
-  const go=()=>{if(curtain!==mine)return;curtain=null;removeEventListener('keydown',key,true);el.remove();},drop=()=>{mine.off=true;go();if(window.GenesisUniverse)GenesisUniverse.quit();};
+  el.append(p,x);document.body.append(el);
+  // The words wait for their letters, but not long; what is once on the screen keeps its face, so nothing jumps.
+  Promise.race([lettered(),new Promise(ok=>setTimeout(ok,700,false))]).then(ok=>{if(ok)p.style.fontFamily=FACE+',Geologica,system-ui,sans-serif';requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!mine.hushed)p.style.opacity=1;}));});const mine=curtain={el,said,since:performance.now(),off:false,passed:false,sound:null};
+  const go=()=>{hush();if(curtain!==mine)return;curtain=null;removeEventListener('keydown',key,true);el.remove();},drop=()=>{mine.off=true;go();if(window.GenesisUniverse)GenesisUniverse.quit();};
   const key=e=>{if(e.key==='Tab')return;e.stopImmediatePropagation();if(e.key==='Escape')drop();else if(e.key===' '||e.key==='Enter'){e.preventDefault();mine.passed=true;}};addEventListener('keydown',key,true);x.onclick=e=>{e.stopPropagation();drop();};el.onclick=()=>{mine.passed=true;};
-  mine.hush=()=>{p.style.opacity=0;x.style.display='none';};mine.lift=ms=>{removeEventListener('keydown',key,true);el.style.pointerEvents='none';el.style.transition=`opacity ${ms}ms`;el.style.opacity=0;setTimeout(go,ms);};mine.drop=go;
+  // The teller reads both screens too (universe-voice/<language>/t0.mp3 and t1.mp3, docs/cosmos.md): a screen stays until he is done. No sound, no waiting.
+  const kept=(k,d)=>{try{return localStorage.getItem(k)??d;}catch(e){return d;}},tongue=document.documentElement.lang.slice(0,2);let page=-1,spoken=null,until=0;
+  const takes=[0,1].map(i=>!said||kept('genesis-film-voice')==='off'||kept('genesis-film-sound')==='off'?null:fetch(new URL(`universe-voice/${tongue}/t${i}.mp3`,document.baseURI).href+(window.GENESIS_V||'')).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();}).then(b=>new Promise((ok,no)=>mine.sound.decodeAudioData(b,ok,no))).catch(()=>null));
+  function hush(){until=0;page=-1;if(!spoken)return;const {n,g}=spoken,c=mine.sound,t=c.currentTime;spoken=null;g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,.04);n.stop(t+.3);}
+  function read(i){page=i;const t=performance.now();Promise.resolve(takes[i]).then(b=>{const c=mine.sound,late=(performance.now()-t)/1000;if(!b||page!==i||mine.off||c.state!=='running'||late>3)return;const n=c.createBufferSource(),g=c.createGain(),wait=Math.max(.02,.6-late);n.buffer=b;g.gain.value=Math.max(0,Math.min(1,+kept('genesis-volume',.7)));n.connect(g);g.connect(c.destination);n.start(c.currentTime+wait);spoken={n,g};until=performance.now()+(wait+b.duration+.5)*1000;});}
+  // Two screens of words, each read at leisure (READ, milliseconds) while everything loads; a press or a key turns the page. mine.read: both have been read.
+  const READ=[6200,5000],nap=ms=>new Promise(ok=>setTimeout(ok,ms));mine.read=!said;if(said)(async()=>{for(let i=0;i<2;i++){if(i){p.style.opacity=0;await nap(650);if(mine.off)return;if([...document.fonts].some(f=>/AIVERSE/.test(f.family)&&f.status==='loaded'))p.style.fontFamily=FACE+',Geologica,system-ui,sans-serif';p.textContent=T('Это не видеозапись: вся симуляция идёт в реальном времени на движке AIVERSE.');p.style.opacity=1;}
+    const t=performance.now();mine.passed=false;read(i);while(!mine.passed&&performance.now()<Math.max(t+READ[i],until)){await nap(60);if(mine.off)return;}hush();}mine.read=true;})();
+  mine.hush=()=>{mine.hushed=true;p.style.opacity=0;x.style.display='none';};mine.lift=ms=>{removeEventListener('keydown',key,true);el.style.pointerEvents='none';el.style.transition=`opacity ${ms}ms`;el.style.opacity=0;setTimeout(go,ms);};mine.drop=go;
   try{const A=window.AudioContext||window.webkitAudioContext;if(A){mine.sound=window.GENESIS_FILM_AUDIO=window.GENESIS_FILM_AUDIO||new A();mine.sound.resume().catch(()=>{});}}catch(e){}
 }
-const universe=window.GENESIS_UNIVERSE=at=>{darken(at);const mine=curtain;return (telling=telling||(()=>{const l=document.createElement('link'),styled=new Promise((ok,no)=>{l.onload=ok;l.onerror=no;});l.rel='stylesheet';l.href='universe.css'+(window.GENESIS_V||'');document.head.append(l);return Promise.all([styled,need('world/cosmos.js').then(()=>need('universe-sound.js')).then(()=>need('universe.js'))]);})()).then(()=>mine&&mine.off?false:window.GenesisUniverse.open(at,mine)).catch(e=>{telling=null;if(mine)mine.drop();console.warn(e);});};
+const universe=window.GENESIS_UNIVERSE=at=>{darken(at);const mine=curtain;return (telling=telling||(()=>{const l=document.createElement('link'),styled=new Promise((ok,no)=>{l.onload=ok;l.onerror=no;});l.rel='stylesheet';l.href='universe.css'+(window.GENESIS_V||'');document.head.append(l);return Promise.all([styled,need('world/cosmos.js').then(()=>need('universe-sound.js')).then(()=>need('universe-voice.js')).then(()=>need('universe.js'))]);})()).then(()=>mine&&mine.off?false:window.GenesisUniverse.open(at,mine)).catch(e=>{telling=null;if(mine)mine.drop();console.warn(e);});};
 // The tab «Неземная жизнь» (alien/alien.js): invented systems, on the wheel like all others.
 let alien=null,inventing=null,wanted=null;const strange=()=>inventing=inventing||Promise.all([need('invented.js'),need('alien/alien.js')]).then(()=>window.GenesisAlien({wanted:()=>{const f=wanted;wanted=null;return f;},dive:f=>descend(()=>{const w=now.main?alien.find(now.main):now;if(w===now)alien.visit(f);else{wanted=f;choose(w);}})})).then(a=>{alien=a;worlds.push(...a.worlds);return a;}).catch(e=>{inventing=null;console.warn(e);return null;});
 // The tab «Планеты из фильмов» (films/films.js): places that films have made up.
@@ -426,10 +439,18 @@ const VISTAS={towers:["Каменный лес","Башни известняка
   stripes:["Цветные холмы","Слои глины и песка разного цвета смяло в складки и размыло. На Земле это холмы Чжанъе."],
   braids:["Река в рукавах","Река принесла больше камней, чем может унести: она бросает их в долине и расходится между ними на десятки рукавов. Такие реки есть на Аляске."],
   gate:["Закат между горами","Здесь звезда садится точно в проём между хребтами. Размер её диска следует из звезды и расстояния до неё."]};
+// A lone volcano is at work, asleep or dead by the heat of the depths (examples/planet/Heat.h); the title says which, the text why.
+const volcano=v=>v.heat==null?VISTAS.cone:[...v.fire?["Действующий вулкан","Планета ещё горячая: из недр идёт {x} мВт тепла на квадратный метр, у Земли 87. Поэтому вулкан извергается. Сама лава нарисована, она следует из этого расчёта."]:
+  v.heat>40?["Спящий вулкан","Из недр планеты идёт {x} мВт тепла на квадратный метр, у Земли 87. Другие вулканы здесь извергаются, этот пока молчит."]:
+  ["Потухший вулкан","Планета остыла: из недр идёт всего {x} мВт тепла на квадратный метр, у Земли 87. Кратер обвалился, от лавы остались старые потоки."]].map(t=>T(t,{x:T.num(v.heat,v.heat<10?1:0)}));
 async function wonders(w){      // four at most where creatures live: those come first, and the ball stays in sight
-  const first=v=>v.kind==='gate'||v.kind==='braids';
-  if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set(),list=await scene.view.vistas(w.id,24);if(!list.length){w.wonders=false;return;}
-  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living||w.set==='films'?4:9).map(({kind,lat,lon,distance,tilt,heading,sun})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:10})}}));
+  const first=v=>v.kind==='gate'||v.kind==='braids'||!!v.fire;
+  if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set();let list=await scene.view.vistas(w.id,24);
+  // The star must be seen as it goes down: a gap where its planet or a moon stands before it is left for another one; where there is none, no button.
+  const free=v=>v.kind!=='gate'||!scene.view.free||scene.view.free(w.id,v,v.sun)>.98;
+  if(list.some(v=>v.kind==='gate')&&!list.some(v=>v.kind==='gate'&&free(v)))list=await scene.view.vistas(w.id,90);
+  const gates=list.filter(v=>v.kind==='gate'&&free(v));list=list.filter(free);if(!list.length){w.wonders=false;return;}
+  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living||w.set==='films'?4:9).flatMap(v=>{const {kind,lat,lon,distance,tilt,heading,sun}=v,[title,text]=kind==='cone'?volcano(v):VISTAS[kind];return [{title,text,lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:v.fire?17:10})},...(kind==='gate'?{gates}:{})},...v.lake?[{title:"Озеро лавы",text:"Плиты тёмной корки плавают по расплаву, расходятся светящимися трещинами и тонут у стен.",lat:v.lake[0],lon:v.lake[1],fair:'clear',go:{lat:v.lake[0],lon:v.lake[1],distance:v.lake[2]*2,tilt:50,heading,hour:17}}]:[]];});
   if(ground(now)===w){const p=$('#story'),told=p?p.textContent:'';places(w);if(told)say(told);if(landed===w)pins(w);}
 }
 function places(w){
@@ -450,7 +471,8 @@ const fair=h=>{const w=now,t=performance.now();(function look(){if(now!==w||perf
 spots.addEventListener('click',e=>{const v=active(),k=e.target.closest('[data-kind]');if(k){kind=+k.dataset.kind;kinds();return;}const b=e.target.closest('[data-i]');if(!b||!v)return;
   const was=b.getAttribute('aria-pressed')==='true';for(const x of spots.querySelectorAll('[data-i]'))x.setAttribute('aria-pressed',x===b);
   if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.rise?v.rise():v.home();return;}
-  const h=now.highlights[+b.dataset.i];if(v.maybe)v.maybe(!!h.maybe&&!was);if(h.maybe&&was){b.setAttribute('aria-pressed','false');say(story='');return;}      // what is not confirmed is drawn only while it is chosen
+  const h=now.highlights[+b.dataset.i];if(h.gates){const g=h.gates.find(g=>!scene.view.free||scene.view.free(now.id,g,g.sun)>.98);if(g){const {lat,lon,distance,tilt,heading,sun}=g;h.lat=lat;h.lon=lon;h.go={lat,lon,distance,tilt,heading,...(sun?{sun}:{})};}}      // moons have gone on since the list was made
+  if(v.maybe)v.maybe(!!h.maybe&&!was);if(h.maybe&&was){b.setAttribute('aria-pressed','false');say(story='');return;}      // what is not confirmed is drawn only while it is chosen
   say(story=T(h.text));
   if(h.jd&&scene&&v===scene){then??=[scene.view.jd,now.id];scene.view.time(h.jd);}else back2();      // another moment: a comet beside the Sun
   if(h.aside)soon(()=>{const s=scene.state().sun;v.go({lat:12,lon:s?s.lon+100:0,distance:h.go.distance});});      // from the side, so that the tail lies across the picture
@@ -609,10 +631,11 @@ panel.addEventListener('scroll',edges,{passive:true});new ResizeObserver(edges).
 function gauges(w,ms=900){
   goal={...w,hot:(w.maxC??w.meanC)>520?6000:500,gases:(w.gases||[]).slice().sort((a,b)=>b[1]-a[1])};from=cur;went=0;span=calm||!from?0:ms;
   const list=cells(goal),isle=isles&&isles.home(w),box=panel,keep=new Set(list.map(c=>c.id));if(isles&&!isle&&isles.abroad(w))need('world/galaxies/book.js').then(()=>isles.learn(w)).then(on=>{if(on&&now&&now.id===w.id)gauges(now,0);}).catch(e=>console.warn(e));let at=0;if(isle){list.push({id:'isle',h:T('Галактика'),b:isle.title,s:T('Стоит в другой галактике, нажмите, чтобы увидеть её целиком'),wide:true});keep.add('isle');}if(box.classList.toggle('long',list.length>(isles&&w.deep===isles?7:10))&&from&&from.id!==w.id)box.scrollTop=0;
-  for(const id in parts)if(id!=='life'&&!keep.has(id)){parts[id].e.remove();delete parts[id];}
+  for(const id in parts)if(id!=='life'&&id!=='ancient'&&!keep.has(id)){parts[id].e.remove();delete parts[id];}
   for(const c of list){let q=parts[c.id];if(!q){const e=document.createElement('div');e.className='gauge fresh '+c.id+(c.wide?' wide':'')+(draw[c.id]?'':' plain');e.innerHTML=`<h2></h2><b></b><canvas id="i-${c.id}" role="img"></canvas><small></small>`;const [h,b,i,s]=e.children;q=parts[c.id]={e,h,b,i,s};}
     q.i.setAttribute('aria-label',c.h+': '+c.b);if(c.id==='isle')q.e.onclick=()=>go(isle.id);if(c.id==='nest')nest.dress(q.e,now);if(box.children[at]!==q.e)box.insertBefore(q.e,box.children[at]||null);at++;}
   const html=life(goal),old=parts.life;if(!old||old.html!==html){if(old)old.e.remove();delete parts.life;if(html){const e=document.createElement('div');e.className='gauge fresh life';e.innerHTML=html;box.append(e);parts.life={e,html};}}else box.append(old.e);
+  const older=goal.id==='earth'&&window.GENESIS_ANCIENT?window.GENESIS_ANCIENT.card():'',strip=parts.ancient;if(older&&!(strip&&strip.html===older)){if(strip)strip.e.remove();const e=document.createElement('div');e.className='gauge fresh wide ancient';e.innerHTML=older;parts.ancient={e,html:older};}else if(!older&&strip){strip.e.remove();delete parts.ancient;}if(older)box.prepend(parts.ancient.e);      // animals of its past, a button for each
   if(goal.living&&parts.life){parts.life.e.classList.add('wide');box.prepend(parts.life.e);}      // who lives there comes first
   let side=0,rows=0;for(const e of box.children){if(e.classList.contains('wide')){side=0;rows++;continue;}const n=e.nextElementSibling,left=side%2===0;e.classList.toggle('left',left);e.classList.toggle('alone',left&&(!n||n.classList.contains('wide')));if(left)rows++;side=left&&n&&!n.classList.contains('wide')?1:0;}
   if(rows>5&&!isle&&innerWidth>820&&!slim())box.classList.toggle('long',rows*150>box.clientHeight||list.length>10);      // six rows and more on a low screen are read by scrolling, never one over another
@@ -626,6 +649,7 @@ function beat(ms){tick=0;if(!seen||document.hidden||!cur)return;const flow=!!fro
   tick=requestAnimationFrame(beat);}
 // Other blocks (the evolution slider) send their numbers here: dispatchEvent(new CustomEvent('genesis:world',{detail:{meanC,pressurePa,gases,…}})); no detail brings today back.
 addEventListener('genesis:world',e=>{if(now&&cur)gauges({...now,...(e.detail||{})},e.detail?260:700);});
+addEventListener('genesis:ancient',()=>{if(goal&&goal.id==='earth')gauges(goal,0);});
 new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting;if(seen&&!tick)tick=requestAnimationFrame(beat);}).observe(panel);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!tick)tick=requestAnimationFrame(beat);});
 

@@ -1,4 +1,6 @@
-f17d107ee9c0d8fb019782446ee42165d454f96a
+96a812ec299245206efded84255d6da44751ee80
 engine a3955cf21e4e62e851ed090d7ddd21206fdf5086
-8d651e2c and nothing but examples/world/Clouds.h: two cloud shaders that Direct3D refused (site fell in Chrome and Edge on Windows). Branch claude/project-thread-1tdkth. own-system/model.tgz stays as it is.
-Checked: shaders of the start, none bad; Earth and Venus opened in the cloud. Scene tests were run on 8d651e2c (124/124), not again: only shader text differs.
+CANDIDATE: for checks (cloud, Windows) now, to be PUBLISHED only after the word of the viewer thread: its tests are running.
+Main 177ed597 with one change: the new rock of steep sides is switched off in the ground shader (#ifdef ROCK in Ground.h). Branch claude/project-thread-1tdkth. own-system/model.tgz is new, from the same sources.
+New since f17d107e: the bed does not jump (a05f997d), Windows at wrecks (53f99031), no walls between tiles of mountains, camera never under the ground, fog of Yavin 4, rivers, Miller, Mann, Death Star, beasts, volcanoes, film of the Universe with its teller, tilt-shift, close pairs.
+page, engine.wasm, ground.wasm, workers only together: Knot, Stone and system() changed.
