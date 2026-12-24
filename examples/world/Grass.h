@@ -175,7 +175,7 @@ private:
             if (any || !fresh) { for (std::size_t k=0;k<p.wild.size();++k) { const auto& q=p.wild[k]; const auto what=town_.what(body_,normalize(p.middle+Vec{q.at[0],q.at[1],q.at[2]})); if (what==Paving::Hard || what==Paving::Lawn) continue; (int(k)<p.wildLow ? low : tall).push_back(q); }
                 p.low=int(low.size()); low.insert(low.end(),tall.begin(),tall.end()); if (low.size()>std::size_t(Meadow::kTufts)) low.resize(Meadow::kTufts); p.low=std::min(p.low,int(low.size())); p.tufts=std::move(low); } }
         p.order.resize(p.tufts.size()); std::iota(p.order.begin(),p.order.end(),std::uint16_t(0)); std::sort(p.order.begin(),p.order.end(),[&](std::uint16_t a, std::uint16_t b) { return p.tufts[a].rank<p.tufts[b].rank; });
-        p.model.resize(p.tufts.size()); for (std::size_t n=0;n<p.tufts.size();++n) { const auto& q=p.tufts[n]; p.model[n]=std::uint8_t(pick(q.turn>Meadow::kFern-1 ? 4 : q.dry<-1 ? 3 : int(n)<p.low ? 0 : q.dry>.45f ? 1 : 2,q.turn)); }
+        p.model.resize(p.tufts.size()); for (std::size_t n=0;n<p.tufts.size();++n) { const auto& q=p.tufts[n]; p.model[n]=std::uint8_t(pick(q.turn>Meadow::kBloom-1 ? 5 : q.turn>Meadow::kFern-1 ? 4 : q.dry<-1 ? 3 : int(n)<p.low ? 0 : q.dry>.45f ? 1 : 2,q.turn)); }
         p.reach=0; for (const auto& q:p.tufts) p.reach=std::max(p.reach,length(Vec{q.at[0],q.at[1],q.at[2]}));
         p.town=now; if (p.tufts.empty()) return true;
         if (p.row<0) { if (free_.empty()) drop(); if (free_.empty()) return false; p.row=free_.back(); free_.pop_back(); }
@@ -210,7 +210,7 @@ private:
             return;
         }
         std::size_t at=0; const std::size_t far=models_.size()*kLevels, whole=far+models_.size(); bool cuts=false;      // up to far: tufts drawn whole, up to whole: those at the feet, that turn into single blades
-        for (std::size_t i=0;i<whole;++i) { const auto n=lists_[i].size(); const int rough=i<far ? int(i%kLevels) : 0; if (n && (!cast || rough<3)) { const Model& m=models_[i<far ? i/kLevels : i-far]; if (const bool cut=i>=far || m.kind==4;!cast && cut!=cuts) { dev.setPipeline(cut ? pipe_ : wholePipe_); cuts=cut; } const int l=cast ? rough ? 3 : 1 : m.kind==4 && rough ? 3 : rough;      // a fern is all its leaflets or whole fronds with a comb
+        for (std::size_t i=0;i<whole;++i) { const auto n=lists_[i].size(); const int rough=i<far ? int(i%kLevels) : 0; if (n && (!cast || rough<3)) { const Model& m=models_[i<far ? i/kLevels : i-far]; if (const bool cut=i>=far || m.kind>=4;!cast && cut!=cuts) { dev.setPipeline(cut ? pipe_ : wholePipe_); cuts=cut; } const int l=cast ? rough ? 3 : 1 : m.kind>=4 && rough ? 3 : rough;      // a fern is all its leaflets or whole fronds with a comb
                 u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
         if (cast) return;
         bool set=false;
@@ -273,7 +273,8 @@ Stand stand(int i){ int id=int(texelFetch(tex3,ivec2((i/4)%256,i/1024),0)[i%4]+0
   s.ground=vec3(floor(more.w/65536.0),mod(floor(more.w/256.0),256.0),mod(more.w,256.0))/255.0; s.ground*=s.ground; return s; }
 vec3 place(Stand s,vec3 p,float sway){ float tall=clamp(p.y/t_misc.w,0.0,1.0); p*=s.size*vec3(1.0,mix(1.0,0.34,s.mown),1.0); float w=t_wind.x, gust=sin(w*1.7+s.turn*3.0)*0.5+sin(w*0.6+dot(s.at,vec3(0.31,0.17,0.23)))*0.9;
   vec3 q=s.X*p.x+s.Z*p.z+s.up*(p.y-0.012); q+=(s.e*0.8+s.n*0.6)*(gust*t_wind.y*tall*tall*s.size*t_misc.w*2.0*sway); return s.root+q*t_misc.y; }
-vec3 tinted(Stand s,float dry){ dry=clamp(s.dry+(dry-0.5)*0.7,0.0,1.0); vec3 g=s.ground, own=(s.turn>24.0?mix(vec3(0.066,0.128,0.036),vec3(0.34,0.24,0.10),dry):mix(vec3(0.150,0.225,0.060),vec3(0.60,0.475,0.255),dry))*(0.8+0.4*fract(s.turn*7.0)); if(s.turn>24.0) g*=0.62;      // a fern is darker than a meadow
+vec3 tinted(Stand s,float dry){ bool petal=dry>0.98; dry=clamp(s.dry+(dry-0.5)*0.7,0.0,1.0); vec3 g=s.ground, own=(s.turn>24.0?mix(vec3(0.074,0.110,0.036),vec3(0.34,0.24,0.10),dry):mix(vec3(0.150,0.225,0.060),vec3(0.60,0.475,0.255),dry))*(0.8+0.4*fract(s.turn*7.0)); if(s.turn>24.0) g*=0.62;      // a fern is darker than a meadow
+  if(s.turn>36.0&&petal){ float k=fract(s.turn*3.7); return mix(k<0.45?vec3(0.78,0.75,0.66):k<0.8?vec3(0.74,0.46,0.50):vec3(0.78,0.62,0.20),vec3(0.8),0.15*fract(s.turn*19.0)); }
   float lum=dot(g,vec3(0.3,0.6,0.1)); return mix(own,own*(g/max(lum,0.01))*0.55+g*0.9,0.45); }
 out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out vec4 v_look; out vec3 v_haze; out vec3 v_left; out vec3 v_lamp; out vec3 v_comb; flat out vec3 v_sun; flat out vec3 v_sky; flat out vec3 v_soil; flat out vec2 v_metre;
 void lit(Stand s){ v_metre=vec2(1.0/t_misc.y,s.near); v_soil=s.ground; v_lamp=t_lamp.rgb*s.lamp*(1.0+0.7*s.mown); if(aLife.x>0.0){ float a=fract(s.turn*11.3); v_lamp=lifeTone(0.10+0.75*fract(s.turn*5.7))*(0.10+1.5*smoothstep(0.78,0.97,a))*(0.75+0.25*sin(aLife.z*(0.5+0.6*a)+s.turn*31.0))*lifeDark(dot(s.up,aTo.xyz)); }      // a mown blade is as light as the lawn it stands in

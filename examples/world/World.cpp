@@ -973,8 +973,8 @@ public:
         std::vector<Beast> all=here ? list : std::vector<Beast>{};
         if (here && march.on()) {
             const Beast m=march.beast(seconds); std::erase_if(all,[&](const Beast& o) { return length(o.dir-m.dir)*R<march.room || length(o.dir-march.land)*R<march.room; }); all.push_back(m);      // the others keep out of its way
-            for (auto& s:march.steps) if (!s.pressed && seconds>s.at-March::kAhead) { s.pressed=true; pagePaw(b,planet::latitude(s.place),planet::longitude(s.place),s.heading,s.hind,s.left ? 1 : -1,march.size); march.renews.push_back({s.place,seconds+.02}); }
-            for (auto& r:march.renews) if (r.at<=seconds) { ground.renewRound(b,r.place,R,.75*march.size,.3); if (stones) stones->again(b,r.place,R,.75*march.size); if (grass) grass->again(b,r.place,R,.75*march.size); r.at=1e30; }
+            for (auto& s:march.steps) if (!s.pressed && seconds>s.at-March::kAhead) { s.pressed=true; pagePaw(b,planet::latitude(s.place),planet::longitude(s.place),s.heading,s.hind,s.left ? 1 : -1,march.size); march.renews.push_back({s.place,seconds+.02,s.at-.03}); march.renews.push_back({s.place,s.at-.12}); }
+            for (auto& r:march.renews) if (r.at<=seconds) { r.at=1e30; if (r.due>0) { ground.renewRound(b,r.place,R,.75*march.size,.3,std::max(0.,r.due-seconds)); continue; } if (stones) stones->again(b,r.place,R,.75*march.size); if (grass) grass->again(b,r.place,R,.75*march.size); }
             std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
         }
         herd->show(here ? b : -1,std::move(all));
@@ -984,8 +984,8 @@ public:
     }
     /// One animal led along a straight line, so that a given foot comes down at a given place and time: for a shot in which it steps down before the lens.
     struct March {
-        static constexpr double kAhead=.22;      // seconds a print is asked for before the foot stands: the workers take about as long
-        struct Step { Vec place; double heading, at; bool hind, left, pressed=false; }; struct Renew { Vec place; double at; };
+        static constexpr double kAhead=.5;      // seconds a print is asked for before the foot stands: the workers take a third of that
+        struct Step { Vec place; double heading, at; bool hind, left, pressed=false; }; struct Renew { Vec place; double at, due=-1; };      // due: when the ground gives way; without it what lies on the ground is asked for
         int kind=-1, leg=-1; Vec land, middle; double heading=0, at=0, speed=1, stride=1, phase=0, radius=1, size=1, room=7; std::vector<Step> steps; std::vector<Renew> renews;
         std::uint32_t id=0x7e000001u;      // a new one for every walk: its feet remember nothing of the last
         bool on() const { return kind>=0; }

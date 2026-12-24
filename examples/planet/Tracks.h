@@ -63,10 +63,10 @@ public:
     }
 
     /// A foot as it stands on the ground, metres: a pad and digits that spread from its middle. Angles from ahead, positive outwards; hoof: it ends in one.
-    struct Sole { struct Digit { double angle, length, wide; bool hoof; }; double pad=.18, depth=.034, middle=0; std::vector<Digit> digits; };      // middle: of the whole length, ahead of the middle of the pad
+    struct Sole { struct Digit { double angle, length, wide; bool hoof; }; double pad=.18, depth=.034, middle=0; std::vector<Digit> digits; double across=0; };      // middle: of the whole length, ahead of the middle of the pad; across: the pad lies outward by so much
     static const Sole& sole(bool hind) {
-        static const Sole fore{.185,.034,.09,{{-.91,.25,.082,true},{-.38,.31,.088,true},{.14,.30,.088,true},{.66,.225,.076,false},{1.15,.18,.070,false}}},
-                          back{.205,.030,.165,{{-.63,.37,.092,true},{-.24,.44,.096,true},{.14,.44,.096,true},{.52,.38,.092,true}}};      // Triceratops (tools/blender/dinos_macro.py)
+        static const Sole fore{.165,.034,.09,{{-.91,.22,.070,true},{-.38,.27,.075,true},{.14,.27,.075,true},{.66,.21,.066,false},{1.15,.17,.060,false}},.014},
+                          back{.185,.030,.15,{{-.63,.33,.078,true},{-.24,.39,.085,true},{.14,.39,.085,true},{.52,.34,.078,true}}};      // Triceratops (tools/blender/dinos_macro.py)
         return hind ? back : fore;
     }
     /// The print of one foot: heading from north to east, side 1 of a left foot and -1 of a right one. The ground within 1.2 m has to be filled again.
@@ -243,7 +243,7 @@ private:
     static constexpr std::uint32_t kClods=720;
     /// Metres inside the outline of a foot of size 1, below zero outside; hoof: 1 under one.
     static double outline(const Paw& c, double u, double v, double& hoof) {
-        const Sole& s=sole(c.hind); const double fold=.045; double in=s.pad-std::hypot(u,v); hoof=0;
+        const Sole& s=sole(c.hind); const double fold=.045; v-=s.across; double in=s.pad-std::hypot(u,v); hoof=0;
         for (const auto& t:s.digits) {
             const double x=std::cos(t.angle), y=std::sin(t.angle), k=std::clamp((u*x+v*y)/t.length,0.,1.), r=t.wide*(t.hoof ? 1.06 : 1.)-std::hypot(u-x*t.length*k,v-y*t.length*k), h=std::max(0.,fold-std::fabs(in-r))/fold;
             in=std::max(in,r)+h*h*fold*.25; if (t.hoof) hoof=std::max(hoof,ease((t.wide*1.1-std::hypot(u-x*t.length,v-y*t.length))/.03));

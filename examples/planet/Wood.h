@@ -30,6 +30,8 @@ struct Wood {
     double heightM=20, crownM=10;       // a grown tree; crown is a diameter and the mean distance between trunks
     std::vector<WoodKind> kinds{{}};    // the first is the planet's main tree
     int seed=0;
+    struct Lone { Vec at; int kind=0; };
+    std::vector<Lone> alone;            // grown trees that stand where a scene wants them, whatever the density of the wood (Vale.h)
     double glade=0;                     // metres: every place where a herd or a grove may stand (Spot.h) is left open that far
 
     /// agoMa: the Earth so many million years ago, see bygone(). The Earth has trees of its own by climate; elsewhere Flora.h chooses them by the numbers of the planet.
@@ -133,6 +135,10 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
     std::vector<double> high(std::size_t(row*row)); std::vector<Cover> cover(high.size());
     ground.fill(tile,n,high.data(),cover.data());
     Grove out; out.middle=tile.at(.5,.5)*(R+high[std::size_t((n/2+1)*row+n/2+1)]);
+    for (const auto& t:w.alone) {
+        double a, b; if (faceOf(t.at,a,b)!=tile.face) continue; const double s=std::ldexp(1.0,tile.level), u=(a+1)/2*s-tile.x, v=(b+1)/2*s-tile.y; if (u<0 || u>=1 || v<0 || v>=1) continue;
+        const Vec foot=t.at*(R+ground.height(t.at,std::max(side/n/8,.05)))-out.middle; out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),.0405f,1,float(t.kind),.7f,0});      // a grown one with a wide crown over a bare trunk
+    }
     if (std::none_of(cover.begin(),cover.end(),[](const Cover& c) { return c.trees>0; })) return out;
     const auto at=[&](double u, double v, auto&& get) {
         const double x=u*n+1, y=v*n+1; const int i=std::min(int(x),n+1), j=std::min(int(y),n+1); const double fx=x-i, fy=y-j;

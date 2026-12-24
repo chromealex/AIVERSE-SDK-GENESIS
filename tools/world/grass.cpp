@@ -5,7 +5,8 @@
 // Three levels of ribbons for the meadow, fewer blades and each wider, so it keeps its cover while its triangles fall; then
 // the pieces themselves, from which Grass.h grows the tufts at the feet with as many vertices as they need. No pictures.
 // File: 'GRS1', number of tufts; then for each: kind (0 low lawn, 1 dry tussock, 2 green meadow, 3 marsh,
-// 4 ferns and horsetails, our own: Earth before the grasses), height (float),
+// 4 ferns and horsetails, 5 low flowering plants, our own: Earth before the grasses), height (float),
+// (the dryness 255 of kind 5 is a petal)
 // 3 x (vertices, indices), then vertices (20 bytes: float3 position, normal as 3 bytes + how far up the tuft, brightness,
 // dryness, sway, transmission) and uint16 indices, level by level. After them 'GRN1' and for each tuft: uint32 strips and
 // seeds; a strip: 7 x (int16x3 place / 400 cm, uint8 half the width / 200 cm, int8x3 upper side, uint8 dryness, 0), uint8
@@ -61,25 +62,39 @@ inline Frond horsetail(sprig_detail::Rng& g, int stems, float tall) {
     return f;
 }
 
+/// Low flowering plants, as in the clearings of the last Cretaceous: leafy stems with one open flower each.
+inline Frond bloom(sprig_detail::Rng& g, int stems, float tall) {
+    using namespace sprig_detail; Frond f;
+    for (int i=0;i<stems;++i) {
+        const float a=float(i)*2.39996f, r=tall*.13f*std::sqrt(float(i)+.3f), l=tall*g.range(.6f,1.12f), own=g.unit(), dry=g.range(.02f,.16f); const V root{std::cos(a)*r,0,std::sin(a)*r}, lean=normalize(V{std::cos(a)*.22f+g.bell(.10f),1,std::sin(a)*.22f+g.bell(.10f)}), x=normalize(cross(lean,V{std::sin(a),.1f,std::cos(a)})), z=cross(x,lean);
+        f.half.push_back(f.all.size()); f.all.push_back(ribbonOf(root,root+lean*l,z,.16f,1,own,dry+.1f,0,1));
+        for (int k=0;k<6;++k) { const float t=.10f+.70f*float(k)/6, w=float(k)*2.4f+own*6, long_=tall*.20f*(1.15f-t*.7f); const V out=x*std::cos(w)+z*std::sin(w), at=root+lean*(l*t); if (k%2==0) f.half.push_back(f.all.size()); f.all.push_back(ribbonOf(at,at+normalize(out+lean*.55f)*long_,normalize(lean-out*.5f),long_*.24f,0,own*.6f+.4f*g.unit(),dry+.06f*g.unit(),t,t,.22f)); }
+        const V top=root+lean*l, face=normalize(lean+V{g.bell(.35f),.3f,g.bell(.35f)}), u=normalize(cross(face,V{.3f,.1f,1})), v=cross(face,u); const float wide=g.range(1.5f,2.3f);
+        for (int k=0;k<5;++k) { const float w=float(k)*1.2566f+own; const V out=u*std::cos(w)+v*std::sin(w); f.half.push_back(f.all.size()); f.all.push_back(ribbonOf(top,top+normalize(out+face*.28f)*wide,face,wide*.42f,0,.5f+.5f*g.unit(),1,1,1,.05f)); }
+        for (int c=0;c<2;++c) f.whole.push_back(ribbonOf(root+lean*(l*(.05f+.4f*float(c))),root+lean*(l*(.55f+.35f*float(c)))+(c ? x : z)*(l*.12f),c ? z : x,l*.055f,0,own,dry,0,1)); for (const V& d:{u,v}) f.whole.push_back(ribbonOf(top-d*wide,top+d*wide,face,wide*.75f,0,1,1,1,1)); }
+    return f;
+}
+
 int main(int argc, char** argv) {
     if (argc<2) { std::fprintf(stderr,"grass OUT/grass.bin\n"); return 2; }
     std::vector<Kind> all;
     for (const auto& [k,f,n]:{std::tuple{0,"savanna-lawn",2},{1,"savanna-tussock",1},{1,"savanna-plume",1},{2,"fescue",1},{2,"timothy",1},{3,"sedge",2}}) for (int v=0;v<n;++v)
         all.push_back(k==0 ? Kind{k,f,v,{140,55,16},{1.5f,2.6f,6}} : k==3 ? Kind{k,f,v,{150,60,20},{1.15f,1.9f,4}} : Kind{k,f,v,{230,85,26},{1.5f,2.7f,6}});
     for (int v=0;v<4;++v) all.push_back({4,v<3 ? "fern" : "horsetail",v,{4,3,6},{1,2.1f,1}});      // of these `blades` are the rows of a ribbon
+    for (int v=0;v<2;++v) all.push_back({5,"flowers",v,{4,3,4},{1,1.35f,1}});
     std::string far, near="GRN1"; const auto put=[](std::string& to, const auto& v) { to.append(reinterpret_cast<const char*>(&v),sizeof v); };
     const auto byte=[](float v) { return std::uint8_t(std::lround(std::clamp(v,0.f,1.f)*255)); };
     far="GRS1"; put(far,std::uint32_t(all.size()));
     for (const auto& k:all) {
         using namespace sprig_detail;
-        const bool own_=k.kind==4; auto form=*findGrassTuft(own_ ? "sedge" : k.form); if (own_) form.heightCm=38, form.spreadCm=22, form.widthCm=.8f; GrassTuftTier tier{6,1,1,1,3,6,.42f,0,0,false};
+        const bool own_=k.kind>=4; auto form=*findGrassTuft(own_ ? "sedge" : k.form); if (own_) form.heightCm=38, form.spreadCm=22, form.widthCm=.8f; GrassTuftTier tier{6,1,1,1,3,6,.42f,0,0,false};
         const auto mesh=buildGrassTuft(form,detail::mix64(1000003+std::uint64_t(k.variant)*7919+form.name.size()*104729),tier); Frond plant;
         const auto& v=mesh.vertices; const auto p=[&](std::size_t i) { return V{v[i].x,v[i].y,v[i].z}; }; const auto n=[&](std::size_t i) { return V{v[i].nx,v[i].ny,v[i].nz}; };
         Rng g{detail::mix64(std::uint64_t(k.variant)*77+form.name.size())}; std::vector<Strip> strips; std::vector<Seed> seeds; struct Head { V at[2]; float wide; std::size_t from, to; }; std::vector<Head> heads; std::size_t stem=0, own=0;
         const auto head=[&] { if (seeds.size()<=own) return; const auto& s=strips[stem]; const V top=s.node[6].at, d=normalize(top-s.node[5].at); float low=9e9f, high=-9e9f, r=0;
             for (std::size_t i=own;i<seeds.size();++i) for (const V q:{seeds[i].from,seeds[i].to}) { const V e=q-top; const float a=dot(e,d); low=std::min(low,a); high=std::max(high,a); const V o=e-d*a; r+=std::sqrt(dot(o,o))/float(2*(seeds.size()-own)); }
             heads.push_back({{top+d*low,top+d*high},r*1.1f+.05f,own,seeds.size()}); own=seeds.size(); };
-        if (own_) { sprig_detail::Rng q{detail::mix64(std::uint64_t(k.variant)*131+17)}; plant=k.variant<3 ? fern(q,k.variant==0 ? 11 : k.variant==1 ? 9 : 7,k.variant==0 ? 62.f : k.variant==1 ? 48.f : 34.f) : horsetail(q,9,46); strips=plant.all; }
+        if (own_) { sprig_detail::Rng q{detail::mix64(std::uint64_t(k.variant)*131+17)}; plant=k.kind==5 ? bloom(q,k.variant ? 11 : 8,k.variant ? 30.f : 44.f) : k.variant<3 ? fern(q,k.variant==0 ? 11 : k.variant==1 ? 9 : 7,k.variant==0 ? 62.f : k.variant==1 ? 48.f : 34.f) : horsetail(q,9,46); strips=plant.all; }
         for (std::size_t i=0;!own_ && i<v.size();) {
             const int strip=int(v[i].u*16); Strip s; s.own=g.unit();
             if (strip<8) { for (int r=0;r<7;++r) { const std::size_t a=i+std::size_t(r)*3; auto& q=s.node[r]; const bool tip=r==6; q.at=p(tip ? a : a+1); q.up=n(tip ? a : a+1); q.half=tip ? V{} : (p(a+2)-p(a))*.5f; q.dry=float(v[a].color>>8&255)/255; q.sway=float(v[a].color>>24)/255; } i+=19; strips.push_back(s); }
@@ -94,7 +109,7 @@ int main(int argc, char** argv) {
         const std::size_t standing=strips.size();
         for (int i=0;i<(own_ ? 7 : k.kind==2 ? 16 : 30);++i) {
             Strip s; s.what=2; s.own=g.unit(); const float a=g.unit()*6.28f, r=form.spreadCm*(.5f+2.2f*std::sqrt(g.unit())), long_=form.heightCm*g.range(.10f,.42f), wide=form.widthCm*g.range(.35f,.6f), bend=g.bell(1.6f), rise=g.range(.1f,1.4f); float way=g.unit()*6.28f; V at{std::cos(a)*r,.25f,std::sin(a)*r};
-            for (int q=0;q<7;++q) { const float t=float(q)/6; const V d{std::cos(way),0,std::sin(way)}, across{-d.z,g.bell(.5f),d.x}; auto& o=s.node[q]; o.at={at.x,.22f+rise*std::sin(t*3.1f)*g.range(.7f,1.2f),at.z}; o.up=normalize(V{g.bell(.6f),1,g.bell(.6f)}); o.half=normalize(across)*(wide*.5f*(1.1f-t*.9f)); o.dry=1; at=at+d*(long_/6); way+=bend/6+g.bell(.25f); }
+            for (int q=0;q<7;++q) { const float t=float(q)/6; const V d{std::cos(way),0,std::sin(way)}, across{-d.z,g.bell(.5f),d.x}; auto& o=s.node[q]; o.at={at.x,.22f+rise*std::sin(t*3.1f)*g.range(.7f,1.2f),at.z}; o.up=normalize(V{g.bell(.6f),1,g.bell(.6f)}); o.half=normalize(across)*(wide*.5f*(1.1f-t*.9f)); o.dry=k.kind==5 ? .9f : 1; at=at+d*(long_/6); way+=bend/6+g.bell(.25f); }
             strips.push_back(s);
         }
         // ---- the meadow's levels
@@ -114,7 +129,7 @@ int main(int argc, char** argv) {
             };
             const std::size_t many=!own_ ? std::min(rank.size(),std::size_t(k.blades[l])) : l==0 ? plant.all.size() : l==1 ? plant.half.size() : plant.whole.size();
             for (std::size_t i=0;i<many;++i) { const auto& s=!own_ ? strips[rank[i]] : l==0 ? plant.all[i] : l==1 ? plant.all[plant.half[i]] : plant.whole[i];
-                ribbon([&](float t) { const float x=t*6; const int j=std::min(int(x),5); const float f=x-float(j); const auto &a=s.node[j], &b=s.node[j+1]; Node o; o.at=a.at+(b.at-a.at)*f; o.up=a.up+(b.up-a.up)*f; o.half=a.half+(b.half-a.half)*f; o.dry=a.dry+(b.dry-a.dry)*f; o.sway=a.sway+(b.sway-a.sway)*f; return o; },own_ ? k.blades[l] : rows[l],s.what ? k.wide[l]*1.3f : k.wide[l],s.own,true,own_ && l==2); }
+                ribbon([&](float t) { const float x=t*6; const int j=std::min(int(x),5); const float f=x-float(j); const auto &a=s.node[j], &b=s.node[j+1]; Node o; o.at=a.at+(b.at-a.at)*f; o.up=a.up+(b.up-a.up)*f; o.half=a.half+(b.half-a.half)*f; o.dry=a.dry+(b.dry-a.dry)*f; o.sway=a.sway+(b.sway-a.sway)*f; return o; },own_ ? k.blades[l] : rows[l],s.what ? k.wide[l]*1.3f : k.wide[l],s.own,true,k.kind==4 && l==2); }
             for (std::size_t i=0;i<heads.size() && (l<2 || i%3==0);++i) { const auto& h=heads[i]; const V d=normalize(h.at[1]-h.at[0]), x=normalize(cross(d,V{std::sin(float(i)),.1f,std::cos(float(i))}));
                 if (form.head!=TuftHead::Spike) { // loose: some of its spikelets, larger
                     const std::size_t all=h.to-h.from, some=std::min(all,std::size_t(l==0 ? 22 : l==1 ? 9 : 5)); const float grow=std::min(l==2 ? 4.5f : 3.f,std::sqrt(float(all)/float(some)));

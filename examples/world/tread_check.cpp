@@ -74,6 +74,10 @@ void run(const std::string& name, const std::string& path, double speed, bool ra
         for (double t=0;t<at+.4*m.clips[std::size_t(walk)].duration;t+=1/60.) { const double walked=(t-at)*speed; const Vec dir=planet::normalize(up+(way*(walked-f.fore)-flank*f.left)*(1/R)); now=pose(f.phase+walked/stride+64); worldMatrices(m,now,w); Tread::Body b{dir,planet::cross(dir,way),way,R,1,0,0,0};
             Tread::tread(m,rig,st,b,1,f.phase+walked/stride+64,t,[](Vec, double& h, Vec* n) { h=0; if (n) *n=Vec{0,0,1}; return true; },now,w); const auto& s=st.legs[std::size_t(f.leg)]; if (s.down && !was && std::fabs(t-at)<std::fabs(stood-at)) { stood=t; first=s.hold; } was=s.down; }
         check(std::fabs(stood-at)<.05,name+": the foot does not stand at the time asked for"); check(planet::length(first-up*R)<.06*rig.legs[0].reach,name+": nor at the place");
+        // The ground gives way under it by a print's depth: it goes down with it and is not lifted again.
+        st={}; int up_=0; for (double t=0;t<at+.45*m.clips[std::size_t(walk)].duration;t+=1/60.) { const double walked=(t-at)*speed; const Vec dir=planet::normalize(up+(way*(walked-f.fore)-flank*f.left)*(1/R)); now=pose(f.phase+walked/stride+64); worldMatrices(m,now,w); Tread::Body b{dir,planet::cross(dir,way),way,R,1,0,0,0};
+            const double soft=.045*rig.legs[0].reach/1.3; Tread::tread(m,rig,st,b,1,f.phase+walked/stride+64,t,[&](Vec, double& h, Vec* n) { h=-soft*std::clamp((t-at)*6,0.,1.); if (n) *n=Vec{0,0,1}; return true; },now,w); if (t>at+.05) up_+=st.legs[std::size_t(f.leg)].own; }
+        check(up_==0,name+": the foot comes up again out of its print");
     }
     // The foot: what hangs on its bones alone.
     std::vector<std::vector<const Read::Point*>> soles; double leg=0;

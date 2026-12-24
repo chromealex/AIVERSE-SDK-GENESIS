@@ -17,6 +17,7 @@ struct Meadow {
     static constexpr int kSide=24, kTufts=kSide*kSide;
     static constexpr double kWide=9;        // metres
     static constexpr double kFern=8*planet::kPi;       // added to the turn of a tuft that is a fern or a horsetail
+    static constexpr double kBloom=12*planet::kPi;      // of a low flowering plant
     static int level(double radius) { return std::clamp(int(std::lround(std::log2(radius*planet::kPi/2/kWide))),0,24); }
 
     static std::uint32_t mix(std::uint32_t a, std::uint32_t b, std::uint32_t c) { std::uint32_t h=a*0x9E3779B1u^b*0x85EBCA77u^c*0xC2B2AE3Du; h^=h>>15; h*=0x2C1B3C6Du; h^=h>>12; h*=0x297A2D39u; return h^h>>15; }
@@ -40,12 +41,18 @@ struct Meadow {
             // Bare places between: animals walk there and the rain does not reach.
             const double open=wood && wood->glade>0 && c.trees>0 ? std::clamp((1.25-planet::faunaFar(t.at(u,v),R)/wood->glade)*3,0.,1.) : 0;       // light reaches the grass of a glade
             const double wide=cloud(X*.014,Y*.014,1), fine=cloud(X*.085,Y*.085,2), cover01=std::max(c.grass/255.0,.85*open), share=std::clamp(cover01*1.6-.1,0.,1.)*std::clamp((fine*.6+wide*.7-.18)*2.4,.42,1.);
-            if (part(h,2)>=(ferns ? std::clamp(cover01*1.5-.28,0.,1.)*std::clamp((fine-.36)*3.,0.,1.)*.62 : share)) continue;      // ferns are wide: fewer of them, close together in clumps
+            if (part(h,2)>=(ferns ? std::clamp(cover01*1.5-.28,0.,1.)*std::clamp((fine-.36+.45*std::clamp((cover01-.88)*9,0.,1.))*3.,0.,1.)*(cover01>.88 ? .84 : .62) : share)) continue;      // ferns are wide: fewer of them, close together in clumps
             const double r=c.color[0]*c.color[0], gr=std::max(1.0,double(c.color[1])*c.color[1]); Tuft o; const planet::Vec d=t.at(u,v)*(R+ground)-middle;
             o.at[0]=float(d.x); o.at[1]=float(d.y); o.at[2]=float(d.z); o.turn=float(part(g,0)*2*planet::kPi); o.rank=float((g>>8&65535)/65535.0); o.dry=float(std::clamp((r/gr-.5)*2.1+(part(g,3)-.5)*.35,0.,1.)*parched*(1-open));
             if (c.wet>150 && o.dry<.5f && part(mix(h,91,3),0)<(c.wet-150)/70.) o.dry-=2;
             o.color=float(int(c.color[0]*(1-.45*open))*65536+int(c.color[1])*256+int(c.color[2]*(1-.35*open)));
-            const bool bush=part(h,3)<std::clamp((cloud(X*.037,Y*.037,3)-.47)*1.8,.02,.6); o.size=float((bush ? .5 : 1.0)+.8*part(g,1)*(.5+.5*share)); if (ferns) { o.turn+=float(kFern); o.dry=float(.02+.16*part(g,3)); o.size=float(.65+.75*part(g,1)*(.4+.6*fine)); }
+            const bool bush=part(h,3)<std::clamp((cloud(X*.037,Y*.037,3)-.47)*1.8,.02,.6); o.size=float((bush ? .5 : 1.0)+.8*part(g,1)*(.5+.5*share)); if (ferns) { o.turn+=float(kFern); o.dry=float(.02+.16*part(g,3)); o.size=float(.65+.75*part(g,1)*(.4+.6*fine));
+                // A field grown over whole: tall and low patches, stands of horsetails, some fronds that have turned, flowers in drifts.
+                if (cover01>.88) {
+                    const double yellow=cloud(X*.034,Y*.034,8), stand=cloud(X*.046,Y*.046,6), drift=cloud(X*.055,Y*.055,9); o.size*=float(.62+1.0*cloud(X*.024,Y*.024,7)); o.dry+=float(std::clamp((yellow-.52)*1.5,0.,.42)*(.5+part(g,2)));
+                    if (part(mix(h,53,7),0)<std::clamp((drift-.55)*2.8,.02,.62)) o.turn+=float(kBloom-kFern);
+                    else if (stand>.60) while (int(o.turn*97)%4!=3) o.turn+=1/97.f; }
+            }
             if (const double pressed=s.trodden(t.at(u,v)); pressed>0) o.size*=float(1-.7*pressed);
             (bush || ferns ? tall : low).push_back(o);
         }
