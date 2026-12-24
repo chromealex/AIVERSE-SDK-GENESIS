@@ -86,7 +86,8 @@ const paints = new Map(), looked = new Map();
 function cloudy(q, p, r) { const locked = !!value(r, 'locked'); return { massEarth: p.m, gravityG: p.m / p.r ** 2, fluxEarth: O.star(q.star).light / p.a ** 2, teqK: value(r, 'equilibriumK'), locked, hours: locked ? S.days(q, p) * 24 : p.day || 10, seed: p.seed }; }
 function look(p, m) {      // the picture on the wheel and the colour from afar, from the model's numbers
   const r = known(p, m), b = m || p, own = m ? { mass: O.moonMass(m.r, m.rho), radius: m.r / O.RE } : { mass: p.m, radius: p.r }, gas = !m && O.made(p.m, p.r) === 'gas';
-  const q = { id: 'my-' + b.id + b.seed, radius: own.radius, surface: r ? r.verdict.surface : gas ? 'envelope' : 'rocky', climate: r && r.verdict.climate, ground: r && value(r, 'surfaceK'), teq: r && value(r, 'equilibriumK'), warm: r && value(r, 'warmestK'), night: null, pa: value(r, 'pressurePa'), ocean: value(r, 'oceanPermille'), stage: r ? STAGES.indexOf(r.verdict.stage) : 0, teff: O.star(sys.star).kelvin, locked: !!value(r, 'locked'), melt: !!value(r, 'magmaOcean'), ...(b.rock && { tone: S.ROCKS[b.rock] }), ...(b.craters != null && { craters: b.craters }), ...(b.cloud != null && { cloud: b.cloud }) };
+  const g = made.get(b.id), soil = g && g.key === mapKey(p, m) && g.info.sea === 'none' && g.info.ground, bed = soil && soil.soil ? { soil: soil.soil, rock: soil.rock, sand: soil.sand.map(x => x * 1.3) } : null;      // dry ground is all one sees: the ball has the colour the model drew
+  const q = { id: 'my-' + b.id + b.seed, radius: own.radius, surface: r ? r.verdict.surface : gas ? 'envelope' : 'rocky', climate: r && r.verdict.climate, ground: r && value(r, 'surfaceK'), teq: r && value(r, 'equilibriumK'), warm: r && value(r, 'warmestK'), night: null, pa: value(r, 'pressurePa'), ocean: value(r, 'oceanPermille'), stage: r ? STAGES.indexOf(r.verdict.stage) : 0, teff: O.star(sys.star).kelvin, locked: !!value(r, 'locked'), melt: !!value(r, 'magmaOcean'), ...((b.rock || bed) && { tone: b.rock ? S.ROCKS[b.rock] : bed }), ...(b.craters != null && { craters: b.craters }), ...(b.cloud != null && { cloud: b.cloud }) };
   const veil = r && solid(r) && r.verdict.liquidWater ? b.cloud ?? (q.locked ? .6 : .49) : 0;      // white clouds over a dark sea: the camera of the scene sets its exposure by this colour
   const air = airOf(p, m), hazy = air && tarOf(air), airy = !m && r && !solid(r) && window.GenesisGas, key = JSON.stringify(q) + !!p.ring + (airy ? p.m : '') + hazy; if (looked.get(b.id) !== key || !paints.has(b.id)) { const v = GenesisView.look(q), c = airy ? GenesisGas.face({ id: q.id.slice(0, q.id.length - String(b.seed).length), radiusEarth: p.r, gas: cloudy(sys, p, r) }, O.star(sys.star), 192, .9) : document.createElement('canvas'); if (!airy) { c.width = c.height = 192; GenesisView.paint(c, v, { fill: .9 }); if (hazy) { const g = c.getContext('2d'); g.globalCompositeOperation = 'multiply'; g.fillStyle = '#dd9a55'; g.beginPath(); g.arc(96, 96, 86, 0, 7); g.fill(); } } looked.set(b.id, key); paints.set(b.id, { url: c.toDataURL('image/webp', .9), colour: request(p, m).acidClouds ? [.72, .66, .5] : hazy ? [.3, .19, .07] : (v.kind ? v.land[0] > .5 ? v.c3 : v.c1 : v.c2).map((x, i) => clamp(x * .7 + ([.36, .46, .6][i] - x * .7) * veil, .01, .9)) }); }
   return paints.get(b.id);
@@ -170,7 +171,8 @@ function judged() {
   settle(true); refresh();
 }
 const near = r => { if (zoneOf === starId() || !r.zone) return; const z = r.zone; zone = [z.optimistic.innerAU, z.conservative.innerAU, z.conservative.outerAU, z.optimistic.outerAU]; zoneLight = Math.sqrt(O.star(sys.star).light); zoneOf = starId(); };
-let list = []; function refresh() { list = worlds(); o.changed(list); draw(); if (open && mode === 'build' && !gesture && !film && side.querySelector('.forge-group') && !/text/.test((document.activeElement || {}).type)) panel(); else if (open) values(); }      // what the groups say follows the answers
+let pressed = false, late = false; for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { if (!pressed) return; pressed = false; setTimeout(() => { if (late && !pressed) { late = false; refresh(); } }); }, true);      // a button replaced under a finger never gets its click
+let list = []; function refresh() { list = worlds(); o.changed(list); draw(); if (open && mode === 'build' && !gesture && !film && side.querySelector('.forge-group') && !/text/.test((document.activeElement || {}).type)) { if (pressed) late = true; else panel(); } else if (open) values(); }      // what the groups say follows the answers
 // Somebody pressed «Подлететь» before the ground was drawn: the camera goes when it is.
 let wish = null; const awaited = id => { const { p, m } = body(id); if (!p || made.has((m || p).id)) return false; const r = climate(p, m); return !r || !!m || solid(r) && !(grounds.get(mapKey(p, m)) || {}).failed; };
 // The ground of the chosen world first, then of the others: nobody waits for it when they fly there.
@@ -267,7 +269,7 @@ function panel() {
     }
     h += `<p class="forge-note">${T('Всё здесь расчёт: климат считает модель GENESIS, движение считается по закону тяготения')}</p>`;
   }
-  const at = side.querySelector('.forge-in'), top = at && panel.of === (w && w.id) ? at.scrollTop : 0; const held = side.contains(document.activeElement) && document.activeElement.closest('[data-key]'); panel.of = w && w.id; side.innerHTML = h; if (held) { const i = side.querySelector(`[data-key="${held.dataset.key}"] input`); if (i) i.focus({ preventScroll: true }); } const now = side.querySelector('.forge-in'); if (now) now.scrollTop = top; o.box.classList.toggle('looking', mode === 'look'); values(); draw();
+  const at = side.querySelector('.forge-in'), top = at && panel.of === (w && w.id) ? at.scrollTop : 0; const held = side.contains(document.activeElement) && document.activeElement.closest('[data-key]'); const sat = !held && side.contains(document.activeElement) && document.activeElement.dataset.act; panel.of = w && w.id; if (panel.h !== h) side.innerHTML = panel.h = h; if (held || sat) { const i = held ? side.querySelector(`[data-key="${held.dataset.key}"] input`) : side.querySelector(`[data-act="${sat}"]`); if (i && i !== document.activeElement) i.focus({ preventScroll: true }); } const now = side.querySelector('.forge-in'); if (now) now.scrollTop = top; o.box.classList.toggle('looking', mode === 'look'); values(); draw();
 }
 function values() {
   for (const [k, l] of [['undo', past], ['redo', ahead]]) { const b = side.querySelector(`[data-act="${k}"]`); if (b) b.disabled = !l.length; }
@@ -301,6 +303,7 @@ let sought = 0, hungry = null; async function meet(file) {
   for (let i = 0; i < list.length && !spot; i++) { if (me !== sought || o.now() !== w) return; const k = list[(i + me) % list.length]; spot = await s.fauna.find(k.body).catch(() => null); if (spot) spot = { ...k, ...spot }; }
   if (me !== sought || o.now() !== w) return; if (!spot) { say(T('Сейчас их нигде не видно')); return; } tip.hidden = true; if (window.GENESIS_HERDS) window.GENESIS_HERDS.show(spot); else s.view.go({ lat: spot.lat, lon: spot.lon, distance: spot.distance, tilt: spot.tilt, heading: spot.heading, hour: 10 });
 }
+side.addEventListener('pointerdown', e => { pressed = !!e.target.closest('button'); });
 side.addEventListener('input', e => {
   if (e.target.classList.contains('forge-name')) { const w = o.now(), { p, m } = body(w.id), v = e.target.value.replace(/[<>]/g, ''); edit(() => { if (p) (m || p).n = v; else sys.name = v || 'GENESIS'; }, true); return; }
   const row = e.target.closest('[data-key]'), d = row && dials.find(d => d.key === row.dataset.key); if (d) edit(() => d.set(d.from(+e.target.value)), true, d.key.replace(/^own-|^m(?=.)/, ''));
@@ -412,16 +415,18 @@ function play() {
 function stop(back) { if (!film) return; const f = film; film = null; if (back) sys = f.was; else { past.push(f.was); ahead = []; dirty = true; } epoch = day; settle(true); panel(); }
 
 // ---- the tab opens and closes ------------------------------------------------------------------------------------------------------------------
-let running = 0, before = 0;
+let running = 0, before = 0, rushed = 0;
 function run(t) {
   running = 0; if (!open) return; const v = view(), w = o.now(), dt = Math.min(.1, (t - before) / 1000); before = t;
-  if (v && there() && w && w.id === STAR && !o.calm && !document.hidden) { const s = v.state(); if (s.body === STAR && s.distance > 5 * w.radiusKm * 1e3) { day += pace() * dt; v.time(day); held = true; } }
+  // Over the star the planets go round by themselves: the viewer runs its date (`rush`) and the camera stays among the stars. At a planet the panel of the day sets the speed.
+  let days = 0; if (v && there() && w && w.id === STAR && !o.calm && !document.hidden) { const s = v.state(); if (s.body === STAR && s.distance > 5 * w.radiusKm * 1e3) days = pace(); }
+  if (days) held = true; if (!v || !v.rush) { if (days) { day += days * dt; v.time(day); } } else { if (days !== rushed) v.rush(rushed = days); if (held && there()) day = v.jd; }
   running = requestAnimationFrame(run);
 }
 const forge = {
   get worlds() { return list; }, system: () => system(), star: STAR, get film() { return !!film; },
   show(w) { const first = !open; open = true; for (const e of [side, pill, strip]) e.hidden = false; o.box.classList.add('mine'); if (film && w.id !== STAR) stop(true); if (first) { before = performance.now(); settle(true); } if (!running) running = requestAnimationFrame(run); panel(); paintGrounds(); },
-  hide() { if (!open) return; if (film) stop(true); open = false; for (const e of [side, pill, strip, sheet, tip]) e.hidden = true; o.box.classList.remove('mine', 'looking'); cancelAnimationFrame(running); running = 0; thinker.tell({ stop: true }); rebase(); store(); if (held) { held = false; const v = view(); if (v) v.time(real()); day = epoch = real(); } },
+  hide() { if (!open) return; if (film) stop(true); open = false; for (const e of [side, pill, strip, sheet, tip]) e.hidden = true; o.box.classList.remove('mine', 'looking'); cancelAnimationFrame(running); running = 0; thinker.tell({ stop: true }); rebase(); store(); if (held) { held = false; const v = view(); if (v && rushed) v.rush(rushed = 0); if (v) v.time(real()); day = epoch = real(); } },
   async load(text) { const q = proper(await S.decode(text)); if (dirty && sys.planets.length) shelve(true); sys = q; forget(); sid = null; dirty = true; past = []; ahead = []; epoch = day; store(); faults = O.check(sys); refresh(); if (open) settle(true); },
   speak() { rename(sys); learn(); store(); side.setAttribute('aria-label', T('Собрать свою систему')); stability.h = ''; refresh(); panel(); if (!sheet.hidden) shelfSheet(); }, get state() { return sys; }, edit, body, get faults() { return faults; }, get verdict() { return verdict; }, get made() { return made; }, act: (k, v) => ACTS[k](v)
 };
