@@ -216,7 +216,34 @@ float macroHash(uint seed,ivec2 cell,uint channel){ uint h=macroMix32(seed^macro
     /// The populations of grains are asked one after another: what lies behind the one in sight is left out.
     static std::string skin() { std::string s=kSkin; macro::swap(s,"MacroRayHit one=macroTraceGrains(","macroTop=top; MacroRayHit one=macroTraceGrains("); 
         // Where grains fade into the picture of them they cast no shadow that is seen, and the last of the fading is none at all.
-        macro::swap(s,"T.x*macroShade)","uMcG[i].x*big>px*2.?T.x*macroShade:0.)"); macro::swap(s,"px<uMcG[i].x*1.5","px<uMcG[i].x*1.25"); macro::swap(s,"px>uMcG[i].x*big*1.5","px>uMcG[i].x*big*1.25"); return s; }
+        macro::swap(s,"T.x*macroShade)","uMcG[i].x*big>px*2.?T.x*macroShade:0.)"); macro::swap(s,"px<uMcG[i].x*1.5","px<uMcG[i].x*1.25"); macro::swap(s,"px>uMcG[i].x*big*1.5","px>uMcG[i].x*big*1.25");
+        macro::swap(s,"vec3 f=vec3(0); for(int j=0;j<three;j++) f[j]=mgMorphField(p+vec2(j==1?e:0.,j==2?e:0.),kind,u,v,a.w,b.x,b.y,seed,along,fade);","vec3 f=mcMorph3(p,e,kind,u,v,a.w,b.x,b.y,seed,along,fade);"); return kMorph3+s; }
+    inline static const std::string kMorph3=R"glsl(
+// The engine's mgMorphField at p, at p+(e,0) and at p+(0,e) at once: the three stand in the same cells nearly always, so every cell is drawn by lot once,
+// not three times over, and one that lies too far to be felt draws no lots beyond its place. To the last bit the same numbers.
+int mcRound(int x,int n){ return x<0?x+n:x>=n?(x-n>=n?x%n:x-n):x; }
+float mcLot(uint cell,uint channel){ return float(mgMix(cell^mgMix(channel))>>8u)*(1./16777215.); }
+vec3 mcMorph3(vec2 p,float e,int kind,int pu,int pv,float width,float jitter,float density,uint seed,bool alongU,float fade){
+  vec3 x=fract(vec3(p.x,p.x+e,p.x))*float(pu), y=fract(vec3(p.y,p.y,p.y+e))*float(pv), X=floor(x), Y=floor(y), fx=x-X, fy=y-Y, mask=vec3(0); int ix=int(X.x), iy=int(Y.x);
+  // How many cells the shifted places stand further on; over the edge of the chart the count begins anew.
+  int sx=int(X.y)-ix, sy=int(Y.z)-iy; if(sx<0) sx+=pu; if(sy<0) sy+=pv;
+  if(kind==1||kind==3||kind==7){ int row=alongU?iy:ix, shift=alongU?sy:sx; vec3 along=alongU?fx:fy, across=alongU?fy:fx, wave=abs(along-.5)*2., move=kind==3?.35*wave:kind==1?.12*jitter*wave:vec3(0), to=alongU?vec3(0,0,shift):vec3(0,shift,0);
+    for(int k=-1;k<=1+shift;k++){ int r=row+k; uint line=seed^(alongU?mgMix(uint(mcRound(r,pv))^0xa942d51bu):mgMix(uint(mcRound(r,pu)))), cell=line^(alongU?0u:mgMix(0xa942d51bu)); if(density<1.&&mcLot(cell,0u)>=density) continue;
+      vec3 at=float(k)-to, off=across-at-(.5+(mcLot(cell,1u)-.5)*jitter*.5), ridge=1.-smoothstep(vec3(0),vec3(width),abs(off-move));
+      if(kind==3) ridge=max(ridge,(1.-smoothstep(vec3(0),vec3(width*.65),abs(off+move)))*.75);
+      ridge*=step(abs(at),vec3(1.5)); if(max(ridge.x,max(ridge.y,ridge.z))<=0.) continue;
+      if(kind==7){ vec3 len; for(int j=0;j<3;j++) len[j]=j>0&&(alongU?X[j]==X.x:Y[j]==Y.x)?len.x:.24+.24*mcLot(line^(alongU?mgMix(uint(X[j])):mgMix(uint(Y[j])^0xa942d51bu)),2u); ridge*=1.-smoothstep(len*.65,len,abs(along-.5)); }
+      mask=max(mask,ridge); }
+  } else { bool cracks=kind==2||kind==4; int reach=!cracks&&width+jitter*.25<.5?0:1; vec3 d1=vec3(10), d2=vec3(10), tx=vec3(0,sx,0), ty=vec3(0,0,sy); float most=float(reach)+.5;
+    for(int dx=-reach;dx<=reach+sx;dx++){ uint column=seed^mgMix(uint(mcRound(ix+dx,pu))); vec3 ax=float(dx)-tx;
+      for(int dy=-reach;dy<=reach+sy;dy++){ vec3 ay=float(dy)-ty, in_=step(abs(ax),vec3(most))*step(abs(ay),vec3(most)); if(in_.x+in_.y+in_.z<.5) continue;
+        uint cell=column^mgMix(uint(mcRound(iy+dy,pv))^0xa942d51bu); vec3 cx=ax+.5+(mcLot(cell,1u)-.5)*jitter*.5-fx, cy=ay+.5+(mcLot(cell,2u)-.5)*jitter*.5-fy, d=sqrt(cx*cx+cy*cy)+(1.-in_)*1e3;
+        if(cracks){ d2=min(d2,max(d1,d)); d1=min(d1,d); continue; }
+        if(min(d.x,min(d.y,d.z))>=width||density<1.&&mcLot(cell,0u)>=density) continue;
+        float radius=width*(.6+.4*mcLot(cell,3u)); vec3 q=d/radius, shape=kind==6?max(vec3(0),1.-(abs(cx)+abs(cy))/radius)*in_:kind==5?max(vec3(0),1.-q*q):sqrt(max(vec3(0),1.-q*q)); mask=max(mask,shape*(.55+.45*mcLot(cell,4u))); } }
+    if(cracks){ vec3 inside=smoothstep(vec3(0),vec3(width),max(vec3(0),d2-d1)); mask=(kind==2?inside:1.-inside)*density; } }
+  return clamp(mask*fade,0.,1.); }
+)glsl";
     inline static const std::string kSkin=
 #include "MacroSkin.inc"
     ;

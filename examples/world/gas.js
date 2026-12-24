@@ -224,7 +224,7 @@ function of(planet, star, wide = 512) {
 }
 /// The planet as a small picture for a list or a card, painted from the same map as the ball in the scene, so that both are one planet. A canvas, 10 to 20 ms.
 function face(planet, star, n = 192, fill = .92) {
-  const { map: { width: W, height: H, rgba }, glow } = of(planet, star, 160), canvas = document.createElement('canvas'), g = canvas.getContext('2d'); canvas.width = canvas.height = n;
+  const { map: { width: W, height: H, rgba }, glow } = shaded(planet, star, 160), canvas = document.createElement('canvas'), g = canvas.getContext('2d'); canvas.width = canvas.height = n;
   const im = g.createImageData(n, n), r = n / 2 * fill, L = [-.52, .36, .775], tilt = .2, ct = Math.cos(tilt), st = Math.sin(tilt), back = new Float32Array(256); for (let i = 0; i < 256; i++) back[i] = (i / 255) ** 2.2;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const u = (x + .5 - n / 2) / r, v = (n / 2 - y - .5) / r, d = Math.hypot(u, v), alpha = clamp((1 - d) * r + .5, 0, 1); if (!alpha) continue; const z = Math.sqrt(Math.max(1 - d * d, 0)), Y = v * ct + z * st, Z = z * ct - v * st;
@@ -235,5 +235,10 @@ function face(planet, star, n = 192, fill = .92) {
   }
   g.putImageData(im, 0, 0); return canvas;
 }
-const api = { of, face }; if (typeof window !== 'undefined') window.GenesisGas = api; if (typeof module !== 'undefined') module.exports = api;
+/// gas.dark 0..1: how much of the usual brightness is left of a planet under dark haze, as TrES-2 b and its like, which send back a few hundredths of the light.
+function shaded(planet, star, wide) {
+  const v = of(planet, star, wide), k = planet.gas && planet.gas.dark; if (!k) return v;
+  const m = k ** (1 / 2.2), d = v.map.rgba; for (let i = 0; i < d.length; i++) if (i % 4 < 3) d[i] *= m; return { ...v, haze: v.haze.map(x => x * k), tones: v.tones.map(t => t.map(x => x * k)) };
+}
+const api = { of: shaded, face }; if (typeof window !== 'undefined') window.GenesisGas = api; if (typeof module !== 'undefined') module.exports = api;
 })();
