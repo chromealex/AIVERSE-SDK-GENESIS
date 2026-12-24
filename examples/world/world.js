@@ -1817,7 +1817,7 @@ function seaLines(s) {
 
 function gestures(c, view) {
   const held = new Map(); let gap = 0, angle = 0, mid = 0, twist = 0, rise = 0; c.style.touchAction = 'none';
-  c.addEventListener('pointerdown', e => { held.set(e.pointerId, [e.clientX, e.clientY]); c.setPointerCapture(e.pointerId); gap = twist = rise = 0; });
+  c.addEventListener('pointerdown', e => { held.set(e.pointerId, [e.clientX, e.clientY]); try { c.setPointerCapture(e.pointerId); } catch (_) {} gap = twist = rise = 0; });
   const up = e => { held.delete(e.pointerId); gap = twist = rise = 0; }; for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) c.addEventListener(n, up);      // a finger that is gone must not be left in the pair of a pinch
   c.addEventListener('pointermove', e => {
     const p = held.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; held.set(e.pointerId, [e.clientX, e.clientY]);
