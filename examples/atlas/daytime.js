@@ -26,7 +26,7 @@ const REST=60;                                  // seconds between two steps of 
 // How many times faster than in truth: true time, then the fastest ones at which a day still lasts 20 seconds. Round a planet with moons, seen from orbit, 4: they go slower than it turns.
 const RATES=[60,600,3600,21600,86400],ratesOf=(hours,least=20)=>[1,...RATES.filter(r=>(hours||24)*3600/r>=least).slice(-3)];
 // Over a star: the fastest ones at which its nearest planet still takes a second and a half to go round.
-const YEARS=[3600,21600,86400,864e3,2592e3],turnsOf=days=>[1,...YEARS.filter(r=>days*86400/r>=1.5).slice(-3)];
+const YEARS=[60,600,3600,21600,86400,864e3,2592e3],turnsOf=days=>[1,...YEARS.filter(r=>days*86400/r>=1.5).slice(-3)];
 
 // Which way the star crosses the sky of the map: east to west (1), or west to east where the planet turns backwards.
 const sense=w=>/^(venus|uranus|triton)$/.test(w.id)||w.parent==='uranus'?-1:1;
@@ -251,7 +251,7 @@ function mount(parent,opt){
   function step(t){raf=0;if(rate===1||!w)return;if(driven){draw();if(rate>1)raf=requestAnimationFrame(step);return;}const a=stage(),dt=Math.min(250,t-then)/1000;then=t;if(a){w.live=false;chosen=lonOf(a.s.cam.dir);put_sun(a,onward(a.s[a.key],gone(a)+dt*(rate-1)*perSecond()));draw();}raf=requestAnimationFrame(step);}
   function pace(r){if(r>1)halt();const a=w&&stage(),runs=a&&a.v.pace;rate=w&&(runs||!w.locked&&!w.star)?r:1;if(driven&&(rate===1||driven!==a.v)){driven.pace(1);driven=null;}if(rate>1&&runs){driven=a.v;w.live=false;driven.pace(rate);}for(const b of rates.children)b.setAttribute('aria-pressed',+b.dataset.rate===rate);cancelAnimationFrame(raf);raf=0;if(rate>1){then=performance.now();raf=requestAnimationFrame(step);}}
   const PACE={1:'Время идёт как в жизни',60:'За секунду проходит минута',600:'За секунду проходит 10 минут',3600:'За секунду проходит час',21600:'За секунду проходит 6 часов',86400:'За секунду проходят земные сутки',864e3:'За секунду проходят 10 земных суток',2592e3:'За секунду проходят 30 земных суток'};
-  const named=r=>w.star&&r>1?T(r<86400?'{n} ч/с':'{n} сут/с',{n:r<86400?r/3600:r/86400}):r+'×';
+  const named=r=>w.star&&r>=3600?T(r<86400?'{n} ч/с':'{n} сут/с',{n:r<86400?r/3600:r/86400}):r+'×';
   function speeds(a){
     const runs=!!(a&&a.v.pace),round=runs&&a.s.orbit&&a.v.rounds();box.classList.toggle('runs',runs);
     const list=!w?[]:w.star?round||runs&&a.v.rounds()?turnsOf(a.v.rounds()[0]):[]:w.locked&&!runs?[]:ratesOf(w.dayHours||w.locked&&w.periodDays*24,round?4:20);
