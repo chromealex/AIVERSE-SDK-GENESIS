@@ -917,6 +917,10 @@ public:
         if (here && soon && length(dir-landing.dir)*R<landing.distance*1.5+2000) landing.body=-1;
         const double sharp=2*std::tan(camera.fovY*.5)/std::max(1,dev->framebufferHeight());
         rules.light=[this,b](Vec d) { return lightAt(b,d); }; rules.shore=extra[std::size_t(b)].sea ? 1.5 : -1e30;
+        // Where the camera is going to stand, for the flock that meets it there.
+        rules.fresh=soon || (here && seconds-cut_<20 && share<.97); if (soon) { const Vec up=landing.dir, e=normalize(cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)), n=cross(up,e); double h=0; ground.height(b,up,R,h);
+            rules.from=up*(R+h+landing.distance*std::cos(landing.tilt))-(n*std::cos(landing.heading)+e*std::sin(landing.heading))*(landing.distance*std::sin(landing.tilt)); }
+        else rules.from=here ? views[std::size_t(b)].frame.eye : Vec{};
         const auto& list=rules.step(here ? dir : look,look,here ? altitude : soon ? Fauna::kReady*.9 : 1e9,dt,[&](Vec d, double& h) { return ground.height(b,d,R,h); },sharp);
         // Put down at once, not flown: the ground is still being drawn, and the animals may come with it.
         herd->settling(seconds-cut_<12 && (share<.97 || seconds-cut_<3));
@@ -925,7 +929,7 @@ public:
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
     }
-    bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;      // the place a flight ends at
+    bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100, tilt=0, heading=0; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;      // the place a flight ends at
     /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head.
     std::vector<float> herds() const {
         std::vector<float> o; if (!fauna || !herd || herd->body()<0 || herd->body()!=fauna->body() || views.empty()) return o;
@@ -1599,7 +1603,7 @@ public:
         }
         if (fly && ready) course.fly(worlds,body,spot); else course.start(worlds,body,spot);
         if (!fly || !ready) cut_=seconds;
-        if (spot) landing={body,normalize(spot->direction),spot->distance,seconds}; else landing.body=-1;
+        if (spot) landing={body,normalize(spot->direction),spot->distance,seconds,spot->tilt,spot->heading}; else landing.body=-1;
         dirty=true;
     }
 

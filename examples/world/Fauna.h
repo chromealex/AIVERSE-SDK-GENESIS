@@ -59,8 +59,8 @@ public:
     double sight(const Kind& k, double sharp) const { return std::clamp(.5*std::hypot(std::max(k.length,1.2),k.tall)*1.1/(.8*sharp),kNear,k.rooted() ? kGrove : kFar); }
 
     void set(double radius, std::uint32_t seed, std::vector<Kind> kinds) {
-        radius_=radius; seed_=seed; kinds_=std::move(kinds); level_=faunaLevel(radius); cells_.clear(); near_.clear(); seek_={}; out_.clear(); host_={};
-        hosts_=std::any_of(kinds_.begin(),kinds_.end(),[](const Kind& k) { return k.made && !k.flies() && !k.rooted(); });
+        radius_=radius; seed_=seed; kinds_=std::move(kinds); level_=faunaLevel(radius); cells_.clear(); near_.clear(); seek_={}; out_.clear(); host_={}; wing_={};
+        hosts_=std::any_of(kinds_.begin(),kinds_.end(),[](const Kind& k) { return k.made && !k.rooted(); });
     }
     /// How much light falls on a place, of a clear noon; without it nobody of the dark comes out.
     std::function<double(Vec)> light;
@@ -71,13 +71,16 @@ public:
     /// Height over the radius from which on land is dry. Where kinds are `made` one herd more stands beside every place people come to look at, so that
     /// nobody has to search for the animals of a world: at that place, while the camera is still on its way.
     double shore=-1e30;
+    /// The eye, or where it is going to be, metres from the middle of the body. A view from kilometres off shows no herd, however large: there a flock
+    /// flies between the eye and the place. `fresh`: the picture is still being made, or the camera is not there yet, so nobody springs up before it.
+    Vec from; bool fresh=false;
     /// One frame. foot: under the eye; look: the place looked at, or where the camera is going to land; sharp: radians in a pixel.
     /// The list is good until the next call.
     const std::vector<Beast>& step(Vec foot, Vec look, double altitude, double pace, const Height& height, double sharp=.0006) {
         out_.clear(); near_.clear(); asks_.clear(); ++frame_;
         if (kinds_.empty()) return out_;
         double range=0; for (auto& k:kinds_) range=std::max(range,k.sight=sight(k,sharp));
-        if (altitude<kReady) { gather(foot,look,altitude,range+kNear*.5); if (hosts_) receive(foot,look,altitude,height); }
+        if (altitude<kReady) { gather(foot,look,altitude,range+kNear*.5); if (hosts_) { receive(foot,look,altitude,height); escort(foot,look,altitude,height); } }
         search();
         for (auto* h:near_) { double dt=pace;
             const Kind& k=kinds_[std::size_t(h->kind)]; if (h->far>std::max(k.sight,h->guests<0 ? 0 : kinds_[std::size_t(h->guests)].sight)+300) continue;       // only made ready
@@ -253,6 +256,22 @@ private:
         }
         if (o.flock && !o.flock->all.empty()) { o.flock->far=std::hypot(length(o.flock->dir-foot)*radius_,altitude); near_.insert(near_.begin(),o.flock.get()); }
     }
+    /// The flock between the eye and the place it looks at from afar.
+    void escort(Vec foot, Vec look, double altitude, const Height& height) {
+        auto& o=wing_; if (o.set && length(look-o.place)*radius_>900) o={};
+        const auto fly=[&](const Flock& h) { near_.insert(near_.begin(),wing_.flock.get()); wing_.flock->far=std::hypot(length(h.dir-foot)*radius_,altitude-h.low); };
+        if (o.set || !fresh || length(from)<radius_*.5) { if (o.flock) fly(*o.flock); return; }
+        const planet::Tile t=tile(look,level_); const auto c=cells_.find(key(t)); if (c==cells_.end() || !c->second.here) { asks_.push_back({t,3}); return; }
+        const Site& s=c->second.site; const double lat=planet::latitude(look), lon=planet::longitude(look); int who=-1; double best=0;
+        for (std::size_t i=0;i<kinds_.size();++i) { const Kind& k=kinds_[i]; if (k.dark || k.length<.3 || !fits(k,1,lat,lon,s)) continue; const double w=k.share*std::min(k.length,4.); if (w>best) { best=w; who=int(i); } }
+        double floor; if (who<0) { o.place=look; o.set=true; return; } if (!height(look,floor)) return;
+        const Kind& k=kinds_[std::size_t(who)]; const Vec to=look*(radius_+floor)-from; const double way=length(to), off=std::clamp(k.length*90,60.,320.); if (way<off*2) { o.place=look; o.set=true; return; }
+        const Vec p=from+to*(off/way), up=planet::normalize(p); double under; if (!height(up,under)) return;
+        const double lift=length(p)-radius_-under; o.place=look; o.set=true; if (lift<12) return;
+        o.flock=flock(t,s,1,who); auto& h=*o.flock; h.dir=up; h.base=under; h.wide=.45; h.low=std::max(8.,lift-off*.09); h.top=lift+off*.07;
+        h.e=planet::normalize(planet::cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)); h.n=planet::cross(up,h.e);
+        for (auto& m:h.all) { m.lift=h.low+h.roll()*(h.top-h.low); if (!k.flaps) { m.x*=.6; m.y*=.6; } } fly(h);
+    }
     void around(Vec from, Vec foot, double altitude, double range) {
         const Vec e=planet::normalize(planet::cross(std::fabs(from.y)<.99 ? Vec{0,1,0} : Vec{1,0,0},from)), n=planet::cross(from,e); const double step=std::ldexp(radius_*planet::kPi/2,-level_)*.6; const int k=int(std::ceil(range/step));
         for (int y=-k;y<=k;++y) for (int x=-k;x<=k;++x) { if (x*x+y*y>k*k) continue;
@@ -333,7 +352,7 @@ private:
     }
 
     double radius_=1; Vec look_; std::uint32_t seed_=0, ids_=0x10000; int level_=2; std::uint64_t frame_=1;
-    std::vector<Kind> kinds_; std::unordered_map<std::uint64_t,Cell> cells_; std::vector<Flock*> near_; std::vector<Ask> asks_; std::vector<Beast> out_; Seek seek_; Host host_; bool hosts_=false;
+    std::vector<Kind> kinds_; std::unordered_map<std::uint64_t,Cell> cells_; std::vector<Flock*> near_; std::vector<Ask> asks_; std::vector<Beast> out_; Seek seek_; Host host_, wing_; bool hosts_=false;
 };
 
 } // namespace genesis::world

@@ -40,6 +40,11 @@ int main(int argc, char** argv) {
             for (double high=9000;high>25;high*=.93) { const auto& list=f.step(to,to,high,1/30.,ground); answer(f,toy); for (const auto& b:list) { check(toy.height(b.dir,1)>.5,"a host stands in the sea"); if (high<400) nearest=std::min(nearest,metres(b.dir,to)); if (high>260) first=std::max(first,b.id); else check(b.id<=first,"a host comes while one looks"); } }
             met+=nearest<190; }
         check(places>20 && met>=places*9/10,"somebody is met at "+std::to_string(met)+" of "+std::to_string(places)+" places"); std::printf("%d of %d places with a host\n",met,places); }
+    // From kilometres off a flock flies before the eye; it is there before the camera, and nobody springs up later.
+    { auto own=faunaKinds(table,"earth"); std::erase_if(own,[](const auto& k) { return !k.flies() || k.length<.3; }); own.resize(1); own[0].made=true; own[0].lands.clear(); own[0].roosts=false; own[0].beast=0; own[0].trees=own[0].grass=own[0].ice=own[0].sand=own[0].warm=own[0].high={};
+        const Vec to=planet::direction(12,40), eye=planet::normalize(to+Vec{0,4000/toy.radius(),0}); Fauna f; f.set(toy.radius(),7,own); f.from=eye*(toy.radius()+std::max(0.,toy.height(eye,1))+900); double nearest=1e9;
+        for (int i=0;i<200;++i) { f.fresh=i<100; const auto& list=f.step(eye,to,900,1/30.,ground); answer(f,toy); nearest=1e9; for (const auto& b:list) nearest=std::min(nearest,length(b.dir*(toy.radius()+toy.height(b.dir,1)+b.lift)-f.from)); }
+        check(nearest<450,"no flock before an eye far from the place: "+std::to_string(nearest)); std::printf("a flock %.0f m before the eye\n",nearest); }
     for (const char* body:bodies) {
         auto kinds=faunaKinds(table,body); if (kinds.empty()) { check(false,std::string(body)+" has nobody"); continue; } check(kinds.size()>=(argc>2 ? 1u : 3u),std::string(body)+": no kinds"); for (std::size_t i=0;i<kinds.size();++i) { kinds[i].beast=int(i); for (std::size_t j=0;j<kinds[i].forms.size();++j) if (kinds[i].forms[j].own) kinds[i].forms[j].beast=int(i+100*(j+1)); }
         const auto lands=kinds; const auto home=lands.empty() || lands[0].lands.empty() || argc<3 ? Fauna::Land{-5,-5,33,33} : lands[0].lands[0]; double homeLat=(home.south+home.north)/2, homeLon=(home.west+home.east)/2; Fauna f; f.set(toy.radius(),7,kinds);
