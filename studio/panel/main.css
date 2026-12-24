@@ -47,6 +47,9 @@
 .genesis-error { background: rgba(200, 60, 60, .2); }
 .genesis-warning { background: rgba(200, 160, 40, .18); }
 .genesis-population ul { columns: 2; margin: 4px 0; padding-left: 16px; }
+.genesis-wild { margin: 12px 0; }
+.genesis-wild .genesis-toolbar { margin: 4px 0; }
+.genesis-wild .genesis-grid { align-content: flex-start; max-height: 420px; overflow-y: auto; }
 .genesis-history { margin: 12px 0; }
 .genesis-history h4 { margin: 8px 0 4px; font-size: 12px; }
 .genesis-timeline { display: block; cursor: pointer; background: var(--aiverse-surface, #24272c); border: 1px solid var(--aiverse-border, #3a3f46); border-radius: 4px; margin: 6px 0; }

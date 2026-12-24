@@ -105,7 +105,7 @@ public:
         rc.historyYears=o_.historyYears;
         rc.folk.startPeople=std::max<I>(rc.folk.startPeople,40);
         I canopy=0;
-        for (const auto& p:planet_.plants) if (p.layer=="canopy") canopy=p.coverPermille;
+        for (const auto& p:planet_.plants) if (p.layer=="canopy") canopy=std::max(canopy,I(p.coverPermille));
         rc.coverPermille=planet_.plants.empty() ? 0 : canopy>0 ? 1000 : 500;
         // Villages stand where the player can go: on a small land one, not a ring of them beyond its edge.
         const I half=I(world_.config().worldM*1000.f);
