@@ -162,6 +162,7 @@ public:
     static constexpr int kVeilWide=96, kVeilHigh=54;
     std::function<void()> veil;
     /// Metres of the land around the eye over the radius, a mean of some tens of kilometres: clouds lie over it, not over the level of the sea.
+    static constexpr double kOver=800;                  // metres of the lower side over the land
     std::function<double(const Frame&)> land;
     /// Where trees and stones stood in the last picture, so that the light in the air before them is no more than there is; may be missing.
     Stood* stood=nullptr;
@@ -387,7 +388,6 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
     }
     // The highlands lie higher than the bottom of the layer over the sea: without this one stood inside a cloud there. The whole
     // layer goes up with the land, kOver above it, slowly while one travels; from orbit nothing of it is seen and it lies as given.
-    static constexpr double kOver=800;
     void raise(Planet& p, const Frame& f) const {
         if (p.sky.sand) return;                          // a storm of sand stands on the ground, wherever that is
         const double high=planet::length(f.eye)-p.sky.radius; p.liftAge+=f.dt;

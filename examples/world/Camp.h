@@ -14,15 +14,6 @@
 namespace genesis::world {
 namespace gfx=aiverse::gfx;
 
-/// Which forms, where they stand (degrees of turn, side of the noon star), which of them stop the camera and which are too small to be seen from afar.
-struct CampSet {
-    const char* name="camp"; int kinds=camp::kKinds;
-    std::function<camp::Mesh(int kind, double tilt)> form=[](int k, double tilt) { return camp::form(camp::Kind(k),tilt); };
-    std::function<std::vector<camp::Stand>(double turn, double south)> plan=[](double turn, double south) { return camp::plan(turn,south); };
-    std::function<bool(int)> solid=[](int k) { return k<=camp::kGreen || k==camp::kTank || k==camp::kRover || (k>=camp::kCrateA && k<=camp::kCrateC); };
-    std::function<bool(int)> small=[](int k) { return k>=camp::kWeather && k!=camp::kLander; };
-    double shades=4000;      // metres: from here on nothing of it throws a shadow
-};
 struct CampSpec { double lat=0, lon=0, turn=0; float soil[3]{.3f,.2f,.13f}; };
 
 class Camp final : public Layer {
@@ -30,12 +21,12 @@ public:
     using Height=std::function<double(int body, Vec direction)>;        // of the ground over the radius, m; NaN while nobody knows
     static constexpr double kReach=75, kSeen=60000;                     // metres: half the camp; from here on it is less than a dot
     /// sun: puts the maps of the sun into their slot, bindSun() of Shade.h.
-    Camp(std::function<void()> sun, std::function<const Air*(int)> air, Height height, CampSet set={}) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), set_(std::move(set)), made_(std::size_t(set_.kinds)) {}
-    const char* name() const override { return set_.name; }
+    Camp(std::function<void()> sun, std::function<const Air*(int)> air, Height height) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)) {}
+    const char* name() const override { return "camp"; }
     void set(int body, double radius, const CampSpec& s) {
         body_=body; spec_=s; radius_=radius; up_=planet::direction(s.lat,s.lon); const double la=s.lat*planet::kPi/180, lo=s.lon*planet::kPi/180;
         east_={-std::sin(lo),0,-std::cos(lo)}; north_={-std::sin(la)*std::cos(lo),std::cos(la),std::sin(la)*std::sin(lo)};
-        things_.clear(); for (const auto& p:set_.plan(s.turn,s.lat>=0 ? -1 : 1)) things_.push_back({p}); for (auto& m:made_) m.known=false;
+        things_.clear(); for (const auto& p:camp::plan(s.turn,s.lat>=0 ? -1 : 1)) things_.push_back({p}); for (auto& m:made_) m.known=false;
     }
     int body() const { return body_; }
     const CampSpec& spec() const { return spec_; }
@@ -58,8 +49,8 @@ public:
         draw_.clear(); share_=1; close_=1e300; const double far=planet::length(f.eye-up_*planet::length(f.eye)); if (far>kSeen || f.altitude>kSeen) return;
         const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; std::size_t stood=0; bool built=false;
         for (std::size_t i=0;i<things_.size();++i) {
-            auto& t=things_[i]; auto& m=made_[std::size_t(t.of.kind)]; const double off=planet::length(over(t.of.x,t.of.y)*planet::length(f.eye)-f.eye); if (off>4000 && set_.small(t.of.kind)) continue;
-            if (!m.known) { if (built) { share_=0; continue; } make(dev,m,set_.form(t.of.kind,std::clamp(std::fabs(spec_.lat),12.,55.))); built=true; }       // one form a frame
+            auto& t=things_[i]; auto& m=made_[t.of.kind]; const double off=planet::length(over(t.of.x,t.of.y)*planet::length(f.eye)-f.eye); if (off>4000 && t.of.kind>=camp::kWeather && t.of.kind!=camp::kLander) continue;
+            if (!m.known) { if (built) { share_=0; continue; } make(dev,m,camp::form(t.of.kind,std::clamp(std::fabs(spec_.lat),12.,55.))); built=true; }       // one form a frame
             stand(t,m); if (!t.stands) continue; ++stood; const auto& b=m; const Vec mid=t.at+t.x*b.mid.x+t.y*b.mid.y+t.z*b.mid.z; const double d=std::max(planet::length(mid-f.eye)-b.size,0.);
             if (2*b.size/std::max(d,1.)/pixel<.7) continue;
             close_=std::min(close_,gap(t,m,f.eye)); draw_.push_back({i,mid,d,f.needed(mid,b.size)>=1});
@@ -67,12 +58,12 @@ public:
         if (!things_.empty() && share_>0) share_=far<4000 ? double(stood)/double(things_.size()) : 1;
     }
     void casts(const Frame& f, Casts& out) override {
-        if (f.body==body_) for (const auto& d:draw_) { auto& t=things_[d.thing]; if (t.moved) { log_.again(d.thing); t.moved=false; } if (d.distance<set_.shades && log_.tell(d.thing,f.eye)) out.changed.push_back({d.mid,made_[std::size_t(t.of.kind)].size}); }
+        if (f.body==body_) for (const auto& d:draw_) { auto& t=things_[d.thing]; if (t.moved) { log_.again(d.thing); t.moved=false; } if (d.distance<4000 && log_.tell(d.thing,f.eye)) out.changed.push_back({d.mid,made_[t.of.kind].size}); }
         log_.sweep();
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || draw_.empty() || f.column.moving) return;
-        dev.setPipeline(castPipe_); for (const auto& d:draw_) if (const double r=made_[std::size_t(things_[d.thing].of.kind)].size; d.distance<set_.shades && f.column.meets(d.mid-f.eye,r)) put(dev,f,d,f.sunClip);
+        dev.setPipeline(castPipe_); for (const auto& d:draw_) if (const double r=made_[things_[d.thing].of.kind].size; d.distance<4000 && f.column.meets(d.mid-f.eye,r)) put(dev,f,d,f.sunClip);
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || draw_.empty()) return; const Air* a=air_(body_); if (!a || !a->sheets) return;
@@ -85,7 +76,7 @@ public:
     /// The camera goes round walls: the boxes of what is larger than a man.
     double solidHit(int body, Vec eye, Vec dir, double far) const override {
         if (body!=body_) return -1; double best=-1;
-        for (const auto& t:things_) { const auto& m=made_[std::size_t(t.of.kind)]; if (!t.stands || !set_.solid(t.of.kind)) continue;
+        for (const auto& t:things_) { const auto& m=made_[t.of.kind]; if (!t.stands || !solid(t.of.kind)) continue;
             const Vec q=eye-t.at; const double o[3]{planet::dot(q,t.x),planet::dot(q,t.y),planet::dot(q,t.z)}, d[3]{planet::dot(dir,t.x),planet::dot(dir,t.y),planet::dot(dir,t.z)}, lo[3]{m.low.x,m.low.y,m.low.z}, hi[3]{m.high.x,m.high.y,m.high.z}; double a=-1e300, b=best>0 ? best : far;
             for (int k=0;k<3 && a<b;++k) { if (std::fabs(d[k])<1e-12) { if (o[k]<lo[k] || o[k]>hi[k]) a=1e300; continue; } const double p=(lo[k]-o[k])/d[k], r=(hi[k]-o[k])/d[k]; a=std::max(a,std::min(p,r)); b=std::min(b,std::max(p,r)); }
             if (a>0 && a<b) best=a; }
@@ -98,13 +89,14 @@ public:
         for (auto* s:{&shader_,&cast_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
     }
     /// Without a video card, for checks: the forms and the ground they stand on.
-    std::size_t settle() { std::size_t n=0; for (auto& t:things_) { auto& m=made_[std::size_t(t.of.kind)]; if (!m.known) measure(m,set_.form(t.of.kind,std::clamp(std::fabs(spec_.lat),12.,55.))); stand(t,m); n+=t.stands; } return n; }
+    std::size_t settle() { std::size_t n=0; for (auto& t:things_) { auto& m=made_[t.of.kind]; if (!m.known) measure(m,camp::form(t.of.kind,std::clamp(std::fabs(spec_.lat),12.,55.))); stand(t,m); n+=t.stands; } return n; }
 
 private:
     struct Made { bool known=false; gfx::BufferHandle points, index; std::uint32_t count=0; std::size_t bytes=0; camp::V low, high, mid; double size=1; };
     struct Thing { camp::Stand of; bool stands=false, moved=false; Vec at, x, y, z; double level=0; };
     struct Drawn { std::size_t thing; Vec mid; double distance; bool seen; };
     struct Block { float right[4], ahead[4], up[4], at[4], soil[4], more[4], clip[16]; };
+    static bool solid(camp::Kind k) { return k<=camp::kGreen || k==camp::kTank || k==camp::kRover || (k>=camp::kCrateA && k<=camp::kCrateC); }
 
     static void measure(Made& m, const camp::Mesh& q) { m.known=true; m.low=q.low; m.high=q.high; m.mid=(q.low+q.high)*.5; const auto h=(q.high-q.low)*.5; m.size=std::sqrt(camp::dot(h,h)); m.count=std::uint32_t(q.index.size()); }
     static void make(gfx::Device& dev, Made& m, const camp::Mesh& q) {
@@ -127,15 +119,15 @@ private:
         return std::sqrt(std::pow(std::max({m.low.x-x,x-m.high.x,0.}),2)+std::pow(std::max({m.low.y-y,y-m.high.y,0.}),2)+std::pow(std::max({m.low.z-z,z-m.high.z,0.}),2));
     }
     void put(gfx::Device& dev, const Frame& f, const Drawn& d, const aiverse::render::mat4& clip) {
-        const auto& t=things_[d.thing]; const auto& m=made_[std::size_t(t.of.kind)]; if (!m.points.valid()) return; Block b{};
+        const auto& t=things_[d.thing]; const auto& m=made_[t.of.kind]; if (!m.points.valid()) return; Block b{};
         const auto set=[&](float* o, Vec v, double last) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); o[3]=float(last); };
         const auto o=f.toScene(t.at); set(b.right,t.x,0); set(b.ahead,t.y,0); set(b.up,t.z,0); b.at[0]=o.x; b.at[1]=o.y; b.at[2]=o.z; b.at[3]=float(f.unit);
         std::copy(spec_.soil,spec_.soil+3,b.soil); b.soil[3]=float(d.thing); b.more[0]=float(2*std::tan(f.camera.fovY*.5)/f.height); std::memcpy(b.clip,clip.m,sizeof b.clip);
         dev.setUniforms(0,&b,sizeof b); dev.setVertexBuffer(m.points); dev.setIndexBuffer(m.index); dev.drawIndexed(m.count,0);
     }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; CampSet set_; int body_=-1; double radius_=1; CampSpec spec_; Vec up_, east_, north_; std::string error_;
-    std::vector<Thing> things_; std::vector<Made> made_; std::vector<Drawn> draw_; CastLog log_; double share_=1, close_=1e300;
+    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; int body_=-1; double radius_=1; CampSpec spec_; Vec up_, east_, north_; std::string error_;
+    std::vector<Thing> things_; std::array<Made,camp::kKinds> made_; std::vector<Drawn> draw_; CastLog log_; double share_=1, close_=1e300;
     gfx::ShaderHandle shader_, cast_; gfx::PipelineHandle pipe_, castPipe_;
 
     static constexpr const char* kBlock=R"(
@@ -153,7 +145,7 @@ void main(){ vec3 s=scene(a_at), n=a_n.xyz/127.5-1.; float dist=length(s)*cAt.w;
   v_pos=s; v_own=a_at; v_n=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z); v_c=vec4(a_c.rgb*a_c.rgb,a_c.a); v_uv=a_uv; v_stuff=a_n.w;
   float mu=dot(up,aTo.xyz); v_sun=airSunAt(max(length(s*cAt.w+aEye.xyz),aSize.x),mu)*.31830989; v_sky=airSky(mu)*.31830989; airThrough(normalize(s),dist,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
 )";
-    // Stuffs of CampForm.h: 0 paint, 1 cloth, 2 cells, 3 glass, 4 lamp, 5 metal, 6 rubber, 7 film of the greenhouse, 8 plaster of the ground of the place (ShellTown.h).
+    // Stuffs of CampForm.h: 0 paint, 1 cloth, 2 cells, 3 glass, 4 lamp, 5 metal, 6 rubber, 7 film of the greenhouse.
     static constexpr const char* kFragment=R"(
 in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in vec4 v_c; in vec2 v_uv; flat in float v_stuff;
 layout(location=0) out vec4 o_color;
@@ -174,7 +166,6 @@ void main(){
   else if(s==2){ vec2 g=q/.158; float gap=max(line(q.x,.158,.0022,foot),line(q.y,.158,.0022,foot)), wire=max(line(q.x+.026,.0527,.0007,foot),line(q.y,.0032,.00012,foot)*.5); vec2 c=floor(g); base*=.8+.5*fract(sin(dot(c,vec2(12.9,78.2)))*437.5); base=mix(base,vec3(.45),max(gap*.55,wire*.8)); rough=.10; }
   else if(s==3) rough=.06;
   else if(s==5){ rough=mix(.55,.28,gloss)+.12*(many(q*vec2(3.,40.))-.5); b=(vec2(speck(q*vec2(8.,300.)),.5)-.5)*.05*smoothstep(.004,.001,foot); }
-  else if(s==8){ float wash=many(q*vec2(.35,.12)+cSoil.w*1.7), hand=many(q*vec2(1.9,2.7)), near=smoothstep(.02,.004,foot); base*=(.78+.44*wash)*(1.+.22*(hand-.5)); base=mix(base,base*vec3(.80,.72,.66),smoothstep(.55,.8,many(vec2(q.x*1.4+cSoil.w,q.y*.16)))*.5); b=(vec2(speck(q*7.),speck(q*7.+5.))-.5)*.16*near+(vec2(speck(q*70.),speck(q*70.+5.))-.5)*.12*smoothstep(.006,.001,foot); rough=.94; }
   else if(s==6){ rough=.92; base*=.8+.4*many(q*14.); }
   n=normalize(n+side*b.x+along*b.y); rough=mix(rough,.9,far*.8); metal*=1.-.75*far; float thinned=s==5?far:0.; n=normalize(mix(n,normalize(v+up),thinned*.9));      // of a pipe far away one sees its middle light, not the side a dot happened to hit
   // The ground of the place lies on everything as dust: thick near the ground and in the lee, thin on what stands steep.
