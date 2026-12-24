@@ -91,7 +91,8 @@ private:
 struct Wall { V mid, half; double turn=0; };
 /// near: with everything; far: under a fifth of its triangles, may be empty. Drawn as `far` from `until` metres on, not at all when smaller than a dot.
 /// step: of a part that moves, shown only while the gate of the site stands at this step; -1 always.
-struct Form { Mesh near, far; double until=250; std::vector<Wall> walls; int step=-1; };
+/// part, pose: something that moves (CrawlerCrane.h). glass: panes, drawn last; their colour is no colour but (width, height in metres, dirt), see `pane`.
+struct Form { Mesh near, far; double until=250; std::vector<Wall> walls; int step=-1; int part=0, pose=-1; bool glass=false; };
 /// One of them: place, turn in degrees, size. follows: it stands on the ground under it (outside the levelled place); else z counts from the level of the site.
 struct Stand { int form=0; double x=0, y=0, z=0, turn=0, scale=1; bool follows=false; };
 /// A gate opens for an eye nearer than `open` metres to its place and shuts beyond `shut`.
