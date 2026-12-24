@@ -19,7 +19,7 @@ enum Stop { Mouth, Hangar, Duel, Booth, Reactor, Prison, Rubbish, Abyss, Tractor
 enum Level { kFront, kWard, kWell, kDock, kBay, kCommand, kDuct, kCore, kGun, kLevels };
 /// An opening in the floor of the great trench, the last one in that of the narrow trench: its longitude and latitude, degrees, its height and half its width, metres; how far in the room behind it ends. wide 0: the level has none.
 struct Gate { double lon, high, wide, deep, lat=0; };
-inline constexpr Gate kGates[kLevels]={{20,22,30,110},{20,0,0,0},{20,0,0,0},{24,40,46,248},{22,9,10,42},{20,0,0,0},{90,2,1,24,26},{20,0,0,0},{20,0,0,0}};
+inline constexpr Gate kGates[kLevels]={{20,22,30,110},{20,0,0,0},{20,0,0,0},{24,40,46,248},{22,9,10,42},{20,0,0,0},{90,2,1,24,72},{20,0,0,0},{20,0,0,0}};
 /// Middle of the lift's floor on a level, and where its door looks, a turn from +x towards +z. On the level of the reactor x counts from the middle of the station. No lift: the shaft of the port.
 struct Lift { double x, z, yaw; };
 inline constexpr Lift kLifts[kLevels]={{150,3.95,-planet::kPi/2},{0,0,0},{0,0,0},{266,0,planet::kPi},{56,0,planet::kPi},{0,0,0},{-1e6,0,0},{-880,10.95,-planet::kPi/2},{0,0,0}};

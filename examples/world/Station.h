@@ -13,9 +13,11 @@
 #include "Shade.h"
 #include "engine/render/Shaders.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -26,9 +28,10 @@ struct StationSpec {
     double radius=80000;
     double half=700, deep=1000;             // of the great trench: half its width, its depth
     double narrow=37.5, low=75;             // of the one over the poles
-    double lat=24.5, lon=0, dish=15.7;      // middle of the dish and its radius seen from the middle of the ball
-    double rim=160, bowl=8200;              // step at its edge, depth of the bowl below its flat ring
+    double lat=24.5, lon=0, dish=12.63;     // middle of the dish and its radius seen from the middle of the ball: 35 km across, https://starwars.fandom.com/wiki/Concave_dish_composite_beam_superlaser
+    double rim=160, bowl=6600;              // step at its edge, depth of the bowl below its flat ring
     struct Bay { double lon=20, high=22, wide=30, lat=0; }; Bay bays[4];      // openings one can fly into (Deck.h): longitude, height, half the width; three in the floor of the great trench, the exhaust port in that of the narrow one
+    double back=24;                         // from the sill of the port to the wall across the narrow trench, which ends there
 };
 
 class Station final : public Layer {
@@ -43,6 +46,7 @@ public:
     void set(int body, const StationSpec& s) {
         body_=body; spec_=s; const double R=s.radius, turn=planet::kPi/180, a=s.dish*turn; dish_=planet::direction(s.lat,s.lon); run_=planet::direction(0,s.lon); for (int i=0;i<4;++i) bays_[i]=planet::direction(s.bays[i].lat,s.bays[i].lon);
         top_[0]=std::sqrt(R*R-s.half*s.half); top_[1]=std::sqrt(R*R-s.narrow*s.narrow); foot_=planet::kPi/2-a;
+        const double b=s.bays[3].lat*turn+s.back/(top_[1]-s.low); end_=Vec{0,1,0}*std::cos(b)-planet::direction(0,s.bays[3].lon)*std::sin(b); fit(b);
     }
     int body() const { return body_; }
     const StationSpec& spec() const { return spec_; }
@@ -52,7 +56,7 @@ public:
     double heightAt(Vec up) const {
         const double R=spec_.radius, x=up.y, y=planet::dot(up,run_), z=planet::dot(up,dish_), wide=std::sqrt(1-std::min(x*x,1.)), thin=std::sqrt(1-std::min(y*y,1.));
         if (const double r=(top_[0]-spec_.deep)/std::max(wide,1e-3); std::fabs(x*r)<spec_.half) return r+tall(kFloor,up,x*r)-R;
-        if (const double r=(top_[1]-spec_.low)/std::max(thin,1e-3); std::fabs(y*r)<spec_.narrow) return r+tall(kFloor2,up,y*r)-R;
+        if (const double r=(top_[1]-spec_.low)/std::max(thin,1e-3); std::fabs(y*r)<spec_.narrow && planet::dot(up,end_)<0) return r+tall(kFloor2,up,y*r)-R;
         if (const double phi=std::asin(std::clamp(z,-1.,1.)); phi>foot_) return sink(phi);
         return tall(kArmour,up,std::asin(std::clamp(x,-1.,1.))*R);
     }
@@ -70,8 +74,8 @@ public:
         // The ball and what is cut out of it: in a cut one is as deep in the open as its floor and its sides are far.
         const auto open=[&](double d, Vec n) { if (d>best) { best=d; way=n; } };
         for (int k=0;k<2;++k) {
-            const double half=k ? spec_.narrow : spec_.half, side=half-std::fabs(at[k]), rho=std::sqrt(std::max(r*r-at[k]*at[k],1.)), high=rho-top_[k]+(k ? spec_.low : spec_.deep); if (side<0) continue;
-            const Vec wall=poles[k]*(at[k]>0 ? -1. : 1.); if (side<high) open(side,wall); else open(high,(eye-poles[k]*at[k])*(1/rho));
+            const double half=k ? spec_.narrow : spec_.half, side=half-std::fabs(at[k]), rho=std::sqrt(std::max(r*r-at[k]*at[k],1.)), high=rho-top_[k]+(k ? spec_.low : spec_.deep), shut=k ? -planet::dot(eye,end_)-kFront : 1e9; if (side<0 || shut<0) continue;
+            const Vec wall=poles[k]*(at[k]>0 ? -1. : 1.); if (shut<side && shut<high) open(shut,end_*-1); else if (side<high) open(side,wall); else open(high,(eye-poles[k]*at[k])*(1/rho));
         }
         if (const double phi=std::asin(std::clamp(at[2]/r,-1.,1.)), side=(phi-foot_)*r;side>0) {
             const Vec rim=planet::normalize(poles[2]-up*(at[2]/r)); const double e=1e-4, slope=(sink(std::min(phi+e,planet::kPi/2))-sink(std::max(phi-e,foot_)))/(2*e*r), high=(r-R-sink(phi))/std::sqrt(1+slope*slope);
@@ -79,7 +83,7 @@ public:
         }
         if (best>0) {
             for (int s:{int(kArmour),int(kFloor),int(kWall),int(kWallb),int(kFloor2),int(kWall2),int(kWall2b)}) beside(s,eye,up,at,best,way);
-            guns(eye,at,best,way);
+            guns(eye,at,best,way); fits(eye,best,way);
         }
         if (out) *out=way;
         return best;
@@ -123,6 +127,8 @@ public:
         cast_=make(bare+kBoxes+"void main(){ vec4 at; vec3 n,ta,tb,p=block(n,ta,tb,at); gl_Position=sClip*vec4(p/sT.w,1.); }\n","void main(){}\n",true,true,"station, shadows");
         guns_=make(head+kGuns+"void main(){ vec4 at; vec3 n,ta,tb,p=gun(n,ta,tb,at); vP=p; vN=n; vTa=ta; vTb=tb; vAt=at; gl_Position=sClip*vec4(place(p/sT.w),1.); }\n",paint,false,true,"station, guns");
         gunsCast_=make(bare+kGuns+"void main(){ vec4 at; vec3 n,ta,tb,p=gun(n,ta,tb,at); gl_Position=sClip*vec4(p/sT.w,1.); }\n","void main(){}\n",true,true,"station, shadows of guns");
+        fittings_=make(head+kFit+"void main(){ vec4 at; vec3 n,ta,tb,p=fit(n,ta,tb,at); vP=p; vN=n; vTa=ta; vTb=tb; vAt=at; gl_Position=sClip*vec4(place(p/sT.w),1.); }\n",paint,false,true,"station, fittings");
+        fitsCast_=make(bare+kFit+"void main(){ vec4 at; vec3 n,ta,tb,p=fit(n,ta,tb,at); gl_Position=sClip*vec4(p/sT.w,1.); }\n","void main(){}\n",true,true,"station, shadows of fittings");
         const int nx=phone_ ? 96 : 176, ny=phone_ ? 64 : 112; std::vector<float> v; std::vector<std::uint16_t> k;
         for (int j=0;j<=ny;++j) for (int i=0;i<=nx;++i) { v.push_back(float(i)*2/nx-1); v.push_back(float(j)*2/ny-1); }
         for (int j=0;j<ny;++j) for (int i=0;i<nx;++i) { const int a=j*(nx+1)+i; for (int q:{a,a+1,a+nx+2,a,a+nx+2,a+nx+1}) k.push_back(std::uint16_t(q)); }
@@ -139,7 +145,8 @@ public:
                 const float w=1-(1-narrow)*p[s][2], x=(x0+x1)*.5f+(x1-x0)*.5f*p[s][0]*w; v.insert(v.end(),{x,mid+y*p[s][1]*w,z0+(z1-z0)*p[s][2]+lift*(x-x0),float(s)}); } for (int q:{0,1,2,0,2,3}) k.push_back(std::uint16_t(at+q)); } };
         hull(-4.5f,4.5f,4.5f,0,11,.62f,0,0); hull(-3.6f,3.6f,3.4f,11,12,1,0,0); hull(-2.6f,2.6f,2.7f,12,15.2f,.8f,0,0); hull(2,10.5f,.32f,13.2f,13.9f,1,.32f,1.2f); hull(2,10.5f,.32f,13.2f,13.9f,1,.32f,-1.2f);
         b.type=gfx::BufferType::Vertex; b.size=v.size()*4; b.data=v.data(); gun_=dev.createBuffer(b); b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); gunOrder_=dev.createBuffer(b); gunCount_=std::uint32_t(k.size());
-        return sheet_.valid() && blocks_.valid() && cast_.valid() && mesh_.valid() && order_.valid() && box_.valid() && boxOrder_.valid() && guns_.valid() && gunsCast_.valid() && gun_.valid() && gunOrder_.valid();
+        v.clear(); k.clear(); shapes(v,k); b.type=gfx::BufferType::Vertex; b.size=v.size()*4; b.data=v.data(); fit_=dev.createBuffer(b); b.type=gfx::BufferType::Index; b.size=k.size()*2; b.data=k.data(); fitOrder_=dev.createBuffer(b);
+        return sheet_.valid() && blocks_.valid() && cast_.valid() && mesh_.valid() && order_.valid() && box_.valid() && boxOrder_.valid() && guns_.valid() && gunsCast_.valid() && gun_.valid() && gunOrder_.valid() && fittings_.valid() && fitsCast_.valid() && fit_.valid() && fitOrder_.valid();
     }
 
     void prepare(gfx::Device&, const Frame& f) override {
@@ -147,7 +154,7 @@ public:
         parts_.clear(); if (f.pixels<3) return;
         const double r=planet::length(f.eye), R=spec_.radius; const Vec poles[3]={{0,1,0},run_,dish_};
         Uniforms u{}; for (int i=0;i<3;++i) { const auto q=f.toSceneAxis(poles[i]); u.cut[i]={q.x,q.y,q.z,float(planet::dot(f.eye,poles[i]))}; }
-        u.gap={float(spec_.half),float(spec_.narrow),float(R*std::sin(foot_)),float(spec_.low)}; u.look={float(2*std::tan(double(f.camera.fovY)*.5)/f.height),float(f.seconds-std::floor(f.seconds/3600)*3600),float(R),0};
+        u.gap={float(spec_.half),float(spec_.narrow),float(R*std::sin(foot_)),float(spec_.low)}; u.look={float(2*std::tan(double(f.camera.fovY)*.5)/f.height),float(f.seconds-std::floor(f.seconds/3600)*3600),float(R),0}; { const auto q=f.toSceneAxis(end_); u.end={q.x,q.y,q.z,float(planet::dot(f.eye,end_))}; }
         for (int i=0;i<4;++i) { const double foot=i<3 ? top_[0]-spec_.deep : top_[1]-spec_.low; const Vec at=bays_[i]*foot-f.eye; const auto x=f.toSceneAxis(planet::normalize(at)); const double l=planet::length(at); u.bay[i]={float(x.x*l),float(x.y*l),float(x.z*l),planet::dot(f.eye,bays_[i])<foot+.5 ? 1.f : 0.f}; u.door[i]={float(spec_.bays[i].wide),float(spec_.bays[i].high),float(clearing(i)),0}; }      // 1: seen from the hangar, through the opening
         { const Vec at=hole()-f.eye; const auto x=f.toSceneAxis(planet::normalize(at)); const double l=planet::length(at); u.door[3]={float(x.x*l),float(x.y*l),float(x.z*l),float(clearing(3))}; }
         for (int s=0;s<kSheets;++s) {
@@ -176,13 +183,13 @@ public:
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || parts_.empty()) return;
         for (int l=0;l<(phone_ ? kLevels : kFine);++l) if (cell(l)>f.column.texel*4) for (auto& p:parts_) crowd(dev,p,l,cast_,f.sunClip,nullptr);
-        if (f.column.texel<6) towers(dev,gunsCast_,f.sunClip,nullptr);
+        if (f.column.texel<6) { towers(dev,gunsCast_,f.sunClip,nullptr); fittings(dev,f,fitsCast_,f.sunClip,nullptr); }
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const Air* a=f.body==body_ ? air_(body_) : nullptr; if (!a || !a->sheets || parts_.empty() ) return;
         const auto clip=f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view();
         for (int l=0;l<(phone_ ? kLevels : kFine);++l) for (auto& p:parts_) crowd(dev,p,l,blocks_,clip,a);
-        towers(dev,guns_,clip,a);
+        towers(dev,guns_,clip,a); fittings(dev,f,fittings_,clip,a);
         dev.setPipeline(sheet_); sun_(); a->bind(dev,4); dev.setVertexBuffer(mesh_,0); dev.setIndexBuffer(order_);
         for (auto& p:parts_) { std::copy(clip.m,clip.m+16,p.u.clip); dev.setUniforms(0,&p.u,sizeof p.u); dev.drawIndexed(count_); }
     }
@@ -190,9 +197,9 @@ public:
     bool roams(int body) const override { return body==body_; }        // nearest() is asked: a wall may be closer than the floor
     int host() const override { return body_; }
     void shutdown(gfx::Device& dev) override {
-        for (auto* p:{&sheet_,&blocks_,&cast_,&guns_,&gunsCast_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
+        for (auto* p:{&sheet_,&blocks_,&cast_,&guns_,&gunsCast_,&fittings_,&fitsCast_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto s:shaders_) dev.destroyShader(s);
-        shaders_.clear(); for (auto* b:{&mesh_,&order_,&box_,&boxOrder_,&gun_,&gunOrder_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; }
+        shaders_.clear(); for (auto* b:{&mesh_,&order_,&box_,&boxOrder_,&gun_,&gunOrder_,&fit_,&fitOrder_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; }
     }
 
 private:
@@ -238,7 +245,7 @@ private:
     static double busy(int s, int level, int column, int band, int i, int j) {
         if (level<2) return s>=kFloor && s<=kWall2b && s!=kWall && s!=kWallb ? .88 : .72;
         if (level<4) return .92;
-        return mix(seed(s,level-1,column,band,i>>2,j>>2)+7*0x9e3779b9u)>>16<29491 ? .12 : .85;
+        return mix(seed(s,level-1,column,band,i>>2,j>>2)+7*0x9e3779b9u)>>16<19661 ? .30 : .90;
     }
     /// False: nothing stands on that square. The edges of the four larger kinds lie on quarters of the square, which are squares of the next kind: a small one
     /// is on a roof or beside it, never over its edge.
@@ -249,11 +256,12 @@ private:
         double a0=cut(1), a1=1-cut(2), b0=cut(5), b1=1-cut(6); const double kind=part(4), t=part(3), u=t*t*t;
         if (a1<=a0) a1=a0+.25;
         if (b1<=b0) b1=b0+.25;
-        if (wall && level==2) { if (kind<.45) { b0=0; b1=1; a1=a0+.25; } else if (kind<.6) { a0=0; a1=1; b1=b0+.25; } }                    // pillars and ledges
+        if (thin && !wall && level==2) {} else if (level==2 && !wall) { if (kind<.17) { b0=0; b1=1; a1=a0+.25; } else if (kind<.34) { a0=0; a1=1; b1=b0+.25; } }      // long bars and what lies between them
+        else if (wall && level==2) { if (kind<.45) { b0=0; b1=1; a1=a0+.25; } else if (kind<.6) { a0=0; a1=1; b1=b0+.25; } }                    // pillars and ledges
         else if (level>=3) { if (kind<.16) { b0=0; b1=1; a1=a0+.25; } else if (kind<.32) { a0=0; a1=1; b1=b0+.25; } }                          // pipes and rails
         if (level==kFine-1) { a0=.08+a0*.8; a1=.08+a1*.8; b0=.08+b0*.8; b1=.08+b1*.8; }
         out.wide=c*((a1-a0)*.5-.015); out.long_=c*((b1-b0)*.5-.015); out.a=c*(a0+a1)*.5; out.b=c*(b0+b1)*.5;
-        out.high=c*(level==0 ? .012+.05*t*t : level==1 ? .015+.03*t+.13*u*u : (level<4 ? .03+.05*t+.24*u*u : level<6 ? .05+.16*t+.45*u : .03+.10*t+.20*u)*(thin && !wall && level==3 ? 1.8 : 1)); if (!thin && level && level<5 && kind>.985) out.high+=c*.3;
+        out.high=c*(level==0 ? .012+.05*t*t : level==1 ? .015+.03*t+.13*u*u : (level<4 ? .03+.05*t+.24*u*u : level<6 ? (thin ? .05+.16*t+.45*u : .10+.26*t+.60*u) : .03+.10*t+.20*u)*(thin && !wall && level==3 ? 1.8 : 1)); if (!thin && level && level<5 && kind>.985) out.high+=c*.3;
         if (thin) out.high=std::min(out.high,wall ? (level==2 ? 6. : 3.) : level==2 ? 4.5 : 9.); else if (s!=kArmour && s!=kFloor && s!=kBowl) out.high=std::min(out.high,60.);
         return true;
     }
@@ -315,9 +323,72 @@ private:
         for (int q=-1;q<=1;++q) for (int two=0;two<2;++two) {
             const int i=int(std::fmod(here+q+n,n)); const std::uint32_t h=mix(std::uint32_t(i)*2654435761u+std::uint32_t(two)*40503u); const auto part=[&](int k_) { return double(mix(h+std::uint32_t(k_)*0x9e3779b9u)>>16)/65536; };
             const double side=part(0)<.5 ? -1 : 1, look=part(2)<.5 ? -1 : 1, big=two ? 1.35 : 1; Vec p,ta,tb,up; lay(kFloor2,g,side*(two ? spec_.narrow-8 : spec_.narrow+9),(i+.15+.7*part(1))*step/foot,p,ta,tb,up);
-            if (std::fabs(p.y)<spec_.half+60) continue;
+            if (std::fabs(p.y)<spec_.half+60 || planet::dot(p,end_)>-30) continue;
             if (!two) p=p+up*spec_.low;
             const Vec d=(eye-p)*(1/big); ta=ta*look; double b=best/big; Vec w=way; box(d,ta,tb,up,-4.5,4.5,-4.5,4.5,-3,12,b,w); box(d,ta,tb,up,-2.6,2.6,-2.7,2.7,0,15.2,b,w); box(d,ta,tb,up,2,10.5,-1.55,1.55,13.2,16.7,b,w); if (b*big<best) { best=b*big; way=w; }
+        }
+    }
+    // ---- what stands there in few pieces: the eight emitters round the bowl, projectors of the tractor beams, the wall that ends the narrow trench with the main port
+    // in it. The film gives no plan of the projectors: their places and size are chosen here.
+    enum Shape { kEmitter, kProjector, kShut, kMain, kCover, kShapes };
+    static constexpr double kFront=2.4;                 // what the wall across the trench carries stands out so far
+    struct Fit { int shape; Vec p, up, ta; double wide, high; };
+    void fit(double b) {
+        fits_.clear(); const double R=spec_.radius, a=planet::kPi/2-foot_, th=a*.79; const Vec e1=planet::normalize(planet::cross(run_,dish_)), e2=planet::cross(dish_,e1);
+        for (int i=0;i<8;++i) { const double z=i*planet::kPi/4; const Vec q=dish_*std::cos(th)+(e1*std::cos(z)+e2*std::sin(z))*std::sin(th), p=q*(R+sink(planet::kPi/2-th)), up=planet::normalize(dish_*(R+9000)-p); fits_.push_back({kEmitter,p,up,planet::normalize(planet::cross(up,dish_)),640,580}); }
+        const double lon[]={17,17,28,28,64,118,165,212,262,318}; for (int i=0;i<10;++i) { const double y=(i%2 ? -1 : 1)*(spec_.half+130)/R; const Vec h=planet::direction(0,lon[i]), up=planet::normalize(h+Vec{0,y,0}); fits_.push_back({kProjector,up*R,up,planet::normalize(planet::cross(Vec{0,1,0},up)),72,190}); }
+        const double foot=top_[1]-spec_.low; const Vec o=planet::direction(0,spec_.bays[3].lon);
+        for (int i=0;i<2;++i) { const Vec up=(Vec{0,1,0}*std::sin(b)+o*std::cos(b))*(i ? -1. : 1.); fits_.push_back({kShut,up*foot,up,planet::normalize(planet::cross(end_*-1,up)),60,0}); fits_.push_back({i ? kCover : kMain,up*foot,up,planet::normalize(planet::cross(end_*-1,up)),60,0}); }
+    }
+    void fits(Vec eye, double& best, Vec& way) const {
+        for (const Fit& f:fits_) if (f.high>0) {
+            const Vec d=eye-f.p; const double z=planet::dot(d,f.up), rho=std::sqrt(std::max(planet::dot(d,d)-z*z,1e-12)), x=rho-f.wide, t=z-f.high; if (x>best || t>best) continue; const Vec out=(d-f.up*z)*(1/rho);
+            if (x<=0 && t<=0) { const double in=std::max(x,t); if (in<best) { best=in; way=in==x ? out : f.up; } continue; }
+            const double u=std::max(x,0.), w=std::max(t,0.), l=std::sqrt(u*u+w*w); if (l<best) { best=l; way=(out*u+f.up*w)*(1/std::max(l,1e-9)); }
+        }
+    }
+    /// Metres, x along the wall, y out of it, z up; the last number is the way the face looks: 64ths of a turn round z and, after the point, its rise.
+    void shapes(std::vector<float>& v, std::vector<std::uint16_t>& k) {
+        std::uint32_t from=0; const auto done=[&](Shape s) { shape_[s].from=from; shape_[s].count=std::uint32_t(k.size())-from; from=std::uint32_t(k.size()); };
+        const auto face=[&](std::array<Vec,4> p, Vec n) { const auto at=std::uint16_t(v.size()/4); const double turn=std::atan2(n.y,n.x)/(2*planet::kPi)*64, rise=std::asin(std::clamp(n.z,-1.,1.))/planet::kPi; const float w=float((int(std::lround(turn))+64)%64)+float(.5+rise*.96); for (Vec q:p) v.insert(v.end(),{float(q.x),float(q.y),float(q.z),w}); for (int q:{0,1,2,0,2,3}) k.push_back(std::uint16_t(at+q)); };
+        // Turned round z, or round the axis of the main port when `wall` is above zero: there the height goes out of the wall.
+        const auto lathe=[&](std::initializer_list<std::array<double,2>> line, int n, double wall=0) {
+            const auto put=[&](double r, double a, double h) { return wall>0 ? Vec{r*std::cos(a),h,wall+r*std::sin(a)} : Vec{r*std::cos(a),r*std::sin(a),h}; };
+            for (auto q=line.begin();q+1!=line.end();++q) { const double r0=(*q)[0], h0=(*q)[1], r1=q[1][0], h1=q[1][1], l=std::max(std::hypot(r1-r0,h1-h0),1e-9), nr=(h1-h0)/l, nh=(r0-r1)/l;
+                for (int i=0;i<n;++i) { const double a=2*planet::kPi*i/n, b=2*planet::kPi*(i+1)/n, m=(a+b)*.5; const Vec e=put(nr,m,nh); face({put(r0,a,h0),put(r0,b,h0),put(r1,b,h1),put(r1,a,h1)},wall>0 ? e-Vec{0,0,wall} : e); } } };
+        const auto box=[&](double x0, double x1, double y0, double y1, double z0, double z1) {
+            face({Vec{x0,y1,z0},Vec{x1,y1,z0},Vec{x1,y1,z1},Vec{x0,y1,z1}},{0,1,0}); face({Vec{x0,y0,z0},Vec{x0,y1,z0},Vec{x0,y1,z1},Vec{x0,y0,z1}},{-1,0,0}); face({Vec{x1,y0,z0},Vec{x1,y1,z0},Vec{x1,y1,z1},Vec{x1,y0,z1}},{1,0,0});
+            face({Vec{x0,y0,z1},Vec{x1,y0,z1},Vec{x1,y1,z1},Vec{x0,y1,z1}},{0,0,1}); face({Vec{x0,y0,z0},Vec{x1,y0,z0},Vec{x1,y1,z0},Vec{x0,y1,z0}},{0,0,-1}); };
+        lathe({{640,-700},{640,110},{590,170},{590,240},{520,300},{520,470},{560,500},{560,580},{440,580},{420,430},{210,380},{190,470},{0,490}},phone_ ? 16 : 28); done(kEmitter);
+        lathe({{72,-30},{72,14},{58,26},{58,40},{34,58},{27,112},{38,124},{38,138},{30,144},{44,160},{70,184},{72,190},{67,188},{40,164},{12,156},{9,186},{0,188}},phone_ ? 14 : 24);
+        for (int i=0;i<4;++i) { const double s=i&1 ? 1 : -1; if (i<2) box(s*30-6,s*30+6,-5,5,0,118); else box(-5,5,s*30-6,s*30+6,0,118); } done(kProjector);
+        const double half=spec_.narrow, low=spec_.low, z=44, r=20.5;
+        {   // the wall with a round hole in it
+            std::vector<double> turn; for (int i=0;i<48;++i) turn.push_back(2*planet::kPi*i/48); for (double x:{-half,half}) for (double y:{-1-z,low+.4-z}) { double a=std::atan2(y,x); turn.push_back(a<0 ? a+2*planet::kPi : a); } std::sort(turn.begin(),turn.end()); turn.push_back(turn[0]+2*planet::kPi);
+            const auto far=[&](double a) { const double c=std::cos(a), s=std::sin(a), l=std::min(half/std::max(std::fabs(c),1e-9),(s>0 ? low+.4-z : 1+z)/std::max(std::fabs(s),1e-9)); return Vec{c*l,0,z+s*l}; }; const auto near=[&](double a) { return Vec{r*std::cos(a),0,z+r*std::sin(a)}; };
+            for (std::size_t i=0;i+1<turn.size();++i) if (turn[i+1]-turn[i]>1e-6) face({near(turn[i]),near(turn[i+1]),far(turn[i+1]),far(turn[i])},{0,1,0});
+        }
+        for (double s:{-1.,1.}) { box(std::min(s*36.9,s*33.4),std::max(s*36.9,s*33.4),-.5,2.3,-1,low); box(std::min(s*29.6,s*28.2),std::max(s*29.6,s*28.2),-.5,1.5,-1,low); }
+        box(-half,half,-3,1.2,low-2.6,low+.9); box(-half,half,-.5,1.9,12.6,14.4); box(-half,half,-.5,1.1,16,16.7); box(-half,half,-.5,1.0,1.1,1.8);
+        // Small things of many sizes all over it, but not on the rim of the port.
+        std::uint32_t h=77; const auto luck=[&] { h=mix(h*2654435761u+1); return double(h>>16)/65536; }; const int many=phone_ ? 160 : 620;
+        for (int i=0;i<many;++i) { const double big=i<60 ? 5.5 : i<240 ? 2.4 : 1.1, x=(luck()-.5)*2*(half-1), y=1+luck()*(low-5), w=big*(.12+.38*luck()), l=big*(.12+.38*luck()), out=std::min(big*(.10+.30*luck()),2.3); if (std::hypot(std::max(std::fabs(x)-w,0.),std::max(std::fabs(y-z)-l,0.))<25.4 || std::fabs(x)+w>half-.2 || y+l>low-2.8) continue; box(x-w,x+w,-.3,out,y-l,y+l); }
+        done(kShut);
+        lathe({{25.2,-.2},{25.2,1.7},{24.8,2.3},{23.7,2.3},{23.4,1.2},{22.5,1.2},{22.2,1.9},{21.2,1.9},{20.5,1.2},{20.5,-14}},56,z); lathe({{20.5,-14},{0,-14}},56,z); lathe({{7.4,-1.8},{7.4,-.5},{6.4,-.5},{6.4,-1.8}},40,z); lathe({{2.6,-1.6},{2.2,-.6},{0,-.6}},24,z);
+        for (int i=0;i<24;++i) { const double a=2*planet::kPi*i/24, c=std::cos(a), s=std::sin(a), w=.26; const auto at=[&](double q, double e, double y) { return Vec{q*c-e*s,y,z+q*s+e*c}; }; const double q0=i%2 ? 7.2 : 2.2; face({at(q0,-w,-.7),at(20.6,-w,-.7),at(20.6,w,-.7),at(q0,w,-.7)},{0,1,0}); for (double e:{-w,w}) face({at(q0,e,-.7),at(20.6,e,-.7),at(20.6,e,-2),at(q0,e,-2)},{e<0 ? s : -s,0,e<0 ? -c : c}); }
+        lathe({{14.1,-1.7},{14.1,-.62},{13.4,-.62},{13.4,-1.7}},48,z);
+        for (double s:{-1.,1.}) { box(s*26-.9,s*26+.9,-.2,1.5,59.2,60.8); }
+        done(kMain); lathe({{20.7,-.3},{20.7,.3},{0,.3}},48,z); done(kCover);
+    }
+    void fittings(gfx::Device& dev, const Frame& f, gfx::PipelineHandle pipe, const aiverse::render::mat4& clip, const Air* air) {
+        if (parts_.empty()) return;
+        const double pixel=2*std::tan(double(f.camera.fovY)*.5)/f.height;
+        for (int s=0;s<kShapes;++s) {
+            auto u=parts_[0].u; int n=0; const auto axis=[&](Vec v, double w) { const auto a=f.toSceneAxis(v); return float4{a.x,a.y,a.z,float(w)}; };
+            for (const Fit& q:fits_) { const Vec at=q.p-f.eye; const double far=planet::length(at); if (q.shape!=s || q.wide<far*pixel*.6 || (!air && far>q.wide*400) || (s!=kEmitter && planet::dot(f.eye,q.p)<planet::dot(q.p,q.p)*.97 && far>30000)) continue; const auto x=f.toSceneAxis(at*(1/far)); u.bands[n*3]={float(x.x*far),float(x.y*far),float(x.z*far),1}; u.bands[n*3+1]=axis(q.up,0); u.bands[n*3+2]=axis(q.ta,0); ++n; }
+            if (!n) continue;
+            std::copy(clip.m,clip.m+16,u.clip); u.box={s==kEmitter ? 800.f : s==kProjector ? 50.f : 12.5f,0,float(s),0}; u.band.w=9;
+            dev.setPipeline(pipe); if (air) { sun_(); air->bind(dev,4); } dev.setVertexBuffer(fit_,0); dev.setIndexBuffer(fitOrder_); dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(shape_[s].count,shape_[s].from,0,std::uint32_t(n));
         }
     }
     double tall(int s, Vec up, double b) const {
@@ -334,8 +405,9 @@ private:
     /// No block hangs over an edge.
     bool stands(int s, Vec up, double b, const Block& q, const Form& g) const {
         const double R=spec_.radius, w=std::hypot(q.wide,q.long_); if (b-q.long_<g.lo || b+q.long_>g.hi) return false;
-        if (s==kArmour) return std::fabs(up.y)*R>spec_.half+w*2 && std::fabs(planet::dot(up,run_))*R>spec_.narrow+w*2 && planet::dot(up,dish_)*R<R*std::sin(foot_)-w*2;
+        if (s==kArmour) return std::fabs(up.y)*R>spec_.half+w*2 && (std::fabs(planet::dot(up,run_))*R>spec_.narrow+w*2 || planet::dot(up,end_)*R>w*2) && planet::dot(up,dish_)*R<R*std::sin(foot_)-w*2;
         if (s==kFloor) { const double r=top_[0]-spec_.deep; const Vec at=up*(r/std::max(std::hypot(up.x,up.z),1e-3)); for (int i=0;i<3;++i) if (planet::length(at-bays_[i]*r)<=clearing(i)+w*2) return false; return true; }
+        if (s>=kFloor2 && s<=kWall2b && planet::dot(up,end_)*R>-w*2) return false;
         if (s==kFloor2) { const double r=top_[1]-spec_.low; const Vec at=up*(r/std::max(std::sqrt(1-std::min(planet::dot(up,run_)*planet::dot(up,run_),1.)),1e-3)); if (planet::length(at-hole())<=(w<2.4 ? kRimmed+w : clearing(3)+w*2)) return false; }
         // Nothing on the upper hand of the walls beside the port: its shadow would lie across the opening.
         if ((s==kWall2 || s==kWall2b) && b-q.long_<12 && planet::length(up*(R-b)-bays_[3]*(top_[1]-spec_.low))<130) return false;
@@ -343,7 +415,7 @@ private:
         return true;
     }
 
-    struct Uniforms { float clip[16]; float4 t, k, r, form, line, slope, span, band, box, cut[3], gap, look, bay[4], door[4], bands[kMost]; };
+    struct Uniforms { float clip[16]; float4 t, k, r, form, line, slope, span, band, box, cut[3], gap, look, end, bay[4], door[4], bands[kMost]; };
     struct Part { int sheet=0; double at=0, off=0; Uniforms u; };
     static double length3(double a, double b) { return std::hypot(a,b); }
     /// Blocks of one size round the eye.
@@ -363,15 +435,16 @@ private:
         }
     }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; bool phone_; int body_=-1; StationSpec spec_; Vec dish_{0,0,1}, run_{1,0,0}, bays_[4]; double top_[2]{1,1}, foot_=1; std::string error_;
-    std::vector<Part> parts_; gfx::PipelineHandle sheet_, blocks_, cast_, guns_, gunsCast_; std::vector<gfx::ShaderHandle> shaders_; gfx::BufferHandle mesh_, order_, box_, boxOrder_, gun_, gunOrder_; std::uint32_t count_=0, gunCount_=0;
+    std::function<void()> sun_; std::function<const Air*(int)> air_; bool phone_; int body_=-1; StationSpec spec_; Vec dish_{0,0,1}, run_{1,0,0}, end_{0,1,0}, bays_[4]; double top_[2]{1,1}, foot_=1; std::string error_;
+    std::vector<Part> parts_; gfx::PipelineHandle sheet_, blocks_, cast_, guns_, gunsCast_; std::vector<gfx::ShaderHandle> shaders_; gfx::BufferHandle mesh_, order_, box_, boxOrder_, gun_, gunOrder_, fit_, fitOrder_; std::uint32_t count_=0, gunCount_=0; gfx::PipelineHandle fittings_, fitsCast_;
+    std::vector<Fit> fits_; struct { std::uint32_t from=0, count=0; } shape_[kShapes];
 
     // sT, sK, sR: round the axis, along it, away from it at the eye, axes of the scene; sT.w: metres in its unit. sForm: 0 the ball (the angle under the eye, its
     // radius, is it the bowl) or 1 straight across (which side is out). sLine: from the eye to the sheet along the axis and away from it, then the edge of
     // the dish and its step, or how far from the axis the sheet is. sSlope: the way b goes; depth of the bowl. sSpan: ends of b from the eye, how fine under it.
     // sBand: b of the eye in its band, the band, the first of sBands, the sheet. sBands: metres in a radian, the eye in its square, the square, how many.
     // sCut: axes of the trenches and of the dish, the eye along them. sGap: half widths, the edge of the dish, depth of the narrow one. sLook: a pixel at a metre, seconds, radius, the eye round the axis.
-    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 sClip; vec4 sT,sK,sR,sForm,sLine,sSlope,sSpan,sBand,sBox,sCut[3],sGap,sLook,sBay[4],sDoor[4],sBands[80]; };\n";
+    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 sClip; vec4 sT,sK,sR,sForm,sLine,sSlope,sSpan,sBand,sBox,sCut[3],sGap,sLook,sEnd,sBay[4],sDoor[4],sBands[80]; };\n";
     // A point of the sheet from the eye, metres: without big numbers, by half angles.
     static constexpr const char* kForm=R"(
 float dish(float th){ float a=1.5707963-sLine.z, t=th/a, u=t/.88, on=1.-smoothstep(.231,.239,t), v=t/.235, deep=mix(.03+.97*(1.-u*u),.97*.928687-.02-.05*(1.-v*v),on);
@@ -401,18 +474,20 @@ bool one(int s,int lev,float c,ivec2 at,out vec3 q,out vec2 m,out uint h){
   float per=3200./c; int row=at.y-int(floor(float(at.y)/per))*int(per), I=int(floor(float(at.x)/per)), column=int(mod(float(I)+B.z,B.w)+.5), col=at.x-I*int(per); if(column>=int(B.w+.5)) column=0;
   h=sMix(sMix(uint(column)*73856093u^uint(band+4096)*19349663u^uint(s*8+lev)*83492791u)+uint(col)*2654435761u+uint(row)*40503u);
   bool thin=s>=4&&s<=6, wall=thin&&s!=4; q=vec3(0.); m=vec2(0.);
-  float busy=lev<2?(thin||s==1?.88:.72):.92; if(lev>=4){ uint g=sMix(sMix(uint(column)*73856093u^uint(band+4096)*19349663u^uint(s*8+lev-1)*83492791u)+uint(col>>2)*2654435761u+uint(row>>2)*40503u); busy=sPart(g,7)<.45?.12:.85; } if(sPart(h,0)>busy) return false;
+  float busy=lev<2?(thin||s==1?.88:.72):.92; if(lev>=4){ uint g=sMix(sMix(uint(column)*73856093u^uint(band+4096)*19349663u^uint(s*8+lev-1)*83492791u)+uint(col>>2)*2654435761u+uint(row>>2)*40503u); busy=sPart(g,7)<.30?.30:.90; } if(sPart(h,0)>busy) return false;
   vec4 cut=vec4(sPart(h,1),sPart(h,2),sPart(h,5),sPart(h,6)); cut=floor((lev<2?cut:cut*cut)*3.)*.25; float a0=cut.x, a1=1.-cut.y, b0=cut.z, b1=1.-cut.w, kind=sPart(h,4), t=sPart(h,3), u=t*t*t;
   if(a1<=a0) a1=a0+.25; if(b1<=b0) b1=b0+.25;
-  if(wall&&lev==2){ if(kind<.45){ b0=0.; b1=1.; a1=a0+.25; } else if(kind<.6){ a0=0.; a1=1.; b1=b0+.25; } }
+  if(!wall&&lev==2){ if(!thin&&kind<.17){ b0=0.; b1=1.; a1=a0+.25; } else if(!thin&&kind<.34){ a0=0.; a1=1.; b1=b0+.25; } }
+  else if(wall&&lev==2){ if(kind<.45){ b0=0.; b1=1.; a1=a0+.25; } else if(kind<.6){ a0=0.; a1=1.; b1=b0+.25; } }
   else if(lev>=3){ if(kind<.16){ b0=0.; b1=1.; a1=a0+.25; } else if(kind<.32){ a0=0.; a1=1.; b1=b0+.25; } }
   if(lev==6){ a0=.08+a0*.8; a1=.08+a1*.8; b0=.08+b0*.8; b1=.08+b1*.8; }
-  q=vec3(vec2(a1-a0,b1-b0)*.5-.015,lev==0?.012+.05*t*t:lev==1?.015+.03*t+.13*u*u:(lev<4?.03+.05*t+.24*u*u:lev<6?.05+.16*t+.45*u:.03+.10*t+.20*u)*(s==4&&lev==3?1.8:1.))*c; if(!thin&&lev>0&&lev<5&&kind>.985) q.z+=c*.3; if(thin) q.z=min(q.z,wall?(lev==2?6.:3.):lev==2?4.5:9.); else if(s!=0&&s!=1&&s!=8) q.z=min(q.z,60.);
+  q=vec3(vec2(a1-a0,b1-b0)*.5-.015,lev==0?.012+.05*t*t:lev==1?.015+.03*t+.13*u*u:(lev<4?.03+.05*t+.24*u*u:lev<6?(thin?.05+.16*t+.45*u:.10+.26*t+.60*u):.03+.10*t+.20*u)*(s==4&&lev==3?1.8:1.))*c; if(!thin&&lev>0&&lev<5&&kind>.985) q.z+=c*.3; if(thin) q.z=min(q.z,wall?(lev==2?6.:3.):lev==2?4.5:9.); else if(s!=0&&s!=1&&s!=8) q.z=min(q.z,60.);
   m=vec2((float(at.x)+(a0+a1)*.5)*c-B.y,(float(at.y)+(b0+b1)*.5)*c-sBand.x); if(m.y-q.y<sSpan.x||m.y+q.y>sSpan.y) return false; return true; }
 bool stands(int s,vec3 p,vec3 q,float b){ float wide=length(q.xy)*2.; if(s==1) for(int i=0;i<3;i++) if(length(p-sBay[i].xyz)<sDoor[i].z+wide) return false;
+  if(s>=4&&s<=6&&dot(p,sEnd.xyz)+sEnd.w>-wide) return false;
   if(s==4&&length(p-sDoor[3].xyz)<(wide<4.8?2.3+wide*.5:sDoor[3].w+wide)) return false;
   if((s==5||s==6)&&b-q.y-sSpan.x<12.&&length(p-sBay[3].xyz)<130.) return false;
-  if(s==0&&(abs(dot(p,sCut[0].xyz)+sCut[0].w)<sGap.x+wide||abs(dot(p,sCut[1].xyz)+sCut[1].w)<sGap.y+wide||dot(p,sCut[2].xyz)+sCut[2].w>sGap.z-wide)) return false;
+  if(s==0&&(abs(dot(p,sCut[0].xyz)+sCut[0].w)<sGap.x+wide||(abs(dot(p,sCut[1].xyz)+sCut[1].w)<sGap.y+wide&&dot(p,sEnd.xyz)+sEnd.w<wide)||dot(p,sCut[2].xyz)+sCut[2].w>sGap.z-wide)) return false;
   return !(s>=4&&s<=6&&abs(dot(p,sCut[0].xyz)+sCut[0].w)<sGap.x+wide); }
 vec3 block(out vec3 n,out vec3 ta,out vec3 tb,out vec4 at){
   n=ta=tb=vec3(0.,1.,0.); at=vec4(0.); vec3 none=vec3(0.,0.,1e9); int w=int(sBox.y)*2, lev=int(sBox.z+.5), s=int(sBand.w+.5); float c=sBox.x;
@@ -435,10 +510,16 @@ float sPart(uint h,int k){ return float(sMix(h+uint(k)*0x9e3779b9u)>>16)/65536.;
 vec3 gun(out vec3 n,out vec3 ta,out vec3 tb,out vec4 at){
   int two=gl_InstanceID%2, k=gl_InstanceID/2-int(sBox.y); uint h=sMix(uint(int(mod(sBox.w+float(k),sSlope.w)+.5))*2654435761u+uint(two)*40503u); float side=sPart(h,0)<.5?-1.:1., turn=sPart(h,2)<.5?-1.:1., big=two==0?1.:1.35;
   float a=(float(k)+.15+.7*sPart(h,1))*sSlope.z-sBox.z, b=side*(two==0?sGap.y+9.:sGap.y-8.)+(sSpan.y-sGap.y); vec3 up,p=sheet(b,a/sLine.z,ta,tb,up); n=up; at=vec4(0.);
-  if(abs(dot(p,sCut[0].xyz)+sCut[0].w)<sGap.x+60.) return vec3(0.,0.,1e9);
+  if(abs(dot(p,sCut[0].xyz)+sCut[0].w)<sGap.x+60.||dot(p,sEnd.xyz)+sEnd.w>-30.) return vec3(0.,0.,1e9);
   if(two==0) p+=up*sGap.w; vec3 e=aBox.xyz*vec3(turn,1.,1.)*big; p+=ta*e.x+tb*e.y+up*e.z; int f=int(aBox.w+.5); at.z=float(h&1023u)+1.+1100.*float(f); at.w=5.;
   if(f==0) at.xy=e.xy+20.; else if(f<3){ n=ta*(f==1?turn:-turn); ta=tb; tb=up; at.xy=e.yz+20.; } else { n=f==3?tb:-tb; tb=up; at.xy=e.xz+20.; }
   return p; }
+)";
+    static constexpr const char* kFit=R"(
+layout(location=0) in vec4 aBox; out vec3 vP,vN,vTa,vTb; out vec4 vAt;
+vec3 fit(out vec3 n,out vec3 ta,out vec3 tb,out vec4 at){
+  int i=gl_InstanceID*3; vec3 up=sBands[i+1].xyz, x=sBands[i+2].xyz, y=cross(up,x); float c=floor(aBox.w), a=c*.09817477, r=(aBox.w-c-.5)/.96*3.14159265; vec3 o=x*cos(a)+y*sin(a); n=o*cos(r)+up*sin(r); ta=y*cos(a)-x*sin(a); tb=cross(n,ta);
+  vec2 q=vec2(aBox.y*cos(a)-aBox.x*sin(a),aBox.z*cos(r)-(aBox.x*cos(a)+aBox.y*sin(a))*sin(r)); at=vec4(q+3.*sBox.x,37.+13.*c+float(gl_VertexID/4%7)*31.,5.); return sBands[i].xyz+x*aBox.x+y*aBox.y+up*aBox.z; }
 )";
     // From afar: zones between bright parallels, cut into tall panels of many widths, some of them into fields of small ones; at night rows of lamps. Near by a
     // square is cut into sixteen plates, each of them again, down to what a pixel sees.
@@ -459,10 +540,11 @@ float rows(float lat,float lon,float px,int way,float busy,float k_){
   return k.x*k.y*(.22+1.9*b*b*b*b)*(.45+1.1*sPart(h,4)*sPart(h,4)); }
 void main(){
   int s=int(sBand.w+.5); float R0=sLook.z; vec3 P=vP+aEye.xyz, X=vec3(dot(vP,sCut[0].xyz)+sCut[0].w,dot(vP,sCut[1].xyz)+sCut[1].w,dot(vP,sCut[2].xyz)+sCut[2].w); bool boxy=vAt.z>0.;
-  if(!boxy){ if(s==0&&(abs(X.x)<sGap.x||abs(X.y)<sGap.y||X.z>sGap.z)) discard; if(s>=4&&s<=6&&abs(X.x)<sGap.x) discard;
-    if((s==2||s==3)&&abs(X.y)<sGap.y&&vAt.y-sSpan.x<sGap.w) discard; }
+  float Xe=dot(vP,sEnd.xyz)+sEnd.w; int kind_=s==9?int(sBox.z+.5):-1, pl=s==9?(kind_==0?8:kind_==1?0:4):s;      // pl: whose shade it stands in
+  if(!boxy){ if(s==0&&(abs(X.x)<sGap.x||(abs(X.y)<sGap.y&&Xe<0.)||X.z>sGap.z)) discard; if(s>=4&&s<=6&&(abs(X.x)<sGap.x||Xe>0.)) discard;
+    if((s==2||s==3)&&Xe<0.&&abs(X.y)<sGap.y&&vAt.y-sSpan.x<sGap.w) discard; }
   float dist=length(vP); vec3 d=vP/dist, V=-d, N0=normalize(vN), up=normalize(P), S=aTo.xyz; float nv=abs(dot(N0,V)), flat_=dist*sLook.x, px=flat_/sqrt(max(nv,.03));
-  float tint=0., seam=0., rough=1.; vec2 bend=vec2(0.); vec3 lamp=vec3(0.), pool=vec3(0.); const vec3 warm=vec3(1.,.86,.62), cold=vec3(.80,.91,1.);
+  float tint=0., seam=0., rough=1., home=0.; vec3 hue=vec3(.985,1.,.975); vec2 bend=vec2(0.); vec3 lamp=vec3(0.), pool=vec3(0.); const vec3 warm=vec3(1.,.86,.62), cold=vec3(.80,.91,1.);
   float lat=asin(clamp(X.x/R0,-1.,1.)), lon=atan(dot(P,sT.xyz),dot(P,sR.xyz))+sLook.w; vec2 pq=vec2(flat_/max(abs(dot(V,normalize(cross(sCut[0].xyz,up)))),.0)*0.+px,px);
   // ---- the ball: s==0, the ground and what stands on it take the same panels
   if(s==0){
@@ -471,7 +553,7 @@ void main(){
     float nA=max(floor(360./9.*mid),4.), nB=floor(360./2.6*mid), nC=floor(360./.85*mid), nD=floor(360./.26*mid);
     vec3 A=panel(round_*nA,nA,zone_), B=panel(round_*nB,nB,zone_+40), C=panel(round_*nC,nC,zone_+80), D=panel(round_*nD,nD,zone_+120); float wA=far_/nA, wB=far_/nB, wC=far_/nC, wD=far_/nD;
     uint a=sKey(int(A.x),zone_,2), b=sKey(int(B.x),zone_,3), c=sKey(int(C.x),zone_,4), e=sKey(int(D.x),zone_,5); float sB=1.-smoothstep(.3,1.2,px/wB), sC=1.-smoothstep(.25,.9,px/wC), sD=1.-smoothstep(.25,.9,px/wD);
-    if(bare){ tint+=.34+(sPart(a,0)-.5)*.10+(sPart(c,0)-.5)*.10*sC; seam=max(seam,edge(A.y*wA,60.,px)*.5); }
+    if(bare){ tint+=.34+(sPart(a,0)-.5)*.08+(sPart(c,0)-.5)*.10*sC; seam=max(seam,edge(A.y*wA,60.,px)*.5); }
     else {
       bool field=sPart(a,0)<.55, light=sPart(b,0)<.24; tint+=(field?-.20:-.04)+(sPart(a,1)-.5)*.14;
       if(light) tint+=.40*sB; else { tint+=(sPart(b,1)-.5)*.20*sB; tint+=(sPart(c,1)<.16?.36:(sPart(c,2)-.5)*.20)*sC; tint+=(sPart(e,0)-.5)*(field?.44:.20)*sD; }
@@ -479,16 +561,22 @@ void main(){
       // Some strips are cut across, at uneven heights, a few of them many times.
       if(!light){ uint q=sPart(c,3)<.5?c:b; float many=sPart(q,4)<.35?3.+floor(sPart(q,5)*4.):sPart(q,4)<.62?9.+floor(sPart(q,5)*12.):1.; if(many>1.5){ vec3 H=panel(v*many,1e4,int(sPart(q,6)*3000.)+200); float tall_=(hi-lo)*.01745329*R0/many, sH=1.-smoothstep(.3,1.,px/tall_); tint+=(sPart(sKey(int(H.x),int(q&4095u),6),0)-.5)*.26*sH; seam=max(seam,edge(H.y*tall_,40.,px)*.55*sH); } }
     }
-    if(!boxy){ float bright=(z==0||z>0)?edge(line,420.,px):0.; tint=mix(tint,.62,bright*.85); seam=max(seam*(1.-bright),edge(abs(line-300.),60.,px)*.55); }
-    float busy=(.10+.34*sPart(a,3)*sPart(a,3)+.10*sPart(b,3))*(bare?.3:1.);
-    if(!boxy) lamp+=mix(warm,cold,step(.55,sPart(c,5)))*((rows(lat,lon,px,0,busy,1.)+rows(lat,lon,px,1,busy*.35,1.))*mix(3.,1.,smoothstep(60.,300.,px))+(px<45.?(rows(lat,lon,px,0,busy,.2)+rows(lat,lon,px,1,busy*.5,.2))*1.6*(1.-smoothstep(20.,45.,px)):0.));
+    if(!boxy){ float bright=(z==0||z>0)?edge(line,420.,px):0.; tint=mix(tint,.50,bright*.80); seam=max(seam*(1.-bright),edge(abs(line-300.),60.,px)*.55); }
+    // The hue of the paint goes from panel to panel, colder in the north; and no two lie in one plane, so where the Sun is low some are lit and others not yet.
+    hue=mix(vec3(.965,1.,.84),vec3(.955,1.,1.01),clamp(.42+.95*sin(lat)+(sPart(a,9)-.5)*.25+(sPart(b,9)-.5)*.35,0.,1.)); hue=mix(hue,vec3(1.03,1.,.90),.4*step(.90,sPart(b,10))); { float off=smoothstep(3.,60.,px); bend.x+=((sPart(a,8)-.5)*.03+(sPart(b,8)-.5)*.045*sB+(sPart(c,8)-.5)*.06*sC+(sPart(e,8)-.5)*.08*sD)*off; bend.y+=(sPart(b,11)-.5)*.05*off; }
+    // Where people live: whole districts of windows.
+    { vec2 q=vec2(fract(round_)*46.,deg*.21+(north?0.:40.)); home=smoothstep(.56,.72,haze2(q,77)*.7+haze2(q*2.7,78)*.3)*(bare?.4:1.); }
+    float where_=smoothstep(.30,.68,haze2(vec2(fract(round_)*31.,deg*.13+(north?0.:40.)),76)*.65+haze2(vec2(fract(round_)*97.,deg*.4+(north?0.:40.)),75)*.35), busy=.42*home+(.15+1.35*where_)*(.08+.34*sPart(a,3)*sPart(a,3)+.10*sPart(b,3))*(bare?.3:1.);
+    if(!boxy) lamp+=mix(warm,cold,step(.55+.3*home,sPart(c,5)))*((rows(lat,lon,px,0,busy,1.)+rows(lat,lon,px,1,busy*.20,1.))*mix(3.,1.,smoothstep(60.,300.,px))+(px<45.?(rows(lat,lon,px,0,busy,.2)+rows(lat,lon,px,1,busy*.5,.2))*1.6*(1.-smoothstep(20.,45.,px)):0.));
+    // rows of lamps along some of the bright parallels, in stretches
+    if(!boxy&&line<700.&&z>0&&haze2(vec2(fract(round_)*19.,float(zone_)),79)>.52){ float n=floor(4200.*mid), x=fract(round_)*n, i=floor(x); uint h=sKey(int(i),zone_+60,9); float size=clamp(px*.55,2.5,400.); vec2 k=1.-smoothstep(vec2(size*.55),vec2(size*1.15),abs(vec2((x-i-.5)*120.,line-60.-160.*sPart(h,1)))); lamp+=warm*k.x*k.y*step(sPart(h,0),.5)*(.3+1.2*sPart(h,2)*sPart(h,2)); }
     // the edge of the great trench: a dense line of lamps on both sides
-    float w=abs(X.x)-sGap.x; if(!boxy&&w<900.){ float n=3600., x=fract(round_)*n, i=floor(x); uint h=sKey(int(i),north?1:0,9); float size=clamp(px*.55,2.5,400.); vec2 k=1.-smoothstep(vec2(size*.55),vec2(size*1.15),abs(vec2((x-i-.5)*140.,w-120.-500.*sPart(h,1)*sPart(h,1)))); lamp+=warm*k.x*k.y*step(sPart(h,0),.30)*(.2+1.3*sPart(h,2)*sPart(h,2)); }
+    float w=abs(X.x)-sGap.x; if(!boxy&&w<900.){ float n=3600., x=fract(round_)*n, i=floor(x); uint h=sKey(int(i),north?1:0,9); float size=clamp(px*.55,2.5,400.); vec2 k=1.-smoothstep(vec2(size*.55),vec2(size*1.15),abs(vec2((x-i-.5)*140.,w-120.-500.*sPart(h,1)*sPart(h,1)))); lamp+=warm*k.x*k.y*step(sPart(h,0),.30)*(.2+1.3*sPart(h,2)*sPart(h,2))*mix(1.,.10,smoothstep(40.,110.,px)); }
   }
   if(boxy){ uint g=sMix(uint(vAt.z+.5)%1100u); tint+=((sPart(g,3)-.5)*.40-.36*step(.86,sPart(g,8))+.18*step(sPart(g,8),.12))*(vAt.w>7.5&&vAt.w<20.?.40:1.); }      // every part has its own grey, a few are dark
   // ---- the great trench: dark, crossed by bridges, its walls full of bays and lamps
   if(s>=1&&s<=3){ float n=3600., x=fract(lon*.159154943)*n, i=floor(x), b=vAt.y+sSpan.w*0.; uint h=sKey(int(i),s,11);
-    float y=s==1?X.x+sGap.x:vAt.y-sSpan.x, row=s==1?280.:200., j=floor(y/row); uint g=sKey(int(i),s*32+int(j),12); float size=clamp(px*.55,2.,400.); vec2 k=1.-smoothstep(vec2(size*.55),vec2(size*1.15),abs(vec2((x-i-.2-.6*sPart(g,1))*139.6,y-(j+.2+.6*sPart(g,2))*row))); if(!boxy) lamp+=mix(warm,cold,step(.5,sPart(g,3)))*k.x*k.y*step(sPart(g,0),.35)*(.3+1.5*sPart(g,4)*sPart(g,4));
+    float y=s==1?X.x+sGap.x:vAt.y-sSpan.x, row=s==1?280.:200., j=floor(y/row); uint g=sKey(int(i),s*32+int(j),12); float size=clamp(px*.55,2.,400.); vec2 k=1.-smoothstep(vec2(size*.55),vec2(size*1.15),abs(vec2((x-i-.2-.6*sPart(g,1))*139.6,y-(j+.2+.6*sPart(g,2))*row))); if(!boxy) lamp+=mix(warm,cold,step(.5,sPart(g,3)))*k.x*k.y*step(sPart(g,0),.35)*(.3+1.5*sPart(g,4)*sPart(g,4))*mix(1.,s==1&&abs(X.x)<260.?2.2*step(.32,haze2(vec2(fract(lon*.159154943)*90.,1.),74)):.05,smoothstep(40.,110.,px));      // from afar one broken line
     float m=floor(x/40.), f=(x/40.-m)*40.*139.6; uint q=sKey(int(m),0,13); if(s==1&&!boxy) tint+=.9*edge(abs(f-1500.-2500.*sPart(q,0)),120.+120.*sPart(q,1),px)*step(sPart(q,2),.7);
     tint-=.30; }
   // The opening of a hangar in the floor of the great trench (Deck.h): lit from within, a line of lamps round it; near by DeckLayer.h shows the room itself.
@@ -505,8 +593,8 @@ void main(){
   if(boxy){ seed=sMix(uint(vAt.z+.5)*2654435761u); size=sBox.x*.5; p=vAt.xy/size; }
   else { float b=vAt.y+sBand.x, j=floor(b/3200.); int band=int(j+sBand.y+(j<0.?-.5:.5)); vec4 B=sBands[clamp(band-int(sBand.z),0,79)]; float a=vAt.x*B.x+B.y, i=floor(a/3200.), column=mod(i+B.z,B.w);
     seed=sMix(uint(int(column+.5))*73856093u^uint(band+4096)*19349663u^uint(s*8+7)*83492791u); size=3200.; p=vec2(a-i*3200.,b-j*3200.)/size; }
-  bool side_=boxy&&mod(floor(vAt.w+.5),2.)>.5, dish_=s>=7, level_=!boxy&&(s==0||s==1||s==4)||boxy&&dot(vN,up)>.7;      // floors and roofs have few lamps, walls many
-  float thin=s>=4&&s<=6?1.:0.;
+  bool side_=boxy&&mod(floor(vAt.w+.5),2.)>.5, dish_=s==7||s==8, level_=!boxy&&(s==0||s==1||s==4)||boxy&&dot(vN,up)>.7;      // floors and roofs have few lamps, walls many
+  float thin=pl>=4&&pl<=6?1.:0.;
   for(int l=0;l<9;l++){
     float seen=1.-smoothstep(.12,.45,px/size); if(seen<=0.) break; float big=!boxy&&size>300.?(dish_||s==0?0.:.5):1.;
     // Bodies stand there as far as crowd() lays them: relief is painted only past that, and on the sides of blocks, where none stand.
@@ -516,9 +604,9 @@ void main(){
     // One plate in the square, its edges on eighths of it.
     vec2 lo=floor(vec2(sPart(h,0),sPart(h,1))*4.)*.125, hi=1.-floor(vec2(sPart(h,2),sPart(h,3))*4.)*.125; vec2 e=min(q-lo,hi-q)*size; float m=min(e.x,e.y), soft=max(px*.75,size*.002), in_=smoothstep(-soft,soft,m), rise=sPart(h,4)-.35, calm=dish_?.35:1.;
     tint+=((sPart(h,5)-.5)*in_*.44+(sPart(h,6)-.5)*.14)*seen*big*calm*mix(side_||size>40.?.12:.03,size<.5?.35:size<60.?.6:1.,drawn);
-    float ridge=max(size*.010,px*1.2), on=(1.-smoothstep(ridge*.5,ridge,abs(m)))*min(size*.010/px,1.)*seen*big*calm*drawn; vec2 way=e.x<e.y?vec2(q.x-lo.x<hi.x-q.x?-1.:1.,0.):vec2(0.,q.y-lo.y<hi.y-q.y?-1.:1.); bend+=way*on*sign(rise)*.8;
+    float ridge=max(size*.010,px*1.2), on=(1.-smoothstep(ridge*.5,ridge,abs(m)))*min(size*.010/px,1.)*seen*big*calm*drawn; vec2 way=e.x<e.y?vec2(q.x-lo.x<hi.x-q.x?-1.:1.,0.):vec2(0.,q.y-lo.y<hi.y-q.y?-1.:1.); bend+=way*on*sign(rise)*(s==0&&!boxy?mix(.8,.12,smoothstep(3.,16.,px)):.8);
     if(size<60.){ vec2 g=min(q,1.-q)*size; seam=max(seam,edge(min(g.x,g.y),size*.008,px)*seen*.5*calm*drawn); }
-    if(!dish_&&size<900.&&sPart(h,7)>(thin>0.?.985:level_?.975:.90)){ vec2 at=vec2(.2)+.6*vec2(sPart(h,8),sPart(h,9)), half_=size>9.?vec2(min(size*.004,1.6),min(size*.002,.8)):vec2(.12,.05)*min(size,3.); if(sPart(h,10)>.5) half_=half_.yx; float row=sPart(h,11)>.6?3.:0.;
+    if(!dish_&&size<900.&&sPart(h,7)>(thin>0.?.985:level_?.975:s==0?.88-.48*home*step(size,60.):.90)){ vec2 at=vec2(.2)+.6*vec2(sPart(h,8),sPart(h,9)), half_=size>9.?vec2(min(size*.004,1.6),min(size*.002,.8)):vec2(.12,.05)*min(size,3.); if(sPart(h,10)>.5) half_=half_.yx; float row=sPart(h,11)>.6?3.:0.;
       vec2 z=(q-at)*size, step_=half_*5.; if(row>0.) { if(half_.x>half_.y) z.x-=clamp(round(z.x/step_.x),-row,row)*step_.x; else z.y-=clamp(round(z.y/step_.y),-row,row)*step_.y; }
       vec2 r=max(half_,vec2(px*.55)), k=1.-smoothstep(r,r+px*.6,abs(z)); vec3 tone=mix(warm,cold,step(.7,sPart(h,12))); float near1=1.-smoothstep(.04,.16,px/min(half_.x,half_.y)); vec2 u=z/half_; float w=half_.x>half_.y?u.x:u.y, pane=abs(fract(w*2.)-.5), rim=max(abs(u.x),abs(u.y)); float glass=mix(1.,(1.-.88*smoothstep(.40,.46,pane))*(1.-.80*smoothstep(.80,.88,rim))*(.55+.35*sPart(h,13+int(floor(w*2.+2.)))+.25*(half_.x>half_.y?u.y:u.x)*.5),near1);
       lamp+=tone*(k.x*k.y*seen*.45*glass*(.10+.90*min(sqrt(half_.x*half_.y)/(px*.55),1.)));
@@ -533,30 +621,34 @@ void main(){
     tint+=worn(q*.8,px*.8,s*7+9)*.10*near_; sheen=mix(.10,mix(.12,.45,kind*kind),near_); sharp=mix(20.,mix(14.,60.,kind),near_); }
   // ---- the dish: a flat ring, a groove, long sectors to the plate in the middle and the mouth of the beam in it
   float mouth=0., th=0., ring=0.; vec3 K=sCut[2].xyz; float edge_=1.5707963-asin(clamp(sGap.z/R0,-1.,1.));
+  if(s==9) th=acos(clamp(X.z/length(P),-1.,1.));
   if(s==8){ th=acos(clamp(X.z/length(P),-1.,1.)); float t=th/edge_, r=th*R0, across=length(P-K*X.z)+1e-3; vec3 u0=normalize(sCut[1].xyz-K*dot(sCut[1].xyz,K)), v0=cross(K,u0); float turn=atan(dot(P,v0),dot(P,u0)); ring=step(.88,t);
     float g=0., n=t>.88?36.:20.; vec3 A=panel(turn*.159154943*n+n,n,t>.88?401:400), B=panel(turn*.159154943*72.+72.,72.,t>.88?403:402); uint a=sKey(int(A.x),int(ring),14), b=sKey(int(B.x),int(ring),15); float w=6.2831853*r;
-    tint+=(ring>0.?.42:.16)+(sPart(a,0)-.5)*(ring>0.?.10:.16); if(t>.235){ g=edge(A.y*w/n,75.,px)*(ring>0.?.35:.95); float from_=.24+.5*sPart(b,1), to=from_+.05+.22*sPart(b,2); if(ring<1.&&sPart(b,0)<.5) g=max(g,edge(B.y*w/72.,60.,px)*step(from_,t)*step(t,to)*.8); if(ring<1.&&sPart(b,3)<.12) tint-=.12*step(from_,t)*step(t,to); }
-    float R1=edge_*R0; g=max(g,edge(abs(r-.872*R1),260.,px)*.95); g=max(g,edge(abs(r-.52*R1),50.,px)*.45); g=max(g,edge(abs(r-.243*R1),70.,px)*.7); g=max(g,edge(abs(r-.15*R1),45.,px)*.4); g=max(g,edge(abs(r-.985*R1),70.,px)*.4); seam=max(seam,g); mouth=1.-smoothstep(330.-px,330.+px,r); g=smoothstep(900.+px,900.-px,r)-mouth; tint-=g*.25;
+    tint+=(ring>0.?.42:.16)+(sPart(a,0)-.5)*(ring>0.?.10:.16); if(t>.235){ g=edge(A.y*w/n,40.,px)*.28; { vec3 C=panel(turn*.159154943*300.+300.,300.,404); tint+=((sPart(b,4)-.5)*.10+(sPart(sKey(int(C.x),int(ring)+int(t*4.),16),0)-.5)*.10)*(1.-smoothstep(60.,240.,px)); } float from_=.24+.5*sPart(b,1), to=from_+.05+.22*sPart(b,2); if(ring<1.&&sPart(b,0)<.5) g=max(g,edge(B.y*w/72.,30.,px)*step(from_,t)*step(t,to)*.22); if(ring<1.&&sPart(b,3)<.12) tint-=.12*step(from_,t)*step(t,to); }
+    float R1=edge_*R0; g=max(g,edge(abs(r-.872*R1),260.,px)*.95); g=max(g,edge(abs(r-.52*R1),40.,px)*.22); g=max(g,edge(abs(r-.243*R1),60.,px)*.5); g=max(g,edge(abs(r-.15*R1),45.,px)*.3); g=max(g,edge(abs(r-.985*R1),50.,px)*.3); seam=max(seam,g); mouth=1.-smoothstep(330.-px,330.+px,r); g=smoothstep(900.+px,900.-px,r)-mouth; tint-=g*.25;
     // the slope of its form, finer than the sheet is cut
     float s1=1.; seam=max(seam,edge(abs(t-.88)*edge_*R0,170.,px)*.9); vec3 out_=normalize(P-K*X.z), al=normalize(out_*cos(th)-K*sin(th)); float slope=0.; { float a1=edge_, u=t/.88, c0=cos(th); float plane=R0*cos(a1)*sin(th)/(c0*c0), dd=t>.88?0.:t<.235?-.10*t/(.235*.235):1.94*u/.88; slope=(plane+sSlope.w*dd/a1)/R0; } if(s1>0.) N0=normalize(normalize(P)-al*slope); }
   vec3 N=normalize(N0+(normalize(vTa)*bend.x+normalize(vTb)*bend.y)*(dish_?.4:1.));
   // The sun: the ball itself, the walls of the trenches and the edge of the dish count as forms, blocks throw theirs into the maps.
-  float R=R0, r=length(P), hang=sqrt(max(2.*(r-R)/R,0.)), sun=smoothstep(-.004,.004,dot(up,S)+hang);
-  if(s>=1&&s<=6){ int k=s>=4?1:0; vec3 K=sCut[k].xyz, side=P-K*dot(P,K); float rho=length(side), W=k==0?sGap.x:sGap.y, depth=sqrt(R*R-W*W)-rho, sr=dot(S,side/rho), sk=dot(S,K), x=dot(P,K); depth=max(depth,0.); float t=depth/max(sr,1e-4), miss=W-abs(x+sk*t); if(abs(x)<W+.5) sun*=sr<=0.?1.-smoothstep(0.,.5,depth):smoothstep(-.004*t-.05,.004*t+.05,miss); }
-  if(s>=7){ // out over the plane of the ring: inside the groove, or into its edge
+  float R=R0, r=length(P), hang=sqrt(max(2.*(r-R)/R,0.)), sun=smoothstep(-.004,.004+(s==0?.05*smoothstep(3.,60.,px):0.),dot(up,S)+hang);
+  if(pl>=1&&pl<=6){ int k=pl>=4?1:0; vec3 K=sCut[k].xyz, side=P-K*dot(P,K); float rho=length(side), W=k==0?sGap.x:sGap.y, depth=sqrt(R*R-W*W)-rho, sr=dot(S,side/rho), sk=dot(S,K), x=dot(P,K); depth=max(depth,0.); float t=depth/max(sr,1e-4), miss=W-abs(x+sk*t); if(abs(x)<W+.5) sun*=sr<=0.?1.-smoothstep(0.,.5,depth):smoothstep(-.004*t-.05,.004*t+.05,miss); }
+  if(pl>=7){ // out over the plane of the ring: inside the groove, or into its edge
     float e=dot(S,K), z0=sGap.z-sLine.w, t=(z0-X.z)/max(e,1e-4); vec3 Q=P+S*t; float in_=sin(edge_*.88)/sin(edge_)*sqrt(R*R-sGap.z*sGap.z), rq=length(Q-K*dot(Q,K)), soft=max(px,40.); sun=smoothstep(0.,.02,e); if(ring<1.) sun*=1.-smoothstep(in_-soft,in_+soft,rq);
     float zp=z0-sSlope.w*(.97*.928687-.02), tp=(zp-X.z)/max(e,1e-4); vec3 M=P+S*tp; if(tp>0.&&th>edge_*.24) sun*=smoothstep(edge_*.235*R0-soft,edge_*.235*R0+soft,length(M-K*dot(M,K))); }
-  float ns=dot(N,S); if(ns>0.&&sun>0.&&s<7) sun*=sunMaps(vP/sT.w,normalize(vN),1.);
-  float a=clamp(.36*(1.+tint),.05,.75)*(1.-.72*seam)*(s>=1&&s<=3?.70:s>=4&&s<=6?.72:s==0?mix(.80,.95,smoothstep(20.,250.,px)):.95); vec3 base=a*vec3(.915,1.,1.085); base=mix(base,ringed.rgb*.62,ringed.w); lamp+=ringed.rgb*ringed.w*.9; vec3 E=aSun.rgb;
+  float ns=dot(N,S); if(ns>0.&&sun>0.&&(s<7||s==9)) sun*=sunMaps(vP/sT.w,normalize(vN),1.);
+  float a=clamp(.36*(1.+tint),.05,.75)*(1.-.72*seam)*(pl>=1&&pl<=3?.70:pl>=4&&pl<=6?.72:pl==0?mix(.80,.95,smoothstep(20.,250.,px)):.95); vec3 base=a*(kind_==3?mix(1.,.16,smoothstep(3.,14.,Xe)):1.)*vec3(.915,1.,1.085)*hue; base=mix(base,ringed.rgb*.62,ringed.w); lamp+=ringed.rgb*ringed.w*.9; vec3 E=aSun.rgb;
   vec3 H=normalize(V+S); float sh=pow(max(dot(N,H),0.),sharp)*(sharp+8.)*.0119*sheen*rough; vec3 L=(base*.3183*max(ns,0.)+sh*max(ns,0.))*E*sun;
   // No air and no sky: what the Sun does not reach is black, but for the lamps and what they light round themselves.
   // Metal gives back what it faces: in a trench the other wall, where the Sun stands on it. The only light in the shade but the lamps.
-  if(s>=1&&s<=6){ int k=s>=4?1:0; vec3 K=sCut[k].xyz, R1=reflect(d,normalize(mix(vN,N,.6))); float W=k==0?sGap.x:sGap.y, x=dot(P,K), rk=dot(R1,K), g=rk<0.?-1.:1., tt=(W-x*g)/max(abs(rk),.02); vec3 Q=P+R1*tt, side=Q-K*dot(Q,K); float rho=length(side), depth=sqrt(R*R-W*W)-rho, face=dot(S,K)*-g, sr=dot(S,side/rho);
+  if(pl>=1&&pl<=6){ int k=pl>=4?1:0; vec3 K=sCut[k].xyz, R1=reflect(d,normalize(mix(vN,N,.6))); float W=k==0?sGap.x:sGap.y, x=dot(P,K), rk=dot(R1,K), g=rk<0.?-1.:1., tt=(W-x*g)/max(abs(rk),.02); vec3 Q=P+R1*tt, side=Q-K*dot(Q,K); float rho=length(side), depth=sqrt(R*R-W*W)-rho, face=dot(S,K)*-g, sr=dot(S,side/rho);
     float D=k==0?W*1.43:sGap.w, own_=sqrt(R*R-W*W)-length(P-K*x), low=0.;
     if(depth>D&&sr>0.){ low=1.; tt*=clamp((D-own_)/max(depth-own_,1e-3),0.,1.); Q=P+R1*tt; side=Q-K*dot(Q,K); depth=D; face=sr; }
     if(depth>0.&&face>0.&&sr>0.){ float over=depth/max(sr,1e-3)*abs(dot(S,K)), lit=low>.5?1.-smoothstep(W*.85,W,abs(dot(Q,K)+dot(S,K)/max(sr,1e-3)*D)):1.-smoothstep(W*1.8,W*2.,over); vec2 q=vec2(atan(dot(Q,sT.xyz),dot(Q,sR.xyz))*R,depth); float n=W<200.?.09:.012, tone=.35+.9*haze2(q*vec2(n,n*2.),301)*haze2(q*n*5.,302)*1.6; float f=.05+sheen*.35+.7*pow(1.-nv,4.); L+=E*.3183*.36*tone*face*lit*f*(1.-.7*seam)*vec3(.955,1.,1.045); } }
+  if(kind_==0) L+=base*.3183*E*.16*sun*(.6+.4*dot(N,sCut[2].xyz));      // the bowl round them throws the light back
+  // Two floods at the main port light the end of the narrow trench.
+  if(thin>0.&&Xe>-170.) for(int i=0;i<2;i++){ vec3 q=sDoor[3].xyz+sCut[1].xyz*(i==0?-26.:26.)+up*60.+sEnd.xyz*20.4-vP; float dd=dot(q,q), l=sqrt(dd); L+=base*vec3(.92,1.,1.04)*dot(E,vec3(.3333))*(.05*2500./(dd+40.)*max(dot(N,q/l),0.)*pow(max(1.-dd/28900.,0.),2.)); if(l<2.2) lamp+=cold*3.; }
   L+=mix(base,vec3(.30,.33,.36)*(1.-.5*seam),.75)*pool*dot(E,vec3(.3333)); L+=base*torchLight(vP,N);
-  L+=lamp*dot(E,vec3(.3333))*(.006+(s>=4&&s<=6?.20:.085)*(1.-sun*step(0.,ns)));
+  L+=lamp*dot(E,vec3(.3333))*(.006+(thin>0.?.20:.085)*(1.-sun*step(0.,ns)));
   if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=vec3(0.);
   L*=1.-.93*mouth; o=vec4(rtsEncodeScene(L),1.); }
 )";
