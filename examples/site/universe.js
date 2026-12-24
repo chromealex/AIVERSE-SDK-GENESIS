@@ -8,7 +8,7 @@
 // world/world.js (Cosmos.h); what is measured and what is not: docs/cosmos.md.
 (() => {
 'use strict';
-const T = window.T, V = window.GENESIS_V || '', C = window.GenesisCosmos, box = document.querySelector('#top'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const T = window.GENESIS_FILM_TONGUE || window.T.tongue(), V = window.GENESIS_V || '', C = window.GenesisCosmos, box = document.querySelector('#top'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sound = window.GenesisUniverseSound, voice = window.GenesisUniverseVoice, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), icon = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 // ---- the chapters: [years since the beginning, where the picture comes from, title, text] ------------------------
@@ -103,6 +103,7 @@ const figure = (e, t) => { if (e.told === t) return; e.told = t; e.replaceChildr
 function words(all) {
   const m = C.moment(s), c = chapter(s), q = view.cosmoState;
   if (all) {
+    el.lang = T.code; el.style.fontFamily = T.face();
     set($('.shut span'), T('Закрыть')); $('.shut').setAttribute('aria-label', T('Закрыть')); set($('.worlds'), T('Смотреть планеты')); set($('.mine'), T('Собрать свою систему')); set($('.sunmark span'), T('Солнце')); set($('.quiet'), T('Нажмите, чтобы включить звук'));
     input.setAttribute('aria-label', T('Время от начала Вселенной')); el.setAttribute('aria-label', T('История Вселенной')); $('.ticks').querySelectorAll('i').forEach((i, n) => { i.title = CHAPTERS[n + 1].words()[0]; }); told = null;
   }
@@ -281,7 +282,7 @@ async function open(at = 0, curtain = null) {
   try { view = await scene(); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) (part(), view.cosmos(false)); return false; } } catch (x) { if (me === opening) leave(); throw x; }
   view.roam(); s = 0; tick.x = -1; seek(at); view.moment(C.moment(s), 0);
   if (at < 1) { await voice.ready(); if (me !== opening) return false; }      // the teller begins with the picture
-  if (curtain && curtain.said) { while (!curtain.read) { await wait(60); if (me !== opening) return false; } curtain.hush(); await wait(calm ? 0 : 900); if (me !== opening) return false; }
+  if (curtain && curtain.said) { while (!curtain.read) { await wait(60); if (me !== opening) return false; } curtain.hush(); if (at < 1) await voice.ready(); if (me !== opening) return false; await wait(calm ? 0 : 900); if (me !== opening) return false; }
   then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(at < C.END - 1 && (!calm || !!curtain), true); words(true); el.classList.remove('dark'); if (curtain) curtain.lift(calm ? 0 : 500); $('.run').focus({ preventScroll: true }); return true;
 }
 function leave() { opening++; visit = null; voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
@@ -296,6 +297,6 @@ async function onward() {
 // The canvas as it is, while its picture still stands: only between the drawing of a frame and its end.
 const photo = () => new Promise(ok => { const c = document.querySelector('#top .sky canvas'), g = document.createElement('canvas'); let left = 6; if (!c) return ok(null); g.className = 'universe-still'; g.width = c.width; g.height = c.height; const p = g.getContext('2d', { willReadFrequently: true });
   const take = () => { p.drawImage(c, 0, 0); const d = p.getImageData(g.width >> 1, g.height >> 1, 8, 8).data; if (d.some((v, i) => i % 4 < 3 && v > 8)) return ok(g); if (--left) requestAnimationFrame(take); else ok(null); }; requestAnimationFrame(take); });
-T.onchange(() => { if (!el.hidden && view) words(true); }, 2);
+T.onchange(() => { if (!el.hidden && view) words(true); });
 window.GenesisUniverse = { open, close, quit() { if (el.hidden) return; if (view) (part(), view.cosmos(false)); leave(); }, seek(q) { play(false); seek(q); }, onward, get s() { return s; }, get on() { return !el.hidden; }, get playing() { return playing; }, get visit() { return visit; }, chapters: CHAPTERS };
 })();
