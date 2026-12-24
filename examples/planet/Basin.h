@@ -36,6 +36,9 @@ public:
     std::array<double,2> plan(Vec d) const { if (dot(d,at_)<.9) return {1e9,1e9}; const Vec q=d*(1/dot(d,at_))-at_; return {dot(q,east_)*R_,dot(q,north_)*R_}; }
     /// Height of the floor over the radius: what is built there stands on it.
     double base() const { return base_; }
+    /// The floor over that height, metres at a place of the plan: a hill under the stronghold, long slopes down to the way out. The town counts its houses' feet from it (world/ShellTown.h).
+    static constexpr double kHillX=-560, kHillY=330;
+    static double lie(double x, double y) { const double q=std::hypot(x-kHillX,y-kHillY)/470; return 24*std::exp(-q*q)+2.2*std::sin(x/310+.4)*std::cos(y/270); }
 
 private:
     static constexpr double kCoarse=1500;
@@ -75,7 +78,7 @@ private:
         // The way out: a winding cleft whose floor is the floor of the bowl.
         const double gx=std::cos(kGate), gy=std::sin(kGate), along=x*gx+y*gy, off=std::fabs(y*gx-x*gy+120*std::sin(along/520.)*ramp(1200,2200,along)+26*wave(x,y,340,10)), cleft=along>0 ? 1-ramp(kStreet,kStreet+110,off) : 0;
         tall=std::max(0.,tall)*(1-cleft);
-        const double inside=1-ramp(500,2900,in), floor=base_+3.5*wave(x,y,900,11)+1.1*wave(x,y,240,12)*seen(240,step), level=mix(land,floor,std::max(inside,cleft*(1-ramp(3600,5600,along))));
+        const double inside=1-ramp(500,2900,in), floor=base_+lie(x,y), level=mix(land,floor,std::max(inside,cleft*(1-ramp(3600,5600,along))));
         // Broken rock lies at the foot, sand is blown up against the outer side.
         const double foot=ramp(-240,30,in)*(1-ramp(30,220,in))*(1-cleft), fall=foot*(22+16*wave(x,y,190,13)*seen(190,step)), drift=70*ramp(wide*.7,wide*1.5,in)*(1-ramp(wide*1.5,wide*1.5+1700,in))*(1-cleft)*(1-ramp(20,120,tall));
         const double rough=ramp(15,120,tall)*(7*std::fabs(wave(x,y,38,14))*seen(38,step)+2.6*std::fabs(wave(x,y,12,15))*seen(12,step)+.8*wave(x,y,4,16)*seen(4,step));

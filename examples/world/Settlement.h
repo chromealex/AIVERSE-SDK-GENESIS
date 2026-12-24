@@ -8,6 +8,7 @@
 #include "HamletKit.h"
 #include "Layer.h"
 #include "Shade.h"
+#include "ShellTown.h"
 #include "Suns.h"
 #include "TownForm.h"
 #include "engine/render/Shaders.h"
@@ -19,18 +20,20 @@
 namespace genesis::world {
 namespace gfx=aiverse::gfx;
 
-struct SettlementSpec { double lat=0, lon=0; float soil[3]{.47f,.315f,.185f}; };
+struct SettlementSpec { double lat=0, lon=0, turn=0; bool bowl=false;      // bowl: not the farm and its neighbours but the town of ShellTown.h in planet/Basin.h, turned by `turn` radians
+    float soil[3]{.47f,.315f,.185f}; };
 
 class Settlement final : public Layer {
 public:
     using Height=std::function<double(int body, Vec direction)>;        // of the ground over the radius, m; NaN while nobody knows
     static constexpr double kSeen=60000;
-    enum Which { kFarm, kCrawler, kTown, kSites };
+    enum Which { kFarm, kCrawler, kTown, kShells, kSites };
     Settlement(std::function<void()> sun, std::function<const Air*(int)> air, Height height, bool lean=false, bool paged=false) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), lean_(lean), paged_(paged) {}
     const char* name() const override { return "settlement"; }
     void set(int body, double radius, const SettlementSpec& s) {
         body_=body; spec_=s; radius_=radius; const auto f=planet::Sites::frame(s.lat,s.lon), t=planet::Sites::town(f,radius); const auto put=[&](Which w, const planet::Sites::Frame& o, double x, double y, double turn, double reach, double mx, double my) {
             auto& q=sites_[w]; const double c=std::cos(turn), k=std::sin(turn); q=Place{}; q.up=planet::normalize(o.up*radius+o.east*x+o.north*y); const Vec e=o.east*c+o.north*k; q.x=planet::normalize(e-q.up*planet::dot(e,q.up)); q.y=planet::cross(q.up,q.x); q.reach=reach; q.mark={mx,my}; };
+        for (auto& q:sites_) q=Place{}; if (s.bowl) { put(kShells,f,0,0,s.turn,1500,0,0); return; }
         const auto& c=planet::sites::kCrawler; put(kFarm,f,0,0,0,130,0,60); put(kCrawler,f,c[0],c[1],c[2]*planet::kPi/180,30,0,0); put(kTown,t,0,0,0,planet::sites::kTownReach*1.6,0,0);
     }
     int body() const { return body_; }
@@ -54,9 +57,9 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; share_=1; close_=1e300; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; bool made=false; double known=0, all=0;
-        for (int w=0;w<kSites;++w) { auto& s=sites_[w]; s.shown=false; const double off=planet::length(f.eye-s.up*planet::length(f.eye)), far=std::max(off,f.altitude); if (far>kSeen || (s.reach/std::max(far-s.reach,1.))<pixel*3) continue;
+        for (int w=0;w<kSites;++w) { auto& s=sites_[w]; s.shown=false; if (s.reach<=0) continue; const double off=planet::length(f.eye-s.up*planet::length(f.eye)), far=std::max(off,f.altitude); if (far>kSeen || (s.reach/std::max(far-s.reach,1.))<pixel*3) continue;
             ++all; if (s.forms.empty()) { if (made) continue; made=true; build(w); } if (!s.known) { std::size_t n=0; for (auto& form:s.forms) if (!form.points[0].valid() && n<3'000'000) n+=load(dev,form); s.known=!n; if (!s.known) continue; }
-            const double h=height_(body_,over(s,s.mark[0],s.mark[1])); if (std::isfinite(h) && (!s.stands || std::fabs(h-s.level)>.004)) { s.level=h; s.at=s.up*(radius_+h); s.moved=s.stands; s.stands=true; } if (!s.stands) continue;
+            const double h=height_(body_,over(s,s.mark[0],s.mark[1])); if (std::isfinite(h) && (!s.stands || std::fabs(h-(w==kShells ? planet::Basin::lie(0,0) : 0)-s.level)>.004)) { s.level=h-(w==kShells ? planet::Basin::lie(0,0) : 0); s.at=s.up*(radius_+s.level); s.moved=s.stands; s.stands=true; } if (!s.stands) continue;
             if (s.steps>1) { const Vec g=s.at+s.x*s.gate.x+s.y*s.gate.y+s.up*s.gate.z; const double d=planet::length(g-f.eye), was=s.open; if (d<s.gate.open) s.wide=true; else if (d>s.gate.shut) s.wide=false; s.open=std::clamp(was+(s.wide ? 1 : -1)*(!s.met ? 1. : std::min<double>(f.dt,.1)/kSwing),0.,1.); if (std::lround(was*(s.steps-1))!=std::lround(s.open*(s.steps-1))) s.moved=true; s.met=true; }
             ++known; s.shown=true; sort(s,f,pixel); }
         if (all>0) share_=known/all;
@@ -96,11 +99,11 @@ private:
     static constexpr int kBatch=96; static constexpr double kSwing=7;       // seconds a gate takes
     struct Made { gfx::BufferHandle points[2], index[2]; std::uint32_t count[2]{}; std::size_t bytes=0; camp::V mid; double size=1, until=250; std::vector<hamlet::Wall> walls; hamlet::Form form; int step=-1; };
     struct One { float x, y, z, turn, scale, seed; };
-    struct Place { Vec up, x, y, at; double reach=1, level=0; std::array<double,2> mark{}; bool known=false, stands=false, shown=false, moved=false; std::vector<Made> forms; std::vector<std::vector<One>> list; std::vector<std::array<std::vector<One>,2>> drawn; hamlet::Gate gate; int steps=0; double open=0; bool wide=false, met=false; bool now(const Made& m) const { return m.step<0 || m.step==int(std::lround(open*(steps-1))); } };
+    struct Place { Vec up, x, y, at; double reach=0, level=0; std::array<double,2> mark{}; bool known=false, stands=false, shown=false, moved=false; std::vector<Made> forms; std::vector<std::vector<One>> list; std::vector<std::array<std::vector<One>,2>> drawn; hamlet::Gate gate; int steps=0; double open=0; bool wide=false, met=false; bool now(const Made& m) const { return m.step<0 || m.step==int(std::lround(open*(steps-1))); } };
     struct Block { float right[4], ahead[4], up[4], at[4], soil[4], more[4], clip[16], one[kBatch][4], two[kBatch][4]; };
 
     void build(int w) {
-        auto& s=sites_[w]; hamlet::Site q=w==kFarm ? hamlet::farm() : w==kCrawler ? hamlet::crawler() : hamlet::town(); s.forms.resize(q.forms.size()); s.list.assign(q.forms.size(),{}); s.drawn.assign(q.forms.size(),{});
+        auto& s=sites_[w]; hamlet::Site q=w==kFarm ? hamlet::farm() : w==kCrawler ? hamlet::crawler() : w==kShells ? shelltown::town() : hamlet::town(); s.forms.resize(q.forms.size()); s.list.assign(q.forms.size(),{}); s.drawn.assign(q.forms.size(),{});
         for (std::size_t i=0;i<q.forms.size();++i) { auto& m=s.forms[i]; m.form=std::move(q.forms[i]); const auto& n=m.form.near; m.mid=(n.low+n.high)*.5; const auto h=(n.high-n.low)*.5; m.size=std::sqrt(camp::dot(h,h)); m.until=lean_ ? m.form.until*.5 : m.form.until; m.walls=m.form.walls; m.step=m.form.step; s.steps=std::max(s.steps,m.step+1); } s.gate=q.gate;
         unsigned seed=1; for (const auto& o:q.stands) { double z=o.z-(o.x*o.x+o.y*o.y)/(2*radius_); s.list[std::size_t(o.form)].push_back({float(o.x),float(o.y),float(z),float(o.turn*planet::kPi/180),float(o.scale),float(hamlet::dice(seed++,5)*100)}); }
     }
