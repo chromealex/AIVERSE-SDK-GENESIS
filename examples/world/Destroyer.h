@@ -139,8 +139,8 @@ public:
     bool look(const std::uint8_t* p, std::size_t size) { return form_.read(p,size); }
     /// What stands beside it throws the sun's light back at it. way: to it, axes of the body; share: of the sun's light on a face that looks there.
     void beside(Vec way, double share) { host_=way; share_=share; }
-    /// The rooms are drawn: their openings are left out and the ceilings that stood in for them go.
-    void open(bool on) { open_=on; }
+    /// The rooms are drawn: their openings are left out and the ceilings that stood in for them go. within: the eye is in one of them.
+    void open(bool on, bool within=false) { open_=on; within_=on && within; }
 
     /// Metres over the ball of its radius, along a line to its middle.
     double heightAt(Vec up) const { const double R=DestroyerForm::kRadius, t=form_.there() ? form_.hit(DestroyerForm::model(up*(R*1.1)),DestroyerForm::model(up*-1),R*1.2) : -1; return t<0 ? 0 : R*.1-t+DestroyerForm::kStands; }
@@ -243,7 +243,7 @@ private:
         const double tall=std::tan(double(f.camera.fovY)*.5), wide=tall*f.width/f.height; const auto v=f.camera.view(); Vec row[3]; for (int k=0;k<3;++k) row[k]=DestroyerForm::model(f.toBodyAxis({v.at(k,0),v.at(k,1),v.at(k,2)}));
         const Vec planes[4]={planet::normalize(row[0]-row[2]*wide),planet::normalize(row[0]*-1-row[2]*wide),planet::normalize(row[1]-row[2]*tall),planet::normalize(row[1]*-1-row[2]*tall)}; const auto of=[](const float* p) { return Vec{p[0],p[1],p[2]}; };
         int id=0; for (const auto& t:form_.facets()) {
-            ++id; const Vec o=of(t.at), U=of(t.u), V=of(t.v), N=of(t.n), d=e-o; const double h=planet::dot(d,N); if (h<-12) continue;
+            ++id; const Vec o=of(t.at), U=of(t.u), V=of(t.v), N=of(t.n), d=e-o; const double h=planet::dot(d,N); if (h<(within_ ? 0 : -12)) continue;
             const double a=planet::dot(d,U), b=planet::dot(d,V), scale=std::fabs(N.z)<.6 ? .3 : 1; double x0=1e30, y0=1e30, x1=-1e30, y1=-1e30; const int n=int(t.corners); for (int i=0;i<n;++i) { x0=std::min(x0,double(t.corner[i][0])); x1=std::max(x1,double(t.corner[i][0])); y0=std::min(y0,double(t.corner[i][1])); y1=std::max(y1,double(t.corner[i][1])); }
             const double off=std::sqrt(planet::dot(Vec{std::max({x0-a,a-x1,0.}),std::max({y0-b,b-y1,0.}),h},Vec{std::max({x0-a,a-x1,0.}),std::max({y0-b,b-y1,0.}),h})); if (off>kReach[0]) continue;
             const Vec m=o+U*((x0+x1)*.5)+V*((y0+y1)*.5)-e; const double r=std::hypot(x1-x0,y1-y0)*.5+12; if (std::any_of(std::begin(planes),std::end(planes),[&](Vec p) { return planet::dot(m,p)<-r; })) continue;
@@ -257,7 +257,7 @@ private:
         }
     }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; bool phone_, open_=false, drawn_=false; int body_=-1; Vec host_{1,0,0}; double share_=0; std::string error_;
+    std::function<void()> sun_; std::function<const Air*(int)> air_; bool phone_, open_=false, within_=false, drawn_=false; int body_=-1; Vec host_{1,0,0}; double share_=0; std::string error_;
     DestroyerForm form_; Head head_{}; std::vector<Sets> sets_; gfx::PipelineHandle shape_, cast_, blocks_; std::vector<gfx::ShaderHandle> shaders_; gfx::BufferHandle mesh_, order_, box_, boxOrder_; gfx::TextureHandle middles_;
 
     // dAxis: the model's axes in the scene. dEye: the eye, axes of the model; metres in a scene unit. dLook: where the camera looks; a pixel at a metre. dLens: depth from the

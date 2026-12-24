@@ -1,8 +1,11 @@
 // Stills of the warship (Destroyer.h) without a browser: the layer as the viewer draws it, in the light of one sun with one map for its shadow, before a black sky.
 //   genesis_destroyer_stills examples/world/destroyer.bin OUT.jpg EYEX EYEY EYEZ TOX TOY TOZ [SUNX SUNY SUNZ WIDTH HEIGHT]
 // Places in metres, axes of the model: bow +X, port +Y, up +Z. In the environment: PHONE=1; FOV=radians; GAIN=light of the picture; TIME=1: milliseconds of the card.
+// ROOMS=1: with the rooms behind the openings. ROOM=3: inside that room of ShipRooms.h, EYE and TO in its axes; DOORS=1: with the doors of its level open. LOOK=1: only builds all their programs.
 // On Windows it draws with the OpenGL of the system, elsewhere with EGL (docs/film-planets.md has the lines that build it).
 #include "Destroyer.h"
+#include "ShipLayer.h"
+#include "ShipWay.h"
 #include "Volume.h"
 #include "engine/gfx/gl/GLApi.h"
 #include <chrono>
@@ -49,7 +52,8 @@ int main(int argc, char** argv) {
     auto dev=card(); if (!dev) { std::fprintf(stderr,"no OpenGL\n"); return 77; }
     const bool phone=std::getenv("PHONE"); gw::Frame f; f.body=3; const int w0=int(arg(12,1280)), h0=int(arg(13,720)); f.width=w0*(phone ? 1 : 2); f.height=h0*(phone ? 1 : 2);
     using F=gw::DestroyerForm; const Vec eye{arg(3,0),arg(4,0),arg(5,0)}, to{arg(6,0),arg(7,0),arg(8,0)}, sun=gp::normalize(Vec{arg(9,.42),arg(10,-.62),arg(11,.66)});
-    f.eye=F::body(eye); const Vec back=gp::normalize(F::body(eye-to)), right=gp::normalize(gp::cross(Vec{0,1,0},back)), up=gp::cross(back,right); f.turn[0]=right; f.turn[1]=up; f.turn[2]=back;
+    const int room=int(env("ROOM",-1)); const auto place=[&](Vec p) { if (room<0) return F::body(p); const auto s=gw::ship::inShip(room,{p.x,p.y,p.z}); return Vec{s.x,s.y,s.z}; };
+    f.eye=place(eye); const Vec back=gp::normalize(f.eye-place(to)), right=gp::normalize(gp::cross(Vec{0,1,0},back)), up=gp::cross(back,right); f.turn[0]=right; f.turn[1]=up; f.turn[2]=back;
     f.radius=F::kRadius; f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},0)); f.camera.fovY=float(env("FOV",.62)); f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar; f.pixels=F::kRadius/std::max(gp::length(eye),1.)*f.height/(2*std::tan(double(f.camera.fovY)*.5));
 
     gw::CloudAir air; gw::AirModel none; none.rayleighPermille=none.miePermille=0; gw::Air sheets; std::array<float,116> frame{}; gfx::TextureHandle shade; const int S=4096;
@@ -66,9 +70,16 @@ int main(int argc, char** argv) {
       std::memcpy(&frame[0],clip.m,64); std::memcpy(&frame[16],f.sunClip.m,64); frame[73]=.5f; frame[74]=.5f; frame[77]=1; frame[79]=float(around*2/S*1.5/f.unit); }
     const auto depth=[&](int w, int h) { gfx::TextureDesc d; d.width=w; d.height=h; d.format=gfx::PixelFormat::Depth; d.filter=gfx::Filter::Nearest; d.renderTarget=true; return dev->createTexture(d); }; shade=depth(S,S);
     const auto color=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,w0,h0,gfx::PixelFormat::RGBA8,false,"shot"); const auto z=depth(f.width,f.height);
+    gw::ShipLayer rooms; rooms.init(phone); float doors[gw::ship::kLevelCount][6]{}; std::vector<int> seen; if (room>=0 || std::getenv("ROOMS")) {
+        if (room>=0) for (float& d:doors[gw::ShipLayer::levelOf(room)]) d=std::getenv("DOORS") ? 1.f : 0.f;
+        seen=gw::ship::seen({f.eye.x,f.eye.y,f.eye.z},doors,2*std::tan(double(f.camera.fovY)*.5)/f.height); const auto build=[&](int kind) { const auto a=std::chrono::steady_clock::now(); const bool ok=[&] { while (!rooms.ready(*dev,kind)) if (!rooms.error().empty()) return false; return true; }(); std::printf("  kind %d %s in %.1f s\n",kind,ok ? "built" : rooms.error().c_str(),std::chrono::duration<double>(std::chrono::steady_clock::now()-a).count()); return ok; };
+        if (std::getenv("LOOK")) { bool ok=true; for (int k=0;k<gw::ship::kKinds;++k) ok=build(k) && ok; return ok ? 0 : 1; }
+        for (int i:seen) if (!build(gw::ship::kRooms[i].kind)) return 1;
+        gw::ShipLayer::Place p; p.eye=f.eye; p.axes={right,up,back}; p.room=room; p.open=doors; p.lift=std::getenv("DOORS") ? 1.f : 0.f; if (room>=gw::ship::kFirstCorridor && room<gw::ship::kFirstCorridor+gw::ship::kLevelCount) p.lamps.x=float(room-gw::ship::kFirstCorridor); rooms.prepare(p,f,F::body(sun),seen); ship.open(!seen.empty(),room>=0); }
     ship.prepare(*dev,f); { gfx::PassDesc p; p.depthTarget=shade; dev->beginPass(p); ship.shadow(*dev,f); dev->endPass(); }
-    double each=0; const int rounds=std::getenv("TIME") ? 200 : 1; for (int r=0;r<2;++r) { if (r) glFinish(); const auto a=std::chrono::steady_clock::now(); for (int i=0;i<(r ? rounds : 1);++i) { gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); ship.opaque(*dev,f); dev->endPass(); } if (r) glFinish(); each=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-a).count()/rounds; if (rounds==1) break; }
+    double each=0; const int rounds=std::getenv("TIME") ? 200 : 1; for (int r=0;r<2;++r) { if (r) glFinish(); const auto a=std::chrono::steady_clock::now(); for (int i=0;i<(r ? rounds : 1);++i) { gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); ship.opaque(*dev,f); rooms.draw(*dev); dev->endPass(); } if (r) glFinish(); each=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-a).count()/rounds; if (rounds==1) break; }
     gfx::PassDesc p; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float gain[4]={float(env("GAIN",2.35)),0,0,0}; dev->setUniforms(0,gain,sizeof gain); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> q) { saved=w>0 && stbi_write_jpg(argv[2],w,h,4,q.data(),93); }); dev->endFrame();
+    if (!seen.empty()) { std::printf("  rooms:"); for (int i:seen) std::printf(" %d",i); std::printf("\n"); }
     std::printf("%s: %.1f m from it, %zu blocks tried, file read in %.0f ms%s%s",argv[2],ship.gap(f.eye),ship.boxes,read,dev->lastError().empty() ? "" : ", ",std::string(dev->lastError()).c_str()); if (rounds>1) std::printf(", %.2f ms a picture %dx%d",each,f.width,f.height); std::printf("\n"); return saved ? 0 : 1;
 }

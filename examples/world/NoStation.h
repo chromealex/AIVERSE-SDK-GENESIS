@@ -6,7 +6,7 @@
 #include <string>
 
 namespace genesis::world::deck {
-enum Stop { Mouth, GreatHangar, SmallHangar, Port, Reactor };
+enum Stop { Mouth, GreatHangar, SmallHangar, Port, Reactor, Cabin };
 inline constexpr int kStops=1, kLevels=1;
 struct Gate { double lon=0, high=0, wide=0, deep=0, lat=0; };
 inline constexpr Gate kGates[kLevels]={};
@@ -57,9 +57,52 @@ public:
     bool there() const { return false; }
     bool drawn() const { return false; }
     void beside(Vec, double) {}
+    void open(bool, bool=false) {}
     double heightAt(Vec) const { return 0; }
     double gap(Vec, Vec* =nullptr) const { return 1e300; }
     Vec pass(Vec, Vec to, double) const { return to; }
+};
+namespace ship {
+enum Kind { Hangar };
+class Crew {
+public:
+    enum { kOut, kRoom, kLift };
+    struct Sign { int stop=0; Vec at; };
+    template<class Able> void step(double, const Able&) {}
+    bool on() const { return false; }
+    bool out() const { return false; }
+    bool moving() const { return false; }
+    int room() const { return -1; }
+    int stop() const { return 0; }
+    int goal() const { return -1; }
+    double speed() const { return 0; }
+    Vec eye() const { return {}; }
+    deck::Way::Turn axes() const { return {}; }
+    std::vector<Sign> signs() const { return {}; }
+    std::vector<int> seen() const { return {}; }
+    static bool whole(const std::vector<int>&) { return false; }
+    static Vec mouth() { return {}; }
+    void enter(Vec, Vec, int=0) {}
+    void leave() {}
+    void to(int) {}
+    void look(double, double) {}
+    void stroke(double, double, double, bool) {}
+    void wheel(double) {}
+};
+struct Point { double x=0, y=0, z=0; };
+inline std::vector<int> seen(Point, const float (*)[6], double, double=2) { return {}; }
+}
+class ShipLayer {
+public:
+    struct Place { Vec eye; deck::Way::Turn axes; };
+    static Place of(const ship::Crew&) { return {}; }
+    void init(bool) {}
+    bool able(aiverse::gfx::Device&, int) { return false; }
+    std::string error() const { return {}; }
+    void prepare(const Place&, const Frame&, Vec, const std::vector<int>&) {}
+    void draw(aiverse::gfx::Device&) {}
+    void write(const std::vector<std::uint8_t>&) {}
+    void shutdown(aiverse::gfx::Device&) {}
 };
 class DeckLayer {
 public:

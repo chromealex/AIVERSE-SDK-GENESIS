@@ -66,6 +66,8 @@ private:
     // dEye: in its room, w how fast; dPlan: the room, where its x counts from, the middle of the station, noise; dSun: to the Sun, w whether it can shine in; dSize: a pixel at one
     // metre, shape of the picture, seconds, cover; dRoom: Way::state(); dGate: half the width of the opening, its height, how far in the room behind it ends, 0 without one, w 1: it is round. dRim: Rim.
     static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,dEye,dPlan,dSun,dSize,dRoom,dGate,dRim,dPanel,dLift,dCab; };\n";
+public:
+    // ShipLayer.h draws the rooms of the ship with the same two texts. SHIP: an opening may lie in the floor too, and a door gives on another room, whose picture lies under this one.
     static constexpr const char* kTools=R"(
 in vec2 vUv; layout(location=0) out vec4 o;
 const vec3 COOL=vec3(.86,.94,1.), WARM=vec3(1.,.90,.74), CORE=vec3(.62,.84,1.);
@@ -106,21 +108,44 @@ void finish(inout Look m,vec3 p,vec3 n,float px,float up,int s,float much,float 
   if(n.y>.7&&m.gloss>.28) trodden(m.color,m.gloss,m.bend,p.xz,px,s); else aged(m.color,m.sheen,m.bend,q*scale,abs(n.y)<.7?up:9.,px*scale,s,much); }
 vec3 gTo=vec3(0.,1.,0.), gLit=vec3(0.);      // the lamp that counts at a point, for the sheen
 // How far in the opening a point (y,z) of its plane is, metres, and how much of the Sun comes to it past what stands outside.
+#ifdef SHIP
+// dGate: half the width of the opening, its height or its length along x, where it starts there, w 1: it lies in the floor. dPlan.x 1: the room is seen through its door, z: how bright.
+bool beyond(vec3 q){ return dGate.x>0.&&(dGate.w>.5?q.y<0.:q.x<0.); }
+float within(vec3 g){ return dGate.w>.5?min(min(g.x-dGate.z,dGate.z+dGate.y-g.x),dGate.x-abs(g.z)):min(min(g.y,dGate.y-g.y),dGate.x-abs(g.z)); }
+float shone(vec3 g){ return 1.; }
+float gateAt(vec3 e,vec3 d){ return dGate.w>.5?-e.y/d.y:-e.x/d.x; }
+// Where a ray leaves the room: by an open door or by the opening.
+float leaves_(vec3 e,vec3 d){ float t=doorOut(e,d); if(dGate.x>0.&&!beyond(e)&&(dGate.w>.5?d.y<0.:d.x<0.)) t=min(t,gateAt(e,d)); return t; }
+vec3 sunIn(vec3 p,vec3 q,vec3 n,bool s){ if(dGate.x<=0.||dSun.w<.5) return vec3(0.); float c=dot(n,dSun.xyz), t=gateAt(p,dSun.xyz); if(c<=0.||t<=0.) return vec3(0.); float in_=smoothstep(-.12,.12,within(p+dSun.xyz*t)); return in_>0.?vec3(3.3,3.05,2.7)*c*in_*(s?shade(q+n*.05,dSun.xyz,t,26.):1.):vec3(0.); }
+#else
+bool beyond(vec3 q){ return dGate.x>0.&&q.x<0.; }
 float within(vec3 g){ return dGate.w>.5?dGate.x-length(vec2(g.y-dGate.y*.5,g.z)):min(min(g.y,dGate.y-g.y),dGate.x-abs(g.z)); }
 float shone(vec3 g){ return smoothstep(-dRim.w,dRim.w,dRim.x*g.y+dRim.y*g.z+dRim.z); }
 // The Sun through the opening. q: a hand off the wall.
 vec3 sunIn(vec3 p,vec3 q,vec3 n,bool s){ if(dGate.x<=0.||dSun.w<.5) return vec3(0.); float c=dot(n,dSun.xyz), t=-p.x/dSun.x; vec3 g=p+dSun.xyz*t; float e_=dGate.w>.5?.02:.12, in_=smoothstep(-e_,e_,within(g))*shone(g); return c>0.&&in_>0.?vec3(3.3,3.05,2.7)*c*in_*(s?shade(q+n*.2,dSun.xyz,t,26.):1.):vec3(0.); }
+#endif
 )";
     static constexpr const char* kDraw=R"(
 // One ray. at: from the middle of the pixel, in pixels.
 vec4 look(vec2 at,float from){
   gThin=9.; vec2 c=(vUv*2.-1.-uLens.zw)*uLens.xy+at*dSize.x; vec3 d=normalize(uX.xyz*c.x+uY.xyz*c.y-uZ.xyz), e=dEye.xyz; float t0=.02, cover=dSize.w, jit=dots(gl_FragCoord.xy+dPlan.w*5.588);
+#ifdef SHIP
+  gl_FragDepth=0.; if(dPlan.x>.5){ t0=doorIn(e,d); if(t0<0.) return vec4(0.); t0+=.001; }
+  else if(beyond(e)){ float in_=dGate.w>.5?d.y:d.x; if(in_<1e-4) return vec4(0.); t0=gateAt(e,d); float px=t0*dSize.x; in_=within(e+d*t0); cover*=smoothstep(-px,px,in_); if(cover<=0.) return vec4(0.); gl_FragDepth=lensDepth(t0,lensAlong(d)); t0+=.001; }      // as far as the opening: what stands before it hides the room
+#else
   if(dGate.x>0.&&e.x<0.){ if(d.x<1e-4) return vec4(0.); t0=-e.x/d.x; vec3 q=e+d*t0; float px=t0*dSize.x, in_=within(q); cover*=smoothstep(-px,px,in_); if(cover<=0.) return vec4(0.); }
-  float far=dPlan.x>1.5?17000.:1500., out_=dGate.x>0.&&d.x<0.?-e.x/d.x:1e9; if(e.x<0.) out_=1e9; vec3 L=vec3(0.), E=e, D=d, N=vec3(0.,1.,0.); float t=1e9, thin=9., free=0., bent=0., fr=0.; bool away_=false;
+#endif
+  float far=dPlan.x>1.5?17000.:1500.;
+#ifdef SHIP
+  float out_=leaves_(e,d);
+#else
+  float out_=dGate.x>0.&&d.x<0.?-e.x/d.x:1e9; if(e.x<0.) out_=1e9;
+#endif
+  vec3 L=vec3(0.), E=e, D=d, N=vec3(0.,1.,0.); float t=1e9, thin=9., free=0., bent=0., fr=0.; bool away_=false;
   // Twice the same way: what the ray meets, then what a polished floor gives back of it. Every wall and lamp stands once in the program; written out twice and more, it took a card minutes to build.
   for(int k=0;k<2;k++){ bool first=k==0, on=true; float u=max(t0,from); if(!first) u=leave(E,D,220.,on); if(on&&u<1e8) u=walk(E,D,u,first?min(far+t0,out_):220.,STEPS);
     if(first){ thin=gThin; free=gFree; t=u; away_=out_<far&&(t>=out_-.02||t>1e8); if(away_) t=out_; }      // through the opening: the scene outside stands there already
-    if(u>1e8||away_) break; vec3 p=E+D*u; if(!first&&dGate.x>0.&&p.x<0.) break; float px=u*dSize.x;
+    if(u>1e8||away_) break; vec3 p=E+D*u; if(!first&&beyond(p)) break; float px=u*dSize.x;
     if(first){ gNear=px; for(int i=0;i<12;i++){ float r=deck(p); p+=D*max(r,0.); if(r<px*.06) break; } }     // along a wall seen edge on the last hand's breadth is metres long
     float here=deck(p); bool lost=here>(first?.08+u*.004:.05+u*.01); vec3 n=facing(p,first?max(.002,px*.7):.02+px); float cs=1.;
     if(first){ vec2 b=vec2(-2.*here); for(int i=0;i<4;i++){ float o_=deck(p+(i<2?uX.xyz:uY.xyz)*(i==0||i==2?px*.6:-px*.6)); if(i<2) b.x+=o_; else b.y+=o_; } bent=max(abs(b.x),abs(b.y))/px; if(dot(n,D)>0.) n=normalize(n-D*(dot(n,D)+.02)); if(n.y>.995) n=vec3(0.,1.,0.); cs=max(-dot(n,D),.05); }
@@ -132,8 +157,16 @@ vec4 look(vec2 at,float from){
   // A thin haze: how far one sees tells how large it is.
   vec4 haze_=air(e); float mist=1.-exp(-(t<1e8?t-t0:far)/haze_.w); vec3 glow=haze_.rgb; if(!away_) L=mix(L,glow,mist);
   L+=rays(e,d,t);
+#ifndef SHIP
   if(dGate.x>0.&&dSun.w>.5&&e.x<dGate.z){ float s=0., far_=min(t<1e8?t:1e9,t0+130.); for(int i=0;i<10;i++){ vec3 q=e+d*(t0+(far_-t0)*(float(i)+jit)*.1); float u=-q.x/dSun.x; vec3 g=q+dSun.xyz*u; if(q.x>0.&&u>0.) s+=smoothstep(-.6,.6,within(g))*shone(g); } L+=vec3(1.,.95,.86)*s*.1*(far_-t0)*.0011*(away_?smoothstep(4.,70.,e.x)*.6:1.); }      // near the opening the sky is as black as outside
-  L/=1.+.28*max(L.r,max(L.g,L.b)); if(!away_) L+=(jit-.5)*.0012; gThin=thin; gFree=free; gBent=bent; return vec4(rtsEncodeScene(max(L,vec3(0.))),away_?0.:1.)*cover; }
+#else
+  L*=dPlan.z;
+#endif
+  L/=1.+.28*max(L.r,max(L.g,L.b)); if(!away_) L+=(jit-.5)*.0012; gThin=thin; gFree=free; gBent=bent; 
+#ifdef SHIP
+  if(away_) return vec4(vec3(0.),1.-dPlan.z)*cover;
+#endif
+  return vec4(rtsEncodeScene(max(L,vec3(0.))),away_?0.:1.)*cover; }
 // Where a wall ends or turns within the pixel one ray would flicker with every move of the camera: there it is the mean of EDGE rays.
 void main(){
   vec4 sum=vec4(0.); float n=0., from=0.; vec2 at=vec2(0.);

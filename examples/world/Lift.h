@@ -88,8 +88,11 @@ private:
 
 // dRoom.z: how fast it goes. dLift: the row it passes, the row that is lit, the one under the pointer, metres of shaft gone by. dCab: the eye in the axes of the cabin. tex0: the words.
 inline constexpr const char* kLiftLook=R"(
+#ifndef WORDS
+#define WORDS 20.      // kWords; the ship has more of them (ShipLayer.h)
+#endif
 uniform sampler2D tex0;
-float word(float row,vec2 uv,float px){ if(max(abs(uv.x-.5),abs(uv.y-.5))>.5) return 0.; return textureLod(tex0,vec2(uv.x,(row+clamp(uv.y,.02,.98))/20.),max(log2(px*1060.),0.)).r; }
+float word(float row,vec2 uv,float px){ if(max(abs(uv.x-.5),abs(uv.y-.5))>.5) return 0.; return textureLod(tex0,vec2(uv.x,(row+clamp(uv.y,.02,.98))/WORDS),max(log2(px*1060.),0.)).r; }
 bool lift(vec3 q,vec3 n,float px,inout Look m){
   if(q.x>2.05||q.x<-1.9||abs(q.z)>(q.x>1.2?1.3:1.75)) return false; vec3 a=abs(n); m.bend=vec2(0.); m.sheen=.22; m.sharp=60.; m.gloss=0.; m.shine=vec3(0.); float x=q.x+.15, r=length(vec2(x,q.z)), g=atan(abs(q.z),x), go=dRoom.z;
   if(r>1.505&&q.x>.7){ if(abs(r-1.55)<.06&&!(abs(q.z)>.852&&a.z>.95)&&q.y>.004&&a.y<.7){      // ---- the leaf: bare paint, a groove along its edge and one across at the height of a hand
