@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site, Pandora: from orbit its woods glow in patches and threads that gather strength from the dusk on, no longer as one even paint with a green rim along the coasts; the page says that this light is raised for the eye. Names of places on a globe turn to the other side of their mark where the wheel of the height stands in their way.
 - World viewer and site: [floating islands](docs/film-planets.md#летающие-острова) over a gorge of Pandora, a fiction and labelled so: 32 bodies of rock of our own shapes with the planet's wood on their backs, creepers, streams that fall and turn to spray, and mist below. `isles` in a planet's numbers puts them over any valley (`examples/planet/Isles.h`, `examples/world/Isles.h`). Test `planet_isles`.
 - World viewer and site: a double star that shrinks on the slider of the age is seen to shrink: the camera stays where it is and comes up to what is left only then; before, it kept the disc as wide as it was. A white dwarf stays a small disc, a step to an event passes before the eyes.
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).

@@ -94,7 +94,7 @@ vec3 glint(vec3 n,vec3 v,float rough) {
 )";
     }
     /// The woods of a night from high above, for a body whose plants give light: patches and threads down to what a pixel holds, bare ridges and glades dark between them. The light of its plants
-    /// is a six hundredth of their day (5 cd/m2 against 3000), which no picture with a day in it could show: here it is a tenth or so, and the page of such a world says that it is raised.
+    /// is a six hundredth of their day (5 cd/m2 against 3000), which no picture with a day in it could show: here it is a fifth or so, and the page of such a world says that it is raised.
     static constexpr const char* lifeHigh=R"(
 float lifeHash(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=(h^u.y)*0xC2B2AE3Du; h^=h>>13; h=(h^u.z)*0x27D4EB2Fu; h^=h>>16; return float(h>>8)/8388607.5-1.0; }
 float lifeNoise(vec3 p) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(k);
