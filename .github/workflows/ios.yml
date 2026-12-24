@@ -71,7 +71,7 @@ jobs:
       - name: Build for the simulator and run there
         run: |
           cmake -S genesis -B build-sim -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_SYSTEM_NAME=iOS \
-            -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 \
+            -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.3 \
             -DCMAKE_MACOSX_BUNDLE=OFF -DPython3_EXECUTABLE="$(command -v python3)" \
             "-DCMAKE_CROSSCOMPILING_EMULATOR=xcrun;simctl;spawn;$PHONE"
           cmake --build build-sim --parallel --target $TARGETS
@@ -87,10 +87,13 @@ jobs:
       - name: Compile and link for a real iPhone
         run: |
           src=build-mac/package/macos/plugins/genesis/src; e=$AIVERSE_ROOT
-          for m in 0 1; do for t in Living Sync Realm Quest Hostile; do
-            xcrun --sdk iphoneos clang++ -std=c++20 -O1 -arch arm64 -miphoneos-version-min=16.0 -ffp-contract=off \
-              -DAIVERSE_NUMERIC_FLOAT=$m -I "$src" -I genesis/examples/scene -I genesis/examples/netplay \
-              -isystem "$e" -isystem "$e/libraries/include" "genesis/tests/$t.cpp" "$src"/*.cpp \
-              "$e/engine/core/Fixed.cpp" "$e/engine/platform/Plugins.cpp" "$e/engine/platform/PluginJson.cpp" -o "phone-$t-$m"
+          export CXX="xcrun --sdk iphoneos clang++ -std=c++20 -O1 -arch arm64 -miphoneos-version-min=16.3 -ffp-contract=off -I $src -I build-mac/genesis-build -I genesis/examples/scene -I genesis/examples/netplay -isystem $e -isystem $e/libraries/include"
+          mkdir -p phone/0 phone/1
+          for m in 0 1; do for f in "$src"/*.cpp genesis/tests/{Living,Sync,Realm,Quest,Save,Hostile}.cpp \
+            "$e"/engine/core/Fixed.cpp "$e"/engine/platform/{Plugins,PluginJson}.cpp; do echo "$m $f"; done; done |
+            xargs -P 4 -L 1 sh -c '$CXX -DAIVERSE_NUMERIC_FLOAT=$0 -c "$1" -o "phone/$0/$(basename "$1" .cpp).o"'
+          for m in 0 1; do for t in Living Sync Realm Quest Save Hostile; do
+            sdk=$(cd phone/$m && ls *.o | grep -vE '^(Living|Sync|Realm|Quest|Save|Hostile)\.o$' | sed "s|^|phone/$m/|")
+            $CXX "phone/$m/$t.o" $sdk -o "phone-$t-$m"
             echo "iPhone $t mode $m: $(vtool -show-build "phone-$t-$m" | grep -m1 platform)"
           done; done
