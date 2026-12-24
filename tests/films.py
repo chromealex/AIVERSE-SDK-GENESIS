@@ -99,6 +99,10 @@ def main():
     assert sands["numbers"]["climate"] == "dry" and sands["numbers"]["sea"] == "none" and sands["tiltDeg"] == 3 and sands["numbers"]["make"]["sandSea"] == .76
     first, second = (math.degrees(2 * moons[f"film-arrakis-moon-{i}"][0]["radiusKm"] / moons[f"film-arrakis-moon-{i}"][0]["km"]) for i in (1, 2))
     assert .52 < first < .62 and second < .7 * first and abs(moons["film-arrakis-moon-1"][0]["days"] / moons["film-arrakis-moon-2"][0]["days"] - 2) < .05
+    # The giant in its sand is ours: the page tells the length and the speed of planet/Ridger.h, says who made it up, and the button asks the scene for it.
+    way = (ROOT / "examples/planet/Ridger.h").read_text(encoding="utf-8")
+    long, pace = (float(re.search(rf"\b{k}=([\d.]+)", way).group(1)) for k in ("kLong", "kSpeed"))
+    assert f"'{long:.0f} м в длину'" in text and f"{pace * 3.6:.0f} километра в час" in text and "Гребнехода придумали мы" in text and "world.ridger(" in text and len(sands["ridger"]["places"]) >= 6
     # A place can be taken off the site by one line, and the station says whose work it is not.
     assert re.search(r"^const AWAY = \[[^\]]*\];$", text, re.M) and "не связана с Lucasfilm и Disney" in text
     said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)//[^\n]*$", "", text)) if re.search("[А-Яа-яЁё]", k)} | {"Планеты из фильмов"}
