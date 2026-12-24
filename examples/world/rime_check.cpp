@@ -14,8 +14,8 @@ int main() {
         std::printf("stop %d in %.1f s, nearest wall %.2f, fastest turn %.3f\n",int(s),t,close,turn); within("time",t,.5,most); within("wall",close,1,1e3); within("turn a frame",turn,0,.03); if (s!=Away && w.going()) fail("not there");
     };
     // One comes in seeing clearly: a white picture for four seconds stood here once. One leaves through the mist, which closes and opens without a jump.
-    w.enter(); w.to(Glacier); double thick=0, jump=0, was=w.mist(); for (int i=0;i<600;++i) { w.step(1/60.); thick=std::max(thick,w.mist()); } within("mist on the way in",thick,0,.01);
-    w.to(Away); for (int i=0;i<12000 && !w.out();++i) { w.step(1/60.); jump=std::max(jump,std::fabs(w.mist()-was)); was=w.mist(); } within("mist on the way out",w.mist(),.99,1); within("mist a frame",jump,0,.05); w.enter();
+    w.enter(); w.to(Glacier); double thick=0, jump=0, blind=0, was=w.mist(); for (int i=0;i<600;++i) { w.step(1/60.); thick=std::max(thick,w.mist()); } within("mist on the way in",thick,0,.01);
+    w.to(Away); for (int i=0;i<12000 && !w.out();++i) { w.step(1/60.); jump=std::max(jump,std::fabs(w.mist()-was)); was=w.mist(); blind+=was>.8 ? 1/60. : 0; } within("mist on the way out",w.mist(),.99,1); within("seconds of white on the way out",blind,0,.8); within("mist a frame",jump,0,.05); w.enter();
     trip(Glacier,40); trip(Cloud,40); trip(Pit,50); trip(Hollow,60); trip(Brine,60); trip(Deep,60); trip(Pit,90); trip(Brine,70); trip(Deep,60); trip(Away,170); if (!w.out()) fail("not out");
     std::mt19937 r(7); std::uniform_real_distribution<double> u(-1,1);
     for (const Stop s:{Glacier,Cloud,Pit,Hollow,Brine,Deep}) {

@@ -50,7 +50,7 @@ public:
     void to(Stop s) { if (free_ && s!=Away) { hop_=1e-3; next_=s; return; } aside_={}; goal_=s; going_=true; gone_=pace_=0; own_=false; at_=nearest(eye_); off_=eye_-track(at_); push_={}; reach_=0; }
     bool going() const { return going_; }
     Stop goal() const { return goal_; }
-    bool out() const { return on_ && ((going_ && goal_==Away && !free_ && at_<4 && leaves_>.99) || eye_.y>=kTop-1); }
+    bool out() const { return on_ && ((going_ && goal_==Away && !free_ && leaves_>.99) || eye_.y>=kTop-1); }
     /// 1 in the mist one leaves by, and between two places too far apart to fly; 0 when one sees clearly. One comes in without it: the planet turns into the place (World::glaciers).
     double mist() const { const double top=ease((eye_.y-kTop+190)/180); return std::max({free_ || own_ ? top : ease(leaves_),1-ease(since_/1.6),ease(hop_/.9)}); }
     Stop stop() const { return eye_.y>520 ? Away : eye_.y>-20 ? (at_>stopAt(Cloud)-60 ? Cloud : Glacier) : eye_.y>-380 ? Pit : eye_.y>kTable+60 ? Hollow : eye_.y>kTable-12 ? Brine : Deep; }
