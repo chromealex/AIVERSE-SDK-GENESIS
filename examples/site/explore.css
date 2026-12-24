@@ -291,3 +291,6 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 /* An open list of the header lies over every instrument, and none of them shows through its words. */
 .explore .bar:has(.langs-list:not([hidden])){z-index:9}.explore .bar>.langs:has(.langs-list:not([hidden])){z-index:32}.explore :is(.langs-list,.sound-card){background:#0e1528f7!important}
 @media(min-width:821px){.explore.near .bar>.langs{padding:0 10px;margin:0 -10px}}@media(min-width:821px) and (max-width:1100px){.explore.near.crafts:not(.slim)>.where{max-width:262px}}@media(min-width:821px) and (max-width:1100px){.explore.near .dive-panel{top:222px}}
+/* A tablet on its side and a small laptop: names of places come under the height, and the slider of the ages is as wide as the picture, so the map of the Galaxy stands over it. */
+@media(min-width:821px) and (max-width:1360px) and (min-height:501px){.explore:not(.near):not(.slim) .lift output:not(:empty){align-self:flex-end;width:max-content;max-width:170px;margin:4px -8px 0 -999px;padding:4px 8px;border-radius:12px;background:linear-gradient(160deg,#ffffff1f,#ffffff08 45%,#ffffff12),#0c1222f0}
+  .explore.explore:not(.near):not(.slim):not(.crafts):not(.bare):not(.holes):has(.epochs:not([hidden])):has(.daytime:not([hidden])) .galaxy{bottom:calc(var(--foot) + 50px)}}
