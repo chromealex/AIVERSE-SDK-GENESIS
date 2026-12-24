@@ -54,12 +54,12 @@ public:
     using Height=std::function<bool(Vec,double&)>;               // of the loaded ground over the radius
 
     /// Metres: places and models are made ready from this height down, so that a herd stands there before it can be seen.
-    static constexpr double kReady=60000, kFar=9000, kNear=1500, kGrove=3500;
+    static constexpr double kReady=60000, kFar=9000, kNear=1500, kGrove=3500, kFew=1400;      // kFew: how far off the small groups between the herds are kept
     /// How far a kind is larger than a pixel of `sharp` radians.
     double sight(const Kind& k, double sharp) const { return std::clamp(.5*std::hypot(std::max(k.length,1.2),k.tall)*1.1/(.8*sharp),kNear,k.rooted() ? kGrove : kFar); }
 
     void set(double radius, std::uint32_t seed, std::vector<Kind> kinds) {
-        radius_=radius; seed_=seed; kinds_=std::move(kinds); level_=faunaLevel(radius); cells_.clear(); near_.clear(); seek_={}; out_.clear(); host_={}; wing_={};
+        radius_=radius; seed_=seed; kinds_=std::move(kinds); level_=faunaLevel(radius); cells_.clear(); few_.clear(); near_.clear(); seek_={}; out_.clear(); host_.clear(); wing_={};
         hosts_=std::any_of(kinds_.begin(),kinds_.end(),[](const Kind& k) { return k.made && !k.rooted(); });
     }
     /// How much light falls on a place, of a clear noon; without it nobody of the dark comes out.
@@ -83,28 +83,31 @@ public:
         if (altitude<kReady) { gather(foot,look,altitude,range+kNear*.5); if (hosts_) { receive(foot,look,altitude,height); escort(foot,look,altitude,height); } }
         search();
         for (auto* h:near_) { double dt=pace;
-            const Kind& k=kinds_[std::size_t(h->kind)]; if (h->far>std::max(k.sight,h->guests<0 ? 0 : kinds_[std::size_t(h->guests)].sight)+300) continue;       // only made ready
-            h->owed+=std::min(dt,.1); if (h->far>kNear && (frame_+h->turn)%6) dt=0; else dt=std::exchange(h->owed,0.0);
+            const Kind& k=kinds_[std::size_t(h->kind)]; if (h->far>std::max(k.sight,h->guests<0 ? 0 : kinds_[std::size_t(h->guests)].sight)+300 || (h->small && h->far>std::max(300.,.5*std::hypot(k.length,k.tall)/(1.5*sharp)))) continue;       // only made ready
+            h->owed+=std::min(dt,.1); if (!k.flies() && h->far>kNear && (frame_+h->turn)%6) dt=0; else dt=std::exchange(h->owed,0.0);
             if (dt>0) { if (k.flies()) soar(*h,k,dt); else if (!k.rooted()) live(*h,dt); }
             if (k.dark) { const double open=light && light(h->dir)<.03 ? 1 : 0; h->out=h->out<0 ? open : std::clamp(h->out+(open>.5 ? pace/8 : -pace/5),0.0,1.0); if (h->out<=0) continue; }
-            double base=h->base; if (height(h->escorts ? look : h->dir,base)) h->base=base;       // the eye stands over the place looked at, and so does its flock
+            // A flock keeps its height over one place. What is loaded of the ground changes with the camera, so it comes to a new measure of that place slowly.
+            if (double base=h->base; !k.flies()) { if (height(h->dir,base)) h->base=base; } else if (h->hangs && height(h->over,base)) h->base+=h->all.empty() || h->all[0].high<-1e29 ? base-h->base : std::clamp(base-h->base,-1.5*pace,1.5*pace);
+            if (k.flies()) rise(*h,k,std::min(pace,.1),height);
             for (const One& m:h->all) {
                 const int model=modelOf(m); if (model<0) continue;
                 Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.rooted=k.rooted(); b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
                 if (k.rooted()) {       // a grove is seen less far than its height would let it: there each body grows out of the ground at its own distance, none springs up
                     const double end=k.sight*(.62+.38*double(m.id*2654435761u>>8&1023)/1023), w=std::clamp((end-h->far)/(k.sight*.3),0.0,1.0); if (w<.02) continue; b.size*=float(w*w*(3-2*w)); }
-                if (k.flies()) { double under=h->base; height(b.dir,under); b.lift=std::max(1.5,h->base+m.lift-under); if (h->out>=0 && h->out<1) b.lift=b.lift*h->out*h->out-k.tall*(1-h->out); }     // a level flight over uneven ground
+                if (k.flies()) { b.flies=true; b.high=m.high; if (h->out>=0 && h->out<1) { double under=h->base; height(b.dir,under); b.high=under+(m.high-under)*h->out*h->out-k.tall*(1-h->out); } b.lift=std::max(1.5,b.high-h->base); }
                 if (!k.flies() && h->out>=0 && h->out<1) b.lift=-k.tall*1.1*(1-h->out);      // out of the ground, and back under it
                 out_.push_back(b);
             }
         }
+        if (few_.size()>1500) std::erase_if(few_,[&](const auto& c) { return c.second.seen+600<frame_; });
         if (cells_.size()>8000) std::erase_if(cells_,[&](const auto& c) { return c.second.seen+600<frame_; });
         return out_;
     }
     /// Kinds in sight, for their models to be fetched.
     std::vector<int> present() const { std::vector<int> v; for (const auto* h:near_) for (int k:{h->kind,h->guests}) if (k>=0 && std::find(v.begin(),v.end(),k)==v.end()) v.push_back(k); return v; }
     std::vector<Near> herds() const {
-        std::vector<Near> v; for (const auto* h:near_) for (int who:{h->kind,h->guests}) { if (who<0 || h->out==0 || (h->out<0 && kinds_[std::size_t(who)].dark)) continue; const Kind& k=kinds_[std::size_t(who)]; if (h->far>(k.rooted() ? k.spread*2 : 2600)) continue; double x=0, y=0, up=0, n=0; for (const auto& m:h->all) { if (m.kind!=who) continue; x+=m.x; y+=m.y; up=std::max(up,m.lift); ++n; }
+        std::vector<Near> v; for (const auto* h:near_) for (int who:{h->kind,h->guests}) { if (who<0 || h->out==0 || (h->out<0 && kinds_[std::size_t(who)].dark)) continue; const Kind& k=kinds_[std::size_t(who)]; if (h->far>(k.rooted() ? k.spread*2 : 2600)) continue; double x=0, y=0, up=0, n=0; for (const auto& m:h->all) { if (m.kind!=who) continue; x+=m.x; y+=m.y; up=std::max(up,k.flies() && m.high>-1e29 ? m.high-h->base : m.lift); ++n; }
             if (n>0) v.push_back({who,int(n),h->far,at(*h,x/n,y/n),h->base+up+k.tall*1.15}); } return v;
     }
 
@@ -112,6 +115,7 @@ public:
     const std::vector<Ask>& asks() const { return asks_; }
     void give(const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) {
         std::vector<Site> sites(size/sizeof(Site)); if (!sites.empty()) std::memcpy(sites.data(),bytes,sites.size()*sizeof(Site));
+        if (t.level==level_+kFewer) { if (!sites.empty()) few(t,sites[0]); else few_[key(t)].here=true; return; }
         if (t.level==level_) { settle(t,sites.empty() ? Site{} : sites[0]); return; }
         if (!seek_.on) return;
         for (const auto& s:sites) { const planet::Tile c{t.face,level_,s.x,s.y}; const int slot=kinds_[std::size_t(seek_.kind)].slot();
@@ -140,11 +144,12 @@ public:
     bool found(Found& f) { if (!seek_.done) return false; f=seek_.found; seek_={}; return true; }
 
 private:
-    struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; };
-    struct Flock { bool escorts=false; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all;
+    struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30, high=-1e30, climb=0, over=0; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; };
+    struct Flock { bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all;
         double roll() { dice^=dice<<13; dice^=dice>>17; dice^=dice<<5; return double(dice>>8)/16777216.0; } };
     struct Host { Vec place; bool set=false; std::unique_ptr<Flock> flock; };
     struct Cell { Site site; bool here=false; std::uint64_t seen=0; std::unique_ptr<Flock> flocks[3]; };
+    struct Few { bool here=false; std::uint64_t seen=0; std::unique_ptr<Flock> flocks[2]; };
     struct Place { planet::Tile tile; double far=0; };
     struct Seek { bool on=false, done=false; int kind=0; Vec from; std::vector<Place> tiles, near; std::vector<planet::Tile> wait; std::size_t next=0; int tried=0; Found found; };
 
@@ -172,17 +177,17 @@ private:
         double q=roll()*sum; int last=-1; for (std::size_t i=0;i<kinds_.size();++i) if (fits(kinds_[i],slot,lat,lon,s)) { last=int(i); if ((q-=kinds_[i].share)<=0) break; }
         return last;
     }
-    std::unique_ptr<Flock> flock(const planet::Tile& t, const Site& s, int slot, int who=-1) {
+    std::unique_ptr<Flock> flock(const planet::Tile& t, const Site& s, int slot, int who=-1, bool small=false) {
         const int i=who<0 ? pick(t,s,slot) : who; if (i<0) return nullptr;
         const Kind& k=kinds_[std::size_t(i)]; auto h=std::make_unique<Flock>(); h->kind=i; h->dice=dice(t,slot)^0x9e3779b9u; if (!h->dice) h->dice=1; for (int j=0;j<4;++j) h->roll();
-        h->dir=faunaSpot(t); h->low=k.low; h->top=k.top; if (roostsIn(k,t)) { h->dir=planet::direction(k.roost[0],k.roost[1]); h->low=k.above[0]; h->top=k.above[1]; h->wide=4; }
+        h->dir=faunaSpot(t); h->low=k.low; h->top=k.top; if (roostsIn(k,t)) { h->dir=planet::direction(k.roost[0],k.roost[1]); h->low=k.above[0]; h->top=k.above[1]; h->wide=4; h->hangs=true; h->over=h->dir; }
         h->e=planet::normalize(planet::cross(std::fabs(h->dir.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},h->dir)); h->n=planet::cross(h->dir,h->e); h->base=s.height;
-        int n=k.least+int(h->roll()*(k.most-k.least+1)), guests=0;
+        int n=k.least+int(h->roll()*(k.most-k.least+1)), guests=0; if (small) n=std::clamp(int(std::lround(n*(.25+.35*h->roll()))),1,6);
         // Some herds graze together with others of the same land.
-        if (!k.with.empty() && h->roll()<.6) { const int w=k.with[std::size_t(h->roll()*double(k.with.size()))%k.with.size()]; const Kind& g=kinds_[std::size_t(w)];
+        if (!small && !k.with.empty() && h->roll()<.6) { const int w=k.with[std::size_t(h->roll()*double(k.with.size()))%k.with.size()]; const Kind& g=kinds_[std::size_t(w)];
             if (fits(g,slot,planet::latitude(h->dir),planet::longitude(h->dir),s)) { h->guests=w; guests=std::max(1,int((g.least+h->roll()*(g.most-g.least+1))*.6)); n+=guests; } }
         h->room=std::max(k.length,guests ? kinds_[std::size_t(h->guests)].length : 0)*1.9*std::sqrt(double(n)); h->face=h->roll()*2*planet::kPi; h->wait=20+60*h->roll(); h->turn=h->dice%6;
-        if (k.rooted()) { grow(*h,k,n); return h; }
+        if (k.rooted()) { grow(*h,k,n); return h; } if (small) { h->small=true; h->reach=h->room+30; h->wide=.6; }
         // Among groves the herd keeps to its glade.
         for (const auto& g:kinds_) if (g.rooted() && slot==0) h->reach=std::min(h->reach,std::max(h->room+5,g.glade));
         for (int j=0;j<n;++j) { One m; m.id=++ids_; m.kind=i; if (guests && h->roll()*(n-j)<guests) { m.kind=h->guests; --guests; } const Kind& own=kinds_[std::size_t(m.kind)];
@@ -224,27 +229,49 @@ private:
         auto& c=cells_[key(t)]; c.here=true; c.seen=frame_; c.site=s;
         for (int slot=0;slot<3;++slot) if (!c.flocks[slot] && (slot || s.rise<56)) c.flocks[slot]=flock(t,s,slot);
     }
+    /// A small group between the herds, so that who flies over a living land by chance meets somebody: many where it is green, few in the desert, on the ice and among dense trees.
+    void few(const planet::Tile& t, const Site& s) {
+        auto& c=few_[key(t)]; c.here=true; c.seen=frame_; if (!s.dry) return;
+        const planet::Tile whole{t.face,level_,t.x>>kFewer,t.y>>kFewer}; const Vec p=faunaSpot(t); const double lat=planet::latitude(p), lon=planet::longitude(p), trees=s.trees/255., green=std::min(1.,s.grass/255.*1.5+trees);
+        for (int slot=0;slot<2;++slot) {
+            if (c.flocks[slot] || (!slot && (s.rise>=40 || trees>.6 || length(p-faunaSpot(whole))*radius_<130))) continue;       // there the herd itself stands
+            std::uint32_t d=dice(t,slot+11); const auto roll=[&] { d=d*1664525u+1013904223u; return double(d>>8)/16777216.0; }; roll();
+            if (roll()>(slot ? .5 : .75*(1-.5*trees))*(.3+.7*green)) continue;
+            double sum=0; const auto weight=[&](const Kind& k) { return !k.roosts && fits(k,slot,lat,lon,s) ? k.share*std::min(1.,6/std::max(k.length,.1))*(k.hunts ? .5 : 1) : 0.; };      // the giants keep to their herds
+            for (const auto& k:kinds_) sum+=weight(k); double q=roll()*sum; int who=-1; if (sum>0) for (std::size_t i=0;i<kinds_.size();++i) if (const double w=weight(kinds_[i]);w>0) { who=int(i); if ((q-=w)<=0) break; }
+            if (who<0) continue; c.flocks[slot]=flock(t,s,slot,who,true);
+            // Some of the flocks are on their way high over the land, where the camera flies.
+            if (slot) { auto& h=*c.flocks[slot]; const double q2=roll(), up=q2*q2*450; h.low+=up; h.top+=up; for (auto& m:h.all) m.lift+=up; } }
+    }
     /// The herds around the camera and around the place it looks at or goes to.
     void gather(Vec foot, Vec look, double altitude, double range) {
         const double apart=length(look-foot)*radius_; look_=look;
         if (altitude<kFar*2) around(foot,foot,altitude,range);
         // From high up what counts is the place of the landing; a tilted camera looks past the first circle.
         if (altitude>=kFar*2 || apart>range*.5) around(look,foot,altitude,std::min(range,4500.0));
+        if (altitude<kFew*1.5) { const double range2=kFew, step=std::ldexp(radius_*planet::kPi/2,-level_-kFewer)*.7; const Vec e=planet::normalize(planet::cross(std::fabs(foot.y)<.99 ? Vec{0,1,0} : Vec{1,0,0},foot)), n=planet::cross(foot,e); const int k=int(std::ceil(range2/step));
+            for (int y=-k;y<=k;++y) for (int x=-k;x<=k;++x) { if (x*x+y*y>k*k) continue; const planet::Tile t=tile(planet::normalize(foot+(e*(x*step)+n*(y*step))*(1/radius_)),level_+kFewer); auto& c=few_[key(t)]; if (c.seen==frame_) continue; c.seen=frame_;
+                if (!c.here) { asks_.push_back({t,.5/(1+length(t.at(.5,.5)-foot)*radius_/1200)}); continue; }
+                for (const auto& p:c.flocks) if (Flock* h=p.get(); h && h->all.size()) { h->far=std::hypot(length(h->dir-foot)*radius_,altitude); near_.push_back(h); } } }
         std::sort(near_.begin(),near_.end(),[](const Flock* a, const Flock* b) { return a->far<b->far; });
     }
     /// The herd at the place the eye looks at. It comes only where nobody of the land is near by, and out of sight: before the camera is there, or far off.
     void receive(Vec foot, Vec look, double altitude, const Height& height) {
-        const double way=std::hypot(length(look-foot)*radius_,altitude); auto& o=host_;
-        if (o.set && length(look-o.place)*radius_>900) o={};
-        if (!o.set && (way>250 || frame_<200)) {
+        const double way=std::hypot(length(look-foot)*radius_,altitude);
+        // Who was met stays until nobody can see it, also when the eye looks elsewhere.
+        std::erase_if(host_,[&](Host& h) { if (h.flock) h.flock->far=std::hypot(length(h.flock->dir-foot)*radius_,altitude); return length(look-h.place)*radius_>900 && (!h.flock || h.flock->far>kinds_[std::size_t(h.flock->kind)].sight+300); });
+        for (auto& h:host_) if (h.flock && !h.flock->all.empty()) near_.insert(near_.begin(),h.flock.get());
+        if (std::any_of(host_.begin(),host_.end(),[&](const Host& h) { return length(look-h.place)*radius_<=900; })) return;
+        Host o;
+        if (way>250 || frame_<200) {
             const planet::Tile t=tile(look,level_); const auto c=cells_.find(key(t)); if (c==cells_.end() || !c->second.here) { asks_.push_back({t,3}); return; }
             const Vec e=planet::normalize(planet::cross(std::fabs(look.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},look)), n=planet::cross(look,e); const auto spot=[&](double x, double y) { return planet::normalize(look+(e*x+n*y)*(1/radius_)); };
-            for (const Flock* h:near_) if (const Kind& k=kinds_[std::size_t(h->kind)];!k.flies() && !k.rooted() && !k.dark && length(h->dir-look)*radius_<150) { o.place=look; o.set=true; return; }
+            for (const Flock* h:near_) if (const Kind& k=kinds_[std::size_t(h->kind)];!k.flies() && !k.rooted() && !k.dark && length(h->dir-look)*radius_<150) { o.place=look; o.set=true; host_.push_back(std::move(o)); return; }
             // Whoever may live here, the well visible first; by the place alone, so it is the same herd the next time.
             const Site& s=c->second.site; const double lat=planet::latitude(look), lon=planet::longitude(look); double sum=0; const auto weight=[&](const Kind& k) { return fits(k,0,lat,lon,s) && (!k.dark || (light && light(look)<.03)) ? k.share*std::clamp(k.tall,.3,2.) : 0.; };
             for (const auto& k:kinds_) sum+=weight(k); std::uint32_t d=dice(t,7)^std::uint32_t(std::int32_t(lat*600))*2654435761u^std::uint32_t(std::int32_t(lon*600))*0x85ebca77u; d^=d>>13; d*=0x5bd1e995u; d^=d>>15;
             double q=double(d>>8)/16777216.0*sum; int who=-1; if (sum>0) for (std::size_t i=0;i<kinds_.size();++i) if (const double w=weight(kinds_[i]);w>0) { who=int(i); if ((q-=w)<=0) break; }
-            if (who<0) { o.place=look; o.set=true; return; }
+            if (who<0) { o.place=look; o.set=true; host_.push_back(std::move(o)); return; }
             const double first=std::clamp(way*.05,14.,60.)+kinds_[std::size_t(who)].length*1.5;
             for (int i=0;i<40;++i) {
                 const double a=double(d%628)*.01+i*2.39996, r=first+i*3.2, x=std::sin(a)*r, y=std::cos(a)*r; double h; if (!height(spot(x,y),h)) return;      // the ground is not here yet
@@ -254,11 +281,13 @@ private:
             }
             o.place=look; o.set=true;
         }
+        if (!o.set) return;
         if (o.flock && !o.flock->all.empty()) { o.flock->far=std::hypot(length(o.flock->dir-foot)*radius_,altitude); near_.insert(near_.begin(),o.flock.get()); }
+        host_.push_back(std::move(o));
     }
     /// The flock between the eye and the place it looks at from afar.
     void escort(Vec foot, Vec look, double altitude, const Height& height) {
-        auto& o=wing_; if (o.set && length(look-o.place)*radius_>900) o={};
+        auto& o=wing_; if (o.set && length(look-o.place)*radius_>900 && (fresh || !o.flock || o.flock->far>kinds_[std::size_t(o.flock->kind)].sight+300)) o={};
         const auto fly=[&](const Flock& h) { near_.insert(near_.begin(),wing_.flock.get()); wing_.flock->far=std::hypot(length(h.dir-foot)*radius_,altitude-h.low); };
         if (o.set || !fresh || length(from)<radius_*.5) { if (o.flock) fly(*o.flock); return; }
         const planet::Tile t=tile(look,level_); const auto c=cells_.find(key(t)); if (c==cells_.end() || !c->second.here) { asks_.push_back({t,3}); return; }
@@ -268,7 +297,7 @@ private:
         const Kind& k=kinds_[std::size_t(who)]; const Vec to=look*(radius_+floor)-from; const double way=length(to), off=std::clamp(k.length*55,38.,300.); if (way<off*2) { o.place=look; o.set=true; return; }
         const Vec p=from+to*(off/way), up=planet::normalize(p); double under; if (!height(up,under)) return;
         const double over=length(p)-radius_-under, lift=length(p)-radius_-floor; o.place=look; o.set=true; if (over<12) return;
-        o.flock=flock(t,s,1,who); auto& h=*o.flock; h.escorts=true; h.dir=up; h.base=floor; h.wide=.35; h.low=std::max(lift-over+8,lift-off*.2); h.top=std::max(h.low+2,lift);
+        o.flock=flock(t,s,1,who); auto& h=*o.flock; h.hangs=true; h.over=look; h.dir=up; h.base=floor; h.wide=.35; h.low=std::max(lift-over+8,lift-off*.2); h.top=std::max(h.low+2,lift);
         h.e=planet::normalize(planet::cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)); h.n=planet::cross(up,h.e);
         for (auto& m:h.all) { m.lift=h.low+h.roll()*(h.top-h.low); if (!k.flaps) { m.x*=.5; m.y*=.5; } } fly(h);
     }
@@ -305,7 +334,7 @@ private:
     }
     /// Somebody comes to look: for a minute the flock turns low over one place, one above another.
     static void welcome(Flock& h, const Kind& k) { h.calm=60; h.goalX=h.goalY=0;
-        for (std::size_t i=0;i<h.all.size();++i) { auto& m=h.all[i]; const double b=double(i)*2.4; m.round=std::max({4.5,k.length*1.7,k.speed*.9})+double(i)*.7; m.x=m.round*std::cos(b); m.y=m.round*std::sin(b); m.yaw=-b; m.lift=std::max(1.6,std::min(k.low,3.0))+double(i)*std::max(.6,k.tall*.35); m.was=m.act=i%2 || k.flaps ? Deed::Fly : Deed::Glide; m.blend=1; } }
+        for (std::size_t i=0;i<h.all.size();++i) { auto& m=h.all[i]; m.high=-1e30; const double b=double(i)*2.4; m.round=std::max({4.5,k.length*1.7,k.speed*.9})+double(i)*.7; m.x=m.round*std::cos(b); m.y=m.round*std::sin(b); m.yaw=-b; m.lift=std::max(1.6,std::min(k.low,3.0))+double(i)*std::max(.6,k.tall*.35); m.was=m.act=i%2 || k.flaps ? Deed::Fly : Deed::Glide; m.blend=1; } }
 
     static void go(One& m, Deed d, double left) { if (d!=m.act) { m.was=m.act; m.act=d; m.blend=0; } m.left=left; }
     static double going(const One& m) { const double w=m.blend*m.blend*(3-2*m.blend); return (m.act==Deed::Walk ? w : 0)+(m.was==Deed::Walk ? 1-w : 0); }
@@ -319,6 +348,15 @@ private:
             // Back to its own circle and height after a guest.
             m.round=std::max(m.round,std::min(m.round+dt*2,22*std::pow(std::max(1.0,k.speed/9),1.5)));
             m.lift=m.lift<h.low ? m.lift+dt*.8 : k.flaps ? m.lift : std::clamp(m.lift+dt*(m.act==Deed::Glide ? .35 : -1.1),h.low,h.top); }
+    }
+    /// Up and down: each keeps the height of its flight and goes over what stands in its way in good time, never faster than such an animal can climb.
+    void rise(Flock& h, const Kind& k, double dt, const Height& height) const {
+        const double clear=std::max(1.5,k.tall), fast=1+k.speed*.45;
+        for (auto& m:h.all) {
+            if (m.high<-1e29 || (frame_+m.id)%(h.far>kNear ? 40 : 10)==0) { double z; m.over=-1e30; for (double ahead:{0.,1.5,3.5}) if (height(at(h,m.x+std::sin(m.yaw)*k.speed*ahead,m.y+std::cos(m.yaw)*k.speed*ahead),z)) m.over=std::max(m.over,z+clear); }      // the ground is asked now and then
+            const double want=std::max(h.base+m.lift,m.over);
+            if (m.high<-1e29) { m.high=want; m.climb=0; continue; }
+            const double to=std::clamp((want-m.high)*.9,-fast*.6,fast); m.climb+=std::clamp(to-m.climb,-fast*1.6*dt,fast*1.6*dt); m.high+=m.climb*dt; }
     }
     void live(Flock& h, double dt) {
         if ((h.wait-=dt)<0) {       // the herd moves on a little
@@ -356,7 +394,7 @@ private:
     }
 
     double radius_=1; Vec look_; std::uint32_t seed_=0, ids_=0x10000; int level_=2; std::uint64_t frame_=1;
-    std::vector<Kind> kinds_; std::unordered_map<std::uint64_t,Cell> cells_; std::vector<Flock*> near_; std::vector<Ask> asks_; std::vector<Beast> out_; Seek seek_; Host host_, wing_; bool hosts_=false;
+    std::vector<Kind> kinds_; std::unordered_map<std::uint64_t,Cell> cells_; std::unordered_map<std::uint64_t,Few> few_; std::vector<Flock*> near_; std::vector<Ask> asks_; std::vector<Beast> out_; Seek seek_; std::vector<Host> host_; Host wing_; bool hosts_=false;
 };
 
 } // namespace genesis::world

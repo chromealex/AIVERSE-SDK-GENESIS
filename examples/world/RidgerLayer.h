@@ -220,7 +220,7 @@ void main(){
   if(v_at.w<-1.5) discard;
   float foot=length(v_pos)*rUp.w*rMisc.y, a=v_own.y, k=cos(a), z=v_at.z, part=v_own.x; vec3 V=-normalize(v_pos), up=rUp.xyz, S=aTo.xyz, F=normalize(v_n), p=v_at.xyz; if(part>.5&&part<2.5&&dot(F,V)<0.) F=-F;
   vec3 U=cross(v_s,v_t); float mu=dot(up,S), day=smoothstep(-.02,.04,mu), rough=.62, open=1., thin=0., n0=knots(p/7.3).w, n1=knots(p/2.1).w; vec3 base, g=vec3(0.); float grain=0., l=1.7;
-  for(int i=0;i<SIZES;i++,l*=.37){ float w=smoothstep(1.5,4.,l/max(foot,1e-4)); if(w<=0.) break; vec3 q=i==1?vec3(1.,1.,.35):vec3(1.); vec4 e=knots(p*q/l+float(i)*13.); g+=e.xyz*q*w*(i==0?.10:.16); grain+=e.w*w*.4; }
+  for(int i=0;i<SIZES+4;i++,l*=.37){ float w=smoothstep(1.5,4.,l/max(foot,1e-4)); if(w<=0.) break; vec3 q=i==1?vec3(1.,1.,.35):vec3(1.); vec4 e=knots(p*q/l+float(i)*13.); g+=e.xyz*q*w*(i==0?.10:.16); grain+=e.w*w*.4; }
   if(part<.5){
     float armour=smoothstep(-.38,-.12,k)*smoothstep(9.,19.,z)*(1.-smoothstep(98.,106.,z)), belly=smoothstep(-.18,-.52,k), head=1.-smoothstep(13.,20.,z); vec3 q=plate(z,a);
     vec3 slate=mix(vec3(.052,.074,.098),vec3(.105,.128,.142),.5+.5*q.z)*(1.+.35*n0), copper=vec3(.33,.125,.040), ivory=vec3(.47,.37,.26)*(1.+.12*n0);

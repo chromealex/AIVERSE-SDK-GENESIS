@@ -56,6 +56,7 @@
 #include "Station.h"
 #include "Camp.h"
 #include "Pillar.h"
+#include "Spires.h"
 #include "Isles.h"
 #include "Surge.h"
 #include "RidgerLayer.h"
@@ -152,7 +153,7 @@ double clampd(double x, double a, double b) { return std::max(a,std::min(b,x)); 
 class World {
     gfx::Device* dev=nullptr;
     render::Renderer3D renderer;
-    SunShade shade{renderer};
+    SunShade shade{renderer}; bool settledMaps_=false;      // all maps were drawn anew since the eye rests
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
@@ -272,7 +273,7 @@ class World {
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
     Cities* cities=nullptr;
-    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Isles* isles=nullptr;
+    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Isles* isles=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
     static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
@@ -341,7 +342,7 @@ public:
         if (many=std::min(many,Suns::kMost); many==Suns::many) return;
         const int had=Suns::many; for (int i=many;i<had;++i) { dev->waitIdle(); shade.others[std::size_t(i)]=nullptr; shadeMore_[i].shutdown(*dev); } Suns::many=many; bool good=ground.suns(*dev) && heaven.suns(*dev);
         for (auto* list:{&layers,&asleep}) for (const auto& l:*list) if (!l->suns(*dev)) { good=false; pageFail((std::string(l->name())+": "+std::string(dev->lastError())).c_str()); }
-        for (int i=had;i<many;++i) { shadeMore_[i].wipe=shade.wipe; if (shadeMore_[i].init(*dev,lean,0)) shade.others[std::size_t(i)]=&shadeMore_[i]; }
+        for (int i=had;i<many;++i) { shadeMore_[i].wipe=shade.wipe; shadeMore_[i].turn(i+1); if (shadeMore_[i].init(*dev,lean,0)) shade.others[std::size_t(i)]=&shadeMore_[i]; }
         if (!good) pageFail(("several suns: "+std::string(dev->lastError())).c_str()); dirty=true;
     }
     /// As many suns as the worlds at hand have, asked every frame. Shaders for several cost every world its virtual shadows and a longer way through the air,
@@ -660,6 +661,11 @@ public:
             if (q.has("pillar")) {      // the hand of a sundial for several suns (Pillar.h)
                 if (!pillar) { auto l=std::make_unique<Pillar>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (pillar=l.get(); !add(std::move(l))) pillar=nullptr; }
                 const auto& c=q["pillar"]; PillarSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.tall=c["tallM"].toDouble(w.tall); if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (pillar) pillar->set(int(space.bodies.size())-1,b.radius,w);
+            }
+            if (q.has("spires")) {      // hollow towers of earth and the flock that lives in them (Spires.h)
+                if (!spires) { auto l=std::make_unique<Spires>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },[this](int i, Vec d) { return lightAt(i,d); },lean); if (spires=l.get(); !add(std::move(l))) spires=nullptr; }
+                const auto& c=q["spires"]; SpireSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.seed=std::uint32_t(c["seed"].toDouble(1)); w.flock=int(c["flock"].toDouble(w.flock)); const auto tone=[&](const char* k, float* o) { if (!q.has(k)) return; const auto s=vec(q[k]); o[0]=float(s.x); o[1]=float(s.y); o[2]=float(s.z); }; tone("soil",w.soil); tone("sand",w.sand);
+                if (spires) spires->set(int(space.bodies.size())-1,b.radius,w);
             }
             if (q.has("isles")) {      // rocks that float over a valley (Isles.h)
                 if (!isles) { auto l=std::make_unique<Isles>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, std::vector<planet::Grove> g) { if (forest) forest->guests(i,std::move(g)); },lean); if (isles=l.get(); !add(std::move(l))) isles=nullptr; }
@@ -1588,11 +1594,11 @@ public:
     void glaciers(double dt) {
         const int near=home_; const bool wanted=down_.on || ice_.on() || white_>0 || (hasGlacier(near) && altitude<space.bodies[std::size_t(near)].radius*1.5); dt=std::min(dt,.1);
         if (glacier && !wanted) { glacier->shutdown(*dev); glacier.reset(); }
-        if (wanted && !glacier && !glacierBroken) { glacier=std::make_unique<RimeLayer>(); if (!glacier->init(*dev,lean)) { pageFail(glacier->error().c_str()); glacierBroken=true; glacier.reset(); down_.on=false; white_=0; } }
-        if (!glacier) return;
+        if (wanted && !glacier && !glacierBroken) { glacier=std::make_unique<RimeLayer>(); if (!glacier->init(*dev,lean,true)) { pageFail(glacier->error().c_str()); glacierBroken=true; glacier.reset(); down_.on=false; white_=0; } }
+        if (!glacier) return; const bool built=glacier->ready(*dev);      // until then the ground of the planet stays
         if (down_.on && !course.flying() && course.body()==down_.body && frames>2 && pose_.body==down_.body) {
             down_.waited+=std::min(dt,.5); dirty=true; if (glacier->broken()) { pageFail(glacier->error().c_str()); glacierBroken=true; down_.on=false; white_=0; return; }
-            if (glacier->ready(*dev)) {
+            if (built) {
                 if (altitude>6000) { if (course.moving()) down_.waited=0; else if (down_.waited>20) down_.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
                 if (white_<=0) { ice_.enter(); ice_.leave(); } white_+=dt*.9;
                 if (white_>=1) { white_=1; hold(); iceAt_=glacierAt(down_.body); ice_.enter(); ice_.to(rime::Stop(down_.stop)); down_.on=false; }
@@ -1602,7 +1608,7 @@ public:
         if (ice_.on()) { ice_.step(dt); dirty=true; if (ice_.out()) offIce(); return; }
         // By hand, or at the end of a flight: low over any place the mist closes, and the glacier is there.
         const bool low=hasGlacier(near) && !down_.on && !glacierBroken && aged<0 && !course.flying() && pose_.body==near && frames>2 && !dive.on() && !foot.on(); if (low && altitude>kIceFrom*1.07) nearIce_=true;
-        if (low && nearIce_ && altitude<kIceFrom && glacier->ready(*dev)) {
+        if (low && nearIce_ && altitude<kIceFrom && built) {
             if (white_<=0) { ice_.enter(); ice_.leave(); } white_+=dt*1.6; dirty=true;
             if (white_>=1) {
                 const auto& b=space.bodies[std::size_t(near)]; const double high=altitude; iceOf=near; iceAt_=normalize(pose_.eye); const Vec east=normalize(cross(Vec{0,1,0},iceAt_)), south=cross(east,iceAt_), to=pose_.look.z*-1;
@@ -2044,7 +2050,7 @@ public:
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
         const bool goes=raft.on() && flowing>0 && raft.rides()>.5;      // the blocks of the rings pass each other
         const bool falls=rains(near,dir,length(own.in(to[std::size_t(near)])),dt); if (falls && rain->still()) dirty=true;      // drying ground needs pictures, not another way to smooth them
-        const bool stirs=rushes_ || (falls && !rain->still()) || billows || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (surge && near==surge->body() && surge->moves()) || (ridger && near==ridger->body() && ridger->moves()) || (sandworm && near==sandworm->body() && sandworm->moves()) || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100) || gassy(near,R+altitude) || gassy(space.bodies[std::size_t(near)].mate,R+altitude), waves=busy || stirs;     // the gas of a star boils
+        const bool stirs=rushes_ || (falls && !rain->still()) || billows || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (surge && near==surge->body() && surge->moves()) || (ridger && near==ridger->body() && ridger->moves()) || (spires && near==spires->body() && spires->out()>0) || (sandworm && near==sandworm->body() && sandworm->moves()) || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100) || gassy(near,R+altitude) || gassy(space.bodies[std::size_t(near)].mate,R+altitude), waves=busy || stirs;     // the gas of a star boils
         // Safari keeps what is deleted, half a gigabyte and more, as long as the page draws without a stop. After a journey the scene holds its
         // breath for five seconds (it takes one to three) as soon as all has come and nobody touches it, high up where clouds and airliners hardly move (not beside a craft, under which the ground runs), and once more when what was left behind has been given back. Any touch ends that.
         if (course.moving() || dive.on()) breaths=0;
@@ -2064,7 +2070,7 @@ public:
         const bool calm=steady>.05 && !stirs;
         // From afar not even then: a shore or a limb is one hard edge there, and a twentieth of a pixel of trembling was left in it, which the eye sees.
         const bool fine=calm && (beside || altitude<std::min(3e5,R*.05));
-        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes || rushes_ ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=(beside || (herd && alive && !submerged && herd->fills())) && corners,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.dusk=dusk_,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
+        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes || rushes_ || (spires && near==spires->body() && spires->out()>0) ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=(beside || (herd && alive && !submerged && herd->fills())) && corners,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.dusk=dusk_,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH); Dot::part=double(h)/std::max(allH,1);
         if (clouds) clouds->effort(tempo.effort());
@@ -2136,7 +2142,7 @@ public:
             const double facing=std::pow(clampd((dot(e.turn.z*-1,way)-.45)/.5,0,1),2)*thick;
             // A low sun is a red one and blinds less; squinting as at noon made the ground under a sunset a black hole.
             const double low=near!=sun && extra[std::size_t(near)].cinema && !also.empty() ? 1-.5*std::exp(-std::pow(std::max(dot(way,up),0.)/.14,2)) : 1;
-            dusk_=int(std::lround(5*facing*(1-low)*2)); if (dusk_>5) dusk_=5;
+            dusk_=int(std::lround(5*facing*(1-low)*2)); if (dusk_>5) dusk_=5; if (near!=sun && extra[std::size_t(near)].cinema && !also.empty()) dusk_=std::max(dusk_,int(std::lround(3*clampd((.75-day)/.45,0,1)*(1-k))));      // nor may an eclipse
             // Ice in full light is brighter than any planet's clouds: the eye squints, or its ringlets run together into white.
             const double calm=raft.on() && near==raft.body() ? std::lerp(.55,1.,clampd((std::log(raft.room(bandOf(near)))-std::log(5e6))/std::log(20.),0,1)) : 1;
             const double want=near==sun || lonely(near) ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(calm,.5,local),std::max(std::lerp(street>0 ? 9. : 5.,14.,1-day),opens))*(1-(near!=sun && extra[std::size_t(near)].cinema ? also.size()>1 ? .76 : .56 : .78)*facing*low)*(near!=sun && extra[std::size_t(near)].sea ? std::lerp(1.,1.25,k) : 1.)*(rain && rain->host()==near ? rain->dull() : 1.)*(tele_.on() ? 1-.5*tele_.share() : 1.);      // clouds over a sea are white from orbit; through the long lens the body in the sky is what counts
@@ -2359,6 +2365,7 @@ public:
             pageDemand(0);
         }
         renderer.setShadowQuality(shadows || kept || (lean && readied_) ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
+        if (still<.8) settledMaps_=false; else if (!settledMaps_) { settledMaps_=true; shade.fresh(); for (auto& s:shadeMore_) s.fresh(); }      // what came last throws its shadow before the picture rests
         shade.look(front.frame,cz*-1.f,shadows && !searched,!Suns::many && near!=aged && !(station && near==station->body()) && !(cities && cities->streets(near)<(shade.paged() ? 600 : 700)));
         views[std::size_t(near)].frame.kept=shade.paged();
         if (shadows) {
@@ -2788,6 +2795,11 @@ EMSCRIPTEN_KEEPALIVE const double* world_surge(int body, double metres, double s
     const Vec to=app->space.axes(body,jd).in(normalize(app->space.from(body,star,jd))); const auto [lat,lon]=w->great((planet::longitude(to)-48)*kPi/180,jd);        // there it is as high as in the film
     double at=lon-metres/(b.radius*std::cos(lat)); for (int i=0;i<3;++i) at+=(w->before(planet::direction(lat*180/kPi,at*180/kPi),jd)-metres)/(b.radius*std::cos(lat));      // a crest is no straight line
     s[0]=lat*180/kPi; s[1]=std::remainder(at,2*kPi)*180/kPi; s[2]=90; s[3]=w->speed(); return s;
+}
+/// The flock of the towers of earth (Spires.h): in the air, drawn in the last picture, ms of the processor for it. skip: as if it had been dark for
+/// so many seconds more. Null: this body has none.
+EMSCRIPTEN_KEEPALIVE const double* world_spires(int body, double skip) {
+    static double s[3]; auto* l=app->spires; if (!l || l->body()!=body) return nullptr; if (skip>0) l->skip(std::min(skip,120.)); s[0]=l->out(); s[1]=l->drawn(); s[2]=l->took(); return s;
 }
 /// Where to look at the sandworm from: latitude, longitude, heading; it comes out of the sand in so many seconds. Null: none here.
 EMSCRIPTEN_KEEPALIVE const double* world_sandworm(int body, double seconds) {
