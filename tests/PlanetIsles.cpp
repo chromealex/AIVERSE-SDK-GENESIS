@@ -38,6 +38,6 @@ int main(int argc, char** argv) {
         // Creepers between two neighbours reach both.
         const Isle a{40001,150,0,0,0,Rock::Mount}, b{47920,110,0,0,0,Rock::Mount}; const IsleShape sa(a.seed,a.radius,a.rock), sb(b.seed,b.radius,b.rock); const Vec up=middle; const auto fa=isleFrame(up,isleWay(up,0),R+2500), fb=isleFrame(normalize(up*R+isleWay(up,1)*420),isleWay(up,2),R+2450); const auto ropes=isleRopes(sa,fa,sb,fb,5); must(ropes.index.size()>500,"creepers",double(ropes.index.size()));
     }
-    std::printf("%zu islands, slowest mesh %.2f s, largest %.1f MB\n",isles.size(),slow,heavy/1e6);
+    must(heavy<12500000,"light enough",double(heavy)); std::printf("%zu islands, slowest mesh %.2f s, largest %.1f MB\n",isles.size(),slow,heavy/1e6);
     if (argc>1) for (std::size_t i:{std::size_t(3),std::size_t(9)}) for (int level:{0,2}) { char name[300]; std::snprintf(name,sizeof name,"%s/isle%zu-%d.obj",argv[1],i,level); FILE* o=std::fopen(name,"w"); const auto m=isleMesh(s[i],level); for (const auto& p:m.points) std::fprintf(o,"v %g %g %g\n",p.place[0],p.place[1],p.place[2]); for (std::size_t k=0;k<m.index.size();k+=3) std::fprintf(o,"f %u %u %u\n",m.index[k]+1,m.index[k+1]+1,m.index[k+2]+1); std::fclose(o); }
 }

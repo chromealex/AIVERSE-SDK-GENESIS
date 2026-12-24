@@ -79,12 +79,19 @@ public:
             const double c=std::cos(fall_[std::size_t(i)]), s=std::sin(fall_[std::size_t(i)]); const F far=(P.x*F(c)+P.z*F(s))*k, off=planet::size(P.z*F(c)-P.x*F(s)+wave(flat,a_*.4,8)*F(a_*.10)*smooth(.95,.5,far));
             f=most(f,(F(a_*.030)*smooth(.25,.9,far)-off*F(.45)-most(P.y-hill,F(0))*F(.5)-smooth(-.02,-.12,(P.y-hill)*k)*F(a_)));
         }
-        if (!any(planet::size(f)<F(lump_*.22+1))) return f;
-        // Cliffs: tall cracks, ledges of harder beds, lumps of every size down to the mesh. The back is worn smooth.
-        const F wild=F(.22)+smooth(.02,-.10,(P.y-hill)*k)*F(.78); F rough(0); const double a=lump_;
-        for (const double l:{a*.17,a*.065}) if (const double w=ramp(2,4,l/step); w>0) { const Vec3<F> tall{P.x,P.y*F(.22),P.z}; const F q=wave(tall,l,l>a*.1 ? 11 : 12); rough=rough+(smooth(.30,0,planet::size(q))-F(.35))*F(l*.30*w); }
-        const F bed=P.y+wave(P,a*.55,14)*F(a*.10); for (const double l:{a*.15,a*.055}) if (const double w=ramp(2,4,l/step); w>0) rough=rough+wave(Vec3<F>{F(.4),bed,F(.7)},l,l>a*.1 ? 15 : 16)*F(l*.34*w);
-        std::uint32_t id=21; for (double l=a*.30;l>.5;l*=.5,++id) { const double w=ramp(2,4,l/step); if (w<=0) break; rough=rough+wave(P,l,id)*F(l*.20*w); }
+        // Cliffs: tall cracks, ledges of harder beds, lumps of every size down to the mesh. The back is worn smooth. From the largest down: where what is left
+        // cannot bring the surface near any more the rest is not worked out.
+        const double a=lump_, near=step*3+a*.002; const double big[4]={ramp(2,4,a*.17/step),ramp(2,4,a*.15/step),ramp(2,4,a*.065/step),ramp(2,4,a*.055/step)};
+        double left=a*(.17*.21*big[0]+.15*.34*big[1]+.065*.21*big[2]+.055*.34*big[3]); for (double l=a*.30;l>.5;l*=.5) { const double w=ramp(2,4,l/step); if (w<=0) break; left+=l*.20*w; }
+        if (!any(planet::size(f)<F(left+near))) return f;
+        const F wild=F(.22)+smooth(.02,-.10,(P.y-hill)*k)*F(.78); F rough(0), bed(0); const auto far=[&](double less) { left-=less; return !any(planet::size(f+rough*wild)<F(left+near)); };
+        double l=a*.30; std::uint32_t id=21; const auto lump=[&] { const double w=l>.5 ? ramp(2,4,l/step) : 0; if (w<=0) return false; rough=rough+wave(P,l,id)*F(l*.20*w); return true; };
+        for (;l>a*.10 && lump();l*=.5,++id) if (far(l*.20*ramp(2,4,l/step))) return f+rough*wild;
+        for (int i=0;i<4;++i) { const double w=big[i], size=a*(i==0 ? .17 : i==1 ? .15 : i==2 ? .065 : .055); if (w<=0) continue;
+            if (i&1) { if (i==1) bed=P.y+wave(P,a*.55,14)*F(a*.10); rough=rough+wave(Vec3<F>{F(.4),bed,F(.7)},size,i==1 ? 15 : 16)*F(size*.34*w); }
+            else { const Vec3<F> tall{P.x,P.y*F(.22),P.z}; rough=rough+(smooth(.30,0,planet::size(wave(tall,size,i ? 12 : 11)))-F(.35))*F(size*.30*w); }
+            if (far(size*(i&1 ? .34 : .21)*w)) return f+rough*wild; }
+        for (;lump();l*=.5,++id) if (far(l*.20*ramp(2,4,l/step))) break;
         return f+rough*wild;
     }
     /// Over the back at (x,z), looked for from above; NaN where there is none.
@@ -100,7 +107,7 @@ public:
     }
     /// Heights of the back over 2 reach() by 2 across(), row by row along x; -1e9 where there is none.
     std::vector<float> roof() const {
-        std::vector<float> out(kRoof*kRoof); const double sx=2*reach()/kRoof, sz=2*across()/kRoof, step=lump_/40, from=top(), to=rock_==Rock::Arch ? a_*.35 : -a_*.30; constexpr int kDown=48; static_assert(kDown%kLanes==0);
+        std::vector<float> out(kRoof*kRoof); const double sx=2*reach()/kRoof, sz=2*across()/kRoof, step=lump_/40, from=top(), to=rock_==Rock::Arch ? a_*.35 : -a_*.30; constexpr int kDown=24; static_assert(kDown%kLanes==0);
         for (int j=0;j<kRoof;++j) for (int i=0;i<kRoof;++i) {
             Vec3<Real> P; P.x=Real(float((i+.5)*sx-reach())); P.z=Real(float((j+.5)*sz-across())); float high=-1e9f;
             // The first stretch with rock at its end, then the same stretch in eight.
@@ -146,7 +153,9 @@ inline IsleFrame isleFrame(const IslePlace& p, const Isle& i, double radius) {
 
 /// Meshes of an island, the finest last. thick: IsleShape::thick(). The coarsest brings its back too.
 inline constexpr int kIsleLevels=4;
-inline double isleStep(double thick, int level) { constexpr double parts[]={6,14,34,84}, least[]={2.4,1.2,.5,.22}; return std::max(thick/parts[level],least[level]); }
+inline double isleStep(double thick, int level) { constexpr double parts[]={6,14,26,46}, least[]={2.4,1.2,.5,.22}; return std::max(thick/parts[level],least[level]); }
+/// The true one: a tall pillar and a long arch have far more face than their thickness tells, a back has less. So the finest mesh of every kind has some 200 000 points at most.
+inline double isleStep(const IsleShape& s, int level) { constexpr double by[]={.55,1,1.6,1.22}; return isleStep(s.thick()*by[int(s.rock())],level); }
 /// An island as the four numbers of a tile, the only thing a worker is asked by.
 inline Tile isleTile(const Isle& i, int level) { return {level,int(i.rock),std::int32_t(i.seed),std::int32_t(std::lround(i.radius*16))}; }
 
@@ -173,26 +182,48 @@ inline void isleStrip(IsleMesh& m, Vec at, Vec n, double tall, double wide, doub
         for (int k=0;k<4;++k) for (int e:{-1,1}) { const double d=k/3., sway=(luck(5+std::uint32_t(k))-.5)*tall*.10*d; m.points.push_back({{float(at.x+dx*e*(1-.55*d)+sway),float(at.y-tall*d),float(at.z+dz*e*(1-.55*d)+sway)},{part(n.x),part(std::max(n.y,.1)),part(n.z),std::int8_t(e*127)},{byte(light),byte(luck(9)),byte(hollow),std::uint8_t(1+k*84)}}); }
         for (std::uint32_t k=0;k<3;++k) for (const std::uint32_t c:{0u,1u,3u,0u,3u,2u}) m.index.push_back(from+k*2+c); }
 }
+/// What meshIceberg() asks of a shape, with less work: when it comes into a block of 8 x 8 x 8 places near the surface, the middles of its eight parts are looked at first,
+/// and a row in parts that are far from it keeps their numbers.
+class IsleSieve {
+public:
+    IsleSieve(const IsleShape& s, double step) : s_(s), step_(step), far_(4*step*.5*1.7321*1.35+step*3+.3) {}
+    double length() const { return s_.length(); }
+    Real solid(const Vec3<Real>& P, double step) const {
+        if (step>step_*1.5) { const float q=float(step_*2); y_=P.y[0]; z_=P.z[0]; Vec3<Real> c=P; for (int l=0;l<kLanes;++l) { c.x[l]+=l&1 ? q : -q; c.y[l]+=l&2 ? q : -q; c.z[l]+=l&4 ? q : -q; } at_=c; known_=false; return s_.solid(P,step); }
+        if (!known_) { part_=s_.solid(at_,step_*2); known_=true; }
+        const int k=(P.y[0]>=y_-.01f*step_ ? 2 : 0)+(P.z[0]>=z_-.01f*step_ ? 4 : 0); const float a=part_[k], b=part_[k+1]; if (std::fabs(a)>far_ && std::fabs(b)>far_) { Real o(a); for (int l=kLanes/2;l<kLanes;++l) o[l]=b; return o; }
+        return s_.solid(P,step);
+    }
+    void look(const Vec3<Real>& P, const Real& up, double step, IcebergShape::Look* out) const { s_.look(P,up,step,out); }
+private:
+    const IsleShape& s_; double step_, far_; mutable Vec3<Real> at_; mutable Real part_; mutable float y_=0, z_=0; mutable bool known_=false;
+};
+inline IcebergMesh isleRock(const IsleShape& s, double step) {
+    const int r=int(std::ceil(s.reach()/step))+1, z=int(std::ceil(s.across()/step))+1; return meshIceberg(IsleSieve(s,step),step,{-r,int(std::floor(s.bottom()/step))-1,-z},{r,int(std::ceil(s.top()/step))+1,z});
+}
 inline IsleMesh isleMesh(const IsleShape& s, int level) {
-    const double step=isleStep(s.thick(),level), a=s.radius(), deep=s.rock()==Rock::Back ? a*.55 : s.deep()*.85; const int r=int(std::ceil(s.reach()/step))+1, z=int(std::ceil(s.across()/step))+1; const auto m=meshIceberg(s,step,{-r,int(std::floor(s.bottom()/step))-1,-z},{r,int(std::ceil(s.top()/step))+1,z}); IsleMesh out;
+    const double step=isleStep(s,level), a=s.radius(), deep=s.rock()==Rock::Back ? a*.55 : s.deep()*.85; const auto m=isleRock(s,step); IsleMesh out;
     const auto byte=[](double x) { return std::uint8_t(std::lround(std::clamp(x,0.,1.)*255)); }; const auto part=[](double x) { return std::int8_t(std::lround(std::clamp(x,-1.,1.)*127)); };
     out.points.reserve(m.points.size()*5/4); out.index=m.index; for (const auto& v:m.points) out.points.push_back({{v.place[0],v.place[1],v.place[2]},{part(v.normal[0]),part(v.normal[1]),part(v.normal[2]),0},{byte(v.look.snow),byte(v.look.blue),byte(v.look.light),0}});
     const auto name=[](const IcebergVertex& v) { return std::uint32_t(std::lround(v.place[0]*8))*73856093u^std::uint32_t(std::lround(v.place[1]*8))*19349663u^std::uint32_t(std::lround(v.place[2]*8))*83492791u; };
     if (level==0) {
         out.roof=s.roof();
-        // Bushes find a hold wherever the wall steps out: looked for on the next mesh and set down on the rock.
-        if (s.rock()!=Rock::Back) { const double fine=isleStep(s.thick(),1); const int R=int(std::ceil(s.reach()/fine))+1, Z=int(std::ceil(s.across()/fine))+1; const auto w=meshIceberg(s,fine,{-R,int(std::floor(s.bottom()/fine))-1,-Z},{R,int(std::ceil(s.top()/fine))+1,Z}); const double most=std::min(1.,2600./std::max<double>(double(w.points.size())*.2,1.));
-            for (const auto& v:w.points) { const std::uint32_t h=name(v); if (v.normal[1]<.42 || bergPart(h,3)>most || out.ledge.size()>=2400*3) continue; const Vec p{v.place[0],v.place[1],v.place[2]}; if (const double t=s.drop(p+Vec{0,fine,0},{0,-1,0},fine*2.5); t>0) out.ledge.insert(out.ledge.end(),{float(p.x),float(p.y+fine-t),float(p.z)}); } }
+        // Bushes find a hold wherever the wall steps out: looked for on a mesh a little finer and set down on the rock.
+        if (s.rock()!=Rock::Back) { const double fine=isleStep(s,0)*.58; const auto w=isleRock(s,fine);
+            for (const auto& v:w.points) { const std::uint32_t h=name(v); if (v.normal[1]<.42) continue; const Vec p{v.place[0],v.place[1],v.place[2]}; if (const double t=s.drop(p+Vec{0,fine,0},{0,-1,0},fine*2.5); t>0) out.ledge.insert(out.ledge.end(),{float(p.x),float(p.y+fine-t),float(p.z)}); } }
     }
     // Creepers and roots hang where the back ends and from ledges. They grow in curtains with bare rock between. The share of a square metre falls with the size: the longer ones of a mountain cover it.
-    if (level>1) { const double share=.030*std::min(1.,160/a); std::size_t ropes=0; for (const auto& v:m.points) {
-        const std::uint32_t h=name(v); const auto luck=[&](std::uint32_t k) { return bergPart(h,k*0x9E3779B1u); }; const Vec p{v.place[0],v.place[1],v.place[2]}, n{v.normal[0],v.normal[1],v.normal[2]};
-        // Roots as thick as an arm come out of the underside, wander and end in the air.
-        if (s.rock()==Rock::Mount && n.y<.15 && p.y<-s.deep()*.30 && ropes<220 && luck(21)<step*step*26/(a*a)) { ++ropes; const double tall=a*(.10+.42*luck(22)*luck(23))+4, w=std::clamp(a*.0045,.12,.9)*(.5+luck(24)); std::vector<Vec> way{p-n*(w*2)}; Vec d=normalize(n+Vec{0,-.5,0}); const int parts=8; for (int k=0;k<parts;++k) { d=normalize(d+Vec{(luck(30+std::uint32_t(k))-.5)*.9,-.42,(luck(40+std::uint32_t(k))-.5)*.9}); way.push_back(way.back()+d*(tall/parts)); } isleRope(out,way,w,w*.25,v.look.snow); }
-        const double under=std::clamp((p.y+deep)/(deep*.92),0.,1.); if (n.y>.45 || n.y<-.75 || under<=0) continue;
-        const double t0=std::atan2(p.z,p.x), thick=std::clamp(.30+.55*std::sin(t0*5+s.part(7)*6)+.45*std::sin(t0*13+s.part(8)*6)+.25*std::sin(t0*31+p.y*.05),0.,1.); if (luck(1)>step*step*share*under*under*thick) continue;
-        const double tall=(4+std::min(a*.20,38.)*luck(2)*luck(2)*(.4+.6*thick))*(.4+.6*under); isleStrip(out,p+Vec{n.x*.35,.4,n.z*.35},n,tall,.5+tall*.045+.6*luck(3),v.look.snow,v.look.light,h);
-    } }
+    // Where that would still be too many, fewer and larger ones hang.
+    if (level>1) { const double share=.030*std::min(1.,160/a); std::size_t ropes=0; const auto hangs=[&](const Vec& p, const Vec& n, double* curtain) { const double under=std::clamp((p.y+deep)/(deep*.92),0.,1.), t0=std::atan2(p.z,p.x); if (n.y>.45 || n.y<-.75 || under<=0) return 0.; *curtain=std::clamp(.30+.55*std::sin(t0*5+s.part(7)*6)+.45*std::sin(t0*13+s.part(8)*6)+.25*std::sin(t0*31+p.y*.05),0.,1.); return std::min(step*step*share*under*under**curtain,1.); };
+        double all=0, thick=0; for (const auto& v:m.points) all+=hangs({v.place[0],v.place[1],v.place[2]},{v.normal[0],v.normal[1],v.normal[2]},&thick); const double some=std::min(1.,(level>2 ? 4500 : 3000)/std::max(all,1.)), larger=std::min(1.7,1/std::sqrt(some));
+        for (const auto& v:m.points) {
+            const std::uint32_t h=name(v); const auto luck=[&](std::uint32_t k) { return bergPart(h,k*0x9E3779B1u); }; const Vec p{v.place[0],v.place[1],v.place[2]}, n{v.normal[0],v.normal[1],v.normal[2]};
+            // Roots as thick as an arm come out of the underside, wander and end in the air.
+            if (s.rock()==Rock::Mount && n.y<.15 && p.y<-s.deep()*.30 && ropes<220 && luck(21)<step*step*26/(a*a)) { ++ropes; const double tall=a*(.10+.42*luck(22)*luck(23))+4, w=std::clamp(a*.0045,.12,.9)*(.5+luck(24)); std::vector<Vec> way{p-n*(w*2)}; Vec d=normalize(n+Vec{0,-.5,0}); const int parts=8; for (int k=0;k<parts;++k) { d=normalize(d+Vec{(luck(30+std::uint32_t(k))-.5)*.9,-.42,(luck(40+std::uint32_t(k))-.5)*.9}); way.push_back(way.back()+d*(tall/parts)); } isleRope(out,way,w,w*.25,v.look.snow); }
+            const double chance=hangs(p,n,&thick)*some; if (chance<=0 || luck(1)>chance) continue; const double under=std::clamp((p.y+deep)/(deep*.92),0.,1.);
+            const double tall=(4+std::min(a*.20,38.)*luck(2)*luck(2)*(.4+.6*thick))*(.4+.6*under)*larger; isleStrip(out,p+Vec{n.x*.35,.4,n.z*.35},n,tall,(.5+tall*.045+.6*luck(3))*larger,v.look.snow,v.look.light,h);
+        }
+    }
     return out;
 }
 inline void growIsle(const Tile& t, std::vector<std::uint8_t>& out) {
