@@ -76,6 +76,9 @@ int main(int argc, char** argv) {
                     if (!kind.flies() && !kind.rooted() && metres(b.dir,at.dir)<250) { ++beasts; busy+=strides(b.act); ran+=b.act==Deed::Run; } }
                 check(here,name+" is gone"); last.clear(); for (const auto& b:list) last[b.id]=b; }
             if (beasts) { const double share=double(busy)/double(beasts); check(share>.12,name+": most of them only stand, "+std::to_string(share)); check(deeds.size()>=5,name+" knows "+std::to_string(deeds.size())+" things to do"); if (argc>2) std::printf("%-46s on the go %.2f, running %.2f, %zu deeds\n",name.c_str(),share,double(ran)/double(beasts),deeds.size()); }
+            // Two minutes later they have walked on: whoever asks is led to a living animal, not to the place the herd belongs to.
+            if (!kind.flies() && !kind.rooted()) { f.seek(k,at.dir); Fauna::Found now; turns=0; std::vector<Beast> all; while (!f.found(now) && ++turns<4000) { all=f.step(at.dir,at.dir,5,0,ground); answer(f,toy); }
+                double off=1e9; for (const auto& b:all) if (b.kind%100==k) off=std::min(off,metres(b.dir,now.dir)); check(now.kind==k && off<.5,name+": the search leads "+std::to_string(off)+" m past them"); }
             check(slip<.004,name+": feet slide "+std::to_string(slip)); check(kind.rooted() || kind.flaps || deeds.size()>=2,name+" does one thing only");
             if (kind.rooted()) { double low=1e9, high=0; int n=0; for (const auto& [id,b]:last) if (b.kind%100==k && metres(b.dir,at.dir)<kind.spread) { ++n; low=std::min(low,metres(b.dir,at.dir)); high=std::max(high,metres(b.dir,at.dir)); check(b.act==Deed::Stand,name+" does not stand"); }
                 check(n>=kind.least/2 && low<.1 && high>kind.spread*.6,name+": a grove of "+std::to_string(n)+" from "+std::to_string(low)+" to "+std::to_string(high)); }

@@ -304,6 +304,10 @@ private:
                 // Of a grove the best grown body at the glade is looked at, with the others behind it. A tree with a village is looked at from the glade:
                 // farther off the wood round it stands before the lens.
                 Vec dir=h->dir; if (k.rooted()) { const auto& m=*std::max_element(h->all.begin(),h->all.end(),[&](const One& a, const One& b) { const auto fit=[&](const One& o) { return o.size-std::hypot(o.x,o.y)/k.spread; }; return fit(a)<fit(b); }); dir=at(*h,m.x,m.y); }
+                // A herd walks about the place it belongs to: whoever asked from beside it gets the animal next to him, anybody else the one in its middle.
+                else if (!air) { double x=dot(s.from-h->dir,h->e)*radius_, y=dot(s.from-h->dir,h->n)*radius_;
+                    if (std::hypot(x,y)>h->reach*1.5) { x=y=0; for (const auto& m:h->all) { x+=m.x/double(h->all.size()); y+=m.y/double(h->all.size()); } }
+                    double least=1e30; for (const auto& m:h->all) if (const double off=std::hypot(m.x-x,m.y-y); m.kind==s.kind && off<least) { least=off; dir=at(*h,m.x,m.y); } }      // guests of another kind walk among them
                 s.found={s.kind,dir,air ? std::clamp(k.length*3.4,k.length<1 ? 7. : 26.,90.) : k.rooted() ? (k.tall>20 ? 36.0 : std::max(5.0,std::hypot(k.tall,k.length)*(k.tall>k.length*1.6 ? 3.6 : 2.2))) : h->room*1.5+k.tall*5,air ? 88.0 : k.rooted() ? (k.tall>20 ? 87.0 : 83.0) : 80.0}; if (air) welcome(*h,k); s.done=true; s.on=false; return; }
             if (++s.tried>200) { s.done=true; s.on=false; return; }
         }
