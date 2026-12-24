@@ -66,12 +66,12 @@ GENESIS_BOTH(Field,kRimeGlsl,
     float open(float x, float z) { float c=crackAt(x,z); float i=floor(c/38.f+.5f); float w=flat2(z*.0061f+i*7.3f,i*3.1f,26); return (w-.41f)*15.f-abs(c-i*38.f); }
     float iceBy(float x, float z, float far) { float w=open(x,z); float d=w>0.f?min(w*5.5f,34.f):0.f; return far+ripple(x,z)-d-(w>-7.f?.045f*(w+7.f)*(w+7.f)*.3f:0.f); }
     float ice(float x, float z) { return iceBy(x,z,swellFar(x,z,side(x,z))); }
-    // Where the glacier has fallen in: one hole in most squares of 380 m, no two alike, and the great one at the middle. x, y: from its middle, squeezed as it is;
+    // Where the glacier has fallen in: one hole in most squares of 270 m, no two alike, and the great one at the middle. x, y: from its middle, squeezed as it is;
     // z: its radius, below zero where the ice held; w: chance, 2 for the great one.
     vec4 pit(float x, float z) {
-        float a=x+34.f*sin(z*.011f); float b=z+34.f*sin(x*.013f); float i=floor(a/380.f+.5f); float k=floor(b/380.f+.5f); vec4 q; q.x=a-i*380.f; q.y=b-k*380.f; q.z=88.f; q.w=2.f; if (abs(i)+abs(k)<.5f) return q;
-        q.w=corners(int(i),int(k),31).x; q.z=-300.f; if (q.w<.20f || abs(k)>4.5f) return q;
-        float l=corners(int(i),int(k),32).x; q.z=24.f+66.f*l*l; float e=.74f+.52f*corners(int(i),int(k),33).x; float free=max(186.f-q.z*1.95f,0.f)*2.f; q.x=(q.x-(corners(int(i),int(k),36).x-.5f)*free)*e; q.y=(q.y-(corners(int(i),int(k),37).x-.5f)*free)/e; return q;
+        float a=x+34.f*sin(z*.011f); float b=z+34.f*sin(x*.013f); float i=floor(a/270.f+.5f); float k=floor(b/270.f+.5f); vec4 q; q.x=a-i*270.f; q.y=b-k*270.f; q.z=78.f; q.w=2.f; if (abs(i)+abs(k)<.5f) return q;
+        q.w=corners(int(i),int(k),31).x; q.z=-300.f; if (q.w<.14f || abs(k)>6.5f) return q;
+        float l=corners(int(i),int(k),32).x; q.z=20.f+52.f*l*l; float e=.74f+.52f*corners(int(i),int(k),33).x; float free=max(132.f-q.z*1.75f,0.f)*2.f; q.x=(q.x-(corners(int(i),int(k),36).x-.5f)*free)*e; q.y=(q.y-(corners(int(i),int(k),37).x-.5f)*free)/e; return q;
     }
     // Metres from the nearest wall of a hole, above zero inside: broken edges, ledges of old layers, wider at the top and where it opens into the hollow.
     float hole(vec3 p) {
@@ -86,7 +86,7 @@ GENESIS_BOTH(Field,kRimeGlsl,
         // Wells of melt water between them: narrow, and closed a hundred metres down.
         if (p.y>-190.f) {
             float i=floor(p.x/130.f+.5f); float k=floor(p.z/130.f+.5f); float l=corners(int(i),int(k),39).x;
-            if (l>.52f && abs(k)<9.5f) { float w=4.f+22.f*(l-.52f); float x=p.x-i*130.f-(corners(int(i),int(k),40).x-.5f)*78.f+3.f*sin(p.y*.04f+l*50.f); float z=p.z-k*130.f-(corners(int(i),int(k),44).x-.5f)*78.f; d=max(d,w*(1.f+.5f*smoothstep(-16.f,6.f,p.y)-1.3f*smoothstep(-40.f,-180.f,p.y))-round2(x,z)+(flat2(p.x*.13f+p.y*.02f,p.z*.13f,45)-.5f)*w*.6f); }
+            if (l>.52f && abs(k)<9.5f && d<-26.f) { float w=4.f+22.f*(l-.52f); float x=p.x-i*130.f-(corners(int(i),int(k),40).x-.5f)*78.f+3.f*sin(p.y*.04f+l*50.f); float z=p.z-k*130.f-(corners(int(i),int(k),44).x-.5f)*78.f; d=max(d,w*(1.f+.2f*smoothstep(-16.f,6.f,p.y)-1.3f*smoothstep(-40.f,-180.f,p.y))-round2(x,z)+(flat2(p.x*.10f+p.y*.02f,p.z*.10f,45)-.5f)*w*1.2f); }
         }
         return d;
     }
