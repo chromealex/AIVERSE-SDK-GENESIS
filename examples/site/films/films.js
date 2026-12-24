@@ -57,7 +57,7 @@ function sky(p, s) { const [x, y, z] = way(s), a = p.lat * RAD, o = p.lon * RAD,
 function back(p, heading, metres, radius) { const s = metres / radius, b = (heading + 180) * RAD, a = p.lat * RAD, lat = Math.asin(Math.sin(a) * Math.cos(s) + Math.cos(a) * Math.sin(s) * Math.cos(b)); return { lat: lat / RAD, lon: turn(p.lon + Math.atan2(Math.sin(b) * Math.sin(s) * Math.cos(a), Math.cos(s) - Math.sin(a) * Math.sin(lat)) / RAD) }; }
 // For three shadows the near sun stands low and the weaker pair high: then all three light the ground alike.
 // What the buttons of three suns look for: days round the middle of the eclipse, heights of the near sun and of the far pair, how far from the line of sight. Hours of the eclipse to each side of its middle.
-const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, shades: { days: [-23, -16], near: [7, 10], pair: [16, 32], side: null, only: /buttes/ }, dark: { days: [0, 0], near: [13, 20], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 2.25;
+const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, shades: { days: [-23, -16], near: [7, 10], pair: [16, 32], side: null, only: /buttes/ }, dark: { days: [0, 0], near: [7, 14], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 1.9;
 
 window.GenesisFilms = async o => {
   const got = await fetch('films/systems.json' + V); if (!got.ok) throw new Error('films/systems.json: ' + got.status); const { systems } = await got.json();
@@ -128,13 +128,15 @@ window.GenesisFilms = async o => {
         if (!best || cost < best.cost) best = { cost, t, p, heading };
       }
     }
+    // The sun goes 7 degrees in an hour, so a place is wanted where it goes along the horizon and stays in the picture through the whole eclipse.
+    if (k === 'dark') { best = null; const at = [-DARK, 0, DARK].map(h => { v.time(jd + h / 24); return v.suns(id); }); for (const p of fit) { const seen = at.map(q => sky(p, q[0])), cost = seen.reduce((c, s) => c + out(s.high, near), 0) + out(sky(p, at[1][1]).high, pair) / 2 + out(sky(p, at[1][2]).high, pair) / 2; if (!best || cost < best.cost) best = { cost, t: 0, p, heading: seen[1].side }; } }
     v.time(now); if (!best) return;
     const { p, heading } = best, start = jd + best.t - (k === 'dark' ? DARK / 24 : 0); v.time(start);
     // From above, over a table mountain and the three shadows it throws; the suns are behind the camera, to the left.
     if (k === 'shades') return void v.go({ lat: p.lat, lon: p.lon, heading: heading + 135, distance: 16 * (p.tall || 300), tilt: 62 });
-    v.go({ ...(side === null ? { lat: p.lat, lon: p.lon } : back(p, p.heading, p.distance * Math.sin(p.tilt * RAD), world.radiusKm * 1000)), heading, distance: 3, tilt: { suns: 93, shades: 82, dark: 95 }[k] });
+    v.go({ ...(side === null ? { lat: p.lat, lon: p.lon } : back(p, p.heading, p.distance * Math.sin(p.tilt * RAD), world.radiusKm * 1000)), heading, distance: 3, tilt: 93 });
     if (k !== 'dark') return;
-    // Four and a half hours pass in three quarters of a minute once the camera stands.
+    // Almost four hours pass in three quarters of a minute once the camera stands.
     let since = null; const step = clock => { if (mine !== run) return; if (v.state().flying) return requestAnimationFrame(step); since ??= clock; const x = Math.min(1, (clock - since) / 45e3); v.time(start + 2 * x * DARK / 24); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
   }
   let late = null;
