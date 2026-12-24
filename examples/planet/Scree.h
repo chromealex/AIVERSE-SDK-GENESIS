@@ -55,6 +55,26 @@ struct Scree {
     static double share(double litter, double cell, double cobbles=0) { return std::min(.92,(.012+1.45*litter*std::sqrt(litter))/(1+std::pow(cell/.45,.75)))*(cobbles>0 && cell*.16>cobbles ? .02 : 1); }
 
     /// Stones of a tile; `middle` is where their places count from. `many`: 1 as the ground asks.
+    /// Feels the ground round a boulder of radius r that stands at `spot`, under its rim and half way there. over(q, level): of a point, in radii over
+    /// the plane the stone lies on. rim: the ground on its eight sides; bare: how much of its underside stands clear.
+    template<class Over> static void around(const Surface& s, double R, Vec spot, Vec X, Vec Z, double r, double fine, double level, double centre, const Over& over, std::array<double,8>& rim, double& bare) {
+        std::array<std::array<double,8>,2> g; const double at_[2]={1.02,.55};
+        for (int e=0;e<2;++e) { std::array<Vec,8> q; for (std::size_t k=0;k<8;++k) q[k]=normalize(spot+(X*kEight[k]+Z*kEight[(k+6)%8])*(r*at_[e])); s.heights(q,fine,g[std::size_t(e)]); for (std::size_t k=0;k<8;++k) g[std::size_t(e)][k]=over(q[k]*(R+g[std::size_t(e)][k]),level); }
+        for (std::size_t k=0;k<8;++k) { rim[k]=std::min(g[0][k],centre+(g[1][k]-centre)/at_[1]); bare=std::max({bare,-g[0][k]-kBelly[0],-g[1][k]-kBelly[1]}); }
+        if (r>kFelt*4) {        // a great one, between those sides too: a gully as wide as a man would pass unseen
+            std::array<Vec,8> q; std::array<double,8> h8; for (std::size_t k=0;k<8;++k) { const double c=(kEight[k]+kEight[(k+1)%8])*.5412, e=(kEight[(k+6)%8]+kEight[(k+7)%8])*.5412; q[k]=normalize(spot+(X*c+Z*e)*(r*.92)); }
+            s.heights(q,fine,h8); for (std::size_t k=0;k<8;++k) { const double own=over(q[k]*(R+h8[k]),level); bare=std::max(bare,-own-kBelly[0]-.03); if (const double off=(rim[k]+rim[(k+1)%8])/2-own; off>0) { rim[k]-=off; rim[(k+1)%8]-=off; } }
+        }
+    }
+    /// It settles until it bears all round, but for a little overhang. False: it would have to go under for that, so it does not stay there.
+    static bool settle(Stone& o, Vec p, Vec stand, double r, double level, double tall, double centre, const std::array<double,8>& rim, double bare) {
+        if (bare-=level+kHangs; bare>0) {
+            if (level+bare>tall*.8) return false;
+            p=p-stand*(r*bare); o.at[0]=float(p.x); o.at[1]=float(p.y); o.at[2]=float(p.z); o.deep=std::uint8_t(std::min(255.,std::floor((level+bare)*200)));
+        }
+        o.under=Stone::footing(centre); for (std::size_t k=0;k<8;++k) o.foot[k]=Stone::footing(rim[k]);
+        return true;
+    }
     static std::vector<Stone> scatter(const Surface& s, const Tile& t, Vec& middle, double many=1) {
         constexpr int n=kSide, row=n+3;
         std::vector<double> h(row*row);
@@ -147,25 +167,31 @@ struct Scree {
             const double level=std::min(255.,std::floor(sink*200))/200; double centre=over(base+dir*f[7],level);
             std::array<double,8> rim; double bare=-centre-kBelly[2];      // how much of its underside stands clear of the ground
             if (r>kFelt && !folded) {       // a boulder: felt once more under its rim and half way there, for a drop or the foot of a wall between the places above
-                std::array<std::array<double,8>,2> g; const double at_[2]={1.02,.55};
-                for (int e=0;e<2;++e) { std::array<Vec,8> q; for (std::size_t k=0;k<8;++k) q[k]=normalize(base+dir*high+(X*kEight[k]+Z*kEight[(k+6)%8])*(r*at_[e])); s.heights(q,fine,g[std::size_t(e)]); for (std::size_t k=0;k<8;++k) g[std::size_t(e)][k]=over(q[k]*(R+g[std::size_t(e)][k]),level); }
-                for (std::size_t k=0;k<8;++k) { rim[k]=std::min(g[0][k],centre+(g[1][k]-centre)/at_[1]); bare=std::max({bare,-g[0][k]-kBelly[0],-g[1][k]-kBelly[1]}); }
-                if (r>kFelt*4) {        // a great one, between those sides too: a gully as wide as a man would pass unseen
-                    std::array<Vec,8> q; std::array<double,8> h8; for (std::size_t k=0;k<8;++k) { const double c=(kEight[k]+kEight[(k+1)%8])*.5412, e=(kEight[(k+6)%8]+kEight[(k+7)%8])*.5412; q[k]=normalize(base+dir*high+(X*c+Z*e)*(r*.92)); }
-                    s.heights(q,fine,h8); for (std::size_t k=0;k<8;++k) { const double own=over(q[k]*(R+h8[k]),level); bare=std::max(bare,-own-kBelly[0]-.03); if (const double off=(rim[k]+rim[(k+1)%8])/2-own; off>0) { rim[k]-=off; rim[(k+1)%8]-=off; } }
-                }
+                around(s,R,base+dir*high,X,Z,r,fine,level,centre,over,rim,bare);
             } else for (std::size_t k=0;k<8;++k) {      // of small ones the seven places tell enough: between the two nearest to that side
                 const Vec w=X*kEight[k]+Z*kEight[(k+6)%8]; double turn_=std::atan2(dot(w,along),dot(w,aside))/(2*kPi)*7; if (turn_<0) turn_+=7;
                 const auto a7=std::size_t(turn_)%7, b7=(a7+1)%7; const double e=turn_-std::floor(turn_), h7=f[a7]+(f[b7]-f[a7])*e;
                 rim[k]=centre+(over(base+dir*h7+(aside*(kCos[a7]+(kCos[b7]-kCos[a7])*e)+along*(kSin[a7]+(kSin[b7]-kSin[a7])*e))*wide,level)-centre)/.75; bare=std::max(bare,-rim[k]-kBelly[0]);
             }
-            // It settles until it bears all round, but for a little overhang. One that would have to go under for that does not stay there.
-            if (bare-=level+kHangs; bare>0) {
-                if (level+bare>tall*.8) continue;
-                p=p-stand*(r*bare); o.at[0]=float(p.x); o.at[1]=float(p.y); o.at[2]=float(p.z); o.deep=std::uint8_t(std::min(255.,std::floor((level+bare)*200)));
-            }
-            o.under=Stone::footing(centre); for (std::size_t k=0;k<8;++k) o.foot[k]=Stone::footing(rim[k]);
+            if (!settle(o,p,stand,r,level,tall,centre,rim,bare)) continue;
             out.push_back(o);
+        }
+        if (!folded) {       // boulders of a river come from the river
+            std::vector<Surface::Boulder> more; s.boulders(t,cell*.11,cell*.22,more);
+            for (const auto& b:more) {
+                double u, v; faceOf(b.dir,u,v); const double all=std::ldexp(1.,t.level); const int i=std::clamp(int(((u+1)/2*all-t.x)*n),0,n-1), j=std::clamp(int(((v+1)/2*all-t.y)*n),0,n-1); const Cover& c=cover[at(i,j)];
+                const auto part=[&](int k) { return ((b.seed>>(k*6))&63)/63.; }; const std::uint8_t* own=c.stone[0]|c.stone[1]|c.stone[2] ? c.stone : c.color; const Vec p=b.dir*(R+b.foot-b.radius*.15)-middle; const double turn=part(0)*2*kPi;
+                const double w=std::sqrt(std::max(0.,(1+b.dir.y)/2)), k=w>1e-4 ? 1/(2*w) : 0; double q[4]{b.dir.z*k,0,-b.dir.x*k,w}; if (w<=1e-4) { q[0]=1; q[3]=0; }
+                const double e=std::cos(turn/2), g=std::sin(turn/2), z[4]{q[0]*e-q[2]*g,q[3]*g+q[1]*e,q[2]*e+q[0]*g,q[3]*e-q[1]*g};
+                Stone o{{float(p.x),float(p.y),float(p.z)},float(b.radius),{},{own[0],own[1],own[2]},0,std::uint8_t(part(1)*(kFlat-.01)),0,{std::uint8_t(part(2)*255),std::uint8_t(part(3)*255)},std::uint8_t(30),c.open,std::uint8_t(2+part(4)*5.99),0,{}};
+                for (int m=0;m<4;++m) o.turn[m]=std::int16_t(std::lround(std::clamp(z[m],-1.,1.)*32767));
+                // They keep upright, so on a bank the ground falls away under one side of them as well.
+                const Vec X{1-2*(z[1]*z[1]+z[2]*z[2]),2*(z[0]*z[1]+z[2]*z[3]),2*(z[0]*z[2]-z[1]*z[3])}, Z=cross(X,b.dir), spot=b.dir*(R+b.foot); const double level=.15;
+                std::array<double,8> rim; double bare=-kBelly[2];
+                around(s,R,spot,X,Z,b.radius,std::clamp(b.radius*.5,.01,.4),level,0,[&](Vec q, double l) { return dot(q-(p+middle),b.dir)/b.radius-l; },rim,bare);
+                if (!settle(o,p,b.dir,b.radius,level,tall(o.kind),0,rim,bare)) continue;
+                out.push_back(o);
+            }
         }
         return out;
     }

@@ -37,19 +37,24 @@ struct Stairs final : Surface {
 };
 /// Steep hills with a gully across them, narrower than a boulder.
 struct Hills final : Surface {
+    bool put=false;       // the ground itself puts boulders here, as a river does, and there are no others
+    explicit Hills(bool put_=false) : put(put_) {}
     double radius() const override { return 6e6; }
     double height(Vec d,double) const override { const double x=d.x*6e6, y=d.y*6e6; return 9*std::sin(x/23)*std::cos(y/19)-7*std::max(0.,1-std::fabs(x*.6+y*.8-90*std::floor((x*.6+y*.8)/90)-45)/3); }
     double sea() const override { return -1e30; }
     void fill(const Tile& t,int n,double* h,Cover* c) const override {
-        Cover rock; rock.rock=255;
+        Cover rock; rock.rock=255; if (put) rock.wet=255;
         for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) { *h++=height(t.at(double(i)/n,double(j)/n),1); *c++=rock; }
+    }
+    void boulders(const Tile& t,double least,double most,std::vector<Boulder>& out) const override {
+        for (int k=0;put && k<200;++k) { const double u=std::fmod(k*.6180339887,1.), v=std::fmod(k*.7548776662,1.); const Vec d=t.at(u,v); out.push_back({d,least+(most-least)*std::fmod(k*.5698402910,1.),height(d,.1),std::uint32_t(k)*2654435761u}); }
     }
 };
 } // namespace
 
 int main() {
     {   // On a slope a stone bears all round, and tells its picture how the ground lies: never higher than it is, or what stands clear would melt away.
-        const Hills hills; int stones=0, bare=0, over=0; double worst=0, far=0;
+        for (const bool river : {false,true}) { const Hills hills(river); int stones=0, bare=0, over=0; double worst=0, far=0;
         for (int l=Scree::first(6e6)+1;l<=Scree::first(6e6)+7;++l) for (int k=0;k<4;++k) {
             const auto at=std::int32_t(std::ldexp(.37,l)); Vec middle;
             for (const auto& s : Scree::scatter(hills,Tile{2,l,at+k,at},middle)) {
@@ -67,6 +72,7 @@ int main() {
         check(worst>-.5,"the deepest of them, radii",worst);
         check(over<stones*8*.02,"places where the ground is said to be higher than it is",over);
         check(far<1,"no stone is buried or hangs on a slope, in its radii",far);
+        }
         for (const double h : {-1.4,-.3,-.02,0.,.004,.2,1.3}) { const double q=Stone::footing(Stone::footing(h)); check(q<=h+1e-9 && h-q<.03,"a height in one byte",q-h); }
     }
     {   // A ball cut off below, as the models are: it gets an underside, and the finer one keeps its shape.
