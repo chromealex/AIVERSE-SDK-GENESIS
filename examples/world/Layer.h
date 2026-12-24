@@ -49,6 +49,10 @@ struct Frame {
     double pixels=0;            // radius of the body on the screen
     aiverse::render::Camera camera;     // stands at the scene's zero
     aiverse::render::float3 sun{0,1,0}, sunColor{1,1,1}; // scene axes; linear, at the top of the air
+    /// The other suns of this sky, where a planet goes round two or three (Suns.h). way, colour: as sun and sunColor; wide: angular radius;
+    /// power: share of the light that comes through, below one behind another body; body: its number.
+    struct More { aiverse::render::float3 way{0,1,0}, colour{0,0,0}; double wide=0, power=1; int body=-1; };
+    More more[2]; int moreCount=0;
     Torch torch;
     double seconds=0, julianDay=0;
     float dt=0;
@@ -187,6 +191,8 @@ public:
     /// Shaders of the opaque pass so long that their first drawing holds the picture. While the planet is looked at from afar and nothing moves the
     /// scene draws each once with nothing to see: dress() sets the k-th and its pictures, false: not possible yet.
     virtual void heavy(std::vector<aiverse::gfx::PipelineHandle>&) const {}
+    /// The first system with several suns is there: shaders whose light has to know of them are made anew (Suns.h). False: broken.
+    virtual bool suns(aiverse::gfx::Device&) { return true; }
     virtual bool dress(aiverse::gfx::Device&, const Frame&, std::size_t /*k*/) { return false; }
     /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.
     virtual double nearest(int /*body*/, Vec /*eye*/, double /*julianDay*/) { return 1e300; }

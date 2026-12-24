@@ -83,15 +83,27 @@ const rubble = (seed, depth) => {
 function other(q, infos, epoch = 0) {
   const late = q.jd ? q.jd - epoch : 0, since = (phase, days) => (phase - 2 * Math.PI / days * late) % (2 * Math.PI);
   const ra = q.ra * RAD, dec = q.dec * RAD, to = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)], east = [-Math.sin(ra), Math.cos(ra), 0], n = lean(east, cross(to, east), (q.turn ?? drawn((q.star.name || q.star.id) + ' turn')) * 2 * Math.PI), aside = cross(n, to);
-  const pit = q.star.hole, S = window.GenesisStar, k = q.star.kelvin, c = S.linear(k), w = S.balance(c), light = c.map((v, i) => v * w[i]), full = .2126 * light[0] + .7152 * light[1] + .0722 * light[2];
-  const out = [{ id: q.star.id, parent: -1, radius: q.star.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [...poleOf(n), 0, 4], color: [1, 1, 1], at: to.map((v, i) => v * q.pc * PC + (q.variantOf ? n[i] * .005 * PC : 0)), kelvin: k, gravity: 274 * q.star.massSun / q.star.radiusSun ** 2, light: light.map(v => v / full) }];
+  const pit = q.star.hole, S = window.GenesisStar, k = q.star.kelvin, shine = k => { const c = S.linear(k), w = S.balance(c), light = c.map((v, i) => v * w[i]), full = .2126 * light[0] + .7152 * light[1] + .0722 * light[2]; return light.map(v => v / full); };
+  const out = [{ id: q.star.id, parent: -1, radius: q.star.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [...poleOf(n), 0, 4], color: [1, 1, 1], at: to.map((v, i) => v * q.pc * PC + (q.variantOf ? n[i] * .005 * PC : 0)), kelvin: k, gravity: 274 * q.star.massSun / q.star.radiusSun ** 2, light: shine(k) }];
   // The middle may be a black hole whose gas shines on the planets (docs/film-planets.md): hole {outer: of the gas, in GM/c2, kelvin: of its hottest ring, even: 0..1, how much is taken off the difference between the side that comes nearer and the one that goes away, leans: degrees from the gas to the orbits}.
   if (pit) { const metre = 1476.625 * q.star.massSun; Object.assign(out[0], { radius: 2 * metre, look: 'hole', lit: true, pole: [...poleOf(n), 0, 0], fit: 12, gas: 'thin', outer: pit.outer, peak: pit.kelvin, even: pit.even || 0, crowd: pit.crowd || 0, spin: pit.spin }); delete out[0].gravity; }
+  // Other suns of the same planets (docs/film-planets.md): companions [{id, name, radiusSun, massSun, kelvin, au, e, phase, apsis, tilt: degrees off the plane of the planets, days,
+  // host: id of the star it goes round instead of the first}]. Both the first star and the planets then go round the point between the first two; `around: 'main'` of the star, or `far` of a
+  // companion, leaves the first in the middle with its planets.
+  const mates = q.star.companions || []; let round = false;
+  mates.forEach((m, i) => {
+    const host = m.host ? mates.findIndex(o => o.id === m.host) : -1, all = q.star.massSun + mates.slice(0, i + 1).reduce((s, o) => s + o.massSun, 0), mass = host >= 0 ? mates[host].massSun + m.massSun : m.far || q.star.around === 'main' ? all : q.star.massSun + m.massSun;
+    const days = m.days || 365.25 * Math.sqrt(m.au ** 3 / mass), v = bodyOf(m.au * AU, m.e || 0, m.phase != null ? since(m.phase, days) : drawn(m.id + ' phase') * 2 * Math.PI, 2 * Math.PI / days, m.apsis ?? drawn(m.id + ' apsis') * 2 * Math.PI), t = (m.tilt || 0) * RAD, tip = u => [u[0], u[1] * Math.cos(t) - u[2] * Math.sin(t), u[1] * Math.sin(t) + u[2] * Math.cos(t)];
+    v.p = tip(v.p); v.q = tip(v.q);
+    out.push({ id: m.id, parent: host >= 0 ? host + 1 : 0, radius: m.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [...poleOf(n), 0, 9], color: [1, 1, 1], ...v, kelvin: m.kelvin, gravity: 274 * m.massSun / m.radiusSun ** 2, light: shine(m.kelvin), more: true });
+    // The first one answers it from the other side of the point between them, as much nearer to it as it is heavier.
+    if (host < 0 && !m.far && q.star.around !== 'main' && !round) { round = true; Object.assign(out[0], v, { a: v.a * m.massSun / mass, p: v.p.map(x => -x), q: v.q.map(x => -x), paired: true }); }
+  });
   const aslant = pit && pit.leans ? v => { const t = pit.leans * RAD; return [v[0], v[1] * Math.cos(t) - v[2] * Math.sin(t), v[1] * Math.sin(t) + v[2] * Math.cos(t)]; } : null;
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
-    if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin };
+    if (round) b.round = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin };
     if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2); }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
     else b.pole = [...poleOf(lean(n, lean(to, aside, (p.season ?? drawn(p.id + ' season')) * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
@@ -814,7 +826,7 @@ async function mount(canvas, o) {
   // Systems of other stars join the scene when somebody asks for a planet of theirs, at their true distances, and stay.
   const scenery = list => text(JSON.stringify({ epoch: scene.epoch, bodies: list.map(({ info, map, ringPicture, sign, assumed, ...b }) => b) })), coming = {}; let far = null, asked = 0;
   const around = p => [p, ...p.moons || []], within = (q, id) => q.planets.flatMap(around).find(p => p.id === id);      // a planet and its moons
-  const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.planets.flatMap(around)]) view.others[p.id] = { name: p.name && p.name.en || p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn, gas: p.gas || null }; return s.systems; }, e => { far = null; throw e; });
+  const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.star.companions || [], ...q.planets.flatMap(around)]) view.others[p.id] = { name: p.name && p.name.en || p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn, gas: p.gas || null }; return s.systems; }, e => { far = null; throw e; });
   let pits = null; const holes = () => pits = pits || json(o.holes).then(s => { for (const q of s.holes) { view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, hole: q }; if (q.star) view.others[q.star.id] = { name: q.star.name, star: q.star.id, drawn: q.drawn, hole: q }; } return s.holes; }, e => { pits = null; throw e; });
   let dead = null; const neutrons = () => dead = dead || json(o.neutrons).then(s => { for (const q of s.neutrons) for (const b of [q, q.mate, ...q.planets || []]) if (b) view.others[b.id] = { name: b.name, star: b === q ? null : q.id, drawn: q.drawn, neutron: q }; return s.neutrons; }, e => { dead = null; throw e; });
   let odd = null; const suns = () => odd = odd || json(o.suns).then(s => { for (const q of s.suns) for (const b of q.bodies) view.others[b.id] = { name: b.name, star: q.id, drawn: q.drawn, sun: q }; return s.suns; }, e => { odd = null; throw e; });
@@ -957,7 +969,7 @@ async function mount(canvas, o) {
       const b = rogue(w, ground && ground.info); if (ground) { known(b, b.info); globes[names.length] = { ready: { relief: ground.relief, pictures: ground.pictures, clouds: ground.clouds } }; }
       names.push(id); scenery([b]); scene.bodies.push(b);
     })().catch(e => { delete coming[id]; throw e; });
-    const has = q => q.star.id === id || q.planets.some(p => p.id === id || (p.moons || []).some(m => m.id === id)), list = await systems(), own = view.others[id], q = list.find(q => own && q.star.id === own.star && has(q)) || list.find(has); if (!q) throw new Error('no world ' + id);
+    const has = q => q.star.id === id || (q.star.companions || []).some(s => s.id === id) || q.planets.some(p => p.id === id || (p.moons || []).some(m => m.id === id)), list = await systems(), own = view.others[id], q = list.find(q => own && q.star.id === own.star && has(q)) || list.find(has); if (!q) throw new Error('no world ' + id);
     if (names.includes(id)) { const q = await sow(id); if (q) await (turns = turns.then(() => change(q)).catch(e => console.warn('world: ' + e.message))); return; }
     if (!coming[q.star.id]) await sow(id);
     await (coming[q.star.id] = coming[q.star.id] || (async () => {
@@ -1075,7 +1087,7 @@ async function mount(canvas, o) {
     async system(q, quick = false) {
       const list = await systems(), k = list.findIndex(s => s.star.id === q.star.id), text = quick ? '' : JSON.stringify(q, (n, v) => n === 'picture' || n === 'files' ? undefined : v); if (k >= 0 && !quick && said[q.star.id] === text) return this; if (!quick) said[q.star.id] = text;
       for (const p of q.planets.flatMap(around)) if (made[p.id] && !p.globe) p.globe = made[p.id];
-      if (k >= 0) list[k] = q; else list.push(q); const all = [q.star, ...q.planets.flatMap(around)];
+      if (k >= 0) list[k] = q; else list.push(q); const all = [q.star, ...q.star.companions || [], ...q.planets.flatMap(around)];
       if (names.includes(q.star.id)) await (turns = turns.then(() => change(q, quick)).catch(e => console.warn('world: ' + e.message)));
       else if (coming[q.star.id]) { await coming[q.star.id]; if (list[k] === q) await change(q, quick); }
       for (const p of all) this.others[p.id] = { name: p.name && p.name.en || p.name, star: q.star.id, variantOf: null, drawn: q.drawn, gas: p.gas || null }; return this;

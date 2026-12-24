@@ -52,7 +52,7 @@ class Ground {
         "    if(g_turn[1].w>1.5){vec3 m=cross(g_across.xyz,g_along.xyz)+up;return normalize(g_across.xyz-m*(dot(g_across.xyz,up)/max(dot(m,up),0.05)));}\n"
         "    return normalize(g_across.xyz-up*dot(g_across.xyz,up));\n}\n";
     static std::string vertex() {
-        return std::string(AIVERSE_GLSL_FRAME)+block+kPlaceGlsl+airGlsl(4)+R"(
+        return std::string(AIVERSE_GLSL_FRAME)+block+kPlaceGlsl+(Suns::many ? "#define SUNS_APART\n" : "")+airGlsl(4)+R"(
 out vec3 v_pos; out vec3 v_up; out vec2 v_uv; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out float v_sea; out vec4 v_season;
 uniform sampler2D tex12;
 // Snow, withered grass, fallen and yellow leaves at a knot (planet/Season.h). A map of eighty kilometres a cell is smooth enough for the mesh.
@@ -70,15 +70,18 @@ void main() {
     v_uv=(vec2(g)*3.0+0.5)/121.0;
     float d=length(s)*g_offset.w,r=length(s*g_offset.w+aEye.xyz),mu=dot(up,aTo.xyz);
     airThrough(normalize(s),d,v_haze,v_left);
+#ifdef SUNS
+    airUp=up;
+#endif
     v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989;
     v_sky=airSky(mu)*0.31830989;
     gl_Position=u_viewProj*vec4(place(s),1.0);
 })";
     }
     static std::string head() {
-        return std::string(AIVERSE_GLSL_FRAME)+airGlsl(4)+
+        return std::string(AIVERSE_GLSL_FRAME)+(Suns::many ? "#define SUNS_APART\n" : "")+airGlsl(4)+
             "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; };\n"+
-            pagedShadowGlsl()+kAcross+R"(
+            pagedShadowGlsl()+sunsShade("g_offset.w")+kAcross+R"(
 in vec3 v_pos; in vec3 v_up; in vec2 v_uv; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in float v_sea; in vec4 v_season;
 layout(location=0) out vec4 o_color;
 // Sun on water: the slopes of the waves blur its image, more of them the wider the pixel.
@@ -271,6 +274,9 @@ void main() {
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,dot(up,aTo.xyz));
     shade*=grain;
     vec3 c=base*(v_sun*disk*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,dot(up,aTo.xyz))*open);
+#ifdef SUNS
+    c+=base*moreLight(v_pos,n,up,v,g_misc.z,0.1,grain);
+#endif
 #if defined(NEAR)&&defined(FROST)
 #ifndef AIRY
     if(crust)c+=crustLight(ice,n,up,v,aTo.xyz,v_sun*sunShade(v_pos,up)*smoothstep(-0.02,0.05,dot(up,aTo.xyz)),base,ever,kind.g,length(way));
@@ -398,6 +404,9 @@ void main() {
     n=normalize(n);
     float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),shade=px<200.0?sunShadeOff(v_pos,up,0.1):1.0,open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
     vec3 c=base*(v_sun*mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,high)*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,high)*open);
+#ifdef SUNS
+    c+=base*moreLight(v_pos,n,up,v,g_misc.z,0.1,1.0);
+#endif
 #ifdef WET
     float sea=g_misc.y>0.5?smoothstep(0.5,0.53,form.w+0.012)*step(lake,0.5):0.0,pond=smoothstep(0.46,0.54,lake)*(1.0-(g_season.x<1.5?smoothstep(0.45,0.60,year.x)*freezes:0.0));
     if(max(sea,pond)>0.0) {
@@ -578,8 +587,9 @@ public:
     };
 
     /// A phone's plain ground is the short one: no other is drawn from above two hundred kilometres, nor over land with air.
+    static std::string plain(bool lean) { return lean ? head()+words(kWet)+Forest::groundGlsl(4)+landFar : head()+"#define WET 1\n"+Forest::groundGlsl(4)+mariaGlsl()+land; }
     bool init(gfx::Device& dev, bool lean=false) {
-        lean_=lean; const auto v=vertex(), l=lean ? head()+words(kWet)+Forest::groundGlsl(4)+landFar : head()+"#define WET 1\n"+Forest::groundGlsl(4)+mariaGlsl()+land, w=head()+water;
+        lean_=lean; const auto v=vertex(), l=plain(lean), w=head()+water;
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n";
         gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
@@ -676,6 +686,13 @@ void main() {
         }
         dev.setDeferredShaderBuild(false);
         return done;
+    }
+    /// Several suns from now on (Suns.h): every shader anew, the plain one at once, the others as tiles ask.
+    bool suns(gfx::Device& dev) {
+        const auto drop=[&](gfx::ShaderHandle& s, gfx::PipelineHandle& p) { if (p.valid()) dev.destroyPipeline(p); if (s.valid()) dev.destroyShader(s); p={}; s={}; };
+        dev.waitIdle(); for (auto& n:kin) { if (n.pipe.valid() && !(n.pipe==landPipe)) drop(n.shader,n.pipe); n={}; } drop(landShader,landPipe); building=-1; asks=tried=0;
+        const auto v=vertex(), l=plain(lean_); gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=l.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures; d.label="World ground"; landShader=dev.createShader(d);
+        landDesc.shader=landShader; landPipe=dev.createPipeline(landDesc); kin[kWet]={landShader,landPipe,2}; return landShader.valid() && landPipe.valid();
     }
     std::uint32_t version() const { return epoch; }       // another one whenever a tile has come or gone
     bool bare() const { return lean_ && ((asks&0xf0f0f0f0u) || building>=0); }      // a phone lacks a shader for a body without air: the plain one is for the Earth
