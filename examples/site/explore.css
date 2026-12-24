@@ -259,7 +259,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore.near{--plate:linear-gradient(160deg,#ffffff29,#ffffff0a 45%,#ffffff17),#0c1222bd;--pill:var(--plate)}
 @media(pointer:fine){.explore.near .glass{background-color:#0c1222a8}}
 .explore.near .bar>*{background:var(--plate);border-radius:99px}.explore.near .bar [aria-current=page]{text-shadow:none}
-.explore.near .bar>.code{padding:0 14px;margin:0 -14px}.explore.near .bar>:is(.sound,.langs){box-shadow:none}
+.explore.near .bar>.code{padding:0 14px;margin:0 -14px}.explore.near .bar>:is(.sound,.langs){box-shadow:none}@media(min-width:1001px){.explore.near .bar>.sound:has(.tell:not([hidden])){padding-left:18px}}
 .explore.near .bar>.logo{position:relative;background:none}.explore.near .bar>.logo::before{content:"";position:absolute;z-index:-1;inset:2px -3px -9px -2px;border-radius:18px;background:var(--plate)}.explore.near .bar>.logo img{filter:none}
 .explore.near .rod span{color:#fff;padding:4px 6px;margin:-10px -6px 0 0;border-radius:99px;background:var(--plate)}
 .explore.near .thermo .says{box-sizing:content-box;padding:6px 10px;margin:-6px -4px;border-radius:12px;background:var(--plate)}
@@ -269,7 +269,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore.near .scene-names span,.explore.near .herds p,.explore.near .terms a,.explore.near .scene-credit{background:var(--plate);border-radius:6px}.explore.near .herds p{padding:3px 8px}
 .explore.near .terms a{padding-inline:4px;margin-inline:-4px;opacity:1}.explore.near .scene-credit{padding:2px 6px;opacity:1;width:max-content;max-width:40vw;margin-inline:auto}
 body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6px;background:#0a0f1fa6;opacity:1!important}
-.explore.near.phone .bar>.logo::before{inset:0 -40px -11px -3px;border-radius:14px}.explore.near.phone .lift{z-index:4}
+.explore.near.phone .bar>.logo::before{inset:9px -44px -3px -3px;border-radius:14px}.explore.near.phone .lift{z-index:4}
 @media(max-width:820px){.explore.near .thermo:not(.alone) .pane{display:block;left:-6px;right:-40px;top:-10px;bottom:-10px;--glass-r:16px}}
 .explore.near.slim:not(.low) .lift output{width:max-content;margin:0 -10px 0 -999px}
 /* A phone: the dial of pressure hangs beside the lower end of the scale of height, so the words of the height step down below it. */
