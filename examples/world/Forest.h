@@ -905,8 +905,8 @@ private:
     /// A small plant is a small tree seen from farther off: by how much its distance counts.
     /// Pixels of a card's picture. Plants grown on the spot: as many forms as fit, with large leaves, some of them low and near, so one size for all, in a phone too.
     int cellOf(const Land& l) const { return l.plan.wood.own ? 96 : q_.cell; }
-    float smaller(const Land& l, const Form& f) const { return std::max(1.f,float(l.plan.wood.crownM*.5)/std::max(f.size.y,.01f)); }
-    float nearer(const Land& l, const planet::Tree& t) const { const int s=planet::storeyOf(t.age); return s ? smaller(l,l.forms[std::size_t(t.model)]) : t.age<0 ? 2.2f : 1.f; }
+    float smaller(const Land& l, const Form& f) const { return std::max(f.species && f.species->own ? .6f : 1.f,float(l.plan.wood.crownM*.5)/std::max(f.size.y,.01f)); }      // below 1: a grown plant with a crown wider than the wood's, whose card would come too near
+    float nearer(const Land& l, const planet::Tree& t) const { const int s=planet::storeyOf(t.age); if (!s && t.age<0) return 2.2f; const float k=smaller(l,l.forms[std::size_t(t.model)]); return s ? std::max(k,1.f) : t.keep>=kStreet ? 1.f : std::min(k,1.f); }
     /// The same for the distance to which it has a card at all. reach: that of a grown tree.
     float shorter(const Land& l, const planet::Tree& t, float reach) const { const int s=planet::storeyOf(t.age); if (!s) return t.age<0 ? 5.f : 1.f; const float k=std::max(1.f,smaller(l,l.forms[std::size_t(t.model)])*.7f); return s>1 ? std::max(k,reach/float(std::max(floor_,1.))) : k; }
     // Models of this frame, sorted into runs of one mesh, and the sheets of new cards.
@@ -917,7 +917,7 @@ private:
         for (int k=0;k<f.mapCount;++k) { l.mapRuns[f.maps[k].level].clear(); if (f.maps[k].half<=shadowReach_*1.3) { l.sorted|=1u<<f.maps[k].level; maps[std::size_t(k)].resize(kinds); } }
         const double tall=l.plan.wood.heightM*1.3; drawnModels_=0;
         for (const auto& s:l.shown) {
-            if (s.d>lim[2]*1.25+tall) break;
+            if (s.d>lim[2]*(l.plan.wood.own ? 2.1 : 1.25)+tall) break;
             const Vec o=s.patch->grove.middle-f.eye;
             const float grown=instant_ ? 1.f : std::min(1.f,.75f+float(now_-s.patch->born)*.5f);
             for (const auto& t:s.patch->grove.trees) {
@@ -1362,7 +1362,7 @@ void stand(vec3 b,vec3 up,vec4 A,vec4 S,int k){
 void main(){
   int i=gl_VertexID/4, k=gl_VertexID%4; ivec2 at=ivec2(i%512*2,i/512); vec4 A=texelFetch(tex4,at,0), S=texelFetch(tex4,at+ivec2(1,0),0), O=texelFetch(tex3,ivec2(0,at.y),0);
   float a=A.w, age=S.x, keep=S.z, model=floor(S.w), lit=fract(S.w)/.9; vec3 b=O.xyz+A.xyz, up=normalize(b+w_eye.xyz), x, z; vStand=vec3(0.); if(S.y<-1.){ stand(b,up,A,S,k); return; } axes(up,a,x,z); vM=mat3(x,up,z);
-  float d=length(b), small=w_small[int(model)/4][int(model)%4], under=step(age,-.999), e=d*mix(age<0.?2.2:1.,small,under)/(.9+.2*fract(a*97.)), less=under>.5?max(max(1.,small*.7),age<-2.5?w_reach.y/w_floor.x:0.):age<0.?5.:1., stay=step(fract(a*331.7),.4999999), thin=smoothstep(.62,.95,d/w_reach.z);
+  float d=length(b), small=w_small[int(model)/4][int(model)%4], under=step(age,-.999), e=d*mix(age<0.?2.2:keep>=10.?1.:min(small,1.),max(small,1.),under)/(.9+.2*fract(a*97.)), less=under>.5?max(max(1.,small*.7),age<-2.5?w_reach.y/w_floor.x:0.):age<0.?5.:1., stay=step(fract(a*331.7),.4999999), thin=smoothstep(.62,.95,d/w_reach.z);
   vFade=e>=w_reach.x*1.1?2.:max((e/w_reach.x-1.)*10.,0.);
   float gone=keep>=10.?smoothstep(w_reach.w*.75,w_reach.w*.86,d):smoothstep(w_reach.y*.55,w_reach.y,d*less); if(gone>0.) vFade=min(vFade,1.)*(1.-gone);   // the ground takes its colour over meanwhile
   float size=O.w*mix(1.-thin,1.,stay), low=w_low[int(model)/4][int(model)%4];
