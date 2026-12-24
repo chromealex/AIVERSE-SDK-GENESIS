@@ -53,7 +53,7 @@ public:
         ok_=noise_.init(dev,64) && march_.init(dev,hooks,2+CloudAir::kTextures,true) &&
             lava_.init(dev,"lava on the ground",{lava,3+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,false,true}) &&
             place_.init(dev,"smoke of a volcano",{std::string(kPlaceGlsl)+kPutBlock+kLensGlsl+VolumePass::kAtGlsl+air+kPut,3+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true}) &&
-            pipe(clots_,head+heat+kClotAt,head+kLensGlsl+kClot,1,gfx::BlendMode::Premultiplied,true,"fountain of lava") && pipe(glow_,head+kLensGlsl+kGlowAt,kGlow,1,gfx::BlendMode::Premultiplied,false,"glow of volcanoes");
+            pipe(clots_,head+heat+kClotAt,head+kLensGlsl+kClot,1,gfx::BlendMode::Premultiplied,true,"fountain of lava") && pipe(glow_,head+kGlowBlock+kLensGlsl+kGlowAt,kGlow,1,gfx::BlendMode::Premultiplied,false,"glow of volcanoes");
         if (!ok_ && error_.empty()) error_="eruptions: "+noise_.error()+march_.error()+place_.error()+lava_.error();
         return ok_;
     }
@@ -133,21 +133,24 @@ private:
     /// Points of light: those that are up to the horizon and on the dark side; the near one as a halo in the air over its crater.
     void glows(gfx::Device& dev, const Frame& f) {
         const auto host=hosts_.find(body_); if (host==hosts_.end() || host->second.fires.empty()) return;
-        struct { Block b; float4 at[kGlows]; } v{}; const Lens l=Lens::of(f); const auto turned=[&](Vec q, double w) { const auto k=f.toSceneAxis(q); return float4{k.x,k.y,k.z,float(w)}; };
-        std::copy(l.wide,l.wide+4,v.b.lens); std::copy(l.clip,l.clip+4,v.b.clip); v.b.x=turned(l.x,0); v.b.y=turned(l.y,0); v.b.z=turned(l.z,0); v.b.fine={0,0,float(2*l.wide[1]/f.height),0}; const Vec sun=planet::normalize(f.toBodyAxis(f.sun)); int n=0;
+        Block b{}; float4 lights[kGlows]{}; const Lens l=Lens::of(f); const auto turned=[&](Vec q, double w) { const auto k=f.toSceneAxis(q); return float4{k.x,k.y,k.z,float(w)}; };
+        std::copy(l.wide,l.wide+4,b.lens); std::copy(l.clip,l.clip+4,b.clip); b.x=turned(l.x,0); b.y=turned(l.y,0); b.z=turned(l.z,0); b.fine={0,0,float(2*l.wide[1]/f.height),0}; const Vec sun=planet::normalize(f.toBodyAxis(f.sun)); int n=0;
         for (std::size_t i=0;i<host->second.fires.size() && n<kGlows;++i) {
             const auto& q=host->second.fires[i]; if (q.past && int(i)!=chosen_) continue; const Vec up=planet::direction(q.lat,q.lon); const bool near=int(i)==at_ && on_; const double level=near ? u_.up.w-f.radius : q.level>planet::kAsk ? q.level : 1500., over=near ? 60+q.fountain*.4 : 400; const Vec p=up*(f.radius+level+over)-f.eye; const double r=planet::length(p);
             if (planet::dot(p,up)>r*.02) continue;       // under the horizon
             const double dark=std::clamp((.06-planet::dot(up,sun))/.16,0.,1.), hot=(q.lake>0 ? 3.1416*q.lake*q.lake*.10 : 0.)+q.fountain*q.fountain*.05+q.runs*9; const double power=hot*(.05+.95*dark*dark)*(near ? std::clamp((away_-3000)/2e4,0.,1.) : 1.);
-            if (power<=0) continue; v.at[n++]=turned(p,power);
+            if (power<=0) continue; lights[n++]=turned(p,power);
         }
-        if (!n) return; dev.setPipeline(glow_); dev.setTexture(0,f.groundDepth); dev.setUniforms(0,&v,sizeof v); dev.draw(std::uint32_t(n)*6);
+        if (!n) return; dev.setPipeline(glow_); dev.setTexture(0,f.groundDepth); dev.setUniforms(0,&b,sizeof b); dev.setUniforms(1,lights,sizeof lights); dev.draw(std::uint32_t(n)*6);
     }
 
     // Scene axes, metres from the eye. fEast.w lake; fNorth.w crater; fUp.w level of the melt from the middle of the planet; fEye: the eye from the middle of
     // the lake, east, north, up, and seconds; fFine: the first two modulo 512, a pixel at a metre, a phone; fMap: middle, half, there; fVent: the vent, spatter;
     // fBurn: fountain, top of the rim over the melt, beat, luck; fSun.w: gravity; fMore: where the fountain stands, the wind, how much is shown.
-    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,fEast,fNorth,fUp,fEye,fFine,fMap,fVent,fBurn,fSun,fMore; vec4 gAt[48]; };\n"
+    // A browser draws nothing at all with a block that is larger than what it was given, and says so only in its console: what one program alone reads stands in a block of its own.
+    static_assert(sizeof(Block)==15*16);
+    static constexpr const char* kGlowBlock="layout(std140) uniform U1 { vec4 gAt[48]; };\n"; static_assert(kGlows==48);
+    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,fEast,fNorth,fUp,fEye,fFine,fMap,fVent,fBurn,fSun,fMore; };\n"
         "float fireBeat(float t){ if(fBurn.z>0.) return exp(-mod(t+fBurn.w,fBurn.z)*.33); return .62+.20*sin(t*.31+fBurn.w)+.12*sin(t*.83+fBurn.w*2.)+.06*sin(t*2.3); }\n";
     static constexpr const char* kGround=R"(
 float back(ivec2 i){ return 1.-texelFetch(tex0,clamp(i,ivec2(0),textureSize(tex0,0)-1),0).r; }
