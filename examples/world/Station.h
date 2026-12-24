@@ -398,8 +398,8 @@ private:
         const int column=int(std::floor(a)); return under(s,g,column,j,(a-column)*kBand,b-j*kBand,kLevels-1,true);
     }
     /// No block stands so near to an opening, metres from the middle of its sill.
-    double clearing(int i) const { return i<3 ? std::hypot(spec_.bays[i].wide,spec_.bays[i].high)+43 : 15; }
-    static constexpr double kRimmed=2.3;            // small parts come up to the rim of the port
+    double clearing(int i) const { return i<3 ? std::hypot(spec_.bays[i].wide,spec_.bays[i].high)+43 : 32; }      // the Sun stands low at the port: what is 9 m high throws its shadow 28 m far
+    static constexpr double kRimmed=2.3, kLow=9;    // the smallest parts come up to the rim of the port, those as high as a man stay so far that they throw no shadow into it
     /// Middle of the round hole: its lowest point is the place of the opening.
     Vec hole() const { const Vec n=bays_[3]; return n*(top_[1]-spec_.low)+planet::normalize(Vec{0,1,0}-n*n.y); }
     /// No block hangs over an edge.
@@ -408,7 +408,7 @@ private:
         if (s==kArmour) return std::fabs(up.y)*R>spec_.half+w*2 && (std::fabs(planet::dot(up,run_))*R>spec_.narrow+w*2 || planet::dot(up,end_)*R>w*2) && planet::dot(up,dish_)*R<R*std::sin(foot_)-w*2;
         if (s==kFloor) { const double r=top_[0]-spec_.deep; const Vec at=up*(r/std::max(std::hypot(up.x,up.z),1e-3)); for (int i=0;i<3;++i) if (planet::length(at-bays_[i]*r)<=clearing(i)+w*2) return false; return true; }
         if (s>=kFloor2 && s<=kWall2b && planet::dot(up,end_)*R>-w*2) return false;
-        if (s==kFloor2) { const double r=top_[1]-spec_.low; const Vec at=up*(r/std::max(std::sqrt(1-std::min(planet::dot(up,run_)*planet::dot(up,run_),1.)),1e-3)); if (planet::length(at-hole())<=(w<2.4 ? kRimmed+w : clearing(3)+w*2)) return false; }
+        if (s==kFloor2) { const double r=top_[1]-spec_.low; const Vec at=up*(r/std::max(std::sqrt(1-std::min(planet::dot(up,run_)*planet::dot(up,run_),1.)),1e-3)); if (planet::length(at-hole())<=(w<.7 ? kRimmed+w : w<2.4 ? kLow+w : clearing(3)+w*2)) return false; }
         // Nothing on the upper hand of the walls beside the port: its shadow would lie across the opening.
         if ((s==kWall2 || s==kWall2b) && b-q.long_<12 && planet::length(up*(R-b)-bays_[3]*(top_[1]-spec_.low))<130) return false;
         if (s>=kFloor2 && s<=kWall2b) return std::fabs(up.y)*R>spec_.half+w*2;
@@ -485,7 +485,7 @@ bool one(int s,int lev,float c,ivec2 at,out vec3 q,out vec2 m,out uint h){
   m=vec2((float(at.x)+(a0+a1)*.5)*c-B.y,(float(at.y)+(b0+b1)*.5)*c-sBand.x); if(m.y-q.y<sSpan.x||m.y+q.y>sSpan.y) return false; return true; }
 bool stands(int s,vec3 p,vec3 q,float b){ float wide=length(q.xy)*2.; if(s==1) for(int i=0;i<3;i++) if(length(p-sBay[i].xyz)<sDoor[i].z+wide) return false;
   if(s>=4&&s<=6&&dot(p,sEnd.xyz)+sEnd.w>-wide) return false;
-  if(s==4&&length(p-sDoor[3].xyz)<(wide<4.8?2.3+wide*.5:sDoor[3].w+wide)) return false;
+  if(s==4&&length(p-sDoor[3].xyz)<(wide<1.4?2.3+wide*.5:wide<4.8?9.+wide*.5:sDoor[3].w+wide)) return false;
   if((s==5||s==6)&&b-q.y-sSpan.x<12.&&length(p-sBay[3].xyz)<130.) return false;
   if(s==0&&(abs(dot(p,sCut[0].xyz)+sCut[0].w)<sGap.x+wide||(abs(dot(p,sCut[1].xyz)+sCut[1].w)<sGap.y+wide&&dot(p,sEnd.xyz)+sEnd.w<wide)||dot(p,sCut[2].xyz)+sCut[2].w>sGap.z-wide)) return false;
   return !(s>=4&&s<=6&&abs(dot(p,sCut[0].xyz)+sCut[0].w)<sGap.x+wide); }
