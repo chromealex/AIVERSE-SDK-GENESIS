@@ -60,6 +60,9 @@ float onWall(vec3 p,vec2 k,vec2 at,int s){ vec3 q=p*k.xyx+at.xyx; return clamp((
 vec3 rough(vec3 p,vec3 n,float px,float most,float tall,int s){ vec3 g=vec3(0.); for(int i=0;i<4;i++){ float f=pow(2.7,float(i))*most, w=1.-smoothstep(.12,.45,px*f); if(w<=0.) break; vec3 q=p*f; float h=n3(q,s+i*7); const float e=.22; g+=vec3(n3(q+vec3(e,0.,0.),s+i*7)-h,n3(q+vec3(0.,e,0.),s+i*7)-h,n3(q+vec3(0.,0.,e),s+i*7)-h)*w/e; } g-=n*dot(g,n); return normalize(n-g*tall); }
 // Small bubbles cut open by the surface. xyz: the normal in them, w: how deep one is, 0 beside them.
 vec4 bubbles(vec3 p,vec3 n,float px){ float deep=0., crowd=smoothstep(.62,.35,n3(p*.33,17)); for(int i=0;i<4;i++){ float c=1.05*pow(.44,float(i)); if(px>c*.10) break; vec3 q=p/c+float(i)*5.3; q+=(vec3(n3(q*1.7,3),n3(q*1.7+9.,8),n3(q*1.7+17.,12))-.5)*.30; vec3 k=floor(q); vec4 l=corners(int(k.x)+int(k.y)*17,int(k.z)-int(k.y)*29,46+i); if(l.w<.30+.45*crowd) continue; float r=.10+.34*(l.w-.3); vec3 v=q-k-r-l.xyz*(1.-2.*r); float d=length(v)/r; if(d<1.){ float in_=sqrt(1.-d*d); n=normalize(mix(n,-v/r+n*.25,smoothstep(1.,.82,d))); deep=max(deep,smoothstep(0.,.5,in_)); } } return vec4(n,deep); }
+// Thin ribs that the ice has drawn out along its flow, a hand high: they break the round backs of the folds near the eye. The normal bent by them.
+float ribbed(vec2 v,float px){ vec4 q=bent(v.x,v.y); float a=flat2(q.x*.05,q.y*.31,59)-.5; return (flat2(q.x*.085+a,q.y*.95+a*2.6,60)*.62+(px<.12?flat2(q.x*.21+a,q.y*2.7+a*3.,61)*.26:.13))*(.35+1.3*flat2(q.x*.019,q.y*.033,62)); }
+vec3 combed(vec3 p,vec3 n,float px){ float w=1.-smoothstep(.10,.38,px); if(w<=0.) return n; float e=.10+px*.8, h=ribbed(p.xz,px); vec3 g=vec3(ribbed(p.xz+vec2(e,0.),px)-h,0.,ribbed(p.xz+vec2(0.,e),px)-h)/e; g-=n*dot(g,n); return normalize(n-g*w*.95); }
 struct Look { vec3 color; float clear, wet, bump; };       // clear: how much light goes on inside it
 // Above: grey matt ice, lighter on the tops of its folds; ash lies in the grooves, in patches on the slopes and in thin lines drawn out with the ice.
 Look over(vec3 p,vec3 n,float px,float near1,float near2){
@@ -71,7 +74,7 @@ Look over(vec3 p,vec3 n,float px,float near1,float near2){
   float line=flat2(q.x*.045+a*3.,q.y*1.15+b*1.6,97)*.55+flat2(q.x*.11,q.y*3.7+c,98)*.45; float patch_=smoothstep(.46,.74,a*.62+b*.24+(1.-n.y)*.55);
   float ash=clamp(groove*(.55+.9*b)+patch_*(.42+.5*b)+smoothstep(.56,.80,line)*near2*(.30+.50*(1.-f.y)),0.,1.); ash*=.62+.76*c; ash=clamp(ash+(g-.5)*1.5*(ash+.12)+(c-.5)*.35*smoothstep(.1,.4,ash),0.,1.);
   float top=smoothstep(.72,1.,f.y)*smoothstep(.55,.95,n.y+(b-.5)*.3)*(.35+.65*f.x);
-  m.color=mix(vec3(.250,.285,.298),vec3(.60,.625,.61),clamp(top*.80+(b-.5)*.8+.12,0.,1.))*(.30+.60*c+.80*g); ash=mix(ash,ash*ash*(3.-2.*ash),.7); m.color=mix(m.color,vec3(.034,.041,.044)*(.4+1.1*c+.9*g),ash*.93); m.color*=.42+.58*smoothstep(-.1,.75,min(f.y,f.x*1.3))*(1.-.35*groove);
+  m.color=mix(vec3(.250,.285,.298),vec3(.60,.625,.61),clamp(top*.80+(b-.5)*.8+.12,0.,1.))*(.30+.60*c+.80*g); ash=mix(ash,ash*ash*(3.-2.*ash),.7); m.color=mix(m.color,vec3(.034,.041,.044)*(.4+1.1*c+.9*g),ash*.93); m.color*=.42+.58*smoothstep(-.1,.75,min(f.y,f.x*1.3))*(1.-.35*groove); m.color*=mix(.92,1.42,smoothstep(.38,.68,flat2(p.x*.0047+3.,p.z*.0061,63)));
   float in_=smoothstep(1.2,9.,swell(p.x,p.z)-p.y), thin=smoothstep(-.3,.7,open(p.x,p.z)); m.color=mix(m.color,mix(vec3(.050,.082,.090),vec3(.15,.26,.28),b),max(thin*in_,in_*.55)*.75); if(in_>0.) m.color*=mix(1.,.62+.76*flat2(p.y*.42+a*3.+b*3.,(p.x-p.z)*.012,94),in_*near2); m.clear=(1.-ash)*(.10+.5*in_*thin); m.wet=.05*(1.-ash); return m; }
 Look lookAt(vec3 p,vec3 n,float px){
   Look m; m.wet=.04; m.bump=1.; float near1=1.-smoothstep(.02,.25,px), near2=1.-smoothstep(.15,1.6,px);
@@ -88,7 +91,7 @@ Look lookAt(vec3 p,vec3 n,float px){
 vec3 blue(vec3 p,vec3 n,Look m,float a){ float h=max(-p.y,0.), r=max(pit(p.x,p.z).z,9.)*1.35, o=1./(1.+h*h/(r*r)); return m.color*SKY*1.05*o*(.35+.65*a)*(.75+.35*max(n.y,0.))+(.30+.70*m.clear)*vec3(.46,.53,.55)*exp(-(h+4.)*vec3(.0235,.0135,.0105))*(.16+.36*a); }
 vec3 lit(vec3 p,vec3 d,float t,bool full){
   float px=t*rSize.x; vec3 n=facing(p,max(.02,px*.9)); if(dot(n,d)>0.) n=normalize(n-d*(dot(n,d)+.02)); Look m=lookAt(p,n,px);
-  if(full) n=rough(p,n,px,p.y>-60.?.62:.35,p.y>-60.?.30:.24,20);
+  if(full) n=rough(p,n,px,p.y>-60.?.62:.35,p.y>-60.?.30:.24,20); if(full&&p.y>-60.&&p.y<200.) n=combed(p,n,px);
   float a=full?hollow(p,n,.7):.7; vec3 L=vec3(0.);
   if(p.y>-60.){
     float in_=clamp((-p.y-14.)/50.,0.,1.); float s=full?shade(p+n*(.3+px),rSun.xyz,700.,3.2):.7; float c=max(dot(n,rSun.xyz)*.8+.2,0.);
