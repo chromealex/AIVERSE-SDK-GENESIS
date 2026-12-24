@@ -23,9 +23,9 @@ public:
     bool want(gfx::Device& dev, int level) {
         Program& p=rooms_[level]; if (p.valid() || p.broken()) return !p.broken();
         const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; }; using namespace deck;
-        const char* walls[]={kFrontGlsl,kWardGlsl,kWellGlsl,kDockGlsl,kBayGlsl,kCommandGlsl,kDuctGlsl,kCoreGlsl,kGunGlsl}; const char* looks[]={kFrontLook,kWardLook,kWellLook,kDockLook,kBayLook,kCommandLook,kDuctLook,kCoreLook,kGunLook}; const bool port=level==6, own=level==0 || port || level==7;
+        const char* walls[]={kFrontGlsl,kWardGlsl,kWellGlsl,kDockGlsl,kBayGlsl,kCommandGlsl,kDuctGlsl,kCoreGlsl,kGunGlsl}; const char* looks[]={kFrontLook,kWardLook,kWellLook,kDockLook,kBayLook,kCommandLook,kDuctLook,kCoreLook,kGunLook}; const bool port=level==6, own=level==0 || port || level==7, dock=level==3 || level==4;
         const std::string first=port ? std::string("#define room wayRoom\n")+kCoreGlsl+"\n#undef room\n" : "", then=port ? std::string("#define lookAt wayLook\n#define lightAt wayLight\n#define along wayAlong\n#define air wayAir\n#define rays wayRays\n")+kCoreLook+"\n#undef lookAt\n#undef lightAt\n#undef along\n#undef air\n#undef rays\n" : "";      // the port leads into the shaft of level 7
-        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone_ ? 80 : 130)+n("SHADE",phone_ ? 14 : 34)+n("MIRROR",phone_ ? 36 : 72)+n("EDGE",phone_ ? 3 : 4)+(phone_ ? "#define SHARP .3\n" : "#define SHARP .15\n")+kCommonGlsl+"\n"+first+walls[level]+"\n"+"float deck(vec3 p){ return room(p); }\n"+kMetalGlsl+kTools+(own ? "" : kPlainGlsl)+then+looks[level]+kDraw;
+        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone_ ? 80 : 130)+n("SHADE",phone_ ? 14 : 34)+n("MIRROR",phone_ ? 36 : 72)+n("EDGE",phone_ ? 3 : 4)+(phone_ ? "#define SHARP .3\n" : "#define SHARP .15\n")+kCommonGlsl+"\n"+first+(dock ? kCraftGlsl : "")+"\n"+walls[level]+"\n"+"float deck(vec3 p){ return room(p); }\n"+kMetalGlsl+kTools+(own ? "" : kPlainGlsl)+then+(dock ? kCraftLook : "")+looks[level]+kDraw;
         if (!p.init(dev,"inside the Death Star",{text,0,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,behind_})) { error_=p.error(); lost_=true; return false; } return true;
     }
     bool ready(gfx::Device& dev, int level) { return want(dev,level) && rooms_[level].ready(dev); }
@@ -90,12 +90,6 @@ void crest(inout Look m,vec2 z,float r,float px){ float d=length(z)/r, e=px/r; i
   m.bend*=.15; m.color=mix(vec3(.10,.105,.115),vec3(.60,.61,.63),on)*(1.+.25*worn(z,px,39)); m.sheen=.2; m.shine=vec3(0.); }
 vec2 flat_(vec3 p,vec3 n){ vec3 a=abs(n); return a.x>a.y&&a.x>a.z?p.zy:a.y>a.z?p.xz:p.xy; }
 vec3 gTo=vec3(0.,1.,0.), gLit=vec3(0.);      // the lamp that counts at a point, for the sheen
-// A fighter: blue-grey paint, black plates, a round window of eight panes. f: from its middle, z to either side; a: size of the normal.
-void fighterLook(inout Look m,vec3 f,vec3 a,float px){
-    m.color=vec3(.29,.32,.35)*(1.+.35*worn(vec2(f.x+f.z,f.y)*2.,px*2.,19)); m.sheen=.30; m.sharp=40.; float e=plate(f.x,f.y), r1=length(f.xy), u=length(f.yz);
-    if(f.z>2.9&&a.z>.7&&e<-.24&&min(abs(f.y),abs(abs(f.x)-abs(f.y)*.40))>.085&&r1>1.0){ float g=every(f.x*.42+abs(f.y),.34); m.color=vec3(.013,.014,.017)*(1.+.5*worn(f.xy*3.,px*3.,20)); m.color=mix(m.color,vec3(.05),mark(abs(g),.012,px)*.7); m.sheen=.55; m.sharp=90.; }
-    else if(f.x<-1.2&&u<1.0&&f.z<1.2){ float t=atan(f.y,f.z)*1.2732395, w=min(abs(every(t+.5,1.))*u*.785,abs(u-.36)); if(u<.9&&w>.045&&!(u<.36&&u>.30)){ m.color=vec3(.006); m.gloss=.9; m.shine=vec3(.9,.25,.12)*.05*smoothstep(.9,.2,u); } }
-    else { vec2 w=vec2(atan(f.z,f.x)*1.7,f.y); if(u<1.8) dress(m,w,vec2(.6,.5),px,21,.8); } }
 // The lift. q, n: in its own axes. dRoom.z: how fast it goes, .w: how far it has gone; the lamps of the shaft run by behind its corners.
 bool lift(vec3 q,vec3 n,float px,inout Look m){
   if(q.x>2.05||abs(q.z)>1.3||q.x<-1.4) return false; vec3 a=abs(n); m.bend=vec2(0.); m.sheen=.2; m.sharp=50.; vec2 w=a.x>a.z?vec2(q.z,q.y):vec2(q.x,q.y);
