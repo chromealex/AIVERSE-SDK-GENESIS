@@ -117,6 +117,9 @@ public:
         return true;
     }
 
+    /// Animals take the light of all suns together, with the shadows of the first.
+    bool suns(gfx::Device& dev) override { const int n=air_.textures; dev.waitIdle(); lightDraw_.shutdown(dev); lightDraw_={}; return lightDraw_.init(dev,"herd light",{air_.glsl(0)+"uniform highp sampler2D tex"+std::to_string(n)+";\n#define BONES tex"+std::to_string(n)+kLight,n+1,3}); }
+
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
         rows_=0; stand_.clear(); for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;

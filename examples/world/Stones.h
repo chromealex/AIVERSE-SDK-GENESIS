@@ -81,7 +81,7 @@ public:
     void instant(bool on) { instant_=on; }
 
     bool init(gfx::Device& dev) override {
-        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kBlock+kPlaceGlsl+airGlsl(4)+kModel+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+kBlock+airGlsl(4)+pagedShadowGlsl()+kGrain+kFragment;
+        const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kBlock+kPlaceGlsl+apart+airGlsl(4)+kModel+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+kBlock+apart+airGlsl(4)+pagedShadowGlsl()+sunsShade("s_sun.w")+kGrain+kFragment;
         const std::string c=std::string("#define STONE_CAST\n")+kBlock+kModel+"void main() { vec3 n; vec4 s; vec3 p=stone(n,s); gl_Position=s_clip*vec4(p,1.0); }\n";
         gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.uniformSlots=kSunUniforms; s.textureSlots=kSunTextures; s.label="stones";
         shader_=dev.createShader(s);
@@ -107,6 +107,11 @@ public:
         gfx::BufferDesc b; b.size=sizeof corner; b.data=corner; b.label="dark under a stone"; square_=dev.createBuffer(b);
         b.type=gfx::BufferType::Index; b.size=sizeof order; b.data=order; squares_=dev.createBuffer(b);
         return pipe_.valid() && cast_.valid() && under_.valid() && square_.valid() && squares_.valid() && sheet_.valid();
+    }
+
+    bool suns(gfx::Device& dev) override {
+        dev.waitIdle(); for (auto* p:{&pipe_,&sheet_,&under_,&cast_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&depth_,&dark_,&bed_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
+        for (auto* b:{&square_,&squares_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } return init(dev);
     }
 
     void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override {
@@ -389,6 +394,9 @@ void main() {
     vec3 far=v_pos*s_sun.w,up=normalize(far+aEye.xyz);
     float mu=dot(up,aTo.xyz);
     airThrough(normalize(v_pos),length(far),v_haze,v_left);
+#ifdef SUNS
+    airUp=up;
+#endif
     v_sun=airSunAt(max(length(far+aEye.xyz),aSize.x),mu)*0.31830989; v_sky=airSky(mu)*0.31830989;
     gl_Position=u_viewProj*vec4(place(v_pos),1.0);
 }
@@ -508,6 +516,9 @@ void main() {
     // What the lit ground throws back: the only light in the shade where there is no air.
     vec3 back=v_look.rgb*v_sun*max(dot(up,sun),0.0)*(0.5-0.5*dot(N,up));
     vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*airOn(dot(N,up),v_sun,v_sky,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun))+back*given/max(open,0.05)+(aTorch.x>0.0?torchLight(v_pos*s_sun.w,N)*torchShade(v_pos+normalize(aTorchAt.xyz/s_sun.w-v_pos)*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),G):vec3(0.0))+s_lamp.rgb*v_lit*(0.45+0.55*max(dot(N,up),0.0)))*open);
+#ifdef SUNS
+    c+=base*moreLight(v_pos+sun*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),N,G,v,airy()?0.12:0.55,1.0,mix(1.0,open,0.35));
+#endif
     // Where the bank runs out the ground itself shows through, with its own grain and colour.
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0-smoothstep(0.42,0.95,v_foot+tone*0.2));
 }

@@ -26,7 +26,7 @@ public:
     struct Skin { gfx::TextureHandle map, rings; float gain=1; };
 
     bool init(gfx::Device& dev) {
-        const std::string shared=std::string(AIVERSE_GLSL_FRAME)+airGlsl(2);
+        const std::string shared=std::string(AIVERSE_GLSL_FRAME)+(Suns::many ? "#define SUNS_APART\n" : "")+airGlsl(2);
         const std::string ballV=shared+ballBlock+kPlaceGlsl+R"(
 layout(location=0) in vec3 a_pos;
 out vec3 v_dir; out vec3 v_pos; out vec3 v_n; out vec3 v_haze; out vec3 v_left;
@@ -64,7 +64,11 @@ void main() {
         if(k>0.0 && r>b_rings.x && r<b_rings.y)lit=1.0-(1.0-textureLod(tex1,vec2((r-b_rings.x)/(b_rings.y-b_rings.x),0.5),2.0).a)*0.92;   // alpha: the light let through
     }
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),b_map.z);
-    o_color=vec4(rtsEncodeScene(c*(AIR_WHITE*disk*lit+torchLight(v_pos*b_centre.w,n))*v_left+v_haze),1.0);
+    vec3 more=vec3(0.0);
+#ifdef SUNS
+    for(int i=0;i<SUNS;i++){float l=max(dot(n,aMore[i].xyz),0.0);more+=aMoreSun[i].rgb*0.31830989*mix(l,2.0*l/(l+nv+0.05),b_map.z);}
+#endif
+    o_color=vec4(rtsEncodeScene(c*(AIR_WHITE*disk*lit+more+torchLight(v_pos*b_centre.w,n))*v_left+v_haze),1.0);
 })";
         const std::string ringF=shared+ballBlock+R"(
 uniform mediump sampler2D tex0;
@@ -102,6 +106,15 @@ void main() {
     float x=a/R;
     // Its true size; the glow is what a lens adds, so round a giant it is not wider than the lens makes it.
     if(d_sun.x>0.0)c+=AIR_WHITE*(d_sun.y*smoothstep(1.0+px/R,1.0-px/R,x)*sqrt(max(1.0-min(x*x,1.0),0.09))+d_sun.x*mix(1.0,0.35,d_sun.z)*(0.9*exp(-max(x-1.0,0.0)*0.9*(1.0+R*33.0))+0.02*exp(-max(a,0.0)*9.0)))*mix(vec3(1),vec3(0.42,0.25,0.17),d_sun.z);     // red as its face is close by (Star.h)
+#ifdef SUNS
+    // Each sun through the air in its own place: the lower one is redder. A face is as much brighter than that of the first as it gives more light from a like piece of the sky.
+    float r=length(aEye.xyz),m0=dot(aEye.xyz,aTo.xyz)/r; const vec3 w=vec3(0.3,0.4,0.3); vec3 t=airy()?airTrans(max(r,aSize.x),max(m0,-0.02)):vec3(1.0); c*=t/max(dot(t,w),1e-3);
+    for(int i=0;i<SUNS;i++) if(d_sun.x>0.0&&aMoreSun[i].w>0.0){
+        float b=2.0*asin(min(length(d-aMore[i].xyz)*0.5,1.0)),q=max(aMore[i].w,px*0.8),y=b/q; vec3 l=aMoreSun[i].rgb*0.31830989;
+        float dense=clamp(aTo.w*aTo.w/max(aMore[i].w*aMore[i].w,1e-12),0.05,20.0); t=airy()?airTrans(max(r,aSize.x),max(dot(aEye.xyz,aMore[i].xyz)/r,-0.02)):vec3(1.0); l*=t/max(dot(t,w),1e-3);
+        c+=l*(min(d_sun.y*dense,60.0/max(dot(l,w),1e-3))*smoothstep(1.0+px/q,1.0-px/q,y)*sqrt(max(1.0-min(y*y,1.0),0.09))+d_sun.x*(0.9*sqrt(dense)*exp(-max(y-1.0,0.0)*0.9*(1.0+q*33.0))+0.02*exp(-b*9.0)));
+    }
+#endif
     o_color=vec4(rtsEncodeScene(c),1.0);
 })";
         const std::string airF=shared+domeBlock+R"(
@@ -142,6 +155,11 @@ void main() {
         const float tri[9]{-1,-1,0,3,-1,0,-1,3,0}; screen=buffer(gfx::BufferType::Vertex,sizeof tri,tri);
         const std::uint32_t one=0xffffffffu; gfx::TextureDesc t; t.width=t.height=1; t.data=&one; white=dev.createTexture(t);
         return ballPipe.valid() && ringPipe.valid() && airPipe.valid() && spacePipe.valid() && ballIb.valid() && ringIb.valid() && screen.valid();
+    }
+    /// Several suns from now on (Suns.h).
+    bool suns(gfx::Device& dev) {
+        dev.waitIdle(); for (auto* p:{&ballPipe,&ringPipe,&spacePipe,&airPipe}) if (p->valid()) dev.destroyPipeline(*p); for (auto* s:{&ballShader,&ringShader,&spaceShader,&airShader}) if (s->valid()) dev.destroyShader(*s);
+        for (auto* b:{&ballVb,&ballIb,&ringVb,&ringIb,&screen}) if (b->valid()) dev.destroyBuffer(*b); if (white.valid()) dev.destroyTexture(white); return init(dev);
     }
     static Dome dome(const Frame& f, float3 right, float3 up, float3 back) {
         Dome d{};

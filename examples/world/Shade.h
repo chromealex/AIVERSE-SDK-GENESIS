@@ -6,8 +6,10 @@
 // and kept until something in it changes. The nested maps then hold only what stands beyond them and the engine's models.
 // The engine's one map stays for its own models: they come over from it, and it gets the ground and the layers when a model stands near.
 #include "Layer.h"
+#include "Suns.h"
 #include "Volume.h"
 #include "engine/render/SunVirtualShadows.h"
+#include <array>
 #include <functional>
 #include <cstring>
 #include <memory>
@@ -189,13 +191,14 @@ float sunShade(vec3 p,vec3 n) { return sunShadeOff(p,n,1.0); }
 inline constexpr int kSunAtlas=14, kSunTable=15, kSunPages=6, kSunTextures=16, kSunUniforms=7;
 inline bool sunPaged=false;      // set by SunShade::init(), before the shaders are written: without the maps nobody pays for them
 inline constexpr int kPagedReach=3000;      // metres from the eye up to which the picture reads the virtual maps
-inline std::string pagedShadowGlsl(const std::string& before={}) { return !sunPaged ? before+kShadowGlsl : before+"#define SHADE_PAGES\n#define SHADE_REACH "+std::to_string(kPagedReach)+".0\n#define SHADE_ATLAS tex"+std::to_string(kSunAtlas)+"\n#define SHADE_TABLE tex"+std::to_string(kSunTable)+"\n"+aiverse::render::SunVirtualShadows::glsl(kSunAtlas,kSunTable,kSunPages)+kShadowGlsl; }
+inline std::string pagedShadowGlsl(const std::string& before={}) { return !sunPaged || Suns::many ? before+kShadowGlsl : before+"#define SHADE_PAGES\n#define SHADE_REACH "+std::to_string(kPagedReach)+".0\n#define SHADE_ATLAS tex"+std::to_string(kSunAtlas)+"\n#define SHADE_TABLE tex"+std::to_string(kSunTable)+"\n"+aiverse::render::SunVirtualShadows::glsl(kSunAtlas,kSunTable,kSunPages)+kShadowGlsl; }
 
 class SunShade {
 public:
     using mat4=aiverse::render::mat4; using float3=aiverse::render::float3; using float4=aiverse::render::float4; using Renderer=aiverse::render::Renderer3D;
     static constexpr int kLevels=4;
-    explicit SunShade(Renderer& r) : renderer_(r) { all().push_back(this); }
+    /// other: the maps of another sun (Suns.h) and not those every shader looks into; its sheet goes to a slot of its own.
+    explicit SunShade(Renderer& r, bool other=false) : renderer_(r), other_(other) { if (!other) all().push_back(this); }
     ~SunShade() { std::erase(all(),this); }
     SunShade(const SunShade&)=delete; SunShade& operator=(const SunShade&)=delete;
     static SunShade* of(const Renderer& r) { for (auto* s:all()) if (&s->renderer_==&r) return s; return nullptr; }
@@ -207,8 +210,8 @@ public:
             c.point.glsl=std::string(kPlaceGlsl)+"vec3 sunVsmReceiverPoint(vec3 p) { float d=length(p),far=unplace(d); return far*eye.x>"+std::to_string(kPagedReach)+".0 ? vec3(1e20) : d>50.0 ? p*(far/d) : p; }\n";
             auto v=std::make_unique<Virtual>(); if (v->initialize(dev,c)) { pages_=std::move(v); pagesMost_=pages; } else v->releaseAfterIdle();
         }
-        sunPaged=pages_!=nullptr;
-        dev_=&dev; lean_=lean; count_=lean ? 3 : kLevels; side_=lean ? 1024 : 2048;
+        if (!other_) sunPaged=pages_!=nullptr;
+        dev_=&dev; lean_=lean; count_=lean ? 3 : kLevels; side_=(lean ? 1024 : 2048)/(other_ ? 2 : 1);
         text_="uniform highp sampler2D tex0; layout(std140) uniform U0 { vec4 c_o,c_x,c_y,c_z,c_how; }; in vec2 vUv;\n"
               "void main(){ vec2 a=vUv*2.-1.; vec3 q=c_o.xyz+c_x.xyz*a.x+c_y.xyz*a.y; vec2 u=q.xy*.5+.5; if(c_how.x>.5) u.y=1.-u.y; if(any(greaterThan(abs(u-.5),vec2(.499)))) discard;\n"
               "  float d=texture(tex0,u).r; if(d>=1.) discard; gl_FragDepth=clamp((d*c_how.y+c_how.z-q.z)/c_z.z,0.,1.); }\n";
@@ -366,9 +369,20 @@ public:
         }
         f.column={}; drawn_=true;
     }
+    /// The maps of another sun for its place in the block of the air (Suns.h): rows of the scene across and along the rays, the nested squares, sizes.
+    void sheet(Suns& s, int i) const {
+        using float4=Suns::float4; if (!drawn_ && !live_) { s.how[i]={}; return; }
+        const float w=float(unit_/deep_)*.5f; const auto row=[](float3 v, float k, float w) { return float4{v.x*k,v.y*k,v.z*k,w}; };
+        s.fold[i*3]=row(sx_,1,0); s.fold[i*3+1]=row(sy_,1,0); s.fold[i*3+2]=row(sz_,-w,float(mid_/unit_)*w+.5f);
+        for (int k=0;k<count_;++k) s.map[i*4+k]={float(cx_[k]/unit_),float(cy_[k]/unit_),float(unit_/half_[k]),!k && dev_->info().renderTargetFlipY ? 1.f : 0.f};
+        s.how[i]={float(count_),2.f/float(side_)*1.5f,float(2*deep_/unit_),float(20/(2*deep_))};
+    }
+    /// Those of the other suns, for bind(): null where there is none.
+    std::array<const SunShade*,Suns::kMost> others{};
     /// Block U1 and texture 0 for kShadowGlsl.
     void bind() {
-        if (pages_) {
+        if (Suns::many) for (int i=0;i<Suns::kMost;++i) if (const auto* o=others[std::size_t(i)]) dev_->setTexture(Suns::kSheets+i,o->sheet_);
+        if (pages_ && !Suns::many) {
             if (whole_) pages_->bind(*dev_,kSunAtlas,kSunTable,kSunPages);
             else { static const aiverse::render::SunVirtualShadowsUniforms none{}; dev_->setTexture(kSunAtlas,pages_->atlas()); dev_->setTexture(kSunTable,pages_->table()); dev_->setUniforms(kSunPages,&none,sizeof none); }
         }
@@ -400,7 +414,7 @@ private:
         for (int r=0;r<2;++r) { for (int j=0;j<3;++j) m.at(r,j)*=k; m.at(r,3)=-c[r]*k; }
         return m;
     }
-    Renderer& renderer_; gfx::Device* dev_=nullptr; gfx::TextureHandle sheet_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipe_; std::string text_;
+    Renderer& renderer_; bool other_=false; gfx::Device* dev_=nullptr; gfx::TextureHandle sheet_; gfx::ShaderHandle shader_; gfx::PipelineHandle pipe_; std::string text_;
     using Virtual=aiverse::render::SunVirtualShadows; std::unique_ptr<Virtual> pages_; double pagesMost_=1, blunt_=0, eased_=0; std::vector<aiverse::render::SunVirtualShadowMover> movers_;      // blunt_: levels by which all pieces are coarser than the picture could show
     bool paged_=false, was_=false, whole_=false, settled_=false, models_=false, feet_=false; int first_=0;     // whole_: they hold all that is near in this frame
     static constexpr int kKeep=3;        // frames a phone lives on the same maps

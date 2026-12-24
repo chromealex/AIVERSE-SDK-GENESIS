@@ -32,7 +32,7 @@ const PLACES = {
   'film-death-star': { name: 'Звезда смерти', sub: 'поперечник 160 км', line: 'Боевая станция величиной с небольшую луну',
     told: 'Луч из чаши на её боку раскалывает планету. Слабое место одно: узкая траншея, а в её конце шахта, ведущая прямо к реактору.',
     ours: 'Модель сделана нами с нуля: поперечник взят из справочников по фильму, размеры траншей, чаши и надстроек выбраны на глаз. Шахты и залов внутри нет.',
-    facts: [['Поперечник', '160 км', 'Как у небольшого астероида'], ['Большая траншея', '3 км шириной', 'Идёт по всему экватору'], ['Узкая траншея', '90 м шириной', 'Такой летели истребители'], ['Чаша излучателя', '37 км', 'Отсюда бьёт луч']], go: [['trench', 'Большая траншея'], ['run', 'Узкая траншея'], ['dish', 'Чаша излучателя']] },
+    facts: [['Поперечник', '160 км', 'Как у небольшого астероида'], ['Большая траншея', '1,4 км шириной', 'Идёт по всему экватору'], ['Узкая траншея', '75 м шириной', 'Такой летели истребители'], ['Чаша излучателя', '43 км', 'Отсюда бьёт луч']], go: [['trench', 'Большая траншея'], ['run', 'Узкая траншея'], ['dish', 'Чаша излучателя']] },
   'film-yavin': { name: 'Явин', sub: 'красный гигант', line: 'Газовая планета, вокруг которой ходит «Звезда смерти»',
     told: 'Огромная красная планета без твёрдой поверхности. Боевая станция обходит её, чтобы увидеть четвёртую луну и выстрелить.',
     ours: 'Размер взят из справочников по фильму. Облака и ветры посчитаны, красный цвет задан по фильму.' },
@@ -87,9 +87,9 @@ window.GenesisFilms = async o => {
     if (k === 'wave') { const q = v.surge && v.surge(at.world.id, 5200, 10); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: 70, tilt: 88 }); }
     // Over the clouds, and from far north: there the disc lies along the horizon, at the equator it would stand upright.
     // Along the great trench low over its floor; along the narrow one between its walls; over the edge of the dish.
-    if (k === 'trench') v.go({ lat: 0, lon: -100, heading: 90, distance: 420, tilt: 87 });
-    if (k === 'run') v.go({ lat: 24, lon: -90, heading: 0, distance: 34, tilt: 87 });
-    if (k === 'dish') v.go({ lat: 22, lon: -4, heading: 8, distance: 42000, tilt: 48 });
+    if (k === 'trench') v.go({ lat: 0, lon: 50, heading: 90, distance: 1900, tilt: 80 });
+    if (k === 'run') v.go({ lat: 24, lon: 90, heading: 0, distance: 170, tilt: 80 });
+    if (k === 'dish') v.go({ lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 });
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
   }
   let late = null;
