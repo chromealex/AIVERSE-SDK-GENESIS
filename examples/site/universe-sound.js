@@ -41,7 +41,7 @@ function build() {
   { const g = send(gain(0, out), .5), am = gain(.5, g), deep = gain(.5, am); tone('sine', 55, deep); tone('triangle', 110.4, gain(.35, am)); const lfo = tone('sine', 1, gain(.5, am.gain)); L.star = g; parts.lfo = lfo; }
   { const g = send(gain(0, out), .7), f = filter('lowpass', 340, .5, gain(2.4, g)); loop(brown, f); L.rise = g; }
   { const g = send(gain(0, out), .25), f = filter('lowpass', 420, .6, g); loop(brown, f); parts.low = f; L.roar = g; }
-  { const g = send(gain(0, out), .9); [880, 1108.7, 1318.5, 1760].forEach((f, i) => { const v = gain(.05, g); tone('sine', f, v); tone('sine', .11 + .07 * i, gain(.04, v.gain)); }); L.glow = g; }
+  { const g = send(gain(0, out), .9); [440, 554.4, 659.3, 880].forEach((f, i) => { const v = gain(.032, g); tone('sine', f, v); tone('sine', .11 + .07 * i, gain(.024, v.gain)); }); L.glow = g; }
   { const g = send(gain(0, out), .55), f = filter('bandpass', 380, .7, g); loop(white, f); const slow = tone('sine', .13, gain(170, f.frequency)); L.wind = g; void slow; }
   { const g = send(gain(0, out), .2), f = filter('lowpass', 190, .8, g); loop(brown, f); const v = gain(.3, g); loop(white, filter('bandpass', 900, .5, v)); tone('sine', 7.3, gain(.18, v.gain)); L.fire = g; }
   { const g = send(gain(0, out), .2); [[.09, 620], [.125, 900]].forEach(([r, f]) => { const v = gain(.3, g); loop(white, filter('lowpass', f, .3, v)); tone('sine', r, gain(.24, v.gain)); }); L.sea = g; }
@@ -50,8 +50,8 @@ function build() {
 // Nothing here slides in pitch: a tone that falls sounds like a toy. A blow is a low chord that swells and dies, with the rumble of brown noise under it.
 function boom(k, note) {
   const t = now() + .01, long = 1.8 + 4.5 * k, f = hz(note - 12 * (note > 40)), soft = .05 + .10 * (1 - k);
-  for (const [m, a, d] of [[1, 1, 1], [1.5, .34, .7], [2, .20, .5]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.62 * k * a, t + soft); g.gain.exponentialRampToValueAtTime(.0006, t + long * d); o.connect(g); g.connect(out); g.connect(gain(.35, hall)); o.start(t); o.stop(t + long * d); }
-  const n = ctx.createBufferSource(), h = ctx.createGain(), w = ctx.createBiquadFilter(); n.buffer = parts.brown.b; w.type = 'lowpass'; w.frequency.value = 140 + 900 * k * k; h.gain.setValueAtTime(0, t); h.gain.linearRampToValueAtTime(1.5 * k, t + soft * .6); h.gain.exponentialRampToValueAtTime(.0008, t + long); n.connect(w).connect(h); h.connect(out); h.connect(gain(.6, hall)); n.start(t, Math.random() * 2); n.stop(t + long);
+  for (const [m, a, d] of [[1, 1, 1], [1.5, .34, .7], [2, .20, .5]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.48 * k * a, t + soft); g.gain.exponentialRampToValueAtTime(.0006, t + long * d); o.connect(g); g.connect(out); g.connect(gain(.35, hall)); o.start(t); o.stop(t + long * d); }
+  const n = ctx.createBufferSource(), h = ctx.createGain(), w = ctx.createBiquadFilter(); n.buffer = parts.brown.b; w.type = 'lowpass'; w.frequency.value = 140 + 900 * k * k; h.gain.setValueAtTime(0, t); h.gain.linearRampToValueAtTime(1.15 * k, t + soft * .6); h.gain.exponentialRampToValueAtTime(.0008, t + long); n.connect(w).connect(h); h.connect(out); h.connect(gain(.6, hall)); n.start(t, Math.random() * 2); n.stop(t + long);
 }
 // A breath of the chord: comes and goes in seconds.
 function bell(note, k) { const t = now() + .02, f = hz(note); for (const [m, a, d] of [[1, 1, 5], [2, .16, 3.6]]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f * m; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.06 * k * a, t + d * .35); g.gain.linearRampToValueAtTime(0, t + d); o.connect(g); g.connect(hall); g.connect(gain(.3, out)); o.start(t); o.stop(t + d); } }
