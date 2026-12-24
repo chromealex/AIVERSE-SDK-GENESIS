@@ -1310,9 +1310,9 @@ public:
     /// x, y: shares of the page under the pointer; NaN: no pointer.
     void wheel(double f, bool fingers, double x=NAN, double y=NAN) {
         dirty=true;
-        if (way.on()) { way.wheel(f); return; }
-        if (deck_.on()) { deck_.wheel(f); dirty=true; return; }
-        if (ice_.on()) { ice_.wheel(f); dirty=true; return; }
+        if (way.on()) { way.wheel(f,aim(x,y)); return; }
+        if (deck_.on()) { deck_.wheel(f,aim(x,y)); dirty=true; return; }
+        if (ice_.on()) { ice_.wheel(f,aim(x,y)); dirty=true; return; }
         entry.on=false;
         if (fall.on()) { fall.push(-f*4); return; }
         // To the rings, when the pointer is on them: down to their blocks, and out again.
@@ -1320,7 +1320,8 @@ public:
             const double t=std::tan(camera.fovY*.5), a=dev->framebufferHeight() ? double(dev->framebufferWidth())/dev->framebufferHeight() : 1; const bool at=std::isfinite(x+y); const Vec d=gazeAt(at ? (x*2-1-camera.lensShift.x)*t*a : 0,at ? (1-y*2-camera.lensShift.y)*t : 0);
             if (raft.on() || (pose_.body>=0 && (f<0 || space.bodies[std::size_t(pose_.body)].stands) && board(d))) { raft.wheel(f,d); return; }
         }
-        if (foot.on()) { if (f<=0) return; hold(); }
+        // On foot too: inwards to the ground that is pointed at. Up at the sky there is nothing to come to.
+        if (foot.on()) { if (f<0) { const Vec by=aim(x,y); const Axes& a=pose_.look; if (dot(a.y*by.y+a.x*by.x-a.z*by.z,normalize(pose_.eye))>-.02) return; } hold(); }
         // Low over water and in it the free camera has the wheel both ways: a step along the gaze, through the surface, and nothing turns the eyes.
         // Higher, and over land, back to the camera that circles. It wants ground in the picture: with a level look that waits until there is room.
         if (dive.on()) {
@@ -2999,7 +3000,7 @@ EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int 
 EMSCRIPTEN_KEEPALIVE void world_cosmos_set(const double* p, int solar) {
     auto& c=app->cosmos; auto& n=c.now; double* to[]{&n.gyr,&n.a,&n.kelvin,&n.growth,&n.fog,&n.relic,&n.web,&n.galaxy,&n.cloud,&n.early,&c.far,&c.farGalaxy,&c.spin,&n.bang,&n.slide,&n.near,&n.stars,&n.sky,&n.lead,&n.solar}; for (auto* t:to) *t=*p++; if (solar) std::copy_n(p,genesis::world::Cosmos::kSystem,c.system); app->dirty=true;
 }
-EMSCRIPTEN_KEEPALIVE void world_cosmos_hand(double dx, double dy, double zoom) { if (zoom<=0) app->cosmos.settle(); else { if (dx!=0 || dy!=0) app->cosmos.turn(dx,dy); if (zoom!=1) app->cosmos.zoom(zoom); } app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_cosmos_hand(double dx, double dy, double zoom, double x, double y) { if (zoom<=0) app->cosmos.settle(); else { if (dx!=0 || dy!=0) app->cosmos.turn(dx,dy); if (zoom!=1) app->cosmos.zoom(zoom,x*2-1,1-y*2); } app->dirty=true; }
 /// What fits into the height of the picture (kpc in the galaxy, Mpc of today in the web), the box of the web in Mpc; the Sun: x, y in shares, strength.
 EMSCRIPTEN_KEEPALIVE const double* world_cosmos_state() { static double s[5]; const auto& c=app->cosmos; s[0]=c.across(); s[1]=c.box(); s[2]=c.sun().x; s[3]=c.sun().y; s[4]=c.sun().strength; return s; }
 /// The disc of one of them from a photograph of its own (no bytes: given back); the galaxy the flight goes to or the camera is at, -1: none.

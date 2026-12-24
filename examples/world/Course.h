@@ -621,14 +621,24 @@ private:
     /// Back from a point of its own to the ground, eye and look as they are.
     void back(const Worlds& w) { const Axes a=w.anchor(on_).axes; take(w,on_,a.in(view_.eye),{a.in(view_.axes.x),a.in(view_.axes.y),a.in(view_.axes.z)}); }
     void grab(const Worlds& w) {
-        if(grip_!=None || view_.body!=on_) return;
-        const Anchor b=w.anchor(on_); const Vec eye=b.axes.in(view_.eye), d=look(b), ahead=b.axes.in(view_.axes.z)*-1; grip_=Nothing;
+        if((grip_!=None && grip_!=Nothing) || view_.body!=on_) return;
+        const Anchor b=w.anchor(on_);
+        // What was beside the pointer may have grown under it. Stars, giants and craft are come to by their middle.
+        if(grip_==Nothing && (speed_>=0 || free_ || b.craft || b.gas>0 || b.span>0 || b.level>0 || b.rings[1]>0)) return;
+        const Vec eye=b.axes.in(view_.eye); Vec d=look(b); const Vec ahead=b.axes.in(view_.axes.z)*-1; grip_=Nothing;
         double solid=-1, other=-1; const bool afar=b.span>0 && spot_.distance>overview(b)*10;
         if(b.craft || b.gas>0) {
             other=b.craft ? w.touch(on_,eye,d) : NAN; const double t=-dot(eye,ahead)/dot(d,ahead);      // unknown: the plane through its middle
             if(std::isnan(other)) other=length(eye+d*t)<(b.craft ? b.radius : b.gas) ? t : -1;
         } else if(b.level<=0 && b.span<=0 && !free_ && !gaze_ && spot_.distance<b.radius*kNear) {
-            solid=meet(w,b,eye,d); if(solid<=0) { if(near_) { land(w); grip_=Nothing; } return; }      // over the horizon: to the ground in the middle
+            solid=meet(w,b,eye,d);
+            // Over the horizon: ahead on that side, to ground that is not far for the height, or a few clicks would lead beyond the mountains.
+            if(solid<=0 && speed_<=0) if(const Vec up=course::unit(eye), side=cross(d,up);length(side)>1e-3) {
+                const Vec axis=course::unit(side); const double most=std::max(view_.altitude,.5)*60; const auto down=[&](double a) { return course::rotate(d,axis,-a); }; const auto lands=[&](double a) { const double t=meet(w,b,eye,down(a)); return t>0 && t<most; };
+                double sky=0, land=0; for(double a=.02;a<1.5 && !land;a=a*1.3+.01) (lands(a) ? land : sky)=a;
+                if(land) { for(int k=0;k<7;++k) { const double a=(sky+land)/2; (lands(a) ? land : sky)=a; } d=down(land); solid=meet(w,b,eye,d); }
+            }
+            if(solid<=0) { if(near_) { land(w); grip_=Nothing; } return; }      // over the horizon: to the ground in the middle
             point_=eye+d*solid; grip_=Ground; sink_=0; climb_={}; turning_=false; eye_=eye; ray_=d; lift_=nod_=0; if(!near_) rise_=0; keep_=std::max(view_.altitude,.012); from_=solid; floor_=under(w); near_=true; own_={b.axes.in(view_.axes.x),b.axes.in(view_.axes.y),b.axes.in(view_.axes.z)}; return;
         } else {
             double R=b.radius+w.skin(on_,course::unit(eye),clamp_(spot_.distance));
@@ -679,7 +689,8 @@ private:
     void hover(const Worlds& w, const Anchor& b, double dt) {
         // The true ground came in place of a rough one: close to it the eye goes with it, or it would hang over a hollow or sit in a hill.
         if(const double seen=w.see(on_,eye_,ray_);!std::isnan(seen)) { if(const double by=seen-length(point_-eye_);seen>0 && std::fabs(by)<length(point_-eye_)*.25) point_=point_+ray_*by; }
-        else if(const double now=under(w), by=now-floor_;by!=0) { floor_=now; if(std::fabs(by)>length(point_-eye_)*.25) { const Vec up=course::unit(point_); point_=point_+up*by; eye_=eye_+up*by; } }
+        // It may come little by little: what is not taken yet adds up.
+        else if(const double now=under(w), by=now-floor_;std::fabs(by)>length(point_-eye_)*.03) { floor_=now; const Vec up=course::unit(point_); point_=point_+up*by; eye_=eye_+up*by; }
         const double s=length(point_-eye_), k=clamp_(s), v=speed_*9; const auto need=[&](double t) { const Vec p=point_-ray_*t; const double r=length(p); const Vec n=p*(1/r); return b.radius+w.beneath(on_,p,k)+(w.water(on_,n) ? .012 : room(t))-r; };
         margin_=std::min(1.,margin_+dt*.6);
         // What the way of the next moments asks for, the nearer the more: the eye is up before the slope is there.
