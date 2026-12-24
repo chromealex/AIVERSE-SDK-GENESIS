@@ -19,7 +19,7 @@ namespace herbal=aiverse::genesis::herbarium;
 /// Models of a planet at most: with three or four individuals each they stay within the forms of Forest.h.
 inline constexpr int kHerbs=16;
 
-inline bool flourishes(const Json& g) { return g.yes("plants.generated") && g.has("make.env.13") && g.word("name")!="Earth"; }
+inline bool flourishes(const Json& g) { return !g.has("plants.canopy.agoMa") && g.yes("plants.generated") && g.has("make.env.13") && g.word("name")!="Earth"; }
 
 /// Height of the roof of this wood: where most crowns are. Without one, the tallest plant.
 inline double roofOf(const std::vector<herbal::Species>& all) { double sum=0, n=0, top=.1; for (const auto& s:all) { top=std::max(top,s.tallM); if (s.storey==herbal::Storey::roof && s.warmTo>12) { sum+=s.tallM*s.share; n+=s.share; } } return n>0 ? sum/n : top; }

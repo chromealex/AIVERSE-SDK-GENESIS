@@ -163,7 +163,7 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
     const bool floor=close && tile.level>=floorLevel(R,w); const bool storeys=std::any_of(w.kinds.begin(),w.kinds.end(),[](const WoodKind& k) { return k.storey>0; });
     if (floor && std::none_of(w.kinds.begin(),w.kinds.end(),[](const WoodKind& k) { return k.storey>1; })) return out;
     for (int round=floor ? 2 : 0;round<(floor ? 3 : close ? 2 : 1);++round) {                      // the second: what grows between the grown trees; the third: what covers the floor
-        const double gap=round>1 ? kFloorGap : round && storeys ? std::clamp(w.crownM*.26,3.,6.5) : w.crownM*(round ? .40 : .98);
+        const double gap=round>1 ? kFloorGap : round && storeys ? std::clamp(w.crownM*.30,3.2,6.5) : w.crownM*(round ? .40 : .98);
         const std::int64_t cells=std::max<std::int64_t>(1,std::llround(R*kPi/2/gap));
         const double lo=std::ldexp(double(cells),-tile.level);
         const auto place=[&](std::int64_t i, std::int64_t j) {

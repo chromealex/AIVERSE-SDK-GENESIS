@@ -416,9 +416,10 @@ vec3 framed(vec3 N,vec2 uv,vec2 m){ vec3 a=dFdx(vP), b=dFdy(vP); vec2 c=dFdx(uv)
 void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999)); if(d>d_form.w) discard; vec3 V=normalize(-vP), up=normalize(vUp), G=normalize(vN); if(dot(G,V)<-.2) G=-G;
   vec2 uv=vU.xy; vec4 r=texture(tex2,uv); vec3 c=texture(tex1,uv).rgb, alb=c*(c*(c*.305306+.682171)+.012523); float cm=max(d_view.x*100.,1.), px=length(vec2(length(dFdx(vP)),length(dFdy(vP))))*75., low=smoothstep(.55,.15,r.b);      // centimetres
   #define FINE(n,k) (1.-smoothstep(.22,.6,px*(n)/cm))*k
-  vec2 a=ceil(vec2(cm*3.4,cm*.42)), b=ceil(vec2(cm*8.,cm*2.6)), e=ceil(vec2(cm*24.)); vec2 bent=uv+(r.xy-.5)*.02;
-  float strand=(woven(bent,a,3)-.5)*FINE(a.x,1.), hair=(woven(bent,b,5)-.5)*FINE(b.x,1.), grain_=(woven(uv,e,7)-.5)*FINE(e.x,1.), flake=woven(bent,ceil(vec2(cm*1.1,cm*.7)),9), step_=(floor(flake*5.)+smoothstep(.72,1.,fract(flake*5.)))/5.-.5, pore=smoothstep(.76,.86,woven(uv,ceil(vec2(cm*2.2,cm*1.5)),11))*FINE(cm*2.2,1.), rich=clamp(vU.z/.012,.12,1.);
-  vec3 N=raised(framed(G,uv,r.xy*2.00787-1.00787),(rich*(1.5*strand+1.6*step_)+.55*hair*(.4+.6*rich)+.16*grain_-.7*pore*rich)*.001);
+  vec2 a=ceil(vec2(cm*3.4,cm*.42)), b=ceil(vec2(cm*8.,cm*2.6)), e=ceil(vec2(cm*24.)); vec2 bent=uv+(vec2(woven(uv,ceil(vec2(cm*1.7,cm*.8)),13),woven(uv,ceil(vec2(cm*1.3,cm*1.1)),15))-.5)*vec2(.8,1.1)/cm;     // bent, or the cells of the noise show as squares
+ 
+  float strand=(woven(bent,a,3)-.5)*FINE(a.x,1.), hair=(woven(bent,b,5)-.5)*FINE(b.x,1.), grain_=(woven(uv,e,7)-.5)*FINE(e.x,1.), flake=woven(bent,ceil(vec2(cm*1.1,cm*.55)),9), step_=(smoothstep(0.,.13,abs(flake-.5))-.75)*FINE(cm*5.,1.), pore=smoothstep(.76,.90,woven(bent,ceil(vec2(cm*2.2,cm*1.5)),11))*FINE(cm*2.2,1.), rich=clamp(vU.z/.012,.12,1.);
+  vec3 N=raised(framed(G,uv,r.xy*2.00787-1.00787),(rich*(1.5*strand+.75*step_)+.55*hair*(.4+.6*rich)+.16*grain_-.7*pore*rich)*.001);
   alb*=vTint*clamp(1.+.55*strand*rich+.40*hair+.34*grain_+.22*step_*rich-.35*pore*rich,.3,1.8); alb=white(alb,N,up,.7);
   float mu=dot(up,w_sun.xyz), ao=(.2+.8*clamp(vAo.x,0.,1.))*mix(1.,mix(1.,.45,low),rich), nl=dot(N,w_sun.xyz), sh=sunShade(toScene(vP),toScene(G)/w_turn[0].w)*mix(1.,smoothstep(-.1,.5,r.b+nl*.5),.6*rich), rough=clamp(r.a+.15*hair,.2,1.);
   float dark=1.8*ownDark(mu,d_view.z); vec3 own=vec3(0.); if(dark>0.) own=lifeOf(vAo.y)*dark*(lifeTone(.80+.2*fract(vAo.y*5.3))*low*(.25+1.9*exp(-max(vU.w,0.)*.35))+alb*lifeTone(.4)*.7);
