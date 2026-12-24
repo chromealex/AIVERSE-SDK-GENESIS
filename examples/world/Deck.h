@@ -32,7 +32,7 @@ namespace tree {
 inline constexpr Node kPlan[]={
     // hangar 327
     {kFront,-1,-90,11,0,3,Mouth},{kFront,0,4,10,0},{kFront,1,16,6,15,3,Hangar},{kFront,2,78,3,8},{kFront,3,100,1.75,0},{kFront,7,150,1.65,3.95,.3},{kFront,4,119,1.7,0,3,Duel},{kFront,6,150,1.7,0,1},
-    {kFront,6,114.3,1.7,4.6,1},{kFront,8,114.3,1.7,8.6,1},{kFront,9,114.3,14.7,28.9,1},{kFront,10,112,14.7,29.4,.8},{kFront,11,112,14.7,13.5,1},{kFront,12,107.7,14.75,3,1,Booth},
+    {kFront,6,114.3,1.7,4.6,1},{kFront,8,114.3,1.7,8.6,1},{kFront,9,114.3,14.7,28.9,1},{kFront,10,112,14.7,29.4,.8},{kFront,11,112,14.7,13.5,1},{kFront,12,107.6,14.9,3,1,Booth},
     // the cells and the press
     {kWard,-1,0,1.65,0,.3},{kWard,0,2.9,1.7,-.5,.8},{kWard,1,4,1.75,-3.2,1.2},{kWard,2,8.9,1.8,-3.2,1.5},{kWard,3,11.2,2.3,-.3,1},{kWard,4,38.2,2.45,.35,3,Prison},{kWard,5,66.9,2.4,0,.5},{kWard,6,67.2,1.95,1.05,.35},{kWard,7,67.2,-11.2,15,.35},{kWard,8,63.6,-12.9,15,.4,Rubbish},
     // the chasm and the column
