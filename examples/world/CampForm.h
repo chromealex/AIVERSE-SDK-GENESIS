@@ -20,7 +20,7 @@ inline V cross(V a, V b) { return {a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b
 inline V unit(V a) { const double l=std::sqrt(dot(a,a)); return l>0 ? a*(1/l) : V{0,0,1}; }
 
 /// What a surface is made of; the shader of Camp.h draws the grain of each.
-enum Stuff : std::uint8_t { kPaint, kCloth, kCells, kGlass, kLamp, kMetal, kRubber, kFilm, kStuffs };
+enum Stuff : std::uint8_t { kPaint, kCloth, kCells, kGlass, kLamp, kMetal, kRubber, kFilm, kPlaster, kStuffs };
 /// Metres; x to the right, y forward, z up, zero on the ground. n: the normal and the stuff; c: the root of the reflectance and the gloss.
 struct Point { float x, y, z; std::uint8_t n[4], c[4]; float u, v; };
 static_assert(sizeof(Point)==28);
