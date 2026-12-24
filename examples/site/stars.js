@@ -155,7 +155,7 @@ let form=null,tell=null,typing=0;
 const press=()=>{for(const b of form.querySelectorAll('[aria-pressed]'))b.setAttribute('aria-pressed',b.dataset.k?classes.has(b.dataset.k):want.on.has(b.dataset.f));};
 function draw(){
   if(!form)return;const at=document.activeElement===form.q;
-  if(!form.q){form.innerHTML='<input class="glass" type="search" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="chips"></div><p><output></output><button type="button" data-reset></button></p>';
+  if(!form.q){form.innerHTML='<input class="glass" type="search" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="chips scrolls"></div><p><output></output><button type="button" data-reset></button></p>';
     form.addEventListener('submit',e=>{e.preventDefault();clearTimeout(typing);want.q=form.q.value.trim().toLowerCase();choose();count();tell(list,false);dig(false);form.q.blur();});
     form.q.addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(()=>{want.q=form.q.value.trim().toLowerCase();choose();count();tell(list,true);dig(true);},160);});
     form.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if('reset' in b.dataset){reset();draw();}else if(b.dataset.k){const k=b.dataset.k;want.on.delete('alive');classes.has(k)?classes.delete(k):classes.add(k);press();choose();count();}else{const k=b.dataset.f,on=!want.on.has(k);if(on&&k==='alive'){want.on.clear();classes.clear();}else if(on)want.on.delete('alive');on?want.on.add(k):want.on.delete(k);press();
