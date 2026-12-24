@@ -217,6 +217,7 @@ public:
         if (!over_.init(dev,"Cities from above",{kOver,2,1,{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8}})) { error_=over_.error(); return false; }
         const std::string lay=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+TownLight::glsl(13,14)+kShared+pave(lean)+kLay;
         if (!lay_.init(dev,"Cities laid",{lay,15,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=lay_.error(); return false; }
+        if (!whole_.init(dev,"Cities, where the ground is hidden",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+"#define WHOLE\n"+kShared+kLay,15,5})) { error_=whole_.error(); return false; }
         if (lean && !spread_.init(dev,"Cities from afar",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kPlaceGlsl+kShared+kSpread,11,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=spread_.error(); return false; }
         if (lean && !thin_.init(dev,"Cities from above the houses",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+"#define THIN\n"+kShared+kLay,13,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=thin_.error(); return false; }
         if (lean && !mid_.init(dev,"Cities over the roofs",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+"#define MID\n"+kShared+kLay,13,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=mid_.error(); return false; }
@@ -333,6 +334,7 @@ public:
             if ((s.stale || away) && budget>0) { --budget; s.x=mx; s.y=my; s.half=half; s.stale=!paint(dev,l,metres); s.drawn=!s.stale; if (s.stale) s.drawn=false; }
         }
         fillShared(f,pixel);
+        hide(dev,f);
         // ---- the light between the houses
         const double mu=f.sun.y, dusk=std::clamp((.05-mu)/.12,0.,1.);
         lampGlow=float(dusk*dusk*(3-2*dusk)*shared_.more.x*60); if (const Air* air=air_(body_)) light_.follow(dev,f,air->block,dusk*dusk*(3-2*dusk),shared_.more.x,instant);
@@ -401,6 +403,18 @@ public:
     }
     /// lay() paints the whole picture by the depth of the bare ground and knows nothing of what stands on it: trees drawn before are painted over.
     bool lays(int body) const { return shown_ && body==body_ && worldHas_==0x3ff; }
+    /// Where the streets will cover the bare ground entirely, a point for every two by two of the picture (r above a half); nothing: nowhere.
+    /// The ground works out no leaves and grains there: in a street of Manaus they were more than half of the picture's time, and all of it was painted over.
+    gfx::TextureHandle hidden(int body) const { return lays(body) && hides_ ? hidden_ : gfx::TextureHandle{}; }
+    void hide(gfx::Device& dev, const Frame& f) {
+        hides_=false; if (!lays(f.body) || f.altitude>kHides || !f.groundDepth.valid()) return;
+        const Air* air=air_(body_); if (!air || !air->sheets) return;
+        const int w=(f.width+1)/2, h=(f.height+1)/2;
+        if (w!=hiddenW_ || h!=hiddenH_) { drop(dev,hidden_); hidden_=target(dev,w,h,gfx::PixelFormat::RGBA8,false,"ground under streets"); hiddenW_=w; hiddenH_=h; }
+        if (!hidden_.valid() || !openTargets(dev,{hidden_},true,false)) return;
+        Laid l=laid_; l.x.w=2.f*w/f.width; l.y.w=2.f*h/f.height;       // a picture of odd size ends in the middle of its last points
+        whole_.use(dev); sheets(dev,f,*air); dev.setUniforms(0,&l,sizeof l); dev.setUniforms(3,&shared_,sizeof shared_); dev.draw(3); dev.endPass(); hides_=true;
+    }
     /// The streets: after the bare ground, before anything stands on it.
     void lay(gfx::Device& dev, const Frame& f) {
         if (!lays(f.body)) return;
@@ -459,7 +473,7 @@ public:
         for (auto& [k,c]:cells_) { for (auto& p:c.part) free(dev,p); if (c.near) for (auto& p:*c.near) free(dev,p); } cells_.clear(); for (auto& [k,b]:blocks_) { drop(dev,b.color); drop(dev,b.light); } blocks_.clear(); for (auto& [k,n]:nets_) free(dev,n.part); nets_.clear();
         fronts(dev);
         for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_,&world_,&builtWorld_,&window_,&empty_}) drop(dev,*t);
-        light_.shutdown(dev); street_.shutdown(dev); people_.shutdown(dev); resolve_.shutdown(dev); over_.shutdown(dev); lay_.shutdown(dev); spread_.shutdown(dev); thin_.shutdown(dev); mid_.shutdown(dev);
+        light_.shutdown(dev); street_.shutdown(dev); people_.shutdown(dev); resolve_.shutdown(dev); over_.shutdown(dev); lay_.shutdown(dev); whole_.shutdown(dev); drop(dev,hidden_); hiddenW_=hiddenH_=0; spread_.shutdown(dev); thin_.shutdown(dev); mid_.shutdown(dev);
         for (auto* p:{&haloPipe_,&kerbPipe_,&flowPipe_,&skyPipe_,&flatPipe_,&lightPipe_,&linePipe_,&housePipe_,&wallPipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
         for (auto* s:{&haloShader_,&kerbShader_,&flowShader_,&skyShader_,&flatShader_,&lightShader_,&lineShader_,&houseShader_,&wallShader_,&castShader_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
         for (auto* b:{&kerbPoints_,&kerbIndex_,&quads_,&square_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; }
@@ -500,6 +514,8 @@ private:
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
     EtcStack stack_; gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint64_t frontHas_=0; double frontAsked_=0, low_=0; gfx::PipelineHandle flowPipe_; gfx::ShaderHandle flowShader_, flatShader_, lightShader_, lineShader_, wallShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, wallPipe_, castPipe_; gfx::BufferHandle quads_, square_;
     static constexpr int kKerbs=96; static constexpr double kKerbFar=90; gfx::ShaderHandle kerbShader_, haloShader_; gfx::PipelineHandle kerbPipe_, haloPipe_; gfx::BufferHandle kerbPoints_, kerbIndex_;
+    static constexpr double kHides=2500;            // metres up to which the ground is told where streets hide it; higher it is cheap
+    Program whole_; gfx::TextureHandle hidden_; int hiddenW_=0, hiddenH_=0; bool hides_=false;
     Program resolve_, over_, lay_, spread_, thin_, mid_;     // the last three: the ground of towns from near by, from orbit, and between: no stuff of the streets, for a pixel is wider than a pavement
     // A phone paid 190 ms of 260 for the first of them at thirty kilometres over the Alps, where there is hardly a town.
     Shared shared_{}; Laid laid_{};
@@ -769,9 +785,9 @@ void main(){
   vec3 r=vec3(.182,.174,.150)*(sun*max(mu,0.)*smoothstep(-.02,.04,mu)+sky);
   o=vec4(rtsEncodeScene((r*A+glow)*T+L*A),A); }
 )";
-    // THIN: from above the houses. MID: a phone over the roofs, a pixel wider than a hand: no stuff of the streets under the lens, no banks, no light between the walls.
+    // WHOLE: only where nothing of the bare ground will be seen through it. THIN: from above the houses. MID: a phone over the roofs, a pixel wider than a hand: no stuff of the streets under the lens, no banks, no light between the walls.
     static constexpr const char* kLay=R"(
-#if !defined(THIN) && !defined(MID)
+#if !defined(THIN) && !defined(MID) && !defined(WHOLE)
 #define FINE
 #endif
 #ifdef KERB
@@ -815,6 +831,10 @@ void main(){
 #ifdef KERB
   vec3 P=v_p; float t=length(P); vec3 d=P/max(t,1e-4);
 #else
+#ifdef WHOLE
+  vec2 at0=vUv*vec2(uX.w,uY.w);
+#define vUv at0
+#endif
   vec2 s=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*s.x+uY.xyz*s.y-uZ.xyz); float along=max(-dot(d,uZ.xyz),1e-4);
   float back=1.-textureLod(tex1,vUv,0.).r, t;
   if(back<=0.) discard;
@@ -855,6 +875,9 @@ void main(){
   float share=min(built*1.3,.93)*dry; vec3 town=vec3(.182,.174,.150)*(1.+(web.z-.5)*1.1*close*(1.-smoothstep(4.,16.,foot)))*mix(1.,.55,web.y*close); share*=(1.-known)*(1.-cover); float A=min(share+cover,1.);
   vec3 base=(town*share+a.rgb*cover)/max(A,1e-4);
   float kind=m.a*255.; bool wet=kind>225.&&cover>.5; if(kind>185.&&kind<215.&&cover>.5) discard;      // ruins: Town.h, kRuins
+#ifdef WHOLE
+  o=vec4(step(.998,A),0.,0.,1.);
+#else
   // Between the streets and the houses the map is silent: worn grass where it rains, trodden earth where it does not.
 #ifndef THIN
   float gap=known*(1.-cover)*smoothstep(.015,.07,built)*dry*(1.-smoothstep(.5,2.,foot)); if(gap>0.&&cover<.5){ vec2 g2=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float bald=smoothstep(.40,.62,grain(g2*.13,256.)*.6+grain(g2*.9,256.)*.4+.32-.40*sLook.z); base=mix(vec3(.052,.078,.022),vec3(.175,.138,.094),bald); kind=bald>.5?150.:80.; float paved=smoothstep(.44,.56,grain(g2*.045+5.,256.)*.55+grain(g2*.31,256.)*.15+.62*smoothstep(.12,.62,built)-.05); base=mix(base,vec3(.165,.158,.146),paved); if(paved>.5) kind=40.; A=max(A,gap); cover=max(cover,gap); }
@@ -960,7 +983,9 @@ void main(){
 #endif
   float road=cover*(1.-smoothstep(0.,.25,known)); vec3 far=mix(vec3(1.2,.72,.33),vec3(1.12,.74,.42),smoothstep(.1,.9,shine))*(shine*shine*.030*web.x*(1.+road*4.)+road*.0012)*night*(1.-known);
   vec3 glow=far+e*.07*(1.-A);
-  o=vec4(rtsEncodeScene((r*A+glow)*T+L*A),A); if(A<.002&&dot(glow,vec3(1.))<1e-5) discard; }
+  o=vec4(rtsEncodeScene((r*A+glow)*T+L*A),A); if(A<.002&&dot(glow,vec3(1.))<1e-5) discard;
+#endif
+}
 )";
     // The stuffs of Pave.h below 4 mm a pixel. A phone goes without: it stands on the ground with half the dots and has no room for a longer shader.
     static std::string pave(bool lean) { return lean ? "" : std::string("#define PAVE\n#define MC_STEPS 3\n")+kGrainGlsl+kPaveGlsl; }

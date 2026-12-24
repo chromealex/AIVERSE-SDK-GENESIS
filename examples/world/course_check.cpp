@@ -184,7 +184,9 @@ int main() {
         if(hand) for(int k=0;k<600+wait;++k) { if(k%6==0) push(); c.step(e,dt); }
         const Axes b=e.anchor(earth).axes; View was=c.view(); e.made=true; c.pass(e,earth,b.in(was.eye),{b.in(was.axes.x),b.in(was.axes.y),b.in(was.axes.z)});
         if(length(c.view().eye-was.eye)>3e3) fail(what+": the eye jumps "+std::to_string(length(c.view().eye-was.eye)/1e3)+" km");
-        double leap=0, turn=0; for(int k=0;k<900;++k) { const double high=std::max(was.altitude,c.view().altitude); was=c.view(); c.step(e,dt); leap=std::max(leap,length(c.view().eye-was.eye)/(high+20)); turn=std::max(turn,length(c.view().axes.z-was.axes.z)); }
+        const Vec place=c.spot().direction; const double top=length(was.eye); double up=0, side=0;
+        double leap=0, turn=0; for(int k=0;k<900;++k) { const double high=std::max(was.altitude,c.view().altitude); was=c.view(); c.step(e,dt); leap=std::max(leap,length(c.view().eye-was.eye)/(high+20)); turn=std::max(turn,length(c.view().axes.z-was.axes.z)); up=std::max(up,length(c.view().eye)-top); if(!hand && wait>1000) side=std::max(side,length(c.spot().direction-place)); }
+        if(!hand && (up>200 || side>1e-9)) fail(what+": rises by "+std::to_string(up/1e3)+" km, looks "+std::to_string(side*6371)+" km aside");
         const double off=std::acos(std::min(1.,dot(c.spot().direction,to.direction)))*s.bodies[std::size_t(earth)].radius;
         if(!hand && (std::fabs(c.spot().distance-500)>1 || off>1 || std::fabs(c.spot().tilt-tilt)>1e-3)) fail(what+": stops at "+std::to_string(c.spot().distance)+" m, "+std::to_string(off/1e3)+" km aside");
         if(hand && c.view().altitude>4e4) fail(what+": hangs at "+std::to_string(c.view().altitude/1e3)+" km");
