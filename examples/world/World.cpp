@@ -767,7 +767,7 @@ public:
         if (epoch=y.get(); !add(std::move(y))) epoch=nullptr;
         auto j=std::make_unique<Giant>(lean ? GiantQuality::phone() : GiantQuality{});
         if (giant=j.get(); !add(std::move(j))) giant=nullptr;
-        auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); }},
+        auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); },lean},
             [this] { bindSun(renderer); },pagedShadowGlsl(),[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
         if (herd) herd->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
@@ -1390,7 +1390,9 @@ public:
     /// Another body takes the place of one, on the same spot and of the same size: the picture and the wheel go on as they were.
     void swap(int from, int to, const Spot& at) {
         if (from<0 || pose_.body!=from || course.body()!=from || course.flying()) { go(to,at,false); return; }
-        later.on=false; fall.leave(); quit(); hold(); worlds.date=jd; course.pass(worlds,to,pose_.eye,pose_.look); pose_.body=to; if (landing.body==from) landing.body=to; cut_=seconds; dirty=true;
+        later.on=false; fall.leave(); quit(); hold(); worlds.date=jd; course.pass(worlds,to,pose_.eye,pose_.look); pose_.body=to; if (landing.body==from) landing.body=to;
+        // The hour and the season somebody chose stay over the same place.
+        if (starOf==from) starOf=to; if (chosenOf==from) chosenOf=to; cut_=seconds; dirty=true;
     }
 
     render::Camera camera;
@@ -2456,6 +2458,8 @@ EMSCRIPTEN_KEEPALIVE void world_jump() { app->foot.jump(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_stand() { app->stand(); }
 EMSCRIPTEN_KEEPALIVE int world_afoot() { return app->foot.on(); }
 EMSCRIPTEN_KEEPALIVE void world_gravity(int body, double g) { app->pull(body,g); }
+/// One more picture, though nothing has moved.
+EMSCRIPTEN_KEEPALIVE void world_touch() { app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_time(double jd) { app->jd=jd; app->lent_=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_layout(double x, double y, double radius) { app->course.layout(x,y,radius); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_sheet_in(int body, int face, int level, int x, int y, const void* s) { app->sheet(body,face,level,x,y,static_cast<const Sheet*>(s)); }

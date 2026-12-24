@@ -693,6 +693,10 @@ add_test(NAME world_glow COMMAND world_glow)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
+# Fur that walks with the animal (examples/world/Pelt.h).
+add_executable(world_pelt examples/world/pelt_check.cpp)
+target_include_directories(world_pelt PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_pelt COMMAND world_pelt)
 # Feet of every walking body of today and of the past on hilly ground: they neither slide nor hang (docs/world-viewer.md).
 add_executable(world_tread examples/world/tread_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
 target_include_directories(world_tread PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
