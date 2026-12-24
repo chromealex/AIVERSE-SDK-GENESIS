@@ -283,6 +283,8 @@ function thrift(gl) {
   own('bindFramebuffer', (t, x) => { if (x === undefined) x = null; const d = t !== gl.READ_FRAMEBUFFER, r = t !== gl.DRAW_FRAMEBUFFER; if ((!d || into === x) && (!r || out === x)) return; if (d) into = x; if (r) out = x; raw.bindFramebuffer(t, x); });
   own('deleteFramebuffer', x => { if (into === x) into = null; if (out === x) out = null; raw.deleteFramebuffer(x); });
   const on = new Map(); own('enable', k => { if (on.get(k) !== true) { on.set(k, true); raw.enable(k); } }); own('disable', k => { if (on.get(k) !== false) { on.set(k, false); raw.disable(k); } });
+  // Safari 27.3 answers this only when the card has done all it was given: eight milliseconds of a frame.
+  own('isEnabled', k => { if (!on.has(k)) on.set(k, raw.isEnabled(k)); return on.get(k); });
   own('getParameter', k => k === gl.DRAW_FRAMEBUFFER_BINDING ? into : k === gl.READ_FRAMEBUFFER_BINDING ? out : k === gl.ACTIVE_TEXTURE ? gl.TEXTURE0 + wanted : k === gl.TEXTURE_BINDING_2D || k === gl.TEXTURE_BINDING_3D || k === gl.TEXTURE_BINDING_2D_ARRAY || k === gl.TEXTURE_BINDING_CUBE_MAP ? (choose(), raw.getParameter(k)) : raw.getParameter(k));
   // Which buffer of indices is bound belongs to the vertex array object, so that one is always said.
   const bound = new Map(); own('bindBuffer', (t, x) => { if (t !== gl.ELEMENT_ARRAY_BUFFER) { if (bound.get(t) === x) return; bound.set(t, x); } raw.bindBuffer(t, x); });
