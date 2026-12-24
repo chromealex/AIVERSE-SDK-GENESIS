@@ -35,6 +35,7 @@
 // game abstraction (one speciality per village), numbers are a game density.
 //
 // Integer arithmetic with a seeded hash, so every village is the same in both numeric modes.
+#include "Valid.h"
 #include "Fire.h"
 #include "Settlement.h"
 #include <algorithm>
@@ -365,6 +366,34 @@ public:
         });
         a.list("trips",trips_,[](A& a,Trip& t) { a("kind",t.kind); a("from",t.from); a("to",t.to); a("startMs",t.startMs); a("endMs",t.endMs); a("people",t.people); a("goods",t.goods); a.list("path",t.path,[](A& a,Point& p) { a("xMm",p.xMm); a("zMm",p.zMm); }); });
         a.list("events",events_,[](A& a,Event& e) { a("kind",e.kind); a("village",e.village); a("other",e.other); a("xMm",e.xMm); a("zMm",e.zMm); a("value",e.value); });
+    }
+
+    // Whether read state can be used (Valid.h); villages: how many the settlements have, ms: the
+    // people's clock.
+    bool valid(std::size_t villages,I ms) const {
+        namespace v=aiverse::genesis::valid;
+        auto path=[](const std::vector<Point>& p) { return valid::all(p,[](const Point& q) { return valid::place(q.xMm,q.zMm); }); };
+        if (!v::whole(stepAt_,v::kMs) || (mind_.present && ms-stepAt_>v::kBehindMs) || folk_.size()>villages) return false;
+        for (const auto& f:folk_) {
+            if (!v::known(f.speciality,int(Good::metal)+1) || !v::indexOrNone(f.overlord,folk_.size())) return false;
+            for (I x:{f.importMilli,f.toolsPermille,f.tradeMilli,f.surplusSteps,f.warLosses}) if (!v::whole(x)) return false;
+            for (const auto& s:f.sites)
+                if (!v::known(s.kind,int(Work::road)+1) || !v::place(s.xMm,s.zMm) || !v::place(s.toXMm,s.toZMm) || !v::whole(s.yawMilliRad) || !v::whole(s.widthMm,v::kFarMm) ||
+                    !v::whole(s.heightMm,v::kFarMm) || !v::whole(s.builtMs,v::kMs) || !v::indexOrNone(s.other,folk_.size()) || !path(s.path)) return false;
+        }
+        for (const auto& t:ties_) {
+            if (!v::index(t.a,folk_.size()) || !v::index(t.b,folk_.size()) || t.a>=t.b || !v::indexOrNone(t.lastWinner,folk_.size()) || !v::whole(t.relation,1000)) return false;
+            for (I x:{t.trades,t.raids,t.peopleAtWar[0],t.peopleAtWar[1]}) if (x<0 || x>v::kCount) return false;
+            for (I x:{t.lastTradeMs,t.warSinceMs,t.truceUntilMs}) if (!v::whole(x,v::kMs)) return false;
+            if (!path(t.path) || !v::place(t.pathFrom[0],t.pathFrom[1]) || !v::place(t.pathTo[0],t.pathTo[1])) return false;
+        }
+        for (const auto& t:trips_)
+            if (!v::known(t.kind,int(TripKind::warband)+1) || !v::known(t.goods,int(Good::metal)+1) || !v::index(t.from,folk_.size()) || !v::index(t.to,folk_.size()) ||
+                !v::whole(t.startMs,v::kMs) || !v::whole(t.endMs,v::kMs) || !v::whole(t.people,1000000) || !path(t.path)) return false;
+        for (const auto& e:events_)
+            if (!v::known(e.kind,int(EventKind::retreated)+1) || !v::indexOrNone(e.village,folk_.size()) || !v::indexOrNone(e.other,folk_.size()) ||
+                !v::place(e.xMm,e.zMm) || !v::whole(e.value)) return false;
+        return true;
     }
 
 private:

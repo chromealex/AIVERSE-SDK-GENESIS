@@ -103,7 +103,8 @@ Look lookAt(vec3 p,vec3 n,float px,float near2,vec4 w4){
   m.color=mix(vec3(.60,.65,.69),vec3(.80,.83,.85),b)*(.80+.35*c); float year=flat2(p.y*1.3+a*14.,dot(p.xz,vec2(.021,.017)),94)*near2+.5*(1.-near2); m.color*=.80+.40*year; m.color=mix(m.color,vec3(.30,.50,.62),(.25+.45*in_)*clear_+.20*in_); m.color=mix(m.color,vec3(.046,.060,.070)*(.6+.9*c),ash); m.clear=1.-ash; m.wet=mix(.18,.04,ash); return m; }
 // The walls of a hole: the sky they still see through its mouth, less and less on the way down, and what has come through the ice, bluer the deeper.
 vec3 blue(vec3 p,vec3 n,Look m,float a){ float h=max(-p.y,0.), r=max(pit(p.x,p.z).z,9.)*1.35, o=1./(1.+h*h/(r*r)); return m.color*SKY*1.05*o*(.35+.65*a)*(.75+.35*max(n.y,0.))+(.30+.70*m.clear)*vec3(.46,.53,.55)*exp(-(h+4.)*vec3(.0235,.0135,.0105))*(.16+.36*a); }
-// Light that leaves the point p of a wall towards the eye. full: with its shadow and small bumps; wet: in the brine, by the lamp and the light day.
+)"
+R"(// Light that leaves the point p of a wall towards the eye. full: with its shadow and small bumps; wet: in the brine, by the lamp and the light day.
 vec3 lit(vec3 p,vec3 d,float t,bool full,bool wet,vec3 day){
   float px=t*rSize.x, near1=1.-smoothstep(.02,.25,px), near2=1.-smoothstep(.15,1.6,px); bool top=p.y>-60., stone=false; vec3 n=facing(p,wet?max(.03,px):max(.02,px*.9)); if(!wet&&dot(n,d)>0.) n=normalize(n-d*(dot(n,d)+.02));
   vec4 w4=walls(p,wet?2:top?0:1,px,near1,near2); Look m; if(wet) stone=p.y-bed(p.x,p.z)<porous(p)*2.; else m=lookAt(p,n,px,near2,w4);
