@@ -60,7 +60,7 @@ bool lockOne(vec3 p,vec3 n,float px,vec4 k,float open,inout Look m){
   if(rib<.10){ m.color=vec3(.20,.205,.22); return true; }
   if(r.z>.6){ float v=abs(every(q.y-1.3,.62)), w=abs(rib-.36), s=length(vec2(every(w,.16),max(v-.20,0.))); m.color=vec3(.10); m.shine=vec3(.93,.97,1.)*mark(s,.034,px)*step(w,.24)*step(abs(q.y-1.3),.9)*(.35+.65*step(.2,abs(open-.0)))*2.1; }
   return true; }
-bool lockLook(vec3 p,vec3 n,float px,inout Look m){ float b=floor(dRoom.w+.001), a=dRoom.w-b; return lockOne(p,n,px,dLockA,b<.5?a:0.,m)||lockOne(p,n,px,dLockB,b>.5?a:0.,m); }
+bool lockLook(vec3 p,vec3 n,float px,inout Look m){ float b=floor(dRoom.w+.001); bool two=lockFar(p,dLockB)<lockFar(p,dLockA); return lockOne(p,n,px,two?dLockB:dLockA,(b>.5)==two?dRoom.w-b:0.,m); }
 // w: how much of this light is the chamber's own.
 vec4 lockLight(vec3 p,vec3 n){ for(int i=0;i<2;i++){ vec4 k=i==0?dLockA:dLockB; if(k.w<0.) continue; vec3 q=inLock(p,k); float x=abs(q.x); if(x>2.76||abs(q.z)>1.7||q.y<-.05||q.y>2.9) continue;
     vec3 v=vec3(0.,2.7,0.)-vec3(0.,q.y,q.z*.7); float l=length(v); v/=l; float c=max(n.y*v.y+abs(v.z)*.6,0.); gTo=vec3(0.,1.,0.); gLit=COOL*.7; return vec4(COOL*open(p,n)*(.24+.72*c/(.7+l*l*.28)+.22*(1.-abs(n.y))),1.); } return vec4(0.); }
