@@ -201,6 +201,14 @@ void science() {
     CHECK(std::fabs(value(early,"hydrogenEscape")/dl-1)<0.1);
     CHECK(value(withH2,"hydrogenEscape")<value(early,"hydrogenEscape"));
     CHECK(!noH2["derived"].find("hydrogenEscape"));
+    // Posed on an Earth: a cloudier sky cools it, busier volcanoes warm it and eat its oxygen, 1 changes nothing.
+    const std::string plain=R"({"name":"made","starTemperatureK":5772,"starLuminositySun":1,"semiMajorAU":1,"massEarth":1,"radiusEarth":1,"rotationHours":24,"biomes":false,"evolve":false,"future":false)";
+    const auto with=[&](const char* more) { return planet(plain+more+"}"); };
+    const auto made=with("");
+    CHECK(value(with(R"(,"cloudCover":0.8)"),"surfaceK")<value(made,"surfaceK")-3 && value(with(R"(,"cloudCover":0.1)"),"surfaceK")>value(made,"surfaceK")+3);
+    const auto fiery=with(R"(,"volcanismEarth":5)");
+    CHECK(value(fiery,"surfaceK")>value(made,"surfaceK")+3 && value(fiery,"oxygenPermille")<value(made,"oxygenPermille")/2);
+    CHECK(value(with(R"(,"volcanismEarth":1)"),"surfaceK")==value(made,"surfaceK") && !made["derived"].find("volcanismEarth"));
 }
 
 // The planet through time: the young Sun is faint, life needs time, land waits

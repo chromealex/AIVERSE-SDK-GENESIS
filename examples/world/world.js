@@ -72,7 +72,7 @@ const PC = 3.0857e16, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] 
 const poleOf = v => [((Math.atan2(v[1], v[0]) / RAD) + 360) % 360, Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD], drawn = name => { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822519); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 // A planet may bring numbers of its own: tiltDeg, season (0..1, which way its pole leans), dayHours (0: one side to the star), phase and apsis (radians), lean and node of its orbit
 // (degrees from the star's equator, radians), rings {inner, outer in radii, picture or seed and depth: optical depth where they are thick}, moons
-// [{id, name, radiusKm, km, days, e, phase, color, globe or numbers}] in the plane of its equator. Phases are true at the date q.jd, without it at the epoch of the scene. What it does not bring is drawn from its name, and `assumed` of the body names it.
+// [{id, name, radiusKm, km, days, e, phase, apsis, lean, node, color, globe or numbers}] in the plane of its equator (lean: degrees off it, over 90 it goes backwards). Phases are true at the date q.jd, without it at the epoch of the scene. What it does not bring is drawn from its name, and `assumed` of the body names it.
 const bodyOf = (a, e, m, n, w) => ({ a, e, m, n, p: [Math.cos(w), 0, -Math.sin(w)], q: [-Math.sin(w), 0, -Math.cos(w)] });
 const linear = c => [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2);      // '#rrggbb'
 const steep = (v, lean, node) => { const t = lean * RAD, k = [Math.cos(node), 0, -Math.sin(node)], x = cross(k, v), d = (k[0] * v[0] + k[1] * v[1] + k[2] * v[2]) * (1 - Math.cos(t)); return v.map((c, i) => c * Math.cos(t) + x[i] * Math.sin(t) + k[i] * d); };
@@ -119,6 +119,7 @@ function other(q, infos, epoch = 0) {
     const host = out.push(b) - 1; b.sign = [b.look, p.gas && JSON.stringify(p.gas), g && (p.key || g.seed), g && p.radiusEarth, b.rings && p.rings.key].join();
     for (const m of p.moons || []) {
       const i = infos[m.id], w = drawn(m.id + ' apsis') * 2 * Math.PI, c = { id: m.id, parent: host, radius: (i || m).radiusKm * 1e3, look: i ? 'globe' : 'point', flat: 0, gain: 1, color: i && m.bright ? [1, .95, .9].map(c => c * m.bright) : Array.isArray(m.color) ? m.color : m.color ? linear(m.color) : [.13, .125, .12], ...bodyOf(m.km * 1e3, m.e || 0, m.phase != null ? since(m.phase, m.days) : drawn(m.id + ' phase') * 2 * Math.PI, 2 * Math.PI / m.days, m.apsis ?? w), pole: [b.pole[0], b.pole[1], 0, 0], faces: true, info: i }; if (m.station) Object.assign(c, { look: 'station', faces: false, pole: [b.pole[0], b.pole[1], m.turn || 0, days] });      // it keeps one side to the star
+      if (m.lean) { c.p = steep(c.p, m.lean, m.node || 0); c.q = steep(c.q, m.lean, m.node || 0); }
       if (i && p.gas) c.shone = true;      // the giant's light at night (World.cpp nightLight)
       c.sign = [c.look, i && (m.key || i.seed), i && m.radiusKm].join(); out.push(c);
     }

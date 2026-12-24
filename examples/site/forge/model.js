@@ -1,6 +1,6 @@
 // The worker of the tab «Собрать свою систему»: the climate of a planet, its ground and the future of the orbits, all counted beside the page.
 //   {id, ask: request}                      -> {id, reply}           docs/exoplanet.md, 0.1-0.2 s
-//   {id, ground: request, seed, width}      -> {id, info, files}     the files of examples/Globe.cpp, 2-9 s
+//   {id, ground: request, globe, seed, width} -> {id, info, files}   the files of examples/Globe.cpp, 2-9 s; globe: what is posed of the ground (GenesisSystem.posed)
 //   {future: system, orbits}                -> {years, goal, fate, events, done}, several times; the next one stops the last
 'use strict';
 importScripts('orbits.js');
@@ -54,7 +54,7 @@ onmessage = async e => {
   try {
     if (m.ask) { const M = await load('model-core', 'GenesisModel'), reply = JSON.parse(M.ccall('genesis_ask', 'string', ['string'], [JSON.stringify(m.ask)])); if (reply.error) throw new Error(reply.error); postMessage({ id: m.id, reply }); return; }
     const M = await load('surface-core', 'GenesisSurface'), F = M.FS; if (!F.analyzePath('/globe').exists) F.mkdir('/globe'); for (const n of F.readdir('/globe')) if (n[0] !== '.') F.unlink('/globe/' + n);
-    const lost = M.ccall('genesis_globe_run', 'string', ['string', 'string', 'string'], [JSON.stringify({ exoplanet: m.ground }), String(m.seed), String(m.width)]); if (lost) throw new Error(lost);
+    const lost = M.ccall('genesis_globe_run', 'string', ['string', 'string', 'string'], [JSON.stringify({ exoplanet: m.ground, ...(m.globe && { globe: m.globe }) }), String(m.seed), String(m.width)]); if (lost) throw new Error(lost);
     const files = {}; for (const n of F.readdir('/globe')) if (/\.(bin|jpg)$/.test(n)) files[n] = F.readFile('/globe/' + n).slice();
     const info = JSON.parse(F.readFile('/globe/globe.json', { encoding: 'utf8' })), z = await heights(files['height.bin'], info.width), spot = shore(z, info.width);
     try { files['face.jpg'] = await face(files, info, z); } catch (_) { delete files['face.jpg']; }      // an old browser: the small ball stays plain

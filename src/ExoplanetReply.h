@@ -106,7 +106,8 @@ inline Input parse(const std::string& args,Options& o) {
         {"temperatureC",&Input::temperatureC},{"bondAlbedo",&Input::bondAlbedo},{"surfaceAlbedo",&Input::surfaceAlbedo},{"oceanPermille",&Input::oceanPermille},
         {"magneticPermille",&Input::magneticPermille},{"waterOceans",&Input::waterOceans},
         {"waterVapourPpm",&Input::waterVapourPpm},{"acidClouds",&Input::acidClouds},{"hazeAbsorbedShare",&Input::hazeAbsorbedShare},
-        {"volatilesPermille",&Input::volatilesPermille},{"photosynthesisEdgeNm",&Input::photosynthesisEdgeNm},{"distancePc",&Input::distancePc}};
+        {"volatilesPermille",&Input::volatilesPermille},{"photosynthesisEdgeNm",&Input::photosynthesisEdgeNm},{"distancePc",&Input::distancePc},
+        {"cloudCover",&Input::cloudCover},{"volcanismEarth",&Input::volcanism}};
     // Sane physical ranges (inclusive), so a typo fails loudly.
     const std::map<std::string,std::pair<double,double>> ranges{
         {"starTemperatureK",{2000,50000}},{"starLuminositySun",{1e-6,1e6}},{"starRadiusSun",{0.05,100}},
@@ -116,7 +117,8 @@ inline Input parse(const std::string& args,Options& o) {
         {"carbonDioxidePpm",{0,1e6}},{"hydrogenPpm",{0,1e6}},{"methanePpm",{0,1e6}},{"oxygenPpm",{0,1e6}},{"temperatureC",{-273,1500}},{"bondAlbedo",{0,0.99}},{"surfaceAlbedo",{0,0.99}},
         {"oceanPermille",{0,1000}},{"magneticPermille",{0,5000}},{"waterOceans",{0,1e5}},
         {"waterVapourPpm",{0,1e5}},{"acidClouds",{0,1}},{"hazeAbsorbedShare",{0,1}},
-        {"volatilesPermille",{0,100000}},{"photosynthesisEdgeNm",{600,1100}},{"distancePc",{0.5,1e4}}};
+        {"volatilesPermille",{0,100000}},{"photosynthesisEdgeNm",{600,1100}},{"distancePc",{0.5,1e4}},
+        {"cloudCover",{0,1}},{"volcanismEarth",{0,100}}};
     for (const auto& [key,v] : obj.obj) {
         if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter "+key);
         if (key=="planet") continue;
@@ -984,7 +986,7 @@ struct Expanded { std::string args; bool planet=false; Value summary; Planet der
 inline bool astroKey(const std::string& k) {
     static const char* const astro[]={"starTemperatureK","starLuminositySun","starRadiusSun","starMassSun","ageGyr","atAgeGyr",
         "semiMajorAU","periodDays","eccentricity","massEarth","minimumMassEarth","radiusEarth","rotationHours","tiltDeg",
-        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","distancePc","atmosphere","youngWaterLoss"};
+        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","distancePc","cloudCover","volcanismEarth","atmosphere","youngWaterLoss"};
     for (const char* a : astro) if (k==a) return true;
     return false;
 }

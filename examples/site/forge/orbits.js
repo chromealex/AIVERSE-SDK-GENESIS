@@ -6,7 +6,8 @@
 //   GenesisOrbits.check(system)      at once, by known rules: [{at: planet, moon, what, ...}]
 //   GenesisOrbits.future(system)     the bodies pull each other: call .run(ms) until .done; .events, .years, .frame()
 //
-// A system: {star: {m}, planets: [{m, r, a, e, f, w, moons: [{r, a}]}]}: Earth masses and radii, au; moons in km; f, w in radians.
+// A system: {star: {m}, planets: [{m, r, a, e, f, w, moons: [{r, a, e, rho}]}]}: Earth masses and radii, au; moons in km, rho in kg/m3; f, w in radians.
+// tip: degrees from the common plane of the orbits, seed: which way it leans (node).
 (root => {
 'use strict';
 const G = 0.0002959122082855911, EARTH = 3.0034893e-6, AU = 149597870.7, RE = 6371, SUN = 695700, YEAR = 365.25, TAU = 2 * Math.PI;      // au^3 / (Sun day^2)
@@ -37,9 +38,15 @@ const limits = m => [radius(m, 'iron'), Math.min(22, Math.max(gas(m) * 1.6, radi
 function made(m, r) { const k = r / m ** (1 / 3.7); return m > 130 || k > 1.55 ? 'gas' : k > 1.2 ? 'water' : k < .88 ? 'iron' : 'rock'; }
 const period = (a, m) => TAU * Math.sqrt(a ** 3 / (G * m));                       // days
 const MOON = 3000, density = p => 5514 * p.m / p.r ** 3;                          // kg/m3 of a moon of rock and some ice, between Io and Europa
-const moonMass = r => 4 / 3 * Math.PI * (r * 1e3) ** 3 * MOON / 5.9722e24;         // Earth masses
+const moonMass = (r, rho) => 4 / 3 * Math.PI * (r * 1e3) ** 3 * (rho || MOON) / 5.9722e24;         // Earth masses
+/// The shortest day, hours: turning faster a body throws its own equator off, whatever its size.
+const breakup = p => Math.sqrt(3 * Math.PI / (6.674e-11 * density(p))) / 3600;
+/// How long the star needs to stop the turning of a planet, 10^9 years: the formula and the numbers of src/Exoplanet.h (Gladman et al. 1996, Icarus 122, 166).
+const locking = (p, m) => 2 * Math.PI / 43200 * (p.a * AU * 1e3) ** 6 * .33 * p.m * 5.972e24 * 100 / (3 * 6.674e-11 * (m * 1.989e30) ** 2 * .3 * (p.r * 6.371e6) ** 3) / 3.15576e16;
+/// Where the orbit of a leaning planet crosses the common plane, radians: the scene and the pulls take the same.
+const node = p => hash((p.seed || 1) % 9973, 9) * TAU;
 /// Nearer than this a planet pulls a moon apart: Roche's limit of a body that flows, km.
-const roche = p => 2.44 * p.r * RE * Math.cbrt(density(p) / MOON);
+const roche = (p, rho) => 2.44 * p.r * RE * Math.cbrt(density(p) / (rho || MOON));
 const hill = (p, m) => p.a * (1 - (p.e || 0)) * Math.cbrt(p.m * EARTH / (3 * m));  // au
 /// Farther than this the star takes a moon away, km: .49 of the sphere of Hill (Domingos, Winter & Yokoyama 2006, MNRAS 373, 1227).
 const leash = (p, m) => .4895 * hill(p, m) * AU;
@@ -61,12 +68,13 @@ function check(q) {
   const s = star(q.star), out = [];
   q.planets.forEach((p, i) => {
     if (p.a * (1 - (p.e || 0)) < Math.max(torn(p, s), s.radius * SUN / AU)) out.push({ at: i, what: 'burnt' });
-    const near = roche(p), far = leash(p, s.mass);
+    const far = leash(p, s.mass);
     const l = (p.moons || []).map((m, k) => ({ m, k })).sort((x, y) => x.m.a - y.m.a);
     l.forEach(({ m, k }, n) => {
-      if (m.a < near) out.push({ at: i, moon: k, what: 'ring', near });
-      else if (m.a > far) out.push({ at: i, moon: k, what: 'lost', far });
-      else { const o = l[n + 1]; if (o) { const h = Math.cbrt((moonMass(m.r) + moonMass(o.m.r)) / (3 * p.m)) * (m.a + o.m.a) / 2; if ((o.m.a - m.a) / h < 3.46) out.push({ at: i, moon: k, with: o.k, what: 'moons' }); } }
+      const near = roche(p, m.rho), e = m.e || 0;      // the nearest and the farthest point of its orbit decide
+      if (m.a * (1 - e) < near) out.push({ at: i, moon: k, what: 'ring', near });
+      else if (m.a * (1 + e) > far) out.push({ at: i, moon: k, what: 'lost', far });
+      else { const o = l[n + 1]; if (o) { const h = Math.cbrt((moonMass(m.r, m.rho) + moonMass(o.m.r, o.m.rho)) / (3 * p.m)) * (m.a + o.m.a) / 2; if ((o.m.a * (1 - (o.m.e || 0)) - m.a * (1 + e)) / h < 3.46) out.push({ at: i, moon: k, with: o.k, what: 'moons' }); } }
     });
   });
   for (const g of gaps(q)) if (g.state !== 'far') out.push({ at: g.at, with: g.with, what: g.state, hills: g.hills });
@@ -78,11 +86,12 @@ function check(q) {
 // coordinates of Duncan, Levison & Lee 1998). In a meeting: Dormand & Prince 5(4) with steps as small as it takes.
 const A = [[], [1 / 5], [3 / 40, 9 / 40], [44 / 45, -56 / 15, 32 / 9], [19372 / 6561, -25360 / 2187, 64448 / 6561, -212 / 729], [9017 / 3168, -355 / 33, 46732 / 5247, 49 / 176, -5103 / 18656], [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84]];
 const ERR = [71 / 57600, 0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 / 40];
+const nodeOf = node;
 function hash(i, k) { const x = Math.sin(i * 127.1 + k * 311.7 + 74.7) * 43758.5453; return x - Math.floor(x); }
 
 function future(q, { orbits = 1e5, frames = 0 } = {}) {
   const s = star(q.star), M = s.mass, bodies = q.planets.map((p, i) => {
-    const a = p.a, e = p.e || 0, f = p.f ?? hash(i, 1) * TAU, w = p.w ?? hash(i, 2) * TAU, tilt = p.i ?? (.2 + 1.2 * hash(i, 3)) * Math.PI / 180, node = hash(i, 4) * TAU, mu = G * (M + p.m * EARTH);      // nobody builds orbits in one plane to the arc second: up to 1.4 degrees
+    const a = p.a, e = p.e || 0, f = p.f ?? hash(i, 1) * TAU, w = p.w ?? hash(i, 2) * TAU, tilt = p.tip != null ? p.tip * Math.PI / 180 : p.i ?? (.2 + 1.2 * hash(i, 3)) * Math.PI / 180, node = p.tip != null ? nodeOf(p) : hash(i, 4) * TAU, mu = G * (M + p.m * EARTH);      // nobody builds orbits in one plane to the arc second: up to 1.4 degrees
     let E = f; for (let k = 0; k < 30; k++) E -= (E - e * Math.sin(E) - f) / (1 - e * Math.cos(E));
     const n = Math.sqrt(mu / a ** 3), r = 1 - e * Math.cos(E), x = a * (Math.cos(E) - e), y = a * Math.sqrt(1 - e * e) * Math.sin(E), u = -a * n * Math.sin(E) / r, v = a * n * Math.sqrt(1 - e * e) * Math.cos(E) / r;
     const o = w - node, c = Math.cos(o), z = Math.sin(o), C = Math.cos(node), S = Math.sin(node), I = Math.cos(tilt), J = Math.sin(tilt), turn = (x, y) => { const X = x * c - y * z, Y = x * z + y * c; return [X * C - Y * I * S, X * S + Y * I * C, Y * J]; };
@@ -169,6 +178,6 @@ function future(q, { orbits = 1e5, frames = 0 } = {}) {
   it.energy = () => { if (calm) helio(); const all = M + bodies.reduce((n, b) => n + b.m, 0), c = [0, 1, 2].map(k => bodies.reduce((n, b) => n + b.m * b.v[k], 0) / all); let E = .5 * M * (c[0] ** 2 + c[1] ** 2 + c[2] ** 2); bodies.forEach((b, i) => { E += .5 * b.m * ((b.v[0] - c[0]) ** 2 + (b.v[1] - c[1]) ** 2 + (b.v[2] - c[2]) ** 2) - G * M * b.m / hypot(...b.x); for (let j = 0; j < i; j++) E -= G * b.m * bodies[j].m / hypot(...b.x.map((x, k) => x - bodies[j].x[k])); }); return E; };
   return it;
 }
-const out = { AU, RE, SUN, EARTH, G, DWARFS, LIGHTEST, HEAVIEST, star, radius, limits, made, density, period, roche, hill, leash, torn, moonMass, gaps, check, future };
+const out = { AU, RE, SUN, EARTH, G, DWARFS, LIGHTEST, HEAVIEST, star, radius, limits, made, density, period, roche, hill, leash, torn, moonMass, breakup, locking, node, MOON, gaps, check, future };
 root.GenesisOrbits = out; if (typeof module !== 'undefined') module.exports = out;
 })(typeof self !== 'undefined' ? self : globalThis);
