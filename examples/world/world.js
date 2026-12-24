@@ -719,14 +719,30 @@ async function mount(canvas, o) {
     if (!--b.n) b.end = setTimeout(() => { if (b.n) return; if (bench === b) bench = null; const lose = g.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }, 4000);
     if (lost) throw new Error('the card is gone'); return { data, width: wide, height: high };
   };
+  /// A tall JPEG opened a strip at a time. Decoded whole, a map of 8192 x 4096 takes 134 MB of a page and as much again while it is drawn; a phone has
+  /// not got them. strips() of site.py puts a restart mark after every so many rows: each strip between two marks, with the head of the file before it and
+  /// its own height written there, is a JPEG of its own. {wide, tall, high: rows of a strip, count}, called with a number it gives the strip. null: no marks.
+  const cutter = async blob => {
+    const b = new Uint8Array(await blob.arrayBuffer()), two = i => b[i] << 8 | b[i + 1]; let at = 2, every = 0, size = 0, wide = 0, tall = 0, mw = 8, mh = 8; if (two(0) !== 0xffd8) return null;
+    for (; at < b.length && b[at + 1] !== 0xda; at += 2 + two(at + 2)) { const m = b[at + 1]; if (b[at] !== 0xff || m === 0xc2) return null; if (m === 0xdd) every = two(at + 4);
+      if (m === 0xc0 || m === 0xc1) { size = at + 5; tall = two(size); wide = two(size + 2); for (let i = 0, p = at + 11; i < b[at + 9]; i++) { mw = Math.max(mw, 8 * (b[p + 3 * i] >> 4)); mh = Math.max(mh, 8 * (b[p + 3 * i] & 15)); } } }
+    const row = Math.ceil(wide / mw); if (!every || !size || every % row) return null; const from = at + 2 + two(at + 2), high = every / row * mh, cuts = [from], head = b.slice(0, from);
+    for (let i = b.indexOf(0xff, from); i >= 0 && i < b.length - 1; i = b.indexOf(0xff, i + 1)) if (b[i + 1] >= 0xd0 && b[i + 1] <= 0xd7) cuts.push(i + 2); else if (b[i + 1] === 0xd9) { cuts.push(i + 2); break; }
+    const count = Math.ceil(tall / high); if (cuts.length !== count + 1) return null;
+    return Object.assign(i => { const own = head.slice(), rows = Math.min(high, tall - i * high); own[size] = rows >> 8; own[size + 1] = rows & 255; return createImageBitmap(new Blob([own, blob.slice(cuts[i], cuts[i + 1] - 2), new Uint8Array([0xff, 0xd9])], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' }); }, { wide, tall, high, count });
+  };
   // A large picture goes over in squares, for a canvas of all of it is more than a phone allows; half the size where memory is short.
   const photo = async (body, url, first) => {
     const r = await grab(url); if (!r.ok) throw new Error(url + ': ' + r.status); const b = await r.blob(), c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
-    const im = await createImageBitmap(b, { colorSpaceConversion: 'none' }); const most = SPARE || o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(im.width, most, first ? 4096 : 8192), h = w / 2, S = Math.min(512, h); c.width = c.height = S;
+    const cut = await cutter(b), whole = cut ? null : await createImageBitmap(b, { colorSpaceConversion: 'none' }), wide = cut ? cut.wide : whole.width, most = SPARE || o.lean && (navigator.deviceMemory || 8) < 6 ? 2048 : o.lean || (navigator.deviceMemory || 8) < 8 ? 4096 : 8192, w = Math.min(wide, most, first ? 4096 : 8192), h = w / 2, k = wide / w, S = Math.min(512, h); c.width = c.height = S;
     // Until the first picture stands there is nothing to hold up, so more of it goes in one turn.
     let t = performance.now(); const turn = () => performance.now() - t > (shown ? 6 : 40);
-    for (let y = 0; y < h; y += S) for (let x = 0; x < w; x += S) { const k = im.width / w; g.drawImage(im, x * k, y * k, S * k, S * k, 0, 0, S, S); heap(g.getImageData(0, 0, S, S).data, a => M._world_photo(body, w, h, x, y, S, S, a)); if (turn()) { await new Promise(f => setTimeout(f, 0)); t = performance.now(); } }
-    im.close(); c.width = c.height = 1;
+    for (let n = 0, top = 0; top < h; n++) {
+      const im = whole || await cut(n), tall = im.height / k;
+      for (let y = 0; y < tall; y += S) for (let x = 0; x < w; x += S) { const H = Math.min(S, tall - y); g.drawImage(im, x * k, y * k, S * k, H * k, 0, 0, S, H); heap(g.getImageData(0, 0, S, H).data, a => M._world_photo(body, w, h, x, top + y, S, H, a)); if (turn()) { await new Promise(f => setTimeout(f, 0)); t = performance.now(); } }
+      im.close(); top += tall;
+    }
+    c.width = c.height = 1;
   };
   // Trees: models and pictures of plants/, each once for all planets.
   const plants = {}, once = (name, load) => plants[name] || (plants[name] = load().catch(e => { delete plants[name]; throw e; }));
@@ -1512,27 +1528,27 @@ async function mount(canvas, o) {
     async age(story, t, base, body = this.state().body) {
       const today = t == null || Math.abs(t - story.nowGyr) < 1e-6, b = ages.twin;
       if (b) {      // low over the ground of an age: it stays until that of the new one is ready
-        const s = this.state(), a = b.maps; if (!today && b.id === body && b.base === base) { if (a.t === t && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) return this; a.mute = true; a.go(t); a.step(1); a.mute = false; if (a.solid && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 350); return this; } }
-        up_(); if (!today && b.id === body && b.base === base) { ages.now = a; a.begin(); a.go(t); a.step(1); return this; }
+        const s = this.state(), a = b.maps; if (!today && b.id === body && b.base === base) { if (a.t === t && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) return this; await a.go(t); if (a.t !== t || ages.twin !== b) return this; a.mute = true; a.step(1); a.mute = false; if (a.solid && s.body === body && s.altitude < REACH * scene.bodies[b.now].radius) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 350); return this; } }
+        if (!today && b.id === body && b.base === base) { await a.go(t); if (a.t !== t || ages.twin !== b) return this; up_(); ages.now = a; a.begin(); a.step(1); return this; } up_();
       }
       const i = names.indexOf(body); if (i < 0) return this;
       if (!today && ages.wait === body && ages.next && ages.next.base === base) { ages.want = t; return this; }
       if (t == null || Math.abs(t - story.nowGyr) < 1e-6) { ages.turn++; ages.now = ages.wait = ages.made = null; M._world_age(i, 0); return this; }
       if (!ages.now || ages.now.base !== base) {
-        const turn = ++ages.turn; ages.wait = body; ages.want = t; let a; try { a = await this.ready(story, base, body); } finally { if (turn === ages.turn) ages.wait = null; } if (turn !== ages.turn) return this;
-        ages.now = a; a.body = names[i]; ages.next = null; t = ages.want; a.go(t); a.step(1); ages.last = performance.now(); clearInterval(ages.eye); ages.eye = setInterval(down_, 250);
+        const turn = ++ages.turn; ages.wait = body; ages.want = t; let a; try { a = await this.ready(story, base, body); do { t = ages.want; await a.go(t); } while (t !== ages.want); } finally { if (turn === ages.turn) ages.wait = null; } if (turn !== ages.turn) return this;
+        ages.now = a; a.body = names[i]; ages.next = null; a.step(1); ages.last = performance.now(); clearInterval(ages.eye); ages.eye = setInterval(down_, 250);
         // Who is low by now stays there over the ground of today till that of the age is made; the ball of age.js, coarse from near, would throw the camera up.
         for (let n = 0; n < 9 && ages.now === a && !a.failed && low_(a); n++) { while (ages.busy) await new Promise(ok => setTimeout(ok, 60)); if (ages.now === a) { a.step(1); await ground_(a); } }
         if (ages.now !== a) return this; a.begin(); t = a.t;
       }
-      ages.now.go(t); const tick = now => { const a = ages.now; if (!a) { ages.raf = 0; return; } const more = a.step(Math.min(.1, (now - ages.last) / 1000)); ages.last = now; ages.raf = more ? requestAnimationFrame(tick) : 0; };
+      const p = ages.now.go(t); if (p) p.catch(e => console.warn('world: ' + e.message)); const tick = now => { const a = ages.now; if (!a) { ages.raf = 0; return; } const more = a.step(Math.min(.1, (now - ages.last) / 1000)); ages.last = now; ages.raf = more ? requestAnimationFrame(tick) : 0; };
       if (!ages.raf) { ages.last = performance.now() - 16; ages.raf = requestAnimationFrame(tick); } return this;
     },
     /// The maps of a body's other ages, opened ahead: age() of the same base takes them at once.
     async ready(story, base, body = this.state().body) {
       const i = names.indexOf(body); if (ages.next && ages.next.base === base) return ages.next.made;
       const next = ages.next = { base, made: (async () => { if (!window.GenesisAge) await script(HERE + 'age.js'); const a = await GenesisAge.open(story, base, s => a && a.mute || heap(new Uint8Array(s.buffer), p => M._world_age(i, p)), (k, w, h, b) => heap(b, p => M._world_age_map(k, w, h, p)),
-        (b, n) => b ? heap(b, p => M._world_age_sheets(p, n)) : M._world_age_sheets(0, 0), (b, n, fine) => heap(b, p => M._world_age_turns(p, n, fine))); return a; })() };
+        (b, n) => b ? heap(b, p => M._world_age_sheets(p, n)) : M._world_age_sheets(0, 0), (b, n, fine) => heap(b, p => M._world_age_turns(p, n, fine)), cutter); return a; })() };
       next.made.catch(() => { if (ages.next === next) ages.next = null; }); return next.made;
     },
     /// The whole system of the body the camera is at, at another age (Era.h, era.js): {size, kelvin, light, dust, hole, today, rings, mass, bodies: {id: [size, orbit]}}

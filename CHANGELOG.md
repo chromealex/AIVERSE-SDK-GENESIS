@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: going back in time no longer takes hundreds of megabytes of the page, from which the page of an iPhone fell on the way down to the dinosaurs. The maps of the moving plates are one JPEG of 1536 x 22272 and lay in memory open, 137 MB; now only the cells in use are opened (`cutter()` in `world.js`), and the picture of the Earth from space goes over in strips of 17 MB instead of 134. `site.py` writes the marks the files are cut at; a file without them is opened whole, as before.
 - World viewer: on phones the pictures of the Earth from orbit, the sky, animals, galaxies and nebulae take a quarter of the memory. They were packed as BC7, which no phone knows, and lay there plain; now a phone gets them as ETC2, packed on the page (`examples/world/Etc2.h`, test `world_etc2`). Trees and animals are opened one after another on a phone, and the film of the Universe prepares its visits with one worker instead of two.
 - World viewer: models of spacecraft no longer fail to build now and then on Windows (error X8000 of the compiler of Direct3D). The code of the engine's grid of fixed lamps, which the scene never uses, is cut out of the shaders in `world.js`.
 - World viewer: while the floating islands of Pandora load, the wood of each rock is laid out once and kept, a few rocks in a picture. Before, all 220 rocks near the eye were planted anew whenever one more came, which took the page 45 to 70 ms in every frame (`Isles.h`); now it takes 2 to 4.
