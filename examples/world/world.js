@@ -154,13 +154,12 @@ function quiet(gl) {
   let lost = gl.isContextLost(); gl.canvas.addEventListener('webglcontextlost', () => { lost = true; }); gl.canvas.addEventListener('webglcontextrestored', () => { lost = false; });
   gl.getError = () => lost ? gl.CONTEXT_LOST_WEBGL : 0; gl.checkFramebufferStatus = () => lost ? gl.FRAMEBUFFER_UNSUPPORTED : gl.FRAMEBUFFER_COMPLETE;
   thrift(gl);
-  if (/^Apple/.test(navigator.vendor) && !navigator.maxTouchPoints && !/[?&]fence=1/.test(location.search)) unfenced(gl, () => lost);
+  if (/^Apple/.test(navigator.vendor) && !navigator.maxTouchPoints && /[?&]fence=0/.test(location.search)) unfenced(gl, () => lost);
 }
 
-// Safari on a Mac answers fenceSync() and every question about a fence only when the card has done all it was given, 27.3 for the length of a whole
-// picture: the page stands meanwhile and the mouse with it. Without fences the pictures come as often, for Safari calls the page for the next one only
-// when there is room for it. So a fence is taken for passed two such calls later. The engine frees by them what it no longer draws with, which WebGL puts off
-// itself while the card needs it; what is read back waits longer. `?fence=1` leaves the true ones.
+// For measuring only, `?fence=0`. Safari 27.3 on a Mac answers fenceSync() and every question about a fence when the card has done all it was given, and
+// the page stands meanwhile. Here a fence is taken for passed two pictures later. The standing goes away, yet on the Mac (Dec 24 2026, savanna) the
+// pictures came no more often and the hand was answered no sooner, 88 ms against 76: they queue before the card instead. So the true fences stay.
 function unfenced(gl, lost) {
   let calls = 0, last = null; const now = () => { const t = document.timeline.currentTime; if (t !== last) { last = t; calls++; } return calls; };
   const past = (s, n) => s && now() - s.made >= n; gl.fenceSync = () => lost() ? null : { made: now() }; gl.deleteSync = () => {}; gl.isSync = s => !!s && 'made' in s;
