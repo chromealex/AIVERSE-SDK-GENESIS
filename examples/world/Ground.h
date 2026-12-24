@@ -725,6 +725,8 @@ void main() {
     /// The shader of a ground seen from near will be needed here soon: true while it is still to be built.
     bool close(bool airy) const { if (!airy) return false; const int k=few(kNear); if (kin[std::size_t(k)].state==0) asks|=1u<<k; return kin[std::size_t(k)].state<2; }
     bool warming() const { return building>=0; }      // the driver works on a shader of the ground
+    std::size_t spare=800;                             // with fewer tiles than this the ones beside the picture come too, for the next turn of the head
+    bool thrifty=false;                                // a phone: a tile beside the picture ages like any other out of it, also when its sisters are drawn
     std::size_t loaded=0;                              // tiles that are here, as of the last sweep of trim()
     static_assert(kMesh==40 && kGrid==120,"the shaders of the ground know these numbers");
     void begin(double seconds) { now=seconds; wishes.clear(); calm_=have>=wanted; wanted=have=0; }
@@ -817,6 +819,7 @@ void main() {
         for (int few=4;!idle_.empty() && (idle_.size()>most || (loaded>calm && few>0));--few) {
             const bool hard=idle_.size()>most; const auto [seen,k]=idle_.back(); if (!hard && now-seen<Frame::kIdle) return; idle_.pop_back();
             const auto i=nodes.find(k); if (i==nodes.end() || !i->second.ready || i->second.seen>seen) continue;
+            if (thrifty && k.level<4) continue;
             if (!hard && (k.level<4 || (k.body==body && planet::length(i->second.centre-eye)<i->second.reach*3))) continue;
             free(dev,i->second); nodes.erase(i); ++epoch; --loaded;
         }
@@ -1100,12 +1103,12 @@ public:
             return true;
         };
         const auto walk=[&](auto&& self, const Key& k) -> void {
-            auto& n=nodes[k]; n.seen=now;
+            auto& n=nodes[k]; if (!thrifty || !n.ready) n.seen=now;
             if (!n.ready) return;
             if (n.next && !rough) swap(n);
             if (n.stale && (n.asked<0 || now-n.asked>12)) wishes.push_back({k,1e7});
             if (k.level>0 && (hidden(n,floor) || aside(n) || behind(n))) return;
-            const double d=away(n);
+            n.seen=now; const double d=away(n);
             if (d>within) return;
             const bool deeper=fits(k) && d<reach(k,n.high);
             full(k,n,d,deeper);
@@ -1114,13 +1117,13 @@ public:
                 for (int c=0;c<4;++c) {
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
                     const auto i=nodes.find(q);
-                    if (i!=nodes.end() && i->second.ready) { i->second.seen=now; if (all && !stands(stands,q,i->second,rough)) all=false; } else if (!outside(q,n)) all=false;
+                    if (i!=nodes.end() && i->second.ready) { if (!thrifty || !outside(q,n)) i->second.seen=now; if (all && !stands(stands,q,i->second,rough)) all=false; } else if (!outside(q,n)) all=false;
                 }
                 const double weight=reach(k,n.high)/std::max(d,1e-3);
                 for (int c=0;c<4;++c) {
                     const Key q{k.body,k.face,k.level+1,2*k.x+(c&1),2*k.y+(c>>1)};
                     if (nodes[q].ready) { if (!all) seek(seek,q,weight,n.high,blind_); }
-                    else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || (loaded<800 && calm_)) want(q,weight*(stands ? 1 : 1e-3),!stands,!stands); }        // for the next turn of the head, while there are few and once all that is in the picture has come
+                    else if (outside(q,n)) { if (const bool stands=all && seenQuarter(n,c); stands || (loaded<spare && calm_)) want(q,weight*(stands ? 1 : 1e-3),!stands,!stands); }        // for the next turn of the head, while there are few and once all that is in the picture has come
                     else seek(seek,q,weight,n.high,blind_);
                 }
                 ++wanted; have+=all;

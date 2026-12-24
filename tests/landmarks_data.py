@@ -38,6 +38,13 @@ for name, lat, lon, turn, clear, flood in rows:
 known = {r[0] for r in rows}
 check(not [p.name for p in MODELS.glob('*.bin') if p.name.rsplit('-', 1)[0] not in known], 'a model without a place')
 check(all((MODELS / f'{s}.webp').exists() for s in STUFFS), 'a stuff is missing')
+# The same for the cards of phones, tools/world/etc.py: all levels of its pictures, sixteen bytes for four by four texels.
+def etc(path, side, pictures):
+    b = zlib.decompress(path.read_bytes()); size = sum(max((side >> l) + 3 >> 2, 1) ** 2 * 16 for l in range(side.bit_length()))
+    return b[:4] == b'ETC2' and struct.unpack('<HH', b[4:8]) == (side, pictures) and len(b) == 8 + pictures * size
+check(all(etc(MODELS / f'{s}.etc', 512, 2) for s in STUFFS), 'a packed stuff is missing or has another size')
+check(all(etc(p.with_suffix('.etc'), 256, 2) for p in (MODELS.parent / 'town').glob('*.webp')), 'a packed front is missing or has another size')
+check(all(etc(p.with_suffix('.etc'), 512, 2) for p in (MODELS.parent / 'town/street').glob('*.webp')), 'a packed picture of the street is missing or has another size')
 shader = (ROOT / 'examples/world/Stuffs.h').read_text(encoding='utf-8'); page = (ROOT / 'examples/world/ground-worker.js').read_text(encoding='utf-8')
 check(f'kStuffs={len(STUFFS)}' in shader and f"STUFFS = '{' '.join(STUFFS)}'" in page, 'the stuffs of the shader or of the page are others')
 print('\n'.join(errors) or f'{len(rows)} buildings, {sum(p.stat().st_size for p in MODELS.iterdir()) / 1e6:.0f} MB')

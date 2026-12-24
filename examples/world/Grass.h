@@ -51,9 +51,15 @@ public:
         gfx::BufferDesc b; b.size=vertices.size(); b.data=vertices.data(); vb_=dev.createBuffer(b); b={}; b.type=gfx::BufferType::Index; b.size=index.size()*4; b.data=index.data(); ib_=dev.createBuffer(b);
         return vb_.valid() && ib_.valid();
     }
-    bool init(gfx::Device& dev) override {
+    /// The lists of what stands here, ten megabytes: made when somebody comes down to the grass, given back half a minute after the eye has left.
+    bool lists(gfx::Device& dev, bool on) {
+        if (on==tufts_.valid()) return on;
+        if (!on) { clear(); for (auto* t:{&tufts_,&patches_,&list_,&keptList_}) { if (t->valid()) dev.destroyTexture(*t); *t={}; } return false; }
         gfx::TextureDesc t; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest;
         t.width=Meadow::kTufts*2; t.height=kPatches; t.label="grass tufts"; tufts_=dev.createTexture(t); t.width=kPatches; t.height=1; t.label="grass patches"; patches_=dev.createTexture(t); t.width=kRow; t.height=kList; t.label="grass list"; list_=dev.createTexture(t); t.height=kKept; t.label="grass that throws kept shadows"; keptList_=dev.createTexture(t);
+        return tufts_.valid() && patches_.valid() && list_.valid() && keptList_.valid();
+    }
+    bool init(gfx::Device& dev) override {
         vs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+kPlaceGlsl+kCommon+kVertex; fs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+shade_+kLight+kFragment;
         gfx::ShaderDesc s; s.glslVertex=vs_.c_str(); s.glslFragment=fs_.c_str(); s.textureSlots=16; s.uniformSlots=7; s.label="grass"; shader_=dev.createShader(s);
         gfx::PipelineDesc p; p.shader=shader_; p.stride=20; p.attrCount=3; p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="grass";
@@ -64,12 +70,12 @@ public:
         closeVs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+kPlaceGlsl+kCommon+kCloseVs; closeFs_=std::string(AIVERSE_GLSL_FRAME)+air_.glsl(5)+shade_+Closeup::kNoise+kLight+kCloseFs;
         s.glslVertex=closeVs_.c_str(); s.glslFragment=closeFs_.c_str(); s.label="grass close up"; closeShader_=dev.createShader(s); { gfx::PipelineDesc c; c.shader=closeShader_; c.stride=8; c.attrCount=1; c.attrs[0]={0,gfx::VertexFormat::Float2,0}; c.indexType=gfx::IndexType::UInt16; c.cull=gfx::CullMode::None; c.label="grass close up"; closePipe_=dev.createPipeline(c); }
         for (int i=kPatches-1;i>=0;--i) free_.push_back(i);
-        if (!pipe_.valid() || !wholePipe_.valid() || !closePipe_.valid() || !castPipe_.valid() || !tufts_.valid() || !patches_.valid() || !list_.valid() || !keptList_.valid()) return false;
+        if (!pipe_.valid() || !wholePipe_.valid() || !closePipe_.valid() || !castPipe_.valid()) return false;
         rows_.resize(std::size_t(kRow)*kList*4); return true;
     }
     void wants(std::vector<Want>& out) override { out.insert(out.end(),missing_.begin(),missing_.end()); }
     void give(gfx::Device& dev, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
-        if (body!=body_ || map_.count(key(t))) return;
+        if (body!=body_ || map_.count(key(t)) || !tufts_.valid()) return;
         Patch p; p.tile=t; p.seen=now_;
         if (size>=32) { double head[4]; std::memcpy(head,bytes,32); p.middle={head[0],head[1],head[2]}; p.low=int(head[3]); const std::size_t n=std::min((size-32)/sizeof(Tuft),std::size_t(Meadow::kTufts)); p.tufts.resize(n); if (n) std::memcpy(p.tufts.data(),bytes+32,n*sizeof(Tuft)); }
         p.wild=p.tufts; p.wildLow=p.low; if (!settle(dev,p,true)) return;
@@ -78,7 +84,8 @@ public:
     void prepare(gfx::Device& dev, const Frame& f) override {
         // The nearest body with a place to stand on.
         if (f.body!=body_) { if (f.altitude>200 || models_.empty()) return; clear(); body_=f.body; }
-        bodyRadius_=f.radius; missing_.clear(); near_by_.clear(); casters_.clear(); drawn_=0; if (!f.kept || f.altitude>200) kept_=0, keptIs_=0; now_=f.seconds; beside_.clear(); for (int i=0;i<3;++i) turn_[i]=f.turn[i]; if (f.altitude>200 || models_.empty()) return;
+        bodyRadius_=f.radius; missing_.clear(); near_by_.clear(); casters_.clear(); drawn_=0; if (!f.kept || f.altitude>200) kept_=0, keptIs_=0; now_=f.seconds; beside_.clear(); for (int i=0;i<3;++i) turn_[i]=f.turn[i]; if (f.altitude>200 || models_.empty()) { if (now_-last_>30) lists(dev,false); return; }
+        last_=now_; if (!lists(dev,true)) return;
         const Vec up=normalize(f.eye); const int level=Meadow::level(f.radius); double a, b; const int face=planet::faceOf(up,a,b); const double k=std::ldexp(1.0,level), side=f.radius*planet::kPi/2/k; const int cx=int((a+1)/2*k), cy=int((b+1)/2*k), reach=int(far_/side)+1;
         std::vector<float> places(std::size_t(kPatches)*4); lists_.resize(models_.size()*(kLevels+3)); struct Near { float d, id; int model; }; std::vector<Near> close; for (auto& l:lists_) l.clear();
         mapped_=0; for (int k=0;k<f.mapCount;++k) if (const auto& c=f.maps[k];c.texel<.03) { mapped_|=1u<<c.level; auto& m=maps_[c.level]; m.lists.resize(models_.size()*2); for (auto& l:m.lists) l.clear(); }
@@ -242,6 +249,7 @@ private:
         return out;
     }
     void drop() { auto old=map_.end(); for (auto i=map_.begin();i!=map_.end();++i) if (i->second.row>=0 && i->second.seen<now_-1 && (old==map_.end() || i->second.seen<old->second.seen)) old=i; if (old!=map_.end()) { free_.push_back(old->second.row); map_.erase(old); } }
+    double last_=0;          // seconds: when the eye was last down here
     void clear() { for (auto& [k,p]:map_) if (p.row>=0) free_.push_back(p.row); map_.clear(); drawn_=0; }
 
     // A tuft: where it stands, how it leans in the wind, its colour and the light at its foot.
