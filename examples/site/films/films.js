@@ -24,8 +24,9 @@ const PLACES = {
     facts: [['Волны', '1200 м', 'Одна проходит каждый час'], ['Час здесь, в фильме', '7 лет на Земле', 'У нас орбита дальше, и время почти не отстаёт']], go: [['wave', 'К волне'], ['sky', 'Гаргантюа в небе']] },
   'film-mann': { name: 'Манн', sub: 'лёд и аммиак', line: 'Ледяной мир с атмосферой, которой нельзя дышать',
     told: 'Сутки длятся 67 холодных часов и ещё 67 холодных ночных, тяжесть 80 % земной. В атмосфере аммиак, облака замёрзли насквозь, а твёрдую поверхность доктор Манн выдумал.',
-    ours: 'Сутки, тяжесть и холод взяты из фильма, лёд и горы построил GENESIS. Облака у нас обычные: лёд не может висеть в небе глыбами.',
-    facts: [['Дышать', 'нельзя', 'В фильме в атмосфере аммиак']], go: [['sky', 'Гаргантюа в небе']] },
+    ours: 'Сутки, тяжесть и холод взяты из фильма. Облака здесь замёрзли и лежат на горах, потому что висеть в небе лёд не может. Подо льдом пустота глубже километра, а на её дне рассол, который густеет от холода.',
+    facts: [['Дышать', 'нельзя', 'В фильме в атмосфере аммиак'], ['До рассола', 'больше километра', 'Сквозь провал во льду']],
+    go: [['glacier', 'Над ледником'], ['clouds', 'Замёрзшие облака'], ['hollow', 'В провал'], ['brine', 'К рассолу'], ['out', 'Наружу'], ['sky', 'Гаргантюа в небе']] },
   'film-edmunds': { name: 'Эдмундс', sub: 'можно дышать', line: 'Сухая каменистая планета, где люди начинают заново',
     told: 'Последняя из трёх планет и единственная, где можно снять шлем. Её видно лишь в конце фильма: камни, песок и лагерь.',
     ours: 'Фильм почти ничего о ней не говорит. Атмосфера, климат и рельеф посчитаны так, чтобы человек там выжил.',
@@ -94,6 +95,8 @@ window.GenesisFilms = async o => {
     // Over the clouds, and from far north: there the disc lies along the horizon, at the equator it would stand upright.
     // Along the great trench low over its floor; along the narrow one between its walls; over the edge of the dish.
     // Into the station and through it (world/Deck.h): one movement of the camera each.
+    // Over the glacier of Mann, down through its ice and to the brine (world/Rime.h).
+    if (['glacier', 'clouds', 'hollow', 'brine'].includes(k) || k === 'out' && at.world.id === 'film-mann') { if (world.glacier) world.glacier(k, at.world.id); return; }
     if (['hangar', 'shaft', 'reactor', 'out'].includes(k)) { if (world.deck) world.deck(k, at.world.id); return; }
     if (k === 'trench') v.go({ lat: 0, lon: 50, heading: 90, distance: 1900, tilt: 80 });
     if (k === 'run') v.go({ lat: 24, lon: 90, heading: 0, distance: 170, tilt: 80 });

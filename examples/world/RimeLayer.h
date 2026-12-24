@@ -1,0 +1,104 @@
+#pragma once
+// The picture of the place on Mann (Rime.h): rays through the field of RimeField.h, no meshes and no textures. Pale day above the ice, blue in its cracks, under it
+// only what falls through the holes and a lamp at the camera.
+#include "Rime.h"
+#include "Layer.h"
+#include "Volume.h"
+
+namespace genesis::world {
+
+class RimeLayer {
+public:
+    bool init(gfx::Device& dev, bool phone=false) {
+        const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; };
+        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone ? 110 : 190)+n("SHADE",phone ? 14 : 28)+n("GLOW",phone ? 10 : 20)+rime::kRimeGlsl+"\n"+kRoom;
+        if (!room_.init(dev,"the glacier of Mann",{text,0,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,false})) { error_=room_.error(); return false; } return true;
+    }
+    bool ready(gfx::Device& dev) { return room_.ready(dev); }
+    bool broken() const { return room_.broken(); }
+    const std::string& error() const { return error_.empty() ? room_.error() : error_; }
+    /// To the Sun, axes of the place: it stands low over the valley, and the place is where it does (World::glacierAt).
+    static Vec sun() { return planet::normalize(Vec{-.62,.30,.725}); }
+    /// covers: how much of the picture; the planet goes and comes back behind the mist while it does.
+    void prepare(const rime::Way& w, const Frame& f, double covers=1) {
+        Frame g=f; const auto t=w.axes(); g.turn[0]={1,0,0}; g.turn[1]={0,1,0}; g.turn[2]={0,0,1};
+        Lens l=Lens::of(g); l.x=t.right; l.y=t.up; l.z=t.back; Block& u=u_; const auto pack=[](Vec v, double k) { return float4{float(v.x),float(v.y),float(v.z),float(k)}; };
+        u.x=pack(l.x,0); u.y=pack(l.y,0); u.z=pack(l.z,0); std::copy(l.wide,l.wide+4,&u.lens.x); u.eye=pack(w.eye(),w.lamp()); u.plan={float(w.on() ? w.mist() : std::max(w.mist(),1-covers)),float(std::clamp(covers,0.,1.)),0,float(std::fmod(f.seconds*60,64))};
+        u.sun=pack(sun(),0); u.size={float(2*l.wide[1]/f.height),float(std::fmod(f.seconds*60,64)),float(std::fmod(f.seconds,3600)),1.06f};
+    }
+    void draw(gfx::Device& dev) { if (u_.plan.y<=0) return; room_.use(dev); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3); }
+    void shutdown(gfx::Device& dev) { room_.shutdown(dev); }
+
+private:
+    struct Block { float4 x, y, z, lens, eye, plan, sun, size; };
+    Program room_; Block u_{}; std::string error_;
+    // rEye: in the place, w the lamp at the camera; rPlan: the mist it comes out of, how much of the picture; rSun: to the Sun; rSize: a pixel at one metre, noise, seconds, brightness.
+    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,rEye,rPlan,rSun,rSize; };\n";
+    static constexpr const char* kRoom=R"(
+in vec2 vUv; layout(location=0) out vec4 o;
+const vec3 SKY=vec3(.60,.66,.70), SUN=vec3(1.,.90,.76), DEEP=vec3(.05,.30,.46); const float TABLE=-1150.;
+float dots(vec2 q){ return fract(52.9829189*fract(dot(q,vec2(.06711056,.00583715)))); }
+float fbm(vec2 q,int s){ return flat2(q.x,q.y,s)*.52+flat2(q.x*2.1+7.,q.y*2.1,s+1)*.27+flat2(q.x*4.3,q.y*4.3+3.,s+2)*.14+flat2(q.x*9.1,q.y*9.1,s+3)*.07; }
+float back(vec3 p,vec3 d,float was,float t){ for(int j=0;j<7;j++){ float m=(was+t)*.5; if(rime(p+d*m)<.0) t=m; else was=m; } return was; }
+float walk(vec3 p,vec3 d,float t,float far,int steps){ float was=t; for(int i=0;i<steps;i++){ if(t>far) return 1e9; float r=rime(p+d*t); if(r<0.) return back(p,d,was,t); if(r<.002+t*rSize.x*.7) return t; was=t; t+=max(r,.01+t*.0025); } return t; }
+vec3 facing(vec3 p,float e){ const vec2 q=vec2(1.,-1.); return normalize(q.xyy*rime(p+q.xyy*e)+q.yyx*rime(p+q.yyx*e)+q.yxy*rime(p+q.yxy*e)+q.xxx*rime(p+q.xxx*e)); }
+float shade(vec3 p,vec3 v,float far,float soft){ float s=1., t=.4; for(int i=0;i<SHADE;i++){ if(t>far) break; float d=rime(p+v*t); s=min(s,soft*d/t); if(s<.01) return 0.; t+=clamp(d*1.6,.3+t*.03,far*.12); } return clamp(s,0.,1.); }
+float hollow(vec3 p,vec3 n,float k){ float a=0., w=.5; for(int i=0;i<4;i++){ float h=k*pow(2.7,float(i)); a+=w*clamp(rime(p+n*h)/(h*.42),0.,1.); w*=.62; } return a/1.14; }
+vec3 sky(vec3 d){ d.y=max(d.y,.02); float up=min(d.y,1.), c=max(dot(d,rSun.xyz),0.); vec3 L=mix(vec3(.70,.73,.74),vec3(.40,.47,.53),pow(up,.55)); vec2 q=d.xz/(d.y+.16); float veil=fbm(q*1.7+3.,81); L*=.80+.40*veil; return L+SUN*(.30*pow(c,8.)+.55*pow(c,60.))*(.5+.8*veil); }
+// Daylight that comes down a hole: at p, from the hole of one square. A tall pit sends it straight down.
+float shaft(vec3 p,float i,float k){ float mid=abs(i)+abs(k)<.5?1.:0., l=luck(int(i),31,int(k)); if(mid<.5&&(l<.45||abs(k)>1.5)) return 0.; vec2 at=vec2(i,k)*620.; if(mid<.5) at+=(vec2(luck(int(i),32,int(k)),luck(int(i),33,int(k)))-.5)*260.; float r=mid>.5?46.:10.+18.*l, down=max(-p.y-220.,0.), w=r*(1.+down*.0017); float d=length(p.xz-at)/w; return (1.-smoothstep(.30,1.05,d))*r*r/(w*w)*(mid>.5?1.:.8); }
+float shafts(vec3 p){ vec2 c=floor(p.xz/620.+.5); return max(shaft(p,c.x,c.y),shaft(p,0.,0.)); }
+// The same on a wall, whichever way it stands: seen along x and along z, the two mixed where it turns.
+float wallBy(vec3 n){ return smoothstep(.25,.75,n.z*n.z/max(n.x*n.x+n.z*n.z,1e-4)); }
+float onWall(vec3 p,vec3 n,vec2 k,vec2 at,int s){ if(n.y>.5) return fbm(p.xz*k+at,s); float w=wallBy(n), L=0.; if(w<1.) L+=(1.-w)*fbm(p.zy*k+at,s); if(w>0.) L+=w*fbm(p.xy*k+at+vec2(5.3,0.),s); return L; }
+struct Look { vec3 color; float clear, wet, bump; };       // clear: how much light goes on inside it
+Look lookAt(vec3 p,vec3 n,float px){
+  Look m; m.wet=.04; m.bump=1.; float near1=1.-smoothstep(.02,.25,px), near2=1.-smoothstep(.15,1.6,px);
+  float rk=p.y>-60.?p.y-rock(p.x,p.z):min(pillar(p),(p.y-bed(p.x,p.z))*.5)-0.; bool stone=p.y>-60.?rk<1.+px*2.&&p.y<900.:rk<(vault(p.x,p.z)-p.y)*.6&&p.y<-255.; float cl=p.y>140.?cloud(p):9.;
+  float a=onWall(p,n,vec2(.05),vec2(0.),91), b=.5, c=.5; if(near2>0.) b=mix(.5,onWall(p,n,vec2(.4),vec2(0.),95),near2); if(near1>0.) c=mix(.5,onWall(p,n,vec2(3.1),vec2(0.),99),near1);
+  if(cl<.8+px*2.){ m.color=vec3(.80,.84,.87)*(.86+.22*a)*(.9+.2*c); m.clear=.55; return m; }
+  if(stone){ float layer=flat2(p.y*.09+a*5.,(p.x-p.z)*.006,92); m.color=mix(vec3(.016,.017,.020),vec3(.098,.094,.090),smoothstep(.25,.95,b*.7+layer*.5))*(.45+1.1*c)*(.7+.6*a); m.clear=0.; m.wet=.10; float snow=smoothstep(.62,.80,n.y+(b-.5)*.35)*(p.y>-60.?1.:.62); m.color=mix(m.color,vec3(.74,.78,.82),snow); m.clear=snow*.4; return m; }
+  // Ice of a glacier: grey and white, blue where it is clear, ash of old falls in bands across its way.
+  float w=crackAt(p.x,p.z)*.0135+flat2(p.x*.006,p.z*.006,93)*1.6+p.y*.021, f=w-floor(w), ash=smoothstep(.10,.32,f)*smoothstep(.62,.36,f)*(.55+.75*a); ash=max(ash,.9*smoothstep(.56,.72,fbm(vec2(w*.30+p.z*.0021,p.z*.0105-p.x*.0047+flat2(p.x*.011,p.z*.011,90)*1.1)+p.y*.004,96))); ash*=smoothstep(.12,.62,ash+(b-.5)*.9+(c-.5)*.45);
+  float fine=smoothstep(.55,.8,flat2(w*23.,p.z*.02,97))*near2*.5; ash=clamp(max(ash,fine*ash*2.),0.,1.);
+  float in_=p.y>-60.?clamp((swell(p.x,p.z)-p.y)/26.,0.,1.):1.; float clear_=smoothstep(.35,.65,onWall(p,n,vec2(.021,.06),vec2(11.),98));
+  m.color=mix(vec3(.60,.65,.69),vec3(.80,.83,.85),b)*(.80+.35*c); float year=p.y>-60.&&in_<.05?.5:flat2(p.y*1.3+a*14.,dot(p.xz,vec2(.021,.017)),94)*near2+.5*(1.-near2); m.color*=.80+.40*year; m.color=mix(m.color,vec3(.30,.50,.62),(.25+.45*in_)*clear_+.20*in_); m.color=mix(m.color,vec3(.060,.058,.057)*(.6+.9*c),ash*(p.y>-60.?.93:.55)); float drift=p.y>-60.?smoothstep(.86,.97,n.y+(b-.5)*.12)*smoothstep(.42,.62,fbm(p.xz*.013,87)):0.; m.color=mix(m.color,vec3(.84,.87,.89),drift); m.clear=(1.-ash)*(1.-drift*.6)*(.35+.65*in_); m.wet=mix(.18,.04,max(drift,ash)); return m; }
+// Blue light on the walls of a hole: what comes down it has gone through ice.
+vec3 blue(vec3 p,Look m,float a){ float down=exp(min(p.y+60.,0.)/210.); return m.color*mix(vec3(.10,.42,.60),SKY,down*.6)*(down*.95+.10)*(.5+.5*a)+m.color*m.clear*vec3(.03,.22,.34)*down; }
+vec3 lit(vec3 p,vec3 d,float t,bool full){
+  float px=t*rSize.x; vec3 n=facing(p,max(.02,px*.9)); if(dot(n,d)>0.) n=normalize(n-d*(dot(n,d)+.02)); Look m=lookAt(p,n,px);
+  if(full){ float k=max(px*1.5,.03), s=.18/k; bool flat_=n.y>.5, along=n.z*n.z>n.x*n.x; vec2 q=flat_?p.xz:along?p.xy:p.zy; float fx=0.,fy=0.; for(int i=0;i<4;i++){ float g=pow(2.7,float(i))*.05; if(g>1.2/ max(px*4.,.0001)) break; float e=.35/g, w=.06/g*.9; float h=flat2(q.x*g,q.y*g,110+i); fx+=(flat2((q.x+e)*g,q.y*g,110+i)-h)*w/e; fy+=(flat2(q.x*g,(q.y+e)*g,110+i)-h)*w/e; } vec3 T=flat_||along?vec3(1.,0.,0.):vec3(0.,0.,1.), B=flat_?vec3(0.,0.,1.):vec3(0.,1.,0.); n=normalize(n-(T*fx+B*fy)*2.6); }
+  float a=full?hollow(p,n,.7):.7; vec3 L=vec3(0.);
+  if(p.y>-60.){
+    float in_=clamp((-p.y-8.)/50.,0.,1.); float s=full?shade(p+n*(.3+px),rSun.xyz,1500.,9.):.7; float c=max(dot(n,rSun.xyz),0.);
+    L=m.color*(SKY*a*(.34+.26*n.y)+SUN*1.42*c*s); L+=m.color*m.clear*vec3(.10,.30,.40)*(1.-a*.6)*.9; L+=SUN*s*m.clear*.10*pow(max(dot(d,rSun.xyz),0.),3.)*vec3(.6,.9,1.);
+    vec3 h=normalize(rSun.xyz-d); L+=SUN*m.wet*s*pow(max(dot(n,h),0.),60.)*2.2; L+=sky(reflect(d,n))*m.wet*pow(1.-max(-dot(n,d),0.),4.)*a*1.4;
+    L*=1.-in_*.35; float into=smoothstep(-6.,-60.,p.y); if(into>0.) L=mix(L,blue(p,m,a),into*smoothstep(-14.,-4.,hole(p)));
+  } else {
+    float g=shafts(p), here=hole(p); vec2 v=normalize(-p.xz+1e-3); vec3 top=normalize(vec3(-p.x,max(-300.-p.y,20.),-p.z)); float far=length(vec3(p.x,-300.-p.y,p.z));
+    if(here>-12.&&p.y>-330.) L+=blue(p,m,a);
+    else { float s=full?shade(p+n*(.5+px),top,far*.9,7.):.6; L+=m.color*vec3(.50,.78,.92)*(max(dot(n,top),0.)*s*1.3e5/(far*far+1.3e5)*1.15+g*max(n.y*.8+.2,0.)*2.6+.040*a+.030*a*max(-n.y,0.)); L+=m.color*m.clear*vec3(.02,.13,.20)*(a*.25+smoothstep(-420.,-300.,p.y)*.35*exp(-far/700.)); }
+    vec3 to=rEye.xyz-p; float r2=dot(to,to); L+=m.color*vec3(1.,.95,.86)*rEye.w*max(dot(n,to)/sqrt(r2),0.)*900./(r2+900.)*.55;
+  }
+  return L; }
+vec3 air(vec3 L,vec3 p,vec3 d,float t,float jit){
+  if(p.y>-40.){ float k=1.-exp(-t/3600.)*1., low=exp(-max(p.y+d.y*t*.5,0.)/500.); k=max(k*(.35+.65*low),smoothstep(5200.,8900.,t)); return mix(L,sky(d),clamp(k,0.,1.)); }
+  float far=min(t,1600.), sum=0., a=dot(d.xz,d.xz)+1e-5, b=dot(p.xz,d.xz)/a, h=b*b-(dot(p.xz,p.xz)-130.*130.)/a;
+  if(h>0.){ h=sqrt(h); float from=max(-b-h,0.), to=min(-b+h,far); if(to>from) for(int i=0;i<GLOW;i++){ float s=mix(from,to,(float(i)+jit)/float(GLOW)); vec3 q=p+d*s; if(q.y<-240.) sum+=(to-from)*shaft(q,0.,0.)*exp(-s/900.)*(.35+1.3*flat2(q.x*.07+q.y*.004,q.z*.07,120)); } }
+  for(int i=0;i<GLOW;i++){ float s=far*(float(i)+jit)/float(GLOW); vec3 q=p+d*s; vec2 c=floor(q.xz/620.+.5); if(q.y<-240.&&abs(c.x)+abs(c.y)>.5) sum+=far*shaft(q,c.x,c.y)*exp(-s/900.); }
+  L=L*exp(-t/1700.)+vec3(.004,.016,.024)*(1.-exp(-t/1700.)); return L+vec3(.55,.84,1.)*.6*(1.-exp(-sum/float(GLOW)*.0105)); }
+// The brine: cold and thick, floes of porous ice on it, seams of frost between them.
+vec3 brine(vec3 p,vec3 d,float t,float jit){ float px=t*rSize.x; vec2 q=p.xz*.028; q+=(vec2(flat2(q.x*.7,q.y*.7,131),flat2(q.x*.7+9.,q.y*.7,132))-.5)*1.7; vec2 c=floor(q); float d1=9., d2=9.; vec2 id=vec2(0.); for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=c+vec2(float(x),float(y)); vec2 at=g+.5+(vec2(luck(int(g.x),133,int(g.y)),luck(int(g.x),134,int(g.y)))-.5)*.8; float r=length(q-at); if(r<d1){ d2=d1; d1=r; id=g; } else if(r<d2) d2=r; }
+  float seam=d2-d1, big=luck(int(id.x),135,int(id.y)), floe=smoothstep(.10,.20,seam-.25*flat2(p.x*.11,p.z*.11,136)+.10)*step(.42,big+.35*(flat2(p.x*.004,p.z*.004,137)-.5)); float pore=flat2(p.x*1.3,p.z*1.3,138)*.6+flat2(p.x*4.1,p.z*4.1,139)*.4; pore=mix(.5,pore,1.-smoothstep(.1,.6,px));
+  vec2 w=vec2(flat2(p.x*.05+rSize.z*.012,p.z*.05,140)-.5,flat2(p.x*.05,p.z*.05-rSize.z*.012,141)-.5)*.045; vec3 n=normalize(vec3(w.x,1.,w.y)); vec3 r=reflect(d,n); r.y=max(r.y,.01); r=normalize(r); float t2=walk(p+vec3(0.,.3,0.),r,1.,1700.,STEPS/2); vec3 R=t2<1e8?lit(p+r*t2,r,t+t2,false):vec3(0.); R=R*exp(-min(t2,3000.)/1300.);
+  float fr=.03+.97*pow(1.-max(-d.y,0.),5.); float g=shafts(p); vec3 to=rEye.xyz-p; float r2=dot(to,to), lamp=rEye.w*900./(r2+900.)*.5*max(to.y/sqrt(r2),0.); vec3 day=vec3(.50,.78,.92)*(g*1.1*1.3+1.3e5/(dot(p.xz,p.xz)+8.5e5)*.9+.015)+lamp; vec3 water=vec3(.006,.030,.034)*day*2.+R*fr; vec3 slab=vec3(.50,.60,.63)*(.55+.75*pore)*day*(1.-.45*smoothstep(.62,.8,pore)); return mix(water,slab,floe*.92); }
+void main(){
+  vec2 c=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*c.x+uY.xyz*c.y-uZ.xyz), e=rEye.xyz; float jit=dots(gl_FragCoord.xy+rSize.y*5.588), far=e.y>-60.?9000.:4200.; if(e.y>-60.&&d.y>.0) far=min(far,(1500.-e.y)/max(d.y,1e-3)+10.);
+  float t=walk(e,d,.05,far,STEPS), sea=d.y<0.&&e.y>TABLE?(TABLE-e.y)/d.y:1e9; vec3 L;
+  if(sea<min(t,far)&&e.y+d.y*sea<-900.){ t=sea; L=brine(e+d*t,d,t,jit); } else if(t<1e8) L=lit(e+d*t,d,t,true); else { t=far; L=e.y>-60.||d.y>0.?sky(d):vec3(0.); if(e.y<=-60.&&hole(e)<-5.) L*=.0; }
+  if(!(t>=far&&e.y>-60.)) L=air(L,e,d,t,jit);
+  if(rPlan.x>0.) L=mix(L,vec3(.68,.72,.745),max(smoothstep(.72,.98,rPlan.x),1.-exp(-min(t,far)*.022*rPlan.x*rPlan.x)));
+  L*=rSize.w*(1.+.5*smoothstep(-200.,-420.,e.y)); L/=1.+.25*max(L.r,max(L.g,L.b)); L+=(jit-.5)*.0012; o=vec4(rtsEncodeScene(max(L,vec3(0.)))*rPlan.y,rPlan.y); }
+)";
+};
+} // namespace genesis::world
