@@ -116,7 +116,7 @@ function back(p, heading, metres, radius) { const s = metres / radius, b = (head
 const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, dark: { days: [0, 0], near: [9, 15], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 1.9, CALM = 2.4;
 // at: latitude, longitude, distance, tilt, heading. sun: the place the first sun stands over.
 const SPOTS = {
-  dust: { at: [7.4753, 103.6116, 400, 94, -62], sun: [22, 162] },
+  dust: { at: [-1.3822, -47.1415, 400, 94, 152], sun: [13, -111] },
   dusk: { at: [34.6211, -131.5004, 845, 87.5, -54], sun: [11.9, 135.2] },
   dunes: { at: [5.75, 5.2, 7000, 81, 20], sun: [11.9, 86] },
   canyon: { at: [8.35, -1.35, 9000, 84, 250], sun: [11.9, -62] },
