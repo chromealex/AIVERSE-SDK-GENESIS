@@ -77,9 +77,9 @@ const bodyOf = (a, e, m, n, w) => ({ a, e, m, n, p: [Math.cos(w), 0, -Math.sin(w
 const linear = c => [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2);      // '#rrggbb'
 const steep = (v, lean, node) => { const t = lean * RAD, k = [Math.cos(node), 0, -Math.sin(node)], x = cross(k, v), d = (k[0] * v[0] + k[1] * v[1] + k[2] * v[2]) * (1 - Math.cos(t)); return v.map((c, i) => c * Math.cos(t) + x[i] * Math.sin(t) + k[i] * d); };
 // Rings nobody has photographed: bands and gaps of rust-grey rubble from a number; alpha is the light let through.
-const rubble = (seed, depth) => {
+const rubble = (seed, depth, bright = 1) => {
   const W = 2048, data = new Uint8Array(W * 4), rnd = i => { const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); }, wave = (x, f) => { const i = Math.floor(x * f), t = x * f - i, u = t * t * (3 - 2 * t); return rnd(i + f * 13) * (1 - u) + rnd(i + 1 + f * 13) * u; };
-  for (let i = 0; i < W; i++) { const x = i / W, thick = depth * Math.min(1, .35 + .5 * wave(x, 7) + .35 * wave(x, 41) + .2 * wave(x, 190)) * Math.min(1, x * 12, (1 - x) * 18) * (Math.abs(x - .7) < .012 ? .04 : 1), tone = .8 + .2 * wave(x, 23); [108, 95, 80].forEach((v, k) => { data[i * 4 + k] = v * tone; }); data[i * 4 + 3] = 255 * Math.exp(-thick); }
+  for (let i = 0; i < W; i++) { const x = i / W, thick = depth * Math.min(1, .35 + .5 * wave(x, 7) + .35 * wave(x, 41) + .2 * wave(x, 190)) * Math.min(1, x * 12, (1 - x) * 18) * (Math.abs(x - .7) < .012 ? .04 : 1), tone = bright * (.8 + .2 * wave(x, 23)); [108, 95, 80].forEach((v, k) => { data[i * 4 + k] = v * tone; }); data[i * 4 + 3] = 255 * Math.exp(-thick); }
   return { width: W, height: 1, data };
 };
 function other(q, infos, epoch = 0) {
@@ -102,11 +102,12 @@ function other(q, infos, epoch = 0) {
     if (host < 0 && !m.far && q.star.around !== 'main' && !round) { round = true; Object.assign(out[0], v, { a: v.a * m.massSun / mass, p: v.p.map(x => -x), q: v.q.map(x => -x), paired: true }); }
   });
   const aslant = pit && pit.leans ? v => { const t = pit.leans * RAD; return [v[0], v[1] * Math.cos(t) - v[2] * Math.sin(t), v[1] * Math.sin(t) + v[2] * Math.cos(t)]; } : null;
+  // A body with a ground is as large as its map: three kilometres between the two put the whole land of Yavin 4 over its sea.
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
     if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.camp) b.camp = p.camp;
-    if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2); }
+    if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2, p.rings.bright); }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
     else b.pole = [...poleOf(lean(n, lean(to, aside, (p.season ?? drawn(p.id + ' season')) * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
     // A planet without a ground: its clouds, colours and map are worked out from its numbers by gas.js; until that is here it is a plain ball.
@@ -117,7 +118,7 @@ function other(q, infos, epoch = 0) {
     }
     const host = out.push(b) - 1; b.sign = [b.look, p.gas && JSON.stringify(p.gas), g && (p.key || g.seed), g && p.radiusEarth, b.rings && p.rings.key].join();
     for (const m of p.moons || []) {
-      const i = infos[m.id], w = drawn(m.id + ' apsis') * 2 * Math.PI, c = { id: m.id, parent: host, radius: m.radiusKm * 1e3, look: i ? 'globe' : 'point', flat: 0, gain: 1, color: i && m.bright ? [1, .95, .9].map(c => c * m.bright) : Array.isArray(m.color) ? m.color : m.color ? linear(m.color) : [.13, .125, .12], ...bodyOf(m.km * 1e3, m.e || 0, m.phase != null ? since(m.phase, m.days) : drawn(m.id + ' phase') * 2 * Math.PI, 2 * Math.PI / m.days, m.apsis ?? w), pole: [b.pole[0], b.pole[1], 0, 0], faces: true, info: i }; if (m.station) Object.assign(c, { look: 'station', faces: false, pole: [b.pole[0], b.pole[1], m.turn || 0, days] });      // it keeps one side to the star
+      const i = infos[m.id], w = drawn(m.id + ' apsis') * 2 * Math.PI, c = { id: m.id, parent: host, radius: (i || m).radiusKm * 1e3, look: i ? 'globe' : 'point', flat: 0, gain: 1, color: i && m.bright ? [1, .95, .9].map(c => c * m.bright) : Array.isArray(m.color) ? m.color : m.color ? linear(m.color) : [.13, .125, .12], ...bodyOf(m.km * 1e3, m.e || 0, m.phase != null ? since(m.phase, m.days) : drawn(m.id + ' phase') * 2 * Math.PI, 2 * Math.PI / m.days, m.apsis ?? w), pole: [b.pole[0], b.pole[1], 0, 0], faces: true, info: i }; if (m.station) Object.assign(c, { look: 'station', faces: false, pole: [b.pole[0], b.pole[1], m.turn || 0, days] });      // it keeps one side to the star
       if (i && p.gas) c.shone = true;      // the giant's light at night (World.cpp nightLight)
       c.sign = [c.look, i && (m.key || i.seed), i && m.radiusKm].join(); out.push(c);
     }
@@ -364,7 +365,7 @@ function pit(q, epoch) {
 // A planet without a star, of rogues.json (tools/world/rogues.py). What is measured and what is drawn: docs/rogue-planets.md. One that is hot shines by
 // itself; the numbers of its light are set beside the little light there is (q.dim), so what it shines is the same whatever that is.
 function rogue(q, info) {
-  const ra = q.ra * RAD, dec = q.dec * RAD, b = { id: q.id, parent: -1, radius: q.radiusEarth * 6371e3, look: info ? 'globe' : 'point', flat: 0, gain: 1, color: [.16, .15, .14], pole: q.pole, dim: q.dim, info, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) };
+  const ra = q.ra * RAD, dec = q.dec * RAD, b = { id: q.id, parent: -1, radius: info ? info.radiusKm * 1000 : q.radiusEarth * 6371e3, look: info ? 'globe' : 'point', flat: 0, gain: 1, color: [.16, .15, .14], pole: q.pole, dim: q.dim, info, at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) };
   if (q.gas && window.GenesisGas) { const { dayHours, map, ...look } = GenesisGas.of(q, { kelvin: 5772 }); Object.assign(b, look, { look: 'giant', sunlight: q.gas.fluxEarth * q.dim, map: { width: map.width, height: map.height, data: map.rgba } }); if (look.glow) { const [r, g, h] = look.glow; b.glow = [r * .34, g * .16, h, 2.6]; } }      // sodium in the air eats the yellow and the green: what is left is deep red
 
   return b;
@@ -388,7 +389,7 @@ function pulsar(q, epoch, infos) {
   for (const p of q.planets || []) { const g = infos[p.id]; let more = {};
     // A planet of gas as in other(). One that the pulsar's gamma rays heat shines by itself, by day; no light falls on it that an eye would see.
     if (p.gas && window.GenesisGas) { const { dayHours, map, ...look } = GenesisGas.of(p, { kelvin: 6000 }); more = { ...look, look: 'giant', sunlight: p.gas.fluxEarth, map: { width: map.width, height: map.height, data: map.rgba } }; if (p.glow) more.glow = p.glow; if (p.tint) for (let i = 0; i < map.rgba.length; i += 4) { const v = .3 * map.rgba[i] + .6 * map.rgba[i + 1] + .1 * map.rgba[i + 2]; for (let k = 0; k < 3; k++) map.rgba[i + k] = v * p.tint[k]; } }
-    out.push({ id: p.id, parent: 0, radius: p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: [.2, .18, .16], pole: [q.pole[0], q.pole[1], 0, 360 / ((g && g.dayHours || p.gas && p.gas.hours || 24) / 24)], ...(p.days < 5 && { pole: [q.pole[0], q.pole[1], 0, 0], faces: true }), info: g, ...way(p), ...more }); }
+    out.push({ id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: [.2, .18, .16], pole: [q.pole[0], q.pole[1], 0, 360 / ((g && g.dayHours || p.gas && p.gas.hours || 24) / 24)], ...(p.days < 5 && { pole: [q.pole[0], q.pole[1], 0, 0], faces: true }), info: g, ...way(p), ...more }); }
   return out;
 }
 
@@ -1157,6 +1158,8 @@ async function mount(canvas, o) {
       const i = names.indexOf(id); if (i < 0 || !M._world_suns) return []; const p = M._world_suns(i) >> 3, s = M.HEAPF64, out = [];
       for (let k = 0; k < s[p]; k++) { const [n, x, y, z, gives, open] = s.subarray(p + 1 + k * 6, p + 7 + k * 6); out.push({ id: names[n], lat: Math.asin(Math.max(-1, Math.min(1, y))) / RAD, lon: Math.atan2(-z, x) / RAD, gives, open }); } return out;
     },
+    /// A long lens on a body in the sky: the camera stands where it stands, the picture is `degrees` high (35.5 is the usual one) in about `seconds`. null, or any hand on the camera: back.
+    tele(id, degrees = 6, seconds = 6) { const i = id === null ? -1 : names.indexOf(id); if (M._world_tele && (id === null || i >= 0)) M._world_tele(i, degrees * RAD, seconds); return this; },
     /// The time of the year at the body in view, or null where there are no seasons. ls: longitude of its star, degrees: 0 the northern spring, 90 summer, 180 autumn, 270 winter;
     /// real: that of the date; tilt of the axis, days in a year; snow 0..1, wither -1..1, bare and amber 0..1 (leaves) at the place under the eye.
     get year() { if (this.past || this.aged) return null; const p = M._world_year() >> 3, s = M.HEAPF64.subarray(p, p + 9); return s[0] ? { ls: s[1], real: !!s[2], tilt: s[3], days: s[4], snow: s[5], wither: s[6], bare: s[7], amber: s[8] } : null; },
@@ -1400,6 +1403,7 @@ async function mount(canvas, o) {
         const i = names.indexOf(id); if (i < 0) continue; const o = s.orbits[id], r = v.R * 695700e3, row = { i, radius: r, kelvin: v.K, gravity: G * v.M / (r * r), light: heatOf(v.K) }; rows.push(row);
         if (v.kind === 'gone') { Object.assign(row, { gone: true, radius: 1, gravity: 274 }); bodies[id] = [0, 1]; continue; }
         if (v.kind === 'hole') Object.assign(row, { look: 'hole', radius: 2 * 1476.625 * v.M, fit: 12 });
+        if (v.kind === 'white') row.fit = 3 * Math.min(1, .012 / v.R) + 1;      // seen small beside what it was: a quarter of the disc
         if (v.kind === 'neutron') { const q = GenesisLives.ember(v.since); Object.assign(row, { look: 'neutron', fit: 4, light: heatOf(4e4), kelvin: q.kelvin, neutron: { id, radiusKm: r / 1000, massSun: v.M, kelvin: q.kelvin, ms: q.ms, gauss: 3e12, lean: 40, dim: q.ms > 700, spots: [[40, 0, 4, 2.2, 0], [140, 180, 4, 2.2, 0]], ...(q.cloud && { nebula: { kind: 'shell', pc: [q.cloud, q.cloud], ring: 0, torus: 0 } }) } }); }
         if (o && o.free) { const fast = (o.kms * 1000) ** 2, GM = G * 3, a = GM / fast; Object.assign(row, { a, e: 1 + o.au * AU / a, n: Math.sqrt(GM / a ** 3) * day, since: o.since * 365.25e9 }); }
         else if (o) { const a = o.au * AU; Object.assign(row, { a, e: o.e, n: Math.sqrt(G * o.m / a ** 3) * day }); }
