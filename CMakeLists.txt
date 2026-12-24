@@ -772,6 +772,10 @@ add_test(NAME world_sea COMMAND world_sea)
 add_executable(world_ground examples/world/ground_check.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
 target_include_directories(world_ground PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_ground COMMAND world_ground)
+# Stones lie on the ground that is seen, also when its maps change under them.
+add_executable(world_stones tests/WorldStones.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
+target_include_directories(world_stones PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_stones COMMAND world_stones)
 # Steam, a jet and the trail of a meteor over single places (docs/volcanoes.md).
 add_executable(world_smokes tests/Smokes.cpp)
 target_include_directories(world_smokes PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
