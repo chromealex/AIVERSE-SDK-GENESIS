@@ -43,6 +43,8 @@ public:
     void veil(float share) { at_.ozone.w=share; }
     /// Fog, dust and what falls round the eye: aMist, aFall and aTint of Layer.h. Every frame, for the body at hand; zeros: clear.
     void weather(float4 mist, float4 fall, float4 tint) { at_.mist=mist; at_.fall=fall; at_.tint=tint; }
+    /// The sea is knee-deep from pole to pole (planet/Shoals.h): no surf breaks over a bed that rises nowhere. aHot.w.
+    void shallow(bool on) { knee_=on; at_.hot.w=on ? 1.f : 0.f; }
     void set(const AirModel& a, double radius) {
         const double k=a.rayleighPermille/1000, mie=a.miePermille/1000*4.4e-6;
         at_.size={float(radius),float(radius+std::clamp(std::max(a.rayleighHeightM,a.mieHeightM)*8.5,12000.0,160000.0)),float(a.rayleighHeightM),float(a.mieHeightM)};
@@ -57,7 +59,7 @@ public:
         at_.ray.w=float(a.groundPermille[0]/most); at_.haze.w=float(a.groundPermille[1]/most); at_.lost.w=float(a.groundPermille[2]/most);
         // At the 460 C of Venus rock glows just below what an eye used to the dark can see; drawn a little brighter than it is. A cold one
         // like that of Titan keeps only what comes round from the day and from the planet in its sky.
-        const double glow=std::clamp((a.hotC-380)/80,0.0,2.0); at_.hot=closed() ? float4{float(.0022+.0078*glow),float(.0015+.0012*glow),.0007f,0} : float4{};
+        const double glow=std::clamp((a.hotC-380)/80,0.0,2.0); at_.hot=closed() ? float4{float(.0022+.0078*glow),float(.0015+.0012*glow),.0007f,0} : float4{}; at_.hot.w=knee_ ? 1.f : 0.f;
         fresh_=false;
     }
     /// Under so thick an air that its light on the ground is the calculated one.
@@ -120,7 +122,7 @@ public:
     void shutdown(gfx::Device& dev) { drop(dev,trans_); drop(dev,multi_); drop(dev,sky_); drop(dev,next_); }
 private:
     Block at_{};
-    bool fresh_=false;
+    bool fresh_=false, knee_=false;
     float drawn_=0;
     int side_=0, levels_=0;                     // of the squares of the clouds, 0: none
     gfx::TextureHandle trans_, multi_, sky_, next_;
