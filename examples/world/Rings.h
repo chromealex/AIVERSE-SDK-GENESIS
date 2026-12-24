@@ -255,7 +255,7 @@ private:
         float proj[16]; float lens[4]; float4 x, y, z; float clip[4];
         float4 sun, light, eye, slab, radial, band, giant, split, last, more;
         std::int32_t cellB[kMarched][4]; float4 cellF[kMarched]; std::int32_t wakeB[2][4]; float4 wakeF[2];
-        float4 shadeX, shadeY, shadeZ, shadeOff[2], torch[3], matter, takes[2], halo, turn;
+        float4 shadeX, shadeY, shadeZ, shadeOff[2], torch[4], matter, takes[2], halo, turn;
     };
     // A shadow map stays as drawn until the eye leaves its middle or the blocks have moved by a point of it.
     struct Shade { double r=0, y=0, turn=0, clock=0; bool there=false; };
@@ -600,7 +600,7 @@ layout(std140) uniform U0 {
   // The eye in the band of every kind: cells across from its wall, up, along; and how much farther along it is in every next band.
   ivec4 uCellB[5]; vec4 uCellF[5]; ivec4 uWakeB[2]; vec4 uWakeF[2];
   vec4 uShadeX,uShadeY,uShadeZ,uShadeOff[2];     // axes of the shadow maps; the eye in each of them
-  vec4 aTorch,aTorchAt,aTorchTo;     // the searchlight, see Layer.h
+  vec4 aTorch,aTorchAt,aTorchTo,aTorchSpot;     // the searchlight, see Layer.h
   vec4 uMatter;    // blocks per unit of the drawn depth; half the height of the dust, m; drawn depth from which there are blocks; waves of the moons
   vec4 uTakes[2]; vec4 uHalo;    // shares of the six sizes, the last two: height of the cloud in radii; its edges and depth
   vec4 uTurn;      // how that grows from band to band; share of the day gone; how far the profile has turned; has it rows

@@ -197,7 +197,7 @@ void main(){ mat3 m=mat3(fX.xyz,fY.xyz,fZ.xyz); vec3 G=normalize(vNormal), up=no
   if(wet>0.){ bare*=1.-wet; N=normalize(mix(N,up,wet)); albedo*=mix(vec3(1.),through,wet); }
 #endif
   float day=smoothstep(-.02,.05,dot(up,S)); vec3 E=vSun*day*cloudLit(vPos*fNear.w,1.), c=albedo*(E*max(dot(N,S),0.)+vSky*airOn(dot(N,up),vSun,vSky,dot(up,S)))+iceLight(q,N,V,S,E,vSky,bare,dist);
-  if(aTorch.x>0.) c+=albedo*torchLight(vPos*F_UNIT,m*N);
+  if(aTorch.x>0.) c+=albedo*(torchLight(vPos*F_UNIT,m*N)+torchBack(vPos*F_UNIT,m*N));
 #endif
   o=vec4(rtsEncodeScene(c*vLeft+vHaze)*a,a); }
 )";

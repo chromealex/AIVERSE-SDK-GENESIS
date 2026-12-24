@@ -71,7 +71,7 @@ public:
     bool add(gfx::Device& dev, int body, const CloudSky& s) {
         if (!ok_ || !s.layer || s.layerWidth<8 || s.layerHeight<4 || !(s.topM>s.baseM)) return false;
         remove(dev,body);
-        auto p=std::make_unique<Planet>(); p->sky=s; p->sky.layer=nullptr;
+        auto p=std::make_unique<Planet>(); p->sky=s; p->sky.layer=nullptr; p->low=s.baseM;
         gfx::TextureDesc d; d.width=s.layerWidth; d.height=s.layerHeight; d.repeat=true; d.mipmaps=true; d.data=s.layer; d.label="cloud layer";
         p->map=dev.createTexture(d);
         const std::string hooks="#define uFluff tex1\n#define uNear tex2\n#define uWorld tex3\n#define uDepth tex4\nuniform highp sampler3D tex0,tex1; uniform sampler2D tex2,tex3,tex4;\n#define uNoise tex0\n"+
@@ -122,6 +122,7 @@ public:
         asked_=true;
         const bool ready=noise_.step(dev,instant_ ? 1<<30 : 6);
         turn(*p,f.dt);
+        raise(*p,f);
         const Vec blown=blow(*p,f);
         const Lens lens=Lens::of(f);
         p->air.prepare(dev,f,lens);
@@ -157,6 +158,8 @@ public:
     /// point; A: how hard it rains round the eye, a map of 120 km.
     static constexpr int kVeilWide=96, kVeilHigh=54;
     std::function<void()> veil;
+    /// Metres of the land around the eye over the radius, a mean of some tens of kilometres: clouds lie over it, not over the level of the sea.
+    std::function<double(const Frame&)> land;
 
     void blend(gfx::Device& dev, const Frame& f) override {
         Planet* p=find(f);
@@ -168,8 +171,13 @@ public:
         std::copy(p->lens.wide,p->lens.wide+4,v.lens); std::copy(p->lens.clip,p->lens.clip+4,v.clip); v.x=pack(p->lens.x); v.y=pack(p->lens.y); v.z=pack(p->lens.z); v.more.x=2*p->lens.wide[1]/float(f.height);
         dev.setUniforms(0,&v,sizeof(v)); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.draw(3);
         // The shafts in three slabs, each hidden by what stands before it: a tree near by is not veiled by the air behind it.
-        if (p->shafts) for (int i=2;i>=0;--i) {
-            v.more={p->slab[i],float(i),float(lines_),0}; shine_.use(dev); dev.setTexture(0,shafts_[std::size_t(3+i)]); dev.setTexture(1,f.groundDepth); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); }
+        // The nearest goes in parts: it was marched to the ground, which knows no trees and beasts, and all of it would lie over them.
+        if (p->shafts) {
+            shine_.use(dev); dev.setTexture(1,f.groundDepth);
+            const auto lay=[&](int i, float from, float to) { v.more={from,to,p->slab[1],0}; dev.setTexture(0,shafts_[std::size_t(3+i)]); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); };
+            lay(2,p->slab[2],0); lay(1,p->slab[1],0);
+            if (p->slab[1]>3000) lay(0,0,0); else { const float parts[]={0,50,200,600,p->slab[1]}; for (int k=3;k>=0;--k) lay(0,parts[k],parts[k+1]); }
+        }
     }
 
     /// A phone sees a sheet from afar: the programs of the clouds as bodies are made while it rests there, not in the flight.
@@ -200,7 +208,7 @@ public:
             if (p->strip<0) {
                 // Anew when the eye has left the middle, when the star has turned or the wind has changed the clouds by about half a texel.
                 const auto& c=p->cover; const double texel=2*half/S; const Vec on=up*p->sky.radius;
-                const bool same=p->covered && c.half==half && planet::length(on-c.mid)<half*.12 && planet::length(sun-c.sun)*4e3<texel*.3 && planet::length(p->way-c.way)<texel*.5 && c.sheet==p->worldAge;
+                const bool same=p->covered && c.half==half && planet::length(on-c.mid)<half*.12 && planet::length(sun-c.sun)*4e3<texel*.3 && planet::length(p->way-c.way)<texel*.5 && c.sheet==p->worldAge && std::fabs(double(c.block.deck.x)-p->sky.baseM)<60;
                 if (!same || instant_) {
                     auto& n=p->laid; n.sun=sun; n.half=half; n.way=p->way; n.sheet=p->worldAge; n.square=p->midAge;
                     n.x=planet::normalize(planet::cross(std::fabs(sun.y)>.99 ? Vec{1,0,0} : Vec{0,1,0},sun)); n.y=planet::cross(sun,n.x);
@@ -211,7 +219,7 @@ public:
             if (p->strip>=0) lay();
             if (p->covered) {
                 const auto& c=p->cover; const Vec d=f.eye-c.mid-(p->way-c.way);         // the wind has carried them on since
-                r.x=c.x; r.y=c.y; r.ox=planet::dot(d,c.x); r.oy=planet::dot(d,c.y); r.half=c.half; r.ratio=kWider; r.base=p->sky.baseM; r.thick=p->sky.topM-p->sky.baseM;
+                r.x=c.x; r.y=c.y; r.ox=planet::dot(d,c.x); r.oy=planet::dot(d,c.y); r.half=c.half; r.ratio=kWider; r.base=c.block.deck.x; r.thick=p->sky.topM-p->sky.baseM;
                 r.strength=(1-std::clamp((high/far-.7)/.35,0.,1.)); p->light=&air;
             }
         } else if (p && !wanted) { p->covered=false; p->strip=-1; }
@@ -254,6 +262,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
     struct Planet {
         CloudSky sky; CloudAir air; VolumePass pass; Block block{}; Lens lens;
         gfx::TextureHandle map, world, spare, near, next;
+        double low=1000, lift=0, liftTo=0, liftAge=1e9;  // low: the bottom of the layer over the sea; lift: how much higher it lies here
         Vec eye, way, rise, mid, midX, midY;            // way, rise: how far the wind has carried the shapes
         double pace=1, age=4e5, worldAge=0, midAge=0, two[4]={0,0,1,0}, nextAge=0, nextTwo[4]={0,0,1,0}, wide[2]={150e3,1200e3};
         int row=-1;                                     // of the next sheet of the whole planet, below 0: none is being drawn
@@ -358,6 +367,18 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
         p.turns=p.turned>=1 ? 0 : at; const double k=double(at)/steps; for (int i=0;i<4;++i) p.want[i]=std::lerp(p.wantFrom[i],p.wantTo[i],k); p.gyre=std::lerp(p.gyreFrom,p.gyreTo,k);
         p.stale=true; p.late=p.late || p.turned>=1; if (instant_) p.painted=p.middle=false;
     }
+    // The highlands lie higher than the bottom of the layer over the sea: without this one stood inside a cloud there. The whole
+    // layer goes up with the land, kOver above it, slowly while one travels; from orbit nothing of it is seen and it lies as given.
+    static constexpr double kOver=800;
+    void raise(Planet& p, const Frame& f) const {
+        const double high=planet::length(f.eye)-p.sky.radius; p.liftAge+=f.dt;
+        if (land && high<1.5e5) {
+            if (p.liftAge>.5) { p.liftAge=0; p.liftTo=std::max(0.,land(f)+kOver-p.low); }
+        } else p.liftTo=0;
+        const double u=std::clamp(std::log(std::max(high,1.)/2.5e4)/std::log(6.),0.,1.), want=p.liftTo*(1-u*u*(3-2*u));
+        p.lift=instant_ || !p.seen || std::fabs(want-p.lift)<.5 ? want : std::lerp(want,p.lift,std::exp(-double(f.dt)/2.5));
+        p.sky.topM+=p.low+p.lift-p.sky.baseM; p.sky.baseM=p.low+p.lift;
+    }
     static void block(Planet& p, const Frame& f) {
         Block& b=p.block; const CloudSky& s=p.sky;
         const double thick=std::clamp((s.topM-s.baseM)/12000,.35,2.0);
@@ -371,7 +392,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
         for (int j=0;j<6;++j) {
             const double period=j==3 || j==5 ? 25 : 1;          // a turned lattice repeats after 25 boxes
             const auto turn=[&](double v) { v/=w[j]*thick; return v-period*std::floor(v/period); };
-            const Vec q=f.eye-p.way-p.rise*(j==0 ? .35 : j==3 ? -.35 : 1.0);     // the two coarse ones pass through each other: heads swell and sink
+            const Vec q=f.eye-planet::normalize(f.eye)*p.lift-p.way-p.rise*(j==0 ? .35 : j==3 ? -.35 : 1.0);     // the two coarse ones pass through each other: heads swell and sink
             b.at[j]=pack({turn(q.x),turn(q.y),turn(q.z)});
         }
         const Vec sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z);
@@ -613,13 +634,15 @@ void main(){ ivec2 z=textureSize(tex0,0), i=ivec2(gl_FragCoord.xy); float e=look
 uniform sampler2D tex0; uniform highp sampler2D tex1; layout(location=0) out vec4 o;
 void main(){ vec2 z=vec2(textureSize(tex0,0)), q=vUv*z-.5, b=floor(q); q-=b; float e=1.-textureLod(tex1,vUv,0.).r, w=0.; vec4 c=vec4(0.);
   for(int k=0;k<4;k++){ ivec2 s=ivec2(k&1,k>>1), i=clamp(ivec2(b)+s,ivec2(0),ivec2(z)-1); vec2 m=mix(1.-q,q,vec2(s)); float l=1.-textureLod(tex1,(vec2(i)+.5)/z,0.).r, a=m.x*m.y*(abs(e-l)<=.12*max(e,l)?1.:.002)+1e-6; c+=texelFetch(tex0,i,0)*a; w+=a; }
-  c/=w; if(c.a<1e-5&&all(lessThan(abs(c.rgb),vec3(1e-6)))) discard;
+  c/=w; vec3 d=lensRay(vUv); float along=lensAlong(d);
+  if(uMore.y>0.){ float far=min(lensFar(e,along),uMore.z); if(far<=uMore.x) discard; c*=(min(far,uMore.y)-uMore.x)/far; }        // the share of the way that lies in this part
+  if(c.a<1e-5&&all(lessThan(abs(c.rgb),vec3(1e-6)))) discard;
 #if AIVERSE_HDR
   o=c;      // below 0 where the air loses light
 #else
   o=vec4(rtsEncodeScene(max(c.rgb,vec3(0.))),c.a);
 #endif
-  vec3 d=lensRay(vUv); gl_FragDepth=uMore.x<=0.?0.:lensDepth(uMore.x,lensAlong(d)); }
+  gl_FragDepth=uMore.x<=0.?0.:lensDepth(uMore.x,along); }
 )";
     // The same clouds as one sheet in the middle of the layer, for a phone: what the weather says about a place, lit by the star; where they rise
     // towards it they are bright, behind a higher neighbour they lie in its shade.
