@@ -157,16 +157,18 @@ public:
                 auto& to=by[v->kind]; if (std::find(to.begin(),to.end(),v)==to.end()) to.push_back(v); }
         }
         std::stable_partition(by[Vista::Cone].begin(),by[Vista::Cone].end(),[](const Vista* v) { return v->fire.awake; });      // one at work before those asleep
+        // A planet that is hot enough shows one at work, however rare they are on it.
+        if (auto& cones=by[Vista::Cone]; cones.empty() || !cones.front()->fire.awake) for (const auto& b:fires(12)) if (!ground_.planet().locked || b.place->at.x>.25) { cones.insert(cones.begin(),b.place); break; }
         std::vector<const Vista*> out;
         for (std::size_t round=0;round<8 && int(out.size())<count;++round) for (int k=1;k<Vista::kKinds && int(out.size())<count;++k) if (by[std::size_t(k)].size()>round) out.push_back(by[std::size_t(k)][round]);
         return out;
     }
-    /// Every volcano at work on the planet, `most` at the utmost, in an order that never changes: a sample of the planet, not all of it on a large one.
+    /// Every volcano at work on the planet, `most` at the utmost, in an order that never changes: a sample of the planet, not all of it on a large one, but never none where there is one.
     /// With the number of its square, by which burns() finds it again.
     struct Burning { std::uint32_t square; const Vista* place; };
     std::vector<Burning> fires(int most) const {
         std::vector<Burning> out; if (awakeShare(ground_.planet().heat)<=0) return out; const int m=1<<level_, all=6*m*m;
-        for (int k=0, looks=std::min(all,3000);k<looks && int(out.size())<most;++k) { const auto n=std::uint32_t(std::int64_t(k)*7919%all); if (const auto* v=burns(n)) out.push_back({n,v}); }
+        for (int k=0;k<all && (k<3000 || out.empty()) && int(out.size())<most;++k) { const auto n=std::uint32_t(std::int64_t(k)*7919%all); if (const auto* v=burns(n)) out.push_back({n,v}); }
         return out;
     }
     /// All of them within so many metres of a direction.
