@@ -93,7 +93,7 @@ window.GenesisFilms = async o => {
     e.innerHTML = go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join(''); at.spots.hidden = false;
   }
   // Pandora: its giant stands over longitude 0 for ever. Places: a wood on the other side, the shore from where the giant is seen a third of the way up.
-  const GLOW = { lat: 25, lon: -145 }, GIANT = { lat: 12, lon: -55, distance: 300, tilt: 105, heading: 95 };
+  const GLOW = { lat: 25, lon: -145 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 108, heading: 95 };
   // To the next noon of longitude 0, when the giant covers the star: a day there is 1.911 of ours. The real moment comes back when one leaves.
   let was = null;
   function noon(v) {

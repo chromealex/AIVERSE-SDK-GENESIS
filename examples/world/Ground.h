@@ -134,10 +134,11 @@ vec3 lifeGround(vec3 at,float grass,float trees,float crowns,float tone,float px
     vec3 c=lifeTone(0.38+0.40*tone)*crowns*trees*(0.040+0.030*tone);      // a wood of trees each with its dots, seen as one
     float floor_=max(grass*0.45,trees)*(1.0-crowns); if(floor_<=0.01)return c*dark;
     float wide=0.5+0.5*tone;
+    float patched=smoothstep(12.0,3.0,px); if(patched>0.0)wide=mix(wide,smoothstep(-0.12,0.60,yearNoise(at*0.0625,4)*0.6+yearNoise(at*0.25+3.0,16)*0.4)*1.15,patched);      // beds of moss some metres wide
 #ifdef NEAR
     float near=smoothstep(0.6,0.05,px); if(near>0.0){ float n=yearNoise(at*0.5,32)*0.6+yearNoise(at*2.0+7.0,128)*0.4, m=abs(yearNoise(at*8.0,512)), thread=smoothstep(0.16,0.02,m)*smoothstep(0.012,0.003,px); wide=mix(wide,smoothstep(0.02,0.55,n)*(0.35+2.2*thread),near); }
 #endif
-    return (c+lifeTone(0.30+0.65*wide)*wide*floor_*0.055)*dark;
+    return (c+lifeTone(0.42+0.55*wide)*(0.06+0.94*wide)*floor_*0.050)*dark;
 }
 // A phone takes its patches from the picture of the ground itself, dark places above zero: an octave of noise is eight hashes of whole numbers a pixel.
 float patches() { const vec3 w=vec3(0.3,0.59,0.11); vec3 fine=textureLod(tex2,v_uv,1.0).rgb,wide=textureLod(tex2,v_uv,4.0).rgb; return clamp(dot(wide*wide,w)/max(dot(fine*fine,w),0.002)-1.0,-1.0,1.0)*0.5; }
@@ -422,7 +423,7 @@ void main() {
     n=normalize(n);
     float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),shade=px<200.0?sunShadeOff(v_pos,up,0.1):1.0,open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
     vec3 c=base*(v_sun*mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,high)*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,high)*open);
-    if(aLife.x>0.0)c+=lifeDark(high)*(1.0-min(form.w>0.504?1.0:lake*2.0,1.0))*(lifeTone(0.38+0.8*patches)*cover*trees*(0.040+0.060*patches)+lifeTone(0.62+1.3*patches)*(0.5+patches)*max(grass*0.45,trees)*(1.0-cover)*0.055);      // lifeGround() of `land`
+    if(aLife.x>0.0)c+=lifeDark(high)*(1.0-min(form.w>0.504?1.0:lake*2.0,1.0))*(lifeTone(0.38+0.8*patches)*cover*trees*(0.040+0.060*patches)+lifeTone(0.70+1.1*patches)*(0.5+patches)*max(grass*0.45,trees)*(1.0-cover)*0.050);      // lifeGround() of `land`
 #ifdef SUNS
     c+=base*moreLight(v_pos,n,up,v,g_misc.z,0.1,1.0);
 #endif
