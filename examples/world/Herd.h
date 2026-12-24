@@ -471,7 +471,8 @@ void main(){
 in vec2 vUv; layout(location=0) out vec4 o; layout(std140) uniform U0 { vec4 l_unit; };
 void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y),0).xyz*l_unit.x, up=normalize(p+aEye.xyz), L, T; float r=length(p+aEye.xyz), mu=dot(up,aTo.xyz);
   if(q.x<2){ airThrough(normalize(p),length(p),L,T); o=vec4(q.x==0?L:T,1.0); }
-  else { vec2 open=q.x==2?cloudOpen(p):vec2(1.0,0.0); o=vec4((q.x==2?airSunAt(max(r,aSize.x),mu)*smoothstep(-0.02,0.05,mu)*(open.x+open.y):airSky(mu))*0.31830989,1.0); } }
+  else { vec2 open=cloudOpen(p); vec3 sun=airSunAt(max(r,aSize.x),mu)*smoothstep(-0.02,0.05,mu);      // half of what comes scattered from the clouds has no direction: it reaches into the shade of a crown, see cloudLit()
+    o=vec4((q.x==2?sun*(open.x+open.y*0.5):airSky(mu)+sun*open.y*0.5*max(mu,0.0))*0.31830989,1.0); } }
 )";
     Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_, error_; std::function<bool(int,Vec,double&)> height_; std::function<bool(Vec,double&,Vec*)> drawn_;
     std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;

@@ -8,7 +8,7 @@ namespace aiverse::genesis::creature::arbor {
 /// Natural colours, linear, with a little of the planet's own.
 struct Stain { V wood, grey, ridge, furrow, straw, moss, cord, hide; };
 inline Stain stain(const Genome& g) {
-    Stain o; o.wood=mix(V{.185,.120,.072},g.belly,.18); o.grey=mix(V{.165,.146,.120},g.belly,.08); o.ridge=mix(V{.205,.148,.108},g.base,.30); o.furrow=o.ridge*.26; o.straw=mix(V{.270,.198,.100},g.belly,.12); o.moss=mix(V{.050,.075,.016},g.mark,.25); o.cord={.215,.160,.092}; o.hide={.150,.088,.050}; return o;
+    Stain o; o.wood=mix(V{.185,.120,.072},g.belly,.18); o.grey=mix(V{.165,.146,.120},g.belly,.08); o.ridge=mix(V{.205,.148,.108},g.base,.30); o.furrow=o.ridge*.26; o.straw=mix(V{.370,.285,.160},g.belly,.10); o.moss=mix(V{.050,.075,.016},g.mark,.25); o.cord={.215,.160,.092}; o.hide={.150,.088,.050}; return o;
 }
 
 /// A place in the pictures with the height of what lies on it. x runs across (v), y along (u); both meet themselves at the ends.
@@ -80,7 +80,7 @@ inline Canvas painted(const Genome& g, int what, int kind, int w, int h) {
         for (auto& c:o.c) c=s.straw*.10; std::fill(o.z.begin(),o.z.end(),-.01f); const int courses=6, each=int(W/.0052f); const float step=H/courses;
         for (int j=courses-1;j>=0;--j) for (int i=0;i<each;++i) { const float x=(i+in(0,1))*W/each, L=in(.24,.42), low=j*step+in(-.035,.035)+.020f*std::sin(x*2*3.14159f/W*5+j*2)+.014f*std::sin(x*2*3.14159f/W*17+j*5), lean=in(-.045,.045)+.02f*std::sin(x*2*3.14159f/W*9+j), r=in(.0016,.0036), rise=in(.012,.030), bow=in(-.008,.008); const double pick=dice.roll(), old=.5+.5*tiled(j/6.f,x/W,7,6,own+80); V c=pick<.12 ? s.straw*.38 : pick<.30 ? mix(s.straw,V{.16,.15,.13},.75) : pick<.42 ? s.straw*1.35 : mix(s.straw,s.grey,.35*old); c=c*(in(.70,1.18)*(.80+.30*old));
                 o.lay(L,1,[&](float t, float& X, float& Y, float& Z, float& R) { X=x+lean*(1-t)+bow*std::sin(3.14f*t); Y=low+L*t; Z=rise*(1-t)*(1-t)+.002f; R=r*(1-.3f*t); },[&](float t, float d) { return c*((t<.03f ? 1.25 : 1)*(1-.22*d*d)*(.62+.38*soft01(1.f,.35f,t))); },.72f); }
-        o.each([&](int x, int y, std::size_t i) { const float u=U(y), v=Vv(x), m=soft01(.40f,.85f,fuzz(u,v,.5f,.3f,81)+.45f*fuzz(u,v,.08f,.06f,82)); if (m>0) { const float t=fuzz(u,v,.008f,.008f,83); o.c[i]=mix(o.c[i],s.moss*(1.1+.5*t),m*.55); o.z[i]+=m*.004f*(1+t); } });
+        o.each([&](int x, int y, std::size_t i) { const float u=U(y), v=Vv(x), m=soft01(.40f,.85f,fuzz(u,v,.5f,.3f,81)+.45f*fuzz(u,v,.08f,.06f,82)); if (m>0) { const float t=fuzz(u,v,.008f,.008f,83); o.c[i]=mix(o.c[i],s.moss*(1.3+.5*t),m*.26); o.z[i]+=m*.004f*(1+t); } });
       } break;
     case Leaf: o.each([&](int x, int y, std::size_t i) { const float u=U(y), v=Vv(x), mid=std::fabs(v-.5f)*2, side=v<.5f ? 1.f : 2.f, rib=soft01(.085f,.03f,mid), q=u*24-mid*3.2f+side*.5f, f=q-std::floor(q), vein=soft01(.13f,.02f,std::min(f,1-f)), hand=tiled(u,v,3,9,own+90), wide=tiled(u,v,2,4,own+91), cell=tiled(u,v,std::max(4,w/5),std::max(8,h/5),own+92), old=soft01(.45f,1.05f,u+.35f*hand+.25f*mid), bite=soft01(.72f,.80f,tiled(u,v,5,19,own+93));
             V c=mix(g.mark,V{.040,.085,.022},.42); if (kind) c=mix(c,mix(g.accent*.55,V{.10,.05,.02},.45),.8); c=c*(.92+.22*wide+.10*cell); c=mix(c,V{.17,.12,.035},.42*old); c=mix(c,c*1.5+V{.012,.015,.006},.36*vein); c=mix(c,mix(g.belly,V{.20,.22,.09},.6),.55*rib); c=mix(c,V{.075,.045,.022},.8*bite); o.c[i]=c; o.z[i]=.0012f*rib-.0010f*vein+.0004f*cell+.0016f*std::sin(3.14159f*f); o.rough[i]=float(.46+.18*old+.15*bite); }); break;
