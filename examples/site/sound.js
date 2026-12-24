@@ -143,7 +143,14 @@ function makePulsar({turn,wide}){
   if(!slow)return level(x,.1*Math.pow(clamp(200*turn,.05,1),.45));
   let top=0;for(const v of x)top=Math.max(top,Math.abs(v));for(let i=0;i<n;i++)x[i]*=.8/top;return x;
 }
-const MAKE={wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,thunder:makeThunder};
+// A clock on a planet beside a black hole: one knock a day of the Earth. A knock is a small block of wood struck: two tones that die in hundredths of a second, a click, a dull body; every second one is lower.
+function makeTick({period}){
+  const rnd=dice(37),knocks=2*Math.max(2,Math.round(11/period)),n=Math.round(knocks*period*RATE),x=new Float32Array(n);
+  for(let j=0;j<knocks;j++){const from=Math.round(j*period*RATE),low=j%2?.84:1,size=.92+.08*rnd();
+    for(let i=0;i<RATE*.35&&from+i<n;i++){const t=i/RATE,on=Math.min(1,i/9);x[from+i]+=size*on*(.62*Math.sin(TAU*1630*low*t)*Math.exp(-t/.016)+.3*Math.sin(TAU*2740*low*t)*Math.exp(-t/.008)+.42*Math.sin(TAU*212*low*t)*Math.exp(-t/.045)+.3*(rnd()*2-1)*Math.exp(-t/.0022));}}
+  let top=0;for(const v of x)top=Math.max(top,Math.abs(v));for(let i=0;i<n;i++)x[i]*=.8/top;return x;
+}
+const MAKE={tick:makeTick,wind:makeWind,waves:makeWaves,deep:makeDeep,star:makeStar,pulsar:makePulsar,hole:makeHole,rain:makeRain,thunder:makeThunder};
 
 // ---- the files: sound/*.mp3, cut by tools/site/sounds.py ------------------------------------------------------------
 const NASA='NASA/JPL-Caltech/LANL/CNES/CNRS/ISAE-Supaéro',IOWA='NASA, The University of Iowa, CC BY 4.0';
@@ -172,6 +179,8 @@ const HEARD={
 
 // The Earth's radio is heard where something receives it: beside a satellite, whole up to HEAR metres, gone at LOST.
 const HEAR=1e3,LOST=1e5,AFAR=dB(-8),beside=m=>{const k=clamp(Math.log(LOST/Math.max(m,1))/Math.log(LOST/HEAR),0,1);return k*k*(3-2*k);};
+// Seconds far away in one on the last steady orbit of a hole that turns so fast (Bardeen, Press, Teukolsky 1972): the same sum as for the clocks on the page, orbit() in world/fall.js.
+function slowed(a){const z=1+Math.cbrt((1-a)*(1+a))*(Math.cbrt(1+a)+Math.cbrt(1-a)),w=Math.sqrt(3*a*a+z*z),r=3+w-Math.sqrt((3-z)*(3+z+2*w)),q=Math.pow(r,-1.5);return (1+a*q)/Math.sqrt(1-3/r+2*a*q);}
 // ---- what sounds here ----------------------------------------------------------------------------------------------
 const times=x=>T.num(x,x<10?1:0),few=x=>{const n=Math.round(x);return x<10||n%10>1&&n%10<5&&(n%100<11||n%100>14);};      // «в 2,4 раза», «в 88 раз»
 // A star of world/neutrons.json: its turn is measured, the knock is worked out. `slower`: how many times slower the picture turns than the star.
@@ -213,6 +222,10 @@ function pick(w,s,choice){
     const known=WIND[w.id]===u?T('Скорость ветра у поверхности измеряли посадочные аппараты.'):w.set==='far'?T('Скорость ветра никто не измерял, взято {u} м/с.',{u:T.num(u)}):T('Взят ветер {u} м/с.',{u:T.num(u)});
     const rain=pours?[{make:'rain',with:{heavy:Math.pow(4,clamp(Math.round(Math.log(Math.max(sky.mmH,.3))/Math.log(4)),0,3)),low:methane?2.2:1},gain:dB(clamp(-13+7*Math.log10(Math.max(sky.mmH,.3)),-16,1)-clamp(h/90,0,22))*(1-sky.snow)}]:[];
     if(sky&&sky.tornado)rain.push({make:'wind',with:{cut:150,u:90},gain:dB(clamp(4-14*Math.log10(1+sky.tornado.km*1.5),-26,4))});      // the roar of a tornado: low and everywhere
+    if(s.wave&&s.wave.spin!=null){                      // Miller's planet: the clock over the sea, louder as the great wave comes, and the roar of the wave itself
+      const m=s.wave.metres,k=clamp(1-Math.log(Math.max(Math.abs(m)*(m<0?2.5:1),1200)/1200)/Math.log(25),0,1),period=86400/slowed(s.wave.spin),up=dB(-clamp(h/400,0,18));
+      return {key:'tick',kind:'model',title:T('Часы над водой'),text:T('Каждый удар это сутки на Земле, между ударами {t} с. Счёт тот же, что у часов на странице. Когда подходит волна, тиканье и гул громче. Мысль о таких часах из фильма, звук наш.',{t:T.num(period,1)}),
+        layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-7)},{make:'waves',with:waves(w,a,u),gain:dB(-4+fall)*up},{make:'wind',with:{cut:120,u:45},gain:dB(-34+34*k)*up},{make:'tick',with:{period:+period.toFixed(5)},gain:dB(-17+14*k)*up}]};}
     return {key:(sea?'sea':'wind')+(sky&&sky.tornado?':tornado':storm?':storm':pours?':rain':''),kind:'model',title:T(sky&&sky.tornado?'Смерч рядом':storm?'Гроза рядом':pours?'Дождь и ветер':sea?'Ветер и волны':'Ветер у поверхности'),text:T('Рассчитано по плотности и составу атмосферы, скорость звука здесь {c} м/с.',{c:T.num(a.speed)})+' '+known+(loud&&' '+loud)+(storm?' '+T('Гром приходит позже молнии: звук идёт сюда столько секунд, сколько нужно по скорости звука в этой атмосфере.'):''),speed:a.speed,
       layers:[{make:'wind',with:near(v),gain:dB(clamp(q*.35,-7,4)+fall-(sea?5:0))},...(sea?[{make:'waves',with:waves(w,a,u),gain:dB(-clamp(h/100,0,24)+fall)}]:[]),...rain]};
   }
@@ -238,12 +251,12 @@ const near=v=>{const q=x=>+Math.pow(2,Math.round(Math.log2(x)*2)/2).toPrecision(
 // What pick() has to know, from either viewer: the common scene (site/scene.js) or the older one, whose spacecraft are guests of a planet.
 // Beside a spacecraft the scene gives the distance to it for the altitude: the height over the ground comes from the viewer under it.
 function place(v){
-  const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;if(raw){s.fall=v.view.falling||null;s.slower=v.view.slower||0;}if(s.weather===undefined)s.weather=(raw?v.view.weather:v.weather)||null;
+  const s={...v.state()},parts=[v,v.live,v.stage].filter(Boolean),ground=parts.find(x=>x.bedAt!=null),raw=v.engine&&v.view&&v.view.state?v.view.state():null;if(raw){s.fall=v.view.falling||null;s.wave=v.view.wave||null;s.slower=v.view.slower||0;}if(s.weather===undefined)s.weather=(raw?v.view.weather:v.weather)||null;
   if(s.sea===undefined)s.sea=!!ground&&ground.bedAt<0;
   if(raw){const id=s.craft;s.craft=undefined;if(id){s.altitude=raw.altitude;if(!/^flight-/.test(id))s.craft=raw.distance;}return s;}
   const at=parts.find(x=>x.guest&&x.guest.held),g=at&&at.guest,c=g&&g.held;s.craft=c&&(c.group==='orbit'||c.live)&&at.cam?at.cam.dist*(g.unit||1):undefined;return s;
 }
-const api={pick,place,beside,hole,caught,air,wind,waves,star,pulsar,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
+const api={pick,place,beside,hole,caught,air,wind,waves,slowed,star,pulsar,make:MAKE,loop,RATE,FILES,KINDS,FASTER};
 if(typeof module!=='undefined'){module.exports=api;return;}
 window.GenesisSound=api;
 
@@ -252,7 +265,7 @@ const bar=document.querySelector('.explore#top nav.bar');if(!bar)return;
 const CSS=`.sound{position:relative;z-index:31;display:flex;align-items:center;gap:6px;pointer-events:auto;font-size:15px;line-height:1.2}.explore .bar:has(.sound-card:not([hidden])){z-index:9}
 .sound button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:0}.sound .turn{width:44px;display:grid;place-items:center}.sound .turn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .sound .turn[aria-pressed=false] .waves,.sound .turn[aria-pressed=true] .cross{display:none}.sound .tell{display:flex;align-items:center;gap:8px;max-width:min(30vw,380px);white-space:nowrap;color:#c5cfe4}.sound .tell[hidden]{display:none}.sound .tell:hover{color:#fff}
-.sound .tell b{font-weight:500;color:#fff}.sound .tell span{overflow:hidden;text-overflow:ellipsis}.sound .tell::after{content:"";flex:none;width:7px;height:7px;margin:-4px 4px 0 2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.sound .tell[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
+.sound .tell b{flex:none;font-weight:500;color:#fff}.sound .tell span{min-width:0;overflow:hidden;text-overflow:ellipsis}.sound .tell::after{content:"";flex:none;width:7px;height:7px;margin:-4px 4px 0 2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}.sound .tell[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
 .sound-card{position:absolute;right:0;top:calc(100% + 6px);width:360px;max-width:calc(100vw - 32px);padding:18px 20px 16px;border-radius:20px;color:#dfe6f4;background:var(--window);box-shadow:var(--rim),0 14px 44px #0006;-webkit-backdrop-filter:blur(22px) saturate(1.6);backdrop-filter:blur(22px) saturate(1.6);text-shadow:none;text-align:left}.sound-card[hidden]{display:none}
 .sound-card .kind{margin:0;color:var(--star,#ffd98a);font-size:14px}.sound-card h2{margin:4px 0 8px;font-size:21px;font-weight:500;line-height:1.15;letter-spacing:-.01em;color:#fff}.sound-card p{margin:0;line-height:1.42;text-wrap:pretty}
 .sound-card .which{display:flex;flex-wrap:wrap;gap:0 18px;margin-top:6px}.sound-card .which:empty{display:none}.sound-card .which button{border-bottom:1.5px solid #ffffff45;min-height:40px}.sound-card .which button[aria-pressed=true]{color:#fff;border-color:var(--star,#ffd98a)}

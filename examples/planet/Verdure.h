@@ -25,8 +25,8 @@ public:
     static constexpr double kReach=1500, kMost=200, kCell=10;       // metres round the camp; years; metres of the map of damp ground
     static constexpr double kWalk=8, kFloat=24, kSpore=16;          // metres a year: grass over land, seeds along the river, spores
     static constexpr double kRainThere=230;                         // mm a year where the crusts were counted
-    /// Shares of the ground, 0..1; furrow: across the beds, 0 between two of them.
-    struct Life { double crust=0, lichen=0, moss=0, grass=0, crop=0, furrow=1; };
+    /// Shares of the ground, 0..1; furrow: across the beds, 0 between two of them; ripe: how far the crop of this field has turned to straw.
+    struct Life { double crust=0, lichen=0, moss=0, grass=0, crop=0, furrow=1, ripe=0; };
 
     /// `rainMm`: of the planet. A ground that has a camp already comes back as it is.
     static std::unique_ptr<Surface> over(std::unique_ptr<Surface> ground, double lat, double lon, double rainMm) {
@@ -56,7 +56,8 @@ public:
         const int w=n+3; for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
             const Vec d=tile.at(double(i-1)/n,double(j-1)/n); const double x=dot(d,east_)*R_, y=dot(d,north_)*R_; if (x*x+y*y>=kReach*kReach || dot(d,up_)<0) continue;
             const int a=std::clamp(i,1,w-2), b=std::clamp(j,1,w-2); const double* q=height+b*w+a; Cover& c=cover[j*w+i]; if (c.lake>127 || c.ice>127) continue;
-            paint(at(x,y,std::hypot(q[1]-q[-1],q[w]-q[-w])/(2*step),step),x,y,step,c);
+            Life l=at(x,y,std::hypot(q[1]-q[-1],q[w]-q[-w])/(2*step),step);
+            paint(strewn(l,x,y,step),x,y,step,c);
         }
     }
     /// What lives x metres east and y north of the camp on a slope; `step`: what the asker can tell apart.
@@ -134,20 +135,36 @@ private:
     }
     void field(double x, double y, double step, Life& o) const {
         const Damp& m=damp(); if (m.nearest>kReach) return; const double u=x*m.to[0]+y*m.to[1], v=y*m.to[0]-x*m.to[1];
-        for (int k=0, n=fields(years_);k<n;++k) { const auto p=m.beds[std::size_t(k)]; const double a=std::fabs(u-p[0]), b=std::fabs(v-p[1]), in=std::min(kWide/2-a,kLong/2-b); if (in<=0) continue;
+        for (int k=0, n=fields(years_);k<n;++k) { const auto p=m.beds[std::size_t(k)]; const double a=std::fabs(u-p[0]), b=std::fabs(v-p[1]), e=kWide/2-a, g=kLong/2-b; if (e<=0 || g<=0) continue;
+            // Dug by hand: corners are round, and the edge wanders by a metre and a half.
+            const double round=e<4 && g<4 ? 4-std::hypot(4-e,4-g) : std::min(e,g), in=round-1.3*cloud(x/3.7,y/3.7,13)-.5*cloud(x/.8,y/.8,14); if (in<=0) return;
             const double edge=std::min(in/.4,1.), age=years_-(k<1 ? 1 : k/.45), full=ramp(-.2,1.5,age)*(.92-.25*cloud(x/5,y/5,11)), row=std::fabs(u/kBed-std::floor(u/kBed)-.5)*2;       // 0 in the middle of a bed
-            const double sharp=ramp(.8,.3,step), bed=sharp*ramp(.72,.52,row)+(1-sharp)*.78; o.crop=std::max(o.crop,edge*full*bed); o.furrow=1-edge*(1-bed); o.grass*=1-edge; o.crust*=1-edge; o.lichen*=1-edge; o.moss*=1-edge; return; }
+            const double sharp=ramp(.8,.3,step), bed=sharp*ramp(.72,.52,row)+(1-sharp)*.78; o.crop=std::max(o.crop,edge*full*bed); o.furrow=1-edge*(1-bed); o.ripe=ramp(.35,.95,cloud(k*3.7+.5,k*1.9+.5,17)*.8+.3*cloud(x/6,y/6,18)); o.grass*=1-edge; o.crust*=1-edge; o.lichen*=1-edge; o.moss*=1-edge; return; }
     }
-    void paint(const Life& l, double x, double y, double step, Cover& c) const {
+    /// A share of the ground as plants cover it: seen from afar a mean, nearby in patches that thin out over a hand's breadth
+    /// (`soft`), their edges torn down to centimetres.
+    static double patch(double share, double x, double y, double step, std::uint32_t s, double soft=.05) {
+        if (share<=.002 || share>=.998) return share;
+        static constexpr double size[5]={2.9,.93,.31,.105,.034}, much[5]={.42,.28,.16,.09,.05}; double sum=0, seen=0, lost=0;
+        for (int k=0;k<5;++k) { const double on=ramp(1.6,3.2,size[k]/step), u=x*.8+y*.6*(k&1 ? -1 : 1), v=y*.8-x*.6*(k&1 ? -1 : 1); sum+=much[k]*(on>0 ? on*(cloud(u/size[k],v/size[k],s+std::uint32_t(k))-.5) : 0); seen+=much[k]*on; lost+=much[k]*much[k]*(1-on); }
+        if (seen<=0) return share;
+        const double line=.125*std::log((1-share)/share)/1.7, wide=soft+.30*std::sqrt(lost); return share+(ramp(line-wide,line+wide,sum)-share)*std::min(seen/.42,1.);
+    }
+    /// Plants stand among the pebbles, they do not dye them.
+    static Life strewn(Life l, double x, double y, double step) {
+        l.grass=patch(l.grass,x,y,step,41); l.moss=patch(l.moss,x,y,step,51)*(1-l.grass); l.lichen=patch(l.lichen*.8,x,y,step,61); l.crust=std::max(patch(l.crust,x,y,step,71,.13)*(1-.55*ramp(.5,.05,step)),0.); return l;
+    }
+    void paint(Life l, double x, double y, double step, Cover& c) const {
+        if (c.shoal) { const double dry=1-c.shoal/255.; l.crust*=dry; l.lichen*=dry; l.moss*=dry; l.grass*=dry; }        // a flood takes what roots on the bars of a river
         if (l.crust+l.moss+l.grass+l.crop<=.003 && l.furrow>=1) return;
         const auto lin=[](std::uint8_t b) { const double q=b/255.; return q*q; }; double k[3]={lin(c.color[0]),lin(c.color[1]),lin(c.color[2])};
         const double bare=1-c.snow/255., tone=.82+.36*(cloud(x/1.7,y/1.7,21)*ramp(2,.5,step)+.5*(1-ramp(2,.5,step))), rock=c.rock/255.;
         const auto lay=[&](const double (&to)[3], double share) { share=std::clamp(share*bare,0.,1.); for (int i=0;i<3;++i) k[i]+=(to[i]*tone-k[i])*share; };
         if (l.furrow<1) { const double soil[3]={k[0]*.45,k[1]*.42,k[2]*.40}; lay(soil,(1-l.furrow)*.9); }                 // wet furrows between the beds
-        const double dark[3]={k[0]*.42+.010,k[1]*.50+.012,k[2]*.50+.009}, pale[3]={.27,.28,.19}, rust[3]={.23,.14,.050}, moss[3]={.050,.078,.016}, blade[3]={.050,.094,.022}, crop[3]={.032,.092,.016};
+        std::copy(c.color,c.color+3,c.stone); const double dark[3]={k[0]*.45+.010,k[1]*.48+.009,k[2]*.50+.008}, pale[3]={.27,.27,.21}, rust[3]={.23,.14,.050}, moss[3]={.050,.078,.016}, thirst=l.grass>.02 ? .60*(1-ramp(.1,.8,damp().at(x,y)[0]))*(.6+.8*cloud(x/3.3,y/3.3,29)) : 0, blade[3]={.052+.090*thirst,.088+.045*thirst,.022+.028*thirst}, crop[3]={.040+.150*l.ripe,.088+.036*l.ripe,.018+.024*l.ripe};
         lay(dark,l.crust*.75); lay(cloud(x/2.7,y/2.7,23)>.72 ? rust : pale,l.lichen*(.55+.45*rock)); lay(moss,l.moss); lay(blade,(1-(1-l.grass)*(1-l.grass))*.94); lay(crop,l.crop*.95);
         for (int i=0;i<3;++i) c.color[i]=std::uint8_t(std::sqrt(std::clamp(k[i],0.,1.))*255+.5);
-        const double green=std::max(l.grass,l.crop)*bare, all=std::clamp(green+l.moss*.8+l.crust*.35,0.,1.); const auto less=[&](std::uint8_t& v, double s) { v=std::uint8_t(v*(1-s)+.5); };
+        const double green=std::max({l.grass,l.crop,.95*l.moss})*bare, all=std::clamp(green+l.crust*.2,0.,1.); const auto less=[&](std::uint8_t& v, double s) { v=std::uint8_t(v*(1-s)+.5); };
         less(c.sand,all); less(c.rock,green); less(c.soil,green*.5); c.grass=std::uint8_t(std::max(double(c.grass),255*green)+.5);
         if (l.grass>.1) { const double w=damp().at(x,y)[0]; c.wet=std::uint8_t(std::max(double(c.wet),std::clamp(110+95*w,0.,225.)*ramp(.45,.9,w))+.5); }
     }
