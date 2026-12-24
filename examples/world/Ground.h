@@ -101,47 +101,59 @@ float yearHash(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=
 // wrap: cells after which it repeats, a power of two.
 float yearNoise(vec3 p,int wrap) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(k); wrap-=1;
     return mix(mix(mix(yearHash((i)&wrap),yearHash((i+ivec3(1,0,0))&wrap),f.x),mix(yearHash((i+ivec3(0,1,0))&wrap),yearHash((i+ivec3(1,1,0))&wrap),f.x),f.y),mix(mix(yearHash((i+ivec3(0,0,1))&wrap),yearHash((i+ivec3(1,0,1))&wrap),f.x),mix(yearHash((i+ivec3(0,1,1))&wrap),yearHash((i+ivec3(1,1,1))&wrap),f.x),f.y),f.z); }
+// The same with its gradient.
+vec4 cragNoise(vec3 p,int wrap) { vec3 k=floor(p),f=p-k,u=f*f*(3.0-2.0*f),du=6.0*f*(1.0-f); ivec3 i=ivec3(k); wrap-=1;
+    float a=yearHash(i&wrap),b=yearHash((i+ivec3(1,0,0))&wrap),c=yearHash((i+ivec3(0,1,0))&wrap),d=yearHash((i+ivec3(1,1,0))&wrap),e=yearHash((i+ivec3(0,0,1))&wrap),g=yearHash((i+ivec3(1,0,1))&wrap),h=yearHash((i+ivec3(0,1,1))&wrap),o=yearHash((i+ivec3(1,1,1))&wrap);
+    float xy=a-b-c+d,yz=a-c-e+h,zx=a-b-e+g,all=b+c-a-d+e-g-h+o;
+    return vec4(a+(b-a)*u.x+(c-a)*u.y+(e-a)*u.z+xy*u.x*u.y+yz*u.y*u.z+zx*u.z*u.x+all*u.x*u.y*u.z,du*(vec3(b-a,c-a,e-a)+u.yzx*vec3(xy,yz,zx)+u.zxy*vec3(zx,xy,yz)+all*u.yzx*u.zxy)); }
+// Numbers with their gradients: x the number, yzw how it grows along the axes of the body.
+vec4 cragStep(float a,float b,vec4 x) { float t=clamp((x.x-a)/(b-a),0.0,1.0); return vec4(t*t*(3.0-2.0*t),x.yzw*(6.0*t*(1.0-t)/(b-a))); }
+vec4 cragBoth(vec4 a,vec4 b) { return vec4(a.x*b.x,a.x*b.yzw+b.x*a.yzw); }
+vec4 cragAbs(vec4 a) { return a.x<0.0?-a:a; }
 // A steep side. The pictures of a tile lie flat, so on a wall one texel is drawn out over metres of it: stripes, folds like those of a curtain, snow that ends in teeth.
 // There only their mean stays, and the rock is worked out in space: beds with a ledge under each, joints that go through one bed and miss the next, rubble at the foot, snow
 // where a ledge holds it. at: metres on the lattice of 4096 m, turned with the body; z: height, metres; mean: colour and snow of the ground over several texels, lie: its upright.
 // bare: how little of it is overgrown, for a meadow lies whole on a slope where it can hold. h: how far the rock stands out. A scale is worked out only where a pixel can show it, three or four at a time.
-void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,float px,inout vec3 raw,inout float snow,inout vec3 n) {
-    float steep=1.0-dot(lie,up),foot=smoothstep(0.05,0.13,max(steep,0.7*(1.0-dot(n,up)))),wall=smoothstep(0.18,0.38,max(steep,0.8*(1.0-dot(n,up)))),sheer=0.25+0.75*smoothstep(0.26,0.52,steep);
+// A trace of snow in the mean is no snow: noise alone must not lift it to white, or slopes of the tropics lie under white rags. The slope of h comes from its gradient and not from the pixel beside: under the lens a pixel is no wider than the last digit of a height, and every such digit was a dash.
+void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,float px,mat3 turn,inout vec3 raw,inout float snow,inout vec3 n) {
+    float steep=1.0-dot(lie,up),foot=smoothstep(0.12,0.26,max(steep,0.5*(1.0-dot(n,up)))),wall=smoothstep(0.20,0.40,max(steep,0.8*(1.0-dot(n,up)))),sheer=0.25+0.75*smoothstep(0.26,0.52,steep);
     wall*=mix(bare,1.0,smoothstep(0.34,0.50,steep));
-    vec3 dx=dFdx(v_pos)*g_offset.w,dy=dFdy(v_pos)*g_offset.w; if(foot<=0.0)return;
-    float h=0.0,tone=0.0,hold=0.0,a,slow=yearNoise(at*0.0078125,32),bent=slow*0.9,thick=88.0,far=96.0,last=0.0; vec3 level=at-rise*z*0.8;      // drawn out down the wall
+    if(foot<=0.0)return;
+    vec4 h=vec4(0.0),slow=cragNoise(at*0.0078125,32)*vec4(1.0,vec3(0.0078125)),bent=slow*0.9,fray=vec4(0.0); float tone=0.0,hold=0.0,a,thick=88.0,far=96.0,last=0.0,grit=0.0; vec3 level=at-rise*z*0.8;      // drawn out down the wall
 #if defined(ICE_LEAN)||defined(LAND_FAR)
     const int kBeds=2;
 #else
     const int kBeds=4;
 #endif
-    float fray=px<12.0?yearNoise(at.zxy*0.125+5.0,512)*smoothstep(12.0,5.0,px):0.0,grit=0.0;
-    a=smoothstep(2.0,0.7,px); if(a>0.0){ float q=yearNoise(at.zxy*0.5+9.0,2048); grit+=a*q; fray+=0.6*grit; h+=a*0.20*(0.5-abs(q)); tone+=a*0.20*(0.35-abs(q)); }
-    h+=0.7*fray; tone+=0.16*fray;
+    if(px<12.0){ vec4 q=cragNoise(at.zxy*0.125+5.0,512); fray=smoothstep(12.0,5.0,px)*vec4(q.x,q.zwy*0.125); }
+    a=smoothstep(2.0,0.7,px); if(a>0.0){ vec4 q=cragNoise(at.zxy*0.5+9.0,2048); q=vec4(q.x,q.zwy*0.5); grit+=a*q.x; fray+=0.6*a*q; h-=a*0.20*cragAbs(q); tone+=a*0.20*(0.35-abs(q.x)); }
+    h+=0.7*fray; tone+=0.16*fray.x;
     for(int k=0;k<kBeds;++k) {
         a=smoothstep(far*0.30,far*0.08,px)*wall*smoothstep(thick*0.0004,thick*0.0016,px+0.02)*(k==0?1.0:0.25+0.75*smoothstep(-0.35,0.25,last));
         if(a>0.0) {
-            float s=z/thick+bent+float(k)*0.37+fray*0.9/thick; s+=0.36*sin(s*2.4+float(k)); float b=floor(s),f=s-b; ivec3 id=ivec3(int(b),k,7); float one=yearHash(id),next=yearHash(id+ivec3(1,0,0)),wide=clamp(px/thick*1.6,0.10,0.45),lip=smoothstep(1.0-2.4*wide,1.0-0.2*wide,f);
-            float w=1.0/exp2(float(6-2*k)),c=yearNoise(level.yzx*w+vec3(one,-one,one)*0.45,int(4096.0*w)),crack=1.0-smoothstep(0.0,(k==0?0.018:0.045)+px/thick*1.5,abs(c+0.10*fray)),many=smoothstep(0.0,0.7,bent*0.7+one*0.6)*smoothstep(-0.45,0.15,c),edge=smoothstep(0.0,wide,f)*smoothstep(1.0,1.0-wide,f); c*=edge; crack*=edge;
+            vec4 s=vec4(z,rise)/thick+bent+fray*(0.9/thick); s.x+=float(k)*0.37; float bow=s.x*2.4+float(k); s=vec4(s.x+0.36*sin(bow),s.yzw*(1.0+0.864*cos(bow))); float b=floor(s.x); s.x-=b;
+            ivec3 id=ivec3(int(b),k,7); float one=yearHash(id),next=yearHash(id+ivec3(1,0,0)),wide=clamp(px/thick*1.6,0.10,0.45); vec4 lip=cragStep(1.0-2.4*wide,1.0-0.2*wide,s);
+            float w=1.0/exp2(float(6-2*k)); vec4 c=cragNoise(level.yzx*w+vec3(one,-one,one)*0.45,int(4096.0*w)); c.yzw=c.wyz*w; c.yzw-=0.8*rise*dot(rise,c.yzw);
+            vec4 crack=vec4(1.0,vec3(0.0))-cragStep(0.0,(k==0?0.018:0.045)+px/thick*1.5,cragAbs(c+0.10*fray)),edge=cragBoth(cragStep(0.0,wide,s),cragStep(1.0,1.0-wide,s));
+            float many=smoothstep(0.0,0.7,bent.x*0.7+one*0.6)*smoothstep(-0.45,0.15,c.x); c=cragBoth(c,edge); crack=cragBoth(crack,edge);
             if(k==0)crack*=0.35+0.65*smoothstep(0.02,0.30,px);      // close by, the widest joint is no black road
-            h+=a*thick*(0.045*mix(one,next,lip)+0.170*c-0.050*sheer*crack);
-            tone+=a*(0.09*mix(one,next,lip)-0.52*crack*sheer*smoothstep(-0.7,0.5,next)-0.30*many*smoothstep(1.0-0.9*wide,1.0-0.1*wide,f)*smoothstep(-0.2,0.4,one-next)+0.26*c);
-            hold+=a*many*0.75*smoothstep(0.30,0.02,f)*smoothstep(-0.3,0.3,one-next)*smoothstep(-0.10,0.35,c);
-            last=c; bent=c*0.55+slow*0.8;
+            h+=a*thick*(0.045*(next-one)*lip+0.170*c-0.050*sheer*crack);
+            tone+=a*(0.09*mix(one,next,lip.x)-0.52*crack.x*sheer*smoothstep(-0.7,0.5,next)-0.30*many*smoothstep(1.0-0.9*wide,1.0-0.1*wide,s.x)*smoothstep(-0.2,0.4,one-next)+0.26*c.x);
+            hold+=a*many*0.75*smoothstep(0.30,0.02,s.x)*smoothstep(-0.3,0.3,one-next)*smoothstep(-0.10,0.35,c.x);
+            last=c.x; bent=c*0.55+slow*0.8;
         }
         thick*=0.25; far*=0.25;
     }
 #if !defined(ICE_LEAN)&&!defined(LAND_FAR)
-    a=smoothstep(0.40,0.12,px); if(a>0.0){ float q=yearNoise(at.yzx*4.0+1.0,16384); grit+=a*0.5*q; h+=a*0.05*(0.5-abs(q)); tone+=a*0.22*(0.35-abs(q)); }
+    a=smoothstep(0.40,0.12,px); if(a>0.0){ vec4 q=cragNoise(at.yzx*4.0+1.0,16384); q=vec4(q.x,q.wyz*4.0); grit+=a*0.5*q.x; h-=a*0.05*cragAbs(q); tone+=a*0.22*(0.35-abs(q.x)); }
 #endif
-    a=smoothstep(9.0,3.0,px)*(1.0-wall); float block=0.0; if(a>0.0){ float q=yearNoise(at*0.25,1024); block=a*smoothstep(0.05,0.40,q); h+=a*1.1*max(q,0.0); tone+=block*0.25*q; }      // what has fallen lies at the foot
+    a=smoothstep(9.0,3.0,px)*(1.0-wall); float block=0.0; if(a>0.0){ vec4 q=cragNoise(at*0.25,1024); q.yzw*=0.25; block=a*smoothstep(0.05,0.40,q.x); if(q.x>0.0)h+=a*2.2*vec4(q.x*q.x*0.5,q.x*q.yzw); tone+=block*0.25*q.x; }      // what has fallen lies at the foot
     const vec3 kWhite=vec3(0.80,0.83,0.87);
     vec3 rock=max((mean.rgb-kWhite*mean.a*0.9)/max(1.0-mean.a*0.9,0.12),vec3(0.02)); rock=mix(vec3(0.14,0.137,0.13),rock,smoothstep(0.85,0.55,mean.a)); rock=mix(rock,vec3(dot(rock,vec3(0.3,0.59,0.11)))*vec3(1.06,1.0,0.92),0.35);
-    float lies=mean.a*(1.0-0.75*wall)+hold*smoothstep(0.02,0.25,mean.a)*0.9+(0.30*slow+0.45*grit)*step(0.004,mean.a)-0.42*block,soft=0.05+0.10*smoothstep(1.0,8.0,px),white=smoothstep(0.42-soft,0.42+soft,lies);
+    float lies=mean.a*(1.0-0.75*wall)+hold*smoothstep(0.08,0.30,mean.a)*0.9+(0.30*slow.x+0.45*grit)*smoothstep(0.05,0.35,mean.a)-0.42*block,soft=0.05+0.10*smoothstep(1.0,8.0,px),white=smoothstep(0.42-soft,0.42+soft,lies);
     raw=mix(raw,mix(mix(raw,rock,max(wall,snow))*max(1.0+tone,0.32),kWhite,white),foot); snow=mix(snow,white,foot);
-    vec3 m=normalize(mix(n,lie,0.7*foot)); h*=1.0-0.8*white;
-    vec3 r1=cross(dy,m),r2=cross(m,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); float l=length(g)/max(abs(det),1e-9); g*=min(1.0,1.1/max(l,1e-6));
-    if(abs(det)>1e-9)n=normalize(mix(m,normalize(abs(det)*m-g),foot));
+    vec3 m=normalize(mix(n,lie,0.7*foot)),g=turn*h.yzw*(g_offset.w*(1.0-0.8*white)); g-=m*dot(g,m); g*=min(1.0,1.1/max(length(g),1e-6));
+    n=normalize(mix(m,normalize(m-g),foot));
     float most=max(dot(m,aTo.xyz)*2.5+0.12,0.0),over=dot(n,aTo.xyz)-most; if(over>0.0)n=normalize(n-aTo.xyz*over*foot);      // no crack of a wall that lies in its own shadow is lit
 }
 #endif
@@ -264,7 +276,7 @@ void main() {
       if(form.w<0.504||v_sea<0.0)
 #endif
       { vec4 mean=textureLod(tex2,v_uv,deep); mean.rgb*=mean.rgb; vec2 l=(textureLod(tex1,v_uv,deep).xy*(255.0/254.0)*2.0-1.0)*g_across.w; vec3 way=v_pos*g_offset.w;
-        cragged(1.0-0.9*clamp(max(kind.a,form.z),0.0,1.0),g_cliff.xyz+way*turn*g_offset.w,normalize(up*turn),g_cliff.w+dot(way,normalize(aEye.xyz))+0.5*dot(way,way)/g_centre.w,up,mean,normalize(a*l.x+b*l.y+up*sqrt(max(0.05,1.0-dot(l,l)))),px,raw,look.a,n); } }
+        cragged(1.0-0.9*clamp(max(kind.a,form.z),0.0,1.0),g_cliff.xyz+way*turn*g_offset.w,normalize(up*turn),g_cliff.w+dot(way,normalize(aEye.xyz))+0.5*dot(way,way)/g_centre.w,up,mean,normalize(a*l.x+b*l.y+up*sqrt(max(0.05,1.0-dot(l,l)))),px,turn,raw,look.a,n); } }
     vec3 crowns=normalize(n*turn);
     if(g_misc.w>1.5)woodTone=clamp(raw/vec3(0.0325,0.0482,0.0222),0.35,2.5);      // kCrown of Sheet.h
     float crownsFar=form.z,white=0.0;
@@ -482,7 +494,7 @@ void main() {
 #ifndef ORBIT
     if(px<30.0&&dot(n,up)<0.97&&(form.w<0.504||v_sea<0.0||g_turn[1].w>0.5)) {      // steep rock, as in `land`
         vec4 mean=textureLod(tex2,v_uv,max(lod+1.0,2.6)); mean.rgb*=mean.rgb; vec2 l=(textureLod(tex1,v_uv,max(lod+1.0,2.6)).xy*(255.0/254.0)*2.0-1.0)*g_across.w; vec3 way=v_pos*g_offset.w,rock=raw,lies=n; float snow=look.a; mat3 turn=mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz);
-        cragged(1.0-0.9*max(grass,trees),g_cliff.xyz+way*turn*g_offset.w,normalize(up*turn),g_cliff.w+dot(way,normalize(aEye.xyz))+0.5*dot(way,way)/g_centre.w,up,mean,normalize(a*l.x+b*l.y+up*sqrt(max(0.05,1.0-dot(l,l)))),px,rock,snow,lies); raw=rock; n=lies;
+        cragged(1.0-0.9*max(grass,trees),g_cliff.xyz+way*turn*g_offset.w,normalize(up*turn),g_cliff.w+dot(way,normalize(aEye.xyz))+0.5*dot(way,way)/g_centre.w,up,mean,normalize(a*l.x+b*l.y+up*sqrt(max(0.05,1.0-dot(l,l)))),px,turn,rock,snow,lies); raw=rock; n=lies;
     }
 #endif
     float mean=max(dot(wide,w),0.004); mediump float patches=clamp(mean/max(dot(raw,w),0.002)-1.0,-1.0,1.0)*0.5;      // dark places above zero
