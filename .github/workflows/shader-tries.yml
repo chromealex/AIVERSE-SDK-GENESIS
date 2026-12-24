@@ -1,29 +1,15 @@
 name: Shader tries
-on: { push: { branches: ['claude/project-thread-96xe60'], paths: ['tools/bench/tmp/run.txt'] } }
+on: { push: { branches: ['claude/project-thread-96xe60'], paths: ['tools/bench/tmp/var.json.gz'] } }
 permissions: { contents: read }
 jobs:
   open:
-    name: ${{ matrix.browser }} ${{ matrix.tour }} ${{ matrix.more }}
+    name: part ${{ matrix.part }}
     runs-on: windows-latest
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { browser: msedge, tour: 'venus@8:13.165:32.12 wait@20 still@25 ' }
-          - { browser: msedge, tour: 'moon@5 wait@20 still@25 ' }
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5] } }
     steps:
       - uses: actions/checkout@v4
-        with: { path: tools, sparse-checkout: tools/bench }
-      - uses: actions/checkout@v4
-        with: { path: site, ref: 30da207749d6f373fdd30fd449779b67d05fcc00 }
+        with: { sparse-checkout: tools/bench }
       - run: npm install --no-save playwright
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
-      - shell: pwsh
-        env: { TOUR: '${{ matrix.tour }}', VIEW: '320x180' }
-        run: |
-          Copy-Item tools/tools/bench/tmp/world.js site/world/world.js -Force
-          Start-Process python -ArgumentList 'tools/tools/bench/windows_serve.py','site','8010' -WindowStyle Hidden
-          Start-Sleep 4
-          node tools/tools/bench/tmp/ws.mjs 'http://localhost:8010/?grains=1${{ matrix.more }}' ${{ matrix.browser }} 45 out
-          exit $LASTEXITCODE
+      - run: node tools/bench/tmp/var.mjs ${{ matrix.part }} 6 8011
