@@ -6,11 +6,14 @@
 // ALTITUDE_M: above the ground. PITCH: degrees above the horizon, -90 looks down. SUN_ELEVATION at that place.
 #include "Forest.h"
 #include <EGL/egl.h>
+#include <GLES3/gl3.h>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <thread>
 #define STB_IMAGE_IMPLEMENTATION
 #include "third_party/stb/stb_image.h"
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -74,7 +77,11 @@ int main(int argc, char** argv) {
     Image life(maps+"life.jpg"), soil(maps+"ground.jpg");
     int size=0; const std::string packed=file(maps+"height.bin"); char* relief=stbi_zlib_decode_malloc(packed.data(),int(packed.size()),&size);
     const int width=int(number("width",2048)); if (!life.p || !soil.p || size!=width*width) { std::fprintf(stderr,"no maps in %s\n",maps.c_str()); return 1; }
-    const auto surface=gp::open({text,width,width/2,reinterpret_cast<std::uint8_t*>(relief),life.view(),soil.view(),{},{}}); std::free(relief);
+    // A ground has notes of its own while it works, so every thread has one.
+    const auto open=[&] { return gp::open({text,width,width/2,reinterpret_cast<std::uint8_t*>(relief),life.view(),soil.view(),{},{}}); };
+    std::vector<decltype(open())> grounds(std::max(1u,std::thread::hardware_concurrency()));
+    const auto share=[&](std::size_t n, auto&& work) { std::atomic<std::size_t> next{0}; std::vector<std::thread> hands; for (auto& g:grounds) hands.emplace_back([&,mine=&g] { if (!*mine) *mine=open(); for (std::size_t i;(i=next++)<n;) work(**mine,i); }); for (auto& h:hands) h.join(); };
+    const auto surface=open();
     if (!surface) { std::fprintf(stderr,"no ground in %s\n",maps.c_str()); return 1; }
     const gp::Surface& ground=*surface;
     const auto canopy=text.find("\"canopy\":{"); if (canopy==std::string::npos) { std::fprintf(stderr,"no trees grow there\n"); return 1; }
@@ -98,7 +105,10 @@ int main(int argc, char** argv) {
     gw::ForestLight light; light.shade=kShade; light.bind=[&](gfx::Device& d, int) { d.setTexture(0,shadowMap); d.setUniforms(1,sunView.m,sizeof sunView.m); };
 
     dev->beginFrame(f.width,f.height);
-    gw::ForestQuality quality; if (argc>13) for (int i=0;i<3;++i) quality.models[i]=std::atoi(argv[13])<=i ? 60 : 0;
+    gw::ForestQuality quality=std::getenv("PHONE") ? gw::ForestQuality::phone() : gw::ForestQuality{}; if (argc>13) for (int i=0;i<3;++i) quality.models[i]=std::atoi(argv[13])<=i ? 60 : 0;
+    if (const char* q=std::getenv("MODELS")) for (auto& m:quality.models) { m*=std::atof(q); if (m<=0) quality.few=0; }      // to weigh the parts
+    if (const char* q=std::getenv("STANDS")) for (auto& m:quality.stands) m*=std::atof(q);
+    if (const char* q=std::getenv("CARDS")) quality.cards=std::atof(q);
     gw::Forest forest(light,quality); forest.instant(true); forest.shadowReach(shadow);
     if (!forest.init(*dev)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
     for (const auto& k:plan.wood.kinds) {
@@ -114,26 +124,32 @@ int main(int argc, char** argv) {
     gw::Air year; if (const char* y=std::getenv("YEAR")) std::sscanf(y,"%f,%f,%f,%f",&year.block.season.x,&year.block.season.y,&year.block.season.z,&year.block.season.w); forest.light(0,year);      // snow, withered grass, fallen leaves, yellow ones
     std::printf("models %.1f s, ",clock());
     std::size_t planted=0, tiles=0;
-    std::vector<std::uint8_t> bytes; std::vector<gw::Want> wants;
-    for (;;) { forest.prepare(*dev,f); wants.clear(); forest.wants(wants); if (wants.empty()) break; for (const auto& q:wants) { bytes.clear(); gp::growWood(ground,q.tile,bytes); planted+=bytes.size()/sizeof(gp::Tree); ++tiles; forest.give(*dev,0,q.tile,bytes.data(),bytes.size()); } }
+    std::vector<gw::Want> wants;
+    for (;;) { forest.prepare(*dev,f); wants.clear(); forest.wants(wants); if (wants.empty()) break; {
+        std::vector<std::vector<std::uint8_t>> grown(wants.size()); share(wants.size(),[&](const gp::Surface& g, std::size_t i) { gp::growWood(g,wants[i].tile,grown[i]); });
+        for (std::size_t i=0;i<wants.size();++i) { planted+=grown[i].size()/sizeof(gp::Tree); ++tiles; forest.give(*dev,0,wants[i].tile,grown[i].data(),grown[i].size()); } } }
     std::printf("%zu trees planted in %zu tiles %.2f s, ",planted,tiles,clock());
 
     // Ground mesh.
-    constexpr int N=48, W=N+1; std::vector<Piece> pieces; const double pixel=2*std::tan(double(f.camera.fovY)/2)/f.height;
+    constexpr int N=48, W=N+1; std::vector<Piece> pieces; std::vector<gp::Tile> leaves; const double pixel=2*std::tan(double(f.camera.fovY)/2)/f.height;
     const auto cut=[&](auto&& self, const gp::Tile& t) -> void {
         const Vec m=t.at(.5,.5); const double s=t.side(R), foot=gp::length(f.eye)-alt, d=std::max(gp::length(m*foot-f.eye)-s*.75,0.0), horizon=std::sqrt(2*R*(alt+9000))+4e5;
         if (d>horizon) return;
         if (t.level<22 && s/N>std::max(d*pixel*6,.12)) { for (int i=0;i<4;++i) self(self,{t.face,t.level+1,t.x*2+(i&1),t.y*2+(i>>1)}); return; }
-        std::vector<double> h((N+3)*(N+3)); std::vector<gp::Cover> c(h.size()); ground.fill(t,N,h.data(),c.data()); std::vector<Knot> k(std::size_t(W*W)); std::vector<Vec> p(h.size());
+        leaves.push_back(t);
+    };
+    const auto knots=[&](const gp::Surface& own, const gp::Tile& t, Vec& mid, std::vector<Knot>& k) {
+        std::vector<double> h((N+3)*(N+3)); std::vector<gp::Cover> c(h.size()); own.fill(t,N,h.data(),c.data()); k.resize(std::size_t(W*W)); std::vector<Vec> p(h.size());
         for (int j=0;j<N+3;++j) for (int i=0;i<N+3;++i) p[std::size_t(j*(N+3)+i)]=t.at(double(i-1)/N,double(j-1)/N)*(R+std::max(h[std::size_t(j*(N+3)+i)],ground.sea()));
-        const Vec mid=p[std::size_t((N/2+1)*(N+3)+N/2+1)];
+        mid=p[std::size_t((N/2+1)*(N+3)+N/2+1)];
         for (int j=0;j<W;++j) for (int i=0;i<W;++i) {
             const std::size_t a=std::size_t((j+1)*(N+3)+i+1); const Vec q=p[a]-mid, n=gp::normalize(gp::cross(p[a+1]-p[a-1],p[a+N+3]-p[a-N-3])); const auto lin=[&](int m) { const float v=c[a].color[m]/255.f; return v*v; }; const bool wet=h[a]<ground.sea();
             k[std::size_t(j*W+i)]={{float(q.x),float(q.y),float(q.z)},{float(n.x),float(n.y),float(n.z)},{lin(0),lin(1),lin(2),wet ? -1.f : c[a].trees/255.f}};
         }
-        gfx::BufferDesc b; b.size=k.size()*sizeof(Knot); b.data=k.data(); pieces.push_back({mid,dev->createBuffer(b)});
     };
     for (int i=0;i<6;++i) cut(cut,{i,0,0,0});
+    std::vector<Vec> middles(leaves.size()); std::vector<std::vector<Knot>> meshes(leaves.size()); share(leaves.size(),[&](const gp::Surface& g, std::size_t i) { knots(g,leaves[i],middles[i],meshes[i]); });
+    for (std::size_t i=0;i<leaves.size();++i) { gfx::BufferDesc b; b.size=meshes[i].size()*sizeof(Knot); b.data=meshes[i].data(); pieces.push_back({middles[i],dev->createBuffer(b)}); }
     std::vector<std::uint16_t> index; for (int j=0;j<N;++j) for (int i=0;i<N;++i) for (int k:{0,1,W+1,0,W+1,W}) index.push_back(std::uint16_t(j*W+i+k));
     gfx::BufferDesc ib; ib.type=gfx::BufferType::Index; ib.size=index.size()*2; ib.data=index.data(); const auto indices=dev->createBuffer(ib);
     const std::string vs=std::string(gw::kPlaceGlsl)+gw::Forest::kShared()+kGroundVs, fs=std::string(gw::kPlaceGlsl)+gw::Forest::kShared()+gw::CloudAir::glsl(5)+kShade+gw::Forest::groundGlsl(3)+kGroundFs;
@@ -153,7 +169,14 @@ int main(int argc, char** argv) {
     { aiverse::render::float4 u[5]={{lens.wide[0],lens.wide[1],0,0},gw::pack(lens.x),gw::pack(lens.y),gw::pack(lens.z),{}}; sky.use(*dev); air.bind(*dev,5); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
     lay(pipe,false); forest.opaque(*dev,f); dev->endPass();
     p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,big); dev->draw(3); dev->endPass();
+    // BENCH=frames: the wood alone over the depth of the ground, the eye standing, then walking 2 m a frame. Milliseconds: prepare() on the processor, the trees with the driver; draw calls are Forest's own.
+    if (const char* n=std::getenv("BENCH")) for (const double walk:{0.,2.}) {
+        double cpu=0, all=0, idle=0; const int frames=std::atoi(n); const Vec home=f.eye; const auto ms=[&] { return clock()*1000; }; const auto wait=[&] { glFinish(); };
+        for (int k=0;k<frames;++k) { f.eye=home+north*(walk*k); f.seconds+=1./60; wait(); ms(); forest.prepare(*dev,f); wants.clear(); forest.wants(wants); cpu+=ms(); wait(); idle+=ms();
+            gfx::PassDesc q; q.colorTarget=big; q.depthTarget=depth; dev->beginPass(q); lay(pipe,false); wait(); ms(); forest.opaque(*dev,f); wait(); all+=ms(); dev->endPass(); }
+        f.eye=home; std::printf("\nbench %s: prepare %.2f ms, trees %.0f ms\n",walk>0 ? "walking" : "standing",cpu/frames,all/frames);
+    }
     bool saved=false; dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> out) { saved=w>0 && stbi_write_jpg(argv[3],w,h,4,out.data(),93); }); dev->endFrame();
-    std::printf("picture %.1f s: %d models, %d cards%s%s\n",clock(),forest.trees(),forest.cards(),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
+    std::printf("picture %.1f s: %d models, %.2f million triangles, %d cards%s%s\n",clock(),forest.trees(),double(forest.triangles())*1e-6,forest.cards(),dev->lastError().empty() ? "" : ", ",dev->lastError().c_str());
     return saved ? 0 : 1;
 }

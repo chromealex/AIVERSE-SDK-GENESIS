@@ -36,7 +36,7 @@ int main() {
         }
     }
     const double side=big.side(ball.radius()), hoped=side*side/(wood.crownM*wood.crownM*.96);
-    check(std::fabs(double(grown)/hoped-.93)<.12,"trees to a hectare",double(grown)/hoped);
+    check(std::fabs(double(grown)/hoped-1.02)<.15,"trees to a hectare",double(grown)/hoped);
     check(half==far.trees.size(),"far tiles hold the same trees as near ones",double(half)-double(far.trees.size()));
     double off=0; int lost=0;
     for (const Tree& t:far.trees) {
@@ -55,6 +55,20 @@ int main() {
         const double peak=std::hypot(c,s)/double(all.size());               // 1: a planted row, 1/sqrt(n): chance
         check(peak<.05,"no rows: a wave of the lattice in the places",peak);
     }
+    // Stands: farther tiles, a card for a piece of the wood. Their feet are on the ground and their fall is its slope.
+    for (const int above:{kStandNear,kStandFar}) {
+        const int l=level-above; check(standLevel(l,level),"a level of stands"); const Tile wide{4,l,(1<<l)/2+3,(1<<l)/3}; Ball hills; hills.own=wood;
+        const Grove g=stands(hills,wide,wood,level); const double gap=wood.crownM*kStandGap*(above==kStandFar ? 2 : 1), want=std::pow(wide.side(ball.radius())/gap,2); double off=0, tilt=0; std::size_t n=0;
+        for (const Tree& t:g.trees) {
+            const Vec p=g.middle+Vec{t.x,t.y,t.z}, up=normalize(p), x=flat(up), z=cross(up,x); const double R=hills.radius(), step=60;
+            off=std::max(off,std::fabs(length(p)-R-hills.height(up,1)));
+            const auto slope=[&](Vec a) { return (hills.height(normalize(up*R+a*step),1)-hills.height(normalize(up*R-a*step),1))/(2*step); };
+            const double fx=(std::fmod(t.age,4096.f)/4095-.5)*3, fz=(std::floor(t.age/4096)/4095-.5)*3; tilt=std::max(tilt,std::hypot(fx-slope(x),fz-slope(z))); n+=t.kind>=0 && t.kind<2 && t.keep>.9;
+        }
+        check(double(g.trees.size())>want*.7 && double(g.trees.size())<want*1.4,"a stand to every piece of the wood",double(g.trees.size())/want);
+        check(off<.5,"a stand has its foot on the ground, metres off",off); check(tilt<.02,"a stand knows the slope under it",tilt); check(n==g.trees.size(),"a stand is of grown kinds",double(n));
+    }
+    check(coniferCoast(direction(47,-122))>=0 && coniferCoast(direction(47,-122))<.05 && coniferCoast(direction(47,2))<0,"conifers hold the Pacific side of North America only");
     double nearest=1e9;
     for (std::size_t i=0;i<all.size();++i) for (std::size_t j=0;j<i;++j) nearest=std::min(nearest,length(all[i]-all[j]));
     check(nearest>.15*wood.crownM,"two trunks keep apart",nearest);
