@@ -16,6 +16,7 @@
 // Never on a body with a measured relief. Everything is worked out in doubles from the direction alone, so tiles meet; `step` only
 // decides what a mesh can carry. No renderer here.
 #include "Ground.h"
+#include "Rivers.h"
 #include <map>
 #include <memory>
 #include <string>
@@ -50,7 +51,7 @@ struct Vista {
     double plain(double x, double y) const { return base+bx*x+by*y; }
 };
 
-class Vistas final : public Surface {
+class Vistas final : public Surface, private Waves {
 public:
     static constexpr double kCell=85000;                         // metres, the least side of a square with one place
     Vistas(std::unique_ptr<Surface> land, const Ground& ground) : land_(std::move(land)), ground_(ground), R_(land_->radius()), level_(std::max(0,int(std::floor(std::log2(R_*kPi/2/kCell))))) {
@@ -99,8 +100,14 @@ public:
         }
         if (any && cover) for (int j=0;j<w;++j) for (int i=0;i<w;++i) if (const Form& f=forms[std::size_t(j*w+i)]; f.of) {
             const int a=std::clamp(i,1,w-2), b=std::clamp(j,1,w-2); const double* q=height+b*w+a;
-            const double sx=(q[1]-q[-1])/(2*step), sy=(q[w]-q[-w])/(2*step);
-            paint(f,std::hypot(sx,sy),(q[1]+q[-1]+q[w]+q[-w]-4*q[0])/step,step,height[j*w+i],cover[j*w+i]);
+            const double sx=(q[1]-q[-1])/(2*step), sy=(q[w]-q[-w])/(2*step); Cover& c=cover[j*w+i];
+            paint(f,std::hypot(sx,sy),(q[1]+q[-1]+q[w]+q[-w]-4*q[0])/step,step,height[j*w+i],c);
+            if (f.brink<-1e8 || f.of->frozen || f.own<.9) continue;
+            // The line of the water runs between the points of the mesh, by how deep it is on one side and how high the land on the other.
+            const Form* at=&forms[std::size_t(b*w+a)]; const double deep=f.brink-f.bed; double most=0;
+            if (at->brink>-1e8) for (const Form* o:{at+1,at-1,at+w,at-w}) if (o->of && o->brink>-1e8) most=std::max(most,std::fabs(o->brink-o->bed-(at->brink-at->bed)));
+            if (most>0) { const double share=std::clamp(.5+deep/(2*most),0.,1.); c.lake=std::uint8_t(c.lake>127 ? std::max(128.,std::ceil(share*255)) : std::min(127.,share*255)); }
+            if (c.lake>127) wade(f,tile.at(double(i-1)/n,double(j-1)/n),deep,step,c); else c.shoal=std::uint8_t(std::clamp(f.river.washed*f.own,0.,1.)*255);
         }
     }
 
@@ -156,6 +163,21 @@ public:
         for (int k=1;k<40;++k) { const double t=k/40.*std::min(1.,2600/l), x=e.x+(e.tx-e.x)*t, y=e.y+(e.ty-e.y)*t; lift=std::max(lift,(top(x,y)+4-(foot+e.up)*(1-t)-aim*t)/(1-t*.999)); }
         e.up+=std::min(lift,260.); return e;
     }
+    /// A river leaves only what it could carry: the great blocks of a dry land do not lie in its bed, its boulders come from boulders().
+    bool swept(Vec d, double r) const override {
+        if (r>.24) if (const Vista* v=near(d); v && v->wet) if (double x, y; local(*v,d,x,y)) { Form f; f.h=0; shape(*v,x,y,1,f); if (f.river.inside*f.own>.35 && f.river.height<1.6) return true; }
+        return land_->swept(d,r);
+    }
+    void boulders(const Tile& t, double least, double most, std::vector<Boulder>& out) const override {
+        land_->boulders(t,least,most,out); if (most<.28 || least>1.1 || t.side(R_)>500) return;
+        const Vec mid=t.at(.5,.5); const Vista* v=near(mid); double x, y; if (!v || v->frozen || !v->wet || !local(*v,mid,x,y)) return;
+        const double far=t.side(R_)*.8, k=std::ldexp(1.,t.level); constexpr double c=Rivers::kRock;
+        for (int j=int(std::floor((y-far)/c));j<=int(std::floor((y+far)/c));++j) for (int i=int(std::floor((x-far)/c));i<=int(std::floor((x+far)/c));++i) if (Rivers::Rock o; Rivers::rock(i,j,v->seed,o) && o.r>=least && o.r<most) {
+            const Vec d=at(*v,o.x,o.y); double a, b; if (faceOf(d,a,b)!=t.face || int((a+1)/2*k)!=t.x || int((b+1)/2*k)!=t.y) continue;
+            Form f; f.h=land_->height(d,.05); shape(*v,o.x,o.y,.05,f); if (f.own<.9 || f.river.inside<.5 || f.brink<-1e8 || f.brink-f.bed>o.r*.9 || f.bed-f.brink>1.2) continue;      // in the deep none would be seen
+            out.push_back({d,o.r,f.bed,hash(i,j,v->seed+195)});
+        }
+    }
     /// The direction of a place so many metres ahead and to the left of a vista's middle.
     Vec at(const Vista& v, double x, double y) const { return normalize(v.at+v.ahead*(x/R_)+v.aside*(y/R_)); }
 
@@ -177,6 +199,8 @@ private:
         double bloom=0, foam=0, gravel=0;                        // flowers; falling water; pebbles that a river has laid down
         double tint=1;                                           // how far the place gives the ground its colour, rock and plants: near its own forms only
         double sand=0, salt=0;                                   // blown sand and a crust of salt over all else, 0..1
+        double brink=-1e9, bed=0;                                // near water: its level there and the ground under it
+        Rivers::Bed river;                                       // what a river has made here; inside 0: nothing
         float x=0, y=0; const Vista* of=nullptr;
     };
     std::unique_ptr<Surface> land_;
@@ -187,23 +211,7 @@ private:
     mutable std::map<std::uint64_t,Vista> known_;                // of this worker; worked out again when it has gone
 
     // ----- numbers -------------------------------------------------------------------------------------------------
-    static double ramp(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
-    static double line(double a, double b, double x) { return std::clamp((x-a)/(b-a),0.,1.); }
-    static double mix(double a, double b, double t) { return a+(b-a)*t; }
-    static std::uint32_t hash(int x, int y, std::uint32_t s) {
-        std::uint32_t h=s*0x9E3779B1u^std::uint32_t(x)*0x85EBCA77u; h^=h>>15; h=(h^std::uint32_t(y))*0xC2B2AE3Du; h^=h>>13; h*=0x27D4EB2Fu; return h^h>>16;
-    }
     struct Dice { std::uint32_t s; double next() { s+=0x6D2B79F5u; std::uint32_t t=(s^(s>>15))*(s|1u); t^=t+(t^(t>>7))*(t|61u); return double(t^(t>>14))/4294967296.; } double in(double a, double b) { return a+(b-a)*next(); } };
-    /// Gradient noise on the plane of the place, about -1..1, waves of `l` metres.
-    struct Turns { double c[89], s[89]; Turns() { for (int i=0;i<89;++i) c[i]=std::cos(double(i)*.0706), s[i]=std::sin(double(i)*.0706); } };
-    inline static const Turns turns_{};                          // sines are dearer than all the rest of a wave
-    static double wave(double x, double y, double l, std::uint32_t s) {
-        const std::uint32_t way=s%89u; const double c=turns_.c[way], q=turns_.s[way], was=x; x=(was*c-y*q)/l+.37; y=(was*q+y*c)/l+.71;
-        const double fx=std::floor(x), fy=std::floor(y), u=x-fx, w=y-fy;
-        const auto corner=[&](int i, int j) { const std::uint32_t h=hash(int(fx)+i,int(fy)+j,s); return ((h&0xffffu)/32767.5-1)*(u-i)+((h>>16)/32767.5-1)*(w-j); };
-        const auto fade=[](double t) { return t*t*t*(t*(t*6-15)+10); };
-        return mix(mix(corner(0,0),corner(1,0),fade(u)),mix(corner(0,1),corner(1,1),fade(u)),fade(w))*1.5;
-    }
     /// Slow noise all over the planet, about -1..1, waves of `l` metres.
     double broad(Vec d, double l, std::uint32_t s) const {
         const double x=d.x*R_/l+.31, y=d.y*R_/l+.57, z=d.z*R_/l+.13, fx=std::floor(x), fy=std::floor(y), fz=std::floor(z), u=x-fx, v=y-fy, w=z-fz; double o=0;
@@ -211,7 +219,6 @@ private:
         for (int k=0;k<8;++k) { const int i=k&1, j=(k>>1)&1, q=k>>2; const std::uint32_t h=hash(int(fx)+i,int(fy)+j,hash(int(fz)+q,7,s)); o+=(i ? a : 1-a)*(j ? b : 1-b)*(q ? c : 1-c)*(((h&1023u)/511.5-1)*(u-i)+(((h>>10)&1023u)/511.5-1)*(v-j)+(((h>>20)&1023u)/511.5-1)*(w-q)); }
         return o*1.5;
     }
-    static double seen(double l, double step) { return ramp(1.9,3.6,l/step); }
     /// Waves of `l` and the finer ones a mesh can carry, each half as wide.
     static double rough(double x, double y, double l, int sizes, double keep, std::uint32_t s, double step) {
         double o=0, a=1; for (int k=0;k<sizes;++k,l*=.5,a*=keep) { const double w=seen(l,step); if (w<=0) break; o+=a*w*wave(x,y,l,s+unsigned(k)*17u); } return o;
@@ -437,10 +444,12 @@ private:
 
     // ----- what they look like -------------------------------------------------------------------------------------
     /// The way to a winding line, metres, plus on its left; the line turns back on itself where `swing` is large.
-    static double river(double x, double y, double l, double swing, std::uint32_t s) {
+    static double river(double x, double y, double l, double swing, std::uint32_t s, Rivers::Guide* to=nullptr) {
         const double p=(s%628u)*.01;
         const auto f=[&](double a, double b) { const double u=a+swing*.9*l*.16*std::sin(b/l*6.2832*1.05+p)+.12*l*std::sin(a/l*1.7+p*2); return b+.05*l*std::sin(a/l*2.3+p*3)-swing*l*.30*std::sin(u/l*6.2832+p); };
-        const double e=l*.002, v=f(x,y), gx=(f(x+e,y)-v)/e, gy=(f(x,y+e)-v)/e; return v/std::sqrt(gx*gx+gy*gy+.02);
+        const double e=l*.002, v=f(x,y), gx=(f(x+e,y)-v)/e, gy=(f(x,y+e)-v)/e, way=v/std::sqrt(gx*gx+gy*gy+.02);
+        if (to) { const double g=std::hypot(gx,gy)+1e-9; to->way=way; to->rx=gy/g; to->ry=-gx/g; to->bend=std::sin((x+swing*.9*l*.16*std::sin(y/l*6.2832*1.05+p)+.12*l*std::sin(x/l*1.7+p*2))/l*6.2832+p)*std::min(swing*1.3,1.); }
+        return way;
     }
     /// Metres from the water's edge of the lake, plus on land.
     static double shoreAt(const Vista& v, double x, double y, double step) {
@@ -468,14 +477,32 @@ private:
         const double shore=shoreAt(v,x,y,step), top=v.base+p.level;
         const double bank=top+(shore<0 ? std::max(shore*.10,-size*.12) : shore*.035+.4*ramp(0,6,shore));
         f.h=mix(bank,f.h,ramp(0,size*1.1,shore));
-        if (shore<step*.5 && f.h<top+step*.05) f.water=top;
+        if (shore<step*.5 && f.h<top+step*.05) { f.water=top; f.river={}; }
+        if (shore<step*4+3) f.brink=top;
         if (shore>0) { f.meadow=std::max(f.meadow,ramp(size*.9,size*.1,shore)*.9); f.wood=std::min(f.wood<0 ? 1. : f.wood,ramp(size*.03,size*.35,shore)); }
     }
-    /// A river that the land leads: the bed `half` wide on each side of a line `w` metres away.
-    static void stream(double w, double half, double level, double step, Form& f) {
-        const double e=std::fabs(w)-half; if (e<step*.5 && step<half*1.5) f.water=level;
-        if (e>0 && e<half*4) f.h=std::max(f.h,level+std::min(e*.1,2.5)*ramp(half*4,half*2,e)-1e3*ramp(half*2,half*4,e));
-        f.h=mix(level+(e<0 ? std::max(e*.2,-4.) : e*.12),f.h,ramp(0,half*1.5,e));
+    /// A river that the land leads, its bed `half` metres to each side of the line (Rivers.h).
+    static void stream(const Vista& v, const Rivers::Guide& g, double half, double level, double x, double y, double step, Form& f, double calm=0) {
+        const auto o=Rivers::stream(g,x,y,half,ramp(.88,.999,f.own),v.seed,step,calm); if (o.height>1e8) return;
+        // No land beside it lies under its level, and none falls away in a step.
+        const double e=std::max(std::fabs(g.way)-half,0.); f.h+=std::max(level+1.3+std::min(e*.02,1.5)-f.h,0.)*ramp(half*5,half,e);
+        flow(o,level,step,f);
+    }
+    /// The ground that a river has made, laid into the land.
+    static void flow(const Rivers::Bed& o, double level, double step, Form& f) {
+        if (o.inside<=0) return;
+        const double h=level+o.height; f.h=mix(f.h,h,o.inside); f.river=o; f.gravel=std::max(f.gravel,o.gravel*.95);
+        if (f.wood>0) f.wood*=1-ramp(.02,.5,std::max(o.washed,o.inside*ramp(1.6,.8,o.height))); f.meadow=std::max(f.meadow,0.)*(1-o.washed);
+        if (f.h<level) f.water=level;
+        if (f.h<level+step*2+3) f.brink=level;
+    }
+    /// What one sees where the water stands: the bed as deep as the light goes, the way it runs, where it breaks.
+    static void wade(const Form& f, Vec d, double deep, double step, Cover& c) {
+        const Vista& v=*f.of; const auto& r=f.river; c.shoal=std::uint8_t(std::clamp(254*std::exp(-std::max(deep,0.)/1.1),0.,254.)+1); if (r.run<=.02) return;
+        const Vec to=v.ahead*r.rx+v.aside*r.ry, east=normalize(std::fabs(d.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},d)), north=cross(d,east); const double k=127*std::clamp(r.run,.05,1.);
+        c.flow[0]=std::uint8_t(std::lround(128+k*dot(to,east))); c.flow[1]=std::uint8_t(std::lround(128+k*dot(to,north)));
+        double froth=.45*r.riffle; if (step<.7) froth=std::max(froth,Rivers::wake(double(f.x),double(f.y),r.rx,r.ry,deep,v.seed)*r.run*1.2);
+        c.froth=std::uint8_t(std::clamp(froth,0.,1.)*255);
     }
     /// Beds of rock seen on a wall: a way from top to foot with cliffs and ledges between them. t: 0 at the foot, 1 on top.
     static double ledges(double t, int beds, std::uint32_t s) {
@@ -507,7 +534,7 @@ private:
             const double own=f.own; f=Form{}; f.of=&v; f.x=x; f.y=y; f.own=own; f.h=land; form(v,x+dx*much,y+dy*much,step,f);
         }
         frame(v,x,y,f); if (f.own<1) f.tint*=ramp(.12,.80,f.own+.30*(1-f.own)*wave(x,y,v.reach*.09,v.seed+12));
-        f.h=mix(land,f.h,f.own); if (f.own<.9) f.water=-std::numeric_limits<double>::infinity();
+        f.h=mix(land,f.h,f.own); f.bed=f.h; if (f.own<.9) f.water=-std::numeric_limits<double>::infinity();
         if (v.kind==Vista::Bay && f.h<0) f.wood=f.meadow=-1;
     }
     /// The bare shape of a place over the land it stands on, f.h.
@@ -579,7 +606,7 @@ private:
     // Limestone that rain has dissolved, all but the hardest: towers on a plain, a river winding between them; or in the sea.
     void towers(const Vista& v, double x, double y, double step, Form& f) const {
         const bool bay=v.kind==Vista::Bay; const double floor=bay ? -v.tall*.13-9-8*wave(x,y,2600,v.seed+3) : f.h;
-        const double way=bay ? 1e4 : river(x,y,4300,.55,v.seed), open=std::fabs(way), clear=260;
+        Rivers::Guide g0; const double way=bay ? 1e4 : river(x,y,4300,.55,v.seed,&g0), open=std::fabs(way), clear=260;
         double top=0, side=1e9, wall=0, flat=0, tone=0, rubble=0;
         for (const auto& g:v.towers) if (seen(g.cell,step)>0) {
             const int cx=int(std::floor(x/g.cell))+g.side/2, cy=int(std::floor(y/g.cell))+g.side/2;
@@ -592,10 +619,12 @@ private:
         if (top>0) {
             f.strata=.25*wall; f.bare=wall*.9*(1-.55*flat); f.tone=tone; f.wood=std::max(mix(.95,.10,wall),flat*.8); f.meadow=mix(.6,.35,wall); top+=rubble*(5*crag(x,y,34,4,v.seed+91,step)+2);
             if (bay && floor+top>-1) { const double wash=ramp(4.5,1.5,floor+top)*wall; f.tone-=.75*wash; f.wood*=1-wash; }      // the sea has eaten a groove along its level
-        } else { const double grove=.5+.5*wave(x,y,520,v.seed+15)+.3*wave(x,y,170,v.seed+16); f.wood=ramp(.62,.9,grove)*.8*ramp(clear*.5,clear*1.6,open); f.meadow=1; f.bloom=ramp(.2,.6,wave(x,y,420,v.seed+18)); }
+        } else { const double grove=.5+.5*wave(x,y,520,v.seed+15)+.3*wave(x,y,170,v.seed+16); f.wood=ramp(.62,.9,grove)*.8*ramp(clear*.5,clear*1.6,open); f.meadow=1;
+            if (!bay && v.wet) f.wood=std::max(f.wood,.92*ramp(50,86,open+16*wave(x,y,60,v.seed+26))*ramp(300,120,open+60*wave(x,y,210,v.seed+27))*ramp(.38,.62,.5+.6*wave(x,y,190,v.seed+28)+.25*wave(x,y,52,v.seed+29)));        // thickets that drink from the river
+            f.bloom=ramp(.2,.6,wave(x,y,420,v.seed+18)); }
         f.tint=std::max({top>0 ? 1. : 0.,ramp(.05,.5,family(v,x,y)),ramp(1300+600*wave(x,y,900,v.seed+17),200,open)});
         f.h=(bay ? floor : f.h)+top*seen(v.wide,step);
-        if (!bay && v.wet) stream(way,70,v.plain(x,y)-6,step,f);
+        if (!bay && v.wet) stream(v,g0,70,v.plain(x,y)-6,x,y,step,f,1);
     }
 
     // What is left of a table of sandstone: a cap of hard rock, a wall, a skirt of rubble at the angle it rests.
@@ -655,7 +684,11 @@ private:
         // On top the beds lie bare, in low steps.
         f.strata=dead ? 0 : 1; f.bare=dead ? 0 : (loops ? .75 : mix(.55,.35,ramp(.9,1,t)))*(ground_.planet().sea ? 1 : ramp(1,.9,t)); f.wood=t>=1 ? .10*ramp(.1,.6,wave(x,y,420,v.seed+47)) : t<.06 ? .5 : .04; f.meadow=t<.08 ? .8 : .22;
         if (t>=1) f.h+=(loops ? 7 : 4)*wave(x,y,240,v.seed+48)*seen(240,step);
-        if (v.wet) stream(way,half,v.plain(x,y)-tall-3,step,f);
+        if (v.wet && d<half*6) {
+            Rivers::Guide g; const double pull=off>0 ? 1.35*mix(1,std::clamp(.62+1.1*wave(x,900.,4100,v.seed+23),.12,1.15),off) : loops ? 1.35 : .5; river(bx,by,l,pull,v.seed,&g);
+            if (off>0) { const auto at=[&](double px, double py) { return river(px+off*(900*wave(px,py,5200,v.seed+19)+380*wave(px,py,2300,v.seed+20)),py+off*(1900*wave(px,py,6100,v.seed+21)+700*wave(px,py,2600,v.seed+22)),l,pull,v.seed); }; const double gx=at(x+8,y)-way, gy=at(x,y+8)-way, all=std::hypot(gx,gy)+1e-9; g.rx=gy/all; g.ry=-gx/all; }      // the water runs along the bent line
+            stream(v,g,half,v.plain(x,y)-tall-3,x,y,step,f);
+        }
     }
 
     // A volcano that stands alone: slopes that steepen to the top, ravines, a crater; a lake at its foot that gives it back.
@@ -711,7 +744,9 @@ private:
         f.bare=ground_.planet().sea ? std::max({wall,top*.30*(1-lush(v)),ridge*.7}) : wall*.6; f.tone=.45*f.bare+wall*(.55*wave(x+side*300,h*.10,120,v.seed+66)+.35*wave(x+side*300,h*.07,38,v.seed+67)*seen(38,step)-.12); f.wood=mix(s>0 ? .85 : ramp(.50,.78,glade)*.95,.45,top)*ramp(1.25,.95,line); f.meadow=(1-.4*top)*ramp(1.6,1.1,line); f.bloom=ramp(.1,.55,wave(x,y,170,v.seed+80)+.4*wave(x,y,45,v.seed+81))*(s<0 ? .8 : 0);
         if (v.wet && x<7400) {                                 // the river comes to the lake at the level of the lake
             const double level=v.plain(x,y)-4, near=v.pool.a>0 ? ramp(1500,0,shoreAt(v,x,y,step)) : 0;
-            stream(axis-170*std::sin(x/830)-60*std::sin(x/310+1),24,mix(level,v.base+v.pool.level,near),step,f);
+            // Its bed is the wider one, the stream finds its own way in it.
+            const double t=170/830.*std::cos(x/830)+60/310.*std::cos(x/310+1)+420/2900.*std::cos(x/2900+(v.seed%7u)), q=std::sqrt(1+t*t);
+            stream(v,{(axis-170*std::sin(x/830)-60*std::sin(x/310+1))/q,.6*std::sin(x/310+1),1/q,t/q},30,mix(level,v.base+v.pool.level,near),x,y,step,f);
         }
         lake(v,x,y,step,f);
     }
@@ -816,20 +851,11 @@ private:
         const double t=std::clamp(from/run,0.,1.6), up=t<1 ? t*t*(3-2*t) : 1+.10*ramp(1,1.6,t), spur=.33-std::fabs(wave(x+side*900+w*.3,axis*.30,1150,v.seed+127)), gully=.33-std::fabs(wave(x+side*700-w*.2,axis*.35,380,v.seed+120));
         f.h+=high*up*(1+(.62*spur+.20*gully*seen(380,step))*ramp(.03,.40,t))+rough(x,y,260,5,.5,v.seed+128,step)*14*ramp(0,.15,t);
         f.wood=.97; f.meadow=.6; f.tint=ramp(4200+1700*wave(x,y,2600,v.seed+119)+700*wave(x,y,800,v.seed+118),700,w);
-        const double level=v.plain(x,bend)-5; double near=1e9, half=0;
-        if (edge<60) for (int k=0;k<8;++k) {
-            const std::uint32_t q=hash(k,13,v.seed); const auto part=[&](int n) { return ((q>>(n*6))&63)/63.; };
-            // No arm swings evenly: long bends of its own, short ones on them.
-            const double l=620+500*part(0), sway=v.wide*(.85+.60*part(1)), at=v.wide*(part(2)-.5)*1.3, e=4; const auto line=[&](double a) { return at+sway*(.95*wave(a,k*777.,l,v.seed+129)+.42*wave(a,k*777.+300,l*.38,v.seed+130)); };
-            const double y0=line(x), lean=(line(x+e)-y0)/e;
-            const double wide=(k<2 ? 6+4*part(4) : 2.5+3*part(4))*(.75+.5*(.5+.5*wave(x,k*555.,300,v.seed+130))), d=std::fabs(axis-y0)/std::sqrt(1+lean*lean)-wide; if (d<near) { near=d; half=wide; }
-        }
-        if (edge<60) {
-            const double bar=1.5*ramp(2,30,near)+.5*ramp(0,1,wave(x,axis,38,v.seed+131)), floor=level+(near<0 ? std::max(near*.25,-1.2) : near*.05*ramp(8,0,near)+bar);
-            f.h=mix(floor,f.h,ramp(-4,45,edge)); f.gravel=ramp(14,-4,edge+5*wave(x,axis,30,v.seed+132)); f.wood*=ramp(-2,26,edge+9*wave(x,axis,60,v.seed+133)); f.meadow*=ramp(-6,10,edge);
-            if (v.wet && edge<0 && near<step*.5 && step<half*3) f.water=level;
-            f.foam=.55*ramp(10+step,0,near)*ramp(half*1.8,half*5,step)*f.gravel;       // from afar the arms are a bright thread each
-        }
+        const double level=v.plain(x,bend)-5; if (edge>120) return;
+        auto o=Rivers::arms(x,axis,v.wide,ramp(.88,.999,f.own),v.seed,step); if (o.inside<=0) return;
+        const double g=std::sqrt(1+turn*turn), rx=(o.rx-o.ry*turn)/g; o.ry=(o.rx*turn+o.ry)/g; o.rx=rx;        // from along the valley to the axes of the place
+        if (!v.wet) o.height=std::max(o.height,.02);
+        f.h=std::max(f.h,mix(f.h,level+1.4,ramp(70,0,edge))); flow(o,level,step,f); f.wood=o.inside>.5 ? f.wood*ramp(1.0,1.35,o.height) : f.wood;
     }
 
     // Mountains on both sides, range behind range between them, each paler than the one before: the star goes down in the gap.
@@ -862,8 +888,8 @@ private:
         if (f.water>-1e29 && f.water>=f.h-1e-6 && own>=.9 && v.frozen) {
             const double white=ramp(-.1,.5,wave(x,y,150,v.seed+110)+.5*wave(x,y,40,v.seed+109)); c.ice=255; c.wet=0; c.sand=c.rock=c.grass=c.trees=c.soil=0; c.snow=std::uint8_t(230*white);
             c.color[0]=std::uint8_t(mix(120,232,white)); c.color[1]=std::uint8_t(mix(176,238,white)); c.color[2]=std::uint8_t(mix(205,245,white)); return; }
-        if (f.water>-1e29 && f.water>=f.h-1e-6 && own>=.9) { c.lake=255; c.sand=c.rock=c.snow=c.grass=c.trees=c.ice=0; c.soil=0; c.wet=255; return; }
-        if (l.sea && h<=0) return;
+        const bool under=f.water>-1e29 && f.water>=f.h-1e-6 && own>=.9;       // painted first as the bed that is seen through the water
+        if (l.sea && h<=0 && !under) return;
         const Cover before=c; own*=f.tint;
         const double held=l.sea ? .20*std::max(v.trees,v.herbs*.6) : 0, cliff=ramp(.55+held,1.15+held,slope*(1+.6*ramp(20,300,step))+.16*wave(x,y,46,v.seed+107)*seen(46,step)), bare=std::clamp(std::max(cliff*ramp(.02,.25,f.own),f.bare*ramp(.02,.45,own)),0.,1.);
         // Snow as cold as the new height makes it.
@@ -899,11 +925,12 @@ private:
         for (int i=0;i<3;++i) col[i]=mix(col[i],i==2 ? .89 : i ? .85 : .82,std::max(0.,(snow-(1-was))/std::max(was,.02))*(snow>1-was ? 1 : 0));
         if (const double s=f.sand*own;s>0) { const double q=std::exp(f.tone+.10*mott); const double sand[3]={l.sand.r,l.sand.g,l.sand.b}; for (int i=0;i<3;++i) col[i]=mix(col[i],sand[i]*q,s*(1-bare)); }
         if (const double s=f.salt*own;s>0) { static constexpr double crust[3]={.68,.645,.585}; const double q=std::exp(f.tone+.10*mott); for (int i=0;i<3;++i) col[i]=mix(col[i],std::min(crust[i]*q,.82),s*(1-bare)); }
-        if (f.gravel>0) { const double grey=.125*(1+.35*mott)*(1+.25*wave(x,y,24,v.seed+134)*seen(24,step)); for (int i=0;i<3;++i) col[i]=mix(col[i],grey*(i==2 ? .97 : 1.),f.gravel*own); }
+        if (f.gravel>0) { const double grey=.125*(1+.35*mott)*(1+.25*wave(x,y,24,v.seed+134)*seen(24,step)); const auto light=[](double r, double g, double b) { return std::max(.3*r+.6*g+.1*b,.02); }; const double all=light(l.rock.r,l.rock.g,l.rock.b), here=light(col[0],col[1],col[2]), near=.6*(1-std::clamp(std::max(v.herbs,v.trees),0.,1.)), own3[3]={mix(l.rock.r/all,col[0]/here,near),mix(l.rock.g/all,col[1]/here,near),mix(l.rock.b/all,col[2]/here,near)}; for (int i=0;i<3;++i) col[i]=mix(col[i],mix(grey,here*.8,near*.75)*mix(1.,own3[i],.8),f.gravel*own);
+            if (f.river.sand>0) for (int i=0;i<3;++i) { static constexpr double pale[3]={.36,.29,.19}; col[i]=mix(col[i],pale[i]*(1+.16*mott),f.gravel*own*f.river.sand); } }
         const double foam=f.foam; for (int i=0;i<3;++i) col[i]=mix(col[i],.80,foam);
         const auto byte=[](double q) { return std::uint8_t(std::clamp(q,0.,1.)*255+.5); };
         for (int i=0;i<3;++i) c.color[i]=byte(std::sqrt(std::clamp(col[i],.002,1.)));
-        const double white=std::max(snow,f.gravel>0 ? 0. : foam), open=1-white, sands=mix(c.sand/255.,f.sand>0 ? f.sand : f.salt>0 ? 0 : c.sand/255.,own)*(1-bare); c.snow=byte(white); const double stone=std::max({bare,c.rock/255.*(1-own)*(1-f.sand),.7*f.gravel*own}), rest=std::min(sands,1-stone); c.rock=byte(open*stone); c.sand=byte(open*rest); c.grass=byte(grass*(1-rest)); c.trees=byte(trees);
+        const double white=std::max(snow,f.gravel>0 ? 0. : foam), open=1-white, sands=mix(c.sand/255.,f.sand>0 ? f.sand : f.salt>0 ? 0 : c.sand/255.,own)*(1-bare); c.snow=byte(white); const double stone=std::max({bare,c.rock/255.*(1-own)*(1-f.sand),.7*f.gravel*own*(1-f.river.sand)}), rest=std::min(std::max(sands,.85*f.gravel*own*f.river.sand),1-stone); c.rock=byte(open*stone); c.sand=byte(open*rest); c.grass=byte(grass*(1-rest)); c.trees=byte(trees);
         c.soil=byte(l.pressurePa<2000 ? 0 : open*(1-stone-rest)); if (f.sand+f.salt>0) c.clear=byte(std::max(f.sand,std::min(1.,f.salt*2.2)*.93)*own); if (c.lava && bare>.5) c.lava=0;
         // Away from its forms the place leaves the ground as it was.
         if (const double much=std::max({ramp(0,.16,own),ramp(0,.2,bare),ramp(0,.15,std::fabs(white-before.snow/255.)),ramp(0,.1,foam)});much<1) {
@@ -911,6 +938,9 @@ private:
             for (int i=0;i<3;++i) c.color[i]=part(before.color[i],c.color[i]);
             c.snow=part(before.snow,c.snow); c.rock=part(before.rock,c.rock); c.sand=part(before.sand,c.sand); c.grass=part(before.grass,c.grass); c.trees=part(before.trees,c.trees); c.soil=part(before.soil,c.soil); c.clear=part(before.clear,c.clear);
         }
+        // Wet ground is dark: a band as wide as the water climbs between the grains, and all of the bed.
+        if (f.brink>-1e8) { const double wet=std::max(under ? 1. : 0.,ramp(.14,.02,f.bed-f.brink+.05*fine(x,y,1.3,v.seed+182,step)+.03*fine(x,y,.4,v.seed+183,step))); for (auto& e:c.color) e=std::uint8_t(e*(1-.27*wet)+.5); }
+        if (under) { c.lake=255; c.sand=c.rock=c.snow=c.grass=c.trees=c.ice=c.lava=0; c.soil=0; c.wet=255; }
     }
 };
 
