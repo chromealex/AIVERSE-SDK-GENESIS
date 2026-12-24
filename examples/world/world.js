@@ -335,8 +335,9 @@ function ahead(gl) {
   const raw = {}, texts = new WeakMap(), made = new Map(); let want = null, real = null;
   // Direct3D builds the longest programs for a minute and more (its compiler writes every call of a function out in full), and a card that is kept waiting for one is taken away from the page.
   // So there nothing is built before it is drawn, and what has a short form for phones (#ifdef LEAN) is drawn with it until the long one is ready, or for good if that is refused.
-  // ?grains=0 leaves out the grains under the lens on the ground, walls, streets and wrecks: the longest programs.
-  const card = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), slow = !!later && /Direct3D/.test(name), bare = /[?&]grains=0/.test(location.search), spare = t => slow && bare ? t.replace(/^#define (PAVE|WRECK_NEAR|MC_GRAINS)( 1)?\n/gm, '') : t;
+  // The grains under the lens on the ground, walls, streets and wrecks are left out: the longest programs of all. The ground with them was not ready after a quarter of an hour in a scene that
+  // was drawing, and a wreck held the page for 40 s. ?grains=1 draws them, for a trial.
+  const card = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), slow = !!later && /Direct3D/.test(name), bare = !/[?&]grains=1/.test(location.search), spare = t => slow && bare ? t.replace(/^#define (PAVE|WRECK_NEAR|MC_GRAINS)( 1)?\n/gm, '') : t;
   // What was built and what is being built, for the note a page leaves when its picture is taken away.
   const built_ = [], first_ = [], beats = []; let beat = -1; const ago = t => Math.round((performance.now() - t) / 100) / 10, sign = q => (q.sign ??= q.parts.map(s => (texts.get(s) || '').length).join('+') + ' ' + (texts.get(q.parts.at(-1)) || '').slice(-60).replace(/\s+/g, ' '));
   gl.diary = () => ({ card: name, building: [...made.values()].filter(q => !q.done && q.sent).map(q => sign(q) + ' ' + Math.round((performance.now() - q.at) / 1000) + ' s'), built: built_.slice(-6).map(([w, t]) => w + ', ' + ago(t) + ' s ago'), programs: built_.length,
