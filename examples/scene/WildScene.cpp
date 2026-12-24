@@ -1244,7 +1244,10 @@ struct App {
             },eye,bare ? 1.f : 0.f,tint);
         }
         RealmView::Stats rs;
-        if (realm) rs=realmView.draw(renderer,*realm,eye,wild->time(),&figure,float(dt));
+        if (realm) rs=realmView.draw(renderer,*realm,eye,wild->time(),[this](const RealmView::Person& p) {
+            if (figure.ready()) figure.draw(renderer,p.x,p.y,p.z,p.yaw,p.tint,p.scale);
+            return figure.ready();
+        });
         // The player: the humanoid figure (Player.h), or the capsule, crouched lower, if it did not build.
         if (diving && script=="sea") {   // the camera dives alone
         } else if (comparison.empty() && figure.ready()) {
