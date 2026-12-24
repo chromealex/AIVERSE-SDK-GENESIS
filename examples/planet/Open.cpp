@@ -50,6 +50,8 @@ CrustKind crustOf(std::string_view name, double craters) {
     else if (name=="Pluto") c={.1,0,.35,.6,.26,.30,1,.65,.4,{.94,.80,.69},{.66,.54,.45}};
     return c;
 }
+/// A sea frozen for good: clean ice, blue where it is clear and where slabs broke apart, open cracks beside the ridges.
+constexpr CrustKind frozenSea{1,.8,.6,.7,.34,.30,0,.3,1,{.10,.30,.52},{.42,.60,.78},.5,0,0,2.2};
 /// A planet nobody has seen gets places of its own (Vistas.h).
 /// Where people have a camp, life spreads from it (Verdure.h).
 std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g, const Json& of) {
@@ -73,9 +75,10 @@ std::unique_ptr<Surface> open(Maps m) {
     keep("camp"); for (int i=0;i<16 && keep("kept."+std::to_string(i));++i) {}
     l.sea=g.has("sea") && g.word("sea")!="none" && g.number("shares.ocean")>0;
     l.starK=g.number("star.temperatureK",5772); if (g.word("relief")!="measured") l.starRad=g.number("star.radiusRad");
-    l.flows=g.word("ground.kind")=="lava"; l.cratered=g.yes("cratered"); l.locked=g.yes("locked"); l.overcast=g.yes("overcast"); l.icy=g.word("ground.kind")=="ice" || g.word("name")=="Callisto"; l.crust=crustOf(g.word("name"),l.cratered ? l.craterShare : 0); l.earth=g.word("name")=="Earth";
+    l.flows=g.word("ground.kind")=="lava"; l.shell=g.yes("shell"); l.cratered=g.yes("cratered") && !l.shell; l.locked=g.yes("locked"); l.overcast=g.yes("overcast"); l.icy=g.word("ground.kind")=="ice" || g.word("name")=="Callisto"; l.crust=l.shell ? frozenSea : crustOf(g.word("name"),l.cratered ? l.craterShare : 0); l.earth=g.word("name")=="Earth";
     l.measuredRelief=g.word("relief")=="measured"; l.measuredColor=g.word("color")=="measured";
     l.soil=g.color("ground.soil",l.soil); l.rock=g.color("ground.rock",l.rock); l.sand=g.color("ground.sand",l.sand);
+    if (l.shell) { l.soil=l.sand={.55,.59,.63}; l.rock={.24,.36,.48}; }      // old snow on it, and bare blue sea ice where the wind took the snow: wide patches from orbit
     l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit"); l.mat=g.word("plants.ground.habit")=="mat"; l.ferns=g.number("plants.ground.agoMa",0)>30;
     if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{});
         const auto stem=g.word("plants.canopy.stem"), flora=g.word("plants.canopy.flora");

@@ -67,11 +67,18 @@ public:
     std::function<Vec(int, const planet::Tile&)> middle; std::function<bool(int)> folded;
     void stand(int body, bool on) { if (on) grounds_.insert(body); else grounds_.erase(body); }
 
+    /// Of the ground as it stands in the picture: its height over the radius, false where none is drawn or nobody can tell.
+    std::function<bool(int, Vec, double, double&)> shown;
+    /// The ground of a body has other heights now, all of it or under one tile. The stones there stay until new ones come, as long as they still lie on it.
+    void again(int body, const planet::Tile* t) override {
+        for (auto i=beds_.lower_bound({body,0,0,0,0});i!=beds_.end() && std::get<0>(i->first)==body;++i) if (!t || i->first==key(body,*t)) i->second.old=true;
+    }
+
     /// Tiles the last frame missed, all of them every time: who asks knows what is on its way and how many fit.
     void wants(std::vector<Want>& out) override { out.insert(out.end(),wants_.begin(),wants_.end()); }
     void give(int body, const planet::Tile& tile, Vec middle, const planet::Stone* s, std::size_t n) {
-        Bed& b=beds_[key(body,tile)];
-        b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.ready=true; b.born=b.seen=now_;
+        Bed& b=beds_[key(body,tile)]; if (b.ready) gone(body,b,tile);
+        b.middle=middle; b.town=0; b.lamp.clear(); b.stones.assign(s,s+n); b.ready=true; b.old=b.off=false; b.looked=-1; b.born=b.seen=now_;
     }
     /// The same from the bytes of a worker, Scree::grow().
     void give(gfx::Device&, int body, const planet::Tile& tile, const std::uint8_t* bytes, std::size_t size) override {
@@ -173,7 +180,7 @@ public:
     double solidHit(int body, Vec eye, Vec dir, double far) const override {
         double best=far; bool any=false;
         for (auto i=beds_.lower_bound({body,0,0,0,0});i!=beds_.end() && std::get<0>(i->first)==body;++i) {
-            const Bed& b=i->second; if (!b.ready || b.seen<now_-1) continue;
+            const Bed& b=i->second; if (!b.ready || b.off || b.seen<now_-1) continue;
             for (std::size_t k=0;k<b.stones.size();++k) {
                 const auto& s=b.stones[k]; if (k<b.lamp.size() && b.lamp[k]==255) continue;
                 const Vec o=eye-(b.middle+Vec{s.at[0],s.at[1],s.at[2]}); const double m=planet::dot(o,dir), out=s.size*1.8; if (-m<-out || -m>best+out || planet::dot(o,o)-m*m>out*out) continue;
@@ -210,6 +217,7 @@ public:
     /// Which stones stand depends on the eye, so a tile tells again after a part of the way over which its stones come out of the ground.
     void casts(const Frame& f, Casts& out) override {
         if (const auto i=views_.find(f.body); i!=views_.end() && i->second.drawn) for (const auto& b:i->second.beds) if (log_.tell(b.key,f.eye,b.step) || b.young) out.changed.push_back({b.at,b.radius});
+        std::erase_if(gone_,[&](const auto& g) { if (g.first!=f.body) return false; out.changed.push_back(g.second); return true; });
         log_.sweep();
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
@@ -254,7 +262,7 @@ private:
     struct Instance { float at[4], turn[4], look[4], up[4], foot[4]; };         // scene units; look: colour, plants and chance; up: of the ground; sand, depth and sky as three numbers in one; foot: the ground round it, three bytes a number: Stone::foot from the first on, then Stone::under
     struct Block { float sun[4], view[4], clip[16], body[3][4], lamp[4]; };
     static constexpr int kTexels=sizeof(Instance)/16;
-    struct Bed { Vec middle; std::vector<planet::Stone> stones; double born=0, seen=0; bool ready=false; unsigned town=0; std::vector<std::uint8_t> lamp; };       // lamp: light of the street on a stone, 255: it is not there
+    struct Bed { Vec middle; std::vector<planet::Stone> stones; double born=0, seen=0; bool ready=false, old=false, off=false; double looked=-1; unsigned town=0; std::vector<std::uint8_t> lamp; };       // lamp: light of the street on a stone, 255: it is not there; old: laid on a ground that is no more, others are on their way; off: they do not lie on the ground that is drawn
     using Key=std::tuple<int,int,int,int,int>;
     static Key key(int body, const planet::Tile& t) { return {body,t.face,t.level,t.x,t.y}; }
     struct View {
@@ -275,6 +283,7 @@ private:
     std::map<Key,Bed> beds_;
     std::set<int> grounds_;
     std::vector<Want> wants_;
+    std::vector<std::pair<int,Casts::Ball>> gone_;
     double now_=-1; int wanted_=0, have_=0, left_=0; unsigned changes_=0; Paving town_; std::vector<Vec> near_;
     bool instant_=false; bool lampOnly_=true; double over_=-1, ready_=-1; int readyBody_=-1; CastLog log_;
 
@@ -297,10 +306,20 @@ private:
         if (carries) {
             if (f.altitude<reach) ++wanted_;
             const bool here=b && b->ready;
-            if (here) { foot=planet::length(b->middle); if (f.altitude<reach) { ++have_; if (inside(lens,c-f.eye,half,cell*3)) { if (town_.changes && b->town!=changes_ && (!b->town || left_>0)) { --left_; settle(f.body,*b); } place(v,f,lens,pixel,reach,*b,t); } } }
+            if (here && b->old) wants_.push_back({f.body,t,cell/std::max(d-half,cell)});
+            if (here) { foot=planet::length(b->middle); lies(f,*b,t,cell,d*pixel); if (f.altitude<reach) { ++have_; if (!b->off && inside(lens,c-f.eye,half,cell*3)) { if (town_.changes && b->town!=changes_ && (!b->town || left_>0)) { --left_; settle(f.body,*b); } place(v,f,lens,pixel,reach,*b,t); } } }
             else { wants_.push_back({f.body,t,cell/std::max(d-half,cell)}); return; }
         }
         if (t.level<last) for (int k=0;k<4;++k) walk(v,f,lens,pixel,foot,first,last,{t.face,t.level+1,2*t.x+(k&1),2*t.y+(k>>1)});
+    }
+    /// The kept shadow of a tile whose stones are taken away.
+    void gone(int body, const Bed& b, const planet::Tile& t) { if (gone_.size()<512) gone_.push_back({body,{b.middle,t.side(planet::length(b.middle))*.8+planet::Scree::kLargest}}); }
+    /// Stones lie as high as the ground was when a worker laid them. Where the picture shows another ground, a coarse one on its way to the finer
+    /// or one of other maps, they would hang over it: there they wait, and come out of it once it is theirs. cell: metres between them; px: of one pixel there.
+    void lies(const Frame& f, Bed& b, const planet::Tile& t, double cell, double px) {
+        if (!shown || now_-b.looked<.2) return;
+        const double r=planet::length(b.middle); double h=0; if (!(r>0) || !shown(f.body,b.middle*(1/r),f.radius,h)) return;
+        const bool off=std::fabs(r-f.radius-h)>std::max(cell*.1,1.)+px*3; b.looked=now_; if (b.off && !off) b.born=now_; else if (off && !b.off) gone(f.body,b,t); b.off=off;
     }
     void settle(int body, Bed& b) {
         b.town=changes_; b.lamp.assign(b.stones.size(),0); if (!changes_ || b.stones.empty()) return; double wide=0; for (const auto& s:b.stones) wide=std::max(wide,double(std::hypot(s.at[0],s.at[1],s.at[2]))); near_.clear(); town_.lamps(body,b.middle,wide+Paving::kReach,near_);

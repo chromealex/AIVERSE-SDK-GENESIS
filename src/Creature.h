@@ -535,12 +535,14 @@ struct Maker {
 } // namespace detail
 } // namespace aiverse::genesis::creature
 #include "Arbor.h"
+#include "Nests.h"
 #include "Folk.h"
 namespace aiverse::genesis::creature {
 
 /// whole: false gives the bones, the clips and the size over the coarsest copy alone, many times faster.
 /// detail: how much finer the nearest copy is than the smooth body needs, each way; 1 for a phone.
 inline Body make(const Genome& g, bool whole=true, double detail=1.5) {
+    if (g.plan==Plan::home && g.guise) return nests::Maker(g).make(whole);
     if (g.plan==Plan::home) return arbor::Maker(g).make(whole);
     detail::Maker m(g); m.detail_=detail; Body b=m.make(whole); if (g.guise) folk::dress(m,b); return b;
 }

@@ -50,6 +50,9 @@ public:
         if (!p.logs.empty()) { if (free_.empty()) drop(); if (free_.empty()) return; p.row=free_.back(); free_.pop_back(); dev.updateTexture(logs_,0,p.row,int(p.logs.size())*2,1,p.logs.data(),int(p.logs.size())*32); }
         map_[key(t)]=std::move(p);
     }
+    void again(int body, const planet::Tile* t) override {
+        if (body==body_) for (auto i=map_.begin();i!=map_.end();) { if (t && i->first!=key(*t)) { ++i; continue; } if (i->second.row>=0) free_.push_back(i->second.row); i=map_.erase(i); }
+    }
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
         missing_.clear(); cast_by_.clear(); drawn_=0; now_=f.seconds; const Vec up=planet::normalize(f.eye);
