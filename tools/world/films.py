@@ -150,6 +150,8 @@ ARRAKIS = {"id": "film-arrakis", "name": "Arrakis", "mass": .75, "radius": .92, 
            "vistas": "buttes,canyon,hoodoos", "sandSea": .76, "storms": .05, "caps": 25, "craters": .15, "soil": [.265, .155, .088], "rock": [.172, .100, .060], "sand": [.54, .375, .205],
            # Rings of open sand without a rock, where the sandworm lives (examples/planet/SandWorm.h, planet_sandworm looks at the ground there); the button leads to the first.
            "sandworm": {"places": [[5.041, -121.935], [-22.808, -18.754], [-21.412, 153.462], [-17.082, -116.719], [-12.64, -48.917], [10.046, -86.711], [16.579, 62.104], [18.351, 50.681], [32.041, -15.822], [2.687, -10.75]]},
+           # A bowl among torn rocks where our own town stands (examples/planet/Basin.h): latitude, longitude, turn, seed. The place was looked for: level ground at the edge of the sand.
+           "basin": [4.4, 35.8, .4, 7],
            "air": {"pressurePa": 95000, "oxygenPpm": 205000, "carbonDioxidePpm": 400, "oceanPermille": 2}}
 ARRAKIS_MOONS = [
     {"id": "film-arrakis-moon-1", "name": "Moon 1", "radiusKm": 900, "km": 190000, "phase": 1.4, "color": [.30, .27, .23], "soil": [.30, .27, .23], "rock": [.24, .215, .185], "sand": [.34, .31, .27]},
@@ -170,7 +172,7 @@ def arrakis(numbers):
     n["name"], n["locked"], n["dayHours"], n["tiltDeg"], n["seed"], n["craters"] = q["name"], False, q["day"], q["tilt"], q["seed"], q["craters"]
     n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
     n["ground"].update({k: q[k] for k in ("soil", "sand", "rock")})
-    n["vistas"], n["cast"] = q["vistas"], "arrakis"
+    n["vistas"], n["cast"], n["basin"] = q["vistas"], "arrakis", q["basin"]
     m = n["make"]
     m["env"][6], m["env"][10:13] = q["caps"], [q["tilt"] * 10, q["day"], round(au * 1000)]
     m["sandSea"], m["storms"] = q["sandSea"], q["storms"]
