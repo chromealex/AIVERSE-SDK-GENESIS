@@ -72,7 +72,8 @@ public:
     /// Once a frame, whoever is shown. Returns the models that have just been given back.
     std::vector<int> tend(gfx::Device& dev, double dt) {
         const auto start=std::chrono::steady_clock::now(); const auto spent=[&] { return std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count(); };
-        while (!jobs_.empty() && spent()<kPackMs) { Job& j=jobs_.front(); const int w=std::min(kSquare,j.w-j.x), h=std::min(kSquare,j.h-j.y); square_.resize(std::size_t(w)*h*4);
+        if (alive(held_)) { Kind& k=*kinds_[std::size_t(held_)]; k.unused=k.unseen=0; }
+        while (!jobs_.empty() && spent()<(alive(held_) ? std::max(kPackMs,std::min(dt,.1)*300) : kPackMs)) { Job& j=jobs_.front(); const int w=std::min(kSquare,j.w-j.x), h=std::min(kSquare,j.h-j.y); square_.resize(std::size_t(w)*h*4);
             for (int y=0;y<h;++y) std::memcpy(square_.data()+std::size_t(y)*w*4,j.rgba.data()+(std::size_t(j.y+y)*j.w+j.x)*4,std::size_t(w)*4);
             j.to.add(j.x,j.y,w,h,square_.data()); if ((j.x+=kSquare)>=j.w) { j.x=0; j.y+=kSquare; } if (j.y<j.h) continue;
             auto& t=kinds_[std::size_t(j.kind)]->tex[j.which]; t=j.to.texture(dev,"herd"); 
@@ -96,6 +97,15 @@ public:
     }
     /// The camera was put here at once and the ground itself is still coming: animals may come with it.
     void settling(bool on) { settling_=on; }
+    /// Where a foot of this kind comes down in its walk (Tread::Fall).
+    Tread::Fall fall(int kind, bool left, bool hind) const { const Kind& k=*kinds_[std::size_t(kind)]; Pose p; return Tread::fall(*k.model,k.rig,left,hind,[&](double phase)->const Pose& { Beast b; b.phase=phase; act(k,b,Deed::Walk,0,p); return p; }); }
+    /// A foot of an animal that was drawn: metres from the middle of the planet, the way the ground faces there, whether it stands. False: not drawn yet.
+    bool footing(std::uint32_t id, int leg, Vec& at, Vec& normal, bool& down) const { const auto i=places_.find(id); if (i==places_.end() || leg<0 || std::size_t(leg)>=i->second.tread.legs.size()) return false; const auto& s=i->second.tread.legs[std::size_t(leg)]; at=s.hold; normal=s.lies; down=s.down; return true; }
+    /// This kind stays whole, though nobody of it is in the picture yet, and its pictures come sooner; -1: none. sharp(): all of it is here.
+    void hold(int kind) { held_=kind; }
+    bool sharp(int kind) const { if (!dressed(kind)) return false; const auto& k=*kinds_[std::size_t(kind)]; return k.vb.valid() && k.tex[0].valid() && k.tex[1].valid() && k.tex[2].valid(); }
+    bool dressed(int kind) const { return alive(kind) && kinds_[std::size_t(kind)]->dressed(); }
+    double speed(int kind) const { return kinds_[std::size_t(kind)]->speed; }
     double stride(int kind) const { return kinds_[std::size_t(kind)]->stride; }
     double long_(int kind) const { return kinds_[std::size_t(kind)]->length; }
     double tall(int kind) const { return kinds_[std::size_t(kind)]->top; }
@@ -216,7 +226,7 @@ private:
     static constexpr double kIdle=30, kPackMs=3, kUnseen=5, kTurned=20, kAgain=15;      // seconds: nobody near; out of the picture; the same beside the eye, for whoever looks round; until the page is asked once more
     static constexpr int kSquare=128;
     static constexpr float kTiny=2.5f, kFaint=.8f;        // pixels of half the body: nobody notices it come; it is gone
-    bool fills_=false;
+    bool fills_=false; int held_=-1;
     static constexpr float kSharp=30, kBeside=210; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }

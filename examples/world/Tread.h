@@ -22,7 +22,7 @@ public:
     /// points of the sole; low, base: height of the lowest of them at rest and while it stands in the walk; stands: when that is, over one cycle.
     struct Leg { int a=-1, b=-1, c=-1, foot=-1; float3 tip, at; double low=0, base=0, reach=0, air=.2; std::vector<int> below; std::vector<float3> edge; std::array<bool,32> stands{}; bool down(double phase) const { return stands[std::size_t((phase-std::floor(phase))*32)&31]; } };
     struct Rig { std::vector<Leg> legs; double top=1; bool any() const { return !legs.empty(); } };
-    struct Step { Vec hold, off, normal, lies; double high=0, asked=-1, s=0; bool down=true, own=false, over=false; };     // over: farther than the leg reaches; hold: metres from the middle of the planet, on the ground; off: how far the foot is from where the clip wants it
+    struct Step { Vec hold, off, normal, lies; double high=0, asked=-1, s=0, sink=0; bool down=true, own=false, over=false; };     // over: farther than the leg reaches; hold: metres from the middle of the planet, on the ground; off: how far the foot is from where the clip wants it; sink: metres it has still to go down into a print that was made under it
     struct State { std::vector<Step> legs; double at=-1e9, rise=0, slope=0, lean=0, sag=0; };
     /// Where the body is: the unit way up, east of the heading, the heading, metres. height, slope and lean are given and taken.
     struct Body { Vec up, flank, way; double radius=1, size=1, height=0, slope=0, lean=0; };
@@ -93,7 +93,8 @@ public:
                 const double span=s.own ? std::clamp(.42*std::sqrt(l.reach*size),.16,.9) : l.air/std::max(std::sqrt(size),.3)*.8; const double was=s.s; s.s=std::min(1.0,s.s+dt/span);
                 const double a=1-ease(was), b=1-ease(s.s); s.off=a>1e-6 ? s.off*(b/a) : Vec{}; s.hold=t+s.off; ask(s);
                 if (s.own ? s.s>=1 : !lifted) { s.down=true; s.own=false; }
-            } else if (now-s.asked>kAgain) { const double was=s.high; if (ask(s) && std::fabs(s.high-was)>.03*top) anew=true; }
+            } else if (now-s.asked>kAgain) { const double was=s.high; if (ask(s)) { if (std::fabs(s.high-was)>.03*top) anew=true; else s.sink+=was-s.high; } }
+            s.sink*=s.down ? std::exp(-dt*16) : 0;
             const Vec k=s.down ? s.normal : body.up; s.lies=planet::normalize(s.lies+(k-s.lies)*(1-std::exp(-dt*14)));
         }
 
@@ -114,7 +115,7 @@ public:
         // ---- the goals, and how far the trunk has to come down for the longest of them
         std::vector<Goal>& goals=aims(n); double base=0; for (const auto& l:rig.legs) base+=(l.low+(l.base-l.low)*going)/double(n); ax.root=ax.root-ax.up*(base*size);
         const auto aim=[&](std::size_t i) { const Step& s=st.legs[i]; const Leg& l=rig.legs[i]; Goal& g=goals[i]; const mat4 &foot=world[std::size_t(l.foot)], &c=world[std::size_t(l.c)];
-            const double up=s.down ? 0 : (s.own ? std::sin(planet::kPi*s.s)*.13*l.reach : 0)+std::max(0.,lowest(foot,l)-l.base); const Vec on=inside(ax,s.hold+body.up*(up*size),size);
+            const double up=s.down ? 0 : (s.own ? std::sin(planet::kPi*s.s)*.13*l.reach : 0)+std::max(0.,lowest(foot,l)-l.base); const Vec on=inside(ax,s.hold+body.up*(up*size+s.sink),size);
             // The foot keeps the turn the clip gave it, laid along the ground, and turns about the place it stands on.
             const Vec k=s.lies; const float3 lies=aiverse::render::normalize(float3{float(planet::dot(k,ax.side)),float(planet::dot(k,ax.up)),float(planet::dot(k,ax.fore))}), q=aiverse::render::cross({0,1,0},lies); const quat laid=aiverse::render::qnormalize(quat{q.x,q.y,q.z,1+lies.y});
             g.shank=aiverse::render::rotationOf(c); g.foot=laid*aiverse::render::rotationOf(foot); const float3 arm=g.foot.rotate(l.tip); float deep=0; for (const auto& e:l.edge) deep=std::min(deep,aiverse::render::dot(g.foot.rotate(e)-arm,lies));      // the lowest edge touches the ground, not the place it turns about
@@ -134,6 +135,18 @@ public:
     }
     /// Metres of the body's own axes, before its size.
     static Vec inside(const Axes& a, Vec p, double size) { const Vec d=p-a.root; return Vec{planet::dot(d,a.side),planet::dot(d,a.up),planet::dot(d,a.fore)}*(1/size); }
+
+    /// Where a forefoot comes down in the walk: phase of the clip, metres to the left and ahead of the middle of the body, before its size. leg -1: it has none.
+    struct Fall { int leg=-1; double phase=0, left=0, fore=0, aside=0, ahead=0; };      // aside, ahead: from there to the middle of the sole
+    template<class Act> static Fall fall(const aiverse::render::Model& m, const Rig& rig, bool left, bool hind, const Act& act) {
+        Fall o; std::vector<mat4> w; double far=0;
+        for (std::size_t i=0;i<rig.legs.size();++i) { const auto& at=rig.legs[i].at; if ((at.x>0)==left && (o.leg<0 || (hind ? at.z<far : at.z>far))) { o.leg=int(i); far=at.z; } }
+        if (o.leg<0) return o; const Leg& l=rig.legs[std::size_t(o.leg)];
+        for (int i=0;i<32;++i) if (l.stands[std::size_t(i)] && !l.stands[std::size_t((i+31)%32)]) o.phase=i/32.;
+        aiverse::render::worldMatrices(m,act(o.phase),w); const Vec p=sole(w,l); o.left=p.x; o.fore=p.z;
+        aiverse::render::worldMatrices(m,act(o.phase+.2),w); const Vec q=sole(w,l); double x0=1e9, x1=-1e9, z0=1e9, z1=-1e9; for (const auto& e:l.edge) { const float3 k=w[std::size_t(l.foot)].transformPoint(e); x0=std::min(x0,double(k.x)); x1=std::max(x1,double(k.x)); z0=std::min(z0,double(k.z)); z1=std::max(z1,double(k.z)); }
+        if (!l.edge.empty()) { o.aside=(x0+x1)/2-q.x; o.ahead=(z0+z1)/2-q.z; } return o;
+    }
 
 private:
     static double lowest(const mat4& foot, const Leg& l) { double y=1e9; for (const auto& e:l.edge) y=std::min(y,double(foot.transformPoint(e).y)); return l.edge.empty() ? double(foot.transformPoint(l.tip).y) : y; }

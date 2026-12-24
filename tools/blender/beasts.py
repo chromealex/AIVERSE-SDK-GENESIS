@@ -669,6 +669,20 @@ def make(name, kind, out, size, faces):
     if "relief" in kind:
         v = v + n * kind["relief"](look, v, n)[:, None]
     high = [(v, fine_f, colour, rough)]
+    macro = kind.get("macro")                                              # parts of the skin a lens comes close to: {"where": share 0..1 of points, "scale", "rounds", "relief"}
+    if macro:
+        near = macro["where"](fine[0])[fine_f].max(1) > 0
+        high[0] = (v, fine_f[~near], colour, rough)
+        used, ids = np.unique(fine_f[near], return_inverse=True)
+        mf, mv = ids.reshape(-1, 3), [x[used] for x in fine]
+        for _ in range(macro["rounds"]):
+            mf, mv = finer(mv[0], mf, mv)
+        at = settle(B.parts, mv[0], 1)
+        n = normals(at, mf)
+        look = dict(zip(keys, mv[1:]))
+        c, r = kind["coat"](look, at, n)
+        lift, c, r = macro["relief"](at, n, c, r, macro["where"](at))
+        high.insert(0, (at + n * (kind["relief"](look, at, n) + lift)[:, None], mf, c, r))
     low = []
     for part in kind["sheets"](False):
         high.append(part[:4])
@@ -698,6 +712,12 @@ def make(name, kind, out, size, faces):
     alone(o)
     mod = o.modifiers.new("d", "DECIMATE")
     mod.ratio = faces / len(f)
+    if macro:                                                              # what the lens sees keeps its corners
+        keep = macro["where"](base)
+        g = o.vertex_groups.new(name="far")
+        for i, w in enumerate(keep):
+            g.add([i], float(1 - .9 * w), "REPLACE")
+        mod.vertex_group, mod.vertex_group_factor = "far", macro.get("keep", 40)
     bpy.ops.object.modifier_apply(modifier="d")
     lv = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", lv)
     lf = np.empty(len(o.data.loops), np.int32); o.data.loops.foreach_get("vertex_index", lf)
@@ -715,16 +735,27 @@ def make(name, kind, out, size, faces):
     if "cuts" in kind:                                                     # a long body is cut across, or its flank alone sets the scale of the picture
         uv = np.empty(len(L.data.loops) * 2, np.float32); L.data.uv_layers.active.data.foreach_get("uv", uv)
         uv = uv.reshape(-1, 3, 2) + np.floor(lv[lf].mean(1)[:, 0] / kind["cuts"])[:, None, None] * [3, 0]
+        close = np.zeros(len(lf), bool)
+        if macro:
+            close = macro["where"](lv[lf].mean(1)) > .5
+            uv = uv + close[:, None, None] * [0, 9]
         L.data.uv_layers.active.data.foreach_set("uv", uv.astype(np.float32).ravel())
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT")
         bpy.ops.uv.average_islands_scale()
+        if macro:
+            bpy.ops.object.mode_set(mode="OBJECT")
+            uv = np.empty(len(L.data.loops) * 2, np.float32); L.data.uv_layers.active.data.foreach_get("uv", uv)
+            uv = uv.reshape(-1, 3, 2) * np.where(close, macro["scale"], 1.)[:, None, None]
+            L.data.uv_layers.active.data.foreach_set("uv", uv.astype(np.float32).ravel())
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT")
         bpy.ops.uv.pack_islands(rotate=True, rotate_method="ANY", margin_method="FRACTION", margin=.0012, shape_method="CONCAVE")
         bpy.ops.object.mode_set(mode="OBJECT")
 
     mat = bpy.data.materials.new("high")
     fine = []
-    for label, group in (("body", high[:1]), ("sheets", high[1:])):      # apart, or rays from the ear hit the neck
+    for label, group in (("body", high[:1 + bool(macro)]), ("sheets", high[1 + bool(macro):])):      # apart, or rays from the ear hit the neck
         if not group:
             continue
         pv, pf, pc, pr = join(group)

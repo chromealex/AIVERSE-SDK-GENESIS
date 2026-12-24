@@ -54,7 +54,22 @@ void picture(const Surface& s,double lat,double lon,int level,const std::string&
 }
 } // namespace
 
+namespace {
+/// A heavy foot: pressed where it stood, soil heaped round it, nothing beyond, a left one the mirror of a right one, alike in fill() and height().
+void paw() {
+    const Vec d=direction(20,40), e=normalize(cross(Vec{0,1,0},d)), n=cross(d,e); const auto print=[&](int side) { auto g=Tracks::bare(std::make_unique<Ball>()); static_cast<Tracks*>(g.get())->paw(d,0,false,side,1); return g; };
+    const auto left=print(1), right=print(-1); double low=0, high=0, uneven=0, far=0;
+    for (int j=-80;j<=80;++j) for (int i=-80;i<=80;++i) {
+        const double x=i*.01, y=j*.01; const double h=left->height(normalize(d+(e*x+n*y)*(1/R)),.004)-100, m=right->height(normalize(d+(e*-x+n*y)*(1/R)),.004)-100;
+        low=std::min(low,h); high=std::max(high,h); if (h<-.02 && m>-.005) uneven+=1; if (std::hypot(x,y)>.72) far=std::max(far,std::fabs(h));
+    }
+    check(low<-.03 && low>-.08,"a heavy foot goes in by some centimetres",low); check(high>.008 && high<.06,"soil lies round it",high); check(uneven<200,"left and right are mirrors",uneven); check(far<1e-9,"nothing beyond the print",far);
+    double a, b; const int face=faceOf(d,a,b); int level=1; while (Tile{0,level,0,0}.side(R)/32>.012) ++level; const double k=std::ldexp(1.0,level); const Tile t{face,level,int((a+1)/2*k),int((b+1)/2*k)}; std::vector<double> h(35*35); std::vector<Cover> c(35*35); left->fill(t,32,h.data(),c.data());
+    double apart=0; for (int j=0;j<=32;++j) for (int i=0;i<=32;++i) apart=std::max(apart,std::fabs(h[std::size_t((j+1)*35+i+1)]-left->height(t.at(i/32.,j/32.),t.side(R)/32))); check(apart<1e-6,"tiles carry what height() says",apart);
+}
+}
 int main(int argc,char** argv) {
+    paw();
     if (argc<2) return 2;
     const double metre=180/kPi/R;                          // degrees
     const auto line=file(Tracks::lrv,{{10,20},{10,20+30*metre},{10+20*metre,20+50*metre}});

@@ -105,6 +105,7 @@ EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, i
 // Nobody waits for it any more; an empty layer: a tile of the ground.
 EM_JS(void, pageDrop, (const char* layer, int body, int face, int level, int x, int y), { Module['world'].drop(UTF8ToString(layer),body,face,level,x,y); });
 EM_JS(int, pageRoom, (), { return Module['world'].room(); });
+EM_JS(void, pagePaw, (int body, double lat, double lon, double heading, int hind, int side, double size), { Module['world'].paw(body,lat,lon,heading,hind,side,size); });
 EM_JS(void, pageTread, (int body, double lat, double lon, int begins), { Module['world'].tread(body,lat,lon,begins); });
 EM_JS(void, pageNeed, (int body, int what), { Module['world'].need(body,what); });
 /// The ice of the sea for this time of the year, a byte a cell, for the workers.
@@ -954,11 +955,42 @@ public:
         const auto& list=rules.step(here ? dir : look,look,here ? altitude : soon ? Fauna::kReady*.9 : 1e9,dt,[&](Vec d, double& h) { return ground.height(b,d,R,h); },sharp);
         // Put down at once, not flown: the ground is still being drawn, and the animals may come with it.
         herd->settling(seconds-cut_<12 && (share<.97 || seconds-cut_<3));
-        herd->show(here ? b : -1,here ? list : std::vector<Beast>{});
+        std::vector<Beast> all=here ? list : std::vector<Beast>{};
+        if (here && march.on()) {
+            const Beast m=march.beast(seconds); std::erase_if(all,[&](const Beast& o) { return length(o.dir-m.dir)*R<march.room || length(o.dir-march.land)*R<march.room; }); all.push_back(m);      // the others keep out of its way
+            for (auto& s:march.steps) if (!s.pressed && seconds>s.at-March::kAhead) { s.pressed=true; pagePaw(b,planet::latitude(s.place),planet::longitude(s.place),s.heading,s.hind,s.left ? 1 : -1,march.size); march.renews.push_back({s.place,seconds+.02}); }
+            for (auto& r:march.renews) if (r.at<=seconds) { ground.renewRound(b,r.place,R,.75*march.size,.3); r.at=1e30; }
+            std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
+        }
+        herd->show(here ? b : -1,std::move(all));
         for (int k:fauna->wishes()) pageAnimal(b,k);
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
     }
+    /// One animal led along a straight line, so that a given foot comes down at a given place and time: for a shot in which it steps down before the lens.
+    struct March {
+        static constexpr double kAhead=.22;      // seconds a print is asked for before the foot stands: the workers take about as long
+        struct Step { Vec place; double heading, at; bool hind, left, pressed=false; }; struct Renew { Vec place; double at; };
+        int kind=-1, leg=-1; Vec land, middle; double heading=0, at=0, speed=1, stride=1, phase=0, radius=1, size=1, room=7; std::vector<Step> steps; std::vector<Renew> renews;
+        static constexpr std::uint32_t kId=0x7e000001u;
+        bool on() const { return kind>=0; }
+        Vec way() const { const Vec e=normalize(cross(Vec{0,1,0},land)), n=cross(land,e); return n*std::cos(heading)+e*std::sin(heading); }
+        Beast beast(double now) const { const double walked=(now-at)*speed; Beast b; b.id=kId; b.kind=kind; b.act=b.was=Deed::Walk; b.size=float(size); b.phase=phase+walked/(stride*size)+64; const Vec w=way(); b.dir=normalize(middle+w*(walked/radius));
+            const Vec e=normalize(cross(Vec{0,1,0},b.dir)), n=cross(b.dir,e); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); return b; }
+    } march;
+    bool hold(int kind) { if (!herd) return false; herd->hold(kind); dirty=true; return herd->sharp(kind); }
+    /// after: seconds until the foot stands. Returns whether the animal is here; kind -1 lets it go.
+    bool lead(int kind, Vec land, double heading, bool left, double after, double size) {
+        march={}; dirty=true; if (herd) herd->hold(kind); if (kind<0 || !herd || !herd->dressed(kind)) return kind<0; const int b=course.body(); if (b<0) return false; const double R=space.bodies[std::size_t(b)].radius;
+        March m; const auto f=herd->fall(kind,left,false); if (f.leg<0) return false; m.leg=f.leg; m.kind=kind; m.land=normalize(land); m.heading=heading; m.at=seconds+after; m.speed=herd->speed(kind)*size; m.stride=herd->stride(kind); m.phase=f.phase; m.radius=R; m.size=size;
+        const Vec w=m.way(), flank=cross(m.land,w); m.middle=m.land-(flank*f.left+w*f.fore)*(size/R);
+        // Every step it takes near the place, before and after, leaves its print.
+        for (const bool hind:{false,true}) for (const bool side:{false,true}) { const auto g=herd->fall(kind,side,hind); if (g.leg<0) continue; const double period=m.stride*size/m.speed;
+            for (int i=-4;i<=6;++i) { const double t=(g.phase-f.phase+i)*period; m.steps.push_back({normalize(m.middle+(flank*(g.left+g.aside)+w*(g.fore+g.ahead-planet::Tracks::sole(hind).middle+m.speed*t/size))*(size/R)),heading,m.at+t,hind,side}); } }
+        march=std::move(m); return true;
+    }
+    /// {seconds until it stands (below zero: since), latitude, longitude, metres over the sphere, normal x y z, 1: it stands}; nothing: nobody is led.
+    std::array<double,8> marching() const { std::array<double,8> o{}; Vec at=march.land*march.radius, n=march.land; bool down=false; const bool seen=herd && herd->footing(March::kId,march.leg,at,n,down); o={march.at-seconds,planet::latitude(normalize(at)),planet::longitude(normalize(at)),seen ? length(at)-march.radius : 0,n.x,n.y,n.z,down ? 1. : 0.}; return o; }
     bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100, tilt=0, heading=0; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;      // the place a flight ends at
     /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head.
     std::vector<float> herds() const {
@@ -2684,6 +2716,11 @@ EMSCRIPTEN_KEEPALIVE const double* world_found() {
     const Vec d=f.kind<0 ? Vec{0,1,0} : f.dir; o[0]=f.kind; o[1]=planet::latitude(d); o[2]=planet::longitude(d); o[3]=f.distance; o[4]=f.tilt; return o;
 }
 EMSCRIPTEN_KEEPALIVE const float* world_walkers_seen(int* count) { static std::vector<float> o; o=app->walkersSeen(); *count=int(o.size()/5); return o.data(); }
+/// One animal led so that its forefoot comes down at a place in `after` seconds: World::lead().
+EMSCRIPTEN_KEEPALIVE int world_march(int kind, double lat, double lon, double heading, int left, double after, double size) { return app->lead(kind,planet::direction(lat,lon),heading*kPi/180,left!=0,after,size) ? 1 : 0; }
+/// This model is kept whole for a shot that is to come. Returns whether all of it is here.
+EMSCRIPTEN_KEEPALIVE int world_hold(int kind) { return app->hold(kind) ? 1 : 0; }
+EMSCRIPTEN_KEEPALIVE const double* world_marching() { static std::array<double,8> o; if (!app->march.on()) return nullptr; o=app->marching(); return o.data(); }
 EMSCRIPTEN_KEEPALIVE void world_sleep(int on) { app->away=on!=0; }
 /// Rows of five floats, see herds().
 EMSCRIPTEN_KEEPALIVE const float* world_herds(int* count) { static std::vector<float> o; o=app->herds(); *count=int(o.size()/5); return o.data(); }

@@ -1,5 +1,5 @@
 #pragma once
-// Wheel ruts, footprints and the craters of fallen spacecraft pressed into the ground of any body: a Surface over another Surface. The routes are lines from
+// Wheel ruts, footprints of people and of heavy animals and the craters of fallen spacecraft pressed into the ground of any body: a Surface over another Surface. The routes are lines from
 // published positions (docs/lunar-sites.md); single prints and lugs are illustrative. No renderer here.
 //
 // A mark belongs to the route and not to the tile: on a finer step it only gains detail. What a step cannot hold is not
@@ -62,6 +62,19 @@ public:
         if (last>=2000) { const Vec at=place; tread(at,true); }
     }
 
+    /// A foot as it stands on the ground, metres: a pad and digits that spread from its middle. Angles from ahead, positive outwards; hoof: it ends in one.
+    struct Sole { struct Digit { double angle, length, wide; bool hoof; }; double pad=.18, depth=.034, middle=0; std::vector<Digit> digits; };      // middle: of the whole length, ahead of the middle of the pad
+    static const Sole& sole(bool hind) {
+        static const Sole fore{.185,.034,.09,{{-.91,.25,.082,true},{-.38,.31,.088,true},{.14,.30,.088,true},{.66,.225,.076,false},{1.15,.18,.070,false}}},
+                          back{.205,.030,.165,{{-.63,.37,.092,true},{-.24,.44,.096,true},{.14,.44,.096,true},{.52,.38,.092,true}}};      // Triceratops (tools/blender/dinos_macro.py)
+        return hind ? back : fore;
+    }
+    /// The print of one foot: heading from north to east, side 1 of a left foot and -1 of a right one. The ground within 1.2 m has to be filled again.
+    void paw(Vec place, double heading, bool hind, int side, double size) {
+        const Vec e=std::fabs(place.y)<.9999 ? normalize(cross(Vec{0,1,0},place)) : Vec{1,0,0}, n=cross(place,e), ahead=n*std::cos(heading)+e*std::sin(heading);
+        paws_.push_back({place,ahead,cross(place,ahead)*double(side),size,.62*size,hind,0xb0b5u+2654435761u*++trodden_}); if (paws_.size()>64) paws_.erase(paws_.begin());
+    }
+
     double radius() const override { return ground_->radius(); }
     double warmth(Vec d) const override { return ground_->warmth(d); }
     double sea() const override { return ground_->sea(); }
@@ -76,6 +89,7 @@ public:
     double pressed(const Vec& d, double step) const {
         double fell=0, lift=0;
         for (const auto& c:craters_) if (length(d-c.middle)*radius()<c.reach) fell+=bowl(c,d,step).lift;
+        for (const auto& c:paws_) if (length(d-c.middle)*radius()<c.reach) fell+=pad(c,d,step).lift;
         if (step>coarsest) return fell;
         for (const auto& s:sections_) {
             if (s.chunks.empty() || length(d-s.middle)*radius()>s.reach) continue;
@@ -97,6 +111,13 @@ public:
             }
         }
         if (step>coarsest) return;
+        for (const auto& c:paws_) {
+            if (length(tile.at(.5,.5)-c.middle)*R>c.reach+tile.side(R)*.9+4*step || step>c.reach) continue;
+            for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) {
+                const Vec d=tile.at(double(i)/n,double(j)/n); if (length(d-c.middle)*R>=c.reach) continue;
+                const Print p=pad(c,d,step); const auto at=std::size_t((j+1)*(n+3)+i+1); height[at]+=p.lift; tint(cover[at],p.shade);
+            }
+        }
         const Vec middle=tile.at(.5,.5); const double around=tile.side(R)*.9+4*step;
         const int w=n+3; const auto count=std::size_t(w)*std::size_t(w);
         std::vector<Near> near; std::vector<int> touched; std::vector<Print> prints;
@@ -150,6 +171,8 @@ private:
     struct Crater { Vec middle, along, side; double longer=0, half=0, depth=0, reach=0; bool dark=false; std::uint32_t seed=0; };
     std::unique_ptr<Surface> ground_;
     std::vector<Crater> craters_;
+    struct Paw { Vec middle, ahead, out; double size=1, reach=0; bool hind=false; std::uint32_t seed=0; };
+    std::vector<Paw> paws_;                 // of paw(), the last ones
     std::vector<Section> sections_;         // the walks of tread() last
     std::ptrdiff_t walks_=0; std::uint32_t trodden_=0;
 
@@ -195,6 +218,20 @@ private:
         const double ahead=std::lerp(1.,.25+.75*ease(.5+.8*cs),std::clamp((c.longer/c.half-1)*.7,0.,1.));
         const double ray=.35+.65*ease(.5+.9*soil(cs*4.5,sn*4.5,1,0,c.seed+4)), spread=std::exp(-out/2.4)*ease((9-r)/4)*ease((r-.55)/.5)*ray*ahead;
         return {(shape+rough)*fine,1+seen*((c.dark ? -.34 : .42)*spread+.12*ease((1.25-r)/.4)*(1-ease((.8-r)/.3))-.10*ease((.7-r)/.4))};
+    }
+
+    /// A heavy foot: the floor of the print is flat and a little deeper under the hooves, its wall crumbles, the soil it pushed out lies round it and is cracked.
+    Print pad(const Paw& c, Vec d, double step) const {
+        const Sole& s=sole(c.hind); const Vec p=(d-c.middle)*(radius()/c.size); const double u=dot(p,c.ahead), v=dot(p,c.out), fine=ease(2-step/(.05*c.size)); if (fine<=0) return {0,1-.25*share(s.pad-std::hypot(u,v),2*s.pad,step)};
+        const double fold=.045; double in=s.pad-std::hypot(u,v), hoof=0;      // metres inside the outline, below zero outside
+        for (const auto& t:s.digits) {
+            const double x=std::cos(t.angle), y=std::sin(t.angle), k=std::clamp((u*x+v*y)/t.length,0.,1.), r=t.wide*(t.hoof ? 1.06 : 1.)-std::hypot(u-x*t.length*k,v-y*t.length*k), h=std::max(0.,fold-std::fabs(in-r))/fold;
+            in=std::max(in,r)+h*h*fold*.25; if (t.hoof) hoof=std::max(hoof,ease((t.wide*1.1-std::hypot(u-x*t.length,v-y*t.length))/.03));
+        }
+        const double at=step/c.size, slump=soil(u,v,.11,at,c.seed), lump=soil(u,v,.043,at,c.seed+1), clod=soil(u,v,.018,at,c.seed+2), edge=in+.007*slump+.005*lump+.003*clod;
+        const double wall=ease((edge+.004)/std::max(.017,at)), out=std::max(0.,-edge), berm=ease((.115+.03*slump-out)/.09)*(1-wall);
+        const double lift=c.size*(-wall*(s.depth*(1+.10*slump)+.011*hoof+.0022*lump+.0012*clod)+berm*(.013+.008*slump+.007*lump+.005*clod));
+        return {lift*fine,1-fine*(.34*wall-.09*berm*(1+lump))};
     }
 
     Print print(const Section& s, const Near& q, double step) const {
