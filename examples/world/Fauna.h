@@ -231,9 +231,10 @@ private:
             if (c==cells_.end() || !c->second.here) { asks_.push_back({s.near[0].tile,9}); return; }
             c->second.seen=frame_; Flock* h=c->second.flocks[k.slot()].get(); s.near.erase(s.near.begin());
             if (h && h->kind==s.kind && !h->all.empty()) {
-                // Of a grove the best grown body at the glade is looked at, with the others behind it.
+                // Of a grove the best grown body at the glade is looked at, with the others behind it. A tree with a village is looked at from the glade:
+                // farther off the wood round it stands before the lens.
                 Vec dir=h->dir; if (k.rooted()) { const auto& m=*std::max_element(h->all.begin(),h->all.end(),[&](const One& a, const One& b) { const auto fit=[&](const One& o) { return o.size-std::hypot(o.x,o.y)/k.spread; }; return fit(a)<fit(b); }); dir=at(*h,m.x,m.y); }
-                s.found={s.kind,dir,air ? 26 : k.rooted() ? std::max(5.0,std::hypot(k.tall,k.length)*(k.tall>k.length*1.6 ? 3.6 : 2.2)) : h->room*1.5+k.tall*5,air ? 88.0 : k.rooted() ? 83.0 : 80.0}; if (air) welcome(*h,k); s.done=true; s.on=false; return; }
+                s.found={s.kind,dir,air ? 26 : k.rooted() ? (k.tall>20 ? 36.0 : std::max(5.0,std::hypot(k.tall,k.length)*(k.tall>k.length*1.6 ? 3.6 : 2.2))) : h->room*1.5+k.tall*5,air ? 88.0 : k.rooted() ? (k.tall>20 ? 87.0 : 83.0) : 80.0}; if (air) welcome(*h,k); s.done=true; s.on=false; return; }
             if (++s.tried>200) { s.done=true; s.on=false; return; }
         }
         while (s.wait.size()<4 && s.next<s.tiles.size()) s.wait.push_back(s.tiles[s.next++].tile);
