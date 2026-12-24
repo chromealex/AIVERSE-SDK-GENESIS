@@ -944,7 +944,7 @@ private:
         for (std::size_t i=0;i<l.forms.size();++i) { b.forms[i]=l.forms[i].size; (&b.low[i/4].x)[i%4]=l.forms[i].low(); (&b.shed[i/4].x)[i%4]=flag(l.forms[i]); } b.year=l.year;
     }
     /// 1: sheds its leaves, -1: a conifer, of which one or the other turns red.
-    static float flag(const Form& f) { return f.species->sheds ? 1.f : f.species->needles ? -1.f : 0.f; }
+    static float flag(const Form& f) { return f.species->sheds ? 1.f : f.species->needles && f.size.w!=kDead ? -1.f : 0.f; }
     void ground(Land& l, const Frame& f, double cards) {
         GroundBlock& g=l.land; const float* c=l.plan.leaf; const float lum=c[0]*.3f+c[1]*.6f+c[2]*.1f, to[3]={1.02f,1.05f,.52f};
         for (int i=0;i<3;++i) (&g.leaf.x)[i]=(c[i]*.36f+to[i]*lum*.64f)*.74f;        // leaves as the cards show them, less what crowns shade of each other
@@ -1071,7 +1071,7 @@ vec3 greens(){ return mix(w_leaf.rgb,vec3(1.02,1.05,.52)*dot(w_leaf.rgb,vec3(.3,
 float lost(float sheds){ return d_form.z>5.?.95:w_year.z*max(sheds,0.); }      // the share of leaves that is gone; what a dead conifer keeps is brown
 vec3 leafed(vec3 c){ return d_form.z>5.?dot(c,vec3(.3,.6,.1))*vec3(1.5,.95,.6):c; }
 // w_year: snow, withered grass, fallen leaves, yellow ones; w_shed: 1: forms that shed their leaves, -1: conifers. One tree turns before another, birches to gold, some to rust.
-vec3 turned(vec3 tint,float a,float sheds){ if(sheds<0.) return fract(a*613.7)>.986?tint*vec3(1.55,.92,.62):tint*mix(vec3(.86,.95,1.12),vec3(1.16,1.05,.8),fract(a*29.3)); float k=clamp(w_year.w*sheds*1.6-.6*fract(a*53.7),0.,1.); vec3 y=mix(vec3(.165,.105,.018),vec3(.125,.047,.016),smoothstep(.5,.95,fract(a*19.3))); return k>0.?mix(tint,y*(.8+.4*fract(a*7.7))/greens(),k*.92):tint; }
+vec3 turned(vec3 tint,float a,float sheds){ if(sheds<0.) return fract(a*613.7)>.986?tint*vec3(1.55,.92,.62):tint*mix(vec3(.50,.74,1.02),vec3(.92,.96,.84),fract(a*29.3)*fract(a*29.3)); float k=clamp(w_year.w*sheds*1.6-.6*fract(a*53.7),0.,1.); vec3 y=mix(vec3(.165,.105,.018),vec3(.125,.047,.016),smoothstep(.5,.95,fract(a*19.3))); return k>0.?mix(tint,y*(.8+.4*fract(a*7.7))/greens(),k*.92):tint; }
 vec3 white(vec3 c,vec3 N,vec3 up,float much){ return mix(c,vec3(.80,.83,.87),w_year.x*much*smoothstep(.25,.9,dot(N,up))); }
 )";
     static constexpr const char* kAirOff="#define LIGHT(p,up)\n";
