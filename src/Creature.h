@@ -143,7 +143,7 @@ struct Flesh {
         struct W { double w; int bone; }; std::vector<W> by; double least=1e9; std::vector<double> d(cones.size()); for (std::size_t i=0;i<cones.size();++i) least=std::min(least,d[i]=toCone(cones[i],o.p));
         for (std::size_t i=0;i<cones.size();++i) { const double s=.26*(cones[i].ra+cones[i].rb)*.5+1e-4, w=std::exp(-(d[i]-least)/s); if (w<.004) continue; bool had=false; for (auto& b:by) if (b.bone==cones[i].bone) { b.w=std::max(b.w,w); had=true; } if (!had) by.push_back({w,cones[i].bone}); }
         std::sort(by.begin(),by.end(),[](const W& a, const W& b) { return a.w>b.w || (a.w==b.w && a.bone<b.bone); }); if (by.size()>4) by.resize(4); double sum=0; for (auto& b:by) sum+=b.w;
-        for (std::size_t i=0;i<by.size();++i) { o.joint[i]=std::uint8_t(by[i].bone); o.weight[i]=float(by[i].w/sum); }
+        for (std::size_t i=0;i<4;++i) { o.joint[i]=i<by.size() ? std::uint8_t(by[i].bone) : 0; o.weight[i]=i<by.size() ? float(by[i].w/sum) : 0; }      // a point is hung more than once
     }
 };
 
