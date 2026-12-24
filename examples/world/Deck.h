@@ -41,13 +41,13 @@ inline constexpr Node kPlan[]={
     // the small one
     {kBay,-1,56,1.65,0,.3},{kBay,0,41,1.8,0,.8},{kBay,1,38.5,3.4,-7.5,2,SmallHangar},{kBay,2,12,5,-6.5},{kBay,3,3,4.6,0},{kBay,4,-90,6,0,3,Mouth},
     // the bridge and the council
-    {kCommand,-1,0,1.65,0,.3},{kCommand,0,9.6,1.75,0,1},{kCommand,1,12.2,1.95,-2.6,1,Meeting},
+    {kCommand,-1,0,1.65,0,.3},{kCommand,0,9,1.75,0,.5},{kCommand,1,13,1.8,-.3,.8},{kCommand,2,14,1.9,-2.6,1,Meeting},{kCommand,3,16.6,1.8,-5.6,1.5},{kCommand,4,23.4,1.8,-5.6,1.5},{kCommand,5,26.9,1.75,-.4,1},{kCommand,6,33,1.8,0,1},{kCommand,7,36.4,2,-1.2,1,Bridge},
     // the reactor, and the shaft that comes from the port
     {kCore,-1,-880,1.65,10.95,.3,kNoStop,true},{kCore,0,-880,1.75,2,1,kNoStop,true},{kCore,1,-868,4.2,0,3,kNoStop,true},{kCore,2,-790,34,0,3,Reactor,true},{kCore,2,300,4.2,0},
     // the port
     {kDuct,-1,300-kJoin,4.2,0},{kDuct,0,92,3.6,0,2},{kDuct,1,55,2.6,0,2},{kDuct,2,22,1.1,0,1,Port},{kDuct,3,0,1,0,.5},{kDuct,4,-90,1,0,3,Mouth},
     // the great gun
-    {kGun,-1,0,1.65,0,.3},{kGun,0,8,1.7,0,1,Gunnery},{kGun,1,24,1.9,0,3,Barrel}};
+    {kGun,-1,0,1.65,0,.3},{kGun,0,4,1.75,0,.5},{kGun,1,5.4,1.8,-.7,.5,Gunnery},{kGun,2,8,1.7,0,.6},{kGun,3,16,1.7,0,.5},{kGun,4,21,1.8,-1.6,1,Barrel}};
 inline constexpr int kCount=int(sizeof kPlan/sizeof *kPlan);
 struct All { Node at[kCount]; int first[kLevels]; };
 constexpr All grow() {
@@ -65,9 +65,9 @@ constexpr Vec gazeOf(Stop s) {
         case Prison: return {60,1.9,-.5}; case Rubbish: return {73.4,-14.1,15};
         case Abyss: return {44,1.2,.4}; case Tractor: return {74,1.35,0}; case Towers: return {30,1.6,0};
         case GreatHangar: return {120,9,-8}; case SmallHangar: return {22,4.6,1.2};
-        case Meeting: return {26,1.3,.8}; case Bridge: return {40,1.6,0};
+        case Meeting: return {21,1.35,.6}; case Bridge: return {57,2.1,0};
         case Reactor: return {0,0,0}; case Port: return {200,4,0};
-        case Gunnery: return {30,1.6,0}; case Barrel: return {60,2,0};
+        case Gunnery: return {9.4,1.1,3}; case Barrel: return {40,3,34};
         default: return {-400,0,0};
     }
 }
@@ -116,7 +116,7 @@ public:
             case kWell: return x<51 ? Abyss : Tractor;
             case kDock: return GreatHangar;
             case kBay: return SmallHangar;
-            case kCommand: return Meeting;
+            case kCommand: return x<29 ? Meeting : Bridge;
             case kDuct: return Port;
             case kGun: return x<14 ? Gunnery : Barrel;
         }
