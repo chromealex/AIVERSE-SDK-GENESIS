@@ -42,9 +42,9 @@ public:
         p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16};
         pipe_=dev.createPipeline(p); p.shader=cast_; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; p.label="isles, shadow"; castPipe_=dev.createPipeline(p);
         const std::string wv=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+air+kVeil+kWaterVertex, wf=std::string(AIVERSE_GLSL_FRAME)+air+kShadowGlsl+kVeil+kNoise+kWaterFragment, mv=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+air+kVeil+kMistVertex, mf=std::string(AIVERSE_GLSL_FRAME)+air+kShadowGlsl+kVeil+kNoise+kMistFragment;
-        if (!make(dev,water_,"isles, water",wv,wf,3) || !make(dev,mist_,"isles, mist",mv,mf,3)) return false;
-        gfx::PipelineDesc q; q.cull=gfx::CullMode::None; q.blend=gfx::BlendMode::Premultiplied; q.depthWrite=false; q.shader=water_; q.label="isles, water"; waterPipe_=dev.createPipeline(q); q.shader=mist_; q.label="isles, mist"; mistPipe_=dev.createPipeline(q);
-        return pipe_.valid() && castPipe_.valid() && waterPipe_.valid() && mistPipe_.valid();
+        if (!make(dev,water_,"isles, water",wv,wf,3) || !make(dev,mist_,"isles, mist",mv,mf,3) || !make(dev,bow_,"isles, rainbow",std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+air+kVeil+kBowVertex,std::string(AIVERSE_GLSL_FRAME)+air+kVeil+kNoise+kBowFragment,3)) return false;
+        gfx::PipelineDesc q; q.cull=gfx::CullMode::None; q.blend=gfx::BlendMode::Premultiplied; q.depthWrite=false; q.shader=water_; q.label="isles, water"; waterPipe_=dev.createPipeline(q); q.shader=mist_; q.label="isles, mist"; mistPipe_=dev.createPipeline(q); q.shader=bow_; q.label="isles, rainbow"; bowPipe_=dev.createPipeline(q);
+        return pipe_.valid() && castPipe_.valid() && waterPipe_.valid() && mistPipe_.valid() && bowPipe_.valid();
     }
 
     void wants(std::vector<Want>& out) override { out.insert(out.end(),needs_.begin(),needs_.end()); needs_.clear(); }
@@ -95,9 +95,11 @@ public:
         Veil v{}; const auto up=f.toSceneAxis(axis_.y); v.up[0]=up.x; v.up[1]=up.y; v.up[2]=up.z; v.up[3]=float(f.unit); v.misc[0]=float(std::fmod(f.seconds,3600.)); v.misc[1]=float(2*std::tan(f.camera.fovY*.5)/f.height);
         dev.setPipeline(waterPipe_); sun_(); a->bind(dev,1);
         for (auto d=draw_.rbegin();d!=draw_.rend();++d) { const auto& i=one_[d->isle]; if (d->distance>9000 || !d->seen) continue; for (const auto& s:i.stream) { for (int k=0;k<kPath;++k) { const auto q=f.toScene(i.frame.out({s.at[k][0],s.at[k][1],s.at[k][2]})); v.path[k]={q.x,q.y,q.z,s.at[k][3]}; } v.misc[3]=float(s.lip); dev.setUniforms(0,&v,sizeof v); dev.draw((kPath-1)*6); } }
+        // Where many streams come apart the air is full of fine drops, and the bow stands whole; what is nearer than they are hides it.
+        { int wet=0; for (const auto& d:draw_) { if (d.distance>7000) break; wet+=int(one_[d.isle].stream.size()); } v.misc[2]=2600; v.misc[3]=std::min(wet/10.f,1.f); if (wet>2 && !lean_) { dev.setPipeline(bowPipe_); sun_(); a->bind(dev,1); dev.setUniforms(0,&v,sizeof v); dev.draw(kBow*6); } dev.setPipeline(waterPipe_); }
         // Mist under them and banks of it along the floor, far ones first.
         struct Puff { float4 at; float own, low; double d; }; double floor=place_.floor; std::vector<Puff> all; const auto puff=[&](Vec at, double r, double thick, double own) { const double d=planet::length(at-f.eye); if (d<14000+r && f.needed(at,r)>=1) { const auto q=f.toScene(at); const auto g=f.toScene(planet::normalize(at)*(radius_+floor)); all.push_back({{q.x,q.y,q.z,float(r)},float(std::floor(own*997)+std::min(thick,.99)),float((g.x*up.x+g.y*up.y+g.z*up.z)*f.unit),d}); } };
-        for (const auto& d:draw_) { if (d.distance>9000) break; const auto& i=one_[d.isle]; const auto& s=i.body->shape; floor=i.crowd<0 ? place_.floor : planet::length(i.frame.at)-radius_-i.room; if (s.rock()==planet::Rock::Arch) continue; const double a_=s.radius(); if (a_<60 && s.rock()!=planet::Rock::Stack) continue;
+        for (const auto& d:draw_) { if (d.distance>9000) break; const auto& i=one_[d.isle]; const auto& s=i.body->shape; floor=i.crowd<0 ? place_.floor : planet::length(i.frame.at)-radius_-i.room; if (s.rock()==planet::Rock::Arch) continue; const double a_=s.radius(); if (a_<(s.rock()==planet::Rock::Stack ? 26 : 60)) continue;
             if (s.rock()==planet::Rock::Stack) { puff(i.frame.out({0,-s.deep()*(.40+.12*s.part(40)),0}),a_*2.6,.26,s.part(70)); continue; }
             const double low=s.rock()==planet::Rock::Mount ? s.deep()*.75 : a_*1.25; for (int k=0;k<3;++k) { const double t=s.part(40+k)*2*planet::kPi, r=a_*(.25+.35*k*.5); puff(i.frame.out({std::cos(t)*r,-low-a_*.55*s.part(50+k),std::sin(t)*r}),a_*(.55+.35*s.part(60+k)),.30,s.part(70+k)); }
             for (const auto& s_:i.stream) for (int k=0;k<2;++k) { const auto& e=s_.at[kPath-1-k*2]; puff(i.frame.out({e[0],e[1]+e[3]*k,e[2]}),e[3]*(4.4-1.6*k),.42,s.part(80+k)); } }
@@ -126,13 +128,13 @@ public:
     void rest(gfx::Device& dev, int body) override { if (body!=body_) return; draw_.clear(); needs_.clear(); empty(dev); cells_.clear(); stale_=true; }
     void shutdown(gfx::Device& dev) override {
         empty(dev);
-        for (auto* p:{&pipe_,&castPipe_,&waterPipe_,&mistPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
-        for (auto* s:{&shader_,&cast_,&water_,&mist_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
+        for (auto* p:{&pipe_,&castPipe_,&waterPipe_,&mistPipe_,&bowPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
+        for (auto* s:{&shader_,&cast_,&water_,&mist_,&bow_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
     }
 
 private:
     using float4=aiverse::render::float4;
-    static constexpr int kPath=32;
+    static constexpr int kPath=32, kBow=96;
     struct Mesh { gfx::BufferHandle points, index; std::uint32_t count=0; std::size_t bytes=0; bool none=false; };
     struct Stream { std::array<std::array<float,4>,kPath> at; int lip=0; };      // places in the axes of the island and half the width; where it leaves the edge
     /// A form of rock and its meshes; many stand from one.
@@ -210,7 +212,7 @@ private:
     std::optional<planet::IsleLand> land_; std::map<std::array<int,3>,std::unique_ptr<Body>> book_; std::unordered_map<std::uint64_t,Cell> cells_; std::vector<planet::Stand> fixed_; std::unordered_map<std::uint64_t,std::size_t> where_;
     std::map<std::pair<std::uint64_t,std::uint64_t>,Rope> ropes_; std::vector<std::uint64_t> planted_; Vec asked_, stood_; double far_=0, planting_=0;
     std::vector<One> one_; std::vector<Drawn> draw_; std::vector<Want> needs_; CastLog log_;
-    gfx::ShaderHandle shader_, cast_, water_, mist_; gfx::PipelineHandle pipe_, castPipe_, waterPipe_, mistPipe_;
+    gfx::ShaderHandle shader_, cast_, water_, mist_, bow_; gfx::PipelineHandle pipe_, castPipe_, waterPipe_, mistPipe_, bowPipe_;
 
     // iX.w: thickness, iSoil.w: metres from the edge down to the end, iRock.w: which rock (planet::Rock), iY.w: a number of its own, iZ.w: size of a dot at one metre, iAt.w: metres of a scene unit.
     static constexpr const char* kBlock=R"(
@@ -291,8 +293,18 @@ void main(){ float down=max(v_q.z,0.), x=v_q.x*v_q.w, t=wMisc.x, foot=length(v_p
   float a=0.; if(v_q.z<0.){ a=smoothstep(1.,.7,abs(v_q.x)+.2*knots(vec3(x,v_q.y*.4,3.)).w)*.80; }
   else { float y=v_q.y-t*17.; // curtains that fall with the water; the thin ones come apart first
     float n=knots(vec3(x*.9,y*.10,1.)).w*.5+knots(vec3(x*2.6,y*.22,7.)).w*.32*smoothstep(1.,.2,foot)+knots(vec3(x*7.,y*.55,3.)).w*.22*smoothstep(.3,.05,foot), edge=1.-smoothstep(.25,1.,abs(v_q.x)*(1.+.35*n)); a=edge*clamp(.95-.95*down+(.55+.5*down)*n,0.,1.)*mix(1.,.30,down)*smoothstep(1.,.72,down); }
-  if(a<.004) discard; float mu=dot(up,aTo.xyz), c=dot(normalize(v_pos),aTo.xyz), s=sunShade(v_pos,up); vec3 L=v_sun*s*(.62+.9*pow(max(c,0.),6.))+v_sky*.95+v_sun*s*bow(normalize(v_pos))*.75*smoothstep(.1,.5,down); float dark=1.8*lifeDark(mu); if(dark>0.) L+=dark*lifeTone(.22)*.030; if(aTorch.x>0.) L+=torchOn(v_pos,-normalize(v_pos),-normalize(v_pos),wUp.w);
+  if(a<.004) discard; float mu=dot(up,aTo.xyz), c=dot(normalize(v_pos),aTo.xyz), s=sunShade(v_pos,up); vec3 L=v_sun*s*(.62+.9*pow(max(c,0.),6.))+v_sky*.95+v_sun*s*bow(normalize(v_pos))*.45*smoothstep(.1,.5,down); float dark=1.8*lifeDark(mu); if(dark>0.) L+=dark*lifeTone(.22)*.030; if(aTorch.x>0.) L+=torchOn(v_pos,-normalize(v_pos),-normalize(v_pos),wUp.w);
   o_color=vec4(rtsEncodeScene((L*.86*v_left+v_haze)*a),a); }
+)";
+    // A strip round the point the shadows run to; wMisc: seconds, size of a dot, how far it stands, how strong it is.
+    static constexpr const char* kBowVertex=R"(
+out vec3 v_pos; out vec2 v_q; out vec3 v_sun;
+void main(){ int k=gl_VertexID/6, c=gl_VertexID%6; float t=float(k+((c==1||c==2||c==4)?1:0))/96.*6.2831853, r=(c==2||c==4||c==5)?.765:.700; vec3 w=-aTo.xyz, x=normalize(cross(w,abs(w.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), y=cross(w,x);
+  vec3 d=w*cos(r)+(x*cos(t)+y*sin(t))*sin(r); v_pos=d*wMisc.z/wUp.w; v_q=vec2(cos(t),sin(t)); float mu=dot(normalize(aEye.xyz),aTo.xyz); v_sun=airSunAt(max(length(aEye.xyz),aSize.x),mu)*.31830989*smoothstep(-.02,.04,mu); gl_Position=u_viewProj*vec4(place(v_pos),1.); }
+)";
+    static constexpr const char* kBowFragment=R"(
+in vec3 v_pos; in vec2 v_q; in vec3 v_sun; layout(location=0) out vec4 o_color;
+void main(){ float n=knots(vec3(v_q*1.6,wMisc.x*.01)).w+.4*knots(vec3(v_q*4.1,3.+wMisc.x*.015)).w; o_color=vec4(rtsEncodeScene(v_sun*bow(normalize(v_pos))*(.16*aMist.w*wMisc.w*smoothstep(-.7,.5,n))),0.); }
 )";
     static constexpr const char* kMistVertex=R"(
 out vec3 v_pos; out vec4 v_q; flat out vec2 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky;
@@ -303,7 +315,7 @@ void main(){ int k=gl_VertexID/6, c=gl_VertexID%6; vec2 q=vec2((c==1||c==2||c==4
 in vec3 v_pos; in vec4 v_q; flat in vec2 v_own; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; layout(location=0) out vec4 o_color;
 void main(){ float r=length(v_q.xy); if(r>=1.) discard; vec3 p=vec3(v_q.xy*vec2(1.7,1.),v_own.x*3.7)+vec3(wMisc.x*.012,0.,wMisc.x*.02); float n=knots(p*1.6).w*.5+knots(p*3.7+4.).w*.3+knots(p*8.3+9.).w*.17+knots(p*17.+2.).w*.09;
   float a=smoothstep(0.,.75,1.-r+n*.75)*(1.-r*r)*v_own.y*1.55*clamp(.55+n,0.,1.); a*=smoothstep(0.,.7,length(v_pos)*wUp.w/v_q.z)*smoothstep(-20.,v_q.z*.35,v_q.w); a=min(a,.85); if(a<.004) discard;
-  vec3 up=normalize(v_pos*wUp.w+aEye.xyz); float c=dot(normalize(v_pos),aTo.xyz), s=mix(sunShade(v_pos,up),.80,.92*smoothstep(120.,420.,v_q.z)), mu=dot(up,aTo.xyz); vec3 L=v_sun*s*(.55+.8*pow(max(c,0.),8.)+.18*(v_q.y+n))+v_sky*vec3(.78,.98,.96)*(.90+.1*v_q.y); if(v_own.y>.40) L+=v_sun*s*bow(normalize(v_pos))*.65; float dark=1.8*lifeDark(mu); if(dark>0.) L+=dark*lifeTone(.18)*.012;
+  vec3 up=normalize(v_pos*wUp.w+aEye.xyz); float c=dot(normalize(v_pos),aTo.xyz), s=mix(sunShade(v_pos,up),.80,.92*smoothstep(120.,420.,v_q.z)), mu=dot(up,aTo.xyz); vec3 L=v_sun*s*(.55+.8*pow(max(c,0.),8.)+.18*(v_q.y+n))+v_sky*vec3(.78,.98,.96)*(.90+.1*v_q.y); float dark=1.8*lifeDark(mu); if(dark>0.) L+=dark*lifeTone(.18)*.012;
   o_color=vec4(rtsEncodeScene((L*.9*v_left+v_haze)*a),a); }
 )";
 };
