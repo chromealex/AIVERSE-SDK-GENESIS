@@ -75,14 +75,14 @@ private:
     int stage_=0, puffs_=0; bool ok_=false; hole::Ways rows_; std::vector<std::uint8_t> puff_;
     bool programs(gfx::Device& dev, const Quality& quality) {
         quality_=quality;
-        const std::string rays=std::string(kBlock)+kRaysGlsl, full=rays+Sky::milky()+"#define STEPS "+std::to_string(quality.steps)+"\n#define RIM "+std::to_string(quality.rim)+"\n"+(quality.fine ? "#define FINE\n#define LAYERS 3\n#define JITTER .2\n" : "#define LAYERS 1\n#define JITTER 0.\n")+kGasGlsl+kHeavenGlsl+kLensF, star=rays+(quality.fine ? "#define TWO 1\n" : "#define TWO 0\n")+kStarV;       // every star has a second image on the other side of the hole, mostly too faint to see: a phone leaves it out
+        const std::string rays=std::string(kBlock)+kRaysGlsl, full=rays+Sky::milky()+"#define STEPS "+std::to_string(quality.steps)+"\n#define RIM "+std::to_string(quality.rim)+"\n"+(quality.fine ? "#define FINE\n#define LAYERS 3\n" : "#define LAYERS 1\n")+kGasGlsl+kHeavenGlsl+kLensF, star=rays+(quality.fine ? "#define TWO 1\n" : "#define TWO 0\n")+kStarV;       // every star has a second image on the other side of the hole, mostly too faint to see: a phone leaves it out
         const auto shader=[&](const std::string& v, const std::string& f, int textures, const char* name) {
             gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=textures; d.uniformSlots=1; d.label=name;
             const auto h=dev.createShader(d); if (!h.valid()) error_=std::string(name)+": "+std::string(dev.lastError()); return h;
         };
         lensShader_=shader(std::string(kBlock)+kLensV,full,5,"Hole sky"); starShader_=shader(star,kStarF,4,"Hole stars");
         const std::string light=std::string(quality.fine ? "#define FINE\n#define WAYS 110\n#define PACE .13\n#define AGAIN 8\n" : "#define WAYS 72\n#define PACE .2\n#define AGAIN 4\n")+kKerrGlsl;
-        lensTurns_=shader(std::string(kBlock)+kLensV,rays+light+Sky::milky()+"#define RIM "+std::to_string(quality.rim)+(quality.fine ? "\n#define LAYERS 3\n#define JITTER .4\n" : "\n#define LAYERS 1\n#define JITTER 0.\n")+kGasGlsl+kHeavenGlsl+kLensTurnsF,5,"Hole sky that turns");
+        lensTurns_=shader(std::string(kBlock)+kLensV,rays+light+Sky::milky()+"#define RIM "+std::to_string(quality.rim)+(quality.fine ? "\n#define LAYERS 3\n" : "\n#define LAYERS 1\n")+kGasGlsl+kHeavenGlsl+kLensTurnsF,5,"Hole sky that turns");
         starTurns_=shader(rays+light+(quality.fine ? "#define TWO 1\n" : "#define TWO 0\n")+kStarV,kStarF,4,"Hole stars that turn"); if (!lensTurns_.valid() || !starTurns_.valid()) return false;
         if (quality.points>0) { sheetShader_=shader(kSheetV,kSheetF,1,"Hole sheet"); if (!sheetShader_.valid()) return false; }
         if (!lensShader_.valid() || !starShader_.valid()) return false;
@@ -354,13 +354,13 @@ vec4 ray(float aside,float fine,float px){
       for(int k=0;k<3*LAYERS;++k){ int layer=k%LAYERS; float up=.022*float(LAYERS-1-layer), x=up/lean; if(x>.98)continue; float f=first+3.14159265*float(k/LAYERS)-asin(x); if(f>=end || cover>.995)break; if(f<=0.)continue;
         float s=sky?turn-f:turn+f, q=spot(way_,w,f,sky); if(brim && f<1.9)q=mix(beside(-band,f),beside(band,f),rim/(2.*band)+.5); float r=1./max(q,1e-9); if(r<uGas.y || r>uGas.z || (!sky && r>uEye.w*1.01))continue;
         bool outward=!sky || (b>=5.19615242 && s>way_.whole*.5); float still=sqrt(1.-3./r)/E, g=gas(r,b,side,outward)/E, T=uHeat.x*pow(r,-.75)*pow(max(1.-sqrt(uGas.y/r),0.),.25); vec3 p=e*cos(f)+t*sin(f);
-        float away=sqrt(max(r*r+uEye.w*uEye.w-2.*r*uEye.w*cos(f),0.)), n=threads(r,atan(p.z,p.x),float(LAYERS-1-layer)*.37,px*max(away,1.2*r*r*abs(sin(f))/(uEye.w*max(sa*sa,1e-7)*(1.-x))));      // a pixel along the disc, far off it is long
+        float away=sqrt(max(r*r+uEye.w*uEye.w-2.*r*uEye.w*cos(f),0.)), n=threads(r,atan(p.z,p.x),float(LAYERS-1-layer)*.37,px*max(max(away,1.2*r*r*abs(sin(f))/(uEye.w*max(sa*sa,1e-7)*(1.-x))),k>=LAYERS?r/max(abs(rim)*lean,px):0.));      // a pixel along the disc, far off it is long
         float m=smoothstep(uGas.y,uGas.y*1.03,r)*smoothstep(uGas.z,uGas.z*.6,r*(1.25-.25*min(n,2.))); if(layer<LAYERS-1)m*=smoothstep(.75,.2,x)*smoothstep(.5,2.6,n)*.75;
         g=mix(g,1.,uLight.w);
         // The eye gets used to the heat of the gas, not to its motion: the side that comes nearer stays as much brighter as it is.
         vec3 l=heat(T*g)*uGas.w*(.25+.75*n); float top=max(heat(T*still).g*uGas.w,1e-5); l*=(uHeat.y>.5?pow(top,-.42):pow(top,-.12))*min(open*1.5,1.);
         float lum=l.g; l=mix(l,vec3(lum),.8*smoothstep(.7,3.,lum)); c+=(1.-cover)*m*l; cover+=(1.-cover)*m; } }
-    else { float j=.5+JITTER*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5*JITTER, ds=min(end,9.4)/float(STEPS), thick=0.; vec3 l=vec3(0.);
+    else { float j=.5, ds=min(end,9.4)/float(STEPS), thick=0.; vec3 l=vec3(0.);
       // Closer than 3 the light in the shadow comes up from the very edge, some of it falls back again: its way is followed from the eye step by step.
       float u=1./uEye.w, w1=sa>1e-6?(uRay.y+uRay.x*ca)/(uEye.w*sa):1e6, fall=0., h0=1.;
       for(int k=0;k<STEPS;++k){ float f=(float(k)+j)*ds, s=sky?turn-f:turn+f, step_=ds, r; bool outward;
@@ -376,7 +376,7 @@ vec4 ray(float aside,float fine,float px){
 void main(){
   vec3 d=normalize(vD); float px=uBack.w/dot(vD,vD)*length(uBack.xyz), off=abs(atan(length(cross(d,uEye.xyz)),-dot(d,uEye.xyz))-uRay.z)/px;
   // At the rim the whole sky and all of the gas are drawn again and again, each time thinner: there a pixel takes the mean of several rays.
-  int n=off<(RIM>5?4.:2.)?RIM:1; vec4 s=vec4(0.); for(int i=0;i<n;++i){ vec4 q=ray((float(i)+.5)/float(n)-.5,1./float(n),px); s+=vec4(min(q.rgb,vec3(12.)),q.a); }
+  int n=off<(RIM>5?14.:3.)?(RIM>5 && off<4.?4*RIM:RIM):1; vec4 s=vec4(0.); for(int i=0;i<n;++i){ vec4 q=ray(((float(i)+.5)/float(n)-.5)*1.5,1./float(n),px); s+=vec4(min(q.rgb,vec3(12.)),q.a); }
   s/=float(n); o=vec4(rtsEncodeScene(s.rgb),s.a); }
 )";
     static constexpr const char* kLensTurnsF=R"(
@@ -385,34 +385,41 @@ in vec3 vD; layout(location=0) out vec4 o;
 float glows(float r,Ray s){ float a=uSpin.x, q=pow(r,-1.5), l=uSpin.z; if(r>=l)return sqrt(max(1.-3./r+2.*a*q,1e-6))/max(s.E*(1.+a*q)-q*s.L,1e-6)*s.E;
   float w=pow(l,-1.5), k=sqrt(1.-3./l+2.*a*w), e=(1.-2./l+a*w)/k, m=sqrt(l)*(1.-2.*a*w+a*a/(l*l))/k, A=r*r+a*a, D=max(A-2.*r,1e-3), P=s.E*A-a*s.L, G=e*A-a*m, c=m-a*e, R=sqrt(max(P*P-D*s.K,0.)), S=sqrt(max(G*G-D*(c*c+r*r),0.));
   return s.E*r*r/max((s.du<0.?(P*P*(c*c+r*r)+G*G*s.K-D*s.K*(c*c+r*r))/max(P*G+R*S,1e-6):(P*G+R*S)/D)-(s.L-a*s.E)*c,1e-6); }
-// Everything on the way of one ray: light and cover of the gas; the place in the sky it ends at, w: 1 when it does.
-vec4 follow(vec3 d,float px,out vec4 far,out float E){
+// A step through hot gas: a ray straight down goes round nothing, and still passes through all of the cloud.
+float step_(Ray s){ return min(stride(s),1.4*PACE*max(s.u,.6/uGas.z)/max(abs(s.du),1e-9)); }
+// Hot gas where the ray is: its light in rgb and how much it hides, both for a unit of Mino time.
+// h: the step to the next such place. Threads finer than that step along the ray are blurred, or each place would show as a ring.
+vec4 cloud(Ray s,float E,float px,float h){
+  float r=1./max(s.u,1e-9); if(r>=uGas.z*1.5 || s.u>=uSpin.y*.995)return vec4(0.); vec3 n=normalize(s.n), p=carried(n,s.turn); float z=n.y/.34, m=exp(-z*z)*smoothstep(uGas.z*1.4,uGas.z*.5,r); if(m<=.004)return vec4(0.);
+  float g=clamp(glows(r,s)/E,.02,1e3), way=r*r*E*m, f=threads(r,atan(p.z,p.x),z,max(px*uEye.w,r*max(.09*PACE,.35*h*abs(s.du)/max(s.u,1e-9))));
+  return vec4(mix(vec3(1.,.33,.05),vec3(1.,.62,.28),smoothstep(.5,2.,g))*f*smoothstep(uSpin.y*.995,uSpin.y*.95,s.u)*pow(r,-2.6)*way*pow(g,2.6),pow(r,-1.6)*way*.02); }
+// Everything on the way of one ray: light and cover of the gas; the place in the sky it ends at, w: 1 when it does. slack: how far beside the rim, rad.
+vec4 follow(vec3 d,float px,float slack,out vec4 far,out float E){
   Ray s=sent(d); E=s.E; far=vec4(s.n,0.); vec3 c=vec3(0.); float cover=0., a=uSpin.x, thick=0.; vec3 l=vec3(0.); bool hot=uGas.x>1.5, thin=uGas.x>.5 && !hot; if(E<=1e-6)return vec4(0.);
-  float open=pow(1./max(E,1e-3),2.6), first=hot?.5+JITTER*(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5):1.; open=1./(.6+.4*open);
+  float open=pow(1./max(E,1e-3),2.6), wound=0.; open=1./(.6+.4*open); vec4 was=hot?cloud(s,E,px,step_(s)):vec4(0.);
   for(int i=0;i<WAYS;++i){
-    float h=stride(s); if(hot)h=min(h,1.4*PACE*max(s.u,.6/uGas.z)/max(abs(s.du),1e-9)); h*=first; first=1.;       // a ray straight down goes round nothing, and still passes through all of the cloud
+    float h=hot?step_(s):stride(s); // a ray straight down goes round nothing, and still passes through all of the cloud
     bool last=s.du<0. && -s.u>=h*s.du; if(last)h=-s.u/s.du; Ray q=onward(s,h);
     if(thin && cover<.995){ float side=s.n.y<0.?-1.:1., y0=side*s.n.y, y1=side*q.n.y;
-      for(int k=0;k<LAYERS;++k){ float up=.022*float(LAYERS-1-k); if(!(y0>up && y1<=up))continue;
+      for(int k=0;k<LAYERS;++k){ float up=.022*float(LAYERS-1-k); if(!(y0>up && y1<=up))continue; if(k==LAYERS-1)wound+=1.;
         // Where within the step: the curve through both ends with their slopes.
         float t=(y0-up)/max(y0-y1,1e-9), m0=side*s.dn.y*h, m1=side*q.dn.y*h; for(int j=0;j<2;++j){ float w=1.-t, y=(1.+2.*t)*w*w*y0+t*t*(3.-2.*t)*y1+t*w*w*m0-t*t*w*m1, dy=6.*t*w*(y1-y0)+w*(1.-3.*t)*m0+t*(3.*t-2.)*m1; t=clamp(t-(y-up)/min(dy,-1e-6),0.,1.); }
         float w=1.-t, u=(1.+2.*t)*w*w*s.u+t*t*(3.-2.*t)*q.u+h*(t*w*w*s.du-t*t*w*q.du), r=1./max(u,1e-9); if(r<uGas.y || r>uGas.z)continue;
         vec3 n=normalize((1.+2.*t)*w*w*s.n+t*t*(3.-2.*t)*q.n+h*(t*w*w*s.dn-t*t*w*q.dn)), v=mix(s.dn,q.dn,t), p=carried(n,mix(s.turn,q.turn,t)); Ray z=s; z.du=mix(s.du,q.du,t);
         float g=mix(glows(r,z)/E,1.,uLight.w), x=pow(r,-1.5), still=sqrt(max(1.-3./r+2.*a*x,0.))/(1.+a*x)/E, T=uHeat.x*pow(r,-.75)*pow(max(1.-sqrt(uGas.y/r),0.),.25), lean=abs(v.y)/max(length(vec2(length(v),z.du*r)),1e-6), away=sqrt(max(r*r+uEye.w*uEye.w-2.*r*uEye.w*dot(n,uEye.xyz),0.));
-        float f=threads(r,atan(p.z,p.x),float(LAYERS-1-k)*.37,px*away/max(lean,.02)), m=smoothstep(uGas.y,uGas.y*1.03,r)*smoothstep(uGas.z,uGas.z*.6,r*(1.25-.25*min(f,2.))); if(k<LAYERS-1)m*=smoothstep(.75,.2,up/max(lean,1e-3))*smoothstep(.5,2.6,f)*.75;
+        float f=threads(r,atan(p.z,p.x),float(LAYERS-1-k)*.37,px*max(away,wound>1.?r/max(slack,px):0.)/max(lean,.02)), m=smoothstep(uGas.y,uGas.y*1.03,r)*smoothstep(uGas.z,uGas.z*.6,r*(1.25-.25*min(f,2.))); if(k<LAYERS-1)m*=smoothstep(.75,.2,up/max(lean,1e-3))*smoothstep(.5,2.6,f)*.75;
         vec3 b=heat(T*g)*uGas.w*(.25+.75*f); float top=max(heat(T*still).g*uGas.w,1e-5); b*=(uHeat.y>.5?pow(top,-.42):pow(top,-.12))*min(open*1.5,1.); float lum=b.g; b=mix(b,vec3(lum),.8*smoothstep(.7,3.,lum)); c+=(1.-cover)*m*b; cover+=(1.-cover)*m; } }
     s=q; if(s.u<=0. || last){ far=vec4(far_(s),1.); break; }
-    if(hot){ float r=1./s.u; if(r<uGas.z*1.5 && s.u<uSpin.y*.995){ vec3 n=normalize(s.n), p=carried(n,s.turn); float z=n.y/.34, m=exp(-z*z)*smoothstep(uGas.z*1.4,uGas.z*.5,r); if(m>.004){
-      float g=clamp(glows(r,s)/E,.02,1e3), way=h*r*r*E, f=threads(r,atan(p.z,p.x),z,max(px*uEye.w,.09*PACE*r)); thick+=m*pow(r,-1.6)*way*.02; l+=m*f*smoothstep(uSpin.y*.995,uSpin.y*.95,s.u)*pow(r,-2.6)*way*pow(g,2.6)*exp(-thick)*mix(vec3(1.,.33,.05),vec3(1.,.62,.28),smoothstep(.5,2.,g)); } } }
+    if(hot){ vec4 now=cloud(s,E,px,h), mean=.5*h*(was+now); thick+=mean.w; l+=mean.rgb*exp(-thick); was=now; }       // the mean of both ends: a sum of single points shows its steps as rings
     if(ends(s))break; }
   if(hot){ l*=4.5*open; float top=max(l.r,1e-5); c=l*(top>1.?pow(top,-.45):1.); cover=1.-exp(-thick)/(1.+3.*min(top,1.)+.6*max(top-1.,0.)); }
   return vec4(c,cover); }
 void main(){
-  vec3 d=normalize(vD), e=uEye.xyz; float px=uBack.w/dot(vD,vD)*length(uBack.xyz), rim=acos(clamp(-dot(d,e),-1.,1.)); { vec3 k=cross(d,e); rim=atan(length(k),-dot(d,e)); } rim-=rim_(d); float E; vec4 far, g=follow(d,px,far,E);
+  vec3 d=normalize(vD), e=uEye.xyz; float px=uBack.w/dot(vD,vD)*length(uBack.xyz), rim=acos(clamp(-dot(d,e),-1.,1.)); { vec3 k=cross(d,e); rim=atan(length(k),-dot(d,e)); } rim-=rim_(d); float E; vec4 far, g=follow(d,px,abs(rim),far,E);
   vec3 dx=dFdx(far.xyz), dy=dFdy(far.xyz); float m0=length(dx), m1=length(dy), across=clamp(max(m0,m1)/px,.05,1e5), along=clamp(length(cross(dx,dy))/max(max(m0,m1)*px,1e-9),.05,1e5), wide=px*clamp(sqrt(across*along),.4,1e5);
-  int n=abs(rim)/px<(RIM>5?4.:2.)?RIM:1; vec4 s=vec4(0.);
-  // At the rim a pixel holds many images of the whole sky: the mean of several rays, side by side.
-  for(int i=0;i<n;++i){ if(n>1){ float t=(float(i)+.5)/float(n)-.5; vec3 k=normalize(d+dot(-d,e)*e+vec3(1e-7)); vec3 q=normalize(d+(k-d*dot(k,d))*t*px); g=follow(q,px,far,E); }
+  int n=abs(rim)/px<(RIM>5?14.:3.)?(RIM>5 && abs(rim)<4.*px?4*RIM:RIM):1; vec4 s=vec4(0.);
+  // At the rim a pixel holds many images of the whole sky and of the disc: the mean of several rays, side by side.
+  for(int i=0;i<n;++i){ if(n>1){ float t=((float(i)+.5)/float(n)-.5)*1.5; vec3 k=normalize(d+dot(-d,e)*e+vec3(1e-7)); vec3 q=normalize(d+(k-d*dot(k,d))*t*px); g=follow(q,px,abs(rim+t*px),far,E); }
     if(far.w>.5)g.rgb+=(1.-g.a)*heaven(far.xyz,E,n>1?max(wide,px):wide,across,along,px); s+=vec4(min(g.rgb,vec3(12.)),g.a); }
   s/=float(n); o=vec4(rtsEncodeScene(s.rgb),s.a); }
 )";

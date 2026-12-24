@@ -66,7 +66,10 @@ void main() {
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),b_map.z);
     vec3 more=vec3(0.0);
 #ifdef SUNS
-    for(int i=0;i<SUNS;i++){float l=max(dot(n,aMore[i].xyz),0.0);more+=aMoreSun[i].rgb*0.31830989*mix(l,2.0*l/(l+nv+0.05),b_map.z);}
+    for(int i=0;i<SUNS;i++){float l=max(dot(n,aMore[i].xyz),0.0);
+        if(b_rings.y>0.0){vec3 p=(v_pos-b_centre.xyz)/length(b_turn[0].xyz);float k=-dot(p,b_axis.xyz)/dot(aMore[i].xyz,b_axis.xyz),r=length(p+aMore[i].xyz*k);
+            if(k>0.0&&r>b_rings.x&&r<b_rings.y)l*=1.0-(1.0-textureLod(tex1,vec2((r-b_rings.x)/(b_rings.y-b_rings.x),0.5),2.0).a)*0.92;}
+        more+=aMoreSun[i].rgb*0.31830989*mix(l,2.0*l/(l+nv+0.05),b_map.z);}
 #endif
     o_color=vec4(rtsEncodeScene(c*(AIR_WHITE*disk*lit+more+torchLight(v_pos*b_centre.w,n))*v_left+v_haze),1.0);
 })";
@@ -89,7 +92,15 @@ void main() {
     float b=dot(p,s);vec3 q=p-s*b;                          // the shadow of the planet
     q+=b_axis.xyz*dot(q,b_axis.xyz)*(1.0/max(1.0-b_colour.w,0.5)-1.0);
     if(b<0.0)lit*=smoothstep(0.995,1.005,length(q));
-    o_color=vec4(rtsEncodeScene(base*(AIR_WHITE*lit+0.4*torchLight(v_pos*b_centre.w,nv<0.0?-b_axis.xyz:b_axis.xyz))*v_left)*a+rtsEncodeScene(v_haze)*0.0,a);
+    vec3 more=vec3(0.0);
+#ifdef SUNS
+    for(int i=0;i<SUNS;i++){                                // each of the other suns lights one side and casts its own shadow of the planet
+        vec3 t=aMore[i].xyz;float nt=dot(b_axis.xyz,t),h=max(dot(v,t),0.0),l=nt*nv>0.0?0.38+0.25*h*h*h*h:0.3*(1.0-c.a)*c.a*2.0,e=dot(p,t);vec3 w=p-t*e;
+        l*=smoothstep(0.0,0.03,abs(nt));w+=b_axis.xyz*dot(w,b_axis.xyz)*(1.0/max(1.0-b_colour.w,0.5)-1.0);if(e<0.0)l*=smoothstep(0.995,1.005,length(w));
+        more+=aMoreSun[i].rgb*0.31830989*l;
+    }
+#endif
+    o_color=vec4(rtsEncodeScene(base*(AIR_WHITE*lit+more+0.4*torchLight(v_pos*b_centre.w,nv<0.0?-b_axis.xyz:b_axis.xyz))*v_left)*a+rtsEncodeScene(v_haze)*0.0,a);
 })";
         const std::string spaceV=std::string(domeBlock)+R"(
 layout(location=0) in vec3 a_pos;
