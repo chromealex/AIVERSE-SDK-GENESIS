@@ -28,5 +28,5 @@ inline bool worldInput(const std::string& name, aiverse::genesis::herbarium::Inp
     return false;
 }
 /// The herbarium of a planet by name (Herbarium.h).
-inline std::vector<aiverse::genesis::flora::Genome> samplesWorld(const std::string& name) { aiverse::genesis::herbarium::Input in; std::vector<aiverse::genesis::flora::Genome> all; if (worldInput(name=="world" ? "jungle-moon" : name,in)) for (auto& s:aiverse::genesis::herbarium::make(in,20)) all.push_back(s.genome); return all; }
+inline std::vector<aiverse::genesis::flora::Genome> samplesWorld(const std::string& name) { aiverse::genesis::herbarium::Input in; std::vector<aiverse::genesis::flora::Genome> all; if (name=="blooming") { worldInput("jungle-moon",in); for (auto& s:aiverse::genesis::herbarium::blooming(in)) all.push_back(s.genome); return all; } if (worldInput(name=="world" ? "jungle-moon" : name,in)) for (auto& s:aiverse::genesis::herbarium::make(in,20)) all.push_back(s.genome); return all; }
 }

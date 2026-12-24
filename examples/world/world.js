@@ -11,6 +11,7 @@ const HERE = document.currentScript.src.replace(/[^/]*$/, ''), RAD = Math.PI / 1
 const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.4155, 329.5988, 6.1385108], venus: [272.76, 67.16, 160.2, -1.4813688], earth: [0, 90, 190.46061837, 360.98564736629], moon: [269.9949, 66.5392, 38.3213, 13.17635815], mars: [317.681, 52.887, 176.63, 350.89198226],
   jupiter: [268.057, 64.495, 284.95, 870.536], saturn: [40.589, 83.537, 38.9, 810.7939024], uranus: [257.311, -15.175, 203.81, -501.1600928], neptune: [299.36, 43.46, 249.978, 541.1397757], pluto: [132.993, -6.163, 302.695, 56.3625225] };
 const DECKS = ['out', 'hangar', 'corridor', 'shaft', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'dock', 'bay', 'council', 'port'];     // stops inside the Death Star, in the order of Deck.h
+const CAVES = ['out', 'hall', 'nest'];     // stops in the caves under the towers of earth, in the order of Caves.h
 const ICE = ['out', 'glacier', 'clouds', 'hole', 'hollow', 'brine', 'deep'];     // stops on the glacier of Mann, in the order of Rime.h
 const SWARM = ['active', 'starlink', 'navigation', 'geostationary', 'retired', 'rocket', 'debris', 'inner', 'prograde', 'retrograde'];
 // The unit of a in orbits.json: the host's equatorial radius, km.
@@ -138,7 +139,7 @@ const DUST = { miePermille: 8890, mieHeightM: 11500, mieTint: [1010, 873, 726], 
 // numbers). Never of a real planet or of the Earth. Their models are called gen:NAME:plant:NUMBER; `herbals` has the numbers under that NAME, which changes with them.
 const herbals = new Map(), hash_ = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
 const flowering = (p, n) => !n || !n.make || !n.plants || !n.plants.canopy || n.plants.generated !== undefined || !p.animals || n.stage !== 'animals' ? n : { ...n, plants: { ...n.plants, generated: true } };
-const herbal = (b, g) => { const p = g.plants; if (!p || !p.generated || !p.canopy || p.canopy.agoMa || !g.make || b.id === 'earth') return; const own = JSON.stringify(g), name = b.id + '~' + hash_(own); herbals.set(name, own); b.canopy = { ...p.canopy, own, name }; };
+const herbal = (b, g) => { const p = g.plants; if (!p || !(p.generated || p.undergrowth) || !p.canopy || p.canopy.agoMa || !g.make || b.id === 'earth') return; const own = JSON.stringify(g), name = b.id + '~' + hash_(own); herbals.set(name, own); b.canopy = { ...p.canopy, own, name }; };
 const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; if (g.shallowM) b.shallow = g.shallowM; if (g.stormVeil) b.veil = g.stormVeil; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) { b.coldC = g.warmC[0]; b.hotC = g.warmC[1]; } b.rain = g.rainMm; if (g.precipitation !== undefined) b.precipitation = g.precipitation; b.canopy = g.plants && g.plants.canopy || undefined; herbal(b, g); b.mat = !!(g.plants && g.plants.ground && g.plants.ground.habit === 'mat'); if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals', hotC: g.surfaceC }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
   if (g.glow) b.glow = g.glow;      // what lives there gives light at night (docs/film-planets.md)
   if (g.isles) b.isles = g.isles;      // rocks that float over a valley (Isles.h)
@@ -731,7 +732,7 @@ async function mount(canvas, o) {
   const limbs = async name => { while (await gently(() => heapText(name, n => { const t = performance.now(); let left; do left = M._world_wood_more(n); while (left && canvas.getContext('webgl2').calm && performance.now() - t < 5); return left; }))); };
   async function woods(body) {
     const all = M.UTF8ToString(M._world_wood(body)).split(',').filter(Boolean), grown = all.filter(n => n.startsWith('gen:')), names = all.filter(n => !n.startsWith('gen:')); if (!all.length) return;
-    if (grown.length) return sprout(body, grown);
+    if (!names.length) return sprout(body, grown);
     const list = await once('plants.json', () => json(HERE + 'plants/plants.json'));
     await Promise.all(names.map(name => once(name, async () => {
       const q = list[name]; if (!q) throw new Error('no tree ' + name);
@@ -746,11 +747,11 @@ async function mount(canvas, o) {
       await gently(() => heapText(JSON.stringify({ name, ...q }), t => heap(new Uint8Array(bin), a => M._world_wood_model(t, a, bin.byteLength))));
       await limbs(name);      // a mesh in a picture, a few milliseconds of them while the eye rests
     })));
-    M._world_wood_start(body);
+    M._world_wood_start(body); if (grown.length) await sprout(body, grown, true);      // under trees that have files: these stand already
   }
   /// Plants grown on the spot, one after another in the worker that makes the animals: the main trees first. The wood stands as soon as there are three of them,
   /// till then the ground has its colour; the others join it. One that fails is left out, but for the main tree.
-  async function sprout(body, names) {
+  async function sprout(body, names, under = false) {
     const first = Math.min(3, names.length), ahead = nests.length + 1, sown = [];      // the next ones grow while this one goes to the card; no more of them, each is fifteen megabytes
     const sow = i => { const name = names[i]; if (sown[i] || !name || plants[name]) return; const [, of, , kind] = name.split(':'), plant = herbals.get(of); if (!plant) return; (sown[i] = breed({ plant, kind: +kind, size: o.lean ? 512 : 1024, variants: o.lean ? 2 : 3 })).catch(() => {}); };
     for (const [i, name] of names.entries()) {
@@ -763,7 +764,7 @@ async function mount(canvas, o) {
           await gently(() => heapText(JSON.stringify({ name, leaves: parts[0], relief: parts[1], bark: parts[2], rind: parts[3] }), t => heap(bin, a => M._world_wood_model(t, a, bin.byteLength))));
           await limbs(name);
         }); sown[i] = null;
-      } catch (e) { sown[i] = null; if (!i) throw e; console.warn('world: ' + name + ': ' + e.message); }
+      } catch (e) { sown[i] = null; if (!i && !under) throw e; console.warn('world: ' + name + ': ' + e.message); }
       if (i + 1 >= first && ((i + 1 - first) % 4 === 0 || i + 1 === names.length)) M._world_wood_start(body);
     }
   }
@@ -1466,6 +1467,10 @@ async function mount(canvas, o) {
     glacier(stop = 'hollow', body) { return !!M._world_glacier(names.indexOf(body || this.state().body), ICE.indexOf(stop)); },
     /// null when away from it; {coming: true} on the way there; {stop, goal, metres over the ice (below zero under it), brineM: metres down to the brine, speed}.
     get descent() { const p = M._world_descent() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: ICE[s[1]], goal: s[2] < 0 ? null : ICE[s[2]], metres: s[3], brineM: s[4], speed: s[5] }; },
+    /// The caves under the towers of earth of M6-117 (docs/film-planets.md): to a stop there: 'hall' | 'nest' | 'out'; without one to the hall, and from there to the nest and back. False where there are none.
+    caves(stop, body) { const h = this.hollow, to = stop || (h && !h.coming && (h.goal || h.stop) === 'hall' ? 'nest' : 'hall'); return !!M._world_caves(names.indexOf(body || this.state().body), CAVES.indexOf(to)); },
+    /// null outside of them; { coming: true } on the way there; else the stop passed, the goal of the movement or null, metres over the ground (below zero under it), and of the flock how many fly and are drawn.
+    get hollow() { const p = M._world_hollow() >> 3, s = M.HEAPF64.subarray(p, p + 8); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: CAVES[s[1]], goal: s[2] < 0 ? null : CAVES[s[2]], metres: s[3], speed: s[4], flying: s[5], drawn: s[6], ms: s[7] }; },
     /// Inside an icy moon (docs/inside.md): to a stop there, one movement: 'out' | 'water' (in the crack) | 'ice' (its lower side) | 'bed'. False where there is no way in.
     inside(stop = 'bed', body) { return !!M._world_inside(names.indexOf(body || this.state().body), ['out', 'water', 'ice', 'bed'].indexOf(stop)); },
     /// 1: the room is lit as a whole, which the page has to call invented; 0: only the lamp.
@@ -1671,8 +1676,14 @@ async function mount(canvas, o) {
       for (const t = performance.now(); this.cosmic === mine && ready && performance.now() - t < 20000 && !sent.every(p => gl.getProgramParameter(p, ready.COMPLETION_STATUS_KHR));) await new Promise(ok => setTimeout(ok, 30)); mine.stands = true; return this.cosmic === mine;
     },
     lean: !!o.lean,
-    /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it (a third of the pictures is drawn twice), 2 the common scene is seen.
+    /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it (a third of the pictures is drawn twice, in a quarter of the points), 3 the same in all points, 2 the common scene is seen.
     aside(k) { M._world_cosmos_aside(k); return this; },
+    /// The picture as it stands, laid over the scene: { fade() } lets it go once what is under it has been drawn. null: there is none.
+    async melt() { const c = await still_(); if (c) c.lay(); return c; },
+    /// No clouds over a place and `km` round it, whatever the age: { body, lat, lon, km }; null: the sky as it is.
+    fair(q) { const w = q || this.fair_; if (w) M._world_fair(names.indexOf(w.body), w.lat, w.lon, q ? (q.km || 190) * 1e3 : 0); this.fair_ = q; return this; },
+    /// How many programs the card is still building: what they draw is not seen yet.
+    get building() { const g = canvas.getContext('webgl2'); return g && g.diary ? g.diary().building.length : 0; },
     /// The camera of a film over the common scene: a place for each picture, without the cut that go() makes.
     ride(q) { M._world_ride(names.indexOf(q.body), q.lat, q.lon, q.distance, q.tilt, q.heading); return this; },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
@@ -1854,7 +1865,7 @@ function gestures(c, view) {
     fast = e.shiftKey; const m = view.mode;
     if (e.code === 'Escape') {
       if (performance.now() - freed < 400) { e.stopPropagation(); return; }                     // this one only gave the mouse back
-      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.aboard ? view.deck('out') : view.descent ? view.glacier('out') : view.inside('out'); }
+      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.aboard ? view.deck('out') : view.descent ? view.glacier('out') : view.hollow ? view.caves('out') : view.inside('out'); }
       return;
     }
     if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /TEXTAREA|SELECT/.test(e.target.tagName) || e.target.tagName === 'INPUT' && (!/^(range|checkbox|radio|button)$/.test(e.target.type) || /^(Arrow|Space)/.test(e.code)) || e.target.isContentEditable || !c.offsetWidth) return;
