@@ -65,11 +65,17 @@ const make=({T,fmt,near2})=>{
     if(w.hole.group==='quasar'){cell('blaze',T('Светит ярче Солнца'),T('в {n} раз',{n:large(+(w.hole.watts/3.828e26).toPrecision(2))}),T('Это свет газа, который падает в дыру. Он в сотни раз ярче всех звёзд Млечного Пути вместе'));
       if(w.hole.quasar.jet)cell('jet',T('Длина выброса'),T('{n} св. лет',{n:large(+(w.hole.quasar.jet.toKpc*1e3*LY).toPrecision(2))}),T('Столько видно с Земли. Он летит почти на нас, поэтому на деле ещё длиннее'));}
     if(w.mate)cell('mate',T('Звезда рядом обходит дыру за'),circle(w.mate.days),T('Дыра в отмеченной точке, форма орбиты настоящая'),true);
-    cell('drop',T('От горизонта до центра'),span(w.massSun*4.925491e-6*4/3),T('Столько длится падение по часам падающего'));
+    const turn=w.hole.spin||{a:0,kind:'assumed'},a=turn.a,part=x=>fmt(x*100,x>.99?1:0);
+    if(turn.kind==='assumed')cell('spin',T('Вращение'),T('не измерено'),T('Рисуем дыру без вращения'));
+    else cell('spin',T('Вращение'),T('{n}\u00a0% от предела',{n:part(a)}),T(turn.kind==='measured'?'Измерено: от {a} до {b}\u00a0%':'Оценки расходятся: от {a} до {b}\u00a0%',{a:part(turn.low),b:part(turn.high)}));
+    if(a>0){          // along the axis, from rest far away: dr/ds=sqrt(2r/(r2+a2)), as far as the inner horizon
+      const half=Math.sqrt(1-a*a),N=400;let s=0;for(let i=0;i<N;i++){const r=1-half+2*half*(i+.5)/N;s+=Math.sqrt((r*r+a*a)/(2*r))*2*half/N;}
+      cell('drop',T('От горизонта до внутренней границы'),span(w.massSun*4.925491e-6*s),T('Столько по часам того, кто падает вдоль оси. Глубже расчётам верить нельзя'));
+    }else cell('drop',T('От горизонта до центра'),span(w.massSun*4.925491e-6*4/3),T('Столько длится падение по часам падающего'));
     const pull=.5*299792458**2*KIN/(1000*w.radiusKm)**2/9.80665;      // over a body two metres long: c^2 h / r^2 at the horizon
     cell('pull',T('Растяжение у горизонта'),pull<.05?T('не почувствуете'):large(pull)+' g',T('Настолько ноги тянет сильнее, чем голову'));
     const p=pace(w),made=[...w.drawn.map(k=>T(MADE[k]))];
-    cell('known',T('Что здесь нарисовано'),T('Изгиб света рассчитан'),T('Не измерено, нарисовано: {list}.',{list:made.join(', ')})+(p>1.5?' '+T('Движение газа ускорено: ×{n}.',{n:large(+p.toPrecision(2))}).replace('..','.'):p<.7?' '+T('Движение газа замедлено в {n} раз.',{n:large(+(1/p).toPrecision(2))}):'')+' '+T('Вращение дыры не учтено.'),true);
+    cell('known',T('Что здесь нарисовано'),T('Изгиб света рассчитан'),T('Не измерено, нарисовано: {list}.',{list:made.join(', ')})+(p>1.5?' '+T('Движение газа ускорено: ×{n}.',{n:large(+p.toPrecision(2))}).replace('..','.'):p<.7?' '+T('Движение газа замедлено в {n} раз.',{n:large(+(1/p).toPrecision(2))}):'')+(a>0?' '+T(w.gas==='none'?'Наклон оси дыры нарисован.':'Осью дыры считаем ось диска.'):''),true);
   }
   const say=(g,t,x,y,W)=>{const m=g.measureText(t).width/2;g.textAlign='center';g.fillText(t,Math.max(m,Math.min(W-m,x)),y);};
   const draw={
