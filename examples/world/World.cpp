@@ -1885,8 +1885,8 @@ public:
     /// One picture of the common scene.
     void common(double dt) {
         // Black holes are made ready behind the first quiet picture: at the start of a flight to one it would stand still for that. A phone
-        // builds its programs in the open, so it waits until it is asked.
-        if (!lean && !pits && frames>240 && !course.moving() && !ground.warming()) holes.prepare(*dev,Holes::Quality{},3);
+        // builds its programs in the open, so it waits until it is asked. Behind the film of the Universe the camera is led all the time, and the film comes to a hole.
+        if (!lean && !pits && (aside_ || (frames>240 && !course.moving())) && !ground.warming()) holes.prepare(*dev,Holes::Quality{},3);
         const double real=std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
         wall=std::fabs(real-wall-dt)>.5 ? real : wall+dt+(real-wall-dt)*.05;       // the true time without the trembling of the page
         const int allW=dev->framebufferWidth(), allH=dev->framebufferHeight(); const double less=lean ? tempo.scale() : 1;       // PRISMA gives a computer its pixels back, a phone only stretches

@@ -107,8 +107,9 @@ function words(all) {
     input.setAttribute('aria-label', T('Время от начала Вселенной')); el.setAttribute('aria-label', T('История Вселенной')); $('.ticks').querySelectorAll('i').forEach((i, n) => { i.title = CHAPTERS[n + 1].words()[0]; }); told = null;
   }
   if (told !== c) { told = c; const [a, b] = c.words(); set($('h2'), a); set($('.story p'), b); $('.story').classList.remove('fresh'); void $('.story').offsetWidth; $('.story').classList.add('fresh'); }
+  const now_ = !!(visit && visit.kind && visit.seen); if ($('.deck').classList.contains('now') !== now_) $('.deck').classList.toggle('now', now_);      // a visit shows what is there today: the clock of the film says nothing about it
   const ours = s > C.SUN - 6; set($('.story em'), FROM[c.from]() + (c === CHAPTERS[0] && voice.able && voice.on && sound.on ? ' · ' + T('голос синтезирован') : '')); $('.story em').className = c.from;
-  const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = s > C.HOME, left = C.NOW - m.years; set($('.clock small'), ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); figure($('.clock b'), time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); figure($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = s > C.PRE + 115; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); figure($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
+  const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = s > C.HOME, left = C.NOW - m.years; set($('.clock small'), now_ ? T('В кадре') : ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); figure($('.clock b'), now_ ? T('Сегодня') : time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); figure($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = s > C.PRE + 115; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); figure($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
   for (const b of $('.ways').children) b.disabled = s < C.LOGO + .5;
   $('.hear').setAttribute('aria-pressed', sound.on); $('.hear').title = sound.on ? T('Выключить звук') : T('Включить звук'); $('.hear').setAttribute('aria-label', $('.hear').title);
@@ -143,7 +144,7 @@ async function prepare() {
 }
 /// The same way to the Saturn of today: into its clouds and among the stones of its rings. Both are asked for before, the rings first, the clouds the film comes to last.
 const HELD = 235, OVER = [18, -12], SUNS = { clouds: [12, 38], rings: [16, 177] }; async function gather() {
-  const mine = visit = { rings: true, ready: false, was: null, at: '' }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
+  const mine = visit = { kind: 'rings', ready: false, was: null, at: '' }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); view.go({ body: 'saturn-rings', lat: 12, lon: 40, distance: 400, tilt: 60, heading: 0, fly: false });
   for (let q; !(q = view.placing()) || q[0] !== 2;) { await wait(100); if (gone()) return; } light('rings');
   // From the middle height, where all sizes of the stones are asked for.
@@ -168,23 +169,47 @@ function pose(v, g) {
   const down = 1 - (1 - clamp(g / .42, 0, 1)) ** 3, up = clamp((g - .80) / .20, 0, 1) ** 2, far = Math.exp(Math.log(1600) * (1 - down) + Math.log(27 - 5 * g) * down) * Math.exp(up * Math.log(70));
   return { body: v.spot.body, lat: v.spot.lat, lon: v.spot.lon, distance: far * hand.near, tilt: clamp(48 + 34 * down - 40 * up + hand.tilt, 4, 86), heading: 285 + 30 * g + hand.turn };
 }
-function part() { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); const e = window.GenesisEpochs; if (!v.rings && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
+function part() { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
   view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
 function descend() {
-  if (s > C.RING - ROUND && s < C.RING + C.RLONG) return round(); if (visit && visit.rings) part();
+  if (s > C.RING - ROUND && s < C.RING + C.RLONG) return round(); for (const k in TOURS) if (s > TOURS[k].at - LEAD && s < TOURS[k].at + TOURS[k].long) return tour(k); if (visit && visit.kind) part();
   const near = s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s), m = visit && visit.goes ? C.mist(s) : 0; if (near && !visit && !view.lean && !calm) prepare().catch(e => console.warn(e)); else if (!near && visit) part();
   // Whether it goes all the way down is settled before the clouds, once.
   if (visit && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
   const seen = !!visit && !!visit.goes && g >= 0; if (visit) { if (seen) view.ride(pose(visit, g)); if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
-  const w = $('.mist'), o = String(+m.toFixed(3)); if (near) w.classList.remove('ice'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
+  const w = $('.mist'), o = String(+m.toFixed(3)); if (near) w.classList.remove('ice', 'night'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
+}
+// ---- the galaxies and stars of today: cuts between bodies of the common scene, each hidden by a dip into the dark ---------------------------------------
+// [second of the visit it begins, body, from, to]: far: metres (a narrow screen stands further off), up and round: degrees from the place where the page shows it first.
+const LEAD = 32, TOURS = {
+  galaxies: { at: C.GALAXIES, long: C.GLONG, shots: [[1, 'galaxy-m51', { far: 1.3e21, up: 25 }, { far: 8.1e20, up: 48, round: 12 }], [6, 'galaxy-m87', { far: 2.4e21 }, { far: 1.4e21, up: 10 }], [9.5, 'galaxy-lmc', { far: 3.2e20, up: 12 }, { far: 1.9e20, up: 28, round: 10 }],
+    [13, 'galaxy-m87', { far: 1.2e22, up: 34 }, { far: 5.3e21, up: 20 }], [18, 'm87', { far: 3.7e14, up: 6 }, { far: 1.5e14, up: 2, round: 14 }]] },
+  stars: { at: C.STARS, long: C.SLONG, shots: [[1, 'trappist-1', { far: 4.3e8 }, { far: 2.7e8, round: 10 }], [7, 'rigel', { far: 2.6e11 }, { far: 1.2e11, round: 8 }], [13, 'crab-nebula', { far: 2.4e17 }, { far: 1.2e17, up: 16 }], [18, 'crab', { far: 1.9e5 }, { far: 7.9e4, round: 20 }], [23.4, 'cyg-x-1', { far: 3.6e6, up: 4 }, { far: 1.8e6, round: 16 }]] } };
+/// Every body is looked at once behind the film, till its programs are built (without them a hole is a black point), so that the page has it by the time of its shot; the place it is shown from is remembered.
+async function ripen(k) {
+  const mine = visit = { kind: k, ready: false, was: null, at: '', bases: {} }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
+  const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1);
+  for (const [, id] of TOURS[k].shots) { if (mine.bases[id]) continue; await view.show(id, false); if (gone()) return; while (view.state().body !== id) { await wait(80); if (gone()) return; }
+    const q = view.state(); mine.bases[id] = { lat: q.lat, lon: q.lon }; const from = performance.now(); for (let still = 0; still < 4 && (performance.now() - from < 5000 || view.state().share < .5 || view.building);) { await wait(120); if (gone()) return; still = view.state().share >= .97 && !view.building ? still + 1 : 0; } }
+  mine.ready = true;
+}
+function tour(k) {
+  const { at, long, shots } = TOURS[k], t = s - at, w = $('.mist'), end = long - .9; if (visit && visit.kind !== k) part(); if (!visit && !view.lean && !calm) ripen(k).catch(e => console.warn(e));
+  if (visit && (t < .1 || visit.ready && !playing)) visit.goes = visit.ready;
+  if (t > 0 && playing && !(visit && visit.goes)) { s = at + long; return false; }
+  const seen = !!visit && !!visit.goes && t >= shots[0][0] && t < end; if (visit) { if (seen) { const i = shots.findLastIndex(q => q[0] <= t), [a, id, from, to] = shots[i], b = i + 1 < shots.length ? shots[i + 1][0] : end, g = (t - a) / (b - a), base = visit.bases[id], go = n => (from[n] || 0) + ((to[n] || 0) - (from[n] || 0)) * g;
+      if (visit.at !== id) { visit.at = id; view.show(id, false); }
+      view.ride({ body: id, lat: clamp(base.lat + go('up') * (base.lat > 45 ? -1 : 1) + hand.tilt, -89.9, 89.9), lon: base.lon + go('round') + hand.turn, distance: from.far * (to.far / from.far) ** g * Math.max(1, 1.3 * el.clientHeight / el.clientWidth) * hand.near, tilt: 0, heading: 0 }); }
+    if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
+  const dip = visit && visit.goes ? Math.max(0, ...[...shots.map(q => q[0]), end].map(e => 1 - Math.max(0, Math.abs(t - e) - .1) / .4)) : 0, o = String(+dip.toFixed(3)); w.classList.add('night'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
 }
 function round() {
-  const t = s - C.RING, d = C.below(s), g = C.among(s), w = $('.mist'); if (visit && !visit.rings) part(); if (!visit && !view.lean && !calm) gather().catch(e => console.warn(e));
+  const t = s - C.RING, d = C.below(s), g = C.among(s), w = $('.mist'); if (visit && visit.kind !== 'rings') part(); if (!visit && !view.lean && !calm) gather().catch(e => console.warn(e));
   if (visit && (t < .1 || visit.ready && t < C.RVEIL[0] && !playing || (d >= 0 || g >= 0) && !playing && visit.ready)) visit.goes = visit.ready;
   // The rings are not there: the film leaves these seconds out. The story stands in them, so nothing jumps in the picture.
   if (t > 0 && playing && !(visit && visit.goes)) { s = C.RING + C.RLONG; return false; }
   const seen = !!visit && !!visit.goes && (d >= 0 || g >= 0); if (visit) { if (seen && d >= 0) { cloudy(); view.ride(drift(d)); } else if (seen) { light('rings'); float(g); } if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
-  const o = String(+(visit && visit.goes ? C.veiled(s) : 0).toFixed(3)); w.classList.add('ice'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
+  const o = String(+(visit && visit.goes ? C.veiled(s) : 0).toFixed(3)); w.classList.remove('night'); w.classList.add('ice'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
 }
 function play(on, told_) { if (on && !told_ && (s >= C.END - .01 || s < .05)) return void preface(); playing = on; wrote = 0; el.classList.toggle('still', !on); if (on) homeward(); }
 /// The very beginning is the words on the black screen (explore.js), not the point: they stand again whenever the film is wound back to it, and it goes on after them.
