@@ -403,6 +403,9 @@ void main() {
         float nv0=max(dot(up,v),0.02),f=0.02+0.6*pow(1.0-nv0,5.0);
         vec3 deep=mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-below*0.035));
         vec3 w=deep*(v_sun*max(dot(up,aTo.xyz),0.0)+v_sky)+v_sky*f*0.8+glint(up,v,0.36)*shade;
+#ifdef SUNS
+        w+=deep*moreLight(v_pos,up,up,v,0.0,0.1,1.0)+moreShine(v_pos,up,v,0.36);
+#endif
 #ifndef LAMPLESS
         w+=deep*torchOn(v_pos,up,up,g_offset.w)+torchShine(v_pos*g_offset.w,up,60.0);
 #endif
@@ -436,6 +439,9 @@ void main() {
         // Red goes first, and at a slant the light has a longer way to the bed and back.
         if(bedSeen>0.002)body=vec3(0.010,0.026,0.027)*(1.0-bedSeen)+look.rgb*look.rgb*pow(vec3(bedSeen),vec3(1.7,1.0,1.15)*(0.5+0.5/sqrt(1.0-(1.0-nw*nw)*0.565)));
         vec3 w=body*(v_sun*max(dot(up,aTo.xyz),0.0)*shade+v_sky)*(1.0-fw)+v_sky*fw+glint(wave,v,mix(0.34,0.16,known))*shade;
+#ifdef SUNS
+        w+=body*moreLight(v_pos,up,up,v,0.0,0.1,1.0)*(1.0-fw)+moreShine(v_pos,wave,v,mix(0.34,0.16,known));
+#endif
 #ifndef LAMPLESS
         w+=body*torchOn(v_pos,up,up,g_offset.w)+torchShine(v_pos*g_offset.w,up,60.0);
 #endif
@@ -542,6 +548,9 @@ void main() {
         float slant=1.0-max(dot(up,v),0.02),f=slant*slant*slant*slant*slant; bool still=pond>sea;
         vec3 deep=still?(kind.r>0.002?vec3(0.010,0.026,0.027)*(1.0-kind.r)+raw*kind.r:vec3(0.006,0.024,0.034)):mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-max(v_sea,0.0)*0.035));
         vec3 water=deep*(v_sun*max(high,0.0)+v_sky)+v_sky*(still?0.02+0.61*f:0.016+0.48*f)+glint(up,v,0.35)*shade;
+#ifdef SUNS
+        water+=deep*moreLight(v_pos,up,up,v,0.0,0.1,1.0)+moreShine(v_pos,up,v,0.35);
+#endif
         c=mix(c,water,max(sea,pond));
     }
 #endif

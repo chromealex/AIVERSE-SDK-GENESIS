@@ -344,6 +344,7 @@ public:
     /// is down one of them takes its place, so that everything is lit from where the light comes. led: its light against that of the star. Gives its angular radius.
     int dusk_=0;                                // Finish::Now::dusk
     double led=1, opens=0; bool planetLeads=false;      // opens: how far the eye may open under such a giant
+    static constexpr double kFarSun=.16;        // a weak second sun from orbit, against the first
     double nightLight(Frame& f, int body, int lamp, float power, double wide, double altitude, double& sunLeft) {
         const Body& b=space.bodies[std::size_t(body)]; const Vec sun=starward(body,lamp); Frame::More giant; bool shone=false;
         if (const int host=b.parent; host>=0 && space.bodies[std::size_t(host)].look==Body::Giant && space.bodies[std::size_t(space.root(body))].id!="sun") {
@@ -2085,7 +2086,11 @@ public:
             f.sunColor={power*shine[0]*(open+red),power*.985f*shine[1]*(open+red*.25f),power*.96f*shine[2]*(open+red*.08f)};
             f.moreCount=0; if (!also.empty() && b.look!=Body::Star && space.root(int(i))==space.root(lit)) {
                 f.sunColor=f.sunColor*float(1/all);
-                for (const int k:also) { const Body& s=space.bodies[std::size_t(k)]; const double off=std::max(length(space.from(int(i),k,jd)),1.); const float p=float(clampd(beside_(int(i),k),0,30)*exposure*.85/all);
+                for (const int k:also) { const Body& s=space.bodies[std::size_t(k)]; const double off=std::max(length(space.from(int(i),k,jd)),1.);
+                    // A sun some hundreds of times weaker than the first makes a dusk of the night, and an eye on the ground gets used to it. From orbit the day beside it
+                    // leaves no trace of that: there its light is raised to a sixth of the day's, and the page says so.
+                    const double gives=beside_(int(i),k), raised=int(i)==near && b.look==Body::Globe && gives>1e-4 ? clampd(std::log(std::max(altitude,1.)/4e4)/std::log(25.),0,1) : 0, rise=raised*raised*(3-2*raised);
+                    const float p=float(clampd(std::max(gives,std::lerp(gives,kFarSun,rise)),0,30)*exposure*.85/all);
                     f.more[f.moreCount++]={toScene(starwardOther(int(i),k,lamp)),{p*s.light[0],p*.985f*s.light[1],p*.96f*s.light[2]},std::asin(std::min(s.radius/off,1.)),int(i)==near || px>30 ? eclipsed(int(i),k,to[i]).share : 1,k}; }
             }
             double wide=std::asin(clampd(space.bodies[std::size_t(lamp)].radius/far,0,1)), sunLeft=0; if (int(i)==near) { led=1; opens=0; planetLeads=false; }
@@ -2661,6 +2666,11 @@ EMSCRIPTEN_KEEPALIVE const double* world_suns(int body) {
     s[0]=n; return s;
 }
 EMSCRIPTEN_KEEPALIVE const double* world_facing(int body, int other) { static double s[2]; const Vec d=normalize(app->space.axes(body,app->jd).in(app->space.from(body,other,app->jd))); s[0]=std::asin(clampd(d.y,-1,1))*180/kPi; s[1]=planet::longitude(d); return s; }
+/// The share of the star's disc that its planet, its neighbours and its moons would leave free at a place of a body, were the star over another place of it (degrees).
+EMSCRIPTEN_KEEPALIVE double world_free(int body, double sunLat, double sunLon, double lat, double lon) {
+    const auto& space=app->space; const Axes ax=space.axes(body,app->jd); const Vec to=ax.out(planet::direction(sunLat,sunLon)), eye=ax.out(planet::direction(lat,lon))*space.bodies[std::size_t(body)].radius;
+    return eclipse::cover(space,body,app->sunOf(body),eye,app->jd,[](int k, double r) { return app->ringOpen(k,{r,0,0}); },&to).open();
+}
 EMSCRIPTEN_KEEPALIVE const double* world_sunward(int body) { static double s[3]; const Vec v=app->space.axes(body,app->jd).in(app->starward(body,app->sunOf(body))); s[0]=v.x; s[1]=v.y; s[2]=v.z; return s; }
 /// The time of the year: the Earth's file out of zlib; a longitude of the star, degrees, for the body at hand, below 0 the true one; what it is there:
 /// 1 there are seasons, the longitude now, 1 it is the true one, tilt of the axis, days in a year, then snow, wither, bare, amber under the eye.
