@@ -12,7 +12,7 @@ public:
     void draw(gfx::Device& dev, const Sea& sea, const Frame& f, const Whirl& w, double bed, bool under, Vec white={1,1,1}) {
         if (!wants(f,w) || !sea.shown() || !noise_.ready()) return;
         const int n=sea.textures(); Program& p=under ? below_ : above_; bool& tried=under ? triedBelow_ : triedAbove_;
-        if (!std::exchange(tried,true)) p.init(dev,under ? "whirl bubbles" : "whirl spray",{sea.optics()+"uniform highp sampler3D tex"+std::to_string(n)+";\n#define FLUFF tex"+std::to_string(n)+"\n#define STEPS "+(phone_ ? "14" : "30")+"\n"+(under ? "#define UNDER\n" : "")+kBlock+kMarch,n+1,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+        if (!std::exchange(tried,true)) p.init(dev,under ? "whirl bubbles" : "whirl spray",{sea.optics()+"uniform highp sampler3D tex"+std::to_string(n)+";\n#define FLUFF tex"+std::to_string(n)+"\n#define STEPS "+(phone_ ? "14" : "40")+"\n"+(under ? "#define UNDER\n" : "")+kBlock+kMarch,n+1,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
         if (!p.valid()) return;
         struct { float4 much, white; } u{{float(std::max(bed,1.)),float(std::clamp(w.pool.pit()/w.pool.place().core*2.2,0.,1.)),0,0},pack(white)};
         p.use(dev); sea.bind(dev,f); dev.setTexture(n,noise_.body()); dev.setUniforms(3,&u,sizeof u); dev.draw(3);
@@ -53,7 +53,15 @@ void main(){ vec3 d=lensRay(vUv), up=uUp.xyz; float a=aWhirl[0].w, H=aWhirl[4].x
 #endif
   float A=dot(e,e), B=-dot(m,e), Q=B*B-A*(dot(m,m)-W*W); if(Q<=0.||A<1e-9) discard; Q=sqrt(Q); float t0=max((-B-Q)/A,0.), t1=min((-B+Q)/A,end);
   if(abs(rise)>1e-5){ float u=(low-y0)/rise, v=(top-y0)/rise; t0=max(t0,min(u,v)); t1=min(t1,max(u,v)); } else if(y0<low||y0>top) discard; if(t1<=t0) discard;
-  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), T=1., tm=0., wm=0.; vec3 L=vec3(0.), E=daylight(uA.w,uSun.w), sun=vec3(0.);
+  // First where the ray meets the water's skin: the steps then all lie on this side of it. Else the last one is in or out by chance, and that shows as a net on the wall.
+#ifdef UNDER
+#define PAST(q) (y0+rise*(q)+pit*(1.5707963-atan(dot(e*(q)-m,e*(q)-m)))>0.)
+#else
+#define PAST(q) (y0+rise*(q)+pit*(1.5707963-atan(dot(e*(q)-m,e*(q)-m)))<0.)
+#endif
+  { float at=t0, was=t0; bool hit=false; for(int i=1;i<=20;i++){ at=mix(t0,t1,float(i)/20.); if(PAST(at)){ hit=true; break; } was=at; }
+    if(hit){ for(int i=0;i<7;i++){ float c=(was+at)*.5; if(PAST(c)) at=c; else was=c; } t1=was*.997; if(t1<=t0) discard; } }
+  float jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), T=1., tm=0., wm=0., tf=0.; vec3 L=vec3(0.), E=daylight(uA.w,uSun.w), sun=vec3(0.);
 #ifdef UNDER
   vec3 s0=sunUnder(up); float gl=dot(d,s0), face=.75+.9*pow(max(gl,0.),4.);
 #else
@@ -77,12 +85,13 @@ void main(){ vec3 d=lensRay(vUv), up=uUp.xyz; float a=aWhirl[0].w, H=aWhirl[4].x
     float deep=exp(min(y,0.)*.75); l=(star*max(uSun.w+.12,0.)*face*1.5*mix(.35,1.,deep)+sky*.36)*mix(.55,1.,deep);
     if(aTorch.x>0.) l+=aTorch.rgb*torchBeam(d*t*a)*.2;
 #endif
-    L+=T*al*l; tm+=T*al*t; wm+=T*al; T*=1.-al; }
+    L+=T*al*l; tm+=T*al*t; wm+=T*al; T*=1.-al; if(wm<.1||tf==0.) tf=t; }
+  // Its depth is that of the first of it: a ray which only grazes the wall has its middle behind it, and would be missing there as a dark line.
   if(wm<.004) discard; tm=min(tm/wm,end*.985)*a;
 #ifndef UNDER
   vec3 hL,hT; airHaze(d,tm,hL,hT); L=L*hT+hL*wm;
 #endif
-  L*=mWhite.rgb; if(any(isnan(L))) discard; gl_FragDepth=whirlDepth(tm,along); o=vec4(seaOut(L),wm); }
+  L*=mWhite.rgb; if(any(isnan(L))) discard; gl_FragDepth=whirlDepth(tf*a,along); o=vec4(seaOut(L),wm); }
 )";
 };
 

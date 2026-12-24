@@ -143,7 +143,7 @@ public:
     double lay(double x, double y, double step, double h, Cover* c) const override {
         double best=1e9; for (int i=0;i+1<s_.points;++i) { double a[2], b[2]; at(s_,i,a); at(s_,i+1,b);
             const double dx=b[0]-a[0], dy=b[1]-a[1], t=std::clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy),0.,1.); best=std::min(best,std::hypot(x-a[0]-dx*t,y-a[1]-dy*t)); }
-        const double W=s_.wide, in=ramp(W,W*.35,best); if (in<=0) return h;
+        const double W=s_.wide, in=ramp(W,W*.35,best+W*.35*clouds(x,y,W*1.6,std::max(step,W*.4),82)); if (in<=0) return h;
         const double bed=-s_.deep*(.9+.1*clouds(x,y,W*.5,step,81))*in; if (bed>=h) return h;
         if (c) { lie(*c,{.sand=.3,.rock=.7},ramp(0,.15,in)); tint(*c,{.16,.15,.13},ramp(0,.15,in)*.7); c->trees=0; }
         return h+(bed-h)*ramp(0,.35,in);
