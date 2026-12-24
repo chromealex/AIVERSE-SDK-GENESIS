@@ -40,7 +40,7 @@ public:
 
     /// What the weather at a place has to know of it: share of its dust there, metres behind its edge, what it leaves of the light of the sun, its height. sun: unit, axes of the body.
     void place(Vec dir, double altitude, Vec sun, double& share, double& within, double& lit, double& tall) const {
-        tall=std::max(tall_,1.); share=front.share(dir,altitude); within=std::max(front.on ? front.inside(dir) : 0,0.); lit=share>.5 ? 1 : front.lit(dir,altitude,sun);
+        tall=std::max(tall_,1.); share=front.share(dir,altitude); within=std::max(front.on ? front.inside(dir) : 0,0.); lit=std::lerp(front.lit(dir,altitude,sun),1.,planet::WeatherRules::ramp(0,.6,share));      // within it Rain::gloom() tells how dark it is
     }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
@@ -63,7 +63,7 @@ public:
     void blend(gfx::Device& dev, const Frame& f) override {
         const CloudAir* air=drawn_ && f.body==body_ ? hooks_.air(body_) : nullptr; if (!air) return;
         struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; } v{};
-        std::copy(lens_.wide,lens_.wide+4,v.lens); std::copy(lens_.clip,lens_.clip+4,v.clip); v.x=pack(lens_.x); v.y=pack(lens_.y); v.z=pack(lens_.z);
+        std::copy(lens_.wide,lens_.wide+4,v.lens); std::copy(lens_.clip,lens_.clip+4,v.clip); v.more={float(planet::WeatherRules::ramp(.45,.99,front.share(f.eye,f.altitude))),0,0,0}; v.x=pack(lens_.x); v.y=pack(lens_.y); v.z=pack(lens_.z);
         place_.use(dev); dev.setTexture(0,pass_.color()); dev.setTexture(1,pass_.far()); dev.setTexture(2,f.groundDepth); air->bind(dev,3); dev.setUniforms(0,&v,sizeof v); dev.draw(3);
     }
     bool suns(gfx::Device& dev) override { dev.waitIdle(); shutdown(dev); return true; }
@@ -128,7 +128,7 @@ bool volumeSpan(vec3 d,float end,out vec2 s){ float H=dSize.z*1.35; vec2 a=hit(d
   bool met=false; vec3 q; for(int i=0;i<40;i++){ if(t>=out_) return false; q=here(d*t); float g=gap(q); if(g<=0.){ met=true; break; } t+=max(g*.95,60.+t*.002); } if(!met&&t>=out_) return false;
   // A look at the wall ends in it; one that passes over the roof goes on for long.
   float rise=max(abs(dot(d,normalize(dEye.xyz+d*t))),.035), over=smoothstep(.55,1.1,q.z/dSize.z); s=vec2(max(t,1.),min(out_,t+mix(3.2*H,3.2*H/rise,over))); return s.y>s.x; }
-float volumeStep(vec3 p,float t,float foot,float last){ float g=gap(here(p)); if(g>dSize.z*.05) return max(g*.9,60.); return max(last>1e-8?min(.8/last,TALL*.05):TALL*.035,foot*.7); }
+float volumeStep(vec3 p,float t,float foot,float last){ float g=gap(here(p)); if(g>dSize.z*.05) return max(g*.9,60.); return max(last>1e-8?min(.8/last,TALL*.05):min(TALL*.035,8.+t*.5),foot*.7); }
 vec4 volumeMatter(vec3 p,float foot){ return vec4(dTint.rgb,dust(here(p),foot,true)); }
 vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=dEye.xyz+p, S=aTo.xyz; float r=length(w), mu=dot(w,S)/r, day=smoothstep(-.10,.02,mu), in_; vec3 q=here(p); float b=max(body(q,in_)+.2*dSize.z,0.), s=clamp(q.z/dSize.z,0.,1.2);
   float od=0., h=.045*TALL, t=0.; for(int k=0;k<3;k++){ od+=dust(here(p+S*(t+h*.6)),max(foot,h*.5),false)*h; t+=h; h*=2.7; }
@@ -145,7 +145,7 @@ vec3 volumeGlow(vec3 p,vec4 m){ return vec3(0.); }
     static constexpr const char* kPlace=R"(
 void main(){ vec3 d=lensRay(vUv); float along=lensAlong(d), t, end=lensFar(1.-textureLod(tex2,vUv,0.).r,along); // Beside the crest of a hill the coarse depth still says hill where the sky is; the depth test knows better, so the farthest one near by counts.
   vec2 n=.75/vec2(textureSize(tex2,0)); for(int k=0;k<4;k++) end=max(end,lensFar(1.-textureLod(tex2,vUv+n*vec2((k&1)*2-1,(k>>1)*2-1),0.).r,along));
-  vec4 c=volumeAt(tex0,tex1,vUv,end,t); if(c.a>.998||t<=0.) discard;
+  vec4 c=volumeAt(tex0,tex1,vUv,end,t); c=mix(c,vec4(0.,0.,0.,1.),uMore.x); if(c.a>.998||t<=0.) discard;
   vec3 hazeL, hazeT; airHaze(d,t,hazeL,hazeT); o=vec4(rtsEncodeScene(c.rgb*hazeT+hazeL*(1.-c.a)),1.-c.a); gl_FragDepth=lensDepth(min(t,end*.985),along); }
 )";
 };

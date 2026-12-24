@@ -77,8 +77,8 @@ public:
 
     /// The eye does not make up for all of it: under a storm it is darker than before.
     double dull() const { return clime.mars ? std::lerp(1.,.45,now.dust) : (1-.22*std::max(now.fall,now.storm)-.12*now.dust)*(1-.35*gloom()); }
-    /// 0..1: how dark it is under the dust of a storm, a few kilometres behind its edge.
-    double gloom() const { return place_.wall>0 ? now.dust*planet::WeatherRules::ramp(300,2600,place_.within) : 0; }
+    /// 0..1: how dark it is under the dust of a storm, a kilometre behind its edge.
+    double gloom() const { return place_.wall>0 ? now.dust*planet::WeatherRules::ramp(0,1000,place_.within) : 0; }
     /// For the block of the air of the body at hand.
     float4 mist() const {
         using R=planet::WeatherRules; const bool dusty=now.dust>0, foggy=now.fog>now.dust;
@@ -91,7 +91,8 @@ public:
     }
     float4 tint() const {
         const bool dusty=now.dust>now.fog; const auto t=dusty ? (clime.mars ? kDustMars : kDustSand) : clime.kind==planet::Clime::Methane ? float3{.85f,.62f,.34f} : float3{.92f,.95f,1.f};
-        return {t.x,t.y,t.z,float(flash_)};
+        // Light that has come far through the dust has its colour many times over.
+        const float g=dusty ? float(.75*gloom()) : 0, y=t.y/t.x, z=t.z/t.x; return {t.x,t.y*(1-g+g*y),t.z*(1-g+g*z),float(flash_)};
     }
 
     void rest(gfx::Device&, int body) override { if (body==body_) { now={}; soaked={}; vortex_.clear(); wish=planet::Wish::Real; } }
