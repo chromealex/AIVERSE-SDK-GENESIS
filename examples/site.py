@@ -545,6 +545,9 @@ def stamp(out, engine):
         p.write_text(text.replace("</body>", mark + "</body>", 1), encoding="utf-8")
 
 
+TRIAL = "site-check"
+
+
 def publish(a):
     def git(*args, cwd=ROOT):
         return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
@@ -590,7 +593,8 @@ def publish(a):
         if not moving and any(n.startswith(MOON + "/") for n in names):
             raise SystemExit("the commit would touch files of " + MOON)
         git("commit", "-m", f"Publish the GENESIS site from {source}" + (f"\n\n{a.trailer}" if a.trailer else ""), cwd=tree)
-        git("push", "origin", "HEAD:gh-pages", cwd=tree)
+        # A trial is the same commit on a branch nobody serves: Windows opens it first (windows-start.yml), then it goes to gh-pages as it is.
+        git("push", "origin", *(["--force", f"HEAD:refs/heads/{TRIAL}"] if a.trial else ["HEAD:gh-pages"]), cwd=tree)
         print(f"{len(names)} files changed, {git('rev-parse', '--short', 'HEAD', cwd=tree)}: {URL}")
     finally:
         git("worktree", "remove", "--force", str(tree))
@@ -614,6 +618,7 @@ def main():
     ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
     ap.add_argument("--model", type=Path, help="folder written by examples/site/forge/build.sh: GENESIS for the tab «Собрать свою систему»; without it the site has no such tab")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
+    ap.add_argument("--trial", action="store_true", help=f"with --publish: put the commit on the branch {TRIAL} instead, to be opened on Windows before it is served")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()
     if a.push_models:

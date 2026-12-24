@@ -217,7 +217,7 @@ public:
         if (!over_.init(dev,"Cities from above",{kOver,2,1,{gfx::PixelFormat::RGBA8,gfx::PixelFormat::RGBA8}})) { error_=over_.error(); return false; }
         const std::string lay=std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+TownLight::glsl(13,14)+kShared+pave(lean)+kLay;
         if (!lay_.init(dev,"Cities laid",{lay,15,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=lay_.error(); return false; }
-        if (!whole_.init(dev,"Cities, where the ground is hidden",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+"#define WHOLE\n"+kShared+kLay,15,5})) { error_=whole_.error(); return false; }
+        if (!whole_.init(dev,"Cities, where the ground is hidden",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kShadowGlsl+kPlaceGlsl+"#define WHOLE\n"+kShared+kLay,15,5,{gfx::PixelFormat::RGBA8}})) { error_=whole_.error(); return false; }
         if (lean && !spread_.init(dev,"Cities from afar",{std::string(AIVERSE_GLSL_FRAME)+airGlsl(3)+kPlaceGlsl+kShared+kSpread,11,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=spread_.error(); return false; }
         if (lean && !thin_.init(dev,"Cities from above the houses",{std::string(AIVERSE_GLSL_FRAME)+brief(airGlsl(3))+kShadowGlsl+kPlaceGlsl+"#define THIN\n"+kShared+kLay,13,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=thin_.error(); return false; }
         if (lean && !mid_.init(dev,"Cities over the roofs",{std::string(AIVERSE_GLSL_FRAME)+brief(airGlsl(3))+kShadowGlsl+kPlaceGlsl+"#define MID\n"+kShared+kLay,13,5,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied})) { error_=mid_.error(); return false; }

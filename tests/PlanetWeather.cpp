@@ -1,5 +1,5 @@
-// The weather of planets (examples/planet/Weather.h): what falls where, how fast, and that nothing falls out of a clear sky.
-#include "../examples/planet/Weather.h"
+// The weather of planets (examples/planet/Weather.h, DustFront.h): what falls where, how fast, and that nothing falls out of a clear sky.
+#include "../examples/planet/DustFront.h"
 #include <cstdio>
 #include <cstdlib>
 using namespace genesis::planet;
@@ -27,10 +27,24 @@ int main() {
     check(R::at(earth,Wish::Clear,1.5,.9,15,0,0).fall==0,"a chosen clear day");
     const auto thunder=R::at(earth,Wish::Storm,1.6,.95,20,0,0); check(thunder.storm>.9 && thunder.wind>14,"thunder",thunder.wind);
     check(R::at(mars,Wish::Storm,1,1,-60,0,0).fall==0,"no rain on Mars"); check(R::at(mars,Wish::Dust,0,0,-60,0,0).dust==1,"dust of Mars"); check(R::at(titan,Wish::Real,0,0,-179,0,0).fall==0,"years pass between the rains of Titan"); check(R::at(titan,Wish::Fall,-9,0,-179,0,0).fall>0,"methane");
-    // A dry world with storms of sand: dust blows under a storm and nowhere else, a chosen one waits until its cloud is there.
+    // A dry world with storms of sand: dust blows under a storm and nowhere else, a chosen one only where its body is.
     auto sands=Clime::of("film-arrakis",95000,8.69,0,-46,46,26); check(sands.kind==Clime::Dust,"a dry world"); sands.storms=true;
-    check(R::at(sands,Wish::Real,-.5,0,30,0,0).dust==0 && R::at(sands,Wish::Dust,-9,0,30,0,0).dust==0,"a clear sky over sand"); const auto wall=R::at(sands,Wish::Real,1,.8,30,0,0); check(wall.dust==1 && near(wall.wind,28,.01),"under a storm of sand",wall.wind);
+    check(R::at(sands,Wish::Real,-.5,0,30,0,0).dust==0 && R::at(sands,Wish::Dust,-.6,0,30,0,0,0).dust==0,"a clear sky over sand"); const auto wall=R::at(sands,Wish::Real,1,.8,30,0,0); check(wall.dust==1 && near(wall.wind,28,.01),"under a storm of sand",wall.wind);
     check(R::at(sands,Wish::Dust,1.2,.8,30,0,0).dust==1 && R::at(sands,Wish::Clear,1,.8,30,0,0).dust==0,"a chosen storm of sand");
+    // A storm called before an eye stands where it is told, comes at its speed, and stays when the eye goes: no dust outside, all of it inside, on a small planet as on a large one.
+    for (const double radius:{3389.5e3,5.861e6}) {
+        const Vec eye=direction(10,-121), look=direction(10,-120)-eye; auto f=DustFront::before(eye,look,8500,radius,5000,28); for (int i=0;i<50;++i) f.step(.1); f.age=0;
+        const auto along=[&](double m) { const Vec to=normalize(look-eye*dot(look,eye)); return normalize(eye*std::cos(m/radius)+to*std::sin(m/radius)); };
+        const double foot=f.inside(eye); check(near(foot,-8500+140,.05),"the foot of the wall",foot); check(f.share(eye,2)==0 && f.share(along(1.2e4),2)==1 && f.share(along(1.2e4),6000)==0,"dust inside, none outside or above",f.share(along(1.2e4),2));
+        const Vec stood=f.at; for (int i=0;i<600;++i) f.step(.1); check(near(f.inside(eye)-foot,60*28,.05) && near(length(f.at-stood)*radius,60*28,.01),"it comes nearer",f.inside(eye)-foot);
+        check(f.inside(direction(-10,60))<-1e6 && f.share(direction(-10,60),2)==0 && f.on,"far round the planet"); check(std::fabs(dot(f.at,f.way))<1e-9,"it goes along the ground");
+        // The star behind it: its shade lies before the wall, and none on the side of the star.
+        const Vec to=normalize(look-eye*dot(look,eye)); check(f.lit(along(5500),2,normalize(eye*.35+to))<.05 && f.lit(along(5500),2,normalize(eye*.35-to))==1 && f.lit(along(-3e5),2,normalize(eye*.35+to))==1,"its shade",f.lit(along(5500),2,normalize(eye*.35+to)));
+        // Without a jump at any place along the edge.
+        double was=0; for (int i=0;i<2000;++i) { const double y=f.inside(normalize(f.at+f.side()*(i*150/radius)+f.way*(f.deep*.8/radius))); check(!i || std::fabs(y-was)<700,"an even edge",y-was); was=y; }
+        f.end(); for (int i=0;i<60;++i) f.step(.1); check(!f.on && f.share(along(1.2e4),2)==0,"it settles");
+    }
+    check(near(DustFront::tallOf(9.81),2500,1e-9) && DustFront::tallOf(3.71)>6000,"higher where things weigh less",DustFront::tallOf(3.71));
     // One sees 2 to 3 km through a strong rain, 150 m through fog; the share that is left falls with more of it.
     check(near(3.912/R::thickRain(10),2500,.2),"sight in the rain",3.912/R::thickRain(10)); check(near(3.912/R::thickFog(1),150,1e-3),"sight in fog",3.912/R::thickFog(1)); check(R::thickSnow(2)>5*R::thickRain(2),"snow hides more");
     check(R::marsHaze(90)<.45 && R::marsHaze(240)>.9 && std::fabs(R::marsHaze(359.9)-R::marsHaze(0))<.01 && std::fabs(R::marsHaze(-30)-R::marsHaze(330))<1e-9,"dust by the season");
