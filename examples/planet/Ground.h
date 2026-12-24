@@ -141,6 +141,7 @@ public:
         return look.coldC+(look.hotC-look.coldC)*maps.ground[(std::size_t(y)*std::size_t(w)+std::size_t(x))*3+1]/255.;
     }
     double sea() const override { return look.sea ? 0 : -std::numeric_limits<double>::infinity(); }
+    double parched() const override { return look.earth ? 1 : 1-.85*std::clamp((look.rainMm-1800)/700,0.,1.); }
     const Look& planet() const { return look; }
     /// Must outlive the ground; to be set between two calls of fill().
     void measure(const Survey* s) { survey=s; }
@@ -1157,7 +1158,9 @@ private:
         if (look.herbs) {
             Real straw=smooth(.85,.15,herbMap+mott*Real(.45)+tone*Real(.3));
             straw=most(straw,Real(.85)*smooth(12,21,temp+mott*Real(3))*smooth(.34,.04,trees+mott*Real(.10)));   // hot open country is straw most of the year
+            const double rains=(1-parched())/.85; if (rains>0) straw=straw*Real(parched());      // but not under rain that does not end
             grass=clamp01(herbMap*Real(1.2)+(mott*Real(.62)+tone*Real(.3))*(unit-herbMap*Real(.5)))*smooth(.46,.20,steep)*(unit-rocky*Real(.8));
+            if (rains>0) grass=most(grass,Real(.85*rains)*smooth(.05,.30,herbMap+trees+mott*Real(.12))*smooth(.80,.45,steep)*(unit-rocky*Real(.8)));    // there it covers slopes and bald places, too
             // A crust of moss is no meadow: it lies where water stays and the star looks in less, in patches from tens of metres to a hand. From afar their mean.
             if (look.mat) {
                 const Three<Real> way=look.locked ? Three<Real>{unit,zero,zero} : Three<Real>{p.n.x,zero,p.n.z}; const Real turned=clamp(dot(s.slope,way-p.n*dot(way,p.n)),Real(-.5),Real(.5));
