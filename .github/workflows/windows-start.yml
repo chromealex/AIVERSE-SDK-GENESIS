@@ -19,7 +19,7 @@ jobs:
         with: { sparse-checkout: tools/bench }
       - run: npm install --no-save playwright
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
-      - run: node tools/bench/windows_start.mjs https://chromealex.github.io/aiverse-sdk-genesis/ ${{ matrix.browser }} 240 out
+      - run: node tools/bench/windows_start.mjs https://chromealex.github.io/AIVERSE-SDK-GENESIS/ ${{ matrix.browser }} 240 out
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'start-${{ matrix.browser }}', path: out }
