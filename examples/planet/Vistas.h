@@ -681,8 +681,10 @@ private:
         const double crest=v.tall*(.80+.36*wave(a*2.2+4,b*2.2,1,v.seed+63)+.12*wave(a*7+4,b*7,1,v.seed+69)), water=v.tall*.30, deep=water-v.tall*.35; double h;
         if (s>0) h=crest*std::pow(std::max(0.,1-s/(6400*(1+.45*wave(a*1.3,b*1.3+3,1,v.seed+59)+.20*wave(x,y,2600,v.seed+58)))),2.2)+v.tall*.05*rough(x,y,900,5,.5,v.seed+64,step)*ramp(6600,0,s);
         else { const double soft=std::max(22.,step*1.6), t=std::clamp((soft*std::log(1+std::exp(std::min(-s/soft,60.)))-soft*.6931*std::exp(s/v.tall*4))/(v.tall*.95),0.,1.), gully=std::fabs(wave(a*v.wide,b*v.wide,230,v.seed+65)); h=crest+(deep-crest)*(t<.25 ? t*2 : .5+(t-.25)*.6667)-v.tall*.11*gully*ramp(.04,.32,t)*ramp(1,.5,t)+v.tall*.05*crag(x,y,150,4,v.seed+66,step)*ramp(0,.08,t); }
-        const double ix=x-v.wide*.36, iy=y-v.wide*.30, d=std::hypot(ix,iy)*(1+.12*wave(ix,iy,420,v.seed+67)), size=v.wide*.21;
-        if (d<size && s<0) h=std::max(h,deep+(water-deep+size*.34)*std::pow(1-d/size,1.15)*1.25-size*.10*ramp(size*.14,0,d));
+        const double ix=x-v.wide*.36, iy=y-v.wide*.30, size=v.wide*.21, lie=(v.seed%628)*.01, along=ix*std::cos(lie)+iy*std::sin(lie), over=iy*std::cos(lie)-ix*std::sin(lie)+.35*size*wave(along,0,size*1.7,v.seed+60);
+        // An island of cinders and lava: longer than wide, with tongues and coves.
+        const double d=std::hypot(along*.78,over*1.45)*(1+.38*wave(ix,iy,size*.95,v.seed+67)+.16*wave(ix,iy,size*.36,v.seed+61)+.07*wave(ix,iy,size*.13,v.seed+62)*seen(size*.13,step));
+        if (d<size && s<0) h=std::max(h,deep+(water-deep+size*.34)*std::pow(1-d/size,1.15)*1.25*(1+.22*crag(x,y,size*.42,4,v.seed+56,step))-size*.10*ramp(size*.14,0,d));
         f.h=v.plain(x,y)*(1-ramp(edge*1.6,edge*.9,r))+v.base*ramp(edge*1.6,edge*.9,r)+h+(f.h-v.plain(x,y));
         if (v.wet && s<0 && h<water+step*.05) f.water=v.base+water;
         const double wall=s<0 ? 1 : ramp(120,0,s); f.tint=s<0 ? 1 : ramp(.03,.30,h/v.tall+.12*wave(x,y,1100,v.seed+57)); f.bare=wall*.6; f.strata=.35*wall; f.wood=s>0 ? .95*ramp(.35,.62,.55+.4*wave(x,y,600,v.seed+68)) : .5; f.meadow=.6; if (s<0 && d<size) f.wood=.8;
