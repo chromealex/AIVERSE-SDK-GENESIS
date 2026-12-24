@@ -21,8 +21,9 @@ public:
     bool want(gfx::Device& dev, int level) {
         Program& p=rooms_[level]; if (p.valid() || p.broken()) return !p.broken();
         const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; }; using namespace deck;
-        const char* walls[]={kDeckGlsl,kWardGlsl,kWellGlsl,kDockGlsl,kBayGlsl,kCouncilGlsl}; const char* looks[]={kWay,kWardLook,kWellLook,kDockLook,kBayLook,kCouncilLook};
-        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone_ ? 80 : 130)+n("SHADE",phone_ ? 14 : 34)+n("MIRROR",phone_ ? 36 : 72)+n("EDGE",phone_ ? 3 : 4)+(phone_ ? "#define SHARP .3\n" : "#define SHARP .15\n")+kCommonGlsl+"\n"+walls[level]+"\n"+(level ? "float deck(vec3 p){ return room(p); }\n" : "")+kMetalGlsl+kTools+(level ? kPlainGlsl : "")+looks[level]+kDraw;
+        const char* walls[]={kDeckGlsl,kWardGlsl,kWellGlsl,kDockGlsl,kBayGlsl,kCouncilGlsl,kDuctGlsl}; const char* looks[]={kWay,kWardLook,kWellLook,kDockLook,kBayLook,kCouncilLook,kDuctLook};
+        const std::string first=level==6 ? std::string("#define deck wayDeck\n")+kDeckGlsl+"\n#undef deck\n" : "", then=level==6 ? std::string("#define lookAt wayLook\n#define lightAt wayLight\n#define along wayAlong\n#define air wayAir\n#define rays wayRays\n")+kWay+"\n#undef lookAt\n#undef lightAt\n#undef along\n#undef air\n#undef rays\n" : "";      // the port leads into the tunnel of level 0
+        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone_ ? 80 : 130)+n("SHADE",phone_ ? 14 : 34)+n("MIRROR",phone_ ? 36 : 72)+n("EDGE",phone_ ? 3 : 4)+(phone_ ? "#define SHARP .3\n" : "#define SHARP .15\n")+kCommonGlsl+"\n"+first+walls[level]+"\n"+(level ? "float deck(vec3 p){ return room(p); }\n" : "")+kMetalGlsl+kTools+(level && level!=6 ? kPlainGlsl : "")+then+looks[level]+kDraw;
         if (!p.init(dev,"inside the Death Star",{text,0,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,behind_})) { error_=p.error(); lost_=true; return false; } return true;
     }
     bool ready(gfx::Device& dev, int level) { return want(dev,level) && rooms_[level].ready(dev); }

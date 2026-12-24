@@ -84,7 +84,7 @@ const make=({T,fmt,near2})=>{
       const room=H-22,k=Math.min(room/Math.max(d,r[0]),(W-40)/(d+r[0])),a=d*k/2,b=r[0]*k/2,x1=(W-2*a-2*b-40)/2+a,x2=x1+a+40+b,y=room/2+1;
       const q=g.createRadialGradient(x1,y,a*.96,x1,y,a*1.16+2);q.addColorStop(0,'#ffcf8a');q.addColorStop(1,'#ff9a4000');g.fillStyle=q;g.beginPath();g.arc(x1,y,a*1.16+2,0,7);g.fill();g.fillStyle='#000';g.beginPath();g.arc(x1,y,Math.max(a,1),0,7);g.fill();
       g.strokeStyle='#ffffffb0';g.fillStyle='#ffffff14';g.lineWidth=1.5;if(r[1]==='марафон'){g.beginPath();g.moveTo(x2-b,y);g.lineTo(x2+b,y);g.moveTo(x2-b,y-5);g.lineTo(x2-b,y+5);g.moveTo(x2+b,y-5);g.lineTo(x2+b,y+5);g.stroke();}else{g.beginPath();g.arc(x2,y,Math.max(b,1),0,7);g.fill();g.stroke();}
-      g.fillStyle='#c5cfe4';say(g,T(r[1]),x2,H-5,W);say(g,T('дыра'),x1,H-5,W);},
+      g.fillStyle='#c5cfe4';const m=t=>g.measureText(t).width/2,near=Math.max(0,m(T(r[1]))+m(T('дыра'))+10-(x2-x1))/2;say(g,T(r[1]),x2+near,H-5,W);say(g,T('дыра'),x1-near,H-5,W);},      // on a low drawing the two words step aside
     mate(g,w,W,H,face,t){       // the orbit of the star about the hole, with its true shape
       const q=(w.of||w.hole),s=q.star,e=s.e,room=H-24,a=Math.min((W-30)/2,room/2/Math.sqrt(1-e*e)),b=a*Math.sqrt(1-e*e),cx=W/2,cy=room/2+2,x=cx-a*e;
       g.strokeStyle='#ffffff8c';g.lineWidth=1;g.beginPath();g.ellipse(cx,cy,a,b,0,0,7);g.stroke();
