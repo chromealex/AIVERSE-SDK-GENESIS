@@ -16,6 +16,7 @@
 // Never on a body with a measured relief. Everything is worked out in doubles from the direction alone, so tiles meet; `step` only
 // decides what a mesh can carry. No renderer here.
 #include "Ground.h"
+#include "Regions.h"
 #include "Rivers.h"
 #include <map>
 #include <memory>
@@ -38,6 +39,7 @@ struct Vista {
     double base=0, bx=0, by=0;                                   // the plain that stands for the land here: height over the radius and its slopes
     double tall=0, wide=0, warmC=10;
     double trees=0, herbs=0;                                     // of the land round it, 0..1
+    double rough=0;                                              // how far the mountains of the planet reach here, 0..1
     bool wet=false, frozen=false;                                // water can stand here; as ice
     std::vector<Butte> buttes;
     struct Tower { float x, y, tall, wide, co, si; std::uint32_t own; };      // no height: none in its square
@@ -54,7 +56,7 @@ struct Vista {
 class Vistas final : public Surface, private Waves {
 public:
     static constexpr double kCell=85000;                         // metres, the least side of a square with one place
-    Vistas(std::unique_ptr<Surface> land, const Ground& ground) : land_(std::move(land)), ground_(ground), R_(land_->radius()), level_(std::max(0,int(std::floor(std::log2(R_*kPi/2/kCell))))) {
+    Vistas(std::unique_ptr<Surface> land, const Ground& ground) : land_(std::move(land)), ground_(ground), R_(land_->radius()), regions_(ground), level_(std::max(0,int(std::floor(std::log2(R_*kPi/2/kCell))))) {
         const Look& l=ground.planet(); const double g=std::max(l.gravityG,.05);
         high_=std::clamp(std::pow(g,-.5),.6,1.7);                // strong gravity holds lower walls
         seed_=std::uint32_t(l.seed^(l.seed>>32));
@@ -68,10 +70,9 @@ public:
     double sea() const override { return land_->sea(); }
     double water(Vec direction, double step) const override {
         const Vec d=normalize(direction); const double deep=land_->water(d,step); if (step>1500) return deep;
-        const Vista* v=near(d); double x, y;
-        if (!v || !local(*v,d,x,y)) return deep;
-        Form f; f.h=land_->height(d,step); shape(*v,x,y,step,f);
-        return f.own>0 ? std::max(deep,f.water) : deep;          // no tree in a lake or a river
+        const double h=land_->height(d,step); const Vista* v=near(d); double x, y;
+        if (v && local(*v,d,x,y)) { Form f; f.h=h; shape(*v,x,y,step,f); if (f.own>0) return std::max(deep,f.water); }
+        const auto o=regions_.land(d,std::min(step,30.),h,near_); return o.brink>o.bed ? std::max(deep,o.brink) : deep;          // no tree in a lake or a river
     }
     double height(Vec direction, double step) const override {
         const Vec d=normalize(direction); const double h=land_->height(d,step);
@@ -83,20 +84,32 @@ public:
     }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
         land_->fill(tile,n,height,cover);
-        const double step=tile.side(R_)/n; const int w=n+3;
+        const double step=tile.side(R_)/n; const int w=n+3; if (step>Regions::kCoarse) return;
         std::vector<const Vista*> all; around(tile,step,all);
-        if (all.empty()) return;
+        // The country round the places first; they stand on the ground as it was and pass into it where they end.
+        std::vector<Regions::Land> country(std::size_t(w*w)); bool wide=false;
+        {
+            for (int j=0;j<w;++j) for (int i=0;i<w;++i) { auto& o=country[std::size_t(j*w+i)]=regions_.land(tile.at(double(i-1)/n,double(j-1)/n),step,height[j*w+i],near_); wide|=o.own>0; }
+        }
+        if (all.empty() && !wide) return;
         std::vector<Form> forms; if (cover) forms.resize(std::size_t(w*w));
         bool any=false;
         for (int j=0;j<w;++j) for (int i=0;i<w;++i) {
-            const Vec d=tile.at(double(i-1)/n,double(j-1)/n); double& h=height[j*w+i]; double x=0, y=0;
+            const Vec d=tile.at(double(i-1)/n,double(j-1)/n); double& h=height[j*w+i]; double x=0, y=0; bool placed=false;
             for (const Vista* v:all) if (local(*v,d,x,y)) {
                 Form f; f.h=h; shape(*v,x,y,step,f);
                 if (f.own<=0) break;
-                f.x=float(x); f.y=float(y); f.of=v; any=true; f.lift=f.h-h; h=level(f,step);
+                Regions::Land& o=country[std::size_t(j*w+i)]; const double more=(o.own>0 ? o.lift : 0)*(1-f.own); f.h+=more; f.bed+=more; o.h=f.h; o.own*=1-f.own; o.beds*=1-f.own; o.bare*=1-f.own; o.salt*=1-f.own; o.lift=more; o.brink=-1e9;
+                f.x=float(x); f.y=float(y); f.of=v; any=placed=true; f.lift=f.h-h; h=level(f,step);
                 if (cover) forms[std::size_t(j*w+i)]=f;
                 break;
             }
+            if (const auto& o=country[std::size_t(j*w+i)];o.own>0 && !placed) h=round(o.h);
+        }
+        if (wide && cover) {
+            for (int j=0;j<w;++j) for (int i=0;i<w;++i) if (const auto& o=country[std::size_t(j*w+i)];o.own>.004) {
+                const int a=std::clamp(i,1,w-2), b=std::clamp(j,1,w-2); const double* q=height+b*w+a;
+                regions_.paint(o,tile.at(double(i-1)/n,double(j-1)/n),std::hypot((q[1]-q[-1])/(2*step),(q[w]-q[-w])/(2*step)),step,cover[j*w+i]); }
         }
         if (any && cover) for (int j=0;j<w;++j) for (int i=0;i<w;++i) if (const Form& f=forms[std::size_t(j*w+i)]; f.of) {
             const int a=std::clamp(i,1,w-2), b=std::clamp(j,1,w-2); const double* q=height+b*w+a;
@@ -166,6 +179,7 @@ public:
     /// A river leaves only what it could carry: the great blocks of a dry land do not lie in its bed, its boulders come from boulders().
     bool swept(Vec d, double r) const override {
         if (r>.24) if (const Vista* v=near(d); v && v->wet) if (double x, y; local(*v,d,x,y)) { Form f; f.h=0; shape(*v,x,y,1,f); if (f.river.inside*f.own>.35 && f.river.height<1.6) return true; }
+        if (r>.24 && ground_.planet().sea) if (const auto o=regions_.land(d,1,land_->height(d,1),near_); o.brink>-1e8 && o.bed-o.brink<.5) return true;
         return land_->swept(d,r);
     }
     void boulders(const Tile& t, double least, double most, std::vector<Boulder>& out) const override {
@@ -207,8 +221,12 @@ private:
     std::unique_ptr<Surface> land_;
     const Ground& ground_;
     double R_, high_=1;
+    Regions regions_;
+    Regions::Lands near_=[this](Vec d) -> const std::vector<const Regions::Anchor*>& { return lands(d); };
     int level_;
     std::uint32_t seed_=0;
+    mutable std::map<std::uint64_t,std::vector<const Regions::Anchor*>> lands_;
+    mutable std::map<const Vista*,Regions::Anchor> anchors_;
     mutable std::map<std::uint64_t,Vista> known_;                // of this worker; worked out again when it has gone
 
     // ----- numbers -------------------------------------------------------------------------------------------------
@@ -244,11 +262,42 @@ private:
         const int s=level_-t.level; for (int j=0;j<1<<s;++j) for (int i=0;i<1<<s;++i) take((t.x<<s)+i,(t.y<<s)+j);
     }
     double lifted(Vec d, double step, double h) const {
-        if (step>1500) return h;
+        if (step>Regions::kCoarse) return h;
+        const double more=regions_.land(d,step,h,near_).h-h; if (step>1500) return round(h+more);
         const Vista* v=near(d); double x, y;
-        if (!v || !local(*v,d,x,y)) return h;
-        Form f; f.h=h; shape(*v,x,y,step,f);
-        return f.own>0 ? level(f,step) : h;
+        if (!v || !local(*v,d,x,y)) return more!=0 ? round(h+more) : h;
+        Form f; f.h=h; shape(*v,x,y,step,f); f.h+=more*(1-f.own);
+        return f.own>0 ? level(f,step) : round(h+more);
+    }
+    static double round(double h) { return std::floor(h*1048576+.5)/1048576; }
+    static bool gives(const Vista& v, Regions::Anchor& a) {
+        // The land a place asks for round it. A mountain that stands alone, dunes and rivers in their woods ask for none.
+        a.at=v.at; a.ahead=v.ahead; a.aside=v.aside; a.far=130000; a.much=1;
+        switch (v.kind) {
+        case Vista::Canyon: case Vista::Loops: a.kind=Regions::Canyons; return true;
+        case Vista::Buttes: a.kind=Regions::Tables; return true;
+        case Vista::Hoodoos: case Vista::Stripes: a.kind=Regions::Badlands; return true;
+        case Vista::Towers: case Vista::Bay: a.kind=Regions::Karst; return true;
+        case Vista::Playa: a.kind=Regions::Salt; return true;
+        case Vista::Valley: case Vista::Horn: a.kind=Regions::Alps; a.much=1-.8*ramp(.55,.9,v.rough); return a.much>.25;      // in the mountains of the planet itself they have their land already
+        case Vista::Gate: a.gap=true; a.far=150000; return true;
+        default: return false;
+        }
+    }
+    /// The places whose land can reach the square of a direction.
+    const std::vector<const Regions::Anchor*>& lands(Vec d) const {
+        double a, b; const int face=faceOf(d,a,b), m=1<<level_; return lands(face,std::clamp(int((a+1)*.5*m),0,m-1),std::clamp(int((b+1)*.5*m),0,m-1));
+    }
+    const std::vector<const Regions::Anchor*>& lands(int face, int x, int y) const {
+        const std::uint64_t key=(std::uint64_t(face)<<48)|(std::uint64_t(x)<<24)|std::uint64_t(y);
+        if (const auto i=lands_.find(key);i!=lands_.end()) return i->second;
+        std::vector<const Regions::Anchor*> out; const Tile t{face,level_,x,y}; const Vec mid=t.at(.5,.5), east=normalize(std::fabs(mid.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},mid)), north=cross(mid,east); const double half=length(t.at(0,0)-mid)*1.12;
+        std::vector<const Vista*> seen_; constexpr double apart=32000; const int n=int(std::ceil((half*R_+150000)/apart));
+        const auto take=[&](const Vista* v, double far) { if (!v || std::find(seen_.begin(),seen_.end(),v)!=seen_.end()) return; seen_.push_back(v); auto i=anchors_.find(v); if (i==anchors_.end()) { Regions::Anchor q; if (!gives(*v,q)) q.far=0; else if (far>0 && !q.gap) q.far=far, q.much=1; i=anchors_.emplace(v,q).first; }
+            const auto& q=i->second; if (q.far>0 && length(v->at-mid)<half+q.far/R_) out.push_back(&q); };
+        for (const auto& k:ground_.planet().kept) take(near(direction(k.lat,k.lon)),420000);
+        for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) take(near(normalize(mid+east*(i*apart/R_)+north*(j*apart/R_))),0);
+        return lands_.emplace(key,std::move(out)).first->second;
     }
     static double level(const Form& f, double) { return std::floor(std::max(f.h,f.water)*1048576+.5)/1048576; }
 
@@ -308,7 +357,7 @@ private:
                 if (q==Vista::Gate) best.ahead=dusk;
                 best.aside=cross(d,best.ahead)*(own&64 ? -1. : 1.); best.seed=own;
                 // The slope of the land in the axes of the place, laid flatter: a composition stands on level ground.
-                const double c=dot(best.ahead,east), z=dot(best.ahead,north), ax=gx*c+gy*z, ay=(gy*c-gx*z)*(own&64 ? -1. : 1.); best.base=mean; best.bx=ax*.6; best.by=ay*.6; best.warmC=temp; best.trees=s.trees; best.herbs=s.herbs; best.wet=l.sea; best.frozen=temp<-4;
+                const double c=dot(best.ahead,east), z=dot(best.ahead,north), ax=gx*c+gy*z, ay=(gy*c-gx*z)*(own&64 ? -1. : 1.); best.base=mean; best.bx=ax*.6; best.by=ay*.6; best.warmC=temp; best.rough=s.mountain; best.trees=s.trees; best.herbs=s.herbs; best.wet=l.sea; best.frozen=temp<-4;
                 if (q==Vista::Valley || q==Vista::Horn) { best.base=std::max(mix(mean,low,.55),l.sea ? 25. : -1e9); best.bx*=.3; best.by*=.3; }      // cut into the mountains, not set on them
             }
         }
@@ -684,6 +733,8 @@ private:
         f.tint=dead ? 1 : ramp(1.75+.7*wave(x,y,1700,v.seed+15)+.35*wave(x,y,480,v.seed+16),1.0,beyond);      // the bare beds end where the soil of the plain begins
         // On top the beds lie bare, in low steps.
         f.strata=dead ? 0 : 1; f.bare=dead ? 0 : (loops ? .75 : mix(.55,.35,ramp(.9,1,t)))*(ground_.planet().sea ? 1 : ramp(1,.9,t)); f.wood=t>=1 ? .10*ramp(.1,.6,wave(x,y,420,v.seed+47)) : t<.06 ? .5 : .04; f.meadow=t<.08 ? .8 : .22;
+        // Where the land is green the beds show on the steep only: soil and plants hold on the ledges and on top, as in the country around.
+        if (!dead) { const double green=ground_.planet().sea ? std::max(v.trees*.9,v.herbs*.55) : 0; f.strata*=1-.55*green; f.bare*=1-.80*green; f.wood=mix(f.wood,.9,green); f.meadow=mix(f.meadow,.9,green); }
         if (t>=1) f.h+=(loops ? 7 : 4)*wave(x,y,240,v.seed+48)*seen(240,step);
         if (v.wet && d<half*6) {
             Rivers::Guide g; const double pull=off>0 ? 1.35*mix(1,std::clamp(.62+1.1*wave(x,900.,4100,v.seed+23),.12,1.15),off) : loops ? 1.35 : .5; river(bx,by,l,pull,v.seed,&g);
