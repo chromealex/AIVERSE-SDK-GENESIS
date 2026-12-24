@@ -365,6 +365,9 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(planet_vistas PRIVATE Threads::Threads)
     add_test(NAME planet_vistas COMMAND planet_vistas "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
     set_tests_properties(planet_vistas PROPERTIES TIMEOUT 300)
+    # Rivers of those places: no even ribbon, no gap on a coarse mesh, no step in the bed, few boulders in the water (examples/planet/Rivers.h).
+    add_executable(planet_rivers tests/PlanetRivers.cpp)
+    add_test(NAME planet_rivers COMMAND planet_rivers)
     # The time of the year: snow, leaves, ice of the sea, frost of Mars (examples/planet/Season.h, docs/seasons.md).
     add_executable(planet_season tests/PlanetSeason.cpp)
     add_test(NAME planet_season COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/seasons.py" $<TARGET_FILE:planet_season>)
@@ -758,6 +761,10 @@ add_test(NAME world_surge COMMAND world_surge)
 add_executable(world_suns examples/world/suns_check.cpp)
 target_include_directories(world_suns PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_suns COMMAND world_suns)
+# The pillar whose three shadows show the three suns of another such planet.
+add_executable(world_pillar examples/world/pillar_check.cpp)
+target_include_directories(world_pillar PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_pillar COMMAND world_pillar)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
