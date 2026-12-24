@@ -99,7 +99,7 @@ def suns3(numbers):
 TATOO = {"star": {"id": "film-tatoo-1", "name": "Tatoo I", "kelvin": 5650, "radiusSun": .975, "massSun": .98,
                   "companions": [{"id": "film-tatoo-2", "name": "Tatoo II", "kelvin": 4950, "radiusSun": .78, "massSun": .8, "au": .12, "e": .05, "phase": 2.3, "apsis": .7, "tilt": 0}]}, "ra": 118, "dec": 24, "pc": 1.3e7}
 TATOOINE = {"id": "film-tatooine", "name": "Tatooine", "year": 304, "e": .02, "phase": .6, "mass": .8, "radius": .93, "day": 23, "tilt": 12, "color": "#c79a68", "bright": .3, "cloud": .05,
-            "vistas": "dunes,playa,canyon,buttes,hoodoos",
+            "vistas": "dunes,playa,canyon,buttes,hoodoos", "veil": .14,          # a storm through which rocks a kilometre away still show
             "clear": {"miePermille": 750, "hazeMicroPerM": 78, "dustPermille": 400, "mieTint": [1000, 800, 620]},  # a calm day: the model gives the dust of a year with its storms
             "soil": [.43, .275, .155], "sand": [.56, .385, .225], "rock": [.33, .205, .125],
             "air": {"pressurePa": 90000, "oxygenPpm": 205000, "carbonDioxidePpm": 3000, "oceanPermille": 2}}
@@ -127,7 +127,7 @@ def tatooine(numbers):
     au, light, _, edge = two_suns()
     q, n, pair = TATOOINE, numbers[TATOOINE["id"]], TATOO["star"]["companions"][0]
     pair["days"] = round(365.25 * math.sqrt(pair["au"] ** 3 / (TATOO["star"]["massSun"] + pair["massSun"])), 4)
-    n["name"], n["plants"], n["locked"], n["dayHours"], n["tiltDeg"], n["vistas"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}, False, q["day"], q["tilt"], q["vistas"]
+    n["name"], n["plants"], n["locked"], n["dayHours"], n["tiltDeg"], n["vistas"], n["stormVeil"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}, False, q["day"], q["tilt"], q["vistas"], q["veil"]
     n["make"]["env"][10:12] = q["tilt"] * 10, q["day"]
     n["make"]["cloud"] = q["cloud"]
     n["air"].update(q["clear"])

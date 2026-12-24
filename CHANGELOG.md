@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site, Tatooine: the button of the canyon leads there again, the storm comes from any place and is thinner (`stormVeil` in a planet's numbers), so that rocks a kilometre away show in it; both suns of the sunset stand clear of the panel of time.
 - Site, [planets from films](docs/film-planets.md#лагерь-на-планете-эдмундса): the planet of Edmunds has a camp of our own design on the floor of a canyon, by a river, and life from Earth that spreads from it: a slider from 0 to 100 years after the landing shows beds, a crust of cyanobacteria and lichens, moss, and grass that holds only by the water. Speeds are those measured on Surtsey and in southern Spain (`Camp.h`, `Verdure.h`, `view.verdure(id, years)`, tests `world_camp`, `world_verdure`).
 - World viewer: places of an invented planet lie at the same spot whatever compiler built the ground: random draws stood in the arguments of a call, whose order is free in C++, and gcc and clang put them some 20 km apart.
 - World viewer: under a low star the high veils glow in threads that run together towards it like a fan, and the star itself is as red as its light has become. Clouds end cleanly at ridges, without a torn rim.
