@@ -382,6 +382,12 @@ in fields with open ground between, and for now only on planets without a sea. I
 ([Claudin et al. 2015](https://doi.org/10.1103/PhysRevE.92.033015)), some 500 m on Pluto ([Moores et al. 2017](https://doi.org/10.1038/nature20779)).
 The sizes are given, not computed, and the layer does not check that the air of the planet is thin and dry enough. Check: `planet_blades`.
 
+`Vaults.h` makes vaults of rime: ice that settles out of freezing fog and closes over a hollow from both sides. It is a closed body with an underside, so
+that a camera can go under it, and round wells and clefts lead through it from the top. Numbers of `VaultNumbers`: span, rise, thickness, length, how many
+wells and clefts and how wide. `VaultShape::widest(gravityG)` is the widest span the ice bears: a parabolic vault under its own weight is pressed with ρgL²/8f at the crown,
+however thick it is, and at 0.5 MPa that is 278 m at 0.64 g. `hit()` tells a camera how far the ice is along its way. That fog builds such vaults anywhere is our invention.
+**The scene does not draw them yet**: there is the body and its mesh, no layer, no places on a planet. Check: `planet_vaults`.
+
 `Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long, and tables of up to 7 km.
 The water line follows from the weight of the ice against that of the sea, and a berg that would roll over is made lower.
 `bergAt()` says which berg a cell of the planet holds, `meshPart()` gives a cube of its mesh for a viewer that refines towards the

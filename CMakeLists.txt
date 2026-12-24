@@ -412,6 +412,9 @@ foreach(mode IN ITEMS 0 1)
     # Rows of ice blades on cold planets (examples/planet/Blades.h).
     add_executable(planet_blades tests/PlanetBlades.cpp)
     add_test(NAME planet_blades COMMAND planet_blades)
+    # Vaults of rime with wells through them, solid bodies one can go under (examples/planet/Vaults.h).
+    add_executable(planet_vaults tests/PlanetVaults.cpp)
+    add_test(NAME planet_vaults COMMAND planet_vaults)
     add_executable(planet_scree tests/PlanetScree.cpp)
     add_test(NAME planet_scree COMMAND planet_scree)
     # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
