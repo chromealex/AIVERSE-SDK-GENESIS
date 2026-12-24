@@ -42,7 +42,7 @@ const WORLDS = [['jupiter', 13, .62, 2.5, 11.5, 17, 0], ['saturn', 19, .50, 3.35
 // Moons: whose, orbit in sizes of the planet, size, turns, begins to gather, is whole, map, where it stands (angle from the Sun's side) at a second. Io, Titan and the Moon stand so that
 // their planet is behind them when the camera comes near.
 const SMALL = [['io', 0, 1.95, .034, .46, 18.4, 23.6, 8, .62, 25], ['europa', 0, 2.65, .030, .32, 18.4, 22.6, 9, 2.6, 21], ['ganymede', 0, 3.45, .048, .22, 18.8, 23.2, 10, -.9, 21], ['callisto', 0, 4.4, .045, .15, 19.2, 23.8, 11, 1.25, 21], ['titan', 1, 3.35, .044, .17, 32.6, 37.6, -3, .55, 37], ['triton', 3, 2.7, .052, 0, 0, 0, 12, 0, 0], ['mate', 3, 0, .036, 0, 0, 0, -4, 0, 0], ['phobos', 4, 2.0, .013, .9, 64.6, 67.6, -5, .9, 66], ['deimos', 4, 3.3, .009, .42, 65, 68, -5, -.7, 66]];
-const NAMES = ['sun', ...WORLDS.map(w => w[0]), 'moon', 'theia', ...SMALL.map(m => m[0])], BALLS = NAMES.length, SIZE = 9 + 8 * BALLS + 12 + 104;
+const NAMES = ['sun', ...WORLDS.map(w => w[0]), 'moon', 'theia', ...SMALL.map(m => m[0])], BALLS = NAMES.length, SIZE = 9 + 8 * BALLS + 12 + 108;
 // The camera: second, what it looks at, distance in sizes of it, angle from the Sun's side round it, height over the plane, degrees. Between two worlds it draws back.
 const WAY = [[-22, 'sun', 13, 60, 24], [-4, 'sun', 12, 50, 26], [2, 'sun', 11, 42, 28], [9, 'sun', 62, 20, 40], [12.5, 'sun', 58, 5, 35], [15, 'jupiter', 6.4, 62, 13], [17.4, 'jupiter', 6, 50, 11], [19.2, 'jupiter', 11.5, 47, 25], [21.4, 'io', 24, 41, 16], [23.2, 'io', 12, 37, 9], [26.2, 'io', 8.4, 30, 5], [29, 'saturn', 8.2, 58, 20], [31.6, 'saturn', 7.2, 46, 17], [33.4, 'saturn', 11, 41, 19], [35.4, 'titan', 24, 36, 5], [37, 'titan', 13, 32, -6], [39, 'titan', 8.6, 27, -12],
   [41.2, 'uranus', 6.4, 58, 12], [43.8, 'uranus', 5.2, 42, 8], [46.3, 'neptune', 6.4, 56, 12], [48.8, 'neptune', 7, 46, 14], [51, 'neptune', 9.5, 40, 22], [56.8, 'neptune', 8.6, 22, 20], [60.8, 'mars', 6.4, 62, 13], [63.4, 'mars', 6, 48, 12], [65.4, 'mars', 10.5, 40, 20], [68.4, 'mars', 9, 28, 15], [71.8, 'mercury', 6.4, 60, 13], [74.6, 'mercury', 5.2, 42, 8], [77.4, 'venus', 6.4, 58, 13], [80.2, 'venus', 5.2, 42, 8], [83, 'earth', 6.6, 58, 14], [85.5, 'earth', 6.4, 46, 13],
@@ -72,7 +72,7 @@ function clods(s) {      // where they are, [x, y, z, r] each, the Moon that gro
 }
 function theia(s) {      // [place, size, the way she tears along, how much she is drawn out]
   const t = s - HIT, Q = inPlane([0, 0, 0], 1, HITA), W = inPlane([0, 0, 0], 1, HITA + Math.PI / 2), V = [0, 1, 2].map(i => .70 * W[i] - .71 * Q[i]), far = t < 0 ? .85 * t : .85 * 1.05 * (1 - Math.exp(-t / 1.05)); let p = [0, 1, 2].map(i => Q[i] * 1.54 + V[i] * far); const sink = smooth(.7, 3.6, t), l = Math.hypot(...p); p = p.map(v => v * mix(1, .50 / l, sink));
-  return { p, r: .54 * (1 - .30 * sink), V: W, long: .75 * smooth(.05, 1.8, t), Q };
+  return { p, r: .54 * (1 - .30 * sink - .22 * smooth(3, 6, t)), V: W, long: .75 * smooth(.05, 1.8, t), Q };
 }
 // Moons of the other planets come from clods of the disc in the same way: seconds before each meets its moon.
 const small = (m, i) => { const n = m[0] === 'io' ? 7 : m[1] === 0 ? 3 : m[1] === 1 ? 12 : 6; return [...Array(n)].map((_, j) => ({ meets: mix(m[5] + (m[1] === 4 ? .9 : 1), m[6] - .3, n > 1 ? j / (n - 1) : 1), r: .55 + .3 * (((j * 5 + i) % 4) / 3), side: (j + i) % 2 ? 1 : -1, pace: .30 + .12 * ((j * 7 + i) % 5) / 4, up: ((j * 5 + i) % 7) / 6 - .5 })); };
@@ -108,12 +108,14 @@ function system(s) {
   const round = (k, P) => k[1] === 'sun' ? 1.2 + k[3] * RAD : Math.atan2(P[1], P[0]) + Math.PI + k[3] * RAD; let ya = round(a, A), yb = round(b, B); yb += Math.round((ya - yb) / 2 / Math.PI) * 2 * Math.PI;
   const apart = Math.hypot(A[0] - B[0], A[1] - B[1]), hop = Math.sin(Math.PI * clamp((s - a[0]) / (b[0] - a[0]), 0, 1)) ** 2; for (let i = 0; i < 3; i++) o[i] = mix(A[i], B[i], x);
   o[3] = Math.exp(mix(Math.log(a[2] * A[3]), Math.log(b[2] * B[3]), x)) + (a[1] === b[1] ? 0 : .30 * apart * hop); o[4] = mix(ya, yb, x); o[5] = mix(a[4], b[4], x) * RAD + (a[1] === b[1] ? 0 : .16 * hop); o[6] = smooth(-9, -2, s) * (1 - .86 * smooth(26, 42, u)) * (1 - smooth(44, 62, u)); o[7] = mix(2.0, 3.6, smooth(20, 42, u)); o[8] = s;
-  let focus = -1, best = 0; NAMES.forEach((id, i) => {
+  const falls = []; NAMES.forEach((id, i) => {
     const moon = SMALL[i - 11], w = WORLDS[i - 1], m = 9 + 4 * i, q = 9 + 4 * BALLS + 4 * i, host = moon || w ? place(moon ? WORLDS[moon[1]][0] : id, s) : null;
     // Sizes are drawn so large that a giant far off would hang in the sky of the Earth: away from the camera it and its moons are smaller.
     const less = host ? 1 - .84 * smooth(1.5, 7, Math.hypot(host[0] - o[0], host[1] - o[1])) * (1 - smooth(25, 50, o[3])) : 1, p = moon ? place(id, s, less) : place(id, s); for (let c = 0; c < 4; c++) o[m + c] = p[c]; let grown = 1, heat = 0, map = -1, turn = s * .10;
     if (id === 'sun') { grown = smooth(-10, 0, s); heat = 1 - smooth(0, 10, s); o[m + 3] = p[3] * mix(.04, 1, smooth(-7, -.5, s)) * mix(1.25, 1, smooth(-1, 6, s)); }
-    else if (w) { const u = clamp((s - w[4]) / (w[5] - w[4]), 0, 1); grown = u; heat = s < w[4] ? 0 : (1 - smooth(w[5] - 1.2, w[5] + 2.2, s)); o[m + 3] = u <= 0 ? 0 : p[3] * mix(.16, 1, u ** .75); map = w[6]; const near = Math.hypot(p[0] - o[0], p[1] - o[1]); const v = s > w[4] ? (1 - smooth(w[5] - .6, w[5] + (moonly(w[0]) ? .8 : 2), s)) * (1 - smooth(1.5, 5, near)) * smooth(w[4], w[4] + 1, s) : 0; if (v > best) { best = v; focus = i; } }
+    else if (w) { const u = clamp((s - w[4]) / (w[5] - w[4]), 0, 1); grown = u; heat = s < w[4] ? 0 : (1 - smooth(w[5] - 1.2, w[5] + 2.2, s)); o[m + 3] = u <= 0 ? 0 : p[3] * mix(.16, 1, u ** .75); map = w[6]; const seed = smooth(w[4] - 2.5, w[4], s); if (u <= 0) o[m + 3] = p[3] * .16 * seed;
+      // Seen from afar as a few sparks, thicker as the camera comes: how much of it falls, 0..1.
+      const near = Math.hypot(p[0] - o[0], p[1] - o[1]), v = (1 - smooth(w[5] - .6, w[5] + (moonly(w[0]) ? .8 : 2), s)) * (1 - .72 * smooth(2, 12, near)) * smooth(w[4] - 2.5, w[4] + .7, s); if (v > .003) falls.push([i, u > 0 ? u : -Math.max(seed, 1e-3), v, 0]); }
     else if (id === 'moon') { grown = s > GATHERED + .8 ? 1 : 0; o[m + 3] = grown * p[3]; heat = 1 - smooth(GATHERED + 1, GATHERED + 12.5, s); map = 6; turn = s * .10; }      // until then she is one of the clods
     else if (moon) { map = moon[7]; turn = Math.atan2(p[1] - host[1], p[0] - host[0]); if (moon[1] === 3) { grown = s > FROM && (id !== 'mate' || s < 62) ? 1 : 0; heat = id === 'mate' ? 0 : .55 * smooth(SWING - 1, SWING + 1, s) * (1 - smooth(SWING + 4, SWING + 9, s)); o[m + 3] = grown * p[3] * less * smooth(FROM, FROM + 1, s) * (id === 'mate' ? 1 - smooth(57, 61, s) : 1); }      // the pull of Neptune kneads and heats it
       else { const list = PARTS[i - 11]; grown = smooth(moon[5], moon[6], s); heat = (1 - smooth(moon[6] - .5, moon[6] + 2.5, s)) * (moon[1] === 4 ? .35 : .8); o[m + 3] = grown <= 0 ? 0 : p[3] * less * grownBy(list, s, .02) * smooth(moon[5], moon[5] + .4, s); } } else { o[m + 3] = 0; map = 4; }
@@ -121,8 +123,10 @@ function system(s) {
     if (w) o[m + 3] *= less;
     o[q] = grown; o[q + 1] = heat; o[q + 2] = map; o[q + 3] = turn;
   });
-  const g = 9 + 8 * BALLS, ring = smooth(HIT, HIT + .15, s) * (1 - smooth(GATHERED - 3, GATHERED + 3, s)), ago = Math.max(0, 4570 - 1000 * line(OURS, s, 0, 1)); if (ring > best) { best = ring; focus = 8; } o[g] = focus; o[g + 1] = focus < 0 ? 0 : o[9 + 4 * BALLS + 4 * focus]; o[g + 2] = best; o[g + 3] = ring > 0 ? 1 : 0;
-  for (const [i, from, to] of DISCS) { const v = smooth(from, from + (i === 5 ? .6 : 3), s) * (1 - smooth(to - 2.6, to, s)) * (i === 5 ? .7 : 1); if (v > best) { best = v; o[g] = i; o[g + 1] = 1; o[g + 2] = v; o[g + 3] = 2; } }
+  const g = 9 + 8 * BALLS, ring = smooth(HIT, HIT + .15, s) * (1 - smooth(GATHERED - 3, GATHERED + 3, s)), ago = Math.max(0, 4570 - 1000 * line(OURS, s, 0, 1)); if (ring > .003) falls.push([8, 1, ring, 1]);
+  for (const [i, from, to] of DISCS) { const v = smooth(from, from + (i === 5 ? .6 : 3), s) * (1 - smooth(to - 2.6, to, s)) * (i === 5 ? .7 : 1); if (v > .003) falls.push([i, 1, v, 2]); }
+  // Two bodies at most gather at once: the disc of moons is told first, for the balls are drawn with it.
+  falls.sort((a, b) => b[2] - a[2]); const two = falls.slice(0, 2).sort((a, b) => b[3] - a[3]); (two[0] || [-1, 0, 0, 0]).forEach((v, k) => { o[g + k] = v; }); if (two[1]) two[1].forEach((v, k) => { o[SIZE - 4 + k] = v; });
   // The Earth: the cell of past.webp, melted rock, clouds and steam, how near to the equator the ice comes (sine of the latitude; over 1: none).
   let c = PAST.findIndex(v => v > ago); c = c < 0 ? PAST.length - 1 : c - 1 + (ago - PAST[c - 1]) / (PAST[c] - PAST[c - 1]);
   o[g + 4] = c; o[g + 5] = (1 - smooth(66, 74, u) * .9 - smooth(74, 78, u) * .1) * (1 - .62 * smooth(HIT - 7, HIT - 3, s) * (1 - smooth(HIT, HIT + 1, s))); o[g + 6] = mix(mix(smooth(68, 72, u) * 1.5, .50, smooth(74, 78.5, u)), .28, smooth(92.5, 95, u) * (1 - smooth(96.5, 98.5, u))) * mix(1, .8, smooth(114, 119, u));

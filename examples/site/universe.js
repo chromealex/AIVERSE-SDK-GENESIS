@@ -76,7 +76,7 @@ function size(mpc) {      // of a piece of space
 
 // ---- the panel -----------------------------------------------------------------------------------------------------
 const el = document.createElement('section'); el.className = 'universe'; el.id = 'universe'; el.hidden = true;
-el.innerHTML = `<div class="air"></div><div class="sunmark" hidden><i></i><span></span></div>
+el.innerHTML = `<div class="air"></div><div class="sunmark" hidden><i></i><span></span></div><p class="quiet" hidden></p>
 <div class="story" aria-live="polite"><h2></h2><p></p><em></em></div>
 <button type="button" class="hear glass"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.5 9.500z"/><path class="waves" d="M15 9.200a4 4 0 0 1 0 5.600M17.6 6.600a7.6 7.6 0 0 1 0 10.8"/><path class="cross" d="M16 9.700l4.6 4.600M20.6 9.700L16 14.3"/></svg></button>
 <button type="button" class="tell glass" hidden>${icon('<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.500c.5-3.500 3-5.300 6.200-5.300s5.700 1.800 6.200 5.300"/><path class="waves" d="M16.200 5.700a4 4 0 0 1 0 5M18.900 3.700a7.400 7.400 0 0 1 0 9"/><path class="cross" d="M17 6l4.400 4.400M21.400 6L17 10.400"/>')}</button>
@@ -96,7 +96,7 @@ const figure = (e, t) => { if (e.told === t) return; e.told = t; e.replaceChildr
 function words(all) {
   const m = C.moment(s), c = chapter(s), q = view.cosmoState;
   if (all) {
-    set($('.shut span'), T('Закрыть')); $('.shut').setAttribute('aria-label', T('Закрыть')); set($('.worlds'), T('Смотреть планеты')); set($('.mine'), T('Собрать свою систему')); set($('.sunmark span'), T('Солнце'));
+    set($('.shut span'), T('Закрыть')); $('.shut').setAttribute('aria-label', T('Закрыть')); set($('.worlds'), T('Смотреть планеты')); set($('.mine'), T('Собрать свою систему')); set($('.sunmark span'), T('Солнце')); set($('.quiet'), T('Нажмите, чтобы включить звук'));
     input.setAttribute('aria-label', T('Время от начала Вселенной')); el.setAttribute('aria-label', T('История Вселенной')); $('.ticks').querySelectorAll('i').forEach((i, n) => { i.title = CHAPTERS[n + 1].words()[0]; }); told = null;
   }
   if (told !== c) { told = c; const [a, b] = c.words(); set($('h2'), a); set($('.story p'), b); $('.story').classList.remove('fresh'); void $('.story').offsetWidth; $('.story').classList.add('fresh'); }
@@ -109,6 +109,7 @@ function words(all) {
   const next = $('[data-step="1"]'), prev = $('[data-step="-1"]'), n = step(1), p = step(-1); next.disabled = !n; prev.disabled = !p; next.title = n ? n.words()[0] : ''; prev.title = p ? p.words()[0] : ''; next.setAttribute('aria-label', T('Следующее событие')); prev.setAttribute('aria-label', T('Предыдущее событие'));
   input.setAttribute('aria-valuetext', time + '. ' + c.words()[0]);
 }
+let hushed = -1e9, quiet = 0;
 const step = way => way < 0 ? [...CHAPTERS].reverse().find(c => c.s < s - 1.2) : CHAPTERS.find(c => c.s > s + .05);
 function tick(now) {
   raf = requestAnimationFrame(tick); const dt = Math.min(.1, Math.max(0, now - then) / 1000), was = s; then = now;
@@ -116,6 +117,7 @@ function tick(now) {
   if (playing) { s = Math.min(C.END, s + dt); if (s >= C.END) play(false); }
   spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); const landed = descend(); view.moment(C.moment(s, !!visit && !!visit.goes), spin); sound.at(s, playing); voice.at(s, playing);
   const x = s / C.END * 100; if (Math.abs(x - tick.x) > .005) { tick.x = x; $('.knob').style.left = $('.track').style.width = x + '%'; if (+input.value !== Math.round(s * 100)) input.value = Math.round(s * 100); }
+  if (sound.on && sound.ctx && sound.ctx.state === 'suspended') { hushed = now; quiet = quiet || now; } else quiet = 0; const ask = $('.quiet'), dumb = quiet > 0 && now - quiet > 1200; if (ask.hidden === dumb) ask.hidden = !dumb;
   const q = view.cosmoState.sun, mark = $('.sunmark'), lit = !landed && q.strength > .05 && s < C.LEAVE; if (mark.hidden === lit) mark.hidden = !lit; if (lit) { mark.style.transform = `translate(${(q.x * el.clientWidth).toFixed(1)}px,${(q.y * el.clientHeight).toFixed(1)}px)`; mark.style.opacity = Math.min(1, q.strength).toFixed(2); }
   const last = clamp((s - C.LOGO + 1.6) / 1.6, 0, 1), f = $('.finale'); if (f.hidden === last > 0) f.hidden = !(last > 0); if (last > 0) { f.style.opacity = last * last * (3 - 2 * last); f.style.setProperty('--come', clamp((s - C.LOGO + .3) / 1.3, 0, 1)); f.classList.toggle('open', last > .5); } const told_ = String(1 - last); if ($('.story').style.opacity !== told_) $('.story').style.opacity = told_;
   if (now - wrote > 120) { wrote = now; words(); }
@@ -168,7 +170,7 @@ air.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); to
 air.addEventListener('click', () => { if (dragged) dragged = false; else play(!playing); });
 new ResizeObserver(() => el.style.setProperty('--deck', el.clientHeight - $('.deck').offsetTop + 'px')).observe($('.deck'));      // the words «Powered by» stand right above it
 input.addEventListener('input', () => { play(false); seek(input.value / 100); });
-input.addEventListener('change', () => { if (s < .5) preface(); });
+input.addEventListener('change', () => { if (s < 2.5) preface(); });
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('worlds')) onward(); else if (b.classList.contains('mine')) close().then(() => { const tab = document.querySelector('#sets [data-set=mine]'); if (tab) tab.click(); }); else if (b.classList.contains('hear')) { sound.set(!sound.on); wrote = 0; } else if (b.classList.contains('tell')) { if (sound.on) voice.set(!voice.on); else { sound.set(true); voice.set(true); } wrote = 0; }
   else if (b.dataset.step) { const c = step(+b.dataset.step); if (c === CHAPTERS[0]) preface(); else if (c) seek(c.s + .01); } });
