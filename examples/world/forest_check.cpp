@@ -3,6 +3,7 @@
 // MAPS: a folder written by genesis_globe. PLANTS: examples/atlas/plants with its pictures turned into png:
 //   for f in examples/atlas/plants/*.webp; do python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2])" $f PLANTS/$(basename $f .webp).png; done
 // LEVEL: every tree as this model, 0 the finest .. 2, 3 as a card; to compare the distances side by side.
+// GLADE="ahead,radius", metres: open ground before the camera, as a walk has it.
 // ALTITUDE_M: above the ground. PITCH: degrees above the horizon, -90 looks down. SUN_ELEVATION at that place.
 #include "Forest.h"
 #include <EGL/egl.h>
@@ -111,6 +112,7 @@ int main(int argc, char** argv) {
         std::free(bin);
     }
     if (!forest.add(0,plan)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
+    if (const char* g=std::getenv("GLADE")) { double ahead=110, r=30; std::sscanf(g,"%lf,%lf",&ahead,&r); const Vec way=north*std::cos(heading)+east*std::sin(heading); forest.glade(0,{{gp::normalize(up-way*(4/R))*R,gp::normalize(up+way*(ahead/R))*R,r}}); }      // World::glade()
     gw::Air year; if (const char* y=std::getenv("YEAR")) std::sscanf(y,"%f,%f,%f,%f",&year.block.season.x,&year.block.season.y,&year.block.season.z,&year.block.season.w); forest.light(0,year);      // snow, withered grass, fallen leaves, yellow ones
     std::printf("models %.1f s, ",clock());
     std::size_t planted=0, tiles=0;

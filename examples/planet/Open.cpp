@@ -10,6 +10,7 @@
 #include "Rock.h"
 #include "Scars.h"
 #include "Seabed.h"
+#include "Shoals.h"
 #include "Verdure.h"
 #include "Vistas.h"
 #include "Volcanoes.h"
@@ -111,6 +112,7 @@ std::unique_ptr<Surface> open(Maps m) {
         if (plain) return land;
         return std::make_unique<Drifts>(std::move(land),l.pressurePa>100);
     }
+    if (const double knee=g.number("shallowM"); knee>0) return std::make_unique<Shoals>(std::make_unique<Ground>(l,std::move(f)),knee,g.number("deepM"),std::array<double,3>{l.sand.r,l.sand.g,l.sand.b});
     Seabed::Model s;
     s.seed=std::uint32_t(std::uint64_t(double(l.seed))%100003); s.coldC=l.coldC; s.hotC=l.hotC; s.rock={l.rock.r,l.rock.g,l.rock.b}; s.width=f.width/2;
     if (l.earth) s.reefY=.5;
