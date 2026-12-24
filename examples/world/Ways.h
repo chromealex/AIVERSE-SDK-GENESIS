@@ -188,7 +188,7 @@ vec3 lightAt(vec3 p,vec3 n,bool sh){
     if(l>5.5&&l<6.5&&p.x>13.){ vec3 j=vec3(19.5,p.y-y+4.35,p.z)-p; float r=length(j)+.05; L+=vec3(.25,1.,.45)*.45*a*max(dot(n,j/r)*.7+.3,0.)/(.5+r*r*.22)*(.7+.3*sin(p.z*.7-dSize.z*6.)); } return L; }
   if(k==5.){ vec3 at=p; at.x=1.2+3.6*floor((p.x-1.2)/3.6+.5); at.z=1.2+3.6*floor((p.z-1.2)/3.6+.5); at.y+=h-.1-y; float dim=l==5.?.35:1.; vec3 L=COOL*a*(.14+.05*n.y)*dim; return L+lampAt(p,n,mix(p,at,.6)+vec3(0.,(h-.1-y)*.4,0.),COOL*.85*dim,6.,sh,5.); }
   bool wide=k==1.; vec3 tone=wide?vec3(.78,.86,1.):COOL; float step_=wide?3.:1.6, x=every(u-(wide?0.:.2),step_), on=k==4.?.18+.8*alive(floor((u-.2)/1.6+.5),s+500,4.):1.; vec3 z=-U*x+vec3(0.,h-y,0.)-V*(v*.6); float g=length(z); z/=max(g,.1); gTo=z; gLit=tone*.9*on; float o=sh?shade(q,z,min(g-.35,2.4),5.):1.;
-  vec3 L=tone*a*(k==4.?.035:.12)*(1.+.4*n.y)+tone*.62*on*max(dot(n,z),0.)*o*3./(g*.55+2.2)*(wide?.8:1.);
+  vec3 L=tone*a*(k==4.?.060:.12)*(1.+.4*n.y)+tone*.62*on*max(dot(n,z),0.)*o*3./(g*.55+2.2)*(wide?.8:1.);
   for(int i=0;i<2;i++){ float c=i==0?1.:-1., f=every(u-.6,4.8), t=floor((u-.6)/4.8+.5)*4., e=w-c*v, m=y-clamp(y,.7,h-.6); vec3 b=-U*f-vec3(0.,m,0.)+V*(c*e); float r=dot(b,b); L+=tone*.52*a*max(.25+.75*dot(n,b)/sqrt(max(r,.01)),0.)/(.7+r*.55)*alive(t,s*2+(c>0.?1:0),k); }      // the panels of light in the walls
   return L; }
 vec4 air(vec3 e){ float d=room(e); return wKind>7.5&&wKind<8.5?vec4(ICE*.045,130.):wKind==6.?vec4(vec3(.05,.065,.08),120.):wKind==4.?vec4(vec3(.035,.036,.036),60.):wKind==2.?vec4(vec3(.045,.042,.036),70.):vec4(COOL*.06,260.); }

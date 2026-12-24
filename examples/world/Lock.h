@@ -52,7 +52,7 @@ bool lockOne(vec3 p,vec3 n,float px,vec4 k,float open,inout Look m){
   bool turned=abs(code-1.)<.5||code>2.5; vec3 r=turned?vec3(a.z,a.y,a.x):a; int level=int(floor(k.w*.125+.01)); m.bend=vec2(0.); m.gloss=.12; m.sheen=.28; m.sharp=60.; m.shine=vec3(0.); m.color=vec3(.145,.15,.165);
   if(x>2.6){                                                              // ---- the doors and their frames
     if(o<.0&&r.x>.4||o<-.02&&n.y<.7){ float s=lockSeam(q), e=-o; m.color=vec3(.175,.18,.195)*(1.-.85*mark(abs(s),.016,px))*(1.-.5*mark(abs(e-.22),.010,px)); m.color*=1.-.35*mark(abs(abs(s)-.62),.008,px);
-      if(sign(q.x)==side||x<2.73){ float f=figure(vec2(q.z*(q.x>0.?-1.:1.)*(x>2.8?-1.:1.)+.62,q.y-1.72)/.34,level); m.color=mix(m.color,vec3(.62,.64,.66),mark(f*.34,.018,px)); } return true; }
+      if(sign(q.x)==side||x<2.73){ float f=figure(vec2(q.z*(q.x>0.?-1.:1.)*(x>2.8?1.:-1.)+.62,q.y-1.72)/.34,level); m.color=mix(m.color,vec3(.62,.64,.66),mark(f*.34,.018,px)); } return true; }
     if(n.y>.7&&q.y<.1){ m.color=vec3(.05); m.shine=COOL*mark(abs(x-2.66),.012,px)*.8; return true; }
     m.color=vec3(.11,.115,.13); if(x>3.&&r.x>.5){ m.color*=1.-.5*mark(abs(o-.11),.010,px); float l=mark(max(abs(abs(q.z)-1.31)-.022,abs(every(q.y-.1,.16))-.03),.006,px)*step(abs(q.y-1.5),.33); vec3 c=open>.5?vec3(.25,1.,.42):vec3(1.,.13,.06); m.shine=(q.y>1.5?c:vec3(.7,.85,1.)*.5)*l*2.; } return true; }
   if(n.y>.7&&q.y<.06){ m.color=vec3(.012,.013,.015); m.gloss=.75; m.sharp=300.; m.color+=vec3(.05)*mark(abs(abs(q.z)-.95),.012,px); return true; }
