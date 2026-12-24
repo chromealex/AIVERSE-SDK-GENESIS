@@ -10,7 +10,7 @@
 
 namespace genesis::world {
 
-/// odd: {kind: "supergiant" | "dwarf", ...}; {spin, face, faceTurn}: Star.h; {mate, drop, pair: {...}, wide}: close pairs. Bodies are numbers of the same load().
+/// odd: {kind: "supergiant" | "dwarf", ...}; {spin, face, faceTurn}: Star.h; {mate, drop, fill, pair: {...}, wide}: close pairs. Bodies are numbers of the same load().
 struct Odd {
     static SupergiantSpec supergiant(const Body& b, const aiverse::Json& q) {
         SupergiantSpec s; s.radius=b.radius; s.kelvin=b.starK; s.mass=b.starG*b.radius*b.radius/1.32712440018e20; s.cells=int(q["cells"].toDouble(s.cells)); s.lump=q["lump"].toDouble(s.lump); s.mist=q["mist"].toDouble(s.mist);

@@ -6,12 +6,14 @@
 // REACH=60: shadows so many metres round the middle of the picture. EVEN=0.1: rubble of the body on even ground of its colour, a tenth of it bare rock: seconds. SHORE=0.1: a beach of that slope, its sea to the south. FOV: height of the picture, radians.
 // CRYSTALS=0.1,400,0.4: diamond dust, `crystals` of Crystals.h (AIR=1 too). SUN_AT=0: degrees from the middle of the picture to the star, 109. AIR=1 draws the sky as well.
 // GROW="grass trees", shares 0..1: with EVEN, plants in patches of a metre on that ground; moss where the body has it.
+// LENS=1: through the macro lens of the viewer (MacroLens.h).
 // BODY: a folder of examples/solar with shape.bin, one written by genesis_globe, or a .json file with the numbers of a planet nobody has mapped (planet/Imagine.h); then VISTAS=1 lists its places and
 // VISTA="LAT LON X Y TX TY" stands X metres ahead and Y to the left of the middle of the place that lies there and looks to the other two, LAT, LON and HEADING are not read.
 // PITCH: degrees above the horizon.
 #include "Stones.h"
 #include "Moss.h"
 #include "Macro.h"
+#include "MacroLens.h"
 #include "Floes.h"
 #include "Heaven.h"
 #include "Pack.h"
@@ -244,6 +246,7 @@ int aiverseMain(int argc, char** argv) {
     { render::float3 mid{0,float(-alt/f.unit),0}; const auto z=turn.rotate({0,0,-1}); if (z.y<-.05f) { mid=z*std::min(float(alt/f.unit)/-z.y,float(reach*.7/f.unit)); mid.y=float(-alt/f.unit); }
       const float s=float(reach/f.unit); renderer.setShadowBounds(mid-render::float3{s,s*.35f,s},mid+render::float3{s,s*.35f,s}); }
     gfx::TextureDesc t; t.width=f.width; t.height=f.height; t.renderTarget=true; t.format=gfx::PixelFormat::RGBA8; const auto shot=dev->createTexture(t);
+    gw::MacroLens glass; const bool lensed=std::getenv("LENS")!=nullptr; if (lensed) { while (!glass.on() && !dev->lastError()[0] && glass.error().empty()) glass.step(*dev,alt,1,!std::getenv("FULL")); for (int i=0;i<20;++i) glass.step(*dev,alt,1,false); }
     // Shaders of the ground are built when a tile first asks for them: drawn again until all are there.
     double spent=1e9; int last=0; for (int round=0;;++round) {
     const double began=clock();
@@ -253,8 +256,10 @@ int aiverseMain(int argc, char** argv) {
     renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,macro.far(v.frame.body,pixel,!std::getenv("FULL")),nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); moss.opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); if (v.air.airy) heaven.space(d,f,v.air,across,aloft,behind,1.f); });
     if (v.air.airy) renderer.drawCustom([&](gfx::Device& d) { heaven.air(d,f,v.air,across,aloft,behind,d.info().clipDepthZeroToOne); });
     if (sea) renderer.drawCustom([&](gfx::Device& d) { sea->blend(d,f); pack->blend(d,f); });
-    gfx::PassDesc pass; pass.colorTarget=shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
+    if (lensed) renderer.consumeResolvedSceneDepth([&](gfx::Device&, gfx::TextureHandle depth, const render::mat4&, render::float3) { glass.depth(depth); });
+    gfx::PassDesc pass; pass.colorTarget=lensed ? glass.target(*dev,f.width,f.height) : shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
     renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
+    if (lensed) { glass.gather(*dev,lens); gfx::PassDesc over; over.clearColorEnabled=false; over.colorTarget=shot; dev->beginPass(over); glass.lay(*dev,false); dev->endPass(); }
     bool built=false; do built|=ground.warm(*dev,!std::getenv("FULL")); while (ground.warming());
     if (ground.failed()) { std::fprintf(stderr,"close ground: %s\n",std::string(dev->lastError()).c_str()); return 1; }
     if (last) spent=std::min(spent,clock()-began); if (last>4 || round>20) break; if (!built) ++last;      // and five times more, for the time of a frame when all is built
