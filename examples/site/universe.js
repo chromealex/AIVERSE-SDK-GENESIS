@@ -138,7 +138,8 @@ function tick(now) {
 // ---- down to the dinosaurs ---------------------------------------------------------------------------------------------
 // For the seconds C.ground() tells of, the common scene is seen: the Earth 67 million years ago at Hell Creek, the same place the button of the triceratops leads to (ancient/). It is made
 // ready behind the film (view.aside) from AHEAD seconds before. A scene that is not ready in time, or a phone, keeps the film over the Earth from outside: nothing waits.
-const AHEAD = 100, ROUND = 60; let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
+// A phone does not go down: Safari on an iPhone gave the page up there (Dec 25 2026), and then the whole film is lost. ?dive=1 goes down all the same, to look for the cause.
+const AHEAD = 100, ROUND = 60, DIVES = () => !view.lean || /[?&]dive=1\b/.test(location.search); let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
 async function prepare() {
   const mine = visit = { ready: false, spot: null, was: null }, x = window.GENESIS_EXPLORE, e = window.GenesisEpochs, gone = () => visit !== mine; if (!e || !window.GenesisEra || x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); e.set(window.GenesisEra.NOW - .067);
@@ -198,7 +199,7 @@ function holds(now, dt) {
 function melt(v, change) { if (v.melts) return; v.melts = true; view.melt().catch(() => null).then(c => { v.melts = false; if (visit === v) change(); if (c) c.fade(); }); }
 function descend() {
   if (s > C.RING - ROUND && s < C.RING + C.RLONG) return round(); for (const k in TOURS) if (s > TOURS[k].at - LEAD && s < TOURS[k].at + TOURS[k].long) return tour(k); if (visit && visit.kind) part();
-  const near = s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s); if (near && !visit && !calm) begin(prepare); else if (!near && visit) part();
+  const near = DIVES() && s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s); if (near && !visit && !calm) begin(prepare); else if (!near && visit) part();
   // Whether it goes all the way down is settled before, once.
   if (visit && !visit.late && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
   const v = visit, wants = !!v && !!v.goes && g >= 0; if (v) {
