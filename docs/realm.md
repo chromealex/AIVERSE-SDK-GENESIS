@@ -15,6 +15,10 @@ named cause. C++ headers only (no plugin method), renderer-free, deterministic.
 
 ## Using it
 
+Quickest: `kit::Game` ([`src/KitGame.h`](../src/KitGame.h), used by the
+[game template](../templates/planet-game/README.md)) builds the world, the realm and the quests from a planet
+in one call. The parts by hand:
+
 ```cpp
 #include "Realm.h"
 using namespace aiverse::genesis;

@@ -189,6 +189,7 @@ inline Dayside dayside(const Input& in,const Planet& p) {
     Dayside d;
     const std::string surface=p.surface;
     if (!known(in.radiusEarth)) { d.skipped="no-transit"; return d; }
+    if (p.moon || (p.suns.size()>1 && p.suns[1].orbit.inner)) { d.skipped=p.moon ? "moon" : "two-stars"; return d; }
     if (surface=="envelope" || surface=="hycean") { d.skipped="no-surface"; return d; }
     if (!p.env.locked) { d.skipped="not-locked"; return d; }
     d.ok=true;
@@ -250,6 +251,7 @@ inline Spots spots(const Input& in,const Planet& p) {
     Spots s;
     const double teff=exoplanet::value(p,"starTemperatureK"), lum=exoplanet::value(p,"starLuminositySun");
     if (!known(in.radiusEarth)) { s.skipped="no-transit"; return s; }
+    if (p.moon || (p.suns.size()>1 && p.suns[1].orbit.inner)) { s.skipped=p.moon ? "moon" : "two-stars"; return s; }
     if (teff<2250 || teff>3900) { s.skipped="star-outside-table"; return s; }
     s.ok=true;
     const double rs=(known(in.radiusSun) ? in.radiusSun : std::sqrt(lum)*(detail::solarK/teff)*(detail::solarK/teff))*6.957e8;
