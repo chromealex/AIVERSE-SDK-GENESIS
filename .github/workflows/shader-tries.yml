@@ -1,30 +1,15 @@
 name: Shader tries
-on: { push: { branches: ['claude/project-thread-96xe60'], paths: ['tools/bench/tmp/run.txt'] } }
+on: { push: { branches: ['claude/project-thread-96xe60'], paths: ['tools/bench/tmp/var.json.gz'] } }
 permissions: { contents: read }
 jobs:
   open:
-    name: ${{ matrix.name }}
+    name: part ${{ matrix.part }}
     runs-on: windows-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: chrome-titanic, browser: chrome, tour: 'dive:titanic' }
-          - { name: edge-titanic, browser: msedge, tour: 'dive:titanic' }
-          - { name: chrome-moons, browser: chrome, tour: 'io enceladus mars@200 saturn' }
-          - { name: edge-moons, browser: msedge, tour: 'io enceladus film-yavin-4 wait@300' }
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3] } }
     steps:
       - uses: actions/checkout@v4
-        with: { path: tools, sparse-checkout: tools/bench }
-      - uses: actions/checkout@v4
-        with: { path: site, ref: gh-pages }
+        with: { sparse-checkout: tools/bench }
       - run: npm install --no-save playwright
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
-      - shell: pwsh
-        env: { TOUR: "${{ matrix.tour }}" }
-        run: |
-          Copy-Item tools/tools/bench/tmp/world.js site/world/world.js -Force
-          Start-Process python -ArgumentList 'tools/tools/bench/windows_serve.py','site','8010' -WindowStyle Hidden
-          Start-Sleep 4
-          node tools/tools/bench/windows_start.mjs http://localhost:8010/ ${{ matrix.browser }} 45 out
+      - run: node tools/bench/tmp/var.mjs ${{ matrix.part }} 4 8011
