@@ -540,7 +540,7 @@ public:
         overcast(i);
     }
     void overcast(int i) const {
-        static constexpr double sky[][3]={{0,0,0},{-.6,.3,.25},{1.05,.17,.5},{1.3,.5,.45},{1.75,.95,.35},{-.35,.1,.25},{-.6,.2,.2},{0,0,0},{1.55,.92,.35},{.06,.34,.85}}; const auto& q=sky[int(rain->wish)];
+        static constexpr double sky[][3]={{0,0,0},{-.6,.3,.25},{1.05,.17,.5},{1.3,.5,.45},{1.75,.95,.35},{-.35,.1,.25},{-.6,.2,.2},{0,0,0},{1.55,.92,.35},{-.12,.36,1.0}}; const auto& q=sky[int(rain->wish)];
         if (clouds) { const bool gyre=rain->wish==planet::Wish::Hurricane; clouds->wish(i,wishAt,q[0],q[1],q[2],wished && !gyre); clouds->whirl(i,wishAt,2.2e4*space.bodies[std::size_t(i)].radius/6.371e6,gyre); }
     }
     /// True while something falls, blows or dries.
