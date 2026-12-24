@@ -24,6 +24,9 @@ struct Beast {
     float blend=1;
     bool rooted=false;              // stands upright on any slope and never steps
     bool low=false;                 // rooted and wider than tall: lies along the ground instead
+    float open=1;                   // share of sun and sky that reaches it: 0 in a closed room
+    Vec lamp;                       // metres from its feet to the lamp of the room, along its own side (left), up and ahead
+    float glow[3]{0,0,0};           // what a white thing a metre from that lamp shines with, in units of the picture; 0: no lamp
 };
 
 } // namespace genesis::world

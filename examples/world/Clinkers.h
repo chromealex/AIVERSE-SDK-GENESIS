@@ -15,10 +15,12 @@ public:
     static constexpr int kCoats=2; static constexpr double kPace=.48, kTall=1.04;       // models of different cloth; metres a second at which their clip Walk keeps the feet still; metres of the model
     static constexpr double kFar=1500;                                                   // from here on somebody of this size is a pixel
     static constexpr std::uint32_t kFirst=0xc1000000u;                                   // their numbers among all animals
+    /// The light of a room: metres of the place from its middle (x, y, over the ground there), colour as in Beast::glow, share of sun and sky that comes in.
+    struct Lamp { double x=0, y=0, z=0; std::array<double,3> glow{0,0,0}; double open=1; };
     /// Has a place and something to do there. floor: metres over the level of the place, for a deck; without one he stands on the ground.
-    struct Post { double x=0, y=0, turn=0; bool busy=true; double floor=NAN; };
+    struct Post { double x=0, y=0, turn=0; bool busy=true; double floor=NAN; Lamp lamp{}; };
     /// Goes to and fro along the points and stays a while at both ends. The way must be free: he goes round nobody.
-    struct Round { std::vector<std::array<double,2>> way; double floor=NAN; };
+    struct Round { std::vector<std::array<double,2>> way; double floor=NAN; Lamp lamp{}; };
     struct Crew { std::vector<Post> posts; std::vector<Round> rounds; };
     /// The place: unit up, x and y along the ground, metres of the planet.
     struct Site { int body=-1; Vec up{0,1,0}, x{1,0,0}, y{0,0,1}; double radius=1; };
@@ -29,8 +31,8 @@ public:
         Camp o; o.site=s; std::uint32_t id=kFirst+next_*256; ++next_;
         const auto one=[&](std::uint32_t i) { One q; q.id=id++; q.size=std::array<double,5>{1,.90,1.07,.83,.96}[i%5]; q.coat=int((i*2+i/3)%kCoats); if (i%3==0) q.coat=1-q.coat; const double t=.86+.28*dice(q.id,1); q.tint={t*(.96+.08*dice(q.id,2)),t,t*(.95+.12*dice(q.id,3))}; q.left=1+7*dice(q.id,4); return q; };
         std::uint32_t i=0;
-        for (const auto& p:c.posts) { One q=one(i++); q.x=p.x; q.y=p.y; q.turn=q.home=p.turn*planet::kPi/180; q.busy=p.busy; q.floor=p.floor; q.act=q.was=p.busy ? Deed::Work : Deed::Stand; o.all.push_back(q); }
-        for (const auto& r:c.rounds) if (r.way.size()>1) { One q=one(i++); q.way=r.way; q.x=r.way[0][0]; q.y=r.way[0][1]; q.turn=q.home=std::atan2(r.way[1][1]-q.y,r.way[1][0]-q.x); q.floor=r.floor; o.all.push_back(q); }
+        for (const auto& p:c.posts) { One q=one(i++); q.x=p.x; q.y=p.y; q.turn=q.home=p.turn*planet::kPi/180; q.busy=p.busy; q.floor=p.floor; q.lamp=p.lamp; q.act=q.was=p.busy ? Deed::Work : Deed::Stand; o.all.push_back(q); }
+        for (const auto& r:c.rounds) if (r.way.size()>1) { One q=one(i++); q.way=r.way; q.x=r.way[0][0]; q.y=r.way[0][1]; q.turn=q.home=std::atan2(r.way[1][1]-q.y,r.way[1][0]-q.x); q.floor=r.floor; q.lamp=r.lamp; o.all.push_back(q); }
         camps_.push_back(std::move(o));
     }
     void clear() { camps_.clear(); }
@@ -44,14 +46,15 @@ public:
                 live(q,dt); const Vec d=at(); int beast=beasts[std::size_t(q.coat)]; for (int b:beasts) if (beast<0) beast=b; if (beast<0) continue;
                 Beast b; b.id=q.id; b.kind=beast; b.dir=d; b.size=float(q.size); for (int i=0;i<3;++i) b.tint[i]=float(q.tint[std::size_t(i)]); b.phase=q.phase; b.act=q.act; b.was=q.was; b.blend=float(q.blend);
                 if (std::isfinite(q.floor)) { if (!std::isfinite(floor)) floor=level(s.up); if (!std::isfinite(floor)) continue; b.flies=true; b.lift=1e-3; b.high=floor+q.floor; }
-                Vec e=planet::cross({0,1,0},d); e=planet::length(e)>1e-9 ? planet::normalize(e) : Vec{1,0,0}; const Vec n=planet::cross(d,e), w=s.x*std::cos(q.turn)+s.y*std::sin(q.turn); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); out_.push_back(b); } }
+                Vec e=planet::cross({0,1,0},d); e=planet::length(e)>1e-9 ? planet::normalize(e) : Vec{1,0,0}; const Vec n=planet::cross(d,e), w=s.x*std::cos(q.turn)+s.y*std::sin(q.turn); b.heading=std::atan2(planet::dot(w,e),planet::dot(w,n)); b.open=float(q.lamp.open); for (int i=0;i<3;++i) b.glow[i]=float(q.lamp.glow[std::size_t(i)]);
+                { const double lx=q.lamp.x-q.x, ly=q.lamp.y-q.y, c1=std::cos(q.turn), s1=std::sin(q.turn); b.lamp={ly*c1-lx*s1,q.lamp.z-(std::isfinite(q.floor) ? q.floor : 0),lx*c1+ly*s1}; } out_.push_back(b); } }
         return out_;
     }
     /// Somebody would be in sight, whether his model is here or not.
     bool near() const { return near_; }
 
 private:
-    struct One { std::uint32_t id=0, turnNo=0; int coat=0; double size=1; std::array<double,3> tint{1,1,1}; double x=0, y=0, turn=0, home=0, floor=NAN, phase=0, blend=1, left=0; bool busy=true; Deed was=Deed::Stand, act=Deed::Stand; std::vector<std::array<double,2>> way; std::size_t at=0; int step=1; };
+    struct One { std::uint32_t id=0, turnNo=0; int coat=0; double size=1; std::array<double,3> tint{1,1,1}; double x=0, y=0, turn=0, home=0, floor=NAN, phase=0, blend=1, left=0; bool busy=true; Deed was=Deed::Stand, act=Deed::Stand; Lamp lamp; std::vector<std::array<double,2>> way; std::size_t at=0; int step=1; };
     struct Camp { Site site; std::vector<One> all; };
     static double dice(std::uint32_t a, std::uint32_t b) { std::uint32_t h=a*2654435761u^(b+1)*0x9e3779b1u; h^=h>>15; h*=0x85ebca6bu; h^=h>>13; h*=0xc2b2ae35u; h^=h>>16; return double(h)/4294967296.; }
     static double turned(double a) { return std::remainder(a,2*planet::kPi); }
