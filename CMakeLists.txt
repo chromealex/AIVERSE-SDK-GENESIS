@@ -754,6 +754,10 @@ add_test(NAME world_surge COMMAND world_surge)
 add_executable(world_suns examples/world/suns_check.cpp)
 target_include_directories(world_suns PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_suns COMMAND world_suns)
+# The pillar whose three shadows show the three suns of another such planet.
+add_executable(world_pillar examples/world/pillar_check.cpp)
+target_include_directories(world_pillar PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_pillar COMMAND world_pillar)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
