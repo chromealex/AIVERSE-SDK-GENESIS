@@ -103,7 +103,7 @@ function other(q, infos, epoch = 0) {
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
-    if (round) b.round = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin };
+    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin };
     if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2); }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
     else b.pole = [...poleOf(lean(n, lean(to, aside, (p.season ?? drawn(p.id + ' season')) * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
@@ -428,7 +428,7 @@ async function mount(canvas, o) {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
     try { known(b, b.info = o.infos && o.infos(url) || await json(url + 'globe.json')); } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
   }));
-  let unhand = () => {}, dust = 0; const pool = [], open = {}, waiting = [], packs = new Map(); let M = null, building = null, turn = 0, stones = null, layers = null, hulls = null, grown = null, sunk = null, deepen = null; const came = {};      // came: how much of each wreck is here
+  let unhand = () => {}, dust = 0; const pool = [], open = {}, waiting = [], packs = new Map(); let M = null, building = null, turn = 0, stones = null, layers = null, mossy = false, hulls = null, grown = null, sunk = null, deepen = null; const came = {};      // came: how much of each wreck is here
   // Neighbours go to one worker: they stand on the same measured heights. Where those come over the net, tiles mostly wait, so more are on their way.
   const net = () => !!o.heights && ['earth', 'moon', 'mars'].some(n => open[names.indexOf(n)] === pool.length);
   const peaksOf = id => o.heights && (id === 'moon' || id === 'mars') ? new URL((o.peaks || o.solar) + id + '/heights/', location.href).href : null;
@@ -792,6 +792,8 @@ async function mount(canvas, o) {
         stones = stones || (async () => { const b = new Uint8Array(await new Response((await fetch(o.stones)).body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); await gently(() => heap(b, p => M._world_boulders(p, b.length))); })().catch(e => { stones = null; throw e; }); stones.catch(() => {});
         layers = layers || fetched(o.materials + 'layers.json').then(b => new TextDecoder().decode(b)).catch(e => { layers = null; throw e; });
         const info = scene.bodies[body].info || { ground: {} }, table = await layers, str = (s, f) => heap(new TextEncoder().encode(s + '\0'), f), names = str(JSON.stringify(info), g => str(table, t => M.UTF8ToString(M._world_materials(body, g, t))));
+        // Where moss grows its shoots are needed too (Moss.h), once for all bodies.
+        if (!mossy && names.split(' ').includes('moss')) { mossy = true; fetched(HERE + 'plants/moss.bin').then(b => heap(new TextEncoder().encode('moss\0'), n => heap(b, p => M._world_file(n, p, b.length)))).catch(e => { mossy = false; console.warn('world: moss ' + e.message); }); }
         await Promise.all(names.split(' ').filter(Boolean).map(async n => { const [form, look] = await Promise.all([pixels(o.materials + n + '_form.webp'), pixels(o.materials + n + '_look.webp')]); await gently(() => str(n, a => heap(form.data, f => heap(look.data, l => M._world_material(body, a, f, l))))); }));
         await stones; return;
       }
@@ -1082,6 +1084,11 @@ async function mount(canvas, o) {
     spotted() { const n = (this.placed || []).length; if (!n) return []; const p = M._world_spotted() >> 2, out = []; for (let i = 0; i < n; i++) { const [x, y, strength, metres] = M.HEAPF32.subarray(p + i * 4, p + i * 4 + 4); if (strength > .05) out.push({ i, x, y, strength, metres }); } return out; },
     /// Puts the star over a place of the body the camera is at: only its light and its disc move, orbits keep the true time. null: back.
     sunOver(lat, lon) { if (lat === null) M._world_season(-1); M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
+    /// The suns of a body: [{id, lat, lon: the place they stand over, gives: light against the first one's, open: share an eclipse leaves at the place under the eye}].
+    suns(id) {
+      const i = names.indexOf(id); if (i < 0 || !M._world_suns) return []; const p = M._world_suns(i) >> 3, s = M.HEAPF64, out = [];
+      for (let k = 0; k < s[p]; k++) { const [n, x, y, z, gives, open] = s.subarray(p + 1 + k * 6, p + 7 + k * 6); out.push({ id: names[n], lat: Math.asin(Math.max(-1, Math.min(1, y))) / RAD, lon: Math.atan2(-z, x) / RAD, gives, open }); } return out;
+    },
     /// The time of the year at the body in view, or null where there are no seasons. ls: longitude of its star, degrees: 0 the northern spring, 90 summer, 180 autumn, 270 winter;
     /// real: that of the date; tilt of the axis, days in a year; snow 0..1, wither -1..1, bare and amber 0..1 (leaves) at the place under the eye.
     get year() { if (this.past || this.aged) return null; const p = M._world_year() >> 3, s = M.HEAPF64.subarray(p, p + 9); return s[0] ? { ls: s[1], real: !!s[2], tilt: s[3], days: s[4], snow: s[5], wither: s[6], bare: s[7], amber: s[8] } : null; },

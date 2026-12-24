@@ -34,7 +34,7 @@ struct Look {
     double radiusM=6371000, gravityG=1, rainMm=0, pressurePa=101325, coldC=-19, hotC=36, craterShare=1, crownM=8;
     std::uint64_t seed=0;
     bool flows=false;                                // all of its rock is the skin of set lava
-    bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, overcast=false, earth=false;
+    bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, mat=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
     double cobbles=0;                                // radius of the largest rounded stone, metres; 0: stones are broken rock
     std::string vistas;                              // kinds of places it should have more of, "canyon,buttes" (Vistas.h)
@@ -1161,6 +1161,12 @@ private:
             const double rains=(1-parched())/.85; if (rains>0) straw=straw*Real(parched());      // but not under rain that does not end
             grass=clamp01(herbMap*Real(1.2)+(mott*Real(.62)+tone*Real(.3))*(unit-herbMap*Real(.5)))*smooth(.46,.20,steep)*(unit-rocky*Real(.8));
             if (rains>0) grass=most(grass,Real(.85*rains)*smooth(.05,.30,herbMap+trees+mott*Real(.12))*smooth(.80,.45,steep)*(unit-rocky*Real(.8)));    // there it covers slopes and bald places, too
+            // A crust of moss is no meadow: it lies where water stays and the star looks in less, in patches from tens of metres to a hand. From afar their mean.
+            if (look.mat) {
+                const Three<Real> way=look.locked ? Three<Real>{unit,zero,zero} : Three<Real>{p.n.x,zero,p.n.z}; const Real turned=clamp(dot(s.slope,way-p.n*dot(way,p.n)),Real(-.5),Real(.5));
+                const Real moist=Real(.41)+(Real(.5)-hollow)*Real(-.9)+turned*Real(.9)+smooth(9,1,above)*Real(look.sea ? .35 : 0)+mott*Real(1.25)+tone*Real(.5)+fine*Real(.20)+finest*Real(.28)+(herbMap-Real(.5))*Real(.35);
+                const Real lies=smooth(.24,.74,moist)*Real(.98)+Real(.02); const double close=ramp(120,20,step); grass*=mix(Real(.50),lies,Real(close));
+            }
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);
             Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));

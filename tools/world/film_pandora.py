@@ -6,7 +6,7 @@ import math
 
 G, EARTH_KG, EARTH_M, AU, SUN_LUX = 6.6743e-11, 5.9722e24, 6.371e6, 1.495978707e11, 133000        # sunlight over the air at 1 au
 # Akeson et al. 2021, 10.3847/1538-3881/abfaff: masses, radii, light, orbit of B round A (17.493 arcsec at 1.3319 pc). phase: mean anomaly at the epoch of the scene, from the periastron of 1955.564.
-A = {"id": "film-pandora-star", "name": "Alpha Centauri A", "kelvin": 5800, "radiusSun": 1.2175, "massSun": 1.0788}
+A = {"id": "film-pandora-star", "around": "main", "name": "Alpha Centauri A", "kelvin": 5800, "radiusSun": 1.2175, "massSun": 1.0788}
 LIGHT = 1.5059
 B = {"id": "film-pandora-b", "name": "Alpha Centauri B", "kelvin": 5230, "radiusSun": .8591, "massSun": .9092, "au": 23.3, "e": .5195, "phase": 5.626, "days": 29133, "tilt": 4, "far": True}
 B_LIGHT = .4981
@@ -35,7 +35,7 @@ def row(numbers):
     gas = {"massEarth": GIANT_MASS, "gravityG": round(GIANT_MASS / GIANT["radiusEarth"] ** 2, 2), "fluxEarth": round(LIGHT / GIANT["au"] ** 2, 3), "teqK": round(278.5 * (LIGHT / GIANT["au"] ** 2 * (1 - .34)) ** .25), "locked": False, "hours": GIANT["dayHours"], "estimated": []}
     giant = {**GIANT, "days": round(365.25 * math.sqrt(GIANT["au"] ** 3 / A["massSun"]), 4), "gas": gas, "moons": [moon]}
     print(f"{MOON['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {DAYS * 24:.1f} hours")
-    return {"star": {**A, "companions": [B]}, **PLACE, "drawn": ["place", "orbit", "planet"], "planets": [giant]}
+    return {"star": {**A, "companions": [B]}, **PLACE, "cinema": True, "drawn": ["place", "orbit", "planet"], "planets": [giant]}
 
 
 def follows():

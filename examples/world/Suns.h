@@ -38,8 +38,8 @@ inline constexpr const char* kSunsGlsl=R"(
 vec3 airUp=vec3(0.);
 // How high another sun stands where the first stands at mu. From orbit the upright of the eye says nothing of a far place: there both are taken as one.
 float moreMu(int i,float mu){ if(dot(airUp,airUp)>0.) return dot(airUp,aMore[i].xyz); float r=length(aEye.xyz); return clamp(mu+dot(aEye.xyz/r,aMore[i].xyz-aTo.xyz)*exp(-max(r-aSize.x,0.)/1e5),-1.,1.); }
-// A sun that is down gives nothing: the table of the air does not know of the ground and would give the red of sunset all night.
-vec3 moreSun(int i,float r,float mu){ float k=min(aSize.x/max(r,1.),1.); return aMoreSun[i].rgb*(aRay.x+aLost.x>0.?airTrans(r,mu):vec3(1.))*smoothstep(-.06,.0,mu+sqrt(1.-k*k)); }
+// Below the horizon airTrans() still tells the red of a sunset: a sun that has set gives none.
+vec3 moreSun(int i,float r,float mu){ float dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)); return aMoreSun[i].rgb*(aRay.x+aLost.x>0.?airTrans(r,mu):vec3(1.))*smoothstep(-.012,.004,mu+dip); }
 )";
 
 /// The functions of the air for several suns: made from the text for one, so that both stay the same air.

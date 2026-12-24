@@ -10,8 +10,8 @@ struct McLeaf { float t; vec3 n; uvec2 id; vec2 at; float size, z; };
 // Leaves of one layer along the ray o + v t between a and b; keeps the last one the ray leaves. at: along and across the leaf, metres.
 void mcStrew(ivec2 block,float cell,vec4 A,vec4 B,float base,uint key,vec3 o,vec3 v,float a,float b,inout McLeaf hit){
   float N=floor(8./cell+.5); cell=8./N; vec2 mid=o.xy+v.xy*clamp((base-o.z)/v.z,a,b), c0=floor(mid/cell); float slip=B.x*1.1*length(v.xy)/abs(v.z);
-  for(int k=0;k<9;k++){ ivec2 c=ivec2(c0)+ivec2(k%3-1,k/3-1); uvec2 id=mcDice(c+block*int(N),key); vec4 e=mcBytes(id.x),g=mcBytes(id.y); if(e.x>A.w) continue;
-    float L=A.y*(.62+.38*e.y)*.5,W=A.z*(.70+.30*e.z),w=e.w*6.2831853; vec2 m0=mid-(vec2(c)+.5+(g.xy-.5)*.8)*cell; if(dot(m0,m0)>(L+W+slip)*(L+W+slip)) continue; vec4 u=mcBytes(id.x*0x9E3779B1u^id.y); vec2 X=vec2(cos(w),sin(w)); vec3 q=o-vec3((vec2(c)+.5+(g.xy-.5)*.8)*cell,base+B.x*.30*(u.x-.3)); vec2 p=vec2(dot(q.xy,X),dot(q.xy,vec2(-X.y,X.x))),d=vec2(dot(v.xy,X),dot(v.xy,vec2(-X.y,X.x)));
+  for(int k=0;k<9;k++){ ivec2 c=ivec2(c0)+ivec2(k%3-1,k/3-1); uvec2 id=mcDice(c+block*int(N),key); vec4 e=mcBytes(id.x),g=mcBytes(id.y); if(e.x>A.w) continue;      // towards a border the leaves are fewer; the last of them shrink, or it would cut them
+    float whole=smoothstep(0.,.10,A.w-e.x)+.001,L=A.y*(.62+.38*e.y)*.5*whole,W=A.z*(.70+.30*e.z)*whole,w=e.w*6.2831853; vec2 m0=mid-(vec2(c)+.5+(g.xy-.5)*.8)*cell; if(dot(m0,m0)>(L+W+slip)*(L+W+slip)) continue; vec4 u=mcBytes(id.x*0x9E3779B1u^id.y); vec2 X=vec2(cos(w),sin(w)); vec3 q=o-vec3((vec2(c)+.5+(g.xy-.5)*.8)*cell,base+B.x*.30*(u.x-.3)); vec2 p=vec2(dot(q.xy,X),dot(q.xy,vec2(-X.y,X.x))),d=vec2(dot(v.xy,X),dot(v.xy,vec2(-X.y,X.x)));
     // z = lean x + roll y + bow x^2 + curl y^2
     float lean=(g.z-.5)*B.x*1.3/L,roll=(g.w-.5)*.5*B.y,bow=(u.y-.35)*B.x*1.2/(L*L),curl=(u.z-.18)*B.y*.62/W;
     // The sheet stays within `tall` of its middle, so the ray meets it no farther aside than it slips in that height. Most strips of a palm go here: they are fourteen times as long as wide.
