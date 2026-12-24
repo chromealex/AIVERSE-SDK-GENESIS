@@ -5,7 +5,7 @@
 import { chromium } from 'playwright'; import fs from 'node:fs';
 const [, , url, channel, secs, out, angle = 'd3d11-warp'] = process.argv; fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel, headless: false, args: [`--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-logging=stderr', ...(process.env.OPEN ? ['--disable-domain-blocking-for-3d-apis'] : [])], logger: { isEnabled: n => n === 'browser', log: (n, s, m) => { m = String(m); if (/ERROR|rror X|recompil|HLSL|Dynamic|watchdog/i.test(m) && !/<launching>|CONTEXT_LOST|CONSOLE/.test(m)) console.log('#', m.slice(0, 1500)); } } });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const page = await browser.newPage({ viewport: (([width, height]) => ({ width, height }))((process.env.VIEW || '1280x720').split('x').map(Number)) });
 let spoilt = ''; page.on('console', m => { if (/loseContext|WebGL2 context lost|a shader failed: .*error X/s.test(m.text())) spoilt ||= m.text().slice(0, 300);      // also after the last place, and before a page that began anew
   if (/warn|error/.test(m.type())) if (!/CONTEXT_LOST_KHR/.test(m.text())) console.log('>', m.text().slice(0, 900)); }); let faults = 0; page.on('pageerror', e => { if (faults++ < 5) console.log('!', e.message.slice(0, 300)); });
 let pages = 0; page.on('framenavigated', f => { if (f === page.mainFrame()) { console.log('page', f.url()); if (/^http/.test(f.url())) pages++; }; });
