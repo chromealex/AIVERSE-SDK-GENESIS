@@ -10,7 +10,7 @@
 // the surest price of a piece of a shader on a machine that others use too. What the browser made of the first one goes to FILE.json.txt.
 // --shots: a picture of every place, in motion and at rest, as the canvas holds it.
 // --limit: seconds a place may take to load.
-// --system FILE.json#N: opens an invented system first (number N of the list `systems`, 0 without it); the list `mann` needs --system examples/site/films/systems.json
+// --system FILE.json#N: opens an invented system first (number N of the list `systems`, 0 without it); the list `mann` needs --system examples/site/films/systems.json, `suns` the same with #3
 // --memory (with --phone): what Android counts for every process of Chrome after each place, MB (adb; SERIAL chooses the phone). The list
 // `memory` stands at the start for a minute, then in a city, over sea ice, on the Moon, on Mars, and over the Earth again.
 // The list `places` is the heavy spots of every kind, for one table of a build.
@@ -50,6 +50,8 @@ WORLDS.places = [['paris street', on('earth', 48.8566, 2.3535, 60, 80)], ['paris
   ['crab pulsar', { show: 'crab' }], ['sgr-a', { show: 'sgr-a' }], ['m87', { show: 'm87' }], ['cyg-x-1', { show: 'cyg-x-1' }]];
 // A wall of ice and stone on Mann of the films, the owner's place of Dec 24: slopes near the eye.
 WORLDS.mann = [['wall 1cm', { ...on('film-mann', -.702517, -56.726282, .03, 70), sun: 1 }], ['wall along', { ...on('film-mann', -.702517, -56.726282, .03, 88), sun: 1 }], ['wall 1m', { ...on('film-mann', -.702517, -56.726282, 3, 70), sun: 1 }], ['flat 1cm', { ...on('film-mann', 5, -40, .03, 70), sun: 1 }]];
+// Three suns, #3 of the same file: the owner's canyon and the orbit.
+WORLDS.suns = [['orbit', { body: 'film-m6-117', distance: 0 }], ['canyon', on('film-m6-117', 52.4641, 8.5361, 159, 80)], ['canyon 1m', on('film-m6-117', 52.4641, 8.5361, 3, 70)]];
 if (memory) WORLDS.memory = [['start', { stay: 60 }], ['city', { body: 'earth', lat: 48.8566, lon: 2.3535, distance: 400, tilt: 60 }], ['sea ice', { body: 'earth', lat: -66.232949, lon: -176.223791, distance: 24, tilt: 60 }], ['moon', { body: 'moon', lat: 26.13, lon: 3.63, distance: 200, tilt: 60 }],
   ['mars', { body: 'mars', lat: 43.732, lon: 40.863, distance: 90, tilt: 60 }], ['earth again', { body: 'earth', distance: 0, stay: 30 }]];
 const phoneMemory = () => { const t = execFileSync('adb', [...(process.env.SERIAL ? ['-s', process.env.SERIAL] : []), 'shell', 'dumpsys', 'meminfo', '--package', 'com.android.chrome'], { encoding: 'utf8', maxBuffer: 1e8, timeout: 60000 }), o = {};
@@ -121,7 +123,7 @@ try {
   await ev(page); const say = o => { const l = JSON.stringify(o); console.log(l.length > 1500 ? l.slice(0, 1500) + '...' : l); fs.appendFileSync(out, l + '\n'); }; say({ start: Date.now() - t0, phone, webkit, url, fix, swaps }); if (fix) await ev(`(GenesisWorld.view||view).sharp&&(GenesisWorld.view||view).sharp(${+fix})`);
   if (system) { const [file, n] = system.split('#'); await ev(`(async v => { await v.system(${JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8')).systems[+n || 0])}); return 1; })((window.GenesisWorld && GenesisWorld.view) || window.view)`); }
   if ((list || '').split(',').includes('trips')) await ev(`__pace('earth',{distance:0},${phone ? 60000 : 20000})`);
-  for (const body of (list || Object.keys(WORLDS).filter(w => !['trips', 'memory', 'places', 'mann'].includes(w)).join()).split(',')) for (const [name, q] of WORLDS[body] || []) {
+  for (const body of (list || Object.keys(WORLDS).filter(w => !['trips', 'memory', 'places', 'mann', 'suns'].includes(w)).join()).split(',')) for (const [name, q] of WORLDS[body] || []) {
     if (only && !only.split(',').includes(name)) continue;
     try { say({ at: `${body} ${name}`, ...await ev(q.trip ? `__trip(${JSON.stringify(q.trip)},${limit ? limit * 1000 : 60000})` : `__pace(${JSON.stringify(body === 'memory' ? '' : body)},${JSON.stringify(q)},${limit ? limit * 1000 : phone ? 40000 : 12000})`), ...(memory ? { memory: phoneMemory(), engine: await ev(`(v => v.memory ? v.memory() : null)((window.GenesisWorld && GenesisWorld.view) || window.view)`).catch(() => null) } : {}) }); if (shots) { fs.mkdirSync(shots, { recursive: true }); for (const m of [true, false]) { if (!m) await sleep(2500); fs.writeFileSync(path.join(shots, `${body}-${name}-${m ? 'moving' : 'still'}.jpg`), Buffer.from((await ev(`__calls.shot(${m})`)).split(',')[1], 'base64')); } }
       if (variants) { const r = await ev(`__calls.variants((window.GenesisWorld && GenesisWorld.view) || window.view, ${fs.readFileSync(variants, 'utf8')})`); if (r.text) fs.writeFileSync(variants + '.txt', r.text); delete r.text; say({ variants: `${body} ${name}`, ...r }); }
