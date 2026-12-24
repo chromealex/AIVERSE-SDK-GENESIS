@@ -197,7 +197,7 @@ def yavin(numbers):
             n["make"]["env"][10:12] = GIANT["tiltDeg"] * 10, round(days * 24)
             n["rainMm"] = n["make"]["env"][7] = m["rain"]           # jungle, as the film shows it: the model alone gives half of this
             n["cast"] = "yavin"
-            o["numbers"] = n
+            o["numbers"], o["radiusKm"] = n, n["radiusKm"]      # the map is a few kilometres off what was asked for, and the ball must be as large
             print(f"{m['id']}: {n['climate']} {n['surfaceC']} C, {n['gravityG']} g, sea {n['sea']}, {o['days']} days")
         else:
             o["station"], o["turn"] = True, m["turn"]
