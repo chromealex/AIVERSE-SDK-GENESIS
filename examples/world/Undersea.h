@@ -205,6 +205,8 @@ public:
     float4 lampAim() const { return u_.aim; }
     float4 lampTint() const { return u_.tint; }
     double sight() const { return sight_; }
+    /// 0..1: how much of the light here is the lamp's, by the depth and the hour alone.
+    double dim() const { return share_; }
     /// How far the lamp's shadows still show, m: some lengths of the way to what the camera is set for.
     double shade() const { return std::clamp(ahead_*6,20.,60.); }
     bool normals() const { return normals_; }

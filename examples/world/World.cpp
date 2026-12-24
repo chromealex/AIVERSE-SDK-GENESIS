@@ -348,6 +348,7 @@ public:
     /// is down one of them takes its place, so that everything is lit from where the light comes. led: its light against that of the star. Gives its angular radius.
     int dusk_=0;                                // Finish::Now::dusk
     double led=1, opens=0; bool planetLeads=false;      // opens: how far the eye may open under such a giant
+    static constexpr double kFarSun=.16;        // a weak second sun from orbit, against the first
     double nightLight(Frame& f, int body, int lamp, float power, double wide, double altitude, double& sunLeft) {
         const Body& b=space.bodies[std::size_t(body)]; const Vec sun=starward(body,lamp); Frame::More giant; bool shone=false;
         if (const int host=b.parent; host>=0 && space.bodies[std::size_t(host)].look==Body::Giant && space.bodies[std::size_t(space.root(body))].id!="sun") {
@@ -1959,13 +1960,13 @@ public:
         // have fewer pixels and another history, and the whole planet would twitch with its shores every time.
         tempo.rest(steady>.35 && !stirs);
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
-        // the corners the sky does not reach are darker; a phone goes without.
+        // the corners the sky does not reach are darker, and so they are under a large animal or a house tree: the foot of a trunk, a stone in the grass; a phone goes without.
         // The camera is shaken by a part of a pixel only over a picture that stands: the frames before take it out again. With
         // anything moving they weigh too little, and the whole planet trembled.
         const bool calm=steady>.05 && !stirs;
         // From afar not even then: a shore or a limb is one hard edge there, and a twentieth of a pixel of trembling was left in it, which the eye sees.
         const bool fine=calm && (beside || altitude<std::min(3e5,R*.05));
-        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.dusk=dusk_,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
+        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=(beside || (herd && alive && !submerged && herd->fills())) && corners,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.dusk=dusk_,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH); Dot::part=double(h)/std::max(allH,1);
         if (clouds) clouds->effort(tempo.effort());
@@ -2109,7 +2110,11 @@ public:
             if (int(i)==near && rain && rain->host()==near && rain->gloom()>0) f.sunColor=f.sunColor*float(1-.6*rain->gloom());      // deep in a storm of dust its light hardly comes to the ground
             f.moreCount=0; if (!also.empty() && b.look!=Body::Star && space.root(int(i))==space.root(lit)) {
                 f.sunColor=f.sunColor*float(1/all);
-                for (const int k:also) { const Body& s=space.bodies[std::size_t(k)]; const double off=std::max(length(space.from(int(i),k,jd)),1.); const float p=float(clampd(beside_(int(i),k),0,30)*exposure*.85/all);
+                for (const int k:also) { const Body& s=space.bodies[std::size_t(k)]; const double off=std::max(length(space.from(int(i),k,jd)),1.);
+                    // A sun some hundreds of times weaker than the first makes a dusk of the night, and an eye on the ground gets used to it. From orbit the day beside it
+                    // leaves no trace of that: there its light is raised to a sixth of the day's, and the page says so.
+                    const double gives=beside_(int(i),k), raised=int(i)==near && b.look==Body::Globe && gives>1e-4 ? clampd(std::log(std::max(altitude,1.)/4e4)/std::log(25.),0,1) : 0, rise=raised*raised*(3-2*raised);
+                    const float p=float(clampd(std::max(gives,std::lerp(gives,kFarSun,rise)),0,30)*exposure*.85/all);
                     f.more[f.moreCount++]={toScene(starwardOther(int(i),k,lamp)),{p*s.light[0],p*.985f*s.light[1],p*.96f*s.light[2]},std::asin(std::min(s.radius/off,1.)),int(i)==near || px>30 ? eclipsed(int(i),k,to[i]).share : 1,k}; }
             }
             double wide=std::asin(clampd(space.bodies[std::size_t(lamp)].radius/far,0,1)), sunLeft=0; if (int(i)==near) { led=1; opens=0; planetLeads=false; }
@@ -2180,8 +2185,11 @@ public:
             if (stones && x.globe) { stones->stand(int(i),ground.has(int(i))); stones->light(int(i),v.air); if (int(i)==near) stones->under(submerged && undersea && seaOf==near ? std::max(f.altitude-bedAt(near,planet::normalize(f.eye)),.05) : -1,!undersea || undersea->black()); }
             if (px>30 && x.globe && int(i)!=aged) {
                 // Under water nothing is seen far; by the lamp still less, and its bed does with few tiles: each is drawn three times, and what is smaller than their step comes from Mud.h and the stones.
-                const bool under=submerged && int(i)==near, lamp=under && undersea && undersea->lit();
-                const auto pick=[&] { const auto t=pulse.scope("choose"); ground.choose(f,lamp ? pixel*(lean ? 5 : 2.6) : pixel,planes,x.sea && !(sea && seaOf==int(i)),v,lamp ? std::clamp(undersea->sight(),lean ? 20. : 30.,lean ? 60. : 260.) : under ? 260 : 1e30); };
+                const bool under=submerged && int(i)==near;
+                // By how dark the water is, little by little, and by nothing the ground itself changes: the lamp grows with the distance of what it falls on. With one
+                // step at `lit` an eye at rest at 90 m had fine ground, the lamp went out over it, asked for coarse, was lit, and so on for ever.
+                const double dim=under ? undersea ? clampd(undersea->dim()*1.6,0,1) : 0 : 0, grain=under ? lean ? 1.3+3.7*dim : 1.8+.8*dim : 1, seen=under ? 260+(std::clamp(undersea ? undersea->sight() : 260.,lean ? 20. : 30.,lean ? 60. : 260.)-260)*dim : 1e30;
+                const auto pick=[&] { const auto t=pulse.scope("choose"); ground.choose(f,pixel*grain,planes,x.sea && !(sea && seaOf==int(i)),v,seen); };
                 const std::size_t asked=ground.wishes.size(); const int wanted=ground.wanted, have=ground.have; pick();
                 // Tiles that have just come or changed places may stand higher than the ground the eye was kept over. It is lifted before anybody sees
                 // that, by this picture's own eye, for all that is drawn here goes by it; from the next picture on the camera knows the ground itself.

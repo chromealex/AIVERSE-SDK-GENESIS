@@ -20,3 +20,4 @@
 .explore.slim.near.pilot:not(.wide) .spots:has(.film-years){display:block!important;bottom:calc(var(--low) + var(--stick) + 132px)}
 .explore.slim.near.pilot .spots:has(.film-years) :is(button,p){display:none}
 @media(max-height:500px){.explore.slim.near.pilot .spots:has(.film-years){display:none!important}}
+.explore.slim.near:not(.pilot):not(.low):has(.film-years)>.spot{bottom:calc(var(--panel) + 176px)}.explore.slim.near:not(.pilot):not(.low):has(.film-years) .foot.foot{bottom:calc(var(--panel) + 220px)}.explore.slim.near:not(.pilot):has(.film-years) .spots p{display:none}
