@@ -146,6 +146,8 @@ public:
     /// People keep this place clear: no loose stone of radius r lies here (Verdure.h).
     virtual bool swept(Vec d, double r) const { return under() && under()->swept(d,r); }
     virtual bool windy() const { return under() && under()->windy(); }
+    /// How far grass may dry out, 1 as on the Earth, little on a world where the rain does not end.
+    virtual double parched() const { return under() ? under()->parched() : 1; }
     virtual Climate climate(Vec direction) const { return under() ? under()->climate(direction) : Climate{}; }
     /// The trees of the planet, Wood.h; null where none grow.
     virtual const Wood* wood() const { return under() ? under()->wood() : nullptr; }
