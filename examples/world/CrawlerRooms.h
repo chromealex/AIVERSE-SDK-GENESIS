@@ -72,7 +72,7 @@ private:
         using namespace aiverse::render; const float3 a{float(l.at.x),float(l.at.y),float(l.at.z)}, d=normalize(float3{float(l.to.x),float(l.to.y),float(l.to.z)}); const float wide=float(std::min(l.wide+3,74.)*planet::kPi/180);
         return mat4::perspective(wide*2,1,kFrom,kTo,zero)*mat4::lookAt(a,a+d,std::fabs(d.z)>.8f ? float3{1,0,0} : float3{0,0,1});
     }
-    static constexpr double kGlow=2.6;       // the eye has got used to the dark in there
+    static constexpr double kGlow=3.4;       // the eye has got used to the dark in there
     static constexpr float kFrom=.12f, kTo=26.f;
     /// The maps of all lamps in one sheet, once: what turns by itself is round. The tile is laid in the vertex shader, so it lies the same way in every API.
     void shine(gfx::Device& dev) {
@@ -187,7 +187,7 @@ void main(){
   vec3 re=reflect(-v,n); sum+=cRound.rgb*(skinned*(.75+.35*lift)+(F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.))*(.7+.9*smoothstep(-.3,.8,re.z)))*ao;
   // The day: from the opening as a sheet of light, the sun itself where its shadow map lets it in.
   vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz); float mu=dot(up,aTo.xyz); vec3 sky=airSky(mu)*.31831, sunny=airSun(max(length(v_pos*cAt.w+aEye.xyz),aSize.x),mu)*.31831, ground=cSoil.rgb*(sunny*max(mu,0.)*smoothstep(-.02,.04,mu)+sky);
-  if(cDoor.w>0.){ vec3 w=cDoor.xyz-v_at; float d2=dot(w,w); vec3 l=w*inversesqrt(d2+.01); float out_=max(dot(-l,cDoorway.xyz),0.), q=cDoor.w*out_*clamp((dot(n,l)+.25)/1.25,0.,1.)/(3.14159*d2+cDoor.w); sum+=(skinned+F0*.25)*mix(ground*1.1,sky*2.,.45+.35*n.z)*q*ao;
+  if(cDoor.w>0.){ vec3 w=cDoor.xyz-v_at; float d2=dot(w,w); vec3 l=w*inversesqrt(d2+.01); float out_=max(dot(-l,cDoorway.xyz),0.), q=cDoor.w*out_*clamp((dot(n,l)+.25)/1.25,0.,1.)/(3.14159*d2+cDoor.w); sum+=(skinned+F0*.25)*mix(ground*1.8,sky*3.2,.45+.35*n.z)*q*ao;
     if(cHi.w<1.5){ vec3 m=normalize(cRight.xyz*n.x+cAhead.xyz*n.y+cUp.xyz*n.z), g=normalize(cRight.xyz*face.x+cAhead.xyz*face.y+cUp.xyz*face.z); float nl=max(dot(m,aTo.xyz),0.)*smoothstep(-.02,.04,mu); if(nl>0.&&v_at.x>-9.){ sum+=(skinned+F0*.3)*sunny*nl*sunShade(v_pos,g); }
 #ifdef SUNS
       sum+=(skinned+F0*.3)*moreLight(v_pos,m,g,v,.12,1.,1.);
