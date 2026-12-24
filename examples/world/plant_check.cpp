@@ -112,7 +112,7 @@ int main(int argc, char** argv) {
     gw::Program sky, film; if (!pipe.valid() || !sky.init(*dev,"sky",{gw::CloudAir::glsl(5)+kSkyFs,8,3,{gfx::PixelFormat::RGBA8}}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",dev->lastError().c_str()); return 1; }
     gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(gas,R); air.prepare(*dev,f,lens); gw::Air lit; lit.sheets=&air; lit.block=air.block(); lit.airy=true; { const auto way=gp::normalize(f.eye); const float r=float(gp::length(f.eye)); lit.block.eye={float(gp::dot(way,f.turn[0]))*r,float(gp::dot(way,f.turn[1]))*r,float(gp::dot(way,f.turn[2]))*r,float(f.altitude)}; lit.block.to={f.sun.x,f.sun.y,f.sun.z,.0047f}; } forest.light(0,lit);
     gw::Grass grass({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& d, int n) { lit.bind(d,n); }},
-        [&] { gw::mat4 frame[16]{}; frame[0]=f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view(); frame[1]=sunView; dev->setUniforms(1,frame,832); dev->setTexture(0,shadowMap); },kFrameShade,[](int,Vec) { return 99; });
+        [&] { gw::mat4 frame[16]{}; frame[0]=f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view(); frame[1]=sunView; dev->setUniforms(1,frame,832); dev->setTexture(0,shadowMap); },kFrameShade,[](int,Vec,bool) { return 99; });
     if (meadow) {
         const std::string raw=file(plants+"grass.bin"); if (!grass.init(*dev) || !grass.file(*dev,reinterpret_cast<const std::uint8_t*>(raw.data()),raw.size())) { std::fprintf(stderr,"grass: %s\n",dev->lastError().c_str()); return 1; }
         grass.quality(1,12,1,1e9,std::getenv("FAR") ? 0.f : 1.4f); f.column.texel=.001;
