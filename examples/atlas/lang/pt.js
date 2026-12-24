@@ -4427,6 +4427,8 @@ GENESIS_LANG({
 "Затмение":"Eclipse",
 "каждый полдень, 2,3 часа":"todos os meios-dias, 2,3 horas",
 "Гигант закрывает звезду":"O gigante cobre a estrela",
+"ночью светло, как в сумерки":"noites claras como o crepúsculo",
+"Альфа Центавра B даёт 250 люкс, в 400 раз меньше дневного света. С орбиты её свет усилен в 70 раз: рядом с днём глаз его не увидел бы":"Alfa Centauri B dá 250 lux, 400 vezes menos que a luz do dia. Da órbita, a sua luz está ampliada 70 vezes: ao lado do dia, o olho não a veria",
 "Приливы":"Marés",
 "до 25 м":"até 25 m",
 "Гигант тянет море, расчёт для открытой воды":"O gigante puxa o mar; cálculo para mar aberto",
