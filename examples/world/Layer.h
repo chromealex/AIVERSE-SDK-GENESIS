@@ -11,6 +11,9 @@
 #include <vector>
 
 namespace genesis::world {
+
+/// Empties a list and gives its memory back: `list={}` keeps all of it.
+template<class T> void drain(T& list) { T().swap(list); }
 using planet::Vec;
 
 /// The searchlight, a torch in the hand: it shines from beside the eye where the camera looks. A bright middle, a wide faint rim that ends nowhere, paler with the way;
@@ -196,6 +199,9 @@ public:
     /// A tile that was asked for will not come: nobody needed it any more. Only a layer that remembers what it asked for has to do something.
     virtual void lost(int, const planet::Tile&) {}
     virtual void give(aiverse::gfx::Device&, int /*body*/, const planet::Tile&, const std::uint8_t* /*bytes*/, std::size_t /*size*/) {}
+    /// The ground of a body has other heights now, all of it or (`tile`, one that give() brought) only there: its maps came in full after the first
+    /// picture, or its measured heights after all. What was laid on the old ground is asked for once more.
+    virtual void again(int /*body*/, const planet::Tile* /*tile*/) {}
     /// Models of the engine for this frame: drawModel(). Its shaders do not know place(): a model farther than kPlain units goes
     /// in squeezed towards the eye as a whole.
     virtual void submit(aiverse::render::Renderer3D&, const Frame&) {}

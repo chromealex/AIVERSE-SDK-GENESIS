@@ -70,6 +70,7 @@ public:
         Patch p; p.tile=t; p.seen=now_; if (size>=32) { double head[3]; std::memcpy(head,bytes,24); p.middle={head[0],head[1],head[2]}; p.sprigs.resize(std::min((size-32)/sizeof(Sprig),std::size_t(MossBed::kSprigs))); if (!p.sprigs.empty()) std::memcpy(p.sprigs.data(),bytes+32,p.sprigs.size()*sizeof(Sprig)); }
         map_[key(t)]=std::move(p);
     }
+    void again(int body, const planet::Tile* t) override { if (body!=body_) return; if (t) map_.erase(key(*t)); else map_.clear(); }
     void prepare(gfx::Device& dev, const Frame& f) override {
         missing_.clear(); drawn_=0; now_=f.seconds; beside_.clear(); const int where=f.altitude<200 ? where_(f.body) : 0; if (f.body==body_ || where) longing_=where!=0;
         if (f.body!=body_) { if (!where) return; map_.clear(); body_=f.body; }
