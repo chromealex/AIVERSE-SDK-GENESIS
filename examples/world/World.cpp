@@ -583,18 +583,7 @@ public:
                 if (q.has("giant")) giant->add(int(space.bodies.size()),b.id,l,light,q["giant"]); else giant->add(int(space.bodies.size()),b.id,l,light);
             }
             b.fit=q["fit"].toDouble();
-            if (b.look==Body::Neutron) {      // the sky behind it is bent by the layer of black holes
-                if (!neutrons) { auto l=std::make_unique<Neutrons>(lean ? NeutronQuality::phone() : NeutronQuality{}); if (neutrons=l.get(); !add(std::move(l))) neutrons=nullptr; else { neutrons->unseen(unseen); neutrons->instant(atOnce); } }
-                if (!pits && !(pits=holes.init(*dev,lean ? Holes::Quality::phone() : Holes::Quality{}))) pageFail(holes.error().c_str());
-                const auto s=neutronOf(q["neutron"]); if (neutrons) neutrons->add(int(space.bodies.size()),s);
-                HoleSpec h; h.metre=s.metre; holes.add(int(space.bodies.size()),h);
-            }
-            if (b.look==Body::Hole) {
-                if (!pits && !(pits=holes.init(*dev,lean ? Holes::Quality::phone() : Holes::Quality{}))) pageFail(holes.error().c_str());
-                HoleSpec h; const auto gas=q["gas"].str(); h.gas=gas=="thin" ? HoleSpec::Thin : gas=="hot" ? HoleSpec::Hot : HoleSpec::None; h.metre=b.radius/2; h.spin=q["spin"]["a"].toDouble(); h.watts=q["watts"].toDouble();
-                h.inner=h.gas==HoleSpec::Hot ? 2 : 6; h.outer=q["outer"].toDouble(); h.peak=q["peak"].toDouble(); h.even=q["even"].toDouble(); h.crowd=q["crowd"].toDouble(); for (char c:b.id) h.seed=h.seed*131+std::uint8_t(c);
-                holes.add(int(space.bodies.size()),h);
-            }
+            if (b.look==Body::Neutron || b.look==Body::Hole) dark(int(space.bodies.size()),b,q);
             if (q.has("odd")) odd(b,q["odd"],first);
             if (q.has("coma")) { const auto& c=q["coma"]; glow.comet(int(space.bodies.size()),{c["dust"].toDouble(),c["gas"].toDouble(),c["tailKm"].toDouble()*1000}); }
             if (q.has("quasar")) { const auto& c=q["quasar"]; QuasarLook l; l.watts=q["watts"].toDouble(); if (c.has("jet")) { const auto& t=c["jet"]; l.jetTurn=t["turn"].toDouble(); l.jetTilt=t["tilt"].toDouble(8); l.jetFrom=t["fromKpc"].toDouble(); l.jetTo=t["toKpc"].toDouble(); for (const auto& k:t["knotsKpc"].items()) l.knots.push_back(k.toDouble()); } glow.quasar(int(space.bodies.size()),l); }
@@ -1254,6 +1243,48 @@ public:
         }
         if (era.on && !era.today) { hold(); later.on=false; walkOver(); }
         dirty=true;
+    }
+    // ---- the lives of the stars of a system (lives.js): each at its own moment, down to a white dwarf, a neutron star or a black hole
+    std::map<int,Body> lives_;              // the bodies as they are today
+    /// Rows [{"i": number, "look": "star"|"neutron"|"hole", the numbers of load() that differ from today, "since": days on an open way, "gone"}].
+    /// What is not named stands as it is today; "[]": everything does.
+    void setLives(const std::string& text) {
+        const Json j=Json::parse(text); std::vector<int> named; era.eaten.clear();
+        for (const auto& q:j.items()) {
+            const int i=int(q["i"].toDouble(-1)); if (i<0 || i>=int(space.bodies.size())) continue;
+            const Body was=lives_.try_emplace(i,space.bodies[std::size_t(i)]).first->second; Body b=was; named.push_back(i);
+            b.radius=q["radius"].toDouble(b.radius); b.starK=q["kelvin"].toDouble(b.starK); b.starG=q["gravity"].toDouble(b.starG); b.fit=q["fit"].toDouble(b.fit);
+            if (q.has("light")) for (int k=0;k<3;++k) b.light[k]=float(q["light"][std::size_t(k)].toDouble());
+            b.a=q["a"].toDouble(b.a); b.e=q["e"].toDouble(b.e);
+            // A pair that turns faster or slower at that age stands today where it stood: nobody knows better.
+            if (q.has("n")) { b.n=q["n"].toDouble(); b.m0=q.has("since") ? b.n*(q["since"].toDouble()-(jd-space.epoch)) : was.m0+(was.n-b.n)*(jd-space.epoch); }
+            const auto look=q["look"].str(); if (look=="neutron") b.look=Body::Neutron; else if (look=="hole") b.look=Body::Hole;
+            if (q["gone"].boolean()) { b.radius=1; era.eaten.push_back(i); }
+            dress(i,b,q);
+        }
+        for (auto i=lives_.begin();i!=lives_.end();) if (std::find(named.begin(),named.end(),i->first)==named.end()) { dress(i->first,i->second,Json{}); i=lives_.erase(i); } else ++i;
+        dirty=true;
+    }
+    /// Body i becomes b; one of another sort goes from the layer that drew it to the one that will.
+    void dress(int i, const Body& b, const Json& q) {
+        Body& now=space.bodies[std::size_t(i)]; const auto old=now.look; now=b;
+        if (old!=b.look) {
+            if (old==Body::Star && star) star->remove(i); if (old==Body::Neutron && neutrons) neutrons->remove(i); if (old==Body::Neutron || old==Body::Hole) holes.remove(i);
+            if (b.look==Body::Star && star) star->add(i,specOf(b)); if (b.look==Body::Neutron || b.look==Body::Hole) dark(i,b,q);
+        } else if (b.look==Body::Star) { if (star) star->change(i,specOf(b)); }
+        else if (b.look==Body::Neutron && neutrons && q.has("neutron")) neutrons->change(i,neutronOf(q["neutron"]));
+    }
+    /// The layers of a neutron star or a black hole, number i.
+    void dark(int i, const Body& b, const Json& q) {
+        if (!pits && !(pits=holes.init(*dev,lean ? Holes::Quality::phone() : Holes::Quality{}))) pageFail(holes.error().c_str());
+        HoleSpec h;
+        if (b.look==Body::Neutron) {      // the sky behind it is bent by the layer of black holes
+            if (!neutrons) { auto l=std::make_unique<Neutrons>(lean ? NeutronQuality::phone() : NeutronQuality{}); if (neutrons=l.get(); !add(std::move(l))) neutrons=nullptr; else { neutrons->unseen(unseen); neutrons->instant(atOnce); } }
+            const auto s=neutronOf(q["neutron"]); if (neutrons) neutrons->add(i,s); h.metre=s.metre; holes.add(i,h); return;
+        }
+        const auto gas=q["gas"].str(); h.gas=gas=="thin" ? HoleSpec::Thin : gas=="hot" ? HoleSpec::Hot : HoleSpec::None; h.metre=b.radius/2; h.spin=q["spin"]["a"].toDouble(); h.watts=q["watts"].toDouble();
+        h.inner=h.gas==HoleSpec::Hot ? 2 : 6; h.outer=q["outer"].toDouble(); h.peak=q["peak"].toDouble(); h.even=q["even"].toDouble(); h.crowd=q["crowd"].toDouble(); for (char c:b.id) h.seed=h.seed*131+std::uint8_t(c);
+        holes.add(i,h);
     }
     /// Cities, craft, animals and wrecks belong to our days; ice, stone, clouds and gas do not.
     /// The animals and the trees of a ground of another age (animals() of a table with `past`, the canopy of then.js) are of its own time.
@@ -2302,7 +2333,7 @@ public:
                 for (const auto& l:layers) if (shows(*l,i.body)) { const auto own=pulse.scope("blend.layers",l->name()); l->blend(d,v.frame); }
             }
             if (sparks.ready() && !holes.on()) for (std::size_t k=0;k<n;++k) {
-                const Body& b=space.bodies[k]; if (b.look!=Body::Star || int(k)==sun || space.root(int(k))!=space.root(near) || space.heavy(space.root(near))) continue;
+                const Body& b=space.bodies[k]; if (b.look!=Body::Star || int(k)==sun || era.gone(int(k)) || space.root(int(k))!=space.root(near) || space.heavy(space.root(near))) continue;
                 if (b.more && Suns::many && front.frame.moreCount) continue;      // the sky of a planet draws all its suns
                 Frame f=views[k].frame; f.camera=jittered.camera; if (f.pixels<kStarFrom && !(this->lit(int(k)) && f.pixels>=8)) sparks.draw(d,f,b.light,std::pow(b.radius/695700e3,2)*std::pow(b.starK/5772,4));
             }
@@ -2452,6 +2483,7 @@ EMSCRIPTEN_KEEPALIVE void world_coarse(double pixels, double stand, double rise)
 EMSCRIPTEN_KEEPALIVE void world_instant(int on) { app->instant(on); }
 EMSCRIPTEN_KEEPALIVE void world_scene(const char* json) { app->load(json); app->ready=true; }
 /// Bodies change in place or leave, see World::reshape(); the page passes a list.
+EMSCRIPTEN_KEEPALIVE void world_fates(const char* json) { app->setLives(json); }
 EMSCRIPTEN_KEEPALIVE void world_reshape(const char* json) { app->reshape(json); }
 /// Where water can be liquid around a star: four distances, m; zeros put it out.
 EMSCRIPTEN_KEEPALIVE void world_zone(int star, double a, double b, double c, double d) { const double at[4]{a,b,c,d}; app->stars.zone(star,at); app->dirty=true; }

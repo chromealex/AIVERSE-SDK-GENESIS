@@ -95,7 +95,8 @@ if(nested){
   for(const s of dead?dead.stars:[]){const have=hosts.get(s.id);if(have){dead.dress(have,s.neutron);for(const k of have.kids){k.flies=true;k.ly=have.ly;k.pulsar=s.neutron;}      // one distance for the star and what is with it
       for(const w of s.kids){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});w.parent=have.id;have.kids.push(w);hosts.set(w.id,w);}have.moons=have.kids.length;have.guessed=[];told(have);continue;}
     for(const w of [...s.kids,s]){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});hosts.set(w.id,w);if(w===s)suns.push(w);}s.moons=s.kids.length;}
-  for(const s of odd?odd.stars:[]){for(const w of s.all){let small='';if(w.kind==='star')Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});hosts.set(w.id,w);}suns.push(s);}
+  for(const s of odd?odd.stars:[]){for(const w of s.all){let small='',of='';if(w.kind==='star')Object.defineProperty(w,'thumb',{enumerable:true,get:()=>{const f=w.fate,k=f?/hole|gone/.test(f.kind)?f.kind:String(+w.starK.toPrecision(2)):'';if(!small||k!==of){of=k;small=k==='gone'?window.GenesisStarLives.GONE:k==='hole'?window.GenesisStarLives.DARK:portrait(w);}return small;}});      // its face at the age the slider shows (lives.js)
+    hosts.set(w.id,w);}suns.push(s);}
   // A star of the archive that goes round one of these stands inside its system, with its planets: the nested dolls of nest.js.
   for(const s of odd?odd.stars:[])for(const g of s.guests||[]){const w=hosts.get(g.id);if(!w)continue;Object.assign(w,{parent:s.id,inside:s,au:g.au,ecc:g.e,periodDays:g.days,phase0:g.phase});s.kids.push(w);s.moons=s.kids.length;told(w);}
   for(const d of deep)for(const w of d.stars){suns.push(w);hosts.set(w.id,w);}

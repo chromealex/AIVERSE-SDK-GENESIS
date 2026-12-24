@@ -39,7 +39,8 @@ const make=({T,fmt,near2,up,calm=false,state=()=>null,choose=()=>{},wide=()=>{}}
     if(l===all[0])return T('Все звёзды');if(!l.stars&&l.with.length>1)return T('{a} и планеты',{a:call(l.star)});
     return list([l.stars?inner(l.star,l):call(l.star),...l.with.filter(k=>!l.star.part||k===l.with.at(-1)).map(k=>l.stars?inner(k,l):call(k))]);
   }
-  const known=new WeakMap(),plan=top=>{const n=(top.kids||[]).length;let p=known.get(top);if(!p||p.n!==n)known.set(top,p={n,all:levels(top)});return p.all;};
+  const known=new WeakMap(),plan=top=>{let n='';(function sum(w){for(const k of w.kids||[]){n+=k.id+(k.au||0).toPrecision(3);sum(k);}})(top);      // the levels change with the age of the stars (lives.js)
+    let p=known.get(top);if(!p||p.n!==n)known.set(top,p={n,all:levels(top)});return p.all;};
 
   // ---- where the map looks: a star it hangs on, how far off it the middle is, half the width, au ----
   const cam={star:null,x:0,y:0,wide:1,last:0,days:0,to:0},marks=[];let shown=null,mapped=null;
