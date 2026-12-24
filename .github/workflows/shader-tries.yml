@@ -24,6 +24,7 @@ jobs:
       - shell: pwsh
         env: { TOUR: "${{ matrix.tour }}" }
         run: |
+          Copy-Item tools/tools/bench/tmp/world.js site/world/world.js -Force
           Start-Process python -ArgumentList '-m','http.server','8010','-d','site' -WindowStyle Hidden
           Start-Sleep 4
           node tools/tools/bench/windows_start.mjs http://localhost:8010/ ${{ matrix.browser }} 45 out
