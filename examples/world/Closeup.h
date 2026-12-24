@@ -24,9 +24,9 @@ public:
     static constexpr float kFine=.75f;                                      // metres to which leaves have all their vertices
     static constexpr int kRow=512;                                          // texels in a row of a data texture
     /// Bark by its name in plants.json.
-    enum Rind { Palm, Oak, Pine, Spruce, Birch, Plane, Stalk, Baobab };
+    enum Rind { Palm, Oak, Pine, Spruce, Birch, Plane, Stalk, Baobab, Fibre, Rib };
     static int rindOf(const std::string& picture) {
-        const std::pair<const char*,int> names[]={{"palm",Palm},{"pine",Pine},{"spruce",Spruce},{"birch",Birch},{"plane",Plane},{"baobab",Baobab}};
+        const std::pair<const char*,int> names[]={{"palm",Palm},{"pine",Pine},{"spruce",Spruce},{"birch",Birch},{"plane",Plane},{"baobab",Baobab},{"smooth",Baobab},{"redwood",Fibre},{"column",Rib}};
         for (const auto& [n,k]:names) if (picture.find(n)!=std::string::npos) return k;
         return Oak;
     }
@@ -46,7 +46,8 @@ public:
         for (const int n:{12,4}) wedge(dev,n);
         return program(dev,leaf_,"leaves close up",head+kData+kLeafVs,light+kSkin+kLeafFs,error) &&
                program(dev,stem_,"stems close up",head+kData+kStemVs,light+kSkin+kStemFs,error) &&
-               program(dev,rind_,"bark close up",head+kNoise+kRind+kRindVs,light+kSkin+kRind+kRindFs,error);
+               program(dev,rind_,"bark close up",head+kNoise+kRind+kRindVs,light+kSkin+kRind+kRindFs,error) &&
+               program(dev,own_,"bark of its own close up",head+kOwnVs,light+kSkin+kOwnFs,error);
     }
     static bool load(gfx::Device& dev, const std::uint8_t* b, std::size_t size, Leaves& out) {
         const std::size_t head=4+64+256; if (size<head || std::memcmp(b,"NEAR",4)) return false;
@@ -89,6 +90,11 @@ public:
     using Vec=planet::Vec;
     /// From the origin to the line a b.
     static double away(Vec a, Vec b) { const Vec d=b-a; const double q=planet::dot(d,d); return planet::length(a+d*std::clamp(q>0 ? -planet::dot(a,d)/q : 0.,0.,1.)); }
+    /// From the origin to a triangle.
+    static double away(Vec a, Vec b, Vec c) {
+        double d=std::min({away(a,b),away(b,c),away(c,a)}); const Vec u=b-a, v=c-a, n=planet::cross(u,v); const double q=planet::dot(n,n); if (q<=0) return d;
+        const Vec o=n*(planet::dot(a,n)/q)-a; const double x=planet::dot(planet::cross(o,v),n)/q, y=planet::dot(planet::cross(u,o),n)/q; return x>=0 && y>=0 && x+y<=1 ? std::min(d,std::fabs(planet::dot(a,n))/std::sqrt(q)) : d;
+    }
     /// Metres to the nearest leaf, stem or bark of upload(), a little less rather than more. eye: from the eye of then to that of now; centre: the eye of then
     /// from the middle of the body; both in its axes. Leaves go where stand() and breeze() of the shaders put them.
     double nearest(Vec eye, Vec centre, double seconds) const {
@@ -132,9 +138,15 @@ public:
         const float4 u[3]={{float(faceAt_[fine ? 0 : 1]+first*int(sizeof(Face)/sizeof(float4))),float(kind),form.w,reach},form,{0,0,0,0}};
         dev.setUniforms(0,u,sizeof u); draw(dev,fine ? 3 : 4,count);
     }
+    /// Bark of a plant that brought pictures of it (src/FloraFile.h): Corner::round holds the place in them. look: metres of a tile, depth of the relief in metres, living light.
+    template<class Ready> void drawOwn(gfx::Device& dev, const Ready& ready, int first, int count, bool fine, gfx::TextureHandle colour, gfx::TextureHandle relief, float4 look, float reach) const {
+        if (count<1) return; dev.setPipeline(own_.pipe); ready(); dev.setTexture(4,sheet_); dev.setTexture(1,colour); dev.setTexture(2,relief);
+        const float4 u[3]={{float(faceAt_[fine ? 0 : 1]+first*int(sizeof(Face)/sizeof(float4))),0,0,reach},look,{0,0,0,0}};
+        dev.setUniforms(0,u,sizeof u); draw(dev,fine ? 3 : 4,count);
+    }
     void shutdown(gfx::Device& dev) {
         for (auto& g:grids_) { if (g.vertices.valid()) dev.destroyBuffer(g.vertices); if (g.indices.valid()) dev.destroyBuffer(g.indices); }
-        grids_.clear(); for (auto* s:{&leaf_,&stem_,&rind_}) { if (s->pipe.valid()) dev.destroyPipeline(s->pipe); if (s->shader.valid()) dev.destroyShader(s->shader); *s={}; }
+        grids_.clear(); for (auto* s:{&leaf_,&stem_,&rind_,&own_}) { if (s->pipe.valid()) dev.destroyPipeline(s->pipe); if (s->shader.valid()) dev.destroyShader(s->shader); *s={}; }
         drop(dev,sheet_); room_=0;
     }
 
@@ -169,7 +181,7 @@ private:
     }
     void draw(gfx::Device& dev, int g, int count) const { const Grid& m=grids_[std::size_t(g)]; dev.setVertexBuffer(m.vertices); dev.setIndexBuffer(m.indices); dev.drawIndexed(m.count,0,0,std::uint32_t(count)); }
 
-    std::vector<Grid> grids_; Shader leaf_, stem_, rind_; std::vector<float4> texels_; std::vector<Run> runs_; std::vector<Face> faces_[2]; int faceAt_[2]{}; gfx::TextureHandle sheet_; int room_=0;
+    std::vector<Grid> grids_; Shader leaf_, stem_, rind_, own_; std::vector<float4> texels_; std::vector<Run> runs_; std::vector<Face> faces_[2]; int faceAt_[2]{}; gfx::TextureHandle sheet_; int room_=0;
 
     // ---- shaders ---------------------------------------------------------------------------------------------------------
 public:
@@ -349,13 +361,22 @@ float rind(int kind,vec3 q,float R,float px,out vec4 look){
     vec3 w=c+vec3(0.,0.,(fuzz(c*.035,1)-.5)*26.+(fuzz(c*.16,2)-.5)*5.); float here_=smoothstep(.35,.65,fuzz(c*.022,3)), fold=ridged(vec3(w.xy*.022,w.z*.11),4), tuck=pow(smoothstep(.66,1.,ridged(vec3(w.xy*.040,w.z*.17)+9.,5)),2.)*here_*smoothstep(.40,.62,fuzz(vec3(w.xy*.06,w.z*.04),14)), dent=many(c*vec3(.030,.030,.018),6)-.5;
     float skin=many(vec3(w.xy*.8,w.z*1.5),7)-.5, net=ridged(vec3(c.xy*1.9,c.z*2.6),8), line_=smoothstep(.80,1.,net)*SEEN(.3), fine=(fuzz(c*7.,9)-.5)*SEEN(.14), dust=(fuzz(c*25.,10)-.5)*SEEN(.04), pore=smoothstep(.79,.85,fuzz(vec3(c.xy*1.1,c.z*1.9),11))*SEEN(.5), scar=smoothstep(.76,.80,fuzz(vec3(c.xy*.12,c.z*.07),12));
     h=big*(34.*dent+9.*fold*here_-9.*tuck)+1.8*skin-.22*line_+.35*fine+.13*dust+.9*pore+scar*(2.5+3.*skin); look.x=.80+.10*skin+.06*dent-.17*tuck-.08*line_+.07*fine+.06*dust-.12*pore-.10*scar; look.y=.35*(fuzz(c*.05,13)-.45)+.25*scar+.2*tuck; look.w=1.-.5*tuck-.12*line_;
+  } else if(kind==8){
+    // A conifer giant: soft red fibre in long strips, deep furrows that part and meet.
+    vec3 w=c+vec3(fuzz(c*vec3(.05,.05,.012),1)-.5,fuzz(c*vec3(.05,.05,.012)+9.,1)-.5,0.)*14.; float cut_=fuzz(vec3(w.xy*.13,w.z*.011),2)-.5, f=exp(-cut_*cut_/.0030), less=fuzz(vec3(w.xy*.42,w.z*.035),3)-.5, g=exp(-less*less/.0016)*(1.-f);
+    float strand=(fuzz(vec3(w.xy*1.9,w.z*.07),4)-.5)*SEEN(.5), hair=(fuzz(vec3(c.xy*9.,c.z*.45),5)-.5)*SEEN(.11), dust=(fuzz(vec3(c.xy*26.,c.z*3.),6)-.5)*SEEN(.038), loose=smoothstep(.63,.72,fuzz(vec3(w.xy*.9,w.z*.05),7))*SEEN(.5);
+    h=big*(-26.*f-7.*g)+3.2*strand+1.1*hair+.25*dust+2.2*loose; look.x=.64-.40*f-.18*g+.22*strand+.24*hair+.12*dust+.10*loose; look.y=.5*strand+.35*(1.-f)*fuzz(c*.06,8)+.25*loose; look.w=1.-.8*f*big-.4*g;
+  } else if(kind==9){
+    // A green stem with ribs: cushions of short spines along each edge, wax between them.
+    float a=atan(q.y,q.x)*1.90986, n=floor(a+.5), e=a-n, z=c.z/3.5+.5*mod(n,2.), k=fract(z)-.5, wool=exp(-(e*e/.010+k*k/.050))*SEEN(1.5), pale=(fuzz(vec3(c.xy*13.,c.z*9.),2)-.5)*SEEN(.08), skin=(fuzz(vec3(c.xy*24.,c.z*24.),3)-.5)*SEEN(.042), scar=smoothstep(.72,.80,fuzz(c*vec3(.5,.5,.35),4))*SEEN(1.);
+    h=R*1000.*.10*(pow(.5+.5*cos(e*6.2831853),.8)-.6)+wool*(2.6+3.*pale)+.10*skin+.6*scar; look.x=.42+.16*cos(e*6.2831853)+.38*wool+.3*pale*wool+.07*skin+.12*scar; look.y=.3*wool-.15; look.w=1.-.35*(.5-.5*cos(e*6.2831853));
   } else {
     // A plane: plates fall and leave pale and olive maps, each a sheet lower than the last.
     vec3 w=c*vec3(.105,.105,.075); w+=(vec3(fuzz(w*3.,1),fuzz(w*3.+4.,1),fuzz(w*3.+8.,1))-.5)*.55; float a=many(w,2), b=many(w*1.7+11.,5), one=smoothstep(.50,.508,a), two=smoothstep(.53,.538,b), rim=max(smoothstep(.02,.0,abs(a-.504)),smoothstep(.02,.0,abs(b-.534)))*SEEN(.25), fine=(fuzz(c*5.,6)-.5)*SEEN(.2), dust=(fuzz(c*22.,7)-.5)*SEEN(.045), pore=smoothstep(.77,.83,fuzz(c*2.6,8))*SEEN(.3);
     h=1.6*one+1.2*two+.3*fine+.12*dust+.35*pore+3.*(many(c*.05,9)-.5); look.x=.80-.24*one-.16*two+.07*fine+.06*dust-.10*pore-.14*rim; look.y=.6*two-.5*(1.-one)*(1.-two)+.1; look.w=1.-.3*rim;
   }
   // Lichen: grey and mustard crusts with a paler rim, on the older wood.
-  vec3 lp=c+(vec3(fuzz(c*1.1,24),fuzz(c*1.1+9.,24),fuzz(c*1.1+5.,24))-.5)*2.4; float l=many(vec3(lp.xy*.21,lp.z*.17)+40.,20)+.10*(fuzz(c*2.7,21)-.5)+.05*(fuzz(c*8.,22)-.5), crust=smoothstep(.655,.685,l)*smoothstep(.03,.09,R)*smoothstep(.25,.5,fuzz(c*4.,25)+.6*(l-.6)*6.), warts=(fuzz(c*6.5,23)-.5)*SEEN(.15); if(kind==7) crust*=smoothstep(.70,.74,l); if(kind!=4&&kind!=6) { h+=crust*(.5+.9*warts); look.z=crust*(.75+.5*warts); }
+  vec3 lp=c+(vec3(fuzz(c*1.1,24),fuzz(c*1.1+9.,24),fuzz(c*1.1+5.,24))-.5)*2.4; float l=many(vec3(lp.xy*.21,lp.z*.17)+40.,20)+.10*(fuzz(c*2.7,21)-.5)+.05*(fuzz(c*8.,22)-.5), crust=smoothstep(.655,.685,l)*smoothstep(.03,.09,R)*smoothstep(.25,.5,fuzz(c*4.,25)+.6*(l-.6)*6.), warts=(fuzz(c*6.5,23)-.5)*SEEN(.15); if(kind==7) crust*=smoothstep(.70,.74,l); if(kind!=4&&kind!=6&&kind!=9) { h+=crust*(.5+.9*warts); look.z=crust*(.75+.5*warts); }
   return h; }
 )";
     static constexpr const char* kRindVs=R"(
@@ -371,6 +392,38 @@ void main(){
   float h=rind(int(d_form.y),c,R,.004,look); q+=N*(h*.001*min(1.,R*9.)*in_);
   float T=w_turn[2].w, gust=(sin(T*.9+dot(F.xyz+w_eye.xyz,x)*.05)*.6+sin(T*.37+F.w*9.)*.5)*.5; q+=x*gust*M.x*.014*P.w*P.w;
   vP=q; vN=N; vUp=up; vU=vec4(U.xy,U.z,R); vTint=toned(M.y,d_form.z); vAo=vec2(U.w,M.z); { vec3 b=F.xyz; LIGHT(vP,up); } vec3 s=toScene(vP); gl_Position=w_clip*vec4(place(s),1.); }
+)";
+    // Bark with pictures of its own: their relief stands out as vertices, and where a texel grows larger than a pixel fibres, grains and pores go on inside it,
+    // laid in the plane of the picture. Their lattices repeat with the tile, so there is no seam round a trunk.
+    static constexpr const char* kOwnVs=R"(
+layout(location=0) in vec2 a_at; uniform highp sampler2D tex2,tex4;
+out vec3 vP; out vec3 vN; out vec3 vUp; out vec3 vTint; out vec4 vU; out vec2 vAo;
+vec4 near(int i){ return texelFetch(tex4,ivec2(i%512,i/512),0); }
+void main(){
+  int i=int(d_form.x)+gl_InstanceID*11; vec3 k=vec3(1.-a_at.x-a_at.y,a_at); vec4 P0=near(i), N0=near(i+1), U0=near(i+2), P1=near(i+3), N1=near(i+4), U1=near(i+5), P2=near(i+6), N2=near(i+7), U2=near(i+8), F=near(i+9), M=near(i+10);
+  vec4 P=P0*k.x+P1*k.y+P2*k.z, U=U0*k.x+U1*k.y+U2*k.z; vec3 N=normalize(N0.xyz*k.x+N1.xyz*k.y+N2.xyz*k.z); float R=N0.w*k.x+N1.w*k.y+N2.w*k.z, H=M.x;
+  vec3 q=P.xyz; q+=(N0.xyz*dot(P0.xyz-q,N0.xyz)*k.x+N1.xyz*dot(P1.xyz-q,N1.xyz)*k.y+N2.xyz*dot(P2.xyz-q,N2.xyz)*k.z)*.75;
+  vec3 up=normalize(F.xyz+w_eye.xyz), x, z; axes(up,F.w,x,z); float d=length(q), in_=smoothstep(0.,.35,1.-d/d_form.w), deep=min(d_view.y,R*.2);
+  q+=N*((textureLod(tex2,U.xy,1.5).b-.6)*deep*in_);
+  float T=w_turn[2].w, gust=(sin(T*.9+dot(F.xyz+w_eye.xyz,x)*.05)*.6+sin(T*.37+F.w*9.)*.5)*.5; q+=x*gust*H*.014*P.w*P.w;
+  vP=q; vN=N; vUp=up; vU=vec4(U.xy,deep,P.w*H); vTint=vec3(M.y); vAo=vec2(U.w,F.w); { vec3 b=F.xyz; LIGHT(vP,up); } vec3 s=toScene(vP); gl_Position=w_clip*vec4(place(s),1.); }
+)";
+    static constexpr const char* kOwnFs=R"(
+in vec4 vU; uniform sampler2D tex1,tex2;
+// Noise with n cells a tile.
+float woven(vec2 uv,vec2 n,int s){ vec2 p=uv*n, f=floor(p), u=p-f; ivec2 m=ivec2(n), a=ivec2(mod(f,n)), b=ivec2((a.x+1)%m.x,(a.y+1)%m.y); u*=u*(3.-2.*u); return mix(mix(dice(a,s),dice(ivec2(b.x,a.y),s),u.x),mix(dice(ivec2(a.x,b.y),s),dice(b,s),u.x),u.y); }
+vec3 framed(vec3 N,vec2 uv,vec2 m){ vec3 a=dFdx(vP), b=dFdy(vP); vec2 c=dFdx(uv), d=dFdy(uv); vec3 e=cross(b,N), f=cross(N,a), T=e*c.x+f*d.x, B=e*c.y+f*d.y; float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-30)); return normalize(T*(k*m.x)-B*(k*m.y)+N*sqrt(max(.05,1.-dot(m,m)))); }
+void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999)); if(d>d_form.w) discard; vec3 V=normalize(-vP), up=normalize(vUp), G=normalize(vN); if(dot(G,V)<-.2) G=-G;
+  vec2 uv=vU.xy; vec4 r=texture(tex2,uv); vec3 c=texture(tex1,uv).rgb, alb=c*(c*(c*.305306+.682171)+.012523); float cm=max(d_view.x*100.,1.), px=length(vec2(length(dFdx(vP)),length(dFdy(vP))))*75., low=smoothstep(.55,.15,r.b);      // centimetres
+  #define FINE(n,k) (1.-smoothstep(.22,.6,px*(n)/cm))*k
+  vec2 a=ceil(vec2(cm*3.4,cm*.42)), b=ceil(vec2(cm*8.,cm*2.6)), e=ceil(vec2(cm*24.)); vec2 bent=uv+(vec2(woven(uv,ceil(vec2(cm*1.7,cm*.8)),13),woven(uv,ceil(vec2(cm*1.3,cm*1.1)),15))-.5)*vec2(.8,1.1)/cm;     // bent, or the cells of the noise show as squares
+ 
+  float strand=(woven(bent,a,3)-.5)*FINE(a.x,1.), hair=(woven(bent,b,5)-.5)*FINE(b.x,1.), grain_=(woven(uv,e,7)-.5)*FINE(e.x,1.), flake=woven(bent,ceil(vec2(cm*1.1,cm*.55)),9), step_=(smoothstep(0.,.13,abs(flake-.5))-.75)*FINE(cm*5.,1.), pore=smoothstep(.76,.90,woven(bent,ceil(vec2(cm*2.2,cm*1.5)),11))*FINE(cm*2.2,1.), rich=clamp(vU.z/.012,.12,1.);
+  vec3 N=raised(framed(G,uv,r.xy*2.00787-1.00787),(rich*(1.5*strand+.75*step_)+.55*hair*(.4+.6*rich)+.16*grain_-.7*pore*rich)*.001);
+  alb*=vTint*clamp(1.+.55*strand*rich+.40*hair+.34*grain_+.22*step_*rich-.35*pore*rich,.3,1.8); alb=white(alb,N,up,.7);
+  float mu=dot(up,w_sun.xyz), ao=(.2+.8*clamp(vAo.x,0.,1.))*mix(1.,mix(1.,.45,low),rich), nl=dot(N,w_sun.xyz), sh=sunShade(toScene(vP),toScene(G)/w_turn[0].w)*mix(1.,smoothstep(-.1,.5,r.b+nl*.5),.6*rich), rough=clamp(r.a+.15*hair,.2,1.);
+  float dark=1.8*ownDark(mu,d_view.z); vec3 own=vec3(0.); if(dark>0.) own=lifeOf(vAo.y)*dark*(lifeTone(.80+.2*fract(vAo.y*5.3))*low*(.25+1.9*exp(-max(vU.w,0.)*.35))+alb*lifeTone(.4)*.7);
+  put(alb*(vSun*max(nl,0.)*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.3)+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.5+own); }
 )";
     static constexpr const char* kRindFs=R"(
 in vec4 vU;

@@ -10,6 +10,7 @@
 #include "../planet/Tracks.h"
 #include "../planet/VentPlaces.h"
 #include "Keel.h"
+#include "Grown.h"
 #include "Made.h"
 #include "Meadow.h"
 #include "MossBed.h"
@@ -168,6 +169,15 @@ EMSCRIPTEN_KEEPALIVE made::Whole* world_creature(const char* json, int length, i
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_creature_part(const made::Whole* o, int which) { return which==0 ? reinterpret_cast<const std::uint8_t*>(o->glb.data()) : which==1 ? o->skin.colour.data() : which==2 ? o->skin.normal.data() : o->skin.orm.data(); }
 EMSCRIPTEN_KEEPALIVE int world_creature_size(const made::Whole* o, int which) { return int(which==0 ? o->glb.size() : o->skin.colour.size()); }
 EMSCRIPTEN_KEEPALIVE void world_creature_drop(made::Whole* o) { delete o; }
+/// Plant `number` of the list of a planet (planet/Herbs.h) whole, for the forest: `size` pixels to a side of its leaves, so many individuals. 0: there is none.
+EMSCRIPTEN_KEEPALIVE world::Grown* world_plant(const char* json, int length, int number, int size, int variants) {
+    const auto all=planet::herbs(planet::Json({json,std::size_t(length)})); return number>=0 && number<int(all.size()) ? world::grown(all[std::size_t(number)].genome,world::sideOf(all[std::size_t(number)].tallM,size),variants).release() : nullptr;
+}
+/// Its parts, world::Grown::kParts of them: the model, then the pictures of leaves and rind, side x side x 4 bytes.
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_plant_part(const world::Grown* o, int which) { return o->part(which); }
+EMSCRIPTEN_KEEPALIVE int world_plant_size(const world::Grown* o, int which) { return o->size(which); }
+EMSCRIPTEN_KEEPALIVE int world_plant_side(const world::Grown* o, int which) { return o->side(which); }
+EMSCRIPTEN_KEEPALIVE void world_plant_drop(world::Grown* o) { delete o; }
 /// Its maps are not needed any more; the number stays taken.
 EMSCRIPTEN_KEEPALIVE void world_close(int body) { bodies[std::size_t(body)].reset(); if (std::size_t(body)<heightsOf.size()) heightsOf[std::size_t(body)].reset(); if (std::size_t(body)<lolaOf.size()) lolaOf[std::size_t(body)].reset(); }
 /// A small body: its entry of bodies.json, shape.bin in the place of the relief and one picture, the color.

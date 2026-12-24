@@ -4,6 +4,7 @@
 #include "Graded.h"
 #include "EarthPatches.h"
 #include "Ground.h"
+#include "Herbs.h"
 #include "Json.h"
 #include "Moonlet.h"
 #include "Plumes.h"
@@ -73,7 +74,9 @@ std::unique_ptr<Surface> open(Maps m) {
     l.soil=g.color("ground.soil",l.soil); l.rock=g.color("ground.rock",l.rock); l.sand=g.color("ground.sand",l.sand);
     l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit"); l.mat=g.word("plants.ground.habit")=="mat";
     if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{});
-        l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth,g.number("plants.canopy.agoMa",0)); l.wood.glade=g.number("glade",0); }
+        const auto stem=g.word("plants.canopy.stem"), flora=g.word("plants.canopy.flora");
+        l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth,g.number("plants.canopy.agoMa",0),{l.gravityG,g.number("surfaceC",15),l.rainMm,l.pressurePa,stem,flora}); l.wood.glade=g.number("glade",0);
+        if (flourishes(g)) { settle(l.wood,herbs(g),{}); if (l.wood.own) l.leaf={l.wood.leaf[0],l.wood.leaf[1],l.wood.leaf[2]}; } }
     l.herb=g.color("plants.ground.leafColor",l.leaf);
     Fields f;
     f.width=m.width;
