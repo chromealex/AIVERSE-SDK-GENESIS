@@ -308,6 +308,14 @@ public:
         const Vec mid=turned(was,{0,1,0},std::atan2(-now.z,now.x)-std::atan2(-was.z,was.x)), axis=cross(mid,now); const double s=length(axis); if (s>1e-9) v=turned(v,axis*(1/s),std::atan2(s,dot(mid,now)));
         return ax.out(v);
     }
+    /// Light on level ground at a place of a body (its axes), of what its first star gives there from straight above: all its suns, less what an eclipse takes.
+    double lightAt(int body, Vec dir) const {
+        const int first=sunOf(body); const Vec up=space.axes(body,jd).out(dir), to=up*(space.bodies[std::size_t(body)].radius+2); const double own=shinesAs(space.bodies[std::size_t(first)],std::max(length(space.from(body,first,jd)),1.)); double sum=0;
+        const auto add=[&](int k, Vec way, double gives) { if (const double high=dot(way,up); high>0) sum+=high*gives*eclipsed(body,k,to).share; };
+        add(first,starward(body,first),1);
+        if (Suns::many) for (int k=0;k<int(space.bodies.size());++k) if (space.bodies[std::size_t(k)].more && space.root(k)==space.root(body)) add(k,starwardOther(body,k,first),shinesAs(space.bodies[std::size_t(k)],std::max(length(space.from(body,k,jd)),1.))/own);
+        return sum;
+    }
     /// Several suns over one ground (Suns.h). A system that has them is about to come: shaders and maps of shadows that know of them.
     SunShade shadeMore_[Suns::kMost]{SunShade(renderer,true),SunShade(renderer,true)};
     void suns(int many) {
@@ -885,6 +893,7 @@ public:
         const Vec look=soon ? landing.dir : here && course.body()==near && !dive.on() ? normalize(course.spot().direction) : dir;
         if (here && soon && length(dir-landing.dir)*R<landing.distance*1.5+2000) landing.body=-1;
         const double sharp=2*std::tan(camera.fovY*.5)/std::max(1,dev->framebufferHeight());
+        rules.light=[this,b](Vec d) { return lightAt(b,d); };
         const auto& list=rules.step(here ? dir : look,look,here ? altitude : soon ? Fauna::kReady*.9 : 1e9,dt,[&](Vec d, double& h) { return ground.height(b,d,R,h); },sharp);
         // Put down at once, not flown: the ground is still being drawn, and the animals may come with it.
         herd->settling(seconds-cut_<12 && (share<.97 || seconds-cut_<3));

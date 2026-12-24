@@ -25,6 +25,7 @@ public:
         float tone=1;
         double sight=2600;                                      // metres, by the picture's pixels
         bool flaps=false;                                       // a flyer that never glides: pairs and small flocks in straight lines with wide turns, not circles
+        bool dark=false;                                        // keeps under the ground while a sun lights the place
         bool hunts=false;                                       // alone or in twos, and does not graze
         int beast=-1;                                           // Herd::kind(), -1 until the model is here
         double glade=0, spread=0;                               // metres: a grove of what cannot walk, a ring round the open place where a herd may stand
@@ -59,6 +60,8 @@ public:
     void set(double radius, std::uint32_t seed, std::vector<Kind> kinds) {
         radius_=radius; seed_=seed; kinds_=std::move(kinds); level_=faunaLevel(radius); cells_.clear(); near_.clear(); seek_={}; out_.clear();
     }
+    /// How much light falls on a place, of a clear noon; without it nobody of the dark comes out.
+    std::function<double(Vec)> light;
     bool any() const { return !kinds_.empty(); }
     Kind& kind(int i) { return kinds_[std::size_t(i)]; }
     int kinds() const { return int(kinds_.size()); }
@@ -75,13 +78,15 @@ public:
             const Kind& k=kinds_[std::size_t(h->kind)]; if (h->far>std::max(k.sight,h->guests<0 ? 0 : kinds_[std::size_t(h->guests)].sight)+300) continue;       // only made ready
             h->owed+=std::min(dt,.1); if (h->far>kNear && (frame_+h->turn)%6) dt=0; else dt=std::exchange(h->owed,0.0);
             if (dt>0) { if (k.flies()) soar(*h,k,dt); else if (!k.rooted()) live(*h,dt); }
+            if (k.dark) { const double open=light && light(h->dir)<.03 ? 1 : 0; h->out=h->out<0 ? open : std::clamp(h->out+(open>.5 ? pace/8 : -pace/5),0.0,1.0); if (h->out<=0) continue; }
             double base=h->base; if (height(h->dir,base)) h->base=base;
             for (const One& m:h->all) {
                 const int model=modelOf(m); if (model<0) continue;
                 Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.rooted=k.rooted(); b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
                 if (k.rooted()) {       // a grove is seen less far than its height would let it: there each body grows out of the ground at its own distance, none springs up
                     const double end=k.sight*(.62+.38*double(m.id*2654435761u>>8&1023)/1023), w=std::clamp((end-h->far)/(k.sight*.3),0.0,1.0); if (w<.02) continue; b.size*=float(w*w*(3-2*w)); }
-                if (k.flies()) { double under=h->base; height(b.dir,under); b.lift=std::max(1.5,h->base+m.lift-under); }     // a level flight over uneven ground
+                if (k.flies()) { double under=h->base; height(b.dir,under); b.lift=std::max(1.5,h->base+m.lift-under); if (h->out>=0 && h->out<1) b.lift=b.lift*h->out*h->out-k.tall*(1-h->out); }     // a level flight over uneven ground
+                if (!k.flies() && h->out>=0 && h->out<1) b.lift=-k.tall*1.1*(1-h->out);      // out of the ground, and back under it
                 out_.push_back(b);
             }
         }
@@ -91,7 +96,7 @@ public:
     /// Kinds in sight, for their models to be fetched.
     std::vector<int> present() const { std::vector<int> v; for (const auto* h:near_) for (int k:{h->kind,h->guests}) if (k>=0 && std::find(v.begin(),v.end(),k)==v.end()) v.push_back(k); return v; }
     std::vector<Near> herds() const {
-        std::vector<Near> v; for (const auto* h:near_) for (int who:{h->kind,h->guests}) { if (who<0) continue; const Kind& k=kinds_[std::size_t(who)]; if (h->far>(k.rooted() ? k.spread*2 : 2600)) continue; double x=0, y=0, up=0, n=0; for (const auto& m:h->all) { if (m.kind!=who) continue; x+=m.x; y+=m.y; up=std::max(up,m.lift); ++n; }
+        std::vector<Near> v; for (const auto* h:near_) for (int who:{h->kind,h->guests}) { if (who<0 || h->out==0 || (h->out<0 && kinds_[std::size_t(who)].dark)) continue; const Kind& k=kinds_[std::size_t(who)]; if (h->far>(k.rooted() ? k.spread*2 : 2600)) continue; double x=0, y=0, up=0, n=0; for (const auto& m:h->all) { if (m.kind!=who) continue; x+=m.x; y+=m.y; up=std::max(up,m.lift); ++n; }
             if (n>0) v.push_back({who,int(n),h->far,at(*h,x/n,y/n),h->base+up+k.tall*1.15}); } return v;
     }
 
@@ -128,7 +133,7 @@ public:
 
 private:
     struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; };
-    struct Flock { double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1; std::uint32_t dice=1, turn=0; std::vector<One> all;
+    struct Flock { double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all;
         double roll() { dice^=dice<<13; dice^=dice>>17; dice^=dice<<5; return double(dice>>8)/16777216.0; } };
     struct Cell { bool here=false; std::uint64_t seen=0; std::unique_ptr<Flock> flocks[3]; };
     struct Place { planet::Tile tile; double far=0; };

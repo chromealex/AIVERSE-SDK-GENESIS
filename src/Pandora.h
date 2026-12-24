@@ -15,7 +15,7 @@ inline std::vector<Species> pandora(const Input& in) {
     /// T: the length of the trunk; everything else is a share of it.
     const auto beast=[&](const char* name, const char* line, Way way, double T, double wide, double deep, double hip, double kg) -> Species& {
         all.emplace_back(); Species& s=all.back(); Genome& c=s.genome; s.name=name; s.line=line; s.way=way; s.massKg=kg; s.hunts=way==Way::hunter || way==Way::stalker; c.seed=in.seed^(0x9e3779b97f4a7c15ull*std::uint64_t(all.size()+40));
-        c.gravity=g9; c.legs=3; c.eyes=4; c.yoke=1; c.trunk=T; c.wide=T*wide; c.deep=T*deep; c.hip=T*hip; c.cover=Cover::skin; c.gloss=.42; c.glow=.9; c.level=true; c.pillar=.6; c.speed=.36*std::sqrt(g9*c.hip); s.warm={-20,60}; s.cover={0,1}; s.trees={0,1}; return s; };
+        c.gravity=g9; c.legs=3; c.eyes=4; c.yoke=1; c.trunk=T; c.wide=T*wide; c.deep=T*deep; c.hip=T*hip; c.cover=Cover::skin; c.gloss=.42; c.wrinkle=.30; c.glow=.9; c.level=true; c.pillar=.6; c.speed=.36*std::sqrt(g9*c.hip); s.warm={-20,60}; s.cover={0,1}; s.trees={0,1}; return s; };
     const auto colours=[](Genome& c, V base, V belly, V mark, V accent, Marks m, double contrast) { c.base=base; c.belly=belly; c.mark=mark; c.accent=accent; c.marks=m; c.contrast=contrast; };
     /// One that flies: four wings by default, the rear ones smaller; span: of both front wings.
     const auto wings=[&](Species& s, double span, double chord, double low, double top, double speed) { Genome& c=s.genome; c.plan=Plan::flyer; c.wings=2; c.legs=1; c.yoke=0; c.span=span/2; c.chord=chord; c.hip=c.trunk*.62; c.thick=c.trunk*.05; c.speed=speed; c.level=false; s.low=low; s.top=top; };
