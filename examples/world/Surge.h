@@ -350,11 +350,14 @@ void main(){ vec3 d=normalize(vRay), up=sZ.xyz; float ds=dot(d,sX.xyz), dy=dot(d
     // then the slope, white the crest, the foam it leaves. Where they are is what crest() says.
     static constexpr const char* kFar=R"(
 in vec3 vRay; layout(location=0) out vec4 o;
+// The angle to the last bits of a float (Cephes, atanf): that of some cards is out by a kilometre on a planet, and edges turn into steps.
+float arc(float y,float x){ float a=abs(x), b=abs(y), t=min(a,b)/max(max(a,b),1e-30), first=0.; if(t>.41421356){ t=(t-1.)/(t+1.); first=.78539816; } float z=t*t;
+  float r=first+t+t*z*(((8.05374450e-2*z-1.38776856e-1)*z+1.99777106e-1)*z-3.33329492e-1); if(b>a) r=1.57079633-r; if(x<0.) r=3.14159265-r; return y<0.?-r:r; }
 void main(){ vec3 d=normalize(vRay), eye=vec3(0.,sRidge.x,0.); float R=sX.w, b=dot(d,sColumns[5].xyz)*sRidge.x, c0=(sRidge.x-R)*(sRidge.x+R), q=b*b-c0; if(q<0.||b>0.) discard; float t=c0/(-b+sqrt(q));
-  float E=dot(d,sColumns[3].xyz)*t, N=dot(d,sColumns[4].xyz)*t, U=dot(d,sColumns[5].xyz)*t, z=sRidge.z+N, across=sqrt(max(R*R-z*z,1.)), lat=asin(clamp(z/R,-1.,1.)), Y=lat*R; if(abs(lat)>1.26) discard;
+  float E=dot(d,sColumns[3].xyz)*t, N=dot(d,sColumns[4].xyz)*t, U=dot(d,sColumns[5].xyz)*t, z=sRidge.z+N, across=sqrt(max(R*R-z*z,1.)), lat=arc(z,across), Y=lat*R; if(abs(lat)>1.26) discard;
   vec3 n=normalize(sColumns[5].xyz*(sRidge.x+U-0.)+(d*t-sColumns[5].xyz*U)); 
   // the axis of the planet, the east at the eye and the third one: the longitude from that of the eye
-  vec3 pole=sColumns[4].xyz, side=sColumns[3].xyz, front=normalize(cross(side,pole)); vec3 P=sColumns[5].xyz*sRidge.x+d*t; float lon=atan(dot(P,side),dot(P,front)), cl=cos(lat);
+  vec3 pole=sColumns[4].xyz, side=sColumns[3].xyz, front=normalize(cross(side,pole)); vec3 P=sColumns[5].xyz*sRidge.x+d*t; float lon=arc(dot(P,side),dot(P,front)), cl=cos(lat);
   float x=sColumns[3].w+lon*sColumns[4].w; x=fract(x+.5)-.5; float s=x/sColumns[4].w*R*cl, mu=max(-dot(d,n),.08), px=t*sForm.w, wide=px/mix(1.,mu,min(abs(dot(d,normalize(cross(pole,n)))),1.));
   float wave0=floor(sColumns[3].w+lon*sColumns[4].w+.5); s-=1500.*sin(Y/47000.)+(waveAside(Y)-1500.*sin(Y/47000.))*smoothstep(1500.,300.,wide)+wide*.8*sin(Y/(wide*90.)+wave0*2.4)*smoothstep(300.,1500.,wide);
   float gap=R*cl/sColumns[4].w, w=max(1.,wide*.8/700.), T=waveTall(Y)/sForm.x; w=min(w,gap/26000.); if(T<.02) discard;
