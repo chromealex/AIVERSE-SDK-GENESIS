@@ -160,7 +160,7 @@ vec4 air(vec3 e){ return vec4(COOL*.05,260.); }
 inline constexpr const char* kDuctLook=R"(
 const vec3 JOIN=vec3(168.,0.,0.), HOT=vec3(1.,.50,.20);
 bool inWay(vec3 p){ return p.x>91.&&length(p.yz-vec2(4.,0.))<9.1; }
-vec4 ductAt(float x){ return x<21.5?vec4(1.,1.,2.,.07):x<56.?vec4(1.4,2.6,4.,.22):vec4(3.4,5.2,8.,.5); }      // height of the middle, how wide, how far apart the ribs, how deep
+vec4 ductAt(float x){ return x<19.9?vec4(1.,1.,2.,.07):x<51.9?vec4(1.4,2.6,4.,.22):vec4(3.4,5.2,8.,.5); }      // height of the middle, how wide, how far apart the ribs, how deep
 Look lookAt(vec3 p,vec3 n,float px){
   if(inWay(p)) return wayLook(p+JOIN,n,px); vec4 u=ductAt(p.x); Look m; m.shine=vec3(0.); m.gloss=.12; m.bend=vec2(0.); m.sheen=.30; m.sharp=34.; vec2 z=p.yz-vec2(u.x,0.); float r=length(z), t=atan(z.y,z.x), e=every(p.x-u.z*.5,u.z); vec2 q=vec2(p.x,t*u.y);
   if(abs(n.x)>.7){ float ring=abs(r-u.y-.25); m.color=vec3(.17,.175,.185)*(1.+.5*worn(p.zy*2.,px*2.,171)); vec2 k=plates(vec2(t*2.,r),vec2(.785,.6),px,172); m.color*=(1.+.5*k.x)*(1.-.6*k.y); if(p.x>1.) m.shine=COOL*mark(ring,.05*u.y,px)*.8; return m; }
