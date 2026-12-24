@@ -59,8 +59,8 @@ const PLACES = {
     ours: 'Поперечник взят из справочника по фильму, масса подобрана, облака и ветры посчитаны. Голубой цвет задан по фильму.' },
   'film-pandora': { name: 'Пандора', sub: 'луна, которая светится', line: 'Лесная луна газового гиганта, где ночью светится всё живое',
     told: 'Луна в джунглях, где тяжесть меньше земной, а без маски человек теряет сознание. Днём над лесом висит гигант, ночью светятся деревья, трава и земля.',
-    ours: 'Климат, моря и горы посчитаны, дождей задано больше, чем вышло, иначе джунгли не выросли бы. Светящиеся растения придуманы нами, цвет их света взят у земных грибов и морской живности. Животные взяты из фильма: при таком количестве углекислого газа расчёт остановился на растениях. Летающие острова выдуманы: формы их наши, а держать скалу в тёплом воздухе нечему.',
-    facts: [['Дышать', 'нельзя', 'Углекислого газа 18 %, человек теряет сознание за минуты'], ['Гигант в небе', 'в 35 раз шире Луны', 'Он всегда висит на одном месте'], ['Затмение', 'каждый полдень, 2,3 часа', 'Гигант закрывает звезду'], ['Второе солнце', 'ночью светло, как в сумерки', 'Альфа Центавра B даёт 250 люкс, в 400 раз меньше дневного света. С орбиты её свет усилен в 70 раз: рядом с днём глаз его не увидел бы'], ['Приливы', 'до 25 м', 'Гигант тянет море, расчёт для открытой воды'], ['Свет леса', 'как от тусклого экрана телефона', 'На него растения тратят 1–3 % своей энергии, оценка наша. С орбиты он усилен: рядом с днём глаз его не увидел бы'], ['Летающие острова', 'выдумка', 'В фильме их держит сверхпроводник в магнитном поле. Известные сверхпроводники работают только на сильном холоде, а поле нужно в десятки тысяч раз сильнее земного']], go: [['glow', 'Светящийся лес'], ['grove', 'Поляна фонарников'], ['seeds', 'Светящиеся семена'], ['isles', 'Летающие острова'], ['noon', 'Затмение в полдень'], ['giant', 'Полифем в небе']] },
+    ours: 'Климат, моря и горы посчитаны, дождей задано больше, чем вышло, иначе джунгли не выросли бы. Светящиеся растения придуманы нами, цвет их света взят у земных грибов и морской живности. Животные взяты из фильма: при таком количестве углекислого газа расчёт остановился на растениях. Край летающих гор, каменных столбов и арок шириной около 170 км выдуман: формы наши, а держать скалу в тёплом воздухе нечему.',
+    facts: [['Дышать', 'нельзя', 'Углекислого газа 18 %, человек теряет сознание за минуты'], ['Гигант в небе', 'в 35 раз шире Луны', 'Он всегда висит на одном месте'], ['Затмение', 'каждый полдень, 2,3 часа', 'Гигант закрывает звезду'], ['Второе солнце', 'ночью светло, как в сумерки', 'Альфа Центавра B даёт 250 люкс, в 400 раз меньше дневного света. С орбиты её свет усилен в 70 раз: рядом с днём глаз его не увидел бы'], ['Приливы', 'до 25 м', 'Гигант тянет море, расчёт для открытой воды'], ['Свет леса', 'как от тусклого экрана телефона', 'На него растения тратят 1–3 % своей энергии, оценка наша. С орбиты он усилен: рядом с днём глаз его не увидел бы'], ['Летающие острова', 'выдумка', 'В фильме их держит сверхпроводник в магнитном поле. Известные сверхпроводники работают только на сильном холоде, а поле нужно в десятки тысяч раз сильнее земного']], go: [['glow', 'Светящийся лес'], ['grove', 'Поляна фонарников'], ['seeds', 'Светящиеся семена'], ['isles', 'Летающие острова'], ['drift', 'Среди парящих гор'], ['arches', 'Каменные арки'], ['noon', 'Затмение в полдень'], ['giant', 'Полифем в небе']] },
   'film-tatoo-1': { name: 'Тату I', sub: 'первое солнце Татуина', line: 'Два солнца, вокруг которых ходит пустынная планета',
     told: 'Над Татуином висят два солнца, желтоватое и красноватое, и вечером они садятся одно за другим. Справочники по фильму зовут их Тату I и Тату II.',
     ours: 'Массы, яркость и расстояние между солнцами выбраны нами. Друг друга они обходят за 11 суток, а планета ходит вокруг обоих. Ближе 0,31 а. е. её орбита не удержалась бы, но Татуин втрое дальше. Настоящие планеты у двух солнц известны, первой нашли Kepler-16 b.',
@@ -188,6 +188,8 @@ window.GenesisFilms = async o => {
   }
   // Pandora: its giant stands over longitude 0 for ever. Places: a glade in a wood on the other side, the shore from where the giant is seen a third of the way up.
   const GLOW = { lat: 23.999661, lon: -140.001054 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 118, heading: 95 }, ISLES = [14.7888, -40.1904];
+  // In the land of floating rocks round that gorge (examples/planet/IsleLand.h), the star low behind: rings of rock one after another; from the ground up into a crowd of mountains.
+  const LAND = { arches: { lat: 14.7435, lon: -40.392, distance: 6000, tilt: 80, heading: 121 }, drift: { lat: 14.8165, lon: -40.3135, distance: 1000, tilt: 112, heading: 0 } };
   // To the next noon of longitude 0, when the giant covers the star, a day there is 1.911 of ours: it grows dark over the wood, and the wood begins to shine. The real moment comes back when one leaves.
   function noon(v) {
     v.sunOver(null); requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -220,13 +222,14 @@ window.GenesisFilms = async o => {
     if (k === 'run') v.go({ lat: 24, lon: 90, heading: 0, distance: 170, tilt: 80 });
     if (k === 'dish') v.go({ lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 });
     // Pandora keeps one side to its giant. There the nights are lit by it, so the wood shines on the other side; and at every noon under the giant, when it covers the star.
-    if (k === 'glow' || k === 'grove' || k === 'seeds' || k === 'giant' || k === 'isles') shone = v;
+    if (k === 'glow' || k === 'grove' || k === 'seeds' || k === 'giant' || k === 'isles' || LAND[k]) shone = v;
     if (k === 'glow' || k === 'grove') { v.sunOver(0, 25); if (k === 'glow') v.go({ ...GLOW, distance: 15.4, tilt: 84 }); else if (v.fauna) v.fauna.find('pandora.lantern', GLOW).then(h => { if (h && at && at.world.id === 'film-pandora') v.go({ lat: h.lat, lon: h.lon, distance: Math.max(h.distance, 11), tilt: h.tilt }); }); }
     // Its seeds that drift in the dark, near the same glade; the file is the tenth of src/Pandora.h.
     if (k === 'seeds') { v.sunOver(0, 25); v.go({ ...GLOW, distance: 15.4, tilt: 84 }); if (v.fauna) v.fauna.find('gen:film-pandora:10', GLOW).then(h => { if (h && at && at.world.id === 'film-pandora' ) v.go({ lat: h.lat, lon: h.lon, distance: 6, tilt: 88 }); }); }
     if (k === 'giant') { v.sunOver(6, GIANT.lon - 87); v.go(GIANT); }
     // Along the gorge of the islands (`isles` in its numbers), 1250 m over its floor, over the back of the largest, the star behind. The day there is cloudy, and a grey sky takes their shape away.
     if (k === 'isles') { v.sunOver(10, -95); v.go({ lat: ISLES[0], lon: ISLES[1], distance: 12000, tilt: 84, heading: 95 }); hold(v, ++trip, at.world.id, ISLES, 'clear'); }
+    if (LAND[k] && at.world.id === 'film-pandora') { v.sunOver(10, -95); v.go(LAND[k]); hold(v, ++trip, at.world.id, [LAND[k].lat, LAND[k].lon], 'clear'); }
     if (k === 'noon') noon(v);
     // Tatooine: places of examples/planet/Vistas.h with the suns where the picture is best; a storm goes when another place is chosen.
     const spot = SPOTS[k];
