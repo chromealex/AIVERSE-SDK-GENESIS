@@ -1849,6 +1849,7 @@ GENESIS_LANG({
 "Нужен браузер с WebGL 2.":"Se necesita un navegador con WebGL 2.",
 "Браузер отключил страницу от видеокарты: ей не хватило памяти или сбился драйвер.":"El navegador desconectó la página de la tarjeta gráfica: le faltó memoria o falló el controlador.",
 "Не хватило памяти. Закройте лишние вкладки и попробуйте ещё раз.":"Falta memoria. Cierre algunas pestañas e inténtelo de nuevo.",
+"Браузер не даёт странице видеокарту. Наберите в адресной строке {address} и нажмите Enter: он перезапустится целиком и вернёт вкладки. Закрыть окно мало, браузер часто остаётся работать в фоне. Если не помогло, включите в настройках аппаратное ускорение.":"El navegador no deja que la página use la tarjeta gráfica. Escriba {address} en la barra de direcciones y pulse Intro: se reiniciará por completo y recuperará las pestañas. No basta con cerrar la ventana, el navegador suele seguir funcionando en segundo plano. Si no ayuda, active la aceleración por hardware en los ajustes.",
 "Браузер не даёт странице видеокарту. Перезапустите его и проверьте, что в настройках включено аппаратное ускорение.":"El navegador no deja que la página use la tarjeta gráfica. Reinícielo y compruebe que la aceleración por hardware está activada.",
 "Код: {code}":"Código: {code}",
 "Центр Галактики":"Centro de la Galaxia",
