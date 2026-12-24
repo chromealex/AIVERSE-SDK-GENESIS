@@ -167,7 +167,7 @@ air.addEventListener('pointermove', e => { const p = down.get(e.pointerId); if (
   if (down.size === 2) { const g = gap(); if (g > 8 && apart > 8) touch(0, 0, clamp(apart / g, .7, 1.4)); apart = g; } else if (down.size === 1) touch(dx / h, dy / h); });
 for (const n of ['pointerup', 'pointercancel']) air.addEventListener(n, e => { down.delete(e.pointerId); if (n === 'pointercancel') dragged = true; });
 air.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); touch(0, 0, Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 16 : 1), -120, 120) * (e.ctrlKey ? .008 : .0022))); }, { passive: false });
-air.addEventListener('click', () => { if (dragged) dragged = false; else play(!playing); });
+air.addEventListener('click', () => { if (dragged) return void (dragged = false); if (playing && performance.now() - hushed < 700) return void (hushed = -1e9); play(!playing); });
 new ResizeObserver(() => el.style.setProperty('--deck', el.clientHeight - $('.deck').offsetTop + 'px')).observe($('.deck'));      // the words «Powered by» stand right above it
 input.addEventListener('input', () => { play(false); seek(input.value / 100); });
 input.addEventListener('change', () => { if (s < 2.5) preface(); });
