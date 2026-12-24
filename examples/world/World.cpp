@@ -928,6 +928,14 @@ public:
         return o;
     }
 
+    /// Who is near under water, a line each: name, Latin name, metres, place in the picture (-1: behind), why a made kind is so, 1 when it is of a film.
+    std::string swimmers() const {
+        std::string o; if (!undersea || !submerged || views.empty()) return o;
+        const auto v=camera.view(); const auto& f=views[std::size_t(dive.body())].frame; const double th=std::tan(camera.fovY*.5), asp=double(f.width)/f.height;
+        for (const auto& q:undersea->life().seen()) { const float3 c=v.transformPoint(f.toScene(f.eye+q.top)); const bool ahead=c.z<0; const auto& k=*q.kind;
+            o+=k.name+"\t"+k.latin+"\t"+std::to_string(q.distance)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\t"+k.line+"\t"+(k.film ? "1" : "0")+"\n"; }
+        return o;
+    }
     /// In the air of a giant: a hand turns the eyes there, for there is nothing to pull.
     bool aloft() const { return giant && !course.flying() && !dive.on() && !raft.on() && !craftAt(course.body()) && giant->deep(course.body()) && over<1.5e5*giant->unit(course.body()); }
     /// Metres over the level of 1 bar of a giant, below zero in its depths.
@@ -2912,10 +2920,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_under() {
 }
 /// Who swims and grows near by, the nearest first: name, Latin name or id, metres; a line each.
 EMSCRIPTEN_KEEPALIVE const char* world_near() {
-    static std::string o; o.clear(); if (!app->undersea || !app->submerged) return o.c_str();
-    const auto v=app->camera.view(); const auto& f=app->views[std::size_t(app->dive.body())].frame; const double th=std::tan(app->camera.fovY*.5), asp=double(f.width)/f.height;
-    for (const auto& q:app->undersea->life().seen()) { const float3 c=v.transformPoint(f.toScene(f.eye+q.top)); const bool ahead=c.z<0;
-        o+=q.kind->name+"\t"+q.kind->latin+"\t"+std::to_string(q.distance)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+app->camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+app->camera.lensShift.y) : -1.)+"\t"+q.kind->line+"\t"+(q.kind->film ? "1" : "0")+"\n"; }
+    static std::string o; o=app->swimmers();
     return o.c_str();
 }
 /// Share of the sides of the picture that is drawn now. fix: hold it at that, for measurements; 0: by itself; below 0: only ask.
