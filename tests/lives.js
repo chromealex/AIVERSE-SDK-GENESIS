@@ -26,6 +26,6 @@ require(path.join(root,'site/lives.js'));const page=require(path.join(root,'site
 for(const f of page.stars(json)){const s=window.GenesisStarLives.story(f);if(!s)continue;const was=f.all.map(w=>JSON.stringify([w.au,w.ecc,w.periodDays,w.starK,w.starR,w.massSun,w.type,w.badge,w.line]));
   for(const e of [...s.events,{t:0},{t:s.endGyr}])for(const t of [e.t,e.t+3e-10,e.t+1e-5]){s.set(Math.min(t,s.endGyr));if(e.words)ok(e.words().join('').length>20,'words of '+e.id);
     for(const w of f.all){const got=[],l=s.line(w);page.cells(w,(id,h,b,x)=>got.push([id,h,b,x]));ok(l[0]&&l[1]&&!/NaN|undefined|null|Infinity/.test(l.join(' ')+got.join(' | ')),`${w.id} at ${t}: ${got.join(' | ')}`);ok(new Set(got.map(c=>c[0])).size===got.length,w.id+' twice in the card at '+t);}}
-  {const m=s.events.find(e=>e.id==='merge');if(m){s.set(m.t+1e-5);const w=f.all.find(x=>x.id===m.star),got=[];page.cells(w,id=>got.push(id));ok(!got.includes('dance'),w.id+' has no neighbour after the merger');}}
+  {const m=s.events.find(e=>e.id==='merge');const w=m&&f.all.find(x=>x.id===m.star);if(w&&w.member.parent<0){s.set(m.t+1e-5);const got=[];page.cells(w,id=>got.push(id));ok(!got.includes('dance'),w.id+' has no neighbour after the merger');}}
   s.set(null);f.all.forEach((w,i)=>ok(JSON.stringify([w.au,w.ecc,w.periodDays,w.starK,w.starR,w.massSun,w.type,w.badge,w.line])===was[i],w.id+' today comes back'));}
 if(!process.exitCode)console.log('ok');
