@@ -10,10 +10,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: msedge, tour: 'venus@8:13.165:32.12 wait@20 still@240 wait@60 rate@86400 rate@1 venus' }
-          - { browser: chrome, tour: 'mars@5 wait@20 still@240 wait@60 moon@5 wait@60' }
-          - { browser: chrome, tour: 'earth@30 wait@30 still@300 wait@90 earth@3 wait@60' }
-          - { browser: msedge, tour: 'earth@30 wait@30 still@300 wait@90 earth@3 wait@60' }
+          - { browser: msedge, tour: 'venus@8:13.165:32.12 wait@20 still@25 ' }
+          - { browser: msedge, tour: 'moon@5 wait@20 still@25 ' }
     steps:
       - uses: actions/checkout@v4
         with: { path: tools, sparse-checkout: tools/bench }
