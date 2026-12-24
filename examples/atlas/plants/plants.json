@@ -15,5 +15,14 @@
   "chestnut": {"leaves": "leaves-park", "relief": "leaves-park-relief", "bark": "bark-oak"},
   "poplar": {"leaves": "leaves-yard", "relief": "leaves-yard-relief", "bark": "bark-oak"},
   "silver-birch": {"leaves": "leaves-yard", "relief": "leaves-yard-relief", "bark": "bark-birch"},
-  "blue-spruce": {"leaves": "leaves-yard", "relief": "leaves-yard-relief", "bark": "bark-spruce"}
+  "blue-spruce": {"leaves": "leaves-yard", "relief": "leaves-yard-relief", "bark": "bark-spruce"},
+  "terrace": {"leaves": "leaves-terrace", "relief": "leaves-terrace-relief", "bark": "bark-smooth"},
+  "skyroof": {"leaves": "leaves-skyroof", "relief": "leaves-skyroof-relief", "bark": "bark-smooth"},
+  "veil": {"leaves": "leaves-veil", "relief": "leaves-veil-relief", "bark": "bark-oak"},
+  "cloudtree": {"leaves": "leaves-cloudtree", "relief": "leaves-cloudtree-relief", "bark": "bark-pine"},
+  "redwood": {"leaves": "leaves-redwood", "relief": "leaves-redwood-relief", "bark": "bark-redwood"},
+  "woven": {"leaves": "leaves-woven", "relief": "leaves-woven-relief", "bark": "bark-smooth"},
+  "column": {"leaves": "leaves-column", "relief": "leaves-column-relief", "bark": "bark-column"},
+  "frondtree": {"leaves": "leaves-frond", "relief": "leaves-frond-relief", "bark": "bark-palm"},
+  "fern": {"leaves": "leaves-frond", "relief": "leaves-frond-relief", "bark": "bark-palm"}
 }
