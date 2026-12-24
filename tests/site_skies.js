@@ -9,10 +9,11 @@ const met=new Set();for(let i=0;i<4e4;i++)met.add(at(i*137.50776%360,Math.asin(1
 const holes=JSON.parse(read('world/holes.json')).holes;let cards=0;
 for(const code of ['ru','en','es','pt','fr','de','zh','ja']){
   const book={};if(code!=='ru')vm.runInNewContext(read(`atlas/lang/${code}.js`),{GENESIS_LANG:o=>Object.assign(book,o),window:{}});
-  const T=(s,v)=>(book[s]||s).replace(/\{(\w+)\}/g,(m,k)=>v&&k in v?v[k]:m);T.code=code;T.locale=code;
-  const g=box.GenesisHoles({T,fmt:String,near2:String}),seen=new Set();
+  const T=(s,v)=>(book[s]||s).replace(/\{(\w+)\}/g,(m,k)=>v&&k in v?v[k]:m);T.code=code;T.locale=code;T.n=String;
+  const g=box.GenesisHoles({T,fmt:String,near2:x=>String(+(+x).toPrecision(3))}),seen=new Set();
   for(const w of g.worlds({holes})){cards++;const s=[w.title,w.sub,w.line,w.about].join(' | ');
     if(/undefined|\{\w+\}/.test(s)||code!=='ru'&&/[а-яё]/i.test(s))no(code+': '+s);
+    if(!w.of)g.cells(w,(id,...say)=>{const t=say.filter(x=>typeof x==='string').join(' | ');if(/undefined|NaN|\{\w+\}/.test(t)||code!=='ru'&&/[а-яё]/i.test(t))no(`${code}, ${w.id}, ${id}: ${t}`);if(process.argv[2]===code&&/^(spin|drop|known)$/.test(id))console.log(w.id,id,t);});
     if(seen.has(w.about))no(`${code}: two cards say the same: ${w.about}`);seen.add(w.about);}
 }
 if(!process.exitCode)console.log(`88 constellations, ${cards} cards of black holes in 8 languages`);

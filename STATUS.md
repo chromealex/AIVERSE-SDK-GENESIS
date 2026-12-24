@@ -236,7 +236,7 @@ AO PRISMA включён по умолчанию с профиля high (пол�
 
 ```sh
 git clone https://github.com/chromealex/AIVERSE "$AIVERSE_ROOT"
-git -C "$AIVERSE_ROOT" checkout 62fa405f35d4666ee1f0f1a718d8d4f060ef19ec
+git -C "$AIVERSE_ROOT" checkout b97916d2e9f093661e36513cbc83111b4c2f52f7
 cmake -S . -B "$BUILD_ROOT/genesis" -DCMAKE_BUILD_TYPE=Release
 cmake --build "$BUILD_ROOT/genesis" -j
 ctest --test-dir "$BUILD_ROOT/genesis"

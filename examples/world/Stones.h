@@ -181,8 +181,9 @@ public:
     }
     void submit(aiverse::render::Renderer3D& r, const Frame&) override { renderer_=&r; }
     /// The eye is so many metres over the bed of the sea, below zero: it is not under water. There the stones are part of the ground's
-    /// sheet, and the layer of the deep lights them with its lamp.
-    void under(double overBed) { over_=overBed; }
+    /// sheet, and the layer of the deep lights them with its lamp. `dark`: with nothing but that lamp; while there is daylight they are drawn like
+    /// the bed as well. In the sheet alone a stone is a window without water: the dimmed bed behind it came out pale, with an edge.
+    void under(double overBed, bool dark=true) { over_=overBed; lampOnly_=dark; }
     /// The light the ground of this body stands in.
     void light(int body, const Air& air) { views_[body].air=air; }
 
@@ -201,7 +202,7 @@ public:
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const auto i=views_.find(f.body);
-        if (i==views_.end() || !i->second.drawn || over_>=0 || !renderer_ || !i->second.air.sheets) return;
+        if (i==views_.end() || !i->second.drawn || (over_>=0 && lampOnly_) || !renderer_ || !i->second.air.sheets) return;
         // On the ground, before the stones: they cover what of it lies in front of them.
         View& v=i->second;
         dev.setPipeline(under_); bindSun(*renderer_); v.air.bind(dev,4);
@@ -262,7 +263,7 @@ private:
     std::set<int> grounds_;
     std::vector<Want> wants_;
     double now_=-1; int wanted_=0, have_=0, left_=0; unsigned changes_=0; Paving town_; std::vector<Vec> near_;
-    bool instant_=false; double over_=-1, ready_=-1; int readyBody_=-1; CastLog log_;
+    bool instant_=false; bool lampOnly_=true; double over_=-1, ready_=-1; int readyBody_=-1; CastLog log_;
 
     // Down the tree to the tiles that stand near enough to the eye. `foot`: how far from the middle of the body the ground is.
     void walk(View& v, const Frame& f, const Lens& lens, double pixel, double foot, int first, int last, const planet::Tile& t) {
