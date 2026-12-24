@@ -96,7 +96,8 @@ node tools/world/herd.mjs --apart examples/world/animals OUT/aera.drifter.glb
 | `src/Bestiary.h` | кто живёт и каков он |
 | `src/Creature.h` | тело: кости, кожа на них, рога, крылья, шаг с ногами на месте, четыре копии для разных расстояний |
 | `src/CreatureSkin.h` | цвет, рельеф и блеск кожи |
-| `src/CreatureFile.h` | `.glb` того же вида, что у `herd.mjs --apart` |
+| `src/CreatureNoise.h` | шум и складки, общие для тела и кожи: бугры на теле и рисунок шкуры сходятся |
+| `src/CreatureFile.h` | `.glb` того же вида, что у `herd.mjs --apart`; у длинношёрстных второй материал с именем `coat ДЛИНА ШИРИНА`, по нему сцена растит пряди (`examples/world/Pelt.h`) |
 | `examples/world/Made.h` | имена, причины и строки в виде `fauna.json` |
 
 Файлов у этих видов нет. Список приходит вместе с картами планеты, тело делает отдельный рабочий поток, когда стадо рядом. Рабочий поток
