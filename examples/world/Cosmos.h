@@ -21,11 +21,11 @@ namespace gfx=aiverse::gfx;
 
 struct CosmosQuality {
     int tracers=160000, galaxies=7000, stars=26000, sparks=14000;     // of the web, of the files; around the growing galaxy; of the blast
-    int fog=24, disc=26, dust=44, cloud=36, blast=30, steps=56, boom=44;                                // steps along a ray
+    int fog=24, disc=26, dust=44, cloud=36, blast=30, steps=56, boom=44, ways=80;                                // steps along a ray
     int field=9000, grains=9000;                        // stars that fly by on the way into the Galaxy; stones and dust that fall on a planet
     int soft=2;                                         // fog and glow are drawn so many times smaller
     double scale=1;                                     // of the sides of the picture
-    static CosmosQuality phone() { CosmosQuality q; q.tracers=45000; q.galaxies=3000; q.stars=7000; q.sparks=4000; q.field=3500; q.grains=2600; q.fog=12; q.cloud=16; q.disc=12; q.dust=20; q.blast=16; q.steps=36; q.boom=20; q.soft=3; q.scale=.7; return q; }
+    static CosmosQuality phone() { CosmosQuality q; q.tracers=45000; q.galaxies=3000; q.stars=7000; q.sparks=4000; q.field=3500; q.grains=2600; q.fog=12; q.cloud=16; q.disc=12; q.dust=20; q.blast=16; q.ways=48; q.steps=36; q.boom=20; q.soft=3; q.scale=.7; return q; }
 };
 
 class Cosmos {
@@ -54,13 +54,14 @@ public:
     struct Mark { float x=0, y=0, strength=0; };
 
     bool init(gfx::Device& dev, const CosmosQuality& q={}) {
-        q_=q; const std::string b=kBlock, steps="#define FOG "+std::to_string(q.fog)+"\n#define CLOUD "+std::to_string(q.cloud)+"\n#define BLAST "+std::to_string(q.blast)+"\n#define BOOM "+std::to_string(q.boom)+"\n#define STEPS "+std::to_string(q.steps)+"\n#define DUST "+std::to_string(q.dust)+"\n#define DISC "+std::to_string(q.disc)+"\n", noise=kNoise;
+        q_=q; const std::string b=kBlock, steps="#define FOG "+std::to_string(q.fog)+"\n#define CLOUD "+std::to_string(q.cloud)+"\n#define BLAST "+std::to_string(q.blast)+"\n#define WAYS "+std::to_string(q.ways)+"\n#define BOOM "+std::to_string(q.boom)+"\n#define STEPS "+std::to_string(q.steps)+"\n#define DUST "+std::to_string(q.dust)+"\n#define DISC "+std::to_string(q.disc)+"\n", noise=kNoise;
         const auto golden=[](double g) { return std::to_string(std::uint32_t(std::llround((g-std::floor(g))*4294967296.)))+"u"; }; constexpr double g=1.2207440846057596;
         const std::string even="const uvec3 G=uvec3("+golden(1/g)+","+golden(1/(g*g))+","+golden(1/(g*g*g))+");\n";
         struct Made { Part part; std::string v, f; int textures; gfx::BlendMode blend; bool indexed; const char* name; } all[]{
             {Fog,b+kRay,b+steps+noise+kSkyF+kFogF,2,gfx::BlendMode::Opaque,false,"cosmos fog"},
-            {Blast,b+kRay,b+steps+noise+kSwell+kPulsar+kBlastF,2,gfx::BlendMode::Premultiplied,false,"cosmos blast"},
-            {Sparks,b+kSwell+kPulsar+kSparksV,b+kDotF,0,gfx::BlendMode::Premultiplied,true,"cosmos sparks"},
+            {Blast,b+kRay,b+steps+noise+kSwell+kBlastF,2,gfx::BlendMode::Premultiplied,false,"cosmos blast"},
+            {White,b+kRay,b+steps+noise+kWhole+kWhiteF,1,gfx::BlendMode::Premultiplied,false,"cosmos white hole"},
+            {Sparks,b+kSwell+kWhole+kSparksV,b+kDotF,0,gfx::BlendMode::Premultiplied,true,"cosmos sparks"},
             {Web,b+even+kWebV,b+kDotF,2,gfx::BlendMode::Premultiplied,true,"cosmos web"},
             {Lights,b+kLightsV,b+kLightsF,1,gfx::BlendMode::Premultiplied,true,"cosmos galaxies"},
             {Host,b+kRay,b+steps+noise+kHostF,2,gfx::BlendMode::Premultiplied,false,"cosmos galaxy"},
@@ -174,7 +175,7 @@ public:
         dev.endPass();
         into(main_); run(Lift,soft_); dev.draw(3);
         if(webby) { from(true); run(Web,steps_[std::size_t(k)],steps_[std::size_t(k+1)]); dots(tracers_); run(Lights,dots_); dots(galaxies_); from(false); }
-        if(blast) { run(Sparks); dots(std::uint32_t(q_.sparks)); }
+        if(now.bang<.12) { run(White,noise_); dev.draw(3); } if(blast) { run(Sparks); dots(std::uint32_t(q_.sparks)); }
         if(u.show[1]>.003f) { run(Stars); dots(std::uint32_t(q_.stars)); run(Host,noise_,pictures_[Disc]); dev.draw(3); }
         if(now.stars>.003 || now.sky>.003) { run(Field); dots(std::uint32_t(q_.field)); }
         if(solar) {
@@ -201,7 +202,7 @@ public:
     static constexpr double kBirth=9.23;        // the Sun, billions of years after the beginning
 
 private:
-    enum Part { Fog, Blast, Sparks, Web, Lights, Host, Stars, Field, Dust, DustOver, Balls, Earth, Birth, Fall, Grains, Lift, Blur, Film, kParts };
+    enum Part { Fog, Blast, White, Sparks, Web, Lights, Host, Stars, Field, Dust, DustOver, Balls, Earth, Birth, Fall, Grains, Lift, Blur, Film, kParts };
     static constexpr int kWide=512, kSats=8; static constexpr std::size_t kKeys=8;
     struct Block { float right[4], up[4], back[4], view[4], focus[4], key[4], fog[4], show[4], more[4], cold[4], hot[4], disc[4], form[4], pass[4], sats[kSats][4], ways[kSats][4], eye[4], sky[4], sun[4], fall[4], world[4], late[4], home[4], hit[4], ball[kBalls][4], mood[kBalls][4], near[4], birth[4], theia[4], tear[4], spot[4], clods[4], clod[16][4], rock[4], point[4], aim[4]; };
     CosmosQuality q_; bool on_=false; std::string error_; double seconds_=0, held_=99, yaw_=.6, pitch_=.35, close_=1, closer_=1, closest_=1, side_=0, tip_=0, dist_=1; Vec home_{0,0,0}; int ages_=1; Mark sun_;
@@ -279,7 +280,7 @@ void main(){ vec3 d=normalize(vD), e=uEye.xyz, c=milky(d), L=vec3(0.); float T=1
         for(int n=1;n<9;++n){ float w=uBall[n].w>0.?smoothstep(.05,.9,uMood[n].x):0.; float ro=length(uBall[n].xy), g=(r-ro)/(.30+.040*ro+.5*step(12.,ro)*step(ro,20.)); slab*=1.-.90*w*exp(-g*g); }
         // Two turned copies of the pattern take turns, so the inner lanes, which run faster, never wind up without an end.
         float n=0.; for(int q=0;q<2;++q){ float u=fract(cyc+.5*float(q)), an=-(u-.5)*70./pow(r+2.,1.5); vec2 y=mat2(cos(an),sin(an),-sin(an),cos(an))*p.xy; float win=2.6*log(r+1.); y=mat2(cos(win),sin(win),-sin(win),cos(win))*y; n+=(1.-abs(2.*u-1.))*(ns(vec3(y*(3.2/(1.+.12*r)),p.z*.8+float(q)*19.))*.6+ns(vec3(y*(8./(1.+.12*r)),3.+p.z*2.+float(q)*7.))*.4); }
-        n=n*.8+.2*ns(vec3(r*2.6,3.,7.)); float dens=slab*(.18+2.3*smoothstep(.34,.72,n))*4.2/(r+3.), al=1.-exp(-dens*dust*s*1.15); 
+        n=mix(n*.8+.2*ns(vec3(r*2.6,3.,7.)),n*.25+.75*ns(vec3(log(r)*6.5,2.,3.)),1.-.6*smoothstep(11.,16.,uSun.w)); float dens=slab*(.18+2.3*smoothstep(.34,.72,n))*4.2/(r+3.), al=1.-exp(-dens*dust*s*1.15); 
         vec3 light=mix(mix(vec3(1.45,.78,.36),vec3(.92,.50,.30),smoothstep(2.,9.,r)),vec3(.30,.30,.42),smoothstep(9.,30.,r))*(2.6/(1.+.16*r)+2.6/(1.+r*r*.3))*(.35+.65*sun)*.30; L+=T*al*light*(.40+.60*n); T*=1.-al*.85; if(T<.03)break; } } }
   c=L+T*c;
   // The glare of the Sun, and behind a planet none.
@@ -319,7 +320,14 @@ void main(){ vec3 d=normalize(vD), e=uEye.xyz; float px=uView.w, best=1e9, cover
       for(int i=f==1?11:f==2?15:18;i<(f==1?15:f==2?16:20);++i) if(uBall[i].w>0.){ float g=(r-length(uBall[i].xyz-uBall[f].xyz)/R)/.30; a*=1.-.94*smoothstep(0.,.6,uMood[i].x)*exp(-g*g); }
       if(f==5){ vec3 e1=normalize(cross(vec3(.12,.99,.02),ax)), e2=cross(ax,e1); float an=mod(atan(dot(p,e2),dot(p,e1))-uBirth.z+.4,6.2831853), run=uSpot.w*3.4/pow(r,.8); a*=mix(smoothstep(run,run-1.2,an)*smoothstep(-.1,.5,an),1.,smoothstep(2.2,3.6,uSpot.w)); }
       vec3 l=normalize(-uBall[f].xyz); float sh=length(cross(p,l))/R, lit=dot(p,l)<0.?smoothstep(.95,1.05,sh):1.; discC=(vec3(.62,.46,.33)*lit*.55+vec3(1.3,.48,.14)*exp(-(r-1.)*1.7)*(f==5?.2:.8))*(.5+.8*n); discA=clamp(a*(f==5?.45:.62)*uFall.z,0.,1.)*smoothstep(.0,.06,abs(dot(d,ax))); discT=t; } } }
-  if(hit<0&&ringA<=0.&&discA<=0.&&!(uClods.w>4.5&&uClods.w<5.5)){ o=vec4(0.); return; } vec3 c=vec3(0.); float al=cover;
+  // The rings of the young Sun: sharp lanes round it in the plane the planets stand in, so what is nearer than the Sun passes before it. The haze over them is kDustF.
+  vec3 sunC=vec3(0.); float sunA=0., sunT=1e9; if(uSun.x>.004&&abs(d.z)>1e-4){ float t=-e.z/d.z, hole=uSun.y; vec3 p=e+d*t; float r=length(p.xy); if(t>0.&&r>hole*.9&&r<41.){ float l=log(r), fat=px*t/max(abs(d.z),.05)/r;
+      float w=uSun.w*2.4/pow(r+.6,1.5)+3.*l, cw=cos(w), sw=sin(w); vec2 q=vec2(cw*p.x+sw*p.y,cw*p.y-sw*p.x)/r; float clump=ns(vec3(q*2.2,l*5.))*.6+ns(vec3(q*6.,l*11.+4.))*.4;
+      float wide=ns(vec3(l*6.5,2.,3.)), mid=ns(vec3(l*23.,5.,1.)), fine=mix(ns(vec3(l*85.,1.,6.)),.5,smoothstep(.003,.012,fat)), k=wide*.45+mid*.33+fine*.22+(clump-.5)*.22;
+      float a=smoothstep(hole*.97,hole*1.06,r)*smoothstep(41.,20.,r)*(.10+1.05*smoothstep(.36,.62,k)); for(int i=1;i<9;++i){ float ro=length(uBall[i].xy), g=(r-ro)/(.10+.032*ro); a*=1.-.93*(i==8?1.:smoothstep(-6.,8.,uSun.w))*exp(-g*g*g*g); }
+      float edge=exp(-(r/hole-1.)*5.); vec3 lit=mix(mix(vec3(1.50,.92,.48),vec3(.95,.56,.34),smoothstep(2.5,9.,r)),vec3(.34,.33,.44),smoothstep(9.,30.,r))*(.20+2.0/(1.+r*.30))*(.35+.65*uMood[0].x)*(.45+.85*k)*.62+vec3(2.2,1.45,.75)*edge*.55*uMood[0].x;
+      sunC=lit; sunA=clamp(a,0.,1.)*.9*smoothstep(0.,.05,abs(d.z))*smoothstep(0.,.25,uSun.x)*mix(1.,.30,smoothstep(11.,16.,uSun.w))*smoothstep(.4,2.,t); sunT=t; } }
+  if(hit<0&&ringA<=0.&&discA<=0.&&sunA<=0.&&!(uClods.w>4.5&&uClods.w<5.5)){ o=vec4(0.); return; } vec3 c=vec3(0.); float al=cover;
   if(hit==0){ vec3 n=at/uBall[0].w; float mu=max(-dot(n,d),0.), T=uSun.w, young=uMood[0].y, g=fbm(n*9.+vec3(0.,0.,T*.10))*.6+ns(n*42.+vec3(T*.3,0.,0.))*.4, spot=smoothstep(.62,.72,ns(n*4.3+vec3(T*.02)))*.5*smoothstep(.62,.7,ns(n*13.)); float lane=pow(1.-abs(ns(n*9.+(ns(n*4.)-.5)*3.+vec3(T*.07))*2.-1.),4.);
     vec3 hot=mix(vec3(1.5,.52,.16),vec3(1.45,1.06,.62),uMood[0].x*(1.-.55*young)); c=hot*(.42+1.9*g*g*g+.45*lane*(.3+young))*(.30+.70*pow(mu,.6))*(1.-spot)*(.25+.95*uMood[0].x)*1.15;  }
   else if(hit==30){ int i=int(who+.5); vec3 l=normalize(-uBall[int(uClods.w+.5)].xyz); float sh=length(cross(at,l)), lit=dot(at,l)<0.?smoothstep(.97,1.03,sh):1.; c=rind((at-uClod[i].xyz)/uClod[i].w,cn,l*(.15+.85*lit),uClods.y,float(i)); }
@@ -345,6 +353,7 @@ void main(){ vec3 d=normalize(vD), e=uEye.xyz; float px=uView.w, best=1e9, cover
     if(hit==2){ vec3 ax=vec3(.03,.42,.905); ax=normalize(ax); float dn=dot(l,ax), t=-dot(at,ax)/dn; if(t>0.){ float r=length(at+l*t)/uBall[2].w; c*=1.-.65*smoothstep(1.24,1.3,r)*smoothstep(2.28,2.24,r)*(1.-.9*smoothstep(1.94,1.96,r)*smoothstep(2.04,2.02,r))*smoothstep(.75,1.,M.x); } } }
   if(ringA>0.){ if(hit>=0&&ringT>best){ c=c*al+ringC*ringA*(1.-al); al=al+ringA*(1.-al); } else { c=ringC*ringA+c*al*(1.-ringA); al=ringA+al*(1.-ringA); } } else c*=al;
   if(discA>0.){ if(al>0.&&discT>min(best,ringA>0.?ringT:1e9)){ c+=discC*discA*(1.-al); al+=discA*(1.-al); } else { c=discC*discA+c*(1.-discA); al=discA+al*(1.-discA); } }
+  if(sunA>0.){ if(al>0.&&sunT>best){ c+=sunC*sunA*(1.-al); al+=sunA*(1.-al); } else { c=sunC*sunA+c*(1.-sunA); al=sunA+al*(1.-sunA); } }
   if(uClods.w>4.5&&uClods.w<5.5&&uSpot.w>0.&&uSpot.w<3.){ vec3 v=uNear.xyz-uSpot.xyz*1.1; float b=-dot(v,d), k=dot(v,v)-b*b; if(b>0.) c+=vec3(1.6,.95,.48)*exp(-uSpot.w*2.2)*.05/(k+.02)*exp(-k*1.5); }
   o=vec4(c*uSky.w,al*uSky.w); }
 )";
@@ -514,28 +523,37 @@ void main(){ vec3 d=normalize(vD), c=vec3(0.);
 )";
     // The beginning as it is usually drawn: a point in the dark, a flash, and a ball of light that grows until the camera is inside. uPass.z: seconds since the flash.
     static constexpr const char* kSwell="float swell(float t){ return t<=0.?0.:1.7*(1.-exp(-t*2.6))+.052*t*t*t+.12*t*t; }\n";
-    // Before it bursts the point is a star like the heart of a pulsar: tiny, white, whirling, with two beams and loops of light along its field.
-    static constexpr const char* kPulsar=R"(
-vec3 pole(float t){ float a=(t+8.)*2.1+.16*(t+8.)*(t+8.); return normalize(vec3(sin(.62)*cos(a),sin(.62)*sin(a),cos(.62))); }
-float whole(float t){ return .16*mix(.10,1.,smoothstep(-6.6,-2.6,t))*(1.-.86*smoothstep(-.75,-.10,t)); }      // its size; at the end it draws together
+    // Before it bursts the point is a white hole, a black one run backwards: no surface, only light, and all of it goes outwards. whole(): the radius of its disc on the sky.
+    static constexpr const char* kWhole=R"(
+float whole(float t){ return .26*mix(.05,1.,smoothstep(-6.4,-2.6,t))*(1.-.80*smoothstep(-1.1,-.15,t)); }      // at the end what flew out has gone, and only the point is left
+vec3 pole(float t){ return normalize(uUp.xyz+uBack.xyz*(.25+.05*sin(t*.5))+uRight.xyz*(.30-.035*t)); }      // of the sheet of light that leaves it
+)";
+    // Light is bent as by a mass without spin: a ray is followed step by step, lengths in radii of the horizon, 2.598 of which are the disc seen from afar.
+    // What would fall into a black hole here meets nothing but light; the sheet behind it is seen over its edge and under it, and thin rings stand at the rim.
+    static constexpr const char* kWhiteF=R"(
+in vec3 vD; layout(location=0) out vec4 o;
+// The sheet: streaks that run outwards, stretched along their way, thrown a little to the side.
+vec3 sheet(vec3 p,vec3 n,float r,float t,float gone){ vec3 e1=normalize(cross(n,vec3(.31,.2,.93))), e2=cross(n,e1); float a=atan(dot(p,e2),dot(p,e1))+1.7/sqrt(r)+t*.10, l=log(r), out_=l*2.1-t*2.6; vec2 c=vec2(cos(a),sin(a));
+  float q=ns(vec3(c*5.,out_))*.55+ns(vec3(c*15.,out_*1.9+7.))*.45, thin=pow(1.-abs(ns(vec3(c*24.,out_*1.2+3.))*2.-1.),6.), wave=pow(.5+.5*cos(l*5.5-t*5.2),9.);
+  float k=smoothstep(2.1,2.9,r)*smoothstep(15.5,5.,r)*smoothstep(gone,gone*1.5+.01,r)*1.25/(r+.8);
+  return mix(vec3(1.9,2.1,2.5),mix(vec3(.55,.75,1.9),vec3(.75,.38,1.35),smoothstep(6.,12.,r)),smoothstep(2.,6.5,r))*k*(.12+3.6*smoothstep(.40,.72,q)+2.2*thin+1.3*wave); }
+void main(){ vec3 d=normalize(vD), e=uBack.xyz*uPass.w, L=vec3(0.); float t=uPass.z, S=whole(t), lit=smoothstep(-6.9,-6.2,t), end=smoothstep(-1.5,-.35,t), px=uView.w*uPass.w, m=dot(-e,d); if(m<=0.)discard;
+  vec3 near=e+d*m; float h=length(near), w=max(S,1.2*px), hole=S/2.598, x=h/w;
+  // The glare, with rays of light in it that run outwards.
+  vec2 v=vec2(dot(near,uRight.xyz),dot(near,uUp.xyz))/max(h,1e-5); float ray=ns(vec3(v*3.2,log(x+.2)*1.1-t*1.5))*.6+ns(vec3(v*9.,log(x+.2)*1.6-t*2.4+5.))*.4, open=smoothstep(-6.2,-3.6,t);
+  L+=vec3(.50,.66,1.35)*(mix(.34,.025,open*(1.-end))/(x*x+.5)+mix(.040,.022,open*(1.-end))/(x+.5)*exp(-h*1.1))*(1.+3.*end); L+=vec3(.42,.52,1.30)*open*(1.-end)*pow(smoothstep(.40,.85,ray),1.6)*exp(-x*.28)/(.7+x*.35)*smoothstep(1.4,3.4,x)*.7;
+  vec2 r2=vec2(dot(near,uRight.xyz),dot(near,uUp.xyz)); L+=vec3(.42,.58,1.25)*S*(1.+7.*end)*(exp(-abs(r2.y)/(px*1.3+.004))*exp(-abs(r2.x)*1.1)*1.6);
+  float R=17., T=1.; if(S>2.2*px&&h<R*hole){ vec3 n=pole(t), p=(near-d*sqrt(max(R*R*hole*hole-h*h,0.)))/hole, y=d; float H=dot(cross(p,y),cross(p,y)), z=dot(p,n), gone=1.+end*13.; bool in_=false;
+    for(int i=0;i<WAYS;++i){ float r=length(p); if(r<1.02){ in_=true; break; } if(r>R+.5)break; float s=clamp(r*.11+(r-1.5)*.04,.05,1.3); 
+      vec3 half_=y-p*(1.5*H/(r*r*r*r*r))*s*.5, c=p+half_*s; float rc=length(c); vec3 was=p, y0=y; y=half_-c*(1.5*H/(rc*rc*rc*rc*rc))*s*.5; p=c;
+      float z1=dot(p,n); if(z*z1<0.){ float f=z/(z-z1); vec3 g=was; for(int q=0;q<2;++q){ g=was+(y0+(half_-y0)*f)*s*f; f=clamp(f+dot(g,n)/(z-z1),0.,1.); } g=was+(y0+(half_-y0)*f)*s*f; float rg=length(g); vec3 c1=sheet(g,n,rg,t,gone)*open; L+=T*c1; T*=1.-.45*clamp(max(c1.x,c1.z)*.35,0.,1.); } z=z1; }
+    if(in_)L+=T*vec3(5.4,5.8,6.6); }
+  else if(h<w*1.3)L+=vec3(5.4,5.8,6.6)*smoothstep(1.15,.75,x);
+  o=vec4(L*lit*(1.-smoothstep(.04,.12,t)),0.); }
 )";
     static constexpr const char* kBlastF=R"(
 in vec3 vD; layout(location=0) out vec4 o;
 void main(){ vec3 d=normalize(vD), e=uBack.xyz*uPass.w, L=vec3(0.); float t=uPass.z, m=dot(-uBack.xyz,d), off=length(d+uBack.xyz*m)/max(m,1e-3), T=1.; if(m<=0.)off=9.;
-  float px=uView.w*uBack.w;
-  if(t<.12){ float lit=smoothstep(-6.9,-6.,t), fall=smoothstep(-.7,-.05,t), S=whole(t); vec3 n=pole(t); float m0=dot(e,d), h2=dot(e,e)-m0*m0, h=sqrt(max(h2,0.)), w=max(S,1.3*px*uPass.w);
-    // The ball itself, boiling, and whiter where the beams leave it.
-    if(m<=0.)h=1e3; float q=h/w; if(q<1.){ vec3 y=(e-d*(m0+sqrt(max(S*S-h2,0.))))/max(S,1e-4); float g=ns(y*7.+vec3(0.,0.,t*2.))*.6+ns(y*17.-vec3(t*3.,0.,0.))*.4, cap=smoothstep(.72,1.,abs(dot(y,n))); L+=lit*(vec3(.72,.86,1.35)*(1.6+3.2*g*g)+vec3(2.6,3.,4.2)*cap)*smoothstep(1.,.90,q)*(1.+3.*fall); T=1.-smoothstep(1.,.93,q); }
-    float beat=.72+.55*pow(abs(dot(n,normalize(e))),6.)*1.6;
-    L+=lit*vec3(.42,.62,1.35)*(.30*S*S/(h2+S*S*.55)+.055*S/(h+S*.6)*exp(-h*.9))*beat*(1.+4.*fall);
-    // Rays of the lens, long across.
-    vec2 r=vec2(dot(d,uRight.xyz),dot(d,uUp.xyz))/max(dot(d,-uBack.xyz),.1); L+=lit*vec3(.30,.50,1.2)*S*6.*(1.+4.*fall)*beat*(exp(-abs(r.y)*420.)*exp(-abs(r.x)*7.)*.35+exp(-abs(r.x)*600.)*exp(-abs(r.y)*13.)*.18);
-    // Two beams, marched: thin at the star, wider and fainter away from it.
-    float far=S*26., B=m0, Q=B*B-dot(e,e)+far*far; if(Q>0.){ float a=max(-B-sqrt(Q),0.), b=-B+sqrt(Q), s=(b-a)/float(BLAST), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-      // The nearest point of the ray to the axis is known: the steps crowd there, so a thin beam is not missed.
-      float k=dot(n,d), den=max(1.-k*k,1e-3), c=(dot(e,n)*k-m0)/den, wide=S*3.2/sqrt(den); vec3 I=vec3(0.); for(int i=0;i<BLAST;++i){ float x=(float(i)+j)/float(BLAST)*2.-1., f=c+wide*x*abs(x)*2., ds=wide*4.*abs(x)/float(BLAST)+wide*.02; if(f<a||f>b)continue; vec3 p=(e+d*f)/S; float z=dot(p,n), z1=abs(z), o2=max(dot(p,p)-z*z,0.), W=.16+.115*z1; if(z1<.7)continue;
-        float core=exp(-o2/(W*W)), edge=exp(-pow((sqrt(o2)-W*1.25)/(W*.35),2.))*.35, flow=.45+1.1*ns(vec3(p*1.1)+n*sign(z)*(-t*7.)); I+=(core+edge)*flow*exp(-z1*.12)/(1.+z1*.35)*ds/S*mix(vec3(.75,.95,1.6),vec3(.30,.34,1.35),smoothstep(0.,14.,z1)); }
-      L+=I*lit*.36*T*(1.-fall)*smoothstep(-5.4,-3.6,t); } }
   if(t>0.){ float R=swell(t), hot=exp(-t*1.1), in_=smoothstep(4.2,5.9,t);
     float B=dot(e,d), Q=B*B-dot(e,e)+R*R; if(Q>0.){ float q=sqrt(Q), a=max(-B-q,0.), b=-B+q; if(b>a){ float s=(b-a)/float(BLAST), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
       for(int i=0;i<BLAST;++i){ vec3 p=(e+d*(a+s*(float(i)+j)))/R; float r=length(p); if(r>1.)continue; vec3 n=p/max(r,1e-3);
@@ -557,10 +575,10 @@ vec3 ball(float a,float b){ float z=a*2.-1.; return vec3(sqrt(max(1.-z*z,0.))*ve
 void main(){ uint h=mixed(uint(gl_InstanceID)+91u); vec4 a,b; for(int i=0;i<4;++i){ a[i]=part(h); h=mixed(h+1u); b[i]=part(h); h=mixed(h+1u); }
   // Two of three belong to one of ninety jets, the rest fly anywhere.
   float t=uPass.z; vec3 w,v; float k; if(t<=0.){
-    // Loops of the field: along each r = L sin2 of the angle from the axis. Light runs along them; when the star draws together, they are pulled in.
-    vec3 m=pole(t), e1=normalize(cross(m,vec3(.31,.2,.93))), e2=cross(m,e1); float S=whole(t), fall=smoothstep(-.75,-.08,t), line_=floor(a.x*17.)/17.*6.2831853, shell=floor(a.y*4.), l=(1.9+1.75*shell+.10*b.x)*mix(1.,.6,fall), run=fract(a.z+(t+8.)*(.05+.03*shell)*(a.w<.5?1.:-1.));
-    float th=mix(.32,2.82,run), dt=.035+.02*b.y, A1=line_+.03*(b.x-.5)+shell*.19; vec3 p=vec3(0.),q=vec3(0.); for(int i=0;i<2;++i){ float x=th-dt*float(i), r=l*sin(x)*sin(x); vec3 y=(m*cos(x)+(e1*cos(A1)+e2*sin(A1))*sin(x))*r*S; if(i==0)p=y; else q=y; }
-    w=p-uBack.xyz*uPass.w; v=q-uBack.xyz*uPass.w; k=smoothstep(-5.8,-3.4,t)*(.10+.9*pow(b.z,5.))*(.45+.55*sin(run*3.14159))*(1.-.12*shell)*(1.+2.5*fall)*step(1.03,length(p)/S); }
+    // Before the blast: what the white hole throws out, more of it along the sheet; it slows as it climbs and fades. Nothing ever comes back.
+    vec3 n=pole(t), m=ball(a.x,a.y); m=normalize(m-n*dot(m,n)*(a.w<.6?.85:0.)); float S=whole(t), life=fract(a.z+(t+8.)*(.16+.22*b.x)), end=smoothstep(-1.5,-.5,t), far=5.+15.*b.y*b.y, back_=max(life-.022,0.); vec3 side=cross(n,m)*.35;
+    w=normalize(m+side*(1.-life))*.26*(1.+far*pow(life,.62))-uBack.xyz*uPass.w; v=normalize(m+side*(1.-back_))*.26*(1.+far*pow(back_,.62))-uBack.xyz*uPass.w;
+    k=smoothstep(-5.6,-3.2,t)*(.06+.94*pow(b.z,6.))*smoothstep(0.,.10,life)*pow(1.-life,1.5)*step(life,(t+7.)*.4)*(1.-end)*smoothstep(.16,.42,life)*.6; }
   uint g=mixed(uint(a.w*90.)+7u); vec3 n=normalize(mix(ball(part(g),part(mixed(g))),ball(a.x,a.y),b.w<.66?.07+.12*b.x:1.)); float f=.35+(b.w<.66?.75+.55*part(g+5u):.85)*pow(a.z,.8), R=swell(t)*f, was=swell(t-.05-.03*t)*f;
   if(t>0.){ w=n*R-uBack.xyz*uPass.w; v=n*was-uBack.xyz*uPass.w; } float z=-dot(w,uBack.xyz), y=-dot(v,uBack.xyz); if(t>0.)k=smoothstep(.0,.12,t)*smoothstep(5.6,3.4,t)*smoothstep(.25,1.2,min(z,y))*(.12+2.6*pow(b.y,7.));
   if(k<.003 || min(z,y)<.2){ gl_Position=vec4(0.,0.,-2.,1.); vQ=vec2(0.); vC=vec3(0.); return; }
