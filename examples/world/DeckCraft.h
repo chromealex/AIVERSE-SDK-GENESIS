@@ -1,13 +1,12 @@
 #pragma once
-// What the two hangars of levels 3 and 4 have in common: the fighter, the shuttle, the wall of ribs with its chains of lamps and slanted feet, the frame round the opening.
+// What the two hangars of levels 3 and 4 have in common: the fighter, the wall of ribs with its chains of lamps and slanted feet, the frame round the opening.
 // Written once as fields for the processor and the card (kCraftGlsl stands before the walls of these levels), and what they look like (kCraftLook, before their looks).
-#include "DeckField.h"
+#include "Shuttle.h" // the shuttle, len() and seg(): both texts below begin with its own
+#include <string>
 
 namespace genesis::world::deck {
-GENESIS_LEVEL(Craft,kCraftGlsl,
-    float len(float a, float b) { return sqrt(a*a+b*b); }
-    // From a point of a plane to a line between two others.
-    float seg(float x, float y, float ax, float ay, float bx, float by) { float vx=bx-ax; float vy=by-ay; float t=clamp(((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy),0.f,1.f); return len(x-ax-t*vx,y-ay-t*vy); }
+#define GENESIS_CRAFT(TYPE,TEXT,...) struct TYPE : ShuttleField { __VA_ARGS__ }; inline constexpr const char* TEXT=#__VA_ARGS__;
+GENESIS_CRAFT(Craft,kCraftOwnGlsl,
     // A fighter round its own middle, nose to -x: a ball of 3.4 m between two tall plates of six sides. plate: metres to the edge of such a side, below zero in it.
     float plate(float x, float y) { return max(abs(y)-4.05f,abs(x)*.91f+abs(y)*.415f-3.1f); }
     // The nearest of the six spokes of a plate, metres to its middle.
@@ -27,33 +26,6 @@ GENESIS_LEVEL(Craft,kCraftGlsl,
         float e=plate(x,y); float s=spoke(x,y); float g=abs(z-3.1f); d=min(d,max(e,g-.05f)); d=min(d,max(max(e,-e-.17f),g-.14f));                                    // the plate and its frame
         d=min(d,max(max(e,s-.075f-.16f*max(e+.62f,0.f)-.05f*max(-e-1.9f,0.f)),g-.11f)*.95f);
         d=min(d,max(max(e+2.05f,g-.26f),(e+2.05f+g-.36f)*.7071f)); d=min(d,max(max(a-.62f,g-.36f),.03f-abs(a-.40f))); return min(d,max(max(e+2.28f,g-.31f),s-.16f)); }                  // the hub
-    // The shuttle, its middle over (0,0,0) of the deck, nose to -x: a wedge of a head, a hull that grows into the fin, two wings folded up over round hinges, a leg under each, a ramp under the head.
-    float shuttle(vec3 p) {
-        float x=p.x; float y=p.y; float z=abs(p.z); float far=max(max(abs(x)-10.8f,y-23.f),z-4.9f); if (far>4.5f) return far;
-        float d=1e3f;
-        if (y>12.f) d=y-7.4f; else {
-            // The head: window on the slope over its nose.
-            float w=2.05f-.13f*max(-6.f-x,0.f); float up=(y-3.55f)*.874f-(x+10.3f)*.4856f; float h=max(max(max(-10.3f-x,x+3.9f),y-5.65f),max(up,(2.5f+.22f*max(-6.4f-x,0.f)-y)*.97f)); h=max(h,max((z+(y-3.5f)*.30f-w)*.95f,(z+(3.5f-y)*.62f-w)*.84f));
-            float s=(x+10.3f)*.874f+(y-3.55f)*.4856f; float pane=max(max(.85f-s,s-3.45f),(z-1.34f+.10f*(s-.85f))*.98f); h=max(h,-max(pane,-.10f-up)); d=min(d,h);
-            d=min(d,max(max(abs(x+5.2f)-1.1f,z-.34f),abs(y-5.68f)-.12f)); d=min(d,max(max(abs(x+6.4f)-1.7f,abs(y-3.5f)-.07f),z-w-.07f));
-            // The neck, with what lies open behind the head.
-            d=min(d,max(max(abs(x+3.5f)-1.2f,abs(y-3.9f)-1.15f),z-1.45f)); d=min(d,max(abs(x+3.2f)-1.0f,len(y-4.95f,abs(z-.62f)-.32f)-.24f)); d=min(d,max(abs(x+3.35f)-.16f,max(abs(y-4.4f)-1.0f,z-1.75f)));
-            // The hull: its flanks lean together up to the root of the fin.
-            float b=max(max(max((-3.0f-x)*.76f+(y-4.7f)*.65f,-3.0f-x),x-8.2f),max(y-7.3f,2.45f-y)); b=max(b,max((z+(y-3.8f)*.50f-2.45f)*.894f,(z+(3.8f-y)*.85f-2.45f)*.762f)); b=max(b,(x-8.2f+(y-5.2f)*.55f)*.876f);
-            b=max(b,-max(max(abs(z-1.02f)-.80f,abs(y-3.95f)-.85f),7.75f-x)); b=max(b,-max(max(z-.62f,abs(y-5.65f)-.42f),x+1.35f)); b=max(b,min(.04f-abs(every(x-1.4f,2.6f)),b+.06f)); d=min(d,b);
-            d=min(d,max(max(abs(x-8.1f)-.35f,abs(abs(y-3.95f)-.93f)-.09f),z-1.95f)); d=min(d,max(max(abs(x-3.2f)-2.7f,abs(y-4.9f)-.55f),(z+(y-3.8f)*.50f-2.45f)*.894f-.10f)); d=min(d,max(max(abs(x-1.5f)-3.f,abs(y-2.45f)-.14f),z-1.0f));
-            // Hinges, their guns.
-            float r=len(y-3.75f,z-3.35f); d=min(d,max(r-.88f,abs(x-2.2f)-3.7f)); d=min(d,max(r-1.02f,abs(abs(x-2.2f)-2.5f)-.55f)); d=min(d,max(r-.62f,abs(x-2.0f)-4.15f)); d=min(d,max(max(abs(x-2.2f)-2.9f,abs(y-3.75f)-.42f),abs(z-2.3f)-1.f));
-            d=min(d,max(len(abs(y-3.70f)-.24f,z-3.35f)-.085f,abs(x+3.f)-1.5f)); d=min(d,max(len(abs(y-3.70f)-.24f,z-3.35f)-.13f,abs(x+4.35f)-.22f)); d=min(d,max(max(abs(x-6.7f)-.9f,abs(z-3.35f)-.10f),abs(y-3.75f)-.10f));
-            // Legs with their pads, and the ramp.
-            d=min(d,max(max(abs(x-2.2f)-.42f,abs(z-3.2f)-.24f),abs(y-1.7f)-1.6f)); d=min(d,max(max(abs(x-2.2f)-1.5f,abs(z-3.2f)-.62f),max(abs(y-.16f)-.16f,(abs(x-2.2f)+y-1.62f)*.7071f))); d=min(d,max(seg(x,y,3.4f,2.9f,2.4f,.5f)-.11f,abs(z-3.2f)-.12f));
-            float t=seg(x,y,-4.6f,2.75f,-8.3f,.05f); d=min(d,max(t-.07f,z-.85f)); d=min(d,max(t-.17f,abs(z-.86f)-.06f)); d=min(d,max(seg(x,y,-6.2f,3.f,-6.7f,1.3f)-.05f,abs(z-.98f)-.05f));
-        }
-        // The fin, and the wings: each leans in over the hull. Thinner towards their ends, which are cut aslant.
-        float f=max(max(z-.44f+.017f*(y-6.f),5.f-y),max((-2.2f-x+(y-6.f)*.37f)*.93f,(x-7.4f-(y-6.f)*.03f))); f=max(f,(y-21.9f-(x-5.8f)*.35f)*.93f); d=min(d,min(max(f,z-.30f+.010f*(y-6.f)),max(f,max((-1.3f-x+(y-6.f)*.37f)*.93f,x-6.4f))));
-        d=min(d,max(max(abs(y-7.1f)-.9f,z-.72f+.20f*(y-6.2f)),max((-1.9f-x+(y-6.f)*.5f)*.89f,x-6.2f))*.97f);
-        float o=(z-3.55f+(y-4.2f)*.112f)*.9937f; float k=max(max((-1.5f-x+(y-4.f)*.27f)*.965f,(x-6.4f+(y-4.f)*.12f)*.99f),max(4.f-y,(y-19.6f-(x-3.8f)*.45f)*.91f)); d=min(d,max(k,abs(o)-.17f)); d=min(d,max(k+.42f,abs(o)-.29f+.008f*(y-4.f)));
-        return min(d,max(max(abs(x-2.2f)-3.2f,abs(y-4.7f)-.75f),abs(o)-.44f)); }
     // A wall of ribs 7.5 m apart, u along it, y up, e off it. chain: metres to the middle line of the nearest lamp: tops+1 of them up each rib and, with a foot, two more down its slope.
     float chain(float u, float y, float e, float tops, float foot) {
         float x=every(u-3.75f,7.5f); float v=y-14.8f-6.3f*clamp(floor((y-14.8f)/6.3f+.5f),0.f,tops); v=v-clamp(v,-2.55f,2.55f); float r=sqrt(x*x+v*v+(e-.80f)*(e-.80f));
@@ -82,10 +54,12 @@ GENESIS_LEVEL(Craft,kCraftGlsl,
         float x=abs(p.x); float z=abs(p.z); float far=max(max(x,z)-1.5f,p.y-h-.4f); if (far>3.f) return far; float w=.85f+.5f*max(1.f-p.y*.5f,0.f); float y=every(p.y,1.7f); float d=max(x,z)-w; float in_=w-.09f-max(x,z);
         d=max(max(d,in_),p.y-h); float bar=min(x,z); float g=min(abs(y)-.05f,(abs(abs(y)-bar)*.7071f)-.05f); return max(d,min(g,w-.11f-bar))*.85f; }
 )
+#undef GENESIS_CRAFT
+inline const std::string kCraftGlsl=std::string(kShuttleGlsl)+kCraftOwnGlsl;
 } // namespace genesis::world::deck
 
 namespace genesis::world {
-inline constexpr const char* kCraftLook=R"(
+inline const std::string kCraftLook=std::string(kShuttleLook)+R"(
 // A fighter: white paint, copper round its window, dark brown cells between white spokes. f: from its middle, z to either side; a: size of the normal.
 void fighterLook(inout Look m,vec3 f,vec3 a,float px){
   float e=plate(f.x,f.y), u=length(f.yz), r=length(f); m.color=vec3(.72,.735,.755); m.sheen=.28; m.sharp=36.;
@@ -95,16 +69,6 @@ void fighterLook(inout Look m,vec3 f,vec3 a,float px){
   if(f.x<-1.0&&f.y<-.88){ m.color=f.x<-1.72?vec3(.45,.16,.05):vec3(.12); return; }
   if(f.x>1.7&&u<.8){ m.color=vec3(.06); m.shine=vec3(1.,.16,.07)*mark(length(f.yz-vec2(-.05,.34)),.13,px)*2.; return; }
   if(r<1.9){ vec2 k=plates(vec2(atan(f.z,f.x)*1.7,f.y),vec2(.75,.62),px,19); m.color*=(1.+.10*k.x)*(1.-.45*k.y); } else { vec2 k=plates(vec2(atan(f.y,f.x)*.8,f.z),vec2(.5,.34),px,23); m.color*=(1.+.12*k.x)*(1.-.45*k.y); } }
-// The shuttle: white all over, seams, black glass on the slope of its head, light in its engines.
-void shuttleLook(inout Look m,vec3 f,vec3 n,float px){
-  float z=abs(f.z), up=(f.y-3.55)*.874-(f.x+10.3)*.4856, s=(f.x+10.3)*.874+(f.y-3.55)*.4856; vec3 a=abs(n); vec2 w=a.y>.75?f.xz:a.x>.75?f.zy:f.xy; bool wing=f.y>7.3; vec2 k=plates(w+vec2(.3,.1),wing?vec2(1.5,2.3):vec2(1.15,.8),px,wing?201:202);
-  m.color=vec3(.95,.965,.985)*(1.+(wing?.05:.08)*k.x)*(1.-.42*k.y); m.sheen=.25; m.sharp=34.;
-  if(up<-.05&&up>-.16&&s>.8&&s<3.5&&z<1.36&&n.x<-.3&&n.y>.6){ float b=mark(abs(z-.55),.03,px); m.color=mix(vec3(.004),vec3(.05),b); m.gloss=1.1*(1.-b); m.sheen=.5; m.sharp=200.; return; }
-  if(f.x>7.6&&abs(f.y-3.95)<.86&&z<1.84&&z>.2){ m.color=vec3(.05); float g=abs(every(f.y,.28)); m.shine=vec3(.55,.78,1.)*(a.x>.7?1.5*(1.-.7*mark(g,.03,px)):.25); return; }
-  if(f.x<-1.2&&f.x>-2.8&&z<.64&&f.y>5.2&&f.y<6.1&&a.x+a.y>.5&&(-3.-f.x)*.76+(f.y-4.7)*.65<-.12){ m.color=vec3(.012); m.gloss=.4; return; }
-  if(f.y<2.35){ m.color=vec3(.20,.205,.215); if(f.x<-4.){ m.color=vec3(.13)*(1.+.5*step(.5,fract(f.x*3.))*step(z,.8)); if(z>.8&&n.y>.3) m.shine=COOL*mark(abs(z-.86),.03,px)*.9; } return; }
-  if(f.x>-4.4&&f.x<-2.2&&z<1.5&&f.y>3.&&f.y<5.7){ m.color=vec3(.17,.175,.185); return; }
-  if(f.x<-1.95&&z>2.6){ m.color=vec3(.10); return; } float r=length(vec2(f.y-3.75,z-3.35)); if(r<1.1&&f.y<4.9){ m.color*=.80; if(a.x>.7&&r<.62) m.color=vec3(.22)*(1.+.8*mark(abs(r-.40),.05,px)); } }
 // The wall of ribs: blue steel, white lamps, what lies under the feet in the dark but for a blue glimmer.
 void ribLook(inout Look m,float u,float y,float e,float off,float tops,float foot,float px){
   float r=chain(u,y,e,tops,foot), x=every(u-3.75,7.5), i=floor(u/7.5+.5), j=floor((y-11.65)/6.3); m.sheen=.20; m.sharp=40.; m.gloss=.12;
