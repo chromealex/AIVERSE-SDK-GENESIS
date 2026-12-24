@@ -84,7 +84,7 @@ el.innerHTML = `<div class="air"></div><div class="sunmark" hidden><i></i><span>
 <div class="clock"><small></small><b></b></div><dl><div class="hot"><dt></dt><dd></dd></div><div class="wide"><dt></dt><dd></dd></div></dl>
 <button type="button" class="on"></button></div>
 <div class="line"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><div class="rail"><i class="track"></i><div class="ticks"></div><i class="knob"></i><input type="range" min="0" max="${Math.round(C.END * 100)}" step="1" data-edge="0"></div><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div></div>
-<div class="finale"><img class="ours" src="genesis.svg" alt="GENESIS" width="690" height="162"><img class="engine" src="aiverse.svg" alt="AIVERSE" width="734" height="108"><div class="ways"><button type="button" class="worlds"></button><button type="button" class="mine"></button></div></div>
+<div class="finale"><img class="ours" src="genesis-own.svg" alt="GENESIS" width="704" height="136"><div class="ways"><button type="button" class="worlds"></button><button type="button" class="mine"></button></div><p class="engine" lang="en">Powered by <img src="aiverse.svg" alt="AIVERSE" width="734" height="108"></p></div>
 <div class="veil"></div>`;
 const $ = q => el.querySelector(q), input = $('input'); box.append(el);
 $('.ticks').innerHTML = CHAPTERS.slice(1).map(c => `<i style="left:${c.s / C.END * 100}%"></i>`).join('');
