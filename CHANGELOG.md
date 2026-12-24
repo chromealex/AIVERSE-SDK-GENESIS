@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site, systems with several stars: one can fly to any of them. Every star has a name of its own that a press answers, the wheel or two fingers over a star lead to that star, and stars that fall together from afar share a name that opens into a choice ([docs](docs/odd-stars.md#к-какой-звезде-лететь)). The other suns of Tatooine, Pandora and M6-117 are worlds with a card, a place in the list and a map of their orbits. From afar all stars of a system are drawn alike.
 - World viewer and site: a double star that shrinks on the slider of the age is seen to shrink: the camera stays where it is and comes up to what is left only then; before, it kept the disc as wide as it was. A white dwarf stays a small disc, a step to an event passes before the eyes.
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
 - World viewer: low beaches run into the sea without a step. The folds drawn between the measurements could cut the bed up to two metres down right at the water's edge (Paphos): a jagged rim instead of surf. Test `planet_ground`.

@@ -14,7 +14,7 @@ def main():
     places = set(re.findall(r"^  '(film-[\w-]+)': \{ name: '[^']+', sub:", text, re.M))
     systems = json.loads((FILMS / "systems.json").read_text(encoding="utf-8"))["systems"]
     moons = {m["id"]: (m, p) for s in systems for p in s["planets"] for m in p.get("moons", [])}
-    ids = [p["id"] for s in systems for p in s["planets"]] + list(moons) + [s["star"]["id"] for s in systems]
+    ids = [p["id"] for s in systems for p in s["planets"]] + list(moons) + [s["star"]["id"] for s in systems] + [m["id"] for s in systems for m in s["star"].get("companions", [])]      # every sun one sees can be flown to
     assert len(set(ids)) == len(ids) and set(ids) == places, (ids, places)
     planets = {p["id"]: p for s in systems for p in s["planets"]}
     for s in systems:
@@ -33,7 +33,7 @@ def main():
     for i in ids:
         assert 1000 < (FILMS / "pictures" / f"{i}.webp").stat().st_size < 60000, i
     # The small square pictures of the wheel: every body has one but a star, which the page paints itself.
-    for i in set(ids) - {s["star"]["id"] for s in systems if "hole" not in s["star"]}:
+    for i in set(ids) - {m["id"] for s in systems if "hole" not in s["star"] for m in [s["star"], *s["star"].get("companions", [])]}:
         assert 1000 < (FILMS / "pictures" / f"{i}-face.webp").stat().st_size < 20000, i
     # What the film gives: waves of 4,000 feet every hour over a sea without land, 130 % and 80 % of the Earth's gravity, 67 hours of day and of night.
     miller, mann, edmunds = (planets[f"film-{k}"] for k in ("miller", "mann", "edmunds"))
