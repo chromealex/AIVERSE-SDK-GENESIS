@@ -2,6 +2,7 @@
 // length of a frame; the fish of a school turn one after another, keep apart and flee; nobody comes into being in front of the eye.
 #include "Dive.h"
 #include "Waterline.h"
+#include "Murk.h"
 #include "SeaLife.h"
 #include "Silt.h"
 #include "VentGrow.h"
@@ -226,4 +227,10 @@ void skin() {
     at(.05,{0,.05,-.9}); check(w.under(),std::string("who looks down has the glass in the water before the eye")+std::string(": ")+std::to_string(w.over())); at(-.05,{0,.05,.9}); check(!w.under(),std::string("who looks up has it in the air")+std::string(": ")+std::to_string(w.over()));
 }
 
-int main() { springs(); skin(); flight(); school(); levels(); clouds(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }
+/// What floats in the water (Murk.h): the less one sees the more of it, nothing in clear water.
+void murk() {
+    check(Murk{}.dense()==0 && Murk{45,1,1,1}.dense()==0,"clear water is clean"); check(Murk{1,0,0,0}.dense()==0,"dark for no reason: nothing floats");
+    double was=2; bool falls=true; for (double s=.2;s<42;s+=.2) { const double d=Murk{s,.8,.2,0}.dense(); falls&=d<=was && d>=0 && d<=1; was=d; } check(falls && Murk{.8,1,0,0}.dense()>.9 && Murk{8,1,0,0}.dense()>.1,"the farther one sees the less floats");
+}
+
+int main() { springs(); skin(); murk(); flight(); school(); levels(); clouds(); arrivals(8,27,false); arrivals(40,26,false); arrivals(600,24,true); arrivals(3000,20,true); return failed ? 1 : 0; }
