@@ -5,6 +5,12 @@ name: Platforms
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: One platform instead of all (no comparison of the worlds then)
+        type: choice
+        options: [all, windows, macos, linux-arm64]
+        default: all
 
 concurrency:
   group: platforms-${{ github.ref }}
@@ -17,16 +23,19 @@ jobs:
   ctest:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 150   # Windows: 40 minutes to build, 40 to 70 for the tests
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Linux GCC, os: ubuntu-24.04, id: linux-x64-gcc }
-          # arm64 like phones and tablets (Android, iOS): the same world bit for bit on their CPU
-          - { name: Linux arm64 GCC, os: ubuntu-24.04-arm, id: linux-arm64-gcc }
-          - { name: macOS AppleClang, os: macos-15, id: macos-arm64-clang }
-          - { name: Windows MSVC, os: windows-2022, id: windows-x64-msvc }
+        # arm64 like phones and tablets (Android, iOS): the same world bit for bit on their CPU
+        include: ${{ fromJSON(
+          inputs.only == 'windows' && '[{"name":"Windows MSVC","os":"windows-2022","id":"windows-x64-msvc"}]' ||
+          inputs.only == 'macos' && '[{"name":"macOS AppleClang","os":"macos-15","id":"macos-arm64-clang"}]' ||
+          inputs.only == 'linux-arm64' && '[{"name":"Linux arm64 GCC","os":"ubuntu-24.04-arm","id":"linux-arm64-gcc"}]' ||
+          '[{"name":"Linux GCC","os":"ubuntu-24.04","id":"linux-x64-gcc"},
+            {"name":"Linux arm64 GCC","os":"ubuntu-24.04-arm","id":"linux-arm64-gcc"},
+            {"name":"macOS AppleClang","os":"macos-15","id":"macos-arm64-clang"},
+            {"name":"Windows MSVC","os":"windows-2022","id":"windows-x64-msvc"}]') }}
     defaults:
       run:
         shell: bash
@@ -114,7 +123,7 @@ jobs:
   determinism:
     name: Same world on every platform
     needs: ctest
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (inputs.only == 'all' || !inputs.only) }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

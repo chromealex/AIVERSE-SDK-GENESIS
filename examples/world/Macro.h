@@ -381,7 +381,8 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   int i=-1,j=-1; vec2 pure=vec2(0.); float wi=0.,wj=0.,v; MC_PICK(0,mcReady[0].x,lie.x*left,n1) MC_PICK(1,mcReady[0].y,max(1.-lie.x-lie.y-lie.z-lie.w-flow,0.)*left,n2) MC_PICK(2,mcReady[0].z,lie.y*left,n1) MC_PICK(3,mcReady[0].w,lie.z,n2) MC_PICK(4,mcReady[1].x,green,n1)
   if(wood>0.){ float moss=mcHas(6)?smoothstep(.46,.68,n1):0.,twig=mcHas(7)?smoothstep(.50,.72,n2)*(1.-moss):0.; MC_PICK(5,mcReady[1].y,wood*(1.-moss)*(1.-twig),n2) MC_PICK(6,mcReady[1].z,wood*moss,n1) MC_PICK(7,mcReady[1].w,wood*twig,n2) }
   if(flow>.01){ float t=mcBroad(bb,q,12,16u)*.62+mcBroad(bb,q,3,17u)*.38+(n1-.5)*.16,g=mcBroad(bb,q,2,18u)*.5+mcNoise(bb,q,4.,19u)*.3+n2*.2,wet=mcHas(11)?smoothstep(0.,.5,mcSea):0.,rough_=smoothstep(.55,.60,t),skin=smoothstep(.55,.62,g);
-    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*rough_+flow*wet*smoothstep(.70,.74,t)*(1.-skin); float w10=flow*skin*mix(1.-rough_,smoothstep(.60,.66,t),wet); float w11=flow*wet*(1.-smoothstep(.70,.74,t))*(1.-skin*smoothstep(.60,.66,t));
+)glsl"
+R"glsl(    float w8=flow*(1.-wet)*(1.-rough_)*(1.-skin); float w9=flow*(1.-wet)*rough_+flow*wet*smoothstep(.70,.74,t)*(1.-skin); float w10=flow*skin*mix(1.-rough_,smoothstep(.60,.66,t),wet); float w11=flow*wet*(1.-smoothstep(.70,.74,t))*(1.-skin*smoothstep(.60,.66,t));
     MC_PICK(8,mcReady[2].x,w8,n1) MC_PICK(9,mcReady[2].y,w9,n2) MC_PICK(10,mcReady[2].z,w10,n1) MC_PICK(11,mcReady[2].w,w11,n2) }
 #else
   float w[12]; w[0]=lie.x*left; w[1]=max(1.-lie.x-lie.y-lie.z-lie.w-flow,0.)*left; w[2]=lie.y*left; w[3]=lie.z; w[4]=green; float moss=mcHas(6)?smoothstep(.46,.68,n1):0.,twig=mcHas(7)?smoothstep(.50,.72,n2)*(1.-moss):0.; w[5]=wood*(1.-moss)*(1.-twig); w[6]=wood*moss; w[7]=wood*twig;
