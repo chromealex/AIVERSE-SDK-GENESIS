@@ -7,7 +7,8 @@
 Every number has a paper behind it (`sources`). What nobody has measured is listed in `drawn`: 'radius', 'heat', 'mass', 'phase' where on its
 orbit a star stands, 'turn' how the orbit is turned on the sky, 'tilt' its inclination, 'axis' of the turning, 'disc' the size and the heat of
 the disc of gas, 'clouds' where the clouds of a brown dwarf lie. A system is a list of bodies; the first one stands in the middle, `parent` of
-the others is a number in the list. `odd`: what the layers of the scene are told, see Odd.h and docs/odd-stars.md. Orbits are those of holes.py.
+the others is a number in the list. A body with `gas` is a planet: `status` 'candidate' is one that nobody has confirmed. `guests`: whole systems of
+the catalogue (systems.json, the page) that go round star `parent` of this one, and their orbit: the nested dolls of docs/odd-stars.md. `odd`: what the layers of the scene are told, see Odd.h and docs/odd-stars.md. Orbits are those of holes.py.
 """
 import json, math, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -46,8 +47,33 @@ def mate(q, body, days=None, au=None, e=0, tilt=None, node=None, low=None, peri=
     q['bodies'].append(body); return q
 
 
+def ellipse(q, r, v, mass):
+    """The orbit of something round the first star of q from where it is, au, and how it moves, au a year, axes of space: a, e, days, p, q, phase."""
+    pull = 4 * math.pi ** 2 * mass; far = math.sqrt(dot(r, r)); a = 1 / (2 / far - dot(v, v) / pull); rv = dot(r, v)
+    low = [((dot(v, v) - pull / far) * x - rv * y) / pull for x, y in zip(r, v)]; e = math.sqrt(dot(low, low)); p = [x / e for x in low]
+    up = cross(r, v); up = [x / math.sqrt(dot(up, up)) for x in up]; ahead = cross(up, p); days = 365.25 * math.sqrt(a ** 3 / mass)
+    deep = math.atan2(dot(r, ahead) / math.sqrt(1 - e * e), dot(r, p) + a * e); ax = still(q['bodies'][0]['pole'])
+    now = (deep - e * math.sin(deep)) / math.pi * 180
+    return dict(au=round(a, 3), e=round(e, 6), days=round(days, 1), phase=round((now - (NOW - 2451545) * 360 / days) % 360, 6), p=[round(dot(x, p), 8) for x in ax], q=[round(dot(x, ahead), 8) for x in ax])
+
+
+# From the axes of the Galaxy (towards its middle, along its turning, its north) to those of the equator: the Hipparcos catalogue, volume 1, 1.5.11.
+GALAXY = ((-.0548755604, -.8734370902, -.4838350155), (.4941094279, -.4448296300, .7469822445), (-.8676661490, -.1980763734, .4559837762))
+equator = lambda v: [sum(k * row[i] for k, row in zip(v, GALAXY)) for i in range(3)]
+
+
+def candidate(q, id, name, parent, massEarth, radiusEarth, kelvin, au, e, lean):
+    """A planet of gas that nobody has confirmed. lean: degrees between its orbit and that of the first two stars."""
+    host = q['bodies'][parent]; days = 365.25 * math.sqrt(au ** 3 / host['massSun']); n, up, z = still(host['pole']); w, o = (2 * math.pi * drawn(id + k) for k in (' node', ' apsis')); i = math.radians(lean)
+    line, side = [math.cos(w), 0, math.sin(w)], [-math.sin(w) * math.cos(i), math.sin(i), math.cos(w) * math.cos(i)]; along = lambda k, m: [round(k * x + m * y, 8) for x, y in zip(line, side)]
+    q['bodies'].append(dict(id=id, name=name, parent=parent, status='candidate', drawn=['mass', 'phase', 'radius', 'turn'], radiusEarth=radiusEarth, kelvin=kelvin, au=au, e=e, days=round(days, 2), phase=round(360 * drawn(id + ' phase'), 3), p=along(math.cos(o), math.sin(o)), q=along(-math.sin(o), math.cos(o)),
+                            pole=[*host['pole'][:2], 0, 0], gas=dict(massEarth=massEarth, gravityG=round(massEarth / radiusEarth ** 2, 3), fluxEarth=round(host['radiusSun'] ** 2 * (host['kelvin'] / 5772) ** 4 / au ** 2, 3), teqK=kelvin, locked=False, hours=None, estimated=['radius', 'mass'])))
+    return q
+
+
 def done(q):
     for b in q['bodies']:
+        if b.get('gas'): continue
         if b['pole'] is None: b['pole'] = pole(axis(q['ra'], q['dec'], math.degrees(math.acos(1 - 2 * drawn(b['id'] + ' tilt'))), 360 * drawn(b['id'] + ' turn'))); q['drawn'].add('axis')
         if b.get('turnHours') and not b.get('faces') and not (b.get('odd') or {}).get('faceTurn'): b['pole'] = [*b['pole'][:2], 0, round(360 / (b['turnHours'] / 24), 4)]
     q['drawn'] = sorted(q['drawn']); return q
@@ -69,6 +95,14 @@ def pair(q, disc=0, **more):
 def suns():
     out = []; add = lambda q: out.append(done(q))
     wiki = lambda t: (t, 'https://en.wikipedia.org/wiki/' + t.replace(' ', '_'))
+    # Sun-like stars close by. The nearest system of all, a doll in a doll: two stars, round both of them Proxima, round Proxima its planets.
+    q = system(star('alpha-centauri-a', said('Альфа Центавра A', 'Alpha Centauri A'), 1.0788, 1.2175, 5795, turnHours=381.6), hms(14, 39, 36.49400), dms(-1, 60, 50, 2.3737), 1.3319, 'multiple', [
+        ('Akeson et al.: orbit, masses, sizes and distance (2021)', 'https://arxiv.org/abs/2104.10086'), ('Kervella et al.: Proxima’s orbit around Alpha Centauri (2017)', 'https://arxiv.org/abs/1611.03495'),
+        ('Beichman et al.: a candidate planet at Alpha Centauri A (2025)', 'https://arxiv.org/abs/2508.03814'), ('How fast Alpha Centauri A turns (2026)', 'https://arxiv.org/abs/2605.24288'), ('DeWarf et al.: how fast Alpha Centauri B turns (2010)', 'https://arxiv.org/abs/1009.1652')])
+    mate(q, star('alpha-centauri-b', said('Альфа Центавра B', 'Alpha Centauri B'), .9092, .8591, 5231, turnHours=868.8), days=79.762 * 365.25, e=.51947, tilt=79.2430, node=205.073, low=231.519, peri=year(1955.564))
+    candidate(q, 'alpha-centauri-s1', said('Кандидат S1', 'Candidate S1'), 0, 120, 11.8, 225, 1.66, .37, 54)
+    q['guests'] = [dict(id='proxima-cen', parent=0, **ellipse(q, [x * 206264.806 for x in equator((-.05622, -.00198, -.02785))], [x / 4.740470 for x in equator((-.099, .173, .187))], 2.1651))]      # table B.1 of Kervella et al., their masses
+    add(q)
     # Red supergiants and giants.
     q = system(star('betelgeuse', said('Бетельгейзе', 'Betelgeuse'), 17.5, 764, 3600, odd=dict(kind='supergiant', cells=10, lump=.035, mist=.035, turnover=400)), hms(5, 55, 10.3053), dms(1, 7, 24, 25.43), 168, 'super', [
         ('Joyce et al.: size, mass and distance (2020)', 'https://arxiv.org/abs/2006.09837'), ('MacLeod et al.: the companion (2024)', 'https://arxiv.org/abs/2409.11332'), ('Betelgeuse’s wake (2026)', 'https://arxiv.org/abs/2601.00470')])
@@ -124,17 +158,21 @@ def suns():
 
 
 def check(all):
-    ids = [b['id'] for q in all for b in q['bodies']]; assert len(set(ids)) == len(ids) and len(all) == 19, len(all)
+    ids = [b['id'] for q in all for b in q['bodies']]; assert len(set(ids)) == len(ids) and len(all) == 20, len(all)
     neck = lambda k: .49 * k ** (2 / 3) / (.6 * k ** (2 / 3) + math.log(1 + k ** (1 / 3)))       # Eggleton (1983)
     for q in all:
         assert q['sources'] and q['id'] == q['bodies'][0]['id'] and q['pc'] > 1, q['id']; heavy = q['bodies'][0]['massSun']
+        for g in q.get('guests', []): assert abs(dot(g['p'], g['q'])) < 1e-6 and abs(dot(g['p'], g['p']) - 1) < 1e-6 and g['id'] not in ids, g['id']
         for b in q['bodies'][1:]:
+            if b.get('gas'): third = b['au'] ** 3 / (b['days'] / 365.25) ** 2 / q['bodies'][b['parent']]['massSun']; assert .99 < third < 1.01 and abs(dot(b['p'], b['q'])) < 1e-6, b['id']; continue
             heavy += b['massSun']; assert abs(dot(b['p'], b['q'])) < 1e-6 and abs(dot(b['p'], b['p']) - 1) < 1e-6, b['id']
             third = b['au'] ** 3 / (b['days'] / 365.25) ** 2 / heavy; assert .97 < third < 1.03, (b['id'], third)
             if (b.get('odd') or {}).get('drop'):          # it cannot be much wider than the neck of the pair lets it, and has to come near it
                 full = neck(b['massSun'] / q['bodies'][0]['massSun']) * b['au'] * AU / SUN; assert .75 < b['radiusSun'] / full < 1.12, (b['id'], b['radiusSun'] / full)
     at = {b['id']: b for q in all for b in q['bodies']}
     apart = lambda id, arc: at[id]['au'] / next(q['pc'] for q in all if any(b['id'] == id for b in q['bodies'])) / arc
+    g = next(g for q in all for g in q.get('guests', []) if g['id'] == 'proxima-cen'); assert 8300 < g['au'] < 9400 and .41 < g['e'] < .58 and 507e3 < g['days'] / 365.25 < 613e3, g      # Kervella et al., table 3
+    assert abs(apart('alpha-centauri-b', 17.4930) - 1) < .005
     assert abs(apart('sirius-b', 7.4957) - 1) < .01 and abs(apart('algol-b', .00215) - 1) < .02 and abs(apart('mira-b', .5329) - 1) < .03, [apart('sirius-b', 7.4957), apart('algol-b', .00215), apart('mira-b', .5329)]
 
 

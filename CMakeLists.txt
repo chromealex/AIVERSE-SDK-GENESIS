@@ -415,6 +415,12 @@ foreach(mode IN ITEMS 0 1)
     # What earthquakes left: steps, gashes, ground from satellite pictures.
     add_executable(planet_scars tests/PlanetScars.cpp)
     add_test(NAME planet_scars COMMAND planet_scars)
+    # Rows of ice blades on cold planets (examples/planet/Blades.h).
+    add_executable(planet_blades tests/PlanetBlades.cpp)
+    add_test(NAME planet_blades COMMAND planet_blades)
+    # Vaults of rime with wells through them, solid bodies one can go under (examples/planet/Vaults.h).
+    add_executable(planet_vaults tests/PlanetVaults.cpp)
+    add_test(NAME planet_vaults COMMAND planet_vaults)
     add_executable(planet_scree tests/PlanetScree.cpp)
     add_test(NAME planet_scree COMMAND planet_scree)
     # The time slider of the atlas: a planet from birth to the death of its star (docs/planet-time.md).
@@ -618,6 +624,8 @@ add_test(NAME site_sound COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 set_tests_properties(site_sound PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME site_odd_stars COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/odd_stars.py")
 set_tests_properties(site_odd_stars PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME site_nest COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/nest.py")
+set_tests_properties(site_nest PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_thermometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/thermometer.py")
 set_tests_properties(atlas_thermometer PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_manometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/manometer.py")
@@ -689,6 +697,10 @@ add_test(NAME world_glow COMMAND world_glow)
 add_executable(world_fauna examples/world/fauna_check.cpp)
 target_include_directories(world_fauna PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_fauna COMMAND world_fauna "${CMAKE_SOURCE_DIR}/examples/world/fauna.json")
+# Fur that walks with the animal (examples/world/Pelt.h).
+add_executable(world_pelt examples/world/pelt_check.cpp)
+target_include_directories(world_pelt PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_pelt COMMAND world_pelt)
 # Feet of every walking body of today and of the past on hilly ground: they neither slide nor hang (docs/world-viewer.md).
 add_executable(world_tread examples/world/tread_check.cpp "${AIVERSE_ROOT}/engine/render/Animation.cpp")
 target_include_directories(world_tread PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}" "${AIVERSE_ROOT}/libraries/include")
