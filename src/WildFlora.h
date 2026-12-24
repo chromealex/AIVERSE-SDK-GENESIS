@@ -149,7 +149,7 @@ inline Body body(const Kind& kind,int texture=512,int variant=0) {
         a.materials.push_back(std::move(m));
         return slot[which]=int(a.materials.size())-1;
     };
-    static constexpr float pixels[flora::kLevels]{0,260,70};
+    static constexpr float pixels[flora::kLevels]{0,400,110};
     Body out;
     out.tall=v.height; out.wide=v.crown*2;
     for (int l=0;l<flora::kLevels;++l) {
