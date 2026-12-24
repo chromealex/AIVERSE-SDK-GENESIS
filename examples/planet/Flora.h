@@ -36,12 +36,13 @@ template<class K> std::vector<K> flora(double heightM, std::string_view habit, s
     if (r.flora=="woven") {
         // A closed roof of round crowns of two heights and cushions, a woven giant here and there and one far above; from afar flat roofs alone look like umbrellas on a lawn.
         // On rocks that float (Isles.h) crooked pines, hanging trees and bushes hold on, no giants.
-        add({.model="woven",.share=.28,.tall=1.1,.wide=1.2,.tint=.95,.rocks=.08});
-        add({.model="oak",.tall=.85,.wide=1.35,.tint=.80,.hue=-.1,.rocks=.45});
-        add({.model="cloudtree",.share=.55,.tall=1.05,.wide=1.5,.tint=.95,.rocks=.30});
+        add({.model="woven",.share=.12,.tall=1.15,.wide=1.25,.tint=.95,.rocks=.05});
+        add({.model="oak",.tall=.85,.wide=1.35,.tint=.80,.hue=-.1,.rocks=.40});
+        add({.model="linden",.share=.70,.tall=1,.wide=1.25,.tint=.90,.rocks=.25});
+        add({.model="cloudtree",.share=.25,.tall=1.05,.wide=1.5,.tint=.95,.rocks=.20});
         add({.model="oak",.share=.55,.tall=.55,.wide=.95,.tint=1.1,.hue=.08,.rocks=.45});
-        add({.model="skyroof",.share=.07,.tall=1.7,.wide=1.5,.tint=.85,.open=-1,.rocks=0});
-        add({.model="veil",.share=.35,.tall=.62,.wide=.9,.tint=1.1,.hue=-.2,.rocks=.45});
+        add({.model="skyroof",.share=.05,.tall=1.7,.wide=1.5,.tint=.85,.open=-1,.rocks=0});
+        add({.model="veil",.share=.22,.tall=.62,.wide=.9,.tint=1.1,.hue=-.2,.rocks=.45});
         add({.model="pine",.share=0,.tall=.52,.wide=1.25,.tint=.85,.rocks=.95});
         add({.model="frondtree",.share=.30,.tall=low(7),.wide=.55,.tint=1.1,.hue=-.1});
         add({.model="fern",.share=.50,.tall=low(2.6),.wide=.3,.tint=1.15,.bush=true});

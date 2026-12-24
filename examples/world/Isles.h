@@ -28,6 +28,8 @@ public:
         int crowd=-1; for (const auto& i:planet::islesOver(p)) fixed_.push_back({i,planet::isleFrame(p,i,radius),i.up,crowd}); gather();
     }
     int body() const { return body_; }
+    /// Metres over the mean level that most of the wide land stays under, its peaks and rocks; it goes down to 0 beyond the border.
+    double crest(int body, Vec eye) const { if (body!=body_ || place_.wide<=0) return 0; const double off=planet::length(planet::normalize(eye)-planet::normalize(middle_))*radius_/(place_.wide*1000), t=std::clamp((1.6-off)/.6,0.,1.); return (place_.floor+3700)*t*t*(3-2*t); }
     const planet::IslePlace& place() const { return place_; }
     const std::string& error() const { return error_; }
     std::size_t bytes() const { std::size_t n=0; for (const auto& [k,b]:book_) { for (const auto& m:b->mesh) n+=m.bytes; n+=b->hung.bytes; } for (const auto& [k,q]:ropes_) n+=q.mesh.bytes; return n; }
@@ -379,7 +381,7 @@ out vec3 v_pos; out vec3 v_sun;
 void main(){ int k=gl_VertexID/6, c=gl_VertexID%6; float t=float(k+((c==1||c==2||c==4)?1:0))/96.*6.2831853, r=(c==2||c==4||c==5)?.767:.697; vec3 w=-aTo.xyz, x=normalize(cross(w,abs(w.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), y=cross(w,x);
   vec3 d=w*cos(r)+(x*cos(t)+y*sin(t))*sin(r), up=normalize(aEye.xyz), H, T; vec2 q=vec2(cos(t),sin(t)); v_pos=d*wMisc.z/wUp.w; float mu=dot(up,aTo.xyz), n=knots(vec3(q*1.6,wMisc.x*.01)).w+.4*knots(vec3(q*4.1,3.+wMisc.x*.015)).w;
   airThrough(d,9000.,H,T); float haze=smoothstep(0.,.17,1.-T.g)*smoothstep(.30,.03,dot(d,up))*smoothstep(-.21,-.05,dot(d,up));      // far below the eye the ground is nearer than the drops and would cut it off
-  v_sun=airSunAt(max(length(aEye.xyz),aSize.x),mu)*.31830989*smoothstep(-.02,.04,mu)*(.085*aMist.w*wMisc.w*haze*mix(.55,1.,smoothstep(-.7,.5,n))); gl_Position=u_viewProj*vec4(place(v_pos),1.); }
+  v_sun=airSunAt(max(length(aEye.xyz),aSize.x),mu)*.31830989*smoothstep(-.02,.04,mu)*(.085*aMist.w*wMisc.w*haze*mix(.55,1.,smoothstep(-.7,.5,n)))*pow(cloudLit(v_pos,1.),3.);      // no bow where a cloud keeps the sun off gl_Position=u_viewProj*vec4(place(v_pos),1.); }
 )";
     static constexpr const char* kBowFragment=R"(
 in vec3 v_pos; in vec3 v_sun; layout(location=0) out vec4 o_color;
@@ -389,7 +391,7 @@ void main(){ o_color=vec4(rtsEncodeScene(v_sun*bow(normalize(v_pos))),0.); }
     static constexpr const char* kMistVertex=R"(
 out vec3 v_pos; out vec4 v_q; flat out vec2 v_own; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_glow; flat out vec3 v_sky;
 void main(){ int k=gl_VertexID/24, c=gl_VertexID%24, e=c%3; float t=float(c/3+(e==2?1:0))*.78539816; vec2 q=e==0?vec2(0.):vec2(cos(t),sin(t))*1.0824; vec4 a=wPath[k]; vec3 to=normalize(a.xyz), x=normalize(cross(to,wUp.xyz)), y=cross(x,to), s=a.xyz+(x*q.x*1.35+y*q.y*.8)*a.w/wUp.w; v_pos=s; float own=wOwn[k/4][k%4]; v_own=vec2(floor(own),fract(own));
-  v_q=vec4(q,a.w,dot(s,wUp.xyz)*wUp.w-wLow[k/4][k%4]); vec3 up=normalize(s*wUp.w+aEye.xyz); float mu=dot(up,aTo.xyz), wide=.92*smoothstep(120.,420.,a.w), shade=mix(sunShade(a.xyz+(s-a.xyz)*.7,up),.80,wide);
+  v_q=vec4(q,a.w,dot(s,wUp.xyz)*wUp.w-wLow[k/4][k%4]); vec3 up=normalize(s*wUp.w+aEye.xyz); float mu=dot(up,aTo.xyz), wide=.92*smoothstep(120.,420.,a.w), shade=mix(sunShade(a.xyz+(s-a.xyz)*.7,up),.80*cloudLit(s,1.),wide);
   v_sun=airSunAt(max(length(s*wUp.w+aEye.xyz),aSize.x),mu)*.31830989*smoothstep(-.02,.04,mu)*shade*.9; v_sky=airSky(mu)*.31830989*.9*vec3(.78,.98,.96); float dark=1.8*lifeDark(mu); v_glow=dark>0.?dark*lifeTone(.18)*.0108:vec3(0.); airThrough(to,length(a.xyz)*wUp.w,v_haze,v_left); gl_Position=u_viewProj*vec4(place(s),1.); }
 )";
     static constexpr const char* kMistFragment=R"(
