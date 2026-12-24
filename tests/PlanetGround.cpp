@@ -4,6 +4,7 @@
 #include "../examples/planet/Gorges.h"
 #include "../examples/planet/Seabed.h"
 #include "../examples/planet/Shoals.h"
+#include "../examples/planet/VentPlaces.h"
 #include <cstdio>
 #include <string>
 
@@ -471,7 +472,9 @@ void beds() {
         }
         void load(const Tile& t) {
             check(earth.load(h,t),"a tile of the bed gets all it wants",t.level);
+            const bool drafts=h.sketch(false);
             for (int round=0;round<4;++round) for (const auto& [step,places] : bed.leans(t,n)) for (const auto& name : h.wants(places,step)) check(earth.give(h,name),"what the bed leans on",t.level);
+            h.sketch(drafts);
         }
         std::vector<double> bake(const Tile& t) { load(t); std::vector<double> o(row*row); bed.fill(t,n,o.data(),nullptr); return o; }
     };
@@ -485,6 +488,9 @@ void beds() {
         for (int i=0;i<=n;++i) { const auto k=[](int x,int y) { return std::size_t((y+1)*row+x+1); }; gap=std::max({gap,std::fabs(A[k(n,i)]-B[k(0,i)]),std::fabs(A[k(i,n)]-C[k(i,0)])}); }
         for (const double h : A) low=std::min(low,h);
         check(gap==0,"beds of two workers meet",gap); check(low<0,"it is a bed",low);
+        // The third has made drafts of all three first, from fewer pieces: nothing of them stays in what it makes after that (Arica, Dec 2026: tiles a hand apart).
+        Worker three(Worker::land()); three.h.draft(true); for (const Tile& q : {t,right,up}) three.bake(q); three.h.draft(false);
+        const auto D=three.bake(right); double off=0; for (std::size_t i=0;i<D.size();++i) off=std::max(off,std::fabs(D[i]-B[i])); check(off==0,"a draft leaves nothing behind",off);
     }
 }
 // Venus: where its map has dust there are no dunes but in the three fields known by name; the folds of the plains are low.
@@ -513,6 +519,14 @@ void shoals() {
     check(top<-.1 && bed.sea()==0,"shoals: water everywhere, metres",top); check(low<-28 && low>-31.5,"shoals: the deepest hollow",low);
     check(knee>all*.4 && knee<all*.8,"shoals: share to the knee",double(knee)/all); check(deep>all*.1 && deep<all*.45,"shoals: share of hollows",double(deep)/all);
     std::printf("shoals: %.2f to the knee, %.2f deeper than 8 m, %.1f..%.2f m\n",double(knee)/all,double(deep)/all,low,top);
+    // The springs lie at the bottom of hollows; their mats are bright, the silt beyond them is not. Their mouths come with the tile they stand in.
+    for (int i=0;i<int(std::size(kSprings));++i) {
+        const Vec d=bed.at(i,0,0); check(bed.height(d,.05)<-29 && bed.height(d,.05)>-31,"springs: depth",bed.height(d,.05));
+        double a=0, b=0; const int face=faceOf(d,a,b), level=ventLevel(bed.radius()); const double q=std::ldexp(1.,level-1); const Tile t{face,level,std::int32_t(std::floor((a+1)*q)),std::int32_t(std::floor((b+1)*q))};
+        std::vector<std::uint8_t> out; growVents(bed,t,out); check(out.size()==sizeof(VentCluster)+kOutlets*sizeof(VentThing),"springs: mouths",double(out.size()));
+        const double fine=std::ldexp(1.,18); const Tile s{face,19,std::int32_t(std::floor((a+1)*fine)),std::int32_t(std::floor((b+1)*fine))}; std::vector<double> h(row*row); std::vector<Cover> c(row*row); bed.fill(s,n,h.data(),c.data());
+        int bright=0; for (const auto& x:c) bright+=x.color[0]>170 && x.color[0]>x.color[2]+60; check(bright>40,"springs: colour of the mats",bright);
+    }
     // Tiles meet, and the inside agrees with the exact way.
     for (int level : {6,11,17,22}) {
         const double q=std::ldexp(1.,level-1); const Tile t{2,level,std::int32_t(1.1*q),std::int32_t(.8*q)}; const double step=t.side(bed.radius())/n; const auto baked=[&](const Tile& w) { Baked b; b.h.resize(row*row); b.c.resize(row*row); bed.fill(w,n,b.h.data(),b.c.data()); return b; };

@@ -14,7 +14,11 @@ int main() {
     double top=0, low=1e9, day=0; int passed=0; const auto at=[&](double lat, double t) { return s.heightAt(genesis::planet::direction(lat,40),jd+t/86400); };
     bool up=at(7,0)>600;
     for (int t=0;t<6*3600;t+=5) { const double h=at(7,t); top=std::max(top,h); low=std::min(low,h); day+=h>0; if (h>600 && !up) ++passed; up=h>600; }
-    must(passed==6,"six waves in six hours"); must(top>950 && top<1210 && low==0,"height"); must(day*5/(6*3600.)<.1,"most of the time the sea is flat");
+    must(passed==6,"six waves in six hours"); must(top>600 && top<1210 && low==0,"height");
+    // The crest is a chain of summits and saddles, not a wall with a level top; none is higher than the film says.
+    double peak=0, pass=1e9; int turns=0; double last=0, way=0; for (double lat=0;lat<8;lat+=.002) { const double c=s.crest(40*genesis::planet::kPi/180,jd); double h=0; for (double off=-3000;off<=3000;off+=60) h=std::max(h,s.heightAt(genesis::planet::direction(lat,c*180/genesis::planet::kPi+off/(R*std::cos(lat*genesis::planet::kPi/180))*180/genesis::planet::kPi),jd));
+        peak=std::max(peak,h); pass=std::min(pass,h); if ((h-last)*way<0) ++turns; way=h-last; last=h; }
+    must(peak>1120 && peak<1210 && pass>500 && pass<800,"summits and saddles"); must(turns>150,"many of them"); must(day*5/(6*3600.)<.1,"most of the time the sea is flat");
     must(at(80,0)==0 && at(-80,900)==0,"no waves at the poles");
     // The front is steeper than the back, and neither is a wall.
     double front=0, back=0, was=at(7,0); for (int t=1;t<3600;++t) { const double h=at(7,t), k=(h-was)/s.speed(); front=std::max(front,k); back=std::min(back,k); was=h; }
@@ -24,5 +28,5 @@ int main() {
     // The sea draws back before a crest and never behind one: a minute before it the shoals are dry, half an hour before it nothing has moved yet.
     const auto off=[&](double metres) { return s.ebb(p,jd+.013+(left-metres)/(s.speed()*std::cos(7*genesis::planet::kPi/180))/86400); };
     must(off(7000)<-3 && off(12900)>-.1 && off(20000)==0 && off(-500)==0,"the sea draws back before the crest"); must(s.ebb(genesis::planet::direction(80,40),jd)==0,"and not at the poles");
-    std::printf("speed %.1f m/s, height %.0f m, slopes %.2f and %.2f\n",s.speed(),top,front,-back);
+    std::printf("speed %.1f m/s, crest %.0f..%.0f m, %d turns in 8 degrees, slopes %.2f and %.2f\n",s.speed(),pass,peak,turns,front,-back);
 }

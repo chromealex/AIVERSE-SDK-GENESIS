@@ -26,7 +26,7 @@ struct SurgeSpec {
 
 class Surge final : public Layer {
 public:
-    explicit Surge(std::function<const Air*(int)> air, bool phone=false) : air_(std::move(air)), phone_(phone), nx_(phone ? 88 : 132), ny_(phone ? 120 : 200) {}
+    explicit Surge(std::function<const Air*(int)> air, bool phone=false) : air_(std::move(air)), phone_(phone), nx_(phone ? 88 : 132), ny_(phone ? 160 : 320) {}
     const char* name() const override { return "surge"; }
     void set(int body, double radius, const SurgeSpec& s) { body_=body; radius_=radius; spec_=s; }
     int body() const { return body_; }
@@ -112,14 +112,14 @@ public:
 private:
     static constexpr double kGone=3e5, kSink=1.5, kCell=512, kBanner=4200;    // m: from here up no wave is seen; its foot lies so deep in the sea; the longest ripple; so far behind the crest its spray hangs
     static constexpr int kMost=4;
-    struct Uniforms { float clip[16]; float4 x, y, z, at, form, ridge, drift[5], place, lens; float columns[34*4], rows[51*4]; };
+    struct Uniforms { float clip[16]; float4 x, y, z, at, form, ridge, drift[5], place, lens; float columns[34*4], rows[81*4]; };
     struct Over { Uniforms still, spray; bool before; };
     static double ease(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
     // The same three as in kShape below. Steepest just under the crest, hollow towards the foot: a slope that falls e times in so many metres, its top rounded.
     static double bell(double s, double front, double back) { const double w=s<0 ? front : back, r=s<0 ? 110 : 420; return std::exp(-(std::sqrt(s*s+r*r)-r)/w); }
     double bell(double s) const { return bell(s,spec_.front,spec_.back); }
-    static double aside(double y) { return 1500*std::sin(y/47000)+420*std::sin(y/13000+2)+130*std::sin(y/2900+1)+40*std::sin(y/1070+4); }
-    double tall(double lat) const { const double y=lat*radius_; return spec_.height*(1-ease(.87,1.26,std::fabs(lat)))*(.84+.06*std::sin(y/31000)+.045*std::sin(y/9300+1)+.035*std::sin(y/3700+3)+.02*std::sin(y/1500+5)); }
+    static double aside(double y) { return 1500*std::sin(y/47000)+420*std::sin(y/13000+2)+130*std::sin(y/2900+1)+60*std::sin(y/1070+4)+26*std::sin(y/330+1.4*std::sin(y/900)); }
+    double tall(double lat) const { const double y=lat*radius_; return spec_.height*(1-ease(.87,1.26,std::fabs(lat)))*(.74+.03*std::sin(y/31000)+.035*std::sin(y/9300+1)+.065*std::sin(y/2600+2.1*std::sin(y/7100))+.075*std::sin(y/870+1.7*std::sin(y/2300)+3)+.036*std::sin(y/310+1.9*std::sin(y/810))+.014*std::sin(y/118+1.6*std::sin(y/290))); }
 
     /// n+1 places from a to b, as far apart as `wide` says, all by one factor.
     template<class F> void spread(float* to, int n, double a, double b, F wide) {
@@ -141,10 +141,10 @@ private:
     // sX, sY, sZ: east, north, up at the eye in the scene; w: radius, metres in a scene unit, height of the eye. sAt: sine and cosine of its latitude, metres
     // from the equator, metres to the north and south that are drawn. sForm: height, front, back, a pixel at one metre. sRidge: the crest from the eye, radians of
     // longitude; the eye from the crest, m. sDrift: the ripples. sColumns, sRows: metres from the crest and from the eye's own parallel of the points of the mesh.
-    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 sClip; vec4 sX,sY,sZ,sAt,sForm,sRidge,sDrift[5],sPlace,sLens,sColumns[34],sRows[51]; };\n";
+    static constexpr const char* kBlock="layout(std140) uniform U0 { mat4 sClip; vec4 sX,sY,sZ,sAt,sForm,sRidge,sDrift[5],sPlace,sLens,sColumns[34],sRows[81]; };\n";
     static constexpr const char* kShape=R"(
-float waveAside(float y){ return 1500.*sin(y/47000.)+420.*sin(y/13000.+2.)+130.*sin(y/2900.+1.)+40.*sin(y/1070.+4.); }
-float waveTall(float y){ return sForm.x*(1.-smoothstep(.87,1.26,abs(y)/sX.w))*(.84+.06*sin(y/31000.)+.045*sin(y/9300.+1.)+.035*sin(y/3700.+3.)+.02*sin(y/1500.+5.)); }
+float waveAside(float y){ return 1500.*sin(y/47000.)+420.*sin(y/13000.+2.)+130.*sin(y/2900.+1.)+60.*sin(y/1070.+4.)+26.*sin(y/330.+1.4*sin(y/900.)); }
+float waveTall(float y){ return sForm.x*(1.-smoothstep(.87,1.26,abs(y)/sX.w))*(.74+.03*sin(y/31000.)+.035*sin(y/9300.+1.)+.065*sin(y/2600.+2.1*sin(y/7100.))+.075*sin(y/870.+1.7*sin(y/2300.)+3.)+.036*sin(y/310.+1.9*sin(y/810.))+.014*sin(y/118.+1.6*sin(y/290.))); }
 float waveBell(float s){ float r=s<0.?110.:420.; return exp(-(sqrt(s*s+r*r)-r)/(s<0.?sForm.y:sForm.z)); }
 // The sea draws back before a crest, as before a tsunami: its level, m.
 float waveEbb(float s){ return -4.*smoothstep(-13000.,-6000.,s); }
@@ -193,8 +193,8 @@ void main(){
   float s=vWave.x, y=vWave.y, Y=y+sAt.z, h=vWave.z; if(h<.3) discard;
   float dist=length(vPos)*sY.w; vec3 d=normalize(vPos), up=normalize(vPos*sY.w+aEye.xyz), V=-d, S=S0();
   vec3 north=normalize(sY.xyz-up*dot(sY.xyz,up)), east=cross(north,up);
-  float T=waveTall(Y), B=waveBell(s), w=s<0.?sForm.y:sForm.z, r0=s<0.?110.:420., hs=-T*B*s/(sqrt(s*s+r0*r0)*w), my=(1500./47000.)*cos(Y/47000.)+(420./13000.)*cos(Y/13000.+2.)+(130./2900.)*cos(Y/2900.+1.)+(40./1070.)*cos(Y/1070.+4.),
-    ty=sForm.x*((.06/31000.)*cos(Y/31000.)+(.045/9300.)*cos(Y/9300.+1.)+(.035/3700.)*cos(Y/3700.+3.)+(.02/1500.)*cos(Y/1500.+5.)), hy=B*ty-hs*my;
+  float T=waveTall(Y), B=waveBell(s), w=s<0.?sForm.y:sForm.z, r0=s<0.?110.:420., hs=-T*B*s/(sqrt(s*s+r0*r0)*w), my=(1500./47000.)*cos(Y/47000.)+(420./13000.)*cos(Y/13000.+2.)+(130./2900.)*cos(Y/2900.+1.)+(60./1070.)*cos(Y/1070.+4.)+26.*cos(Y/330.+1.4*sin(Y/900.))*(1./330.+1.4/900.*cos(Y/900.)),
+    ty=sForm.x*((.03/31000.)*cos(Y/31000.)+(.035/9300.)*cos(Y/9300.+1.)+.065*cos(Y/2600.+2.1*sin(Y/7100.))*(1./2600.+2.1/7100.*cos(Y/7100.))+.075*cos(Y/870.+1.7*sin(Y/2300.)+3.)*(1./870.+1.7/2300.*cos(Y/2300.))+.036*cos(Y/310.+1.9*sin(Y/810.))*(1./310.+1.9/810.*cos(Y/810.))+.014*cos(Y/118.+1.6*sin(Y/290.))*(1./118.+1.6/290.*cos(Y/290.))), hy=B*ty-hs*my;
   float steep=clamp(abs(hs)/1.1,0.,1.), pixel=dist*sForm.w/max(abs(dot(V,normalize(up-east*hs-north*hy))),.15);
   vec2 g=vec2(0.), at=vec2(vWave.w,y); float cell=512., rough=0., lost=0., amp=.010;
   for(int i=0;i<OCTAVES;i++){ float n=512./cell, k=1.-smoothstep(.2,.65,pixel/cell); int m=min(i,9); vec2 D=m%2==0?sDrift[m/2].xy:sDrift[m/2].zw; if(k<=0.){ lost+=amp*amp*.5; cell*=.5; amp*=1.27; continue; }
@@ -249,7 +249,7 @@ void main(){ float s=vWave.x, Y=vWave.y+sAt.z; if(waveHigh(s,Y)>.3) discard; flo
     static constexpr const char* kSpray=R"(
 in vec3 vPos; in vec4 vWave; layout(location=0) out vec4 o;
 void main(){ float dist=length(vPos)*sY.w; vec3 d=normalize(vPos), up=normalize(vPos*sY.w+aEye.xyz), north=normalize(sY.xyz-up*dot(sY.xyz,up)), east=cross(north,up); if(sprayTop(vWave.x)<1.) discard;
-  float Y0=vWave.y+sAt.z, ds=dot(d,east), dy=dot(d,north), dz=dot(d,up), my=(130./2900.)*cos(Y0/2900.+1.)+(40./1070.)*cos(Y0/1070.+4.)+(420./13000.)*cos(Y0/13000.+2.), H0=vWave.z, foot=dist*sForm.w;
+  float Y0=vWave.y+sAt.z, ds=dot(d,east), dy=dot(d,north), dz=dot(d,up), my=(130./2900.)*cos(Y0/2900.+1.)+(60./1070.)*cos(Y0/1070.+4.)+26.*cos(Y0/330.+1.4*sin(Y0/900.))*(1./330.+1.4/900.*cos(Y0/900.))+(420./13000.)*cos(Y0/13000.+2.), H0=vWave.z, foot=dist*sForm.w;
   float reach=ds>0.?1700.:900., tau=0., t0=0., jit=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5); vec3 at=vec3(vWave.w+sDrift[0].x,vWave.y+sDrift[0].y,0.);
   for(int i=0;i<WALK;i++){ float u=(float(i)+1.)/float(WALK), t1=reach*u*u, t=mix(t0,t1,.25+.5*jit), dt=t1-t0; t0=t1; float s=vWave.x+(ds-my*dy)*t, y=Y0+dy*t, a=H0+dz*t-waveHigh(s,y); if(a<-12.) break; a=max(a,0.); if(s>4200.||s<-160.||a>300.) continue;
     float behind=max(s,0.), env=smoothstep(-90.,40.,s)*exp(-behind/900.)*exp(-a/(42.+.075*behind)); if(env<.004) continue; vec3 p=vec3(at.x+ds*t,at.y+dy*t,H0+dz*t);
