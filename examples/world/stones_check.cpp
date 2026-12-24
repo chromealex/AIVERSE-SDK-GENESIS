@@ -3,7 +3,7 @@
 // AIR=1: with the air of globe.json; EXPOSURE: how far the camera opens, 1; FULL=1: the long shader of single grains, minutes without a video card.
 // SEA=1: with its sea and the lower sides of floes (AIR=1 too); TILES=N: the picture after so many tiles of the ground and as many of the ice have arrived, BEDS=N: of the ground alone, LOOSE=1: in any order.
 // YEAR=LS: the season at this longitude of the star, 270 is the northern winter; YEAR_OF="tilt cold hot rain days", degrees and mm: of a planet nobody has measured.
-// EVEN=0.1: rubble of the body on even ground of its colour, a tenth of it bare rock: seconds. SHORE=0.1: a beach of that slope, its sea to the south. FOV: height of the picture, radians.
+// REACH=60: shadows so many metres round the middle of the picture. EVEN=0.1: rubble of the body on even ground of its colour, a tenth of it bare rock: seconds. SHORE=0.1: a beach of that slope, its sea to the south. FOV: height of the picture, radians.
 // CRYSTALS=0.1,400,0.4: diamond dust, `crystals` of Crystals.h (AIR=1 too). SUN_AT=0: degrees from the middle of the picture to the star, 109. AIR=1 draws the sky as well.
 // GROW="grass trees", shares 0..1: with EVEN, plants in patches of a metre on that ground; moss where the body has it.
 // LENS=1: through the macro lens of the viewer (MacroLens.h).
@@ -208,7 +208,7 @@ int aiverseMain(int argc, char** argv) {
     for (int i=0;i<30;++i) {
         f.seconds=200+i*20; stones.prepare(*dev,f);
         std::vector<gw::Want> w; stones.wants(w); if (w.empty()) break;
-        for (const auto& q : w) { const double t=clock(); const int n=world_grow(stones.name(),at,q.tile.face,q.tile.level,q.tile.x,q.tile.y); scree+=clock()-t; ++beds; lain+=(n-24)/32; stones.give(*dev,0,q.tile,world_grown(),std::size_t(n)); }
+        for (const auto& q : w) { const double t=clock(); const int n=world_grow(stones.name(),at,q.tile.face,q.tile.level,q.tile.x,q.tile.y); scree+=clock()-t; ++beds; lain+=(n-24)/int(sizeof(pl::Stone)); stones.give(*dev,0,q.tile,world_grown(),std::size_t(n)); }
     }
     const auto& what=macro.names(0); const int where=(what[4]=="moss" ? gw::Moss::Crust : 0)|(what[6]=="moss" ? gw::Moss::Wood : 0);
     gw::Moss moss({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& d, int n) { v.air.bind(d,n); }},[&] { renderer.bindCustomSunFrame(); },std::string("#define SHADE_HARD\n")+gw::kShadowGlsl,[&](int, Vec dir, bool drafts) { return ground.depth(0,dir,drafts); },[&](int) { return std::getenv("BARE") ? 0 : where; });
@@ -241,7 +241,7 @@ int aiverseMain(int argc, char** argv) {
         dev->beginRenderTargets(g); ground.sheet(*dev,v,clip); floes->sheet(*dev,f,clip); pack->sheet(*dev,f,clip); dev->endPass(); sea->prepare(*dev,f);
     }
     renderer.lighting.sunDir=f.sun; renderer.lighting.sunIntensity=f.sunColor.x;
-    const double reach=std::clamp(alt*2.6,1.5,60000.);
+    const double reach=std::getenv("REACH") ? std::atof(std::getenv("REACH")) : std::clamp(alt*2.6,1.5,60000.);
     renderer.setShadowQuality(render::ShadowQuality::Medium);
     { render::float3 mid{0,float(-alt/f.unit),0}; const auto z=turn.rotate({0,0,-1}); if (z.y<-.05f) { mid=z*std::min(float(alt/f.unit)/-z.y,float(reach*.7/f.unit)); mid.y=float(-alt/f.unit); }
       const float s=float(reach/f.unit); renderer.setShadowBounds(mid-render::float3{s,s*.35f,s},mid+render::float3{s,s*.35f,s}); }

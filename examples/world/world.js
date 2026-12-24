@@ -963,14 +963,14 @@ async function mount(canvas, o) {
     if (ages.busy) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 200); return; } if (!ages.era || a.failed) return;
     const t = a.t, held = () => a.t === t && (ages.now === a || ages.twin && ages.twin.maps === a); ages.busy = true; let n = -1;
     try {
-      const { parts, info, ...ready } = await numbers_(a); ages.made = null;       // its sheets are given away below
+      const { parts, info, warm, ...ready } = await numbers_(a); ages.made = null;       // its sheets are given away below
       // A dry old surface that has not been made anew since keeps its measured colours, as in age.js.
       const colour = !parts.drift && parts.photo > .5 ? a.base + 'globe/color.jpg' : null; if (colour) { ready.pictures[2] = (await pack('then', new Blob([]), [null, null, await (await fetch(colour)).blob()])).pictures[2]; info.color = 'measured'; }
       if (!held()) return; const old = ages.twin ? ages.twin.old : names.indexOf(a.body), b = scene.bodies[old], q = { ...b, id: a.body + '-then', info, map: null }; for (const k of ['clouds', 'canopy', 'air', 'coldC']) delete q[k]; known(q, info);
       n = names.length; globes[n] = { ready, ...(colour ? { 'color.jpg': colour } : {}) }; names.push(q.id); ages.hidden.add(n); scenery([{ ...q, host: b.parent }]); scene.bodies.push(q); again_();
       for (const from = performance.now(); !M._world_await(n) && performance.now() - from < 20000;) { await new Promise(ok => setTimeout(ok, 50)); if (!held()) return; }
       const cover = await still_().catch(() => null), s = view.state(), last = ages.twin; if (!held() || s.flying || s.body !== a.body) return;
-      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, maps: a }; settle_(a, n); ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s); if (last) bury(last.now); n = -1; if (cover) { cover.lay(); cover.fade(); }
+      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, maps: a, climate: { g: info, warm } }; settle_(a, n); ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s); if (last) bury(last.now); n = -1; if (cover) { cover.lay(); cover.fade(); }
     } catch (e) { a.failed = true; a.faults = (a.faults || 0) + 1; if (a.faults < 5) setTimeout(() => { a.failed = false; }, 3000 * a.faults); console.warn('world: ground of another age: ' + e.message); } finally { M._world_await(-1); if (n >= 0) bury(n); ages.busy = false; }
   }
   const reshape = list => heapText(JSON.stringify(list), p => M._world_reshape(p));
@@ -1097,6 +1097,8 @@ async function mount(canvas, o) {
       const b = scene.bodies[names.indexOf(view.state().body)], m = b && b.info && b.info.made; if (!m) return false;
       const h = m.width / 2, x = Math.floor(((lon + 180) % 360 + 360) % 360 / 360 * m.width), y = Math.min(h - 1, Math.max(0, Math.floor((90 - lat) / 180 * h))), i = y * m.width + x; return !!(atob(m.bits).charCodeAt(i >> 3) & 128 >> (i & 7));
     },
+    /// A check: the highest wall between two tiles of the last frame, in pixels, and the steps of their meshes in metres, below zero for drafts.
+    walls() { const p = M._malloc(16), n = M._world_walls(p), at = [...M.HEAPF64.subarray(p >> 3, (p >> 3) + 2)]; M._free(p); return { pixels: n, between: at }; },
     holes() { const p = M._malloc(16), n = M._world_holes(p), at = [...M.HEAPF64.subarray(p >> 3, (p >> 3) + 2)]; M._free(p); return { n, lat: at[0], lon: at[1] }; },
     state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 27); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], ground: ages.now && names[s[0]] === ages.now.body ? 0 : s[21], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
         // For the panel of the hour (atlas/daytime.js) and the searchlight (atlas/lamp.js): the place under the star, null at the star itself; the place under the eye.
@@ -1164,6 +1166,8 @@ async function mount(canvas, o) {
     spotted() { const n = (this.placed || []).length; if (!n) return []; const p = M._world_spotted() >> 2, out = []; for (let i = 0; i < n; i++) { const [x, y, strength, metres] = M.HEAPF32.subarray(p + i * 4, p + i * 4 + 4); if (strength > .05) out.push({ i, x, y, strength, metres }); } return out; },
     /// The place {lat, lon} of a body over which another one of its system stands now: a moon in the sky is looked for from there. Null: one of them is not in the scene.
     facing(id, other) { const a = names.indexOf(id), b = names.indexOf(other); if (a < 0 || b < 0) return null; const p = M._world_facing(a, b) >> 3; return { lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1] }; },
+    /// The share 0..1 of the star's disc that no planet or moon of its system covers at the place `at` {lat, lon}, were the star over `sun` [lat, lon]; without `sun`, where it stands now.
+    free(id, at, sun) { const i = names.indexOf(id); if (i < 0 || !M._world_free) return 1; const s = sun || (q => q ? [q.lat, q.lon] : [0, 0])(this.suns(id)[0]); return M._world_free(i, s[0], s[1], at.lat, at.lon); },
     /// Puts the star over a place of the body the camera is at: only its light and its disc move, orbits keep the true time. null: back.
     /// During a walk the Sun is the walk's own: what the page asks of it meanwhile (a chapter that glides somewhere else) is kept and comes after it.
     sunOver(lat, lon, own = false) { if (this.strolled && !own) { this.strolled.stood = lat === null ? null : { lat, lon }; return this; } if (lat === null) M._world_season(-1); M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
@@ -1187,7 +1191,7 @@ async function mount(canvas, o) {
       return { kind, chosen: SKIES[s[1]], fall: s[2], mmH: s[3], snow: s[4], storm: s[5], fog: s[6], dust: s[7], wind: s[8], wet: s[9], white: s[10], temperatureC: s[11], strike: s[13] >= 0 ? { km: s[12] / 1000, ago: s[13] } : null, haze: s[14], speed: s[15], cover: s[16], tornado: s[17] >= 0 ? { km: s[17] / 1000 } : null,
         choices: { water: ['clear', 'cloudy', 'fall', 'storm', 'fog', 'tornado', 'hurricane'], methane: ['fall'], acid: [], dust: ['dust'] }[kind] };
     },
-    /// Another weather over this place: one of weather.choices; null: the true one. It goes by itself when the camera leaves the place.
+    /// Another weather over this place: one of weather.choices; null: the true one. It goes by itself when the camera leaves the place; a storm of dust stays in its own and is seen from outside.
     sky(kind = null) { if (kind && !this.weather?.choices.includes(kind)) return this; M._world_wish(Math.max(0, SKIES.indexOf(kind))); return this; },
     /// The macro lens over what is nearer than a metre and a half: 1 as it is, 0 without it, to compare.
     macroLens(share = 1) { M._world_macro_lens(share); return this; },
@@ -1440,6 +1444,8 @@ async function mount(canvas, o) {
     },
     /// Who lives on the body in the middle of the picture at the moment shown: {table, base} as animals() takes them, null: nobody that is known.
     get living() { const id = this.state().body; if (this.aged !== id) return !this.past && this.wild && this.wild.table.planets[id] ? this.wild : null; const w = ages.twin; return folk_(w && w.id === id ? w.maps : ages.now); },
+    /// The climate of the ground of another age under the camera, for the thermometer: {g: its numbers as in globe.json, warm: {w, h, t: C}}; null: today's, or none yet.
+    get climate() { const w = ages.twin; return w && w.id === this.state().body && this.aged === w.id ? w.climate : null; },
     /// A view of the nearest herd for go(): {body, lat, lon, distance, tilt, heading, file, name, latin, real}, null: nobody. file: this kind, else any in turn.
     async find(file, from) {      // from: {lat, lon} to look from there, not from under the eye
       if (this.aged) await bygones().catch(() => {});

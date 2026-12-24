@@ -76,8 +76,9 @@ private:
 
 /// The star seen from a point near a body: `eye` from its middle, axes of space. through(body, metres from the axis): what its rings let pass.
 /// Moons over the planets of our own system are left out: their orbits here are plain ellipses, and an eclipse must not come on a wrong day.
-template<class Through> Cover cover(const Space& s, int body, int star, Vec eye, double jd, Through&& through) {
-    Cover c; const auto& all=s.bodies; c.star(s.from(body,star,jd)-eye,all[std::size_t(star)].radius);
+/// aside: another way to the star than the true one, where an hour was chosen: the planet and the moons keep their places in the sky.
+template<class Through> Cover cover(const Space& s, int body, int star, Vec eye, double jd, Through&& through, const Vec* aside=nullptr) {
+    Cover c; const auto& all=s.bodies; const Vec real=s.from(body,star,jd); c.star((aside ? *aside*length(real) : real)-eye,all[std::size_t(star)].radius);
     const int host=all[std::size_t(body)].parent; const bool ours=all[std::size_t(s.root(body))].id=="sun";
     for (std::size_t k=0;k<all.size();++k) {
         const Body& b=all[k]; if (int(k)==body || int(k)==star || b.gone || b.stands || s.airy(int(k)) || b.look==Body::Hole || b.radius<1e3) continue;
