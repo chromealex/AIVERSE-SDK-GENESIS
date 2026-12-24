@@ -99,7 +99,10 @@ struct Cell {
     std::vector<Point> lamps, trees, signals; std::vector<Car> cars; std::vector<Sapling> wood; std::vector<detail::Course> lanes; std::vector<Run> tracks; Plan plan; std::vector<std::vector<Ring>> models;       // lanes: of Street.h; models: outlines of houses a famous building stands for (Landmarks.h)
     double lat=0, lon=0, metres=1;          // the middle; metres across the cell
     std::vector<Great> greats;              // large bridges that touch it
-    double mud=0;                           // how thick its rivers and creeks are with silt, 0..1 (Heights::murk)
+    using Tint=std::array<float,3>; static constexpr Tint kPond{.030f,.036f,.024f};
+    std::array<Tint,4> water{kPond,kPond,kPond,kPond};      // what its rivers and wide waters look like, linear (Heights::water), at the corners: north-west, north-east, south-west, south-east. Cells side by side share them, so no edge shows
+    void waters(const Tint& t) { water.fill(t); }
+    Tint waterAt(double px, double py) const { const float u=float(std::clamp(px/kUnit,0.,1.)), v=float(std::clamp(py/kUnit,0.,1.)); Tint o; for (std::size_t i=0;i<3;++i) o[i]=(water[0][i]*(1-u)+water[1][i]*u)*(1-v)+(water[2][i]*(1-u)+water[3][i]*u)*v; return o; }
     Kept kept;                              // what Places.h took and what it wants
     bool finished=false, peopled=false, live=false;
     void place() {
@@ -806,7 +809,7 @@ inline Flat flat(const Cell& c) {
     const auto close=[&](int layer) { f.first[layer+1]=std::uint32_t(f.index.size()); };
     const auto gray=[](int v, int warm=0) { return Color{std::uint8_t(v+warm),std::uint8_t(v),std::uint8_t(v-warm)}; };
     const Color lawn{84,99,55}, wood{50,62,38}, pave=gray(128,4), earth{120,105,82}, sand{176,156,122};
-    const auto silty=[&](int clear, int thick) { return std::uint8_t(std::lround(clear+(thick-clear)*std::clamp(c.mud,0.,1.))); }; const Color sea{26,46,50}, river{silty(26,93),silty(46,92),silty(50,76)};      // silt as the open sea beside it has it, NereidSea.h
+    const auto coded=[](float v) { return std::uint8_t(std::lround(255*(v<=.0031308f ? 12.92f*v : 1.055f*std::pow(v,1/2.4f)-.055f))); }; const auto tinted=[&](const Cell::Tint& t) { return Color{coded(t[0]),coded(t[1]),coded(t[2])}; }; const Color sea=tinted(Cell::kPond);
     // Yards: between houses that stand close the ground is paved, whatever the map leaves out.
     constexpr int Y=48; std::vector<float> near(std::size_t(Y*Y),0); for (const auto& h:c.houses) if (!h.part && h.low<3) near[std::size_t(std::clamp(h.middle.y*Y/kUnit,0,Y-1)*Y+std::clamp(h.middle.x*Y/kUnit,0,Y-1))]+=h.area;
     const bool stones=habit(c.lat,c.lon).palette!=5 && c.lon>-30 && c.lon<60; const double plot=(c.metres/Y)*(c.metres/Y); const auto built=[&](int x, int y) { double s=0, n=0; for (int j=std::max(y-1,0);j<=std::min(y+1,Y-1);++j) for (int i=std::max(x-1,0);i<=std::min(x+1,Y-1);++i) { s+=near[std::size_t(j*Y+i)]; ++n; } return s/n/plot; };
@@ -828,7 +831,7 @@ inline Flat flat(const Cell& c) {
                 const double in=w*(pass ? 3.2+beaches.wave(x,y,19,81)*1.8+beaches.wave(x,y,6,82)*.5 : 7.5+beaches.wave(x,y,31,83)*3+beaches.wave(x,y,8,84)*.8), out=w*16; const Color k2=pass ? Color{118,103,82} : Color{150,132,104}; const auto p=vertex(x+nx*in,y+ny*in,k2,120), q=vertex(x-nx*out,y-ny*out,k2,120); if (open) for (const auto v:{last[0],last[1],p,p,last[1],q}) f.index.push_back(v); last[0]=p; last[1]=q; open=true; } } } }
     for (const auto& a:c.patches) if (a.kind==Water && a.look!=kBrine) {      // the map calls many a creek a pond: what is wider than a pond of a park has the silt too
         double area=0; for (const auto& r:a.rings) for (std::size_t i=0,j=r.size()-1;i<r.size();j=i++) area+=double(r[j].x)*r[i].y-double(r[i].x)*r[j].y;
-        fill(a.rings,a.flows || std::abs(area)*.5*unit*unit>2e4 ? river : sea,a.flows ? 255 : 236);
+        const auto from=f.points.size(); fill(a.rings,sea,a.flows ? 255 : 236); if (a.flows || std::abs(area)*.5*unit*unit>2e4) for (auto k=from;k<f.points.size();++k) { const auto t=tinted(c.waterAt(f.points[k].x*double(kUnit),f.points[k].y*double(kUnit))); std::copy(t.begin(),t.end(),f.points[k].color); }
     }
     for (const auto& a:c.patches) if (a.kind==Water && a.look==kBrine) {
         fill(a.rings,a.paint,241);

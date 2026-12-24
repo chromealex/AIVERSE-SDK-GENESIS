@@ -239,9 +239,11 @@ int main() {
           check(water>3 && crust>20,"a salt pond with its crust",crust); check(cut==0 && sea==0,"no crust where a cell ends",cut+sea); }
         // A creek is as thick with silt as the sea at its mouth; a pond in a park is not.
         { town::Cell e=pair[0]; e.houses.clear(); e.roads.clear(); e.patches.clear(); e.sea.clear(); town::Patch creek, pond; creek.kind=pond.kind=town::Water; creek.flows=true; creek.rings={{{0,8000},{16000,8000},{16000,20000},{0,20000}}}; pond.rings={{{4000,24000},{4900,24000},{4900,24900},{4000,24900}}}; e.patches={creek,pond};
-          const auto red=[&](double mud, int kind) { e.mud=mud; int r=-1; for (const auto& p:town::flat(e).points) if (p.kind==kind) r=p.color[0]; return r; };
-          check(red(0,255)==26 && red(1,255)==93 && red(.5,255)>26 && red(.5,255)<93,"a creek with silt",red(.5,255)); check(red(1,236)==26,"a pond without it",red(1,236));
-          e.patches[1].rings={{{4000,21000},{12000,21000},{12000,29000},{4000,29000}}}; check(red(1,236)==93,"a wide creek the map calls a pond",red(1,236)); }
+          const auto red=[&](bool mud, int kind) { e.waters(mud ? town::Cell::Tint{.108f,.107f,.072f} : town::Cell::kPond); int r=-1; for (const auto& p:town::flat(e).points) if (p.kind==kind) r=p.color[0]; return r; };
+          check(red(0,255)==48 && red(1,255)==93,"a creek with silt",red(1,255)); check(red(1,236)==48,"a pond without it",red(1,236));
+          e.patches[1].rings={{{4000,21000},{12000,21000},{12000,29000},{4000,29000}}}; check(red(1,236)==93,"a wide creek the map calls a pond",red(1,236));
+          e.water={town::Cell::kPond,town::Cell::Tint{.108f,.107f,.072f},town::Cell::kPond,town::Cell::Tint{.108f,.107f,.072f}}; int low=255, high=0; for (const auto& p:town::flat(e).points) if (p.kind==255) { low=std::min(low,int(p.color[0])); high=std::max(high,int(p.color[0])); }
+          check(low==48 && high>70 && high<80,"water goes over from corner to corner",high); }
         // Open country: no pavements, two lanes, nobody parks; beside houses the street stays a street.
         town::Cell q=pair[0]; q.roads[0].wide=11; for (int k=0;k<12;++k) { town::House_ h; h.rings={{{1000+k*400,16300},{1200+k*400,16300},{1200+k*400,16500},{1000+k*400,16500}}}; q.houses.push_back(h); } town::country(q); check(q.roads.size()==2 && !q.roads[0].open && q.roads[1].open,"a road leaves the town",double(q.roads.size()));
         if (q.roads.size()==2) { check(town::detail::walks(q.roads[0]) && !town::detail::walks(q.roads[1]) && q.roads[1].through && q.roads[1].wide==7 && q.roads[0].wide==11,"a road in open country",q.roads[1].wide); const auto a=q.roads[0].line.back(), b=q.roads[1].line.front(); check(a.x==b.x && a.y==b.y,"its pieces meet",a.x-b.x); }
