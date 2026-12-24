@@ -250,7 +250,10 @@ private:
             // Where a star stands low for ever, or, on a planet that turns, wherever it goes down.
             w[Vista::Braids]=l.sea ? 2.0*land*flat*ramp(.35,.6,s.trees)*ramp(23,15,temp)*ramp(-2,3,temp) : 0;
             w[Vista::Gate]=(l.sea ? 1.1*ramp(12,60,above) : 1.0*air)*ramp(500,100,off)*(!l.locked ? 1 : d.x>.030 && d.x<.066 ? 5 : 0);
-            for (int q=1;q<Vista::kKinds;++q) if ((q==Vista::Dunes || q==Vista::Playa) && l.vistas.find(Vista::kNames[q])==std::string::npos) continue; else if (const double v=w[q]*(.35+dice.next())*(l.vistas.find(Vista::kNames[q])==std::string::npos ? 1 : 4); v>most) {
+            // Sand and salt stand only where they are asked for; there, rivers of stones and gaps between mountains wait to be asked too. A kind left out
+            // takes no throw of the dice, so the places of planets made before it stay where they were.
+            const auto asked=[&](int q) { return l.vistas.find(Vista::kNames[q])!=std::string::npos; }; const bool sandy=asked(Vista::Dunes) || asked(Vista::Playa);
+            for (int q=1;q<Vista::kKinds;++q) if (q>=Vista::Dunes && !asked(q) && (q<=Vista::Playa || sandy)) continue; else if (const double v=w[q]*(.35+dice.next())*(asked(q) ? 4 : 1); v>most) {
                 most=v; best=Vista{}; best.kind=Vista::Kind(q); best.at=d; best.ahead=east*std::cos(turn)+north*std::sin(turn);
                 if (q==Vista::Gate) best.ahead=l.locked ? normalize(Vec{1,0,0}-d*d.x) : east*(own&1 ? 1. : -1.);       // to the star
                 best.aside=cross(d,best.ahead)*(own&64 ? -1. : 1.); best.seed=own;
