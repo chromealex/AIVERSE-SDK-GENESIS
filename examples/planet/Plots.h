@@ -27,6 +27,13 @@ inline constexpr Plot kPlots[]={
     {"vredefort",-26.9500,27.3500,30000},
     {"tunguska",60.8860,101.8940,14000},
     {"chelyabinsk",54.9600,60.3200,5000},
+    // Volcanoes at work, docs/volcanoes.md.
+    {"kilauea",19.4059,-155.2850,3200},
+    {"etna",37.7466,14.9995,5000},
+    {"stromboli",38.7927,15.2122,2300},
+    {"nyiragongo",-1.5214,29.2496,3500},
+    {"masaya",11.9842,-86.1680,2500},
+    {"erta-ale",13.6033,40.6632,2500},
     // Accidents, docs/places.md.
     {"chernobyl",51.398,30.078,3600},       // the station, its pond and Pripyat
     {"fukushima",37.4214,141.0325,1600},
