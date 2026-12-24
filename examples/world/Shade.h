@@ -51,7 +51,7 @@ float torchShade(vec3 p,vec3 n) {
 // Light of the searchlight on a white wall with its shadows. p: place in the scene, metre: metres in its unit, flat_: the surface without its relief.
 vec3 torchOn(vec3 p,vec3 n,vec3 flat_,float metre) {
     if(aTorch.x<=0.0)return vec3(0.0);
-    vec3 l=torchLight(p*metre,n); return l.x>0.0?l*torchShade(p,flat_):l;
+    vec3 l=torchLight(p*metre,n); return (l.x>0.0?l*torchShade(p,flat_):l)+torchBack(p*metre,n);
 }
 #if SHADE_TAPS>1 && !defined(SHADE_HARD)
 #define SHADE_WIDE 14.0
@@ -316,7 +316,7 @@ public:
     bool lamp(const Frame& f, double within) {
         using aiverse::render::length; live_=drawn_=lamp_=paged_=whole_=false; if (!f.torch.on() || !open()) return false;
         const auto& t=f.torch; unit_=f.unit; zero_=dev_->info().clipDepthZeroToOne;
-        const double tan=Torch::kCone*1.04; within_=std::max(within,double(t.reach)*1.5); near_=float(std::max(double(length(t.at))*.6,double(t.reach)*.01)/unit_); far_=float(within_/unit_); wide_=float(2*tan/(side_*2));
+        const double tan=Torch::kWide; within_=std::max(within,double(t.reach)*1.5); near_=float(std::max(double(length(t.at))*.6,double(t.reach)*.01)/unit_); far_=float(within_/unit_); wide_=float(2*tan/(side_*2));
         const float3 at=t.at*float(1/unit_), up=std::fabs(t.to.y)>.9f ? float3{0,0,-1} : float3{0,1,0};
         base_=mat4::perspective(float(2*std::atan(tan)),1,near_,far_,zero_)*mat4::lookAt(at,at+t.to,up);
         z_=f.toBodyAxis(t.to); x_=planet::normalize(planet::cross(std::fabs(z_.z)>.9 ? Vec{1,0,0} : Vec{0,0,1},z_)); y_=planet::cross(z_,x_);

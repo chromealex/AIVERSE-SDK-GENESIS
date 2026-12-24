@@ -563,9 +563,8 @@ void Craft::light(render::Renderer3D& renderer, const Frame& f) {
         // The engine has one lamp for its models: in the dark the searchlight takes the place of the star, shadows and all.
         const auto lamp=[&] {
             if (!f.torch.on() || body.star) return false;
-            const auto c=f.toScene(p.at+p.y*s.middle), v=f.torch.at*float(1/f.unit)-c; const float d=render::length(v)*float(f.unit), way=-render::dot(render::normalize(v),f.torch.to);
-            const float edge=std::clamp((way-f.torch.rim)/std::max((1-f.torch.rim)*.3f,1e-4f),0.f,1.f);       // the model is lit as a whole
-            light.sunDir=render::normalize(v); light.sunIntensity=1.9f*f.torch.colour.x*edge*edge*(3-2*edge)*std::min(f.torch.reach*f.torch.reach/std::max(d*d,1e-6f),2.2f);
+            const auto c=f.toScene(p.at+p.y*s.middle);       // the model is lit as a whole
+            light.sunDir=render::normalize(f.torch.at*float(1/f.unit)-c); light.sunIntensity=1.9f*f.torch.colour.x*float(f.torch.beam(c*float(f.unit)));
             light.skyColor={.05f,.055f,.065f}; light.groundColor={.04f,.04f,.04f};
             return true;
         };
