@@ -453,15 +453,25 @@ private:
         const double size=r/std::max(d,.1)*v.pixels;
         if (size<.7 || share<=.01) return;
         // Levels change places over a tenth of the size at which they do: both are drawn there, each with its share of the grains.
-        const double fine=still ? 170 : count>20 ? 120 : 55, mid=still ? 42 : count>100 ? 40 : 14; const int last=m.levels-1, more=v.phone ? 1 : 0;
+        const double fine=still ? 170 : count>20 ? 120 : 55, mid=still ? 42 : count>100 ? 40 : 14; const int last=m.levels-1, close=m.levels>3 ? 1 : 0, more=(v.phone ? 1 : 0)+close;
         const double a=life::smooth(fine*.9,fine*1.1,size), b=life::smooth(mid*.9,mid*1.1,size);       // 1: this fine
         const auto add=[&](int level, double part) {
             const auto [i,fresh]=index_.try_emplace({kind.file,&kind,level},lots_.size());
             if (fresh) lots_.push_back({&kind,level,{},m.half,m.length});
             lots_[i->second].rows.push_back({{float(at.x),float(at.y),float(at.z)},float(k),{float(ahead.x),float(ahead.y),float(ahead.z)},float(std::fmod(phase,kTurn*64)),{float(up.x),float(up.y),float(up.z)},LifeRow::packed(much,part)}); };
+        // A plant with a model for the nearest metres shows it where the eye is among its blades, however tall it stands; a phone never does.
+        if (close && !v.phone) {
+            const double tall=m.high*k*kind.form[1], along=std::clamp(-planet::dot(at,up),0.,tall), way=planet::length(at+up*along), g=v.still ? double(way<kNearPlant*.87) : life::smooth(kNearPlant,kNearPlant*.75,way);
+            if (g>=1) add(0,share); else if (g>0 && share>=1) { add(0,g); add(1,-g); }
+            if (g>=1 || (g>0 && share>=1)) { noted(v,kind,m,still,k,at,size,d); return; }
+        }
         const int near=std::min((a>0 ? 0 : 1)+more,last), next=std::min((a>0 ? 1 : 2)+more,last); const double part=a>0 ? a : b;
         if (near==next || part>=1 || share<1 || v.still) add(part>.5 ? near : next,share); else if (part<=0) add(next,1); else { add(near,part); add(next,-part); }
-        const double score=size*life::smooth(v.sight,v.sight*.4,d);
+        noted(v,kind,m,still,k,at,size,d);
+    }
+    static constexpr double kNearPlant=5;       // metres
+    void noted(const View& v, const LifeModel& kind, const LifeShape& m, bool still, double k, Vec at, double size, double d) {
+        const double r=m.half*k*std::max({kind.form[0],kind.form[1],kind.form[2]}), score=size*life::smooth(v.sight,v.sight*.4,d);
         const auto q=std::find_if(seen_.begin(),seen_.end(),[&](const LifeSeen& o) { return o.kind->name==kind.name && o.kind->latin==kind.latin; });
         const LifeSeen now{&kind,at+up_*std::min(r*.75,m.high*k*kind.form[1]),d,score,still};
         if (q==seen_.end()) seen_.push_back(now); else if (q->score<score) *q=now;

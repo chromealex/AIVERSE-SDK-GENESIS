@@ -25,13 +25,13 @@ const share = (dead, saved, words) => {
   const mean = dead && dead.length ? (dead[0] + dead[dead.length - 1]) / 2 : 0, cell = (c, k, v) => v ? `<div class="${c}"><b>${esc(v)}</b><small>${esc(T(k))}</small></div>` : "";
   if (!words) return ""; return `<div class="sheet-share">${mean && saved ? `<i style="--dead:${(mean / (mean + saved) * 100).toFixed(1)}%"></i>` : ""}<div>${cell("toll", "Погибли", words)}${cell("saved", "Спаслись", saved && T.num(saved))}</div></div>`;
 };
-/// A cut through the water from the surface to the bed in its true scale.
+/// A cut through the water from the surface to the bed in its true scale. `bare`: nothing lies there, it is the deep itself.
 const MARKS = [[40, "аквалангисты"], [200, "сумерки"], [1000, "вечная темнота"]];
-const depth = (m, found) => {
+const depth = (m, found, bare) => {
   if (!m) return ""; const H = 128, top = 16, bed = 106, y = v => top + (bed - top) * v / m, lines = MARKS.filter(([v]) => v < m * .8 && y(v) - top > 3), kept = lines.filter(([v], i) => !lines[i + 1] || y(lines[i + 1][0]) - y(v) > 15);
   return `<figure class="sheet-depth"><svg viewBox="0 0 330 ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sheet-water" x1="0" y1="${top}" x2="0" y2="${bed}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4f9fc4"/><stop offset="${Math.min(.96, 200 / m).toFixed(3)}" stop-color="${m > 200 ? "#174a72" : "#2b6f98"}"/><stop offset="${Math.min(1, Math.max(200 / m + .02, 1000 / m)).toFixed(3)}" stop-color="${m > 600 ? "#071427" : "#123c5e"}"/></linearGradient></defs>
 <path d="M0 ${top}q11-4 22 0t22 0 22 0 22 0 22 0 22 0 22 0 22 0 22 0 22 0 22 0 22 0 22 0 22 0 22 0V${H}H0z" fill="url(#sheet-water)"/>${kept.map(([v, w]) => `<path d="M0 ${y(v).toFixed(1)}H330" stroke="#fff" stroke-opacity=".34" stroke-dasharray="2 5"/><text x="318" y="${(y(v) + 12).toFixed(1)}" text-anchor="end">${esc(T("{x} м", { x: T.num(v) }))} · ${esc(T(w))}</text>`).join("")}
-<path d="M0 ${bed + 3}q40-6 88-2t96-1 80 2 66-3V${H}H0z" fill="#4b4438"/><path class="hull" d="M222 ${bed + 2}l5-9 9 1 2-6 13 1 1 5 21 2 6 7z"/></svg>
+<path d="M0 ${bed + 3}q40-6 88-2t96-1 80 2 66-3V${H}H0z" fill="#4b4438"/>${bare ? "" : `<path class="hull" d="M222 ${bed + 2}l5-9 9 1 2-6 13 1 1 5 21 2 6 7z"/>`}</svg>
 <figcaption><b>${esc(T("{x} м", { x: T.num(m) }))}</b><small>${esc(found ? T("на дне, найден в {y}", { y: found }) : T("глубина"))}</small></figcaption></figure>`;
 };
 /// Numbers: {name, value, wide}; the empty ones are left out.
