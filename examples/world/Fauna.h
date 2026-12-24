@@ -212,7 +212,7 @@ private:
     void grow(Flock& h, const Kind& k, int n) {
         h.room=k.spread; const double a0=h.roll()*2*planet::kPi, a1=h.roll()*2*planet::kPi;
         for (int j=0;j<n;++j) { One m; bool free=false;
-            for (int q=0;q<24 && !free;++q) { const double r=k.glade+(k.spread-k.glade)*std::pow(h.roll(),.8), a=h.roll()*2*planet::kPi; m.x=r*std::cos(a); m.y=r*std::sin(a); m.size=float(k.tall>20 ? .82+.26*h.roll() : .5+.6*std::sqrt(h.roll()));     // a village is built to the measure of its people
+            for (int q=0;q<24 && !free;++q) { const double r=k.glade+(k.spread-k.glade)*std::pow(h.roll(),.8), a=h.roll()*2*planet::kPi; m.x=r*std::cos(a); m.y=r*std::sin(a); m.size=float(k.tall>20 || k.glade<k.tall ? .82+.26*h.roll() : .5+.6*std::sqrt(h.roll()));     // a village is built to the measure of its people
                 if (h.roll()>.55+.45*std::sin(m.x*.045+a0)*std::sin(m.y*.05+a1)) continue;
                 free=std::none_of(h.all.begin(),h.all.end(),[&](const One& o) { return std::hypot(o.x-m.x,o.y-m.y)<k.length*.55*(o.size+m.size); }); }
             if (!free) continue;
