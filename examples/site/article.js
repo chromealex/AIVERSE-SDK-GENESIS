@@ -22,9 +22,9 @@ const STOPS={
   sun:[null,1,0],mercury:[[10,40,4200],3,2],venus:[null,[5,-60,6500],[-7.5,-56,3000],null],
   earth:[[-22,120,3800],[5,-150,10500],[29,86.5,3000],[-4,-61,4200]],
   moon:[null,[32,-16,2400],[0,180,4200],[-86,0,1100]],
-  mars:[[82,-30,3000],[24,-62,2300],[18.65,-133.8,1500],[-9,-70,2700],[-5.4,137.8,700]],
+  mars:[[82,-30,3000],[24,-62,2300],0,1,[-5.4,137.8,700]],
   ceres:[null,0],vesta:[null,0],phobos:[0],jupiter:[null,1,null],io:[null,2],europa:[1,3],ganymede:[null,2],callisto:[0,null],
-  saturn:[[24,-40,270000],null,[84,0,60000,45000]],titan:[null,1,0],enceladus:[0,null],mimas:[0],iapetus:[0,null],uranus:[null,null,1],triton:[null,[-57,28,300]],pluto:[null,0,null],charon:[0],
+  saturn:[[24,-40,270000],null,[84,0,60000,45000]],titan:[null,1,0],enceladus:[0,null],mimas:[0],iapetus:[0,2],uranus:[null,null,1],triton:[null,[-57,28,300]],pluto:[null,0,null],charon:[0],
 };
 // A story without a place of its own is told beside another side of the world each time, near enough for it to fill the picture. A world that
 // always turns the same face to its star is met on that face, whose middle is the meridian 0.

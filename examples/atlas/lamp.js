@@ -7,6 +7,9 @@
 // shader, beam() its uniforms. It is a strong lamp: a spot with a sharp edge that grows and pales with the
 // height, nothing from orbit, so the button comes from NEAR metres down. A viewer that keeps its light to itself (the AIVERSE
 // scene) has a method instead: `searchlight(power, x, y)`, and `state().sun` = {lat, lon}, the place under the star.
+//
+// Near the ground of a dark place the lamp goes on by itself and goes out at dawn, high up, under water (a diver's lamp is there)
+// and in a town, which has lamps of its own. Whoever puts it out keeps it out, until they light it again.
 (function(){
 'use strict';
 if(window.GenesisLamp)return;
@@ -21,6 +24,8 @@ float torchBeam(vec3 p){vec3 v=uTorchAt-p;float k=uTorchCut.y*uTorchCut.y/max(do
 vec3 torchOn(vec3 p,vec3 n,vec3 alb){return uTorch.x>0.?alb*uTorch*(torchBeam(p)*max(dot(n,normalize(uTorchAt-p)),0.)*.31831):vec3(0);}
 vec3 torchShine(vec3 p,vec3 n,float sharp){if(uTorch.x<=0.)return vec3(0);vec3 v=-normalize(p),h=normalize(v+normalize(uTorchAt-p));return uTorch*(torchBeam(p)*(.02+.98*pow(1.-max(dot(v,h),0.),5.))*(sharp+8.)*.0398*pow(max(dot(n,h),0.),sharp));}
 `;
+// Does the lamp of a scene {high, low: metres over the ground, town: share of streets and houses} burn by itself? It lets go later than it takes.
+const alone=(q,lit)=>!!q&&q.high<(lit?-.045:-.07)&&q.low<(lit?2600:2000)&&!(q.town>(lit?.25:.1));
 const COLOR=[1,.985,.94];
 const NEAR=6000,HALF=300,CONE=.25;                  // metres: the button comes, the light is a third of its strength; tangent of half the cone
 // How bright the spot is for an eye that opens in the dark, r metres away: paler with the height, nothing from twice NEAR.
@@ -51,36 +56,37 @@ const ICON='<svg viewBox="0 0 32 32" aria-hidden="true"><g transform="rotate(-38
 function mount(parent,opt){
   if(!document.getElementById('lamp-css')){const s=document.createElement('style');s.id='lamp-css';s.textContent=CSS;document.head.append(s);}
   const b=document.createElement('button');b.type='button';b.className='lamp glass';b.innerHTML=ICON;b.tabIndex=-1;parent.append(b);
-  let on=false,dark=false,shown=false,power=0,raf=0,then=0,lit=null;const at={x:.5,y:.5},to={x:.5,y:.5},calm=matchMedia('(prefers-reduced-motion:reduce)');
+  let on=false,self=false,refused=false,dark=false,shown=false,power=0,raf=0,then=0,lit=null;const at={x:.5,y:.5},to={x:.5,y:.5},calm=matchMedia('(prefers-reduced-motion:reduce)');
   // What takes the light now, and how high the star stands under the camera (its sine); null where there is nothing to light.
   function scene(){
     const v=opt.view&&opt.view();if(!v)return null;
-    if(v.searchlight){const s=v.state(),p=s.sun;if(!p&&!s.starless||!s.craft&&!s.near&&s.altitude>NEAR)return null;const f=(a,o)=>[Math.cos(a*RAD)*Math.cos(o*RAD),Math.sin(a*RAD),Math.cos(a*RAD)*Math.sin(o*RAD)];return {v,s:null,high:s.starless?-1:s.craft?s.shadow?-1:1:dot(f(s.lat,s.lon),f(p.lat,p.lon)),anchor:v.anchor};}
+    if(v.searchlight){const s=v.state(),p=s.sun;if(!p&&!s.starless||!s.craft&&!s.near&&s.altitude>NEAR)return null;const f=(a,o)=>[Math.cos(a*RAD)*Math.cos(o*RAD),Math.sin(a*RAD),Math.cos(a*RAD)*Math.sin(o*RAD)];return {v,s:null,high:s.starless?-1:s.craft?s.shadow?-1:1:dot(f(s.lat,s.lon),f(p.lat,p.lon)),low:s.craft||!s.near||v.under||v.depth?Infinity:s.altitude,town:s.town,anchor:v.anchor};}
     if(v.body&&v.body.view&&v.body.view.type==='star')return null;
-    if(v.probe&&v.live===v.probe)return v.probe.lost?null:{v,s:v.probe,high:v.probe.lit<.5?-1:1,anchor:v.anchor};   // a craft is dark in the shadow of its planet only
+    if(v.probe&&v.live===v.probe)return v.probe.lost?null:{v,s:v.probe,high:v.probe.lit<.5?-1:1,low:Infinity,anchor:v.anchor};   // a craft is dark in the shadow of its planet only
     const s=[v.stage,v.live,v].find(x=>x&&x.eye&&(x.sunDir||x.sun));if(!s||s.sea&&s.sea.on||s.altitude>NEAR)return null;   // under water a diver's lamp goes on by itself
-    return {v,s,high:Math.max(...[s.eye,s.cam&&!s.orbit?s.cam.dir:s.eye].map(p=>dot(unit(p),unit(s.sunDir||s.sun)))),anchor:s.anchor||v.anchor};
+    return {v,s,high:Math.max(...[s.eye,s.cam&&!s.orbit?s.cam.dir:s.eye].map(p=>dot(unit(p),unit(s.sunDir||s.sun)))),low:s.altitude,anchor:s.anchor||v.anchor};
   }
   function give(q){if(lit&&(!q||lit.s!==q.s)&&lit.s)lit.s.lamp=null;lit=q;if(!q)return;if(!q.s)return void q.v.searchlight(power*power,at.x,at.y);q.s.lamp=power>0?{power,x:at.x,y:at.y}:null;q.s.still=false;q.v.wake();}
   function step(t){
-    raf=0;const dt=Math.min(.1,(t-then)/1000||0),q=scene(),want=on&&dark&&q?1:0;then=t;power=calm.matches?want:want>power?Math.min(want,power+dt*3.2):Math.max(want,power-dt*4.5);
+    raf=0;const dt=Math.min(.1,(t-then)/1000||0),q=scene(),want=on&&dark&&q?1:0;then=t;power=calm.matches?want:want>power?Math.min(want,power+dt*(self?.7:3.2)):Math.max(want,power-dt*(self?.7:4.5));
     const k=calm.matches?1:1-Math.exp(-dt*12);at.x+=(to.x-at.x)*k;at.y+=(to.y-at.y)*k;give(q);if(power!==want||want&&Math.hypot(to.x-at.x,to.y-at.y)>5e-4)run();
   }
   function run(){if(!raf){if(!power)then=performance.now();raf=requestAnimationFrame(step);}}
   function middle(q){const a=q&&q.anchor,o=q&&q.s?q.s.orbit:q&&q.v.state().orbit;to.x=o&&a?a.x:.5;to.y=o&&a?a.y:.5;}
   function look(){
     const q=shown?scene():null;dark=!!q&&q.high<(dark?DUSK+.02:DUSK);
-    if(b.classList.contains('ready')!==dark){b.classList.toggle('ready',dark);b.tabIndex=dark?0:-1;if(!dark){if(document.activeElement===b)b.blur();press(false);}}
+    if(b.classList.contains('ready')!==dark){b.classList.toggle('ready',dark);b.tabIndex=dark?0:-1;if(!dark){if(document.activeElement===b)b.blur();press(false,true);}}
+    if(on?self&&!alone(q,true):!refused&&dark&&alone(q))press(!on,true);
     if(!q&&lit){power=0;give(null);}else if(q&&on){middle(q);if(Math.hypot(to.x-at.x,to.y-at.y)>5e-4)run();}
   }
-  function press(v){if(on===v)return;on=v;b.setAttribute('aria-pressed',on);b.title=T(on?'Выключить прожектор':'Включить прожектор');b.setAttribute('aria-label',T('Прожектор'));if(on){middle(scene());if(!power)Object.assign(at,to);}run();}
+  function press(v,own=false){if(!own)refused=!v;if(on===v)return;on=v;self=own;b.setAttribute('aria-pressed',on);b.title=T(on?'Выключить прожектор':'Включить прожектор');b.setAttribute('aria-label',T('Прожектор'));if(on){middle(scene());if(!power)Object.assign(at,to);}run();}
   function words(){b.title=T(on?'Выключить прожектор':'Включить прожектор');b.setAttribute('aria-label',T('Прожектор'));b.setAttribute('aria-pressed',on);}
   b.onclick=()=>press(!on);const beat=setInterval(()=>{if(!document.hidden)look();},200);words();
   return {box:b,put:press,words,look,get on(){return on;},get power(){return power;},
     show(){shown=true;look();},hide(){shown=false;look();},
     dispose(){clearInterval(beat);cancelAnimationFrame(raf);power=0;give(null);b.remove();}};
 }
-const api=window.GenesisLamp={mount,GLSL,beam,reach,pale,NEAR};if(typeof module!=='undefined')module.exports=api;
+const api=window.GenesisLamp={mount,GLSL,alone,beam,reach,pale,NEAR};if(typeof module!=='undefined')module.exports=api;
 const top=document.querySelector('.explore#top');
 if(top){let view=null;const lamp=api.site=mount(top,{view:()=>{const m=window.GENESIS_EXPLORE&&window.GENESIS_EXPLORE.view;return m&&m.canvas&&m.canvas.dataset&&m.canvas.dataset.solarMinutes?null:view;}});   // the lunar demo has a lamp of its own, it goes on by itself
   addEventListener('genesis:leave',()=>{view=null;lamp.hide();});addEventListener('genesis:land',e=>{view=e.detail.view;lamp.show();});if(T.onchange)T.onchange(()=>lamp.words());}
