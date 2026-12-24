@@ -9,7 +9,7 @@
 'use strict';
 const T = window.T || Object.assign(t => t, { locale: 'ru-RU' });
 const CSS = `
-.g-fall{position:absolute;right:24px;bottom:24px;z-index:6;width:276px;padding:16px;border-radius:26px;color:#f6f8fc;font:500 13px/1.35 -apple-system,"SF Pro Text",system-ui,sans-serif;font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none;max-height:calc(100vh - 24px);box-sizing:border-box;overflow:auto;background:linear-gradient(160deg,#ffffff2e,#ffffff0a 42%,#ffffff17),#10162699;-webkit-backdrop-filter:blur(18px) saturate(1.7);backdrop-filter:blur(18px) saturate(1.7);box-shadow:inset 0 0 0 .5px #ffffff4d,inset 0 1px 1px #ffffff40,0 12px 36px #0007}
+.g-fall{position:absolute;right:24px;bottom:24px;z-index:6;width:276px;padding:16px;border-radius:26px;color:#f6f8fc;font:500 13px/1.35 -apple-system,"SF Pro Text",system-ui,sans-serif;font-variant-numeric:tabular-nums;user-select:none;-webkit-user-select:none;max-height:calc(100vh - 24px);box-sizing:border-box;overflow:hidden auto;background:linear-gradient(160deg,#ffffff2e,#ffffff0a 42%,#ffffff17),#10162699;-webkit-backdrop-filter:blur(18px) saturate(1.7);backdrop-filter:blur(18px) saturate(1.7);box-shadow:inset 0 0 0 .5px #ffffff4d,inset 0 1px 1px #ffffff40,0 12px 36px #0007}
 .g-fall[hidden],.g-fall [hidden]{display:none!important}
 /* The panel stands still while its numbers run: every line has room for the longest text it may say. */
 .g-fall .hold{display:grid}.g-fall .hold>*{grid-area:1/1}.g-fall .hold>i{visibility:hidden;font:inherit}
@@ -44,6 +44,11 @@ function span(s) {
   if (s < 1e-3) return num(s * 1e6) + ' ' + T('мкс'); if (s < 1) return num(s * 1e3) + ' ' + T('мс'); if (s < 10) return num(s, 2) + ' ' + T('с');
   const y = s / YEAR; return y > .999 && y < 1e4 && Math.abs(y - Math.round(y)) < .01 * y ? num(Math.round(y)) + ' ' + years(Math.round(y)) : face(s).join(' ').trim();
 }
+/// One number and one unit, for a line that has no room for two: 38.9 s, 17.2 h, 9.5 years, 10 years.
+function brief(s) {
+  if (s < 60) return span(s); const [k, u] = s < 3600 ? [60, 'мин'] : s < 86400 ? [3600, 'ч'] : s < YEAR * .9995 ? [86400, 'сут'] : [YEAR, ''], x = s / k, whole = x >= 99.95 || Math.abs(x - Math.round(x)) < .01 * x;
+  return (x >= 1e4 ? large(x) : num(x, whole ? 0 : 1)) + ' ' + (u ? T(u) : whole ? years(Math.round(x)) : T('года'));
+}
 const far = m => m >= 1e4 ? large(m / 1e3) + ' ' + T('км') : m >= 1 ? num(m, m < 10 ? 1 : 0) + ' ' + T('м') : num(m * 1e3, m < .01 ? 2 : 0) + ' ' + T('мм');
 /// A large number in words: 3,6 млн.
 const large = x => x >= 1e12 ? num(x / 1e12, x < 1e13 ? 1 : 0) + ' ' + T('трлн') : x >= 1e9 ? num(x / 1e9, x < 1e10 ? 1 : 0) + ' ' + T('млрд') : x >= 1e6 ? num(x / 1e6, x < 1e7 ? 1 : 0) + ' ' + T('млн') : x >= 1e4 ? num(x / 1e3) + ' ' + T('тыс.') : num(x, x < 10 ? 1 : 0);
@@ -67,7 +72,7 @@ function mount(parent, o) {
   }
   function beside(q) {
     $('.run').hidden = false; $('.do').hidden = true; for (const e of box.querySelectorAll('details>:not(summary)')) e.hidden = !e.classList.contains('planet');
-    show('.own', face(q.own)); show('.far', face(q.earth)); $('.pace small').textContent = T('За вашу секунду на Земле'); $('.pace b').hidden = false; $('.pace b').textContent = span(q.pace);
+    show('.own', face(q.own)); show('.far', face(q.earth)); $('.pace small').textContent = T('За вашу секунду на Земле'); $('.pace b').hidden = false; $('.pace b').textContent = brief(q.pace);
     const all = 'planet'; if (was !== all) { was = all; kept = ''; const y = Math.round(q.pace * 3600 / YEAR); line($('.say').firstChild, [T('Здесь час, на Земле') + ' ' + num(y) + ' ' + years(y)]); line($('.true').firstChild, [T('Вращение из фильма: ≈100 %'), T('Счёт для орбиты фильма')]); }
   }
   const hole = v => { const id = v.state().body, b = v.scene.bodies.find(b => b.id === id); return !!b && b.look === 'hole'; };
@@ -114,7 +119,7 @@ function mount(parent, o) {
     $('.run').hidden = $('.out').hidden = !f; $('.plunge').hidden = !!f; $('.fall').hidden = !!f && (f.inside || f.mode === 'fall'); $('.hang').hidden = !f || f.inside || f.mode === 'brake' || f.mode === 'hang' && !f.tour;
     const name = (k, t) => { if ($(k).textContent !== t) $(k).textContent = t; }; name('.fall', f ? T('Упасть') : T('Падать')); name('.hang', f && f.mode === 'fall' ? T('Зависнуть') : T('Висеть дальше')); if (!f) return;
     if (f.dark < 1) { show('.own', face(f.own)); show('.far', f.inside ? ['∞', T('вечность')] : face(f.earth)); }
-    $('.pace small').textContent = f.inside ? quick(f.tempo) || '\u00a0' : T('За вашу секунду на Земле'); $('.pace b').hidden = f.inside; $('.pace b').textContent = span(f.pace);
+    $('.pace small').textContent = f.inside ? quick(f.tempo) || '\u00a0' : T('За вашу секунду на Земле'); $('.pace b').hidden = f.inside; $('.pace b').textContent = brief(f.pace);
     if ($('.more').open) more(f); const said = say(f), all = said.join('|'); if (all !== was) { was = all; line($('.say').firstChild, said); }
     const sure = known(v, f), one = sure.join('|'); if (one !== kept) { kept = one; line($('.true').firstChild, sure); $('.film').hidden = !sure[0].startsWith(T('Вращение из фильма: ≈100 %')); }
   }
