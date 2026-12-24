@@ -165,13 +165,15 @@ public:
         s.windX=-std::sin(a)*v*3.f; s.windZ=-std::cos(a)*v*3.f;
         s.haze=base.haze+std::max(0.f,3.f/std::max(float(n.visibilityM),30.f)-.0002f)*.02f;
         if (n.catastrophe.active && n.catastrophe.kind==history::Kind::eruption) s.mieTint={.9f,.75f,.6f};
+        // No stars or moon through a closed deck.
+        s.starBrightness=base.starBrightness*(1-shut); s.milkyWay=base.milkyWay*(1-shut); s.moonBrightness=base.moonBrightness*(1-shut);
         if (const float d=storm(n); d>0) {
             // More dust in the air, lifted lower and thicker; no stars through it.
             const float m=std::max({dust_.x,dust_.y,dust_.z,.01f});
             s.mieTint={dust_.x/m,dust_.y/m,dust_.z/m};
             s.mie=base.mie*(1+float(n.dustTauMilli)/2500.f);
             s.coverage=std::max(s.coverage*(1-d),.0f);
-            s.starBrightness=base.starBrightness*(1-d); s.milkyWay=base.milkyWay*(1-d);
+            s.starBrightness*=1-d; s.milkyWay*=1-d;
         }
     }
 
@@ -201,15 +203,17 @@ public:
             const float fall=snow ? 1.2f : 9.f;
             const float a=float(n.windTenths)*.1f*3.14159265f/180.f, v=float(n.windMmS)*.001f;
             const float wx=-std::sin(a)*v, wz=-std::cos(a)*v;
-            const float tilt=std::clamp(v/fall,0.f,1.2f);
+            // Drops slide along the wind's slant. The slant turns about the eye's height, so that the sheets stay
+            // around the eye in any wind and the fall has no jump where it starts again.
+            const float slant=std::min(v/fall*.6f,1.f)/std::max(v,.01f), kx=-wx*slant, kz=-wz*slant;
             const int sheets=std::clamp(int(float(n.rainPermille)*.004f)+1,1,4);
             const float drift=float(std::fmod(t*double(fall),24.0));
             for (int k=0;k<sheets;++k) {
                 const float ox=float(k%2)*13.f-6.f, oz=float(k/2)*13.f-6.f;
                 for (int layer=0;layer<2;++layer) {
                     const float y=eye.y-12.f-drift+float(layer)*24.f;
-                    mat4 m=mat4::translate({eye.x+ox+wx*drift*.1f,y,eye.z+oz+wz*drift*.1f});
-                    if (!snow && tilt>.01f) m=m*mat4::rotateY(-std::atan2(wz,wx))*mat4::rotateZ(-tilt*.6f);
+                    mat4 m=mat4::translate({eye.x+ox+kx*(y-eye.y),y,eye.z+oz+kz*(y-eye.y)});
+                    m.at(0,1)=kx; m.at(2,1)=kz;
                     r.drawMesh(snow ? snow_ : rain_,m,snow ? float4{.95f,.96f,1,.85f} : float4{.78f,.82f,.9f,.6f},
                                render::kDrawTransparent|render::kDrawNoCastShadow|render::kDrawNoReceiveShadow,0,snow ? .2f : .18f);
                     ++st.drops;
