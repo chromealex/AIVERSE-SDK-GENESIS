@@ -17,7 +17,7 @@ class InsideLayer {
 public:
     bool init(gfx::Device& dev, bool phone=false, bool behind=false) {
         phone_=phone;
-        const std::string head=std::string(kPlaceGlsl)+kBlock, field=inside::kFieldGlsl;
+        const std::string head=std::string(kPlaceGlsl)+kBlock, field=std::string(inside::kNoiseGlsl)+inside::kFieldGlsl;
         const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; };
         const std::string walk=n("STEPS",phone ? 70 : 130)+n("SHADE",phone ? 14 : 40)+n("GLOW",phone ? 8 : 14)+n("PUFF",phone ? 6 : 12)+n("TIPS",kTips);
         const std::vector<gfx::PixelFormat> scene{gfx::PixelFormat::RGBA8};
@@ -115,9 +115,6 @@ float lampAt(vec3 p){ vec3 v=p-iLamp.xyz; float d2=dot(v,v), k=iLamp.w*beam(v)/(
 float roughTo(vec3 p,float foot){ float h=0.; if(foot<.35) h+=(soft(p*2.7)-.5)*.10; if(foot<.12) h+=(soft(p*8.1)-.5)*.034; if(foot<.04) h+=(soft(p*26.)-.5)*.010; if(foot<.012) h+=(soft(p*83.)-.5)*.0032; if(foot<.004) h+=(soft(p*260.)-.5)*.0011; return h; }
 )";
     static constexpr const char* kRoom=R"(
-float shade(vec3 p,vec3 n,float jit){ vec3 v=iLamp.xyz+iEye.xyz-p; float far=length(v), t=iEye.w>.5?.07+.012*far:.03+.01*far, s=1.; v/=far; p+=n*(iEye.w>.5?.035+.005*far:.012+.002*far);
-  t*=.6+.8*jit; float full=iEye.w>.5?34.:18.;      // the field tells less than the distance: the edge of a shadow is as soft either way
-  for(int i=0;i<SHADE;i++){ if(t>far-.05) break; float d=room(p+v*t); s=min(s,full*d/t+.02); if(s<.01) return 0.; t+=clamp(d*(iEye.w>.5?1.7:1.),.015+.012*t,2.5); } return clamp(s,0.,1.); }
 struct Stuff { vec3 color; float bright; float clear; float bumps; };     // bright: how sharp its glint is; clear: how much light goes on inside it
 // Cloudy noise, 0..1 with its middle at .5; what is finer than a pixel is not asked for.
 float cloudy(vec3 p,float foot){ float s=.5*soft(p)+.25*soft(p*2.13+7.)+.125*soft(p*4.51+3.); s+=foot<.12?.0625*soft(p*9.7+11.):.03125; s+=foot<.05?.0425*soft(p*21.+5.):.02125; return clamp((s-.49)*1.5+.5,0.,1.); }
@@ -133,7 +130,7 @@ Stuff stuffAt(vec3 p,float foot){ Stuff m; float a=cloudy(p*.7,foot*.7), b=cloud
     if(p.y<iCave.x&&p.y>iCave.x-1.5) m.color=mix(m.color,vec3(.9),.4*b);
   } else {
     float lime=smoothstep(.9,-.05,pipes(p)-.35*b), g=1., foam=bored()?0.:smoothstep(26.,9.,length(p.xz))*.55; lime=max(lime,foam*smoothstep(.35,.6,a+.2*b));
-    float over=rockAt(p.x,p.z)-siltAt(p.x,p.z), stony=smoothstep(-.12,.30,over+.25*(a-.5)); if(foot<.02) stony=max(stony,.85*smoothstep(.02+foot*5.,.05+foot*10.,p.y-bedAt(p.x,p.z)));      // a loose stone; less than that is only how the ray ended
+    float rocks=rockAt(p.x,p.z), silt=siltAt(p.x,p.z), over=rocks-silt, lean=max(.4-abs(over),0.), stony=smoothstep(-.12,.30,over+.25*(a-.5)); if(foot<.02) stony=max(stony,.85*smoothstep(.02+foot*5.,.05+foot*10.,p.y-under(p.x,p.z)-max(rocks,silt)-lean*lean*.625));      // a loose stone; less than that is only how the ray ended
     float grain=foot<.012?soft(p*61.):.5, seam=smoothstep(.10,.0,abs(cloudy(vec3(p.x*.5+p.y*.4,p.y*1.6,p.z*.5)+71.,foot)-.5))*smoothstep(.45,.6,a), top=smoothstep(.2,1.2,over);
     vec3 rock=mix(vec3(.052,.056,.055),vec3(.150,.145,.125),b)*(.65+.5*c+.4*grain); rock=mix(rock,vec3(.085,.125,.105),.7*smoothstep(.5,.7,cloudy(p*.45+13.,foot))); rock=mix(rock,vec3(.42,.40,.36),seam*.55); rock=mix(rock,vec3(.27,.26,.215),.45*smoothstep(.45,.65,a)*(1.-top*.5));
     vec3 clay=mix(vec3(.30,.29,.245),vec3(.40,.385,.33),a)*(.9+.2*c);
@@ -141,18 +138,32 @@ Stuff stuffAt(vec3 p,float foot){ Stuff m; float a=cloudy(p*.7,foot*.7), b=cloud
     m.color=mix(mix(clay,rock,stony),pale,lime); m.bright=.10+.10*stony; m.clear=lime*.25; m.bumps=mix(mix(.35,1.2,stony),1.5,lime);
   }
   m.bumps*=1.-iState.y; m.color=mix(m.color,iEye.w<.5?mix(vec3(.30,.52,.60),vec3(.84,.88,.9),smoothstep(iCave.x,iCave.x+30.,p.y)):vec3(.28),iState.y*.8); return m; }
-float surface(vec3 p,float foot,float k){ return room(p)+k*roughTo(p,foot); }
-vec3 facing(vec3 p,float e,float foot,float k){ const vec2 q=vec2(1.,-1.); return normalize(q.xyy*surface(p+q.xyy*e,foot,k)+q.yyx*surface(p+q.yyx*e,foot,k)+q.yxy*surface(p+q.yxy*e,foot,k)+q.xxx*surface(p+q.xxx*e,foot,k)); }
-// Distance to the wall; above far when there is none.
-float walk(vec3 p,vec3 d,float t,float far){ float was=0.; for(int i=0;i<STEPS;i++){ if(t>far) return 1e9; float r=room(p+d*t); if(r<.0012+t*iSize.x*.6){ t+=r; return t+room(p+d*t); } t+=max(r,.004+t*.0012); } return t; }
+// Direct3D writes every call of a function out in full, and room() is long: so it is asked for in two places only, one loop to the wall and
+// around the point that is met, another from there to the lamp. Another place costs seconds, and a minute there loses the picture.
+// To the wall: distance, above far when there is none. a, b: slope of the room and of its roughness there, over the size of the pixel.
+float walk(vec3 p,vec3 d,float t,float far,out vec3 a,out vec3 b){ int n=0, part=0; float foot=0., e=0.; vec3 at=p; a=b=vec3(0.); if(t>far) return 1e9;
+  for(int i=0;i<STEPS+6;i++){
+    vec3 q=part<2?vec3(0.):part==2?vec3(1.,-1.,-1.):part==3?vec3(-1.,-1.,1.):part==4?vec3(-1.,1.,-1.):vec3(1.); if(part<2) at=p+d*t;
+    float r=room(at+q*e);
+    if(part==0){ if(r<.0012+t*iSize.x*.6){ t+=r; part=1; } else { t+=max(r,.004+t*.0012); if(t>far) return 1e9; if(++n>=STEPS) part=2; } }
+    else if(part==1){ t+=r; if(t>=far) return 1e9; part=2; }
+    else { a+=q*r; b+=q*roughTo(at+q*e,foot); if(++part>5) break; }
+    if(part==2){ at=p+d*t; foot=t*iSize.x; e=max(.0025,foot*1.1); } }
+  return t; }
 // Light that leaves the wall towards the eye. way: metres of light through water from the wall to the eye.
-vec3 lit(vec3 p,vec3 d,float t){
-  float foot=t*iSize.x; Stuff m=stuffAt(p,foot); vec3 n=facing(p,max(.0025,foot*1.1),foot,m.bumps); if(dot(n,d)>.0) n=normalize(n-d*(dot(n,d)+.02));
-  vec3 from=iLamp.xyz+iEye.xyz-p; float far=length(from); vec3 l=from/far; float c=max(dot(n,l),0.), s=shade(p,n,dots(gl_FragCoord.xy+iSize.w*5.588)), power=lampAt(p-iEye.xyz);
+vec3 lit(vec3 p,vec3 d,float t,vec3 slope,vec3 rough){
+  float foot=t*iSize.x; Stuff m=stuffAt(p,foot); vec3 n=normalize(slope+m.bumps*rough); if(dot(n,d)>.0) n=normalize(n-d*(dot(n,d)+.02));
+  bool bed=iEye.w>.5; vec3 from=iLamp.xyz+iEye.xyz-p; float far=length(from); vec3 l=from/far; float c=max(dot(n,l),0.), power=lampAt(p-iEye.xyz);
+  // Three looks around the point, how open and how thin it is, then on to the lamp for the shadow.
+  vec3 near=vec3(0.), off=p+n*(bed?.035+.005*far:.012+.002*far); float s=1., go=(bed?.07+.012*far:.03+.01*far)*(.6+.8*dots(gl_FragCoord.xy+iSize.w*5.588)), full=bed?34.:18.;      // the field tells less than the distance: the edge of a shadow is as soft either way
+  for(int i=0;i<SHADE+3;i++){ if(i>2&&go>far-.05) break;
+    float r=room(i==0?p+n*.35:i==1?p+n*1.4:i==2?p-n*.25+l*.55:off+l*go);
+    if(i==0) near.x=r; else if(i==1) near.y=r; else if(i==2) near.z=r; else { s=min(s,full*r/go+.02); if(s<.01){ s=0.; break; } go+=clamp(r*(bed?1.7:1.),.015+.012*go,2.5); } }
+  s=clamp(s,0.,1.);
   bool wet=wetAt(p); vec3 lost=wet?iWater.rgb+iWater.w:vec3(.004); vec3 way=exp(-lost*far)*iTint.rgb;
-  float open=clamp(.35+.65*min(room(p+n*.35)/.22,1.),0.,1.)*clamp(.45+.55*min(room(p+n*1.4)/.9,1.),0.,1.);
+  float open=clamp(.35+.65*min(near.x/.22,1.),0.,1.)*clamp(.45+.55*min(near.y/.9,1.),0.,1.);
   // Ice hands light on inside itself: edges and thin places glow, shadows are blue and not black.
-  float thin=clamp(room(p-n*.25+l*.55)*2.2+.35,0.,1.); vec3 deep=vec3(.16,.47,.62)*m.clear*(.10+.42*thin)*(.35+.65*s)*power;
+  float thin=clamp(near.z*2.2+.35,0.,1.); vec3 deep=vec3(.16,.47,.62)*m.clear*(.10+.42*thin)*(.35+.65*s)*power;
   vec3 body=m.color*(power*(s*c)+iLamp.w*open*(iEye.w<.5?.018:.006)*exp(-t*.10)/(1.+.02*t*t)*20.*(iEye.w<.5?.35:.12))+deep*m.color;
   vec3 h=normalize(l-d); float sharp=mix(12.,240.,m.bright), glint=(.02+.98*pow(1.-max(dot(l,h),0.),5.))*(sharp+8.)*.125*pow(max(dot(n,h),0.),sharp); body+=vec3(glint*power*s*(wet?.35:1.)*m.bright*2.);
   // Hoar sparkles: here and there a crystal lies just so.
@@ -176,25 +187,27 @@ vec4 smoke(vec3 o_,vec3 d,float t,float jit){ vec4 a=vec4(0.); if(textureSize(GA
       float od=1.-exp(-g*w*(1.1/(m.w*4.+.17*p.y))*1.5); vec3 e=p+m.xyz-iEye.xyz; float dl=length(e-iLamp.xyz); vec3 lamp=iTint.rgb*lampAt(e)*exp(-(iWater.rgb+iWater.w)*(dl+s))+iState.w*vec3(.25,.34,.36)*exp(-lossTo(true)*s); L+=left*od*lamp*vec3(.62,.61,.57); left*=1.-od; }
     a.rgb+=(1.-a.a)*L; a.a+=(1.-a.a)*(1.-left); }
   return a; }
-vec3 looking(vec3 p,vec3 d,float far,out float t){ t=walk(p,d,.02,far); return t<far?lit(p+d*t,d,t):vec3(0.); }
 void main(){
-  float jit=dots(gl_FragCoord.xy+iSize.w*5.588); vec2 q=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*q.x+uY.xyz*q.y-uZ.xyz), e=iEye.xyz, L; bool wet=iSize.z>.5; float t, far=iAim.w, level=iEye.w<.5?(iCave.x-e.y)/d.y:-1.;
+  float jit=dots(gl_FragCoord.xy+iSize.w*5.588); vec2 q=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*q.x+uY.xyz*q.y-uZ.xyz), e=iEye.xyz, L=vec3(0.); bool wet=iSize.z>.5; float t, far=iAim.w, level=iEye.w<.5?(iCave.x-e.y)/d.y:-1.;
   bool out_=!wet&&d.y>0.&&e.y<0.; if(out_) far=min(far*3.,-e.y/d.y);
   // From over the ground: through the opening alone. It closes some way off, where the ground is no longer the plane it is cut in.
   float t0=.02, hole=1.; if(iEye.w<.5&&!wet&&e.y>0.){ if(d.y>-1e-3) discard; t0=-e.y/d.y; vec3 p0=vec3(e.x+d.x*t0,0.,e.z+d.z*t0); hole=smoothstep(-.12-t0*iSize.x,.12+t0*iSize.x,walls(p0)-9.*smoothstep(25.,110.,abs(p0.x))); if(hole<=0.) discard; far+=t0; }
-  vec3 lost=lossTo(wet), air;
-  if(level>0.&&level<far){                     // the ray meets the water in the crack
-    t=walk(e,d,t0,level); if(t<level) L=lit(e+d*t,d,t); else {
-      vec3 p=e+d*level; t=level; float foot=t*iSize.x, k=iState.x, a=.02+foot; vec2 u=p.xz;
-      // It boils in the cold: domes of bubbles come up and burst.
-      #define BOIL(at) (soft(vec3((at).x*1.1,k*1.4,(at).y*1.1))*.30+soft(vec3((at).x*3.3+5.,k*3.1,(at).y*3.3))*.11+(foot<.03?soft(vec3((at).x*11.,k*6.,(at).y*11.))*.028:0.))
-      float h=BOIL(u); vec3 n=normalize(vec3(h-BOIL(u+vec2(a,0.)),a,h-BOIL(u+vec2(0.,a)))); if(wet) n=-n;
-      float c=max(-dot(d,n),0.), f; float foam=smoothstep(.24,.42,h+.07*soft(vec3(u*7.,k*5.)))*(.35+.65*soft(vec3(u*19.,k*4.)))*.8; vec3 r=reflect(d,n); float t2; vec3 seen; float s1=lampAt(p-e);
-      if(wet){ float s=1.-1.777*(1.-c*c); f=s<=0.?1.:mix(.03,1.,pow(1.-sqrt(s),3.)); } else f=.02+.98*pow(1.-c,5.);
-      r.y=wet?min(r.y,-.05):max(r.y,.05); r=normalize(r); seen=looking(p+r*.03,r,22.,t2)*exp(-lost*min(t2,40.));
-      vec3 under=wet?vec3(.30,.36,.38)*s1*.5+iDay.rgb*iDay.w:vec3(.012,.045,.055)*s1*3.;
-      L=mix(under,seen,f)+vec3(.80,.86,.88)*foam*s1*(.35+.65*max(n.y*(wet?-1.:1.),0.)); L*=exp(-lost*length(p-e-iLamp.xyz))*iTint.rgb; }
-  } else { t=walk(e,d,t0,far); if(t<far) L=lit(e+d*t,d,t); else { L=vec3(0.); if(out_&&far<iAim.w*2.99){ L=iDay.rgb*(.10+.5*soft(vec3(e.xz*.1+d.xz*9.,iState.x*.6)))*smoothstep(.0,.35,d.y); } else if(out_) L=iDay.rgb*.30*exp(-(-e.y/d.y-far)/55.)*smoothstep(.0,.35,d.y); } }
+  vec3 lost=lossTo(wet);
+  bool pool=level>0.&&level<far; vec3 p=e, r=d, part=vec3(1.), slope, rough; float start=t0, end=pool?level:far; t=1e9;      // pool: the ray meets the water in the crack
+  for(int leg=0;leg<2;leg++){                  // the second one: what the water mirrors
+    float go=walk(p,r,start,end,slope,rough); if(leg==0) t=pool?min(go,level):go;
+    if(go<end){ vec3 seen=lit(p+r*go,r,go,slope,rough); L+=part*(leg==0?seen:seen*exp(-lost*min(go,40.))); break; }
+    if(leg>0) break;
+    if(!pool){ if(out_&&far<iAim.w*2.99) L=iDay.rgb*(.10+.5*soft(vec3(e.xz*.1+d.xz*9.,iState.x*.6)))*smoothstep(.0,.35,d.y); else if(out_) L=iDay.rgb*.30*exp(-(-e.y/d.y-far)/55.)*smoothstep(.0,.35,d.y); break; }
+    p=e+d*level; float foot=level*iSize.x, k=iState.x, a=.02+foot; vec2 u=p.xz;
+    // It boils in the cold: domes of bubbles come up and burst.
+    vec3 h=vec3(0.); for(int i=0;i<3;i++){ vec2 at=u+(i==1?vec2(a,0.):i==2?vec2(0.,a):vec2(0.)); float b=soft(vec3(at.x*1.1,k*1.4,at.y*1.1))*.30+soft(vec3(at.x*3.3+5.,k*3.1,at.y*3.3))*.11+(foot<.03?soft(vec3(at.x*11.,k*6.,at.y*11.))*.028:0.); if(i==0) h.x=b; else if(i==1) h.y=b; else h.z=b; }
+    vec3 n=normalize(vec3(h.x-h.y,a,h.x-h.z)); if(wet) n=-n;
+    float c=max(-dot(d,n),0.), f; float foam=smoothstep(.24,.42,h.x+.07*soft(vec3(u*7.,k*5.)))*(.35+.65*soft(vec3(u*19.,k*4.)))*.8; r=reflect(d,n); float s1=lampAt(p-e);
+    if(wet){ float s=1.-1.777*(1.-c*c); f=s<=0.?1.:mix(.03,1.,pow(1.-sqrt(s),3.)); } else f=.02+.98*pow(1.-c,5.);
+    r.y=wet?min(r.y,-.05):max(r.y,.05); r=normalize(r);
+    vec3 under=wet?vec3(.30,.36,.38)*s1*.5+iDay.rgb*iDay.w:vec3(.012,.045,.055)*s1*3., way=exp(-lost*length(p-e-iLamp.xyz))*iTint.rgb;
+    L=(under*(1.-f)+vec3(.80,.86,.88)*foam*s1*(.35+.65*max(n.y*(wet?-1.:1.),0.)))*way; part=way*f; p+=r*.03; start=.02; end=22.; }
   t=min(t,far); vec3 way=exp(-lost*t); L=L*way*smoothstep(0.,.18,1.-(t-t0)/iAim.w+(out_?1.:0.));
   if(iEye.w>.5&&iState.y<.5){ vec4 s=smoke(e,d,t,jit); L=L*(1.-s.a)+s.rgb; }
   L+=glowTo(d,t,jit,wet)*(1.-.5*iState.y); if(iState.w>0.&&wet) L+=vec3(.016,.075,.10)*iState.w*(1.-exp(-t*.011));
