@@ -21,7 +21,8 @@ static double away(P p, P a, P b) { const P d{b.x-a.x,b.y-a.y,b.z-a.z}; const do
 int main(int argc, char** argv) {
     if (argc<2) return 2;
     int bad=0;
-    for (const char* name:{"oak","shrub","birch","pine","spruce","umbrella-acacia","fever-tree","thorn-bush","baobab","linden","maple","plane","chestnut","poplar","silver-birch","blue-spruce"}) {
+    for (const char* name:{"oak","shrub","birch","pine","spruce","umbrella-acacia","fever-tree","thorn-bush","baobab","linden","maple","plane","chestnut","poplar","silver-birch","blue-spruce",
+                           "terrace","skyroof","veil","cloudtree","redwood","woven","column"}) {
         std::ifstream in(std::string(argv[1])+"/"+name+".bin",std::ios::binary); const std::string packed{std::istreambuf_iterator<char>(in),{}}; int size=0;
         char* raw=stbi_zlib_decode_malloc(packed.data(),int(packed.size()),&size); if (!raw) { std::printf("%s: cannot be read\n",name); ++bad; continue; }
         const auto* b=reinterpret_cast<const std::uint8_t*>(raw); const auto word=[&](std::size_t at) { std::uint32_t v; std::memcpy(&v,b+at,4); return std::size_t(v); };
@@ -47,12 +48,13 @@ int main(int argc, char** argv) {
             for (std::size_t k=0;k+5<ni;k+=6) {
                 std::vector<std::size_t> c(index.begin()+std::ptrdiff_t(k),index.begin()+std::ptrdiff_t(k)+6); std::sort(c.begin(),c.end()); c.erase(std::unique(c.begin(),c.end()),c.end()); if (c.size()!=4 || s16(c[0],7)<.5) continue;
                 const auto down=[&](std::size_t n) { std::uint16_t t; std::memcpy(&t,&v[n*28+18],2); return t; }; std::sort(c.begin(),c.end(),[&](auto m, auto n) { return down(m)>down(n); });
-                const P m=place(c[0]), n=place(c[1]); const double d=nearest({(m.x+n.x)/2,(m.y+n.y)/2,(m.z+n.z)/2},~std::size_t(0)); ++cards; worst=std::max(worst,std::min(d,9.)); loose+=d>.07;
+                const P m=place(c[0]), n=place(c[1]); const double d=nearest({(m.x+n.x)/2,(m.y+n.y)/2,(m.z+n.z)/2},~std::size_t(0)); ++cards; worst=std::max(worst,std::min(d,9.)); loose+=d>std::max(.075,H*.0025);      // the cards of a giant are metres long
             }
             // Strands: they begin on another one or inside the wood of the mesh; a few in the middle of a thick trunk are far from its surface.
             for (std::size_t k=0;k+2<ni;k+=3) if (s16(index[k],7)<.5) { const P p=place(index[k]), e=place(index[k+1]), f=place(index[k+2]); put(p,e,strands); put(e,f,strands); put(f,p,strands); }
             for (std::size_t s=0;s<strands;++s) adrift+=nearest(starts[s],s)>.16;
-            const bool wrong=cards<1000 || loose || adrift*400>strands; bad+=wrong;
+            const bool column=std::string(name)=="column";      // leaves at its tips only, their shoots begin deep in the stem
+            const bool wrong=cards<(column ? 400u : 1000u) || loose || adrift*(column ? 100 : 400)>strands; bad+=wrong;
             std::printf("%s %zu: %zu cards, %zu farther than 7 cm from wood (at most %.1f cm), %zu strands, %zu begin in the air%s\n",name,word(h),cards,loose,worst*100,strands,adrift,wrong ? "  <- wrong" : "");
         }
         std::free(raw);

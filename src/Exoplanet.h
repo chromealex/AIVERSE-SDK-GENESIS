@@ -160,8 +160,9 @@ struct Input {
     // Air dissolved in a global magma ocean per unit in the air: escape reaches
     // only the air, the melt gives back what is lost (Nguyen et al. 2026).
     double meltShield=400;
-    double keptShare=unknown;           // calibration only
-    double cloudCover=unknown;          // calibration only: overcast share of a wet planet (Earth ~0.49): impose the kept share of the air
+    double keptShare=unknown;           // calibration only: impose the kept share of the air
+    double cloudCover=unknown;          // overcast share of a planet with an ocean (Earth ~0.49), posed: a drier one keeps less of it
+    double volcanism=unknown;           // posed: outgassing against what the mass and the age give (1)
     // Published one-sigma errors by request key (starTemperatureK, massEarth...):
     // the `uncertainty` option samples them (ExoplanetUncertainty.h). The model
     // itself reads only the values above.
@@ -885,7 +886,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     if (in.inventoryNow) {
         const double teq=std::sqrt(std::sqrt(flux*earthFlux*0.7/(4*sigma))), index=xuv*radius*radius*radius/(mass*mass);
         heldAir*=std::min(1.0,kept); if (heldAir<10) heldAir=0;
-        if (teq>=iceSafeK) heldWater*=exp(std::min(0.0,-0.4*(index-1)));
+        if (teq>=iceSafeK && !in.retained) heldWater*=exp(std::min(0.0,-0.4*(index-1)));
         heldWater=std::min(heldWater,0.5*mass*earthKg/oceanKg); if (heldWater<1e-6) heldWater=0;
         kept=1;
         q.add("volatilesHeldPermille",heldAir,Source::derived,"permille"); q.add("waterHeldOceans",heldWater,Source::derived,"oceans");
@@ -957,7 +958,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     double ocean=known(in.oceanPermille) ? in.oceanPermille/1000 : 1-exp(-1.238*water*(in.inventoryNow ? std::max(g,0.35)/(radius*radius) : g));
     if (envelope) ocean=0;
     const double wetMax=std::sqrt(clampd(ocean/0.71,0,1));
-    const double outgassing=mass*pow(age/earthAgeGyr,-0.5);   // radiogenic heat fades
+    const double fire=known(in.volcanism) ? q.add("volcanismEarth",in.volcanism,Source::assumed,"x") : 1;
+    const double outgassing=mass*pow(age/earthAgeGyr,-0.5)*fire;   // radiogenic heat fades
     const double carbonMax=90e5*g*g*volatiles*kept;           // Earth's crustal carbon as CO2, ~90 bar
     // Where nothing weathers the rock that carbon is in the air, unless the air is given as it is today: then no more than half as much again.
     const double carbonLoose=in.inventoryNow ? std::min(carbonMax,0.5*background) : carbonMax;
@@ -1123,7 +1125,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         // ramp between them (0.3-0.6 Earth masses) is an assumption.
         // Without water nothing weathered it in the first place: all of it.
         const double recycling=clampd((mass-0.3)/0.3,0,1);
-        const double degassed=recycling*50e5*2*std::sqrt(earthAgeGyr*age)*g*g*volatiles*kept;
+        const double degassed=recycling*50e5*2*std::sqrt(earthAgeGyr*age)*g*g*volatiles*kept*fire;
         const double frozen=std::min(carbonLoose,std::max(carbonMax/(1+99*clampd(water/0.01,0,1)),std::min(degassed,carbonMax)));
         const double cap=std::min(carbonMax,8e5);   // ~8 bar: beyond it CO2 condenses (max greenhouse)
         auto wetAt=[&](double c) { return background+c>waterTriplePa ? wetMax : 0; };

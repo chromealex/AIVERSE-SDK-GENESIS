@@ -122,7 +122,9 @@ Described describe(const std::string& asked,std::uint64_t seed) {
     const Value astro=nested ? *nested : request;
     const Value exo=call("exoplanet",plugins::json::dump(astro));
     // radiusKm, gravityG: the true ones of a body smaller than the model takes, so that its relief is made for its own size.
-    Value ask=Value::object(); for (const auto& [key,v]:request.obj) if (key!="radiusKm" && key!="gravityG") ask.set(key,v);
+    // What somebody who makes a planet up may pose beside the model: {"globe":{"rise","cratering","volcanoes","soil","rock","sand"}}.
+    Value posed=Value::object(), ask=Value::object();
+    for (const auto& [k,x]:request.obj) if (k=="globe") posed=x; else if (k!="radiusKm" && k!="gravityG") ask.set(k,x);
     ask.set("atlas",Value::number(std::int64_t(0)));
     const Value world=call("world",plugins::json::dump(ask));
     const Value& D=exo["derived"]; const Value& sum=world["exoplanet"]; const Value& P=world["planet"];
@@ -147,6 +149,10 @@ Described describe(const std::string& asked,std::uint64_t seed) {
         const auto rust=[](auto& c,int r,int g,int b,int share) { c[0]+=(r-c[0])*share/100; c[1]+=(g-c[1])*share/100; c[2]+=(b-c[2])*share/100; };
         rust(look.minerals.sandR,450,330,165,85); rust(look.minerals.soilR,300,205,110,45);
     }
+    in.rise=std::clamp(num(posed,"rise",1),0.0,4.0); in.cratering=std::clamp(num(posed,"cratering",1),0.0,4.0); in.volcanoes=std::clamp(num(posed,"volcanoes",1),0.0,6.0);
+    if (look.ground!=g::surface::Ground::ice && look.ground!=g::surface::Ground::lava)      // colours of bare land, linear shares; ice and lava hide it
+        for (auto [key,to]:{std::pair{"soil",&look.minerals.soilR},std::pair{"rock",&look.minerals.rockR},std::pair{"sand",&look.minerals.sandR}})
+            if (const auto* c=posed.find(key); c && c->arr.size()==3) for (std::size_t k=0;k<3;++k) (*to)[k]=std::clamp<long long>(std::llround(c->arr[k].num(0)*1000),0,900);
     auto open=e; if (g::globe::frozenOver(in)) open.ocean_permille=1000;       // ice leaves no loose dust for the wind
     const auto air=g::sky::air(open,sp.cloudDeckPa);
     in.rocky=sp.surface!="envelope"; in.liquidWater=sp.liquidWater; in.overcast=look.overcast;
@@ -163,7 +169,8 @@ Described describe(const std::string& asked,std::uint64_t seed) {
     in.landPlants=herbs.isObject() || canopy.isObject();
     if (request.find("planet") && in.seed==1) in.seed=seedOf(text(request,"planet"));
     // The cloud cover the climate was solved with (Exoplanet.h).
-    if (sp.liquidWater && !in.overcast) in.cloudCover=e.locked ? g::exoplanet::detail::lockedCover(num(D,"fluxEarth",1)*1361) : g::exoplanet::detail::earthShortwave().cover*std::sqrt(std::min(1.6,double(e.rain_mm)/892));
+    const double posedCover=num(astro,"cloudCover",-1);
+    if (sp.liquidWater && !in.overcast) in.cloudCover=e.locked ? posedCover>=0 ? posedCover : g::exoplanet::detail::lockedCover(num(D,"fluxEarth",1)*1361) : (posedCover>=0 ? posedCover : g::exoplanet::detail::earthShortwave().cover)*std::sqrt(std::min(1.6,double(e.rain_mm)/892));
     const double starK=num(D,"starTemperatureK",5772), lum=num(D,"starLuminositySun",1), au=num(D,"semiMajorAU",1);
     // From the light that arrives and the temperature: the printed luminosity of a small star has one digit (Proxima 0.002).
     const double starRad=.00465*std::sqrt(std::max(num(D,"fluxEarth",lum/std::max(au*au,1e-8)),1e-9))*(5772/starK)*(5772/starK);
@@ -180,7 +187,7 @@ Described describe(const std::string& asked,std::uint64_t seed) {
         ",\"stage\":"+quote(sp.stage)+",\"climate\":"+quote(sp.climate)+",\"surfaceC\":"+fix(num(sum,"surfaceC",15))+",\"pressurePa\":"+fix(double(e.pressure_Pa),6)+
         ",\"sea\":"+quote(g::surface::name(look.sea))+",\"overcast\":"+(look.overcast ? "true" : "false")+",\"rainMm\":"+std::to_string(e.rain_mm)+
         ",\"ground\":{\"kind\":"+quote(g::surface::name(look.ground))+",\"soil\":"+rgb(look.minerals.soilR,.001)+",\"rock\":"+rgb(look.minerals.rockR,.001)+",\"sand\":"+rgb(look.minerals.sandR,.001)+"}"+
-        (look.ground==g::surface::Ground::lava ? ",\"volcanic\":true" : "")+",\"plants\":{\"canopy\":"+plant(canopy)+",\"ground\":"+plant(herbs)+",\"aquatic\":"+plant(kelp)+"}"+
+        (look.ground==g::surface::Ground::lava || in.volcanoes>=2.5 ? ",\"volcanic\":true" : "")+",\"plants\":{\"canopy\":"+plant(canopy)+",\"ground\":"+plant(herbs)+",\"aquatic\":"+plant(kelp)+"}"+
         ",\"star\":{\"temperatureK\":"+fix(starK,5)+",\"color\":"+rgb(air.star,.001)+",\"radiusRad\":"+fix(starRad)+",\"fluxEarth\":"+fix(num(D,"fluxEarth",1))+"}"+
         ",\"air\":"+g::sky::json(air);
     return {in,fixed,text(sum,"name")};
