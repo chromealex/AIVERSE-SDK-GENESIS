@@ -103,7 +103,7 @@ SYSTEMS = [
     (star("life-okalina-star", "Okalina's star", 6100, 1.12, 1.42, None, 3.2, 252, -21, 470), [
         rock("life-okalina-b", "Okalina b", .41, 1.1, 1.03, "#8d6a58"),
         {**gas("life-okalina-c", "Okalina c", 1.42, 318, 11.2, "#c08a62"), "living": molten("life-okalina", ("Окалина", "Okalina"), 377808, 1.1, .0371, .3296,
-            (.030, .027, .026), (.034, .031, .030), (.052, .044, .040), "#3a2622", .22, 2500, SMELTER, pressurePa=12000, oxygenPpm=0, carbonDioxidePpm=60000, oceanPermille=0)},
+            (.030, .027, .026), (.034, .031, .030), (.052, .044, .040), "#3a2622", .16, 2500, SMELTER, pressurePa=12000, oxygenPpm=0, carbonDioxidePpm=60000, oceanPermille=0)},
         gas("life-okalina-d", "Okalina d", 5.1, 22, 4.6, "#a9b6c4")]),
 ]
 
