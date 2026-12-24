@@ -39,12 +39,19 @@ def main():
     station, giant = moons["film-death-star"]
     assert station["station"] and station["radiusKm"] == 80 and giant["radiusEarth"] * 6371 * 2 < station["km"] < moons["film-yavin-4"][0]["km"] / 2
     for m, p in moons.values():
-        assert abs((m["days"] * 86400) ** 2 * 3.986004e14 * p["gas"]["massEarth"] / (4 * 3.14159265 ** 2 * (m["km"] * 1000) ** 3) - 1) < .01, m["id"]
+        assert abs((m["days"] * 86400) ** 2 * 3.986004e14 * (p["gas"]["massEarth"] if "gas" in p else p["massEarth"]) / (4 * 3.14159265 ** 2 * (m["km"] * 1000) ** 3) - 1) < .01, m["id"]
     form = (ROOT / "examples/world/Station.h").read_text(encoding="utf-8")
     half, narrow, dish = (float(re.search(rf"\b{k}=([\d.]+)", form).group(1)) for k in ("half", "narrow", "dish"))
     assert half * 2 == 3000 and narrow * 2 == 90 and abs(2 * 80 * math.sin(math.radians(dish)) - 37) < 1 and all(k in text for k in ("3 км шириной", "90 м шириной", "'37 км'"))
     speed = 2 * 3.14159265 * miller["radiusEarth"] * 6371 / miller["surge"]["ridges"] / miller["surge"]["hours"]
     assert abs(speed - 440) < 10 and "440 километров в час" in text, speed
+    # Arrakis: the page tells its year, the size and distance of its star and how large the moons look; ours is 0.52 degrees wide.
+    sands, canopus = planets["film-arrakis"], next(s["star"] for s in systems if s["star"]["id"] == "film-canopus")
+    assert abs(sands["days"] / 365.25 - 394) < 1 and "394 земных года" in text and round(sands["au"]) == 115 and round(canopus["radiusSun"]) == 73
+    assert abs(canopus["radiusSun"] ** 2 * (canopus["kelvin"] / 5772) ** 4 / 16000 - 1) < .05
+    assert sands["numbers"]["climate"] == "dry" and sands["numbers"]["sea"] == "none" and sands["tiltDeg"] == 3 and sands["numbers"]["make"]["sandSea"] == .76
+    first, second = (math.degrees(2 * moons[f"film-arrakis-moon-{i}"][0]["radiusKm"] / moons[f"film-arrakis-moon-{i}"][0]["km"]) for i in (1, 2))
+    assert .52 < first < .62 and second < .7 * first and abs(moons["film-arrakis-moon-1"][0]["days"] / moons["film-arrakis-moon-2"][0]["days"] - 2) < .05
     said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)//[^\n]*$", "", text)) if re.search("[А-Яа-яЁё]", k)} | {"Планеты из фильмов"}
     assert len(said) > 30, len(said)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):

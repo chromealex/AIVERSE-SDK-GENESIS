@@ -1028,6 +1028,8 @@ async function mount(canvas, o) {
     /// Named places of a body: [{lat, lon, ...}], replaced by the next call; spotted(): those in sight, {i: its number, x, y in shares of the page, strength, metres}.
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },
     spotted() { const n = (this.placed || []).length; if (!n) return []; const p = M._world_spotted() >> 2, out = []; for (let i = 0; i < n; i++) { const [x, y, strength, metres] = M.HEAPF32.subarray(p + i * 4, p + i * 4 + 4); if (strength > .05) out.push({ i, x, y, strength, metres }); } return out; },
+    /// The place {lat, lon} of a body over which another one of its system stands now: a moon in the sky is looked for from there. Null: one of them is not in the scene.
+    facing(id, other) { const a = names.indexOf(id), b = names.indexOf(other); if (a < 0 || b < 0) return null; const p = M._world_facing(a, b) >> 3; return { lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1] }; },
     /// Puts the star over a place of the body the camera is at: only its light and its disc move, orbits keep the true time. null: back.
     sunOver(lat, lon) { if (lat === null) M._world_season(-1); M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
     /// The time of the year at the body in view, or null where there are no seasons. ls: longitude of its star, degrees: 0 the northern spring, 90 summer, 180 autumn, 270 winter;

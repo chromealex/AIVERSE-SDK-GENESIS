@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer and site: Arrakis of *Dune* in the tab [planets of films](docs/film-planets.md#дюна-2021), at the real star Canopus: a sea of sand over three quarters of the planet with ridges of dunes 350 to 470 m high, islands of rock, small polar caps, storms of sand and two moons. Its page says where the oxygen of a dry planet could come from and how high dunes can be. Any dry planet can have such a sea and such storms by two numbers of its recipe, `sandSea` and `storms` (`src/Globe.h`); `view.facing(id, other)` tells over which place a moon stands.
 - Atlas: the window «Подробнее» of a creature is laid out again (a rule of the forge's cards had reached it); the words over the walk stand below, clear of Kilimanjaro.
 - World viewer: the ground no longer falls apart into squares at different heights, seen on the bed of the sea near Arica. Heights kept from a draft tile were used for whole tiles after it, and fine drafts stood beside whole tiles; edges of neighbours are now the same to the bit in any order of loading, and fine drafts give way to whole tiles all at once ([docs](docs/world-viewer.md#what-is-loaded-and-in-what-order), test `world_ground`).
 - World viewer: loose stones on the bed of a sunlit sea are drawn. Only their shadows were, and one close to the camera was a pale window with a sharp edge through which the bed was seen without water.
