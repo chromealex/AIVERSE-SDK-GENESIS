@@ -1,6 +1,6 @@
 // The tab «Собрать свою систему» without a page: examples/site/forge/orbits.js and system.js (docs/own-system.md).
 import { createRequire } from 'module'; import { fileURLToPath } from 'url'; import path from 'path';
-const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/site/forge/'), need = createRequire(import.meta.url), O = need(here + 'orbits.js'), S = need(here + 'system.js'), L = need(here + 'moons.js');
+const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/site/forge/'), need = createRequire(import.meta.url), O = need(here + 'orbits.js'), S = need(here + 'system.js'), L = need(here + 'moons.js'), A = need(here + 'life.js');
 let bad = 0; const is = (ok, what) => { if (!ok) { bad++; console.log('FAIL', what); } }, near = (a, b, share, what) => is(Math.abs(a / b - 1) <= share, `${what}: ${a}, expected ${b}`);
 
 // Stars, planets, moons against known values
@@ -36,10 +36,25 @@ const count = { terra: 0, jove: 0, near: 0 }; for (let i = 0; i < 400; i++) for 
   is(JSON.stringify(l) === JSON.stringify(go()), 'the same dice, the same moons'); is(l.every((o, j) => o.a > O.roche(p) && o.a < far && (!j || o.a > l[j - 1].a) && o.r >= 50 && o.r < p.r * 6371 * .45 && Object.values(o.tone).flat().every(v => v > 0 && v <= .85)), k + ' ' + i + ': a moon that cannot be');
 }
 is(count.terra > 300 && count.terra < 700 && count.jove > 800 && count.near === 0, 'how many moons: ' + JSON.stringify(count));
+// What only some bodies have: kept, limited, carried by a link, asked of the model; a system without it is written down as before
+const rich = S.clean({ v: 1, name: 'x', star: { m: 1 }, planets: [{ m: 1, a: 1, water: 1, air: 1000, tilt: 177, seed: 3, co2: 4e5, o2: 9e5, ch4: 9e5, cloud: .3, kept: 1, core: .6, so2: 5, nh3: 1, h2: 1, he: 1, ar: 1, h2o: 9, rock: 'rust', rise: 9, craters: 1, fire: 2.5, lock: 1, tip: 20, ringw: .4, moons: [{ r: 1500, a: 3e5, rho: 7000, e: .3, tip: 170, rock: 'constructor', craters: 0 }] }] }), [rp] = rich.planets, [rm] = rp.moons;
+is(rp.tilt === 177 && rp.rise === 2 && !('craters' in rp) && !('ringd' in rp) && !('kept' in rp) && rp.core === .6 && rp.co2 + rp.o2 + rp.ch4 <= 1.001e6 && !('rock' in rm) && rm.craters === .3 && rm.rho === 7000, 'settings within limits: ' + JSON.stringify(rp));
+const again = (await S.decode(await S.encode(rich))).planets[0]; is(Object.keys(S.OWN.planet).concat('rock').every(k => typeof rp[k] === 'number' ? Math.abs(rp[k] / again[k] - 1) < 1e-3 || rp[k] === again[k] : rp[k] === again[k]) && again.moons[0].tip === 170 && again.moons[0].craters === .3, 'the link brings the settings');
+const simple = S.clean({ v: 1, ...S.STARTS.first }), plainLink = JSON.stringify(S.pack(simple)); is(S.pack(simple)[3].every(p => p.length === 14 && p[13].every(m => m.length === 7)) && !/rock|co2/.test(plainLink), 'without settings the link is as it was');
+const old = S.unpack([1, 'old', [1, 0, 0, 4.5], [['A', 1, 1, 1, 0, 0, 0, 1, 1000, 0, 24, 23, 5, [['b', 1700, 384000, 0, 0, 0, 6]]]]]); is(old.planets[0].moons[0].a === 384000 && S.posed(old.planets[0]) === null && !('carbonDioxidePpm' in S.climate(old, old.planets[0])), 'a link of before opens');
+const asked = S.climate(rich, rp); is(asked.locked && !asked.rotationHours && asked.volcanismEarth === 2.5 && asked.cloudCover === .3 && asked.pressurePa === 98500 && asked.oxygenPpm > 4e5 && asked.surfaceAlbedo > .1 && asked.surfaceAlbedo < .2 && S.posed(rp).rise === 2 && S.posed(rp).soil.length === 3, 'the model hears of them: ' + JSON.stringify(asked));
+near(S.climate(rich, rp, rm).massEarth, O.moonMass(1500) * 7 / 3, .001, 'a heavier moon'); near(O.breakup(terra), 1.41, .02, 'the shortest day of the Earth');
+is(O.check(of({ m: 1, a: 1, moons: [{ r: 1000, a: 3e4, e: .5 }] }))[0]?.what === 'ring' && O.check(of({ m: 1, a: 1, moons: [{ r: 1000, a: 5e5, e: .6 }] }))[0]?.what === 'lost', 'the ends of a drawn out orbit decide');
 for (const x of ['', 'z', 'zAAAA', 'j!!', 'q123', 'jW10', 'x'.repeat(3e4)]) is(await S.decode(x).then(() => false, () => true), 'broken link ' + x.slice(0, 8));
 for (const x of [null, 5, {}, { planets: [] }, { v: 99, star: {}, planets: [] }]) { let refused = false; try { S.clean(x); } catch (e) { refused = true; } is(refused, 'not a system: ' + JSON.stringify(x)); }
 const odd = S.clean({ star: { m: 'NaN' }, name: '<img src=x>'.repeat(20), planets: Array(40).fill({ id: 'p1', m: -5, r: 1e9, a: 1e9, e: 7, n: '<b>', moons: Array(30).fill({ id: 'm1', r: 1e9, a: -1 }) }) }), ids = odd.planets.flatMap(p => [p.id, ...p.moons.map(m => m.id)]);
 is(odd.planets.length === S.MOST && new Set(ids).size === ids.length && !/[<>]/.test(JSON.stringify(odd)) && odd.name.length <= 40 && odd.star.m === 1 && odd.planets.every(p => p.m >= .01 && p.r <= 22 && p.a <= 80 && p.e <= .9 && p.moons.length <= S.MOONS), 'anything foreign is brought within limits');
 const day = O.period(1, 1), moved = S.advance(S.clean({ v: 1, ...S.STARTS.sun }), day); near(moved.planets[2].f + 1, earth.f + 1, 1e-3, 'a year later the Earth is where it was');
 const ask = S.climate(sun, earth, { ...earth.moons[0], r: 60 }); is(ask.massEarth >= .001 && ask.radiusEarth >= .1, 'the model is asked within its limits');
+is(ask.inventoryNow === true && ask.waterOceans >= 0, 'the water and the air of the sliders are those of today');
+// Who lives there: how far life goes and what to change where it does not
+const told = (climate, stage, d = {}, surface = 'rocky') => A.story({ verdict: { climate, stage, surface }, derived: Object.fromEntries(Object.entries({ ageGyr: 4.5, surfaceK: 288, pressurePa: 1e5, oxygenPermille: 0, carbonDioxidePpm: 400, ...d }).map(([k, value]) => [k, { value }])) });
+for (const [c, s, d, u] of [['envelope', 'none', {}, 'envelope'], ['runaway', 'none'], ['airless', 'subsurface'], ['frozen', 'subsurface'], ['dry', 'none'], ['temperate', 'none', { ageGyr: .3 }], ['temperate', 'none', { surfaceK: 400 }], ['temperate', 'microbial', { ageGyr: 1 }], ['temperate', 'microbial'], ['temperate', 'plants', { oxygenPermille: 10 }], ['temperate', 'plants', { carbonDioxidePpm: 1e5 }]]) { const q = told(c, s, d, u); is(q.lines.length && q.advice, 'no life without a reason and an advice: ' + [c, s]); }
+is(told('temperate', 'animals', { oxygenPermille: 210 }).advice === null, 'nothing to change where animals live');
+is(A.plants({ plants: { canopy: { heightM: 22 }, ground: { habit: 'grass', heightM: .43 }, aquatic: null }, shares: { trees: .1 } }).length === 2 && !A.plants({ plants: {}, shares: {} }).length, 'what grows');
 console.log(bad ? bad + ' failed' : 'own systems: laws, links and limits hold'); process.exit(bad ? 1 : 0);

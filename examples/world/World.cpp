@@ -651,8 +651,8 @@ public:
                 const auto& c=q["pillar"]; PillarSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.tall=c["tallM"].toDouble(w.tall); if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (pillar) pillar->set(int(space.bodies.size())-1,b.radius,w);
             }
             if (q.has("isles")) {      // rocks that float over a valley (Isles.h)
-                if (!isles) { auto l=std::make_unique<Isles>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, std::vector<planet::Grove> g) { if (forest) forest->guests(*dev,i,std::move(g)); },lean); if (isles=l.get(); !add(std::move(l))) isles=nullptr; }
-                const auto& c=q["isles"]; const int own=int(space.bodies.size())-1; planet::IslePlace w{c["lat"].toDouble(),c["lon"].toDouble(),c["along"].toDouble(),c["floor"].toDouble(),std::uint32_t(c["seed"].toDouble(1))}; float soil[3]{.29f,.21f,.13f}, rock[3]{.20f,.19f,.17f}; if (q.has("soil")) { const auto s=vec(q["soil"]); soil[0]=float(s.x); soil[1]=float(s.y); soil[2]=float(s.z); } if (c.has("rock")) { const auto s=vec(c["rock"]); rock[0]=float(s.x); rock[1]=float(s.y); rock[2]=float(s.z); }
+                if (!isles) { auto l=std::make_unique<Isles>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, std::vector<planet::Grove> g) { if (forest) forest->guests(i,std::move(g)); },lean); if (isles=l.get(); !add(std::move(l))) isles=nullptr; }
+                const auto& c=q["isles"]; const int own=int(space.bodies.size())-1; planet::IslePlace w{c["lat"].toDouble(),c["lon"].toDouble(),c["along"].toDouble(),c["floor"].toDouble(),std::uint32_t(c["seed"].toDouble(1)),c["wide"].toDouble()}; float soil[3]{.29f,.21f,.13f}, rock[3]{.20f,.19f,.17f}; if (q.has("soil")) { const auto s=vec(q["soil"]); soil[0]=float(s.x); soil[1]=float(s.y); soil[2]=float(s.z); } if (c.has("rock")) { const auto s=vec(c["rock"]); rock[0]=float(s.x); rock[1]=float(s.y); rock[2]=float(s.z); }
                 if (isles) { isles->set(own,b.radius,w,soil,rock); isles->kinds=[this,own]() -> const planet::Wood* { const auto& t=extra[std::size_t(own)].wood; return forest && t && forest->grows(own) ? &t->wood : nullptr; }; }
             }
             if (b.look==Body::Station) {      // nothing of it is made before there is one
@@ -790,7 +790,7 @@ public:
         if (!belt.init(d)) pageFail(belt.error().c_str());
         if (!era.init(d)) pageFail(era.error().c_str());
         // The lower sides of the floes, for the sea to lie over them.
-        auto k=std::make_unique<Floes>(Floes::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); }});
+        auto k=std::make_unique<Floes>(Floes::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this] { return submerged; }});
         if (floes=k.get(); !add(std::move(k))) floes=nullptr;
         // Icebergs; the sea refracts what of them is under it.
         auto i=std::make_unique<Bergs>(Bergs::Hooks{airGlsl(0)+"float bergShade(vec3 p,vec3 n){ return cloudLit(p,1.); }\n",CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },
@@ -805,7 +805,7 @@ public:
             [this](Vec dir, double) { return lean ? shoal(dir) : soundOf(dir); },lean);
         if (sea=s.get(); !add(std::move(s))) sea=nullptr;
         // The ice on it lies over its waves.
-        auto q=std::make_unique<Pack>(Pack::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this] { return submerged; },[this] { return undersea && undersea->black(); }});
+        auto q=std::make_unique<Pack>(Pack::Hooks{airGlsl(0),CloudAir::kTextures,[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this] { return submerged; },[this] { return undersea && undersea->black(); },[this] { return floes && floes->whole(); }});
         if (lean) { q->coarse=2; q->lean=true; }
         if (pack=q.get(); !add(std::move(q))) pack=nullptr;
         // Clear water among ice, and the shade of floes and bergs in it.
