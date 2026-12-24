@@ -78,15 +78,16 @@ window.GenesisAlien = async o => {
   // ---- on the picture: a button for everybody who lives here
   /// Who lives on a world: the three of LIFE, then those the scene itself makes from the numbers of the planet (`made` in its list).
   const folk = w => [...(LIFE[w.id] ? LIFE[w.id].beasts : []), ...(at && at.world === w && at.view.fauna ? at.view.fauna.kinds.filter(k => k.made).map(k => { if (k.at) homes[k.file] = k.at.map(place); return [k.file, k.name, Math.max(k.tall, k.length), k.line]; }) : [])];
-  let at = null, run = 0; const spots = () => at && at.spots.querySelector('div:not(.clock)');
+  let at = null, run = 0, chosen = null; const spots = () => at && at.spots.querySelector('div:not(.clock)');
   function buttons() {
     if (!at || !at.world.living) return; let row = spots(); if (!row) { row = document.createElement('div'); at.spots.prepend(row); }
-    row.innerHTML = folk(at.world).map(([f, n]) => `<button type="button" data-beast="${f}" aria-pressed="false">${esc(T(n))}</button>`).join(''); at.spots.hidden = false;
+    for (const b of row.querySelectorAll('[data-beast]')) b.remove();      // the places of the ground (wonders() of explore.js) stand in the same row, behind them
+    row.insertAdjacentHTML('afterbegin', folk(at.world).map(([f, n]) => `<button type="button" data-beast="${f}" aria-pressed="${f === chosen}">${esc(T(n))}</button>`).join('')); at.spots.hidden = false;
   }
   // Where each of them stands is known ahead (places.json), so the camera leaves at once; the scene then says where the herd is now, and only if that is
   // elsewhere the flight is led there. Pressed again beside one of them, it goes on to the next place.
   let late = null, last = null;
-  const mark = file => { for (const b of document.querySelectorAll('#spots [data-beast], .dwellers [data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file); };
+  const mark = file => { chosen = file; if (file) for (const b of document.querySelectorAll('#spots [data-i]')) b.setAttribute('aria-pressed', 'false'); for (const b of document.querySelectorAll('#spots [data-beast], .dwellers [data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file); };
   const apart = (a, b) => { const R = Math.PI / 180; return Math.acos(Math.min(1, Math.sin(a.lat * R) * Math.sin(b.lat * R) + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.cos((a.lon - b.lon) * R))); };      // radians
   /// The camera goes to stand beside the body at `to`, with the light from behind one shoulder.
   function lead(mine, d, to) {
@@ -104,8 +105,8 @@ window.GenesisAlien = async o => {
     if (!to || apart(to, here) * mine.world.radiusKm * 1000 > 60) lead(mine, d, here); return true;
   }
   addEventListener('genesis:land', e => { at = e.detail; buttons(); const f = o.wanted && o.wanted() || late; late = null; if (at.world.living) later(at.world); if (f && at.world.living && at.world.living.includes(f)) visit(f); });
-  addEventListener('genesis:leave', () => { at = null; run++; last = null; });
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) return; if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
+  addEventListener('genesis:leave', () => { at = null; run++; last = chosen = null; });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) { if (e.target.closest && e.target.closest('#spots [data-i]')) mark(null); return; } if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
   if (T.onchange) T.onchange(() => { buttons(); if (at && at.world.living) later(at.world); });
 
   // ---- beside the planet: portraits of those who live there, drawn from the very models of the scene by the engine of the cards (docs/stage.md)
@@ -156,7 +157,7 @@ window.GenesisAlien = async o => {
       <p class="fine">${esc(T('Таких миров никто не видел. Климат посчитала модель GENESIS, а существ придумали и нарисовали под этот климат.'))}</p>
       <nav>${worlds.filter(x => x.kids && x !== s).map(x => `<a href="#atlas/${x.main}"><img src="alien/pictures/${x.main}.webp${V}" alt="" width="64" height="64">${esc(T(LIFE[x.main].name))}</a>`).join('')}</nav></section>`; el.scrollTop = 0;
   }
-  return { worlds, find, paper, speak, visit, card, pins, lead: worlds[0].main };
+  return { worlds, find, paper, speak, visit, card, pins, buttons, lead: worlds[0].main };
 };
 window.GenesisAlien.LIFE = LIFE;
 })();

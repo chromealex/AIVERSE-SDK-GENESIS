@@ -138,7 +138,7 @@ public:
         const Lens lens=Lens::of(f);
         SeaLife::View v; v.eye=f.eye; v.radius=level; v.look=lens.z*-1; v.bed=sea_.bed(f.eye); v.sst=surfaceC(planet::normalize(f.eye)); v.seconds=f.seconds; v.dt=f.dt; v.still=instant_; v.phone=phone_;
         if (sea_.model().locked) v.solarHigh=std::asin(std::clamp(planet::dot(planet::normalize(f.eye),f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z)),-1.,1.))*180/planet::kPi;
-        v.pixels=f.height/(2*double(lens.wide[1])); shed(dev,phone_ ? 60e6 : 160e6,30);
+        v.pixels=f.height/(2*double(lens.wide[1])); shed(dev,v.bed>-1.2 && high>0 ? 0 : phone_ ? 60e6 : 160e6,30);         // over dry land nobody waits for them
         if (v.bed<-1.2 && high<kNearSea*std::min(1.,-v.bed/40+.1)) { load(v,high<150); v.sst=surfaceC(planet::normalize(f.eye)); }
         if (!sea_.under() || !sea_.shown()) { air_=-1; above_=true; return; }
         if (!was) { life_.enter(); if (above_ && !instant_ && high>-1.5) { air_=0; entered_=f.eye; } }
@@ -438,11 +438,13 @@ in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; flat in floa
 vec3 relief(vec3 N){ if(vDeep<=0.) return N; vec2 z=1./vec2(textureSize(RELIEF,0)), g=vec2(texture(RELIEF,vT+vec2(z.x,0.)).r-texture(RELIEF,vT-vec2(z.x,0.)).r,texture(RELIEF,vT+vec2(0.,z.y)).r-texture(RELIEF,vT-vec2(0.,z.y)).r);
   g=(g-clamp(g,-.006,.006))/z*.5*vDeep; vec3 px=dFdx(vP), py=dFdy(vP), a=cross(py,N), b=cross(N,px); float d=dot(px,a); return normalize(max(abs(d),1e-12)*N-sign(d)*(dot(g,dFdx(vT))*a+dot(g,dFdy(vT))*b)); }
 void main(){ if(abs(vShare)<.99){ float n=fract(ign()+fract(lUnit.z*37.17)); if(vShare>0.?n>=vShare:n<-vShare) discard; }      // a share of the grains: levels that change places, what only just takes shape
+  // The rim of a blade of kelp: small teeth that lean to the tip, none like its neighbour. Cut only where they are wider than a pixel.
+  if(vK==7.){ float t=(vT.x-.01)/.72*38., e=abs((vT.y-.677083)/.3125*2.-1.), w=fwidth(t), i=floor(t), r=fract(sin(i*12.9898+step(.833,vT.y)*4.1)*437.58), c=fract(t)-.35-.3*r; if(w<.6&&t>2.) { float rim=.925+.012*sin(t*.9), lim=mix(1.,rim+.075*(.55+.45*r)*max(0.,1.-abs(c+.10*(e-rim)/.075)*6.5),smoothstep(.6,.25,w)); if(e>lim) discard; } }
   vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb; if(lMain.w>0.) a=lMain.rgb*a.r+lSecond.rgb*a.g+vec3(a.b);
   a=mix(a,vec3(dot(a,vec3(.2,.6,.2))),.75*smoothstep(0.,14.,uKd.w)*smoothstep(200.,90.,uKd.w)*smoothstep(.3,.9,1.-a.b/max(a.g,1e-4)));      // yellow in blue light is a dull olive, not a green lamp
   a.b=min(a.b,a.g*3.5+.03);                                                                       // the blue of a skin is no blue lamp either
   vec3 N=normalize(vN), V=normalize(-vP), d, l, d2=vec3(0.), l2=vec3(0.); if(dot(N,V)<0.) N=-N; float thin=vDeep>0.?(1.-texture(RELIEF,vT).a)/.7:0.; N=relief(N); lit(a,N,vP,vAo,s.a*.45,d,l); float al=1.;
-  if(thin>.02){ lit(a,-N,vP,vAo,0.,d2,l2); d+=d2*thin*.6; l+=l2*thin*.6; }                              // fins, blades and soft bodies let light through
+  if(thin>.02){ lit(a,-N,vP,vAo,0.,d2,l2); float through_=vK==7.?1.15:.6; d+=d2*thin*through_; l+=l2*thin*through_; }                              // fins, blades and soft bodies let light through
   float dusk=smoothstep(40.,220.,uKd.w)*smoothstep(900.,600.,uKd.w); if(dusk>0.){ vec3 up=uUp.xyz; float h=.5+.5*dot(N,up), to=dot(reflect(-V,N),up), m=.94*min(1.,s.a*1.25)*smoothstep(.14,.42,dot(a,vec3(.3,.4,.3)));
     d*=mix(1.,.22+.78*h*h,dusk);                                                                     // in the twilight light comes straight from above: a side gets a quarter of what a back gets
     vec3 flat_=normalize(-V+up*dot(V,up)); d=mix(d,waterGlow(flat_,300.,uKd.w,up,daylight(uA.w,uSun.w))*(.35+2.2*a*a)*exp(2.*to),m*dusk); }     // silver sides mirror the water around

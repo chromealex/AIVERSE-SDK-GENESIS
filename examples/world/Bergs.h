@@ -286,7 +286,7 @@ void main(){ mat3 m=mat3(bX.xyz,bY.xyz,bZ.xyz); vec3 S=aTo.xyz*m, V=-normalize(v
     vec3 W=mix(c,vec3(.84,.87,.86),.7)*(1.+.22*(inside-.3)*ice)*(E*max(S.y,.12)*.31830989*(.85*max(dot(N,R),0.)+.12*max(dot(N,R)*.5+.5,0.))+vSky*(.34+.36*N.y)+day*vec3(.05,.12,.15)*(1.-.5*N.y));
     W+=day*vec3(.04,.11,.14)*(rim*rim*(.35+.65*ice)+.25*max(dot(-V,R),0.)); L=mix(L,W,wet); }
   if(vAt.y>-.3) L+=iceLight(vAt,N,V,S,E*step(0.,mu),vSky*mix(vec3(.55,.8,1.1),vec3(1.3,1.2,1.1),smoothstep(.6,0.,reflect(-V,N).y)),ice,dist);
-  if(aTorch.x>0.) L+=c*torchLight(vPos*B_UNIT,m*N)+torchShine(vPos*B_UNIT,m*N,40.)*.5;
+  if(aTorch.x>0.) L+=c*(torchLight(vPos*B_UNIT,m*N)+torchBack(vPos*B_UNIT,m*N))+torchShine(vPos*B_UNIT,m*N,40.)*.5;
   o=vec4(rtsEncodeScene(L*vLeft+vHaze),1.); }
 )";
 };

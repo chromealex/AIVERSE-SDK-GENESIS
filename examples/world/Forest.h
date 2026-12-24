@@ -10,6 +10,7 @@
 // same light and agree in brightness. Metres from the eye in the body's axes everywhere; +Y of a model is up.
 //
 // The trees of a tile come from a worker, planet::growWood(), by wants() and give().
+#include "Etc.h"
 #include "../planet/Wood.h"
 #include "Air.h"
 #include "Closeup.h"
@@ -95,6 +96,10 @@ public:
     void picture(gfx::Device& dev, const std::string& name, const planet::Picture& p, bool repeat) {
         if (pictures_[name].valid()) return;
         gfx::TextureDesc d; d.width=p.width; d.height=p.height; d.data=p.rgba; d.mipmaps=true; d.repeat=repeat; d.label="forest picture"; pictures_[name]=dev.createTexture(d);
+    }
+    /// The same, packed (Etc.h).
+    void packed(gfx::Device& dev, const std::string& name, int side, const std::uint8_t* bytes, std::size_t size, bool repeat) {
+        if (auto& t=pictures_[name]; !t.valid()) t=etcPicture(dev,side,bytes,size,repeat,"forest picture");
     }
     /// A species for every planet that asks for it by name; its pictures must be there. The bytes may go away after the call.
     bool model(gfx::Device& dev, const std::string& name, const ForestModel& m) {
@@ -980,7 +985,7 @@ void put(vec3 L){ o=vec4(rtsEncodeScene(L*.31831*vLeft+vHaze),1.); }
     static constexpr const char* kTorch=R"(
 vec3 torched(vec3 g,vec3 N,vec3 G,vec3 alb,float ao,float back){
 #ifdef TORCH_SHADE
-  if(aTorch.x>0.){ float k=w_turn[0].w; vec3 p=toScene(vP)/k, n=toScene(N)/k; return alb*(torchLight(p,n)+torchLight(p,-n)*back)*(3.14159*mix(.55,1.,ao)*torchShade(toScene(g),toScene(G)/k)); }
+  if(aTorch.x>0.){ float k=w_turn[0].w; vec3 p=toScene(vP)/k, n=toScene(N)/k; return alb*(torchLight(p,n)+torchLight(p,-n)*back)*(3.14159*mix(.55,1.,ao)*torchShade(toScene(g),toScene(G)/k))+alb*torchBack(p,n)*(3.14159*ao); }
 #endif
   return vec3(0.); }
 )";

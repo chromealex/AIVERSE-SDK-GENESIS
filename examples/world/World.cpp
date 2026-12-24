@@ -286,7 +286,7 @@ public:
         return starOf>=0 && skyOf(body)==starOf ? space.axes(body,jd).out(starOver) : normalize(space.from(body,sun,jd)); }
     void sunOver(int body, Vec over) { starOf=skyOf(body); starOver=over; dirty=true; }
     // The searchlight: strength 0..1 and where it points, shares of the picture.
-    double lampPower=0, lampX=.5, lampY=.5; bool low_=false; Beam beam;
+    double lampPower=0, lampX=.5, lampY=.5; double paved_=0; bool low_=false; Beam beam;
     void searchlight(double power, double x, double y) { if (power<=0 && lampPower<=0) return; lampPower=power; lampX=x; lampY=y; dirty=true; }
     // What the page has to know of the light at the camera: the star, the place under the eye, whether a craft is in the shadow of its body.
     bool beside() const { return craftAt(course.body()); }
@@ -652,14 +652,14 @@ public:
         AirModel none; none.rayleighPermille=none.miePermille=0; vacuum.set(none,1e6);
         ground.stride=lean ? 2 : 1; if (!ground.init(d,lean) || !heaven.init(d)) return false;
         if (!stars.init(d)) pageFail(stars.error().c_str());
-        const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.56; stars.keep=.4; }
+        const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.56; ground.spare=250; ground.thrifty=true; stars.keep=.4; }
         // Cities lie on the bare ground, so they come before everything that stands on it.
         auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
-        if (small) { town->lean=true; town->side=256; town->most=120u<<20; }
+        if (small) { town->lean=true; town->side=256; town->most=120u<<20; town->packed=lean && etcFits(d); }
         if (cities=town.get(); !add(std::move(town))) cities=nullptr;
         if (cities) cities->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto known=std::make_unique<Landmarks>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
-        if (small) { known->side=512; known->finest=1; known->near=.5; }
+        if (small) { known->side=512; known->finest=1; known->near=.5; known->packed=lean && etcFits(d); }
         if (landmarks=known.get(); !add(std::move(known))) landmarks=nullptr;
         auto trees=std::make_unique<Forest>(ForestLight{.shade=pagedShadowGlsl(std::string(AIVERSE_GLSL_FRAME)+"#define SHADE_HARD\n"),.bind=[this](gfx::Device&, int) { bindSun(renderer); }},small ? ForestQuality::phone() : ForestQuality{});
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
@@ -738,7 +738,7 @@ public:
         if (epoch=y.get(); !add(std::move(y))) epoch=nullptr;
         auto j=std::make_unique<Giant>(lean ? GiantQuality::phone() : GiantQuality{});
         if (giant=j.get(); !add(std::move(j))) giant=nullptr;
-        auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); }},
+        auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); },lean},
             [this] { bindSun(renderer); },pagedShadowGlsl(),[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
         if (herd) herd->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
@@ -1361,7 +1361,9 @@ public:
     /// Another body takes the place of one, on the same spot and of the same size: the picture and the wheel go on as they were.
     void swap(int from, int to, const Spot& at) {
         if (from<0 || pose_.body!=from || course.body()!=from || course.flying()) { go(to,at,false); return; }
-        later.on=false; fall.leave(); quit(); hold(); worlds.date=jd; course.pass(worlds,to,pose_.eye,pose_.look); pose_.body=to; if (landing.body==from) landing.body=to; cut_=seconds; dirty=true;
+        later.on=false; fall.leave(); quit(); hold(); worlds.date=jd; course.pass(worlds,to,pose_.eye,pose_.look); pose_.body=to; if (landing.body==from) landing.body=to;
+        // The hour and the season somebody chose stay over the same place.
+        if (starOf==from) starOf=to; if (chosenOf==from) chosenOf=to; cut_=seconds; dirty=true;
     }
 
     render::Camera camera;
@@ -1406,6 +1408,9 @@ public:
         const Json q=Json::parse(text); if (!forest) return;
         if (!forest->model(*dev,q["name"].str(),{{reinterpret_cast<const char*>(bin),std::size_t(size)},q["leaves"].str(),q["relief"].str(),q["bark"].str()})) pageFail(forest->error().c_str());
     }
+    /// Whether this page takes its pictures packed (Etc.h): a phone whose card knows the format.
+    bool packs() const { return lean && etcFits(*dev); }
+    void bark(const char* name, int side, const std::uint8_t* levels, std::size_t size, bool repeat) { if (forest) forest->packed(*dev,name,side,levels,size,repeat); }
     void bark(const char* name, int w, int h, const std::uint8_t* rgba, bool repeat) { if (forest) forest->picture(*dev,name,{w,h,rgba},repeat); }
     void plant(int i) { if (const auto& w=extra[std::size_t(i)].wood; forest && w && (extra[std::size_t(i)].asked&64) && forest->stocked(*w) && !forest->add(i,*w)) pageFail(forest->error().c_str()); dirty=true; }
     /// How bright the land is by place, linear: 512 by 256 means of the body's picture, coarse enough to change smoothly on the way.
@@ -1710,7 +1715,7 @@ public:
         const int lit=near!=sun ? near : hostOf(course.body());
         const double reference=std::max(sunOf(lit)==sun ? length(space.from(sun,lit,jd)) : space.bodies[std::size_t(sun)].radius*215,space.bodies[std::size_t(sun)].radius*3);
         if (cities) cities->light().shown=tracing!=0;       // view.bounce(0) puts out all light that is traced
-        const double paved=cities && near==cities->body() && altitude<6000 ? cities->paved(dir,altitude,R) : 0;
+        const double paved=cities && near==cities->body() && altitude<6000 ? cities->paved(dir,altitude,R) : 0; paved_=paved;
         { const double want=1-.5*clampd((paved-.08)/.25,0,1)*clampd((3000-altitude)/1500,0,1); if (std::fabs(want-ground.town)>.03) { ground.town+=clampd(want-ground.town,-dt*.25,dt*.25); dirty=true; } }
         // Near dry land its own shade counts, not that of the whole world: the highlands of the Moon are ten times as bright as its seas.
         // Under a closed sky the light is given as the eye sees it.
@@ -1742,7 +1747,7 @@ public:
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }
         // The searchlight, a strong torch in the hand: near the ground its spot is as bright as the day looks here, higher up it is wider and
-        // paler, from orbit the planet stays dark. As in examples/atlas/lamp.js.
+        // paler, from orbit the planet stays dark. The button and when it goes on by itself: examples/atlas/lamp.js.
         low_=std::min(altitude,nearest)<Torch::kNear;
         Torch torch;
         if (lampPower>0 && home!=sun) {
@@ -1753,12 +1758,19 @@ public:
             const double r=length(high_), tall=std::min(home==near ? altitude : r-homeR,home==near ? nearest*4 : 1e300), ground_=r-(home==near ? altitude : tall), b=dot(high_,d), q=(r-ground_)*(r+ground_), k=b*b-q, spot=course.spot().distance;
             double far=b<0 && k>=0 ? std::max(-b-std::sqrt(k),tall) : std::sqrt(std::max(q,0.0)); far=beside ? spot : std::min(far,tall*9+spot*2);
             far=std::max(far,.01);
+            // An eye opens for the ground it stands on, not for the clouds above: those of Venus are white, its soil is dark.
+            const auto& own=extra[std::size_t(home)]; const bool pictured=!own.shades.empty() && !(own.sheets && own.sheets->closed());
+            const double grey=std::max(own.sea || home!=near ? greyOf(home) : pictured ? shadeAt(own.shades,dir) : own.soil ? double(.2126f*own.soil->x+.7152f*own.soil->y+.0722f*own.soil->z) : greyOf(home),std::lerp(.03,.7,home==near ? clampd(double(underEye.x),0,1) : 0.));      // snow is white whatever lies under it
             // Dust without air sends light back where it came from, a lamp from the side finds it twice as dark as its map.
-            const double power=lampPower*1.3*.85*clampd(std::pow(.2/(greyOf(home)*(extra[std::size_t(home)].airy ? .7 : shades.empty() ? .5 : .35)),1.15),1,8)*Torch::pale(far);
-            // Light from the camera, a torch in the right hand: a little below and beside the eye, just enough for a shadow to be seen.
-            torch.at=(cx*.8f-cy*.6f)*float(std::min({far*.06,std::max(altitude,.02)*.5,2.})); torch.reach=float(far); torch.to=normalize(to_*float(far)-torch.at);
-            torch.colour=float3{1,.985f,.94f}*float(power>2e-4 ? power : 0);
-            torch.rim=float(std::cos(std::atan(Torch::kCone))); torch.full=float(std::cos(std::atan(Torch::kCone*.97)));
+            const double power=lampPower*1.1*clampd(std::pow(.2/(grey*(own.airy ? .7 : own.shades.empty() ? .5 : .35)),1.15),1,8)*Torch::pale(far);
+            // What is left of the light in thick air; for what it takes on the way to the ground the eye opens too.
+            if (own.airy && own.sheets) { const auto& b=own.sheets->block(); const double high=std::max(tall,0.); torch.loss=float(b.ray.y*std::exp(-high/std::max(double(b.size.z),1.))+b.lost.y*std::exp(-high/std::max(double(b.size.w),1.))); if (rain && rain->host()==home) torch.loss+=rain->mist().x; }
+            // A torch in the right hand: beside the eye and a little below, enough for a shadow to be seen. At the ground no lower than the eye, or every pebble throws its shadow over the picture.
+            const double hand=clampd((tall-.4)/1.6,0,1); torch.at=(cx*.8f-cy*float(std::lerp(-.35,.6,hand)))*float(std::min({far*.06,std::max(tall,.02)*.4,2.})); torch.reach=float(far); torch.aim=to_; torch.to=normalize(to_*float(far)-torch.at);
+            torch.colour=float3{1,.985f,.94f}*float(power>2e-4 ? power*std::lerp(1.45,1.,hand)*std::min(std::exp(torch.loss*far),2.) : 0);      // light that skims the ground lifts it less
+            // The lit ground as a lamp for all around it: where the beam meets it, or, with a look at the horizon, where its lower side does.
+            { const double low=std::max(-double(to_.y),.2), off=std::asin(low)-std::asin(clampd(-double(to_.y),-1,1)), l=std::hypot(double(to_.x),double(to_.z)), way=tall/low, k=std::sqrt(1-low*low)/std::max(l,1e-6), t=std::tan(std::min(off,1.4));
+              torch.spot=l>1e-6 ? float3{float(to_.x*k*way),float(-low*way),float(to_.z*k*way)} : to_*float(way); torch.round=float(way*.25); torch.grey=float(grey); torch.back=float(grey*Torch::cone(t*t)*torch.fade(way)*std::max(low,.3)); }
         }
         sight_[0]=cx; sight_[1]=cy; sight_[2]=cz;
         float3 planes[4];
@@ -2068,7 +2080,7 @@ public:
         // Prisma keeps its targets for three sizes of the picture, 90 to 110 MB each. Once the size holds, the others go; inside a frame, or they stay for good.
         if (w!=sizedW_ || h!=sizedH_) { sizedW_=w; sizedH_=h; sizedAt_=seconds; } else if (seconds-sizedAt_>.6) prisma.retireUnreferencedSizeCaches();
         renderer.collectRetiredTargets();
-        { const auto t=pulse.scope("trim"); ground.trim(*dev,lean ? 130 : 800,lean ? 230 : 570,home_,home_>=0 ? views[std::size_t(home_)].frame.eye : Vec{}); }
+        { const auto t=pulse.scope("trim"); ground.trim(*dev,lean ? 90 : 800,lean ? 230 : 570,home_,home_>=0 ? views[std::size_t(home_)].frame.eye : Vec{}); }
         if (pageLate()) dirty=true;                 // go on drawing until all of it is there
         ++frames; pageFrame(1); pulse.end();
     }
@@ -2381,6 +2393,8 @@ EMSCRIPTEN_KEEPALIVE void world_jump() { app->foot.jump(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_stand() { app->stand(); }
 EMSCRIPTEN_KEEPALIVE int world_afoot() { return app->foot.on(); }
 EMSCRIPTEN_KEEPALIVE void world_gravity(int body, double g) { app->pull(body,g); }
+/// One more picture, though nothing has moved.
+EMSCRIPTEN_KEEPALIVE void world_touch() { app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_time(double jd) { app->jd=jd; app->lent_=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_layout(double x, double y, double radius) { app->course.layout(x,y,radius); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_sheet_in(int body, int face, int level, int x, int y, const void* s) { app->sheet(body,face,level,x,y,static_cast<const Sheet*>(s)); }
@@ -2392,6 +2406,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_wood(int body) { static std::string s; s=
 EMSCRIPTEN_KEEPALIVE void world_wood_picture(const char* name, int w, int h, const std::uint8_t* p, int repeat) { app->bark(name,w,h,p,repeat); }
 /// text: {name, leaves, relief, bark}; the pictures come first
 EMSCRIPTEN_KEEPALIVE void world_wood_model(const char* text, const std::uint8_t* p, int size) { app->tree(text,p,size); }
+EMSCRIPTEN_KEEPALIVE int world_packs() { return app->packs(); }
+EMSCRIPTEN_KEEPALIVE void world_wood_packed(const char* name, int side, const std::uint8_t* p, int size, int repeat) { app->bark(name,side,p,std::size_t(size),repeat); }
 EMSCRIPTEN_KEEPALIVE void world_wood_start(int body) { app->plant(body); }
 EMSCRIPTEN_KEEPALIVE void world_picture(int body, int what, int w, int h, const std::uint8_t* p) { app->picture(body,what,w,h,p); }
 /// The materials of a body: names to fetch, by spaces. Then each as two pictures 512 x 1024.
@@ -2559,7 +2575,7 @@ EMSCRIPTEN_KEEPALIVE double world_scale(double fix) { if (fix>=0) { app->tempo.h
 /// body, lat, lon, distance, tilt, heading, altitude, share of detail, flying, frames, tiles, between, galaxy;
 /// has it a star in the sky, the place under the star, is that the true one, is the craft in shadow; the place under the eye, radius of the body there
 EMSCRIPTEN_KEEPALIVE const double* world_state() {
-    static double s[26]; const auto& p=app->course.spot();
+    static double s[27]; const auto& p=app->course.spot();
     const Vec d=app->beside() || app->foot.on() || app->dive.on() || app->raft.on() ? app->eyeOver : normalize(p.direction);      // the way round a craft is not a place
     s[0]=app->hostOf(app->course.body()); s[1]=planet::latitude(d); s[2]=planet::longitude(d); s[3]=p.distance; s[4]=p.tilt*180/kPi; s[5]=p.heading*180/kPi;
     if (app->foot.on()) { s[3]=app->foot.height(); s[4]=90+app->foot.pitch()*180/kPi; s[5]=app->foot.heading()*180/kPi; }
@@ -2571,6 +2587,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_state() {
     s[16]=app->starOf!=app->skyOf(near); s[17]=app->shaded; s[18]=planet::latitude(app->eyeOver); s[19]=planet::longitude(app->eyeOver); s[20]=app->space.bodies[std::size_t(near)].radius; s[21]=app->footing;
     s[22]=app->cloudPace(near); s[23]=app->overSea(); s[24]=app->low_;
     s[25]=app->seaDepth(d);      // depth of the sea at the place the coordinates name, m
+    s[26]=app->paved_;           // streets and houses under the eye, 0..1: there the lamps of the town give light
     return s;
 }
 }
