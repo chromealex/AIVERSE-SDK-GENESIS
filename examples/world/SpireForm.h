@@ -123,6 +123,7 @@ public:
     int count() const { return int(own_.size()); }
     int out() const { return out_; }        // so many are in the air
     float time() const { return time_; }
+    void clock(float seconds) { time_=std::clamp(seconds,0.f,kPour+kRise); }
     void rest() { time_=0; out_=0; for (auto& p:at_) p={0,0,-1e6f}; }
     bool flies(std::size_t i) const { return at_[i][2]>-1e5f; }
     const std::array<float,3>& at(std::size_t i) const { return at_[i]; }
