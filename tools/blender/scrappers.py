@@ -645,7 +645,7 @@ def light(studio, path, figure, linen, wool, size):
     away = lambda m, d: (m[0] + quads_normals(m[0], m[1]) * d, m[1])
     back = lambda m: (m[0], m[1][:, ::-1])
     v, f = figure
-    seen = (v[f].mean(1)[:, 2] > .815) | (v[f].mean(1)[:, 2] < .11)          # the rest is never seen under the robe
+    seen = (v[f].mean(1)[:, 2] > .815) | (v[f].mean(1)[:, 2] < .055)          # the rest is never seen under the robe
     used = np.unique(f[seen]); at = np.full(len(v), -1); at[used] = np.arange(len(used))
     belt = sash(linen[0])
     knot = np.cumsum([0] + [len(p) for p, _ in belt[:-1]])
