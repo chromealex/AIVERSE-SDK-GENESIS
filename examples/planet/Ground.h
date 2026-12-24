@@ -33,6 +33,7 @@ struct Look {
     double starK=5772, starRad=0;                    // heat of the star and its radius in the sky: hot rock shows its own glow beside such light
     double radiusM=6371000, gravityG=1, rainMm=0, pressurePa=101325, coldC=-19, hotC=36, craterShare=1, crownM=8;
     std::uint64_t seed=0;
+    double sandSea=0;                                // the shore of a planet-wide sea of sand, metres: giant dunes, and islands of rock that stand out of them; 0: none
     bool flows=false;                                // all of its rock is the skin of set lava
     bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, mat=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
@@ -171,6 +172,16 @@ public:
     }
     const Wood* wood() const override { return look.canopy ? &look.wood : nullptr; }
     bool slabby() const override { return paved; }
+    bool drowned(const Vec* q,int n,double* share) const override {
+        if (!(look.sandSea>0)) return false;
+        for (int i=0;i<n;i+=kLanes) {
+            const int m=std::min(kLanes,n-i); std::array<Vec,kLanes> d;
+            for (int l=0;l<kLanes;++l) d[std::size_t(l)]=q[i+std::min(l,m-1)];
+            State<Exact> s; direct(s,d,30,1);
+            for (int l=0;l<m;++l) share[i+l]=s.dunes[l];
+        }
+        return true;
+    }
     double cobbles() const override { return look.cobbles; }
     Climate climate(Vec direction) const override {
         std::array<Vec,kLanes> d;
@@ -617,6 +628,23 @@ private:
         o.height=o.seen*F(tall);
         return o;
     }
+    // Rock that the sand has not covered: islands from forty kilometres down to some hundreds of metres, steep at the shore and flat above. The beds of land()
+    // cut their flanks into walls. Every size bends the shore of the wider ones.
+    template<class F> void skerries(State<F>& s,const Frame<F>& f,const Three<F>& P,const Three<F>& n,double step) const {
+        const F unit(1), zero(0);
+        F v(0); Three<F> g{zero,zero,zero};
+        double much=1;
+        for (int k=0;k<6;++k,much*=.52) {
+            const double shown=much*ramp(1.9,3.6,wave(k)/step); if (shown<=0) break;
+            const Noise<F> q=noise<true>(f.plain[std::size_t(k)].c,lattice<F>(f.plain[std::size_t(k)],k,P),seed+971u+unsigned(k)*7u);
+            v+=q.v*F(shown); g=g+back(k,q.d)*F(shown/wave(k));
+        }
+        // They come in archipelagos: over wide stretches there is nothing but sand.
+        const F rare=value(f,sizes,P,seed+965u), t=clamp01((v-F(.50)+rare*F(.35))*F(1/.15)), up=t*t*(F(3)-F(2)*t), tall=F(330)+F(220)*value(f,1,P,seed+966u), on=s.dunes*F(1/std::max(look.gravityG,.4));
+        s.coarse+=up*tall*on;
+        s.slope=s.slope+(g-n*dot(g,n))*(F(6/.15)*t*(unit-t)*tall*on);
+        s.dunes*=unit-smooth(0,.45,t); s.sand*=unit-F(.9)*smooth(0,.6,t);
+    }
     // Sizes of relief from k0 up to k1, each on the slopes the last one left. P counts from the frame's middle.
     template<class F> void climb(State<F>& s,const Frame<F>& f,const Three<F>& P,const Three<F>& n,double step,int k0,int k1) const {
         const F unit(1), zero(0);
@@ -641,6 +669,7 @@ private:
             const F on=(unit-F(.85)*s.laid)*(unit-s.deep);
             s.coarse+=c.height*F(l)*on; s.dug+=c.height*F(l)*on; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid);
         }
+        if (look.sandSea>0 && k0==0 && !f.nodes && any(s.dunes>zero)) skerries(s,f,P,n,step);
         for (int k=k0;k<k1;++k) {
             const double l=wave(k), shown=ramp(1.9,3.6,l/step);
             if (shown<=0) break;
@@ -720,11 +749,13 @@ private:
                 const Waves<F> d=waves(f,k,P,n,l*.03,step);
                 add=add*(unit-F(.85)*s.dunes)+d.height*s.dunes*w; s.lee=most(s.lee,d.lee*s.dunes); s.hollow+=(d.seen-F(.4))*F(.25)*w*s.dunes;
             }
-            if (sandy && !paved && (k==5 || k==7 || k==9)) {   // giant dunes, dunes on their backs, low ones on those; nothing stands on a slip face
-                const Waves<F> d=waves(f,k,P,n,l*(k==5 ? .100 : k==7 ? .072 : .034),step);
-                const F supply=k==5 ? s.dunes : s.dunes*mix(F(.25),unit,s.dune)*(unit-s.lee);
+            // On a sea of sand one size more: draa five kilometres apart and 350 m high, the best formed 470, as the tallest of the Earth in Badain Jaran.
+            const bool draa=look.sandSea>0;
+            if (sandy && !paved && (k==5 || k==7 || k==9 || (draa && k==3))) {   // giant dunes, dunes on their backs, low ones on those; nothing stands on a slip face
+                const Waves<F> d=waves(f,k,P,n,l*(k==3 ? .068 : k==5 ? (draa ? .062 : .100) : k==7 ? (draa ? .055 : .072) : .034),step);
+                const F supply=k==(draa ? 3 : 5) ? s.dunes : s.dunes*mix(F(.25),unit,s.dune)*(unit-s.lee);
                 add=add*(unit-F(.85)*s.dunes)+d.height*supply*w;
-                if (k==5) s.dune=clamp01(d.seen);
+                if (k==(draa ? 3 : 5)) s.dune=clamp01(d.seen);
                 s.lee=most(s.lee,d.lee*s.dunes);
                 s.hollow+=(d.seen-F(.4))*F(.25)*w*supply;
             }
@@ -980,7 +1011,7 @@ private:
             start(s,d,step,0);
             bool sandy=false;
             for (int l=0;l<kLanes;++l) sandy|=s.dunes[l]>0;
-            if (sandy) first=std::min(first,5);
+            if (sandy) first=std::min(first,look.sandSea>0 ? 3 : 5);
             f.nodes=true;
         }
         if (f.nodes) {
@@ -1121,6 +1152,7 @@ private:
         Real rocky=clamp01(smooth(.10,.34,steep+mott*Real(.10)+most(bend,zero)*Real(.05))+mt*Real(.18)+smooth(.1,.6,mott+tone)*Real(.22*bare));
         rocky=most(rocky,s.bedRock);
         Real sandy=smooth(.36,.62,s.sand*Real(.80)+mott*Real(.42)+tone*Real(.45))*(unit-smooth(.12,.40,steep));
+        if (look.sandSea>0) { sandy=most(sandy,s.dunes); rocky*=unit-s.dunes; }      // a slip face is as steep as rock, but it is sand
         Real herbMap=s.herbs, trees=s.trees;
         const Three<Real> sand=mix(uSand,uSoil,Real(.35*bare))*(unit+mott*Real(.24)+tone*Real(.22)+finest*Real(.08));
         const Three<Real> soil=uSoil*(unit+tone*Real(lerp(.75,1.05,bare))+mott*Real(.48)+finest*Real(.14));

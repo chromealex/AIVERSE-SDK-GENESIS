@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Planets of films for the site (examples/site/films, docs/film-planets.md): the system of the black hole of "Interstellar", the giant of "Star Wars" with its moon and the Death Star.
+"""Planets of films for the site (examples/site/films, docs/film-planets.md): the system of the black hole of "Interstellar", the giant of "Star Wars" with its moon and the Death Star, the desert planet of "Dune".
 
     python3 tools/world/films.py --bin BUILD        # BUILD holds genesis_globe; writes examples/site/films/systems.json
 
@@ -12,6 +12,8 @@ import math
 import subprocess
 import tempfile
 from pathlib import Path
+
+from moons import EARTH_KG, EARTH_KM, G, mass, month
 
 ROOT = Path(__file__).resolve().parents[2]
 METRE, AU, SUN = 1476.625, 1.495978707e11, 1.32712440018e20       # GM/c2 of the Sun, m
@@ -42,6 +44,52 @@ MOONS = [
     {"id": "film-death-star", "name": "Death Star", "radiusKm": 80, "km": 420000, "phase": 5.2, "station": True, "turn": 104, "color": [.2, .2, .2]},
 ]
 
+# "Dune": the novel puts its planet at Canopus, a star that exists. Its size and light: Domiciano de Souza et al. 2021 (10.1051/0004-6361/202140478), 7.184 mas at 94.8 pc
+# and a flux of 59.2e-6 erg/cm2/s. Such a giant is some tens of millions of years old, too young for air with oxygen: the climate is that of an older planet in the same light.
+# From the film come the name, the lack of water and the two moons; the numbers are ours. sandSea: share of the planet under sand. storms: share of its sky under them.
+CANOPUS = {"star": {"id": "film-canopus", "name": "Canopus", "kelvin": 7650, "radiusSun": 73.2, "massSun": 9.8}, "ra": 95.988, "dec": -52.696, "pc": 94.8}
+ARRAKIS = {"id": "film-arrakis", "name": "Arrakis", "mass": .75, "radius": .92, "light": 1.25, "ageGyr": 2, "e": .01, "phase": 2.6, "day": 22, "tilt": 3, "color": "#c39a63", "bright": .3, "seed": 1965,
+           "vistas": "buttes,canyon,hoodoos", "sandSea": .76, "storms": .05, "caps": 25, "craters": .15, "soil": [.265, .155, .088], "rock": [.172, .100, .060], "sand": [.54, .375, .205],
+           "air": {"pressurePa": 95000, "oxygenPpm": 205000, "carbonDioxidePpm": 400, "oceanPermille": 2}}
+ARRAKIS_MOONS = [
+    {"id": "film-arrakis-moon-1", "name": "Moon 1", "radiusKm": 900, "km": 190000, "phase": 1.4, "color": [.30, .27, .23], "soil": [.30, .27, .23], "rock": [.24, .215, .185], "sand": [.34, .31, .27]},
+    {"id": "film-arrakis-moon-2", "name": "Moon 2", "radiusKm": 330, "km": 120000, "phase": 2.0, "color": [.17, .16, .15], "soil": [.17, .16, .15], "rock": [.13, .122, .115], "sand": [.20, .19, .175]},
+]
+
+
+def light_of(s):
+    return s["radiusSun"] ** 2 * (s["kelvin"] / 5772) ** 4
+
+
+def arrakis_asks():
+    """The planet, and its moons as worlds of rock without air. The model takes no body lighter than a thousandth of the Earth or smaller than a tenth."""
+    q, sun = ARRAKIS, {"starTemperatureK": CANOPUS["star"]["kelvin"], "starMassSun": 1.6, "ageGyr": ARRAKIS["ageGyr"], "semiMajorAU": round(ARRAKIS["light"] ** -.5, 4), "starLuminositySun": 1}
+    return [{"id": q["id"], "exoplanet": {**sun, "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}}] + [
+        {"id": m["id"], "exoplanet": {**sun, "massEarth": max(.001, mass(m["radiusKm"])), "radiusEarth": max(.1, m["radiusKm"] / EARTH_KM), "waterOceans": 0, "volatilesPermille": 0}} for m in ARRAKIS_MOONS]
+
+
+def arrakis(numbers):
+    s, q, n = CANOPUS["star"], ARRAKIS, numbers[ARRAKIS["id"]]
+    au = round(math.sqrt(light_of(s) / q["light"]), 2)
+    n["name"], n["locked"], n["dayHours"], n["tiltDeg"], n["seed"], n["craters"] = q["name"], False, q["day"], q["tilt"], q["seed"], q["craters"]
+    n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
+    n["ground"].update({k: q[k] for k in ("soil", "sand", "rock")})
+    n["vistas"] = q["vistas"]
+    m = n["make"]
+    m["env"][6], m["env"][10:13] = q["caps"], [q["tilt"] * 10, q["day"], round(au * 1000)]
+    m["sandSea"], m["storms"] = q["sandSea"], q["storms"]
+    p = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "massEarth": q["mass"], "au": au, "days": round(365.25 * math.sqrt(au ** 3 / s["massSun"]), 2), "e": q["e"], "phase": q["phase"], "dayHours": q["day"], "tiltDeg": q["tilt"], "color": q["color"], "bright": q["bright"], "moons": []}
+    for o in ARRAKIS_MOONS:
+        r, days, k = o["radiusKm"], round(month(q["mass"], o["km"], o["radiusKm"]), 4), numbers[o["id"]]
+        g = G * mass(r) * EARTH_KG / (r * 1000) ** 2 / 9.80665
+        k.update(name=o["name"], radiusKm=r, gravityG=round(g, 4), dayHours=round(days * 24, 2), tiltDeg=0, locked=False, plants={"canopy": None, "ground": None, "aquatic": None})
+        k["make"]["env"][0] = round(g * 1000)
+        k["ground"].update({c: o[c] for c in ("soil", "sand", "rock")})
+        p["moons"].append({**{c: o[c] for c in ("id", "name", "radiusKm", "km", "phase", "color")}, "e": 0, "days": days, "numbers": k})
+        print(f"{o['id']}: {k['surfaceC']} C, {k['gravityG']} g, {days} days")
+    print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {p['days']} days, {au} au")
+    return {**CANOPUS, "drawn": ["orbit", "planet"], "planets": [{**p, "numbers": n}]}
+
 
 def yavin(numbers):
     s = YAVIN["star"]
@@ -70,7 +118,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--bin", type=Path, required=True)
     tool = p.parse_args().bin / "genesis_globe"
-    asks = [{"id": q["id"], "exoplanet": {"starTemperatureK": 5700, "starMassSun": 1, "ageGyr": 4.5, "semiMajorAU": round(q["light"] ** -.5, 4), "starLuminositySun": 1, "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}} for q in PLANETS + [{**m, "radius": m["radiusKm"] / 6371} for m in MOONS if "air" in m]]
+    asks = [{"id": q["id"], "exoplanet": {"starTemperatureK": 5700, "starMassSun": 1, "ageGyr": 4.5, "semiMajorAU": round(q["light"] ** -.5, 4), "starLuminositySun": 1, "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}} for q in PLANETS + [{**m, "radius": m["radiusKm"] / 6371} for m in MOONS if "air" in m]] + arrakis_asks()
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".txt") as f:
         f.write("".join(json.dumps(a) + "\n" for a in asks))
         f.flush()
@@ -105,7 +153,7 @@ def main():
             o["camp"] = q["camp"]
         row["planets"].append({**o, "numbers": n})
         print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {o['days']} days, {o['au']} au")
-    (ROOT / "examples/site/films/systems.json").write_text('{"systems":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in (row, yavin(numbers))) + "\n]}\n", encoding="utf-8")
+    (ROOT / "examples/site/films/systems.json").write_text('{"systems":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in (row, yavin(numbers), arrakis(numbers))) + "\n]}\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
