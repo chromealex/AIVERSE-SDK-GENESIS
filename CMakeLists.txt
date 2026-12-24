@@ -385,6 +385,11 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(planet_sandworm PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_sandworm PRIVATE Threads::Threads)
     add_test(NAME planet_sandworm COMMAND planet_sandworm "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+    # From any place over Pandora there is shallow water to dive at (examples/planet/Shoal.h).
+    add_executable(planet_shoal tests/Shoal.cpp examples/planet/Open.cpp)
+    target_include_directories(planet_shoal PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_shoal PRIVATE Threads::Threads)
+    add_test(NAME planet_shoal COMMAND planet_shoal "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
     add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
     # Animals from the numbers of an invented planet: many kinds, each with a place to live, bodies the scene can open (examples/world/Made.h).
     add_executable(world_made examples/world/made_check.cpp $<TARGET_OBJECTS:planet_open>)
