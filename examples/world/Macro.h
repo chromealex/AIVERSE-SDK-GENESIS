@@ -11,6 +11,7 @@
 //   fragment = ... + Macro::glsl(texture, block, lean) + ... macroGround(...)
 #include "Etc.h"
 #include "Grains.h"
+#include "Lying.h"
 #include "Layer.h"
 #include "Leaves.h"
 #include "Litter.h"
@@ -110,6 +111,12 @@ public:
     }
     const Names& names(int body) const { static const Names none; const auto i=bodies_.find(body); return i==bodies_.end() ? none : i->second.names; }
 
+    /// What the pictures of the first three slots show, for the stones that stand on them; empty: nothing is known yet.
+    std::vector<Lying::Kind> lying(int body) const {
+        std::vector<Lying::Kind> out; const auto i=bodies_.find(body); if (i==bodies_.end()) return out;
+        for (std::size_t s=0;s<3;++s) { const auto& m=table_[i->second.names[s]]; auto& k=out.emplace_back(); if (!m.isObject()) continue; k.patch=m.getStr("patch"); k.side=number(m["metres"],1); k.even=m["bed"].isArray(); k.low=colour(m["palette"][0]); k.middle=colour(m["palette"][1]); k.high=colour(m["palette"][2]); k.mean=colour(m["mean"]); for (auto& c:k.mean) c*=number(m["light"],.2); }
+        return out;
+    }
     bool init(gfx::Device&) { return true; }
     /// Both pictures of a material, 512 x 1024 x RGBA8: the mip of size s in the left corner at the row 1024 - 2 s.
     bool give(gfx::Device& dev, int body, const std::string& name, const std::uint8_t* form, const std::uint8_t* look) {
@@ -275,16 +282,17 @@ float mcHash(ivec2 c,uint k){ return macroHash(k,c,0u); }
 #endif
 float mcNoise(ivec2 b,vec2 p,float size,uint k){ int m=int(8./size+.5); vec2 q=p/size,c=floor(q),f=q-c; f=f*f*(3.-2.*f); ivec2 a=b*m+ivec2(c); return mix(mix(mcHash(a,k),mcHash(a+ivec2(1,0),k),f.x),mix(mcHash(a+ivec2(0,1),k),mcHash(a+ivec2(1,1),k),f.x),f.y); }
 )glsl"+"#ifdef MC_GRAINS\n"+kLeafGlsl+kLitterGlsl+"#endif\n"+R"glsl(
-// One copy of a sheet round a corner of the lattice, turned and shifted by the corner's own number. Loose ground only turns a little: one wind laid its ripples. fit: metres of the chart to metres of the ground.
+// One copy of a sheet round a corner of the lattice, turned and shifted by the corner's own number; seen from above it is what was photographed, not its
+// mirror image, so the stones of Lying.h stand on their own pictures: it casts the same dice. Loose ground only turns a little: one wind laid its ripples. fit: metres of the chart to metres of the ground.
 void mcLay(int i,ivec2 id,vec2 d,mat2 fit,vec2 gx,vec2 gy,MC_P float w,inout MC_P vec4 form,inout MC_P vec4 look){
 #if MC_LEAN
   uint roll=mcRoll(id,71u); vec3 own=vec3(uvec3(roll,roll>>10,roll>>20)&1023u)/512.-1.;
 #else
   vec3 own=vec3(mcHash(id,71u),mcHash(id,72u),mcHash(id,73u));
 #endif
-  float a=i==0?(own.x-.5)*.5:own.x*6.2831853,c=cos(a),s=sin(a),side=mcForm[i].x; mat2 R=mat2(c,s,-s,c)*fit; vec2 uv=R*d/side+own.yz; mat2 G=R/side;
+  float a=i==0?(own.x-.5)*.5:own.x*6.2831853,c=cos(a),s=sin(a),side=mcForm[i].x; mat2 R=mat2(c,-s,-s,-c)*fit; vec2 uv=R*d/side+own.yz; mat2 G=R/side;
   MC_P vec4 f=textureGrad(MC_FORM,vec3(uv,float(i)),G*gx,G*gy),l=textureGrad(MC_LOOK,vec3(uv,float(i)),G*gx,G*gy);
-  MC_P vec2 t=(f.xy*255.-127.5)/127.5*mcForm[i].w; form+=w*vec4(vec2(c*t.x+s*t.y,c*t.y-s*t.x),(f.z-mcForm[i].z)*mcForm[i].y,f.w); look+=w*vec4(4.*l.rgb*l.rgb,l.a); }
+  MC_P vec2 t=(f.xy*255.-127.5)/127.5*mcForm[i].w; form+=w*vec4(vec2(c*t.x-s*t.y,-s*t.x-c*t.y),(f.z-mcForm[i].z)*mcForm[i].y,f.w); look+=w*vec4(4.*l.rgb*l.rgb,l.a); }
 // Material i over a plane of the chart: three turned copies meet, so no repeat shows.
 void mcCoat(int three,int i,ivec2 b,vec2 p,mat2 fit,vec2 gx,vec2 gy,out MC_P vec4 form,out MC_P vec4 look){
   float n=max(1.,floor(8./(mcForm[i].x*.62)+.5)),cell=8./n; vec2 q=p/cell,c=floor(q),f=q-c; ivec2 a=b*int(n)+ivec2(c); form=look=vec4(0);
@@ -355,9 +363,9 @@ void mcBed(int i,vec4 A,vec4 B,ivec2 block,vec2 p,float px,vec3 v,vec3 sun,inout
 void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,out float rough,out float sky,out float lit){
   float flow=clamp(lie.x+lie.y-1.,0.,1.); lie.xy-=flow; rough=.92; sky=1.; lit=1.; vec3 d=p*mcMore.x, gx3=dFdx(d), gy3=dFdy(d); float px=max(length(gx3),length(gy3)); if(mcBlock.w==0||px>(MC_LEAN==1?.06:.6)) return;
   mat3 A=mat3(mcAxis[0].xyz,mcAxis[1].xyz,mcAxis[2].xyz); vec3 at=d*A+vec3(mcAxis[0].w,mcAxis[1].w,mcAxis[2].w), gx=gx3*A, gy=gy3*A, whole=floor(at/8.); at-=whole*8.; ivec3 b=mcBlock.xyz+ivec3(whole);
-  // On a steep side the sheet stands upright.
-  vec3 T1=mcFlat[0].xyz,T2=mcFlat[1].xyz,T3=mcFlat[2].xyz,seen=n,side=dot(mcLie,mcLie)>0.?mcLie:n; float steep=1.-smoothstep(.62,.74,dot(side,up)),e=smoothstep(.42,.58,abs(dot(side,T1))/(abs(dot(side,T1))+abs(dot(side,T2))+1e-4)); vec3 planes=vec3(1.-steep,steep*(1.-e),steep*e);
-  float a0=mcFlat[0].w,b0=mcFlat[1].w,c0=mcFlat[2].w; mat2 fit=mat2(1./a0,-b0/(a0*c0),0.,1./c0);
+  // On a steep side the sheet stands upright, on the side of the cube's own axes that faces it most: far from the middle of a face they all lean, and a sheet chosen by the upright of the place was drawn out several times.
+  vec3 T1=mcFlat[0].xyz,T2=mcFlat[1].xyz,T3=mcFlat[2].xyz,seen=n,side=dot(mcLie,mcLie)>0.?mcLie:n; float steep=1.-smoothstep(.62,.74,dot(side,up)); vec3 planes=vec3(1,0,0); bool wall=steep>.5; if(steep>0.){ vec3 t=side*A; t*=t; t*=t; t*=t; t/=t.x+t.y+t.z; float o=smoothstep(.5,1.,steep)*t.z,l=max(1.-2.*steep,0.); planes=vec3(l+o,(1.-l-o)*vec2(t.y,t.x)/max(t.x+t.y,1e-6)); }
+  float a0=mcFlat[0].w,b0=mcFlat[1].w,c0=mcFlat[2].w; mat2 fit=wall?mat2(1.):mat2(1./a0,-b0/(a0*c0),0.,1./c0); if(wall){ T1=A[0]; T2=A[1]; }
   // What lies here.
   ivec2 bb=b.xy; vec2 q=at.xy;
 #if MC_LEAN
@@ -403,10 +411,10 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   MC_P vec4 F=vec4(0),L=vec4(0),Fj=vec4(0),Lj=vec4(0); vec3 N1=vec3(0),Nj=vec3(0); bool two=MC_LEAN==0&&mcThrift.z>0&&j>=0&&wj>wi*.35;
 #if MC_LEAN
   { MC_P vec4 f,v; if(planes.x>.5) mcCoat(3,i,b.xy,at.xy,fit,gx.xy,gy.xy,f,v); else if(planes.y>.5) mcCoat(3,i,b.xz,at.xz,mat2(1.),gx.xz,gy.xz,f,v); else mcCoat(3,i,b.yz,at.yz,mat2(1.),gx.yz,gy.yz,f,v);
-    F=f; L=v; N1=(planes.z>.5?T2:T1)*f.x+(planes.x>.5?T2:T3)*f.y; }
+    F=f; L=v; N1=(planes.z>.5?A[1]:planes.y>.5?A[0]:T1)*f.x+(planes.x>.5?T2:A[2])*f.y; }
 #else
   int three=2+mcBlock.w;   // always 3, but the compiler cannot know, so it does not unroll the loops: see macroSkin
-  for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==2?T2:T1,Y=k==0?T2:T3; vec4 f,v;
+  for(int l=0;l<three*(two?2:1);l++){ int k=l%3; if(planes[k]<=.02) continue; vec2 g=k==0?at.xy:k==1?at.xz:at.yz,hx=k==0?gx.xy:k==1?gx.xz:gx.yz,hy=k==0?gy.xy:k==1?gy.xz:gy.yz; ivec2 c=k==0?b.xy:k==1?b.xz:b.yz; mat2 M=k==0?fit:mat2(1.,0.,0.,1.); vec3 X=k==0?T1:A[k-1],Y=k==0?T2:A[2]; vec4 f,v;
     mcCoat(three,l<3?i:j,c,g,M,hx,hy,f,v); vec3 t=planes[k]*(X*f.x+Y*f.y); f*=planes[k]; v*=planes[k]; if(l<3){ F+=f; L+=v; N1+=t; } else { Fj+=f; Lj+=v; Nj+=t; } }
 #endif
   float own=1.-smoothstep(.03,.35,px); MC_P vec3 rel=clamp(L.rgb/max(mcMean[i].rgb,.02),0.,6.),base=alb; if(mcBedA[i].x>0.) rel=mcEven(rel); float dry=clamp((base.r/max(base.g,.004)-.75)*4.,0.,1.);   // a meadow over dry ground is straw, whatever the planet's leaf; fallen leaves keep most of the ground's colour

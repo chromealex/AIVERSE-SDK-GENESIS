@@ -4,9 +4,16 @@
 // HUE=.15: the hue of the leaf (planet::Kind); a birch is white with it. FAR=1: only cards and pictures, to compare.
 // CUT=1: the near plane follows the ground alone, plants beside the lens are cut. NEAR=.7: at this share of the way to the nearest plant,
 // NEAR=-1: at 2 mm; the two pictures are the same, or brush() says too much.
+// MODEL flora:SET:N: plant N of a set of examples/flora/Samples*.h (wood, leaf, flesh or world), grown on the spot; SIDE=1024: pixels of its atlas. LIFE=1: at night, living light.
+// MODEL herb:FILE.json#ID:N: plant N of the herbarium of a planet in such a list, as the scene has it; HEIGHT 0: as high and wide as it grows.
 // MODEL grass, straw, lawn or sedge: a meadow of them in place of the tree; HEIGHT is the share of dry ones 0..1, CROWN how thick it stands 0..1.
 #include "Forest.h"
 #include "Grass.h"
+#include "Grown.h"
+#include "../flora/SamplesWood.h"
+#include "../flora/SamplesLeaf.h"
+#include "../flora/SamplesFlesh.h"
+#include "../flora/SamplesWorld.h"
 #include <EGL/egl.h>
 #include <chrono>
 #include <cstdio>
@@ -33,6 +40,16 @@ static bool context() {
 static std::string file(const std::string& path) { std::ifstream in(path,std::ios::binary); return {std::istreambuf_iterator<char>(in),{}}; }
 struct Image { int w=0, h=0; std::uint8_t* p=nullptr; explicit Image(const std::string& path) { int n; p=stbi_load(path.c_str(),&w,&h,&n,4); } ~Image() { stbi_image_free(p); } Image(const Image&)=delete; gp::Picture view() const { return {w,h,p}; } };
 
+/// A plant grown on the spot, with its four pictures, for a forest that asks for it by `name`.
+static bool grow(gfx::Device& dev, gw::Forest& forest, const std::string& name, const aiverse::genesis::flora::Genome& g, int side) {
+    const auto p=gw::grown(g,side,3); for (int k=1;k<gw::Grown::kParts;++k) forest.picture(dev,gw::pictureOf(name,k),{p->side(k),p->side(k),p->part(k)},k>2);
+    return forest.model(dev,name,{p->bin,gw::pictureOf(name,1),gw::pictureOf(name,2),gw::pictureOf(name,3),gw::pictureOf(name,4)});
+}
+/// The object under "numbers" of the planet with this id in a list of systems, with plants grown on the spot.
+static std::string numbersOf(const std::string& list, const std::string& id) {
+    auto i=list.find("\"id\":\""+id+"\""); if (i==std::string::npos || (i=list.find("\"numbers\"",i))==std::string::npos) return {}; i=list.find('{',i);
+    int deep=0; bool word=false; for (auto k=i;k<list.size();++k) { const char c=list[k]; if (word) { if (c=='\\') ++k; else if (c=='"') word=false; } else if (c=='"') word=true; else if (c=='{') ++deep; else if (c=='}' && !--deep) return list.substr(i,k+1-i); } return {};
+}
 static const char* kFloorVs=R"(
 layout(location=0) in vec3 a_at; out vec3 vP;
 void main(){ vP=a_at+d_form.xyz; vec3 s=toScene(vP); gl_Position=w_clip*vec4(d_view.x>.5?s:place(s),1.); }
@@ -68,7 +85,9 @@ int main(int argc, char** argv) {
     if (argc<13) { std::fprintf(stderr,"genesis_plant_check PLANTS OUT.jpg MODEL HEIGHT CROWN X Y Z HEADING PITCH SUN_HEADING SUN_ELEVATION [WIDTH HEIGHT LENS_DEG]\n"); return 2; }
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3); const auto num=[&](int i, double other) { return argc>i ? std::atof(argv[i]) : other; };
-    const std::string plants=std::string(argv[1])+"/", name=argv[3]; const double rad=gp::kPi/180, H=num(4,9), W=num(5,2), R=6.4e6;
+    const std::string plants=std::string(argv[1])+"/", name=argv[3]; const double rad=gp::kPi/180, R=6.4e6; double H=num(4,9), W=num(5,2); aiverse::genesis::flora::Genome herb; const bool herbal=name.starts_with("herb:");
+    if (herbal) { const auto cut=name.find('#'), end=name.rfind(':'); const auto all=gp::herbs(gp::Json(numbersOf(file(name.substr(5,cut-5)),name.substr(cut+1,end-cut-1)))); const auto n=std::size_t(std::atoi(name.c_str()+end+1)); if (n>=all.size()) { std::fprintf(stderr,"no plant %s\n",name.c_str()); return 1; }
+        herb=all[n].genome; if (H<=0) { H=all[n].tallM; W=all[n].wideM*.5; } std::printf("%s: %.2f m high, crown %.2f m, trunk %.2f m, bark %d, tile %.2f m\n",all[n].name.c_str(),H,W,herb.wood.radius,int(herb.rind.kind),herb.rind.tile); }
     gw::ForestPlan plan; plan.wood.heightM=H; plan.wood.crownM=12; plan.wood.kinds={{.model=name,.hue=std::getenv("HUE") ? std::atof(std::getenv("HUE")) : 0}}; const float leaf[3]={.022f,.077f,.010f}; std::copy(leaf,leaf+3,plan.leaf);
     const Vec up=gp::direction(20,30), foot=up*R, north=gp::normalize(Vec{0,1,0}-up*up.y), east=gp::cross(north,up);
     gw::Frame f; f.width=int(num(13,1200)); f.height=int(num(14,750)); f.radius=R; f.pixels=1e6; f.seconds=100; f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
@@ -85,7 +104,11 @@ int main(int argc, char** argv) {
     gw::ForestLight light; light.shade=kShade; light.bind=[&](gfx::Device& d, int) { d.setTexture(0,shadowMap); d.setUniforms(1,sunView.m,sizeof sunView.m); };
     dev->beginFrame(f.width,f.height); gw::ForestQuality quality; if (std::getenv("FAR")) quality.leaves=0; gw::Forest forest(light,quality); forest.instant(true); forest.shadowReach(half);
     if (!forest.init(*dev)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
-    if (!meadow) {
+    if (herbal) { plan.wood.own=true; if (!grow(*dev,forest,name,herb,std::getenv("SIDE") ? std::atoi(std::getenv("SIDE")) : gw::sideOf(H,1024))) { std::fprintf(stderr,"no plant %s: %s\n",name.c_str(),forest.error().c_str()); return 1; }
+    } else if (name.starts_with("flora:")) {
+        const auto cut=name.find(':',6); const std::string set=name.substr(6,cut-6); const auto all=set=="wood" ? genesis::florist::samplesWood() : set=="leaf" ? genesis::florist::samplesLeaf() : set=="flesh" ? genesis::florist::samplesFlesh() : genesis::florist::samplesWorld(set); const auto n=std::size_t(std::atoi(name.c_str()+cut+1));
+        plan.wood.own=true; if (n>=all.size() || !grow(*dev,forest,name,all[n],std::getenv("SIDE") ? std::atoi(std::getenv("SIDE")) : 1024)) { std::fprintf(stderr,"no plant %s: %s\n",name.c_str(),forest.error().c_str()); return 1; }
+    } else if (!meadow) {
         const std::string raw=file(plants+name+".bin"), list=file(plants+"plants.json"); const auto at=list.find("\""+name+"\":"); int n=0; char* bin=stbi_zlib_decode_malloc(raw.data(),int(raw.size()),&n);
         const auto part=[&](const std::string& key) { const auto i=list.find("\""+key+"\": \"",at)+key.size()+5; return list.substr(i,list.find('"',i)-i); };
         const std::string p[3]={part("leaves"),part("relief"),part("bark")};
@@ -110,7 +133,7 @@ int main(int argc, char** argv) {
     gfx::ShaderDesc gd; gd.glslVertex=vs.c_str(); gd.glslFragment=fs.c_str(); gd.textureSlots=8; gd.uniformSlots=5; gd.label="floor"; const auto shader=dev->createShader(gd);
     gfx::PipelineDesc pd; pd.shader=shader; pd.stride=12; pd.attrCount=1; pd.attrs[0]={0,gfx::VertexFormat::Float3,0}; pd.cull=gfx::CullMode::None; pd.indexType=gfx::IndexType::None; const auto pipe=dev->createPipeline(pd);
     gw::Program sky, film; if (!pipe.valid() || !sky.init(*dev,"sky",{gw::CloudAir::glsl(5)+kSkyFs,8,3,{gfx::PixelFormat::RGBA8}}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",dev->lastError().c_str()); return 1; }
-    gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(gas,R); air.prepare(*dev,f,lens); gw::Air lit; lit.sheets=&air; lit.block=air.block(); lit.airy=true; { const auto way=gp::normalize(f.eye); const float r=float(gp::length(f.eye)); lit.block.eye={float(gp::dot(way,f.turn[0]))*r,float(gp::dot(way,f.turn[1]))*r,float(gp::dot(way,f.turn[2]))*r,float(f.altitude)}; lit.block.to={f.sun.x,f.sun.y,f.sun.z,.0047f}; } forest.light(0,lit);
+    gw::CloudAir air; const auto lens=gw::Lens::of(f); air.init(*dev); air.set(gas,R); air.prepare(*dev,f,lens); gw::Air lit; lit.sheets=&air; lit.block=air.block(); lit.airy=true; { const auto way=gp::normalize(f.eye); const float r=float(gp::length(f.eye)); lit.block.eye={float(gp::dot(way,f.turn[0]))*r,float(gp::dot(way,f.turn[1]))*r,float(gp::dot(way,f.turn[2]))*r,float(f.altitude)}; lit.block.to={f.sun.x,f.sun.y,f.sun.z,.0047f}; } if (const char* l=std::getenv("LIFE")) lit.block.life={float(std::atof(l)),1,100,0}; forest.light(0,lit);
     gw::Grass grass({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& d, int n) { lit.bind(d,n); }},
         [&] { gw::mat4 frame[16]{}; frame[0]=f.camera.proj(float(f.width)/float(f.height),false)*f.camera.view(); frame[1]=sunView; dev->setUniforms(1,frame,832); dev->setTexture(0,shadowMap); },kFrameShade,[](int,Vec,bool) { return 99; });
     if (meadow) {

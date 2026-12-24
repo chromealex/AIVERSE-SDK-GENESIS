@@ -30,6 +30,7 @@
 #include "Nebulae.h"
 #include "NebulaeFar.h"
 #include "Cosmos.h"
+#include "../planet/Herbs.h"
 #include "../planet/Tracks.h"
 #include "Fall.h"
 #include "Holes.h"
@@ -673,7 +674,9 @@ public:
                 const auto& c=q["canopy"]; auto& p=e.wood.emplace();
                 const auto stem=c["stem"].str(), flora=c["flora"].str();
                 p.wood=planet::Wood::of(c["heightM"].toDouble(20),c["crownM"].toDouble(8),c["habit"].str(),c["leaf"].str(),b.id=="earth",c["agoMa"].toDouble(0),{e.gravity/9.80665,e.middleC,e.rain,e.pressure,stem,flora}); if (b.id!="earth" && !c.has("agoMa")) p.green=-.3f; e.bygone=c.has("agoMa");
-                for (std::size_t i=0;i<3;++i) { p.leaf[i]=float(c["leafColor"][i].toDouble(p.leaf[i])); p.bark[i]=float(c["stemColor"][i].toDouble(p.bark[i])); }
+                // Plants of its own, grown on the spot: the same list as in the workers, for the same numbers.
+                if (const auto numbers=c["own"].str();!numbers.empty()) planet::settle(p.wood,planet::herbs(planet::Json(numbers)),c["name"].str());
+                for (std::size_t i=0;i<3;++i) { p.leaf[i]=float(c["leafColor"][i].toDouble(p.leaf[i])); p.bark[i]=float(c["stemColor"][i].toDouble(p.bark[i])); if (p.wood.own) p.leaf[i]=p.wood.leaf[i]; }
             }
             // What falls from its air, worked out from what it is made of; null: nothing does (planet/Showers.h).
             if (q.has("precipitation")) {
@@ -844,7 +847,8 @@ public:
         auto t=std::make_unique<Stones>(lean ? StonesQuality::phone() : StonesQuality{}); if (stones=t.get(); !add(std::move(t))) stones=nullptr;
         if (cities && stones) stones->town(paving());
         if (stones) { stones->folded=[this](int i) { return ground.folds(i); }; stones->middle=[this](int i, const planet::Tile& t) { return ground.middle(i,t); };
-            stones->shown=[this](int i, Vec d, double r, double& h) { return ground.drawn(i,d,r,h); }; }
+            stones->shown=[this](int i, Vec d, double r, double& h) { return ground.drawn(i,d,r,h); };
+            stones->pictures=[this](int i) { return macro.lying(i); }; stones->lean=lean; }
         auto spray=std::make_unique<Fountains>(-1,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (fountains=spray.get(); !add(std::move(spray))) fountains=nullptr;
         auto sky=lean ? CloudQuality::phone() : CloudQuality{}; if (const int turns=pageTurns()) sky.turns=turns; auto c=std::make_unique<Clouds>(sky);
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->hurry(lately), clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); },
@@ -1754,7 +1758,7 @@ public:
     }
     void tree(const char* text, const std::uint8_t* bin, int size) {
         const Json q=Json::parse(text); if (!forest) return;
-        if (!forest->begin(*dev,q["name"].str(),{{reinterpret_cast<const char*>(bin),std::size_t(size)},q["leaves"].str(),q["relief"].str(),q["bark"].str()})) pageFail(forest->error().c_str());
+        if (!forest->begin(*dev,q["name"].str(),{{reinterpret_cast<const char*>(bin),std::size_t(size)},q["leaves"].str(),q["relief"].str(),q["bark"].str(),q["rind"].str()})) pageFail(forest->error().c_str());
     }
     bool crown(const char* name, const std::uint8_t* bin, int size) { return forest && forest->dress(*dev,name,{reinterpret_cast<const char*>(bin),std::size_t(size)}); }
     /// The next mesh of that model; false: it is whole.
@@ -2974,6 +2978,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_materials(int body, const char* globe, co
 /// The same from a file of tools/world/etc.py, where world_packs().
 EMSCRIPTEN_KEEPALIVE void world_material_packed(int body, const char* name, const std::uint8_t* p, int size) { app->macro.give(*app->device(),body,name,p,std::size_t(size),app->seconds); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_material(int body, const char* name, const std::uint8_t* form, const std::uint8_t* look) { app->macro.give(*app->device(),body,name,form,look); app->dirty=true; }
+/// lying.bin: where the stones lie that the pictures of the ground show (Lying.h).
+EMSCRIPTEN_KEEPALIVE void world_lying(const std::uint8_t* p, int size) { if (app->stones) app->stones->lying(p,std::size_t(size)); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_boulders(const std::uint8_t* p, int size) { if (app->stones) app->stones->models(*app->device(),p,std::size_t(size)); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int pw, int ph, const std::uint8_t* p) { app->photo(body,w,h,x,y,pw,ph,p); }
 /// The other galaxies (Galaxies.h): are they wanted; here they are, or no bytes to give them back.
