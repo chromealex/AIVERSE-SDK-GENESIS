@@ -120,6 +120,7 @@ EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(
 EM_JS(void, pageWreck, (const char* name, int whole), { Module['world'].wreck(UTF8ToString(name), !!whole); });
 EM_JS(int, pageWipe, (int x, int y, int size), { if (!GLctx.wipe) return 0; GLctx.wipe(x,y,size); return 1; });
 EM_JS(void, pageWreckless, (), { Module['world'].wreckless(); });
+EM_JS(void, pageCrown, (const char* tree), { Module['world'].crown(UTF8ToString(tree)); });
 EM_JS(void, pageFelled, (), { Module['world'].felled(); });
 EM_JS(void, pageVeil, (int w, int h), { Module['world'].veiled(GLctx,w,h); });
 /// What the page read back is taken here, while nothing of this frame has been sent yet.
@@ -789,7 +790,7 @@ public:
         auto trees=std::make_unique<Forest>(ForestLight{.shade=pagedShadowGlsl(std::string(AIVERSE_GLSL_FRAME)+"#define SHADE_HARD\n"),.bind=[this](gfx::Device&, int) { bindSun(renderer); }},small ? ForestQuality::phone() : ForestQuality{});
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
         // No wild tree stands in a house or on a road, and those of the streets come from the map. One more, for 0 is no town at all.
-        if (forest) forest->felled=[] { pageFelled(); };
+        if (forest) { forest->felled=[] { pageFelled(); }; forest->bare=[](const std::string& tree) { pageCrown(tree.c_str()); }; }
         if (cities && forest) forest->town({[this] { return cities->changes+1; },[this](int body, Vec d) { return body==cities->body() && cities->taken(d); },
             [this](int body, Vec d, double m, const std::function<void(const ForestTown::Tree&)>& f) { if (body==cities->body()) cities->trees(d,m,[&](const town::Tree& t) { f({t.at,t.age,int(t.kind)}); }); },cities->lamps});
         if (!belt.init(d)) pageFail(belt.error().c_str());
@@ -1714,6 +1715,7 @@ public:
         const Json q=Json::parse(text); if (!forest) return;
         if (!forest->begin(*dev,q["name"].str(),{{reinterpret_cast<const char*>(bin),std::size_t(size)},q["leaves"].str(),q["relief"].str(),q["bark"].str()})) pageFail(forest->error().c_str());
     }
+    bool crown(const char* name, const std::uint8_t* bin, int size) { return forest && forest->dress(*dev,name,{reinterpret_cast<const char*>(bin),std::size_t(size)}); }
     /// The next mesh of that model; false: it is whole.
     bool treeMore(const char* name) { if (!forest) return false; if (!forest->more(*dev,name)) pageFail(forest->error().c_str()); return forest->making(name); }
     /// Whether this page takes its pictures packed (Etc.h): a phone whose card knows the format.
@@ -2893,6 +2895,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_wood(int body) { static std::string s; s=
 EMSCRIPTEN_KEEPALIVE void world_wood_picture(const char* name, int w, int h, const std::uint8_t* p, int repeat) { app->bark(name,w,h,p,repeat); }
 /// text: {name, leaves, relief, bark}; the pictures come first
 EMSCRIPTEN_KEEPALIVE void world_wood_model(const char* text, const std::uint8_t* p, int size) { app->tree(text,p,size); }
+/// The file of a tree once more, for the leaves and the bark in front of the eye; then world_wood_more(NAME*).
+EMSCRIPTEN_KEEPALIVE int world_wood_crown(const char* name, const std::uint8_t* p, int size) { return app->crown(name,p,size); }
 EMSCRIPTEN_KEEPALIVE int world_wood_more(const char* name) { return app->treeMore(name); }
 EMSCRIPTEN_KEEPALIVE int world_packs() { return app->packs(); }
 EMSCRIPTEN_KEEPALIVE void world_wood_packed(const char* name, int side, const std::uint8_t* p, int size, int repeat) { app->bark(name,side,p,std::size_t(size),repeat); }
@@ -2904,6 +2908,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_materials(int body, const char* globe, co
     for (const auto& n:app->macro.add(body,globe,layers)) { if (!o.empty()) o+=' '; o+=n; }
     return o.c_str();
 }
+/// The same from a file of tools/world/etc.py, where world_packs().
+EMSCRIPTEN_KEEPALIVE void world_material_packed(int body, const char* name, const std::uint8_t* p, int size) { app->macro.give(*app->device(),body,name,p,std::size_t(size),app->seconds); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_material(int body, const char* name, const std::uint8_t* form, const std::uint8_t* look) { app->macro.give(*app->device(),body,name,form,look); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_boulders(const std::uint8_t* p, int size) { if (app->stones) app->stones->models(*app->device(),p,std::size_t(size)); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_photo(int body, int w, int h, int x, int y, int pw, int ph, const std::uint8_t* p) { app->photo(body,w,h,x,y,pw,ph,p); }
