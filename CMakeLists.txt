@@ -382,6 +382,8 @@ foreach(mode IN ITEMS 0 1)
     # Where trees stand on a planet: no rows, the same ones from near and far (examples/planet/Wood.h).
     add_executable(planet_wood tests/Wood.cpp)
     add_test(NAME planet_wood COMMAND planet_wood)
+    add_executable(planet_isles tests/PlanetIsles.cpp)
+    add_test(NAME planet_isles COMMAND planet_isles)
     # Every spray of leaves of the site's trees hangs on a limb or a shoot (tools/plants/wood.cpp).
     add_executable(plant_twigs tests/PlantTwigs.cpp)
     target_include_directories(plant_twigs SYSTEM PRIVATE "${AIVERSE_ROOT}")

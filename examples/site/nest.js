@@ -23,6 +23,8 @@ function levels(top){
   (function walk(w){
     const all=orbiters(w),stars=all.filter(isStar),own=stars.length?all.filter(k=>k.au<stars[0].au):all;
     for(let i=stars.length;i--;)out.push({star:w,au:FAR*reach(stars[i]),with:stars.slice(0,i+1),stars:true});
+    const wide=stars.length?all.filter(k=>!isStar(k)&&k.au>stars[0].au):[];      // planets of the whole pair, Tatooine
+    if(wide.length&&reach(wide.at(-1))>reach(stars.at(-1)))out.push({star:w,au:FAR*Math.max(...wide.map(reach)),with:all,stars:true,whole:true});
     if(own.length)out.push({star:w,au:FAR*Math.max(...own.map(reach)),with:own,stars:false});
     for(const s of stars)if(orbiters(s).length)walk(s);
   })(top);
@@ -36,8 +38,8 @@ const make=({T,fmt,near2,up,calm=false,state=()=>null,choose=()=>{},wide=()=>{}}
   const inner=(w,l)=>w.part&&orbiters(w).some(k=>isStar(k)&&(w!==l.star||k.au<l.with.at(-1).au))?w.part:call(w);
   const list=names=>{const s=[...new Set(names)],z=s.pop();return s.length?T('{a} и {b}',{a:s.join(', '),b:z}):z;};
   function label(l,all){
-    if(l===all[0])return T('Все звёзды');if(!l.stars&&l.with.length>1)return T('{a} и планеты',{a:call(l.star)});
-    return list([l.stars?inner(l.star,l):call(l.star),...l.with.filter(k=>!l.star.part||k===l.with.at(-1)).map(k=>l.stars?inner(k,l):call(k))]);
+    if(l===all[0])return T(l.whole?'Вся система':'Все звёзды');if(!l.stars&&l.with.length>1)return T('{a} и планеты',{a:call(l.star)});
+    return list([l.stars?inner(l.star,l):call(l.star),...l.with.filter(k=>isStar(k)===l.stars&&(!l.star.part||k===l.with.at(-1))).map(k=>l.stars?inner(k,l):call(k))]);
   }
   const known=new WeakMap(),plan=top=>{let n='';(function sum(w){for(const k of w.kids||[]){n+=k.id+(k.au||0).toPrecision(3);sum(k);}})(top);      // the levels change with the age of the stars (lives.js)
     let p=known.get(top);if(!p||p.n!==n)known.set(top,p={n,all:levels(top)});return p.all;};
