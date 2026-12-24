@@ -33,7 +33,7 @@ public:
         const int shade=n.street>0 ? 1+int(std::lround(8*std::clamp((.62-n.street)/.55,0.,1.))) : n.street<0 ? -1 : 0;
         if (n.history==history_ && n.scale==scale_ && n.shake==shake_ && shade==shade_ && n.film==film_ && n.cinema==cinema_ && n.dusk==dusk_ && std::fabs(wide-wide_)<=.02*wide_) return;
         history_=n.history; scale_=n.scale; shake_=n.shake; shade_=shade; film_=n.film; cinema_=n.cinema; dusk_=n.dusk; char grade[256]=""; if (shade) std::snprintf(grade,sizeof grade,R"({"type":"colorGrade","saturation":0.88,"temperature":%.3f},)",shade<0 ? -.16 : .03+.022*(shade-1));
-        else if (n.cinema==1) std::snprintf(grade,sizeof grade,R"({"type":"halation","intensity":0.14,"threshold":1.5,"radius":0.4},{"type":"colorGrade","contrast":%.2f,"saturation":1.04,"gamma":[%.2f,%.2f,%.2f]},)",1.05-.01*n.dusk,1+.08*n.dusk,1+.09*n.dusk,1+.10*n.dusk);
+        else if (n.cinema==1) std::snprintf(grade,sizeof grade,R"({"type":"halation","intensity":0.14,"threshold":1.5,"radius":0.4},{"type":"colorGrade","contrast":1.02,"saturation":1.04,"lift":[0.008,0.007,0.006],"gamma":[%.2f,%.2f,%.2f]},)",1+.08*n.dusk,1+.09*n.dusk,1+.10*n.dusk);
         wide_=wide;
         char corners[256]="", text[1536];
         if (wide>0) std::snprintf(corners,sizeof corners,R"({"type":"ambientOcclusion","intensity":0.9,"radius":%.4f,"power":1.2,"bias":0.05,"maxDistance":%.2f,"maxPixels":96},)",std::clamp(wide,.05,20.),50.);
@@ -42,7 +42,7 @@ public:
             {"type":"bloom","intensity":%.2f,"threshold":%.2f},%s
             {"type":"smaa","threshold":0.065,"searchSteps":16},{"type":"fxaa"}%s]})",corners,n.history,n.shake,n.scale,n.scale<1 ? .3 : 0.,n.cinema==2 ? .30 : n.cinema ? .20 : .12,n.cinema==2 ? .9 : n.cinema ? 1.2 : 1.6,grade,
             n.film ? R"(,{"type":"vignette","intensity":0.25},{"type":"grain","intensity":0.045,"size":1.5})" : n.cinema==2 ? R"(,{"type":"vignette","intensity":0.22},{"type":"grain","intensity":0.018,"size":1.4})"
-                : n.cinema ? R"(,{"type":"vignette","intensity":0.24},{"type":"grain","intensity":0.02,"size":1.3})" : "");
+                : n.cinema ? R"(,{"type":"sharpen","amount":0.3},{"type":"vignette","intensity":0.24},{"type":"grain","intensity":0.02,"size":1.3})" : "");
         prisma.configure(aiverse::Json::parse(text),aiverse::Json());
     }
 private:
