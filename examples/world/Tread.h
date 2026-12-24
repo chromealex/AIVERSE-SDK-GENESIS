@@ -102,10 +102,11 @@ public:
 
         // ---- the trunk: a plane through the ground under all feet, with a little pull to the level
         if (n>=3) {
+            double reach=0; for (const auto& l:rig.legs) reach+=l.reach*size;       // light bodies stay upright across a slope and bend the upper legs; pillars of two metres do not bend, the trunk goes over with the ground
             double uu=0, vv=0, uv=0, u1=0, v1=0, z1=0, uz=0, vz=0; const double k=1/double(n);
             for (const auto& s:st.legs) { const Vec d=s.hold-ax.root; const double u=planet::dot(d,body.way), v=planet::dot(d,body.flank), z=planet::length(s.hold)-body.radius; u1+=u*k; v1+=v*k; z1+=z*k; uu+=u*u*k; vv+=v*v*k; uv+=u*v*k; uz+=u*z*k; vz+=v*z*k; }
             uu-=u1*u1; vv-=v1*v1; uv-=u1*v1; uz-=u1*z1; vz-=v1*z1; const double pull=.05*(uu+vv)+1e-6; uu+=pull; vv+=pull; const double det=uu*vv-uv*uv;
-            const double slope=std::clamp((uz*vv-vz*uv)/det,-.6,.6), lean=std::clamp((vz*uu-uz*uv)/det,-.6,.6)*(n>4 ? 1 : .5), height=z1-slope*u1-lean*v1, e=anew ? 1 : 1-std::exp(-dt*7);
+            const double slope=std::clamp((uz*vv-vz*uv)/det,-.6,.6), lean=std::clamp((vz*uu-uz*uv)/det,-.6,.6)*(n>4 ? 1 : kUpright+(1-kUpright)*std::clamp(reach/double(n)-1,0.,.9)), height=z1-slope*u1-lean*v1, e=anew ? 1 : 1-std::exp(-dt*7);
             st.slope+=(slope-st.slope)*e; st.lean+=(lean-st.lean)*e; st.rise+=(height-st.rise)*e;
         } else { double z=0; for (const auto& s:st.legs) z+=planet::length(s.hold)-body.radius; if (n) st.rise+=(z/double(n)-st.rise)*(anew ? 1 : 1-std::exp(-dt*9)); }
         body.slope=st.slope; body.lean=st.lean; body.height=st.rise; ax=axes(body);
@@ -139,7 +140,7 @@ private:
     struct Goal { Vec to; quat shank, foot; };
     static Vec sole(const std::vector<mat4>& w, const Leg& l) { const float3 p=w[std::size_t(l.foot)].transformPoint(l.tip); return {p.x,p.y,p.z}; }
     static std::vector<Goal>& aims(std::size_t n) { static thread_local std::vector<Goal> v; v.resize(n); return v; }
-    static constexpr double kStray=.10, kLate=.42, kAgain=.12, kStraight=.97, kSag=.22;   // shares of a leg; seconds; of a leg; of the height
+    static constexpr double kStray=.10, kLate=.42, kAgain=.12, kStraight=.97, kSag=.22, kUpright=.5;   // shares of a leg; seconds; of a leg; of the height; of the slope to the side that the trunk of a light four-legged body takes
     static double ease(double s) { return s*s*(3-2*s); }
     static float3 narrow(Vec v) { return {float(v.x),float(v.y),float(v.z)}; }
     static std::vector<double>& scratch(std::size_t n) { static thread_local std::vector<double> v; v.assign(n,0); return v; }

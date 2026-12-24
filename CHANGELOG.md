@@ -6,6 +6,10 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site: a button for every ancient animal of the Earth ([docs](docs/bygone.md)): 23 kinds with portraits beside the planet and by name in the row under it, on the Earth of any day. A press turns the scale of ages to the time of that kind and leads the camera to its herd.
+- World viewer: tails of animals rest, and now and then swing once to the sides, every animal in its own time (`Tail.h`, test `world_tail`). Before, a tail turned about the axis of the body without a stop: a dinosaur's, held level, was twisted about its own length.
+- World viewer: heavy four-legged bodies stand level with a slope that falls to their side, with legs of one length; only light ones stay upright and bend the upper legs (`Tread.h`).
+- The Earth of past ages: the thermometer goes by the climate of that age instead of today's under the same parallel, and round the finds of animals low plants grow in clumps with bare soil between them, not as a lawn: grasses came later.
 - World viewer and site: a double star that shrinks on the slider of the age is seen to shrink: the camera stays where it is and comes up to what is left only then; before, it kept the disc as wide as it was. A white dwarf stays a small disc, a step to an event passes before the eyes.
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
 - World viewer: low beaches run into the sea without a step. The folds drawn between the measurements could cut the bed up to two metres down right at the water's edge (Paphos): a jagged rim instead of surf. Test `planet_ground`.
