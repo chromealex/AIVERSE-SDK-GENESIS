@@ -147,7 +147,7 @@ window.GenesisScene = async (canvas, o) => {
     async show(w, fly = true, opening = null, wide = 0) {      // wide: au around a star that the picture has to hold (nest.js)
       model = pics = null; if (w.maps && w.atlas) { const m = w.maps; (cards[m] ? Promise.resolve(cards[m]) : fetch(m + 'globe.json').then(r => r.json())).then(g => { if (wants !== m) return; model = g; const im = new Image(); im.onload = () => { if (wants === m) pics = { ground: im }; }; im.src = m + 'ground.jpg'; }).catch(e => console.warn('scene: ' + e.message)); wants = m; } else wants = '';
       const id = w.id, me = ++trip, belt = BELTS[id];
-      if (w.kind === 'craft') { await view.fleet; const c = view.crafts.find(c => c.live === id || c.id === id); if (me !== trip) return false; if (!c || !view.craft(c.id, c.body, fly)) throw new Error('no place for ' + id); }
+      if (w.kind === 'craft') { if (Math.abs(scene.away) > 4e-4) now(); await view.fleet; const c = view.crafts.find(c => c.live === id || c.id === id); if (me !== trip) return false; if (!c || !view.craft(c.id, c.body, fly)) throw new Error('no place for ' + id); }
       else if (belt === 'comets') view.go({ body: 'sun', lat: 28, lon: 0, distance: 3.5e12, tilt: 0, heading: 0, fly });      // out to Saturn, where most of their orbits bend
       else if (belt) view.belt(belt);      // started without a flight it snaps back to the overview of the Sun
       // A planet whose orbit nobody knows has no place in its system: to its star.
