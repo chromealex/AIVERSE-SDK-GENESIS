@@ -54,6 +54,7 @@ public:
     void measure(const Survey* s) { survey_=s; broken_.clear(); }
     /// Places whose measured heights a tile leans on besides its own, by the mesh they are asked with. How broken the country round a tile is
     /// comes from kilometres beyond its edge: worked out before those heights are there, neighbours made by two workers do not meet.
+    /// Never those of a draft: Survey::sketch() is off while they are asked for.
     std::vector<std::pair<double,std::vector<Vec>>> leans(const Tile& tile, int n) const {
         const double cube=cubeOf(tile.side(R_)/n);
         std::set<std::array<double,3>> corners;
@@ -216,10 +217,14 @@ private:
         if (const auto f=broken_.find(key);f!=broken_.end() && (!f->second.guess || f->second.known==known)) return f->second.value;
         if (broken_.size()>20000) broken_.clear();
         const auto before=survey_ ? survey_->guesses() : 0;
+        // A draft asks here as well, and what it gets is kept for every tile after it: from the few wide pieces of a draft it was another number, and a
+        // worker that had made one laid its tiles a hand higher or lower than all the others did.
+        const bool drafts=survey_ && survey_->sketch(false);
         const Around o=around(at,cube);
         double s[5], m=0, q=0; for (int k=0;k<5;++k) m+=(s[k]=land_->height(o.wide[std::size_t(k)],o.far))/5; for (double e:s) q+=(e-m)*(e-m)/5;
         const double here=land_->height(o.close[0],o.fine), slope=std::hypot(land_->height(o.close[1],o.fine)-here,land_->height(o.close[2],o.fine)-here)/o.near;
         const double value=ramp(120,900,std::sqrt(q))*.75+ramp(.10,.45,slope)*.5;
+        if (survey_) survey_->sketch(drafts);
         broken_[key]={value,known,survey_ && survey_->guesses()!=before};
         return value;
     }
