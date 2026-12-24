@@ -116,7 +116,7 @@ public:
         const std::string wave=shape+"#define CHOP waveChop(s,y,max(sRidge.z*length(vec2(t,s-sRidge.y)),min(sRidge.w*length(vec2(s-sRidge.y,max(sZ.w-waveTall(y)*waveBell(s),0.))),14.+.1*abs(s))))\n"+kVertex;
         const std::string whole=shape+kWhole; lit_=make(wave,air+kWater+kLit,CloudAir::kTextures,3,Kind::Lit,"giant wave"); thin_=make(wave,air+kWater+kLit,CloudAir::kTextures,3,Kind::Blend,"giant wave, back"); bare_=make(wave,shape+kSheet,0,1,Kind::Sheet,"giant wave, sheet");
         still_=make(whole,air+"uniform sampler2D tex"+std::to_string(CloudAir::kTextures)+";\n#define tBed tex"+std::to_string(CloudAir::kTextures)+"\n"+kWater+kStill,CloudAir::kTextures+1,3,Kind::Floor,"giant wave in the sea before it"); 
-        spray_=make(whole,air+kSpray,CloudAir::kTextures,3,Kind::Full,"giant wave, spray"); inside_=make(whole,air+kInside,CloudAir::kTextures,3,Kind::Full,"inside a giant wave"); far_=make(whole,air+kFar,CloudAir::kTextures,3,Kind::Full,"giant waves from space");
+        spray_=make(whole,air+kSpray,CloudAir::kTextures,3,Kind::Floor,"giant wave, spray"); inside_=make(whole,air+kInside,CloudAir::kTextures,3,Kind::Full,"inside a giant wave"); far_=make(whole,air+kFar,CloudAir::kTextures,3,Kind::Full,"giant waves from space");
         std::vector<float> v; std::vector<std::uint16_t> k;
         for (int j=0;j<=ny_;++j) for (int i=0;i<=nx_;++i) { v.push_back(float(i)); v.push_back(float(j)); }
         for (int j=0;j<ny_;++j) for (int i=0;i<nx_;++i) { const int a=j*(nx_+1)+i; for (int q:{a,a+1,a+nx_+2,a,a+nx_+2,a+nx_+1}) k.push_back(std::uint16_t(q)); }
@@ -156,8 +156,8 @@ public:
             const auto columns=[&](double a, double b) { u.ridge.w=.03f*spread(u.columns,nx_,a,b,[&](double s) { return std::min(std::max(.03*off3(s),.3),14+.1*std::fabs(s)); }); };
             columns(lo,hi); shown_.push_back(u);
             if (grow<1 || far>1.6e5) continue;
-            Over o{u,u,at<lo+4000 || (at<6e4 && high>spec_.height*.5)}; rays(o.still); { const auto w=lens.clip; o.still.lens={1.f/float(f.width),1.f/float(f.height),float(w[0]),float(w[1])}; for (int i=0;i<3;++i) o.still.columns[12+i]=-view.m[i*4+2]; }
-            o.spray=u; rays(o.spray); over_.push_back(o);
+            Over o{u,u,at<lo+4000 || (at<6e4 && high>spec_.height*.5)}; rays(o.still); rays(o.spray); for (auto* q:{&o.still,&o.spray}) { const auto w=lens.clip; q->lens={1.f/float(f.width),1.f/float(f.height),float(w[0]),float(w[1])}; for (int i=0;i<3;++i) q->columns[12+i]=-view.m[i*4+2]; }
+            over_.push_back(o);
         }
         std::sort(shown_.begin(),shown_.end(),[](const Uniforms& a, const Uniforms& b) { return std::fabs(a.ridge.x)<std::fabs(b.ridge.x); });
         std::sort(over_.begin(),over_.end(),[](const Over& a, const Over& b) { return std::fabs(a.spray.ridge.x)>std::fabs(b.spray.ridge.x); });
@@ -344,8 +344,8 @@ vec3 waveWater(vec3 at_,vec2 way,float s,float h,float dist,vec3 d,vec3 up,vec3 
   vec3 R=reflect(d,N); float rise=dot(R,up), fr=.02+.98*pow(1.-nv,5.)/(1.+30.*lost); vec3 mirror=mix(sky,vec3(dot(sky,vec3(.33))),.4)*.3183*mix(1.35,.75,smoothstep(0.,.8,rise))*mix(.25,1.,smoothstep(-.35,.05,rise));
   float met=waveMet(R,s,h,Y,up,east,.12); mirror=mix(mirror,waveWall(airSunAt(r,mu)*cloudLit(at_,1.),sky,up,east),met);
   // The star on it: a broad sheen of all the ripples together, sparks only under the eye. Each ripple by itself would make a net of flat bright spots.
-  vec3 H=normalize(V+S), Ng=normalize(mix(normalize(up-east*hs-north*hy),N,mix(.22,.45,smoothstep(.02,.6,pixel)))), glit; { float a2=.13+lost*2., ch=max(dot(Ng,H),1e-3), c2=ch*ch, Dg=exp(-(1.-c2)/(c2*a2))/(3.14159*a2*c2*c2), F=.02+.98*pow(1.-max(dot(V,H),0.),5.), ns=max(dot(Ng,S),0.), g0=F*Dg/(4.*max(nv,.2)*max(ns,.1)+.02)*ns*(.75+.35*drawn(vec2(128.,64.),a0+sDrift[1].yx));
-    g0+=pow(max(dot(N,H),0.),900.)*.8*smoothstep(.25,.03,pixel); glit=E*g0*.075/(g0+.075); }
+  vec3 H=normalize(V+S), Ng=normalize(mix(normalize(up-east*hs-north*hy),N,mix(.22,.45,smoothstep(.02,.6,pixel)))), glit; { float a2=.075+lost*.9, ch=max(dot(Ng,H),1e-3), c2=ch*ch, Dg=exp(-(1.-c2)/(c2*a2))/(3.14159*a2*c2*c2), F=.02+.98*pow(1.-max(dot(V,H),0.),5.), ns=max(dot(Ng,S),0.), g0=F*Dg/(4.*max(nv,.2)*max(ns,.1)+.02)*ns*(.75+.35*drawn(vec2(128.,64.),a0+sDrift[1].yx));
+    g0*=.42; g0+=pow(max(dot(N,H),0.),900.)*.8*smoothstep(.25,.03,pixel); glit=E*g0*.12/(g0+.12); }
   float ns=max(dot(N,S),0.);
   // Cold grey-green water that carries the silt it has torn off the bed; only the last metres under the crest are thin enough to glow with the star behind them.
   float back=max(dot(d,S),0.), sun=cloudLit(at_,1.); vec3 Es=airSunAt(r,mu)*sun, body=vec3(.020,.034,.036)/3.14159*Ed;
@@ -440,6 +440,8 @@ void main(){ vec3 d=normalize(vRay), up=sZ.xyz; float ds=dot(d,sX.xyz), dy=dot(d
     float c=y-Y0+sPlace.y, rise=H-sPlace.z*7., tall=8.+52.*smoothstep(.42,.80,grain(vec3(y/46.,sPlace.z*.11,1.)))+16.*smoothstep(.45,.8,grain(vec3(y/13.,sPlace.z*.23,5.)));
     float n=.52*grain(vec3(c/15.,rise/19.,sPlace.z*.3))+.30*mix(.5,grain(vec3(c/5.,rise/6.5,9.)),smoothstep(6.,2.,foot))+.18*mix(.5,grain(vec3(c/1.7,rise/2.1,3.)),smoothstep(1.6,.5,foot)); float k=smoothstep(0.,.16+foot*.02,n-.30-.42*max(h,0.)/tall)*smoothstep(-26.,-8.,h)*smoothstep(.02,.12,abs(S1))*smoothstep(25.,5.,abs(off))*smoothstep(120.,420.,t)*smoothstep(20.,90.,waveTall(y)); k=-log(1.-.93*k); far0+=k*t; tau+=k; } } }
   float al=1.-exp(-tau); if(al<.004) discard; float dist=max(far0/max(tau,1e-6),1.); vec3 p=d*dist;
+  // What a slope hides is not seen: rags of it hung in the sky and lay on the wave.
+  { float l=length(place(p*.93/sY.w)); gl_FragDepth=clamp(1.-(sLens.z/max(l*max(dot(d,sColumns[3].xyz),1e-4),1e-6)-sLens.w),0.,.9999999); }
   float mu=dot(S0(),up), c=dot(d,S0()), g=.62, q=1.+g*g-2.*g*c, open=cloudLit(p/sY.w,1.); vec3 E=airSunAt(length(p+aEye.xyz),mu)*open, sky=airSky(mu), L=E*(.0796*.62*(1.-g*g)/(q*sqrt(q))+.055)+sky*.29, hL, hT;
   airThrough(d,dist,hL,hT); o=vec4(rtsEncodeScene(L*hT+hL)*al,al); }
 )";
