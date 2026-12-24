@@ -149,7 +149,8 @@ public:
             // Another star's planets have no names here, and the star itself has one only on a flight through the Galaxy.
             if(!end && view.galaxy<.02 && space.root(int(i))!=space.root(from) && space.root(int(i))!=space.root(to)) continue;
             if(!end) {
-                const auto apart=[&](int j) { if(j>=0 && j!=int(i) && seen[std::size_t(j)].in) k*=smooth(12,30,gap(s,seen[std::size_t(j)])-seen[std::size_t(j)].px); };
+                const bool sun=b.look==world::Body::Star && b.parent>=0;
+                const auto apart=[&](int j) { if(j>=0 && j!=int(i) && seen[std::size_t(j)].in) { const Seen& q=seen[std::size_t(j)]; if(sun && q.px<6) return; k*=smooth(12,30,gap(s,q)-q.px); } };      // suns that fall together keep their names: the page makes one of them
                 apart(b.parent); apart(to); apart(from); if(view.galaxy>.01 && b.parent>=0) k=0;
             }
             if(k<=.01) continue;
