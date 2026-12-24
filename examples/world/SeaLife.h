@@ -135,7 +135,7 @@ public:
             const double half=m->half*scale(s->m), length=m->length*scale(s->m);
             const Vec at=place(a.p)-v.eye, ahead=axes(a.v);
             if (s->way==Swims::School) {
-                const double k=scale(s->m), dt=std::min(v.dt,.05); const bool loose=s->m.file=="lanternfish";
+                const double k=scale(s->m), dt=std::min(v.dt,.05); const bool loose=s->m.loose || s->m.file=="lanternfish";
                 Shoal::Around o; o.guide=a.p; o.ahead=a.v; o.feared=here_; o.speed=s->speed; o.turn=std::clamp(s->speed/std::max(length,.08)*1.1,.5,3.5); o.shy=2.2+half*3; o.bare=1.1+half*1.5; o.rate=s->m.rate; o.ceiling=-half*.4;
                 o.floor=[&](double x, double z) { return bedNear(x,z,v)+std::min(s->off.from,.3); };
                 if (a.school.empty()) {
@@ -165,7 +165,7 @@ public:
     /// The kinds in the last frame, those that fill it most first.
     const std::vector<LifeSeen>& seen() const { return seen_; }
     /// Bodies one sees through: how much of them is left at their edge. 0: solid.
-    static double clear(const std::string& file) { return file=="moonjelly" ? 1 : file=="crownjelly" ? .6 : file=="atolla" ? .5 : file=="plan_radial" ? .8 : 0; }
+    static double clear(const std::string& file) { return file=="moonjelly" ? 1 : file=="crownjelly" ? .6 : file=="atolla" ? .5 : file=="plan_radial" || file.ends_with("~") ? .8 : 0; }
     Haunt haunt(const View& v) const {
         const Vec d=planet::normalize(v.eye);
         Haunt e;
@@ -340,7 +340,7 @@ private:
         return false;
     }
     /// The size of a kind with all who swim together.
-    double crowd(const Swimmer& s, double half) const { return s.way==Swims::School ? half*2*std::cbrt(double(s.count))*(s.m.file=="lanternfish" ? 7 : 1.2) : half; }
+    double crowd(const Swimmer& s, double half) const { return s.way==Swims::School ? half*2*std::cbrt(double(s.count))*(s.m.loose || s.m.file=="lanternfish" ? 7 : 1.2) : half; }
     // A place where nobody sees them come from: past the side of the picture, or, for the large, out of the haze ahead.
     bool hidden(const Swimmer& s, double half, const View& v, Dice& q, V3& out) const {
         const double R=reach(s,half,v), all=crowd(s,half), edge=visible(half,v)+all, head=std::atan2(planet::dot(look_,east_),planet::dot(look_,north_));

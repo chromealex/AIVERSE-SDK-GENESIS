@@ -732,6 +732,7 @@ vec3 carLight(vec3 p,vec3 n){ vec3 s=vec3(0.); for(int i=0;i<12;++i){ vec4 a=sCa
 float nightAt(float mu){ return smoothstep(.05,-.07,mu); }
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float grain(vec2 p,float wrap){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 a=mod(i,wrap),b=mod(i+1.,wrap); return mix(mix(hash(a),hash(vec2(b.x,a.y)),f.x),mix(hash(vec2(a.x,b.y)),hash(b),f.x),f.y); }
+float rafts(vec3 p){ float z=floor(p.z), f=p.z-z; return mix(grain(p.xy+z*17.,512.),grain(p.xy+z*17.+17.,512.),f*f*(3.-2.*f)); }      // the same in space
 )";
     // Streets, water, parks and the far city laid over the ground.
     // The sky over a town at night: its own light come back from the air. After everything else, where nothing stands.
@@ -1028,7 +1029,10 @@ void main(){
 #ifdef FINE
   if(stone) r=base*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*.62+sun*max(mu,0.)*.10+e*.35+torchOn(P/uClip.w,gn,up,uClip.w));
 #endif
-  vec3 body=kind>238.&&kind<246.?base*.62:vec3(.030,.036,.024);      // brine is thick and has a colour of its own (Town.h, kBrine)
+  vec3 body=vec3(.030,.036,.024);
+  if(kind>238.&&kind<246.){      // Brine is thick and has a colour of its own (Town.h, kBrine): darker where it is deeper, and where it is about to dry up rafts of salt swim. By the place on the planet, for a pond is wider than the pattern of the ground repeats.
+    vec3 q=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*(P+aEye.xyz)*.0125; float wide=rafts(q); q=q*4.3+wide*2.5; float fine=mix(rafts(q),.5,smoothstep(4.,12.,foot)), v=wide*.68+fine*.32, pale=dot(base,vec3(.33));
+    body=base*mix(vec3(.51,.55,.53),vec3(.69,.66,.65),smoothstep(.22,.78,v)); body=mix(body,vec3(.44,.42,.38),smoothstep(.60,.80,v)*.55*smoothstep(.24,.50,pale)); }
 #ifdef THIN
   if(wet){      // no waves can be told apart from here
     float f=.02+.98*pow(1.-max(nv,.03),5.), nh=max(dot(up,normalize(aTo.xyz-d)),0.); r=body*(sun*max(mu,0.)+sky+e*.5)+sky*(1.25-.45*nv)*f*1.1+sun*f*pow(nh,600.)*50.+e*f*.6;
