@@ -181,7 +181,7 @@ void main(){ vec3 d=lensRay(vUv), n, A, T; float along=lensAlong(d), g=meets(d,n
     vec3 E1=vec3(0.);      // the light that falls on this place from what glows, as if it were white
     if(fMap.w>0.){ vec2 u=(p-fMap.xy)/fMap.z*.5+.5; vec2 in_=min(u,1.-u); if(min(in_.x,in_.y)>.004){ vec2 px=vec2(1./320.); float cell=fMap.z/160., warp=smoothstep(cell*1.5,cell*.3,foot);
         vec2 w=(vec2(fine(p/(cell*1.3),71u),fine(p/(cell*1.3),72u))-.5)*1.5*warp+(vec2(fine(p/(cell*.31),73u),fine(p/(cell*.31),74u))-.5)*.5*warp; float lod=0.; vec4 m=texture(tex1,vec2(u.x+w.x*px.x,min((u.y+w.y*px.y)*.5,.4985))); E1+=vec3(1.,.27,.05)*m.a*m.a*2.;
-        float grain=foot<3.?(lavaFine(fFine.xy+ray*g,8.,75u)-.5)*.16+(lavaFine(fFine.xy+ray*g,2.,76u)-.5)*.09:0., lies=m.r+grain-.42, cover=smoothstep(-.02-foot/cell*.35,.02+foot/cell*.35,lies);
+        float grain=foot<3.?(lavaFine(fFine.xy+ray*g,8.,75u)-.5)*.16+(lavaFine(fFine.xy+ray*g,2.,76u)-.5)*.09:0., lies=m.r+grain-.42, cover=smoothstep(-.02-min(foot/cell,1.1)*.35,.02+min(foot/cell,1.1)*.35,lies);
         if(cover>0.){ vec2 way=ways(u);
           // An open channel in the middle, banks that have set on both sides; farther down the skin closes over it.
           float core=smoothstep(.30,.86,m.b+grain*.5)*smoothstep(.0,.35,lies+.10), far=m.g, open_=core*exp(-far*3.4), age=mix(26000.,14.,pow(open_,.55))*(1.+5.*far*far), stir=clamp(.16+.75*core*(1.-far*.8),0.,1.), pace=5.5*open_+.4*core; vec2 q=fFine.xy+ray*g; Lava L;

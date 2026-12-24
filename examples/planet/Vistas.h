@@ -483,7 +483,7 @@ private:
     /// Metres from the water's edge of the lake, plus on land.
     static double shoreAt(const Vista& v, double x, double y, double step) {
         const auto& p=v.pool; const double size=std::min(p.a,p.b);
-        return (std::hypot((x-p.x)/p.a,(y-p.y)/p.b)-1)*size+size*(.30*wave(x,y,size*1.1,v.seed+61)+.11*wave(x,y,size*.37,v.seed+62))+rough(x,y,size*.12,5,.5,v.seed+63,step)*size*.02;
+        return (std::hypot((x-p.x)/p.a,(y-p.y)/p.b)-1)*size+size*(.46*wave(x,y,size*1.1,v.seed+61)+.19*wave(x,y,size*.37,v.seed+62))+rough(x,y,size*.12,5,.5,v.seed+63,step)*size*.02;
     }
     /// Metres outwards from the rim of a caldera.
     static double brim(const Vista& v, double x, double y) {
@@ -767,11 +767,16 @@ private:
         // A vent on the flank has built a heap of spatter, open downhill; the land under the crater is level.
         if (const double qx=x-c.x, qy=y-c.y, d=std::hypot(qx,qy), size=m*.30;d<size*1.3) { const double out=(qx*std::cos(c.way)+qy*std::sin(c.way))/std::max(d,1.), hole=ramp(size*.32,size*.12,d); h+=size*.42*(ramp(size*1.15,size*.26,d)*(1-.85*ramp(.35,.95,out)*ramp(0,size*.3,d))-.9*hole)*(1+.3*wave(x,y,size*.5,v.seed+165)); burnt=std::max(burnt,ramp(size*1.3,size*.8,d)); }
         const double thick=tongues(v,x,y,step,old); if (thick>0) { h+=thick*(1+.30*rough(x,y,34,4,.6,v.seed+166,step)); lift=ramp(0,3,thick)*(c.awake ? mix(1,.55,old) : mix(.7,.25,old)); }
-        // Small cones of later fires on its skirt.
-        for (int i=0;i<4;++i) { const std::uint32_t q=hash(i,7,v.seed+57); const double w=(q&1023)/1023.*6.28, at=v.wide*(.5+.4*((q>>10)&1023)/1023.), d=std::hypot(x-at*std::cos(w),y-at*std::sin(w)), size=260+240*((q>>20)&255)/255.; if (d<size) h+=size*.45*(ramp(1,.12,d/size)-.35*ramp(.24,.08,d/size)); }
-        const double under=ramp(m*3,m*1.4,r); f.h=mix(f.h,v.base,under)+h; const double snowy=v.tall*up; f.tint=std::max({lift,burnt,ramp(.01,.13,up+.05*wave(x,y,1300,v.seed+47))}); if (v.pool.a>0) f.tint=std::max(f.tint,ramp(1500,200,shoreAt(v,x,y,step)));
-        f.bare=std::max(v.trees>.05 ? ramp(.30,.46,up) : .5,std::max(lift,burnt)); f.tone=-.25*ramp(.2,.6,up); f.wood=ramp(.36,.22,snowy/v.tall)*(.55+.45*ramp(-.3,.3,wave(x,y,700,v.seed+58)))*(1-lift*.8); f.meadow=ramp(.45,.25,up)*(1-lift);
-        f.bloom=.6*ramp(.1,.5,wave(x,y,300,v.seed+59))*ramp(.1,.02,up)*(1-lift); f.lava=std::max(lift,burnt*(c.awake ? .85 : .35)); f.warm=c.awake ? std::max(ramp(m*1.6,m*.4,s),ramp(m*.7,m*.2,std::hypot(x-c.x,y-c.y))) : 0;
+        // Small cones of later fires on its skirt: they sit where one crack opened, close to each other, and have run together or been breached.
+        for (int i=0;i<5;++i) {
+            const std::uint32_t q=hash(i,7,v.seed+57); const auto part=[&](int n) { return ((q>>(n*8))&255)/255.; }; const double w=c.way+2.1+(i<4 ? .22*(part(0)-.5) : 2.2), at=v.wide*(.40+.085*i+.05*part(1)), px=x-at*std::cos(w), py=y-at*std::sin(w), size=130+330*part(2)*part(2);
+            const double d=std::hypot(px,py)*(1+.45*wave(px+i*900.,py,size*1.1,v.seed+168)+.18*wave(px,py+i*700.,size*.35,v.seed+169)); if (d<size) h+=size*.42*(ramp(1,.12,d/size)-.35*ramp(.26,.08,d/size));
+        }
+        const double under=ramp(m*3,m*1.4,r); f.h=mix(f.h,v.base,under)+h;
+        // Seen from above no line of its colours goes round it: rock comes far down on ribs and in some parts, elsewhere sand, soil and woods climb high.
+        const double climb=up*std::exp(1.25*wave(x,y,v.wide*.42,v.seed+47)+.65*wave(x,y,v.wide*.13,v.seed+63)+.4*wave(x,y,v.wide*.04,v.seed+64)+2.2*(rib-.3)*worn*ramp(1,.4,t)); f.tint=std::max({lift,burnt,ramp(.02,.42,climb)}); if (v.pool.a>0) f.tint=std::max(f.tint,ramp(1500,200,shoreAt(v,x,y,step)));
+        f.bare=std::max(v.trees>.05 ? ramp(.28,.55,climb) : .5,std::max(lift,burnt)); f.tone=-.25*ramp(.2,.6,climb); f.wood=ramp(.42,.20,climb)*(.55+.45*ramp(-.3,.3,wave(x,y,700,v.seed+58)))*(1-lift*.8); f.meadow=ramp(.55,.25,climb)*(1-lift);
+        f.bloom=.6*ramp(.1,.5,wave(x,y,300,v.seed+59))*ramp(.1,.02,climb)*(1-lift); f.lava=std::max(lift,burnt*(c.awake ? .85 : .35)); f.warm=c.awake ? std::max(ramp(m*1.6,m*.4,s),ramp(m*.7,m*.2,std::hypot(x-c.x,y-c.y))) : 0;
         lake(v,x,y,step,f);
     }
 
