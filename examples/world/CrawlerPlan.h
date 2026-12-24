@@ -164,7 +164,7 @@ inline std::vector<int> way(int from, int to) {
     std::vector<int> out; if (by[std::size_t(to)]<0) return out; for (int k=to;;k=by[std::size_t(k)]) { out.push_back(k); if (k==from) break; } std::reverse(out.begin(),out.end()); return out;
 }
 /// The room a point lies in, -1: none.
-inline int roomAt(V p) { for (int i=0;i<kRooms;++i) { const auto& b=kBox[i]; if (p.x>=b.lo.x-.3 && p.x<=b.hi.x+.3 && std::fabs(p.y)<=b.hi.y+.3 && p.z>=b.lo.z-.3 && p.z<=b.hi.z+.3) return i; } if (p.x>kDoorFoot && std::fabs(p.y)<narrow(p.x)+.3) { if (p.z<kTop1 && p.x<doorAt(p.z)) return p.z<7.8 ? kHold : kHall; if (p.x>11 && p.z>kDeck3 && p.x<Hull::nose(p.z)) return kBridge; } if (p.x>11 && p.x<17.6 && std::fabs(p.y)<2.8 && p.z>kSeat-.3 && p.z<20.8) return kBridge; if (p.x>1.2 && p.x<4.5 && p.y>2.8 && p.y<5.8 && p.z>kTop1-.3 && p.z<kTop2+.3) return kBridge; return -1; }
+inline int roomAt(V p) { for (int i=0;i<kRooms;++i) { const auto& b=kBox[i]; if (p.x>=b.lo.x-.3 && p.x<=b.hi.x+.3 && std::fabs(p.y)<=b.hi.y+.3 && p.z>=b.lo.z-.3 && p.z<=b.hi.z+.3) return i; } if (p.x>kDoorFoot && std::fabs(p.y)<narrow(p.x)+.3) { if (p.z<kTop1 && p.x<doorAt(p.z)) return p.z<7.8 ? kHold : kHall; if (p.x>11 && p.z>kDeck3 && p.z<Hull::roof(std::min(p.x,Hull::kTip)) && p.x<Hull::nose(p.z)) return kBridge; } if (p.x>11 && p.x<17.6 && std::fabs(p.y)<2.8 && p.z>kSeat-.3 && p.z<20.8) return kBridge; if (p.x>1.2 && p.x<4.5 && p.y>2.8 && p.y<5.8 && p.z>kTop1-.3 && p.z<kTop2+.3) return kBridge; return -1; }
 
 /// What a camera at p has below it: a deck, the driver's floor, the lowered ramp. False: none, there it is over the open ground. `into`: how far below a floor one is still put on it.
 inline bool floor(V p, double& z, double into=.3) {
