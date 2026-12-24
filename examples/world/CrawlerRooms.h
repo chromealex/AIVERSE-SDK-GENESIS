@@ -59,7 +59,7 @@ private:
     static_assert(sizeof(Block)<=4096);
 
     void build() {
-        auto in=hamlet::rooms::build(hamlet::Hull{}); for (auto& m:in.rooms) parts_.push_back({std::move(m)}); for (auto& m:in.forms) parts_.push_back({std::move(m)});
+        auto in=hamlet::rooms::build(hamlet::rooms::Hull{}); for (auto& m:in.rooms) parts_.push_back({std::move(m)}); for (auto& m:in.forms) parts_.push_back({std::move(m)});
         for (int r=0;r<kRooms;++r) { Batch b; b.part=r; b.n=1; b.one[0][3]=1; b.two[0][0]=1; batches_[std::size_t(r)].push_back(b); }
         for (const auto& t:in.things) { auto& all=batches_[std::size_t(t.room)]; const int part=kRooms+t.form; Batch* b=nullptr; for (auto& q:all) if (q.part==part && q.n<kBatch) b=&q; if (!b) { all.push_back({}); b=&all.back(); b->part=part; }
             const float one[4]{float(t.at.x),float(t.at.y),float(t.at.z),float(t.scale)}, two[4]{float(std::cos(t.turn*planet::kPi/180)),float(std::sin(t.turn*planet::kPi/180)),float(t.tilt*planet::kPi/180),float(t.spin)}; std::copy(one,one+4,b->one[b->n]); std::copy(two,two+4,b->two[b->n]); ++b->n; }
@@ -72,6 +72,7 @@ private:
         using namespace aiverse::render; const float3 a{float(l.at.x),float(l.at.y),float(l.at.z)}, d=normalize(float3{float(l.to.x),float(l.to.y),float(l.to.z)}); const float wide=float(std::min(l.wide+3,74.)*planet::kPi/180);
         return mat4::perspective(wide*2,1,kFrom,kTo,zero)*mat4::lookAt(a,a+d,std::fabs(d.z)>.8f ? float3{1,0,0} : float3{0,0,1});
     }
+    static constexpr double kGlow=2.6;       // the eye has got used to the dark in there
     static constexpr float kFrom=.12f, kTo=26.f;
     /// The maps of all lamps in one sheet, once: what turns by itself is round. The tile is laid in the vertex shader, so it lies the same way in every API.
     void shine(gfx::Device& dev) {
@@ -86,7 +87,7 @@ private:
         const auto near=[&](const Box& b) { if (inside(b,.6)) return true; const auto m=(b.lo+b.hi)*.5, h=(b.hi-b.lo)*.5; return f.needed(world(m),std::sqrt(camp::dot(h,h)))>=1; };
         std::vector<int> open; const auto see=[&](int r) { if (!seen_[std::size_t(r)]) { seen_[std::size_t(r)]=true; open.push_back(r); } }; const int in=roomAt(eye_);
         // From outside through the open nose, and out of it again.
-        if (in<0) { see(kHold); see(kHall); } else see(in); static const std::array<Door,4> more{{ {kHall,kCabins,{{1.5,4.0,15.6},{3.1,5.5,17.1}}}, {kCabins,kBridge,{{1.5,3.0,18.8},{3.1,5.5,19.3}}}, {kHold,kHall,{{-1.5,-6,7},{4,6,8.6}}}, {kHall,kBridge,{{1.5,4.0,15.6},{3.1,5.5,19.3}}} }};
+        if (in<0) { see(kHold); see(kHall); } else see(in); static const std::array<Door,4> more{{ {kHall,kCabins,{{1.5,4.0,15.6},{3.1,5.5,16.3}}}, {kCabins,kBridge,{{.7,3.05,16.05},{1.9,4.4,18.0}}}, {kHold,kHall,{{7.5,-6,7},{12,6,8.6}}}, {kHall,kBridge,{{1.5,4.0,15.6},{3.1,5.5,16.3}}} }};
         const auto through=[&](const Door& d, int r) { if (d.a==d.b || (d.a!=r && d.b!=r) || !near(d.box)) return; see(d.a==r ? d.b : d.a); };
         for (std::size_t i=0;i<open.size();++i) { const int r=open[i]; for (const auto& d:kDoors) through(d,r); for (const auto& d:more) through(d,r); }
     }
@@ -94,11 +95,11 @@ private:
     void fill(Block& b, const Frame& f, int r) const {
         const auto set=[&](float* o, Vec v) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); }; const auto four=[](float* o, double x, double y, double z, double w) { o[0]=float(x); o[1]=float(y); o[2]=float(z); o[3]=float(w); };
         set(b.right,place_.x); set(b.ahead,place_.y); set(b.up,place_.up); const auto o=f.toScene(place_.at); four(b.at,o.x,o.y,o.z,f.unit); four(b.eye,eye_.x,eye_.y,eye_.z,2*std::tan(f.camera.fovY*.5)/f.height);
-        const auto& box=hamlet::rooms::kBox[r]; const auto& l=hamlet::rooms::light()[std::size_t(r)]; four(b.lo,box.lo.x,box.lo.y,box.lo.z,std::fmod(f.seconds,3600.)); four(b.hi,box.hi.x,box.hi.y,box.hi.z,r); four(b.round,l.round.r,l.round.g,l.round.b,lean_ ? 256 : 512); four(b.soil,place_.soil[0],place_.soil[1],place_.soil[2],0);
+        const auto& box=hamlet::rooms::kBox[r]; const auto& l=hamlet::rooms::light()[std::size_t(r)]; four(b.lo,box.lo.x,box.lo.y,box.lo.z,std::fmod(f.seconds,3600.)); four(b.hi,r==hamlet::rooms::kHold ? 11 : r==hamlet::rooms::kHall ? hamlet::rooms::kBulkhead : r==hamlet::rooms::kBridge ? 17.6 : box.hi.x,box.hi.y,box.hi.z,r); four(b.round,l.round.r*kGlow*.45,l.round.g*kGlow*.45,l.round.b*kGlow*.45,lean_ ? 256 : 512); four(b.soil,place_.soil[0],place_.soil[1],place_.soil[2],0);
         const int n=std::min(int(l.lamps.size()),kLamps); four(b.how,n,r*kThrow,kFrom,kTo);
         // The opening the day comes in by: the leaning door of hold and hall, the panes of the bridge.
-        using namespace hamlet::rooms; if (r==kHold || r==kHall) { const double z0=r==kHold ? kDeck0 : kDeck1, z1=r==kHold ? kTop0 : kTop1, z=(z0+z1)/2; four(b.door,doorAt(z),0,z,12*(z1-z0)*1.414*.55*place_.open); four(b.doorway,-.7071,0,.7071,1); } else if (r==kBridge) { four(b.door,16.6,0,22.6,2.6); four(b.doorway,-1,0,0,1); }
-        for (int i=0;i<n;++i) { const auto& q=l.lamps[std::size_t(i)]; const auto d=hamlet::unit(q.to); const bool cone=i<kThrow && q.wide>0; four(b.lampAt[i],q.at.x,q.at.y,q.at.z,q.power); four(b.lampTo[i],d.x,d.y,d.z,cone ? std::cos(q.wide*planet::kPi/180) : -2); four(b.lampHue[i],q.hue.r,q.hue.g,q.hue.b,cone ? q.beam : 0); if (cone) { const auto m=look(q,zero_); std::memcpy(b.clip[i],m.m,64); } }
+        using namespace hamlet::rooms; if (r==kHold || r==kHall) { const double z0=r==kHold ? kDeck0 : kDeck1, z1=r==kHold ? kTop0 : kTop1, z=(z0+z1)/2; four(b.door,doorAt(z),0,z,2*narrow(doorAt(z))*(z1-z0)*1.25*.55*place_.open); four(b.doorway,-.798,0,.602,1); } else if (r==kBridge) { four(b.door,17.4,0,19.2,2.6); four(b.doorway,-1,0,0,1); }
+        for (int i=0;i<n;++i) { const auto& q=l.lamps[std::size_t(i)]; const auto d=hamlet::unit(q.to); const bool cone=i<kThrow && q.wide>0; four(b.lampAt[i],q.at.x,q.at.y,q.at.z,q.power*kGlow); four(b.lampTo[i],d.x,d.y,d.z,cone ? std::cos(q.wide*planet::kPi/180) : -2); four(b.lampHue[i],q.hue.r,q.hue.g,q.hue.b,cone ? q.beam : 0); if (cone) { const auto m=look(q,zero_); std::memcpy(b.clip[i],m.m,64); } }
     }
     void one(gfx::Device& dev, Block& b, const Batch& k, std::size_t* sum) const {
         const auto& p=parts_[std::size_t(k.part)]; if (!p.points.valid()) return; std::memcpy(b.one,k.one,sizeof b.one); std::memcpy(b.two,k.two,sizeof b.two); dev.setVertexBuffer(p.points); dev.setIndexBuffer(p.index); dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(p.count,0,0,std::uint32_t(k.n)); if (sum) *sum+=p.count/3*std::size_t(k.n);
@@ -175,13 +176,13 @@ void main(){
   if(s==12){ vec2 q=v_uv; float kind=fract(v_c.a*7.31), row=floor(q.y/.018), on; if(kind<.4){ float x=q.x*22., y=.5+.32*sin(x+t*2.2+v_c.a*40.)*speck(vec3(x*.6,floor(t*2.),v_c.a*9.)); on=smoothstep(.09,.0,abs(q.y/.23-y))+.10*step(.86,fract(q.x/.032)); } else on=step(.38,dice(vec3(floor(q.x/.011),row,floor(t*.7+row*.37)+v_c.a*50.)))*step(.35,fract(q.y/.018))*step(.12,fract(q.x/.011)); float far_=smoothstep(.010,.003,foot); glow=v_c.rgb*v_c.rgb*mix(.30,.05+1.5*on,far_)*(.93+.07*sin(t*31.)); base=vec3(.01); rough=.25; }
   if(s==14){ float q=many(vec3(p.xy*5.,p.z*2.2-t*2.6)), w=many(vec3(p.xy*11.,p.z*6.-t*4.)); glow=mix(vec3(.10,.30,1.),vec3(.75,.95,1.),smoothstep(.45,.75,q*.6+w*.4))*(1.4+3.*q)*(.55+.45*pow(clamp(dot(n,v),0.,1.),.7)); base=vec3(0.); }
   // Dust lies on what looks up.
-  if(s!=12&&s!=14&&s!=9&&s!=8){ float lies=smoothstep(.6,.97,lift)*(.25+.75*a)*(s==1?.35:.75)*(.4+.6*dirt); base=mix(base,cSoil.rgb*.62,lies*.55); metal*=1.-lies*.6; rough=mix(rough,.95,lies*.7); }
+  if(s!=12&&s!=14&&s!=9&&s!=8){ float lies=smoothstep(.6,.97,lift)*(.25+.75*a)*(s==1?.35:.75)*(.4+.6*dirt); base=mix(base,cSoil.rgb*.45,lies*.42); metal*=1.-lies*.6; rough=mix(rough,.95,lies*.7); }
   float nv=clamp(dot(n,v),.03,1.), al=max(rough*rough,.02); vec3 F0=mix(vec3(.04),base,metal), skinned=base*(1.-metal), sum=vec3(0.), dust=vec3(0.);
-  vec3 lo=max(v_at-cLo.xyz,0.), hi=max(cHi.xyz-v_at,0.); vec3 near2=smoothstep(vec3(-.12),vec3(.75),min(lo,hi)); float ao=mix(1.,near2.x*near2.y*near2.z,.55)*mix(1.,.62,dirt*smoothstep(.62,.35,a));
+  vec3 lo=max(v_at-cLo.xyz,0.), hi=max(cHi.xyz-v_at,0.); vec3 near2=smoothstep(vec3(-.12),vec3(.75),min(lo,vec3(cHi.w<1.5?9.:hi.x,hi.yz))); float ao=mix(1.,near2.x*near2.y*near2.z,.55)*mix(1.,.62,dirt*smoothstep(.62,.35,a));
   int lamps=int(cHow.x+.5);
   for(int i=0;i<8;++i){ if(i>=lamps) break; vec3 w=lampAt[i].xyz-v_at; float d2=dot(w,w), d=sqrt(d2); vec3 l=w/max(d,1e-3); float nl=dot(n,l); vec3 c=lampHue[i].rgb*lampAt[i].w;
     if(lampTo[i].w<-1.){ float q=clamp((nl+.35)/1.35,0.,1.)/(d2+.12); sum+=(skinned*.31831+F0*.10)*c*q*ao; continue; }
-    float k=cone(i,-dot(l,lampTo[i].xyz)); sum+=skinned*c*(.020/(1.+d2*.12))*(.6-.3*dot(n,lampTo[i].xyz))*ao;      // what its spot throws back into the room
+    float k=cone(i,-dot(l,lampTo[i].xyz)); sum+=skinned*c*(.0075/(1.+d2*.12))*(.6-.3*dot(n,lampTo[i].xyz))*ao;      // what its spot throws back into the room
     if(nl<=0.||k<=0.) continue; float q=k*nl/(d2+.02)*held(i,v_at,face); if(q<=0.) continue; vec3 h=normalize(v+l); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.); sum+=c*q*(skinned*.31831*(1.-F)+F*min(ggx(max(dot(n,h),0.),nl,nv,al),14.)); }
   vec3 re=reflect(-v,n); sum+=cRound.rgb*(skinned*(.75+.35*lift)+(F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.))*(.7+.9*smoothstep(-.3,.8,re.z)))*ao;
   // The day: from the opening as a sheet of light, the sun itself where its shadow map lets it in.
@@ -198,9 +199,9 @@ void main(){
   // Dust in the beams: from the eye to the place through this room only.
   vec3 d=ray/max(off,1e-4), inv=1./(d+vec3(equal(d,vec3(0.)))*1e-6), t0=(cLo.xyz-cEye.xyz)*inv, t1=(cHi.xyz-cEye.xyz)*inv; vec3 q0=min(t0,t1), q1=max(t0,t1); float in_=max(max(max(q0.x,q0.y),q0.z),0.), out_=min(min(min(q1.x,q1.y),q1.z),off), grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   if(out_>in_+.05){ for(int i=0;i<4;++i){ if(i>=lamps||lampHue[i].w<=0.) continue; vec3 w=lampAt[i].xyz-cEye.xyz; float mid=dot(w,d), h=sqrt(max(dot(w,w)-mid*mid,.01)), a0=atan((in_-mid)/h), a1=atan((out_-mid)/h), got=0.;      // steps even in the angle seen from the lamp, so the light of each is the same
-      for(int j=0;j<DUST;++j){ float x=mid+h*tan(mix(a0,a1,(float(j)+grain)/float(DUST))); vec3 y=cEye.xyz+d*x, l=normalize(y-lampAt[i].xyz); float k=cone(i,dot(l,lampTo[i].xyz)); if(k<=0.) continue; vec2 m; float z; ivec2 o; if(tile(i,y,m,z,o)) k*=step(z-.03,far(ivec2(m+.5),o,o+int(cRound.w)-1)); got+=k*(.6+.8*speck(y*1.4+vec3(0.,0.,-t*.06))); }
-      dust+=lampHue[i].rgb*lampAt[i].w*lampHue[i].w*got/float(DUST)*(a1-a0)/h*.022; } }
-  float thin=exp(-.012*(out_-in_)); o_color=vec4(rtsEncodeScene(sum*thin+dust+cRound.rgb*(1.-thin)*.5),1.);
+      for(int j=0;j<DUST;++j){ float x=mid+h*tan(mix(a0,a1,(float(j)+grain)/float(DUST))); vec3 y=cEye.xyz+d*x, l=normalize(y-lampAt[i].xyz); float c=dot(l,lampTo[i].xyz), k=smoothstep(max(lampTo[i].w,.80),mix(max(lampTo[i].w,.80),1.,.75),c)*exp(-.42*length(y-lampAt[i].xyz)); if(k<=.002) continue; vec2 m; float z; ivec2 o; if(tile(i,y,m,z,o)) k*=step(z-.03,far(ivec2(m+.5),o,o+int(cRound.w)-1)); got+=k*smoothstep(.15,.85,speck(y*2.6+vec3(0.,0.,-t*.06))); }
+      dust+=lampHue[i].rgb*lampAt[i].w*lampHue[i].w*got/float(DUST)*(a1-a0)/h*.010; } }
+  o_color=vec4(rtsEncodeScene(sum+dust),1.);
 }
 )";
 };

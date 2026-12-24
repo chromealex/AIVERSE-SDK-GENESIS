@@ -17,9 +17,6 @@ inline double rim(double x) { return x<=kHinge ? kBelly : x<kPointX ? kBelly+(kP
 inline double crown(double x) { static const double z0=roof(kCrown); return x<=kCrown ? 99 : x<kPointX ? z0+(kPointZ-z0)*(x-kCrown)/(kPointX-kCrown) : 0; }
 inline double half(double x, double z) { const double a=((x-kHinge)-(z-kBelly))*.7071, b=((x-kCrown)*7.1+(z-23.1)*4.8)/8.57; return 7.2-.055*(z-kBelly)-std::max({0.,.36*a,.31*b}); }
 }
-/// The hull as CrawlerPlan.h asks for it. nose: the leading face at a height.
-struct Hull { static double low(double x) { return craw::low(x); } static double roof(double x) { return craw::roof(x); } static double half(double x, double z) { return craw::half(x,z); } static double nose(double z) { return craw::kFoot+(craw::kTip-craw::kFoot)*(z-craw::kBelly)/(craw::kTipZ-craw::kBelly); }
-    static constexpr double stern() { return craw::kStern; } static constexpr double tip() { return craw::kTip; } static constexpr double tipZ() { return craw::kTipZ; } static constexpr double peak() { return craw::kPeak; } };
 /// What is seen through the open nose from too far away for the rooms themselves (CrawlerInside.h): walls, two decks, a few lamps.
 inline void hold(Mesh& m) {
     using namespace craw; const Colour w{.13,.055,.03,.2}; const double y=6.0; const auto box=[&](V a, V b, Colour k, Stuff s) { m.block((a+b)*.5,(b-a)*.5,k,s,{1,0,0},{0,1,0},.001); }; m.lit(.25,.25,.8,.3);
