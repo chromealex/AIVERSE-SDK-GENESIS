@@ -135,10 +135,10 @@ void main(){
   else if(s==7){ base*=.8+.4*wide; thin=.45; float line=abs(fract(q.x/6.)-.5)*6.; base*=1.-.3*smoothstep(max(foot,.05),0.,line)*min(.08/foot,1.); }
   n=normalize(n+b); float nl=dot(n,L),nv=clamp(dot(n,v),.03,1.),below,over=above(v_own+n*.5,below),sun=nl>0.||thin>0.?shade(v_own+n*.25,L):0.,up=n.z*.5+.5;
   vec3 diffuse=tStar.rgb*(max(nl,0.)*sun+thin*max(-nl,0.)*sun)*.318+(tSky.rgb*up*over+tCloud.rgb*(1.-up)*below)*(s==0?1.:.9); diffuse+=(tSky.rgb+tCloud.rgb)*.05*mix(1.,over,.6);
-  vec3 warm=vec3(1.,.56,.24),lit=lamps(v_own,n); diffuse+=lit; float lampy=(1.-over)*.7+night; diffuse+=warm*lampy*(s==0?.012:.05);      // lamps along the streets, seen as one soft light
+  vec3 warm=vec3(1.,.56,.24),lit=lamps(v_own,n); diffuse+=lit; float lampy=(1.-over)*.7+night; diffuse+=warm*lampy*(s==0?.014:.075);      // lamps along the streets, seen as one soft light
   vec3 room=shopIn(v_own+n*.06); bool shop=abs(room.x)<5.68&&abs(room.y)<6.18&&room.z>-.02&&room.z<4.4; vec3 indoor=vec3(0.);
   if(shop){ vec3 m=shopTurn(n),l=shopTurn(L); float beam=nl>0.?sunIn(room,l)*shade(v_own+n*.25,L):0.; sun=beam; vec3 day=mix(tSky.rgb,tCloud.rgb,.45);
-    indoor=day*(tSky.r+tSky.g+tSky.b>0.?.16:0.)+warm*.03; diffuse=tStar.rgb*max(nl,0.)*beam*.318+day*(hole(room,m,vec3(5.8,1.5,2.),16.)+hole(room,m,vec3(5.8,-4.4,1.3),4.5)+hole(room,m,vec3(-5.8,0.,2.),12.8))*2.6+indoor+lampAt(vec3(-.3,2.05,1.25)-room,m,.9)+lampAt(vec3(-4.45,-5.3,1.)-room,m,.25); }
+    indoor=day*(tSky.r+tSky.g+tSky.b>0.?.26:0.)+warm*.06; diffuse=tStar.rgb*max(nl,0.)*beam*.318+day*(hole(room,m,vec3(5.8,1.5,2.),16.)+hole(room,m,vec3(5.8,-4.4,1.3),4.5)+hole(room,m,vec3(-5.8,0.,2.),12.8))*3.4+indoor+lampAt(vec3(-.3,2.05,1.25)-room,m,1.5)+lampAt(vec3(2.2,1.4,2.6)-room,m,2.6)+lampAt(vec3(-4.45,-5.3,1.)-room,m,.25); }
   vec3 F0=mix(vec3(.04),base,metal),h=normalize(v+L); float a=max(rough*rough,.01),a2=a*a,nh=max(dot(n,h),0.),D=a2/(3.14159*pow(nh*nh*(a2-1.)+1.,2.)); vec3 F=F0+(1.-F0)*pow(1.-max(dot(h,v),0.),5.); vec3 re=reflect(-v,n); vec3 seen=mix(tCloud.rgb*below,tSky.rgb*1.4*over,smoothstep(-.05-rough*.8,.05+rough*.8,re.z)); seen+=lamps(v_own,re)*.6; if(shop) seen=indoor*1.5+(re.x*SHOP_C+re.y*SHOP_S>.2?tCloud.rgb*.35:vec3(0.));
   vec3 c=base*(1.-metal)*diffuse+seen*(F0+(max(vec3(1.-rough),F0)-F0)*pow(1.-nv,5.))+tStar.rgb*min(D*.25/max(nv,.2),12.)*F*max(nl,0.)*sun+glow*1.3; if(s==6) c=warm*(1.6+2.4*night);
   float way=length(v_scene)*tX.w,left=exp(-way/42000.); c=mix(mix(tCloud.rgb,tSky.rgb,.5),c,left);

@@ -59,7 +59,7 @@ inline double box(double x, double y, double z) { return std::max({x,y,z})<0 ? s
 struct Hole { double a0, a1, o0, o1, z0, z1; };
 inline constexpr Hole kDoor{4,8,-5.3,-3.5,0,2.5}, kWindow{5.3,6.3,-2.2,5.2,.95,3.1}, kBack{-6.3,-5.3,-3.2,3.2,1,3};
 /// Its furniture, as boxes: the bench under the window, the table, shelves, the stove.
-inline constexpr Hole kThings[]={{4.3,5.5,-1.8,5.0,0,.95},{-1.2,.6,-.4,2.4,0,.8},{-5.4,-.5,5.45,6.1,0,3.2},{-5.6,-4.4,-6.0,-4.6,0,1.5}};
+inline constexpr Hole kThings[]={{4.3,5.5,-1.8,5.0,0,.95},{-1.2,.6,-.4,2.4,0,.8},{-5.4,-.5,5.45,6.1,0,3.2},{-5.6,-4.4,-6.0,-4.6,0,1.5},{-2.0,-.4,-6.2,-4.3,0,1.2}};
 inline double within(const Hole& h, double a, double o, double z) { return box(std::fabs(a-(h.a0+h.a1)/2)-(h.a1-h.a0)/2,std::fabs(o-(h.o0+h.o1)/2)-(h.o1-h.o0)/2,std::fabs(z-(h.z0+h.z1)/2)-(h.z1-h.z0)/2); }
 inline double shop(double a, double o, double z) {
     const double shell=box(std::fabs(a)-kShopDeep/2,std::fabs(o)-kShopWide/2,std::fabs(z-kShopTall/2)-kShopTall/2), room=box(std::fabs(a)-kShopDeep/2+kWallThick,std::fabs(o)-kShopWide/2+kWallThick,std::fabs(z-2.05)-2.05), door=within(kDoor,a,o,z);
@@ -113,7 +113,7 @@ inline const Ways& ways() {
         const auto node=[&](V at, int stop=-1, V look={}) { w.nodes.push_back({at,look,stop}); return int(w.nodes.size())-1; }; const auto edge=[&](int a, int b) { w.edges.push_back({a,b}); };
         const auto line=[&](int from, std::initializer_list<V> l) { for (const V& p:l) { const int k=node(p); edge(from,k); from=k; } return from; }; const auto last=[&](int from, V at, int stop, V look) { const int k=node(at,stop,look); edge(from,k); return k; };
         const auto on=[&](double t, double r, const Deck& d, double up=kEye) { return polar(h,t,r,d.z+up); };
-        const int far=node({-420,-2150,330},Out,{0,0,-20}), front=last(far,{70,-600,25},Front,{0,0,-32});
+        const int far=node({-1420,-1080,60},Out,{-120,60,-30}), front=last(far,{70,-600,25},Front,{0,0,-32});
         const int rail=line(front,{{0,-212,d0.z+7}}), street=line(rail,{on(kGate,166,d0)}), terrace=last(street,on(-1.32,164,d0),Terrace,on(-.98,151,d0,4.5));
         const double c=std::cos(kShopAt), s=std::sin(kShopAt), r=shopR(); const auto in=[&](double a, double o, double z) { return V{h.x+c*(r+a)-s*o,h.y+s*(r+a)+c*o,d0.z+z}; };
         const int porch=line(terrace,{in(16,-7,kEye),in(9.5,-4.4,kEye)}); last(line(porch,{in(5.8,-4.4,1.6)}),in(3.0,-4.2,1.65),Workshop,in(-1.8,2.4,1.25));
