@@ -54,7 +54,7 @@ public:
     struct Mark { float x=0, y=0, strength=0; };
 
     bool init(gfx::Device& dev, const CosmosQuality& q={}) {
-        q_=q; const std::string b=kBlock, steps="#define FOG "+std::to_string(q.fog)+"\n#define CLOUD "+std::to_string(q.cloud)+"\n#define BLAST "+std::to_string(q.blast)+"\n#define WAYS "+std::to_string(q.ways)+"\n#define BOOM "+std::to_string(q.boom)+"\n#define STEPS "+std::to_string(q.steps)+"\n#define DUST "+std::to_string(q.dust)+"\n#define DISC "+std::to_string(q.disc)+"\n#define DECK "+std::to_string(q.deck)+"\n#define WAKE "+std::to_string(q.wake)+"\n", noise=kNoise;
+        q_=q; const std::string b=kBlock, steps="#define FOG "+std::to_string(q.fog)+"\n#define CLOUD "+std::to_string(q.cloud)+"\n#define BLAST "+std::to_string(q.blast)+"\n#define WAYS "+std::to_string(q.ways)+"\n#define BOOM "+std::to_string(q.boom)+"\n#define STEPS "+std::to_string(q.steps)+"\n#define DUST "+std::to_string(q.dust)+"\n#define DISC "+std::to_string(q.disc)+"\n#define DECK "+std::to_string(q.deck)+"\n#define WAKE "+std::to_string(q.wake)+"\n#define DUSTY "+std::to_string(q.wake*2/5)+"\n#define PEBBLES "+std::to_string(q.wake>40 ? 18 : 9)+"\n", noise=kNoise;
         const auto golden=[](double g) { return std::to_string(std::uint32_t(std::llround((g-std::floor(g))*4294967296.)))+"u"; }; constexpr double g=1.2207440846057596;
         const std::string even="const uvec3 G=uvec3("+golden(1/g)+","+golden(1/(g*g))+","+golden(1/(g*g*g))+");\n";
         struct Made { Part part; std::string v, f; int textures; gfx::BlendMode blend; bool indexed; const char* name; } all[]{
@@ -442,7 +442,17 @@ R"(    // Melted rock: bright cells between darker skins, the skin closes as it 
 #else
       float flat2=shore;
 #endif
-      if(flat2>.01){ float shore=flat2; vec3 q1=b*95.+3., q2=q1+lb*.45; cl=max(cl,shore*smoothstep(.55,.72,fbm(q1)+fine_(b*830.,830.)*.8)); sh=max(sh,shore*smoothstep(.55,.72,fbm(q2)+fine_(b*830.+lb*2.,830.)*.8)); } c*=1.-.55*sh*(1.-cl)*(1.-lava*.7); vec3 white=mix(vec3(.92,.95,1.),vec3(.80,.62,.46),smoothstep(.1,.6,lava)); c=mix(c,white*(soft*day*.80+.012*soft)+vec3(1.,.28,.07)*lava*.22,cl*.94); }
+      if(flat2>.01){ float shore=flat2; vec3 q1=b*95.+3., q2=q1+lb*.45; cl=max(cl,shore*smoothstep(.55,.72,fbm(q1)+fine_(b*830.,830.)*.8)); sh=max(sh,shore*smoothstep(.55,.72,fbm(q2)+fine_(b*830.+lb*2.,830.)*.8)); } c*=1.-.55*sh*(1.-cl)*(1.-lava*.7); vec3 white=mix(vec3(.92,.95,1.),vec3(.80,.62,.46),smoothstep(.1,.6,lava)); 
+      // Seen whole they have bodies too: heaps on the thick of them, the side away from the Sun in the shade of what stands before it.
+      vec3 body=vec3(1.); if(cl>.02&&lava<.6){ vec3 lt=lb-b*dot(b,lb), w1=(vec3(ns(b*31.),ns(b*31.+7.),ns(b*31.+17.))-.5)*.011; float k1=smoothstep(.011,.0035,foot), k2=smoothstep(.0045,.0014,foot), k3=smoothstep(.0018,.0005,foot);
+        vec3 u0=b+w1, u1=u0+lt*.0045; float e0=ns(u0*47.)*.34+ns(u0*101.+3.)*.26*k1+ns(u0*223.+7.)*.22*k2+ns(u0*487.+1.)*.18*k3, e1=ns(u1*47.)*.34+ns(u1*101.+3.)*.26*k1+ns(u1*223.+7.)*.22*k2+ns(u1*487.+1.)*.18*k3;
+#if DECK
+        float before=sky(normalize(b+lt*.0065),lod*.7), far2=sky(normalize(b+lt*.0150),lod*.7+.6);
+#else
+        float before=cl, far2=cl;
+#endif
+        float thick=smoothstep(.25,.95,cl), lit=clamp(1.-.30*max(before-cl*.75,0.)*thick-.20*max(far2-cl*.65,0.)*thick+(e0-e1)*1.25*thick+.55*(e0-.46)*thick,.42,1.16); body=mix(vec3(.52,.62,.80)*lit,vec3(1.),smoothstep(.30,1.,lit))*mix(.86,1.,thick)*max(lit,.55); }
+      c=mix(c,white*body*(soft*day*.80+.012*soft)+vec3(1.,.28,.07)*lava*.22,cl*.94); }
     float veil=0.;
     // Light of the falling stone on what lies under it.
     if(uAim.w>0.&&uLate.z<0.&&uLate.z>-6.){ float up=uPoint.w*.866, fire=smoothstep(.0175,.0070,up); if(fire>0.){ vec3 A=(uPoint.xyz-n)+uAim.xyz*uPoint.w; float k=dot(A,A); c+=vec3(1.7,.72,.24)*fire*(.35+.65*max(dot(n,A/sqrt(k)),0.))*.000009/(k+.00002)*(.35+dot(c,vec3(.6))); } }
@@ -523,6 +533,8 @@ void main(){ vec3 d=normalize(vD), e=uNear.xyz; T=uBirth.x; lumps_=1.-smoothstep
     static constexpr const char* kFallF=R"(
 in vec3 vD; layout(location=0) out vec4 o;
 float fbm(vec3 p){ return ns(p)*.5+ns(p*2.1+7.)*.27+ns(p*4.3+3.)*.15+ns(p*8.7+11.)*.08; }
+// A stone that flies past the camera, before the great one: where it is and how large (w), in sizes of the great one from its middle; all come from behind and go the way the camera looks.
+vec4 pebble(int i,float T,vec3 v,vec3 W,vec3 e1,vec3 e2){ float k=float(i); vec4 h=fract(sin(vec4(k*12.9+1.,k*78.2+2.,k*37.7+3.,k*93.9+4.))*43758.5453); float t=T+17.6-6.6*(k+.6*h.x)/float(PEBBLES), an=h.y*6.2831853, far=.32+2.7*h.z*h.z; return vec4(v+(e1*cos(an)+e2*sin(an))*far-W*t*(4.+9.*h.w),(.030+.22*pow(h.x,2.5))*(.4+.6*far)); }
 mat3 roll; vec3 cell(vec3 c){ return fract(sin(vec3(dot(c,vec3(127.1,311.7,74.7)),dot(c,vec3(269.5,183.3,246.1)),dot(c,vec3(113.5,271.9,124.6))))*43758.5453); }
 float bowls(vec3 p,float f){ vec3 y=p*f, i=floor(y); float s=0.; for(int k=0;k<8;++k){ vec3 c=i+floor(y-i+.5)-vec3(k&1,(k>>1)&1,k>>2), h=cell(c); float r=.22+.26*h.x, x=length(y-c-.25-.5*h.yzx)/r; s+=smoothstep(1.05,.5,x)*-.55*r+exp(-pow((x-1.08)/.18,2.))*.16*r; } return s/f; }
 float stone(vec3 p,bool all){ p=roll*p; vec3 q=p*vec3(1.,1.24,1.42); float s=length(q); vec3 n=q/max(s,1e-3); float d=s-.88-.42*(ns(n*1.25+3.7)-.5)-.22*(ns(n*2.6+9.)-.5); d+=max(0.,dot(p,vec3(.3,.8,.5))-.50)*.8; d-=bowls(p,1.35)*.8+bowls(p+3.1,3.1)*.7; if(all)d-=bowls(p+7.7,7.5)*.6+.030*(ns(p*9.)-.5)+.014*(ns(p*23.)-.5)+.007*(ns(p*51.)-.5); return d*.62; }
@@ -531,9 +543,19 @@ void main(){ vec3 d=normalize(vD), e=uNear.xyz, l=normalize(-uBall[8].xyz), P=uP
   // How thick the air is about the stone: it glows from a hundred kilometres down.
   float up=D*.866, blaze=T<0.?smoothstep(.0175,.0070,up):0.;
   if(uRock.w>0.){ vec3 v=uRock.xyz; float hit=1e9, m=dot(v,d), q=dot(v,v)-m*m; float a=T*.55+2., b=T*.21; roll=mat3(cos(a),sin(a),0.,-sin(a),cos(a),0.,0.,0.,1.)*mat3(1.,0.,0.,0.,cos(b),sin(b),0.,-sin(b),cos(b));
-    if(m<0.&&q<2.1){ float t=-m-sqrt(2.1-q), end=-m+sqrt(2.1-q), g=1.; for(int i=0;i<STEPS;++i){ g=stone(v+d*t,false); if(g<px*t*.6||t>end)break; t+=max(g,px*t*.5); } if(t<end){ hit=t; vec3 p=v+d*t; float E=max(px*t*1.3,.004); vec2 k=vec2(1.,-1.)*E; vec3 n=normalize(k.xyy*stone(p+k.xyy,true)+k.yyx*stone(p+k.yyx,true)+k.yxy*stone(p+k.yxy,true)+k.xxx*stone(p+k.xxx,true)); float day=max(dot(n,l),0.); for(int i=1;i<7;++i){ float h=.09*float(i)*float(i)*.5+.05; day*=smoothstep(-.02,.05,stone(p+n*.02+l*h,false)+.03*h); }
+    if(m<0.&&q<2.1){ float t=-m-sqrt(2.1-q), end=-m+sqrt(2.1-q), g=1.; for(int i=0;i<STEPS;++i){ g=stone(v+d*t,false); if(g<px*t*.6||t>end)break; t+=max(g,px*t*.5); } if(t<end&&g<max(px*t*3.,.010)){ hit=t; vec3 p=v+d*t; float E=max(px*t*1.3,.004); vec2 k=vec2(1.,-1.)*E; vec3 n=normalize(k.xyy*stone(p+k.xyy,true)+k.yyx*stone(p+k.yyx,true)+k.yxy*stone(p+k.yxy,true)+k.xxx*stone(p+k.xxx,true)); float day=max(dot(n,l),0.); for(int i=1;i<7;++i){ float h=.09*float(i)*float(i)*.5+.05; day*=smoothstep(-.02,.05,stone(p+n*.02+l*h,false)+.03*h); }
         vec3 y=roll*p; vec3 rock=mix(vec3(.060,.055,.050),vec3(.17,.150,.130),fbm(y*2.3))*(.75+.5*ns(y*19.)); al=1.; c=rock*(day*3.1+vec3(.030,.045,.075)*(.3+.7*max(dot(n,-P),0.)));
         float ahead=dot(n,-W); float melt=.02+.62*smoothstep(-.35,.95,ahead)+.9*(ns(y*4.)-.45)+.5*(ns(y*13.)-.5); c=mix(c,c*.35,blaze)+hotly(clamp(blaze*melt,0.,.72))*blaze*1.1; } } 
+    // The small ones before it, each a lump of its own that turns: the nearest that is hit.
+    if(uAim.w>1.&&T<-6.){ vec3 e1=normalize(cross(W,vec3(.3,.2,.9))), e2=cross(W,e1); for(int i=0;i<PEBBLES;++i){ vec4 b=pebble(i,T,v,W,e1,e2); vec3 g=v-b.xyz; float mb=dot(g,d), qb=dot(g,g)-mb*mb, R=b.w; if(mb>0.||qb>R*R*1.7||-mb-R>hit)continue;
+        float t=-mb-sqrt(max(R*R*1.7-qb,0.)), wa=T*(1.5+float(i&3))+float(i); mat3 M=mat3(cos(wa),sin(wa),0.,-sin(wa),cos(wa),0.,0.,0.,1.); bool on=false; vec3 y; for(int n=0;n<14;++n){ y=M*((g+d*t)/R); float s=length(y*vec3(1.,1.25,1.5)); vec3 u=y+float(i)*7.; float D_=s-.80-.55*(ns(u*1.6)-.5)-.20*(ns(u*4.1)-.5); if(D_<.02){ on=true; break; } t+=D_*R*.6; if(t>-mb+R*1.3)break; }
+        if(!on||t<0.||t>hit)continue; hit=t; vec3 k=vec3(.05,0.,0.); vec3 u=y+float(i)*7.; float f0=ns(u*1.6)*.55+ns(u*4.1)*.2+ns(u*11.)*.05; vec3 n=normalize(y*vec3(1.,1.56,2.25)/max(length(y*vec3(1.,1.25,1.5)),.1)-(vec3(ns((u+k.xyy)*1.6)*.55+ns((u+k.xyy)*4.1)*.2+ns((u+k.xyy)*11.)*.05,ns((u+k.yxy)*1.6)*.55+ns((u+k.yxy)*4.1)*.2+ns((u+k.yxy)*11.)*.05,ns((u+k.yyx)*1.6)*.55+ns((u+k.yyx)*4.1)*.2+ns((u+k.yyx)*11.)*.05)-f0)/.05); n=transpose(M)*n;
+        c=mix(vec3(.060,.055,.050),vec3(.17,.150,.130),ns(u*3.))*(max(dot(n,l),0.)*3.1+vec3(.030,.045,.075)*(.3+.7*max(dot(n,-P),0.))); al=1.; } }
+    // Dust that streams off it out in space, seen by the light of the Sun: thin, torn, longer behind it than it is wide.
+    if(uAim.w>1.){ float mw=dot(v,W), dw=dot(d,W); vec3 vp=v-W*mw, dp=d-W*dw; float aa=max(dot(dp,dp),1e-5), bb=dot(vp,dp), cc=dot(vp,vp)-16., disc=bb*bb-aa*cc; if(disc>0.){ disc=sqrt(disc); float t0=(-bb-disc)/aa, t1=(-bb+disc)/aa, s0=(-1.2-mw)/dw, s1=(30.-mw)/dw; t0=max(max(t0,min(s0,s1)),0.); t1=min(min(t1,max(s0,s1)),hit);
+      if(t1>t0){ vec3 e1=normalize(cross(W,vec3(.3,.2,.9))), e2=cross(W,e1); float s=(t1-t0)/float(DUSTY), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), A=1.; vec3 L=vec3(0.); float g=dot(d,l), phase=.55+.9*pow(max(g,0.),4.);
+        for(int i=0;i<DUSTY;++i){ vec3 p=v+d*(t0+(float(i)+j)*s); float a=dot(p,W), r=length(p-W*a), run=a-T*2.6; vec3 u=vec3(dot(p,e1),dot(p,e2),run*.34); u.xy+=(vec2(ns(u*.7+4.),ns(u*.7+21.))-.5)*(.6+.12*max(a,0.)); float n=ns(u*1.1)*.5+ns(u*2.6+7.)*.3+ns(u*5.9+3.)*.2, rw=1.05+.42*sqrt(max(a,0.)); float de=smoothstep(1.25,.25,r/rw+(n-.5)*1.7)*smoothstep(-1.1,.4,a)*smoothstep(30.,6.,a)*smoothstep(.36,.66,n)*(uAim.w-1.); if(de<.004)continue; float a_=1.-exp(-de*s*.34); L+=A*a_*vec3(.33,.285,.235)*phase*(.55+.9*n); A*=1.-a_*.8; }
+        c=L+c*A; al=1.-(1.-al)*A; } } }
     // The air before it is squeezed into a hood that shines; fire, melted rock and smoke stream off the stone and roll up behind it. Lengths in radii of the stone, along: how far behind it.
     if(blaze>0.){ float mw=dot(v,W), dw=dot(d,W); vec3 vp=v-W*mw, dp=d-W*dw; float aa=max(dot(dp,dp),1e-5), bb=dot(vp,dp), wide=4.6, cc=dot(vp,vp)-wide*wide, disc=bb*bb-aa*cc, back=min((.0245/.866-D)/uRock.w,34.); if(disc>0.&&back>0.){ disc=sqrt(disc); float t0=(-bb-disc)/aa, t1=(-bb+disc)/aa, s0=(-1.7-mw)/dw, s1=(back-mw)/dw; t0=max(max(t0,min(s0,s1)),0.); t1=min(min(t1,max(s0,s1)),floor_/uRock.w); if(al>.5)t1=min(t1,hit);
       if(t1>t0){ vec3 e1=normalize(cross(W,vec3(.3,.2,.9))), e2=cross(W,e1), L=vec3(0.); float s=(t1-t0)/float(WAKE), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), A=1., grow=smoothstep(0.,.8,blaze);
@@ -564,7 +586,11 @@ void main(){ vec3 d=normalize(vD), e=uNear.xyz, l=normalize(-uBall[8].xyz), P=uP
 out vec2 vQ; out vec3 vC;
 uint mixed(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; return x^x>>16; } float part(uint x){ return float(x>>8)/16777216.; }
 void main(){ uint h=mixed(uint(gl_InstanceID)+517u); vec4 a,b; for(int i=0;i<4;++i){ a[i]=part(h); h=mixed(h+1u); b[i]=part(h); h=mixed(h+1u); }
+  // Above 4.5: dust and grit out in space overtake the camera from behind, thicker till the great stone has come past.
   // Splinters and drops of melt the air tears off the falling stone: they stay behind it, spread and go out.
+  if(uFall.w>4.5){ vec3 W=uAim.xyz, e1=normalize(cross(W,vec3(.3,.2,.9))), e2=cross(W,e1); float T=uLate.z, unit_=uRock.w*uBall[8].w, pace=2.5+7.*b.x*b.x, wide=mix(1.2,5.5,sqrt(a.y)), an=a.z*6.2831853, x=mod(a.x*34.+T*pace,34.)-9.; vec3 w[2]; for(int n=0;n<2;++n) w[n]=((e1*cos(an)+e2*sin(an))*wide-W*(x-(n==0?0.:.016*pace)))*unit_;
+    float z=-dot(w[0],uBack.xyz), y=-dot(w[1],uBack.xyz), k=uFall.z*smoothstep(25.,14.,x)*step(b.z,.10+.42*uFall.z)*(.16+2.6*pow(b.w,7.)); vec3 q=uRock.xyz+w[0]/unit_; if(k<.004||min(z,y)<unit_*.35||dot(q,q)<1.1){ gl_Position=vec4(0.,0.,-2.,1.); vQ=vec2(0.); vC=vec3(0.); return; }
+    vec4 A=seat(w[0]), C=seat(w[1]); vec2 side=vec2(uRight.w/uUp.w,1.), P=A.xy/A.w*side, Q=C.xy/C.w*side, g=P-Q; float l=length(g), thin=.8*uView.w/uUp.w, s=unit_*(.0035+.022*pow(b.y,7.))/z/uUp.w; k*=mix(.25,1.,min(s/thin,1.)); s=clamp(s,thin,.006); k*=clamp(6.*s/(l+6.*s),.12,1.); g=l>1e-6?g/l:vec2(1.,0.); vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vQ=c*2.; P=(P+Q)*.5+g*c.x*(l*.5+2.*s)+vec2(-g.y,g.x)*c.y*2.*s; vC=mix(vec3(.62,.54,.45),vec3(.42,.43,.46),b.y)*k*.8*uSky.w; gl_Position=vec4(P/side,0.,1.); return; }
   if(uFall.w>3.5){ vec3 W=uAim.xyz, e1=normalize(cross(W,vec3(.3,.2,.9))), e2=cross(W,e1); float T=uLate.z, pace=.55+1.1*b.x, life=fract(a.x+T*pace), an=a.z*6.2831853, big=pow(b.w,9.), len=(5.+22.*a.y)*(1.-.35*big), p1=0.; vec3 w[2]; float far=1.; for(int n=0;n<2;++n){ float u=clamp(life-(n==0?0.:.030+.02*b.z),0.,1.), go=u*(.35+.65*u), r=.55+.45*a.w+u*(.5+2.6*b.y*b.y)+.25*sin(u*(9.+9.*b.z)+an*3.)*u; vec3 p=W*(-.45+len*go)+(e1*cos(an+u*.8*(b.z-.5))+e2*sin(an+u*.8*(b.z-.5)))*r; w[n]=(p-uRock.xyz)*uRock.w*uBall[8].w; }
     float z=-dot(w[0],uBack.xyz), y=-dot(w[1],uBack.xyz), k=uFall.z*smoothstep(0.,.06,life)*pow(1.-life,1.4)*step(a.w*.3+b.z*.7,.75)*(.35+3.*big), unit_=uRock.w*uBall[8].w; if(k<.004||min(z,y)<unit_*.5||(gl_InstanceID&3)==3){ gl_Position=vec4(0.,0.,-2.,1.); vQ=vec2(0.); vC=vec3(0.); return; }
     vec4 A=seat(w[0]), C=seat(w[1]); vec2 side=vec2(uRight.w/uUp.w,1.), P=A.xy/A.w*side, Q=C.xy/C.w*side, g=P-Q; float l=length(g), s=max(unit_*(.010+.022*b.y+.085*big)*(1.-.6*life)/z/uUp.w,.75*uView.w/uUp.w); g=l>1e-6?g/l:vec2(1.,0.); vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vQ=c*2.; P=(P+Q)*.5+g*c.x*(l*.5+2.*s)+vec2(-g.y,g.x)*c.y*2.*s; vC=mix(vec3(1.9,1.35,.75),vec3(1.5,.36,.07),smoothstep(.05,.55,life))*k*.75*uSky.w; gl_Position=vec4(P/side,0.,1.); return; }
