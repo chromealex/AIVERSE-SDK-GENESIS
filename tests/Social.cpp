@@ -142,7 +142,7 @@ void year(const Spec& earth) {
 }
 
 void rut(const Spec& earth) {
-    const auto& so=wildSpecies(earth,{})[0].social;
+    const auto so=wildSpecies(earth,{})[0].social;   // a copy: the list of species is gone after this line
     const float phase=float(so.matingStart+so.matingLength/4)*.001f;
     // Spectating: the top males of a herd spar now and then.
     auto w=at(earth,phase,27);
