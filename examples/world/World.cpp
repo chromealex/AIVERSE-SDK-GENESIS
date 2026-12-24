@@ -2735,7 +2735,7 @@ EMSCRIPTEN_KEEPALIVE int world_deck(int body, int stop) { return app->aboard(bod
 /// [there (2: on the way to the opening), stop passed, goal or -1, metres from the opening, m/s, metres to the middle of the station]
 /// Inside the Death Star: how many places are in sight to go to, then for each its stop, 1 behind the lift, x and y in shares of the page, metres.
 EMSCRIPTEN_KEEPALIVE const float* world_deck_signs() {
-    static std::vector<float> o; o.assign(1,0); const auto& way=app->deck_; if (!app->rooms) return o.data(); const auto t=way.axes(); const auto& c=app->camera; const double k=std::tan(c.fovY*.5), wide=double(app->dev->framebufferWidth())/app->dev->framebufferHeight();
+    static std::vector<float> o; o.assign(1,0); const auto& way=app->deck_; if (!app->rooms) return o.data(); const auto t=way.axes(); const auto& c=app->camera; const double k=std::tan(c.fovY*.5), wide=double(app->device()->framebufferWidth())/app->device()->framebufferHeight();
     for (const auto& s:way.signs()) { const Vec d=s.at-way.eye(); const double z=-dot(d,t.back); if (z<=.1) continue; const float x=float(.5+.5*(dot(d,t.right)/(z*k*wide)+c.lensShift.x)), y=float(.5-.5*(dot(d,t.up)/(z*k)+c.lensShift.y)); if (x<0 || x>1 || y<0 || y>1) continue; ++o[0]; o.insert(o.end(),{float(s.stop),s.lift ? 1.f : 0.f,x,y,float(length(d))}); }
     return o.data();
 }
