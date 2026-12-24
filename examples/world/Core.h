@@ -47,16 +47,16 @@ inline constexpr const char* kCoreLook=R"(
 bool inHall(vec3 p){ return dPlan.x>1.5&&!(p.x<33.9&&length(p.yz-vec2(4.,0.))<9.6); }
 // Lights of rooms behind a wall: w in metres, size of a cell, how many are lit; far away they melt into one glow.
 vec3 rooms(vec2 w,vec2 size,vec2 lit,float px,int seed,float many){ vec2 c=w/size, i=floor(c), f=(c-i-.5)*size; float h=dLuck(int(i.x),int(i.y),seed), k=dLuck(int(i.x)/5,int(i.y)/3,seed+7); return h*.6+k*.4>1.-many?mix(WARM,COOL,step(.5,fract(h*37.)))*mark(max(abs(f.x)-lit.x,abs(f.y)-lit.y)+min(lit.x,lit.y),min(lit.x,lit.y),px)*(.6+.8*fract(h*91.)):vec3(0.); }
-Look lookAt(vec3 p,vec3 n,float px){
+Look wallAt(vec3 p,vec3 n,float px){
   Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.05; m.sharp=22.; vec3 a=abs(n); bool floor_=n.y>.8, wall=a.y<.6;
   if(dPlan.x>1.5&&p.x<30.&&p.z>7.6&&lift(vec3(10.95-p.z,p.y,p.x-20.),vec3(-n.z,n.y,n.x),px,m)) return m;
   if(inHall(p)){                                                                    // ---- the hall of the reactor
     vec3 c=vec3(p.x-8000.,p.yz); float L=length(c), h=length(c.xz), t=atan(c.z,c.x)*.15915494; m.sheen=.14; m.sharp=30.;
     if(L<1352.){ float b=asin(clamp(c.y/L,-1.,1.)); vec2 u=vec2(t*96.,b*30.), f=abs(fract(u)-.5); float g=smoothstep(.48,.40,f.x)*smoothstep(.48,.41,f.y), pulse=.86+.14*sin(dSize.z*1.1+b*9.)+.08*sin(dSize.z*2.3+t*31.); float boil=haze2(vec2(t*96.+dSize.z*.2,b*22.-dSize.z*.35),67)*.55+haze2(vec2(t*384.-dSize.z*.5,b*88.+dSize.z*.3),68)*.45; m.color=vec3(.02); m.shine=mix(CORE,vec3(1.),smoothstep(.45,.8,boil)*.7)*(.05+g*(.45+1.5*boil*boil))*pulse*3.*(.45+.55*smoothstep(1.4,.2,abs(b))); return m; }
-    vec2 w=vec2(L>7600.?t*50265.48:t*6.2831853*max(h,300.),p.y); vec2 k=plates(w,vec2(212.,142.),px,41), k2=plates(w+5.,vec2(26.18,16.),px,43), k3=plates(w,vec2(6.545,4.),px,44); m.color=vec3(.21,.225,.25)*(1.+k.x*.5+k2.x*.3+k3.x*.2)*(1.-.5*max(k.y,max(k2.y,k3.y)*.8));
+    vec2 w=vec2(L>7600.?t*50265.48:t*6.2831853*max(h,300.),p.y); vec2 k=plates(w,vec2(212.,142.),px,41), k2=plates(w+5.,vec2(26.18,16.),px,43), k3=plates(w,vec2(6.545,4.),px,44); m.color=vec3(.135,.145,.158)*(1.+k.x*.7+k2.x*.3+k3.x*.2)*(1.-.5*max(k.y,max(k2.y,k3.y)*.8));
     if(p.x<60.&&abs(p.z)<31.5&&abs(p.y+14.)<77.){                                    // the gate and its balcony
-      vec2 q=floor_?p.xz:a.x>.5?p.zy:p.xy; vec2 g=plates(q,vec2(3.,1.75),px,46); m.color=vec3(.27,.285,.30)*(1.+.3*g.x)*(1.-.45*g.y); m.sheen=.25;
-      if(floor_&&p.y>-.02&&p.y<.1&&p.x>28.){ m.color=vec3(.075); m.gloss=.30; vec2 e=vec2(abs(every(p.x,2.)),abs(every(p.z,2.))); m.color*=1.-.5*mark(min(e.x,e.y),.012,px); float z=abs(p.z), o=max(p.x-52.,max((p.x+z)*.7071-46.,z-20.)); m.shine=COOL*mark(abs(o+.75),.035,px)*1.5; return m; }
+      vec2 q=floor_?p.xz:a.x>.5?p.zy:p.xy; vec2 g=plates(q,vec2(3.,1.75),px,46); m.color=vec3(.19,.198,.205)*(1.+.45*g.x)*(1.-.6*g.y); if(!floor_) later(q,vec2(3.,1.75),58,.8); m.sheen=.25;
+      if(floor_&&p.y>-.02&&p.y<.1&&p.x>28.){ m.color=vec3(.045); m.gloss=.42; vec2 e=vec2(abs(every(p.x,2.)),abs(every(p.z,2.))); m.color*=1.-.5*mark(min(e.x,e.y),.012,px); float z=abs(p.z), o=max(p.x-52.,max((p.x+z)*.7071-46.,z-20.)); m.shine=COOL*mark(abs(o+.75),.035,px)*1.5; return m; }
       if(p.y>.02&&p.y<1.2&&p.x>44.&&abs(p.z)>8.&&abs(p.z)<11.8&&p.x<46.2){ vec2 e=q*9., i=floor(e), f=abs(e-i-.5); float r=dLuck(int(i.x),int(i.y),47); m.color=vec3(.12); if(r>.55&&(floor_||n.x<-.5)) m.shine=(r>.93?vec3(1.,.2,.1):r>.78?WARM:COOL)*mark((max(f.x,f.y)-.33)/9.,.01,px)*1.3; return m; }
       if(p.y>-.1&&p.y<1.2&&p.x>33.&&wall){ m.color=vec3(.42); return m; }
       if(wall&&p.x>-1.&&p.y<0.&&p.x>33.){ m.shine=COOL*mark(abs(p.y+.7)-.08,.02,px)*1.6; return m; }
@@ -72,17 +72,19 @@ Look lookAt(vec3 p,vec3 n,float px){
     float ring=mark(max(f-.35,abs(r-8.1)-.25),.12,px)*step(.7,-dot(n,vec3(0.,p.y-4.,p.z)/max(r,.01))); m.shine=COOL*mix(ring*2.6,.12,rush);
     float line=mark(abs(g-.30)*9.,.09,px)*step(8.6,r); m.shine+=COOL*line*2.2*mix(step(abs(every(e,4.)),1.55),.78,rush); return m; }
   return m; }
+// With the wear of years on it.
+Look lookAt(vec3 p,vec3 n,float px){ gOn=vec2(1e9); gMuch=0.; Look m=wallAt(p,n,px); bool in_=dPlan.x>1.5&&p.x>60.; finish(m,p,n,px,p.y,311,1.,in_?.009:.6); return m; }
 // Light of the lamps on a wall. s: whether shadows are asked for.
 vec3 lightAt(vec3 p,vec3 n,bool s){
   float a=s?open(p,n):.8; vec3 q=p+n*(.03+gNear);
   if(dPlan.x>1.5&&p.z>7.9&&abs(p.x-20.)<3.&&p.y<3.&&p.z<14.) return liftLight(vec3(10.95-p.z,p.y,p.x-20.),vec3(-n.z,n.y,n.x));
   if(inHall(p)){ vec3 c=vec3(p.x-8000.,p.yz); float d=length(c); vec3 v=-c/d; float sh=s&&d>1360.?shade(q+n*(p.x<60.?.2:2.),v,min(d-1362.,420.),5.):1., near=2009./max(d,1333.); gTo=v; gLit=CORE*2.*sh*max(near,.42);
-    vec3 L=CORE*(1.9*max(dot(n,v),0.)*sh*(.12+1.05*near*near)+.02*a)+COOL*.03*a*(.6+.4*n.y); if(p.x<70.&&p.x>28.&&abs(p.z)<32.){ vec3 u=vec3(35.5,8.5,(p.z<0.?-1.:1.)*7.)-p; float r=dot(u,u); L+=COOL*1.1*max(dot(n,u/sqrt(r)),0.)*60./(r+60.)*a; } return L; }
+    vec3 L=CORE*(1.9*max(dot(n,v),0.)*sh*(.045+1.05*near*near)+.012*a)+COOL*.03*a*(.6+.4*n.y); if(p.x<70.&&p.x>28.&&abs(p.z)<32.){ vec3 u=vec3(35.5,8.5,(p.z<0.?-1.:1.)*7.)-p; float r=dot(u,u); L+=COOL*1.1*max(dot(n,u/sqrt(r)),0.)*60./(r+60.)*a; } return L; }
   { float e=dPlan.x>1.5?p.x:dPlan.x>.5?p.x:p.x-264.; float x=every(e,24.); vec3 v=vec3(-x,4.-p.y,-p.z); float d=length(v); gTo=v/max(d,.1); gLit=COOL*2./(1.+x*x*.1)*(1.-dEye.w); return COOL*a*mix(.09+3.5/(1.+x*x*.22)*max(.25+.75*dot(n,v/max(d,.1)),0.)*.34,.55,dEye.w); }
   }
 vec3 along(vec3 p,vec3 n){ vec3 a=abs(n); return dPlan.x>1.5&&p.x>60.?normalize(vec3(-p.z,0.,p.x-8000.)+1e-4):a.x>a.y&&a.x>a.z?vec3(0.,0.,1.):vec3(1.,0.,0.); }
 // The haze: its colour, and how far one sees in it.
-vec4 air(vec3 e){ return dPlan.x>1.5?vec4(CORE*.034,mix(420.,17000.,smoothstep(-160.,20.,e.x))):vec4(COOL*.10,420.); }
+vec4 air(vec3 e){ return dPlan.x>1.5?vec4(CORE*.020,mix(420.,17000.,smoothstep(-160.,20.,e.x))):vec4(COOL*.10,420.); }
 vec3 rays(vec3 e,vec3 d,float t){ if(dPlan.x<1.5) return vec3(0.); vec3 o=vec3(8000.,0.,0.)-e; float b=dot(o,d), m=length(d*max(b,0.)-o); return CORE*(.25*exp(-max(m-1333.,0.)/420.)+.09*exp(-max(m-1333.,0.)/1700.))*step(0.,b)*smoothstep(-200.,400.,t-b+1333.); }
 )";
 } // namespace genesis::world

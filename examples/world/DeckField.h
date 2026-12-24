@@ -1,7 +1,6 @@
 #pragma once
-// The rooms inside the Death Star (docs/film-planets.md): a hangar behind an opening in the floor of the great trench, a corridor, a shaft with a bridge, a tunnel
-// of seventy-seven kilometres, the hall of the reactor in the middle. One text for the processor and the card, as in InsideField.h: nobody walks through a wall
-// that is drawn. No models and no textures: all of it is this field and the paint of DeckLayer.h.
+// The rooms inside the Death Star (docs/film-planets.md): what all nine levels have in common. One text for the processor and the card, as in InsideField.h: nobody
+// walks through a wall that is drawn. No models and no textures: all of it is this field and the paint of DeckLayer.h.
 //
 // Metres. x: from the opening to the middle of the station, y: up along its axis, which is what "down" is in there, z: to the right.
 // dPlan.x is the room: 0 counts x from the opening, 1 from a frame of the tunnel far from both ends, 2 from the middle of the station.
