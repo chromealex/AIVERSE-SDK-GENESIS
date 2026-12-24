@@ -196,7 +196,7 @@ void main(){ vec3 d=lensRay(vUv), n, A, T; float along=lensAlong(d), g=meets(d,n
     if(R>0.){ vec3 l=fEast.xyz*(-p.x)+fNorth.xyz*(-p.y)-fUp.xyz*z; float s2=dot(l,l)+R*R*.4, in_=smoothstep(fNorth.w*1.35,fNorth.w*.9,length(p))*smoothstep(fBurn.y+15.,fBurn.y-25.,z); l=normalize(l); E1+=vec3(1.,.27,.05)*.85*R*R/s2*max(dot(n,l)+.12,0.)*max(-dot(l,fUp.xyz)+.25,0.)*in_; }
     float H=fBurn.x*burst; if(H>1.){ vec3 l=fEast.xyz*(fMore.x-p.x)+fNorth.xyz*(fMore.y-p.y)+fUp.xyz*(H*.45-z); float s2=dot(l,l), out_=smoothstep(fNorth.w*.8,fNorth.w*1.3,length(p)), seen_=mix(1.,R>0.?clamp((H-fBurn.y)/H,0.,1.)+.10:1.,out_); E1+=vec3(1.,.30,.06)*1.3*H*H*.5/(s2+H*H*.08)*max(dot(n,normalize(l))*.9+.1,0.)*seen_; }
     if(fVent.w>0.){ vec3 l=fEast.xyz*(fVent.x-p.x)+fNorth.xyz*(fVent.y-p.y)+fUp.xyz*(fVent.z+fVent.w*.6-z); E1+=vec3(1.,.30,.06)*1.2*fVent.w*fVent.w/(dot(l,l)+fVent.w*fVent.w*.2)*max(dot(n,normalize(l))*.9+.1,0.); }
-    vec3 rock=clamp(texture(tex2,vUv).rgb,0.,.6); f+=vec4(E1*2.5*rock*(1.-f.a),0.);      // an eye used to the dark sees more of it than the scene's exposure gives
+    vec3 rock=clamp(texture(tex2,vUv).rgb,0.,.6); f+=vec4(E1*mix(2.5,.6,smoothstep(-.05,.15,mu))*rock*(1.-f.a),0.);      // an eye used to the dark sees more of it than the scene's exposure gives
     c+=f*(1.-c.a); if(hit>1e29) hit=g; }
   c*=fMore.w; if(c.a<.002&&max(c.r,c.g)<.0006) discard; airThrough(d,hit,A,T); gl_FragDepth=lensDepth(hit*(1.-4e-3)-.01,along); o=vec4(rtsEncodeScene(c.rgb*T+A*c.a),c.a); }
 )";
