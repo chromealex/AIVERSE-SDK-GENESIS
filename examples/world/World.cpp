@@ -1505,6 +1505,7 @@ public:
     bool hasRooms(int body) const { return station && body>=0 && station->body()==body; }
     // ---- the glacier of the planet Mann (Rime.h): behind a mist the place takes over from the planet, over the ice, down a hole and to the brine under it
     rime::Way ice_; std::unique_ptr<RimeLayer> glacier; bool glacierBroken=false; int iceOf=-1; double white_=0; struct Trip { bool on=false; int body=0, stop=0; double waited=0; } down_;
+    static constexpr double kIceFrom=1500; bool nearIce_=true; Vec iceAt_{0,1,0};      // lower than that over any place of the planet its glacier begins; not again before one has been higher; where the planet was left
     bool hasGlacier(int body) const { return body>=0 && std::size_t(body)<space.bodies.size() && space.bodies[std::size_t(body)].id=="film-mann"; }
     /// Where the planet is left for it: at its latitude, there where the Sun stands 17 degrees high in the morning.
     Vec glacierAt(int body) const {
@@ -1528,11 +1529,25 @@ public:
             if (glacier->ready(*dev)) {
                 if (altitude>6000) { if (course.moving()) down_.waited=0; else if (down_.waited>20) down_.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
                 if (white_<=0) { ice_.enter(); ice_.leave(); } white_+=dt*.9;
-                if (white_>=1) { white_=1; hold(); ice_.enter(); ice_.to(rime::Stop(down_.stop)); down_.on=false; }
+                if (white_>=1) { white_=1; hold(); iceAt_=glacierAt(down_.body); ice_.enter(); ice_.to(rime::Stop(down_.stop)); down_.on=false; }
             }
             return;
         }
-        if (ice_.on()) { ice_.step(dt); dirty=true; if (ice_.out()) { ice_.leave(); lastBody=-1; } } else if (white_>0) { white_=std::max(0.,white_-dt*.8); dirty=true; }
+        if (ice_.on()) { ice_.step(dt); dirty=true; if (ice_.out()) offIce(); return; }
+        // By hand, or at the end of a flight: low over any place the mist closes, and the glacier is there.
+        const bool low=hasGlacier(near) && !down_.on && !glacierBroken && aged<0 && !course.flying() && pose_.body==near && frames>2 && !dive.on() && !foot.on(); if (low && altitude>kIceFrom*1.07) nearIce_=true;
+        if (low && nearIce_ && altitude<kIceFrom && glacier->ready(*dev)) {
+            if (white_<=0) { ice_.enter(); ice_.leave(); } white_+=dt*1.6; dirty=true;
+            if (white_>=1) {
+                const auto& b=space.bodies[std::size_t(near)]; const double high=altitude; iceOf=near; iceAt_=normalize(pose_.eye); const Vec east=normalize(cross(Vec{0,1,0},iceAt_)), south=cross(east,iceAt_), to=pose_.look.z*-1;
+                white_=1; hold(); ice_.enter(planet::latitude(iceAt_),planet::longitude(iceAt_),b.radius,high,std::atan2(dot(to,south),dot(to,east)),std::asin(clampd(dot(to,iceAt_),-1,1)));
+            }
+        } else if (white_>0) { white_=std::max(0.,white_-dt*.8); dirty=true; }
+    }
+    /// Out of the mist above the glacier: over the planet again, as far to the side as one has flown.
+    void offIce() {
+        const Vec east=normalize(cross(Vec{0,1,0},iceAt_)), south=cross(east,iceAt_); const auto [x,z]=ice_.gone(); const Vec at=normalize(iceAt_*space.bodies[std::size_t(iceOf)].radius+east*x+south*z);
+        const double heading=ice_.heading()+kPi/2; ice_.leave(); lastBody=-1; nearIce_=false; go(iceOf,Spot{at,4400,heading,1.02},false); white_=1;
     }
     /// Axes of the rooms on the body, x down to its middle, and how far the opening is from there.
     struct Hatch { Vec in, up, right; double radius; };
