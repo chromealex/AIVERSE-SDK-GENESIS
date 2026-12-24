@@ -35,7 +35,7 @@ def main():
     assert mann["dayHours"] == 134 and mann["numbers"]["climate"] == "frozen" and mann["numbers"]["surfaceC"] < -40
     assert edmunds["numbers"]["climate"] == "temperate" and 5 < edmunds["numbers"]["surfaceC"] < 30
     # The camp on Edmunds: world_verdure looks at the ground there. The page tells the rain of the numbers; a stage for every year of its slider.
-    assert set(edmunds["camp"]) == {"lat", "lon", "turn"} and f"'{edmunds['numbers']['rainMm']} мм'" in text
+    assert set(edmunds["camp"]) == {"lat", "lon", "turn", "kind", "place"} and f"'{edmunds['numbers']['rainMm']} мм'" in text
     ends = [int(n) for n in re.findall(r"\[(\d+), '", re.search(r"const STAGES = (.*)", text).group(1))]
     assert ends == sorted(ends) and ends[-1] > int(re.search(r'type="range" min="0" max="(\d+)"', text).group(1)), ends
     # The speed told on the page: a wave an hour, so many round the planet.
