@@ -138,7 +138,8 @@ private:
             const double edge=std::min(in/.4,1.), age=years_-(k<1 ? 1 : k/.45), full=ramp(-.2,1.5,age)*(.92-.25*cloud(x/5,y/5,11)), row=std::fabs(u/kBed-std::floor(u/kBed)-.5)*2;       // 0 in the middle of a bed
             const double sharp=ramp(.8,.3,step), bed=sharp*ramp(.72,.52,row)+(1-sharp)*.78; o.crop=std::max(o.crop,edge*full*bed); o.furrow=1-edge*(1-bed); o.grass*=1-edge; o.crust*=1-edge; o.lichen*=1-edge; o.moss*=1-edge; return; }
     }
-    void paint(const Life& l, double x, double y, double step, Cover& c) const {
+    void paint(Life l, double x, double y, double step, Cover& c) const {
+        if (c.shoal) { const double dry=1-c.shoal/255.; l.crust*=dry; l.lichen*=dry; l.moss*=dry; l.grass*=dry; }        // a flood takes what roots on the bars of a river
         if (l.crust+l.moss+l.grass+l.crop<=.003 && l.furrow>=1) return;
         const auto lin=[](std::uint8_t b) { const double q=b/255.; return q*q; }; double k[3]={lin(c.color[0]),lin(c.color[1]),lin(c.color[2])};
         const double bare=1-c.snow/255., tone=.82+.36*(cloud(x/1.7,y/1.7,21)*ramp(2,.5,step)+.5*(1-ramp(2,.5,step))), rock=c.rock/255.;
