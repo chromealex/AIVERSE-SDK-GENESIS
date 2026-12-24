@@ -108,7 +108,7 @@ function other(q, infos, epoch = 0) {
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
-    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.camp) b.camp = p.camp; if (p.sandworm) b.sandworm = p.sandworm; if (p.pillar) b.pillar = p.pillar;
+    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.camp) b.camp = p.camp; if (p.sandworm) b.sandworm = p.sandworm; if (p.ridger) b.ridger = p.ridger; if (p.pillar) b.pillar = p.pillar;
     if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2, p.rings.bright); }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
     else b.pole = [...poleOf(lean(n, lean(to, aside, (p.season ?? drawn(p.id + ' season')) * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
@@ -137,7 +137,7 @@ const DUST = { miePermille: 8890, mieHeightM: 11500, mieTint: [1010, 873, 726], 
 const known = (b, g) => { b.photo = !!g.photo; b.mapped = g.color === 'measured'; b.sea = g.sea === 'water'; if (g.shallowM) b.shallow = g.shallowM; if (g.stormVeil) b.veil = g.stormVeil; b.gravity = (g.gravityG || 1) * 9.80665; b.pressure = g.pressurePa; b.day = g.dayHours; b.locked = !!g.locked; b.middleC = g.surfaceC; if (g.warmC) { b.coldC = g.warmC[0]; b.hotC = g.warmC[1]; } b.rain = g.rainMm; b.canopy = g.plants && g.plants.canopy || undefined; b.mat = !!(g.plants && g.plants.ground && g.plants.ground.habit === 'mat'); if (g.air) b.air = { ...g.air, ozone: g.stage === 'animals', hotC: g.surfaceC }; if (g.clouds) b.clouds = g.clouds; else if (g.pressurePa > 100 && g.shares && g.shares.cloud > .02) { const k = (g.air && g.air.rayleighHeightM || 8000) / 8000; b.clouds = { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3, ...(b.id === 'venus' ? { windMS: -100, cells: 0 } : {}) }; }      // maps made before the clouds had a thickness; the sky of Venus goes west as a whole, measured by its probes
   if (g.glow) b.glow = g.glow;      // what lives there gives light at night (docs/film-planets.md)
   if (g.isles) b.isles = g.isles;      // rocks that float over a valley (Isles.h)
-  if (g.ground) b.soil = g.ground.soil; if (g.ground && b.sandworm) b.sand = g.ground.sand;
+  if (g.ground) b.soil = g.ground.soil; if (g.ground && (b.sandworm || b.ridger)) b.sand = g.ground.sand;
   if (b.id === 'mars' && b.air) Object.assign(b.air, { mieFarPermille: b.air.miePermille * b.air.mieHeightM / DUST.mieHeightM }, DUST); };
 
 const SKIES = [null, 'clear', 'cloudy', 'fall', 'storm', 'fog', 'dust', 'hurricane', 'tornado'];       // planet::Wish
@@ -1318,7 +1318,7 @@ async function mount(canvas, o) {
     /// To another body or place: out until both are in the picture, across, and in. Without a place: its overview. A planet of another star is fetched
     /// first; `coming` is done when the way there has begun.
     /// Over the rings or among their blocks: {planet, name, distance (m, to the nearest block), radiusKm (from the axis), height (m over their plane), open (share of light through), drawn (how many times denser than it is the dust is shown from afar), flow (seconds of the rings in one here)}, else null.
-    get ring() { const p = M._world_ring() >> 3, [on, distance, r, height, open, flow] = M.HEAPF64.subarray(p, p + 6); if (!on) return null; const planet = this.state().body, km = r / 1000; return { planet, name: ringName(planet, km), drawn: { neptune: 10, jupiter: 4000, quaoar: km < 4000 || open > .9 ? 10 : 1 }[planet] || 1, distance, radiusKm: km, height, open, flow }; },
+    get ring() { const p = M._world_ring() >> 3, [on, distance, r, height, open, flow] = M.HEAPF64.subarray(p, p + 6); if (!on) return null; const planet = this.state().body, km = r / 1000; return { planet, name: ringName(planet, km), drawn: { neptune: 10, jupiter: 4000, quaoar: km < 4000 || open > .9 ? 10 : 1 }[planet] || 1, measured: /^(saturn|uranus|neptune|jupiter|haumea|quaoar|chariklo)$/.test(planet), distance, radiusKm: km, height, open, flow }; },
     /// For links: the numbers of a look that has no latitude, the kind first (1 round a craft, 2 over the rings), else null; place() stands there at once, false while the craft or the rings are not there yet.
     placing() { const p = M._world_placing() >> 3, q = [...M.HEAPF64.subarray(p, p + 6)]; return q[0] ? q : null; },
     place(q) { return !!M._world_place(...[0, 1, 2, 3, 4, 5].map(i => +q[i] || 0)); },
@@ -1374,6 +1374,8 @@ async function mount(canvas, o) {
     /// The giant wave nearest to the camera: {metres: to the crest that comes, below zero it has passed, times: how much faster than in truth the waves go in this picture, spin: of the hole by which the clocks of the planet go, or null}. null: no such waves here.
     get wave() { const p = M._world_wave() >> 3, i = names.indexOf(this.state().body), b = p && M.HEAPF64[p + 2] === i && scene.bodies[i]; return b ? { metres: M.HEAPF64[p], times: M.HEAPF64[p + 1], spin: b.clock ? b.clock.spin.a : null } : null; },
     surge(id, metres = 5000, seconds = 0) { const p = M._world_surge(names.indexOf(id), metres, seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2], speed: M.HEAPF64[p + 3] } : null; },
+    /// Where the giant that swims in the sand is seen from (RidgerLayer.h): the middle of its ring and the heading for go(); it comes out in so many seconds. Null: none here.
+    ridger(id, seconds = 12) { const p = M._world_ridger(names.indexOf(id), seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2] } : null; },
     /// Where the giant that swims in the sand is seen from (SandWormLayer.h): the middle of its ring and the heading for go(); it comes out in so many seconds. Null: none here.
     sandworm(id, seconds = 12) { const p = M._world_sandworm(names.indexOf(id), seconds) >> 3; return p ? { body: id, lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1], heading: M.HEAPF64[p + 2] } : null; },
     smoke(id = '') { return !!heapText(id, p => M._world_smoke(p)); },
@@ -1632,6 +1634,11 @@ async function mount(canvas, o) {
       }); this.webbed.catch(e => console.warn('world: ' + e.message));
       for (const t = performance.now(); this.cosmic === mine && ready && performance.now() - t < 20000 && !sent.every(p => gl.getProgramParameter(p, ready.COMPLETION_STATUS_KHR));) await new Promise(ok => setTimeout(ok, 30)); mine.stands = true; return this.cosmic === mine;
     },
+    lean: !!o.lean,
+    /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it (a third of the pictures is drawn twice), 2 the common scene is seen.
+    aside(k) { M._world_cosmos_aside(k); return this; },
+    /// The camera of a film over the common scene: a place for each picture, without the cut that go() makes.
+    ride(q) { M._world_ride(names.indexOf(q.body), q.lat, q.lon, q.distance, q.tilt, q.heading); return this; },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
     moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.drawn ?? m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.early, m.far, m.farGalaxy, spin, m.bang, m.slide, m.near, m.stars, m.sky, m.lead, m.solar, ...(m.system || [])]), (p, n) => M._world_cosmos_set(p, m.system ? 1 : 0)); return this; },
     /// The hand in it: shares of the height, zoom as a factor of the distance; nothing: back to how the film shows it.

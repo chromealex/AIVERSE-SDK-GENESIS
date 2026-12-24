@@ -11,6 +11,7 @@
 #pragma once
 #include "KitGame.h"
 #include "RealmDraw.h"
+#include "Save.h"
 #include "engine/platform/InputFlow.h"
 #include "engine/platform/Platform.h"
 #include "engine/render/Animation.h"
@@ -56,6 +57,7 @@ public:
     using mat4=render::mat4;
     std::unique_ptr<kit::Game> game;
     float stride=0;                 // the player's speed this frame, m/s
+    float3 home{};                  // where you wake up when your health runs out
     std::string show;               // PLANET_GAME_SHOW
 
     // What this game switches on. half: half the side of the playable land, metres.
@@ -66,12 +68,21 @@ public:
         return o;
     }
 
-    living::World* build(gfx::Device& dev,const kit::Planet& planet,living::Ground ground,int seed,float half) {
+    // The game on a new planet; `saved`: the one of this file instead. Throws when the file cannot be loaded.
+    living::World* build(gfx::Device& dev,const kit::Planet& planet,living::Ground ground,int seed,float half,genesis::save::File* saved=nullptr) {
         clear(dev);
         if (const char* s=std::getenv("PLANET_GAME_SHOW")) show=s;
-        game=std::make_unique<kit::Game>(planet,std::move(ground),options(seed,half));
-        if (show=="storm") game->realm().forecast(weather::Sky::storm);
-        if (show=="fire") game->realm().forecast(weather::Sky::clear);
+        auto o=options(seed,half);
+        std::string why;
+        if (saved && !saved->get("setup",o,&why)) throw std::runtime_error(why);
+        game=std::make_unique<kit::Game>(planet,std::move(ground),o);
+        if (saved) {
+            if (!saved->load("game",*game,&why)) { game.reset(); throw std::runtime_error(why); }
+            staged_=true;
+            for (const auto& c:game->world().companions()) stay_|=c.order==living::Order::stay;
+        }
+        if (!saved && show=="storm") game->realm().forecast(weather::Sky::storm);
+        if (!saved && show=="fire") game->realm().forecast(weather::Sky::clear);
         craft_.build(dev);
         view_.build(dev,game->realm().people().mind(),craft_);
         std::printf("planet_game: %s, %s\n",game->biomeName(),game->people() ? "a people lives here" :
@@ -85,6 +96,10 @@ public:
         lines_.clear(); steps_.clear(); huts_.clear();
         built_=0; staged_=false; stay_=false; time_=0;
     }
+
+    // Everything that has to go into a saved game besides the planet's reply (App::save).
+    void save(genesis::save::Writer& w) const { w.add("setup",game->options()); w.add("game",*game); }
+    void say(const std::string& text) { note(text,kit::Topic::hint); }
 
     // ---------------------------------------------------------------- input
     static void bind(ei::InputFlow& input,ei::MappingContext& c) {
@@ -128,7 +143,7 @@ public:
         for (const auto& n:game->notices(h)) note(n.text,n.topic);
         if (h.fell) {   // back to the start, on foot
             if (game->riding()) game->act(kit::Deed::ride);
-            p.x=home_.x; p.z=home_.z;
+            p.x=home.x; p.z=home.z;
         }
         std::size_t built=0;
         for (const auto& v:game->realm().people().villages()) built+=v.abandoned ? 0 : v.built.size();
@@ -230,7 +245,7 @@ public:
             ImGui::Text("journal %d of %zu species, renown %lld",q->studied(),q->journal().size(),(long long)q->renown());
         }
         for (const auto& d:kDeeds) ImGui::Text("%s  %s",d.label,d.help);
-        ImGui::TextUnformatted("Shift run  X crouch  Y journal");
+        ImGui::TextUnformatted("Shift run  X crouch  Y journal\nF5 save  F9 load");
         ImGui::End();
 
         float y=size.y*.16f;
@@ -331,7 +346,6 @@ private:
 
     // PLANET_GAME_SHOW: put the player where there is something to see (captures, a first look).
     void stage(living::Player& p) {
-        if (home_.y<.5f || game->world().tick()==0) home_={p.x,1,p.z};
         if (show.empty() || staged_) return;
         staged_=true;
         const auto& w=game->world();
@@ -367,7 +381,6 @@ private:
     std::vector<Line> lines_;
     std::unordered_map<std::uint64_t,Steps> steps_;
     std::vector<float3> huts_;
-    float3 home_{};
     std::size_t built_=0;
     double time_=0;
     float reach_=55;

@@ -40,8 +40,10 @@ public:
     /// Adds a model, speed in metres a second at which its clip Walk keeps the feet still. -1: broken.
     int kind(gfx::Device& dev, const std::string& name, const std::string& glb, double speed) {
         try {
-            auto k=std::make_unique<Kind>(); std::vector<std::string> warnings; k->style=peltOf(name); if (air_.phone) { k->style.locks/=4; k->style.width*=1.7f; k->style.length*=1.2f; }
+            auto k=std::make_unique<Kind>(); std::vector<std::string> warnings;
             k->model=aiverse::render::loadGltf(name+".glb",glb,[](const std::string&, std::string&) { return false; },&warnings);
+            k->style=peltOf(name); if (k->style.locks<=0) for (const auto& m:k->model->materials) if (const auto own=peltIn(m.name);own.locks>0) k->style=own;
+            if (air_.phone) { k->style.locks/=4; k->style.width*=1.7f; k->style.length*=1.2f; }
             if (prepare(dev,*k,speed)) { kinds_.push_back(std::move(k)); return int(kinds_.size())-1; }
             error_=name+": "+std::string(dev.lastError()); release(dev,*k);
         } catch (const std::exception& e) { error_=e.what(); }

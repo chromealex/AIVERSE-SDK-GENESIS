@@ -54,6 +54,7 @@ seed, C near or far camera, H hides the windows (point at a species to read what
 | Q | hunt | J | gift to a village |
 | R | scare off | T | companions stay or follow |
 | Y | field journal, goals, the chronicle | B | breed two companions |
+| F5 | save | F9 | load |
 
 ## Any planet
 
@@ -88,9 +89,11 @@ for (const auto& n:game.notices(game.take())) show(n.text);
 // on a key
 game.act(kit::Deed::feed);                       // feed, strike, scare, ride, burn, plant, gift...
 game.ride(species);                              // can it carry you here, how fast
-auto save=game.snapshot();  game.restore(save);  // the same build only
 ```
 
+- **Saves**: F5 writes `planet-game.gsave` (or `PLANET_GAME_SAVE`) in the working folder, F9 brings it back: the planet's
+  animals as they were, your companions, villages, tasks and burnt ground, also after an update of the SDK
+  (`App::save`, `App::load`, [saves.md](../../docs/saves.md)).
 - **Your own deed or key**: one line in `kDeeds` (Systems.h). **Your own rules**: read `game.take()`, it has every
   event of the animals, the realm and the quests; `game.realm()` and `game.quests()` give the rest
   ([realm.md](../../docs/realm.md), [quest.md](../../docs/quest.md), [mount.md](../../docs/mount.md)).

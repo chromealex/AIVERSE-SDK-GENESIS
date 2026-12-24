@@ -6,6 +6,13 @@
 
 namespace aiverse::genesis::creature {
 
+/// The hair of a body, metres: a lock on the back, its length and width. 0: none grows. round: it hangs down on all sides.
+struct Coat { double length=0, width=0; bool round=false; };
+inline Coat coatOf(const Body& b) {
+    const Genome& g=b.genome; if (g.cover!=Cover::fur || g.guise || g.plan==Plan::upright || g.plan==Plan::home || g.plan==Plan::seed || g.plan==Plan::whirl || g.plan==Plan::floater) return {};
+    const double S=std::cbrt(g.trunk*g.wide*g.deep), own=double(g.seed>>11&255)/255; return {g.shag>0 ? g.shag : S*mix(.050,.125,own*own),S*mix(.0095,.0130,own),g.plan==Plan::radial};
+}
+
 inline std::string glb(const Body& b) {
     std::string bin, views, access, meshes, nodes, clips; int nv=0, na=0; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.6g",std::isfinite(v) ? v : 0.); return std::string(t); };
     const auto put=[&](const void* p, std::size_t bytes, int target) { while (bin.size()%4) bin.push_back('\0'); views+=(nv ? ",{\"buffer\":0,\"byteOffset\":" : "{\"buffer\":0,\"byteOffset\":")+std::to_string(bin.size())+",\"byteLength\":"+std::to_string(bytes)+(target ? ",\"target\":"+std::to_string(target) : "")+"}"; bin.append(static_cast<const char*>(p),bytes); return nv++; };
@@ -16,13 +23,14 @@ inline std::string glb(const Body& b) {
     for (std::size_t l=0;l<b.copies.size();++l) { std::string prims; for (int mat=0;mat<2;++mat) {
             std::vector<float> pos, nrm, uv, weights; std::vector<std::uint8_t> joints, tints; std::vector<std::uint32_t> index;
             for (const auto& s:b.copies[l]) { if ((s.what==4)!=(mat==1)) continue; const auto base=std::uint32_t(pos.size()/3); const float size=float(b.canvas);
-                for (const auto& p:s.points) { for (double v:{p.p.x,p.p.y,p.p.z}) pos.push_back(float(v)); for (double v:{p.n.x,p.n.y,p.n.z}) nrm.push_back(float(v)); uv.push_back(float(s.x+p.v*s.w)/size); uv.push_back(float(s.y+p.u*s.h)/size); for (int k=0;k<4;++k) { joints.push_back(p.joint[k]); weights.push_back(p.weight[k]); } if (tinted) { for (double v:{p.tint.x,p.tint.y,p.tint.z}) tints.push_back(std::uint8_t(std::clamp(v,0.,1.)*255+.5)); tints.push_back(255); } }
+                for (const auto& p:s.points) { for (double v:{p.p.x,p.p.y,p.p.z}) pos.push_back(float(v)); for (double v:{p.n.x,p.n.y,p.n.z}) nrm.push_back(float(v)); uv.push_back(float(s.x+p.v*s.w)/size); uv.push_back(float(s.y+p.u*s.h)/size); for (int k=0;k<4;++k) { joints.push_back(p.joint[k]); weights.push_back(p.weight[k]); } if (tinted || mat==1) { for (double v:{p.tint.x,p.tint.y,p.tint.z}) tints.push_back(std::uint8_t(std::clamp(v,0.,1.)*255+.5)); tints.push_back(255); } }
                 for (int i=0;i+1<s.rows;++i) for (int j=0;j+1<s.cols;++j) { const std::uint32_t q=base+std::uint32_t(i*s.cols+j), w=q+std::uint32_t(s.cols); const auto& P=s.points; const auto face=[&](std::uint32_t x, std::uint32_t y, std::uint32_t z) { const auto& A=P[x-base]; const auto& B=P[y-base]; const auto& C=P[z-base]; const V n=cross(B.p-A.p,C.p-A.p); if (len(n)<1e-10*b.size) return; if (dot(n,A.n+B.n+C.n)<0) std::swap(y,z); index.insert(index.end(),{x,y,z}); }; face(q,w,q+1); face(q+1,w,w+1); } }
             if (index.empty()) continue;
             const int p=floats(pos,3,"VEC3",34962,true), n=floats(nrm,3,"VEC3",34962), t=floats(uv,2,"VEC2",34962), j=accessor(put(joints.data(),joints.size(),34962),5121,joints.size()/4,"VEC4"), w=floats(weights,4,"VEC4",34962), i=accessor(put(index.data(),index.size()*4,34963),5125,index.size(),"SCALAR");
             const int tint=tints.empty() ? -1 : accessor(put(tints.data(),tints.size(),34962),5121,tints.size()/4,"VEC4",",\"normalized\":true");
             prims+=(prims.empty() ? "" : ",")+std::string("{\"attributes\":{\"POSITION\":")+std::to_string(p)+",\"NORMAL\":"+std::to_string(n)+",\"TEXCOORD_0\":"+std::to_string(t)+",\"JOINTS_0\":"+std::to_string(j)+",\"WEIGHTS_0\":"+std::to_string(w)+(tint<0 ? "" : ",\"COLOR_0\":"+std::to_string(tint))+"},\"indices\":"+std::to_string(i)+",\"material\":"+std::to_string(mat)+"}"; }
         meshes+=(l ? "," : "")+std::string("{\"name\":\"")+names[l]+"\",\"primitives\":["+prims+"]}"; }
+    const Coat hair=coatOf(b); const std::string coat=hair.length<=0 ? "" : ",{\"name\":\"coat "+num(hair.length)+" "+num(hair.width)+(hair.round ? " round" : "")+"\"}";      // no face has it: its name tells the scene what hair to grow
     const int nb=int(b.bones.size()); std::vector<float> inverse; std::string joints;
     for (int i=0;i<nb;++i) { const auto& q=b.bones[std::size_t(i)]; const V at=q.parent<0 ? q.at : q.at-b.bones[std::size_t(q.parent)].at; std::string kids; for (int k=0;k<nb;++k) if (b.bones[std::size_t(k)].parent==i) kids+=(kids.empty() ? "" : ",")+std::to_string(k); nodes+=(i ? "," : "")+std::string("{\"name\":\"")+q.name+"\",\"translation\":["+num(at.x)+","+num(at.y)+","+num(at.z)+"]"+(kids.empty() ? "" : ",\"children\":["+kids+"]")+"}"; joints+=(i ? "," : "")+std::to_string(i); for (float v:{1.f,0.f,0.f,0.f,0.f,1.f,0.f,0.f,0.f,0.f,1.f,0.f,float(-q.at.x),float(-q.at.y),float(-q.at.z),1.f}) inverse.push_back(v); }
     std::string scene="0"; for (std::size_t l=0;l<b.copies.size();++l) { nodes+=",{\"name\":\"body"+std::to_string(l)+"\",\"mesh\":"+std::to_string(l)+",\"skin\":0}"; scene+=","+std::to_string(nb+int(l)); }
@@ -31,9 +39,9 @@ inline std::string glb(const Body& b) {
         std::vector<float> root; for (int k=0;k<=kKeys;++k) { const V v=b.bones[0].at+q.root[std::size_t(k%kKeys)]; for (double x:{v.x,v.y,v.z}) root.push_back(float(x)); } add(0,"translation",floats(root,3,"VEC3",0));
         for (int i=0;i<nb;++i) { double most=0; std::vector<float> turn; for (int k=0;k<=kKeys;++k) { const Q v=q.turns[std::size_t(i)][std::size_t(k%kKeys)]; most=std::max(most,std::fabs(v.x)+std::fabs(v.y)+std::fabs(v.z)); for (double x:{v.x,v.y,v.z,v.w}) turn.push_back(float(x)); } if (most>1e-5) add(i,"rotation",floats(turn,4,"VEC4",0)); }
         clips+=(c ? "," : "")+std::string("{\"name\":\"")+q.name+"\",\"samplers\":["+samplers+"],\"channels\":["+channels+"]}"; }
-    const V& a=b.genome.accent; while (bin.size()%4) bin.push_back('\0');
+    while (bin.size()%4) bin.push_back('\0');
     std::string text="{\"asset\":{\"version\":\"2.0\",\"generator\":\"GENESIS src/Creature.h\"},\"scene\":0,\"scenes\":[{\"nodes\":["+scene+"]}],\"nodes\":["+nodes+"],\"meshes\":["+meshes+"],\"skins\":[{\"joints\":["+joints+"],\"inverseBindMatrices\":"+std::to_string(bind)+",\"skeleton\":0}],\"animations\":["+clips+"],"
-        "\"materials\":[{\"name\":\"skin\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}},{\"name\":\"eye\",\"pbrMetallicRoughness\":{\"baseColorFactor\":["+num(.006+.05*a.x)+","+num(.005+.05*a.y)+","+num(.005+.05*a.z)+",1],\"roughnessFactor\":0.08,\"metallicFactor\":0}}],"
+        "\"materials\":[{\"name\":\"skin\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}},{\"name\":\"eye\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"roughnessFactor\":0.08,\"metallicFactor\":0}}"+coat+"],"
         "\"bufferViews\":["+views+"],\"accessors\":["+access+"],\"buffers\":[{\"byteLength\":"+std::to_string(bin.size())+"}]}"; while (text.size()%4) text.push_back(' ');
     std::string o; const auto u32=[&](std::uint32_t v) { o.append(reinterpret_cast<const char*>(&v),4); }; u32(0x46546c67u); u32(2); u32(std::uint32_t(28+text.size()+bin.size())); u32(std::uint32_t(text.size())); u32(0x4e4f534au); o+=text; u32(std::uint32_t(bin.size())); u32(0x004e4942u); o+=bin; return o;
 }

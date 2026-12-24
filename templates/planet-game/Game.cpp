@@ -6,7 +6,7 @@
 //
 // Keys: WASD walk, Shift run, X crouch, arrows turn the camera, 1..6 planets (Earth, Kepler-452b, your heavy hot
 // world, Kepler-442b at 9 Gyr, red star, a light world whose grazers carry you), N new seed, C camera close / far, H windows; feed, ride, hunt, burn,
-// plant, gift, journal: Systems.h. Env: PLANET_GAME_AUTOPILOT=1 walks by itself (captures),
+// plant, gift, journal: Systems.h. F5 saves, F9 loads. Env: PLANET_GAME_AUTOPILOT=1 walks by itself (captures),
 // PLANET_GAME_CLOSE=1 near camera, PLANET_GAME_DISTANCE=metres far camera distance (default 20), PLANET_GAME_HUD=0 no window,
 // PLANET_GAME_BENCH=seconds measures frame times on the living planet, prints them and quits (run.sh --bench),
 // AIVERSE_SCREENSHOT / AIVERSE_EXIT_AFTER_FRAMES as for any AIVERSE app.
@@ -179,7 +179,8 @@ struct App {
     gfx::Device* dev=nullptr;
     render::Camera cam;
     render::Mesh ground, water;
-    std::string request=kPlanets[0], status="asking GENESIS...", pending;
+    std::string request=kPlanets[0], status="asking GENESIS...", pending, reply;   // reply: this planet as GENESIS answered, for saves
+    std::optional<genesis::save::File> loading;           // a saved game whose bodies are baking
     int seed=7;
     bool waiting=false, autopilot=false, close=false, window=true, framed=false;
     float distance=20;
@@ -207,7 +208,33 @@ struct App {
     std::optional<float3> focus;   // autopilot: the animal it walks to, framed by the camera
     std::vector<mat4> nodes;
 
+    // The game in a file that also later builds of the SDK read (docs/saves.md).
+    static std::string slot() { const char* p=std::getenv("PLANET_GAME_SAVE"); return p ? p : "planet-game.gsave"; }
+    void save() {
+        if (!world || waiting) return;
+        genesis::save::Info info;
+        info.numeric=AIVERSE_NUMERIC_FLOAT;
+        info.world=request; info.reply=reply; info.seed=std::uint64_t(seed);
+        genesis::save::Writer w(info);
+        systems.save(w);
+        std::string why;
+        systems.say(genesis::save::store(slot(),w.finish(),&why) ? "Saved" : "Not saved: "+why);
+    }
+    void load() {
+        if (waiting) return;
+        std::string why="no saved game";
+        const auto bytes=genesis::save::fetch(slot());
+        auto file=bytes ? genesis::save::File::read(*bytes,&why) : std::nullopt;
+        if (!file) { if (world) systems.say("Not loaded: "+why); return; }
+        request=file->info().world; seed=int(file->info().seed);
+        pending=file->info().reply;   // the animals as they were: a newer SDK may answer with others
+        loading=std::move(file);
+        waiting=true;
+        status="loading...";
+    }
+
     void ask() {
+        loading.reset();
         waiting=true;
         status="asking GENESIS...";
         plugins::call("genesis","world",withSeed(request,seed),[this](const plugins::Result& r) {
@@ -267,11 +294,17 @@ struct App {
         living::Ground g;
         g.height=height;
         g.sea=kSea;
-        world=systems.build(*dev,planet,g,seed,kHalf);
+        std::string failed;
+        try { world=systems.build(*dev,planet,g,seed,kHalf,loading ? &*loading : nullptr); }
+        catch (const std::exception& e) { failed=e.what(); world=systems.build(*dev,planet,g,seed,kHalf); }
         player={};
         player.massKg=60;            // you: what an animal has to carry
         player.x=60; player.z=-20;   // on a hill above the lake
         player.y=height(player.x,player.z);
+        systems.home={player.x,player.y,player.z};
+        if (loading && failed.empty()) player=systems.game->player();
+        if (loading) systems.say(failed.empty() ? "Loaded" : "Not loaded: "+failed);
+        loading.reset();
         cam.target={player.x,player.y+1,player.z};
         status.clear();
         std::printf("planet_game: %s (%s), %zu animals, %zu plant layers\n",planet.name.c_str(),planet.status.c_str(),
@@ -361,6 +394,8 @@ struct App {
         c.bind("Turn",{ei::Device::Keyboard,int(K::Right)});
         c.bind("Turn",{ei::Device::Keyboard,int(K::Left)},{ei::Modifier::negate()});
         safari::Systems::bind(input,c);
+        press("Save",K::F5);
+        press("Load",K::F9);
         press("Seed",K::N); press("Camera",K::C); press("Window",K::H);
         input.registerContext(std::move(c));
         input.activateContext("Safari",0);
@@ -372,6 +407,8 @@ struct App {
             if (e.phase!=ei::Phase::Triggered) continue;
             if (e.action=="Window") window=!window;
             systems.pressed(e.action);
+            if (e.action=="Save") save();
+            if (e.action=="Load") load();
             if (waiting) continue;
             for (int i=0;i<6;++i) if (e.action=="Planet"+std::to_string(i)) { request=kPlanets[i]; ask(); }
             if (e.action=="Seed") { ++seed; ask(); }
@@ -644,7 +681,7 @@ struct App {
     void frame(gfx::Device& d,double dt) {
         const auto begin=Bench::Clock::now();
         plugins::pump();
-        if (!pending.empty()) { bake(pending); pending.clear(); }
+        if (!pending.empty()) { reply=std::move(pending); pending.clear(); bake(reply); }
         ++frames;
         const bool capture=!renderer.asyncPipelineCompiles();
         if (baking && (capture || baking->done()==baking->total())) build();   // a capture waits: frame N is the same everywhere

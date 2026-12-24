@@ -48,6 +48,13 @@ struct GameOptions {
     living::Config world=[] { living::Config c; c.yearStart=.4f; return c; }();   // starts in late spring; worldM: half the side of your land
     realm::Config realm{};                     // finer knobs; the fields above win
     quest::Config quest{};
+
+    // For saved games (Save.h): the game is built again from these. `realm` and `quest` come from your code.
+    template<class A> void io(A& a) {
+        a("seed",seed); a("densityPermille",densityPermille); a("latitudeTenths",latitudeTenths);
+        a("weather",weather); a("fire",fire); a("people",people); a("quests",quests);
+        a("minds",minds); a("villages",villages); a("historyYears",historyYears); a("healPerS",healPerS); a("world",world);
+    }
 };
 
 // What the player can do. Everything but the ground deeds needs an animal within reach.
@@ -260,7 +267,25 @@ public:
     }
 
     // ---------------------------------------------------------------- saves and checks
-    // The whole game (herds, companions, weather, fire, villages, quests, the player). restore() goes into
+    // A saved game that outlives an SDK update (Save.h, docs/saves.md): writer.add("setup",game.options());
+    // writer.add("game",game); later file.get("setup",options), a Game of the saved reply and options, and
+    // file.load("game",game).
+    const GameOptions& options() const { return o_; }
+    template<class A> void io(A& a) {
+        a("realm",*realm_);
+        if (quests_) a("quests",*quests_);
+        a("x",you_.x); a("y",you_.y); a("z",you_.z); a("vx",you_.vx); a("vz",you_.vz); a("crouch",you_.crouch);
+        a("health",you_.health); a("massKg",you_.massKg); a("legM",you_.legM); a("active",you_.active);
+        a("facing",facing_); a("fullHealth",cap_); a("untouched",first_);
+    }
+    bool settle() {
+        now_={}; asked_.clear();
+        if (quests_) quests_->takeEvents();
+        return realm_->settle();
+    }
+
+    // For the same build only (rollback, a quick retry). The whole game (herds, companions, weather, fire,
+    // villages, quests, the player). restore() goes into
     // a Game built with the same planet, ground and options.
     snap::Bytes snapshot() const {
         snap::Out a;

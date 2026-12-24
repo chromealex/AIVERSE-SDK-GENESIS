@@ -4,6 +4,7 @@
 // cannot give (a rider on a deer, a people on a barren world) is said, not silently ignored.
 // Digests go to the parity file.
 #include "KitGame.h"
+#include "Save.h"
 #include "engine/platform/Plugins.h"
 #include <cmath>
 #include <cstdio>
@@ -14,6 +15,7 @@
 #include <string>
 
 using namespace aiverse;
+namespace save=aiverse::genesis::save;
 namespace kit=aiverse::genesis::kit;
 namespace living=aiverse::genesis::living;
 namespace realm=aiverse::genesis::realm;
@@ -198,6 +200,22 @@ void ride(std::string& out) {
     a.step(300); b.step(300);
     CHECK(a.game.digest()==b.game.digest());
     CHECK(!b.game.restore(genesis::snap::Bytes(saved.begin(),saved.begin()+std::ptrdiff_t(saved.size()/2))));
+    // So does one from a file (Save.h), built from the options in it.
+    save::Writer w(save::Info{});
+    w.add("setup",a.game.options()); w.add("game",a.game);
+    const auto bytes=w.finish();
+    std::string why;
+    auto file=save::File::read(bytes,&why);
+    kit::GameOptions options;
+    CHECK(file && file->get("setup",options,&why) && options.seed==a.game.options().seed && options.world.worldM==a.game.options().world.worldM);
+    Play c2(a.game.planet(),options);
+    const bool loaded=file->load("game",c2.game,&why);
+    if (!loaded) std::printf("load: %s\n",why.c_str());
+    CHECK(loaded && file->missing().empty() && file->lost().empty());
+    CHECK(c2.game.snapshot()==a.game.snapshot());
+    c2.you=a.you;
+    a.step(60); c2.step(60);
+    CHECK(a.game.digest()==c2.game.digest());
     a.game.act(kit::Deed::ride); a.step(2);
     CHECK(!a.game.riding() && a.game.saddle()==0);
     line(out,"ride",a);
