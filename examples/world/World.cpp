@@ -28,6 +28,7 @@
 #include "Clusters.h"
 #include "Galaxies.h"
 #include "Nebulae.h"
+#include "NebulaeFar.h"
 #include "Cosmos.h"
 #include "../planet/Tracks.h"
 #include "Fall.h"
@@ -56,6 +57,7 @@
 #include "Pillar.h"
 #include "Isles.h"
 #include "Surge.h"
+#include "SandWormLayer.h"
 #include "Vents.h"
 #include "Fountains.h"
 #include "MacroLens.h"
@@ -267,7 +269,7 @@ class World {
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
     Cities* cities=nullptr;
-    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Surge* surge=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Isles* isles=nullptr;
+    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Surge* surge=nullptr; SandWormLayer* sandworm=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Isles* isles=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
     static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
@@ -287,6 +289,7 @@ public:
     Fall fall; Holes holes; bool pits=false; double swirl=0;      // pits: the layer of black holes stands
     Clusters clusters;                          // only while somebody is at one or on the way there
     Nebulae nebulae;                            // the list always, the body of one only while somebody is at it or on the way there
+    NebulaeFar mists;                           // all of them in the distant sky
     Galaxies galaxies;                          // only while somebody is beyond ours, or on the way there
     Cosmos cosmos;                              // the history of the Universe: while it is on, nothing else is drawn
     Glow glow;                                  // comas and tails of comets, cores and jets of quasars
@@ -634,6 +637,11 @@ public:
                 if (!surge) { auto l=std::make_unique<Surge>([this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (surge=l.get(); !add(std::move(l))) surge=nullptr; }
                 const auto& c=q["surge"]; SurgeSpec w; w.height=c["heightM"].toDouble(w.height); w.hours=c["hours"].toDouble(w.hours); w.ridges=int(c["ridges"].toDouble(w.ridges)); if (surge) surge->set(int(space.bodies.size())-1,b.radius,w);
             }
+            if (q.has("sandworm")) {      // a giant that swims in the sand (SandWormLayer.h); its buffers and shaders come with somebody who is near it
+                if (!sandworm) { auto l=std::make_unique<SandWormLayer>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean); if (sandworm=l.get(); !add(std::move(l))) sandworm=nullptr; }
+                std::vector<std::array<double,2>> places; for (const auto& p:q["sandworm"]["places"].items()) places.push_back({p[std::size_t(0)].toDouble(),p[std::size_t(1)].toDouble()});
+                float sand[3]={.54f,.375f,.205f}; if (q.has("sand")) { const auto s=vec(q["sand"]); sand[0]=float(s.x); sand[1]=float(s.y); sand[2]=float(s.z); } if (sandworm) sandworm->set(int(space.bodies.size())-1,b.radius,std::move(places),sand);
+            }
             if (q.has("camp")) {      // people live there, in one place (Camp.h)
                 if (!camp) { auto l=std::make_unique<Camp>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (camp=l.get(); !add(std::move(l))) camp=nullptr; }
                 const auto& c=q["camp"]; CampSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(); if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (camp) camp->set(int(space.bodies.size())-1,b.radius,w);
@@ -939,7 +947,11 @@ public:
         const Vec look=soon ? landing.dir : here && course.body()==near && !dive.on() ? normalize(course.spot().direction) : dir;
         if (here && soon && length(dir-landing.dir)*R<landing.distance*1.5+2000) landing.body=-1;
         const double sharp=2*std::tan(camera.fovY*.5)/std::max(1,dev->framebufferHeight());
-        rules.light=[this,b](Vec d) { return lightAt(b,d); };
+        rules.light=[this,b](Vec d) { return lightAt(b,d); }; rules.shore=extra[std::size_t(b)].sea ? 1.5 : -1e30;
+        // Where the camera is going to stand, for the flock that meets it there.
+        rules.fresh=soon || (here && seconds-cut_<20 && share<.97); if (soon) { const Vec up=landing.dir, e=normalize(cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)), n=cross(up,e); double h=0; ground.height(b,up,R,h);
+            rules.from=up*(R+h+landing.distance*std::cos(landing.tilt))-(n*std::cos(landing.heading)+e*std::sin(landing.heading))*(landing.distance*std::sin(landing.tilt)); }
+        else rules.from=here ? views[std::size_t(b)].frame.eye : Vec{};
         const auto& list=rules.step(here ? dir : look,look,here ? altitude : soon ? Fauna::kReady*.9 : 1e9,dt,[&](Vec d, double& h) { return ground.height(b,d,R,h); },sharp);
         // Put down at once, not flown: the ground is still being drawn, and the animals may come with it.
         herd->settling(seconds-cut_<12 && (share<.97 || seconds-cut_<3));
@@ -948,7 +960,7 @@ public:
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
     }
-    bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;      // the place a flight ends at
+    bool seeking=false; struct { int body=-1, kind=0; Vec from; } sought; double cut_=-100; struct { int body=-1; Vec dir; double distance=0, at=-100, tilt=0, heading=0; } landing; struct { int body=-1; double distance=0, at=0, rate=0; } nearing;      // the place a flight ends at
     /// Herds in sight: kind, count, metres to it, x and y in shares of the page above the highest head.
     std::vector<float> herds() const {
         std::vector<float> o; if (!fauna || !herd || herd->body()<0 || herd->body()!=fauna->body() || views.empty()) return o;
@@ -958,6 +970,14 @@ public:
         return o;
     }
 
+    /// Who is near under water, a line each: name, Latin name, metres, place in the picture (-1: behind), why a made kind is so, 1 when it is of a film.
+    std::string swimmers() const {
+        std::string o; if (!undersea || !submerged || views.empty()) return o;
+        const auto v=camera.view(); const auto& f=views[std::size_t(dive.body())].frame; const double th=std::tan(camera.fovY*.5), asp=double(f.width)/f.height;
+        for (const auto& q:undersea->life().seen()) { const float3 c=v.transformPoint(f.toScene(f.eye+q.top)); const bool ahead=c.z<0; const auto& k=*q.kind;
+            o+=k.name+"\t"+k.latin+"\t"+std::to_string(q.distance)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+camera.lensShift.y) : -1.)+"\t"+k.line+"\t"+(k.film ? "1" : "0")+"\n"; }
+        return o;
+    }
     /// In the air of a giant: a hand turns the eyes there, for there is nothing to pull.
     bool aloft() const { return giant && !course.flying() && !dive.on() && !raft.on() && !craftAt(course.body()) && giant->deep(course.body()) && over<1.5e5*giant->unit(course.body()); }
     /// Metres over the level of 1 bar of a giant, below zero in its depths.
@@ -1620,7 +1640,7 @@ public:
         }
         if (fly && ready) course.fly(worlds,body,spot); else course.start(worlds,body,spot);
         if (!fly || !ready) cut_=seconds;
-        if (spot) landing={body,normalize(spot->direction),spot->distance,seconds}; else landing.body=-1;
+        if (spot) landing={body,normalize(spot->direction),spot->distance,seconds,spot->tilt,spot->heading}; else landing.body=-1;
         dirty=true;
     }
 
@@ -1827,7 +1847,7 @@ public:
         const double tick=emscripten_get_now();
         if (tempo.early(tick)) return;                                  // a screen of 240 Hz does not need 240 pictures a second
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
-        dt=elapsed; elapsed=0; seconds+=dt; if (surge) surge->run(dt,surgeHigh); pace(); pageBefore(); const double stood=tempo.stood(tick); pulse.begin(altitude); if (pulse.left()) { dirty=true; pulse.note("page.idle",pageIdle()); pulse.note("page.stood",stood); pulse.note("side.percent",tempo.scale()*100); }
+        dt=elapsed; elapsed=0; seconds+=dt; if (surge) surge->run(dt,surgeHigh); if (sandworm) sandworm->run(dt); pace(); pageBefore(); const double stood=tempo.stood(tick); pulse.begin(altitude); if (pulse.left()) { dirty=true; pulse.note("page.idle",pageIdle()); pulse.note("page.stood",stood); pulse.note("side.percent",tempo.scale()*100); }
         if (tempo.draw(tick)) dirty=true;
         if (cosmos.on()) { frameCosmos(dt); return; }
         // Black holes are made ready behind the first quiet picture: at the start of a flight to one it would stand still for that. A phone
@@ -1957,7 +1977,7 @@ public:
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
         const bool goes=raft.on() && flowing>0 && raft.rides()>.5;      // the blocks of the rings pass each other
         const bool falls=rains(near,dir,length(own.in(to[std::size_t(near)])),dt); if (falls && rain->still()) dirty=true;      // drying ground needs pictures, not another way to smooth them
-        const bool stirs=(falls && !rain->still()) || billows || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (surge && near==surge->body() && surge->moves()) || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100) || gassy(near,R+altitude) || gassy(space.bodies[std::size_t(near)].mate,R+altitude), waves=busy || stirs;     // the gas of a star boils
+        const bool stirs=(falls && !rain->still()) || billows || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (surge && near==surge->body() && surge->moves()) || (sandworm && near==sandworm->body() && sandworm->moves()) || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100) || gassy(near,R+altitude) || gassy(space.bodies[std::size_t(near)].mate,R+altitude), waves=busy || stirs;     // the gas of a star boils
         // Safari keeps what is deleted, half a gigabyte and more, as long as the page draws without a stop. After a journey the scene holds its
         // breath for five seconds (it takes one to three) as soon as all has come and nobody touches it, high up where clouds and airliners hardly move (not beside a craft, under which the ground runs), and once more when what was left behind has been given back. Any touch ends that.
         if (course.moving() || dive.on()) breaths=0;
@@ -2332,6 +2352,7 @@ public:
             if (holes.on()) holes.prepare(*dev,camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)]);
         }
         nebulae.look(*dev,(worlds.place(look.body)+look.eye)*(1/Nebulae::kPc),rows,camera,w,h); if (!nebulae.settled()) dirty=true;       // a picture that is still gathering must not fall asleep
+        if (!holes.on() && (!era.on || era.today)) mists.look(nebulae,(worlds.place(look.body)+look.eye)*(1/Nebulae::kPc),rows,camera,w,h); else mists.rest();      // clouds of our own days; a bent sky has none
         if (neutrons) { Vec at; int of=-1; if (nebulae.share()>0 && nebulae.star(at)) for (std::size_t i=0;i<space.bodies.size();++i) if (space.bodies[i].look==Body::Neutron && space.bodies[i].parent<0 && length(space.place(int(i),jd)*(1/Nebulae::kPc)-at)<.05) of=int(i); neutrons->covered(of,nebulae.share()); }
         clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,hostOf(course.wanted()),[&](int b) { const auto& x=space.bodies[std::size_t(b)]; return x.look==Body::Hole ? x.radius*Galaxies::kNearHole : 0.; },rows,h);
         const bool bent=holes.on() && space.bodies[std::size_t(pit)].look==Body::Hole;      // the whole sky is Holes.h's then: nothing far away is drawn straight over it
@@ -2429,6 +2450,7 @@ public:
             const double dark=1-veil*clampd((highest+.22)/.2,0,1)*clampd(std::log(std::max(day*led,1e-6)/.002)/std::log(25.),0,1);        // at a hundredth of the day the bright ones are out
             if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)],dark,galaxies.strength()*dark*outskirts());
             if (!submerged && (!holes.on() || beacon<0)) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
+            if (!submerged) mists.draw(d,dark);
             if (!submerged && !holes.on()) clusters.draw(d,jittered.camera,w,h,dark);
             if (!submerged) { if (!holes.on()) galaxies.draw(d,jittered.camera,w,h,dark*outskirts()); glow.draw(d,jittered.camera,w,h,dark); }
             if (around) { const float clear=float(dark*(1-clampd(course.view().galaxy*20,0,1))); zodiac.draw(d,jittered.camera,w,h,clear); oort.draw(d,jittered.camera,w,h,clear); }
@@ -2695,10 +2717,15 @@ EMSCRIPTEN_KEEPALIVE const double* world_wave() {
 EMSCRIPTEN_KEEPALIVE const double* world_surge(int body, double metres, double seconds) {
     static double s[4]; auto* w=app->surge; if (!w || w->body()!=body) return nullptr;
     w->meet(seconds+12);      // on the way there and for a while after it no faster than in truth, or the wave would be gone
-    const auto& b=app->space.bodies[std::size_t(body)]; const int star=app->sunOf(body); const double jd=app->jd+seconds/86400, lat=7*kPi/180;
-    const Vec to=app->space.axes(body,jd).in(normalize(app->space.from(body,star,jd))); const double lon=(planet::longitude(to)-48)*kPi/180;
-    double at=w->crest(lon,jd)-metres/(b.radius*std::cos(lat)); at+=(w->before(planet::direction(7,at*180/kPi),jd)-metres)/(b.radius*std::cos(lat));      // a crest is no straight line
-    s[0]=7; s[1]=std::remainder(at,2*kPi)*180/kPi; s[2]=90; s[3]=w->speed(); return s;
+    const auto& b=app->space.bodies[std::size_t(body)]; const int star=app->sunOf(body); const double jd=app->jd+seconds/86400;
+    const Vec to=app->space.axes(body,jd).in(normalize(app->space.from(body,star,jd))); const auto [lat,lon]=w->great((planet::longitude(to)-48)*kPi/180,jd);        // there it is as high as in the film
+    double at=lon-metres/(b.radius*std::cos(lat)); for (int i=0;i<3;++i) at+=(w->before(planet::direction(lat*180/kPi,at*180/kPi),jd)-metres)/(b.radius*std::cos(lat));      // a crest is no straight line
+    s[0]=lat*180/kPi; s[1]=std::remainder(at,2*kPi)*180/kPi; s[2]=90; s[3]=w->speed(); return s;
+}
+/// Where to look at the sandworm from: latitude, longitude, heading; it comes out of the sand in so many seconds. Null: none here.
+EMSCRIPTEN_KEEPALIVE const double* world_sandworm(int body, double seconds) {
+    static double s[3]; auto* w=app->sandworm; genesis::world::SandWormLayer::Meet m; if (!w || w->body()!=body || !w->meet(seconds,m)) return nullptr;
+    s[0]=m.lat; s[1]=m.lon; s[2]=m.heading; app->dirty=true; return s;
 }
 /// The nearest moment from now on with the Sun well above this place; the best one of the local day where it never is.
 EMSCRIPTEN_KEEPALIVE double world_daylight(int body, double lat, double lon) {
@@ -2898,6 +2925,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_galaxy(int i) { static double s[5]; if 
 EMSCRIPTEN_KEEPALIVE int world_airy() { return app->placeBound(); }
 /// Nebulae (Nebulae.h): where they stand, rows of sixteen floats; the number of the one that is wanted or -1; its files, or none to give it back; colours as a bare eye has them.
 EMSCRIPTEN_KEEPALIVE void world_nebulae(const float* p, int count) { app->nebulae.list(reinterpret_cast<const Nebulae::Row*>(p),count); app->dirty=true; }
+EMSCRIPTEN_KEEPALIVE void world_nebulae_far(int w, int h, const std::uint8_t* p) { app->dirty=true; if (!app->mists.picture(*app->device(),w,h,p)) pageFail(app->mists.error().c_str()); }
 EMSCRIPTEN_KEEPALIVE int world_nebula_wanted() { return app->nebulaBound(); }
 EMSCRIPTEN_KEEPALIVE void world_nebula(int which, const std::uint8_t* p, int size, const std::uint8_t* gas, const std::uint8_t* dust, const std::uint8_t* fine, int w, int h) { app->nebula(which,p,size,gas,dust,fine,w,h); }
 EMSCRIPTEN_KEEPALIVE void world_nebula_eyes(int on) { app->nebulae.eyes(on!=0); app->dirty=true; }
@@ -3013,8 +3041,7 @@ EMSCRIPTEN_KEEPALIVE const double* world_under() {
 }
 /// Who swims and grows near by, the nearest first: name, Latin name or id, metres; a line each.
 EMSCRIPTEN_KEEPALIVE const char* world_near() {
-    static std::string o; o.clear(); if (!app->undersea || !app->submerged) return o.c_str();
-    for (const auto& q:app->undersea->life().seen()) o+=q.kind->name+"\t"+q.kind->latin+"\t"+std::to_string(q.distance)+"\n";
+    static std::string o; o=app->swimmers();
     return o.c_str();
 }
 /// Share of the sides of the picture that is drawn now. fix: hold it at that, for measurements; 0: by itself; below 0: only ask.
