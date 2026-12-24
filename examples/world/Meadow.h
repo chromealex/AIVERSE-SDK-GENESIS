@@ -46,6 +46,7 @@ struct Meadow {
             if (c.wet>150 && o.dry<.5f && part(mix(h,91,3),0)<(c.wet-150)/70.) o.dry-=2;
             o.color=float(int(c.color[0]*(1-.45*open))*65536+int(c.color[1])*256+int(c.color[2]*(1-.35*open)));
             const bool bush=part(h,3)<std::clamp((cloud(X*.037,Y*.037,3)-.47)*1.8,.02,.6); o.size=float((bush ? .5 : 1.0)+.8*part(g,1)*(.5+.5*share)); if (ferns) { o.turn+=float(kFern); o.dry=float(.02+.16*part(g,3)); o.size=float(.65+.75*part(g,1)*(.4+.6*fine)); }
+            if (const double pressed=s.trodden(t.at(u,v)); pressed>0) o.size*=float(1-.7*pressed);
             (bush || ferns ? tall : low).push_back(o);
         }
         const double head[4]{middle.x,middle.y,middle.z,double(low.size())}; low.insert(low.end(),tall.begin(),tall.end()); out.resize(sizeof head+low.size()*sizeof(Tuft)); std::memcpy(out.data(),head,sizeof head); if (!low.empty()) std::memcpy(out.data()+sizeof head,low.data(),low.size()*sizeof(Tuft));

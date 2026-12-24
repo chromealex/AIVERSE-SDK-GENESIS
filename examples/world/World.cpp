@@ -961,7 +961,7 @@ public:
         if (here && march.on()) {
             const Beast m=march.beast(seconds); std::erase_if(all,[&](const Beast& o) { return length(o.dir-m.dir)*R<march.room || length(o.dir-march.land)*R<march.room; }); all.push_back(m);      // the others keep out of its way
             for (auto& s:march.steps) if (!s.pressed && seconds>s.at-March::kAhead) { s.pressed=true; pagePaw(b,planet::latitude(s.place),planet::longitude(s.place),s.heading,s.hind,s.left ? 1 : -1,march.size); march.renews.push_back({s.place,seconds+.02}); }
-            for (auto& r:march.renews) if (r.at<=seconds) { ground.renewRound(b,r.place,R,.75*march.size,.3); r.at=1e30; }
+            for (auto& r:march.renews) if (r.at<=seconds) { ground.renewRound(b,r.place,R,.75*march.size,.3); if (stones) stones->again(b,r.place,R,.75*march.size); if (grass) grass->again(b,r.place,R,.75*march.size); r.at=1e30; }
             std::erase_if(march.renews,[](const auto& r) { return r.at>1e29; }); dirty=true;
         }
         herd->show(here ? b : -1,std::move(all));

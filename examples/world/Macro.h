@@ -86,7 +86,7 @@ public:
     /// `layers`: layers.json, whole. Returns the materials to fetch.
     std::vector<std::string> add(int body, const std::string& globe, const std::string& layers) {
         const auto g=aiverse::Json::parse(globe); if (!table_.isObject()) table_=aiverse::Json::parse(layers)["layers"];
-        auto& b=bodies_[body]; b=Body{}; b.names=pick(g,table_); auto& u=b.u;
+        auto& b=bodies_[body]; b=Body{}; b.names=pick(g,table_); auto& u=b.u; const bool strewn=g["plants"]["ground"]["agoMa"].toDouble(0)>30;
         std::vector<std::string> ask;
         for (int i=0;i<kSlots;++i) {
             const auto& name=b.names[std::size_t(i)]; const auto& m=table_[name]; if (name.empty() || !m.isObject()) continue;
@@ -104,7 +104,7 @@ public:
                 set(to,v(0)+8*v(7),v(1),v(2),v(3)); set(to+4,v(4),v(5),v(6),v(8)); to[8]=float(v(9)); }
             if (m["grit"].isArray()) { u.mcL[std::size_t(i)*9+2][1]=float(m["grit"][0].toDouble(0)); u.mcL[std::size_t(i)*9+2][2]=float(macro::kBlock/std::round(macro::kBlock/m["grit"][1].toDouble(.004))); }
             const auto bed=[&](std::size_t n) { return m["bed"].isArray() ? m["bed"][n].toDouble(0) : 0.; }; set(u.bedA[i],bed(0),bed(1),bed(2),bed(3)); set(u.bedB[i],bed(4),bed(5),bed(6),bed(7)); set(u.bedC[i],bed(8),bed(9),bed(10),bed(11));
-            const auto fallen=[&](std::size_t n) { return m["leaves"].isArray() ? m["leaves"][n].toDouble(0) : 0.; }; set(u.leafA[i],fallen(0),fallen(1),fallen(2),fallen(3)); set(u.leafB[i],fallen(4),fallen(5),fallen(6),0);
+            const auto fallen=[&](std::size_t n) { return m["leaves"].isArray() ? m["leaves"][n].toDouble(0) : 0.; }; set(u.leafA[i],fallen(0),fallen(1),fallen(2),fallen(3)); set(u.leafB[i],fallen(4),fallen(5),fallen(6),i==Litter && strewn ? .7 : 0);
             if (std::find(ask.begin(),ask.end(),name)==ask.end()) ask.push_back(name);
         }
         b.left=int(ask.size()); b.all=b.left; return ask;
@@ -361,6 +361,7 @@ void macroGround(vec3 p,vec3 up,vec4 lie,vec2 grow,inout vec3 alb,inout vec3 n,o
   float a0=mcFlat[0].w,b0=mcFlat[1].w,c0=mcFlat[2].w; mat2 fit=mat2(1./a0,-b0/(a0*c0),0.,1./c0);
   // What lies here.
   ivec2 bb=b.xy; vec2 q=at.xy;
+  if(mcLeafB[5].w>0.&&mcSea<0.) grow.y=max(grow.y,mcLeafB[5].w*(1.-lie.x*.5)*smoothstep(.36,.60,mcNoise(bb,q,2.,31u)*.55+mcNoise(bb,q,.5,32u)*.45));      // no turf hides what the trees round a clearing have dropped
 #if MC_LEAN
   planes=planes.x>=planes.y&&planes.x>=planes.z?vec3(1,0,0):planes.y>=planes.z?vec3(0,1,0):vec3(0,0,1);
   MC_P float n0=(grow.y>.02?mcNoise(bb,q,2.,11u):mcSpread)*.55,rag=px<.009?(mcNoise(bb,q,.03125,20u)*.26+(px<.0035?mcNoise(bb,q,.0078125,21u)*.34*smoothstep(.0035,.0012,px):0.))*smoothstep(.009,.004,px):0.,n1=.2+n0,n2=.2-n0,

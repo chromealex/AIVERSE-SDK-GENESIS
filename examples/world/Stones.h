@@ -74,6 +74,8 @@ public:
         for (auto i=beds_.lower_bound({body,0,0,0,0});i!=beds_.end() && std::get<0>(i->first)==body;++i) if (!t || i->first==key(body,*t)) i->second.old=true;
     }
 
+    void again(int body, planet::Vec dir, double R, double metres) { for (auto i=beds_.lower_bound({body,0,0,0,0});i!=beds_.end() && std::get<0>(i->first)==body;++i) { const planet::Tile t{std::get<1>(i->first),std::get<2>(i->first),std::get<3>(i->first),std::get<4>(i->first)}; if (planet::length(t.at(.5,.5)-dir)*R<metres+t.side(R)*.8) i->second.old=true; } }
+
     /// Tiles the last frame missed, all of them every time: who asks knows what is on its way and how many fit.
     void wants(std::vector<Want>& out) override { out.insert(out.end(),wants_.begin(),wants_.end()); }
     void give(int body, const planet::Tile& tile, Vec middle, const planet::Stone* s, std::size_t n) {

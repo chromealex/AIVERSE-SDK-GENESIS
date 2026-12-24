@@ -75,6 +75,26 @@ public:
         paws_.push_back({place,ahead,cross(place,ahead)*double(side),size,.62*size,hind,0xb0b5u+2654435761u*++trodden_}); if (paws_.size()>64) paws_.erase(paws_.begin());
     }
 
+    double trodden(Vec d) const override {
+        double most=0; for (const auto& c:paws_) if (length(d-c.middle)*radius()<c.reach) { const Vec p=(d-c.middle)*(radius()/c.size); double hoof=0; most=std::max(most,ease(outline(c,dot(p,c.ahead),dot(p,c.out),hoof)/.02+.5)); }
+        return std::max(most,ground_->trodden(d));
+    }
+    /// Lumps of soil that a foot has pushed out: most at the rim, the large ones nearest.
+    void boulders(const Tile& t, double least, double most, std::vector<Boulder>& out) const override {
+        ground_->boulders(t,least,most,out); const double R=radius();
+        for (const auto& c:paws_) {
+            if (length(t.at(.5,.5)-c.middle)*R>c.reach+t.side(R)*.9) continue;
+            for (std::uint32_t i=0;i<kClods;++i) {
+                const auto h=Lattice::hash(i,11u,5u,c.seed), g=Lattice::hash(i,12u,5u,c.seed); const double a=(h&0xffffu)/65536.*2*kPi, big=(h>>16)/65536., far=(g&0xffffu)/65536.;
+                const double r=.0032*std::pow(9.,big*big)*c.size; if (r<least || r>=most) continue;
+                const double x=std::cos(a), y=std::sin(a); double hoof=0, q=sole(c.hind).pad*.8; while (q<.62 && outline(c,x*q,y*q,hoof)>0) q+=.006;
+                q+=-.012+.012*big-std::log(1-far*.97)*std::lerp(.085,.028,big); if (q>.6) continue;
+                const Vec d=normalize(c.middle+(c.ahead*(x*q)+c.out*(y*q))*(c.size/R)); const auto on=onTile(t,d); if (on.first<0 || on.first>=1 || on.second<0 || on.second>=1) continue;
+                out.push_back({d,r,height(d,std::clamp(r*.5,.003,.02)),g*2654435761u,true});
+            }
+        }
+    }
+
     double radius() const override { return ground_->radius(); }
     double warmth(Vec d) const override { return ground_->warmth(d); }
     double sea() const override { return ground_->sea(); }
@@ -220,14 +240,20 @@ private:
         return {(shape+rough)*fine,1+seen*((c.dark ? -.34 : .42)*spread+.12*ease((1.25-r)/.4)*(1-ease((.8-r)/.3))-.10*ease((.7-r)/.4))};
     }
 
-    /// A heavy foot: the floor of the print is flat and a little deeper under the hooves, its wall crumbles, the soil it pushed out lies round it and is cracked.
-    Print pad(const Paw& c, Vec d, double step) const {
-        const Sole& s=sole(c.hind); const Vec p=(d-c.middle)*(radius()/c.size); const double u=dot(p,c.ahead), v=dot(p,c.out), fine=ease(2-step/(.05*c.size)); if (fine<=0) return {0,1-.25*share(s.pad-std::hypot(u,v),2*s.pad,step)};
-        const double fold=.045; double in=s.pad-std::hypot(u,v), hoof=0;      // metres inside the outline, below zero outside
+    static constexpr std::uint32_t kClods=260;
+    /// Metres inside the outline of a foot of size 1, below zero outside; hoof: 1 under one.
+    static double outline(const Paw& c, double u, double v, double& hoof) {
+        const Sole& s=sole(c.hind); const double fold=.045; double in=s.pad-std::hypot(u,v); hoof=0;
         for (const auto& t:s.digits) {
             const double x=std::cos(t.angle), y=std::sin(t.angle), k=std::clamp((u*x+v*y)/t.length,0.,1.), r=t.wide*(t.hoof ? 1.06 : 1.)-std::hypot(u-x*t.length*k,v-y*t.length*k), h=std::max(0.,fold-std::fabs(in-r))/fold;
             in=std::max(in,r)+h*h*fold*.25; if (t.hoof) hoof=std::max(hoof,ease((t.wide*1.1-std::hypot(u-x*t.length,v-y*t.length))/.03));
         }
+        return in;
+    }
+    /// A heavy foot: the floor of the print is flat and a little deeper under the hooves, its wall crumbles, the soil it pushed out lies round it and is cracked.
+    Print pad(const Paw& c, Vec d, double step) const {
+        const Sole& s=sole(c.hind); const Vec p=(d-c.middle)*(radius()/c.size); const double u=dot(p,c.ahead), v=dot(p,c.out), fine=ease(2-step/(.05*c.size)); if (fine<=0) return {0,1-.25*share(s.pad-std::hypot(u,v),2*s.pad,step)};
+        double hoof=0; const double in=outline(c,u,v,hoof);
         const double at=step/c.size, slump=soil(u,v,.11,at,c.seed), lump=soil(u,v,.043,at,c.seed+1), clod=soil(u,v,.018,at,c.seed+2), edge=in+.007*slump+.005*lump+.003*clod;
         const double wall=ease((edge+.004)/std::max(.017,at)), out=std::max(0.,-edge), berm=ease((.115+.03*slump-out)/.09)*(1-wall);
         const double lift=c.size*(-wall*(s.depth*(1+.10*slump)+.011*hoof+.0022*lump+.0012*clod)+berm*(.013+.008*slump+.007*lump+.005*clod));

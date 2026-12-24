@@ -150,11 +150,13 @@ public:
     /// Loose stones here are rounded, ground by a stream, and none has a larger radius than this, metres; 0: broken rock of any size.
     virtual double cobbles() const { return under() ? under()->cobbles() : 0; }
     /// Boulders with a radius from `least` up to `most` that the ground itself has put on a tile, as those in the bed of a river (Vistas.h).
-    struct Boulder { Vec dir; double radius=0, foot=0; std::uint32_t seed=0; };       // foot: height of the ground under it
+    struct Boulder { Vec dir; double radius=0, foot=0; std::uint32_t seed=0; bool clod=false; };       // foot: height of the ground under it; clod: a lump of the soil itself
     virtual void boulders(const Tile& t, double least, double most, std::vector<Boulder>& out) const { if (under()) under()->boulders(t,least,most,out); }
     /// People keep this place clear: no loose stone of radius r lies here (Verdure.h).
     virtual bool swept(Vec d, double r) const { return under() && under()->swept(d,r); }
     virtual bool windy() const { return under() && under()->windy(); }
+    /// Something heavy stood here: 1 on the floor of its print, 0 beside it. What lies there is pressed into the ground (Tracks.h).
+    virtual double trodden(Vec d) const { return under() ? under()->trodden(d) : 0; }
     /// The land before the first grasses: ferns and horsetails stand on it.
     virtual bool ferns() const { return under() && under()->ferns(); }
     /// How far grass may dry out, 1 as on the Earth, little on a world where the rain does not end.
