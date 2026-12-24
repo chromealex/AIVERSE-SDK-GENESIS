@@ -135,6 +135,12 @@ public:
     /// Metres of the body's own axes, before its size.
     static Vec inside(const Axes& a, Vec p, double size) { const Vec d=p-a.root; return Vec{planet::dot(d,a.side),planet::dot(d,a.up),planet::dot(d,a.fore)}*(1/size); }
 
+    /// Sets the turn of a bone in the model's axes and refreshes what hangs on it.
+    static void turn(const aiverse::render::Model& m, Pose& pose, std::vector<mat4>& world, int parent, int node, quat q, const std::vector<int>& below) {
+        const quat r=aiverse::render::rotationOf(world[std::size_t(parent)]); pose[std::size_t(node)].r=aiverse::render::qnormalize(quat{-r.x,-r.y,-r.z,r.w}*q);
+        for (int i:below) { const auto& p=pose[std::size_t(i)]; world[std::size_t(i)]=world[std::size_t(m.nodes[std::size_t(i)].parent)]*mat4::trs(p.t,p.r,p.s); }
+    }
+
 private:
     static double lowest(const mat4& foot, const Leg& l) { double y=1e9; for (const auto& e:l.edge) y=std::min(y,double(foot.transformPoint(e).y)); return l.edge.empty() ? double(foot.transformPoint(l.tip).y) : y; }
     struct Goal { Vec to; quat shank, foot; };
@@ -145,11 +151,6 @@ private:
     static float3 narrow(Vec v) { return {float(v.x),float(v.y),float(v.z)}; }
     static std::vector<double>& scratch(std::size_t n) { static thread_local std::vector<double> v; v.assign(n,0); return v; }
     static void gather(const aiverse::render::Model& m, int node, std::vector<int>& out) { out.push_back(node); for (int c:m.nodes[std::size_t(node)].children) gather(m,c,out); }     // parents first
-    /// Sets the turn of a bone in the model's axes and refreshes what hangs on it.
-    static void turn(const aiverse::render::Model& m, Pose& pose, std::vector<mat4>& world, int parent, int node, quat q, const std::vector<int>& below) {
-        const quat r=aiverse::render::rotationOf(world[std::size_t(parent)]); pose[std::size_t(node)].r=aiverse::render::qnormalize(quat{-r.x,-r.y,-r.z,r.w}*q);
-        for (int i:below) { const auto& p=pose[std::size_t(i)]; world[std::size_t(i)]=world[std::size_t(m.nodes[std::size_t(i)].parent)]*mat4::trs(p.t,p.r,p.s); }
-    }
 };
 
 } // namespace genesis::world
