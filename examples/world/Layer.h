@@ -51,7 +51,7 @@ struct Frame {
     aiverse::render::float3 sun{0,1,0}, sunColor{1,1,1}; // scene axes; linear, at the top of the air
     /// The other suns of this sky, where a planet goes round two or three (Suns.h). way, colour: as sun and sunColor; wide: angular radius;
     /// power: share of the light that comes through, below one behind another body; body: its number.
-    struct More { aiverse::render::float3 way{0,1,0}, colour{0,0,0}; double wide=0, power=1; int body=-1; };
+    struct More { aiverse::render::float3 way{0,1,0}, colour{0,0,0}; double wide=0, power=1; int body=-1; bool planet=false; };      // planet: a lit planet, no disc of a star is drawn for it
     More more[2]; int moreCount=0;
     Torch torch;
     double seconds=0, julianDay=0;

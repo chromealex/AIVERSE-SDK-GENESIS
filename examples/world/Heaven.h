@@ -109,10 +109,10 @@ void main() {
 #ifdef SUNS
     // Each sun through the air in its own place: the lower one is redder. A face is as much brighter than that of the first as it gives more light from a like piece of the sky.
     float r=length(aEye.xyz),m0=dot(aEye.xyz,aTo.xyz)/r; const vec3 w=vec3(0.3,0.4,0.3); vec3 t=airy()?airTrans(max(r,aSize.x),max(m0,-0.02)):vec3(1.0); c*=t/max(dot(t,w),1e-3);
-    for(int i=0;i<SUNS;i++) if(d_sun.x>0.0&&aMoreSun[i].w>0.0){
+    for(int i=0;i<SUNS;i++) if(d_sun.x!=0.0&&aMoreSun[i].w>0.75){      // below zero: the first light is a planet, it has no such face
         float b=2.0*asin(min(length(d-aMore[i].xyz)*0.5,1.0)),q=max(aMore[i].w,px*0.8),y=b/q; vec3 l=aMoreSun[i].rgb*0.31830989;
         float dense=clamp(aTo.w*aTo.w/max(aMore[i].w*aMore[i].w,1e-12),0.05,20.0); t=airy()?airTrans(max(r,aSize.x),max(dot(aEye.xyz,aMore[i].xyz)/r,-0.02)):vec3(1.0); l*=t/max(dot(t,w),1e-3);
-        c+=l*(min(d_sun.y*dense,60.0/max(dot(l,w),1e-3))*smoothstep(1.0+px/q,1.0-px/q,y)*sqrt(max(1.0-min(y*y,1.0),0.09))+d_sun.x*(0.9*sqrt(dense)*exp(-max(y-1.0,0.0)*0.9*(1.0+q*33.0))+0.02*exp(-b*9.0)));
+        c+=l*(min(d_sun.y*dense,60.0/max(dot(l,w),1e-3))*smoothstep(1.0+px/q,1.0-px/q,y)*sqrt(max(1.0-min(y*y,1.0),0.09))+abs(d_sun.x)*(0.9*sqrt(dense)*exp(-max(y-1.0,0.0)*0.9*(1.0+q*33.0))+0.02*exp(-b*9.0)));
     }
 #endif
     o_color=vec4(rtsEncodeScene(c),1.0);

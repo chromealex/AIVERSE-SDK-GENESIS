@@ -23,7 +23,7 @@ struct Suns {
         for (int i=0;i<kMost;++i) {
             if (i>=f.moreCount) { way[i]=bright[i]=how[i]={}; continue; }
             const auto& m=f.more[i]; const auto a=axis(m.way); const float k=float(3.14159265*m.power);
-            way[i]={float(a.x),float(a.y),float(a.z),float(m.wide)}; bright[i]={m.colour.x*k,m.colour.y*k,m.colour.z*k,1};
+            way[i]={float(a.x),float(a.y),float(a.z),float(m.wide)}; bright[i]={m.colour.x*k,m.colour.y*k,m.colour.z*k,m.planet ? .5f : 1.f};
         }
     }
 };

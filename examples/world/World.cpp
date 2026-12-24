@@ -310,6 +310,29 @@ public:
     }
     /// Light of a star at a distance, against that of the first.
     static double shinesAs(const Body& b, double far) { return std::pow(b.radius/far,2)*std::pow(b.starK/5772,4); }
+    /// The brightest light of a night: a giant in the sky of its moon, a second sun far away. While the star is up they stand beside it (Frame::more); once it
+    /// is down one of them takes its place, so that everything is lit from where the light comes. led: its light against that of the star. Gives its angular radius.
+    double led=1; bool planetLeads=false;
+    double nightLight(Frame& f, int body, int lamp, float power, double wide, double altitude, double& sunLeft) {
+        const Body& b=space.bodies[std::size_t(body)]; const Vec sun=starward(body,lamp); Frame::More giant; bool shone=false;
+        if (const int host=b.parent; host>=0 && space.bodies[std::size_t(host)].look==Body::Giant && space.bodies[std::size_t(space.root(body))].id!="sun") {
+            // A ball of Lambert's law as white as Jupiter (.5): full it gives half of what falls on it by the square of its size in the sky.
+            const Body& g=space.bodies[std::size_t(host)]; const Vec to=space.from(body,host,jd); const double d=std::max(length(to),g.radius), way=std::acos(clampd(dot(sun,to)/-d,-1,1));
+            const double full=.5*std::pow(g.radius/d,2)*(std::sin(way)+(kPi-way)*std::cos(way))/kPi, grey=std::max(.3*g.color[0]+.59*g.color[1]+.11*g.color[2],.01); const float p=power*float(full);
+            const auto& s=space.bodies[std::size_t(lamp)].light; const auto hue=[&](int k) { return float(std::lerp(1.,g.color[k]/grey,.6))*s[k]; };
+            giant={f.toSceneAxis(space.axes(body,jd).in(to*(1/d))),{p*hue(0),p*hue(1),p*hue(2)},std::asin(clampd(g.radius/d,0,1)),1,host,true}; shone=full>1e-6;
+        }
+        const bool room=f.moreCount<Suns::many; const double dip=std::sqrt(std::max(2*altitude/b.radius,0.)), mu=f.sun.y+dip;
+        if (shone && room) f.more[f.moreCount++]=giant;
+        if (altitude>3e4 || mu>(room ? -.035 : -.1)) return wide;
+        const auto lum=[](const float3& c) { return (c.x+c.y+c.z)/3; }; int best=-1; double most=power*1e-6;
+        for (int k=0;k<f.moreCount;++k) if (const double l=lum(f.more[k].colour)*f.more[k].power*std::max(f.more[k].way.y+.02f,0.f); lum(f.more[k].colour)<power*.05f && l>most) { most=l; best=k; }
+        if (best<0 && !(shone && !room && giant.way.y>-.02f)) return wide;
+        Frame::More lead=best<0 ? giant : f.more[best]; const double in=room ? 1 : clampd((-.1-mu)/.06,0,1);
+        if (best>=0) f.more[best]={f.sun,f.sunColor,wide,1,lamp}; 
+        f.sun=lead.way; f.sunColor=lead.colour*float(lead.power*in); led=lum(f.sunColor)/std::max(power,1e-9f); planetLeads=lead.planet; const double t=clampd((mu-dip+.16)/.21,0,1); sunLeft=t*t*(3-2*t);
+        return lead.wide;
+    }
     void sunOver(int body, Vec over) { starOf=skyOf(body); starOver=over; dirty=true; }
     // The searchlight: strength 0..1 and where it points, shares of the picture.
     double lampPower=0, lampX=.5, lampY=.5; bool low_=false; Beam beam;
@@ -519,7 +542,8 @@ public:
         const Json j=Json::parse(text); const int first=int(space.bodies.size());
         if (!first) space.epoch=j["epoch"].toDouble(2451545);
         const auto vec=[](const Json& v) { return Vec{v[std::size_t(0)].toDouble(),v[std::size_t(1)].toDouble(),v[std::size_t(2)].toDouble()}; };
-        { int many=0; for (const auto& q:j["bodies"].items()) many+=q["more"].boolean(); if (many) suns(many); }
+        // A moon of a giant beside whose star there is one more: the giant's own light needs a place among them too.
+        { int many=0, shone=0; for (const auto& q:j["bodies"].items()) { many+=q["more"].boolean(); shone|=q["shone"].boolean(); } if (many) suns(many+shone); }
         for (const auto& q:j["bodies"].items()) {
             Body b; b.id=q["id"].str(); b.parent=int(q["parent"].toDouble(-1)); if (b.parent>=0) b.parent+=first;
             if (q.has("host")) b.parent=int(q["host"].toDouble());      // host: a body that is there already
@@ -1830,6 +1854,8 @@ public:
                 for (const int k:also) { const Body& s=space.bodies[std::size_t(k)]; const double off=std::max(length(space.from(int(i),k,jd)),1.); const float p=float(clampd(beside_(int(i),k),0,30)*exposure*.85/all);
                     f.more[f.moreCount++]={toScene(starwardOther(int(i),k,lamp)),{p*s.light[0],p*.985f*s.light[1],p*.96f*s.light[2]},std::asin(std::min(s.radius/off,1.)),int(i)==near || px>30 ? eclipsed(int(i),k,to[i]).share : 1,k}; }
             }
+            double wide=std::asin(clampd(space.bodies[std::size_t(lamp)].radius/far,0,1)), sunLeft=0; if (int(i)==near) { led=1; planetLeads=false; }
+            if (int(i)==near && b.look==Body::Globe && int(i)!=lamp && !lonely(near)) wide=nightLight(f,int(i),lamp,power/float(all),wide,altitude,sunLeft);
             if (b.look==Body::Star) {
                 // A hole close by draws the star out: half its radius times the speed of light squared is G times its mass.
                 if (star && b.parent>=0 && space.bodies[std::size_t(b.parent)].look==Body::Hole) star->partner(int(i),ax.in(space.fromHost(int(i),jd)*-1),space.bodies[std::size_t(b.parent)].radius*4.493776e16);
@@ -1868,11 +1894,13 @@ public:
             if (!x.airy) a.block.size={float(b.radius),float(b.radius)+1,1,1};
             const float3 high=toScene(to[i]);
             a.block.eye={high.x,high.y,high.z,float(d-b.radius)};
-            a.block.to={f.sun.x,f.sun.y,f.sun.z,float(std::asin(clampd(space.bodies[std::size_t(lamp)].radius/far,0,1)))};
+            a.block.to={f.sun.x,f.sun.y,f.sun.z,float(wide)};
             f.torch.pack(a.block.torch,[](float3 v) { return v; }); a.block.suns.light(f,[](float3 v) { return v; });
             const bool inYear=int(i)!=aged && !(era.on && !era.today); v.season=inYear ? years.map(int(i)) : gfx::TextureHandle{}; years.numbers(inYear ? int(i) : -1,v.year);
             a.block.season=inYear && int(i)==near ? years.here(near,planet::normalize(f.eye),d-b.radius-altitude) : float4{0,0,0,0}; if (int(i)==home_) underEye=a.block.season;
-            if (x.glows>0) { const double lux=1.1e5*left.share; a.block.life={x.glows,float(lux/(lux+300)),float(std::fmod(seconds,3600.)),0}; } else a.block.life={}; if (herd && herd->body()==int(i)) herd->life=a.block.life;      // the glow of a wood is lost in some 300 lux
+            if (x.glows>0) {      // the glow of a wood is lost in some 300 lux; a day has a hundred thousand
+                double lux=0; for (int k=0;k<f.moreCount;++k) { const auto& m=f.more[k]; lux+=1.1e5*m.power*std::max(m.way.y,0.f)*(m.colour.x+m.colour.y+m.colour.z)/(3*power/all); }
+                const double one=1.1e5*(int(i)==near && led<1 ? led : left.share); a.block.life={x.glows,float(one/(one+300)),float(std::fmod(seconds,3600.)),float(1-(1-lux/(lux+300))*(1-sunLeft))}; } else a.block.life={}; if (herd && herd->body()==int(i)) herd->life=a.block.life;      // the glow of a wood is lost in some 300 lux
             if (wetter) a.block.season.x=std::max({a.block.season.x,float(rain->soaked.white),rain->soaked.wet>0 ? 1e-4f : 0.f});      // fresh snow lies as the old one does; shaders look at what is on a thing only when this is over zero
             if (b.look==Body::Hole || b.look==Body::Place) { x.seen=false; continue; }
             if (craft) { const auto& c=x.soil ? *x.soil : float3{b.color[0],b.color[1],b.color[2]}; craft->under(int(i),a.block,x.airy,c); }
@@ -2071,11 +2099,11 @@ public:
             Air blank; if (pit==near || space.airy(near)) { blank=views[std::size_t(near)].air; }
             // Nothing shines beside a lone hole, and a star close to it is drawn below. In a cluster or a nebula the layer of it has the stars.
             if (space.airy(near) || (pit==near && (beacon>=0 || space.companion(pit)<0 || space.bodies[std::size_t(pit)].look==Body::Neutron))) heaven.space(d,jittered,blank,cx,cy,cz,0); else
-            heaven.space(d,jittered,near==sun ? bare : views[std::size_t(near)].air,cx,cy,cz,lonely(near) || space.bodies[std::size_t(sun)].look==Body::Hole ? 0.f : near!=sun ? 1.f : float(.35*(this->lit(sun) ? 1-clampd(R/(R+altitude)/pixel/from(space.bodies[std::size_t(sun)])-1,0,1) : 1)),float(glare_(sun)/std::max(day,.004)),float(clampd((4700-space.bodies[std::size_t(sun)].starK)/1700,0,1)));
+            heaven.space(d,jittered,near==sun ? bare : views[std::size_t(near)].air,cx,cy,cz,lonely(near) || space.bodies[std::size_t(sun)].look==Body::Hole ? 0.f : near!=sun ? planetLeads ? -1.f : 1.f : float(.35*(this->lit(sun) ? 1-clampd(R/(R+altitude)/pixel/from(space.bodies[std::size_t(sun)])-1,0,1) : 1)),float(glare_(sun)/std::max(day,.004)),float(clampd((4700-space.bodies[std::size_t(sun)].starK)/1700,0,1)));
             // Under a lit sky the stars drown in it.
             const auto& f=front.frame; const auto& air=front.air;
             const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;
-            const double dark=1-veil*clampd((highest+.22)/.2,0,1)*clampd(std::log(std::max(day,1e-6)/.002)/std::log(25.),0,1);        // at a hundredth of the day the bright ones are out
+            const double dark=1-veil*clampd((highest+.22)/.2,0,1)*clampd(std::log(std::max(day*led,1e-6)/.002)/std::log(25.),0,1);        // at a hundredth of the day the bright ones are out
             if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)],dark);
             if (!submerged && (!holes.on() || beacon<0)) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
             if (!submerged && !holes.on()) clusters.draw(d,jittered.camera,w,h,dark);
