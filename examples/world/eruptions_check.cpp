@@ -98,7 +98,11 @@ int main(int argc, char** argv) {
     const double rad=gp::kPi/180, R=ground.radius(); gw::Frame f; f.width=argc>7 ? std::atoi(argv[6]) : 1280; f.height=argc>7 ? std::atoi(argv[7]) : 720;
     const auto over=[&](double x, double y, double up) { const Vec d=vistas->at(place,x,y); return d*(R+std::max(ground.height(d,1),std::max(ground.sea(),-1e5))+up); };
     // The picture of the page: its lens, the point of view it is given.
-    const auto pose=vistas->pose(place); f.eye=over(eye.x,eye.y,eye.up); const Vec up=gp::normalize(f.eye), middle=gp::direction(pose.lat,pose.lon), aim=std::getenv("VIEW") ? vistas->at(place,eye.tx,eye.ty)*(R+place.plain(eye.tx,eye.ty)+eye.tup)-f.eye : middle*(R+std::max(ground.height(middle,4),std::max(ground.sea(),-1e5)))-f.eye, look=gp::normalize(aim), east=gp::normalize(gp::cross(Vec{0,1,0},up)), north=gp::cross(up,east);
+    auto pose=vistas->pose(place); f.eye=over(eye.x,eye.y,eye.up);
+    if (double dist=0, tilt=0, way=pose.heading; const char* v=std::getenv("LAKE")) if (std::sscanf(v,"%lf,%lf,%lf",&dist,&tilt,&way)>1) {      // over the lake, as the page's button looks at it: dist in radii of the crater
+        const Vec m=place.at, e=gp::normalize(gp::cross(Vec{0,1,0},m)), n=gp::cross(m,e); const double a=way*gp::kPi/180, t=tilt*gp::kPi/180, r=dist*place.fire.mouth; std::printf("heading %.1f; ",way);
+        f.eye=m*(R+ground.height(m,4)+r*std::cos(t))-(e*std::sin(a)+n*std::cos(a))*(r*std::sin(t)); pose.lat=gp::latitude(m); pose.lon=gp::longitude(m);
+    } const Vec up=gp::normalize(f.eye), middle=gp::direction(pose.lat,pose.lon), aim=std::getenv("VIEW") ? vistas->at(place,eye.tx,eye.ty)*(R+place.plain(eye.tx,eye.ty)+eye.tup)-f.eye : middle*(R+std::max(ground.height(middle,4),std::max(ground.sea(),-1e5)))-f.eye, look=gp::normalize(aim), east=gp::normalize(gp::cross(Vec{0,1,0},up)), north=gp::cross(up,east);
     const double alt=eye.up, pitch=std::asin(gp::dot(look,up)), heading=std::atan2(gp::dot(look,east),gp::dot(look,north)), high=(std::getenv("SUN") ? std::atof(std::getenv("SUN")) : 24)*rad;
     f.body=0; f.radius=R; f.altitude=alt; f.pixels=1e6; f.unit=std::max(1.0,alt/50); f.seconds=std::getenv("TIME") ? std::atof(std::getenv("TIME")) : 100; f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
