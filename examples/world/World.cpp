@@ -2697,6 +2697,11 @@ EMSCRIPTEN_KEEPALIVE const double* world_suns(int body) {
     s[0]=n; return s;
 }
 EMSCRIPTEN_KEEPALIVE const double* world_facing(int body, int other) { static double s[2]; const Vec d=normalize(app->space.axes(body,app->jd).in(app->space.from(body,other,app->jd))); s[0]=std::asin(clampd(d.y,-1,1))*180/kPi; s[1]=planet::longitude(d); return s; }
+/// The share of the star's disc that its planet, its neighbours and its moons would leave free at a place of a body, were the star over another place of it (degrees).
+EMSCRIPTEN_KEEPALIVE double world_free(int body, double sunLat, double sunLon, double lat, double lon) {
+    const auto& space=app->space; const Axes ax=space.axes(body,app->jd); const Vec to=ax.out(planet::direction(sunLat,sunLon)), eye=ax.out(planet::direction(lat,lon))*space.bodies[std::size_t(body)].radius;
+    return eclipse::cover(space,body,app->sunOf(body),eye,app->jd,[](int k, double r) { return app->ringOpen(k,{r,0,0}); },&to).open();
+}
 EMSCRIPTEN_KEEPALIVE const double* world_sunward(int body) { static double s[3]; const Vec v=app->space.axes(body,app->jd).in(app->starward(body,app->sunOf(body))); s[0]=v.x; s[1]=v.y; s[2]=v.z; return s; }
 /// The time of the year: the Earth's file out of zlib; a longitude of the star, degrees, for the body at hand, below 0 the true one; what it is there:
 /// 1 there are seasons, the longitude now, 1 it is the true one, tilt of the axis, days in a year, then snow, wither, bare, amber under the eye.
