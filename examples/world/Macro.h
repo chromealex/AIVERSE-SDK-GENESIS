@@ -1,6 +1,7 @@
 #pragma once
 // What the ground is made of, close up: up to twelve materials of a body laid over its tiles, from metres down to single grains.
 // The shapes above a centimetre are the sheets of examples/world/materials, the grains below are MACRO of the engine: its own
+#include "Etc.h"
 // profiles and shader (docs/macro-materials.md). The heights stay those of the tiles: this changes the light of a pixel only.
 //
 //   Macro macro; macro.init(device);
@@ -112,7 +113,7 @@ public:
     /// Both pictures of a material, 512 x 1024 x RGBA8: the mip of size s in the left corner at the row 1024 - 2 s.
     bool give(gfx::Device& dev, int body, const std::string& name, const std::uint8_t* form, const std::uint8_t* look) {
         const auto i=bodies_.find(body); if (i==bodies_.end()) return false; auto& b=i->second;
-        if (!b.form.valid()) { int n=0; for (int s=0;s<kSlots;++s) if (!b.names[std::size_t(s)].empty()) n=s+1; b.form=sheets(dev,"macro forms",n); b.look=sheets(dev,"macro looks",n); }
+        if (!b.form.valid()) { int n=0; for (int s=0;s<kSlots;++s) if (!b.names[std::size_t(s)].empty()) n=s+1; b.form=sheets(dev,"macro forms",n); b.look=sheets(dev,"macro looks",n); if (b.form.valid() && b.look.valid()) slanted(dev,b,n); }
         if (!b.form.valid() || !b.look.valid()) return false;
         bool any=false, good=true;
         for (int s=0;s<kSlots;++s) if (b.names[std::size_t(s)]==name && b.u.ready[s/4][s%4]==0) {
@@ -126,7 +127,7 @@ public:
         return any && good;
     }
     double ready(int body) const { const auto i=bodies_.find(body); return i==bodies_.end() || !i->second.all ? 1 : 1-double(i->second.left)/i->second.all; }
-    void drop(gfx::Device& dev, int body) { const auto i=bodies_.find(body); if (i==bodies_.end()) return; if (i->second.form.valid()) { dev.destroyTexture(i->second.form); dev.destroyTexture(i->second.look); } bodies_.erase(i); }
+    void drop(gfx::Device& dev, int body) { const auto i=bodies_.find(body); if (i==bodies_.end()) return; if (auto& b=i->second; b.form.valid()) { for (auto& v:b.views) if (v.valid()) dev.destroyTextureView(v); if (b.slant.valid()) dev.destroySampler(b.slant); dev.destroyTexture(b.form); dev.destroyTexture(b.look); } bodies_.erase(i); }
     void shutdown(gfx::Device& dev) { while (!bodies_.empty()) drop(dev,bodies_.begin()->first); }
 
     /// Everything counts from the eye, so a tile needs nothing of its own. Without materials the shader leaves the ground alone.
@@ -162,7 +163,7 @@ public:
           const Vec up0=planet::onFace(face,std::min(i,1.)*2-1,std::min(j,1.)*2-1), a0=planet::normalize(F.across-up0*planet::dot(up0,F.across)), near_[3]={a0,planet::cross(up0,a0),up0}, away=f.eye-up0*f.radius;
           for (int k=0;k<3;++k) { const auto a=f.toSceneAxis(near_[k]); const double at=planet::dot(away,near_[k]), n=std::floor(at/macro::kBlock); set(u.near_[k],a.x,a.y,a.z,at-n*macro::kBlock); u.nearBlock[k]=std::int32_t(n); } u.nearBlock[3]=0; }
         set(u.more,f.unit,f.sun.x,f.sun.y,f.sun.z);
-        dev.setTexture(texture,b.form); dev.setTexture(texture+1,b.look); dev.setUniforms(block,&u,sizeof u);
+        etcBind(dev,texture,b.form,b.views[0],b.slant); etcBind(dev,texture+1,b.look,b.views[1],b.slant); dev.setUniforms(block,&u,sizeof u);
     }
 
     /// Asks for highp floats. macroGround(): p the place in the scene (from the eye), up the normal of the sphere there, `lie` the
@@ -187,7 +188,7 @@ private:
         float axis[3][4]; std::int32_t block[4]; float flat[3][4], more[4], ready[3][4], form[kSlots][4], mean[kSlots][4], own[kSlots][4];
         float mcA[kSlots][4], mcB[kSlots][4], mcG[kSlots][4], mcS[kSlots][4], mcT[kSlots][4]; std::uint32_t mcK[kSlots][4]; float mcL[kSlots*9][4], bedA[kSlots][4], bedB[kSlots][4], bedC[kSlots][4], leafA[kSlots][4], leafB[kSlots][4], near_[3][4]; std::int32_t nearBlock[4], thrift[4];
     };
-    struct Body { Names names; Uniforms u{}; gfx::TextureHandle form, look; int left=0, all=0; };
+    struct Body { Names names; Uniforms u{}; gfx::TextureHandle form, look; gfx::TextureViewHandle views[2]; gfx::SamplerHandle slant; int left=0, all=0; };
     int thrift_=0; std::map<int,Body> bodies_; aiverse::Json table_;
 
     template<class A, class B, class C, class D> static void set(float* f, A a, B b, C c, D d) { f[0]=float(a); f[1]=float(b); f[2]=float(c); f[3]=float(d); }
@@ -203,6 +204,11 @@ private:
         const auto w=colour(want);
         if (tie=="fallen") { const double green[3]={.3,1,.1}, most=std::max({w[0],w[1],w[2],1e-4}); for (std::size_t i=0;i<3;++i) c[i]*=std::min(1.7,.55+.45*w[i]/most/green[i]); return c; }
         const double k=plant ? 1.25 : 1; for (std::size_t i=0;i<3;++i) c[i]=std::min(.95,w[i]*k); return c;
+    }
+    /// Whoever stands on the ground sees most of it at a sharp slant: with one sample a pixel all of it from two or three metres on was a smear along the ground.
+    static void slanted(gfx::Device& dev, Body& b, int layers) {
+        gfx::SamplerDesc s; s.addressU=s.addressV=gfx::SamplerAddressMode::Repeat; s.maxAnisotropy=8; b.slant=dev.createSampler(s); if (!b.slant.valid()) return;
+        gfx::TextureViewDesc v; v.dimension=gfx::TextureDimension::Texture2DArray; v.mipLevelCount=kMips; v.arrayLayerCount=std::max(layers,2); b.views[0]=dev.createTextureView(b.form,v); b.views[1]=dev.createTextureView(b.look,v);
     }
     static gfx::TextureHandle sheets(gfx::Device& dev, const char* label, int layers) {
         gfx::TextureDesc d; d.width=d.height=kSize; d.repeat=true; d.dimension=gfx::TextureDimension::Texture2DArray; d.arrayLayers=std::max(layers,2); d.mipLevels=kMips; d.mipmaps=true; d.label=label;

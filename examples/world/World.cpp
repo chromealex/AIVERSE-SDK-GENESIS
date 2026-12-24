@@ -58,6 +58,7 @@
 #include "Surge.h"
 #include "Vents.h"
 #include "Fountains.h"
+#include "MacroLens.h"
 #include "Mist.h"
 #include "Rain.h"
 #include "DustWall.h"
@@ -741,6 +742,7 @@ public:
         e.airy=true;
     }
 
+    MacroLens macroLens_;                       // sharp in the middle, melted before and behind it: from a metre and a half down
     Blow blow_;                                 // a phone's smaller picture over the whole screen
     Casts told; CastLog groundTold; std::vector<Ground::Shown> throwers; double tellMs_=0, keepMs_=0;     // for the virtual maps of the sun; what they cost the processor
     world::Tele tele_;                                 // a far body drawn near (view.tele)
@@ -1907,6 +1909,8 @@ public:
         if (altitude<60 && altitude>-60) { double touch=1e300; const Vec at=own.in(to[std::size_t(near)]); for (const auto& l:layers) touch=std::min(touch,l->brush(near,at,seconds)); if (touch<brushed || touch>brushed*2.5) brushed=std::max(touch*.7,.004); nearest=std::min(nearest,brushed); } else brushed=1e300;
         if (indoors) nearest=std::max(std::fabs(deck_.eye().x),1.);      // what is outside stands behind the opening; the room is drawn over it
         if (ours>=0) nearest=std::min(nearest,std::max(belt.away(),.1));
+        // Not on a flight, whose camera only passes by, and not at a hole, where metres are another matter.
+        if (macroLens_.step(*dev,course.flying() || fall.on() ? 1e9 : std::fabs(nearest),dt,lean)) dirty=true;
         const double unit=clampd(nearest*.2,.002,submerged ? .06 : 1e12)/kNear;
         if (submerged) altitude=dive.height();
         if (way.on()) altitude=way.eye().y;       // one depth beside the scale and on the panel
@@ -2298,7 +2302,9 @@ public:
             forest->light(i.body,a);
         }
         const Vec rows[3]{scene.x,scene.y,scene.z};
-        stars.look(space,worlds,look,jd,unit,rows,h);
+        // Lines are drawn straight: none of them over the shadow of a hole. The hole is that of the picture before.
+        if (pit>=0 && holes.on() && space.bodies[std::size_t(pit)].look==Body::Hole) stars.hidden=[&,pit](Vec v) { return holes.hides(space.axes(pit,jd).in(v)); }; else stars.hidden=nullptr;
+        stars.look(space,worlds,look,jd,unit,rows,h); stars.hidden=nullptr;
         ours=-1; if (!space.airy(near)) for (std::size_t i=0;i<n;++i) if (space.bodies[i].id=="sun" && sunOf(near)==int(i)) ours=int(i);
         if (ours>=0) belt.look(*dev,to[std::size_t(ours)],near,to[std::size_t(near)],R,rows,unit,jd,camera,w,h);
         // The dust between the planets and the far comets: of our Sun, today; at another age nobody knows how much of them there was.
@@ -2319,7 +2325,11 @@ public:
         }
         nebulae.look(*dev,(worlds.place(look.body)+look.eye)*(1/Nebulae::kPc),rows,camera,w,h); if (!nebulae.settled()) dirty=true;       // a picture that is still gathering must not fall asleep
         if (neutrons) { Vec at; int of=-1; if (nebulae.share()>0 && nebulae.star(at)) for (std::size_t i=0;i<space.bodies.size();++i) if (space.bodies[i].look==Body::Neutron && space.bodies[i].parent<0 && length(space.place(int(i),jd)*(1/Nebulae::kPc)-at)<.05) of=int(i); neutrons->covered(of,nebulae.share()); }
-        clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,hostOf(course.wanted()),[&](int b) { const auto& x=space.bodies[std::size_t(b)]; return x.look==Body::Hole ? x.radius*Galaxies::kNearHole : 0.; },rows,h); glow.look(space,worlds,look,rows,jd,w,h);
+        clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,hostOf(course.wanted()),[&](int b) { const auto& x=space.bodies[std::size_t(b)]; return x.look==Body::Hole ? x.radius*Galaxies::kNearHole : 0.; },rows,h);
+        const bool bent=holes.on() && space.bodies[std::size_t(pit)].look==Body::Hole;      // the whole sky is Holes.h's then: nothing far away is drawn straight over it
+        if (holes.on() && galaxies.strength()>0) { const Vec e=galaxies.eye(); const double key=galaxies.made()+std::round(e.x)*3.1+std::round(e.y)*5.7+std::round(e.z)*7.3; if (!holes.knows(key)) holes.away(*dev,key,galaxies.points(holes.aways())); }
+        if (bent) std::erase_if(items,[&](const auto& i) { return i.body!=near && i.body!=pit && holes.hides(space.axes(pit,jd).in(to[std::size_t(i.body)]*-1)); });
+        glow.look(space,worlds,look,rows,jd,w,h,bent ? pit : -1);
         labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH); galaxies.names(space,look,labels,allW,allH); clusters.names(look,labels,allW,allH);
         {
             const auto k=std::size_t(near); const bool heavy=extra[k].airy && extra[k].pressure>1.2e5;
@@ -2334,6 +2344,7 @@ public:
         if (era.on && !era.today) marks_.clear();
         if (submerged || deck_.on() || (rise_>0 && way.eye().y<=0)) labels.clear();
         if (beacon>=0) std::erase_if(labels,[&](const Name& l) { return l.body==beacon; });      // its light comes from elsewhere
+        if (bent) std::erase_if(labels,[&](const Name& l) { return l.body>=0 && l.body!=near && l.body!=pit && std::size_t(l.body)<n && holes.hides(space.axes(pit,jd).in(to[std::size_t(l.body)]*-1)); });
         const bool roomToo=deep && (way.on() || veil_>0);
         // Asked for once a picture: every call moves on to the next shift, and the last one is what PRISMA takes back. Bodies and layers with shifts of
         // their own trembled by a third of a pixel at rest, and shores jumped, for the sea was not shifted as the land was.
@@ -2349,7 +2360,7 @@ public:
         }
         if (roomToo) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); deep->prepare(way,f,dayAtMouth(),way.on() ? -1 : veil_); }
         const bool mist=glacier && white_>0 && glacier->ready(*dev); if (mist) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); glacier->prepare(ice_,f,planet_smooth(white_)); }
-        renderer.beginScene(shaken,w,h); if (this->mist && this->mist->drawn()) renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4&, float3) { this->mist->remember(g,depth); });      // the shadows ask for it as well, below
+        renderer.beginScene(shaken,w,h); if (macroLens_.on() || (this->mist && this->mist->drawn())) renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4&, float3) { macroLens_.depth(depth); if (this->mist) this->mist->remember(g,depth); });      // the shadows ask for it as well, below
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=shaken;
         Frame jittered=front.frame; jittered.camera=shaken;
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) { const auto t=pulse.scope("submit",l->name()); l->submit(renderer,views[i].frame); }
@@ -2365,7 +2376,7 @@ public:
                 const auto told1=std::chrono::steady_clock::now(); bool dressed=false;
                 shade.keep(d,v.frame,told,[&](Frame& f) { if (f.column.still() && !dressed) { dressed=true; ground.dress(f,pixel,throwers); } if (f.column.still()) ground.cast(d,f,throwers,f.sunClip,1e30); for (const auto& l:layers) if (shows(*l,near)) { const auto own=pulse.scope("shadows.pages",l->name()); l->shadow(d,f); } return !throwers.empty(); });
                 const auto ms=[](auto a, auto b) { return std::chrono::duration<double,std::milli>(b-a).count(); }; tellMs_+=(ms(told0,told1)-tellMs_)*.05; keepMs_+=(ms(told1,std::chrono::steady_clock::now())-keepMs_)*.05;
-                renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4& seen, float3) { shade.ask(g,depth,seen); if (this->mist) this->mist->remember(g,depth); });
+                renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4& seen, float3) { shade.ask(g,depth,seen); macroLens_.depth(depth); if (this->mist) this->mist->remember(g,depth); });
             }
             shade.draw(d,v.frame,models,[&](Frame& f) { ground.cast(d,v,f.sunClip,lit_ ? shade.within()*1.2 : std::max(reach,shade.live() ? shade.widest() : 0)*3); for (const auto& l:layers) { const auto own=pulse.scope("shadows.layers",l->name()); l->shadow(d,f); } });
             for (int i=0;i<Suns::many;++i) if (shadeMore_[i].live()) {
@@ -2408,12 +2419,12 @@ public:
             const auto& f=front.frame; const auto& air=front.air;
             const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;
             const double dark=1-veil*clampd((highest+.22)/.2,0,1)*clampd(std::log(std::max(day*led,1e-6)/.002)/std::log(25.),0,1);        // at a hundredth of the day the bright ones are out
-            if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)],dark);
+            if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)],dark,galaxies.strength()*dark*outskirts());
             if (!submerged && (!holes.on() || beacon<0)) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
             if (!submerged && !holes.on()) clusters.draw(d,jittered.camera,w,h,dark);
-            if (!submerged) { galaxies.draw(d,jittered.camera,w,h,dark*outskirts()); glow.draw(d,jittered.camera,w,h,dark); }
+            if (!submerged) { if (!holes.on()) galaxies.draw(d,jittered.camera,w,h,dark*outskirts()); glow.draw(d,jittered.camera,w,h,dark); }
             if (around) { const float clear=float(dark*(1-clampd(course.view().galaxy*20,0,1))); zodiac.draw(d,jittered.camera,w,h,clear); oort.draw(d,jittered.camera,w,h,clear); }
-            if (!submerged) nebulae.draw(d,jittered.camera,w,h,dark);       // last: its dust hides what is behind
+            if (!submerged && !(holes.on() && space.bodies[std::size_t(pit)].look==Body::Hole)) nebulae.draw(d,jittered.camera,w,h,dark);       // last: its dust hides what is behind
             // Dust belongs to the view from afar: from a planet the belts are not to be seen.
             if (era.dusty() && sunOf(near)==era.sun) { era.dust(d,jittered.camera,cx,cy,cz,to[std::size_t(era.sun)],rows,w,h,seconds); bindSun(renderer); }
             if (ours>=0 && !submerged && (!era.on || era.today)) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-(lean ? 2.1 : 1))/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
@@ -2440,13 +2451,16 @@ public:
         });
         gfx::PassDesc pass; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=0;
         const bool wet=lens_.wet(), hot=!wet && vents && seaOf>=0 && vents->hazy(); if (wet) pass.colorTarget=lens_.target(*dev,outW,outH); else if (hot) pass.colorTarget=vents->hazeTarget(*dev,outW,outH); else if (outW!=allW || outH!=allH) pass.colorTarget=blow_.target(*dev,outW,outH);
-        const bool blown=!wet && !hot && pass.colorTarget.valid();
+        // The macro lens stands before the water on the glass and before the hot water: what they bend has gone through it.
+        const auto onward=pass.colorTarget; bool melted=false; if (macroLens_.on()) if (const auto t=macroLens_.target(*dev,outW,outH); t.valid()) { pass.colorTarget=t; melted=true; }
+        const bool blown=!wet && !hot && onward.valid() && !melted;
         { const auto t=pulse.scope("render"); renderer.render(pass,&prisma); } pagePatient(0);
         { const auto t=pulse.scope("prisma"); renderer.resolvePrisma(); }
         dev->endPass();
+        if (melted) { const auto t=pulse.scope("macro.lens"); macroLens_.gather(*dev,Lens::of(front.frame)); gfx::PassDesc glass; glass.clearColorEnabled=false; if (wet || hot) glass.colorTarget=onward; dev->beginPass(glass); macroLens_.lay(*dev,!wet && !hot && (outW!=allW || outH!=allH)); dev->endPass(); }
         if (blown) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); blow_.draw(*dev); dev->endPass(); }
-        if (wet) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); lens_.draw(*dev,pass.colorTarget,outW,outH); dev->endPass(); } else lens_.forget(*dev);
-        if (hot) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); vents->haze(*dev,views[std::size_t(seaOf)].frame,pass.colorTarget); dev->endPass(); } else if (vents) vents->hazeOff(*dev);
+        if (wet) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); lens_.draw(*dev,onward,outW,outH); dev->endPass(); } else lens_.forget(*dev);
+        if (hot) { gfx::PassDesc glass; glass.clearColorEnabled=false; dev->beginPass(glass); vents->haze(*dev,views[std::size_t(seaOf)].frame,onward); dev->endPass(); } else if (vents) vents->hazeOff(*dev);
         prior=std::exchange(submitted,dev->gpuSubmissionFence());
         // Prisma keeps its targets for three sizes of the picture, 90 to 110 MB each. Once the size holds, the others go; inside a frame, or they stay for good.
         if (w!=sizedW_ || h!=sizedH_) { sizedW_=w; sizedH_=h; sizedAt_=seconds; } else if (seconds-sizedAt_>.6) prisma.retireUnreferencedSizeCaches();
@@ -2726,6 +2740,7 @@ EMSCRIPTEN_KEEPALIVE void world_above(double amount, double top, double about) {
 /// The weather somebody wants here, planet::Wish; 0: back to the true one.
 EMSCRIPTEN_KEEPALIVE void world_wish(int kind) { app->wish(kind); }
 /// Torn low clouds in the valleys, 0..1 whatever the weather; below 0: as the weather has it.
+EMSCRIPTEN_KEEPALIVE void world_macro_lens(double k) { app->macroLens_.ask(k); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_mist(double k) { app->misty=k<0 ? -1 : std::min(k,1.); app->dirty=true; }
 /// For checks: so many seconds of the weather pass at once.
 EMSCRIPTEN_KEEPALIVE void world_later(double seconds) { app->skip=std::clamp(seconds,0.,600.); app->dirty=true; }
