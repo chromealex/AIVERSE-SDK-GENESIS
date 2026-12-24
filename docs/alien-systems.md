@@ -35,7 +35,7 @@
 | `tools/world/herd.mjs` | упаковка тел для сцены → `examples/world/animals/` |
 | `examples/world/fauna.json` | кто где живёт, планеты `life-*` |
 | `examples/site/alien/alien.js`, `alien.css` | вкладка, кнопки существ, страница в «Атласе» |
-| `examples/site/alien/places.json` | по шесть мест каждого существа, чтобы полёт начинался сразу: `tools/world/alien_places.js` |
+| `examples/site/alien/places.json` | по шесть мест каждого нарисованного существа и по три места тех, что сделаны из чисел (`gen:…`), чтобы полёт начинался сразу: `tools/world/alien_places.js` |
 | `examples/site/alien/pictures/` | кадры той же сцены: шесть планет и 18 существ |
 
 ```

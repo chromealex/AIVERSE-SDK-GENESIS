@@ -29,7 +29,7 @@ def main():
         # Water stays liquid under this air, and the model itself allows animals there.
         assert m["stage"] == "animals" and 0 < m["surfaceC"] < 50 and m["pressurePa"] > 5e4, p["id"]
         if not here:                    # all who live there are made from the numbers (src/Bestiary.h), a people of the woods first
-            assert m["folk"] and m["plants"]["canopy"] and life[p["id"]][0][0] == f"gen:{p['id']}:0", p["id"]
+            assert p.get("animals") is True and m["folk"] and m["plants"]["canopy"] and life[p["id"]][0][0] == f"gen:{p['id']}:0", p["id"]
             for file, _ in life[p["id"]]:
                 assert (ALIEN / "pictures" / f"{file.replace(':', '-')}.webp").stat().st_size < 120000, file
             assert (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000, p["id"]
