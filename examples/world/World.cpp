@@ -2209,6 +2209,7 @@ public:
                     const double least=std::max(std::min(altitude,foot.on() || dive.on() ? 2. : clampd(altitude*.12,.012,60)),.008), short_=b.radius+h+least*.5-r; if (short_<=0) break;
                     f.eye=to_*(b.radius+h+least); f.altitude=least; dirty=true; ground.wishes.resize(asked); ground.wanted=wanted; ground.have=have; v.tiles.clear(); pick();
                 }
+                ground.settle(*dev,v);
                 if (sea && seaOf==int(i)) {      // the sea is seen no farther than its own horizon; mountains and what may hide behind them reach farther
                     const double e=length(f.eye), horizon=std::sqrt(std::max(e*e-b.radius*b.radius,0.0))*1.05+500;
                     // Over water there is always a sea: from a few metres the horizon is nearer than a deep bed, and all its tiles in the picture lie behind it.

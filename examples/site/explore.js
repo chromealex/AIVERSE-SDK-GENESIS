@@ -625,6 +625,9 @@ function between(a,b,k){
 }
 function write(w){                         // the words and numbers; only what changed touches the page
   for(const c of cells(w)){const q=parts[c.id];if(!q)continue;letter(q.h,c.h);letter(q.b,c.b);letter(q.s,c.s);}}
+// On which side of the panel there is more to read (explore.css melts that edge).
+const edges=()=>{const over=panel.scrollHeight-panel.clientHeight,own=over>2&&/auto|scroll/.test(getComputedStyle(panel).overflowY);panel.classList.toggle('above',own&&panel.scrollTop>4);panel.classList.toggle('below',own&&panel.scrollTop<over-4);};
+panel.addEventListener('scroll',edges,{passive:true});new ResizeObserver(edges).observe(panel);
 function gauges(w,ms=900){
   goal={...w,hot:(w.maxC??w.meanC)>520?6000:500,gases:(w.gases||[]).slice().sort((a,b)=>b[1]-a[1])};from=cur;went=0;span=calm||!from?0:ms;
   const list=cells(goal),isle=isles&&isles.home(w),box=panel,keep=new Set(list.map(c=>c.id));if(isles&&!isle&&isles.abroad(w))need('world/galaxies/book.js').then(()=>isles.learn(w)).then(on=>{if(on&&now&&now.id===w.id)gauges(now,0);}).catch(e=>console.warn(e));let at=0;if(isle){list.push({id:'isle',h:T('Галактика'),b:isle.title,s:T('Стоит в другой галактике, нажмите, чтобы увидеть её целиком'),wide:true});keep.add('isle');}if(box.classList.toggle('long',list.length>(isles&&w.deep===isles?7:10))&&from&&from.id!==w.id)box.scrollTop=0;
@@ -636,13 +639,13 @@ function gauges(w,ms=900){
   if(goal.living&&parts.life){parts.life.e.classList.add('wide');box.prepend(parts.life.e);}      // who lives there comes first
   let side=0,rows=0;for(const e of box.children){if(e.classList.contains('wide')){side=0;rows++;continue;}const n=e.nextElementSibling,left=side%2===0;e.classList.toggle('left',left);e.classList.toggle('alone',left&&(!n||n.classList.contains('wide')));if(left)rows++;side=left&&n&&!n.classList.contains('wide')?1:0;}
   if(rows>5&&!isle&&innerWidth>820&&!slim())box.classList.toggle('long',rows*150>box.clientHeight||list.length>10);      // six rows and more on a low screen are read by scrolling, never one over another
-  if(span)cur=between(from.was?{...from,was:null}:from,goal,0);else{cur=goal;from=null;}write(cur);if(isle){const q=parts.isle,c=list.at(-1);letter(q.h,c.h);letter(q.b,c.b);letter(q.s,c.s);}paint();if(!tick)tick=requestAnimationFrame(beat);
+  if(span)cur=between(from.was?{...from,was:null}:from,goal,0);else{cur=goal;from=null;}write(cur);if(isle){const q=parts.isle,c=list.at(-1);letter(q.h,c.h);letter(q.b,c.b);letter(q.s,c.s);}edges();paint();if(!tick)tick=requestAnimationFrame(beat);
 }
 let t0=0,seen=true,tick=0;
 function paint(t=performance.now()/1000){if(cur)for(const k in draw)try{draw[k](cur,t);}catch(e){if(!paint.told)console.warn(paint.told=e);}}   // a drawing that fails never holds up the world
 function beat(ms){tick=0;if(!seen||document.hidden||!cur)return;const flow=!!from;if(calm&&!flow)return;
   if(ms-t0>(flow?15:30)&&!box.classList.contains('near')){const t=ms/1000,since=ms-t0;if(cur&&cur.gravity)bounce+=Math.min(.1,(ms-t0)/1000)/(2*2.97/9.81/cur.gravity+.5);t0=ms;
-    if(flow){went+=Math.min(50,since);const x=clamp(went/span,0,1),k=x*x*(3-2*x);if(x<1)cur=between(from,goal,k);else{cur=goal;from=null;}write(cur);paint(t);}else{for(const k of ['jump','orbit','round','away','mate','day','nest'])try{draw[k](cur,t);}catch(e){}}}
+    if(flow){went+=Math.min(50,since);const x=clamp(went/span,0,1),k=x*x*(3-2*x);if(x<1)cur=between(from,goal,k);else{cur=goal;from=null;}write(cur);if(!from)edges();paint(t);}else{for(const k of ['jump','orbit','round','away','mate','day','nest'])try{draw[k](cur,t);}catch(e){}}}
   tick=requestAnimationFrame(beat);}
 // Other blocks (the evolution slider) send their numbers here: dispatchEvent(new CustomEvent('genesis:world',{detail:{meanC,pressurePa,gases,…}})); no detail brings today back.
 addEventListener('genesis:world',e=>{if(now&&cur)gauges({...now,...(e.detail||{})},e.detail?260:700);});
