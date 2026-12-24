@@ -592,7 +592,7 @@ void main() {
         bool ready=false, stale=false;      // stale: shown until the same tile comes anew
         std::uint32_t made=0;   // how many times its mesh has been built
         std::uint32_t shown=0; int parts=0; float fade=0; double end=1e30, raised=0, put=0;      // the picture it was last drawn in, which quarters of it, how much of Knot::was it had then, and how much higher it was put, and when: for drawn()
-        int had=0; bool moved=false, dirty=false;      // the quarters of it in the picture before that; Knot::was is not zero; the card does not know it yet
+        int had=0; float faded=0; double lifted=0; bool moved=false, dirty=false;      // of the picture before that: the quarters of it, fade and raised; Knot::was is not zero; the card does not know it yet
         std::uint32_t split=0;      // the last picture in which its children stood in its place
         bool draft=false;       // made from the few wide tiles of heights: good to step down over, asked for anew once it is to stay in the picture
         std::unique_ptr<Node> next;     // the same tile in full, come while drafts stand around: shown together with its neighbours
@@ -700,7 +700,7 @@ public:
     }
     static constexpr std::size_t kFine=12;      // tiles of a phone's picture that keep their whole mesh
     static constexpr int kFinest=26;     // on a planet as large as Venus steps of one millimetre
-    std::uint32_t picture_=0, before_=~0u; Vec eye_; std::unordered_map<int,std::pair<std::uint32_t,Vec>> pictures_;      // by body: the last picture of its ground and the eye it was chosen for
+    std::uint32_t picture_=0, before_=~0u; Vec eye_; double then_=0; std::unordered_map<int,double> times_; std::unordered_map<int,std::pair<std::uint32_t,Vec>> pictures_;      // by body: the last picture of its ground and the eye it was chosen for, times_: and when
     std::vector<Key> came_;     // tiles that came since the last picture was chosen
     double doubt_=2;            // metres between the heights of a tile and of the one it lies in, the most of late
     /// m between two texels. The packed heights that drafts are made of know nothing narrower than some three hundred metres and are up to forty metres off in
@@ -946,12 +946,14 @@ void main() {
                 const auto &a=n.knots[std::size_t(i)]; auto& b=full->knots[std::size_t(i)]; const Vec p=n.centre+Vec{a.at[0],a.at[1],a.at[2]}, q=full->centre+Vec{b.at[0],b.at[1],b.at[2]};
                 b.was=float(planet::length(p)+a.morph*turned(p,eye_,n.end)+a.was*double(n.fade)+n.raised-planet::length(q)-b.morph*turned(q,eye_,n.end));
             }
-            hem(*full); full->fade=1; full->born=born_=now;
+            hem(*full); full->fade=1; full->born=then_; born_=now;
         }
         graves_.push_back(std::move(n)); n=std::move(*full); ++epoch;
     }
-    static constexpr double kTurn=.9;       // seconds a tile takes to become itself
-    double young(const Node& n) const { const double x=std::clamp(1-(now-n.born)/kTurn,0.0,1.0); return x*x*(3-2*x); }
+    /// Seconds in which two thirds of the way are gone, and all of it. The way that is left shrinks by the same share at any moment: neighbours that came one
+    /// after another keep together, for the later one starts where the earlier one is. By any other law a step stands between them on the way.
+    static constexpr double kTurn=.22, kTurned=1.5;
+    double young(const Node& n) const { const double t=now-n.born; return t>=kTurned ? 0 : t<=0 ? 1 : std::exp(-t/kTurn); }
     /// How far a knot has turned into the parent's mesh: as in the vertex shader.
     static double turned(Vec at, Vec eye, double end) { const double e=std::clamp((planet::length(at-eye)-end*.72)/(end*.25),0.0,1.0); return e*e*(3-2*e); }
     /// The skirt goes with the edge it hangs on; in the order of Worker.cpp.
@@ -961,31 +963,45 @@ void main() {
         n.moved=n.dirty=true;
     }
     /// Height over the radius of a tile as it was last drawn, where the ray `dir` goes through it; u, v: 0 to 1 across it.
-    bool through(const Node& n, double u, double v, Vec dir, Vec eye, double radius, double& out) const {
+    bool through(const Node& n, double u, double v, Vec dir, Vec eye, double radius, double& out, bool past=false) const {
         u*=kMesh; v*=kMesh; const int by=stride, p=std::clamp(int(u)/by*by,0,kMesh-by), q=std::clamp(int(v)/by*by,0,kMesh-by);
-        const auto knot=[&](int g, int h) { const auto& t=n.knots[std::size_t(h*(kMesh+1)+g)]; const Vec at=n.centre+Vec{t.at[0],t.at[1],t.at[2]}; return at+planet::normalize(at)*(t.morph*turned(at,eye,n.end)+t.was*double(n.fade)); };
+        const auto knot=[&](int g, int h) { const auto& t=n.knots[std::size_t(h*(kMesh+1)+g)]; const Vec at=n.centre+Vec{t.at[0],t.at[1],t.at[2]}; return at+planet::normalize(at)*(t.morph*turned(at,eye,n.end)+t.was*double(past ? n.faded : n.fade)); };
         const Vec o=knot(p,q), r=knot(p+by,q+by), s=u-p>=v-q ? knot(p+by,q) : knot(p,q+by), m=planet::cross(s-o,r-o); const double along=planet::dot(m,dir); if (std::fabs(along)<1e-12) return false;
-        out=planet::dot(m,o)/along-radius+n.raised; return true;
+        out=planet::dot(m,o)/along-radius+(past ? n.lifted : n.raised); return true;
     }
     /// A tile takes a place in the picture. It starts as the ground that was drawn there in the last one, finer or coarser, draft or whole, and turns into
     /// itself little by little: tiles come from other pieces of the survey than those they replace, and each one knocked the ground and the eye over it.
     void arrive(Node& n, const Key& k, Vec eye, double R, double pixel, std::uint32_t before) {
         const auto stood=[&](const Node& w) { return !w.ready ? 0 : w.shown==before ? w.parts : w.shown==picture_ ? w.had : 0; };
         std::array<const Node*,kFinest+1> over{}; for (int l=0;l<=k.level;++l) { const int d=k.level-l; const auto i=nodes.find({k.body,k.face,l,k.x>>d,k.y>>d}); if (i!=nodes.end() && stood(i->second)) over[std::size_t(l)]=&i->second; }
-        constexpr int S=kMesh+1; float was[S*S]; bool known[S*S]; int many=0; double sum=0, most=0; const Node* last=nullptr;
+        constexpr int S=kMesh+1; float was[S*S]; bool known[S*S]; int many=0; double most=0; const Node* last=nullptr; bool strange=false;
         for (int j=0;j<S;++j) for (int i=0;i<S;++i) {
             const auto c=std::size_t(j*S+i); const auto& t=n.knots[c]; const Vec at=n.centre+Vec{t.at[0],t.at[1],t.at[2]}; const double tall=planet::length(at); const Vec dir=at*(1/tall);
-            const double q=std::ldexp(1.0,k.level), a=(k.x+std::clamp(double(i)/kMesh,1e-6,1-1e-6))/q, b=(k.y+std::clamp(double(j)/kMesh,1e-6,1-1e-6))/q; double h=0; known[c]=false; was[c]=0;
-            const auto ask=[&](const Node& w) { const double m=std::ldexp(1.0,w.tile.level), u=a*m-w.tile.x, v=b*m-w.tile.y; if (u<0 || v<0 || u>1 || v>1 || !(stood(w)>>((u>=.5)+2*(v>=.5))&1)) return false; last=&w; return known[c]=through(w,u,v,dir,eye_,R,h); };
-            bool found=last && ask(*last); for (int l=k.level;l>=0 && !found;--l) if (over[std::size_t(l)]) found=ask(*over[std::size_t(l)]);
-            for (int l=k.level+1;l<=kFinest && !found;++l) { const double m=std::ldexp(1.0,l); const auto w=nodes.find({k.body,k.face,l,int(a*m),int(b*m)}); if (w==nodes.end()) break; if (stood(w->second)) found=ask(w->second); }
+            const double q=std::ldexp(1.0,k.level); double a=0, b=0, h=0; known[c]=false; was[c]=0;
+            const auto ask=[&](const Node& w) { const double m=std::ldexp(1.0,w.tile.level), u=a*m-w.tile.x, v=b*m-w.tile.y; if (u<0 || v<0 || u>1 || v>1 || !(stood(w)>>((u>=.5)+2*(v>=.5))&1)) return false; last=&w; return known[c]=through(w,u,v,dir,eye_,R,h,w.shown==picture_); };
+            const auto look=[&](double u, double v) {
+                a=(k.x+u)/q; b=(k.y+v)/q; if (a<=0 || b<=0 || a>=1 || b>=1) return; bool found=last && ask(*last);
+                for (int l=k.level;l>=0 && !found;--l) if (over[std::size_t(l)]) found=ask(*over[std::size_t(l)]);
+                for (int l=0;l<=kFinest && !found;++l) { if (l<=k.level && !strange) { l=k.level; continue; } const double m=std::ldexp(1.0,l); const auto w=nodes.find({k.body,k.face,l,int(a*m),int(b*m)}); if (w==nodes.end()) break; if (stood(w->second)) found=ask(w->second); }
+            };
+            constexpr double in=1e-6; const double x=double(i)/kMesh, y=double(j)/kMesh; strange=false; look(std::clamp(x,in,1-in),std::clamp(y,in,1-in));
+            // Nothing was drawn here, it has just come into sight: at the edge it goes with the tile beside it.
+            if (!known[c] && (i%kMesh==0 || j%kMesh==0)) { strange=true; look(i==0 ? -in : i==kMesh ? 1+in : x,j==0 ? -in : j==kMesh ? 1+in : y); }
             if (!known[c]) continue;
-            was[c]=float(h+R-tall-t.morph*turned(at,eye,n.end)-n.raised); ++many; sum+=was[c]; most=std::max(most,std::fabs(double(was[c]))/std::max(planet::length(at-eye),1.));
+            was[c]=float(h+R-tall-t.morph*turned(at,eye,n.end)-n.raised); ++many; most=std::max(most,std::fabs(double(was[c]))/std::max(planet::length(at-eye),1.));
         }
         if (!many) return;
         if (most<pixel*.25 && !n.moved) return;
-        for (int c=0;c<S*S;++c) n.knots[std::size_t(c)].was=known[c] ? was[c] : float(sum/many);
-        hem(n); n.born=born_=now;
+        // The rest goes with the nearest knots that know, less and less: at its other edges there may be tiles that have just come into sight as well.
+        for (int turn=0;turn<2*S && many<S*S;++turn) {
+            bool sure[S*S]; std::copy(known,known+S*S,sure);
+            for (int j=0;j<S;++j) for (int i=0;i<S;++i) if (const int c=j*S+i; !sure[c]) {
+                float sum=0; int n=0; const auto near=[&](bool in, int o) { if (in && sure[o]) { sum+=was[o]; ++n; } }; near(i>0,c-1); near(i<kMesh,c+1); near(j>0,c-S); near(j<kMesh,c+S);
+                if (n) { was[c]=sum/n*.85f; known[c]=true; ++many; }
+            }
+        }
+        for (int c=0;c<S*S;++c) n.knots[std::size_t(c)].was=was[c];
+        n.faded=1; n.lifted=n.raised; hem(n); n.born=then_; born_=now;      // of the last picture was the ground it starts from: the tiles beside it have gone on since then
     }
     /// After choose(), before anything is drawn: the card hears where the new tiles start from.
     void settle(gfx::Device& dev, const View& v) { for (const auto& s:v.tiles) if (s.node->dirty) { auto& n=const_cast<Node&>(*s.node); dev.updateBuffer(n.vb,n.knots.data(),n.knots.size()*sizeof(Knot)); n.dirty=false; } }
@@ -1215,7 +1231,7 @@ public:
         pixel=std::max(pixel,2*std::tan(.31)/1440);          // finer screens get the same ground
         over=std::max(std::fabs(f.altitude),stand); pixel_=pixel;
         out.tiles.clear(); if (within>=1e30) { sea_=sea; layered_=out.layered; }
-        const std::uint32_t picture=ahead_ ? 0 : ++picture_, before=picture && pictures_.count(f.body) ? pictures_[f.body].first : ~0u; before_=before; if (picture) { auto& p=pictures_[f.body]; eye_=p.second; p={picture,f.eye}; }
+        const std::uint32_t picture=ahead_ ? 0 : ++picture_, before=picture && pictures_.count(f.body) ? pictures_[f.body].first : ~0u; before_=before; if (picture) { auto& p=pictures_[f.body]; eye_=p.second; p={picture,f.eye}; auto& t=times_[f.body]; then_=t; t=now; }
         for (const Key& k:came_) embrace(k); came_.clear();
         const bool fold=steep_=folds(f.body);
         const double R=f.radius, eye=planet::length(f.eye);
@@ -1355,7 +1371,7 @@ public:
             put(s.u.misc,{float(k.level ? young(n) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;
             if (picture) { auto& m=const_cast<Node&>(n); const int part=quarter<0 ? 15 : 1<<quarter;
-                if (m.shown!=picture) { m.had=m.shown==before ? m.parts : 0; m.parts=0; const double to=n.draft && !fold && !drafts ? level(n,k,quarter) : 0; m.raised=m.had && n.draft ? m.raised+(to-m.raised)*(1-std::exp((m.put-now)/.3)) : to; m.put=now; m.shown=picture; }
+                if (m.shown!=picture) { m.had=m.shown==before ? m.parts : 0; m.faded=m.fade; m.lifted=m.raised; m.parts=0; const double to=n.draft && !fold && !drafts ? level(n,k,quarter) : 0; m.raised=m.had && n.draft ? m.raised+(to-m.raised)*(1-std::exp((m.put-now)/.3)) : to; m.put=now; m.shown=picture; }
                 m.end=double(s.u.along[3])*f.unit; if (k.level && !fold && before!=~0u && (part & ~m.had)) { arrive(m,k,f.eye,R,pixel,before); s.u.misc[0]=float(young(m)); } m.had|=part; m.parts|=part; const Vec up=planet::normalize(n.centre)*m.raised; const auto lift=f.toSceneAxis(up); for (int i=0;i<3;++i) s.u.offset[i]+=float((i==0 ? lift.x : i==1 ? lift.y : lift.z)/f.unit); m.fade=s.u.misc[0]; }
             out.tiles.push_back(s);
         };
@@ -1601,7 +1617,7 @@ public:
         const auto i=nodes.find(k); if (i==nodes.end() || (i->second.ready && !(i->second.draft && i->second.asked>=0))) return Way::Here;
         if (now-i->second.seen<=patience) return Way::Wanted; i->second.asked=-1; return Way::Gone;
     }
-    bool fading() const { return now-born_<kTurn+.05; }
+    bool fading() const { return now-born_<kTurned; }
 
     /// within: how far the materials of the ground show, grains: how far single ones may, m; hidden: where something will cover it whole, half the picture's size, r.
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v, Macro& macro, double within, double grains, const Forest* forest, gfx::TextureHandle hidden={}) const {
