@@ -10,7 +10,7 @@ const HERE = document.currentScript.src.replace(/[^/]*$/, ''), RAD = Math.PI / 1
 // Poles and turns of the IAU: right ascension, declination, turn at J2000, degrees a day.
 const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.4155, 329.5988, 6.1385108], venus: [272.76, 67.16, 160.2, -1.4813688], earth: [0, 90, 190.46061837, 360.98564736629], moon: [269.9949, 66.5392, 38.3213, 13.17635815], mars: [317.681, 52.887, 176.63, 350.89198226],
   jupiter: [268.057, 64.495, 284.95, 870.536], saturn: [40.589, 83.537, 38.9, 810.7939024], uranus: [257.311, -15.175, 203.81, -501.1600928], neptune: [299.36, 43.46, 249.978, 541.1397757], pluto: [132.993, -6.163, 302.695, 56.3625225] };
-const DECKS = ['out', 'hangar', 'corridor', 'shaft', 'reactor'];     // stops inside the Death Star, in the order of Deck.h
+const DECKS = ['out', 'hangar', 'corridor', 'shaft', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'dock', 'bay', 'council'];     // stops inside the Death Star, in the order of Deck.h
 const ICE = ['out', 'glacier', 'clouds', 'hole', 'hollow', 'brine', 'deep'];     // stops on the glacier of Mann, in the order of Rime.h
 const SWARM = ['active', 'starlink', 'navigation', 'geostationary', 'retired', 'rocket', 'debris', 'inner', 'prograde', 'retrograde'];
 // The unit of a in orbits.json: the host's equatorial radius, km.
@@ -154,6 +154,17 @@ function quiet(gl) {
   let lost = gl.isContextLost(); gl.canvas.addEventListener('webglcontextlost', () => { lost = true; }); gl.canvas.addEventListener('webglcontextrestored', () => { lost = false; });
   gl.getError = () => lost ? gl.CONTEXT_LOST_WEBGL : 0; gl.checkFramebufferStatus = () => lost ? gl.FRAMEBUFFER_UNSUPPORTED : gl.FRAMEBUFFER_COMPLETE;
   thrift(gl);
+  if (/^Apple/.test(navigator.vendor) && !navigator.maxTouchPoints && /[?&]fence=0/.test(location.search)) unfenced(gl, () => lost);
+}
+
+// For measuring only, `?fence=0`. Safari 27.3 on a Mac answers fenceSync() and every question about a fence when the card has done all it was given, and
+// the page stands meanwhile. Here a fence is taken for passed two pictures later. The standing goes away, yet on the Mac (Dec 24 2026, savanna) the
+// pictures came no more often and the hand was answered no sooner, 88 ms against 76: they queue before the card instead. So the true fences stay.
+function unfenced(gl, lost) {
+  let calls = 0, last = null; const now = () => { const t = document.timeline.currentTime; if (t !== last) { last = t; calls++; } return calls; };
+  const past = (s, n) => s && now() - s.made >= n; gl.fenceSync = () => lost() ? null : { made: now() }; gl.deleteSync = () => {}; gl.isSync = s => !!s && 'made' in s;
+  gl.clientWaitSync = (s, how, time) => lost() ? gl.WAIT_FAILED : past(s, 2) ? gl.ALREADY_SIGNALED : time > 0 ? gl.CONDITION_SATISFIED : gl.TIMEOUT_EXPIRED;
+  gl.getSyncParameter = (s, k) => k === gl.SYNC_STATUS ? past(s, 6) ? gl.SIGNALED : gl.UNSIGNALED : k === gl.OBJECT_TYPE ? gl.SYNC_FENCE : k === gl.SYNC_CONDITION ? gl.SYNC_GPU_COMMANDS_COMPLETE : 0;
 }
 
 // By halves, the bytes as they are. Runs in the page and in the worker for pictures.
@@ -284,6 +295,8 @@ function thrift(gl) {
   own('bindFramebuffer', (t, x) => { if (x === undefined) x = null; const d = t !== gl.READ_FRAMEBUFFER, r = t !== gl.DRAW_FRAMEBUFFER; if ((!d || into === x) && (!r || out === x)) return; if (d) into = x; if (r) out = x; raw.bindFramebuffer(t, x); });
   own('deleteFramebuffer', x => { if (into === x) into = null; if (out === x) out = null; raw.deleteFramebuffer(x); });
   const on = new Map(); own('enable', k => { if (on.get(k) !== true) { on.set(k, true); raw.enable(k); } }); own('disable', k => { if (on.get(k) !== false) { on.set(k, false); raw.disable(k); } });
+  // Safari 27.3 answers this only when the card has done all it was given: eight milliseconds of a frame.
+  own('isEnabled', k => { if (!on.has(k)) on.set(k, raw.isEnabled(k)); return on.get(k); });
   own('getParameter', k => k === gl.DRAW_FRAMEBUFFER_BINDING ? into : k === gl.READ_FRAMEBUFFER_BINDING ? out : k === gl.ACTIVE_TEXTURE ? gl.TEXTURE0 + wanted : k === gl.TEXTURE_BINDING_2D || k === gl.TEXTURE_BINDING_3D || k === gl.TEXTURE_BINDING_2D_ARRAY || k === gl.TEXTURE_BINDING_CUBE_MAP ? (choose(), raw.getParameter(k)) : raw.getParameter(k));
   // Which buffer of indices is bound belongs to the vertex array object, so that one is always said.
   const bound = new Map(); own('bindBuffer', (t, x) => { if (t !== gl.ELEMENT_ARRAY_BUFFER) { if (bound.get(t) === x) return; bound.set(t, x); } raw.bindBuffer(t, x); });
@@ -1331,7 +1344,7 @@ async function mount(canvas, o) {
       const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 25); if (!s[0]) return null;
       return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], earth: s[14], pace: s[15], sinking: !!s[16], zoom: s[17], running: !!s[18], height: s[19], wait: s[20] < 0 ? null : s[20], tour: !!s[21], spin: s[22], rim: s[23], drag: s[24], inside: s[1] <= s[23] };
     },
-    /// Inside the Death Star (docs/film-planets.md): to a stop there by one movement of the camera: 'out' | 'hangar' | 'corridor' | 'shaft' | 'reactor'. False where there are no such rooms.
+    /// Inside the Death Star (docs/film-planets.md): to a stop there by one movement of the camera: one of DECKS. A lift takes it from level to level. False where there are no such rooms.
     deck(stop = 'hangar', body) { return !!M._world_deck(names.indexOf(body || this.state().body), DECKS.indexOf(stop)); },
     /// Where one is in there: {stop, goal, metres from the opening, speed (m/s), middleM: metres to the middle of the station}; {coming: true} on the way to the opening, null outside.
     get aboard() { const p = M._world_aboard() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: DECKS[s[1]], goal: s[2] < 0 ? null : DECKS[s[2]], metres: s[3], speed: s[4], middleM: s[5] }; },
