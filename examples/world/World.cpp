@@ -504,7 +504,7 @@ public:
         dirty=true;
     }
     // ---- the weather where the eye is (Rain.h)
-    Mist* mist=nullptr; double misty=-1;       // misty: so much of it whatever the weather, below 0: as the weather has it
+    Stood stood; Mist* mist=nullptr; double misty=-1;       // misty: so much of it whatever the weather, below 0: as the weather has it
     Rain* rain=nullptr; Vec wishAt; bool wished=false; double groundC=15, skip=0;     // skip: seconds of weather to pass at once, for checks
     planet::Clime climeOf(int i) const { const auto& x=extra[std::size_t(i)]; const auto& b=space.bodies[std::size_t(i)]; if (!x.airy || b.look!=Body::Globe) return {}; auto c=planet::Clime::of(b.id,x.pressure,x.gravity,x.rain,x.coldC,x.hotC,x.middleC); c.storms=x.cloudy && x.clouds.sand; c.veil=x.veil; return c; }
     /// Another weather over this place, for the one who looks: the clouds come or go with it.
@@ -800,13 +800,13 @@ public:
                 const Vec up=planet::normalize(f.eye), x=planet::normalize(planet::cross(std::fabs(up.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},up)), y=planet::cross(up,x); double sum=0; int n=0;
                 for (int k=0;k<13;++k) { const double r=k ? (k<7 ? 1e4 : 2.5e4)/f.radius : 0, a=k*planet::kPi/3; double h=0; if (ground.height(f.body,planet::normalize(up+(x*std::cos(a)+y*std::sin(a))*r),f.radius,h)) sum+=std::max(h,0.), ++n; }
                 return n ? sum/n : 0; };
-        auto low=std::make_unique<Mist>(Mist::Hooks{[this](int body, Vec dir, double& h) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h); },clouds},lean ? MistQuality::phone() : MistQuality{});
+        auto low=std::make_unique<Mist>(Mist::Hooks{[this](int body, Vec dir, double& h) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h); },clouds,&stood},lean ? MistQuality::phone() : MistQuality{});
         if (mist=low.get(); !add(std::move(low))) mist=nullptr;
         // Steam, a jet of water and the trail of a meteor, after the clouds: the trail hangs far over them.
         auto smoke=std::make_unique<Smokes>([this](int body, Vec dir) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : NAN; },
             [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (smokes=smoke.get(); !add(std::move(smoke))) smokes=nullptr;
         // What falls from the clouds, after them.
-        auto wet=std::make_unique<Rain>(Rain::Hooks{[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this](int body, Vec dir) { return floorAt(body,dir); },clouds},lean ? RainQuality::phone() : RainQuality{});
+        auto wet=std::make_unique<Rain>(Rain::Hooks{[this](gfx::Device& g, const Frame& f) { views[std::size_t(f.body)].air.bind(g,0); },[this](int body, Vec dir) { return floorAt(body,dir); },clouds,lean ? nullptr : &stood},lean ? RainQuality::phone() : RainQuality{});
         if (rain=wet.get(); !add(std::move(wet))) rain=nullptr;
         auto r=std::make_unique<Rings>(lean ? RingQuality::phone() : RingQuality{});
         if (rings=r.get(); !add(std::move(r))) rings=nullptr;
@@ -2286,7 +2286,7 @@ public:
         }
         if (roomToo) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); deep->prepare(way,f,dayAtMouth(),way.on() ? -1 : veil_); }
         const bool mist=glacier && white_>0 && glacier->ready(*dev); if (mist) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); glacier->prepare(ice_,f,planet_smooth(white_)); }
-        renderer.beginScene(shaken,w,h); if (this->mist && this->mist->drawn()) renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4&, float3) { this->mist->remember(g,depth); });      // the shadows ask for it as well, below
+        renderer.beginScene(shaken,w,h); if (rain || this->mist) renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4&, float3) { this->stood.remember(g,depth); });      // the shadows ask for it as well, below
         for (const auto& i:items) views[std::size_t(i.body)].frame.camera=shaken;
         Frame jittered=front.frame; jittered.camera=shaken;
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (shows(*l,int(i)) && (extra[i].seen || l->roams(int(i)))) { const auto t=pulse.scope("submit",l->name()); l->submit(renderer,views[i].frame); }
@@ -2302,7 +2302,7 @@ public:
                 const auto told1=std::chrono::steady_clock::now(); bool dressed=false;
                 shade.keep(d,v.frame,told,[&](Frame& f) { if (f.column.still() && !dressed) { dressed=true; ground.dress(f,pixel,throwers); } if (f.column.still()) ground.cast(d,f,throwers,f.sunClip,1e30); for (const auto& l:layers) if (shows(*l,near)) { const auto own=pulse.scope("shadows.pages",l->name()); l->shadow(d,f); } return !throwers.empty(); });
                 const auto ms=[](auto a, auto b) { return std::chrono::duration<double,std::milli>(b-a).count(); }; tellMs_+=(ms(told0,told1)-tellMs_)*.05; keepMs_+=(ms(told1,std::chrono::steady_clock::now())-keepMs_)*.05;
-                renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4& seen, float3) { shade.ask(g,depth,seen); if (this->mist) this->mist->remember(g,depth); });
+                renderer.consumeResolvedSceneDepth([this](gfx::Device& g, gfx::TextureHandle depth, const render::mat4& seen, float3) { shade.ask(g,depth,seen); this->stood.remember(g,depth); });
             }
             shade.draw(d,v.frame,models,[&](Frame& f) { ground.cast(d,v,f.sunClip,lit_ ? shade.within()*1.2 : std::max(reach,shade.live() ? shade.widest() : 0)*3); for (const auto& l:layers) { const auto own=pulse.scope("shadows.layers",l->name()); l->shadow(d,f); } });
             for (int i=0;i<Suns::many;++i) if (shadeMore_[i].live()) {

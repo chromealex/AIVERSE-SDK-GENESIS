@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: no pale band with steps along the crest of a near hill in the rain. The shine of wet ground lies only where the ground is what one sees, with pools in its hollows at any size of the window, and a cloud behind a near crest is no longer drawn on the crest.
 - World viewer: fog lies only between slopes and thins out to 30 km, no white disc round the camera on plains; trees and stones stand in it at their true distance. A cloud that lies on a slope no longer breaks into flickering squares.
 - Site, systems with several stars: one can fly to any of them. Every star has a name of its own that a press answers, the wheel or two fingers over a star lead to that star, and stars that fall together from afar share a name that opens into a choice ([docs](docs/odd-stars.md#к-какой-звезде-лететь)). The other suns of Tatooine, Pandora and M6-117 are worlds with a card, a place in the list and a map of their orbits. From afar all stars of a system are drawn alike.
 - Site, Pandora: from orbit its woods glow in patches and threads that gather strength from the dusk on, no longer as one even paint with a green rim along the coasts; the page says that this light is raised for the eye. Names of places on a globe turn to the other side of their mark where the wheel of the height stands in their way.

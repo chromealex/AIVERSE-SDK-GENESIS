@@ -679,9 +679,12 @@ uniform sampler2D tex0,tex1,tex2,tex3; uniform highp sampler3D tex4; layout(loca
 // The depth is at half the size: beside a ridge a pixel of the sky would find the ground there and no cloud, a bright rim. So an edge
 // is drawn twice: first (uMore.y) what is seen past it, at a depth behind it, then what stands before it. x: the farthest of the four, y: the nearest.
 vec2 around(){ vec2 z=vec2(textureSize(tex2,0)); ivec2 i=ivec2(floor(vUv*z-.5)), e=ivec2(z)-1; vec2 r=vec2(1.,0.); for(int k=0;k<4;k++){ float b=1.-texelFetch(tex2,clamp(i+ivec2(k&1,k>>1),ivec2(0),e),0).r; r=vec2(min(r.x,b),max(r.y,b)); } return r; }
+// Beside an edge the march may have looked past it at every point near by: its cloud then lies behind this ground and is none before it, else it would lie on the crest as a pale band with steps. A far ridge
+// may well stand in a cloud, and that band is what is known of it: without it the ridge would get a dark rim.
+vec4 before(float end,out float t){ vec4 c=volumeAt(tex0,tex1,vUv,end,t); float k=t>0.?max(smoothstep(1.3,1.05,t/end),smoothstep(600.,2500.,end)):1.; if(k<=0.) t=-1.; return vec4(c.rgb*k,mix(1.,c.a,k)); }
 void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), end; vec2 back=around(); bool edge=back.x<back.y*.7, past=uMore.y>0.; if(past&&!edge) discard; end=groundEnd(edge&&!past?back.y:back.x,d);
-  float t; vec4 c=volumeAt(tex0,tex1,vUv,end,t);
-  if(past){ float s, n=groundEnd(back.y,d); vec4 k=volumeAt(tex0,tex1,vUv,n,s); c=vec4(max(c.rgb-k.rgb,0.)/max(k.a,.02),min(c.a/max(k.a,.02),1.)); if(t>0.) t=max(t,n*1.03); } vec3 L=c.rgb; float T=c.a;
+  float t; vec4 c=past?volumeAt(tex0,tex1,vUv,end,t):before(end,t);
+  if(past){ float s, n=groundEnd(back.y,d); vec4 k=before(n,s); c=vec4(max(c.rgb-k.rgb,0.)/max(k.a,.02),min(c.a/max(k.a,.02),1.)); if(t>0.) t=max(t,n*1.03); } vec3 L=c.rgb; float T=c.a;
   if(cGone.w>0.&&end>1e29){ float m=-dot(eye,d), k=m>0.?clamp((cGale.w+cDeck.y-length(eye+d*m))/(m*uMore.x)+.5,0.,1.):1.; L*=k; T=mix(1.,T,k); }   // at the limb a point of the march is wider than the layer
 #ifndef BARE
   float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float mu=dot(n,S), l5=5., fine=tt*uMore.x/max(abs(dot(d,n)),.25), l0=clamp(log2(fine*float(textureSize(tex3,0).x)/(6.2831853*R)),0.,l5), near=float(textureSize(tex4,0).x)*fine, ci=textureLod(tex3,mapUv(n),l5).g, e=0.; vec4 turn=stormy(n), m=vec4(cBlow.zw*(1.-turn.w),cBlow.zw*turn.w);

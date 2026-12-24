@@ -4,6 +4,7 @@
 // are a part of the air (airMist() of CloudAir.h), so everything that has air has them. docs/weather.md
 #include "Air.h"
 #include "Clouds.h"
+#include "Stood.h"
 #include "Thunder.h"
 #include "Twister.h"
 #include "Vortex.h"
@@ -23,6 +24,7 @@ public:
         std::function<void(gfx::Device&, const Frame&)> bind;           // airGlsl(0) in the axes of the scene
         std::function<double(int, Vec)> floor;                          // height of what one stands on, the sea included, m
         const Clouds* clouds=nullptr;
+        Stood* stood=nullptr;                                           // where the ground is what one sees, for the shine of its water; none on phones
     };
     /// What the host knows of the place under the eye.
     struct Place {
@@ -170,7 +172,7 @@ private:
     void far(gfx::Device& dev, const Frame& f, const Lens& lens) {
         lit_=dot(planet::normalize(f.eye),f.toBodyAxis(f.sun));
         struct { float lens[4]; float4 x,y,z; float clip[4]; float4 more, foot, east, north; } v{}; std::copy(lens.wide,lens.wide+4,v.lens); std::copy(lens.clip,lens.clip+4,v.clip);
-        struct { decltype(v) a; float4 turn[3]; } all; for (int i=0;i<3;++i) all.turn[i]=pack(f.turn[i]);        // as kFarBlock, whole in both shaders
+        struct { decltype(v) a; float4 turn[3]; Stood::Block was; } all{}; for (int i=0;i<3;++i) all.turn[i]=pack(f.turn[i]);        // as kFarBlock, whole in both shaders
         const auto own=[&](Vec a) { return f.toSceneAxis(a); }; const auto axis=[&](Vec a, double w=0) { const auto s=own(a); return float4{s.x,s.y,s.z,float(w)}; };
         v.x=axis(lens.x); v.y=axis(lens.y); v.z=axis(lens.z); v.more={2*lens.wide[1]/float(f.height),float(time_-std::floor(time_/512)*512),float(now.fall),float(base_-place_.high)};
         if (clime.mars) {
@@ -187,14 +189,15 @@ private:
             devil_.use(dev); hooks_.bind(dev,f); dev.setTexture(3,f.groundDepth); all.a=v; dev.setUniforms(0,&all,sizeof all); dev.draw(3); return;
         }
         const bool water=clime.kind==planet::Clime::Water; if (!water || (about_<=.02 && soaked.wet<=0 && now.fall<=0) || place_.high>base_+3500) return;
-        if (!far_.valid() && !std::exchange(farTried_,true)) if (!far_.init(dev,"curtains of rain",{std::string(kPlaceGlsl)+airGlsl(0)+Clouds::weatherGlsl(1,3)+planet::WeatherRules::kPourGlsl+kFarBlock+kLensGlsl+"#define STEPS "+std::to_string(quality_.steps)+"\n"+kFar,7,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true})) error_=far_.error();
+        if (!far_.valid() && !std::exchange(farTried_,true)) if (!far_.init(dev,"curtains of rain",{std::string(kPlaceGlsl)+airGlsl(0)+Clouds::weatherGlsl(1,3)+planet::WeatherRules::kPourGlsl+kFarBlock+kLensGlsl+"#define STEPS "+std::to_string(quality_.steps)+"\n"+kFar+Stood::kGlsl+kFarMain,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true})) error_=far_.error();
         if (!far_.valid()) return;
         // The axes of the body in the scene, so the sheets of the clouds can be read; the eye in a square of 64 m for the puddles.
         const Vec up=planet::normalize(f.eye), east=planet::normalize(planet::cross(Vec{0,1,0},up)+Vec{1e-9,0,0}), north=planet::cross(up,east);
         const double lon=planet::longitude(up)*planet::kPi/180*std::hypot(up.x,up.z)*f.radius, lat=planet::latitude(up)*planet::kPi/180*f.radius; const auto wrap=[](double x) { return x-64*std::floor(x/64); };
         v.foot={float(wrap(lon)),float(wrap(lat)),float(now.snow),float(clime.rainMm<350 ? 1 : 0)}; v.east=axis(east); v.north=axis(north);
         all.a=v; far_.use(dev); hooks_.bind(dev,f); if (!hooks_.clouds->bindWeather(dev,f.body,1,3)) return;
-        dev.setTexture(5,f.groundDepth); dev.setTexture(6,f.groundSheet); dev.setUniforms(0,&all,sizeof all); dev.draw(3);
+        auto* s=soaked.wet>.01 ? hooks_.stood : nullptr; if (s) { all.was=s->block(f,[&](Vec a) { const auto q=f.toSceneAxis(a); return Vec{q.x,q.y,q.z}; }); s->ask(f); }
+        dev.setTexture(5,f.groundDepth); dev.setTexture(6,f.groundSheet); dev.setTexture(7,s && s->valid() ? s->picture() : f.groundSheet); dev.setUniforms(0,&all,sizeof all); dev.draw(3);
     }
 
     // ---- what falls
@@ -285,13 +288,22 @@ void main(){ float x=abs(v_c.x), core=1.-smoothstep(.12,.30,x), glow=exp(-x*x*7.
 )";
     // uMore: a pixel at a metre, time, rain at the eye, metres from the eye up to the cloud.
     static constexpr const char* kFarBlock=R"(
-layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore,uFoot,uEast,uNorth,uTurn[3]; }; in vec2 vUv; layout(location=0) out vec4 o;
+layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore,uFoot,uEast,uNorth,uTurn[3],oLens,oX,oY,oZ,oClip,uMove; }; in vec2 vUv; layout(location=0) out vec4 o;
 float hN(vec2 p){ uvec2 q=uvec2(ivec2(floor(p))+32768); uint n=q.x*1597334677u^q.y*3812015801u; n=(n^(n>>16))*2654435769u; n^=n>>15; return float(n>>8)/16777215.; }
 float vN(vec2 p){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return mix(mix(hN(i),hN(i+vec2(1.,0.)),f.x),mix(hN(i+vec2(0.,1.)),hN(i+1.),f.x),f.y); }
 )";
     static constexpr const char* kFar=R"(
-uniform highp sampler2D tex5, tex6;
+uniform highp sampler2D tex5, tex6; uniform sampler2D tex7;
+#define MET tex7
+)"
+    // see Stood.h
+    ;
+    static constexpr const char* kFarMain=R"(
 float wN(vec2 p,float n){ vec2 i=floor(p), f=p-i; f=f*f*(3.-2.*f); vec2 a=mod(i,n), b=mod(i+1.,n); return mix(mix(hN(a),hN(vec2(b.x,a.y)),f.x),mix(hN(vec2(a.x,b.y)),hN(b),f.x),f.y); }
+// The plane of the ground here and how far it is along the ray, from the four nearest points: over the distance its depth is even in the picture. bent: how little they lie in one plane.
+vec3 groundPlane(float along,out float t,out float bent){ vec2 z=vec2(textureSize(tex5,0)), q=vUv*z-.5, b=floor(q); q-=b; ivec2 i=ivec2(b), e=ivec2(z)-1; vec4 k; for(int j=0;j<4;j++) k[j]=1.-texelFetch(tex5,clamp(i+ivec2(j&1,j>>1),ivec2(0),e),0).r; float low=min(min(k.x,k.y),min(k.z,k.w)); k+=uClip.y;
+  bent=low<=0.?1.:abs(k.x-k.y-k.z+k.w)/(low+uClip.y); vec2 g=vec2(mix(k.y-k.x,k.w-k.z,q.y),mix(k.z-k.x,k.w-k.y,q.x))*z*.5/uLens.xy, s=(vUv*2.-1.-uLens.zw)*uLens.xy; float m=mix(mix(k.x,k.y,q.x),mix(k.z,k.w,q.x),q.y);
+  t=unplace(uClip.x/m/along)*uClip.w; return normalize(uX.xyz*g.x+uY.xyz*g.y-uZ.xyz*(m-dot(g,s))); }
 vec3 bow(float deg){ vec3 a=vec3(42.1,41.4,40.6), b=vec3(50.6,51.6,53.0), x=(deg-a)/.55, y=(deg-b)/.9; return exp(-x*x)+.35*exp(-y*y)+.10*smoothstep(42.,38.,deg); }
 void main(){ vec3 d=lensRay(vUv), up=normalize(aEye.xyz), S=aTo.xyz; float along=lensAlong(d), back=1.-textureLod(tex5,vUv,0.).r, end=lensFar(back,along), rise=dot(d,up), mu=dot(up,S), R=length(aEye.xyz), wet=aFall.y; mat3 turn=mat3(uTurn[0].xyz,uTurn[1].xyz,uTurn[2].xyz);
   vec3 L=vec3(0.); float T=1., tm=0., wm=0.;
@@ -307,9 +319,10 @@ void main(){ vec3 d=lensRay(vUv), up=normalize(aEye.xyz), S=aTo.xyz; float along
       L=(sky*.42+sun*(lit*(.10+.45*airPhM(dot(d,S)))+max(mu,0.)*.35/(1.+.04*od)))*.3183*1.6; if(mu>0.&&lit>.05) L+=sun*lit*bow(degrees(acos(clamp(-dot(d,S),-1.,1.))))*.055*smoothstep(0.,.25,wm)/max(wm,.25);
       vec3 hL,hT; airThrough(d,tm,hL,hT); L=L*hT*wm+hL*wm; } }
   // Water on the ground shines where one looks along it, and stands in the hollows of what lies level.
-  if(wet>.01&&end<900.&&textureLod(tex6,vUv,0.).a>.15){ vec3 p=d*end, a=dFdx(p), b=dFdy(p), n=normalize(cross(a,b)); n*=sign(dot(n,up)); float flat_=smoothstep(.975,.998,dot(n,up)), c=max(-dot(d,n),.02), foot=end*uMore.x/max(c,.05); vec2 m=uFoot.xy+vec2(dot(p,uEast.xyz),dot(p,uNorth.xyz));
-    float hollow=wN(m*.25,16.)*.55+wN(m*1.,64.)*.30+wN(m*4.,256.)*.15, pool=flat_*smoothstep(.70-.22*wet,.76-.18*wet,hollow)*wet*(1.-uFoot.z), F=.02+.98*pow(1.-c,5.), film=F*mix(.22*wet*smoothstep(.6,.95,dot(n,up)),1.,pool); if(pool>0.&&uMore.z>.01&&foot<.05){ vec2 z=m*5., i=floor(z); float ph=fract(uMore.y*1.7+hN(i)*9.), r=length(z-i-.5)*2.; film*=1.+.8*sin((r-ph)*22.)*exp(-abs(r-ph)*9.)*(1.-ph)*uMore.z; }
-    film*=1.-smoothstep(500.,900.,end); vec3 s=airSky(mu)*.3183*1.1+airSunAt(max(R,aSize.x),mu)*.02*aMist.w; float dark=pool*.45; L+=T*s*film; T*=1.-max(film,dark); tm=wm>.001?min(tm,end*.985):end*.985; wm=1.; }
+  if(wet>.01&&end<900.&&textureLod(tex6,vUv,0.).a>.15){ float bent, x; vec3 n=groundPlane(along,x,bent), p=d*x; n*=sign(dot(n,up)); float flat_=smoothstep(.975,.998,dot(n,up)), c=max(-dot(d,n),.02), foot=end*uMore.x/max(c,.05), real=stands(d,along); vec2 m=uFoot.xy+vec2(dot(p,uEast.xyz),dot(p,uNorth.xyz));
+    float hollow=wN(m*.25,16.)*.55+wN(m*1.,64.)*.30+wN(m*4.,256.)*.15, pool=flat_*smoothstep(.70-.13*wet,.78-.12*wet,hollow)*wet*(1.-uFoot.z), F=.02+.98*pow(1.-c,5.), film=F*mix(.10*wet*smoothstep(.6,.95,dot(n,up)),.8,pool); if(pool>0.&&uMore.z>.01&&foot<.05){ vec2 z=m*5., i=floor(z); float ph=fract(uMore.y*1.7+hN(i)*9.), r=length(z-i-.5)*2.; film*=1.+.8*sin((r-ph)*22.)*exp(-abs(r-ph)*9.)*(1.-ph)*uMore.z; }
+    // Looked at quite along it, what grows and lies on it hides its water. And only where the ground is what one sees: this depth is coarser than the ground as drawn and shone over the sky and the trees behind a crest.
+    float here=smoothstep(.015,.10,c)*(1.-smoothstep(500.,900.,end))*(1.-smoothstep(.02,.08,bent))*(real>0.?1.-smoothstep(.03,.07,abs(real/x-1.)):1.); film*=here; pool*=here; vec3 s=airSky(mu)*.3183*1.1+airSunAt(max(R,aSize.x),mu)*.02*aMist.w; float dark=pool*.45; L+=T*s*film; T*=1.-max(film,dark); tm=wm>.001?min(tm,end*.985):end*.985; wm=1.; }
   if(T>.998&&dot(L,vec3(1.))<.0005) discard; if(any(isnan(L))) discard; gl_FragDepth=lensDepth(min(tm,end*.985),along); o=vec4(rtsEncodeScene(L),1.-T); }
 )";
     // A column of dust: thin at the foot, wider and paler higher up, leaning a little. The way through it is worked out in one step.
