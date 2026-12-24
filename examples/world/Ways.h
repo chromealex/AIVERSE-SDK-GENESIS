@@ -12,8 +12,41 @@
 #include "DeckField.h"
 
 namespace genesis::world::deck {
-GENESIS_LEVEL(Ways,kWaysGlsl,
-    float wKind; float wU; float wV; float wHalf; float wLong; float wHigh; float wAlong; float wSeed; float wBest;
+/// The plan as lists: every copy of a call makes the program of the card longer, for there all of them are written out one inside the other. Passages, a line a level:
+/// x0..x1, z0..z1, how high, kind, number of its look. Cases: x, z, half their size, metres over the floor. wFirst: the first of each level in both lists.
+#define GENESIS_WAYS(X) \
+    X(3.6,28.,-2.6,2.6,3.8,1.,11.) X(26.,38.,-6.5,6.5,4.2,5.,12.) X(36.,56.,-2.6,2.6,3.8,1.,13.) X(30.,34.,4.5,20.,3.4,0.,14.) X(30.,52.,16.,20.,3.4,0.,15.) X(46.,50.,0.,20.,3.4,0.,16.) X(29.4,34.6,-30.,-4.5,3.8,1.,17.) \
+    X(3.6,24.,-1.9,1.9,3.4,0.,21.) X(20.,32.,-60.,16.,6.5,3.,22.) X(20.,86.,4.,16.,6.5,3.,23.) X(42.,56.,13.,26.,4.6,5.,24.) X(28.,60.4,-30.,-27.6,2.5,2.,25.) X(58.,60.4,-30.,6.,2.5,2.,26.) \
+    X(3.6,62.,-2.6,2.6,3.8,1.,31.) X(17.,21.,-30.,30.,3.4,0.,32.) X(17.,46.,-30.,-26.,3.4,0.,33.) X(42.,46.,-30.,1.,3.4,0.,34.) X(27.,38.,1.,11.,3.4,5.,35.) X(19.,50.4,25.,27.4,2.5,2.,36.) X(48.,50.4,1.,27.4,2.5,2.,37.) \
+    X(3.6,22.,-1.2,1.2,2.5,2.,41.) X(44.,70.,-1.9,1.9,3.4,0.,42.) X(58.,60.4,-1.,40.,2.5,2.,43.) X(48.,55.,.5,8.,3.2,5.,44.) X(10.,12.4,-22.,1.,2.5,2.,45.) X(58.,74.,18.,20.4,2.5,2.,46.) \
+    X(3.6,34.,-1.9,1.9,3.4,0.,51.) X(14.,17.8,-1.,34.,3.4,4.,52.) X(14.,66.,30.,33.8,3.4,4.,53.) X(47.,50.8,30.,60.,3.4,4.,54.) X(24.,33.,32.,41.,3.2,5.,55.) X(24.,26.4,-20.,0.,2.5,2.,56.) \
+    X(3.6,18.,-1.9,1.9,3.4,0.,61.) X(14.,25.,-44.,24.,6.,3.,62.) X(22.,40.4,-30.,-27.6,2.5,2.,63.) X(38.,40.4,-30.,5.,2.5,2.,64.) X(23.,40.4,2.6,5.,2.5,2.,65.) \
+    X(3.6,40.,-3.2,3.2,4.6,3.,71.) X(18.,20.4,0.,30.,2.5,2.,72.) X(18.,34.4,27.6,30.,2.5,2.,73.) X(32.,34.4,0.,30.,2.5,2.,74.) X(10.,17.,-12.,-2.,3.4,5.,75.)
+#define GENESIS_CHESTS(X) \
+    X(44.4,24.,1.2,.7,.8,0.) X(47.6,24.2,1.,1.1,.8,0.) X(53.8,20.,.8,.9,1.5,0.) X(53.8,20.4,.7,.4,.8,1.8) X(44.,18.9,.8,.5,.8,0.) X(38.5,6.1,1.4,.8,.75,0.) X(70.,13.8,1.7,1.,.8,0.) X(73.4,13.9,1.,.6,.7,0.) X(22.2,-15.,.8,1.,1.6,0.) X(29.8,-41.,.8,.8,1.3,0.) X(29.7,-44.2,.75,.5,.9,0.) X(26.,-22.6,.85,.5,1.3,.78) \
+    X(31.5,39.6,1.,.8,.8,0.) X(28.9,39.8,.9,.5,.7,0.) X(25.3,37.,.7,1.,1.2,0.) X(64.8,31.,.7,.6,.7,0.) X(64.7,32.7,.8,1.,.7,0.) X(63.,31.1,.6,.35,.6,0.)
+#define GENESIS_WAYS_FIRST 0,7,13,20,26,32,37,42
+#define GENESIS_CHESTS_FIRST 0,0,12,12,12,18,18,18
+#define GENESIS_TEXT2(...) #__VA_ARGS__
+#define GENESIS_TEXT(...) GENESIS_TEXT2(__VA_ARGS__)
+#define GENESIS_A(a,b,c,d,h,k,s) vec4{a,b,c,d},
+#define GENESIS_B(a,b,c,d,h,k,s) vec4{h,k,s,0.},
+#define GENESIS_C(x,z,a,b,c,y) vec4{x,z,a,b},
+#define GENESIS_D(x,z,a,b,c,y) vec4{c,y,0.,0.},
+#define GENESIS_TA(a,b,c,d,h,k,s) "vec4(" #a "," #b "," #c "," #d "),"
+#define GENESIS_TB(a,b,c,d,h,k,s) "vec4(" #h "," #k "," #s ",0.),"
+#define GENESIS_TC(x,z,a,b,c,y) "vec4(" #x "," #z "," #a "," #b "),"
+#define GENESIS_TD(x,z,a,b,c,y) "vec4(" #c "," #y ",0.,0.),"
+struct WaysPlan : Common {
+    static constexpr int wFirst[8]={GENESIS_WAYS_FIRST}, wChests[8]={GENESIS_CHESTS_FIRST};
+    inline static const vec4 wBox[]={GENESIS_WAYS(GENESIS_A)}, wMore[]={GENESIS_WAYS(GENESIS_B)}, wCase[]={GENESIS_CHESTS(GENESIS_C)}, wCase2[]={GENESIS_CHESTS(GENESIS_D)};
+};
+static_assert(sizeof WaysPlan::wBox/sizeof(vec4)==42 && sizeof WaysPlan::wCase/sizeof(vec4)==18,"wFirst counts the lists");
+#define GENESIS_PLAN "const int wFirst[8]=int[8](" GENESIS_TEXT(GENESIS_WAYS_FIRST) "), wChests[8]=int[8](" GENESIS_TEXT(GENESIS_CHESTS_FIRST) ");\n" \
+    "const vec4 wBox[]=vec4[](" GENESIS_WAYS(GENESIS_TA) "vec4(0.)), wMore[]=vec4[](" GENESIS_WAYS(GENESIS_TB) "vec4(0.)), wCase[]=vec4[](" GENESIS_CHESTS(GENESIS_TC) "vec4(0.)), wCase2[]=vec4[](" GENESIS_CHESTS(GENESIS_TD) "vec4(0.));\n"
+#define GENESIS_LEVEL_OF(BASE,TYPE,TEXT,HEAD,...) struct TYPE : BASE { __VA_ARGS__ }; inline constexpr const char* TEXT=HEAD #__VA_ARGS__;
+GENESIS_LEVEL_OF(WaysPlan,Ways,kWaysGlsl,GENESIS_PLAN,
+    float wKind; float wU; float wV; float wHalf; float wLong; float wHigh; float wAlong; float wSeed;
     // The kind of the panel number i of a wall: 0 gives light, 1 has grilles, 2 long ribs, 3 boxes, 4 is a door that is shut.
     int sort(float i, int s) { if (abs(every(i,4.f))<.25f) return 0; if (abs(every(i-2.f,8.f))<.25f && dLuck(int(i),s,72)>.45f) return 4; return 1+int(dLuck(int(i),s,71)*2.99f); }
     // Panels 1.2 m wide, bolted to a wall; e: metres off it. Nothing on them is thicker than .17.
@@ -33,14 +66,16 @@ GENESIS_LEVEL(Ways,kWaysGlsl,
         d=min(d,max(max(x-.54f,abs(y-3.62f)-.26f),e-.09f)); return min(d,max(.6f-x,e-.17f)); }
     float pipe(float a, float b, float r) { return sqrt(a*a+b*b)-r; }
     // One passage: x0..x1, z0..z1, h high, along its longer side. d: the free space of those before it.
-    float bore(float d, vec3 p, float x0, float x1, float z0, float z1, float h, int k, int s) {
+    float bore(float d, vec3 p, vec4 where, vec4 more) {
+        float x0=where.x; float x1=where.y; float z0=where.z; float z1=where.w; float h=more.x; int k=int(more.y); int s=int(more.z);
         float ex=min(p.x-x0,x1-p.x); float ez=min(p.z-z0,z1-p.z); float up=h-p.y; float b=min(min(ex,ez),min(p.y,up)); if (b<=d) return d;
         bool ax=x1-x0>z1-z0; float u=ax?p.x-x0:p.z-z0; float w=(ax?z1-z0:x1-x0)*.5f; float v=ax?p.z-z0-w:p.x-x0-w; float e=ax?ez:ex; float en=ax?ex:ez; int side=s*2+(v>0.f?1:0); float av=abs(v);
+        if (k!=2 && k!=3) for (int i=0; i<2; ++i) b=min(b,slabs(i==0?(k==5?u+.6f:u):(k==5?v+9.6f:v+9.f),p.y,i==0?e:en,i==0?side:s*2+7));
         if (k==0 || k==4) {
-            b=min(b,slabs(u,p.y,e,side)); b=min(b,slabs(v+9.f,p.y,en,s*2+7)); b=min(b,max(abs(every(u-1.f,1.6f))-.55f,up-.16f));
+            b=min(b,max(abs(every(u-1.f,1.6f))-.55f,up-.16f));
             if (k==4) { float i=floor(u/7.2f); float f=u-(i+.5f)*7.2f; float q=dLuck(int(i),s,91); if (q>.4f) { float t=(e*.94f+p.y*.34f-.62f); b=min(b,max(max(abs(t)-.035f,abs(f-q)-.52f),p.y-1.75f)*.98f); b=min(b,max(max(abs(f+1.f)-.3f,abs(e-.45f)-.24f),p.y-.34f)); } }      // plates that came off lean on the wall
         } else if (k==1) {
-            b=min(b,slabs(u,p.y,e,side)); b=min(b,slabs(v+9.f,p.y,en,s*2+7)); b=min(b,max(abs(every(u-1.5f,3.f))-.30f,up-.42f)); b=min(b,max(abs(every(u,3.f))-.75f,max(av-.8f,up-.14f)));
+            b=min(b,max(abs(every(u-1.5f,3.f))-.30f,up-.42f)); b=min(b,max(abs(every(u,3.f))-.75f,max(av-.8f,up-.14f)));
             b=min(b,max(abs(av-1.22f)-.05f,p.y-.07f)); float f=abs(every(u-9.6f,14.4f)); b=min(b,max(max(f-.16f,(e+.36f*p.y-1.05f)*.94f),p.y-2.7f)); b=min(b,max(max(abs(f-.42f)-.05f,(e+.36f*p.y-.90f)*.94f),p.y-2.3f));      // slanted struts at the walls
         } else if (k==2) {
             float f=abs(every(u-1.25f,2.5f)); b=min(b,max(f-.07f,min(e,up)-.10f)); float g=e-.02f; if (v>0.f) { b=min(b,min(pipe(e-.20f,p.y-1.95f,.11f),min(pipe(e-.16f,p.y-1.68f,.06f),pipe(e-.16f,p.y-.42f,.09f)))); b=min(b,max(f-.05f,max(e-.33f,abs(p.y-1.90f)-.03f))); }
@@ -49,7 +84,7 @@ GENESIS_LEVEL(Ways,kWaysGlsl,
         } else if (k==3) {
             float f=abs(every(u-3.f,6.f)); float c=(e+up-1.9f)*.7071f; b=min(b,c); b=min(b,max(f-.34f,min(min(e,up),c)-.42f)); b=min(b,max(f-.12f,min(min(e,up),c)-.56f)); b=min(b,max(e-1.05f,p.y-.34f)); b=min(b,max(e-.85f,p.y-.40f));
             b=min(b,max(abs(av-1.3f)-.07f,p.y-.10f)); b=min(b,max(max(abs(every(u,6.f))-1.9f,e-.16f),abs(p.y-1.9f)-1.1f)); b=min(b,min(pipe(e-.42f,p.y-3.75f,.20f),pipe(e-.34f,p.y-4.2f,.12f))); b=min(b,max(max(abs(v)-.5f,up-.35f),abs(every(u,6.f))-1.6f)); b=min(b,en-.02f);
-        } else { b=min(b,slabs(u+.6f,p.y,e,side)); b=min(b,slabs(v+9.6f,p.y,en,s*2+7)); b=min(b,max(max(abs(every(u,2.4f))-.10f,up-.20f),-1.f+0.f*e)); }
+        } else { b=min(b,max(max(abs(every(u,2.4f))-.10f,up-.20f),-1.f+0.f*e)); }
         if (b<=d) return d; wKind=float(k); wU=u; wV=v; wHalf=w; wLong=u+en; wLong=ax?x1-x0:z1-z0; wHigh=h; wAlong=ax?1.f:0.f; wSeed=float(s); return b; }
     float well(vec3 p) {
         float r=sqrt(p.x*p.x+p.z*p.z); float d=min(5.2f-r,min(p.y+126.f,68.f-p.y)); float y=every(p.y,30.f); if (d<-1.f) return d;
@@ -70,37 +105,19 @@ GENESIS_LEVEL(Ways,kWaysGlsl,
         float x=every(p.x-25.2f,5.2f); if (p.x>21.8f && p.x<44.2f) { d=min(d,pipe(x,ez-1.5f,1.0f)); d=min(d,max(pipe(x,ez-1.5f,1.22f),abs(every(p.y,4.f))-.22f)); d=min(d,pipe(every(p.x-27.8f,5.2f),ez-.9f,.28f)); } else d=min(d,max(ez-3.2f,.5f));
         d=min(d,min(pipe(p.z+4.4f,p.y-4.6f,.55f),pipe(p.z-4.9f,p.y+3.4f,.75f))); d=min(d,max(min(pipe(p.z+4.4f,p.y-4.6f,.72f),pipe(p.z-4.9f,p.y+3.4f,.95f)),abs(every(p.x-20.f,6.5f))-.18f));
         float z=abs(p.z); d=min(d,max(z-1.0f,abs(p.y+.12f)-.12f)); d=min(d,max(max(abs(z-.82f)-.10f,abs(p.y+.42f)-.22f),-1.f)); d=min(d,max(abs(z-.96f)-.022f,abs(abs(p.y-.78f)-.27f)-.022f)); return min(d,max(max(abs(z-.96f)-.022f,abs(every(p.x-20.f,1.3f))-.022f),abs(p.y-.5f)-.55f)); }
-    // The levels, each from its own floor.
-    float top(vec3 p) {
-        float d=bore(-1e3f,p,3.6f,28.f,-2.6f,2.6f,3.8f,1,11); d=bore(d,p,26.f,38.f,-6.5f,6.5f,4.2f,5,12); d=bore(d,p,36.f,56.f,-2.6f,2.6f,3.8f,1,13);
-        d=bore(d,p,30.f,34.f,4.5f,20.f,3.4f,0,14); d=bore(d,p,30.f,52.f,16.f,20.f,3.4f,0,15); d=bore(d,p,46.f,50.f,0.f,20.f,3.4f,0,16); d=bore(d,p,29.4f,34.6f,-30.f,-4.5f,3.8f,1,17);
-        if (p.x>25.f && p.x<39.f) { float r=pipe(p.x-32.f,p.z,0.f); d=min(d,max(max(r-1.5f,1.1f-r),abs(p.y-.95f)-.10f)); d=min(d,max(abs(r-1.3f)-.10f,p.y-.95f)); d=min(d,max(r-.9f,p.y-.12f)); } return d; }
-    float docks(vec3 p) {
-        float d=bore(-1e3f,p,3.6f,24.f,-1.9f,1.9f,3.4f,0,21); d=bore(d,p,20.f,32.f,-60.f,16.f,6.5f,3,22); d=bore(d,p,20.f,86.f,4.f,16.f,6.5f,3,23); d=bore(d,p,42.f,56.f,13.f,26.f,4.6f,5,24); d=bore(d,p,28.f,60.4f,-30.f,-27.6f,2.5f,2,25); d=bore(d,p,58.f,60.4f,-30.f,6.f,2.5f,2,26);
-        if (p.z>16.f) { d=min(d,min(chest(p,44.4f,24.f,1.2f,.7f,.8f),chest(p,47.6f,24.2f,1.f,1.1f,.8f))); d=min(d,min(chest(p,53.8f,20.f,.8f,.9f,1.5f),chest(vec3(p.x,p.y-1.8f,p.z),53.8f,20.4f,.7f,.4f,.8f))); d=min(d,chest(p,44.f,18.9f,.8f,.5f,.8f)); }
-        else if (p.x>32.f) { d=min(d,min(chest(p,38.5f,6.1f,1.4f,.8f,.75f),chest(p,70.f,13.8f,1.7f,1.f,.8f))); d=min(d,chest(p,73.4f,13.9f,1.f,.6f,.7f)); }
-        else if (p.z<-4.f) { d=min(d,min(chest(p,22.2f,-15.f,.8f,1.f,1.6f),chest(p,29.8f,-41.f,.8f,.8f,1.3f))); d=min(d,chest(p,29.7f,-44.2f,.75f,.5f,.9f)); 
-            d=min(d,max(box(p,26.f,.62f,-22.f,1.15f,.16f,3.2f),-1.f)); d=min(d,box(p,26.f,1.15f,-19.4f,1.05f,.42f,.5f)); d=min(d,chest(vec3(p.x,p.y-.78f,p.z),26.f,-22.6f,.85f,.5f,1.3f)); d=min(d,box(vec3(abs(p.x-26.f),p.y,abs(p.z+22.f)),1.f,.30f,2.2f,.14f,.22f,.5f)); }      // a sledge on its rails
+    // What stands on each level, from its own floor.
+    float things(vec3 p, float l, float d) {
+        int n=int(l+.5f); for (int i=wChests[n-1]; i<wChests[n]; ++i) { vec4 a=wCase[i]; vec4 b=wCase2[i]; d=min(d,chest(vec3(p.x,p.y-b.y,p.z),a.x,a.y,a.z,a.w,b.x)); }
+        if (n==3 || n==4 || n==7) { vec3 q=n==3?p:vec3(p.x,p.y,(n==4?10.f:-16.f)-p.z); d=min(d,desk(q,n==3?32.5f:(n==4?51.5f:13.5f),n==3?5.f:(n==4?3.5f:-8.4f),n==3?2.6f:(n==4?2.2f:2.4f))); }
+        if (n==1) { if (p.x>25.f && p.x<39.f) { float r=pipe(p.x-32.f,p.z,0.f); d=min(d,max(max(r-1.5f,1.1f-r),abs(p.y-.95f)-.10f)); d=min(d,max(abs(r-1.3f)-.10f,p.y-.95f)); d=min(d,max(r-.9f,p.y-.12f)); } }
+        else if (n==2) { if (p.z<-4.f && p.x<32.f) { d=min(d,box(p,26.f,1.15f,-19.4f,1.05f,.42f,.5f)); d=min(d,box(vec3(abs(p.x-26.f),p.y,abs(p.z+22.f)),1.f,.30f,2.2f,.14f,.22f,.5f)); } }      // a sledge on its rails
+        else if (n==3) { if (p.z>1.f && p.x>26.f) { d=min(d,box(p,37.4f,1.f,7.f,.45f,1.f,2.4f)); d=min(d,max(box(p,37.f,1.05f,7.f,.35f,.8f,2.2f),abs(every(p.z,.36f))-.05f)); } }
+        else if (n==6) { if (p.x>13.f && p.x<26.f) { d=min(d,pipe(p.x-19.5f,p.y-4.35f,.62f)); d=min(d,max(pipe(p.x-19.5f,p.y-4.35f,.86f),abs(every(p.z-3.f,6.f))-.45f)); } }      // the conductor that feeds the gun
         return d; }
-    float hangars(vec3 p) {
-        float d=bore(-1e3f,p,3.6f,62.f,-2.6f,2.6f,3.8f,1,31); d=bore(d,p,17.f,21.f,-30.f,30.f,3.4f,0,32); d=bore(d,p,17.f,46.f,-30.f,-26.f,3.4f,0,33); d=bore(d,p,42.f,46.f,-30.f,1.f,3.4f,0,34); d=bore(d,p,27.f,38.f,1.f,11.f,3.4f,5,35); d=bore(d,p,19.f,50.4f,25.f,27.4f,2.5f,2,36); d=bore(d,p,48.f,50.4f,1.f,27.4f,2.5f,2,37);
-        if (p.z>1.f && p.x>26.f) { d=min(d,desk(p,32.5f,5.f,2.6f)); d=min(d,box(p,37.4f,1.f,7.f,.45f,1.f,2.4f)); d=min(d,max(box(p,37.f,1.05f,7.f,.35f,.8f,2.2f),abs(every(p.z,.36f))-.05f)); } return d; }
-    float tower(vec3 p) {
-        float d=bore(-1e3f,p,3.6f,22.f,-1.2f,1.2f,2.5f,2,41); d=bore(d,p,44.f,70.f,-1.9f,1.9f,3.4f,0,42); d=bore(d,p,58.f,60.4f,-1.f,40.f,2.5f,2,43); d=bore(d,p,48.f,55.f,.5f,8.f,3.2f,5,44); d=bore(d,p,10.f,12.4f,-22.f,1.f,2.5f,2,45); d=bore(d,p,58.f,74.f,18.f,20.4f,2.5f,2,46);
-        if (p.x>18.f && p.x<48.f) { float h=hole(p); if (h>d) { wKind=6.f; d=h; } } if (p.x>47.f && p.z>2.f) d=min(d,desk(vec3(p.x,p.y,10.f-p.z),51.5f,3.5f,2.2f)); return d; }
-    float cells(vec3 p) {
-        float d=bore(-1e3f,p,3.6f,34.f,-1.9f,1.9f,3.4f,0,51); d=bore(d,p,14.f,17.8f,-1.f,34.f,3.4f,4,52); d=bore(d,p,14.f,66.f,30.f,33.8f,3.4f,4,53); d=bore(d,p,47.f,50.8f,30.f,60.f,3.4f,4,54); d=bore(d,p,24.f,33.f,32.f,41.f,3.2f,5,55); d=bore(d,p,24.f,26.4f,-20.f,0.f,2.5f,2,56);
-        if (p.z>33.f && p.x<34.f) { d=min(d,min(chest(p,31.5f,39.6f,1.f,.8f,.8f),chest(p,28.9f,39.8f,.9f,.5f,.7f))); d=min(d,chest(p,25.3f,37.f,.7f,1.f,1.2f)); } if (p.x>60.f) { d=min(d,min(chest(p,64.8f,31.f,.7f,.6f,.7f),chest(p,64.7f,32.7f,.8f,1.f,.7f))); d=min(d,chest(p,63.f,31.1f,.6f,.35f,.6f)); } return d; }
-    float guns(vec3 p) {
-        float d=bore(-1e3f,p,3.6f,18.f,-1.9f,1.9f,3.4f,0,61); d=bore(d,p,14.f,25.f,-44.f,24.f,6.f,3,62); d=bore(d,p,22.f,40.4f,-30.f,-27.6f,2.5f,2,63); d=bore(d,p,38.f,40.4f,-30.f,5.f,2.5f,2,64); d=bore(d,p,23.f,40.4f,2.6f,5.f,2.5f,2,65);
-        if (p.x>13.f && p.x<26.f) { d=min(d,pipe(p.x-19.5f,p.y-4.35f,.62f)); d=min(d,max(pipe(p.x-19.5f,p.y-4.35f,.86f),abs(every(p.z-3.f,6.f))-.45f)); } return d; }      // the conductor that feeds the gun
-    float heart(vec3 p) {
-        float d=bore(-1e3f,p,3.6f,40.f,-3.2f,3.2f,4.6f,3,71); d=bore(d,p,18.f,20.4f,0.f,30.f,2.5f,2,72); d=bore(d,p,18.f,34.4f,27.6f,30.f,2.5f,2,73); d=bore(d,p,32.f,34.4f,0.f,30.f,2.5f,2,74); d=bore(d,p,10.f,17.f,-12.f,-2.f,3.4f,5,75);
-        if (p.z<-3.f) d=min(d,desk(vec3(p.x,p.y,-16.f-p.z),13.5f,-8.4f,2.4f)); return d; }
     float level(vec3 p) { return 3.f-clamp(floor((p.y+17.f)/30.f),-4.f,2.f); }
     float room(vec3 p) {
         wKind=9.f; float l=level(p); vec3 q=vec3(p.x,p.y-90.f+30.f*l,p.z); float d=-1e3f;
-        if (p.x>1.f) { if (l<1.5f) d=top(q); else if (l<2.5f) d=docks(q); else if (l<3.5f) d=hangars(q); else if (l<4.5f) d=tower(q); else if (l<5.5f) d=cells(q); else if (l<6.5f) d=guns(q); else d=heart(q); }
+        if (p.x>1.f) { int n=int(l+.5f); for (int i=wFirst[n-1]; i<wFirst[n]; ++i) d=bore(d,q,wBox[i],wMore[i]); if (n==4 && p.x>18.f && p.x<48.f) { float h=hole(q); if (h>d) { wKind=6.f; d=h; } } d=things(q,l,d); }
         float r=well(p); if (r>d) { wKind=8.f; d=r; } return d; }
 )
 } // namespace genesis::world::deck

@@ -32,12 +32,17 @@ GENESIS_LOCK(LockField,kLockGlsl,
         d=min(d,max(max(2.7f-x,x-3.08f),max(-o,o-.22f))); d=min(d,max(max(2.7f-x,x-3.02f),max(-o,o-.34f)));                    // its frame on the wall of the room
         float side=lockCode(k.w)>3.5f?1.f:-1.f; float seam=abs(lockSeam(q))*.91f; float edge=max(.05f-seam,0.f)*.35f;
         float leaf=max(abs(q.x-side*2.80f)-.08f+edge,max(open*1.75f-seam,o-.04f)); return min(min(d,leaf),max(abs(q.x+side*2.80f)-.08f+edge,o-.04f)); }
-    float locks(float d, vec3 p) { float b=floor(dRoom.w+.001f); float a=(dRoom.w-b)*1.0101f; d=lock(d,p,dLockA,b<.5f?a:0.f); return lock(d,p,dLockB,b>.5f?a:0.f); }
+    float lockFar(vec3 p, vec4 k) { if (k.w<0.f) return 1e3f; vec3 q=inLock(p,k); return max(max(abs(q.x)-4.85f,abs(q.z)-1.75f),max(-.2f-q.y,q.y-2.95f)); }
+    // Only the nearer one is looked at closely: they never stand side by side.
+    float locks(float d, vec3 p) {
+        float b=floor(dRoom.w+.001f); float a=(dRoom.w-b)*1.0101f; float u=lockFar(p,dLockA); float v=lockFar(p,dLockB); bool two=v<u; float far=two?u:v; if (far<1e2f) d=min(max(d,-far),max(far,.5f));
+        return lock(d,p,two?dLockB:dLockA,(b>.5f)==two?a:0.f); }
 )
 } // namespace genesis::world::deck
 
 namespace genesis::world {
 inline constexpr const char* kLockLook=R"(
+Look lookAt(vec3 p,vec3 n,float px); vec3 lightAt(vec3 p,vec3 n,bool s);      // of the room, further down
 // The figures 0 to 9 of seven strokes; q: from the middle, a figure is 1 high and .5 wide. Metres of that size to the nearest stroke.
 float figure(vec2 q,int n){ int m=n==0?63:n==1?6:n==2?91:n==3?79:n==4?102:n==5?109:n==6?125:n==7?7:n==8?127:111; float d=9.; vec2 a=abs(q); float up=max(abs(a.x)-.17,0.);
   if((m&1)!=0) d=min(d,length(vec2(up,q.y-.44))); if((m&8)!=0) d=min(d,length(vec2(up,q.y+.44))); if((m&64)!=0) d=min(d,length(vec2(up,q.y))); float s=max(abs(a.y-.22)-.15,0.);
