@@ -1472,7 +1472,8 @@ async function mount(canvas, o) {
     /// null when away from it; {coming: true} on the way there; {stop, goal, metres over the ice (below zero under it), brineM: metres down to the brine, speed}.
     get descent() { const p = M._world_descent() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: ICE[s[1]], goal: s[2] < 0 ? null : ICE[s[2]], metres: s[3], brineM: s[4], speed: s[5] }; },
     /// The living ocean of Orthea (docs/living-ocean.md): to a place there: one of TIDE, 'out' leaves it; light: 'night' | 'amber' | 'white', without it as it is. False where there is none.
-    tide(stop = 'station', light, body) { return !!M._world_tide(names.indexOf(body || this.state().body), TIDE.indexOf(stop), ['night', 'amber', 'white'].indexOf(light)); },
+    tide(stop = 'station', light, body) { if (light) this.sunOver(null);      // an hour chosen by hand would take the sun along to the new place
+      return !!M._world_tide(names.indexOf(body || this.state().body), TIDE.indexOf(stop), ['night', 'amber', 'white'].indexOf(light)); },
     /// null when away from it; {coming: true} on the way there; {stop, goal, metres over the ocean, speed, grown: 0..1, how far the columns have risen}.
     get tiding() { const p = M._world_tiding() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: s[1] ? TIDE[s[1]] : null, goal: s[2] < 0 ? null : TIDE[s[2]], metres: s[3], speed: s[4], grown: s[5] }; },
     /// The caves under the towers of earth of M6-117 (docs/film-planets.md): to a stop there: 'hall' | 'nest' | 'out'; without one to the hall, and from there to the nest and back. False where there are none.

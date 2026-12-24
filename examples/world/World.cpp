@@ -1548,7 +1548,7 @@ public:
         gap={}; const Door d=door(*m); go(body,Spot{planet::normalize(d.up+d.across*(16/space.bodies[std::size_t(body)].radius)),80,0,.75},true); entry={true,body,stop,0}; return true;
     }
     /// Out at once: the room fades while the camera outside goes on.
-    void quit() { entry.on=false; if (way.on()) { veil_=InsideLayer::cover(way); way.leave(); dirty=true; } dock_.on=false; if (deck_.on()) { deck_.leave(); lastBody=-1; dirty=true; } down_.on=false; if (ice_.on()) { ice_.leave(); lastBody=-1; dirty=true; } ebb_.on=false; if (tide_.on()) { tide_.leave(); lastBody=-1; dirty=true; } dig_.on=false; if (inCave()) { cave_->leave(); lastBody=-1; dirty=true; } }
+    void quit() { entry.on=false; if (way.on()) { veil_=InsideLayer::cover(way); way.leave(); dirty=true; } dock_.on=false; if (deck_.on()) { deck_.leave(); lastBody=-1; dirty=true; } down_.on=false; if (ice_.on()) { ice_.leave(); lastBody=-1; dirty=true; } ebb_.on=false; if (tide_.on()) { tide_.leave(); nearTide_=false; wash_=1; lastBody=-1; dirty=true; } dig_.on=false; if (inCave()) { cave_->leave(); lastBody=-1; dirty=true; } }
     View inView() {
         const Door d=door(way.at()); const Axes a=space.axes(moonOf,jd); const auto t=way.axes(); const Vec e=way.eye(); const double R=space.bodies[std::size_t(moonOf)].radius+brim(moonOf,d);
         const auto own=[&](Vec v) { return d.along*v.x+d.up*v.y+d.across*v.z; }; const Vec at=d.up*(R+(rise_>0 && e.y<=0 ? 12 : std::max(e.y,.5)))+d.along*e.x+d.across*e.z;
@@ -1653,7 +1653,7 @@ public:
     orthea::Way tide_; std::unique_ptr<OrtheaLayer> ocean; bool oceanBroken=false, nearTide_=true; int tideOf=-1; double wash_=0, tideTurn_=0; Vec tideAt_{0,1,0}; struct Ebb { bool on=false; int body=0, stop=0; double waited=0; int light=0; Vec at{}; } ebb_;
     /// To a sun of the planet, its own axes: 0 the one it goes round, 1 the other.
     Vec sunOver(int body, int which) const {
-        const int first=sunOf(body); if (which) for (std::size_t i=0;i<space.bodies.size();++i) if (space.bodies[i].more && space.root(int(i))==space.root(body)) return normalize(space.axes(body,jd).in(space.place(int(i),jd)-space.place(body,jd)));
+        const int first=sunOf(body); if (which) for (std::size_t i=0;i<space.bodies.size();++i) if (space.bodies[i].more && space.root(int(i))==space.root(body)) return normalize(space.axes(body,jd).in(starwardOther(body,int(i),first)));
         return normalize(space.axes(body,jd).in(starward(body,first)));
     }
     /// Where the day is as asked: 1 only the first sun up, some 14 degrees high, 2 only the other, 0 neither; then how the piece of the ocean lies there, so that the sun stands where the figures are seen best.
@@ -1670,7 +1670,7 @@ public:
     /// stop as orthea::Stop, 0: out. light: -1 as it is, 0 night, 1 day of the first sun, 2 of the other. False where there is no such ocean.
     bool wade(int body, int stop, int light) {
         if (!living(body) || oceanBroken || aged>=0) return false; dirty=true; stop=std::clamp(stop,0,orthea::kStops-1);
-        if (tide_.on() && tideOf==body) { if (light>=0) { tideAt_=tideAt(body,light); layTide(body,light,stop); } tide_.to(orthea::Stop(stop)); return true; }
+        if (tide_.on() && tideOf==body) { if (light>=0) { tideAt_=tideAt(body,light); layTide(body,light,stop); course.take(worlds,body,tideAt_*(space.bodies[std::size_t(body)].radius+2500),pose_.look); } tide_.to(orthea::Stop(stop)); return true; }
         if (!stop) return false;
         if (light<0) light=1; const Vec at=tideAt(body,light); go(body,Spot{at,2500,0,1.1},true); ebb_={true,body,stop,0,light,at}; return true;
     }
