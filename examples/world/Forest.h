@@ -1209,9 +1209,10 @@ vec4 card(out vec4 shape){ vec2 p=drawn(vU); vec2 g=floor(gl_FragCoord.xy), n=mi
   // Nearer than its picture is sharp, a grown plant's card is laid with leaves: each takes colour, side and presence whole from the picture at its middle. So the outline is one of leaves, not of texels, and no memory goes into it.
   float big=vOwn.x>.5&&vOwn.z>0.?1./(w_more.z*max(length(vec2(dFdx(p.y),dFdy(p.y))),1e-5)):0.;
   if(big>1.3){ vec2 at=vec2(floor(f.x+.5),floor(f.y+.5)); vec4 m=textureLod(tex2,(vec2(mod(at.x,8.),min(at.y,2.))+vCell.zw+p)/w_more.xy,0.);
-    if(length(m.xyz*2.-1.)<.93){ float fine=exp2(clamp(floor(log2(big/5.)+n.x*.12),-1.,2.)); vec2 k=w_more.z*.74*fine*vec2(vOwn.z,1.), t=p*k, c0=floor(t-.5), best=t; float least=9.;
+    if(length(m.xyz*2.-1.)<.88){ float fine=exp2(clamp(floor(log2(big/3.2)+n.x*.12),-1.,3.)); vec2 k=w_more.z*.74*fine*vec2(vOwn.z,1.), t=p*k, c0=floor(t-.5), best=t; float least=9.;
       for(int i=0;i<4;i++){ vec2 q=c0+vec2(i&1,i>>1); vec3 h=leafHash(q+floor(vBend.w*977.)); vec2 e=q+.12+.76*h.xy, v=t-e; float a=h.z*6.2831853; vec2 l=vec2(cos(a),sin(a)); v=vec2(dot(v,l),dot(v,vec2(-l.y,l.x))); float d=abs(v.y+.25*v.x*v.x)*1.5+v.x*v.x*.75; if(d<least){ least=d; best=e; own=vec3(h.z,h.xy-.5); n=mix(vec2(.5),h.yx,min(w_eye.w,1.)); } }
-      p=mix(p,clamp(best/k,vec2(.02),vec2(.98)),smoothstep(1.3,1.9,big)); own.x=mix(1.,(.78+.44*own.x)*(1.20-.46*min(least,.8)),smoothstep(1.3,2.6,big)); own.yz*=.5*smoothstep(1.3,2.6,big); } }
+      best=clamp(best/k,vec2(.02),vec2(.98)); m=textureLod(tex2,(vec2(mod(at.x,8.),min(at.y,2.))+vCell.zw+best)/w_more.xy,0.); if(length(m.xyz*2.-1.)>.88) best=p, own=vec3(.5,0.,0.), least=.4;      // wood is not cut into leaves
+      p=mix(p,best,smoothstep(1.3,1.9,big)); own.x=mix(1.,(.78+.44*own.x)*(1.20-.46*min(least,.8)),smoothstep(1.3,2.6,big)); own.yz*=.5*smoothstep(1.3,2.6,big); } }
   f=vec2(mod(floor(f.x+n.x),8.),min(floor(f.y+n.y),2.))+vCell.zw; vec2 u=(f+p)/w_more.xy;
   vec4 c=textureGrad(tex1,u,dx,dy); if(c.a<.45) discard; c.rgb/=max(c.a,.05); shape=textureGrad(tex2,u,dx,dy); if(vOwn.x>.5){ c.rgb*=own.x; shape.xy+=own.yz*length(shape.xyz*2.-1.); } return c; }
 )";
