@@ -2,12 +2,13 @@
 //   flora_check SET OUT.jpg [WIDTH HEIGHT RAYS LEVEL]      every genome of a set (Samples*.h) in a row of its own picture, each filling its cell
 //   flora_check SET OUT.jpg W H RAYS LEVEL NUMBER X Y Z TX TY TZ LENS     one of them from an eye to a point, metres: bark and leaves close up
 //   ATLAS=1: the atlas and the rind in place of the plant. NIGHT=1: living light. SIZE=1024: pixels of the atlas. COPY=0: which individual. THREADS=2
+//   GROVE=1 (SET: a planet): a piece of its woods from 1.7 m above the ground, and into OUT-above.jpg from over the crowns (Grove.h). SEED=1: another piece
 #include "Tracer.h"
 #include "../../src/FloraGrow.h"
 #include "SamplesWood.h"
 #include "SamplesLeaf.h"
 #include "SamplesFlesh.h"
-#include "SamplesWorld.h"
+#include "Grove.h"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -19,6 +20,8 @@ using namespace genesis::florist;
 int main(int argc, char** argv) {
     if (argc<3) { std::fprintf(stderr,"flora_check wood|leaf|flesh|world OUT.jpg [WIDTH HEIGHT RAYS LEVEL [NUMBER X Y Z TX TY TZ LENS]]\n"); return 2; }
     const auto num=[&](int i, double other) { return argc>i ? std::atof(argv[i]) : other; }; const auto env=[](const char* n, int other) { const char* s=std::getenv(n); return s ? std::atoi(s) : other; };
+    if (env("GROVE",0)) { aiverse::genesis::herbarium::Input in; if (!worldInput(argv[1],in)) return 1; const auto t0=std::chrono::steady_clock::now(); const auto took=[&] { return std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count(); }; const int W=int(num(3,1600)), H=int(num(4,900)), rays=int(num(5,16)), hands=env("THREADS",2); Grove g(in,env("SIZE",512),env("SEED",1)), top(in,256,env("SEED",1),true); std::printf("%d plants and %d herbs on 40 x 40 m, %zu triangles with the woods round about, grown in %.1f s\n",g.plants,g.herbs,g.scene.tris.size(),took()); std::fflush(stdout);
+        const std::string out=argv[2], over=out.substr(0,out.rfind('.'))+"-above.jpg"; const auto a=g.inside(W,H,rays,hands); bool ok=stbi_write_jpg(argv[2],W,H,3,a.data(),92); std::printf("inside after %.0f s\n",took()); std::fflush(stdout); const auto b=top.above(W,H,std::max(1,rays*2/3),hands); ok&=stbi_write_jpg(over.c_str(),W,H,3,b.data(),92)!=0; std::printf("above after %.0f s\n",took()); return ok ? 0 : 1; }
     const std::string set=argv[1]; const std::vector<Genome> all=set=="wood" ? samplesWood() : set=="leaf" ? samplesLeaf() : set=="flesh" ? samplesFlesh() : samplesWorld(set);
     const int W=int(num(3,1600)), H=int(num(4,1000)), rays=int(num(5,16)), level=int(num(6,0)), only=argc>7 ? int(num(7,0)) : -1, size=env("SIZE",1024), copy=env("COPY",0); if (all.empty()) return 1;
     const int n=only>=0 ? 1 : int(all.size()), cols=only>=0 ? 1 : std::max(1,int(std::ceil(std::sqrt(double(n)*W/H)))), rows=(n+cols-1)/cols, w=W/cols, h=H/rows; std::vector<std::uint8_t> sheet(std::size_t(W*H*3),30);
