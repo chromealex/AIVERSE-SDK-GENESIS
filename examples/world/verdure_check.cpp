@@ -35,7 +35,7 @@ void edmunds(const char* file) {
         std::string globe=made.globe; globe.insert(globe.find('{')+1,"\"camp\":{\"lat\":"+std::to_string(lat)+",\"lon\":"+std::to_string(lon)+"},"); const auto s=open({globe,width,width/2,made.relief.data(),{width/2,width/4,life.data()},{width/2,width/4,soil.data()},{},{}}); const auto* g=verdureOf(s.get()); need(g!=nullptr,"life may spread there",width); if (!g) return;
         need(g->water()>80 && g->water()<200,"metres from the camp to its river",g->water()); double low=1e9, high=-1e9; for (int a=0;a<24;++a) for (const double r:{0.,20.,40.,60.}) { const double h=s->height(g->place(r*std::cos(a*kPi/12),r*std::sin(a*kPi/12)),1); low=std::min(low,h); high=std::max(high,h); } need(high-low<4,"the yard is level, metres",high-low);
         double wall=0; for (int a=0;a<24;++a) for (const double r:{1000.,2000.,3000.}) wall=std::max(wall,s->height(g->place(r*std::cos(a*kPi/12),r*std::sin(a*kPi/12)),20)-low); need(wall>500,"walls of the canyon, metres",wall);
-        const auto to=g->toWater(); double near=1e9; for (const auto& p:genesis::world::camp::plan(turn,lat>=0 ? -1 : 1)) for (int k=0;k<Verdure::kFields;++k) { const auto f=g->field(k); const double x=p.x-f[0], y=p.y-f[1]; near=std::min(near,std::max(std::fabs(x*to[0]+y*to[1])-Verdure::kWide/2,std::fabs(y*to[0]-x*to[1])-Verdure::kLong/2)); } need(near>8,"metres between the things of the camp and the fields",near);
+        const auto to=g->toWater(); double near=1e9; for (const auto& p:genesis::world::camp::plan(turn,lat>=0 ? -1 : 1)) for (int k=0;k<g->fields(200);++k) { const auto f=g->field(k); const double x=p.x-f[0], y=p.y-f[1]; near=std::min(near,std::max(std::fabs(x*to[0]+y*to[1])-Verdure::kWide/2,std::fabs(y*to[0]-x*to[1])-Verdure::kLong/2)); } need(near>8,"metres between the things of the camp and the fields",near); need(g->fields(100)>=20,"fields a hundred years after",g->fields(100));
     }
 }
 }
@@ -56,7 +56,7 @@ int main(int count, char** v) {
     const double a=front(20), b=front(40); need(b>a+150 && b<a+800,"metres of river bank won in twenty years",b-a);
     // Far from water the desert stays a desert.
     g->years(200); double dry=0; for (double x=-900;x<900;x+=7) dry=std::max(dry,g->at(x,-300,.03,5).grass); need(dry<.05,"grass away from the river after two hundred years",dry);
-    double under=0; for (int k=0;k<Verdure::kFields;++k) { const auto p=g->field(k); under=std::max(under,p[1]); } need(under<150-12,"the fields end before the bank",under);
+    double under=0; for (int k=0;k<g->fields(200);++k) { const auto p=g->field(k); under=std::max(under,p[1]); } need(under<150-12,"the fields end before the bank",under);
     // Tiles tell the same as places, blades follow the cover, and the ground is not lifted.
     const Vec at=g->place(40,130); double p, q; const int face=faceOf(at,p,q), level=17; const double k=std::ldexp(1.,level); const Tile tile{face,level,int((p+1)/2*k),int((q+1)/2*k)}; std::vector<double> h(35*35), h0(35*35); std::vector<Cover> c(35*35), c0(35*35);
     g->years(80); s->fill(tile,32,h.data(),c.data()); g->years(0); s->fill(tile,32,h0.data(),c0.data()); double green=0; bool same=true; for (int i=0;i<35*35;++i) { green+=c[std::size_t(i)].grass/255./(35*35); same&=h[std::size_t(i)]==h0[std::size_t(i)]; } need(green>.2,"share of grass on a tile by the river",green); need(same && c0[600].grass==0,"the ground keeps its form",same);

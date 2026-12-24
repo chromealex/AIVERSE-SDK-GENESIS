@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site, [planets from films](docs/film-planets.md#лагерь-на-планете-эдмундса): the planet of Edmunds has a camp of our own design on the floor of a canyon, by a river, and life from Earth that spreads from it: a slider from 0 to 100 years after the landing shows beds, a crust of cyanobacteria and lichens, moss, and grass that holds only by the water. Speeds are those measured on Surtsey and in southern Spain (`Camp.h`, `Verdure.h`, `view.verdure(id, years)`, tests `world_camp`, `world_verdure`).
+- World viewer: places of an invented planet lie at the same spot whatever compiler built the ground: random draws stood in the arguments of a call, whose order is free in C++, and gcc and clang put them some 20 km apart.
 - World viewer: [moss](docs/macro-materials.md#мох) is grown by the engine's own generator and stands as bodies, cushions, creeping mats and turf with capsules, instead of flat stars; on worlds whose meadow is a crust it lies in patches where water stays and the star looks in less (`Moss.h`, `MossBed.h`, `tools/world/moss.py`). No two kinds of ground meet along a smooth line any more: their border is torn down to a grain, and fallen leaves lie over it whole.
 - World viewer: clouds lie over the land, 800 m above its mean height, not over the level of the sea. On highlands such as Amboseli or Tibet the camera stood inside a cloud: grey haze with a straight edge at the horizon and dark ground.
 - World viewer: the light in the air under clouds no longer lies whole over trees and animals near by that stand against the sky.

@@ -44,10 +44,10 @@ public:
     void heights(const std::array<Vec,8>& d, double step, std::array<double,8>& h) const override { ground_->heights(d,step,h); }
     /// The yard was cleared of what is larger than a fist, the fields of everything, those of later years too.
     bool swept(Vec d, double r) const override {
-        const double x=dot(d,east_)*R_, y=dot(d,north_)*R_, far=x*x+y*y; if (far>250*250 || dot(d,up_)<0) return ground_->swept(d,r);
+        const double x=dot(d,east_)*R_, y=dot(d,north_)*R_, far=x*x+y*y; if (far>450*450 || dot(d,up_)<0) return ground_->swept(d,r);
         const double edge=50+14*cloud(x/11,y/11,31); if (far<edge*edge && r>.09) return true;
         const Damp& m=damp(); if (m.nearest>kReach) return false; const double u=x*m.to[0]+y*m.to[1], v=y*m.to[0]-x*m.to[1];
-        for (int k=0;k<kFields;++k) { const auto p=field(k); if (std::fabs(u-(p[0]*m.to[0]+p[1]*m.to[1]))<kWide/2+r+.3 && std::fabs(v-(p[1]*m.to[0]-p[0]*m.to[1]))<kLong/2+r+.3) return true; }
+        for (const auto& p:m.beds) if (std::fabs(u-p[0])<kWide/2+r+.3 && std::fabs(v-p[1])<kLong/2+r+.3) return true;
         return false;
     }
     void fill(const Tile& tile, int n, double* height, Cover* cover) const override {
@@ -77,12 +77,12 @@ public:
         const double mo=grown(t-8-std::min(r/kSpore,way)*(.65+.7*wide),40); o.moss=.75*mo*ramp(.05,.40,wet+.2*(spots-.5))*ramp(1.1,.6,slope)*ramp(.35,.7,cloud(x/3.1,y/3.1,8)*.6+cloud(x/.9,y/.9,9)*.4)*(1-.6*o.grass);
         field(x,y,step,o); return o;
     }
-    /// Beds in the frame of the river: u metres from the camp to the water, v along it. How many there are after t years.
-    static int fields(double t) { return t<1 ? 0 : std::min(int(1+t*.45),kFields); }
-    static constexpr int kFields=12;
+    /// How many fields there are after t years: hands and mouths grow in number, and level ground by the water ends.
+    int fields(double t) const { return t<1 ? 0 : std::min(int(1+t*.45),int(damp().beds.size())); }
+    static constexpr int kFields=40;                                // at most: 1.8 hectares, bread for some ten people
     static constexpr double kLong=26, kWide=17, kBed=1.5;           // metres of a field, and from one bed to the next
     /// Middle of field k, metres east and north of the camp.
-    std::array<double,2> field(int k) const { const double u=50+(k%2)*(kWide+3.5), v=((k/2)%2 ? -1 : 1)*((k/2+1)/2)*(kLong+4.); const Damp& m=damp(); return {m.to[0]*u-m.to[1]*v,m.to[1]*u+m.to[0]*v}; }
+    std::array<double,2> field(int k) const { const Damp& m=damp(); const auto [u,v]=m.beds[std::size_t(k)]; return {m.to[0]*u-m.to[1]*v,m.to[1]*u+m.to[0]*v}; }
     /// Metres from the camp to the water; 1e9 where there is none within reach.
     double water() const { return damp().nearest; }
     /// The same unit vector the fields follow: east and north.
@@ -93,6 +93,7 @@ private:
     /// How damp the ground is by its height over the river and the way to it, worked out once for the whole circle.
     struct Damp {
         static constexpr int kSide=int(2*kReach/kCell)+1; std::vector<float> wet, away, along; double nearest=1e9; std::array<double,2> to{1,0};
+        std::vector<std::array<double,2>> beds;                  // middles of the fields: u metres from the camp to the water, v along it
         std::array<double,2> at(double x, double y) const {      // how damp, and metres along the river from where the camp is nearest to it
             const double u=std::clamp((x+kReach)/kCell,0.,kSide-1.001), v=std::clamp((y+kReach)/kCell,0.,kSide-1.001); const int i=int(u), j=int(v); const double p=u-i, q=v-j;
             const auto get=[&](const std::vector<float>& f) { const float* c=&f[std::size_t(j*kSide+i)]; return (c[0]*(1-p)+c[1]*p)*(1-q)+(c[kSide]*(1-p)+c[kSide+1]*p)*q; }; return {get(wet),get(along)};
@@ -120,13 +121,22 @@ private:
             m.wet[k]=float(ramp(2.6,.4,high[k]-level[k])*ramp(110,25,m.away[k]));         // roots of grass reach two metres down, and the ground water sinks with the way from the bank
             m.along[k]=float(std::hypot(from[k][0]-m.to[0]*m.nearest,from[k][1]-m.to[1]*m.nearest));
         } else { m.away[k]=1e5f; m.along[k]=1e6f; }
+        // Fields go in pairs up and down the river from the camp, wherever the ground is level, dry and low enough to be watered by a ditch.
+        if (m.nearest<kReach) for (int c=0;c<80 && int(m.beds.size())<kFields;++c) {
+            const double u=50+(c%2)*(kWide+3.5), v=((c/2)%2 ? -1 : 1)*((c/2+1)/2)*(kLong+4.); double low=1e9, top=-1e9; bool good=true;
+            for (const auto& s:{std::array<double,2>{0,0},{-1,-1},{-1,1},{1,-1},{1,1}}) {
+                const double a=u+s[0]*kWide/2, b=v+s[1]*kLong/2, x=m.to[0]*a-m.to[1]*b, y=m.to[1]*a+m.to[0]*b; const std::size_t k=std::size_t(int((y+kReach)/kCell+.5)*S+int((x+kReach)/kCell+.5));
+                low=std::min(low,double(high[k])); top=std::max(top,double(high[k])); good=good && m.away[k]>=20 && m.away[k]<250 && high[k]-level[k]>.4 && high[k]-level[k]<9;
+            }
+            if (good && top-low<3.5) m.beds.push_back({u,v});
+        }
         damp_=std::move(m); return damp_;
     }
     void field(double x, double y, double step, Life& o) const {
         const Damp& m=damp(); if (m.nearest>kReach) return; const double u=x*m.to[0]+y*m.to[1], v=y*m.to[0]-x*m.to[1];
-        for (int k=0, n=fields(years_);k<n;++k) { const auto p=field(k); const double a=std::fabs(u-(p[0]*m.to[0]+p[1]*m.to[1])), b=std::fabs(v-(p[1]*m.to[0]-p[0]*m.to[1])), in=std::min(kWide/2-a,kLong/2-b); if (in<=0) continue;
+        for (int k=0, n=fields(years_);k<n;++k) { const auto p=m.beds[std::size_t(k)]; const double a=std::fabs(u-p[0]), b=std::fabs(v-p[1]), in=std::min(kWide/2-a,kLong/2-b); if (in<=0) continue;
             const double edge=std::min(in/.4,1.), age=years_-(k<1 ? 1 : k/.45), full=ramp(-.2,1.5,age)*(.92-.25*cloud(x/5,y/5,11)), row=std::fabs(u/kBed-std::floor(u/kBed)-.5)*2;       // 0 in the middle of a bed
-            const double sharp=ramp(.8,.3,step), bed=sharp*ramp(.72,.52,row)+(1-sharp)*.62; o.crop=std::max(o.crop,edge*full*bed); o.furrow=1-edge*(1-bed); o.grass*=1-edge; o.crust*=1-edge; o.lichen*=1-edge; o.moss*=1-edge; return; }
+            const double sharp=ramp(.8,.3,step), bed=sharp*ramp(.72,.52,row)+(1-sharp)*.78; o.crop=std::max(o.crop,edge*full*bed); o.furrow=1-edge*(1-bed); o.grass*=1-edge; o.crust*=1-edge; o.lichen*=1-edge; o.moss*=1-edge; return; }
     }
     void paint(const Life& l, double x, double y, double step, Cover& c) const {
         if (l.crust+l.moss+l.grass+l.crop<=.003 && l.furrow>=1) return;
@@ -134,8 +144,8 @@ private:
         const double bare=1-c.snow/255., tone=.82+.36*(cloud(x/1.7,y/1.7,21)*ramp(2,.5,step)+.5*(1-ramp(2,.5,step))), rock=c.rock/255.;
         const auto lay=[&](const double (&to)[3], double share) { share=std::clamp(share*bare,0.,1.); for (int i=0;i<3;++i) k[i]+=(to[i]*tone-k[i])*share; };
         if (l.furrow<1) { const double soil[3]={k[0]*.45,k[1]*.42,k[2]*.40}; lay(soil,(1-l.furrow)*.9); }                 // wet furrows between the beds
-        const double dark[3]={k[0]*.42+.010,k[1]*.50+.012,k[2]*.50+.009}, pale[3]={.27,.28,.19}, rust[3]={.30,.17,.045}, moss[3]={.050,.078,.016}, blade[3]={.052,.076,.024}, crop[3]={.034,.070,.018};
-        lay(dark,l.crust*.75); lay(cloud(x/2.7,y/2.7,23)>.72 ? rust : pale,l.lichen*(.55+.45*rock)); lay(moss,l.moss); lay(blade,l.grass*.94); lay(crop,l.crop*.95);
+        const double dark[3]={k[0]*.42+.010,k[1]*.50+.012,k[2]*.50+.009}, pale[3]={.27,.28,.19}, rust[3]={.23,.14,.050}, moss[3]={.050,.078,.016}, blade[3]={.050,.094,.022}, crop[3]={.032,.092,.016};
+        lay(dark,l.crust*.75); lay(cloud(x/2.7,y/2.7,23)>.72 ? rust : pale,l.lichen*(.55+.45*rock)); lay(moss,l.moss); lay(blade,(1-(1-l.grass)*(1-l.grass))*.94); lay(crop,l.crop*.95);
         for (int i=0;i<3;++i) c.color[i]=std::uint8_t(std::sqrt(std::clamp(k[i],0.,1.))*255+.5);
         const double green=std::max(l.grass,l.crop)*bare, all=std::clamp(green+l.moss*.8+l.crust*.35,0.,1.); const auto less=[&](std::uint8_t& v, double s) { v=std::uint8_t(v*(1-s)+.5); };
         less(c.sand,all); less(c.rock,green); less(c.soil,green*.5); c.grass=std::uint8_t(std::max(double(c.grass),255*green)+.5);

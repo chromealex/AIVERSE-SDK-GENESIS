@@ -81,14 +81,15 @@ window.GenesisFilms = async o => {
   const STAGES = [[1, 'Голая пустыня, растений ещё нет'], [8, 'Первые грядки у лагеря'], [22, 'Вокруг лагеря темнеет корка из бактерий и лишайников'], [45, 'Трава дошла до реки и идёт по берегу'], [101, 'Вдоль реки зелёная полоса, дальше ей не хватает воды']];
   let years = 0, asked = 0;
   function calendar(e) {
-    const box = document.createElement('label'); box.className = 'film-years'; box.innerHTML = '<b></b><input type="range" min="0" max="100" step="1"><small></small>'; const knob = box.querySelector('input'); knob.value = years;
+    const box = document.createElement('label'); box.className = 'film-years'; box.innerHTML = '<b></b><input type="range" min="0" max="100" step="1" data-edge="11"><small></small>'; const knob = box.querySelector('input'); knob.value = years;
     const tell = () => { const text = T('Лет после высадки: {n}', { n: years }), stage = T(STAGES.find(s => years < s[0])[1]); box.querySelector('b').textContent = text; box.querySelector('small').textContent = stage; knob.setAttribute('aria-valuetext', text + '. ' + stage); };
     knob.setAttribute('aria-label', T('Годы после высадки')); knob.addEventListener('input', () => { years = +knob.value; tell(); clearTimeout(asked); asked = setTimeout(grow, 120); if (at && at.view.state().altitude > 4000) visit('camp'); }); tell(); e.append(box);
   }
-  const grow = () => { if (at && PLACES[at.world.id]?.years && at.view.verdure) at.view.verdure(at.world.id, years).catch(e => console.warn(e)); };
+  const green = () => at && PLACES[at.world.id]?.years && [at.view, at.view.view].find(v => v && v.verdure);      // the page hands over its own view, the scene's lies inside
+  const grow = () => { const v = green(); if (v) v.verdure(at.world.id, years).catch(e => console.warn(e)); };
   function buttons() {
     const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
-    e.innerHTML = go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join(''); at.spots.hidden = false; if (PLACES[at.world.id].years && at.view.verdure) calendar(e);
+    e.innerHTML = go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join(''); at.spots.hidden = false; if (green()) calendar(e);
   }
   function visit(k) {
     if (!at || !at.world.film) return; const v = at.view, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
@@ -102,9 +103,9 @@ window.GenesisFilms = async o => {
     if (k === 'dish') v.go({ lat: 22, lon: -4, heading: 8, distance: 42000, tilt: 48 });
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
   }
-  // The camp lies on the floor of a canyon: at half past eight the star stands over one wall and lights the other.
+  // The camp lies on the floor of a canyon: two hours before or after noon the star stands over its walls.
   function camp(k, v) {
-    const { lat, lon } = find(at.world.id).camp, s = v.state(), turn = lon - 48; if (v.sunOver) v.sunOver(s.sun && s.sun.lat != null ? s.sun.lat : -9, turn);
+    const { lat, lon } = find(at.world.id).camp, s = v.state(), turn = lon - 32; if (v.sunOver) v.sunOver(s.sun && s.sun.lat != null ? s.sun.lat : -9, turn);
     v.go({ body: at.world.id, lat, lon, ...{ camp: { heading: 110, distance: 95, tilt: 80 }, shore: { lat: lat - .0008, lon: lon + .00115, heading: 330, distance: 60, tilt: 82 }, canyon: { heading: 200, distance: 1500, tilt: 80 } }[k] });
   }
   let late = null;

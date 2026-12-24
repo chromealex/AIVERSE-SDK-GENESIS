@@ -34,6 +34,10 @@ def main():
     assert abs(miller["numbers"]["gravityG"] - 1.3) < .02 and abs(mann["numbers"]["gravityG"] - .8) < .02
     assert mann["dayHours"] == 134 and mann["numbers"]["climate"] == "frozen" and mann["numbers"]["surfaceC"] < -40
     assert edmunds["numbers"]["climate"] == "temperate" and 5 < edmunds["numbers"]["surfaceC"] < 30
+    # The camp on Edmunds: world_verdure looks at the ground there. The page tells the rain of the numbers; a stage for every year of its slider.
+    assert set(edmunds["camp"]) == {"lat", "lon", "turn"} and f"'{edmunds['numbers']['rainMm']} мм'" in text
+    ends = [int(n) for n in re.findall(r"\[(\d+), '", re.search(r"const STAGES = (.*)", text).group(1))]
+    assert ends == sorted(ends) and ends[-1] > int(re.search(r'type="range" min="0" max="(\d+)"', text).group(1)), ends
     # The speed told on the page: a wave an hour, so many round the planet.
     # The Death Star: 160 km across, over the clouds of its giant and far below the moon; the page tells the sizes Station.h draws.
     station, giant = moons["film-death-star"]

@@ -121,7 +121,7 @@ inline Mesh cells(double tilt) {
 inline Mesh mast(double high) {
     Mesh m; const auto leg=[&](int k, double z) { const double t=2*planet::kPi*k/3, r=.30-.16*z/high; return V{r*std::cos(t),r*std::sin(t),z}; };
     for (int k=0;k<3;++k) { m.pipe(leg(k,-.6),leg(k,high),.024,kSteel,kMetal,6); for (int i=0;i<int(high/.6);++i) { m.pipe(leg(k,i*.6),leg((k+1)%3,(i+1)*.6),.010,kSteel,kMetal,4); m.pipe(leg(k,i*.6),leg((k+1)%3,i*.6),.010,kSteel,kMetal,4); }
-        const double t=2*planet::kPi*(k+.5)/3; for (double z:{high*.55,high*.95}) m.pipe({.15*std::cos(t),.15*std::sin(t),z},{high*.5*std::cos(t),high*.5*std::sin(t),-.2},.007,kGraphite,kMetal,4); m.pipe({high*.5*std::cos(t),high*.5*std::sin(t),-.4},{high*.49*std::cos(t),high*.49*std::sin(t),.22},.03,kOchre,kPaint,6); }
+        const double t=2*planet::kPi*(k+.5)/3; for (double z:{high*.55,high*.95}) m.pipe({.15*std::cos(t),.15*std::sin(t),z},{high*.5*std::cos(t),high*.5*std::sin(t),-.2},.010,kSteel,kMetal,4); m.pipe({high*.5*std::cos(t),high*.5*std::sin(t),-.4},{high*.49*std::cos(t),high*.49*std::sin(t),.22},.03,kOchre,kPaint,6); }
     std::vector<std::array<double,2>> bowl; for (int i=0;i<=8;++i) { const double r=.85*i/8; bowl.push_back({r,.42*r*r/.85}); } const V at{0,-.35,high*.78}, to=unit({.25,-1,.55});
     for (int i=8;i>=0;--i) bowl.push_back({.85*i/8.,.42*.85*(i/8.)*(i/8.)-.03}); m.turned(at,to,bowl,28,kWhite,kPaint); for (int k=0;k<3;++k) { const double t=2*planet::kPi*k/3; const V X=unit(cross({0,0,1},to)), Y=cross(to,X); m.pipe(at+(X*std::cos(t)+Y*std::sin(t))*.8+to*.34,at+to*.72,.010,kSteel,kMetal,4); }
     m.turned(at+to*.68,to,{{0,0},{.05,0},{.05,.10},{0,.10}},10,kGraphite,kMetal); m.pipe({0,0,high*.78},at,.04,kSteel,kMetal);

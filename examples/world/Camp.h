@@ -155,8 +155,9 @@ float many(vec2 p){ return speck(p)*.5+speck(p*2.1+7.)*.3+speck(p*4.3+3.)*.2; }
 float line(float x,float step,float w,float foot){ float d=abs(fract(x/step+.5)-.5)*step, a=max(foot,w); return smoothstep(a,a*.35,d)*min(w/a,1.); }
 void main(){
   int s=int(v_stuff+.5); vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), n=normalize(v_n), skew=cross(dFdx(v_pos)*cAt.w*256.,dFdy(v_pos)*cAt.w*256.), face=dot(skew,skew)>1e-24?normalize(skew):n;      // in metres: squares of scene units are too small for a float
-  if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n;
-  float foot=length(v_pos)*cAt.w*cMore.x, mu=dot(up,aTo.xyz), night=smoothstep(.06,-.06,mu), gloss=v_c.a, metal=s==5?1.:0., rough=mix(.75,.25,gloss), deep=1., thin=0.; vec3 base=v_c.rgb; vec2 q=v_uv;
+  float foot=length(v_pos)*cAt.w*cMore.x, far=smoothstep(.012,.035,foot);      // far: a pipe is thinner than a dot, the slope told by neighbouring dots is noise
+  if(dot(n,v)<0.&&far>.5) n=-n; if(far>.5) face=n; if(dot(face,v)<0.) face=-face; if(dot(n,face)<0.) n=-n;
+  float mu=dot(up,aTo.xyz), night=smoothstep(.06,-.06,mu), gloss=v_c.a, metal=s==5?1.:0., rough=mix(.75,.25,gloss), deep=1., thin=0.; vec3 base=v_c.rgb; vec2 q=v_uv;
   vec3 side=normalize(cross(abs(dot(n,up))>.95?cAhead.xyz:up,n)), along=cross(n,side); vec2 b=vec2(0.);
   if(s==1||s==7){      // cloth between hoops: long folds, a seam between two sheets, the weave close by
     float near=smoothstep(.012,.003,foot); b=(vec2(speck(q*vec2(9.,1.3)),speck(q*vec2(2.,3.1)+9.))-.5)*.34; if(near>0.) b+=(vec2(many(q*vec2(38.,20.)),many(q*vec2(22.,40.)+5.))-.5)*.22*near;
@@ -166,7 +167,7 @@ void main(){
   else if(s==3) rough=.06;
   else if(s==5){ rough=mix(.55,.28,gloss)+.12*(many(q*vec2(3.,40.))-.5); b=(vec2(speck(q*vec2(8.,300.)),.5)-.5)*.05*smoothstep(.004,.001,foot); }
   else if(s==6){ rough=.92; base*=.8+.4*many(q*14.); }
-  n=normalize(n+side*b.x+along*b.y);
+  n=normalize(n+side*b.x+along*b.y); rough=mix(rough,.9,far*.8); metal*=1.-.75*far;
   // The ground of the place lies on everything as dust: thick near the ground and in the lee, thin on what stands steep.
   float wind=many(v_own.xy*1.1+v_own.z*.7+cSoil.w*3.1), low=smoothstep(1.1,.0,v_own.z+.5*(wind-.5)), lies=smoothstep(.35,.95,dot(n,up)), dust=clamp(low*.75*(.5+wind)+lies*(s==2?.10:.34)*(.4+wind)+.05,0.,.92);
   if(s==4) dust*=.3; if(s==3) dust*=.5; base=mix(base,cSoil.rgb,dust); metal*=1.-dust; rough=mix(rough,.95,dust); if(aSeason.x>0.) base=snowed(base,n,up,1.);
