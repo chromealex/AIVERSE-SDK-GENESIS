@@ -153,6 +153,16 @@ int main() {
         if(t>=40 || c.body()!=b) fail(what+": never comes"); if(one.turn>5 || one.jump>.35) fail(what+": "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)+" of the distance in a frame");
     }
 
+    // The overview from a chosen side (the Death Star): as far as the free part of the picture asks, however it changes on the way, and from that side.
+    for(int how=0;how<4;++how) {
+        const std::string what="overview from a side, "+std::to_string(how); const double first=how==1 ? .24 : .37, last=how==0 ? .37 : .24; const Vec side=genesis::planet::direction(6,-28);
+        Spot at; at.direction=side; at.distance=s.bodies[std::size_t(mars)].radius*4; at.whole=true; Course c; c.layout(.6,.5,first); c.start(w,earth); c.step(w,dt); c.fly(w,mars,at); double t=0; Watch one;
+        for(;(c.moving() || t<.5) && t<40;t+=dt) { if(t>=(how==2 ? .5 : how==3 ? 1e9 : 0)) c.layout(.6,.5,last); w.date+=dt/86400; c.step(w,dt); one.see(w,c.view(),what); }
+        if(how==3) { c.layout(.6,.5,last); for(int k=0;k<600;++k) c.step(w,dt); }
+        Course home; home.layout(.6,.5,last); home.start(w,mars); home.step(w,dt); if(t>=40 || c.body()!=mars) fail(what+": never comes");
+        if(std::fabs(c.spot().distance/home.spot().distance-1)>.01) fail(what+": stands at "+std::to_string(c.spot().distance/home.spot().distance)+" of the way"); if(dot(c.spot().direction,side)<.9999) fail(what+": from another side"); if(one.jump>.35) fail(what+": jumps");
+    }
+
     // The sticks: the head turns and the eye stays; a full stroke goes a few heights a second, however far the point looked at is.
     for(double h:{2.,300.,20000.,100000.,900000.}) {
         Course c; Spot at; at.direction=genesis::planet::direction(20,30); at.distance=h/std::cos(.9); at.tilt=.9; at.heading=.4; c.start(w,earth,at); c.step(w,dt);
