@@ -19,7 +19,9 @@ let LOCALE,words,plural;const speak=c=>{code=c;LOCALE=LOCALES[c];words=books[c]=
 const RU={'планета':['планета','планеты','планет'],'день':['день','дня','дней'],'год':['год','года','лет'],'нога':['нога','ноги','ног'],'вид животных':['вид животных','вида животных','видов животных'],
   'вид':['вид','вида','видов'],'форма':['форма','формы','форм'],'форма растений':['форма растений','формы растений','форм растений'],'3D-модель':['3D-модель','3D-модели','3D-моделей'],'крыло':['крыло','крыла','крыльев'],
   'ласт':['ласт','ласта','ластов'],'плавник':['плавник','плавника','плавников'],'щупальце':['щупальце','щупальца','щупалец']};
-window.GENESIS_LANG=o=>{const m=/^(.*\/)(\w\w)\.js/.exec(document.currentScript&&document.currentScript.src||''),c=m&&NAMES[m[2]]?m[2]:code;if(m){folders.add(m[1]);got.set(m[1]+m[2]+'.js',null);}Object.assign(books[c]=books[c]||{},o);};
+// French puts a space before : ; ! ? and inside its quotes: it must not break there, or the sign begins the next line.
+const bound=x=>{if(typeof x==='string')return x.replace(/ (?=[:;!?»])/g,'\u00a0').replace(/« /g,'«\u00a0');if(x&&typeof x==='object')for(const k of Object.keys(x))x[k]=bound(x[k]);return x;};
+window.GENESIS_LANG=o=>{const m=/^(.*\/)(\w\w)\.js/.exec(document.currentScript&&document.currentScript.src||''),c=m&&NAMES[m[2]]?m[2]:code;if(m){folders.add(m[1]);got.set(m[1]+m[2]+'.js',null);}Object.assign(books[c]=books[c]||{},c==='fr'?bound(o):o);};
 const T=(text,v)=>{let s=words[text];if(s==null){const m=/^(\s*)([^]*?)(\s*)$/.exec(text);s=words[m[2]]!=null?m[1]+words[m[2]]+m[3]:text;}if(v)s=s.replace(/\{(\w+)\}/g,(m,k)=>v[k]??m);return s;};
 T.names=NAMES;const tell=()=>{T.code=code;T.locale=LOCALE;};tell();
 const forms={};T.num=(x,d=0)=>(forms[LOCALE+d]=forms[LOCALE+d]||new Intl.NumberFormat(LOCALE,{maximumFractionDigits:d})).format(x).replace('-','\u2212');
