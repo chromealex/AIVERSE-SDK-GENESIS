@@ -7,9 +7,6 @@ on:
     inputs:
       site: { description: 'Commit or branch with the built site; empty: the one that is published', required: false, default: '' }
       tour: { description: 'Places after the start, "mars@200 saturn"', required: false, default: 'earth@4000 mars@200 saturn' }
-  push:
-    branches: [claude/project-thread-96xe60]
-    paths: ['.github/workflows/windows-start.yml', 'tools/bench/windows_start.mjs']
 permissions:
   contents: read
 jobs:

@@ -1,0 +1,41 @@
+{
+"asis": [],
+"one shadow": [
+[
+"vec3 light=vec3(dot(sunDirection,U),dot(sunDirection,V),dot(sunDirection,N));\nresult.sunVisibility=macroMicroSunVisibility(",
+"vec3 light=vec3(0.0);\nmcLate=McLate(frac,origin,result.grainCell,dir,vec3(dot(sunDirection,U),dot(sunDirection,V),dot(sunDirection,N)),result.rayMetres/grain.x,shadowStrength,fp,reachable,hScale,keys,grain,shape,metric,macroPlanes);\nif(false) result.sunVisibility=macroMicroSunVisibility("
+],
+[
+"MacroRayHit macroTraceGrains(",
+"struct McLate{ vec2 frac; ivec2 origin,cell; vec3 dir,light; float ray,strength,fp,top,scale; uvec4 keys; vec4 grain,shape,metric; uint planes; }; McLate mcLate;\nMacroRayHit macroTraceGrains("
+],
+[
+"float soft=T.w, blend=0.;",
+"float soft=T.w, blend=0.; McLate late; late.strength=0.;"
+],
+[
+"macroTop=top; MacroRayHit one",
+"macroTop=top; mcLate.strength=0.; MacroRayHit one"
+],
+[
+"if(one.grainHit&&one.rayMetres>top){ top=one.rayMetres; hit=one;",
+"if(one.grainHit&&one.rayMetres>top){ top=one.rayMetres; hit=one; late=mcLate;"
+],
+[
+"lit=mix(1.,hit.sunVisibility,(1.-soft)*.72*close*blend); }",
+"float dim=(1.-soft)*.72*close*blend; if(late.strength>0.&&dim>0.){ macroPlanes=late.planes; hit.sunVisibility=macroMicroSunVisibility(late.frac,late.origin,late.dir,late.ray,true,late.cell,late.light,late.strength,late.fp,late.top,late.scale,late.keys,late.grain,late.shape,late.metric); }\n    lit=mix(1.,hit.sunVisibility,dim); }"
+]
+],
+"no shadows": [
+[
+"uMcG[i].x*big>px*2.?T.x*macroShade:0.)",
+"0.)"
+]
+],
+"asis again": [
+[
+"float soft=T.w, blend=0.;",
+"float soft=T.w, blend=0.; "
+]
+]
+}
