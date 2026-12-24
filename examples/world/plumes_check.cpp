@@ -122,7 +122,7 @@ int aiverseMain(int argc, char** argv) {
     f.camera.setPose({0,0,0},turn); f.camera.fovY=float(env("FOV",36)*rad); f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     f.sun=f.toSceneAxis(star); f.sunColor={.85f,.84f,.82f};
     f.pixels=std::asin(R/std::max(R+floor+alt,R*1.0001))/(f.camera.fovY/(argc>11 ? std::atof(argv[11]) : 540));
-    if (std::getenv("LAMP")) { const auto w=turn.rotate({0,0,-1}); f.torch.colour={.85f,.84f,.80f}; f.torch.at={.1f,-.1f,0}; f.torch.to=w; f.torch.rim=.94f; f.torch.full=.985f; f.torch.reach=float(env("LAMP",40)); }
+    if (std::getenv("LAMP")) { const auto w=turn.rotate({0,0,-1}); f.torch.colour={.85f,.84f,.80f}; f.torch.at={.1f,-.1f,0}; f.torch.to=f.torch.aim=w; f.torch.reach=float(env("LAMP",40)); }
     const auto lens=gw::Lens::of(f);
     gw::AirModel air; air.rayleighPermille=air.miePermille=0;
     v.air.airy=false;
