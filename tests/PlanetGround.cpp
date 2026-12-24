@@ -194,6 +194,21 @@ void survey(Ground& g) {
     g.measure(nullptr);
     check(g.water(direction(20,30),5)==0,"the sea without a survey",0);
 }
+// A low beach measured every 90 metres: seven in a hundred on land and on under the water. What is drawn between the measurements may not cut a step along its edge.
+struct Beach : Survey {
+    double line=20;
+    double spacing(double step) const override { return std::max(90.,step); }
+    bool at(Vec d,double step,Place& p) const override { p.height=std::clamp((longitude(d)-line)*111195*std::cos(latitude(d)*kPi/180)*.07,-30.,30.); p.water=0; p.spacing=spacing(step); return true; }
+};
+void beach(Ground& g) {
+    Beach b; g.measure(&b);
+    double step=0, wrong=0;
+    for (int k=0;k<300;++k) { const double la=31+k*.0007, metre=1/(111195*std::cos(la*kPi/180)); double last=0;
+        for (int m=-12;m<=12;++m) { const double h=g.height(direction(la,b.line+m*metre),1); if (m>-12) step=std::max(step,std::fabs(h-last)); last=h; if (m) wrong=std::max(wrong,h*m<0 ? std::fabs(h) : 0.); } }
+    check(step<.35,"a beach runs into the sea without a step",step);
+    check(wrong<=0,"its edge stays where it was measured",wrong);
+    g.measure(nullptr);
+}
 // Made-up tiles of the Earth: a slope on land, a sea west of 20 degrees with the faults the real ones have. Zoom 15 leaves its
 // floor at zero, zoom 13 has it as one square a tile.
 struct Earth {
@@ -539,7 +554,7 @@ int main() {
     Ground living=planet(false), bare=planet(true), slabs=planet(false,true);
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
-    survey(living); heights(living); coast(); street(); early(); beds();
+    survey(living); beach(living); heights(living); coast(); street(); early(); beds();
     pillars(); flanks(); shoals();
     steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:"); venus(slabs);
     if (!failures) std::puts("planet ground: ok");
