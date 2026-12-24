@@ -1,5 +1,6 @@
 // Checks of Eclipse.h against the sky we know: the Moon before the Sun, Saturn's rings, a moon in the shadow of its planet.
 #include "Eclipse.h"
+#include "Tele.h"
 #include <cstdio>
 using namespace genesis::world;
 static int bad=0;
@@ -38,5 +39,11 @@ int main() {
     near("the shadow is wider than the moon",eclipse::share(behind,3e6),0,1e-9);
     const auto spot=eclipse::cover(s,1,0,normalize(s.from(1,0,s.epoch+kPi))*7e7,s.epoch+kPi,all); near("its shadow on the clouds, from near",eclipse::share(spot,1e5),spot.open(),1e-9); near("and from afar",eclipse::share(spot,7e7),1,1e-9);
     if (spot.open()>.9) { ++bad; std::printf("the moon throws no shadow: %g\n",spot.open()); }
+    // The long lens: draws near without a swing, looks straight at the body, comes back to the usual picture and lets go.
+    {
+        Tele t; const Axes eye; const Vec way=normalize({.3,.2,-1}), up{0,1,0}; t.hold(3,.1,4); double last=t.fov(); for (int i=0;i<600 && t.step(1/60.);++i) { if (t.fov()>last+1e-12 || t.fov()<.1-1e-6) { ++bad; std::printf("the lens swings\n"); break; } last=t.fov(); }
+        near("lens, radians",t.fov(),.1,1e-4); const Axes a=t.turn(eye,way,up); near("eyes on the body",dot(a.z,way),-1,1e-12); near("upright",dot(a.x,up),0,1e-12); near("square",dot(a.x,cross(a.y,a.z)),1,1e-12);
+        t.free(); for (int i=0;i<600 && t.on();++i) t.step(1/60.); near("let go",t.on(),0,0); near("the usual picture",t.fov(),Tele::kWide,0); near("eyes as they were",dot(t.turn(eye,way,up).z,eye.z),1,1e-12);
+    }
     std::printf(bad ? "%d wrong\n" : "eclipses: all right\n",bad); return bad!=0;
 }

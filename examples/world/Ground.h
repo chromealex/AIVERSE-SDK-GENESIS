@@ -106,8 +106,8 @@ vec3 lifeWoods(vec3 at,float trees,float px,float mu) {
     float dark=lifeDark(mu)*smoothstep(0.0,-0.32,mu),wood=smoothstep(0.12,0.85,trees); if(dark*wood<=0.0)return vec3(0.0);
     float n=lifeNoise(at/9e5)*0.50,vein=0.0,bent=n*2.0;      // each size is bent by the one before it, or the patches would be round
     for(int i=0;i<4;++i) { float l=i==0?2.6e5:i==1?8e4:i==2?2.4e4:7e3,seen=smoothstep(1.5,5.0,l/px); if(seen<=0.0)break; float k=lifeNoise(at/l+float(i)*7.3+vec3(bent,-bent,bent*0.6)*1.1); bent=k; n+=k*(i==0?0.42:0.34)*seen; vein=max(vein,smoothstep(0.16,0.0,abs(k))*seen*(i<2?0.7:0.5)); }
-    float rich=smoothstep(-0.38,0.70,n);
-    return lifeTone(0.14+0.44*rich)*wood*dark*(0.002+0.046*rich*rich+0.024*vein*(0.25+rich));
+    float rich=smoothstep(-0.38,1.05,n);
+    return lifeTone(0.14+0.44*rich)*wood*dark*(0.002+0.085*rich*rich+0.024*vein*(0.25+rich));
 }
 )";
     static constexpr const char* land=R"(
