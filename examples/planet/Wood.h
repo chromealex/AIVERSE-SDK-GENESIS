@@ -160,6 +160,7 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
     std::vector<double> shares(w.kinds.size());
     // Places fill their cells evenly, edge to edge: the lattice leaves no rows and no beat behind it.
     struct Place { double u, v; float a; std::uint32_t h; };
+    struct Stand { Place p; Vec d; double keep, h; }; std::vector<Stand> stand;
     const bool floor=close && tile.level>=floorLevel(R,w); const bool storeys=std::any_of(w.kinds.begin(),w.kinds.end(),[](const WoodKind& k) { return k.storey>0; });
     if (floor && std::none_of(w.kinds.begin(),w.kinds.end(),[](const WoodKind& k) { return k.storey>1; })) return out;
     for (int round=floor ? 2 : 0;round<(floor ? 3 : close ? 2 : 1);++round) {                      // the second: what grows between the grown trees; the third: what covers the floor
@@ -170,6 +171,7 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             const std::uint32_t h=hash(w.seed+211+round*40+tile.face,int(i),int(j),0), g=hash(w.seed+7919+round,int(h),int(i),int(j));
             return Place{(double(i)+double(h&65535)/65536)/lo-tile.x,(double(j)+double(h>>16)/65536)/lo-tile.y,float(g>>8)/16777216.f,g};
         };
+        stand.clear();
         for (auto j=std::int64_t(std::floor(tile.y*lo));double(j)<(tile.y+1)*lo;++j) for (auto i=std::int64_t(std::floor(tile.x*lo));double(i)<(tile.x+1)*lo;++i) {
             const Place p=place(i,j);
             if (p.u<0 || p.u>=1 || p.v<0 || p.v>=1 || (!close && !woodStays(p.a))) continue;
@@ -189,9 +191,17 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
                 const Place q=place(i+k%3-1,j+k/3-1);
                 room=q.a>p.a || (q.u-p.u)*(q.u-p.u)+(q.v-p.v)*(q.v-p.v)>least*least;
             }
-            if (!room) continue;
-            const Vec d=tile.at(p.u,p.v);
-            const double step=close ? std::max(side/n/8,.05) : side/n, h=close ? ground.height(d,step) : at(p.u,p.v,[&](std::size_t k) { return high[k]; });
+            if (room) stand.push_back({p,tile.at(p.u,p.v),keep,0});
+        }
+        // Their exact heights are most of the work: eight at once cost as much as one.
+        const double step=close ? std::max(side/n/8,.05) : side/n;
+        if (close) for (std::size_t i=0;i<stand.size();i+=8) {
+            const std::size_t m=std::min<std::size_t>(8,stand.size()-i); std::array<Vec,8> d; std::array<double,8> h;
+            for (std::size_t l=0;l<8;++l) d[l]=stand[i+std::min(l,m-1)].d;
+            ground.heights(d,step,h); for (std::size_t l=0;l<m;++l) stand[i+l].h=h[l];
+        }
+        else for (auto& s:stand) s.h=at(s.p.u,s.p.v,[&](std::size_t k) { return high[k]; });
+        for (const auto& [p,d,keep,h]:stand) {
             if (h<ground.water(d,step)+kAshore) continue;                    // coarse cells reach over a shore
             const Vec foot=d*(R+h)-out.middle, wide=d*(R/w.crownM);
             const double r=double(p.h&255)/255, own=double(hash(w.seed+5,int(p.h),1,2)>>8)/16777216;

@@ -86,8 +86,10 @@ inline void shoots(std::string& out, const Model& m) {
     out+="WOO2"; out.append(reinterpret_cast<const char*>(&step),4); out.append(reinterpret_cast<const char*>(&fine),4); word(std::uint32_t(m.variants.size()));
     for (const auto& v:m.variants) {
         std::string counts; std::vector<std::array<std::int16_t,4>> points; std::uint32_t strands[2]{}; const double limb=std::min(.004,v.height*.0015); std::size_t meshed=0;
-        for (const bool thin:{false,true}) for (const auto& s:v.shoots) {
-            double r=0; for (const auto& n:s.nodes) r=std::max(r,n.r); const bool own=r<limb; if (own!=thin || s.nodes.size()<2) continue; if (!thin && (meshed+=s.nodes.size()*5)>12000) continue;
+        // The limbs a mesh has no room for are drawn with the shoots: left out, their leaves would hang in the air.
+        std::vector<char> own(v.shoots.size()); for (std::size_t i=0;i<own.size();++i) { const auto& s=v.shoots[i]; double r=0; for (const auto& n:s.nodes) r=std::max(r,n.r); own[i]=r<limb || (meshed+=s.nodes.size()*5)>12000; }
+        for (const bool thin:{false,true}) for (std::size_t w=0;w<own.size();++w) {
+            const auto& s=v.shoots[w]; if (bool(own[w])!=thin || s.nodes.size()<2) continue;
             for (std::size_t from=0;from+1<s.nodes.size();from+=199) { const std::size_t to=std::min(from+200,s.nodes.size()); counts.push_back(char(std::uint8_t(to-from))); ++strands[thin];
                 for (std::size_t i=from;i<to;++i) { const auto& n=s.nodes[i]; const auto c=[&](double x) { return std::int16_t(std::lround(x/step)); }; points.push_back({c(n.at.x),c(n.at.y),c(n.at.z),std::int16_t(std::clamp(std::lround(n.r/fine),1l,255l))}); } }
         }

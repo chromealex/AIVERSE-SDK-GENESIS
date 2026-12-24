@@ -43,6 +43,17 @@ int main() {
         check(b.sound,"the bytes are those Forest.h reads, a plant of so many metres",tall); check(b.parts.size()==6,"three levels for each of two",double(b.parts.size())); check(b.worst<std::max(.0006,tall*2e-4),"places come back, metres off",b.worst);
         check(s==flora::file(flora::grow(g,128,2)),"the same plant twice",tall);
     }
+    // No sprig hangs in the air: from where each begins, wood that is drawn near by, a bough or a thin shoot, is within reach of a hand.
+    for (const double tall:{3.,14.,40.}) {
+        flora::Genome g; g.seed=9; g.wood.height=tall; const auto m=flora::grow(g,64,1); const auto& a=m.variants[0]; const auto& rind=a.level[0].rind; double worst=0; std::size_t n=0; const auto sticks=flora::growWood(g,0);
+        const auto off=[](flora::V p, flora::V x, flora::V y) { const auto e=y-x; const double t=std::clamp(dot(p-x,e)/std::max(dot(e,e),1e-12),0.,1.); return len(p-x-e*t); };
+        for (std::size_t i=0;i<sticks.anchors.size();i+=1+sticks.anchors.size()/120) if (const auto& q=sticks.anchors[i]; q.what==flora::Anchor::sprig) {
+            double d=1e9; for (const auto& w:a.shoots) for (std::size_t k=0;k+1<w.nodes.size();++k) d=std::min(d,off(q.at,w.nodes[k].at,w.nodes[k+1].at)-w.nodes[k].r);
+            for (std::size_t k=0;k+2<rind.index.size();k+=3) { const auto x=rind.vertices[rind.index[k]].p, y=rind.vertices[rind.index[k+1]].p, z=rind.vertices[rind.index[k+2]].p; d=std::min({d,off(q.at,x,y),off(q.at,y,z)}); }
+            worst=std::max(worst,d); ++n;
+        }
+        check(n>20,"a tree has sprigs",double(n)); check(worst<.06+tall*.004,"sprigs sit on wood, metres off",worst);
+    }
     // An invented planet: its list, and the same without the word for it, for the Earth and for another age.
     const std::string body=R"("seed":"41","make":{"env":[980,120000,230,24,900,400,600,1900,900,0,180,26,900,20],"is":[1,1,1,1,0]},"star":{"temperatureK":5200},"ground":{"soil":[0.2,0.12,0.07]},)", canopy=R"("canopy":{"heightM":24,"crownM":9,"habit":"branched","leaf":"broad","leafColor":[0.03,0.08,0.02])";
     const auto of=[&](const std::string& name, const std::string& more, const std::string& age) { return "{\"name\":\""+name+"\","+body+"\"plants\":{"+more+canopy+age+"}}}"; };

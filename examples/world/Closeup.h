@@ -220,11 +220,15 @@ Bark barkOf(sampler2D C,sampler2D R,vec2 uv,vec3 P,float span,float away,float u
   float fine=1.-smoothstep(2.,9.,away); if(fine>0.){ vec2 e=vec2(5.,4.); vec4 d=textureGrad(R,uv*s*e+.37,dx*s*e,dy*s*e); vec2 q=d.xy*2.00787-1.00787; o.tilt+=q*.60*fine; o.high+=(d.b-mean)*.16*fine; o.alb*=1.+(d.b-mean)*1.5*fine; o.pit+=max(mean-d.b,0.)*.8*fine; }
   o.alb*=.82+.36*fuzz(P*.9+vec3(1.3,7.1,4.4),43);      // no stem is of one colour from foot to crown
   float a=fuzz(P*2.1,44), b=fuzz(P*6.7+5.,45), wet=exp(-max(P.y,0.)*.4);
-  o.moss=o_rind.z>0.?smoothstep(.0,.16,a*.62+b*.22+(fuzz(P*23.,46)-.5)*.16+.62*o_rind.z+.42*up+.24*side+.16*wet+.30*o.pit-1.06):0.;
+  o.moss=o_rind.z>0.?smoothstep(.0,.16,a*.62+b*.22+(fuzz(P*23.,46)-.5)*.16+.62*o_rind.z+.42*up+.24*side+.16*wet+.30*o.pit-.99):0.;
   if(o.moss>0.){ float g=away<9.?fuzz(P*160.,47)*.6+fuzz(P*370.,48)*.4:.5, dry=smoothstep(.45,.75,fuzz(P*1.3+9.,49)); vec3 m=o_moss.rgb*mix(.45,1.55,g)*(.75+.5*b); m=mix(m,vec3(.135,.120,.035)*(.5+g),dry*.35); o.alb=mix(o.alb,m,o.moss); o.rough=mix(o.rough,.98,o.moss); o.tilt*=1.-.75*o.moss; o.pit=mix(o.pit,.55-g,o.moss); }
   float l=a*.0+fuzz(P*3.3+20.,51)*.5+fuzz(P*9.1+31.,52)*.32+fuzz(P*27.,53)*.18, edge=.70-.13*o_rind.w; o.crust=o_rind.w>0.?smoothstep(edge,edge+.022,l)*(1.-o.moss)*(1.-smoothstep(.1,.5,o.pit)):0.;
   if(o.crust>0.){ float h=fuzz(P*2.3+3.,54); vec3 e=mix(vec3(.20,.225,.175),vec3(.27,.225,.095),smoothstep(.60,.72,h))*(.75+.5*o.high); o.alb=mix(o.alb,e,o.crust*.62); o.rough=mix(o.rough,.95,o.crust); }
   return o; }
+// What a leaf is made of between the veins of its picture, where a texel is larger than a pixel: q in texels. The net of small veins, the cells between them; high: how far it stands out, 0..1.
+float leafNet(vec2 p,int s){ ivec2 c=ivec2(floor(p)); float a=9., b=9.; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ ivec2 q=c+ivec2(i,j); vec2 d=vec2(q)+.12+.76*vec2(dice(q,s),dice(q,s+7))-p; float l=dot(d,d); if(l<a){ b=a; a=l; } else b=min(b,l); } return sqrt(b)-sqrt(a); }
+void leafLens(vec2 q,float px,out float vein,out float high,out float mott){ float big=1.-smoothstep(.35,1.1,px), small=1.-smoothstep(.10,.32,px); vec2 w=q+(vec2(fuzz(q*.7,61),fuzz(q*.7+9.,61))-.5)*1.1;
+  float a=big>0.?leafNet(w*.36,62):.3, b=small>0.?leafNet(w*1.25,63):.3; vein=(1.-smoothstep(.01,.13+.3*px,a))*big+.55*(1.-smoothstep(.01,.15+px,b))*small; float cells=small>0.?fuzz(q*9.,64)-.5:0.; high=(smoothstep(0.,.45,a)-.6)*big+.42*(smoothstep(0.,.5,b)-.6)*small+.16*cells*(1.-smoothstep(.02,.07,px)); mott=(fuzz(q*.33,65)-.5)*.8+(fuzz(q*1.9,66)-.5)*.5*big+cells*.5*small; }
 vec3 barkShade(vec3 up){ vec3 s=vec3(0.,up.y<0.?-1.:1.,0.); s-=up*dot(s,up); return s/max(length(s),.05); }      // the sun goes by on the other side
 )";
 private:
