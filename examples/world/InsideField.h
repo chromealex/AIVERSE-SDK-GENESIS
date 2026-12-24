@@ -32,7 +32,9 @@ inline float smoothstep(float a, float b, float x) { const float t=clamp((x-a)/(
 struct Given { vec4 iCave; };
 #define GENESIS_BOTH(TYPE,TEXT,...) struct TYPE : Given { __VA_ARGS__ }; inline constexpr const char* TEXT=#__VA_ARGS__;
 
-GENESIS_BOTH(Field,kFieldGlsl,
+// The noise alone is written twice, number for number the same: here by one, for the card by four at a time. Direct3D writes every call out
+// in full, and noise is asked for in some two hundred places.
+struct Noise : Given {
     float luck(int x, int y, int z) { uint h=(uint(x)*0x8da6b343u)^(uint(y)*0xd8163841u)^(uint(z)*0xcb1ab31fu); h^=h>>13; h*=0x5bd1e995u; h^=h>>15; h*=0x2c1b3c6du; h^=h>>12; return float(h>>8)*5.9604645e-8f; }
     float ease(float t) { return t*t*t*(t*(t*6.f-15.f)+10.f); }
     // Soft noise, 0..1.
@@ -44,6 +46,18 @@ GENESIS_BOTH(Field,kFieldGlsl,
         float i=floor(p.x); float j=floor(p.y); float k=floor(p.z); float u=ease(p.x-i); float v=ease(p.y-j); float w=ease(p.z-k); int a=int(i); int b=int(j); int c=int(k);
         return mix(mix(mix(luck(a,b,c),luck(a+1,b,c),u),mix(luck(a,b+1,c),luck(a+1,b+1,c),u),v),mix(mix(luck(a,b,c+1),luck(a+1,b,c+1),u),mix(luck(a,b+1,c+1),luck(a+1,b+1,c+1),u),v),w);
     }
+};
+inline constexpr const char* kNoiseGlsl=R"(
+vec4 luck4(uvec4 h) { h^=h>>13u; h*=0x5bd1e995u; h^=h>>15u; h*=0x2c1b3c6du; h^=h>>12u; return vec4(h>>8u)*5.9604645e-8; }
+float luck(int x, int y, int z) { return luck4(uvec4((uint(x)*0x8da6b343u)^(uint(y)*0xd8163841u)^(uint(z)*0xcb1ab31fu))).x; }
+float flat2(float x, float z, int s) { vec2 q=vec2(x,z), i=floor(q), u=q-i; u=u*u*u*(u*(u*6.-15.)+10.); uint a=uint(int(i.x))*0x8da6b343u, b=uint(s)*0xd8163841u, c=uint(int(i.y))*0xcb1ab31fu;
+  vec4 h=luck4((a+uvec4(0u,0x8da6b343u,0u,0x8da6b343u))^uvec4(b)^(c+uvec4(0u,0u,0xcb1ab31fu,0xcb1ab31fu))); vec2 m=mix(h.xy,h.zw,u.y); return mix(m.x,m.y,u.x); }
+float soft(vec3 p) { vec3 i=floor(p), u=p-i; u=u*u*u*(u*(u*6.-15.)+10.); uint b=uint(int(i.y))*0xd8163841u, c=uint(int(i.z))*0xcb1ab31fu;
+  uvec4 h=(uint(int(i.x))*0x8da6b343u+uvec4(0u,0x8da6b343u,0u,0x8da6b343u))^uvec4(b,b,b+0xd8163841u,b+0xd8163841u); vec4 m=mix(luck4(h^uvec4(c)),luck4(h^uvec4(c+0xcb1ab31fu)),u.z); vec2 n=mix(m.xy,m.zw,u.y); return mix(n.x,n.y,u.x); }
+)";
+
+#define GENESIS_ROOM(TYPE,TEXT,...) struct TYPE : Noise { __VA_ARGS__ }; inline constexpr const char* TEXT=#__VA_ARGS__;
+GENESIS_ROOM(Field,kFieldGlsl,
     // ----- the crack, or the shaft
     bool bored() { return iCave.z<0.f; }
     float midst(float x, float y) { return bored()?0.f: (flat2(x/43.f,y/1400.f,3)-.5f)*13.f+(flat2(x/12.f,y/2100.f,4)-.5f)*2.6f; }
@@ -141,10 +155,12 @@ GENESIS_BOTH(Field,kFieldGlsl,
     }
     // Blocks are steep: a third of the height is a safe step near them, far over them more.
     float roomBed(vec3 p) {
-        float high=p.y-under(p.x,p.z)-7.8f;       // no block is higher: over them there is nothing to look at closely
-        if (high>1.5f) return p.y<45.f && p.y>-12.f?min(high*.62f,pipes(p)):high*.62f;
-        float up=p.y-bedAt(p.x,p.z); float d=max(up*.36f,(up-7.8f)*.62f);
-        if (up<.7f && up>-.2f) d=min(d,min(stones(p,up,.83f,50),stones(p,up,.29f,60))*.5f);
-        return p.y<45.f && p.y>-12.f?min(d,pipes(p)):d; }
+        float high=p.y-under(p.x,p.z)-7.8f; float d=high*.62f;      // no block is higher: over them there is nothing to look at closely
+        if (high<=1.5f) {
+            float up=p.y-bedAt(p.x,p.z); d=max(up*.36f,(up-7.8f)*.62f);
+            if (up<.7f && up>-.2f) d=min(d,min(stones(p,up,.83f,50),stones(p,up,.29f,60))*.5f);
+        }
+        return p.y<45.f && p.y>-12.f?min(d,pipes(p)):d;
+    }
 )
 } // namespace genesis::world::inside

@@ -252,12 +252,14 @@ public:
         if (cover) paint(n,step,height,cover);
     }
     /// The lower side of the floating ice, (n+3)^2 points as in fill(). low: metres from the sea level down to it, minus; there: it ends
-    /// where this falls under a half (IceField::Under). False: no floe over this tile.
-    bool underside(const Tile& tile,int n,float* low,float* there) const {
-        bool any_=false;
+    /// where this falls under a half (IceField::Under). high: its upper side at the same places, down the cliff and the ledge to where it
+    /// ends. False: no floe over this tile.
+    bool underside(const Tile& tile,int n,float* low,float* there,float* high=nullptr) const {
+        bool any_=false; const double step=tile.side(R)/n;
         std::fill(there,there+(n+3)*(n+3),-1.f);
         overSea(tile,n,Real(0),[&](const IceField<Real>& ice,const Three<Real>& P,const Three<Real>& up,const Real& h,const Real& share,const std::array<std::size_t,kLanes>& at) {
-            const auto u=ice.under(ice.sea(P,up,share));
+            const auto i=ice.sea(P,up,share); const auto u=ice.under(i);
+            if (high) { const Real top=pick(i.away<=Real(0),most(i.up,Real(.01)),-ledge(i,step)); for (int l=0;l<kLanes;++l) high[at[std::size_t(l)]]=top[l]; }
             const Real sheet=pick(h<u.low,pick(share>Real(0),u.there,Real(0)),Real(0));
             for (int l=0;l<kLanes;++l) { low[at[std::size_t(l)]]=u.low[l]; there[at[std::size_t(l)]]=sheet[l]; any_|=sheet[l]>=.5f; }
         });
@@ -287,7 +289,7 @@ public:
             auto i=ice.sea(P,up,close);
             i.up*=smooth(0,-1.5,h-ashore);           // no cliff where the ice lies on the beach
             const Real sea=smooth(0,-.3,h-ashore)*pick(close>none,unit,none), young=pick(i.away<=none,none,i.young), cover=most(i.share,young*Real(.9))*sea;
-            const Real wide=i.ledge, down=(step<.5 ? Real(.015)+Real(kIceLedge)*root(clamp01(i.away/wide)) : i.away*Real(.3));
+            const Real wide=i.ledge, down=ledge(i,step);
             const Real floe=pick(i.away<=none,unit,none), top=pick(floe>none,most(i.up,Real(.01)),pick(cover>=Real(.5),Real(.012),most(-down,Real(-2))));
             const Real there=pick(floe>none,unit,clamp01(Real(.5)+(wide-i.away)*Real(.25/step)))*sea;
             const auto grey=Three<Real>{Real(.17),Real(.215),Real(.25)}*(Real(.55)+Real(.45)*young), white=IceField<Real>::color(i,Real(0));
@@ -305,6 +307,8 @@ public:
         });
         return any_;
     }
+    /// How deep the upper side of the foot under a floe lies, metres.
+    static Real ledge(const IceAt<Real>& i,double step) { return step<.5 ? Real(.015)+Real(kIceLedge)*root(clamp01(i.away/i.ledge)) : i.away*Real(.3); }
     /// Share of the sea under ice at a place, as the map has it.
     double ice(Vec direction) const {
         if (!look.sea) return 0;
