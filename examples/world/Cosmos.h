@@ -422,7 +422,8 @@ void main(){ vec3 d=normalize(vD), C=uBall[8].xyz, l=normalize(-C); float R=uBal
       &&brine<.01
 #endif
     ){ float swell=fine_(b*vec3(2600.,2600.,4100.)+w3*9.,3000.); c*=1.+wat*swell*.9*smoothstep(.0004,.0001,foot); gl+=swell*.018*(1.-gl); } c+=wat*day*(1.-lava)*(vec3(1.5,1.25,.95)*pow(gl,420.)*.5+vec3(.9,.85,.75)*pow(gl,40.)*.03);
-    // Melted rock: bright cells between darker skins, the skin closes as it cools.
+)"
+R"(    // Melted rock: bright cells between darker skins, the skin closes as it cools.
     if(lava>.002){ vec3 y=b*4.+vec3(0.,0.,uSun.w*.03)+w3*.9; float cell=1.-abs(ns(y)*2.-1.), cell2=1.-abs(ns(y*2.7+5.)*2.-1.), vein=pow(cell,9.)+.6*pow(cell2,10.)+.35*pow(1.-abs(ns(y*7.)*2.-1.),10.), heat=clamp(vein*(.25+.75*lava)+smoothstep(.56,.30,f+.40*(1.-lava))*lava*.9,0.,1.6)*smoothstep(0.,.12,lava);
       vec3 skin=mix(vec3(.045,.032,.028),vec3(.13,.085,.06),fine)*(.4+.6*f); float on=smoothstep(0.,.25,lava); c=mix(c,skin*day+vec3(1.55,.36,.055)*heat*(.22+.62*heat)+vec3(.9,.65,.22)*pow(heat,3.)*.14,on);
       for(int i=0;i<5;++i){ float q0=uSun.w*.42+float(i)*.41, id=floor(q0)+float(i)*17., ag=fract(q0); vec3 hh=fract(sin(vec3(id,id+1.7,id+3.1)*vec3(127.1,311.7,74.7))*43758.5453); float g=acos(clamp(dot(b,normalize(hh*2.-1.)),-1.,1.)); c+=vec3(2.8,1.6,.7)*(exp(-g*g/(.006+.03*ag))*exp(-ag*4.5)*2.+exp(-pow((g-ag*.5)/.035,2.))*exp(-ag*6.)*.45)*smoothstep(.55,.95,lava+.0); } }

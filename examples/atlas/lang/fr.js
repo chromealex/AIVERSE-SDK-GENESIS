@@ -5221,6 +5221,7 @@ GENESIS_LANG({
 "Вылетают из-под земли первыми, тучей, едва солнца погаснут.":"Ils sont les premiers à jaillir de sous terre, en nuée, dès que les soleils s’éteignent.",
 "Взрослый самец ходит по земле, крылья сложены. Держится края тени.":"Un mâle adulte marche au sol, ailes repliées. Il se tient au bord de l’ombre.",
 "К морским животным":"Vers les animaux marins",
+"Никого не нашлось. Перелетите в другое место этой планеты и нажмите ещё раз.":"Personne en vue. Volez vers un autre endroit de cette planète et appuyez de nouveau.",
 "Животные этого моря придуманы по числам планеты.":"Les animaux de cette mer sont imaginés d’après les chiffres de la planète.",
 "Тулкун, илу и акула с рифов взяты из фильма, остальные животные этого моря придуманы по числам планеты.":"Le tulkun, l’ilu et le requin des récifs viennent du film ; les autres animaux de cette mer sont imaginés d’après les chiffres de la planète.",
 "Тулкун":"Tulkun",

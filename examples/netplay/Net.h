@@ -56,6 +56,9 @@ inline constexpr int kSendFlags=MSG_NOSIGNAL;   // Linux: a closed peer is an er
 inline constexpr int kSendFlags=0;
 #endif
 
+// The largest frame a peer may send: a world snapshot is under 1 MB, this leaves room to grow.
+inline constexpr std::uint32_t kMaxFrame=64u<<20;
+
 class Link {
 public:
     Link() : open_(false) {}
@@ -102,6 +105,10 @@ public:
         const auto n=std::uint32_t(b.size());
         for (int i=0;i<4;++i) f[std::size_t(i)]=std::uint8_t(n>>(8*i));
         std::memcpy(f.data()+4,b.data(),b.size());
+        sendRaw(f);
+    }
+    // Bytes as they are, without the length in front (tests of a broken peer).
+    void sendRaw(const Bytes& f) {
         std::size_t at=0;
         while (at<f.size()) {
             const auto k=::send(s_,reinterpret_cast<const char*>(f.data()+at),int(f.size()-at),kSendFlags);
@@ -125,6 +132,7 @@ public:
         while (in_.size()-at>=4) {
             std::uint32_t n=0;
             for (int i=0;i<4;++i) n|=std::uint32_t(in_[at+std::size_t(i)])<<(8*i);
+            if (n>kMaxFrame) { open_=false; in_.clear(); return out; }   // not our protocol: hang up
             if (in_.size()-at-4<n) break;
             out.emplace_back(in_.begin()+std::ptrdiff_t(at+4),in_.begin()+std::ptrdiff_t(at+4+n));
             at+=4+n;

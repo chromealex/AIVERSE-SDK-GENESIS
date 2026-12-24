@@ -65,7 +65,8 @@ public:
             Settings s;
             s.densityPermille=std::int32_t(r.u32()); s.simTier=r.u8(); s.players=r.u8(); s.rollback=r.u8()!=0;
             s.realm=r.u8()!=0; s.latitude=r.i32(); s.minds=r.str();
-            if (!r.ok || r.at!=b.size() || s.players<2 || s.players>kMaxPlayers) return std::nullopt;
+            if (!r.ok || r.at!=b.size() || s.players<2 || s.players>kMaxPlayers ||
+                s.densityPermille<1 || s.densityPermille>100000 || s.minds.size()>64) return std::nullopt;
             return s;
         }
     };
@@ -153,6 +154,7 @@ public:
         }
         if (!link_.open() && !ready_) { std::fprintf(stderr,"net: the host closed the connection (session full?)\n"); role_=Role::off; return std::nullopt; }
         if (!ready_ || !ticketIn_ || !gotSettings_ || self_<0) return std::nullopt;
+        if (self_>=settings_.players) { std::fprintf(stderr,"net: the host gave a slot that does not exist\n"); role_=Role::off; return std::nullopt; }
         const auto why=sync::accept(*ticketIn_,version(),AIVERSE_NUMERIC_FLOAT);
         if (!why.empty() || ticketIn_->seed!=kSeed || int(ticketIn_->peers)!=settings_.players) {
             std::fprintf(stderr,"net: %s\n",why.empty() ? "unexpected ticket" : why.c_str());
