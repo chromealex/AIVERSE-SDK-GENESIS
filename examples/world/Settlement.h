@@ -4,6 +4,7 @@
 // One form is drawn once for all places it stands at, so a town of a thousand houses takes some dozens of calls. Everything goes when he has left.
 #include "Air.h"
 #include "CrawlerForm.h"
+#include "CrawlerRooms.h"
 #include "FarmForm.h"
 #include "HamletKit.h"
 #include "Layer.h"
@@ -35,7 +36,7 @@ public:
     }
     int body() const { return body_; }
     const std::string& error() const { return error_; }
-    std::size_t bytes() const { std::size_t n=0; for (const auto& s:sites_) for (const auto& f:s.forms) n+=f.bytes; return n; }
+    std::size_t bytes() const { std::size_t n=0; for (const auto& s:sites_) for (const auto& f:s.forms) n+=f.bytes; return n+rooms_.bytes(); }
 
     /// Drawn for the picture, without shadows.
     std::size_t triangles() const { std::size_t n=0; for (const auto& s:sites_) if (s.shown) for (std::size_t k=0;k<s.forms.size();++k) for (int l=0;l<2;++l) n+=s.drawn[k][l].size()*s.forms[k].count[l]/3; return n; }
@@ -47,7 +48,7 @@ public:
         d.uniformSlots=1; d.textureSlots=0; d.glslVertex=c.c_str(); d.glslFragment="void main() {}\n"; d.label="settlement, shadow"; cast_=dev.createShader(d); if (!cast_.valid()) { error_="settlement, shadow: "+std::string(dev.lastError()); return false; }
         gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(hamlet::Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="settlement"; p.attrCount=5;
         p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; p.attrs[3]={3,gfx::VertexFormat::Float2,20}; p.attrs[4]={4,gfx::VertexFormat::UByte4N,28};
-        pipe_=dev.createPipeline(p); p.shader=cast_; p.attrCount=1; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; p.label="settlement, shadow"; castPipe_=dev.createPipeline(p); return pipe_.valid() && castPipe_.valid();
+        pipe_=dev.createPipeline(p); p.shader=cast_; p.attrCount=1; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; p.label="settlement, shadow"; castPipe_=dev.createPipeline(p); if (!pipe_.valid() || !castPipe_.valid()) return false; if (!rooms_.init(dev,lean_)) { error_=rooms_.error(); return false; } return true;
     }
 
     bool suns(gfx::Device& dev) override { dev.waitIdle(); drop(dev); return init(dev); }
@@ -58,7 +59,7 @@ public:
             ++all; if (s.forms.empty()) { if (made) continue; made=true; build(w); } if (!s.known) { std::size_t n=0; for (auto& form:s.forms) if (!form.points[0].valid() && n<3'000'000) n+=load(dev,form); s.known=!n; if (!s.known) continue; }
             const double h=height_(body_,over(s,s.mark[0],s.mark[1])); if (std::isfinite(h) && (!s.stands || std::fabs(h-s.level)>.004)) { s.level=h; s.at=s.up*(radius_+h); s.moved=s.stands; s.stands=true; } if (!s.stands) continue;
             if (s.steps>1) { const Vec g=s.at+s.x*s.gate.x+s.y*s.gate.y+s.up*s.gate.z; const double d=planet::length(g-f.eye), was=s.open; if (d<s.gate.open) s.wide=true; else if (d>s.gate.shut) s.wide=false; s.open=std::clamp(was+(s.wide ? 1 : -1)*(!s.met ? 1. : std::min<double>(f.dt,.1)/kSwing),0.,1.); if (std::lround(was*(s.steps-1))!=std::lround(s.open*(s.steps-1))) s.moved=true; s.met=true; }
-            ++known; s.shown=true; sort(s,f,pixel); }
+            ++known; s.shown=true; sort(s,f,pixel); if (w==kCrawler) { CrawlerRooms::Place q; q.at=s.at; q.x=s.x; q.y=s.y; q.up=s.up; q.open=s.open; std::copy(spec_.soil,spec_.soil+3,q.soil); rooms_.prepare(dev,f,q,inCrawler(f.eye)); } }
         if (all>0) share_=known/all;
     }
     void casts(const Frame& f, Casts& out) override {
@@ -74,6 +75,7 @@ public:
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return; bool any=false;
         for (auto& s:sites_) if (s.shown) for (std::size_t k=0;k<s.forms.size();++k) for (int l=0;l<2;++l) if (!s.drawn[k][l].empty()) { if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,air_at_); } put(dev,f,s,s.forms[k],l,s.drawn[k][l],{}); }
+        rooms_.draw(dev,f,sun_,*a);
     }
     double nearest(int body, Vec, double) override { return body==body_ ? std::max(close_,.12) : 1e300; }
     bool roams(int body) const override { return body==body_; }
@@ -87,7 +89,7 @@ public:
                 for (const auto& w:m.walls) if (const double t=hit(w,p,x,y,o[2]-p.z,d); t>0 && t<(best>0 ? best : far)) best=t; } }
         return best;
     }
-    void rest(gfx::Device& dev, int body) override { if (body!=body_) return; for (auto& s:sites_) release(dev,s); }
+    void rest(gfx::Device& dev, int body) override { if (body!=body_) return; for (auto& s:sites_) release(dev,s); rooms_.release(dev); }
     void shutdown(gfx::Device& dev) override {
         for (auto& s:sites_) release(dev,s); drop(dev);
     }
@@ -109,7 +111,9 @@ private:
             b.type=gfx::BufferType::Index; b.size=q.index.size()*4; b.data=q.index.data(); m.index[l]=dev.createBuffer(b); all+=b.size; m.count[l]=std::uint32_t(q.index.size()); }
         m.bytes=all; m.form=hamlet::Form{}; return all;
     }
-    void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } }
+    void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } rooms_.shutdown(dev); }
+    /// A place of the body in the metres of CrawlerPlan.h.
+    hamlet::V inCrawler(Vec p) const { const auto& s=sites_[kCrawler]; const Vec q=p-s.at; return {planet::dot(q,s.x),planet::dot(q,s.y),planet::dot(q,s.up)}; }
     static void release(gfx::Device& dev, Place& s) { for (auto& m:s.forms) for (int l=0;l<2;++l) for (auto* b:{&m.points[l],&m.index[l]}) if (b->valid()) dev.destroyBuffer(*b); drain(s.forms); drain(s.list); drain(s.drawn); s.known=s.stands=s.shown=s.met=s.wide=false; s.open=0; }
     Vec over(const Place& s, double x, double y) const { return planet::normalize(s.up*radius_+s.x*x+s.y*y); }
     void sort(Place& s, const Frame& f, double pixel) {
@@ -130,7 +134,7 @@ private:
         for (std::size_t i=0;i<all.size();i+=kBatch) { const auto n=std::min<std::size_t>(kBatch,all.size()-i); for (std::size_t j=0;j<n;++j) { const auto& q=all[i+j]; const float one[4]{q.x,q.y,q.z,q.scale}, two[4]{std::cos(q.turn),std::sin(q.turn),q.seed,0}; std::copy(one,one+4,b.one[j]); std::copy(two,two+4,b.two[j]); } dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(m.count[l],0,0,std::uint32_t(n)); }
     }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false; int air_at_=1, body_=-1; double radius_=1; SettlementSpec spec_; std::string error_; std::array<Place,kSites> sites_; std::vector<One> some_; CastLog log_; double share_=1, close_=1e300;
+    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false; int air_at_=1, body_=-1; CrawlerRooms rooms_; double radius_=1; SettlementSpec spec_; std::string error_; std::array<Place,kSites> sites_; std::vector<One> some_; CastLog log_; double share_=1, close_=1e300;
     gfx::ShaderHandle shader_, cast_; gfx::PipelineHandle pipe_, castPipe_;
 
     static constexpr const char* kBlock=R"(

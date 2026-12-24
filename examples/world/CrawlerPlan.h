@@ -1,0 +1,148 @@
+#pragma once
+// The rooms inside the rusty machine of the small folk (CrawlerForm.h draws the hull, CrawlerInside.h what stands in the rooms, CrawlerRooms.h lights them), as numbers alone:
+// where the rooms lie, the doors between them, what is solid, the lamps, the way of the camera from room to room. Everything stays inside the hull.
+// What lies where follows the known cutaways of such a machine: hold, workshop and gears below, the loading hall open to the nose, the furnace under its crusher and the
+// reactor over them, cabins above the hall, the bridge with the driver's seat in the nose. Metres as in CrawlerForm.h: x along the nose, z up from the ground.
+#include "HamletKit.h"
+#include <span>
+
+namespace genesis::world::hamlet::rooms {
+
+enum Room { kHold, kHall, kShop, kGears, kFurnace, kReactor, kCabins, kBridge, kRooms };
+struct Box { V lo, hi; };
+/// The great door is an opening that leans forward: at the floor it is at kDoorFoot, with every metre up a metre further out.
+inline constexpr double kDoorFoot=-.4, kDoorZ=3.8, kDeck0=3.95, kTop0=7.55, kDeck1=8.1, kTop1=15.85, kDeck2=16.9, kTop2=19.1, kDeck3=18.9, kTop3=22.0, kGallery=12.1, kSeat=20.9;
+inline constexpr double kDoorTop=11.8;
+inline double doorAt(double z) { return kDoorFoot+(z-kDoorZ); }
+
+inline constexpr Box kBox[kRooms]{
+    {{-6.8,-6.0,kDeck0},{-.4,6.0,kTop0}}, {{-4.8,-6.0,kDeck1},{11.7,6.0,kTop1}}, {{-12.6,-6.0,kDeck0},{-7.2,6.0,kTop0}}, {{-17.9,-6.0,kDeck0},{-13.0,6.0,kTop0}},
+    {{-12.2,-6.0,kDeck1},{-5.2,6.0,kTop1}}, {{-17.9,-5.8,kDeck1},{-12.6,5.8,14.9}}, {{-4.2,-5.4,kDeck2},{1.1,5.4,kTop2}}, {{5.0,-4.5,kDeck3},{13.3,4.5,kTop3}} };
+/// The ladder from the hall past the cabins up to the bridge; the driver's seat in the nose.
+inline constexpr Box kShaft{{1.5,4.0,kDeck1},{3.1,5.5,21.0}}, kPassage{{1.5,3.0,kDeck3},{5.4,5.5,21.0}}, kCab{{13.0,-2.5,kSeat},{17.2,2.5,23.9}};
+/// Openings between them: each reaches a little into both rooms.
+struct Door { Room a, b; Box box; };
+inline constexpr std::array<Door,9> kDoors{{ {kHold,kShop,{{-7.6,1.2,kDeck0},{-6.4,3.4,6.35}}}, {kShop,kGears,{{-13.4,-3.4,kDeck0},{-12.2,-1.6,6.25}}}, {kHall,kFurnace,{{-5.6,-3.6,kDeck1},{-4.4,3.9,13.9}}},
+    {kFurnace,kReactor,{{-13.0,-4.4,kDeck1},{-11.8,-2.2,10.7}}}, {kHold,kHall,{{-4.1,-1.3,7.1},{-1.7,1.5,8.6}}}, {kHold,kHall,{{-4.6,-5.85,7.1},{-1.6,-4.5,8.6}}}, {kHall,kFurnace,{{-5.6,-5.95,kGallery},{-4.4,-4.75,14.3}}},
+    {kCabins,kBridge,{{.7,4.05,kDeck2},{1.9,5.45,18.85}}}, {kBridge,kBridge,{{4.6,3.05,kDeck3},{5.6,4.4,20.95}}} }};
+
+/// Steps from the hold to the hall: so many, from the first x to the last, along the starboard wall.
+inline constexpr int kSteps=13; inline constexpr double kStairFrom=-1.2, kStairTo=-4.5, kStairLeft=-5.85, kStairRight=-4.55;
+inline constexpr double kDrumY=-2.7, kDrumZ=10.1, kDrumR=1.05, kTubeX=-6.0, kTubeY=-2.9, kTubeR=.62;
+inline constexpr V kFurnaceAt{-9.0,.3,kDeck1}, kCoreAt{-15.5,0,kDeck1};
+
+/// What stands in the rooms and is not to be passed through.
+inline const std::vector<Box>& solids() {
+    static const std::vector<Box> all=[] {
+        std::vector<Box> s; const auto add=[&](double x0, double x1, double y0, double y1, double z0, double z1) { s.push_back({{x0,y0,z0},{x1,y1,z1}}); };
+        for (int i=0;i<kSteps;++i) { const double x0=kStairFrom+(kStairTo-kStairFrom)*(i+1)/kSteps, x1=kStairFrom+(kStairTo-kStairFrom)*i/kSteps; add(x0,x1,kStairLeft,kStairRight,kDeck0,kDeck0+(kDeck1-kDeck0)*(i+.5)/kSteps); }
+        add(kTubeX-kTubeR,kTubeX+kTubeR,kTubeY-kTubeR,kTubeY+kTubeR,kDeck0,13.4);
+        // hold: heaps in the corners, the ranks of machines for sale
+        add(-6.8,-4.7,3.9,6,kDeck0,5.6); add(-6.8,-6.0,-5.9,-4.0,kDeck0,5.2); add(-4.3,-.9,3.1,5.6,kDeck0,5.35); add(-4.6,-.9,-4.1,-2.5,kDeck0,5.3);
+        // hall: the two drums, the belt, crates, the gallery
+        for (double x:{-3.9}) { add(x,x+5.6,kDrumY-kDrumR,kDrumY+kDrumR,kDeck1,kDrumZ+kDrumR); } add(-4.8,1.4,2.0,3.4,kDeck1,10.9); add(-4.8,3.4,-6,-4.8,kGallery-.25,kGallery); add(.4,3.2,-5.9,-4.4,kDeck1,9.6);
+        // workshop: benches, the table
+        add(-12.6,-7.3,5.0,6,kDeck0,5.0); add(-12.2,-7.2,-6,-5.0,kDeck0,5.0); add(-11.0,-8.7,.2,1.7,kDeck0,4.95); add(-12.6,-11.7,-.9,4.7,kDeck0,6.4);
+        // gears
+        add(-17.2,-14.0,-1.1,1.3,kDeck0,7.4); add(-17.6,-13.6,2.6,5.6,kDeck0,6.2); add(-17.9,-15.4,-6,-4.2,kDeck0,6.4);
+        // furnace, its crusher, the catwalk
+        add(kFurnaceAt.x-1.9,kFurnaceAt.x+1.9,kFurnaceAt.y-1.9,kFurnaceAt.y+1.9,kDeck1,15.8); add(-7.1,-5.5,1.6,4.6,kDeck1,8.9); add(-12.2,-5.2,-6,-4.8,kGallery-.25,kGallery); add(-12.2,-10.4,3.4,6,kDeck1,10.6);
+        // reactor: the core, the vessels, the desk
+        add(kCoreAt.x-1.3,kCoreAt.x+1.3,-1.3,1.3,kDeck1,14.9); for (int e:{-1,1}) add(-17.9,-13.6,e>0 ? 3.6 : -5.8,e>0 ? 5.8 : -4.6,kDeck1,12.2); add(-13.5,-12.7,-.9,2.6,kDeck1,9.3);
+        // cabins: bunks on both sides, the table
+        add(-4.2,.4,-5.4,-3.6,kDeck2,kTop2); add(-4.2,-.6,3.6,5.4,kDeck2,kTop2); add(-2.4,-.9,-.6,.6,kDeck2,17.4);
+        // bridge: desks along the walls, the table with the map, the look-out's stand, the step to the driver's seat
+        add(5.6,12.6,-4.5,-3.5,kDeck3,19.9); add(7.0,12.6,3.5,4.5,kDeck3,19.9); add(7.4,9.2,-.7,.7,kDeck3,19.7); add(10.6,11.6,-.5,.5,kDeck3,20.7); add(13.3,17.4,-2.7,2.7,kDeck3,kSeat); add(14.9,15.7,-.4,.4,kSeat,21.7); add(16.3,17.2,-1.6,1.6,kSeat,21.75);
+        return s; }();
+    return all;
+}
+inline double push(double v, double lo, double hi) { return hi<lo ? (lo+hi)/2 : std::clamp(v,lo,hi); }
+inline V into(const Box& b, V p, double r) { return {push(p.x,b.lo.x+r,b.hi.x-r),push(p.y,b.lo.y+r,b.hi.y-r),push(p.z,b.lo.z+r,b.hi.z-r)}; }
+inline double far2(V a, V b) { const V d=a-b; return dot(d,d); }
+template<class F> void airy(const F& f) { for (const auto& b:kBox) f(b); f(kShaft); f(kPassage); f(kCab); for (const auto& d:kDoors) f(d.box); f(Box{{-1.5,-6.0,kDeck0},{3.4,6.0,kTop0}}); }
+
+/// The hull with its margin r; what lies before the leaning door is open air. Profile: struct with low(x), roof(x), half(x,z), stern(), all of CrawlerForm.h.
+template<class Hull> bool within(const Hull& h, V p, double r) {
+    if (p.x<h.stern()-r || p.x>h.tip()+r || p.z<kDoorZ-r || p.z>h.roof(std::clamp(p.x,h.stern()+1e-3,h.tip()-1e-3))+r) return false;
+    if (std::fabs(p.y)>h.half(p.x,p.z)+r) return false; return p.z<kTop1 ? p.x<doorAt(p.z) : p.z>h.low(p.x)-r;
+}
+/// Where a point may stand that has the room r round it: itself, or the nearest place that is free. Outside the hull the point stays where it is.
+template<class Hull> V pass(const Hull& h, V p, double r) {
+    bool in=false; airy([&](const Box& b) { in|=p.x>=b.lo.x+(b.lo.x>-1.6 && b.lo.x<-1.4 ? 0 : r)-1e-9 && p.x<=b.hi.x-r+1e-9 && p.y>=b.lo.y+r-1e-9 && p.y<=b.hi.y-r+1e-9 && p.z>=b.lo.z+r-1e-9 && p.z<=b.hi.z-r+1e-9; });
+    if (!in) {
+        if (!within(h,p,r)) return p;
+        V best=p; double least=1e300; const auto take=[&](V q) { if (const double d=far2(p,q); d<least) { least=d; best=q; } }; airy([&](const Box& b) { take(into(b,p,r)); });
+        // Out through the hull: the ways that lead there at once.
+        const double y=h.half(p.x,p.z)+r+1e-3; take({p.x,p.y<0 ? -y : y,p.z}); take({p.x,p.y,h.roof(std::clamp(p.x,h.stern()+1e-3,h.tip()-1e-3))+r+1e-3}); take({h.stern()-r-1e-3,p.y,p.z}); if (p.z<kTop1) take({doorAt(p.z)+1e-3,p.y,p.z}); if (p.x<kDoorFoot || p.z>=kTop1) take({p.x,p.y,h.low(p.x)-r-1e-3}); p=best;
+    }
+    for (int again=0;again<3;++again) { bool met=false;
+        for (const auto& b:solids()) { if (p.x<=b.lo.x-r || p.x>=b.hi.x+r || p.y<=b.lo.y-r || p.y>=b.hi.y+r || p.z<=b.lo.z-r || p.z>=b.hi.z+r) continue;
+            const double w[6]{p.x-b.lo.x+r,b.hi.x+r-p.x,p.y-b.lo.y+r,b.hi.y+r-p.y,p.z-b.lo.z+r,b.hi.z+r-p.z}; int k=-1; double least=1e300;
+            for (int i=0;i<6;++i) { V q=p; (i<2 ? q.x : i<4 ? q.y : q.z)+=(i&1 ? 1 : -1)*(w[i]+1e-6); bool free=false; airy([&](const Box& a) { free|=q.x>=a.lo.x+r-1e-6 && q.x<=a.hi.x-r+1e-6 && q.y>=a.lo.y+r-1e-6 && q.y<=a.hi.y-r+1e-6 && q.z>=a.lo.z+r-1e-6 && q.z<=a.hi.z-r+1e-6; }); if ((free || !within(h,q,r)) && w[i]<least) { least=w[i]; k=i; } }
+            if (k<0) continue; (k<2 ? p.x : k<4 ? p.y : p.z)+=(k&1 ? 1 : -1)*(w[k]+1e-6); met=true; }
+        if (!met) break; }
+    return p;
+}
+/// Metres along d to the first wall, below zero: none within `far`.
+template<class Hull> double hit(const Hull& h, V o, V d, double far) {
+    const auto shut=[&](V p) { return far2(pass(h,p,.02),p)>1e-10; }; if (shut(o)) return -1; double was=0;
+    for (double t=.06;t<far+.06;t+=std::max(.06,t*.012)) { const double u=std::min(t,far); if (shut(o+d*u)) { double a=was, b=u; for (int i=0;i<10;++i) { const double m=(a+b)/2; (shut(o+d*m) ? b : a)=m; } return a>1e-3 ? a : -1; } was=u; }
+    return -1;
+}
+
+// ----- lamps -----------------------------------------------------------------------------------------------------------------------------------------------------
+/// The first four of a room throw shadows, in a cone; the others are small lights that fill. power: light on a white wall a metre away. beam: its way is seen in the dust.
+struct Lamp { V at, to; double wide=60, power=1; Colour hue=kWarm; double beam=0; };
+struct Lit { Colour round; std::vector<Lamp> lamps; };      // round: what the walls give back to each other
+inline const std::array<Lit,kRooms>& light() {
+    static const std::array<Lit,kRooms> all=[] {
+        std::array<Lit,kRooms> l; const Colour warm{1,.62,.30}, pale{1,.86,.66}, fire{1,.36,.09}, cold{.55,.80,1}, green{.45,1,.62}, red{1,.16,.06}; const V down{0,0,-1};
+        l[kHold]={{.030,.021,.014},{{{-2.9,.1,12.2},{.02,0,-1},22,42,pale,.55},{{-2.6,3.9,7.2},{-.1,.12,-1},64,3.4,warm,.10},{{-3.0,-3.0,7.2},{.1,.1,-1},64,3.0,warm,.10},{{-5.6,.8,7.2},{.1,.2,-1},62,2.6,warm,.08},{{-6.5,2.3,6.9},{1,0,-.2},0,.35,red},{{-1.0,5.8,6.6},{0,-1,-.3},0,.5,warm},{{-5.9,-5.2,7.0},{0,0,-1},0,.5,warm}}};
+        l[kHall]={{.026,.020,.015},{{{-1.2,3.4,15.3},{.05,-.15,-1},52,26,pale,.24},{{-2.6,-3.9,15.2},{.05,.2,-1},54,20,warm,.18},{{4.6,.6,15.4},{.1,0,-1},50,26,pale,.24},{{-4.2,.6,10.6},{1,.05,.05},58,6,fire,.10},{{-1.5,-5.4,11.6},{0,0,-1},0,1.2,warm},{{2.4,4.8,10.4},{0,0,-1},0,.8,warm},{{1.0,-.2,8.6},{0,0,1},0,.3,warm}}};
+        l[kShop]={{.034,.026,.018},{{{-9.8,.9,7.0},{0,0,-1},58,6.5,pale,.14},{{-9.4,5.0,7.2},{0,.25,-1},62,3.2,warm,.08},{{-9.9,-4.6,7.2},{0,-.25,-1},62,3.2,warm,.08},{{-7.9,-1.5,7.2},{0,0,-1},60,2.0,warm,.05},{{-11.4,2.0,5.6},{1,0,0},0,.28,green},{{-9.2,.2,5.3},{0,0,1},0,.25,cold}}};
+        l[kGears]={{.020,.016,.012},{{{-15.2,-2.4,7.2},{-.1,.55,-1},64,4.2,warm,.12},{{-14.2,4.2,7.2},{-.3,-.1,-1},62,2.6,warm,.09},{{-16.8,-3.6,7.1},{.3,.3,-1},60,2.2,red,.06},{{-13.6,-5.2,7.1},{0,.2,-1},60,1.6,warm,.05}}};
+        l[kFurnace]={{.034,.017,.009},{{{-6.9,.3,9.6},{1,0,-.12},66,15,fire,.16},{{-9.0,.3,12.6},{0,.0,1},64,10,fire,.20},{{-6.2,-3.9,15.2},{-.2,.2,-1},52,14,warm,.16},{{-11.6,4.8,15.0},{.25,-.2,-1},54,10,warm,.12},{{-6.3,3.0,9.4},{0,0,1},0,3.0,fire},{{-11.5,-2.0,9.5},{0,0,1},0,.6,red},{{-7.0,-5.4,11.7},{0,0,-1},0,.9,warm}}};
+        l[kReactor]={{.017,.021,.026},{{{-13.6,0,11.8},{-1,0,-.2},62,6,cold,.10},{{-14.2,-3.4,14.4},{.1,.1,-1},56,8,pale,.14},{{-13.8,3.2,14.4},{0,.1,-1},56,6,pale,.12},{{-17.2,0,14.4},{.2,0,-1},56,5,cold,.10},{{-15.5,-1.9,10.6},{0,0,1},0,2.2,cold},{{-15.5,1.9,10.6},{0,0,1},0,2.2,cold},{{-13.0,.9,9.7},{0,0,1},0,.30,green}}};
+        l[kCabins]={{.040,.026,.014},{{{-1.6,0,18.85},{0,0,-1},66,2.4,warm,.05},{{.5,-1.5,18.85},{0,-.3,-1},62,1.4,warm,.04},{{-3.7,1.6,18.85},{.2,.3,-1},62,1.4,warm,.04},{{.3,3.0,18.8},{-.4,.2,-1},60,1.0,warm,.03}}};
+        l[kBridge]={{.020,.020,.020},{{{8.3,0,21.6},{0,0,-1},50,7,warm,.10},{{11.6,-2.6,21.6},{0,-.35,-1},56,4,pale,.07},{{11.4,2.6,21.6},{0,.35,-1},56,4,pale,.07},{{16.6,0,23.7},{-.8,0,-.7},64,4,cold,.05},{{15.9,0,22.1},{0,0,1},0,.35,warm},{{9.2,-3.6,20.4},{0,0,1},0,.5,green},{{9.4,3.6,20.4},{0,0,1},0,.5,warm},{{2.3,4.8,20.6},{0,0,-1},0,.8,warm}}};
+        return l; }();
+    return all;
+}
+
+// ----- the way of the camera -------------------------------------------------------------------------------------------------------------------------------------
+/// Names of the places one can ask for; the page has them in the same order (ROOMS in world.js).
+enum Stop { kAtHold, kAtHall, kAtShop, kAtGears, kAtFurnace, kAtReactor, kAtCabins, kAtBridge, kAtSeat, kOutside, kStops };
+struct Node { V at, look; int next[4]; int stop=-1; Room room=kHold; };
+inline constexpr std::array<Node,22> kNodes{{
+    {{-1.9,.4,5.7},{-5.4,2.6,5.0},{1,2,9,-1},kAtHold,kHold},                      // 0 hold
+    {{14.0,0,4.6},{-2,0,6.6},{0,2,-1,-1},kOutside},                               // 1 over the ramp
+    {{4.2,.4,9.9},{-6,-.4,10.6},{0,1,3,-1},kAtHall,kHall},                        // 2 the edge of the hall
+    {{-1.6,.4,10.2},{-7,.2,10.3},{2,4,14,-1},-1,kHall},                           // 3
+    {{-5.0,-.6,10.4},{-9,.3,10.3},{3,5,-1,-1},-1,kFurnace},                       // 4 through the wide opening
+    {{-6.3,-2.6,10.2},{-9.2,.6,10.6},{4,6,-1,-1},kAtFurnace,kFurnace},            // 5
+    {{-10.6,-3.4,9.7},{-13,-3.3,9.6},{5,7,-1,-1},-1,kFurnace},                    // 6
+    {{-12.5,-3.3,9.7},{-15,-2,10},{6,8,-1,-1},-1,kReactor},                       // 7
+    {{-13.3,-2.6,10.4},{-16,.6,10.8},{7,-1,-1,-1},kAtReactor,kReactor},           // 8
+    {{-5.9,2.3,5.5},{-9,2.3,5.4},{0,10,-1,-1},-1,kHold},                          // 9
+    {{-7.9,2.4,5.6},{-10.4,.3,5.0},{9,11,-1,-1},-1,kShop},                        // 10
+    {{-8.0,-1.2,5.9},{-10.4,1.6,4.9},{10,12,-1,-1},kAtShop,kShop},                // 11
+    {{-11.6,-2.5,5.6},{-14,-2.5,5.4},{11,13,-1,-1},-1,kShop},                     // 12
+    {{-13.5,-2.6,5.8},{-15.8,.4,5.6},{12,-1,-1,-1},kAtGears,kGears},              // 13
+    {{2.3,4.75,10.4},{2.2,4.7,15},{3,15,-1,-1},-1,kHall},                         // 14 foot of the ladder
+    {{2.3,4.75,17.9},{-1,2,17.8},{14,16,18,-1},-1,kCabins},                       // 15
+    {{.6,3.9,17.9},{-2.4,-1.4,17.6},{15,17,-1,-1},-1,kCabins},                    // 16
+    {{.6,2.4,18.0},{-2.6,-2.4,17.6},{16,-1,-1,-1},kAtCabins,kCabins},             // 17
+    {{2.3,4.75,20.2},{6,4.6,20.2},{15,19,-1,-1},-1,kBridge},                      // 18
+    {{6.0,3.7,20.5},{10.5,-1.5,20.3},{18,20,-1,-1},-1,kBridge},                   // 19
+    {{6.0,2.2,20.9},{13.8,-.9,20.9},{19,21,-1,-1},kAtBridge,kBridge},             // 20
+    {{14.0,1.4,22.8},{17.8,-.4,22.7},{20,-1,-1,-1},kAtSeat,kBridge} }};
+inline int nodeOf(int stop) { for (std::size_t i=0;i<kNodes.size();++i) if (kNodes[i].stop==stop) return int(i); return 0; }
+/// The nodes between two of them, both with them.
+inline std::vector<int> way(int from, int to) {
+    std::vector<int> by(kNodes.size(),-1), line{from}; by[std::size_t(from)]=from; for (std::size_t i=0;i<line.size() && by[std::size_t(to)]<0;++i) for (int n:kNodes[std::size_t(line[i])].next) if (n>=0 && by[std::size_t(n)]<0) { by[std::size_t(n)]=line[i]; line.push_back(n); }
+    std::vector<int> out; if (by[std::size_t(to)]<0) return out; for (int n=to;;n=by[std::size_t(n)]) { out.push_back(n); if (n==from) break; } std::reverse(out.begin(),out.end()); return out;
+}
+/// The room a point lies in, -1: none.
+inline int roomAt(V p) { for (int i=0;i<kRooms;++i) { const auto& b=kBox[i]; if (p.x>=b.lo.x-.3 && p.x<=b.hi.x+.3 && std::fabs(p.y)<=b.hi.y+.3 && p.z>=b.lo.z-.3 && p.z<=b.hi.z+.3) return i; } if (p.x>12.9 && p.z>kDeck3) return kBridge; if (p.x>1.2 && p.x<5.6 && p.y>3.8 && p.z>kDeck1) return p.z<16.4 ? kHall : p.z<kDeck3 ? kCabins : kBridge; return -1; }
+
+} // namespace genesis::world::hamlet::rooms

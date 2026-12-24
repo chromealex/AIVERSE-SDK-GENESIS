@@ -17,14 +17,14 @@ inline double rim(double x) { return x<=kHinge ? kBelly : x<kPointX ? kBelly+(kP
 inline double crown(double x) { static const double z0=roof(kCrown); return x<=kCrown ? 99 : x<kPointX ? z0+(kPointZ-z0)*(x-kCrown)/(kPointX-kCrown) : 0; }
 inline double half(double x, double z) { const double a=((x-kHinge)-(z-kBelly))*.7071, b=((x-kCrown)*7.1+(z-23.1)*4.8)/8.57; return 7.2-.055*(z-kBelly)-std::max({0.,.36*a,.31*b}); }
 }
-/// The hold as it is seen from outside: walls, floor, a few lamps and boxes.
+/// The hull as CrawlerPlan.h asks for it. nose: the leading face at a height.
+struct Hull { static double low(double x) { return craw::low(x); } static double roof(double x) { return craw::roof(x); } static double half(double x, double z) { return craw::half(x,z); } static double nose(double z) { return craw::kFoot+(craw::kTip-craw::kFoot)*(z-craw::kBelly)/(craw::kTipZ-craw::kBelly); }
+    static constexpr double stern() { return craw::kStern; } static constexpr double tip() { return craw::kTip; } static constexpr double tipZ() { return craw::kTipZ; } static constexpr double peak() { return craw::kPeak; } };
+/// What is seen through the open nose from too far away for the rooms themselves (CrawlerInside.h): walls, two decks, a few lamps.
 inline void hold(Mesh& m) {
-    using namespace craw; const Colour w{.26,.105,.055,.2}; const double y=6.35, b=-6, z0=kBelly+.05, z1=kPointZ-.1; const auto sky=[&](V p) { const double d=std::max(p.x-kHinge,0.)/12; return std::array<double,2>{.10+.35*d,.55}; }; const auto from=m.points.size(); m.lit(.2,.6,.8,.3);
-    for (int e:{-1,1}) { for (int i=0;i<4;++i) { const double za=z0+(z1-z0)*i/4, zb=z0+(z1-z0)*(i+1)/4; const auto X=[&](double z) { return kHinge+(kPointX-kHinge)*(z-kBelly)/(kPointZ-kBelly)-.1; }; for (int j=0;j<7;++j) { const auto Q=[&](double t, double z) { return V{b+(X(z)-b)*t,e*y,z}; }; m.quad(Q(j/7.,za),Q((j+1)/7.,za),Q((j+1)/7.,zb),Q(j/7.,zb),w*(.75+.5*dice(unsigned(i*7+j),2)),kRust); } }
-        for (double x:{-4.6,-2.2,.2}) m.block({x,e*(y-.12),(z0+z1)/2},{.14,.16,(z1-z0)/2},w*.6,kRust); }
-    m.quad({b,-y,z0},{b,y,z0},{b,y,z1},{b,-y,z1},w*.8,kRust); for (int i=0;i<6;++i) m.block({b+.1,-5.4+i*2.16,(z0+z1)/2},{.12,.12,(z1-z0)/2},w*.55,kRust); for (double z:{z0+4.1,z0+8.2}) m.block({b+.25,0,z},{.3,y,.12},w*.5,kRust); m.quad({b,-y,z0},{kHinge,-y,z0},{kHinge,y,z0},{b,y,z0},kIron*.6,kRust);
-    for (int i=0;i<6;++i) { const double x0=b+(kPointX-b)*i/6, x1=b+(kPointX-b)*(i+1)/6; m.quad({x0,-y,z1},{x0,y,z1},{x1,y,z1},{x1,-y,z1},w*.6,kRust); m.block({x0+.3,0,z1-.2},{.12,y,.2},w*.5,kRust); } m.shaded(from,sky);
-    m.lit(.1,.9,.5,.2); for (int e:{-1,1}) for (int i=0;i<3;++i) m.block({-5.2+i*2.6,e*(y-.3),z0+3.2+i*2.7},{.4,.06,.07},{1,.72,.36,1},kLamp); m.lit(.2,.6,.7,.3); for (int i=0;i<13;++i) { const double q=dice(unsigned(i),71); m.block({-5.2+3.2*dice(unsigned(i),72),(i%2 ? 1 : -1)*(2.6+3*dice(unsigned(i),73)),z0+.35+.35*q},{.3+.5*q,.45,.35+.35*q},i%3 ? kIron*(.5+.6*q) : w,i%2 ? kPaint : kRust); }
+    using namespace craw; const Colour w{.13,.055,.03,.2}; const double y=6.0; const auto box=[&](V a, V b, Colour k, Stuff s) { m.block((a+b)*.5,(b-a)*.5,k,s,{1,0,0},{0,1,0},.001); }; m.lit(.25,.25,.8,.3);
+    for (int e:{-1,1}) for (int i=0;i<4;++i) { const double z=kBelly+3*i; box({-5,e*y-.05,z},{kHinge+3*i-.1,e*y+.05,z+3.05},w,kRust); } box({-7,-y,3.8},{-6.8,y,7.6},w,kRust); box({-5.1,-y,8.1},{-4.9,y,15.9},w,kRust); box({-6.8,-y,3.8},{kHinge,y,3.95},w,kRust); box({-6.8,-y,7.55},{3.4,y,8.1},w,kRust); box({-5,-y,15.85},{11.7,y,15.95},w,kRust);
+    m.lit(.1,.9,.5,.2); for (int i=0;i<5;++i) { box({-3.,-4.4+i*2.2,7.2},{-2.8,-4.2+i*2.2,7.3},{1,.62,.3,1},kLamp); box({-1.,-4.4+i*2.2,15.2},{-.8,-4.2+i*2.2,15.3},{1,.72,.42,1},kLamp); } box({-5.2,-2,9},{-4.85,1.6,10.4},{.5,.16,.03,1},kLamp);
 }
 inline Site crawler() {
     using namespace craw; Site s; Form f; Mesh& m=f.near; Mesh& g=f.far; const auto P=[](double x, double z, int side, double out=0) { return V{x,side*(half(x,z)+out),z}; };
@@ -40,7 +40,7 @@ inline Site crawler() {
             o->quad(P(a,roof(a+1e-5),-1),P(b,roof(b-1e-5),-1),P(b,roof(b-1e-5),1),P(a,roof(a+1e-5),1),olive*.8,kRust); if (b<=kHinge) o->quad(P(a,kBelly,1),P(b,kBelly,1),P(b,kBelly,-1),P(a,kBelly,-1),kSoot,kDark); }
         for (double x:{kStep1,kStep2}) o->quad(P(x,roof(x-1e-4),1),P(x,roof(x-1e-4),-1),P(x,roof(x+1e-4),-1),P(x,roof(x+1e-4),1),k,kRust); o->quad(P(kStern,kBelly,1),P(kStern,kBelly,-1),P(kStern,roof(kStern),-1),P(kStern,roof(kStern),1),k,kRust);
         o->lit(.35,.15,.8,.3); for (const auto& q:{std::array<double,2>{kPointX,13.7},{13.7,kLipX}}) o->quad(P(q[0],kPointZ,1),P(q[1],kPointZ,1),P(q[1],kPointZ,-1),P(q[0],kPointZ,-1),dark,kRust); }
-    hold(m); hold(g); g.lit(1,0,.7,.4); g.quad(P(kLipX,kPointZ,-1),P(kLipX,kPointZ,1),P(kTip,kTipZ,1),P(kTip,kTipZ,-1),olive*.8,kRust); m.lit(1,0,.7,.4);
+    hold(g); g.lit(1,0,.7,.4); g.quad(P(kLipX,kPointZ,-1),P(kLipX,kPointZ,1),P(kTip,kTipZ,1),P(kTip,kTipZ,-1),olive*.8,kRust); m.lit(1,0,.7,.4);
     for (int side:{-1,1}) { double x=kStern; unsigned c=side>0 ? 1 : 90; while (x<kTip-.02) {
             double b=std::min(x+.30+.62*std::pow(dice(c,7),1.6),kTip); for (double e:breaks) if (x<e-.01 && b>e-.2) { b=e; break; } const double u=x+.006, v=b-.006, out=.03+.19*std::pow(dice(c,3),2.); const bool tail=b<=kHinge+.001, nose=x>=kCrown-.001; const double r0=rim(u), r1=rim(v);
             // The belt that stands out, its slope; the long run over it, sometimes parted once, up to the groove or the upper crease; the wall over it.
@@ -84,9 +84,8 @@ inline Site crawler() {
     m.lit(.3,0,.8,.2); m.block({-7.4,0,2.9},{9.6,2.8,.85},black,kDark); g.lit(.3,0,1,.2); g.block({-7.4,0,2.9},{9.6,2.8,.85},black,kDark);
     // Between the tracks: steps let down to the ground, and the pipe that draws up iron.
     for (int side:{-1,1}) { m.lit(.6,0,.6,.3); const double y=side*6.6; for (int e:{-1,1}) m.pipe({-8.5+e*.42,y-side*1.2,3.9},{-8.5+e*.42,y+side*.6,.1},.05,kIron,kMetal,6); for (int i=1;i<9;++i) m.block({-8.5,y-side*1.2+side*1.8*i/9.,3.9-3.8*i/9.},{.42,.13,.03},kIron*.8,kMetal); } m.pipe({-8.5,0,3.8},{-8.5,0,.9},.62,kIron*.6,kPaint,18); m.turned({-8.5,0,.95},{0,0,-1},{{.62,0},{1.0,.45},{1.05,.55},{.9,.5}},18,kIron*.5,kPaint);
-    const auto box=[&](double x0, double x1, double y, double wide, double z0, double z1) { f.walls.push_back({{(x0+x1)/2,y,(z0+z1)/2},{(x1-x0)/2,wide,(z1-z0)/2}}); };
-    box(kStern-1,-6.2,0,7.2,3.4,15.6); box(-14,-6.2,0,6.6,15.6,18.6); for (int side:{-1,1}) { box(-6.2,kHinge,side*7.,.6,3.4,kPointZ); for (int i=0;i<4;++i) { const double x0=kHinge+(kPointX-kHinge)*i/4, x1=kHinge+(kPointX-kHinge)*(i+1)/4; box(x0,x1,side*6.8,.45,rim((x0+x1)/2),kPointZ); } box(-18,-9.4,side*5.,1.9,0,3.4); box(-7.6,2.,side*5.,1.9,0,3.4); } box(-6.2,kHinge,0,6.5,3.3,3.85);
-    for (int i=0;i<6;++i) { const double x0=-6.2+i*3.9, x1=x0+3.9, x=(x0+x1)/2; box(x0,x1,0,half(x,19)-.05,std::max(kPointZ,low(x)),roof(x)); }
+    // Its walls, outside and in, are numbers in CrawlerPlan.h; only the tracks are boxes.
+    for (int side:{-1,1}) for (const auto& q:{std::array<double,2>{-18,-9.4},{-7.6,2.}}) f.walls.push_back({{(q[0]+q[1])/2,side*5.,1.7},{(q[1]-q[0])/2,1.9,1.7}});
     f.until=420; s.forms.push_back(std::move(f)); s.stands.push_back({}); s.gate={kPointX,0,2,75,95};
     // The lid of the nose from shut to open: two leaves on a hinge, the cheeks that close it at the sides, two thick struts.
     for (int k=0;k<kGates;++k) { const double t=double(k)/(kGates-1), e=t*t*(3-2*t); Form r; r.step=k; Mesh& q=r.near; q.lit(1,.02,.95,.4); const double la=kFoot-kHinge, lb=std::hypot(kLipX-kFoot,kPointZ-kBelly), end=-std::asin((kBelly-.08)/(la+lb)), a=end*ease(.15,1,t), b=std::atan2(kPointZ-kBelly,kLipX-kFoot)*(1-e)+end*e; const V K{kHinge,0,kBelly}, F=K+V{std::cos(a)*la,0,std::sin(a)*la}, E=F+V{std::cos(b)*lb,0,std::sin(b)*lb}; const double h0=half(kHinge,kBelly)-.35, h1=(half(kFoot,kBelly))*(1-e)+5.7*e, h2=half(kLipX,kPointZ)*(1-e)+3.4*e;
