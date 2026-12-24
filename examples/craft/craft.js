@@ -401,7 +401,7 @@ async function show(d) {
 }
 function hide() { turn++; if (fleet) fleet.dispose(); fleet = null; }
 addEventListener("genesis:land", e => show(e.detail).catch(x => console.warn("craft.js:", x.message))); addEventListener("genesis:leave", hide);
-addEventListener("keydown", e => { if (e.key === "Escape" && fleet && !fleet.panel.hidden) fleet.close(); }); T.onchange(() => setTimeout(() => fleet && fleet.words(), 0));
+addEventListener("keydown", e => { if (e.key === "Escape" && fleet && !fleet.panel.hidden) fleet.close(); }); T.onchange(() => fleet && fleet.words(), 2);
 { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = HERE + "craft.css" + V; document.head.append(l); }
 // Which body holds the card of a craft; known as soon as the index has come.
 let index_ = {}; get("index.json").then(d => { index_ = d; }).catch(() => {}); const homeOf = id => Object.keys(index_).find(b => index_[b].includes(id));

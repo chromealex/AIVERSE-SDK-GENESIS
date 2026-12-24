@@ -14,7 +14,7 @@ def main():
     places = set(re.findall(r"^  '(film-[\w-]+)': \{ name: '[^']+', sub:", text, re.M))
     systems = json.loads((FILMS / "systems.json").read_text(encoding="utf-8"))["systems"]
     moons = {m["id"]: (m, p) for s in systems for p in s["planets"] for m in p.get("moons", [])}
-    ids = [p["id"] for s in systems for p in s["planets"]] + list(moons) + [s["star"]["id"] for s in systems]
+    ids = [p["id"] for s in systems for p in s["planets"]] + list(moons) + [s["star"]["id"] for s in systems] + [m["id"] for s in systems for m in s["star"].get("companions", [])]      # every sun one sees can be flown to
     assert len(set(ids)) == len(ids) and set(ids) == places, (ids, places)
     planets = {p["id"]: p for s in systems for p in s["planets"]}
     for s in systems:
@@ -33,7 +33,7 @@ def main():
     for i in ids:
         assert 1000 < (FILMS / "pictures" / f"{i}.webp").stat().st_size < 60000, i
     # The small square pictures of the wheel: every body has one but a star, which the page paints itself.
-    for i in set(ids) - {s["star"]["id"] for s in systems if "hole" not in s["star"]}:
+    for i in set(ids) - {m["id"] for s in systems if "hole" not in s["star"] for m in [s["star"], *s["star"].get("companions", [])]}:
         assert 1000 < (FILMS / "pictures" / f"{i}-face.webp").stat().st_size < 20000, i
     # What the film gives: waves of 4,000 feet every hour over a sea without land, 130 % and 80 % of the Earth's gravity, 67 hours of day and of night.
     miller, mann, edmunds = (planets[f"film-{k}"] for k in ("miller", "mann", "edmunds"))
@@ -65,6 +65,10 @@ def main():
     assert all(k in text for k in ("2,3 часа", "в 35 раз шире Луны", "до 25 м", "18 %"))
     station, giant = moons["film-death-star"]
     assert station["station"] and station["radiusKm"] == 80 and giant["radiusEarth"] * 6371 * 2 < station["km"] < moons["film-yavin-4"][0]["km"] / 2
+    # A body is as large as its map: with three kilometres between the two all of Yavin 4 stood dry above its sea.
+    for q in list(planets.values()) + [m for m, _ in moons.values()]:
+        if "numbers" in q:
+            assert abs(q["numbers"]["radiusKm"] - q.get("radiusKm", q.get("radiusEarth", 0) * 6371)) < .05, q["id"]
     for m, p in moons.values():
         assert abs((m["days"] * 86400) ** 2 * 3.986004e14 * (p["gas"]["massEarth"] if "gas" in p else p["massEarth"]) / (4 * 3.14159265 ** 2 * (m["km"] * 1000) ** 3) - 1) < .01, m["id"]
     form = (ROOT / "examples/world/Station.h").read_text(encoding="utf-8")

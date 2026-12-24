@@ -503,9 +503,27 @@ private:
         const bool runs=v.kind==Vista::Canyon || v.kind==Vista::Loops || v.kind==Vista::Braids; const double loose=ramp(.26,.62,q)*(runs ? mix(.25,1,std::fabs(y)/(q*v.reach+1)) : v.ice.empty() ? 1 : .55), ragged=wave(x,y,v.reach*.78,v.seed+1)+.55*wave(x,y,v.reach*.31,v.seed+3)+.14*wave(x,y,v.reach*.12,v.seed+4)+.05*wave(x,y,v.reach*.045,v.seed+6);
         const double out=q+loose*(.13+.50*ragged), width=.52+.30*wave(x,y,v.reach*.55,v.seed+10); f.own=ramp(.97,.97-width,out)*ramp(.99,.88,q);
         if (f.own<=0) return;
+        const double land=f.h; form(v,x,y,step,f);
+        // Rock breaks along its beds and joints: every bed of a wall stands a little further out or in than the one above it, and is broken in places of its own. A height
+        // over the plain has no overhangs, so the place is asked again some metres aside, as many as the bed there has moved.
+        const bool stone=v.kind==Vista::Valley || v.kind==Vista::Horn || v.kind==Vista::Gate || v.kind==Vista::Caldera; const double much=stone && step<40 ? ramp(.15,.5,f.bare) : 0;
+        if (much>0) {
+            double dx=0, dy=0, bent=1.1*wave(x,y,460,v.seed+161);
+            for (int k=0;k<2;++k) {
+                const double thick=k ? 17 : 72, wide=k ? 26 : 105, far=seen(wide,step)*(k ? 1.4 : 5.5); if (far<=0) break;
+                const double at=(f.h-v.base)/thick+bent, b=std::floor(at), t=ramp(.40,1,at-b); const auto one=[&](double bed, unsigned n) { return wave(x+bed*913,y-bed*571,wide,v.seed+163u+unsigned(k)*4u+n); };
+                dx+=far*mix(one(b,0),one(b+1,0),t); dy+=far*mix(one(b,1),one(b+1,1),t); bent=1.4*wave(x,y,90,v.seed+162);
+            }
+            const double own=f.own; f=Form{}; f.of=&v; f.x=x; f.y=y; f.own=own; f.h=land; form(v,x+dx*much,y+dy*much,step,f);
+        }
+        frame(v,x,y,f); f.tint*=ramp(.12,.80,f.own+.30*(1-f.own)*wave(x,y,v.reach*.09,v.seed+12)); f.h=mix(land,f.h,f.own); if (f.own<.9) f.water=-std::numeric_limits<double>::infinity();
+        if (v.kind==Vista::Bay && f.h<0) f.wood=f.meadow=-1;
+    }
+    /// The bare shape of a place over the land it stands on, f.h.
+    void form(const Vista& v, double x, double y, double step, Form& f) const {
         const double land=f.h, plain=v.plain(x,y); f.lift=land-plain;
         // Water asks for level ground, a mountain that stands by itself only under its middle.
-        const double kept=v.kind==Vista::Cone ? mix(.06,.95,ramp(.45,1.05,(q*v.reach+2500*wave(x,y,6100,v.seed+11))/v.wide)) : v.kind==Vista::Buttes || v.kind==Vista::Stripes || v.kind==Vista::Hoodoos || v.kind==Vista::Dunes ? .3 : .06; f.h=plain+(land-plain)*kept;
+        const double kept=v.kind==Vista::Cone ? mix(.06,.95,ramp(.45,1.05,(std::hypot(x,y)+2500*wave(x,y,6100,v.seed+11))/v.wide)) : v.kind==Vista::Buttes || v.kind==Vista::Stripes || v.kind==Vista::Hoodoos || v.kind==Vista::Dunes ? .3 : .06; f.h=plain+(land-plain)*kept;
         switch (v.kind) {
         case Vista::Towers: case Vista::Bay: towers(v,x,y,step,f); break;
         case Vista::Buttes: buttes(v,x,y,step,f); break;
@@ -522,14 +540,13 @@ private:
         case Vista::Gate: gate(v,x,y,step,f); break;
         default: break;
         }
-        // Nothing stands before the eye; trees at the sides frame the picture.
+    }
+    // Nothing stands before the eye; trees at the sides frame the picture.
+    void frame(const Vista& v, double x, double y, Form& f) const {
         if (const auto& e=v.eye;f.wood>0 && e.up<90) {
             const double tx=e.tx-e.x, ty=e.ty-e.y, l=std::hypot(tx,ty)+1, a=((x-e.x)*tx+(y-e.y)*ty)/l, b=std::fabs((y-e.y)*tx-(x-e.x)*ty)/l, open=ramp(-60,-25,a)*ramp(1000-e.up*8,500-e.up*4,a)*ramp(1.25,.85,b/(34+std::max(a,0.)*.52));
             f.wood*=1-open; f.meadow=std::max(f.meadow,open); f.bloom=std::max(f.bloom,open*.8*ramp(-.2,.4,wave(x,y,90,v.seed+2)));
         }
-        f.tint*=ramp(.12,.80,f.own+.30*(1-f.own)*wave(x,y,v.reach*.09,v.seed+12));
-        f.h=mix(land,f.h,f.own); if (f.own<.9) f.water=-std::numeric_limits<double>::infinity();
-        if (v.kind==Vista::Bay && f.h<0) f.wood=f.meadow=-1;
     }
 
     struct One { double up=0, side=9, wall=0, flat=0, tone=0, rubble=0; };
