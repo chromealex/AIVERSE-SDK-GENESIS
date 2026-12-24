@@ -1,6 +1,6 @@
 // The worker of the tab «Собрать свою систему»: the climate of a planet, its ground and the future of the orbits, all counted beside the page.
 //   {id, ask: request}                      -> {id, reply}           docs/exoplanet.md, 0.1-0.2 s
-//   {id, ground: request, seed, width}      -> {id, info, files}     the files of examples/Globe.cpp, 2-9 s
+//   {id, ground: request, size, globe, seed, width} -> {id, info, files}   the files of examples/Globe.cpp, 2-9 s; size: the true one of a small body; globe: what is posed of the ground (GenesisSystem.posed)
 //   {future: system, orbits}                -> {years, goal, fate, events, done}, several times; the next one stops the last
 'use strict';
 importScripts('orbits.js');
@@ -15,7 +15,7 @@ async function heights(packed, w) {
 async function face(files, info, z) {
   const open = async n => { const b = await createImageBitmap(new Blob([files[n]])), c = new OffscreenCanvas(b.width, b.height), x = c.getContext('2d'); x.drawImage(b, 0, 0); return x.getImageData(0, 0, b.width, b.height); };
   const [life, ground] = await Promise.all([open('life.jpg'), open('ground.jpg')]), w = life.width, h = life.height, o = new ImageData(w, h), W = info.width, mix = (a, b, t) => a + (b - a) * t;
-  const leaf = (p, c) => p && p.leafColor || c, wood = leaf(info.plants.canopy, [.03, .06, .02]), herb = leaf(info.plants.ground, [.07, .11, .035]), deep = [.012, .035, .075], shoal = [.04, .13, .15], G = info.ground, wet = info.sea !== 'none';
+  const leaf = (p, c) => p && p.leafColor || c, wood = leaf(info.plants.canopy, [.03, .06, .02]), herb = leaf(info.plants.ground, [.07, .11, .035]), deep = [.012, .035, .075], shoal = [.04, .13, .15], G = info.ground, wet = info.sea !== 'none' && info.shares.ocean > 0;
   for (let i = 0; i < w * h; i++) {
     const at = (i / w | 0) * 2 * W + i % w * 2, high = (z[at] + z[at + 1] + z[at + W] + z[at + W + 1]) / 4, L = k => life.data[4 * i + k] / 255, S = k => ground.data[4 * i + k] / 255, edge = Math.exp(high / 60);
     for (let k = 0; k < 3; k++) {
@@ -54,7 +54,7 @@ onmessage = async e => {
   try {
     if (m.ask) { const M = await load('model-core', 'GenesisModel'), reply = JSON.parse(M.ccall('genesis_ask', 'string', ['string'], [JSON.stringify(m.ask)])); if (reply.error) throw new Error(reply.error); postMessage({ id: m.id, reply }); return; }
     const M = await load('surface-core', 'GenesisSurface'), F = M.FS; if (!F.analyzePath('/globe').exists) F.mkdir('/globe'); for (const n of F.readdir('/globe')) if (n[0] !== '.') F.unlink('/globe/' + n);
-    const lost = M.ccall('genesis_globe_run', 'string', ['string', 'string', 'string'], [JSON.stringify({ exoplanet: m.ground }), String(m.seed), String(m.width)]); if (lost) throw new Error(lost);
+    const lost = M.ccall('genesis_globe_run', 'string', ['string', 'string', 'string'], [JSON.stringify({ exoplanet: m.ground, ...m.size, ...(m.globe && { globe: m.globe }) }), String(m.seed), String(m.width)]); if (lost) throw new Error(lost);
     const files = {}; for (const n of F.readdir('/globe')) if (/\.(bin|jpg)$/.test(n)) files[n] = F.readFile('/globe/' + n).slice();
     const info = JSON.parse(F.readFile('/globe/globe.json', { encoding: 'utf8' })), z = await heights(files['height.bin'], info.width), spot = shore(z, info.width);
     try { files['face.jpg'] = await face(files, info, z); } catch (_) { delete files['face.jpg']; }      // an old browser: the small ball stays plain
