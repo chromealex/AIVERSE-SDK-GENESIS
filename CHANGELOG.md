@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
 - World viewer: low beaches run into the sea without a step. The folds drawn between the measurements could cut the bed up to two metres down right at the water's edge (Paphos): a jagged rim instead of surf. Test `planet_ground`.
 - Site, Tatooine: the button of the canyon leads there again, the storm comes from any place and is thinner (`stormVeil` in a planet's numbers), so that rocks a kilometre away show in it; both suns of the sunset stand clear of the panel of time.
 - Site, [planets from films](docs/film-planets.md#лагерь-на-планете-эдмундса): the planet of Edmunds has a camp of our own design on the floor of a canyon, by a river, and life from Earth that spreads from it: a slider from 0 to 100 years after the landing shows beds, a crust of cyanobacteria and lichens, moss, and grass that holds only by the water. Speeds are those measured on Surtsey and in southern Spain (`Camp.h`, `Verdure.h`, `view.verdure(id, years)`, tests `world_camp`, `world_verdure`).

@@ -2499,9 +2499,9 @@ EMSCRIPTEN_KEEPALIVE void world_fates(const char* json) { app->setLives(json); }
 EMSCRIPTEN_KEEPALIVE void world_reshape(const char* json) { app->reshape(json); }
 /// Where water can be liquid around a star: four distances, m; zeros put it out.
 EMSCRIPTEN_KEEPALIVE void world_zone(int star, double a, double b, double c, double d) { const double at[4]{a,b,c,d}; app->stars.zone(star,at); app->dirty=true; }
-/// distance 0: the overview; degrees and metres
-EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double distance, double tilt, double heading, int fly) { app->tele_.free();
-    app->go(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180},fly);
+/// distance 0: the overview, below 0: the overview from this place; degrees and metres
+EMSCRIPTEN_KEEPALIVE void world_go(int body, double lat, double lon, double distance, double tilt, double heading, int fly) {
+    app->tele_.free(); const bool whole=distance<0; app->go(body,{planet::direction(lat,lon),whole ? app->space.bodies[std::size_t(body)].radius*4 : distance,heading*kPi/180,tilt*kPi/180,whole},fly);
 }
 /// The same view, now of the body that stands in the place of another (the ground of another age).
 EMSCRIPTEN_KEEPALIVE void world_swap(int from, int to, double lat, double lon, double distance, double tilt, double heading) {
