@@ -152,7 +152,7 @@ double clampd(double x, double a, double b) { return std::max(a,std::min(b,x)); 
 class World {
     gfx::Device* dev=nullptr;
     render::Renderer3D renderer;
-    SunShade shade{renderer};
+    SunShade shade{renderer}; bool settledMaps_=false;      // all maps were drawn anew since the eye rests
     render::Prisma prisma;
     Ground ground;
     Heaven heaven;
@@ -341,7 +341,7 @@ public:
         if (many=std::min(many,Suns::kMost); many==Suns::many) return;
         const int had=Suns::many; for (int i=many;i<had;++i) { dev->waitIdle(); shade.others[std::size_t(i)]=nullptr; shadeMore_[i].shutdown(*dev); } Suns::many=many; bool good=ground.suns(*dev) && heaven.suns(*dev);
         for (auto* list:{&layers,&asleep}) for (const auto& l:*list) if (!l->suns(*dev)) { good=false; pageFail((std::string(l->name())+": "+std::string(dev->lastError())).c_str()); }
-        for (int i=had;i<many;++i) { shadeMore_[i].wipe=shade.wipe; if (shadeMore_[i].init(*dev,lean,0)) shade.others[std::size_t(i)]=&shadeMore_[i]; }
+        for (int i=had;i<many;++i) { shadeMore_[i].wipe=shade.wipe; shadeMore_[i].turn(i+1); if (shadeMore_[i].init(*dev,lean,0)) shade.others[std::size_t(i)]=&shadeMore_[i]; }
         if (!good) pageFail(("several suns: "+std::string(dev->lastError())).c_str()); dirty=true;
     }
     /// As many suns as the worlds at hand have, asked every frame. Shaders for several cost every world its virtual shadows and a longer way through the air,
@@ -2356,6 +2356,7 @@ public:
             pageDemand(0);
         }
         renderer.setShadowQuality(shadows || kept || (lean && readied_) ? render::ShadowQuality::Medium : render::ShadowQuality::Off);
+        if (still<.8) settledMaps_=false; else if (!settledMaps_) { settledMaps_=true; shade.fresh(); for (auto& s:shadeMore_) s.fresh(); }      // what came last throws its shadow before the picture rests
         shade.look(front.frame,cz*-1.f,shadows && !searched,!Suns::many && near!=aged && !(station && near==station->body()) && !(cities && cities->streets(near)<(shade.paged() ? 600 : 700)));
         views[std::size_t(near)].frame.kept=shade.paged();
         if (shadows) {
