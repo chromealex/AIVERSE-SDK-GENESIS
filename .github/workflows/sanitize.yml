@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 120
     env:
       AIVERSE_ROOT: ${{ github.workspace }}/aiverse
-      NAMES: api bodyplan plantplan biomes living husbandry mount traverse social memory realm culture quest ecology kit sync hostile
+      NAMES: api bodyplan plantplan biomes living husbandry mount traverse social memory realm culture quest ecology kit sync save hostile
       ROUNDS: ${{ inputs.rounds || '3000' }}
       SEED: ${{ inputs.seed || github.run_number }}
     steps:

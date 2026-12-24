@@ -193,12 +193,20 @@ public:
     // Snapshot fields (Snapshot.h): cells in creation order and the step count; the params and
     // cell size come from the world.
     template<class A> void io(A& a) {
-        a(steps_);
-        a(order_);
+        a("steps",steps_);
         if constexpr (A::reading) cells_.clear();
-        for (auto k:order_) {
-            Cell& c=cells_[k];
-            a(c.v); a(c.g); a(c.p);
+        if constexpr (A::named) {
+            a.list("cells",order_,[this](A& a,std::uint64_t& k) {
+                a("key",k);
+                Cell& c=cells_[k];
+                a("v",c.v); a("g",c.g); a("p",c.p);
+            });
+        } else {
+            a(order_);
+            for (auto k:order_) {
+                Cell& c=cells_[k];
+                a(c.v); a(c.g); a(c.p);
+            }
         }
     }
 

@@ -250,6 +250,14 @@ struct Config {
     I gravityMg=1000;         // surface gravity of the world (mounts and loads)
     float yearS=3600;         // one planet year in game seconds (social periods scale with it)
     float yearStart=0;        // year phase at time 0, from midwinter (0..1)
+
+    // For saved games (Save.h): the world keeps its settings when a later SDK has other defaults.
+    template<class A> void io(A& a) {
+        a("regionM",regionM); a("ecology",ecology); a("ecoCellM",ecoCellM); a("productivityPermille",productivityPermille);
+        a("loadM",loadM); a("unloadM",unloadM); a("hotM",hotM); a("coolM",coolM); a("worldM",worldM);
+        a("promotePerTick",promotePerTick); a("maxAgents",maxAgents); a("crowdM",crowdM); a("alarmM",alarmM);
+        a("loadPerTick",loadPerTick); a("regrowS",regrowS); a("gravityMg",gravityMg); a("yearS",yearS); a("yearStart",yearStart);
+    }
 };
 
 enum class Tier : std::uint8_t { warm, hot };
@@ -686,8 +694,13 @@ public:
     bool restore(const snap::Bytes& b) {
         snap::In a{b};
         state(a);
+        return a.ok && a.at==b.size() && settle();
+    }
+    // What a world does once its state has been read: drops events of the time before and derives
+    // what the state leaves out. False when the state makes no sense for this world.
+    bool settle() {
         events_.clear();
-        if (!a.ok || a.at!=b.size() || !valid()) return false;
+        if (!valid()) return false;
         if (ground_.biome) for (const auto& [key,r]:regions_) restoreBiomes(r);
         return true;
     }
@@ -763,6 +776,13 @@ public:
         return v::number(ecoAcc_,std::max(cfg_.yearS,1.f)) && ecoAcc_>=0 && v::number(flood_,1.0e5f);
     }
 
+    // The state by names (Save.h), readable by later builds. It goes into a world with the same seed,
+    // regions and species, which is checked by name; loading ends with settle().
+    template<class A> void io(A& a) {
+        if constexpr (A::named) built(a);
+        state(a);
+    }
+
     // All hot agents (for tests and debug drawing).
     std::vector<Instance> agents() const {
         std::vector<Instance> out;
@@ -771,42 +791,58 @@ public:
     }
 
 private:
-    // Every field that changes while the world runs, for snapshot() and restore(). New state
-    // goes here and into digest().
+    // What the state only fits: region keys, herd ids and species indices mean the same.
+    template<class A> void built(A& a) {
+        auto seed=seed_;
+        float regionM=cfg_.regionM, ecoCellM=cfg_.ecoCellM;
+        std::vector<Niche> niches;
+        for (const auto& s:sp_) niches.push_back(s.niche);
+        const auto mine=niches;
+        a("seed",seed); a("regionM",regionM); a("ecoCellM",ecoCellM); a("niches",niches);
+        if constexpr (A::reading) {
+            if (seed!=seed_) a.fail("the world was built from another seed");
+            else if (regionM!=cfg_.regionM || ecoCellM!=cfg_.ecoCellM) a.fail("the world was built with regions or ecology cells of another size");
+            else if (niches!=mine) a.fail("the world was built with other species");
+        }
+    }
+    // Every field that changes while the world runs, for snapshot(), restore() and saved games
+    // (Save.h: a field's name is for ever, a new one needs a default that suits old saves). New
+    // state goes here and into digest().
     template<class A> void state(A& a) {
-        a(tick_);
-        a.list(players_,[](A& a,Player& p) { a(p.x); a(p.y); a(p.z); a(p.vx); a(p.vz); a(p.crouch); a(p.health); a(p.massKg); a(p.legM); a(p.active); });
-        a.list(commands_,[](A& a,Command& c) { a(c.kind); a(c.order); a(c.reachM); a(c.massKg); a(c.player); });
-        a.map(regions_,[](A& a,Region& r) { a(r.cx); a(r.cz); a(r.herds); });
-        a.map(ledger_,[](A& a,Ledger& l) { a.list(l.herds,[](A& a,Memo& m) { a(m.goneAt); a(m.trust); a(m.fear); a(m.fearAt); }); });
-        a.list(herds_,[](A& a,Herd& h) {
-            a(h.id); a(h.region); a(h.species); a(h.line); a(h.size);
-            a(h.homeX); a(h.homeZ); a(h.wanderM); a(h.fa); a(h.fb); a(h.pa); a(h.pb); a(h.offX); a(h.offZ); a(h.altitude);
-            a(h.tier); a(h.loaded); a(h.goneAt); a(h.trust); a(h.agents); a(h.sparT);
-            a.list(h.roam,[](A& a,crowd::State& st) { a(st.px); a(st.pz); a(st.vx); a(st.vz); });
-            a(h.slotMm); a(h.roamPhase); a(h.alarmTick); a(h.alarmVx); a(h.alarmVz); a(h.alarmUntil);
-            a(h.fear); a(h.fearAt); a(h.ecoOff);
+        a("tick",tick_);
+        a.list("players",players_,[](A& a,Player& p) { a("x",p.x); a("y",p.y); a("z",p.z); a("vx",p.vx); a("vz",p.vz); a("crouch",p.crouch); a("health",p.health); a("massKg",p.massKg); a("legM",p.legM); a("active",p.active); });
+        a.list("commands",commands_,[](A& a,Command& c) { a("kind",c.kind); a("order",c.order); a("reachM",c.reachM); a("massKg",c.massKg); a("player",c.player); });
+        a.map("regions",regions_,[](A& a,Region& r) { a("cx",r.cx); a("cz",r.cz); a("herds",r.herds); });
+        a.map("ledger",ledger_,[](A& a,Ledger& l) { a.list("herds",l.herds,[](A& a,Memo& m) { a("goneAt",m.goneAt); a("trust",m.trust); a("fear",m.fear); a("fearAt",m.fearAt); }); });
+        a.list("herds",herds_,[](A& a,Herd& h) {
+            a("id",h.id); a("region",h.region); a("species",h.species); a("line",h.line); a("size",h.size);
+            a("homeX",h.homeX); a("homeZ",h.homeZ); a("wanderM",h.wanderM); a("fa",h.fa); a("fb",h.fb); a("pa",h.pa); a("pb",h.pb); a("offX",h.offX); a("offZ",h.offZ); a("altitude",h.altitude);
+            a("tier",h.tier); a("loaded",h.loaded); a("goneAt",h.goneAt); a("trust",h.trust); a("agents",h.agents); a("sparT",h.sparT);
+            a.list("roam",h.roam,[](A& a,crowd::State& st) { a("px",st.px); a("pz",st.pz); a("vx",st.vx); a("vz",st.vz); });
+            a("slotMm",h.slotMm); a("roamPhase",h.roamPhase); a("alarmTick",h.alarmTick); a("alarmVx",h.alarmVx); a("alarmVz",h.alarmVz); a("alarmUntil",h.alarmUntil);
+            a("fear",h.fear); a("fearAt",h.fearAt); a("ecoOff",h.ecoOff);
         });
-        a(freeHerds_);
-        a.list(agents_,[](A& a,Agent& g) {
-            a(g.live); a(g.id); a(g.herd); a(g.member); a(g.species); a(g.line);
-            a(g.x); a(g.y); a(g.z); a(g.vx); a(g.vz); a(g.heading); a(g.speed); a(g.phase); a(g.scale);
-            a(g.stamina); a(g.timer); a(g.panic); a(g.tx); a(g.tz); a(g.target); a(g.hunting); a(g.act); a(g.order);
-            a(g.trust); a(g.stayX); a(g.stayZ); a(g.cooldown); a(g.kept); a(g.packKg); a(g.owner); a(g.rider);
-            a(g.male); a(g.young); a(g.leader); a(g.struck); a(g.heel); a(g.mother); a(g.foe); a(g.actT);
-            a(g.motion); a(g.running); a(g.moveT); a(g.grade); a(g.fromX); a(g.fromY); a(g.fromZ); a(g.leapM); a(g.riseM);
+        a("freeHerds",freeHerds_);
+        a.list("agents",agents_,[](A& a,Agent& g) {
+            a("live",g.live); a("id",g.id); a("herd",g.herd); a("member",g.member); a("species",g.species); a("line",g.line);
+            a("x",g.x); a("y",g.y); a("z",g.z); a("vx",g.vx); a("vz",g.vz); a("heading",g.heading); a("speed",g.speed); a("phase",g.phase); a("scale",g.scale);
+            a("stamina",g.stamina); a("timer",g.timer); a("panic",g.panic); a("tx",g.tx); a("tz",g.tz); a("target",g.target); a("hunting",g.hunting); a("act",g.act); a("order",g.order);
+            a("trust",g.trust); a("stayX",g.stayX); a("stayZ",g.stayZ); a("cooldown",g.cooldown); a("kept",g.kept); a("packKg",g.packKg); a("owner",g.owner); a("rider",g.rider);
+            a("male",g.male); a("young",g.young); a("leader",g.leader); a("struck",g.struck); a("heel",g.heel); a("mother",g.mother); a("foe",g.foe); a("actT",g.actT);
+            a("motion",g.motion); a("running",g.running); a("moveT",g.moveT); a("grade",g.grade); a("fromX",g.fromX); a("fromY",g.fromY); a("fromZ",g.fromZ); a("leapM",g.leapM); a("riseM",g.riseM);
         });
-        a(freeAgents_);
-        a(companions_);
-        stock_.io(a);
-        a.list(harvest_,[](A& a,husbandry::Harvest& h) { a(h.kills); a(h.total); });
-        a.map(marks_,[](A& a,std::vector<Mark>& v) { a.list(v,[](A& a,Mark& m) { a(m.x); a(m.z); a(m.amount); a(m.at); a(m.predator); }); });
-        eco_.io(a);
-        a(ecoAcc_);
-        a(flood_);
-        for (I* v:{&stats_.generated,&stats_.unloaded,&stats_.promoted,&stats_.demoted,&stats_.kills,&stats_.preyed,&stats_.tamed,
-                   &stats_.bites,&stats_.alarms,&stats_.displays,&stats_.defended,&stats_.charges,&stats_.births,
-                   &stats_.leaps,&stats_.climbs,&stats_.digs}) a(*v);
+        a("freeAgents",freeAgents_);
+        a("companions",companions_);
+        a("stock",stock_);
+        a.list("harvest",harvest_,[](A& a,husbandry::Harvest& h) { a("kills",h.kills); a("total",h.total); });
+        a.map("marks",marks_,[](A& a,std::vector<Mark>& v) { a.list("marks",v,[](A& a,Mark& m) { a("x",m.x); a("z",m.z); a("amount",m.amount); a("at",m.at); a("predator",m.predator); }); });
+        a("ecology",eco_);
+        a("ecoAcc",ecoAcc_);
+        a("flood",flood_);
+        auto& s=stats_;
+        a("generated",s.generated); a("unloaded",s.unloaded); a("promoted",s.promoted); a("demoted",s.demoted); a("kills",s.kills);
+        a("preyed",s.preyed); a("tamed",s.tamed); a("bites",s.bites); a("alarms",s.alarms); a("displays",s.displays);
+        a("defended",s.defended); a("charges",s.charges); a("births",s.births); a("leaps",s.leaps); a("climbs",s.climbs); a("digs",s.digs);
     }
 
     struct Herd {

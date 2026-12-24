@@ -14,6 +14,7 @@ Labels:
 | Page | What it covers |
 |---|---|
 | [guide.md](guide.md) | install, first call, what to read from a planet, meshes, determinism, troubleshooting |
+| [package.md](package.md) | the light SDK: 6 MB for a game instead of the whole repository, how to get, update and pack it |
 | [tutorials/](tutorials/README.md) | eight runnable steps, from the first `world` call to sapient species; CTest runs every one |
 | [api.md](api.md) | versions, stability, schema pins, migrations; the contract checked by CTest |
 | [CHANGELOG.md](../CHANGELOG.md) | what changed in each release and what is coming (Unreleased) |
@@ -115,6 +116,7 @@ Labels:
   Run [Platforms](../.github/workflows/platforms.yml) manually to compare deterministic outputs byte for byte
   across Linux GCC, macOS AppleClang and Windows MSVC.
 - Damaged saves, network messages and world codes, the search for memory errors, the iPhone simulator: [hostile-bytes.md](hostile-bytes.md).
+- Saved games that outlive an SDK update, and build ids: `src/Save.h`, `src/Build.h` ([saves.md](saves.md)).
 - Lockstep multiplayer: `src/Sync.h` keeps every peer's living world in step by exchanging only player inputs per
   tick, never animals; the transport stays with the game ([multiplayer.md](multiplayer.md) *RU*).
 - Rule for new living-world code: call `dmath::` from `src/DetMath.h` for trigonometry, `exp` and `hypot`, not `std::`.

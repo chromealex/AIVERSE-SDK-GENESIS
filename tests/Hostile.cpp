@@ -6,6 +6,8 @@
 //   snapshots   a living world with its realm and quest journal is written, then cut short, flipped and
 //               overwritten with awkward numbers. restore() either refuses the bytes, or gives a
 //               world that can be stepped, drawn, described and written again.
+//   saves       a saved game (src/Save.h) damaged with its checksum made right again: load() either
+//               takes it or leaves the running game as it was.
 //   messages    tickets, inputs and digests of random and damaged bytes; lockstep and rollback
 //               fed with them keep their tick; join() with a damaged snapshot leaves the world
 //               as it was.
@@ -16,6 +18,7 @@
 #include "Planet.h"
 #include "RealmSetup.h"
 #include "Quest.h"
+#include "Save.h"
 #include "Sync.h"
 #include "../studio/Catalog.h"
 #include <cmath>
@@ -150,6 +153,43 @@ template<class Restore,class Snap,class Run> Tally batter(const char* what,const
     return n;
 }
 
+// Saved games: the structure and every number of the file, past the checksum.
+void saves(Land& l,Rng& r,int rounds) {
+    save::Info info;
+    info.reply="reply"; info.game["name"]="slot";
+    save::Writer w(info);
+    w.add("play",l.play());
+    const auto good=w.finish();
+    constexpr std::size_t head=28;   // name, format, length, sum (Save.h)
+    CHECK(save::File::read(good) && good.size()>head);
+    const Bytes body(good.begin()+std::ptrdiff_t(head),good.end());
+    int unread=0, refused=0, taken=0;
+    for (int k=0;k<rounds;++k) {
+        const auto seed=r.s;
+        if (std::getenv("GENESIS_HOSTILE_TRACE")) { std::printf("save round %d seed %llu\n",k,(unsigned long long)seed); std::fflush(stdout); }
+        const auto bad=damage(body,r);
+        Bytes b(good.begin(),good.begin()+std::ptrdiff_t(head));
+        b.insert(b.end(),bad.begin(),bad.end());
+        const std::uint64_t size=bad.size(), sum=save::detail::sum(bad.data(),bad.size());
+        for (std::size_t i=0;i<8;++i) { b[12+i]=std::uint8_t(size>>(8*i)); b[20+i]=std::uint8_t(sum>>(8*i)); }
+        auto f=save::File::read(b);
+        if (!f) { ++unread; continue; }
+        const auto before=l.play().snapshot();
+        std::string why;
+        if (!f->load("play",l.play(),&why)) {
+            ++refused;
+            if (why.empty() || l.play().snapshot()!=before) throw std::runtime_error("a refused save changed the game, seed "+std::to_string(seed));
+            continue;
+        }
+        ++taken;
+        use(l); l.step(40); use(l);
+        CHECK(l.w->valid() && l.setup.realm->valid() && l.q->valid(*l.setup.realm));
+    }
+    auto f=save::File::read(good);
+    CHECK(f && f->load("play",l.play()) && refused>0);
+    std::printf("  saves  %zu bytes: %d damaged files, %d unreadable, %d refused, %d taken and played on\n",good.size(),rounds,unread,refused,taken);
+}
+
 void snapshots(const netplay::Planet& planet,const sync::Ticket& t,Rng& r,int rounds) {
     auto l=build(planet,t);
     live(l,t);
@@ -177,6 +217,8 @@ void snapshots(const netplay::Planet& planet,const sync::Ticket& t,Rng& r,int ro
         use(l); l.step(40); use(l);
     }
     std::printf("  people, weather, fire and journal: %d damaged copies, %d taken and played on\n",rounds,taken);
+    CHECK(l.play().restore(whole));
+    saves(l,r,rounds);
 }
 
 // ---------------------------------------------------------------- messages

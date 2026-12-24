@@ -253,8 +253,8 @@ public:
 
     // Snapshot fields (Snapshot.h): births and animals; the seed comes from the world.
     template<class A> void io(A& a) {
-        a(births_);
-        a.list(animals_,[](A& a,Animal& k) { a(k.id); a(k.species); a(k.genes); a(k.temper); a(k.female); a(k.generation); a(k.mother); a(k.father); });
+        a("births",births_);
+        a.list("animals",animals_,[](A& a,Animal& k) { a("id",k.id); a("species",k.species); a("genes",k.genes); a("temper",k.temper); a("female",k.female); a("generation",k.generation); a("mother",k.mother); a("father",k.father); });
     }
 
     // Whether read state can be used (Valid.h); species: how many the world has.

@@ -32,6 +32,11 @@ def wooded(id, name, km, phase, mass, radius, tilt, leaf, bright, rain, vistas, 
     return {"id": id, "name": name, "km": km, "phase": phase, "mass": mass, "radius": radius, "tilt": tilt, "leaf": leaf, "bright": bright, "rain": rain, "vistas": vistas, "air": air}
 
 
+def sandy(id, name, au, mass, radius, day, tilt, soil, rock_, sand, colour, bright, share, ridger, **air):
+    """A dry world under one sea of sand (share of its face). ridger: rings of open sand where the giant swims (examples/planet/Ridger.h, tests/Ridger.cpp looks at the ground there)."""
+    return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air, "dunes": {"day": day, "tilt": tilt, "soil": soil, "rock": rock_, "sand": sand, "bright": bright, "share": share, "ridger": ridger}}
+
+
 def rock(id, name, au, mass, radius, colour, **air):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air}
 
@@ -39,6 +44,9 @@ def rock(id, name, au, mass, radius, colour, **air):
 def gas(id, name, au, mass, radius, colour):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "gas": True}
 
+
+# Where the ridger of Zyb lives: latitude and longitude of the middle of each ring; the button leads to the first.
+RINGS = [[-27.018, 43.775], [-16.399, 32.584], [-26.455, -16.28], [-22.758, -23.775], [-3.057, -141.117], [0.253, -6.546], [-13.317, -123.049], [-10.308, -67.406], [-22.5, -179.264], [-24.872, 15.49]]
 
 SYSTEMS = [
     (star("life-aera-star", "Aera's star", 4900, .78, .81, .34, 6, 262, 31, 410), [
@@ -79,6 +87,10 @@ SYSTEMS = [
         {**rock("life-tish", "Tish", .725, .55, .93, "#8d8a4a", pressurePa=150000, oxygenPpm=225000, carbonDioxidePpm=2500, oceanPermille=380), "day": 27, "tilt": 6, "bright": .2,
          "woods": {"leaf": (.058, .060, .012), "rain": 1900, "vistas": "valley,loops,towers", "small": True}},
         rock("life-tish-d", "Tish d", 1.5, .2, .62, "#a7988a"), gas("life-tish-e", "Tish e", 3.6, 64, 8.3, "#8fb0b8")]),
+    (star("life-zyb-star", "Zyb's star", 5350, .9, .87, .56, 7, 283, -37, 290), [
+        rock("life-zyb-b", "Zyb b", .27, .5, .82, "#8f6f5c"),
+        sandy("life-zyb", "Zyb", .78, .16, .66, 27, 14, (.300, .150, .078), (.150, .098, .070), (.500, .292, .150), "#c98e58", .28, .72, RINGS, pressurePa=110000, oxygenPpm=190000, carbonDioxidePpm=30000, oceanPermille=2),
+        gas("life-zyb-d", "Zyb d", 2.3, 80, 9.1, "#cdb48f"), gas("life-zyb-e", "Zyb e", 6.4, 16, 4.0, "#86a4bd")]),
 ]
 
 
@@ -131,6 +143,13 @@ def main():
                     o["animals"] = True      # the scene makes animals only for those in fauna.json and those that ask (world.js, settled())
                 else:
                     n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
+                if d := q.get("dunes"):
+                    if n["climate"] != "dry" or n["sea"] != "none":
+                        raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no sea of sand there")
+                    n.update(dayHours=d["day"], tiltDeg=d["tilt"], locked=False, vistas="buttes,canyon,hoodoos", craters=.1)
+                    n["ground"].update({k: d[k] for k in ("soil", "rock", "sand")})
+                    n["make"]["env"][10:12] = d["tilt"] * 10, d["day"]
+                    n["make"]["sandSea"], o["bright"], o["ridger"] = d["share"], d["bright"], {"places": d["ridger"]}
                 if "cover" in q:
                     if n["climate"] != "temperate" or n["sea"] != "water":
                         raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no place for what lives there")

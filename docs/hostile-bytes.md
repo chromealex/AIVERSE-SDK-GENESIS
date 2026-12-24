@@ -9,6 +9,7 @@ that is tested, and how to look for memory errors.
 | Bytes | Where they enter | What happens |
 |---|---|---|
 | State of a world, a realm, a quest journal | `World::restore`, `Realm::restore`, `sync::Play::restore` | refused (`false`) when any number is impossible: not finite, further than 1000 km, an index past its list, a species, state or kind that does not exist, a clock from another age |
+| Saved game | `save::File::read`, `File::load` ([saves.md](saves.md)) | refused with a reason by checksum, by structure and by the same impossible numbers; the running game stays as it was |
 | Late join | `Lockstep::join`, `Rollback::join` | the same, and the world and the clock stay as they were before the call |
 | Input or digest of a peer | `Lockstep::receive`, `Rollback::receive` | ignored when it is damaged, comes from an unknown peer or is over `sync::kMaxAhead` (4096) ticks ahead |
 | Commands of a player | `World::command`, `Realm::act` | a command that points at nothing or carries a broken number is dropped, on every peer alike |
@@ -17,7 +18,7 @@ that is tested, and how to look for memory errors.
 | Greeting of `genesis_wild` | `WildNet` | refused when the slot, the density of life or a name is out of range |
 | World code `G1-…` | `studio/Catalog.h` | refused with a reason |
 
-The limits live in one file, `src/Valid.h`. Every part of the state has `valid()`, and `restore()` asks it.
+The limits live in one file, `src/Valid.h`. Every part of the state has `valid()`, and `restore()` asks it, `settle()` too, so saved games pass the same check.
 **New state needs its line in `valid()`**: if you add a field to `io()` or `state()`, say there what values it may hold.
 
 This keeps a game standing. It does not stop cheating: a changed client can still send a possible but unfair command.

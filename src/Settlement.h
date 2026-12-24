@@ -351,13 +351,13 @@ public:
     // Snapshot fields (src/Snapshot.h): the villages and the clocks; mind, environment, config and
     // seed come from the constructor.
     template<class A> void io(A& a) {
-        a(productivity_); a(land_); a(burns_); a(settles_); a(totem_); a(festivalMonth_); a(lastFestivalMonth_); a(stepAt_); a(lastAttack_);
-        a.list(villages_,[](A& a,Village& v) {
-            a(v.id); a(v.parent); a(v.xMm); a(v.zMm); a(v.peopleMilli); a(v.knowledge); a(v.era); a(v.trust); a(v.foodPermille);
-            a(v.foundedMs); a(v.movedMs); a(v.abandoned); a(v.threatened);
-            a.list(v.built,[](A& a,Structure& b) { a(b.kind); a(b.xMm); a(b.zMm); a(b.yawMilliRad); a(b.widthMm); a(b.heightMm); a(b.builtMs); a(b.burnt); });
+        a("productivity",productivity_); a("land",land_); a("burns",burns_); a("settles",settles_); a("totem",totem_); a("festivalMonth",festivalMonth_); a("lastFestivalMonth",lastFestivalMonth_); a("stepAt",stepAt_); a("lastAttack",lastAttack_);
+        a.list("villages",villages_,[](A& a,Village& v) {
+            a("id",v.id); a("parent",v.parent); a("xMm",v.xMm); a("zMm",v.zMm); a("peopleMilli",v.peopleMilli); a("knowledge",v.knowledge); a("era",v.era); a("trust",v.trust); a("foodPermille",v.foodPermille);
+            a("foundedMs",v.foundedMs); a("movedMs",v.movedMs); a("abandoned",v.abandoned); a("threatened",v.threatened);
+            a.list("built",v.built,[](A& a,Structure& b) { a("kind",b.kind); a("xMm",b.xMm); a("zMm",b.zMm); a("yawMilliRad",b.yawMilliRad); a("widthMm",b.widthMm); a("heightMm",b.heightMm); a("builtMs",b.builtMs); a("burnt",b.burnt); });
         });
-        a.list(events_,[](A& a,Event& e) { a(e.kind); a(e.village); a(e.xMm); a(e.zMm); a(e.value); });
+        a.list("events",events_,[](A& a,Event& e) { a("kind",e.kind); a("village",e.village); a("xMm",e.xMm); a("zMm",e.zMm); a("value",e.value); });
     }
 
     // Whether read state can be used (Valid.h); ms: the people's clock advance() is called with.

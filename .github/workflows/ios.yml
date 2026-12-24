@@ -20,8 +20,8 @@ jobs:
     timeout-minutes: 60
     env:
       AIVERSE_ROOT: ${{ github.workspace }}/aiverse
-      TARGETS: bodyplan0 biomes0 living0 sync0 realm0 quest0 hostile0 bodyplan1 biomes1 living1 sync1 realm1 quest1 hostile1
-      TESTS: ^(bodyplan|biomes|living|sync|realm|quest|hostile)_[01]$
+      TARGETS: bodyplan0 biomes0 living0 sync0 realm0 quest0 save0 hostile0 bodyplan1 biomes1 living1 sync1 realm1 quest1 save1 hostile1
+      TESTS: ^(bodyplan|biomes|living|sync|realm|quest|save|hostile)_[01]$
     steps:
       - uses: actions/checkout@v4
         with:

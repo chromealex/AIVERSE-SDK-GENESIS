@@ -14,10 +14,13 @@ flocks, schools and swarms, a meadow and a forest of its own plants, under the s
 ## Start a game from it
 
 ```sh
-cp -r templates/planet-game ~/my-planet && cd ~/my-planet
-git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+# the light SDK, 6 MB (docs/package.md)
+git clone --depth 1 --filter=blob:none --no-checkout https://github.com/chromealex/AIVERSE-SDK-GENESIS.git genesis
+git -C genesis show HEAD:tools/package/sdk.txt | git -C genesis sparse-checkout set --no-cone --stdin
+git -C genesis checkout
+cp -r genesis/templates/planet-game my-planet && mkdir my-planet/plugins && mv genesis my-planet/plugins/ && cd my-planet
 git clone --filter=blob:none https://github.com/chromealex/AIVERSE.git aiverse        # 1-2 GB; the full history is 3.6 GB
-git -C aiverse checkout "$(grep -oE '[0-9a-f]{40}' plugins/genesis/AGENTS.md | head -1)"   # the engine GENESIS is tested with
+git -C aiverse checkout "$(grep -oE '[0-9a-f]{40}' plugins/genesis/src/Api.h | head -1)"   # the engine GENESIS is tested with
 export AIVERSE_ROOT="$PWD/aiverse"
 ./run.sh                                         # Earth
 ./run.sh '{"planet":"kepler-452b"}'              # a real exoplanet from the catalogue

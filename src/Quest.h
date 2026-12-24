@@ -230,11 +230,11 @@ public:
 
     // Snapshot fields (Snapshot.h); config, seed and the species come from the constructor.
     template<class A> void io(A& a) {
-        a(ms_); a(renown_); a(nextTask_); a(seen_); a(goalMs_); a(chronicleRead_);
-        a.list(journal_,[](A& a,Entry& e) { a(e.species); a(e.niche); a(e.name); a(e.known); a(e.firstMs); a(e.closeMs); a(e.mostSeen); a(e.sightings); });
-        a.list(tasks_,[](A& a,Task& t) {
-            a(t.id); a(t.village); a(t.kind); a(t.state); a(t.species); a(t.need); a(t.base); a(t.have); a(t.xMm); a(t.zMm);
-            a(t.postedMs); a(t.deadlineMs); a(t.doneMs); a(t.text);
+        a("ms",ms_); a("renown",renown_); a("nextTask",nextTask_); a("seen",seen_); a("goalMs",goalMs_); a("chronicleRead",chronicleRead_);
+        a.list("journal",journal_,[](A& a,Entry& e) { a("species",e.species); a("niche",e.niche); a("name",e.name); a("known",e.known); a("firstMs",e.firstMs); a("closeMs",e.closeMs); a("mostSeen",e.mostSeen); a("sightings",e.sightings); });
+        a.list("tasks",tasks_,[](A& a,Task& t) {
+            a("id",t.id); a("village",t.village); a("kind",t.kind); a("state",t.state); a("species",t.species); a("need",t.need); a("base",t.base); a("have",t.have); a("xMm",t.xMm); a("zMm",t.zMm);
+            a("postedMs",t.postedMs); a("deadlineMs",t.deadlineMs); a("doneMs",t.doneMs); a("text",t.text);
         });
     }
 
@@ -566,6 +566,9 @@ struct Play {
         quests.takeEvents();
         return a.ok && a.at==b.size() && quests.valid(realm);
     }
+    // The realm and the quests by names, for saved games (Save.h); loading ends with settle().
+    template<class A> void io(A& a) { a("realm",realm); a("quests",quests); }
+    bool settle() { quests.takeEvents(); return realm.settle() && quests.valid(realm); }
 };
 
 } // namespace aiverse::genesis::quest

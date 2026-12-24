@@ -1181,7 +1181,10 @@ public:
         for (int l=0;l<=kFinest;++l) {
             const double k=std::ldexp(1.0,l), x=std::clamp(std::floor(a*k),0.0,k-1), y=std::clamp(std::floor(b*k),0.0,k-1); const auto i=nodes.find({body,face,l,int(x),int(y)}); if (i==nodes.end()) return false;
             const Node& n=i->second; const double u=std::clamp(a*k-x,0.0,1.0), v=std::clamp(b*k-y,0.0,1.0); if (!n.ready || n.shown!=last->second.first || !(n.parts>>((u>=.5)+2*(v>=.5))&1)) continue;
-            double h=0; return !n.draft && through(n,u,v,dir,last->second.second,radius,h) && n.tile.side(radius)/kMesh<=std::max(8.,std::fabs(height-h)*.05);
+            // A tile that has just come still stands where the guess before it stood, and is on its way down.
+            const int p=std::min(int(u*kMesh),kMesh-1), q=std::min(int(v*kMesh),kMesh-1); double left=std::fabs(n.raised);
+            for (int c=0;c<4;++c) left=std::max(left,std::fabs(n.raised+n.knots[std::size_t((q+(c>>1))*(kMesh+1)+p+(c&1))].was*double(n.fade)));
+            double h=0; return !n.draft && left<.2 && through(n,u,v,dir,last->second.second,radius,h) && n.tile.side(radius)/kMesh<=std::max(8.,std::fabs(height-h)*.05);
         }
         return false;
     }

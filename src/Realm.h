@@ -289,6 +289,9 @@ public:
                 q.cells<0 || !v::whole(q.levelPermille) || !v::whole(q.atMs,v::kMs)) return false;
         return true;
     }
+    // The world and the realm by names, for saved games (Save.h); loading ends with settle().
+    template<class A> void io(A& a) { a("world",w_); state(a); }
+    bool settle() { events_.clear(); worldEvents_.clear(); return w_.settle() && valid(); }
 
     const std::map<std::uint64_t,Ledger>& ledger() const { return ledger_; }
     const Ledger* ledgerAt(float x,float z) const {
@@ -607,16 +610,18 @@ public:
 
 private:
     template<class A> void state(A& a) {
-        sky_.io(a); fire_.io(a); folk_.io(a); lore_.io(a);
-        a(grazersKept_); a(founded_); a(droughtOn_); a(floodOn_); a(nameIndex_);
-        a(ms_); a(historyMs_); a(damage_); a(lastSurvey_); a(lastDroughtStep_);
-        a.list(actions_,[](A& a,Action& x) { a(x.kind); a(x.player); a(x.x); a(x.z); a(x.radiusM); });
-        a.map(ledger_,[](A& a,Ledger& l) {
-            for (I* v:{&l.killedGrazers,&l.killedPredators,&l.killedOther,&l.playerFires,&l.naturalFires,&l.villageFires,&l.burntM2,&l.planted,
-                       &l.tamed,&l.villageHunt,&l.droughtSteps,&l.floodSteps,&l.lastV,&l.lastG,&l.lastP}) a(*v);
-            a(l.flags);
+        a("weather",sky_); a("fire",fire_); a("people",folk_); a("culture",lore_);
+        a("grazersKept",grazersKept_); a("founded",founded_); a("droughtOn",droughtOn_); a("floodOn",floodOn_); a("nameIndex",nameIndex_);
+        a("ms",ms_); a("historyMs",historyMs_); a("damage",damage_); a("lastSurvey",lastSurvey_); a("lastDroughtStep",lastDroughtStep_);
+        a.list("actions",actions_,[](A& a,Action& x) { a("kind",x.kind); a("player",x.player); a("x",x.x); a("z",x.z); a("radiusM",x.radiusM); });
+        a.map("ledger",ledger_,[](A& a,Ledger& l) {
+            a("killedGrazers",l.killedGrazers); a("killedPredators",l.killedPredators); a("killedOther",l.killedOther);
+            a("playerFires",l.playerFires); a("naturalFires",l.naturalFires); a("villageFires",l.villageFires);
+            a("burntM2",l.burntM2); a("planted",l.planted); a("tamed",l.tamed); a("villageHunt",l.villageHunt);
+            a("droughtSteps",l.droughtSteps); a("floodSteps",l.floodSteps); a("lastV",l.lastV); a("lastG",l.lastG); a("lastP",l.lastP);
+            a("flags",l.flags);
         });
-        a.list(chronicle_,[](A& a,Consequence& q) { a(q.change); a(q.cause); a(q.x); a(q.z); a(q.cells); a(q.levelPermille); a(q.atMs); a(q.text); });
+        a.list("chronicle",chronicle_,[](A& a,Consequence& q) { a("change",q.change); a("cause",q.cause); a("x",q.x); a("z",q.z); a("cells",q.cells); a("levelPermille",q.levelPermille); a("atMs",q.atMs); a("text",q.text); });
     }
 
     living::World& w_;

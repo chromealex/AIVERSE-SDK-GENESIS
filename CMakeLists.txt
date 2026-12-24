@@ -32,6 +32,10 @@ if(GENESIS_SANITIZE AND NOT MSVC)
   add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g1)
   add_link_options(-fsanitize=address,undefined)
 endif()
+# The id of this build of the SDK (src/Build.h).
+include(cmake/GenesisBuild.cmake)
+genesis_build_stamp("${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/genesis-build")
+include_directories("${CMAKE_BINARY_DIR}/genesis-build")
 # Compile only engine owners used by the headless harness. The actual plugin
 # uses the host's engine and has no dependency on the exporter or this harness.
 foreach(mode IN ITEMS 0 1)
@@ -64,10 +68,13 @@ add_test(NAME world_animal_lods COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/world_lod.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
 add_test(NAME macro_skin COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/macro/skin.py" --check)
 add_test(NAME landmarks_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/landmarks_data.py")
-# Which file is the SDK and which the noncommercial site and scene (LICENSE, LICENSE.map).
 # No text in the C++ longer than MSVC takes in one piece.
 add_test(NAME long_strings COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/long_strings.py")
+# Which file is the SDK and which the noncommercial site and scene (LICENSE, LICENSE.map).
 add_test(NAME licences COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/licences.py")
+# The light SDK for games (tools/package, docs/package.md), packed from the last commit.
+add_test(NAME sdk_package COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/package.py" "${AIVERSE_ROOT}")
+set_tests_properties(sdk_package PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME catalog COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/catalog.py")
 add_test(NAME six_planets COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/six_planets.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
@@ -147,6 +154,8 @@ list(APPEND files Atlas.h)
 # Can the finished body live on its planet: bones, muscles, flight, heat, stance (docs/mechanics.md).
 list(APPEND files Mechanics.h)
 list(APPEND files AtlasPick.h)
+# Saved games that outlive a build, and the id of a build (docs/saves.md).
+list(APPEND files Save.h Build.h)
 # How far each trait follows from the planet: ensemble, null models, labels (docs/evidence.md).
 list(APPEND files Ensemble.h Evidence.h)
 list(APPEND files AtlasId.h)
@@ -362,6 +371,11 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_imagine tests/PlanetImagine.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_imagine PRIVATE Threads::Threads)
+    # Where a giant swims through the sand of an invented planet (docs/alien-systems.md): its way, and the ground under each of its places.
+    add_executable(planet_ridger tests/Ridger.cpp $<TARGET_OBJECTS:planet_open>)
+    target_include_directories(planet_ridger PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_ridger PRIVATE Threads::Threads)
+    add_test(NAME planet_ridger COMMAND planet_ridger "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     # Where a giant swims through the sand of a planet of a film (docs/film-planets.md): its way, and the ground under each of its places.
     add_executable(planet_sandworm tests/SandWorm.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_sandworm PRIVATE "${CMAKE_SOURCE_DIR}/src")
@@ -638,6 +652,13 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(hostile${mode} PRIVATE ws2_32)
   endif()
   add_test(NAME hostile_${mode} COMMAND hostile${mode} 400)
+endforeach()
+# Saved games (src/Save.h): the saves of older builds in tests/data/saves still load.
+foreach(mode IN ITEMS 0 1)
+  add_executable(save${mode} tests/Save.cpp)
+  target_include_directories(save${mode} PRIVATE examples/scene)
+  target_link_libraries(save${mode} PRIVATE genesis_package${mode})
+  add_test(NAME save_${mode} COMMAND save${mode} "${CMAKE_SOURCE_DIR}/tests/data/saves" "${CMAKE_BINARY_DIR}/save-${mode}")
 endforeach()
 # Socket demo (examples/netplay): two processes, one world over TCP on 127.0.0.1.
 foreach(mode IN ITEMS 0 1)

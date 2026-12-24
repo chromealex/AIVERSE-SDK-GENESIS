@@ -47,7 +47,8 @@ public:
     // Earlier hosts regenerate different herds when a region streams in.
     // genesis-wild-5: clients say hello with a spare port (host migration).
     // genesis-wild-6: a locked planet's default place is its day side (atlaspick::placeLatitude).
-    static std::string version() { return "genesis-wild-6"; }
+    // The build of the SDK is part of it: windows of different days do not play together.
+    static std::string version() { return "genesis-wild-6 "+save::build(); }
     // What every player's world is built from besides the ticket: density, simulation tier, slots,
     // mode, and the realm (weather, fire, villages: on/off, latitude in tenths of a degree, minds).
     struct Settings {

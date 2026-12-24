@@ -9,7 +9,8 @@
 //   a(text);              std::string
 // Out appends little-endian bytes; In reads them back and turns ok off on any mismatch
 // (short input, absurd length). Floats are stored bit for bit. The bytes are only meant
-// for the same build on any OS (the session ticket carries the version).
+// for the same build on any OS (the session ticket carries the version). Saved games use the
+// same field lists with names, which are ignored here: a("name",x), see Save.h.
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -27,7 +28,7 @@ using Bytes=std::vector<std::uint8_t>;
 template<class T> inline constexpr bool scalar=std::is_arithmetic_v<T> || std::is_enum_v<T>;
 
 struct Out {
-    static constexpr bool reading=false;
+    static constexpr bool reading=false, named=false;
     Bytes b;
     bool ok=true;
 
@@ -46,7 +47,7 @@ struct Out {
 
     template<class T> void operator()(const T& v) {
         if constexpr (scalar<T>) raw(v);
-        else v.io(*this);
+        else const_cast<T&>(v).io(*this);
     }
     template<class T,std::size_t N> void operator()(const std::array<T,N>& v) { for (const auto& x:v) (*this)(x); }
     template<class T> void operator()(const std::vector<T>& v) { size(v.size()); for (const auto& x:v) (*this)(x); }
@@ -69,10 +70,13 @@ struct Out {
         size(m.size());
         for (const auto& [k,v]:m) { raw(k); fn(*this,const_cast<V&>(v)); }
     }
+    template<class T> void operator()(const char*,const T& v) { (*this)(v); }
+    template<class T,class F> void list(const char*,const std::vector<T>& v,F&& fn) { list(v,fn); }
+    template<class M,class F> void map(const char*,const M& m,F&& fn) { map(m,fn); }
 };
 
 struct In {
-    static constexpr bool reading=true;
+    static constexpr bool reading=true, named=false;
     const Bytes& b;
     std::size_t at=0;
     bool ok=true;
@@ -137,6 +141,9 @@ struct In {
             fn(*this,m[k]);
         }
     }
+    template<class T> void operator()(const char*,T& v) { (*this)(v); }
+    template<class T,class F> void list(const char*,std::vector<T>& v,F&& fn) { list(v,fn); }
+    template<class M,class F> void map(const char*,M& m,F&& fn) { map(m,fn); }
 };
 
 } // namespace aiverse::genesis::snap
