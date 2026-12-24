@@ -208,7 +208,7 @@ const live=document.createElement('canvas');sky.append(live);
 // The browser took the picture away, as phones do when memory runs out: the still planet comes back and the viewer opens the
 // page again, lighter. If that is not enough either, it stays, with a word about it.
 sky.addEventListener('webglcontextlost',e=>{if(!e.target.isConnected||e.target!==live)return;sky.classList.remove('on');if(now&&now.still){delete still.dataset.square;still.src=now.still;lay();still.hidden=false;}
-  const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');setTimeout(()=>{if(live.isConnected&&!sky.classList.contains('on'))halt(t.replace(/^[^:：]*[:：]\s*/,'').replace(/^./,c=>c.toUpperCase()));},2400);},true);
+  const said=e.statusMessage||'';setTimeout(()=>{if(live.isConnected&&!sky.classList.contains('on'))halt(said,true);},2400);},true);
 // The engine listens to the keys of the whole window before anybody else and forbids what the browser does with each of them: no letter came into
 // a search field, no Tab moved on, no Cmd+R opened the page anew. These keys are not its own: its ban does not count, those of the page do.
 {const own=e=>{const t=e.target,typing=t.closest&&t.closest('input,textarea,select,[contenteditable]');return typing||e.metaKey||e.ctrlKey||e.altKey||/^(Tab|F\d+)$/.test(e.key)||(e.key==='Enter'||e.key===' '&&!document.pointerLockElement)&&t.closest&&t.closest('button,a,summary');};
@@ -339,8 +339,8 @@ let chart=null;const plot=()=>need('galaxy.js').then(()=>{chart=chart||window.Ge
 const sited=w=>{const on=w.set!=='mine'&&!w.invented;$('#galaxy').hidden=!on;if(on)plot();};      // an invented world has no place in the Galaxy
 function glance(){if(!scene||flat(now))return;if(scene.state().galaxy>.5)scene.home();else scene.view.go({distance:1.2e21,fly:true});}
 // The scene did not start or has stopped: say so and why, never swap the viewer in silence. The reason stays in localStorage, 'genesis-scene-error'.
-function halt(e){
-  GENESIS_HALT(e,document.createElement('canvas').getContext('webgl2')?'':T('Живой вид не запустился: нужен браузер с WebGL 2.'));
+function halt(e,lost){
+  GENESIS_HALT(e,scene||lost?'':T('Живой вид не запустился'),false,lost);
 }
 // One scene: the camera flies from where it is, nothing is swapped. The name of the body in the scene is the world's id.
 // The first picture is a photograph of the world in its place: it stays until the scene behind it has most of its detail, or a hand or another choice wants the scene itself.
@@ -474,7 +474,7 @@ const draw={
     g.lineCap='round';g.lineWidth=5;g.globalAlpha=.28;g.strokeStyle=q;g.beginPath();g.moveTo(6,y);g.lineTo(W-6,y);g.stroke();g.globalAlpha=1;
     const a=pos(w.minC??w.meanC),b=pos(w.maxC??w.meanC),m=pos(w.meanC);g.lineWidth=11;g.beginPath();g.moveTo(a,y);g.lineTo(b,y);g.stroke();
     g.fillStyle='#fff';g.beginPath();g.arc(m,y,8,0,7);g.fill();g.fillStyle='#a9b4cf';g.textAlign='center';
-    for(const [c,t] of [[0,T('лёд тает')],[100,T('вода кипит')]]){const x=pos(c);g.fillRect(x-.5,y-14,1,28);g.textAlign=c?'left':'right';g.fillText(t,x+(c?-26:26),Math.min(y+30,H-4));}
+    const lean=Math.min(26,(pos(100)-pos(0))/2-6);for(const [c,t] of [[0,T('лёд тает')],[100,T('вода кипит')]]){const x=pos(c);g.fillRect(x-.5,y-14,1,28);g.textAlign=c?'left':'right';g.fillText(t,x+(c?-lean:lean),Math.min(y+30,H-4));}
     if(w.minC!=null&&b-a>24){g.fillStyle='#fff';g.textAlign='right';g.fillText(fmt(w.minC)+'°',Math.max(30,a-2),y-14);g.textAlign='left';g.fillText(fmt(w.maxC)+'°',Math.min(W-34,b+2),y-14);
       const l=T('холоднее всего'),m=T('жарче всего'),n=g.measureText(l).width;g.fillStyle='#a9b4cf';if(n<b-8&&H>84){g.textAlign='right';g.fillText(l,Math.max(n,a-2),y-29);g.textAlign='left';g.fillText(m,Math.min(W-g.measureText(m).width,b+2),y-29);}}},
   air(w){const p=pen('i-air');if(!p)return;const {g,w:W,h:H}=p,r=Math.min(H*.42,W*.22),x=r+6,y=H/2,l=clamp(4+4*Math.log10(1+(w.pressurePa||0)/1000),2,r*.8);

@@ -1,5 +1,4 @@
-8d651e2c2c343a3f02f6518157036c9215e3cbea
+f17d107ee9c0d8fb019782446ee42165d454f96a
 engine a3955cf21e4e62e851ed090d7ddd21206fdf5086
-In main. own-system/model.tgz stays as it is: its sources did not change since 6648b23c.
-New since 59f1ce1b: floating islands and light from orbit of Pandora, flights to every star of a system, white dwarf of Sirius stays small, eclipse of M6-117, no white trunks in hot woods, faster after Tatooine, wall of Mann in the bench. Page and scene go together (films.js, scene.js, nest.js, dictionaries, pictures).
-Tests: scene and site tests 124/124 on this commit; full CTest 374/374 on 4384468c, src/ is the same. Shaders 277, none bad. Mars, ISS, Hubble, Pandora, its islands, Yavin 4 opened in the cloud.
+8d651e2c and nothing but examples/world/Clouds.h: two cloud shaders that Direct3D refused (site fell in Chrome and Edge on Windows). Branch claude/project-thread-1tdkth. own-system/model.tgz stays as it is.
+Checked: shaders of the start, none bad; Earth and Venus opened in the cloud. Scene tests were run on 8d651e2c (124/124), not again: only shader text differs.
