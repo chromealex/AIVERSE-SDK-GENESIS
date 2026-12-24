@@ -1023,6 +1023,10 @@ public:
         for (const Key& k:came_) embrace(k); came_.clear();
         const bool fold=steep_=folds(f.body);
         const double R=f.radius, eye=planet::length(f.eye);
+        // The ground straight under the eye counts as seen even when the eye looks ahead: a walker stands at its height. Out of the picture it stayed
+        // a draft, metres lower than the whole ground around it, and he stood with his eyes under that ground and looked through it. One tile a level.
+        double footA, footB; const int footFace=planet::faceOf(f.eye*(1/eye),footA,footB); footA=(footA+1)/2; footB=(footB+1)/2;
+        const auto feet=[&](int face, int level, int x, int y) { const double k=std::ldexp(1.0,level); return !fold && face==footFace && std::floor(footA*k)==x && std::floor(footB*k)==y; };
         // tall: how much higher or lower than it is known the thing may stand.
         double upright[4]; for (int i=0;i<4;++i) upright[i]=std::fabs(planet::dot(f.turn[0],f.eye)*planes[i].x+planet::dot(f.turn[1],f.eye)*planes[i].y+planet::dot(f.turn[2],f.eye)*planes[i].z)/eye;
         const auto side=[&](Vec c, double reach, double tall=0) {
@@ -1072,7 +1076,7 @@ public:
             if (!afloat(n)) return Ball{n.centre,n.reach};
             const double half=n.tile.side(R)*.75, thick=(n.high+60)*.5; return Ball{planet::normalize(n.centre)*(R+n.high-thick),std::min(n.reach,std::hypot(half,thick+half*half/(2*R)))};
         };
-        const auto aside=[&](const Node& n) { const auto b=ball(n); return !side(b.centre,b.reach*1.05,loose(n)); };
+        const auto aside=[&](const Node& n) { if (feet(n.tile.face,n.tile.level,n.tile.x,n.tile.y)) return false; const auto b=ball(n); return !side(b.centre,b.reach*1.05,loose(n)); };
         const auto behind=[&](const Node& n) { const auto b=ball(n); return skyline.hides(b.centre-f.eye,b.reach,n.high+(n.high-n.low)*.1+1+loose(n)); };
         // Children from near to far.
         const auto order=[&](const Key& k) {
@@ -1087,6 +1091,7 @@ public:
             Ball b{at(H/2,H/2)}; for (int j=0;j<=H;j+=4) for (int i=0;i<=H;i+=4) b.reach=std::max(b.reach,planet::length(at(i,j)-b.centre)); return b;
         };
         const auto outside=[&](const Key& k, const Node& in) {
+            if (feet(k.face,k.level,k.x,k.y)) return false;
             const planet::Tile t{k.face,k.level,k.x,k.y};
             if (fold) { const auto b=quarter(in,(k.x&1)+2*(k.y&1)); const double half=b.reach*1.25+t.side(R)*.04+1, r=R+floor, top=planet::length(b.centre)+half; return !side(b.centre,half) || planet::length(b.centre-f.eye)-half>std::sqrt(std::max(eye*eye-r*r,0.0))+std::sqrt(std::max(top*top-r*r,0.0)); }
             const double wide=t.side(R), more=(in.high-in.low)*.3+wide*.04+1, half=wide*.75+(in.high-in.low)*.5+more, high=in.high+more+off(in), low=R+floor, top=R+high; const Vec at=t.at(.5,.5)*(R+(in.low+in.high)*.5);
@@ -1222,6 +1227,18 @@ public:
             for (const auto& s:out.tiles) if (fine(*s.node)) { if (s.node->draft) ready=ready && stands(stands,{f.body,s.node->tile.face,s.node->tile.level,s.node->tile.x,s.node->tile.y},*s.node,false); else full=true; }
             // Back to drafts only at another place: the tiles in full under the eye would give way to coarse ones after a look aside.
             if (rough) state=!ready; else if (!full) state=!underfoot(f.body,f.eye,R);
+        }
+        // Whoever stands here stands on the finest tile that is loaded, drawn or not: one that was only guessed ahead may be a draft for good.
+        if (!ahead && !rough && !fold) {
+            Key k{}; Node* deepest=nullptr;
+            for (int l=0;l<=kFinest;++l) {
+                const double q=std::ldexp(1.0,l); const Key at{f.body,footFace,l,int(std::clamp(std::floor(footA*q),0.0,q-1)),int(std::clamp(std::floor(footB*q),0.0,q-1))};
+                const auto i=nodes.find(at); if (i==nodes.end()) break; if (i->second.ready) { deepest=&i->second; k=at; }
+            }
+            if (deepest && deepest->draft && fine(*deepest)) {
+                deepest->seen=now; if (deepest->next) swap(*deepest);
+                else if (std::none_of(wishes.begin(),wishes.end(),[&](const Wish& w) { return w.key==k; })) full(k,*deepest,away(*deepest),false);
+            }
         }
         std::sort(out.tiles.begin(),out.tiles.end(),[&](const Shown& a, const Shown& b) { return planet::length(a.ball.centre-f.eye)-a.ball.reach<planet::length(b.ball.centre-f.eye)-b.ball.reach; });
         // A phone spends as long on the knots of the ground as on its pixels: behind the nearest tiles every second one is enough.
