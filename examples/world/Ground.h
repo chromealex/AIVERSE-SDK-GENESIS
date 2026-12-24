@@ -115,7 +115,7 @@ vec4 cragAbs(vec4 a) { return a.x<0.0?-a:a; }
 // bare: how little of it is overgrown, for a meadow lies whole on a slope where it can hold. h: how far the rock stands out. A scale is worked out only where a pixel can show it, three or four at a time.
 // A trace of snow in the mean is no snow: noise alone must not lift it to white, or slopes of the tropics lie under white rags. The slope of h comes from its gradient and not from the pixel beside: under the lens a pixel is no wider than the last digit of a height, and every such digit was a dash.
 void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,float px,mat3 turn,inout vec3 raw,inout float snow,inout vec3 n) {
-    float steep=1.0-dot(lie,up),foot=smoothstep(0.09,0.20,max(steep,0.7*(1.0-dot(n,up)))),wall=smoothstep(0.20,0.40,max(steep,0.8*(1.0-dot(n,up)))),sheer=0.25+0.75*smoothstep(0.26,0.52,steep);
+    float steep=1.0-dot(lie,up),foot=smoothstep(0.12,0.26,max(steep,0.5*(1.0-dot(n,up)))),wall=smoothstep(0.20,0.40,max(steep,0.8*(1.0-dot(n,up)))),sheer=0.25+0.75*smoothstep(0.26,0.52,steep);
     wall*=mix(bare,1.0,smoothstep(0.34,0.50,steep));
     if(foot<=0.0)return;
     vec4 h=vec4(0.0),slow=cragNoise(at*0.0078125,32)*vec4(1.0,vec3(0.0078125)),bent=slow*0.9,fray=vec4(0.0); float tone=0.0,hold=0.0,a,thick=88.0,far=96.0,last=0.0,grit=0.0; vec3 level=at-rise*z*0.8;      // drawn out down the wall
