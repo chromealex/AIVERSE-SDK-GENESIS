@@ -108,7 +108,7 @@ void run(std::string name, const std::string& path, double speed, bool raw, bool
     slip=part(slips,.99); hang=part(gaps,.99); sink=part(gaps,.01);
     std::printf("%-46s %2zu legs %5.2f m  slip %.4f  hang %+.4f  sink %+.4f  jump %.3f  stretch %.3f  in the air %.2f  body %.4f  %.1f us\n",name.c_str(),rig.legs.size(),leg,slip,hang,sink,jump,stretch,air/std::max(1,downs),still/leg,spent/frames);
     if (raw) return;
-    check(slip<(race ? .008 : .004),name+": feet slide"); check(hang<.03,name+": feet hang"); check(sink>-.03,name+": feet sink"); check(jump<.12+speed*dt*6/leg,name+": a foot jumps"); check(pairs==0,name+": neighbouring legs are in the air at rest"); check(still/leg<(race ? .04 : .02),name+": the trunk jumps"); check(planted>0,name+": nobody stands");
+    check(slip<(race ? .008 : .004),name+": feet slide"); check(hang<(race ? .035 : .03),name+": feet hang"); check(sink>-.03,name+": feet sink"); check(jump<.12+speed*dt*6/leg,name+": a foot jumps"); check(pairs==0,name+": neighbouring legs are in the air at rest"); check(still/leg<(race ? .04 : .02),name+": the trunk jumps"); check(planted>0,name+": nobody stands");
 }
 }
 

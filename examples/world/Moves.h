@@ -53,7 +53,7 @@ private:
             o.mine.assign(m.nodes.size(),0); int top=l.a; for (int p=m.nodes[std::size_t(top)].parent;p>=0;p=m.nodes[std::size_t(p)].parent) { int feet=0; for (const auto& q:walks.legs) for (int a=q.foot;a>=0;a=m.nodes[std::size_t(a)].parent) if (a==p) { ++feet; break; } if (feet>1 || starts(m.nodes[std::size_t(p)].name,"pelvis")) break; top=p; }
             std::vector<int> all{top}; while (!all.empty()) { const int a=all.back(); all.pop_back(); o.mine[std::size_t(a)]=1; for (int c:m.nodes[std::size_t(a)].children) all.push_back(c); } }
         double sweep=0; for (const auto& o:legs) sweep+=o.sweep/double(n); for (auto& o:legs) o.sweep=sweep;      // one speed for all feet
-        const double cycle=std::max(.2,time*(gait==Gait::Hurry ? .62 : gait==Gait::Many ? .55 : gait==Gait::Trot ? .5 : .47));
+        const double cycle=std::max(std::min(.2,time*.6),time*(gait==Gait::Hurry ? .62 : gait==Gait::Many ? .55 : gait==Gait::Trot ? .5 : .47));
         stride=sweep/duty; speed=stride/cycle;
         for (std::size_t i=0;i<n;++i) { const auto& l=walks.legs[i]; const bool fore=l.at.z>(front+rear)/2, right=l.at.x<0; auto& o=legs[i];
             o.begins=gait==Gait::Gallop ? (fore ? .50 : .0)+(right ? .13 : 0) : gait==Gait::Trot ? (fore==right ? .5 : 0) : gait==Gait::Two ? (right ? .5 : 0) : o.lands; }
