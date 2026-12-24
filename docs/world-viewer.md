@@ -47,10 +47,13 @@
 `tools/bench/world_memory.mjs` (адрес или папка сайта, файл для замеров; `--flights`, `--limit`, `--growth`; `--webkit` на Mac
 меряет в движке Safari). Она пишет строку на каждый перелёт, рисует график и заканчивается ошибкой, если предел превышен.
 
-- Телефон получает картинки листвы, достопримечательностей, фасадов и улиц сжатыми (ETC2, `Etc.h`): вчетверо меньше памяти, и через кучу
+- Телефон получает картинки листвы, материалов земли, достопримечательностей, фасадов и улиц сжатыми (ETC2, `Etc.h`): вчетверо меньше памяти, и через кучу
   движка они идут уже сжатыми. Файлы `.etc` лежат рядом с `.webp`, их делает `tools/world/etc.py`; после замены картинки его запускают заново.
 - Карты тела нужны каждому рабочему потоку, поэтому каждый байт карты умножается на 6–10. Файлы разбирает один поток и раздаёт
   остальным: высоты в 16 битах, снимок поверхности как в самом JPEG (яркость каждой точки, оттенок на квадрат 2×2, `Tones` в `Tile.h`).
+- `список={}` не отдаёт память списка, `clear()` тоже: только `drain()` из `Layer.h`.
+- Листва и кора в шаге от глаза (`Closeup.h`) требуют второй копии каждого дерева, в Париже 63 МБ. Телефон её не хранит (`ForestQuality::spare`):
+  когда глаз входит в крону, страница снова открывает файл дерева, а через полминуты после ухода копия уходит.
 - Куча wasm не сжимается. Нельзя даже на миг разворачивать в ней целую картинку: пик остаётся до конца.
 - `Layer::rest(dev, body)` вызывается, когда тело осталось позади: слой отдаёт всё, что нужно только вблизи и придёт снова.
   Грунт так не делает: видимые и грубые плитки не выгружаются ради памяти.
@@ -286,6 +289,12 @@
   повороте и наклоне: яркая середина и мягкий спад к краю без границы (`Torch::cone`). Сила подобрана под грунт, над которым стоит камера
   (`own.soil`, а не облака над ним): у грунта он яркий как днём, с высотой пятно шире и бледнее (`Torch::pale`: на 600 м около 60 % силы, на 3 км 9 %),
   вдаль свет слабеет с квадратом расстояния и в воздухе (`Torch::fade`). С орбиты света нет и планета остаётся тёмной. Кнопка страницы появляется ниже 6 км (`state().near`), у аппарата в тени и у глыб колец.
+- `view.rush(days)` пускает дату сцены: столько земных суток проходит за секунду, `rush(0)` её останавливает. От даты зависит всё: спутники идут
+  вокруг планет, планеты вокруг звёзд, тела вращаются, фазы и затмения сходятся с часом. Выбранный час идёт дальше вместе с настоящей звездой. Камера
+  с орбиты стоит среди звёзд, а поверхность бежит под ней, у самой земли она вращается вместе с землёй (`Course::carry`, переход от 1 до 0,3 радиуса
+  над поверхностью): иначе небо кружилось бы вокруг зрителя. `view.carried` говорит, на сколько градусов долготы она отстала. Дата ждёт, пока камера в
+  перелёте, рядом с аппаратом, среди глыб колец и у чёрной дыры. `view.jd` — дата в картине, `view.rounds()` — самый короткий и самый долгий оборот
+  вокруг тела, на которое смотрят, в сутках.
 - `view.sunOver(lat, lon)` ставит звезду над местом тела, на которое смотрят: сдвигаются только свет и диск. Орбиты, луны и аппараты
   живут в настоящем времени, поэтому подпись Солнца на это время пропадает. `sunOver(null)` или уход к другому телу возвращает всё как было.
 - `view.state()`: `sun` {lat, lon, real} или null у самой звезды, `shadow` (аппарат в тени своего тела), `eye` (место под глазом),
@@ -450,6 +459,9 @@
 - Под камнем мягкое пятно (`kUnder`): закрытый от грунта свет неба. На телах без воздуха его нет, там только тень от звезды.
 - Камень считается сидящим на поверхности шага 1 см, поэтому издалека он может на доли своего размера уходить в сетку грунта.
 - Одна отрисовка на модель и уровень подробности, до 60 за кадр плюс тень. `StonesQuality::phone()` вдвое меньше.
+- Земля под камнями может стать другой: по ссылке на место планета открывается на облегчённых картах, полные приходят позже. Страница
+  тогда зовёт `world_again`, и каждый слой, который ставит что-либо по высоте земли, обязан ответить в `Layer::again`: попросить своё
+  заново. Плитка камней, чья высота не сходится с нарисованным грунтом, не показывается (`Stones::lies`). Тест `world_stones`.
 - Проверка без браузера: `examples/world/stones_check.cpp` рисует кадр с грунтом и тенями в EGL. Тест `planet_scree`.
   Скорость на настоящей видеокарте не измерена.
 
@@ -523,7 +535,9 @@
 - За гигантом во льду тянется открытая вода (`BergLane`): ветер гонит льдины мимо него. `Ground::overSea()` убирает там лёд сразу для верха, низа и доли льда. Без этого белый айсберг на белом льду издали не виден.
 - Как найти место айсберга для карточки: `bergAt(3 или 0, клетка, kBergsOfEarth, широта<0)`, условие то же, что в `Bergs::gather()`. Глубину брать у готовых карт.
 - Альфа `groundMarks` 0 означает плавучее тело. По ней море ведёт преломлённый луч до стенки льда, а не до дна.
-- Низ льдин рисует слой `Floes.h`: сетки растит воркер (`Keel.h`, слой `floes` в `kGrow`), глаз просит их ниже 25 м над морем и видит под водой до 220 м. Зелёный канал `groundMarks` у плавучих тел: насколько стенка смотрит вверх, 0 у низа льда. По нему море должно гасить блики волн.
+- Под водой льдины рисует слой `Floes.h`: сетки растит воркер (`Keel.h`, слой `floes` в `kGrow`), глаз просит их ниже 25 м над морем и видит под водой до 220 м. Зелёный канал `groundMarks` у плавучих тел: насколько стенка смотрит вверх, 0 у низа льда. По нему море должно гасить блики волн.
+- Льдины плитки в `Floes` это замкнутые тела (`Keels`): низ, верх и одна общая линия между ними, на границе плитки стенка. Пока верх брали у `Pack`, а низ у `Floes`, у каждой сетки был свой край, и между ними зияли щели и окна. Как только всё вокруг глаза загружено (`Floes::whole()`), `Pack` под водой не рисует ничего, а над водой рисует только то, что выше неё: подводную часть до высоты глаза 6 м показывает `Floes`. Замкнутость проверяет `planet_ice`.
+- Куски айсберга разной подробности стоят рядом, поэтому рельеф `IcebergShape` на любом шаге один и тот же, мелкий шаг только добавляет мелкое. Номера шумов в `relief()` не должны зависеть от шага: раньше зависели, ручьи талой воды у соседних кусков были разными, и в стене открывались окна. Проверяет `planet_ice`.
 - Под водой айсберги и льдины те же тела на тех же местах. Вода среди полярных льдов прозрачная (`Sea::ice()`, доля льда от 5 %:
   потеря синего .021 на метр луча вместо .27), поэтому стометровый айсберг виден за сто метров. Белый диск в море Уэдделла в октябре
   1986 года был виден до 80 м. Тень льда и столбы света между льдинами вычисляет отдельный проход `Sea.h` поверх воды движка: карта глубин
@@ -668,7 +682,8 @@ view.herds();                                       // стада на карт�
 девять вершин, семь треугольников) вырастают прямо на странице на коже с костями и ходят вместе со зверем. Качать ничего не нужно: цвет
 берётся из картинки шкуры у корня, поэтому пятна и полосы на месте, а голые места (нос, копыта, кожа) узнаются по картинке шероховатости,
 шерсть растёт там, где она не меньше 200 из 255. Куда лежит шерсть и какой она длины на ноге или морде, решает `peltBone` по имени кости,
-длину и ширину пряди вида задаёт `peltOf` по имени файла; кого там нет, тот гол. Вблизи до 28 тысяч прядей на зверя (11 МБ на вид), на второй
+длину и ширину пряди вида задаёт `peltOf` по имени файла; кого там нет, тот гол. У зверей из чисел
+то же сказано в самом файле: имя второго материала `coat ДЛИНА ШИРИНА` (`peltIn`). Вблизи до 28 тысяч прядей на зверя (11 МБ на вид), на второй
 копии вшестеро меньше, дальше ни одной; на телефонах вчетверо меньше и только вблизи. Пряди растут по 200 штук за раз в пределах 3 мс в кадр
 и отдаются вместе с полным телом. Тени они не бросают. Проверка: CTest `world_pelt`; взглянуть без браузера: `tools/world/pelt_look.py`.
 
@@ -959,7 +974,7 @@ Where a coast or a mountain is measured finer than zoom 12 a draft lies metres a
 
 **A tile starts as what was drawn there.** Tiles come from other pieces of the survey than those they replace, so their heights differ by centimetres near the eye and by metres farther out. When a tile takes a place in the picture, `Ground::arrive` measures the way from each of its knots to the ground of the last picture, be that finer, coarser or a draft, and keeps it in `Knot::was`; the vertex shader goes that way back within a second. What is left of it shrinks by the same share at any moment (`Ground::young`): so tiles that came one after another keep together, while by any other law a step stands between them on the way. Where nothing was drawn before, the edge goes with the tile beside it. A whole tile that replaces its own draft does the same in `swap()`. The camera and all who ask `Ground::lie` see the same moving ground. After `choose()` and before drawing call `Ground::settle`, or the card does not hear of it. One exception: in the sea, where the old ground stood over the eye and the new one lies more than 10 m under it, the new one is simply there (`Ground::falls`), or the bed would sweep through the eye. `world_ground` checks that no place goes up or down at once. A diver held to 0.4 m over the bed was knocked by every stone: he may now come to 0.22 m (`Dive::kScrape`) and rises softly.
 
-**A named depth is kept while its bed loads.** The first bed comes from wide pieces and is a guess: 3 m of water over the Great Blue Hole instead of 124, dry land in the Persian Gulf. It used to throw the eye up to the surface for some seconds. `waitForBed()` starts at the depth that was named and calls `Dive::await()`; the bed counts from the moment `Ground::settled` says that the measured one is drawn there, or after 20 s. `world_dive` checks it.
+**A named depth is kept while its bed loads.** The first bed comes from wide pieces and is a guess: 3 m of water over the Great Blue Hole instead of 124, dry land in the Persian Gulf. It used to throw the eye up to the surface for some seconds. `waitForBed()` starts at the depth that was named and calls `Dive::await()`; the bed counts from the moment `Ground::settled` says that the measured one is drawn there and has come to rest (a new tile starts at the height of the guess before it), or after 20 s. `world_dive` checks it.
 
 Downloads wait in three turns (`turnOf` in `ground-worker.js`, `archive` in `world.js`): the ground in the picture, then what stands on it, then what is only being got ready for a turn of the head. Inside a turn the coarse zooms go first. Ground and layers have lanes of their own in the workers, so animals and stones never hold up the relief. The pieces of the open map with shores and houses (Overture) are read once for all workers as well, and tiles for the next turn of the head are asked for only when the picture misses nothing.
 

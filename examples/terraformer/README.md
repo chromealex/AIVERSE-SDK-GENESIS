@@ -10,7 +10,7 @@ GENESIS derives the fauna that planet would grow. Meet every goal in as few pres
 ## Play
 
 ```sh
-export AIVERSE_ROOT=…                     # AIVERSE checkout at the pin in AGENTS.md
+export AIVERSE_ROOT=…                     # AIVERSE checkout at the pin in src/Api.h
 examples/terraformer/run.sh               # level 1
 examples/terraformer/run.sh 4             # start at level 4
 ```
