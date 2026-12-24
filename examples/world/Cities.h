@@ -933,10 +933,19 @@ void main(){
 #endif
   // The time of the year: lawns dry up, and snow lies whole on them, trodden on the pavements, ploughed to the edges of the streets.
   if(!wet&&!stone){ float lawn=smoothstep(55.,75.,kind)*step(kind,130.)*step(.001,A), woods=lawn*step(.5,cover)*(1.-smoothstep(.075,.11,a.g));      // Town.h: woods are darker than lawns; half of their trees shed
+#ifdef THIN
+    // From so high the patches of a lawn are a pixel or less: their mean.
+    vec3 leaf=mix(vec3(.24,.135,.028),vec3(.088,.075,.062),aSeason.z); base=mix(base,leaf,woods*max(aSeason.w,aSeason.z)*.5); lawn*=1.-woods; base=mix(base,vec3(.175,.140,.072),lawn*max(aSeason.y,0.)*.75);
+#else
     vec3 leaf=mix(vec3(.24,.135,.028),vec3(.088,.075,.062),aSeason.z)*(.55+.9*grain(pm*.11+31.,256.)); base=mix(base,leaf,woods*max(aSeason.w,aSeason.z)*.5); lawn*=1.-woods;
     base=mix(base,vec3(.175,.140,.072)*(.7+.6*grain(pm*.9,256.)),lawn*max(aSeason.y,0.)*.75);
+#endif
     base=wetted(base);
-    if(aSeason.x>0.){ float heap=.5; if(foot<3.) heap=mix(.5,grain(pm*.22+17.,256.)*.6+grain(pm*1.7+5.,512.)*.4,1.-smoothstep(.5,3.,foot)); float share2=kind>60.||cover<.5?.95:kind>30.?.50:.16; float lies=clamp(aSeason.x*1.35*share2+(heap-.5)*(share2>.9?.35:1.1)*aSeason.x,0.,1.); lies*=smoothstep(.2,.7,dot(gn,up))*(1.-.4*woods); base=mix(base,mix(vec3(.46,.46,.47),vec3(.80,.83,.87),smoothstep(.2,.8,share2)),lies); pool*=1.-lies; rub=mix(rub,1.,lies); } }
+    if(aSeason.x>0.){ float heap=.5;
+#ifndef THIN
+      if(foot<3.) heap=mix(.5,grain(pm*.22+17.,256.)*.6+grain(pm*1.7+5.,512.)*.4,1.-smoothstep(.5,3.,foot));
+#endif
+      float share2=kind>60.||cover<.5?.95:kind>30.?.50:.16; float lies=clamp(aSeason.x*1.35*share2+(heap-.5)*(share2>.9?.35:1.1)*aSeason.x,0.,1.); lies*=smoothstep(.2,.7,dot(gn,up))*(1.-.4*woods); base=mix(base,mix(vec3(.46,.46,.47),vec3(.80,.83,.87),smoothstep(.2,.8,share2)),lies); pool*=1.-lies; rub=mix(rub,1.,lies); } }
 #ifdef THIN
   float shade=1., open=1.; vec4 sent=vec4(0.);
 #elif !defined(FINE)
@@ -960,6 +969,11 @@ void main(){
 #ifdef FINE
   if(stone) r=base*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*.62+sun*max(mu,0.)*.10+e*.35+torchOn(P/uClip.w,gn,up,uClip.w));
 #endif
+#ifdef THIN
+  if(wet){      // no waves can be told apart from here
+    float f=.02+.98*pow(1.-max(nv,.03),5.), nh=max(dot(up,normalize(aTo.xyz-d)),0.); r=vec3(.030,.036,.024)*(sun*max(mu,0.)+sky+e*.5)+sky*(1.25-.45*nv)*f*1.1+sun*f*pow(nh,600.)*50.+e*f*.6;
+    float ice=smoothstep(.55,.8,aSeason.x); r=mix(r,vec3(.655,.696,.747)*(sun*max(mu,0.)+sky+e),ice); }
+#else
   if(wet){ vec2 q=low*uGrain.x+uGeo.zw; float w=sMore.y, fine=1.-smoothstep(.05,.8,foot); vec2 k=vec2(0.); if(foot<6.) k=(vec2(grain(q*.5+vec2(w*.12,0.),128.),grain(q*.5+vec2(9.,-w*.10),128.))-.5)*.10+(vec2(grain(q*2.+vec2(-w*.35,w*.2),512.),grain(q*2.+vec2(17.,w*.4),512.))-.5)*.10*fine;
     vec3 n=normalize(up+(normalize(uEast.xyz)*k.x-normalize(uNorth.xyz)*k.y)*(1.-smoothstep(1.,6.,foot))); float c1=max(-dot(d,n),.03), f=.02+.98*pow(1.-c1,5.); vec3 b=reflect(d,n); float bu=max(dot(b,up),.03); vec3 back=sky*(1.25-.45*bu);
 #ifdef FINE
@@ -969,6 +983,7 @@ void main(){
     float nh=max(dot(n,normalize(aTo.xyz-d)),0.); r=vec3(.030,.036,.024)*(sun*max(mu,0.)*shade+sky+e*.5)+back*f*1.1+sun*shade*f*pow(nh,600.)*50.+e*f*.6;
     // Where snow lies for good, lakes, ponds and canals are under ice: snow on it in drifts, the dark ice bare between them.
     float ice=smoothstep(.55,.8,aSeason.x); if(ice>0.){ float lies=smoothstep(.30,.52,grain(q*.055+23.,256.)*.6+grain(q*.4+7.,512.)*.4); r=mix(r,mix(vec3(.17,.21,.23),vec3(.74,.78,.83),mix(lies,.85,smoothstep(1.,8.,foot)))*(sun*max(mu,0.)*shade+sky+e),ice); } }
+#endif
 #ifdef KERB
   r*=ao;
 #endif
