@@ -423,7 +423,7 @@ multiplies the relief, `cratering` the number of craters, `volcanoes` the hot sp
   дают ту же планету на любой машине; у планет атласа зерно прежнее.
 - В `ground.wasm`: `world_imagine`, `world_imagined`, `world_imagined_size`, `world_imagined_drop`. В `world.js`: `imagine(числа)`; работает отдельный
   воркер, который потом закрывается и забирает свою память. Ширина 1024, на телефоне 512.
-- `python3 tools/world/worlds.py --bin BUILD` считает файл заново после правки модели или каталога (около 10 минут).
+- `python3 tools/world/worlds.py --bin BUILD` считает файл заново после правки модели или каталога (около 10 минут) и в конце вызывает `tools/world/showers.mjs`: осадки из состава воздуха ([weather.md](weather.md#осадки-из-состава-воздуха)).
 - Грунт горячее 700 °C светится сам: доля к свету звезды по закону Планка, у расплава тёмная корка с трещинами. На ночной стороне этого свечения пока нет.
 - Проверка `planet_imagine` (CTest): голый камень, лава, суша со льдом и сплошной океан.
 
