@@ -45,6 +45,9 @@ def main():
                 for end in (".glb.gz", ".webp", ".n.webp", ".m.webp"):
                     assert (ROOT / "examples/world/animals" / (file + end)).exists(), file + end
                 assert (ALIEN / "pictures" / f"{file}.webp").stat().st_size < 120000, file
+        # Those made from the numbers too: without a known place a press stays silent for as long as the scene searches (tools/world/alien_places.js).
+        made = [f for f in homes if f.startswith(f"gen:{p['id']}:")]
+        assert len(made) >= 10 and all(homes[f] and 2 < d < 500 and 60 < t < 90 for f in made for *_, d, t in homes[f]), (p["id"], len(made))
         for q in s["planets"]:
             assert ("numbers" in q) != ("gas" in q), q["id"]
             # Kepler's third law holds for every orbit.
