@@ -77,7 +77,7 @@ Look lookAt(vec3 p,vec3 n,float px){
   if(p.x>310.05) return passageLook(vec3(p.x,y,p.z),n,px,every(p.x-309.5,3.));
   if(p.x>251.6){                                                                                                 // ---- the deck
     float x=p.x-249., ez=28.-z; vec3 f=vec3(p.x-rackAt(p.x),y-17.,abs(z-18.)); if(max(max(abs(f.x)-3.6,abs(f.y)-4.3),f.z-3.4)<0.&&ship(f)<.05+gNear*2.){ fighterLook(m,f,a,px); return m; }
-    vec3 c=vec3(p.x-281.,y,p.z); if(abs(c.x)<11.&&z<9.&&y>.02&&shuttle(c)<.05+gNear*2.){ shuttleLook(m,c,n,px); return m; }
+    vec3 c=vec3(p.x-281.,y,p.z); if(abs(c.x)<11.&&z<9.&&y>.05+gNear){ shuttleLook(m,c,n,px); return m; }
     if(n.y>.8&&y<.1+gNear){ floorLook(m,p.xz,4.,px,601); float ring=length(vec2(p.x-281.,p.z)); m.color=mix(m.color,hazard(atan(p.z,p.x-281.)*9.5493),mark(abs(ring-16.),.25,px)); m.color=mix(m.color,vec3(.42),mark(abs(z-21.),.12,px)*step(8.,x)*.8); m.color=mix(m.color,hazard((p.x+p.z)*.4),mark(abs(p.x-255.4),.5,px)); m.shine=COOL*mark(abs(z-21.6),.05,px)*1.3*step(8.,x); return m; }
     if(ez<6.5&&ez>1.3&&y<4.&&a.y<2.&&x>9.){ boxLook(m,q,px,dLuck(int(floor(p.x/5.)),p.z>0.?1:0,602)); dress(m,q,vec2(1.2,.8),px,603,.7); return m; }
     if(n.y<-.8&&y>25.){ m.color=vec3(.22); m.shine=COOL*mark(max(abs(every(x-10.75,8.5))-.4,abs(every(p.z,9.))-3.),.05,px)*3.2; return m; }

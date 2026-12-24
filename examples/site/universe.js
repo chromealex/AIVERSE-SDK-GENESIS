@@ -8,7 +8,7 @@
 // world/world.js (Cosmos.h); what is measured and what is not: docs/cosmos.md.
 (() => {
 'use strict';
-const T = window.T, V = window.GENESIS_V || '', C = window.GenesisCosmos, box = document.querySelector('#top'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const T = window.GENESIS_FILM_TONGUE || window.T.tongue(), V = window.GENESIS_V || '', C = window.GenesisCosmos, box = document.querySelector('#top'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const sound = window.GenesisUniverseSound, voice = window.GenesisUniverseVoice, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), icon = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 // ---- the chapters: [years since the beginning, where the picture comes from, title, text] ------------------------
@@ -103,6 +103,7 @@ const figure = (e, t) => { if (e.told === t) return; e.told = t; e.replaceChildr
 function words(all) {
   const m = C.moment(s), c = chapter(s), q = view.cosmoState;
   if (all) {
+    el.lang = T.code; el.style.fontFamily = T.face();
     set($('.shut span'), T('Закрыть')); $('.shut').setAttribute('aria-label', T('Закрыть')); set($('.worlds'), T('Смотреть планеты')); set($('.mine'), T('Собрать свою систему')); set($('.sunmark span'), T('Солнце')); set($('.quiet'), T('Нажмите, чтобы включить звук'));
     input.setAttribute('aria-label', T('Время от начала Вселенной')); el.setAttribute('aria-label', T('История Вселенной')); $('.ticks').querySelectorAll('i').forEach((i, n) => { i.title = CHAPTERS[n + 1].words()[0]; }); told = null;
   }
@@ -132,12 +133,21 @@ function tick(now) {
   if (sound.on && sound.ctx && sound.ctx.state !== 'running') { hushed = now; quiet = quiet || now; } else quiet = 0; const ask = $('.quiet'), dumb = quiet > 0 && now - quiet > 1200; if (ask.hidden === dumb) ask.hidden = !dumb;
   const q = view.cosmoState.sun, mark = $('.sunmark'), lit = !landed && q.strength > .05 && s < C.LEAVE; if (mark.hidden === lit) mark.hidden = !lit; if (lit) { mark.style.transform = `translate(${(q.x * el.clientWidth).toFixed(1)}px,${(q.y * el.clientHeight).toFixed(1)}px)`; mark.style.opacity = Math.min(1, q.strength).toFixed(2); }
   const last = clamp((s - C.LOGO + 1.6) / 1.6, 0, 1), f = $('.finale'); if (f.hidden === last > 0) f.hidden = !(last > 0); if (last > 0) { f.style.opacity = last * last * (3 - 2 * last); f.style.setProperty('--come', clamp((s - C.LOGO + .3) / 1.3, 0, 1)); f.classList.toggle('open', last > .5); } const told_ = String(1 - last); if ($('.story').style.opacity !== told_) $('.story').style.opacity = told_;
-  if (now - wrote > 120) { wrote = now; words(); }
+  if (now - wrote > 120) { wrote = now; words(); } if (view.lean && now - noted > 1000) { noted = now; note(); }
 }
+// A phone takes away a page that wants too much of it without a word. So what was going on is written down every second and crossed out when the film ends in order or the page is hidden;
+// what still stands there when the page opens is what it fell with (fell() in explore.js).
+const NOTE = 'genesis:film-note'; let noted = 0;
+function note() {
+  try { const q = view.state(), v = visit; localStorage.setItem(NOTE, JSON.stringify({ at: new Date().toISOString(), film: +s.toFixed(1), plays: playing, visit: v ? [v.kind || 'dinosaurs', v.ready ? 'ready' : 'not ready', v.seen ? 'seen' : 'behind'].join(', ') : '', step: v && v.step || '', body: q.body, altitude: Math.round(q.altitude), share: +(q.share || 0).toFixed(2), frames: q.frames, building: view.building, ...view.memory(), size: [innerWidth, innerHeight, devicePixelRatio].join('x'), page: Math.round(performance.now() / 1000), browser: navigator.userAgent })); } catch (e) {}
+}
+const crossed = () => { try { localStorage.removeItem(NOTE); } catch (e) {} };
+document.addEventListener('visibilitychange', () => { if (document.hidden) crossed(); }); addEventListener('pagehide', crossed);
 // ---- down to the dinosaurs ---------------------------------------------------------------------------------------------
 // For the seconds C.ground() tells of, the common scene is seen: the Earth 67 million years ago at Hell Creek, the same place the button of the triceratops leads to (ancient/). It is made
 // ready behind the film (view.aside) from AHEAD seconds before. A scene that is not ready in time, or a phone, keeps the film over the Earth from outside: nothing waits.
-const AHEAD = 100, ROUND = 60; let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
+// A phone does not go down: Safari on an iPhone gave the page up there (Dec 25 2026), and then the whole film is lost. ?dive=1 goes down all the same, to look for the cause.
+const AHEAD = 100, ROUND = 60, DIVES = () => !view.lean || /[?&]dive=1\b/.test(location.search); let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
 async function prepare() {
   const mine = visit = { ready: false, spot: null, was: null }, x = window.GENESIS_EXPLORE, e = window.GenesisEpochs, gone = () => visit !== mine; if (!e || !window.GenesisEra || x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); e.set(window.GenesisEra.NOW - .067);
@@ -197,7 +207,7 @@ function holds(now, dt) {
 function melt(v, change) { if (v.melts) return; v.melts = true; view.melt().catch(() => null).then(c => { v.melts = false; if (visit === v) change(); if (c) c.fade(); }); }
 function descend() {
   if (s > C.RING - ROUND && s < C.RING + C.RLONG) return round(); for (const k in TOURS) if (s > TOURS[k].at - LEAD && s < TOURS[k].at + TOURS[k].long) return tour(k); if (visit && visit.kind) part();
-  const near = s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s); if (near && !visit && !calm) begin(prepare); else if (!near && visit) part();
+  const near = DIVES() && s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s); if (near && !visit && !calm) begin(prepare); else if (!near && visit) part();
   // Whether it goes all the way down is settled before, once.
   if (visit && !visit.late && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
   const v = visit, wants = !!v && !!v.goes && g >= 0; if (v) {
@@ -281,10 +291,10 @@ async function open(at = 0, curtain = null) {
   try { view = await scene(); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) (part(), view.cosmos(false)); return false; } } catch (x) { if (me === opening) leave(); throw x; }
   view.roam(); s = 0; tick.x = -1; seek(at); view.moment(C.moment(s), 0);
   if (at < 1) { await voice.ready(); if (me !== opening) return false; }      // the teller begins with the picture
-  if (curtain && curtain.said) { while (!curtain.read) { await wait(60); if (me !== opening) return false; } curtain.hush(); await wait(calm ? 0 : 900); if (me !== opening) return false; }
+  if (curtain && curtain.said) { while (!curtain.read) { await wait(60); if (me !== opening) return false; } curtain.hush(); if (at < 1) await voice.ready(); if (me !== opening) return false; await wait(calm ? 0 : 900); if (me !== opening) return false; }
   then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(at < C.END - 1 && (!calm || !!curtain), true); words(true); el.classList.remove('dark'); if (curtain) curtain.lift(calm ? 0 : 500); $('.run').focus({ preventScroll: true }); return true;
 }
-function leave() { opening++; visit = null; voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
+function leave() { opening++; visit = null; crossed(); voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
 async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) (part(), view.cosmos(false)); await wait(120); if (me === opening) leave(); }
 // To the Earth of the common scene: the last picture of the film stays over it until the scene stands, and fades.
 async function onward() {
@@ -296,6 +306,6 @@ async function onward() {
 // The canvas as it is, while its picture still stands: only between the drawing of a frame and its end.
 const photo = () => new Promise(ok => { const c = document.querySelector('#top .sky canvas'), g = document.createElement('canvas'); let left = 6; if (!c) return ok(null); g.className = 'universe-still'; g.width = c.width; g.height = c.height; const p = g.getContext('2d', { willReadFrequently: true });
   const take = () => { p.drawImage(c, 0, 0); const d = p.getImageData(g.width >> 1, g.height >> 1, 8, 8).data; if (d.some((v, i) => i % 4 < 3 && v > 8)) return ok(g); if (--left) requestAnimationFrame(take); else ok(null); }; requestAnimationFrame(take); });
-T.onchange(() => { if (!el.hidden && view) words(true); }, 2);
+T.onchange(() => { if (!el.hidden && view) words(true); });
 window.GenesisUniverse = { open, close, quit() { if (el.hidden) return; if (view) (part(), view.cosmos(false)); leave(); }, seek(q) { play(false); seek(q); }, onward, get s() { return s; }, get on() { return !el.hidden; }, get playing() { return playing; }, get visit() { return visit; }, chapters: CHAPTERS };
 })();

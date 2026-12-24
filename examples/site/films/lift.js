@@ -1,12 +1,12 @@
 // The lift of the Death Star on the page (world/Lift.h): the levels on its buttons in the language of the page, the keys 1 to 9, its sounds.
-//   const lift = GenesisLift({view, name, note, plates});    name(stop, row): what a button says, note(stop, row): what there is on that level, small on the screen over the door; plates(): what stands over the doors of the star destroyer, or null      lift.words(): in another language      lift.stop()
+//   const lift = GenesisLift({view, name, note, plates});    name(stop, row): what a button says, note(stop, row): what there is on that level, small on the screen over the door; plates(): what stands over the doors of the warship, or null      lift.words(): in another language      lift.stop()
 // The board and the cabin are drawn by the scene; a press by mouse or finger comes to it through the picture itself (gestures() in world.js).
 // The sounds are sums, no recordings, and are heard only while the sound of the page is on (sound.js).
 (() => {
 'use strict';
 const WIDE = 640, HIGH = 96, ROWS = 20, NOTES = 10;      // deck::lift in Lift.h
 /// The picture of the words: one byte a pixel, a row a button from the top, and from row NOTES on what is on that level.
-/// signs: what stands over the doors of the star destroyer, a row each after the notes (ShipLayer.h); the picture is higher then.
+/// signs: what stands over the doors of the warship, a row each after the notes (ShipLayer.h); the picture is higher then.
 function paint(names, notes, family, signs = []) {
   const c = document.createElement('canvas'); c.width = WIDE; c.height = HIGH * (ROWS + signs.length); const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center';
   // wide: what a row may take of its width; a button is narrower than the screen.

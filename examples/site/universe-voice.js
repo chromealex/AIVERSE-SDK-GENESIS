@@ -1,4 +1,4 @@
-// The teller of the history of the Universe (universe.js): one recorded line for each chapter (but one, SILENT), in the language of the page. The voice is synthetic, the page says so.
+// The teller of the history of the Universe (universe.js): one recorded line for each chapter (but one, SILENT), in the language of the film (window.GENESIS_FILM_TONGUE, explore.js). The voice is synthetic, the page says so.
 //
 //   GenesisUniverseVoice.open(starts)    the film stands; starts: the seconds at which its chapters begin
 //   GenesisUniverseVoice.at(s, plays)    every frame, after the sound: a line begins at its cue, stops with the film and goes on from the same word
@@ -14,7 +14,7 @@ const LATE = { 0: .8, 36: .8, 46: 1, 47: 1.2, 48: 1.6, 50: .3 }, cue = (starts, 
 const SILENT = 51, told = starts => starts.filter((_, i) => i !== SILENT);
 if (typeof module !== 'undefined') { module.exports = { cue, told }; return; }
 
-const HOME = new URL('universe-voice/', document.baseURI).href, V = window.GENESIS_V || '', S = window.GenesisUniverseSound, T = window.T, TARDY = 1.5;      // a line later than this is left out
+const HOME = new URL('universe-voice/', document.baseURI).href, V = window.GENESIS_V || '', S = window.GenesisUniverseSound, T = window.GENESIS_FILM_TONGUE || window.T.tongue(), TARDY = 1.5;      // a line later than this is left out
 let on = true, open = false, missing = false, starts = [], index = null, lang = '', takes = [], line = null, was = -1; try { on = localStorage.getItem('genesis-film-voice') !== 'off'; } catch (e) {}
 const lengths = () => index && index[lang], heard = () => on && S.on && S.ctx;
 /// The line, decoded when it is needed and the one after it ahead of time; a failed one is asked for again after a while.
@@ -29,7 +29,7 @@ function speak(i, from) {
 function rest() { if (!line || !line.runs || line.done) return; const c = S.ctx, t = c.currentTime; line.left = Math.max(0, t - line.zero); line.runs = false; line.g.gain.cancelScheduledValues(t); line.g.gain.setTargetAtTime(0, t, .03); line.n.stop(t + .2); S.under(false); }
 function at(s, plays) {
   if (!open) return; if (Math.abs(s - was) > .4) { rest(); line = null; } const over = !plays && s >= window.GenesisCosmos.END - .01; was = s;
-  let i = -1; while (i + 1 < starts.length && cue(starts, i + 1) <= s) i++; if (on) { take(i < 0 ? 0 : i); take(i + 1); }
+  let i = -1; while (i + 1 < starts.length && cue(starts, i + 1) <= s) i++; if (on) { take(i < 0 ? 0 : i); take(i + 1); } for (const k in takes) if (k < i - 1 || k > i + 2) delete takes[k];      // decoded, all the lines together take 80 MB
   if (!heard() || !plays && !over) return rest(); if (over && !(line && line.runs)) return;
   if (line && line.i === i) { if (!line.runs && !line.done && plays) speak(i, line.left); return; }
   if (line && line.runs && !line.done) return;      // the line before is still being told
@@ -39,8 +39,8 @@ function at(s, plays) {
 async function ready(most = 7000) {
   const end = performance.now() + most; while (open && heard() && performance.now() < end) { if (missing) return; if (index) { if (!lengths()) return; const t = take(0); take(1); if (t && (t.sound || t.failed)) return; } await new Promise(ok => setTimeout(ok, 50)); }
 }
-function turn() { rest(); line = null; takes = []; lang = document.documentElement.lang.slice(0, 2); }
+function turn() { rest(); line = null; takes = []; lang = T.code; }
 window.GenesisUniverseVoice = { at, ready, get on() { return on; }, get able() { return !!lengths(); }, set(x) { on = !!x; if (!on) rest(); try { localStorage.setItem('genesis-film-voice', on ? 'on' : 'off'); } catch (e) {} },
   open(at) { starts = told(at); open = true; was = -1; turn(); if (!index) fetch(HOME + 'index.json' + V).then(r => r.ok ? r.json() : null).then(x => { index = x; missing = !x; }).catch(() => { missing = true; }); }, close() { rest(); line = null; open = false; takes = []; } };
-T.onchange(() => { if (open) turn(); }, 2);
+T.onchange(() => { if (open) turn(); });
 })();

@@ -79,6 +79,20 @@ float dots(vec2 q){ return fract(52.9829189*fract(dot(q,vec2(.06711056,.00583715
 float sq(float x){ return x*x; }
 // A line or a lamp of half width w at distance x, never sharper than a pixel; its light stays the same when it gets thinner than that.
 float mark(float x,float w,float px){ float e=max(px*.75,.0015); return (1.-smoothstep(w-e,w+e,x))*min(1.,w/(e*.75)); }
+#ifdef SHIP
+// The hangar of the ship holds a shuttle and fighters in its field, and every place the field stands in costs a browser five seconds at the first building: so the halving
+// goes through the loop of the steps, and the taps round a point (probe) stand in one.
+float walk(vec3 p,vec3 d,float t,float far,int steps){ float was=t, last=0., k=1.75, near=1e9, may=9., end=0.; int halves=0; bool free=true; for(int i=0;i<steps+9;i++){ float r=deck(p+d*t);
+  if(halves>0){ if(r<.001) end=t; else was=t; if(++halves>9) return was; t=(was+end)*.5; continue; } if(i>=steps) return t;
+  if(t-was>last+max(r,0.)&&last>0.){ t=was+last; last=0.; k=1.; continue; }
+  { float w=t-was, a=(w*w+near*near-r*r)/(2.*max(w,1e-5)); if(near<1e8&&a>0.&&a<w) may=min(may,mix(sqrt(max(near*near-a*a,0.)),max(near+r-w,0.)*.5,.6)/((was+a)*dSize.x)); if(r>near) gThin=min(gThin,min(may,near/(was*dSize.x))), may=9.; near=r; }      // an edge between two steps: how near the ray came to it, counted once it is past
+  if(free&&r>t*dSize.x*3.) gFree=was; else free=false;
+  if(r<0.){ end=t; halves=1; t=(was+t)*.5; continue; } if(r<.0012+t*dSize.x*.7) return t+r; if(t>far) return 1e9; was=t; last=max(r,.003+t*.0025); t+=last*k; k=1.75; } return t; }
+float leave(vec3 p,vec3 d,float far,out bool on){ on=false; float t=.3, was=.02, end=0.; int halves=0; float k=mix(.06,.012,smoothstep(.04,.25,d.y)); for(int i=0;i<MIRROR+9;i++){ if(halves==0&&(t>far||i>=MIRROR)) return t>far?1e9:t; if(false) return 1e9; float r=deck(p+d*t); if(halves>0){ if(r<.001) end=t; else was=t; if(++halves>9) return max(was,.02); t=(was+end)*.5; continue; } if(r<.002){ end=t; halves=1; t=(was+t)*.5; continue; } was=t; float h=d.y*t; if(h>.8){ on=true; return t; } t+=max(r,min(.02+k*(.7+t),(.82-h)/max(d.y,1e-4))); } return t; }
+// here: the field at p; b: how it turns within the pixel; the normal from four taps e away.
+vec3 probe(vec3 p,float e,float px,out float here,out vec2 b){ vec3 g=vec3(0.); here=0.; b=vec2(0.); for(int i=0;i<9;i++){ vec3 q=vec3(0.); if(i<4) q=vec3(i==0||i==3?1.:-1.,i==2||i==3?1.:-1.,i==1||i==3?1.:-1.); else if(i>4) q=(i<7?uX.xyz:uY.xyz)*(i==5||i==7?px*.6:-px*.6);
+  float r=deck(p+(i<4?q*e:q)); if(i<4) g+=q*r; else if(i==4) here=r; else if(i<7) b.x+=r; else b.y+=r; } b-=2.*here; return normalize(g); }
+#else
 // A mirror ray leaves a floor, which would hold it back for long: its steps grow with its way, and a step too far is taken back.
 float back(vec3 p,vec3 d,float was,float t){ for(int j=0;j<9;j++){ float m=(was+t)*.5; if(deck(p+d*m)<.001) t=m; else was=m; } return was; }
 // Steps are longer than the free ball by three quarters; where the next ball does not touch the last one, the step is taken back.
@@ -90,6 +104,7 @@ float walk(vec3 p,vec3 d,float t,float far,int steps){ float was=t, last=0., k=1
 // The first steps of a mirror ray, beside the floor it leaves. on: it is free of it and walks on from here.
 float leave(vec3 p,vec3 d,float far,out bool on){ on=false; float t=.3, was=.02, k=mix(.06,.012,smoothstep(.04,.25,d.y)); for(int i=0;i<MIRROR;i++){ if(t>far) return 1e9; float r=deck(p+d*t); if(r<.002) return max(back(p,d,was,t),.02); was=t; float h=d.y*t; if(h>.8){ on=true; return t; } t+=max(r,min(.02+k*(.7+t),(.82-h)/max(d.y,1e-4))); } return t; }
 vec3 facing(vec3 p,float e){ vec3 g=vec3(0.); for(int i=0;i<4;i++){ vec3 q=vec3(i==0||i==3?1.:-1.,i==2||i==3?1.:-1.,i==1||i==3?1.:-1.); g+=q*deck(p+q*e); } return normalize(g); }
+#endif
 float shade(vec3 p,vec3 v,float far,float soft){ float s=1., t=.06+far*.002; for(int i=0;i<SHADE;i++){ if(t>far) break; float d=deck(p+v*t); s=min(s,soft*d/t); if(s<.01) return 0.; t+=clamp(d,.03+t*.02,far*.12); } return clamp(s,0.,1.); }
 float open(vec3 p,vec3 n){ float a=0., k=.5; for(int i=0;i<4;i++){ float h=.12*pow(2.6,float(i)); a+=k*clamp(deck(p+n*h)/h,0.,1.); k*=.62; } return a/1.14; }
 // Plates of a wall in two sizes: tone, and how dark the seam is. q metres on the wall.
@@ -147,8 +162,14 @@ vec4 look(vec2 at,float from){
     if(first){ thin=gThin; free=gFree; t=u; away_=out_<far&&(t>=out_-.02||t>1e8); if(away_) t=out_; }      // through the opening: the scene outside stands there already
     if(u>1e8||away_) break; vec3 p=E+D*u; if(!first&&beyond(p)) break; float px=u*dSize.x;
     if(first){ gNear=px; for(int i=0;i<12;i++){ float r=deck(p); p+=D*max(r,0.); if(r<px*.06) break; } }     // along a wall seen edge on the last hand's breadth is metres long
+#ifdef SHIP
+    float here; vec2 b; vec3 n=probe(p,first?max(.002,px*.7):.02+px,px,here,b); bool lost=here>(first?.08+u*.004:.05+u*.01); float cs=1.;
+    if(first){
+#else
     float here=deck(p); bool lost=here>(first?.08+u*.004:.05+u*.01); vec3 n=facing(p,first?max(.002,px*.7):.02+px); float cs=1.;
-    if(first){ vec2 b=vec2(-2.*here); for(int i=0;i<4;i++){ float o_=deck(p+(i<2?uX.xyz:uY.xyz)*(i==0||i==2?px*.6:-px*.6)); if(i<2) b.x+=o_; else b.y+=o_; } bent=max(abs(b.x),abs(b.y))/px; if(dot(n,D)>0.) n=normalize(n-D*(dot(n,D)+.02)); if(n.y>.995) n=vec3(0.,1.,0.); cs=max(-dot(n,D),.05); }
+    if(first){ vec2 b=vec2(-2.*here); for(int i=0;i<4;i++){ float o_=deck(p+(i<2?uX.xyz:uY.xyz)*(i==0||i==2?px*.6:-px*.6)); if(i<2) b.x+=o_; else b.y+=o_; }
+#endif
+      bent=max(abs(b.x),abs(b.y))/px; if(dot(n,D)>0.) n=normalize(n-D*(dot(n,D)+.02)); if(n.y>.995) n=vec3(0.,1.,0.); cs=max(-dot(n,D),.05); }
     gMirror=!first; Look m=lookAt(p,n,first?px/mix(1.,cs,.6):(t+u*2.2)*dSize.x*1.6+u*.006); gMirror=false; if(lost){ n=N; m.color=vec3(.33); m.shine=vec3(0.); m.sheen=m.gloss=0.; m.bend=vec2(0.); }
     vec3 n1=n; if(first&&dot(m.bend,m.bend)>0.){ vec3 T=along(p,n), B=abs(n.y)>.6?vec3(0.,0.,1.):vec3(0.,1.,0.); n1=normalize(n-T*m.bend.x-B*m.bend.y); }
     vec3 l=m.color*lightAt(p,n1,first&&!lost)+m.shine; if(!first){ L+=l*fr*1.15; break; } L=l; if(m.sheen>0.){ vec3 h=normalize(gTo-D); L+=gLit*m.sheen*pow(max(dot(n1,h),0.),m.sharp)*(m.sharp+8.)*.03*max(dot(n,gTo),0.); }

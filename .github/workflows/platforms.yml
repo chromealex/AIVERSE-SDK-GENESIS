@@ -11,6 +11,12 @@ on:
         type: choice
         options: [all, windows, macos, linux-arm64]
         default: all
+      targets:
+        description: Build only these targets (empty = everything)
+        default: ''
+      tests:
+        description: Run only the tests of this pattern (empty = everything)
+        default: ''
 
 concurrency:
   group: platforms-${{ github.ref }}
@@ -42,6 +48,8 @@ jobs:
     env:
       AIVERSE_ROOT: ${{ github.workspace }}/aiverse
       BUILD_ROOT: ${{ github.workspace }}/build
+      TARGETS: ${{ inputs.targets }}
+      TESTS: ${{ inputs.tests }}
       PYTHONUTF8: '1'   # Windows: sources and docs are UTF-8, not the ANSI code page
       GENESIS_TIME_SCALE: '4'   # shared runners, ctest --parallel 4: wall-clock budgets x4 (morph_blend)
     steps:
@@ -98,17 +106,17 @@ jobs:
 
       - name: Build
         # -k 0: report every compile error of a platform in one run
-        run: cmake --build "$BUILD_ROOT" --parallel -- -k 0
+        run: cmake --build "$BUILD_ROOT" --parallel ${TARGETS:+--target $TARGETS} -- -k 0
 
       - name: CTest
-        run: ctest --test-dir "$BUILD_ROOT" --parallel 4 --output-on-failure --timeout 1200
+        run: ctest --test-dir "$BUILD_ROOT" ${TESTS:+-R "$TESTS"} --parallel 4 --output-on-failure --timeout 1200
 
       - name: Determinism checksums
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.targets }}
         run: python genesis/tests/platform_checksums.py "$BUILD_ROOT" "checksums-${{ matrix.id }}.txt"
 
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.targets }}
         with:
           name: checksums-${{ matrix.id }}
           path: checksums-*.txt
@@ -123,7 +131,7 @@ jobs:
   determinism:
     name: Same world on every platform
     needs: ctest
-    if: ${{ !cancelled() && (inputs.only == 'all' || !inputs.only) }}
+    if: ${{ !cancelled() && !inputs.targets && (inputs.only == 'all' || !inputs.only) }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
