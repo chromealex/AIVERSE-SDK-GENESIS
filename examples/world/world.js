@@ -1238,8 +1238,8 @@ async function mount(canvas, o) {
     get asked() { return asked; }, canvas,
     show(id, fly = true) { if (!this.ready_(id, fly)) return this.fetch(id, () => this.show(id, fly), fly); asked++; this.ripe_(id); if (id.endsWith('-rings')) return this.rings(id, fly);
       const near = scene.bodies[names.indexOf(id)]; if (near && near.look === 'star' && near.faces) return this.go({ body: id, lat: 8, lon: 75, distance: near.radius * 3.3, tilt: 0, heading: 0, fly });      // from the side: the hole draws it out into a drop
-      if (near && near.look === 'station') return this.go({ body: id, lat: 6, lon: -28, distance: near.radius * 3.4, tilt: 0, heading: 0, fly });      // the dish and a sickle of light, the lamps of the night side beside them
-      if (near && near.dim) { const q = M._world_aside(names.indexOf(id)) >> 3; return this.go({ body: id, lat: M.HEAPF64[q], lon: M.HEAPF64[q + 1], distance: near.radius * 3.3, tilt: 0, heading: 0, fly }); }      // no star: with the Milky Way behind it
+      if (near && near.look === 'station') return this.go({ body: id, lat: 6, lon: -28, distance: -1, tilt: 0, heading: 0, fly });      // the dish and a sickle of light, the lamps of the night side beside them
+      if (near && near.dim) { const q = M._world_aside(names.indexOf(id)) >> 3; return this.go({ body: id, lat: M.HEAPF64[q], lon: M.HEAPF64[q + 1], distance: -1, tilt: 0, heading: 0, fly }); }      // no star: with the Milky Way behind it
       M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
     /// Low over the lit face of the rings, the planet ahead. The Sun is moved around it when the planet would be dark; state().sun.real tells.
     rings(id, fly = true) {

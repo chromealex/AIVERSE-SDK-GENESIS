@@ -1,6 +1,6 @@
 // The ground while its tiles are on their way, without a renderer: they come in any order, some as drafts whose heights are metres off, and the
 // eye moves and turns over the bed of a sea and over land. No piece of ground in the picture may be missing or drawn twice, and no fine draft
-// may stand beside tiles made in full. Where all is of drafts still, as at the end of a flight, they are to be seen.
+// may stand beside tiles made in full. Where all is of drafts still, as at the end of a flight, they are to be seen. At rest the ground under the eye has come in full, though the eye looks ahead.
 #include "Ground.h"
 #include <cstdio>
 #include <random>
@@ -28,7 +28,7 @@ void travel(const std::string& name, double level, double over, double within, b
     const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,name+": no device",0); return; } auto& dev=*card;
     Ground ground; ground.smaller=false; if (phone) { ground.thrifty=true; ground.spare=250; } Ground::View v; std::mt19937 dice(7); const auto random=[&] { return dice()/4294967296.; };
     Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; v.layered=level<0;
-    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; auto sheet=std::make_unique<Sheet>();
+    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; double under=0; auto sheet=std::make_unique<Sheet>();
     const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
     for (int step=0;step<900;++step) {
         const bool rest=step>700; if (!rest) { heading+=step%150<100 ? .012 : -.05; const Vec n=pl::normalize(Vec{0,1,0}-up*up.y), e=pl::cross(n,up); up=pl::normalize(up+(n*std::cos(heading)+e*std::sin(heading))*(.35/R)); }
@@ -62,11 +62,13 @@ void travel(const std::string& name, double level, double over, double within, b
         for (const auto& w:list) if (w.key.level<4 || random()<(rest || w.draft ? .5 : .06)) {
             bake(w.key,level,w.draft && pl::Tile{0,w.key.level,0,0}.side(R)/kGrid<=6 ? 2.4 : 0,*sheet); ground.take(dev,w.key,*sheet); if (w.draft) ground.draft(w.key);
         }
+        if (step>890) { double h=-1e9; ground.height(0,up,R,h); under=std::max(under,std::fabs(h-land(up,level))); }
         if (step==899) for (const auto& t:v.tiles) if (const double way=std::max(pl::length(t.ball.centre-f.eye)-t.ball.reach,0.); way<over*2) coarse=std::max(coarse,t.node->tile.level);
     }
     check(seen>20000,name+": places looked at",seen); check(holes==0,name+": places without ground",holes); check(twice==0,name+": places drawn twice",twice);
     check(mixed==0,name+": pictures with fine drafts beside whole tiles, of "+std::to_string(frames),mixed);
     check(early>10,name+": pictures of fine drafts at the end of a flight",early); check(last==0,name+": drafts left at rest",last); check(coarse>=20,name+": at rest all of it comes, level under the eye",coarse);
+    check(under<.3,name+": the ground at the feet, out of the picture, is as high as it will be, off by m",under);
 }
 }
 
