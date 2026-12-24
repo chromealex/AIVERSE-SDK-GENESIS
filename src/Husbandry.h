@@ -32,6 +32,7 @@
 // - Body size from the size gene is 2^((g-128)/48) of the plan's mass (1/6 .. 6x); wild herds
 //   in Living.h keep their narrower visual scale.
 // - Ages, pregnancy and food are not modelled: a generation is one breeding season.
+#include "Valid.h"
 #include "Genome.h"
 #include <algorithm>
 #include <array>
@@ -254,6 +255,11 @@ public:
     template<class A> void io(A& a) {
         a("births",births_);
         a.list("animals",animals_,[](A& a,Animal& k) { a("id",k.id); a("species",k.species); a("genes",k.genes); a("temper",k.temper); a("female",k.female); a("generation",k.generation); a("mother",k.mother); a("father",k.father); });
+    }
+
+    // Whether read state can be used (Valid.h); species: how many the world has.
+    bool valid(std::size_t species) const {
+        return valid::all(animals_,[&](const Animal& k) { return valid::index(k.species,species) && k.temper>=0 && k.temper<=255 && k.generation>=0; });
     }
 
 private:
