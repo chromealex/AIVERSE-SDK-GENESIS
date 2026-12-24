@@ -1,26 +1,34 @@
 {
 "ru": [
 "Это рассказ по теории Большого взрыва. Он основан на фактах, но не претендует на точную научную достоверность.",
-"Это не видеозапись: вся симуляция идёт в реальном времени на движке Эй-Ай-Верс."],
+"Это не видеозапись: вся симуляция идёт в реальном времени на движке Эй-Ай-Верс. А теперь история о том, откуда взялись мы."
+],
 "en": [
 "This is a story told by the Big Bang theory. It is based on facts, but does not claim exact scientific accuracy.",
-"This is not a recording: the whole simulation runs in real time, on the A-I-verse engine."],
+"This is not a recording: the whole simulation runs in real time, on the A-I-verse engine. And now, the story of where we came from."
+],
 "es": [
 "Este es un relato según la teoría del Big Bang. Se basa en hechos, pero no pretende ser científicamente exacto.",
-"Esto no es una grabación: toda la simulación se ejecuta en tiempo real con el motor Ei-Ai-Vers."],
+"Esto no es una grabación: toda la simulación se ejecuta en tiempo real con el motor Ei-Ai-Vers. Y ahora, la historia de dónde venimos."
+],
 "pt": [
 "Esta é uma história contada pela teoria do Big Bang. Ela se baseia em fatos, mas não pretende ter precisão científica exata.",
-"Isto não é uma gravação: toda a simulação roda em tempo real no motor Ei-Ai-Vers."],
+"Isto não é uma gravação: toda a simulação roda em tempo real no motor Ei-Ai-Vers. E agora, a história de onde nós viemos."
+],
 "fr": [
 "Ceci est un récit selon la théorie du Big Bang. Il s'appuie sur des faits, mais ne prétend pas à une exactitude scientifique rigoureuse.",
-"Ceci n’est pas un enregistrement : toute la simulation tourne en temps réel sur le moteur Eï-Aï-Verse."],
+"Ceci n’est pas un enregistrement : toute la simulation tourne en temps réel sur le moteur Eï-Aï-Verse. Et maintenant, l’histoire de nos origines."
+],
 "de": [
 "Dies ist eine Erzählung nach der Urknalltheorie. Sie beruht auf Tatsachen, erhebt aber keinen Anspruch auf exakte wissenschaftliche Genauigkeit.",
-"Das ist keine Aufzeichnung: Die gesamte Simulation läuft in Echtzeit auf der A-I-verse-Engine."],
+"Das ist keine Aufzeichnung: Die gesamte Simulation läuft in Echtzeit auf der A-I-verse-Engine. Und nun die Geschichte, woher wir kommen."
+],
 "zh": [
 "这是根据大爆炸理论讲述的故事。它以事实为基础，但并不追求严格的科学准确性。",
-"这不是录像：整个模拟在 A-I-verse 引擎上实时运行。"],
+"这不是录像：整个模拟在 A-I-verse 引擎上实时运行。现在，来讲讲我们从何而来。"
+],
 "ja": [
 "これはビッグバン理論に基づく物語です。事実をもとにしていますが、厳密な科学的正確さを保証するものではありません。",
-"これは録画ではありません。シミュレーション全体がエーアイバースエンジン上でリアルタイムに動いています。"]
+"これは録画ではありません。シミュレーション全体がエーアイバースエンジン上でリアルタイムに動いています。それでは、私たちがどこから来たのか、その物語を始めましょう。"
+]
 }
