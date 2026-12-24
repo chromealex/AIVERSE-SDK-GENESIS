@@ -57,7 +57,8 @@ const CHAPTERS = [
   [C.at(C.SUN + C.STRIKE - .3), 'drawn', () => [T('Падение астероида'), T('Он упал в мелкое море у нынешней Мексики и пробил кратер шириной около 180 км. Обломки падали обратно по всей Земле и раскаляли небо.')]],
   [C.at(C.SUN + C.STRIKE + 7), 'drawn', () => [T('Небо потемнело'), T('Пыль и сажа на годы закрыли Солнце, стало холодно. Вымерли все динозавры, кроме птиц.')]],
   [C.BIRTH + 4.548e9, 'measured', () => [T('Земля сегодня'), T('От начала прошло 13,8 млрд лет. Материки и облака сняты со спутников.')]],
-  [C.at(C.SUN + 211), 'measured', () => [T('Наш дом'), T('Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.')]] ].map(([y, from, words]) => ({ s: y ? C.second(y) : 0, y, from, words }));
+  [C.at(C.SUN + 211), 'measured', () => [T('Наш дом'), T('Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.')]],
+  [C.at(C.LEAVE), 'drawn', () => [T('Дальше с GENESIS'), T('Увидьте, какой могла бы быть жизнь на других планетах, и долетите до других галактик. Соберите свою звёздную систему и найдите в ней место для жизни.')]] ].map(([y, from, words]) => ({ s: y ? C.second(y) : 0, y, from, words }));
 const chapter = s => { let r = CHAPTERS[0]; for (const c of CHAPTERS) if (c.s <= s + 1e-6) r = c; return r; };
 
 // ---- numbers -------------------------------------------------------------------------------------------------------
@@ -83,6 +84,7 @@ el.innerHTML = `<div class="air"></div><div class="sunmark" hidden><i></i><span>
 <div class="clock"><small></small><b></b></div><dl><div class="hot"><dt></dt><dd></dd></div><div class="wide"><dt></dt><dd></dd></div></dl>
 <button type="button" class="on"></button></div>
 <div class="line"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><div class="rail"><i class="track"></i><div class="ticks"></div><i class="knob"></i><input type="range" min="0" max="${Math.round(C.END * 100)}" step="1" data-edge="0"></div><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div></div>
+<div class="finale"><img class="ours" src="genesis.svg" alt="GENESIS" width="690" height="162"><img class="engine" src="aiverse.svg" alt="AIVERSE" width="734" height="108"><div class="ways"><button type="button" class="worlds"></button><button type="button" class="mine"></button></div></div>
 <div class="veil"></div>`;
 const $ = q => el.querySelector(q), input = $('input'); box.append(el);
 $('.ticks').innerHTML = CHAPTERS.slice(1).map(c => `<i style="left:${c.s / C.END * 100}%"></i>`).join('');
@@ -94,14 +96,14 @@ const figure = (e, t) => { if (e.told === t) return; e.told = t; e.replaceChildr
 function words(all) {
   const m = C.moment(s), c = chapter(s), q = view.cosmoState;
   if (all) {
-    set($('.shut span'), T('Закрыть')); $('.shut').setAttribute('aria-label', T('Закрыть')); set($('.on'), T('К Земле')); set($('.sunmark span'), T('Солнце'));
+    set($('.shut span'), T('Закрыть')); $('.shut').setAttribute('aria-label', T('Закрыть')); set($('.on'), T('К Земле')); set($('.worlds'), T('Смотреть планеты')); set($('.mine'), T('Собрать свою систему')); set($('.sunmark span'), T('Солнце'));
     input.setAttribute('aria-label', T('Время от начала Вселенной')); el.setAttribute('aria-label', T('История Вселенной')); $('.ticks').querySelectorAll('i').forEach((i, n) => { i.title = CHAPTERS[n + 1].words()[0]; }); told = null;
   }
   if (told !== c) { told = c; const [a, b] = c.words(); set($('h2'), a); set($('.story p'), b); $('.story').classList.remove('fresh'); void $('.story').offsetWidth; $('.story').classList.add('fresh'); }
   const ours = s > C.SUN - 6; set($('.story em'), FROM[c.from]() + (c === CHAPTERS[0] && voice.able && voice.on && sound.on ? ' · ' + T('голос синтезирован') : '')); $('.story em').className = c.from;
   const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = s > C.HOME, left = C.NOW - m.years; set($('.clock small'), ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); figure($('.clock b'), time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); figure($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = s > C.PRE + 115; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); figure($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
-  $('.on').hidden = s < C.SUN + C.later(116);
+  $('.on').hidden = s < C.SUN + C.later(116) || s > C.LEAVE; for (const b of $('.ways').children) b.disabled = s < C.LOGO + .5;
   $('.hear').setAttribute('aria-pressed', sound.on); $('.hear').title = sound.on ? T('Выключить звук') : T('Включить звук'); $('.hear').setAttribute('aria-label', $('.hear').title);
   $('.tell').hidden = !voice.able; $('.tell').setAttribute('aria-pressed', voice.on && sound.on); $('.tell').title = voice.on && sound.on ? T('Выключить рассказчика') : T('Включить рассказчика'); $('.tell').setAttribute('aria-label', $('.tell').title);
   const next = $('[data-step="1"]'), prev = $('[data-step="-1"]'), n = step(1), p = step(-1); next.disabled = !n; prev.disabled = !p; next.title = n ? n.words()[0] : ''; prev.title = p ? p.words()[0] : ''; next.setAttribute('aria-label', T('Следующее событие')); prev.setAttribute('aria-label', T('Предыдущее событие'));
@@ -114,6 +116,7 @@ function tick(now) {
   spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); view.moment(C.moment(s), spin); sound.at(s, playing); voice.at(s, playing);
   const x = s / C.END * 100; if (Math.abs(x - tick.x) > .005) { tick.x = x; $('.knob').style.left = $('.track').style.width = x + '%'; if (+input.value !== Math.round(s * 100)) input.value = Math.round(s * 100); }
   const q = view.cosmoState.sun, mark = $('.sunmark'), lit = q.strength > .05; if (mark.hidden === lit) mark.hidden = !lit; if (lit) { mark.style.transform = `translate(${(q.x * el.clientWidth).toFixed(1)}px,${(q.y * el.clientHeight).toFixed(1)}px)`; mark.style.opacity = Math.min(1, q.strength).toFixed(2); }
+  const last = clamp((s - C.LOGO + 1.6) / 1.6, 0, 1), f = $('.finale'); if (f.hidden === last > 0) f.hidden = !(last > 0); if (last > 0) { f.style.opacity = last * last * (3 - 2 * last); f.style.setProperty('--come', clamp((s - C.LOGO + .3) / 1.3, 0, 1)); f.classList.toggle('open', last > .5); } const told_ = String(1 - last); if ($('.story').style.opacity !== told_) $('.story').style.opacity = told_;
   if (now - wrote > 120) { wrote = now; words(); }
 }
 function play(on) { if (on && s >= C.END - .01) s = 0; playing = on; wrote = 0; }
@@ -123,7 +126,7 @@ function seek(to) { s = clamp(to, 0, C.END); wrote = 0; }
 $('.air').addEventListener('click', () => play(!playing));
 input.addEventListener('input', () => { play(false); seek(input.value / 100); });
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('on')) onward(); else if (b.classList.contains('hear')) { sound.set(!sound.on); wrote = 0; } else if (b.classList.contains('tell')) { if (sound.on) voice.set(!voice.on); else { sound.set(true); voice.set(true); } wrote = 0; }
+  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('on')) onward(); else if (b.classList.contains('worlds')) onward(); else if (b.classList.contains('mine')) close().then(() => { const tab = document.querySelector('#sets [data-set=mine]'); if (tab) tab.click(); }); else if (b.classList.contains('hear')) { sound.set(!sound.on); wrote = 0; } else if (b.classList.contains('tell')) { if (sound.on) voice.set(!voice.on); else { sound.set(true); voice.set(true); } wrote = 0; }
   else if (b.dataset.step) { const c = step(+b.dataset.step); if (c) seek(c.s + .01); } });
 // The keys belong to the film while it stands: the engine under it hears the whole window.
 for (const n of ['keydown', 'keyup']) addEventListener(n, e => {
