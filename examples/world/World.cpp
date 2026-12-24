@@ -1379,7 +1379,9 @@ public:
     /// Another body takes the place of one, on the same spot and of the same size: the picture and the wheel go on as they were.
     void swap(int from, int to, const Spot& at) {
         if (from<0 || pose_.body!=from || course.body()!=from || course.flying()) { go(to,at,false); return; }
-        later.on=false; fall.leave(); quit(); hold(); worlds.date=jd; course.pass(worlds,to,pose_.eye,pose_.look); pose_.body=to; if (landing.body==from) landing.body=to; cut_=seconds; dirty=true;
+        later.on=false; fall.leave(); quit(); hold(); worlds.date=jd; course.pass(worlds,to,pose_.eye,pose_.look); pose_.body=to; if (landing.body==from) landing.body=to;
+        // The hour and the season somebody chose stay over the same place.
+        if (starOf==from) starOf=to; if (chosenOf==from) chosenOf=to; cut_=seconds; dirty=true;
     }
 
     render::Camera camera;
@@ -2424,6 +2426,8 @@ EMSCRIPTEN_KEEPALIVE void world_jump() { app->foot.jump(); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_stand() { app->stand(); }
 EMSCRIPTEN_KEEPALIVE int world_afoot() { return app->foot.on(); }
 EMSCRIPTEN_KEEPALIVE void world_gravity(int body, double g) { app->pull(body,g); }
+/// One more picture, though nothing has moved.
+EMSCRIPTEN_KEEPALIVE void world_touch() { app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_time(double jd) { app->jd=jd; app->lent_=0; app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_layout(double x, double y, double radius) { app->course.layout(x,y,radius); app->dirty=true; }
 EMSCRIPTEN_KEEPALIVE void world_sheet_in(int body, int face, int level, int x, int y, const void* s) { app->sheet(body,face,level,x,y,static_cast<const Sheet*>(s)); }

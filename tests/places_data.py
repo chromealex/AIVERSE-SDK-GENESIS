@@ -1,4 +1,4 @@
-"""Known disasters on the Earth (docs/places.md): fields, places, links, wrecks, measured depths and words in every language."""
+"""Known places and disasters of the Earth (docs/places.md): fields, places, links, wrecks, measured depths and words in every language."""
 import gzip
 import json
 import math
@@ -10,7 +10,10 @@ from craft_data import words
 
 ROOT = Path(__file__).resolve().parents[1]
 PLACES = ROOT / "examples/places"
-KINDS = {"ship", "sub", "air", "tech", "volcano", "seamount", "quake", "impact", "ice"}
+NATURE = {"nature", "deep"}   # not what happened there but what the place is: `what` in place of a date
+KINDS = NATURE | {"ship", "sub", "air", "tech", "volcano", "seamount", "quake", "impact", "ice"}
+DEEPS = {"mariana": "Challenger Deep", "tonga-trench": "Horizon Deep", "kuril-trench": "Kuril-Kamchatka Trench", "puerto-rico-trench": "Brownson Deep",
+         "sandwich-trench": "Meteor Deep", "java-trench": "Java Trench", "molloy": "Molloy Deep"}
 DATE = re.compile(r"-?\d{4,}(-\d{2}(-\d{2})?)?$")
 
 
@@ -33,8 +36,14 @@ def check(p, seen, said):
     where = p["id"]
     assert re.fullmatch(r"[a-z0-9-]+", where) and where not in seen, where
     seen.add(where)
-    assert p["kind"] in KINDS and DATE.match(p["date"]) and p["rank"] in (0, 1, 2), where
-    assert p.get("when") or re.match(r"1[5-9]|20", p["date"]), where + ": an old or loose date is said in words"
+    assert p["kind"] in KINDS and p["rank"] in (0, 1, 2), where
+    if p["kind"] in NATURE:
+        assert 10 < len(p["what"]) < 60 and not {"date", "when", "dead"} & set(p), where
+        assert (p.get("parts") or p.get("sights")) and 0 < p.get("heightM", 1) < 8900, where + ": nothing to look at"
+        assert p["kind"] != "deep" or p.get("parts"), where
+    else:
+        assert DATE.match(p["date"]) and "what" not in p, where
+        assert p.get("when") or re.match(r"1[5-9]|20", p["date"]), where + ": an old or loose date is said in words"
     assert p["name"] and 60 < len(p["text"]) < 260, where
     at = p["at"]
     assert -90 <= at["lat"] <= 90 and -180 <= at["lon"] <= 180 and at.get("errorKm", 1) > 0, where
@@ -70,7 +79,7 @@ def check(p, seen, said):
             assert 2 <= s["distance"] <= 2e6 and 0 <= s["tilt"] <= 89, where
         assert "errorKm" in at or metres(at, s) < 1.2e6, where + ": a sight on another side of the globe"
         said.update([s["name"], s.get("text", "")])
-    said.update([p["name"], p["text"], p.get("when", ""), (p.get("circle") or {}).get("name", ""), *(p.get("notes") or [])])
+    said.update([p["name"], p["text"], p.get("when", ""), p.get("what", ""), (p.get("circle") or {}).get("name", ""), *(p.get("notes") or [])])
 
 
 def main():
@@ -79,6 +88,10 @@ def main():
     seen, said = set(), set()
     for p in data["places"]:
         check(p, seen, said)
+    points = {q[0]: q for q in json.loads((ROOT / "examples/atlas/heights/heights.json").read_text("utf-8"))["points"]}
+    for id, name in DEEPS.items():   # the bed of the scene is as deep there as the card says
+        p, q = next(p for p in data["places"] if p["id"] == id), points[name]
+        assert p["depthM"] == p["parts"][0]["depthM"] == -q[3] and metres(p["at"], {"lat": q[1], "lon": q[2]}) < 300, id
     wrecks = [p for p in data["places"] if p.get("parts") and "layer" not in p]
     volcanoes = {v[0]: (float(v[1]), float(v[2])) for v in re.findall(r'\{\.id="([a-z0-9-]+)",\.lat=([-\d.]+),\.lon=([-\d.]+)', (ROOT / "examples/planet/Volcanoes.h").read_text("utf-8"))}
     for p in data["places"]:   # a card of a submarine volcano leads to one that is drawn
@@ -92,7 +105,7 @@ def main():
     for lang, have in words().items():
         lost = sorted(t for t in said if re.search("[а-яё]", t, re.I) and t not in have)
         assert not lost, (lang, len(lost), lost[:3])
-    print(f"{len(seen)} places, {len(wrecks)} of them on the sea floor")
+    print(f"{len(seen)} places, {len(wrecks)} of them under water")
 
 
 if __name__ == "__main__":
