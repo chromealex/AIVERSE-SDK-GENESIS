@@ -3,9 +3,9 @@ s = open('ps.hlsl', encoding='utf8').read()
 if not s: sys.exit()
 va = re.findall(r'^static\s+(?:nointerpolation\s+)?(\w+)\s+(_v\w*)\s*=', s, re.M); outs = re.findall(r'^static\s+float4\s+(\w*(?:out|_o_)\w*)', s, re.M)
 print('FXC varyings', va[:20], 'outs', outs[:5])
-inp = 'struct PS_INPUT { float4 p : SV_Position; ' + ' '.join(('nointerpolation ' if t.startswith(('int', 'uint')) else '') + f'{t} x{i} : TEXCOORD{i};' for i, (t, _) in enumerate(va)) + ' };\n'
+inp = 'struct TRY_INPUT { float4 p : SV_Position; ' + ' '.join(('nointerpolation ' if t.startswith(('int', 'uint')) else '') + f'{t} x{i} : TEXCOORD{i};' for i, (t, _) in enumerate(va)) + ' };\n'
 s = s.replace('@@ PIXEL OUTPUT @@', inp + 'struct PS_OUTPUT { float4 o : SV_Target0; };\nPS_OUTPUT generateOutput() { PS_OUTPUT r; r.o = %s; return r; }\n' % (outs[0] if outs else 'float4(0,0,0,0)'))
-s = s.replace('@@ PIXEL MAIN PARAMETERS @@', 'PS_INPUT input').replace('@@ MAIN PROLOGUE @@', ''.join(f'{n} = input.x{i};\n' for i, (_, n) in enumerate(va)))
+s = s.replace('@@ PIXEL MAIN PARAMETERS @@', 'TRY_INPUT input').replace('@@ MAIN PROLOGUE @@', ''.join(f'{n} = input.x{i};\n' for i, (_, n) in enumerate(va)))
 left = re.findall(r'@@[^@]*@@', s); print('FXC left', left); d = C.WinDLL('d3dcompiler_47'); f = d.D3DCompile; f.restype = C.c_ulong
 def text(b):
     if not b: return ''

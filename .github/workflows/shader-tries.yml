@@ -6,11 +6,11 @@ jobs:
     name: ${{ matrix.i }}
     runs-on: windows-latest
     timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { i: [0, 1, 2] } }
+    strategy: { fail-fast: false, matrix: { i: [0, 1] } }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/bench }
       - run: npm install --no-save playwright
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
-      - run: node tools/bench/tmp/draw.mjs ${{ matrix.i }}
+      - run: node tools/bench/tmp/draw.mjs ${{ matrix.i }} ${{ matrix.i == 1 && 'msedge' || 'chrome' }}
       - run: python tools/bench/tmp/fxc.py
