@@ -371,10 +371,17 @@ function pulsar(q, epoch, infos) {
 }
 
 // A system of suns.json (tools/world/suns.py): stars unlike the Sun, one, two or three. What is measured and what is drawn: docs/odd-stars.md.
+// A body with `gas` is a planet of gas, as in other(). The systems that go round one of its stars (`guests`) come by themselves: join().
+const round = (b, epoch) => ({ a: b.au * AU, e: b.e, m: (b.phase + 360 / b.days * (epoch - 2451545)) % 360 * RAD, n: 2 * Math.PI / b.days, p: b.p, q: b.q });
 function sun(q, epoch) {
   const ra = q.ra * RAD, dec = q.dec * RAD;
-  return q.bodies.map(b => ({ id: b.id, parent: b.parent, radius: b.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: b.pole, faces: !!b.faces, color: [1, 1, 1], kelvin: b.kelvin, gravity: 1.32712440018e20 * b.massSun / (b.radiusSun * 695700e3) ** 2, light: heatOf(b.kelvin), ...(b.odd && { odd: b.odd }), ...(b.fit && { fit: b.fit }),
-    ...(b.parent < 0 ? { at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) } : { a: b.au * AU, e: b.e, m: (b.phase + 360 / b.days * (epoch - 2451545)) % 360 * RAD, n: 2 * Math.PI / b.days, p: b.p, q: b.q }) }));
+  return q.bodies.map(b => {
+    if (!b.gas) return star(b);
+    const plain = { id: b.id, parent: b.parent, radius: b.radiusEarth * 6371e3, look: 'point', flat: 0, gain: 1, color: [.34, .36, .38], pole: b.pole, ...round(b, epoch) }; if (!window.GenesisGas) return plain;
+    const { dayHours, map, ...look } = GenesisGas.of(b, q.bodies[b.parent]); return { ...plain, ...look, look: 'giant', sunlight: b.gas.fluxEarth, pole: [b.pole[0], b.pole[1], 0, 360 / ((dayHours || 24) / 24)], map: map && { width: map.width, height: map.height, data: map.rgba } };
+  });
+  function star(b) { return { id: b.id, parent: b.parent, radius: b.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: b.pole, faces: !!b.faces, color: [1, 1, 1], kelvin: b.kelvin, gravity: 1.32712440018e20 * b.massSun / (b.radiusSun * 695700e3) ** 2, light: heatOf(b.kelvin), ...(b.odd && { odd: b.odd }), ...(b.fit && { fit: b.fit }),
+    ...(b.parent < 0 ? { at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC) } : round(b, epoch)) }; }
 }
 
 // A cluster of stars of clusters.json (tools/world/clusters.py): a place one flies into. The wheel ends in its middle, the overview holds most of its stars.
@@ -418,7 +425,7 @@ async function mount(canvas, o) {
   const heap = (bytes, call) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); try { return call(p); } finally { M._free(p); } };
   // Every worker costs a hundred megabytes, so from afar a few of them do. The others come when the camera goes down, and stand in the pool
   // once they hold the same bodies; they go when it has been far away for half a minute, and their heaps with them.
-  const few = Math.min(o.workers, o.lean ? 2 : 3), hired = new Set(), opens = new Map(), treads = []; let low = 0, toil = 0, rush = 0, tired = 0;
+  const few = Math.min(o.workers, o.lean ? 2 : 3), hired = new Set(), opens = new Map(), treads = []; let low = 0, toil = 0, rush = 0, tired = 0, least = few;
   const ices = {};      // the ice of the sea by body, kept while its maps are away
   const tell = m => { if (m.open !== undefined) { if (ices[m.open] && !m.cold) m.cold = ices[m.open]; opens.set(m.open, m); for (const w of hired) w.need++; } if (m.close !== undefined) opens.delete(m.close); if (m.tread !== undefined && treads.push(m) > 4000) treads.shift(); for (const w of pool.concat([...hired])) w.postMessage(m); };
   const joins = w => { if (w.need > 0 || !hired.delete(w)) return; for (const m of treads) w.postMessage(m); pool.push(w); for (const b of opens.keys()) open[b] = (open[b] || 0) + 1; retire(); };
@@ -428,11 +435,14 @@ async function mount(canvas, o) {
     const now = performance.now(); if (high < 2e6) low = now; retire(); if (now < tired) return;
     const load = pool.reduce((n, w) => n + w.jobs, 0), far = now - low > 30000; if (load || packs.size) toil = now; if (load < pool.length * 2) rush = now;
     const all = pool.length + hired.size, calm = !hired.size && now - toil > 12000;
+    // One is left to a picture that asks for nothing from afar; the others are back on the way down and as soon as work lasts.
+    if (high < 1e7 || now - rush > 800) least = few; else if (calm && now - low > 10000) least = 1;
     // More hands for work that lasts, not for a handful of tiles.
     if (now - low < 100 && all < o.workers && now - rush > 1000) while (pool.length + hired.size < o.workers) { const w = hire(); w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); }
-    else if (pool.length > few && (far || calm)) { for (const w of pool.slice().sort((a, b) => (b.heap || 0) - (a.heap || 0))) if (pool.length > few && !w.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(pool.indexOf(w), 1); w.terminate(); for (const b in open) open[b]--; } }       // the most swollen first
+    else if (all < least) { const w = hire(); w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); }
+    else if (pool.length > least && (far || calm)) { for (const w of pool.slice().sort((a, b) => (b.heap || 0) - (a.heap || 0))) if (pool.length > least && !w.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(pool.indexOf(w), 1); w.terminate(); for (const b in open) open[b]--; } }       // the most swollen first
     // A heap never gets smaller: one that has swollen over a town is let go in a quiet minute, once a fresh worker holds the same bodies.
-    else if (pool.length === few && !hired.size && !packs.size && (calm || far && load < few)) { const old = pool.find(w => w.heap > 1.4 * Math.max(w.fresh || 0, 9e7)); if (old) { const w = hire(); w.old = old; w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); } }
+    else if (pool.length <= few && !hired.size && !packs.size && (calm || far && load < few)) { const old = pool.find(w => w.heap > 1.4 * Math.max(w.fresh || 0, 9e7)); if (old) { const w = hire(); w.old = old; w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); } }
   };
   const poor = new Set(), name = t => [t.body, t.face, t.level, t.x, t.y].join();      // tiles drawn from the map alone, for want of measured heights
   // What did not come is named in the log and asked for again, later each time; the line of loading speaks of it from the second failure on and falls
@@ -642,7 +652,12 @@ async function mount(canvas, o) {
     await Promise.all(names.map(name => once(name, async () => {
       const q = list[name]; if (!q) throw new Error('no tree ' + name);
       const [bin] = await Promise.all([fetch(HERE + 'plants/' + name + '.bin').then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); }),
-        ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => { const i = await pixels(HERE + 'plants/' + p + '.webp', o.lean ? 1024 : undefined);      // whole they are 22 megabytes each with their smaller copies
+        ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => {
+          if (M._world_packs()) {      // for a phone packed by tools/world/etc.py: "ETC2", side and count, then the levels
+            const r = await fetch(HERE + 'plants/' + p + '.etc'); if (!r.ok) throw new Error(p + ': ' + r.status); const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), side = b[4] | b[5] << 8;
+            return gently(() => heapText(p, n => heap(b.subarray(8), a => M._world_wood_packed(n, side, a, b.length - 8, p === q.bark ? 1 : 0))));
+          }
+          const i = await pixels(HERE + 'plants/' + p + '.webp', o.lean ? 1024 : undefined);      // whole they are 22 megabytes each with their smaller copies
          await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, p === q.bark ? 1 : 0)))); }))]);
       await gently(() => heapText(JSON.stringify({ name, ...q }), t => heap(new Uint8Array(bin), a => M._world_wood_model(t, a, bin.byteLength))));
     })));
@@ -920,7 +935,7 @@ async function mount(canvas, o) {
   async function change(q, quick) {
     if (!window.GenesisGas && q.planets.some(p => p.gas) && !quick) await once('gas.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'gas.js' + PAIR; s.onload = ok; s.onerror = () => no(new Error('gas.js')); document.head.append(s); })).catch(e => console.warn('world: ' + e.message));
     const star = names.indexOf(q.star.id), plain = quick ? { ...q, planets: q.planets.map(({ gas, globe, ...p }) => ({ ...p, moons: (p.moons || []).map(({ globe, ...m }) => m) })) } : q, { infos, urls } = quick ? { infos: {}, urls: {} } : await looks(q);
-    const list = other(plain, infos, scene.epoch), at = {}, edits = [], fresh = [], s = view.state(), root = i => { while (scene.bodies[i] && scene.bodies[i].parent >= 0) i = scene.bodies[i].parent; return i; }, left = new Set(scene.bodies.map((b, i) => i).filter(i => i !== star && names[i] && root(i) === star));
+    const list = other(plain, infos, scene.epoch), at = {}, edits = [], fresh = [], s = view.state(), under = i => { while (i >= 0 && i !== star && scene.bodies[i]) i = scene.bodies[i].parent; return i === star; }, left = new Set(scene.bodies.map((b, i) => i).filter(i => i !== star && names[i] && under(i)));
     list.forEach((b, i) => {
       const n = names.indexOf(b.id), old = scene.bodies[n]; if (n < 0 || !quick && i && old.sign !== b.sign) { if (!quick) fresh.push([b, i]); return; }
       at[i] = n; left.delete(n); const { look, sign, info, map, ringPicture, ...shape } = b, maps = quick && (old.look === 'globe' || old.look === 'giant');
@@ -933,7 +948,7 @@ async function mount(canvas, o) {
       for (const [b] of fresh) { const n = names.length; if (was[b.id] >= 0) names[was[b.id]] = ''; if (b.info) globes[n] = urls[b.id]; names.push(b.id); scene.bodies.push({ ...b, parent: at[b.parent] }); }
       const here = fresh.findIndex(([b]) => b.id === s.body); if (here >= 0 && was[s.body] >= 0) { const k = scene.bodies[first + here].radius / scene.bodies[was[s.body]].radius; M._world_go(first + here, s.lat, s.lon, s.distance * k, s.tilt, s.heading, 0); }
     }
-    reshape(edits.map(([n, shape, b]) => { const host = b.parent < 0 ? undefined : at[b.parent]; Object.assign(scene.bodies[n], shape, { parent: host ?? -1 }); return { i: n, ...shape, host }; }));
+    reshape(edits.map(([n, shape, b]) => { const host = b.parent < 0 ? undefined : at[b.parent]; Object.assign(scene.bodies[n], shape, { parent: host ?? scene.bodies[n].parent }); return { i: n, ...shape, host }; }));
     if (left.size && !quick) { if (left.has(names.indexOf(s.body))) view.show(q.star.id, false); reshape([...left].map(i => ({ i, gone: true }))); for (const i of left) { names[i] = ''; delete globes[i]; if (open[i] !== undefined) { delete open[i]; for (const w of pool) w.postMessage({ close: i }); } } }
     // What was put in anew leaves its old numbers behind.
     const worn = fresh.length ? names.map((n, i) => i).filter(i => !names[i] && !scene.bodies[i].gone) : []; if (worn.length) reshape(worn.map(i => ({ i, gone: true }))); names.forEach((n, i) => { if (!n && !scene.bodies[i].gone) { scene.bodies[i].gone = true; scene.bodies[i].parent = -1; scene.bodies[i].map = null; if (globes[i]) delete globes[i]; } });
@@ -944,6 +959,7 @@ async function mount(canvas, o) {
   // Where all nebulae stand is told to the scene once, their bodies of gas come later, one at a time.
   let gases = null; const nebulae = () => gases = gases || json(o.nebulae).then(s => { for (const q of s.nebulae) view.others[q.id] = { name: q.name.ru, star: null, drawn: ['depth'], spread: true, nebula: q };
     const rows = new Float32Array(s.nebulae.flatMap(q => [...q.frame.at, q.half, ...q.frame.right, q.bright, ...q.frame.up, q.calm || 0, ...(q.heart || [0, 0, 0]), 0])); heap(new Uint8Array(rows.buffer), p => M._world_nebulae(p, s.nebulae.length)); return s.nebulae; }, e => { gases = null; throw e; });
+  const gasJs = () => once('gas.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'gas.js' + PAIR; s.onload = ok; s.onerror = () => no(new Error('gas.js')); document.head.append(s); })).catch(e => console.warn('world: ' + e.message));
   async function join(id) {
     if (names.includes(id) ? !bare(id) : await moon(id)) return; const h = (await holes()).find(q => q.id === id || q.star && q.star.id === id);
     if (h) return coming[h.id] = coming[h.id] || (async () => { await starJs(); const list = pit(h, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[h.id]; throw e; });
@@ -957,7 +973,10 @@ async function mount(canvas, o) {
       scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first });
     })().catch(e => { delete coming[n.id]; throw e; });
     const u = (await suns()).find(q => q.bodies.some(b => b.id === id));
-    if (u) return coming[u.id] = coming[u.id] || (async () => { await starJs(); const list = sun(u, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[u.id]; throw e; });
+    if (u) {
+      await (coming[u.id] = coming[u.id] || (async () => { await starJs(); if (!window.GenesisGas && u.bodies.some(b => b.gas)) await gasJs(); const list = sun(u, scene.epoch), first = scene.bodies.length; for (const b of list) names.push(b.id); scenery(list); for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); })().catch(e => { delete coming[u.id]; throw e; }));
+      for (const g of u.guests || []) join(g.id).catch(e => console.warn('world: ' + e.message)); return;      // they are seen from here, but nobody has to wait for them
+    }
     const w = (await rogues()).find(q => q.id === id);
     if (w) return coming[id] = coming[id] || (async () => {
       let ground = null; if (w.gas) { if (!window.GenesisGas) await once('gas.js', () => new Promise((ok, no) => { const s = document.createElement('script'); s.src = HERE + 'gas.js' + PAIR; s.onload = ok; s.onerror = () => no(new Error('gas.js')); document.head.append(s); })); }
@@ -973,8 +992,11 @@ async function mount(canvas, o) {
       await starJs();
       if (!window.GenesisGas && q.planets.some(p => p.gas)) await script('gas.js').catch(e => console.warn('world: ' + e.message));
       const { infos, urls } = await looks(q);
-      const list = other(q, infos, scene.epoch); for (const b of list) { if (b.info) { known(b, b.info); b.mapped ||= !!urls[b.id]['color.jpg']; globes[names.length] = urls[b.id]; } names.push(b.id); }
-      scenery(list); const first = scene.bodies.length; for (const b of list) scene.bodies.push(b.parent < 0 ? b : { ...b, parent: b.parent + first }); zone(q); if (view.wild) herdsOf(list.map(b => b.id));
+      const list = other(q, infos, scene.epoch), hold = (await suns()).find(u => (u.guests || []).some(g => g.id === q.star.id)); if (hold) await join(hold.id);
+      for (const b of list) { if (b.info) { known(b, b.info); b.mapped ||= !!urls[b.id]['color.jpg']; globes[names.length] = urls[b.id]; } names.push(b.id); }
+      // A star that goes round others stands on its orbit there, not at its own place of the catalogue: both are measured, the orbit goes better with its neighbours.
+      const first = scene.bodies.length, held = hold && hold.guests.find(g => g.id === q.star.id), host = held ? names.indexOf(hold.bodies[held.parent].id) : -1; if (host >= 0) { delete list[0].at; Object.assign(list[0], round(held, scene.epoch)); }
+      scenery(list.map((b, i) => i || host < 0 ? b : { ...b, host })); for (const b of list) scene.bodies.push(b.parent < 0 ? { ...b, parent: host } : { ...b, parent: b.parent + first }); zone(q); if (view.wild) herdsOf(list.map(b => b.id));
     })().catch(e => { delete coming[q.star.id]; throw e; }));
     if (bare(id)) return join(id);
   }
@@ -1392,12 +1414,13 @@ async function mount(canvas, o) {
   // Apple's cards keep the corners of all triangles of a pass until its end, and Safari holds that room: up to three gigabytes over Paris.
   // A pass cut into slices needs a quarter of it, draws the same picture and is no slower.
   const slices = (g, most) => {
+    if (g.sliced) return; g.sliced = true;
     let sum = 0; const cut = n => { if (sum && sum + n > most) { sum = 0; g.flush(); } sum += n; }, bind = g.bindFramebuffer, one = g.drawElements, many = g.drawElementsInstanced, plain = g.drawArrays, rows = g.drawArraysInstanced;
-    // One list longer than a slice goes in parts.
+    // One list longer than a slice goes in parts; copies that show through one another keep their order and go whole.
     const part = (m, n, t, at, times, draw) => { const step = m === 4 ? Math.max(1, Math.floor(most / times)) * 3 : n, wide = t === 5125 ? 4 : t === 5123 ? 2 : 1; for (let i = 0; i < n; i += step) { const k = Math.min(step, n - i); cut(k / 3 * times); draw(k, at + i * wide); } };
     g.bindFramebuffer = function (t, f) { sum = 0; bind.call(g, t, f); };
     g.drawElements = function (m, n, t, at) { part(m, n, t, at, 1, (k, p) => one.call(g, m, k, t, p)); };
-    g.drawElementsInstanced = function (m, n, t, at, times) { if (times > 0) part(m, n, t, at, times, (k, p) => many.call(g, m, k, t, p, times)); };
+    g.drawElementsInstanced = function (m, n, t, at, times) { if (times <= 0) return; if (n / 3 * times > most && g.isEnabled(g.BLEND)) { cut(n / 3 * times); many.call(g, m, n, t, at, times); } else part(m, n, t, at, times, (k, p) => many.call(g, m, k, t, p, times)); };
     g.drawArrays = function (m, at, n) { cut(n / 3); plain.call(g, m, at, n); }; g.drawArraysInstanced = function (m, at, n, k) { cut(n * k / 3); rows.call(g, m, at, n, k); };
   };
   // The first body: its maps are unpacked and opened in the workers while the engine is still on its way.

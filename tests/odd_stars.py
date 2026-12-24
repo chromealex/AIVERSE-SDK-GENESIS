@@ -28,7 +28,7 @@ console.log(seen.size + " stars");
 
 def main():
     page = ROOT / "examples/site/suns.js"
-    text = re.sub(r"(?m)//.*$", "", page.read_text(encoding="utf-8"))
+    text = "".join(re.sub(r"(?m)//.*$", "", (page.parent / f).read_text(encoding="utf-8")) for f in ("suns.js", "nest.js"))
     keys = set(re.findall(r"'([^'\n]*[А-Яа-яё][^'\n]*)'", text))
     assert len(keys) > 60, len(keys)
     for code in ("en", "es", "pt", "fr", "de", "zh", "ja"):
