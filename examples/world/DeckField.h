@@ -5,11 +5,11 @@
 //
 // Metres. x: from the opening to the middle of the station, y: up along its axis, which is what "down" is in there, z: to the right.
 // dPlan.x is the room: 0 counts x from the opening, 1 from a frame of the tunnel far from both ends, 2 from the middle of the station.
-#include "Lift.h"
+#include "Lock.h"
 
 namespace genesis::world::deck {
-/// What every level has: numbers for its details, boxes and a fighter; the lift is in Lift.h.
-#define GENESIS_COMMON(TYPE,TEXT,...) struct TYPE : LiftField { __VA_ARGS__ }; inline constexpr const char* TEXT=#__VA_ARGS__;
+/// What every level has: numbers for its details, boxes and a fighter; the lift is in Lift.h, the locks in Lock.h.
+#define GENESIS_COMMON(TYPE,TEXT,...) struct TYPE : LockField { __VA_ARGS__ }; inline constexpr const char* TEXT=#__VA_ARGS__;
 GENESIS_COMMON(Common,kCommonGlsl,
     float dLuck(int x, int y, int z) { uint h=(uint(x)*0x8da6b343u)^(uint(y)*0xd8163841u)^(uint(z)*0xcb1ab31fu); h^=h>>13; h*=0x5bd1e995u; h^=h>>15; h*=0x2c1b3c6du; h^=h>>12; return float(h>>8)*5.9604645e-8f; }
     // From the middle of the nearest of things that stand s apart.
