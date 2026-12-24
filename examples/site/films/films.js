@@ -132,7 +132,7 @@ window.GenesisFilms = async o => {
     if (spot && at.world.id === 'film-tatooine') {
       const id = at.world.id, [lat, lon, distance, tilt, heading] = spot.at, q = ++trip; shone = v; if (v.sky) v.sky(null); if (v.sunOver) v.sunOver(...spot.sun); v.go({ lat, lon, distance, tilt, heading });
       // The scene knows what weather a place has only once the camera is there.
-      if (k === 'dust' && v.sky) (async () => { for (let i = 0; i < 80; i++) { await new Promise(r => setTimeout(r, 500)); if (q !== trip || !at || at.world.id !== id) return; if (!v.state().flying && v.weather && v.weather.choices.includes('dust')) { v.sky('dust'); return; } } })();
+      if (k === 'dust' && v.sky) (async () => { for (let i = 0; i < 400; i++) { await new Promise(r => setTimeout(r, 500)); if (q !== trip || !at || at.world.id !== id) return; if (!v.state().flying && v.weather && v.weather.choices.includes('dust')) { v.sky('dust'); return; } } })();
     }
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
   }
