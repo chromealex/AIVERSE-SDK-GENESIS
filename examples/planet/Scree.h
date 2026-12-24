@@ -184,7 +184,7 @@ struct Scree {
                 const auto part=[&](int k) { return ((b.seed>>(k*6))&63)/63.; }; const std::uint8_t* own=!b.clod && (c.stone[0]|c.stone[1]|c.stone[2]) ? c.stone : c.color; const Vec p=b.dir*(R+b.foot-b.radius*.15)-middle; const double turn=part(0)*2*kPi;
                 const double w=std::sqrt(std::max(0.,(1+b.dir.y)/2)), k=w>1e-4 ? 1/(2*w) : 0; double q[4]{b.dir.z*k,0,-b.dir.x*k,w}; if (w<=1e-4) { q[0]=1; q[3]=0; }
                 const double e=std::cos(turn/2), g=std::sin(turn/2), z[4]{q[0]*e-q[2]*g,q[3]*g+q[1]*e,q[2]*e+q[0]*g,q[3]*e-q[1]*g};
-                Stone o{{float(p.x),float(p.y),float(p.z)},float(b.radius),{},{own[0],own[1],own[2]},0,std::uint8_t(part(1)*(kFlat-.01)),std::uint8_t(b.clod ? c.grass : 0),{std::uint8_t(part(2)*255),std::uint8_t(part(3)*255)},std::uint8_t(30),c.open,std::uint8_t(b.clod ? 0 : 2+part(4)*5.99),0,{}};
+                Stone o{{float(p.x),float(p.y),float(p.z)},float(b.radius),{},{own[0],own[1],own[2]},0,std::uint8_t(b.clod ? 12*std::floor(part(1)*19.99)+std::array<int,6>{0,1,2,3,8,9}[std::size_t(part(3)*5.99)] : part(1)*(kFlat-.01)),std::uint8_t(b.clod ? c.grass : 0),{std::uint8_t(part(2)*255),std::uint8_t(part(3)*255)},std::uint8_t(30),c.open,std::uint8_t(b.clod ? 0 : 2+part(4)*5.99),0,{}};
                 for (int m=0;m<4;++m) o.turn[m]=std::int16_t(std::lround(std::clamp(z[m],-1.,1.)*32767));
                 // They keep upright, so on a bank the ground falls away under one side of them as well.
                 const Vec X{1-2*(z[1]*z[1]+z[2]*z[2]),2*(z[0]*z[1]+z[2]*z[3]),2*(z[0]*z[2]-z[1]*z[3])}, Z=cross(X,b.dir), spot=b.dir*(R+b.foot); const double level=.15;

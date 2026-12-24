@@ -86,7 +86,7 @@ public:
             if (length(t.at(.5,.5)-c.middle)*R>c.reach+t.side(R)*.9) continue;
             for (std::uint32_t i=0;i<kClods;++i) {
                 const auto h=Lattice::hash(i,11u,5u,c.seed), g=Lattice::hash(i,12u,5u,c.seed); const double a=(h&0xffffu)/65536.*2*kPi, big=(h>>16)/65536., far=(g&0xffffu)/65536.;
-                const double r=.0032*std::pow(9.,big*big)*c.size; if (r<least || r>=most) continue;
+                const double r=.0032*std::pow(10.,big*std::sqrt(big))*c.size; if (r<least || r>=most) continue;
                 const double x=std::cos(a), y=std::sin(a); double hoof=0, q=sole(c.hind).pad*.8; while (q<.62 && outline(c,x*q,y*q,hoof)>0) q+=.006;
                 q+=-.012+.012*big-std::log(1-far*.97)*std::lerp(.085,.028,big); if (q>.6) continue;
                 const Vec d=normalize(c.middle+(c.ahead*(x*q)+c.out*(y*q))*(c.size/R)); const auto on=onTile(t,d); if (on.first<0 || on.first>=1 || on.second<0 || on.second>=1) continue;
@@ -240,7 +240,7 @@ private:
         return {(shape+rough)*fine,1+seen*((c.dark ? -.34 : .42)*spread+.12*ease((1.25-r)/.4)*(1-ease((.8-r)/.3))-.10*ease((.7-r)/.4))};
     }
 
-    static constexpr std::uint32_t kClods=260;
+    static constexpr std::uint32_t kClods=720;
     /// Metres inside the outline of a foot of size 1, below zero outside; hoof: 1 under one.
     static double outline(const Paw& c, double u, double v, double& hoof) {
         const Sole& s=sole(c.hind); const double fold=.045; double in=s.pad-std::hypot(u,v); hoof=0;
@@ -256,7 +256,7 @@ private:
         double hoof=0; const double in=outline(c,u,v,hoof);
         const double at=step/c.size, slump=soil(u,v,.11,at,c.seed), lump=soil(u,v,.043,at,c.seed+1), clod=soil(u,v,.018,at,c.seed+2), edge=in+.007*slump+.005*lump+.003*clod;
         const double wall=ease((edge+.004)/std::max(.017,at)), out=std::max(0.,-edge), berm=ease((.115+.03*slump-out)/.09)*(1-wall);
-        const double lift=c.size*(-wall*(s.depth*(1+.10*slump)+.011*hoof+.0022*lump+.0012*clod)+berm*(.013+.008*slump+.007*lump+.005*clod));
+        const double lift=c.size*(-wall*(s.depth*(1+.10*slump)+.011*hoof+.0035*lump+.0025*clod)+berm*(.013+.008*slump+.009*lump+.008*clod));
         return {lift*fine,1-fine*(.34*wall-.09*berm*(1+lump))};
     }
 

@@ -70,7 +70,7 @@ void paw() {
     int clods=0, inside=0; double off=0; for (int up=level-6;up<=level+2;++up) { const double all=std::ldexp(1.0,up), cell=Tile{0,up,0,0}.side(R)/32; const int x=int((a+1)/2*all), y=int((b+1)/2*all);
         for (int j=-40;j<=40;++j) for (int i=-40;i<=40;++i) { const Tile q{face,up,x+i,y+j}; if (length(q.at(.5,.5)-d)*R>1+q.side(R)) continue; std::vector<Surface::Boulder> some; left->boulders(q,cell*.11,cell*.22,some);
             for (const auto& s:some) { ++clods; inside+=left->trodden(s.dir)>.9 && s.radius>.012; off=std::max(off,std::fabs(100+left->height(s.dir,.004)-100-s.foot)); check(s.clod && s.radius<.04 && length(s.dir-d)*R<.7,"a lump of soil lies by the print",s.radius); } } }
-    check(clods>120 && clods<=260,"lumps of soil round the print",clods); check(inside<12,"the large ones not under the foot",inside); check(off<.02,"they lie on the ground",off); check(left->trodden(d)==1 && left->trodden(normalize(d+e*(.68/R)))==0,"trodden inside, not beside",0);
+    check(clods>350 && clods<=720,"lumps of soil round the print",clods); check(inside<40,"the large ones not under the foot",inside); check(off<.02,"they lie on the ground",off); check(left->trodden(d)==1 && left->trodden(normalize(d+e*(.68/R)))==0,"trodden inside, not beside",0);
 }
 }
 int main(int argc,char** argv) {
