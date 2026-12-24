@@ -201,7 +201,7 @@ window.GenesisFilms = async o => {
   // Pandora: its giant stands over longitude 0 for ever. Places: a glade in a wood on the other side, the shore from where the giant is seen a third of the way up.
   const GLOW = { lat: 23.999661, lon: -140.001054 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 118, heading: 95 }, ISLES = [14.7888, -40.1904];
   // In the land of floating rocks round that gorge (examples/planet/IsleLand.h), the star low behind: rings of rock one after another; from the ground up into a crowd of mountains.
-  const LAND = { arches: { lat: 14.4804, lon: -40.2585, distance: 10373, tilt: 85, heading: 96 }, drift: { lat: 14.8995, lon: -39.8118, distance: 13025, tilt: 85, heading: 130 } };
+  const LAND = { arches: { lat: 14.7553, lon: -40.6545, distance: 2549, tilt: 85, heading: 47 }, drift: { lat: 15.1192, lon: -40.4674, distance: 14943, tilt: 85, heading: 68 } };
   // To the next noon of longitude 0, when the giant covers the star, a day there is 1.911 of ours: it grows dark over the wood, and the wood begins to shine. The real moment comes back when one leaves.
   function noon(v) {
     v.sunOver(null); requestAnimationFrame(() => requestAnimationFrame(() => {
