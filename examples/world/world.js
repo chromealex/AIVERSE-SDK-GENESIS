@@ -12,6 +12,7 @@ const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.41
   jupiter: [268.057, 64.495, 284.95, 870.536], saturn: [40.589, 83.537, 38.9, 810.7939024], uranus: [257.311, -15.175, 203.81, -501.1600928], neptune: [299.36, 43.46, 249.978, 541.1397757], pluto: [132.993, -6.163, 302.695, 56.3625225] };
 const DECKS = ['out', 'hangar', 'corridor', 'shaft', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'dock', 'bay', 'council', 'port'];     // stops inside the Death Star, in the order of Deck.h
 const CAVES = ['out', 'hall', 'nest'];     // stops in the caves under the towers of earth, in the order of Caves.h
+const HALLS = ['out', 'tunnel', 'hall', 'lake', 'blue'];     // stops in the halls under an icefall, in the order of Hoar.h
 const ICE = ['out', 'glacier', 'clouds', 'hole', 'hollow', 'brine', 'deep'];     // stops on the glacier of Mann, in the order of Rime.h
 const SWARM = ['active', 'starlink', 'navigation', 'geostationary', 'retired', 'rocket', 'debris', 'inner', 'prograde', 'retrograde'];
 // The unit of a in orbits.json: the host's equatorial radius, km.
@@ -109,7 +110,7 @@ function other(q, infos, epoch = 0) {
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
-    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.camp) b.camp = p.camp; if (p.station) b.station = p.station; if (p.sandworm) b.sandworm = p.sandworm; if (p.ridger) b.ridger = p.ridger; if (p.pillar) b.pillar = p.pillar; if (p.spires) b.spires = p.spires;
+    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin }; if (p.camp) b.camp = p.camp; if (p.station) b.station = p.station; if (p.halls) b.halls = p.halls; if (p.sandworm) b.sandworm = p.sandworm; if (p.ridger) b.ridger = p.ridger; if (p.pillar) b.pillar = p.pillar; if (p.spires) b.spires = p.spires;
     if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2, p.rings.bright); }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
     else b.pole = [...poleOf(lean(n, lean(to, aside, (p.season ?? drawn(p.id + ' season')) * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
@@ -1472,6 +1473,10 @@ async function mount(canvas, o) {
     glacier(stop = 'hollow', body) { return !!M._world_glacier(names.indexOf(body || this.state().body), ICE.indexOf(stop)); },
     /// null when away from it; {coming: true} on the way there; {stop, goal, metres over the ice (below zero under it), brineM: metres down to the brine, speed}.
     get descent() { const p = M._world_descent() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: ICE[s[1]], goal: s[2] < 0 ? null : ICE[s[2]], metres: s[3], brineM: s[4], speed: s[5] }; },
+    /// The halls under the icefall of an icy planet of ours (docs/alien-systems.md): to a stop there: 'tunnel' | 'hall' | 'lake' | 'blue' | 'out'; without one the next. False where there are none.
+    halls(stop, body) { const u = this.beneath, to = stop || (u && !u.coming ? HALLS[(HALLS.indexOf(u.goal || u.stop) % 4) + 1] : 'hall'); return !!M._world_halls(names.indexOf(body || this.state().body), HALLS.indexOf(to)); },
+    /// Where one is under the ice: the stop, the one one is on the way to, metres over the lake; null outside.
+    get beneath() { const p = M._world_beneath() >> 3, s = M.HEAPF64.subarray(p, p + 5); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: HALLS[s[1]], goal: s[2] < 0 ? null : HALLS[s[2]], metres: s[3], speed: s[4] }; },
     /// The caves under the towers of earth of M6-117 (docs/film-planets.md): to a stop there: 'hall' | 'nest' | 'out'; without one to the hall, and from there to the nest and back. False where there are none.
     caves(stop, body) { const h = this.hollow, to = stop || (h && !h.coming && (h.goal || h.stop) === 'hall' ? 'nest' : 'hall'); return !!M._world_caves(names.indexOf(body || this.state().body), CAVES.indexOf(to)); },
     /// null outside of them; { coming: true } on the way there; else the stop passed, the goal of the movement or null, metres over the ground (below zero under it), and of the flock how many fly and are drawn.
@@ -1870,7 +1875,7 @@ function gestures(c, view) {
     fast = e.shiftKey; const m = view.mode;
     if (e.code === 'Escape') {
       if (performance.now() - freed < 400) { e.stopPropagation(); return; }                     // this one only gave the mouse back
-      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.aboard ? view.deck('out') : view.descent ? view.glacier('out') : view.hollow ? view.caves('out') : view.inside('out'); }
+      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.aboard ? view.deck('out') : view.descent ? view.glacier('out') : view.beneath ? view.halls('out') : view.hollow ? view.caves('out') : view.inside('out'); }
       return;
     }
     if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /TEXTAREA|SELECT/.test(e.target.tagName) || e.target.tagName === 'INPUT' && (!/^(range|checkbox|radio|button)$/.test(e.target.type) || /^(Arrow|Space)/.test(e.code)) || e.target.isContentEditable || !c.offsetWidth) return;
