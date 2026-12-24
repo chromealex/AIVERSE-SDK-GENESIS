@@ -14,15 +14,15 @@
 
 namespace genesis::world::deck {
 using planet::Vec;
-enum Stop { Mouth, Hangar, Duel, Booth, Reactor, Prison, Rubbish, Abyss, Tractor, GreatHangar, SmallHangar, Meeting, Port, Bridge, Gunnery, Barrel, Towers, Cabin, kStops, kNoStop=kStops };
-/// Hangar 327; the cells and the press; the chasm, the lifts and the column of the tractor beam; the great hangar; the small one; the bridge and the council; the shaft of the port; the reactor; the great gun.
-enum Level { kFront, kWard, kWell, kDock, kBay, kCommand, kDuct, kCore, kGun, kLevels };
+enum Stop { Mouth, Hangar, Duel, Booth, Reactor, Prison, Rubbish, Abyss, Tractor, GreatHangar, SmallHangar, Meeting, Port, Bridge, Gunnery, Barrel, Towers, Blades, Cabin, kStops, kNoStop=kStops };
+/// Hangar 327; the cells and the press; the chasm, the lifts and the column of the tractor beam; the great hangar; the small one; the bridge and the council; the shaft of the port; the reactor; the great gun; the hall of the seven blades.
+enum Level { kFront, kWard, kWell, kDock, kBay, kCommand, kDuct, kCore, kGun, kSeven, kLevels };
 /// An opening in the floor of the great trench, the last one in that of the narrow trench: its longitude and latitude, degrees, its height and half its width, metres; how far in the room behind it ends. wide 0: the level has none.
 struct Gate { double lon, high, wide, deep, lat=0; };
-inline constexpr Gate kGates[kLevels]={{20,22,30,110},{20,0,0,0},{20,0,0,0},{24,40,46,248},{22,9,10,42},{20,0,0,0},{90,2,1,24,72},{20,0,0,0},{20,0,0,0}};
+inline constexpr Gate kGates[kLevels]={{20,22,30,110},{20,0,0,0},{20,0,0,0},{24,40,46,248},{22,9,10,42},{20,0,0,0},{90,2,1,24,72},{20,0,0,0},{20,0,0,0},{20,0,0,0}};
 /// Middle of the lift's floor on a level, and where its door looks, a turn from +x towards +z. On the level of the reactor x counts from the middle of the station. No lift: the shaft of the port.
 struct Lift { double x, z, yaw; };
-inline constexpr Lift kLifts[kLevels]={{150,3.95,-planet::kPi/2},{0,0,0},{0,0,0},{266,0,planet::kPi},{56,0,planet::kPi},{0,0,0},{-1e6,0,0},{20,10.95,-planet::kPi/2},{0,0,0}};
+inline constexpr Lift kLifts[kLevels]={{150,3.95,-planet::kPi/2},{0,0,0},{0,0,0},{266,0,planet::kPi},{56,0,planet::kPi},{0,0,0},{-1e6,0,0},{20,10.95,-planet::kPi/2},{0,0,0},{0,0,0}};
 
 // The ways are one tree. Of a level the first node is where one comes in: in its lift, the hub of level 0 being over all others; the port hangs on the shaft of the reactor. up: the number,
 // within the level, of the node nearer to that one. round: how wide the way turns there, metres. mid: x counts from the middle of the station.
@@ -48,7 +48,9 @@ inline constexpr Node kPlan[]={
     // the port
     {kDuct,-1,300-kJoin,4.2,0},{kDuct,0,92,3.6,0,2},{kDuct,1,55,2.6,0,2},{kDuct,2,22,1.1,0,1,Port},{kDuct,3,0,1,0,.5},{kDuct,4,-90,1,0,3,Mouth},
     // the great gun
-    {kGun,-1,0,1.65,0,.3},{kGun,0,4,1.75,0,.5},{kGun,1,5.4,1.8,-.7,.5,Gunnery},{kGun,2,8,1.7,0,.6},{kGun,3,16,1.7,0,.5},{kGun,4,21,1.8,-1.6,1,Barrel}};
+    {kGun,-1,0,1.65,0,.3},{kGun,0,4,1.75,0,.5},{kGun,1,5.4,1.8,-.7,.5,Gunnery},{kGun,2,8,1.7,0,.6},{kGun,3,16,1.7,0,.5},{kGun,4,21,1.8,-1.6,1,Barrel},
+    // the hall of the seven blades
+    {kSeven,-1,0,1.65,0,.3},{kSeven,0,7,1.7,0,.8},{kSeven,1,13,1.8,0,1},{kSeven,2,23.5,1.9,0,2,Blades}};
 inline constexpr int kCount=int(sizeof kPlan/sizeof *kPlan);
 struct All { Node at[kCount]; int first[kLevels]; };
 constexpr All grow() {
@@ -71,7 +73,7 @@ constexpr Vec gazeOf(Stop s) {
         case GreatHangar: return {120,9,-8}; case SmallHangar: return {22,4.6,1.2};
         case Meeting: return {21,1.35,.6}; case Bridge: return {57,2.1,0};
         case Reactor: return {0,0,0}; case Port: return {200,4,0};
-        case Gunnery: return {9.4,1.1,3}; case Barrel: return {40,3,34};
+        case Gunnery: return {9.4,1.1,3}; case Barrel: return {40,3,34}; case Blades: return {40,3.2,0};
         default: return {-400,0,0};
     }
 }
@@ -81,7 +83,7 @@ constexpr int nodeOf(Stop s, int level=0) { if (s==Cabin) return kDoors[level]>=
 constexpr int entryOf(Stop s) { const int n=nodeOf(s), l=n<0 ? 0 : kNodes[n].level; return l==kDock || l==kBay || l==kDuct ? l : 0; }
 /// The buttons of the lift from the top: the level each leads to and the stop that gives it its name. The upper ones lie nearer to the surface.
 struct Button { int level; Stop stop; };
-inline constexpr Button kButtons[]={{kCommand,Bridge},{kFront,Hangar},{kDock,GreatHangar},{kBay,SmallHangar},{kWard,Prison},{kWell,Towers},{kGun,Gunnery},{kCore,Reactor}};
+inline constexpr Button kButtons[]={{kSeven,Blades},{kCommand,Bridge},{kFront,Hangar},{kDock,GreatHangar},{kBay,SmallHangar},{kWard,Prison},{kWell,Towers},{kGun,Gunnery},{kCore,Reactor}};
 inline constexpr int kButtonCount=int(sizeof kButtons/sizeof *kButtons);
 inline int buttonOf(int level) { for (int i=0;i<kButtonCount;++i) if (kButtons[i].level==level) return i; return -1; }
 
@@ -115,7 +117,7 @@ public:
     }
     double middle() const { return middle_; }
     /// Metres of the station over the eye. The cells lie 400 m under hangar 327 (Wookieepedia), the bridge and the council near the surface over the dish; for the rest no source has a number.
-    double depth() const { static constexpr double k[kLevels]={0,400,2600,0,0,60,0,0,9000}; return eye_.x+k[level_]; }
+    double depth() const { static constexpr double k[kLevels]={0,400,2600,0,0,60,0,0,9000,40}; return eye_.x+k[level_]; }
     /// The last stop passed on the way in.
     Stop stop() const {
         const double x=eye_.x; if (aboard()) return Cabin; if (opening().wide>0 && x<0) return Mouth;
@@ -128,6 +130,7 @@ public:
             case kCommand: return x<29 ? Meeting : Bridge;
             case kDuct: return Port;
             case kGun: return x<14 ? Gunnery : Barrel;
+            case kSeven: return Blades;
         }
         return Reactor;
     }
@@ -193,7 +196,7 @@ public:
     vec4 state() const { return {float(door_),float(level_==kWell ? bridge_ : press_),float(trip_.speed()),0}; }
     double room(Vec p) const {
         if (opening().wide>0 && p.x<-10) return std::max(-10-p.x,.5); const auto ask=[&](auto f) { f.dRoom=state(); f.dPanel=panel(); return double(f.room(vec3(float(p.x),float(p.y),float(p.z)))); };
-        switch (level_) { case kFront: return ask(Front{}); case kWard: return ask(Ward{}); case kWell: return ask(Well{}); case kDock: return ask(Dock{}); case kBay: return ask(Bay{}); case kCommand: return ask(Command{}); case kDuct: return ask(Duct{}); case kGun: return ask(Gun{}); }
+        switch (level_) { case kFront: return ask(Front{}); case kWard: return ask(Ward{}); case kWell: return ask(Well{}); case kDock: return ask(Dock{}); case kBay: return ask(Bay{}); case kCommand: return ask(Command{}); case kDuct: return ask(Duct{}); case kGun: return ask(Gun{}); case kSeven: return ask(Seven{}); }
         const int h=hallAt(p.x); Core f; f.dPlan={float(h),0,0,0}; f.dRoom=state(); f.dPanel=panel(); return f.room(vec3(float(p.x-from(h,p.x)),float(p.y),float(p.z)));
     }
 
