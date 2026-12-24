@@ -144,7 +144,7 @@ inline double hues(V a, V b) { const V d{std::cbrt(a.x)-std::cbrt(b.x),std::cbrt
 inline double tall(const Genome& g) { return std::max(g.wood.present ? g.wood.height+(g.leaf.present && g.leaf.tuft ? g.leaf.length*.5 : 0) : 0,g.flesh.form!=Form::none ? g.flesh.height : 0); }
 /// Width of the crown by the numbers.
 inline double wide(const Genome& g) {
-    double r=0; const auto& w=g.wood; if (w.present) { r=w.radius; if (w.fork>1) r+=w.height*.55*std::sin(std::min(80.,w.forkAngle*1.25)*kPi/180); else if (w.orders>0) { const auto& a=w.axis[0]; r+=w.height*a.length*std::max(.35,std::sin(a.angle*kPi/180))*(w.orders>1 ? 1.12 : 1); if (w.trunks>1 && w.fused<.5) r+=w.height*.12; } if (g.leaf.present) r+=g.leaf.length*(g.leaf.tuft ? .85 : .4); }
+    double r=0; const auto& w=g.wood; if (w.present) { r=w.radius; if (w.fork>1) r+=w.height*.55*std::sin(std::min(80.,w.forkAngle*1.25)*kPi/180); else if (w.orders>0) { const auto& a=w.axis[0]; const flora::detail::Crown c=flora::detail::crownOf(g,w.height); const bool broad=c.broad; if (broad) r=c.reach; else r+=w.height*a.length*std::max(.35,std::sin(a.angle*kPi/180))*(w.orders>1 ? 1.12 : 1); if (!broad && w.trunks>1 && w.fused<.5) r+=w.height*.12; } if (g.leaf.present) r+=g.leaf.length*(g.leaf.tuft ? .85 : .4); }
     if (g.flesh.form!=Form::none) r=std::max(r,g.flesh.height*g.flesh.wide*(g.flesh.count>1 ? 1+.5*std::sqrt(double(g.flesh.count)) : 1));
     return 2*r; }
 }

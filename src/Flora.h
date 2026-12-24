@@ -66,6 +66,7 @@ struct Leaf {
     V top{.05,.11,.03}, under{.09,.15,.06}, vein{.16,.22,.08}, young{.12,.17,.04}, mark{.3,.05,.12};
     double glow=0;                          // living light, 0..1, along the veins
     double stalk=.12; int rosette=0;        // of a leaf against its length (in a tuft; half of it on a twig); leaves of a tuft, 0: as many as their width asks for
+    double tip=.35, torn=0, sere=.006;      // 0 blunt .. 1 a long drip tip; 0 whole .. 1 split along its ribs by the wind, as a banana's; share of the leaves that are dying
 };
 enum class Corolla { none, star, bell, disc, trumpet, globe, spike, plume, cone };
 struct Bloom { Corolla flower=Corolla::none; double size=.05, dense=.2; int petals=5; V petal{.6,.2,.3}, heart{.6,.45,.1}; bool onTrunk=false;       // onTrunk: straight on bark, as cocoa does
@@ -94,7 +95,7 @@ enum class Kind { trunk, bough, twig, root, liana, prop, beard };
 /// A round thing along a way. Points close where it bends.
 struct Strand { std::vector<Node> nodes; Kind kind=Kind::bough; int order=0; double phase=0; };       // phase: 0..1, for the wind
 /// Where foliage, a flower or a guest sits.
-struct Anchor { V at, along, up; double size=1, open=1, phase=0; enum What { sprig, rosette, flower, fruit, guest, beard } what=sprig; int order=0; };      // along: where it grows to; size against the usual; open: light there, 0 deep in the crown .. 1 outside
+struct Anchor { V at, along, up; double size=1, open=1, phase=0; enum What { sprig, rosette, flower, fruit, guest, beard } what=sprig; int order=0; V heart{}; double bulk=0; };      // along: where it grows to; size against the usual; open: light there, 0 deep in the crown .. 1 outside; heart, bulk: middle and radius of the billow of foliage it belongs to, 0: none
 struct Skeleton { std::vector<Strand> strands; std::vector<Anchor> anchors; double height=1, crown=1; };        // crown: radius
 
 struct Vertex { V p, n, top; double u=0, v=0, open=1, sway=0, phase=0; };       // top: where the picture's top points along the surface; sway 0..1: freedom in the wind
@@ -129,6 +130,15 @@ inline float noise(float x, float y, std::uint32_t s, int nx=0, int ny=0) {
 }
 inline std::uint8_t srgb(double c) { c=std::clamp(c,0.,1.); return std::uint8_t(std::lround(255*(c<=.0031308 ? c*12.92 : 1.055*std::pow(c,1/2.4)-.055))); }
 inline double linear(std::uint8_t b) { const double c=b/255.; return c<=.04045 ? c/12.92 : std::pow((c+.055)/1.055,2.4); }
+/// The outline of a broad crown (dome, umbrella, vase), as FloraWood.h lays it out: metres above the ground where it begins, its depth and its
+/// radius up to the outermost leaves, and roughly the surface it shows. Spires, floors, weeping and forked crowns and herbs are not `broad`.
+struct Crown { bool broad=false; double base=0, deep=1, reach=1, area=1; };
+inline Crown crownOf(const Genome& g, double H) {
+    const Wood& w=g.wood; Crown c; c.broad=w.present && w.fork<2 && w.orders>=2 && H>1.8 && !(g.leaf.present && g.leaf.tuft) && (w.outline==Outline::dome || w.outline==Outline::umbrella || w.outline==Outline::vase);
+    const double room=H*(1-std::clamp(w.axis[0].from,.06,.85)); c.reach=std::clamp(w.axis[0].length,.04,1.3)*H; c.deep=w.outline==Outline::umbrella ? std::min(room,std::max(.62*c.reach,.16*H)) : room; c.base=H-c.deep; c.area=kPi*c.reach*(w.outline==Outline::umbrella ? c.reach*1.15 : c.reach*.8+1.45*c.deep); return c;       // an umbrella is shallow however long its bole
+}
+/// The length of a twig with its leaves, as one card shows it: a whole branched one on a tree whose crown is wide, or it would stay bare.
+inline double sprigSize(const Genome& g, double H) { const double L=std::clamp(g.leaf.length,.002,12.); const Crown c=crownOf(g,H); if (L>.5) return c.broad ? std::max(2.3*L,.066*std::sqrt(c.area)) : 4.4*L; const double most=c.broad ? .066*std::sqrt(c.area) : .042*H; return std::max(1.5*L,std::min(std::max(4.4*L,std::min(most,34*L)),H*.55)); }
 /// Any direction square to d.
 inline V aside(V d) { return unit(std::fabs(d.y)<.92 ? cross(V{0,1,0},d) : cross(V{1,0,0},d)); }
 /// v turned about a unit axis by a radians.
