@@ -9,6 +9,7 @@
 #include "CloudAir.h"
 #include "Sea.h"
 #include "WaterlinePass.h"
+#include "WhirlPass.h"
 #include <EGL/egl.h>
 #include <cstdio>
 #include <cstdlib>
@@ -156,10 +157,12 @@ int main(int argc, char** argv) {
         layer->prepare(*dev,f); const auto l=gw::Lens::of(f); for (int i=0;i<60;++i) line.step(std::atof(at),sea.heightAt(up*R),ground(up,0),gw::Waterline::sides(up,l.x,l.y,l.z,l.wide),1/60.);
         f.eye=up*(R+line.eye()); f.altitude=line.eye(); std::printf("eye %.3f over %.3f under %d split %d\n",line.eye(),line.over(),line.under(),line.split());
     }
+    gw::WhirlPass mist(std::getenv("PHONE")!=nullptr); mist.prepare(*dev,f,whirl,true);
     layer->prepare(*dev,f); v.wet.x=sea.under() ? 1.f : 0.f; dev->endFrame(); dev->beginFrame(f.width,f.height);
     gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); dev->setPipeline(draw); air.bind(*dev,0); dev->setUniforms(0,&v,sizeof(v)); dev->draw(3);
     if (!std::getenv("DRY")) layer->blend(*dev,f);
     glass.draw(*dev,sea,f,line);
+    if (!std::getenv("DRY")) mist.draw(*dev,sea,f,whirl,-ground(whirl.up,0),sea.under()); if (!mist.error().empty()) std::fprintf(stderr,"%s\n",mist.error().c_str());
     dev->endPass();
     // Under water the eye opens to what light there is.
     const float gain[4]={float(2.35*(sea.under() ? 1.6*std::exp(-alt*.045) : 1.0)),0,0,0};

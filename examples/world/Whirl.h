@@ -40,8 +40,7 @@ struct Whirl {
         b.whirl[8]={float(drop),float(t-std::floor(t)),float(std::floor(t)-std::floor(t/64)*64),0};
     }
 
-    // whirl[0..3]: middle of one from the eye, m, and its core; [4..7]: head, radians its middle turns in a cycle, turn of its ridges, foam; [8]: metres the eye was lifted by, part of the cycle that is gone, its number.
-    static constexpr const char* kBlock="aWhirl[9]";
+    // aWhirl[0..3]: middle of one from the eye, m, and its core; [4..7]: head, radians its middle turns in a cycle, turn of its ridges, foam; [8]: metres the eye was lifted by, part of the cycle that is gone, its number.
     /// For the vertices of the sea, after place(): each goes down with the water it stands on.
     static constexpr const char* kSink=R"(
 float whirlSink_(vec3 p){ float h=aWhirl[8].x; if(aWhirl[0].w<=0.) return 0.; for(int i=0;i<4;i++){ float a=aWhirl[i].w; if(a>0.){ float q=length(p-aWhirl[i].xyz)/a; if(q<16.) h-=aWhirl[4+i].x*(1.5707963-atan(q*q))*(1.-smoothstep(10.,16.,q)); } } return h; }
@@ -65,13 +64,14 @@ vec4 whirlSlope_(vec2 q,float d,float pix,float open,out float foam){
     float ln=log(max(s,.04)), th=atan(v.y,v.x), sg=sign(H.y), n=noisy(ivec3(i*7,3,0),vec3(v/W.w*.9,float(i)),611u), ph=3.*th+sg*(5.2*ln+2.6*n)-H.z*3., ph2=5.*th+sg*(9.5*ln-3.8*n)-H.z*5.;
     float env=smoothstep(.10,.5,s)*exp(-s*.42)*rim, fine=smoothstep(.45,.12,pix/W.w); float c1=cos(ph), c2=cos(ph2); vec2 g1=e*(sg*5.2)+t*3., g2=e*(sg*9.5)+t*5.; float bow=min(H.x/W.w,.8);
     pit+=(g1*c1*.060+g2*c2*.022)/max(s,.3)*env*bow*fine; ridge+=(sin(ph)*.6+sin(ph2)*.4)*env*fine;
-    float lane=smoothstep(.15,.95,sin(ph+1.2)+.35*sin(ph2)+.5*n), froth=smoothstep(.66,.16,s+.25*n)*.95, collar=.30*exp(-pow((s-1.15)/.6,2.)), drift=.50*lane*exp(-s*.24)*smoothstep(.2,.8,s);
-    white+=(froth+collar*(.55+.75*lane)+drift+.16*exp(-s*.17))*H.w*rim*smoothstep(.0,.16,H.x/W.w+.06); near=max(near,exp(-s*.16)*rim); wound=max(wound,w); }
+    float lane=smoothstep(.15,.95,sin(ph+1.2)+.35*sin(ph2)+.5*n), froth=smoothstep(.66,.16,s+.25*n)*.95, collar=.30*exp(-pow((s-1.15)/.6,2.)), drift=.50*lane*exp(-s*.32)*smoothstep(.2,.8,s);
+    white+=(froth+collar*(.55+.75*lane)+drift+.13*exp(-s*.22))*H.w*rim*smoothstep(.0,.16,H.x/W.w+.06); near=max(near,exp(-s*.16)*rim); wound=max(wound,w); }
   whirlMix_=clamp(abs(2.*p-1.),1e-3,1.);
   vec4 all=vec4(0.); foam=0.; float loud=max(open,.55*near)*(1.+.7*wound);
   for(int k=0;k<2;k++){ float f; vec4 s=seaSlope(k==0?QA:QB,d,pix*(1.+1.5*wound),loud,f); float m=k==0?1.-whirlMix_:whirlMix_; s.xy=whirlTurn_(s.xy,k==0?-turnA:-turnB); all+=s*m; foam+=f*m; }
   // Streaks of foam: noise in the water that is carried round, drawn out by it.
-  float a0=aWhirl[0].w, st=0.; for(int k=0;k<2;k++){ vec2 Q=k==0?QA:QB; Q-=seaQ(aWhirl[0].xyz); int c=int(aWhirl[8].z)+(k==1&&p>=.5?1:0); float n=noisy(ivec3(3,c,0),vec3(Q/a0*1.6,.5),612u)+.6*noisy(ivec3(5,c,9),vec3(Q/a0*4.3,.5),613u)*smoothstep(.3,.1,pix/a0)+.55*noisy(ivec3(9,c,4),vec3(Q/a0*11.,.5),614u)*smoothstep(.12,.04,pix/a0); st+=n*(k==0?1.-whirlMix_:whirlMix_); }
+  float a0=aWhirl[0].w, st=0.; for(int k=0;k<2;k++){ vec2 Q=k==0?QA:QB; Q-=seaQ(aWhirl[0].xyz); int c=int(aWhirl[8].z)+(k==1&&p>=.5?1:0); float n=noisy(ivec3(3,c,0),vec3(Q/a0*1.6,.5),612u)+.6*noisy(ivec3(5,c,9),vec3(Q/a0*4.3,.5),613u)*smoothstep(.3,.1,pix/a0)+.55*noisy(ivec3(9,c,4),vec3(Q/a0*11.,.5),614u)*smoothstep(.12,.04,pix/a0);
+    if(a0>60.) n+=.5*noisy(ivec3(11,c,2),vec3(Q*.045,.5),615u)*smoothstep(9.,3.,pix)+.42*noisy(ivec3(13,c,6),vec3(Q*.16,.5),616u)*smoothstep(3.,.9,pix); st+=n*(k==0?1.-whirlMix_:whirlMix_); }
   white*=clamp(.82+2.6*st+.35*ridge,.04,2.2); foam+=.92*(1.-exp(-1.35*max(white,0.)))*smoothstep(40.,8.,pix/a0);
   all.xy+=pit; vec2 off=wAt[6].xy*12.; whirlA_=QA+off; whirlB_=QB+off; if(uLost.w>.5) whirlLow_=0.; return all; }
 vec3 whirlSky_(vec3 R,vec3 up,float lod){ vec3 L=skyAt(R,up,lod); if(whirlLow_<=.01) return L; float m=whirlWall_(vec3(seaQ(R),dot(R,up))); return mix(L,skyAt(up,up,4.)*vec3(.05,.13,.14)+L*.06,m); }
