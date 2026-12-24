@@ -11,7 +11,7 @@ const $=s=>document.querySelector(s),S=window.SITE,box=$('#top'),calm=matchMedia
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const forms={},fmt=(x,d=0)=>(forms[T.locale+d]=forms[T.locale+d]||new Intl.NumberFormat(T.locale,{maximumFractionDigits:d})).format(x).replace('-','\u2212');      // asked for with every frame: one maker of numbers for all
 const near2=x=>fmt(x,Math.max(0,1-Math.floor(Math.log10(Math.abs(x)||1))));                // two figures
-const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),slim=()=>document.querySelector('#top').classList.contains('slim'),thin=()=>innerWidth<821&&!(slim()&&innerHeight<501);      // slim: the one-screen look of a phone (phone.js); on its side it keeps the arc at the left
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),slim=()=>document.querySelector('#top').classList.contains('slim'),thin=()=>(window.GENESIS_TALL||(window.GENESIS_TALL=matchMedia('(max-width:820px),(max-width:1100px) and (orientation:portrait)'))).matches&&!(slim()&&innerHeight<501);      // slim: the one-screen look of a phone (phone.js); on its side it keeps the arc at the left
 const STAGES={animals:'Условия допускают животных',plants:'Условия допускают растения',microbial:'Условия допускают микробов',subsurface:'Микробы возможны под поверхностью',none:'Условий для жизни нет'},STAGE=k=>T(STAGES[k]);
 // Two answers for one planet: a single world with a switch. The first of each pair is the planet itself.
 const MODES={'proxima-b-infrared':['proxima-b','обычный фотосинтез','в инфракрасном свете'],'trappist-1e-atmosphere-retained':['trappist-1e','почти без атмосферы','с атмосферой']};
@@ -168,7 +168,7 @@ async function company(w){                 // the second arc for a planet, or fo
 }
 function sets(){box.classList.toggle('stars',set==='far');box.classList.toggle('holes',set==='holes');if(set==='far')heavens();$('#sets').innerHTML=[['solar','Солнечная система'],['far','Другие звёзды'],...(worlds.some(w=>w.set==='holes')?[['holes','Чёрные дыры']]:[]),...(S.alien?[['life','Неземная жизнь']]:[]),...(S.films?[['films','Планеты из фильмов']]:[]),...(S.forge?[['mine','Собрать свою систему']]:[]),['birth','Большой взрыв']].map(([k,t])=>`<button type="button" data-set="${k}" aria-pressed="${k===set}">${T(t)}</button>`).join('');line();}
 // The sets stand in one line beside the tabs where there is room for all of them, else in two rows over the wheel.
-function line(){const e=$('#sets');if(innerWidth<821||slim()){box.classList.remove('line');return;}box.classList.add('line');const from=$('#tabs').getBoundingClientRect().right+28;box.style.setProperty('--sets',from+'px');
+function line(){const e=$('#sets');if((window.GENESIS_TALL||(window.GENESIS_TALL=matchMedia('(max-width:820px),(max-width:1100px) and (orientation:portrait)'))).matches||slim()){box.classList.remove('line');return;}box.classList.add('line');const from=$('#tabs').getBoundingClientRect().right+28;box.style.setProperty('--sets',from+'px');
   const next=[...document.querySelectorAll('#top .bar>*')].map(x=>x.getBoundingClientRect()).filter(q=>q.width&&q.left>=from-28).reduce((a,q)=>Math.min(a,q.left),innerWidth);box.classList.toggle('line',!!e.lastChild&&e.lastChild.getBoundingClientRect().right<next-20);}
 {const o=new ResizeObserver(()=>line());for(const q of document.querySelectorAll('#top .bar>*'))o.observe(q);o.observe(box);}
 $('#sets').addEventListener('click',async e=>{const b=e.target.closest('[data-set]');if(!b||b.dataset.set===set)return;if(b.dataset.set==='birth'){universe();return;}const was=set,k=set=b.dataset.set;sets();if(k==='far'){await heavens();if(set!==k)return;if(stars)stars.reset();}if(k==='mine'){if(!await workshop()){set=was;sets();return;}if(set!==k)return;}
@@ -251,7 +251,8 @@ function anchor(){const a=middle();if(!aside)return a;const k=(p,q)=>p+(q-p)*asi
 function middle(){
   if(slim()){                                // between the plates above and the wheel below; on its side, right of the arc
     const w=sky.clientWidth,h=sky.clientHeight,css=getComputedStyle($('#top .bar')),up=parseFloat(css.height)||48,foot=parseFloat(getComputedStyle($('#dial')).bottom)||14;
-    if(!thin()){const l=Math.max(w*.46,330),q=h-60-foot;const R=Math.max(50,Math.min((q-up)/2-4,(w-70-l)/2));return {x:(w-64-R)/w,y:(up+q)/2/h,radius:R/h};}
+    if(!thin()){const card=box.classList.contains('crafts')&&document.querySelector('.craft-panel:not([hidden])');if(card){const free=w-card.offsetWidth-96,R=Math.max(50,Math.min(free/2-20,h/2-60));return {x:(free/2+20)/w,y:.52,radius:R/h};}      // left of an open card
+      const l=Math.max(w*.46,330),q=h-60-foot;const R=Math.max(50,Math.min((q-up)/2-4,(w-70-l)/2));return {x:(w-64-R)/w,y:(up+q)/2/h,radius:R/h};}
     const q=h-foot-250;return {x:.5,y:(up+q)/2/h,radius:Math.max(60,Math.min((q-up)/2-4,w/2-50))/h};}
   if(thin()){const h=sky.clientHeight,w=sky.clientWidth;return {x:.5,y:.56,radius:Math.min(.37,w*.4/h)};}
   const w=innerWidth,h=sky.clientHeight,g=(innerWidth>1100?clamp(innerWidth*.27,330,430):300)+edge()+70,l=w*.33,room=w-l-g;const top=innerWidth>1360&&innerHeight>830?200:142,r=Math.max(60,Math.min(.37*h,room*.52,(h-top-(set==='mine'?250:window.GenesisEpochs?228:150))/2));return {x:(l+room*.5)/w,y:set==='mine'?(top+r)/h:clamp((top+r)/h,.5,.6),radius:r/h};   // clear of the clock above and of the places below
@@ -655,7 +656,7 @@ function gauges(w,ms=900){
   const older=goal.id==='earth'&&window.GENESIS_ANCIENT?window.GENESIS_ANCIENT.card():'',strip=parts.ancient;if(older&&!(strip&&strip.html===older)){if(strip)strip.e.remove();const e=document.createElement('div');e.className='gauge fresh wide ancient';e.innerHTML=older;parts.ancient={e,html:older};}else if(!older&&strip){strip.e.remove();delete parts.ancient;}if(older)box.prepend(parts.ancient.e);      // animals of its past, a button for each
   if(goal.living&&parts.life){parts.life.e.classList.add('wide');box.prepend(parts.life.e);}      // who lives there comes first
   let side=0,rows=0;for(const e of box.children){if(e.classList.contains('wide')){side=0;rows++;continue;}const n=e.nextElementSibling,left=side%2===0;e.classList.toggle('left',left);e.classList.toggle('alone',left&&(!n||n.classList.contains('wide')));if(left)rows++;side=left&&n&&!n.classList.contains('wide')?1:0;}
-  if(rows>5&&!isle&&innerWidth>820&&!slim())box.classList.toggle('long',rows*150>box.clientHeight||list.length>10);      // six rows and more on a low screen are read by scrolling, never one over another
+  if(rows>5&&!isle&&!(window.GENESIS_TALL||(window.GENESIS_TALL=matchMedia('(max-width:820px),(max-width:1100px) and (orientation:portrait)'))).matches&&!slim())box.classList.toggle('long',rows*150>box.clientHeight||list.length>10);      // six rows and more on a low screen are read by scrolling, never one over another
   if(span)cur=between(from.was?{...from,was:null}:from,goal,0);else{cur=goal;from=null;}write(cur);if(isle){const q=parts.isle,c=list.at(-1);letter(q.h,c.h);letter(q.b,c.b);letter(q.s,c.s);}edges();paint();if(!tick)tick=requestAnimationFrame(beat);
 }
 let t0=0,seen=true,tick=0;

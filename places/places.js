@@ -120,7 +120,7 @@ class Atlas {
   }
 
   /* ----- the panel: all places, then one card ----- */
-  show(html, keep) { const f = this.fleet; if (f && !f.panel.hidden) f.close(); window.GenesisSheet.put(this.panel, html, keep); this.box.classList.add("crafts"); if (innerWidth <= 820) scrollTo(0, 0); this.button.setAttribute("aria-pressed", true); }
+  show(html, keep) { const f = this.fleet; if (f && !f.panel.hidden) f.close(); window.GenesisSheet.put(this.panel, html, keep); this.box.classList.add("crafts"); if ((window.GENESIS_TALL||(window.GENESIS_TALL=matchMedia('(max-width:820px),(max-width:1100px) and (orientation:portrait)'))).matches) scrollTo(0, 0); this.button.setAttribute("aria-pressed", true); }
   close() { if (this.panel.hidden) return; this.shown = null; this.view.trace?.(""); this.panel.hidden = true; if (!this.fleet || this.fleet.panel.hidden) this.box.classList.remove("crafts"); this.button.setAttribute("aria-pressed", false); }
   refresh() { if (!this.panel.hidden && this.shown) this.card(this.shown, true); }
   // The place whose card is open. What one moment of the past left in the sky is there only with it.

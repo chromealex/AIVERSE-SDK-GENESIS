@@ -146,7 +146,7 @@ window.GenesisAlive=function(w,A,{base,onpick=()=>{},go=()=>{}}){
     el.innerHTML=`<h3>${esc(T('Дерево жизни'))}</h3><div class="grown"></div><div class="alive-foot"><span class="dead">${esc(T('вымершая ветвь'))}</span>${seen?`<span class="reckon">${esc(T('расчёт, на Земле таких нет'))}</span>`:model()}</div>`;
     const box=el.querySelector('.grown'),node=Object.fromEntries(A.tree.map(n=>[n.id,n])),COLOUR={microbe:'#7fd8d0',plant:'#86d58f',animal:'#f3c48d'};
     function draw(){
-      const across=innerWidth<821,wide=box.clientWidth,high=box.clientHeight;if(!wide)return;const most=across?14:Math.max(5,Math.floor(wide/86)),tips=cast.slice(0,most),root={id:'life',kids:[],t:0},made={life:root};
+      const across=(window.GENESIS_TALL||(window.GENESIS_TALL=matchMedia('(max-width:820px),(max-width:1100px) and (orientation:portrait)'))).matches,wide=box.clientWidth,high=box.clientHeight;if(!wide)return;const most=across?14:Math.max(5,Math.floor(wide/86)),tips=cast.slice(0,most),root={id:'life',kids:[],t:0},made={life:root};
       const born=n=>n.line==null?null:n.born,put=n=>{if(!n)return root;if(made[n.id])return made[n.id];const up=put(node[n.parent]),b=born(n),m=made[n.id]={id:n.id,n,kids:[],t:Math.max(up.t,b==null?up.t+.17:0),b};up.kids.push(m);return m;};
       for(const c of tips){const own=A.tree.filter(n=>n.species&&c.all.some(s=>s.id===n.species)).sort((a,b)=>(a.born??0)-(b.born??0))[0];if(own){const m=put(own);m.tip=c;}}
       const gone=A.tree.filter(n=>n.kind==='extinct').sort((a,b)=>(b.heldEpochs||0)-(a.heldEpochs||0)).slice(0,across?3:6);for(const n of gone){let p=node[n.parent];while(p&&!made[p.id])p=node[p.parent];const up=p?made[p.id]:root;up.kids.push({id:n.id,n,kids:[],dead:true,t:up.t});}
@@ -165,7 +165,7 @@ window.GenesisAlive=function(w,A,{base,onpick=()=>{},go=()=>{}}){
       const leaves=[];(function walk(m){if(m.tip)leaves.push(m);m.kids.forEach(walk);})(root);const [rx,ry]=at(root);box.style.height=across?H+'px':'';
       box.innerHTML=`<svg width="${wide}" height="${H}" aria-hidden="true"><g fill="none" stroke-linecap="round">${paths}${marks}</g><circle cx="${rx}" cy="${ry}" r="7" fill="#fff"/></svg><span class="origin" style="left:${rx}px;top:${ry}px">${esc(T('общий предок'))}</span>${leaves.map(m=>{const [x,y]=at(m),s=m.tip.s;return `<button type="button" class="tip" data-tip="${cast.indexOf(m.tip)}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;${across?'':`width:${(wide/slots-4).toFixed(0)}px`}">${picture(s)?`<img src="${esc(picture(s))}" data-cut="${esc(picture(s))}" class="${s.kingdom}" alt="">`:svg(140,86,KINDS.life)}<span>${esc(name(s))}${m.tip.all.length>1?` <i>×${m.tip.all.length}</i>`:''}</span></button>`;}).join('')}`;crop(box);
     }
-    let was='';const fit=new ResizeObserver(()=>{const k=box.clientWidth+'x'+(innerWidth<821?0:box.clientHeight);if(k!==was){was=k;draw();}});fit.observe(box);cleaning.push(()=>fit.disconnect());
+    let was='';const fit=new ResizeObserver(()=>{const k=box.clientWidth+'x'+((window.GENESIS_TALL||(window.GENESIS_TALL=matchMedia('(max-width:820px),(max-width:1100px) and (orientation:portrait)'))).matches?0:box.clientHeight);if(k!==was){was=k;draw();}});fit.observe(box);cleaning.push(()=>fit.disconnect());
     el.addEventListener('click',e=>{const b=e.target.closest('[data-tip]');if(b){go('beasts');if(show)show(+b.dataset.tip);else later=+b.dataset.tip;}});
   }
   let later=null;

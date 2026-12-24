@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.GENESIS_V='?v=3bc054e5c1';window.GENESIS_PAIR='?e=228a55245b';window.GENESIS_PACKED=true</script>
+<head><script>window.GENESIS_V='?v=30f014d702';window.GENESIS_PAIR='?e=dd907244c8';window.GENESIS_PACKED=true</script>
 <script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
 if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<script src="pinch.js?v=3bc054e5c1"></script>
+<script src="pinch.js?v=30f014d702"></script>
 <title>GENESIS: другие миры вблизи</title>
 <meta name="description" content="Атлас планет GENESIS: по измеренным числам планеты модель считает её атмосферу, климат и тела, которые могли бы там жить.">
 <meta property="og:title" content="GENESIS: какая жизнь возможна на других планетах">
@@ -169,7 +169,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .sky:has(.flight:not([hidden]))~.here{display:none}
 /* On a wide screen it stands bottom right, under the scale of height: the left edge belongs to the readings of the depth. The searchlight stands beside it; with glass sticks both keep left of the right one. */
 @media(min-width:821px) and (min-height:501px){.here{left:auto;right:var(--edge);bottom:30px}.explore.near>.lamp{left:auto;right:calc(var(--edge) + clamp(96px,15svh,136px) + 14px);bottom:30px}
-.explore.pilot>.here{right:166px}.explore.pilot.near>.lamp{right:166px;bottom:calc(44px + clamp(96px,15svh,136px))}}
+.explore.pilot>.here{right:166px}.explore.pilot.near>.lamp{right:182px;bottom:calc(44px + clamp(96px,15svh,136px))}}
 @media(min-width:821px) and (min-height:501px) and (max-height:780px){.explore.near .lift{top:calc(50% - 40px)}}   /* room for the globe under the scale */
 @media(min-width:821px) and (min-height:501px){.explore:has(.craft-panel:not([hidden])):not(.pilot){--card:clamp(340px,28vw,450px)}.explore:has(.craft-panel:not([hidden])):not(.pilot)>.here{right:calc(var(--card) + 20px)}.explore.near:has(.craft-panel:not([hidden])):not(.pilot)>.lamp{right:calc(var(--card) + clamp(96px,15svh,136px) + 34px)}}      /* beside an open card, not under it */
 @media(max-width:820px){.here{right:12px;bottom:auto;top:calc(58svh - 88px);width:80px;padding:4px}}
@@ -287,7 +287,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 /* Beside an open card the hint of the keys keeps to what is left of the picture, clear of the globe and of the scale. */
 @media(min-width:821px) and (min-height:501px){.explore.near.crafts:not(.slim):not(.pilot):not(.phone)>.helm{left:var(--edge);right:calc(var(--edge) + var(--sheet) + var(--globe) + 112px);bottom:calc(var(--foot) + 60px);justify-content:center}.explore.near.crafts:not(.slim):not(.pilot):not(.phone)>.helm :is(.keys,.tale){left:50%;bottom:0;max-width:100%;box-sizing:border-box;flex-wrap:wrap;justify-content:center}}
 /* Fingers near the ground on a tablet: the sticks take both lower corners. */
-@media(min-width:821px) and (min-height:501px){.explore.pilot:not(.slim)>.spot{bottom:178px}.explore.pilot:not(.slim) #home{color:#f6f8fc}}
+@media(min-width:821px) and (min-height:501px){.explore.pilot:not(.slim)>.spot{bottom:194px}.explore.pilot:not(.slim) #home{color:#f6f8fc}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore.crafts:not(.slim):not(.near) .arcs{top:calc(var(--line) + 70px)}.explore.near.orbiting:not(.slim) .arcs{top:calc(var(--line) + 114px)}}
 /* Which world this is, while the camera is near it and the large name is away (sign() in explore.js): in the row of the tabs, over the clock. */
 .where{--glass-r:22px;position:absolute;z-index:4;top:12px;left:0;right:0;width:fit-content;max-width:max(180px,100vw - 960px);height:44px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:0 18px 0 8px;pointer-events:none;box-sizing:border-box}
@@ -694,7 +694,7 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 .explore.phone .bar::before,.explore.phone .bar .code{display:none}.explore.phone .bar>*{pointer-events:auto;flex:none}
 .explore.phone .bar .logo{margin:0 auto 0 0!important}.explore.phone .bar .logo img{height:28px;width:auto}
 .explore.phone .tabs{margin:0}.explore.phone .tabs a{min-height:32px;padding:0 10px;font-size:13px}
-.explore.phone .sound .turn{width:36px}.explore.phone .sound .turn svg{width:19px;height:19px}.explore.phone .langs .langs-now span{display:none}.explore.phone .langs .langs-now{padding:0;width:32px;justify-content:center}.explore.phone .langs .langs-now svg{width:19px;height:19px}
+.explore.phone .sound .turn{width:40px;height:40px;min-height:0;padding:0}.explore.phone .sound .turn svg{width:19px;height:19px}.explore.phone .langs .langs-now span{display:none}.explore.phone .langs .langs-now{padding:0;width:32px;justify-content:center}.explore.phone .langs .langs-now svg{width:19px;height:19px}
 #top.slim .dial{position:absolute;inset:auto 0 calc(14px + var(--b));width:auto;height:calc(var(--wheel) + var(--moons) + 34px)}
 #top.slim .sets{display:flex;left:0;right:0;padding:0 14px;-webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 30px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 30px),transparent);top:0;height:34px;flex-wrap:nowrap;justify-content:safe center;gap:0 14px;overflow:auto hidden;scrollbar-width:none}#top.slim .sets button{flex:none;text-underline-offset:5px;min-height:32px;font-size:13px;white-space:nowrap}
 .explore.slim .sets::-webkit-scrollbar,.explore.slim .spots div::-webkit-scrollbar,.explore.slim .gauges::-webkit-scrollbar{display:none}
@@ -706,6 +706,7 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 .explore.slim .spots div>button{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:99px;background:var(--pill);box-shadow:var(--pill-rim);font-size:13px;white-space:nowrap}.explore.slim .spots div>button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f;text-shadow:none}
 .explore.slim .spots p{margin:0 12px 6px;padding:8px 12px;font-size:13px;line-height:1.35;max-width:none}.explore.slim .spots .clock{display:none}.explore.slim:not(.pilot):has(#home:not([hidden])) .spots p{margin:0 86px 50px 12px}
 /* Plates under the logo and the round buttons at the right */
+.explore.slim:not(.pilot) .to-spots{display:none!important}
 .explore.slim .tool{position:absolute;z-index:4;right:var(--r);top:calc(var(--row) + 4px);width:40px;height:40px;--glass-r:50%;display:grid;place-items:center;padding:0;border:0;cursor:pointer}
 .tool svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .explore.slim .to-seek{display:none}.explore.slim.stars .to-seek{display:grid;right:calc(var(--r) + 48px)}.explore.slim.bare .to-facts{display:none}
@@ -722,7 +723,7 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 .explore.slim .epochs:not(.folded){z-index:8;left:var(--l);right:var(--r);top:calc(var(--row) + 4px)}
 .explore.slim .galaxy{left:var(--l);top:calc(var(--row) + 96px)}.explore.slim .galaxy button{width:40px}.explore.slim .galaxy span{display:none}.explore.slim .galaxy i{width:5px;height:5px;margin:-2.5px}
 .explore.slim .lift,.explore.slim.near .lift{right:var(--r);top:calc(var(--row) + 52px);bottom:auto;transform:none;gap:4px}.explore.slim .pull{--glass-r:20px;padding:2px;gap:2px}.explore.slim .lift button{width:36px;height:36px;font-size:20px}
-.explore.slim{--rod:clamp(30px,100dvh - 540px,100px)}.explore.slim .rod{width:36px}.explore.slim .rod,.explore.slim.pilot .rod{height:var(--rod)}.explore.slim .rod::before{left:17px}.explore.slim .rod i{left:10px;width:16px;height:16px;margin-top:-8px}.explore.slim .rod span,.explore.slim .pace{display:none}
+.explore.slim{--rod:clamp(30px,100dvh - 540px,100px)}.explore.slim .rod{width:36px}.explore.slim .rod,.explore.slim.pilot .rod{height:var(--rod)}.explore.slim .rod::before{left:17px}.explore.slim .rod i{left:10px;width:16px;height:16px;margin-top:-8px}.explore.slim .rod span,.explore.slim .lift .pace{display:none}
 .explore.slim .lift output{width:40px}.explore.slim .lift output b,.explore.slim.near .lift output b{font-size:14px}.explore.slim .lift output small,.explore.slim.near .lift output small{font-size:11px}
 /* The instruments stand under the height, in one column with the scale. */
 .explore.slim .thermo{right:var(--r);bottom:auto;top:calc(var(--row) + var(--rod) + 188px)}.explore.slim.pilot .thermo{right:var(--r);top:calc(var(--row) + var(--rod) + 136px)}
@@ -748,7 +749,7 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 /* Near the ground nothing of the choice is left: the sticks have the lower corners (atlas/touch.js). */
 .explore.slim.pilot .bar{height:var(--row);padding:var(--t) var(--r) 0 var(--l)}
 .explore.slim.pilot{--stick:clamp(92px,13vmax,112px)}.explore.slim.pilot .sticks{--stick:clamp(92px,13vmax,112px)}
-.explore.slim.pilot :is(.tool,.dial,.name,.galaxy,.spots){display:none!important}
+.explore.slim.pilot :is(.tool:not(.to-spots),.dial,.name,.galaxy,.spots){display:none!important}
 .explore.slim.pilot .lift{top:var(--row)}
 .explore.slim.pilot>.here{right:var(--r);bottom:calc(var(--low) + var(--stick) + 10px);width:64px}.explore.slim.pilot>.spot{left:var(--l);right:auto;bottom:calc(var(--low) + var(--stick) + 12px);max-width:calc(100% - 96px)}
 .explore.slim.pilot .foot{bottom:calc(var(--low) + var(--stick)/2 - 24px)}.explore.slim.pilot #home{width:48px;min-height:48px;height:48px;padding:0;font-size:0}
@@ -781,6 +782,39 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 /* Fingers mean a phone or a tablet: what changes while the camera moves is painted on sheets of its own, and small, so that the panels around it are not painted again. */
 @media(pointer:coarse){.scene-names{contain:strict}.scene-names span{text-shadow:none;background:#05080f80;border-radius:9px;padding:5px 7px}.scene-names .left span{margin-right:0}#rod i,#high b{will-change:transform}#high,.daytime,.thermo .says{contain:layout style}}
 .explore.phone .logo .powered{font-size:10px!important}
+/* Everything round is round: Safari stretches a button with a picture inside by its height, whatever aspect-ratio says. */
+.explore.slim>.here{height:64px}.explore.slim.low.pilot>.here{height:56px}
+/* Near the ground, over the coordinates: the places, the searchlight, the weather, in one row from the left edge. Who is not there leaves no gap. */
+.explore.slim.pilot{--row2:calc(var(--low) + var(--stick) + 58px);--first:var(--l)}.explore.slim.pilot.spotted{--first:calc(var(--l) + 52px)}
+.explore.slim.pilot .to-spots{display:none;left:var(--l);right:auto;top:auto;bottom:var(--row2);width:44px;height:44px}.explore.slim.pilot.spotted .to-spots{display:grid}
+.explore.slim>.lamp.lamp{width:44px;height:44px;left:var(--l);top:auto;bottom:calc(var(--panel) + 90px)}.explore.slim.pilot>.lamp.lamp{left:var(--first);bottom:var(--row2)}
+.explore.slim>.lamp.ready~.skies{margin-left:52px}.explore.slim .skies>button{width:44px;height:44px}.explore.slim .lamp svg{width:26px;height:26px}.explore.slim .skies .row{bottom:52px}
+.explore.slim.pilot.going .spots{display:block!important;left:0;right:0;bottom:calc(var(--low) + var(--stick) + 12px);z-index:7}.explore.slim.near.pilot.going .spots:has(.film-years) button{display:inline-block}.explore.slim.pilot.going .spots div>button{min-height:44px;padding:0 16px;font-size:14px}
+.explore.slim.pilot.going :is(.to-spots,.lamp,.spot,.here){visibility:hidden}
+.explore.slim.pilot:has(.craft-panel:not([hidden])) :is(.sticks,.spot,.here,.foot,.lamp,.to-spots,.thermo){display:none!important}
+/* The clocks of a black hole and of Miller: one line, the whole panel by a press. */
+.explore.slim .g-fall .brief{display:flex;align-items:center;gap:6px;width:max-content;max-width:100%;min-height:40px;padding:0 14px 0 10px;border-radius:20px;font-size:14px;background:#161e34c9;box-shadow:var(--rim);white-space:nowrap;pointer-events:auto}.explore.slim .g-fall .brief span{font-weight:500;color:#d2d9e8;margin-left:6px}.explore.slim .g-fall .brief b:last-child{color:#ffc27d}.explore.slim .g-fall .brief[hidden]{display:none}
+.explore.slim .g-fall:not(.open) .run{display:none!important}.explore.slim .g-fall:not([hidden]){padding:0;background:none;box-shadow:none;border-radius:0;overflow:visible;max-width:360px;transform:none}
+.explore.slim .g-fall.open .run{margin-top:8px;padding:12px;border-radius:22px;background:var(--window);box-shadow:var(--rim);max-height:50dvh;overflow:hidden auto}.explore.slim .g-fall .do{margin-top:8px}.explore.slim .g-fall .do button:not(.fall){background:#2a334d}
+.explore.slim .g-fall.at:not([hidden]){z-index:7;left:var(--l);right:auto;bottom:auto;top:calc(var(--row) + 50px)}.explore.slim .g-fall.at.open{width:min(300px,calc(100vw - var(--l) - var(--r) - 52px))}
+.explore.slim:has(.epochs:not([hidden])) .g-fall.at:not([hidden]){top:calc(var(--row) + 96px)}.explore.slim:has(.g-fall.at:not([hidden])) .galaxy{top:calc(var(--row) + 146px)}
+.explore.slim:has(.g-fall.open) .thermo,.explore.slim:is(.hours,.ages) .g-fall.at{visibility:hidden}
+/* On its side everything beside the wheel keeps to the right half, and an open card stands at the right edge, not over the whole foot. */
+.explore.slim.low:not(.pilot) .g-fall:not(.at,[hidden]){left:46%;right:calc(var(--r) + 104px);bottom:calc(var(--panel) + 4px)}
+.explore.slim.low.near .sets{visibility:hidden}
+.explore.slim.low.pilot{--row2:var(--low);--right2:calc(var(--r) + var(--stick) + 86px)}.explore.slim.low.pilot>.lamp.lamp{left:auto;right:var(--right2);bottom:var(--low)}.explore.slim.low.pilot>.lamp.ready~.skies{margin:0 52px 0 0}
+.explore.slim.low.pilot .to-spots{left:calc(var(--l) + 6px);bottom:calc(var(--low) + var(--stick) + 14px)}.explore.slim.low.pilot.going .spots{left:calc(var(--l) + var(--stick) + 10px);right:calc(var(--r) + var(--stick) + 10px);bottom:calc(var(--low) + 4px)}
+.explore.slim.low.pilot.going :is(.foot){visibility:hidden}.explore.slim.low.pilot .g-fall.at:not([hidden]){top:calc(var(--row) + 48px)}
+.explore.slim.low .craft-panel{--glass-r:22px;left:auto;right:var(--r);top:calc(6px + var(--t));bottom:calc(6px + var(--b));width:min(48vw,380px);max-height:none}
+.explore.slim.low.crafts:has(.craft-panel:not([hidden])) .lift{right:calc(var(--r) + min(48vw,380px) + 10px)}.explore.slim.low.crafts:has(.craft-panel:not([hidden])) :is(.tabs,.sound,.langs){visibility:hidden}
+.explore.slim.low.crafts:has(.craft-panel:not([hidden]))>:is(.daytime,.where){left:var(--l);right:auto;transform:none}.explore.slim.low.crafts:has(.craft-panel:not([hidden]))>.where{top:calc(var(--row) + 94px)}.explore.slim.low.crafts:has(.craft-panel:not([hidden]))>.detail{display:none}.explore.slim.low.crafts:has(.craft-panel:not([hidden])) .epochs{left:var(--l)!important}
+/* The kinds of places in one line that is pushed aside: the list itself is what one came for. */
+.explore.slim .craft-panel nav{flex-wrap:nowrap;gap:0 18px;margin:0 -14px 8px;padding:0 14px;overflow:auto hidden;scrollbar-width:none}.explore.slim .craft-panel nav::-webkit-scrollbar{display:none}.explore.slim .craft-panel nav button{flex:none;white-space:nowrap;min-height:44px}
+/* The workshop of systems is a page that scrolls: the picture first, then the row of tabs in one line, the wheel, the panel. */
+.explore.phone.mine:not(.reading) .bar{margin-bottom:calc(46svh - var(--row))}.explore.phone.mine:not(.reading) .sky{height:46svh}.explore.phone.mine .lift{top:calc(var(--row) + 8px);transform:none}.explore.phone.mine .rod{height:min(20svh,120px)}.explore.phone.mine .lift .pace{display:none}
+#top.phone.mine .sets{display:flex;left:0;right:0;top:0;padding:0 16px;gap:0 16px;flex-wrap:nowrap;justify-content:flex-start;overflow:auto hidden;scrollbar-width:none}#top.phone.mine .sets::-webkit-scrollbar{display:none}#top.phone.mine .sets button{flex:none;white-space:nowrap;font-size:14px}.explore.phone.mine .wheel:not(.moons){top:44px}
+/* On its side: the picture in the left half, the page of the workshop scrolls in the right one. */
+.explore.phone.low.mine:not(.reading){padding-left:50vw}.explore.phone.low.mine:not(.reading) .sky{position:fixed;left:0;right:auto;width:50vw;height:100dvh}.explore.phone.low.mine:not(.reading) .bar{margin:0 0 0 -50vw;width:100vw}.explore.phone.low.mine:not(.reading) .lift{position:fixed;left:auto;right:calc(50vw + 8px);top:calc(var(--row) + 4px)}
 </style>
 <script>/* Everybody gets the scene on AIVERSE at the plain address (the owner's word of Dec 23 2026). ?scene=old: the viewer before it, for this visit; nothing is remembered, and what a browser remembered of the trial is forgotten. */
 window.GENESIS_SCENE=new URLSearchParams(location.search).get('scene')==='old'?'old':'new';try{localStorage.removeItem('genesis-scene');}catch(_){}
@@ -864,7 +898,7 @@ still.fetchPriority = 'high'; still.dataset.square = 1; still.src = src; still.h
 Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', left: x - r * 5 / 4 + 'px', top: y - r * 5 / 4 + 'px' });
 })();
 </script>
-<script fetchpriority="high" src="atlas/i18n.js?v=3bc054e5c1"></script>
+<script fetchpriority="high" src="atlas/i18n.js?v=30f014d702"></script>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><span style="position:relative;display:block;line-height:0"><img src="genesis.svg" alt="GENESIS" width="126" height="48"><span class="powered" translate="no" style="position:absolute;left:9.7%;top:74%;font:400 10.2px/1 Geologica,sans-serif;letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>
     <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
@@ -895,36 +929,36 @@ Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', 
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
-<script fetchpriority="high" src="site.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="atlas/star.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="atlas/glass.js?v=3bc054e5c1"></script><script fetchpriority="high" src="atlas/slide.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="atlas/daytime.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="atlas/lamp.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="atlas/weather.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="atlas/touch.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="atlas/detail.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="atlas/manometer.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="atlas/gases.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="atlas/thermometer.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="article.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="satellites.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="arc.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="skies.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="holes.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="neutrons.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="suns.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="nest.js?v=3bc054e5c1"></script>
-<script src="lives.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="rogues.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="guests.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="clusters.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="nebulae.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="galaxies.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="address.js?v=3bc054e5c1"></script>
+<script fetchpriority="high" src="site.js?v=30f014d702"></script>
+<script fetchpriority="high" src="atlas/star.js?v=30f014d702"></script>
+<script fetchpriority="high" src="atlas/glass.js?v=30f014d702"></script><script fetchpriority="high" src="atlas/slide.js?v=30f014d702"></script>
+<script fetchpriority="high" src="atlas/daytime.js?v=30f014d702"></script>
+<script fetchpriority="high" src="atlas/lamp.js?v=30f014d702"></script>
+<script fetchpriority="high" src="atlas/weather.js?v=30f014d702"></script>
+<script fetchpriority="high" src="atlas/touch.js?v=30f014d702"></script>
+<script fetchpriority="high" src="atlas/detail.js?v=30f014d702"></script>
+<script fetchpriority="high" src="atlas/manometer.js?v=30f014d702"></script>
+<script fetchpriority="high" src="atlas/gases.js?v=30f014d702"></script>
+<script fetchpriority="high" src="atlas/thermometer.js?v=30f014d702"></script>
+<script fetchpriority="high" src="article.js?v=30f014d702"></script>
+<script fetchpriority="high" src="satellites.js?v=30f014d702"></script>
+<script fetchpriority="high" src="arc.js?v=30f014d702"></script>
+<script fetchpriority="high" src="skies.js?v=30f014d702"></script>
+<script fetchpriority="high" src="holes.js?v=30f014d702"></script>
+<script fetchpriority="high" src="neutrons.js?v=30f014d702"></script>
+<script fetchpriority="high" src="suns.js?v=30f014d702"></script>
+<script fetchpriority="high" src="nest.js?v=30f014d702"></script>
+<script src="lives.js?v=30f014d702"></script>
+<script fetchpriority="high" src="rogues.js?v=30f014d702"></script>
+<script fetchpriority="high" src="guests.js?v=30f014d702"></script>
+<script fetchpriority="high" src="clusters.js?v=30f014d702"></script>
+<script fetchpriority="high" src="nebulae.js?v=30f014d702"></script>
+<script fetchpriority="high" src="galaxies.js?v=30f014d702"></script>
+<script fetchpriority="high" src="address.js?v=30f014d702"></script>
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
-<script fetchpriority="high" src="sound.js?v=3bc054e5c1"></script>
-<script fetchpriority="high" src="wildlife.js?v=3bc054e5c1"></script>
-<script src="ancient/ancient.js?v=3bc054e5c1"></script>
-<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.85;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 5px #000">24.12.2026 21:43 · c46a897 · ffdb6e7</small>
+<script fetchpriority="high" src="sound.js?v=30f014d702"></script>
+<script fetchpriority="high" src="wildlife.js?v=30f014d702"></script>
+<script src="ancient/ancient.js?v=30f014d702"></script>
+<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.85;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 5px #000">24.12.2026 21:59 · 392a356 · 91bfb64</small>
 </body>
 </html>

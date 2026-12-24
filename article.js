@@ -9,7 +9,7 @@
 (()=>{
 'use strict';
 const V=window.GENESIS_V||'',S=window.SITE,esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,thin=()=>innerWidth<821;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,thin=()=>(window.GENESIS_TALL||(window.GENESIS_TALL=matchMedia('(max-width:820px),(max-width:1100px) and (orientation:portrait)'))).matches;
 const once={};
 const json=u=>once[u]=once[u]||fetch(u+V).then(r=>r.ok?r.json():null).catch(()=>null);
 const script=u=>once[u]=once[u]||new Promise((ok,no)=>{const s=document.createElement('script');s.src=u+V;s.onload=ok;s.onerror=()=>{delete once[u];no(new Error(u));};document.head.append(s);});

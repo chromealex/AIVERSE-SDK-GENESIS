@@ -47,7 +47,7 @@ window.GenesisPlanes = (canvas, layer, { view, say }) => {
   const clock = setInterval(refresh, 1000);
   function open(f) {
     over = null; shown = f; asked = performance.now(); const me = asked; for (const o of others()) o.close(); say(null);
-    return dress().then(() => { if (me !== asked || !shown) return; card(); box.classList.add('crafts'); if (innerWidth <= 820) scrollTo(0, 0); }).catch(e => console.warn('planes.js: ' + e.message));
+    return dress().then(() => { if (me !== asked || !shown) return; card(); box.classList.add('crafts'); if ((window.GENESIS_TALL||(window.GENESIS_TALL=matchMedia('(max-width:820px),(max-width:1100px) and (orientation:portrait)'))).matches) scrollTo(0, 0); }).catch(e => console.warn('planes.js: ' + e.message));
   }
   function close() { shown = null; asked = 0; if (panel.hidden) return; panel.hidden = true; if (!others().length) box.classList.remove('crafts'); tick(); }
   // Back to the ground under it, from where the thing itself can still be seen.

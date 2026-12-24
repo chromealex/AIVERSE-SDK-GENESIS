@@ -1,5 +1,3 @@
-ffdb6e7f9a4c9fa2b64a0cdcb6c40c106268e5b0
+91bfb6456712cfce6c90c9916a17985dd0c20d6a
 engine a3955cf21e4e62e851ed090d7ddd21206fdf5086
-Ready to publish. Tests: full CTest 393/393 on c20c2d936, its base (same src); scene and site tests 142/142 on this commit. Shaders of the start none bad in the cloud. Not seen on a phone.
-Branch claude/project-thread-1tdkth = main 33e85029 with the rings made of blocks and the whole film (445e39f12 = ea7e7913), the new rock of steep sides switched off (#ifdef ROCK in Ground.h).
-page, engine.wasm, ground.wasm, workers only together.
+TRIAL: full CTest of its base 99493c9e6 is running, then scene tests of this commit; do not publish yet. For the checks on Windows and the Mac. model.tgz is the one of 99493c9e6. Sources: branch claude/project-thread-1tdkth.
