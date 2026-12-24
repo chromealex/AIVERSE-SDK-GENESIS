@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head><script>window.GENESIS_V='?v=4e4dbbc9cd';window.GENESIS_PAIR='?e=539ae24666';window.GENESIS_PACKED=true</script>
+<head><script>window.GENESIS_V='?v=a815974790';window.GENESIS_PAIR='?e=e6cb6d0135';window.GENESIS_PACKED=true</script>
 <script>// Shared links to the lunar demo, which had a page of its own: they open the Moon here, at the landing place they name
 if(/[?&](site|track|crater|orbit|profile|distance|time|gfx|gpuStats)=/.test(location.search)){window.GENESIS_LUNAR=new URLSearchParams(location.search);const q=new URLSearchParams();for(const k of ['gfx','profile'])if(GENESIS_LUNAR.has(k))q.set('moon-'+k,GENESIS_LUNAR.get(k));history.replaceState(null,'',location.pathname+(q.size?'?'+q:'')+'#moon');}</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<script src="pinch.js?v=4e4dbbc9cd"></script>
+<script src="pinch.js?v=a815974790"></script>
 <title>GENESIS: другие миры вблизи</title>
 <meta name="description" content="Атлас планет GENESIS: по измеренным числам планеты модель считает её атмосферу, климат и тела, которые могли бы там жить.">
 <meta property="og:title" content="GENESIS: какая жизнь возможна на других планетах">
@@ -246,7 +246,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(min-width:821px) and (min-height:501px){.explore:not(.slim,.line):has(#sets>:nth-child(5)) .name{top:210px}.explore.stars:not(.slim,.line):has(#sets>:nth-child(5)) .seek{top:216px}.explore.stars:not(.slim,.line):has(#sets>:nth-child(5)) .wheel{top:388px}}
 @media(max-width:820px){.explore:not(.slim):has(#sets>:nth-child(5)) .dial{height:330px}.explore:not(.slim):has(#sets>:nth-child(5)) .dial.two{height:500px}.explore:not(.slim):has(#sets>:nth-child(5)) .wheel{top:118px}.explore:not(.slim):has(#sets>:nth-child(5)) #moons{top:330px}.explore.stars:not(.slim):has(#sets>:nth-child(5)) .dial{height:520px}.explore.stars:not(.slim):has(#sets>:nth-child(5)) .seek{top:126px}.explore.stars:not(.slim):has(#sets>:nth-child(5)) .wheel{top:308px}}
 /* The scene has stopped (explore.js, halt). Over an article there is nothing it could stand for. */
-.stopped{position:absolute;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;gap:10px;justify-items:center;text-align:center;width:min(420px,calc(100% - 40px));box-sizing:border-box;padding:22px;font-size:17px}.stopped small{font-size:13px;color:#c5cfe4;overflow-wrap:anywhere}.stopped button{min-height:44px;padding:0 22px;border-radius:99px;background:#fff;color:#04060a;font-weight:500}.reading .stopped{display:none}
+.stopped{position:absolute;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;gap:10px;justify-items:center;text-align:center;width:min(420px,calc(100% - 40px));box-sizing:border-box;padding:22px;font-size:17px}.stopped small{font-size:13px;color:#c5cfe4;overflow-wrap:anywhere}.stopped .report{background:none!important;color:#c5cfe4!important;text-decoration:underline;text-underline-offset:4px;min-height:32px!important}.stopped .report[hidden]{display:none}.stopped button{min-height:44px;padding:0 22px;border-radius:99px;background:#fff;color:#04060a;font-weight:500}.reading .stopped{display:none}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px) and (max-height:700px){.stars .spots p{display:none}}
 
 @media(max-width:820px){.explore:has(.scene-credit:not([hidden])) .galaxy{top:calc(58svh - 98px)}.explore.near #high .pace{display:none}}
@@ -279,7 +279,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore:is(.near,.crafts):not(.slim):not(.reading):not(.within) .lift{top:var(--line);bottom:var(--foot);transform:none}.explore.near:not(.slim):not(.reading):not(.within):not(.adrift) .lift{bottom:calc(var(--foot) + var(--globe) + 18px)}
 .explore.crafts:not(.near):not(.slim):not(.pilot):not(.reading):not(.within):has(.galaxy button) .lift{bottom:calc(var(--foot) + 86px)}.explore.crafts:not(.near):not(.slim):not(.pilot):not(.reading) .galaxy{right:calc(var(--edge) + var(--sheet) + 14px);bottom:var(--foot)}.explore.crafts:not(.near):not(.slim):not(.pilot):not(.reading) .galaxy button{width:68px}
 .explore:is(.near,.crafts):not(.slim):not(.reading):not(.within) .pull{flex:1;min-height:0}.explore:is(.near,.crafts):not(.slim):not(.reading):not(.within) .rod{flex:1;height:auto;min-height:0}
-.explore.near:not(.slim):not(.within) .thermo:not(.alone){--from:var(--line);--room:calc(100% - var(--from) - var(--foot) - var(--globe) - 104px);transform:none;top:calc(var(--from) + 16px);height:max(80px,var(--room))}
+.explore.near:not(.slim):not(.within) .thermo:not(.alone){--from:var(--line);--room:calc(100% - var(--from) - var(--foot) - var(--globe) - 118px);transform:none;top:calc(var(--from) + 16px);height:max(80px,var(--room))}
 .explore.near:not(.slim):not(.within) .thermo.both:not(.alone){height:max(80px,calc(var(--room) - 122px))}.explore.near:not(.slim):not(.within) .thermo.mute:not(.alone){height:0;top:calc(var(--from) - 26px)}
 }
 /* Beside an open card the hint of the keys keeps to what is left of the picture, clear of the globe and of the scale. */
@@ -336,7 +336,7 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore:not(.near) .spots:has(button:nth-child(5)){left:43vw;right:calc(var(--edge) + 316px)}.explore:not(.near) .spots:has(button:nth-child(5))>div{max-height:62px;overflow:hidden auto;pointer-events:auto;gap:0 14px}}      /* many places: two rows clear of the wheel and of the height, the rest by scrolling */
 @media(min-width:821px) and (min-height:501px) and (max-width:1300px){.explore.near:not(.slim) .spots{left:var(--edge);right:calc(var(--edge) + 400px)}}      /* clear of the thermometer and the dial of pressure */
 @media(min-width:821px) and (min-height:501px){.explore.near.crafts:not(.slim):not(.pilot):not(.phone) .spots{left:var(--edge);right:calc(var(--edge) + var(--sheet) + var(--globe) + 110px)}}      /* and of the button of the weather */
-@media(min-width:821px) and (min-height:501px) and (max-height:720px){.explore.near:not(.crafts):has(.spots:not([hidden]) button)>.helm .keys{bottom:calc(100% + 196px)}}      /* over the names of places */
+@media(min-width:821px) and (min-height:501px) and (max-height:720px){.explore.near:not(.crafts):has(.spots:not([hidden]) button)>.helm .keys{bottom:calc(100% + 196px)}}@media(min-width:821px) and (min-height:501px) and (max-height:720px) and (max-width:1100px){.explore.near:not(.crafts)>.helm .keys{left:-270px}}      /* over the names of places */
 /* The two clocks of a planet of a film: from orbit and in a low window only the clocks, under the names of its places; near the ground they stand under the bar of the day. */
 .explore:not(.near) .g-fall.at .run>:not(.faces){display:none}
 @media(min-width:821px) and (min-height:501px){.explore .g-fall.at{padding:10px;border-radius:24px}.explore:not(.near) .g-fall.at{bottom:20px}.explore:not(.near):has(.g-fall.at:not([hidden])) .spots.spots{bottom:128px}.explore.near .g-fall.at{bottom:auto;top:200px}}
@@ -344,7 +344,8 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 @media(min-width:821px) and (max-width:1300px){.explore.near .g-fall.at{top:246px}}      /* clear of the line of the loading */
 @media(min-width:821px) and (max-width:1100px){.explore:not(.near) .g-fall.at{display:none}}      /* no room beside the names of places: they are told near the ground */
 /* An open list of the header lies over every instrument, and none of them shows through its words. */
-.explore .bar:has(.langs-list:not([hidden])){z-index:9}.explore .bar>.langs:has(.langs-list:not([hidden])){z-index:32}.explore :is(.langs-list,.sound-card){background-color:#0b1122f0}
+.explore .bar:has(.langs-list:not([hidden])){z-index:9}.explore .bar>.langs:has(.langs-list:not([hidden])){z-index:32}.explore :is(.langs-list,.sound-card){background:#0e1528f7!important}
+@media(min-width:821px){.explore.near .bar>.langs{padding:0 10px;margin:0 -10px}}@media(min-width:821px) and (max-width:1100px){.explore.near.crafts:not(.slim)>.where{max-width:262px}}@media(min-width:821px) and (min-height:501px) and (max-height:720px){.explore.near:not(.slim) .thermo:not(.alone) .mano{top:calc(100% + 16px);width:96px;height:96px;right:-46px}}@media(min-width:821px) and (max-width:1100px){.explore.near .dive-panel{top:222px}}
 </style>
 <style>/* Two tabs beside the logo, and the article of the «Atlas» tab: the wheel on the left, the text in the middle, half of the planet on the right. */
 .tabs{display:flex;gap:4px;margin:0 auto 0 26px;padding:3px;border-radius:99px;background:#ffffff14}
@@ -659,6 +660,7 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 .explore.slim.near.pilot:not(.wide) .spots:has(.film-years){display:block!important;bottom:calc(var(--low) + var(--stick) + 132px)}
 .explore.slim.near.pilot .spots:has(.film-years) :is(button,p){display:none}
 @media(max-height:500px){.explore.slim.near.pilot .spots:has(.film-years){display:none!important}}
+.explore.slim.near:not(.pilot):not(.low):has(.film-years)>.spot{bottom:calc(var(--panel) + 176px)}.explore.slim.near:not(.pilot):not(.low):has(.film-years) .foot.foot{bottom:calc(var(--panel) + 220px)}.explore.slim.near:not(.pilot):has(.film-years) .spots p{display:none}
 </style>
 <style>/* The main screen of a phone (phone.js): the world over the whole screen, small instruments over it. */
 .tool,.shade{display:none}
@@ -792,12 +794,17 @@ if(lost)return ['GL-LOST',T('Браузер отключил страницу о
 if(/out of memory|allocation failed|could not allocate|cannot enlarge/i.test(why))return ['MEM',T('Не хватило памяти. Закройте лишние вкладки и попробуйте ещё раз.')];
 if(!document.createElement('canvas').getContext('webgl2'))return ['GL-OFF',T('Браузер не даёт странице видеокарту. Перезапустите его и проверьте, что в настройках включено аппаратное ускорение.')];
 return /memory access|unreachable|RuntimeError|table index/i.test(why)?['WASM','']:['',''];};
+// What the scene wrote down when it lost its picture (world.js): the page opened again is refused one, and says only that. The first cause is the news.
+window.GENESIS_NOTE=()=>{try{const n=JSON.parse(localStorage.getItem('genesis:lost-note'));return n&&Date.now()-Date.parse(n.at)<6e5?n:null;}catch(_){return null;}};
 window.GENESIS_HALT=(why,title,soft,lost)=>{const box=document.querySelector('#top');let d=document.querySelector('#halt');const T=window.T||(t=>t);if(!box)return;why=String(why&&why.message||why).slice(0,300);
 if(!soft)try{localStorage.setItem('genesis-scene-error',new Date().toISOString()+' '+(window.GENESIS_V||'')+' '+why);}catch(_){}
-if(!d){d=document.createElement('div');d.id='halt';d.className='stopped glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button>';d.lastChild.onclick=()=>{d.lastChild.disabled=true;GENESIS_FRESH();};box.append(d);}
+if(!d){d=document.createElement('div');d.id='halt';d.className='stopped glass';d.setAttribute('role','alert');d.innerHTML='<b></b><small></small><button type="button"></button><button type="button" class="report"></button>';d.children[2].onclick=()=>{d.children[2].disabled=true;GENESIS_FRESH();};box.append(d);}
 if(GENESIS_OLD&&GENESIS_SCENE==='new'){title=T('Живое 3D не запустится на этой версии системы или браузера');why=/iPhone|iPad/.test(navigator.userAgent)||/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1?T('Обновите устройство: «Настройки», «Основные», «Обновление ПО». Нужна iPadOS или iOS 16.4 и новее.'):T('Обновите браузер: нужен свежий Safari, Chrome, Edge или Firefox.');d.children[2].hidden=true;}
-const [code,say]=soft||d.children[2].hidden?['','']:GENESIS_WHY(why,lost);if(say)why=say+(lost&&why?' '+why:'');if(code)why+=' '+T('Код: {code}',{code:code+' '+String(window.GENESIS_V||'').replace(/^\?v=/,'').slice(0,7)});
-d.dataset.soft=soft?1:'';d.children[0].textContent=title||T('Живой вид остановился');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');};
+const [code,say]=soft||d.children[2].hidden?['','']:GENESIS_WHY(why,lost);const note=GENESIS_NOTE(),first=code==='GL-OFF'&&note,build=String(window.GENESIS_V||'');
+if(say)why=(first?T('Браузер отключил страницу от видеокарты: ей не хватило памяти или сбился драйвер.')+' ':'')+say+(lost&&why?' '+why:'');
+if(code)why+=' '+T('Код: {code}',{code:(first?'GL-LOST '+Math.round(note.after||0)+' s, ':'')+code+' '+String(window.GENESIS_V||'').replace(/^\?v=/,'').slice(0,7)});
+d.dataset.soft=soft?1:'';d.children[0].textContent=title||T('Живой вид остановился');d.children[1].textContent=why;d.children[2].textContent=T('Попробовать ещё раз');
+const b=d.children[3];b.hidden=!code;b.textContent=T('Скопировать отчёт');b.onclick=async()=>{const text=JSON.stringify({code,build,why,note,agent:navigator.userAgent},null,1);let ok=true;try{await navigator.clipboard.writeText(text);}catch(_){const a=document.createElement('textarea');a.value=text;d.append(a);a.select();ok=document.execCommand('copy');a.remove();}b.textContent=ok?T('Скопировано'):T('Скопировать отчёт');};};
 if(GENESIS_SCENE==='new'){let left=35;const on=()=>document.querySelector('#sky.on'),t=setInterval(()=>{const d=document.querySelector('#halt');if(on()){clearInterval(t);if(d&&d.dataset.soft)d.remove();return;}if(!d&&left===33&&GENESIS_OLD)GENESIS_HALT('');if(!d&&left===31&&!document.createElement('canvas').getContext('webgl2'))GENESIS_HALT('',T('Живой вид не запустился'));if(document.hidden||--left||d)return;GENESIS_HALT(T('Связь медленная или файл не пришёл'),T('Живой вид запускается дольше обычного'),true);},1000);}
 </script>
 </head>
@@ -834,7 +841,7 @@ still.fetchPriority = 'high'; still.dataset.square = 1; still.src = src; still.h
 Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', left: x - r * 5 / 4 + 'px', top: y - r * 5 / 4 + 'px' });
 })();
 </script>
-<script fetchpriority="high" src="atlas/i18n.js?v=4e4dbbc9cd"></script>
+<script fetchpriority="high" src="atlas/i18n.js?v=a815974790"></script>
   <nav class="bar" aria-label="Разделы">
     <a class="logo" href="./" aria-label="GENESIS, главная"><span style="position:relative;display:block;line-height:0"><img src="genesis.svg" alt="GENESIS" width="126" height="48"><span class="powered" translate="no" style="position:absolute;left:9.7%;top:74%;font:400 10.2px/1 Geologica,sans-serif;letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>
     <div class="tabs" id="tabs"><a href="./" data-tab="planets" aria-current="page">Планеты</a><a href="#atlas/earth" data-tab="atlas">Атлас</a></div>
@@ -865,34 +872,34 @@ Object.assign(still.style, { width: r * 5 / 2 + 'px', height: r * 5 / 2 + 'px', 
   <article class="article" id="article" tabindex="-1"></article>
 </header>
 <script>T.live=true;T.page();document.querySelector('nav.bar').append(T.menu())</script>
-<script fetchpriority="high" src="site.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="atlas/star.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="atlas/glass.js?v=4e4dbbc9cd"></script><script fetchpriority="high" src="atlas/slide.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="atlas/daytime.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="atlas/lamp.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="atlas/weather.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="atlas/touch.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="atlas/detail.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="atlas/manometer.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="atlas/thermometer.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="article.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="satellites.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="arc.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="skies.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="holes.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="neutrons.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="suns.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="nest.js?v=4e4dbbc9cd"></script>
-<script src="lives.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="rogues.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="guests.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="clusters.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="nebulae.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="galaxies.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="address.js?v=4e4dbbc9cd"></script>
+<script fetchpriority="high" src="site.js?v=a815974790"></script>
+<script fetchpriority="high" src="atlas/star.js?v=a815974790"></script>
+<script fetchpriority="high" src="atlas/glass.js?v=a815974790"></script><script fetchpriority="high" src="atlas/slide.js?v=a815974790"></script>
+<script fetchpriority="high" src="atlas/daytime.js?v=a815974790"></script>
+<script fetchpriority="high" src="atlas/lamp.js?v=a815974790"></script>
+<script fetchpriority="high" src="atlas/weather.js?v=a815974790"></script>
+<script fetchpriority="high" src="atlas/touch.js?v=a815974790"></script>
+<script fetchpriority="high" src="atlas/detail.js?v=a815974790"></script>
+<script fetchpriority="high" src="atlas/manometer.js?v=a815974790"></script>
+<script fetchpriority="high" src="atlas/thermometer.js?v=a815974790"></script>
+<script fetchpriority="high" src="article.js?v=a815974790"></script>
+<script fetchpriority="high" src="satellites.js?v=a815974790"></script>
+<script fetchpriority="high" src="arc.js?v=a815974790"></script>
+<script fetchpriority="high" src="skies.js?v=a815974790"></script>
+<script fetchpriority="high" src="holes.js?v=a815974790"></script>
+<script fetchpriority="high" src="neutrons.js?v=a815974790"></script>
+<script fetchpriority="high" src="suns.js?v=a815974790"></script>
+<script fetchpriority="high" src="nest.js?v=a815974790"></script>
+<script src="lives.js?v=a815974790"></script>
+<script fetchpriority="high" src="rogues.js?v=a815974790"></script>
+<script fetchpriority="high" src="guests.js?v=a815974790"></script>
+<script fetchpriority="high" src="clusters.js?v=a815974790"></script>
+<script fetchpriority="high" src="nebulae.js?v=a815974790"></script>
+<script fetchpriority="high" src="galaxies.js?v=a815974790"></script>
+<script fetchpriority="high" src="address.js?v=a815974790"></script>
 <script>document.write((GENESIS_SCENE==='new'?'<script>GENESIS_LOAD("explore.js","GENESIS_BEGUN").catch(e=>GENESIS_HALT(e))<\/script>':'<script fetchpriority="high" src="explore-old.js'+(window.GENESIS_V||'')+'"><\/script>')+(GENESIS_SCENE==='new'?'<script fetchpriority="high" src="epochs.js'+(window.GENESIS_V||'')+'"><\/script><script fetchpriority="high" src="phone.js'+(window.GENESIS_V||'')+'"><\/script>':''));</script>
-<script fetchpriority="high" src="sound.js?v=4e4dbbc9cd"></script>
-<script fetchpriority="high" src="wildlife.js?v=4e4dbbc9cd"></script>
-<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.85;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 5px #000">24.12.2026 13:45 · b8300f0 · f17d107</small>
+<script fetchpriority="high" src="sound.js?v=a815974790"></script>
+<script fetchpriority="high" src="wildlife.js?v=a815974790"></script>
+<small class="build" aria-hidden="true" style="position:fixed;left:8px;bottom:3px;z-index:9;pointer-events:none;font:11px/1 sans-serif;color:#fff;opacity:.85;text-shadow:0 0 2px #000,0 0 3px #000,0 1px 5px #000">24.12.2026 15:41 · f0b9f2d · f17d107</small>
 </body>
 </html>
