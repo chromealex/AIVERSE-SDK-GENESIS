@@ -466,7 +466,7 @@ vec4 painted(vec3 p,vec3 n,float w,out vec3 slope){
     static constexpr const char* kBall=R"(
 layout(location=0) out vec4 o;
 void main(){
-  vec3 d=lensRay(vUv), e=vec3(bEye.x,bEye.y/uFlat,bEye.z), g=vec3(d.x,d.y/uFlat,d.z); float a=dot(g,g), b=dot(e,g), q=b*b-a*bSun.w; if(q<0.||b>0.||bSun.w<=0.) discard; float t=bSun.w/(-b+sqrt(q));
+  vec3 d=lensRay(vUv), e=vec3(bEye.x,bEye.y/uFlat,bEye.z), g=vec3(d.x,d.y/uFlat,d.z); float a=dot(g,g), b=dot(e,g), q=b*b-a*bSun.w; if(q<8.*uPix*b||b>0.||bSun.w<=0.) discard; bool past=q<0.; float t=bSun.w/(-b+sqrt(max(q,0.)));      // a little past the edge, too: what differs from pixel to pixel needs the neighbours, without them the edge was full of black pixels
   vec3 p=bEye.xyz+d*t, n=normalize(vec3(p.x,p.y/(uFlat*uFlat),p.z)), sl; float mu=max(-dot(n,d),0.), m0=dot(n,bSun.xyz), w=uPix*t/max(sqrt(mu),.12);
 #ifdef PAINTED
   vec4 k=painted(p,n,w,sl); vec3 c=k.rgb;
@@ -488,7 +488,7 @@ void main(){
   // bGlow.w over 1: a planet without a star, seen by this light alone. A little colder is much darker for the eye there, so what differs is raised to that power; dark belts are the deeper and hotter ones.
   float seam=clamp(1.-(bGlow.w>1.?.25:.45)*k.w,.3,1.6)*mix(.55,1.,mu); if(bGlow.w>1.) seam=pow(seam*clamp(exp(6.*(.17-dot(c,vec3(.3333)))),.4,1.5),bGlow.w);
   if(bGlow.r>0.) col+=bGlow.rgb*seam*mix(min(bGlow.w,1.),1.,smoothstep(-.35,.75,m0))/max(bLight.rgb,vec3(5e-4));      // hot gas shines between the clouds, less so near the rim
-  gl_FragDepth=lensDepth(t*bLight.w,lensAlong(d)); o=vec4(rtsEncodeScene(col*bLight.rgb),1.); }
+  if(past) discard; gl_FragDepth=lensDepth(t*bLight.w,lensAlong(d)); o=vec4(rtsEncodeScene(col*bLight.rgb),1.); }
 )";
     // Under the clouds, to the middle. Hydrogen this dense is as dark as ink, so what is drawn is what one would see if it let light through: the heat of every depth, the
     // metal sea from above and the core as marbled matter. bRings: radii where hydrogen turns to metal and of the core, seconds; bLight: kelvins at .975, there, there and in the middle.

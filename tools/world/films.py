@@ -32,7 +32,7 @@ PLANETS = [
     {"id": "film-mann", "name": "Mann", "at": 250, "e": .3, "phase": 2.1, "mass": .52, "radius": .806, "light": .42, "day": 134, "tilt": 9, "color": "#c3ccd2", "bright": .45, "cloud": .5,
      "vistas": "horn,valley", "soil": [.56, .66, .75], "sand": [.40, .48, .56], "rock": [.115, .125, .145], "haze": [860, 940, 1000], "air": {"pressurePa": 80000, "oxygenPpm": 0, "carbonDioxidePpm": 400, "oceanPermille": 300}},
     {"id": "film-edmunds", "name": "Edmunds", "at": 400, "e": .02, "phase": 4.4, "mass": .8, "radius": .94, "light": .95, "day": 27, "tilt": 14, "color": "#b08a66", "bright": .26, "cloud": .12,
-     "vistas": "canyon,loops,buttes,hoodoos", "soil": [.255, .162, .102], "sand": [.402, .287, .190], "air": {"pressurePa": 95000, "oxygenPpm": 205000, "carbonDioxidePpm": 500, "oceanPermille": 15}},
+     "vistas": "canyon,loops,buttes,hoodoos", "soil": [.255, .162, .102], "sand": [.402, .287, .190], "camp": {"lat": -8.69162, "lon": 69.8065, "turn": 275, "kind": "canyon", "place": [-8.6981191913, 69.8175105551, 1.5364375774, 978426214]}, "air": {"pressurePa": 95000, "oxygenPpm": 205000, "carbonDioxidePpm": 500, "oceanPermille": 15}},
 ]
 
 # "Star Wars": the battle station goes round a red giant planet, whose fourth moon it is about to fire at. 160 km across is what the reference books agree on;
@@ -246,6 +246,8 @@ def main():
             o["surge"] = q["surge"]
         if "clock" in q:            # the clocks beside the planet (examples/world/fall.js) go as on the last steady orbit of the hole, where the film has it; it is drawn farther out
             o["clock"] = q["clock"]
+        if "camp" in q:             # a level place of the canyon there, 120 m from its river; kind and place keep the canyon where the seed once put it (Vistas.h), world_verdure looks at it
+            o["camp"] = q["camp"]
         row["planets"].append({**o, "numbers": n})
         print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {o['days']} days, {o['au']} au")
     (ROOT / "examples/site/films/systems.json").write_text('{"systems":[\n' + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in (row, yavin(numbers), tatooine(numbers), suns3(numbers), film_pandora.row(numbers), arrakis(numbers))) + "\n]}\n", encoding="utf-8")

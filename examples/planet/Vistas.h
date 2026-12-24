@@ -10,6 +10,8 @@
 //   a river in many arms between wooded slopes (Alaska), a gap between mountains where the star goes down
 //
 // A planet may ask for more of some kinds: "vistas": "canyon,buttes" among its numbers, by kNames; they still need the land that suits them.
+// Which place a square gets changes when kinds are added here. One that something was built at is kept by the planet: camp.kind and camp.place
+// [lat, lon, turn, seed] among its numbers (Look::kept).
 // Dunes and floors of salt come only where they are asked for: the places of all the other planets stay where they were.
 // Never on a body with a measured relief. Everything is worked out in doubles from the direction alone, so tiles meet; `step` only
 // decides what a mesh can carry. No renderer here.
@@ -222,11 +224,14 @@ private:
     /// What the square holds: a few places are looked at, and each land gets the form that belongs to it.
     Vista found(int face, int cx, int cy) const {
         Vista none; Dice dice{hash(face*4096+level_,cx,seed_)^hash(cy,face,seed_+31)};
-        const Look& l=ground_.planet(); if (dice.next()>.82) return none;
+        const Look& l=ground_.planet(); const Vec keptAt=direction(l.kept.lat,l.kept.lon); bool kept=!l.kept.kind.empty();
+        if (kept) { double p, q; const int m=1<<level_; kept=faceOf(keptAt,p,q)==face && std::clamp(int((p+1)/2*m),0,m-1)==cx && std::clamp(int((q+1)/2*m),0,m-1)==cy; }
+        if (!kept && dice.next()>.82) return none;
         Vista best; double most=.12;
         const Tile square{face,level_,cx,cy};
-        for (int k=0;k<6;++k) {
-            const Vec d=square.at(dice.in(.30,.70),dice.in(.30,.70)); const double turn=dice.next()*2*kPi; const std::uint32_t own=dice.s;
+        for (int k=0;k<(kept ? 1 : 6);++k) {
+            const double px=dice.in(.30,.70), py=dice.in(.30,.70);      // one after the other: compilers take the arguments of one call in different orders
+            const Vec d=kept ? keptAt : square.at(px,py); const double turn=kept ? l.kept.turn : dice.next()*2*kPi; const std::uint32_t own=kept ? l.kept.seed : dice.s;
             const Vec east=normalize(std::fabs(d.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},d)), north=cross(d,east);
             // The plain that fits the land best, and how far the land departs from it.
             std::array<Vec,8> ring, wide; const double far=7000;
@@ -251,13 +256,15 @@ private:
             }
             // Where a star stands low for ever, or, on a planet that turns, wherever it goes down.
             w[Vista::Braids]=l.sea ? 2.0*land*flat*ramp(.35,.6,s.trees)*ramp(23,15,temp)*ramp(-2,3,temp) : 0;
-            w[Vista::Gate]=(l.sea ? 1.1*ramp(12,60,above) : 1.0*air)*ramp(500,100,off)*(!l.locked ? 1 : d.x>.030 && d.x<.066 ? 5 : 0);
+            const Vec dusk=l.locked ? normalize(Vec{1,0,0}-d*d.x) : east*(own&1 ? 1. : -1.);       // to the star; land that falls away there leaves it no mountains to go down behind
+            w[Vista::Gate]=ramp(-.030,-.008,gx*dot(dusk,east)+gy*dot(dusk,north))*(l.sea ? 1.1*ramp(12,60,above) : 1.0*air)*ramp(500,100,off)*(!l.locked ? 1 : d.x>.030 && d.x<.066 ? 5 : 0);
+            if (kept) for (int q=1;q<Vista::kKinds;++q) w[q]=l.kept.kind==Vista::kNames[q] ? 9 : 0;
             // Sand and salt stand only where they are asked for; there, rivers of stones and gaps between mountains wait to be asked too. A kind left out
             // takes no throw of the dice, so the places of planets made before it stay where they were.
             const auto asked=[&](int q) { return l.vistas.find(Vista::kNames[q])!=std::string::npos; }; const bool sandy=asked(Vista::Dunes) || asked(Vista::Playa);
             for (int q=1;q<Vista::kKinds;++q) if (q>=Vista::Dunes && !asked(q) && (q<=Vista::Playa || sandy)) continue; else if (const double v=w[q]*(.35+dice.next())*(asked(q) ? 4 : 1); v>most) {
                 most=v; best=Vista{}; best.kind=Vista::Kind(q); best.at=d; best.ahead=east*std::cos(turn)+north*std::sin(turn);
-                if (q==Vista::Gate) best.ahead=l.locked ? normalize(Vec{1,0,0}-d*d.x) : east*(own&1 ? 1. : -1.);       // to the star
+                if (q==Vista::Gate) best.ahead=dusk;
                 best.aside=cross(d,best.ahead)*(own&64 ? -1. : 1.); best.seed=own;
                 // The slope of the land in the axes of the place, laid flatter: a composition stands on level ground.
                 const double c=dot(best.ahead,east), z=dot(best.ahead,north), ax=gx*c+gy*z, ay=(gy*c-gx*z)*(own&64 ? -1. : 1.); best.base=mean; best.bx=ax*.6; best.by=ay*.6; best.warmC=temp; best.trees=s.trees; best.herbs=s.herbs; best.wet=l.sea; best.frozen=temp<-4;
@@ -270,25 +277,26 @@ private:
     /// Sizes, companions, water and the point of view.
     void compose(Vista& v) const {
         Dice r{v.seed*2654435761u+17u}; const double g=high_;
-        const auto pool=[&](double x, double y, double a, double b, double down) { if (v.wet) v.pool={x,y,a,b,v.bx*x+v.by*y-down}; };
+        // Numbers in braces are drawn from left to right with every compiler, arguments of a call are not.
+        const auto pool=[&](std::array<double,5> q) { if (v.wet) v.pool={q[0],q[1],q[2],q[3],v.bx*q[0]+v.by*q[1]-q[4]}; };
         switch (v.kind) {
         case Vista::Towers: v.reach=11000; v.tall=r.in(300,430)*g; v.wide=r.in(330,440); v.eye={-2300,r.in(-300,300),r.in(90,150),1400,200,v.tall*.42}; stand(v); break;
         case Vista::Bay:    v.reach=12000; v.tall=r.in(200,300)*g; v.wide=r.in(380,520); v.bx=v.by=0; v.eye={-2100,r.in(-300,300),r.in(30,75),1500,300,v.tall*.30}; stand(v); break;
         case Vista::Buttes: {
             v.reach=12000; v.tall=r.in(280,390)*g; const double turn=r.in(-.4,.4);
-            const auto add=[&](double x, double y, double a, double b, double t, double tall) { v.buttes.push_back({x,y,a,b,std::cos(t),std::sin(t),v.tall*tall}); };
+            const auto add=[&](std::array<double,6> q) { v.buttes.push_back({q[0],q[1],q[2],q[3],std::cos(q[4]),std::sin(q[4]),v.tall*q[5]}); };
             // Three great ones at unequal distances, the middle of the picture left open; needles beside them; tables on the horizon.
-            const double w=r.in(.8,1.25); add(600*w,-1250,r.in(230,330),r.in(130,190),turn+.3,1); add(700,-740,34,26,0,.86); add(2300*w,900,r.in(260,380),r.in(170,240),turn-.5,.96); add(2150*w,1420+r.in(-90,90),40,30,1,.80);
-            add(5200*w,r.in(-600,100),r.in(240,330),r.in(200,260),turn+1.2,1.05); add(6600,3300,r.in(700,1200),r.in(400,700),turn,.9); add(7600,-3600,r.in(900,1500),r.in(500,800),turn-.3,1.0);
-            for (int k=0;k<3;++k) add(3600+k*170+r.in(-30,30),2050+k*60,r.in(16,30),r.in(14,24),r.in(0,3),r.in(.45,.75));
-            add(-1300,3900,r.in(400,700),r.in(260,400),turn+.8,.75);
+            const double w=r.in(.8,1.25); add({600*w,-1250,r.in(230,330),r.in(130,190),turn+.3,1}); add({700,-740,34,26,0,.86}); add({2300*w,900,r.in(260,380),r.in(170,240),turn-.5,.96}); add({2150*w,1420+r.in(-90,90),40,30,1,.80});
+            add({5200*w,r.in(-600,100),r.in(240,330),r.in(200,260),turn+1.2,1.05}); add({6600,3300,r.in(700,1200),r.in(400,700),turn,.9}); add({7600,-3600,r.in(900,1500),r.in(500,800),turn-.3,1.0});
+            for (int k=0;k<3;++k) add({3600+k*170+r.in(-30,30),2050.+k*60,r.in(16,30),r.in(14,24),r.in(0,3),r.in(.45,.75)});
+            add({-1300,3900,r.in(400,700),r.in(260,400),turn+.8,.75});
             v.eye={-1500,r.in(-200,200),r.in(12,40),2200,-60,v.tall*.40}; break; }
         case Vista::Canyon: v.reach=14000; v.tall=std::min(r.in(800,1300)*g,sunk(v,.88)); v.wide=r.in(1.9,2.4)*v.tall; v.eye={-2600,v.wide*1.12,r.in(20,60),1800,-v.wide*.1,-v.tall*.55}; if (ground_.planet().pressurePa<2000) v.eye={-3200,v.wide*.75,r.in(300,420),2600,-v.wide*.1,-v.tall*.5}; break;
         case Vista::Loops:  v.reach=9000; v.tall=std::min(r.in(260,360)*g,sunk(v,.85)); v.wide=r.in(200,270); v.eye={-900,0,60,500,0,-v.tall}; break;
-        case Vista::Cone:   v.reach=19000; v.wide=r.in(9500,12000); v.tall=std::clamp(v.wide*r.in(.29,.35)*std::min(g,1.2),1700.,3700.); pool(-std::max(v.wide*.86,v.tall*3.3-r.in(0,500)),r.in(-500,500),r.in(900,1300),r.in(1700,2400),12); v.eye={0,v.pool.y+r.in(-300,300),r.in(5,14),0,0,v.tall*.36}; ashore(v); break;
+        case Vista::Cone:   v.reach=19000; v.wide=r.in(9500,12000); v.tall=std::clamp(v.wide*r.in(.29,.35)*std::min(g,1.2),1700.,3700.); pool({-std::max(v.wide*.86,v.tall*3.3-r.in(0,500)),r.in(-500,500),r.in(900,1300),r.in(1700,2400),12}); v.eye={0,v.pool.y+r.in(-300,300),r.in(5,14),0,0,v.tall*.36}; ashore(v); break;
         case Vista::Caldera: v.reach=11000; v.wide=r.in(1900,2700); v.tall=r.in(720,980)*g; if (v.wet) v.pool={0,0,v.wide,v.wide,v.tall*.30}; v.eye={-v.wide,0,r.in(14,40),v.wide*.15,v.wide*.40,v.tall*.40}; for (double x=v.wide*.6;x<v.wide*1.4;x+=12) if (brim(v,-x,0)>18) { v.eye.x=-x; break; } break;
-        case Vista::Valley: v.reach=15000; v.tall=r.in(850,1150)*g; v.wide=r.in(640,860); pool(-2500,-60,r.in(420,620),r.in(130,190),5); v.eye={-5200,r.in(-100,100),r.in(90,190),4500,0,v.tall*.42}; break;
-        case Vista::Horn:   v.reach=14000; v.tall=r.in(1700,2300)*std::min(g,1.25); v.wide=v.tall*r.in(1.15,1.35); pool(-v.tall*r.in(3.0,3.3),r.in(-200,200),r.in(260,380),r.in(420,620),6); v.eye={-v.tall*3.4,v.pool.y+r.in(-120,120),r.in(4,10),0,0,v.tall*.42}; ashore(v); break;
+        case Vista::Valley: v.reach=15000; v.tall=r.in(850,1150)*g; v.wide=r.in(640,860); pool({-2500,-60,r.in(420,620),r.in(130,190),5}); v.eye={-5200,r.in(-100,100),r.in(90,190),4500,0,v.tall*.42}; break;
+        case Vista::Horn:   v.reach=14000; v.tall=r.in(1700,2300)*std::min(g,1.25); v.wide=v.tall*r.in(1.15,1.35); pool({-v.tall*r.in(3.0,3.3),r.in(-200,200),r.in(260,380),r.in(420,620),6}); v.eye={-v.tall*3.4,v.pool.y+r.in(-120,120),r.in(4,10),0,0,v.tall*.42}; ashore(v); break;
         case Vista::Hoodoos: v.reach=8000; v.tall=r.in(210,300)*g; v.wide=r.in(1100,1500); v.eye={v.wide*.5,-420,r.in(10,24),-v.wide*.9,500,v.tall*.42}; for (double x=-v.wide*.2;x<v.wide*1.6;x+=8) if (lip(v,x,v.eye.y)>5) { v.eye.x=x; break; } break;
         case Vista::Stripes: v.reach=9000; v.tall=r.in(140,210)*g; v.wide=r.in(620,850); v.eye={-1900,r.in(-200,200),r.in(130,190),900,0,v.tall*.3}; break;
         case Vista::Dunes:  v.reach=15000; v.wide=r.in(760,980)*g; v.tall=v.wide*r.in(.13,.16); {

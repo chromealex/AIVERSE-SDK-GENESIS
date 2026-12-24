@@ -44,6 +44,10 @@ def main():
     assert abs(miller["numbers"]["gravityG"] - 1.3) < .02 and abs(mann["numbers"]["gravityG"] - .8) < .02
     assert mann["dayHours"] == 134 and mann["numbers"]["climate"] == "frozen" and mann["numbers"]["surfaceC"] < -40
     assert edmunds["numbers"]["climate"] == "temperate" and 5 < edmunds["numbers"]["surfaceC"] < 30
+    # The camp on Edmunds: world_verdure looks at the ground there. The page tells the rain of the numbers; a stage for every year of its slider.
+    assert set(edmunds["camp"]) == {"lat", "lon", "turn", "kind", "place"} and f"'{edmunds['numbers']['rainMm']} мм'" in text
+    ends = [int(n) for n in re.findall(r"\[(\d+), '", re.search(r"const STAGES = (.*)", text).group(1))]
+    assert ends == sorted(ends) and ends[-1] > int(re.search(r'type="range" min="0" max="(\d+)"', text).group(1)), ends
     # Tatooine: 23 hours, 304 days, two suns, no water; what the page tells of the pair is what stands in the numbers.
     dune, tatoo = planets["film-tatooine"], next(s["star"] for s in systems if s["star"]["id"] == "film-tatoo-1")
     other = tatoo["companions"][0]
