@@ -42,5 +42,6 @@ int main() {
     std::printf("%d in the air out of %zu towers, up to %.0f m/s, %.3f ms a step\n",f.out(),from.size(),fast,spent/steps);
     for (const double end=now+40;now<end;now+=.05) f.step(.05f,now,false);
     must(f.out()==0,"home when a sun shines");
+    { const auto f=fine(); must(f.points.size()<65536 && f.index.size()%3==0,"numbers of the close body fit"); for (auto i:f.index) must(i<f.points.size(),"index of the close body"); for (const auto& p:f.points) { must(std::isfinite(p.at[0]+p.at[1]+p.at[2]+p.n[0]+p.n[1]+p.n[2]),"the close body is of numbers"); must(std::fabs(std::hypot(p.n[0],p.n[1],p.n[2])-1)<.01,"it faces somewhere"); must(std::fabs(p.at[0])<.53 && std::fabs(p.at[1])<.5 && std::fabs(p.at[2])<.09,"the close body is one span wide"); } }
     for (bool fine:{true,false}) { const auto b=body(fine); must(b.points.size()<=96,"the shader has room for a body"); for (auto i:b.index) must(i<b.points.size(),"index of a body"); std::printf("a body: %zu corners, %zu triangles\n",b.points.size(),b.index.size()/3); }
 }
