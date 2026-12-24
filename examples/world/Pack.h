@@ -17,8 +17,8 @@ namespace genesis::world {
 class Pack final : public Layer {
 public:
     /// GLSL that knows the air in the axes of the scene (airGlsl of Air.h) and how many textures it takes from slot 0; bind() sets them and its blocks. U0 is ours.
-    /// sunk: true while the eye is under the water. dark: nothing of the surface is seen from there.
-    struct Hooks { std::string glsl; int textures=0; std::function<void(gfx::Device&, const Frame&)> bind; std::function<bool()> sunk, dark; };
+    /// sunk: true while the eye is under the water. dark: nothing of the surface is seen from there. below: another layer shows what of the floes is under the water.
+    struct Hooks { std::string glsl; int textures=0; std::function<void(gfx::Device&, const Frame&)> bind; std::function<bool()> sunk, dark, below; };
     explicit Pack(Hooks h) : h_(std::move(h)) {}
     const char* name() const override { return "pack"; }
     /// The body with a sea that is loaded; -1: none.
@@ -76,8 +76,8 @@ public:
         out=b->high[std::size_t(at)]*.01; return true;
     }
 
-    void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override { if (f.body==body_ && sunk() && !(h_.dark && h_.dark())) all(dev,f,bare_,clip,1); }
-    void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && sunk() && !(h_.dark && h_.dark())) all(dev,f,lit_,view(dev,f),1); }
+    void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override { if (f.body==body_ && sunk() && !(h_.dark && h_.dark()) && !(h_.below && h_.below())) all(dev,f,bare_,clip,1); }
+    void opaque(gfx::Device& dev, const Frame& f) override { if (f.body==body_ && sunk() && !(h_.dark && h_.dark()) && !(h_.below && h_.below())) all(dev,f,lit_,view(dev,f),1); }
     void blend(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || sunk()) return;
         all(dev,f,orbit() ? far_ : over_,view(dev,f),0);
@@ -146,10 +146,10 @@ private:
         u.y=axis({0,1,0},2*std::tan(double(f.camera.fovY)*.5)/f.height); u.z=axis({0,0,1},f.unit); const auto grain=iceAt(f);
         // A crest before a floe is nearer to the eye than the floe: the ice is moved along its rays by what a wave in the pack can be ahead.
         const float pull=what ? 1.f : float(1-std::clamp(.4/high_,.0004,.12)); u.near_={grain.x,grain.y,grain.z,pull};
-        const Lens lens=Lens::of(f); u.more={float(f.width),float(f.height),lens.clip[0],lens.clip[1]};
+        const Lens lens=Lens::of(f); const bool cap=what==0 && h_.below && h_.below(); u.more={float(f.width),float(f.height),lens.clip[0],lens.clip[1]};
         for (const auto& s:draw_) {
             if (what==0 && !s.bed->iced && s.step>=.5) continue;      // open sea: every pixel of it would be thrown away
-            const auto at=f.toScene(s.bed->middle); u.x=axis({1,0,0},s.step); u.at={at.x,at.y,at.z,0};
+            const auto at=f.toScene(s.bed->middle); u.x=axis({1,0,0},s.step); u.at={at.x,at.y,at.z,cap ? 1.f : 0.f};
             dev.setUniforms(0,&u,sizeof(u)); dev.setVertexBuffer(s.bed->points); dev.drawIndexed(count_);
         }
     }
@@ -180,7 +180,7 @@ in vec3 vWay,vNormal,vPos,vSun,vSky,vHaze,vLeft,vColor; in float vUp,vThere,vSha
 void main(){ mat3 m=mat3(fX.xyz,fY.xyz,fZ.xyz); vec3 G=normalize(vNormal), up=normalize(vPos*F_UNIT+aEye.xyz)*m, V=-normalize(vPos)*m, S=aTo.xyz*m; float dist=length(vPos)*F_UNIT, pixel=dist*F_PIXEL/max(abs(dot(up,V)),.12), a=1., wet=0.;
 #ifdef OVER
   // Close by a floe ends where its wall goes under the water, farther where the mesh says so; from afar the share of ice is a veil.
-  vec3 through=vec3(1.); float hard=clamp((vShare-.5)/max(fwidth(vShare),1e-4)+.5,0.,1.); if(F_STEP<.5) { hard=clamp((vUp+.02)/max(fwidth(vUp),1e-4)+.5,0.,1.); float deep=max(-vUp-.02,0.); wet=1.-hard; through=exp(-deep*vec3(1.6,.55,.45)); hard=max(hard,(1.-smoothstep(.05,.62,deep))*.8*(1.-.02-.98*pow(1.-max(dot(up,V),0.),5.))*smoothstep(.45,.6,vThere)); } // A tile that still waits for its parts has steps of a hundred pixels: soft spots at first, and nothing where it knows no floe at all.
+  vec3 through=vec3(1.); float hard=clamp((vShare-.5)/max(fwidth(vShare),1e-4)+.5,0.,1.); if(F_STEP<.5) { hard=clamp((vUp+.02)/max(fwidth(vUp),1e-4)+.5,0.,1.); float deep=max(-vUp-.02,0.); wet=1.-hard; through=exp(-deep*vec3(1.6,.55,.45)); if(fAt.w<.5) hard=max(hard,(1.-smoothstep(.05,.62,deep))*.8*(1.-.02-.98*pow(1.-max(dot(up,V),0.),5.))*smoothstep(.45,.6,vThere)); } // A tile that still waits for its parts has steps of a hundred pixels: soft spots at first, and nothing where it knows no floe at all.
   float coarse=F_STEP/(dist*F_PIXEL); a=mix(hard,vShare,max(smoothstep(.6,6.,F_STEP),smoothstep(40.,90.,coarse)))*(1.-smoothstep(120.,400.,coarse));
   if(a<.004) discard;
   // Land and bergs that stand before it. The depth of the ground has half the size, so there is some slack; on land the ice lies just under the coast, closer than that depth can tell: a ray that met the still sea first never ends on land, so the height decides.
