@@ -116,9 +116,12 @@ function back(p, heading, metres, radius) { const s = metres / radius, b = (head
 const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, shades: { days: [-23, -16], near: [7, 10], pair: [16, 32], side: null, only: /buttes/ }, dark: { days: [0, 0], near: [9, 15], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 1.9;
 // at: latitude, longitude, distance, tilt, heading. sun: the place the first sun stands over.
 const SPOTS = {
-  dust: { at: [7.4753, 103.6116, 400, 85, -62], sun: [4.08, 30.25] },
-  dusk: { at: [34.835, -131.5667, 796, 84, -65], sun: [7.77, 139.13] }, dunes: { at: [43.3027, 150.4379, 1970, 85.5, 12], sun: [1.79, -155] }, canyon: { at: [-1.8249, 52.8377, 7960, 85.8, -155.4], sun: [-.74, -13.17] },
-  buttes: { at: [7.4691, 103.615, 846, 88.9, -3.7], sun: [4.08, 30.25] }, salt: { at: [-.6524, 128.4735, 441, 88.9, -49.1], sun: [3.78, 50.54] } };
+  dust: { at: [-1.3822, -47.1415, 1500, 87.5, 152], sun: [4, -120] },
+  dusk: { at: [34.6211, -131.5004, 845, 87.5, -54], sun: [11.9, 135.2] },
+  dunes: { at: [5.75, 5.2, 7000, 81, 20], sun: [11.9, 86] },
+  canyon: { at: [8.35, -1.35, 9000, 84, 250], sun: [11.9, -62] },
+  buttes: { at: [-1.3822, -47.1415, 2096, 88.9, 132.9], sun: [4, -120] },
+  salt: { at: [-0.5696, 128.6974, 218, 88.9, 129.3], sun: [3.8, 51] } };
 // On the site the page is given its own dress of the scene, with the scene itself in `view`: what the first does not know is asked of the second.
 const whole = v => !v.view ? v : new Proxy(v, { get(t, k) { const o = k in t ? t : t.view, f = o[k]; return typeof f === 'function' ? f.bind(o) : f; }, has: (t, k) => k in t || k in t.view });
 let trip = 0, shone = null;      // shone: the view whose suns and sky a button has set
