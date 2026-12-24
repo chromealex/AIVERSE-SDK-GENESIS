@@ -19,10 +19,10 @@ enum Stop { Mouth, Hangar, Duel, Booth, Reactor, Prison, Rubbish, Abyss, Tractor
 enum Level { kFront, kWard, kWell, kDock, kBay, kCommand, kDuct, kCore, kGun, kLevels };
 /// An opening in the floor of the great trench, the last one in that of the narrow trench: its longitude and latitude, degrees, its height and half its width, metres; how far in the room behind it ends. wide 0: the level has none.
 struct Gate { double lon, high, wide, deep, lat=0; };
-inline constexpr Gate kGates[kLevels]={{20,22,30,110},{20,0,0,0},{20,0,0,0},{24,40,46,248},{22,9,10,42},{20,0,0,0},{90,2,1,24,72},{20,0,0,0},{20,0,0,0}};
+inline constexpr Gate kGates[kLevels]={{20,13,21,75},{20,0,0,0},{20,0,0,0},{24,40,46,248},{22,9,10,42},{20,0,0,0},{90,2,1,24,72},{20,0,0,0},{20,0,0,0}};
 /// Middle of the lift's floor on a level, and where its door looks, a turn from +x towards +z. On the level of the reactor x counts from the middle of the station. No lift: the shaft of the port.
 struct Lift { double x, z, yaw; };
-inline constexpr Lift kLifts[kLevels]={{150,3.95,-planet::kPi/2},{0,0,0},{0,0,0},{266,0,planet::kPi},{56,0,planet::kPi},{0,0,0},{-1e6,0,0},{20,10.95,-planet::kPi/2},{0,0,0}};
+inline constexpr Lift kLifts[kLevels]={{115,3.95,-planet::kPi/2},{0,0,0},{0,0,0},{266,0,planet::kPi},{56,0,planet::kPi},{0,0,0},{-1e6,0,0},{20,10.95,-planet::kPi/2},{0,0,0}};
 
 // The ways are one tree. Of a level the first node is where one comes in: in its lift, the hub of level 0 being over all others; the port hangs on the shaft of the reactor. up: the number,
 // within the level, of the node nearer to that one. round: how wide the way turns there, metres. mid: x counts from the middle of the station.
@@ -31,8 +31,8 @@ inline constexpr int kHub=5;            // the lift on level 0
 namespace tree {
 inline constexpr Node kPlan[]={
     // hangar 327
-    {kFront,-1,-90,11,0,3,Mouth},{kFront,0,4,10,0},{kFront,1,16,6,15,3,Hangar},{kFront,2,78,3,8},{kFront,3,100,1.75,0},{kFront,7,150,1.65,3.95,.3},{kFront,4,119,1.7,0,3,Duel},{kFront,6,150,1.7,0,1},
-    {kFront,6,114.3,1.7,4.6,1},{kFront,8,114.3,1.7,8.6,1},{kFront,9,114.3,14.7,28.9,1},{kFront,10,112,14.7,29.4,.8},{kFront,11,112,14.7,13.5,1},{kFront,12,107.6,14.9,3,1,Booth},
+    {kFront,-1,-90,8.5,0,3,Mouth},{kFront,0,4,10.4,3},{kFront,1,64.8,15.4,12.9,3,Hangar},{kFront,2,68,5,6,2},{kFront,3,69,1.75,0,2},{kFront,7,115,1.65,3.95,.3},{kFront,4,84,1.7,0,3,Duel},{kFront,6,115,1.7,0,1},
+    {kFront,6,79.3,1.7,4.6,1},{kFront,8,79.3,1.7,8.6,1},{kFront,9,79.3,14.7,28.9,1},{kFront,10,77,14.7,29.4,.8},{kFront,11,77,14.7,13.5,1},{kFront,12,72.6,14.9,3,1,Booth},
     // the cells and the press
     {kWard,-1,0,1.65,0,.3},{kWard,0,2.9,1.7,-.5,.8},{kWard,1,4,1.75,-3.2,1.2},{kWard,2,8.9,1.8,-3.2,1.5},{kWard,3,11.2,2.3,-.3,1},{kWard,4,38.2,2.45,.35,3,Prison},{kWard,5,66.9,2.4,0,.5},{kWard,6,67.2,1.95,1.05,.35},{kWard,7,67.2,-11.2,15,.35},{kWard,8,63.6,-12.9,15,.4,Rubbish},
     // the chasm and the column
@@ -62,7 +62,7 @@ inline constexpr int kCount=tree::kCount, kCabin=kHub; inline constexpr const au
 /// Which way one looks at a stop: to this place. On the level of the reactor x counts from the middle of the station.
 constexpr Vec gazeOf(Stop s) {
     switch (s) {
-        case Hangar: return {74,5.5,-9}; case Duel: return {150,1.6,0}; case Booth: return {48,0,-4};
+        case Hangar: return {37.4,5.67,5.4}; case Duel: return {115,1.6,0}; case Booth: return {32,1,1};
         case Prison: return {60,1.9,-.5}; case Rubbish: return {73.4,-14.1,15};
         case Abyss: return {88,-8,35}; case Tractor: return {126,1.35,37}; case Towers: return {34,4.4,34};
         case GreatHangar: return {120,9,-8}; case SmallHangar: return {22,4.6,1.2};
@@ -112,7 +112,7 @@ public:
     Stop stop() const {
         const double x=eye_.x; if (opening().wide>0 && x<0) return Mouth;
         switch (level_) {
-            case kFront: return x<113.5 && eye_.y>11 && x>103 ? Booth : x<111 ? Hangar : Duel;
+            case kFront: return x<78.5 && eye_.y>11 && x>68 ? Booth : x<76 ? Hangar : Duel;
             case kWard: return eye_.y<-9 ? Rubbish : Prison;
             case kWell: return x<48 ? Towers : x<106 ? Abyss : Tractor;
             case kDock: return GreatHangar;
