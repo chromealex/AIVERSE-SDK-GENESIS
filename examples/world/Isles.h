@@ -116,9 +116,9 @@ public:
         for (const auto& d:draw_) { if (d.distance>9000) break; const auto& i=one_[d.isle]; const auto& s=i.body->shape; floor=i.crowd<0 ? place_.floor : planet::length(i.frame.at)-radius_-i.room; if (s.rock()==planet::Rock::Arch) continue; const double a_=s.radius(); if (a_<(s.rock()==planet::Rock::Stack ? 26 : 60)) continue;
             if (s.rock()==planet::Rock::Stack) { puff(i.frame.out({0,-s.deep()*(.40+.12*s.part(40)),0}),a_*2.6,.26,s.part(70)); continue; }
             const double low=s.rock()==planet::Rock::Mount ? s.deep()*.75 : a_*1.25; for (int k=0;k<3;++k) { const double t=s.part(40+k)*2*planet::kPi, r=a_*(.25+.35*k*.5); puff(i.frame.out({std::cos(t)*r,-low-a_*.55*s.part(50+k),std::sin(t)*r}),a_*(.55+.35*s.part(60+k)),.30,s.part(70+k)); }
-            for (const auto& s_:i.stream) for (int k=0;k<2;++k) { const auto& e=s_.at[kPath-1-k*2]; puff(i.frame.out({e[0],e[1]+e[3]*k,e[2]}),e[3]*(4.4-1.6*k),.42,s.part(80+k)); } }
+            for (const auto& s_:i.stream) for (int k=0;k<2;++k) { const auto& e=s_.at[kPath-1-k*2]; puff(i.frame.out({e[0],e[1]+e[3]*k,e[2]}),e[3]*(5.6-1.6*k),.30,s.part(80+k)); } }
         // Haze lies in the low ground under a crowd, wide and thin.
-        for (const auto& [k,c]:cells_) if (c.here && c.off<14000) for (std::size_t n=0;n<c.stands.size();++n) if (const auto& s=c.stands[n]; s.room>0 && s.of.radius>=90 && (!n || c.stands[n-1].crowd!=s.crowd)) for (int e=0;e<2;++e) { const auto t=[&](std::uint32_t q) { return planet::bergPart(s.of.seed+std::uint32_t(k)+std::uint32_t(n),(q+7u*std::uint32_t(e))*0x9E3779B1u); }; floor=planet::length(s.frame.at)-radius_-s.room; puff(planet::normalize(s.frame.at+(s.frame.x*(t(1)-.5)+s.frame.z*(t(2)-.5))*s.of.radius*4.)*(radius_+floor+130+120*t(3)),480+s.of.radius*(.8+t(4)),.23,t(5)); }
+        for (const auto& [k,c]:cells_) if (c.here && c.off<14000) for (std::size_t n=0;n<c.stands.size();++n) if (const auto& s=c.stands[n]; s.room>0 && s.of.radius>=90 && (!n || c.stands[n-1].crowd!=s.crowd)) for (int e=0;e<2;++e) { const auto t=[&](std::uint32_t q) { return planet::bergPart(s.of.seed+std::uint32_t(k)+std::uint32_t(n),(q+7u*std::uint32_t(e))*0x9E3779B1u); }; floor=planet::length(s.frame.at)-radius_-s.room; puff(planet::normalize(s.frame.at+(s.frame.x*(t(1)-.5)+s.frame.z*(t(2)-.5))*s.of.radius*4.)*(radius_+floor+130+120*t(3)),620+s.of.radius*(.9+t(4)),.30,t(5)); }
         floor=place_.floor;
         for (int k=0;k<18;++k) { const auto r=[&](std::uint32_t s) { return planet::bergPart(place_.seed*7919u+std::uint32_t(k),s*0x9E3779B1u); }; puff(planet::normalize(axis_.y*radius_+axis_.x*((k+r(1)-9)*560)+axis_.z*((r(2)-.5)*1000))*(radius_+place_.floor+70+60*r(3)),260+190*r(4),.24,r(5)); }
         std::sort(all.begin(),all.end(),[](const Puff& p, const Puff& q) { return p.d>q.d; }); if (const std::size_t most=lean_ ? 60 : 150; all.size()>most) all.erase(all.begin(),all.end()-std::ptrdiff_t(most)); use(mistPipe_,fog_);
@@ -343,7 +343,8 @@ void main(){
   float streak=steep*smoothstep(-iForm.x*.9,0.,v_own.y); if(streak>0.) streak*=smoothstep(.12,.62,knots(vec3(p.x,p.y*.07,p.z)/(iForm.x*.03+1.6)).w+.25*wide); stone=mix(stone,stone*vec3(.46,.48,.44),streak*.75);
   // Moss on whatever looks up, and down the walls as far as the damp of the back reaches.
   float drape=smoothstep(-iForm.x*(.22+.18*wide),iForm.x*.02,v_own.y), moss=smoothstep(.30,.62,n.y*.75+m.y*.35+.28*mid+.20*fine+.10)*mix(.35,1.,drape); moss=max(moss,drape*smoothstep(.15,.65,.45*mid+.5*wide+.25*fine+.55*drape-.20)*.85); moss*=smoothstep(-.55,-.1,m.y);
-  vec3 green=mix(vec3(.034,.066,.013),vec3(.082,.118,.026),clamp(.5+.6*mid+.4*fine,0.,1.)); if(iRock.w>.5){ float tall=clamp(-v_own.y/iSoil.w,0.,1.), hold=smoothstep(.05,.55,m.y*.8+.55*wide+.55*mid+.30*fine+.35*bed-.45*tall-(iRock.w>2.5?.36:-.16)); moss=max(moss,hold*.92*smoothstep(-.75,-.25,m.y)); if(iRock.w>2.5) stone=mix(stone,vec3(dot(stone,vec3(.4)))*vec3(1.75,1.66,1.46),.8); } float back=smoothstep(.55,.85,m.y); vec3 base=mix(mix(stone,soil,back*(1.-moss)*.8),green,moss); float wet=v_look.y*step(.2,m.y+.4); base=mix(base,base*.45,wet);
+  vec3 green=mix(vec3(.034,.066,.013),vec3(.082,.118,.026),clamp(.5+.6*mid+.4*fine,0.,1.)); if(iRock.w>.5){ float tall=clamp(-v_own.y/iSoil.w,0.,1.), hold=smoothstep(.05,.55,m.y*.8+.55*wide+.55*mid+.30*fine+.35*bed-.35*tall-(iRock.w>2.5?.22:-.46)); moss=max(moss,hold*.94*smoothstep(-.98,-.45,m.y)); if(iRock.w>2.5) stone=mix(stone,vec3(dot(stone,vec3(.4)))*vec3(1.75,1.66,1.46),.8); } { float tuft=clamp(.5+.9*knots(p/(.9+foot*2.)).w+.5*mid,0.,1.), hole=smoothstep(.0,.45,tuft); green=mix(green*vec3(.30,.38,.30),mix(green,vec3(.120,.150,.034),tuft*tuft*.55),hole); }      // it is leaves, not paint: dark between, light on their tips
+  float back=smoothstep(.55,.85,m.y); vec3 base=mix(mix(stone,soil,back*(1.-moss)*.8),green,moss); float wet=v_look.y*step(.2,m.y+.4); base=mix(base,base*.45,wet);
   vec3 N=toScene(n), F=toScene(m); float nl=dot(N,aTo.xyz), nv=clamp(dot(N,v),.02,1.), shade=dot(F,aTo.xyz)>-.05?sunShade(v_pos,F):0.; shade*=smoothstep(-.05,.10,dot(F,aTo.xyz)); float open=v_look.x*(.55+.45*v_look.z)*(1.-.35*smoothstep(.0,-.7,grain));
   // From below comes the light of the valley: a wood in the sun is a tenth as bright as it.
   vec3 under=vec3(.055,.085,.035)*(v_sun*max(mu,0.)*day+v_sky)*(1.-.35*smoothstep(-.2,.9,m.y)); float lift=dot(N,up);
@@ -376,12 +377,13 @@ void main(){ float down=max(v_q.z,0.), x=v_q.x*v_q.w, t=wMisc.x, foot=length(v_p
   o_color=vec4(rtsEncodeScene((L*.86*v_left+v_haze)*a),a); }
 )";
     // A strip round the point the shadows run to; wMisc: seconds, size of a dot, how far it stands, how strong it is. Pale, and only as far as there is haze behind to show it: it fades out into the clear sky above and into the valley below.
+    // No bow where a cloud keeps the sun off.
     static constexpr const char* kBowVertex=R"(
 out vec3 v_pos; out vec3 v_sun;
 void main(){ int k=gl_VertexID/6, c=gl_VertexID%6; float t=float(k+((c==1||c==2||c==4)?1:0))/96.*6.2831853, r=(c==2||c==4||c==5)?.767:.697; vec3 w=-aTo.xyz, x=normalize(cross(w,abs(w.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), y=cross(w,x);
   vec3 d=w*cos(r)+(x*cos(t)+y*sin(t))*sin(r), up=normalize(aEye.xyz), H, T; vec2 q=vec2(cos(t),sin(t)); v_pos=d*wMisc.z/wUp.w; float mu=dot(up,aTo.xyz), n=knots(vec3(q*1.6,wMisc.x*.01)).w+.4*knots(vec3(q*4.1,3.+wMisc.x*.015)).w;
   airThrough(d,9000.,H,T); float haze=smoothstep(0.,.17,1.-T.g)*smoothstep(.30,.03,dot(d,up))*smoothstep(-.21,-.05,dot(d,up));      // far below the eye the ground is nearer than the drops and would cut it off
-  v_sun=airSunAt(max(length(aEye.xyz),aSize.x),mu)*.31830989*smoothstep(-.02,.04,mu)*(.085*aMist.w*wMisc.w*haze*mix(.55,1.,smoothstep(-.7,.5,n)))*pow(cloudLit(v_pos,1.),3.);      // no bow where a cloud keeps the sun off gl_Position=u_viewProj*vec4(place(v_pos),1.); }
+  v_sun=airSunAt(max(length(aEye.xyz),aSize.x),mu)*.31830989*smoothstep(-.02,.04,mu)*(.085*aMist.w*wMisc.w*haze*mix(.55,1.,smoothstep(-.7,.5,n)))*pow(cloudLit(v_pos,1.),3.); gl_Position=u_viewProj*vec4(place(v_pos),1.); }
 )";
     static constexpr const char* kBowFragment=R"(
 in vec3 v_pos; in vec3 v_sun; layout(location=0) out vec4 o_color;

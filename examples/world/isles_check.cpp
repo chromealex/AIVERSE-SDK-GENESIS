@@ -118,7 +118,7 @@ int main(int argc, char** argv) {
     double sunLat=10, sunLon=-95; if (const char* s=std::getenv("SUN")) std::sscanf(s,"%lf,%lf",&sunLat,&sunLon);
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     gw::CloudAir::lean=lean; auto dev=gfx::createGLDevice(gfx::Backend::GLES3); const int W=argc>5 ? std::atoi(argv[4]) : 1280, H=argc>5 ? std::atoi(argv[5]) : 720; dev->beginFrame(W,H);
-    gw::CloudAir air; gw::AirModel gas; gas.rayleighPermille=number(text,"rayleighPermille",1000); gas.rayleighHeightM=number(text,"rayleighHeightM",8000); gas.miePermille=number(text,"miePermille",1000); gas.mieHeightM=number(text,"mieHeightM",1200); gas.ozone=true; if (!air.init(*dev)) return 1; air.set(gas,R); air.weather({0,0,1000,1},{},{});      // clear, the whole day comes through
+    gw::CloudAir air; gw::AirModel gas; gas.rayleighPermille=number(text,"rayleighPermille",1000); gas.rayleighHeightM=number(text,"rayleighHeightM",8000); gas.miePermille=number(text,"miePermille",1000); gas.mieHeightM=number(text,"mieHeightM",1200); gas.ozone=true; if (const auto at=text.find("\"mieTint\":["); at!=std::string::npos) std::sscanf(text.c_str()+at+11,"%lf,%lf,%lf",&gas.mieTint[0],&gas.mieTint[1],&gas.mieTint[2]); if (!air.init(*dev)) return 1; air.set(gas,R); air.weather({0,0,1000,1},{},{});      // clear, the whole day comes through
     gw::Air lit; lit.sheets=&air; lit.airy=true;
 
     // The nested maps of the sun and the block the engine gives to every shader.

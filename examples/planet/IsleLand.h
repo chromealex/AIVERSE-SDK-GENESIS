@@ -98,7 +98,7 @@ private:
         } else {
             const std::uint32_t seed=cast(s.dice,4); const IsleShape q(seed,s.size,s.rock); const auto low=under(0,0,s.size*1.2); const double from=std::max(low.high+40,low.mean+90)-q.bottom()*.86+r(0,1)*r(60,1100); put(s.rock,s.size,seed,0,0,r(0,2*kPi),from,from-low.low);
             // About it smaller ones, the smaller the more, above, beside and below.
-            for (int i=0;i<22;++i) { const double a=r(0,2*kPi), size=sized(std::max(s.size*(.07+.42*std::pow(r(0,1),1.8)),12.)), far=s.size*r(1.15,2.3); const Rock rock=r(0,1)<.8 ? Rock::Mount : Rock::Back; const std::uint32_t own=cast(s.dice+std::uint32_t(i)*919u,4); const double up=from+s.size*r(-2.3,.9); if (up+IsleShape(own,size,rock).bottom()<low.high+15) continue; put(rock,size,own,std::cos(a)*far,std::sin(a)*far,r(0,2*kPi),up,up-low.low); }
+            for (int i=0;i<36;++i) { const double a=r(0,2*kPi), size=sized(std::max(s.size*(.06+.42*std::pow(r(0,1),i<22 ? 1.8 : 3.2)),12.)), far=s.size*(i<22 ? r(1.15,2.3) : r(1.9,3.4)); const Rock rock=r(0,1)<.8 ? Rock::Mount : Rock::Back; const std::uint32_t own=cast(s.dice+std::uint32_t(i)*919u,4); const double up=from+s.size*r(-2.3,.9); if (up+IsleShape(own,size,rock).bottom()<low.high+15) continue; put(rock,size,own,std::cos(a)*far,std::sin(a)*far,r(0,2*kPi),up,up-low.low); }
         }
     }
 };
