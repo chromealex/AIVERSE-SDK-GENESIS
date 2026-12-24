@@ -17,6 +17,8 @@ public:
     }
     bool valid() const { return was_.wide[0]>0 && met_.valid(); }
     gfx::TextureHandle picture() const { return met_; }
+    /// Whether the depth of this picture is needed at all: to fetch it has a price.
+    bool wanted() const { return asks_ || met_.valid(); }
     /// After the pass of the picture has ended.
     void remember(gfx::Device& dev, gfx::TextureHandle depth) {
         if (!std::exchange(asks_,false)) { if (met_.valid() && ++idle_>120) forget(dev); return; } idle_=0;
