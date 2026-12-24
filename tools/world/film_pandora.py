@@ -35,6 +35,8 @@ def row(numbers):
     n.update(name=MOON["name"], dayHours=round(DAYS * 24, 1), tiltDeg=GIANT["tiltDeg"], locked=False, rainMm=MOON["rain"], radiusKm=round(MOON["radius"] * 6371), vistas="towers,valley,bay,ranges", glow=2, glade=30, isles=ISLES, kept=KEPT, cast="pandora")
     n["make"]["env"][7], n["make"]["env"][10:12] = MOON["rain"], [GIANT["tiltDeg"] * 10, round(DAYS * 24)]
     n["plants"]["canopy"].update(cover=.88, heightM=38, crownM=13, flora="woven")
+    # Under those trees undergrowth and beds of bright flowers grown from the numbers (examples/planet/Herbs.h), as the owner's picture shows the land under the mountains.
+    n["plants"].update(undergrowth=True, blooming=5)
     moon = {"id": MOON["id"], "name": MOON["name"], "radiusKm": n["radiusKm"], "km": MOON["km"], "phase": MOON["phase"], "color": n["plants"]["canopy"]["leafColor"], "e": MOON["e"], "days": round(DAYS, 4), "bright": MOON["bright"], "numbers": n}
     gas = {"massEarth": GIANT_MASS, "gravityG": round(GIANT_MASS / GIANT["radiusEarth"] ** 2, 2), "fluxEarth": round(LIGHT / GIANT["au"] ** 2, 3), "teqK": round(278.5 * (LIGHT / GIANT["au"] ** 2 * (1 - .34)) ** .25), "locked": False, "hours": GIANT["dayHours"], "estimated": []}
     giant = {**GIANT, "days": round(365.25 * math.sqrt(GIANT["au"] ** 3 / A["massSun"]), 4), "gas": gas, "moons": [moon]}
