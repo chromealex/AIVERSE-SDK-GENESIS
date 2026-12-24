@@ -74,11 +74,16 @@ SYSTEMS = [
         {**rock("life-krona", "Krona", .60, .47, .92, "#6f8f5a", pressurePa=170000, oxygenPpm=230000, carbonDioxidePpm=2500, oceanPermille=430), "day": 34, "tilt": 9, "bright": .2,
          "woods": {"leaf": (.030, .062, .018), "rain": 2300, "vistas": "towers,valley,canyon", "folk": True, "homes": True}},
         gas("life-krona-d", "Krona d", 1.8, 120, 10.6, "#c7b27f"), gas("life-krona-e", "Krona e", 5.2, 17, 4.1, "#7d9fc2")]),
+    (star("life-tish-star", "Tish's star", 5200, .86, .82, .46, 5.6, 312, 34, 410), [
+        gas("life-tish-b", "Tish b", .11, 95, 11.2, "#c99b7a"),
+        {**rock("life-tish", "Tish", .725, .55, .93, "#8d8a4a", pressurePa=150000, oxygenPpm=225000, carbonDioxidePpm=2500, oceanPermille=380), "day": 27, "tilt": 6, "bright": .2,
+         "woods": {"leaf": (.058, .060, .012), "rain": 1900, "vistas": "valley,loops,towers", "small": True}},
+        rock("life-tish-d", "Tish d", 1.5, .2, .62, "#a7988a"), gas("life-tish-e", "Tish e", 3.6, 64, 8.3, "#8fb0b8")]),
 ]
 
 
 def settle(n, world, leaf, rain, vistas, **who):
-    """Wet woods as the model makes them, and who lives there: folk, a people of the woods; homes, their villages in the crowns of giant trees (src/Bestiary.h)."""
+    """Wet woods as the model makes them, and who lives there: folk, a people of the woods; homes, their villages in the crowns of giant trees; small, the leaf-eared folk and their nest trees (src/Bestiary.h)."""
     if n["climate"] != "temperate" or n["sea"] != "water" or n["stage"] != "animals" or not n["plants"]["canopy"]:
         raise SystemExit(f"{world['id']}: {n['climate']}, {n['sea']}, {n['stage']}: no woods there")
     n.update(tiltDeg=world["tilt"], locked=False, rainMm=rain, vistas=vistas, **who)

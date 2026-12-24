@@ -167,8 +167,11 @@ private:
         // Broken ice is a set of shells: smooth hollows with sharp edges between them, large to small.
         const double first=half_*.50; std::uint32_t id=seed_*31u+7u;
         for (double l=first;l>.04;l*=.5,++id) { const double w=ramp(2,4,l/step); if (w<=0) break; const F n=noise<false>(kNoCell,turned(int(id%3u),q)*F(1/l),id).v; const double a=std::min(l,kBergTable)*(l>first*.3 ? .055 : l>1 ? .075 : .045)*w; const F shell=root(n*n+F(.0016))-F(.24); o+=F(a*soft)*shells*mix(shell*F(1.5),n*F(.55),wet*F(l>2 ? .8 : .35)); }
+        // The numbers of the noises are the same at every step: were they counted on from the hollows, a part twice as fine would get other runnels, and holes would open between the parts.
+        id=seed_*31u+40u;
         // Meltwater runs down the walls, waves of the sea lick them; both only where it is not flat.
         if (any(dry>none)) for (double l=std::min(6.,half_*.2);l>.12;l*=.40) { const double w=ramp(2,4,l/step); if (w<=0) break; const F n=noise<false>(kNoCell,Vec3<F>{q.x*F(1/l),q.y*F(.10/l),q.z*F(1/l)},id++).v; o+=F(l*.10*w*soft)*planet::size(n)*dry; }
+        id=seed_*31u+60u;
         if (kind_==Berg::Tabular || kind_==Berg::Blocky) for (double l=3.2;l>.3;l*=.45) { const double w=ramp(2,4,l/step); if (w<=0) break; const F n=noise<false>(kNoCell,Vec3<F>{q.x*F(.035/l),(q.y+q.x*F(.02))*F(1/l),q.z*F(.035/l)},id++).v; o+=F(l*.07*w)*n*dry; }     // years of snow
         // Cracks from the top down: here a hair, there wide enough to fall into, here and there closed.
         if (half_>12) for (int i=0;i<3;++i) {
@@ -210,7 +213,7 @@ template<class Shape> IcebergMesh meshIceberg(const Shape& berg, double step, st
     if (n[0]<3 || n[1]<3 || n[2]<3) return m;
     const std::size_t sx=std::size_t(b[0]*B), sy=std::size_t(b[1]*B), sz=std::size_t(b[2]*B); std::vector<float> f(sx*sy*sz,1e9f); const auto at=[&](int i, int j, int k) -> float& { return f[(std::size_t(k)*sy+std::size_t(j))*sx+std::size_t(i)]; };
     // Blocks far from the surface keep one number: the sign is all that counts there.
-    const double half=B*step*.5, far=half*1.7321*1.35+berg.length()*.012+.6;
+    const double half=B*step*.5, far=half*1.7321*1.35+berg.length()*.012+.6+step;
     for (int k=0;k<b[2];++k) for (int j=0;j<b[1];++j) for (int i=0;i<b[0];i+=1) {
         const Vec3<Real> c{Real((from[0]+i*B)*step+half),Real((from[1]+j*B)*step+half),Real((from[2]+k*B)*step+half)}; const float d=berg.solid(c,std::max(step,B*step*.5))[0];
         for (int z=0;z<B;++z) for (int y=0;y<B;++y) { float* row=&at(i*B,j*B+y,k*B+z); if (std::fabs(d)>far) { for (int x=0;x<B;++x) row[x]=d; continue; }
