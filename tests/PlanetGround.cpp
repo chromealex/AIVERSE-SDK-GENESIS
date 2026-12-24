@@ -391,6 +391,7 @@ void coast() {
         const auto high=[&](double east) { Survey::Place p; check(h.at(direction(lat,line+east*metre),step,p),"an answer at the shore",east); return p.height; };
         if (!map) { check(high(-300)>2,"without the map the survey is taken as it is",high(-300)); continue; }
         check(high(-300)<-10,"the open sea is the sea",high(-300));
+        { Survey::Place p; h.at(direction(lat,line-60*metre),step,p); check(p.mud==0,"a beach has clear water",p.mud); }
         for (const double east : {-3*step,-2*step}) check(high(east)<0,"water before the line",high(east));
         for (const double east : {3*step,2*step,300.}) check(high(east)>0,"land behind the line",high(east));
         double last=high(-90); for (double e=-90;e<90;e+=1) { const double v=high(e); check(std::fabs(v-last)<5,"no cliff at the shore",v-last); last=v; }
@@ -421,6 +422,7 @@ void street() {
             }
         }
         for (double e=-60;e<=60;e+=10) check(high(e,0)<0,"water under a bridge",high(e,0));
+        const auto mud=[&](double east) { Survey::Place p; return h.at(direction(lat,mid+east*metre),4,p) ? p.mud : -1; }; check(mud(0)>.95 && mud(200)==0,"a river runs over mud, its banks are none",mud(0));
         double least=1e9, most=-1e9; for (double e=200;e<=400;e+=2) for (double m=-8;m<=8;m+=2) { const double v=high(e,m); least=std::min(least,v); most=std::max(most,v); }
         check(least>8,"no pit where the survey has no value",least);
         if (town) check(most-least<.6,"a street is level",most-least); else check(most-least>2,"open land keeps what was measured",most-least);
