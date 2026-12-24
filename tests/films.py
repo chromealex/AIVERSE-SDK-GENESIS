@@ -45,9 +45,11 @@ def main():
         assert abs((m["days"] * 86400) ** 2 * 3.986004e14 * p["gas"]["massEarth"] / (4 * 3.14159265 ** 2 * (m["km"] * 1000) ** 3) - 1) < .01, m["id"]
     form = (ROOT / "examples/world/Station.h").read_text(encoding="utf-8")
     half, narrow, dish = (float(re.search(rf"\b{k}=([\d.]+)", form).group(1)) for k in ("half", "narrow", "dish"))
-    assert half * 2 == 3000 and narrow * 2 == 90 and abs(2 * 80 * math.sin(math.radians(dish)) - 37) < 1 and all(k in text for k in ("3 км шириной", "90 м шириной", "'37 км'"))
+    assert half * 2 == 1400 and narrow * 2 == 75 and abs(2 * 80 * math.sin(math.radians(dish)) - 43) < 1 and all(k in text for k in ("1,4 км шириной", "75 м шириной", "'43 км'"))
     speed = 2 * 3.14159265 * miller["radiusEarth"] * 6371 / miller["surge"]["ridges"] / miller["surge"]["hours"]
     assert abs(speed - 440) < 10 and "440 километров в час" in text, speed
+    # A place can be taken off the site by one line, and the station says whose work it is not.
+    assert re.search(r"^const AWAY = \[[^\]]*\];$", text, re.M) and "не связана с Lucasfilm и Disney" in text
     said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)//[^\n]*$", "", text)) if re.search("[А-Яа-яЁё]", k)} | {"Планеты из фильмов"}
     assert len(said) > 30, len(said)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
