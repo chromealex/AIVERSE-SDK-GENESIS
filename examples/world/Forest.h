@@ -733,8 +733,8 @@ private:
             show(patch(t,d),d);
         };
         for (int face=0;face<6;++face) walk(walk,{face,0,0,0});
-        // The floor of the wood: small tiles round the eye alone. It thins out from less than half of the way on (shorter()), a meadow in the open is seen farther.
-        floor_=std::any_of(w.kinds.begin(),w.kinds.end(),[](const auto& k) { return k.storey>1; }) ? q_.floor*std::min(l.zoom,1.5)*(w.lush>=.5 ? 1.8 : 1.15) : 0;
+        // The floor of the wood: small tiles round the eye alone. It thins out from a quarter of the way on (shorter()), a meadow in the open is seen farther.
+        floor_=std::any_of(w.kinds.begin(),w.kinds.end(),[](const auto& k) { return k.storey>1; }) ? q_.floor*std::min(l.zoom,1.5)*(w.lush>=.5 ? 1.4 : 1.1) : 0;
         if (floor_>0 && f.altitude<floor_) {
             const int deep=planet::floorLevel(f.radius,w); const Vec at=planet::normalize(f.eye), one=planet::normalize(planet::cross(std::fabs(at.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},at)), two=planet::cross(at,one); const double step=48*.6; const int far_=int(floor_/step)+1; std::vector<std::uint64_t> had;
             for (int j=-far_;j<=far_;++j) for (int i=-far_;i<=far_;++i) {
@@ -842,7 +842,9 @@ private:
     float smaller(const Land& l, const Form& f) const { return std::max(1.f,float(l.plan.wood.crownM*.5)/std::max(f.size.y,.01f)); }
     float nearer(const Land& l, const planet::Tree& t) const { const int s=planet::storeyOf(t.age); return s ? smaller(l,l.forms[std::size_t(t.model)]) : t.age<0 ? 2.2f : 1.f; }
     /// The same for the distance to which it has a card at all. reach: that of a grown tree.
-    float shorter(const Land& l, const planet::Tree& t, float reach) const { const int s=planet::storeyOf(t.age); if (!s) return t.age<0 ? 5.f : 1.f; const float k=std::max(1.f,smaller(l,l.forms[std::size_t(t.model)])*.7f); return s>1 ? std::max(k,reach/(float(std::max(floor_,1.))*(.4f+.6f*part(t.age*173.3f)))) : k; }
+    /// Beside the great trees of a file (Wood::lush) what stands under them is hidden by them soon.
+    static float under(const Land& l) { return l.plan.wood.lush>=.5 ? 3.f : 1.f; }
+    float shorter(const Land& l, const planet::Tree& t, float reach) const { const int s=planet::storeyOf(t.age); if (!s) return t.age<0 ? 5.f : 1.f; const float k=std::max(under(l),smaller(l,l.forms[std::size_t(t.model)])*.7f); return s>1 ? std::max(k,reach/(float(std::max(floor_,1.))*(.25f+.75f*part(t.age*173.3f)))) : k; }
     // Models of this frame, sorted into runs of one mesh, and the sheets of new cards.
     void fill(gfx::Device& dev, Land& l, const Frame& f) {
         const float crown=float(l.plan.wood.crownM*l.zoom), lim[3]={float(q_.models[0])*crown,float(q_.models[1])*crown,float(q_.models[2])*crown};
@@ -1005,7 +1007,7 @@ private:
         b.leaf=color(l.plan.leaf,1); b.leaf.w=float(town_.lamps); b.bark=color(l.plan.bark,.5f); b.bark.w=l.plan.green;
         b.reach={float(q_.models[2]*l.plan.wood.crownM*l.zoom),float(cards),float(all_),float(q_.town)};
         b.more={float(l.cols*kSides),float(l.rows),float(cellOf(l)),float(2/(f.camera.proj(1,false).at(1,1)*f.height))};
-        for (std::size_t i=0;i<l.forms.size();++i) { b.forms[i]=l.forms[i].size; (&b.low[i/4].x)[i%4]=l.forms[i].low(); if (const auto* s=l.forms[i].species) { (&b.shed[i/4].x)[i%4]=s->own ? (s->leafy ? 2 : 4)+std::min(s->glow[0],1.f) : s->sheds ? 1.f : 0.f; (&b.small[i/4].x)[i%4]=smaller(l,l.forms[i]); } } b.year=l.year; b.floor={float(std::max(floor_,1.)),0,0,0};
+        for (std::size_t i=0;i<l.forms.size();++i) { b.forms[i]=l.forms[i].size; (&b.low[i/4].x)[i%4]=l.forms[i].low(); if (const auto* s=l.forms[i].species) { (&b.shed[i/4].x)[i%4]=s->own ? (s->leafy ? 2 : 4)+std::min(s->glow[0],1.f) : s->sheds ? 1.f : 0.f; (&b.small[i/4].x)[i%4]=smaller(l,l.forms[i]); } } b.year=l.year; b.floor={float(std::max(floor_,1.)),under(l),0,0};
     }
     void ground(Land& l, const Frame& f, double cards) {
         GroundBlock& g=l.land; const float* c=l.plan.leaf; const float lum=c[0]*.3f+c[1]*.6f+c[2]*.1f, to[3]={1.02f,1.05f,.52f};
@@ -1119,7 +1121,7 @@ vec3 greens(){ if(w_bark.w<0.) return mix(w_leaf.rgb,vec3(dot(w_leaf.rgb,vec3(.3
 vec3 barked(vec3 c){ c*=.5/max(.5,max(c.r,max(c.g,c.b)));      // a birch is white, not brown; a stem that stores water is as green as a leaf; no bark shines
   if(d_form.z>.29&&d_form.z<.33) return mix(c,greens()*2.3*dot(c,vec3(.3,.6,.1))/max(dot(w_bark.rgb,vec3(.3,.6,.1)),.01),.8);
   return mix(c,vec3(dot(c,vec3(.35,.45,.2)))*1.25,.8*step(.1,d_form.z)*step(d_form.z,.18)); }
-// w_year: snow, withered grass, fallen leaves, yellow ones; w_shed: 1 for forms that shed their leaves, 2 and their living light for those with colours of their own (src/FloraFile.h), 4 and that where they have no leaves. w_small, w_floor.x: nearer() and shorter() in the code. One tree turns before another, birches to gold, some to rust.
+// w_year: snow, withered grass, fallen leaves, yellow ones; w_shed: 1 for forms that shed their leaves, 2 and their living light for those with colours of their own (src/FloraFile.h), 4 and that where they have no leaves. w_small, w_floor: nearer() and shorter() in the code. One tree turns before another, birches to gold, some to rust.
 vec3 turned(vec3 tint,float a,float sheds){ float k=clamp(w_year.w*sheds*1.6-.6*fract(a*53.7),0.,1.); vec3 y=mix(vec3(.165,.105,.018),vec3(.125,.047,.016),smoothstep(.5,.95,fract(a*19.3))); return k>0.?mix(tint,y*(.8+.4*fract(a*7.7))/greens(),k*.92):tint; }
 vec3 white(vec3 c,vec3 N,vec3 up,float much){ return mix(c,vec3(.80,.83,.87),w_year.x*much*smoothstep(.25,.9,dot(N,up))); }
 )";
@@ -1230,7 +1232,7 @@ out vec3 vP; out vec3 vUp; out vec2 vU; out vec3 vTint; out vec2 vLow; flat out 
 void main(){
   int i=gl_VertexID/4, k=gl_VertexID%4; ivec2 at=ivec2(i%512*2,i/512); vec4 A=texelFetch(tex4,at,0), S=texelFetch(tex4,at+ivec2(1,0),0);
   float a=A.w, age=S.x, keep=S.z, model=floor(S.w), lit=fract(S.w)/.9; vec3 b=d_at.xyz+A.xyz, up=normalize(b+w_eye.xyz), x, z; axes(up,a,x,z); vM=mat3(x,up,z);
-  float d=length(b), small=w_small[int(model)/4][int(model)%4], under=step(age,-.999), e=d*mix(age<0.?2.2:1.,small,under)/(.9+.2*fract(a*97.)), less=under>.5?max(max(1.,small*.7),age<-2.5?w_reach.y/(w_floor.x*(.4+.6*fract(age*173.3))):0.):age<0.?5.:1., stay=step(fract(a*331.7),.4999999), thin=smoothstep(.62,.95,d/w_reach.z);
+  float d=length(b), small=w_small[int(model)/4][int(model)%4], under=step(age,-.999), e=d*mix(age<0.?2.2:1.,small,under)/(.9+.2*fract(a*97.)), less=under>.5?max(max(w_floor.y,small*.7),age<-2.5?w_reach.y/(w_floor.x*(.25+.75*fract(age*173.3))):0.):age<0.?5.:1., stay=step(fract(a*331.7),.4999999), thin=smoothstep(.62,.95,d/w_reach.z);
   vFade=e>=w_reach.x*1.1?2.:max((e/w_reach.x-1.)*10.,0.);
   float gone=keep>=10.?smoothstep(w_reach.w*.75,w_reach.w*.86,d):smoothstep(w_reach.y*.55,w_reach.y,d*less); if(gone>0.) vFade=min(vFade,1.)*(1.-gone);   // the ground takes its colour over meanwhile
   float size=d_at.w*mix(1.-thin,1.,stay), low=w_low[int(model)/4][int(model)%4];
