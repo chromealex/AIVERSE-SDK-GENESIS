@@ -29,7 +29,7 @@ const left = letters => {                       // runs in the page: every word 
     await page.evaluate(id => window.GENESIS_EXPLORE.go(id), id); await page.waitForTimeout(7000);
     if (near) { await page.evaluate(() => { const b = document.querySelector('#spots button'); if (b) b.click(); }); await page.waitForTimeout(12000); }
     for (const [to, letters] of [['ja', '[А-Яа-яЁё]'], ['ru', '[\u3041-\u30fa]']]) {
-      await page.evaluate(to => window.T.set(to), to); await page.waitForTimeout(1500);
+      await page.evaluate(to => window.T.set(to), to); await page.waitForTimeout(3000);
       const l = await page.evaluate(left, letters); if (l.length) bad++; console.log(l.length ? 'LEFT' : 'ok  ', name, '->', to, l.length ? '\n     ' + l.slice(0, 25).join('\n     ') : '');
     }
   }

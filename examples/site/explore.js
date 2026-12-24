@@ -208,7 +208,7 @@ const live=document.createElement('canvas');sky.append(live);
 // The browser took the picture away, as phones do when memory runs out: the still planet comes back and the viewer opens the
 // page again, lighter. If that is not enough either, it stays, with a word about it.
 sky.addEventListener('webglcontextlost',e=>{if(!e.target.isConnected||e.target!==live)return;sky.classList.remove('on');if(now&&now.still){delete still.dataset.square;still.src=now.still;lay();still.hidden=false;}
-  const t=T('Живой вид остановился: не хватило памяти. Обновите страницу.');setTimeout(()=>{if(live.isConnected&&!sky.classList.contains('on'))halt(t.replace(/^[^:：]*[:：]\s*/,'').replace(/^./,c=>c.toUpperCase()));},2400);},true);
+  const said=e.statusMessage||'';setTimeout(()=>{if(live.isConnected&&!sky.classList.contains('on'))halt(said,true);},2400);},true);
 // The engine listens to the keys of the whole window before anybody else and forbids what the browser does with each of them: no letter came into
 // a search field, no Tab moved on, no Cmd+R opened the page anew. These keys are not its own: its ban does not count, those of the page do.
 {const own=e=>{const t=e.target,typing=t.closest&&t.closest('input,textarea,select,[contenteditable]');return typing||e.metaKey||e.ctrlKey||e.altKey||/^(Tab|F\d+)$/.test(e.key)||(e.key==='Enter'||e.key===' '&&!document.pointerLockElement)&&t.closest&&t.closest('button,a,summary');};
@@ -339,8 +339,8 @@ let chart=null;const plot=()=>need('galaxy.js').then(()=>{chart=chart||window.Ge
 const sited=w=>{const on=w.set!=='mine'&&!w.invented;$('#galaxy').hidden=!on;if(on)plot();};      // an invented world has no place in the Galaxy
 function glance(){if(!scene||flat(now))return;if(scene.state().galaxy>.5)scene.home();else scene.view.go({distance:1.2e21,fly:true});}
 // The scene did not start or has stopped: say so and why, never swap the viewer in silence. The reason stays in localStorage, 'genesis-scene-error'.
-function halt(e){
-  GENESIS_HALT(e,document.createElement('canvas').getContext('webgl2')?'':T('Живой вид не запустился: нужен браузер с WebGL 2.'));
+function halt(e,lost){
+  GENESIS_HALT(e,scene||lost?'':T('Живой вид не запустился'),false,lost);
 }
 // One scene: the camera flies from where it is, nothing is swapped. The name of the body in the scene is the world's id.
 // The first picture is a photograph of the world in its place: it stays until the scene behind it has most of its detail, or a hand or another choice wants the scene itself.
