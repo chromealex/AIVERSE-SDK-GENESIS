@@ -305,7 +305,7 @@ void main() {
     if(snowMuch>0.3)c+=v_sun*shade*9.0*snowSpark(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,n,v,aTo.xyz,snowMuch,length(fwidth(v_pos))*g_offset.w*0.7);
 #endif
 #ifndef VOID
-    if(aLife.x>0.0)c+=lifeGround(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,kind.a*step(kind.g,0.02),form.z,crownsFar,patches()*2.0,length(fwidth(v_pos))*g_offset.w,dot(up,aTo.xyz))*(1.0-white);
+    if(aLife.x>0.0)c+=lifeGround(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,kind.a*step(kind.g,0.02),form.z,form.z*max(max(smoothstep(g_far.x,g_far.y,length(v_pos)*g_offset.w),1.0-g_far.w)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,length(fwidth(v_pos))*g_offset.w)),patches()*2.0,length(fwidth(v_pos))*g_offset.w,dot(up,aTo.xyz))*(1.0-white);
 #endif
     if(g_misc.z>0.3)c+=base*v_sun*0.16*dot(base,vec3(0.3,0.59,0.11))*max(dot(up,aTo.xyz),0.0);     // no sky here: a shadow is lit by the ground around it
     // and in a trough by the other wall, which faces the star: so it comes from the side away from it
