@@ -1,6 +1,7 @@
 #pragma once
 // The history of the Universe, a scene of its own beside the common one: glowing fog, the relic light, the web of matter that gathers, galaxies that
-// light up in it, one galaxy that grows from pieces, and the cloud the Sun came from. While it is on nothing else is drawn.
+// light up in it, one galaxy that grows from pieces, a flight into it to the cloud the Sun came from, the disc around the Sun, its planets as they gather and
+// the Earth from melted rock to our day. While it is on nothing else is drawn.
 //
 //   cosmos.init(dev, quality);  cosmos.web(dev, bytes, size);  cosmos.picture(dev, Cosmos::Relic, w, h, rgba);  cosmos.around(dev, places, count);
 //   cosmos.now = ...;                                         // the moment, from cosmos.js, which knows how space grew
@@ -19,11 +20,12 @@ namespace genesis::world {
 namespace gfx=aiverse::gfx;
 
 struct CosmosQuality {
-    int tracers=160000, galaxies=7000, stars=26000;     // of the web, of the files; around the growing galaxy
-    int fog=24, disc=26, cloud=36;                                // steps along a ray
+    int tracers=160000, galaxies=7000, stars=26000, sparks=14000;     // of the web, of the files; around the growing galaxy; of the blast
+    int fog=24, disc=26, dust=44, cloud=36, blast=30;                                // steps along a ray
+    int field=9000, grains=9000;                        // stars that fly by on the way into the Galaxy; stones and dust that fall on a planet
     int soft=2;                                         // fog and glow are drawn so many times smaller
     double scale=1;                                     // of the sides of the picture
-    static CosmosQuality phone() { CosmosQuality q; q.tracers=45000; q.galaxies=3000; q.stars=7000; q.fog=12; q.cloud=16; q.disc=12; q.soft=3; q.scale=.7; return q; }
+    static CosmosQuality phone() { CosmosQuality q; q.tracers=45000; q.galaxies=3000; q.stars=7000; q.sparks=4000; q.field=3500; q.grains=2600; q.fog=12; q.cloud=16; q.disc=12; q.dust=20; q.blast=16; q.soft=3; q.scale=.7; return q; }
 };
 
 class Cosmos {
@@ -39,20 +41,37 @@ public:
         double web=0, galaxy=0, cloud=0;
         double measured=0;          // the real neighbours take the place of the computed web
         double early=0;             // before anything is known: nothing but light
+        double bang=99;             // seconds of the film since the flash of the point, below 0 before it; from 7 on nothing is left of it
+        double slide=0;             // the camera looks at the place of the Sun in the Galaxy instead of its middle
+        double near=2.5;            // from the camera to the cloud, in lengths of the cloud
+        double stars=0, sky=0;      // stars that fly by; the sky seen from inside the Galaxy
+        double lead=0;              // the film itself turns the camera, not the slow round
+        double solar=0;             // the Solar System
     } now;
-    enum Picture { Relic, Disc };
+    /// The Solar System, numbers of system() in cosmos.js: what the camera looks at, distance, yaw, pitch, dust, hole of the disc, seconds since the Sun;
+    /// places and sizes of the bodies; how whole, how hot, which map, turn; what falls on which; the Earth.
+    static constexpr int kBalls=20, kSystem=9+8*kBalls+12; double system[kSystem]{};
+    enum Picture { Relic, Disc, Worlds, Photo, kPictures };
     struct Mark { float x=0, y=0, strength=0; };
 
     bool init(gfx::Device& dev, const CosmosQuality& q={}) {
-        q_=q; const std::string b=kBlock, steps="#define FOG "+std::to_string(q.fog)+"\n#define CLOUD "+std::to_string(q.cloud)+"\n#define DISC "+std::to_string(q.disc)+"\n", noise=kNoise;
+        q_=q; const std::string b=kBlock, steps="#define FOG "+std::to_string(q.fog)+"\n#define CLOUD "+std::to_string(q.cloud)+"\n#define BLAST "+std::to_string(q.blast)+"\n#define DUST "+std::to_string(q.dust)+"\n#define DISC "+std::to_string(q.disc)+"\n", noise=kNoise;
         const auto golden=[](double g) { return std::to_string(std::uint32_t(std::llround((g-std::floor(g))*4294967296.)))+"u"; }; constexpr double g=1.2207440846057596;
         const std::string even="const uvec3 G=uvec3("+golden(1/g)+","+golden(1/(g*g))+","+golden(1/(g*g*g))+");\n";
         struct Made { Part part; std::string v, f; int textures; gfx::BlendMode blend; bool indexed; const char* name; } all[]{
-            {Fog,b+kRay,b+steps+noise+kFogF,2,gfx::BlendMode::Opaque,false,"cosmos fog"},
+            {Fog,b+kRay,b+steps+noise+kSkyF+kFogF,2,gfx::BlendMode::Opaque,false,"cosmos fog"},
+            {Blast,b+kRay,b+steps+noise+kSwell+kPulsar+kBlastF,2,gfx::BlendMode::Premultiplied,false,"cosmos blast"},
+            {Sparks,b+kSwell+kPulsar+kSparksV,b+kDotF,0,gfx::BlendMode::Premultiplied,true,"cosmos sparks"},
             {Web,b+even+kWebV,b+kDotF,2,gfx::BlendMode::Premultiplied,true,"cosmos web"},
             {Lights,b+kLightsV,b+kLightsF,1,gfx::BlendMode::Premultiplied,true,"cosmos galaxies"},
             {Near,b+kNearV,b+kLightsF,1,gfx::BlendMode::Premultiplied,true,"cosmos neighbours"},
             {Host,b+kRay,b+steps+noise+kHostF,2,gfx::BlendMode::Premultiplied,false,"cosmos galaxy"},
+            {Field,b+kSkyF+kFieldV,b+kDotF,0,gfx::BlendMode::Premultiplied,true,"cosmos stars that fly by"},
+            {Dust,b+kRay,b+steps+noise+kSkyF+kDustF,2,gfx::BlendMode::Opaque,false,"cosmos disc of the Sun"},
+            {DustOver,b+kRay,b+steps+noise+kSkyF+kDustF,2,gfx::BlendMode::Premultiplied,false,"cosmos disc of the Sun over"},
+            {Balls,b+kRay,b+noise+kBallsF,2,gfx::BlendMode::Premultiplied,false,"cosmos planets"},
+            {Earth,b+kRay,b+noise+kEarthF,4,gfx::BlendMode::Premultiplied,false,"cosmos Earth"},
+            {Grains,b+kGrainsV,b+kDotF,0,gfx::BlendMode::Premultiplied,true,"cosmos grains"},
             {Stars,b+kStarsV,b+kDotF,0,gfx::BlendMode::Premultiplied,true,"cosmos stars"},
             {Lift,kFull,kLiftF,1,gfx::BlendMode::Opaque,false,"cosmos lift"},
             {Blur,std::string(b)+kFull,b+kBlurF,1,gfx::BlendMode::Opaque,false,"cosmos blur"},
@@ -66,7 +85,8 @@ public:
         const std::uint16_t quad[6]{0,1,2,2,1,3}; gfx::BufferDesc i; i.type=gfx::BufferType::Index; i.size=sizeof quad; i.data=quad; i.label="cosmos"; quad_=dev.createBuffer(i);
         std::vector<std::uint8_t> grain(64*64*64); std::uint32_t s=20261223; for(auto& v:grain) { s^=s<<13; s^=s>>17; s^=s<<5; v=std::uint8_t(s>>24); }
         gfx::TextureDesc n; n.dimension=gfx::TextureDimension::Texture3D; n.width=n.height=n.depth=64; n.format=gfx::PixelFormat::R8; n.repeat=true; n.data=grain.data(); n.label="cosmos noise"; noise_=dev.createTexture(n);
-        const std::uint32_t grey=0xff808080, black=0xff000000; pictures_[Relic]=texture(dev,1,1,gfx::PixelFormat::RGBA8,&grey,"relic light"); pictures_[Disc]=texture(dev,1,1,gfx::PixelFormat::RGBA8,&black,"our Galaxy");
+        const std::uint32_t grey=0xff808080, black=0xff000000; pictures_[Relic]=texture(dev,1,1,gfx::PixelFormat::RGBA8,&grey,"relic light"); for(int k=Disc;k<kPictures;++k) pictures_[k]=texture(dev,1,1,gfx::PixelFormat::RGBA8,&black,"cosmos picture");
+        past(dev,1,1,nullptr);
         on_=quad_.valid() && noise_.valid(); return on_;
     }
     const std::string& error() const { return error_; }
@@ -92,7 +112,12 @@ public:
         double best=1e9; const Vec* last=&places_[G*(K-1)]; for(std::size_t i=0;i<G;++i) { if(born[i]>70 || std::fabs(lights_[i]-.5)>.12) continue; int close=0, wide=0; for(std::size_t j=0;j<G;++j) { const double d=length(near(last[j]-last[i])); close+=d<.02; wide+=d<.1; } const double miss=std::fabs(close-3)*3+std::fabs(wide-70)*.12; if(miss<best) { best=miss; ours_=i; } }
         return dots_.valid() && steps_[K-1].valid();
     }
-    void picture(gfx::Device& dev, Picture what, int w, int h, const std::uint8_t* rgba) { if(pictures_[what].valid()) dev.destroyTexture(pictures_[what]); pictures_[what]=texture(dev,w,h,gfx::PixelFormat::RGBA8,rgba,"cosmos picture",true); }
+    void picture(gfx::Device& dev, Picture what, int w, int h, const std::uint8_t* rgba) { if(pictures_[what].valid()) dev.destroyTexture(pictures_[what]); pictures_[what]=texture(dev,w,h,gfx::PixelFormat::RGBA8,rgba,"cosmos picture",true,what==Worlds || what==Photo); }
+    /// Heights of the Earth by age (past.webp): cells of w x h under each other, RGBA of which the first counts.
+    void past(gfx::Device& dev, int w, int h, const std::uint8_t* rgba) {
+        const int cell=rgba ? w/2 : 1, n=rgba ? h/cell : 1; std::vector<std::uint8_t> v(std::size_t(w)*std::size_t(cell)*std::size_t(n),64); if(rgba) for(std::size_t i=0;i<v.size();++i) v[i]=rgba[4*i];
+        gfx::TextureDesc d; d.dimension=gfx::TextureDimension::Texture3D; d.width=w; d.height=cell; d.depth=n; d.format=gfx::PixelFormat::R8; d.repeat=true; d.data=v.data(); d.label="Earth of the past"; if(past_.valid()) dev.destroyTexture(past_); past_=dev.createTexture(d); ages_=n;
+    }
     /// The measured galaxies around us: rows of four, megaparsecs from the Sun and light 0..1.
     void around(gfx::Device& dev, const float* rows, int count) {
         if(near_.valid()) { dev.destroyTexture(near_); near_={}; } neighbours_=0; if(count<=0) return; const int H=(count+kWide-1)/kWide; std::vector<float> t(4*std::size_t(kWide)*std::size_t(H)); std::copy_n(rows,4*std::size_t(count),t.data());
@@ -102,10 +127,12 @@ public:
     double box() const { return size_[0]; }
 
     // The camera goes round what is looked at; the wheel is kept for the web and for the galaxy apart. Pixels as shares of the height.
-    void turn(double dx, double dy) { yaw_-=dx*2.6; pitch_=std::clamp(pitch_+dy*2.6,-1.5,1.5); held_=0; }
-    void zoom(double k) { auto& z=now.galaxy>.5 ? closer_ : close_; z=std::clamp(z*k,now.galaxy>.5 ? .12 : .02,now.galaxy>.5 ? 4. : 1.6); held_=0; }
+    void turn(double dx, double dy) { if(now.lead>.5) { side_-=dx*2.6; tip_=std::clamp(tip_+dy*2.6,-1.5-system[5],1.5-system[5]); return; } yaw_-=dx*2.6; pitch_=std::clamp(pitch_+dy*2.6,-1.5,1.5); held_=0; }
+    void zoom(double k) { if(now.lead>.5) { closest_=std::clamp(closest_*k,.3,4.); return; } auto& z=now.galaxy>.5 ? closer_ : close_; z=std::clamp(z*k,now.galaxy>.5 ? .12 : .02,now.galaxy>.5 ? 4. : 1.6); held_=0; }
     /// Back to the way the film shows it.
-    void settle() { close_=closer_=1; pitch_=.35; held_=99; }
+    void settle() { close_=closer_=closest_=1; side_=tip_=0; pitch_=.35; held_=99; }
+    /// How far the camera is from a body of the Solar System, in its sizes; which one, -1: between them.
+    double off() const { return dist_; }
     /// What the film wants: the distance, in the view's own lengths, and a slow turn. A hand on the picture stops the turn for a while.
     double far=1, farGalaxy=46, spin=.02;
     const Mark& sun() const { return sun_; }
@@ -113,29 +140,43 @@ public:
 
     void frame(gfx::Device& dev, int outW, int outH, double dt) {
         seconds_+=dt; held_+=dt; if(held_>4) yaw_+=spin*dt*std::min(1.,(held_-4)/3); const int w=std::max(16,int(outW*q_.scale)), h=std::max(16,int(outH*q_.scale)); targets(dev,w,h);
-        const bool inside=now.galaxy>.5; dist_=inside ? farGalaxy*closer_*std::max(1.,.8*h/w) : far*close_;      // the disc fits an upright screen too
-        const double cp=std::cos(pitch_), sp=std::sin(pitch_); const Vec back{cp*std::cos(yaw_),cp*std::sin(yaw_),sp}, right{-std::sin(yaw_),std::cos(yaw_),0}, up=cross(back,right);
-        Block u{}; const double asp=double(w)/h; put(u.right,right,kLens*asp); put(u.up,up,kLens); put(u.back,back,double(q_.soft)); put(u.view,back*dist_,2*kLens/h);
+        const double tall=std::max(1.,.8*h/w); const bool inside=now.galaxy>.5; dist_=inside ? farGalaxy*closer_*(1+(tall-1)*(1-now.slide)) : far*close_;      // the disc fits an upright screen too
+        // The hand's own way round and the way of the film: the one goes over into the other on the way into the Galaxy.
+        const double lead=std::clamp(now.lead,0.,1.), wide=system[4]+side_-yaw_, yaw=yaw_+(wide-std::round(wide/(2*planet::kPi))*2*planet::kPi)*lead, pitch=std::clamp(pitch_+(system[5]+tip_-pitch_)*lead,-1.55,1.55);
+        const double cp=std::cos(pitch), sp=std::sin(pitch); const Vec back{cp*std::cos(yaw),cp*std::sin(yaw),sp}, right{-std::sin(yaw),std::cos(yaw),0}, up=cross(back,right);
+        const double turned=-2.35-(now.gyr-kBirth)*1.1; home_=Vec{8.15*std::cos(turned),8.15*std::sin(turned),0}*now.slide; const double off=system[3]*closest_*tall;
+        Block u{}; const double asp=double(w)/h; put(u.right,right,kLens*asp); put(u.up,up,kLens); put(u.back,back,double(q_.soft)); put(u.view,(inside ? home_ : Vec{0,0,0})+back*dist_,2*kLens/h);
+        put(u.eye,Vec{system[0],system[1],system[2]}+back*off,off); u.sky[0]=float(now.near*(1+(tall-1)*.6)); u.sky[1]=float(now.stars); u.sky[2]=float(now.sky); u.sky[3]=float(now.solar);
+        for(int i=0;i<4;++i) { u.sun[i]=float(system[(i==3 ? 8 : 6+i)%9]); u.fall[i]=float(system[9+8*kBalls+i]); u.world[i]=float(system[13+8*kBalls+i]); u.late[i]=float(system[17+8*kBalls+i]); for(int k=0;k<kBalls;++k) { u.ball[k][i]=float(system[9+4*k+i]); u.mood[k][i]=float(system[9+4*(kBalls+k)+i]); } }
+        put(u.home,home_,1-smooth(.36,.47,13.797-now.gyr)); put(u.hit,{.317,-.871,.375},system[8]<88.2 ? 0 : 3.2*std::exp(-(system[8]-88.2)*1.7));      // plants on land; where the asteroid struck, on the map of its day
+         u.sun[2]=float(std::log2(std::max(dist_,1e-6))); u.world[0]=float((system[13+8*kBalls]+.5)/ages_);
         // Between two keys of the calculation places are mixed by the growth of the waves; before the first one the ways are only shorter.
         int k=0; while(k<keys_-2 && now.a>at_[std::size_t(k+1)]) ++k; double part=0, less=1; if(keys_) { part=(now.growth-grown_[std::size_t(k)])/(grown_[std::size_t(k+1)]-grown_[std::size_t(k)]); if(part<0) { less=std::max(0.,now.growth/grown_[0]); part=0; } part=std::min(part,1.); }
         Vec c; if(galaxies_) { const auto G=std::size_t(galaxies_); c=places_[G*std::size_t(k)+ours_]; c=c+(places_[G*std::size_t(k+1)+ours_]-c)*part; }
         put(u.focus,c,now.a); u.key[0]=float(part); u.key[1]=float(less); u.key[2]=float(k*rows_); u.key[3]=float(rows_);
         // The size of space goes on without an end; the shader takes the part that has not come round yet.
         u.fog[0]=float(std::fmod(std::log2(std::max(now.a,1e-30))+200.,4096.)); u.fog[1]=float(now.fog); u.fog[2]=float(now.relic); u.fog[3]=float(std::fmod(seconds_,4096.));
-        u.show[0]=float(now.web*(1-now.galaxy)); u.show[1]=float(now.galaxy*(1-smooth(.0,.2,now.cloud))); u.show[2]=float(now.cloud); u.show[3]=float(now.early); u.more[0]=float(now.measured); u.more[1]=float(now.gyr); u.more[2]=float(size_[0]); u.more[3]=float(outH)/1080;
+        u.show[0]=float(now.web*(1-now.galaxy)); u.show[1]=float(now.galaxy*smooth(.12,1.6,dist_)); u.show[2]=float(now.cloud); u.show[3]=float(now.early); u.more[0]=float(now.measured); u.more[1]=float(now.gyr); u.more[2]=float(size_[0]); u.more[3]=float(outH)/1080;
         body(now.kelvin*.84,u.cold); body(now.kelvin*1.12,u.hot); u.cold[3]=float(now.kelvin); galaxy(u);
-        const auto run=[&](Part p, gfx::TextureHandle a={}, gfx::TextureHandle b={}) { dev.setPipeline(pipes_[p]); if(a.valid()) dev.setTexture(0,a); if(b.valid()) dev.setTexture(1,b); dev.setUniforms(0,&u,sizeof u); };
+        const auto run=[&](Part p, gfx::TextureHandle a={}, gfx::TextureHandle b={}, gfx::TextureHandle c={}, gfx::TextureHandle d={}) { dev.setPipeline(pipes_[p]); if(a.valid()) dev.setTexture(0,a); if(b.valid()) dev.setTexture(1,b); if(c.valid()) dev.setTexture(2,c); if(d.valid()) dev.setTexture(3,d); dev.setUniforms(0,&u,sizeof u); };
         const auto dots=[&](std::uint32_t n) { dev.setIndexBuffer(quad_); dev.drawIndexed(6,0,0,n); };
         const auto into=[&](gfx::TextureHandle t) { gfx::PassDesc p; p.colorTarget=t; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev.beginPass(p); };
         const bool webby=keys_ && u.show[0]>.003, old=now.measured<.995, real=near_.valid() && now.measured>.005;
-        into(soft_); run(Fog,noise_,pictures_[Relic]); dev.draw(3);
+        const bool blast=now.bang<6.8; u.pass[2]=float(now.bang); u.pass[3]=float(kAfar*std::clamp(close_,.6,1.25));
+        const bool solar=now.solar>.003, all=now.solar>.997; into(soft_); if((!blast || now.bang>5) && !all) { run(Fog,noise_,pictures_[Relic]); dev.draw(3); } if(blast) { run(Blast,noise_); dev.draw(3); }
+        if(solar) { run(all ? Dust : DustOver,noise_); dev.draw(3); }
         if(webby && old) {      // the haze between the threads: some of the same points, wide and faint, and the glow of gas around the first stars
             u.pass[0]=1; run(Web,steps_[std::size_t(k)],steps_[std::size_t(k+1)]); dots(tracers_/7); run(Lights,dots_); dots(galaxies_); u.pass[0]=0; }
         dev.endPass();
         into(main_); run(Lift,soft_); dev.draw(3);
         if(webby && old) { run(Web,steps_[std::size_t(k)],steps_[std::size_t(k+1)]); dots(tracers_); run(Lights,dots_); dots(galaxies_); }
+        if(blast) { run(Sparks); dots(std::uint32_t(q_.sparks)); }
         if(webby && real) { run(Near,near_); dots(neighbours_); }
-        if(now.galaxy>.003) { run(Stars); dots(std::uint32_t(q_.stars)); run(Host,noise_,pictures_[Disc]); dev.draw(3); }
+        if(u.show[1]>.003f) { run(Stars); dots(std::uint32_t(q_.stars)); run(Host,noise_,pictures_[Disc]); dev.draw(3); }
+        if(now.stars>.003 || now.sky>.003) { run(Field); dots(std::uint32_t(q_.field)); }
+        if(solar) {
+            run(Balls,noise_,pictures_[Worlds]); dev.draw(3); if(system[9+4*8+3]>0) { run(Earth,noise_,pictures_[Photo],past_,pictures_[Worlds]); dev.draw(3); }
+            if(system[11+8*kBalls]>.003) { run(Grains); dots(std::uint32_t(q_.grains)); } }
         dev.endPass();
         u.pass[1]=1; into(glow_[0]); run(Blur,main_); dev.draw(3); dev.endPass(); u.pass[1]=2; into(glow_[1]); run(Blur,glow_[0]); dev.draw(3); dev.endPass(); u.pass[1]=3; into(glow_[0]); run(Blur,glow_[1]); dev.draw(3); dev.endPass();
         gfx::PassDesc p; p.colorTarget=screen; p.clearColorEnabled=false; dev.beginPass(p); run(Film,main_,glow_[0]); dev.draw(3); dev.endPass();
@@ -146,27 +187,28 @@ public:
         for(auto& p:pipes_) if(p.valid()) dev.destroyPipeline(p);
         for(auto& s:shaders_) if(s.valid()) dev.destroyShader(s);
         for(const auto& t:steps_) if(t.valid()) dev.destroyTexture(t);
-        for(const auto& t:{noise_,pictures_[0],pictures_[1],dots_,near_,soft_,main_,glow_[0],glow_[1]}) if(t.valid()) dev.destroyTexture(t);
+        for(const auto& t:{noise_,pictures_[0],pictures_[1],pictures_[2],pictures_[3],past_,dots_,near_,soft_,main_,glow_[0],glow_[1]}) if(t.valid()) dev.destroyTexture(t);
         if(quad_.valid()) dev.destroyBuffer(quad_);
         *this=Cosmos{};
     }
 
     static constexpr double kLens=.3249;        // tangent of half the height, as Course::kLens
+    static constexpr double kAfar=10;           // from the camera to the point the film begins with; the size of the blast is counted in the same lengths
     static constexpr double kBirth=9.23;        // the Sun, billions of years after the beginning
 
 private:
-    enum Part { Fog, Web, Lights, Near, Host, Stars, Lift, Blur, Film, kParts };
+    enum Part { Fog, Blast, Sparks, Web, Lights, Near, Host, Stars, Field, Dust, DustOver, Balls, Earth, Grains, Lift, Blur, Film, kParts };
     static constexpr int kWide=512, kSats=8; static constexpr std::size_t kKeys=8;
-    struct Block { float right[4], up[4], back[4], view[4], focus[4], key[4], fog[4], show[4], more[4], cold[4], hot[4], disc[4], form[4], pass[4], sats[kSats][4], ways[kSats][4]; };
-    CosmosQuality q_; bool on_=false; std::string error_; double seconds_=0, held_=99, yaw_=.6, pitch_=.35, close_=1, closer_=1, dist_=1; Mark sun_;
-    gfx::ShaderHandle shaders_[kParts]; gfx::PipelineHandle pipes_[kParts]; gfx::BufferHandle quad_; gfx::TextureHandle noise_, pictures_[2], dots_, near_, soft_, main_, glow_[2]; std::array<gfx::TextureHandle,kKeys> steps_{};
+    struct Block { float right[4], up[4], back[4], view[4], focus[4], key[4], fog[4], show[4], more[4], cold[4], hot[4], disc[4], form[4], pass[4], sats[kSats][4], ways[kSats][4], eye[4], sky[4], sun[4], fall[4], world[4], late[4], home[4], hit[4], ball[kBalls][4], mood[kBalls][4]; };
+    CosmosQuality q_; bool on_=false; std::string error_; double seconds_=0, held_=99, yaw_=.6, pitch_=.35, close_=1, closer_=1, closest_=1, side_=0, tip_=0, dist_=1; Vec home_{0,0,0}; int ages_=1; Mark sun_;
+    gfx::ShaderHandle shaders_[kParts]; gfx::PipelineHandle pipes_[kParts]; gfx::BufferHandle quad_; gfx::TextureHandle noise_, pictures_[kPictures], past_, dots_, near_, soft_, main_, glow_[2]; std::array<gfx::TextureHandle,kKeys> steps_{};
     std::array<float,kKeys> at_{}, grown_{}; float size_[2]{1,1}; int keys_=0, rows_=1, w_=0, h_=0; std::uint32_t tracers_=0, galaxies_=0, neighbours_=0; std::vector<Vec> places_; std::vector<float> lights_; std::size_t ours_=0;
 
     static void put(float* o, Vec v, double w) { o[0]=float(v.x); o[1]=float(v.y); o[2]=float(v.z); o[3]=float(w); }
     static Vec near(Vec v) { return {v.x-std::round(v.x),v.y-std::round(v.y),v.z-std::round(v.z)}; }
     static double smooth(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
-    static gfx::TextureHandle texture(gfx::Device& dev, int w, int h, gfx::PixelFormat f, const void* data, const char* name, bool levels=false) {
-        gfx::TextureDesc d; d.width=w; d.height=h; d.format=f; d.filter=f==gfx::PixelFormat::RGBA32F ? gfx::Filter::Nearest : gfx::Filter::Linear; d.mipmaps=levels; d.data=data; d.label=name; return dev.createTexture(d);
+    static gfx::TextureHandle texture(gfx::Device& dev, int w, int h, gfx::PixelFormat f, const void* data, const char* name, bool levels=false, bool round=false) {
+        gfx::TextureDesc d; d.width=w; d.height=h; d.format=f; d.filter=f==gfx::PixelFormat::RGBA32F ? gfx::Filter::Nearest : gfx::Filter::Linear; d.mipmaps=levels; d.repeat=round; d.data=data; d.label=name; return dev.createTexture(d);
     }
     void targets(gfx::Device& dev, int w, int h) {
         if(w==w_ && h==h_) return; w_=w; h_=h; for(auto* t:{&soft_,&main_,&glow_[0],&glow_[1]}) if(t->valid()) dev.destroyTexture(*t);
@@ -186,16 +228,156 @@ private:
         constexpr double sats[kSats][5]{{1.9,.8,.5,.3,1},{2.6,.7,2.1,1.2,-1},{3.8,1.35,1.1,3.9,-1},{3.1,.5,2.6,5.1,1},{5.2,.6,.9,2.2,1},{6.6,.5,1.9,.4,1},{17,.75,1.45,4.4,1},{8.4,.45,2.4,5.8,-1}};
         for(int i=0;i<kSats;++i) { const auto& s=sats[i]; u.sats[i][0]=float(s[0]); u.sats[i][1]=float(s[1]); u.sats[i][2]=float(s[4]); u.sats[i][3]=0; u.ways[i][0]=float(std::sin(s[2])*std::cos(s[3])); u.ways[i][1]=float(std::sin(s[2])*std::sin(s[3])); u.ways[i][2]=float(std::cos(s[2])); u.ways[i][3]=float(s[3]); }
         // The Sun goes round at eight kiloparsecs, far slower here than in truth.
-        const double turn=-2.35-(t-kBirth)*1.1; const Vec at{8.15*std::cos(turn),8.15*std::sin(turn),0}; sun_={}; if(now.galaxy<.5 || t<kBirth-.03) return;
-        const Vec back{u.back[0],u.back[1],u.back[2]}, v=at-back*dist_; const double z=-dot(v,back); if(z<=0) return; sun_.x=float(.5+.5*dot(v,{u.right[0],u.right[1],u.right[2]})/(z*u.right[3])); sun_.y=float(.5-.5*dot(v,{u.up[0],u.up[1],u.up[2]})/(z*u.up[3])); sun_.strength=float(smooth(kBirth-.03,kBirth+.1,t)*(1-now.cloud));
+        const double turn=-2.35-(t-kBirth)*1.1; const Vec at{8.15*std::cos(turn),8.15*std::sin(turn),0}; sun_={}; if(now.galaxy<.5 || now.lead>0 || t<kBirth-.03) return;
+        const Vec back{u.back[0],u.back[1],u.back[2]}, v=at-(home_+back*dist_); const double z=-dot(v,back); if(z<=0) return; sun_.x=float(.5+.5*dot(v,{u.right[0],u.right[1],u.right[2]})/(z*u.right[3])); sun_.y=float(.5-.5*dot(v,{u.up[0],u.up[1],u.up[2]})/(z*u.up[3])); sun_.strength=float(smooth(kBirth-.03,kBirth+.1,t)*(1-now.cloud));
     }
 
-    static constexpr const char* kBlock=R"(layout(std140) uniform U0 { vec4 uRight,uUp,uBack,uView,uFocus,uKey,uFog,uShow,uMore,uCold,uHot,uDisc,uForm,uPass,uSats[8],uWays[8]; };
+    static constexpr const char* kBlock=R"(layout(std140) uniform U0 { vec4 uRight,uUp,uBack,uView,uFocus,uKey,uFog,uShow,uMore,uCold,uHot,uDisc,uForm,uPass,uSats[8],uWays[8],uEye,uSky,uSun,uFall,uWorld,uLate,uHome,uHit,uBall[20],uMood[20]; };
 vec4 seat(vec3 w){ return vec4(dot(w,uRight.xyz)/uRight.w,dot(w,uUp.xyz)/uUp.w,0.,-dot(w,uBack.xyz)); }
 )";
     static constexpr const char* kFull="out vec2 vUv; void main(){ vUv=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Position=vec4(vUv*2.-1.,0.,1.); }\n";
     static constexpr const char* kRay="out vec3 vD; void main(){ vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2))*2.-1.; vD=uRight.xyz*q.x*uRight.w+uUp.xyz*q.y*uUp.w-uBack.xyz; gl_Position=vec4(q,0.,1.); }\n";
-    static constexpr const char* kNoise="uniform highp sampler3D tex0; uniform sampler2D tex1;\nfloat ns(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(tex0,(i+f+.5)/64.,0.).r; }\n";
+    static constexpr const char* kNoise="#define NOISE\nuniform highp sampler3D tex0; uniform sampler2D tex1;\nfloat ns(vec3 p){ vec3 i=floor(p),f=p-i; f=f*f*(3.-2.*f); return textureLod(tex0,(i+f+.5)/64.,0.).r; }\n";
+
+    // The sky from inside the Galaxy: its band, brighter towards the middle, with dark dust along it. The stars themselves are points of kFieldV.
+    static constexpr const char* kSkyF=R"(
+const vec3 kPole=vec3(.36,-.48,.80), kMiddle=vec3(.80,.60,0.);
+#ifdef NOISE
+vec3 milky(vec3 d){ float b=dot(d,kPole), m=max(dot(d,kMiddle),0.), wob=ns(d*3.1+4.)*.6+ns(d*8.3)*.4, wide=.13+.10*m*m; float band=exp(-pow(abs(b+.10*(wob-.5))/wide,1.6)), dust=smoothstep(.42,.66,ns(d*6.+vec3(9.,2.,5.))*.55+ns(d*15.)*.30+ns(d*33.)*.15)*exp(-b*b*160.);
+  vec3 c=mix(vec3(.013,.018,.034),vec3(.034,.027,.022),m*m*m)*band*(.30+1.1*wob)*(1.+1.1*m*m*m)*(.25+.75*ns(d*21.+2.)+.65*ns(d*47.+6.)); return c*(1.-.82*dust)+vec3(.0012,.0017,.0036); }
+#endif
+)";
+    // Stars. The first third is the sky for good. The others stand around the place the camera goes to, in cubes each half as large as the one before it, so there are always some to fly past.
+    static constexpr const char* kFieldV=R"(
+out vec2 vQ; out vec3 vC;
+uint mixed(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; return x^x>>16; } float part(uint x){ return float(x>>8)/16777216.; }
+void main(){ int i=gl_InstanceID; bool sky=i%3==0; uint h=mixed(uint(i)*7u+3u); float oct=0., f=0.;
+  if(!sky){ float base=floor(uSun.z); f=uSun.z-base; oct=float((i/3)%5); h=mixed(uint(i)*7u+3u+uint(int(base+oct)+64)*7919u); }
+  vec4 a,b; for(int n=0;n<4;++n){ a[n]=part(h); h=mixed(h+1u); b[n]=part(h); h=mixed(h+1u); }
+  float big=pow(b.x,sky?11.:7.), k; vec3 w; if(sky){ float z1=a.x*2.-1., p=a.y*6.2831853; vec3 d=vec3(sqrt(1.-z1*z1)*vec2(cos(p),sin(p)),z1); if(a.z<.55)d=normalize(d-kPole*dot(d,kPole)*(1.-.22*a.w)); w=d; k=uSky.z*(.10+2.6*big); }
+  else { float L=exp2(floor(uSun.z)+oct-.6); vec3 p=(a.xyz-.5)*2.*L; p.z*=min(1.,.32/L); w=p-(uView.xyz-uHome.xyz); float e=oct-f; k=uSky.y*(.10+2.0*big)*smoothstep(-.6,.6,e)*smoothstep(4.2,3.2,e)*smoothstep(1.,.75,length(p.xy)/L); }
+  float z=-dot(w,uBack.xyz); vec3 d=normalize(w);
+  // The cloud stands before most of them, and its edge is not sharp.
+  if(uShow.z>.01){ float g=acos(clamp(dot(d,-uBack.xyz),-1.,1.)), G=asin(min(1.45/max(uSky.x,1.46),1.)); k*=1.-uShow.z*smoothstep(1.05,.62,g/G); }
+  if(k<.004||z<=0.){ gl_Position=vec4(0.,0.,-2.,1.); vQ=vec2(0.); vC=vec3(0.); return; }
+  vec3 c=mix(vec3(1.25,.78,.48),vec3(.62,.80,1.35),smoothstep(.15,.85,b.y)); float s=uView.w*z*(.62+1.5*big); vQ=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*2.; vC=c*k; gl_Position=seat(w+(uRight.xyz*vQ.x+uUp.xyz*vQ.y)*s); }
+)";
+    // The disc the planets come from, lengths as in system() of cosmos.js: gas and dust around the young Sun, wound by its turning, with a gap where a planet has gathered.
+    static constexpr const char* kDustF=R"(
+in vec3 vD; layout(location=0) out vec4 o;
+void main(){ vec3 d=normalize(vD), e=uEye.xyz, c=milky(d), L=vec3(0.); float T=1., m=-dot(e,d), h2=max(dot(e,e)-m*m,0.), R=uBall[0].w, sun=uMood[0].x;
+  float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uFog.w*37.), dust=uSun.x;
+  if(dust>.004){ const float far=42.; float H=2.7, A=max(dot(d.xy,d.xy),1e-6), B=dot(e.xy,d.xy), Q=B*B-A*(dot(e.xy,e.xy)-far*far), z=abs(d.z)<1e-5?1e-5:d.z, a=(-H-e.z)/z, b=(H-e.z)/z, t0=max(min(a,b),0.), t1=max(a,b);
+    if(Q>0.){ t0=max(t0,(-B-sqrt(Q))/A); t1=min(t1,(-B+sqrt(Q))/A); // steps crowd where the ray crosses the plane, for there the dust is
+      float mid=clamp(-e.z/z,t0,t1), half_=max(mid-t0,t1-mid); float cyc=uSun.w*.045;
+      if(t1>t0) for(int i=0;i<DUST;++i){ float x=(float(i)+j)/float(DUST)*2.-1., x2=x*(.12+.88*x*x), t=mid+half_*x2, s=half_*(.12+2.64*x*x)*2./float(DUST); if(t<t0||t>t1)continue; vec3 p=e+d*t; float r=length(p.xy); if(r>far||r<.8)continue; float up=p.z/(.05*r+.03);
+        float slab=exp(-up*up)*smoothstep(uSun.y*.72,uSun.y*1.25,r)*smoothstep(far,far*.62,r); if(slab<.002)continue;
+        for(int n=1;n<9;++n){ float w=uBall[n].w>0.?smoothstep(.05,.9,uMood[n].x):0.; float ro=length(uBall[n].xy), g=(r-ro)/(.30+.040*ro+.5*step(12.,ro)*step(ro,20.)); slab*=1.-.90*w*exp(-g*g); }
+        // Two turned copies of the pattern take turns, so the inner lanes, which run faster, never wind up without an end.
+        float n=0.; for(int q=0;q<2;++q){ float u=fract(cyc+.5*float(q)), an=-(u-.5)*70./pow(r+2.,1.5); vec2 y=mat2(cos(an),sin(an),-sin(an),cos(an))*p.xy; float win=2.6*log(r+1.); y=mat2(cos(win),sin(win),-sin(win),cos(win))*y; n+=(1.-abs(2.*u-1.))*(ns(vec3(y*(3.2/(1.+.12*r)),p.z*.8+float(q)*19.))*.6+ns(vec3(y*(8./(1.+.12*r)),3.+p.z*2.+float(q)*7.))*.4); }
+        n=n*.8+.2*ns(vec3(r*2.6,3.,7.)); float dens=slab*(.18+2.3*smoothstep(.34,.72,n))*4.2/(r+3.), al=1.-exp(-dens*dust*s*1.15); 
+        vec3 light=mix(mix(vec3(1.45,.78,.36),vec3(.92,.50,.30),smoothstep(2.,9.,r)),vec3(.30,.30,.42),smoothstep(9.,30.,r))*(2.6/(1.+.16*r)+2.6/(1.+r*r*.3))*(.35+.65*sun)*.30; L+=T*al*light*(.40+.60*n); T*=1.-al*.85; if(T<.03)break; } } }
+  c=L+T*c;
+  // The glare of the Sun, and behind a planet none.
+  float off=sqrt(h2), hid=0.; if(m>0.){ for(int n=1;n<11;++n){ float r=uBall[n].w; if(r<=0.)continue; vec3 v=uBall[n].xyz-e; float w=dot(v,normalize(-e)); if(w>0.&&w<length(e)) hid=max(hid,smoothstep(1.05,.9,length(v-normalize(-e)*w)/r)); } }
+  float ang=off/max(length(e),.1); if(m>0.) c+=(1.-hid)*sun*vec3(1.,.80,.52)*(R*R*.16/(h2+R*R*.35)+.0006/(ang*ang+.0008)*.8+.05*exp(-ang*6.));
+  o=vec4(c*uSky.w,uSky.w); }
+)";
+    // The Sun, the planets and the Moon: balls. One that gathers is rough and glows where stones strike it; whole it wears the map of today (worlds.webp).
+    static constexpr const char* kBallsF=R"(
+in vec3 vD; layout(location=0) out vec4 o;
+float fbm(vec3 p){ return ns(p)*.5+ns(p*2.1+7.)*.27+ns(p*4.3+3.)*.15+ns(p*8.7+11.)*.08; }
+vec3 hash3(float n){ return fract(sin(vec3(n,n+1.7,n+3.1)*vec3(127.1,311.7,74.7))*43758.5453); }
+vec3 map(int cell,vec3 n,float lod){ vec2 u=vec2(atan(n.y,n.x)/6.2831853+.5,acos(clamp(n.z,-1.,1.))/3.14159265); float pad=exp2(lod)*.5/512.; vec3 c=textureLod(tex1,vec2(u.x,(float(cell)+clamp(u.y,pad,1.-pad))/13.),lod).rgb; return c*c*(.35+.65*c); }
+// Glowing spots of blows: they flare and go out.
+float blows(vec3 n,float T,float many){ float s=0.; for(int i=0;i<7;++i){ float q=T*.55+float(i)*.37, id=floor(q)+float(i)*31., a=fract(q); if(hash3(id+5.).x>many)continue; vec3 h=normalize(hash3(id)*2.-1.); float g=acos(clamp(dot(n,h),-1.,1.)); s+=exp(-g*g/(.012+.05*a))*exp(-a*4.)*2.2+exp(-pow((g-a*.55)/.05,2.))*exp(-a*6.)*.5; } return s; }
+void main(){ vec3 d=normalize(vD), e=uEye.xyz; float px=uView.w, best=1e9, cover=0.; int hit=-1; vec3 at=vec3(0.);
+  for(int i=0;i<20;++i){ float R=uBall[i].w; if(R<=0.||i==8)continue; vec3 v=e-uBall[i].xyz; float m=dot(v,d), q=dot(v,v)-m*m; if(m>0.||q>R*R*1.5)continue; float h=sqrt(max(q,0.)), w=px*-m; if(i>17) R*=.72+.56*ns((v+d*-m)/R*1.1+float(i)*3.7); float a=clamp((R-h)/w+.5,0.,1.); if(a<=0.)continue; float t=-m-sqrt(max(R*R-q,0.)); if(t<best){ best=t; hit=i; cover=a; at=v+d*t; } }
+  // The rings of Saturn, once it stands.
+  vec3 ringC=vec3(0.); float ringA=0., ringT=1e9; { float R=uBall[2].w, on=smoothstep(.75,1.,uMood[2].x); if(on>0.&&R>0.){ vec3 ax=normalize(vec3(.03,.42,.905)), v=e-uBall[2].xyz; float dn=dot(d,ax), t=-dot(v,ax)/dn; if(t>0.){ vec3 p=v+d*t; float r=length(p)/R, fine=ns(vec3(r*38.,1.,1.))*.6+ns(vec3(r*110.,5.,1.))*.4;
+      float a=smoothstep(1.24,1.30,r)*smoothstep(2.28,2.24,r)*mix(.35,.95,smoothstep(1.48,1.56,r))*(1.-.92*smoothstep(1.94,1.96,r)*smoothstep(2.04,2.02,r))*(.55+.6*fine)*mix(1.,.65,smoothstep(2.03,2.06,r)); if(a>0.){ vec3 l=normalize(-uBall[2].xyz); float sh=length(cross(p,l))/R, lit=dot(p,l)<0.?smoothstep(.97,1.03,sh):1.; ringC=vec3(.95,.84,.68)*(.25+.75*fine)*lit*.62; ringA=clamp(a,0.,1.)*on; ringT=t; } } } }
+  // The disc the moons of a planet gather in: gas and dust, a lane is empty where a moon goes.
+  vec3 discC=vec3(0.); float discA=0., discT=1e9; if(uFall.w>1.5){ int f=int(uFall.x+.5); float R=uBall[f].w; vec3 ax=normalize(f==2?vec3(.03,.42,.905):vec3(.10,-.07,1.)), v=e-uBall[f].xyz; float t=-dot(v,ax)/dot(d,ax); if(t>0.&&R>0.){ vec3 p=v+d*t; float r=length(p)/R; if(r<6.&&r>1.){ float w=uSun.w*2.2/pow(r,1.5), wind=5.*log(r), cw=cos(w+wind), sw=sin(w+wind); vec3 q=vec3(cw*p.x+sw*p.y,cw*p.y-sw*p.x,0.)/R; float n=ns(vec3(q.xy*1.5,r*1.3))*.55+ns(vec3(q.xy*4.,3.+r*3.))*.45, a=smoothstep(1.05,1.5,r)*smoothstep(f==5?4.4:5.6,2.6,r)*(.25+1.1*smoothstep(.3,.75,n));
+      for(int i=f==1?11:f==2?15:18;i<(f==1?15:f==2?16:20);++i) if(uBall[i].w>0.){ float g=(r-length(uBall[i].xyz-uBall[f].xyz)/R)/.24; a*=1.-.85*uMood[i].x*exp(-g*g); }
+      vec3 l=normalize(-uBall[f].xyz); float sh=length(cross(p,l))/R, lit=dot(p,l)<0.?smoothstep(.95,1.05,sh):1.; discC=(vec3(.62,.46,.33)*lit*.55+vec3(1.3,.48,.14)*exp(-(r-1.)*1.7)*(f==5?.2:.8))*(.5+.8*n); discA=clamp(a*(f==5?.45:.62)*uFall.z,0.,1.)*smoothstep(.0,.06,abs(dot(d,ax))); discT=t; } } }
+  if(hit<0&&ringA<=0.&&discA<=0.){ o=vec4(0.); return; } vec3 c=vec3(0.); float al=cover;
+  if(hit==0){ vec3 n=at/uBall[0].w; float mu=max(-dot(n,d),0.), T=uSun.w, young=uMood[0].y, g=fbm(n*9.+vec3(0.,0.,T*.10))*.6+ns(n*42.+vec3(T*.3,0.,0.))*.4, spot=smoothstep(.62,.72,ns(n*4.3+vec3(T*.02)))*.5*smoothstep(.62,.7,ns(n*13.)); float lane=pow(1.-abs(ns(n*9.+(ns(n*4.)-.5)*3.+vec3(T*.07))*2.-1.),4.);
+    vec3 hot=mix(vec3(1.5,.52,.16),vec3(1.45,1.06,.62),uMood[0].x*(1.-.55*young)); c=hot*(.42+1.9*g*g*g+.45*lane*(.3+young))*(.30+.70*pow(mu,.6))*(1.-spot)*(.25+.95*uMood[0].x)*1.15;  }
+  else if(hit>0){ vec4 M=uMood[hit]; vec3 C=uBall[hit].xyz, n=at/uBall[hit].w, l=normalize(-C); int cell=int(M.z+.5); bool gas=hit<=4, theia=hit==10; int host=hit<11?-1:hit<15?1:hit==15?2:hit<18?4:5;
+    // Its own axes: a tilt of its own for each, then the turning.
+    float tilt=hit==1?.054:hit==2?.466:hit==3?1.62:hit==4?.494:hit==5?.44:hit==9?.1:.03; vec3 z=hit==2?normalize(vec3(.03,.42,.905)):vec3(sin(tilt)*.8,-sin(tilt)*.6,cos(tilt)), x=normalize(cross(vec3(.12,.99,.02),z)), y=cross(z,x); float s=sin(M.w), k=cos(M.w); vec3 b=vec3(dot(n,x),dot(n,y),dot(n,z)); b=vec3(k*b.x+s*b.y,-s*b.x+k*b.y,b.z);
+    float lod=max(log2(px*best/uBall[hit].w*163.),0.); vec3 whole; if(M.z<-4.5) whole=vec3(.21,.18,.155)*(.7+.6*ns(b*5.)); else if(M.z<-3.5) whole=vec3(.52,.44,.40)*(.65+.7*fbm(b*3.)); else if(M.z<-2.5) whole=vec3(.76,.37,.085)*(.93+.12*ns(vec3(b.xy*1.5,b.z*5.))); else if(M.z<-.5){ float w=fbm(vec3(b.xy*2.2,b.z*5.5)+ns(b*2.5+vec3(M.w))*1.1); whole=mix(vec3(.60,.45,.25),vec3(1.0,.86,.60),smoothstep(.34,.66,w))*.92; } else whole=map(cell,b,lod)*(hit==9?1.5:hit==6?1.5:hit>10?1.35:1.25); if(hit==5)whole*=1.2;
+    float rough=fbm(b*3.2+float(hit)*5.), done=theia?.75:smoothstep(.78,1.,M.x)*(1.-(hit>8?.92:.5)*M.y); vec3 raw; float glow=0.;
+    if(gas){ float w=ns(vec3(b.xy*1.4,b.z*7.)+ns(b*3.+vec3(M.w*1.5))*1.3)*.6+ns(vec3(b.xy*3.,b.z*17.))*.4; raw=mix(vec3(.30,.17,.10),vec3(.95,.62,.38),smoothstep(.30,.68,w)); glow=M.y*M.y*.32*smoothstep(.50,.78,w); }
+    else { raw=mix(vec3(.10,.085,.075),vec3(.34,.28,.23),rough); }
+    // A bump where the light grazes: lumps of what has just fallen.
+    vec3 nb=n; if(!gas){ float E=.02, h0=rough; vec3 g=vec3(fbm((b+vec3(E,0.,0.))*3.2+float(hit)*5.),fbm((b+vec3(0.,E,0.))*3.2+float(hit)*5.),fbm((b+vec3(0.,0.,E))*3.2+float(hit)*5.))-h0; g=vec3(k*g.x-s*g.y,s*g.x+k*g.y,g.z); nb=normalize(n-(x*g.x+y*g.y+z*g.z)/E*.16*(1.-done)); }
+    float day=max(dot(nb,l),0.);
+    // Shadows: of the planet on its moon, of its moons on the planet.
+    if(host>0&&hit!=17){ vec3 p=uBall[hit].xyz+at-uBall[host].xyz; if(dot(p,l)<0.) day*=smoothstep(.97,1.03,length(cross(p,l))/uBall[host].w); } if(hit==1||hit==2) for(int i=hit==1?11:15;i<(hit==1?15:16);++i) if(uBall[i].w>0.){ vec3 p=uBall[hit].xyz+at-uBall[i].xyz; if(dot(p,l)<0.) day*=1.-.92*smoothstep(1.12,.88,length(cross(p,l))/uBall[i].w); }
+    float soft=smoothstep(-.12,.35,dot(n,l)); vec3 body=mix(raw,whole,done); c=body*(gas?mix(day,soft*day,.5):day)*1.0; c+=body*vec3(.010,.013,.022);
+    if(!gas){ vec3 bb=b+(ns(b*4.+9.)-.5)*.35; float vein=pow(1.-abs(ns(bb*4.+float(hit))*2.-1.),14.)+.5*pow(1.-abs(ns(bb*10.+3.)*2.-1.),12.), melt=smoothstep(.62,.80,rough+.12*vein); glow=M.y*(.75*vein*(.3+smoothstep(.40,.62,rough))+.8*melt); }
+    float bl=(M.y>.02&&!gas)?blows(b,uSun.w,.85)*M.y:0.; c=mix(c,vec3(0.),min(glow*.5,.7)); c+=vec3(1.7,.50,.10)*glow+vec3(2.6,1.5,.65)*bl+vec3(1.7,.50,.10)*glow*glow*.35;
+    float rim=pow(1.-max(-dot(n,d),0.),3.); vec3 air=hit==1?vec3(.55,.42,.30):hit==2?vec3(.60,.50,.30):hit==3?vec3(.30,.62,.70):hit==4?vec3(.18,.38,.95):hit==5?vec3(.40,.24,.14):hit==7?vec3(.85,.72,.42):hit==15?vec3(1.1,.62,.26):vec3(0.); c+=air*rim*soft*done*.40;
+    // The shadow of the rings on Saturn.
+    if(hit==2){ vec3 ax=vec3(.03,.42,.905); ax=normalize(ax); float dn=dot(l,ax), t=-dot(at,ax)/dn; if(t>0.){ float r=length(at+l*t)/uBall[2].w; c*=1.-.65*smoothstep(1.24,1.3,r)*smoothstep(2.28,2.24,r)*(1.-.9*smoothstep(1.94,1.96,r)*smoothstep(2.04,2.02,r))*smoothstep(.75,1.,M.x); } } }
+  if(ringA>0.){ if(hit>=0&&ringT>best){ c=c*al+ringC*ringA*(1.-al); al=al+ringA*(1.-al); } else { c=ringC*ringA+c*al*(1.-ringA); al=ringA+al*(1.-ringA); } } else c*=al;
+  if(discA>0.){ if(al>0.&&discT>min(best,ringA>0.?ringT:1e9)){ c+=discC*discA*(1.-al); al+=discA*(1.-al); } else { c=discC*discA+c*(1.-discA); al=discA+al*(1.-discA); } }
+  o=vec4(c*uSky.w,al*uSky.w); }
+)";
+    // The Earth from melted rock to the photograph of today. Land of the past: past.webp, ages under each other; its colours follow from height and latitude and are drawn.
+    static constexpr const char* kEarthF=R"(
+in vec3 vD; layout(location=0) out vec4 o; uniform highp sampler3D tex2; uniform sampler2D tex3;
+float fbm(vec3 p){ return ns(p)*.5+ns(p*2.1+7.)*.27+ns(p*4.3+3.)*.15+ns(p*8.7+11.)*.08; }
+float metres(vec2 u){ float a=(texture(tex2,vec3(u,uWorld.x)).r*255.-128.)/127.5; return sign(a)*a*a*7000.; }
+vec2 flat_(vec3 n){ return vec2(atan(n.y,n.x)/6.2831853+.5,acos(clamp(n.z,-1.,1.))/3.14159265); }
+vec3 rot(vec3 v,float a){ float s=sin(a),k=cos(a); return vec3(k*v.x+s*v.y,-s*v.x+k*v.y,v.z); }
+float sky(vec3 b,float lod){ vec2 u=flat_(b); float c=textureLod(tex3,vec2(u.x,(7.+clamp(u.y,.01,.99))/13.),lod).r, w=fbm(b*5.+vec3(uSun.w*.01)), f=fbm(b*23.+c*2.); return smoothstep(.98-.62*uWorld.z,1.42-.55*uWorld.z,c*1.15+w*.62+f*.28); }
+void main(){ vec3 d=normalize(vD), C=uBall[8].xyz, v=uEye.xyz-C, l=normalize(-C); float R=uBall[8].w, m=dot(v,d), h=sqrt(max(dot(v,v)-m*m,0.)), px=uView.w*max(-m,0.), a=clamp((R-h)/px+.5,0.,1.), whole=smoothstep(.75,1.,uMood[8].x), lava=uWorld.y; if(m>0.||h>R*mix(1.12,40.,step(.004,uHit.w))){ o=vec4(0.); return; }
+  // The air: a thin shell, seen from the side.
+  float air=whole*smoothstep(1.,.75,lava)*.9+.1*whole; vec3 blue=mix(vec3(.95,.52,.26),mix(vec3(.62,.62,.52),vec3(.24,.50,1.15),uLate.y),smoothstep(.9,.25,lava)); vec3 q=(v+d*-m)/max(h,1e-5); float side=smoothstep(-.30,.45,dot(q,l)); vec3 c=vec3(0.); float al=a;
+  float halo=exp(-max(h-R,0.)/(R*.0095))*air*side; vec3 out_=blue*halo*.42+vec3(1.7,.95,.45)*uHit.w*(R*R*.55/(h*h+R*R*.12));
+  if(a>0.){ float t=-m-sqrt(max(R*R-h*h,0.)); vec3 n=(v+d*t)/R; vec3 z=normalize(vec3(.32,-.24,.917)), x=normalize(cross(vec3(.12,.99,.02),z)), y=cross(z,x); vec3 b=rot(vec3(dot(n,x),dot(n,y),dot(n,z)),uMood[8].w); vec2 u=flat_(b); float lat=abs(b.z), mu=max(-dot(n,d),0.), nl=dot(n,l), day=max(nl,0.), soft=smoothstep(-.10,.30,nl), lod=max(log2(px/R*163.),0.);
+    vec3 w3=vec3(ns(b*7.),ns(b*7.+9.),ns(b*7.+21.))-.5; vec3 bw=normalize(b+w3*.035+(vec3(ns(b*31.),ns(b*31.+5.),ns(b*31.+17.))-.5)*.012); vec2 uw=flat_(bw); float f=fbm(b*9.), fine=ns(b*60.)*.5+ns(b*130.)*.5, H=metres(uw)+(f-.5)*900.*smoothstep(.75,.95,uWorld.x)+(fine-.5)*160.+uLate.w, land=smoothstep(-60.,60.,H);
+    vec2 E=vec2(1./512.,1./256.); vec3 east=normalize(vec3(-b.y,b.x,1e-4)), north=cross(b,east); vec2 gr=vec2(metres(uw+vec2(E.x,0.))-metres(uw-vec2(E.x,0.)),metres(uw-vec2(0.,E.y))-metres(uw+vec2(0.,E.y))); vec3 lb=rot(vec3(dot(l,x),dot(l,y),dot(l,z)),uMood[8].w); float hill=1.+clamp(-(gr.x*dot(east,lb)+gr.y*dot(north,lb))/2600.,-.5,.6)*land+(fine-.5)*.22*land;
+    float plants=uHome.w, wet=smoothstep(.36,.62,fbm(b*3.3+vec3(2.,7.,1.))+.32*exp(-pow(lat/.14,2.))-.34*exp(-pow((lat-.40)/.13,2.))+.12*smoothstep(.55,.75,lat));
+    vec3 rock=mix(vec3(.155,.095,.062),vec3(.36,.25,.165),smoothstep(.3,.7,f))*mix(1.,.75,fine), sand=mix(rock,vec3(.56,.41,.25),.65), green=mix(vec3(.030,.062,.018),vec3(.075,.105,.035),fine)*mix(1.,.8,lat);
+    vec3 ground=mix(sand,rock,smoothstep(700.,2600.,H)); ground=mix(ground,green,plants*wet*smoothstep(3800.,1200.,H)); ground=mix(ground,vec3(.80,.84,.90),smoothstep(3300.,4600.,H+lat*2200.));
+    float shelf=smoothstep(-1900.,-60.,H); vec3 sea=mix(mix(vec3(.010,.032,.030),vec3(.0045,.018,.055),uLate.y),mix(vec3(.030,.095,.080),vec3(.018,.095,.125),uLate.y),shelf*shelf*.85);
+    vec3 col=mix(sea,ground*hill,land); float froz=0.; if(uWorld.w<1.2){ float edge=lat+(fbm(b*4.1+13.)-.5)*.34-.05*(1.-land)+.05*land; froz=smoothstep(uWorld.w-.03,uWorld.w+.035,edge); vec3 snow=mix(vec3(.40,.54,.70),vec3(.80,.85,.92),smoothstep(.3,.6,f))*(.84+.16*hill); float crack=pow(1.-abs(ns(b*17.)*2.-1.),14.)*(1.-land); col=mix(col,mix(snow,vec3(.20,.36,.50),crack*.7),froz); }
+    float wat=(1.-land)*(1.-froz);
+    if(uLate.x>.001){ vec3 ph=textureLod(tex1,u,max(lod+1.6,0.)).rgb; ph=pow(ph,vec3(2.2))*1.12; wat=mix(wat,smoothstep(.02,.09,ph.b-ph.r)*step(ph.g,.20),uLate.x); col=mix(col,ph*mix(1.,hill,.35),uLate.x); }
+    c=col*day*1.55; vec3 half_=normalize(l-d); float gl=max(dot(n,half_),0.); c+=wat*day*(1.-lava)*(vec3(1.5,1.25,.95)*pow(gl,420.)*.5+vec3(.9,.85,.75)*pow(gl,40.)*.03);
+    // Melted rock: bright cells between darker skins, the skin closes as it cools.
+    if(lava>.002){ vec3 y=b*4.+vec3(0.,0.,uSun.w*.03)+w3*.9; float cell=1.-abs(ns(y)*2.-1.), cell2=1.-abs(ns(y*2.7+5.)*2.-1.), vein=pow(cell,9.)+.6*pow(cell2,10.)+.35*pow(1.-abs(ns(y*7.)*2.-1.),10.), heat=clamp(vein*(.25+.75*lava)+smoothstep(.56,.30,f+.40*(1.-lava))*lava*.9,0.,1.6)*smoothstep(0.,.12,lava);
+      vec3 skin=mix(vec3(.045,.032,.028),vec3(.13,.085,.06),fine)*(.4+.6*f); float on=smoothstep(0.,.25,lava); c=mix(c,skin*day+vec3(1.55,.36,.055)*heat*(.22+.62*heat)+vec3(.9,.65,.22)*pow(heat,3.)*.14,on);
+      for(int i=0;i<5;++i){ float q0=uSun.w*.42+float(i)*.41, id=floor(q0)+float(i)*17., ag=fract(q0); vec3 hh=fract(sin(vec3(id,id+1.7,id+3.1)*vec3(127.1,311.7,74.7))*43758.5453); float g=acos(clamp(dot(b,normalize(hh*2.-1.)),-1.,1.)); c+=vec3(2.8,1.6,.7)*(exp(-g*g/(.006+.03*ag))*exp(-ag*4.5)*2.+exp(-pow((g-ag*.5)/.035,2.))*exp(-ag*6.)*.45)*smoothstep(.55,.95,lava+.0); } }
+    if(uWorld.z>.01){ float cl=sky(b,lod*.7), sh=sky(normalize(b+lb*.018),lod*.7+1.); c*=1.-.55*sh*(1.-cl)*(1.-lava*.7); vec3 white=mix(vec3(.92,.95,1.),vec3(.80,.62,.46),smoothstep(.1,.6,lava)); c=mix(c,white*(soft*day*.80+.012*soft)+vec3(1.,.28,.07)*lava*.22,cl*.94); }
+    // The asteroid: a flash, a wave of fire over the ground, then soot.
+    if(uLate.z>0.&&uLate.z<8.){ float T=uLate.z, g=acos(clamp(dot(b,uHit.xyz),-1.,1.)); float gone=smoothstep(7.5,3.5,T); c=mix(c,c*vec3(.20,.17,.15),smoothstep(.2,1.6,T)*gone*smoothstep(T*1.3,T*1.3-.7,g)*.85); c+=vec3(3.2,2.1,1.1)*(exp(-g*g/(.002+.012*T))*exp(-T*1.9)*5.+exp(-pow((g-T*.62)/(.035+.05*T),2.))*exp(-T*1.7)*1.4)+vec3(1.8,.42,.08)*exp(-g*g/.004)*exp(-T*.6)*1.6; }
+    float rim=pow(1.-mu,2.6); c=mix(c,blue*soft*.40,clamp(air*(.07+.70*rim),0.,.85)*soft); c+=blue*pow(1.-mu,5.)*soft*air*.16;
+    // While it gathers: dark rock and blows, as the others.
+    if(whole<.999){ float r1=fbm(b*3.2), v1=pow(1.-abs(ns(b*5.)*2.-1.),6.), ht=uMood[8].y; vec3 y=mix(vec3(.10,.085,.075),vec3(.34,.28,.23),r1)*day+vec3(1.7,.5,.1)*ht*(.8*v1+.8*smoothstep(.60,.80,r1+.12*v1)); c=mix(y,c,whole); } }
+  c=c*al+out_*(1.-al);
+  // The Moon and Theia stand before the Earth where they are nearer.
+  float open=1.; for(int i=9;i<11;++i){ float r=uBall[i].w; if(r<=0.)continue; vec3 y=uEye.xyz-uBall[i].xyz; float k=dot(y,d); if(k>m&&k<0.) open*=1.-clamp((r-sqrt(max(dot(y,y)-k*k,0.)))/(uView.w*-k)+.5,0.,1.); }
+  o=vec4(c,al)*uSky.w*open; }
+)";
+    // Stones and dust that fall on the body that gathers, each a short streak; or, after the great blow, the ring the Moon comes from.
+    static constexpr const char* kGrainsV=R"(
+out vec2 vQ; out vec3 vC;
+uint mixed(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; return x^x>>16; } float part(uint x){ return float(x>>8)/16777216.; }
+void main(){ uint h=mixed(uint(gl_InstanceID)+517u); vec4 a,b; for(int i=0;i<4;++i){ a[i]=part(h); h=mixed(h+1u); b[i]=part(h); h=mixed(h+1u); }
+  int f=int(uFall.x+.5); vec4 B=uBall[f]; bool ring=uFall.w>.5, disc=uFall.w>1.5; float R=ring?B.w:f<5?B.w/max(mix(.16,1.,pow(max(uFall.y,.02),.75)),.1)*.9:B.w/max(mix(.16,1.,pow(max(uFall.y,.02),.75)),.1), T=uSun.w; vec3 ax=normalize(f==2&&disc?vec3(.03,.42,.905):vec3(.10,-.07,1.)), e1=normalize(cross(vec3(.12,.99,.02),ax)), e2=cross(ax,e1), p[2];
+  float life=fract(a.x+T*(.10+.10*b.x)), low=B.w*.98, far=R*(3.2+6.5*a.y*a.y); for(int n=0;n<2;++n){ float dt=.028*float(n), u=life-dt*(.10+.10*b.x); if(ring){ float r=disc?R*(1.3+(f==5?2.4:3.9)*a.y+.2*b.y):R*(1.35+3.1*a.y+.4*b.y), w=a.z*6.2831853+(T-dt)*2.6*pow(R/r,1.5)*3.; p[n]=(e1*cos(w)+e2*sin(w))*r+ax*(b.z-.5)*R*(disc?.10:.34)*(a.w*a.w); continue; }
+    float r=mix(far,low,pow(clamp(u,0.,1.),1.7)), w=a.z*6.2831853+T*.25+7.5*sqrt(R/r)*(1.+.6*b.y)-dt*2.; p[n]=(e1*cos(w)+e2*sin(w))*r+ax*(b.z-.5)*r*mix(.16,1.1,pow(a.w,6.)); }
+  vec3 w=p[0]+B.xyz-uEye.xyz, v=p[1]+B.xyz-uEye.xyz; float z=-dot(w,uBack.xyz), y=-dot(v,uBack.xyz), k=uFall.z*(ring?.55:smoothstep(0.,.12,life))*(.10+2.2*pow(b.w,7.));
+  // Behind the body it is hidden, in its shadow dark.
+  vec3 d=normalize(w), o=uEye.xyz-B.xyz; float m=dot(o,d), q=sqrt(max(dot(o,o)-m*m,0.)); if(q<B.w&&length(w)>-m)k=0.; vec3 l=normalize(-B.xyz); float s1=dot(p[0],l); if(s1<0.&&length(p[0]-l*s1)<B.w)k*=.12;
+  if(k<.004||min(z,y)<R*.12){ gl_Position=vec4(0.,0.,-2.,1.); vQ=vec2(0.); vC=vec3(0.); return; }
+  vec4 A=seat(w), C=seat(v); vec2 side=vec2(uRight.w/uUp.w,1.), P=A.xy/A.w*side, Q=C.xy/C.w*side, g=P-Q; float len=length(g), s=clamp(R*.0045*(.3+1.5*b.w*b.w)/z/uUp.w,.9*uView.w/uUp.w,.0045); g=len>1e-6?g/len:vec2(1.,0.); vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  vQ=c*2.; P=(P+Q)*.5+g*c.x*(len*.5+2.*s)+vec2(-g.y,g.x)*c.y*2.*s; float near=ring?.8*smoothstep(4.,1.,length(p[0])/R):smoothstep(R*2.2,low,length(p[0])); vC=mix(mix(vec3(1.0,.78,.55),vec3(.62,.70,.85),step(.6,b.y)),vec3(1.7,.62,.16),near)*k*uSky.w*.55*smoothstep(.25,.6,z/uEye.w); gl_Position=vec4(P/side,0.,1.); }
+)";
 
     // The fog of the first 380 thousand years from within. Space grows, so every lump comes nearer to its double size: sizes follow each other without an end.
     static constexpr const char* kFogF=R"(
@@ -212,14 +394,70 @@ void main(){ vec3 d=normalize(vD), c=vec3(0.);
     c=L+T*c; }
   if(uShow.w>.002){ float k=smoothstep(-1.1,1.35,lumps(d*.8)); c=mix(c,glow(vec3(.80,.70,1.05),k)*1.1,uShow.w); }
   // The cloud the Sun was born in: cold dust before warm light, and the light gathers in the middle.
-  if(uShow.z>.002){ float T=1., t=1.9-1.1*uShow.z, hot=smoothstep(.45,1.,uShow.z); vec3 L=vec3(0.), sky=vec3(.010,.014,.030)+vec3(.05,.018,.03)*smoothstep(.45,.75,ns(d*3.+5.));
-    for(int i=0;i<CLOUD;++i){ float s=3.4/float(CLOUD); vec3 p=uBack.xyz*(3.6-1.1*uShow.z)+d*(t+s*j); float r=length(p); if(r<1.7){ vec3 q=p*2.1+vec3(3.,1.,uFog.w*.015); q+=(ns(q*.9+30.)-.5)*1.3;
+  if(uShow.z>.002){ float T=1., D=uSky.x, t=max(D-1.75,0.), hot=smoothstep(.45,1.,uShow.z)*smoothstep(3.3,1.9,D); vec3 L=vec3(0.), sky=milky(d)*uSky.z;
+    for(int i=0;i<CLOUD;++i){ float s=3.5/float(CLOUD); vec3 p=uBack.xyz*D+d*(t+s*j); float r=length(p)*(1.+.85*(ns(p*1.15+vec3(40.,7.,2.))-.5)+.35*(ns(p*3.1+vec3(4.,17.,2.))-.5)); if(r<1.7){ vec3 q=p*2.1+vec3(3.,1.,uFog.w*.015); q+=(ns(q*.9+30.)-.5)*1.3;
         float big=ns(q)*.6+ns(q*2.1+9.)*.4, n=big*.62+(1.-abs(ns(q*4.3+3.)*2.-1.))*.25+ns(q*9.1)*.13, k=smoothstep(.53,.74,n+.20*exp(-r*r*3.))*smoothstep(1.7,.8,r), a=1.-exp(-s*k*13.);
         // Light of the newborn star falls on the side that looks to it; a blue neighbour lights the rim from outside.
         vec3 b=q-normalize(p)*.42, e=q+vec3(-.25,.3,.3); float shade=exp(-5.*smoothstep(.45,.7,ns(b)*.6+ns(b*2.1+9.)*.4)), rim=exp(-6.*smoothstep(.42,.66,ns(e)*.6+ns(e*2.1+9.)*.4));
         vec3 lit=vec3(.016,.009,.008)+vec3(1.5,.62,.22)*hot*shade*.16/(r*r+.05)+vec3(.13,.24,.52)*rim*smoothstep(.3,1.4,r)*.42+vec3(.42,.10,.07)*rim*smoothstep(.6,1.5,r)*.30; L+=T*a*lit; T*=1.-a; } t+=s; }
-    float s=dot(-uBack.xyz,d); L+=T*sky+(T+.6*hot*hot*hot)*vec3(1.,.8,.55)*hot*(.00022/(1.0001-s)+.02*exp(-(1.-s)*60.)); c=mix(c,L,smoothstep(.1,.42,uShow.z)); }
+    float s=dot(-uBack.xyz,d); L+=T*sky+(T+.6*hot*hot*hot)*vec3(1.,.8,.55)*hot*(.00022/(1.0001-s)+.02*exp(-(1.-s)*60.))*step(0.,s); c=mix(c,L,uShow.z); }
+  else c+=milky(d)*uSky.z;
   o=vec4(c,1.); }
+)";
+    // The beginning as it is usually drawn: a point in the dark, a flash, and a ball of light that grows until the camera is inside. uPass.z: seconds since the flash.
+    static constexpr const char* kSwell="float swell(float t){ return t<=0.?0.:1.7*(1.-exp(-t*2.6))+.052*t*t*t+.12*t*t; }\n";
+    // Before it bursts the point is a star like the heart of a pulsar: tiny, white, whirling, with two beams and loops of light along its field.
+    static constexpr const char* kPulsar=R"(
+vec3 pole(float t){ float a=(t+8.)*2.1+.16*(t+8.)*(t+8.); return normalize(vec3(sin(.62)*cos(a),sin(.62)*sin(a),cos(.62))); }
+float whole(float t){ return .16*mix(.10,1.,smoothstep(-6.6,-2.6,t))*(1.-.86*smoothstep(-.75,-.10,t)); }      // its size; at the end it draws together
+)";
+    static constexpr const char* kBlastF=R"(
+in vec3 vD; layout(location=0) out vec4 o;
+void main(){ vec3 d=normalize(vD), e=uBack.xyz*uPass.w, L=vec3(0.); float t=uPass.z, m=dot(-uBack.xyz,d), off=length(d+uBack.xyz*m)/max(m,1e-3), T=1.; if(m<=0.)off=9.;
+  float px=uView.w*uBack.w;
+  if(t<.12){ float lit=smoothstep(-6.9,-6.,t), fall=smoothstep(-.7,-.05,t), S=whole(t); vec3 n=pole(t); float m0=dot(e,d), h2=dot(e,e)-m0*m0, h=sqrt(max(h2,0.)), w=max(S,1.3*px*uPass.w);
+    // The ball itself, boiling, and whiter where the beams leave it.
+    if(m<=0.)h=1e3; float q=h/w; if(q<1.){ vec3 y=(e-d*(m0+sqrt(max(S*S-h2,0.))))/max(S,1e-4); float g=ns(y*7.+vec3(0.,0.,t*2.))*.6+ns(y*17.-vec3(t*3.,0.,0.))*.4, cap=smoothstep(.72,1.,abs(dot(y,n))); L+=lit*(vec3(.72,.86,1.35)*(1.6+3.2*g*g)+vec3(2.6,3.,4.2)*cap)*smoothstep(1.,.90,q)*(1.+3.*fall); T=1.-smoothstep(1.,.93,q); }
+    float beat=.72+.55*pow(abs(dot(n,normalize(e))),6.)*1.6;
+    L+=lit*vec3(.42,.62,1.35)*(.30*S*S/(h2+S*S*.55)+.055*S/(h+S*.6)*exp(-h*.9))*beat*(1.+4.*fall);
+    // Rays of the lens, long across.
+    vec2 r=vec2(dot(d,uRight.xyz),dot(d,uUp.xyz))/max(dot(d,-uBack.xyz),.1); L+=lit*vec3(.30,.50,1.2)*S*6.*(1.+4.*fall)*beat*(exp(-abs(r.y)*420.)*exp(-abs(r.x)*7.)*.35+exp(-abs(r.x)*600.)*exp(-abs(r.y)*13.)*.18);
+    // Two beams, marched: thin at the star, wider and fainter away from it.
+    float far=S*26., B=m0, Q=B*B-dot(e,e)+far*far; if(Q>0.){ float a=max(-B-sqrt(Q),0.), b=-B+sqrt(Q), s=(b-a)/float(BLAST), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      // The nearest point of the ray to the axis is known: the steps crowd there, so a thin beam is not missed.
+      float k=dot(n,d), den=max(1.-k*k,1e-3), c=(dot(e,n)*k-m0)/den, wide=S*3.2/sqrt(den); vec3 I=vec3(0.); for(int i=0;i<BLAST;++i){ float x=(float(i)+j)/float(BLAST)*2.-1., f=c+wide*x*abs(x)*2., ds=wide*4.*abs(x)/float(BLAST)+wide*.02; if(f<a||f>b)continue; vec3 p=(e+d*f)/S; float z=dot(p,n), z1=abs(z), o2=max(dot(p,p)-z*z,0.), W=.16+.115*z1; if(z1<.7)continue;
+        float core=exp(-o2/(W*W)), edge=exp(-pow((sqrt(o2)-W*1.25)/(W*.35),2.))*.35, flow=.45+1.1*ns(vec3(p*1.1)+n*sign(z)*(-t*7.)); I+=(core+edge)*flow*exp(-z1*.12)/(1.+z1*.35)*ds/S*mix(vec3(.75,.95,1.6),vec3(.30,.34,1.35),smoothstep(0.,14.,z1)); }
+      L+=I*lit*.36*T*(1.-fall)*smoothstep(-5.4,-3.6,t); } }
+  if(t>0.){ float R=swell(t), hot=exp(-t*1.1), in_=smoothstep(4.2,5.9,t);
+    float B=dot(e,d), Q=B*B-dot(e,e)+R*R; if(Q>0.){ float q=sqrt(Q), a=max(-B-q,0.), b=-B+q; if(b>a){ float s=(b-a)/float(BLAST), j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+      for(int i=0;i<BLAST;++i){ vec3 p=(e+d*(a+s*(float(i)+j)))/R; float r=length(p); if(r>1.)continue; vec3 n=p/max(r,1e-3);
+        // Tongues thrown out from the middle: fine across, long outwards, and they run on with the ball.
+        vec3 y=n*3.4+vec3(11.,5.,r*1.3-t*.16); float big=ns(y), k=big*.45+ns(y*2.7+n*4.)*.30+ns(n*21.+vec3(0.,0.,r*2.2-t*.3))*.25, edge=.50+.95*smoothstep(.34,.70,k); float x=r/min(edge,1.); if(x>1.)continue;
+        float vein=pow(1.-abs(ns(n*7.5+vec3(3.,9.,r*1.9-t*.2))*2.-1.),7.)+.6*pow(1.-abs(ns(n*17.+vec3(8.,2.,r*2.6-t*.3))*2.-1.),6.), dens=(.10+3.2*smoothstep(.46,.70,k)*x+1.3*vein+1.6*exp(-x*x*9.))*smoothstep(1.,.78,x), A=1.-exp(-dens*s/R*(6.+8.*hot));
+        vec3 heat=mix(vec3(.95,.92,1.30),mix(vec3(.42,.20,1.10),vec3(1.30,.34,.09),smoothstep(.50,.95,x+.25*(big-.5))),smoothstep(.10,.75,x)*(1.-.6*hot));
+        L+=T*A*heat*(.07+.9*hot*hot+1.15*vein*(.35+.65*smoothstep(.95,.4,x))+3.4*exp(-x*x*8.)*(.35+hot)+1.0*in_); T*=1.-A; if(T<.02)break; } } }
+    // The front that runs ahead of it, brightest where the eye looks along it; and the glare of the flash itself.
+    float S=R*1.18+.55*t, w=.030*S, h=length(cross(e,d)); L+=T*vec3(.40,.50,1.2)*exp(-t*1.7)*.42*exp(-pow((h-S)/w,2.))*(.25+1.5*smoothstep(.35,.7,ns(normalize(e+d*m*uPass.w)*4.+t*.2)))*step(0.,m)*smoothstep(.05,.25,t);
+    L+=vec3(.92,.90,1.25)*(9.*exp(-t*11.)+exp(-t*2.6)*.020/(off*off+.006+.02*t)+.10*exp(-t*1.2)*exp(-off*3.2)); }
+  float gone=smoothstep(5.2,6.7,t); o=vec4(L*(1.-gone),1.-gone); }
+)";
+    // Sparks of the blast, each a streak along its way.
+    static constexpr const char* kSparksV=R"(
+out vec2 vQ; out vec3 vC;
+uint mixed(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; return x^x>>16; } float part(uint x){ return float(x>>8)/16777216.; }
+vec3 ball(float a,float b){ float z=a*2.-1.; return vec3(sqrt(max(1.-z*z,0.))*vec2(cos(b*6.2831853),sin(b*6.2831853)),z); }
+void main(){ uint h=mixed(uint(gl_InstanceID)+91u); vec4 a,b; for(int i=0;i<4;++i){ a[i]=part(h); h=mixed(h+1u); b[i]=part(h); h=mixed(h+1u); }
+  // Two of three belong to one of ninety jets, the rest fly anywhere.
+  float t=uPass.z; vec3 w,v; float k; if(t<=0.){
+    // Loops of the field: along each r = L sin2 of the angle from the axis. Light runs along them; when the star draws together, they are pulled in.
+    vec3 m=pole(t), e1=normalize(cross(m,vec3(.31,.2,.93))), e2=cross(m,e1); float S=whole(t), fall=smoothstep(-.75,-.08,t), line_=floor(a.x*17.)/17.*6.2831853, shell=floor(a.y*4.), l=(1.9+1.75*shell+.10*b.x)*mix(1.,.6,fall), run=fract(a.z+(t+8.)*(.05+.03*shell)*(a.w<.5?1.:-1.));
+    float th=mix(.32,2.82,run), dt=.035+.02*b.y, A1=line_+.03*(b.x-.5)+shell*.19; vec3 p=vec3(0.),q=vec3(0.); for(int i=0;i<2;++i){ float x=th-dt*float(i), r=l*sin(x)*sin(x); vec3 y=(m*cos(x)+(e1*cos(A1)+e2*sin(A1))*sin(x))*r*S; if(i==0)p=y; else q=y; }
+    w=p-uBack.xyz*uPass.w; v=q-uBack.xyz*uPass.w; k=smoothstep(-5.8,-3.4,t)*(.10+.9*pow(b.z,5.))*(.45+.55*sin(run*3.14159))*(1.-.12*shell)*(1.+2.5*fall)*step(1.03,length(p)/S); }
+  uint g=mixed(uint(a.w*90.)+7u); vec3 n=normalize(mix(ball(part(g),part(mixed(g))),ball(a.x,a.y),b.w<.66?.07+.12*b.x:1.)); float f=.35+(b.w<.66?.75+.55*part(g+5u):.85)*pow(a.z,.8), R=swell(t)*f, was=swell(t-.05-.03*t)*f;
+  if(t>0.){ w=n*R-uBack.xyz*uPass.w; v=n*was-uBack.xyz*uPass.w; } float z=-dot(w,uBack.xyz), y=-dot(v,uBack.xyz); if(t>0.)k=smoothstep(.0,.12,t)*smoothstep(5.6,3.4,t)*smoothstep(.25,1.2,min(z,y))*(.12+2.6*pow(b.y,7.));
+  if(k<.003 || min(z,y)<.2){ gl_Position=vec4(0.,0.,-2.,1.); vQ=vec2(0.); vC=vec3(0.); return; }
+  vec4 A=seat(w), C=seat(v); vec2 side=vec2(uRight.w/uUp.w,1.), p=A.xy/A.w*side, q=C.xy/C.w*side, l=p-q; float len=length(l), s=max((t>0.?.0035:.0022)*(.5+b.z)/z/uUp.w,1.1*uView.w/uUp.w); l=len>1e-6?l/len:vec2(1.,0.); vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;
+  vQ=c*2.; p=(p+q)*.5+l*c.x*(len*.5+2.*s)+vec2(-l.y,l.x)*c.y*2.*s; vC=mix(vec3(.95,.95,1.3),mix(vec3(1.35,.72,.32),vec3(.75,.60,1.35),step(.62,b.x)),smoothstep(.15,1.6,t))*k*(.9+1.6*exp(-t*1.3)); if(t<=0.)vC=mix(vec3(.28,.50,1.45),vec3(.85,.95,1.4),b.w*b.w)*k*.62; gl_Position=vec4(p/side,0.,1.); }
 )";
     // Points of matter. The same place as start() of cosmos.py, in whole numbers: a float forgets the last digits of a long sequence.
     static constexpr const char* kWebV=R"(
@@ -277,7 +515,7 @@ void main(){ vec3 d=normalize(vD), e=uView.xyz/uDisc.x; float order=uDisc.y, H=u
       vec3 rough=(mix(vec3(.42,.40,.52),vec3(.50,.72,1.25),lump)*(.22+3.4*lump)+vec3(1.,.28,.42)*.9*smoothstep(.62,.9,ns(y*3.1+21.))*lump)*fade*uForm.x*1.5;
       vec3 l=mix(rough,pic*pic*(1.05+.4*uForm.x),order); float lum=max(l.r,max(l.g,l.b)); L+=T*l*exp(-up/thin)*.16/thin*s; T*=exp(-vec3(.75,1.,1.35)*s*exp(-up/(thin*.45))*(.45/thin)*mix(.45*smoothstep(.45,.7,ns(y*1.7+40.))*fade*3.,smoothstep(.0,.05,lum)*smoothstep(1.,.75,r),order)); }
     c=c*mix(vec3(1.),T,.5)+L*mix(1.,clamp(2.4*abs(d.z),.3,1.),order); }
-  c*=uShow.y*uForm.z; o=vec4(c,min(max(c.r,max(c.g,c.b))*1.1,.92)); }
+  c*=uShow.y*uForm.z*mix(.30,1.,smoothstep(.6,14.,exp2(uSun.z))); o=vec4(c,min(max(c.r,max(c.g,c.b))*1.1,.92)); }
 )";
     // Small galaxies that fall in, and the stars they leave: each star keeps to the way of its own but late or early, so a torn one draws out into a stream.
     static constexpr const char* kStarsV=R"(

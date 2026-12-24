@@ -9,7 +9,7 @@
 #include "../planet/Tracks.h"
 #include "../planet/VentPlaces.h"
 #include "Keel.h"
-#include "Meadow.h"
+#include "MossBed.h"
 #include "../planet/Felled.h"
 #include "GasGrow.h"
 #include "SeaKinds.h"
@@ -20,8 +20,10 @@
 #include "../planet/Seabed.h"
 #include "../planet/Scree.h"
 #include "../planet/Tiles.h"
+#include "../planet/Vistas.h"
 #include "../planet/Wood.h"
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <list>
@@ -52,6 +54,7 @@ constexpr Grow kGrow[]{
     {"forest",planet::growWood},
     {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
+    {"moss",world::MossBed::grow},
     {"fallen",planet::felled::grow},
     {"vents",world::growVentTile},
     {"inside",world::growTape},
@@ -217,8 +220,11 @@ EMSCRIPTEN_KEEPALIVE const char* world_lacks(int body, int face, int level, int 
         std::vector<std::string> list; for (int j=0;j<=4;++j) for (int i=0;i<=4;++i) gradeWants(body,planet::normalize(t.at(i/4.,j/4.)),list);
         for (const auto& w:list) if (words.find(w+'\n')==std::string::npos) words+=w+'\n';
     }
-    if (const auto* bed=planet::bedOf(bodies[std::size_t(body)].get()); bed && std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)])
-        for (const auto& [step,places]:bed->leans({face,level,x,y},N)) for (const auto& w:heightsOf[std::size_t(body)]->wants(places,step)) if (words.find(w+'\n')==std::string::npos) words+=w+'\n';
+    if (const auto* bed=planet::bedOf(bodies[std::size_t(body)].get()); bed && std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)]) {
+        const auto& h=*heightsOf[std::size_t(body)]; const bool drafts=h.sketch(false);
+        for (const auto& [step,places]:bed->leans({face,level,x,y},N)) for (const auto& w:h.wants(places,step)) if (words.find(w+'\n')==std::string::npos) words+=w+'\n';
+        h.sketch(drafts);
+    }
     if (builtOf==body && level>=7 && !(std::size_t(body)<heightsOf.size() && heightsOf[std::size_t(body)] && heightsOf[std::size_t(body)]->draft())) {         // squares of the built-up land under the tile, 300 KB each: a draft does without
         const planet::Tile t{face,level,x,y}; for (const double v:{-.05,.5,1.05}) for (const double u:{-.05,.5,1.05}) { const Vec d=planet::normalize(t.at(u,v)); const int i=std::clamp(int((planet::longitude(d)/360+.5)*60),0,59), j=std::clamp(int((.5-planet::latitude(d)/180)*30),0,29);
             if (const auto w="built/"+std::to_string(j)+"-"+std::to_string(i); !builtHas(j*60+i) && words.find(w+'\n')==std::string::npos) words+=w+'\n'; }
@@ -249,6 +255,14 @@ EMSCRIPTEN_KEEPALIVE int world_grow(const char* layer, int body, int face, int l
     return int(grown.size());
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_grown() { return grown.data(); }
+/// The finest places of an invented planet (planet/Vistas.h) as JSON: what kind, its height, and where the camera stands. [] elsewhere.
+EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
+    words="["; if (const auto* v=planet::vistasOf(bodies[std::size_t(body)].get())) for (const auto* p:v->finest(count)) {
+        const auto q=v->pose(*p); char row[320]; std::snprintf(row,sizeof row,"%s{\"kind\":\"%s\",\"tall\":%.0f,\"water\":%d,\"lat\":%.6f,\"lon\":%.6f,\"distance\":%.1f,\"tilt\":%.2f,\"heading\":%.2f}",
+            words.size()>1 ? "," : "",planet::Vista::kNames[p->kind],p->tall,p->pool.a>0 && !p->frozen,q.lat,q.lon,q.distance,q.tilt,q.heading); words+=row;
+    }
+    words+="]"; return words.c_str();
+}
 EMSCRIPTEN_KEEPALIVE int world_sheet_size() { return int(sizeof(world::Sheet)); }
 EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int level, int x, int y) {
     const auto& s=*bodies[std::size_t(body)];
@@ -259,6 +273,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     static bool lake[W*W], open[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
     const double far=lakes && lakes->spacing(t.side(R)/N)<=0 ? 400 : 0;      // tiles too wide for the measured heights stand on the map of the globe: there the outline alone counts
     for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k]-far,level,&open[k]))) heights[k]=level; }
+    if (!lakes) for (int k=0;k<W*W;++k) if ((lake[k]=cover[k].lake>127)) open[k]=true;      // the waters of an invented planet's places (planet/Vistas.h) lie at their level already
     if (!folded) for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; points[k]=t.at(double(i-1)/N,double(j-1)/N)*(R+heights[k]); ups[k]=planet::normalize(points[k]); }
     auto& o=sheet;
     const auto at=[](int i, int j) { return (j+1)*W+i+1; };
@@ -321,7 +336,8 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     };
     int n=0;
     for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) o.knots[n++]=knot(i,j,0);
-    const double skirt=std::max((high-low)*.06,t.side(R)*.012);
+    // While finer tiles are on their way a tile stands beside one several levels wider, whose facets pass metres over or under its rough ground.
+    const double skirt=std::max((high-low)*(folded ? .06 : .25),t.side(R)*(folded ? .012 : .06));
     for (int i=0;i<=M;++i) o.knots[n++]=knot(i,0,skirt);
     for (int i=0;i<=M;++i) o.knots[n++]=knot(M,i,skirt);
     for (int i=0;i<=M;++i) o.knots[n++]=knot(M-i,M,skirt);

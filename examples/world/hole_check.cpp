@@ -1,11 +1,37 @@
-// Checks of Hole.h against what is known without it.
+// Checks of Hole.h and KerrLight.h against what is known without them.
 #include "Hole.h"
+#include "KerrLight.h"
 #include <cstdio>
 using namespace genesis::world::hole;
 static int bad=0;
 static void near(const char* what, double is, double want, double by) { if (!(std::fabs(is-want)<=by)) { ++bad; std::printf("%s: %.9g, expected %.9g\n",what,is,want); } }
 
+// A hole that turns.
+static void turning() {
+    namespace k=genesis::world::kerr;
+    near("horizon",k::horizon(.6),1.8,1e-12); near("last circle",k::steady(0),6,1e-12); near("last circle, greatest turn",k::steady(.998),1.237,1e-3);       // Bardeen, Press, Teukolsky 1972
+    near("gives off",1-k::circle(.998,k::steady(.998)).energy,.321,1e-3);
+    // Without a turn: the same as Hole.h, also inside.
+    for (double r:{50.,6.,2.5,1.2}) for (double v:{0.,.3}) {
+        const k::Eye e(0,r,.3,v); const Eye h(r,v);
+        for (double a:{.7,1.2,2.,2.8}) { const auto s=e.sky(e.ray(std::cos(a),std::sin(a)*.6,std::sin(a)*.8)); const auto t=h.look(a); if (s.sky!=t.sky) { if (std::fabs(a-h.edge())>.02) near("the same shadow",s.sky,t.sky,0); continue; } if (!s.sky) continue;
+            near("the same turn",std::acos(std::clamp(.3*s.from.y+std::sqrt(.91)*s.from.z,-1.,1.)),std::fabs(std::remainder(t.turn,2*kPi)),1e-5); near("the same shift",s.shift,t.shift,1e-9); }
+    }
+    // Against another program, which follows light in the coordinates of Kerr and Schild by the metric itself (docs/black-holes.md): eye at .9, 6, .3, falling; at .95, 1.1, .4, under the horizon.
+    const double far[][11]{{.9,6,.3,-.52243832033127546,-.4409766268602125,.72979299531608588,1.2660859691737425,-4.2378442157561276,.5894943462,-.0925790644,.8024497073},{.9,6,.3,.94561006315052509,-.063464914217297386,-.31905142709577555,.47138044708727889,1.8527037852164594,.9303303477,-.0754927579,-.3588680644},
+        {.95,1.1,.4,-.96284751780331135e-1,-.29470223808105522,-.95072595286161043,1.8328406905465964,1.5933904165748063,-.4117911744,.2318360009,.8812945577},{.95,1.1,.4,-.90131764952093363,-.34095135791342274,.26716786146363602,1.7064026374329195,-.44776595063131641,.3901531995,.3089806079,.8673589020}};
+    for (const auto& q:far) { const k::Eye e(q[0],q[1],q[2],0); const auto ray=e.ray(q[3],q[4],q[5]); const auto s=e.sky(ray); near("energy",ray.E,q[6],1e-12); near("turn",ray.L,q[7],1e-12); near("from x",s.from.x,q[8],2e-5); near("from y",s.from.y,q[9],2e-5); near("from z",s.from.z,q[10],2e-5); }
+    // The rim by its formula and by light itself. From far in the plane it is flat on the side that comes: for the greatest turn from -2 to 7 GM/c2.
+    for (double a:{.5,.95,.998}) for (double r:{1000.,3.,1.7,1.1}) for (double y:{0.,.5,.97}) { k::Eye e(a,r,y,r>5 ? k::Eye::hover(a,r,y) : .2); e.edge();
+        for (int i=0;i<256;i+=37) { const double t=2*kPi*i/256; double lo=0, hi=kPi; for (int n=0;n<24;++n) { const double m=(lo+hi)/2; (e.sky(e.ray(std::cos(m),std::sin(m)*std::sin(t),std::sin(m)*std::cos(t)),.06).sky ? hi : lo)=m; } near("rim",e.rim()[std::size_t(i)]/hi,1,3e-3); } }
+    { k::Eye e(.9999,1e5,0,k::Eye::hover(.9999,1e5,0)); e.edge(); near("rim with the turn",e.rim()[128]*1e5,2,.06); near("rim against it",e.rim()[0]*1e5,7,.01); }
+    // Gas as in Hole.h, and no jump at the last circle.
+    near("gas",k::gas(0,10,1,3,9,false),gas(10,3,3,true),1e-9); near("gas that falls",k::gas(0,4,1,1,9,false),gas(4,3,1,true),1e-9); near("light beside it",k::gas(0,4,1,1,9,true),gas(4,3,1,false),1e-9);
+    near("gas at the last circle",k::gas(.9,k::steady(.9)-1e-6,1,2,7,false),k::gas(.9,k::steady(.9)+1e-6,1,2,7,false),1e-2);
+}
+
 int main() {
+    turning();
     const double deg=180/kPi;
     // Somebody who hangs still: the shadow of Synge (1966), half of the sky at the circle of light, everything at the horizon.
     for (double r:{3.0001,4.,6.,10.,1e3,1e6}) { const double s=kCritical/r*std::sqrt(1-2/r); near("shadow at rest",Eye(r,hover(r)).edge(),std::asin(std::min(s,1.)),1e-6*std::max(1.,s)+(r<3.01 ? .01 : 0)); }

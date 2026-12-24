@@ -4,7 +4,6 @@
 //   GenesisEpochs.t            the age shown, billions of years after the birth of the star; null is today
 //   GenesisEpochs.set(t)       another age; null: back to today
 //   GenesisEpochs.follow(t)    the same from another slider (article.js), which has its own words
-//   GenesisEpochs.run(t)       the Solar System from that age on, as a film that ends today (universe.js)
 //
 // Numbers: world/era.js (the star, orbits, which bodies are there), atlas/<planet>/evolution/ by atlas/time.js (the planet itself).
 // Drawing: view.era() and view.age() of world/world.js. A body without a story of its own keeps today's look, and the panel says so.
@@ -119,7 +118,7 @@ function words() {
   $('.knob').style.left = x * 100 + '%'; el.classList.toggle('past', t != null); box.classList.toggle('epoch', t != null); box.classList.toggle('adrift', t != null && !!(story && story.data.drift));
 }
 // Before the Sun there was a Universe: the first step back from the birth of the star goes there.
-const before = () => solar() && window.GENESIS_UNIVERSE ? { words: () => [T('История Вселенной')], go: () => window.GENESIS_UNIVERSE(104) } : null;
+const before = () => solar() && window.GENESIS_UNIVERSE ? { words: () => [T('История Вселенной')], go: () => window.GENESIS_UNIVERSE(127) } : null;
 const near = way => { const q = age(), l = [...events, { t: NOW(), words: () => [T('Сегодня')] }].sort((a, b) => a.t - b.t); return way < 0 ? l.filter(e => e.t < q - 1e-6).pop() : l.find(e => e.t > q + 1e-6); };
 function dress() {      // the track: the planet from afar above, the light of its star below
   const N = 900, paint = (c, f) => { const g = c.getContext('2d'); for (let i = 0; i < N; i++) { g.fillStyle = f(toT((i + .5) / N)); g.fillRect(i, 0, 1, 1); } }, rgb = k => `rgb(${GenesisStar.colour(k).map(v => Math.round(255 * v))})`;
@@ -156,16 +155,10 @@ el.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.classList.co
 $('.fold').addEventListener('click', () => unfold(true));
 $('.fold').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); e.stopPropagation(); unfold(true); input.focus(); });      // the scene has uses of its own for keys
 async function overview() { const x = window.GENESIS_EXPLORE; if (world.id !== 'sun') await x.go('sun'); view.go({ body: 'sun', lat: 32, lon: 0, distance: 3.2e12, tilt: 0, heading: 0, fly: !calm.matches }); }
-async function run(from) {
-  const x = window.GENESIS_EXPLORE, at = { body: 'sun', lat: 32, lon: 0, distance: 3.2e12, tilt: 0, heading: 0, fly: false }; scene().view.go(at); if (world && world.id === 'sun') await come(world); else await x.go('sun');
-  for (let i = 0; i < 100 && !(world && world.id === 'sun' && view && !view.state().flying); i++) await new Promise(ok => setTimeout(ok, 100)); if (!world || world.id !== 'sun') return;
-  view.go(at); set(from); await new Promise(ok => setTimeout(ok, 400)); play(true); goal = toX(NOW()); unfold(true);
-}
-let goal = null;
-function play(on) { goal = null; if (on === playing) return; playing = on; if (on) { if (age() >= END() - 1e-6) set(0, true); then = performance.now(); raf = raf || requestAnimationFrame(tick); } words(); }
+function play(on) { if (on === playing) return; playing = on; if (on) { if (age() >= END() - 1e-6) set(0, true); then = performance.now(); raf = raf || requestAnimationFrame(tick); } words(); }
 function tick(now) {      // the whole history in a minute and a half, slower beside an event
   raf = 0; if (!playing) return; const dt = Math.min(.1, (now - then) / 1000), x = toX(age()); then = now; if (el.hidden) { play(false); return; }
-  const d = Math.min(...events.map(e => Math.abs(toX(e.t) - x)), 1), v = d < .004 ? .3 : 1, y = Math.min(1, x + v * dt / 60); if (goal != null && x < goal && y >= goal) { set(null); return; } set(toT(y), true); if (y >= 1) play(false); raf = requestAnimationFrame(tick);
+  const d = Math.min(...events.map(e => Math.abs(toX(e.t) - x)), 1), v = d < .004 ? .3 : 1, y = Math.min(1, x + v * dt / 60); set(toT(y), true); if (y >= 1) play(false); raf = requestAnimationFrame(tick);
 }
 
 // ---- the world on the screen ------------------------------------------------------------------------------
@@ -184,5 +177,5 @@ async function come(w) {
 addEventListener('genesis:leave', e => { const w = e.detail && e.detail.world; if (world && w && !el.hidden) come(w).catch(x => console.warn(x)); });
 addEventListener('genesis:land', e => { if (e.detail.world !== world || el.hidden) come(e.detail.world).catch(x => console.warn(x)); else if (t != null) draw(); });
 T.onchange(() => { if (world && !el.hidden) dress(); });
-window.GenesisEpochs = { set, run, follow(q) { set(q); }, get t() { return t; }, get world() { return world; } };
+window.GenesisEpochs = { set, follow(q) { set(q); }, get t() { return t; }, get world() { return world; } };
 })();
