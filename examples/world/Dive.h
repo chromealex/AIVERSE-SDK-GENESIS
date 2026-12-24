@@ -61,6 +61,11 @@ public:
     bool gliding() const { return glide_.time>0; }
     /// Until a hand moves it, it stays at this height, whatever the bed below does while finer ground comes.
     void lead(double height) { owed_=0; led_=true; stay_=height; }
+    /// After lead(), at a named depth whose bed is not here yet: for some seconds no first guess of the bed lifts the eye, as it did by a hundred
+    /// metres over deep holes. settled(): the measured bed is here, from now on it counts.
+    void await() { waits_=kWaits; }
+    void settled() { if (waits_>0) known_=false; waits_=0; }
+    bool awaiting() const { return waits_>0 && !air(); }
     /// Where it is now is where glide() took it; false once a hand has moved it.
     bool led() const { return led_; }
     /// Logarithm of a distance as the wheel over the ground gives it, positive outwards.
@@ -92,7 +97,9 @@ public:
     }
     double level() const { return std::clamp(std::asinh(-height_/5)/std::asinh(std::max(-bed_-.4,1.)/5),0.,1.); }
     template<class Ground> void step(double dt, double radius, const Ground& ground) { step(dt,radius,ground,[](Vec p) { return p; }); }
-    template<class Ground, class Solid> void step(double dt, double radius, const Ground& ground, const Solid& solid) {
+    template<class Ground, class Solid> void step(double dt, double radius, const Ground& given, const Solid& solid) {
+        if (waits_>0) { waits_-=dt; if (waits_<=0 || air()) settled(); }
+        const auto ground=[&](Vec d) { const double g=given(d); return awaiting() ? std::min(g,stay_-kUnder) : g; };
         const auto clear=[&] { const Vec p=eye(radius), q=solid(p), d=q-p; if (planet::dot(d,d)>1e-12) { const double r=planet::length(q); keep(q*(1/r)); height_=r-radius; known_=false; } };
         if (gliding()) {
             Glide& g=glide_; g.gone=std::min(1.,g.gone+dt/g.time); const double u=g.gone, k=u*u*u*(10+u*(6*u-15));
@@ -107,7 +114,7 @@ public:
         // and is not left in open water with nothing in sight.
         const double was=bed_, above=height_-was; bed_=ground(to_);
         if (led_ && !air()) { const double to=std::max(stay_,bed_+kClear); height_=height_<to || height_-to<.01 ? to : height_+(to-height_)*(1-std::exp(-dt*2)); }      // a coarse bed had lifted it: down without a jump
-        else if (known_ && !air() && !lifting_ && bed_!=was) {      // by a little, as with every finer tile, it goes softly: in one frame that was a knock
+        else if (known_ && !air() && !lifting_ && !awaiting() && bed_!=was) {      // by a little, as with every finer tile, it goes softly: in one frame that was a knock
             const double by=(bed_-was)*std::clamp((60-above)/45,0.,1.); if (std::fabs(by)<3) owed_+=by; else height_=std::min(height_+by,std::max(-.6,height_));
         }
         if (owed_!=0) { const double part=std::fabs(owed_)<1e-3 || air() ? owed_ : owed_*(1-std::exp(-dt*4)); if (!air()) height_=std::min(height_+part,std::max(-.6,height_)); owed_-=part; if (bed_+kClear>height_) owed_=std::max(0.,owed_-(bed_+kClear-height_)); }
@@ -163,7 +170,7 @@ public:
     }
 
 private:
-    static constexpr double kUp=1.5707;
+    static constexpr double kUp=1.5707, kWaits=20, kUnder=1.5;     // seconds; m under a named depth, where the bed is taken to be until it is here
     static constexpr int kLooks=48;
     static double soft(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
     struct Glide {
@@ -179,7 +186,7 @@ private:
     void free() { glide_.time=0; led_=false; }
     bool on_=false, led_=false, sea_=true, level_=false, fast_=false, lifting_=false, arrived_=false, known_=false;
     int body_=-1;
-    Vec to_{0,0,1}, by_{0,0,1}, way_{0,0,0}; double climb_=0, lean_=0;   // way_: ahead, aside, up, metres a second; lean_: how much more up a metre of the wheel goes than its look
+    Vec to_{0,0,1}, by_{0,0,1}, way_{0,0,0}; double climb_=0, lean_=0, waits_=0;   // way_: ahead, aside, up, metres a second; lean_: how much more up a metre of the wheel goes than its look
     double height_=0, owed_=0, heading_=0, look_=0, goal_=0, stay_=0, ramp_=0, reach_=0, bed_=0, ahead_=0, aside_=0, up_=0;
     /// Water to swim in is under the camera, or it is in it.
     bool open() const { return sea_ && (height_<0 || bed_<kShallow); }

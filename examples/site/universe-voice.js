@@ -2,19 +2,20 @@
 //
 //   GenesisUniverseVoice.open(starts)    the film stands; starts: the seconds at which its chapters begin
 //   GenesisUniverseVoice.at(s, plays)    every frame, after the sound: a line begins at its cue, stops with the film and goes on from the same word
+//   await GenesisUniverseVoice.ready()   the first line has come, or there is none, or some seconds have passed
 //   GenesisUniverseVoice.set(on)         the button of the voice, remembered; the button of the sound silences the voice too
 //
 // Recordings: universe-voice/<language>/<line, two digits>.mp3, their lengths in universe-voice/index.json, both made by tools/site/voice.py from tools/site/voice/<language>.json.
 (() => {
 'use strict';
 // A line begins this long after its chapter; the longer waits leave room for the blow of the asteroid.
-const LATE = { 0: .8, 29: .8, 39: 1.2, 40: 1.6, 42: .3 }, cue = (starts, i) => starts[i] + (LATE[i] ?? .5);
+const LATE = { 0: .8, 29: .8, 39: 1, 40: 1.2, 41: 1.6, 43: .3 }, cue = (starts, i) => starts[i] + (LATE[i] ?? .5);
 // The line about the Earth of today is told over two chapters: the second of them, SILENT, changes only the words on the screen. From here on the lines are counted without it.
-const SILENT = 43, told = starts => starts.filter((_, i) => i !== SILENT);
+const SILENT = 44, told = starts => starts.filter((_, i) => i !== SILENT);
 if (typeof module !== 'undefined') { module.exports = { cue, told }; return; }
 
 const HOME = new URL('universe-voice/', document.baseURI).href, V = window.GENESIS_V || '', S = window.GenesisUniverseSound, T = window.T, TARDY = 1.5;      // a line later than this is left out
-let on = true, open = false, starts = [], index = null, lang = '', takes = [], line = null, was = -1; try { on = localStorage.getItem('genesis-film-voice') !== 'off'; } catch (e) {}
+let on = true, open = false, missing = false, starts = [], index = null, lang = '', takes = [], line = null, was = -1; try { on = localStorage.getItem('genesis-film-voice') !== 'off'; } catch (e) {}
 const lengths = () => index && index[lang], heard = () => on && S.on && S.ctx;
 /// The line, decoded when it is needed and the one after it ahead of time; a failed one is asked for again after a while.
 function take(i) {
@@ -34,8 +35,12 @@ function at(s, plays) {
   if (line && line.runs && !line.done) return;      // the line before is still being told
   if (i >= 0 && s - cue(starts, i) < TARDY && takes[i] && takes[i].sound) speak(i, 0);
 }
+/// The first line can be told (or nothing has to be waited for): the film begins with it, not before it.
+async function ready(most = 7000) {
+  const end = performance.now() + most; while (open && heard() && performance.now() < end) { if (missing) return; if (index) { if (!lengths()) return; const t = take(0); take(1); if (t && (t.sound || t.failed)) return; } await new Promise(ok => setTimeout(ok, 50)); }
+}
 function turn() { rest(); line = null; takes = []; lang = document.documentElement.lang.slice(0, 2); }
-window.GenesisUniverseVoice = { at, get on() { return on; }, get able() { return !!lengths(); }, set(x) { on = !!x; if (!on) rest(); try { localStorage.setItem('genesis-film-voice', on ? 'on' : 'off'); } catch (e) {} },
-  open(at) { starts = told(at); open = true; was = -1; turn(); if (!index) fetch(HOME + 'index.json' + V).then(r => r.ok ? r.json() : null).then(x => { index = x; }).catch(() => {}); }, close() { rest(); line = null; open = false; takes = []; } };
+window.GenesisUniverseVoice = { at, ready, get on() { return on; }, get able() { return !!lengths(); }, set(x) { on = !!x; if (!on) rest(); try { localStorage.setItem('genesis-film-voice', on ? 'on' : 'off'); } catch (e) {} },
+  open(at) { starts = told(at); open = true; was = -1; turn(); if (!index) fetch(HOME + 'index.json' + V).then(r => r.ok ? r.json() : null).then(x => { index = x; missing = !x; }).catch(() => { missing = true; }); }, close() { rest(); line = null; open = false; takes = []; } };
 T.onchange(() => { if (open) turn(); }, 2);
 })();

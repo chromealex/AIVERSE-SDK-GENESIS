@@ -1,4 +1,4 @@
-"""Temperature of the Earth's air for the thermometer of the site (examples/atlas/climate.js).
+"""Temperature of the Earth's air for the thermometer of the site (examples/atlas/climate.js), and its water vapour for gases.js.
 
     python3 tools/reproduce/air_temperature.py CACHE_DIR examples/atlas/climate.js      # needs numpy, numcodecs; about 500 MB of downloads
 
@@ -7,6 +7,7 @@ that WeatherBench 2 publishes on a grid of 1.5 degrees (gs://weatherbench2, CC B
 Every place gets a fit: T = mean + season * x + half * (2 x^2 - 1) + day * (cos, sin)(local hour), where x is the sine of the Sun's
 declination over its greatest value. The same declination comes twice a year, so x is taken `lag` days late:
 the air follows the Sun. Above the ground: zonal means every 1 km up to 20 km.
+`wet` is the vapour over every place, kg/m2. `--water` works out that part alone (30 MB) and puts it into the file that is there.
 """
 import base64
 import json
@@ -53,6 +54,20 @@ def fit2(x, y):                                             # y = a + b x + c (2
     return np.linalg.lstsq(A, y.reshape(len(x), -1), rcond=None)[0].reshape(3, *y.shape[1:])
 
 
+def water(cache, lag):                                      # kg of vapour over a square metre: the year's mean and half of the swing from December to June, grid of 3 degrees
+    with ThreadPoolExecutor(8) as pool:
+        w = np.concatenate(list(pool.map(lambda i: chunk(CLIM, "total_column_water_vapour", f"0.{i}.0.0", cache).mean(0), range(13))))[:366]      # day, lon, lat
+    a, b = fit(season(np.arange(1, 367), lag), w)
+    wide = lambda f: np.roll((np.roll(f, 1, 0) + 2 * f + np.roll(f, -1, 0))[::2] / 4, f.shape[0] // 4, 0).T[::-1][::2]
+    planes, scale = [wide(a), wide(b)], [.25, .25]
+    pack = [base64.b64encode(np.clip(np.rint(p / q), 0, 255).astype("u1").tobytes() if n == 0 else np.clip(np.rint(p / q), -128, 127).astype("i1").tobytes()).decode() for n, (p, q) in enumerate(zip(planes, scale))]
+    return dict(w=planes[0].shape[1], h=planes[0].shape[0], scale=scale, planes=pack)
+
+
+def write(out, d):
+    out.write_text("// Made by tools/reproduce/air_temperature.py, do not edit. ERA5 1990-2019, contains modified Copernicus Climate Change Service information.\nwindow.GenesisClimate=" + json.dumps(d, separators=(",", ":")) + ";\n", encoding="utf-8")
+
+
 def main(cache, out):
     cache.mkdir(parents=True, exist_ok=True)
     parts = range(13)
@@ -84,11 +99,18 @@ def main(cache, out):
     scale = [.5, .25, .1, .1, 25, .75, .25, .1]
     pack = [base64.b64encode(np.clip(np.rint(p / q), -128, 127).astype("i1").tobytes() if n != 4 else np.clip(np.rint(p / q), 0, 255).astype("u1").tobytes()).decode() for n, (p, q) in enumerate(zip(planes, scale))]
     d = dict(what="temperature of the Earth's air, C", source="ERA5 1990-2019 (Copernicus Climate Change Service, WeatherBench 2, CC BY 4.0)", w=len(lon), h=len(lat), lagDays=lag, tilt=TILT, rows=pa[::-4].shape[0], km=len(km), scale=scale, planes=pack)
-    out.write_text("// Made by tools/reproduce/air_temperature.py, do not edit. ERA5 1990-2019, contains modified Copernicus Climate Change Service information.\nwindow.GenesisClimate=" + json.dumps(d, separators=(",", ":")) + ";\n", encoding="utf-8")
+    d["wet"] = water(cache, lag)
+    write(out, d)
     x = season(day, lag)[:, None, None]
     err = daily - (a + x * b + (2 * x * x - 1) * half)
     print("lag", lag, "rms of the season fit", float(np.sqrt((err ** 2 * np.cos(np.radians(lat))).mean() / np.cos(np.radians(lat)).mean())), "bytes", out.stat().st_size)
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    where, page = [Path(p) for p in sys.argv[1:] if not p.startswith("--")]
+    if "--water" in sys.argv:
+        where.mkdir(parents=True, exist_ok=True)
+        old = json.loads(page.read_text(encoding="utf-8").split("GenesisClimate=", 1)[1].rstrip(";\n"))
+        write(page, {**old, "wet": water(where, old["lagDays"])})
+    else:
+        main(where, page)

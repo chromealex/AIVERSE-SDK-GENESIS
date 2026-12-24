@@ -8,7 +8,7 @@ This repository holds four things under four licences.
    You may build games and other products on it, paid ones too.
 
        src/  studio/  templates/  skills/  morphospace/  research/  tests/
-       tools/android/  tools/bench/  tools/reproduce/ (without lunar/)  tools/validation/
+       tools/android/  tools/bench/  tools/package/  tools/reproduce/ (without lunar/)  tools/validation/
        examples/game/  examples/netplay/  examples/terraformer/  examples/tutorials/
        examples/scene/ (without WildScene.cpp, Scene.cpp and kit/)
        the programs and scripts that lie in examples/ itself, but not the seven named below

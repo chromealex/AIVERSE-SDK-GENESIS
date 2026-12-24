@@ -32,9 +32,10 @@ struct Numbers {
         return t;
     }
 };
-inline constexpr const char* kNumbersGlsl="uniform highp sampler2D tex0;\nvec4 corners(int a,int b,int s){ if(s>95) s-=64; return texelFetch(tex0,ivec2((a&127)+(s&7)*128,(b&127)+(s>>3)*128),0); }\n";
+inline constexpr const char* kNumbersGlsl="uniform highp sampler2D tex0;\nfloat rAway=0.;\nvec4 corners(int a,int b,int s){ if(s>95) s-=64; return texelFetch(tex0,ivec2((a&127)+(s&7)*128,(b&127)+(s>>3)*128),0); }\n";
 struct Given {
     vec4 rPlan;       // x: nothing yet
+    float rAway=0;    // metres from the eye: small creases are left out far off, where they are finer than a pixel; the camera itself meets all of them
     static vec4 corners(int a, int b, int s) { return {Numbers::one(a,s,b)/255.f,Numbers::one(a+1,s,b)/255.f,Numbers::one(a,s,b+1)/255.f,Numbers::one(a+1,s,b+1)/255.f}; }
 };
 
@@ -49,25 +50,30 @@ GENESIS_BOTH(Field,kRimeGlsl,
     float melt(float a, float b, float k) { float h=max(k-abs(a-b),0.f)/k; return min(a,b)-h*h*k*.25f; }
     // How far up the sides of the valley: 0 on the glacier, 1 where the mountains begin.
     float side(float x, float z) { return smoothstep(420.f,1500.f,abs(z+160.f*sin(x*.0011f)+(flat2(x*.0016f,z*.0016f,3)-.5f)*420.f)); }
-    // The ice of the glacier: rounded humps pressed against each other, narrow grooves between them that branch, fins where it is torn, thin open cracks.
+    // The ice of the glacier: broad humps like crumpled cloth, sharp creases between them that branch, fins where it is torn, thin open cracks.
     float swellFar(float x, float z, float s) { return (flat2(x*.0035f,z*.0050f,21)-.5f)*46.f+s*(150.f+260.f*s); }       // the folds add less than 10.2 m
     // Where the folds lie: x, y the place, bent and drawn out along the flow; z: how torn the ice is there, 0..1, w: a number of its own every twenty metres.
-    vec4 bent(float x, float z) { float a=flat2(x*.0061f,z*.0083f,27)-.5f; float b=flat2(x*.0133f,z*.0117f,28)-.5f; float t=flat2(x*.0031f,z*.0037f,29); float c=flat2(x*.053f,z*.047f,23); vec4 q; q.x=x+94.f*a+34.f*b+15.f*(c-.5f); q.y=z-86.f*a+46.f*b-11.f*(c-.5f); q.z=smoothstep(.42f,.66f,t); q.w=c; return q; }
-    // One size of folds: 0 in the grooves, 1 on the round tops between them.
-    float fold(float x, float z, int s) { float n=1.f-min(abs(flat2(x,z,s)*2.f-1.f)*1.35f,1.f); return 1.f-n*n*n; }
+    vec4 bent(float x, float z) { float a=flat2(x*.0061f,z*.0083f,27)-.5f; float b=flat2(x*.0133f,z*.0117f,28)-.5f; float t=flat2(x*.0043f,z*.0051f,29); float c=flat2(x*.053f,z*.047f,23); vec4 q; q.x=x+44.f*a+22.f*b+5.f*(c-.5f); q.y=z-70.f*a+13.f*b-2.f*(c-.5f); q.z=smoothstep(.36f,.62f,t); q.w=c; return q; }
+    // One size of folds: 0 in the creases, 1 on the tops between them; the sides are long and nearly straight.
+    float fold(float x, float z, int s) { float n=1.f-min(abs(flat2(x,z,s)*2.f-1.f)*1.35f,1.f); return 1.f-n*(.42f+.58f*n); }
     // x, y, z: the three sizes at a place of bent(); w: metres above swellFar().
     vec4 folds(vec4 q) {
-        vec4 f; f.x=fold(q.x*.0066f+q.y*.0035f,q.y*.0126f-q.x*.0019f,30); f.y=fold(q.x*.0148f-q.y*.0124f,q.y*.0305f+q.x*.0060f,31); f.z=fold(q.x*.0420f+q.y*.0270f,q.y*.0830f-q.x*.0310f,32);
-        f.w=f.x*15.f-13.f+(f.y-.6f)*(4.8f+8.f*q.z)*(.4f+.6f*f.x)+(f.z-.6f)*(1.7f+3.6f*q.z)*(.35f+.65f*f.y); return f;
+        vec4 f; f.x=fold(q.x*.0066f+q.y*.0035f,q.y*.0126f-q.x*.0019f,30); f.y=fold(q.x*.0108f-q.y*.0104f,q.y*.0420f+q.x*.0060f,31); f.z=fold(q.x*.0230f+q.y*.0270f,q.y*.1250f-q.x*.0190f,32);
+        f.w=f.x*15.f-13.f+(f.y-.6f)*(3.4f+7.6f*q.z)*(.4f+.6f*f.x)+(f.z-.6f)*(.9f+4.2f*q.z)*(.35f+.65f*f.y); return f;
     }
-    // Small grooves that run into the large ones, a hand to a metre deep.
-    float fine(vec4 q, vec4 f) { float a=flat2(q.x*.37f,q.y*.41f,34)-.5f; return (fold(q.x*.0870f-q.y*.0610f+a*.45f,q.y*.2150f+q.x*.0430f+a*.55f,33)-1.f)*(.5f+.8f*q.z)*(.25f+.75f*f.z)*smoothstep(.28f,.62f,q.w+a*.35f); }
+    // Small creases that run into the large ones, a hand to a metre and a half deep, and thin cracks that open along some of them. x: metres, never above 0; y: 0 beside a crack, 1 in it; z: how deep in a crease.
+    vec4 fine(vec4 q, vec4 f) {
+        float a=flat2(q.x*.37f,q.y*.41f,34)-.5f; float u=q.x*.0480f-q.y*.0610f+a*.25f; float v=q.y*.3000f+q.x*.0330f+a*.40f; float n=abs(flat2(u,v,33)*2.f-1.f); float m=abs(flat2(u*2.7f+4.f,v*2.3f-u,35)*2.f-1.f);
+        float tear=.35f+.65f*smoothstep(.25f,.65f,q.w+a*.35f); float c=max(1.f-n*1.6f,0.f); float d=max(1.f-m*1.9f,0.f); vec4 o; o.z=max(c*c*tear,d*d*(.30f+.45f*q.z)); float l=abs(flat2(q.x*.024f+q.y*.019f+a*.10f,q.y*.105f-q.x*.021f+a*.16f,37)*2.f-1.f); o.y=smoothstep(.150f,.060f,l)*smoothstep(.47f,.60f,flat2(q.x*.031f,q.y*.043f,36)+.10f*q.z); o.w=0.f;
+        o.x=-c*c*tear*(.35f+.95f*q.z)-d*d*(.10f+.34f*q.z)-o.y*2.2f; return o;
+    }
     float swell(float x, float z) { return swellFar(x,z,side(x,z))+folds(bent(x,z)).w; }
-    float crackAt(float x, float z) { return x+44.f*sin(z*.0042f)+30.f*(flat2(x*.013f,z*.019f,24)-.5f); }
+    float crackAt(float x, float z) { return x+44.f*sin(z*.0042f)+30.f*(flat2(x*.013f,z*.019f,24)-.5f)+15.f*(flat2(x*.041f,z*.067f,25)-.5f)+4.f*(flat2(x*.13f,z*.21f,38)-.5f); }
     // Metres into an open crack from its nearest edge, below zero beside it.
-    float open(float x, float z) { float c=crackAt(x,z); float i=floor(c/47.f+.5f); float w=flat2(z*.0083f+i*7.3f,i*3.1f,26); return (w-.60f)*7.f-abs(c-i*47.f); }
-    float iceBy(float x, float z, float far) { float w=open(x,z); vec4 q=bent(x,z); vec4 f=folds(q); return far+f.w+fine(q,f)-(w>0.f?min(w*7.f,24.f):0.f); }
-    float ice(float x, float z) { return iceBy(x,z,swellFar(x,z,side(x,z))); }
+    float open(float x, float z) { float c=crackAt(x,z); float i=floor(c/47.f+.5f); float w=flat2(z*.0083f+i*7.3f,i*3.1f,26); return (w-.60f)*(2.f+9.f*flat2(z*.047f,i*5.7f,39))-abs(c-i*47.f); }
+    // y: a little over the folds the small creases are left out, they only go down.
+    float iceBy(float x, float z, float far, float y) { float w=open(x,z); vec4 q=bent(x,z); vec4 f=folds(q); float h=far+f.w-(w>0.f?min(w*4.f,20.f):0.f); if (y-h>2.6f || rAway>420.f) return h; return h+fine(q,f).x*(1.f-smoothstep(130.f,420.f,rAway)); }
+    float ice(float x, float z) { return iceBy(x,z,swellFar(x,z,side(x,z)),-1e9f); }
     // Where the glacier has fallen in: one hole in most squares of 270 m, no two alike, and the great one at the middle. x, y: from its middle, squeezed as it is;
     // z: its radius, below zero where the ice held; w: chance, 2 for the great one.
     vec4 pit(float x, float z) {
@@ -116,22 +122,28 @@ GENESIS_BOTH(Field,kRimeGlsl,
         float i=floor(p.x/3.4f); float j=floor(p.y/3.4f); float k=floor(p.z/3.4f); vec4 q=corners(int(i)+int(j)*17,int(k)-int(j)*29,66); float r=.45f+.85f*q.w; float free=3.4f-2.f*r;
         float bx=p.x-i*3.4f-r-q.x*free; float by=p.y-j*3.4f-r-q.y*free; float bz=p.z-k*3.4f-r-q.z*free; float b=r-sqrt(bx*bx+by*by+bz*bz); float h=max(.5f-abs(d-b),0.f)*2.f; return max(d,b)+h*h*.125f;
     }
-    // Clouds that froze: masses hundreds of metres across that hang over the glacier and lean on its high sides; layered walls, knobs and folds below.
+    // Soft noise in space, 0..1.
+    float solid(float x, float y, float z, int s) { float k=floor(y); int n=int(k)*13; return mix(flat2(x,z,(s+n)&63),flat2(x,z,(s+n+13)&63),ease(y-k)); }
+    // Clouds that froze: masses up to a kilometre across that hang over the glacier, one in most squares of 1300 m; some lean on the ice. Broken slabs in layers below, knobs above.
     // cloudBy: it is enough to know that it is farther than far; then far comes back.
     float cloudBy(vec3 p, float far) {
-        float at=330.f+150.f*(flat2(p.x*.0013f+5.f,p.z*.0013f,71)-.5f); float mid=p.y-at; if (mid<-300.f) return min(far,-mid-250.f); if (mid>260.f) return min(far,mid-210.f);
-        float s=abs(p.z+160.f*sin(p.x*.0011f)); float t=flat2(p.x*.0021f+69.5f,p.z*.0021f,72)+.34f*smoothstep(380.f,1150.f,s)-.40f*smoothstep(240.f,95.f,s)-.66f; if (-t*330.f-60.f>=far) return far;
-        // Its foot is steep and the layers stand out of it one over another.
-        t+=(flat2(p.x*.0088f,p.z*.0088f,73)-.5f)*.17f+(flat2(p.y*.043f+p.x*.0021f,(p.x+p.z)*.0060f,74)-.5f)*.055f; float r=clamp(t*3.4f,0.f,1.f); float thick=sqrt(r);
-        float d=mid>0.f?mid-thick*190.f:-mid-thick*235.f; if (abs(d)<70.f || abs(t)<.2f) { float b=flat2(p.x*.031f+p.y*.012f,p.z*.031f-p.y*.015f,77)-.5f; float k=(1.f-fold((p.x+p.z*.4f)*.0170f+b*.6f,p.z*.0150f-p.y*.0210f,75))*17.f+(1.f-fold(p.x*.0530f+p.y*.0290f+b,p.z*.0530f+p.y*.0470f,76))*6.f+b*12.f; if (abs(d-k)<24.f) k+=(1.f-fold(p.x*.1500f+p.y*.0700f+b*2.f,p.z*.1500f+p.y*.1300f,77))*2.4f+(flat2(p.y*.31f+b*6.f,(p.x-p.z)*.022f,78)-.5f)*3.4f; d-=k; t+=k*.0013f; }
-        return max(d*.45f,-t*230.f)*.8f;
+        if (p.y>880.f) return min(far,p.y-840.f); float i=floor(p.x/1300.f+.5f); float k=floor(p.z/1300.f+.5f); float x=p.x-i*1300.f; float z=p.z-k*1300.f; float edge=650.f-max(abs(x),abs(z))+45.f;     // the next one is not nearer
+        vec4 a=corners(int(i),int(k),72); vec4 b=corners(int(i)*5+1,int(k)*3+2,73); if (a.x<.20f) return min(far,edge); float R=250.f+190.f*a.y; float free=(600.f-R)*2.f; x-=(a.z-.5f)*free; z-=(a.w-.5f)*free;
+        float H=150.f+130.f*b.x; float at=H+95.f+150.f*b.y*b.y-(b.z>.72f?120.f:0.f); float y=p.y-at; float t=b.w*6.2832f; float c=sin(t+1.5708f); float e=sin(t); float u=(x*c+z*e)/R; float v=(z*c-x*e)/(R*(.55f+.40f*b.z)); float w=y/H;
+        // A blunt body, drawn in below, so that it stands over one who is beside it.
+        float g=1.f+.34f*min(w,0.f)*(1.f+.5f*u); u/=g; v/=g; float l=sqrt(sqrt((u*u+v*v)*(u*u+v*v)+w*w*w*w)); float d=(l-1.f)*H; if (d*.45f-34.f>=min(far,edge)) return min(far,edge); if (d>120.f) return min(min(far,edge),d*.45f-34.f);
+        // Great pieces have broken off it, along planes that lean; what is left stands in slabs, one over another.
+        float s=y+.22f*x-.15f*z; d+=(flat2(p.x*.0085f+p.y*.0050f,p.z*.0085f-p.y*.0060f,74)-.5f)*78.f; d=max(d,(l-1.07f)*H); float slab=s*.030f+1.6f*flat2(p.x*.0060f,p.z*.0060f,75); float n=floor(slab); float r=slab-n; float low=smoothstep(.35f,-.25f,w); d-=(flat2(p.x*.0140f+n*7.3f,p.z*.0140f-n*4.1f,76)-.42f)*58.f*low*smoothstep(0.f,.10f,r)*smoothstep(1.f,.86f,r);
+        if (abs(d)<46.f) { float q=flat2(p.x*.031f+p.y*.012f,p.z*.031f-p.y*.015f,77)-.5f; float knob=1.f-.62f*low; d+=(1.f-fold((p.x+p.z*.4f)*.0190f+p.y*.0090f+q*1.5f,p.z*.0210f-p.y*.0290f+q,78))*15.f*knob-6.f;
+            if (abs(d)<16.f) d+=abs(solid(p.x*.110f+q*2.f,p.y*.125f,p.z*.110f,21)*2.f-1.f)*-7.f*(.35f+.65f*knob)+abs(solid(p.x*.310f,p.y*.350f+q*3.f,p.z*.310f,44)*2.f-1.f)*-2.6f*(.3f+.7f*knob)+3.f; }
+        return min(edge,d*.45f);
     }
     float cloud(vec3 p) { return cloudBy(p,1e9f); }
     // Metres to the nearest wall, less rather than more; below zero inside it.
     float rime(vec3 p) {
         if (p.y>-60.f) {
             // Far from the ice its small shapes are left out: a sixth of the way at most.
-            float s=side(p.x,p.z); float far=swellFar(p.x,p.z,s); float w=p.y-far-10.2f; if (w<60.f) w=p.y-iceBy(p.x,p.z,far);
+            float s=side(p.x,p.z); float far=swellFar(p.x,p.z,s); float w=p.y-far-10.2f; if (w<60.f) w=p.y-iceBy(p.x,p.z,far,p.y);
             float d=w*.40f; if (w<30.f) d=max(d,hole(p)*.6f); return min(d,cloudBy(p,d));
         }
         float far=dome(p.x,p.z)-p.y; float v=far-29.6f; if (v<200.f) v=far+ribs(p.x,p.z); float d=v*.6f; if (d<112.f) d=max(d,hole(p)*.6f);       // no hole is wider than that

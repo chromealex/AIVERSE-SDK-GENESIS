@@ -4,9 +4,13 @@ R"glsl(// Broken surface between the picture and the grains: slopes of the same 
 #define MC_POPULATIONS 3
 #endif
 int macroMost=3; float macroShade=1.;   // a card that is behind: fewer populations, no shadows of grains
+uvec4 macroStir(uvec4 x){ x^=x>>16u; x*=0x7feb352du; x^=x>>15u; x*=0x846ca68bu; return x^(x>>16u); }
 vec3 macroGrit(uint seed,ivec2 block,vec2 p,float first,float px){ vec3 sum=vec3(0); float size=first, much=1.; ivec2 start=block*int(floor(8./first+.5));
-  for(int j=0;j<9;j++){ float fade=1.-smoothstep(.18,.5,px/size); if(fade<=0.) break; vec2 q=p/size, c=floor(q), f=q-c, w=f*f*f*(f*(f*6.-15.)+10.), d=30.*f*f*(f*(f-2.)+1.); ivec2 at=ivec2(c)+start; uint h=seed+uint(j)*977u;
-    float a=macroHash(h,at,0u), b=macroHash(h,at+ivec2(1,0),0u), e=macroHash(h,at+ivec2(0,1),0u), g=macroHash(h,at+ivec2(1,1),0u), m=a-b-e+g; sum+=vec3((vec2(b-a,e-a)+m*w.yx)*d,(a+(b-a)*w.x+(e-a)*w.y+m*w.x*w.y)*.45)*much*fade; size*=.5; start*=2; much*=.78; }
+  int most=first>0.?9:0;      // always 9, but no compiler knows: Direct3D's would write them all out
+  for(int j=0;j<most;j++){ float fade=1.-smoothstep(.18,.5,px/size); if(fade<=0.) break; vec2 q=p/size, c=floor(q), f=q-c, w=f*f*f*(f*(f*6.-15.)+10.), d=30.*f*f*(f*(f-2.)+1.); ivec2 at=ivec2(c)+start; uint h=seed+uint(j)*977u;
+    // The four corners at once, the numbers of macroHash(h,at,0u).
+    uvec4 k=uvec4(at.x,at.x+1,uvec2(at.y,at.y+1)^0xa942d51bu); k=macroStir(k); k=macroStir(h^k.xyxy^k.zzww^macroMix32(0u)); vec4 v=vec4(k>>8u)*(2./16777215.)-1.;
+    float a=v.x, b=v.y, e=v.z, g=v.w, m=a-b-e+g; sum+=vec3((vec2(b-a,e-a)+m*w.yx)*d,(a+(b-a)*w.x+(e-a)*w.y+m*w.x*w.y)*.45)*much*fade; size*=.5; start*=2; much*=.78; }
   return sum; }
 // i: which of the materials; dx, dy: metres of the chart a pixel covers; toward: to the eye; sun: to the star.
 // close: 0 leaves the grains to a picture of them, 1 draws them. alb, n, rough: what the larger relief gives, changed in place; lit: share of starlight left by neighbouring grains.
@@ -15,7 +19,7 @@ void macroSkin(int i,ivec2 block,vec2 p,vec2 dx,vec2 dy,float close,vec3 toward,
   int three=int(min(A.x*1e9,3.));   // always 3, but only the uniform knows: a loop the compiler cannot unroll holds one copy of a long function, and Metal builds it in seconds, not minutes
   for(int l=0;l<int(T.z);l++){ vec4 a=uMcL[(i*3+l)*3], b=uMcL[(i*3+l)*3+1]; float c=uMcL[(i*3+l)*3+2].x; int kind=int(a.x)&7, u=int(a.y), v=int(a.z); bool along=a.x>7.5;
     float size=min(1./a.y,1./a.z), fade=smoothstep(1.,3.,2.*a.w*size/px); if(fade<=0.) continue; float e=max(px*.7,size*.04); uint seed=uint(b.z);
-    vec3 f=vec3(0); for(int j=0;j<three;j++) f[j]=mgMorphField(p+vec2(j==1?e:0.,j==2?e:0.),kind,u,v,a.w,b.x,b.y,seed,along,fade);
+    vec3 f=vec3(0); for(int j=0;j<three;j++) f=vec3(f.yz,mgMorphField(p+vec2(j==1?e:0.,j==2?e:0.),kind,u,v,a.w,b.x,b.y,seed,along,fade));
     s+=b.w*vec2(f.y-f.x,f.z-f.x)/e; tone+=c*(f.x-.4*fade); }
   vec2 grit=uMcL[i*9+2].yz; if(grit.x>0.){ vec3 r=macroGrit(keys.x,block,p,grit.y,px); s+=r.xy*grit.x*n.z; tone+=r.z*grit.x*.9; }
   vec3 h=vec3(-s,1); alb=clamp(alb*(1.+tone),0.,1.);

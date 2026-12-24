@@ -4,7 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@100..900&display=swap" rel="stylesheet">
 <style>body{margin:0;height:100vh;background:#0a1020;color:#fff;font:16px Geologica,system-ui,sans-serif}pre{position:absolute;left:20px;bottom:20px;font:14px/1.4 monospace}.explore{position:absolute;inset:0;--edge:24px}</style>
 <div class="explore near" id="here"><div class="bar"></div></div><pre></pre>
-<script src="../../examples/atlas/i18n.js"></script><script src="../../examples/atlas/glass.js"></script><script src="../../examples/atlas/daytime.js"></script><script src="../../examples/atlas/manometer.js"></script><script src="../../examples/atlas/thermometer.js"></script>
+<script src="../../examples/atlas/i18n.js"></script><script src="../../examples/atlas/glass.js"></script><script src="../../examples/atlas/daytime.js"></script><script src="../../examples/atlas/manometer.js"></script><script src="../../examples/atlas/gases.js"></script><script src="../../examples/atlas/thermometer.js"></script>
 <script>
 const out=[],say=t=>{out.push(t);document.querySelector('pre').textContent=out.join('\n');},here=document.getElementById('here'),frame=()=>new Promise(requestAnimationFrame);
 // The box of every part, to a tenth of a pixel. A part that moves is told once with the hour.
@@ -20,10 +20,13 @@ addEventListener('load',async()=>{
     let star=-1,jump=0;for(let m=0;m<1440;m+=words?11:3){c.hour(m/60);c.words();w.look((m/60).toFixed(2)+' h');const s=q('canvas').star;if(s){if(star>=0)jump=Math.max(jump,Math.abs(s[0]-star));star=s[0];}}
     if(!words&&jump>1.5){bad++;say(`  the star jumps by ${jump.toFixed(1)} px`);}
     bad+=w.moved;say(`${id} ${lat}°${words?' with words':''}: ${w.moved||'steady'}  ${Math.round(c.box.offsetWidth)}x${Math.round(c.box.offsetHeight)}`);c.dispose();}
-  window.GenesisThermometer.mount(here,{view:()=>null});const thermo=document.createElement('div');thermo.className='thermo on';thermo.style.cssText='position:absolute;right:200px;top:100px;width:20px;height:200px';here.append(thermo);
+  window.GenesisThermometer.mount(here,{view:()=>null});const thermo=document.createElement('div');thermo.className='thermo on';here.append(thermo);
   const m=window.GenesisManometer.dial(thermo);m.show({pa:9.2e6,ground:9.2e6,kind:'air',basis:'probe'});const w=watch({dial:m.box,lines:thermo.querySelector('.says>.what')});
   for(let k=3.9;k>-5;k-=.01){m.show({pa:101325*10**k,ground:9.2e6,kind:'air',basis:'probe'});w.look('10^'+k.toFixed(2)+' atm');}
   bad+=w.moved;say('manometer: '+(w.moved||'steady'));
+  const air=window.GenesisGases.list(thermo);air.show({kind:'air',basis:'climate',gases:[['N₂',.77],['O₂',.2],['Ar',.0093],['H₂O',.04]]});const line=watch({strip:air.box.querySelector('.bar-of'),lines:air.box.querySelector('.main'),all:thermo});
+  for(let x=.04;x>4e-6;x*=.93){air.show({kind:'air',basis:'climate',gases:window.GenesisGases.tidy([['N₂',.78],['O₂',.21],['Ar',.0093],['CO₂',.00043],['H₂O',x]])});line.look('water '+x.toFixed(6));}
+  bad+=line.moved;say('gases: '+(line.moved||'steady'));
   document.title=bad?bad+' moved':'steady';say(document.title);
 });
 </script></html>

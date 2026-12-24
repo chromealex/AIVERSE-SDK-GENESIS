@@ -20,17 +20,21 @@ animals into animated bodies and lets them live around the player. Every step be
 The plugin lives in your game project as a folder. A C++ game compiles its sources (`src/*.cpp`, as
 `plugin.json` lists) into the executable, as the template's CMakeLists.txt does; a data-driven
 project built by `aiversebuild` lists it in `game.json`. It is tested against one AIVERSE engine
-commit, pinned in [AGENTS.md](../AGENTS.md): check the engine out at that commit.
+commit, pinned in [src/Api.h](../src/Api.h) (`engineRevision`): check the engine out at that commit.
 
 ```sh
-git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+# 6 MB, docs/package.md
+git clone --depth 1 --filter=blob:none --no-checkout https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+git -C plugins/genesis show HEAD:tools/package/sdk.txt | git -C plugins/genesis sparse-checkout set --no-cone --stdin
+git -C plugins/genesis checkout
 ```
 
 ```json
 {"plugins":{"genesis":{}}}
 ```
 
-The second block goes into `game.json`. The plugin has no external dependencies; its licence
+These commands bring the [light SDK](package.md): the code, the template and the guides, without the site and its
+pictures (2 GB). The second block goes into `game.json`. The plugin has no external dependencies; its licence
 (Apache-2.0) and notice are added to your app's `plugin-notices.txt` automatically. The site, its scene and their
 models in the same repository are not part of the SDK and may not be used commercially ([LICENSE](../LICENSE)).
 
@@ -104,7 +108,8 @@ Four ways, from quickest to richest:
    0.3-1.5 s (blended mesher; `smooth=false` gives the 10-100 ms lofted tubes), trees and bushes with leaf
    clumps so their crowns read from afar. Animals come in the coat this planet gives them and with a face
    (`kit::Look`), `kit::bakePlayer` adds a human figure. `kit::species` and `kit::config` start a `living::World`,
-   `kit::Animator` picks the clip for each animal. Bake at load time or on a worker thread.
+   `kit::Animator` picks the clip for each animal; `kit::Game` ([`src/KitGame.h`](../src/KitGame.h)) adds weather, fire,
+   villages, quests and riding. Bake at load time or on a worker thread.
 3. **C++ body generator** (`src/Morph*.h`, CLI `morph export <vector> <seed> - out.glb --gait`):
    plan vector to skinned, UV-mapped, textured GLB with gait clips. Runtime-ready but still
    experimental: see [morph-runtime.md](morph-runtime.md) for what passes quality checks.
@@ -119,6 +124,12 @@ same bytes on every machine, so a seed is a save game. The test suite runs every
 Do not mix replies from the two modes in one networked session. For multiplayer, `src/Sync.h` runs the living world in lockstep
 from player inputs alone ([multiplayer.md](multiplayer.md)); game-side code that must stay in step calls `dmath::`
 (`src/DetMath.h`) instead of `std::sin`, `std::exp` and friends.
+
+### Saving the game
+
+`src/Save.h` writes the living world, the realm, the quests and your own structs into a file that later builds of
+the SDK still read; `World::snapshot()` is for the same build only. Keep the reply of `world` in the save: another
+SDK may answer the same request with other animals. Code and rules: [saves.md](saves.md).
 
 ## 6. Designer and agent tools
 

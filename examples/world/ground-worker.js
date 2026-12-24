@@ -285,6 +285,12 @@ onmessage = async e => {
     const o = held([text], p => g._world_creature(p, text.length, m.kind, m.size)); if (!o) { postMessage({ job: m.job, why: 'no such animal' }); return; }
     const [glb, ...pictures] = [0, 1, 2, 3].map(k => { const at = g._world_creature_part(o, k); return g.HEAPU8.slice(at, at + g._world_creature_size(o, k)); }); g._world_creature_drop(o); postMessage({ job: m.job, glb, pictures, size: m.size }, [glb, ...pictures].map(a => a.buffer)); return;
   }
+  // A plant by the same numbers (Grown.h): its model and four pictures, colour and relief of the leaves and of the rind.
+  if (m.plant) {
+    const text = new TextEncoder().encode(m.plant), o = held([text], p => g._world_plant(p, text.length, m.kind, m.size, m.variants)); if (!o) { postMessage({ job: m.job, why: 'no such plant' }); return; }
+    const parts = [0, 1, 2, 3, 4].map(k => { const at = g._world_plant_part(o, k); return g.HEAPU8.slice(at, at + g._world_plant_size(o, k)); }), sides = [1, 2, 3, 4].map(k => g._world_plant_side(o, k)); g._world_plant_drop(o);
+    const [bin, ...pictures] = parts; postMessage({ job: m.job, bin, pictures, sides }, parts.map(a => a.buffer)); return;
+  }
   // The same for those who live in its water (SeaMade.h).
   if (m.waters) {
     const text = new TextEncoder().encode(JSON.stringify(m.waters)); if (m.kind === undefined) { postMessage({ job: m.job, text: held([text, m.id], (p, id) => g.UTF8ToString(g._world_waters(p, text.length, id))) }); return; }
@@ -353,7 +359,7 @@ async function work(m) {
   if (m.grow) {
     const name = new TextEncoder().encode(m.grow + '\0'), at = g._malloc(name.length); g.HEAPU8.set(name, at);
     const n = drafting(m, () => g._world_grow(at, bodies[m.body], m.face, m.level, m.x, m.y)), from = g._world_grown(), bytes = g.HEAPU8.slice(from, from + n); g._free(at);
-    postMessage({ ...m, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
+    postMessage({ ...m, whole, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
   }
   // Beside tiles with measured heights one from the map alone stands metres higher or lower: a mosaic of land and water. The coarser one stays instead.
   if (!whole && m.hold) { postMessage({ ...m, later: true, heap: g.HEAPU8.length }); return; }

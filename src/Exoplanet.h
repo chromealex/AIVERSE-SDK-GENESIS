@@ -39,6 +39,9 @@
 //              to far-red chlorophyll f) set how fast the air oxidises; Earth
 //              took ~3.9 Gyr after life to reach 21 %
 //   spin       tidal locking time (Gladman et al. 1996) against the age
+//   system     more stars (Input::companions) and a planet the body circles as a
+//              moon (Input::host): stable orbits, mixed light, X-ray of every star,
+//              eclipses, light and heat of the planet, tides (ExoplanetSystem.h)
 //
 // Smooth in every input: no planet is looked up by name, and Earth's own
 // numbers give Earth's air, climate and so Earth's life. Doubles with only
@@ -50,6 +53,7 @@
 #include "ExoplanetColumn.h"
 #include "ExoplanetEnvelope.h"
 #include "ExoplanetSolvent.h"
+#include "ExoplanetSystem.h"
 #include "ExoplanetTide.h"
 #include "ExoplanetTracks.h"
 #include "Pigment.h"
@@ -67,6 +71,21 @@ inline bool known(double x) { return !std::isnan(x); }
 
 // A catalogue value's one-sigma error, minus and plus (asymmetric as published).
 struct Spread { double minus=0, plus=0; };
+
+// Another star of the system. Its orbit is against everything inside it: closer
+// in than the planet, the planet circles both; further out, only its own star.
+struct Companion {
+    double massSun=unknown, teffK=unknown, luminositySun=unknown, radiusSun=unknown;
+    double semiMajorAU=unknown, periodDays=unknown, eccentricity=unknown;
+};
+// The planet a moon circles. The Input's body is then the moon, its semiMajorAU,
+// periodDays and eccentricity stay the planet's orbit round the star.
+struct Host {
+    double massEarth=unknown, radiusEarth=unknown;                          // of the planet
+    double distanceKm=unknown, periodDays=unknown, eccentricity=unknown;    // the moon's orbit
+    double bondAlbedo=unknown, internalWm2=unknown;                         // of the planet
+    bool retrograde=false;
+};
 
 // Catalogue values. NaN: not measured. Units are those of the NASA Exoplanet
 // Archive (st_teff, st_lum as a ratio, pl_orbsmax, pl_bmasse, pl_rade...).
@@ -121,6 +140,10 @@ struct Input {
     // youngWaterLoss: take the water lost in the young star's bright phase out of the oceans
     // (early(); off by default: always reported as youngRunawayMyr, youngWaterLossOceans).
     bool youngWaterLoss=false;
+    // inventoryNow: waterOceans and volatilesPermille are what the planet has today, not what it was born with, and
+    // all the water there is, whatever the density says (without it a planet too light for rock gets the water that
+    // makes it so light). No more of either than such a body can hold is taken: holds().
+    bool inventoryNow=false;
     // lifeless: the same planet had life never started (ExoplanetLifeless.h): no
     // photosynthesis, no biogenic methane, and rock weathering without roots,
     // soils and microbes at `bareWeathering` of its rate with them (Berner &
@@ -156,8 +179,11 @@ struct Input {
     // Air dissolved in a global magma ocean per unit in the air: escape reaches
     // only the air, the melt gives back what is lost (Nguyen et al. 2026).
     double meltShield=400;
-    double keptShare=unknown;           // calibration only
-    double cloudCover=unknown;          // calibration only: overcast share of a wet planet (Earth ~0.49): impose the kept share of the air
+    double keptShare=unknown;           // calibration only: impose the kept share of the air
+    double cloudCover=unknown;          // overcast share of a planet with an ocean (Earth ~0.49), posed: a drier one keeps less of it
+    std::vector<Companion> companions;  // the other stars of the system (ExoplanetSystem.h)
+    std::vector<Host> host;             // one entry: the body is a moon of this planet
+    double volcanism=unknown;           // posed: outgassing against what the mass and the age give (1)
     // Published one-sigma errors by request key (starTemperatureK, massEarth...):
     // the `uncertainty` option samples them (ExoplanetUncertainty.h). The model
     // itself reads only the values above.
@@ -251,6 +277,13 @@ struct Planet {
     Allows allows;
     double habitablePermille=0;           // liquid-water share of the surface, rough
     double photosynthesisPermille=0;      // oxygenic productivity vs Earth
+    // Several stars, a moon's planet: what the reply says about them.
+    struct Sun { double teffK=0, massSun=0, luminositySun=0; orbits::Body orbit; double fluxEarth=0; bool remnant=false; };
+    std::vector<Sun> suns;                // at the modelled age; one entry for a single star
+    orbits::Room room;                    // the star that limits the orbit
+    bool orbitStable=true;                // false: no such orbit lasts, so the verdict is no life
+    bool moon=false;
+    double lightK=0;                      // the colour temperature of all the starlight together
     bool landPlants=true;                 // false: producers stay in the water (no ozone against the star's UV)
 };
 
@@ -260,6 +293,7 @@ using dmath::log;
 using dmath::pow;
 inline constexpr double sigma=5.670374419e-8, solarK=5772, earthFlux=1361, pi=3.14159265358979323846;
 inline constexpr double earthPa=101325, earthCo2Pa=420e-6*101325, earthAgeGyr=4.57;
+inline constexpr double earthKg=5.972e24, oceanKg=1.39e21, iceSafeK=170;      // colder than the snow line of a young disc ice does not leave (Hayashi 1981, PThPS 70, 35)
 inline constexpr double c2=0.014387769;           // second radiation constant, m K
 inline constexpr double lifeFromGyr=0.7, oxygenicFromGyr=1.5;   // Dodd et al. 2017; Planavsky et al. 2014
 inline double clampd(double x,double lo,double hi) { return std::min(std::max(x,lo),hi); }
@@ -367,7 +401,13 @@ inline constexpr double sunLogXray=27.35;
 // n; past saturation the decline is the power law from saturation down to
 // n; saturated by the scaling but measured below it, t_sat = age n^(1/1.23).
 // That scores worse in leave-one-out (docs/validation.md).
-struct Track { double tsat=0.1, level=1, beta=1.23, today=-1, perBol=0; bool measured=false, limit=false; };
+// `floor`: a star that a close companion keeps spinning never falls below it (orbits::activityFloor).
+struct Track { double tsat=0.1, level=1, beta=1.23, today=-1, perBol=0, floor=0; bool measured=false, limit=false; };
+inline double activityNow(const Track& t,double age) { return std::max(xuvNow(age,t.tsat,t.beta),t.floor); }
+inline double activityTotal(const Track& t,double age) {
+    const double meets=t.floor>0 ? t.tsat*pow(t.floor,-1/t.beta) : 0;
+    return t.floor>0 && age>meets ? xuvTotal(meets,t.tsat,t.beta)+t.floor*(age-meets) : xuvTotal(age,t.tsat,t.beta);
+}
 inline Track activity(const Input& in,double teff,double lum,double mstar,double now) {
     Track t;
     t.tsat=saturation(mstar,in.saturationExponent);
@@ -445,13 +485,29 @@ inline double trackAt(const float (&v)[tracks::nm][tracks::na],double m,double l
     auto at=[&](int mk) { return v[mk][i]+wa*(v[mk][i+1]-v[mk][i]); };
     return at(k)+wm*(at(k+1)-at(k));
 }
+// The rest of the light of a young system: the other stars (their share of the runaway edge and
+// their XUV, in the units of L / a^2) and the glow of a young giant planet on its moon (share of the edge).
+struct OtherStar { double mass=1, lumNow=0, weight=0; Track track; bool remnant=false; };
+struct Others {
+    std::vector<OtherStar> stars;
+    double hostEarth=0, hostRadiusM=0, moonM=0;      // the planet of a moon, 0: none
+    double glowEarth(double ageGyr) const {          // as starlight that would heat as much (S_earth), albedo 0.3
+        return hostEarth>0 ? orbits::heatW(1,0,orbits::glowW(hostEarth,ageGyr),hostRadiusM,moonM)*4/0.7/earthFlux : 0;
+    }
+    bool any() const { return !stars.empty() || hostEarth>0; }
+};
+inline double trackAt(const float (&v)[tracks::nm][tracks::na],double m,double logAge);
+inline double youngLum(double mass,double starAgeGyr,double lumNow,double logAge) {
+    const double logNow=log(std::max(starAgeGyr,0.011)*1e9)/log(10.0);
+    return lumNow*pow(10.0,trackAt(tracks::logL,mass,logAge)-trackAt(tracks::logL,mass,logNow));
+}
 inline Early early(double mstar,double starAgeGyr,double lumNow,double aAU,double e,double massEarth,double radiusEarth,
-                   const Track& xuvTrack,double untilGyr) {
+                   const Track& xuvTrack,double untilGyr,const Others& others={}) {
     Early r;
     const double logNow=log(std::max(starAgeGyr,0.011)*1e9)/log(10.0);
     const double scale=lumNow/pow(10.0,trackAt(tracks::logL,mstar,logNow));
     const double G=6.674e-11, lsun=3.828e26, au=1.495978707e11, ocean=1.39e21, yr=3.15576e7;
-    const double fluxOf=1/(aAU*aAU*std::sqrt(std::max(1-e*e,1e-6)));
+    const double fluxOf=1/(aAU*aAU*std::sqrt(std::max(1-e*e,1e-6))), wide=1/std::sqrt(std::max(1-e*e,1e-6));
     const double rm=radiusEarth*6.371e6, mkg=massEarth*5.9722e24;
     const double logEnd=log(std::max(untilGyr,0.011)*1e9)/log(10.0);
     const double step=0.002;
@@ -459,11 +515,22 @@ inline Early early(double mstar,double starAgeGyr,double lumNow,double aAU,doubl
     bool was=false;
     for (;lt<logEnd;lt+=step) {
         const double L=scale*pow(10.0,trackAt(tracks::logL,mstar,lt+step/2));
-        if (L*fluxOf<=runawayEdge(massEarth,trackAt(tracks::teff,mstar,lt+step/2))) break;
+        const double edge=runawayEdge(massEarth,trackAt(tracks::teff,mstar,lt+step/2));
+        if (!others.any()) { if (L*fluxOf<=edge) break; }
+        else {
+            double share=L*fluxOf/edge+others.glowEarth(pow(10.0,lt+step/2)/1e9)/edge;
+            for (const auto& o : others.stars) {
+                const double l=o.remnant ? o.lumNow : youngLum(o.mass,starAgeGyr,o.lumNow,lt+step/2);
+                share+=l*o.weight*wide/runawayEdge(massEarth,trackAt(tracks::teff,o.mass,lt+step/2));
+            }
+            if (share<=1) break;
+        }
         was=true;
         const double t=pow(10.0,lt), dt=pow(10.0,lt+step)-t, tg=pow(10.0,lt+step/2)/1e9;
-        const double decay=tg<=xuvTrack.tsat ? 1 : pow(tg/xuvTrack.tsat,-xuvTrack.beta);
-        const double fx=1e-3*xuvTrack.level*decay*L*lsun*fluxOf/(4*pi*au*au);
+        const double decay=std::max(tg<=xuvTrack.tsat ? 1 : pow(tg/xuvTrack.tsat,-xuvTrack.beta),xuvTrack.floor);
+        double fx=1e-3*xuvTrack.level*decay*L*lsun*fluxOf/(4*pi*au*au);
+        for (const auto& o : others.stars) if (!o.remnant)
+            fx+=1e-3*activityNow(o.track,tg)*youngLum(o.mass,starAgeGyr,o.lumNow,lt+step/2)*lsun*o.weight*wide/(4*pi*au*au);
         r.capacityOceans+=9*0.15*pi*fx*rm*rm*rm/(G*mkg)*dt*yr/ocean;
         const auto esc=steamEscape(fx,massEarth,radiusEarth);
         r.lostOceans+=9*esc.hydrogen*1.6735e-27*4*pi*rm*rm*dt*yr/ocean;
@@ -480,7 +547,7 @@ inline Early early(double mstar,double starAgeGyr,double lumNow,double aAU,doubl
 // Earth oceans of water a steam air loses between two ages on the main sequence
 // (Gyr): the escape of early() with the star's light lum0 x bright(t).
 template<class Bright>
-inline double steamLost(double lum0,Bright&& bright,double aAU,double e,double massEarth,double radiusEarth,const Track& xuvTrack,double from,double to) {
+inline double steamLost(double lum0,Bright&& bright,double aAU,double e,double massEarth,double radiusEarth,const Track& xuvTrack,double from,double to,const Others& others={}) {
     if (!(to>from)) return 0;
     const double lsun=3.828e26, au=1.495978707e11, ocean=1.39e21, yr=3.15576e7, rm=radiusEarth*6.371e6;
     constexpr int n=200;
@@ -488,7 +555,9 @@ inline double steamLost(double lum0,Bright&& bright,double aAU,double e,double m
     double lost=0;
     for (int i=0;i<n;++i) {
         const double t=from*exp((i+0.5)*step), dt=from*(exp((i+1)*step)-exp(i*step));
-        const double fx=1e-3*xuvTrack.level*xuvNow(t,xuvTrack.tsat,xuvTrack.beta)*lum0*bright(t)*lsun/(4*pi*au*au*aAU*aAU*std::sqrt(std::max(1-e*e,1e-6)));
+        double fx=1e-3*xuvTrack.level*activityNow(xuvTrack,t)*lum0*bright(t)*lsun/(4*pi*au*au*aAU*aAU*std::sqrt(std::max(1-e*e,1e-6)));
+        for (const auto& o : others.stars) if (!o.remnant)
+            fx+=1e-3*activityNow(o.track,t)*o.lumNow*lsun*o.weight/(4*pi*au*au*std::sqrt(std::max(1-e*e,1e-6)));
         lost+=9*steamEscape(fx,massEarth,radiusEarth).hydrogen*1.6735e-27*4*pi*rm*rm*dt*1e9*yr/ocean;
     }
     return lost;
@@ -705,6 +774,7 @@ struct Recorder {
 using solvent::fmt;
 } // namespace detail
 
+inline double value(const Planet& p,const char* key);
 inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=0) {
     // Surface measurements hold at the age they were made: at any other age the
     // air, sea, temperature and albedo are derived like an exoplanet's.
@@ -751,27 +821,161 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // to helium in its core: L(t) = L0 / (1 - 0.625 t / t_ms), which is Gough's
     // (1981) solar law L0 / (1 - 0.4 / 1.4 t / 4.57 Gyr) scaled to the star's
     // lifetime (the young Sun 70 % as bright). Red dwarfs barely change.
+    // The other stars: the same relations, a white dwarf (smaller than 0.03 R_sun) neither ages nor flares.
+    struct Other { Companion c; bool remnant=false; double lifetime=0, lumThen=0; orbits::Body orbit; };
+    std::vector<Other> others;
+    for (Companion c : in.companions) {
+        Other o;
+        if (!known(c.luminositySun) && known(c.radiusSun) && known(c.teffK)) c.luminositySun=c.radiusSun*c.radiusSun*pow(c.teffK/solarK,4.0);
+        if (!known(c.massSun)) c.massSun=known(c.luminositySun) ? (c.luminositySun>0.033 ? pow(c.luminositySun,0.25) : pow(c.luminositySun/0.23,1/2.3)) : 1;
+        if (!known(c.luminositySun)) c.luminositySun=c.massSun>0.43 ? pow(c.massSun,4.0) : 0.23*pow(c.massSun,2.3);
+        // Main-sequence radius ~ M^0.8 where neither the radius nor the temperature is given.
+        if (!known(c.teffK)) c.teffK=solarK*std::sqrt(std::sqrt(c.luminositySun)/(known(c.radiusSun) ? c.radiusSun : pow(c.massSun,0.8)));
+        const double size=std::sqrt(c.luminositySun)*(solarK/c.teffK)*(solarK/c.teffK);
+        o.remnant=size<0.03;
+        o.lifetime=o.remnant ? 1e4 : std::min(10*pow(c.massSun,-2.5),1e4);
+        if (!known(c.eccentricity)) c.eccentricity=0;
+        o.c=c;
+        others.push_back(o);
+    }
     const double lifetime=q.add("mainSequenceGyr",std::min(10*pow(mstar,-2.5),1e4),Source::derived,"Gyr");
     const double age=known(in.atAgeGyr) ? q.add("atAgeGyr",in.atAgeGyr,Source::assumed,"Gyr") : now;
-    const bool giant=age>lifetime;
+    bool giant=age>lifetime;
     auto bright=[&](double t) { return 1/(1-0.625*std::min(t/lifetime,1.0)); };
     if (known(in.atAgeGyr)) {
         lum*=bright(age)/bright(now);
         q.add("luminosityAtAgeSun",lum,Source::derived,"L_sun");
     }
+    for (auto& o : others) {
+        auto at=[&](double t) { return 1/(1-0.625*std::min(t/o.lifetime,1.0)); };
+        o.lumThen=o.c.luminositySun*(known(in.atAgeGyr) && !o.remnant ? at(age)/at(now) : 1);
+    }
     if (otherAge && hadSurface) notes.push_back("Surface measurements are of today: at "+fmt("%.3g",age)+" Gyr the air, sea and temperature are derived.");
     if (giant) notes.push_back("At "+fmt("%.3g",age)+" Gyr the star has used up the hydrogen in its core (main sequence "+
                                fmt("%.3g",lifetime)+" Gyr): it swells into a red giant and scorches or swallows its inner planets.");
-    const double red=q.add("redPermille",1000*redShare(teff)*0.5/redShare(solarK),Source::derived,"permille");
+    q.add("redPermille",0,Source::derived,"permille");      // filled in below, when every star's share is known
 
     // ---- orbit ---------------------------------------------------------------
     double a=in.semiMajorAU, period=in.periodDays;
-    if (!known(a) && known(period)) a=std::cbrt(mstar*(period/365.25)*(period/365.25));
-    if (!known(period) && known(a)) period=365.25*std::sqrt(a*a*a/mstar);
+    double central=mstar;                       // what the planet circles: its star and every star inside its orbit
+    std::vector<orbits::Body> bodies{{mstar}};
+    if (!others.empty()) {
+        // Orbits given by their period need the mass inside them, so the closest first.
+        double inside=mstar;
+        std::vector<std::size_t> order;
+        for (std::size_t i=0;i<others.size();++i) order.push_back(i);
+        auto size=[&](std::size_t i) { const auto& c=others[i].c; return known(c.semiMajorAU) ? c.semiMajorAU : std::cbrt((mstar+c.massSun)*(c.periodDays/365.25)*(c.periodDays/365.25)); };
+        std::stable_sort(order.begin(),order.end(),[&](auto x,auto y) { return size(x)<size(y); });
+        for (auto i : order) {
+            auto& c=others[i].c;
+            if (!known(c.semiMajorAU)) c.semiMajorAU=std::cbrt((inside+c.massSun)*(c.periodDays/365.25)*(c.periodDays/365.25));
+            inside+=c.massSun;
+        }
+        for (const auto& o : others) bodies.push_back({o.c.massSun,o.c.semiMajorAU,o.c.eccentricity});
+        // The stars inside the orbit depend on the orbit: from the period alone, twice is enough.
+        double guess=known(a) ? a : std::cbrt(mstar*(period/365.25)*(period/365.25));
+        for (int i=0;i<2;++i) {
+            auto v=bodies;
+            central=orbits::centralMass(v,guess);
+            if (!known(a)) guess=std::cbrt(central*(period/365.25)*(period/365.25));
+            if (i==1) bodies=v;
+        }
+        orbits::weigh(bodies,guess);
+    }
+    if (!known(a) && known(period)) a=std::cbrt(central*(period/365.25)*(period/365.25));
+    if (!known(period) && known(a)) period=365.25*std::sqrt(a*a*a/central);
     a=pick("semiMajorAU",in.semiMajorAU,a,known(a),1,"AU");
     period=pick("periodDays",in.periodDays,period,known(period),365.25,"d");
-    const double e=pick("eccentricity",in.eccentricity,0,false,0,"");
-    const double flux=q.add("fluxEarth",lum/(a*a)/std::sqrt(1-e*e),Source::derived,"S_earth");
+    const double pulled=others.empty() ? 0 : orbits::forced(bodies,a);
+    const double e=pick("eccentricity",in.eccentricity,pulled,!others.empty(),0,"");
+    // The mean square distance from the common centre takes the first star out of it.
+    double starFlux=others.empty() ? lum/(a*a)/std::sqrt(1-e*e) : lum*bodies[0].weight/std::sqrt(1-e*e);
+    p.suns.push_back({teff,mstar,lum,bodies[0],starFlux,false});
+    for (std::size_t i=0;i<others.size();++i) {
+        const auto& o=others[i];
+        const double f=o.lumThen*bodies[i+1].weight/std::sqrt(1-e*e);
+        p.suns.push_back({o.c.teffK,o.c.massSun,o.lumThen,bodies[i+1],f,o.remnant});
+        starFlux+=f;
+    }
+    // Every star's share of the light, and averages of its colour with it.
+    auto mixed=[&](auto&& of) {
+        if (others.empty()) return of(teff);
+        double s=0;
+        for (const auto& x : p.suns) s+=x.fluxEarth/starFlux*of(x.teffK);
+        return s;
+    };
+    // Edges of the zone: each star's light counts by its own edge, 1 / S = sum of share_i / S_i.
+    auto edgeOf=[&](auto&& of) { return others.empty() ? of(teff) : 1/mixed([&](double t) { return 1/of(t); }); };
+    // The single temperature with the colour of the mixture, for what takes one star.
+    double lightK=teff;
+    if (!others.empty()) {
+        const double visible=mixed([](double t) { return band(380,780,t,false)/bolometric(t); });
+        const double share=mixed([](double t) { return band(565,780,t,false)/bolometric(t); })/visible;
+        double lo=1000, hi=50000;
+        for (int i=0;i<60;++i) { const double m=std::sqrt(lo*hi); (redShare(m)>share ? lo : hi)=m; }
+        lightK=q.add("lightTemperatureK",std::sqrt(lo*hi),Source::derived,"K");
+    }
+    p.lightK=lightK;
+    const double red=1000*redShare(lightK)*0.5/redShare(solarK);
+    for (auto& x : p.quantities) if (std::string(x.key)=="redPermille") x.value=red;
+    if (!others.empty()) {
+        std::vector<double> lums;
+        for (const auto& x : p.suns) lums.push_back(x.luminositySun);
+        const auto swing=orbits::swing(bodies,lums,a,e);
+        q.add("fluxFaintestEarth",swing.low,Source::derived,"S_earth");
+        q.add("fluxBrightestEarth",swing.high,Source::derived,"S_earth");
+        q.add("otherStarsFluxEarth",starFlux-p.suns[0].fluxEarth,Source::derived,"S_earth");
+        p.room=orbits::room(bodies,a,central);
+        q.add("orbitLimitAU",p.room.criticalAU,Source::derived,"AU");
+        q.add("orbitRoom",p.room.ratio,Source::derived,"x");
+        if (p.room.ratio<1-orbits::stabilityDoubt) {
+            p.orbitStable=false;
+            notes.push_back(std::string("No planet could stay here: the other star throws it out. The ")+(p.room.around ? "closest" : "widest")+" lasting orbit is about "+
+                            fmt("%.3g",p.room.criticalAU)+" AU, this one is "+fmt("%.3g",a)+" AU.");
+        } else if (p.room.ratio<1+orbits::stabilityDoubt)
+            notes.push_back("The orbit is within 10 % of the limit of stability ("+fmt("%.3g",p.room.criticalAU)+" AU): whether it lasts depends on resonances this model leaves out.");
+        for (std::size_t i=0;i<others.size();++i) {
+            const auto& o=others[i];
+            if (o.remnant || age<=o.lifetime) continue;
+            // At the tip of the red giant branch a star shines ~2500 times the Sun.
+            if (2500*bodies[i+1].weight>1) giant=true;
+            notes.push_back("At "+fmt("%.3g",age)+" Gyr the star of "+fmt("%.2g",o.c.massSun)+" M_sun has used up the hydrogen in its core: "+
+                            (2500*bodies[i+1].weight>1 ? "as a red giant it scorches the planet too." : "it is too far to scorch the planet, but its light here is that of its last calm years."));
+        }
+        notes.push_back("The orbits are taken to lie in one plane. A star on a strongly tilted orbit would swing the planet's eccentricity and with it the climate.");
+    }
+
+    // ---- moon ----------------------------------------------------------------
+    // The body is a moon: its planet's shadow, light and heat (ExoplanetSystem.h).
+    p.moon=!in.host.empty();
+    double flux=starFlux, planetW=0, moonDays=0, moonE=0, moonM=0, hostR=0, hostMass=0;
+    if (p.moon) {
+        const auto& h=in.host.front();
+        hostMass=q.add("hostMassEarth",h.massEarth,Source::observed,"M_earth");
+        hostR=6.371e6*pick("hostRadiusEarth",h.radiusEarth,orbits::radiusOf(hostMass),true,1,"R_earth");
+        const double pull=orbits::G*(hostMass+(known(in.massEarth) ? in.massEarth : 0))*earthKg;
+        moonM=known(h.distanceKm) ? h.distanceKm*1000 : std::cbrt(pull*pow(h.periodDays*86400/(2*pi),2.0));
+        moonDays=known(h.periodDays) ? h.periodDays : 2*pi*std::sqrt(moonM*moonM*moonM/pull)/86400;
+        q.add("moonDistanceKm",moonM/1000,known(h.distanceKm) ? Source::observed : Source::derived,"km");
+        q.add("moonPeriodDays",moonDays,known(h.periodDays) ? Source::observed : Source::derived,"d");
+        moonE=pick("moonEccentricity",h.eccentricity,0,false,0,"");
+        if (!known(h.eccentricity)) notes.push_back("The eccentricity of the moon's orbit is not given: a circle is assumed, so tides do not heat it. Even 0.005 makes Io the most volcanic body known.");
+        const double hill=orbits::hillM(a,hostMass,central);
+        const double most=q.add("moonFarthestKm",orbits::farthestM(hill,e,moonE,h.retrograde)/1000,Source::derived,"km");
+        const double lean=known(in.tiltDeg) ? in.tiltDeg : 23.44;
+        const double dark=q.add("eclipsePermille",1000*orbits::eclipsed(hostR,moonM,lean),Source::derived,"permille")/1000;
+        const double shine=pick("hostBondAlbedo",h.bondAlbedo,0,false,hostMass>10 ? 0.4 : 0.3,"");
+        const double back=q.add("hostLightEarth",starFlux*orbits::reflected(shine,hostR,moonM),Source::derived,"S_earth");
+        const double inner=known(h.internalWm2) ? h.internalWm2*4*pi*hostR*hostR : orbits::glowW(hostMass,age);
+        planetW=q.add("hostHeatWm2",orbits::heatW(shine,starFlux*earthFlux,inner,hostR,moonM),Source::derived,"W/m2");
+        flux=starFlux*(1-dark)+back;
+        if (moonM/1000>most) {
+            if (moonM/1000>most*(1+orbits::stabilityDoubt)) p.orbitStable=false;
+            notes.push_back("The star pulls the moon away: the farthest lasting orbit round this planet is about "+fmt("%.3g",most)+" km, this one is "+fmt("%.3g",moonM/1000)+" km."+
+                            (p.orbitStable ? " It is within the 10 % this limit is good to." : ""));
+        }
+    }
+    q.add("fluxEarth",flux,Source::derived,"S_earth");
 
     // ---- body ----------------------------------------------------------------
     double mass=in.massEarth, radius=in.radiusEarth;
@@ -794,11 +998,29 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const double g=q.add("gravityG",mass/(radius*radius),Source::derived,"g");
     const double vesc=q.add("escapeKmS",11.186*std::sqrt(mass/radius),Source::derived,"km/s");
     q.add("densityEarth",mass/(radius*radius*radius),Source::derived,"rho_earth");
+    double tideW=0;      // heat of a moon's tides through its surface, W/m2
+    if (p.moon) {
+        const auto& h=in.host.front();
+        const double nearest=q.add("moonNearestKm",std::max(orbits::rocheM(hostMass,mass,radius*6.371e6),hostR)/1000,Source::derived,"km");
+        if (moonM*(1-moonE)/1000<nearest) {
+            p.orbitStable=false;
+            notes.push_back("Too close: inside "+fmt("%.3g",nearest)+" km the planet's tides would pull the moon apart into a ring.");
+        }
+        if (mass>hostMass/10) notes.push_back("The moon has over a tenth of its planet's mass: the two would circle each other as a double planet, which this model treats only roughly.");
+        const double life=q.add("moonLifeGyr",std::min(orbits::lifeGyr(hostMass,hostR,mass,value(p,"moonFarthestKm")*1000),1e6),Source::derived,"Gyr");
+        if (life<age) notes.push_back("Tides would have moved this moon away or down into its planet within "+fmt("%.2g",life)+" Gyr, less than its age: such a moon must be younger, or its planet less yielding than assumed (Q / k2 = "+
+                                      (hostMass>10 ? "2e5" : "330")+", known to a factor of ten).");
+        if (h.retrograde) notes.push_back("The moon circles against its planet's spin: it was captured, and tides bring it down.");
+        const auto t=tide::equilibrium({mass*5.9722e24,radius*6.371e6,moonDays*86400,moonE});
+        if (t.stable && moonE>0) tideW=t.fluxW;
+    }
+    const double innerW=planetW+tideW;     // what warms a moon besides starlight
     // Water by mass: only where the density needs it, that is where even rock
     // without iron is too small (ExoplanetInterior.h); half at most, as in the ices
     // a planet can gather. A radius over 30 % above rock is a hydrogen envelope.
     const double excess=radius/rock-1;
-    const double waterFraction=q.add("waterMassPermille",1000*std::min(interior::neededWater(mass,radius),0.5),Source::derived,"permille");
+    const double lightness=q.add("waterMassPermille",1000*std::min(interior::neededWater(mass,radius),0.5),Source::derived,"permille");
+    const double waterFraction=in.inventoryNow && known(in.waterOceans) ? 0 : lightness;       // what of it is taken for water
     const double waterAllowed=q.add("waterMassAllowedPermille",1000*std::min(interior::shareAt(mass,radius,interior::earthIron),0.5),Source::derived,"permille");
     const bool envelope=excess>0.30 && !hycean;
     p.surface=envelope ? "envelope" : hycean ? "hycean" : waterFraction>2 ? "water-world" : "rocky";
@@ -806,6 +1028,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         "The spectra also fit a gas-rich envelope with no surface (the default reply).");
     if (envelope) notes.push_back("The radius is "+fmt("%.0f",excess*100)+
         " % above an Earth-like rock of this mass: a hydrogen-helium envelope, no solid or liquid surface to live on.");
+    else if (lightness>2 && waterFraction==0) notes.push_back("The radius is "+fmt("%.0f",excess*100)+" % above an Earth-like rock, which usually means much water. Here the water is given, so the planet is taken for a light dry rock where it is little.");
     else if (waterFraction>2) notes.push_back("The radius is "+fmt("%.0f",excess*100)+
         " % above an Earth-like rock: about "+fmt("%.0f",waterFraction/10)+" % water by mass, a global ocean over high-pressure ice.");
     else if (waterAllowed>2 && !hycean) notes.push_back("The radius is "+fmt("%.1f",excess*100)+" % above an Earth-like rock: "+fmt("%.2g",waterAllowed/10)+
@@ -817,17 +1040,47 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // subtropics put the runaway ~10 % further in (Leconte et al. 2013; Wolf &
     // Toon 2015); the column's own Simpson-Nakajima limit lands within 7 % of
     // the 1D edge (docs/validation.md), so no factor is added here.
-    const double inner=q.add("runawayFluxEarth",runawayEdge(mass,teff),Source::derived,"S_earth");
-    const double outer=q.add("maxGreenhouseFluxEarth",seff(maxGreenhouse,teff),Source::derived,"S_earth");
-    const Zone zone{inner,outer,q.add("recentVenusFluxEarth",seff(recentVenus,teff),Source::derived,"S_earth"),
-                    q.add("earlyMarsFluxEarth",seff(earlyMars,teff),Source::derived,"S_earth")};
+    const double inner=q.add("runawayFluxEarth",edgeOf([&](double t) { return detail::runawayEdge(mass,t); }),Source::derived,"S_earth");
+    const double outer=q.add("maxGreenhouseFluxEarth",edgeOf([](double t) { return seff(maxGreenhouse,t); }),Source::derived,"S_earth");
+    const Zone zone{inner,outer,q.add("recentVenusFluxEarth",edgeOf([](double t) { return seff(recentVenus,t); }),Source::derived,"S_earth"),
+                    q.add("earlyMarsFluxEarth",edgeOf([](double t) { return seff(earlyMars,t); }),Source::derived,"S_earth")};
     q.add("zonePermille",1000*(inner-flux)/(inner-outer),Source::derived,"permille");
     if (teff<2600 || teff>7200) notes.push_back("Star outside 2600-7200 K: habitable-zone edges extrapolated at the nearest end.");
 
     // ---- XUV history and the cosmic shoreline -----------------------------------
     // Measured X-ray: the star's own activity track (its saturation time, or
     // its saturated level if it is still saturated), else the mass scaling.
-    const Track track=activity(in,teff,lumNow,mstar,now);
+    Track track=activity(in,teff,lumNow,mstar,now);
+    // Stars that turn once an orbit in a close pair stay active for good.
+    Others company;
+    if (!others.empty()) {
+        std::size_t close=0;
+        for (std::size_t i=1;i<bodies.size();++i) if (bodies[i].inner && (close==0 || bodies[i].a<bodies[close].a)) close=i;
+        double spun=close ? orbits::periodDays(bodies[close].a,mstar+bodies[close].mass) : 0;
+        if (spun>orbits::synchronousDays) spun=0;
+        if (spun>0) {
+            track.floor=orbits::activityFloor(mstar,spun);
+            notes.push_back("The two close stars turn once in "+fmt("%.3g",spun)+" days, held by tides: they never calm down, so the planet's air faces their X-rays for all its life.");
+        }
+        for (std::size_t i=0;i<others.size();++i) {
+            Input star;
+            star.saturationExponent=in.saturationExponent;
+            OtherStar o{others[i].c.massSun,others[i].c.luminositySun,bodies[i+1].weight,activity(star,others[i].c.teffK,others[i].c.luminositySun,others[i].c.massSun,now),others[i].remnant};
+            if (spun>0 && i+1==close) o.track.floor=orbits::activityFloor(o.mass,spun);
+            company.stars.push_back(o);
+        }
+    }
+    if (p.moon) { company.hostEarth=hostMass; company.hostRadiusM=hostR; company.moonM=moonM; }
+    // The first star's place in the light, 1 / a^2 when it is alone.
+    const double ownPlace=others.empty() ? 1/(a*a) : bodies[0].weight;
+    // XUV of all the other stars, in L_sun / AU^2 of saturated output: over their life or at an age.
+    auto restXuv=[&](double t,bool total,bool today) {
+        double s=0;
+        for (std::size_t i=0;i<others.size();++i) if (!others[i].remnant)
+            s+=(today ? others[i].c.luminositySun : others[i].lumThen)*bodies[i+1].weight*(total ? activityTotal(company.stars[i].track,t) : activityNow(company.stars[i].track,t));
+        return s;
+    };
+    auto place=[&](double l) { return others.empty() ? l/(a*a) : l*ownPlace; };
     if (track.measured) q.add("xuvTodayPerBolPpm",1e6*track.perBol,Source::observed,"ppm");
     if (track.limit) notes.push_back("The star's X-ray luminosity is only an upper limit: today's XUV is the lower of the mass scaling and the limit.");
     const double tsat=track.tsat;
@@ -835,10 +1088,10 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const Source xuvSource=track.measured ? Source::observed : Source::derived;
     q.add("saturationGyr",tsat,Source::derived,"Gyr");
     q.add("xuvDeclineIndex",track.beta,in.xrayHistory ? xuvSource : Source::derived,"");
-    const double xuv=q.add("xuvTotalEarth",lum/(a*a)*track.level*xuvTotal(age,tsat,track.beta)/earthXuv,Source::derived,"x_earth");
+    const double xuv=q.add("xuvTotalEarth",place(lum)*track.level*activityTotal(track,age)/earthXuv+restXuv(age,true,false)/earthXuv,Source::derived,"x_earth");
     // Today's output is measured only at the star's present age.
-    const double nowLevel=track.today>=0 && age==now ? track.today : track.level*xuvNow(age,tsat,track.beta);
-    const double xuvNowRel=q.add("xuvNowEarth",lum/(a*a)*nowLevel/xuvNow(earthAgeGyr,saturation(1)),
+    const double nowLevel=track.today>=0 && age==now ? track.today : track.level*activityNow(track,age);
+    const double xuvNowRel=q.add("xuvNowEarth",place(lum)*nowLevel/xuvNow(earthAgeGyr,saturation(1))+restXuv(age,false,false)/xuvNow(earthAgeGyr,saturation(1)),
                                  track.measured && age==now ? Source::observed : Source::derived,"x_earth");
     // Shoreline: r = 2.82 (v_esc / v_earth)^3.25 / XUV dose, fitted on the bodies
     // whose air is known (ExoplanetShoreline.h): the JWST bare rocks below it,
@@ -856,7 +1109,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         const double stock=(known(in.volatilesPermille) ? in.volatilesPermille/1000 : 1)*g*g, whole=stock*(earthPa+90e5/100);
         if (measured.pressurePa<0.5*stock*earthPa) {
             const double share=std::max(measured.pressurePa,1e-3)/whole*keep(in.shorelineScale);
-            const double doseNow=lumNow/(a*a)*track.level*xuvTotal(now,tsat,track.beta)/earthXuv;
+            const double doseNow=place(lumNow)*track.level*activityTotal(track,now)/earthXuv+restXuv(now,true,true)/earthXuv;
             pinned=std::sqrt(std::sqrt(share/(1-share)))/(in.shorelineScale*vp/doseNow);
         }
     }
@@ -866,11 +1119,23 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // dissolved: escape only reaches the thin share in the air, so the same
     // XUV dose strips (1 + meltShield) times less of the inventory: the cosmic
     // "sandbar" of Nguyen et al. (2026), where 55 Cnc e and TOI-561 b have air.
-    const double meltK=q.add("meltEquilibriumK",std::sqrt(std::sqrt(flux*earthFlux/(4*sigma))),Source::derived,"K");
+    const double meltK=q.add("meltEquilibriumK",std::sqrt(std::sqrt((flux*earthFlux+4*innerW)/(4*sigma))),Source::derived,"K");
     const bool magma=meltK>=solidusK;
     q.add("magmaOcean",magma,Source::derived,"");
     const double shield=magma ? 1+in.meltShield : 1;
-    const double kept=in.retained ? 1 : known(in.keptShare) ? in.keptShare : keep(shield*shore/1000)/keep(in.shorelineScale);
+    double kept=in.retained ? 1 : known(in.keptShare) ? in.keptShare : keep(shield*shore/1000)/keep(in.shorelineScale);
+    // What a body can have today: of the air a hundred times the Earth's share, as much as the shoreline leaves; the water
+    // that escape leaves of a thousand oceans, where ice is safe from the star all of it, never more than half of its mass
+    // (as in the ices a planet can gather). Next to nothing counts as nothing.
+    double heldAir=1e5, heldWater=1000;
+    if (in.inventoryNow) {
+        const double teq=std::sqrt(std::sqrt(flux*earthFlux*0.7/(4*sigma))), index=xuv*radius*radius*radius/(mass*mass);
+        heldAir*=std::min(1.0,kept); if (heldAir<10) heldAir=0;
+        if (teq>=iceSafeK && !in.retained) heldWater*=exp(std::min(0.0,-0.4*(index-1)));
+        heldWater=std::min(heldWater,0.5*mass*earthKg/oceanKg); if (heldWater<1e-6) heldWater=0;
+        kept=1;
+        q.add("volatilesHeldPermille",heldAir,Source::derived,"permille"); q.add("waterHeldOceans",heldWater,Source::derived,"oceans");
+    }
     if (in.retained && known(in.pressurePa) && !hycean) notes.push_back("The surface pressure is given ("+fmt("%.3g",in.pressurePa)+
         " Pa), so assuming that the air was retained changes nothing in it. Leave the pressure out to try that.");
     if (magma && !in.retained) notes.push_back("Hot enough for a global magma ocean ("+fmt("%.0f",meltK)+" K with the heat spread round the planet): "
@@ -879,10 +1144,10 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // ---- spin ----------------------------------------------------------------
     // Gladman et al. (1996): t = w a^6 I Q / (3 G M*^2 k2 R^5), I = 0.33 m R^2,
     // Q = 100, k2 = 0.3, initial day 12 h.
-    int locked=in.locked;
+    int locked=p.moon ? 0 : in.locked;       // a moon keeps its face to its planet: the star still rises and sets
     if (locked<0 && !known(in.rotationHours)) {
         const double G=6.674e-11, au=1.495978707e11, me=5.972e24, re=6.371e6, ms=1.989e30;
-        const double A=a*au, m=mass*me, R=radius*re, M=mstar*ms, w=2*pi/(12*3600.0);
+        const double A=a*au, m=mass*me, R=radius*re, M=central*ms, w=2*pi/(12*3600.0);
         const double A3=A*A*A;
         const double t=w*A3*A3*0.33*m*R*R*100/(3*G*M*M*0.3*R*R*R*R*R)/3.15576e16;   // Gyr
         q.add("lockingGyr",std::min(t,1e6),Source::derived,"Gyr");
@@ -891,24 +1156,28 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     if (locked<0) locked=0;
     p.env.locked=locked;
     q.add("locked",locked,in.locked>=0 ? Source::observed : known(in.rotationHours) ? Source::observed : Source::derived,"");
-    p.dayHours=locked ? period*24 : pick("dayHours",in.rotationHours,0,false,24,"h");
+    // Noon to noon on a moon: its orbit against the planet's year.
+    const double moonDay=p.moon ? 24*moonDays/std::max(std::fabs(1-(in.host.front().retrograde ? -1 : 1)*moonDays/period),1e-3) : 0;
+    p.dayHours=locked ? period*24 : pick("dayHours",in.rotationHours,moonDay,p.moon,24,"h");
     if (locked) q.add("dayHours",p.dayHours,Source::derived,"h");
     p.tiltTenths=10*(locked ? q.add("tiltDeg",0,Source::derived,"deg") : pick("tiltDeg",in.tiltDeg,0,false,23.44,"deg"));
     if (locked) notes.push_back(envelope ? "Tidally locked: one side always faces the star." : "Tidally locked: one side always faces the star, any life at the surface would sit in the day-side ring.");
-    else if (!known(in.tiltDeg)) notes.push_back("Axial tilt unknown: assumed Earth's 23.4 degrees.");
+    else if (!known(in.tiltDeg)) notes.push_back(p.moon ? "The tilt of the moon's orbit to its planet's year is unknown: 23.4 degrees assumed, for its seasons and its eclipses." : "Axial tilt unknown: assumed Earth's 23.4 degrees.");
+    if (locked && others.size() && starFlux-p.suns[0].fluxEarth>0.001*starFlux) notes.push_back(bodies[1].inner ? "Two suns swing about the point overhead: the ring of dusk moves with them." :
+        "The other star also rises over the night side: with "+fmt("%.2g",(starFlux-p.suns[0].fluxEarth)/starFlux*100)+" % of the light. The day and night of this reply count it as spread evenly.");
 
     // ---- water ---------------------------------------------------------------
     // Energy-limited escape lost ~ XUV R^3 / M^2. 0.4 per unit leaves Mars ~15 %
     // of its water. Never more than the planet started with.
     const double w0=known(in.waterOceans) ? in.waterOceans : 1;
     const double lossIndex=xuv*radius*radius*radius/(mass*mass);
-    double water=in.retained ? w0 : w0*exp(std::min(0.0,-0.4*(lossIndex-1)));
+    double water=in.retained ? w0 : in.inventoryNow ? std::min(w0,heldWater) : w0*exp(std::min(0.0,-0.4*(lossIndex-1)));
     // The star's bright youth (early() above): water lost while the planet sat above the runaway
     // edge. Reported always; with youngWaterLoss the planet keeps the lower of the two estimates
     // (they count the same early XUV).
     Early young;
-    if (!in.retained && !envelope) {
-        young=early(mstar,now,lumNow,a,e,mass,radius,track,age);
+    if (!in.retained && !in.inventoryNow && !envelope) {
+        young=early(mstar,now,lumNow,others.empty() ? a : 1/std::sqrt(ownPlace),e,mass,radius,track,age,company);
         if (young.runawayMyr>0 && !young.still) {
             q.add("youngRunawayMyr",young.runawayMyr,Source::derived,"Myr");
             q.add("youngWaterLossOceans",young.lostOceans,Source::derived,"oceans");
@@ -930,15 +1199,19 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
 
     // ---- atmosphere ----------------------------------------------------------
     // Inventory per unit mass like Earth's: column ~ M / R^2, pressure ~ g^2.
-    const double volatiles=known(in.volatilesPermille) ? in.volatilesPermille/1000 : 1;
+    const double volatiles=std::min(known(in.volatilesPermille) ? in.volatilesPermille : 1000,in.inventoryNow ? heldAir : 1e9)/1000;
     const double background=earthPa*(1-420e-6)*g*g*volatiles*kept;
     const bool fixedAlbedo=known(in.bondAlbedo);
     // Water on the surface, 0..1 (1 = Earth's or more).
-    double ocean=known(in.oceanPermille) ? in.oceanPermille/1000 : 1-exp(-1.238*water*g);
+    // Of a small body the same water covers more, and its hollows are not deeper for ever.
+    double ocean=known(in.oceanPermille) ? in.oceanPermille/1000 : 1-exp(-1.238*water*(in.inventoryNow ? std::max(g,0.35)/(radius*radius) : g));
     if (envelope) ocean=0;
     const double wetMax=std::sqrt(clampd(ocean/0.71,0,1));
-    const double outgassing=mass*pow(age/earthAgeGyr,-0.5);   // radiogenic heat fades
+    const double fire=known(in.volcanism) ? q.add("volcanismEarth",in.volcanism,Source::assumed,"x") : 1;
+    const double outgassing=mass*pow(age/earthAgeGyr,-0.5)*fire;   // radiogenic heat fades
     const double carbonMax=90e5*g*g*volatiles*kept;           // Earth's crustal carbon as CO2, ~90 bar
+    // Where nothing weathers the rock that carbon is in the air, unless the air is given as it is today: then no more than half as much again.
+    const double carbonLoose=in.inventoryNow ? std::min(carbonMax,0.5*background) : carbonMax;
     const double iceGain=iceAlbedo(red/1000);
     const double ch4=methanePpm*1e-6*(background+earthCo2Pa)+
                      (known(in.methanePpm) ? clampd(in.methanePpm*1e-6,0,0.999)*(known(in.pressurePa) ? in.pressurePa : background+earthCo2Pa) : 0);
@@ -948,7 +1221,12 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // on Earth in proportion to the water, and the outgoing longwave radiation
     // of the radiative-convective profile under those clouds.
     const double rest=known(in.surfaceAlbedo) ? in.surfaceAlbedo : groundAlbedo();
-    const auto star=column::starBands(teff);
+    auto star=column::starBands(teff);
+    if (!others.empty()) for (std::size_t b=0;b<star.w.size();++b) star.w[b]=0;
+    if (!others.empty()) for (const auto& x : p.suns) {
+        const auto w=column::starBands(x.teffK);
+        for (std::size_t b=0;b<star.w.size();++b) star.w[b]+=x.fluxEarth/starFlux*w.w[b];
+    }
     const double cover=known(in.cloudCover) ? in.cloudCover : locked ? lockedCover(flux*1361) : earthShortwave().cover;
     // Oxygen shapes the ozone of the shortwave: measured, or this model's own
     // from the previous pass (derive() below).
@@ -968,11 +1246,11 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         if (fixedAlbedo) return in.bondAlbedo;
         column::Air air=airAt(t,c,w,bg);
         const double ground=rest+iceGain*w*ice(locked ? t+15 : t), ox=ozone(oxygenShare);
-        const auto r=column::reflect(air,ox,ground,teff,star);
+        const auto r=column::reflect(air,ox,ground,lightK,star);
         // No cloud feedback: what the cloud adds is taken at Earth's 288 K, so
         // only the star, the air and the ground change it, not the warming.
         air.surfaceK=288.15;
-        const auto k=column::reflect(air,ox,ground,teff,star);
+        const auto k=column::reflect(air,ox,ground,lightK,star);
         return r.clear+std::min(cover*w,1.0)*((deck ? k.thick : k.overcast)-k.clear);
     };
     const double acidDeck=known(in.acidClouds) && in.acidClouds>=0.5 ? 1 : 0;
@@ -981,7 +1259,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     auto asrAt=[&](double t,double c,double w,double bg) { return flux*earthFlux/4*(1-albedoAt(t,c,w,bg)); };
     // Absorbed minus emitted at surface temperature t (> 0: the planet warms).
     auto net=[&](double t,double c,double w,double bg,double* tau=nullptr) {
-        const double asr=asrAt(t,c,w,bg);
+        const double asr=asrAt(t,c,w,bg)+innerW;
         column::Air air=airAt(t,c,w,bg);
         air.acidDeck=acidDeck; air.vapourPpm=vapourPpm;
         // A haze clear in the infrared re-emits half of what it absorbs to space.
@@ -1061,7 +1339,10 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     }
     // The runaway edges are for N2-H2O air; under a posed hydrogen layer the
     // column itself says whether the ocean stays below boiling.
-    if (wetPlanet && flux>runawayEdge && !hycean) runaway=true;
+    // Heat that is not starlight fills the same limit: counted as the sunlight that would be absorbed as much.
+    const double heatFlux=innerW>0 ? innerW*4/earthFlux/(1-(wetPlanet ? albedoWith(300,earthCo2Pa,std::max(wetMax,0.05),background,cover,locked) : 0.3)) : 0;
+    if (p.moon) q.add("heatAsFluxEarth",heatFlux,Source::derived,"S_earth");
+    if (wetPlanet && flux+heatFlux>runawayEdge && !hycean) runaway=true;
     double wet=0;
     const char* regime="thermostat";
     bool collapsed=false;    // CO2 frozen out on the ground
@@ -1069,7 +1350,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         regime="runaway";
         // The ocean boils off, hydrogen escapes, carbon stays in the air (Venus).
         ocean=0;
-        co2=known(in.carbonDioxidePpm) ? co2 : carbonMax;
+        co2=known(in.carbonDioxidePpm) ? co2 : wetPlanet ? carbonMax : carbonLoose;      // the steam of a sea bakes the carbon out of the rock
         pressure=known(in.pressurePa) ? in.pressurePa : background+co2;
         bg=std::max(pressure-co2-ch4,0.0);
         wet=0;
@@ -1077,7 +1358,9 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     };
     if (runaway) {
         boilOff();
-        notes.push_back("Flux "+fmt("%.2f",flux)+" S_earth is above the runaway-greenhouse edge "+fmt("%.2f",runawayEdge)+
+        if (flux<=runawayEdge) notes.push_back("Starlight alone ("+fmt("%.2f",flux)+" S_earth) would leave the oceans, but the heat of the planet and of the tides, "+fmt("%.3g",innerW)+
+                        " W/m2, takes the moon over the runaway-greenhouse edge "+fmt("%.2f",runawayEdge)+": they boil away.");
+        else notes.push_back("Flux "+fmt("%.2f",flux)+" S_earth is above the runaway-greenhouse edge "+fmt("%.2f",runawayEdge)+
                         ": the oceans boil away and the carbon stays in the air, as on Venus.");
     } else if (known(in.pressurePa)) {
         regime="measured";
@@ -1101,8 +1384,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         // ramp between them (0.3-0.6 Earth masses) is an assumption.
         // Without water nothing weathered it in the first place: all of it.
         const double recycling=clampd((mass-0.3)/0.3,0,1);
-        const double degassed=recycling*50e5*2*std::sqrt(earthAgeGyr*age)*g*g*volatiles*kept;
-        const double frozen=std::max(carbonMax/(1+99*clampd(water/0.01,0,1)),std::min(degassed,carbonMax));
+        const double degassed=recycling*50e5*2*std::sqrt(earthAgeGyr*age)*g*g*volatiles*kept*fire;
+        const double frozen=std::min(carbonLoose,std::max(carbonMax/(1+99*clampd(water/0.01,0,1)),std::min(degassed,carbonMax)));
         const double cap=std::min(carbonMax,8e5);   // ~8 bar: beyond it CO2 condenses (max greenhouse)
         auto wetAt=[&](double c) { return background+c>waterTriplePa ? wetMax : 0; };
         const double rooted=in.lifeless ? in.bareWeathering : 1;
@@ -1124,7 +1407,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
             double tau=0;
             net(T,co2,wetAt(co2),background,&tau);
             const bool cold=T+offset(T,tau,asrAt(T,co2,wetAt(co2),background),background+co2)<276;
-            if (wetMax==0 || flux<outer || cold) {
+            if (wetMax==0 || flux+heatFlux<outer || cold) {
                 // 2. Too cold to weather. If the CO2 a frozen planet keeps would
                 //    thaw it, it hovers at the thaw edge (snowball cycles, Menou
                 //    2015); otherwise it stays frozen with that CO2. The edge is
@@ -1138,13 +1421,13 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                     (net(edge,c,w,background)>0 ? chi : clo)=mid;
                 }
                 const double needed=exp((clo+chi)/2);
-                if (wetMax>0 && flux>=outer && needed<std::min(frozen,cap)*0.999) {
+                if (wetMax>0 && flux+heatFlux>=outer && needed<std::min(frozen,cap)*0.999) {
                     T=edge;
                     co2=needed;
                     regime="snowball-edge";
                     notes.push_back("Weathering is too weak for this light: the planet hovers at the edge of a snowball, thawing only in its warmest belt.");
                 } else {
-                    if (wetMax>0 && flux<outer) notes.push_back("Flux "+fmt("%.2f",flux)+" S_earth is beyond the maximum-greenhouse edge "+
+                    if (wetMax>0 && flux+heatFlux<outer) notes.push_back("Flux "+fmt("%.2f",flux)+" S_earth is beyond the maximum-greenhouse edge "+
                         fmt("%.2f",outer)+": even a thick CO2 air cannot keep water liquid.");
                     co2=clampd(frozen,1e-3,cap);
                     regime="frozen";
@@ -1196,18 +1479,18 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // Above the runaway edge the sea is steam and its hydrogen leaves: from the
     // age the planet crossed the edge (from the start where it always was above it)
     // the escape of early() runs on. Vapour measured in the air says what is left.
-    if (runaway && !envelope && !in.retained && !magma) {
+    if (runaway && !envelope && !in.retained && !in.inventoryNow && !magma) {
         double left=water;
         if (known(in.waterVapourPpm)) {
             const double rm=radius*6.371e6, xc=pressure>0 ? clampd(co2/pressure,0,1) : 0;
             left=pressure/(9.80665*g)*in.waterVapourPpm*1e-6*18.015/(44.01*xc+28.013*(1-xc))*4*pi*rm*rm/1.39e21;
         } else if (young.still) left=std::max(0.0,(waterFraction>2 ? water : w0)-young.lostOceans);
         else {
-            const double limit=std::min(runawayEdge,flux);
-            auto above=[&](double t) { return flux*bright(t)/bright(age)>=limit; };
+            const double limit=std::min(runawayEdge,flux+heatFlux);
+            auto above=[&](double t) { return flux*bright(t)/bright(age)+heatFlux>=limit; };
             double lo=0.01, hi=age;
             if (above(lo)) hi=lo; else for (int i=0;i<40;++i) { const double m=(lo+hi)/2; (above(m) ? hi : lo)=m; }
-            left=std::max(0.0,water-steamLost(lum/bright(age),bright,a,e,mass,radius,track,hi,age));
+            left=std::max(0.0,water-steamLost(lum/bright(age),bright,others.empty() ? a : 1/std::sqrt(ownPlace),e,mass,radius,track,hi,age,company));
         }
         water=std::min(water,left);
         for (auto& x : p.quantities) if (std::string(x.key)=="waterOceans") { x.value=water; x.source=known(in.waterVapourPpm) ? Source::observed : Source::derived; }
@@ -1291,7 +1574,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     q.add("oceanPermille",1000*ocean,known(in.oceanPermille) ? Source::observed : Source::derived,"permille");
     const double edge=clampd(in.photosynthesisEdgeNm,600,1100);
     // A longer edge needs more photons per O2: 8 photons at 700 nm, ~edge/700 times more beyond.
-    const double photons=q.add("photonsEarth",flux*parPhotons(teff,edge)*std::min(1.0,750/edge),Source::derived,"x_earth");
+    const double photons=q.add("photonsEarth",flux*mixed([&](double t) { return parPhotons(t,edge); })*std::min(1.0,750/edge),Source::derived,"x_earth");
     // Producers live in the thawed belt, between the mean and the warmest temperature.
     const double tc=(std::max(T,std::min(hottest,273.15))+hottest)/2-273.15;
     const double warm=warmth(tc)/warmth((288.15+303.15)/2-273.15);    // Earth's belt is 1
@@ -1344,7 +1627,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                         "an Earth-like ozone layer loses about "+fmt("%.0f",loss/10)+" % in 5 years ("+fmt("%.0f",100*(1-pow(0.6,dose)))+" % with weaker protons), "
                         "letting more ultraviolet reach the ground.");
     }
-    const double spin=locked ? period*24 : known(in.rotationHours) ? in.rotationHours : 24;
+    const double spin=p.moon ? p.dayHours : locked ? period*24 : known(in.rotationHours) ? in.rotationHours : 24;
     const double magnetic=pick("magneticPermille",in.magneticPermille,
         clampd(1000*std::sqrt(mass)*std::min(1.0,pow(24/std::max(spin,1.0),0.2)),0,5000),true,1000,"permille");
 
@@ -1355,6 +1638,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // The oxygen counts photosynthesis that began as early as on Earth.
     const bool oxygenated=p.allows.photosynthesis && age>=oxygenicFromGyr && o2Pa>limits::largeAnimalO2Pa;
     p.allows.animals=oxygenated && p.allows.animalAir;
+    if (!p.orbitStable) p.allows={};
     // What besides oxygen keeps large animals out.
     std::string unfit;
     if (p.allows.life && co2>limits::animalCo2Pa) unfit+=" The "+fmt("%.3g",co2/1000)+" kPa of CO2 in the air would kill large animals (fish die at 3-5 kPa).";
@@ -1400,11 +1684,13 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // (Segura et al. 2003). A cool star's photosphere makes little UV-B
     // (280-315 nm) to begin with (Rugheimer et al. 2015), so its land can
     // green without ozone.
-    const double uvb=flux*band(280,315,teff,false)/bolometric(teff)/(band(280,315,solarK,false)/bolometric(solarK));
+    const double uvb=flux*mixed([](double t) { return band(280,315,t,false)/bolometric(t); })/(band(280,315,solarK,false)/bolometric(solarK));
     q.add("uvbEarthTop",uvb,Source::derived,"x_earth");
     p.landPlants=o2>=0.002 || uvb<0.1;
     if (p.stage>=Stage::plants && !p.landPlants)
         notes.push_back("No ozone layer yet against the star's ultraviolet: producers could live in water only, the land would stay bare or crusted with microbes.");
+
+    if (!p.orbitStable) { p.stage=Stage::none; p.habitablePermille=0; }
 
     // Life itself needs time: Earth's oldest traces are ~0.7-0.8 Gyr after it formed.
     if (age<lifeFromGyr && p.stage>Stage::none) {
@@ -1443,12 +1729,12 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     auto& bio=p.biochemistry;
     // Photon-count Wien peak (3670 um K); past ~1100 nm water vapour absorbs and
     // photons are too weak to drive water splitting (Kiang et al. 2007).
-    bio.pigmentPeakNm=clampd(3.6697e6/teff,350,1100);
+    bio.pigmentPeakNm=clampd(3.6697e6/lightK,350,1100);
     {
         // The light at the ground: the star through this air (ozone from its oxygen,
         // water vapour from its warmth and seas), as land plants would get it.
         pigment::Light l;
-        l.starK=teff; l.pressurePa=pressure; l.gravityG=g; l.oxygen=o2; l.temperatureC=T-273.15;
+        l.starK=lightK; l.pressurePa=pressure; l.gravityG=g; l.oxygen=o2; l.temperatureC=T-273.15;
         l.ocean=ocean; l.flux=flux; l.edgeNm=edge;
         bio.leaf=pigment::of(l);
     }
@@ -1506,6 +1792,23 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     why.push_back({"star","A "+fmt("%.0f",teff)+" K star of "+fmt("%.2f",mstar)+" M_sun at "+fmt("%.3g",age)+" Gyr: "+fmt("%.3g",lum)+
         " L_sun (it brightens over its "+fmt("%.3g",lifetime)+" Gyr on the main sequence); "+
         fmt("%.0f",red/10)+" % of its visible light is red (the Sun gives 50 %).",{ref::kippenhahn,ref::gough81}});
+    if (!others.empty()) {
+        std::string t=std::to_string(p.suns.size())+" stars light the planet:";
+        for (const auto& x : p.suns) t+=" "+fmt("%.0f",x.teffK)+" K, "+fmt("%.3g",x.luminositySun)+" L_sun"+(x.remnant ? " (a white dwarf)" : "")+", "+fmt("%.3g",x.fluxEarth)+" of Earth's sunlight;";
+        t.back()='.';
+        t+=std::string(" It circles ")+(bodies.size()>1 && std::any_of(bodies.begin()+1,bodies.end(),[](const auto& b) { return b.inner; }) ? "them together" : "one of them")+
+           ". The light goes from "+fmt("%.3g",got("fluxFaintestEarth"))+" to "+fmt("%.3g",got("fluxBrightestEarth"))+" as the stars and the planet move. The "+
+           (p.room.around ? "closest" : "widest")+" orbit that lasts is about "+fmt("%.3g",p.room.criticalAU)+" AU, the planet is at "+fmt("%.3g",a)+" AU: "+
+           (p.room.ratio<1-orbits::stabilityDoubt ? "it would be thrown out." : p.room.ratio<1+orbits::stabilityDoubt ? "at the edge of what lasts." : "it lasts.");
+        why.push_back({"stars",t,{orbits::ref::holman99,orbits::ref::haghighipour13,orbits::ref::heppenheimer78,orbits::ref::moriwaki04}});
+    }
+    if (p.moon) {
+        auto km=[](double x) { return x>=1e6 ? fmt("%.3g",x/1e6)+" million" : fmt("%.0f",x>=1e4 ? std::round(x/1e3)*1e3 : x); };
+        why.push_back({"moon","A moon "+km(moonM/1000)+" km from a planet of "+fmt("%.3g",hostMass)+" M_earth, once round in "+fmt("%.3g",moonDays)+" days. It can stay between "+
+            km(got("moonNearestKm"))+" km (torn apart) and "+km(got("moonFarthestKm"))+" km (taken by the star). The planet's shadow takes "+fmt("%.2g",got("eclipsePermille")/10)+
+            " % of its starlight, the planet's reflected light gives "+fmt("%.2g",100*got("hostLightEarth")/starFlux)+" % back, its heat "+fmt("%.2g",planetW)+" W/m2 and tides "+fmt("%.2g",tideW)+
+            " W/m2.",{orbits::ref::domingos06,orbits::ref::heller13,orbits::ref::barnes02,tide::ref::barr18}});
+    }
     {
         std::string t="The planet gets "+fmt("%.3g",flux)+" times Earth's sunlight. For this star the conservative habitable zone is "+
             fmt("%.2f",outer)+" (maximum CO2 greenhouse) to "+fmt("%.2f",inner)+" (runaway greenhouse), the optimistic one "+
@@ -1527,7 +1830,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                                      fmt("%.2f",g)+" g.",{ref::zeng16,ref::agol21}});
     {
         std::vector<const char*> s{ref::zahnle17,ref::ribas05,ref::jackson12};
-        std::string t=in.retained ? "Assumed to have kept an Earth-like inventory of air (what-if): "+fmt("%.0f",pressure)+" Pa." :
+        std::string t=in.inventoryNow ? "The air is given as it is today: "+fmt("%.0f",pressure)+" Pa, no more than the planet can hold." :
+                      in.retained ? "Assumed to have kept an Earth-like inventory of air (what-if): "+fmt("%.0f",pressure)+" Pa." :
             "The star's lifetime X-ray and ultraviolet dose is "+fmt("%.3g",xuv)+" times Earth's; against escape velocity "+fmt("%.1f",11.186*std::sqrt(mass/radius))+
             " km/s that keeps "+fmt("%.0f",100*kept)+" % of an Earth-like air (shoreline index "+fmt("%.2f",shore/1000)+", Earth "+fmt("%.1f",in.shorelineScale)+"). Surface pressure "+
             fmt("%.0f",pressure)+" Pa.";
@@ -1563,6 +1867,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         "despinning takes "+fmt("%.2g",got("lockingGyr"))+" Gyr of the star's "+fmt("%.2g",age)+"")+"): one side always faces the star. The air carries "+
         fmt("%.0f",100*(2.0/3-redistribution(tauLw,pressure,asrNow))/(2.0/3-0.25))+" % of the possible heat to the night side, so the warmest point is "+
         fmt("%.0f",hottest-273.15)+" C and the night side "+fmt("%.0f",got("nightK")-273.15)+" C.",{ref::gladman96,ref::koll22}});
+    else if (p.moon) why.push_back({"spin","The moon keeps one face to its planet, but the star rises and sets: a day lasts "+fmt("%.3g",p.dayHours)+" h, so heat spreads around it; its tropics run ~15 K above the mean.",{ref::gladman96,orbits::ref::heller13}});
     else why.push_back({"spin","The planet still spins (day "+fmt("%.3g",p.dayHours)+" h), so heat spreads around it; its tropics run ~15 K above the mean.",{ref::gladman96}});
     if (ch4>0) why.push_back({"methane","If microbes that make methane live there, they keep "+fmt("%.3g",ch4/pressure*1e6)+" ppm of CH4 in the air (the climate counts it); oxygen destroys it, so the less O2, the more CH4 (an anoxic biosphere keeps hundreds of ppm, like the young Earth).",{ref::kharecha05,ref::arney16}});
     why.push_back({"oxygen",!liquid ? "No liquid water at the surface: no photosynthesis, no oxygen in the air." :
@@ -1599,19 +1904,20 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     {
         Facts f{T,hottest,pressure,co2,std::max(pressure-co2-ch4,0.0),water,mass,radius,age,flux,teq,envelope,runaway,liquid,T<273.15};
         // Tidal heat of an eccentric orbit: a locked rocky planet flexed once per orbit (ExoplanetTide.h).
-        if (locked && e>0 && !envelope) {
-            f.eccentricity=e; f.periodS=period*86400;
-            const auto tid=tide::equilibrium({mass*5.9722e24,radius*6.371e6,period*86400,e});
+        const double flexE=p.moon ? moonE : e, flexS=(p.moon ? moonDays : period)*86400;
+        if ((locked || p.moon) && flexE>0 && !envelope) {
+            f.eccentricity=flexE; f.periodS=flexS;
+            const auto tid=tide::equilibrium({mass*5.9722e24,radius*6.371e6,flexS,flexE});
             if (tid.stable) {
                 f.tidalMilliW=1000*tid.fluxW;
                 q.add("tidalHeatMilliW",f.tidalMilliW,Source::derived,"mW/m2");
                 q.add("mantleK",tid.mantleK,Source::derived,"K");
                 const double rad=solvent::radiogenicMilliW(f);
                 if (f.tidalMilliW>rad)
-                    notes.push_back("Tides of the eccentric orbit (e = "+fmt("%.3g",e)+") heat the interior with "+fmt("%.3g",f.tidalMilliW)+
+                    notes.push_back("Tides of the eccentric orbit (e = "+fmt("%.3g",flexE)+") heat the interior with "+fmt("%.3g",f.tidalMilliW)+
                                     " mW/m2, more than its radioactivity ("+fmt("%.0f",rad)+")"+
-                                    (tid.fluxW>=1 ? ": as much as Io's, a planet of volcanoes." : "."));
-            } else notes.push_back("The eccentric orbit (e = "+fmt("%.3g",e)+") finds no stable tidal equilibrium in the mantle: no tidal heat is added (Barr et al. 2018).");
+                                    (tid.fluxW>=1 ? (p.moon ? ": a world of volcanoes, as Io is." : ": as much as Io's, a planet of volcanoes.") : "."));
+            } else notes.push_back("The eccentric orbit (e = "+fmt("%.3g",flexE)+") finds no stable tidal equilibrium in the mantle: no tidal heat is added (Barr et al. 2018).");
         }
         auto r=solvent::assess(f);
         q.add("heatFluxMilliW",r.heatFluxMilliW,Source::derived,"mW/m2");
@@ -1715,6 +2021,30 @@ inline Planet derive(const Input& in) {
         (biogenicMethanePpm(p)>detail::exp(mid) ? lo : hi)=mid;
     }
     return derive(in,detail::exp((lo+hi)/2),ox);
+}
+
+// Where the light of all the stars crosses an edge of the zone (AU from what the planet
+// circles), `edge(teffK)` in S_earth; NaN where it does not between the stars. The other
+// stars stay where they are, so next to one star of a pair the zone can have no outer end.
+template<class Edge>
+inline double zoneAU(const Planet& p,Edge&& edge) {
+    const double e=value(p,"eccentricity");
+    double lo=1e-4, hi=1e4;
+    for (std::size_t i=1;i<p.suns.size();++i) {
+        const auto& b=p.suns[i].orbit;
+        if (b.inner) lo=std::max(lo,1.05*b.a); else hi=std::min(hi,0.9*b.a);
+    }
+    auto light=[&](double a) {
+        std::vector<orbits::Body> v;
+        for (const auto& x : p.suns) { v.push_back(x.orbit); }
+        orbits::weigh(v,a);
+        double s=0;
+        for (std::size_t i=0;i<v.size();++i) s+=p.suns[i].luminositySun*v[i].weight/std::sqrt(1-e*e)/edge(p.suns[i].teffK);
+        return s;
+    };
+    if (light(lo)<1 || light(hi)>1) return unknown;
+    for (int i=0;i<60;++i) { const double m=std::sqrt(lo*hi); (light(m)>1 ? lo : hi)=m; }
+    return std::sqrt(lo*hi);
 }
 
 // The planet's conditions as the keys of a `world` request (other methods take them too).

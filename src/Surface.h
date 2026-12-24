@@ -97,7 +97,7 @@ inline Look look(const Planet& p) {
     l.ground=Ground(int(l.minerals.kind));
     l.soil=mineral::display(l.minerals.soilR); l.rock=mineral::display(l.minerals.rockR); l.sand=mineral::display(l.minerals.sandR);
     // Sea: liquid water, ice, or none at all.
-    if (e.ocean_permille<=0 || t>=100) l.sea=Sea::none;
+    if (e.ocean_permille<=0 || t>=100 || (pa<611 && t>0)) l.sea=Sea::none;       // under water's triple point warm ice is gone
     else if (p.surface=="envelope") l.sea=Sea::water;
     else if ((t< -2 && !(e.locked && p.liquidWater)) || !p.liquidWater) l.sea=Sea::ice;
     else l.sea=Sea::water;

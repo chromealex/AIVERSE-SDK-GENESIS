@@ -11,7 +11,7 @@
 .explore.phone .bar::before,.explore.phone .bar .code{display:none}.explore.phone .bar>*{pointer-events:auto;flex:none}
 .explore.phone .bar .logo{margin:0 auto 0 0!important}.explore.phone .bar .logo img{height:28px;width:auto}
 .explore.phone .tabs{margin:0}.explore.phone .tabs a{min-height:32px;padding:0 10px;font-size:13px}
-.explore.phone .sound .turn{width:36px}.explore.phone .sound .turn svg{width:19px;height:19px}.explore.phone .langs .langs-now span{display:none}.explore.phone .langs .langs-now{padding:0;width:32px;justify-content:center}.explore.phone .langs .langs-now svg{width:19px;height:19px}
+.explore.phone .sound .turn{width:40px;height:40px;min-height:0;padding:0}.explore.phone .sound .turn svg{width:19px;height:19px}.explore.phone .langs .langs-now span{display:none}.explore.phone .langs .langs-now{padding:0;width:32px;justify-content:center}.explore.phone .langs .langs-now svg{width:19px;height:19px}
 #top.slim .dial{position:absolute;inset:auto 0 calc(14px + var(--b));width:auto;height:calc(var(--wheel) + var(--moons) + 34px)}
 #top.slim .sets{display:flex;left:0;right:0;padding:0 14px;-webkit-mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 30px),transparent);mask:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 30px),transparent);top:0;height:34px;flex-wrap:nowrap;justify-content:safe center;gap:0 14px;overflow:auto hidden;scrollbar-width:none}#top.slim .sets button{flex:none;text-underline-offset:5px;min-height:32px;font-size:13px;white-space:nowrap}
 .explore.slim .sets::-webkit-scrollbar,.explore.slim .spots div::-webkit-scrollbar,.explore.slim .gauges::-webkit-scrollbar{display:none}
@@ -23,6 +23,7 @@
 .explore.slim .spots div>button{flex:none;min-height:32px;padding:0 12px;border:0;border-radius:99px;background:var(--pill);box-shadow:var(--pill-rim);font-size:13px;white-space:nowrap}.explore.slim .spots div>button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f;text-shadow:none}
 .explore.slim .spots p{margin:0 12px 6px;padding:8px 12px;font-size:13px;line-height:1.35;max-width:none}.explore.slim .spots .clock{display:none}.explore.slim:not(.pilot):has(#home:not([hidden])) .spots p{margin:0 86px 50px 12px}
 /* Plates under the logo and the round buttons at the right */
+.explore.slim:not(.pilot) .to-spots{display:none!important}
 .explore.slim .tool{position:absolute;z-index:4;right:var(--r);top:calc(var(--row) + 4px);width:40px;height:40px;--glass-r:50%;display:grid;place-items:center;padding:0;border:0;cursor:pointer}
 .tool svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .explore.slim .to-seek{display:none}.explore.slim.stars .to-seek{display:grid;right:calc(var(--r) + 48px)}.explore.slim.bare .to-facts{display:none}
@@ -39,9 +40,10 @@
 .explore.slim .epochs:not(.folded){z-index:8;left:var(--l);right:var(--r);top:calc(var(--row) + 4px)}
 .explore.slim .galaxy{left:var(--l);top:calc(var(--row) + 96px)}.explore.slim .galaxy button{width:40px}.explore.slim .galaxy span{display:none}.explore.slim .galaxy i{width:5px;height:5px;margin:-2.5px}
 .explore.slim .lift,.explore.slim.near .lift{right:var(--r);top:calc(var(--row) + 52px);bottom:auto;transform:none;gap:4px}.explore.slim .pull{--glass-r:20px;padding:2px;gap:2px}.explore.slim .lift button{width:36px;height:36px;font-size:20px}
-.explore.slim .rod{width:36px;height:clamp(30px,100dvh - 540px,120px)}.explore.slim .rod::before{left:17px}.explore.slim .rod i{left:10px;width:16px;height:16px;margin-top:-8px}.explore.slim .rod span,.explore.slim .pace{display:none}
+.explore.slim{--rod:clamp(30px,100dvh - 540px,100px)}.explore.slim .rod{width:36px}.explore.slim .rod,.explore.slim.pilot .rod{height:var(--rod)}.explore.slim .rod::before{left:17px}.explore.slim .rod i{left:10px;width:16px;height:16px;margin-top:-8px}.explore.slim .rod span,.explore.slim .lift .pace{display:none}
 .explore.slim .lift output{width:40px}.explore.slim .lift output b,.explore.slim.near .lift output b{font-size:14px}.explore.slim .lift output small,.explore.slim.near .lift output small{font-size:11px}
-.explore.slim .thermo .from{display:none}
+/* The instruments stand under the height, in one column with the scale. */
+.explore.slim .thermo{right:var(--r);bottom:auto;top:calc(var(--row) + var(--rod) + 188px)}.explore.slim.pilot .thermo{right:var(--r);top:calc(var(--row) + var(--rod) + 136px)}
 .explore.slim .foot{left:0!important;right:0!important;top:auto;bottom:calc(var(--panel) + 44px)}.explore.slim #home{min-height:36px;padding:0 16px;font-size:13px}
 .explore.slim>.spot{left:var(--l);top:auto;bottom:calc(var(--panel) + 44px);min-height:36px;font-size:12px}.explore.slim>.here{right:var(--r);top:auto;bottom:calc(var(--panel) + 44px);width:64px}
 .explore.slim:not(.pilot)>.spot:not([hidden])~.foot{bottom:calc(var(--panel) + 88px)}.explore.slim.near:not(.pilot):has(>.spot:not([hidden])):has(#home:not([hidden])) .spots p{margin-bottom:94px}.explore.slim.low.near .spots p{display:none}
@@ -64,11 +66,10 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 /* Near the ground nothing of the choice is left: the sticks have the lower corners (atlas/touch.js). */
 .explore.slim.pilot .bar{height:var(--row);padding:var(--t) var(--r) 0 var(--l)}
 .explore.slim.pilot{--stick:clamp(92px,13vmax,112px)}.explore.slim.pilot .sticks{--stick:clamp(92px,13vmax,112px)}
-.explore.slim.pilot :is(.tool,.dial,.name,.galaxy,.spots){display:none!important}
-.explore.slim.pilot .lift{top:var(--row)}.explore.slim.pilot .rod{height:clamp(30px,100dvh - 540px,100px)}
+.explore.slim.pilot :is(.tool:not(.to-spots),.dial,.name,.galaxy,.spots){display:none!important}
+.explore.slim.pilot .lift{top:var(--row)}
 .explore.slim.pilot>.here{right:var(--r);bottom:calc(var(--low) + var(--stick) + 10px);width:64px}.explore.slim.pilot>.spot{left:var(--l);right:auto;bottom:calc(var(--low) + var(--stick) + 12px);max-width:calc(100% - 96px)}
 .explore.slim.pilot .foot{bottom:calc(var(--low) + var(--stick)/2 - 24px)}.explore.slim.pilot #home{width:48px;min-height:48px;height:48px;padding:0;font-size:0}
-.explore.slim.pilot .thermo{right:calc(var(--r) + 86px);top:calc(var(--row) + 30px);height:84px}.explore.slim.pilot .mano{width:64px;height:64px;right:-28px}.explore.slim.pilot .thermo b{font-size:16px}.explore.slim.pilot .thermo small{font-size:11px}
 .explore.slim.pilot .scene-credit{bottom:2px}
 /* An open card of a craft or a wreck takes the lower half: over it only the picture and the height. */
 .explore.slim.crafts:has(.craft-panel:not([hidden])) :is(.dial,.spots,.name,.foot,.galaxy,.tool){display:none}.explore.slim .craft-panel{max-height:46dvh}
@@ -79,12 +80,12 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 #top.slim.low #wheel{inset:var(--row) 0 0;height:auto}#top.slim.low #moons{inset:var(--row) 0 0 calc(var(--l) + 120px);height:auto}
 .explore.slim.low .spots{left:46%;right:calc(var(--r) + 60px)}.explore.slim.low .name{left:46%;right:calc(var(--r) + 60px)}
 .explore.slim.low:not(.hours,.pilot)>.daytime,.explore.slim.low:not(.pilot) .epochs.folded{left:46%}.explore.slim.low .galaxy{display:none}.explore.slim.low:not(.pilot) .epochs.folded{top:calc(var(--row) + 48px)}
-.explore.slim.low .lift{top:calc(var(--row) + 48px);flex-direction:column}.explore.slim.low .rod{height:clamp(24px,100dvh - 260px,90px)}
+.explore.slim.low .lift{top:calc(var(--row) + 48px);flex-direction:column}.explore.slim.low{--rod:clamp(24px,100dvh - 260px,90px)}.explore.slim.low .thermo{right:calc(var(--r) + 60px);top:calc(var(--row) + 48px)}
 .explore.slim.low.facts .gauges{left:auto;top:0;max-height:none;width:min(54vw,430px);grid-auto-rows:130px;border-radius:22px 0 0 22px;padding-left:16px}.explore.slim.low.facts .terms{left:auto;width:min(54vw,430px)}
 /* On its side near the ground: the scale of height lies in the corner, the sticks have the rest of both edges. */
 .explore.slim.low.pilot{--stick:clamp(88px,30dvh,108px);--low:calc(10px + var(--b))}.explore.slim.low.pilot .sticks{--stick:clamp(88px,30dvh,108px);--foot:calc(10px + var(--b))}
-.explore.slim.low.pilot .lift{top:var(--row);flex-direction:row-reverse;align-items:flex-start;gap:8px}.explore.slim.low.pilot .rod{height:clamp(8px,100dvh - 290px,40px)}.explore.slim.low.pilot .lift output{width:auto;padding-top:8px}
-.explore.slim.low.pilot .thermo{right:calc(var(--r) + 176px);top:calc(var(--row) + 6px);height:52px}.explore.slim.low.pilot .thermo :is(.pane,.marks){display:none}.explore.slim.low.pilot .mano{top:calc(100% + 8px);width:56px;height:56px}
+.explore.slim.low.pilot .lift{top:var(--row);flex-direction:row-reverse;align-items:flex-start;gap:8px}.explore.slim.low.pilot{--rod:clamp(8px,100dvh - 290px,40px)}.explore.slim.low.pilot .lift output{width:auto;padding-top:8px}
+.explore.slim.low.pilot .thermo{right:calc(var(--r) + 150px);top:calc(var(--row) + 2px)}
 .explore.slim.low.pilot>.here{display:block;right:calc(var(--r) + var(--stick) + 22px);bottom:var(--low);width:56px}.explore.slim.low.pilot>.here[hidden]{display:none}
 .explore.slim.low.pilot>.spot{left:calc(var(--l) + var(--stick) + 22px);bottom:var(--low);max-width:calc(50% - var(--l) - var(--stick) - 54px)}.explore.slim.low.pilot .foot{bottom:var(--low)}
 
@@ -98,3 +99,36 @@ body:has(.explore.slim:not(.facts)) .build{display:none}
 /* Fingers mean a phone or a tablet: what changes while the camera moves is painted on sheets of its own, and small, so that the panels around it are not painted again. */
 @media(pointer:coarse){.scene-names{contain:strict}.scene-names span{text-shadow:none;background:#05080f80;border-radius:9px;padding:5px 7px}.scene-names .left span{margin-right:0}#rod i,#high b{will-change:transform}#high,.daytime,.thermo .says{contain:layout style}}
 .explore.phone .logo .powered{font-size:10px!important}
+/* Everything round is round: Safari stretches a button with a picture inside by its height, whatever aspect-ratio says. */
+.explore.slim>.here{height:64px}.explore.slim.low.pilot>.here{height:56px}
+/* Near the ground, over the coordinates: the places, the searchlight, the weather, in one row from the left edge. Who is not there leaves no gap. */
+.explore.slim.pilot{--row2:calc(var(--low) + var(--stick) + 58px);--first:var(--l)}.explore.slim.pilot.spotted{--first:calc(var(--l) + 52px)}
+.explore.slim.pilot .to-spots{display:none;left:var(--l);right:auto;top:auto;bottom:var(--row2);width:44px;height:44px}.explore.slim.pilot.spotted .to-spots{display:grid}
+.explore.slim>.lamp.lamp{width:44px;height:44px;left:var(--l);top:auto;bottom:calc(var(--panel) + 90px)}.explore.slim.pilot>.lamp.lamp{left:var(--first);bottom:var(--row2)}
+.explore.slim>.lamp.ready~.skies{margin-left:52px}.explore.slim .skies>button{width:44px;height:44px}.explore.slim .lamp svg{width:26px;height:26px}.explore.slim .skies .row{bottom:52px}
+.explore.slim.pilot.going .spots{display:block!important;left:0;right:0;bottom:calc(var(--low) + var(--stick) + 12px);z-index:7}.explore.slim.near.pilot.going .spots:has(.film-years) button{display:inline-block}.explore.slim.pilot.going .spots div>button{min-height:44px;padding:0 16px;font-size:14px}
+.explore.slim.pilot.going :is(.to-spots,.lamp,.spot,.here){visibility:hidden}
+.explore.slim.pilot:has(.craft-panel:not([hidden])) :is(.sticks,.spot,.here,.foot,.lamp,.to-spots,.thermo){display:none!important}
+/* The clocks of a black hole and of Miller: one line, the whole panel by a press. */
+.explore.slim .g-fall .brief{display:flex;align-items:center;gap:6px;width:max-content;max-width:100%;min-height:40px;padding:0 14px 0 10px;border-radius:20px;font-size:14px;background:#161e34c9;box-shadow:var(--rim);white-space:nowrap;pointer-events:auto}.explore.slim .g-fall .brief span{font-weight:500;color:#d2d9e8;margin-left:6px}.explore.slim .g-fall .brief b:last-child{color:#ffc27d}.explore.slim .g-fall .brief[hidden]{display:none}
+.explore.slim .g-fall:not(.open) .run{display:none!important}.explore.slim .g-fall:not([hidden]){padding:0;background:none;box-shadow:none;border-radius:0;overflow:visible;max-width:360px;transform:none}
+.explore.slim .g-fall.open .run{margin-top:8px;padding:12px;border-radius:22px;background:var(--window);box-shadow:var(--rim);max-height:50dvh;overflow:hidden auto}.explore.slim .g-fall .do{margin-top:8px}.explore.slim .g-fall .do button:not(.fall){background:#2a334d}
+.explore.slim .g-fall.at:not([hidden]){z-index:7;left:var(--l);right:auto;bottom:auto;top:calc(var(--row) + 50px)}.explore.slim .g-fall.at.open{width:min(300px,calc(100vw - var(--l) - var(--r) - 52px))}
+.explore.slim:has(.epochs:not([hidden])) .g-fall.at:not([hidden]){top:calc(var(--row) + 96px)}.explore.slim:has(.g-fall.at:not([hidden])) .galaxy{top:calc(var(--row) + 146px)}
+.explore.slim:has(.g-fall.open) .thermo,.explore.slim:is(.hours,.ages) .g-fall.at{visibility:hidden}
+/* On its side everything beside the wheel keeps to the right half, and an open card stands at the right edge, not over the whole foot. */
+.explore.slim.low:not(.pilot) .g-fall:not(.at,[hidden]){left:46%;right:calc(var(--r) + 104px);bottom:calc(var(--panel) + 4px)}
+.explore.slim.low.near .sets{visibility:hidden}
+.explore.slim.low.pilot{--row2:var(--low);--right2:calc(var(--r) + var(--stick) + 86px)}.explore.slim.low.pilot>.lamp.lamp{left:auto;right:var(--right2);bottom:var(--low)}.explore.slim.low.pilot>.lamp.ready~.skies{margin:0 52px 0 0}
+.explore.slim.low.pilot .to-spots{left:calc(var(--l) + 6px);bottom:calc(var(--low) + var(--stick) + 14px)}.explore.slim.low.pilot.going .spots{left:calc(var(--l) + var(--stick) + 10px);right:calc(var(--r) + var(--stick) + 10px);bottom:calc(var(--low) + 4px)}
+.explore.slim.low.pilot.going :is(.foot){visibility:hidden}.explore.slim.low.pilot .g-fall.at:not([hidden]){top:calc(var(--row) + 48px)}
+.explore.slim.low .craft-panel{--glass-r:22px;left:auto;right:var(--r);top:calc(6px + var(--t));bottom:calc(6px + var(--b));width:min(48vw,380px);max-height:none}
+.explore.slim.low.crafts:has(.craft-panel:not([hidden])) .lift{right:calc(var(--r) + min(48vw,380px) + 10px)}.explore.slim.low.crafts:has(.craft-panel:not([hidden])) :is(.tabs,.sound,.langs){visibility:hidden}
+.explore.slim.low.crafts:has(.craft-panel:not([hidden]))>:is(.daytime,.where){left:var(--l);right:auto;transform:none}.explore.slim.low.crafts:has(.craft-panel:not([hidden]))>.where{top:calc(var(--row) + 94px)}.explore.slim.low.crafts:has(.craft-panel:not([hidden]))>.detail{display:none}.explore.slim.low.crafts:has(.craft-panel:not([hidden])) .epochs{left:var(--l)!important}
+/* The kinds of places in one line that is pushed aside: the list itself is what one came for. */
+.explore.slim .craft-panel nav{flex-wrap:nowrap;gap:0 18px;margin:0 -14px 8px;padding:0 14px;overflow:auto hidden;scrollbar-width:none}.explore.slim .craft-panel nav::-webkit-scrollbar{display:none}.explore.slim .craft-panel nav button{flex:none;white-space:nowrap;min-height:44px}
+/* The workshop of systems is a page that scrolls: the picture first, then the row of tabs in one line, the wheel, the panel. */
+.explore.phone.mine:not(.reading) .bar{margin-bottom:calc(46svh - var(--row))}.explore.phone.mine:not(.reading) .sky{height:46svh}.explore.phone.mine .lift{top:calc(var(--row) + 8px);transform:none}.explore.phone.mine .rod{height:min(20svh,120px)}.explore.phone.mine .lift .pace{display:none}
+#top.phone.mine .sets{display:flex;left:0;right:0;top:0;padding:0 16px;gap:0 16px;flex-wrap:nowrap;justify-content:flex-start;overflow:auto hidden;scrollbar-width:none}#top.phone.mine .sets::-webkit-scrollbar{display:none}#top.phone.mine .sets button{flex:none;white-space:nowrap;font-size:14px}.explore.phone.mine .wheel:not(.moons){top:44px}
+/* On its side: the picture in the left half, the page of the workshop scrolls in the right one. */
+.explore.phone.low.mine:not(.reading){padding-left:50vw}.explore.phone.low.mine:not(.reading) .sky{position:fixed;left:0;right:auto;width:50vw;height:100dvh}.explore.phone.low.mine:not(.reading) .bar{margin:0 0 0 -50vw;width:100vw}.explore.phone.low.mine:not(.reading) .lift{position:fixed;left:auto;right:calc(50vw + 8px);top:calc(var(--row) + 4px)}
