@@ -9,7 +9,9 @@
 'use strict';
 // A line begins this long after its chapter; the longer waits leave room for the blow of the asteroid.
 const LATE = { 0: .8, 29: .8, 39: 1.2, 40: 1.6, 42: .3 }, cue = (starts, i) => starts[i] + (LATE[i] ?? .5);
-if (typeof module !== 'undefined') { module.exports = { cue }; return; }
+// The last line is told over the last two chapters: the second of them changes only the words on the screen.
+const told = starts => starts.slice(0, 43);
+if (typeof module !== 'undefined') { module.exports = { cue, told }; return; }
 
 const HOME = new URL('universe-voice/', document.baseURI).href, V = window.GENESIS_V || '', S = window.GenesisUniverseSound, T = window.T, TARDY = 1.5;      // a line later than this is left out
 let on = true, open = false, starts = [], index = null, lang = '', takes = [], line = null, was = -1; try { on = localStorage.getItem('genesis-film-voice') !== 'off'; } catch (e) {}
@@ -34,6 +36,6 @@ function at(s, plays) {
 }
 function turn() { rest(); line = null; takes = []; lang = document.documentElement.lang.slice(0, 2); }
 window.GenesisUniverseVoice = { at, get on() { return on; }, get able() { return !!lengths(); }, set(x) { on = !!x; if (!on) rest(); try { localStorage.setItem('genesis-film-voice', on ? 'on' : 'off'); } catch (e) {} },
-  open(at) { starts = at; open = true; was = -1; turn(); if (!index) fetch(HOME + 'index.json' + V).then(r => r.ok ? r.json() : null).then(x => { index = x; }).catch(() => {}); }, close() { rest(); line = null; open = false; takes = []; } };
+  open(at) { starts = told(at); open = true; was = -1; turn(); if (!index) fetch(HOME + 'index.json' + V).then(r => r.ok ? r.json() : null).then(x => { index = x; }).catch(() => {}); }, close() { rest(); line = null; open = false; takes = []; } };
 T.onchange(() => { if (open) turn(); }, 2);
 })();

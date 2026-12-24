@@ -36,8 +36,8 @@ def name(i, count):
 def room():
     """Seconds from the cue of each line to the cue of the next; the last one may outlast the picture a little."""
     code = r"""
-const fs = require('fs'), C = require('./examples/world/cosmos.js'), { cue } = require('./examples/site/universe-voice.js');
-const page = fs.readFileSync('examples/site/universe.js', 'utf8'), at = [...page.matchAll(/^  \[([^',]+), '\w+'/gm)].map(m => { const y = Function('YEAR', 'C', 'return ' + m[1])(3.15576e7, C); return y ? C.second(y) : 0; });
+const fs = require('fs'), C = require('./examples/world/cosmos.js'), { cue, told } = require('./examples/site/universe-voice.js');
+const page = fs.readFileSync('examples/site/universe.js', 'utf8'), at = told([...page.matchAll(/^  \[([^',]+), '\w+'/gm)].map(m => { const y = Function('YEAR', 'C', 'return ' + m[1])(3.15576e7, C); return y ? C.second(y) : 0; }));
 console.log(JSON.stringify(at.map((_, i) => (i + 1 < at.length ? cue(at, i + 1) : C.END + 1.5) - cue(at, i))));"""
     return json.loads(subprocess.run(["node", "-e", code], cwd=ROOT, check=True, capture_output=True, text=True).stdout)
 
