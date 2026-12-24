@@ -1,6 +1,7 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "Archon.h"
 #include "FaunaPlace.h"
+#include "../planet/Fires.h"
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
 #include "../planet/Iceberg.h"
@@ -64,6 +65,7 @@ constexpr Grow kGrow[]{
     {"vents",world::growVentTile},
     {"inside",world::growTape},
     {"smokes",world::growTape},
+    {"eruptions",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t==world::kGasTape) world::growGas(out); else planet::growFires(s,t,out); }},
     {"plumes",world::growTape},
     {"floes",world::Keels::grow},
     {"bergs",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { planet::growBerg(t,out); }},
@@ -277,6 +279,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
     words="["; if (const auto* v=planet::vistasOf(bodies[std::size_t(body)].get())) for (const auto* p:v->finest(count)) {
         const auto q=v->pose(*p); char row[320]; std::snprintf(row,sizeof row,"%s{\"kind\":\"%s\",\"tall\":%.0f,\"water\":%d,\"lat\":%.6f,\"lon\":%.6f,\"distance\":%.1f,\"tilt\":%.2f,\"heading\":%.2f}",
             words.size()>1 ? "," : "",planet::Vista::kNames[p->kind],p->tall,p->pool.a>0 && !p->frozen,q.lat,q.lon,q.distance,q.tilt,q.heading); words+=row;
+        if (p->kind==planet::Vista::Cone) { std::snprintf(row,sizeof row,",\"fire\":%d,\"heat\":%.1f",p->fire.awake,v->heat()); words.insert(words.size()-1,row);
+            if (p->fire.awake) { std::snprintf(row,sizeof row,",\"lake\":[%.6f,%.6f,%.0f]",planet::latitude(p->at),planet::longitude(p->at),p->fire.mouth); words.insert(words.size()-1,row); } }
         if (double lat, lon;v->dusk(*p,lat,lon)) { std::snprintf(row,sizeof row,",\"sun\":[%.4f,%.4f]",lat,lon); words.insert(words.size()-1,row); }
     }
     words+="]"; return words.c_str();
@@ -288,6 +292,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     const auto& s=*bodies[std::size_t(body)];
     const planet::Tile t{face,level,x,y};
     const double R=s.radius(), sea=s.sea(); const bool folded=s.folded();
+    std::fill(cover,cover+W*W,planet::Cover{});      // a surface sets only what it knows of: what the planet before had left stood on this one, as the colour of its stones
     if (folded) { s.lay(t,N,points,ups,cover); for (int k=0;k<W*W;++k) heights[k]=planet::length(points[k])-R; } else s.fill(t,N,heights,cover);
     // A lake is drawn by the ground itself: its mesh lies at the water, its texels say so by ice and grass both full, which no other ground has, and by rock where it seldom freezes (Ground.h).
     static bool lake[W*W], open[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
