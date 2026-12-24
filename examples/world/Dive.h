@@ -23,6 +23,7 @@ class Dive {
 public:
     static constexpr double kShallow=-1.2;                  // no way under water over a bed higher than this, m
     static constexpr double kClear=.4;                      // over the ground, m
+    static constexpr double kScrape=.22;                    // under water for a moment, while the eye rises to kClear softly: held to that in one frame, it was knocked by every stone
     struct Turn { Vec right, up, back; };
 
     bool on() const { return on_; }
@@ -60,6 +61,11 @@ public:
     bool gliding() const { return glide_.time>0; }
     /// Until a hand moves it, it stays at this height, whatever the bed below does while finer ground comes.
     void lead(double height) { owed_=0; led_=true; stay_=height; }
+    /// After lead(), at a named depth whose bed is not here yet: for some seconds no first guess of the bed lifts the eye, as it did by a hundred
+    /// metres over deep holes. settled(): the measured bed is here, from now on it counts.
+    void await() { waits_=kWaits; }
+    void settled() { if (waits_>0) known_=false; waits_=0; }
+    bool awaiting() const { return waits_>0 && !air(); }
     /// Where it is now is where glide() took it; false once a hand has moved it.
     bool led() const { return led_; }
     /// Logarithm of a distance as the wheel over the ground gives it, positive outwards.
@@ -91,7 +97,9 @@ public:
     }
     double level() const { return std::clamp(std::asinh(-height_/5)/std::asinh(std::max(-bed_-.4,1.)/5),0.,1.); }
     template<class Ground> void step(double dt, double radius, const Ground& ground) { step(dt,radius,ground,[](Vec p) { return p; }); }
-    template<class Ground, class Solid> void step(double dt, double radius, const Ground& ground, const Solid& solid) {
+    template<class Ground, class Solid> void step(double dt, double radius, const Ground& given, const Solid& solid) {
+        if (waits_>0) { waits_-=dt; if (waits_<=0 || air()) settled(); }
+        const auto ground=[&](Vec d) { const double g=given(d); return awaiting() ? std::min(g,stay_-kUnder) : g; };
         const auto clear=[&] { const Vec p=eye(radius), q=solid(p), d=q-p; if (planet::dot(d,d)>1e-12) { const double r=planet::length(q); keep(q*(1/r)); height_=r-radius; known_=false; } };
         if (gliding()) {
             Glide& g=glide_; g.gone=std::min(1.,g.gone+dt/g.time); const double u=g.gone, k=u*u*u*(10+u*(6*u-15));
@@ -132,7 +140,7 @@ public:
                 height_+=(ahead*std::sin(look_)+up)/n;
                 const auto [east,north]=axesAt(); const Vec a=north*std::cos(heading_)+east*std::sin(heading_), b=planet::cross(a,to_);
                 const Vec next=planet::normalize(to_+a*((ahead*std::cos(look_)+level)/n/(radius+height_))+b*(aside/n/(radius+height_)));
-                keep(next); height_=std::max(height_,ground(to_)+kClear); clear();
+                keep(next); height_=std::max(height_,ground(to_)+(wet && ground(to_)<kShallow ? kScrape : kClear)); clear();
             }
             bed_=ground(to_);
         } else climb_=0;
@@ -141,7 +149,8 @@ public:
             height_+=std::clamp(left,-most,most); if (std::fabs(to-height_)<1e-3) { lifting_=false; arrived_=true; }
         }
         if (level_) { const double to=std::clamp(look_,-.2,.1); look_+=(to-look_)*(1-std::exp(-dt*1.8)); if (std::fabs(look_-to)<.002) level_=false; }
-        height_=std::max(height_,bed_+kClear); clear();
+        if (wet && !air() && bed_<kShallow) { height_=std::max(height_,bed_+kScrape); if (const double low=bed_+kClear-height_; low>0) height_+=low*(1-std::exp(-dt*5)); } else height_=std::max(height_,bed_+kClear);
+        clear();
     }
     /// Metres a second.
     double speed() const { return planet::length(way_); }
@@ -161,7 +170,7 @@ public:
     }
 
 private:
-    static constexpr double kUp=1.5707;
+    static constexpr double kUp=1.5707, kWaits=20, kUnder=1.5;     // seconds; m under a named depth, where the bed is taken to be until it is here
     static constexpr int kLooks=48;
     static double soft(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
     struct Glide {
@@ -177,7 +186,7 @@ private:
     void free() { glide_.time=0; led_=false; }
     bool on_=false, led_=false, sea_=true, level_=false, fast_=false, lifting_=false, arrived_=false, known_=false;
     int body_=-1;
-    Vec to_{0,0,1}, by_{0,0,1}, way_{0,0,0}; double climb_=0, lean_=0;   // way_: ahead, aside, up, metres a second; lean_: how much more up a metre of the wheel goes than its look
+    Vec to_{0,0,1}, by_{0,0,1}, way_{0,0,0}; double climb_=0, lean_=0, waits_=0;   // way_: ahead, aside, up, metres a second; lean_: how much more up a metre of the wheel goes than its look
     double height_=0, owed_=0, heading_=0, look_=0, goal_=0, stay_=0, ramp_=0, reach_=0, bed_=0, ahead_=0, aside_=0, up_=0;
     /// Water to swim in is under the camera, or it is in it.
     bool open() const { return sea_ && (height_<0 || bed_<kShallow); }
