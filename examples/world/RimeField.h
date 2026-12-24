@@ -70,8 +70,8 @@ GENESIS_BOTH(Field,kRimeGlsl,
     // z: its radius, below zero where the ice held; w: chance, 2 for the great one.
     vec4 pit(float x, float z) {
         float a=x+34.f*sin(z*.011f); float b=z+34.f*sin(x*.013f); float i=floor(a/270.f+.5f); float k=floor(b/270.f+.5f); vec4 q; q.x=a-i*270.f; q.y=b-k*270.f; q.z=78.f; q.w=2.f; if (abs(i)+abs(k)<.5f) return q;
-        q.w=corners(int(i),int(k),31).x; q.z=-300.f; if (q.w<.14f || abs(k)>6.5f) return q;
-        float l=corners(int(i),int(k),32).x; q.z=20.f+52.f*l*l; float e=.74f+.52f*corners(int(i),int(k),33).x; float free=max(132.f-q.z*1.75f,0.f)*2.f; q.x=(q.x-(corners(int(i),int(k),36).x-.5f)*free)*e; q.y=(q.y-(corners(int(i),int(k),37).x-.5f)*free)/e; return q;
+        q.w=corners(int(i),int(k),31).x; q.z=-300.f; if (q.w<.05f || abs(k)>6.5f) return q;
+        float l=corners(int(i),int(k),32).x; q.z=24.f+50.f*l*(.55f+.45f*l); float e=.74f+.52f*corners(int(i),int(k),33).x; float free=max(132.f-q.z*1.75f,0.f)*2.f; q.x=(q.x-(corners(int(i),int(k),36).x-.5f)*free)*e; q.y=(q.y-(corners(int(i),int(k),37).x-.5f)*free)/e; return q;
     }
     // Metres from the nearest wall of a hole, above zero inside: broken edges, ledges of old layers, wider at the top and where it opens into the hollow.
     float hole(vec3 p) {
