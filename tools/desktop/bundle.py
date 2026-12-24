@@ -15,6 +15,7 @@ import re
 import shutil
 import time
 import urllib.request
+import zlib
 from pathlib import Path
 
 HOME = "https://chromealex.github.io/AIVERSE-SDK-GENESIS/"
@@ -87,6 +88,18 @@ def own(f):
     f.write_bytes(data)
 
 
+def press(f):
+    """Files that shrink lie packed (raw deflate, `name.pressed`); the application unpacks them as it hands them out."""
+    data = f.read_bytes()
+    pack = zlib.compressobj(9, zlib.DEFLATED, -15)
+    small = pack.compress(data) + pack.flush()
+    if len(small) > .95 * len(data):
+        return 0
+    f.with_name(f.name + ".pressed").write_bytes(small)
+    f.unlink()
+    return len(data) - len(small)
+
+
 def bring(ask):
     for turn in range(5):
         try:
@@ -134,7 +147,8 @@ def main():
         own(out / f)
     fonts(out)
 
-    swap(out, "site.js", (f'"cities": "{RAW}cities/"', '"cities": "cities/"', 1), (f'"peaks": "{RAW}cities/peaks/"', '"peaks": "peaks/"', 1))
+    swap(out, "site.js", (f'"cities": "{RAW}cities/"', '"cities": "cities/"', 1), (f'"peaks": "{RAW}cities/peaks/"', '"peaks": "peaks/"', 1),
+         (f'"relief": "{RAW}relief/"', '"relief": ""', 1))      # the application unpacks finer heights itself
     text = (out / "site.js").read_text(encoding="utf-8")
     text, n = re.subn(r'"models": "https://[^"]+"', '"models": ""', text)
     text, m = re.subn(r'"past": "https://[^"]+"', '"past": "bygone/"', text)
@@ -147,11 +161,9 @@ def main():
             lay(a.shelf / "models" / part, out / part / "models")
     swap(out, "world/world.js",
          ("['https://s3.amazonaws.com/elevation-tiles-prod/', 'https://elevation-tiles-prod.s3.us-east-1.amazonaws.com/']", "[HERE + '../far/heights/', HERE + '../far/heights/']", 1),
-         (f"'{RAW}aircraft/aircraft.bin'", "HERE + '../far/aircraft.bin'", 1),
-         ("far = /^https:/.test(url)", "far = /^https?:/.test(url)", 1))      # the map of the towns comes from the application, over http
+         (f"'{RAW}aircraft/aircraft.bin'", "HERE + '../far/aircraft.bin'", 1))
     swap(out, "world/ground-worker.js",
          ("const STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/'", "const STORE = new URL('../far/map/', self.location.href).href", 1),
-         ("raw = await png(got[0])", "raw = got[0].length === 196608 ? got[0] : await png(got[0])", 1),      # the application unpacks its heights itself (Shelf.h)
          ("async function mapTile(theme, z, x, y, only, turn = 1) {", TOWN + "async function mapped(theme, z, x, y, only, turn = 1) {", 1))
     swap(out, "scene.js", ("canvas.after(credit);", "canvas.after(credit);" + MADE, 1))
     swap(out, "explore.js", ("link=()=>{const u=new URL(location.href),", f"link=()=>{{const u=new URL('{HOME}'),", 1))      # the link is for others: they have no application
@@ -165,6 +177,9 @@ def main():
     page = (out / "toi-715b" / "index.html").read_text(encoding="utf-8")
     page = re.sub(r"https://fonts\.googleapis\.com/css2\?family=Geologica[^\"']*", "../fonts/geologica.css", page)
     (out / "toi-715b" / "index.html").write_text(page, encoding="utf-8")
+    loose = [f for f in out.rglob("*") if f.is_file() and out / "far" not in f.parents and f.suffix in (".js", ".json", ".css", ".html", ".csv", ".svg", ".glb", ".wasm", ".bin")]
+    with cf.ThreadPoolExecutor() as pool:
+        print("packed away", round(sum(pool.map(press, loose)) / 1e6), "MB")
     files = [f for f in out.rglob("*") if f.is_file()]
     print(len(files), "files,", round(sum(f.stat().st_size for f in files) / 1e6), "MB")
 
