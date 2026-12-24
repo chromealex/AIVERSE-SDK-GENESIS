@@ -2345,7 +2345,7 @@ EMSCRIPTEN_KEEPALIVE void world_sun_of(int body, double lat, double lon) { app->
 /// All suns of a body: how many, then of each its number, the way to it in the axes of the body, its light against that of the first, the share an eclipse leaves of it here.
 EMSCRIPTEN_KEEPALIVE const double* world_suns(int body) {
     static double s[1+6*(1+Suns::kMost)]; const auto& space=app->space; const int first=app->sunOf(body); const Axes ax=space.axes(body,app->jd); int n=0;
-    const Vec eye=body<int(app->views.size()) && body==app->home_ ? ax.out(app->eyeOver)*space.bodies[std::size_t(body)].radius : Vec{};
+    const Vec eye=body==app->home_ ? ax.out(app->eyeOver)*space.bodies[std::size_t(body)].radius : Vec{};
     const auto row=[&](int k, Vec way, double gives) { const Vec v=ax.in(way); double* p=s+1+6*n++; p[0]=k; p[1]=v.x; p[2]=v.y; p[3]=v.z; p[4]=gives; p[5]=app->eclipsed(body,k,eye).open; };
     row(first,app->starward(body,first),1); const double own=World::shinesAs(space.bodies[std::size_t(first)],length(space.from(body,first,app->jd)));
     for (int k=0;k<int(space.bodies.size()) && n<=Suns::kMost;++k) if (space.bodies[std::size_t(k)].more && space.root(k)==space.root(body)) row(k,app->starwardOther(body,k,first),World::shinesAs(space.bodies[std::size_t(k)],length(space.from(body,k,app->jd)))/own);

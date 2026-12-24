@@ -42,20 +42,22 @@ const PLACES = {
     facts: [['Дышать', 'можно', 'В фильме люди ходят там без масок']] },
   'film-m6-117-star': { name: 'Карлик', sub: 'красное солнце', line: 'Ближнее из трёх солнц, вокруг него ходит планета',
     told: 'Планету освещают три солнца: красное и жёлтое стоят рядом, голубое с другой стороны неба. Поэтому там всегда день.',
-    ours: 'Красный карлик и планета рядом с ним образуют устойчивую систему. Два других солнца, жёлтый гигант и голубая звезда, стоят в 13 раз дальше, чем Земля от Солнца, и обходят карлика за 22 года. Размеры, яркость и расстояния выбраны нами.',
+    ours: 'Устойчивая расстановка похожа на матрёшку: планета ходит вокруг красного карлика, а он сам за 22 года обходит два больших солнца, жёлтого гиганта и голубую звезду. До них в 13 раз дальше, чем от Земли до Солнца. Размеры, яркость и расстояния выбраны нами.',
     facts: [['Похожая настоящая система', 'LTT 1445', 'Там планета ходит вокруг одного из трёх красных карликов']] },
   'film-m6-117': { name: 'M6-117', sub: 'три солнца', line: 'Пустыня, где темнеет только в затмение',
     told: 'Планета стоит между своими солнцами, и ночи на ней нет. Раз в 22 года соседняя планета с кольцами закрывает свет, и наступает тьма.',
     ours: 'Между солнцами планета не удержалась бы: такое место неустойчиво. У нас она ходит близко к красному карлику, а два других солнца стоят далеко. Когда они оказываются с разных сторон, ночи нет нигде на планете, это около четырёх суток за год в 58 суток. В остальное время ночь бывает. По расчёту моря при таком свете давно испарились.',
-    facts: [['День без ночи', '4 суток из 58', 'Когда солнца стоят с разных сторон'], ['Большое затмение', 'раз в 15 лет', 'Наш расчёт, в фильме раз в 22 года'], ['Темнота', 'меньше часа', 'Ещё три часа света меньше половины. В фильме она длится намного дольше']], go: [['suns', 'Три солнца'], ['dark', 'Затмение'], ['white', 'День без ночи']] },
+    facts: [['День без ночи', '4 суток из 58', 'Когда солнца стоят с разных сторон'], ['Большое затмение', 'раз в 11 лет', 'Наш расчёт, в фильме раз в 22 года'], ['Темнота', 'меньше часа', 'Ещё три часа света меньше половины. В фильме она длится намного дольше']], go: [['suns', 'Три солнца'], ['shades', 'Три тени'], ['dark', 'Затмение'], ['white', 'День без ночи']] },
   'film-m6-117-giant': { name: 'Сосед', sub: 'гигант с кольцами', line: 'Планета с кольцами, которая закрывает красное солнце',
     told: 'Огромная планета с кольцами проходит перед солнцами, и на соседней планете становится темно.',
     ours: 'Гигант рыхлый: он почти с Юпитер, но в четыре раза легче. Ближе он сбил бы соседа с орбиты, меньше не закрыл бы солнце целиком. Кольца из камней: лёд так близко к звезде испарился бы. Чтобы темнело на недели, кольца нужны огромные: у звезды V1400 Центавра что-то подобное закрывало свет 56 дней.' } };
-// Turned about the axis of the ground and the line of sight: azimuth from a place to where a star stands overhead, and a place where `mid` stands so high over the horizon, off the line from a to b.
-const SUNS_NEAR = 22.6, DARK = 2.25;      // days before the eclipse, when the red sun and the far pair stand 35 degrees apart; hours of the eclipse to each side of its middle
-const RAD = Math.PI / 180, way = p => [Math.cos(p.lat * RAD) * Math.cos(p.lon * RAD), Math.cos(p.lat * RAD) * Math.sin(p.lon * RAD), Math.sin(p.lat * RAD)], unit = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); }, over = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const placeOf = v => ({ lat: Math.asin(v[2]) / RAD, lon: Math.atan2(v[1], v[0]) / RAD });
-function stand(mid, along, high) { const t = (90 - high) * RAD, side = unit(over(mid, along)), k = side[2] < 0 ? -1 : 1, p = placeOf(mid.map((v, i) => v * Math.cos(t) + side[i] * k * Math.sin(t))), at = way(p), east = [-Math.sin(p.lon * RAD), Math.cos(p.lon * RAD), 0], north = over(at, east), d = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; return { ...p, heading: Math.atan2(d(mid, east), d(mid, north)) / RAD }; }
+// The sky of a planet with several suns (view.suns): how high each stands over a place, on which side, and the place some metres back from another one.
+const RAD = Math.PI / 180, turn = a => ((a + 540) % 360) - 180, way = p => [Math.cos(p.lat * RAD) * Math.cos(p.lon * RAD), Math.cos(p.lat * RAD) * Math.sin(p.lon * RAD), Math.sin(p.lat * RAD)];
+function sky(p, s) { const [x, y, z] = way(s), a = p.lat * RAD, o = p.lon * RAD, east = -Math.sin(o) * x + Math.cos(o) * y, far = Math.cos(o) * x + Math.sin(o) * y; return { high: Math.asin(Math.cos(a) * far + Math.sin(a) * z) / RAD, side: Math.atan2(east, Math.cos(a) * z - Math.sin(a) * far) / RAD }; }
+function back(p, heading, metres, radius) { const s = metres / radius, b = (heading + 180) * RAD, a = p.lat * RAD, lat = Math.asin(Math.sin(a) * Math.cos(s) + Math.cos(a) * Math.sin(s) * Math.cos(b)); return { lat: lat / RAD, lon: turn(p.lon + Math.atan2(Math.sin(b) * Math.sin(s) * Math.cos(a), Math.cos(s) - Math.sin(a) * Math.sin(lat)) / RAD) }; }
+// For three shadows the near sun stands low and the weaker pair high: then all three light the ground alike.
+// What the buttons of three suns look for: days round the middle of the eclipse, heights of the near sun and of the far pair, how far from the line of sight. Hours of the eclipse to each side of its middle.
+const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, shades: { days: [-23, -16], near: [7, 10], pair: [16, 32], side: null, only: /buttes/ }, dark: { days: [0, 0], near: [13, 20], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 2.25;
 
 window.GenesisFilms = async o => {
   const got = await fetch('films/systems.json' + V); if (!got.ok) throw new Error('films/systems.json: ' + got.status); const { systems } = await got.json();
@@ -99,7 +101,7 @@ window.GenesisFilms = async o => {
   }
   function visit(k) {
     if (!at || !at.world.film) return; const v = at.view, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
-    if (k === 'suns' || k === 'dark' || k === 'white') return three(k, v);
+    if (k === 'white' || LOOK[k]) return three(k, v);
     // The way there takes some ten seconds; the wave is then so far that one sees all of it, and comes in half a minute.
     if (k === 'wave') { const q = v.surge && v.surge(at.world.id, 5200, 10); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: 70, tilt: 88 }); }
     // Over the clouds, and from far north: there the disc lies along the horizon, at the equator it would stand upright.
@@ -109,21 +111,35 @@ window.GenesisFilms = async o => {
     if (k === 'dish') v.go({ lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 });
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
   }
-  // The planet of three suns. Its suns stand together, or its neighbour before the red one, only on certain days: the date goes there, and back when one leaves.
-  let was = null, run = 0; const back = () => { run++; if (was) was[0].time(was[1]); was = null; };
-  function three(k, v) {
-    const { jd } = systems.find(q => q.planets.some(p => p.id === at.world.id)), id = at.world.id, mine = ++run; was = was || [v, v.jd]; v.time(jd + { suns: -SUNS_NEAR, dark: -DARK / 24, white: -1.2 }[k]);
-    const s = v.suns(id).map(way); if (s.length < 3) return; const pair = unit(s[1].map((x, i) => x + s[2][i])), mid = unit(s[0].map((x, i) => x + pair[i])), along = s[0].map((x, i) => x - pair[i]);
-    if (k === 'suns') { const q = stand(mid, along, 21); v.go({ ...q, distance: 60, tilt: 98 }); }
-    if (k === 'white') v.go({ ...stand(mid, along, 90), distance: 2.4e7, tilt: 0, heading: 0 });
+  // The planet of three suns. They stand together, or its neighbour before the near one, only on certain days: the date goes there, and back when one leaves.
+  // Of the finest places of the planet and the hours of those days the best is taken: rocks before the camera and the suns where they should be.
+  let was = null, run = 0; const home = () => { run++; if (was) was[0].time(was[1]); was = null; };
+  async function three(k, v) {
+    const world = at.world, id = world.id, { jd } = systems.find(q => q.planets.some(p => p.id === id)), mine = ++run, now = v.jd; was = was || [v, now];
+    if (k === 'white') { v.time(jd + 1.5); const [a, b] = v.suns(id); if (!b) return; const s = [way(a), way(b)], m = [s[0][1] * s[1][2] - s[0][2] * s[1][1], s[0][2] * s[1][0] - s[0][0] * s[1][2], s[0][0] * s[1][1] - s[0][1] * s[1][0]], l = Math.hypot(...m) * (m[2] < 0 ? -1 : 1); return void v.go({ lat: Math.asin(m[2] / l) / RAD, lon: Math.atan2(m[1] / l, m[0] / l) / RAD, distance: 2.4e7, tilt: 0, heading: 0 }); }
+    let places = await v.vistas(id, 60); if (mine !== run || !at || at.world.id !== id) return;
+    if (!places.length) places = Array.from({ length: 60 }, (_, n) => ({ lat: 50 * Math.sin(n * 2.4), lon: n * 6 - 180, distance: 0, tilt: 90, heading: n * 137 }));
+    const { days: [from, to], near, pair, side, only } = LOOK[k], fit = places.filter(p => !p.kind || only.test(p.kind)), out = (x, [a, b]) => Math.max(a - x, x - b, 0); let best = null;
+    for (let t = from; t <= to; t += 1 / 48) {
+      v.time(jd + t); const suns = v.suns(id); if (suns.length < 3) break;
+      for (const p of fit) {
+        const seen = suns.map(s => sky(p, s)); let cost = .3 * Math.max(0, 12 - Math.atan2(p.tall || 0, p.distance || 1) / RAD) + out(seen[0].high, near) + out(seen[1].high, pair) + out(seen[2].high, pair), heading = seen[0].side;
+        if (side !== null) { heading = p.heading; cost += .4 * seen.reduce((c, s) => c + Math.max(0, Math.abs(turn(s.side - side - heading)) - 24), 0); }
+        if (!best || cost < best.cost) best = { cost, t, p, heading };
+      }
+    }
+    v.time(now); if (!best) return;
+    const { p, heading } = best, start = jd + best.t - (k === 'dark' ? DARK / 24 : 0); v.time(start);
+    // From above, over a table mountain and the three shadows it throws; the suns are behind the camera, to the left.
+    if (k === 'shades') return void v.go({ lat: p.lat, lon: p.lon, heading: heading + 135, distance: 16 * (p.tall || 300), tilt: 62 });
+    v.go({ ...(side === null ? { lat: p.lat, lon: p.lon } : back(p, p.heading, p.distance * Math.sin(p.tilt * RAD), world.radiusKm * 1000)), heading, distance: 3, tilt: { suns: 93, shades: 82, dark: 95 }[k] });
     if (k !== 'dark') return;
-    // The sun goes by 2 degrees in 17 minutes; four and a half hours of it pass in three quarters of a minute once the camera stands.
-    v.go({ ...stand(s[0], over([0, 0, 1], s[0]), 24), distance: 60, tilt: 101 }); let from = null;
-    const step = now => { if (mine !== run) return; if (v.state().flying) return requestAnimationFrame(step); from ??= now; const x = Math.min(1, (now - from) / 45e3); v.time(jd + (2 * x - 1) * DARK / 24); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+    // Four and a half hours pass in three quarters of a minute once the camera stands.
+    let since = null; const step = clock => { if (mine !== run) return; if (v.state().flying) return requestAnimationFrame(step); since ??= clock; const x = Math.min(1, (clock - since) / 45e3); v.time(start + 2 * x * DARK / 24); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
   }
   let late = null;
   addEventListener('genesis:land', e => { at = e.detail; buttons(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
-  addEventListener('genesis:leave', () => { back(); at = null; });
+  addEventListener('genesis:leave', () => { home(); at = null; });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-film]'); if (!b) return; if (b.closest('.films')) { late = { id: b.dataset.world, k: b.dataset.film }; o.dive(b.dataset.world, () => { late = null; visit(b.dataset.film); }); } else visit(b.dataset.film); });
   if (T.onchange) T.onchange(buttons);
 
