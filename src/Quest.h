@@ -238,6 +238,23 @@ public:
         });
     }
 
+    // Whether read state can be used with this realm (Valid.h).
+    bool valid(const realm::Realm& r) const {
+        namespace v=aiverse::genesis::valid;
+        const auto species=r.world().species().size(), villages=r.people().villages().size();
+        if (!v::whole(ms_,v::kMs) || !v::whole(renown_) || nextTask_<0 || nextTask_>(1<<30) || chronicleRead_>r.consequences().size()) return false;
+        for (I g:goalMs_) if (!v::whole(g,v::kMs)) return false;
+        for (const auto& e:journal_)
+            if (!v::index(e.species,species) || !v::known(e.niche,int(Niche::swimmer)+1) || !v::whole(e.firstMs,v::kMs) || !v::whole(e.closeMs,v::kMs) ||
+                e.mostSeen<0 || !v::whole(e.sightings)) return false;
+        for (const auto& t:tasks_) {
+            if (!v::known(t.kind,int(TaskKind::scout)+1) || !v::known(t.state,int(TaskState::expired)+1) || !v::indexOrNone(t.species,species) || !v::index(t.village,villages)) return false;
+            if (!v::whole(t.need) || !v::whole(t.base) || !v::whole(t.have) || !v::place(t.xMm,t.zMm)) return false;
+            if (!v::whole(t.postedMs,v::kMs) || !v::whole(t.deadlineMs,v::kMs) || !v::whole(t.doneMs,v::kMs)) return false;
+        }
+        return true;
+    }
+
 private:
     static const char* dietText(Niche n) {
         switch (n) {
@@ -547,7 +564,7 @@ struct Play {
         if (!a.ok || !realm.restore(rb)) return false;
         quests.io(a);
         quests.takeEvents();
-        return a.ok && a.at==b.size();
+        return a.ok && a.at==b.size() && quests.valid(realm);
     }
 };
 

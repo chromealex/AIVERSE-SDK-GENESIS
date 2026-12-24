@@ -355,7 +355,8 @@ void main() {
     bool crust=g_misc.z>0.3&&frost>0.02;
     if(crust){crustSurface(ice,up,v,max(length(dFdx(way)),length(dFdy(way))),ever,kind.g,n,base,rough);grain=mix(grain,1.0,0.25*ever);}
 #endif
-#ifndef VOID
+)"
+R"(#ifndef VOID
     if(!crust&&frost>0.02)iceSurface(ice,up,max(length(dFdx(way)),length(dFdy(way))),form.w>0.5?-v_sea:1e6,ever,kind.g,n,base,rough);
 #endif
 #endif

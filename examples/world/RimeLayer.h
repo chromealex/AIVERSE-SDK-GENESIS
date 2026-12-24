@@ -108,7 +108,8 @@ vec3 murk(vec3 e,vec3 d,float jit){ float deep=clamp((TABLE-e.y)/70.,0.,1.), k=m
   else if(t<far){ vec3 p=e+d*t; float px=t*rSize.x; vec3 n=facing(p,max(.03,px)); float a=hollow(p,n,.35); vec3 to=e-p; float r2=dot(to,to), lamp=lampy*150./(r2+150.); to/=sqrt(r2); bool stone=p.y-bed(p.x,p.z)<porous(p)*2.;
     float big=onWall(p,vec2(.23),vec2(0.),5), mid=onWall(p,vec2(1.4),vec2(3.),9); vec3 cold=vec3(.88,.97,1.);
     if(stone){      // rock of the bed: broken faces, frost in the joints and on what looks up
-      vec3 m=rough(p,n,px,.8,.40,30); float joint=min(abs(n3(p*vec3(.9,1.6,.9),14)-.5),abs(n3(p*vec3(2.6,3.4,2.6),23)-.5)*1.4), frost=max(smoothstep(.05,.012,joint)*.8,smoothstep(.42,.72,m.y+(mid-.5)*.8+(big-.5)*.5)); vec3 tone=mix(vec3(.030,.058,.078)*(.45+1.1*mid),vec3(.62,.74,.80)*(.75+.4*mid),frost);
+)"
+R"(      vec3 m=rough(p,n,px,.8,.40,30); float joint=min(abs(n3(p*vec3(.9,1.6,.9),14)-.5),abs(n3(p*vec3(2.6,3.4,2.6),23)-.5)*1.4), frost=max(smoothstep(.05,.012,joint)*.8,smoothstep(.42,.72,m.y+(mid-.5)*.8+(big-.5)*.5)); vec3 tone=mix(vec3(.030,.058,.078)*(.45+1.1*mid),vec3(.62,.74,.80)*(.75+.4*mid),frost);
       L=tone*(cold*lamp*(max(dot(m,to),0.)*.95+.08)*(.35+.65*a)+day*(.25+.75*max(m.y,0.))*exp(-(TABLE-p.y)/26.)*a)+cold*lamp*frost*.10*pow(max(dot(m,to),0.),24.); }
     else {          // ice: light goes on inside it, thin walls let the lamp through, bubbles are dark at the bottom
       vec4 b=bubbles(p,rough(p,n,px,.6,.24,40),px); float thin=1.-smoothstep(.2,2.2,-rime(p-n*1.6)), face=max(dot(b.xyz,to),0.), edge=pow(1.-max(dot(n,to),0.),3.); vec3 tone=mix(vec3(.42,.63,.71),vec3(.74,.86,.90),smoothstep(.25,.75,big*.6+mid*.4))*mix(vec3(1.),vec3(.40,.62,.70),b.w);

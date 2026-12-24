@@ -154,7 +154,13 @@ public:
     // Damage hostile villagers dealt to player 0 this tick (the game applies it).
     I damage() const { return damage_; }
 
-    void act(const Action& a) { actions_.push_back(a); }
+    // An action far outside the land or with a broken number does nothing.
+    // Planting reaches 1 km at most.
+    void act(Action a) {
+        if (!valid::known(a.kind,int(ActionKind::gift)+1) || !valid::place(a.x,a.z) || !std::isfinite(a.radiusM)) return;
+        a.radiusM=std::clamp(a.radiusM,0.f,1000.f);
+        actions_.push_back(a);
+    }
     // Start the weather in the next spell of a kind (call before the first step; a capture or a
     // game that opens in a storm). False: no such spell in the next 2000.
     bool forecast(weather::Sky sky) {
@@ -263,7 +269,25 @@ public:
         if (!a.ok || !w_.restore(world)) return false;
         state(a);
         events_.clear(); worldEvents_.clear();
-        return a.ok && a.at==b.size();
+        return a.ok && a.at==b.size() && valid();
+    }
+    // Whether the realm can be stepped and drawn (Valid.h), its world apart: restore() asks both.
+    bool valid() const {
+        namespace v=aiverse::genesis::valid;
+        for (I x:{ms_,historyMs_,lastSurvey_,lastDroughtStep_}) if (!v::whole(x,v::kMs)) return false;
+        const I now=w_.tick()*1000/30;
+        if (ms_<0 || historyMs_<0 || ms_>now || !v::whole(damage_)) return false;
+        if (cfg_.weather ? !sky_.valid(now) : !sky_.valid(0)) return false;
+        if (!fire_.valid(cfg_.fire ? now : 0) || !folk_.valid(now+historyMs_) || !lore_.valid(folk_.villages().size(),cfg_.culture ? now+historyMs_ : 0)) return false;
+        for (const auto& a:actions_)
+            if (!v::known(a.kind,int(ActionKind::gift)+1) || !v::place(a.x,a.z) || !(a.radiusM>=0 && a.radiusM<=1000)) return false;
+        for (const auto& [k,l]:ledger_)
+            for (I x:{l.killedGrazers,l.killedPredators,l.killedOther,l.playerFires,l.naturalFires,l.villageFires,l.burntM2,l.planted,l.tamed,l.villageHunt,
+                      l.droughtSteps,l.floodSteps,l.lastV,l.lastG,l.lastP}) if (!v::whole(x)) return false;
+        for (const auto& q:chronicle_)
+            if (!v::known(q.change,int(Change::grazersBack)+1) || !v::known(q.cause,int(Cause::recovery)+1) || !v::number(q.x,1.0e10f) || !v::number(q.z,1.0e10f) ||
+                q.cells<0 || !v::whole(q.levelPermille) || !v::whole(q.atMs,v::kMs)) return false;
+        return true;
     }
 
     const std::map<std::uint64_t,Ledger>& ledger() const { return ledger_; }

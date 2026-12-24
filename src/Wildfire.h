@@ -18,6 +18,7 @@
 // The fuel of a cell comes from a callback (Realm.h: ecology vegetation times plant cover, none
 // in water or snow). Integer state in an ordered map, a seeded hash per cell and step: the same
 // fire in both numeric modes and on every platform.
+#include "Valid.h"
 #include "Fire.h"
 #include <algorithm>
 #include <array>
@@ -168,6 +169,20 @@ public:
         a(stepAt_); a(burntTotal_);
         a.list(burnt_,[](A& a,Burnt& b) { a(b.xMm); a(b.zMm); a(b.areaMm2); a(b.fuel); });
         a.list(ignitions_,[](A& a,Ignition& g) { a(g.xMm); a(g.zMm); a(g.cause); a(g.took); });
+    }
+
+    // Whether read state can be used (Valid.h); gameMs: the clock advance() is called with.
+    bool valid(I gameMs) const {
+        namespace v=aiverse::genesis::valid;
+        std::size_t burning=0;
+        for (const auto& [k,c]:cells_) {
+            if (k!=detail::key(c.x,c.z) || !v::whole(c.x,v::kFarMm/cfg_.cellMm+1) || !v::whole(c.z,v::kFarMm/cfg_.cellMm+1)) return false;
+            if (c.fuel<0 || c.fuel>1000 || !v::whole(c.startMs,v::kMs) || !v::whole(c.endMs,v::kMs) || !v::known(c.cause,int(Cause::spread)+1)) return false;
+            burning+=c.burning;
+        }
+        for (const auto& b:burnt_) if (!v::place(b.xMm,b.zMm) || !v::whole(b.areaMm2) || !v::whole(b.fuel,1000)) return false;
+        for (const auto& g:ignitions_) if (!v::place(g.xMm,g.zMm) || !v::known(g.cause,int(Cause::spread)+1)) return false;
+        return burning==burningCount_ && burntTotal_>=0 && burntTotal_<=(I(1)<<60) && v::whole(stepAt_,v::kMs) && gameMs-stepAt_<=v::kBehindMs;
     }
 
 private:

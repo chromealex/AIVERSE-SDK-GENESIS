@@ -35,6 +35,7 @@
 // are a game density, not demography.
 //
 // Integer arithmetic with a seeded hash, so every village is the same in both numeric modes.
+#include "Valid.h"
 #include "BodyPlan.h"
 #include "Biome.h"
 #include "DetMath.h"
@@ -357,6 +358,26 @@ public:
             a.list(v.built,[](A& a,Structure& b) { a(b.kind); a(b.xMm); a(b.zMm); a(b.yawMilliRad); a(b.widthMm); a(b.heightMm); a(b.builtMs); a(b.burnt); });
         });
         a.list(events_,[](A& a,Event& e) { a(e.kind); a(e.village); a(e.xMm); a(e.zMm); a(e.value); });
+    }
+
+    // Whether read state can be used (Valid.h); ms: the people's clock advance() is called with.
+    bool valid(I ms) const {
+        namespace v=aiverse::genesis::valid;
+        if (!v::known(totem_,int(Niche::swimmer)+1) || festivalMonth_<0 || festivalMonth_>=12 || !v::whole(productivity_)) return false;
+        if (!v::whole(stepAt_,v::kMs) || !v::whole(lastAttack_,v::kMs) || (mind_.present && ms-stepAt_>v::kBehindMs)) return false;
+        for (std::size_t i=0;i<villages_.size();++i) {
+            const auto& w=villages_[i];
+            if (w.id!=int(i) || !v::indexOrNone(w.parent,i) || !v::place(w.xMm,w.zMm) || !v::known(w.era,int(Era::herder)+1)) return false;
+            // A village of a hundred thousand is far beyond what the land feeds.
+            if (w.peopleMilli<0 || w.peopleMilli>100000000 || w.knowledge<0 || w.knowledge>v::kCount || !v::whole(w.trust,1000)) return false;
+            if (!v::whole(w.foodPermille) || !v::whole(w.foundedMs,v::kMs) || !v::whole(w.movedMs,v::kMs)) return false;
+            for (const auto& s:w.built)
+                if (!v::known(s.kind,int(Build::palisade)+1) || !v::place(s.xMm,s.zMm) || !v::whole(s.yawMilliRad) || !v::whole(s.widthMm,v::kFarMm) ||
+                    !v::whole(s.heightMm,v::kFarMm) || !v::whole(s.builtMs,v::kMs)) return false;
+        }
+        for (const auto& e:events_)
+            if (!v::known(e.kind,int(EventKind::abandoned)+1) || !v::index(e.village,villages_.size()) || !v::place(e.xMm,e.zMm) || !v::whole(e.value)) return false;
+        return true;
     }
 
 private:
