@@ -292,6 +292,7 @@ public:
     Nebulae nebulae;                            // the list always, the body of one only while somebody is at it or on the way there
     NebulaeFar mists;                           // all of them in the distant sky
     Galaxies galaxies;                          // only while somebody is beyond ours, or on the way there
+    int aside_{}, turn_{}; double behind_{};      // aside()
     Cosmos cosmos;                              // the history of the Universe: while it is on, nothing else is drawn
     Glow glow;                                  // comas and tails of comets, cores and jets of quasars
     Undersea* undersea=nullptr; bool submerged=false;
@@ -1553,6 +1554,7 @@ public:
     bool hasRooms(int body) const { return station && body>=0 && station->body()==body; }
     // ---- the glacier of the planet Mann (Rime.h): behind a mist the place takes over from the planet, over the ice, down a hole and to the brine under it
     rime::Way ice_; std::unique_ptr<RimeLayer> glacier; bool glacierBroken=false; int iceOf=-1; double white_=0; struct Trip { bool on=false; int body=0, stop=0; double waited=0; } down_;
+    static constexpr double kIceFrom=1500; bool nearIce_=true; Vec iceAt_{0,1,0};      // lower than that over any place of the planet its glacier begins; not again before one has been higher; where the planet was left
     bool hasGlacier(int body) const { return body>=0 && std::size_t(body)<space.bodies.size() && space.bodies[std::size_t(body)].id=="film-mann"; }
     /// Where the planet is left for it: at its latitude, there where the Sun stands 17 degrees high in the morning.
     Vec glacierAt(int body) const {
@@ -1576,11 +1578,25 @@ public:
             if (glacier->ready(*dev)) {
                 if (altitude>6000) { if (course.moving()) down_.waited=0; else if (down_.waited>20) down_.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
                 if (white_<=0) { ice_.enter(); ice_.leave(); } white_+=dt*.9;
-                if (white_>=1) { white_=1; hold(); ice_.enter(); ice_.to(rime::Stop(down_.stop)); down_.on=false; }
+                if (white_>=1) { white_=1; hold(); iceAt_=glacierAt(down_.body); ice_.enter(); ice_.to(rime::Stop(down_.stop)); down_.on=false; }
             }
             return;
         }
-        if (ice_.on()) { ice_.step(dt); dirty=true; if (ice_.out()) { ice_.leave(); lastBody=-1; } } else if (white_>0) { white_=std::max(0.,white_-dt*.8); dirty=true; }
+        if (ice_.on()) { ice_.step(dt); dirty=true; if (ice_.out()) offIce(); return; }
+        // By hand, or at the end of a flight: low over any place the mist closes, and the glacier is there.
+        const bool low=hasGlacier(near) && !down_.on && !glacierBroken && aged<0 && !course.flying() && pose_.body==near && frames>2 && !dive.on() && !foot.on(); if (low && altitude>kIceFrom*1.07) nearIce_=true;
+        if (low && nearIce_ && altitude<kIceFrom && glacier->ready(*dev)) {
+            if (white_<=0) { ice_.enter(); ice_.leave(); } white_+=dt*1.6; dirty=true;
+            if (white_>=1) {
+                const auto& b=space.bodies[std::size_t(near)]; const double high=altitude; iceOf=near; iceAt_=normalize(pose_.eye); const Vec east=normalize(cross(Vec{0,1,0},iceAt_)), south=cross(east,iceAt_), to=pose_.look.z*-1;
+                white_=1; hold(); ice_.enter(planet::latitude(iceAt_),planet::longitude(iceAt_),b.radius,high,std::atan2(dot(to,south),dot(to,east)),std::asin(clampd(dot(to,iceAt_),-1,1)));
+            }
+        } else if (white_>0) { white_=std::max(0.,white_-dt*.8); dirty=true; }
+    }
+    /// Out of the mist above the glacier: over the planet again, as far to the side as one has flown.
+    void offIce() {
+        const Vec east=normalize(cross(Vec{0,1,0},iceAt_)), south=cross(east,iceAt_); const auto [x,z]=ice_.gone(); const Vec at=normalize(iceAt_*space.bodies[std::size_t(iceOf)].radius+east*x+south*z);
+        const double heading=ice_.heading()+kPi/2; ice_.leave(); lastBody=-1; nearIce_=false; go(iceOf,Spot{at,4400,heading,1.02},false); white_=1;
     }
     /// Axes of the rooms on the body, x down to its middle, and how far the opening is from there.
     struct Hatch { Vec in, up, right; double radius; };
@@ -1631,9 +1647,11 @@ public:
         const Patient patient; tempo.rest(false); cosmos.frame(*dev,dev->framebufferWidth(),dev->framebufferHeight(),dt);
         prior=std::exchange(submitted,dev->gpuSubmissionFence()); still=0; dirty=true; ++frames; pageFrame(1);
     }
+    /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it, 2 the common scene is seen and the film waits.
+    void aside(int k) { if (cosmos.on() && k!=aside_) { aside_=k; behind_=0; turn_=0; dirty=true; } }
     /// The history of the Universe comes or goes; what the common scene holds stays as it is.
     int history(bool on) {
-        dirty=true; if (!on) { cosmos.shutdown(*dev); lastBody=-1; return 1; } if (cosmos.on()) return 1;
+        dirty=true; aside_=0; if (!on) { cosmos.shutdown(*dev); lastBody=-1; return 1; } if (cosmos.on()) return 1;
         if (cosmos.init(*dev,lean ? CosmosQuality::phone() : CosmosQuality{})) return 1;
         pageFail(("history of the Universe: "+cosmos.error()).c_str()); cosmos.shutdown(*dev); return 0;
     }
@@ -1665,6 +1683,8 @@ public:
         dirty=true;
     }
 
+    /// The camera of a film: a place for each picture, one following the other, so the smoothing of the picture goes on.
+    void ride(int body, const Spot& at) { later.on=false; course.start(worlds,body,at); landing={body,normalize(at.direction),at.distance,seconds}; dirty=true; }
     /// Another body takes the place of one, on the same spot and of the same size: the picture and the wheel go on as they were.
     void swap(int from, int to, const Spot& at) {
         if (from<0 || pose_.body!=from || course.body()!=from || course.flying()) { go(to,at,false); return; }
@@ -1871,7 +1891,14 @@ public:
         if (prior && dev->gpuCompletedFence()<prior) { tempo.wait(tick); return; }      // two frames wait for the GPU, not more
         dt=elapsed; elapsed=0; seconds+=dt; if (surge) surge->run(dt,surgeHigh); if (sandworm) sandworm->run(dt); pace(); pageBefore(); const double stood=tempo.stood(tick); pulse.begin(altitude); if (pulse.left()) { dirty=true; pulse.note("page.idle",pageIdle()); pulse.note("page.stood",stood); pulse.note("side.percent",tempo.scale()*100); }
         if (tempo.draw(tick)) dirty=true;
-        if (cosmos.on()) { frameCosmos(dt); return; }
+        if (cosmos.on() && aside_!=2) {
+            // The place the film comes down to is made ready behind it: every third picture is drawn twice, and the film lies on top.
+            behind_+=dt; if (aside_==1 && ++turn_%3==0) { const auto sent=submitted; common(std::min(.1,std::exchange(behind_,0.))); submitted=sent; } frameCosmos(dt); return;
+        }
+        common(dt);
+    }
+    /// One picture of the common scene.
+    void common(double dt) {
         // Black holes are made ready behind the first quiet picture: at the start of a flight to one it would stand still for that. A phone
         // builds its programs in the open, so it waits until it is asked.
         if (!lean && !pits && frames>240 && !course.moving() && !ground.warming()) holes.prepare(*dev,Holes::Quality{},3);
@@ -2937,6 +2964,8 @@ EMSCRIPTEN_KEEPALIVE int world_abroad() { return app->abroadBound(); }
 EMSCRIPTEN_KEEPALIVE void world_galaxies(const std::uint8_t* p, int size, int w, int h, const std::uint8_t* rgba) { app->others(p,size,w,h,rgba); }
 /// The history of the Universe (Cosmos.h, cosmos.js): on or off; what: 0 web.bin unpacked, 1 the relic light, 2 our Galaxy from above, 3 the maps of the planets, 4 the Earth of today, 5 its heights in the past; 6 galaxies.bin.
 EMSCRIPTEN_KEEPALIVE int world_cosmos(int on) { return app->history(on!=0); }
+EMSCRIPTEN_KEEPALIVE void world_ride(int body, double lat, double lon, double distance, double tilt, double heading) { app->ride(body,{planet::direction(lat,lon),distance,heading*kPi/180,tilt*kPi/180}); }
+EMSCRIPTEN_KEEPALIVE void world_cosmos_aside(int k) { app->aside(k); }
 EMSCRIPTEN_KEEPALIVE int world_cosmos_file(int what, const std::uint8_t* p, int size, int w, int h) {
     auto& c=app->cosmos; auto& d=*app->device(); if (!c.on()) return 0; app->dirty=true; if (what==0) return c.web(d,p,std::size_t(size));
     if (what==5) c.past(d,w,h,p); else if (what>0 && what<=genesis::world::Cosmos::kPictures) c.picture(d,genesis::world::Cosmos::Picture(what-1),w,h,p); else return 0;
