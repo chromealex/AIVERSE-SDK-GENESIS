@@ -4348,7 +4348,7 @@ GENESIS_LANG({
 "Идёт по всему экватору":"Läuft um den ganzen Äquator",
 "Узкая траншея":"Der schmale Graben",
 "75 м шириной":"75 m breit",
-"Такой летели истребители":"Durch einen solchen flogen die Jäger",
+"По такой летели истребители":"Durch einen solchen flogen die Jäger",
 "Чаша излучателя":"Die Schüssel",
 "43 км":"43 km",
 "Отсюда бьёт луч":"Von hier kommt der Strahl",

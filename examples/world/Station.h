@@ -500,7 +500,7 @@ void main(){
   // ---- near by: what is fixed to the plates, patches of paint, what ran down the walls, soot
   float sheen=.10, sharp=20.;
   if(!dish_&&px<4.){
-    float b=vAt.y+(boxy?0.:sBand.x-floor(sBand.x/3200.)*3200.); vec2 q=boxy?vAt.xy:vec2(vAt.x*sBands[clamp(int(sBand.y-sBand.z),0,79)].x+sBands[clamp(int(sBand.y-sBand.z),0,79)].y,b); int own=boxy?int(vAt.z)*3:s*7+1; bool wall_=!level_;
+    float b=vAt.y+(boxy?0.:sBand.x-floor(sBand.x/3200.)*3200.); vec2 q=boxy?vAt.xy:vec2(vAt.x*sBands[clamp(int(sBand.y-sBand.z),0,79)].x+sBands[clamp(int(sBand.y-sBand.z),0,79)].y,b); int own=boxy?int(vAt.z+.5)*3:s*7+1; bool wall_=!level_;
     vec2 sunny=vec2(dot(S,normalize(vTa)),dot(S,normalize(vTb)))/max(dot(S,N0),.18);
     for(int l=0;l<3;l++){ float k=l==0?64.:l==1?12.:2.4; vec2 size_=vec2(k,k*.75); if(px>k*.055) continue; vec2 at=q+float(l)*k*.31; vec4 f=fixture(at,size_,px,own+l*20+101); if(l==0&&boxy&&sBox.x<100.) continue; float much=l==0?.45:.9;
       bend+=f.xy*much; tint+=f.w*much*1.3; seam=max(seam,f.z*much); vec4 g=fixture(at+sunny*k*.022,size_,px,own+l*20+101); seam=max(seam,clamp((g.w-f.w)*2.2,0.,.75)*much); }

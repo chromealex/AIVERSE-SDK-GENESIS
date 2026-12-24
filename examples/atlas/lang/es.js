@@ -4348,7 +4348,7 @@ GENESIS_LANG({
 "Идёт по всему экватору":"Recorre todo el ecuador",
 "Узкая траншея":"La trinchera estrecha",
 "75 м шириной":"75 m de ancho",
-"Такой летели истребители":"Por una así volaban los cazas",
+"По такой летели истребители":"Por una así volaban los cazas",
 "Чаша излучателя":"El plato emisor",
 "43 км":"43 km",
 "Отсюда бьёт луч":"De aquí sale el rayo",

@@ -4251,7 +4251,7 @@ GENESIS_LANG({
 "Идёт по всему экватору":"Runs right round the equator",
 "Узкая траншея":"The narrow trench",
 "75 м шириной":"75 m wide",
-"Такой летели истребители":"The fighters flew along one like it",
+"По такой летели истребители":"The fighters flew along one like it",
 "Чаша излучателя":"The dish",
 "43 км":"43 km",
 "Отсюда бьёт луч":"The beam comes from here",
