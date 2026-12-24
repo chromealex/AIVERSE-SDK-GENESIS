@@ -1029,7 +1029,8 @@ async function mount(canvas, o) {
   /// The kinds of a planet are in the table of the page; a planet whose numbers were changed gets others, under other names.
   const settled = async id => {
     if (!view.wild || !id) return; const had = view.wild.table.planets[id]; if (had && !had.invented) return;
-    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (p.numbers || (await worlds())[id]); if (!numbers || numbers.stage !== 'animals' || !numbers.make) return;
+    // Those with an entry in the table and those that ask (animals: true). Not a real planet, nor the world of a film where nobody was shown.
+    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals) && (p.numbers || (await worlds())[id]); if (!numbers || numbers.stage !== 'animals' || !numbers.make) return;
     const sign = JSON.stringify([numbers.seed, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f.done;
     const own = folk[id] = { sign, numbers, turn: f ? f.turn + 1 : 1 }; own.name = id + (own.turn > 1 ? '~' + own.turn : '');
     return own.done = breed({ breed: numbers, id: own.name }).then(({ text }) => {
