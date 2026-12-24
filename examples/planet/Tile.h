@@ -74,7 +74,8 @@ struct Tile {
 struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0, seen=0, lake=0; std::uint8_t clear=0;       // clear: no loose stone lies there
     // Of running water (Rivers.h). `shoal`: under water how clearly the bed is seen, 1..255 (0: not at all, or nobody knows), and `color` is then that of the bed; on land
     // how often the river washes the place, so that nothing roots there. `flow`: the way the water runs, east and north, 128 is still. `froth`: where it breaks.
-    std::uint8_t shoal=0, flow[2]{128,128}, froth=0; };
+    std::uint8_t shoal=0, flow[2]{128,128}, froth=0;
+    std::uint8_t stone[3]{}; };      // the colour without the plants, for the stones that lie there; black: `color` is it
 
 /// A coloured map as a JPEG keeps it: the tone of every pixel, the hue of every two by two. Half of the bytes, and nothing is lost that
 /// the file had. Even sides.

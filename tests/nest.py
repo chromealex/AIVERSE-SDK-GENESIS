@@ -27,6 +27,9 @@ let [scale, names] = run(proxima, .05, 0); assert(parseFloat(scale) <= .05 && na
 [scale, names] = run(proxima, 14000, 10); assert(parseFloat(scale) > 2000 && names.has("Альфа Центавра") && names.has("Проксима") && !names.has("B"), scale + [...names]);
 [scale, names] = run(a, 39, 20); assert(parseFloat(scale) >= 5 && parseFloat(scale) < 30 && names.has("A") && names.has("B") && !names.has("Проксима"), scale + [...names]);
 [scale, names] = run(proxima, .01, 30); assert(parseFloat(scale) <= .05 && names.has("Проксима b"), scale + [...names]);
+// Two suns with a planet round both: the outermost level holds it.
+const pair = { id: "one", kind: "star", title: "Один", starM: 1, kids: [] }; pair.kids.push({ id: "two", kind: "star", title: "Два", parent: "one", au: .12, starM: .8, kids: [] }, { id: "dust", kind: "planet", title: "Пыль", parent: "one", au: 1.07, radiusKm: 6000 }); all.push(pair, ...pair.kids);
+const q = n.levels(pair); assert.deepEqual(q.map(x => n.label(x, q)), ["Вся система", "Один и Два"]); assert(q[0].au > 1.07 && q[1].au < 1);
 console.log(l.length + " levels");
 """
 
