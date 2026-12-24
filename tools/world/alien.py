@@ -32,10 +32,10 @@ def wooded(id, name, km, phase, mass, radius, tilt, leaf, bright, rain, vistas, 
     return {"id": id, "name": name, "km": km, "phase": phase, "mass": mass, "radius": radius, "tilt": tilt, "leaf": leaf, "bright": bright, "rain": rain, "vistas": vistas, "air": air}
 
 
-def molten(id, name, km, phase, mass, radius, soil, rock_, sand, colour, bright, heat, **air):
-    """A moon whose rock is kept molten by the tides of its giant (examples/planet/Melt.h). heat: what comes up through its ground, mW/m2; Io gives 2500."""
+def molten(id, name, km, phase, mass, radius, soil, rock_, sand, colour, bright, heat, camp, **air):
+    """A moon whose rock is kept molten by the tides of its giant (examples/planet/Melt.h). heat: what comes up through its ground, mW/m2; Io gives 2500. camp: where the smelter stands (examples/world/SmelterForm.h)."""
     return {"id": id, "name": name, "km": km, "phase": phase, "mass": mass, "radius": radius, "bright": bright, "air": air,
-            "melt": {"soil": soil, "rock": rock_, "sand": sand, "color": colour, "heat": heat}}
+            "melt": {"soil": soil, "rock": rock_, "sand": sand, "color": colour, "heat": heat, "camp": camp}}
 
 
 def sandy(id, name, au, mass, radius, day, tilt, soil, rock_, sand, colour, bright, share, ridger, **air):
@@ -53,6 +53,9 @@ def gas(id, name, au, mass, radius, colour):
 
 # Where the ridger of Zyb lives: latitude and longitude of the middle of each ring; the button leads to the first.
 RINGS = [[-27.018, 43.775], [-16.399, 32.584], [-26.455, -16.28], [-22.758, -23.775], [-3.057, -141.117], [0.253, -6.546], [-13.317, -123.049], [-10.308, -67.406], [-22.5, -179.264], [-24.872, 15.49]]
+
+# The smelter of Okalina: on the bank inside a bend of its river, below the two falls. turn: which way its boom looks; yard: metres of level rock round it.
+SMELTER = {"lat": -42.290894, "lon": -128.48172, "turn": 180, "yard": 96}
 
 SYSTEMS = [
     (star("life-aera-star", "Aera's star", 4900, .78, .81, .34, 6, 262, 31, 410), [
@@ -100,7 +103,7 @@ SYSTEMS = [
     (star("life-okalina-star", "Okalina's star", 6100, 1.12, 1.42, None, 3.2, 252, -21, 470), [
         rock("life-okalina-b", "Okalina b", .41, 1.1, 1.03, "#8d6a58"),
         {**gas("life-okalina-c", "Okalina c", 1.42, 318, 11.2, "#c08a62"), "living": molten("life-okalina", ("Окалина", "Okalina"), 377808, 1.1, .0371, .3296,
-            (.030, .027, .026), (.034, .031, .030), (.052, .044, .040), "#3a2622", .05, 2500, pressurePa=95000, oxygenPpm=0, carbonDioxidePpm=60000, oceanPermille=0)},
+            (.030, .027, .026), (.034, .031, .030), (.052, .044, .040), "#3a2622", .05, 2500, SMELTER, pressurePa=95000, oxygenPpm=0, carbonDioxidePpm=60000, oceanPermille=0)},
         gas("life-okalina-d", "Okalina d", 5.1, 22, 4.6, "#a9b6c4")]),
 ]
 
@@ -205,7 +208,7 @@ def main():
                 n.update(name=m["name"][1], dayHours=round(days * 24, 1))      # the tides hold one side to the giant
                 n["make"]["env"][11] = round(days * 24)
                 # Those of its neighbours that would come near it are not there.
-                host["moons"] = [{"id": m["id"], "name": {"ru": m["name"][0], "en": m["name"][1]}, "radiusKm": round(m["radius"] * 6371), "km": m["km"], "days": round(days, 4), "e": 0, "phase": m["phase"], "color": m["melt"]["color"] if "melt" in m else m["leaf"], "bright": m["bright"], "kind": "rock" if "melt" in m else "sea", "from": "disc", "living": True, **({} if "melt" in m else {"animals": True}), "numbers": n}] + [o for o in host.get("moons", []) if not .7 < o["km"] / m["km"] < 1.45]
+                host["moons"] = [{"id": m["id"], "name": {"ru": m["name"][0], "en": m["name"][1]}, "radiusKm": round(m["radius"] * 6371), "km": m["km"], "days": round(days, 4), "e": 0, "phase": m["phase"], "color": m["melt"]["color"] if "melt" in m else m["leaf"], "bright": m["bright"], "kind": "rock" if "melt" in m else "sea", "from": "disc", "living": True, **({"camp": m["melt"]["camp"]} if "melt" in m else {"animals": True}), "numbers": n}] + [o for o in host.get("moons", []) if not .7 < o["km"] / m["km"] < 1.45]
                 n["radiusKm"] = host["moons"][0]["radiusKm"]
                 print(f"{m['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {days:.2f} days")
     lines = ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in out)

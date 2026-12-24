@@ -58,10 +58,10 @@ constexpr CrustKind frozenSea{1,.8,.6,.7,.34,.30,0,.3,1,{.10,.30,.52},{.42,.60,.
 /// A planet nobody has seen gets places of its own (Vistas.h).
 /// Where people have a camp, life spreads from it (Verdure.h).
 std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g, const Json& of) {
-    const Ground& own=*g; std::unique_ptr<Surface> land=std::move(g); if (Melt::suits(own.planet())) land=std::make_unique<Melt>(std::move(land),own.planet());
+    const Ground& own=*g; std::unique_ptr<Surface> land=std::move(g); if (Melt::suits(own.planet())) land=std::make_unique<Melt>(std::move(land),own.planet(),LevelRock{of.number("camp.lat"),of.number("camp.lon"),of.number("camp.yard")});
     if (Vistas::suits(own.planet())) land=std::make_unique<Vistas>(std::move(land),own);
     if (Canyons::suits(own.planet())) land=std::make_unique<Canyons>(std::move(land),own);
-    return of.has("camp.lat") ? Verdure::over(std::move(land),of.number("camp.lat"),of.number("camp.lon"),own.planet().rainMm) : std::move(land);
+    return of.has("camp.lat") && !of.has("camp.yard") ? Verdure::over(std::move(land),of.number("camp.lat"),of.number("camp.lon"),own.planet().rainMm) : std::move(land);
 }
 } // namespace
 

@@ -18,11 +18,13 @@
 
 namespace genesis::planet {
 
+/// Rock made level for a building: where, how far from its middle, metres.
+struct LevelRock { double lat=0, lon=0, reach=0; };
 class Melt final : public Surface, private Waves {
 public:
     struct Spot { double level=0, shore=-1e9, wide=0, fall=0, height=0; };      // metres: of the melt over the radius; into the melt from its edge, below 0 on land; half the river; 0..1; of the ground
     static constexpr double kStep=64;                                           // from terrace to terrace, m
-    Melt(std::unique_ptr<Surface> land, const Look& l) : land_(std::move(land)), R_(land_->radius()), seed_(std::uint32_t(l.seed^(l.seed>>32))%60000u) {}
+    Melt(std::unique_ptr<Surface> land, const Look& l, const LevelRock& y={}) : land_(std::move(land)), R_(land_->radius()), seed_(std::uint32_t(l.seed^(l.seed>>32))%60000u) { if (y.reach>0) { const Vec d=direction(y.lat,y.lon); deck_=at(d,1).level+13; yard_=y.reach; yardAt_=d; } }
     static bool suits(const Look& l) { return !l.sea && !l.earth && !l.measuredRelief && l.vistas.find("melt")!=std::string::npos; }
 
     const Surface* under() const override { return land_.get(); }
@@ -72,11 +74,12 @@ public:
         const double peak=high*(120+780*ridge*ridge*ridge+170*ridge*(1-std::fabs(fine(900,40)))*seen(900,step)+60*ridge*(1-std::fabs(fine(260,41)))*seen(260,step)+18*(1-std::fabs(fine(80,42)))*seen(80,step));
         const double land=wall+plain*ramp(0,30,away)+crag*mix(.75,1,ramp(2,60,away))*ramp(0,7,away)*std::clamp(.45+tall/45+high*2,0.,2.)+peak;
         s.height=s.level+(s.shore>0 ? 0 : std::max(land,.15*std::min(away,2.)));
+        if (yard_>0 && s.shore<=0 && dot(d,yardAt_)>0) if (const double off=length(d-yardAt_)*R_; off<yard_*1.5) s.height=mix(s.height,deck_+.10*wave(p,9,97),ramp(yard_*1.5,yard_,off)*ramp(1,16,away));
         return s;
     }
 
 private:
-    std::unique_ptr<Surface> land_; double R_; std::uint32_t seed_;
+    std::unique_ptr<Surface> land_; double R_, yard_=0, deck_=0; Vec yardAt_; std::uint32_t seed_;
 
     /// The line of net i runs where this is zero.
     double line(Vec p, int i) const {
