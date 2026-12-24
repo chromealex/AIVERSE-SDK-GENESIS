@@ -65,6 +65,7 @@
 #include "Surge.h"
 #include "RidgerLayer.h"
 #include "SandWormLayer.h"
+#include "Skytown.h"
 #include "Vents.h"
 #include "Fountains.h"
 #include "MacroLens.h"
@@ -277,7 +278,7 @@ class World {
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
     Cities* cities=nullptr;
-    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Isles* isles=nullptr;
+    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Eruptions* eruptions=nullptr; Surge* surge=nullptr; RidgerLayer* ridger=nullptr; SandWormLayer* sandworm=nullptr; Skytown* skytown=nullptr; Station* station=nullptr; Camp* camp=nullptr; Pillar* pillar=nullptr; Spires* spires=nullptr; Isles* isles=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
     static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
@@ -657,6 +658,10 @@ public:
                 if (!sandworm) { auto l=std::make_unique<SandWormLayer>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean); if (sandworm=l.get(); !add(std::move(l))) sandworm=nullptr; }
                 std::vector<std::array<double,2>> places; for (const auto& p:q["sandworm"]["places"].items()) places.push_back({p[std::size_t(0)].toDouble(),p[std::size_t(1)].toDouble()});
                 float sand[3]={.54f,.375f,.205f}; if (q.has("sand")) { const auto s=vec(q["sand"]); sand[0]=float(s.x); sand[1]=float(s.y); sand[2]=float(s.z); } if (sandworm) sandworm->set(int(space.bodies.size())-1,b.radius,std::move(places),sand);
+            }
+            if (q.has("skytown") && giant) {      // a city that hangs in the air of a giant (Skytown.h)
+                if (!skytown) { auto l=std::make_unique<Skytown>([this](int i, Vec d) { return giant->level(i,d); }); if (skytown=l.get(); !add(std::move(l))) skytown=nullptr; }
+                const auto& c=q["skytown"]; SkytownSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(); w.height=c["heightM"].toDouble(); if (skytown) skytown->set(int(space.bodies.size())-1,b.radius,w);
             }
             if (q.has("camp")) {      // people live there, in one place (Camp.h)
                 if (!camp) { auto l=std::make_unique<Camp>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (camp=l.get(); !add(std::move(l))) camp=nullptr; }

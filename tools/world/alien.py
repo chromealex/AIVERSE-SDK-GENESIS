@@ -41,6 +41,11 @@ def rock(id, name, au, mass, radius, colour, **air):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air}
 
 
+def hung(id, name, au, mass, radius, colour, hours, breath, town):
+    """A giant with a layer one can breathe in, which nature does not make, and a city that hangs there (docs/eola.md). breath: bar and K at the city's height."""
+    return {**gas(id, name, au, mass, radius, colour), "hours": hours, "breath": breath, "town": town}
+
+
 def gas(id, name, au, mass, radius, colour):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "gas": True}
 
@@ -91,6 +96,10 @@ SYSTEMS = [
         rock("life-zyb-b", "Zyb b", .27, .5, .82, "#8f6f5c"),
         sandy("life-zyb", "Zyb", .78, .16, .66, 27, 14, (.300, .150, .078), (.150, .098, .070), (.500, .292, .150), "#c98e58", .28, .72, RINGS, pressurePa=110000, oxygenPpm=190000, carbonDioxidePpm=30000, oceanPermille=2),
         gas("life-zyb-d", "Zyb d", 2.3, 80, 9.1, "#cdb48f"), gas("life-zyb-e", "Zyb e", 6.4, 16, 4.0, "#86a4bd")]),
+    (star("life-eola-star", "Eola's star", 5450, .92, .89, .63, 5, 318, 24, 340), [
+        rock("life-eola-b", "Eola b", .31, .7, .9, "#94735f"),
+        hung("life-eola", "Eola", .80, 95, 9.7, "#b9b4b6", 19, {"bar": 1.3, "kelvin": 288}, {"lat": 5, "lon": -60, "turn": 0, "heightM": -2150}),
+        gas("life-eola-d", "Eola d", 3.9, 18, 4.3, "#7fa3b8")]),
 ]
 
 
@@ -133,7 +142,9 @@ def main():
             flux = light / q["au"] ** 2
             if q.get("gas"):
                 near = days < 12
-                o["gas"] = {"massEarth": q["mass"], "gravityG": round(q["mass"] / q["radius"] ** 2, 3), "fluxEarth": round(flux, 4), "teqK": round(278.6 * flux ** .25, 1), "locked": near, "hours": round(days * 24, 1) if near else 11}
+                o["gas"] = {"massEarth": q["mass"], "gravityG": round(q["mass"] / q["radius"] ** 2, 3), "fluxEarth": round(flux, 4), "teqK": round(278.6 * flux ** .25, 1), "locked": near, "hours": round(days * 24, 1) if near else q.get("hours", 11)}
+                if "breath" in q:
+                    o["gas"]["breath"], o["skytown"] = q["breath"], q["town"]
             else:
                 n = numbers[q["id"]]
                 n["name"] = q["name"]
