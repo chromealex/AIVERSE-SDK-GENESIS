@@ -26,7 +26,7 @@ struct Realm { double gravityG=0, warmC=15, rainMm=1000, pressurePa=101325; std:
 /// Models whose crown has a form of its own: it is never stretched down a lone tree's trunk (Forest.h).
 inline bool formed(std::string_view model) { for (const std::string_view k:{"terrace","skyroof","veil","cloudtree","redwood","woven","column","frondtree","fern"}) if (k==model) return true; return false; }
 
-/// The kinds (hue: never .1 to .18, Forest.h whitens the bark of such a leaf as a birch's), the main tree first; empty: the planet keeps the trees of the nearest build of the Earth. K: WoodKind.
+/// The kinds (hue: never .1 to .18, Forest.h whitens the bark of such a leaf as a birch's; .31: a green stem), the main tree first; empty: the planet keeps the trees of the nearest build of the Earth. K: WoodKind.
 template<class K> std::vector<K> flora(double heightM, std::string_view habit, std::string_view leaf, const Realm& r) {
     std::vector<K> v; if (r.gravityG<=0) return v;
     // Undergrowth has a size of its own, whatever stands above it.
@@ -43,8 +43,8 @@ template<class K> std::vector<K> flora(double heightM, std::string_view habit, s
     } else if (r.stem=="succulent" && habit=="columnar") {
         // Cold: low thick clumps. Warm and wet: tall ones, and fronds in the hollows.
         const bool cold=r.warmC<2; const double weight=std::clamp(1.5/r.gravityG,.7,1.25);
-        add({.model="column",.tall=(cold ? .85 : 1.05)*weight,.wide=cold ? 1.5 : 1.15});
-        add({.model="column",.share=.55,.tall=.45*weight,.wide=.8,.tint=1.12});
+        add({.model="column",.tall=(cold ? .85 : 1.05)*weight,.wide=cold ? 1.5 : 1.15,.hue=.31});
+        add({.model="column",.share=.55,.tall=.45*weight,.wide=.8,.tint=1.12,.hue=.31});
         if (warm && wet) add({.model="frondtree",.share=.5,.tall=.75,.wide=1.4,.tint=1.05,.hue=.2,.open=-1});
         if (warm) add({.model="fern",.share=.4,.tall=low(1.2),.wide=.4,.open=-1,.bush=true});
         add({.model="shrub",.share=cold ? .35 : .18,.tall=low(1.1),.wide=.5,.tint=.9,.bush=true});
@@ -53,7 +53,7 @@ template<class K> std::vector<K> flora(double heightM, std::string_view habit, s
         add({.model="frondtree",.wide=1.5});
         add({.model="frondtree",.share=.5,.tall=.6,.wide=1.1,.tint=1.12,.hue=.08});
         if (r.gravityG<1.4) add({.model="cocos",.share=.35,.tall=1.4,.wide=1.1});
-        if (r.warmC>28) add({.model="column",.share=.5,.tall=.9,.wide=.9,.from=18,.full=26,.open=1});
+        if (r.warmC>28) add({.model="column",.share=.5,.tall=.9,.wide=.9,.hue=.31,.from=18,.full=26,.open=1});
         add({.model="fern",.share=.6,.tall=low(1.5),.wide=.5,.tint=1.08,.bush=true});
     } else if (leaf=="needle" || habit=="columnar") {
         if (heightM>=30) {

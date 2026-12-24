@@ -162,7 +162,7 @@ struct Maker : Grower {
             const auto n=rise(from,turn,wide,high);
             if (k%3==0) { auto h=n; while (at(h).y>y+(high-y)*45/100) h=out.nodes[std::size_t(h)].parent; rise(h,turn+rng.range(-9000,9000),R*24/100,high*rng.range(82,97)/100); }
         }
-        for (const auto t:tips) for (int k=0;k<9;++k) line(at(t),t,round(rng.range(0,65535)+k*kGolden,k<5 ? 500 : 1600),std::int64_t(f.twigCm)*10,std::int64_t(f.twigCm)*5,30);
+        for (const auto t:tips) for (int k=0;k<16;++k) line(at(t),t,round(rng.range(0,65535)+k*kGolden,k<7 ? 900 : 2400),std::int64_t(f.twigCm)*10,std::int64_t(f.twigCm)*5,30);
         const std::size_t grown=out.nodes.size(); for (std::size_t i=8;i<grown;++i) if (out.nodes[i].children && rng.range(0,2)==0) { const auto a=rng.range(0,65535); const P d=round(a,250); add(at(std::int32_t(i))+scaled(d,f.trunkRadiusCm*7,kOne),std::int32_t(i)); }      // tufts on the ribs
     }
 };

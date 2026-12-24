@@ -75,6 +75,7 @@ inline ArborMesh genesisMesh(const ArborGrowth& g, const std::vector<std::int32_
 /// Leaves of a flat storey lie flat too, or their cards would fill the air between the storeys.
 inline std::vector<ArborSprigPlace> genesisSprigs(const ArborGrowth& g, const std::vector<std::int32_t>& owner, std::uint32_t variants=4) {
     using namespace grown_detail; auto all=growthSprigs(g,owner,variants); const auto shape=otherworld::shapeOf(g.form);
+    if (shape==otherworld::Column) for (auto& s:all) s.scale*=.42f;      // a tuft on the cap, not twigs beside it
     const float keep=shape==otherworld::Terrace ? .16f : shape==otherworld::Skyroof || shape==otherworld::Woven ? .30f : shape==otherworld::Cloud ? .5f : 1.f; if (keep==1) return all;
     for (auto& s:all) if (s.at.y>float(g.form.heightCm)*float(g.form.crownBasePermille)*.00092f) { s.along=normalize(V3{s.along.x,s.along.y*keep+.04f,s.along.z}); s.face=flat(normalize(s.face+V3{0,(1-keep)*2.2f,0}),s.along); s.soft=normalize(s.soft+V3{0,.5f,0}); }
     return all;
