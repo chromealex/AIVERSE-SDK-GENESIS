@@ -1210,8 +1210,18 @@ private:
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);
             Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));
-            if (maps.pictured()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85));    // dry grass has the tone the satellite saw
+            if (maps.pictured()) blade=mix(blade,seen*(mix(luma(blade),luma(seen),Real(.6))/most(luma(seen),Real(.01))),straw*Real(.85))*(unit+clamp(mott*Real(.75)+tone*Real(.35)+(hollow-Real(.5))*Real(.5),Real(-.38),Real(.38))*straw*Real(ramp(3000,150,step)));    // dry grass has the tone the satellite saw, and the patches of the ground it stands on
             col=mix(col,blade,grass*Real(.93));
+            // Flats a few metres over a hot sea, where the satellite saw no green: the tide and the rains leave salt on what dries first and dark mud in
+            // what stays wet, in patches from hundreds of metres to a stride (the Rann of Kutch).
+            if (look.earth && look.sea && maps.pictured() && step<600) {
+                const Real dry=smooth(1.04,1.22,seen.x/most(seen.y,Real(.004))), flat=smooth(9,3,above)*smooth(.3,.8,above)*smooth(.03,.008,steep)*smooth(19,24,temp)*dry*(unit-trees)*(unit-smooth(.45,.8,herbMap))*Real(ramp(600,120,step));
+                if (any(flat>zero)) {
+                    const Real lies=mott*Real(1.25)+tone*Real(.45)+finest*Real(.12)+(hollow-Real(.5))*Real(.8), light=luma(seen);
+                    col=mix(col,Three<Real>{Real(1.0),Real(.95),Real(.87)}*most(light*Real(2.3),Real(.30)),flat*smooth(.03,.34,lies)*Real(.72));
+                    col=mix(col,Three<Real>{Real(1.0),Real(.86),Real(.72)}*light*Real(.58),flat*smooth(-.12,-.55,lies)*Real(.62));
+                }
+            }
             // Woods: their crowns from afar; near, where a viewer stands the trees, the floor under them.
             const double afar=ramp(1,3,step);
             const Real lum=Real(look.leaf.r*.3+look.leaf.g*.6+look.leaf.b*.1);
