@@ -56,11 +56,11 @@ float sq(float x){ return x*x; }
 float mark(float x,float w,float px){ float e=max(px*.75,.0015); return (1.-smoothstep(w-e,w+e,x))*min(1.,w/(e*.75)); }
 // A mirror ray leaves a floor, which would hold it back for long: its steps grow with its way, and a step too far is taken back.
 float back(vec3 p,vec3 d,float was,float t){ for(int j=0;j<9;j++){ float m=(was+t)*.5; if(deck(p+d*m)<.001) t=m; else was=m; } return was; }
-float glance(vec3 p,vec3 d,float far){ float t=.3, was=.02, k=mix(.06,.012,smoothstep(.04,.25,d.y)); for(int i=0;i<MIRROR;i++){ if(t>far) return 1e9; float r=deck(p+d*t); if(r<.002) return max(back(p,d,was,t),.02); was=t; t+=max(r,.02+(d.y*t<.8?k:.004)*(.7+t)); } return t; }
 // Steps are longer than the free ball by three quarters; where the next ball does not touch the last one, the step is taken back.
 float walk(vec3 p,vec3 d,float t,float far,int steps){ float was=t, last=0., k=1.75; for(int i=0;i<steps;i++){ float r=deck(p+d*t);
   if(t-was>last+max(r,0.)&&last>0.){ t=was+last; last=0.; k=1.; continue; }
   if(r<0.) return back(p,d,was,t); if(r<.0012+t*dSize.x*.7) return t+r; if(t>far) return 1e9; was=t; last=max(r,.003+t*.0025); t+=last*k; k=1.75; } return t; }
+float glance(vec3 p,vec3 d,float far){ float t=.3, was=.02, k=mix(.06,.012,smoothstep(.04,.25,d.y)); for(int i=0;i<MIRROR;i++){ if(t>far) return 1e9; float r=deck(p+d*t); if(r<.002) return max(back(p,d,was,t),.02); was=t; float h=d.y*t; if(h>.8) return walk(p,d,t,far,STEPS); t+=max(r,min(.02+k*(.7+t),(.82-h)/max(d.y,1e-4))); } return t; }
 vec3 facing(vec3 p,float e){ const vec2 q=vec2(1.,-1.); return normalize(q.xyy*deck(p+q.xyy*e)+q.yyx*deck(p+q.yyx*e)+q.yxy*deck(p+q.yxy*e)+q.xxx*deck(p+q.xxx*e)); }
 float shade(vec3 p,vec3 v,float far,float soft){ float s=1., t=.06+far*.002; for(int i=0;i<SHADE;i++){ if(t>far) break; float d=deck(p+v*t); s=min(s,soft*d/t); if(s<.01) return 0.; t+=clamp(d,.03+t*.02,far*.12); } return clamp(s,0.,1.); }
 float open(vec3 p,vec3 n){ float a=0., k=.5; for(int i=0;i<4;i++){ float h=.12*pow(2.6,float(i)); a+=k*clamp(deck(p+n*h)/h,0.,1.); k*=.62; } return a/1.14; }
@@ -153,7 +153,7 @@ void main(){
   // A thin haze: how far one sees tells how large it is.
   float reach=dPlan.x>1.5?4200.:dPlan.x>.5||e.x>250.?420.:900., mist=1.-exp(-(t<1e8?t-t0:far)/reach); vec3 glow=dPlan.x>1.5?CORE*.07:dPlan.x>.5||e.x>250.?COOL*.10:e.x>193.?COOL*.03:COOL*.10; if(t<out_-.03) L=mix(L,glow,mist);
   if(dPlan.x>1.5){ float b=dot(-e,d), m=length(e+d*max(b,0.)); L+=CORE*.55*exp(-max(m-150.,0.)/60.)*step(0.,b)*smoothstep(-20.,40.,t-b+150.)*.45; }
-  if(dPlan.x<.5&&dSun.w>.5&&e.x<110.){ float s=0., far_=min(t<1e8?t:120.,120.); for(int i=0;i<10;i++){ vec3 q=e+d*(t0+(far_-t0)*(float(i)+jit)*.1); float u=-q.x/dSun.x; vec3 g=q+dSun.xyz*u; if(q.x>0.&&u>0.) s+=smoothstep(-.6,.6,min(min(g.y,22.-g.y),30.-abs(g.z))); } L+=vec3(1.,.95,.86)*s*.1*(far_-t0)*.0011; }
+  if(dPlan.x<.5&&dSun.w>.5&&e.x<110.){ float s=0., far_=min(t<1e8?t:1e9,t0+130.); for(int i=0;i<10;i++){ vec3 q=e+d*(t0+(far_-t0)*(float(i)+jit)*.1); float u=-q.x/dSun.x; vec3 g=q+dSun.xyz*u; if(q.x>0.&&u>0.) s+=smoothstep(-.6,.6,min(min(g.y,22.-g.y),30.-abs(g.z))); } L+=vec3(1.,.95,.86)*s*.1*(far_-t0)*.0011; }
   L/=1.+.28*max(L.r,max(L.g,L.b)); L+=(jit-.5)*.0012; o=vec4(rtsEncodeScene(max(L,vec3(0.))),1.)*cover; }
 )";
 };
