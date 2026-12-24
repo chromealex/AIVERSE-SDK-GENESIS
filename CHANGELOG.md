@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the woods behind a near crest no longer stand in a grey wall with a stepped edge on high land. The air lit through the clouds is laid before a tree only as far as the tree stands.
 - World viewer: no pale band with steps along the crest of a near hill in the rain. The shine of wet ground lies only where the ground is what one sees, with pools in its hollows at any size of the window, and a cloud behind a near crest is no longer drawn on the crest.
 - World viewer and site: W Ursae Majoris is [one body of gas](docs/odd-stars.md#что-рассчитано) with a neck, as measured (22 % between the inner and the outer potential), not two separate drops: gas streams through the neck and round the waist of the smaller star, one corona stands about both, and the smaller star is the hotter one. Close pairs open from the side, their stars carry the letters A and B, and no name lies on the gas or on the other star. The rim of the thick disc of Beta Lyrae is no wall any more.
 - World viewer: every world has [a forest of its own](docs/world-viewer.md). Until now planets of other stars borrowed oaks, spruces and birches and had the Earth's green mixed into their leaves. Nine trees grown for them stand by gravity, warmth, rain and air: tiers with hanging boughs in thick wet air, flat roofs on board roots, giants with cushions of leaves where things weigh little, conifer giants, woven trunks on Pandora, ribbed columns and fronds under a double weight.
