@@ -87,7 +87,7 @@ public:
             h->owed+=std::min(dt,.1); if (h->far>kNear && (frame_+h->turn)%6) dt=0; else dt=std::exchange(h->owed,0.0);
             if (dt>0) { if (k.flies()) soar(*h,k,dt); else if (!k.rooted()) live(*h,dt); }
             if (k.dark) { const double open=light && light(h->dir)<.03 ? 1 : 0; h->out=h->out<0 ? open : std::clamp(h->out+(open>.5 ? pace/8 : -pace/5),0.0,1.0); if (h->out<=0) continue; }
-            double base=h->base; if (height(h->dir,base)) h->base=base;
+            double base=h->base; if (height(h->escorts ? look : h->dir,base)) h->base=base;       // the eye stands over the place looked at, and so does its flock
             for (const One& m:h->all) {
                 const int model=modelOf(m); if (model<0) continue;
                 Beast b; b.id=m.id; b.kind=model; b.dir=at(*h,m.x,m.y); b.heading=m.yaw; b.phase=m.phase; b.size=m.size; b.was=m.was; b.act=m.act; b.blend=float(m.blend); b.rooted=k.rooted(); b.low=b.rooted && k.tall<k.length*.6; for (int c=0;c<3;++c) b.tint[c]=m.tint*(m.form<0 ? 1 : kinds_[std::size_t(m.kind)].forms[std::size_t(m.form)].tint[c]);
@@ -141,7 +141,7 @@ public:
 
 private:
     struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; };
-    struct Flock { double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all;
+    struct Flock { bool escorts=false; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all;
         double roll() { dice^=dice<<13; dice^=dice>>17; dice^=dice<<5; return double(dice>>8)/16777216.0; } };
     struct Host { Vec place; bool set=false; std::unique_ptr<Flock> flock; };
     struct Cell { Site site; bool here=false; std::uint64_t seen=0; std::unique_ptr<Flock> flocks[3]; };
@@ -267,8 +267,8 @@ private:
         double floor; if (who<0) { o.place=look; o.set=true; return; } if (!height(look,floor)) return;
         const Kind& k=kinds_[std::size_t(who)]; const Vec to=look*(radius_+floor)-from; const double way=length(to), off=std::clamp(k.length*90,60.,320.); if (way<off*2) { o.place=look; o.set=true; return; }
         const Vec p=from+to*(off/way), up=planet::normalize(p); double under; if (!height(up,under)) return;
-        const double lift=length(p)-radius_-under; o.place=look; o.set=true; if (lift<12) return;
-        o.flock=flock(t,s,1,who); auto& h=*o.flock; h.dir=up; h.base=under; h.wide=.45; h.low=std::max(8.,lift-off*.09); h.top=lift+off*.07;
+        const double over=length(p)-radius_-under, lift=length(p)-radius_-floor; o.place=look; o.set=true; if (over<12) return;
+        o.flock=flock(t,s,1,who); auto& h=*o.flock; h.escorts=true; h.dir=up; h.base=floor; h.wide=.45; h.low=std::max(lift-over+8,lift-off*.09); h.top=lift+off*.07;
         h.e=planet::normalize(planet::cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)); h.n=planet::cross(up,h.e);
         for (auto& m:h.all) { m.lift=h.low+h.roll()*(h.top-h.low); if (!k.flaps) { m.x*=.6; m.y*=.6; } } fly(h);
     }
