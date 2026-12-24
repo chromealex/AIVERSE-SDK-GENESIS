@@ -1432,6 +1432,8 @@ async function mount(canvas, o) {
     cruise(ahead, aside) { M._world_cruise(ahead, aside); return this; },
     /// null above the water. level: 0 the surface, 1 the bed.
     get under() { const p = M._world_under() >> 3, s = M.HEAPF64.subarray(p, p + 12); return s[0] ? { depthM: s[1], bedM: -s[2], pressurePa: s[3], temperatureC: s[4], light: s[5], measured: !!s[6], level: s[7], look: s[8], heading: s[9], lat: s[10], lon: s[11] } : null; },
+    /// For checks: is the line of the water on the glass, and how high the eye is over the water, m.
+    get waterline() { const p = M._world_under() >> 3; return M.HEAPF64[p] ? { under: true, split: false, over: -M.HEAPF64[p + 1] } : { under: false, split: !!M.HEAPF64[p + 2], over: M.HEAPF64[p + 1] }; },
     /// Who is near under water: {name, latin, distance, x, y: place in the picture, 0..1; line, film: of a made kind why it is so and whether a film shows it}.
     /// Share of the sides of the picture that is drawn: less than one while the video card is busy. sharp(.5) holds it for a measurement, sharp(0) lets go.
     sharp(fix = -1) { return M._world_scale(fix); },

@@ -33,6 +33,8 @@ public:
         if (submerged) { if (age_!=0) seed_+=1; age_=0; return; }
         if (age_>=0) { age_+=dt; if (age_>=kDry) age_=-1; }
     }
+    /// Where the glass itself is in the water there are no drops: height over it, m, x+y*u+z*v across the picture (Waterline.h).
+    void over(const float4& plane) { plane_=plane; }
     bool wet() const { return age_>0 && draw_.valid(); }
     void age(double seconds) { age_=seconds; }           // for checks
     /// The texture the finished picture goes to while the glass is wet.
@@ -42,7 +44,7 @@ public:
     }
     /// In an open pass over the picture: `behind` as seen through the wet glass.
     void draw(gfx::Device& dev, gfx::TextureHandle behind, int w, int h) {
-        const float u[8]={float(w),float(h),float(age_),float(kDry),float(seed_%97)*7.31f,0,0,0};
+        const float u[8]={float(w),float(h),float(age_),float(kDry),float(seed_%97)*7.31f,plane_.x,plane_.y,plane_.z};
         draw_.use(dev); dev.setTexture(0,behind); dev.setUniforms(0,u,sizeof(u)); dev.draw(3);
     }
     void forget(gfx::Device& dev) { drop(dev,scene_); }
@@ -50,7 +52,7 @@ public:
 private:
     Program draw_;
     gfx::TextureHandle scene_;
-    int w_=0, h_=0, seed_=0;
+    int w_=0, h_=0, seed_=0; float4 plane_{1,0,0,1};
     double age_=-1;                                     // seconds since the camera came up; 0 under water, below 0 dry
 
     static constexpr const char* kShader=R"(
@@ -81,7 +83,7 @@ float water(vec2 p){ float t=wSize.z, g=gone(p), film=smoothstep(.0,.10,g-t);
   float flow=vn(vec2(p.x*7.+vn(p*3.)*1.2,p.y*2.2+t*3.1))*.6+vn(vec2(p.x*17.+wMore.x,p.y*4.5+t*5.2))*.28+vn(vec2(p.x*41.,p.y*9.+t*8.))*.10;
   float o=film*(.010+.030*flow)+.006*exp(-pow((g-t-.05)/.035,2.));                 // the edge that lets go is thicker
   if(film<1.) o=max(o,max(max(beads(p,.085,.42,t),beads(p+3.1,.030,.42,t)),runs(p,.13,.62,t))*smoothstep(.45,0.,film));
-  return o; }
+  return o*smoothstep(.002,.007,dot(wMore.yzw,vec3(1.,p.x*wSize.y/wSize.x,p.y))); }
 void main(){ vec2 a=vec2(wSize.x/wSize.y,1.), p=vUv*a; float e=1.4/wSize.y, c=water(p); vec2 g=vec2(water(p+vec2(e,0.))-c,water(p+vec2(0.,e))-c)/e; float s=length(g); g*=min(1.,2.2/max(s,1e-4));
   float t=wSize.z, film=smoothstep(.0,.10,gone(p)-t); vec2 off=-g*mix(.085,.055,film);
   // The glass is far nearer than anything the lens is set to: what is seen through a drop is soft.
