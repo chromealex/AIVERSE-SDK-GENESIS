@@ -2,6 +2,7 @@
 //   genesis_sea_stills OUT.jpg EAST NORTH HEIGHT PITCH HEADING SUN_ELEVATION SUN_AZIMUTH [WIDTH HEIGHT SECONDS WIND_PRESSURE GRAVITY]
 // FLY=1 in the environment: the same still after a flight, frame by frame, as a viewer draws.
 //   genesis_sea_stills --heights        the waves the eye rides on against the drawn ones
+// WHIRL="CORE SPEED [SOUTH]" in the environment: a whirlpool SOUTH m (900) from the beach, metres and metres a second. BED: depth it has there.
 // EAST, NORTH: metres from a beach; land to the north, the sea to the south. HEIGHT: of the eye over the still sea, below zero
 // under it. PITCH: degrees above the horizon, -90 looks down. The coast is the same function in C++ and in GLSL.
 #include "CloudAir.h"
@@ -115,7 +116,8 @@ int main(int argc, char** argv) {
     gw::Sea* layer=nullptr;
     const auto ground=[&](Vec d, double) { return coast(genesis::planet::dot(d,oe)*R,genesis::planet::dot(d,on)*R); };
     gw::CloudAir air; gw::AirModel am; am.ozone=true;
-    gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); }},ground,std::getenv("PHONE")!=nullptr); layer=&sea; sea.instant(!std::getenv("FLY")); sea.set(3,model);
+    gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); },[&] { return &air.own(); }},ground,std::getenv("PHONE")!=nullptr); layer=&sea; sea.instant(!std::getenv("FLY")); sea.set(3,model);
+    gw::Whirl whirl; if (const char* w=std::getenv("WHIRL")) { genesis::planet::VortexPlace p; double south=900; std::sscanf(w,"%lf %lf %lf",&p.core,&p.speed,&south); const Vec c=genesis::planet::normalize(oe*0.+on*-south+o*R); p.lat=std::asin(c.y)/rad; p.lon=genesis::planet::longitude(c); whirl.set(3,R,p,model.gravity,std::atof(std::getenv("BED") ? std::getenv("BED") : "1e4")); whirl.run(f.seconds+100); sea.whirls(&whirl); }
     f.eye=up*(R+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
     f.camera.fovY=.92f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
