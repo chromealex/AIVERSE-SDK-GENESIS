@@ -88,8 +88,9 @@ int main(int argc, char** argv) {
             for (const auto& q:cards) {
                 const float size=tier.sprigCm*q.scale; const V3 foot0=q.at-q.along*(size*.02f);
                 // Its bud: the foot before the card grew.
-                V3 bud=q.at; { const float own=q.scale; float least=1e9f; for (const auto& a:all) if (a.variant==q.variant && a.open>=0) { const V3 e=a.at-q.at; if (std::fabs(e.x)>90 || std::fabs(e.y)>90 || std::fabs(e.z)>90 || dot(a.along,q.along)<.99999f) continue; const float d=length(q.at+q.along*(tier.sprigCm*(own-a.scale))-a.at); if (d<least) { least=d; bud=a.at; } } }
+                V3 bud=q.at; { const float own=q.scale; float least=1e9f; for (const float room:{90.f,360.f}) if (least>9e8f) for (const auto& a:all) if (a.variant==q.variant && a.open>=0) { const V3 e=a.at-q.at; if (std::fabs(e.x)>room || std::fabs(e.y)>room || std::fabs(e.z)>room || dot(a.along,q.along)<.99999f) continue; const float d=length(q.at+q.along*(tier.sprigCm*(own-a.scale))-a.at); if (d<least) { least=d; bud=a.at; } } }
                 std::size_t node=0; float least=1e9f; const auto c0=cell(bud); for (int x=-1;x<2;++x) for (int y=-1;y<2;++y) for (int z=-1;z<2;++z) if (const auto b=buds.find({c0[0]+x,c0[1]+y,c0[2]+z}); b!=buds.end()) for (const auto i:b->second) if (const float d=length(at(g,std::int32_t(i))-bud); d<least) { least=d; node=i; }
+                if (!node) for (std::size_t i=1;i<g.nodes.size();++i) if (const float d=length(at(g,std::int32_t(i))-bud); d<least) { least=d; node=i; }      // long steps of a giant
                 if (!node) continue;
                 std::size_t c=std::size_t(g.nodes[node].chain), bestC=c; const auto& chain=g.chains[c]; float upTo=place[c][std::size_t(std::find(chain.begin(),chain.end(),std::int32_t(node))-chain.begin())], best=1e9f, bestAt=0, arc=0;
                 for (;;) {

@@ -19,6 +19,9 @@ for (const first of suns.stars(json)) for (const w of first.all) {
   const got = []; suns.cells(w, (id, h, b, s) => got.push([id, h, b, s]));
   if (got.length < 6 || new Set(got.map(c => c[0])).size !== got.length) throw Error(w.id + ": panel");
   for (const c of got) if (/NaN|Infinity|undefined|null/.test(c.join(" "))) throw Error(w.id + ": " + c.join(" | "));
+  const own = w.member.odd || {};        // two names side by side in the picture: each has its letter; one envelope is one for both
+  if (own.mate != null && !/ [A-C]$/.test(w.title)) throw Error(w.id + ": no letter, " + w.title);
+  if (own.fill && w.sun.bodies[own.mate].odd.fill !== own.fill) throw Error(w.id + ": envelope");
   if (!w.title || !w.type || !w.line || !w.caption) throw Error(w.id + ": words");
   if (process.env.SHOW) console.log(w.title, "/", w.type, "/", got.map(c => c.slice(1).join(": ")).join(" | "));
 }
