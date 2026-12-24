@@ -105,7 +105,7 @@ def rewrite(b, keep, new):
         f.write(np.uint32(len(keep)).tobytes() + b"RLF2")
 
 
-def trim(old, new, lat=60, rms=2, worst=15):
+def trim(old, new, lat=60, rms=5, worst=40):
     """`old` without the tiles of zoom 11 beyond `lat` degrees that zoom 10 tells as well: it is off by less than `rms` metres, nowhere by `worst`.
     A point of zoom 10 is 76 m at 60 degrees and 52 m at 70. Tiles that finer ones stand on stay."""
     b = np.memmap(old, mode="r")
@@ -120,6 +120,7 @@ def trim(old, new, lat=60, rms=2, worst=15):
     tool = Path(str(new) + ".loss")
     subprocess.run(["c++", "-std=c++20", "-O3", "-ffp-contract=off", Path(__file__).with_name("loss.cpp"), "-lpthread", "-o", tool], check=True)
     said = subprocess.run([tool, old, bare], input="".join("%d %d\n" % t for t in zip(x[may].tolist(), y[may].tolist())), capture_output=True, text=True, check=True).stdout
+    Path(str(new) + ".txt").write_text(said)      # for another choice of the limits
     off = np.array(said.split(), np.float32).reshape(-1, 4)
     drop = may[(off[:, 2] < rms) & (off[:, 3] < worst)]
     tool.unlink()
