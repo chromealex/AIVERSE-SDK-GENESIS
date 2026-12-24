@@ -1,11 +1,13 @@
 // Stills of the sea alone, over a bare sphere with a drawn coast, on a headless GLES 3 context: what World.cpp does with a layer.
 //   genesis_sea_stills OUT.jpg EAST NORTH HEIGHT PITCH HEADING SUN_ELEVATION SUN_AZIMUTH [WIDTH HEIGHT SECONDS WIND_PRESSURE GRAVITY]
+// LINE=.01 in the environment: the eye floats so many metres over the water, as World.cpp has it near the surface; with the line of the water on the glass.
 // FLY=1 in the environment: the same still after a flight, frame by frame, as a viewer draws.
 //   genesis_sea_stills --heights        the waves the eye rides on against the drawn ones
 // EAST, NORTH: metres from a beach; land to the north, the sea to the south. HEIGHT: of the eye over the still sea, below zero
 // under it. PITCH: degrees above the horizon, -90 looks down. The coast is the same function in C++ and in GLSL.
 #include "CloudAir.h"
 #include "Sea.h"
+#include "WaterlinePass.h"
 #include <EGL/egl.h>
 #include <cstdio>
 #include <cstdlib>
@@ -146,9 +148,15 @@ int main(int argc, char** argv) {
     const auto t0=std::chrono::steady_clock::now();
     if (std::getenv("FLY")) for (int i=240;i>0;--i) {     // as a viewer does it: a flight of four seconds over 600 m to the same place
         gw::Frame g2=f; g2.eye=f.eye+(oe*2.5+on*-.8)*double(i); g2.seconds=f.seconds-i/60.0; layer->prepare(*dev,g2); dev->endFrame(); dev->beginFrame(f.width,f.height); }
+    gw::Waterline line; gw::WaterlinePass glass; if (const char* at=std::getenv("LINE")) {
+        if (!glass.init(*dev,sea)) { std::fprintf(stderr,"%s\n",glass.error().c_str()); return 1; }
+        layer->prepare(*dev,f); const auto l=gw::Lens::of(f); for (int i=0;i<60;++i) line.step(std::atof(at),sea.heightAt(up*R),ground(up,0),gw::Waterline::sides(up,l.x,l.y,l.z,l.wide),1/60.);
+        f.eye=up*(R+line.eye()); f.altitude=line.eye(); std::printf("eye %.3f over %.3f under %d split %d\n",line.eye(),line.over(),line.under(),line.split());
+    }
     layer->prepare(*dev,f); v.wet.x=sea.under() ? 1.f : 0.f; dev->endFrame(); dev->beginFrame(f.width,f.height);
     gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; p.clearColor[0]=p.clearColor[1]=p.clearColor[2]=0; dev->beginPass(p); dev->setPipeline(draw); air.bind(*dev,0); dev->setUniforms(0,&v,sizeof(v)); dev->draw(3);
     if (!std::getenv("DRY")) layer->blend(*dev,f);
+    glass.draw(*dev,sea,f,line);
     dev->endPass();
     // Under water the eye opens to what light there is.
     const float gain[4]={float(2.35*(sea.under() ? 1.6*std::exp(-alt*.045) : 1.0)),0,0,0};
