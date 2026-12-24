@@ -116,14 +116,15 @@ vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=dEye.xyz+p, S=aTo.xyz;
   float od=0., h=.045*TALL, t=0.; vec2 more; for(int k=0;k<4;k++){ vec3 e=p+S*(t+h*.6); od+=ash(e,here(e),max(foot,h*.5),false,more)*h; t+=h; h*=2.6; }
   float deep=exp(-b/(.55*TALL)), open=(.16+.84*smoothstep(0.,1.,s))*mix(.35,1.,deep); vec3 sky=airSky(mu)*.3183*open;
   float dip=sqrt(max(1.-dSize.w*dSize.w/(r*r),0.)); vec3 sun=airSun(max(r,aSize.x+2.),max(mu+dip*.7,0.))*smoothstep(-dip-.022,-dip*.55+.012,mu), c=dTint.rgb;
-  vec3 L=sun*volumeMany(od,dot(d,S))*1.25+sky*1.15+sun*c*.05*deep; if(aTorch.x>0.) L+=aTorch.rgb*torchBeam(p)*.12; return L*mix(vec3(1.),c/max(c.r,.01),.6)*mix(.6,1.,smoothstep(-.05,.6,s)); }
+  vec3 L=sun*volumeMany(od,dot(d,S))*1.25+sky*1.15+sun*c*.05*deep; L+=vec3(1.,.40,.13)*aSun.r*dFlame.x*.020*(1.-deep)*(1.-smoothstep(2.*TALL,8.*TALL,b)*.7)*(1.+.8*s);      // never quite dark in it: the fires shine through the ash
+  if(aTorch.x>0.) L+=aTorch.rgb*torchBeam(p)*.12; return L*mix(vec3(1.),c/max(c.r,.01),.6)*mix(.6,1.,smoothstep(-.05,.6,s)); }
 // Gas and flakes that burn: in the clefts between the billows and along the ground, tongues that climb. Hotter ones are whiter.
 vec3 volumeGlow(vec3 p,vec4 m){ if(dFlame.x<=0.) return vec3(0.); vec3 q=here(p); vec2 more; float s=clamp(q.z/TALL,0.,1.), in_=q.y+dawnLobes(q.x); float foot=length(p)*.0015;
   vec4 n=textureLod(uNoise,vec3(q.xy,q.z*.42)/(.62*TALL)+vec3(.1,.6,-dFlame.y*.48),lod(foot,.62*TALL)), k=textureLod(uNoise,vec3(q.yx,q.z*.5)/(.17*TALL)+vec3((n.a-.5)*.5,.2,-dFlame.y),lod(foot,.17*TALL));
   vec4 g=textureLod(uNoise,vec3(q.x,q.y*.6,q.z*.8)/(3.3*TALL)+vec3(.7,.2,-dFlame.z),lod(foot,3.3*TALL));
   // Fires stand in broods, some of them wide and high, with dark ash between.
   float brood=smoothstep(.40,.72,g.r+.30*(g.a-.5)), cleft=smoothstep(.60,.24,n.r+.22*(k.g-.5)), tongue=smoothstep(.36,.82,k.r*.6+k.a*.5), low=exp(-q.z/(TALL*(.05+.20*brood))), edge=1.-smoothstep(.2*TALL,3.*TALL,in_);
-  float f=clamp((cleft*tongue*(.35+1.6*brood)*(1.-.75*s)+low*(.10+1.4*brood)*(.25+1.1*tongue)*(.35+.8*cleft))*edge,0.,1.6); f*=f; vec3 hot=mix(vec3(1.,.17,.015),vec3(1.,.62,.20),smoothstep(.35,1.5,f)); return hot*f*dFlame.x*aSun.r*.14; }
+  float f=clamp((cleft*tongue*(.35+1.6*brood)*(1.-.75*s)+low*(.10+1.4*brood)*(.25+1.1*tongue)*(.35+.8*cleft))*edge,0.,1.6); f*=f; vec3 hot=mix(vec3(1.,.17,.015),vec3(1.,.62,.20),smoothstep(.35,1.5,f)); return hot*f*dFlame.x*aSun.r*.115; }
 )";
     static constexpr const char* kNames="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip; };\nin vec2 vUv; uniform sampler2D tex0,tex1; uniform highp sampler2D tex2; layout(location=0) out vec4 o;\n";
     static constexpr const char* kPlace=R"(

@@ -35,8 +35,14 @@ struct DawnFront {
     double thick(double in) const { return ramp(0,700,in)*(1-.93*ramp(.25*deep,deep,in))*(1-ramp(4*deep,14*deep,in)); }
     /// The same for the air round an eye so high over the ground.
     double share(Vec d, double high, Vec sun, double radius) const { if (!(tall>0)) return 0; const Place p=at(d,sun,radius); const double h=high/tall; return thick(p.in+lobes(p.s)*p.morning-back(h,tall))*(1-ramp(.75,1.05,h))*p.morning; }
-    /// Seconds until its foot is at a place that turns with the planet once in `day` seconds; below zero: it has passed so long ago. Good near the wall.
-    double wait(Vec d, Vec sun, double radius, double day) const { const Vec east=cross(Vec{0,1,0},d); const double rise=dot(east,sun)*2*kPi/day*radius; return rise>1e-6 ? -inside(d,sun,radius)/rise : 1e18; }
+    /// Seconds until its foot is at a place of a planet that turns once in `day` seconds under its star; below zero, down to a tenth of a day: it has passed so
+    /// long ago. A place where the star never rises waits for ever.
+    double wait(Vec d, Vec sun, double radius, double day) const {
+        const double across=std::sqrt(std::max((1-d.y*d.y)*(1-sun.y*sun.y),0.)), c=across>1e-9 ? (std::sin(low)-d.y*sun.y)/across : 2; if (std::fabs(c)>=1) return 1e18;
+        const double hour=std::atan2(d.x*-sun.z+d.z*sun.x,d.x*sun.x+d.z*sun.z), rise=std::sqrt(1-c*c)*across;      // hour: how far the place still has to turn before it faces the star, over zero in the morning
+        double left=(hour-std::acos(c))/(2*kPi); left-=std::floor(left+.1);
+        const double turn=left*2*kPi, k=std::cos(turn), q=std::sin(turn); const Vec then{sun.x*k-sun.z*q,sun.y,sun.z*k+sun.x*q}; const Place p=at(d,then,radius); return (left-lobes(p.s)*p.morning/(radius*rise*2*kPi))*day;
+    }
 };
 
 } // namespace genesis::planet

@@ -35,7 +35,7 @@ public:
             for (int k=0;k<m;++k) {
                 height[i+k]=laid(kKept*height[i+k]+f.up.v[k],f.yard.v[k]); Cover& c=cover[i+k]; const double high=f.crest.v[k], ash=f.ash.v[k]*(1-high), rust=f.rust.v[k];
                 // Reflectance: fresh basalt, its old skin gone brown, ash in the hollows.
-                static constexpr double black[3]={.030,.027,.026}, brown[3]={.088,.056,.038}, grey[3]={.115,.103,.094};
+                static constexpr double black[3]={.030,.027,.026}, brown[3]={.088,.056,.038}, grey[3]={.170,.138,.108};
                 for (int e=0;e<3;++e) { double v=black[e]+(brown[e]-black[e])*rust; v+=(grey[e]-v)*ash; c.color[e]=c.stone[e]=byte(std::sqrt(v)); }
                 c.grass=c.trees=c.wet=c.snow=c.ice=0; c.sand=byte(ash*.75); c.soil=byte(ash*.15); c.rock=byte(1-ash*.9); c.lava=byte((1-ash)*(1-high*.7));
             }
@@ -68,8 +68,9 @@ private:
 
     Field at_(const std::array<Vec,8>& d, double step, bool yards=true) const {
         Field f; Vec3<Exact> p; for (std::size_t k=0;k<8;++k) { p.x.v[k]=d[k].x*R_; p.y.v[k]=d[k].y*R_; p.z.v[k]=d[k].z*R_; }
-        // Where ridges stand close and where the lava lies open between them.
-        const Exact range=wave(0,p,260000,seed_+1)*Exact(.55)+wave(1,p,61000,seed_+2)*Exact(.5), wild=smooth(-.38,.22,range);
+        // Lands one sees from orbit, black where the lava is young and pale where ash has gathered; in them, where ridges stand close and where the lava lies open.
+        const Exact land=wave(1,p,2700000,seed_+3)*Exact(.95)+wave(2,p,880000,seed_+4)*Exact(.55)+wave(0,p,310000,seed_+5)*Exact(.35);
+        const Exact range=wave(0,p,260000,seed_+1)*Exact(.55)+wave(1,p,61000,seed_+2)*Exact(.5)-land*Exact(.12), wild=smooth(-.38,.22,range);
         // The ridges: four sizes, each rising mostly from what the wider ones have lifted.
         constexpr int kRidges=4; static constexpr double part[kRidges]={1,.52,.27,.13}; Exact up(0.), crest(0.), over=wild; double L=6800;
         for (int s=0;s<kRidges;++s, L*=.43) {
@@ -89,7 +90,7 @@ private:
         if (const double see=seen(260,step); see>0) up+=smooth(-.1,.12,wave(1,p,520,seed_+41)+wave(2,p,140,seed_+42)*Exact(.35))*(Exact(1.)-crest)*Exact(4.5*see);
         f.up=up; f.crest=smooth(.10,.42,crest);
         const Exact spots=wave(2,p,9000,seed_+51)*Exact(.5)+wave(0,p,2100,seed_+52)*Exact(.45*seen(2100,step))+wave(1,p,330,seed_+53)*Exact(.35*seen(330,step))+wave(2,p,41,seed_+54)*Exact(.22*seen(41,step));
-        f.ash=smooth(-.02,.42,spots-crest*Exact(1.1)); f.rust=smooth(-.25,.60,wave(0,p,33000,seed_+55)*Exact(.6)+wave(1,p,760,seed_+56)*Exact(.4*seen(760,step))+crest*Exact(.12));
+        f.ash=smooth(-.02,.42,spots+land*Exact(1.05)-crest*Exact(1.1)-Exact(.13)); f.rust=smooth(-.25,.60,land*Exact(.55)+wave(0,p,33000,seed_+55)*Exact(.6)+wave(1,p,760,seed_+56)*Exact(.4*seen(760,step))+crest*Exact(.12));
         if (yards && yard_.flat>0) for (std::size_t k=0;k<8;++k) { const double off=length(d[k]-yard_.at)*R_; f.yard.v[k]=1-Lattice::ramp(yard_.flat,yard_.flat+yard_.wide,off); }
         return f;
     }
