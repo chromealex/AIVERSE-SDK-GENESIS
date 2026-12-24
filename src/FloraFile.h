@@ -7,7 +7,7 @@
 //     uint16 u, v (atlas / 65535, rind / 2048); int8 normal x 3, inner light; int8 where the picture's top points x 3, freedom in the wind
 //     of rind the last number says how far the picture is stretched round the stem there: 1 + 126/4 for each doubling (span() below)
 //   "OWN2", ten floats: metres of a tile of the rind, depth of its relief in metres, living light of the leaves and of the rind, 0..1, moss and
-//     lichen, 0..1, colour of the moss, 0. Only here: the pictures hold colours of their own (Skin of Flora.h) and nothing of the planet's green is laid over them
+//     lichen, 0..1, colour of the moss, 1 for one with leaves. Only here: the pictures hold colours of their own (Skin of Flora.h) and nothing of the planet's green is laid over them
 //   "WOO2", two floats: metres of a step of a place and of a radius; then as "WOOD" of tools/plants/wood.cpp: the shoots
 //
 // Four pictures go with it: Model::leaves and Model::rind, each colour and relief.
@@ -113,7 +113,7 @@ inline std::string file(const Model& m) {
         }
     }
     head+=body; head+="OWN2"; const bool flesh=g.flesh.form!=Form::none; const auto& moss=rind.mossColour;
-    for (const double x:{rind.tile,depthOf(rind),std::max(g.leaf.present ? g.leaf.glow : 0.,flesh ? g.flesh.glow : 0.),std::max(rind.glow,flesh ? g.flesh.glow : 0.),rind.moss,rind.lichen,moss.x,moss.y,moss.z,0.}) { const float f=float(x); head.append(reinterpret_cast<const char*>(&f),4); }
+    for (const double x:{rind.tile,depthOf(rind),std::max(g.leaf.present ? g.leaf.glow : 0.,flesh ? g.flesh.glow : 0.),std::max(rind.glow,flesh ? g.flesh.glow : 0.),rind.moss,rind.lichen,moss.x,moss.y,moss.z,g.leaf.present ? 1. : 0.}) { const float f=float(x); head.append(reinterpret_cast<const char*>(&f),4); }
     detail::shoots(head,m); return head;
 }
 } // namespace aiverse::genesis::flora
