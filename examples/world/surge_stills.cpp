@@ -1,7 +1,7 @@
 // Stills of the giant waves of Surge.h over a knee-deep sea, on a headless GLES 3 context: what World.cpp does with the layers, without clouds.
 //   genesis_surge_stills OUT.jpg METRES HEIGHT PITCH TURN SUN_ELEVATION SUN_SIDE [WIDTH HEIGHT SECONDS LATITUDE]
 // METRES: from the eye to the crest that comes; below zero it has passed. HEIGHT: of the eye over the water it stands on. PITCH: degrees over the horizon.
-// TURN: degrees from the crest to the right. SUN_SIDE: degrees from the crest to the star. Environment: BED=0.5 depth of the sea, m, EVEN=1 the same everywhere, else hollows between the shoals; FOV radians; PHONE=1; GAIN; WIND.
+// TURN: degrees from the crest to the right. SUN_SIDE: degrees from the crest to the star. Environment: BED=0.5 depth of the sea, m, EVEN=1 the same everywhere, else hollows between the shoals; FOV radians; SHIFT of the middle of the lens, as beside the panels of the page; PHONE=1; GAIN; WIND.
 #include "Surge.h"
 #include "Sea.h"
 #include <EGL/egl.h>
@@ -50,18 +50,19 @@ int main(int argc, char** argv) {
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
     const auto env=[](const char* n, double other) { const char* e=std::getenv(n); return e ? std::atof(e) : other; };
     const auto arg=[&](int i, double other) { return argc>i ? std::atof(argv[i]) : other; };
-    const double rad=genesis::planet::kPi/180, R=7008100, bed=env("BED",.5), lat=arg(11,7)*rad, jd=2461398.25; const bool phone=std::getenv("PHONE");
+    const double rad=genesis::planet::kPi/180, R=7008100, bed=env("BED",.5), jd=2461398.25; const bool phone=std::getenv("PHONE");
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
     gw::CloudAir air; gw::AirModel am; am.ozone=false; am.rayleighPermille=1144; am.miePermille=953; am.rayleighHeightM=6251; am.mieHeightM=937; gw::Air sheets; sheets.sheets=&air; sheets.airy=true;
     gw::Surge surge([&](int) { return &sheets; },phone); surge.set(3,R,{}); surge.run(arg(10,20),1);
     // Where the crest is so many metres off: it runs to the west, the eye looks east.
-    double lon=.7; for (int i=0;i<4;++i) lon+=(surge.before(genesis::planet::direction(lat/rad,lon/rad),jd)-arg(2,5000))/(R*std::cos(lat));
+    auto [lat,lon]=surge.great(.7,jd); if (argc>11) { lat=arg(11,7)*rad; lon=surge.crest(.7,lat,jd); }
+    for (int i=0;i<4;++i) lon+=(surge.before(genesis::planet::direction(lat/rad,lon/rad),jd)-arg(2,5000))/(R*std::cos(lat));
     const Vec up=genesis::planet::direction(lat/rad,lon/rad), east=genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},up)), north=genesis::planet::cross(up,east);
     const double alt=surge.heightAt(up,jd)+arg(3,2), pitch=arg(4,5)*rad, heading=(90+arg(5,0))*rad, high=arg(6,30)*rad, sunTo=(90+arg(7,30))*rad;
     gw::Frame f; f.body=3; f.width=int(arg(8,960)); f.height=int(arg(9,540)); f.radius=R; f.altitude=alt; f.pixels=1000; f.dt=1/60.f; f.unit=std::max(1.0,alt/50); f.seconds=arg(10,20); f.julianDay=jd;
     f.eye=up*(R+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},float(pitch)));
-    f.camera.fovY=float(env("FOV",.92)); f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
+    f.camera.fovY=float(env("FOV",.92)); f.camera.lensShift={float(env("SHIFT",0)),0}; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(sunTo)+north*std::cos(sunTo))*std::cos(high));
     gw::SeaModel model; model.radius=R; model.pressurePa=110000; model.gravity=12.73; model.windMS=env("WIND",3);
     gw::Sea sea({gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { air.bind(d,n); }},[&](Vec, double) { return -bed; },phone); sea.instant(true); sea.set(3,model);
