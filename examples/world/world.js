@@ -10,7 +10,7 @@ const HERE = document.currentScript.src.replace(/[^/]*$/, ''), RAD = Math.PI / 1
 // Poles and turns of the IAU: right ascension, declination, turn at J2000, degrees a day.
 const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.4155, 329.5988, 6.1385108], venus: [272.76, 67.16, 160.2, -1.4813688], earth: [0, 90, 190.46061837, 360.98564736629], moon: [269.9949, 66.5392, 38.3213, 13.17635815], mars: [317.681, 52.887, 176.63, 350.89198226],
   jupiter: [268.057, 64.495, 284.95, 870.536], saturn: [40.589, 83.537, 38.9, 810.7939024], uranus: [257.311, -15.175, 203.81, -501.1600928], neptune: [299.36, 43.46, 249.978, 541.1397757], pluto: [132.993, -6.163, 302.695, 56.3625225] };
-const DECKS = ['out', 'hangar', 'corridor', 'shaft', 'reactor'];     // stops inside the Death Star, in the order of Deck.h
+const DECKS = ['out', 'hangar', 'corridor', 'shaft', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'dock', 'bay', 'council'];     // stops inside the Death Star, in the order of Deck.h
 const ICE = ['out', 'glacier', 'clouds', 'hole', 'hollow', 'brine', 'deep'];     // stops on the glacier of Mann, in the order of Rime.h
 const SWARM = ['active', 'starlink', 'navigation', 'geostationary', 'retired', 'rocket', 'debris', 'inner', 'prograde', 'retrograde'];
 // The unit of a in orbits.json: the host's equatorial radius, km.
@@ -154,6 +154,17 @@ function quiet(gl) {
   let lost = gl.isContextLost(); gl.canvas.addEventListener('webglcontextlost', () => { lost = true; }); gl.canvas.addEventListener('webglcontextrestored', () => { lost = false; });
   gl.getError = () => lost ? gl.CONTEXT_LOST_WEBGL : 0; gl.checkFramebufferStatus = () => lost ? gl.FRAMEBUFFER_UNSUPPORTED : gl.FRAMEBUFFER_COMPLETE;
   thrift(gl);
+  if (/^Apple/.test(navigator.vendor) && !navigator.maxTouchPoints && /[?&]fence=0/.test(location.search)) unfenced(gl, () => lost);
+}
+
+// For measuring only, `?fence=0`. Safari 27.3 on a Mac answers fenceSync() and every question about a fence when the card has done all it was given, and
+// the page stands meanwhile. Here a fence is taken for passed two pictures later. The standing goes away, yet on the Mac (Dec 24 2026, savanna) the
+// pictures came no more often and the hand was answered no sooner, 88 ms against 76: they queue before the card instead. So the true fences stay.
+function unfenced(gl, lost) {
+  let calls = 0, last = null; const now = () => { const t = document.timeline.currentTime; if (t !== last) { last = t; calls++; } return calls; };
+  const past = (s, n) => s && now() - s.made >= n; gl.fenceSync = () => lost() ? null : { made: now() }; gl.deleteSync = () => {}; gl.isSync = s => !!s && 'made' in s;
+  gl.clientWaitSync = (s, how, time) => lost() ? gl.WAIT_FAILED : past(s, 2) ? gl.ALREADY_SIGNALED : time > 0 ? gl.CONDITION_SATISFIED : gl.TIMEOUT_EXPIRED;
+  gl.getSyncParameter = (s, k) => k === gl.SYNC_STATUS ? past(s, 6) ? gl.SIGNALED : gl.UNSIGNALED : k === gl.OBJECT_TYPE ? gl.SYNC_FENCE : k === gl.SYNC_CONDITION ? gl.SYNC_GPU_COMMANDS_COMPLETE : 0;
 }
 
 // By halves, the bytes as they are. Runs in the page and in the worker for pictures.
@@ -284,6 +295,8 @@ function thrift(gl) {
   own('bindFramebuffer', (t, x) => { if (x === undefined) x = null; const d = t !== gl.READ_FRAMEBUFFER, r = t !== gl.DRAW_FRAMEBUFFER; if ((!d || into === x) && (!r || out === x)) return; if (d) into = x; if (r) out = x; raw.bindFramebuffer(t, x); });
   own('deleteFramebuffer', x => { if (into === x) into = null; if (out === x) out = null; raw.deleteFramebuffer(x); });
   const on = new Map(); own('enable', k => { if (on.get(k) !== true) { on.set(k, true); raw.enable(k); } }); own('disable', k => { if (on.get(k) !== false) { on.set(k, false); raw.disable(k); } });
+  // Safari 27.3 answers this only when the card has done all it was given: eight milliseconds of a frame.
+  own('isEnabled', k => { if (!on.has(k)) on.set(k, raw.isEnabled(k)); return on.get(k); });
   own('getParameter', k => k === gl.DRAW_FRAMEBUFFER_BINDING ? into : k === gl.READ_FRAMEBUFFER_BINDING ? out : k === gl.ACTIVE_TEXTURE ? gl.TEXTURE0 + wanted : k === gl.TEXTURE_BINDING_2D || k === gl.TEXTURE_BINDING_3D || k === gl.TEXTURE_BINDING_2D_ARRAY || k === gl.TEXTURE_BINDING_CUBE_MAP ? (choose(), raw.getParameter(k)) : raw.getParameter(k));
   // Which buffer of indices is bound belongs to the vertex array object, so that one is always said.
   const bound = new Map(); own('bindBuffer', (t, x) => { if (t !== gl.ELEMENT_ARRAY_BUFFER) { if (bound.get(t) === x) return; bound.set(t, x); } raw.bindBuffer(t, x); });
@@ -950,14 +963,14 @@ async function mount(canvas, o) {
     if (ages.busy) { clearTimeout(ages.late); ages.late = setTimeout(() => ground_(a), 200); return; } if (!ages.era || a.failed) return;
     const t = a.t, held = () => a.t === t && (ages.now === a || ages.twin && ages.twin.maps === a); ages.busy = true; let n = -1;
     try {
-      const { parts, info, ...ready } = await numbers_(a); ages.made = null;       // its sheets are given away below
+      const { parts, info, warm, ...ready } = await numbers_(a); ages.made = null;       // its sheets are given away below
       // A dry old surface that has not been made anew since keeps its measured colours, as in age.js.
       const colour = !parts.drift && parts.photo > .5 ? a.base + 'globe/color.jpg' : null; if (colour) { ready.pictures[2] = (await pack('then', new Blob([]), [null, null, await (await fetch(colour)).blob()])).pictures[2]; info.color = 'measured'; }
       if (!held()) return; const old = ages.twin ? ages.twin.old : names.indexOf(a.body), b = scene.bodies[old], q = { ...b, id: a.body + '-then', info, map: null }; for (const k of ['clouds', 'canopy', 'air', 'coldC']) delete q[k]; known(q, info);
       n = names.length; globes[n] = { ready, ...(colour ? { 'color.jpg': colour } : {}) }; names.push(q.id); ages.hidden.add(n); scenery([{ ...q, host: b.parent }]); scene.bodies.push(q); again_();
       for (const from = performance.now(); !M._world_await(n) && performance.now() - from < 20000;) { await new Promise(ok => setTimeout(ok, 50)); if (!held()) return; }
       const cover = await still_().catch(() => null), s = view.state(), last = ages.twin; if (!held() || s.flying || s.body !== a.body) return;
-      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, maps: a }; settle_(a, n); ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s); if (last) bury(last.now); n = -1; if (cover) { cover.lay(); cover.fade(); }
+      if (last) { names[last.now] = ''; ages.hidden.add(last.now); } names[old] = a.body + '-now'; names[n] = a.body; ages.hidden.delete(n); ages.twin = { id: a.body, base: a.base, old, now: n, maps: a, climate: { g: info, warm } }; settle_(a, n); ages.now = null; M._world_age(old, 0); again_(); land(last ? last.now : old, n, s); if (last) bury(last.now); n = -1; if (cover) { cover.lay(); cover.fade(); }
     } catch (e) { a.failed = true; a.faults = (a.faults || 0) + 1; if (a.faults < 5) setTimeout(() => { a.failed = false; }, 3000 * a.faults); console.warn('world: ground of another age: ' + e.message); } finally { M._world_await(-1); if (n >= 0) bury(n); ages.busy = false; }
   }
   const reshape = list => heapText(JSON.stringify(list), p => M._world_reshape(p));
@@ -1084,6 +1097,8 @@ async function mount(canvas, o) {
       const b = scene.bodies[names.indexOf(view.state().body)], m = b && b.info && b.info.made; if (!m) return false;
       const h = m.width / 2, x = Math.floor(((lon + 180) % 360 + 360) % 360 / 360 * m.width), y = Math.min(h - 1, Math.max(0, Math.floor((90 - lat) / 180 * h))), i = y * m.width + x; return !!(atob(m.bits).charCodeAt(i >> 3) & 128 >> (i & 7));
     },
+    /// A check: the highest wall between two tiles of the last frame, in pixels, and the steps of their meshes in metres, below zero for drafts.
+    walls() { const p = M._malloc(16), n = M._world_walls(p), at = [...M.HEAPF64.subarray(p >> 3, (p >> 3) + 2)]; M._free(p); return { pixels: n, between: at }; },
     holes() { const p = M._malloc(16), n = M._world_holes(p), at = [...M.HEAPF64.subarray(p >> 3, (p >> 3) + 2)]; M._free(p); return { n, lat: at[0], lon: at[1] }; },
     state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 27); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], ground: ages.now && names[s[0]] === ages.now.body ? 0 : s[21], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
         // For the panel of the hour (atlas/daytime.js) and the searchlight (atlas/lamp.js): the place under the star, null at the star itself; the place under the eye.
@@ -1331,7 +1346,7 @@ async function mount(canvas, o) {
       const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 25); if (!s[0]) return null;
       return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], earth: s[14], pace: s[15], sinking: !!s[16], zoom: s[17], running: !!s[18], height: s[19], wait: s[20] < 0 ? null : s[20], tour: !!s[21], spin: s[22], rim: s[23], drag: s[24], inside: s[1] <= s[23] };
     },
-    /// Inside the Death Star (docs/film-planets.md): to a stop there by one movement of the camera: 'out' | 'hangar' | 'corridor' | 'shaft' | 'reactor'. False where there are no such rooms.
+    /// Inside the Death Star (docs/film-planets.md): to a stop there by one movement of the camera: one of DECKS. A lift takes it from level to level. False where there are no such rooms.
     deck(stop = 'hangar', body) { return !!M._world_deck(names.indexOf(body || this.state().body), DECKS.indexOf(stop)); },
     /// Where one is in there: {stop, goal, metres from the opening, speed (m/s), middleM: metres to the middle of the station}; {coming: true} on the way to the opening, null outside.
     get aboard() { const p = M._world_aboard() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: DECKS[s[1]], goal: s[2] < 0 ? null : DECKS[s[2]], metres: s[3], speed: s[4], middleM: s[5] }; },
@@ -1425,6 +1440,8 @@ async function mount(canvas, o) {
     },
     /// Who lives on the body in the middle of the picture at the moment shown: {table, base} as animals() takes them, null: nobody that is known.
     get living() { const id = this.state().body; if (this.aged !== id) return !this.past && this.wild && this.wild.table.planets[id] ? this.wild : null; const w = ages.twin; return folk_(w && w.id === id ? w.maps : ages.now); },
+    /// The climate of the ground of another age under the camera, for the thermometer: {g: its numbers as in globe.json, warm: {w, h, t: C}}; null: today's, or none yet.
+    get climate() { const w = ages.twin; return w && w.id === this.state().body && this.aged === w.id ? w.climate : null; },
     /// A view of the nearest herd for go(): {body, lat, lon, distance, tilt, heading, file, name, latin, real}, null: nobody. file: this kind, else any in turn.
     async find(file, from) {      // from: {lat, lon} to look from there, not from under the eye
       if (this.aged) await bygones().catch(() => {});
@@ -1525,24 +1542,24 @@ async function mount(canvas, o) {
     /// cosmos(false) gives everything back, and the scene goes on where it was.
     async cosmos(on = true) {
       if (!on) { this.webbed = this.cosmic = null; M._world_cosmos(0); return true; } if (this.cosmic) return true; const mine = this.cosmic = {};
-      const past = [HERE + 'cosmos/web.bin', o.galaxies + 'galaxies.bin'].map(u => fetched(u)), gl = canvas.getContext('webgl2'), ready = gl.getExtension('KHR_parallel_shader_compile'); for (const p of past) p.catch(() => {});
+      const web = fetched(HERE + 'cosmos/web.bin'), gl = canvas.getContext('webgl2'), ready = gl.getExtension('KHR_parallel_shader_compile'); web.catch(() => {});
       // The planets are two minutes ahead: their pictures come while the film goes.
       const later = async (what, f, most) => { const p = await pixels(HERE + f, most); if (this.cosmic === mine) heap(p.data, a => M._world_cosmos_file(what, a, 0, p.width, p.height)); };
       // Its programs go to the driver at once and side by side, before those of the common scene that still wait; the page's veil stands until they are built.
       const sent = gl.eager = [], made = M._world_cosmos(1); gl.eager = null; if (!made) { this.cosmic = null; throw new Error('history of the Universe'); }
       try { const [relic, disc] = await Promise.all([pixels(HERE + 'cosmos/relic.webp', 2048), pixels(o.galaxy, 1536)]); for (const p of [later(3, 'cosmos/worlds.webp', o.lean ? 512 : 1024), later(4, PACKED && o.lean ? 'earth-small.webp' : 'earth-half.jpg', o.lean ? 2048 : 4096), later(5, 'cosmos/past.webp')]) p.catch(e => console.warn('world: ' + e.message)); if (this.cosmic !== mine) return false; for (const [i, p] of [[1, relic], [2, disc]]) heap(p.data, a => M._world_cosmos_file(i, a, 0, p.width, p.height)); }
       catch (e) { if (this.cosmic === mine) this.cosmos(false); throw e; }
-      this.webbed = Promise.all(past).then(async ([web, near]) => {
-        const b = new Uint8Array(await new Response(new Blob([web]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), g = new Uint8Array(near); if (this.cosmic !== mine) return false;
-        if (!heap(b, p => M._world_cosmos_file(0, p, b.length, 0, 0)) || !heap(g, p => M._world_cosmos_file(6, p, g.length, 0, 0))) throw new Error('cosmos: a file does not open'); return true;
+      this.webbed = web.then(async web => {
+        const b = new Uint8Array(await new Response(new Blob([web]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (this.cosmic !== mine) return false;
+        if (!heap(b, p => M._world_cosmos_file(0, p, b.length, 0, 0))) throw new Error('cosmos: a file does not open'); return true;
       }); this.webbed.catch(e => console.warn('world: ' + e.message));
       for (const t = performance.now(); this.cosmic === mine && ready && performance.now() - t < 20000 && !sent.every(p => gl.getProgramParameter(p, ready.COMPLETION_STATUS_KHR));) await new Promise(ok => setTimeout(ok, 30)); mine.stands = true; return this.cosmic === mine;
     },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
-    moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.measured, m.early, m.far, m.farGalaxy, spin, m.bang, m.slide, m.near, m.stars, m.sky, m.lead, m.solar, ...(m.system || [])]), (p, n) => M._world_cosmos_set(p, m.system ? 1 : 0)); return this; },
+    moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.early, m.far, m.farGalaxy, spin, m.bang, m.slide, m.near, m.stars, m.sky, m.lead, m.solar, ...(m.system || [])]), (p, n) => M._world_cosmos_set(p, m.system ? 1 : 0)); return this; },
     /// The hand in it: shares of the height, zoom as a factor of the distance; nothing: back to how the film shows it.
     roam(dx, dy, zoom = 1) { dx === undefined ? M._world_cosmos_hand(0, 0, 0) : M._world_cosmos_hand(dx, dy, zoom); return this; },
-    /// {across: what fits into the height, kpc in the galaxy or Mpc of today in the web, box: Mpc, sun: {x, y, strength}}
+    /// {across: what fits into the height, kpc, box: Mpc, sun: {x, y, strength}}
     get cosmoState() { const p = M._world_cosmos_state() >> 3, s = M.HEAPF64.subarray(p, p + 5); return { across: s[0], box: s[1], sun: { x: s[2], y: s[3], strength: s[4] } }; },
     sleep(on) { M._world_sleep(on ? 1 : 0); return this; },
     /// For checks: 'clouds', 'sea' and the other layers by name.

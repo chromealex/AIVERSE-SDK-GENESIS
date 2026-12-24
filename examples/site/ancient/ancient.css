@@ -1,0 +1,9 @@
+/* The animals of the Earth's past (ancient.js): portraits beside the planet, in the strip of alien.css, and their names in the row of places. */
+.gauge.ancient .dwellers{grid-auto-columns:calc((100% - 20px)/2.6)}.gauge.ancient .dwellers i{line-height:1.25}
+.gauge.ancient .dwellers img{padding:4px}
+.explore:not(.slim) .gauges:has(.gauge.ancient){grid-template-rows:clamp(190px,25vh,240px)}
+/* The whole list is open: it has the row to itself, close-set, and scrolls where a window is too low for all of it. */
+.spots div.ancients>button:not([data-ancient],[data-ancients]){display:none!important}
+.explore:not(.slim) .spots div.ancients{max-height:max(176px,min(44vh,420px));overflow:hidden auto;pointer-events:auto;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent;gap:6px}
+.explore:not(.slim) .spots div.ancients>button{min-height:32px!important;font-size:14px!important;padding:0 11px!important}
+.spots [data-ancients]{font-weight:600}
