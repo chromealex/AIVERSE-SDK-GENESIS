@@ -119,6 +119,7 @@ void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,flo
     float steep=1.0-dot(lie,up),foot=smoothstep(0.12,0.26,max(steep,0.5*(1.0-dot(n,up)))),wall=smoothstep(0.20,0.40,max(steep,0.8*(1.0-dot(n,up)))),sheer=0.25+0.75*smoothstep(0.26,0.52,steep);
     wall*=mix(bare,1.0,smoothstep(0.34,0.50,steep));
     if(foot<=0.0)return;
+#ifdef ROCK      // the rock is out until it looks right close by: on a real card it stood in black spots, round scales and black and white bands
     vec4 h=vec4(0.0),slow=cragNoise(at*0.0078125,32)*vec4(1.0,vec3(0.0078125)),bent=slow*0.9,fray=vec4(0.0); float tone=0.0,hold=0.0,a,thick=88.0,far=96.0,last=0.0,grit=0.0; vec3 level=at-rise*z*0.8;      // drawn out down the wall
 #if defined(ICE_LEAN)||defined(LAND_FAR)
     const int kBeds=2;
@@ -155,6 +156,7 @@ void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,flo
     vec3 m=normalize(mix(n,lie,0.7*foot)),g=turn*h.yzw*(g_offset.w*(1.0-0.8*white)); g-=m*dot(g,m); g*=min(1.0,1.1/max(length(g),1e-6));
     n=normalize(mix(m,normalize(m-g),foot));
     float most=max(dot(m,aTo.xyz)*2.5+0.12,0.0),over=dot(n,aTo.xyz)-most; if(over>0.0)n=normalize(n-aTo.xyz*over*foot);      // no crack of a wall that lies in its own shadow is lit
+#endif
 }
 #endif
 )";
