@@ -59,6 +59,7 @@
 #include "Stones.h"
 #include "Swarm.h"
 #include "Camp.h"
+#include "Clinkers.h"
 #include "Pillar.h"
 #include "Spires.h"
 #include "Isles.h"
@@ -123,6 +124,7 @@ EM_JS(void, pageResize, (), { dispatchEvent(new Event('resize')); });
 EM_JS(double, pageShare, (), { const c = Module.canvas; return c && c.clientWidth ? Math.min(1, c.width / (c.clientWidth * devicePixelRatio)) : 1; });
 EM_JS(void, pageSharpen, (int beast), { Module['world'].sharpen(beast); });
 EM_JS(void, pageAnimal, (int body, int kind), { Module['world'].animal(body,kind); });
+EM_JS(void, pageClinker, (int coat), { Module['world'].clinker(coat); });
 EM_JS(void, pageModel, (const char* file), { Module['world'].model(UTF8ToString(file)); });
 EM_JS(void, pageWreck, (const char* name, int whole), { Module['world'].wreck(UTF8ToString(name), !!whole); });
 EM_JS(int, pageWipe, (int x, int y, int size), { if (!GLctx.wipe) return 0; GLctx.wipe(x,y,size); return 1; });
@@ -958,14 +960,28 @@ public:
     std::pair<int,int> beastsKept() const { return herd ? herd->kept() : std::pair{0,0}; }
     bool beastHere(int beast) const { return herd && herd->alive(beast); }
     /// Every frame, whoever is shown: pictures of animals are packed a little, models nobody is near are given back.
-    void tend(double dt) { if (!herd) return; const auto keep=[&](int beast) { herd->need(beast); }; if (fauna) fauna->keeps(keep); if (stroll.on()) stroll.keeps(keep); for (int beast:herd->tend(*dev,dt)) if (fauna) fauna->gone(beast); for (int beast:herd->blurred()) pageSharpen(beast); if (herd->busy()) dirty=true; }
+    void tend(double dt) { if (!herd) return; const auto keep=[&](int beast) { herd->need(beast); }; if (fauna) fauna->keeps(keep); if (stroll.on()) stroll.keeps(keep); for (int beast:herd->tend(*dev,dt)) { if (fauna) fauna->gone(beast); for (int& b:clinkerBeasts_) if (b==beast) b=-1; } for (int beast:herd->blurred()) pageSharpen(beast); if (herd->busy()) dirty=true; }
     void seek(int body, int kind, Vec from) {
         if (!fauna || !fauna->has(body)) return;
         need(body,4); fauna->turnTo(body,space.bodies[std::size_t(body)].radius); if (kind>=0 && kind<fauna->rules.kinds()) { fauna->rules.seek(kind,from); seeking=true; sought={body,kind,from}; } dirty=true;
     }
     bool found(Fauna::Found& f) { if (!fauna || !fauna->rules.found(f)) return false; seeking=false; return true; }
-    /// One frame of them; true while some are in the picture.
+    /// The small folk at the places of a body (Clinkers.h): their models are fetched when somebody comes near.
+    Clinkers clinkers; std::array<int,Clinkers::kCoats> clinkerBeasts_{-1,-1}; std::array<double,Clinkers::kCoats> clinkerAsked_{-100,-100};
+    void clinker(int coat, int beast) { if (coat>=0 && coat<Clinkers::kCoats && herd && herd->alive(beast)) { clinkerBeasts_[std::size_t(coat)]=beast; herd->need(beast); dirty=true; } }
+    const std::vector<Beast>& crews(int near, double dt) {
+        static const std::vector<Beast> none; if (!herd || stroll.on() || altitude>Clinkers::kFar || !clinkers.any(near)) return none;
+        const auto& all=clinkers.step(near,views[std::size_t(near)].frame.eye,dt,clinkerBeasts_,[&](Vec d) { double h=0; return ground.height(near,d,space.bodies[std::size_t(near)].radius,h) ? h : NAN; });
+        if (clinkers.near()) for (int i=0;i<Clinkers::kCoats;++i) if (!herd->alive(clinkerBeasts_[std::size_t(i)]) && seconds-clinkerAsked_[std::size_t(i)]>20) { clinkerAsked_[std::size_t(i)]=seconds; pageClinker(i); }
+        return all;
+    }
+    /// One frame of the animals and the folk; true while some are in the picture.
     bool wild(int near, Vec dir, double dt) {
+        const auto& folk=crews(near,dt); const bool some=herds_(near,dir,dt,folk);
+        if (herd && !folk.empty() && herd->body()!=near) { herd->settling(seconds-cut_<20); herd->show(near,folk); }
+        return some || !folk.empty();
+    }
+    bool herds_(int near, Vec dir, double dt, const std::vector<Beast>& folk) {
         if (herd && stroll.on()) herd->settling(true);      // the walk opens with its animals
         if (!fauna || !herd || stroll.on()) return false;
         // A flight to a place: its herds and their models are looked for before the camera is there.
@@ -973,7 +989,7 @@ public:
         const auto place=[&](int i) { return landing.body==i && landing.distance<Fauna::kReady && seconds-landing.at<60; };
         const bool comes=landing.body>=0 && landing.body!=near && altitude>Fauna::kReady && place(landing.body) && fauna->has(landing.body) && ground.has(landing.body);
         const int host=comes ? landing.body : near; if (!seeking && fauna->has(host) && (altitude<Fauna::kReady || place(host))) fauna->turnTo(host,space.bodies[std::size_t(host)].radius);
-        const int b=fauna->body(); if (b<0) return false;
+        const int b=fauna->body(); if (b<0 || (b!=near && !folk.empty())) { if (!folk.empty()) herd->settling(seconds-cut_<20); herd->show(folk.empty() ? -1 : near,folk); return false; }
         const bool here=b==near && altitude<Fauna::kReady, soon=place(b); auto& rules=fauna->rules; const double R=space.bodies[std::size_t(b)].radius;
         const Vec look=soon ? landing.dir : here && course.body()==near && !dive.on() ? normalize(course.spot().direction) : dir;
         if (here && soon && length(dir-landing.dir)*R<landing.distance*1.5+2000) landing.body=-1;
@@ -986,7 +1002,7 @@ public:
         const auto& list=rules.step(here ? dir : look,look,here ? altitude : soon ? Fauna::kReady*.9 : 1e9,dt,[&](Vec d, double& h) { return ground.height(b,d,R,h); },sharp);
         // Put down at once, not flown: the ground is still being drawn, and the animals may come with it.
         herd->settling(seconds-cut_<12 && (share<.97 || seconds-cut_<3));
-        herd->show(here ? b : -1,here ? list : std::vector<Beast>{});
+        auto all=here ? list : std::vector<Beast>{}; all.insert(all.end(),folk.begin(),folk.end()); herd->show(here || !folk.empty() ? near : -1,std::move(all));
         for (int k:fauna->wishes()) pageAnimal(b,k);
         if (!rules.asks().empty() || seeking) dirty=true;
         return here && !list.empty();
@@ -2754,6 +2770,8 @@ EMSCRIPTEN_KEEPALIVE void world_walkers(int kind, int count, double east, double
 EMSCRIPTEN_KEEPALIVE int world_animals(int body, const char* table, const char* key) { return app->animals(body,table,key); }
 /// The model a page was asked for with animal(): beast is the answer of world_beast(). kind: the number in fauna.json, and 1000 more for each look of "forms", counted from one.
 EMSCRIPTEN_KEEPALIVE void world_animal(int body, int kind, int beast) { app->animal(body,kind,beast); }
+/// The model of the small folk a page was asked for with clinker(): beast as in world_animal().
+EMSCRIPTEN_KEEPALIVE void world_clinker(int coat, int beast) { app->clinker(coat,beast); }
 /// Looks for the nearest herd of a kind; the answer comes through world_found().
 EMSCRIPTEN_KEEPALIVE void world_seek(int body, int kind, double lat, double lon) { app->seek(body,kind,planet::direction(lat,lon)); }
 /// Null while the search goes on; then once: kind (-1: nobody), lat, lon, distance, tilt.

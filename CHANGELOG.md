@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: a small hooded folk who gather scrap, the [clinkers](docs/film-planets.md#звяки) (`examples/world/Clinkers.h`, `tools/blender/scrappers.py`): dark blue sackcloth that falls as real cloth, one shining slit in a head wound in strips. They work, look round and walk between places, on the ground or on a deck.
 - World viewer: animals hold up under the lens too (`examples/world/Hide.h`, [docs/world-viewer.md](docs/world-viewer.md#животные)). Closer than half a metre a hide is no longer a blur: single hairs that lie the way the coat lies, folds and cracks of leather, scales, feathers with their barbs, pores of shells, rows of scales on fish; locks of fur and manes part into hairs. Drawn from numbers at the place on the body, for real, past and invented animals of land and sea, without a byte of memory, and only where a detail is wider than a pixel.
 - World viewer: flying animals no longer leap when the camera moves (each keeps its own height, whatever ground is loaded), and small groups stand [between the herds](docs/world-viewer.md), so that a flight over a living land meets somebody more often.
 - World viewer: lakes and flows of lava show up in browsers. Their program declared a block of data longer than what it was given, and a browser then draws nothing (`Eruptions.h`). Lakes that never freeze, of the Earth and of invented planets, are water again and not white foam (`Worker.cpp`).

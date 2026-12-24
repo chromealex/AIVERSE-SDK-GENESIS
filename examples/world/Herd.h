@@ -225,15 +225,15 @@ private:
     static constexpr float kSharp=30, kBeside=210; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
-    struct Part { std::uint32_t first=0, count=0; int look=0; bool two=false; float color[4]{1,1,1,1}; float rough=.8f; };    // look: 0 skin, 1 hair, 2 eye
+    struct Part { std::uint32_t first=0, count=0; int look=0; bool two=false; float color[4]{1,1,1,1}; float rough=.8f; };    // look: 0 skin, 1 hair, 2 eye, 4 what shines by itself (3 is a lock of fur)
     struct Level { std::vector<Part> parts; int first=0, count=0; };
     struct Kind {
         std::unique_ptr<aiverse::render::Model> model;
         gfx::BufferHandle vb, ib, farVb, farIb; gfx::TextureHandle tex[3], small[3];      // the fine part comes and goes, the light one stays while anybody is near
         bool light=false, close=false; double unseen=0, asked=0;
         int finest() const { return vb.valid() ? 0 : kFine; }
-        Level levels[kCopies]; Tread::Rig rig; std::vector<int> neck, nose, tail, ears; Tail swing; float3 across{0,0,1}; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1;
-        std::vector<mat4> beats[6][kBeats];     // bones of the smallest copy, made once for every deed
+        Level levels[kCopies]; Tread::Rig rig; std::vector<int> neck, nose, tail, ears; Tail swing; float3 across{0,0,1}; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1, work=-1;
+        std::vector<mat4> beats[7][kBeats];     // bones of the smallest copy, made once for every deed
         bool dressed() const { return small[0].valid() && small[1].valid() && small[2].valid(); }
         Hide hide; bool combed=false;      // combed: the colours of the skin hold which way its coat lies
         Pelt::Style style; std::unique_ptr<Pelt> pelt; std::vector<std::uint8_t> bald; int baldW=0, baldH=0, furred=0; struct Pack { gfx::BufferHandle vb; int locks; }; std::vector<Pack> fur;      // fur grows, then its buffers stay as long as the fine part
@@ -308,7 +308,7 @@ private:
         std::vector<aiverse::render::ModelVertex> vertices; std::vector<std::uint32_t> indices;
         for (int level=from;level<to && level<int(m.meshes.size());++level) { auto& parts=k.levels[level].parts; parts.clear();
             for (const auto& p:m.meshes[std::size_t(level)].primitives) {
-                const auto& mat=m.materials[std::size_t(p.material)]; Part part; part.first=std::uint32_t(indices.size()); part.count=p.indexCount; part.two=mat.doubleSided; part.look=mat.name=="hair" ? 1 : mat.name=="eye" ? 2 : 0; part.rough=mat.roughness;
+                const auto& mat=m.materials[std::size_t(p.material)]; Part part; part.first=std::uint32_t(indices.size()); part.count=p.indexCount; part.two=mat.doubleSided; part.look=mat.name=="hair" ? 1 : mat.name=="eye" ? 2 : mat.name=="glow" ? 4 : 0; part.rough=mat.roughness;
                 part.color[0]=mat.baseColor.x; part.color[1]=mat.baseColor.y; part.color[2]=mat.baseColor.z; parts.push_back(part);
                 const std::uint32_t base=std::uint32_t(vertices.size()); for (std::uint32_t i=0;i<p.indexCount;++i) indices.push_back(m.indices[p.firstIndex+i]-p.firstVertex+base);
                 vertices.insert(vertices.end(),m.vertices.begin()+p.firstVertex,m.vertices.begin()+p.firstVertex+p.vertexCount); } }
@@ -338,7 +338,7 @@ private:
             if (starts(n,"neck")) k.neck.push_back(i); else if (starts(n,"nose")) k.nose.push_back(i); else if (starts(n,"tail")) k.tail.push_back(i); else if (starts(n,"ear")) k.ears.push_back(i); else if (n=="head") k.head=i;
             Tread::leg(m,i,k.rig);
         }
-        for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; }
+        for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; if (n=="Work") k.work=i; }
         if (!k.tail.empty()) {      // it swings to the sides, whichever way it points: about the axis across it, never about its own length
             const float3 way=at(k.tail.back())-at(m.nodes[std::size_t(k.tail[0])].parent>=0 && k.tail.size()<2 ? m.nodes[std::size_t(k.tail[0])].parent : k.tail[0]);
             if (const auto s=Tail::across({way.x,way.y,way.z});s.any) { k.across={float(s.axis[0]),float(s.axis[1]),float(s.axis[2])}; k.swing.heavy=s.level; } k.swing.length=double(aiverse::render::length(way))*double(k.tail.size()+1)/double(k.tail.size()); }
@@ -377,7 +377,7 @@ private:
     }
     /// The body in one deed, `t` seconds of its own life.
     void act(const Kind& k, const Beast& b, Deed d, float t, Pose& p) const {
-        const auto& m=*k.model; p=k.rest; const int clip=d==Deed::Walk ? k.walk : d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : k.idle;
+        const auto& m=*k.model; p=k.rest; const int clip=d==Deed::Walk ? k.walk : d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : d==Deed::Work && k.work>=0 ? k.work : k.idle;
         if (clip>=0) { const auto& c=m.clips[std::size_t(clip)]; const double ph=d==Deed::Walk ? b.phase : t/std::max(.05,double(c.duration))+b.id*.37; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*double(c.duration)),p); }
         const float s=float(b.id%97)*.61f, slow=std::sin(t*.37f+s), quick=std::sin(t*2.3f+s);
         if (d==Deed::Graze && k.bend>0) { stoop(k,p,k.bend+.03f*quick); for (int n:k.neck) turn(k,p,n,yaw(.09f*slow)); }
@@ -408,7 +408,7 @@ private:
         p.dir=b.dir; p.heading=b.heading; p.asked=f.seconds; return p;
     }
     const std::vector<mat4>& beat(Kind& k, const Beast& b, float t) {
-        const Deed d=b.blend<.5f ? b.was : b.act; const int clip=d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : -1;
+        const Deed d=b.blend<.5f ? b.was : b.act; const int clip=d==Deed::Fly ? k.fly : d==Deed::Glide ? k.glide : d==Deed::Work ? k.work : -1;
         const double ph=d==Deed::Walk ? b.phase : clip>=0 ? t/std::max(.05,double(k.model->clips[std::size_t(clip)].duration))+b.id*.37 : b.id*.0625; const int i=std::min(kBeats-1,int((ph-std::floor(ph))*kBeats));
         auto& out=k.beats[int(d)][i]; if (!out.empty()) return out;
         Beast q; q.id=std::uint32_t(i); q.phase=(i+.5)/kBeats; const float at=clip>=0 ? float(((i+.5)/kBeats-std::fmod(i*.37,1.0)+1)*double(k.model->clips[std::size_t(clip)].duration)) : float(i)*1.7f;
@@ -481,7 +481,9 @@ in vec3 v_pos; in vec3 v_nrm; in vec4 v_tan; in vec3 v_uv; flat in vec4 v_haze; 
 layout(location=0) out vec4 o_color;
 void main(){
   if(abs(v_fade)<0.999){ float grain=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(0.06711056,0.00583715)))); if(v_fade>0.0 ? grain>=v_fade : grain<-v_fade) discard; }
-  vec3 N=normalize(v_nrm), V=-normalize(v_pos), L=aTo.xyz, base=v_col; int look=int(h_misc.y+0.5); if(!gl_FrontFacing && look!=3) N=-N; vec3 flatN=N; float ao=1.0, rough=h_misc.z, own=0.0, px=max(length(dFdx(v_rest)),length(dFdy(v_rest)))*0.75; vec2 over=fwidth(v_lay.xy); vec3 dx=dFdx(v_pos), dy=dFdy(v_pos); vec2 dl=vec2(dFdx(v_lay.x),dFdy(v_lay.x));
+  vec3 N=normalize(v_nrm), V=-normalize(v_pos), L=aTo.xyz, base=v_col; int look=int(h_misc.y+0.5);
+  if(look==4){ o_color=vec4(rtsEncodeScene(v_col*(1.3+1.9*smoothstep(0.06,-0.06,dot(v_up,L)))*v_left+v_haze.rgb),1.0); return; }      // a light of its own, seen by day too
+  if(!gl_FrontFacing && look!=3) N=-N; vec3 flatN=N; float ao=1.0, rough=h_misc.z, own=0.0, px=max(length(dFdx(v_rest)),length(dFdy(v_rest)))*0.75; vec2 over=fwidth(v_lay.xy); vec3 dx=dFdx(v_pos), dy=dFdy(v_pos); vec2 dl=vec2(dFdx(v_lay.x),dFdy(v_lay.x));
   if(look==0){
     vec3 t=v_tan.xyz-N*dot(v_tan.xyz,N); if(dot(t,t)>1e-9){ t=normalize(t); vec3 b=cross(N,t)*v_tan.w, q=texture(tex2,v_uv.xy).xyz*2.0-1.0; N=normalize(t*q.x+b*q.y+N*max(q.z,0.1)); }
     vec3 c=texture(tex1,v_uv.xy).rgb, o=texture(tex3,v_uv.xy).rgb; base*=pow(c,vec3(2.2)); ao=o.r; rough=clamp(o.g,0.3,1.0); own=o.b;

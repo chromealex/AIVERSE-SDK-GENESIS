@@ -7,7 +7,8 @@ namespace genesis::world {
 using planet::Vec;
 
 /// What an animal does; the pose goes from `was` to `act` with `blend`.
-enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide };
+/// Work: hands busy with a thing before it, of folk whose model has a clip of that name.
+enum class Deed : std::uint8_t { Stand, Walk, Graze, Look, Fly, Glide, Work };
 
 struct Beast {
     std::uint32_t id=0;             // the same animal in every frame: keeps its place on the ground while it stands

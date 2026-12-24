@@ -33,9 +33,9 @@ for(const file of files){
   const level=(name,want,error=.2)=>{
     const primitives=[]; let all=0;
     for(const p of source){
-      const keys=Object.keys(p.attributes), data=Object.fromEntries(keys.map(k=>[k,read(p.attributes[k])])), index=Uint32Array.from(read(p.indices)), hair=j.materials[p.material].name==='hair', eye=j.materials[p.material].name==='eye';
+      const keys=Object.keys(p.attributes), data=Object.fromEntries(keys.map(k=>[k,read(p.attributes[k])])), index=Uint32Array.from(read(p.indices)), hair=j.materials[p.material].name==='hair', eye=j.materials[p.material].name==='eye', glow=j.materials[p.material].name==='glow';
       const n=data.POSITION.length/3; let kept=index;
-      const share=Math.floor(want(index.length/3,hair,eye)); if(!share) continue;
+      const share=Math.floor(want(index.length/3,hair,eye,glow)); if(!share) continue;
       if(share<index.length/3){
         // Hair is thousands of loose blades, rows of two points (hair() in beasts.py): whole blades go, the rest grow wider in their place.
         if(hair){const root=Uint32Array.from({length:n},(_,i)=>i), find=i=>{while(root[i]!==i)i=root[i]=root[root[i]];return i;};
@@ -51,7 +51,7 @@ for(const file of files){
     }
     told.push(`${name} ${all}`); return {name,primitives};
   };
-  const meshes=[level('near',n=>n),level('middle',(n,hair)=>hair?n*.45:n*.3),level('far',(n,hair,eye)=>hair||eye?0:1400),level('mark',(n,hair,eye)=>hair||eye?0:300,1)];
+  const meshes=[level('near',n=>n),level('middle',(n,hair,eye,glow)=>hair?n*.45:glow?n:n*.3),level('far',(n,hair,eye,glow)=>hair||eye?0:glow?n*.3:1400),level('mark',(n,hair,eye,glow)=>hair||eye?0:glow?n*.1:300,1)];
   j.meshes=meshes; j.nodes[body].mesh=0;
   for(let i=1;i<meshes.length;i++){j.nodes.push({...j.nodes[body],name:meshes[i].name,mesh:i}); for(const s of j.scenes) if(s.nodes.includes(body)) s.nodes.push(j.nodes.length-1);
     for(const n of j.nodes) if(n.children?.includes(body)) n.children.push(j.nodes.length-1);}

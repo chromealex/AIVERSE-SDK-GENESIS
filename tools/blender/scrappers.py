@@ -1,7 +1,7 @@
 """The clinkers ("звяки"): small desert folk of our own who gather and trade scrap. Body, clothes.
 
     pip install bpy numpy scipy scikit-image pillow
-    python3 tools/blender/scrappers.py OUT [--look 0..3]      the figure at full detail as OUT/clinker-LOOK.blend
+    python3 tools/blender/scrappers.py OUT [--look 0..3] [--blend]      OUT/clinker.LOOK.glb, then tools/world/herd.mjs --apart
 
 They come from nobody's film: a metre tall, the head wound in strips of pale cloth against the sand, with one narrow slit that
 shines where the eyes are; a plain dark robe of sackcloth to the ground, a deep hood, a sash of the same cloth, hands in the sleeves.
@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from beasts import Tube, ball, contour, fbm, field, finer, normals, settle, step  # noqa: E402
+from beasts import HIND, Tube, ball, contour, fbm, field, finer, normals, settle, skeleton, skin, step, walk, write_glb  # noqa: E402
 
 C = lambda *x: np.array(x, float)
 JOINTS = {"pelvis": (-.02, 0, .40), "spine": (-.015, 0, .52), "chest": (-.005, 0, .64), "neck1": (.0, 0, .77), "head": (.02, 0, .85), "ear": (.01, .062, 1.0),
@@ -42,9 +42,9 @@ def body():
 
 # ---- cut of the clothes: a field round the body, then an opening ----------------------------------------
 
-ROBE = lambda: [Tube("robe", [[-.004, 0, -.03, .222, .214], [-.008, 0, .08, .208, .202], [-.014, 0, .20, .186, .188], [-.020, 0, .32, .160, .166], [-.018, 0, .43, .132, .137], [-.014, 0, .485, .121, .124], [-.010, 0, .545, .144, .140], [0, 0, .66, .122, .130], [0, 0, .745, .085, .098], [.004, 0, .80, .066, .070], [.010, 0, .86, .064, .068]], "chest", .05),
-                Tube("sleeve", [[-.004, .095, .725, .062, .058], [-.005, .160, .645, .058, .052], [-.004, .197, .565, .052, .045], [.018, .220, .490, .052, .042], [.040, .234, .420, .058, .045], [.050, .238, .370, .060, .047]], "arm1", .025)]
-HOOD = lambda: [Tube("cape", [[-.012, 0, .600, .190, .222], [-.010, 0, .66, .172, .205], [-.004, 0, .735, .128, .152], [.0, 0, .79, .096, .104], [.012, 0, .84, .096, .098], [.02, 0, .90, .118, .112], [.012, 0, .96, .118, .110], [.0, 0, 1.01, .085, .080]], "head", .05),
+ROBE = lambda: [Tube("robe", [[-.004, 0, -.03, .222, .214], [-.008, 0, .08, .208, .202], [-.014, 0, .20, .186, .188], [-.020, 0, .32, .160, .166], [-.018, 0, .43, .132, .137], [-.014, 0, .485, .121, .124], [-.010, 0, .545, .144, .140], [0, 0, .66, .122, .130], [0, 0, .745, .085, .098], [.004, 0, .80, .066, .070], [.010, 0, .86, .064, .068]], ["pelvis"] * 5 + ["spine", "chest", "chest", "neck1", "neck1"], .05),
+                Tube("sleeve", [[-.004, .095, .725, .062, .058], [-.005, .160, .645, .058, .052], [-.004, .197, .565, .052, .045], [.018, .220, .490, .052, .042], [.040, .234, .420, .058, .045], [.050, .238, .370, .060, .047]], ["arm1", "arm1", "arm2", "arm2", "hand", "hand"], .025)]
+HOOD = lambda: [Tube("cape", [[-.012, 0, .600, .190, .222], [-.010, 0, .66, .172, .205], [-.004, 0, .735, .128, .152], [.0, 0, .79, .096, .104], [.012, 0, .84, .096, .098], [.02, 0, .90, .118, .112], [.012, 0, .96, .118, .110], [.0, 0, 1.01, .085, .080]], ["chest", "chest", "chest", "neck1", "neck1", "head", "head", "head"], .05),
                 Tube("brim", [[.03, 0, .93, .116, .108], [.085, 0, .938, .104, .098], [.150, 0, .952, .100, .092], [.200, 0, .962, .094, .084]], "head", .04),
                 Tube("ears", [[.045, .052, .985, .040, .030], [-.010, .068, 1.000, .050, .034], [-.075, .076, .965, .044, .030], [-.115, .072, .900, .030, .024]], "head", .06)]      # they lie back under the cloth
 
@@ -191,11 +191,11 @@ class Studio:
 
 mix = lambda a, b, t: np.asarray(a) + (np.asarray(b) - np.asarray(a)) * np.asarray(t)[..., None]
 SAND = C(.46, .31, .17)
-LOOKS = [  # robe, hood, one mend, the strips round the head. Plain dark sackcloth, each family dyes its own
-    dict(name="ink", robe=C(.026, .040, .066), hood=C(.021, .033, .057), patch=[C(.050, .062, .080)], wrap=C(.25, .21, .15), tall=1.),
-    dict(name="madder", robe=C(.105, .022, .020), hood=C(.088, .018, .017), patch=[C(.15, .05, .04)], wrap=C(.25, .21, .15), tall=.92),
-    dict(name="moss", robe=C(.046, .062, .031), hood=C(.038, .054, .027), patch=[C(.08, .09, .05)], wrap=C(.25, .21, .15), tall=1.08),
-    dict(name="ash", robe=C(.085, .088, .095), hood=C(.070, .073, .080), patch=[C(.13, .13, .13)], wrap=C(.25, .21, .15), tall=.84)]
+LOOKS = [  # robe, hood, one mend, the strips round the head. Plain sackcloth of one dark blue dye, each family's bath a little different
+    dict(name="ink", robe=C(.016, .034, .088), hood=C(.013, .028, .075), patch=[C(.036, .054, .105)], wrap=C(.25, .21, .15), tall=1.),
+    dict(name="slate", robe=C(.040, .062, .110), hood=C(.034, .053, .096), patch=[C(.065, .085, .130)], wrap=C(.25, .21, .15), tall=.92),
+    dict(name="night", robe=C(.011, .022, .064), hood=C(.009, .018, .054), patch=[C(.028, .040, .080)], wrap=C(.25, .21, .15), tall=1.08),
+    dict(name="dusk", robe=C(.026, .032, .092), hood=C(.022, .027, .080), patch=[C(.045, .050, .110)], wrap=C(.25, .21, .15), tall=.84)]
 
 
 def rounded(v, middle=(-.015, 0)):
@@ -484,9 +484,208 @@ def clothes(studio):
     return out
 
 
+# ---- the light body for the scene --------------------------------------------------------------------------
+
+GAIT = dict(period=.50, stride=.24, duty={"hind": .60}, phase={"hind": 0.}, lift=.024, roll=16, bob=.008, bobAt=1.2, sink=.006, nod=2.2, blade=0, flex={"hind": 7}, ahead={"hind": 0.})
+
+
+def rigged():
+    J = {k: v for k, v in JOINTS.items() if k != "ear"}
+    J["hindTip"] = (.150, .085, .008)
+    return skeleton(J, (("chest", ["arm1", "arm2", "hand"]), ("pelvis", HIND)))
+
+
+def turns(rig, t, how):
+    """Quaternions x y z w of every bone from its own turns about y (forward), x (to the side) and z (round), degrees."""
+    out = {}
+    for b in rig:
+        q = np.tile([0., 0, 0, 1], (len(t), 1))
+        for axis, a in zip((2, 0, 1), how.get(b, (0, 0, 0))[::-1]):         # round, to the side, forward
+            a = np.radians(np.broadcast_to(a, len(t))) / 2
+            p = np.zeros((len(t), 4)); p[:, axis] = np.sin(a); p[:, 3] = np.cos(a)
+            x, y = q[:, :3], p[:, :3]
+            q = np.c_[q[:, 3:] * y + p[:, 3:] * x + np.cross(x, y), q[:, 3] * p[:, 3] - np.sum(x * y, 1)]
+        out[b] = q
+    return out
+
+
+def moves(rig):
+    """Walk: quick short steps with a waddle. Idle: breathes, shifts from foot to foot. Work: bends over a thing before it and pulls at it, now and then looks up."""
+    clips = {}
+    w = walk(rig, GAIT, 36)
+    print("leg short of the ground by", round(w["worst"], 4))
+    f = 2 * np.pi * np.arange(36) / 36
+    how = {b: (np.degrees(w["pitch"][b]), 0, 0) for b in rig}
+    how["spine"] = (4 + 0 * f, 4.5 * np.sin(f + .5), 3 * np.sin(f)); how["chest"] = (2 + 1.2 * np.sin(2 * f), -1.5 * np.sin(f + .5), -5 * np.sin(f)); how["neck1"] = (-3 + 0 * f, -2.5 * np.sin(f + .3), 2 * np.sin(f))
+    for s, k in (("L", 1), ("R", -1)):
+        how["arm1" + s] = (-7 + k * 15 * np.sin(f + .2), 0, 0); how["arm2" + s] = (-13 + k * 8 * np.sin(f - .5), 0, 0)
+    clips["Walk"] = {"t": w["t"], "root": w["root"], "quat": turns(rig, f, how)}
+
+    def clip(seconds, make):
+        n = int(seconds * 12)
+        t = np.arange(n) / n
+        how, root = make(2 * np.pi * t, t)
+        return {"t": t * seconds, "root": root, "quat": turns(rig, t, how)}
+
+    def idle(f, t):
+        b = np.sin(3 * f)
+        return {"spine": (1.0 * b, 2.2 * np.sin(f), 0), "chest": (1.2 * b, -1.4 * np.sin(f), 2 * np.sin(f + 1)), "neck1": (-1.2 * b, -.8 * np.sin(f), 0), "head": (1.5 * np.sin(2 * f + 1), 0, 6 * np.sin(f + 2)),
+                "arm1L": (-3 + 1.5 * b, 0, 0), "arm1R": (-3 + 1.5 * np.sin(3 * f + .4), 0, 0), "arm2L": (-8 + 3 * np.sin(f), 0, 0), "arm2R": (-8 - 3 * np.sin(f), 0, 0)}, np.zeros((len(t), 2))
+
+    def work(f, t):
+        up = step(.70, .75, t) * step(.96, .90, t)                          # looks up and about
+        pull = np.sin(9 * f) * (1 - up)
+        slow = np.sin(2 * f)
+        bend = 1 - .55 * up
+        return {"spine": (17 * bend + 1.5 * pull, 1.5 * slow, 0), "chest": (15 * bend + 1.5 * pull, 0, 4 * slow), "neck1": (5 * bend, 0, 0), "head": (6 * bend - 10 * up, 4 * slow * bend, 34 * up * np.sin((t - .70) / .26 * 2 * np.pi)),
+                "arm1L": (-46 * bend - 6 * pull, 0, 0), "arm1R": (-40 * bend + 9 * pull, 0, 0), "arm2L": (-38 + 5 * slow, 0, 0), "arm2R": (-34 - 10 * pull, 0, 0)}, np.zeros((len(t), 2))
+    clips["Idle"], clips["Work"] = clip(8, idle), clip(7, work)
+    return clips
+
+
+def hung(kind, v, rig):
+    """Bones of the points of a cloth or of the body: the skirt follows the thighs, less towards its middle; a cape rides a little on the arms."""
+    parts = {"robe": ROBE, "hood": HOOD, "body": body}[kind]()
+    w = skin(parts, list(rig), v, .022)
+    names = list(rig)
+    col = lambda b: names.index(b)
+    z, side = v[:, 2], step(-.07, .07, v[:, 1])
+    if kind == "robe":
+        skirt = step(.47, .12, z) * w[:, col("pelvis")]
+        for b, s in (("femurL", side), ("femurR", 1 - side)):
+            w[:, col(b)] += .62 * skirt * s
+        w[:, col("pelvis")] -= .62 * skirt
+    if kind == "hood":
+        ride = .40 * step(.09, .19, np.abs(v[:, 1])) * step(.78, .66, z) * w[:, col("chest")]
+        for b, on in (("arm1L", v[:, 1] > 0), ("arm1R", v[:, 1] <= 0)):
+            w[:, col(b)] += ride * on
+        w[:, col("chest")] -= ride
+    return w / w.sum(1, keepdims=True)
+
+
+def bake(studio, groups, size):
+    """Colour, roughness, normals and corner shade of the fine objects on their light copies, all in one picture. groups: (fine objects, points, faces)."""
+    import io
+    from PIL import Image
+    from scipy.ndimage import distance_transform_edt
+    bpy, S = studio.bpy, studio.scene
+    lows = [studio.mesh(f"low{i}", v, f) for i, (_, v, f) in enumerate(groups)]
+
+    def alone(objects, active):
+        for o in S.objects:
+            o.select_set(False)
+        for o in objects:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = active
+    alone(lows, lows[0])
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=np.radians(66), island_margin=.003, area_weight=.3)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    m = bpy.data.materials.new("low"); m.use_nodes = True
+    target = m.node_tree.nodes.new("ShaderNodeTexImage"); m.node_tree.nodes.active = target
+    for o in lows:
+        o.data.materials.append(m)
+        o.visible_diffuse = o.visible_glossy = o.visible_shadow = o.visible_transmission = False
+    S.render.engine = "CYCLES"
+    b = S.render.bake
+    b.use_selected_to_active, b.cage_extrusion, b.max_ray_distance, b.margin = True, .008, .020, 0
+    S.world = bpy.data.worlds.new("w"); S.world.light_settings.distance = .25
+    maps, hits = {}, []
+    for what, samples in (("DIFFUSE", 6), ("ROUGHNESS", 2), ("NORMAL", 6), ("AO", 32)):
+        S.cycles.samples = samples
+        whole, seen = np.zeros((size, size, 3), np.float32), np.zeros((size, size), bool)
+        for i, (high, _, _) in enumerate(groups):
+            img = bpy.data.images.new(what, size, size, float_buffer=True, is_data=True, alpha=True)
+            img.generated_color = (0, 0, 0, 0)
+            target.image = img
+            alone([*high, lows[i]], lows[i])
+            bpy.ops.object.bake(type=what, **({"pass_filter": {"COLOR"}} if what == "DIFFUSE" else {}))
+            a = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(a)
+            a = a.reshape(size, size, 4)[::-1]
+            if what == "DIFFUSE":
+                hits.append((a[..., 3] > .5) & (a[..., :3].sum(-1) > 0))
+            whole[hits[i]] = a[..., :3][hits[i]]; seen |= hits[i]
+            bpy.data.images.remove(img)
+        if what == "DIFFUSE":
+            hole = distance_transform_edt(~seen, return_distances=False, return_indices=True)
+        maps[what] = whole[hole[0], hole[1]]
+
+    def png(a):
+        s = io.BytesIO(); Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(s, "PNG", compress_level=3); return s.getvalue()
+    e = maps["DIFFUSE"]
+    images = {"colour": png(np.where(e < .0031308, e * 12.92, 1.055 * np.clip(e, 1e-6, None) ** (1 / 2.4) - .055)), "normal": png(maps["NORMAL"]), "orm": png(np.stack([maps["AO"][..., 0], maps["ROUGHNESS"][..., 0], 0 * e[..., 0]], -1))}
+    out = []
+    for o, (_, v, f) in zip(lows, groups):
+        uv = np.empty(len(o.data.loops) * 2, np.float32); o.data.uv_layers.active.data.foreach_get("uv", uv)
+        out.append(uv.reshape(-1, 2) * [1, -1] + [0, 1])
+        bpy.data.objects.remove(o)
+    return images, out
+
+
+def lighter(studio, v, f, faces):
+    """Fewer triangles of the same shape."""
+    f = np.concatenate([f[:, :3], f[:, [0, 2, 3]]]) if f.shape[1] == 4 else f
+    if faces >= len(f):
+        return v, f
+    o = studio.mesh("cut", v, f)
+    m = o.modifiers.new("d", "DECIMATE"); m.ratio = faces / len(f)
+    d = o.evaluated_get(studio.bpy.context.evaluated_depsgraph_get()).to_mesh(); d.calc_loop_triangles()
+    a = np.empty(len(d.vertices) * 3, np.float32); d.vertices.foreach_get("co", a)
+    t = np.empty(len(d.loop_triangles) * 3, np.int32); d.loop_triangles.foreach_get("vertices", t)
+    studio.bpy.data.objects.remove(o)
+    return a.reshape(-1, 3).astype(float), t.reshape(-1, 3)
+
+
+def light(studio, path, figure, linen, wool, size):
+    """Bakes the dressed figure (dress() has made it) onto a light one with bones and moves and writes it."""
+    import json
+    rig = rigged(); names = list(rig)
+    fine = lambda *k: [o for o in studio.scene.objects if o.name.split(".")[0] in k]
+    away = lambda m, d: (m[0] + quads_normals(m[0], m[1]) * d, m[1])
+    back = lambda m: (m[0], m[1][:, ::-1])
+    v, f = figure
+    seen = (v[f].mean(1)[:, 2] > .815) | (v[f].mean(1)[:, 2] < .11)          # the rest is never seen under the robe
+    used = np.unique(f[seen]); at = np.full(len(v), -1); at[used] = np.arange(len(used))
+    belt = sash(linen[0])
+    knot = np.cumsum([0] + [len(p) for p, _ in belt[:-1]])
+    belt = np.concatenate([p for p, _ in belt]), np.concatenate([q + k for (_, q), k in zip(belt, knot)])
+    plan = [("body", fine("body"), lighter(studio, v[used], at[f[seen]], 3600)), ("robe", fine("robe"), lighter(studio, *away(linen, .0012), 8200)), ("hood", fine("hood"), lighter(studio, *away(wool, .0012), 5200)),
+            ("robe", fine("robe inside"), back(lighter(studio, *away(linen, -.0012), 2200))), ("hood", fine("hood inside"), back(lighter(studio, *away(wool, -.0012), 2600))), ("sash", fine("sash"), lighter(studio, *belt, 1800))]
+    images, uvs = bake(studio, [(o, *m) for _, o, m in plan], size)
+    prims = []
+
+    def four(w):
+        j = np.argsort(-w, 1)[:, :4]; s = np.take_along_axis(w, j, 1); s[s < .02] = 0
+        return np.where(s > 0, j, 0), s / s.sum(1, keepdims=True)
+    tied = lambda n, bone: np.tile(np.eye(len(names))[names.index(bone)], (n, 1))
+    P, N, U, F, J, W, k = [], [], [], [], [], [], 0
+    for (kind, _, (v, f)), uv in zip(plan, uvs):
+        w = tied(len(v), "pelvis") if kind == "sash" else hung(kind, v, rig)
+        _, first, inv = np.unique(np.c_[f.ravel(), np.round(uv * 65535)], axis=0, return_index=True, return_inverse=True)
+        i = f.ravel()[first]; j, s = four(w)
+        P.append(v[i]); N.append(normals(v, f)[i]); U.append(uv[first]); F.append(inv.reshape(-1, 3) + k); J.append(j[i]); W.append(s[i]); k += len(i)
+    prims.append(dict(v=np.concatenate(P), n=np.concatenate(N), uv=np.concatenate(U), f=np.concatenate(F), joints=np.concatenate(J), weights=np.concatenate(W), material=0))
+    o = fine("slit")[0]
+    v = studio.points(o).reshape(241, 25, 3)[::15, ::4].reshape(-1, 3)
+    i = np.arange(17 * 7).reshape(17, 7)
+    f = np.concatenate([np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:]], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 3)])
+    a, h = np.meshgrid(np.linspace(-1, 1, 17), np.linspace(-1, 1, 7), indexing="ij")
+    shine = ((1 - .8 * np.abs(a) ** 2) * np.exp(-(h / .5) ** 2)).ravel()
+    j, w = four(tied(len(v), "head"))
+    prims.append(dict(v=v + normals(v, f) * .0085, n=normals(v, f), f=f, colour=shine[:, None] * C(.42, .86, 1.), joints=j, weights=w, material=3))
+    write_glb(path, rig, prims, images, moves(rig))
+    top = max(p["v"][:, 2].max() for p in prims)
+    facts = dict(speed=round(GAIT["stride"] / GAIT["period"], 3), top=round(float(top), 3), long=round(float(np.ptp(prims[0]["v"][:, 0])), 3))
+    path.with_suffix(".json").write_text(json.dumps(facts))
+    print(path.name, facts, "faces", sum(len(p["f"]) for p in prims))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", type=Path)
+    ap.add_argument("--size", type=int, default=2048)
+    ap.add_argument("--blend", action="store_true", help="also keep the figure at full detail")
     ap.add_argument("--glow", default="line", choices=("line", "embers"))
     ap.add_argument("--look", type=int, default=0, choices=range(len(LOOKS)))
     a = ap.parse_args()
@@ -494,7 +693,10 @@ def main():
     studio = Studio()
     figure, linen, wool = clothes(studio)
     dress(studio, LOOKS[a.look], figure, linen, wool, np.random.default_rng(3 + a.look), glow=a.glow)
-    studio.bpy.ops.wm.save_as_mainfile(filepath=str((a.out / f"clinker-{LOOKS[a.look]['name']}.blend").resolve()))
+    name = f"clinker.{LOOKS[a.look]['name']}"
+    if a.blend:
+        studio.bpy.ops.wm.save_as_mainfile(filepath=str((a.out / f"{name}.blend").resolve()))
+    light(studio, a.out / f"{name}.glb", figure, linen, wool, a.size)
 
 
 if __name__ == "__main__":

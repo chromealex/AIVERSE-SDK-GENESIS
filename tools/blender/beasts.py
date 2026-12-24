@@ -546,7 +546,8 @@ def write_glb(path, rig, prims, images, clips, eye=(.012, .007, .005), tone=1.):
         {"name": "skin", "pbrMetallicRoughness": {"baseColorTexture": where["colour"], "baseColorFactor": [tone, tone, tone, 1], "metallicRoughnessTexture": where["orm"], "metallicFactor": 0},
          "normalTexture": where["normal"], "occlusionTexture": where["orm"], "extensions": {"KHR_materials_specular": {"specularFactor": .45}}},
         {"name": "hair", "doubleSided": True, "pbrMetallicRoughness": {"roughnessFactor": .75, "metallicFactor": 0}, "extensions": {"KHR_materials_specular": {"specularFactor": .4}}},
-        {"name": "eye", "pbrMetallicRoughness": {"baseColorFactor": [*eye, 1], "roughnessFactor": .08, "metallicFactor": 0}}]
+        {"name": "eye", "pbrMetallicRoughness": {"baseColorFactor": [*eye, 1], "roughnessFactor": .08, "metallicFactor": 0}},
+        {"name": "glow", "emissiveFactor": [1, 1, 1], "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "roughnessFactor": 1, "metallicFactor": 0}}]
     out = []
     for p in prims:
         a = {"POSITION": put(turn(p["v"]).astype(np.float32), "VEC3", 34962, True), "NORMAL": put(turn(p["n"]).astype(np.float32), "VEC3", 34962),
@@ -604,6 +605,9 @@ def skeleton(joints, limbs=None):
     parent = {"pelvis": None, "spine": "pelvis", "chest": "spine", "neck1": "chest", "neck2": "neck1", "neck3": "neck2", "head": "neck3", "tail1": "pelvis", "tail2": "tail1", "tail3": "tail2", "tail4": "tail3",
               "nose1": "head", "nose2": "nose1", "nose3": "nose2", "nose4": "nose3", "ear": "head"}
     limb = {b: ([base] + bones)[i] for base, bones in limbs for i, b in enumerate(bones)}
+    for b in parent:
+        while parent[b] and parent[b] not in joints:                       # a short neck has fewer bones
+            parent[b] = parent[parent[b]]
     rig = {b: (p, joints[b], None) for b, p in parent.items() if b in joints and b != "ear"}
     for side, k in (("L", 1), ("R", -1)):
         for b in ([*limb] + (["ear"] if "ear" in joints else [])):

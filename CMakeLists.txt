@@ -898,6 +898,10 @@ add_test(NAME world_spires COMMAND world_spires)
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_station COMMAND world_station)
+# The small hooded folk who gather scrap: where each stands and walks (examples/world/Clinkers.h).
+add_executable(world_clinkers examples/world/clinkers_check.cpp)
+target_include_directories(world_clinkers PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_clinkers COMMAND world_clinkers)
 # The camp on Edmunds and the life that spreads from it (docs/film-planets.md).
 add_executable(world_camp examples/world/camp_check.cpp)
 target_include_directories(world_camp PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
