@@ -177,6 +177,7 @@ window.GenesisScene = async (canvas, o) => {
       const t0 = performance.now(), turn = ((lon - s.lon + 540) % 360 + 360) % 360 - 180; going = { body, lat, lon };
       (function step() { const t = Math.min(1, (performance.now() - t0) / 1400), k = t * t * (3 - 2 * t); if (view.state().body !== body) { going = null; return; } if (t < 1) { view.sunOver(s.lat + (lat - s.lat) * k, s.lon + turn * k); shining = requestAnimationFrame(step); } else { going = null; view.sunOver(back ? null : lat, lon); } })();
     },
+    get strata() { return view && view.strata ? view.strata() : null; },      // what a giant is made of: the ring of gases (atlas/gases.js)
     get year() { return view.year || null; }, season(ls) { cancelAnimationFrame(shining); going = null; view.season(ls); },      // the time of the year: the second slider of atlas/daytime.js, the thermometer
     get weather() { return view.weather || null; }, sky(kind) { if (view.sky) view.sky(kind); },      // the weather over the place: the button of atlas/weather.js
     polar: false, get bodies() { return facts || (facts = o.facts ? new Map(o.facts().map(b => [b.id, b])) : null); },

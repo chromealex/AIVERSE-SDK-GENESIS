@@ -117,7 +117,7 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 /* On a wide screen it stands bottom right, under the scale of height: the left edge belongs to the readings of the depth. The searchlight stands beside it; with glass sticks both keep left of the right one. */
 @media(min-width:821px) and (min-height:501px){.here{left:auto;right:var(--edge);bottom:30px}.explore.near>.lamp{left:auto;right:calc(var(--edge) + clamp(96px,15svh,136px) + 14px);bottom:30px}
 .explore.pilot>.here{right:166px}.explore.pilot.near>.lamp{right:166px;bottom:calc(44px + clamp(96px,15svh,136px))}}
-@media(min-width:821px) and (min-height:501px) and (max-height:780px){.explore.near :is(.lift,.thermo){top:calc(50% - 40px)}}   /* room for the globe under the scale */
+@media(min-width:821px) and (min-height:501px) and (max-height:780px){.explore.near .lift{top:calc(50% - 40px)}}   /* room for the globe under the scale */
 @media(min-width:821px) and (min-height:501px){.explore:has(.craft-panel:not([hidden])):not(.pilot){--card:clamp(340px,28vw,450px)}.explore:has(.craft-panel:not([hidden])):not(.pilot)>.here{right:calc(var(--card) + 20px)}.explore.near:has(.craft-panel:not([hidden])):not(.pilot)>.lamp{right:calc(var(--card) + clamp(96px,15svh,136px) + 34px)}}      /* beside an open card, not under it */
 @media(max-width:820px){.here{right:12px;bottom:auto;top:calc(58svh - 88px);width:80px;padding:4px}}
 .gauge.orbit{display:grid;grid-template-columns:1fr 1.15fr;grid-template-rows:auto auto 1fr;column-gap:14px}.gauge.orbit canvas{grid-column:2;grid-row:1/4;height:100%;min-height:0}.gauge.orbit small{align-self:start;margin-top:6px}
@@ -158,9 +158,9 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore .g-in{right:calc(var(--edge) + clamp(330px,27vw,430px) + 128px);bottom:64px}.explore.near .g-in{right:auto;left:var(--edge);bottom:20px}.explore.reading .g-in{display:none}
 @media(min-width:821px) and (min-height:501px){.explore .g-in.far{bottom:auto;top:190px}}
 /* The instruments and the time of day speak of the surface: inside, the panel has its own numbers */
-.explore.within :is(.thermo,.mano,.daytime,.spots,.epochs,.spot){visibility:hidden}
+.explore.within :is(.thermo,.daytime,.spots,.epochs,.spot){visibility:hidden}
 /* The same in the rooms of the Death Star and under the glacier of Mann, where the buttons of the places stay */
-.explore.enclosed :is(.thermo,.mano,.daytime){visibility:hidden}
+.explore.enclosed :is(.thermo,.daytime){visibility:hidden}
 @media(max-width:1100px) and (min-width:821px) and (min-height:501px){.explore .g-in{right:calc(var(--edge) + 330px);bottom:20px}}
 .gauge.known small{display:block!important}.gauge.known canvas{display:none}
 @media(max-height:830px) and (min-width:821px) and (min-height:501px){.gauge.known small{font-size:12px;line-height:1.25;margin-top:1px}}
@@ -223,21 +223,19 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore:not(.slim)>.craft-panel:not([hidden]){top:var(--line);bottom:var(--foot);max-height:none;display:flex;flex-direction:column}.explore>.craft-panel>*{flex-shrink:0}.explore>.craft-panel>footer{margin-top:auto;padding-top:10px}
 .explore.crafts:not(.slim):not(.pilot):not(.phone)>.here{right:calc(var(--edge) + var(--sheet) + 14px)}.explore.near.crafts:not(.slim):not(.pilot):not(.phone)>.lamp{right:calc(var(--edge) + var(--sheet) + var(--globe) + 28px)}
 .explore.near.crafts:not(.slim):not(.pilot):not(.phone) .spots{bottom:var(--foot)}
-.explore:is(.near,.crafts):not(.slim):not(.reading):not(.within) .lift{top:var(--line);bottom:var(--foot);transform:none}.explore.near:not(.slim):not(.reading):not(.within):not(.adrift) .lift{bottom:calc(var(--foot) + var(--globe) + 18px)}
+.explore:is(.near,.crafts):not(.slim):not(.reading):not(.within) .lift{top:var(--line);bottom:var(--foot);transform:none}
 .explore.crafts:not(.near):not(.slim):not(.pilot):not(.reading):not(.within):has(.galaxy button) .lift{bottom:calc(var(--foot) + 86px)}.explore.crafts:not(.near):not(.slim):not(.pilot):not(.reading) .galaxy{right:calc(var(--edge) + var(--sheet) + 14px);bottom:var(--foot)}.explore.crafts:not(.near):not(.slim):not(.pilot):not(.reading) .galaxy button{width:68px}
 .explore:is(.near,.crafts):not(.slim):not(.reading):not(.within) .pull{flex:1;min-height:0}.explore:is(.near,.crafts):not(.slim):not(.reading):not(.within) .rod{flex:1;height:auto;min-height:0}
-.explore.near:not(.slim):not(.within) .thermo:not(.alone){--from:var(--line);--room:calc(100% - var(--from) - var(--foot) - var(--globe) - 118px);transform:none;top:calc(var(--from) + 16px);height:max(80px,var(--room))}
-.explore.near:not(.slim):not(.within) .thermo.both:not(.alone){height:max(80px,calc(var(--room) - 122px))}.explore.near:not(.slim):not(.within) .thermo.mute:not(.alone){height:0;top:calc(var(--from) - 26px)}
+/* Near a body the right edge is one narrow column: a short scale of height with the height under it, the instruments of the air (atlas/thermometer.js) and the globe. --tools is as much as the instruments may take. */
+.explore{--tools:clamp(182px,13.8svh + 76px,214px)}@media(max-height:680px){.explore{--tools:112px}}
+.explore.near:not(.slim):not(.reading):not(.within) .pull{flex:none;height:clamp(112px,max(100svh,640px) - var(--line) - var(--foot) - var(--globe) - var(--tools) - 96px,300px)}.explore.crafts:not(.near):not(.slim):not(.reading):not(.within) .pull{max-height:300px}
+.explore.near:not(.slim) .thermo:not(.alone){bottom:calc(var(--foot) + var(--globe) + 12px)}
 }
 /* Beside an open card the hint of the keys keeps to what is left of the picture, clear of the globe and of the scale. */
 @media(min-width:821px) and (min-height:501px){.explore.near.crafts:not(.slim):not(.pilot):not(.phone)>.helm{left:var(--edge);right:calc(var(--edge) + var(--sheet) + var(--globe) + 112px);bottom:calc(var(--foot) + 60px);justify-content:center}.explore.near.crafts:not(.slim):not(.pilot):not(.phone)>.helm :is(.keys,.tale){left:50%;bottom:0;max-width:100%;box-sizing:border-box;flex-wrap:wrap;justify-content:center}}
 /* Fingers near the ground on a tablet: the sticks take both lower corners. */
 @media(min-width:821px) and (min-height:501px){.explore.pilot:not(.slim)>.spot{bottom:178px}.explore.pilot:not(.slim) #home{color:#f6f8fc}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore.crafts:not(.slim):not(.near) .arcs{top:calc(var(--line) + 70px)}.explore.near.orbiting:not(.slim) .arcs{top:calc(var(--line) + 114px)}}
-/* Narrower, the words of the thermometer would run into the clock: both instruments begin under it. */
-@media(min-width:821px) and (min-height:501px) and (max-width:1300px){.explore.near:not(.slim):not(.within) .thermo:not(.alone){--from:calc(var(--line) + 118px)}}
-/* Beside an open card of a craft the clock comes as far as the scale of height: the instruments begin under it there too. */
-@media(min-width:1700px) and (min-height:501px){.explore.near.crafts:not(.slim):not(.within) .thermo:not(.alone){--from:calc(var(--line) + 172px)}}
 /* Which world this is, while the camera is near it and the large name is away (sign() in explore.js): in the row of the tabs, over the clock. */
 .where{--glass-r:22px;position:absolute;z-index:4;top:12px;left:0;right:0;width:fit-content;max-width:max(180px,100vw - 960px);height:44px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:0 18px 0 8px;pointer-events:none;box-sizing:border-box}
 .where[hidden]{display:none}.where img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}.where img[hidden]{display:none}.where img[hidden]+span{padding-left:10px}
@@ -265,7 +263,6 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore.near .bar>.code{padding:0 14px;margin:0 -14px}.explore.near .bar>:is(.sound,.langs){box-shadow:none}@media(min-width:1001px){.explore.near .bar>.sound:has(.tell:not([hidden])){padding-left:18px}}
 .explore.near .bar>.logo{position:relative;background:none}.explore.near .bar>.logo::before{content:"";position:absolute;z-index:-1;inset:2px -3px -9px -2px;border-radius:18px;background:var(--plate)}.explore.near .bar>.logo img{filter:none}
 .explore.near .rod span{color:#fff;padding:4px 6px;margin:-10px -6px 0 0;border-radius:99px;background:var(--plate)}
-.explore.near .thermo .says{box-sizing:content-box;padding:6px 10px;margin:-6px -4px;border-radius:12px;background:var(--plate)}
 .explore.near .lift output{align-self:flex-end;width:max-content;margin:0 -10px 0 -999px;padding:4px 10px;border-radius:12px;background:var(--plate)}
 .explore.near:not(.slim) .spots div{gap:8px 12px}.explore.near:not(.slim) .spots div>button{padding:0 14px;border:0;border-radius:99px;background:var(--plate);box-shadow:var(--pill-rim);color:#fff}
 .explore.near .foot summary{min-height:0;padding:6px 14px;border-radius:99px;background:var(--plate)}
@@ -273,10 +270,8 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 .explore.near .terms a{padding-inline:4px;margin-inline:-4px;opacity:1}.explore.near .scene-credit{padding:2px 6px;opacity:1;width:max-content;max-width:40vw;margin-inline:auto}
 body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6px;background:#0a0f1fa6;opacity:1!important}
 .explore.near.phone .bar>.logo::before{inset:9px -44px -3px -3px;border-radius:14px}.explore.near.phone .lift{z-index:4}
-@media(max-width:820px){.explore.near .thermo:not(.alone) .pane{display:block;left:-6px;right:-40px;top:-10px;bottom:-10px;--glass-r:16px}}
 .explore.near.slim:not(.low) .lift output{width:max-content;margin:0 -10px 0 -999px}
 /* A phone: the dial of pressure hangs beside the lower end of the scale of height, so the words of the height step down below it. */
-@media(max-width:820px) and (min-height:501px){.explore.near.slim:has(.thermo.on.both) .lift output{position:relative;top:max(0px,calc(48svh - 352px))}.explore.near.slim.pilot:has(.thermo.on.both) .lift output{top:calc(clamp(60px,20vh - 70px,120px) - 12px)}}
 /* Systems inside one another (nest.js): the map of the orbits and the buttons of its levels */
 .gauge.nest b{display:none}.gauges .gauge.nest canvas{flex:none;height:clamp(190px,27svh,250px);touch-action:pan-y}.levels{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0 4px}
 .levels button{min-height:32px;padding:4px 12px;border-radius:99px;background:#ffffff14;font-size:13px;line-height:1.15;color:#c5cfe4;transition:background .3s,color .3s}.levels button:hover{color:#fff}.levels button[aria-pressed=true]{background:#f3f6fb;color:#0a0f1f}
@@ -284,7 +279,7 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 @media(max-width:820px){.gauges:has(.gauge.nest){overflow:visible}.levels button{min-height:40px;font-size:14px}}
 @media(min-width:821px) and (max-height:720px){.explore:not(.line):has(#sets>:nth-child(7))>.name p{display:none}}      /* four rows of tabs reach the wheel */
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore:not(.near) .spots:has(button:nth-child(5)){left:43vw;right:calc(var(--edge) + 316px)}.explore:not(.near) .spots:has(button:nth-child(5))>div{max-height:62px;overflow:hidden auto;pointer-events:auto;gap:0 14px}}      /* many places: two rows clear of the wheel and of the height, the rest by scrolling */
-@media(min-width:821px) and (min-height:501px) and (max-width:1300px){.explore.near:not(.slim) .spots{left:var(--edge);right:calc(var(--edge) + 400px)}}      /* clear of the thermometer and the dial of pressure */
+@media(min-width:821px) and (min-height:501px) and (max-width:1300px){.explore.near:not(.slim) .spots{left:var(--edge);right:calc(var(--edge) + 190px)}}      /* clear of the column at the right edge */
 @media(min-width:821px) and (min-height:501px){.explore.near.crafts:not(.slim):not(.pilot):not(.phone) .spots{left:var(--edge);right:calc(var(--edge) + var(--sheet) + var(--globe) + 110px)}}      /* and of the button of the weather */
 @media(min-width:821px) and (min-height:501px) and (max-height:720px){.explore.near:not(.crafts):has(.spots:not([hidden]) button)>.helm .keys{bottom:calc(100% + 196px)}}@media(min-width:821px) and (min-height:501px) and (max-height:720px) and (max-width:1100px){.explore.near:not(.crafts)>.helm .keys{left:-270px}}      /* over the names of places */
 /* The two clocks of a planet of a film: from orbit and in a low window only the clocks, under the names of its places; near the ground they stand under the bar of the day. */
@@ -295,4 +290,4 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 @media(min-width:821px) and (max-width:1100px){.explore:not(.near) .g-fall.at{display:none}}      /* no room beside the names of places: they are told near the ground */
 /* An open list of the header lies over every instrument, and none of them shows through its words. */
 .explore .bar:has(.langs-list:not([hidden])){z-index:9}.explore .bar>.langs:has(.langs-list:not([hidden])){z-index:32}.explore :is(.langs-list,.sound-card){background:#0e1528f7!important}
-@media(min-width:821px){.explore.near .bar>.langs{padding:0 10px;margin:0 -10px}}@media(min-width:821px) and (max-width:1100px){.explore.near.crafts:not(.slim)>.where{max-width:262px}}@media(min-width:821px) and (min-height:501px) and (max-height:720px){.explore.near:not(.slim) .thermo:not(.alone) .mano{top:calc(100% + 16px);width:96px;height:96px;right:-46px}}@media(min-width:821px) and (max-width:1100px){.explore.near .dive-panel{top:222px}}
+@media(min-width:821px){.explore.near .bar>.langs{padding:0 10px;margin:0 -10px}}@media(min-width:821px) and (max-width:1100px){.explore.near.crafts:not(.slim)>.where{max-width:262px}}@media(min-width:821px) and (max-width:1100px){.explore.near .dive-panel{top:222px}}
