@@ -44,13 +44,13 @@ const PLACES = {
     told: 'Люди летят сюда почти шесть лет. Вокруг звезды ходит газовый гигант Полифем, а вокруг него луна Пандора.',
     ours: 'Звезда и её соседка, Альфа Центавра B, настоящие: размеры, яркость и орбита измерены. В 2025 году телескоп Уэбба увидел у звезды точку, похожую на газовый гигант. Она пока не подтверждена и дальше от звезды, чем нужно для тёплой луны, поэтому Полифем здесь стоит ближе: на 1,35 расстояния от Земли до Солнца.',
     facts: [['Второе солнце', 'Альфа Центавра B', 'Подходит на 11 расстояний от Земли до Солнца раз в 80 лет']] },
-  'film-polyphemus': { name: 'Полифем', sub: 'голубой гигант', line: 'Газовая планета, которая занимает полнеба Пандоры',
+  'film-polyphemus': { name: 'Полифем', sub: 'голубой гигант', line: 'Газовая планета, которая висит над Пандорой в 35 раз шире нашей Луны',
     told: 'Гигант чуть меньше Сатурна, с огромным вихрем на боку. Его видно с Пандоры днём и ночью.',
     ours: 'Поперечник взят из справочника по фильму, масса подобрана, облака и ветры посчитаны. Голубой цвет задан по фильму.' },
   'film-pandora': { name: 'Пандора', sub: 'луна, которая светится', line: 'Лесная луна газового гиганта, где ночью светится всё живое',
     told: 'Луна в джунглях, где тяжесть меньше земной, а без маски человек теряет сознание. Днём над лесом висит гигант, ночью светятся деревья, трава и земля.',
     ours: 'Климат, моря и горы посчитаны, дождей задано больше, чем вышло, иначе джунгли не выросли бы. Светящиеся растения придуманы нами, цвет их света взят у земных грибов и морской живности. Животных нет: при таком количестве углекислого газа расчёт их не допускает. Летающих гор тоже нет, скала в воздухе висеть не может.',
-    facts: [['Дышать', 'нельзя', 'Углекислого газа 18 %, человек теряет сознание за минуты'], ['Гигант в небе', 'в 35 раз шире Луны', 'Он всегда висит на одном месте'], ['Затмение', 'каждый полдень, 2,3 часа', 'Гигант закрывает звезду'], ['Приливы', 'до 25 м', 'Гигант тянет море, расчёт для открытой воды'], ['Свет леса', 'как от экрана телефона в темноте', 'На него уходит около сотой доли энергии растений']], go: [['glow', 'Светящийся лес'], ['grove', 'Поляна фонарников'], ['noon', 'Затмение в полдень'], ['giant', 'Полифем в небе']] } };
+    facts: [['Дышать', 'нельзя', 'Углекислого газа 18 %, человек теряет сознание за минуты'], ['Гигант в небе', 'в 35 раз шире Луны', 'Он всегда висит на одном месте'], ['Затмение', 'каждый полдень, 2,3 часа', 'Гигант закрывает звезду'], ['Приливы', 'до 25 м', 'Гигант тянет море, расчёт для открытой воды'], ['Свет леса', 'как от тусклого экрана телефона', 'На него растения тратят 1–3 % своей энергии, оценка наша']], go: [['glow', 'Светящийся лес'], ['grove', 'Поляна фонарников'], ['noon', 'Затмение в полдень'], ['giant', 'Полифем в небе']] } };
 
 window.GenesisFilms = async o => {
   const got = await fetch('films/systems.json' + V); if (!got.ok) throw new Error('films/systems.json: ' + got.status); const { systems } = await got.json();
@@ -92,6 +92,15 @@ window.GenesisFilms = async o => {
     const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
     e.innerHTML = go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join(''); at.spots.hidden = false;
   }
+  // Pandora: its giant stands over longitude 0 for ever. Places: a wood on the other side, the shore from where the giant is seen a third of the way up.
+  const GLOW = { lat: 25, lon: -145 }, GIANT = { lat: 12, lon: -55, distance: 300, tilt: 105, heading: 95 };
+  // To the next noon of longitude 0, when the giant covers the star: a day there is 1.911 of ours. The real moment comes back when one leaves.
+  let was = null;
+  function noon(v) {
+    v.sunOver(null); requestAnimationFrame(() => requestAnimationFrame(() => {
+      const s = v.state().sun; if (!s || !v.jd) return; was ??= [v, v.jd]; v.time(v.jd + ((s.lon % 360 + 360) % 360) / 360 * 1.9114); v.go({ ...GIANT, lat: 4, lon: -40 });
+    }));
+  }
   function visit(k) {
     if (!at || !at.world.film) return; const v = at.view, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
     // The way there takes some ten seconds; the wave is then so far that one sees all of it, and comes in half a minute.
@@ -102,14 +111,14 @@ window.GenesisFilms = async o => {
     if (k === 'run') v.go({ lat: 24, lon: 90, heading: 0, distance: 170, tilt: 80 });
     if (k === 'dish') v.go({ lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 });
     // Pandora keeps one side to its giant. There the nights are lit by it, so the wood shines on the other side; and at every noon under the giant, when it covers the star.
-    if (k === 'glow' || k === 'grove') { v.sunOver(0, GLOW.lon + 170); if (k === 'glow') v.go({ ...GLOW, distance: 70, tilt: 83 }); else v.fauna.find('pandora.lantern', GLOW); }
-    if (k === 'giant') { v.sunOver(6, GIANT.lon + 62); v.go(GIANT); }
+    if (k === 'glow' || k === 'grove') { v.sunOver(0, 25); if (k === 'glow') v.go({ ...GLOW, distance: 70, tilt: 83 }); else if (v.fauna) v.fauna.find('pandora.lantern', GLOW).then(h => { if (h && at && at.view === v) v.go({ lat: h.lat, lon: h.lon, distance: Math.max(h.distance, 11), tilt: h.tilt }); }); }
+    if (k === 'giant') { v.sunOver(6, GIANT.lon - 65); v.go(GIANT); }
     if (k === 'noon') noon(v);
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
   }
   let late = null;
   addEventListener('genesis:land', e => { at = e.detail; buttons(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
-  addEventListener('genesis:leave', () => { at = null; });
+  addEventListener('genesis:leave', () => { at = null; if (was) { was[0].time(was[1]); was = null; } });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-film]'); if (!b) return; if (b.closest('.films')) { late = { id: b.dataset.world, k: b.dataset.film }; o.dive(b.dataset.world, () => { late = null; visit(b.dataset.film); }); } else visit(b.dataset.film); });
   if (T.onchange) T.onchange(buttons);
 
