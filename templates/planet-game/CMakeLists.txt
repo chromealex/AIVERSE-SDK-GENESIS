@@ -41,6 +41,12 @@ add_subdirectory(${AIVERSE_ROOT} engine)
 # The plugin is compiled in as sources (plugin.json "cpp": src/*.cpp), so its AIVERSE_PLUGIN registrar is kept.
 # Its headers (src/Kit.h, Living.h, Morph*.h, ...) are the C++ side of the SDK.
 file(GLOB genesis_sources CONFIGURE_DEPENDS "${GENESIS_DIR}/src/*.cpp")
+# The id of this build of the SDK (src/Build.h): it is written into saves and network tickets.
+if(EXISTS "${GENESIS_DIR}/cmake/GenesisBuild.cmake")
+  include("${GENESIS_DIR}/cmake/GenesisBuild.cmake")
+  genesis_build_stamp("${GENESIS_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/genesis-build")
+  include_directories("${CMAKE_CURRENT_BINARY_DIR}/genesis-build")
+endif()
 add_executable(planet_game Game.cpp ${genesis_sources})
 # examples/scene: Atmosphere.h only (the planet's air as PRISMA's physical sky and light).
 target_include_directories(planet_game PRIVATE "${GENESIS_DIR}/src" "${GENESIS_DIR}/examples/scene")

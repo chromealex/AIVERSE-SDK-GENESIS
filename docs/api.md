@@ -6,9 +6,12 @@ For a first integration read the [developer guide](guide.md); per-method details
 
 ## Versions
 
-- **SDK version** (`0.1.0`, semantic versioning) is in `plugin.json`, in `src/Api.h` and in the
+- **SDK version** (`0.1.0`, semantic versioning) is in `plugin.json`, in `src/Build.h` and in the
   reply of the `api` method. While the version starts with `0.`, a minor release (`0.2.0`) may
   remove a *legacy* method; patch releases never change a reply.
+- **Build** (`0.1.0+3f9c1a0b7d52`, `build` in the reply of `api`, `save::build()` in C++) is the SDK version
+  with a hash of the sources in `src/`. The version changes with releases only, the build with every edit;
+  [saves and network sessions](saves.md#build-ids) use it.
 - **Reply schema** is per method. Each reply carries it in `"schema"` (an integer, or a tag such as
   `"morphospace/1"`). A schema is raised whenever an existing reader could notice the change:
   a field removed, renamed, retyped or given a new meaning, or a request key that becomes required.
@@ -92,7 +95,7 @@ schema change so far was additive.
 `api` takes `{}` and never fails:
 
 ```json
-{"schema":1,"method":"api","sdk":"0.1.0","license":"Apache-2.0",
+{"schema":1,"method":"api","sdk":"0.1.0","build":"0.1.0+3f9c1a0b7d52","license":"Apache-2.0",
  "engine":"a3955cf21e4e62e851ed090d7ddd21206fdf5086",
  "methods":[{"name":"api","schema":1,"oldest":1,"floor":1,"stability":"stable"},
             {"name":"ecosystem","schema":2,"oldest":2,"floor":2,"stability":"stable","tag":"genesis.ecosystem/2"}, …]}
