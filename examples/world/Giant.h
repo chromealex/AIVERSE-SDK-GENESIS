@@ -93,7 +93,8 @@ public:
     void add(int body, const std::string& id, const GiantLook& look, double sunlight, const aiverse::Json& air) {
         add(body,id,look,sunlight); Planet& p=*planets_[body]; GiantAir a; if (p.open || !a.open(air,sunlight)) { if (!p.open) error_="giants: "+id+" has no profile"; return; }
         // Hot light air stands tens of times higher than Jupiter's. The whole planet is counted in lengths so much longer, so its clouds keep the size they have for the shaders.
-        const double unit=std::max(1.,a.scale()/kScale); p.open=p.air.open(air,sunlight,unit); p.look.unit=unit; p.look.radius/=unit; for (auto& h:p.look.hurricanes) for (double* l:{&h.wide,&h.high,&h.eye,&h.inner,&h.wind}) *l/=unit; p.weather=weather(p.look);
+        const double unit=std::max(air["breath"].boolean() ? .2 : 1.,a.scale()/kScale);      // air of nitrogen lies three times lower than Jupiter's, and so do its clouds (docs/eola.md)
+        p.open=p.air.open(air,sunlight,unit); p.look.unit=unit; p.look.radius/=unit; for (auto& h:p.look.hurricanes) for (double* l:{&h.wide,&h.high,&h.eye,&h.inner,&h.wind}) *l/=unit; p.weather=weather(p.look);
     }
     /// How many metres one of Jupiter's is there: kOpen, kLow and the clouds are so much larger.
     double unit(int body) const { const auto* p=find(body); return p ? p->look.unit : 1; }
