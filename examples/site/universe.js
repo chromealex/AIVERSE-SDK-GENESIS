@@ -199,8 +199,14 @@ function pose(v, g) {
   const t = g * STAY, even = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, down = even(-1.2, 9), up = clamp((t - STAY + 1.8) / 1.8, 0, 1) ** 2, far = Math.exp(Math.log(HIGH) * (1 - down) + Math.log(30 - 8 * g) * down) * Math.exp(up * Math.log(5)) * Math.max(1, .95 * el.clientHeight / Math.max(el.clientWidth, 1)) ** down;      // on an upright phone it stays further off, so that the whole animal is in the picture
   return { body: v.spot.body, lat: v.spot.lat, lon: v.spot.lon, distance: far * hand.near, tilt: clamp(86.6 * even(3.4, 9.6) - 10 * up + hand.tilt, 0, 87.5), heading: 236 + 31 * even(0, 9) + 9 * g + hand.turn };
 }
-function part() { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
-  view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
+function part(quiet) { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
+  if (quiet) return void view.aside(0); view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
+/// Under the words before the film the picture stands dark, and nobody sees it stop: a computer goes through the preparations of both descents there once. What is drawn for the first time holds a Mac for .2 to .4 s
+/// a piece, and at the second time, behind the running film, it is no longer the first. Whatever is not done when the words are over is left. Gives what ends it.
+function rehearse() {
+  if (view.lean || calm || visit) return () => {}; const me = opening; let on = true; (async () => { for (const f of [prepare, gather]) { begin(f); const v = visit; while (on && visit === v && v && !v.ready && !v.never) await wait(100); if (!on || me !== opening || visit !== v) return; part(true); } })();
+  return () => { on = false; if (me === opening) part(true); };
+}
 /// A visit that ends without a place (no such list, no net) is never waited for.
 function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !v.was) v.never = true; }
 /// Each place the film visits, and how long it stays there. If the place is not ready by then, the film waits over it, PATIENCE seconds at most, instead of leaving it out: always just before the visit, or right where somebody has wound to.
@@ -298,7 +304,7 @@ async function open(at = 0, curtain = null) {
   try { view = await scene(); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) (part(), view.cosmos(false)); return false; } } catch (x) { if (me === opening) leave(); throw x; }
   view.roam(); s = 0; tick.x = -1; seek(at); view.moment(C.moment(s), 0);
   if (at < 1) { await voice.ready(); if (me !== opening) return false; }      // the teller begins with the picture
-  if (curtain && curtain.said) { while (!curtain.read) { await wait(60); if (me !== opening) return false; } curtain.hush(); if (at < 1) await voice.ready(); if (me !== opening) return false; await wait(calm ? 0 : 900); if (me !== opening) return false; }
+  if (curtain && curtain.said) { const over = rehearse(); while (!curtain.read) { await wait(60); if (me !== opening) return false; } over(); curtain.hush(); if (at < 1) await voice.ready(); if (me !== opening) return false; await wait(calm ? 0 : 900); if (me !== opening) return false; }
   then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(at < C.END - 1 && (!calm || !!curtain), true); words(true); el.classList.remove('dark'); if (curtain) curtain.lift(calm ? 0 : 500); $('.run').focus({ preventScroll: true }); return true;
 }
 function leave() { opening++; visit = null; crossed(); voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
