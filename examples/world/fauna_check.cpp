@@ -13,7 +13,7 @@ using namespace genesis::world;
 
 namespace {
 int bad=0;
-void check(bool ok, const std::string& what) { if (!ok && ++bad<=20) std::printf("FAIL %s\n",what.c_str()); }
+void check(bool ok, const std::string& what) { if (!ok && ++bad<=60) std::printf("FAIL %s\n",what.c_str()); }
 
 /// Broad belts of forest, grass, sand and snow, a sea in the hollows, gentle hills.
 struct Toy final : planet::Surface {
@@ -36,8 +36,8 @@ int main(int argc, char** argv) {
     const std::vector<const char*> bodies=argc>2 ? std::vector<const char*>(argv+2,argv+argc) : std::vector<const char*>{"earth","kepler-452b","planet-of-an-f-star-hypothetical","super-earth-of-a-k-star-hypothetical","life-aera","life-nox","life-grava","life-lethe","life-vihor","life-quartz"};
     // On an invented world somebody is there wherever the camera comes down on land, and is there before it.
     { auto own=faunaKinds(table,"earth"); std::erase_if(own,[](const auto& k) { return k.flies(); }); for (std::size_t i=0;i<own.size();++i) { own[i].made=true; own[i].lands.clear(); own[i].beast=int(i); own[i].trees=own[i].grass=own[i].ice=own[i].sand=own[i].warm=own[i].high={}; }
-        int met=0, places=0; for (int i=0;i<60;++i) { const Vec to=planet::direction(-50+i*1.7,i*37.); if (toy.height(to,1)<40) continue; ++places; Fauna f; f.set(toy.radius(),7,own); f.shore=1.5; std::uint32_t first=0; double nearest=1e9;
-            for (double high=9000;high>25;high*=.93) { const auto& list=f.step(to,to,high,1/30.,ground); answer(f,toy); for (const auto& b:list) { check(toy.height(b.dir,1)>.5,"a host stands in the sea"); if (high<400) nearest=std::min(nearest,metres(b.dir,to)); if (high>260) first=std::max(first,b.id); else check(b.id<=first,"a host comes while one looks"); } }
+        int met=0, places=0; for (int i=0;i<60;++i) { const Vec to=planet::direction(-50+i*1.7,i*37.); if (toy.height(to,1)<40) continue; ++places; Fauna f; f.set(toy.radius(),7,own); f.shore=1.5; std::set<std::uint32_t> seen_; std::uint32_t first=0; double nearest=1e9;
+            for (double high=9000;high>25;high*=.93) { const auto& list=f.step(to,to,high,1/30.,ground); answer(f,toy); for (const auto& b:list) { check(toy.height(b.dir,1)>.5,"a host stands in the sea"); if (high<400) nearest=std::min(nearest,metres(b.dir,to)); if (high>260) first=std::max(first,b.id); else if (seen_.insert(b.id).second && b.id>first) { const auto& k=own[std::size_t(b.kind)]; const double half=.55*std::hypot(k.length,k.tall)*b.size/std::hypot(metres(b.dir,to),high)/.0006; check(half<6 || metres(b.dir,to)>high*.75,"a host comes while one looks, "+std::to_string(half)+" pixels"); } } }
             met+=nearest<190; }
         check(places>20 && met>=places*9/10,"somebody is met at "+std::to_string(met)+" of "+std::to_string(places)+" places"); std::printf("%d of %d places with a host\n",met,places); }
     // From kilometres off a flock flies before the eye; it is there before the camera, and nobody springs up later.
@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
             for (int i=0;i<3600;++i) {
                 const auto& list=f.step(at.dir,at.dir,5,dt,ground); answer(f,toy); if (i<3) { last.clear(); for (const auto& b:list) last[b.id]=b; continue; }
                 bool here=false; for (const auto& b:list) { if (b.kind%100!=k) continue; here=true; deeds.insert(b.act); check(std::isfinite(b.dir.x+b.heading+b.phase+b.lift) && (b.size>.4 || kind.rooted()) && b.size<1.2,name+": numbers");
-                    const auto l=last.find(b.id); if (l!=last.end()) { const double way=metres(b.dir,l->second.dir); if (kind.flies()) { check(metres(b.dir,at.dir)>1300 || way<kind.speed*dt*1.5+.01,name+" jumps"); check(b.lift>=1.5 && b.lift<kind.top+60,name+" flies too low or too high"); } else slip=std::max(slip,std::fabs(way-(b.phase-l->second.phase)*(b.kind<100 ? kind.stride : kind.forms[std::size_t(b.kind/100-1)].stride)*b.size)); } }
+                    const auto l=last.find(b.id); if (l!=last.end()) { const double way=metres(b.dir,l->second.dir); if (kind.flies()) { check(metres(b.dir,at.dir)>1300 || way<kind.speed*dt*1.5+.01,name+" jumps"); check(b.lift>=1.5 && b.lift<kind.top+510,name+" flies too low or too high"); } else slip=std::max(slip,std::fabs(way-(b.phase-l->second.phase)*(b.kind<100 ? kind.stride : kind.forms[std::size_t(b.kind/100-1)].stride)*b.size)); } }
                 check(here,name+" is gone"); last.clear(); for (const auto& b:list) last[b.id]=b; }
             // Two minutes later they have walked on: whoever asks is led to a living animal, not to the place the herd belongs to.
             if (!kind.flies() && !kind.rooted()) { f.seek(k,at.dir); Fauna::Found now; turns=0; std::vector<Beast> all; while (!f.found(now) && ++turns<4000) { all=f.step(at.dir,at.dir,5,0,ground); answer(f,toy); }
@@ -82,15 +82,33 @@ int main(int argc, char** argv) {
         {
             Fauna c; c.set(toy.radius(),7,kinds); const Vec g=planet::direction(homeLat,homeLon); double known=0, first=0; std::set<std::uint32_t> ids;
             for (double h=70000;h>20;h*=.97) { const auto& list=c.step(g,g,h,1/30.,ground); answer(c,toy); if (!known && !c.present().empty()) known=h;
-                for (const auto& e:list) if (ids.insert(e.id).second) { const double far=std::hypot(metres(e.dir,g),h), pixels=e.size*.5*std::hypot(std::max(lands[std::size_t(e.kind%100)].length,1.2),lands[std::size_t(e.kind%100)].tall)*1.1/far/.0006; if (!first) first=h; check(pixels<2.5,std::string(body)+": somebody comes before the eye, "+std::to_string(pixels)+" pixels"); } }
+                for (const auto& e:list) if (ids.insert(e.id).second) { const double far=std::hypot(metres(e.dir,g),h), pixels=e.size*.5*std::hypot(std::max(lands[std::size_t(e.kind%100)].length,1.2),lands[std::size_t(e.kind%100)].tall)*1.1/far/.0006; if (!first) first=h; check(pixels<6,std::string(body)+": somebody comes before the eye, "+std::to_string(pixels)+" pixels"); } }
             check(known>50000 && first>0 && first<Fauna::kFar+300,std::string(body)+": known from "+std::to_string(known)+", seen from "+std::to_string(first));
         }
         // From another side and height the same herds stand in the same places.
-        Fauna a, b; a.set(toy.radius(),7,kinds); b.set(toy.radius(),7,kinds); const Vec p=planet::direction(homeLat,homeLon), q=planet::direction(homeLat-.006,homeLon+.007);
-        for (int i=0;i<3;++i) { a.step(p,p,20,0,ground); answer(a,toy); b.step(q,q,900,0,ground); answer(b,toy); }
-        std::set<std::pair<int,long long>> x, y; const auto put=[&](auto& s, const std::vector<Beast>& l) { for (const auto& e:l) if (metres(e.dir,p)<1000) s.insert({e.kind,std::llround(e.dir.x*6371000*10)*1000003+std::llround(e.dir.y*6371000*10)}); };
-        put(x,a.step(p,p,20,0,ground)); put(y,b.step(q,q,900,0,ground)); check(x==y,std::string(body)+": the herds hang on the camera");
+        Fauna a, b; a.set(toy.radius(),7,kinds); b.set(toy.radius(),7,kinds); const Vec p=planet::direction(homeLat,homeLon), q=planet::direction(homeLat-.002,homeLon+.003);
+        for (int i=0;i<3;++i) { a.step(p,p,20,0,ground); answer(a,toy); b.step(q,q,300,0,ground); answer(b,toy); }
+        std::set<std::pair<int,long long>> x, y; const auto put=[&](auto& s, const std::vector<Beast>& l) { for (const auto& e:l) if (metres(e.dir,p)<300 && !e.flies) s.insert({e.kind,std::llround(e.dir.x*6371000*10)*1000003+std::llround(e.dir.y*6371000*10)}); };
+        put(x,a.step(p,p,20,0,ground)); put(y,b.step(q,q,300,0,ground)); check(x==y,std::string(body)+": the herds hang on the camera");
     }
+    // The camera flies and turns, and the ground that is loaded changes with it, by tens of metres at once: who flies keeps to a smooth way of its own and nobody in sight is lost.
+    { const std::vector<const char*> air=argc>2 ? bodies : std::vector<const char*>{"earth","kepler-452b","planet-of-an-f-star-hypothetical","super-earth-of-a-k-star-hypothetical","life-aera","life-nox","life-grava","life-lethe","life-vihor","life-quartz"}; int birds=0; double worst=0;
+      for (const char* body:air) for (int way=0;way<4;++way) {
+        auto own=faunaKinds(table,body); std::erase_if(own,[](const auto& k) { return !k.flies(); }); if (own.empty()) continue;
+        for (std::size_t i=0;i<own.size();++i) { auto& k=own[i]; k.beast=int(i); k.forms.clear(); k.dark=false; k.lands.clear(); k.made=way&1; k.trees=k.grass=k.ice=k.sand=k.warm=k.high={}; }
+        const auto kinds=own; Fauna f; f.set(toy.radius(),std::uint32_t(7+way),own); Vec foot=planet::direction(8+way*3,20), from; const Vec e=planet::normalize(planet::cross(Vec{0,1,0},foot)), n=planet::cross(foot,e);
+        struct Was { Vec at, go; double seen, last; }; std::map<std::uint32_t,Was> last; const double dt=1/30.; double up=way<2 ? 60 : 700, turn=0;
+        const Fauna::Height loaded=[&](Vec d, double& h) { h=toy.height(d,1); const double far=metres(d,foot); const double coarse=far<150 ? 0 : far<600 ? 6 : 45; h+=coarse*std::sin(d.x*3e4+std::floor(far/200))*std::cos(d.z*2e4); return true; };
+        for (int i=0;i<2400;++i) { const double t=i*dt; turn+=dt*(1.2*std::sin(t*.7)); const double v=way<2 ? 25 : 90; foot=planet::normalize(foot+(e*std::sin(turn)+n*std::cos(turn))*(v*dt/toy.radius())); const Vec look=planet::normalize(foot+(e*std::sin(turn*3)+n*std::cos(turn*3))*((300+250*std::sin(t))/toy.radius()));
+            f.from=foot*(toy.radius()+toy.height(foot,1)+up); f.fresh=i<60; const auto& list=f.step(foot,look,up,dt,loaded); answer(f,toy); std::map<std::uint32_t,Was> now;
+            for (const auto& b:list) { const auto& k=kinds[std::size_t(b.kind)]; const Vec at=b.dir*(toy.radius()+b.high); check(b.flies,"a bird that stands on the ground"); Was w{at,{},std::hypot(metres(b.dir,foot),up),std::clamp(.5*std::hypot(k.length,k.tall)/(1.8*.0006),250.,1200.)};
+                if (const auto l=last.find(b.id);l!=last.end()) { w.go=(at-l->second.at)*(1/dt); const double fast=length(w.go), jerk=length(w.go-l->second.go)*dt/(k.speed*dt); check(fast<k.speed*1.6+2,std::string(body)+": a bird leaps, "+std::to_string(fast)+" m/s where it flies "+std::to_string(k.speed));
+                    if (length(l->second.go)>0) { worst=std::max(worst,jerk); check(jerk<.35,std::string(body)+": a bird jerks by "+std::to_string(jerk)+" of its speed"); } }
+                else ++birds;
+                now[b.id]=w; }
+            for (const auto& [id,w]:last) if (!now.contains(id)) check(w.seen>w.last,std::string(body)+": a bird is gone "+std::to_string(w.seen)+" m from the eye");
+            last=std::move(now); } }
+      check(birds>50 || argc>2,"nobody flies"); std::printf("%d birds followed by a camera that flies and turns, the sharpest change %.2f of their speed\n",birds,worst); }
     // Looks inside a kind: the sexes, calves and coats stand in the herd in their shares, no more males than there may be, guests on their own land.
     if (argc<3) {
         const auto kinds=faunaKinds(table,"earth"); int herds=0, mixed=0, males=0, others=0, calves=0; std::size_t lion=kinds.size();

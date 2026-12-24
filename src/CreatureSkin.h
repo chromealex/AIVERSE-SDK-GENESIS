@@ -54,7 +54,7 @@ struct Hide {
         const float big=noise(X/S*1.6f,Y/S*1.6f,Z/S*1.6f,s0), mid=noise(X/S*5.f,Y/S*5.f,Z/S*5.f,s0+1), small=noise(X/S*15.f,Y/S*15.f,Z/S*15.f,s0+11); float gap=1, who=.5f; const bool hard=g.cover==Cover::chitin;
         float H=lid || foot ? 0 : relief.at(P,N,texel,gap,who), rough=float(g.gloss), ao=open;
         // Dark above, pale below, clouded in three sizes; the line of the back is darkest.
-        V C=mix(g.belly,g.base,smooth(.20,.62,up+.16*mid+.07*small+.24*limb)); C=mix(C,deep,(eats ? .55 : .42)*smooth(.66,.98,up+.20*big+.08*mid)*(1-.4*limb)); C=C*(1+.17*big+.15*mid+.11*small);
+        V C=mix(g.belly,g.base,smooth(.20-.12*limb*(2-limb),.62+.14*limb*(2-limb),up+.16*mid+.07*small+.24*limb)); C=mix(C,deep,(eats ? .55 : .42)*smooth(.66,.98,up+.20*big+.08*mid)*(1-.4*limb)); C=C*(1+.17*big+.15*mid+.11*small);
         const float along=round ? std::atan2(float(P.z),float(P.x))*float(g.wide)*.5f+Y*.6f : Z+Y*lean*.35f; float d1=0, d2=0, w=0; double on=0;
         switch (g.marks) {
         case Marks::plain: on=smooth(.25,.8,big+.4*mid)*.40; break;
