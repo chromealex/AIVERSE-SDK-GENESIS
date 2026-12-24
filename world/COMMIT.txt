@@ -1,3 +1,3 @@
-64ed6e9e352f3e81a79e2584eb7604c5acbc861c
+5a509f3b67992ece02238241286ab6c6aa21ed46
 engine a3955cf21e4e62e851ed090d7ddd21206fdf5086
-TRIAL: full CTest of this commit is still to come, do not publish yet. Equal to main with the film aef5ec91 (rock of steep sides ON). Sources: branch claude/project-thread-1tdkth.
+TRIAL: full CTest of this commit is still to come, do not publish yet. Sources: branch claude/project-thread-1tdkth.
