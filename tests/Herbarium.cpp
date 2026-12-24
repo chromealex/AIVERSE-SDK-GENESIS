@@ -3,13 +3,17 @@
 //   flora_herbarium [NAME]      with a name (SamplesWorld.h): prints its list
 #include "../examples/flora/SamplesWorld.h"
 #include "../src/FloraGrow.h"
+#include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <mutex>
 #include <set>
+#include <thread>
 using namespace aiverse::genesis; using namespace genesis::florist; namespace H=aiverse::genesis::herbarium; using namespace aiverse::genesis::flora;
 
 namespace {
-int bad=0; void check(bool ok, const std::string& what) { if (!ok && ++bad<60) std::printf("FAIL %s\n",what.c_str()); }
+int bad=0; std::mutex door; void check(bool ok, const std::string& what) { if (ok) return;
+    std::lock_guard<std::mutex> g(door); if (++bad<60) std::printf("FAIL %s\n",what.c_str()); }
 const char* kStorey[]={"emergent","roof","middle","understorey","shrub","floor","shore","climber","guest"};
 const char* kForm[]={"none","cap","column","pads","barrel","bladder","cup","tube","sail","coil","coral","bracket","lattice","cushion","puff"};
 const char* kBlade[]={"lance","oval","heart","round","arrow","lobed","hand","strap","needle","scale","fan","spoon","star","ribbon","thread"};
@@ -64,9 +68,11 @@ int main(int argc, char** argv) {
     // Heavier worlds bear lower trees with thicker stems.
     { H::Input in; worldInput("jungle-moon",in); double last=1e9, slim=1e9; for (int g:{350,700,1400,2800}) { in.planet.env.gravity_mg=g; double h=0, ratio=0; int n=0; for (const auto& s:H::make(in)) if (!s.land && s.storey==H::Storey::roof && s.genome.wood.present) { h+=s.tallM; ratio+=s.genome.wood.height/s.genome.wood.radius; ++n; } h/=std::max(n,1); ratio/=std::max(n,1); check(n>0 && h<last,"trees do not grow lower as gravity rises"); check(ratio<slim*1.15,"stems do not thicken as gravity rises"); last=h; slim=ratio; } }
     // 200 planets by lot.
-    const auto t0=std::chrono::steady_clock::now(); creature::Dice d(20261224); int species=0, living=0, wetWarm=0; double made=0, growing=0; int storeys[H::kStoreys]{}, forms[15]{}; double low=1;
+    const auto t0=std::chrono::steady_clock::now(); creature::Dice d(20261224); int species=0, living=0, wetWarm=0; double made=0, growing=0; int storeys[H::kStoreys]{}, forms[15]{}; double low=1; std::vector<std::pair<std::string,Genome>> grown;
     for (int i=0;i<200;++i) { H::Input in; auto& P=in.planet; auto& e=P.env; e.gravity_mg=biome::I(1000*std::exp(d.in(std::log(.2),std::log(3.)))); e.pressure_Pa=biome::I(1e5*std::exp(d.in(-1.4,1.8))); e.oxygen_permille=100+d.pick(270); e.temperature_C=-12+d.pick(50); e.light_permille=500+d.pick(800); in.starK=d.in(2800,7300); e.red_permille=biome::I(1000*pigment::detail::redShare(in.starK)); e.ocean_permille=20+d.pick(930); e.rain_mm=biome::I(60*std::exp(d.in(0,4.2))); e.carbon_ppm=200+d.pick(5000); e.locked=in.starK<3900 && d.luck(.6); P.tiltTenths=d.pick(450); P.dayHours=8+d.pick(60); P.orbitMilliAU=200+d.pick(1800); P.eccentricityPermille=d.pick(120); in.airKg=1.2*double(e.pressure_Pa)/101325*288/(273+double(e.temperature_C)); in.seed=d.next(); in.soil={d.in(.1,.3),d.in(.07,.2),d.in(.05,.15)};
         const std::string who="planet "+std::to_string(i); const auto t1=std::chrono::steady_clock::now(); const auto all=H::make(in); made+=std::chrono::duration<double>(std::chrono::steady_clock::now()-t1).count(); list(who,in,all,low); species+=int(all.size()); living+=!all.empty(); const auto lands=H::detail::lands(P); check(all.empty()==lands.empty(),who+": bare although something could grow"); if (!lands.empty() && lands[0].dry==0 && lands[0].zone==2 && lands[0].roofM>10) { ++wetWarm; int n=0; std::set<H::Storey> z; for (const auto& s:all) if (!s.land) { ++n; z.insert(s.storey); } check(n>=8,who+": warm and wet, but "+std::to_string(n)+" species"); check(z.size()>=5,who+": storeys are missing"); }
-        for (const auto& s:all) { ++storeys[int(s.storey)]; ++forms[int(s.genome.flesh.form)]; const auto t2=std::chrono::steady_clock::now(); whole(who+": "+s.name,grow(s.genome,128,1)); growing+=std::chrono::duration<double>(std::chrono::steady_clock::now()-t2).count(); } }
+        for (const auto& s:all) { ++storeys[int(s.storey)]; ++forms[int(s.genome.flesh.form)]; grown.push_back({who+": "+s.name,s.genome}); } }
+    // Every one of them grows; two hands, for this is nearly all of the work.
+    const auto t2=std::chrono::steady_clock::now(); { std::atomic<std::size_t> next{0}; const auto hand=[&] { for (std::size_t i;(i=next++)<grown.size();) whole(grown[i].first,grow(grown[i].second,128,1)); }; std::thread other(hand); hand(); other.join(); } growing=std::chrono::duration<double>(std::chrono::steady_clock::now()-t2).count();
     std::printf("200 planets, %d with plants, %d warm and wet, %d species, nearest two %.3f; lists %.1f ms each, bodies %.1f ms each, %.0f s in all\nstoreys",living,wetWarm,species,low,made*5,growing*1000/std::max(species,1),std::chrono::duration<double>(std::chrono::steady_clock::now()-t0).count()); for (int i=0;i<H::kStoreys;++i) std::printf(" %s %d",kStorey[i],storeys[i]); std::printf("\nforms"); for (int i=0;i<15;++i) std::printf(" %s %d",kForm[i],forms[i]); std::printf("\n%d faults\n",bad); return bad!=0;
 }
