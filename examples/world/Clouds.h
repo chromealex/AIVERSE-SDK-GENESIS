@@ -704,7 +704,8 @@ void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlo
   if(cMore.w>0.&&h.x>0.&&h.x<1e29){ vec3 n=normalize(eye+d*h.x); float v=0.; for(int k=0;k<2;k++){ vec3 q=belt(n,cBlow[k]); float a=sign(cGale.x)*1.4*abs(n.y), c=cos(a), s=sin(a); q=vec3(q.x*c+q.z*s,q.y,q.z*c-q.x*s); v+=(textureLod(tex4,q*vec3(.22,.75,.22)+float(k)*.37,0.).g-.5+(textureLod(tex4,q*vec3(.6,2.4,.6)+float(k)*.21,1.).g-.5)*.4)*cBlow[2+k]; }
     hazeL*=1.-cMore.w*vec3(.10,.16,.30)*smoothstep(-.10,.30,v)*smoothstep(0.,2e5,rc-R); }
   L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*(1.-T);
-  gl_FragDepth=lensDepth(min(t,end*.998)*(cGone.w>0.?.97:1.),along);   // from afar the ground of the next pixel is much nearer: the clouds must not sink into it
+  // The ground of the next pixel may be nearer, much so from afar or along a slope: the clouds must not sink into it, or what lies on a slope is cut in squares, others in every frame.
+  float near0=groundEnd(back.y,d); t=past?max(min(t,end*.97),near0*1.03):min(t,near0*.97); gl_FragDepth=lensDepth(t*(cGone.w>0.?.97:1.),along);
   o=vec4(rtsEncodeScene(L),1.-T); }
 )";
 };
