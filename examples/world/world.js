@@ -1862,7 +1862,7 @@ function gestures(c, view) {
   let from = null; const mark = e => { from = e.button || e.pointerType !== 'mouse' ? null : [e.clientX, e.clientY]; };
   const catchIt = e => {
     if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5 || view.captured || !free(view.mode) || !c.requestPointerLock) return;
-    const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (view.mode !== 'swim' && view.mode !== 'inside' && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
+    const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, 0); if (view.mode !== 'swim' && view.mode !== 'inside' && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
     try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
   };
   let caught = 0;                     // Infinity until the first movement after a capture: the browser puts the pointer elsewhere as it captures it and reports that as a movement of the mouse
