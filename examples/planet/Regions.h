@@ -36,7 +36,7 @@ public:
     static constexpr double kCoarse=6000;            // a mesh of wider steps shows nothing of them
 
     explicit Regions(const Ground& ground) : ground_(ground), R_(ground.radius()), seed_(std::uint32_t(ground.planet().seed^(ground.planet().seed>>32))) {
-        const Look& l=ground.planet(); high_=std::clamp(std::pow(std::max(l.gravityG,.05),-.5),.6,1.7); alive_=l.pressurePa>2000 && !l.flows; gorged_=l.vistas.find("gorges")!=std::string::npos; ranged_=l.vistas.find("ranges")!=std::string::npos;
+        const Look& l=ground.planet(); high_=std::clamp(std::pow(std::max(l.gravityG,.05),-.5),.6,1.7); alive_=l.pressurePa>2000 && !l.flows && l.vistas.find("melt")==std::string::npos; gorged_=l.vistas.find("gorges")!=std::string::npos; ranged_=l.vistas.find("ranges")!=std::string::npos;
     }
     /// Slow noise all over the planet, about -1..1, waves of `l` metres.
     double broad(Vec d, double l, std::uint32_t s) const { return value(d*R_,l,s); }
