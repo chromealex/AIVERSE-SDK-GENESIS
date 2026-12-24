@@ -510,7 +510,8 @@ void main(){
     for(int l=0;l<3;l++){ float k=l==0?64.:l==1?12.:2.4; vec2 size_=vec2(k,k*.75); if(px>k*.055) continue; vec2 at=q+float(l)*k*.31; vec4 f=fixture(at,size_,px,own+l*20+101); if(l==0&&boxy&&sBox.x<100.) continue; float much=l==0?.45:.9;
       bend+=f.xy*much; tint+=f.w*much*1.3; seam=max(seam,f.z*much); vec4 g=fixture(at+sunny*k*.022,size_,px,own+l*20+101); seam=max(seam,clamp((g.w-f.w)*2.2,0.,.75)*much); }
     float near_=1.-smoothstep(1.5,4.,px); tint+=(worn(q*.05,px*.05,own+3)*.55+worn(q*.8,px*.8,own+9)*.45)*near_; if(wall_) tint-=.40*runs(q*vec2(.22,.10),own+17)*near_; tint-=.55*smoothstep(.70,.86,haze2(q*.021,own+23))*smoothstep(.3,.7,haze2(q*.11,own+29))*near_;
-    float kind=mLuck(int(floor(q.x/12.)),int(floor(q.y/9.)),own+31); sheen=mix(.10,mix(.10,.5,kind*kind),near_); sharp=mix(20.,mix(14.,90.,mLuck(int(floor(q.x/12.)),int(floor(q.y/9.)),own+37)),near_); }
+)"
+R"(    float kind=mLuck(int(floor(q.x/12.)),int(floor(q.y/9.)),own+31); sheen=mix(.10,mix(.10,.5,kind*kind),near_); sharp=mix(20.,mix(14.,90.,mLuck(int(floor(q.x/12.)),int(floor(q.y/9.)),own+37)),near_); }
   // ---- the dish: a flat ring, a groove, long sectors to the plate in the middle and the mouth of the beam in it
   float mouth=0., th=0., ring=0.; vec3 K=sCut[2].xyz; float edge_=1.5707963-asin(clamp(sGap.z/R0,-1.,1.));
   if(s==8){ th=acos(clamp(X.z/length(P),-1.,1.)); float t=th/edge_, r=th*R0, across=length(P-K*X.z)+1e-3; vec3 u0=normalize(sCut[1].xyz-K*dot(sCut[1].xyz,K)), v0=cross(K,u0); float turn=atan(dot(P,v0),dot(P,u0)); ring=step(.88,t);

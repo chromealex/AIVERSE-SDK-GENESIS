@@ -25,6 +25,7 @@
 //
 // Integer arithmetic on millionths with a fixed number of steps per planet year, so every
 // cell is identical in both numeric modes and on every platform.
+#include "Valid.h"
 #include "BodyPlan.h"
 #include <algorithm>
 #include <array>
@@ -207,6 +208,14 @@ public:
                 a(c.v); a(c.g); a(c.p);
             }
         }
+    }
+
+    // Whether read state can be stepped (Valid.h).
+    bool valid() const {
+        namespace v=aiverse::genesis::valid;
+        if (steps_<0 || steps_>v::kCount || order_.size()!=cells_.size()) return false;   // a cell listed twice
+        for (const auto& [k,c]:cells_) for (I x:{c.v,c.g,c.p}) if (x<0 || x>I(1000000000)) return false;
+        return true;
     }
 
 private:
