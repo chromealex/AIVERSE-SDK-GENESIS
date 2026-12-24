@@ -59,7 +59,7 @@ public:
             ++all; if (s.forms.empty()) { if (made) continue; made=true; build(w); } if (!s.known) { std::size_t n=0; for (auto& form:s.forms) if (!form.points[0].valid() && n<3'000'000) n+=load(dev,form); s.known=!n; if (!s.known) continue; }
             const double h=height_(body_,over(s,s.mark[0],s.mark[1])); if (std::isfinite(h) && (!s.stands || std::fabs(h-s.level)>.004)) { s.level=h; s.at=s.up*(radius_+h); s.moved=s.stands; s.stands=true; } if (!s.stands) continue;
             if (s.steps>1) { const Vec g=s.at+s.x*s.gate.x+s.y*s.gate.y+s.up*s.gate.z; const double d=planet::length(g-f.eye), was=s.open; if (d<s.gate.open) s.wide=true; else if (d>s.gate.shut) s.wide=false; s.open=std::clamp(was+(s.wide ? 1 : -1)*(!s.met ? 1. : std::min<double>(f.dt,.1)/kSwing),0.,1.); if (std::lround(was*(s.steps-1))!=std::lround(s.open*(s.steps-1))) s.moved=true; s.met=true; }
-            ++known; s.shown=true; sort(s,f,pixel); if (w==kCrawler) { CrawlerRooms::Place q; q.at=s.at; q.x=s.x; q.y=s.y; q.up=s.up; q.open=s.open; std::copy(spec_.soil,spec_.soil+3,q.soil); rooms_.prepare(dev,f,q,inCrawler(f.eye)); } }
+            ++known; s.shown=true; sort(s,f,pixel); if (w==kCrawler) { CrawlerRooms::Place q; q.at=s.at; q.x=s.x; q.y=s.y; q.up=s.up; q.open=s.open; std::copy(spec_.soil,spec_.soil+3,q.soil); const auto e=inCrawler(f.eye); rooms_.prepare(dev,f,q,e); if (hamlet::rooms::roomAt(e)>=0) close_=.2; } }
         if (all>0) share_=known/all;
     }
     void casts(const Frame& f, Casts& out) override {
@@ -88,10 +88,13 @@ public:
     bool open(int body) const { const auto& s=sites_[kCrawler]; return body==body_ && s.shown && s.open>.5; }
     /// A place for an eye with this much room round it: out of the walls of the machine, inside and outside.
     Vec outOfWalls(int body, Vec p, double room) const { const auto& s=sites_[kCrawler]; if (body!=body_ || !s.stands || planet::length(p-s.at)>60) return p; const auto q=inCrawler(p), w=hamlet::rooms::pass(hamlet::rooms::Hull{},q,room); return hamlet::rooms::far2(q,w)>0 ? ofCrawler(w) : p; }
+    /// Metres over the radius of what the machine puts under this place: a deck, the ramp. False: only the ground.
+    bool floor(int body, Vec p, double& h, double into=.3) const { const auto& s=sites_[kCrawler]; if (body!=body_ || !s.stands || s.open<=.5 || planet::length(p-s.at)>60) return false; auto q=inCrawler(p); if (!hamlet::rooms::floor(q,q.z,into)) return false; h=planet::length(ofCrawler(q))-radius_; return true; }
+    /// Where the machine stands and where its nose points, in the axes of the body; whether anything of it is there yet or not.
+    std::pair<Vec,Vec> facing() const { return {sites_[kCrawler].up,sites_[kCrawler].x}; }
+    Vec front(double metres) const { return over(sites_[kCrawler],metres,0); }
     /// The room the eye is in, -1: none.
     int room(int body, Vec p) const { const auto& s=sites_[kCrawler]; return body==body_ && s.stands && planet::length(p-s.at)<60 ? hamlet::rooms::roomAt(inCrawler(p)) : -1; }
-    /// Where a place to look at in the machine lies, whether it is loaded or not (its level is then not known yet: NaN height).
-    const Place* crawler(int body) const { return body==body_ ? &sites_[kCrawler] : nullptr; }
     /// The camera goes round walls.
     double solidHit(int body, Vec eye, Vec dir, double far) const override {
         if (body!=body_) return -1; double best=-1;

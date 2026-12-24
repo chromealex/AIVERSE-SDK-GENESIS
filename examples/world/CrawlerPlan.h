@@ -131,11 +131,11 @@ inline const std::array<Lit,kRooms>& light() {
 /// Names of the places one can ask for; the page has them in the same order (ROOMS in world.js).
 enum Stop { kAtHold, kAtHall, kAtShop, kAtGears, kAtFurnace, kAtReactor, kAtCabins, kAtBridge, kAtSeat, kOutside, kStops };
 struct Node { V at, look; int next[4]; int stop=-1; Room room=kHold; };
-inline constexpr std::array<Node,22> kNodes{{
-    {{-1.9,.4,5.7},{-5.4,2.6,5.0},{1,2,9,-1},kAtHold,kHold},                      // 0 hold
+inline constexpr std::array<Node,24> kNodes{{
+    {{-1.9,.4,5.7},{-5.4,2.6,5.0},{1,22,9,-1},kAtHold,kHold},                      // 0 hold
     {{22.0,.3,5.4},{4,0,8.4},{0,2,-1,-1},kOutside},                               // 1 over the ramp
-    {{8.6,.6,10.2},{-6,-.4,10.4},{0,1,3,-1},kAtHall,kHall},                        // 2 the edge of the hall
-    {{-1.6,.4,10.2},{-7,.2,10.3},{2,4,14,-1},-1,kHall},                           // 3
+    {{8.6,.6,10.2},{-6,-.4,10.4},{1,3,23,-1},kAtHall,kHall},                        // 2 the edge of the hall
+    {{-1.6,.4,10.2},{-7,.2,10.3},{2,4,22,23},-1,kHall},                           // 3
     {{-5.0,-.6,10.4},{-9,.3,10.3},{3,5,-1,-1},-1,kFurnace},                       // 4 through the wide opening
     {{-6.5,-1.92,10.2},{-9.6,.9,10.4},{4,6,-1,-1},kAtFurnace,kFurnace},            // 5
     {{-10.6,-3.4,9.7},{-13,-3.3,9.6},{5,7,-1,-1},-1,kFurnace},                    // 6
@@ -146,21 +146,76 @@ inline constexpr std::array<Node,22> kNodes{{
     {{-8.0,-1.2,5.9},{-10.4,1.6,4.9},{10,12,-1,-1},kAtShop,kShop},                // 11
     {{-11.6,-2.5,5.6},{-14,-2.5,5.4},{11,13,-1,-1},-1,kShop},                     // 12
     {{-13.5,-2.6,5.8},{-15.8,.4,5.6},{12,-1,-1,-1},kAtGears,kGears},              // 13
-    {{2.3,4.75,10.4},{2.2,4.7,15},{3,15,-1,-1},-1,kHall},                         // 14 foot of the ladder
+    {{2.3,4.75,10.4},{2.2,4.7,15},{23,15,-1,-1},-1,kHall},                         // 14 foot of the ladder
     {{2.3,4.5,17.1},{-1,3.4,17.0},{14,16,18,-1},-1,kCabins},                      // 15
     {{.6,3.75,17.15},{-2.4,-1.4,16.8},{15,17,-1,-1},-1,kCabins},                  // 16
     {{.6,2.4,17.2},{-2.6,-2.4,16.8},{16,-1,-1,-1},kAtCabins,kCabins},             // 17
     {{3.2,3.75,17.2},{6,3.4,17.2},{15,19,-1,-1},-1,kBridge},                      // 18
     {{4.9,3.7,17.55},{9.4,-1.5,17.45},{18,20,-1,-1},-1,kBridge},                  // 19
     {{4.9,2.2,18.0},{12.0,-1.0,17.7},{19,21,-1,-1},kAtBridge,kBridge},            // 20
-    {{14.0,1.2,18.95},{17.8,-.4,18.9},{20,-1,-1,-1},kAtSeat,kBridge} }};
+    {{14.0,1.2,18.95},{17.8,-.4,18.9},{20,-1,-1,-1},kAtSeat,kBridge},                    // 21
+    {{-2.6,.15,7.8},{-3,.2,12},{0,3,-1,-1},-1,kHold},                             // 22 the hatch from hold to hall
+    {{2.5,1.5,10.4},{2.3,4.7,12},{2,3,14,-1},-1,kHall} }};                        // 23 round the end of the belt
 inline int nodeOf(int stop) { for (std::size_t i=0;i<kNodes.size();++i) if (kNodes[i].stop==stop) return int(i); return 0; }
-/// The nodes between two of them, both with them.
+/// The nodes between two of them, both with them: the shortest way.
 inline std::vector<int> way(int from, int to) {
-    std::vector<int> by(kNodes.size(),-1), line{from}; by[std::size_t(from)]=from; for (std::size_t i=0;i<line.size() && by[std::size_t(to)]<0;++i) for (int n:kNodes[std::size_t(line[i])].next) if (n>=0 && by[std::size_t(n)]<0) { by[std::size_t(n)]=line[i]; line.push_back(n); }
-    std::vector<int> out; if (by[std::size_t(to)]<0) return out; for (int n=to;;n=by[std::size_t(n)]) { out.push_back(n); if (n==from) break; } std::reverse(out.begin(),out.end()); return out;
+    constexpr std::size_t n=kNodes.size(); std::array<double,n> far; far.fill(1e300); std::array<int,n> by; by.fill(-1); std::array<bool,n> done{}; far[std::size_t(from)]=0; by[std::size_t(from)]=from;
+    for (;;) { int k=-1; for (std::size_t i=0;i<n;++i) if (!done[i] && by[i]>=0 && (k<0 || far[i]<far[std::size_t(k)])) k=int(i); if (k<0 || k==to) break; done[std::size_t(k)]=true; for (int q:kNodes[std::size_t(k)].next) if (q>=0) if (const double d=far[std::size_t(k)]+std::sqrt(far2(kNodes[std::size_t(k)].at,kNodes[std::size_t(q)].at)); d<far[std::size_t(q)]) { far[std::size_t(q)]=d; by[std::size_t(q)]=k; } }
+    std::vector<int> out; if (by[std::size_t(to)]<0) return out; for (int k=to;;k=by[std::size_t(k)]) { out.push_back(k); if (k==from) break; } std::reverse(out.begin(),out.end()); return out;
 }
 /// The room a point lies in, -1: none.
 inline int roomAt(V p) { for (int i=0;i<kRooms;++i) { const auto& b=kBox[i]; if (p.x>=b.lo.x-.3 && p.x<=b.hi.x+.3 && std::fabs(p.y)<=b.hi.y+.3 && p.z>=b.lo.z-.3 && p.z<=b.hi.z+.3) return i; } if (p.x>kDoorFoot && std::fabs(p.y)<narrow(p.x)+.3) { if (p.z<kTop1 && p.x<doorAt(p.z)) return p.z<7.8 ? kHold : kHall; if (p.x>11 && p.z>kDeck3 && p.x<Hull::nose(p.z)) return kBridge; } if (p.x>11 && p.x<17.6 && std::fabs(p.y)<2.8 && p.z>kSeat-.3 && p.z<20.8) return kBridge; if (p.x>1.2 && p.x<4.5 && p.y>2.8 && p.y<5.8 && p.z>kTop1-.3 && p.z<kTop2+.3) return kBridge; return -1; }
+
+/// What a camera at p has below it: a deck, the driver's floor, the lowered ramp. False: none, there it is over the open ground. `into`: how far below a floor one is still put on it.
+inline bool floor(V p, double& z, double into=.3) {
+    bool any=false; double best=-1e9; const auto on=[&](double h) { if (p.z>h-into && h>best) { best=h; any=true; } };
+    const double y=std::fabs(p.y); if (p.x>=kDoorFoot && p.x<21.8 && y<7-(p.x-kDoorFoot)*.35) on(kDoorZ-(p.x-kDoorFoot)*.2677);
+    if (roomAt(p)>=0) {
+        const auto in=[&](const Box& b) { return p.x>b.lo.x-.3 && p.x<b.hi.x+.3 && p.y>b.lo.y-.3 && p.y<b.hi.y+.3; }; bool open=false; for (int i=4;i<6;++i) { const auto& b=kDoors[std::size_t(i)].box; open|=p.x>b.lo.x && p.x<b.hi.x && p.y>b.lo.y && p.y<b.hi.y; }
+        for (int i=0;i<kRooms;++i) if (in(kBox[i]) && !(open && i==kHall)) on(kBox[i].lo.z);
+        if (p.x>=kDoorFoot && y<narrow(p.x)) { if (p.x<11) on(kDeck0); on(kDeck1); } if (in(kPassage) && !in(kShaft)) on(kDeck3); if (in(kCab)) on(kSeat);
+    }
+    z=best; return any;
+}
+
+/// The ride through the rooms: along the nodes, round the corners, slowly at both ends; the eyes go ahead and end at what the place is known for.
+///   Tour t; t.start(eye, gaze, kAtShop); each frame: t.step(dt); t.eye(), t.gaze(); t.on() is false when it has arrived.
+class Tour {
+public:
+    bool on() const { return on_; }
+    int stop() const { return stop_; } int goal() const { return goal_; } double speed() const { return speed_; }
+    void leave() { on_=false; speed_=0; }
+    static int nearest(V p) {      // the node one gets to without a wall between, else the nearest one of the same room
+        int best=1; double least=1e300; for (std::size_t i=0;i<kNodes.size();++i) { const V d=kNodes[i].at-p; const double l=std::sqrt(dot(d,d)); const bool free=l<.1 || hit(Hull{},p,d*(1/l),l)<0; if (l+(free ? 0 : 60)<least) { least=l+(free ? 0 : 60); best=int(i); } } return best;
+    }
+    void start(V eye, V gaze, int stop) {
+        const int to=nodeOf(stop), from=nearest(eye); auto n=way(from,to); goal_=stop; line_={eye}; if (n.size()>1) { const V d=kNodes[std::size_t(n[1])].at-eye; const double l=std::sqrt(dot(d,d)); if (l<.1 || hit(Hull{},eye,d*(1/l),l)<0) n.erase(n.begin()); }
+        for (int k:n) line_.push_back(kNodes[std::size_t(k)].at); run_={0}; for (std::size_t i=1;i<line_.size();++i) { const V d=line_[i]-line_[i-1]; run_.push_back(run_.back()+std::sqrt(dot(d,d))); }
+        eye_=eye; gaze_=unit(gaze); last_=kNodes[std::size_t(to)].look; gone_=0; speed_=0; turn_=0; rest_=0; on_=true;
+    }
+    void step(double dt) {
+        if (!on_) return; dt=std::min(dt,.1); const double all=run_.back(), left=all-gone_, out=at(gone_).x>kDoorFoot+2 ? 5.5 : 3; const double most=std::min({out,std::sqrt(2*1.3*left)+.02,speed_+1.6*dt}); speed_=std::max(0.,most); gone_=std::min(all,gone_+speed_*dt);
+        // The mean of a piece of the way before and after: no corners; at both ends the piece gets short.
+        const double w=std::min({1.1,gone_,all-gone_}); V e{0,0,0}; for (int i=0;i<9;++i) e=e+at(gone_+w*(i-4)/4.)*(1/9.); eye_=e;
+        const V ahead=at(std::min(all,gone_+3.2))-e, end=last_-e; const double l=std::sqrt(dot(ahead,ahead)), k=std::clamp(1-(left-.5)/4.,0.,1.), s=k*k*(3-2*k); V want=unit(end); if (l>.3) { const V a=unit({ahead.x,ahead.y,ahead.z*.6}); const V m=a*(1-s)+want*s; if (dot(m,m)>.02) want=unit(m); }
+        // Nobody turns faster than seventy degrees a second, and the turn itself begins and ends gently.
+        const double off=std::acos(std::clamp(dot(gaze_,want),-1.,1.)); turn_=std::min({turn_+2.2*dt,1.22,off*2.6}); if (off>1e-4) { V side=want-gaze_*dot(want,gaze_); side=dot(side,side)>1e-8 ? unit(side) : unit(cross(gaze_,{0,0,1})); const double a=std::min(off,turn_*dt); gaze_=unit(gaze_*std::cos(a)+side*std::sin(a)); }
+        for (std::size_t i=0;i<kNodes.size();++i) if (kNodes[i].stop>=0 && far2(kNodes[i].at,e)<2.5) stop_=kNodes[i].stop;
+        if (left<1e-3) { rest_+=dt; speed_=0; if (off<.004 || rest_>6) { on_=false; stop_=goal_; } }
+    }
+    V eye() const { return eye_; } V gaze() const { return gaze_; }
+    double length() const { return run_.back(); }
+private:
+    V at(double s) const { s=std::clamp(s,0.,run_.back()); std::size_t i=1; while (i+1<run_.size() && run_[i]<s) ++i; if (run_.size()<2) return line_[0]; const double l=run_[i]-run_[i-1]; return l>0 ? line_[i-1]+(line_[i]-line_[i-1])*((s-run_[i-1])/l) : line_[i]; }
+    std::vector<V> line_{V{0,0,0}}; std::vector<double> run_{0}; V eye_{}, gaze_{1,0,0}, last_{}; double gone_=0, speed_=0, turn_=0, rest_=0; bool on_=false; int stop_=kOutside, goal_=-1;
+};
+/// The places one can go to from here without passing another: the stop, and where its sign hangs (the first thing on the way that is not at the eye itself).
+struct Sign { int stop; V at; };
+inline std::vector<Sign> signs(V eye) {
+    std::vector<Sign> out; const int from=Tour::nearest(eye);
+    for (int stop=0;stop<kStops;++stop) { const int to=nodeOf(stop); if (far2(kNodes[std::size_t(to)].at,eye)<4) continue; const auto line=way(from,to); if (line.empty()) continue; bool other=false; for (std::size_t i=1;i+1<line.size();++i) other|=kNodes[std::size_t(line[i])].stop>=0; if (other || (kNodes[std::size_t(from)].stop>=0 && from!=to && far2(kNodes[std::size_t(from)].at,eye)>16)) continue;
+        for (int k:line) if (far2(kNodes[std::size_t(k)].at,eye)>6 || k==to) { out.push_back({stop,kNodes[std::size_t(k)].at}); break; } }
+    return out;
+}
 
 } // namespace genesis::world::hamlet::rooms

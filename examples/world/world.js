@@ -11,6 +11,7 @@ const HERE = document.currentScript.src.replace(/[^/]*$/, ''), RAD = Math.PI / 1
 const POLES = { sun: [286.13, 63.87, 84.176, 14.1844], mercury: [281.0103, 61.4155, 329.5988, 6.1385108], venus: [272.76, 67.16, 160.2, -1.4813688], earth: [0, 90, 190.46061837, 360.98564736629], moon: [269.9949, 66.5392, 38.3213, 13.17635815], mars: [317.681, 52.887, 176.63, 350.89198226],
   jupiter: [268.057, 64.495, 284.95, 870.536], saturn: [40.589, 83.537, 38.9, 810.7939024], uranus: [257.311, -15.175, 203.81, -501.1600928], neptune: [299.36, 43.46, 249.978, 541.1397757], pluto: [132.993, -6.163, 302.695, 56.3625225] };
 const DECKS = ['out', 'hangar', 'corridor', 'shaft', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'dock', 'bay', 'council', 'port'];     // stops inside the Death Star, in the order of Deck.h
+const ROOMS = ['hold', 'hall', 'workshop', 'gears', 'furnace', 'core', 'cabins', 'bridge', 'seat', 'yonder'];     // stops in the rusty machine of the small folk, in the order of CrawlerPlan.h; 'yonder': out, over its ramp
 const ICE = ['out', 'glacier', 'clouds', 'hole', 'hollow', 'brine', 'deep'];     // stops on the glacier of Mann, in the order of Rime.h
 const SWARM = ['active', 'starlink', 'navigation', 'geostationary', 'retired', 'rocket', 'debris', 'inner', 'prograde', 'retrograde'];
 // The unit of a in orbits.json: the host's equatorial radius, km.
@@ -1262,7 +1263,8 @@ async function mount(canvas, o) {
     /// Named places of a body: [{lat, lon, ...}], replaced by the next call; spotted(): those in sight, {i: its number, x, y in shares of the page, strength, metres}.
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },
     spotted() {
-      const go = this.aboard; if (go && !go.coming) { if (!this.rooms || !M._world_deck_signs) return []; const p = M._world_deck_signs() >> 2, out = []; for (let i = 0; i < M.HEAPF32[p]; i++) { const [stop, lift, x, y, metres] = M.HEAPF32.subarray(p + 1 + i * 5, p + 6 + i * 5), deck = DECKS[stop]; let row = y; while (out.some(q => Math.abs(q.x - x) < .12 && Math.abs(q.y - row) < .045)) row += .05; out.push({ i: 'deck-' + deck, deck, title: this.rooms(deck, !!lift), x, y: row, strength: 1, metres }); } return out; }      // places behind one door stand under each other
+      const go = this.aboard; if (go && go.crawler) { if (!this.rooms) return []; const p = M._world_crawler_signs() >> 2, out = []; for (let i = 0; i < M.HEAPF32[p]; i++) { const [stop, x, y, metres] = M.HEAPF32.subarray(p + 1 + i * 4, p + 5 + i * 4), deck = ROOMS[stop]; let row = y; while (out.some(q => Math.abs(q.x - x) < .12 && Math.abs(q.y - row) < .045)) row += .05; out.push({ i: 'deck-' + deck, deck, title: this.rooms(deck, false), x, y: row, strength: 1, metres }); } return out; }
+      if (go && !go.coming) { if (!this.rooms || !M._world_deck_signs) return []; const p = M._world_deck_signs() >> 2, out = []; for (let i = 0; i < M.HEAPF32[p]; i++) { const [stop, lift, x, y, metres] = M.HEAPF32.subarray(p + 1 + i * 5, p + 6 + i * 5), deck = DECKS[stop]; let row = y; while (out.some(q => Math.abs(q.x - x) < .12 && Math.abs(q.y - row) < .045)) row += .05; out.push({ i: 'deck-' + deck, deck, title: this.rooms(deck, !!lift), x, y: row, strength: 1, metres }); } return out; }      // places behind one door stand under each other
       const n = (this.placed || []).length; if (!n) return []; const p = M._world_spotted() >> 2, out = []; for (let i = 0; i < n; i++) { const [x, y, strength, metres] = M.HEAPF32.subarray(p + i * 4, p + i * 4 + 4); if (strength > .05) out.push({ i, x, y, strength, metres }); } return out; },
     /// The place {lat, lon} of a body over which another one of its system stands now: a moon in the sky is looked for from there. Null: one of them is not in the scene.
     facing(id, other) { const a = names.indexOf(id), b = names.indexOf(other); if (a < 0 || b < 0) return null; const p = M._world_facing(a, b) >> 3; return { lat: M.HEAPF64[p], lon: M.HEAPF64[p + 1] }; },
@@ -1459,7 +1461,11 @@ async function mount(canvas, o) {
     /// Inside the Death Star (docs/film-planets.md): to a stop there by one movement of the camera: one of DECKS. A lift takes it from level to level. False where there are no such rooms.
     deck(stop = 'hangar', body) { return !!M._world_deck(names.indexOf(body || this.state().body), DECKS.indexOf(stop)); },
     /// Where one is in there: {stop, goal, metres from the opening, speed (m/s), middleM: metres to the middle of the station}; {coming: true} on the way to the opening, null outside.
-    get aboard() { const p = M._world_aboard() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: DECKS[s[1]], goal: s[2] < 0 ? null : DECKS[s[2]], metres: s[3], speed: s[4], middleM: s[5] }; },
+    /// Also in the machine of the small folk of Tatooine: {crawler: true, stop, goal, metres to the hinge of its ramp (0 while still outside), room, speed, floor: metres over the sand}.
+    get aboard() { if (M._world_crawls) { const p = M._world_crawls() >> 3, s = M.HEAPF64.subarray(p, p + 7); if (s[0] === 2) return { coming: true }; if (s[0]) return { crawler: true, stop: ROOMS[s[1]] || null, goal: s[2] < 0 ? null : ROOMS[s[2]], metres: s[5] < 0 ? 0 : s[3], speed: s[4], room: ROOMS[s[5]] || null, floor: s[6] }; }
+      const p = M._world_aboard() >> 3, s = M.HEAPF64.subarray(p, p + 6); return !s[0] ? null : s[0] === 2 ? { coming: true } : { stop: DECKS[s[1]], goal: s[2] < 0 ? null : DECKS[s[2]], metres: s[3], speed: s[4], middleM: s[5] }; },
+    /// Into the machine of the small folk of Tatooine and through its rooms (docs/film-planets.md), one movement of the camera: one of ROOMS. False where it is not.
+    crawler(stop = 'hold', body) { return !!M._world_crawler(names.indexOf(body || this.state().body), ROOMS.indexOf(stop)); },
     /// The glacier of the planet Mann (docs/film-planets.md): to a stop there: 'glacier' (over it) | 'clouds' (under the frozen ones) | 'hole' | 'hollow' (under the ice) | 'brine' (over it) | 'deep' (in it, among the porous ice) | 'out'. False where there is none.
     glacier(stop = 'hollow', body) { return !!M._world_glacier(names.indexOf(body || this.state().body), ICE.indexOf(stop)); },
     /// null when away from it; {coming: true} on the way there; {stop, goal, metres over the ice (below zero under it), brineM: metres down to the brine, speed}.
@@ -1852,7 +1858,7 @@ function gestures(c, view) {
     fast = e.shiftKey; const m = view.mode;
     if (e.code === 'Escape') {
       if (performance.now() - freed < 400) { e.stopPropagation(); return; }                     // this one only gave the mouse back
-      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.aboard ? view.deck('out') : view.descent ? view.glacier('out') : view.inside('out'); }
+      if (m === 'swim') { e.preventDefault(); e.stopPropagation(); view.surface(); } else if (m === 'walk') { e.preventDefault(); e.stopPropagation(); view.stand(); } else if (m === 'inside') { e.preventDefault(); e.stopPropagation(); view.aboard ? view.aboard.crawler ? view.crawler('yonder') : view.deck('out') : view.descent ? view.glacier('out') : view.inside('out'); }
       return;
     }
     if (!way[e.code] || e.ctrlKey || e.metaKey || e.altKey || /TEXTAREA|SELECT/.test(e.target.tagName) || e.target.tagName === 'INPUT' && (!/^(range|checkbox|radio|button)$/.test(e.target.type) || /^(Arrow|Space)/.test(e.code)) || e.target.isContentEditable || !c.offsetWidth) return;
@@ -1866,7 +1872,7 @@ function gestures(c, view) {
   let from = null; const mark = e => { from = e.button || e.pointerType !== 'mouse' ? null : [e.clientX, e.clientY]; };
   const catchIt = e => {
     if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 5 || view.captured || !free(view.mode) || !c.requestPointerLock) return;
-    const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, 0); if (view.mode !== 'swim' && view.mode !== 'inside' && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
+    const r = c.getBoundingClientRect(), n = view.pick && view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, 0); if (view.mode !== 'swim' && view.mode !== 'inside' && !view.aboard && n && n.id && (n.craft || n.id !== view.state().body)) return;      // a craft or another world was meant
     try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (_) {}
   };
   let caught = 0;                     // Infinity until the first movement after a capture: the browser puts the pointer elsewhere as it captures it and reports that as a movement of the mouse
