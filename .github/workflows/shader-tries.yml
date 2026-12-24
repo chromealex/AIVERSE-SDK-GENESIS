@@ -12,8 +12,8 @@ jobs:
         include:
           - { name: chrome-titanic, browser: chrome, tour: 'dive:titanic' }
           - { name: edge-titanic, browser: msedge, tour: 'dive:titanic' }
-          - { name: chrome-wait, browser: chrome, tour: 'wait@900' }
-          - { name: edge-wait, browser: msedge, tour: 'wait@900' }
+          - { name: chrome-worlds, browser: chrome, tour: 'earth@300 film-yavin-4 film-edmunds film-pandora io enceladus' }
+          - { name: edge-worlds, browser: msedge, tour: 'earth@4000 mars@200 enceladus film-tatooine saturn' }
     steps:
       - uses: actions/checkout@v4
         with: { path: tools, sparse-checkout: tools/bench }
