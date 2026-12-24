@@ -1489,7 +1489,9 @@ public:
         if (!way.on()) { if (veil_>0) { veil_=std::max(0.,veil_-dt*1.4); dirty=true; } return; }
         // On the way up the ground at the mouth is called for while the walls still hide it, and nobody comes out before it stands.
         const bool up=way.eye().y>-60 && (way.leaving() || !way.going()); if (up) { rise_+=std::min(dt,.1); way.lid(rise_>.4 && (share>.93 || rise_>8) ? 1e9 : -9); } else { rise_=0; way.lid(1e9); }
-        way.step(std::min(dt,.1)); dirty=true;
+        // The bed is a shader of its own; until it is there the camera hangs in the dark water halfway down.
+        const auto was=way; way.step(std::min(dt,.1)); if (way.hall()==1 && was.hall()!=1 && deep && !deep->ready(*dev,1)) way=was; else if (deep && way.hall()==0) deep->ready(*dev,1);
+        dirty=true;
         if (way.out()) { const Vec e=way.eye(); (void)e; const View v=inView(); const Axes a=space.axes(moonOf,jd); way.leave(); rise_=0; course.take(worlds,moonOf,a.in(v.eye),{a.in(v.axes.x),a.in(v.axes.y),a.in(v.axes.z)}); }
     }
     /// Whoever sinks by hand below the rim of an open crack is in the room at once: the grid of the ground cannot hold a slit so steep.

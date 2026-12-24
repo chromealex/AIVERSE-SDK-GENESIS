@@ -93,6 +93,51 @@ entry=lo;chord=(hi-lo)*sqrt(a);return true;
 })");
     swap(s,"if(shadowStrength>0.0){","if(shadowStrength>0.0&&result.grainHit){");      // only what is seen can stand in a shadow that counts
 }
+// Direct3D's compiler writes every call out in full and unrolls every loop whose length it knows, also in branches that are never taken. So
+// what grains of layout 10 on flat ground never ask for goes out of the text, and what was called over and over is asked once. Same numbers.
+inline void lean(std::string& s) {
+    const auto cut=[&](const std::string& from, const std::string& to, const std::string& with) {       // from `from` up to `to`, which stays
+        const auto a=s.find(from), b=a==std::string::npos ? a : s.find(to,a+from.size()); if (b==std::string::npos || s.find(from,a+1)!=std::string::npos) throw std::runtime_error("the shader of the engine has changed: "+from);
+        s.replace(a,b-a,with);
+    };
+    // The four corners of a cell together.
+    cut("float macroNoise(uint seed,","float macroSedimentBand(",R"(uvec4 macroMix4(uvec4 x){x^=x>>16u;x*=0x7feb352du;x^=x>>15u;x*=0x846ca68bu;return x^(x>>16u);}
+float macroNoise(uint seed,ivec2 cell,vec2 f,uint ch){
+uvec4 at=macroMix4(uvec4(cell.x,cell.x+1,uvec2(cell.y,cell.y+1)^0xa942d51bu));
+vec4 v=vec4(macroMix4(seed^at.xyxy^at.zzww^macroMix32(ch))>>8u)*(2.0/16777215.0)-1.0;
+return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y);
+}
+)");
+    cut("if (i >= bands || scale < metric.w","float ratio = footprint / scale;","if (scale < metric.w || amplitude <= 0.0) break;\n");
+    swap(s,"for (uint i = 0u; i < 24u; ++i) {","uint most = min(bands,24u);\n    for (uint i = 0u; i < most; ++i) {");
+    // Lattices of grains: no pores, crystals or balls, and the ground under a grain is flat.
+    cut("if(keys.w==3u||keys.w==4u||keys.w==10u){","float t=originRay+localT;","if(!macroFacetedExit(q,d,cell,c,localT,gradient,chord))continue;\n        ");
+    all(s,"vec2 sizeScale=macroSiteScale(support,max(ru,rv),h,keys.w);","const vec2 sizeScale=vec2(1.0);");
+    cut("n=macroSiteRotate(n,support,1.0);","if(!macroFinite3(n)||n.z<0.0)continue;","");
+    swap(s,"vec3 local=macroSiteRotate(vec3((dir.xy*originRay-centre)/sizeScale.x,-below/sizeScale.y),support,-1.0);","vec3 local=vec3(dir.xy*originRay-centre,0.0);");
+    swap(s,"float below=max(ru,rv)*length(support.xy)*sizeScale.y;","const float below=0.0;");
+    swap(s,"vec3 travelDir=macroSiteRotate(vec3(dir.xy/sizeScale.x,dir.z/sizeScale.y),support,-1.0);","vec3 travelDir=dir;");
+    swap(s,"vec3 local=macroSiteRotate(vec3(offset/sizeScale.x,(start.z-z)/sizeScale.y),support,-1.0);","vec3 local=vec3(offset,start.z-z);");
+    swap(s,"vec3 travelDir=macroSiteRotate(vec3(light.xy/sizeScale.x,light.z/sizeScale.y),support,-1.0);","vec3 travelDir=light;");
+    // The colour of the ground and that of a grain: two rounds, one place.
+    const auto last=s.find("vec3 macroGrainAlbedo("); if (last==std::string::npos || s.find("\n}",last)+3<s.find_last_not_of(" \n\t")) throw std::runtime_error("the shader of the engine has changed: macroGrainAlbedo");
+    s.resize(last); s+=R"(vec3 macroGrainAlbedo(vec3 base,MacroRayHit hit,vec2 du,vec2 dv,vec4 metric,vec4 detail,uvec4 keys,vec4 pigment){
+bool grain=!(!hit.grainHit||detail.x<=0.0||pigment.x<=0.0||!macroFinite3(base)||min(base.x,min(base.y,base.z))<0.0||max(base.x,max(base.y,base.z))>1.0||!macroFinite2(hit.localMetric));
+uint seed=macroMix32(macroCell(keys.x,hit.grainCell)^macroMix32(0x6d696372u));
+vec3 chart=base,field=base;vec2 uv=hit.uv;
+int rounds=grain&&pigment.y<1.0?2:1;
+for(int i=0;i<rounds;++i){
+field=macroRefineAlbedo(base,uv,du,dv,metric,detail,keys);
+if(i==0){chart=field;uv=hit.localMetric;du=vec2(hit.localFootprint,0.0);dv=du.yx;metric.xy=vec2(1.0);keys.x=seed;}
+}
+if(!grain)return chart;
+if(pigment.y>=1.0)field=base;
+vec4 v=vec4(macroMix4(seed^macroMix32(0u)^macroMix32(0xa942d51bu)^macroMix4(uvec4(0u,1u,2u,3u)))>>8u)*(2.0/16777215.0)-1.0;
+vec3 grainTint=base+min(base,vec3(1.0)-base)*mix(vec3(v.x),v.yzw,detail.y)*detail.x;
+return mix(chart,mix(field,grainTint,pigment.y),pigment.x*hit.visibility);
+}
+)";
+}
 // dense: only grains of layout 10; the other shapes fall out, and the shader is built many times faster.
 inline std::string engineGlsl(bool dense=false) {
     std::string s=std::string(aiverse::render::macro::kAppearanceGlsl)+std::string(aiverse::render::macro::kAnalyticGlsl);
@@ -107,7 +152,8 @@ inline std::string engineGlsl(bool dense=false) {
         const auto c=(unsigned char)h[i-1], n=(unsigned char)(i+1<h.size() ? h[i+1] : ' ');
         if (h[i]=='f' && (std::isdigit(c) || c=='.') && !std::isalnum(n) && n!='_') h.erase(i,1); else ++i;
     }
-    if (dense) { all(s,"keys.w&=255u;","keys.w=10u;"); quick(s); }
+    if (dense) { all(s,"keys.w&=255u;","keys.w=10u;"); quick(s); lean(s);
+        swap(h,"for(int k=-1;k<=1;++k){","int rows=width<1e9?1:0;\n        for(int k=-rows;k<=rows;++k){"); }     // three rows, but the compiler cannot know
     return bare(s+h);
 }
 } // namespace genesis::macro
