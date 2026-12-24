@@ -69,8 +69,9 @@ struct Tile {
 /// `ice`: above the sea clean ice without snow, below it floating ice too small for this mesh. `trees`: density of the forest.
 /// `color` is the mean colour of it all, snow and plants included: square root of the linear reflectance.
 /// `lava`: how much of that rock is the skin of a flow, as it set: ropes, blocks, glass, pillows under water (Macro.h).
+/// `lake`: above 127 the height is that of fresh water, a lake or a river over its bed (Vistas.h).
 /// `open`: share of the sky seen from there, less in the cracks between slabs. `seen`: how much of the colour is a satellite's, crowns and all.
-struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0, seen=0; };
+struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0, seen=0, lake=0; };
 
 /// A coloured map as a JPEG keeps it: the tone of every pixel, the hue of every two by two. Half of the bytes, and nothing is lost that
 /// the file had. Even sides.

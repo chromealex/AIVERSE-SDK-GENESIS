@@ -16,6 +16,7 @@
 #include "Noise.h"
 #include "Slabs.h"
 #include "Wood.h"
+#include <string>
 #include <functional>
 #include <algorithm>
 #include <array>
@@ -36,6 +37,7 @@ struct Look {
     bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
     double cobbles=0;                                // radius of the largest rounded stone, metres; 0: stones are broken rock
+    std::string vistas;                              // kinds of places it should have more of, "canyon,buttes" (Vistas.h)
     Wood wood;                                       // where canopy
     CrustKind crust;                                 // where icy and without air
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};
@@ -96,6 +98,8 @@ public:
     /// a guess has to work it out again once more is known, or it differs from one worker to another.
     virtual std::uint64_t guesses() const { return 0; }
     virtual std::uint64_t arrivals() const { return 0; }
+    /// Switches answers for a draft on or off (Heights::draft()) and says how it was. Who keeps a number for tiles to come asks with drafts off.
+    virtual bool sketch(bool) const { return false; }
 };
 
 class Ground final : public Surface, private Craters {
@@ -172,6 +176,15 @@ public:
         State<Exact> s;
         direct(s,d,500);
         return {warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0]};
+    }
+    /// What the maps say about a place, for whoever puts something there (Vistas.h).
+    struct Site { double warmC=0, trees=0, herbs=0, sand=0, ice=0, mountain=0; };
+    Site site(Vec direction) const {
+        std::array<Vec,kLanes> d;
+        d.fill(normalize(direction));
+        State<Exact> s;
+        direct(s,d,2000);
+        return {warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0],s.herbs[0],s.sand[0],s.ice[0],s.mountain[0]};
     }
     void fill(const Tile& tile,int n,double* height,Cover* cover) const override {
         if (n<kLanes || n>largest || n%kLanes) return;
