@@ -42,7 +42,7 @@ inline Frond fern(sprig_detail::Rng& g, int fronds, float tall) {
         constexpr int M=24; V at[M+1], way[M+1]; at[0]=out*(tall*.03f); for (int k=0;k<=M;++k) { const float t=float(k)/M, e=rise-bend*t*t*.6f-bend*t*.4f; way[k]=out*std::cos(e)+V{0,1,0}*std::sin(e); if (k) at[k]=at[k-1]+(way[k-1]+way[k])*(l/M*.5f); }
         const auto on=[&](const V (&q)[M+1], float t) { const float x=std::clamp(t,0.f,.9999f)*M; const int j=int(x); return q[j]+(q[j+1]-q[j])*(x-float(j)); };
         const auto wide=[&](float t) { return l*.25f*std::pow(std::max(0.f,std::sin(kPi*std::pow(std::clamp(t,0.f,1.f),.62f))),.85f); };
-        Strip stem, whole; stem.what=1; stem.own=whole.own=own; for (int q=0;q<7;++q) { const float t=float(q)/6; const V up=cross(across,on(way,t)); for (Strip* s:{&stem,&whole}) { auto& o=s->node[q]; o.at=on(at,t); o.up=up; o.dry=dry+(s==&stem ? .25f*(1-t) : 0); o.sway=t; } stem.node[q].half=across*(.30f*(1.1f-t)); whole.node[q].half=across*std::max(wide(t)*.72f,.12f); }
+        Strip stem, whole; stem.what=1; stem.own=whole.own=own; for (int q=0;q<7;++q) { const float t=float(q)/6; const V up=cross(across,on(way,t)); for (Strip* s:{&stem,&whole}) { auto& o=s->node[q]; o.at=on(at,t); o.up=up; o.dry=dry+(s==&stem ? .25f*(1-t) : 0); o.sway=t; } stem.node[q].half=across*(.30f*(1.1f-t)); whole.node[q].half=across*std::max(wide(t)*.52f,.12f); }
         f.half.push_back(f.all.size()); f.all.push_back(stem); f.whole.push_back(whole);
         constexpr int K=15; for (int k=0;k<K;++k) for (const float side:{-1.f,1.f}) {
             const float t=.13f+.85f*(float(k)+(side>0 ? .5f : 0.f))/K, w=std::max(wide(t),l*.02f)*g.range(.9f,1.08f); const V T=on(way,t), up=cross(across,T); if (k%2==0) f.half.push_back(f.all.size());
