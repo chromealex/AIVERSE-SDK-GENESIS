@@ -9,6 +9,7 @@
 //   auto c=std::make_unique<Cities>(earth, renderer, [&](int body) { return &views[body].air; });
 //   c->ask=[](Cities::Wish w) { ... };      the page answers with world(), raster() and give()
 //   c->known(cells);                        z14 cells that lie ready on the site; others are asked for only close to the ground
+#include "Etc.h"
 #include "People.h"
 #include "Street.h"
 #include "../planet/Town.h"
@@ -29,6 +30,7 @@ public:
     std::function<void(const Wish&)> ask;
     std::size_t most=320u<<20;                      // bytes of houses and streets kept on the GPU
     int side=512;                                   // of a module of a front, dots; 256 on a phone
+    bool packed=false;                              // pictures of fronts and streets come as Etc.h says
     bool live=true;                                 // cells that are not on the site may be asked for
     double lamps=1;                                 // brightness of the night
     bool lean=false;                                // a phone: before init(). Half the streets' dots, models near by only, houses to 3.5 km
@@ -88,6 +90,8 @@ public:
     /// A square of the whole Earth, one byte a texel, square roots: lights (8192 x 4096) or the built share (4096 x 2048).
     void world(gfx::Device& dev, Wish::Kind kind, int a, int b, int side, const std::uint8_t* bytes) {
         const bool built=kind==Wish::Built; auto& t=built ? builtWorld_ : world_; const int across=built ? 2 : 4, down=built ? 1 : 2; if (a<0 || b<0 || a>=across || b>=down) return;
+        // A phone's picture of the whole Earth has seven hundred dots across, and the towns have squares of their own: half the side will do.
+        std::vector<std::uint8_t> half; if (lean && side%2==0) { half.resize(std::size_t(side)*side/4); for (int y=0;y<side/2;++y) for (int x=0;x<side/2;++x) { const auto* p=bytes+std::size_t(2*y)*side+2*x; half[std::size_t(y)*(side/2)+x]=std::uint8_t((p[0]+p[1]+p[side]+p[side+1]+2)/4); } bytes=half.data(); side/=2; }
         if (!t.valid()) { worldSide_[built]=side; gfx::TextureDesc d; d.width=across*side; d.height=down*side; d.format=gfx::PixelFormat::R8; d.mipmaps=true; d.label=built ? "built land of the world" : "lights of the world"; t=dev.createTexture(d); }
         if (side==worldSide_[built]) dev.updateTexture(t,a*side,b*side,side,side,bytes,side);
         worldHas_|=1u<<(built ? 8+a : b*4+a);
@@ -140,7 +144,7 @@ public:
     /// The workers bring everything: a wish goes as a tile whose face is its kind, level its detail, x and y its place.
     void wants(std::vector<Want>& list) override { for (const auto& [w,q]:open_) list.push_back({body_,{int(q.kind),q.detail,q.a,q.b},w*.05}); }
     void give(gfx::Device& dev, int, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
-        const Wish w{Wish::Kind(t.face),t.x,t.y,t.level}; if (w.kind==Wish::Ahead) { ahead_[key(w.a,w.b)*2+std::uint64_t(w.detail)]=now_; return; } const auto side=std::size_t(std::lround(std::sqrt(double(size)))); if (w.kind==Wish::Front) { if (size==std::size_t(side)*std::size_t(side)*8) front(dev,w.a,bytes); else failed(w); return; }
+        const Wish w{Wish::Kind(t.face),t.x,t.y,t.level}; if (w.kind==Wish::Ahead) { ahead_[key(w.a,w.b)*2+std::uint64_t(w.detail)]=now_; return; } const auto side=std::size_t(std::lround(std::sqrt(double(size)))); if (w.kind==Wish::Front) { if (packed ? size==2*etcSize(this->side) : size==std::size_t(side)*std::size_t(side)*8) front(dev,w.a,bytes); else failed(w); return; }
         if (w.kind==Wish::Cars) { if (!cars(dev,w,bytes,size)) failed(w); return; }
         if (size && (w.kind==Wish::World || w.kind==Wish::Built) && side*side==size) return world(dev,w.kind,w.a,w.b,int(side),bytes);
         if (size==std::size_t(kSheet*kSheet) && w.kind==Wish::Raster) return raster(w.a,w.b,kSheet,kSheet,bytes);
@@ -152,6 +156,12 @@ public:
     /// One module of a front, tools/blender/facades.py: 512 x 512 of `look`, then of `form`, four bytes each.
     void front(gfx::Device& dev, int layer, const std::uint8_t* bytes) {
         if (layer<0 || layer>=kFronts || frontHas_>>layer&1) return;
+        if (packed) {      // no wall shows them before all are here
+            if (!stack_.on()) stack_.start(side,kFronts); if (!stack_.put(layer,bytes,2*etcSize(side))) return;
+            frontHas_|=1ull<<layer; if (frontHas_!=(1ull<<kFronts)-1) return;
+            gfx::TextureHandle t[2]{frontLook_,frontForm_}; if (!stack_.build(dev,now_,t,"fronts, packed")) error_="cities: fronts"; frontLook_=t[0]; frontForm_=t[1]; stack_.stop();
+            return;
+        }
         if (!frontLook_.valid()) {
             gfx::TextureDesc t; t.dimension=gfx::TextureDimension::Texture2DArray; t.width=t.height=side; t.arrayLayers=kFronts; t.mipLevels=side==512 ? 10 : 9; t.label="fronts"; frontLook_=dev.createTexture(t); t.label="fronts, form"; frontForm_=dev.createTexture(t);
             gfx::TextureViewDesc v; v.dimension=t.dimension; v.mipLevelCount=t.mipLevels; v.arrayLayerCount=kFronts; frontView_[0]=dev.createTextureView(frontLook_,v); frontView_[1]=dev.createTextureView(frontForm_,v);
@@ -224,7 +234,7 @@ public:
         { gfx::PipelineDesc q; q.shader=haloShader_; q.cull=gfx::CullMode::None; q.indexType=gfx::IndexType::None; q.depthWrite=false; q.blend=gfx::BlendMode::Premultiplied; q.label="Cities lamps"; haloPipe_=dev.createPipeline(q); if (!haloPipe_.valid()) return fail("cities: lamps"); }
         { const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kHouseBlockPlain+kFlowVertex, f=std::string(AIVERSE_GLSL_FRAME)+kFlow; gfx::ShaderDesc q; q.glslVertex=v.c_str(); q.glslFragment=f.c_str(); q.uniformSlots=3; q.textureSlots=3; q.label="Cities, traffic from afar"; flowShader_=dev.createShader(q); if (!flowShader_.valid()) return fail("cities: traffic from afar");
           gfx::PipelineDesc p; p.shader=flowShader_; p.stride=sizeof(town::Flow); p.cull=gfx::CullMode::None; p.indexType=gfx::IndexType::None; p.depthWrite=false; p.blend=gfx::BlendMode::Premultiplied; p.attrCount=3; p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4,16}; p.label="Cities, traffic from afar"; flowPipe_=dev.createPipeline(p); if (!flowPipe_.valid()) return fail("cities: traffic from afar"); }
-        const std::string block=(lean ? "#define LEAN\n#define FAR 3500.\n#define PLAIN 1300.\n#define FINE_FROM 80.\n#define FINE_TO 140.\n" : "#define FAR 8000.\n#define PLAIN 3000.\n#define FINE_FROM 260.\n#define FINE_TO 430.\n")+std::string(kHouseBlock);      // where houses rise, and where dormers and parapets are gone: as in prepare(). A quarter of a million corners a square of 400 m: a phone has them at arm's length only
+        const std::string block=(lean ? "#define LEAN\n#define FAR 3500.\n#define PLAIN 900.\n#define FINE_FROM 80.\n#define FINE_TO 140.\n" : "#define FAR 8000.\n#define PLAIN 3000.\n#define FINE_FROM 260.\n#define FINE_TO 430.\n")+std::string(kHouseBlock);      // where houses rise, and where dormers and parapets are gone: as in prepare(). A quarter of a million corners a square of 400 m: a phone has them at arm's length only
         const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kShared+block+kHouseVertex, f=std::string(AIVERSE_GLSL_FRAME)+(lean ? "#define LEAN\n" : "")+airGlsl(1)+kShadowGlsl+(lean ? std::string(kNoTownLight) : TownLight::glsl(TownLight::kHeights,TownLight::kProbes))+kShared+block+pave(lean)+kHouse, cast=block+kCast;
         d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=kFrontSlot+3; d.label="Cities houses"; houseShader_=dev.createShader(d);
         if (!houseShader_.valid()) return fail("cities: houses");
@@ -241,7 +251,7 @@ public:
         h.cull=gfx::CullMode::None;
         h.shader=castShader_; h.depthOnly=true; h.depthBiasConstant=2; h.depthBiasSlope=2.5f; h.label="Cities shadow"; castPipe_=dev.createPipeline(h);
         if (!housePipe_.valid() || (!lean && !wallPipe_.valid()) || !castPipe_.valid()) return fail("cities: house pipelines");
-        street_.side=side*2; if (!street_.init(dev,kShared)) { error_=street_.error(); return false; } if (!people_.init(dev,kShared)) { error_=people_.error(); return false; }
+        street_.side=side*2; street_.packed=packed; if (!street_.init(dev,kShared)) { error_=street_.error(); return false; } if (!people_.init(dev,kShared)) { error_=people_.error(); return false; }
         light_.on=!lean && side>256; if (!light_.init(dev)) return fail("cities: light of the streets");
         const std::uint8_t none[4]={0,0,0,255}; gfx::TextureDesc one; one.width=one.height=1; one.data=none; empty_=dev.createTexture(one);
         std::vector<std::uint32_t> quads; for (std::uint32_t i=0;i<kLights;++i) for (const std::uint32_t k:{0u,1u,2u,2u,1u,3u}) quads.push_back(4*i+k);
@@ -279,7 +289,7 @@ public:
         if (f.altitude<9500 && !polar) {
             const double foot=planet::length(f.eye)-f.altitude;     // of the middle of a square on the ground
             const auto middle=[&](double x, double y) { const double lo=(x/kCells*2-1)*planet::kPi, la=std::atan(std::sinh(planet::kPi*(1-2*y/kCells))); return Vec{std::cos(la)*std::cos(lo),std::sin(la),-std::cos(la)*std::sin(lo)}*foot; };
-            const double end=lean ? 3500 : 8000, plain=lean ? 1300 : 2200, near=lean ? 140 : kNear, far=end/metres; const int n=int(std::ceil(far));
+            const double end=lean ? 3500 : 8000, plain=lean ? 900 : 2200, near=lean ? 140 : kNear, far=end/metres; const int n=int(std::ceil(far));
             for (int y=int(ey)-n;y<=int(ey)+n;++y) for (int x=int(ex)-n;x<=int(ex)+n;++x) {
                 const auto k=key(x,y); const bool ready=known_.count(k)>0;
                 const double dx=std::max({x-ex,ex-x-1,0.})*metres, dy=std::max({y-ey,ey-y-1,0.})*metres, side=std::hypot(dx,dy), d=std::hypot(side,f.altitude);
@@ -307,8 +317,8 @@ public:
                 draw(from,d<1300 ? s.count : s.squares[17]);
             }
         }
-        if (f.altitude<6000 && !draw_.empty() && now_>=frontAsked_) for (int i=0;i<kFronts;++i) if (!(frontHas_>>i&1)) wishes.push_back({12.,{Wish::Front,i,side/256,0}});
-        if (f.altitude<1300 && !draw_.empty() && now_>=carsAsked_) { if (!street_.ready()) wishes.push_back({11.5,{Wish::Cars,0,0,0}}); for (int i=0;i<Street::kPictures;++i) if (street_.lacks(i)) wishes.push_back({11.,{Wish::Cars,i+1,street_.side/256,0}}); if (!people_.ready()) wishes.push_back({10.5,{Wish::Cars,Street::kPictures+1,0,0}}); }
+        if (f.altitude<6000 && !draw_.empty() && now_>=frontAsked_) for (int i=0;i<kFronts;++i) if (!(frontHas_>>i&1)) wishes.push_back({12.,{Wish::Front,i,side/256,packed}});
+        if (f.altitude<1300 && !draw_.empty() && now_>=carsAsked_) { if (!street_.ready()) wishes.push_back({11.5,{Wish::Cars,0,0,0}}); for (int i=0;i<Street::kPictures;++i) if (street_.lacks(i)) wishes.push_back({11.,{Wish::Cars,i+1,street_.side/256,packed}}); if (!people_.ready()) wishes.push_back({10.5,{Wish::Cars,Street::kPictures+1,0,0}}); }
         std::sort(draw_.begin(),draw_.end(),[](const auto& a, const auto& b) { return a.distance<b.distance; });
         std::sort(wishes.begin(),wishes.end(),[](const auto& a, const auto& b) { return a.first>b.first; });
         missing_=wishes.size(); if (!ask) open_.insert(open_.end(),wishes.begin(),wishes.begin()+std::min<std::ptrdiff_t>(std::ptrdiff_t(wishes.size()),24)); int room=instant ? 100000 : 6; for (const auto& [w,q]:wishes) { if (!ask || room--<=0) break; if (q.kind==Wish::Over) blocks_[key(q.a,q.b)].asked=now_+30; else if (q.kind==Wish::Net) nets_[key(q.a,q.b)].part.asked=now_+30; else if (q.kind==Wish::Front) frontAsked_=now_+1; else if (q.kind==Wish::Cars) carsAsked_=now_+3; else part(q).asked=now_+30; ask(q); }
@@ -413,11 +423,11 @@ public:
     }
     /// What the shaders of the houses read.
     void looks(gfx::Device& dev, const Air& air) {
-        bindSun(renderer_); air.bind(dev,1); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(kFrontSlot+i,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); street_.names(dev,kFrontSlot+2,color_); dev.setUniforms(3,&shared_,sizeof shared_); light_.bind(dev,TownLight::kHeights,TownLight::kProbes);
+        bindSun(renderer_); air.bind(dev,1); for (int i=0;i<2;++i) if (const auto t=i ? frontForm_ : frontLook_; t.valid()) etcBind(dev,kFrontSlot+i,t,frontView_[i],frontSampler_); else dev.setTexture(kFrontSlot+i,color_); street_.names(dev,kFrontSlot+2,color_); dev.setUniforms(3,&shared_,sizeof shared_); light_.bind(dev,TownLight::kHeights,TownLight::kProbes);
     }
     void sheets(gfx::Device& dev, const Frame& f, const Air& air) {
         bindSun(renderer_); dev.setTexture(1,f.groundDepth); dev.setTexture(2,f.groundSheet); air.bind(dev,3);
-        dev.setTexture(6,color_); dev.setTexture(7,mark_); dev.setTexture(8,window_.valid() ? window_ : empty_); dev.setTexture(9,world_); dev.setTexture(10,builtWorld_); for (int i=0;i<2;++i) if (frontView_[i].valid()) dev.bindTextureView(11+i,frontView_[i],frontSampler_); else dev.setTexture(11+i,color_); light_.bind(dev,13,14);
+        dev.setTexture(6,color_); dev.setTexture(7,mark_); dev.setTexture(8,window_.valid() ? window_ : empty_); dev.setTexture(9,world_); dev.setTexture(10,builtWorld_); for (int i=0;i<2;++i) if (const auto t=i ? frontForm_ : frontLook_; t.valid()) etcBind(dev,11+i,t,frontView_[i],frontSampler_); else dev.setTexture(11+i,color_); light_.bind(dev,13,14);
     }
     /// For the page: milliseconds of the light in the last frame, probes that wait, faces known to the rays.
     const TownLight& light() const { return light_; }
@@ -509,7 +519,7 @@ private:
     std::string error_; double now_=0, share_=1, began_=-1; bool shown_=false; unsigned worldHas_=0; int worldSide_[2]{}; double worldAsked_[10]{}; std::vector<std::pair<double,Wish>> open_;  std::size_t held_=0, missing_=0;
     std::map<std::int64_t,int> known_; std::map<std::int64_t,Cell> cells_; std::map<int,Sheet6> sheets_; std::map<std::int64_t,Block> blocks_; std::map<std::int64_t,Main> nets_; std::vector<Shown> draw_; std::array<Level,kLevels> levels_;
     int windowAt_[2]={-1,-1}; int windowMip_=0; double windowLon_=0, windowLat_=0, windowTime_=0; std::size_t windowHas_=0;
-    gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint64_t frontHas_=0; double frontAsked_=0, low_=0; gfx::PipelineHandle flowPipe_; gfx::ShaderHandle flowShader_, flatShader_, lightShader_, lineShader_, wallShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, wallPipe_, castPipe_; gfx::BufferHandle quads_, square_;
+    EtcStack stack_; gfx::TextureHandle color_, mark_, big_, bigKind_, glow_, world_, builtWorld_, frontLook_, frontForm_, window_, empty_; gfx::TextureViewHandle frontView_[2]; gfx::SamplerHandle frontSampler_; std::uint64_t frontHas_=0; double frontAsked_=0, low_=0; gfx::PipelineHandle flowPipe_; gfx::ShaderHandle flowShader_, flatShader_, lightShader_, lineShader_, wallShader_, houseShader_, castShader_; gfx::ShaderHandle skyShader_; gfx::PipelineHandle skyPipe_, flatPipe_, lightPipe_, linePipe_, housePipe_, wallPipe_, castPipe_; gfx::BufferHandle quads_, square_;
     static constexpr int kKerbs=96; static constexpr double kKerbFar=90; gfx::ShaderHandle kerbShader_, haloShader_; gfx::PipelineHandle kerbPipe_, haloPipe_; gfx::BufferHandle kerbPoints_, kerbIndex_;
     static constexpr double kHides=2500;            // metres up to which the ground is told where streets hide it; higher it is cheap
     Program whole_; gfx::TextureHandle hidden_; int hiddenW_=0, hiddenH_=0; bool hides_=false;
@@ -530,7 +540,7 @@ private:
         return color_.valid() && mark_.valid() && big_.valid() && bigKind_.valid() && glow_.valid();
     }
     void fronts(gfx::Device& dev) {
-        for (auto& v:frontView_) { if (v.valid()) dev.destroyTextureView(v); v={}; } if (frontSampler_.valid()) dev.destroySampler(frontSampler_); frontSampler_={}; frontHas_=0;
+        for (auto& v:frontView_) { if (v.valid()) dev.destroyTextureView(v); v={}; } if (frontSampler_.valid()) dev.destroySampler(frontSampler_); frontSampler_={}; frontHas_=0; stack_.stop();
         drop(dev,frontLook_); drop(dev,frontForm_);
     }
     void trim(gfx::Device& dev) {

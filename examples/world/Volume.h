@@ -2,7 +2,7 @@
 // Bodies one can fly into (clouds, a giant's depths, smoke) on AIVERSE's public RHI: the part they share. GLSL ES 3.00.
 //
 //   Program     a full-screen shader with its pipeline
-//   Noise       two repeating 3D textures, drawn by the GPU a few slices at a time
+//   Noise       two repeating 3D textures, drawn by the GPU a few slices at a time; layers that want the same size share them
 //   VolumePass  a ray march at a part of the resolution, gathered over frames
 //
 // The caller says what the body is made of, in GLSL. All places are metres from the eye in the body's own axes, so nothing
@@ -22,6 +22,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -113,42 +114,48 @@ inline void drop(gfx::Device& dev, gfx::TextureHandle& t) { if (t.valid()) dev.d
 class Noise {
 public:
     bool init(gfx::Device& dev, int side) {
-        side_=side;
+        shutdown(dev); side_=side; Shared*& s=shared()[{&dev,side}]; if (!s) s=new Shared; it_=s; if (it_->users++) return it_->good;
         const auto box=[&](int n, const char* label) {
             gfx::TextureDesc d; d.dimension=gfx::TextureDimension::Texture3D; d.width=d.height=d.depth=n; d.format=gfx::PixelFormat::RGBA8;
             d.mipLevels=levels(n); d.renderTarget=true; d.repeat=true; d.label=label; return dev.createTexture(d); };
-        body_=box(side_,"volume noise"); soft_=box(kSoft,"volume soft noise");
-        return body_.valid() && soft_.valid() && draw_.init(dev,"volume noise",{kNoise,0,1,{gfx::PixelFormat::RGBA8}});
+        it_->body=box(side_,"volume noise"); it_->soft=box(kSoft,"volume soft noise");
+        return it_->good=it_->body.valid() && it_->soft.valid() && it_->draw.init(dev,"volume noise",{kNoise,0,1,{gfx::PixelFormat::RGBA8}});
     }
     /// Draws until `work` units are spent (one unit: a slice of the finest level). True when all of it is there.
     bool step(gfx::Device& dev, int work) {
-        while (work>0 && at_<total()) {
-            int slice=at_, mip=0; const bool soft=at_>=count(side_);
+        if (!it_) return false;
+        while (work>0 && it_->at<total()) {
+            int slice=it_->at, mip=0; const bool soft=it_->at>=count(side_);
             if (soft) slice-=count(side_);
             const int n=soft ? kSoft : side_;
             while (slice>=(n>>mip)) { slice-=n>>mip; ++mip; }
-            if (!openTargets(dev,{soft ? soft_ : body_},false,true,mip,slice)) return false;
-            draw_.use(dev);
+            if (!openTargets(dev,{soft ? it_->soft : it_->body},false,true,mip,slice)) return false;
+            it_->draw.use(dev);
             const float u[4]={float(slice),float(n>>mip),float(1<<mip),soft ? 1.f : 0.f};
             dev.setUniforms(0,u,sizeof(u)); dev.draw(3); dev.endPass();
-            ++at_; work-=1<<mip;                       // a coarser slice stands for more of the fine ones
+            ++it_->at; work-=1<<mip;                       // a coarser slice stands for more of the fine ones
         }
         return ready();
     }
-    bool ready() const { return at_>=total(); }
-    double share() const { return double(at_)/total(); }
-    gfx::TextureHandle body() const { return body_; }
-    gfx::TextureHandle soft() const { return soft_; }
-    const std::string& error() const { return draw_.error(); }
-    void shutdown(gfx::Device& dev) { drop(dev,body_); drop(dev,soft_); draw_.shutdown(dev); at_=0; }
+    bool ready() const { return it_ && it_->at>=total(); }
+    double share() const { return it_ ? double(it_->at)/total() : 0; }
+    gfx::TextureHandle body() const { return it_ ? it_->body : gfx::TextureHandle{}; }
+    gfx::TextureHandle soft() const { return it_ ? it_->soft : gfx::TextureHandle{}; }
+    std::string error() const { return it_ ? std::string(it_->draw.error()) : std::string(); }
+    /// The last of those who share them takes the textures away.
+    void shutdown(gfx::Device& dev) {
+        if (!it_) return; Shared* s=std::exchange(it_,nullptr); if (--s->users) return;
+        drop(dev,s->body); drop(dev,s->soft); s->draw.shutdown(dev); shared().erase({&dev,side_}); delete s;
+    }
 private:
+    struct Shared { gfx::TextureHandle body, soft; Program draw; int at=0, users=0; bool good=false; };
+    static std::map<std::pair<gfx::Device*,int>,Shared*>& shared() { static std::map<std::pair<gfx::Device*,int>,Shared*> all; return all; }
     static constexpr int kSoft=64;
     static int levels(int n) { int l=0; while (n>=8) { ++l; n>>=1; } return l; }      // down to 8 points
     static int count(int n) { int s=0; for (int l=0;l<levels(n);++l) s+=n>>l; return s; }
     int total() const { return count(side_)+count(kSoft); }
-    int side_=128, at_=0;
-    gfx::TextureHandle body_, soft_;
-    Program draw_;
+    int side_=128;
+    Shared* it_=nullptr;
     static constexpr const char* kNoise=R"(
 layout(std140) uniform U0 { vec4 uAt; };   // slice, side of the level, finest points in one of its points, which box
 in vec2 vUv; layout(location=0) out vec4 o;

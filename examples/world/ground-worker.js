@@ -114,6 +114,8 @@ async function at(body, face, level, x, y, task) {      // task.draft: few wide 
 // ---- cities (Cities.h, docs/cities.md). What lies on the site: `cities/`; any other settlement comes straight from the vector
 // tiles of Overture Maps, by ranges of bytes of its PMTiles files. A release stays there for two months: the newest is looked up.
 let CITIES = 'cities/'; const STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/', shelves = {}, onSite = new Set(), squares = new Set(), towns = new Map(); let release = null, site = null;
+// A picture packed for the card of a phone (Etc.h, tools/world/etc.py), as it goes there.
+const etc = async (name, side) => { const b = await unzip((await load(name + '.etc'))[0], 'deflate'); if (b[0] !== 69 || (b[4] | b[5] << 8) !== side) throw new Error(name + '.etc: size'); return b.slice(8); };
 const unzip = async (b, kind) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(kind))).arrayBuffer());
 async function piece(url, from, size, turn = 1) {      // a server that keeps silent is asked anew, each time with more patience
   for (let i = 0; ; i++) try { return (await archive(url, new AbortController(), turn, from, size, [5000, 10000, 20000][i]))[0]; } catch (e) { if (i > 1 || /: 4\d\d$/.test(e.message)) throw e; }
@@ -171,12 +173,14 @@ async function city(body, kind, detail, x, y, task) {
   const g = ground, take = n => { const p = g._world_grown(); return g.HEAPU8.slice(p, p + n); };
   if (kind === 0) return single(`world/light-${x}-${y}.jpg`, 2048, 2048); if (kind === 6) return single(`world/built-${x}.jpg`, 2048, 2048); if (kind === 1) return single(`world/built/${x}-${y}.png`, 1440, 1440);
   if (kind === 7) {      // one module of a front: three pictures one under another, look, form and what they keep in alpha
+    if (detail) return etc('town/' + FRONTS[x], 256 * y);
     const a = await pixels(new Blob([(await load('town/' + FRONTS[x] + '.webp'))[0]], { type: 'image/webp' })), s = 256 * y, k = 512 / s, o = new Uint8Array(s * s * 8); if (a.width !== 512 || a.height !== 1536) throw new Error('front ' + x + ': size');
     for (let part = 0; part < 2; part++) for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) for (let c = 0; c < 4; c++) { let sum = 0; for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) sum += c < 3 ? a.data[4 * ((part * 512 + j * k + v) * 512 + i * k + u) + c] : a.data[4 * ((1024 + j * k + v) * 512 + i * k + u) + part]; o[4 * (s * (s * part + j) + i) + c] = sum / (k * k); }
     return o;
   }
   if (kind === 8) {      // what stands in the streets: the models, then pictures of look over form
     if (!x || x > 12) return unzip((await load(`town/street/${x ? 'people' : 'things'}.bin`))[0], 'deflate');
+    if (detail) return etc(`town/street/${x - 1}`, 256 * y);
     const a = await pixels(new Blob([(await load(`town/street/${x - 1}.webp`))[0]], { type: 'image/webp' })), s = 256 * y, k = 1024 / s, o = new Uint8Array(s * s * 8); if (a.width !== 1024 || a.height !== 2048) throw new Error('street ' + x + ': size');
     if (k === 1) return new Uint8Array(a.data.buffer.slice(0));
     for (let j = 0; j < 2 * s; j++) for (let i = 0; i < s; i++) for (let c = 0; c < 4; c++) { let sum = 0; for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) sum += a.data[4 * ((j * k + v) * 1024 + i * k + u) + c]; o[4 * (j * s + i) + c] = sum / (k * k); }
@@ -203,6 +207,7 @@ const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flow
 async function landmark(body, kind, detail, i, y, task) {
   const g = ground;
   if (kind === 1) {      // three pictures one under another: look, form, and what they keep in alpha (share of the paint, height)
+    if (detail) return etc('landmarks/' + STUFFS[i], 256 * y);
     const a = await pixels(new Blob([(await load('landmarks/' + STUFFS[i] + '.webp'))[0]], { type: 'image/webp' })), S = a.width, s = 256 * y, k = S / s; if (a.height !== 3 * S || k < 1) throw new Error(STUFFS[i] + ': size');
     let all = 0; for (let n = s; n >= 1; n >>= 1) all += n * n * 4; const o = new Uint8Array(2 * all);
     for (let part = 0, at = 0; part < 2; part++) {
