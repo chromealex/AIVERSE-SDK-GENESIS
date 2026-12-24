@@ -40,7 +40,16 @@ async function visit(id){
   const ma=when(k,now());if(ma!==now()){H.say(T('{name}: возвращаем Землю на {n} млн лет назад…',{name:T(k.name),n:T.num(ma,ma%1?1:0)}));era().set(window.GenesisEra.NOW-ma/1e3);}
   // The scene opens the maps of that age first, then says who lives there.
   const f=()=>H.herds,there=()=>{const q=f();return !!q&&q.past&&q.kinds.some(q=>q.body===id);};if(!await until(there,mine))return fail();
-  const spot=await f().find(id).catch(e=>{console.warn(e);return null;});if(!mine())return false;if(!spot)return fail();H.show(spot);return true;
+  const spot=await f().find(id).catch(e=>{console.warn(e);return null;});if(!mine())return false;if(!spot)return fail();H.show(spot);again(k,id,spot,mine);return true;
+}
+/// A lone animal may walk out of the picture while the camera comes down: then once more, to where it is by now. Not when somebody has taken the camera over.
+async function again(k,id,spot,mine){
+  let hand=false;const stop=()=>{hand=true;},kinds=['pointerdown','wheel','keydown'],free=()=>mine()&&!hand,view=()=>{const v=window.GENESIS_HERDS.at.view;return v.stage||v;},H=window.GENESIS_HERDS;for(const e of kinds)addEventListener(e,stop,{capture:true,passive:true});
+  try{
+    if(!await until(()=>view().altitude<Math.max(60,1.3*spot.distance),free))return;await new Promise(r=>setTimeout(r,4000));if(!free()||!H.herds)return;
+    if(H.herds.near().some(q=>q.name===k.name&&q.distance<4*spot.distance+30&&q.x>.06&&q.x<.94&&q.y>.04&&q.y<.9))return;
+    const s=await H.herds.find(id).catch(()=>null);if(s&&free())H.show(s);
+  }finally{for(const e of kinds)removeEventListener(e,stop,{capture:true});}
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-ancient],[data-ancients],#spots [data-i],#spots [data-herds]');if(!b)return;
   if(b.dataset.ancient)visit(b.dataset.ancient);else if('ancients' in b.dataset){open=!open;names(window.GENESIS_HERDS&&window.GENESIS_HERDS.at);}else if(chosen){run++;mark(null);}});
