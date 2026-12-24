@@ -130,6 +130,7 @@ private:
         return h;
     }
 
+public:
     // ----- holes, tracks ---------------------------------------------------------------------------------------------
     /// Metres to the nearest edge of the farm's pits and rooms, below 0 over them. `deep`: of that hole.
     static double hole(double x, double y, double* deep) {
@@ -137,6 +138,7 @@ private:
         for (int i=0;i<sites::kFarmRooms;++i) { double u; const auto r=sites::farmRoom(i); take(sites::inRoom(r,x,y,u),r.floor); }
         if (deep) *deep=b; return best;
     }
+private:
     static double under(double q, double deep, double step) { const double room=.45+std::min(step,3.)*1.05; return -(deep+.25)*ramp(room+.35,room-.05,q); }
     /// The way the machine came: from its tail to the south-east, then in a long bend to the dunes. Metres off its middle line; along: metres behind the tail.
     static double trail(double x, double y, double& along) {
@@ -170,7 +172,7 @@ private:
             const double fresh=ramp(1900,300,along)*ramp(3,1,step)*(.7+.3*wave(x,y,31,434)), in=ramp(.25,-.15,t); o.track=fresh*in; o.h+=fresh*(-.10*in+.07*ramp(.7,.2,t)*ramp(-.1,.2,t)); if (step<.16) o.h+=.045*fresh*in*ramp(.2,.6,std::fabs(std::sin(along*kPi/.62)))*ramp(.16,.06,step); } }
         double tx, ty; if (plan(town_,d,tx,ty)) if (const double t=std::hypot(tx,ty); t<kTownFade) {
             o.x=tx; o.y=ty; o.town=ramp(kTownFade,kTownPad,t); const double busy=ramp(3,-1,sites::street(tx,ty)); o.h=mix(o.h,town_.level+.05*fine(tx,ty,14,441,step)+.012*fine(tx,ty,1.7,442,step)-.06*busy,o.town);
-            if (step<10) for (const auto& b:sites::kBays) if (const double e=std::hypot(tx-b.x,ty-b.y)-b.r; e<6) { const double z=under(e,b.deep-.2,step); if (z<0) { o.h=town_.level+z; o.dug=1; } }
+            if (step<10) for (const auto& b:sites::kBays) if (const double e=std::hypot(tx-b.x,ty-b.y)-b.r; e<6) { const double z=under(e,b.deep+.1,step); if (z<0) { o.h=town_.level+z; o.dug=1; } }
             o.track=busy*.5;
         }
         o.h=std::floor(o.h*1048576+.5)/1048576; return o;

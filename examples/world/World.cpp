@@ -657,7 +657,7 @@ public:
                 const auto& c=q["camp"]; CampSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(); if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (camp) camp->set(int(space.bodies.size())-1,b.radius,w);
             }
             if (q.has("sites")) {      // a farm in the ground, a machine, a town (Settlement.h)
-                if (!settlement) { auto l=std::make_unique<Settlement>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean); if (settlement=l.get(); !add(std::move(l))) settlement=nullptr; }
+                if (!settlement) { auto l=std::make_unique<Settlement>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; },lean,true); if (settlement=l.get(); !add(std::move(l))) settlement=nullptr; }
                 const auto& c=q["sites"]; SettlementSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); if (settlement) settlement->set(int(space.bodies.size())-1,b.radius,w);
             }
             if (q.has("pillar")) {      // the hand of a sundial for several suns (Pillar.h)

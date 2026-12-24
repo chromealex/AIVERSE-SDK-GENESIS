@@ -60,7 +60,8 @@ struct Mesh : camp::Mesh {
         const auto P=[&](double t, double z) { const double q=r+lean*(z-z0); return V{mid.x+q*std::cos(t),mid.y+q*std::sin(t),z}; };
         const auto strip=[&](double t0, double t1, double b0, double b1, double c0, double c1) {      // between b and c, bent alike at both sides
             const int n=std::max(1,int(std::ceil(std::max(c0-b0,c1-b1)/1.6))); std::uint32_t last=0; for (int i=0;i<=n;++i) { const double u=double(i)/n, y0=b0+(c0-b0)*u, y1=b1+(c1-b1)*u; const auto j=point(P(t0,y0),{-std::cos(t0),-std::sin(t0),lean},k,as(s),t0*r,y0-z0); point(P(t1,y1),{-std::cos(t1),-std::sin(t1),lean},k,as(s),t1*r,y1-z0); if (i) face(last+1,last,j,j+1); last=j; } };
-        for (std::size_t i=0;i<a.size();++i) { const double t0=a[i], t1=i+1<a.size() ? a[i+1] : a[0]+full, m=(t0+t1)/2; struct Gap { double lo0, lo1, hi0, hi1; }; std::vector<Gap> gaps;
+        for (std::size_t i=0;i<a.size();++i) { const double lap=.003/r, t0=a[i]-lap, t1=(i+1<a.size() ? a[i+1] : a[0]+full)+lap, m=(t0+t1)/2;      // strips lap over each other: their points do not meet
+            struct Gap { double lo0, lo1, hi0, hi1; }; std::vector<Gap> gaps;
             for (const auto& d:doors) if (std::fabs(turn(m-d.at+planet::kPi)-planet::kPi)<d.wide/2/r) { const auto top=[&](double t) { const double x=std::clamp((turn(t-d.at+planet::kPi)-planet::kPi)*r/(d.wide/2),-1.,1.), h=d.wide/2; return z0+d.foot+(d.arch ? std::max(d.high-h,0.)+std::min(h,d.high)*std::sqrt(std::max(1-x*x,0.)) : d.high); }; gaps.push_back({z0+d.foot,z0+d.foot,top(t0),top(t1)}); }
             std::sort(gaps.begin(),gaps.end(),[](const Gap& x, const Gap& y) { return x.lo0<y.lo0; }); double b0=z0, b1=z0; for (const auto& g:gaps) { if (g.lo0>b0+1e-6) strip(t0,t1,b0,b1,g.lo0,g.lo1); b0=g.hi0; b1=g.hi1; } if (z1>std::min(b0,b1)) strip(t0,t1,b0,b1,z1,z1); }
     }

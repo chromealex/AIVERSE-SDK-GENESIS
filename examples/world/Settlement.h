@@ -8,6 +8,7 @@
 #include "HamletKit.h"
 #include "Layer.h"
 #include "Shade.h"
+#include "Suns.h"
 #include "TownForm.h"
 #include "engine/render/Shaders.h"
 #include <cstring>
@@ -25,7 +26,7 @@ public:
     using Height=std::function<double(int body, Vec direction)>;        // of the ground over the radius, m; NaN while nobody knows
     static constexpr double kSeen=60000;
     enum Which { kFarm, kCrawler, kTown, kSites };
-    Settlement(std::function<void()> sun, std::function<const Air*(int)> air, Height height, bool lean=false) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), lean_(lean) {}
+    Settlement(std::function<void()> sun, std::function<const Air*(int)> air, Height height, bool lean=false, bool paged=false) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), lean_(lean), paged_(paged) {}
     const char* name() const override { return "settlement"; }
     void set(int body, double radius, const SettlementSpec& s) {
         body_=body; spec_=s; radius_=radius; const auto f=planet::Sites::frame(s.lat,s.lon), t=planet::Sites::town(f,radius); const auto put=[&](Which w, const planet::Sites::Frame& o, double x, double y, double turn, double reach, double mx, double my) {
@@ -40,13 +41,16 @@ public:
     std::size_t triangles() const { std::size_t n=0; for (const auto& s:sites_) if (s.shown) for (std::size_t k=0;k<s.forms.size();++k) for (int l=0;l<2;++l) n+=s.drawn[k][l].size()*s.forms[k].count[l]/3; return n; }
 
     bool init(gfx::Device& dev) override {
-        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kShadowGlsl+kBlock+kFragment, c=std::string(kBlock)+kCast;
-        gfx::ShaderDesc d; d.uniformSlots=3; d.textureSlots=4; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.label="settlement"; shader_=dev.createShader(d); if (!shader_.valid()) { error_="settlement: "+std::string(dev.lastError()); return false; }
+        // With several suns every one throws its own shadow (Suns.h), and near the eye the shadows are the virtual maps of the ground.
+        const bool many=paged_ || Suns::many>0; air_at_=many ? 4 : 1; const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart+airGlsl(air_at_)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(air_at_)+kBlock+(many ? pagedShadowGlsl()+sunsShade("cAt.w") : std::string(kShadowGlsl))+kFragment, c=std::string(kBlock)+kCast;
+        gfx::ShaderDesc d; d.uniformSlots=many ? kSunUniforms : 3; d.textureSlots=many ? kSunTextures : 4; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.label="settlement"; shader_=dev.createShader(d); if (!shader_.valid()) { error_="settlement: "+std::string(dev.lastError()); return false; }
         d.uniformSlots=1; d.textureSlots=0; d.glslVertex=c.c_str(); d.glslFragment="void main() {}\n"; d.label="settlement, shadow"; cast_=dev.createShader(d); if (!cast_.valid()) { error_="settlement, shadow: "+std::string(dev.lastError()); return false; }
         gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(hamlet::Point); p.indexType=gfx::IndexType::UInt32; p.cull=gfx::CullMode::None; p.label="settlement"; p.attrCount=5;
         p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4,12}; p.attrs[2]={2,gfx::VertexFormat::UByte4N,16}; p.attrs[3]={3,gfx::VertexFormat::Float2,20}; p.attrs[4]={4,gfx::VertexFormat::UByte4N,28};
         pipe_=dev.createPipeline(p); p.shader=cast_; p.attrCount=1; p.depthOnly=true; p.depthBiasConstant=2; p.depthBiasSlope=2.5f; p.label="settlement, shadow"; castPipe_=dev.createPipeline(p); return pipe_.valid() && castPipe_.valid();
     }
+
+    bool suns(gfx::Device& dev) override { dev.waitIdle(); drop(dev); return init(dev); }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; share_=1; close_=1e300; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; bool made=false; double known=0, all=0;
@@ -68,7 +72,7 @@ public:
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return; const Air* a=air_(body_); if (!a || !a->sheets) return; bool any=false;
-        for (auto& s:sites_) if (s.shown) for (std::size_t k=0;k<s.forms.size();++k) for (int l=0;l<2;++l) if (!s.drawn[k][l].empty()) { if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,1); } put(dev,f,s,s.forms[k],l,s.drawn[k][l],{}); }
+        for (auto& s:sites_) if (s.shown) for (std::size_t k=0;k<s.forms.size();++k) for (int l=0;l<2;++l) if (!s.drawn[k][l].empty()) { if (!any) { any=true; dev.setPipeline(pipe_); sun_(); a->bind(dev,air_at_); } put(dev,f,s,s.forms[k],l,s.drawn[k][l],{}); }
     }
     double nearest(int body, Vec, double) override { return body==body_ ? std::max(close_,.12) : 1e300; }
     bool roams(int body) const override { return body==body_; }
@@ -84,7 +88,7 @@ public:
     }
     void rest(gfx::Device& dev, int body) override { if (body!=body_) return; for (auto& s:sites_) release(dev,s); }
     void shutdown(gfx::Device& dev) override {
-        for (auto& s:sites_) release(dev,s); for (auto* p:{&pipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
+        for (auto& s:sites_) release(dev,s); drop(dev);
     }
 
 private:
@@ -104,6 +108,7 @@ private:
             b.type=gfx::BufferType::Index; b.size=q.index.size()*4; b.data=q.index.data(); m.index[l]=dev.createBuffer(b); all+=b.size; m.count[l]=std::uint32_t(q.index.size()); }
         m.bytes=all; m.form=hamlet::Form{}; return all;
     }
+    void drop(gfx::Device& dev) { for (auto* p:{&pipe_,&castPipe_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&cast_}) { if (s->valid()) dev.destroyShader(*s); *s={}; } }
     static void release(gfx::Device& dev, Place& s) { for (auto& m:s.forms) for (int l=0;l<2;++l) for (auto* b:{&m.points[l],&m.index[l]}) if (b->valid()) dev.destroyBuffer(*b); drain(s.forms); drain(s.list); drain(s.drawn); s.known=s.stands=s.shown=false; }
     Vec over(const Place& s, double x, double y) const { return planet::normalize(s.up*radius_+s.x*x+s.y*y); }
     void sort(Place& s, const Frame& f, double pixel) {
@@ -124,13 +129,12 @@ private:
         for (std::size_t i=0;i<all.size();i+=kBatch) { const auto n=std::min<std::size_t>(kBatch,all.size()-i); for (std::size_t j=0;j<n;++j) { const auto& q=all[i+j]; const float one[4]{q.x,q.y,q.z,q.scale}, two[4]{std::cos(q.turn),std::sin(q.turn),q.seed,0}; std::copy(one,one+4,b.one[j]); std::copy(two,two+4,b.two[j]); } dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(m.count[l],0,0,std::uint32_t(n)); }
     }
 
-    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false; int body_=-1; double radius_=1; SettlementSpec spec_; std::string error_; std::array<Place,kSites> sites_; std::vector<One> some_; CastLog log_; double share_=1, close_=1e300;
+    std::function<void()> sun_; std::function<const Air*(int)> air_; Height height_; bool lean_=false, paged_=false; int air_at_=1, body_=-1; double radius_=1; SettlementSpec spec_; std::string error_; std::array<Place,kSites> sites_; std::vector<One> some_; CastLog log_; double share_=1, close_=1e300;
     gfx::ShaderHandle shader_, cast_; gfx::PipelineHandle pipe_, castPipe_;
 
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U0 { vec4 cRight, cAhead, cUp, cAt, cSoil, cMore; mat4 cClip; vec4 cOne[96], cTwo[96]; };
 )";
-    static constexpr const char* kTurn=R"()";
     static constexpr const char* kCast=R"(
 layout(location=0) in vec3 a_at;
 void main(){ vec4 o=cOne[gl_InstanceID], t=cTwo[gl_InstanceID]; vec3 p=a_at*o.w; p=vec3(p.x*t.x-p.y*t.y,p.x*t.y+p.y*t.x,p.z)+o.xyz; gl_Position=cClip*vec4(cAt.xyz+cRight.xyz*p.x+cAhead.xyz*p.y+cUp.xyz*p.z,1.); }
@@ -171,7 +175,7 @@ void main(){
   float lift=dot(n,up), stand=1.-smoothstep(.5,.85,abs(lift)), a=many(p*.55), b=many(p*3.1), z=v_own.z, dirt=v_l.b; float runs=speck(vec3(p.xy*5.,p.z*.35))*.6+speck(vec3(p.xy*17.,p.z*.8))*.4;
   if(s==0){      // plaster: hands of different years, stains, runs under every edge, holes to the wall behind, hair cracks
     float hue=dice(vec3(floor(v_stuff.y*7.),3.,5.)); base*=mix(vec3(.93,.90,.86),vec3(1.05,1.03,1.),hue); base*=.80+.34*a+.16*(b-.5); base=mix(base,base*vec3(.62,.53,.45),stand*dirt*smoothstep(.52,.78,runs)*(.5+.8*a)); base=mix(base,vec3(.46,.34,.225),dirt*.6*smoothstep(.45,.75,many(p*.5+11.)));
-    float fell=smoothstep(.64,.73,many(p*.8+40.)+.12*(b-.5)); base=mix(base,vec3(.44,.32,.215)*(.8+.4*speck(p*vec3(3.,3.,7.))),fell*dirt); float cr=abs(speck(p*1.9+speck(p*6.)*.5)-.5); base*=1.-.45*smoothstep(.012,.003,cr)*smoothstep(.012,.003,foot)*step(.45,a); }
+    float fell=smoothstep(.64,.73,many(p*.8+40.)+.12*(b-.5)); base=mix(base,vec3(.44,.32,.215)*(.8+.4*speck(p*vec3(3.,3.,7.))),fell*dirt); float cv=speck(p*1.3+speck(p*7.)*.35)-.5, cr=abs(cv)/max(fwidth(cv),1e-6)*foot; base*=1.-.5*smoothstep(max(.0035,foot),.0008,cr)*smoothstep(.009,.003,foot)*smoothstep(.5,.62,a); }
   else if(s==1){ float row=floor(p.z/.42); vec2 q=vec2(p.x+p.y,0.); float j=max(line(p.z,.42,.012,foot),line(q.x+row*.37,.86,.012,foot)); base*=(.82+.3*dice(vec3(row,floor((q.x+row*.37)/.86+.5),2.)))*(.8+.4*a); base*=1.-.5*j*near; base=mix(base,base*.6,stand*dirt*smoothstep(.5,.8,runs)); }
   else if(s==2){      // sheets of iron that have rusted for a hundred years: each its own, runs from every seam, scale and bare dark spots
     vec2 q=v_uv, c=vec2(1.7,2.3); float row=floor(q.y/c.y); vec2 id=vec2(floor(q.x/c.x+.5*mod(row,2.)),row); float own=dice(vec3(id,floor(v_c.a*9.))), seam=max(line(q.x+.5*mod(row,2.)*c.x,c.x,.014,foot),line(q.y,c.y,.014,foot));
