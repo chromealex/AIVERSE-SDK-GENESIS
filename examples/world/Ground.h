@@ -31,7 +31,7 @@ class Ground {
     };
     static constexpr const char* block=
         "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; vec4 g_cliff; };\n"
-        "layout(location=0) in vec3 a_pos;\nlayout(location=1) in vec2 a_way;\n"
+        "layout(location=0) in vec3 a_pos;\nlayout(location=1) in vec3 a_way;\n"
         // The parent's mesh turns into this one while the eye comes closer, so no ridge ever jumps.
         "float lifted;\n"
         // The upright of a folded body does not follow from the place: 24 bits, packUp() of Sheet.h.
@@ -40,8 +40,9 @@ class Ground {
         "    bool folded=g_turn[1].w>1.5;\n"
         "    up=folded?upright(a_way.y):normalize(g_centre.xyz+a_pos);\n"
         "    mat3 m=mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz);\n"
-        "    float far=length(g_offset.xyz+m*a_pos),k=max(smoothstep(g_along.w*0.72,g_along.w*0.97,far),g_misc.x);\n"
-        "    float lift=a_way.x*k;lifted=lift;\n"
+        "    float far=length(g_offset.xyz+m*a_pos),k=smoothstep(g_along.w*0.72,g_along.w*0.97,far);\n"
+        // A tile that has just taken its place starts as the ground that was drawn there, whatever that was, and turns into itself in a second.
+        "    float lift=folded?a_way.x*max(k,g_misc.x):a_way.x*k+a_way.z*g_misc.x;lifted=lift;\n"
         "    if(g_misc.y>1.5)lift=a_way.y;else if(g_misc.y>0.5)lift=max(lift,a_way.y);\n"
         "    vec3 s=g_offset.xyz+m*(a_pos+up*lift);\n"
         "    up=normalize(m*up);\n"
@@ -100,47 +101,59 @@ float yearHash(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=
 // wrap: cells after which it repeats, a power of two.
 float yearNoise(vec3 p,int wrap) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(k); wrap-=1;
     return mix(mix(mix(yearHash((i)&wrap),yearHash((i+ivec3(1,0,0))&wrap),f.x),mix(yearHash((i+ivec3(0,1,0))&wrap),yearHash((i+ivec3(1,1,0))&wrap),f.x),f.y),mix(mix(yearHash((i+ivec3(0,0,1))&wrap),yearHash((i+ivec3(1,0,1))&wrap),f.x),mix(yearHash((i+ivec3(0,1,1))&wrap),yearHash((i+ivec3(1,1,1))&wrap),f.x),f.y),f.z); }
+// The same with its gradient.
+vec4 cragNoise(vec3 p,int wrap) { vec3 k=floor(p),f=p-k,u=f*f*(3.0-2.0*f),du=6.0*f*(1.0-f); ivec3 i=ivec3(k); wrap-=1;
+    float a=yearHash(i&wrap),b=yearHash((i+ivec3(1,0,0))&wrap),c=yearHash((i+ivec3(0,1,0))&wrap),d=yearHash((i+ivec3(1,1,0))&wrap),e=yearHash((i+ivec3(0,0,1))&wrap),g=yearHash((i+ivec3(1,0,1))&wrap),h=yearHash((i+ivec3(0,1,1))&wrap),o=yearHash((i+ivec3(1,1,1))&wrap);
+    float xy=a-b-c+d,yz=a-c-e+h,zx=a-b-e+g,all=b+c-a-d+e-g-h+o;
+    return vec4(a+(b-a)*u.x+(c-a)*u.y+(e-a)*u.z+xy*u.x*u.y+yz*u.y*u.z+zx*u.z*u.x+all*u.x*u.y*u.z,du*(vec3(b-a,c-a,e-a)+u.yzx*vec3(xy,yz,zx)+u.zxy*vec3(zx,xy,yz)+all*u.yzx*u.zxy)); }
+// Numbers with their gradients: x the number, yzw how it grows along the axes of the body.
+vec4 cragStep(float a,float b,vec4 x) { float t=clamp((x.x-a)/(b-a),0.0,1.0); return vec4(t*t*(3.0-2.0*t),x.yzw*(6.0*t*(1.0-t)/(b-a))); }
+vec4 cragBoth(vec4 a,vec4 b) { return vec4(a.x*b.x,a.x*b.yzw+b.x*a.yzw); }
+vec4 cragAbs(vec4 a) { return a.x<0.0?-a:a; }
 // A steep side. The pictures of a tile lie flat, so on a wall one texel is drawn out over metres of it: stripes, folds like those of a curtain, snow that ends in teeth.
 // There only their mean stays, and the rock is worked out in space: beds with a ledge under each, joints that go through one bed and miss the next, rubble at the foot, snow
 // where a ledge holds it. at: metres on the lattice of 4096 m, turned with the body; z: height, metres; mean: colour and snow of the ground over several texels, lie: its upright.
 // bare: how little of it is overgrown, for a meadow lies whole on a slope where it can hold. h: how far the rock stands out. A scale is worked out only where a pixel can show it, three or four at a time.
-void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,float px,inout vec3 raw,inout float snow,inout vec3 n) {
-    float steep=1.0-dot(lie,up),foot=smoothstep(0.05,0.13,max(steep,0.7*(1.0-dot(n,up)))),wall=smoothstep(0.18,0.38,max(steep,0.8*(1.0-dot(n,up)))),sheer=0.25+0.75*smoothstep(0.26,0.52,steep);
+// A trace of snow in the mean is no snow: noise alone must not lift it to white, or slopes of the tropics lie under white rags. The slope of h comes from its gradient and not from the pixel beside: under the lens a pixel is no wider than the last digit of a height, and every such digit was a dash.
+void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,float px,mat3 turn,inout vec3 raw,inout float snow,inout vec3 n) {
+    float steep=1.0-dot(lie,up),foot=smoothstep(0.12,0.26,max(steep,0.5*(1.0-dot(n,up)))),wall=smoothstep(0.20,0.40,max(steep,0.8*(1.0-dot(n,up)))),sheer=0.25+0.75*smoothstep(0.26,0.52,steep);
     wall*=mix(bare,1.0,smoothstep(0.34,0.50,steep));
-    vec3 dx=dFdx(v_pos)*g_offset.w,dy=dFdy(v_pos)*g_offset.w; if(foot<=0.0)return;
-    float h=0.0,tone=0.0,hold=0.0,a,slow=yearNoise(at*0.0078125,32),bent=slow*0.9,thick=88.0,far=96.0,last=0.0; vec3 level=at-rise*z*0.8;      // drawn out down the wall
+    if(foot<=0.0)return;
+    vec4 h=vec4(0.0),slow=cragNoise(at*0.0078125,32)*vec4(1.0,vec3(0.0078125)),bent=slow*0.9,fray=vec4(0.0); float tone=0.0,hold=0.0,a,thick=88.0,far=96.0,last=0.0,grit=0.0; vec3 level=at-rise*z*0.8;      // drawn out down the wall
 #if defined(ICE_LEAN)||defined(LAND_FAR)
     const int kBeds=2;
 #else
     const int kBeds=4;
 #endif
-    float fray=px<12.0?yearNoise(at.zxy*0.125+5.0,512)*smoothstep(12.0,5.0,px):0.0,grit=0.0;
-    a=smoothstep(2.0,0.7,px); if(a>0.0){ float q=yearNoise(at.zxy*0.5+9.0,2048); grit+=a*q; fray+=0.6*grit; h+=a*0.20*(0.5-abs(q)); tone+=a*0.20*(0.35-abs(q)); }
-    h+=0.7*fray; tone+=0.16*fray;
+    if(px<12.0){ vec4 q=cragNoise(at.zxy*0.125+5.0,512); fray=smoothstep(12.0,5.0,px)*vec4(q.x,q.zwy*0.125); }
+    a=smoothstep(2.0,0.7,px); if(a>0.0){ vec4 q=cragNoise(at.zxy*0.5+9.0,2048); q=vec4(q.x,q.zwy*0.5); grit+=a*q.x; fray+=0.6*a*q; h-=a*0.20*cragAbs(q); tone+=a*0.20*(0.35-abs(q.x)); }
+    h+=0.7*fray; tone+=0.16*fray.x;
     for(int k=0;k<kBeds;++k) {
         a=smoothstep(far*0.30,far*0.08,px)*wall*smoothstep(thick*0.0004,thick*0.0016,px+0.02)*(k==0?1.0:0.25+0.75*smoothstep(-0.35,0.25,last));
         if(a>0.0) {
-            float s=z/thick+bent+float(k)*0.37+fray*0.9/thick; s+=0.36*sin(s*2.4+float(k)); float b=floor(s),f=s-b; ivec3 id=ivec3(int(b),k,7); float one=yearHash(id),next=yearHash(id+ivec3(1,0,0)),wide=clamp(px/thick*1.6,0.10,0.45),lip=smoothstep(1.0-2.4*wide,1.0-0.2*wide,f);
-            float w=1.0/exp2(float(6-2*k)),c=yearNoise(level.yzx*w+vec3(one,-one,one)*0.45,int(4096.0*w)),crack=1.0-smoothstep(0.0,(k==0?0.018:0.045)+px/thick*1.5,abs(c+0.10*fray)),many=smoothstep(0.0,0.7,bent*0.7+one*0.6)*smoothstep(-0.45,0.15,c),edge=smoothstep(0.0,wide,f)*smoothstep(1.0,1.0-wide,f); c*=edge; crack*=edge;
+            vec4 s=vec4(z,rise)/thick+bent+fray*(0.9/thick); s.x+=float(k)*0.37; float bow=s.x*2.4+float(k); s=vec4(s.x+0.36*sin(bow),s.yzw*(1.0+0.864*cos(bow))); float b=floor(s.x); s.x-=b;
+            ivec3 id=ivec3(int(b),k,7); float one=yearHash(id),next=yearHash(id+ivec3(1,0,0)),wide=clamp(px/thick*1.6,0.10,0.45); vec4 lip=cragStep(1.0-2.4*wide,1.0-0.2*wide,s);
+            float w=1.0/exp2(float(6-2*k)); vec4 c=cragNoise(level.yzx*w+vec3(one,-one,one)*0.45,int(4096.0*w)); c.yzw=c.wyz*w; c.yzw-=0.8*rise*dot(rise,c.yzw);
+            vec4 crack=vec4(1.0,vec3(0.0))-cragStep(0.0,(k==0?0.018:0.045)+px/thick*1.5,cragAbs(c+0.10*fray)),edge=cragBoth(cragStep(0.0,wide,s),cragStep(1.0,1.0-wide,s));
+            float many=smoothstep(0.0,0.7,bent.x*0.7+one*0.6)*smoothstep(-0.45,0.15,c.x); c=cragBoth(c,edge); crack=cragBoth(crack,edge);
             if(k==0)crack*=0.35+0.65*smoothstep(0.02,0.30,px);      // close by, the widest joint is no black road
-            h+=a*thick*(0.045*mix(one,next,lip)+0.170*c-0.050*sheer*crack);
-            tone+=a*(0.09*mix(one,next,lip)-0.52*crack*sheer*smoothstep(-0.7,0.5,next)-0.30*many*smoothstep(1.0-0.9*wide,1.0-0.1*wide,f)*smoothstep(-0.2,0.4,one-next)+0.26*c);
-            hold+=a*many*0.75*smoothstep(0.30,0.02,f)*smoothstep(-0.3,0.3,one-next)*smoothstep(-0.10,0.35,c);
-            last=c; bent=c*0.55+slow*0.8;
+            h+=a*thick*(0.045*(next-one)*lip+0.170*c-0.050*sheer*crack);
+            tone+=a*(0.09*mix(one,next,lip.x)-0.52*crack.x*sheer*smoothstep(-0.7,0.5,next)-0.30*many*smoothstep(1.0-0.9*wide,1.0-0.1*wide,s.x)*smoothstep(-0.2,0.4,one-next)+0.26*c.x);
+            hold+=a*many*0.75*smoothstep(0.30,0.02,s.x)*smoothstep(-0.3,0.3,one-next)*smoothstep(-0.10,0.35,c.x);
+            last=c.x; bent=c*0.55+slow*0.8;
         }
         thick*=0.25; far*=0.25;
     }
 #if !defined(ICE_LEAN)&&!defined(LAND_FAR)
-    a=smoothstep(0.40,0.12,px); if(a>0.0){ float q=yearNoise(at.yzx*4.0+1.0,16384); grit+=a*0.5*q; h+=a*0.05*(0.5-abs(q)); tone+=a*0.22*(0.35-abs(q)); }
+    a=smoothstep(0.40,0.12,px); if(a>0.0){ vec4 q=cragNoise(at.yzx*4.0+1.0,16384); q=vec4(q.x,q.wyz*4.0); grit+=a*0.5*q.x; h-=a*0.05*cragAbs(q); tone+=a*0.22*(0.35-abs(q.x)); }
 #endif
-    a=smoothstep(9.0,3.0,px)*(1.0-wall); float block=0.0; if(a>0.0){ float q=yearNoise(at*0.25,1024); block=a*smoothstep(0.05,0.40,q); h+=a*1.1*max(q,0.0); tone+=block*0.25*q; }      // what has fallen lies at the foot
+    a=smoothstep(9.0,3.0,px)*(1.0-wall); float block=0.0; if(a>0.0){ vec4 q=cragNoise(at*0.25,1024); q.yzw*=0.25; block=a*smoothstep(0.05,0.40,q.x); if(q.x>0.0)h+=a*2.2*vec4(q.x*q.x*0.5,q.x*q.yzw); tone+=block*0.25*q.x; }      // what has fallen lies at the foot
     const vec3 kWhite=vec3(0.80,0.83,0.87);
     vec3 rock=max((mean.rgb-kWhite*mean.a*0.9)/max(1.0-mean.a*0.9,0.12),vec3(0.02)); rock=mix(vec3(0.14,0.137,0.13),rock,smoothstep(0.85,0.55,mean.a)); rock=mix(rock,vec3(dot(rock,vec3(0.3,0.59,0.11)))*vec3(1.06,1.0,0.92),0.35);
-    float lies=mean.a*(1.0-0.75*wall)+hold*smoothstep(0.02,0.25,mean.a)*0.9+(0.30*slow+0.45*grit)*step(0.004,mean.a)-0.42*block,soft=0.05+0.10*smoothstep(1.0,8.0,px),white=smoothstep(0.42-soft,0.42+soft,lies);
+    float lies=mean.a*(1.0-0.75*wall)+hold*smoothstep(0.08,0.30,mean.a)*0.9+(0.30*slow.x+0.45*grit)*smoothstep(0.05,0.35,mean.a)-0.42*block,soft=0.05+0.10*smoothstep(1.0,8.0,px),white=smoothstep(0.42-soft,0.42+soft,lies);
     raw=mix(raw,mix(mix(raw,rock,max(wall,snow))*max(1.0+tone,0.32),kWhite,white),foot); snow=mix(snow,white,foot);
-    vec3 m=normalize(mix(n,lie,0.7*foot)); h*=1.0-0.8*white;
-    vec3 r1=cross(dy,m),r2=cross(m,dx); float det=dot(dx,r1); vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); float l=length(g)/max(abs(det),1e-9); g*=min(1.0,1.1/max(l,1e-6));
-    if(abs(det)>1e-9)n=normalize(mix(m,normalize(abs(det)*m-g),foot));
+    vec3 m=normalize(mix(n,lie,0.7*foot)),g=turn*h.yzw*(g_offset.w*(1.0-0.8*white)); g-=m*dot(g,m); g*=min(1.0,1.1/max(length(g),1e-6));
+    n=normalize(mix(m,normalize(m-g),foot));
     float most=max(dot(m,aTo.xyz)*2.5+0.12,0.0),over=dot(n,aTo.xyz)-most; if(over>0.0)n=normalize(n-aTo.xyz*over*foot);      // no crack of a wall that lies in its own shadow is lit
 }
 #endif
@@ -263,7 +276,7 @@ void main() {
       if(form.w<0.504||v_sea<0.0)
 #endif
       { vec4 mean=textureLod(tex2,v_uv,deep); mean.rgb*=mean.rgb; vec2 l=(textureLod(tex1,v_uv,deep).xy*(255.0/254.0)*2.0-1.0)*g_across.w; vec3 way=v_pos*g_offset.w;
-        cragged(1.0-0.9*clamp(max(kind.a,form.z),0.0,1.0),g_cliff.xyz+way*turn*g_offset.w,normalize(up*turn),g_cliff.w+dot(way,normalize(aEye.xyz))+0.5*dot(way,way)/g_centre.w,up,mean,normalize(a*l.x+b*l.y+up*sqrt(max(0.05,1.0-dot(l,l)))),px,raw,look.a,n); } }
+        cragged(1.0-0.9*clamp(max(kind.a,form.z),0.0,1.0),g_cliff.xyz+way*turn*g_offset.w,normalize(up*turn),g_cliff.w+dot(way,normalize(aEye.xyz))+0.5*dot(way,way)/g_centre.w,up,mean,normalize(a*l.x+b*l.y+up*sqrt(max(0.05,1.0-dot(l,l)))),px,turn,raw,look.a,n); } }
     vec3 crowns=normalize(n*turn);
     if(g_misc.w>1.5)woodTone=clamp(raw/vec3(0.0325,0.0482,0.0222),0.35,2.5);      // kCrown of Sheet.h
     float crownsFar=form.z,white=0.0;
@@ -481,7 +494,7 @@ void main() {
 #ifndef ORBIT
     if(px<30.0&&dot(n,up)<0.97&&(form.w<0.504||v_sea<0.0||g_turn[1].w>0.5)) {      // steep rock, as in `land`
         vec4 mean=textureLod(tex2,v_uv,max(lod+1.0,2.6)); mean.rgb*=mean.rgb; vec2 l=(textureLod(tex1,v_uv,max(lod+1.0,2.6)).xy*(255.0/254.0)*2.0-1.0)*g_across.w; vec3 way=v_pos*g_offset.w,rock=raw,lies=n; float snow=look.a; mat3 turn=mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz);
-        cragged(1.0-0.9*max(grass,trees),g_cliff.xyz+way*turn*g_offset.w,normalize(up*turn),g_cliff.w+dot(way,normalize(aEye.xyz))+0.5*dot(way,way)/g_centre.w,up,mean,normalize(a*l.x+b*l.y+up*sqrt(max(0.05,1.0-dot(l,l)))),px,rock,snow,lies); raw=rock; n=lies;
+        cragged(1.0-0.9*max(grass,trees),g_cliff.xyz+way*turn*g_offset.w,normalize(up*turn),g_cliff.w+dot(way,normalize(aEye.xyz))+0.5*dot(way,way)/g_centre.w,up,mean,normalize(a*l.x+b*l.y+up*sqrt(max(0.05,1.0-dot(l,l)))),px,turn,rock,snow,lies); raw=rock; n=lies;
     }
 #endif
     float mean=max(dot(wide,w),0.004); mediump float patches=clamp(mean/max(dot(raw,w),0.002)-1.0,-1.0,1.0)*0.5;      // dark places above zero
@@ -590,7 +603,8 @@ void main() {
         mutable std::vector<float> balls;       // round every four by four quads: middle and reach, for rays; made when first asked for
         bool ready=false, stale=false;      // stale: shown until the same tile comes anew
         std::uint32_t made=0;   // how many times its mesh has been built
-        std::uint32_t shown=0; int parts=0; float fade=0; double end=1e30, raised=0;      // the picture it was last drawn in, which quarters of it, how far it was its parent then, and how much higher it was put: for drawn()
+        std::uint32_t shown=0; int parts=0; float fade=0; double end=1e30, raised=0, put=0;      // the picture it was last drawn in, which quarters of it, how much of Knot::was it had then, and how much higher it was put, and when: for drawn()
+        int had=0; float faded=0; double lifted=0; bool moved=false, dirty=false;      // of the picture before that: the quarters of it, fade and raised; Knot::was is not zero; the card does not know it yet
         std::uint32_t split=0;      // the last picture in which its children stood in its place
         bool draft=false;       // made from the few wide tiles of heights: good to step down over, asked for anew once it is to stay in the picture
         std::unique_ptr<Node> next;     // the same tile in full, come while drafts stand around: shown together with its neighbours
@@ -698,7 +712,7 @@ public:
     }
     static constexpr std::size_t kFine=12;      // tiles of a phone's picture that keep their whole mesh
     static constexpr int kFinest=26;     // on a planet as large as Venus steps of one millimetre
-    std::uint32_t picture_=0; std::unordered_map<int,std::pair<std::uint32_t,Vec>> pictures_;      // by body: the last picture of its ground and the eye it was chosen for
+    std::uint32_t picture_=0, before_=~0u; Vec eye_; double then_=0; std::unordered_map<int,double> times_; std::unordered_map<int,std::pair<std::uint32_t,Vec>> pictures_;      // by body: the last picture of its ground and the eye it was chosen for, times_: and when
     std::vector<Key> came_;     // tiles that came since the last picture was chosen
     double doubt_=2;            // metres between the heights of a tile and of the one it lies in, the most of late
     /// m between two texels. The packed heights that drafts are made of know nothing narrower than some three hundred metres and are up to forty metres off in
@@ -742,9 +756,9 @@ public:
             if (view && !view->tiles.empty() && view->tiles.front().node->folded) return false;      // the ground of a folded body is asked by rays
             if (!last || !in(*last)) { last=nullptr; if (view) for (const auto& s:view->tiles) if (in(s)) { last=&s; break; } if (!last) return false; }
             const auto& n=*last->node; const double k=std::ldexp(1.0,n.tile.level), u=std::clamp(a*k-n.tile.x,0.0,1.0)*kMesh, v=std::clamp(b*k-n.tile.y,0.0,1.0)*kMesh; const int i=std::min(int(u)/by*by,kMesh-by), j=std::min(int(v)/by*by,kMesh-by); const double end=double(last->u.along[3])*unit;
-            const auto knot=[&](int p, int q) { const auto& t=n.knots[std::size_t(q*(kMesh+1)+p)]; const Vec at=n.centre+Vec{t.at[0],t.at[1],t.at[2]}; const double far=planet::length(at-eye), e=std::clamp((far-end*.72)/(end*.25),0.0,1.0); return at+planet::normalize(at)*(t.morph*std::max(e*e*(3-2*e),double(last->u.misc[0]))); };
+            const auto knot=[&](int p, int q) { const auto& t=n.knots[std::size_t(q*(kMesh+1)+p)]; const Vec at=n.centre+Vec{t.at[0],t.at[1],t.at[2]}; const double far=planet::length(at-eye), e=std::clamp((far-end*.72)/(end*.25),0.0,1.0); return at+planet::normalize(at)*(t.morph*(e*e*(3-2*e))+t.was*double(last->u.misc[0])); };
             const Vec p=knot(i,j), r=knot(i+by,j+by), q=u-i>=v-j ? knot(i+by,j) : knot(i,j+by); Vec m=planet::cross(q-p,r-p); const double along=planet::dot(m,dir); if (std::fabs(along)<1e-12) return false;
-            out=planet::dot(m,p)/along-radius; if (normal) { m=planet::normalize(m); *normal=planet::dot(m,dir)<0 ? m*-1. : m; } return true;
+            out=planet::dot(m,p)/along-radius+n.raised; if (normal) { m=planet::normalize(m); *normal=planet::dot(m,dir)<0 ? m*-1. : m; } return true;
         }
     };
 
@@ -799,7 +813,7 @@ void main() {
         d.textureSlots=0; d.label="World ground sheet, plain"; plainShader=dev.createShader(d);
         if (!sheetShader.valid() || !plainShader.valid()) return false;
         gfx::PipelineDesc p; p.shader=landShader; p.stride=sizeof(Knot); p.indexType=gfx::IndexType::UInt16;
-        p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::Float2,12}; p.attrCount=2;
+        p.attrs[0]={0,gfx::VertexFormat::Float3,0}; p.attrs[1]={1,gfx::VertexFormat::Float3,12}; p.attrCount=2;
         p.cull=gfx::CullMode::Back;
         landDesc=p; landPipe=dev.createPipeline(p);
         auto q=p; q.shader=waterShader; q.blend=gfx::BlendMode::Premultiplied; q.depthWrite=false; q.cull=gfx::CullMode::None; waterPipe=dev.createPipeline(q);
@@ -929,17 +943,80 @@ void main() {
         n.reach=s.reach; n.low=n.bottom=s.low+shift; n.high=n.top=s.high+shift; n.slope=s.slope; n.own=s.seen;
         gfx::BufferDesc b; b.size=sizeof s.knots; b.data=s.knots; n.vb=dev.createBuffer(b);
         n.form=skin(dev,s.form); n.look=skin(dev,s.look); n.kind=skin(dev,s.kind);
-        n.knots.assign(s.knots,s.knots+(kMesh+1)*(kMesh+1));
-        n.sunk=!n.folded && n.low<0 && std::any_of(n.knots.begin(),n.knots.end(),[&](const Knot& k) { return k.sea<0 && planet::length(n.centre+Vec{k.at[0],k.at[1],k.at[2]})<radius; });
+        n.knots.assign(s.knots,s.knots+kKnots); n.moved=n.dirty=false;
+        n.sunk=!n.folded && n.low<0 && std::any_of(n.knots.begin(),n.knots.begin()+(kMesh+1)*(kMesh+1),[&](const Knot& k) { return k.sea<0 && planet::length(n.centre+Vec{k.at[0],k.at[1],k.at[2]})<radius; });
         n.coast=s.coast>0;
         n.snow=n.lake=false; for (int i=0;i<kTexels*kTexels && !(n.snow && n.lake);++i) { const bool lake=s.knots[0].sea>-9e5f && s.kind[i*4+1]>127 && s.kind[i*4+1]==s.kind[i*4+3] && s.form[i*4+3]>127; n.lake|=lake; n.snow|=(s.kind[i*4+1]>0 && !lake) || s.look[i*4+3]>1; }
         n.ready=n.vb.valid() && n.form.valid() && n.look.valid();
     }
     /// The tile in full takes the place of its draft. What it leaves is let go at the next chance: there is no device at hand here.
     void swap(Node& n) {
-        auto full=std::move(n.next); full->asked=n.asked; full->stale=n.stale; full->born=n.born; full->seen=n.seen; full->opened=n.opened; full->made=n.made+1; full->shown=n.shown; full->parts=n.parts; full->fade=n.fade; full->end=n.end; full->raised=n.raised; full->split=n.split;
+        auto full=std::move(n.next); full->asked=n.asked; full->stale=n.stale; full->born=n.born; full->seen=n.seen; full->opened=n.opened; full->made=n.made+1; full->shown=n.shown; full->parts=n.parts; full->end=n.end; full->split=n.split;
+        // Both have the same knots: the new one starts where the draft stood.
+        if (n.shown && !n.folded && n.shown==before_) {
+            for (int i=0;i<(kMesh+1)*(kMesh+1);++i) {
+                const auto &a=n.knots[std::size_t(i)]; auto& b=full->knots[std::size_t(i)]; const Vec p=n.centre+Vec{a.at[0],a.at[1],a.at[2]}, q=full->centre+Vec{b.at[0],b.at[1],b.at[2]};
+                b.was=float(planet::length(p)+a.morph*turned(p,eye_,n.end)+a.was*double(n.fade)+n.raised-planet::length(q)-b.morph*turned(q,eye_,n.end));
+            }
+            hem(*full); full->fade=1; full->born=then_; born_=now;
+        }
         graves_.push_back(std::move(n)); n=std::move(*full); ++epoch;
     }
+    /// Seconds in which two thirds of the way are gone, and all of it. The way that is left shrinks by the same share at any moment: neighbours that came one
+    /// after another keep together, for the later one starts where the earlier one is. By any other law a step stands between them on the way.
+    static constexpr double kTurn=.22, kTurned=1.5;
+    double young(const Node& n) const { const double t=now-n.born; return t>=kTurned ? 0 : t<=0 ? 1 : std::exp(-t/kTurn); }
+    /// How far a knot has turned into the parent's mesh: as in the vertex shader.
+    static double turned(Vec at, Vec eye, double end) { const double e=std::clamp((planet::length(at-eye)-end*.72)/(end*.25),0.0,1.0); return e*e*(3-2*e); }
+    /// The skirt goes with the edge it hangs on; in the order of Worker.cpp.
+    static void hem(Node& n) {
+        constexpr int S=kMesh+1; int at=S*S; const auto was=[&](int i, int j) { n.knots[std::size_t(at++)].was=n.knots[std::size_t(j*S+i)].was; };
+        for (int i=0;i<S;++i) was(i,0); for (int i=0;i<S;++i) was(kMesh,i); for (int i=0;i<S;++i) was(kMesh-i,kMesh); for (int i=0;i<S;++i) was(0,kMesh-i);
+        n.moved=n.dirty=true;
+    }
+    /// Height over the radius of a tile as it was last drawn, where the ray `dir` goes through it; u, v: 0 to 1 across it.
+    bool through(const Node& n, double u, double v, Vec dir, Vec eye, double radius, double& out, bool past=false) const {
+        u*=kMesh; v*=kMesh; const int by=stride, p=std::clamp(int(u)/by*by,0,kMesh-by), q=std::clamp(int(v)/by*by,0,kMesh-by);
+        const auto knot=[&](int g, int h) { const auto& t=n.knots[std::size_t(h*(kMesh+1)+g)]; const Vec at=n.centre+Vec{t.at[0],t.at[1],t.at[2]}; return at+planet::normalize(at)*(t.morph*turned(at,eye,n.end)+t.was*double(past ? n.faded : n.fade)); };
+        const Vec o=knot(p,q), r=knot(p+by,q+by), s=u-p>=v-q ? knot(p+by,q) : knot(p,q+by), m=planet::cross(s-o,r-o); const double along=planet::dot(m,dir); if (std::fabs(along)<1e-12) return false;
+        out=planet::dot(m,o)/along-radius+(past ? n.lifted : n.raised); return true;
+    }
+    /// A tile takes a place in the picture. It starts as the ground that was drawn there in the last one, finer or coarser, draft or whole, and turns into
+    /// itself little by little: tiles come from other pieces of the survey than those they replace, and each one knocked the ground and the eye over it.
+    void arrive(Node& n, const Key& k, Vec eye, double R, double pixel, std::uint32_t before) {
+        const auto stood=[&](const Node& w) { return !w.ready ? 0 : w.shown==before ? w.parts : w.shown==picture_ ? w.had : 0; };
+        std::array<const Node*,kFinest+1> over{}; for (int l=0;l<=k.level;++l) { const int d=k.level-l; const auto i=nodes.find({k.body,k.face,l,k.x>>d,k.y>>d}); if (i!=nodes.end() && stood(i->second)) over[std::size_t(l)]=&i->second; }
+        constexpr int S=kMesh+1; float was[S*S]; bool known[S*S]; int many=0; double most=0; const Node* last=nullptr; bool strange=false;
+        for (int j=0;j<S;++j) for (int i=0;i<S;++i) {
+            const auto c=std::size_t(j*S+i); const auto& t=n.knots[c]; const Vec at=n.centre+Vec{t.at[0],t.at[1],t.at[2]}; const double tall=planet::length(at); const Vec dir=at*(1/tall);
+            const double q=std::ldexp(1.0,k.level); double a=0, b=0, h=0; known[c]=false; was[c]=0;
+            const auto ask=[&](const Node& w) { const double m=std::ldexp(1.0,w.tile.level), u=a*m-w.tile.x, v=b*m-w.tile.y; if (u<0 || v<0 || u>1 || v>1 || !(stood(w)>>((u>=.5)+2*(v>=.5))&1)) return false; last=&w; return known[c]=through(w,u,v,dir,eye_,R,h,w.shown==picture_); };
+            const auto look=[&](double u, double v) {
+                a=(k.x+u)/q; b=(k.y+v)/q; if (a<=0 || b<=0 || a>=1 || b>=1) return; bool found=last && ask(*last);
+                for (int l=k.level;l>=0 && !found;--l) if (over[std::size_t(l)]) found=ask(*over[std::size_t(l)]);
+                for (int l=0;l<=kFinest && !found;++l) { if (l<=k.level && !strange) { l=k.level; continue; } const double m=std::ldexp(1.0,l); const auto w=nodes.find({k.body,k.face,l,int(a*m),int(b*m)}); if (w==nodes.end()) break; if (stood(w->second)) found=ask(w->second); }
+            };
+            constexpr double in=1e-6; const double x=double(i)/kMesh, y=double(j)/kMesh; strange=false; look(std::clamp(x,in,1-in),std::clamp(y,in,1-in));
+            // Nothing was drawn here, it has just come into sight: at the edge it goes with the tile beside it.
+            if (!known[c] && (i%kMesh==0 || j%kMesh==0)) { strange=true; look(i==0 ? -in : i==kMesh ? 1+in : x,j==0 ? -in : j==kMesh ? 1+in : y); }
+            if (!known[c]) continue;
+            was[c]=float(h+R-tall-t.morph*turned(at,eye,n.end)-n.raised); ++many; most=std::max(most,std::fabs(double(was[c]))/std::max(planet::length(at-eye),1.));
+        }
+        if (!many) return;
+        if (most<pixel*.25 && !n.moved) return;
+        // The rest goes with the nearest knots that know, less and less: at its other edges there may be tiles that have just come into sight as well.
+        for (int turn=0;turn<2*S && many<S*S;++turn) {
+            bool sure[S*S]; std::copy(known,known+S*S,sure);
+            for (int j=0;j<S;++j) for (int i=0;i<S;++i) if (const int c=j*S+i; !sure[c]) {
+                float sum=0; int n=0; const auto near=[&](bool in, int o) { if (in && sure[o]) { sum+=was[o]; ++n; } }; near(i>0,c-1); near(i<kMesh,c+1); near(j>0,c-S); near(j<kMesh,c+S);
+                if (n) { was[c]=sum/n*.85f; known[c]=true; ++many; }
+            }
+        }
+        for (int c=0;c<S*S;++c) n.knots[std::size_t(c)].was=was[c];
+        n.faded=1; n.lifted=n.raised; hem(n); n.born=then_; born_=now;      // of the last picture was the ground it starts from: the tiles beside it have gone on since then
+    }
+    /// After choose(), before anything is drawn: the card hears where the new tiles start from.
+    void settle(gfx::Device& dev, const View& v) { for (const auto& s:v.tiles) if (s.node->dirty) { auto& n=const_cast<Node&>(*s.node); dev.updateBuffer(n.vb,n.knots.data(),n.knots.size()*sizeof(Knot)); n.dirty=false; } }
     void bury(gfx::Device& dev) { for (auto& n:graves_) free(dev,n); graves_.clear(); }
     /// Made without its measured heights: stands until it comes anew.
     void poor(const Key& k) { if (const auto n=nodes.find(k); n!=nodes.end() && n->second.ready) { n->second.stale=true; n->second.asked=now; } }
@@ -1138,10 +1215,7 @@ public:
         for (int l=0;l<=kFinest;++l) {
             const double k=std::ldexp(1.0,l), x=std::clamp(std::floor(a*k),0.0,k-1), y=std::clamp(std::floor(b*k),0.0,k-1); const auto i=nodes.find({body,face,l,int(x),int(y)}); if (i==nodes.end()) return false;
             const Node& n=i->second; double u=std::clamp(a*k-x,0.0,1.0), v=std::clamp(b*k-y,0.0,1.0); if (!n.ready || n.shown!=last->second.first || !(n.parts>>((u>=.5)+2*(v>=.5))&1)) continue;
-            u*=kMesh; v*=kMesh; const int by=stride, p=std::min(int(u)/by*by,kMesh-by), q=std::min(int(v)/by*by,kMesh-by); const Vec eye=last->second.second;
-            const auto knot=[&](int g, int h) { const auto& t=n.knots[std::size_t(h*(kMesh+1)+g)]; const Vec at=n.centre+Vec{t.at[0],t.at[1],t.at[2]}; const double e=std::clamp((planet::length(at-eye)-n.end*.72)/(n.end*.25),0.0,1.0); return at+planet::normalize(at)*(t.morph*std::max(e*e*(3-2*e),double(n.fade))); };
-            const Vec o=knot(p,q), r=knot(p+by,q+by), s=u-p>=v-q ? knot(p+by,q) : knot(p,q+by), m=planet::cross(s-o,r-o); const double along=planet::dot(m,dir); if (std::fabs(along)<1e-12) return false;
-            out=planet::dot(m,o)/along-radius+n.raised; return true;
+            return through(n,u,v,dir,last->second.second,radius,out);
         }
         return false;
     }
@@ -1169,7 +1243,7 @@ public:
         pixel=std::max(pixel,2*std::tan(.31)/1440);          // finer screens get the same ground
         over=std::max(std::fabs(f.altitude),stand); pixel_=pixel;
         out.tiles.clear(); if (within>=1e30) { sea_=sea; layered_=out.layered; }
-        const std::uint32_t picture=ahead_ ? 0 : ++picture_, before=picture && pictures_.count(f.body) ? pictures_[f.body].first : ~0u; if (picture) pictures_[f.body]={picture,f.eye};
+        const std::uint32_t picture=ahead_ ? 0 : ++picture_, before=picture && pictures_.count(f.body) ? pictures_[f.body].first : ~0u; before_=before; if (picture) { auto& p=pictures_[f.body]; eye_=p.second; p={picture,f.eye}; auto& t=times_[f.body]; then_=t; t=now; }
         for (const Key& k:came_) embrace(k); came_.clear();
         const bool fold=steep_=folds(f.body);
         const double R=f.radius, eye=planet::length(f.eye);
@@ -1306,9 +1380,11 @@ public:
             s.u.turn[1][3]=sea || out.layered ? 0.f : fold ? 2.f : 1.f;      // with a sea the fourth number of a texel is the water, zero on land: read as open sky it made every shadow there black
             s.few=stride==1 && coarse>0 && step*(kGrid/kMesh)<coarse*pixel*away(n);
             const bool open=sea && step<30 && n.low<0;
-            put(s.u.misc,{float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
+            put(s.u.misc,{float(k.level ? young(n) : 0),sea && step>=30 ? 1.f : out.layered ? -1.f : 0.f,!out.air.airy ? .55f : .12f},n.own>0 ? 2.f : out.photo.valid() ? 1.f : 0.f);
             if (open) out.sea=true;
-            if (picture) { auto& m=const_cast<Node&>(n); if (m.shown!=picture) { m.parts=0; m.raised=n.draft && !fold && !drafts ? level(n,k,quarter) : 0; } m.parts|=quarter<0 ? 15 : 1<<quarter; m.shown=picture; const Vec up=planet::normalize(n.centre)*m.raised; const auto lift=f.toSceneAxis(up); for (int i=0;i<3;++i) s.u.offset[i]+=float((i==0 ? lift.x : i==1 ? lift.y : lift.z)/f.unit); m.fade=s.u.misc[0]; m.end=double(s.u.along[3])*f.unit; }
+            if (picture) { auto& m=const_cast<Node&>(n); const int part=quarter<0 ? 15 : 1<<quarter;
+                if (m.shown!=picture) { m.had=m.shown==before ? m.parts : 0; m.faded=m.fade; m.lifted=m.raised; m.parts=0; const double to=n.draft && !fold && !drafts ? level(n,k,quarter) : 0; m.raised=m.had && n.draft ? m.raised+(to-m.raised)*(1-std::exp((m.put-now)/.3)) : to; m.put=now; m.shown=picture; }
+                m.end=double(s.u.along[3])*f.unit; if (k.level && !fold && before!=~0u && (part & ~m.had)) { arrive(m,k,f.eye,R,pixel,before); s.u.misc[0]=float(young(m)); } m.had|=part; m.parts|=part; const Vec up=planet::normalize(n.centre)*m.raised; const auto lift=f.toSceneAxis(up); for (int i=0;i<3;++i) s.u.offset[i]+=float((i==0 ? lift.x : i==1 ? lift.y : lift.z)/f.unit); m.fade=s.u.misc[0]; }
             out.tiles.push_back(s);
         };
         // Where a tile is missing that was taken for hidden, its quarter of the mesh above stands in unless that is out of sight itself:
@@ -1451,7 +1527,7 @@ public:
     void casters(const Frame& f, double pixel, double reach, std::vector<Shown>& out) {
         out.clear(); pixel=std::max(pixel,2*std::tan(.31)/1440); const double R=f.radius;
         const auto show=[&](const Node& n, const Key& k, int quarter, bool rough) {
-            Shown s{&n,{},quarter,{n.centre,n.reach}}; s.u.misc[0]=float(k.level ? std::clamp(1-(now-n.born)/.45,0.0,1.0) : 0); s.few=stride==1 && coarse>0 && n.tile.side(R)/kMesh<coarse*pixel*std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
+            Shown s{&n,{},quarter,{n.centre,n.reach}}; s.u.misc[0]=float(k.level ? young(n) : 0); s.few=stride==1 && coarse>0 && n.tile.side(R)/kMesh<coarse*pixel*std::max(planet::length(n.centre-f.eye)-n.reach,0.0);
             s.low=rough; out.push_back(s);
         };
         const auto walk=[&](auto&& self, const Key& k) -> void {
@@ -1553,7 +1629,7 @@ public:
         const auto i=nodes.find(k); if (i==nodes.end() || (i->second.ready && !(i->second.draft && i->second.asked>=0))) return Way::Here;
         if (now-i->second.seen<=patience) return Way::Wanted; i->second.asked=-1; return Way::Gone;
     }
-    bool fading() const { return now-born_<.5; }
+    bool fading() const { return now-born_<kTurned; }
 
     /// within: how far the materials of the ground show, grains: how far single ones may, m; hidden: where something will cover it whole, half the picture's size, r.
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v, Macro& macro, double within, double grains, const Forest* forest, gfx::TextureHandle hidden={}) const {

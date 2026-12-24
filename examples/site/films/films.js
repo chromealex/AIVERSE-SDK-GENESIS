@@ -22,7 +22,7 @@ const PLACES = {
     told: 'Воды там по колено, суши нет, раз в час проходит волна высотой 1200 метров. Час на этой планете длится семь лет на Земле: так сильно дыра замедляет время.',
     ours: 'Высота волн и час между ними взяты из фильма. Идея научная: дыра стягивает воду в два горба, планета покачивается, и горбы ходят по ней. Остальное с наукой не сходится. Обычная волна не бывает выше 0,8 глубины под ней, а вал в 1200 метров по воде до колена шёл бы 4 километра в секунду. Здесь он идёт 440 километров в час, это выбрали мы. Дно у нас неровное: отмели по колено и ямы до 30 метров, а перед волной море отступает. Планета нарисована дальше от дыры, чем в фильме, и время на таком расстоянии почти не замедлено. Часы рядом с картинкой считают его для орбиты из фильма.',
     life: 'Горячие источники с цветными плёнками микробов на дне придумали мы, в фильме их нет. Своей жизни здесь не хватило бы времени: пока снаружи проходит 10 миллиардов лет, на планете из фильма проходит около 160 тысяч, а на Земле первым микробам понадобились сотни миллионов. К тому же дыра усиливает падающий к ней свет. По расчёту физиков, даже слабое фоновое излучение космоса нагрело бы такую планету почти до 900 градусов.',
-    facts: [['Волны', '1200 м', 'Одна проходит каждый час'], ['Волны из космоса', 'до 600 раз быстрее', 'И шире, чем на самом деле, иначе их не разглядеть. Внизу скорость настоящая'], ['Час здесь, в фильме', '7 лет на Земле', 'У нас орбита дальше, и время почти не отстаёт']], go: [['wave', 'К волне'], ['springs', 'Горячие источники'], ['sky', 'Гаргантюа в небе']] },
+    facts: [['Волны', 'до 1200 м', 'Примерно одна в час, большие реже'], ['Волны из космоса', 'до 600 раз быстрее', 'И шире, чем на самом деле, иначе их не разглядеть. Внизу скорость настоящая'], ['Час здесь, в фильме', '7 лет на Земле', 'У нас орбита дальше, и время почти не отстаёт']], go: [['wave', 'К волне'], ['springs', 'Горячие источники'], ['sky', 'Гаргантюа в небе']] },
   'film-mann': { name: 'Манн', sub: 'лёд и аммиак', line: 'Ледяной мир с атмосферой, которой нельзя дышать',
     told: 'Сутки длятся 67 холодных часов и ещё 67 холодных ночных, тяжесть 80 % земной. В атмосфере аммиак, облака замёрзли насквозь, а твёрдую поверхность доктор Манн выдумал.',
     ours: 'Сутки, тяжесть и холод взяты из фильма. Облака здесь замёрзли и лежат на горах, потому что висеть в небе лёд не может. Подо льдом пустота глубже километра, а на её дне рассол, который густеет от холода.',
@@ -39,7 +39,17 @@ const PLACES = {
     rights: 'Неофициальная работа поклонников, не связана с Lucasfilm и Disney.',
     told: 'Луч из чаши на её боку раскалывает планету. Слабое место одно: узкая траншея, а в её конце шахта, ведущая прямо к реактору.',
     ours: 'Модель сделана нами с нуля: поперечник взят из справочников по фильму, размеры траншей, чаши и надстроек выбраны на глаз. Ангары, тюрьма, колонна луча и другие помещения построены по мотивам фильма, а их размеры, расположение, туннель и зал реактора придуманы нами.',
-    facts: [['Поперечник', '160 км', 'Как у небольшого астероида'], ['Большая траншея', '1,4 км шириной', 'Идёт по всему экватору'], ['Узкая траншея', '75 м шириной', 'Такой летели истребители'], ['Чаша излучателя', '43 км', 'Отсюда бьёт луч'], ['Тяжесть внутри', 'как на Земле', 'Так в фильме. Сама станция притягивала бы к своей середине в 400 раз слабее']], go: [['hangar', 'В ангар'], ['dock', 'Большой ангар'], ['bay', 'Малый ангар'], ['shaft', 'Шахта'], ['prison', 'Тюрьма'], ['rubbish', 'Мусоросборник'], ['chasm', 'Мост через пропасть'], ['beam', 'Луч притяжения'], ['council', 'Зал совещаний'], ['reactor', 'Реактор'], ['out', 'Наружу'], ['trench', 'Большая траншея'], ['run', 'Узкая траншея'], ['dish', 'Чаша излучателя']] },
+    facts: [['Поперечник', '160 км', 'Как у небольшого астероида'], ['Большая траншея', '1,4 км шириной', 'Идёт по всему экватору'], ['Узкая траншея', '75 м шириной', 'По такой летели истребители'], ['Чаша излучателя', '43 км', 'Отсюда бьёт луч'], ['Тяжесть внутри', 'как на Земле', 'Так в фильме. Сама станция притягивала бы к своей середине в 400 раз слабее']], go: [['hangar', 'В ангар', 'Сюда луч притяжения посадил корабль героев.'], ['dock', 'Большой ангар', 'Истребители висят рядами в несколько ярусов, на палубе стоит челнок.'], ['bay', 'Малый ангар', 'Один истребитель на стойке, его готовят к вылету.'],
+      ['port', 'Шахта порта', 'Два метра у входа, дальше шире, и так до самого реактора.'], ['shaft', 'Шахта', 'Через такую пропасть герои перелетели на тросе.'], ['reactor', 'Реактор', 'Сердце станции. Взорвётся он, и не станет её всей.'], ['prison', 'Тюрьма', 'Здесь держали принцессу: ряды камер и пост охраны.'], ['rubbish', 'Мусоросборник', 'Сюда ведёт жёлоб из тюрьмы, а стены сходятся.'], ['chasm', 'Мост через пропасть', 'Мост без перил ведёт к колонне луча.'],
+      ['beam', 'Луч притяжения', 'Здесь отключили луч, и корабль смог улететь.'], ['council', 'Зал совещаний', 'Здесь командование решало судьбу планет.'], ['out', 'Наружу']],
+    inner: ['shaft', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'council', 'out'],      // buttons of these stand only while one is inside
+    // Places on the station itself: marks in the picture and buttons, as on the planets.
+    sights: [
+      { title: 'Чаша излучателя', text: 'Восемь лучей сходятся над чашей в один, и он раскалывает планету.', lat: 24.5, lon: 0, go: { lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 } },
+      { title: 'Большая траншея', text: 'Идёт по всему экватору. На её дне ворота ангаров, сюда станция затянула корабль героев.', lat: 0, lon: 50, go: { lat: 0, lon: 50, heading: 90, distance: 1900, tilt: 80 } },
+      { title: 'Узкая траншея', text: 'По такой истребители летели к порту, а пушки били по ним с краёв.', lat: 18, lon: 90, go: { lat: 24, lon: 90, heading: 0, distance: 170, tilt: 80 } },
+      { title: 'Выхлопной порт', text: 'Отверстие в два метра. Сюда попала торпеда, и шахта привела её к реактору.', lat: 26, lon: 90, go: { lat: 26, lon: 90, heading: 0, distance: 26, tilt: 38 } },
+      { title: 'Ангары', text: 'Ворота в дне большой траншеи. Отсюда можно пройти до самого реактора.', lat: 0, lon: 22, go: { lat: 0, lon: 22, heading: 90, distance: 900, tilt: 70 } }] },
   'film-yavin': { name: 'Явин', sub: 'красный гигант', line: 'Газовая планета, вокруг которой ходит «Звезда смерти»',
     told: 'Огромная красная планета без твёрдой поверхности. Боевая станция обходит её, чтобы увидеть четвёртую луну и выстрелить.',
     ours: 'Размер взят из справочников по фильму. Облака и ветры посчитаны, красный цвет задан по фильму.' },
@@ -149,7 +159,7 @@ window.GenesisFilms = async o => {
   });
   const find = id => worlds.find(w => w.id === id), film = w => FILM[w.film], title = w => T('Фильм «{n}», {y}', { n: T(film(w).name), y: film(w).year });
   function speak() {
-    for (const w of worlds) { const p = PLACES[w.id]; Object.assign(w, { title: T(p.name), sub: T(p.sub), line: T(p.line), type: T('Вымышленная система'), made: title(w), caption: `${title(w)}. ${T(p.rights || 'Место вымышлено, облик условный.')}`, notes: { heat: T('расчёт GENESIS'), size: '', mass: '', light: '' } }); }
+    for (const w of worlds) { const p = PLACES[w.id]; Object.assign(w, p.sights ? { highlights: p.sights } : {}, { title: T(p.name), sub: T(p.sub), line: T(p.line), type: T('Вымышленная система'), made: title(w), caption: `${title(w)}. ${T(p.rights || 'Место вымышлено, облик условный.')}`, notes: { heat: T('расчёт GENESIS'), size: '', mass: '', light: '' } }); }
   }
   speak(); if (T.onchange) T.onchange(speak);
 
@@ -182,9 +192,10 @@ window.GenesisFilms = async o => {
   const grow = () => { const v = green(); if (v) v.verdure(at.world.id, years).catch(e => console.warn(e)); };
   function buttons(w) {      // w: the world the page fills its places for; on the way to it `at` is still the one before
     if (w && w.id && (!at || w !== at.world)) return;
-    const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
+    const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; const inner = at.view.view || at.view; if (inner && inner.deck) inner.rooms = (k, lift) => { const g = go.find(q => q[0] === k), n = k === 'hangar' ? T('Ангар') : g ? T(g[1]) : ''; return lift ? T('Лифт: {n}', { n }) : n; };      // marks inside the station
+    let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
     for (const b of e.querySelectorAll('[data-film], .film-years')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
-    e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
+    e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button"${(PLACES[at.world.id].inner || []).includes(k) ? ' class="inner"' : ''} data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
   }
   // Pandora: its giant stands over longitude 0 for ever. Places: a glade in a wood on the other side, the shore from where the giant is seen a third of the way up.
   const GLOW = { lat: 23.999661, lon: -140.001054 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 118, heading: 95 }, ISLES = [14.7888, -40.1904];
@@ -211,14 +222,11 @@ window.GenesisFilms = async o => {
     // To the bed of a hollow, seven metres from the first of the springs of examples/planet/Shoals.h.
     if (k === 'springs') v.dive({ body: at.world.id, lat: 16.4 - 7 / 122300, lon: -9.2, depth: 27, heading: 0, look: -18 });
     // Over the clouds, and from far north: there the disc lies along the horizon, at the equator it would stand upright.
-    // Along the great trench low over its floor; along the narrow one between its walls; over the edge of the dish.
     // Into the station and through it (world/Deck.h): one movement of the camera each.
     // Over the glacier of Mann, down through its ice and to the brine (world/Rime.h).
     if (['glacier', 'clouds', 'hollow', 'brine', 'deep'].includes(k) || k === 'out' && at.world.id === 'film-mann') { if (world.glacier) world.glacier(k, at.world.id); return; }
-    if (['hangar', 'shaft', 'reactor', 'out', 'dock', 'bay', 'prison', 'rubbish', 'chasm', 'beam', 'council'].includes(k)) { if (world.deck) world.deck(k, at.world.id); return; }
-    if (k === 'trench') v.go({ lat: 0, lon: 50, heading: 90, distance: 1900, tilt: 80 });
-    if (k === 'run') v.go({ lat: 24, lon: 90, heading: 0, distance: 170, tilt: 80 });
-    if (k === 'dish') v.go({ lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 });
+    if (['hangar', 'shaft', 'reactor', 'out', 'dock', 'bay', 'prison', 'rubbish', 'chasm', 'beam', 'council', 'port'].includes(k)) {
+      if (world.deck) world.deck(k, at.world.id); const place = PLACES[at.world.id].go.find(g => g[0] === k); for (const b of at.spots.querySelectorAll('[data-i]')) b.setAttribute('aria-pressed', 'false'); if (o.say) o.say(place && place[2] ? T(place[2]) : ''); return; }
     // Pandora keeps one side to its giant. There the nights are lit by it, so the wood shines on the other side; and at every noon under the giant, when it covers the star.
     if (k === 'glow' || k === 'grove' || k === 'seeds' || k === 'giant' || k === 'isles') shone = v;
     if (k === 'glow' || k === 'grove') { v.sunOver(0, 25); if (k === 'glow') v.go({ ...GLOW, distance: 15.4, tilt: 84 }); else if (v.fauna) v.fauna.find('pandora.lantern', GLOW).then(h => { if (h && at && at.world.id === 'film-pandora') v.go({ lat: h.lat, lon: h.lon, distance: Math.max(h.distance, 11), tilt: h.tilt }); }); }
