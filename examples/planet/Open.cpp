@@ -89,7 +89,7 @@ std::unique_ptr<Surface> open(Maps m) {
     if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{});
         const auto stem=g.word("plants.canopy.stem"), flora=g.word("plants.canopy.flora");
         l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth,g.number("plants.canopy.agoMa",0),{l.gravityG,g.number("surfaceC",15),l.rainMm,l.pressurePa,stem,flora}); l.wood.glade=g.number("glade",0);
-        if (flourishes(g)) { settle(l.wood,herbs(g),{}); if (l.wood.own) l.leaf={l.wood.leaf[0],l.wood.leaf[1],l.wood.leaf[2]}; } }
+        if (flourishes(g)) { settle(l.wood,herbs(g),{},beneath(g)); if (l.wood.own && !beneath(g)) l.leaf={l.wood.leaf[0],l.wood.leaf[1],l.wood.leaf[2]}; } }
     l.herb=g.color("plants.ground.leafColor",l.leaf);
     Fields f;
     f.width=m.width;

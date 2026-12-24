@@ -26,6 +26,8 @@ GROVE=1 SEED=8 flora_check jungle-moon OUT.jpg 1600 900 16 # лес: OUT.jpg с 
 
 ## Как получается список
 
+`herbarium::blooming(Input, most)` даёт до пяти крупных ярких цветов той же планеты, лист `flora_check blooming`.
+
 `herbarium::make(Input, most)` берёт те же поля, что и `bestiary::Input`: планету `biome::Planet`, зерно, температуру звезды, плотность
 воздуха, цвета почвы, песка и зелени.
 
