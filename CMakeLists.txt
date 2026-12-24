@@ -435,6 +435,8 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_rivers tests/PlanetRivers.cpp)
     add_test(NAME planet_rivers COMMAND planet_rivers)
     # The time of the year: snow, leaves, ice of the sea, frost of Mars (examples/planet/Season.h, docs/seasons.md).
+    add_executable(planet_murk tests/PlanetMurk.cpp)
+    add_test(NAME planet_murk COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/murk.py" $<TARGET_FILE:planet_murk>)
     add_executable(planet_season tests/PlanetSeason.cpp)
     add_test(NAME planet_season COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/seasons.py" $<TARGET_FILE:planet_season>)
     # What falls from the sky of a planet, how fast and out of what cloud (examples/planet/Weather.h, docs/weather.md).
@@ -842,6 +844,10 @@ target_compile_options(world_tread PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffu
 target_link_options(world_tread PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections> $<$<PLATFORM_ID:Darwin>:-Wl,-dead_strip>)      # the baking of clips for a video card is not used here
 add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/world/fauna.json" "${CMAKE_SOURCE_DIR}/examples/world/animals"
          "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone")
+# Grass and flowers under feet and trunks: they lie down, rise again, and neither jump nor sink into the ground.
+add_executable(world_trample examples/world/trample_check.cpp)
+target_include_directories(world_trample PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_trample COMMAND world_trample)
 # Their tails rest, and swing now and then.
 add_executable(world_tail examples/world/tail_check.cpp)
 target_include_directories(world_tail PRIVATE "${CMAKE_SOURCE_DIR}")
