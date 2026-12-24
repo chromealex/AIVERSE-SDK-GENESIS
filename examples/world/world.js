@@ -1684,11 +1684,11 @@ function gestures(c, view) {
   c.addEventListener('pointermove', e => {
     const p = held.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; held.set(e.pointerId, [e.clientX, e.clientY]);
     if (held.size === 1) { if (e.buttons & 2 || e.shiftKey) view.turn(dx, dy); else view.pan(dx, dy); return; }
-    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { const r = c.getBoundingClientRect(); view.zoom(gap / d, ((a[0] + b[0]) / 2 - r.left) / r.width, ((a[1] + b[1]) / 2 - r.top) / r.height); const w = Math.atan2(Math.sin(angle - t), Math.cos(angle - t)), up = (a[1] + b[1]) / 2 - mid, turns = Math.abs(twist) > .15, tilts = Math.abs(rise) > 24; twist += w; rise += up;
+    const [a, b] = [...held.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), t = Math.atan2(b[1] - a[1], b[0] - a[0]); if (gap) { const r = c.getBoundingClientRect(); if (!(view.lead && view.lead(gap / d - 1, ((a[0] + b[0]) / 2 - r.left) / r.width, ((a[1] + b[1]) / 2 - r.top) / r.height, true))) view.zoom(gap / d, ((a[0] + b[0]) / 2 - r.left) / r.width, ((a[1] + b[1]) / 2 - r.top) / r.height); const w = Math.atan2(Math.sin(angle - t), Math.cos(angle - t)), up = (a[1] + b[1]) / 2 - mid, turns = Math.abs(twist) > .15, tilts = Math.abs(rise) > 24; twist += w; rise += up;
       if ((turns || tilts) && !view.state().orbit) view.turn(turns ? w * 200 : 0, tilts ? up : 0); }      // fingers that only close or open always turn a little too: that is no wish to turn
     gap = d; angle = t; mid = (a[1] + b[1]) / 2;
   });
-  c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(), k = e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .012 : .0016); view.captured ? view.wheel(k) : view.wheel(k, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }, { passive: false });
+  c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(), k = e.deltaY * (e.deltaMode ? .05 : e.ctrlKey ? .012 : .0016); if (view.lead && !view.captured && view.lead(k, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)) return; view.captured ? view.wheel(k) : view.wheel(k, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }, { passive: false });
   c.addEventListener('contextmenu', e => e.preventDefault());
   // Words over the picture: a press on one is a click, a drag or the wheel that begins on one belongs to the picture under it.
   view.over = el => {
