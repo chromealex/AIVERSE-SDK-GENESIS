@@ -15,3 +15,5 @@ Seen:
 - high700: no false spots; the far forest is darker in pages(1) than in pages(0).
 
 Frame times of this page were not measured: the run was stopped before its first numbers.
+
+Correction (24 December): in the shots on foot the walker was not standing. The script left its last step on, and the walker crept forward at about 4 cm/s. So the `drawn` values above zero on foot in `states.jsonl` (ground2, forest55, slab) say nothing about a standing frame. With the walker really still on the next page, ab425b0c, forest55 on foot has drawn 0 in all 240 frames (`page8/frame.jsonl`); ground2 and slab have not been repeated.
