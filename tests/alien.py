@@ -10,7 +10,7 @@ ALIEN = ROOT / "examples" / "site" / "alien"
 
 def main():
     text = (ALIEN / "alien.js").read_text(encoding="utf-8")
-    life = {planet: re.findall(r"\['([\w.:-]+)', '([^']+)'", part) for planet, part in re.findall(r"^  '(life-\w+)': (.*?\]\] \})", text, re.M | re.S)}
+    life = {planet: re.findall(r"\['([\w.:-]+)', '([^']+)'", part) for planet, part in re.findall(r"^  '(life-\w+)': (.*?\]\](?: \}|,\n))", text, re.M | re.S)}
     systems = json.loads((ALIEN / "systems.json").read_text(encoding="utf-8"))["systems"]
     homes = json.loads((ALIEN / "places.json").read_text(encoding="utf-8"))
     fauna = json.loads((ROOT / "examples/world/fauna.json").read_text(encoding="utf-8"))["planets"]
