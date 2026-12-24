@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: a boulder that stands out from a slope no longer melts away below. Each stone now knows how the ground lies round it on eight sides (`Stone::foot`), and its edge is soft only where it really goes into the ground; elsewhere it has a clear edge and an underside (`examples/world/StoneMesh.h` closes the models). On a slope stones settle deeper until they bear all round. Near the eye a boulder is four times finer, and so is its shadow; slopes in the shade get the light of the lit land around them. Test `planet_scree`.
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
 - World viewer: low beaches run into the sea without a step. The folds drawn between the measurements could cut the bed up to two metres down right at the water's edge (Paphos): a jagged rim instead of surf. Test `planet_ground`.
 - Site, Tatooine: the button of the canyon leads there again, the storm comes from any place and is thinner (`stormVeil` in a planet's numbers), so that rocks a kilometre away show in it; both suns of the sunset stand clear of the panel of time.
