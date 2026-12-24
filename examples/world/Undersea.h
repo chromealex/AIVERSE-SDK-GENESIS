@@ -6,6 +6,7 @@
 //   lamp     a searchlight on the bed, on wrecks and on whoever comes near, from the twilight down; its shadows, bounce and glow: Lamp.h
 //   life     SeaLife.h: corals, weeds, fish, whales; models of tools/blender/sea.py, moved here vertex by vertex
 //   silt     sand and mud that rise from the bed after a swimmer: Silt.h, SiltPass.h
+//   litter   what clouds the water: silt, algae, peat; Murk.h
 //   water    shafts of light under the waves, flakes that sink, bubbles of the plunge, sparks of living light in the dark
 //
 // The host brings files and tiles of the bed when asked, in any order and at any time, so the way under water never waits:
@@ -17,6 +18,7 @@
 // full size while under(), and the normal of the ground (body axes, n*.5+.5) in groundMarks; normals(true) says that it does.
 #include "Hide.h"
 #include "Lamp.h"
+#include "Murk.h"
 #include "Sea.h"
 #include "SeaLife.h"
 #include "SiltPass.h"
@@ -41,6 +43,8 @@ public:
     Stage stage;
     /// Beside a wreck the camera keeps the red of rust and the lamp has a wider face, as on a survey vessel.
     void survey(bool on) { survey_=on; }
+    /// What the water about the eye is like; the sea itself is told by its own model.
+    void murk(const Murk& m) { murk_=m; }
     /// The light of the lamp from surface to surface; off for comparison.
     void bounce(bool on) { bounce_=on; }
     const Lamp& lamp() const { return lantern_; }
@@ -112,7 +116,8 @@ public:
             const auto h=dev.createShader(s); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h; };
         life3d_=shader(vertex_,beast_,map+3,"sea life"); castShader_=shader(vertex_,"void main(){}\n",rows+1,"sea life shadow"); flake_=shader(flakeV_,flakeF_,map+1,"sea flakes");
         const std::string bubbleV=std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kBubbleVertex; bubble_=shader(bubbleV,light+kBubble,map+1,"sea bubbles");
-        if (!life3d_.valid() || !castShader_.valid() || !flake_.valid() || !bubble_.valid()) return false;
+        litter_=shader(std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kMurkVertex,light+kMurk,map+1,"sea litter");
+        if (!life3d_.valid() || !castShader_.valid() || !flake_.valid() || !bubble_.valid() || !litter_.valid()) return false;
         gfx::PipelineDesc p; p.shader=life3d_; p.stride=16; p.attrCount=4; p.cull=gfx::CullMode::None; p.label="sea life";
         for (std::uint32_t i=0;i<4;++i) p.attrs[i]={i,gfx::VertexFormat::UByte4,i*4};
         solid_=dev.createPipeline(p);
@@ -120,12 +125,13 @@ public:
         q=p; q.shader=castShader_; q.depthOnly=true; q.depthBiasConstant=2; q.depthBiasSlope=2.5f; cast_=dev.createPipeline(q);
         q={}; q.shader=flake_; q.indexType=gfx::IndexType::None; q.cull=gfx::CullMode::None; q.blend=gfx::BlendMode::Additive; q.depthWrite=false; q.label="sea flakes"; flakes_=dev.createPipeline(q);
         q.shader=bubble_; q.blend=gfx::BlendMode::Premultiplied; q.label="sea bubbles"; bubbles_=dev.createPipeline(q);
+        q.shader=litter_; q.label="sea litter"; litters_=dev.createPipeline(q);
         const std::vector<gfx::PixelFormat> scene{gfx::PixelFormat::RGBA8};
         const bool ok=eyePass_.init(dev,"sea eye",{std::string(kBlock)+"layout(location=0) out vec4 o; in vec2 vUv; void main(){ vec2 c=vUv-.5; o=vec4(lGain.rgb*(1.-.45*dot(c,c)*lMisc.w),1.); }\n",0,4,scene,gfx::BlendMode::Multiply}) &&
             lantern_.init(dev,light,map+1,map,phone_) && siltPass_.init(dev,light,slots,phone_) && lampPass_.init(dev,"sea lamp",{light+"uniform highp sampler2D tex"+std::to_string(rows)+",tex"+std::to_string(map+1)+";\n#define LAMP_GI tex"+std::to_string(rows)+"\n#define LAMP_GLOW tex"+std::to_string(map+1)+(phone_ ? "\n#define FILL .05\n" : "\n#define FILL .02\n#define LOOKS 10\n")+Lamp::kGather+(phone_ ? kNoCorners : kCorners)+kLamp,map+2,blocks,scene,gfx::BlendMode::Additive,false,false,false,true}) &&
             raysPass_.init(dev,"sea rays",{optics+"in vec2 vUv; void main(){ o=vec4(vec3(seaCaustic((vUv*2.-1.)*RAYS,7.,.22)*.25),1.); }\n",slots,4,scene});
         if (!ok) error_=siltPass_.error()+eyePass_.error()+lantern_.error()+lampPass_.error()+raysPass_.error();
-        return ok && solid_.valid() && clear_.valid() && cast_.valid() && flakes_.valid() && bubbles_.valid();
+        return ok && solid_.valid() && clear_.valid() && cast_.valid() && flakes_.valid() && bubbles_.valid() && litters_.valid();
     }
     const std::string& error() const { return error_; }
 
@@ -143,7 +149,8 @@ public:
         if (sea_.model().locked) v.solarHigh=std::asin(std::clamp(planet::dot(planet::normalize(f.eye),f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z)),-1.,1.))*180/planet::kPi;
         v.pixels=f.height/(2*double(lens.wide[1])); shed(dev,v.bed>-1.2 && high>0 ? 0 : phone_ ? 60e6 : 160e6,30);         // over dry land nobody waits for them
         if (v.bed<-1.2 && high<kNearSea*std::min(1.,-v.bed/40+.1)) { load(v,high<150); v.sst=surfaceC(planet::normalize(f.eye)); }
-        if (!sea_.under() || !sea_.shown()) { air_=-1; above_=true; return; }
+        // An eye that has come up gets used to the day again; at the skin of the water its lower half looks on through the same white (Waterline.h).
+        if (!sea_.under() || !sea_.shown()) { if (planet::length(white_)>0) white_=white_+(Vec{1,1,1}-white_)*(1-std::exp(-f.dt/.45)); air_=-1; above_=true; return; }
         if (!was) { life_.enter(); if (above_ && !instant_ && high>-1.5) { air_=0; entered_=f.eye; } }
         above_=false;
         shown_=true;
@@ -189,6 +196,7 @@ public:
         if (lots_) { dev.setPipeline(solid_); draw(dev,u_,&f,Solid); dev.setPipeline(clear_); draw(dev,u_,&f,Clear); }
         siltPass_.draw(dev);
         dev.setPipeline(flakes_); sea_.bind(dev,f); lantern_.bind(dev); dev.setTexture(sea_.textures(),none_); dev.setUniforms(3,&u_,sizeof(u_)); dev.draw(phone_ ? 600*6 : 3200*6);
+        if (u_.litter.w>0) { dev.setPipeline(litters_); dev.draw((phone_ ? 4500 : 28000)*6); }
         if (air_>=0) { dev.setPipeline(bubbles_); dev.draw(phone_ ? 1800*6 : 7000*6); }
     }
     int host() const override { return body_; }
@@ -198,6 +206,8 @@ public:
         return std::min(all ? .3+.7*have/all : 1.,shown_ ? .4+.6*life_.ready() : 1.);
     }
     bool under() const { return shown_; }
+    /// What the eye calls white, as a gain on the picture.
+    Vec white() const { return planet::length(white_)>0 ? white_ : Vec{1,1,1}; }
 
     // For whoever is drawn in this light after it (Vents.h): Sea::optics() with lampOn, dayAt, lit, seen and the block U3 of kBlock.
     std::string optics() const { const auto n=std::to_string(sea_.textures()); return sea_.optics()+kBlock+"uniform sampler2D tex"+n+";\n#define SKIN tex"+n+"\n"+kLit; }
@@ -234,8 +244,8 @@ public:
     void shutdown(gfx::Device& dev) override {
         for (auto& [f,m]:models_) free(dev,m);
         models_.clear(); lantern_.shutdown(dev); siltPass_.shutdown(dev); drop(dev,places_); drop(dev,rays_); drop(dev,none_);
-        for (auto* p:{&solid_,&clear_,&cast_,&flakes_,&bubbles_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
-        for (auto* s:{&life3d_,&castShader_,&flake_,&bubble_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
+        for (auto* p:{&solid_,&clear_,&cast_,&flakes_,&bubbles_,&litters_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; }
+        for (auto* s:{&life3d_,&castShader_,&flake_,&bubble_,&litter_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
         for (auto* p:{&eyePass_,&lampPass_,&raysPass_}) p->shutdown(dev);
     }
 
@@ -243,7 +253,7 @@ private:
     static constexpr int kRow=256, kRows=16, kRays=128;             // places of 4096 bodies; the sheet of rays
     static constexpr double kNearSea=2500;                          // from here down the models come in, one by one
     struct Model { enum State { Asked, Ready, Lost } state=Asked; LifeShape shape; gfx::BufferHandle vertices[4], indices[4]; std::uint32_t count[4]{}; gfx::TextureHandle skin, relief; float deep=0; double used=0, bytes=0; };
-    struct Block { float clip[16]; float4 unit, body, form, main, second, flow, lamp, aim, gain, misc, air, up, tint, hide; };
+    struct Block { float clip[16]; float4 unit, body, form, main, second, flow, lamp, aim, gain, misc, air, up, tint, hide, murk, litter; };
     Sea& sea_; bool phone_; Silt silt_; SiltPass siltPass_; Solids near_; Vec nearAt_{}; double nearAge_=1e9; bool instant_=false, normals_=false, shown_=false, close_=false, above_=false;
     SeaLife life_;
     int body_=-1, sstWidth_=0;
@@ -255,7 +265,7 @@ private:
     std::vector<float> rows_; std::vector<int> first_;
     Block u_{}; Vec white_{}, entered_{}, stirred_{}; std::size_t fish_=0;
     gfx::TextureHandle places_, rays_, none_;
-    gfx::ShaderHandle life3d_, castShader_, flake_, bubble_; gfx::PipelineHandle solid_, clear_, cast_, flakes_, bubbles_;
+    gfx::ShaderHandle life3d_, castShader_, flake_, bubble_, litter_; gfx::PipelineHandle solid_, clear_, cast_, flakes_, bubbles_, litters_; Murk murk_;
     Program eyePass_, lampPass_, raysPass_; Lamp lantern_;
     std::string error_, vertex_, beast_, flakeV_, flakeF_;
 
@@ -326,6 +336,8 @@ private:
         u.lamp=pack(at,lamp_); u.aim=pack(planet::normalize(look*std::max(ahead_,3.)-at),dark_);
         u.gain=pack(white_,rayShare_); u.up=pack(up,z); { const Vec q=entered_-f.eye; u.air={float(q.x),float(q.y),float(q.z),float(air_)}; } u.misc={2*lens.wide[1]/float(f.height),float(sight_),normals_ ? 1.f : 0.f,1};
         // Where the flakes stand: they stay behind as the eye moves.
+        const Vec box=f.eye*(1/kMurkBox); u.litter={float(box.x-std::floor(box.x)),float(box.y-std::floor(box.y)),float(box.z-std::floor(box.z)),float(murk_.dense())};
+        u.murk={float(murk_.sight),float(murk_.silt),float(murk_.algae),float(murk_.peat)};
         const Vec q=f.eye*(1/kFlakes); u.second={float(q.x-std::floor(q.x)),float(q.y-std::floor(q.y)),float(q.z-std::floor(q.z)),float(f.width)/float(f.height)};
     }
     double bedHeight(Vec d) const { return stage.bed ? stage.bed(d)-sea_.model().level : sea_.bed(d*sea_.model().radius); }
@@ -386,7 +398,7 @@ private:
 
     // Places are metres from the eye in the body's axes, as in Sea.h.
     static constexpr const char* kBlock=R"(
-layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFlow,lLamp,lAim,lGain,lMisc,lAir,lUp,lTint,lHide; };
+layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFlow,lLamp,lAim,lGain,lMisc,lAir,lUp,lTint,lHide,lMurk,lLitter; };
 // unit: metres, squeezed far things, seconds, first row; body: half size, length, motion, stroke; form.w: seen through; main.w: painted here; second.w: depth of the skin's relief in half sizes;
 // second of a full picture: where the flakes stand, shape of the picture; flow.w: surge; lamp.w: its light; aim.w: dark; gain.w: rays; misc.x: a pixel at one metre, y: sight, z: normals; air: where the eye came through the surface, from the eye; w: seconds since; up.w: water over the eye; tint: what the camera gives back of each colour, one over the square of the lamp's half way; hide: what covers the body, its size in metres, how strong: Hide.h
 #define RAYS 20.
