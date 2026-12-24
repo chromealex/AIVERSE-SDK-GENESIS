@@ -63,7 +63,7 @@ int main() {
     const Vec eye=direction(0,62)*(R-900), north{0,1,0}; must(s.nearest(0,eye,0)>50 && s.nearest(0,eye,0)<=spec.half,"nearest wall");
     const double hit=s.solidHit(0,eye,north,1e5); must(hit>spec.half-190 && hit<spec.half+1,"the wall is solid"); must(s.solidHit(0,direction(40,200)*(R+5000),direction(40,200),1e5)<0,"nothing above");
     // Down on a roof: the ray ends where heightAt() says.
-    int roofs=0; for (int i=0;i<4000 && roofs<50;++i) { const Vec d=direction(-40+i*.0021,150+i*.0013); const double h=s.heightAt(d); if (h<5) continue; ++roofs; const double t=s.solidHit(0,d*(R+h+30),d*-1,1e3); must(std::fabs(t-30)<.5,"a roof under the eye"); }
+    int roofs=0; for (int i=0;i<4000 && roofs<50;++i) { const Vec d=direction(-40+i*.0021,150+i*.0013); const double h=s.heightAt(d); if (h<5) continue; ++roofs; const double t=s.solidHit(0,d*(R+h+30),d*-1,1e3); double low=h, high=h; for (int k=0;k<8;++k) { const double q=s.heightAt(normalize(d+direction(k*45-180,k*77)*(.06/R))); low=std::min(low,q); high=std::max(high,q); } must(t>30+h-high-.05 && t<30+h-low+.05,"a roof under the eye"); }      // in a groove the ray stops at its edge
     must(roofs==50,"roofs");
     flights(s);
     std::printf("towers up to %.0f m, trenches %.0f and %.0f m, dish %.0f m\n",top,-trench,-run,-dish);

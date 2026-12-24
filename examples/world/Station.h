@@ -34,7 +34,7 @@ struct StationSpec {
 class Station final : public Layer {
 public:
     static constexpr double kBand=3200;
-    static constexpr int kLevels=5;                                                     // of blocks, each four times smaller than the one before
+    static constexpr int kLevels=6, kFine=7;                                             // of blocks, each four times smaller than the one before; the last one, plates as high as a finger, is only seen
     static double cell(int level) { return 800/std::pow(4.,level); }
 
     /// sun: puts the maps of the sun into their slot, bindSun() of Shade.h.
@@ -149,6 +149,7 @@ public:
         Uniforms u{}; for (int i=0;i<3;++i) { const auto q=f.toSceneAxis(poles[i]); u.cut[i]={q.x,q.y,q.z,float(planet::dot(f.eye,poles[i]))}; }
         u.gap={float(spec_.half),float(spec_.narrow),float(R*std::sin(foot_)),float(spec_.low)}; u.look={float(2*std::tan(double(f.camera.fovY)*.5)/f.height),float(f.seconds-std::floor(f.seconds/3600)*3600),float(R),0};
         for (int i=0;i<4;++i) { const double foot=i<3 ? top_[0]-spec_.deep : top_[1]-spec_.low; const Vec at=bays_[i]*foot-f.eye; const auto x=f.toSceneAxis(planet::normalize(at)); const double l=planet::length(at); u.bay[i]={float(x.x*l),float(x.y*l),float(x.z*l),planet::dot(f.eye,bays_[i])<foot+.5 ? 1.f : 0.f}; u.door[i]={float(spec_.bays[i].wide),float(spec_.bays[i].high),float(clearing(i)),0}; }      // 1: seen from the hangar, through the opening
+        { const Vec at=hole()-f.eye; const auto x=f.toSceneAxis(planet::normalize(at)); const double l=planet::length(at); u.door[3]={float(x.x*l),float(x.y*l),float(x.z*l),float(clearing(3))}; }
         for (int s=0;s<kSheets;++s) {
             if (r>R*1.5 && (s==kWall2 || s==kWall2b || s==kFloor2)) { if (R/r*f.height<200) continue; }
             const Form g=form(s); const Vec k=poles[g.axis]; const Vec x0=planet::normalize(planet::cross(std::fabs(k.y)>.9 ? Vec{0,0,1} : Vec{0,1,0},k)), e0=planet::cross(k,x0);
@@ -174,13 +175,13 @@ public:
     }
     void shadow(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || parts_.empty()) return;
-        for (int l=0;l<kLevels;++l) if (cell(l)>f.column.texel*4) for (auto& p:parts_) crowd(dev,p,l,cast_,f.sunClip,nullptr);
+        for (int l=0;l<(phone_ ? kLevels : kFine);++l) if (cell(l)>f.column.texel*4) for (auto& p:parts_) crowd(dev,p,l,cast_,f.sunClip,nullptr);
         if (f.column.texel<6) towers(dev,gunsCast_,f.sunClip,nullptr);
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const Air* a=f.body==body_ ? air_(body_) : nullptr; if (!a || !a->sheets || parts_.empty() ) return;
         const auto clip=f.camera.proj(float(f.width)/float(f.height),dev.info().clipDepthZeroToOne)*f.camera.view();
-        for (int l=0;l<kLevels;++l) for (auto& p:parts_) crowd(dev,p,l,blocks_,clip,a);
+        for (int l=0;l<(phone_ ? kLevels : kFine);++l) for (auto& p:parts_) crowd(dev,p,l,blocks_,clip,a);
         towers(dev,guns_,clip,a);
         dev.setPipeline(sheet_); sun_(); a->bind(dev,4); dev.setVertexBuffer(mesh_,0); dev.setIndexBuffer(order_);
         for (auto& p:parts_) { std::copy(clip.m,clip.m+16,p.u.clip); dev.setUniforms(0,&p.u,sizeof p.u); dev.drawIndexed(count_); }
@@ -233,18 +234,26 @@ private:
     static std::uint32_t mix(std::uint32_t h) { h^=h>>16; h*=0x7feb352du; h^=h>>15; h*=0x846ca68bu; return h^(h>>16); }
     static std::uint32_t seed(int s, int level, int column, int band, int i, int j) { return mix(mix(std::uint32_t(column)*73856093u^std::uint32_t(band+4096)*19349663u^std::uint32_t(s*8+level)*83492791u)+std::uint32_t(i)*2654435761u+std::uint32_t(j)*40503u); }
     struct Block { double a, b, wide, long_, high; };                                  // middle in the square, half sizes, height; metres
+    /// How likely something stands on a square of a level: small ones gather in some squares of the next larger kind and leave others smooth.
+    static double busy(int s, int level, int column, int band, int i, int j) {
+        if (level<2) return s>=kFloor && s<=kWall2b && s!=kWall && s!=kWallb ? .88 : .72;
+        if (level<4) return .92;
+        return mix(seed(s,level-1,column,band,i>>2,j>>2)+7*0x9e3779b9u)>>16<29491 ? .12 : .85;
+    }
     /// False: nothing stands on that square. The edges of the four larger kinds lie on quarters of the square, which are squares of the next kind: a small one
     /// is on a roof or beside it, never over its edge.
-    static bool block(std::uint32_t h, double c, int level, int s, Block& out) {
+    static bool block(std::uint32_t h, double c, int level, int s, double busy, Block& out) {
         const auto part=[&](int k) { return double(mix(h+std::uint32_t(k)*0x9e3779b9u)>>16)/65536; };
-        const bool thin=s>=kFloor2 && s<=kWall2b, wall=thin && s!=kFloor2; if (part(0)>(thin || s==kFloor ? .88 : .72)) return false;
-        double a0=std::floor(part(1)*3)*.25, a1=1-std::floor(part(2)*3)*.25, b0=std::floor(part(5)*3)*.25, b1=1-std::floor(part(6)*3)*.25; const double kind=part(4), t=part(3);
+        const bool thin=s>=kFloor2 && s<=kWall2b, wall=thin && s!=kFloor2; if (part(0)>busy) return false;
+        const auto cut=[&](int k) { const double q=part(k); return level<2 ? std::floor(q*3)*.25 : std::floor(q*q*3)*.25; };      // larger ones are cut more, smaller ones lie side by side with a groove between
+        double a0=cut(1), a1=1-cut(2), b0=cut(5), b1=1-cut(6); const double kind=part(4), t=part(3), u=t*t*t;
         if (a1<=a0) a1=a0+.25;
         if (b1<=b0) b1=b0+.25;
         if (wall && level==2) { if (kind<.45) { b0=0; b1=1; a1=a0+.25; } else if (kind<.6) { a0=0; a1=1; b1=b0+.25; } }                    // pillars and ledges
-        if (level==kLevels-1) { a0=.08+a0*.8; a1=.08+a1*.8; b0=.08+b0*.8; b1=.08+b1*.8; }
+        else if (level>=3) { if (kind<.16) { b0=0; b1=1; a1=a0+.25; } else if (kind<.32) { a0=0; a1=1; b1=b0+.25; } }                          // pipes and rails
+        if (level==kFine-1) { a0=.08+a0*.8; a1=.08+a1*.8; b0=.08+b0*.8; b1=.08+b1*.8; }
         out.wide=c*((a1-a0)*.5-.015); out.long_=c*((b1-b0)*.5-.015); out.a=c*(a0+a1)*.5; out.b=c*(b0+b1)*.5;
-        out.high=c*(level==0 ? .012+.05*t*t : level==1 ? .03+.17*t*t : (.05+.30*t*t)*(thin && !wall && level==3 ? 1.8 : 1)); if (!thin && level && kind>.985) out.high+=c*.3;
+        out.high=c*(level==0 ? .012+.05*t*t : level==1 ? .015+.03*t+.13*u*u : (level<4 ? .03+.05*t+.24*u*u : level<6 ? .05+.16*t+.45*u : .03+.10*t+.20*u)*(thin && !wall && level==3 ? 1.8 : 1)); if (!thin && level && level<5 && kind>.985) out.high+=c*.3;
         if (thin) out.high=std::min(out.high,wall ? (level==2 ? 6. : 3.) : level==2 ? 4.5 : 9.); else if (s!=kArmour && s!=kFloor && s!=kBowl) out.high=std::min(out.high,60.);
         return true;
     }
@@ -276,7 +285,7 @@ private:
                 const int i1=int(std::floor((here+wide)/c)); if (i1-(here-wide)/c>64) continue;
                 for (int ii=int(std::floor((here-wide)/c));ii<=i1;++ii) {
                     int column=int(std::floor(double(ii)/per)); const int i=ii-column*per; const int N=int(n); column=((column%N)+N)%N;
-                    Block q; if (!block(seed(s,l,column,j,i,m),c,l,s,q)) continue;
+                    Block q; if (!block(seed(s,l,column,j,i,m),c,l,s,busy(s,l,column,j,i,m),q)) continue;
                     if (std::fabs(ii*c+q.a-here)>(best*1.02+q.wide+1)*one || std::fabs(jj*c+q.b-b)>best*1.02+q.long_+1) continue;
                     const double u=i*c+q.a, v=m*c+q.b, bq=j*kBand+v; Vec p,ta,tb,n_; lay(s,g,bq,(column*kBand+u)/whole*2*planet::kPi,p,ta,tb,n_); const Vec d=eye-p;
                     if (const double x_=std::fabs(planet::dot(d,ta))-q.wide, y_=std::fabs(planet::dot(d,tb))-q.long_;x_>best || y_>best) continue;
@@ -291,7 +300,7 @@ private:
         double high[kLevels]{}, more[kLevels]{}; const double whole=squares(s,j)*kBand, u0=u, v0=v; bool any=false;
         for (int l=level;l>=0;--l) {
             const double c=cell(l); if (c>2*spec_.narrow && s>=kFloor2 && s<=kWall2b) continue;
-            const int i=int(std::floor(u/c)), m=int(std::floor(v/c)); Block q; if (!block(seed(s,l,column,j,i,m),c,l,s,q) || std::fabs(u-i*c-q.a)>q.wide || std::fabs(v-m*c-q.b)>q.long_) continue;
+            const int i=int(std::floor(u/c)), m=int(std::floor(v/c)); Block q; if (!block(seed(s,l,column,j,i,m),c,l,s,busy(s,l,column,j,i,m),q) || std::fabs(u-i*c-q.a)>q.wide || std::fabs(v-m*c-q.b)>q.long_) continue;
             Vec p,ta,tb,n; const double a=i*c+q.a, b=m*c+q.b; lay(s,g,j*kBand+b,(column*kBand+a)/whole*2*planet::kPi,p,ta,tb,n); if (!stands(s,p*(1/planet::length(p)),j*kBand+b,q,g)) continue;
             any=true; high[l]=q.high; more[l]=((u0-a)*(u0-a)+(g.ball ? (v0-b)*(v0-b) : 0))/(2*spec_.radius); u=a; v=b;
         }
@@ -319,12 +328,17 @@ private:
     }
     /// No block stands so near to an opening, metres from the middle of its sill.
     double clearing(int i) const { return i<3 ? std::hypot(spec_.bays[i].wide,spec_.bays[i].high)+43 : 15; }
+    static constexpr double kRimmed=2.3;            // small parts come up to the rim of the port
+    /// Middle of the round hole: its lowest point is the place of the opening.
+    Vec hole() const { const Vec n=bays_[3]; return n*(top_[1]-spec_.low)+planet::normalize(Vec{0,1,0}-n*n.y); }
     /// No block hangs over an edge.
     bool stands(int s, Vec up, double b, const Block& q, const Form& g) const {
         const double R=spec_.radius, w=std::hypot(q.wide,q.long_); if (b-q.long_<g.lo || b+q.long_>g.hi) return false;
         if (s==kArmour) return std::fabs(up.y)*R>spec_.half+w*2 && std::fabs(planet::dot(up,run_))*R>spec_.narrow+w*2 && planet::dot(up,dish_)*R<R*std::sin(foot_)-w*2;
         if (s==kFloor) { const double r=top_[0]-spec_.deep; const Vec at=up*(r/std::max(std::hypot(up.x,up.z),1e-3)); for (int i=0;i<3;++i) if (planet::length(at-bays_[i]*r)<=clearing(i)+w*2) return false; return true; }
-        if (s==kFloor2) { const double r=top_[1]-spec_.low; const Vec at=up*(r/std::max(std::sqrt(1-std::min(planet::dot(up,run_)*planet::dot(up,run_),1.)),1e-3)); if (planet::length(at-bays_[3]*r)<=clearing(3)+w*2) return false; }
+        if (s==kFloor2) { const double r=top_[1]-spec_.low; const Vec at=up*(r/std::max(std::sqrt(1-std::min(planet::dot(up,run_)*planet::dot(up,run_),1.)),1e-3)); if (planet::length(at-hole())<=(w<2.4 ? kRimmed+w : clearing(3)+w*2)) return false; }
+        // Nothing on the upper hand of the walls beside the port: its shadow would lie across the opening.
+        if ((s==kWall2 || s==kWall2b) && b-q.long_<12 && planet::length(up*(R-b)-bays_[3]*(top_[1]-spec_.low))<130) return false;
         if (s>=kFloor2 && s<=kWall2b) return std::fabs(up.y)*R>spec_.half+w*2;
         return true;
     }
@@ -334,7 +348,7 @@ private:
     static double length3(double a, double b) { return std::hypot(a,b); }
     /// Blocks of one size round the eye.
     void crowd(gfx::Device& dev, Part& p, int level, gfx::PipelineHandle pipe, const aiverse::render::mat4& clip, const Air* air) {
-        const double c=cell(level); const int n=phone_ ? 20 : 34; const double reach=c*(n-1);
+        const double c=cell(level); const int n=phone_ ? 20 : level==4 || level==5 ? 48 : 34; const double reach=c*(n-1);
         if (p.off>reach || p.sheet>=kRim || (p.sheet>=kFloor2 && p.sheet<=kWall2b && c>2*spec_.narrow)) return;
         dev.setPipeline(pipe); if (air) { sun_(); air->bind(dev,4); } dev.setVertexBuffer(box_,0); dev.setIndexBuffer(boxOrder_);
         std::copy(clip.m,clip.m+16,p.u.clip); p.u.box={float(c),float(n),float(level),float(reach)}; dev.setUniforms(0,&p.u,sizeof p.u); dev.drawIndexed(30,0,0,std::uint32_t(4*n*n));
@@ -386,24 +400,27 @@ vec4 B; int band;
 bool one(int s,int lev,float c,ivec2 at,out vec3 q,out vec2 m,out uint h){
   float per=3200./c; int row=at.y-int(floor(float(at.y)/per))*int(per), I=int(floor(float(at.x)/per)), column=int(mod(float(I)+B.z,B.w)+.5), col=at.x-I*int(per); if(column>=int(B.w+.5)) column=0;
   h=sMix(sMix(uint(column)*73856093u^uint(band+4096)*19349663u^uint(s*8+lev)*83492791u)+uint(col)*2654435761u+uint(row)*40503u);
-  bool thin=s>=4&&s<=6, wall=thin&&s!=4; q=vec3(0.); m=vec2(0.); if(sPart(h,0)>(thin||s==1?.88:.72)) return false;
-  float a0=floor(sPart(h,1)*3.)*.25, a1=1.-floor(sPart(h,2)*3.)*.25, b0=floor(sPart(h,5)*3.)*.25, b1=1.-floor(sPart(h,6)*3.)*.25, kind=sPart(h,4), t=sPart(h,3);
+  bool thin=s>=4&&s<=6, wall=thin&&s!=4; q=vec3(0.); m=vec2(0.);
+  float busy=lev<2?(thin||s==1?.88:.72):.92; if(lev>=4){ uint g=sMix(sMix(uint(column)*73856093u^uint(band+4096)*19349663u^uint(s*8+lev-1)*83492791u)+uint(col>>2)*2654435761u+uint(row>>2)*40503u); busy=sPart(g,7)<.45?.12:.85; } if(sPart(h,0)>busy) return false;
+  vec4 cut=vec4(sPart(h,1),sPart(h,2),sPart(h,5),sPart(h,6)); cut=floor((lev<2?cut:cut*cut)*3.)*.25; float a0=cut.x, a1=1.-cut.y, b0=cut.z, b1=1.-cut.w, kind=sPart(h,4), t=sPart(h,3), u=t*t*t;
   if(a1<=a0) a1=a0+.25; if(b1<=b0) b1=b0+.25;
   if(wall&&lev==2){ if(kind<.45){ b0=0.; b1=1.; a1=a0+.25; } else if(kind<.6){ a0=0.; a1=1.; b1=b0+.25; } }
-  if(lev==4){ a0=.08+a0*.8; a1=.08+a1*.8; b0=.08+b0*.8; b1=.08+b1*.8; }
-  q=vec3(vec2(a1-a0,b1-b0)*.5-.015,lev==0?.012+.05*t*t:lev==1?.03+.17*t*t:(.05+.30*t*t)*(s==4&&lev==3?1.8:1.))*c; if(!thin&&lev>0&&kind>.985) q.z+=c*.3; if(thin) q.z=min(q.z,wall?(lev==2?6.:3.):lev==2?4.5:9.); else if(s!=0&&s!=1&&s!=8) q.z=min(q.z,60.);
+  else if(lev>=3){ if(kind<.16){ b0=0.; b1=1.; a1=a0+.25; } else if(kind<.32){ a0=0.; a1=1.; b1=b0+.25; } }
+  if(lev==6){ a0=.08+a0*.8; a1=.08+a1*.8; b0=.08+b0*.8; b1=.08+b1*.8; }
+  q=vec3(vec2(a1-a0,b1-b0)*.5-.015,lev==0?.012+.05*t*t:lev==1?.015+.03*t+.13*u*u:(lev<4?.03+.05*t+.24*u*u:lev<6?.05+.16*t+.45*u:.03+.10*t+.20*u)*(s==4&&lev==3?1.8:1.))*c; if(!thin&&lev>0&&lev<5&&kind>.985) q.z+=c*.3; if(thin) q.z=min(q.z,wall?(lev==2?6.:3.):lev==2?4.5:9.); else if(s!=0&&s!=1&&s!=8) q.z=min(q.z,60.);
   m=vec2((float(at.x)+(a0+a1)*.5)*c-B.y,(float(at.y)+(b0+b1)*.5)*c-sBand.x); if(m.y-q.y<sSpan.x||m.y+q.y>sSpan.y) return false; return true; }
-bool stands(int s,vec3 p,vec3 q){ float wide=length(q.xy)*2.; if(s==1) for(int i=0;i<3;i++) if(length(p-sBay[i].xyz)<sDoor[i].z+wide) return false;
-  if(s==4&&length(p-sBay[3].xyz)<sDoor[3].z+wide) return false;
+bool stands(int s,vec3 p,vec3 q,float b){ float wide=length(q.xy)*2.; if(s==1) for(int i=0;i<3;i++) if(length(p-sBay[i].xyz)<sDoor[i].z+wide) return false;
+  if(s==4&&length(p-sDoor[3].xyz)<(wide<4.8?2.3+wide*.5:sDoor[3].w+wide)) return false;
+  if((s==5||s==6)&&b-q.y-sSpan.x<12.&&length(p-sBay[3].xyz)<130.) return false;
   if(s==0&&(abs(dot(p,sCut[0].xyz)+sCut[0].w)<sGap.x+wide||abs(dot(p,sCut[1].xyz)+sCut[1].w)<sGap.y+wide||dot(p,sCut[2].xyz)+sCut[2].w>sGap.z-wide)) return false;
   return !(s>=4&&s<=6&&abs(dot(p,sCut[0].xyz)+sCut[0].w)<sGap.x+wide); }
 vec3 block(out vec3 n,out vec3 ta,out vec3 tb,out vec4 at){
   n=ta=tb=vec3(0.,1.,0.); at=vec4(0.); vec3 none=vec3(0.,0.,1e9); int w=int(sBox.y)*2, lev=int(sBox.z+.5), s=int(sBand.w+.5); float c=sBox.x;
   int j=int(floor(sBand.x/c))+gl_InstanceID/w-w/2, J=int(floor(float(j)*c/3200.)), of; band=J+int(sBand.y+(sBand.y<0.?-.5:.5)); of=band-int(sBand.z+(sBand.z<0.?-.5:.5)); if(of<0||of>=80) return none;
   B=sBands[of]; if(B.w<1.) return none; vec3 q; vec2 m; uint h; if(!one(s,lev,c,ivec2(int(floor(B.y/c))+gl_InstanceID%w-w/2,j),q,m,h)||abs(m.x)>3.*B.x) return none;
-  vec3 up,p=sheet(m.y,m.x/B.x,ta,tb,up); float d=length(p), grow=1.-smoothstep(.7,.98,d/sBox.w), base=0.; if(grow<=0.||!stands(s,p,q)) return none;
-  vec2 o=m; for(int l=lev-1;l>=(s>=4&&s<=6?2:0);l--){ float k=800./pow(4.,float(l)); vec3 Q; vec2 M; uint H; if(one(s,l,k,ivec2(floor((o+vec2(B.y,sBand.x))/k)),Q,M,H)&&abs(o.x-M.x)<=Q.x&&abs(o.y-M.y)<=Q.y&&stands(s,p+ta*(M.x-m.x)+tb*(M.y-m.y),Q)){ base+=Q.z; o=M; } }
-  q.z*=grow; vec3 e=aBox.xyz*q; p+=ta*e.x+tb*e.y+up*(base+e.z-(1.-aBox.z)*.02*c); float seedling=float(h&1023u)+1.; int f=int(aBox.w+.5);
+  vec3 up,p=sheet(m.y,m.x/B.x,ta,tb,up); float d=length(p), grow=1.-smoothstep(.7,.98,d/sBox.w), base=0.; if(grow<=0.||!stands(s,p,q,m.y)) return none;
+  vec2 o=m; for(int l=lev-1;l>=(s>=4&&s<=6?2:0);l--){ float k=800./pow(4.,float(l)); vec3 Q; vec2 M; uint H; if(one(s,l,k,ivec2(floor((o+vec2(B.y,sBand.x))/k)),Q,M,H)&&abs(o.x-M.x)<=Q.x&&abs(o.y-M.y)<=Q.y&&stands(s,p+ta*(M.x-m.x)+tb*(M.y-m.y),Q,M.y)){ base+=Q.z; o=M; } }
+  q.z*=grow; base-=(1.-grow)*.05*c; vec3 e=aBox.xyz*q; p+=ta*e.x+tb*e.y+up*(base+e.z-(1.-aBox.z)*.02*c); float seedling=float(h&1023u)+1.; int f=int(aBox.w+.5);
   if(f==0){ n=up; at=vec4(e.x+q.x,e.y+q.y,seedling,0.); }
   else if(f<3){ n=f==1?ta:-ta; ta=tb; tb=up; at=vec4(e.y+q.y,e.z,seedling+1100.*float(f),1.); }
   else { n=f==3?tb:-tb; tb=up; at=vec4(e.x+q.x,e.z,seedling+1100.*float(f),1.); }
@@ -468,7 +485,7 @@ void main(){
     // the edge of the great trench: a dense line of lamps on both sides
     float w=abs(X.x)-sGap.x; if(!boxy&&w<900.){ float n=3600., x=fract(round_)*n, i=floor(x); uint h=sKey(int(i),north?1:0,9); float size=clamp(px*.55,2.5,400.); vec2 k=1.-smoothstep(vec2(size*.55),vec2(size*1.15),abs(vec2((x-i-.5)*140.,w-120.-500.*sPart(h,1)*sPart(h,1)))); lamp+=warm*k.x*k.y*step(sPart(h,0),.30)*(.2+1.3*sPart(h,2)*sPart(h,2)); }
   }
-  if(boxy) tint+=(sPart(sMix(uint(vAt.z+.5)%1100u),3)-.5)*.34;
+  if(boxy){ uint g=sMix(uint(vAt.z+.5)%1100u); tint+=((sPart(g,3)-.5)*.40-.36*step(.86,sPart(g,8))+.18*step(sPart(g,8),.12))*(vAt.w>7.5&&vAt.w<20.?.40:1.); }      // every part has its own grey, a few are dark
   // ---- the great trench: dark, crossed by bridges, its walls full of bays and lamps
   if(s>=1&&s<=3){ float n=3600., x=fract(lon*.159154943)*n, i=floor(x), b=vAt.y+sSpan.w*0.; uint h=sKey(int(i),s,11);
     float y=s==1?X.x+sGap.x:vAt.y-sSpan.x, row=s==1?280.:200., j=floor(y/row); uint g=sKey(int(i),s*32+int(j),12); float size=clamp(px*.55,2.,400.); vec2 k=1.-smoothstep(vec2(size*.55),vec2(size*1.15),abs(vec2((x-i-.2-.6*sPart(g,1))*139.6,y-(j+.2+.6*sPart(g,2))*row))); if(!boxy) lamp+=mix(warm,cold,step(.5,sPart(g,3)))*k.x*k.y*step(sPart(g,0),.35)*(.3+1.5*sPart(g,4)*sPart(g,4));
@@ -476,25 +493,31 @@ void main(){
     tint-=.30; }
   // The opening of a hangar in the floor of the great trench (Deck.h): lit from within, a line of lamps round it; near by DeckLayer.h shows the room itself.
   float bay=0.; if(s==1&&!boxy) for(int i=0;i<3;i++){ vec3 q=vP-sBay[i].xyz; vec2 half_=sDoor[i].xy*vec2(1.,.5); if(length(q)<4000.){ vec2 b=vec2(abs(dot(q,sCut[0].xyz)-half_.y)-half_.y,abs(dot(q,cross(sCut[0].xyz,normalize(P))))-half_.x); float d=max(b.x,b.y); if(sBay[i].w>.5&&d<0.) discard; float in_=1.-smoothstep(-px,px,d); bay=max(bay,in_); lamp+=cold*edge(abs(d-1.2),.35,px)*.8+cold*in_*.55; tint-=.5*edge(abs(d-3.),2.,px); } }
-  // The exhaust port: a hole of two metres in a round shield with eight ribs, four lamps at its corners.
-  if(s==4&&!boxy){ vec3 q=vP-sBay[3].xyz; if(length(q)<400.){ vec3 u=normalize(P); vec2 b=vec2(dot(q,sCut[1].xyz),dot(q,normalize(sCut[0].xyz-u*dot(u,sCut[0].xyz)))-1.); float r=length(b), t=abs(fract(atan(b.y,b.x)*1.2732395)-.5)*r*.785, w=max(abs(b.x),abs(b.y)); if(sBay[3].w>.5&&w<1.) discard;
-    bay=max(bay,1.-smoothstep(-px,px,r-1.)); tint+=(.55*(1.-smoothstep(-px,px,r-4.4))+.25*(1.-smoothstep(-px,px,w-8.)))-.7*edge(abs(r-4.4),.3,px)-.6*edge(abs(w-8.),.25,px)-.5*edge(abs(r-1.35),.12,px)-.55*edge(t,.16,px)*step(1.4,r)*step(r,4.3); vec2 c=abs(abs(b)-6.2); lamp+=cold*edge(max(c.x,c.y),.5,px)*1.4+vec3(1.,.55,.2)*edge(abs(r-1.12),.10,px)*1.2; } }
+  // The exhaust port: a round hole of two metres in the floor itself, a turned rim that takes the Sun as the floor does, one painted ring round it. Seen from the
+  // shaft the hole is left out but for its last pixel, over which DeckLayer.h lays the edge of the room.
+  vec4 ringed=vec4(0.); bool nearPort=false; if(s==4){ vec3 q=vP-sBay[3].xyz; if(length(q)<60.){ vec3 u=normalize(P), e1=sCut[1].xyz, e2=normalize(sCut[0].xyz-u*dot(u,sCut[0].xyz)); vec2 b=vec2(dot(q,e1),dot(q,e2)-1.); float r=length(b), e=max(px*.6,.002);
+    if(!boxy){ if(sBay[3].w>.5&&r<1.-px) discard; nearPort=r<1.75;
+      if(nearPort){ vec3 out_=(e1*b.x+e2*b.y)/max(r,.01); float slope=smoothstep(1.17-e,1.17+e,r)*(1.-smoothstep(1.27-e,1.27+e,r))*.0-(1.-smoothstep(1.10-e,1.10+e,r))*.9+smoothstep(1.24-e,1.24+e,r)*(1.-smoothstep(1.34-e,1.34+e,r))*.9; bend+=vec2(dot(out_,normalize(vTa)),dot(out_,normalize(vTb)))*slope;
+        seam=max(seam,(1.-smoothstep(1.-e,1.+e,r))); seam=max(seam,.8*edge(abs(r-1.36),.03,px)); seam=max(seam,.8*edge(abs(r-1.72),.03,px)); tint+=.30*(1.-smoothstep(1.34,1.36,r)); }
+      float on=(1.-smoothstep(.055-e,.055+e,abs(r-1.52)))*min(1.,.055/(e*.75)); ringed=vec4(1.,.62,.16,on); } } }
   // ---- plates, seams and small lamps of one square
   uint seed; vec2 p; float size;
   if(boxy){ seed=sMix(uint(vAt.z+.5)*2654435761u); size=sBox.x*.5; p=vAt.xy/size; }
   else { float b=vAt.y+sBand.x, j=floor(b/3200.); int band=int(j+sBand.y+(j<0.?-.5:.5)); vec4 B=sBands[clamp(band-int(sBand.z),0,79)]; float a=vAt.x*B.x+B.y, i=floor(a/3200.), column=mod(i+B.z,B.w);
     seed=sMix(uint(int(column+.5))*73856093u^uint(band+4096)*19349663u^uint(s*8+7)*83492791u); size=3200.; p=vec2(a-i*3200.,b-j*3200.)/size; }
-  bool dish_=s>=7, level_=!boxy&&(s==0||s==1||s==4)||boxy&&dot(vN,up)>.7;      // floors and roofs have few lamps, walls many
+  bool side_=boxy&&mod(floor(vAt.w+.5),2.)>.5, dish_=s>=7, level_=!boxy&&(s==0||s==1||s==4)||boxy&&dot(vN,up)>.7;      // floors and roofs have few lamps, walls many
   float thin=s>=4&&s<=6?1.:0.;
   for(int l=0;l<9;l++){
     float seen=1.-smoothstep(.12,.45,px/size); if(seen<=0.) break; float big=!boxy&&size>300.?(dish_||s==0?0.:.5):1.;
+    // Bodies stand there as far as crowd() lays them: relief is painted only past that, and on the sides of blocks, where none stand.
+    float reach=size<4.&&size>.5?47.:33., drawn=dish_?1.:side_?.55:smoothstep(.55,.95,dist/(size*reach)); if(nearPort) drawn=0.;
     vec2 c=floor(p), q=p-c; uint h=sMix(seed+uint(int(c.x))*2654435761u+uint(int(c.y))*40503u);
     if(big>0.){
     // One plate in the square, its edges on eighths of it.
     vec2 lo=floor(vec2(sPart(h,0),sPart(h,1))*4.)*.125, hi=1.-floor(vec2(sPart(h,2),sPart(h,3))*4.)*.125; vec2 e=min(q-lo,hi-q)*size; float m=min(e.x,e.y), soft=max(px*.75,size*.002), in_=smoothstep(-soft,soft,m), rise=sPart(h,4)-.35, calm=dish_?.35:1.;
-    tint+=((sPart(h,5)-.5)*in_*.44+(sPart(h,6)-.5)*.14)*seen*big*calm;
-    float ridge=max(size*.010,px*1.2), on=(1.-smoothstep(ridge*.5,ridge,abs(m)))*min(size*.010/px,1.)*seen*big*calm; vec2 way=e.x<e.y?vec2(q.x-lo.x<hi.x-q.x?-1.:1.,0.):vec2(0.,q.y-lo.y<hi.y-q.y?-1.:1.); bend+=way*on*sign(rise)*.8;
-    if(size<60.){ vec2 g=min(q,1.-q)*size; seam=max(seam,edge(min(g.x,g.y),size*.008,px)*seen*.5*calm); }
+    tint+=((sPart(h,5)-.5)*in_*.44+(sPart(h,6)-.5)*.14)*seen*big*calm*mix(side_||size>40.?.12:.03,size<.5?.35:size<60.?.6:1.,drawn);
+    float ridge=max(size*.010,px*1.2), on=(1.-smoothstep(ridge*.5,ridge,abs(m)))*min(size*.010/px,1.)*seen*big*calm*drawn; vec2 way=e.x<e.y?vec2(q.x-lo.x<hi.x-q.x?-1.:1.,0.):vec2(0.,q.y-lo.y<hi.y-q.y?-1.:1.); bend+=way*on*sign(rise)*.8;
+    if(size<60.){ vec2 g=min(q,1.-q)*size; seam=max(seam,edge(min(g.x,g.y),size*.008,px)*seen*.5*calm*drawn); }
     if(!dish_&&size<900.&&sPart(h,7)>(thin>0.?.985:level_?.975:.90)){ vec2 at=vec2(.2)+.6*vec2(sPart(h,8),sPart(h,9)), half_=size>9.?vec2(min(size*.004,1.6),min(size*.002,.8)):vec2(.12,.05)*min(size,3.); if(sPart(h,10)>.5) half_=half_.yx; float row=sPart(h,11)>.6?3.:0.;
       vec2 z=(q-at)*size, step_=half_*5.; if(row>0.) { if(half_.x>half_.y) z.x-=clamp(round(z.x/step_.x),-row,row)*step_.x; else z.y-=clamp(round(z.y/step_.y),-row,row)*step_.y; }
       vec2 r=max(half_,vec2(px*.55)), k=1.-smoothstep(r,r+px*.6,abs(z)); vec3 tone=mix(warm,cold,step(.7,sPart(h,12))); float near1=1.-smoothstep(.04,.16,px/min(half_.x,half_.y)); vec2 u=z/half_; float w=half_.x>half_.y?u.x:u.y, pane=abs(fract(w*2.)-.5), rim=max(abs(u.x),abs(u.y)); float glass=mix(1.,(1.-.88*smoothstep(.40,.46,pane))*(1.-.80*smoothstep(.80,.88,rim))*(.55+.35*sPart(h,13+int(floor(w*2.+2.)))+.25*(half_.x>half_.y?u.y:u.x)*.5),near1);
@@ -502,15 +525,12 @@ void main(){
       float reach=size*.2, far=dot(z,z), core=max(half_.x,half_.y)*1.6; core*=core; pool+=tone*(.10*seen*core/(core+far)*pow(max(1.-far/(reach*reach),0.),3.)); }
     }
     seed=h; p=q*4.; size*=.25; }
-  // ---- near by: what is fixed to the plates, patches of paint, what ran down the walls, soot
+  // ---- near by: clean paint. One part shines more than another; a little dust, no stains.
   float sheen=.10, sharp=20.;
-  if(!dish_&&px<4.){
-    float b=vAt.y+(boxy?0.:sBand.x-floor(sBand.x/3200.)*3200.); vec2 q=boxy?vAt.xy:vec2(vAt.x*sBands[clamp(int(sBand.y-sBand.z),0,79)].x+sBands[clamp(int(sBand.y-sBand.z),0,79)].y,b); int own=boxy?int(vAt.z+.5)*3:s*7+1; bool wall_=!level_;
-    vec2 sunny=vec2(dot(S,normalize(vTa)),dot(S,normalize(vTb)))/max(dot(S,N0),.18);
-    for(int l=0;l<3;l++){ float k=l==0?64.:l==1?12.:2.4; vec2 size_=vec2(k,k*.75); if(px>k*.055) continue; vec2 at=q+float(l)*k*.31; vec4 f=fixture(at,size_,px,own+l*20+101); if(l==0&&boxy&&sBox.x<100.) continue; float much=l==0?.45:.9;
-      bend+=f.xy*much; tint+=f.w*much*1.3; seam=max(seam,f.z*much); vec4 g=fixture(at+sunny*k*.022,size_,px,own+l*20+101); seam=max(seam,clamp((g.w-f.w)*2.2,0.,.75)*much); }
-    float near_=1.-smoothstep(1.5,4.,px); tint+=(worn(q*.05,px*.05,own+3)*.55+worn(q*.8,px*.8,own+9)*.45)*near_; if(wall_) tint-=.40*runs(q*vec2(.22,.10),own+17)*near_; tint-=.55*smoothstep(.70,.86,haze2(q*.021,own+23))*smoothstep(.3,.7,haze2(q*.11,own+29))*near_;
-    float kind=mLuck(int(floor(q.x/12.)),int(floor(q.y/9.)),own+31); sheen=mix(.10,mix(.10,.5,kind*kind),near_); sharp=mix(20.,mix(14.,90.,mLuck(int(floor(q.x/12.)),int(floor(q.y/9.)),own+37)),near_); }
+  if(!dish_&&px<4.){ float near_=1.-smoothstep(1.5,4.,px), kind=sPart(sMix(boxy?uint(vAt.z+.5)%1100u:seed),9); vec2 q=boxy?vAt.xy:vec2(vAt.x*sBands[clamp(int(sBand.y-sBand.z),0,79)].x+sBands[clamp(int(sBand.y-sBand.z),0,79)].y,vAt.y+sBand.x-floor(sBand.x/3200.)*3200.);
+    // The side of a block carries what no body stands for: vents, ribs, pipes, hatches, in three sizes.
+    if(side_) for(int l=0;l<3;l++){ float k=l==0?20.:l==1?6.:1.8; if(px>k*.06) continue; vec4 f=fixture(q+float(l)*k*.31,vec2(k,k*.6),px,int(vAt.z+.5)*3+l*20+101); bend+=f.xy*.8; tint+=f.w*.7; seam=max(seam,f.z*.55); }
+    tint+=worn(q*.8,px*.8,s*7+9)*.10*near_; sheen=mix(.10,mix(.12,.45,kind*kind),near_); sharp=mix(20.,mix(14.,60.,kind),near_); }
   // ---- the dish: a flat ring, a groove, long sectors to the plate in the middle and the mouth of the beam in it
   float mouth=0., th=0., ring=0.; vec3 K=sCut[2].xyz; float edge_=1.5707963-asin(clamp(sGap.z/R0,-1.,1.));
   if(s==8){ th=acos(clamp(X.z/length(P),-1.,1.)); float t=th/edge_, r=th*R0, across=length(P-K*X.z)+1e-3; vec3 u0=normalize(sCut[1].xyz-K*dot(sCut[1].xyz,K)), v0=cross(K,u0); float turn=atan(dot(P,v0),dot(P,u0)); ring=step(.88,t);
@@ -527,7 +547,7 @@ void main(){
     float e=dot(S,K), z0=sGap.z-sLine.w, t=(z0-X.z)/max(e,1e-4); vec3 Q=P+S*t; float in_=sin(edge_*.88)/sin(edge_)*sqrt(R*R-sGap.z*sGap.z), rq=length(Q-K*dot(Q,K)), soft=max(px,40.); sun=smoothstep(0.,.02,e); if(ring<1.) sun*=1.-smoothstep(in_-soft,in_+soft,rq);
     float zp=z0-sSlope.w*(.97*.928687-.02), tp=(zp-X.z)/max(e,1e-4); vec3 M=P+S*tp; if(tp>0.&&th>edge_*.24) sun*=smoothstep(edge_*.235*R0-soft,edge_*.235*R0+soft,length(M-K*dot(M,K))); }
   float ns=dot(N,S); if(ns>0.&&sun>0.&&s<7) sun*=sunMaps(vP/sT.w,normalize(vN),1.);
-  float a=clamp(.36*(1.+tint),.05,.75)*(1.-.72*seam)*(s>=1&&s<=3?.70:s>=4&&s<=6?.72:s==0?mix(.80,.95,smoothstep(20.,250.,px)):.95); vec3 base=a*vec3(.915,1.,1.085); vec3 E=aSun.rgb;
+  float a=clamp(.36*(1.+tint),.05,.75)*(1.-.72*seam)*(s>=1&&s<=3?.70:s>=4&&s<=6?.72:s==0?mix(.80,.95,smoothstep(20.,250.,px)):.95); vec3 base=a*vec3(.915,1.,1.085); base=mix(base,ringed.rgb*.62,ringed.w); lamp+=ringed.rgb*ringed.w*.9; vec3 E=aSun.rgb;
   vec3 H=normalize(V+S); float sh=pow(max(dot(N,H),0.),sharp)*(sharp+8.)*.0119*sheen*rough; vec3 L=(base*.3183*max(ns,0.)+sh*max(ns,0.))*E*sun;
   // No air and no sky: what the Sun does not reach is black, but for the lamps and what they light round themselves.
   // Metal gives back what it faces: in a trench the other wall, where the Sun stands on it. The only light in the shade but the lamps.
