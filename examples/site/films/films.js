@@ -7,7 +7,7 @@
 (() => {
 'use strict';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), V = window.GENESIS_V || '';
-const FILM = { 'film-gargantua': { name: 'Интерстеллар', year: 2014 }, 'film-yavin-star': { name: 'Звёздные войны', year: 1977 } };
+const FILM = { 'film-gargantua': { name: 'Интерстеллар', year: 2014 }, 'film-yavin-star': { name: 'Звёздные войны', year: 1977 }, 'film-tatoo-1': { name: 'Звёздные войны', year: 1977 } };
 
 // told: what the film says. ours: what is different here and why. facts: cells of the panel. go: buttons on the picture.
 const PLACES = {
@@ -39,7 +39,15 @@ const PLACES = {
   'film-yavin-4': { name: 'Явин-4', sub: 'луна повстанцев', line: 'Тёплая луна в джунглях, где прячется база повстанцев',
     told: 'Луну покрывают джунгли, из которых торчат древние каменные храмы. В одном из них база, откуда взлетают истребители.',
     ours: 'Климат, моря и рельеф посчитаны для луны такого размера, только дождей задано вдвое больше: иначе джунгли не выросли бы. Храмов и базы здесь нет.',
-    facts: [['Дышать', 'можно', 'В фильме люди ходят там без масок']] } };
+    facts: [['Дышать', 'можно', 'В фильме люди ходят там без масок']] },
+  'film-tatoo-1': { name: 'Тату I и Тату II', sub: 'двойная звезда', line: 'Два солнца, вокруг которых ходит пустынная планета',
+    told: 'Над Татуином висят два солнца, желтоватое и красноватое, и вечером они садятся одно за другим. Справочники по фильму зовут их Тату I и Тату II.',
+    ours: 'Массы, яркость и расстояние между солнцами выбраны нами. Друг друга они обходят за 11 суток, а планета ходит вокруг обоих. Ближе 0,31 а. е. её орбита не удержалась бы, но Татуин втрое дальше. Настоящие планеты у двух солнц известны, первой нашли Kepler-16 b.',
+    facts: [['Второе солнце', '4700 °C', 'Холоднее и краснее первого'], ['Между солнцами', '18 млн км', 'Втрое меньше, чем от Меркурия до Солнца']] },
+  'film-tatooine': { name: 'Татуин', sub: 'два солнца', line: 'Пустынная планета, над которой заходят два солнца',
+    told: 'Сухой мир из песка, камня и солончаков на краю галактики. Вечером здесь садятся сразу два солнца. По справочникам сутки длятся 23 часа, а год 304 дня.',
+    ours: 'Сутки и год взяты из справочников. У каждого солнца здесь свой свет, свои тени и свой закат. Климат посчитал GENESIS: в среднем около 15 °C, открытой воды нет. Дюны, каньоны и солончаки построены генератором. Посёлков, машин и существ из фильма здесь нет.',
+    facts: [['Солнца в небе', 'два', 'Тени от камней и скал тоже двойные'], ['Дышать', 'можно', 'В фильме люди ходят там без масок']], go: [['dusk', 'Двойной закат'], ['dunes', 'Море дюн'], ['canyon', 'Каньон'], ['buttes', 'Столовые горы'], ['salt', 'Солончак'], ['dust', 'Пыльная буря']] } };
 
 window.GenesisFilms = async o => {
   const got = await fetch('films/systems.json' + V); if (!got.ok) throw new Error('films/systems.json: ' + got.status); const { systems } = await got.json();
@@ -47,7 +55,7 @@ window.GenesisFilms = async o => {
   // On the wheel and in the cells a body is a square: its own small picture, a star is painted from its temperature.
   const face = id => `films/pictures/${id}-face.webp${V}`, sun = k => { const c = document.createElement('canvas'); c.width = c.height = 192; window.GenesisStar.paint(c.getContext('2d'), 96, 96, 82, k, .25); return c.toDataURL('image/webp', .9); };
   systems.forEach((q, n) => {
-    const s = q.star, light = { starK: s.kelvin, starL: s.radiusSun ? s.radiusSun ** 2 * (s.kelvin / 5772) ** 4 : null, starM: s.massSun }, common = { set: 'films', invented: true, film: s.id, calculated: true };
+    const s = q.star, light = { starK: s.kelvin, starL: s.radiusSun ? [s, ...s.companions || []].reduce((a, m) => a + m.radiusSun ** 2 * (m.kelvin / 5772) ** 4, 0) : null, starM: s.massSun }, common = { set: 'films', invented: true, film: s.id, calculated: true };
     const middle = { id: s.id, ...common, kind: 'star', parent: null, order: n, ...light, main: q.planets[0].id, system: () => q, thumb: s.radiusSun ? sun(s.kelvin) : face(s.id), cls: null, radiusKm: s.radiusSun ? s.radiusSun * 695700 : 2.95325 * s.massSun, massSun: s.massSun, hole: !s.radiusSun, meanC: s.radiusSun ? s.kelvin - 273 : null, moons: q.planets.length + q.planets.flatMap(p => p.moons || []).length, span: Math.max(...q.planets.map(p => p.au)), notes: {} };
     // A planet, then its moons: on the wheel all of them stand beside the star.
     middle.kids = q.planets.flatMap(p => [p, ...(p.moons || []).map(m => ({ ...m, au: p.au, around: p.id, orbitKm: m.km, radiusEarth: m.radiusKm / 6371 }))]).map(p => {
