@@ -20,7 +20,7 @@ Labels:
 | [CHANGELOG.md](../CHANGELOG.md) | what changed in each release and what is coming (Unreleased) |
 | [STATUS.md](../STATUS.md) *RU* | what works today, open problems, the CTest list |
 | [handoff.md](handoff.md) *RU* | handoff for the next session or person: what is in `main`, work in progress, weak spots, how to build, working rules |
-| [Game template](../templates/planet-game/README.md) | start your own game: a planet's plants and animals as animated bodies, living around the player (`src/Kit.h`) |
+| [Game template](../templates/planet-game/README.md) | start your own game: a planet's plants and animals as animated bodies, living around the player, with weather, fire, villages, quests and riding (`src/Kit.h`, `src/KitGame.h`) |
 | [Field Guide](../examples/game/README.md), [Terraformer](../examples/terraformer/README.md) | two small example games on the public API |
 
 ## From a planet to its life (plugin methods)
@@ -92,6 +92,7 @@ Labels:
 | Ecology as gameplay: plants, grazers and predators balanced per cell | `src/Ecology.h` | [living-ecology.md](living-ecology.md) *RU* |
 | Living world as a game: weather, fire, floods, catastrophes, villages, consequences | `src/Realm.h`, `src/Weather.h`, `src/Wildfire.h`, `src/Settlement.h` | [realm.md](realm.md) |
 | Culture of the people: tools, building, trade, war between villages | `src/Culture.h` | [culture.md](culture.md) |
+| All of the above as one object for a game: step, deeds, notices, save | `src/KitGame.h` | [template](../templates/planet-game/README.md) |
 | Quests: field journal of species, village tasks, goals | `src/Quest.h` | [quest.md](quest.md) |
 | Hunting, breeding, domestication | `src/Husbandry.h` | [husbandry.md](husbandry.md) *RU* |
 | Riding, pack and draught animals under gravity | `src/Mount.h` | [mount.md](mount.md) *RU* |
