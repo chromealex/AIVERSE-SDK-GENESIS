@@ -132,7 +132,7 @@ float mist(vec3 p,float foot,bool fine){ float a=high(p); vec2 q=vec2(dot(p,gX.x
   v=a-textureLod(uLand,q+(vec2(n.g,m.g)-.5)*.09,0.).g;      // the edge of the floor is torn too
   // A bank over the floor of the valley, of uneven height, and what clings to the slopes over it.
   float tall=mix(30.,430.,smoothstep(.30,.70,n.a)), bank=1.-smoothstep(tall*.35,tall,v), rag=exp(-max(g,0.)/110.)*smoothstep(640.,260.,v)*smoothstep(.38,.62,n.r);
-  float x=max(bank,rag)*.62+(n.a-.5)*1.1+(m.r-.5)*1.2+(m.a-.5)*.9-mix(.85,.33,gBand.x);
+  float x=max(bank,rag)*.62+(n.a-.5)*1.1+(m.r-.5)*1.2+(m.a-.5)*.9-mix(.85,.26,gBand.x);
   if(fine&&x>-.35&&foot<40.){ vec3 k=textureLod(uNoise,s*gAt[2].w+gAt[2].xyz,log2(max(foot*gAt[2].w*64.,1.))).rgb; x+=((k.g-.5)*.34+(k.b-.5)*.16)*(1.-smoothstep(12.,40.,foot)); }
   float d=smoothstep(0.,.95,x); return (d*d*.0125+d*.0004)*rim*gBand.x; }
 float volumeEnd(vec2 uv,vec3 d){ vec2 n=vec2(textureSize(uDepth,0)), q=uv*n-.5; ivec2 i=ivec2(floor(q)), e=ivec2(n)-1; float z=0.; for(int k=0;k<4;k++) z=max(z,1.-texelFetch(uDepth,clamp(i+ivec2(k&1,k>>1),ivec2(0),e),0).r); return lensFar(z,lensAlong(d)); }
