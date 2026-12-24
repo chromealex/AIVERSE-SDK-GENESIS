@@ -62,3 +62,4 @@
 /docs/sky.md
 /docs/surface.md
 /docs/multiplayer.md
+/docs/wildlife.md
