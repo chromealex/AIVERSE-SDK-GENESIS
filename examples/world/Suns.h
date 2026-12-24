@@ -99,6 +99,9 @@ float moreShade@(vec3 p,vec3 n,float off){
         swap("@",std::to_string(i)); swap("SHEET","tex"+std::to_string(Suns::kSheets+i)); all+=s;
     }
     all+=R"(
+// What lit ground of the same colour throws into a slope: the plain before it, and the slopes across that look at a low sun.
+vec3 thrown(vec3 base,vec3 n,vec3 up,vec3 to,vec3 light){ float mu=dot(up,to),low=max(mu,0.); vec3 side=to-up*mu; side/=max(length(side),.05);
+  return base*light*smoothstep(-.02,.05,mu)*(low*(.5-.5*dot(n,up))+.16*(1.-low)*max(-dot(n,side),0.)); }
 // up: the side of the surface, for the step off it; whether a sun has risen the place itself tells, a stone's own side does not.
 // back: 1 where dust without air throws the light back the way it came. v: towards the eye.
 vec3 moreLight(vec3 p,vec3 n,vec3 up,vec3 v,float back,float off,float grain){ vec3 sum=vec3(0.),here=p*UNIT+aEye.xyz; float r=max(length(here),aSize.x),nv=max(dot(n,v),0.);

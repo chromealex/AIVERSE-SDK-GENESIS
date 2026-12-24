@@ -309,7 +309,7 @@ void main() {
     shade*=grain;
     vec3 c=base*(v_sun*disk*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,dot(up,aTo.xyz))*open);
 #ifdef SUNS
-    c+=base*moreLight(v_pos,n,up,v,g_misc.z,0.1,grain);
+    c+=base*(moreLight(v_pos,n,up,v,g_misc.z,0.1,grain)+thrown(base,n,up,aTo.xyz,v_sun)*open);
 #endif
 #if defined(NEAR)&&defined(FROST)
 #ifndef AIRY
@@ -461,7 +461,7 @@ void main() {
     if(aLife.x>0.0) { float far=lifeFar(); c+=(1.0-far)*lifeDark(high)*(1.0-min(form.w>0.504?1.0:lake*2.0,1.0))*(lifeTone(0.38+0.8*patches)*cover*trees*(0.040+0.060*patches)+lifeTone(0.70+1.1*patches)*(0.5+patches)*max(grass*0.45,trees)*(1.0-cover)*0.050);      // lifeGround() of `land`
         if(far>0.0)c+=far*lifeWoods(normalize(v_up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz))*aSize.x,trees,px,high)*(1.0-min(lake*2.0,1.0)); }
 #ifdef SUNS
-    c+=base*moreLight(v_pos,n,up,v,g_misc.z,0.1,1.0);
+    c+=base*(moreLight(v_pos,n,up,v,g_misc.z,0.1,1.0)+thrown(base,n,up,sun,v_sun)*open);
 #endif
 #ifdef WET
     float sea=g_misc.y>0.5?smoothstep(0.5,0.53,form.w+0.012)*step(lake,0.5):0.0,pond=smoothstep(0.46,0.54,lake)*(1.0-(g_season.x<1.5?smoothstep(0.45,0.60,year.x)*freezes:0.0));
