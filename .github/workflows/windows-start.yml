@@ -28,7 +28,7 @@ jobs:
         shell: pwsh
         env: { TOUR: "${{ inputs.tour || 'earth@4000 mars@200 saturn' }}" }
         run: |
-          Start-Process python -ArgumentList '-m','http.server','8010','-d','site' -WindowStyle Hidden
+          Start-Process python -ArgumentList 'tools/tools/bench/windows_serve.py','site','8010' -WindowStyle Hidden
           Start-Sleep 4
           node tools/tools/bench/windows_start.mjs http://localhost:8010/ ${{ matrix.browser }} 60 out
           exit $LASTEXITCODE
