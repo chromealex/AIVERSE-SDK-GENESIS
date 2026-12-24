@@ -7,9 +7,9 @@
 (() => {
 'use strict';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), V = window.GENESIS_V || '';
-const FILM = { 'film-gargantua': { name: 'Интерстеллар', year: 2014 }, 'film-yavin-star': { name: 'Звёздные войны', year: 1977 }, 'film-tatoo-1': { name: 'Звёздные войны', year: 1977 }, 'film-m6-117-star': { name: 'Чёрная дыра (Pitch Black)', year: 2000 }, 'film-pandora-star': { name: 'Аватар', year: 2009 } };
+const FILM = { 'film-gargantua': { name: 'Интерстеллар', year: 2014 }, 'film-yavin-star': { name: 'Звёздные войны', year: 1977 }, 'film-tatoo-1': { name: 'Звёздные войны', year: 1977 }, 'film-m6-117-star': { name: 'Чёрная дыра (Pitch Black)', year: 2000 }, 'film-pandora-star': { name: 'Аватар', year: 2009 }, 'film-canopus': { name: 'Дюна', year: 2021 } };
 
-// told: what the film says. ours: what is different here and why. facts: cells of the panel. go: buttons on the picture.
+// told: what the film says. ours: what is different here and why. why: more parts of its page, [heading, words]. facts: cells of the panel. go: buttons on the picture.
 /// A place whose id stands here is not on the site at all: neither in the scene nor in the lists. The one line to change when the owner of a film asks to take
 /// something away, for instance ['film-death-star'].
 const AWAY = [];
@@ -76,7 +76,24 @@ const PLACES = {
     facts: [['День без ночи', '4 суток из 58', 'Когда солнца стоят с разных сторон'], ['Большое затмение', 'раз в 11 лет', 'Наш расчёт, в фильме раз в 22 года'], ['Темнота', 'меньше часа', 'Ещё три часа света меньше половины. В фильме она длится намного дольше']], go: [['suns', 'Три солнца'], ['shades', 'Три тени'], ['dark', 'Затмение'], ['white', 'День без ночи']] },
   'film-m6-117-giant': { name: 'Сосед', sub: 'гигант с кольцами', line: 'Планета с кольцами, которая закрывает красное солнце',
     told: 'Огромная планета с кольцами проходит перед солнцами, и на соседней планете становится темно.',
-    ours: 'Гигант рыхлый: он почти с Юпитер, но в четыре раза легче. Ближе он сбил бы соседа с орбиты, меньше не закрыл бы солнце целиком. Кольца из камней: лёд так близко к звезде испарился бы. Чтобы темнело на недели, кольца нужны огромные: у звезды V1400 Центавра что-то подобное закрывало свет 56 дней.' } };
+    ours: 'Гигант рыхлый: он почти с Юпитер, но в четыре раза легче. Ближе он сбил бы соседа с орбиты, меньше не закрыл бы солнце целиком. Кольца из камней: лёд так близко к звезде испарился бы. Чтобы темнело на недели, кольца нужны огромные: у звезды V1400 Центавра что-то подобное закрывало свет 56 дней.' },
+  'film-canopus': { name: 'Канопус', sub: 'звезда Арракиса', line: 'Настоящая звезда, у которой роман поместил Арракис',
+    told: 'Фильм звезду не называет. В романе Фрэнка Герберта Арракис ходит вокруг Канопуса, второй по яркости звезды земного неба.',
+    ours: 'Размер, температура и место звезды измерены: она в 73 раза шире Солнца и светит примерно как 16 000 Солнц. Поэтому планета стоит в 115 раз дальше от неё, чем Земля от Солнца. Планет у Канопуса никто не находил.' },
+  'film-arrakis': { name: 'Арракис', sub: 'море песка', line: 'Планета почти без воды, где песок лежит вместо моря',
+    told: 'Пустыня от полюса до полюса, вода дороже всего, люди живут на скалах среди песка. Бури там сдирают обшивку с кораблей, а в небе стоят две луны.',
+    ours: 'Из фильма взяты только имя и общая идея. Песок у нас покрывает три четверти планеты, скалы торчат из него островами. Климат посчитал GENESIS, форма суши, луны и бури наши. Зданий, машин и червей здесь нет.',
+    why: [['Откуда кислород', 'На Земле его дают растения и водоросли, а им нужна вода. На сухой планете пополнять запас некому, и породы за миллионы лет его свяжут. В романе кислород выделяют песчаные черви, это вымысел. Правдоподобнее, что запас остался от высохшего моря: его делала жизнь или сам свет звезды, который разбивал пар, а водород улетал. На такой запас хватило бы слоя воды около трёх метров. Мы кислород задали, а не посчитали.'],
+      ['Какой высоты бывают дюны', 'Песок осыпается, если склон круче 30–34 градусов, при любой тяжести. Самые большие дюны растут всё медленнее, и решают запас песка и время. На Земле рекорд около 460 метров, в пустыне Бадын-Джаран. У нас гряды стоят через 5 километров и поднимаются на 350–470 метров. Песчаных гор выше километра нет ни на Земле, ни на Марсе.'],
+      ['Бури и шапки', 'В романе ветер бури доходит до 700 километров в час. У нас около 100, как в сильных пыльных бурях Земли, а пыль поднимается на 5 километров. Лёд на полюсах держится потому, что ось планеты наклонена всего на 3 градуса: при большом наклоне он таял бы каждое лето.'],
+      ['Слабое место', 'Канопусу лишь десятки миллионов лет. За это время не накопились бы ни кислород, ни столько песка, поэтому климат посчитан для планеты постарше.']],
+    facts: [['Дюны', 'до 470 м', 'Как самые высокие на Земле'], ['Дышать', 'можно', 'Кислород задан по фильму, а не посчитан'], ['Год', '394 земных года', 'Звезда так ярка, что планета стоит далеко']], go: [['dunes', 'Море песка'], ['sandstorm', 'Песчаная буря'], ['icecap', 'Полярная шапка'], ['moons', 'Луны в небе']] },
+  'film-arrakis-moon-1': { name: 'Луна-1', sub: 'первая луна', line: 'Большая из двух лун Арракиса',
+    told: 'Над Арракисом две луны. Роман рассказывает о рисунках на их дисках.',
+    ours: 'Размер и расстояние выбраны нами: с планеты эта луна видна чуть больше земной. Рисунков из романа на ней нет, только кратеры.' },
+  'film-arrakis-moon-2': { name: 'Луна-2', sub: 'вторая луна', line: 'Малая и тёмная луна Арракиса',
+    told: 'Над Арракисом две луны. Роман рассказывает о рисунках на их дисках.',
+    ours: 'Размер и расстояние выбраны нами: в небе она заметно меньше первой и обходит планету вдвое быстрее.' } };
 // The sky of a planet with several suns (view.suns): how high each stands over a place, on which side, and the place some metres back from another one.
 const RAD = Math.PI / 180, turn = a => ((a + 540) % 360) - 180, way = p => [Math.cos(p.lat * RAD) * Math.cos(p.lon * RAD), Math.cos(p.lat * RAD) * Math.sin(p.lon * RAD), Math.sin(p.lat * RAD)];
 function sky(p, s) { const [x, y, z] = way(s), a = p.lat * RAD, o = p.lon * RAD, east = -Math.sin(o) * x + Math.cos(o) * y, far = Math.cos(o) * x + Math.sin(o) * y; return { high: Math.asin(Math.cos(a) * far + Math.sin(a) * z) / RAD, side: Math.atan2(east, Math.cos(a) * z - Math.sin(a) * far) / RAD }; }
@@ -171,6 +188,13 @@ window.GenesisFilms = async o => {
       // A wish for a storm holds for the place under the camera: made on the way down, it would be forgotten.
       if (k === 'dust' && v.sky) (async () => { for (let i = 0; i < 400; i++) { await new Promise(r => setTimeout(r, 500)); if (q !== trip || !at || at.world.id !== id) return; const s = v.state(); if (!s.flying && s.altitude < 5000 && v.weather && v.weather.choices.includes('dust')) { v.sky('dust'); return; } } })();
     }
+    // Arrakis: the light is put low, for dunes without shadows are flat. The storm is called when the camera has come: a chosen weather belongs to the place under the eye.
+    if (k === 'dunes' && at.world.id === 'film-arrakis') v.go({ lat: 10, lon: -120, heading: 200, distance: 5000, tilt: 83, sun: [0, 166] });
+    // From just over its tops: within it nothing is seen but brown.
+    if (k === 'sandstorm') v.go({ lat: 10, lon: -121.19, heading: 90, distance: 30000, tilt: 80, sun: [0, -178] });
+    if (k === 'sandstorm') { const me = at, t0 = Date.now(), call = () => { if (at !== me || Date.now() - t0 > 6e4) return; const s = v.state(); if (s.flying || s.altitude > 2e4 || !v.weather) return setTimeout(call, 400); v.sky('dust'); }; setTimeout(call, 1200); }
+    if (k === 'icecap') { const s = v.state().sun; if (s) v.go({ lat: 74, lon: s.lon, heading: 0, distance: 2.6e6, tilt: 30 }); }
+    if (k === 'moons') { const q = moonrise(v); if (q) v.go(q); }
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
   }
   // The planet of three suns. They stand together, or its neighbour before the near one, only on certain days: the date goes there, and back when one leaves.
@@ -201,6 +225,19 @@ window.GenesisFilms = async o => {
     // Almost four hours pass in three quarters of a minute once the camera stands.
     let since = null; const step = clock => { if (mine !== run) return; if (v.state().flying) return requestAnimationFrame(step); since ??= clock; const x = Math.min(1, (clock - since) / 45e3); v.time(start + 2 * x * DARK / 24); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
   }
+  // Where a moon of Arrakis stands low in a dark sky, in the middle of the picture, clear of the panels, the fuller of the two first. The light is the true one: moving the star would leave the moons their old phase.
+  function moonrise(v) {
+    const raw = v.view, sun = raw && raw.facing && raw.facing('film-arrakis', 'film-canopus'); if (!sun) return null;
+    const R = Math.PI / 180, lat = 10, high = (q, lon) => Math.asin(Math.sin(lat * R) * Math.sin(q.lat * R) + Math.cos(lat * R) * Math.cos(q.lat * R) * Math.cos((q.lon - lon) * R)) / R; let best = null;
+    for (const m of ['film-arrakis-moon-1', 'film-arrakis-moon-2']) {
+      const q = raw.facing('film-arrakis', m); if (!q) continue; const full = (1 - Math.cos((q.lon - sun.lon) * R)) / 2;
+      for (let lon = -180; lon < 180; lon += 2) {
+        const h = high(q, lon), low = high(sun, lon); if (h < 8 || low > -4) continue; const cost = Math.abs(h - 18) + Math.abs(low + 9) / 2 - 60 * full - (m.endsWith('1') ? 10 : 0);
+        if (!best || cost < best.cost) best = { cost, lon, h, heading: (Math.atan2(Math.sin((q.lon - lon) * R) * Math.cos(q.lat * R), Math.cos(lat * R) * Math.sin(q.lat * R) - Math.sin(lat * R) * Math.cos(q.lat * R) * Math.cos((q.lon - lon) * R)) / R + 360) % 360 };
+      }
+    }
+    return best && { lat, lon: best.lon, heading: best.heading, distance: 1500, tilt: 90 + best.h * .75 };
+  }
   let late = null;
   addEventListener('genesis:land', e => { at = e.detail; buttons(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
   addEventListener('genesis:leave', () => { home(); trip++; if (shone) { if (shone.sky) shone.sky(null); if (shone.sunOver) shone.sunOver(null); } shone = null; at = null; });
@@ -211,7 +248,7 @@ window.GenesisFilms = async o => {
   function paper(el, w) {
     const p = PLACES[w.id], all = worlds.filter(x => x.film === w.film && x !== w);
     el.innerHTML = `<section class="far-paper films"><p class="kind">${esc(title(w))}</p><h2>${esc(T(p.name))}</h2><p>${esc(T(p.line))}</p><img class="view" src="${picture(w.id)}" alt="" width="720" height="440">
-      <h3>${esc(T('В фильме'))}</h3><p>${esc(T(p.told))}</p><h3>${esc(T('Здесь'))}</h3><p>${esc(T(p.ours))}</p>${p.life ? `<h3>${esc(T('Жизнь'))}</h3><p>${esc(T(p.life))}</p>` : ''}
+      <h3>${esc(T('В фильме'))}</h3><p>${esc(T(p.told))}</p><h3>${esc(T('Здесь'))}</h3><p>${esc(T(p.ours))}</p>${p.life ? `<h3>${esc(T('Жизнь'))}</h3><p>${esc(T(p.life))}</p>` : ''}${(p.why || []).map(([h, t]) => `<h3>${esc(T(h))}</h3><p>${esc(T(t))}</p>`).join('')}
       ${(p.go || []).map(([k, n]) => `<button type="button" data-film="${k}" data-world="${w.id}">${esc(T(n))}</button>`).join('')}
       <nav>${all.map(x => `<a href="#atlas/${x.id}"><img src="${x.thumb}" alt="" width="64" height="64">${esc(T(PLACES[x.id].name))}</a>`).join('')}</nav>
       <p class="fine">${esc(T('Это работа поклонников, а не создателей фильма. Все места построены заново по описаниям: кадров, музыки и моделей из фильма здесь нет. Права на фильм принадлежат его владельцам.'))}${p.rights ? ' ' + esc(T(p.rights)) : ''}</p></section>`; el.scrollTop = 0;

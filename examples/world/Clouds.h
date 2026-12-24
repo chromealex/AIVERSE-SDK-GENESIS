@@ -28,6 +28,7 @@ struct CloudSky {
     double baseM=1000, topM=11000;          // the layer above the radius
     double windMS=10;                       // at the clouds; turns with every circulation cell; below 0 to the west
     int cells=3;                            // in a hemisphere; 0: a locked planet with one jet along the equator
+    bool sand=false;                        // no cloud but sand and dust in the wind, from the ground up: brown, without cyclones; baseM may lie under the ground
     AirModel air;
     const std::uint8_t* layer=nullptr;      // RGBA: amount (edge of a cloud at a fifth), cirrus, height of the tops; first row north
     int layerWidth=0, layerHeight=0;        // left edge 180 W
@@ -267,7 +268,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
     Program roof_, rays_, calm_, shine_; std::array<gfx::TextureHandle,6> shafts_; int across_=0, lines_=0;      // three slabs as marched, the same smoothed
     // As kBlock.
     static constexpr int kStorms=10;
-    struct Block { float4 eye, deck, gale, blow, sheet[3], wide, at[6], gone, more, storm[2*kStorms], wish, want, gyre, flash; };
+    struct Block { float4 eye, deck, gale, blow, sheet[3], wide, at[6], gone, more, storm[2*kStorms], wish, want, gyre, flash, dust; };
     struct Planet {
         CloudSky sky; CloudAir air; VolumePass pass; Block block{}; Lens lens;
         gfx::TextureHandle map, world, spare, near, next;
@@ -336,7 +337,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
     // Storms come and go, each at its own time, and drift with the belt they were born in. A planet that turns slowly has few.
     // Two numbers each: the middle and the radius (of the planet's); how grown, turning in rad/s, angle so far, sense.
     static void storms(const Planet& p, Block& b) {
-        const CloudSky& s=p.sky; const int many=s.cells>=3 ? kStorms : s.cells==2 ? 7 : 3;
+        const CloudSky& s=p.sky; const int many=s.sand ? 0 : s.cells>=3 ? kStorms : s.cells==2 ? 7 : 3;
         for (int i=0;i<kStorms;++i) {
             b.storm[2*i]={0,1,0,.1f}; b.storm[2*i+1]={0,0,0,1};
             if (i>=many) continue;
@@ -380,6 +381,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
     // layer goes up with the land, kOver above it, slowly while one travels; from orbit nothing of it is seen and it lies as given.
     static constexpr double kOver=800;
     void raise(Planet& p, const Frame& f) const {
+        if (p.sky.sand) return;                          // a storm of sand stands on the ground, wherever that is
         const double high=planet::length(f.eye)-p.sky.radius; p.liftAge+=f.dt;
         if (land && high<1.5e5) {
             if (p.liftAge>.5) { p.liftAge=0; p.liftTo=std::max(0.,land(f)+kOver-p.low); }
@@ -408,7 +410,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
         // Fair and foul weather by turns: two patterns that go round the planet whole, eastward in the middle latitudes.
         const double round=p.age*s.windMS/s.radius; const auto lap=[](double a) { return std::remainder(a,2*planet::kPi); };
         b.gone=pack({s.cells>0 ? lap(round) : 0,s.cells>0 ? lap(-.6*round) : lap(round*.7),p.age/6e6-std::floor(p.age/6e6)},f.altitude>3e4 ? 1 : 0); b.more=pack(sun,std::clamp((s.air.rayleighPermille-2e4)/3e4,0.0,1.0));
-        b.wish=pack(p.wishAt,std::min(1.9e5/s.radius,.5)); b.want={float(p.want[0]),float(p.want[1]),float(p.want[2]),float(p.want[3])}; b.gyre={float(p.gyre),float(p.gyreEye/s.radius),0,0}; b.flash=p.flash;
+        b.wish=pack(p.wishAt,std::min(1.9e5/s.radius,.5)); b.want={float(p.want[0]),float(p.want[1]),float(p.want[2]),float(p.want[3])}; b.gyre={float(p.gyre),float(p.gyreEye/s.radius),0,0}; b.flash=p.flash; b.dust=p.sky.sand ? float4{1.55f,.97f,.47f,1} : float4{1,1,1,0};     // clouds are drawn at half their true brightness, dust as bright as the sand under it
     }
     void paint(gfx::Device& dev, const Planet& p, Block b, float side) {
         b.wide.z=side; b.wide.w=4.f/float(quality_.square);
@@ -492,6 +494,7 @@ layout(std140) uniform U1 {
   vec4 cWant;      // the cloud wanted there: amount, height of the tops, how much of that, how torn
   vec4 cGyre;      // a hurricane, the first of the storms: how grown, radius of its eye in radii of the planet
   vec4 cFlash;     // lightning in a cloud: metres from the eye, strength
+  vec4 cDust;      // light a bit of cloud sends on, against one of water; is it sand
 };
 )";
     // What the weather is made of and how much light a column takes.
@@ -596,7 +599,7 @@ float volumeStep(vec3 p,float t,float foot,float last){ float h=cDeck.y-cDeck.x,
 vec4 volumeMatter(vec3 p,float foot){ float b=body(p,foot,true); if(b<=0.) return vec4(1.,1.,1.,0.);
   // Around an eye among them the clouds thin and break into wisps: the way through has something to see. From above nothing parts.
   float t=length(p); gWisp=1.; if(t<2500.&&gIn>0.){ float s=cDeck.w, m=textureLod(uNoise,p/(2300.*s)+cAt[1].xyz,0.).g*.6+textureLod(uNoise,p/(410.*s)+cAt[2].xyz,0.).b*.4; float a=smoothstep(.30,.62,m), k=max(smoothstep(400.,2500.,t),1.-gIn); b*=mix(.08+1.1*a,1.,k); gWisp=mix(.62+.62*a,1.,k*k); }
-  return vec4(1.,1.,1.,b*mix(1.,.14,smoothstep(150.,2500.,foot))); }
+  return vec4(cDust.rgb,b*mix(1.,.14,smoothstep(150.,2500.,foot))); }
 vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=cEye.xyz+p, S=cMore.xyz; float r=length(w), mu=dot(w,S)/r, day=smoothstep(-.13,-.02,mu), hf=clamp((high(p)-cDeck.x)/(cDeck.y-cDeck.x)*1.6,0.,1.); vec3 L=airSky(mu)*.1013*(.22+.55*hf); if(aTorch.x>0.) L+=aTorch.rgb*torchBeam(p)*.16;
   if(day<=0.) return L; vec3 top=max(aSun.rgb,vec3(1e-6)), sun=airSun(r,mu)/top; sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62); float od=0., t=0., h=max((cDeck.y-cDeck.x)*.009,foot*.4); for(int k=0;k<5;k++){ od+=body(p+S*(t+h*.5),max(foot,h*(k<3?.35:1.3)),false)*h; if(od>30.) break; t+=h; h*=2.6; }
   L+=top*sun*day*(volumeMany(od,dot(d,S))+.05*smoothstep(6.,30.,od)/(1.+.03*od)); return L*gWisp*(1.+.22*(gWisp==1.?0.:dot(d,w)/r)); }
@@ -628,7 +631,7 @@ vec4 slab(vec3 d,float a,float b,int n,float jit,float cT,float cA,float wet){ i
 void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz; float end=min(groundEnd(1.-textureLod(tex0,vUv,0.).r,d),uMore.z); vec2 h=hit(eye,d,cGale.w+cDeck.y); o0=o1=o2=vec4(0.); if(h.y<=0.||h.x>=end) return; float a=max(h.x,0.), b=min(h.y,end);
   vec2 g=hit(eye,d,cGale.w); if(cEye.w>0.&&g.x>0.&&g.x<1e29) b=min(b,g.x*1.02); vec3 n=normalize(eye); ivec2 i=ivec2(gl_FragCoord.xy)&3; float jit=(float(((i.x^i.y)&1)*8+(i.y&1)*4+(((i.x^i.y)>>1)&1)*2+((i.y>>1)&1))+.5)/16.;
   float cT=farGet(textureLod(tex2,vUv,0.).xy), cA=textureLod(tex1,vUv,0.).a; if(cT<=0.){ cT=1e30; cA=1.; } float wet=5e-5*smoothstep(.10,.40,textureLod(tex3,mapUv(n),5.).r)*min(aRay.y/13.5e-6,1.5);
-  float open=0.; for(int k=0;k<8;k++){ float w=float(k)*2.39996; vec3 x=normalize(aRoofX.xyz), y=normalize(aRoofY.xyz); open+=cloudOpen((x*cos(w)+y*sin(w))*4e3*sqrt(float(k)+.5)-n*max(cEye.w,0.)).x*.125; } wet*=smoothstep(.01,.22,1.-open);      // under an open sky the air is dry
+  float open=0.; for(int k=0;k<8;k++){ float w=float(k)*2.39996; vec3 x=normalize(aRoofX.xyz), y=normalize(aRoofY.xyz); open+=cloudOpen((x*cos(w)+y*sin(w))*4e3*sqrt(float(k)+.5)-n*max(cEye.w,0.)).x*.125; } wet*=smoothstep(.01,.22,1.-open)*(1.-cDust.w);      // under an open sky the air is dry
   o0=slab(d,a,min(b,uMore.x),5,jit,cT,cA,wet); o1=slab(d,max(a,uMore.x),min(b,uMore.y),8,jit,cT,cA,wet); o2=slab(d,max(a,uMore.y),b,12,jit,cT,cA,wet); }
 )";
     // How far a point of the small picture looks, for its neighbours to agree on.
@@ -662,7 +665,7 @@ void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlo
   vec3 p=eye+d*t, n=p/R; weatherFrom(n); float foot=t*uMore.x, mu=dot(n,S), c=max(abs(dot(d,n)),.12); vec2 w=weatherAt(n,foot); float od=cloudDepth(w); if(od<.02) discard;
   vec2 v=weatherAt(n+(S-n*mu)*max(foot*1.5,9e3)/R,foot); float rise=cloudTop(w)-cloudTop(v), T=exp(-od*.13/c), day=smoothstep(-.13,-.02,mu), a=1.-T;
   vec3 top=max(aSun.rgb,vec3(1e-6)), sun=airSun(R,mu)/top; sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62);
-  vec3 L=(airSky(mu)*.1013*.6+top*sun*day*volumeMany(min(od,30.)*.16+max(-rise,0.)*14.*(1.-.6*max(mu,0.)),dot(d,S)))*(1.+.8*clamp(rise,0.,.4))*a, hazeL, hazeT; airHaze(d,t,hazeL,hazeT);
+  vec3 L=(airSky(mu)*.1013*.6+top*sun*day*volumeMany(min(od,30.)*.16+max(-rise,0.)*14.*(1.-.6*max(mu,0.)),dot(d,S)))*(1.+.8*clamp(rise,0.,.4))*cDust.rgb*a, hazeL, hazeT; airHaze(d,t,hazeL,hazeT);
   L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*a; if(cMore.w>0.){ float k=mix(1.,smoothstep(2.,3.,cEye.w/aSize.z),cMore.w); L*=k; a*=k; if(a<=0.) discard; } gl_FragDepth=lensDepth(t*.97,along); o=vec4(rtsEncodeScene(L),a); }
 )";
     // Into the picture: the march, the cirrus above it and the air in front, over what is drawn already with its own air.

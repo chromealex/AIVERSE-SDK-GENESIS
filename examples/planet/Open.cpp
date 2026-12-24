@@ -60,7 +60,7 @@ std::unique_ptr<Surface> open(Maps m) {
     Look l;
     l.radiusM=g.number("radiusKm")*1000; l.gravityG=g.number("gravityG",1); l.rainMm=g.number("rainMm");
     l.pressurePa=g.number("pressurePa"); l.coldC=g.number("warmC.0"); l.hotC=g.number("warmC.1");
-    l.craterShare=g.number("craters",1);
+    l.craterShare=g.number("craters",1); l.sandSea=g.number("sandSea",0);
     const auto seed=g.word("seed");
     std::from_chars(seed.data(),seed.data()+seed.size(),l.seed); l.vistas=g.word("vistas");
     l.sea=g.has("sea") && g.word("sea")!="none" && g.number("shares.ocean")>0;

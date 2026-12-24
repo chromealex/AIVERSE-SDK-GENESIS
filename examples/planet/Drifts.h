@@ -25,6 +25,8 @@ public:
     /// Share of the ground that rubble covers, 0..1; the same for stones of every size.
     bool litter(const Vec* d, int n, double* o) const override {
         for (int i=0;i<n;i+=kLanes) { const Exact l=field(some(d+i,std::min(kLanes,n-i)),0).litter; for (int k=0;k<std::min(kLanes,n-i);++k) o[i+k]=l.v[k]; }
+        std::vector<double> sand(std::size_t(std::max(n,0)));
+        if (ground_->drowned(d,n,sand.data())) for (int i=0;i<n;++i) o[i]*=1-sand[std::size_t(i)];
         return true;
     }
     bool windy() const override { return wind_; }
@@ -59,13 +61,14 @@ public:
         }
         // From high above only the widest swarms are left, and alone they would lie on the land as the spots of a leopard: they come up on the way down.
         const double clear=.2+.8*ease((10-step)/8);
+        std::vector<double> under(static_cast<std::size_t>(count)); const bool sea=ground_->drowned(at.data(),count,under.data());
         for (int i=0;i<count;i+=kLanes) {
             const int m=std::min(kLanes,count-i);
             const Field f=field(some(&at[std::size_t(i)],m),step);
             for (int k=0;k<m;++k) {
                 Cover& c=cover[i+k]; const Heap& o=own[std::size_t(i+k)];
                 // Bare rock, ice and wet ground keep their own shape; a dune and a floor of salt hold no rubble.
-                const double loose=(1-c.rock/255.)*(1-c.snow/255.)*(1-c.ice/255.)*(1-c.wet/255.)*(1-c.clear/255.), l=f.litter.v[k];
+                const double loose=(1-c.rock/255.)*(1-c.snow/255.)*(1-c.ice/255.)*(1-c.wet/255.)*(1-c.clear/255.)*(sea ? 1-under[std::size_t(i+k)] : 1), l=f.litter.v[k];
                 height[i+k]+=o.lift()+f.lift.v[k];
                 const double fines=loose*std::max(o.share,blown ? .75*bare(l) : 0.);
                 c.sand=std::uint8_t(std::lround(c.sand+(255-c.sand)*fines));

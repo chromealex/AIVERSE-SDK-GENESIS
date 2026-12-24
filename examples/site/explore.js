@@ -431,7 +431,7 @@ async function wonders(w){      // four at most where creatures live: those come
 }
 function places(w){
   const list=(w.highlights||[]).map(h=>T(h.title));story=w.cat||w.kids||w.sun||w.rogue?w.line:'';spots.hidden=!list.length&&!story;
-  spots.innerHTML=`<p id="story" aria-live="polite"></p><div class="scrolls">${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;if(story)say(story);spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;kinds();if(w.living&&alien)alien.buttons();if(w.set==='films'&&films)films.buttons();
+  spots.innerHTML=`<p id="story" aria-live="polite"></p><div class="scrolls">${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;if(story)say(story);spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;kinds();if(w.living&&alien)alien.buttons();if(w.film&&films)films.buttons();
 }
 const polar=v=>{if(v.polar)say(story=(story?story+' ':'')+T('Сейчас здесь полярная ночь, показан летний полдень.'));};      // the light of another season is said beside the picture
 const say=t=>{const p=$('#story');if(p&&p.textContent!==t)p.textContent=t;};
