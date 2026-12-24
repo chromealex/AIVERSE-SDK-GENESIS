@@ -138,7 +138,8 @@ Met look(vec3 e,vec3 d,float far,float sea){
       if(wet&&m.t>=far) m.met=false; if(!m.met) break;
       m.at=m.p+m.v*m.t; m.foot=(gone+m.t)*rSize.x; size=wet?max(.03,m.foot):max(.02,m.foot*.9); m.here=rHole; m.cloud=rCloud; part=2; k=0; top=m.at.y>-60.; } }
   m.s=clamp(m.s,0.,1.); return m; }
-// Light that leaves that point towards the eye. day: what the surface lets into the brine.
+)"
+R"(// Light that leaves that point towards the eye. day: what the surface lets into the brine.
 vec3 lit(Met q,vec3 day){
   vec3 p=q.at, d=q.v, n=q.n, b=q.b, to=q.to; float px=q.foot, a=q.a, s=q.s, here=q.here, near1=1.-smoothstep(.02,.25,px), near2=1.-smoothstep(.15,1.6,px), far=length(vec3(p.x,-300.-p.y,p.z)); bool top=p.y>-60., pale=q.pale;
   vec4 w4=walls(p,wet?2:top?0:1,px,near1,near2);
