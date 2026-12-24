@@ -112,6 +112,8 @@ public:
     void shutdown(gfx::Device& dev) override { sea_->shutdown(dev); shaded_.shutdown(dev); afar_.shutdown(dev); drop(dev,shade_); }
     std::string error() const { return sea_->error().empty() ? shaded_.error()+afar_.error() : sea_->error(); }
 
+    /// Of the waves alone, without the pit of a whirlpool they run over.
+    double waveAt(Vec place) const { return sea_->heightAt({place.x,place.y,place.z}); }
     /// Metres the surface stands over the still sea at a place (from the body's centre); for the eye and for what floats.
     double heightAt(Vec place) const { return sea_->heightAt({place.x,place.y,place.z})+(whirl_ && whirl_->body==body_ ? whirl_->heightAt(planet::normalize(place)) : 0); }
     /// Height of the bed over the still sea at a place, as far as the shoal knows it.

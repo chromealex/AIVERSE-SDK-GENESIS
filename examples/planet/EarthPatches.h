@@ -127,5 +127,32 @@ public:
     }
 };
 
-inline std::vector<std::unique_ptr<Patch>> earthPatches() { std::vector<std::unique_ptr<Patch>> all; all.push_back(std::make_unique<PompeiiPatch>()); all.push_back(std::make_unique<AnakPatch>()); all.push_back(std::make_unique<RaftPatch>()); all.push_back(std::make_unique<IcePatch>()); all.push_back(std::make_unique<SantoriniPatch>()); all.push_back(std::make_unique<CenotePatch>()); all.push_back(std::make_unique<BlueHolePatch>()); return all; }
+/// The straits with whirlpools (Vortices.h). The open heights have still water of no depth there, and over the Gulf of Corryvreckan a smooth false land from shore to
+/// shore. This only takes away: a channel along the middle line of the water as the coasts beside it show it. How deep the middle is stands in the
+/// sources (docs/sea.md), the shape of the bed is by eye.
+struct Strait { const char* id; double lat, lon, wide, deep; int points; double line[5][2]; };      // half of its width, metres; latitude and longitude along it
+inline constexpr Strait kStraits[]{
+    {"saltstraumen",67.2330,14.6105,115,31,4,{{67.2396,14.6040},{67.2330,14.6105},{67.2300,14.6152},{67.2262,14.6250}}},
+    {"moskstraumen",67.8000,12.8300,1500,50,3,{{67.8300,12.7400},{67.8000,12.8300},{67.7800,12.9200}}},
+    {"corryvreckan",56.1553,-5.7120,560,80,5,{{56.1425,-5.7470},{56.1540,-5.7540},{56.1546,-5.7120},{56.1546,-5.6850},{56.1400,-5.6830}}},
+    {"naruto",34.2383,134.6517,430,80,3,{{34.2620,134.6440},{34.2390,134.6520},{34.2220,134.6620}}},
+};
+class StraitPatch final : public Patch {
+public:
+    explicit StraitPatch(const Strait& s) : Patch(s.lat,s.lon,far(s)), s_(s) {}
+    double lay(double x, double y, double step, double h, Cover* c) const override {
+        double best=1e9; for (int i=0;i+1<s_.points;++i) { double a[2], b[2]; at(s_,i,a); at(s_,i+1,b);
+            const double dx=b[0]-a[0], dy=b[1]-a[1], t=std::clamp(((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy),0.,1.); best=std::min(best,std::hypot(x-a[0]-dx*t,y-a[1]-dy*t)); }
+        const double W=s_.wide, in=ramp(W,W*.35,best); if (in<=0) return h;
+        const double bed=-s_.deep*(.9+.1*clouds(x,y,W*.5,step,81))*in; if (bed>=h) return h;
+        if (c) { lie(*c,{.sand=.3,.rock=.7},ramp(0,.15,in)); tint(*c,{.16,.15,.13},ramp(0,.15,in)*.7); c->trees=0; }
+        return h+(bed-h)*ramp(0,.35,in);
+    }
+private:
+    const Strait& s_;
+    static void at(const Strait& s, int i, double (&o)[2]) { const double k=6371000*kPi/180; o[0]=(s.line[i][1]-s.lon)*k*std::cos(s.lat*kPi/180); o[1]=(s.line[i][0]-s.lat)*k; }
+    static double far(const Strait& s) { double m=0; for (int i=0;i<s.points;++i) { double p[2]; at(s,i,p); m=std::max(m,std::hypot(p[0],p[1])); } return m+s.wide; }
+};
+
+inline std::vector<std::unique_ptr<Patch>> earthPatches() { std::vector<std::unique_ptr<Patch>> all; all.push_back(std::make_unique<PompeiiPatch>()); all.push_back(std::make_unique<AnakPatch>()); all.push_back(std::make_unique<RaftPatch>()); all.push_back(std::make_unique<IcePatch>()); all.push_back(std::make_unique<SantoriniPatch>()); all.push_back(std::make_unique<CenotePatch>()); all.push_back(std::make_unique<BlueHolePatch>()); for (const auto& s:kStraits) all.push_back(std::make_unique<StraitPatch>(s)); return all; }
 } // namespace genesis::planet

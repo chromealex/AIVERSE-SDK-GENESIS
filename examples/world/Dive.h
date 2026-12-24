@@ -96,6 +96,8 @@ public:
         free(); lifting_=false; reach_=0; height_=-std::sinh(now+std::clamp(want-now,-.25,.25)*.5)*5;
     }
     double level() const { return std::clamp(std::asinh(-height_/5)/std::asinh(std::max(-bed_-.4,1.)/5),0.,1.); }
+    /// The water carries it: metres a second in the body's axes, until the next call. The hand goes on top of that; the head stays as it is.
+    void carry(Vec v) { carry_=v; }
     template<class Ground> void step(double dt, double radius, const Ground& ground) { step(dt,radius,ground,[](Vec p) { return p; }); }
     template<class Ground, class Solid> void step(double dt, double radius, const Ground& given, const Solid& solid) {
         if (waits_>0) { waits_-=dt; if (waits_<=0 || air()) settled(); }
@@ -144,6 +146,14 @@ public:
             }
             bed_=ground(to_);
         } else climb_=0;
+        if (const double fast=planet::length(carry_); fast>1e-4 && dt>0) {
+            const int n=std::clamp(int(std::ceil(fast*dt/.5)),1,24); const Vec part=carry_*(dt/n);
+            for (int i=0;i<n;++i) {
+                const double rise=planet::dot(part,to_), least=ground(to_)+kClear, was=height_; keep(planet::normalize(to_+(part-to_*rise)*(1/(radius+height_))));
+                height_=std::max(was+rise,std::max(std::min(was,least),ground(to_)+kClear)); if (led_) stay_+=height_-was; clear();
+            }
+            bed_=ground(to_);
+        }
         if (lifting_) {
             ramp_=std::min(1.,ramp_+dt/.8); const double to=std::max(goal_,bed_+kClear), left=to-height_, most=(std::fabs(left)*2.2+.7)*ramp_*dt;
             height_+=std::clamp(left,-most,most); if (std::fabs(to-height_)<1e-3) { lifting_=false; arrived_=true; }
@@ -155,7 +165,7 @@ public:
     /// Metres a second.
     double speed() const { return planet::length(way_); }
     bool sinking() const { return led_ && !air() && height_>std::max(stay_,bed_+kClear)+.01; }
-    bool swimming() const { return owed_!=0 || gliding() || sinking() || lifting_ || level_ || reach_!=0 || speed()>1e-3; }
+    bool swimming() const { return owed_!=0 || gliding() || sinking() || lifting_ || level_ || reach_!=0 || speed()>1e-3 || planet::length(carry_)>1e-3; }
 
     Vec direction() const { return to_; }
     double height() const { return height_; }
@@ -186,7 +196,7 @@ private:
     void free() { glide_.time=0; led_=false; }
     bool on_=false, led_=false, sea_=true, level_=false, fast_=false, lifting_=false, arrived_=false, known_=false;
     int body_=-1;
-    Vec to_{0,0,1}, by_{0,0,1}, way_{0,0,0}; double climb_=0, lean_=0, waits_=0;   // way_: ahead, aside, up, metres a second; lean_: how much more up a metre of the wheel goes than its look
+    Vec to_{0,0,1}, by_{0,0,1}, way_{0,0,0}, carry_{0,0,0}; double climb_=0, lean_=0, waits_=0;   // way_: ahead, aside, up, metres a second; lean_: how much more up a metre of the wheel goes than its look
     double height_=0, owed_=0, heading_=0, look_=0, goal_=0, stay_=0, ramp_=0, reach_=0, bed_=0, ahead_=0, aside_=0, up_=0;
     /// Water to swim in is under the camera, or it is in it.
     bool open() const { return sea_ && (height_<0 || bed_<kShallow); }

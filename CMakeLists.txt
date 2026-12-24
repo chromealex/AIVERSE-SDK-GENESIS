@@ -882,6 +882,10 @@ add_test(NAME world_smokes COMMAND world_smokes "${CMAKE_SOURCE_DIR}/examples/pl
 add_executable(world_surge examples/world/surge_check.cpp)
 target_include_directories(world_surge PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_surge COMMAND world_surge)
+# Whirlpools of the sea: shape, flow, the pull on a diver (docs/sea.md).
+add_executable(world_whirl examples/world/whirl_check.cpp)
+target_include_directories(world_whirl PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_whirl COMMAND world_whirl)
 # Two suns over one planet: where they stand, whether its orbit holds, the air for both.
 add_executable(world_suns examples/world/suns_check.cpp)
 target_include_directories(world_suns PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

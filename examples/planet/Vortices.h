@@ -28,9 +28,9 @@ struct VortexPlace {
 /// core: a third of the width told. docs/sea.md has the sources and what is not known.
 inline const std::vector<VortexPlace>& earthVortices() {
     static const std::vector<VortexPlace> all{
-        {"saltstraumen",67.2312,14.6167,3.4,5.6,1,120},
+        {"saltstraumen",67.2330,14.6105,3.4,5.6,1,120},
         {"moskstraumen",67.8000,12.8300,14,3.0,-1,250},
-        {"corryvreckan",56.1536,-5.7071,9,4.4,-1,275},
+        {"corryvreckan",56.1553,-5.7120,9,4.4,-1,275},
         {"naruto",34.2383,134.6517,6.5,5.6,1,160},
     };
     return all;
@@ -89,6 +89,16 @@ public:
             f.east+=-y*k*v-x*k*in; f.north+=x*k*v-y*k*in; f.up-=std::fabs(e.spin)*e.core*.32*std::exp(-q*q*.7)*left*(1-std::exp(-std::max(under,0.)/(.5*e.core)));
         }
         return f;
+    }
+    /// How high over the still sea an eye is that has set `h` metres over the water at hand, where the pit is `pit` deep (below zero) and the bed lies at `bed`: near the
+    /// surface it goes down with it, over some cores of height and at the bed not at all. set() is the way back.
+    static double eye(double pit, double core, double bed, double h) {
+        if (pit>=0) return h;
+        return h+pit*(h>=0 ? 1-ease(.25*core,3.5*core,h) : bed<0 ? std::clamp(1-h/bed,0.,1.) : 0);
+    }
+    static double set(double pit, double core, double bed, double at) {
+        if (pit>=0) return at;
+        double a=at, b=at-pit; for (int i=0;i<60;++i) { const double m=(a+b)/2; (eye(pit,core,bed,m)<at ? a : b)=m; } return (a+b)/2;
     }
     static double rim(double q) { return 1-ease(10,kReach,q); }
 private:
