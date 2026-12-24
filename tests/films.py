@@ -55,12 +55,12 @@ def main():
     assert abs(dune["numbers"]["surfaceC"] - 15) < 1 and round(other["days"]) == 11 and round(other["au"] * 149.6) == 18 and round(other["kelvin"] - 273, -2) == 4700
     # The speed told on the page: a wave an hour, so many round the planet.
     # The Death Star: 160 km across, over the clouds of its giant and far below the moon; the page tells the sizes Station.h draws.
-    # Pandora: gravity, pressure and carbon dioxide of the film's guide; no beasts by the model; the giant covers the star at every noon, 18 degrees wide.
+    # Pandora: gravity, pressure and carbon dioxide of the film's guide; no beasts by the model, those of the film in their place; the giant covers the star at every noon, 18 degrees wide.
     sys.path.insert(0, str(ROOT / "tools/world"))
     import film_pandora
     moon, giant = moons["film-pandora"]
     n, told = moon["numbers"], film_pandora.follows()
-    assert n["glow"] > 0 and n["stage"] == "plants" and abs(n["gravityG"] - .8) < .01 and n["pressurePa"] == 111000 and n["make"]["env"][8] == 180000, n
+    assert n["cast"] == "pandora" and "Животные взяты из фильма" in text and n["glow"] > 0 and n["stage"] == "plants" and abs(n["gravityG"] - .8) < .01 and n["pressurePa"] == 111000 and n["make"]["env"][8] == 180000, n
     assert told["eclipse_each_day"] and abs(told["eclipse_h"] - 2.3) < .05 and abs(told["giant_moons"] - 35) < .5 and 20 < told["tide_m"] < 30 and abs(moon["days"] * 24 - told["day_h"]) < .01, told
     assert all(k in text for k in ("2,3 часа", "в 35 раз шире Луны", "до 25 м", "18 %"))
     station, giant = moons["film-death-star"]
@@ -95,6 +95,7 @@ def main():
     # A place can be taken off the site by one line, and the station says whose work it is not.
     assert re.search(r"^const AWAY = \[[^\]]*\];$", text, re.M) and "не связана с Lucasfilm и Disney" in text
     said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)//[^\n]*$", "", text)) if re.search("[А-Яа-яЁё]", k)} | {"Планеты из фильмов"}
+    said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', (ROOT / "src/Pandora.h").read_text(encoding="utf-8")))      # the beasts of the film
     assert len(said) > 30, len(said)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = set(re.findall(r'^"((?:[^"\\]|\\.)*)":', lang.read_text(encoding="utf-8"), re.M))

@@ -1438,6 +1438,8 @@ async function mount(canvas, o) {
       }
       return null;
     },
+    /// Resolves when the kinds that the numbers of the planet give stand in the table (Made.h).
+    settled() { return settled(this.state().body); },
     /// Herds in the picture, the nearest first: {file, name, latin, real, count, distance, x, y in shares of the page, above the heads}.
     herds() {
       const l = this.living, p = l && l.table.planets[this.state().body]; if (!p || p.past && !(ages.twin && ages.twin.wild === l)) return [];
