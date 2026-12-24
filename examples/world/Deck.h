@@ -79,11 +79,11 @@ constexpr Vec gazeOf(Stop s) {
 constexpr int nodeOf(Stop s, int level=0) { if (s==Cabin) return kDoors[level]>=0 ? kDoors[level] : kDoors[kCore]; int any=-1; for (int i=0;i<kCount;++i) if (kNodes[i].stop==s) { if (kNodes[i].level==level) return i; if (any<0) any=i; } return any; }
 /// The level whose opening one goes in by to reach a stop.
 constexpr int entryOf(Stop s) { const int n=nodeOf(s), l=n<0 ? 0 : kNodes[n].level; return l==kDock || l==kBay || l==kDuct ? l : 0; }
-/// The buttons of the lift from the top: the level each leads to and the stop that gives it its name. The upper ones lie nearer to the surface.
+/// The buttons of the lift from the top, levels 1 to 7 of the station: the place each leads to and its stop. Several places may lie on one level: the small hangar is on that of the great one. What is there says LEVELS in films.js.
 struct Button { int level; Stop stop; };
-inline constexpr Button kButtons[]={{kCommand,Bridge},{kFront,Hangar},{kDock,GreatHangar},{kBay,SmallHangar},{kWard,Prison},{kWell,Towers},{kGun,Gunnery},{kCore,Reactor}};
+inline constexpr Button kButtons[]={{kCommand,Bridge},{kDock,GreatHangar},{kFront,Hangar},{kWell,Towers},{kWard,Prison},{kGun,Gunnery},{kCore,Reactor}};
 inline constexpr int kButtonCount=int(sizeof kButtons/sizeof *kButtons);
-inline int buttonOf(int level) { for (int i=0;i<kButtonCount;++i) if (kButtons[i].level==level) return i; return -1; }
+inline int buttonOf(int level) { if (level==kBay) level=kDock; for (int i=0;i<kButtonCount;++i) if (kButtons[i].level==level) return i; return -1; }
 
 class Way {
 public:
@@ -171,7 +171,7 @@ public:
     /// A hand presses a button: the doors shut and the lift goes; that of this level lets one out. False: it goes already, or nobody is there to press.
     bool press(int button) {
         if (!on_ || button<0 || button>=kButtonCount || trip_.on() || kDoors[level_]<0 || inCabin(eye_).x>3.4) return false;
-        trip_.push(button); going_=false; own_=false; push_=way_={}; reach_=0; legs_.clear(); leg_=0; if (kButtons[button].level==level_) { out_=1e-6; return true; }
+        trip_.push(button); going_=false; own_=false; push_=way_={}; reach_=0; legs_.clear(); leg_=0; if (button==buttonOf(level_)) { out_=1e-6; return true; }
         to_=kButtons[button].level; trip_.go(buttonOf(level_),button); const Vec e=inCabin(eye_); if (e.x>.6) drawn_=true; return true;
     }
     const lift::Trip& trip() const { return trip_; }
@@ -244,7 +244,7 @@ private:
     Vec outOf(double x, double y=1.65) const { const Lift l=liftOf(level_); return {l.x+x*std::cos(l.yaw),y,l.z+x*std::sin(l.yaw)}; }
     bool near() const { return planet::length(eye_-cabin())<12; }
     // Shut behind one who rides, never on somebody in the doorway.
-    void doors(double dt) { const double v=dt/.75; const bool open=trip_.on() ? trip_.open() || drawn_ : near(); door_=std::clamp(door_+(open ? v : -v),0.,1.); }
+    void doors(double dt) { const double v=dt/.32; const bool open=trip_.on() ? trip_.open() || drawn_ : near(); door_=std::clamp(door_+(open ? v : -v),0.,1.); }
     void ride(double dt) {
         if (drawn_) { const Vec to=outOf(.2)-eye_; const double l=planet::length(to); eye_=eye_+to*std::min(1.,dt*3.2/std::max(l,1e-6)); if (inCabin(eye_).x>.75) return; drawn_=false; }
         if (trip_.step(dt,wait_)) {

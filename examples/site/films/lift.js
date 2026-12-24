@@ -1,22 +1,21 @@
-// The lift of the Death Star on the page (world/Lift.h): the names on its buttons in the language of the page, the keys 1 to 9, its sounds.
-//   const lift = GenesisLift({view, name});    name(stop): what a button says      lift.words(): in another language      lift.stop()
+// The lift of the Death Star on the page (world/Lift.h): the levels on its buttons in the language of the page, the keys 1 to 9, its sounds.
+//   const lift = GenesisLift({view, name, note});    name(stop, row): what a button says, note(stop, row): what there is on that level, small on the screen over the door      lift.words(): in another language      lift.stop()
 // The board and the cabin are drawn by the scene; a press by mouse or finger comes to it through the picture itself (gestures() in world.js).
 // The sounds are sums, no recordings, and are heard only while the sound of the page is on (sound.js).
 (() => {
 'use strict';
-const WIDE = 640, HIGH = 96, ROWS = 14;      // deck::lift in Lift.h
-/// The picture of the names: one byte a pixel, a row a button. names: from the top.
-function paint(names, family) {
-  const c = document.createElement('canvas'); c.width = WIDE; c.height = HIGH * ROWS; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = g.strokeStyle = '#fff'; g.textBaseline = 'middle';
-  names.slice(0, ROWS).forEach((n, i) => {
-    const y = (i + .5) * HIGH + 2; g.font = `700 50px ${family}`; g.textAlign = 'center'; g.fillText(String(i + 1), 46, y); g.fillRect(88, i * HIGH + 20, 3, HIGH - 40);
-    g.textAlign = 'left'; let px = 46; do g.font = `600 ${px}px ${family}`; while (g.measureText(n).width > WIDE - 126 && --px > 30); g.fillText(n, 110, y, WIDE - 126);
-  });
+const WIDE = 640, HIGH = 96, ROWS = 20, NOTES = 10;      // deck::lift in Lift.h
+/// The picture of the words: one byte a pixel, a row a button from the top, and from row NOTES on what is on that level.
+function paint(names, notes, family) {
+  const c = document.createElement('canvas'); c.width = WIDE; c.height = HIGH * ROWS; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#fff'; g.textBaseline = 'middle'; g.textAlign = 'center';
+  // wide: what a row may take of its width; a button is narrower than the screen.
+  const row = (text, at, wide, high) => { let px = high; do g.font = `600 ${px}px ${family}`; while (g.measureText(text).width > wide && --px > 30); g.fillText(text, WIDE / 2, (at + .5) * HIGH + 2, wide); };
+  names.slice(0, NOTES).forEach((n, i) => row(n, i, 480, 60)); notes.slice(0, NOTES).forEach((n, i) => row(n, i + NOTES, WIDE - 12, 56));
   const a = g.getImageData(0, 0, c.width, c.height).data, out = new Uint8Array(WIDE * HIGH * ROWS); for (let i = 0; i < out.length; i++) out[i] = a[i * 4]; return out;
 }
-window.GenesisLift = ({ view, name }) => {
+window.GenesisLift = ({ view, name, note = () => '' }) => {
   let done = false, raf = 0, was = null, told = '', hum = null;
-  const words = () => { const l = view.cabin; if (!l) { told = ''; return; } const names = l.buttons.map(name), key = names.join('\n'); if (key === told) return; if (view.cabinNames(paint(names, getComputedStyle(document.body).fontFamily || 'sans-serif'))) told = key; };
+  const words = () => { const l = view.cabin; if (!l) { told = ''; return; } const names = l.buttons.map(name), notes = l.buttons.map(note), key = [...names, ...notes].join('\n'); if (key === told) return; if (view.cabinNames(paint(names, notes, getComputedStyle(document.body).fontFamily || 'sans-serif'))) told = key; };
 
   // ---- what is heard
   const heard = () => { const s = window.GenesisSound; return s && s.site && s.site.on && s.context && s.out ? s : null; };
@@ -24,7 +23,8 @@ window.GenesisLift = ({ view, name }) => {
   const tone = (s, type, from, to, at, long, loud) => { const c = s.context, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + .006); g.gain.exponentialRampToValueAtTime(1e-4, t + long); o.connect(g).connect(s.out); o.start(t); o.stop(t + long + .02); };
   const air = (s, from, to, at, long, loud) => { const c = s.context, t = c.currentTime + at, n = noise(c), f = c.createBiquadFilter(), g = c.createGain(); f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + long); g.gain.setValueAtTime(1e-4, t); g.gain.linearRampToValueAtTime(loud, t + long * .25); g.gain.linearRampToValueAtTime(loud * .7, t + long * .8); g.gain.exponentialRampToValueAtTime(1e-4, t + long); n.connect(f).connect(g).connect(s.out); n.start(t); n.stop(t + long + .02); };
   const press = s => { tone(s, 'square', 1250, 1180, 0, .05, .05); tone(s, 'sine', 1870, 1870, .06, .11, .12); };
-  const doors = (s, open) => { air(s, open ? 500 : 1500, open ? 1700 : 420, 0, .72, .22); tone(s, 'sine', 92, 46, open ? 0 : .70, .20, .45); };
+  // The leaf is heavy and quick: a short breath of air, and it knocks where it stops.
+  const doors = (s, open) => { air(s, open ? 700 : 2600, open ? 3000 : 600, 0, .34, .34); tone(s, 'sawtooth', open ? 95 : 150, open ? 170 : 80, 0, .30, .05); tone(s, 'sine', open ? 120 : 84, open ? 58 : 38, .31, open ? .12 : .24, open ? .28 : .55); };
   const come = s => { tone(s, 'sine', 740, 740, 0, .16, .13); tone(s, 'sine', 988, 988, .17, .30, .13); };
   function run(s, speed) {      // the hum of the ride: two low voices and the wind of the shaft, higher and louder with the speed
     if (hum && (!s || hum.s !== s.context)) { for (const n of hum.all) try { n.stop(); } catch (_) {} hum = null; } if (!s || (!speed && !hum)) return; const c = s.context, t = c.currentTime;

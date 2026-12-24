@@ -191,11 +191,13 @@ window.GenesisFilms = async o => {
   }
   const green = () => at && PLACES[at.world.id]?.years && [at.view, at.view.view].find(v => v && v.verdure);      // the page hands over its own view, the scene's lies inside
   const grow = () => { const v = green(); if (v) v.verdure(at.world.id, years).catch(e => console.warn(e)); };
+  // What is on the levels of the Death Star, from the top, in the order of kButtons in Deck.h. The detention block is on the fifth, as the film says; the other numbers are ours.
+  const LEVELS = [['Мостик', 'Зал совещаний'], ['Большой ангар', 'Малый ангар'], ['Ангар 327', 'Зал дуэли', 'Пост управления ангаром'], ['Башни лифтов', 'Мост через пропасть', 'Луч притяжения'], ['Тюрьма', 'Мусоросборник'], ['Пост стрельбы', 'Ствол луча'], ['Реактор']];
   let cabin = null;      // the names on the buttons of the lift, its keys and sounds (lift.js)
   function buttons(w) {      // w: the world the page fills its places for; on the way to it `at` is still the one before
     if (w && w.id && (!at || w !== at.world)) return;
     const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; const inner = at.view.view || at.view; if (inner && inner.deck) inner.rooms = (k, lift) => { const g = go.find(q => q[0] === k), n = k === 'hangar' ? T('Ангар') : g ? T(g[1]) : ''; return lift && k !== 'lift' ? T('Лифт: {n}', { n }) : n; };      // marks inside the station
-    if (inner && inner.deck && !cabin) cabin = window.GENESIS_LOAD('films/lift.js', 'GenesisLift').then(() => cabin && window.GenesisLift({ view: inner, name: k => inner.rooms(k) || ({ bridge: T('Мостик'), gunnery: T('Пост стрельбы'), lifts: T('Башни лифтов') })[k] || '' })).catch(e => { cabin = null; console.warn(e); });
+    if (inner && inner.deck && !cabin) cabin = window.GENESIS_LOAD('films/lift.js', 'GenesisLift').then(() => cabin && window.GenesisLift({ view: inner, name: (k, i) => T('Уровень {n}', { n: i + 1 }), note: (k, i) => LEVELS[i].map(n => T(n)).join(', ') })).catch(e => { cabin = null; console.warn(e); });
     let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
     for (const b of e.querySelectorAll('[data-film], .film-years')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
     e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button"${(PLACES[at.world.id].inner || []).includes(k) ? ' class="inner"' : ''} data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
