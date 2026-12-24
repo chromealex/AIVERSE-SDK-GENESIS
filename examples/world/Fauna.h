@@ -223,7 +223,8 @@ private:
         auto& s=seek_; if (!s.on || s.done) return;
         const Kind& k=kinds_[std::size_t(s.kind)]; const bool air=k.flies();
         // The best of what was glimpsed from afar is looked at with care.
-        while (!s.near.empty()) {
+        // The tile around the place itself answers first: what stands right there wins over what a farther tile happened to bring sooner.
+        while (!s.near.empty() && std::find(s.wait.begin(),s.wait.end(),s.tiles[0].tile)==s.wait.end()) {
             const auto c=cells_.find(key(s.near[0].tile));
             if (c==cells_.end() || !c->second.here) { asks_.push_back({s.near[0].tile,9}); return; }
             c->second.seen=frame_; Flock* h=c->second.flocks[k.slot()].get(); s.near.erase(s.near.begin());
