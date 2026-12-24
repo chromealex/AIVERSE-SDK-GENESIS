@@ -385,6 +385,15 @@ public:
     /// Flight where there is no ground: ahead goes where the eyes look, into the clouds and through them, back the same way out.
     /// Seconds of flight this frame, below zero backwards; aside: to the right. Spent smoothly by step().
     void cruise(double ahead, double aside) { if(!busy()) { aimed_=false; push_[0]+=ahead; push_[1]+=aside; } }
+    /// It goes somewhere by itself: a flight, a glide, or one it is about to begin.
+    bool travels() const { return busy(); }
+    /// The body has turned by `angle` about its axis `up` (in space) since the last picture, and time runs so fast that it is seen. keep 1: the camera hangs over it
+    /// among the stars and the ground runs away under it; 0: it goes round with the ground, as whoever stands there does.
+    void carry(Vec up, double angle, double keep) {
+        const auto back=[&](Vec& v) { v=course::rotate(v,{0,1,0},-angle*keep); };
+        for(Vec* v:{&spot_.direction,&aside_,&gapWay_,&point_,&eye_,&ray_,&own_.x,&own_.y,&own_.z,&stood_,&asked_}) back(*v);
+        for(Vec* v:{&view_.eye,&view_.axes.x,&view_.axes.y,&view_.axes.z}) *v=course::rotate(*v,up,angle*(1-keep));
+    }
     /// Where the body stands in its overview: shares of the picture, radius a share of its height. A panel opens: the body slides aside.
     void layout(double x, double y, double radius) { want_={x,y,radius}; if(fresh_) have_=want_; }
     /// The destination may be shown: until then the flight waits far from it. The scene clears it while the body loads.
