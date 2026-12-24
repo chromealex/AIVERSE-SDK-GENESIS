@@ -536,12 +536,12 @@ public:
     planet::Clime climeOf(int i) const { const auto& x=extra[std::size_t(i)]; const auto& b=space.bodies[std::size_t(i)]; if (!x.airy || b.look!=Body::Globe) return {}; auto c=planet::Clime::of(b.id,x.pressure,x.gravity,x.rain,x.coldC,x.hotC,x.middleC,x.showers ? &*x.showers : nullptr); c.storms=x.cloudy && x.clouds.sand; c.veil=x.veil; return c; }
     /// Another weather over this place, for the one who looks: the clouds come or go with it.
     void wish(int k) {
-        const int i=home_; if (!rain || i<0 || climeOf(i).kind==planet::Clime::None) return; const auto w=planet::Wish(std::clamp(k,0,int(planet::Wish::Tornado))); dirty=true; rain->wish=w; wished=w!=planet::Wish::Real; wishAt=eyeOver;
+        const int i=home_; if (!rain || i<0 || climeOf(i).kind==planet::Clime::None) return; const auto w=planet::Wish(std::clamp(k,0,int(planet::Wish::Broken))); dirty=true; rain->wish=w; wished=w!=planet::Wish::Real; wishAt=eyeOver;
         if (haboob && w!=planet::Wish::Dust) haboob->end(); else if (haboob) { const auto c=climeOf(i); const auto& x=extra[std::size_t(i)]; haboob->call(i,x.gravity,c.storms ? std::max(x.clouds.topM,2500.) : planet::DustFront::tallOf(x.gravity),c.storms ? 28 : c.mars ? 24 : 17,c.mars ? kDustMars : kDustSand); }
         overcast(i);
     }
     void overcast(int i) const {
-        static constexpr double sky[][3]={{0,0,0},{-.6,.3,.25},{1.05,.17,.5},{1.3,.5,.45},{1.75,.95,.35},{-.35,.1,.25},{-.6,.2,.2},{0,0,0},{1.55,.92,.35}}; const auto& q=sky[int(rain->wish)];
+        static constexpr double sky[][3]={{0,0,0},{-.6,.3,.25},{1.05,.17,.5},{1.3,.5,.45},{1.75,.95,.35},{-.35,.1,.25},{-.6,.2,.2},{0,0,0},{1.55,.92,.35},{-.12,.36,1.0}}; const auto& q=sky[int(rain->wish)];
         if (clouds) { const bool gyre=rain->wish==planet::Wish::Hurricane; clouds->wish(i,wishAt,q[0],q[1],q[2],wished && !gyre); clouds->whirl(i,wishAt,2.2e4*space.bodies[std::size_t(i)].radius/6.371e6,gyre); }
     }
     /// True while something falls, blows or dries.
@@ -559,7 +559,7 @@ public:
         // Between slopes the fog gathers in banks and rags: at dawn, under a low sky after rain, or when somebody wants it.
         if (mist) {
             using W=planet::WeatherRules; const double slopes=mist->host()==near ? W::ramp(40,160,mist->relief()) : 0, wet=c.kind==planet::Clime::Water ? W::ramp(500,1300,c.rainMm)*W::ramp(-12,0,groundC) : 0;
-            rain->gathered=slopes; mist->want=p.out ? 0 : misty>=0 ? misty : wished ? (rain->wish==planet::Wish::Fog ? slopes : rain->wish==planet::Wish::Cloudy || rain->wish==planet::Wish::Fall ? .55*slopes : 0) : slopes*wet*std::max(std::min(p.fogged*2,1.),.45*W::ramp(.4,.8,rain->now.cover));
+            rain->gathered=slopes; mist->want=p.out ? 0 : misty>=0 ? misty : wished ? (rain->wish==planet::Wish::Fog ? slopes : rain->wish==planet::Wish::Cloudy || rain->wish==planet::Wish::Broken || rain->wish==planet::Wish::Fall ? .55*slopes : 0) : slopes*wet*std::max(std::min(p.fogged*2,1.),.45*W::ramp(.4,.8,rain->now.cover));
         }
         billows=nears; const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); return on;
     }
@@ -861,7 +861,7 @@ public:
             clouds->stood=lean ? nullptr : &stood, clouds->land=[this](const Frame& f) {       // seas count as their level
                 const Vec up=planet::normalize(f.eye), x=planet::normalize(planet::cross(std::fabs(up.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},up)), y=planet::cross(up,x); double sum=0; int n=0;
                 for (int k=0;k<13;++k) { const double r=k ? (k<7 ? 1e4 : 2.5e4)/f.radius : 0, a=k*planet::kPi/3; double h=0; if (ground.height(f.body,planet::normalize(up+(x*std::cos(a)+y*std::sin(a))*r),f.radius,h)) sum+=std::max(h,0.), ++n; }
-                return n ? sum/n : 0; };
+                return std::max(n ? sum/n : 0,isles ? isles->crest(f.body,f.eye)-Clouds::kOver : 0); };      // clouds hang over the rocks that float, not among them
         auto low=std::make_unique<Mist>(Mist::Hooks{[this](int body, Vec dir, double& h) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h); },clouds,&stood},lean ? MistQuality::phone() : MistQuality{});
         if (mist=low.get(); !add(std::move(low))) mist=nullptr;
         // A storm of dust one can stand before, in front of the clouds.
