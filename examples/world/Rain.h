@@ -5,6 +5,7 @@
 #include "Air.h"
 #include "Clouds.h"
 #include "Stood.h"
+#include "DustWall.h"
 #include "Thunder.h"
 #include "Twister.h"
 #include "Vortex.h"
@@ -30,6 +31,7 @@ public:
     struct Place {
         int body=-1; Vec dir{0,1,0}; double high=0, ground=0;           // of the eye over the radius and over the ground, m
         double groundC=15, fogged=0, ls=0, radius=1; bool out=false;    // out: under water, inside a moon, in another age: no weather
+        double front=1, within=0, lit=1, wall=0;                        // a storm with a place of its own (DustWall.h): share of its dust here, metres behind its edge, what it leaves of the sun, its height
     };
     Rain(Hooks h, RainQuality q={}) : hooks_(std::move(h)), quality_(q) {}
     const char* name() const override { return "weather"; }
@@ -54,7 +56,7 @@ public:
         if (p.body!=body_) { body_=p.body; now={}; soaked={}; strike_={}; storm_.clear(); vortex_.clear(); amount_=-9; about_=0; wish=planet::Wish::Real; haze=1; }
         clime=c; place_=p; time_+=dt; if ((known_+=dt)>4) { amount_=-9; about_=0; }
         const auto* sky=hooks_.clouds ? hooks_.clouds->sky(p.body) : nullptr; base_=sky ? sky->baseM : 1e9;
-        auto w=planet::WeatherRules::at(c,wish,amount_,top_,p.groundC,p.fogged,p.ls);
+        auto w=planet::WeatherRules::at(c,wish,amount_,top_,p.groundC,p.fogged,p.ls,p.front);
         // Titan has no clouds of its own in the scene: its haze is the cloud. The acid of Venus dries up on its way.
         const double low=1-planet::WeatherRules::ramp(sky ? base_ : 2e4,sky ? base_+1500 : 3e4,p.high), near_=1-planet::WeatherRules::ramp(4e3,9e3,p.ground);
         w.fall*=c.kind==planet::Clime::Acid ? planet::WeatherRules::ramp(3.1e4,3.8e4,p.high)*low : low; w.fog*=1; w.storm*=near_;
@@ -76,20 +78,23 @@ public:
     bool still() const { return now.fall<.01 && strike_.age>1 && now.dust<.01 && !vortex_.on(); }
 
     /// The eye does not make up for all of it: under a storm it is darker than before.
-    double dull() const { return clime.mars ? std::lerp(1.,.45,now.dust) : 1-.22*std::max(now.fall,now.storm)-.12*now.dust; }
+    double dull() const { return clime.mars ? std::lerp(1.,.45,now.dust) : (1-.22*std::max(now.fall,now.storm)-.12*now.dust)*(1-.35*gloom()); }
+    /// 0..1: how dark it is under the dust of a storm, a kilometre behind its edge.
+    double gloom() const { return place_.wall>0 ? now.dust*planet::WeatherRules::ramp(0,1000,place_.within) : 0; }
     /// For the block of the air of the body at hand.
     float4 mist() const {
         using R=planet::WeatherRules; const bool dusty=now.dust>0, foggy=now.fog>now.dust;
-        const double loss=foggy ? R::thickFog(now.fog)*(1-gathered) : dusty ? R::thickDust(now.dust)*(clime.mars ? .35 : clime.veil) : 0, tall=foggy ? 45 : 700;
-        return {float(loss),float(place_.ground),float(tall),float(1-.84*std::max(std::min(now.fall*2.,1.),now.fall>0 ? .7*now.cover : 0.))};
+        const double loss=foggy ? R::thickFog(now.fog)*(1-gathered) : dusty ? R::thickDust(now.dust)*(clime.mars ? .35 : clime.veil) : 0, tall=foggy ? 45 : place_.wall>0 ? std::max(.6*place_.wall,700.) : 700;
+        return {float(loss),float(place_.ground),float(tall),float((1-.84*std::max(std::min(now.fall*2.,1.),now.fall>0 ? .7*now.cover : 0.))*(1-.6*gloom())*(place_.wall>0 ? place_.lit : 1.))};
     }
     float4 falls() const {
         using R=planet::WeatherRules; const double k=clime.kind==planet::Clime::Methane ? .5 : 1;
         return {float(k*std::lerp(R::thickRain(now.mmh),R::thickSnow(std::min(now.mmh,6.)*.45),now.snow)),float(soaked.wet),float(soaked.white),float(std::max(base_-place_.high,30.))};
     }
     float4 tint() const {
-        const bool dusty=now.dust>now.fog; const auto t=dusty ? (clime.mars ? float3{.84f,.47f,.25f} : float3{.78f,.60f,.40f}) : clime.kind==planet::Clime::Methane ? float3{.85f,.62f,.34f} : float3{.92f,.95f,1.f};
-        return {t.x,t.y,t.z,float(flash_)};
+        const bool dusty=now.dust>now.fog; const auto t=dusty ? (clime.mars ? kDustMars : kDustSand) : clime.kind==planet::Clime::Methane ? float3{.85f,.62f,.34f} : float3{.92f,.95f,1.f};
+        // Light that has come far through the dust has its colour many times over.
+        const float g=dusty ? float(.75*gloom()) : 0, y=t.y/t.x, z=t.z/t.x; return {t.x,t.y*(1-g+g*y),t.z*(1-g+g*z),float(flash_)};
     }
 
     void rest(gfx::Device&, int body) override { if (body==body_) { now={}; soaked={}; vortex_.clear(); wish=planet::Wish::Real; } }

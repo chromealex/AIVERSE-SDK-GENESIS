@@ -66,8 +66,9 @@ ATLAS_MOVED = """<!DOCTYPE html>
 </head><body><a href="../#atlas/earth">Атлас</a></body></html>
 """
 
-# Under the logo of every page. A product name: never translated. No link: the engine has no public page.
-POWERED = (r'<a\1><span style="position:relative;display:block;line-height:0">\2<span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;'
+# Under the logo of every page, from the left edge of the sign to the right edge of the word (genesis.svg: 9.7 % and 91.3 % of its width).
+# A product name: never translated. No link: the engine has no public page.
+POWERED = (r'<a\1><span style="position:relative;display:block;line-height:0">\2<span class="powered" translate="no" style="position:absolute;left:9.7%;top:74%;font:400 10.2px/1 Geologica,sans-serif;'
            r'letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>')
 
 
@@ -356,6 +357,7 @@ def build(a):
     if (places / "places.js").exists():
         shutil.copytree(places, a.out / "places")
     shutil.copytree(HERE / "site" / "alien", a.out / "alien")      # «Неземная жизнь»: invented systems (docs/alien-systems.md)
+    shutil.copytree(HERE / "site" / "ancient", a.out / "ancient")  # buttons and portraits of the Earth's past animals (docs/bygone.md)
     shutil.copytree(HERE / "site" / "films", a.out / "films")      # «Планеты из фильмов» (docs/film-planets.md)
     if a.model:                                     # «Собрать свою систему»: forge.js with the model of site/forge/build.sh beside it (docs/own-system.md)
         shutil.copytree(HERE / "site" / "forge", a.out / "forge", ignore=lambda d, names: [n for n in names if not n.endswith((".js", ".css"))])
@@ -543,6 +545,9 @@ def stamp(out, engine):
         p.write_text(text.replace("</body>", mark + "</body>", 1), encoding="utf-8")
 
 
+TRIAL = "site-check"
+
+
 def publish(a):
     def git(*args, cwd=ROOT):
         return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
@@ -588,7 +593,8 @@ def publish(a):
         if not moving and any(n.startswith(MOON + "/") for n in names):
             raise SystemExit("the commit would touch files of " + MOON)
         git("commit", "-m", f"Publish the GENESIS site from {source}" + (f"\n\n{a.trailer}" if a.trailer else ""), cwd=tree)
-        git("push", "origin", "HEAD:gh-pages", cwd=tree)
+        # A trial is the same commit on a branch nobody serves: Windows opens it first (windows-start.yml), then it goes to gh-pages as it is.
+        git("push", "origin", *(["--force", f"HEAD:refs/heads/{TRIAL}"] if a.trial else ["HEAD:gh-pages"]), cwd=tree)
         print(f"{len(names)} files changed, {git('rev-parse', '--short', 'HEAD', cwd=tree)}: {URL}")
     finally:
         git("worktree", "remove", "--force", str(tree))
@@ -612,6 +618,7 @@ def main():
     ap.add_argument("--world", type=Path, help="folder written by examples/world/build.sh: the scene of all worlds, on AIVERSE")
     ap.add_argument("--model", type=Path, help="folder written by examples/site/forge/build.sh: GENESIS for the tab «Собрать свою систему»; without it the site has no such tab")
     ap.add_argument("--publish", action="store_true", help="push the built site to gh-pages")
+    ap.add_argument("--trial", action="store_true", help=f"with --publish: put the commit on the branch {TRIAL} instead, to be opened on Windows before it is served")
     ap.add_argument("--trailer", default="", help="last lines of the commit message")
     a = ap.parse_args()
     if a.push_models:

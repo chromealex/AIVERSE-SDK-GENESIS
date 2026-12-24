@@ -87,6 +87,13 @@ const land=(d,t)=>!d.moves?(d.measured&&t>=d.bornGyr&&Math.abs(t-d.nowGyr)>=.004
 const FROM={model:()=>T('расчёт модели'),rocks:()=>T('следы в породах и на поверхности'),papers:()=>T('научные работы, модель это время не считает')};
 
 // ---- the frame at an age ------------------------------------------------------------------------------
+// Mean temperature of the Earth's ground by stages of the last 480 million years: million years ago, °C, medians of PhanDA (Judd et al. 2024,
+// Science 385, eadk3705; data CC BY 4.0). The model knows only the star and the gases and leaves the age of dinosaurs ten degrees too cold.
+const HEAT=[4.465,16.3,6.29,16.9,9.44,20.6,12.725,23.6,14.905,23.8,18.22,24.1,21.745,22.1,25.165,23.4,30.595,23.4,35.805,26.1,39.37,28,44.55,27,52.035,32.3,55.85,33.6,57.62,25.6,62.62,28.8,69.085,24.5,77.91,28.1,84.675,31.4,87.545,32.3,91.645,35.6,97.2,34.1,106.85,26,117.3,32,123.95,30.5,129.55,27.3,135.15,28.2,140.4,27,146.17,27.3,152.01,24.5,158.16,23.9,163.41,20.1,166.73,17.8,169.53,21.4,172.8,23.2,179.45,26.4,188.55,24.1,197.13,25.1,203.55,22.3,216.52,25,232.15,23.4,239.23,19.2,245.67,25.8,250.89,28.5,253.07,18,256.89,22.2,264.38,18.7,271.79,13.5,278.83,18.7,286.9,20.8,292.01,20.8,296.2,20.2,301.29,16.5,305.35,14.5,311.08,18.1,319.27,14.1,326.87,12,338.54,12.8,353.01,21.8,365.2,23.8,375,27.9,382.1,25.7,389.8,22.5,402.4,25.3,414.75,28.8,420.87,33.2,423.87,34,425.88,25.6,428.68,21,431.77,19.9,435.76,24.4,440.83,19.5,444.14,20.8,448.98,27.8,455.46,27.3,463.8,31,470.34,30.9,474.17,31.5,481.96,32.1];
+function heat(ma){   // from today's own number over the first stage of the table, back to the model's over 20 million years before the last
+  const n=HEAT.length;if(ma<=0||ma>=HEAT[n-2]+20)return null;if(ma<HEAT[0])return [HEAT[1],ma/HEAT[0]];if(ma>HEAT[n-2])return [HEAT[n-1],1-(ma-HEAT[n-2])/20];
+  let i=0;while(HEAT[i+2]<ma)i+=2;return [lerp(HEAT[i+1],HEAT[i+3],(ma-HEAT[i])/(HEAT[i+2]-HEAT[i])),1];
+}
 const LIN=['ocean','ice','trees','over','grow','disc','melt','steam','swallow'],LOG=['lum','flux','starRad'],VEC=['light','soil','rock','sand','air'];
 function at(d,t){
   const F=d.frames;let i=0,hi=F.length-1;while(hi-i>1){const m=i+hi>>1;if(F[m].t<=t)i=m;else hi=m;}
@@ -98,6 +105,8 @@ function at(d,t){
   // A number is shown only between two that were computed.
   const both=(n,log)=>a[n]==null||b[n]==null?(k===0?a[n]:k===1?b[n]:near[n]==null?null:near[n]):log?Math.exp(lerp(Math.log(Math.max(a[n],1e-12)),Math.log(Math.max(b[n],1e-12)),k)):lerp(a[n],b[n],k);
   s.surfaceC=both('surfaceC');s.pressurePa=both('pressurePa',1);s.co2=both('co2',1);s.o2=both('o2',1);s.ch4=both('ch4',1);s.warm=a.warm&&b.warm?a.warm.map((v,q)=>lerp(v,b.warm[q],k)):near.warm||null;
+  const hot=d.record&&s.surfaceC!=null&&heat((d.nowGyr-t)*1000);
+  if(hot){const by=(hot[0]-s.surfaceC)*hot[1];s.surfaceC+=by;if(s.warm)s.warm=s.warm.map(v=>v+by);}
   const wet=f=>f.sea!=='none'&&f.ocean>0?1:0;s.wet=lerp(wet(a),wet(b),k);
   const la=wet(a)?a.level:null,lb=wet(b)?b.level:null;s.level=la==null?lb??0:lb==null?la:lerp(la,lb,k);
   s.level-=d.shift;s.firn=lerp(a.sea==='ice'?1:0,b.sea==='ice'?1:0,k);
@@ -411,7 +420,7 @@ const W0=track.clientWidth||900,small=W0<560,box_=(q,t,k)=>{const w=t.length*8+1
     for(const n of [2,4,6,8,10,12,14,16,18]){const q=toX(d,n),t=small?num(n):span(n);if(n<d.endGyr&&free(q,t))m.push([q,t,'']);}
     $('.gt-marks').innerHTML=m.map(([q,t,k])=>`<span class="${k}" style="left:${q*100}%">${esc(t)}</span>`).join('');
     const lies=d.moves?T('Материки движутся по реконструкциям Cao et al. 2024 и Scotese & Wright 2018. Раньше 1,8 млрд лет назад и в будущем их положение предположительное.'):d.measured?T('Рельеф измерен и на всей ленте сегодняшний: где материки были раньше и где будут потом, точно не знает никто.'):T('Материки и горы нарисованы условно и на всей ленте стоят на месте: телескопы их не видят.');
-    $('.gt-foot').innerHTML=`<p>${T('Температура, атмосфера, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.')} ${lies}${d.cover==='measured'?' '+T('Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.'):''}</p><p>${T('Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.')} ${d.record?T('Прошлое жизни на Земле взято из горных пород.'):T('Шанс жизни дан вилкой: по двум прочтениям земной истории. Даже там, где условия подходят, жизнь могла не начаться.')} ${T('Шкала неравномерная: рождение и конец растянуты, чтобы их было видно.')}</p>`;
+    $('.gt-foot').innerHTML=`<p>${T('Температура, атмосфера, вода, цвет растений и доля моря взяты из расчёта модели для каждого возраста. Рождение и красный гигант она не считает: они показаны по научным работам.')} ${lies}${d.cover==='measured'?' '+T('Леса, травы и льды сегодня показаны по снимкам спутников (ESA WorldCover 2021), в другие эпохи модель сдвигает эту карту.'):''}</p><p>${T('Лава, пыль, удары, пар и рисунок облаков нарисованы, чтобы было видно, что происходит.')} ${d.record?T('Прошлое жизни на Земле взято из горных пород.')+' '+T('Средняя температура Земли за последние 480 млн лет взята из реконструкции по остаткам древних морских животных (PhanDA, Judd и др., 2024).'):T('Шанс жизни дан вилкой: по двум прочтениям земной истории. Даже там, где условия подходят, жизнь могла не начаться.')} ${T('Шкала неравномерная: рождение и конец растянуты, чтобы их было видно.')}</p>`;
   }
 
   // ---- picture ----
