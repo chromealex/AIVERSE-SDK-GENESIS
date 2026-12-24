@@ -25,7 +25,7 @@
 namespace aiverse::genesis::bestiary {
 using creature::Dice; using creature::V; using creature::Plan; using creature::Head; using creature::Cover; using creature::Marks; using creature::Horn;
 
-struct Input { biome::Planet planet; std::uint64_t seed=1; double starK=5772, airKg=1.2; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; bool folk=false, homes=false; };       // folk: a people of the woods lives there; homes: in the crowns of giant trees
+struct Input { biome::Planet planet; std::uint64_t seed=1; double starK=5772, airKg=1.2; V soil{.18,.12,.08}, sand{.3,.24,.16}, cover{.06,.1,.03}; bool folk=false, homes=false, small=false; };       // small: the leaf-eared folk;       // folk: a people of the woods lives there; homes: in the crowns of giant trees
 struct Range { double lo=-1e3, hi=1e3; };
 enum class Way { giant, herd, small, hunter, stalker, soarer, flock, drifter, folk, home };
 enum class Kin { none, tyrant, tower, horned, armoured, membrane };      // like a dinosaur or a pterosaur of the Earth, and unlike
@@ -50,6 +50,14 @@ inline Species people(const Input& in) {
     c.plan=Plan::upright; c.cover=Cover::fur; c.marks=Marks::plain; c.gravity=G*9.80665; c.legs=1; c.arms=2; c.eyes=2; c.hip=.88*tall; c.trunk=.64*tall; c.wide=.49*tall*stout; c.deep=.35*tall*stout; c.thick=.112*tall*stout; c.neck=.05*tall; c.skull=.32*tall; c.arm=d.in(.95,1.08)*tall; c.shag=(.14+.08*cold)*d.in(.95,1.15); c.eye=c.skull*(in.starK<3900 ? .135 : .11); c.ears=c.skull*d.in(.65,.95); c.gloss=.7;
     c.base=tone(creature::mix(in.cover,in.soil,.30),d.in(-.25,.25),.75,.105); c.belly=tone(creature::mix(in.cover,in.soil,.6),0,.45,.40); c.mark=tone(c.base,0,.8,.034); c.accent=tone(in.cover,d.in(2.,4.2),1.5,.24);
     s.massKg=1000*.55*c.trunk*c.wide*c.deep*1.9; c.speed=.36*std::sqrt(c.gravity*c.hip); s.density=1; s.least=4; s.most=9; s.share=16; s.warm={-5,45}; s.cover={0,1}; s.trees={.12,.75}; return s; }
+
+/// The leaf-eared folk of a mossy moon, up to a man's waist: one with a lamp on a pole, one who gathers, the eldest and a child.
+inline Species leafEared(const Input& in, int guise) {
+    using namespace detail; Species s; s.way=Way::folk; auto& c=s.genome; c.seed=in.seed^(0x1eafull+std::uint64_t(guise)*0x9e37ull); Dice d(c.seed); const double G=double(in.planet.env.gravity_mg)/1000, tall=(guise==4 ? .60 : guise==3 ? .92 : 1.0)*d.in(.98,1.03), head=guise==4 ? 1.22 : 1;
+    c.plan=Plan::upright; c.guise=guise; c.cover=Cover::fur; c.marks=Marks::plain; c.gravity=G*9.80665; c.legs=1; c.arms=1; c.eyes=2; c.hip=.34*tall; c.trunk=.33*tall; c.wide=.255*tall; c.deep=.235*tall; c.thick=.066*tall; c.neck=.055*tall; c.skull=.225*tall*head; c.arm=.40*tall; c.eye=c.skull*.115; c.ears=c.skull*1.25; c.brush=.78*tall; c.gloss=.9;
+    static constexpr V base[]{{.050,.075,.088},{.082,.090,.042},{.200,.195,.215},{.150,.135,.085}}, belly[]{{.42,.37,.27},{.44,.37,.22},{.55,.53,.50},{.50,.42,.28}}, mark[]{{.014,.019,.026},{.026,.024,.014},{.050,.048,.060},{.045,.036,.024}}, accent[]{{.42,.17,.045},{.40,.24,.05},{.30,.16,.12},{.45,.22,.08}};
+    const auto i=std::size_t(guise-1); c.base=base[i]; c.belly=belly[i]; c.mark=mark[i]; c.accent=accent[i];
+    s.massKg=guise==4 ? 5 : 15; c.speed=.36*std::sqrt(c.gravity*c.hip); s.density=1; s.least=guise==1 ? 2 : 1; s.most=guise==1 ? 4 : 2; s.share=16; s.warm={-5,45}; s.cover={0,1}; s.trees={.12,.75}; return s; }
 
 /// Their homes: giant trees round a glade, with decks, huts and stairs in the crown. How high a trunk may stand is set by gravity.
 inline Species homes(const Input& in) {
@@ -122,6 +130,7 @@ inline std::vector<Species> make(const Input& in, int most=14) {
         add(Way::small,own,land,std::clamp(2500*food*std::pow(G,-1.2),300.,6000.),grazer(land),Kin::armoured);
         if (in.airKg>.5) add(Way::soarer,own+1,land,std::clamp(45*std::pow(in.airKg/1.2,.7)/G,8.,200.),grazer(land),Kin::membrane);
     }
+    if (in.small) { for (int guise=4;guise;--guise) all.insert(all.begin(),leafEared(in,guise)); for (int i=0;i<4;++i) for (int j=0;j<4;++j) if (i!=j) all[std::size_t(i)].with.push_back(j); }
     if (in.folk) { for (auto& s:all) if (s.way==Way::small && s.kin==Kin::none) s.trees.hi=1; if (in.homes) all.insert(all.begin(),homes(in)); all.insert(all.begin(),people(in)); }       // under closed crowns there is room for the small ones
     // Grazers of one land go together.
     for (std::size_t i=0;i<all.size();++i) for (std::size_t j=0;j<all.size();++j) if (i!=j && all[i].way<Way::folk && all[j].way<Way::folk && !all[i].hunts && !all[j].hunts && all[i].low==0 && all[j].low==0 && all[i].warm.lo==all[j].warm.lo && all[i].cover.hi==all[j].cover.hi) all[i].with.push_back(int(j));

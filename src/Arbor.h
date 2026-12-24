@@ -16,6 +16,15 @@ inline constexpr int kKinds=4;        // Sheet::limb is what*kKinds+kind
 /// Size of a place in the pictures in metres, along (u) and across (v), and how much finer than the bark it is to be.
 struct Swatch { double tall, wide, dense; };
 inline Swatch swatch(const Genome& g, int what, int kind) {
+    if (g.plan==Plan::upright) switch (what) {      // what the small folk carry (Folk.h)
+        case Bark: return {.80,.11,1.2};
+        case Weave: return {.34,.34,1.2};
+        case Thatch: return {.30,.60,1.3};
+        case Leaf: return {.22,.12,1.2};
+        case Lamp: return {.09,.09,1.4};
+        case Rope: return kind ? Swatch{.05,.12,1.6} : Swatch{.50,.030,1.4};
+        default: return {.09,.09,1};
+    }
     switch (what) {
         case Bark: return kind ? Swatch{2.2,.7,1.35} : Swatch{4.4,3.3,1};
         case Boards: return {3.2,1.12,1.45};
