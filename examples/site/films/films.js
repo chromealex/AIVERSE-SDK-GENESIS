@@ -241,11 +241,11 @@ window.GenesisFilms = async o => {
     return best;
   }
   async function three(k, v) {
-    const world = at.world, id = world.id, { jd } = systems.find(q => q.planets.some(p => p.id === id)), mine = ++run, now = v.jd; if (v.suns(id).length < 3) return; was = was || [v, now];
+    const world = at.world, id = world.id, { jd } = systems.find(q => q.planets.some(p => p.id === id)), mine = ++run, now = v.jd; if (v.suns(id).length < 3) return; was = was || [v, now]; if (v.sunOver) v.sunOver(null);      // an hour chosen on the slider holds the suns fast
     if (k === 'white') { v.time(jd + 1.5); const [a, b] = v.suns(id); if (!b) return; const s = [way(a), way(b)], m = [s[0][1] * s[1][2] - s[0][2] * s[1][1], s[0][2] * s[1][0] - s[0][0] * s[1][2], s[0][0] * s[1][1] - s[0][1] * s[1][0]], l = Math.hypot(...m) * (m[2] < 0 ? -1 : 1); return void v.go({ lat: Math.asin(m[2] / l) / RAD, lon: Math.atan2(m[1] / l, m[0] / l) / RAD, distance: 2.4e7, tilt: 0, heading: 0 }); }
     if (k === 'shades') {
-      const n = find(id).pillar, best = dial(v, id, jd, n); v.time(best ? jd + best.t : now); if (!best) return;
-      return void v.go({ lat: n.lat, lon: n.lon, heading: best.heading, distance: 4.6 * n.tallM, tilt: 52 });
+      const n = systems.flatMap(q => q.planets).find(p => p.id === id).pillar, best = dial(v, id, jd, n); v.time(best ? jd + best.t : now); if (!best) return;
+      return void v.go({ lat: n.lat, lon: n.lon, heading: best.heading, distance: 6 * n.tallM, tilt: 52 });
     }
     let places = await v.vistas(id, 60); if (mine !== run || !at || at.world.id !== id) return;
     if (!places.length) places = Array.from({ length: 60 }, (_, n) => ({ lat: 50 * Math.sin(n * 2.4), lon: n * 6 - 180, distance: 0, tilt: 90, heading: n * 137 }));
