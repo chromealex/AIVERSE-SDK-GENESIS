@@ -335,9 +335,11 @@ function ahead(gl) {
   const raw = {}, texts = new WeakMap(), made = new Map(); let want = null, real = null;
   // Direct3D builds the longest programs for a minute and more (its compiler writes every call of a function out in full), and a card that is kept waiting for one is taken away from the page.
   // So there nothing is built before it is drawn, and what has a short form for phones (#ifdef LEAN) is drawn with it until the long one is ready, or for good if that is refused.
-  // The grains under the lens on the ground, walls, streets and wrecks are left out: the longest programs of all. The ground with them was not ready after a quarter of an hour in a scene that
-  // was drawing, and a wreck held the page for 40 s. ?grains=1 draws them, for a trial.
-  const card = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), slow = !!later && /Direct3D/.test(name), bare = !/[?&]grains=1/.test(location.search), spare = t => !slow ? t : bare ? t.replace(/^#define (PAVE|WRECK_NEAR|MC_GRAINS)( 1)?\n/gm, '') : t.replace(/^#define WRECK_NEAR( 1)?\n/gm, '').replace(/^#define MC_GRAINS( 1)?\n/gm, '$&#define MC_PLAIN 1\n');
+  // Of the grains under the lens two sorts are left out there: those of wrecks, whose program is built a second time at its first drawing and held the page for 40 s, and the skin of solid rock (MC_PLAIN).
+  // A browser that has lost its picture while the rest were on does without them for a week. ?grains=0 and ?grains=1 say it by hand.
+  const scarred = () => { try { return Date.now() - +(localStorage.getItem('genesis:no-grains') || 0) < 6048e5; } catch { return false; } };
+  const card = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), slow = !!later && /Direct3D/.test(name), bare = slow && !/[?&]grains=1/.test(location.search) && (/[?&]grains=0/.test(location.search) || scarred()), spare = t => !slow ? t : bare ? t.replace(/^#define (PAVE|WRECK_NEAR|MC_GRAINS)( 1)?\n/gm, '') : t.replace(/^#define WRECK_NEAR( 1)?\n/gm, '').replace(/^#define MC_GRAINS( 1)?\n/gm, '$&#define MC_PLAIN 1\n');
+  gl.grains = slow && !bare;
   // What was built and what is being built, for the note a page leaves when its picture is taken away.
   const built_ = [], first_ = [], beats = []; let beat = -1; const ago = t => Math.round((performance.now() - t) / 100) / 10, sign = q => (q.sign ??= q.parts.map(s => (texts.get(s) || '').length).join('+') + ' ' + (texts.get(q.parts.at(-1)) || '').slice(-60).replace(/\s+/g, ' '));
   gl.diary = () => ({ card: name, building: [...made.values()].filter(q => !q.done && q.sent).map(q => sign(q) + ' ' + Math.round((performance.now() - q.at) / 1000) + ' s'), built: built_.slice(-6).map(([w, t]) => w + ', ' + ago(t) + ' s ago'), programs: built_.length,
@@ -1690,7 +1692,7 @@ async function mount(canvas, o) {
   // The device took the video memory away. A page that starts anew gives everything back; twice in a row it would not help.
   // What was going on is written down first (localStorage, 'genesis:lost-note'): the page after it is often refused a picture at all, and would only say that.
   canvas.addEventListener('webglcontextlost', e => {
-    view.lost = 'context'; try { const q = view.state(), g = canvas.getContext('webgl2'); localStorage.setItem('genesis:lost-note', JSON.stringify({ at: new Date().toISOString(), after: Math.round(performance.now() / 1000), says: e.statusMessage || '', body: q.body, altitude: Math.round(q.altitude), deep: view.under ? Math.round(view.under.depthM) : 0, light: SPARE, ...(g && g.diary ? g.diary() : {}) })); } catch (x) { console.warn(x); }
+    view.lost = 'context'; try { const q = view.state(), g = canvas.getContext('webgl2'); localStorage.setItem('genesis:lost-note', JSON.stringify({ at: new Date().toISOString(), after: Math.round(performance.now() / 1000), says: e.statusMessage || '', body: q.body, altitude: Math.round(q.altitude), deep: view.under ? Math.round(view.under.depthM) : 0, light: SPARE, ...(g && g.diary ? g.diary() : {}) })); if (g && g.grains) localStorage.setItem('genesis:no-grains', String(Date.now())); } catch (x) { console.warn(x); }
     if (o.onLost) return o.onLost(); let last = 0; try { last = +sessionStorage.getItem('genesis:lost') || 0; sessionStorage.setItem('genesis:lost', Date.now()); } catch (x) { return; }
     if (Date.now() - last > 120000) setTimeout(() => location.reload(), 300);
   });
