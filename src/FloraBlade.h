@@ -17,7 +17,7 @@ struct Form {
     enum Way { along, fingers, sector } way=along;
     Blade blade=Blade::oval; double wide=.5, root=0, deep=0, teeth=0, holes=0, shear=.65, wave=0, bow=0; int lobes=0, ribs=8, tooth=30;
     double half[kN+1]{}, slot[kN+1]{};            // half the width at y; half the width of the gap between the back lobes
-    int count=0; double dir[kFingers]{}, dx[kFingers]{}, dy[kFingers]{}, reach[kFingers]{}, squash=1, web=.3, fat=.2, open=1.2, core=1;
+    int count=0; double finger[kN+1]{}; double dir[kFingers]{}, dx[kFingers]{}, dy[kFingers]{}, reach[kFingers]{}, squash=1, web=.3, fat=.2, open=1.2, core=1;
 
     static double outline(Blade b, double y, double& gap, double root) {
         gap=0; const double q=std::clamp((y-root)/std::max(1-root,.01),0.,1.), below=root>0 ? std::clamp(y/root,0.,1.) : 1;
@@ -27,7 +27,7 @@ struct Form {
             case Blade::lobed: return .5*std::pow(std::max(0.,std::sin(kPi*std::pow(y,.95))),.6);
             case Blade::spoon: return std::max(.5*std::pow(std::max(0.,std::sin(kPi*std::pow(y,2.1))),.62),.05*(1-y));
             case Blade::heart: if (y<root) { gap=.24*(1-std::sqrt(1-(1-below)*(1-below))); return .25+.25*std::sqrt(1-std::pow(1-std::min(1.,below*.93),2.)); } return .5*std::sqrt(std::max(0.,1-std::pow(q,2.2)))*(1-.55*smooth(.62,.95,q));
-            case Blade::arrow: if (y<root) { gap=.36*std::pow(1-below,.85); return .36+.14*std::pow(below,.6); } return .5*(1-std::pow(q,1.3))*(1-.18*std::sin(kPi*q));
+            case Blade::arrow: if (y<root) { gap=.27*std::pow(1-below,.9); return .27+.23*std::sqrt(1-std::pow(1-std::min(1.,below*.97),2.3)); } return .5*std::pow(std::max(0.,1-std::pow(q,1.75)),.9)*(1-.35*smooth(.70,.96,q));
             case Blade::round: gap=y<root ? .05*std::pow(1-below,.6) : 0; return .5*std::sqrt(std::max(0.,1-(2*y-1)*(2*y-1)));
             case Blade::strap: return .5*(.62+.38*smooth(0,.25,y))*std::pow(std::max(0.,1-std::pow(std::max(0.,(y-.72)/.28),2.2)),.8);
             case Blade::ribbon: return .5*(.55+.45*smooth(0,.12,y))*(1-.45*y)*std::sqrt(std::max(0.,1-std::pow(y,14.)));
@@ -47,6 +47,7 @@ struct Form {
             way=fingers; count=std::clamp(lobes ? lobes : blade==Blade::hand ? 5 : 9,2,kFingers); const double A=blade==Blade::hand ? 1.95 : 2.72, step=2*A/std::max(1,count-1); double drop=0, side=.1;
             fat=std::clamp(blade==Blade::hand ? std::tan(std::min(step*.5,.62))*.62 : std::tan(std::min(step*.5,.5))*.55,.05,.42);
             for (int i=0;i<count;++i) { dir[i]=-A+step*i; const double k=std::fabs(dir[i])/A; reach[i]=1-(blade==Blade::hand ? .52 : .3)*k*k; dx[i]=std::sin(dir[i]); dy[i]=std::cos(dir[i]); drop=std::max(drop,-reach[i]*dy[i]+fat*.3); side=std::max(side,reach[i]*std::fabs(dx[i])); }
+            for (int i=0;i<=kN;++i) { const double z=double(i)/kN; finger[i]=fat*(blade==Blade::hand ? std::pow(std::max(0.,std::sin(kPi*std::pow(z,.9))),.75)+.25*(1-z) : std::sin(kPi*std::pow(z,.95))+.12*(1-z)); }
             core=1/(1+drop); root=drop*core; squash=wide/(2*side*core); web=(1-deep)*(blade==Blade::hand ? .85 : .7);
         } else if (blade==Blade::fan) {
             way=sector; open=wide>1.35 ? 2.1 : wide>.9 ? 1.25 : .8; const double drop=open>kPi/2 ? -std::cos(open) : 0; core=1/(1+drop); root=drop*core; squash=wide/(2*(open>kPi/2 ? 1 : std::sin(open))*core); if (!lobes) lobes=2;
@@ -71,7 +72,7 @@ struct Form {
     Spot fingers_(double y, double s, double luck) const {
         const double x=s/squash/core, v=(y-root)/core, r=std::hypot(x,v), th=std::atan2(x,v), step=dir[1]-dir[0]; int k=std::clamp(int(std::lround((th-dir[0])/step)),0,count-1); Spot p;
         for (int n=0;n<2;++n) { const int i=n ? std::clamp(k+(th>dir[k] ? 1 : -1),0,count-1) : k; const double L=reach[i], a=(x*dx[i]+v*dy[i])/L, b=(x*dy[i]-v*dx[i])/L; if (n && i==k) break;
-            const double z=std::clamp(a,0.,1.), hw=fat*(blade==Blade::hand ? std::pow(std::max(0.,std::sin(kPi*std::pow(z,.9))),.75)+.25*(1-z) : std::sin(kPi*std::pow(z,.95))+.12*(1-z)), up=fat*(z<.5 ? .9 : -2.1); double w=hw, dw=up;
+            double up; const double z=std::clamp(a,0.,1.), hw=at(z,&up,finger); double w=hw, dw=up;
             if (teeth>0) { const double t=frac((a-std::fabs(b)*.7)*9); w+=teeth*.05*(t-.6)*(1-z*z*.6); dw+=teeth*.4; }
             const double f=(a>1 ? 1-a : a<0 ? a : w-std::fabs(b))*L; if (f>p.f || !n) { const double fa=a>1 ? -1 : a<0 ? 1 : dw, fb=a>1||a<0 ? 0 : b<0 ? 1 : -1; p.f=f; p.fs=(fa*dx[i]+fb*dy[i])/(squash*core); p.ft=(fa*dy[i]-fb*dx[i])/core; p.a=z; p.b=b*L*core; p.w=std::max(hw,1e-3)*L*core; p.long_=L*core; p.lobe=i; } }
         const double e=std::fabs(th), A=dir[count-1], reach_=web*(e<A ? 1-.45*(e/A)*(e/A) : std::max(0.,.55-(e-A)*1.6))*(1+.04*std::sin(luck*40)), f=reach_-r; if (f>p.f) { p.f=f; const double q=r>1e-6 ? 1/r : 0; p.fs=-x*q/(squash*core); p.ft=-v*q/core; }
@@ -95,8 +96,8 @@ struct Piece { const Form* form=nullptr; const Look* look=nullptr; V at, dir{0,1
 struct Stalk { V a, b, c; double ra=.002, rb=.001; V colour{.1,.12,.05}; double shade=1, depth=0, rough=.6; };     // from a by b to c
 
 struct Canvas {
-    struct Pixel { float r=0, g=0, b=0, a=0, nx=0, ny=0, h=0, light=0, rough=.6f; std::int32_t who=-1; };
-    int w, h; double sx, sy, ox, oy; std::vector<Pixel> px; int count=0;
+    struct Pixel { float r=0, g=0, b=0, a=0, nx=0, ny=0, h=0, light=0, rough=0, shadow=1; std::int32_t who=-1; };
+    int w, h; double sx, sy, ox, oy; std::vector<Pixel> px; int count=0; bool alone=false;           // painted from the front to the back: what is covered costs nothing
     Canvas(const Cell& c, int w_, int h_) : w(w_), h(h_), sx(w_/std::max(c.wide,1e-6)), sy(h_/std::max(c.tall,1e-6)), ox(c.holdU*w_), oy(c.holdV*h_), px(std::size_t(std::max(1,w_*h_))) {}
     Pixel& at(int x, int y) { return px[std::size_t(y*w+x)]; }
     static double line(double d, double wide, double pixel) { const double k=std::max(wide,.7*pixel); return std::clamp(1.2-d/k,0.,1.)*std::min(1.,wide/k*1.3); }
@@ -109,14 +110,15 @@ struct Canvas {
         const auto between=[&](double x, double per, double fade) { const double d=std::fabs(frac(x)-.5); n.cell=int(std::floor(x)); n.x=d*2; n.side=std::max(n.side,line(d*per,mid*.42*(1-.7*c)*fade,pixel)); if (per>2.5*pixel) n.h+=(.055+.03*l.thick)*per*(1-(1-2*d)*(1-2*d))*(1-c*c*c); };
         switch (l.veins) {
             case Veins::parallel: { const double lines=std::clamp(p.w/std::max(.006,2.2*pixel),2.,24.), x=c*lines; const double d=std::fabs(frac(x)-.5); n.side=line(d*p.w/lines,.0016,pixel)*.7; n.x=d*2; n.cell=int(x)+(p.b<0 ? 64 : 0); n.h+=.10*p.w/lines*std::cos(2*kPi*x); break; }
-            case Veins::radial: if (f.way==Form::along) { const double v=y-f.root, r=std::hypot(s,v), th=std::atan2(s,v), k=std::max(4.,double(f.ribs/2))/kPi; double x=th*k+.5; between(x,r/k*1.,1.3-.6*std::min(1.,r*1.2)); n.main*=.7; const double u=std::fabs(frac(x)-.5)*2; if (pixel<.012) n.fine=line(std::fabs(frac(r*13-u*1.6+n.cell*.37)-.5)/13,.0022,pixel)*.6; break; } [[fallthrough]];
+            case Veins::radial: if (f.way==Form::along) { const double v=y-f.root, r=std::hypot(s,v), th=std::atan2(s,v), k=std::max(4.,double(f.ribs/2))/kPi; double x=th*k+.5; between(x,r/k*1.,1.3-.6*std::min(1.,r*1.2)); n.main*=.7; const double u=std::fabs(frac(x)-.5)*2; if (pixel<.012) { const double z=r*(9+2*wide)-(1-u)*1.5; n.fine=line(std::fabs(frac(z)-.5)/10,.0022*(1-.4*u),pixel)*.6*smooth(.05,.14,r); if (pixel<.006) n.h+=.0028*(1-(1-2*std::fabs(frac(z)-.5))*(1-2*std::fabs(frac(z)-.5))); } break; } [[fallthrough]];
             case Veins::pinnate: case Veins::net: {
-                const double q=p.a-e/std::max(p.long_,.05)*f.shear*(1+.25*c), ribs=f.way==Form::along ? f.ribs : 7, x=q*ribs+(f.way==Form::along && p.b>0 ? .35 : 0)+(f.lobes && f.way==Form::along ? .12*std::sin(q*17+part(luck)*6) : 0); between(x,.83*p.long_/ribs,1);
+                double q=p.a-e/std::max(p.long_,.05)*f.shear*(1+.25*c), per=.83; const double ribs=f.way==Form::along ? f.ribs : 7; if (f.root>0 && f.way==Form::along && q<f.root) { const double v=y-f.root, r=std::hypot(e,v), a=std::max(0.,std::atan2(e,v)-.99); q=f.root-a*2.4/ribs; per=std::min(.83,r*ribs/2.4); } const double x=q*ribs+(f.way==Form::along && p.b>0 ? .35 : 0)+(f.lobes && f.way==Form::along ? .12*std::sin(q*17+part(luck)*6) : 0); between(x,per*p.long_/ribs,1);
                 if (pixel<.010 && f.wide>.12) { const double u=frac(x); if (l.veins==Veins::net) { const float gx=float(y*46), gy=float(s*46); const int i=int(std::floor(gx)), j=int(std::floor(gy)); float a=9, b=9; for (int v=-1;v<2;++v) for (int o=-1;o<2;++o) { const auto k=hash(i+o,j+v,luck); const float ex=float(i+o)+part(k)-gx, ey=float(j+v)+part(k*7u)-gy, d=ex*ex+ey*ey; if (d<a) { b=a; a=d; } else b=std::min(b,d); } n.fine=std::clamp(1.1-(std::sqrt(b)-std::sqrt(a))*46*.02/std::max(.0022,pixel*.8)*.5,0.,1.); n.h+=.004*(1-n.fine); }
                     else n.fine=line(std::fabs(frac(e*ribs*2.7/std::max(p.long_,.05)+u*.8+.2*std::sin(u*9+n.cell*3.))-.5)/(ribs*2.7),.0016,pixel)*.55; }
                 break; }
             case Veins::forked: { const double r=std::max(.02,f.way==Form::along ? c*p.w*2+.05 : p.a), th=f.way==Form::along ? (p.a-e*f.shear)*f.ribs*2 : (p.lobe+.5+p.b/p.w*.5)*3.; const double o=std::floor(std::log2(1+r*5)), k=std::exp2(o), x=th*k, per=f.way==Form::along ? 1/(f.ribs*2*k) : p.w*2/(3*k); const double d=std::fabs(frac(x)-.5); n.side=line(d*per,.0026,pixel)*.8; n.x=d*2; n.cell=int(x); n.h+=.09*per*std::cos(2*kPi*x); if (f.way==Form::sector) n.main*=.3; break; }
         }
+        n.side*=1-.75*l.thick; n.fine*=1-l.thick; n.h*=1-.6*l.thick;       // flesh hides them
         if (f.way==Form::sector && f.lobes>5) n.h+=.55*p.w*(1-c);           // pleats, as a fan palm folds
         return n;
     }
@@ -129,15 +131,16 @@ struct Canvas {
         const double Bx=q.bend.x*sx, By=-q.bend.y*sy; const bool bent=std::hypot(Bx,By)>.4; const double X=ox+q.at.x*sx, Y=oy-q.at.y*sy, luck=part(hash(int(q.luck),3,l.seed)), pixel=1/std::max(la,1.);
         double lo[2]={1e9,1e9}, hi[2]={-1e9,-1e9}; const double hw=f.wide*.62+.03; for (int k=0;k<8;++k) { const double t=(k&1 ? 1-f.root : -f.root), s=(k&2 ? hw : -hw), z=k&4 ? 1 : 0; const double e[2]={X+t*ax+s*bx+z*Bx,Y+t*ay+s*by+z*By}; for (int o=0;o<2;++o) { lo[o]=std::min(lo[o],e[o]); hi[o]=std::max(hi[o],e[o]); } }
         const auto where=[&](double x, double y, double& t, double& s) { double ex=x-X, ey=y-Y; t=(ex*by-ey*bx)/det; if (bent) for (int k=0;k<3;++k) { const double z=std::clamp(t,0.,1.2), u=z*z; t=((ex-Bx*u)*by-(ey-By*u)*bx)/det; } const double z=bent ? std::clamp(t,0.,1.2) : 0; ex-=Bx*z*z; ey-=By*z*z; s=(ey*ax-ex*ay)/det; };
+        // The part of a row where the blade can be: most of the box round a slanting leaf is empty.
+        const double sB=bent ? (By*ax-Bx*ay)/det : 0, tB=bent ? (Bx*by-By*bx)/det : 0; const auto span=[&](double y, double shift, double more, int& from, int& to) {
+            double a=from+.5-shift, b=to+.5-shift; const auto cut=[&](double k, double c, double l0, double l1) { if (std::fabs(k)<1e-12) { if (c<l0 || c>l1) b=a-9; return; } double u=(l0-c)/k, v=(l1-c)/k; if (u>v) std::swap(u,v); a=std::max(a,u); b=std::min(b,v); };
+            cut(by/det,(-X*by-(y-Y)*bx)/det,-f.root-.06-more+std::min(0.,tB*1.44),1-f.root+.06+more+std::max(0.,tB*1.44)); cut(-ay/det,((y-Y)*ax+X*ay)/det,-hw-more+std::min(0.,sB*1.44),hw+more+std::max(0.,sB*1.44)); if (b<a) { to=from-1; return; } from=std::max(from,int(a+shift-1)); to=std::min(to,int(b+shift+1)); };
         const int me=count++;
-        if (full>22 && count>1) {           // what lies under it gets its soft shadow
-            const double r=.07, off=.05*full; const int x0=std::max(0,int(lo[0]-r*full)), x1=std::min(w-1,int(hi[0]+r*full)), y0=std::max(0,int(lo[1]-r*full+off)), y1=std::min(h-1,int(hi[1]+r*full+off));
-            for (int j=y0;j<=y1;++j) for (int i=x0;i<=x1;++i) { Pixel& o=at(i,j); if (o.a<=.02f) continue; double t, s; where(i+.5-off*.35,j+.5-off,t,s); t+=f.root; if (t<-r || t>1+r || std::fabs(s)>hw+r) continue; const Spot p=f.spot(t,s,luck); const double sl=std::max(1.,std::hypot(p.ft,p.fs)), k=1-.42*smooth(-r,r*.8,p.f/sl); o.r*=float(k); o.g*=float(k); o.b*=float(k); } }
         V n=unit(cross(q.side,q.dir)); const bool below=n.z<0; const double flip=below ? -1 : 1, age=std::max(0.,q.age), fresh=std::max(0.,-q.age);
         const double cx=1+q.hue*.16, cz=1-q.hue*.10; V base=below ? l.under : l.top; base=mix(base,l.young,fresh*(l.petal ? 0 : .9)); if (!l.petal) base=mix(base,V{base.y*1.7+.05,base.y*1.25+.04,base.z*.6},age*.75); base={base.x*cx,base.y,base.z*cz};
-        const V brown{.13,.075,.03}; V living=l.vein; { const double m=most(living); if (m>1e-4) living=living*(.85/m); } const double strong=l.petal ? .35 : below ? .75 : .55;
+        const V brown{.075,.045,.02}; V living=l.vein; { const double m=most(living); if (m>1e-4) living=living*(.85/m); } const double strong=l.petal ? .35 : below ? .75 : .55;
         const float z0=float(part(q.luck*77u)*40), scale=float(std::max(L,.05)>.6 ? 9 : 5);
-        for (int j=std::max(0,int(lo[1])-1);j<=std::min(h-1,int(hi[1])+1);++j) for (int i=std::max(0,int(lo[0])-1);i<=std::min(w-1,int(hi[0])+1);++i) {
+        for (int j=std::max(0,int(lo[1])-1);j<=std::min(h-1,int(hi[1])+1);++j) { int i0=std::max(0,int(lo[0])-1), i1=std::min(w-1,int(hi[0])+1); span(j+.5,0,0,i0,i1); for (int i=i0;i<=i1;++i) { Pixel& o=at(i,j); if (o.a>.996f) continue;
             double t, s; where(i+.5,j+.5,t,s); const double y=t+f.root; if (y<-.06 || y>1.06 || std::fabs(s)>hw) continue; Spot p=f.spot(y,s,luck);
             const double gx=(p.ft*by-p.fs*ay)/det, gy=(-p.ft*bx+p.fs*ax)/det, slope=std::max(std::hypot(gx,gy),1e-9); double cover=std::clamp(.5+p.f/slope,0.,1.); if (cover<=0) continue;
             Net v=net(f,l,p,y,s,pixel,l.seed); const double c=std::min(1.,std::fabs(p.b)/p.w), edge=p.f/std::max(1.,std::hypot(p.ft,p.fs));
@@ -146,7 +149,7 @@ struct Canvas {
             const float soft=noise(float(y)*scale+z0,float(s)*scale+z0,l.seed), grain=pixel<.03 ? noise(float(y)*70+z0,float(s)*70,l.seed+1) : 0.f; V col=base*(1+.16*soft+.07*grain); if (!l.petal) col=mix(col,l.young*(1+.2*soft),.10*(1-c)*(1-age));
             double m=0; switch (l.pattern) {
                 case Pattern::plain: break;
-                case Pattern::veined: m=std::max({v.main,smooth(.55,.95,1-v.x)*(1-.55*c)*.9,smooth(.10,.02,std::fabs(p.b))*(1-p.a),v.fine*.7}); break;
+                case Pattern::veined: m=std::max({v.main,smooth(.80,.97,1-v.x)*(1-.45*c)*.92,smooth(.050,.012,std::fabs(p.b)/std::max(f.wide,.3))*(1-.8*p.a),v.fine*.35}); break;
                 case Pattern::margined: m=smooth(.02,.05,.17*f.wide*(1+.9*noise(float(y)*7+z0,s>0 ? 3.f : 9.f,l.seed+5))-edge+.02*grain); break;
                 case Pattern::spotted: { const double k=std::min(26.,9/std::sqrt(f.wide)); const double gx_=y*k, gy_=s*k; const int a=int(std::floor(gx_)), b=int(std::floor(gy_)); for (int e=0;e<4;++e) { const int ii=a+(e&1)-(frac(gx_)<.5), jj=b+(e>>1)-(frac(gy_)<.5); const auto o=hash(ii,jj,q.luck); if (part(o)<.35) continue; const double ex=ii+.5+.5*(part(o*3u)-.5)-gx_, ey=jj+.5+.5*(part(o*7u)-.5)-gy_, r=.12+.3*part(o*11u); m=std::max(m,smooth(r,r*.7,std::hypot(ex,ey)+.06*grain)); } break; }
                 case Pattern::striped: m=l.veins==Veins::parallel ? smooth(-.1,.25,std::sin(c*7+(p.b<0 ? .6 : 0)+.6*soft)) : smooth(.30,.55,v.x+.12*soft)*smooth(1.,.82,c)*smooth(0.,.14,c); break;
@@ -155,29 +158,32 @@ struct Canvas {
             if (m>0) col=mix(col,below ? mix(l.mark,l.under,.45) : l.mark*(1+.12*soft+.06*grain),std::min(1.,m)*(below ? .6 : .94));
             const double ribs=std::clamp(std::max({v.main,v.side*.75,v.fine*.38}),0.,1.); col=mix(col,mix(l.vein,col,.25)*(1-.3*age),ribs*strong*(l.pattern==Pattern::veined ? .25 : 1));
             if (!l.petal && l.wear>0) {         // rims, spots and dead tips, as every leaf outdoors has
-                const double rim=smooth(.012,.0,edge)*.35; col=mix(col,mix(l.vein,brown,.35),rim); const double blot=smooth(.62-.35*age,.78-.30*age,double(noise(float(y)*11+z0*3,float(s)*11,q.luck|1u))+.18*grain)*l.wear*(age>0 || part(q.luck*5u)<.4 ? .75 : 0); col=mix(col,brown*(1+.5*grain),blot);
+                const double rim=smooth(.012,.0,edge)*.35; col=mix(col,mix(l.vein,brown,.35),rim); const double blot=smooth(.70-.40*age,.84-.33*age,double(noise(float(y)*11+z0*3,float(s)*11,q.luck|1u))+.18*grain)*l.wear*(age>0 || part(q.luck*5u)<.4 ? .75 : 0); col=mix(col,brown*(1+.5*grain),blot);
                 if (age>.25) { const double dead=smooth(.05,-.05,edge-(age-.2)*.10*(1.2+soft)*std::max(.4,y*1.5))+smooth(1.12-.32*age,1.2-.32*age,y+.05*soft); col=mix(col,brown*(1.25+.4*grain),std::min(1.,dead)*.9); m=std::max(m,std::min(1.,dead)); } }
             if (l.glow>0) { const double k=l.glow*std::clamp(std::max({v.main,v.side*.9,v.fine*.5,l.pattern==Pattern::spotted ? m : 0.}),0.,1.); col=mix(col,living,std::min(1.,k*1.1)); }
             const double shade=q.shade*(.80+.20*smooth(0,.35,p.a)); col=col*shade;
             // The way it faces: hung as it is, folded along the midrib, sunk to the tip, waving at the margin, round where it is flesh.
             const double sg=p.b<0 ? -1 : 1, round_=l.thick*.9*c*c*c, fold=l.fold*(1-smooth(.0,.04,.02-c*.04))*(1-.5*l.thick); V face=n; const double sink=len(q.bend)/std::max(L,1e-6); face=face+q.dir*(sink*1.1*(p.a-.35))+q.side*(sg*(round_-fold*.6))+(q.dir*std::cos(y*17+luck*7)*.5+q.side*(sg*.5))*(l.wave*.45*c*c*std::sin(y*(9+4*l.wave)*1.6+luck*7+(s>0 ? 1.7 : 0))); face=unit(face)*flip;
-            Pixel& o=at(i,j); const float C=float(cover), D=1-C; o.r=o.r*D+float(std::max(0.,col.x))*C; o.g=o.g*D+float(std::max(0.,col.y))*C; o.b=o.b*D+float(std::max(0.,col.z))*C; o.a=o.a*D+C;
-            const double light=l.shine*(1-.55*l.thick)*(1-.6*ribs)*(1-.35*age)*(l.pattern!=Pattern::plain && m>0 ? 1-.15*m : 1), rough=std::clamp(l.gloss+(below ? .22 : 0)+.10*soft+.05*grain+.12*ribs+.3*age*m,.08,1.); o.light=o.light*D+float(light)*C; o.rough=o.rough*D+float(rough)*C; if (cover>=.5) { o.nx=float(face.x); o.ny=float(face.y); o.h=float(v.h*la*flip); o.who=me; }
-        }
+            const float C=float(cover)*(1-o.a), S=C*o.shadow; o.r+=float(std::max(0.,col.x))*S; o.g+=float(std::max(0.,col.y))*S; o.b+=float(std::max(0.,col.z))*S; o.a+=C;
+            const double light=l.shine*(1-.55*l.thick)*(1-.6*ribs)*(1-.35*age)*(l.pattern!=Pattern::plain && m>0 ? 1-.15*m : 1), rough=std::clamp(l.gloss+(below ? .22 : 0)+.10*soft+.05*grain+.12*ribs+.3*age*m,.08,1.); o.light+=float(light)*C; o.rough+=float(rough)*C; if (cover>=.5 && o.who<0) { o.nx=float(face.x); o.ny=float(face.y); o.h=float(v.h*la*flip); o.who=me; }
+        } }
+        if (full>22 && full*f.wide>3 && !alone) {           // what lies under it, and comes later, gets its soft shadow
+            const double r=.07, off=.05*full; const int x0=std::max(0,int(lo[0]-r*full)), x1=std::min(w-1,int(hi[0]+r*full)), y0=std::max(0,int(lo[1]-r*full+off)), y1=std::min(h-1,int(hi[1]+r*full+off));
+            for (int j=y0;j<=y1;++j) { int i0=x0, i1=x1; span(j+.5-off,off*.35,r,i0,i1); for (int i=i0;i<=i1;++i) { Pixel& o=at(i,j); if (o.a>.996f) continue; double t, s; where(i+.5-off*.35,j+.5-off,t,s); t+=f.root; if (t<-r || t>1+r || std::fabs(s)>hw+r) continue; const Spot p=f.spot(t,s,luck); const double sl=std::max(1.,std::hypot(p.ft,p.fs)), k=1-.42*smooth(-r,r*.8,p.f/sl); o.shadow*=float(k); } } }
     }
     void paint(const Stalk& q) {
         const int me=count++; constexpr int n=9; double X[n+1], Y[n+1], R[n+1]; for (int i=0;i<=n;++i) { const double t=double(i)/n; const V p=q.a*((1-t)*(1-t))+q.b*(2*t*(1-t))+q.c*(t*t); X[i]=ox+p.x*sx; Y[i]=oy-p.y*sy; R[i]=std::max(.75,mix(q.ra,q.rb,t)*(sx+sy)*.5); }
         for (int k=0;k<n;++k) { const double ex=X[k+1]-X[k], ey=Y[k+1]-Y[k], l2=std::max(ex*ex+ey*ey,1e-9), l1=std::sqrt(l2), r=std::max(R[k],R[k+1])+1;
             for (int j=std::max(0,int(std::min(Y[k],Y[k+1])-r));j<=std::min(h-1,int(std::max(Y[k],Y[k+1])+r));++j) for (int i=std::max(0,int(std::min(X[k],X[k+1])-r));i<=std::min(w-1,int(std::max(X[k],X[k+1])+r));++i) {
                 const double x=i+.5-X[k], y=j+.5-Y[k], t=std::clamp((x*ex+y*ey)/l2,0.,1.), dx=x-ex*t, dy=y-ey*t, d=std::hypot(dx,dy), rr=mix(R[k],R[k+1],t), cover=std::clamp(rr+.5-d,0.,1.); if (cover<=0) continue; const double side=(dx*-ey+dy*ex)/l1/rr, len_=(k+t)*l1;
-                const double g=1+.18*noise(float(len_*.12),float(side*2+7),std::uint32_t(me))+.10*noise(float(len_*.7),float(side*3),7); const V c=q.colour*(q.shade*g); Pixel& o=at(i,j); const float C=float(cover), D=1-C; o.r=o.r*D+float(c.x)*C; o.g=o.g*D+float(c.y)*C; o.b=o.b*D+float(c.z)*C; o.a=std::min(1.f,o.a*D+C); o.light=o.light*D+.12f*C; o.rough=o.rough*D+float(q.rough)*C; if (cover>=.5) { const double z=std::clamp(side,-1.,1.)*.75; o.nx=float(-ey/l1*z); o.ny=float(-ex/l1*z); o.h=0; o.who=me; } } }
+                const double g=1+.18*noise(float(len_*.12),float(side*2+7),std::uint32_t(me))+.10*noise(float(len_*.7),float(side*3),7); Pixel& o=at(i,j); if (o.a>.996f) continue; const V c=q.colour*(q.shade*g*o.shadow); const float C=float(cover)*(1-o.a); o.r+=float(c.x)*C; o.g+=float(c.y)*C; o.b+=float(c.z)*C; o.a+=C; o.light+=.12f*C; o.rough+=float(q.rough)*C; if (cover>=.5 && o.who<0) { const double z=std::clamp(side,-1.,1.)*.75; o.nx=float(-ey/l1*z); o.ny=float(-ex/l1*z); o.h=0; o.who=me; } } }
     }
     /// Into the pictures, with colour drawn on under the edges.
     void hand(Skin& out, int x0, int y0) {
         struct Tile { int w, h; std::vector<std::array<float,8>> v; }; std::vector<Tile> stack; stack.push_back({w,h,std::vector<std::array<float,8>>(px.size())});
         for (int j=0;j<h;++j) for (int i=0;i<w;++i) { const Pixel& p=at(i,j); auto& t=stack[0].v[std::size_t(j*w+i)]; if (p.a<=.003f) { t.fill(0); continue; } double nx=p.nx, ny=p.ny; const auto high=[&](int x, int y) { if (x<0||y<0||x>=w||y>=h) return p.h; const Pixel& o=at(x,y); return o.who==p.who ? o.h : p.h; };
             const double gx=std::clamp(double(high(i+1,j)-high(i-1,j))*.5,-.9,.9), gy=std::clamp(double(high(i,j+1)-high(i,j-1))*.5,-.9,.9); nx-=gx; ny+=gy; const double k=std::hypot(nx,ny); if (k>.86) { nx*=.86/k; ny*=.86/k; }
-            const float a=std::min(1.f,p.a), q=1/p.a*a; t={p.r*q,p.g*q,p.b*q,float(nx)*a,float(ny)*a,p.light*q,p.rough,a}; t[6]=std::min(1.f,p.rough)*a; }
+            const float a=std::min(1.f,p.a), q=1/p.a*a; t={p.r*q,p.g*q,p.b*q,float(nx)*a,float(ny)*a,p.light*q,p.rough*q,a}; }
         while (stack.back().w>1 || stack.back().h>1) { const Tile& s=stack.back(); Tile d{(s.w+1)/2,(s.h+1)/2,{}}; d.v.resize(std::size_t(d.w*d.h)); for (int j=0;j<d.h;++j) for (int i=0;i<d.w;++i) { auto& o=d.v[std::size_t(j*d.w+i)]; o.fill(0); for (int k=0;k<4;++k) { const int x=i*2+(k&1), y=j*2+(k>>1); if (x<s.w && y<s.h) for (int e=0;e<8;++e) o[std::size_t(e)]+=s.v[std::size_t(y*s.w+x)][std::size_t(e)]; } const float a=o[7]; if (a>1) for (auto& e:o) e/=a; } stack.push_back(std::move(d)); }
         for (std::size_t l=stack.size()-1;l-->0;) { Tile& s=stack[l]; const Tile& d=stack[l+1]; for (int j=0;j<s.h;++j) for (int i=0;i<s.w;++i) { auto& o=s.v[std::size_t(j*s.w+i)]; if (o[7]>=1) continue; const auto& u=d.v[std::size_t(j/2*d.w+i/2)]; const float a=1-o[7], k=u[7]>0 ? a/u[7] : 0; for (int e=0;e<7;++e) o[std::size_t(e)]+=u[std::size_t(e)]*k; o[7]=u[7]>0 ? 1.f : o[7]; } }
         static const std::array<std::uint8_t,4096> tone=[] { std::array<std::uint8_t,4096> t{}; for (int i=0;i<4096;++i) { const double q=i/4095.; t[std::size_t(i)]=srgb(q*q); } return t; }();
