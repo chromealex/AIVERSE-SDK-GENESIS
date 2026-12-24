@@ -187,7 +187,7 @@ const SLIM = {
 // of the mesh, thirty times fewer than pixels; the bent ray to the bed, the slopes, the mirror of the sky and the surf stay as they are in the engine's
 // kSurface. Left out: the walls of ice seen through the water by a walk along the ray, the light of caustics, the third texture of the foam.
 const PLAIN = {
-  vertex: ['void main(){ int r=gl_VertexID/33', 'out vec4 vBed; out vec2 vOpen;\nvoid main(){ vBed=vec4(4e3,4e3,0.,0.); vOpen=vec2(1.); int r=gl_VertexID/33', 'seaMove(q,d,dc,space,seaOpen(q,lv,rise)', 'seaMove(q,d,dc,space,open', 'm=seaMove(', 'vec2 open=seaOpen(q,lv,rise); vBed=vec4(d,b4,rise); vOpen=open; m=seaMove(', 'dc=20.;', 'dc=20., b4=4e3;', 'dc=-b.x;', 'dc=-b.x; b4=dc;'],
+  vertex: ['void main(){ int r=gl_VertexID/33', 'out vec4 vBed; out vec2 vOpen;\nvoid main(){ vBed=vec4(4e3,4e3,0.,0.); vOpen=vec2(1.); int r=gl_VertexID/33', 'm=seaMove(q,d,dc,space,open', 'vBed=vec4(d,b4,rise); vOpen=open; m=seaMove(q,d,dc,space,open', 'dc=20.;', 'dc=20., b4=4e3;', 'dc=-b.x;', 'dc=-b.x; b4=dc;'],
   below: `vec3 fromBelow(vec3 up,vec3 V,vec3 M,float dist,float rough){ vec3 d=-V, E0=daylight(uA.w,dot(up,uSun.xyz)), r=refract(d,-M,1.333), m=reflect(d,M); m-=up*max(dot(m,up)+.02,0.); vec3 l=waterGlow(normalize(m),1e3,0.,up,E0)*1.15;
   if(dot(r,r)>.5){ float ci=max(dot(d,M),0.), ct=dot(r,M), a=(1.333*ci-ct)/(1.333*ci+ct), b=(1.333*ct-ci)/(1.333*ct+ci), F=clamp(.5*(a*a+b*b),0.,1.), cs=max(dot(r,uSun.xyz),0.); l=mix((skyAt(r,up,1.)+airSun(uA.w,dot(up,uSun.xyz))*.3183*(pow(cs,60.)*4.+pow(cs,8.)*.3))*1.07,l,F); }
   return l*exp(-uLost.rgb*dist)+waterGlow(d,dist,uKd.w,up,E0); }`,
@@ -197,6 +197,8 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   if(uMore.x>0.){ if(dist>2600.) sheet=sheetFar(uv,-V,dist,shore); else { sheet=sheetAt(uv); shore=shoreAt(uv); } none=sheet.a>5e4; if(none) sheet=vec4(0.,0.,0.,-4e3); }
   if(uLost.w<.5&&uMore.x>0.&&dist>500.){ float w=clamp(fwidth(shore)*.6,.02,dist>3e4?8.:30.); cov=mix(1.,smoothstep(w,-w,shore),smoothstep(500.,2600.,dist)); if(cov<=0.) discard; }
   float far=max(max(smoothstep(4e3,8e3,dist),1.-uMore.z),none?0.:smoothstep(.12,.35,dot(up,V))*smoothstep(80.,300.,dist)), dep=mix(vBed.x,-sheet.a,far), dc=mix(vBed.y,-sheet.a,far); vec2 open=mix(vOpen,vec2(1.),smoothstep(1e4,2e4,dist));
+  float sand=0.; vec4 run=vec4(0.); if(uLost.w<.5&&uMore.x>0.&&uMore.z>0.&&!none&&vSand>0.&&shore>-.17){ float t=groundFar(uv,-V); vec2 g=seaQ(-V*t), slip; vec4 w=seaSwash(g,mix(shore,min(-vBed.x,2.),.8),vBed.zw,open.y,t*uB.w,slip); sand=smoothstep(-.17,.03,shore)*smoothstep(0.,.3,vSand);       // the last way of a wave, up the sand and back
+    if(sand>0.) run=beach(g-slip,vBed.zw,w,t*uB.w,V,up,mu,dist); run*=smoothstep(8.5,5.,dist*dist*uB.w/max(uUp.w,.3)); if(sand>=1.){ if(run.a<=.002) discard; o=run; return; } }
   float ice=uMore.y>0.?textureLod(tex7,uv,0.).r:0., still=1.-smoothstep(0.,.35,ice), foam=0.; vec4 sl=seaSlope(q,max(dep,60.*smoothstep(20.,200.,pix)+.02),pix,open.x,foam), sf=vec4(0.);
   if(dc<14.&&dep<8.&&pix<6.){ sf=seaSurf(q,dc,dep)*open.y; float face=.12*8.98*sqrt(wNorth.w*max(dc,.02))*max(nu,.05)/pix, wide=smoothstep(1.5,4.,face);       // a front thinner than two pixels would be a dashed line
     sl.xy-=clamp(vBed.zw*sf.w,-.7,.7)*smoothstep(3.,.6,pix)*(1.-far)*wide; foam+=mix(.10*sf.z,sf.y,wide)*smoothstep(6.,1.5,pix)*(sheet.a<-3e3?1.:smoothstep(3.,1.5,-sheet.a/(max(dc,0.)+.5))); }
@@ -216,13 +218,13 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
       else if(dist<150.){ vec2 z=vec2(textureSize(tex6,0)), k=u1*z-.5, f=fract(k); k=(floor(k)+.5)/z; z=1./z;       // no caustics hide the texels of the bed here
         vec4 b=mix(mix(sheetAt(k),sheetAt(k+vec2(z.x,0.)),f.x),mix(sheetAt(k+vec2(0.,z.y)),sheetAt(k+z),f.x),f.y); if(b.a<swell&&b.a>-3e3) s=b; }
       float dv=max(swell-s.a,0.), way=dv/ct; if(s.a<-3e3) nearB=0.; float dm=max(d1+swell,0.); nearB*=smoothstep(3.,1.6,dv/(dm+.4))*max(smoothstep(.02,.2,dv/(dm+.05)),smoothstep(.6,.2,dm));
-      film=mix(1.,smoothstep(0.,.03+pix*.5,dv),nearB); foam+=smoothstep(.10,.015,dv)*sf.z*.55*nearB; Lw=mix(Lw,seaBed(s.rgb,Ed)*mix(1.,.62,smoothstep(0.,.05,dv))*exp(-k*dv*1.1-(k+.02)*way)+body*(1.-exp(-(k*2.+.03)*dv)),nearB); } }
+      film=mix(1.,smoothstep(0.,.03+pix*.5,dv),nearB); foam+=smoothstep(.10,.015,dv)*sf.z*.55*nearB*(1.-smoothstep(.45,.25,dep)*smoothstep(.01,.05,seaReach(length(vBed.zw),open.y))); Lw=mix(Lw,seaBed(s.rgb,Ed)*mix(1.,.62,smoothstep(0.,.05,dv))*exp(-k*dv*1.1-(k+.02)*way)+body*(1.-exp(-(k*2.+.03)*dv)),nearB); } }
   L=Lw*(1.-fr)+(mir*fr+glit)*mix(.35,1.,film);
   float fo=min(max(foam,0.),mix(.86,1.,smoothstep(.01,.2,pix))); if(fo>.004){ vec2 p=q+wAt[6].xy*12.; float t1=texture(tex4,p/3.+sl.xy*.03).r, t2=texture(tex4,p.yx/12.+.3).r, w=t1*.62+t2*.38, c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix));
     float thick=mix(.85,.62+.45*w*w+.12*t1,smoothstep(.15,.03,pix)); L=mix(L,vec3(.62,.64,.65)*thick*(E*max(dot(normalize(mix(up,M,1.3)),uSun.xyz)*.72+.28,0.)*sh+skyE)/3.14159,c*.94); }
   L=mix(L,vec3(.62,.68,.72)*Ed/3.14159,ice*smoothstep(.5,4.,pix)); L+=seaLampShine(vP,M,clamp(1./var,12.,400.));
   float sag=r<5e8?(r-length(uUp.xyz*(uUp.w+r)+vStill))/max(dot(up,V),.12)*smoothstep(2e4,1e5,dist):0., t=max(dist-sag,dist*.5); vec3 hL,hT; if(uUp.w<5e3&&t<3e3) { airWalk(aEye.xyz,-V,aTo.xyz,0.,t,1,hL,hT); hL*=aOzone.w; } else airHaze(-V,t,hL,hT); L=L*hT+hL;
-  o=vec4(seaOut(L)*cov,cov); }
+  o=mix(vec4(seaOut(L)*cov,cov),run,sand); }
 `,
 };
 function plain(text) {
@@ -404,7 +406,7 @@ async function mount(canvas, o) {
     if (b.look !== 'globe') return; const url = globes[i] = o.globes(b.id) || o.solar + b.id + '/globe/';
     try { known(b, b.info = o.infos && o.infos(url) || await json(url + 'globe.json')); } catch (e) { delete globes[i]; b.look = 'point'; console.warn('world: ' + e.message); }
   }));
-  let unhand = () => {}, dust = 0; const pool = [], open = {}, waiting = [], packs = new Map(); let M = null, building = null, turn = 0, stones = null, layers = null, hulls = null, grown = null, sunk = null, deepen = null; const came = {};      // came: how much of each wreck is here
+  let unhand = () => {}, dust = 0; const pool = [], open = {}, waiting = [], packs = new Map(); let M = null, building = null, turn = 0, stones = null, layers = null, mossy = false, hulls = null, grown = null, sunk = null, deepen = null; const came = {};      // came: how much of each wreck is here
   // Neighbours go to one worker: they stand on the same measured heights. Where those come over the net, tiles mostly wait, so more are on their way.
   const net = () => !!o.heights && ['earth', 'moon', 'mars'].some(n => open[names.indexOf(n)] === pool.length);
   const peaksOf = id => o.heights && (id === 'moon' || id === 'mars') ? new URL((o.peaks || o.solar) + id + '/heights/', location.href).href : null;
@@ -502,6 +504,7 @@ async function mount(canvas, o) {
       if (m.whole && !(m.rough && coarse !== m.body)) poor.delete(name(m)); else { poor.add(name(m)); M._world_sheet_poor(m.body, m.face, m.level, m.x, m.y); } if (m.rough && coarse === m.body) rough.set(name(m), m); if (m.draft) M._world_sheet_draft(m.body, m.face, m.level, m.x, m.y); if (performance.now() - t > most) break;
     }
   };
+  const sought = new Map();      // who waits for the places of a body
   const hire = () => {
     const w = digger(); w.jobs = 0; w.id = hire.n = (hire.n || 0) + 1;
     // One that never spoke did not come over the net: another takes its place.
@@ -513,6 +516,7 @@ async function mount(canvas, o) {
     if (light) w.postMessage({ light });
     w.onmessage = e => {
       const m = e.data; w.spoke = true; if (m.fetch) return archive.ask(w, m.fetch, m.name, m.turn, m.from, m.size, m.wait); if (m.hurry) return archive.hurry(w, m.hurry, m.turn); if (m.unfetch) return archive.leave(w, m.unfetch); if (m.packed !== undefined) { packs.get(m.packed)(m); packs.delete(m.packed); return; } if (m.refined !== undefined) { if (m.why) { console.warn('world: whole maps: ' + m.why); M._world_bare(m.refined); } refining.delete(w); finer(); return; } if (hired.has(w) && m.failed !== undefined) { console.warn('world: a further ground worker: ' + m.why); hired.delete(w); w.terminate(); tired = performance.now() + 30000; return; } if (hired.has(w) && m.opened !== undefined) { w.need--; joins(w); return; }
+      if (m.vistas !== undefined) { const f = sought.get(m.vistas); sought.delete(m.vistas); if (f) f(m.list); return; }
       if (m.opened !== undefined) { came_(`maps of ${names[m.opened]}, worker ${w.id}`); open[m.opened] = (open[m.opened] || 0) + 1; return; }
       if (m.failed !== undefined) { const b = m.failed; miss(`maps of ${names[b]}, worker ${w.id}`, m.why, () => { if (opens.has(b) && pool.includes(w)) w.postMessage(opens.get(b)); else came_(`maps of ${names[b]}, worker ${w.id}`); }, () => M._world_bare(b)); return; }
       if (m.dropped) { const t = flying.get(m.dropped); if (t) { landed(w, t.m); if (!t.off && !m.broken) give(w, t.m); } return; }      // wanted again in the meantime: once more
@@ -766,6 +770,8 @@ async function mount(canvas, o) {
         stones = stones || (async () => { const b = new Uint8Array(await new Response((await fetch(o.stones)).body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()); await gently(() => heap(b, p => M._world_boulders(p, b.length))); })().catch(e => { stones = null; throw e; }); stones.catch(() => {});
         layers = layers || fetched(o.materials + 'layers.json').then(b => new TextDecoder().decode(b)).catch(e => { layers = null; throw e; });
         const info = scene.bodies[body].info || { ground: {} }, table = await layers, str = (s, f) => heap(new TextEncoder().encode(s + '\0'), f), names = str(JSON.stringify(info), g => str(table, t => M.UTF8ToString(M._world_materials(body, g, t))));
+        // Where moss grows its shoots are needed too (Moss.h), once for all bodies.
+        if (!mossy && names.split(' ').includes('moss')) { mossy = true; fetched(HERE + 'plants/moss.bin').then(b => heap(new TextEncoder().encode('moss\0'), n => heap(b, p => M._world_file(n, p, b.length)))).catch(e => { mossy = false; console.warn('world: moss ' + e.message); }); }
         await Promise.all(names.split(' ').filter(Boolean).map(async n => { const [form, look] = await Promise.all([pixels(o.materials + n + '_form.webp'), pixels(o.materials + n + '_look.webp')]); await gently(() => str(n, a => heap(form.data, f => heap(look.data, l => M._world_material(body, a, f, l))))); }));
         await stones; return;
       }
@@ -997,11 +1003,11 @@ async function mount(canvas, o) {
       const h = m.width / 2, x = Math.floor(((lon + 180) % 360 + 360) % 360 / 360 * m.width), y = Math.min(h - 1, Math.max(0, Math.floor((90 - lat) / 180 * h))), i = y * m.width + x; return !!(atob(m.bits).charCodeAt(i >> 3) & 128 >> (i & 7));
     },
     holes() { const p = M._malloc(16), n = M._world_holes(p), at = [...M.HEAPF64.subarray(p >> 3, (p >> 3) + 2)]; M._free(p); return { n, lat: at[0], lon: at[1] }; },
-    state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 26); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], ground: ages.now && names[s[0]] === ages.now.body ? 0 : s[21], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
+    state() { const p = M._world_state() >> 3, s = M.HEAPF64.subarray(p, p + 27); return { body: names[s[0]], craft: M.UTF8ToString(M._world_craft()) || null, lat: s[1], lon: s[2], distance: s[3], ground: ages.now && names[s[0]] === ages.now.body ? 0 : s[21], tilt: s[4], heading: s[5], altitude: s[6], share: s[7], flying: !!s[8], frames: s[9], tiles: s[10], between: s[11], galaxy: s[12],
         // For the panel of the hour (atlas/daytime.js) and the searchlight (atlas/lamp.js): the place under the star, null at the star itself; the place under the eye.
         starless: s[13] === 2, sun: s[13] === 1 ? { lat: s[14], lon: s[15], real: !!s[16] } : null, shadow: !!s[17], eye: { lat: s[18], lon: s[19] }, radius: s[20],
         // How many times faster than in truth the clouds move, null where there are none: the page has to say so.
-        cloudPace: s[22] || null, orbit: s[3] > s[20] * .6, sea: !!s[23], bed: s[25] || null, near: !!s[24] }; },
+        cloudPace: s[22] || null, orbit: s[3] > s[20] * .6, sea: !!s[23], bed: s[25] || null, near: !!s[24], town: ages.now && names[s[0]] === ages.now.body ? 0 : s[26] }; },
     /// In the air of a giant: {pressurePa, temperatureC, windMs, light, layer (its name in giants.json or null), basis: 'measured' | 'computed', altitude, end}; null elsewhere.
     get depth() {
       const p = M._world_depth() >> 3; if (!p) return null; const s = M.HEAPF64.subarray(p, p + 8), b = airs(this.state().body), l = b && (b.layers[s[4]] || b.inside && b.inside.layers[s[4] - b.layers.length]);
@@ -1039,6 +1045,13 @@ async function mount(canvas, o) {
       return out; },
     /// Share of the light, 0..1, that comes through the clouds at a place of the page: a mark on the ground under a thick one should hide.
     clear(x, y) { const v = veil; if (!v.thin || v.age > 90 || this.under || x < 0 || y < 0 || x >= 1 || y >= 1) return 1; return v.thin[(Math.floor((1 - y) * v.h) * v.w + Math.floor(x * v.w)) * 4] / 255; },
+    /// The finest places of a planet made from its numbers (planet/Vistas.h): [{kind, tall, water, lat, lon, distance, tilt, heading}], the last five for go(). Empty for worlds with a relief of their own.
+    async vistas(id, count = 8) {
+      const body = names.indexOf(id); if (body < 0 || !this.others[id]) return [];
+      for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300) return []; await new Promise(ok => setTimeout(ok, 100)); }      // the workers have its maps by then
+      const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has(body)) return [];
+      return new Promise(ok => { sought.set(body, ok); setTimeout(() => { if (sought.get(body) === ok) { sought.delete(body); ok([]); } }, 30000); w.postMessage({ vistas: body, count }); });
+    },
     /// Named places of a body: [{lat, lon, ...}], replaced by the next call; spotted(): those in sight, {i: its number, x, y in shares of the page, strength, metres}.
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },
     spotted() { const n = (this.placed || []).length; if (!n) return []; const p = M._world_spotted() >> 2, out = []; for (let i = 0; i < n; i++) { const [x, y, strength, metres] = M.HEAPF32.subarray(p + i * 4, p + i * 4 + 4); if (strength > .05) out.push({ i, x, y, strength, metres }); } return out; },
@@ -1369,18 +1382,20 @@ async function mount(canvas, o) {
     async cosmos(on = true) {
       if (!on) { this.webbed = this.cosmic = null; M._world_cosmos(0); return true; } if (this.cosmic) return true; const mine = this.cosmic = {};
       const past = [HERE + 'cosmos/web.bin', o.galaxies + 'galaxies.bin'].map(u => fetched(u)), gl = canvas.getContext('webgl2'), ready = gl.getExtension('KHR_parallel_shader_compile'); for (const p of past) p.catch(() => {});
+      // The planets are two minutes ahead: their pictures come while the film goes.
+      const later = async (what, f, most) => { const p = await pixels(HERE + f, most); if (this.cosmic === mine) heap(p.data, a => M._world_cosmos_file(what, a, 0, p.width, p.height)); };
       // Its programs go to the driver at once and side by side, before those of the common scene that still wait; the page's veil stands until they are built.
       const sent = gl.eager = [], made = M._world_cosmos(1); gl.eager = null; if (!made) { this.cosmic = null; throw new Error('history of the Universe'); }
-      try { const [relic, disc] = await Promise.all([pixels(HERE + 'cosmos/relic.webp', 2048), pixels(o.galaxy, 1536)]); if (this.cosmic !== mine) return false; for (const [i, p] of [[1, relic], [2, disc]]) heap(p.data, a => M._world_cosmos_file(i, a, 0, p.width, p.height)); }
+      try { const [relic, disc] = await Promise.all([pixels(HERE + 'cosmos/relic.webp', 2048), pixels(o.galaxy, 1536)]); for (const p of [later(3, 'cosmos/worlds.webp', o.lean ? 512 : 1024), later(4, PACKED && o.lean ? 'earth-small.webp' : 'earth-half.jpg', o.lean ? 2048 : 4096), later(5, 'cosmos/past.webp')]) p.catch(e => console.warn('world: ' + e.message)); if (this.cosmic !== mine) return false; for (const [i, p] of [[1, relic], [2, disc]]) heap(p.data, a => M._world_cosmos_file(i, a, 0, p.width, p.height)); }
       catch (e) { if (this.cosmic === mine) this.cosmos(false); throw e; }
       this.webbed = Promise.all(past).then(async ([web, near]) => {
         const b = new Uint8Array(await new Response(new Blob([web]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), g = new Uint8Array(near); if (this.cosmic !== mine) return false;
-        if (!heap(b, p => M._world_cosmos_file(0, p, b.length, 0, 0)) || !heap(g, p => M._world_cosmos_file(3, p, g.length, 0, 0))) throw new Error('cosmos: a file does not open'); return true;
+        if (!heap(b, p => M._world_cosmos_file(0, p, b.length, 0, 0)) || !heap(g, p => M._world_cosmos_file(6, p, g.length, 0, 0))) throw new Error('cosmos: a file does not open'); return true;
       }); this.webbed.catch(e => console.warn('world: ' + e.message));
       for (const t = performance.now(); this.cosmic === mine && ready && performance.now() - t < 20000 && !sent.every(p => gl.getProgramParameter(p, ready.COMPLETION_STATUS_KHR));) await new Promise(ok => setTimeout(ok, 30)); mine.stands = true; return this.cosmic === mine;
     },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
-    moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.measured, m.early, m.far, m.farGalaxy, spin]), p => M._world_cosmos_set(p)); return this; },
+    moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.measured, m.early, m.far, m.farGalaxy, spin, m.bang, m.slide, m.near, m.stars, m.sky, m.lead, m.solar, ...(m.system || [])]), (p, n) => M._world_cosmos_set(p, m.system ? 1 : 0)); return this; },
     /// The hand in it: shares of the height, zoom as a factor of the distance; nothing: back to how the film shows it.
     roam(dx, dy, zoom = 1) { dx === undefined ? M._world_cosmos_hand(0, 0, 0) : M._world_cosmos_hand(dx, dy, zoom); return this; },
     /// {across: what fits into the height, kpc in the galaxy or Mpc of today in the web, box: Mpc, sun: {x, y, strength}}

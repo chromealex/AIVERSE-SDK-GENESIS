@@ -1,4 +1,4 @@
-4a4c6d506b62c2f5321d4809fae18d11bf0a5a6f
-engine 62fa405f35d4666ee1f0f1a718d8d4f060ef19ec
-Branch claude/project-thread-1tdkth. New since 8bc1980e: Sun from near by, fall into black holes with spin and two clocks, films (stations, waves), camera sets out at once and a place stands in two seconds (relief), sky of Venus, gas giants part two, moons of invented planets, new lions, animals step on the ground.
-Tests: full CTest 356/356 in both modes on f4ccaead (same src/), scene and site tests 107/107 on this commit. Shaders 276 ok.
+9379324512cd0f9e559c2911f1a8b10aceaf6a2a
+engine b97916d2e9f093661e36513cbc83111b4c2f52f7
+Branch claude/project-thread-1tdkth. New since 4a4c6d50: swash of waves, film "History of the Universe", sea bed at Arica without tiles, unique places of invented planets, turning black holes (Kerr), beings of Unearthly life, moss, new searchlight, clouds on highlands, light beams.
+Tests: full CTest 358/358 in both modes on 2d0cd267 (same src/), scene and site tests 109/109 on this commit. Shaders 279 ok.
