@@ -188,6 +188,7 @@ view.under                         // null над водой; иначе глу�
 | Москстраумен, Норвегия | ядро 14 м, 3 м/с | 5 м/с в лоции 1986 года, 3 м/с в моделях; 40–50 м в ширину часто пишут, измерений не нашлось ([обзор](https://www.labrujulaverde.com/en/2026/07/moskstraumen-the-norwegian-whirlpool-that-looks-so-much-like-charybdis-from-the-odyssey-that-some-theories-say-they-are-the-same/)) |
 | Корриврекан, Шотландия | ядро 9 м, 4,4 м/с | 8,5 узла, скала с вершиной на 29 м ([Live Science](https://www.livescience.com/planet-earth/rivers-oceans/corryvreckan-whirlpool-scotlands-raging-cauldron-that-is-named-after-a-norse-king-and-said-to-house-a-witch)); размер воронки взят на глаз |
 | Наруто, Япония | ядро 6,5 м, 5,6 м/с | до 20 м в ширину, 20 км/ч ([Wikipedia](https://en.wikipedia.org/wiki/Naruto_whirlpools)) |
+| Морось, придуманная луна | ядро 700 м, 52 м/с | выдуман целиком; глубина 630 м следует из скорости и тяжести 0,69 g, под ним 5,4 км воды (CTest `planet_great_whirl`) |
 
 **Камера.** В воде и ниже метра над ней течение несёт камеру по кругу, к середине и вниз (`Dive::carry`); быстрая клавиша сильнее. Высота свободной камеры отсчитывается от воды под ней, поэтому над
 воронкой она опускается вместе с поверхностью (`Vortex2D::eye`). `World::waterAt` говорит только о волнах, глубину воронки даёт `pitAt`.
