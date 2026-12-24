@@ -117,6 +117,7 @@ Labels:
 - [CI](../.github/workflows/ci.yml) runs both numeric modes in one Linux job on each push to `main`.
   Run [Platforms](../.github/workflows/platforms.yml) manually to compare deterministic outputs byte for byte
   across Linux GCC, macOS AppleClang and Windows MSVC.
+- Damaged saves, network messages and world codes, the search for memory errors, the iPhone simulator: [hostile-bytes.md](hostile-bytes.md).
 - Saved games that outlive an SDK update, and build ids: `src/Save.h`, `src/Build.h` ([saves.md](saves.md)).
 - Lockstep multiplayer: `src/Sync.h` keeps every peer's living world in step by exchanging only player inputs per
   tick, never animals; the transport stays with the game ([multiplayer.md](multiplayer.md) *RU*).
