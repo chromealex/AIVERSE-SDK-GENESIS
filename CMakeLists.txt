@@ -26,6 +26,12 @@ endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options("-ffile-prefix-map=${AIVERSE_ROOT}=aiverse" "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=genesis")
 endif()
+# Memory and undefined-behaviour errors stop the test that makes them (docs/hostile-bytes.md).
+option(GENESIS_SANITIZE "Build everything with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+if(GENESIS_SANITIZE AND NOT MSVC)
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g1)
+  add_link_options(-fsanitize=address,undefined)
+endif()
 # The id of this build of the SDK (src/Build.h).
 include(cmake/GenesisBuild.cmake)
 genesis_build_stamp("${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/genesis-build")
@@ -62,6 +68,8 @@ add_test(NAME world_animal_lods COMMAND "${Python3_EXECUTABLE}" -X utf8 -B
          "${CMAKE_SOURCE_DIR}/tests/world_lod.py" "$<TARGET_FILE:specimens0>" "$<TARGET_FILE:specimens1>")
 add_test(NAME macro_skin COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tools/macro/skin.py" --check)
 add_test(NAME landmarks_data COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/landmarks_data.py")
+# No text in the C++ longer than MSVC takes in one piece.
+add_test(NAME long_strings COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/long_strings.py")
 # Which file is the SDK and which the noncommercial site and scene (LICENSE, LICENSE.map).
 add_test(NAME licences COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/licences.py")
 # The light SDK for games (tools/package, docs/package.md), packed from the last commit.
@@ -154,6 +162,9 @@ list(APPEND files AtlasId.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Backdrop.h Sapience.h)
 list(APPEND files Coat.h)
+# Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
+list(APPEND files Bestiary.h Creature.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Png.h GameGlb.h Wildlife.h
+  Flora.h FloraBlade.h FloraFlesh.h FloraGrow.h FloraLeaf.h FloraRind.h FloraWood.h Herbarium.h WildFlora.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
 # Any planet as ground to stand on: soil, rust, regolith, basalt, ice; seas; life; suit (ROADMAP 2e).
@@ -354,30 +365,37 @@ foreach(mode IN ITEMS 0 1)
     # The planet as a globe: relief, climate, life and cloud maps for examples/atlas/orbit.js (docs/globe.md).
     add_executable(genesis_globe examples/Globe.cpp)
     target_link_libraries(genesis_globe PRIVATE genesis_package0 Threads::Threads)
+    # The longest file to compile (minutes): once for all the checks that open a planet.
+    add_library(planet_open OBJECT examples/planet/Open.cpp)
     # The ground of planets for the viewer on AIVERSE: tiles meet, no steps, closer only adds detail (examples/planet).
-    add_executable(planet_ground tests/PlanetGround.cpp examples/planet/Open.cpp)
+    add_executable(planet_ground tests/PlanetGround.cpp $<TARGET_OBJECTS:planet_open>)
     add_test(NAME planet_ground COMMAND planet_ground)
     set_tests_properties(planet_ground PROPERTIES TIMEOUT 300)
     # Places of the Earth with a ground of their own: ruins (examples/planet/Patches.h).
     add_executable(planet_patches tests/PlanetPatches.cpp)
     add_test(NAME planet_patches COMMAND planet_patches)
     # Rocky planets of the catalogue made on the page from their numbers (examples/planet/Imagine.h, examples/world/worlds.json).
-    add_executable(planet_imagine tests/PlanetImagine.cpp examples/planet/Open.cpp)
+    add_executable(planet_imagine tests/PlanetImagine.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_imagine PRIVATE Threads::Threads)
     # Where a giant swims through the sand of an invented planet (docs/alien-systems.md): its way, and the ground under each of its places.
-    add_executable(planet_ridger tests/Ridger.cpp examples/planet/Open.cpp)
+    add_executable(planet_ridger tests/Ridger.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_ridger PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_ridger PRIVATE Threads::Threads)
     add_test(NAME planet_ridger COMMAND planet_ridger "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     # Where a giant swims through the sand of a planet of a film (docs/film-planets.md): its way, and the ground under each of its places.
-    add_executable(planet_sandworm tests/SandWorm.cpp examples/planet/Open.cpp)
+    add_executable(planet_sandworm tests/SandWorm.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_sandworm PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_sandworm PRIVATE Threads::Threads)
     add_test(NAME planet_sandworm COMMAND planet_sandworm "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+    # From any place over Pandora there is shallow water to dive at (examples/planet/Shoal.h).
+    add_executable(planet_shoal tests/Shoal.cpp examples/planet/Open.cpp)
+    target_include_directories(planet_shoal PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_shoal PRIVATE Threads::Threads)
+    add_test(NAME planet_shoal COMMAND planet_shoal "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
     add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
     # Animals from the numbers of an invented planet: many kinds, each with a place to live, bodies the scene can open (examples/world/Made.h).
-    add_executable(world_made examples/world/made_check.cpp examples/planet/Open.cpp)
+    add_executable(world_made examples/world/made_check.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(world_made PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(world_made PRIVATE Threads::Threads)
     add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
@@ -394,17 +412,17 @@ foreach(mode IN ITEMS 0 1)
         set_tests_properties(${test} PROPERTIES TIMEOUT 300)
     endforeach()
     # Unique places of invented planets: towers, canyons, lone volcanoes, drawn into the ground from the seed (examples/planet/Vistas.h).
-    add_executable(planet_vistas tests/PlanetVistas.cpp examples/planet/Open.cpp)
+    add_executable(planet_vistas tests/PlanetVistas.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_vistas PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_vistas PRIVATE Threads::Threads)
     add_test(NAME planet_vistas COMMAND planet_vistas "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
     set_tests_properties(planet_vistas PROPERTIES TIMEOUT 300)
     # Volcanoes at work on land: who erupts, and where the lava runs (examples/planet/Heat.h, Fires.h, docs/volcanoes.md).
-    add_executable(planet_fires tests/PlanetFires.cpp examples/planet/Open.cpp)
+    add_executable(planet_fires tests/PlanetFires.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_fires PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_fires PRIVATE Threads::Threads)
     add_test(NAME planet_fires COMMAND planet_fires "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
-    add_executable(planet_canyons tests/PlanetCanyons.cpp examples/planet/Open.cpp)
+    add_executable(planet_canyons tests/PlanetCanyons.cpp $<TARGET_OBJECTS:planet_open>)
     target_include_directories(planet_canyons PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_canyons PRIVATE Threads::Threads)
     add_test(NAME planet_canyons COMMAND planet_canyons "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
@@ -442,6 +460,14 @@ foreach(mode IN ITEMS 0 1)
     add_executable(sea_volcanoes tests/SeaVolcanoes.cpp)
     add_test(NAME sea_volcanoes COMMAND sea_volcanoes)
     set_tests_properties(sea_volcanoes PROPERTIES TIMEOUT 300)
+    # MSVC takes gigabytes for each of these: one at a time, and only what is marked inline goes into its caller.
+    if(MSVC)
+        set_property(GLOBAL APPEND PROPERTY JOB_POOLS genesis_heavy=1)
+        foreach(heavy planet_open planet_patches planet_vistas sea_volcanoes)
+            set_property(TARGET ${heavy} PROPERTY JOB_POOL_COMPILE genesis_heavy)
+            target_compile_options(${heavy} PRIVATE /Ob1)
+        endforeach()
+    endif()
     # Mouths of eruptions on Enceladus, Io and Triton (docs/plumes.md).
     add_executable(planet_plumes tests/PlanetPlumes.cpp)
     add_test(NAME planet_plumes COMMAND planet_plumes)
@@ -463,7 +489,7 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(world_foot PRIVATE "${CMAKE_SOURCE_DIR}")
     add_test(NAME world_foot COMMAND world_foot)
     # The same for the asteroids, small moons and comet of examples/solar.
-    add_executable(planet_rock tests/PlanetRock.cpp examples/planet/Open.cpp)
+    add_executable(planet_rock tests/PlanetRock.cpp $<TARGET_OBJECTS:planet_open>)
     add_test(NAME planet_rock COMMAND planet_rock "${CMAKE_SOURCE_DIR}/examples/solar")
     set_tests_properties(planet_rock PROPERTIES TIMEOUT 300)
     # Houses, streets and rails of the Earth out of the public map tiles.
@@ -613,6 +639,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(kit${mode} tests/Kit.cpp)
   target_link_libraries(kit${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME kit_${mode} COMMAND kit${mode})
+  # Generated animals for games (src/Wildlife.h, kit::populate, method `wildlife`).
+  add_executable(wildlife${mode} tests/Wildlife.cpp)
+  target_link_libraries(wildlife${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME wildlife_${mode} COMMAND wildlife${mode} "${CMAKE_BINARY_DIR}/wildlife-${mode}.txt")
   # The kit's game (src/KitGame.h): weather, fire, villages, quests and riding from a planet's reply.
   add_executable(kitgame${mode} tests/KitGame.cpp)
   target_link_libraries(kitgame${mode} PRIVATE genesis_package${mode})
@@ -641,6 +671,16 @@ foreach(mode IN ITEMS 0 1)
   target_include_directories(sync${mode} PRIVATE examples/scene examples/netplay)
   target_link_libraries(sync${mode} PRIVATE genesis_package${mode})
   add_test(NAME sync_${mode} COMMAND sync${mode} "${CMAKE_BINARY_DIR}/sync-trace-${mode}.txt")
+endforeach()
+# Damaged saves, network messages and world codes (tests/Hostile.cpp, docs/hostile-bytes.md).
+foreach(mode IN ITEMS 0 1)
+  add_executable(hostile${mode} tests/Hostile.cpp)
+  target_include_directories(hostile${mode} PRIVATE examples/scene examples/netplay)
+  target_link_libraries(hostile${mode} PRIVATE genesis_package${mode})
+  if(WIN32)
+    target_link_libraries(hostile${mode} PRIVATE ws2_32)
+  endif()
+  add_test(NAME hostile_${mode} COMMAND hostile${mode} 400)
 endforeach()
 # Saved games (src/Save.h): the saves of older builds in tests/data/saves still load.
 foreach(mode IN ITEMS 0 1)
@@ -850,6 +890,10 @@ add_test(NAME world_suns COMMAND world_suns)
 add_executable(world_pillar examples/world/pillar_check.cpp)
 target_include_directories(world_pillar PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_pillar COMMAND world_pillar)
+# The towers of earth on the same planet and the flock that comes out of them in the dark.
+add_executable(world_spires examples/world/spires_check.cpp)
+target_include_directories(world_spires PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_spires COMMAND world_spires)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
@@ -858,7 +902,7 @@ add_test(NAME world_station COMMAND world_station)
 add_executable(world_camp examples/world/camp_check.cpp)
 target_include_directories(world_camp PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_camp COMMAND world_camp)
-add_executable(world_verdure examples/world/verdure_check.cpp examples/planet/Open.cpp)
+add_executable(world_verdure examples/world/verdure_check.cpp $<TARGET_OBJECTS:planet_open>)
 target_include_directories(world_verdure PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
 find_package(Threads REQUIRED)
 target_link_libraries(world_verdure PRIVATE Threads::Threads)
@@ -882,6 +926,8 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME site_skies COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_skies.js")   # constellations, words of black holes
     add_test(NAME world_gas_giants COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/gas_giants.js")   # giants of other stars (docs/giants.md)
     add_test(NAME world_gas_check COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/gas_check.mjs")
+    # The acid rain of the catalogue in worlds.json is what the rule gives.
+    add_test(NAME world_showers COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tools/world/showers.mjs" --check)
     add_test(NAME world_cosmos_film COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/cosmos.js")   # the history of the Universe (docs/cosmos.md)
     add_test(NAME system_then COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/then.js")
     # Animals of the Earth's past: places of finds ride with the plates; the same rules as today's herds (docs/bygone.md).

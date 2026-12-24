@@ -707,7 +707,7 @@ private:
         if (top>0) {
             f.strata=.25*wall; f.bare=wall*.9*(1-.55*flat); f.tone=tone; f.wood=std::max(mix(.95,.10,wall),flat*.8); f.meadow=mix(.6,.35,wall); top+=rubble*(5*crag(x,y,34,4,v.seed+91,step)+2);
             if (bay && floor+top>-1) { const double wash=ramp(4.5,1.5,floor+top)*wall; f.tone-=.75*wash; f.wood*=1-wash; }      // the sea has eaten a groove along its level
-        } else { const double grove=.5+.5*wave(x,y,520,v.seed+15)+.3*wave(x,y,170,v.seed+16); f.wood=ramp(.62,.9,grove)*.8*ramp(clear*.5,clear*1.6,open); f.meadow=1;
+        } else { const double grove=.5+.5*wave(x,y,520,v.seed+15)+.3*wave(x,y,170,v.seed+16); const bool full=ground_.planet().wood.closed; f.wood=(full ? ramp(.15,.45,grove)*.95 : ramp(.62,.9,grove)*.8)*ramp(clear*.5,clear*1.6,open); f.meadow=1;
             if (!bay && v.wet) f.wood=std::max(f.wood,.92*ramp(50,86,open+16*wave(x,y,60,v.seed+26))*ramp(300,120,open+60*wave(x,y,210,v.seed+27))*ramp(.38,.62,.5+.6*wave(x,y,190,v.seed+28)+.25*wave(x,y,52,v.seed+29)));        // thickets that drink from the river
             f.bloom=ramp(.2,.6,wave(x,y,420,v.seed+18)); }
         f.tint=std::max({top>0 ? 1. : 0.,ramp(.05,.5,family(v,x,y)),ramp(1300+600*wave(x,y,900,v.seed+17),200,open)});
@@ -885,7 +885,7 @@ private:
         f.moss=wall*cut*std::min(1.,v.herbs*1.4)*ramp(4,20,v.warmC)*.85*ramp(.10,.34,.7*wave(along,h*1.1,190,v.seed+54)+.55*wave(along,h*.8,52,v.seed+53)*seen(52,step)+.45*wave(along,h*.7,21,v.seed+50)*seen(21,step)+.20*(1-whole)-.15*std::clamp(split/45,-1.,1.));
         f.moss=std::max(f.moss,(1-wall)*ramp(0,.3,s/foot)*.95*lush(v)*ramp(-.55,-.15,wave(x,y,310,v.seed+47)+.5*wave(x,y,90,v.seed+46)*seen(90,step)));
         f.bare=ground_.planet().sea ? std::max({wall*.30,top*.30*(1-lush(v)),ridge*.7}) : wall*.6; f.granite=std::max(wall,.6*f.bare);
-        f.tone=-.30*std::max(f.bare-wall,0.)+wall*(-.18-.30*ramp(.12,.02,std::fabs(wave(along*.15,h,170,v.seed+49)))+.42*std::clamp(split/45,-1.,.7)+.20*wave(along,h*.8,150,v.seed+52)+.16*wave(along,h*1.3,41,v.seed+51)*seen(41,step)-.50*stain-.30*gully); f.wood=mix(s>0 ? .85 : ramp(.50,.78,glade)*.95,.45,top)*ramp(1.25,.95,line); f.meadow=(1-.4*top)*ramp(1.6,1.1,line); f.bloom=ramp(.1,.55,wave(x,y,170,v.seed+80)+.4*wave(x,y,45,v.seed+81))*(s<0 ? .8 : 0);
+        f.tone=-.30*std::max(f.bare-wall,0.)+wall*(-.18-.30*ramp(.12,.02,std::fabs(wave(along*.15,h,170,v.seed+49)))+.42*std::clamp(split/45,-1.,.7)+.20*wave(along,h*.8,150,v.seed+52)+.16*wave(along,h*1.3,41,v.seed+51)*seen(41,step)-.50*stain-.30*gully); const bool full=ground_.planet().wood.closed; f.wood=mix(s>0 ? (full ? .97 : .85) : (full ? ramp(.10,.35,glade) : ramp(.50,.78,glade)*.95),full ? .85 : .45,top)*ramp(1.25,.95,line); f.meadow=(1-.4*top)*ramp(1.6,1.1,line); f.bloom=ramp(.1,.55,wave(x,y,170,v.seed+80)+.4*wave(x,y,45,v.seed+81))*(s<0 ? .8 : 0);
         if (v.wet && x<7400) {                                 // the river comes to the lake at the level of the lake
             const double level=v.plain(x,y)-4, near=v.pool.a>0 ? ramp(1500,0,shoreAt(v,x,y,step)) : 0;
             // Its bed is the wider one, the stream finds its own way in it.

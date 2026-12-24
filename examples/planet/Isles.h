@@ -239,7 +239,7 @@ inline double isleRoof(const std::vector<float>& roof, double reach, double acro
 }
 /// The wood on a back, as plant() of Wood.h lays it out: none on the edge, on steep ground or in the bed of a stream.
 inline Grove isleGrove(const IsleShape& s, const std::vector<float>& roof, const std::vector<float>& ledge, const IsleFrame& f, const Wood& w, const Climate& c) {
-    Grove g; g.middle=f.at; const double gap=w.crownM*.70, reach=s.reach(), across=s.across(), a=s.radius(); const int n=int(reach/gap)+1, m=int(across/gap)+1; std::vector<double> share; double all=0; for (const auto& k:w.kinds) { share.push_back(w.share(k,c)*(k.storey>1 ? .3 : k.bush ? .5 : 1)); all+=share.back(); } if (all<=0) return g;
+    Grove g; g.middle=f.at; const double gap=w.crownM*(w.closed ? .58 : .70), reach=s.reach(), across=s.across(), a=s.radius(); const int n=int(reach/gap)+1, m=int(across/gap)+1; std::vector<double> share; double all=0; for (auto k:w.kinds) { if (k.rocks>=0) k.share=k.rocks; share.push_back(w.share(k,c)*(k.storey>1 ? .3 : k.bush ? .5 : 1)); all+=share.back(); } if (all<=0) return g;
     for (int j=-m;j<=m;++j) for (int i=-n;i<=n;++i) {
         const std::uint32_t h=s.seed()*2654435761u^std::uint32_t(i+512)*73856093u^std::uint32_t(j+512)*19349663u; const auto r=[&](std::uint32_t k) { return bergPart(h,k*0x9E3779B1u); };
         const double x=(i+r(1)*.9)*gap, z=(j+r(2)*.9)*gap, y=isleRoof(roof,reach,across,x,z), e=std::max(s.thick()*.045,2.), px=isleRoof(roof,reach,across,x+e,z), mx=isleRoof(roof,reach,across,x-e,z), pz=isleRoof(roof,reach,across,x,z+e), mz=isleRoof(roof,reach,across,x,z-e); if (std::isnan(y+px+mx+pz+mz)) continue;
@@ -247,6 +247,13 @@ inline Grove isleGrove(const IsleShape& s, const std::vector<float>& roof, const
         double left=r(4)*all; std::size_t kind=0; while (kind+1<share.size() && left>=share[kind]) left-=share[kind++];
         const double age=w.kinds[kind].storey ? aged(w.kinds[kind].storey,r(5)) : w.kinds[kind].bush ? -.2+.2*r(5) : std::clamp(.15+.85*r(5)-(a<40 ? .35 : 0),0.,1.); const Vec foot=f.x*x+f.y*(y-.45)+f.z*z; g.trees.push_back({float(foot.x),float(foot.y),float(foot.z),float(r(6)),float(age),float(kind),.8f,0});
     }
+    // A jungle does not end before the edge: bushes and young trees lean over it all round.
+    if (w.closed) { const int round=int(std::min(2*kPi*a/(gap*.45),260.)); for (int i=0;i<round;++i) {
+        const std::uint32_t h=s.seed()*2654435761u^std::uint32_t(i)*39916801u; const auto r=[&](std::uint32_t k) { return bergPart(h,k*0x9E3779B1u); }; const double t=(i+r(1))/round*2*kPi, q=std::cos(t), z=std::sin(t);
+        bool wet=false; for (int k=0;k<s.falls();++k) wet|=std::cos(t-s.fall(k))>.985; if (wet) continue;
+        double lip=0, y=0; for (double d=a*.4;d<reach;d+=std::max(a/60,1.)) if (const double up=isleRoof(roof,reach,across,q*d,z*d);!std::isnan(up)) lip=d, y=up; if (lip<=0) continue; lip-=1+3*r(2);
+        double left=r(4)*all; std::size_t kind=0; while (kind+1<share.size() && left>=share[kind]) left-=share[kind++]; if (const double up=isleRoof(roof,reach,across,q*lip,z*lip);!std::isnan(up)) y=up;
+        const Vec foot=f.x*(q*lip)+f.y*(y-1.2)+f.z*(z*lip); g.trees.push_back({float(foot.x),float(foot.y),float(foot.z),float(r(6)),float(w.kinds[kind].storey ? aged(w.kinds[kind].storey,r(5)) : w.kinds[kind].bush ? -.2+.2*r(5) : .3*r(5)),float(kind),.8f,0}); } }
     // On the ledges bushes and young trees.
     for (std::size_t i=0;i+2<ledge.size();i+=3) { const std::uint32_t h=s.seed()*2654435761u^std::uint32_t(i)*83492791u; const auto r=[&](std::uint32_t k) { return bergPart(h,k*0x9E3779B1u); }; double left=r(4)*all; std::size_t kind=0; while (kind+1<share.size() && left>=share[kind]) left-=share[kind++];
         const Vec foot=f.x*ledge[i]+f.y*(ledge[i+1]-.6)+f.z*ledge[i+2]; g.trees.push_back({float(foot.x),float(foot.y),float(foot.z),float(r(6)),float(w.kinds[kind].bush ? -.2+.2*r(5) : .05+.35*r(5)),float(kind),.8f,0}); }

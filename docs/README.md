@@ -29,6 +29,7 @@ Labels:
 |---|---|---|---|
 | One call for a whole planet and a designer brief | `world` | stable | [world.md](world.md) *RU* |
 | Animal body plans from physics | `bodyplan` | stable | [bodyplan.md](bodyplan.md) *RU*, [evolution.md](evolution.md) *RU* |
+| Generated animals and plants of a planet: up to thirty kinds with painted, animated bodies, trees, shrubs and herbs | `wildlife`, `wildflora`, `src/Wildlife.h`, `src/WildFlora.h`, `kit::populate`, `kit::flourish`, `genesis_export wild` | experimental | [wildlife.md](wildlife.md) *RU* |
 | Plant plans from physics | `plantplan` | stable | [plantplan.md](plantplan.md) *RU* |
 | Biomes, food webs, seasons, migrations | `biomes` | stable | [biomes.md](biomes.md) *RU*, [tutorial 4](tutorials/04-climate-and-biomes.md) |
 | Real planets from catalogue values (star, orbit, mass, radius) to air, climate and life | `exoplanet` | experimental | [exoplanet.md](exoplanet.md), [validation.md](validation.md), [organisms.md](organisms.md), [surface.md](surface.md) |
@@ -117,6 +118,7 @@ Labels:
 - [CI](../.github/workflows/ci.yml) runs both numeric modes in one Linux job on each push to `main`.
   Run [Platforms](../.github/workflows/platforms.yml) manually to compare deterministic outputs byte for byte
   across Linux GCC, macOS AppleClang and Windows MSVC.
+- Damaged saves, network messages and world codes, the search for memory errors, the iPhone simulator: [hostile-bytes.md](hostile-bytes.md).
 - Saved games that outlive an SDK update, and build ids: `src/Save.h`, `src/Build.h` ([saves.md](saves.md)).
 - Lockstep multiplayer: `src/Sync.h` keeps every peer's living world in step by exchanging only player inputs per
   tick, never animals; the transport stays with the game ([multiplayer.md](multiplayer.md) *RU*).

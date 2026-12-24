@@ -16,6 +16,8 @@
 | `genesis_describe` | `text` (до 4000 байт), `seed` | черновик запроса `world` по описанию: `request`, `understood[{phrase, sets}]`, `status` и `code` (черновик сразу прогоняется через `world`) |
 | `genesis_exoplanet` | запрос [`exoplanet`](exoplanet.md) (`planet`, звезда, орбита, масса, радиус, `atAgeGyr`, `levers`, `timeline`, `uncertainty`…) плюс `summary`, `background`, `wait`, `saveAs`; `{"catalogue":true}` | ответ `exoplanet`; с `summary` без цитат (`how`, `links`, `sources`, `references`); с `background` — `pending`, потом `{status:"ready", ms, reply}` или `failed`; `catalogue` — измеренные планеты `{id, name, reference, measured}`; `saveAs` пишет запрос в `genesis/exoplanet/<имя>.json` |
 | `genesis_atlas` | запрос `atlas` (`planet` или `exoplanet` и ключи планеты, `seed`, `epochs`) плюс `wait` | всегда в фоне: `pending`, потом `{status:"ready", reply}` с атласом или `failed` (например, в сборке нет метода `atlas`) |
+| `genesis_wildlife` | планета ключами `world` и `seed`, `number` (вид), `texture`, `people`, `sea`, `save`, `wait` | [животные генератора](wildlife.md), всегда в фоне: `reply.kinds[]`; с `number` ещё `reply.mesh`, черновая сетка вида; с `save` файл `genesis/animals/<планета>-<сид>-<номер>-<ниша>.glb` и его имя в `reply.saved` |
+| `genesis_wildflora` | то же для [растений](wildlife.md#растения): планета, `seed`, `number`, `texture`, `variant`, `save`, `wait` | `reply.kinds[]`, с `number` черновая сетка, с `save` файл `genesis/plants/<планета>-<сид>-<номер>-<ярус>.glb` |
 | `genesis_populate` | запрос `world` (без `summary`) плюс `areaM` (500), `maxAgents` (400), `maxPlants` (2000), `save` (true), `name` (`world`) | `genesis.population/1`: `animals[]` по нишам и `plants[]` по ярусам с `count`, `spawn`, `groupSize`, `groups[{count, centerM, radiusM}]`, `area`, `world` (ответ `world` без рецептов), `saved` |
 
 `summary` модуль снимает сам и передаёт `world` остальной запрос без изменений (повторно сериализованным). Ошибка запроса возвращается текстом ошибки рантайма, например `Unknown biosphere preset`. Операции, как и у всех плагинов этого ABI, требуют открытого проекта. Полная JSON-схема параметров и описание, которого агенту достаточно без навыка, отдаются модулем при загрузке (`op == ""`). Как превращать описание дизайнера в запрос и что сообщать в ответ, описано в навыке [`skills/genesis-world`](../skills/genesis-world/SKILL.md).
@@ -37,6 +39,14 @@ GLB модуль не запекает: это по-прежнему делае�
 ### Медленные ответы в фоне
 
 `exoplanet` без опций отвечает за 40–200 мс, и окно зовёт его синхронно на каждый шаг ползунка (LRU на 32 запроса, как у `world`). `levers` (1–6 с), `timeline` (~1 с), `uncertainty` (секунды) и атлас слишком долгие для синхронной операции Studio, поэтому идут через фоновую очередь `studio/Jobs.h`: один рабочий поток, новые задачи первыми, не больше 6 ждущих, 32 готовых ответа по ключу «метод + текст запроса». Первый вызов отвечает `pending`, повторный с тем же запросом — `ready` с ответом внутри. `exoplanet` считается в потоке напрямую (`exoplanet::reply::reply`, чистая функция), атлас — через мостик рантайма под тем же замком, что `world`.
+
+### Животные из генератора
+
+Раздел «Животные из генератора» в окне «Планета» по кнопке показывает до тридцати видов этой
+планеты: чем занят, на кого похож, длина, масса, скорость, размер группы. Щелчок по виду рисует
+черновик, «Сохранить .glb» кладёт готовое тело в `genesis/animals` проекта. Список считается около
+двух секунд в фоне и только пока раздел открыт. Раздел «Растения из генератора» устроен так же и
+сохраняет в `genesis/plants`.
 
 ### Заселение карты
 

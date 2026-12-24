@@ -2,7 +2,7 @@
 # Builds GENESIS.app for macOS with all its data and packs it into a disk image. On a Mac with the command line tools of Xcode and Python 3:
 #   tools/desktop/build.sh WORK
 # WORK: a folder on a disk with 30 GB free that knows links and rights (APFS), in it earth/relief.bin and earth/towns.bin, the packed Earth (relief.py,
-# towns.py: made on a machine with a quick net). A second run takes what is there.
+# towns.py: made on a machine with a quick net), and in scene/ the scene without the station (scene.sh, where emsdk is). A second run takes what is there.
 set -euo pipefail
 work=$(mkdir -p "${1:?Where to build}" && cd "$1" && pwd); here=$(cd "$(dirname "$0")" && pwd); from=https://github.com/chromealex/AIVERSE-SDK-GENESIS.git
 export TMPDIR="$work/tmp" PIP_CACHE_DIR="$work/tmp/pip" CLANG_MODULE_CACHE_PATH="$work/tmp/modules"; mkdir -p "$TMPDIR"
@@ -12,8 +12,9 @@ for b in gh-pages cities; do
 done
 [ -x "$work/py/bin/python3" ] || { python3 -m venv "$work/py"; "$work/py/bin/pip" -q install numpy pillow; }
 [ -f "$work/earth/relief.bin" ] && [ -f "$work/earth/towns.bin" ] || { echo "relief.bin and towns.bin have to lie in $work/earth: docs/desktop.md" >&2; exit 1; }
+[ -f "$work/scene/engine.wasm" ] || { echo "The scene without the station has to lie in $work/scene: scene.sh" >&2; exit 1; }
 app="$work/GENESIS.app"; rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-"$work/py/bin/python3" "$here/bundle.py" --site "$work/gh-pages" --shelf "$work/cities" --earth "$work/earth" --out "$app/Contents/Resources/site"
+"$work/py/bin/python3" "$here/bundle.py" --site "$work/gh-pages" --shelf "$work/cities" --earth "$work/earth" --scene "$work/scene" --out "$app/Contents/Resources/site"
 cp "$here/GENESIS.icns" "$app/Contents/Resources/"
 for cpu in arm64 x86_64; do
   clang++ -std=c++20 -O3 -ffp-contract=off -target "$cpu-apple-macos14.0" -Wno-everything -c "$here/shelf.cpp" -o "$work/tmp/shelf-$cpu.o"
