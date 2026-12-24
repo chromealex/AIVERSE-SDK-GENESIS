@@ -4601,6 +4601,7 @@ GENESIS_LANG({
 "Включить рассказчика":"Turn the narrator on",
 "Включить звук":"Turn sound on",
 "После рождения Солнца":"Since the birth of the Sun",
+"Нажмите, чтобы включить звук":"Tap to turn the sound on",
 "Это не видеозапись: вся симуляция идёт в реальном времени на движке AIVERSE.":"This is not a recording: the whole simulation runs in real time on the AIVERSE engine.",
 "Это рассказ по теории Большого взрыва. Он основан на фактах, но не претендует на точную научную достоверность.":"This is a story told by the Big Bang theory. It is based on facts but does not claim exact scientific accuracy.",
 "Небесный кит":"Sky whale",

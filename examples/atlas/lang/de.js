@@ -4698,6 +4698,7 @@ GENESIS_LANG({
 "Включить рассказчика":"Erzähler einschalten",
 "Включить звук":"Ton einschalten",
 "После рождения Солнца":"Seit der Geburt der Sonne",
+"Нажмите, чтобы включить звук":"Tippen, um den Ton einzuschalten",
 "Это не видеозапись: вся симуляция идёт в реальном времени на движке AIVERSE.":"Das ist keine Aufzeichnung: Die gesamte Simulation läuft in Echtzeit auf der Engine AIVERSE.",
 "Это рассказ по теории Большого взрыва. Он основан на фактах, но не претендует на точную научную достоверность.":"Dies ist eine Erzählung nach der Urknalltheorie. Sie beruht auf Tatsachen, erhebt aber keinen Anspruch auf exakte wissenschaftliche Genauigkeit.",
 "Небесный кит":"Himmelswal",
