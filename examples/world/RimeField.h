@@ -53,19 +53,19 @@ GENESIS_BOTH(Field,kRimeGlsl,
     // The ice of the glacier: broad humps like crumpled cloth, sharp creases between them that branch, fins where it is torn, thin open cracks.
     float swellFar(float x, float z, float s) { return (flat2(x*.0035f,z*.0050f,21)-.5f)*46.f+s*(150.f+260.f*s); }       // the folds add less than 10.2 m
     // Where the folds lie: x, y the place, bent and drawn out along the flow; z: how torn the ice is there, 0..1, w: a number of its own every twenty metres.
-    vec4 bent(float x, float z) { float a=flat2(x*.0061f,z*.0083f,27)-.5f; float b=flat2(x*.0133f,z*.0117f,28)-.5f; float t=flat2(x*.0043f,z*.0051f,29); float c=flat2(x*.053f,z*.047f,23); vec4 q; q.x=x+94.f*a+34.f*b+9.f*(c-.5f); q.y=z-86.f*a+46.f*b-7.f*(c-.5f); q.z=smoothstep(.36f,.62f,t); q.w=c; return q; }
+    vec4 bent(float x, float z) { float a=flat2(x*.0061f,z*.0083f,27)-.5f; float b=flat2(x*.0133f,z*.0117f,28)-.5f; float t=flat2(x*.0043f,z*.0051f,29); float c=flat2(x*.053f,z*.047f,23); vec4 q; q.x=x+44.f*a+22.f*b+5.f*(c-.5f); q.y=z-70.f*a+13.f*b-2.f*(c-.5f); q.z=smoothstep(.36f,.62f,t); q.w=c; return q; }
     // One size of folds: 0 in the creases, 1 on the tops between them; the sides are long and nearly straight.
-    float fold(float x, float z, int s) { float n=1.f-min(abs(flat2(x,z,s)*2.f-1.f)*1.35f,1.f); return 1.f-n*n; }
+    float fold(float x, float z, int s) { float n=1.f-min(abs(flat2(x,z,s)*2.f-1.f)*1.35f,1.f); return 1.f-n*(.42f+.58f*n); }
     // x, y, z: the three sizes at a place of bent(); w: metres above swellFar().
     vec4 folds(vec4 q) {
-        vec4 f; f.x=fold(q.x*.0066f+q.y*.0035f,q.y*.0126f-q.x*.0019f,30); f.y=fold(q.x*.0128f-q.y*.0104f,q.y*.0335f+q.x*.0060f,31); f.z=fold(q.x*.0420f+q.y*.0270f,q.y*.0930f-q.x*.0310f,32);
+        vec4 f; f.x=fold(q.x*.0066f+q.y*.0035f,q.y*.0126f-q.x*.0019f,30); f.y=fold(q.x*.0108f-q.y*.0104f,q.y*.0420f+q.x*.0060f,31); f.z=fold(q.x*.0230f+q.y*.0270f,q.y*.1250f-q.x*.0190f,32);
         f.w=f.x*15.f-13.f+(f.y-.6f)*(3.4f+7.6f*q.z)*(.4f+.6f*f.x)+(f.z-.6f)*(.9f+4.2f*q.z)*(.35f+.65f*f.y); return f;
     }
-    // Small creases that run into the large ones, a hand to two metres deep, and thin cracks that open along some of them. x: metres, never above 0; y: 0 beside a crack, 1 in it; z: how deep in a crease.
+    // Small creases that run into the large ones, a hand to a metre and a half deep, and thin cracks that open along some of them. x: metres, never above 0; y: 0 beside a crack, 1 in it; z: how deep in a crease.
     vec4 fine(vec4 q, vec4 f) {
-        float a=flat2(q.x*.37f,q.y*.41f,34)-.5f; float u=q.x*.0870f-q.y*.0610f+a*.45f; float v=q.y*.2150f+q.x*.0430f+a*.55f; float n=abs(flat2(u,v,33)*2.f-1.f); float m=abs(flat2(u*2.7f+4.f,v*2.3f-u,35)*2.f-1.f);
+        float a=flat2(q.x*.37f,q.y*.41f,34)-.5f; float u=q.x*.0480f-q.y*.0610f+a*.25f; float v=q.y*.3000f+q.x*.0330f+a*.40f; float n=abs(flat2(u,v,33)*2.f-1.f); float m=abs(flat2(u*2.7f+4.f,v*2.3f-u,35)*2.f-1.f);
         float tear=.35f+.65f*smoothstep(.25f,.65f,q.w+a*.35f); float c=max(1.f-n*1.6f,0.f); float d=max(1.f-m*1.9f,0.f); vec4 o; o.z=max(c*c*tear,d*d*(.30f+.45f*q.z)); float l=abs(flat2(q.x*.024f+q.y*.019f+a*.10f,q.y*.105f-q.x*.021f+a*.16f,37)*2.f-1.f); o.y=smoothstep(.150f,.060f,l)*smoothstep(.47f,.60f,flat2(q.x*.031f,q.y*.043f,36)+.10f*q.z); o.w=0.f;
-        o.x=-c*c*tear*(.45f+1.25f*q.z)-d*d*(.10f+.34f*q.z)-o.y*2.2f; return o;
+        o.x=-c*c*tear*(.35f+.95f*q.z)-d*d*(.10f+.34f*q.z)-o.y*2.2f; return o;
     }
     float swell(float x, float z) { return swellFar(x,z,side(x,z))+folds(bent(x,z)).w; }
     float crackAt(float x, float z) { return x+44.f*sin(z*.0042f)+30.f*(flat2(x*.013f,z*.019f,24)-.5f)+15.f*(flat2(x*.041f,z*.067f,25)-.5f)+4.f*(flat2(x*.13f,z*.21f,38)-.5f); }
