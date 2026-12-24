@@ -187,4 +187,37 @@ inline Body body(bool fine) {
     return b;
 }
 
+/// The same animal for the eye a few metres off: smooth, with arms, fingers, legs and claws. n: how it faces at rest. Corners of the wings have w=2x, all others 0.
+struct Fine { struct Corner { float at[4], n[3], part; }; std::vector<Corner> points; std::vector<std::uint16_t> index; };      // part: 0 trunk, 1 skin of a wing, 2 arm or finger, 3 leg, 4 claw
+inline Fine fine() {
+    Fine f; using V=std::array<float,3>; const auto put=[&](V p, float w, V n, float part) { const float l=std::max(std::hypot(n[0],n[1],n[2]),1e-9f); f.points.push_back({{p[0],p[1],p[2],w},{n[0]/l,n[1]/l,n[2]/l},part}); };
+    const auto net=[&](std::size_t from, int rows, int cols, bool round) { for (int j=0;j+1<rows;++j) for (int i=0;i<(round ? cols : cols-1);++i) { const auto q=[&](int u, int v) { return std::uint16_t(from+std::size_t(u*cols+v%cols)); }; for (auto k:{q(j,i),q(j+1,i),q(j+1,i+1),q(j,i),q(j+1,i+1),q(j,i+1)}) f.index.push_back(k); } };
+    const auto along=[](const float* v, int n, float t) { t=std::clamp(t,0.f,1.f)*float(n-1); const int i=std::min(int(t),n-2); const float x=t-float(i), a=v[std::max(i-1,0)], b=v[i], c=v[i+1], d=v[std::min(i+2,n-1)]; return b+.5f*x*(c-a+x*(2*a-5*b+4*c-d+x*(3*(b-c)+d-a))); };
+    // Trunk from the snout to the end of the tail: a deep chest, a waist, vertebrae along the back.
+    static constexpr float line[]{.300f,.270f,.225f,.170f,.090f,-.010f,-.110f,-.200f,-.320f,-.460f}, wide[]{.002f,.012f,.022f,.030f,.050f,.048f,.029f,.017f,.009f,.0015f}, deep[]{.002f,.010f,.017f,.027f,.052f,.046f,.026f,.015f,.008f,.0015f}, high[]{.000f,.002f,.006f,.010f,.002f,.000f,.004f,.009f,.014f,.022f};
+    constexpr int kRings=34, kSides=12; const auto trunk=[&](float t, float a) { const float y=along(line,10,t), bone=std::max(std::sin(a),0.f); return V{std::cos(a)*along(wide,10,t),y,along(high,10,t)+std::sin(a)*along(deep,10,t)*(1+.10f*std::pow(bone,8.f)*std::sin(t*kPi*52))}; };
+    const auto across=[](V a, V b) { return V{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]}; }; const auto less=[](V a, V b) { return V{a[0]-b[0],a[1]-b[1],a[2]-b[2]}; };
+    std::size_t from=f.points.size(); for (int j=0;j<kRings;++j) for (int i=0;i<kSides;++i) { const float t=float(j)/(kRings-1), a=i*2*kPi/kSides; put(trunk(t,a),0,across(less(trunk(std::min(t+.01f,1.f),a),trunk(std::max(t-.01f,0.f),a)),less(trunk(t,a+.05f),trunk(t,a-.05f))),0); } net(from,kRings,kSides,true);
+    // The head goes out to both sides, as that of a hammer shark.
+    from=f.points.size(); for (int j=0;j<13;++j) for (int i=0;i<10;++i) { const float u=float(j)/6-1, a=i*2*kPi/10, k=std::sqrt(std::max(1-std::pow(std::fabs(u),3.5f),0.f)), chord=(.036f-.014f*std::fabs(u))*k+.0008f, thick=(.017f-.006f*std::fabs(u))*k+.0006f; put({u*.094f,.214f+.020f*u*u+std::cos(a)*chord,.010f+.006f*u*u+std::sin(a)*thick},0,{u*std::pow(std::fabs(u),4.f)*1.2f,std::cos(a)/chord*.02f,std::sin(a)/thick*.01f},0); } net(from,13,10,true);
+    // A limb through points, thinner to its end; w follows x on a wing.
+    const auto limb=[&](std::initializer_list<V> through, float r0, float r1, bool wing, float part) {
+        std::vector<V> v(through); const int n=int(v.size()), rows=(n-1)*3+1; const std::size_t first=f.points.size(); std::vector<float> c[3]; for (const auto& q:v) for (int k=0;k<3;++k) c[k].push_back(q[std::size_t(k)]);
+        const auto at=[&](float t) { return V{along(c[0].data(),n,t),along(c[1].data(),n,t),along(c[2].data(),n,t)}; };
+        for (int j=0;j<rows;++j) { const float t=float(j)/float(rows-1), r=(r0+(r1-r0)*t)*(1+.35f*std::pow(std::fabs(std::cos(t*float(n-1)*kPi)),10.f)); const V p=at(t), go=less(at(std::min(t+.02f,1.f)),at(std::max(t-.02f,0.f))); V e=across(go,{0,0,1}); const float l=std::max(std::hypot(e[0],e[1],e[2]),1e-9f); e={e[0]/l,e[1]/l,e[2]/l}; for (int i=0;i<5;++i) { const float a=i*2*kPi/5; const V m{e[0]*std::cos(a),e[1]*std::cos(a),std::sin(a)}; put({p[0]+m[0]*r,p[1]+m[1]*r,p[2]+m[2]*r},wing ? 2*p[0] : 0,m,part); } } net(first,rows,5,true); };
+    static constexpr float front[]{.095f,.128f,.150f,.137f,.105f,.058f,-.010f}, rear[]{-.115f,-.128f,-.140f,-.135f,-.105f,-.092f,-.055f};       // over x=.03.. .5
+    for (int s=-1;s<=1;s+=2) {
+        // Skin between a body, an arm and three fingers: drawn in between their ends, hollow between the fingers.
+        constexpr int kSpan=25, kDeepness=7; const auto skin=[&](float u, float v) { const float gap=std::fabs(std::sin(u*4*kPi)), a=along(front,7,u), b=along(rear,7,u)+.055f*gap*std::min(1.f,(1-u)*4+.25f), hollow=gap*std::sin(v*kPi); return V{s*(.03f+.47f*u),a+(b-a)*v,.020f-.014f*u+.010f*std::sin(v*kPi)+.012f*hollow}; };
+        from=f.points.size(); for (int j=0;j<kSpan;++j) for (int i=0;i<kDeepness;++i) { const float u=float(j)/(kSpan-1), v=float(i)/(kDeepness-1); const V p=skin(u,v), n=across(less(skin(std::min(u+.01f,1.f),v),skin(std::max(u-.01f,0.f),v)),less(skin(u,std::max(v-.01f,0.f)),skin(u,std::min(v+.01f,1.f)))); put(p,2*p[0],n,1); } net(from,kSpan,kDeepness,false);
+        const auto on=[&](float u, float v) { V p=skin(u,v); p[2]+=.002f; return p; };
+        limb({on(0,.06f),on(.18f,.03f),on(.42f,.02f)},.0125f,.0080f,true,2); limb({on(.42f,.02f),on(.62f,.01f),on(.82f,.01f),on(1,.1f)},.0070f,.0016f,true,2);
+        limb({on(.42f,.02f),on(.33f,.45f),on(.25f,1)},.0058f,.0014f,true,2); limb({on(.42f,.02f),on(.48f,.5f),on(.50f,1)},.0058f,.0014f,true,2); limb({on(.42f,.02f),on(.66f,.4f),on(.75f,1)},.0058f,.0014f,true,2);
+        const V wrist=on(.42f,.02f); limb({wrist,{wrist[0]+s*.012f,wrist[1]+.030f,wrist[2]+.004f},{wrist[0]+s*.004f,wrist[1]+.048f,wrist[2]-.010f}},.0050f,.0006f,true,4);
+        // Legs trail behind; it hangs by their claws.
+        limb({{s*.018f,-.090f,.000f},{s*.050f,-.160f,-.014f},{s*.036f,-.270f,-.006f},{s*.040f,-.400f,-.004f}},.0150f,.0045f,false,3); for (int k=-1;k<=1;++k) limb({{s*.040f,-.398f,-.004f},{s*.040f+k*.012f,-.432f,.004f},{s*.040f+k*.016f,-.458f,-.008f}},.0040f,.0005f,false,4);
+    }
+    return f;
+}
+
 } // namespace genesis::world::spire
