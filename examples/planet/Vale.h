@@ -26,6 +26,12 @@ public:
         if (!ground || ground->folded()) return ground;
         return std::unique_ptr<Surface>(new Vale(std::move(ground),lat,lon));
     }
+    /// The great tree joins the kinds of a wood: whoever draws it (World.cpp) needs the same list as the one who plants.
+    static void dress(Wood& w, double lat, double lon) {
+        const double la=lat*kPi/180, lo=lon*kPi/180, R=6371000; const Vec up=direction(lat,lon), east{-std::sin(lo),0,-std::cos(lo)}, north{-std::sin(la)*std::cos(lo),std::cos(la),std::sin(la)*std::sin(lo)};
+        w.kinds.push_back({.model="elder",.share=0,.tall=1,.wide=1,.tint=1.02,.hue=.05});      // grown for this place (tools/plants/species.h), never sown
+        w.alone.push_back({normalize(up*R+east*kTree[0]+north*kTree[1]),int(w.kinds.size())-1,26,15.2});
+    }
     const Surface* under() const override { return ground_.get(); }
     double radius() const override { return R_; }
     double warmth(Vec d) const override { return ground_->warmth(d); }
@@ -62,8 +68,7 @@ private:
         const double la=lat*kPi/180, lo=lon*kPi/180; east_={-std::sin(lo),0,-std::cos(lo)}; north_={-std::sin(la)*std::cos(lo),std::cos(la),std::sin(la)*std::sin(lo)};
         base_=std::max(ground_->height(up_,4000),ground_->sea()>-1e30 ? ground_->sea()+90 : -1e30);
         if (const Wood* w=ground_->wood()) {
-            wood_.emplace(*w); wood_->glade=0;
-            for (std::size_t k=0;k<w->kinds.size();++k) if (w->kinds[k].model==std::string_view("oak")) wood_->alone.push_back({normalize(up_*R_+east_*kTree[0]+north_*kTree[1]),int(k),28,24});
+            wood_.emplace(*w); wood_->glade=0; dress(*wood_,lat,lon);
         }
     }
     Spot spot(Vec d) const { if (dot(d,up_)<.99) return {}; Spot p; p.x=dot(d,east_)*R_; p.y=dot(d,north_)*R_; p.r=std::hypot(p.x,p.y); return p; }

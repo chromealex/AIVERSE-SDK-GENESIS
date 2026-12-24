@@ -48,7 +48,7 @@ int main() {
     for (int i=0;i<400;++i) { const Vec d=at(-15e3-i*31.,-4e3+i*23.); worst=std::max(worst,std::fabs(vale->height(d,40)-vale->height(d,20))); } check(worst<40,"levels differ by "+std::to_string(worst));
 
     // One tree within the field; it stands on every level a viewer asks for.
-    const Wood& wood=*vale->wood(); check(wood.alone.size()==1 && wood.kinds[std::size_t(wood.alone[0].kind)].model==std::string_view("oak"),"the tree is of another kind");
+    const Wood& wood=*vale->wood(); check(wood.alone.size()==1 && wood.kinds[std::size_t(wood.alone[0].kind)].model==std::string_view("elder"),"the tree is of another kind");
     for (int level=woodLevel(R,wood)-3;level<=woodLevel(R,wood);++level) {
         double a, b; const Vec tree=at(Vale::kTree[0],Vale::kTree[1]); const int face=faceOf(tree,a,b); const double s=std::ldexp(1.0,level); const Tile t{face,level,int((a+1)/2*s),int((b+1)/2*s)}; const Grove g=plant(*vale,t,wood,level>=woodLevel(R,wood)); int near=0;
         for (const auto& q:g.trees) { const Vec p=g.middle+Vec{q.x,q.y,q.z}; if (length(p-up*(R+base))<Vale::kField*.9) { ++near; check(length(normalize(p)-tree)*R<.5,"the tree stands elsewhere"); check(std::fabs(length(p)-R-vale->height(tree,1))<1.5,"the tree hangs"); } }
