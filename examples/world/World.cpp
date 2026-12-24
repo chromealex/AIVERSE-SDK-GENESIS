@@ -85,6 +85,7 @@ namespace render=aiverse::render;
 using aiverse::Json;
 
 // rank: the smaller goes first in every worker.
+EM_JS(int, pageTurns, (), { return +(new URLSearchParams(location.search).get('turns')) || 0; });      // ?turns=1|2|4: for comparisons, see CloudQuality
 EM_JS(void, pageWish, (int body, int face, int level, int x, int y, double rank, int draft), { Module['world'].wish(body,face,level,x,y,rank,draft); });
 EM_JS(int, pageGrow, (const char* layer, int body, int face, int level, int x, int y, double rank), { return Module['world'].grow(UTF8ToString(layer),body,face,level,x,y,rank); });
 // Nobody waits for it any more; an empty layer: a tile of the ground.
@@ -710,7 +711,7 @@ public:
         if (cities && stones) stones->town(paving());
         if (stones) { stones->folded=[this](int i) { return ground.folds(i); }; stones->middle=[this](int i, const planet::Tile& t) { return ground.middle(i,t); }; }
         auto spray=std::make_unique<Fountains>(-1,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (fountains=spray.get(); !add(std::move(spray))) fountains=nullptr;
-        auto c=std::make_unique<Clouds>(lean ? CloudQuality::phone() : CloudQuality{});
+        auto sky=lean ? CloudQuality::phone() : CloudQuality{}; if (const int turns=pageTurns()) sky.turns=turns; auto c=std::make_unique<Clouds>(sky);
         if (clouds=c.get(); !add(std::move(c))) clouds=nullptr; else clouds->hurry(lately), clouds->veil=[] { pageVeil(Clouds::kVeilWide,Clouds::kVeilHigh); };
         // Steam, a jet of water and the trail of a meteor, after the clouds: the trail hangs far over them.
         auto smoke=std::make_unique<Smokes>([this](int body, Vec dir) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : NAN; },
@@ -1958,7 +1959,8 @@ public:
             if (z>0 && strong>.01) { oortSign[0]=float(.5+.5*(dot(v,look.axes.x)/(z*Course::kLens*w/h)+look.lens[0])); oortSign[1]=float(.5-.5*(dot(v,look.axes.y)/(z*Course::kLens)+look.lens[1])); oortSign[2]=float(strong); }
         }
         if (pits) {
-            if (fall.on()) holes.watch(fall.seenR(),fall.seenV()); else holes.rest();
+            // A hole that turns is drawn from the true place; for one at rest seenR() is the same thing.
+            const auto* pitted=pit>=0 ? holes.spec(pit) : nullptr; if (fall.on()) holes.watch(pitted && pitted->spin>0 ? fall.trueR() : fall.seenR(),fall.seenV()); else holes.rest();
             std::vector<HoleLamp> lamps; const auto& f=views[std::size_t(std::max(pit,0))].frame;
             if (beacon>=0) { const auto& s=space.bodies[std::size_t(beacon)]; HoleLamp l; l.at=space.axes(pit,jd).in(space.from(pit,beacon,jd)-to[std::size_t(pit)]); l.radius=s.radius; std::copy_n(s.light,3,l.light); lamps.push_back(l); }
             swirl+=fall.on() ? fell*fall.gas() : dt*holes.pace(pit);
@@ -2019,7 +2021,7 @@ public:
                 const auto own=pulse.scope("opaque.ground"); if (submerged && i->body!=near) continue;                 // no moon and no star shines through the water: what is seen of the sky its surface draws
                 if (i->body==aged && epoch->stands()) continue;
                 if (submerged && undersea && undersea->black() && !v.tiles.empty()) ground.dark(d,v);
-                else if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged ? 0 : (lean ? .06 : .6)/pixel,submerged ? 0 : macro.far(v.frame.body,pixel,lean),forest);      // the layer of the deep lays its own bed over this one
+                else if (!v.tiles.empty()) ground.draw(d,renderer,v,macro,submerged ? 0 : (lean ? .06 : .6)/pixel,submerged ? 0 : macro.far(v.frame.body,pixel,lean),forest,cities && !submerged ? cities->hidden(v.frame.body) : gfx::TextureHandle{});      // the layer of the deep lays its own bed over this one
                 else if ((star && space.bodies[k].look==Body::Star) || space.bodies[k].look==Body::Neutron || (station && int(k)==station->body() && station->drawn() && v.frame.pixels>3)) continue;
                 else if (giant && giant->draws(v.frame)) {}      // its layer has a ball of its own
                 else if (!ground.has(i->body) || v.frame.pixels<=30) heaven.ball(d,renderer,v.frame,visible(space.bodies[k],v.frame,pixel),v.air,extra[k].skin);
@@ -2388,7 +2390,7 @@ EMSCRIPTEN_KEEPALIVE int world_fall(int body, int what) {
     if (what==3 || what==4) { f.known(what==4); return 1; }
     if (!f.on()) {
         if ((what>1 && what!=5) || app->dive.on() || app->course.flying() || app->course.body()!=body) return 0;
-        const auto& v=app->course.view(); if (v.body!=body) return 0; const double R=app->space.bodies[std::size_t(body)].radius; if (const auto* s=app->holes.spec(body)) f.spin(s->spin,dot(course::unit(v.eye),app->space.axes(body,app->jd).y)); if (what==0) f.tour(body,R,v.eye,v.axes,v.lens); else f.start(body,R,v.eye,v.axes,v.lens,what==1); return 1;
+        const auto& v=app->course.view(); if (v.body!=body) return 0; const double R=app->space.bodies[std::size_t(body)].radius; if (app->holes.spec(body)) f.spin(app->holes.spin(body),dot(course::unit(v.eye),app->space.axes(body,app->jd).y)); if (what==0) f.tour(body,R,v.eye,v.axes,v.lens); else f.start(body,R,v.eye,v.axes,v.lens,what==1); return 1;
     }
     if (what==0 || what==5) f.release(); else if (what==1) return f.hang(); else f.gaze();
     return 1;

@@ -213,6 +213,13 @@
 Кадры без браузера: `examples/world/clouds_check.cpp`. После размера картинки идут часы, на которые сдвинута погода, сторона солнца от
 взгляда в градусах и слово `plain`: без света сквозь облака.
 
+На компьютере за кадр считается половина точек облаков, как поля одного цвета на шахматной доске, другая половина берётся из прошлого кадра
+(`CloudQuality::turns`, `kGatherTurns` в `Volume.h`). Сравнить: `?turns=1` в адресе, на стенде `TURNS=1|2|4` и `MOVE="60 60 0"` (60 кадров,
+поворот на 60 градусов в секунду).
+
+Там, где улицы целиком закроют голую землю, её шейдер не считает ни листьев, ни песчинок (`Cities::hidden`): на улице это было больше
+половины времени карты.
+
 У горизонта облака не должны выдавать, как они считаются. Путь луча за краем нижней границы слоя растёт постепенно, непрозрачное облако
 сглаживается, не глядя на край земли за ним (`volumeHides` в `Volume.h`), перистые облака сходят на нет у края своей оболочки. Проверка:
 `genesis_clouds_check MAPS OUT.jpg 32.5 -2.5 21500 -12 30 40 2210 1370`, то же с высоты 17000.
@@ -765,8 +772,8 @@ view.herds();                                       // стада на карт�
   экватора его держит слабая боковая тяга.
 - **Гаргантюа.** Спин на 1,3·10⁻¹⁴ меньше предельного (Торн). Час на последней устойчивой орбите (1,000037 GM/c²) тогда равен 7,06 года.
   Планета Миллер в сцене стоит на 40 GM/c², там такого замедления нет, панель это говорит. Картинка фильма сделана для спина 0,6.
-- Картинке отдаётся `seenR()`=2/b²: r такой дыры без вращения, где свободное падение идёт с той же скоростью. Край приходится на край, вдали r то же,
-  цвет света сверху верен. Форма тени и закрутка неба от вращения в это не входят, панель пишет «Вид дыры пока без вращения».
+- Вращающуюся дыру картинка рисует с настоящего места `r()` по лучам Керра ([black-holes.md](black-holes.md)). Для дыры без спина ей отдаётся
+  `seenR()`=2/b², это то же самое число; по нему же камера держит край тени в кадре.
 - Строка внизу панели всегда говорит, какой взят спин и что в картинке не расчёт.
 
 - На странице: `view.fall()`, `view.hang()`, `view.gazeFree()`, `view.falling`, `view.home()`; панель с часами `fall.js`. W и S, колесо
@@ -880,7 +887,7 @@ Time from the press until the ground of the place is within two levels of what i
 | Gale, Mars | 4.2 s | 0.7 s |
 | Olympus Mons | 8.4 s | 0.5 s |
 
-On the Mac over the real net, 1280 x 720, the processor busy with other builds, two runs each, from the press until the camera is at the place and its ground is there: Alps 4.8 to 2.1 s, Labrador 10.8 to 1.9, the fjord 6.3 to 2.4, Tycho 4.9 to 1.9, Paris 6.5 to 3.7, Gale 11.5 to 5.3; one of the two runs in Paris and at Gale was slow (4.4 and 8.7 s), the other took 2.9 and 1.8.
+On the Mac over the real net, 1280 x 720, a busy machine, the median of four runs in turns, from the press until the camera is at the place and its ground is there: Alps 4.6 to 2.2 s, Labrador 7.1 to 2.0, the fjord 6.2 to 2.2, Paris 6.2 to 3.0, Tycho 3.0 to 1.9, Gale 3.9 to 2.3. In 22 runs of 24 the ground was there before the camera. The ground in all its detail still takes 10 to 17 s in the Alps, Paris and the fjord.
 
 A draft waits for its packed heights and for nothing else: neither for the squares of built-up land (300 KB each) nor for roads. While packed heights are on their way, files of towns and forests take two lines of the net at most (`archive` in `world.js`). The widest packed zooms, 0 to 4, come soon after the start. The plain houses of a town are built during the flight (`Cities::early`).
 
