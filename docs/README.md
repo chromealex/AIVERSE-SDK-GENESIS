@@ -14,6 +14,7 @@ Labels:
 | Page | What it covers |
 |---|---|
 | [guide.md](guide.md) | install, first call, what to read from a planet, meshes, determinism, troubleshooting |
+| [package.md](package.md) | the light SDK: 6 MB for a game instead of the whole repository, how to get, update and pack it |
 | [tutorials/](tutorials/README.md) | eight runnable steps, from the first `world` call to sapient species; CTest runs every one |
 | [api.md](api.md) | versions, stability, schema pins, migrations; the contract checked by CTest |
 | [CHANGELOG.md](../CHANGELOG.md) | what changed in each release and what is coming (Unreleased) |
