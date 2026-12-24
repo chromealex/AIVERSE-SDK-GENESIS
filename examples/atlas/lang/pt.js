@@ -4375,6 +4375,7 @@ GENESIS_LANG({
 "Здесь командование решало судьбу планет.":"Aqui o comando decidia o destino dos planetas.",
 "Лифт: {n}":"Elevador: {n}",
 "Ангар":"O hangar",
+"Ангары":"Os hangares",
 "Чаша излучателя":"O prato emissor",
 "43 км":"43 km",
 "Отсюда бьёт луч":"Daqui sai o raio",

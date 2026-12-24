@@ -90,7 +90,7 @@ public:
     /// Where one can go from here: a stop and the farthest place on the way to it that is in sight. One that is reached has none. lift: the way there is a ride.
     struct Sign { Stop stop; Vec at; bool lift=false; };
     std::vector<Sign> signs() const {
-        std::vector<Sign> out; if (!on_ || ride_>0 || eye_.x<0) return out;
+        std::vector<Sign> out; if (!on_ || ride_>0 || (eye_.x<0 && opening().wide>0)) return out;
         const auto add=[&](Stop s, int goal, bool lift) { Vec from; int child; if (planet::length(at(goal)-eye_)<(lift ? 3 : 7)) return; const auto way=route(goal,from,child);
             for (std::size_t i=way.size();i-->0;) if (const Vec p=at(way[i]);kNodes[std::size_t(way[i])].level==level_ && planet::length(p-eye_)>2.5 && seen(p)) { out.push_back({s,p,lift}); return; } };
         for (int s=Hangar;s<kStops;++s) if (const int n=nodeOf(Stop(s));kNodes[std::size_t(n)].level==level_ && s!=Corridor && Stop(s)!=stop() && (hall()==0 || s==Shaft || s==Reactor)) add(Stop(s),n,false);

@@ -4376,6 +4376,7 @@ GENESIS_LANG({
 "Здесь командование решало судьбу планет.":"C'est ici que le commandement décidait du sort des planètes.",
 "Лифт: {n}":"Ascenseur : {n}",
 "Ангар":"Le hangar",
+"Ангары":"Les hangars",
 "Чаша излучателя":"La parabole",
 "43 км":"43 km",
 "Отсюда бьёт луч":"Le rayon part d’ici",

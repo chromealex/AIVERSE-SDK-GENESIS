@@ -42,15 +42,14 @@ const PLACES = {
     facts: [['Поперечник', '160 км', 'Как у небольшого астероида'], ['Большая траншея', '1,4 км шириной', 'Идёт по всему экватору'], ['Узкая траншея', '75 м шириной', 'По такой летели истребители'], ['Чаша излучателя', '43 км', 'Отсюда бьёт луч'], ['Тяжесть внутри', 'как на Земле', 'Так в фильме. Сама станция притягивала бы к своей середине в 400 раз слабее']], go: [['hangar', 'В ангар', 'Сюда луч притяжения посадил корабль героев.'], ['dock', 'Большой ангар', 'Истребители висят рядами в несколько ярусов, на палубе стоит челнок.'], ['bay', 'Малый ангар', 'Один истребитель на стойке, его готовят к вылету.'],
       ['port', 'Шахта порта', 'Два метра у входа, дальше шире, и так до самого реактора.'], ['shaft', 'Шахта', 'Через такую пропасть герои перелетели на тросе.'], ['reactor', 'Реактор', 'Сердце станции. Взорвётся он, и не станет её всей.'], ['prison', 'Тюрьма', 'Здесь держали принцессу: ряды камер и пост охраны.'], ['rubbish', 'Мусоросборник', 'Сюда ведёт жёлоб из тюрьмы, а стены сходятся.'], ['chasm', 'Мост через пропасть', 'Мост без перил ведёт к колонне луча.'],
       ['beam', 'Луч притяжения', 'Здесь отключили луч, и корабль смог улететь.'], ['council', 'Зал совещаний', 'Здесь командование решало судьбу планет.'], ['out', 'Наружу']],
+    inner: ['shaft', 'reactor', 'prison', 'rubbish', 'chasm', 'beam', 'council', 'out'],      // buttons of these stand only while one is inside
     // Places on the station itself: marks in the picture and buttons, as on the planets.
     sights: [
       { title: 'Чаша излучателя', text: 'Восемь лучей сходятся над чашей в один, и он раскалывает планету.', lat: 24.5, lon: 0, go: { lat: 16, lon: -14, heading: 55, distance: 60000, tilt: 40 } },
       { title: 'Большая траншея', text: 'Идёт по всему экватору. На её дне ворота ангаров, сюда станция затянула корабль героев.', lat: 0, lon: 50, go: { lat: 0, lon: 50, heading: 90, distance: 1900, tilt: 80 } },
       { title: 'Узкая траншея', text: 'По такой истребители летели к порту, а пушки били по ним с краёв.', lat: 18, lon: 90, go: { lat: 24, lon: 90, heading: 0, distance: 170, tilt: 80 } },
       { title: 'Выхлопной порт', text: 'Отверстие в два метра. Сюда попала торпеда, и шахта привела её к реактору.', lat: 26, lon: 90, go: { lat: 26, lon: 90, heading: 0, distance: 26, tilt: 38 } },
-      { title: 'Ангар', text: 'Ворота в дне большой траншеи. Отсюда можно пройти до самого реактора.', lat: 0, lon: 20, go: { lat: 0, lon: 20, heading: 0, distance: 260, tilt: 0 } },
-      { title: 'Большой ангар', text: 'Истребители висят рядами в несколько ярусов, на палубе стоит челнок.', lat: 0, lon: 24, go: { lat: 0, lon: 24, heading: 0, distance: 320, tilt: 0 } },
-      { title: 'Малый ангар', text: 'Один истребитель на стойке, его готовят к вылету.', lat: 0, lon: 22, go: { lat: 0, lon: 22, heading: 0, distance: 120, tilt: 0 } }] },
+      { title: 'Ангары', text: 'Ворота в дне большой траншеи. Отсюда можно пройти до самого реактора.', lat: 0, lon: 22, go: { lat: 0, lon: 22, heading: 90, distance: 900, tilt: 70 } }] },
   'film-yavin': { name: 'Явин', sub: 'красный гигант', line: 'Газовая планета, вокруг которой ходит «Звезда смерти»',
     told: 'Огромная красная планета без твёрдой поверхности. Боевая станция обходит её, чтобы увидеть четвёртую луну и выстрелить.',
     ours: 'Размер взят из справочников по фильму. Облака и ветры посчитаны, красный цвет задан по фильму.' },
@@ -193,7 +192,7 @@ window.GenesisFilms = async o => {
     const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; const inner = at.view.view || at.view; if (inner && inner.deck) inner.rooms = (k, lift) => { const g = go.find(q => q[0] === k), n = k === 'hangar' ? T('Ангар') : g ? T(g[1]) : ''; return lift ? T('Лифт: {n}', { n }) : n; };      // marks inside the station
     let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
     for (const b of e.querySelectorAll('[data-film], .film-years')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
-    e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
+    e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button"${(PLACES[at.world.id].inner || []).includes(k) ? ' class="inner"' : ''} data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
   }
   // Pandora: its giant stands over longitude 0 for ever. Places: a glade in a wood on the other side, the shore from where the giant is seen a third of the way up.
   const GLOW = { lat: 23.999661, lon: -140.001054 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 118, heading: 95 }, ISLES = [14.7888, -40.1904];
@@ -224,7 +223,7 @@ window.GenesisFilms = async o => {
     // Over the glacier of Mann, down through its ice and to the brine (world/Rime.h).
     if (['glacier', 'clouds', 'hollow', 'brine', 'deep'].includes(k) || k === 'out' && at.world.id === 'film-mann') { if (world.glacier) world.glacier(k, at.world.id); return; }
     if (['hangar', 'shaft', 'reactor', 'out', 'dock', 'bay', 'prison', 'rubbish', 'chasm', 'beam', 'council', 'port'].includes(k)) {
-      if (world.deck) world.deck(k, at.world.id); const told = at.spots.querySelector('#story'), row_ = PLACES[at.world.id].go.find(g => g[0] === k); if (told && row_) told.textContent = row_[2] ? T(row_[2]) : ''; return; }
+      if (world.deck) world.deck(k, at.world.id); const place = PLACES[at.world.id].go.find(g => g[0] === k); for (const b of at.spots.querySelectorAll('[data-i]')) b.setAttribute('aria-pressed', 'false'); if (o.say) o.say(place && place[2] ? T(place[2]) : ''); return; }
     // Pandora keeps one side to its giant. There the nights are lit by it, so the wood shines on the other side; and at every noon under the giant, when it covers the star.
     if (k === 'glow' || k === 'grove' || k === 'seeds' || k === 'giant' || k === 'isles') shone = v;
     if (k === 'glow' || k === 'grove') { v.sunOver(0, 25); if (k === 'glow') v.go({ ...GLOW, distance: 15.4, tilt: 84 }); else if (v.fauna) v.fauna.find('pandora.lantern', GLOW).then(h => { if (h && at && at.world.id === 'film-pandora') v.go({ lat: h.lat, lon: h.lon, distance: Math.max(h.distance, 11), tilt: h.tilt }); }); }

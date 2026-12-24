@@ -3,6 +3,8 @@
 .films h3{font-size:21px;margin:26px 0 6px}
 .films button{margin:20px 10px 0 0;padding:11px 20px;border:0;border-radius:99px;background:#ffffff1c;color:#fff;font:inherit;font-size:16px;cursor:pointer}.films button:hover,.films button:focus-visible{background:#ffffff30}
 .films nav{display:flex;flex-wrap:wrap;gap:14px 22px;margin-top:32px}.films nav a{display:flex;flex-direction:column;align-items:center;gap:6px;color:#dbe2f2;text-decoration:none;font-size:15px}.films nav img{width:64px;height:64px;border-radius:50%;object-fit:cover}
+/* Inside a station its rooms take the place of the marks on its outside. */
+.explore:not(.enclosed) .spots .inner,.explore.enclosed .spots div:has(.inner) [data-i]{display:none}
 /* The years since the landing on Edmunds, under the buttons of the picture; only near the ground, from orbit there is nothing to see of them. */
 .film-years{flex:1 1 100%;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 14px;max-width:460px;margin:0 auto;padding:6px 18px 9px;border-radius:22px;background:var(--plate);box-shadow:var(--pill-rim);color:#fff;pointer-events:auto;text-align:left;text-shadow:none}
 .explore:not(.near) .film-years{display:none}

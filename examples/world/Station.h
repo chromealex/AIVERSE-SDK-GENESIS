@@ -324,7 +324,7 @@ private:
         const double R=spec_.radius, w=std::hypot(q.wide,q.long_); if (b-q.long_<g.lo || b+q.long_>g.hi) return false;
         if (s==kArmour) return std::fabs(up.y)*R>spec_.half+w*2 && std::fabs(planet::dot(up,run_))*R>spec_.narrow+w*2 && planet::dot(up,dish_)*R<R*std::sin(foot_)-w*2;
         if (s==kFloor) { const double r=top_[0]-spec_.deep; const Vec at=up*(r/std::max(std::hypot(up.x,up.z),1e-3)); for (int i=0;i<3;++i) if (planet::length(at-bays_[i]*r)<=clearing(i)+w*2) return false; return true; }
-        if (s==kFloor2) { const double r=top_[1]-spec_.low; const Vec at=up*(r/std::max(std::hypot(planet::dot(up,dish_),planet::dot(up,planet::cross(run_,dish_))),1e-3)); if (planet::length(at-bays_[3]*r)<=clearing(3)+w*2) return false; }
+        if (s==kFloor2) { const double r=top_[1]-spec_.low; const Vec at=up*(r/std::max(std::sqrt(1-std::min(planet::dot(up,run_)*planet::dot(up,run_),1.)),1e-3)); if (planet::length(at-bays_[3]*r)<=clearing(3)+w*2) return false; }
         if (s>=kFloor2 && s<=kWall2b) return std::fabs(up.y)*R>spec_.half+w*2;
         return true;
     }
