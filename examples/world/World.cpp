@@ -1531,7 +1531,7 @@ public:
         if (deck_.on() && stationOf==body) { deck_.to(deck::Stop(stop)); return true; }
         if (!stop) return false;
         const int level=stop==deck::GreatHangar ? 3 : stop==deck::SmallHangar ? 4 : stop==deck::Port ? 6 : 0;
-        stationOf=body; go(body,Spot{planet::direction(deck::kGates[level].lat,deck::kGates[level].lon),level==6 ? 60. : 260.,0,0},true); dock_={true,body,level==6 ? int(deck::Reactor) : stop,0,level};      // what falls into the port falls to the reactor return true;
+        stationOf=body; go(body,Spot{planet::direction(deck::kGates[level].lat,deck::kGates[level].lon),level==6 ? 60. : 260.,0,0},true); dock_={true,body,level==6 ? int(deck::Reactor) : stop,0,level}; return true;      // what falls into the port falls to the reactor
     }
     View deckView() {
         const Hatch h=hatch(); const Axes a=space.axes(stationOf,jd); const auto t=deck_.axes(); const Vec e=deck_.eye(); const auto own=[&](Vec v) { return h.in*v.x+h.up*v.y+h.right*v.z; };
