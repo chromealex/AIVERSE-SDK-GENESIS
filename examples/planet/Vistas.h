@@ -44,7 +44,7 @@ struct Vista {
     struct Tower { float x, y, tall, wide, co, si; std::uint32_t own; };      // no height: none in its square
     struct Grid { double cell=0; int side=0; std::vector<Tower> at; };       // squares of `cell` metres round the middle
     std::array<Grid,2> towers;                                   // great ones and small ones
-    struct Fire { bool awake=false; double mouth=0, floor=0, lake=0, melt=0, x=0, y=0, way=0; };      // a volcano's crater: radius, floor and level of the melt over `base`, radius of the lake of lava in it; the vent on its flank and where that lies seen from the middle
+    struct Fire { bool awake=false; double mouth=0, floor=0, lake=0, melt=0, x=0, y=0, way=0; double east[2]{1,0}, north[2]{0,1}; };      // a volcano's crater: radius, floor and level of the melt over `base`, radius of the lake of lava in it; the vent on its flank and where that lies seen from the middle; x and y of the place in the east and the north
     /// A side valley of a glacier: where it leaves the greater one, which way it climbs, how it bends; its floor at the mouth and at the head, metres.
     struct Branch { double x, y, co, si, length, half, low, high, bend, wall; };
     std::vector<Branch> ice;
@@ -154,12 +154,24 @@ public:
         for (std::size_t round=0;round<8 && int(out.size())<count;++round) for (int k=1;k<Vista::kKinds && int(out.size())<count;++k) if (by[std::size_t(k)].size()>round) out.push_back(by[std::size_t(k)][round]);
         return out;
     }
-    /// Every volcano at work on the planet, `most` at the utmost, in an order that never changes. Each square is looked at once: seconds of a worker.
-    std::vector<const Vista*> fires(int most) const {
-        std::vector<const Vista*> out; if (awakeShare(ground_.planet().heat)<=0) return out; const int m=1<<level_, all=6*m*m;
-        for (int k=0, looks=std::min(all,3000);k<looks && int(out.size())<most;++k) { const auto n=int(std::int64_t(k)*7919%all); if (const auto* v=cell(n/(m*m),n%m,n/m%m); v && v->fire.awake) out.push_back(v); }
+    /// Every volcano at work on the planet, `most` at the utmost, in an order that never changes: a sample of the planet, not all of it on a large one.
+    /// With the number of its square, by which burns() finds it again.
+    struct Burning { std::uint32_t square; const Vista* place; };
+    std::vector<Burning> fires(int most) const {
+        std::vector<Burning> out; if (awakeShare(ground_.planet().heat)<=0) return out; const int m=1<<level_, all=6*m*m;
+        for (int k=0, looks=std::min(all,3000);k<looks && int(out.size())<most;++k) { const auto n=std::uint32_t(std::int64_t(k)*7919%all); if (const auto* v=burns(n)) out.push_back({n,v}); }
         return out;
     }
+    /// All of them within so many metres of a direction.
+    std::vector<Burning> firesNear(Vec mid, double reach) const {
+        std::vector<Burning> out; if (awakeShare(ground_.planet().heat)<=0) return out; const int m=1<<level_; const Vec e=normalize(std::fabs(mid.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},mid)), n=cross(mid,e); const double step=R_*1.1/m; const int k=int(std::ceil(reach/step));
+        for (int j=-k;j<=k;++j) for (int i=-k;i<=k;++i) {
+            double a, b; const int face=faceOf(normalize(mid+e*(i*step/R_)+n*(j*step/R_)),a,b); const auto sq=std::uint32_t((face*m+std::clamp(int((a+1)*.5*m),0,m-1))*m+std::clamp(int((b+1)*.5*m),0,m-1));
+            if (std::none_of(out.begin(),out.end(),[&](const Burning& q) { return q.square==sq; })) if (const auto* v=burns(sq); v && length(v->at-mid)*R_<reach) out.push_back({sq,v});
+        }
+        return out;
+    }
+    const Vista* burns(std::uint32_t square) const { const auto m=1u<<level_; if (square>=6*m*m) return nullptr; const auto* v=cell(int(square/(m*m)),int(square/m%m),int(square%m)); return v && v->fire.awake ? v : nullptr; }
     /// The point of view of a place, over the ground as it is, high enough to see what it looks at.
     Vista::Eye seat(const Vista& v) const {
         auto e=v.eye; const auto top=[&](double x, double y) { return std::max(height(at(v,x,y),4),sea()); };
@@ -330,7 +342,7 @@ private:
         case Vista::Cone:   v.reach=19000; v.wide=r.in(9500,12000); v.tall=std::clamp(v.wide*r.in(.29,.35)*std::min(g,1.2),1700.,3700.); pool({-std::max(v.wide*.86,v.tall*3.3-r.in(0,500)),r.in(-500,500),r.in(900,1300),r.in(1700,2400),12}); v.eye={0,v.pool.y+r.in(-300,300),r.in(5,14),0,0,v.tall*.36}; ashore(v); {
             // The crater is as wide as those of the Earth's great cones; the wall is broken down on the side of the eye, and there, under the rim, the flank has opened.
             auto& c=v.fire; const double top=v.tall*steep(kMouth); c.awake=(hash(int(v.seed),83,seed_)&0xffff)/65536.<awakeShare(ground_.planet().heat); c.mouth=v.wide*kMouth; c.floor=top-c.mouth*r.in(.42,.60)*std::min(g,1.3); c.way=kPi+r.in(-.75,.75);
-            const double out=c.mouth*1.9; c.x=out*std::cos(c.way); c.y=out*std::sin(c.way); if (c.awake) { c.lake=c.mouth*r.in(.34,.46); c.melt=c.floor-r.in(9,16); } break; }
+            const double out=c.mouth*1.9; c.x=out*std::cos(c.way); c.y=out*std::sin(c.way); if (c.awake) { c.lake=c.mouth*r.in(.34,.46); c.melt=c.floor-r.in(9,16); const Vec east=normalize(std::fabs(v.at.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},v.at)), north=cross(v.at,east); c.east[0]=dot(v.ahead,east); c.east[1]=dot(v.aside,east); c.north[0]=dot(v.ahead,north); c.north[1]=dot(v.aside,north); } break; }
         case Vista::Caldera: v.reach=17000; v.wide=r.in(1900,2700); v.tall=r.in(720,980)*g; if (v.wet) v.pool={0,0,v.wide,v.wide,v.tall*.30}; v.eye={-v.wide,0,r.in(14,40),v.wide*.15,v.wide*.40,v.tall*.40}; for (double x=v.wide*.6;x<v.wide*1.4;x+=12) if (brim(v,-x,0)>18) { v.eye.x=-x; break; } break;
         case Vista::Valley: v.reach=19000; v.tall=r.in(850,1150)*g; v.wide=r.in(640,860); pool({-2500,-60,r.in(420,620),r.in(130,190),5}); v.eye={-5200,r.in(-100,100),r.in(90,190),4500,0,v.tall*.42}; {
             // Side valleys by turns on the left and on the right, left hanging over the great one; it ends in a fork under the highest summits.
@@ -653,11 +665,11 @@ private:
     void cone(const Vista& v, double x, double y, double step, Form& f) const {
         const auto& c=v.fire; const double r=std::hypot(x,y), a=r>1 ? x/r : 1, b=r>1 ? y/r : 0, s=rimOf(v,r,a,b,x,y,step), m=c.mouth, bent=(m+std::max(s,0.))*(1+.05*wave(a*1.6+3,b*1.6,1,v.seed+51)*ramp(0,m*2,s)+ramp(.25,.8,r/v.wide)*(.15*wave(a*1.1,b*1.1+7,1,v.seed+48)+.10*wave(x,y,v.wide*.45,v.seed+49)+.05*wave(x,y,v.wide*.16,v.seed+50))), t=bent/v.wide, up=t<1.25 ? std::max(steep(t),0.) : 0;
         double h=v.tall*up; const double far=ramp(0,m*.9,s);
-        const double flank=far*ramp(1,.45,t), sway=.35*wave(x,y,v.wide*.2,v.seed+52);
+        const double flank=far*ramp(1,.45,t), sway=.55*wave(x,y,v.wide*.2,v.seed+52)+.16*wave(x,y,v.wide*.06,v.seed+61), worn=ramp(-.35,.30,wave(x,y,v.wide*.17,v.seed+62));
         const double rib=.6*std::fabs(wave(a*4.2+sway,b*4.2-sway,1,v.seed+53))+.4*std::fabs(wave(a*10+sway*2,b*10+sway,1,v.seed+54)); double lift=0, burnt=0, old=0;
-        h+=v.tall*flank*(.050*(rib-.24)+.006*rough(x,y,420,5,.5,v.seed+55,step));
+        h+=v.tall*flank*(.044*(rib-.24)*(.22+.78*worn)+.011*rough(x,y,520,5,.55,v.seed+55,step)*(1.5-worn));
         // How high the rim still stands: peaks and saddles, the lowest where the flank opened.
-        const double low=std::exp(-std::pow(std::remainder(std::atan2(y,x)-c.way,2*kPi)/.30,2)), crest=m*(.26*wave(a*1.7+2,b*1.7,1,v.seed+149)+.13*wave(a*4.4,b*4.4+6,1,v.seed+150)+.055*wave(a*13,b*13,1,v.seed+151)-.22*low);
+        const double low=std::exp(-std::pow(std::remainder(std::atan2(y,x)-c.way,2*kPi)/.30,2)), crest=m*(.21*wave(a*1.7+2,b*1.7,1,v.seed+149)+.13*wave(a*4.4,b*4.4+6,1,v.seed+150)+.055*wave(a*13,b*13,1,v.seed+151)-.22*low);
         if (s>0) {
             h+=crest*std::pow(ramp(m*1.5,0,s),1.6)-m*.16*low*ramp(m*2.6,m*.5,s)*ramp(0,m*.5,s);
             h+=m*.05*crag(x,y,m*.16,4,v.seed+152,step)*ramp(m*.7,0,s);
@@ -669,7 +681,7 @@ private:
             h=mix(top,floor,steps)+m*(.075*crag(x,y,m*.17,5,v.seed+159,step)-.05*std::fabs(wave(a*m,b*m,m*.13,v.seed+160))*seen(m*.13,step))*ramp(0,.05,w)*ramp(1,.62,w)-m*.02*ramp(.02,0,w);
             burnt=ramp(.75,1.05,w);
             if (c.lake>0) {                                      // the pit of the melt: its wall stands over the lake, a shelf of set lava in front of it
-                const double e=shoreOfLake(x*1.0,y*1.0,c.lake,false,step); if (e>-m*.35) { const double wall=c.melt+std::max(-e,0.)*1.9+3.2*ramp(0,3,-e)+m*.03*crag(x,y,m*.06,4,v.seed+161,step)*ramp(0,9,-e); h=e>0 ? c.melt-3 : std::min(h,wall); burnt=std::max(burnt,ramp(m*.35,m*.1,-e)); }
+                const double e=shoreOfLake(x*c.east[0]+y*c.east[1],x*c.north[0]+y*c.north[1],c.lake,false,step); if (e>-m*.35) { const double wall=c.melt+std::max(-e,0.)*1.9+3.2*ramp(0,3,-e)+m*.03*crag(x,y,m*.06,4,v.seed+161,step)*ramp(0,9,-e); h=e>0 ? c.melt-3 : std::min(h,wall); burnt=std::max(burnt,ramp(m*.35,m*.1,-e)); }
             } else {                                             // cold for long: a second, lesser fall of the floor, off the middle, half filled with stones
                 const double px=x-m*.13, py=y+m*.10, e=m*.23*(1+.55*wave(px,py,m*.30,v.seed+162)+.22*wave(px,py,m*.11,v.seed+163))-std::hypot(px,py*1.25); if (e>-m*.05) h-=m*.105*ramp(-m*.02,m*.09,e)*(1+.35*wave(px,py,m*.2,v.seed+164)); }
         }
