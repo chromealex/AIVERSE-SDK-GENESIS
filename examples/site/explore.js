@@ -251,7 +251,8 @@ function anchor(){const a=middle();if(!aside)return a;const k=(p,q)=>p+(q-p)*asi
 function middle(){
   if(slim()){                                // between the plates above and the wheel below; on its side, right of the arc
     const w=sky.clientWidth,h=sky.clientHeight,css=getComputedStyle($('#top .bar')),up=parseFloat(css.height)||48,foot=parseFloat(getComputedStyle($('#dial')).bottom)||14;
-    if(!thin()){const l=Math.max(w*.46,330),q=h-60-foot;const R=Math.max(50,Math.min((q-up)/2-4,(w-70-l)/2));return {x:(w-64-R)/w,y:(up+q)/2/h,radius:R/h};}
+    if(!thin()){const card=box.classList.contains('crafts')&&document.querySelector('.craft-panel:not([hidden])');if(card){const free=w-card.offsetWidth-96,R=Math.max(50,Math.min(free/2-20,h/2-60));return {x:(free/2+20)/w,y:.52,radius:R/h};}      // left of an open card
+      const l=Math.max(w*.46,330),q=h-60-foot;const R=Math.max(50,Math.min((q-up)/2-4,(w-70-l)/2));return {x:(w-64-R)/w,y:(up+q)/2/h,radius:R/h};}
     const q=h-foot-250;return {x:.5,y:(up+q)/2/h,radius:Math.max(60,Math.min((q-up)/2-4,w/2-50))/h};}
   if(thin()){const h=sky.clientHeight,w=sky.clientWidth;return {x:.5,y:.56,radius:Math.min(.37,w*.4/h)};}
   const w=innerWidth,h=sky.clientHeight,g=(innerWidth>1100?clamp(innerWidth*.27,330,430):300)+edge()+70,l=w*.33,room=w-l-g;const top=innerWidth>1360&&innerHeight>830?200:142,r=Math.max(60,Math.min(.37*h,room*.52,(h-top-(set==='mine'?250:window.GenesisEpochs?228:150))/2));return {x:(l+room*.5)/w,y:set==='mine'?(top+r)/h:clamp((top+r)/h,.5,.6),radius:r/h};   // clear of the clock above and of the places below
