@@ -511,8 +511,8 @@ void main(){
   float near=min(abs(r0-bRings.x),abs(r0-bRings.y)),jit=fract(52.9829189*fract(dot(gl_FragCoord.xy+time*vec2(47.,17.),vec2(.06711056,.00583715)))),t=.0006*(1.+.125*jit); bool doneSea=ts>1e8,doneCore=tc>1e8;
   for(int i=0;i<DEPTHS;i++){ float dt=max(t*7./float(DEPTHS),.0008); vec3 p=e+d*t; float r=length(p); if(t>.02&&r>.965){ float a=1.-exp(-smoothstep(.965,.992,r)*dt*90.); L+=T*a*vec3(.30,.085,.02); T*=1.-a; }
     if(T<.015) break;
-    if(!doneSea&&t+dt>ts){ doneSea=true; float open,soft; vec3 q=e+d*ts,c=skin(q,d,bRings.x,ts,true,open,soft); float a=soft*(over?.80:.55)*smoothstep(0.,.02,ts)*(1.-.35*open); L+=T*a*c; T*=1.-a; }
-    if(!doneCore&&t+dt>tc){ doneCore=true; float open,soft; vec3 q=e+d*tc,c=skin(q,d,bRings.y,tc,false,open,soft); float a=soft*(above?.97:.6)*smoothstep(0.,.03,tc); L+=T*a*c; T*=1.-a; }
+    // One call for the two skins, the second a step later if both lie in one: written out twice in the loop, it took Direct3D's compiler over a minute.
+    bool atSea=!doneSea&&t+dt>ts; if(atSea||!doneCore&&t+dt>tc){ if(atSea) doneSea=true; else doneCore=true; float at=atSea?ts:tc,open,soft; vec3 c=skin(e+d*at,d,atSea?bRings.x:bRings.y,at,atSea,open,soft); float a=atSea?soft*(over?.80:.55)*smoothstep(0.,.02,ts)*(1.-.35*open):soft*(above?.97:.6)*smoothstep(0.,.03,tc); L+=T*a*c; T*=1.-a; }
     float inner=smoothstep(bRings.y+.012,bRings.y-.03,r); vec3 v=p+cross(up,p)*.35*inner; float n=plume(v+up*time*.00012,.10,.11)*.6+plume(v-up*time*.00004,.021,.37)*smoothstep(.25,.02,t)*.7-.05;
     if(inner>0.){ vec3 q=v+vec3(plume(v,.16,.13),plume(v,.16,.47),plume(v,.16,.71))*.16; n=mix(n,plume(q,.075,.29)*1.1+n*.3-.16,inner); }
     float depth=clamp((.975-r)/.975,0.,1.),s=smoothstep(-.34,.05,n),b=smoothstep(.0,.42,n); vec3 low=mix(vec3(.10,.022,.006),vec3(.13,.05,.03),depth),mid=mix(vec3(.50,.15,.030),vec3(.98,.46,.13),smoothstep(.05,.75,depth)),high_=mix(vec3(1.1,.48,.12),vec3(2.3,1.85,1.25),smoothstep(.05,.65,depth));

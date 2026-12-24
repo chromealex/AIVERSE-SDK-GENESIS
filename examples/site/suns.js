@@ -46,10 +46,10 @@ const TOLD={
   algol:'Звезда-демон: каждые 2 дня и 21 час она тускнеет, потому что её заслоняет соседка. Газ соседки падает прямо на неё.',
   'algol-b':'Раньше она была тяжелее соседки, но отдала ей свой газ. Она вытянута каплей.',
   'algol-c':'Третья звезда. Она обходит тесную пару за 680 дней.',
-  'beta-lyrae':'Голубая звезда спрятана в толстом диске газа, который течёт к ней от соседки. Каждый год пара кружится на 19 секунд медленнее.',
+  'beta-lyrae':'Её имя Шелиак. Голубая звезда спрятана в толстом диске газа, который течёт к ней от соседки. Каждый год пара кружится на 19 секунд медленнее.',
   'beta-lyrae-b':'Она отдаёт соседке массу Солнца за каких-то 50 тысяч лет.',
-  'w-uma':'Две звезды касаются друг друга и делают оборот за 8 часов.',
-  'w-uma-b':'Меньшая из двух касающихся звёзд.',
+  'w-uma':'Две звезды срослись: оболочка у них общая, и газ течёт из большой в меньшую через перемычку. Оборот они делают за 8 часов.',
+  'w-uma-b':'Она меньше соседки, но немного горячее. Газ соседки обтекает её поясом и уходит обратно.',
   'ss-cygni':'Белый карлик собирает газ соседки в диск. Каждые семь или восемь недель диск вспыхивает.',
   'ss-cygni-b':'Оранжевая звезда, из которой соседка вытягивает газ.',
   't-crb':'Раз в восемьдесят лет газ на белом карлике взрывается, и на небе появляется новая звезда. В прошлый раз это было в 1946 году, следующего взрыва ждут.',
@@ -59,13 +59,14 @@ const TOLD={
 // Where a star has a name of its own in a language; the rest go by the names of suns.json.
 // Names of systems: the letter of the star comes after them.
 const BASES={procyon:{en:'Procyon',es:'Proción',pt:'Prócion',de:'Prokyon',ja:'プロキオン',zh:'南河三'},'61-cygni-a':{en:'61 Cygni',ja:'はくちょう座61番星',zh:'天鹅座61'},capella:{en:'Capella',es:'Capela',pt:'Capela',ja:'カペラ',zh:'五车二'},castor:{en:'Castor',es:'Cástor',de:'Kastor',ja:'カストル',zh:'北河二'},mizar:{en:'Mizar',ja:'ミザール',zh:'开阳'},alcor:{en:'Alcor',de:'Alkor',ja:'アルコル',zh:'开阳增一'},
-  'epsilon-lyrae':{en:'Epsilon Lyrae',ja:'こと座ε星',zh:'织女二'},albireo:{en:'Albireo',ja:'アルビレオ',zh:'辇道增七'},spica:{en:'Spica',es:'Espiga',pt:'Espiga',fr:'L’Épi',ja:'スピカ',zh:'角宿一'},mintaka:{en:'Mintaka',ja:'ミンタカ',zh:'参宿三'}};
+  'epsilon-lyrae':{en:'Epsilon Lyrae',ja:'こと座ε星',zh:'织女二'},albireo:{en:'Albireo',ja:'アルビレオ',zh:'辇道增七'},spica:{en:'Spica',es:'Espiga',pt:'Espiga',fr:'L’Épi',ja:'スピカ',zh:'角宿一'},mintaka:{en:'Mintaka',ja:'ミンタカ',zh:'参宿三'},
+  algol:{en:'Algol',ja:'アルゴル',zh:'大陵五'},'beta-lyrae':{en:'Beta Lyrae',ja:'こと座β星',zh:'渐台二'},'w-uma':{en:'W Ursae Majoris',ja:'おおぐま座W星',zh:'大熊座W'},'ss-cygni':{en:'SS Cygni',ja:'はくちょう座SS星',zh:'天鹅座SS'},'t-crb':{en:'T Coronae Borealis',ja:'かんむり座T星',zh:'北冕座T'},'hm-cancri':{en:'HM Cancri',ja:'かに座HM星',zh:'巨蟹座HM'}};
 const NAMES={'alpha-centauri-a':{ja:'アルファ・ケンタウリA',zh:'南门二A'},'alpha-centauri-b':{ja:'アルファ・ケンタウリB',zh:'南门二B'},
   betelgeuse:{de:'Beteigeuze',fr:'Bételgeuse',ja:'ベテルギウス',zh:'参宿四'},antares:{fr:'Antarès',ja:'アンタレス',zh:'心宿二'},'antares-b':{fr:'Antarès B',ja:'アンタレスB',zh:'心宿二B'},mira:{ja:'ミラ',zh:'蒭藁增二'},'mira-b':{ja:'ミラB',zh:'蒭藁增二B'},
-  rigel:{ja:'リゲル',zh:'参宿七'},achernar:{ja:'アケルナル',zh:'水委一'},vega:{de:'Wega',fr:'Véga',ja:'ベガ',zh:'织女星'},sirius:{es:'Sirio',ja:'シリウス',zh:'天狼星'},'sirius-b':{es:'Sirio B',ja:'シリウスB',zh:'天狼星B'},algol:{ja:'アルゴル',zh:'大陵五'},'algol-b':{ja:'アルゴルB',zh:'大陵五B'},'algol-c':{ja:'アルゴルC',zh:'大陵五C'}};
+  rigel:{ja:'リゲル',zh:'参宿七'},achernar:{ja:'アケルナル',zh:'水委一'},vega:{de:'Wega',fr:'Véga',ja:'ベガ',zh:'织女星'},sirius:{es:'Sirio',ja:'シリウス',zh:'天狼星'},'sirius-b':{es:'Sirio B',ja:'シリウスB',zh:'天狼星B'}};
 const CLASS={sirius:'A0V','alpha-centauri-a':'G2V','alpha-centauri-b':'K1V',procyon:'F5IV-V','61-cygni-a':'K5V','61-cygni-b':'K7V',capella:'K0III','capella-ab':'G1III',castor:'A1V','castor-ba':'A2V',mizar:'A2V','mizar-ab':'A2V','mizar-ba':'A7V',alcor:'A5V',
   'epsilon-lyrae':'A4V','epsilon-lyrae-b':'F0V','epsilon-lyrae-c':'A6V','epsilon-lyrae-d':'A7V',albireo:'K2II','albireo-b':'B8V',spica:'B1III-IV','spica-b':'B2V',mintaka:'O9.5II','mintaka-aa2':'B2V','mintaka-ab':'B0IV'};                  // hotter than its class says
-const MADE={radius:'размер',heat:'температура',mass:'масса',phase:'место звезды на орбите',turn:'поворот орбиты',tilt:'наклон орбиты',axis:'направление оси',orbit:'размер орбиты',disc:'размер и жар диска',clouds:'расположение облаков'};
+const MADE={streams:'течения газа и корона',radius:'размер',heat:'температура',mass:'масса',phase:'место звезды на орбите',turn:'поворот орбиты',tilt:'наклон орбиты',axis:'направление оси',orbit:'размер орбиты',disc:'размер и жар диска',clouds:'расположение облаков'};
 // The orbits of the planets, au: beside a supergiant they say more than the Sun does.
 const ORBITS=[[.387,'Меркурий'],[.723,'Венера'],[1,'Земля'],[1.524,'Марс'],[5.203,'Юпитер']];
 
@@ -95,7 +96,7 @@ const make=({T,fmt,near2})=>{
 
   // How many times faster than in nature the gas runs here, as the layers count it.
   function hurry(w){const b=w.member,o=b.odd||{};if(o.kind==='supergiant')return (o.turnover||150)*86400/LIVE;if(o.kind==='dwarf')return w.radiusKm*1e3*DRIFT/PASS/(o.wind||300);
-    if(o.pair){const m=w.sun.bodies[1],r=(o.pair.disc||w.radiusKm*1e3)/(m.au*AU*1e3);return Math.sqrt(r**3*(1+m.massSun/b.massSun))*m.days*86400/RIM;}return 0;}
+    if(o.pair){const m=w.sun.bodies[1],r=(o.pair.disc||w.radiusKm*1e3)/(m.au*AU*1e3);return Math.sqrt(r**3*(1+m.massSun/b.massSun))*m.days*86400/RIM;}return o.fill?60:0;}
   function cells(w,cell){
     if(w.candidate){
       cell('known',T('Планета не подтверждена'),T('Её видели один раз'),T('Если она есть, это газовый гигант. Размер, масса и орбита взяты из статьи об этом наблюдении, место на орбите условное'),true);
