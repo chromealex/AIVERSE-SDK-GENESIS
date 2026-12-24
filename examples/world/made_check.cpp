@@ -45,11 +45,11 @@ void planet_(const std::string& id, const std::string& numbers, Report& r) {
 }
 }
 
-/// The walking bodies of all planets with a table of their speeds, for world_tread: do their feet stand on the ground?
+/// The bodies of all planets with a table of their speeds, for world_tread (do their feet stand on the ground?) and world_skin (is their skin whole when they move?).
 int bodies(const std::vector<std::pair<std::string,std::string>>& living, const std::string& to) {
     std::filesystem::create_directories(to); std::vector<std::string> rows(living.size()); std::vector<std::thread> hands;
     for (std::size_t p=0;p<living.size();++p) hands.emplace_back([&,p] { made::List l; const planet::Json j(living[p].second); if (!made::read(j,l.in)) return; l.kinds=made::kinds(l.in);
-        for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; if (k.top>0) continue; const std::string name=living[p].first+"-"+std::to_string(i); std::ofstream(to+"/"+name+".glb.gz",std::ios::binary)<<made::C::glb(made::C::make(k.genome)); rows[p]+="{\"file\":\""+name+"\",\"speed\":"+std::to_string(k.genome.speed)+"}\n"; } });
+        for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; const std::string name=living[p].first+"-"+std::to_string(i); std::ofstream(to+"/"+name+".glb.gz",std::ios::binary)<<made::C::glb(made::C::make(k.genome)); rows[p]+="{\"file\":\""+name+"\",\"speed\":"+std::to_string(k.genome.speed)+"}\n"; } });
     for (auto& h:hands) h.join(); std::ofstream out(to+"/table.json"); int n=0; for (const auto& r:rows) { out<<r; n+=int(std::count(r.begin(),r.end(),'\n')); } std::printf("%d bodies\n",n); return n==0;
 }
 

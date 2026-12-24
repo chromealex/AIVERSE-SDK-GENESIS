@@ -18,6 +18,8 @@ inline float srgb(double c) { c=std::clamp(c,0.,1.); return float(c<=.0031308 ? 
 
 /// Toes, claws and lids of one body, locks of one part of the coat share a place, and so do the pieces of a tree with a village.
 inline bool shared(const Sheet& s) { return s.what==6 || s.what>=10 || s.limb>=200; }
+/// 0 where a limb leaves the trunk, 1 where it is a limb and nothing else: what tells the two apart comes in between, not at the seam.
+inline double away(const Sheet& s, double u) { return s.root>0 ? smooth(0,std::min(1.,s.root*1.5),u) : 1; }
 /// Finds every sheet its place; pairs that mirror one another get the same.
 inline void place(Body& b, int size) {
     auto& near=b.copies[0]; const int n=int(near.size()); std::vector<int> twin(std::size_t(n),-1);
@@ -47,7 +49,7 @@ struct Hide {
     struct Dot { V colour; float high=0, rough=.7f, ao=1, glow=0; };
     /// texel: metres of a pixel; px, py: pixels along the row and along the sheet.
     Dot at(const Sheet& s, V P, V N, float open, double u, float px, float py, float texel) const {
-        Dot o; const float X=round ? float(P.x) : std::fabs(float(P.x)), Y=float(P.y), Z=float(P.z), up=float(N.y)*.5f+.5f; const bool leg=s.limb>0 && s.limb<200, foot=s.limb==200, lid=s.limb>=210; const double limb=leg || foot ? 1 : 0;
+        Dot o; const float X=round ? float(P.x) : std::fabs(float(P.x)), Y=float(P.y), Z=float(P.z), up=float(N.y)*.5f+.5f; const bool leg=s.limb>0 && s.limb<200, foot=s.limb==200, lid=s.limb>=210; const double limb=foot ? 1 : leg ? away(s,u) : 0;      // the root of a limb is still trunk
         const float big=noise(X/S*1.6f,Y/S*1.6f,Z/S*1.6f,s0), mid=noise(X/S*5.f,Y/S*5.f,Z/S*5.f,s0+1), small=noise(X/S*15.f,Y/S*15.f,Z/S*15.f,s0+11); float gap=1, who=.5f; const bool hard=g.cover==Cover::chitin;
         float H=lid || foot ? 0 : relief.at(P,N,texel,gap,who), rough=float(g.gloss), ao=open;
         // Dark above, pale below, clouded in three sizes; the line of the back is darkest.
@@ -62,7 +64,7 @@ struct Hide {
         case Marks::saddle: on=smooth(.0,.22,big+.35*mid+.10*small+.25*(up-.6)); break; }
         on=std::clamp(on,0.,1.)*g.contrast*mix(.10,1,smooth(.18,.5,up+.15*limb)); if (socks>0 && !round && limb>0 && g.plan==Plan::walker) on=std::max(on,.85*smooth(1.1,.7,Y/(g.hip*socks)+.12*mid)); C=mix(C,g.mark*(1+.25*mid+.15*small),on);
         // A row of patches of the accent along the flank, where kin know each other by.
-        if (g.glow<=0 && !round && s.limb<0 && g.plan!=Plan::floater && g.cover!=Cover::fur && g.cover!=Cover::chitin) C=mix(C,mix(g.accent,g.base*1.4,.35)*(.85+.2*small),.42*smooth(.50,.72,up+.05*mid)*smooth(.97,.84,up)*smooth(.05,.60,noise(Z/S*3.4f,3.7f,.5f,s0+14)+.25f*small)*smooth(-.25,.30,noise(X/S*13.f,Y/S*13.f,Z/S*13.f,s0+16)+.5f*small));
+        if (g.glow<=0 && !round && !foot && !lid && limb<1 && g.plan!=Plan::floater && g.cover!=Cover::fur && g.cover!=Cover::chitin) C=mix(C,mix(g.accent,g.base*1.4,.35)*(.85+.2*small),(1-limb)*.42*smooth(.50,.72,up+.05*mid)*smooth(.97,.84,up)*smooth(.05,.60,noise(Z/S*3.4f,3.7f,.5f,s0+14)+.25f*small)*smooth(-.25,.30,noise(X/S*13.f,Y/S*13.f,Z/S*13.f,s0+16)+.5f*small));
         double at_eye=9; if (g.eyes>0) { for (const V& q:b.eyes) at_eye=std::min(at_eye,len(P-q)/g.eye); if (mask>0) C=mix(C,g.accent*(.9+.2*small),.34*smooth(3.0,1.9,at_eye+.5*mid+.3*small)); if (!lid) { C=mix(C,g.mark*.30,.85*smooth(1.75,1.25,at_eye)); ao*=float(mix(.55,1,smooth(1.0,1.7,at_eye))); } }
         double bald=0; const V h=(P-b.headAt)*(1/g.skull); const double front=dot(h,ahead_), high=dot(h,up_); const bool face=s.limb<0 && !round && g.plan!=Plan::floater && front>.02 && front<1.7;
         if (face) {      // the line of the mouth between two lips, nostrils, a beak
@@ -80,15 +82,15 @@ struct Hide {
             const float q=std::clamp(.050f*S/texel,7.f,26.f), bend=flat(px/(q*2.6f),py/(q*3.f),s0+8); float best=-1, hair=0, own=.5f, tip=0; for (int k=0;k<3;++k) { const float ry=py/(q*1.7f)+.35f*bend, row=std::floor(ry)-float(k), R=std::max(1.f,std::round(float(s.w)/q)), W=float(s.w)/R, shift=unitOf(hash(int(row),7,1,s0)), cx=px/W-shift+.30f*bend, n=std::floor(cx+.5f); const std::uint32_t id=hash(int(n+R*4)%int(R),int(row),5,s0); const float t=(ry-row+.5f*unitOf(id)-.25f)/2.6f; if (t<0 || t>1) continue; const float w=.62f*(1-.80f*t*t), ux=(cx-n+(unitOf(id*31u)-.5f)*.7f*t)/w; if (std::fabs(ux)>1) continue; const float up_t=(1-.55f*t)*(1-.35f*ux*ux)+.45f*(1-float(k)*.33f); if (up_t>best) { best=up_t; own=unitOf(id*17u); hair=flat(ux*q*.32f+own*40,t*2.2f,s0+5); tip=t*(1-.4f*ux*ux); } }
             H+=(std::max(best,0.f)*q*.060f+hair*.6f)*texel; fine=hair*.12f+(own-.5f)*.13f+.12f*(tip-.45f)-(best<0 ? .10f : 0); C=mix(C,worn,.16*smooth(.55,1.,tip)); ao*=best<0 ? .86f : .90f+.10f*std::clamp(best,0.f,1.f); rough=.90f; } break;
         case Cover::feathers: { const float q=std::clamp(.075f*S/texel,8.f,24.f); float dome=0, own=.5f; tiles(q,q*1.55f,dome,own); const float barb=flat(px/1.8f+py*.3f,py/7.f,s0+5); H+=(std::sqrt(dome)*2.2f+barb*.45f)*texel; fine=(own-.5f)*.26f+barb*.08f-(dome<.14f ? .20f : 0); ao*=.8f+.2f*float(smooth(0,.3,dome)); rough=std::max(rough,.66f); } break;
-        case Cover::scales: pebbles(leg || foot ? .024f : .031f,.15f,.20f); break;
+        case Cover::scales: pebbles(foot ? .024f : .031f,.15f,.20f); break;
         case Cover::plates: pebbles(.036f,.17f,.24f); break;
-        case Cover::skin: pebbles(.026f,float(.11*(.5+.5*g.wrinkle)),float(.16*(.4+.6*g.wrinkle))); { const float l=std::max(.055f*S,texel*8), q=std::fabs(noise(X/l+2.f*mid,Y/l*.8f,Z/l*1.5f,s0+62)), k=float(smooth(0,.24,q)); H-=l*.10f*(1-k)*float(.35+.65*g.wrinkle); fine-=.16f*(1-k)*float(.3+.7*g.wrinkle); } break;
-        case Cover::chitin: { const double band=s.limb<0 && relief.ring>0 ? gap : 1; if (s.limb<0) C=mix(C,mix(deep,g.accent*.5,.18),.62*smooth(.35,1.,who)*(relief.ring>0 ? 1 : 0)); C=mix(C,worn,.25*smooth(.05,.12,who)*smooth(.30,.12,who)*(s.limb<0 ? 1 : 0)); float a, c, q; const float l=std::max(.060f*S,texel*6); cells(X/l,Y/l,Z/l,s0+63,a,c,q); const float pit=float(smooth(.30,.16,a))*(q>.45f ? 1 : 0); H-=l*.06f*pit;
+        case Cover::skin: pebbles(.026f,.11f*relief.loose,.16f*relief.loose); { const float l=std::max(.055f*S,texel*8), q=std::fabs(noise(X/l+2.f*mid,Y/l*.8f,Z/l*1.5f,s0+62)), k=float(smooth(0,.24,q)); H-=l*.10f*(1-k)*relief.loose; fine-=.16f*(1-k)*relief.loose; } break;
+        case Cover::chitin: { const double own=foot || lid ? 0 : 1-limb, band=relief.ring>0 ? mix(1,gap,own) : 1; C=mix(C,mix(deep,g.accent*.5,.18),own*.62*smooth(.35,1.,who)*(relief.ring>0 ? 1 : 0)); C=mix(C,worn,.25*smooth(.05,.12,who)*smooth(.30,.12,who)*own); float a, c, q; const float l=std::max(.060f*S,texel*6); cells(X/l,Y/l,Z/l,s0+63,a,c,q); const float pit=float(smooth(.30,.16,a))*(q>.45f ? 1 : 0); H-=l*.06f*pit;
             // Knobs on the back edge of each ring, finer ones all over, lime and dust in between: shell of a crab, not plastic.
             const double calm=face ? smooth(1.0,.72,front) : 1;      // the tip of the snout: one ring of texels there is the whole nose
             const float l2=std::max(.021f*S,texel*4); float a2, c2, q2; cells(X/l2,Y/l2,Z/l2,s0+64,a2,c2,q2); const float knob=float(smooth(.42,.10,a2)*smooth(.35,.75,q2+.35*mid)*(.45+.55*smooth(-.3,.3,up))*calm), grain=float(calm)*noise(X/S*70.f,Y/S*70.f,Z/S*70.f,s0+65), stain=float(calm)*noise(X/S*9.f,Y/S*3.f,Z/S*9.f,s0+66);
             H+=l2*.20f*knob+texel*.5f*grain; C=mix(C,worn,.42*knob); C=C*(1+.22*grain)*(1+.34*stain); C=mix(C,g.mark*.5,.30*smooth(.12,.45,-stain)*smooth(.3,-.4,up));
-            fine=-.20f*pit-.35f*float(1-band)+.10f*small+.10f*knob; ao*=float((.5+.5*band)*(1-.20*pit)); rough=float(std::clamp(.70+.10*small+.14*grain-.14*knob,.52,.90)); if (leg) C=mix(C,g.mark*.8,.75*smooth(.42,.10,Y/std::max(g.hip,1e-6))); } break; }
+            fine=-.20f*pit-.35f*float(1-band)+.10f*small+.10f*knob; ao*=float((.5+.5*band)*(1-.20*pit)); rough=float(std::clamp(.70+.10*small+.14*grain-.14*knob,.52,.90)); if (leg) C=mix(C,g.mark*.8,limb*.75*smooth(.42,.10,Y/std::max(g.hip,1e-6))); } break; }
         // Edges and heights are worn pale, grooves are dark; dust climbs the feet and lies on the belly.
         if (relief.scute>0) { fine+=(who-.5f)*.22f*float(smooth(.3,.8,up)); C=mix(C,worn,.16*smooth(.75,1.,gap)*smooth(.55,.9,up)*(relief.scute>0 ? 1 : 0)*smooth(-.1,.6,small)); } C=C*(.42+.58*gap); ao*=.55f+.45f*gap;
         if (!hard && (limb>0 || g.plan==Plan::walker) && g.glow<=0) { const double low=smooth(.95,.0,Y/std::max(g.hip,1e-6)+.22*mid+.12*small)*(limb>0 ? .55 : .25); C=mix(C,dust*(1+.12*small),low); rough=float(mix(rough,.9,low)); }
@@ -120,7 +122,7 @@ inline Skin paint(Body& b, int size=1024) {
             const auto lerp=[&](auto f) { return (f(p00)*(1-e)+f(p01)*e)*(1-a)+(f(p10)*(1-e)+f(p11)*e)*a; };
             V P=lerp([](const Point& q) { return q.p; }); const V N=unit(lerp([](const Point& q) { return q.n; })); const float open=float(lerp([](const Point& q) { return double(q.open); }));
             const float X=round ? float(P.x) : std::fabs(float(P.x)), Y=float(P.y), Z=float(P.z), px=float(x-3), py=float(y-3);
-            const double limb_=s.limb>0 && s.what==0 ? (g.yoke>0 ? smooth(.04,.40,u) : 1) : 0; const float big=noise(X/size0*1.6f,Y/size0*1.6f,Z/size0*1.6f,s0), mid=noise(X/size0*5.f,Y/size0*5.f,Z/size0*5.f,s0+1);
+            const double limb_=s.limb>0 && s.what==0 ? away(s,u) : 0; const float big=noise(X/size0*1.6f,Y/size0*1.6f,Z/size0*1.6f,s0), mid=noise(X/size0*5.f,Y/size0*5.f,Z/size0*5.f,s0+1);
             if (real) { const auto& m=pixel[std::size_t(i*s.cols+j)]; const auto dot_=hide.at(s,P,N,open,u,px,py,std::sqrt(m.x*m.y)); const std::size_t at=std::size_t(std::clamp(y0+y,0,size-1))*size+std::size_t(std::clamp(x0+x,0,size-1)); used[at]=1; high[at]=dot_.high; auto* q=&o.colour[at*4]; q[0]=std::uint8_t(srgb(dot_.colour.x)*255+.5f); q[1]=std::uint8_t(srgb(dot_.colour.y)*255+.5f); q[2]=std::uint8_t(srgb(dot_.colour.z)*255+.5f); q[3]=255;
                 auto* k=&o.orm[at*4]; k[0]=std::uint8_t(std::clamp(dot_.ao,.12f,1.f)*255); k[1]=std::uint8_t(dot_.rough*255); k[2]=std::uint8_t(std::clamp(dot_.glow,0.f,1.f)*255); k[3]=255; continue; }
             float H=0, rough=gloss, ao=open, own_=0; V C; const float up=float(N.y)*.5f+.5f;
