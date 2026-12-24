@@ -20,10 +20,11 @@ class Way {
 public:
     struct Turn { Vec right, up, back; };
     static constexpr double kTable=-1150, kBody=1.2, kSide=2600;       // the brine; nearer to a wall than kBody nothing comes; how far to the sides one may fly
+    static constexpr double kIn=300;                                    // metres along the way where one comes in: from higher up the ice is pale in the haze
     static constexpr double kLat=31, kLon=0;                            // of the place on the planet; the longitude is counted from the Sun
 
     bool on() const { return on_; }
-    void enter() { *this={}; on_=true; from_=eye_=track(0); const auto [h,p]=gaze(0); heading_=h; look_=p; }
+    void enter() { *this={}; on_=true; from_=eye_=track(kIn); const auto [h,p]=gaze(kIn); heading_=h; look_=p; }
     /// Anywhere on the planet: by hand, metres over the ground there, looking as before (heading from the east, southwards). The glacier goes on for ever; every piece
     /// of kCell metres of the planet has its own stretch of it, the same each time.
     void enter(double lat, double lon, double R, double high, double heading, double look) {
