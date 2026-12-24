@@ -18,7 +18,7 @@ For a first integration read the [developer guide](guide.md); per-method details
 - **Floor** is the oldest schema a caller may pin at all. It equals *oldest* unless a breaking change
   shipped a migration (see [Migrations](#migrations)); `api` returns it for every method.
 - **Engine revision**: the SDK is built and tested against one AIVERSE commit, pinned in
-  [AGENTS.md](../AGENTS.md) and returned by `api` as `engine`.
+  `engineRevision` of [src/Api.h](../src/Api.h) and returned by `api` as `engine`.
 
 ## Stability
 

@@ -446,6 +446,13 @@ int main() {
       go(0,1); for(int k=0;k<300;++k) c.turn(0,-6); go(1,60); if(!c.inOverview()) fail("up does not lead out: "+std::to_string(high/1e3)+" km");
       go(0,.5); go(1,60); if(high>-2e4) fail("not in again"); go(-1,150); if(high<1e6) fail("backwards does not lead out: "+std::to_string(high/1e3)+" km");
       if(most>.2) fail("a jump on the way into a giant: "+std::to_string(most)); }
+    // Time that runs fast: over a world the camera keeps its place among the stars, on the ground it goes round with the ground, and a hand moves it as ever.
+    for(const int i:{earth,mars,moon,saturn}) for(const double keep:{1.,0.}) for(const double tilt:{0.,1.2}) { Test r{s}; r.date=w.date; Course c; Spot at; at.direction=genesis::planet::direction(40,30); at.distance=s.bodies[std::size_t(i)].radius*(keep>0 ? 3 : .002); at.tilt=tilt; at.heading=.7;
+      c.start(r,i,at); for(int k=0;k<60;++k) c.step(r,dt); const auto look=[&] { const Axes a=r.anchor(i).axes; const View& v=c.view(); const Vec e=course::unit(v.eye); return keep>0 ? std::array<Vec,3>{e,v.axes.x,v.axes.z} : std::array<Vec,3>{a.in(e),a.in(v.axes.x),a.in(v.axes.z)}; };
+      const auto first=look(); auto was=first; double most=0, jump=0; const auto next=[&](bool still) { const Axes a=r.anchor(i).axes; r.date+=.004; const Axes b=r.anchor(i).axes; c.carry(b.y,std::atan2(dot(cross(a.x,b.x),b.y),dot(a.x,b.x)),keep); c.step(r,dt);
+        const auto now=look(); for(int n=0;n<3;++n) { if(still) most=std::max(most,length(now[std::size_t(n)]-first[std::size_t(n)])); jump=std::max(jump,length(now[std::size_t(n)]-was[std::size_t(n)])); } was=now; };
+      const std::string what="fast time over "+s.bodies[std::size_t(i)].id+(keep>0 ? " from orbit" : " on the ground")+", tilt "+std::to_string(tilt); for(int k=0;k<200;++k) next(true); if(most>(keep>0 ? 1e-3 : 2e-2)) fail(what+": the camera wanders by "+std::to_string(most));
+      for(int k=0;k<40;++k) { c.turn(r,2,0); next(false); } if(jump>.08) fail(what+": a hand makes it jump by "+std::to_string(jump)); }
     std::printf("%d flights: at most %.2f degrees and %.2f of the distance a frame, %.1f s; over the ground %.2f degrees; %d failures\n",flights,all.turn,all.jump,longest,ground,bad);
     return bad ? 1 : 0;
 }
