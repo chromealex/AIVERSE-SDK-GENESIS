@@ -145,6 +145,7 @@ int main(int argc, char** argv) {
     }
     gw::Stones stones(phone ? gw::StonesQuality::phone() : gw::StonesQuality{}); gw::Undersea under(sea,phone); gw::Vents vents(sea,under,phone);
     const int fly=std::getenv("FLY") ? std::atoi(std::getenv("FLY")) : 0;
+    if (const char* m=std::getenv("MURK")) { gw::Murk k; std::istringstream(m)>>k.sight>>k.silt>>k.algae>>k.peat; under.murk(k); }      // MURK=".8 .9 .1 .1": sight in metres, silt, algae, peat
     sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); vents.instant(true); vents.set(3); under.guests=[&](const gw::Frame& now, const gw::SeaLife::Put& put) { vents.life(now,put); }; if (const char* t=std::getenv("THIN")) sea.thin(std::atof(t));
     if (earth) under.life().earth(); else { const auto t=read(std::string(argv[2])+"/sea.txt"); under.life().computed({reinterpret_cast<const char*>(t.data()),t.size()}); }
     std::vector<std::function<void()>> later;           // in a flight the files and the bed come between the frames, as they do on a page
