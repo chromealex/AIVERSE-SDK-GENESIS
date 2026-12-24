@@ -515,7 +515,7 @@ void main() {
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),airy()?0.12:0.55)*smoothstep(-0.02,0.05,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun));
     // What the lit ground throws back: the only light in the shade where there is no air.
     vec3 back=v_look.rgb*v_sun*max(dot(up,sun),0.0)*(0.5-0.5*dot(N,up));
-    vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*airOn(dot(N,up),v_sun,v_sky,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun))+back*given/max(open,0.05)+(aTorch.x>0.0?torchLight(v_pos*s_sun.w,N)*torchShade(v_pos+normalize(aTorchAt.xyz/s_sun.w-v_pos)*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),G):vec3(0.0))+s_lamp.rgb*v_lit*(0.45+0.55*max(dot(N,up),0.0)))*open);
+    vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*airOn(dot(N,up),v_sun,v_sky,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun))+back*given/max(open,0.05)+(aTorch.x>0.0?torchLight(v_pos*s_sun.w,N)*torchShade(v_pos+normalize(aTorchAt.xyz/s_sun.w-v_pos)*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),G)+torchBack(v_pos*s_sun.w,N):vec3(0.0))+s_lamp.rgb*v_lit*(0.45+0.55*max(dot(N,up),0.0)))*open);
 #ifdef SUNS
     c+=base*moreLight(v_pos+sun*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),N,G,v,airy()?0.12:0.55,1.0,mix(1.0,open,0.35));
 #endif
