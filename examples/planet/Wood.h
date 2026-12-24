@@ -20,6 +20,7 @@ struct WoodKind {
     double from=-300, full=-299, fade=998, to=999;      // Climate::warmC: none below `from`, all from `full` to `fade`, none above `to`
     int open=0;                         // 1: only where trees are few, -1: only where they are many
     bool bush=false;
+    bool mild=false;                    // of a temperate wood: where the year is hot it stands in closed woods only, never among the thorns of a savanna
 };
 
 /// The trees of a planet, from `plants.canopy` of globe.json.
@@ -34,10 +35,10 @@ struct Wood {
         const WoodKind shrub{.model="shrub",.share=.14,.tall=.20,.wide=.5,.tint=1.05,.bush=true};
         if (agoMa>0) w.kinds=bygone(agoMa);
         else if (earth) w.kinds={
-            {.model="oak",.from=7,.full=13,.fade=24,.to=28},
+            {.model="oak",.from=7,.full=13,.fade=24,.to=28,.mild=true},
             {.model="oak",.wide=1.1,.tint=.9,.from=24,.full=28,.open=-1},          // the broad trees of the hot wet woods
             {.model="spruce",.share=.9,.tall=1.1,.wide=.8,.tint=.84,.from=1,.full=4,.fade=10,.to=17},
-            {.model="pine",.share=.5,.tall=.95,.wide=.8,.tint=.9,.hue=-.15,.from=1,.full=6,.fade=20,.to=29},
+            {.model="pine",.share=.5,.tall=.95,.wide=.8,.tint=.9,.hue=-.15,.from=1,.full=6,.fade=20,.to=29,.mild=true},
             {.model="birch",.share=.4,.tall=.85,.wide=.7,.tint=1.15,.hue=.15,.from=0,.full=3,.fade=12,.to=18},
             {.model="cocos",.share=.13,.tall=.75,.wide=.8,.from=23,.full=29,.open=-1},
             {.model="umbrella-acacia",.tall=.47,.wide=.95,.tint=1.05,.hue=.2,.from=19,.full=25,.open=1},
@@ -95,7 +96,7 @@ inline double soft(Vec p, int seed) {
 inline double Wood::share(const WoodKind& k, const Climate& c) const {
     const double few=wood::smooth(.50,.25,c.trees);
     const double leaf=c.broad<0 ? 1 : (k.model==std::string_view("spruce") || k.model==std::string_view("pine") ? 1-c.broad : k.bush ? 1 : 6*c.broad);
-    return k.share*leaf*wood::smooth(k.from,k.full,c.warmC)*(1-wood::smooth(k.fade,k.to,c.warmC))*(k.open>0 ? few : k.open<0 ? 1-few : 1);
+    return k.share*leaf*wood::smooth(k.from,k.full,c.warmC)*(1-wood::smooth(k.fade,k.to,c.warmC))*(k.open>0 ? few : k.open<0 ? 1-few : k.mild ? 1-few*wood::smooth(18,22,c.warmC) : 1);
 }
 
 /// One tree, laid out for the video card. Metres from the middle of its tile, body axes.
