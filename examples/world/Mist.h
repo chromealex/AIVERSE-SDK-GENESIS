@@ -84,18 +84,23 @@ private:
         if (row_<kSide) return;
         row_=-1; age_=0; mid_=next_; x_=nx_; y_=ny_;
         // The floor: the lowest land within two kilometres, softened, so that a bank lies level across its valley and goes down with the river.
-        auto low=pass(raw_,5,true), soft=pass(pass(low,3,false),3,false); double sum=0; low_=1e9f; high_=-1e9f;
+        auto soft=lowest(raw_,6); for (int k=0;k<3;++k) soft=mean(soft,3); double sum=0; low_=1e9f; high_=-1e9f;
         for (std::size_t i=0;i<raw_.size();++i) { sum+=std::max(raw_[i]-soft[i],0.f); low_=std::min(low_,soft[i]); high_=std::max(high_,soft[i]); }
         relief_=sum/double(raw_.size()); base_=(low_+high_)*.5f;
         std::vector<std::uint16_t> t(raw_.size()*4); for (std::size_t i=0;i<raw_.size();++i) { t[i*4]=halfOf(raw_[i]-base_); t[i*4+1]=halfOf(soft[i]-base_); t[i*4+2]=0; t[i*4+3]=halfOf(1); }
         drop(dev,land_); gfx::TextureDesc d; d.width=d.height=kSide; d.format=gfx::PixelFormat::RGBA16F; d.data=t.data(); d.label="land under the mist"; land_=dev.createTexture(d); laid_=land_.valid();
     }
-    // The least or the mean of a square of cells, rows and columns by turns.
-    static std::vector<float> pass(const std::vector<float>& a, int r, bool least) {
+    // The least height in a circle of cells: a square one leaves straight edges in the fog.
+    static std::vector<float> lowest(const std::vector<float>& a, int r) {
+        std::vector<float> b(a.size());
+        for (int j=0;j<kSide;++j) for (int i=0;i<kSide;++i) { float m=1e9f; for (int y=std::max(0,j-r);y<=std::min(kSide-1,j+r);++y) for (int x=std::max(0,i-r);x<=std::min(kSide-1,i+r);++x) if ((x-i)*(x-i)+(y-j)*(y-j)<=r*r) m=std::min(m,a[std::size_t(y*kSide+x)]); b[std::size_t(j*kSide+i)]=m; }
+        return b;
+    }
+    static std::vector<float> mean(const std::vector<float>& a, int r) {
         std::vector<float> b=a, c(a.size());
         for (int turn=0;turn<2;++turn) {
             const int si=turn ? kSide : 1, sj=turn ? 1 : kSide;
-            for (int j=0;j<kSide;++j) for (int i=0;i<kSide;++i) { float m=least ? 1e9f : 0; int n=0; for (int k=std::max(0,i-r);k<=std::min(kSide-1,i+r);++k,++n) { const float v=b[std::size_t(j*sj+k*si)]; m=least ? std::min(m,v) : m+v; } c[std::size_t(j*sj+i*si)]=least ? m : m/float(n); }
+            for (int j=0;j<kSide;++j) for (int i=0;i<kSide;++i) { float m=0; int n=0; for (int k=std::max(0,i-r);k<=std::min(kSide-1,i+r);++k,++n) m+=b[std::size_t(j*sj+k*si)]; c[std::size_t(j*sj+i*si)]=m/float(n); }
             std::swap(b,c);
         }
         return b;
@@ -120,17 +125,18 @@ private:
     static constexpr const char* kHooks=R"(
 float high(vec3 p){ float a=length(gEye.xyz); return gEye.w+(2.*dot(gEye.xyz,p)+dot(p,p))/(length(gEye.xyz+p)+a); }
 float gDeep=0.;
-float mist(vec3 p,float foot,bool fine){ float a=high(p); vec2 q=vec2(dot(p,gX.xyz)+gX.w,dot(p,gY.xyz)+gY.w); vec2 l=textureLod(uLand,q,0.).rg; float g=a-l.x, v=a-l.y; gDeep=g; if(g<-60.||v>700.) return 0.;
-  vec2 e=abs(q-.5); float rim=1.-smoothstep(.40,.49,max(e.x,e.y)); if(rim<=0.) return 0.;
+float mist(vec3 p,float foot,bool fine){ float a=high(p); vec2 q=vec2(dot(p,gX.xyz)+gX.w,dot(p,gY.xyz)+gY.w); vec2 l=textureLod(uLand,q,0.).rg; float g=a-l.x, v=a-l.y; gDeep=g; if(g<-60.||v>1000.) return 0.;
+  vec2 e=abs(q-.5); float rim=(1.-smoothstep(.36,.49,max(e.x,e.y)))*(1.-smoothstep(4500.,11000.,length(p))); if(rim<=0.) return 0.;
   const mat3 M=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6); vec3 s=p+gUp.xyz*(a*.9);
   vec4 n=textureLod(uNoise,s*gAt[0].w+gAt[0].xyz,log2(max(foot*gAt[0].w*64.,1.))); vec4 m=textureLod(uNoise,M*(s*gAt[1].w)+gAt[1].xyz+(n.agr-.5)*.25,log2(max(foot*gAt[1].w*64.,1.)));
+  v=a-textureLod(uLand,q+(vec2(n.g,m.g)-.5)*.09,0.).g;      // the edge of the floor is torn too
   // A bank over the floor of the valley, of uneven height, and what clings to the slopes over it.
   float tall=mix(30.,430.,smoothstep(.30,.70,n.a)), bank=1.-smoothstep(tall*.35,tall,v), rag=exp(-max(g,0.)/110.)*smoothstep(640.,260.,v)*smoothstep(.38,.62,n.r);
-  float x=max(bank,rag)*.62+(n.a-.5)*1.1+(m.r-.5)*1.2+(m.a-.5)*.9-mix(.85,.20,gBand.x);
+  float x=max(bank,rag)*.62+(n.a-.5)*1.1+(m.r-.5)*1.2+(m.a-.5)*.9-mix(.85,.33,gBand.x);
   if(fine&&x>-.35&&foot<40.){ vec3 k=textureLod(uNoise,s*gAt[2].w+gAt[2].xyz,log2(max(foot*gAt[2].w*64.,1.))).rgb; x+=((k.g-.5)*.34+(k.b-.5)*.16)*(1.-smoothstep(12.,40.,foot)); }
-  float d=smoothstep(0.,.95,x); return (d*d*.0125+d*.0012)*rim*gBand.x; }
+  float d=smoothstep(0.,.95,x); return (d*d*.0125+d*.0004)*rim*gBand.x; }
 float volumeEnd(vec2 uv,vec3 d){ vec2 n=vec2(textureSize(uDepth,0)), q=uv*n-.5; ivec2 i=ivec2(floor(q)), e=ivec2(n)-1; float z=0.; for(int k=0;k<4;k++) z=max(z,1.-texelFetch(uDepth,clamp(i+ivec2(k&1,k>>1),ivec2(0),e),0).r); return lensFar(z,lensAlong(d)); }
-bool volumeSpan(vec3 d,float end,out vec2 s){ vec2 a=hit(gEye.xyz,d,gBand.y+gBand.w), b=hit(gEye.xyz,d,gBand.y+gBand.z); s=vec2(0.); if(a.y<=0.) return false; s=vec2(max(a.x,0.),min(a.y,14000.)); if(b.x>0.&&b.x<1e29) s.y=min(s.y,b.x); s.y=min(s.y,end); return s.y>s.x; }
+bool volumeSpan(vec3 d,float end,out vec2 s){ vec2 a=hit(gEye.xyz,d,gBand.y+gBand.w), b=hit(gEye.xyz,d,gBand.y+gBand.z); s=vec2(0.); if(a.y<=0.) return false; s=vec2(max(a.x,0.),min(a.y,11000.)); if(b.x>0.&&b.x<1e29) s.y=min(s.y,b.x); s.y=min(s.y,end); return s.y>s.x; }
 float volumeStep(vec3 p,float t,float foot,float last){ float f=clamp(t*.03,9.,130.); return (last>1e-8?f:f*1.8)*(.7+.6*fract(volumeGrain()*4.+uJit*7.)); }
 vec4 volumeMatter(vec3 p,float foot){ return vec4(1.,1.,1.,mist(p,foot,true)); }
 vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=gEye.xyz+p, S=aTo.xyz; float r=length(w), mu=dot(w,S)/r, day=smoothstep(-.13,-.02,mu); vec2 roof=cloudOpen(p);
