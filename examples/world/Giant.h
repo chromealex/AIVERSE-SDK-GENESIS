@@ -344,7 +344,7 @@ private:
         }
         // What is wide is asked in the planet's own axes too, never in those of the eye.
         b.wide[0]=place(turn[3],eye,{1,3.3,1},kWide[0]); b.wide[1]=place(turn[3],eye,{1,5.8,1},kWide[1]); b.wide[2]=place(turn[3],eye,{1,1.5,1},kWide[2]); b.wide[3]=place(turn[0],eye,{1,1,1},kWide[3]); b.wide[4]=place(turn[2],eye,{1,1,1},kWide[4]);
-        { const double k=std::min(.5,std::sqrt(quality_.pixels/(double(f.width)*f.height))); b.sharp={float(2*p.lens.wide[1]/std::max(2.,std::ceil(f.height*k))),p.look.seed>0 ? 1.f : 0.f,0,0}; }
+        { const double k=std::min(.5,std::sqrt(quality_.pixels/(double(f.width)*f.height))); b.sharp={float(2*p.lens.wide[1]/std::max(2.,std::ceil(f.height*k))),p.look.seed>0 ? 1.f : 0.f,p.look.unit<1 ? 1.f : 0.f,0}; }
         for (std::size_t i=0;i<decks.size();++i) { const auto& l=decks[i]; b.deck[i]={float(l.low),float(l.high),float(l.tau/(l.high-l.low)/.55),float(l.cover)}; b.tint[i]={float(l.tint[0]),float(l.tint[1]),float(l.tint[2]),float(l.kind)}; }
     }
     // The water clouds flash every few seconds; where the Sun does not reach only this shows them. Never more than three times a second.
@@ -586,6 +586,7 @@ layout(std140) uniform U1 { vec4 aUp,aEast,aNorth,aStar,aHub,aLid,aBand,aShare,a
 #define uVeil aHub.w
 #define uLid aLid.xy
 #define uNL int(aLid.w)
+#define uBreath aSharp.z      // 1: air one can breathe, as clear as the Earth's: the star is warm in it and the shade blue
 #define uMade aSharp.y      // 1: a planet of another star, whose drawing is ours
 #define uSharp aSharp.x      // a pixel at one metre with all the pixels there are: the shapes of the clouds must not hang on how many are drawn just now
 float high(vec3 p){ float x=dot(p,uEast),y=dot(p,uNorth); return uAlt+dot(p,uUp)+.5*(uBow.x*x*x+uBow.y*y*y); }
@@ -653,7 +654,7 @@ vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ foot=max(length(p)*uSharp,1e-
   vec4 a=airAt(h,0.),b=airAt(h,1.); if(uMade>0.){ a.rgb=mix(a.rgb,vec3(dot(a.rgb,vec3(.25,.6,.15))),.72); b.rgb=mix(b.rgb,vec3(dot(b.rgb,vec3(.25,.6,.15))),.72); }      // what is seen from orbit already went through this air: its colour is in the drawing, twice would drown every band in one blue
   if(a.b<a.r) a.g=min(a.g,mix(a.b,a.r,.73)); float over=airAt(h+reach*up,0.).a,beam=min(exp(-over*.17/(aShare.w>0.?up:max(up,.36))),a.g*2.5),c=dot(d,uStar),day=smoothstep(-.10,.16,mu);
   vec3 star=aShare.w>0.?vec3(1.)*day*ringShade(p)*pow(max(mu,.02),.35):pow(clamp(a.rgb/max(max(a.r,a.g),1e-9),.02,1.),vec3(clamp(.45/up,.45,2.6)))*day*ringShade(p)*pow(max(mu,.02),.35); float open=exp(-od*mix(aShare.w>0.?.16:.30,.24,uDeep));
-  float wall=stormShade(p,h0); vec3 L=star*(beam*wall*min(volumeMany(od,c),4.)*aShare.x+a.rgb*mix(mix(aShare.w>0.?.34:.20,.07,uDeep),mix(1.15,1.75,uDeep),open)*aShare.y*mix(.6,1.,wall)+b.rgb*aShare.z*mix(.5,1.,wall));
+  float wall=stormShade(p,h0); vec3 warm=mix(vec3(1.),exp(-vec3(.02,.13,.34)/max(mu+.10,.10)),uBreath),cool=mix(vec3(1.),vec3(.78,.94,1.30),uBreath),L=star*(warm*beam*wall*min(volumeMany(od,c),4.)*aShare.x+cool*a.rgb*mix(mix(aShare.w>0.?.34:.20,.07,uDeep),mix(1.15,1.75,uDeep),open)*aShare.y*mix(.6,1.,wall)+b.rgb*aShare.z*mix(.5,1.,wall));
   if(aBolt.w>0.){ float r=length(p-aBolt.xyz); L+=vec3(.62,.72,1.)*aBolt.w*exp(-r/1.6e4)*(aLid.z/(r*r+aLid.z)+.02); }
   return L; }
 vec3 volumeGlow(vec3 p,vec4 m){ float h=high(p); vec3 g=airAt(h,2.).rgb*(1.-stormDry); if(g.r<1e-7) return g; float a=textureLod(tex0,TB*p/74e3+aNo[1].xyz,0.).a,b=textureLod(tex0,TC*p/21e3+aNo[2].xyz,0.).a; return airAt(h-((a-.5)*9e4+(b-.5)*3.5e4),2.).rgb*(1.-stormDry); }   // hot gas rises, cold gas sinks

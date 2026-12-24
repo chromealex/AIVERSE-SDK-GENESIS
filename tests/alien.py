@@ -18,13 +18,20 @@ def main():
     moons = [(p["radiusEarth"], p["numbers"]["gravityG"] * p["radiusEarth"] ** 2 if "numbers" in p else p["gas"]["massEarth"], p["id"], m) for s in systems for p in s["planets"] for m in p.get("moons", [])]
     ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems] + [m["id"] for *_, m in moons]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
-    assert len(life) == len(systems) == 10, (len(life), len(systems))
+    assert len(life) == len(systems) == 11, (len(life), len(systems))
     forms = set()
     for s in systems:
         living = [p for p in s["planets"] if p["id"] in life]
         living += [m for p in s["planets"] for m in p.get("moons", []) if m["id"] in life]
         assert len(living) == 1, s["star"]["id"]
         p = living[0]
+        if "skytown" in p:              # nobody but people: a city in the air of a giant (examples/world/Skytown.h), and the page leads to its places
+            town, air = p["skytown"], p["gas"]["breath"]
+            stops = re.search(r"const TOWN = \[([^\]]+)\]", (ROOT / "examples/world/world.js").read_text(encoding="utf-8")).group(1).replace("'", "").split(", ")
+            assert air == {"bar": 1.3, "kelvin": 288} and .8 < p["gas"]["gravityG"] < 1.2 and -5000 < town["heightM"] < 0 and abs(town["lat"]) < 30 and "у настоящих газовых планет нет" in text, p["id"]
+            assert len(life[p["id"]]) == 8 and all(f.startswith("town.") and f[5:] in stops for f, _ in life[p["id"]]), life[p["id"]]
+            assert all((ALIEN / "pictures" / f"{f}.webp").stat().st_size < 120000 for f, _ in life[p["id"]]) and (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000
+            continue
         m, here = p["numbers"], fauna.get(p["id"])
         if "ridger" in p:               # one giant in a sea of sand (examples/planet/Ridger.h): the page says its length and speed as the scene has them
             way = (ROOT / "examples/planet/Ridger.h").read_text(encoding="utf-8")

@@ -1088,6 +1088,7 @@ public:
     /// Not while it is on its way down to a named place: a key pressed there would leave it over the water for good.
     bool loose() {
         if (dive.on()) return true;
+        if (inTown(pose_.body,4500)) { board(false); return dirty=true; }
         const int i=pose_.body; if (i<0 || course.flying() || later.on || fall.on() || aged>=0 || !extra[std::size_t(i)].globe) return false;
         const double R=space.bodies[std::size_t(i)].radius, r=length(pose_.eye); const Vec up=pose_.eye*(1/r), to=pose_.look.z*-1; double bed=0;
         if (r-R>ceiling(i)*1.5 || !ground.lie(i,up,R,bed,r)) return false;
@@ -1224,7 +1225,7 @@ public:
         return dirty=true;
     }
     int mode() const {          // world_mode() below tells the numbers
-        if (housed()) return 9; if (fall.on()) return 7; if (entry.on || dock_.on || down_.on || dig_.on || after_.what || course.flying()) return 1; if (foot.on()) return 6; if (dive.on()) return dive.air() ? 4 : 5; if (raft.on()) return 4;
+        if (housed()) return 9; if (fall.on()) return 7; if (entry.on || dock_.on || down_.on || dig_.on || quay_.on || after_.what || course.flying()) return 1; if (foot.on()) return 6; if (dive.on()) return dive.air() ? 4 : 5; if (raft.on()) return 4;
         if (beside()) return 2; if (aloft()) return 3;
         const int i=pose_.body; return i>=0 && aged<0 && extra[std::size_t(i)].globe && length(pose_.eye)-space.bodies[std::size_t(i)].radius<ceiling(i) ? 8 : 0;
     }
@@ -1237,6 +1238,7 @@ public:
     }
     /// One frame of it. Where it comes down on land the walker takes over; high above, the camera that circles.
     void soar(double dt) {
+        if (skytown && dive.body()==skytown->body()) { wander(dt); return; }
         const int i=dive.body(); const double R=space.bodies[std::size_t(i)].radius, was=dive.height(); const bool sea=extra[std::size_t(i)].sea && !sunken(i,dive.direction());
         if (dive.awaiting() && ground.settled(i,dive.direction(),R,dive.height())) dive.settled();
         dive.wet(sea); dive.step(dt,R,[&](Vec d) { return solidAt(i,d); },[&](Vec p) { return outOfIce(i,p); });
@@ -1246,6 +1248,41 @@ public:
         const bool land=!sea || brinkAt(i,dive.direction())>-.3;
         if (land && dive.pushed() && dive.air() && dive.height()-dive.bed()<Foot::kEye && dive.height()<=was+1e-6) this->land();
     }
+    // ---- in the city that hangs in the clouds (Skytown.h): the free camera, its feet on the floors there, and the ways it is led
+    skytown::Ride tour_; struct Berth { bool on=false; int body=0, stop=0; } quay_; bool feet_=false;
+    /// The eye is so near to the city that the free camera is the better one.
+    bool inTown(int body, double far) const { return skytown && body>=0 && body==skytown->body() && pose_.body==body && aged<0 && !course.flying() && skytown->away(pose_.eye)<far; }
+    /// The free camera from the eye as it is.
+    void board(bool) {
+        const int i=skytown->body(); const double r=length(pose_.eye); later.on=false; after_={}; dive.start(i,pose_.eye*(1/r),r-space.bodies[std::size_t(i)].radius,0,0,false,-1e9); dive.face(pose_.look.z*-1); feet_=false;
+    }
+    /// To a place of the city: led along its ways from wherever the eye is; from afar a flight first. fly false: there at once.
+    bool moor(int body, int stop, bool fly) {
+        if (!skytown || body!=skytown->body() || aged>=0) return false; stop=std::clamp(stop,0,int(skytown::kStops)-1); dirty=true;
+        const double R=space.bodies[std::size_t(body)].radius; const Vec to=skytown->out(skytown::Ride::place(stop)), look=skytown->turn(skytown::Ride::sight(stop));
+        if (!fly) { go(body,Spot{normalize(to),1e4,0,1.4},false); const double r=length(to); dive.start(body,to*(1/r),r-R,0,0,false,-1e9); dive.face(look); dive.lead(r-R); tour_.quit(); quay_.on=false; feet_=false; return true; }
+        if (dive.on() || inTown(body,6000)) { if (!dive.on()) board(false); quay_.on=false; tour_.start(skytown->in(dive.eye(R)),skytown->turned(dive.axes().back*-1),stop); dive.lead(dive.height()); return true; }
+        // The flight ends where the way begins, over the clouds, with the whole string in the picture.
+        const Vec eye=skytown->out(skytown::Ride::place(skytown::Out)), up=normalize(eye), ahead=skytown->turn(skytown::Ride::sight(skytown::Out)), flat=normalize(ahead-up*dot(ahead,up)), east=normalize(cross(Vec{0,1,0},up)), north=cross(up,east);
+        const double tilt=1.42, far=worlds.reach(body,length(eye)-R-giant->level(body,up),tilt), a=std::atan2(far*std::sin(tilt),R); go(body,Spot{normalize(up*std::cos(a)+flat*std::sin(a)),far,std::atan2(dot(flat,east),dot(flat,north)),tilt},true); quay_={true,body,stop}; return true;
+    }
+    void wander(double dt) {
+        const int i=dive.body(); const double R=space.bodies[std::size_t(i)].radius;
+        if (tour_.on() && (!dive.led() || dive.pushed())) tour_.quit();
+        if (tour_.on()) { tour_.step(std::min(dt,.1)); const Vec e=skytown->out(tour_.eye()); const double r=length(e); dive.place(e*(1/r),r-R); dive.face(skytown->turn(tour_.look())); dive.lead(r-R); }
+        else if (!dive.led()) {
+            const Vec was=dive.eye(R); skytown::V from=skytown->in(was); dive.beside(std::max(skytown->gap(was),.3));
+            feet_=dive.rises()==0 && from.z-skytown::floorUnder(from)<skytown::kEye+(feet_ ? .9 : .4);
+            dive.step(std::min(dt,.1),R,[&](Vec d) { const double r=R+dive.height(); const double f=skytown::floorUnder(skytown->in(d*r)); return f<-1e8 ? -1e9 : length(skytown->out({0,0,f}))-R; },
+                [&](Vec p) { skytown::V q=skytown->in(p); if (feet_) q=skytown::stride(from,q); q=skytown::clear(q); from=q; return skytown->out(q); });
+            if (feet_) { skytown::V q=skytown->in(dive.eye(R)); const double f=skytown::floorUnder({q.x,q.y,q.z+.3}); if (f>-1e8) { q.z+=(f+skytown::kEye-q.z)*(1-std::exp(-dt*9)); const Vec e=skytown->out(q); const double r=length(e); dive.place(e*(1/r),r-R); } }
+        }
+        const auto t=dive.axes(); pose_={i,dive.eye(R),{t.right,t.up,t.back}}; if (tour_.on() || dive.swimming() || dive.pushed()) dirty=true;
+        if (dive.arrived() && after_.what) { const After q=after_; hold(); if (q.what==1) course.rise(); else course.fly(worlds,q.body,q.spot); course.step(worlds,0); return; }
+        if (!tour_.on() && skytown->away(pose_.eye)>9000) { hold(); course.step(worlds,0); }
+    }
+    /// The flight to the city has come to its end: from there on it is led.
+    void berth() { if (!quay_.on) return; if (course.flying() || course.body()!=quay_.body || course.moving() || pose_.body!=quay_.body) { dirty=true; return; } const Berth b=quay_; quay_.on=false; moor(b.body,b.stop,true); }
     Swarm::Found circling(double x, double y, double far) const {
         const std::size_t b=std::size_t(hostOf(course.body())); if (!swarm || b>=views.size() || !shows(*swarm,int(b)) || submerged || open_<.3) return {};
         return swarm->pick(views[b].frame,x,y,far);
@@ -1345,6 +1382,7 @@ public:
         if (foot.on()) { if (f<=0) return; hold(); }
         // Low over water and in it the free camera has the wheel both ways: a step along the gaze, through the surface, and nothing turns the eyes.
         // Higher, and over land, back to the camera that circles. It wants ground in the picture: with a level look that waits until there is room.
+        if (inTown(pose_.body,dive.on() ? 1e4 : 3000)) { if (loose()) dive.wheel(f,aim(x,y)); return; }      // round the city a step along the look, both ways
         if (dive.on()) {
             const bool deep=undersea && !dive.dry() && dive.bed()<Dive::kShallow, low=dive.height()<kLeave || (dive.pitch()>-.15 && dive.height()<kLeave*10);
             // Along the look through the pointer, so what is under it stays there.
@@ -1535,7 +1573,7 @@ public:
         gap={}; const Door d=door(*m); go(body,Spot{planet::normalize(d.up+d.across*(16/space.bodies[std::size_t(body)].radius)),80,0,.75},true); entry={true,body,stop,0}; return true;
     }
     /// Out at once: the room fades while the camera outside goes on.
-    void quit() { entry.on=false; if (way.on()) { veil_=InsideLayer::cover(way); way.leave(); dirty=true; } dock_.on=false; if (deck_.on()) { deck_.leave(); lastBody=-1; dirty=true; } down_.on=false; if (ice_.on()) { ice_.leave(); lastBody=-1; dirty=true; } dig_.on=false; if (inCave()) { cave_->leave(); lastBody=-1; dirty=true; } }
+    void quit() { quay_.on=false; tour_.quit(); entry.on=false; if (way.on()) { veil_=InsideLayer::cover(way); way.leave(); dirty=true; } dock_.on=false; if (deck_.on()) { deck_.leave(); lastBody=-1; dirty=true; } down_.on=false; if (ice_.on()) { ice_.leave(); lastBody=-1; dirty=true; } dig_.on=false; if (inCave()) { cave_->leave(); lastBody=-1; dirty=true; } }
     View inView() {
         const Door d=door(way.at()); const Axes a=space.axes(moonOf,jd); const auto t=way.axes(); const Vec e=way.eye(); const double R=space.bodies[std::size_t(moonOf)].radius+brim(moonOf,d);
         const auto own=[&](Vec v) { return d.along*v.x+d.up*v.y+d.across*v.z; }; const Vec at=d.up*(R+(rise_>0 && e.y<=0 ? 12 : std::max(e.y,.5)))+d.along*e.x+d.across*e.z;
@@ -1997,7 +2035,7 @@ public:
         const double wall=emscripten_get_now()/1000, fell=clampd(wall-wall_,dt,1); wall_=wall;
         if (fall.on() && (fall.body()!=course.body() || !fall.step(fell))) { fall.leave(); course.start(worlds,course.body()); course.step(worlds,0); }
         if (foot.on()) stride(dt);
-        if (dive.on()) soar(dt);
+        berth(); if (dive.on()) soar(dt);
         // A place among the blocks: its camera rides with them as soon as it has arrived.
         berth_=!raft.on() && pose_.body>=0 && std::size_t(pose_.body)<space.bodies.size() && space.bodies[std::size_t(pose_.body)].stands && !course.flying() && !course.moving() ? berth_+dt : 0; if (berth_>.3) board(gazeAt(0,0),true);
         if (raft.on()) float_(dt); else repay();
@@ -2858,6 +2896,13 @@ EMSCRIPTEN_KEEPALIVE const double* world_surge(int body, double metres, double s
 /// so many seconds more. Null: this body has none.
 EMSCRIPTEN_KEEPALIVE const double* world_spires(int body, double skip) {
     static double s[3]; auto* l=app->spires; if (!l || l->body()!=body) return nullptr; if (skip>0) l->skip(std::min(skip,120.)); s[0]=l->out(); s[1]=l->drawn(); s[2]=l->took(); return s;
+}
+/// The city in the clouds of a giant (SkytownPlan.h): to one of its places; fly 0: there at once. 0 where there is none.
+EMSCRIPTEN_KEEPALIVE int world_skytown(int body, int stop, int fly) { return app->moor(body,stop,fly!=0); }
+/// Where one is there: 1 near it (2: on the way to it), the place the camera is led to (-1: none), 1 on foot, metres over the floor, place in the axes of the city, the share of it that is ready.
+EMSCRIPTEN_KEEPALIVE const double* world_town() {
+    static double s[8]; std::fill(s,s+8,0.); if (app->quay_.on) { s[0]=2; s[1]=app->quay_.stop; return s; } if (!app->inTown(app->pose_.body,9000)) return s;
+    const auto e=app->skytown->in(app->pose_.eye); const double v[]={1,app->tour_.on() ? double(app->tour_.stop()) : -1.,app->feet_ && app->dive.on() ? 1. : 0.,e.z-genesis::world::skytown::floorUnder(e),e.x,e.y,e.z,app->skytown->ready()}; std::copy(std::begin(v),std::end(v),s); return s;
 }
 /// The caves under those towers: to a stop there, 0: out, 1: the great hall, 2: the nest. 0 where there are none.
 EMSCRIPTEN_KEEPALIVE int world_caves(int body, int stop) { return app->delve(body,stop); }
