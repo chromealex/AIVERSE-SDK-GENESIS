@@ -121,6 +121,10 @@ struct Input {
     // youngWaterLoss: take the water lost in the young star's bright phase out of the oceans
     // (early(); off by default: always reported as youngRunawayMyr, youngWaterLossOceans).
     bool youngWaterLoss=false;
+    // inventoryNow: waterOceans and volatilesPermille are what the planet has today, not what it was born with, and
+    // all the water there is, whatever the density says (without it a planet too light for rock gets the water that
+    // makes it so light). No more of either than such a body can hold is taken: holds().
+    bool inventoryNow=false;
     // lifeless: the same planet had life never started (ExoplanetLifeless.h): no
     // photosynthesis, no biogenic methane, and rock weathering without roots,
     // soils and microbes at `bareWeathering` of its rate with them (Berner &
@@ -156,8 +160,9 @@ struct Input {
     // Air dissolved in a global magma ocean per unit in the air: escape reaches
     // only the air, the melt gives back what is lost (Nguyen et al. 2026).
     double meltShield=400;
-    double keptShare=unknown;           // calibration only
-    double cloudCover=unknown;          // calibration only: overcast share of a wet planet (Earth ~0.49): impose the kept share of the air
+    double keptShare=unknown;           // calibration only: impose the kept share of the air
+    double cloudCover=unknown;          // overcast share of a planet with an ocean (Earth ~0.49), posed: a drier one keeps less of it
+    double volcanism=unknown;           // posed: outgassing against what the mass and the age give (1)
     // Published one-sigma errors by request key (starTemperatureK, massEarth...):
     // the `uncertainty` option samples them (ExoplanetUncertainty.h). The model
     // itself reads only the values above.
@@ -260,6 +265,7 @@ using dmath::log;
 using dmath::pow;
 inline constexpr double sigma=5.670374419e-8, solarK=5772, earthFlux=1361, pi=3.14159265358979323846;
 inline constexpr double earthPa=101325, earthCo2Pa=420e-6*101325, earthAgeGyr=4.57;
+inline constexpr double earthKg=5.972e24, oceanKg=1.39e21, iceSafeK=170;      // colder than the snow line of a young disc ice does not leave (Hayashi 1981, PThPS 70, 35)
 inline constexpr double c2=0.014387769;           // second radiation constant, m K
 inline constexpr double lifeFromGyr=0.7, oxygenicFromGyr=1.5;   // Dodd et al. 2017; Planavsky et al. 2014
 inline double clampd(double x,double lo,double hi) { return std::min(std::max(x,lo),hi); }
@@ -798,7 +804,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // without iron is too small (ExoplanetInterior.h); half at most, as in the ices
     // a planet can gather. A radius over 30 % above rock is a hydrogen envelope.
     const double excess=radius/rock-1;
-    const double waterFraction=q.add("waterMassPermille",1000*std::min(interior::neededWater(mass,radius),0.5),Source::derived,"permille");
+    const double lightness=q.add("waterMassPermille",1000*std::min(interior::neededWater(mass,radius),0.5),Source::derived,"permille");
+    const double waterFraction=in.inventoryNow && known(in.waterOceans) ? 0 : lightness;       // what of it is taken for water
     const double waterAllowed=q.add("waterMassAllowedPermille",1000*std::min(interior::shareAt(mass,radius,interior::earthIron),0.5),Source::derived,"permille");
     const bool envelope=excess>0.30 && !hycean;
     p.surface=envelope ? "envelope" : hycean ? "hycean" : waterFraction>2 ? "water-world" : "rocky";
@@ -806,6 +813,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         "The spectra also fit a gas-rich envelope with no surface (the default reply).");
     if (envelope) notes.push_back("The radius is "+fmt("%.0f",excess*100)+
         " % above an Earth-like rock of this mass: a hydrogen-helium envelope, no solid or liquid surface to live on.");
+    else if (lightness>2 && waterFraction==0) notes.push_back("The radius is "+fmt("%.0f",excess*100)+" % above an Earth-like rock, which usually means much water. Here the water is given, so the planet is taken for a light dry rock where it is little.");
     else if (waterFraction>2) notes.push_back("The radius is "+fmt("%.0f",excess*100)+
         " % above an Earth-like rock: about "+fmt("%.0f",waterFraction/10)+" % water by mass, a global ocean over high-pressure ice.");
     else if (waterAllowed>2 && !hycean) notes.push_back("The radius is "+fmt("%.1f",excess*100)+" % above an Earth-like rock: "+fmt("%.2g",waterAllowed/10)+
@@ -870,7 +878,19 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     const bool magma=meltK>=solidusK;
     q.add("magmaOcean",magma,Source::derived,"");
     const double shield=magma ? 1+in.meltShield : 1;
-    const double kept=in.retained ? 1 : known(in.keptShare) ? in.keptShare : keep(shield*shore/1000)/keep(in.shorelineScale);
+    double kept=in.retained ? 1 : known(in.keptShare) ? in.keptShare : keep(shield*shore/1000)/keep(in.shorelineScale);
+    // What a body can have today: of the air a hundred times the Earth's share, as much as the shoreline leaves; the water
+    // that escape leaves of a thousand oceans, where ice is safe from the star all of it, never more than half of its mass
+    // (as in the ices a planet can gather). Next to nothing counts as nothing.
+    double heldAir=1e5, heldWater=1000;
+    if (in.inventoryNow) {
+        const double teq=std::sqrt(std::sqrt(flux*earthFlux*0.7/(4*sigma))), index=xuv*radius*radius*radius/(mass*mass);
+        heldAir*=std::min(1.0,kept); if (heldAir<10) heldAir=0;
+        if (teq>=iceSafeK && !in.retained) heldWater*=exp(std::min(0.0,-0.4*(index-1)));
+        heldWater=std::min(heldWater,0.5*mass*earthKg/oceanKg); if (heldWater<1e-6) heldWater=0;
+        kept=1;
+        q.add("volatilesHeldPermille",heldAir,Source::derived,"permille"); q.add("waterHeldOceans",heldWater,Source::derived,"oceans");
+    }
     if (in.retained && known(in.pressurePa) && !hycean) notes.push_back("The surface pressure is given ("+fmt("%.3g",in.pressurePa)+
         " Pa), so assuming that the air was retained changes nothing in it. Leave the pressure out to try that.");
     if (magma && !in.retained) notes.push_back("Hot enough for a global magma ocean ("+fmt("%.0f",meltK)+" K with the heat spread round the planet): "
@@ -902,12 +922,12 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // of its water. Never more than the planet started with.
     const double w0=known(in.waterOceans) ? in.waterOceans : 1;
     const double lossIndex=xuv*radius*radius*radius/(mass*mass);
-    double water=in.retained ? w0 : w0*exp(std::min(0.0,-0.4*(lossIndex-1)));
+    double water=in.retained ? w0 : in.inventoryNow ? std::min(w0,heldWater) : w0*exp(std::min(0.0,-0.4*(lossIndex-1)));
     // The star's bright youth (early() above): water lost while the planet sat above the runaway
     // edge. Reported always; with youngWaterLoss the planet keeps the lower of the two estimates
     // (they count the same early XUV).
     Early young;
-    if (!in.retained && !envelope) {
+    if (!in.retained && !in.inventoryNow && !envelope) {
         young=early(mstar,now,lumNow,a,e,mass,radius,track,age);
         if (young.runawayMyr>0 && !young.still) {
             q.add("youngRunawayMyr",young.runawayMyr,Source::derived,"Myr");
@@ -930,15 +950,19 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
 
     // ---- atmosphere ----------------------------------------------------------
     // Inventory per unit mass like Earth's: column ~ M / R^2, pressure ~ g^2.
-    const double volatiles=known(in.volatilesPermille) ? in.volatilesPermille/1000 : 1;
+    const double volatiles=std::min(known(in.volatilesPermille) ? in.volatilesPermille : 1000,in.inventoryNow ? heldAir : 1e9)/1000;
     const double background=earthPa*(1-420e-6)*g*g*volatiles*kept;
     const bool fixedAlbedo=known(in.bondAlbedo);
     // Water on the surface, 0..1 (1 = Earth's or more).
-    double ocean=known(in.oceanPermille) ? in.oceanPermille/1000 : 1-exp(-1.238*water*g);
+    // Of a small body the same water covers more, and its hollows are not deeper for ever.
+    double ocean=known(in.oceanPermille) ? in.oceanPermille/1000 : 1-exp(-1.238*water*(in.inventoryNow ? std::max(g,0.35)/(radius*radius) : g));
     if (envelope) ocean=0;
     const double wetMax=std::sqrt(clampd(ocean/0.71,0,1));
-    const double outgassing=mass*pow(age/earthAgeGyr,-0.5);   // radiogenic heat fades
+    const double fire=known(in.volcanism) ? q.add("volcanismEarth",in.volcanism,Source::assumed,"x") : 1;
+    const double outgassing=mass*pow(age/earthAgeGyr,-0.5)*fire;   // radiogenic heat fades
     const double carbonMax=90e5*g*g*volatiles*kept;           // Earth's crustal carbon as CO2, ~90 bar
+    // Where nothing weathers the rock that carbon is in the air, unless the air is given as it is today: then no more than half as much again.
+    const double carbonLoose=in.inventoryNow ? std::min(carbonMax,0.5*background) : carbonMax;
     const double iceGain=iceAlbedo(red/1000);
     const double ch4=methanePpm*1e-6*(background+earthCo2Pa)+
                      (known(in.methanePpm) ? clampd(in.methanePpm*1e-6,0,0.999)*(known(in.pressurePa) ? in.pressurePa : background+earthCo2Pa) : 0);
@@ -1069,7 +1093,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         regime="runaway";
         // The ocean boils off, hydrogen escapes, carbon stays in the air (Venus).
         ocean=0;
-        co2=known(in.carbonDioxidePpm) ? co2 : carbonMax;
+        co2=known(in.carbonDioxidePpm) ? co2 : wetPlanet ? carbonMax : carbonLoose;      // the steam of a sea bakes the carbon out of the rock
         pressure=known(in.pressurePa) ? in.pressurePa : background+co2;
         bg=std::max(pressure-co2-ch4,0.0);
         wet=0;
@@ -1101,8 +1125,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
         // ramp between them (0.3-0.6 Earth masses) is an assumption.
         // Without water nothing weathered it in the first place: all of it.
         const double recycling=clampd((mass-0.3)/0.3,0,1);
-        const double degassed=recycling*50e5*2*std::sqrt(earthAgeGyr*age)*g*g*volatiles*kept;
-        const double frozen=std::max(carbonMax/(1+99*clampd(water/0.01,0,1)),std::min(degassed,carbonMax));
+        const double degassed=recycling*50e5*2*std::sqrt(earthAgeGyr*age)*g*g*volatiles*kept*fire;
+        const double frozen=std::min(carbonLoose,std::max(carbonMax/(1+99*clampd(water/0.01,0,1)),std::min(degassed,carbonMax)));
         const double cap=std::min(carbonMax,8e5);   // ~8 bar: beyond it CO2 condenses (max greenhouse)
         auto wetAt=[&](double c) { return background+c>waterTriplePa ? wetMax : 0; };
         const double rooted=in.lifeless ? in.bareWeathering : 1;
@@ -1196,7 +1220,7 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
     // Above the runaway edge the sea is steam and its hydrogen leaves: from the
     // age the planet crossed the edge (from the start where it always was above it)
     // the escape of early() runs on. Vapour measured in the air says what is left.
-    if (runaway && !envelope && !in.retained && !magma) {
+    if (runaway && !envelope && !in.retained && !in.inventoryNow && !magma) {
         double left=water;
         if (known(in.waterVapourPpm)) {
             const double rm=radius*6.371e6, xc=pressure>0 ? clampd(co2/pressure,0,1) : 0;
@@ -1527,7 +1551,8 @@ inline Planet derive(const Input& measured,double methanePpm,double oxygenGuess=
                                      fmt("%.2f",g)+" g.",{ref::zeng16,ref::agol21}});
     {
         std::vector<const char*> s{ref::zahnle17,ref::ribas05,ref::jackson12};
-        std::string t=in.retained ? "Assumed to have kept an Earth-like inventory of air (what-if): "+fmt("%.0f",pressure)+" Pa." :
+        std::string t=in.inventoryNow ? "The air is given as it is today: "+fmt("%.0f",pressure)+" Pa, no more than the planet can hold." :
+                      in.retained ? "Assumed to have kept an Earth-like inventory of air (what-if): "+fmt("%.0f",pressure)+" Pa." :
             "The star's lifetime X-ray and ultraviolet dose is "+fmt("%.3g",xuv)+" times Earth's; against escape velocity "+fmt("%.1f",11.186*std::sqrt(mass/radius))+
             " km/s that keeps "+fmt("%.0f",100*kept)+" % of an Earth-like air (shoreline index "+fmt("%.2f",shore/1000)+", Earth "+fmt("%.1f",in.shorelineScale)+"). Surface pressure "+
             fmt("%.0f",pressure)+" Pa.";

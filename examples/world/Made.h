@@ -30,6 +30,8 @@ inline bool read(const planet::Json& j, B::Input& in) {
 inline std::vector<const char*> names(const B::Species& s) {
     using W=B::Way; using P=C::Plan; using H=C::Horn; const auto& g=s.genome; std::vector<const char*> n; const auto say=[&](bool is, const char* w) { if (is) n.push_back(w); };
     using K=B::Kin; const std::vector<std::vector<const char*>> like{{"Страхозуб","Двуногий ловец"},{"Башнешей","Высокошей"},{"Воротничник","Трирог"},{"Булавохвост","Панцирник"},{"Гребнелёт","Пальцекрыл"}}; if (s.kin!=K::none) { n=like[std::size_t(s.kin)-1]; if (g.seed/7%2) std::swap(n[0],n[1]); return n; }
+    if (g.guise && g.plan==P::home) return {"Дерево-гнездовье"};
+    if (g.guise) return {std::array{"Листвяк-фонарщик","Листвяк-собиратель","Старейшина листвяков","Маленький листвяк"}[std::size_t(g.guise-1)%4]};
     if (g.plan==P::upright) return {g.gravity<6 ? "Верховники" : "Шелохи"};
     if (g.plan==P::home) return {"Дом-дерево"};
     if (g.plan==P::floater) return {"Небесный кит","Пузырник","Облачник"};
@@ -53,6 +55,12 @@ inline const char* reason(const B::Species& s, const B::Input& in) {
         case B::Kin::membrane: return "Похож на птерозавров: крыло из кожи натянуто на один длинный палец. Размах посчитан по тяжести и атмосфере.";
         case B::Kin::none: break;
     }
+    if (s.genome.guise) { if (s.way==W::home) return "Дом листвяков: под ветвями раскидистого дерева на толстых верёвках висят плетёные гнёзда. На ветру они качаются, но не ломаются, а хищнику до них не достать.";
+        switch (s.genome.guise) {
+            case 1: return "Ходит по лесу в сумерках и носит фонарь на шесте. Большие уши похожи на листья: ими он слушает лес и прячется в зелени.";
+            case 2: return "Собирает ягоды, семена и травы и носит их домой в корзине. Рост небольшой, поэтому еды ему хватает и под деревьями.";
+            case 3: return "Самый старый в роду: шерсть у него поседела. Помнит, где растёт еда и куда уходить от непогоды.";
+            default: return "Детёныш листвяков. Голова у него кажется большой, потому что тело ещё не выросло."; } }
     switch (s.way) {
         case W::folk: return "Лесной народ. Верхними руками лазают, нижними работают, а по длинной шерсти стекает дождь.";
         case W::home: return "Дерево-великан: в кроне настилы, плетёные хижины и лестницы лесного народа. Тяжесть мала, поэтому ствол вырос таким высоким.";
