@@ -1,10 +1,10 @@
-// Stills of the ridger (RidgerLayer.h) over the real dunes of its planet, on a headless GLES 3 context: the ground is a plain mesh of the heights, lit in the air of the
+// Stills of the sandworm (SandWormLayer.h) over the real dunes of its planet, on a headless GLES 3 context: the ground is a plain mesh of the heights, lit in the air of the
 // planet, with one map for the sun's shadow. Not the shaders of the ground of the viewer.
-//   genesis_ridger_stills examples/site/films/systems.json OUT.jpg SECONDS [DISTANCE TILT HEADING SUN_HEIGHT SUN_SIDE WIDTH HEIGHT]
-// SECONDS: since it began to come out at the leap nearer to the eye. The camera looks at the middle of the ring as the page does. In the environment: PLACE=n; AIM="x,y,up"
+//   genesis_sandworm_stills examples/site/films/systems.json OUT.jpg SECONDS [DISTANCE TILT HEADING SUN_HEIGHT SUN_SIDE WIDTH HEIGHT]
+// SECONDS: since it began to come out at the leap nearer to the eye. The camera looks at the middle of the ring; the page looks at the top of the leap, AIM="4,-379,0" 330 81 -63. In the environment: PLACE=n; AIM="x,y,up"
 // metres east, north and up from the middle to look at instead; PHONE=1; FOV=radians; NONE=1 without the layer; TIME=1 what the layer costs without the ground, for the numbers only: the picture then lies on a flat floor.
 #include "../planet/Imagine.h"
-#include "RidgerLayer.h"
+#include "SandWormLayer.h"
 #include <EGL/egl.h>
 #include <chrono>
 #include <cstdio>
@@ -48,20 +48,20 @@ void main(){ vec3 c=vec3(0.); vec2 e=.5/vec2(textureSize(tex0,0)); for(int i=0;i
 )";
 
 int main(int argc, char** argv) {
-    if (argc<4) { std::fprintf(stderr,"genesis_ridger_stills systems.json OUT.jpg SECONDS [DISTANCE TILT HEADING SUN_HEIGHT SUN_SIDE WIDTH HEIGHT]\n"); return 2; }
+    if (argc<4) { std::fprintf(stderr,"genesis_sandworm_stills systems.json OUT.jpg SECONDS [DISTANCE TILT HEADING SUN_HEIGHT SUN_SIDE WIDTH HEIGHT]\n"); return 2; }
     const auto env=[](const char* n, double other) { const char* e=std::getenv(n); return e ? std::atof(e) : other; }; const auto arg=[&](int i, double other) { return argc>i ? std::atof(argv[i]) : other; };
     std::ifstream in(argv[1]); const std::string told{std::istreambuf_iterator<char>(in),{}}; const auto object=[&](std::size_t from) { std::size_t to=from; for (int d=0;to<told.size();++to) { d+=(told[to]=='{')-(told[to]=='}'); if (!d) break; } return told.substr(from,to-from+1); };
     std::string body; for (auto at=told.find("\"numbers\"",told.find("film-canopus"));at!=std::string::npos;at=told.find("\"numbers\"",at+9)) if (const auto one=object(told.find('{',at)); one.find("sandSea")!=std::string::npos) body=one;
-    const std::string spots=object(told.find('{',told.find("\"ridger\""))); const gp::Json list(spots); std::vector<std::array<double,2>> places; for (int i=0;list.has("places."+std::to_string(i)+".0");++i) places.push_back({list.number("places."+std::to_string(i)+".0"),list.number("places."+std::to_string(i)+".1")});
+    const std::string spots=object(told.find('{',told.find("\"sandworm\""))); const gp::Json list(spots); std::vector<std::array<double,2>> places; for (int i=0;list.has("places."+std::to_string(i)+".0");++i) places.push_back({list.number("places."+std::to_string(i)+".0"),list.number("places."+std::to_string(i)+".1")});
     std::swap(places[0],places[std::size_t(env("PLACE",0))]);
     const auto o=gp::imagine(body,1024); const auto surface=gp::open({o.globe,o.width,o.width/2,o.relief.data(),{o.width/2,o.width/4,nullptr,o.life},{o.width/2,o.width/4,nullptr,o.ground},{},{}}); const double R=surface->radius(), rad=gp::kPi/180;
     if (!context()) { std::fprintf(stderr,"no GLES 3 context\n"); return 77; }
 
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3); const bool phone=std::getenv("PHONE"); gw::Frame f; f.body=3; f.width=int(arg(9,1280)); f.height=int(arg(10,720)); const int W=f.width*(phone ? 1 : 2), H=f.height*(phone ? 1 : 2);
     // The camera of the page: so far from the middle of the ring, tilted from the upright, looking along the heading.
-    const Vec mid=gp::direction(places[0][0],places[0][1]), E=gp::Ridger::east(mid), N=gp::cross(mid,E); const double far=arg(4,520), tilt=arg(5,80)*rad, heading=arg(6,0)*rad; double ax=0, ay=0, az=0; if (const char* a=std::getenv("AIM")) std::sscanf(a,"%lf,%lf,%lf",&ax,&ay,&az);
-    const Vec aim=mid*(R+surface->height(gp::Ridger::over(mid,R,{ax,ay}),4)+az)+E*ax+N*ay, along=E*std::sin(heading)+N*std::cos(heading); f.eye=aim+mid*(far*std::cos(tilt))-along*(far*std::sin(tilt));
-    const Vec up=gp::normalize(f.eye), east=gp::Ridger::east(up), north=gp::cross(up,east), look=gp::normalize(aim-f.eye); double floor=surface->height(up,.5); const double least=R+floor+2; if (gp::length(f.eye)<least) f.eye=up*least;
+    const Vec mid=gp::direction(places[0][0],places[0][1]), E=gp::SandWorm::east(mid), N=gp::cross(mid,E); const double far=arg(4,520), tilt=arg(5,80)*rad, heading=arg(6,0)*rad; double ax=0, ay=0, az=0; if (const char* a=std::getenv("AIM")) std::sscanf(a,"%lf,%lf,%lf",&ax,&ay,&az);
+    const Vec aim=mid*(R+surface->height(gp::SandWorm::over(mid,R,{ax,ay}),4)+az)+E*ax+N*ay, along=E*std::sin(heading)+N*std::cos(heading); f.eye=aim+mid*(far*std::cos(tilt))-along*(far*std::sin(tilt));
+    const Vec up=gp::normalize(f.eye), east=gp::SandWorm::east(up), north=gp::cross(up,east), look=gp::normalize(aim-f.eye); double floor=surface->height(up,.5); const double least=R+floor+2; if (gp::length(f.eye)<least) f.eye=up*least;
     f.altitude=gp::length(f.eye)-R-floor; f.radius=R; f.pixels=1e6; f.unit=std::max(1.,f.altitude/50); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.; const double pitch=std::asin(gp::dot(look,up)), turned=std::atan2(gp::dot(look,east),gp::dot(look,north));
     f.camera.setPose({0,0,0},aiverse::render::quat::axisAngle({0,1,0},float(-turned))*aiverse::render::quat::axisAngle({1,0,0},float(pitch))); f.camera.fovY=float(env("FOV",.62)); f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     const double high=arg(7,22)*rad, side=heading+arg(8,75)*rad; f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(side)+north*std::cos(side))*std::cos(high));
@@ -87,9 +87,9 @@ int main(int argc, char** argv) {
     const auto dunes=[&](gfx::PipelineHandle p, const aiverse::render::mat4& m, bool sunward) { struct { aiverse::render::mat4 clip; float how[4]; } u{m,{float(f.unit),sunward ? 1.f : 0.f,0,0}}; dev->setPipeline(p); if (p.id==drawn.id) { sun(); sheets.bind(*dev,1); } dev->setUniforms(0,&u,sizeof u); dev->setVertexBuffer(vb); dev->setIndexBuffer(ib); dev->drawIndexed(std::uint32_t(index.size())); };
     gw::Program sky, film; if (!drawn.valid() || !sheet.valid() || !cast.valid() || !sky.init(*dev,"sky",{gw::airGlsl(1)+kSkyFs,4,3}) || !film.init(*dev,"film",{kFilm,1,1,{gfx::PixelFormat::RGBA8}})) { std::fprintf(stderr,"%s\n",std::string(dev->lastError()).c_str()); return 1; }
 
-    const float sand[3]={std::getenv("GREEN") ? .0f : .54f,.375f,.205f}; double asked=0; bool quick=false; gw::RidgerLayer layer(sun,[&](int) { return &sheets; },[&](int, Vec d) { ++asked; return quick ? 400. : surface->height(d,2.5); },phone); layer.set(3,R,places,sand); layer.init(*dev);
+    const float sand[3]={std::getenv("GREEN") ? .0f : .54f,.375f,.205f}; double asked=0; bool quick=false; gw::SandWormLayer layer(sun,[&](int) { return &sheets; },[&](int, Vec d) { ++asked; return quick ? 400. : surface->height(d,2.5); },phone); layer.set(3,R,places,sand); layer.init(*dev);
     // From the south the nearer leap is the one at three quarters of the lap: this many seconds after it began.
-    const gp::Ridger way; layer.run((way.leap(1)-gp::Ridger::gate())/gp::Ridger::kSpeed+std::atof(argv[3])+way.lap()/gp::Ridger::kSpeed);
+    const gp::SandWorm way; layer.run((way.leap(1)-gp::SandWorm::gate())/gp::SandWorm::kSpeed+std::atof(argv[3])+way.lap()/gp::SandWorm::kSpeed);
     const int hw=(W+1)/2, hh=(H+1)/2; const auto color=gw::target(*dev,W,H,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot"); const auto z=depth(W,H); const int w0=f.width, h0=f.height; f.width=W; f.height=H;
     f.groundDepth=depth(hw,hh); f.groundSheet=gw::target(*dev,hw,hh,gfx::PixelFormat::RGBA16F,false,"sheet"); f.groundMarks=gw::target(*dev,hw,hh,gfx::PixelFormat::RGBA8,false,"marks"); const bool none=std::getenv("NONE");
     { gfx::RenderTargetPassDesc g; g.colorCount=2; g.colors[0].texture=f.groundSheet; g.colors[1].texture=f.groundMarks; g.depth.texture=f.groundDepth; dev->beginRenderTargets(g); dunes(sheet,clip,false); dev->endPass(); }
