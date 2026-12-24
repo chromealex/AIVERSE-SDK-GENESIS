@@ -173,6 +173,7 @@ class World {
     Floes* floes=nullptr; Pack* pack=nullptr;
     Sea* sea=nullptr; bool waved=false; int seaOf=-1;
     std::set<int> bygone_;                      // bodies whose animals belong to another age
+    Trample trample;      // what the herd has laid down; grass and forest ask it
     Herd* herd=nullptr; Stroll stroll; FaunaLayer* fauna=nullptr; Grass* grass=nullptr; Moss* moss=nullptr; Fallen* fallen=nullptr;
     std::vector<Name> labels;
     std::vector<Extra> extra;
@@ -907,12 +908,14 @@ public:
         auto a=std::make_unique<Herd>(Herd::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(herd->body())].air.bind(g,n); },lean},
             [this] { bindSun(renderer); },pagedShadowGlsl(),[this](int body, Vec dir, double& out) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,out); });
         if (herd=a.get(); !add(std::move(a))) herd=nullptr;
+        if (herd) { herd->trample=&trample; if (forest) forest->trample=&trample; }
         if (herd) herd->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto w=std::make_unique<FaunaLayer>();
         if (fauna=w.get(); !add(std::move(w))) fauna=nullptr;
         auto g=std::make_unique<Grass>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(grass->body())].air.bind(g,n); }},[this] { bindSun(renderer); },pagedShadowGlsl("#define SHADE_HARD\n"),[this](int body, Vec dir, bool drafts) { return ground.depth(body,dir,drafts); });
         if (grass=g.get(); !add(std::move(g))) grass=nullptr;
         if (cities && grass) grass->town(paving());
+        if (herd && grass) grass->trample=&trample;
         if (grass && lean) grass->quality(.4f,32,3.2f,5e4,.6f,8);
         auto pad=std::make_unique<Moss>(Grass::Air{CloudAir::kTextures,[](int n) { return airGlsl(n); },[this](gfx::Device& g, int n) { views[std::size_t(moss->body())].air.bind(g,n); }},[this] { bindSun(renderer); },pagedShadowGlsl("#define SHADE_HARD\n"),
             [this](int body, Vec dir, bool drafts) { return ground.depth(body,dir,drafts); },[this](int body) { const auto& n=macro.names(body); return (n[4]=="moss" ? Moss::Crust : 0)|(n[6]=="moss" ? Moss::Wood : 0); });
