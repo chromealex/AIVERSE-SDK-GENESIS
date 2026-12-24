@@ -1,6 +1,6 @@
 #pragma once
 // Places of the Death Star away from the way to the reactor: the detention block with its rubbish press, the chasm with a bridge and the column of the tractor beam,
-// two more hangars, the hall of the council. Each is a level of its own; a lift takes the camera from one to another, so that no level knows of the others.
+// the port's shaft; the two hangars of levels 3 and 4 are in Docks.h. Each is a level of its own; a lift takes the camera from one to another, so that no level knows of the others.
 // One text for the processor and the card, as DeckField.h: room() is metres to the nearest wall, less rather than more; below zero in it.
 //
 // Levels with a lift alone count from the middle of its cabin, x out of its door; hangars from their opening, x inwards. y up from the deck.
@@ -10,6 +10,7 @@
 #include "Core.h"
 #include "Command.h"
 #include "Gun.h"
+#include "Docks.h"
 
 namespace genesis::world::deck {
 GENESIS_LEVEL(Ward,kWardGlsl,
@@ -60,38 +61,6 @@ GENESIS_LEVEL(Well,kWellGlsl,
         return min(d,max(max(abs(p.z)-.72f,abs(p.y+.17f)-.17f),max(p.x-74.f,51.f-p.x))); }
     float room(vec3 p) {
         float d=cabin(p); if (p.x>1.3f && p.x<22.f) d=max(d,hall_(p,1.9f,21.6f)); if (p.x>19.f && p.x<34.f) d=max(d,chasm(p)); if (p.x>31.f && p.x<54.f) d=max(d,hall_(p,31.6f,55.f)); if (p.x>51.9f) d=max(d,beam(p)); return min(d,leaves(p)); }
-)
-
-GENESIS_LEVEL(Dock,kDockGlsl,
-    float rise(float y) { return 9.f+13.f*clamp(floor((y-2.5f)/13.f),0.f,2.f); }
-    float place(float x) { return 34.f+15.f*clamp(floor((x-26.5f)/15.f),0.f,12.f); }
-    // The shuttle: a white hull on two legs, a tall fin, two wings folded up. Nose to the opening.
-    float shuttle(vec3 p) {
-        float x=p.x-150.f; float y=p.y; float z=abs(p.z); float far=max(max(abs(x)-13.f,y-25.f),z-7.f); if (far>2.f) return far-.8f;
-        float w=2.1f-.16f*max(-x-3.f,0.f); float d=max(max(max(abs(x-.5f)-9.f,abs(y-4.3f)-(1.55f-.10f*max(-x-3.f,0.f))),z-w),(abs(y-4.3f)+z-2.9f)*.7071f)*.97f;      // hull
-        d=min(d,max(max(abs(x+10.f)-2.2f,abs(y-3.9f)-.95f),(z-1.5f-(x+10.f)*.18f))*.95f);                                                      // the head
-        d=min(d,max(max(z-.34f,5.f-y),max(y-23.5f,max(-(x+4.6f)+(y-5.f)*.43f,x-7.2f-(y-5.f)*.10f)*.9f))*.92f);                                            // the fin
-        float lean=(z-2.3f-(y-3.2f)*.155f)*.988f; d=min(d,max(max(abs(lean)-.30f,2.8f-y),max(y-19.5f,max(-(x+3.4f)+(y-3.f)*.30f,x-6.4f-(y-3.f)*.05f)*.95f))*.92f);          // a wing
-        d=min(d,max(max(abs(x-1.5f)-2.6f,abs(z-2.35f)-.45f),abs(y-3.4f)-.8f)); d=min(d,max(max(abs(x-1.5f)-.35f,abs(z-1.7f)-.3f),abs(y-1.4f)-1.5f)); return min(d,max(max(abs(x-1.5f)-1.6f,abs(z-1.7f)-.55f),abs(y-.12f)-.12f)); }
-    float dock(vec3 p) {
-        float z=abs(p.z); float d=hollow(p,1.5f,250.f,0.f,46.f,70.f); float ez=70.f-z; float ex=every(p.x-4.f,15.f);
-        d=min(d,max(abs(ex)-.9f,ez-1.8f-.10f*p.y)); d=min(d,max(abs(ex)-.6f,43.6f-p.y)); d=min(d,max(abs(abs(p.z)-24.f)-.9f,42.4f-p.y));
-        float e=p.y-15.1f-13.f*clamp(floor((p.y-14.9f)/13.f+.5f),0.f,2.f); d=min(d,max(max(18.f-p.x,p.x-238.f),min(max(ez-6.f,abs(e)-.25f),max(abs(ez-5.8f)-.05f,abs(e-1.3f)-.05f))));      // galleries along the ships
-        d=min(d,ship(vec3(p.x-place(p.x),p.y-rise(p.y),p.z-(p.z>0.f?56.f:-56.f)))); d=min(d,max(max(abs(p.x-place(p.x))-.45f,abs(p.y-rise(p.y))-.45f),57.4f-z));
-        d=min(d,shuttle(p)); d=min(d,block(p,244.f,251.f,18.f,25.f,-22.f,22.f)); d=min(d,max(248.6f-p.x,max(1.2f-min(4.5f-p.y,3.6f-z)-1.2f,max(p.y-5.8f,z-4.9f))));
-        return max(d,hollow(p,-12.f,6.f,0.f,40.f,46.f)); }
-    float room(vec3 p) { float d=cabin(vec3(266.f-p.x,p.y,-p.z)); if (p.x>247.f && p.x<265.f) d=max(d,passage(p,247.f,264.1f)); if (p.x<252.f) d=max(d,dock(p)); return min(d,leaves(vec3(266.f-p.x,p.y,-p.z))); }
-)
-
-GENESIS_LEVEL(Bay,kBayGlsl,
-    // The small hangar: one fighter on its cradle, with its hoses.
-    float bay(vec3 p) {
-        float z=abs(p.z); float d=hollow(p,1.5f,44.f,0.f,13.f,17.f); float ez=17.f-z; float ex=every(p.x-3.f,6.f); d=min(d,max(abs(ex)-.45f,ez-.7f-.09f*p.y)); d=min(d,max(abs(ex)-.3f,12.2f-p.y)); d=min(d,max(abs(z-8.f)-.4f,11.7f-p.y));
-        d=min(d,ship(vec3(p.x-24.f,p.y-4.7f,p.z))); d=min(d,max(max(abs(p.x-24.f)-1.1f,z-.9f),abs(p.y-1.4f)-1.45f)); d=min(d,max(max(abs(p.x-24.f)-2.6f,abs(z-3.1f)-.5f),abs(p.y-.2f)-.3f));
-        float hx=p.x-29.f; float r=sqrt(hx*hx+p.z*p.z); d=min(d,max(r-.55f,p.y-1.7f)); d=min(d,max(max(abs(p.x-27.f)-2.f,z-.10f),abs(p.y-1.25f)-.10f));
-        float i=floor(p.x/5.f); float fx=p.x-i*5.f; float fz=ez-1.f; float l=dLuck(int(i),p.z>0.f?1:0,31); float edge=max(min(min(fx,5.f-fx),min(fz,4.f-fz)),0.f)+.9f; if (fz<0.f || fz>4.f) edge=max(-fz,fz-4.f)+.9f; else if (l>.35f && i>1.5f && i<7.5f) edge=min(edge,max(max(abs(fx-2.5f)-.7f-.6f*l,abs(fz-2.f)-1.f),p.y-.9f-1.3f*l)); d=min(d,edge);
-        d=min(d,max(42.8f-p.x,max(1.2f-min(3.6f-p.y,2.4f-z)-1.2f,max(p.y-4.6f,z-3.4f)))); return max(d,hollow(p,-8.f,5.f,0.f,9.f,10.f)); }
-    float room(vec3 p) { float d=cabin(vec3(56.f-p.x,p.y,-p.z)); if (p.x>41.f && p.x<55.f) d=max(d,passage(p,41.5f,54.1f)); if (p.x<46.f) d=max(d,bay(p)); return min(d,leaves(vec3(56.f-p.x,p.y,-p.z))); }
 )
 
 /// The shaft under the exhaust port at the end of the narrow trench: two metres wide at its mouth, wider step by step, and then the tunnel of DeckField.h, whose frames
