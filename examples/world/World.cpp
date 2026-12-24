@@ -1971,7 +1971,8 @@ public:
         std::vector<Vec> to(n); int near=e.body; double best=1e300;
         for (std::size_t i=0;i<n;++i) {
             to[i]=e.at-space.from(e.body,int(i),jd); if ((raft.on() && space.bodies[i].stands) || (era.gone(int(i)) && int(i)!=e.body)) continue;       // one block among others; a body of another age
-            const double r=length(to[i])-space.bodies[i].radius; if (r<best) { best=r; near=int(i); }
+            const double r=length(to[i])-space.bodies[i].radius; if (r<0 && int(i)!=e.body && space.bodies[i].look==Body::Place) continue;      // inside a galaxy or a nebula one is with its star or hole, not put out of its ball
+            if (r<best) { best=r; near=int(i); }
         }
         const Axes own=space.axes(near,jd);
         const Vec dir=normalize(own.in(to[std::size_t(near)]));
