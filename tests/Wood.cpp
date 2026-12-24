@@ -62,6 +62,18 @@ int main() {
     const auto most=[&](Climate c) { const WoodKind* o=nullptr; double top=0; for (const auto& k:earth.kinds) if (const double s=earth.share(k,c);s>top) { top=s; o=&k; } return o ? o->model : std::string_view("none"); };
     check(most({3,.8})=="spruce" && most({15,.8})=="oak" && most({-5,.1})=="shrub","the Earth's trees follow the climate");
     for (const auto& k:earth.kinds) if (k.model=="oak" || k.model=="pine" || k.model=="spruce" || k.model=="birch") check(earth.share(k,{25.9,.19})<.01,"no tree of a temperate wood in the savanna of Amboseli",earth.share(k,{25.9,.19}));
+    {   // other worlds: a wood of their own, told by weight, warmth, rain and air; the Earth keeps its trees
+        const auto main=[](double high, const char* habit, const char* leaf, Realm r) { const Wood w=Wood::of(high,high*.36,habit,leaf,false,0,r); return w.kinds.empty() ? std::string("none") : std::string(w.kinds[0].model); };
+        const std::string jungle=main(30,"branched","broad",{1.1,27,2600,180000}), thin=main(30,"branched","broad",{.9,26,2600,101325}), light=main(60,"branched","broad",{.55,14,1300,90000}), heavy=main(6,"columnar","none",{1.9,12,700,150000,"succulent"}),
+            fronds=main(6,"rosette","frond",{1.9,27,1800,150000}), needles=main(44,"columnar","needle",{.85,14,4000,101325}), named=main(38,"branched","broad",{.8,26,2600,110000,"woody","woven"});
+        check(jungle=="terrace" && light=="cloudtree" && heavy=="column" && fronds=="frondtree" && needles=="redwood" && named=="woven","every world has a main tree of its own");
+        check(thin!=jungle && thin!="oak","thin wet air does not grow the storeys of a thick one");
+        for (const auto& r:{Realm{1.1,30.8,2600,180000},Realm{.9,30.8,2600,101325},Realm{.55,30.8,1300,90000},Realm{.85,30.8,4000,101325}}) for (const char* leaf:{"broad","needle"}) {
+            const Wood w=Wood::of(35,12,"branched",leaf,false,0,r); check(w.kinds.size()>=4 && w.kinds.size()<=9,"several storeys, few enough for the pictures",double(w.kinds.size()));
+            for (const auto& k:w.kinds) if (k.model=="spruce" || k.model=="birch" || k.model=="pine") check(w.share(k,{30.8,.7})<=0,"no tree of the cold at 30.8 degrees",w.share(k,{30.8,.7}));
+        }
+        const Wood at=Wood::of(24,15,"branched","broad",true,0,{1,15,900,101325}); for (const auto& k:at.kinds) check(!formed(k.model),"no invented tree on the Earth");
+    }
     {   // the bed of the sea and its volcanoes lie over the land; the trees must come through them
         auto land=std::make_unique<Ball>(); land->own=wood; const Seabed bed(std::make_unique<Volcanoes>(std::move(land),std::span<const Volcano>{}),Seabed::Model{});
         std::vector<std::uint8_t> out; growWood(bed,middle,out);

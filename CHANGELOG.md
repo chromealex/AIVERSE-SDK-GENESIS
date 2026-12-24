@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: every world has [a forest of its own](docs/world-viewer.md). Until now planets of other stars borrowed oaks, spruces and birches and had the Earth's green mixed into their leaves. Nine trees grown for them stand by gravity, warmth, rain and air: tiers with hanging boughs in thick wet air, flat roofs on board roots, giants with cushions of leaves where things weigh little, conifer giants, woven trunks on Pandora, ribbed columns and fronds under a double weight.
 - World viewer and site: a double star that shrinks on the slider of the age is seen to shrink: the camera stays where it is and comes up to what is left only then; before, it kept the disc as wide as it was. A white dwarf stays a small disc, a step to an event passes before the eyes.
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
 - World viewer: low beaches run into the sea without a step. The folds drawn between the measurements could cut the bed up to two metres down right at the water's edge (Paphos): a jagged rim instead of surf. Test `planet_ground`.
