@@ -10,7 +10,7 @@
 //   n.draw(g,w,W,H,t)  one picture;  n.touch(canvas)  makes its bodies answer a press
 //
 // What it reads of a world: id, title, kids, kind ('star', 'planet'), au (half the long axis of its orbit round `parent`), ecc, periodDays, phase0
-// (degrees, today; may be missing), starK and starR of a star, `short`: a name for the map, `whole`: the name of a star together with all that goes round it.
+// (degrees, today; may be missing), starK and starR of a star, `short`: a name for the map, `whole`, `part`: the name of the system, and of the close pair a star belongs to.
 ((root)=>{
 'use strict';
 const TURN=9,FAR=1.12,STOPS=[1,2,5];             // TURN: s, how long the orbit at the edge of the map takes; FAR: the map is this much wider than its widest orbit
@@ -31,15 +31,16 @@ function levels(top){
 const many=top=>orbiters(top).some(isStar);
 
 const make=({T,fmt,near2,up,calm=false,state=()=>null,choose=()=>{},wide=()=>{}})=>{
-  const topOf=w=>{let h=w;for(let p;(p=up(h));)h=p;return h;},hold=w=>isStar(w)?w:up(w)||w,call=w=>w.short||w.title;
+  const topOf=w=>{let h=w;for(let p;!h.loose&&(p=up(h));)h=p;return h;},hold=w=>isStar(w)?w:up(w)||w,call=w=>w.short||w.title;
   // A star that is a system itself is called by the name of the system on the levels above it.
-  const inner=(w,l)=>w.whole&&orbiters(w).some(k=>isStar(k)&&k.au<l.with.at(-1).au)?w.whole:call(w);
+  const inner=(w,l)=>w.part&&orbiters(w).some(k=>isStar(k)&&(w!==l.star||k.au<l.with.at(-1).au))?w.part:call(w);
   const list=names=>{const s=[...new Set(names)],z=s.pop();return s.length?T('{a} и {b}',{a:s.join(', '),b:z}):z;};
   function label(l,all){
     if(l===all[0])return T('Все звёзды');if(!l.stars&&l.with.length>1)return T('{a} и планеты',{a:call(l.star)});
-    return list([call(l.star),...l.with.map(k=>l.stars?inner(k,l):call(k))]);
+    return list([l.stars?inner(l.star,l):call(l.star),...l.with.filter(k=>!l.star.part||k===l.with.at(-1)).map(k=>l.stars?inner(k,l):call(k))]);
   }
-  const known=new WeakMap(),plan=top=>{const n=(top.kids||[]).length;let p=known.get(top);if(!p||p.n!==n)known.set(top,p={n,all:levels(top)});return p.all;};
+  const known=new WeakMap(),plan=top=>{let n='';(function sum(w){for(const k of w.kids||[]){n+=k.id+(k.au||0).toPrecision(3);sum(k);}})(top);      // the levels change with the age of the stars (lives.js)
+    let p=known.get(top);if(!p||p.n!==n)known.set(top,p={n,all:levels(top)});return p.all;};
 
   // ---- where the map looks: a star it hangs on, how far off it the middle is, half the width, au ----
   const cam={star:null,x:0,y:0,wide:1,last:0,days:0,to:0},marks=[];let shown=null,mapped=null;
@@ -81,7 +82,7 @@ const make=({T,fmt,near2,up,calm=false,state=()=>null,choose=()=>{},wide=()=>{}}
     })(top,-home[0],-home[1],1);
     // Names: stars first, and none over another.
     g.textBaseline='middle';words.sort((a,b)=>(b[0]===w)-(a[0]===w)||isStar(b[0])-isStar(a[0]));
-    for(const [b,x,y,r,alpha,doll] of words){const s=doll?b.whole||(b===top?list([call(b),...orbiters(b).filter(q=>isStar(q)&&q.au*k<9).map(call)]):call(b)):call(b),n=g.measureText(s).width;
+    for(const [b,x,y,r,alpha,doll] of words){const s=doll?b.part||b.whole||(b===top?list([call(b),...orbiters(b).filter(q=>isStar(q)&&q.au*k<9).map(call)]):call(b)):call(b),n=g.measureText(s).width;
       for(const [lx,ly] of [[x+r+5,y],[x-r-5-n,y],[x-n/2,y-r-9],[x-n/2,y+r+9]]){const q=[lx-2,ly-8,lx+n+2,ly+8];if(q[0]<0||q[1]<0||q[2]>W||q[3]>H-14||boxes.some(o=>q[0]<o[2]&&q[2]>o[0]&&q[1]<o[3]&&q[3]>o[1]))continue;boxes.push(q);g.globalAlpha=alpha;g.fillStyle=b===w?'#fff':'#c5cfe4';g.textAlign='left';g.fillText(s,lx,ly);break;}}
     // How long a piece of the map is.
     const most=W*.3/k,p=10**Math.floor(Math.log10(most)),n=p*STOPS.filter(s=>s*p<=most).at(-1),L=n*k;g.globalAlpha=1;g.fillStyle='#a9b4cf';g.fillRect(0,H-3,L,1);g.fillRect(0,H-6,1,4);g.fillRect(L-1,H-6,1,4);g.textAlign='left';g.fillText(T('{n} а. е.',{n:n<1?near2(n):fmt(n)}),L+7,H-6);

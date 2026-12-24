@@ -28,6 +28,7 @@ struct CloudSky {
     double baseM=1000, topM=11000;          // the layer above the radius
     double windMS=10;                       // at the clouds; turns with every circulation cell; below 0 to the west
     int cells=3;                            // in a hemisphere; 0: a locked planet with one jet along the equator
+    bool sand=false;                        // no cloud but sand and dust in the wind, from the ground up: brown, without cyclones; baseM may lie under the ground
     AirModel air;
     const std::uint8_t* layer=nullptr;      // RGBA: amount (edge of a cloud at a fifth), cirrus, height of the tops; first row north
     int layerWidth=0, layerHeight=0;        // left edge 180 W
@@ -45,7 +46,7 @@ struct CloudQuality {
     int turns=2;                // a frame marches one point of so many (1, 2, 4). In a savanna under a grey sky the march was half of a Mac's picture; by twos nothing is seen of it, by fours soft edges show a net in a quick turn
     double haste=5400;          // how many times faster than in truth the weather runs when seen from orbit, at most
     // A phone's whole picture has a tenth of the points of one pair of squares: drawn in one go they stopped a descent, and at full haste they were wanted every half a second.
-    static CloudQuality phone() { return {.25,16,64,2048,3e4,false,512,64,16,128,1,8,0,1,900}; }
+    static CloudQuality phone() { return {.25,16,64,2048,1.5e4,false,512,64,16,128,1,8,0,1,900}; }
 };
 
 class Clouds final : public Layer {
@@ -58,14 +59,12 @@ public:
         if ((b!=gfx::Backend::GLES3 && b!=gfx::Backend::GL33) || !dev.supports(gfx::PixelFormat::RGBA16F) || !dev.supportsRenderTargetPasses()) { error_="clouds: this backend cannot draw them yet"; return false; }
         const std::string sky=std::string(kBlock)+kSky;
         ok_=noise_.init(dev,quality_.noise) &&
-            weather_.init(dev,"cloud weather",{sky+"#define uCloud tex0\n#define uFluff tex1\nuniform sampler2D tex0; uniform highp sampler3D tex1;\n"+kWeather,2,2,{gfx::PixelFormat::RGBA8}}) &&
-            place_.init(dev,"clouds",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kAtGlsl+sky+CloudAir::glsl(5)+kGround+(quality_.cirrus ? "" : "#define BARE\n")+kPlace,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
-        // The air before a cloud is thin: on a phone two steps through it instead of four.
-        std::string air=CloudAir::glsl(5); if (const auto at=air.find("#define AIR_FAR 4"); at!=std::string::npos) air.replace(at,17,"#define AIR_FAR 2");
-        if (ok_ && quality_.sheet>0) ok_=flat_.init(dev,"clouds from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kShared+std::string(kFlatNames)+(quality_.parts>1 ? "#define CALM\n" : "")+sky+kSheets+air+kGround+kFlat,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+            weather_.init(dev,"cloud weather",{sky+"#define uCloud tex0\n#define uFluff tex1\nuniform sampler2D tex0; uniform highp sampler3D tex1;\n"+kWeather,2,2,{gfx::PixelFormat::RGBA8}}) && draws(dev);
         if (!ok_) error_=noise_.error()+weather_.error()+place_.error()+flat_.error();
         return ok_;
     }
+
+    bool suns(gfx::Device& dev) override { dev.waitIdle(); place_.shutdown(dev); flat_.shutdown(dev); rays_.shutdown(dev); roof_.shutdown(dev); calm_.shutdown(dev); shine_.shutdown(dev); built_=false; return !ok_ || (ok_=draws(dev)); }
 
     /// A planet gets its clouds. The picture is copied to the video card before this returns.
     bool add(gfx::Device& dev, int body, const CloudSky& s) {
@@ -105,6 +104,7 @@ public:
     /// The noise all clouds are made of, for what hangs from them.
     const Noise& noise() const { return noise_; }
     /// Fog and rain before the clouds, the same numbers as in the air of the body (CloudAir::weather).
+    void crystals(int body, const Crystals& c, double over) { const auto i=planets_.find(body); if (i!=planets_.end()) i->second->air.crystals(c,over); }
     void weather(int body, float4 mist, float4 fall, float4 tint) { const auto i=planets_.find(body); if (i!=planets_.end()) i->second->air.weather(mist,fall,tint); }
     /// The air of a body with its light, axes of the body, as of the last prepare().
     const CloudAir* air(int body) const { const auto i=planets_.find(body); return i==planets_.end() ? nullptr : &i->second->air; }
@@ -171,7 +171,9 @@ public:
         p->air.bind(dev,5);
         struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; } v{};
         std::copy(p->lens.wide,p->lens.wide+4,v.lens); std::copy(p->lens.clip,p->lens.clip+4,v.clip); v.x=pack(p->lens.x); v.y=pack(p->lens.y); v.z=pack(p->lens.z); v.more.x=2*p->lens.wide[1]/float(f.height);
-        dev.setUniforms(0,&v,sizeof(v)); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.draw(3);
+        dev.setUniforms(1,&p->block,sizeof(p->block));
+        if (!p->afar) { v.more.y=1; dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); v.more.y=0; }        // along edges only: what lies behind them
+        dev.setUniforms(0,&v,sizeof(v)); dev.draw(3);
         // The shafts in three slabs, each hidden by what stands before it: a tree near by is not veiled by the air behind it.
         // The nearest goes in parts: it was marched to the ground, which knows no trees and beasts, and all of it would lie over them.
         if (p->shafts) {
@@ -182,6 +184,8 @@ public:
         }
     }
 
+    /// A phone sees a sheet from afar: the programs of the clouds as bodies are made while it rests there, not in the flight.
+    void warm(gfx::Device& dev, int body, bool march) const { if (const auto i=planets_.find(body); ok_ && i!=planets_.end()) { if (march) i->second->pass.make(dev); else place_.make(dev); } }
     /// Off: nothing is shaded by the clouds and no shafts of light are drawn, for comparisons.
     void through(bool on) { through_=on; }
     /// Before anything of the frame is drawn, outside any pass: the light under the clouds of this body goes into the sheets of its air, some
@@ -250,6 +254,15 @@ public:
     }
 
 private:
+    /// What draws the clouds from afar and into the picture: with the light of the air, so anew when that changes.
+    bool draws(gfx::Device& dev) {
+        const std::string sky=std::string(kBlock)+kSky;
+        bool good=place_.init(dev,"clouds",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kAtGlsl+sky+CloudAir::glsl(5)+kGround+(quality_.cirrus ? "" : "#define BARE\n")+kPlace,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+        // The air before a cloud is thin: on a phone two steps through it instead of four.
+        std::string air=CloudAir::glsl(5); if (const auto at=air.find("#define AIR_FAR 4"); at!=std::string::npos) air.replace(at,17,"#define AIR_FAR 2");
+        if (good && quality_.sheet>0) good=flat_.init(dev,"clouds from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+VolumePass::kShared+std::string(kFlatNames)+(quality_.parts>1 ? "#define CALM\n" : "")+sky+kSheets+air+kGround+kFlat,8,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true});
+        return good;
+    }
     static constexpr const char* kVeil=R"(
 in vec2 vUv; layout(location=0) out vec4 o;
 void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0.,0.):vec3(0.,1.,0.),e)), y=cross(e,x); weatherFrom(e); vec2 w=weatherAt(e,300.), g=(vUv-.5)*1.2e5/cGale.w; o=vec4(texture(tex0,vUv).a,(w.x+1.)/3.,w.y,pourOf(weatherAt(normalize(e+x*g.x+y*g.y),1500.))); }
@@ -258,7 +271,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
     Program roof_, rays_, calm_, shine_; std::array<gfx::TextureHandle,6> shafts_; int across_=0, lines_=0;      // three slabs as marched, the same smoothed
     // As kBlock.
     static constexpr int kStorms=10;
-    struct Block { float4 eye, deck, gale, blow, sheet[3], wide, at[6], gone, more, storm[2*kStorms], wish, want, gyre, flash; };
+    struct Block { float4 eye, deck, gale, blow, sheet[3], wide, at[6], gone, more, storm[2*kStorms], wish, want, gyre, flash, dust; };
     struct Planet {
         CloudSky sky; CloudAir air; VolumePass pass; Block block{}; Lens lens;
         gfx::TextureHandle map, world, spare, near, next;
@@ -327,7 +340,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
     // Storms come and go, each at its own time, and drift with the belt they were born in. A planet that turns slowly has few.
     // Two numbers each: the middle and the radius (of the planet's); how grown, turning in rad/s, angle so far, sense.
     static void storms(const Planet& p, Block& b) {
-        const CloudSky& s=p.sky; const int many=s.cells>=3 ? kStorms : s.cells==2 ? 7 : 3;
+        const CloudSky& s=p.sky; const int many=s.sand ? 0 : s.cells>=3 ? kStorms : s.cells==2 ? 7 : 3;
         for (int i=0;i<kStorms;++i) {
             b.storm[2*i]={0,1,0,.1f}; b.storm[2*i+1]={0,0,0,1};
             if (i>=many) continue;
@@ -371,6 +384,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
     // layer goes up with the land, kOver above it, slowly while one travels; from orbit nothing of it is seen and it lies as given.
     static constexpr double kOver=800;
     void raise(Planet& p, const Frame& f) const {
+        if (p.sky.sand) return;                          // a storm of sand stands on the ground, wherever that is
         const double high=planet::length(f.eye)-p.sky.radius; p.liftAge+=f.dt;
         if (land && high<1.5e5) {
             if (p.liftAge>.5) { p.liftAge=0; p.liftTo=std::max(0.,land(f)+kOver-p.low); }
@@ -399,7 +413,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
         // Fair and foul weather by turns: two patterns that go round the planet whole, eastward in the middle latitudes.
         const double round=p.age*s.windMS/s.radius; const auto lap=[](double a) { return std::remainder(a,2*planet::kPi); };
         b.gone=pack({s.cells>0 ? lap(round) : 0,s.cells>0 ? lap(-.6*round) : lap(round*.7),p.age/6e6-std::floor(p.age/6e6)},f.altitude>3e4 ? 1 : 0); b.more=pack(sun,std::clamp((s.air.rayleighPermille-2e4)/3e4,0.0,1.0));
-        b.wish=pack(p.wishAt,std::min(1.9e5/s.radius,.5)); b.want={float(p.want[0]),float(p.want[1]),float(p.want[2]),float(p.want[3])}; b.gyre={float(p.gyre),float(p.gyreEye/s.radius),0,0}; b.flash=p.flash;
+        b.wish=pack(p.wishAt,std::min(1.9e5/s.radius,.5)); b.want={float(p.want[0]),float(p.want[1]),float(p.want[2]),float(p.want[3])}; b.gyre={float(p.gyre),float(p.gyreEye/s.radius),0,0}; b.flash=p.flash; b.dust=p.sky.sand ? float4{1.55f,.97f,.47f,1} : float4{1,1,1,0};     // clouds are drawn at half their true brightness, dust as bright as the sand under it
     }
     void paint(gfx::Device& dev, const Planet& p, Block b, float side) {
         b.wide.z=side; b.wide.w=4.f/float(quality_.square);
@@ -483,6 +497,7 @@ layout(std140) uniform U1 {
   vec4 cWant;      // the cloud wanted there: amount, height of the tops, how much of that, how torn
   vec4 cGyre;      // a hurricane, the first of the storms: how grown, radius of its eye in radii of the planet
   vec4 cFlash;     // lightning in a cloud: metres from the eye, strength
+  vec4 cDust;      // light a bit of cloud sends on, against one of water; is it sand
 };
 )";
     // What the weather is made of and how much light a column takes.
@@ -587,7 +602,7 @@ float volumeStep(vec3 p,float t,float foot,float last){ float h=cDeck.y-cDeck.x,
 vec4 volumeMatter(vec3 p,float foot){ float b=body(p,foot,true); if(b<=0.) return vec4(1.,1.,1.,0.);
   // Around an eye among them the clouds thin and break into wisps: the way through has something to see. From above nothing parts.
   float t=length(p); gWisp=1.; if(t<2500.&&gIn>0.){ float s=cDeck.w, m=textureLod(uNoise,p/(2300.*s)+cAt[1].xyz,0.).g*.6+textureLod(uNoise,p/(410.*s)+cAt[2].xyz,0.).b*.4; float a=smoothstep(.30,.62,m), k=max(smoothstep(400.,2500.,t),1.-gIn); b*=mix(.08+1.1*a,1.,k); gWisp=mix(.62+.62*a,1.,k*k); }
-  return vec4(1.,1.,1.,b*mix(1.,.14,smoothstep(150.,2500.,foot))); }
+  return vec4(cDust.rgb,b*mix(1.,.14,smoothstep(150.,2500.,foot))); }
 vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=cEye.xyz+p, S=cMore.xyz; float r=length(w), mu=dot(w,S)/r, day=smoothstep(-.13,-.02,mu), hf=clamp((high(p)-cDeck.x)/(cDeck.y-cDeck.x)*1.6,0.,1.); vec3 L=airSky(mu)*.1013*(.22+.55*hf); if(aTorch.x>0.) L+=aTorch.rgb*torchBeam(p)*.16;
   if(day<=0.) return L; vec3 top=max(aSun.rgb,vec3(1e-6)), sun=airSun(r,mu)/top; sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62); float od=0., t=0., h=max((cDeck.y-cDeck.x)*.009,foot*.4); for(int k=0;k<5;k++){ od+=body(p+S*(t+h*.5),max(foot,h*(k<3?.35:1.3)),false)*h; if(od>30.) break; t+=h; h*=2.6; }
   L+=top*sun*day*(volumeMany(od,dot(d,S))+.05*smoothstep(6.,30.,od)/(1.+.03*od)); return L*gWisp*(1.+.22*(gWisp==1.?0.:dot(d,w)/r)); }
@@ -619,7 +634,7 @@ vec4 slab(vec3 d,float a,float b,int n,float jit,float cT,float cA,float wet){ i
 void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz; float end=min(groundEnd(1.-textureLod(tex0,vUv,0.).r,d),uMore.z); vec2 h=hit(eye,d,cGale.w+cDeck.y); o0=o1=o2=vec4(0.); if(h.y<=0.||h.x>=end) return; float a=max(h.x,0.), b=min(h.y,end);
   vec2 g=hit(eye,d,cGale.w); if(cEye.w>0.&&g.x>0.&&g.x<1e29) b=min(b,g.x*1.02); vec3 n=normalize(eye); ivec2 i=ivec2(gl_FragCoord.xy)&3; float jit=(float(((i.x^i.y)&1)*8+(i.y&1)*4+(((i.x^i.y)>>1)&1)*2+((i.y>>1)&1))+.5)/16.;
   float cT=farGet(textureLod(tex2,vUv,0.).xy), cA=textureLod(tex1,vUv,0.).a; if(cT<=0.){ cT=1e30; cA=1.; } float wet=5e-5*smoothstep(.10,.40,textureLod(tex3,mapUv(n),5.).r)*min(aRay.y/13.5e-6,1.5);
-  float open=0.; for(int k=0;k<8;k++){ float w=float(k)*2.39996; vec3 x=normalize(aRoofX.xyz), y=normalize(aRoofY.xyz); open+=cloudOpen((x*cos(w)+y*sin(w))*4e3*sqrt(float(k)+.5)-n*max(cEye.w,0.)).x*.125; } wet*=smoothstep(.01,.22,1.-open);      // under an open sky the air is dry
+  float open=0.; for(int k=0;k<8;k++){ float w=float(k)*2.39996; vec3 x=normalize(aRoofX.xyz), y=normalize(aRoofY.xyz); open+=cloudOpen((x*cos(w)+y*sin(w))*4e3*sqrt(float(k)+.5)-n*max(cEye.w,0.)).x*.125; } wet*=smoothstep(.01,.22,1.-open)*(1.-cDust.w);      // under an open sky the air is dry
   o0=slab(d,a,min(b,uMore.x),5,jit,cT,cA,wet); o1=slab(d,max(a,uMore.x),min(b,uMore.y),8,jit,cT,cA,wet); o2=slab(d,max(a,uMore.y),b,12,jit,cT,cA,wet); }
 )";
     // How far a point of the small picture looks, for its neighbours to agree on.
@@ -632,8 +647,10 @@ void main(){ ivec2 z=textureSize(tex0,0), i=ivec2(gl_FragCoord.xy); float e=look
 )";
     static constexpr const char* kShine=R"(
 uniform sampler2D tex0; uniform highp sampler2D tex1; layout(location=0) out vec4 o;
-void main(){ vec2 z=vec2(textureSize(tex0,0)), q=vUv*z-.5, b=floor(q); q-=b; float e=1.-textureLod(tex1,vUv,0.).r, w=0.; vec4 c=vec4(0.);
+void main(){ vec2 z=vec2(textureSize(tex0,0)), q=vUv*z-.5, b=floor(q); q-=b; float e=1., w=0.; vec4 c=vec4(0.);
+  { vec2 y=vec2(textureSize(tex1,0)); ivec2 i=ivec2(floor(vUv*y-.5)), m=ivec2(y)-1; for(int k=0;k<4;k++) e=min(e,1.-texelFetch(tex1,clamp(i+ivec2(k&1,k>>1),ivec2(0),m),0).r); }      // the farthest: what is nearer hides the slab by its own depth
   for(int k=0;k<4;k++){ ivec2 s=ivec2(k&1,k>>1), i=clamp(ivec2(b)+s,ivec2(0),ivec2(z)-1); vec2 m=mix(1.-q,q,vec2(s)); float l=1.-textureLod(tex1,(vec2(i)+.5)/z,0.).r, a=m.x*m.y*(abs(e-l)<=.12*max(e,l)?1.:.002)+1e-6; c+=texelFetch(tex0,i,0)*a; w+=a; }
+  if(w<.01) for(int y=-2;y<4;y++) for(int x=-2;x<4;x++){ ivec2 i=clamp(ivec2(b)+ivec2(x,y),ivec2(0),ivec2(z)-1); vec2 r=vec2(x,y)-q; float l=1.-textureLod(tex1,(vec2(i)+.5)/z,0.).r, a=abs(e-l)<=.12*max(e,l)?exp(-.7*dot(r,r)):0.; c+=texelFetch(tex0,i,0)*a; w+=a; }
   c/=w; vec3 d=lensRay(vUv); float along=lensAlong(d);
   if(uMore.y>0.){ float far=min(lensFar(e,along),uMore.z); if(far<=uMore.x) discard; c*=(min(far,uMore.y)-uMore.x)/far; }        // the share of the way that lies in this part
   if(c.a<1e-5&&all(lessThan(abs(c.rgb),vec3(1e-6)))) discard;
@@ -653,19 +670,29 @@ void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlo
   vec3 p=eye+d*t, n=p/R; weatherFrom(n); float foot=t*uMore.x, mu=dot(n,S), c=max(abs(dot(d,n)),.12); vec2 w=weatherAt(n,foot); float od=cloudDepth(w); if(od<.02) discard;
   vec2 v=weatherAt(n+(S-n*mu)*max(foot*1.5,9e3)/R,foot); float rise=cloudTop(w)-cloudTop(v), T=exp(-od*.13/c), day=smoothstep(-.13,-.02,mu), a=1.-T;
   vec3 top=max(aSun.rgb,vec3(1e-6)), sun=airSun(R,mu)/top; sun=mix(vec3(dot(sun,vec3(.3,.5,.2))),sun,.62);
-  vec3 L=(airSky(mu)*.1013*.6+top*sun*day*volumeMany(min(od,30.)*.16+max(-rise,0.)*14.*(1.-.6*max(mu,0.)),dot(d,S)))*(1.+.8*clamp(rise,0.,.4))*a, hazeL, hazeT; airHaze(d,t,hazeL,hazeT);
+  vec3 L=(airSky(mu)*.1013*.6+top*sun*day*volumeMany(min(od,30.)*.16+max(-rise,0.)*14.*(1.-.6*max(mu,0.)),dot(d,S)))*(1.+.8*clamp(rise,0.,.4))*cDust.rgb*a, hazeL, hazeT; airHaze(d,t,hazeL,hazeT);
   L=L*hazeT*mix(.62,.50,smoothstep(2e4,2e5,rc-cGale.w))+hazeL*a; if(cMore.w>0.){ float k=mix(1.,smoothstep(2.,3.,cEye.w/aSize.z),cMore.w); L*=k; a*=k; if(a<=0.) discard; } gl_FragDepth=lensDepth(t*.97,along); o=vec4(rtsEncodeScene(L),a); }
 )";
     // Into the picture: the march, the cirrus above it and the air in front, over what is drawn already with its own air.
     static constexpr const char* kPlace=R"(
 uniform sampler2D tex0,tex1,tex2,tex3; uniform highp sampler3D tex4; layout(location=0) out vec4 o;
-void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), back=1.-textureLod(tex2,vUv,0.).r, end=groundEnd(back,d);
-  float t; vec4 c=volumeAt(tex0,tex1,vUv,end,t); vec3 L=c.rgb; float T=c.a;
+// The depth is at half the size: beside a ridge a pixel of the sky would find the ground there and no cloud, a bright rim. So an edge
+// is drawn twice: first (uMore.y) what is seen past it, at a depth behind it, then what stands before it. x: the farthest of the four, y: the nearest.
+vec2 around(){ vec2 z=vec2(textureSize(tex2,0)); ivec2 i=ivec2(floor(vUv*z-.5)), e=ivec2(z)-1; vec2 r=vec2(1.,0.); for(int k=0;k<4;k++){ float b=1.-texelFetch(tex2,clamp(i+ivec2(k&1,k>>1),ivec2(0),e),0).r; r=vec2(min(r.x,b),max(r.y,b)); } return r; }
+void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), end; vec2 back=around(); bool edge=back.x<back.y*.7, past=uMore.y>0.; if(past&&!edge) discard; end=groundEnd(edge&&!past?back.y:back.x,d);
+  float t; vec4 c=volumeAt(tex0,tex1,vUv,end,t);
+  if(past){ float s, n=groundEnd(back.y,d); vec4 k=volumeAt(tex0,tex1,vUv,n,s); c=vec4(max(c.rgb-k.rgb,0.)/max(k.a,.02),min(c.a/max(k.a,.02),1.)); if(t>0.) t=max(t,n*1.03); } vec3 L=c.rgb; float T=c.a;
   if(cGone.w>0.&&end>1e29){ float m=-dot(eye,d), k=m>0.?clamp((cGale.w+cDeck.y-length(eye+d*m))/(m*uMore.x)+.5,0.,1.):1.; L*=k; T=mix(1.,T,k); }   // at the limb a point of the march is wider than the layer
 #ifndef BARE
   float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float mu=dot(n,S), l5=5., fine=tt*uMore.x/max(abs(dot(d,n)),.25), l0=clamp(log2(fine*float(textureSize(tex3,0).x)/(6.2831853*R)),0.,l5), near=float(textureSize(tex4,0).x)*fine, ci=textureLod(tex3,mapUv(n),l5).g, e=0.; vec4 turn=stormy(n), m=vec4(cBlow.zw*(1.-turn.w),cBlow.zw*turn.w);
     for(int j=0;j<4;j++) if(m[j]>.01){ int k=j&1; vec3 v=belt(j<2?n:turn.xyz,cBlow[k]*1.2), q=v*R+float(k)*vec3(4.1e5,0.,2.3e5); ci+=m[j]*(textureLod(tex3,mapUv(v),l0).g-textureLod(tex3,mapUv(v),l5).g); e+=m[j]*(textureLod(tex4,q*vec3(1.,2.5,1.)/9e5,max(log2(near*2.5/9e5)+.5,0.)).g*.7+textureLod(tex4,q.yzx*vec3(1.,1.,3.)/2.7e5,max(log2(near*3./2.7e5)+.5,0.)).g*.5-.6); } e=.6+e/length(m);
-    ci=smoothstep(0.,5000.,R-length(eye-d*dot(eye,d)))*smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20; float w0=rc>R?a:a*T, w1=t>0.?(rc>R?1.-a:1.)*(1.-T):0.; if(a>0.) t=w0+w1>1e-5?(tt*w0+t*w1)/(w0+w1):tt; if(rc>R) L=l*a+L*(1.-a); else L+=T*l*a; T*=1.-a; }
+    ci=smoothstep(0.,5000.,R-length(eye-d*dot(eye,d)))*smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20;
+    // Under a low star the high veils glow: threads of ice drawn out along its light, which run together towards it like the ribs of a fan.
+    vec3 up=eye/rc; float se=dot(up,S), dusk=rc<R?smoothstep(.34,.06,se)*smoothstep(-.17,-.05,se):0.;
+    if(dusk>0.){ vec3 A=normalize(S-up*se), q=d*tt; q-=A*dot(q,A)*.86; q/=130000.; vec3 w=textureLod(tex4,q*1.+cAt[4].xyz,1.).rgg-.5; float n1=textureLod(tex4,q*3.+cAt[4].xyz*3.+w*.35,0.).g, n2=textureLod(tex4,q*9.+cAt[4].xyz*9.+w*.9,0.).g, cs=dot(d,S), near1=max(cs,0.);
+      float v=smoothstep(.36,.74,n1*.62+n2*.38+w.y*.5), b=dusk*(.06+.40*v)*smoothstep(.01,.12,dot(d,up)+.02)*(1.-.75*pow(near1,1500.)); vec3 glow=airSun(cGale.w+cDeck.x*2.,mu-.012)*smoothstep(-.12,-.02,mu)*(.10+.22*pow(near1,5.)+.35*pow(near1,40.));      // the rays that reach them have gone low through the air: red
+      l=(l*a+glow*b)/max(a+b,1e-4); a=1.-(1.-a)*(1.-b); }
+    float w0=rc>R?a:a*T, w1=t>0.?(rc>R?1.-a:1.)*(1.-T):0.; if(a>0.) t=w0+w1>1e-5?(tt*w0+t*w1)/(w0+w1):tt; if(rc>R) L=l*a+L*(1.-a); else L+=T*l*a; T*=1.-a; }
 #endif
   if(cMore.w>0.){ float k=mix(1.,smoothstep(2.,3.,cEye.w/aSize.z),cMore.w); L*=k; T=mix(1.,T,k); }      // deep in the air the clouds go over into its own light
   if(T>.9995) discard; if(t<=0.) t=min(end,max(-dot(eye,d),3e4));

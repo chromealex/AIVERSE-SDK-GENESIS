@@ -156,6 +156,8 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(min-width:821px) and (min-height:501px){.explore .g-in.far{bottom:auto;top:190px}}
 /* The instruments and the time of day speak of the surface: inside, the panel has its own numbers */
 .explore.within :is(.thermo,.mano,.daytime,.spots,.epochs,.spot){visibility:hidden}
+/* The same in the rooms of the Death Star and under the glacier of Mann, where the buttons of the places stay */
+.explore.enclosed :is(.thermo,.mano,.daytime){visibility:hidden}
 @media(max-width:1100px) and (min-width:821px) and (min-height:501px){.explore .g-in{right:calc(var(--edge) + 330px);bottom:20px}}
 .gauge.known small{display:block!important}.gauge.known canvas{display:none}
 @media(max-height:830px) and (min-width:821px) and (min-height:501px){.gauge.known small{font-size:12px;line-height:1.25;margin-top:1px}}
@@ -276,3 +278,6 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 @media(max-width:820px){.gauges:has(.gauge.nest){overflow:visible}.levels button{min-height:40px;font-size:14px}}
 @media(min-width:821px) and (max-height:720px){.explore:not(.line):has(#sets>:nth-child(7))>.name p{display:none}}      /* four rows of tabs reach the wheel */
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px) and (max-height:720px){.explore:not(.near) .spots:has(button:nth-child(5)){left:43vw;right:calc(var(--edge) + 316px)}.explore:not(.near) .spots:has(button:nth-child(5))>div{max-height:62px;overflow:hidden auto;pointer-events:auto;gap:0 14px}}      /* many places: two rows clear of the wheel and of the height, the rest by scrolling */
+@media(min-width:821px) and (min-height:501px) and (max-width:1300px){.explore.near:not(.slim) .spots{left:var(--edge);right:calc(var(--edge) + 400px)}}      /* clear of the thermometer and the dial of pressure */
+@media(min-width:821px) and (min-height:501px){.explore.near.crafts:not(.slim):not(.pilot):not(.phone) .spots{left:var(--edge);right:calc(var(--edge) + var(--sheet) + var(--globe) + 110px)}}      /* and of the button of the weather */
+@media(min-width:821px) and (min-height:501px) and (max-height:720px){.explore.near:not(.crafts):has(.spots:not([hidden]) button)>.helm .keys{bottom:calc(100% + 196px)}}      /* over the names of places */

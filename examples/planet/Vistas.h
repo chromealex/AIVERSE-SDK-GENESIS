@@ -6,10 +6,13 @@
 //   nothing is stored: a square of the planet holds at most one place, which follows from the seed and from what the ground is like there
 //   the forms are those of the Earth: towers of limestone (Guilin, Ha Long), table mountains (Monument Valley), canyons and their loops,
 //   a lone volcano over its lake (Fuji), a drowned caldera (Crater Lake), a valley cut by ice (Yosemite), a horn (Matterhorn),
-//   pinnacles (Bryce, Cappadocia), painted hills (Zhangye), a river in many arms between wooded slopes (Alaska), a gap between mountains
-//   where the star goes down
+//   pinnacles (Bryce, Cappadocia), painted hills (Zhangye), a sea of dunes (Rub al Khali), a floor of salt (Uyuni, Chott el Djerid),
+//   a river in many arms between wooded slopes (Alaska), a gap between mountains where the star goes down
 //
 // A planet may ask for more of some kinds: "vistas": "canyon,buttes" among its numbers, by kNames; they still need the land that suits them.
+// Which place a square gets changes when kinds are added here. One that something was built at is kept by the planet: camp.kind and camp.place
+// [lat, lon, turn, seed] among its numbers (Look::kept).
+// Dunes and floors of salt come only where they are asked for: the places of all the other planets stay where they were.
 // Never on a body with a measured relief. Everything is worked out in doubles from the direction alone, so tiles meet; `step` only
 // decides what a mesh can carry. No renderer here.
 #include "Ground.h"
@@ -22,8 +25,8 @@
 namespace genesis::planet {
 
 struct Vista {
-    enum Kind : std::uint8_t { None, Towers, Bay, Buttes, Canyon, Loops, Cone, Caldera, Valley, Horn, Hoodoos, Stripes, Braids, Gate, kKinds };
-    static constexpr const char* kNames[kKinds]={"","towers","bay","buttes","canyon","loops","cone","caldera","valley","horn","hoodoos","stripes","braids","gate"};
+    enum Kind : std::uint8_t { None, Towers, Bay, Buttes, Canyon, Loops, Cone, Caldera, Valley, Horn, Hoodoos, Stripes, Dunes, Playa, Braids, Gate, kKinds };
+    static constexpr const char* kNames[kKinds]={"","towers","bay","buttes","canyon","loops","cone","caldera","valley","horn","hoodoos","stripes","dunes","playa","braids","gate"};
     struct Butte { double x, y, a, b, co, si, tall; };           // middle, half sizes, turn, height over the plain
     struct Pool { double x=0, y=0, a=0, b=0, level=0; };         // a lake: middle, half sizes, metres over the plain in its middle
     struct Eye { double x=0, y=0, up=2, tx=0, ty=0, tup=0; };    // where to stand and where to look, metres from the middle; up: over the ground there
@@ -159,6 +162,7 @@ private:
         double bare=0, strata=0, tone=0;                         // naked rock whatever the slope; how much its beds show; brightness
         double wood=-1, meadow=-1;                               // plants asked for, below 0: as the land has them
         double bloom=0, foam=0, gravel=0;                        // flowers; falling water; pebbles that a river has laid down
+        double sand=0, salt=0;                                   // blown sand and a crust of salt over all else, 0..1
         float x=0, y=0; const Vista* of=nullptr;
     };
     std::unique_ptr<Surface> land_;
@@ -220,16 +224,21 @@ private:
     /// What the square holds: a few places are looked at, and each land gets the form that belongs to it.
     Vista found(int face, int cx, int cy) const {
         Vista none; Dice dice{hash(face*4096+level_,cx,seed_)^hash(cy,face,seed_+31)};
-        const Look& l=ground_.planet(); if (dice.next()>.82) return none;
+        const Look& l=ground_.planet(); const Vec keptAt=direction(l.kept.lat,l.kept.lon); bool kept=!l.kept.kind.empty();
+        if (kept) { double p, q; const int m=1<<level_; kept=faceOf(keptAt,p,q)==face && std::clamp(int((p+1)/2*m),0,m-1)==cx && std::clamp(int((q+1)/2*m),0,m-1)==cy; }
+        if (!kept && dice.next()>.82) return none;
         Vista best; double most=.12;
         const Tile square{face,level_,cx,cy};
-        for (int k=0;k<6;++k) {
-            const Vec d=square.at(dice.in(.30,.70),dice.in(.30,.70)); const double turn=dice.next()*2*kPi; const std::uint32_t own=dice.s;
+        for (int k=0;k<(kept ? 1 : 6);++k) {
+            const double px=dice.in(.30,.70), py=dice.in(.30,.70);      // one after the other: compilers take the arguments of one call in different orders
+            const Vec d=kept ? keptAt : square.at(px,py); const double turn=kept ? l.kept.turn : dice.next()*2*kPi; const std::uint32_t own=kept ? l.kept.seed : dice.s;
             const Vec east=normalize(std::fabs(d.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},d)), north=cross(d,east);
             // The plain that fits the land best, and how far the land departs from it.
             std::array<Vec,8> ring, wide; const double far=7000;
             for (int i=0;i<8;++i) { const double c=std::cos(i*kPi/4), s=std::sin(i*kPi/4); ring[std::size_t(i)]=normalize(d+(east*c+north*s)*(far/R_)); wide[std::size_t(i)]=normalize(d+(east*std::cos(i*kPi/4+.4)+north*std::sin(i*kPi/4+.4))*(far*.45/R_)); }
-            std::array<double,8> a, b; ground_.heights(ring,2000,a); if (l.sea && *std::max_element(a.begin(),a.end())<-260) { dice.next(); continue; } ground_.heights(wide,2000,b);
+            std::array<double,8> a, b; ground_.heights(ring,2000,a); if (l.sea && *std::max_element(a.begin(),a.end())<-260) { dice.next(); continue; }
+            if (std::array<double,8> sand{}; ground_.drowned(ring.data(),8,sand.data()) && *std::max_element(sand.begin(),sand.end())>.05) { dice.next(); continue; }      // giant dunes would bury it
+            ground_.heights(wide,2000,b);
             double mean=0, gx=0, gy=0; for (int i=0;i<8;++i) { mean+=(a[std::size_t(i)]+b[std::size_t(i)])/16; gx+=a[std::size_t(i)]*std::cos(i*kPi/4)/(4*far); gy+=a[std::size_t(i)]*std::sin(i*kPi/4)/(4*far); }
             double off=0, low=1e9, high=-1e9; for (int i=0;i<8;++i) { off+=std::fabs(a[std::size_t(i)]-mean-far*(gx*std::cos(i*kPi/4)+gy*std::sin(i*kPi/4)))/8; low=std::min({low,a[std::size_t(i)],b[std::size_t(i)]}); high=std::max({high,a[std::size_t(i)],b[std::size_t(i)]}); }
             const auto s=ground_.site(d); const double steep=std::hypot(gx,gy), above=l.sea ? low : 1e4, flat=ramp(420,60,off)*ramp(.09,.02,steep);
@@ -240,17 +249,22 @@ private:
                 w[Vista::Bay]=2.2*ramp(-160,-70,mean)*ramp(8,-12,mean)*ramp(5,12,temp)*(1-ice)*ramp(.02,.008,steep);
                 w[Vista::Buttes]=1.6*land*flat*drought; w[Vista::Canyon]=1.5*land*flat*ramp(350,800,above)*(.45+.55*drought); w[Vista::Loops]=1.2*land*flat*ramp(180,350,above)*(.35+.65*drought);
                 w[Vista::Cone]=1.1*land*ramp(500,100,off); w[Vista::Caldera]=1.1*land*ramp(500,100,off); w[Vista::Valley]=1.3*land*flat*ramp(60,30,temp)*ramp(.08,.3,green); w[Vista::Horn]=1.3*ramp(12,60,above)*ramp(500,100,off)*cool;
-                w[Vista::Hoodoos]=1.1*land*flat*(.3+.7*drought); w[Vista::Stripes]=1.3*land*flat*drought;
+                w[Vista::Hoodoos]=1.1*land*flat*(.3+.7*drought); w[Vista::Stripes]=1.3*land*flat*drought; w[Vista::Dunes]=w[Vista::Playa]=1.2*land*flat*drought;
             } else {
                 w[Vista::Buttes]=1.2*flat*air*rocky; w[Vista::Canyon]=1.2*flat; w[Vista::Loops]=.7*flat*air*rocky; w[Vista::Cone]=.8*ramp(500,100,off)*rocky; w[Vista::Horn]=ramp(500,100,off)*(l.icy ? 1.2 : .5*air); w[Vista::Hoodoos]=flat*air*rocky; w[Vista::Valley]=l.icy ? flat : 0;
-                w[Vista::Stripes]=l.flows || l.hotC>400 ? 0 : flat*air*rocky;
+                w[Vista::Stripes]=l.flows || l.hotC>400 ? 0 : flat*air*rocky; w[Vista::Dunes]=w[Vista::Playa]=1.2*flat*air*rocky;
             }
             // Where a star stands low for ever, or, on a planet that turns, wherever it goes down.
             w[Vista::Braids]=l.sea ? 2.0*land*flat*ramp(.35,.6,s.trees)*ramp(23,15,temp)*ramp(-2,3,temp) : 0;
-            w[Vista::Gate]=(l.sea ? 1.1*ramp(12,60,above) : 1.0*air)*ramp(500,100,off)*(!l.locked ? 1 : d.x>.030 && d.x<.066 ? 5 : 0);
-            for (int q=1;q<Vista::kKinds;++q) if (const double v=w[q]*(.35+dice.next())*(l.vistas.find(Vista::kNames[q])==std::string::npos ? 1 : 4); v>most) {
+            const Vec dusk=l.locked ? normalize(Vec{1,0,0}-d*d.x) : east*(own&1 ? 1. : -1.);       // to the star; land that falls away there leaves it no mountains to go down behind
+            w[Vista::Gate]=ramp(-.030,-.008,gx*dot(dusk,east)+gy*dot(dusk,north))*(l.sea ? 1.1*ramp(12,60,above) : 1.0*air)*ramp(500,100,off)*(!l.locked ? 1 : d.x>.030 && d.x<.066 ? 5 : 0);
+            if (kept) for (int q=1;q<Vista::kKinds;++q) w[q]=l.kept.kind==Vista::kNames[q] ? 9 : 0;
+            // Sand and salt stand only where they are asked for; there, rivers of stones and gaps between mountains wait to be asked too. A kind left out
+            // takes no throw of the dice, so the places of planets made before it stay where they were.
+            const auto asked=[&](int q) { return l.vistas.find(Vista::kNames[q])!=std::string::npos; }; const bool sandy=asked(Vista::Dunes) || asked(Vista::Playa);
+            for (int q=1;q<Vista::kKinds;++q) if (q>=Vista::Dunes && !asked(q) && (q<=Vista::Playa || sandy)) continue; else if (const double v=w[q]*(.35+dice.next())*(asked(q) ? 4 : 1); v>most) {
                 most=v; best=Vista{}; best.kind=Vista::Kind(q); best.at=d; best.ahead=east*std::cos(turn)+north*std::sin(turn);
-                if (q==Vista::Gate) best.ahead=l.locked ? normalize(Vec{1,0,0}-d*d.x) : east*(own&1 ? 1. : -1.);       // to the star
+                if (q==Vista::Gate) best.ahead=dusk;
                 best.aside=cross(d,best.ahead)*(own&64 ? -1. : 1.); best.seed=own;
                 // The slope of the land in the axes of the place, laid flatter: a composition stands on level ground.
                 const double c=dot(best.ahead,east), z=dot(best.ahead,north), ax=gx*c+gy*z, ay=(gy*c-gx*z)*(own&64 ? -1. : 1.); best.base=mean; best.bx=ax*.6; best.by=ay*.6; best.warmC=temp; best.trees=s.trees; best.herbs=s.herbs; best.wet=l.sea; best.frozen=temp<-4;
@@ -263,27 +277,41 @@ private:
     /// Sizes, companions, water and the point of view.
     void compose(Vista& v) const {
         Dice r{v.seed*2654435761u+17u}; const double g=high_;
-        const auto pool=[&](double x, double y, double a, double b, double down) { if (v.wet) v.pool={x,y,a,b,v.bx*x+v.by*y-down}; };
+        // Numbers in braces are drawn from left to right with every compiler, arguments of a call are not.
+        const auto pool=[&](std::array<double,5> q) { if (v.wet) v.pool={q[0],q[1],q[2],q[3],v.bx*q[0]+v.by*q[1]-q[4]}; };
         switch (v.kind) {
         case Vista::Towers: v.reach=11000; v.tall=r.in(300,430)*g; v.wide=r.in(330,440); v.eye={-2300,r.in(-300,300),r.in(90,150),1400,200,v.tall*.42}; stand(v); break;
         case Vista::Bay:    v.reach=12000; v.tall=r.in(200,300)*g; v.wide=r.in(380,520); v.bx=v.by=0; v.eye={-2100,r.in(-300,300),r.in(30,75),1500,300,v.tall*.30}; stand(v); break;
         case Vista::Buttes: {
             v.reach=12000; v.tall=r.in(280,390)*g; const double turn=r.in(-.4,.4);
-            const auto add=[&](double x, double y, double a, double b, double t, double tall) { v.buttes.push_back({x,y,a,b,std::cos(t),std::sin(t),v.tall*tall}); };
+            const auto add=[&](std::array<double,6> q) { v.buttes.push_back({q[0],q[1],q[2],q[3],std::cos(q[4]),std::sin(q[4]),v.tall*q[5]}); };
             // Three great ones at unequal distances, the middle of the picture left open; needles beside them; tables on the horizon.
-            const double w=r.in(.8,1.25); add(600*w,-1250,r.in(230,330),r.in(130,190),turn+.3,1); add(700,-740,34,26,0,.86); add(2300*w,900,r.in(260,380),r.in(170,240),turn-.5,.96); add(2150*w,1420+r.in(-90,90),40,30,1,.80);
-            add(5200*w,r.in(-600,100),r.in(240,330),r.in(200,260),turn+1.2,1.05); add(6600,3300,r.in(700,1200),r.in(400,700),turn,.9); add(7600,-3600,r.in(900,1500),r.in(500,800),turn-.3,1.0);
-            for (int k=0;k<3;++k) add(3600+k*170+r.in(-30,30),2050+k*60,r.in(16,30),r.in(14,24),r.in(0,3),r.in(.45,.75));
-            add(-1300,3900,r.in(400,700),r.in(260,400),turn+.8,.75);
+            const double w=r.in(.8,1.25); add({600*w,-1250,r.in(230,330),r.in(130,190),turn+.3,1}); add({700,-740,34,26,0,.86}); add({2300*w,900,r.in(260,380),r.in(170,240),turn-.5,.96}); add({2150*w,1420+r.in(-90,90),40,30,1,.80});
+            add({5200*w,r.in(-600,100),r.in(240,330),r.in(200,260),turn+1.2,1.05}); add({6600,3300,r.in(700,1200),r.in(400,700),turn,.9}); add({7600,-3600,r.in(900,1500),r.in(500,800),turn-.3,1.0});
+            for (int k=0;k<3;++k) add({3600+k*170+r.in(-30,30),2050.+k*60,r.in(16,30),r.in(14,24),r.in(0,3),r.in(.45,.75)});
+            add({-1300,3900,r.in(400,700),r.in(260,400),turn+.8,.75});
             v.eye={-1500,r.in(-200,200),r.in(12,40),2200,-60,v.tall*.40}; break; }
         case Vista::Canyon: v.reach=14000; v.tall=std::min(r.in(800,1300)*g,sunk(v,.88)); v.wide=r.in(1.9,2.4)*v.tall; v.eye={-2600,v.wide*1.12,r.in(20,60),1800,-v.wide*.1,-v.tall*.55}; if (ground_.planet().pressurePa<2000) v.eye={-3200,v.wide*.75,r.in(300,420),2600,-v.wide*.1,-v.tall*.5}; break;
         case Vista::Loops:  v.reach=9000; v.tall=std::min(r.in(260,360)*g,sunk(v,.85)); v.wide=r.in(200,270); v.eye={-900,0,60,500,0,-v.tall}; break;
-        case Vista::Cone:   v.reach=19000; v.wide=r.in(9500,12000); v.tall=std::clamp(v.wide*r.in(.29,.35)*std::min(g,1.2),1700.,3700.); pool(-std::max(v.wide*.86,v.tall*3.3-r.in(0,500)),r.in(-500,500),r.in(900,1300),r.in(1700,2400),12); v.eye={0,v.pool.y+r.in(-300,300),r.in(5,14),0,0,v.tall*.36}; ashore(v); break;
+        case Vista::Cone:   v.reach=19000; v.wide=r.in(9500,12000); v.tall=std::clamp(v.wide*r.in(.29,.35)*std::min(g,1.2),1700.,3700.); pool({-std::max(v.wide*.86,v.tall*3.3-r.in(0,500)),r.in(-500,500),r.in(900,1300),r.in(1700,2400),12}); v.eye={0,v.pool.y+r.in(-300,300),r.in(5,14),0,0,v.tall*.36}; ashore(v); break;
         case Vista::Caldera: v.reach=11000; v.wide=r.in(1900,2700); v.tall=r.in(720,980)*g; if (v.wet) v.pool={0,0,v.wide,v.wide,v.tall*.30}; v.eye={-v.wide,0,r.in(14,40),v.wide*.15,v.wide*.40,v.tall*.40}; for (double x=v.wide*.6;x<v.wide*1.4;x+=12) if (brim(v,-x,0)>18) { v.eye.x=-x; break; } break;
-        case Vista::Valley: v.reach=15000; v.tall=r.in(850,1150)*g; v.wide=r.in(640,860); pool(-2500,-60,r.in(420,620),r.in(130,190),5); v.eye={-5200,r.in(-100,100),r.in(90,190),4500,0,v.tall*.42}; break;
-        case Vista::Horn:   v.reach=14000; v.tall=r.in(1700,2300)*std::min(g,1.25); v.wide=v.tall*r.in(1.15,1.35); pool(-v.tall*r.in(3.0,3.3),r.in(-200,200),r.in(260,380),r.in(420,620),6); v.eye={-v.tall*3.4,v.pool.y+r.in(-120,120),r.in(4,10),0,0,v.tall*.42}; ashore(v); break;
+        case Vista::Valley: v.reach=15000; v.tall=r.in(850,1150)*g; v.wide=r.in(640,860); pool({-2500,-60,r.in(420,620),r.in(130,190),5}); v.eye={-5200,r.in(-100,100),r.in(90,190),4500,0,v.tall*.42}; break;
+        case Vista::Horn:   v.reach=14000; v.tall=r.in(1700,2300)*std::min(g,1.25); v.wide=v.tall*r.in(1.15,1.35); pool({-v.tall*r.in(3.0,3.3),r.in(-200,200),r.in(260,380),r.in(420,620),6}); v.eye={-v.tall*3.4,v.pool.y+r.in(-120,120),r.in(4,10),0,0,v.tall*.42}; ashore(v); break;
         case Vista::Hoodoos: v.reach=8000; v.tall=r.in(210,300)*g; v.wide=r.in(1100,1500); v.eye={v.wide*.5,-420,r.in(10,24),-v.wide*.9,500,v.tall*.42}; for (double x=-v.wide*.2;x<v.wide*1.6;x+=8) if (lip(v,x,v.eye.y)>5) { v.eye.x=x; break; } break;
         case Vista::Stripes: v.reach=9000; v.tall=r.in(140,210)*g; v.wide=r.in(620,850); v.eye={-1900,r.in(-200,200),r.in(130,190),900,0,v.tall*.3}; break;
+        case Vista::Dunes:  v.reach=15000; v.wide=r.in(760,980)*g; v.tall=v.wide*r.in(.13,.16); {
+            // On the crest of a great one, whence it winds away before the eye and the next stand behind it.
+            const double y=r.in(-300,300); double top=-1; v.eye={-3000,y,r.in(9,16),1500,y,v.tall*.45};
+            for (double x=-4600;x<-1800;x+=12) if (const auto d=dune(v,x,y,20);d.up>top) { top=d.up; v.eye.x=x; }
+            // The way the crest goes, a kilometre on.
+            const double e=v.eye.x; double best=-1; for (int k=-14;k<=14;++k) { const double t=k*.07, x=e+900*std::cos(t), w=y+900*std::sin(t); double low=1e9; for (int j=1;j<=6;++j) low=std::min(low,dune(v,e+(x-e)*j/6,y+(w-y)*j/6,20).up); if (low>best) { best=low; v.eye.tx=x; v.eye.ty=w; } }
+            v.eye.tup=top*.9; break; }
+        case Vista::Playa: {
+            // Water that comes once in many years and dries again leaves a floor as level as a sea: tables stand round it, far off.
+            v.reach=15000; v.bx=v.by=0; v.wide=r.in(6200,7600); v.tall=r.in(260,340)*g;
+            const auto add=[&](double x, double y, double a, double b, double t, double tall) { v.buttes.push_back({x,y,a,b,std::cos(t),std::sin(t),v.tall*tall}); };
+            add(8900,-2100,r.in(900,1300),r.in(420,560),r.in(1.2,1.9),1); add(9700,1700,r.in(420,560),r.in(300,380),.4,.82); add(8600,3900,60,44,0,.6); add(7300,-6200,r.in(700,1000),r.in(400,600),.9,.9);
+            v.eye={-4200,r.in(-200,200),r.in(4,9),5000,-300,v.tall*.12}; break; }
         case Vista::Braids: v.reach=12000; v.tall=r.in(750,1000)*g; v.wide=r.in(150,200); v.eye={-3500,-r.in(480,680),r.in(560,680),-900,-60,0}; break;
         case Vista::Gate: {
             v.reach=20000; v.tall=r.in(1800,2300)*std::min(g,1.25);
@@ -369,7 +397,7 @@ private:
     void shape(const Vista& v, double x, double y, double step, Form& f) const {
         const double r=std::hypot(x,y), rim=r/v.reach+.05*wave(x,y,v.reach*.3,v.seed+1); f.own=ramp(.98,.74,rim);
         if (f.own<=0) return;
-        const double land=f.h, plain=v.plain(x,y); f.h=plain+(land-plain)*(v.kind==Vista::Buttes || v.kind==Vista::Stripes || v.kind==Vista::Hoodoos ? .3 : .06);      // water asks for level ground
+        const double land=f.h, plain=v.plain(x,y); f.h=plain+(land-plain)*(v.kind==Vista::Buttes || v.kind==Vista::Stripes || v.kind==Vista::Hoodoos || v.kind==Vista::Dunes ? .3 : .06);      // water asks for level ground
         switch (v.kind) {
         case Vista::Towers: case Vista::Bay: towers(v,x,y,step,f); break;
         case Vista::Buttes: buttes(v,x,y,step,f); break;
@@ -380,6 +408,8 @@ private:
         case Vista::Horn: horn(v,x,y,step,f); break;
         case Vista::Hoodoos: hoodoos(v,x,y,step,f); break;
         case Vista::Stripes: stripes(v,x,y,step,f); break;
+        case Vista::Dunes: dunes(v,x,y,step,f); break;
+        case Vista::Playa: playa(v,x,y,step,f); break;
         case Vista::Braids: braids(v,x,y,step,f); break;
         case Vista::Gate: gate(v,x,y,step,f); break;
         default: break;
@@ -556,6 +586,48 @@ private:
         f.h+=h; f.strata=1; f.bare=ramp(.06,.2,ridge); f.wood=0; f.meadow=.3*(1-f.bare);
     }
 
+    /// Ridges of sand across the wind: a long back that steepens to the crest, a slip face at the angle dry sand rests, whatever the height. u: metres down the wind.
+    static double ridge(double u, double l, double tall) {
+        const double p=u/l-std::floor(u/l), slip=std::clamp(tall/(l*.60),.05,.42), up=1-slip;
+        const double a=p/up, b=(1-p)/slip; return tall*(p<up ? a*a*(1.75-.75*a) : b*(1+.12*b*(1-b)));
+    }
+    /// One too low for a slip face: the lee side is steeper, no edge.
+    static double lesser(double u, double l, double tall) { const double p=u/l-std::floor(u/l); return tall*(p<.66 ? ramp(0,.66,p) : ramp(1,.66,p)); }
+    struct Dune { double up=0, slip=0, tall=0; };                 // metres; how much of a slip face this is, 0..1; the height of the crest here
+    // A sea of dunes: great crests that wind away from the eye, lesser ones on their backs, ripples of a stride on those; no slip face carries any.
+    static Dune dune(const Vista& v, double x, double y, double step) {
+        const double turn=1.12+.0011*double(v.seed%256u), c=std::cos(turn), q=std::sin(turn), near=wave(x,y,1250,v.seed+122); Dune o;
+        const double u=x*c+y*q+v.wide*(.62*wave(x,y,3400,v.seed+121)+.24*near)+14*wave(x,y,210,v.seed+123)*seen(210,step);
+        o.tall=v.tall*std::clamp(.62+.55*wave(x,y,2300,v.seed+124)+.25*near,.16,1.15); // A crest is sharper than a coarse mesh can follow: there it is rounded over four of its steps, or it breaks into teeth.
+        const double w=std::min(step*1.9,v.wide*.09); o.up=(ridge(u-w,v.wide,o.tall)+2*ridge(u,v.wide,o.tall)+ridge(u+w,v.wide,o.tall))*.25*seen(v.wide,step);
+        const double p=u/v.wide-std::floor(u/v.wide), face=std::clamp(o.tall/(v.wide*.60),.05,.42), back=ramp(1-face*1.02,1-face*1.5,p)*ramp(.02,.3,p); o.slip=ramp(1-face,1-face*.8,p);
+        // The wind of another season built these: they cross the great ones aslant, here in trains, there not at all.
+        for (int k=0;k<3;++k) {
+            const double l=k==0 ? 150 : k==1 ? 31 : 6.4, w=seen(l,step); if (w<=0) break; const double t=turn+(k==0 ? .42 : k==1 ? -.25 : .12), sway=l*(.75*wave(x,y,l*4.1,v.seed+126u+unsigned(k))+.22*wave(x,y,l*1.7,v.seed+129u+unsigned(k)));
+            const double much=std::clamp((k==2 ? .7 : .30)+.85*wave(x,y,l*5.3,v.seed+132u+unsigned(k)),0.,1.); o.up+=w*back*lesser(x*std::cos(t)+y*std::sin(t)+sway,l,l*(k==0 ? .050 : k==1 ? .040 : .028)*much);
+        }
+        return o;
+    }
+    void dunes(const Vista& v, double x, double y, double step, Form& f) const {
+        const double field=ramp(.97,.70,std::hypot(x,y)/v.reach); const Dune d=dune(v,x,y,step);
+        f.h+=d.up*field; f.sand=field; f.wood=0; f.meadow=0; f.tone=field*(.12*(d.up/std::max(v.tall,1.)-.4)-.10*d.slip);
+    }
+    // The floor of a lake that is gone: a crust of salt, broken into plates by its own growth, their rims pushed up; brown clay towards the shore.
+    void playa(const Vista& v, double x, double y, double step, Form& f) const {
+        const double shore=std::hypot(x*.92,y)-v.wide*(1+.16*wave(x,y,5200,v.seed+141)+.05*wave(x,y,1500,v.seed+142))-60*wave(x,y,380,v.seed+143)*seen(380,step), floor=v.base-9;
+        const double land=f.h; f.h=mix(floor,std::max(land,floor+.6),ramp(0,1500,shore)); f.wood=0; f.meadow=0;
+        if (shore>300) buttes(v,x,y,step,f);
+        const double in=ramp(260,-420,shore); if (in<=0) return;
+        double rim=0, tone=0;
+        for (int k=0;k<2;++k) {                                  // plates of a room, thinner cracks in them
+            const double l=k ? 2.6 : 11; if (seen(l,step)<=0) break; const double px=(x+l*.35*wave(x,y,l*2.3,v.seed+145))/l, py=(y+l*.35*wave(x,y,l*2.3,v.seed+146))/l, fx=std::floor(px), fy=std::floor(py); double a=9, b=9; std::uint32_t whose=0;
+            for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) { const std::uint32_t g=hash(int(fx)+i,int(fy)+j,v.seed+147u+unsigned(k)); const double d=std::hypot(fx+i+.5+((g&255)/255.-.5)*.8-px,fy+j+.5+(((g>>8)&255)/255.-.5)*.8-py); if (d<a) { b=a; a=d; whose=g; } else b=std::min(b,d); }
+            const double edge=(b-a)*l*.5, w=seen(l*.35,step)*(k ? .45 : 1); rim+=w*std::exp(-edge*edge/(k ? .010 : .055)); tone+=w*((((whose>>16)&255)/255.)-.5)*(k ? .05 : .10);
+        }
+        const double old=ramp(-.45,.35,wave(x,y,900,v.seed+149)+.4*wave(x,y,240,v.seed+150));
+        f.h+=in*(.13*std::min(rim,1.2)+.25*wave(x,y,420,v.seed+148)*seen(420,step)); f.salt=in*(.55+.45*old)*ramp(1500,-900,shore+500*wave(x,y,1100,v.seed+151)); f.salt=std::max(f.salt,in*.35); f.tone=tone+.16*std::min(rim,1.)-.10*(1-old);
+    }
+
     // A river with more stones than it can carry: it lays them down, loses its way among them and runs in many arms; woods to the edge of the stones.
     void braids(const Vista& v, double x, double y, double step, Form& f) const {
         const double p=(v.seed%628u)*.01, e0=8; const auto line0=[&](double a) { return 420*std::sin(a/1900+p)-420*std::sin(p-1.8)+(v.seed&2 ? -2900 : 2900)*std::pow(ramp(1200,8200,a),1.2); };      // far away it turns and is lost behind a spur
@@ -638,12 +710,14 @@ private:
             const auto& p=kinds[v.seed%5u]; const auto& q=kinds[(v.seed/5u+1+v.seed)%5u]; const double t=ramp(-.2,.2,wave(x,y,110,v.seed+118)), much=f.bloom*own*grass*(.10+.32*ramp(-.1,.4,wave(x,y,24,v.seed+119)))*(1-trees); for (int i=0;i<3;++i) col[i]=mix(col[i],mix(p[i],q[i],t),much);
         }
         for (int i=0;i<3;++i) col[i]=mix(col[i],i==2 ? .89 : i ? .85 : .82,std::max(0.,(snow-(1-was))/std::max(was,.02))*(snow>1-was ? 1 : 0));
+        if (const double s=f.sand*own;s>0) { const double q=std::exp(f.tone+.10*mott); const double sand[3]={l.sand.r,l.sand.g,l.sand.b}; for (int i=0;i<3;++i) col[i]=mix(col[i],sand[i]*q,s*(1-bare)); }
+        if (const double s=f.salt*own;s>0) { static constexpr double crust[3]={.68,.645,.585}; const double q=std::exp(f.tone+.10*mott); for (int i=0;i<3;++i) col[i]=mix(col[i],std::min(crust[i]*q,.82),s*(1-bare)); }
         if (f.gravel>0) { const double grey=.125*(1+.35*mott)*(1+.25*wave(x,y,24,v.seed+134)*seen(24,step)); for (int i=0;i<3;++i) col[i]=mix(col[i],grey*(i==2 ? .97 : 1.),f.gravel*own); }
         const double foam=f.foam; for (int i=0;i<3;++i) col[i]=mix(col[i],.80,foam);
         const auto byte=[](double q) { return std::uint8_t(std::clamp(q,0.,1.)*255+.5); };
         for (int i=0;i<3;++i) c.color[i]=byte(std::sqrt(std::clamp(col[i],.002,1.)));
-        const double white=std::max(snow,f.gravel>0 ? 0. : foam), open=1-white, sands=c.sand/255.*(1-bare); c.snow=byte(white); const double stone=std::max({bare,c.rock/255.*(1-own),.7*f.gravel*own}), rest=std::min(sands,1-stone); c.rock=byte(open*stone); c.sand=byte(open*rest); c.grass=byte(grass*(1-rest)); c.trees=byte(trees);
-        c.soil=byte(l.pressurePa<2000 ? 0 : open*(1-stone-rest)); if (c.lava && bare>.5) c.lava=0;
+        const double white=std::max(snow,f.gravel>0 ? 0. : foam), open=1-white, sands=mix(c.sand/255.,f.sand>0 ? f.sand : f.salt>0 ? 0 : c.sand/255.,own)*(1-bare); c.snow=byte(white); const double stone=std::max({bare,c.rock/255.*(1-own)*(1-f.sand),.7*f.gravel*own}), rest=std::min(sands,1-stone); c.rock=byte(open*stone); c.sand=byte(open*rest); c.grass=byte(grass*(1-rest)); c.trees=byte(trees);
+        c.soil=byte(l.pressurePa<2000 ? 0 : open*(1-stone-rest)); if (f.sand+f.salt>0) c.clear=byte(std::max(f.sand,std::min(1.,f.salt*2.2)*.93)*own); if (c.lava && bare>.5) c.lava=0;
     }
 };
 

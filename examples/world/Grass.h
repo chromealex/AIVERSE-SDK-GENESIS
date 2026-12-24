@@ -75,12 +75,14 @@ public:
     }
     void wants(std::vector<Want>& out) override { out.insert(out.end(),missing_.begin(),missing_.end()); }
     void give(gfx::Device& dev, int body, const planet::Tile& t, const std::uint8_t* bytes, std::size_t size) override {
-        if (body!=body_ || map_.count(key(t)) || !tufts_.valid()) return;
-        Patch p; p.tile=t; p.seen=now_;
+        const auto was=map_.find(key(t)); if (body!=body_ || (was!=map_.end() && !was->second.old) || !tufts_.valid()) return;
+        Patch p; p.tile=t; p.seen=now_; if (was!=map_.end()) { p.depth=was->second.depth; if (was->second.row>=0) free_.push_back(was->second.row); map_.erase(was); }
         if (size>=32) { double head[4]; std::memcpy(head,bytes,32); p.middle={head[0],head[1],head[2]}; p.low=int(head[3]); const std::size_t n=std::min((size-32)/sizeof(Tuft),std::size_t(Meadow::kTufts)); p.tufts.resize(n); if (n) std::memcpy(p.tufts.data(),bytes+32,n*sizeof(Tuft)); }
         p.wild=p.tufts; p.wildLow=p.low; if (!settle(dev,p,true)) return;
         map_[key(t)]=std::move(p);
     }
+    /// Other plants grow within `metres` of a place now: its tufts stand until the new ones come.
+    void again(int body, Vec dir, double R, double metres) { if (body==body_) for (auto& [k,p]:map_) if (length(p.tile.at(.5,.5)-dir)*R<metres+20) p.old=true; }
     void prepare(gfx::Device& dev, const Frame& f) override {
         // The nearest body with a place to stand on.
         if (f.body!=body_) { if (f.altitude>200 || models_.empty()) return; clear(); body_=f.body; }
@@ -100,7 +102,7 @@ public:
             if (t.x<0 || t.y<0 || t.x>=int(k) || t.y>=int(k)) { double p, q; const int g=planet::faceOf(there,p,q); t={g,level,std::clamp(int((p+1)/2*k),0,int(k)-1),std::clamp(int((q+1)/2*k),0,int(k)-1)}; }
             const auto found=map_.find(key(t)); const float3 c=view.transformPoint(f.toScene(found==map_.end() ? there*length(f.eye) : found->second.middle)); const float r=float(side*.8/unit); const bool in=c.z<r && std::fabs(c.x)<-c.z*wide*1.05f+r*1.6f;
             if (found==map_.end()) { missing_.push_back({f.body,t,(in ? 2 : 1)/(1+way)}); continue; }
-            Patch& p=found->second; p.seen=now_; const bool all=f.kept && way<24; if (!in && !all) continue;
+            Patch& p=found->second; p.seen=now_; if (p.old) missing_.push_back({f.body,t,(in ? 1. : .5)/(1+way)}); const bool all=f.kept && way<24; if (!in && !all) continue;
             if (town_.changes && p.town!=changes && left>0) { --left; settle(dev,p,false); }
             if (p.row<0) continue;
             // No tuft hangs over a ground that is still coarse.
@@ -232,7 +234,7 @@ private:
     static constexpr int kLevels=6;
     struct Model { std::uint32_t kind=0; float top=1; std::uint32_t first[kLevels]{}, count[kLevels]{}; int strips=0, seeds=0, stripAt=0, seedAt=0, ballAt=0; };
     struct Piece { gfx::BufferHandle vertices, indices; std::uint32_t count=0; };
-    struct Patch { planet::Tile tile; Vec middle; int row=-1, low=0, depth=-1; double seen=0; std::vector<Tuft> tufts, wild; std::vector<std::uint16_t> order; std::vector<std::uint8_t> model; double reach=0; int wildLow=0; unsigned town=0; };      // wild: as the worker sent them, before a town took its part; order: of tufts by rank, those that stay longest first; model: which each of them is; reach: of them from the middle
+    struct Patch { bool old=false; planet::Tile tile; Vec middle; int row=-1, low=0, depth=-1; double seen=0; std::vector<Tuft> tufts, wild; std::vector<std::uint16_t> order; std::vector<std::uint8_t> model; double reach=0; int wildLow=0; unsigned town=0; };      // wild: as the worker sent them, before a town took its part; order: of tufts by rank, those that stay longest first; model: which each of them is; reach: of them from the middle
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.face)<<56|std::uint64_t(std::uint32_t(t.x))<<28|std::uint32_t(t.y); }
     float keep(float d) const { const float a=1-.62f*std::clamp((d-14)/(far_*.45f),0.f,1.f), e=std::clamp((far_-d)/(far_*.35f),0.f,1.f); return a*e; }
     int pick(int kind, float turn) const { int n=0; for (const auto& m:models_) n+=int(m.kind)==kind; if (!n) return 0; int k=int(turn*97)%n; for (std::size_t i=0;i<models_.size();++i) if (int(models_[i].kind)==kind && !k--) return int(i); return 0; }
@@ -271,7 +273,7 @@ vec3 place(Stand s,vec3 p,float sway){ float tall=clamp(p.y/t_misc.w,0.0,1.0); p
   vec3 q=s.X*p.x+s.Z*p.z+s.up*(p.y-0.012); q+=(s.e*0.8+s.n*0.6)*(gust*t_wind.y*tall*tall*s.size*t_misc.w*2.0*sway); return s.root+q*t_misc.y; }
 vec3 tinted(Stand s,float dry){ dry=clamp(s.dry+(dry-0.5)*0.7,0.0,1.0); vec3 g=s.ground, own=mix(vec3(0.150,0.225,0.060),vec3(0.60,0.475,0.255),dry)*(0.8+0.4*fract(s.turn*7.0)); float lum=dot(g,vec3(0.3,0.6,0.1)); return mix(own,own*(g/max(lum,0.01))*0.55+g*0.9,0.45); }
 out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out vec4 v_look; out vec3 v_haze; out vec3 v_left; out vec3 v_lamp; flat out vec3 v_sun; flat out vec3 v_sky; flat out vec3 v_soil; flat out vec2 v_metre;
-void lit(Stand s){ v_metre=vec2(1.0/t_misc.y,s.near); v_soil=s.ground; v_lamp=t_lamp.rgb*s.lamp*(1.0+0.7*s.mown);      // a mown blade is as light as the lawn it stands in
+void lit(Stand s){ v_metre=vec2(1.0/t_misc.y,s.near); v_soil=s.ground; v_lamp=t_lamp.rgb*s.lamp*(1.0+0.7*s.mown); if(aLife.x>0.0){ float a=fract(s.turn*11.3); v_lamp=lifeTone(0.10+0.75*fract(s.turn*5.7))*(0.10+1.5*smoothstep(0.78,0.97,a))*(0.75+0.25*sin(aLife.z*(0.5+0.6*a)+s.turn*31.0))*lifeDark(dot(s.up,aTo.xyz)); }      // a mown blade is as light as the lawn it stands in
   vec3 h=v_pos/t_misc.y; float r=length(h+aEye.xyz), mu=dot(s.up,aTo.xyz); airThrough(normalize(s.root),s.d,v_haze,v_left); v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989; v_sky=airSky(mu)*0.31830989; }
 )";
     static constexpr const char* kVertex=R"(
@@ -296,7 +298,7 @@ vec3 blade(vec3 base,vec3 N,vec3 V,float tall,float pass,float shade,float open)
   float through=pass*(max(-nl,0.0)*0.62+0.10+0.35*pow(max(dot(-V,L),0.0),4.0)); vec3 glow=base*mix(vec3(1.25,1.12,0.62),vec3(1.0),smoothstep(0.9,1.4,base.r/max(base.g,1e-3)));
   vec3 round_=v_sun*mu*mix(v_soil,v_col,0.5)*(0.55-0.35*N.y)*mix(0.45*open,1.0,shade); vec3 among=v_sun*mu*open*(0.13+0.32*tall)*(0.8+0.2*N.y)*mix(vec3(1.0),vec3(1.15,1.15,0.7),0.6);
   vec3 c=base*(v_sun*shade*max(nl,0.0)*0.85*deep+v_sky*(0.45+0.55*tall)*(0.7+0.3*N.y)+among+round_*mix(0.6,1.0,tall))+glow*v_sun*shade*through*deep;
-  c+=base*v_lamp*(0.45+0.55*tall)*deep;
+  c+=base*v_lamp*(0.45+0.55*tall)*deep; if(aLife.x>0.0) c+=v_lamp*(0.02+0.55*pow(tall,5.0));      // living light sits in the tips
   if(aTorch.x>0.0) c+=base*(torchLight(v_pos*v_metre.x,N)*0.7+torchLight(v_pos*v_metre.x,V)*0.25)*deep*torchShade(v_pos,up)+base*torchBack(v_pos*v_metre.x,N)*deep; return c; }
 )";
     static constexpr const char* kFragment=R"(

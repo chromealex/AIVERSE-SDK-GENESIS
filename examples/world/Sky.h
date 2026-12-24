@@ -239,7 +239,8 @@ private:
     void orbit(const Space& space, const Worlds& worlds, const View& view, int i, double date, double unit, int height, double lines) {
         using namespace course;
         const auto& b=space.bodies[std::size_t(i)]; if(b.a<=0 || b.n==0 || b.e==1 || b.parent<0) return;
-        const Vec eye=view.from(worlds,b.parent); const double scale=height/(2*Course::kLens), size=b.e>1 ? length(view.from(worlds,i)-eye) : b.a, px=size/std::max(length(eye),size*.05)*scale;
+        Vec eye=view.from(worlds,b.parent); if (const auto& h=space.bodies[std::size_t(b.parent)]; b.round && h.paired) eye=eye+Space::still(h).out(Space::ellipse(h,date-space.epoch));      // the point between two stars
+        const double scale=height/(2*Course::kLens), size=b.e>1 ? length(view.from(worlds,i)-eye) : b.a, px=size/std::max(length(eye),size*.05)*scale;
         // A hundred asteroids would cover the picture with lines: theirs shows only when the camera is with them.
         const double all=lines*smooth(10,45,px)*(i==view.body ? .7 : .04+.46*smooth(150e3,1200e3,b.radius))*(b.look==world::Body::Neutron ? smooth(100,1000,length(view.from(worlds,i))/b.radius) : 1); if(all<=.003) return;     // beside a neutron star a line would pass for one more beam
         const Axes host=Space::still(space.bodies[std::size_t(b.parent)]); const Vec p=host.out(b.p)*b.a, q=host.out(b.q)*(b.a*std::sqrt(std::fabs(1-b.e*b.e)));

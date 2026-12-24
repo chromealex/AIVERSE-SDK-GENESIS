@@ -27,6 +27,11 @@ def alive(id, name, au, mass, radius, day, tilt, cover, soil, sand, colour, brig
     return {"bright": bright, "cloud": cloud, "id": id, "name": name, "au": au, "mass": mass, "radius": radius, "day": day, "tilt": tilt, "cover": cover, "soil": soil, "sand": sand, "color": colour, "air": air}
 
 
+def wooded(id, name, km, phase, mass, radius, tilt, leaf, bright, rain, vistas, **air):
+    """A moon with life of its own, kept as the model makes it: its woods stand. leaf: colour of the leaves, folk: a people of the woods (src/Bestiary.h)."""
+    return {"id": id, "name": name, "km": km, "phase": phase, "mass": mass, "radius": radius, "tilt": tilt, "leaf": leaf, "bright": bright, "rain": rain, "vistas": vistas, "air": air}
+
+
 def rock(id, name, au, mass, radius, colour, **air):
     return {"id": id, "name": name, "au": au, "mass": mass, "radius": radius, "color": colour, "air": air}
 
@@ -59,7 +64,27 @@ SYSTEMS = [
         gas("life-quartz-b", "Quartz b", .06, 300, 14.2, "#caa08a"),
         alive("life-quartz", "Quartz", 2.1, .7, .9, 22, 8, (.250, .075, .035), (.300, .270, .252), (.444, .420, .384), "#d8c4b4", .26, oxygenPpm=350000, magneticPermille=100, pressurePa=90000, carbonDioxidePpm=500, oceanPermille=480),
         rock("life-quartz-d", "Quartz d", 3.6, 1.8, 1.17, "#c9cdd2")]),
+    (star("life-moros-star", "Moros's star", 5900, 1.05, 1.08, 1.27, 4.8, 148, 27, 340), [
+        rock("life-moros-b", "Moros b", .34, 1.4, 1.1, "#a98a72"),
+        {**gas("life-moros-c", "Moros c", 1.16, 210, 11.4, "#6fa3a8"), "living": wooded("life-moros", ("Морось", "Moros"), 1240000, 2.2, .42, .78, 11, (.012, .070, .046), .2, 2600, "towers,valley,loops,canyon",
+            pressurePa=140000, oxygenPpm=215000, carbonDioxidePpm=3000, oceanPermille=520)},
+        gas("life-moros-d", "Moros d", 4.1, 38, 6.2, "#b9a7cf")]),
+    (star("life-krona-star", "Krona's star", 4850, .79, .76, .30, 6.4, 224, 48, 260), [
+        rock("life-krona-b", "Krona b", .19, .7, .89, "#a3785c"),
+        {**rock("life-krona", "Krona", .60, .47, .92, "#6f8f5a", pressurePa=170000, oxygenPpm=230000, carbonDioxidePpm=2500, oceanPermille=430), "day": 34, "tilt": 9, "bright": .2,
+         "woods": {"leaf": (.030, .062, .018), "rain": 2300, "vistas": "towers,valley,canyon", "folk": True, "homes": True}},
+        gas("life-krona-d", "Krona d", 1.8, 120, 10.6, "#c7b27f"), gas("life-krona-e", "Krona e", 5.2, 17, 4.1, "#7d9fc2")]),
 ]
+
+
+def settle(n, world, leaf, rain, vistas, **who):
+    """Wet woods as the model makes them, and who lives there: folk, a people of the woods; homes, their villages in the crowns of giant trees (src/Bestiary.h)."""
+    if n["climate"] != "temperate" or n["sea"] != "water" or n["stage"] != "animals" or not n["plants"]["canopy"]:
+        raise SystemExit(f"{world['id']}: {n['climate']}, {n['sea']}, {n['stage']}: no woods there")
+    n.update(tiltDeg=world["tilt"], locked=False, rainMm=rain, vistas=vistas, **who)
+    n["make"]["env"][7], n["make"]["env"][10] = rain, world["tilt"] * 10
+    n["plants"]["canopy"].update(cover=.86, heightM=36, crownM=12.5, leafColor=leaf)
+    n["plants"]["ground"].update(leafColor=[round(v * 1.15, 4) for v in leaf])
 
 
 # Which throw of the dice a planet's moons come from: those of the six worlds with life were chosen among a few, all of them follow the same laws.
@@ -73,6 +98,9 @@ def main():
     asks = []
     for s, planets in SYSTEMS:
         for q in planets:
+            star_ = {"starTemperatureK": s["kelvin"], "starMassSun": s["massSun"], "ageGyr": s["age"], "semiMajorAU": q["au"], **({"starLuminositySun": s["light"]} if s["light"] else {"starRadiusSun": s["radiusSun"]})}
+            if m := q.get("living"):
+                asks.append({"id": m["id"], "exoplanet": {**star_, "massEarth": m["mass"], "radiusEarth": m["radius"], **m["air"]}})
             if q.get("gas"):
                 continue
             x = {"starTemperatureK": s["kelvin"], "starMassSun": s["massSun"], "ageGyr": s["age"], "semiMajorAU": q["au"], "massEarth": q["mass"], "radiusEarth": q["radius"], **q["air"]}
@@ -91,7 +119,13 @@ def main():
                 o["gas"] = {"massEarth": q["mass"], "gravityG": round(q["mass"] / q["radius"] ** 2, 3), "fluxEarth": round(flux, 4), "teqK": round(278.6 * flux ** .25, 1), "locked": near, "hours": round(days * 24, 1) if near else 11}
             else:
                 n = numbers[q["id"]]
-                n["name"], n["plants"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}
+                n["name"] = q["name"]
+                if "woods" in q:
+                    settle(n, q, **q["woods"])
+                    n["dayHours"], n["make"]["env"][11], o["bright"] = q["day"], q["day"], q["bright"]
+                    o["animals"] = True      # the scene makes animals only for those in fauna.json and those that ask (world.js, settled())
+                else:
+                    n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
                 if "cover" in q:
                     if n["climate"] != "temperate" or n["sea"] != "water":
                         raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no place for what lives there")
@@ -114,6 +148,18 @@ def main():
         for q in r["planets"]:
             if found[q["id"]]:
                 q["moons"] = found[q["id"]]
+    for s, planets in SYSTEMS:
+        for q in planets:
+            if m := q.get("living"):
+                host = next(p for r in out for p in r["planets"] if p["id"] == q["id"])
+                n, days = numbers[m["id"]], 2 * math.pi * math.sqrt((m["km"] * 1000) ** 3 / (moons.G * moons.EARTH_KG * (q["mass"] + m["mass"]))) / 86400
+                settle(n, m, m["leaf"], m["rain"], m["vistas"], folk=True)      # rain: the model takes no account of the warm sea under the giant's tides
+                n.update(name=m["name"][1], dayHours=round(days * 24, 1))      # the tides hold one side to the giant
+                n["make"]["env"][11] = round(days * 24)
+                # Those of its neighbours that would come near it are not there.
+                host["moons"] = [{"id": m["id"], "name": {"ru": m["name"][0], "en": m["name"][1]}, "radiusKm": round(m["radius"] * 6371), "km": m["km"], "days": round(days, 4), "e": 0, "phase": m["phase"], "color": m["leaf"], "bright": m["bright"], "kind": "sea", "from": "disc", "living": True, "animals": True, "numbers": n}] + [o for o in host.get("moons", []) if not .7 < o["km"] / m["km"] < 1.45]
+                n["radiusKm"] = host["moons"][0]["radiusKm"]
+                print(f"{m['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {days:.2f} days")
     lines = ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in out)
     (ROOT / "examples/site/alien/systems.json").write_text('{"systems":[\n' + lines + "\n]}\n", encoding="utf-8")
     for r in out:

@@ -77,6 +77,8 @@ public:
     }
     bool broken() const { return broken_; }
     void use(gfx::Device& dev, bool alone=false) const { dev.setPipeline(alone && alone_.valid() ? alone_ : pipeline_); }
+    /// Builds what a drawing into the picture binds (there it is the engine's twin for linear light), for a phone that has no way to build behind the picture.
+    void make(gfx::Device& dev) const { if (!valid()) return; dev.warmPipelineColorStatus(pipeline_,gfx::PixelFormat::RGBA16F); if (first_==gfx::PixelFormat::RGBA16F) { use(dev); dev.draw(0); } }
     void shutdown(gfx::Device& dev) {
         if (pipeline_.valid()) dev.destroyPipeline(pipeline_);
         if (alone_.valid()) dev.destroyPipeline(alone_);
@@ -213,22 +215,31 @@ public:
     }
     bool ready(gfx::Device& dev) { const bool a=march_.ready(dev), b=gather_.ready(dev), c=turns_<2 || ends_.ready(dev); return a && b && c; }
     bool broken() const { return march_.broken() || gather_.broken() || ends_.broken(); }
+    void make(gfx::Device& dev) const { march_.make(dev); }      // the long one of the two
     struct Shot {
         Lens lens; Vec move;            // metres the eye went since the last frame, body axes
         int width=1, height=1;          // of the march
         int steps=64;
         float soft=1;                   // how much the neighbours of a pixel smooth it
         bool reset=false;               // forget what was gathered
+        int strips=1;                   // the march is spread over so many frames, so that no command holds a weak card for long
         float most=.92f;                // share of the past that is kept at most: less while the light flickers
     };
+    /// False: a march is half way, the caller keeps its shot and its block as they are until it is whole.
+    bool begins() const { return row_==0; }
+    /// The view the picture of color() was marched in: behind the present one when the march takes several frames.
+    struct View { float lens[4]; float4 x, y, z; float clip[4]; float4 more; };        // more: uFoot, uJit, steps, soft
+    const View& shown() const { return past_; }
     /// bind() sets the caller's textures from slot 1 and the block U1.
     template<class Bind> bool draw(gfx::Device& dev, const Noise& noise, const Shot& s, Bind&& bind) {
         if (!noise.ready() || !room(dev,s.width,s.height)) return false;
-        if (s.reset) calm_=0;
+        const bool parts=s.strips>1; if (s.reset && row_==0) { calm_=0; if (parts) whole_=false; }
         View v; fill(v,s);
         const int old=1+int(frame_&1), out=2-int(frame_&1);
-        if (!openTargets(dev,{color_[0],far_},true,false)) return false;
-        march_.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); dev.endPass();
+        if (!openTargets(dev,{color_[0],far_},!parts,parts)) return false;
+        const int rows=parts ? (s.height+s.strips-1)/s.strips : 0; if (parts) dev.setScissor({0,row_,s.width,std::min(rows,s.height-row_)});
+        march_.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); if (parts) dev.setScissor({}); dev.endPass();
+        if (parts) { row_+=rows; if (row_<s.height) return whole_; row_=0; whole_=true; }
         if (turns_>1) {
             if (!openTargets(dev,{end_},false,false)) return false;
             ends_.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); dev.endPass();
@@ -254,11 +265,12 @@ float volumeHides(float T,float t,float end){ return t>0.?(1.-T)*(1.-T)*(1.-smoo
 // Light and transmittance at a full pixel; end: how far that pixel looks. Neighbours that look past an edge do not count.
 vec4 volumeAt(sampler2D color,sampler2D far,vec2 uv,float end,out float t){ vec2 z=vec2(textureSize(color,0)), q=uv*z-.5, b=floor(q); q-=b; vec4 s=vec4(0.); float w=0., wt=0.; t=-1.; end=min(end,1e30);
   for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1), i=clamp(ivec2(b)+e,ivec2(0),ivec2(z)-1); vec2 m=mix(1.-q,q,vec2(e)); vec4 g=texelFetch(far,i,0); vec2 f=vec2(farGet(g.xy),farGet(g.zw)); float same=exp(-min(abs(log2(max(f.y,1e-3)/max(end,1e-3)))*6.,16.)), a=m.x*m.y*mix(same,1.,volumeHides(g.a,f.x,min(f.y,end)))+1e-7*m.x*m.y+1e-12; s+=texelFetch(color,i,0)*a; w+=a; if(f.x>0.){ t=wt>0.?mix(t,f.x,a/(wt+a)):f.x; wt+=a; } }
+  if(w<.02){ s=vec4(0.); w=0.; wt=0.; t=-1.;       // beside an edge none of the four looks as far as this pixel: one farther off does
+    for(int y=-2;y<4;y++) for(int x=-2;x<4;x++){ ivec2 e=ivec2(x,y), i=clamp(ivec2(b)+e,ivec2(0),ivec2(z)-1); vec2 r=vec2(e)-q; vec4 g=texelFetch(far,i,0); vec2 f=vec2(farGet(g.xy),farGet(g.zw)); float a=exp(-min(abs(log2(max(f.y,1e-3)/max(end,1e-3)))*6.,16.)-.7*dot(r,r))+1e-12; s+=texelFetch(color,i,0)*a; w+=a; if(f.x>0.){ t=wt>0.?mix(t,f.x,a/(wt+a)):f.x; wt+=a; } } }
   if(t<=0.&&s.a<w) for(int y=-2;y<3;y++) for(int x=-2;x<3;x++) t=max(t,farGet(texelFetch(far,clamp(ivec2(b)+ivec2(x,y),ivec2(0),ivec2(z)-1),0).xy));   // the gathering has spread it a little
   return s/w; }
 )";
 private:
-    struct View { float lens[4]; float4 x, y, z; float clip[4]; float4 more; };        // more: uFoot, uJit, steps, soft
     struct Past { View view; float4 move; };                                           // move.w: share of the past that is kept
     void fill(View& v, const Shot& s) const {
         std::copy(s.lens.wide,s.lens.wide+4,v.lens); std::copy(s.lens.clip,s.lens.clip+4,v.clip);
@@ -277,8 +289,9 @@ private:
         if (turns_>1) { d.width=w; d.height=h; end_=dev.createTexture(d); away_=dev.createTexture(d); if (!end_.valid() || !away_.valid()) return false; }
         return color_[0].valid() && color_[1].valid() && color_[2].valid() && far_.valid();
     }
-    void free(gfx::Device& dev) { for (auto& t:color_) drop(dev,t); drop(dev,far_); drop(dev,end_); drop(dev,away_); w_=h_=0; calm_=0; }
+    void free(gfx::Device& dev) { for (auto& t:color_) drop(dev,t); drop(dev,far_); drop(dev,end_); drop(dev,away_); w_=h_=0; calm_=row_=0; whole_=false; }
 
+    int row_=0; bool whole_=false;                 // of a march in parts
     int textures_=0, w_=0, h_=0, now_=1, calm_=0, turns_=1;
     std::uint64_t frame_=0;
     std::array<gfx::TextureHandle,3> color_;       // this frame's march; two that take turns to gather

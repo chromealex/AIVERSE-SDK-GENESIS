@@ -88,6 +88,8 @@ int main() {
     const int cluster=add("pleiades",-1,B::Place,3e11,0,0,0,0), alcyone=add("alcyone",cluster,B::Star,6e6,0,0,.2,1); s.bodies[std::size_t(cluster)].at=course::sky(56.6,24.1)*(135.*3.0857e16); s.bodies[std::size_t(cluster)].fit=400; s.bodies[std::size_t(alcyone)].at={1.1e16,-8e15,2e16};
     Test w(s); w.date=2461397; const int n=int(s.bodies.size()); constexpr double dt=1/60.; constexpr int H=900;
     const auto name=[&](int i) { return s.bodies[std::size_t(i)].id; };
+    // A craft of the cards has a number past the list (World::kCrafts): it is in no system, and nothing is read there.
+    if(s.root(1<<20)!=-1 || s.starOf(1<<20)!=-1 || s.root(-1)!=-1 || s.starOf(-1)!=-1 || s.root(moon)!=sun || s.starOf(moon)!=sun) fail("the root of a craft");
 
     // Down, a look around, and out again: by the wheel and by itself.
     double ground=0;

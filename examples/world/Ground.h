@@ -52,7 +52,7 @@ class Ground {
         "    if(g_turn[1].w>1.5){vec3 m=cross(g_across.xyz,g_along.xyz)+up;return normalize(g_across.xyz-m*(dot(g_across.xyz,up)/max(dot(m,up),0.05)));}\n"
         "    return normalize(g_across.xyz-up*dot(g_across.xyz,up));\n}\n";
     static std::string vertex() {
-        return std::string(AIVERSE_GLSL_FRAME)+block+kPlaceGlsl+airGlsl(4)+R"(
+        return std::string(AIVERSE_GLSL_FRAME)+block+kPlaceGlsl+(Suns::many ? "#define SUNS_APART\n" : "")+airGlsl(4)+R"(
 out vec3 v_pos; out vec3 v_up; out vec2 v_uv; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; out float v_sea; out vec4 v_season;
 uniform sampler2D tex12;
 // Snow, withered grass, fallen and yellow leaves at a knot (planet/Season.h). A map of eighty kilometres a cell is smooth enough for the mesh.
@@ -70,15 +70,18 @@ void main() {
     v_uv=(vec2(g)*3.0+0.5)/121.0;
     float d=length(s)*g_offset.w,r=length(s*g_offset.w+aEye.xyz),mu=dot(up,aTo.xyz);
     airThrough(normalize(s),d,v_haze,v_left);
+#ifdef SUNS
+    airUp=up;
+#endif
     v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989;
     v_sky=airSky(mu)*0.31830989;
     gl_Position=u_viewProj*vec4(place(s),1.0);
 })";
     }
     static std::string head() {
-        return std::string(AIVERSE_GLSL_FRAME)+airGlsl(4)+
+        return std::string(AIVERSE_GLSL_FRAME)+(Suns::many ? "#define SUNS_APART\n" : "")+airGlsl(4)+
             "layout(std140) uniform U0 { vec4 g_turn[3]; vec4 g_offset; vec4 g_centre; vec4 g_across; vec4 g_along; vec4 g_misc; mat4 g_clip; vec4 g_place; vec4 g_season; };\n"+
-            pagedShadowGlsl()+kAcross+R"(
+            pagedShadowGlsl()+sunsShade("g_offset.w")+kAcross+R"(
 in vec3 v_pos; in vec3 v_up; in vec2 v_uv; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; in float v_sea; in vec4 v_season;
 layout(location=0) out vec4 o_color;
 // Sun on water: the slopes of the waves blur its image, more of them the wider the pixel.
@@ -125,6 +128,18 @@ float yearHash(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=
 // wrap: cells after which it repeats, a power of two.
 float yearNoise(vec3 p,int wrap) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(k); wrap-=1;
     return mix(mix(mix(yearHash((i)&wrap),yearHash((i+ivec3(1,0,0))&wrap),f.x),mix(yearHash((i+ivec3(0,1,0))&wrap),yearHash((i+ivec3(1,1,0))&wrap),f.x),f.y),mix(mix(yearHash((i+ivec3(0,0,1))&wrap),yearHash((i+ivec3(1,0,1))&wrap),f.x),mix(yearHash((i+ivec3(0,1,1))&wrap),yearHash((i+ivec3(1,1,1))&wrap),f.x),f.y),f.z); }
+// The light of what lives on the ground: threads of fungi in patches among grass and moss, and from afar the mean of the woods. grass, trees: shares; crowns: how much of a place is covered by crowns too small to be drawn; at: from the lattice of 64 m; tone: a slow noise, -1..1.
+vec3 lifeGround(vec3 at,float grass,float trees,float crowns,float tone,float px,float mu) {
+    float dark=lifeDark(mu); if(dark<=0.0)return vec3(0.0);
+    vec3 c=lifeTone(0.38+0.40*tone)*crowns*trees*(0.040+0.030*tone);      // a wood of trees each with its dots, seen as one
+    float floor_=max(grass*0.45,trees)*(1.0-crowns); if(floor_<=0.01)return c*dark;
+    float wide=0.5+0.5*tone;
+    float patched=smoothstep(12.0,3.0,px); if(patched>0.0)wide=mix(wide,smoothstep(-0.12,0.60,yearNoise(at*0.0625,4)*0.6+yearNoise(at*0.25+3.0,16)*0.4)*1.15,patched);      // beds of moss some metres wide
+#ifdef NEAR
+    float near=smoothstep(0.6,0.05,px); if(near>0.0){ float n=yearNoise(at*0.5,32)*0.6+yearNoise(at*2.0+7.0,128)*0.4, m=abs(yearNoise(at*8.0,512)), thread=smoothstep(0.16,0.02,m)*smoothstep(0.045,0.012,px); wide=mix(wide,mix(wide*0.5,1.0,smoothstep(0.0,0.45,n))*(0.62+1.9*thread),near); }
+#endif
+    return (c+lifeTone(0.30+0.62*wide)*(0.10+0.90*wide*sqrt(wide))*floor_*0.105)*dark;
+}
 // A phone takes its patches from the picture of the ground itself, dark places above zero: an octave of noise is eight hashes of whole numbers a pixel.
 float patches() { const vec3 w=vec3(0.3,0.59,0.11); vec3 fine=textureLod(tex2,v_uv,1.0).rgb,wide=textureLod(tex2,v_uv,4.0).rgb; return clamp(dot(wide*wide,w)/max(dot(fine*fine,w),0.002)-1.0,-1.0,1.0)*0.5; }
 // How much of a place is white. Thin snow lies in patches, long in hollows and on gentle slopes; deep snow leaves only cliffs. far: from the middle of the planet, metres; near: from the lattice of 64 m.
@@ -276,6 +291,9 @@ void main() {
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,dot(up,aTo.xyz));
     shade*=grain;
     vec3 c=base*(v_sun*disk*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,dot(up,aTo.xyz))*open);
+#ifdef SUNS
+    c+=base*moreLight(v_pos,n,up,v,g_misc.z,0.1,grain);
+#endif
 #if defined(NEAR)&&defined(FROST)
 #ifndef AIRY
     if(crust)c+=crustLight(ice,n,up,v,aTo.xyz,v_sun*sunShade(v_pos,up)*smoothstep(-0.02,0.05,dot(up,aTo.xyz)),base,ever,kind.g,length(way));
@@ -286,6 +304,9 @@ void main() {
 #endif
 #if defined(NEAR)&&!defined(VOID)&&!defined(SNOW_LEAN)
     if(snowMuch>0.3)c+=v_sun*shade*9.0*snowSpark(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,n,v,aTo.xyz,snowMuch,length(fwidth(v_pos))*g_offset.w*0.7);
+#endif
+#ifndef VOID
+    if(aLife.x>0.0)c+=lifeGround(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,kind.a*step(kind.g,0.02),form.z,form.z*max(max(smoothstep(g_far.x,g_far.y,length(v_pos)*g_offset.w),1.0-g_far.w)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,length(fwidth(v_pos))*g_offset.w)),patches()*2.0,length(fwidth(v_pos))*g_offset.w,dot(up,aTo.xyz))*(1.0-white);
 #endif
     if(g_misc.z>0.3)c+=base*v_sun*0.16*dot(base,vec3(0.3,0.59,0.11))*max(dot(up,aTo.xyz),0.0);     // no sky here: a shadow is lit by the ground around it
     // and in a trough by the other wall, which faces the star: so it comes from the side away from it
@@ -366,7 +387,12 @@ void main() {
     float mean=max(dot(wide,w),0.004); mediump float patches=clamp(mean/max(dot(raw,w),0.002)-1.0,-1.0,1.0)*0.5;      // dark places above zero
     mediump vec4 year=g_season.x>0.5?v_season:vec4(0.0);
     // Woods whose crowns are too small to be drawn one by one.
-    float drawn=1.0-max(smoothstep(g_far.x,g_far.y,away),1.0-g_far.w); mediump float cover=0.0;
+    mediump float cover=0.0;
+#ifdef ORBIT
+    const float drawn=0.0;
+#else
+    float drawn=1.0-max(smoothstep(g_far.x,g_far.y,away),1.0-g_far.w);
+#endif
     if(g_leaf.a>0.0&&trees>0.004) {
         mediump vec3 tone=g_misc.w>1.5?clamp(raw/vec3(0.0325,0.0482,0.0222),0.35,2.5):vec3(1.0),leaf=max(g_leaf.rgb,vec3(0.004));
         tone=mix(mix(tone,vec3(0.24,0.135,0.028)/leaf,year.w*0.85),vec3(0.088,0.075,0.062)/leaf,year.z);
@@ -375,14 +401,18 @@ void main() {
         raw=mix(raw,g_leaf.rgb*tone*(1.0-0.7*patches),cover); n=mix(n,normalize(up+n*0.6),cover);
     }
     mediump vec3 base=raw;
-    bool photo=g_misc.w>0.5&&g_misc.w<1.5&&px>=20.0,frost=g_season.x>1.5&&px>300.0;
+    #ifdef ORBIT
+    bool photo=g_misc.w>0.5&&g_misc.w<1.5,frost=g_season.x>1.5;
+#else
+    bool photo=g_misc.w>0.5&&g_misc.w<1.5&&px>=60.0,frost=g_season.x>1.5&&px>300.0;      // reading that map is dear, and below that it would be a tenth of the colour
+#endif
     if(photo||frost) {
         vec3 d=normalize(v_up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz)); float c=length(d.xz); vec2 at=vec2(c<1e-6?0.5:atan(-d.z,d.x)*0.15915494+0.5,0.5-atan(d.y,c)*0.31830989);
         if(frost)year.x=1.0-textureLod(tex12,at,0.0).x;
         if(photo) {
             mediump vec3 p=textureLod(tex11,at,log2(max(sqrt(x*y)*g_offset.w/(g_centre.w*6.2831853)*float(textureSize(tex11,0).x),1e-3))).rgb;
             float pattern=clamp(dot(raw,w)/mean,0.6,1.6);
-            base=mix(raw,p*p*mix(1.0,pattern,smoothstep(6000.0,1500.0,px)),smoothstep(0.08,0.16,max(p.r,max(p.g,p.b)))*smoothstep(20.0,200.0,px));
+            base=mix(raw,p*p*mix(1.0,pattern,smoothstep(6000.0,1500.0,px)),smoothstep(0.08,0.16,max(p.r,max(p.g,p.b)))*smoothstep(60.0,240.0,px));
         }
     }
     if(g_season.x>0.5) {
@@ -401,8 +431,19 @@ void main() {
         n=mix(n,up,0.35*white);
     }
     n=normalize(n);
-    float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),shade=px<200.0?sunShadeOff(v_pos,up,0.1):1.0,open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
+#ifdef ORBIT
+    const float shade=1.0;
+#elif defined(HIGH)
+    float shade=px<200.0?cloudLit(v_pos,1.0):1.0;      // up here only clouds throw a shade as wide as a pixel
+#else
+    float shade=px<200.0?sunShadeOff(v_pos,up,0.1):1.0;
+#endif
+    float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
     vec3 c=base*(v_sun*mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,high)*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,high)*open);
+    if(aLife.x>0.0)c+=lifeDark(high)*(1.0-min(form.w>0.504?1.0:lake*2.0,1.0))*(lifeTone(0.38+0.8*patches)*cover*trees*(0.040+0.060*patches)+lifeTone(0.70+1.1*patches)*(0.5+patches)*max(grass*0.45,trees)*(1.0-cover)*0.050);      // lifeGround() of `land`
+#ifdef SUNS
+    c+=base*moreLight(v_pos,n,up,v,g_misc.z,0.1,1.0);
+#endif
 #ifdef WET
     float sea=g_misc.y>0.5?smoothstep(0.5,0.53,form.w+0.012)*step(lake,0.5):0.0,pond=smoothstep(0.46,0.54,lake)*(1.0-(g_season.x<1.5?smoothstep(0.45,0.60,year.x)*freezes:0.0));
     if(max(sea,pond)>0.0) {
@@ -464,6 +505,13 @@ public:
     mutable std::uint32_t asks=0, tried=0; int building=-1; bool broken=false, calm=true; mutable int rehearsal=-1;      // tried: has drawn before; calm: the eye rests
     static std::string words(int kind) {
         std::string s=kind&kVoid ? "#define VOID 1\n" : "#define AIRY 1\n"; if (kind&kFrost) s+="#define FROST 1\n"; if (kind&kWet) s+="#define WET 1\n"; if (kind&kNear) s+="#define NEAR 1\n"; return s; }
+    /// A phone's ground from above in two shorter programs: 0 from 25 km, without the maps of shadows, 1 from 1200 km, without the shade of
+    /// clouds and single trees too. Its card pays for the length of a program, not only for what of it runs. Built while the eye rests; until then the plain one stands in.
+    static constexpr double kHigh[2]={25e3,1.2e6};
+    gfx::ShaderHandle highShader[2]; gfx::PipelineHandle highPipe[2];
+    gfx::PipelineHandle high(gfx::PipelineHandle p) const {
+        if (!lean_ || lit_ || Suns::many || p.id!=landPipe.id) return p;      // several suns have only the plain one
+        const int i=over>kHigh[1] ? 1 : 0; return over>kHigh[i] && highPipe[i].valid() ? highPipe[i] : p; }
     /// Two sorts of ground cover all bodies, with air and without; each has one for the orbit and one for the way down.
     static std::array<int,2> sort(bool airy) { return airy ? std::array<int,2>{kWet,few(kNear)} : std::array<int,2>{kVoid,few(kNear|kVoid)}; }
     static int few(int kind) { return kind&kVoid ? kind : kind|kWet|(kind&kNear ? kFrost : 0); }
@@ -583,8 +631,9 @@ public:
     };
 
     /// A phone's plain ground is the short one: no other is drawn from above two hundred kilometres, nor over land with air.
+    static std::string plain(bool lean) { return lean ? head()+words(kWet)+Forest::groundGlsl(4)+landFar : head()+"#define WET 1\n"+Forest::groundGlsl(4)+mariaGlsl()+land; }
     bool init(gfx::Device& dev, bool lean=false) {
-        lean_=lean; const auto v=vertex(), l=lean ? head()+words(kWet)+Forest::groundGlsl(4)+landFar : head()+"#define WET 1\n"+Forest::groundGlsl(4)+mariaGlsl()+land, w=head()+water;
+        lean_=lean; const auto v=vertex(), l=plain(lean), w=head()+water;
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n";
         gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures;
         d.glslFragment=l.c_str(); d.label="World ground"; landShader=dev.createShader(d);
@@ -656,6 +705,13 @@ void main() {
         lattice(stride,ib,indices); lattice(stride*2,rough,roughs);
         return ib.valid() && landPipe.valid() && waterPipe.valid() && castPipe.valid() && sheetPipe.valid() && plainPipe.valid() && darkPipe.valid();
     }
+    void warmHigh(gfx::Device& dev, int i) {
+        if (!lean_ || Suns::many || highPipe[i].valid()) return;
+        const auto v=vertex(), f=head()+words(kWet)+(i ? "#define ORBIT 1\n" : "#define HIGH 1\n")+Forest::groundGlsl(4)+landFar;
+        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=13; d.label=i ? "World ground, orbit" : "World ground, high"; highShader[i]=dev.createShader(d);
+        auto p=landDesc; p.shader=highShader[i]; const auto made=dev.createPipeline(p);
+        if (highShader[i].valid() && made.valid() && dev.warmPipelineColorStatus(made,gfx::PixelFormat::RGBA16F)!=gfx::Device::PipelineColorWarmStatus::Failed) highPipe[i]=made;
+    }
     /// Builds the shaders that tiles have asked for, one at a time, behind the picture. True when one has just become ready.
     bool warm(gfx::Device& dev, bool lean) {
         lean_=lean; bool done=false; dev.setDeferredShaderBuild(true);
@@ -681,6 +737,13 @@ void main() {
         }
         dev.setDeferredShaderBuild(false);
         return done;
+    }
+    /// Several suns from now on (Suns.h): every shader anew, the plain one at once, the others as tiles ask.
+    bool suns(gfx::Device& dev) {
+        const auto drop=[&](gfx::ShaderHandle& s, gfx::PipelineHandle& p) { if (p.valid()) dev.destroyPipeline(p); if (s.valid()) dev.destroyShader(s); p={}; s={}; };
+        dev.waitIdle(); for (auto& n:kin) { if (n.pipe.valid() && !(n.pipe==landPipe)) drop(n.shader,n.pipe); n={}; } drop(landShader,landPipe); building=-1; asks=tried=0;
+        const auto v=vertex(), l=plain(lean_); gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=l.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures; d.label="World ground"; landShader=dev.createShader(d);
+        landDesc.shader=landShader; landPipe=dev.createPipeline(landDesc); kin[kWet]={landShader,landPipe,2}; return landShader.valid() && landPipe.valid();
     }
     std::uint32_t version() const { return epoch; }       // another one whenever a tile has come or gone
     bool bare() const { return lean_ && ((asks&0xf0f0f0f0u) || building>=0); }      // a phone lacks a shader for a body without air: the plain one is for the Earth
@@ -761,6 +824,10 @@ void main() {
                 if (n!=nodes.end() && n->second.ready) { n->second.stale=true; n->second.asked=-1; }
             }
         }
+    }
+    /// The same for all that is drawn within `metres` of a place.
+    void renewRound(int body, Vec dir, double R, double metres, double coarsest) {
+        for (auto& [k,n]:nodes) if (k.body==body && n.ready && k.level>0) if (const planet::Tile t{k.face,k.level,k.x,k.y}; t.side(R)/kGrid<=coarsest && planet::length(t.at(.5,.5)-dir)*R<metres+t.side(R)*.8) { n.stale=true; n.asked=-1; }
     }
     bool has(int body) const { for (int f=0;f<6;++f) { const auto i=nodes.find({body,f,0,0,0}); if (i==nodes.end() || !i->second.ready) return false; } return true; }
     /// The six faces of a body that is not in the picture yet: where a flight goes.
@@ -1258,7 +1325,7 @@ public:
             const double away=std::max(planet::length(t.ball.centre-at)-t.ball.reach,planet::length(at)-v.frame.radius-t.node->high); close=away<within;
             // Before they are needed, for the driver takes its time.
             if (over<2e5 && &t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
-            const auto pipe=fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<grains) ? kGrains : 0) : 0));
+            const auto pipe=high(fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<grains) ? kGrains : 0) : 0)));
             const int was=chart; if (fold && close) { double x, y; chart=planet::faceOf(planet::cross(t.node->across,t.node->along),x,y); }
             if (pipe.id!=now_) { now_=pipe.id; dev.setPipeline(pipe); bound(close); } else if (chart!=was) macro.bind(dev,v.frame,9,3,stands,chart);
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);

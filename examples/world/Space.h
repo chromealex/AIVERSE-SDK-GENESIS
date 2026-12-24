@@ -36,6 +36,9 @@ struct Body {
     bool stands=false; Vec stand;           // a place that turns with the host, its axes, m: a block in the rings
     Vec at;                                 // of a system's star, neutron star or black hole, from the Sun, m, axes of space
     double fit=0;                           // how much wider than the body its overview is; 0: as wide as its rings
+    bool paired=false;                      // of the first star of two that go round each other: a, e, p, q are of its own way round the point between them, which stands at `at`; axes as of its planets
+    bool round=false;                       // goes round that point and not round the star
+    bool more=false;                        // of another star of the system: one more sun of its planets (Suns.h)
     bool lit=false;                         // of a black hole: its gas lights the planets that go round it (docs/film-planets.md)
     bool own=false;                         // a star with a layer of its own: Supergiant.h or Dwarf.h, not StarBody
     int mate=-1; bool drop=false;           // the star so close to it that gas goes over; is it drawn out by that one
@@ -75,7 +78,9 @@ struct Space {
         if (b.stands) return axes(b.parent,jd).out(b.stand);
         if (b.a<=0) return b.at;
         const Vec v=ellipse(b,jd-epoch);
-        return b.parent<0 ? b.at+v : still(bodies[std::size_t(b.parent)]).out(v);
+        if (b.parent<0) return b.at+(b.paired ? still(b).out(v) : v);
+        const Body& host=bodies[std::size_t(b.parent)];
+        return still(host).out(b.round && host.paired ? v-ellipse(host,jd-epoch) : v);
     }
     Vec place(int i, double jd) const {
         Vec v;
@@ -91,9 +96,10 @@ struct Space {
     /// A star, also a dead one that shines, or a black hole whose gas does: planets may go round it.
     static bool shines(const Body& b) { return b.look==Body::Star || b.look==Body::Neutron || (b.look==Body::Hole && b.lit); }
     /// The middle of the system: a star or a black hole.
-    int root(int i) const { while (i>=0 && bodies[std::size_t(i)].parent>=0) i=bodies[std::size_t(i)].parent; return i; }
+    /// Of a craft, whose number stands past the list, there is none: -1.
+    int root(int i) const { if (std::size_t(i)>=bodies.size()) return -1; while (i>=0 && bodies[std::size_t(i)].parent>=0) i=bodies[std::size_t(i)].parent; return i; }
     /// The star a body belongs to; of a star, itself; of a black hole, its companion; -1: none.
-    int starOf(int i) const { if (i>=0 && bodies[std::size_t(i)].look==Body::Hole) return companion(i); while (i>=0 && !shines(bodies[std::size_t(i)])) i=bodies[std::size_t(i)].parent; return i; }
+    int starOf(int i) const { if (std::size_t(i)>=bodies.size()) return -1; if (bodies[std::size_t(i)].look==Body::Hole) return companion(i); while (i>=0 && !shines(bodies[std::size_t(i)])) i=bodies[std::size_t(i)].parent; return i; }
     /// The widest orbit of a star in the system of star i, m; 0: it has one star.
     double breadth(int i) const {
         double wide=0; const int top=root(i);

@@ -352,8 +352,14 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_imagine tests/PlanetImagine.cpp examples/planet/Open.cpp)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_imagine PRIVATE Threads::Threads)
-    add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
-    # Unique places of those planets: towers, canyons, lone volcanoes, drawn into the ground from the seed (examples/planet/Vistas.h).
+    add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+    # Animals from the numbers of an invented planet: many kinds, each with a place to live, bodies the scene can open (examples/world/Made.h).
+    add_executable(world_made examples/world/made_check.cpp examples/planet/Open.cpp)
+    target_include_directories(world_made PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(world_made PRIVATE Threads::Threads)
+    add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
+    set_tests_properties(world_made PROPERTIES TIMEOUT 300)
+    # Unique places of invented planets: towers, canyons, lone volcanoes, drawn into the ground from the seed (examples/planet/Vistas.h).
     add_executable(planet_vistas tests/PlanetVistas.cpp examples/planet/Open.cpp)
     target_include_directories(planet_vistas PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_vistas PRIVATE Threads::Threads)
@@ -660,6 +666,13 @@ add_test(NAME world_fall COMMAND world_fall)
 add_executable(world_inside examples/world/inside_way_check.cpp)
 target_include_directories(world_inside PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_inside COMMAND world_inside)
+# The way through the Death Star (docs/film-planets.md).
+add_executable(world_deck examples/world/deck_check.cpp)
+target_include_directories(world_deck PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_deck COMMAND world_deck)
+add_executable(world_rime examples/world/rime_check.cpp)
+target_include_directories(world_rime PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_rime COMMAND world_rime)
 add_executable(world_dive examples/world/dive_check.cpp)
 target_include_directories(world_dive PRIVATE "${CMAKE_SOURCE_DIR}")
 add_test(NAME world_dive COMMAND world_dive)
@@ -684,6 +697,10 @@ add_test(NAME world_storms COMMAND world_storms "${CMAKE_SOURCE_DIR}/examples/so
 # Light around a black hole: the shadow, the sky, the tables of examples/world/Holes.h.
 add_executable(world_hole examples/world/hole_check.cpp)
 add_test(NAME world_hole COMMAND world_hole)
+# How much of a star is left behind a planet, a moon or rings.
+add_executable(world_eclipse examples/world/eclipse_check.cpp)
+target_include_directories(world_eclipse PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_eclipse COMMAND world_eclipse)
 # Neutron stars: the bent disc, the arc to the place seen, the slowed turn of examples/world/Neutron.h.
 add_executable(world_neutron examples/world/neutron_check.cpp)
 add_test(NAME world_neutron COMMAND world_neutron)
@@ -708,6 +725,13 @@ target_compile_options(world_tread PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffu
 target_link_options(world_tread PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections> $<$<PLATFORM_ID:Darwin>:-Wl,-dead_strip>)      # the baking of clips for a video card is not used here
 add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/world/fauna.json" "${CMAKE_SOURCE_DIR}/examples/world/animals"
          "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone")
+# The same for the bodies made from the numbers of invented planets: world_made writes them, world_tread walks them.
+if(TARGET world_made)
+    add_test(NAME world_made_bodies COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" --bodies "${CMAKE_BINARY_DIR}/made-bodies")
+    set_tests_properties(world_made_bodies PROPERTIES FIXTURES_SETUP made_bodies TIMEOUT 300)
+    add_test(NAME world_made_tread COMMAND world_tread "${CMAKE_BINARY_DIR}/made-bodies/table.json" "${CMAKE_BINARY_DIR}/made-bodies")
+    set_tests_properties(world_made_tread PROPERTIES FIXTURES_REQUIRED made_bodies TIMEOUT 600)
+endif()
 # The diver and the schools of fish (docs/sea.md).
 add_executable(world_sea examples/world/sea_check.cpp)
 target_include_directories(world_sea PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
@@ -724,20 +748,38 @@ add_test(NAME world_smokes COMMAND world_smokes "${CMAKE_SOURCE_DIR}/examples/pl
 add_executable(world_surge examples/world/surge_check.cpp)
 target_include_directories(world_surge PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_surge COMMAND world_surge)
+# Two suns over one planet: where they stand, whether its orbit holds, the air for both.
+add_executable(world_suns examples/world/suns_check.cpp)
+target_include_directories(world_suns PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_suns COMMAND world_suns)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_station COMMAND world_station)
+# The camp on Edmunds and the life that spreads from it (docs/film-planets.md).
+add_executable(world_camp examples/world/camp_check.cpp)
+target_include_directories(world_camp PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_camp COMMAND world_camp)
+add_executable(world_verdure examples/world/verdure_check.cpp examples/planet/Open.cpp)
+target_include_directories(world_verdure PRIVATE "${CMAKE_SOURCE_DIR}" "${CMAKE_SOURCE_DIR}/src")
+find_package(Threads REQUIRED)
+target_link_libraries(world_verdure PRIVATE Threads::Threads)
+add_test(NAME world_verdure COMMAND world_verdure "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
 # Wrecks of examples/places in the common scene: models, measured depths, marks (docs/places.md).
 add_executable(world_wrecks examples/world/wrecks_check.cpp)
 target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/places")
+# Rings and false suns of diamond dust against rays traced through crystals of ice (docs/globe.md, Ice).
+add_executable(world_crystals tests/WorldCrystals.cpp)
+target_include_directories(world_crystals PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_crystals COMMAND world_crystals)
 # Searched areas, strips and finds of the places on land and at sea (docs/places.md).
 add_executable(world_traces tests/WorldTraces.cpp)
 target_include_directories(world_traces PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_traces COMMAND world_traces "${CMAKE_SOURCE_DIR}/examples/world/traces.txt")
 if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
     add_test(NAME system_era COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/era.js")
+    add_test(NAME system_lives COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/lives.js")   # double stars grow old (docs/odd-stars.md)
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
     add_test(NAME site_skies COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_skies.js")   # constellations, words of black holes
     add_test(NAME world_gas_giants COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/gas_giants.js")   # giants of other stars (docs/giants.md)
