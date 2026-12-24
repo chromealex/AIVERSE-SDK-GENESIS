@@ -1,0 +1,15 @@
+name: Shader tries
+on: { push: { branches: ['claude/project-thread-96xe60'], paths: ['tools/bench/tmp/**'] } }
+permissions: { contents: read }
+jobs:
+  time:
+    name: ${{ matrix.part }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5, 6] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/bench }
+      - run: npm install --no-save playwright
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - run: node tools/bench/tmp/var.mjs ${{ matrix.part }} 7 8020
