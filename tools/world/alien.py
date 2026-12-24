@@ -103,7 +103,7 @@ SYSTEMS = [
     (star("life-okalina-star", "Okalina's star", 6100, 1.12, 1.42, None, 3.2, 252, -21, 470), [
         rock("life-okalina-b", "Okalina b", .41, 1.1, 1.03, "#8d6a58"),
         {**gas("life-okalina-c", "Okalina c", 1.42, 318, 11.2, "#c08a62"), "living": molten("life-okalina", ("Окалина", "Okalina"), 377808, 1.1, .0371, .3296,
-            (.030, .027, .026), (.034, .031, .030), (.052, .044, .040), "#3a2622", .05, 2500, SMELTER, pressurePa=95000, oxygenPpm=0, carbonDioxidePpm=60000, oceanPermille=0)},
+            (.030, .027, .026), (.034, .031, .030), (.052, .044, .040), "#3a2622", .22, 2500, SMELTER, pressurePa=12000, oxygenPpm=0, carbonDioxidePpm=60000, oceanPermille=0)},
         gas("life-okalina-d", "Okalina d", 5.1, 22, 4.6, "#a9b6c4")]),
 ]
 
@@ -125,7 +125,7 @@ def melt(n, world):
     m = world["melt"]
     n.update(seed="1138", craters=0, tiltDeg=0, vistas="melt,cone", heatMw=m["heat"], plants={"canopy": None, "ground": None, "aquatic": None})
     n["ground"].update({k: m[k] for k in ("soil", "rock", "sand")})
-    n["air"].update(miePermille=6500, mieTint=[1000, 640, 400])      # ash of the volcanoes, not dust of the ground
+    n["air"].update(miePermille=2700, mieTint=[1000, 610, 280], dustPermille=300, hazeMicroPerM=55)      # ash of the volcanoes, not dust of the ground
 
 
 # Which throw of the dice a planet's moons come from: those of the six worlds with life were chosen among a few, all of them follow the same laws.

@@ -57,7 +57,7 @@ public:
         ok_=noise_.init(dev,64) && march_.init(dev,hooks,2+CloudAir::kTextures,true) &&
             lava_.init(dev,"lava on the ground",{lava,3+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,false,true}) &&
             place_.init(dev,"smoke of a volcano",{std::string(kPlaceGlsl)+kPutBlock+kLensGlsl+VolumePass::kAtGlsl+air+kPut,3+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true}) &&
-            pipe(clots_,head+heat+kClotAt,head+kLensGlsl+kClot,1,gfx::BlendMode::Premultiplied,true,"fountain of lava") && pipe(bolt_,head+kBoltBlock+kLensGlsl+kBoltAt,kBolt,1,gfx::BlendMode::Premultiplied,true,"lightning in smoke") && pipe(glow_,head+kGlowBlock+kLensGlsl+kGlowAt,kGlow,1,gfx::BlendMode::Premultiplied,false,"glow of volcanoes");
+            pipe(clots_,head+heat+kClotAt,head+kLensGlsl+kClot,1,gfx::BlendMode::Premultiplied,true,"fountain of lava") && pipe(bolt_,head+kBoltBlock+kLensGlsl+kBoltAt,head+kLensGlsl+kBolt,1,gfx::BlendMode::Premultiplied,true,"lightning in smoke") && pipe(glow_,head+kGlowBlock+kLensGlsl+kGlowAt,kGlow,1,gfx::BlendMode::Premultiplied,false,"glow of volcanoes");
         if (!ok_ && error_.empty()) error_="eruptions: "+noise_.error()+march_.error()+place_.error()+lava_.error();
         return ok_;
     }
@@ -253,12 +253,12 @@ float bend(float k,float s){ float v=0., a=1.; for(float f=3.;f<40.;f*=2.2){ flo
 vec3 trunk(float k){ float L=bBolt.y; vec3 way=normalize(vec3(-bSide.y*bSide.z,bSide.x*bSide.z,length(bSide.xy)+1.)); return vec3(bSide.xy,bBolt.x)+way*L*(k*2.-1.)+vec3(bend(k,11.),bend(k,23.),bend(k,37.)*.4)*L*.34; }
 vec3 place(int arm,float k){ if(arm==0) return trunk(k); float a=float(arm), k0=.18+.17*a+.1*rnd(a,71.); vec3 way=normalize(vec3(rnd(a,72.),rnd(a,73.),rnd(a,74.)*.8+.15)*2.); float L=bBolt.y*(.35+.5*abs(rnd(a,75.))); return trunk(k0)+way*L*k+vec3(bend(k,a*50.+1.),bend(k,a*50.+2.),bend(k,a*50.+3.))*L*.30*min(k*6.,1.); }
 void main(){ int i=gl_VertexID/6, q=gl_VertexID%6, arm=i/24, n=i%24; float side=q==1||q==2||q==4?1.:-1., end=q==2||q==4||q==5?1.:0.; float k=(float(n)+end)/24., d=1./48.; vec3 a=place(arm,k), b=place(arm,k+d)-place(arm,k-d); a-=bAt.xyz;
-  vec3 P=fEast.xyz*a.x+fNorth.xyz*a.y+fUp.xyz*a.z, B=fEast.xyz*b.x+fNorth.xyz*b.y+fUp.xyz*b.z; float D=length(P), px=D*fFine.z, w=(arm==0?1.5:.8)*(1.-.6*k*float(arm>0)); vX=side; vT=D; float wide=max(w*9.,px*5.), core=max(w,px*.7); vW=core/wide; vC=bBolt.w*(arm==0?1.:.5*(1.-k))*min(1.,.25+w/core)*fMore.w;
+  vec3 P=fEast.xyz*a.x+fNorth.xyz*a.y+fUp.xyz*a.z, B=fEast.xyz*b.x+fNorth.xyz*b.y+fUp.xyz*b.z; float D=length(P), px=D*fFine.z, w=(arm==0?1.5:.8)*(1.-.6*k*float(arm>0)); vX=side; vT=D; float wide=max(w*8.,px*3.2), core=max(w,px*.5); vW=core/wide; vC=bBolt.w*(arm==0?1.:.5*(1.-k))*min(1.,.25+w/core)*fMore.w;
   P+=normalize(cross(B,P/D))*side*wide; float z=-dot(P,uZ.xyz); gl_Position=z<.3?vec4(2.,2.,0.,1.):vec4((vec2(dot(P,uX.xyz),dot(P,uY.xyz))/uLens.xy)+uLens.zw*z,0.,z); }
 )";
     static constexpr const char* kBolt=R"(
 in float vX, vC, vT, vW; layout(location=0) out vec4 o;
-void main(){ float x=abs(vX), k=smoothstep(vW*1.4,vW*.5,x)+.07*exp(-x*x*7.)*(1.-x); vec3 c=vec3(.72,.70,1.)*vC*k*7.; gl_FragDepth=lensDepth(vT,1.); o=vec4(rtsEncodeScene(c),0.); }
+void main(){ float x=abs(vX), k=smoothstep(vW*1.4,vW*.5,x)+.07*exp(-x*x*7.)*(1.-x); vec3 c=vec3(.66,.66,1.)*vC*k*4.; gl_FragDepth=lensDepth(vT,1.); o=vec4(rtsEncodeScene(c),0.); }
 )";
     // gAt: from the eye, scene axes, metres; power: glowing square metres.
     static constexpr const char* kGlowAt=R"(

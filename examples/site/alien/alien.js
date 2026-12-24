@@ -1,4 +1,4 @@
-// «Неземная жизнь»: the tab with ten invented systems, each with life made for one trait of its planet (docs/alien-systems.md).
+// «Неземная жизнь»: the tab with eleven invented systems, each with life made for one trait of its planet (docs/alien-systems.md).
 //   const alien = await GenesisAlien({wanted, dive});
 //   alien.worlds            // for the wheel of explore.js: a star with its planets, `system()` says it to the scene
 //   alien.paper(el, world)  // its page for the tab «Атлас»: who lives there and why it looks so
@@ -45,7 +45,16 @@ const LIFE = {
     ['gen:life-tish:4', 'Дерево-гнездовье', 19, 'Дом листвяков: под ветвями раскидистого дерева на толстых верёвках висят плетёные гнёзда. На ветру они качаются, но не ломаются, а хищнику до них не достать.']] },
   'life-zyb': { name: 'Зыбь', line: 'Море песка под слабой тяжестью: здешний великан плавает в дюнах', beasts: [
     ['ridger', 'Гребнеход', 110, 'Голова лопатой раздвигает песок, ласты гребут, а ряд парусов режет дюны. Дважды за круг он выныривает, и песок сыплется с его спины.']],
-    tale: ['Почти три четверти Зыби лежат под одним морем песка, из которого торчат острова скал. Гребнеход ходит под дюнами кругами в километр с лишним со скоростью 54 километра в час: сначала над песком бежит вал, потом из него поднимается спина.', 'Тяжесть здесь почти втрое меньше земной, и великану длиной 110 метров легче подняться над песком. Но в природе такого зверя быть не может: сухой песок слишком плотный, чтобы в нём плыть, а еды в пустыне не хватило бы. Его придумали мы.'] } };
+    tale: ['Почти три четверти Зыби лежат под одним морем песка, из которого торчат острова скал. Гребнеход ходит под дюнами кругами в километр с лишним со скоростью 54 километра в час: сначала над песком бежит вал, потом из него поднимается спина.', 'Тяжесть здесь почти втрое меньше земной, и великану длиной 110 метров легче подняться над песком. Но в природе такого зверя быть не может: сухой песок слишком плотный, чтобы в нём плыть, а еды в пустыне не хватило бы. Его придумали мы.'] },
+  'life-okalina': { name: 'Окалина', line: 'Приливы газового гиганта плавят её изнутри: по чёрным равнинам текут реки лавы', beasts: [
+    ['okalina.scaler', 'Окалинник', 4.3, 'Бродит по тёплым берегам и соскребает серу роговым скребком. Спина в пластах, как застывшая лава: они приоткрываются и выпускают жар.'],
+    ['okalina.ashwing', 'Зольник', 7.4, 'Никогда не садится: висит в горячем ветре над лавой и процеживает дым бахромой.']],
+    sights: [
+      ['Порог', [-42.2829, -128.4898, 985, 83, 220], 'Река лавы шириной 380 метров срывается с уступа высотой 54 метра, рядом падает второй поток.'],
+      ['Завеса', [21.7532, 69.58, 2600, 80, 250], 'Лава срывается с края равнины стеной шириной почти в два километра.'],
+      ['Плавильня', [-42.29075, -128.4816, 260, 78, 215], 'Станция на берегу черпает лаву ковшом и льёт из неё блоки. Её придумали мы.'],
+      ['Кузнец', [-22.245, 69.074, 8200, 84, 20], 'Вулкан с озером лавы в кратере. Пепел в его дыму трётся, заряжается, и в столбе бьют молнии.']],
+    tale: ['Гигант и соседние спутники мнут Окалину приливами, поэтому тепла из недр выходит столько же, сколько на Ио, спутнике Юпитера: около 2,5 ватта с квадратного метра. На Земле в среднем в тридцать раз меньше.', 'Образцами были настоящие места: реки Килауэа на Гавайях, озеро Эртале в Эфиопии, трещины Исландии и вулканы Ио. Таких рек по всей планете в природе не нашли, это наше допущение. Воды на Окалине нет, и модель жизни здесь не допускает: обоих жителей придумали мы.'] } };
 /// A kind made by the generator has a colon in its name, a picture has none.
 const shot = f => `alien/pictures/${f.replace(/:/g, '-')}.webp${V}`;
 const GAS = 'Газовая планета, твёрдой земли нет', BARE = 'Жизни здесь нет';
@@ -92,13 +101,13 @@ window.GenesisAlien = async o => {
   function buttons() {
     if (!at || !at.world.living) return; let row = spots(); if (!row) { row = document.createElement('div'); at.spots.prepend(row); }
     const all = folk(at.world), own = LIFE[at.world.id].beasts.length, list = all.filter((b, i) => open || i < own);
-    for (const b of row.querySelectorAll('[data-beast], [data-more]')) b.remove();      // the places of the ground (wonders() of explore.js) stand in the same row, behind them
-    row.insertAdjacentHTML('afterbegin', list.map(([f, n]) => `<button type="button" data-beast="${f}" aria-pressed="${f === chosen}">${esc(T(n))}</button>`).join('') + (all.length > own ? `<button type="button" data-more aria-expanded="${open}">${esc(open ? T('Свернуть') : T('Ещё {n}', { n: all.length - own }))}</button>` : '')); at.spots.hidden = false;
+    for (const b of row.querySelectorAll('[data-beast], [data-more], [data-sight]')) b.remove();      // the places of the ground (wonders() of explore.js) stand in the same row, behind them
+    row.insertAdjacentHTML('afterbegin', list.map(([f, n]) => `<button type="button" data-beast="${f}" aria-pressed="${f === chosen}">${esc(T(n))}</button>`).join('') + (all.length > own ? `<button type="button" data-more aria-expanded="${open}">${esc(open ? T('Свернуть') : T('Ещё {n}', { n: all.length - own }))}</button>` : '') + (LIFE[at.world.id].sights || []).map(([n], i) => `<button type="button" data-sight="${i}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false;
   }
   // Where each of them stands is known ahead (places.json), so the camera leaves at once; the scene then says where the herd is now, and only if that is
   // elsewhere the flight is led there. Pressed again beside one of them, it goes on to the next place.
   let late = null, last = null;
-  const mark = file => { chosen = file; if (file) for (const b of document.querySelectorAll('#spots [data-i]')) b.setAttribute('aria-pressed', 'false'); for (const b of document.querySelectorAll('#spots [data-beast], .dwellers [data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file); };
+  const mark = file => { chosen = file; for (const b of document.querySelectorAll('#spots [data-sight]')) b.setAttribute('aria-pressed', 'false'); if (file) for (const b of document.querySelectorAll('#spots [data-i]')) b.setAttribute('aria-pressed', 'false'); for (const b of document.querySelectorAll('#spots [data-beast], .dwellers [data-beast]')) b.setAttribute('aria-pressed', b.dataset.beast === file); };
   const apart = (a, b) => { const R = Math.PI / 180; return Math.acos(Math.min(1, Math.sin(a.lat * R) * Math.sin(b.lat * R) + Math.cos(a.lat * R) * Math.cos(b.lat * R) * Math.cos((a.lon - b.lon) * R))); };      // radians
   /// The camera goes to stand beside the body at `to`, with the light from behind one shoulder.
   function lead(mine, d, to) {
@@ -110,6 +119,11 @@ window.GenesisAlien = async o => {
   function rise(mine, d) {
     const view = mine.view, world = view.view || view, p = mine.spots.querySelector('p'), q = world.ridger && world.ridger(mine.world.id, 13), to = q || homes.ridger[0]; if (p) p.textContent = T(d[3]);
     last = { file: d[0], mine, to }; view.go({ lat: to.lat, lon: to.lon, heading: q ? q.heading : 0, distance: innerWidth < innerHeight ? 640 : 440, tilt: 81, sun: [0, (to.lon + 64 + 540) % 360 - 180] }); return true;
+  }
+  /// A place of the planet that has a name of its own (sights of LIFE), by day.
+  function sight(i) {
+    const q = at && at.world.living && (LIFE[at.world.id].sights || [])[i]; if (!q) return; run++; mark(null); const [n, [lat, lon, distance, tilt, heading], why] = q, p = at.spots.querySelector('p'); if (p) p.textContent = T(why);
+    for (const b of document.querySelectorAll('#spots [data-sight]')) b.setAttribute('aria-pressed', +b.dataset.sight === i); at.view.go({ lat, lon, distance, tilt, heading, hour: 9 });
   }
   async function visit(file, there) {
     mark(file); const mine = at, me = ++run, d = mine && mine.world.living && folk(mine.world).find(b => b[0] === file); if (!d) { late = file; return false; }      // asked for on the way there: it waits for the landing
@@ -124,7 +138,7 @@ window.GenesisAlien = async o => {
   }
   addEventListener('genesis:land', e => { at = e.detail; buttons(); const f = o.wanted && o.wanted() || late; late = null; if (at.world.living) later(at.world); if (f && at.world.living && at.world.living.includes(f)) visit(f); });
   addEventListener('genesis:leave', () => { at = null; run++; last = chosen = null; open = false; });
-  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-more]')) { open = !open; buttons(); return; } const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) { if (e.target.closest && e.target.closest('#spots [data-i]')) mark(null); return; } if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-more]')) { open = !open; buttons(); return; } const g = e.target.closest && e.target.closest('[data-sight]'); if (g) { sight(+g.dataset.sight); return; } const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) { if (e.target.closest && e.target.closest('#spots [data-i]')) mark(null); return; } if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
   if (T.onchange) T.onchange(() => { buttons(); if (at && at.world.living) later(at.world); });
 
   // ---- beside the planet: portraits of those who live there, drawn from the very models of the scene by the engine of the cards (docs/stage.md)

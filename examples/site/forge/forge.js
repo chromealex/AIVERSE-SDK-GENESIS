@@ -78,7 +78,7 @@ function why(p, m) {
 const plainly = t => { const l = t.replace(/([.。]) /g, '$1\n').split('\n').map(x => x.replace(/\.$/, '')); return l.filter((x, i) => l.lastIndexOf(x) === i).join('. ').replace(/。\. /g, '。'); };      // one advice for two reasons is given once, after both
 let faults = [], zone = null;
 const fault = (i, k) => faults.find(f => f.at === i && f.moon === k && (k !== undefined ? /ring|lost/ : /burnt/).test(f.what));
-const CLEAR = 1.5e5;      // Pa: the air over molten rock is drawn no thicker, or nobody would see it; the panel says so
+const CLEAR = 3e4;      // Pa: the air over molten rock is drawn no thicker, or nobody would see it; the panel says so
 // Molten rock: of what it comes and where it lies (lava.js).
 const depths = (p, m) => D.of(sys, p, m, known(p, m));
 const starId = () => JSON.stringify(sys.star); let zoneOf = '', zoneLight = 1;

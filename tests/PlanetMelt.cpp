@@ -1,7 +1,9 @@
-// Molten rock of invented planets (examples/planet/Melt.h): planet_melt alien.json. A sea under the star is flat, ends where its key says and has no rivers behind it on a planet that is
-// cold inside; a newborn planet is molten everywhere but for rafts of crust; the maps of the layer agree with the ground; without the key nothing of a planet changes.
+// Rivers of molten rock (examples/planet/Melt.h): planet_melt alien/systems.json. The places the page of Okalina names are where it says, the station
+// stands on level rock, a map of the melt is the same twice, and no herd is put on the melt.
+#include "../examples/planet/Fires.h"
 #include "../examples/planet/Imagine.h"
 #include "../examples/planet/Melt.h"
+#include "../examples/world/FaunaPlace.h"
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -10,35 +12,34 @@ using namespace genesis::planet;
 namespace {
 int bad=0;
 void check(bool ok, const std::string& what, double got=0) { if (!ok) { ++bad; std::cout<<"FAILED "<<what<<": "<<got<<"\n"; } }
-std::string record(const std::string& all) {
-    auto a=all.find("\"vistas\":\"melt"); if (a==std::string::npos) return {}; a=all.rfind("\"numbers\":",a); if (a==std::string::npos) return {}; a=all.find('{',a);
-    auto e=a; int deep=0; do { deep+=all[e]=='{'; deep-=all[e]=='}'; ++e; } while (deep && e<all.size()); return all.substr(a,e-a);
-}
-struct World { std::unique_ptr<Surface> ground; const Melt* melt=nullptr; };
-World world(const std::string& text) {
-    const auto o=imagine(text,256); const auto rgba=[](const std::vector<std::uint8_t>& v) { std::vector<std::uint8_t> q; for (std::size_t i=0;i+2<v.size();i+=3) q.insert(q.end(),{v[i],v[i+1],v[i+2],255}); return q; };
-    const auto life=rgba(o.life), soil=rgba(o.ground); World w; w.ground=open({o.globe,256,128,o.relief.data(),{128,64,life.data()},{128,64,soil.data()},{},{}}); w.melt=meltOf(w.ground.get()); return w;
-}
-std::string with(std::string t, const std::string& keys) { const auto a=t.find("\"heatMw\":"); if (a==std::string::npos) return {}; auto e=a+9; while (t[e]!=',' && t[e]!='}') ++e; return t.replace(a,e-a,keys); }
-Vec spot(int i, int n) { const double y=1-2*(i+.5)/n, r=std::sqrt(1-y*y), a=i*2.399963229728653; return {r*std::cos(a),y,r*std::sin(a)}; }
 }
 
 int main(int argc, char** argv) {
     if (argc<2) return 2;
-    std::ifstream f(argv[1]); const std::string all(std::istreambuf_iterator<char>(f),{}), text=record(all); check(!text.empty(),"a planet with rivers of melt is in the list"); if (text.empty()) return 1;
-    constexpr int N=20000; const World plain=world(text); check(plain.melt,"it has them"); if (!plain.melt) return 1;
-    int rivers=0; for (int i=0;i<N;++i) rivers+=plain.melt->at(spot(i,N),10).shore>0; check(rivers>N*.002 && rivers<N*.15,"rivers, not a sea",double(rivers)/N);
-    const World day=world(with(text,"\"heatMw\":90,\"meltSea\":0.5")), born=world(with(text,"\"heatMw\":830,\"meltSea\":-1")); check(day.melt && born.melt,"seas"); if (!day.melt || !born.melt) return 1;
-    int under=0, near=0, far=0, night=0, open=0; double low=1e9, high=-1e9;
-    for (int i=0;i<N;++i) {
-        const Vec d=spot(i,N); const auto s=day.melt->at(d,10); if (d.x>.75) { ++near; under+=s.shore>0; } if (d.x>.6 && day.melt->seaShore(d*day.ground->radius(),d)>20000) { low=std::min(low,s.height); high=std::max(high,s.height); }
-        if (d.x<0) { ++far; night+=s.shore>0; } open+=born.melt->at(d,10).shore>0;
-    }
-    check(under==near,"molten under the star",double(under)/near); check(night==0,"nothing runs on the night side of a cold planet",night); check(high-low<.01,"a sea is flat",high-low);
-    check(open>N*.7 && open<N*.97,"a newborn planet: melt with rafts of crust",double(open)/N);
-    // The map of the layer at the place under the star: all melt, at one level.
-    const double R=day.ground->radius(); std::vector<std::uint8_t> b; growMelt(*day.ground,MeltMap::round({1,0,0},2,R),b); check(b.size()==sizeof(MeltMap)+MeltMap::kBytes,"size of a map",double(b.size()));
-    if (b.size()==sizeof(MeltMap)+MeltMap::kBytes) { constexpr int S=MeltMap::kSide; const auto* p=b.data()+sizeof(MeltMap); int wet=0, level=0; for (int k=0;k<S*S;++k) { wet+=p[4*k]>140; level+=std::abs(int(p[4*(S*S+k)+1])-128)<=1; } check(wet>S*S*.97,"melt all over the map",double(wet)/(S*S)); check(level>S*S*.97,"level",double(level)/(S*S)); }
-    double shore=0; for (int i=-400;i<=400;++i) { const double a=std::acos(.5)+i*.001; const Vec d{std::cos(a),0,std::sin(a)}; if (day.melt->seaShore(d*R,d)>0) shore=a; } check(std::fabs(shore-std::acos(.5))<.12,"the shore lies where it was asked for, radians off",shore-std::acos(.5));
-    std::cout<<"rivers "<<double(rivers)/N<<", newborn "<<double(open)/N<<", shore off by "<<shore-std::acos(.5)<<"\n"<<(bad ? "FAILED" : "OK")<<"\n"; return bad!=0;
+    std::ifstream f(argv[1]); const std::string all(std::istreambuf_iterator<char>(f),{}); auto a=all.find("\"id\":\"life-okalina\""); if (a==std::string::npos) a=all.find("\"id\": \"life-okalina\""); check(a!=std::string::npos,"Okalina is in the list"); if (bad) return 1;
+    const auto number=[&](const char* key, std::size_t from) { auto k=all.find(std::string("\"")+key+"\"",from); k=all.find(':',k)+1; return std::strtod(all.c_str()+k,nullptr); };
+    const auto campAt=all.find("\"camp\"",a); const double lat=number("lat",campAt), lon=number("lon",campAt), yard=number("yard",campAt);
+    a=all.find('{',all.find("\"numbers\"",a)); auto e=a; int deep=0; do { deep+=all[e]=='{'; deep-=all[e]=='}'; ++e; } while (deep && e<all.size());
+    auto text=all.substr(a,e-a); text.insert(1,"\"camp\":{\"lat\":"+std::to_string(lat)+",\"lon\":"+std::to_string(lon)+",\"yard\":"+std::to_string(yard)+"},");       // as world.js hands it over
+    const auto o=imagine(text,512); const auto rgba=[](const std::vector<std::uint8_t>& v) { std::vector<std::uint8_t> q; for (std::size_t i=0;i+2<v.size();i+=3) q.insert(q.end(),{v[i],v[i+1],v[i+2],255}); return q; };
+    const auto life=rgba(o.life), soil=rgba(o.ground); auto globe=o.globe; if (globe.find("\"yard\"")==std::string::npos) globe.insert(1,"\"camp\":{\"lat\":"+std::to_string(lat)+",\"lon\":"+std::to_string(lon)+",\"yard\":"+std::to_string(yard)+"},");
+    const auto s=open({globe,512,256,o.relief.data(),{256,128,life.data()},{256,128,soil.data()},{},{}}); const Melt* melt=meltOf(s.get()); check(melt,"it has rivers of melt"); if (!melt) return 1;
+    const double R=s->radius(); const auto near=[&](Vec up, double x, double y) { const Vec e=normalize(cross({0,1,0},up)), n=cross(up,e); return normalize(up+e*(x/R)+n*(y/R)); };
+
+    // The Sill: a river goes over a step of the terraces, 54 m of the 64 at once.
+    { const Vec up=direction(-42.2823,-128.4891); double low=1e9, high=-1e9; int on=0; for (int j=-20;j<=20;++j) for (int i=-20;i<=20;++i) if (const auto q=melt->at(near(up,i*60,j*60),5); q.shore>0) { ++on; low=std::min(low,q.level); high=std::max(high,q.level); } check(on>40,"melt at the Sill",on); check(high-low>50,"a fall",high-low); }
+    { const Vec up=direction(21.7532,69.58); double low=1e9, high=-1e9; for (int j=-8;j<=8;++j) for (int i=-8;i<=8;++i) if (const auto q=melt->at(near(up,i*60,j*60),5); q.shore>0) { low=std::min(low,q.level); high=std::max(high,q.level); } check(high-low>50,"the Curtain",high-low); }
+    // The yard is level, over the melt, and the river is within reach of its boom.
+    { const Vec up=direction(lat,lon); double low=1e9, high=-1e9, shore=-1e9, level=0; for (int j=-6;j<=6;++j) for (int i=-6;i<=6;++i) if (i*i+j*j<=36) { const auto d=near(up,i*yard/7,j*yard/7); if (melt->at(d,2).shore>-18) continue; const double h=s->height(d,2); low=std::min(low,h); high=std::max(high,h); }
+      for (int k=0;k<72;++k) for (int r=20;r<=200;r+=10) { const auto q=melt->at(near(up,r*std::cos(k*kPi/36),r*std::sin(k*kPi/36)),2); if (q.shore>shore) { shore=q.shore; level=q.level; } }
+      check(high-low<4,"level rock under the station",high-low); check(low>level+5 && low<level+30,"it stands over the melt",low-level); check(shore>0,"melt within two hundred metres",shore); }
+    // Maps for the layer: whole, the same twice, with melt in the one round the Sill.
+    { const Vec up=direction(-42.2823,-128.4891); const Tile t=MeltMap::round(up*R,1,R); std::vector<std::uint8_t> b, twin; growMelt(*s,t,b); growMelt(*s,t,twin); check(b.size()==sizeof(MeltMap)+MeltMap::kBytes,"size of a map",double(b.size())); check(b==twin,"the same twice"); int on=0; for (std::size_t k=sizeof(MeltMap);k<sizeof(MeltMap)+MeltMap::kBytes/2;k+=4) on+=b[k]>140; check(on>200,"melt on the map",on); }
+    // Smoke of ash: it charges itself.
+    { std::vector<std::uint8_t> b; growFires(*s,fires::near(direction(-22.245,69.074)*R),b); int here=0; for (std::size_t i=0;i+sizeof(Fire)<=b.size();i+=sizeof(Fire)) { Fire q; std::memcpy(&q,b.data()+i,sizeof q); check(q.ash>.8f,"ash",q.ash); here+=length(direction(q.lat,q.lon)-direction(-22.245,69.074))*R<3000; } check(here==1,"the Smith is at work",here); }
+    // Herds keep off the melt, and there is room for them.
+    { int dry=0, wet=0; const int level=genesis::world::faunaLevel(R); const Vec up=direction(-42.3,-128.45); double x, y; const int face=faceOf(up,x,y), m=1<<level;
+      for (int j=0;j<12;++j) for (int i=0;i<12;++i) { const Tile t{face,level,std::clamp(int((x+1)*.5*m)+i-6,0,m-1),std::clamp(int((y+1)*.5*m)+j-6,0,m-1)}; std::vector<std::uint8_t> b; genesis::world::growFauna(*s,t,b); if (b.size()!=sizeof(genesis::world::Site)) { check(false,"one site a tile",double(b.size())); continue; } genesis::world::Site q; std::memcpy(&q,b.data(),sizeof q); const double shore=melt->at(genesis::world::faunaSpot(t),8).shore; if (q.dry) { ++dry; check(shore<-100,"a herd on the melt",shore); } else ++wet; }
+      check(dry>40,"room for herds",dry); std::cout<<dry<<" of "<<dry+wet<<" sites are off the melt\n"; }
+    std::cout<<(bad ? "FAILED" : "OK")<<"\n"; return bad!=0;
 }
