@@ -46,7 +46,7 @@ struct Dice { std::uint64_t s; explicit Dice(std::uint64_t seed) : s(seed*0x9e37
     int pick(int n) { return std::min(n-1,int(roll()*n)); }
     bool luck(double p) { return roll()<p; } };
 
-enum class Plan { walker, radial, serpent, flyer, floater, upright };
+enum class Plan { walker, radial, serpent, flyer, floater, upright, home };      // home: a tree with a village in its crown (Arbor.h)
 enum class Head { snout, beak, blunt, hammer, trunk, maw };
 enum class Cover { fur, feathers, scales, skin, chitin, plates };
 enum class Marks { plain, stripes, spots, rings, net, saddle };
@@ -76,7 +76,7 @@ struct Bone { std::string name; int parent=-1; V at; };
 struct Cone { V a, b; double ra=.1, rb=.1, flat=1; int bone=0, chain=0; V up{0,1,0}; };
 struct Point { V p, n; float u=0, v=0; std::uint8_t joint[4]{}; float weight[4]{}; float open=1; };
 /// A sheet of rows x columns points, column 0 and the last one lie on one another; its place in the pictures.
-struct Sheet { int rows=0, cols=0, what=0; std::vector<Point> points; double x=0, y=0, w=0, h=0; double long_=1, round=1; int limb=-1; };   // what: 0 skin, 1 wing or sail, 2 horn, 3 shield, 4 eye, 5 hoof, 6 lock of hair
+struct Sheet { int rows=0, cols=0, what=0; std::vector<Point> points; double x=0, y=0, w=0, h=0; double long_=1, round=1; int limb=-1; };   // what: 0 skin, 1 wing or sail, 2 horn, 3 shield, 4 eye, 5 hoof, 6 lock of hair, 10 and more: Arbor.h
 struct Clip { std::string name; double seconds=1; std::vector<std::vector<Q>> turns; std::vector<V> root; };        // turns[bone][key]
 struct Body { std::vector<Bone> bones; std::vector<std::vector<Sheet>> copies; std::vector<Clip> clips; std::vector<V> eyes; V mouth; V headAt; double eye=.03, speed=1, length=1, tall=1, wide=1, size=1; Genome genome; };
 
@@ -354,7 +354,7 @@ struct Maker {
     }
 
     Body make(bool whole) {
-        switch (g.plan) { case Plan::walker: walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; case Plan::floater: floaters(); break; case Plan::upright: uprights(); break; }
+        switch (g.plan) { case Plan::walker: walkers(); break; case Plan::radial: radials(); break; case Plan::serpent: serpents(); break; case Plan::flyer: flyers(); break; case Plan::floater: floaters(); break; case Plan::upright: uprights(); break; case Plan::home: break; }
         cones();
         // The eyes sit in the skin, two fifths of the ball out of it.
         for (auto& e:eyes) { if (g.stalk<=0 || g.plan!=Plan::walker) for (int i=0;i<16;++i) { const double d=flesh.at(e.at)+e.r*.22; e.at=e.at-flesh.slope(e.at,e.r*.2)*(d*.8); } body.eyes.push_back(e.at); }
@@ -362,7 +362,9 @@ struct Maker {
         static constexpr double fine[kCopies]{1,.52,.30,.15}; double big=0; for (std::size_t i=0;i<chains.size();++i) big=std::max(big,0.);
         for (int l=whole ? 0 : kCopies-1;l<kCopies;++l) { const double k=fine[l]; std::vector<Sheet> all; const int limbs=int(chains.size())-1; const double thinOut=limbs>8 ? .8 : 1;
             for (std::size_t c=0;c<chains.size();++c) all.push_back(c ? wrap(int(c),std::max(l==3 ? 4 : 6,int(26*k*thinOut)),std::max(l==3 ? 3 : 4,int(14*k*thinOut))) : wrap(0,std::max(10,int(92*k)),std::max(6,int(36*k))));
-            int hair=0; for (const auto& t:thin) { if (l==3 && (t.what==2)) continue; if (t.what==6 && (hair++)%(l==0 ? 1 : l==1 ? 2 : l==2 ? 3 : 5)) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1; all.push_back(plain(t,l==0 ? R : std::max(3,int(R*k)),l==0 ? C : std::max(4,int(C*k)/2*2))); if (t.what==6) all.back().limb=100+t.kind; }
+            int hair=0; for (const auto& t:thin) { if (l==3 && (t.what==2)) continue; const int few=l==0 ? 1 : l==1 ? 2 : l==2 ? 3 : 5; if (t.what==6 && (hair++)%few) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1;
+                Thin broad; if (t.what==6 && few>1) { broad=t; for (auto& row:broad.rows) { V mid; for (const auto& p:row) mid=mid+p*(1./double(row.size())); for (auto& p:row) p=mid+(p-mid)*(.85*few); } }      // fewer locks are as much wider, else the skin shows from afar
+                all.push_back(plain(broad.rows.empty() ? t : broad,l==0 ? R : std::max(3,int(R*k)),l==0 ? C : std::max(4,int(C*k)/2*2))); if (t.what==6) all.back().limb=100+t.kind; }
             if (l<3) for (const auto& e:eyes) all.push_back(ball(e,l==0 ? 10 : 6,l==0 ? 14 : 8)); body.copies.push_back(std::move(all)); }
         // What stands does so on the ground; what flies has it where it hangs.
         V lo{1e9,1e9,1e9}, hi{-1e9,-1e9,-1e9}; for (const auto& s:body.copies[0]) for (const auto& p:s.points) { lo={std::min(lo.x,p.p.x),std::min(lo.y,p.p.y),std::min(lo.z,p.p.z)}; hi={std::max(hi.x,p.p.x),std::max(hi.y,p.p.y),std::max(hi.z,p.p.z)}; }
@@ -371,8 +373,11 @@ struct Maker {
     }
 };
 } // namespace detail
+} // namespace aiverse::genesis::creature
+#include "Arbor.h"
+namespace aiverse::genesis::creature {
 
 /// whole: false gives the bones, the clips and the size over the coarsest copy alone, many times faster.
-inline Body make(const Genome& g, bool whole=true) { return detail::Maker(g).make(whole); }
+inline Body make(const Genome& g, bool whole=true) { return g.plan==Plan::home ? arbor::Maker(g).make(whole) : detail::Maker(g).make(whole); }
 
 } // namespace aiverse::genesis::creature

@@ -21,7 +21,7 @@ async function engine(o,place){
 
 export async function mount(o){
   const base=o.base,V=window.GENESIS_V||'',p=o.planets[0],place=await fetch(`${base}world/walk/${p.live}.json${V}`).then(r=>{if(!r.ok)throw new Error('walk '+r.status);return r.json();});
-  const {veil,tags,calm}=o,box=veil.parentNode,tag=new Map(),{view,canvas,shared}=await engine(o,place);let closed=false,here=false,ready=false,low=0,step=.5,was=null,frame=0,since=0;
+  const {veil,tags,calm}=o,box=veil.parentNode,tag=new Map(),{view,canvas,shared}=await engine(o,place);let closed=false,here=false,ready=false,low=0,step=.5,was=null,frame=0,since=0,mine=0;
   // One label a kind: over the nearest of it that stands clear of the block's words.
   function label(){
     const w=canvas.clientWidth,h=canvas.clientHeight,told=o.told.getBoundingClientRect(),box=canvas.getBoundingClientRect(),best=new Map(),taken=[];
@@ -38,19 +38,22 @@ export async function mount(o){
     label();
   }
   async function enter(){
-    if(here||closed)return;here=true;ready=false;low=0;since=performance.now();veil.style.transition='none';veil.style.opacity=1;
-    if(shared){const s=view.state();was={at:{body:s.body,lat:s.lat,lon:s.lon,distance:s.distance,tilt:s.tilt,heading:s.heading},craft:s.craft,anchor:{...view.anchor},css:canvas.style.cssText,mark:document.createComment('scene'),asked:view.asked};
+    if(here||closed)return;here=true;const E=shared&&window.GenesisEpochs;ready=false;low=0;since=performance.now();veil.style.transition='none';veil.style.opacity=1;
+    if(shared){const s=view.state();was={at:{body:s.body,lat:s.lat,lon:s.lon,distance:s.distance,tilt:s.tilt,heading:s.heading},craft:s.craft,anchor:{...view.anchor},css:canvas.style.cssText,mark:document.createComment('scene'),age:E&&E.world?E.t:null};mine=view.asked;
       canvas.replaceWith(was.mark);canvas.style.cssText=FILL;document.documentElement.classList.add('walking');view.layout({x:.5,y:.5});}
     if(canvas.parentNode!==box){box.querySelector('canvas')?.remove();box.prepend(canvas);}
     view.sleep(false);frame=requestAnimationFrame(look);
-    try{await view.walk(place,base+'world/walk/');if(!here)view.walk(null);}catch(e){console.warn(e);leave();o.flat();}
+    // The walk is of our days: another age of the planet waits until it is over.
+    if(shared&&was.age!=null){E.set(null);for(let i=0;i<150&&here&&view.aged;i++)await wait(100);if(!here)return;}
+    try{await view.walk(place,base+'world/walk/');}catch(e){console.warn(e);leave();o.flat();}
   }
   function leave(){
     if(!here)return;here=false;o.progress(null);cancelAnimationFrame(frame);veil.style.transition='none';veil.style.opacity=1;for(const t of tag.values())t.e.style.opacity=0;view.walk(null);
     if(!shared)return view.sleep(true);
     was.mark.replaceWith(canvas);canvas.style.cssText=was.css;document.documentElement.classList.remove('walking');view.layout(was.anchor);view.sleep(false);
-    // Another world was chosen meanwhile: the scene is on its way there.
-    if(view.asked===was.asked){if(was.craft)view.craft(was.craft,undefined,false);else view.go(was.at);}
+    // Another world was chosen meanwhile: the scene is on its way there. The turns of the head are the walk's own.
+    if(view.asked===mine){if(was.age!=null)window.GenesisEpochs.set(was.age);if(was.craft)view.craft(was.craft,undefined,false);else view.go(was.at);}
+    dispatchEvent(new Event('genesis:walked'));      // the page puts the camera where the chapter in sight wants it
   }
   const name=()=>{for(const [file,t] of tag){const a=p.cast.animals.find(a=>a.glb&&a.glb.endsWith('/'+file+'.glb'));t.e.innerHTML=a?o.label(a):'';}};
   for(const file of new Set(place.herds.map(h=>h.file))){const e=document.createElement('span');e.className='tag';e.style.opacity=0;e.style.transition='opacity .4s';tags.append(e);tag.set(file,{e,id:0});}
@@ -59,7 +62,7 @@ export async function mount(o){
   const seen=new IntersectionObserver(es=>{const s=es.at(-1).intersectionRatio;if(s>(shared?.4:.05))enter();else if(s<(shared?.2:.01))leave();},{threshold:[0,.01,.05,.2,.4,.6]});seen.observe(box);
   return {
     // Scrolling past turns the head a little.
-    along(t){if(!here||!ready||Math.abs(t-step)<.004)return;step=t;view.go({body:place.body,lat:place.lat,lon:place.lon,distance:place.distance,tilt:place.tilt,heading:place.heading+(t-.5)*10});},
+    along(t){if(!here||!ready||Math.abs(t-step)<.004)return;step=t;view.go({body:place.body,lat:place.lat,lon:place.lon,distance:place.distance,tilt:place.tilt,heading:place.heading+(t-.5)*10});mine=view.asked;},
     name,
     close(){closed=true;seen.disconnect();leave();}
   };

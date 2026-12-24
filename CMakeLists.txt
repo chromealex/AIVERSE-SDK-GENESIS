@@ -359,7 +359,7 @@ foreach(mode IN ITEMS 0 1)
     target_link_libraries(world_made PRIVATE Threads::Threads)
     add_test(NAME world_made COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     set_tests_properties(world_made PROPERTIES TIMEOUT 300)
-    # Unique places of those planets: towers, canyons, lone volcanoes, drawn into the ground from the seed (examples/planet/Vistas.h).
+    # Unique places of invented planets: towers, canyons, lone volcanoes, drawn into the ground from the seed (examples/planet/Vistas.h).
     add_executable(planet_vistas tests/PlanetVistas.cpp examples/planet/Open.cpp)
     target_include_directories(planet_vistas PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_vistas PRIVATE Threads::Threads)

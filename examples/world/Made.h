@@ -21,7 +21,7 @@ inline bool read(const planet::Json& j, B::Input& in) {
     if (!j.has("make.env.13") || !(j.number("radiusKm")>0) || j.word("stage")!="animals") return false;
     auto& P=in.planet; auto& e=P.env; int k=0;
     for (auto* x:{&e.gravity_mg,&e.pressure_Pa,&e.oxygen_permille,&e.temperature_C,&e.light_permille,&e.red_permille,&e.ocean_permille,&e.rain_mm,&e.carbon_ppm,&e.locked,&P.tiltTenths,&P.dayHours,&P.orbitMilliAU,&P.eccentricityPermille}) *x=std::llround(j.number("make.env."+std::to_string(k++)));
-    in.seed=std::strtoull(std::string(j.word("seed")).c_str(),nullptr,10); in.folk=j.yes("folk"); in.starK=j.number("star.temperatureK",5772); in.airKg=1.2*j.number("air.densityPermille",1000)/1000;
+    in.seed=std::strtoull(std::string(j.word("seed")).c_str(),nullptr,10); in.folk=j.yes("folk"); in.homes=j.yes("homes"); in.starK=j.number("star.temperatureK",5772); in.airKg=1.2*j.number("air.densityPermille",1000)/1000;
     const auto colour=[&](const std::string& at, C::V& o) { if (j.has(at+".2")) o={j.number(at+".0"),j.number(at+".1"),j.number(at+".2")}; };
     colour("ground.soil",in.soil); colour("ground.sand",in.sand); colour("plants.ground.leafColor",in.cover); return true;
 }
@@ -29,7 +29,8 @@ inline bool read(const planet::Json& j, B::Input& in) {
 /// A name from what is seen first on the body; keys of examples/atlas/lang.
 inline std::vector<const char*> names(const B::Species& s) {
     using W=B::Way; using P=C::Plan; using H=C::Horn; const auto& g=s.genome; std::vector<const char*> n; const auto say=[&](bool is, const char* w) { if (is) n.push_back(w); };
-    if (g.plan==P::upright) return {"Шелохи"};
+    if (g.plan==P::upright) return {g.gravity<6 ? "Верховники" : "Шелохи"};
+    if (g.plan==P::home) return {"Дом-дерево"};
     if (g.plan==P::floater) return {"Небесный кит","Пузырник","Облачник"};
     if (g.plan==P::flyer) { if (s.way==W::soarer) n.push_back(std::array{"Парильщик","Кружильщик","Парусокрыл"}[g.seed/7%3]); say(g.wings==1 && g.cover==C::Cover::skin,"Перепончатник"); say(g.horn==H::fan,"Хохлатка"); say(g.wings==2,"Четырёхкрыл"); say(g.wings==3,"Шестикрыл"); say(g.head==C::Head::hammer,"Лопатонос"); say(g.head==C::Head::beak,"Острокрыл"); for (auto w:{"Порхун","Ветрокрыл","Свистун","Стрекотун","Верхолёт"}) n.push_back(w); return n; }
     if (g.plan==P::serpent) return {s.hunts ? "Змей-охотник" : "Змеевик","Ползун"};
@@ -45,6 +46,7 @@ inline const char* reason(const B::Species& s, const B::Input& in) {
     using W=B::Way; const double g=double(in.planet.env.gravity_mg)/1000; const bool cold=s.warm.hi<15, dry=s.cover.hi<.5;
     switch (s.way) {
         case W::folk: return "Лесной народ. Верхними руками лазают, нижними работают, а по длинной шерсти стекает дождь.";
+        case W::home: return "Дерево-великан: в кроне настилы, плетёные хижины и лестницы лесного народа. Тяжесть мала, поэтому ствол вырос таким высоким.";
         case W::drifter: return "Воздух здесь такой плотный, что мешок с лёгким газом держит всё тело на весу.";
         case W::soarer: return in.airKg>1.8 ? "Плотный воздух хорошо держит крылья: он кружит часами почти без взмахов." : "Размах крыльев такой, какого требуют здешние воздух и тяжесть.";
         case W::flock: return "Летает стаей. Размер крыльев посчитан по весу тела и плотности воздуха.";
@@ -65,9 +67,9 @@ inline std::string table(const std::string& id, List& l, int most=14) {
     l.kinds=B::make(l.in,most); l.bodies.clear(); std::string grounds, kinds; std::set<std::string> taken; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.5g",v); return std::string(t); }; const auto file=[&](int i) { return "gen:"+id+":"+std::to_string(i); };
     for (int i=0;i<int(l.kinds.size());++i) { auto& s=l.kinds[std::size_t(i)]; auto body=C::make(s.genome,false); s.length=body.length; s.tall=body.tall; const bool cold=s.warm.hi<15;
         for (const char* w:names(s)) { s.name=w; if (taken.insert(w).second) break; } s.line=reason(s,l.in); const std::string ground="gen-"+id+"-"+std::to_string(i);
-        grounds+=(i ? "," : "")+std::string("\"")+ground+"\":{\"trees\":["+num(s.trees.lo)+","+(s.way==B::Way::folk || s.trees.hi==1 ? num(s.trees.hi) : s.top>0 ? "1" : s.way==B::Way::giant ? "0.8" : "0.97")+"],\"ice\":[0,"+(cold ? "0.85" : "0.25")+"],\"grass\":["+num(s.cover.lo)+","+num(s.cover.hi)+"],\"warm\":["+num(s.warm.lo)+","+num(s.warm.hi)+"],\"high\":[-500,6000]}";
+        grounds+=(i ? "," : "")+std::string("\"")+ground+"\":{\"trees\":["+num(s.trees.lo)+","+(s.way>=B::Way::folk || s.trees.hi==1 ? num(s.trees.hi) : s.top>0 ? "1" : s.way==B::Way::giant ? "0.8" : "0.97")+"],\"ice\":[0,"+(cold ? "0.85" : "0.25")+"],\"grass\":["+num(s.cover.lo)+","+num(s.cover.hi)+"],\"warm\":["+num(s.warm.lo)+","+num(s.warm.hi)+"],\"high\":[-500,6000]}";
         kinds+=(i ? ",{" : "{")+std::string("\"file\":\"")+file(i)+"\",\"made\":true,\"name\":\""+s.name+"\",\"line\":\""+s.line+"\",\"ground\":\""+ground+"\",\"herd\":["+std::to_string(s.least)+","+std::to_string(s.most)+"],\"share\":"+num(s.share)+",\"speed\":"+num(s.genome.speed)+",\"length\":"+num(s.length)+",\"tall\":"+num(s.tall)+",\"massKg\":"+num(s.massKg);
-        if (s.top>0) kinds+=",\"fly\":["+num(s.low)+","+num(s.top)+"]"; if (s.hunts) kinds+=",\"hunts\":true"; if (!s.with.empty()) { kinds+=",\"with\":["; for (std::size_t w=0;w<s.with.size();++w) kinds+=(w ? ",\"" : "\"")+file(s.with[w])+"\""; kinds+="]"; } kinds+="}"; }
+        if (s.top>0) kinds+=",\"fly\":["+num(s.low)+","+num(s.top)+"]"; if (s.hunts) kinds+=",\"hunts\":true"; if (s.spread>0) kinds+=",\"grove\":["+num(s.glade)+","+num(s.spread)+"]"; if (!s.with.empty()) { kinds+=",\"with\":["; for (std::size_t w=0;w<s.with.size();++w) kinds+=(w ? ",\"" : "\"")+file(s.with[w])+"\""; kinds+="]"; } kinds+="}"; }
     return l.text="{\"grounds\":{"+grounds+"},\"kinds\":["+kinds+"]}";
 }
 
