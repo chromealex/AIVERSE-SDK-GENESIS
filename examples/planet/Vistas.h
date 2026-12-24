@@ -11,7 +11,7 @@
 //
 // A planet may ask for more of some kinds: "vistas": "canyon,buttes" among its numbers, by kNames; they still need the land that suits them.
 // Which place a square gets changes when kinds are added here. One that something was built at is kept by the planet: camp.kind and camp.place
-// [lat, lon, turn, seed] among its numbers (Look::kept).
+// [lat, lon, turn, seed] among its numbers, or kept: [{kind, place}, ...] for others (Look::kept).
 // Dunes and floors of salt come only where they are asked for: the places of all the other planets stay where they were.
 // Never on a body with a measured relief. Everything is worked out in doubles from the direction alone, so tiles meet; `step` only
 // decides what a mesh can carry. No renderer here.
@@ -247,14 +247,14 @@ private:
     /// What the square holds: a few places are looked at, and each land gets the form that belongs to it.
     Vista found(int face, int cx, int cy) const {
         Vista none; Dice dice{hash(face*4096+level_,cx,seed_)^hash(cy,face,seed_+31)};
-        const Look& l=ground_.planet(); const Vec keptAt=direction(l.kept.lat,l.kept.lon); bool kept=!l.kept.kind.empty();
-        if (kept) { double p, q; const int m=1<<level_; kept=faceOf(keptAt,p,q)==face && std::clamp(int((p+1)/2*m),0,m-1)==cx && std::clamp(int((q+1)/2*m),0,m-1)==cy; }
+        const Look& l=ground_.planet(); const Look::Kept* kept=nullptr; Vec keptAt;
+        for (const auto& k:l.kept) { double p, q; const int m=1<<level_; const Vec d=direction(k.lat,k.lon); if (faceOf(d,p,q)==face && std::clamp(int((p+1)/2*m),0,m-1)==cx && std::clamp(int((q+1)/2*m),0,m-1)==cy) kept=&k, keptAt=d; }
         if (!kept && dice.next()>.82) return none;
         Vista best; double most=.12;
         const Tile square{face,level_,cx,cy};
         for (int k=0;k<(kept ? 1 : 6);++k) {
             const double px=dice.in(.30,.70), py=dice.in(.30,.70);      // one after the other: compilers take the arguments of one call in different orders
-            const Vec d=kept ? keptAt : square.at(px,py); const double turn=kept ? l.kept.turn : dice.next()*2*kPi; const std::uint32_t own=kept ? l.kept.seed : dice.s;
+            const Vec d=kept ? keptAt : square.at(px,py); const double turn=kept ? kept->turn : dice.next()*2*kPi; const std::uint32_t own=kept ? kept->seed : dice.s;
             const Vec east=normalize(std::fabs(d.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},d)), north=cross(d,east);
             // The plain that fits the land best, and how far the land departs from it.
             std::array<Vec,8> ring, wide; const double far=7000;
@@ -291,7 +291,7 @@ private:
             w[Vista::Braids]=l.sea ? 2.0*land*flat*ramp(.35,.6,s.trees)*ramp(23,15,temp)*ramp(-2,3,temp)*std::max(plateau,ramp(.15,.40,s.mountain)) : 0;
             const Vec dusk=l.locked ? normalize(Vec{1,0,0}-d*d.x) : east*(own&1 ? 1. : -1.);       // to the star; land that falls away there leaves it no mountains to go down behind
             w[Vista::Gate]=ramp(-.030,-.008,gx*dot(dusk,east)+gy*dot(dusk,north))*(l.sea ? 1.1*ramp(12,60,above) : 1.0*air)*std::max(range,ramp(500,100,off)*(l.locked ? 1. : ramp(.10,.35,s.mountain)))*(!l.locked ? 1 : d.x>.030 && d.x<.066 ? 5 : 0);
-            if (kept) for (int q=1;q<Vista::kKinds;++q) w[q]=l.kept.kind==Vista::kNames[q] ? 9 : 0;
+            if (kept) for (int q=1;q<Vista::kKinds;++q) w[q]=kept->kind==Vista::kNames[q] ? 9 : 0;
             // Sand and salt stand only where they are asked for; there, rivers of stones and gaps between mountains wait to be asked too. A kind left out
             // takes no throw of the dice, so the places of planets made before it stay where they were.
             const auto asked=[&](int q) { return l.vistas.find(Vista::kNames[q])!=std::string::npos; }; const bool sandy=asked(Vista::Dunes) || asked(Vista::Playa);

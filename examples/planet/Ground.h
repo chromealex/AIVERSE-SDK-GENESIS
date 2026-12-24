@@ -39,7 +39,8 @@ struct Look {
     bool measuredRelief=false, measuredColor=false, locked=false;
     double cobbles=0;                                // radius of the largest rounded stone, metres; 0: stones are broken rock
     std::string vistas;                              // kinds of places it should have more of, "canyon,buttes" (Vistas.h)
-    struct Kept { std::string kind; double lat=0, lon=0, turn=0; std::uint32_t seed=0; } kept;      // one of them that stays where it is whatever kinds are added: people live there
+    struct Kept { std::string kind; double lat=0, lon=0, turn=0; std::uint32_t seed=0; };
+    std::vector<Kept> kept;                          // those that stay where they are however the rest is dealt out: people live there, a button leads there
     Wood wood;                                       // where canopy
     CrustKind crust;                                 // where icy and without air
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};

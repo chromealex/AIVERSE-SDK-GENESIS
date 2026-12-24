@@ -65,7 +65,8 @@ std::unique_ptr<Surface> open(Maps m) {
     l.craterShare=g.number("craters",1); l.sandSea=g.number("sandSea",0);
     const auto seed=g.word("seed");
     std::from_chars(seed.data(),seed.data()+seed.size(),l.seed); l.vistas=g.word("vistas");
-    if (g.has("camp.place.3")) l.kept={g.word("camp.kind"),g.number("camp.place.0"),g.number("camp.place.1"),g.number("camp.place.2"),std::uint32_t(g.number("camp.place.3"))};
+    const auto keep=[&](const std::string& at) { if (!g.has(at+".place.3")) return false; const auto n=[&](const char* k) { return g.number(at+".place."+k); }; l.kept.push_back({std::string(g.word(at+".kind")),n("0"),n("1"),n("2"),std::uint32_t(n("3"))}); return true; };
+    keep("camp"); for (int i=0;i<16 && keep("kept."+std::to_string(i));++i) {}
     l.sea=g.has("sea") && g.word("sea")!="none" && g.number("shares.ocean")>0;
     l.starK=g.number("star.temperatureK",5772); if (g.word("relief")!="measured") l.starRad=g.number("star.radiusRad");
     l.flows=g.word("ground.kind")=="lava"; l.cratered=g.yes("cratered"); l.locked=g.yes("locked"); l.overcast=g.yes("overcast"); l.icy=g.word("ground.kind")=="ice" || g.word("name")=="Callisto"; l.crust=crustOf(g.word("name"),l.cratered ? l.craterShare : 0); l.earth=g.word("name")=="Earth";
