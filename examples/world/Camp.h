@@ -167,11 +167,11 @@ void main(){
   else if(s==3) rough=.06;
   else if(s==5){ rough=mix(.55,.28,gloss)+.12*(many(q*vec2(3.,40.))-.5); b=(vec2(speck(q*vec2(8.,300.)),.5)-.5)*.05*smoothstep(.004,.001,foot); }
   else if(s==6){ rough=.92; base*=.8+.4*many(q*14.); }
-  n=normalize(n+side*b.x+along*b.y); rough=mix(rough,.9,far*.8); metal*=1.-.75*far;
+  n=normalize(n+side*b.x+along*b.y); rough=mix(rough,.9,far*.8); metal*=1.-.75*far; float thinned=s==5?far:0.; n=normalize(mix(n,normalize(v+up),thinned*.9));      // of a pipe far away one sees its middle light, not the side a dot happened to hit
   // The ground of the place lies on everything as dust: thick near the ground and in the lee, thin on what stands steep.
   float wind=many(v_own.xy*1.1+v_own.z*.7+cSoil.w*3.1), low=smoothstep(1.1,.0,v_own.z+.5*(wind-.5)), lies=smoothstep(.35,.95,dot(n,up)), dust=clamp(low*.75*(.5+wind)+lies*(s==2?.10:.34)*(.4+wind)+.05,0.,.92);
   if(s==4) dust*=.3; if(s==3) dust*=.5; base=mix(base,cSoil.rgb,dust); metal*=1.-dust; rough=mix(rough,.95,dust); if(aSeason.x>0.) base=snowed(base,n,up,1.);
-  float nl=dot(n,aTo.xyz), nv=clamp(dot(n,v),.02,1.), day=smoothstep(-.02,.04,mu), lift=dot(n,up), shade=dot(face,aTo.xyz)>0.?sunShade(v_pos,face):0.; shade*=smoothstep(0.,.08,dot(face,aTo.xyz)); nl=max(nl,0.);
+  float nl=dot(n,aTo.xyz), nv=clamp(dot(n,v),.02,1.), day=smoothstep(-.02,.04,mu), lift=dot(n,up), shade=dot(face,aTo.xyz)>0.?sunShade(v_pos,face):0.; shade*=smoothstep(0.,.08,dot(face,aTo.xyz)); shade=mix(shade,1.,thinned*.85); nl=max(nl,0.);
   // Light from the ground around, in its colour; under a floor there is less of it.
   vec3 ground=cSoil.rgb*(v_sun*max(mu,0.)+v_sky), diffuse=v_sun*nl*shade*day+v_sky*(.5+.5*lift)+ground*(.5-.5*lift); deep=mix(1.,smoothstep(-.15,.7,v_own.z),.55*(.5-.5*lift)); diffuse*=mix(.55,1.,deep);
   if(thin>0.) diffuse+=thin*day*v_sun*max(-dot(n,aTo.xyz),0.)*vec3(1.,.93,.80)+thin*.35*v_sky;      // through the cloth

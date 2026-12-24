@@ -111,8 +111,9 @@ inline Mesh hall(double half, double length, double high, Colour cloth, Stuff st
 /// A table of cells, 6.2 by 3 m, that looks along -y and is tilted by so many degrees.
 inline Mesh cells(double tilt) {
     Mesh m; const double a=tilt*planet::kPi/180, c=std::cos(a), s=std::sin(a), W=3.1, H=1.5, mid=.75+H*s; const V Y{0,c,s}, Z{0,-s,c}; const V at{0,0,mid};
-    m.block(at,{W,H,.03},kSteel,kMetal,{1,0,0},Y,.008);
-    for (int i=0;i<3;++i) for (int j=0;j<2;++j) { const V p=at+V{(i-1)*2.06,0,0}+Y*((j-.5)*1.49)+Z*.032; const V x{.99,0,0}, y=Y*.71; m.quad(p-x-y,p+x-y,p+x+y,p-x+y,kCell,kCells); }
+    m.block(at-Z*.05,{W,H,.03},kSteel,kMetal,{1,0,0},Y,.008);
+    for (int i=0;i<3;++i) for (int j=0;j<2;++j) { const V p=at+V{(i-1)*2.06,0,0}+Y*((j-.5)*1.49)+Z*.05;      // on rails: from afar two sheets closer than this would show through each other
+        const V x{.99,0,0}, y=Y*.71; m.quad(p-x-y,p+x-y,p+x+y,p-x+y,kCell,kCells); }
     for (int i=-1;i<=1;i+=2) { const double x=i*2.1; const V low=at-Y*1.15, up=at+Y*1.15; m.pipe({x,low.y,-.6},{x,low.y,low.z-.02},.035,kSteel,kMetal); m.pipe({x,up.y,-.6},{x,up.y,up.z-.02},.035,kSteel,kMetal); m.pipe({x,low.y,.12},{x,up.y,up.z-.1},.022,kSteel,kMetal,6); }
     m.block({2.5,H*c*.6,.38},{.16,.10,.22},kWhite,kPaint); return m;
 }
