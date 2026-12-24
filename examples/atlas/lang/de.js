@@ -4678,6 +4678,7 @@ GENESIS_LANG({
 "Около 700 млн лет назад ледники дошли почти до экватора.":"Vor etwa 700 Millionen Jahren reichten die Gletscher fast bis zum Äquator.",
 "Жизнь выходит на сушу":"Das Leben geht an Land",
 "Материки стоят там, где их помещают расчёты по горным породам. Сначала суша голая, потом зеленеет.":"Die Kontinente liegen dort, wo Berechnungen anhand von Gesteinen sie sehen. Erst ist das Land kahl, dann wird es grün.",
+"Среди камней в кольцах": "Zwischen den Brocken der Ringe", "Кольца Сатурна почти целиком изо льда. Это глыбы от сантиметров до десяти метров, и каждая летит по своей орбите. Такими они видны сегодня.": "Die Ringe des Saturn bestehen fast ganz aus Eis: Brocken von Zentimetern bis zehn Metern, jeder auf seiner eigenen Bahn. So sehen sie heute aus.",
 "Рядом с трицератопсами": "Bei den Triceratopsen", "67 млн лет назад, запад Северной Америки. До падения астероида ещё около миллиона лет. Окраска и поведение животных условны.": "Vor 67 Millionen Jahren im Westen Nordamerikas. Bis zum Einschlag des Asteroiden dauert es noch etwa eine Million Jahre. Farben und Verhalten der Tiere sind angenommen.", "Время динозавров":"Die Zeit der Dinosaurier",
 "Почти вся суша собралась в один материк, Пангею. Потом она раскололась, и открылся Атлантический океан.":"Fast alles Land vereinte sich zu einem Kontinent, Pangäa. Dann zerbrach er, und der Atlantik öffnete sich.",
 "Падение астероида":"Der Asteroid schlägt ein",

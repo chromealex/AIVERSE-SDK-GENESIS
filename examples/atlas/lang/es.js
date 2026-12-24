@@ -4678,6 +4678,7 @@ GENESIS_LANG({
 "Около 700 млн лет назад ледники дошли почти до экватора.":"Hace unos 700 millones de años los glaciares llegaron casi hasta el ecuador.",
 "Жизнь выходит на сушу":"La vida sale a tierra firme",
 "Материки стоят там, где их помещают расчёты по горным породам. Сначала суша голая, потом зеленеет.":"Los continentes están donde los sitúan los cálculos a partir de las rocas. Primero la tierra está desnuda, luego se vuelve verde.",
+"Среди камней в кольцах": "Entre las rocas de los anillos", "Кольца Сатурна почти целиком изо льда. Это глыбы от сантиметров до десяти метров, и каждая летит по своей орбите. Такими они видны сегодня.": "Los anillos de Saturno son casi por completo de hielo: bloques de centímetros a diez metros, cada uno en su propia órbita. Así se ven hoy.",
 "Рядом с трицератопсами": "Junto a los triceratops", "67 млн лет назад, запад Северной Америки. До падения астероида ещё около миллиона лет. Окраска и поведение животных условны.": "Hace 67 millones de años, en el oeste de Norteamérica. Falta cerca de un millón de años para la caída del asteroide. Los colores y el comportamiento de los animales son supuestos.", "Время динозавров":"La época de los dinosaurios",
 "Почти вся суша собралась в один материк, Пангею. Потом она раскололась, и открылся Атлантический океан.":"Casi toda la tierra firme se unió en un continente, Pangea. Luego se partió y se abrió el océano Atlántico.",
 "Падение астероида":"Cae el asteroide",
