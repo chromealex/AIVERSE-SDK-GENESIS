@@ -153,6 +153,18 @@ function quiet(gl) {
   let lost = gl.isContextLost(); gl.canvas.addEventListener('webglcontextlost', () => { lost = true; }); gl.canvas.addEventListener('webglcontextrestored', () => { lost = false; });
   gl.getError = () => lost ? gl.CONTEXT_LOST_WEBGL : 0; gl.checkFramebufferStatus = () => lost ? gl.FRAMEBUFFER_UNSUPPORTED : gl.FRAMEBUFFER_COMPLETE;
   thrift(gl);
+  if (/^Apple/.test(navigator.vendor) && !navigator.maxTouchPoints && !/[?&]fence=1/.test(location.search)) unfenced(gl, () => lost);
+}
+
+// Safari on a Mac answers fenceSync() and every question about a fence only when the card has done all it was given, 27.3 for the length of a whole
+// picture: the page stands meanwhile and the mouse with it. Without fences the pictures come as often, for Safari calls the page for the next one only
+// when there is room for it. So a fence is taken for passed two such calls later. The engine frees by them what it no longer draws with, which WebGL puts off
+// itself while the card needs it; what is read back waits longer. `?fence=1` leaves the true ones.
+function unfenced(gl, lost) {
+  let calls = 0, last = null; const now = () => { const t = document.timeline.currentTime; if (t !== last) { last = t; calls++; } return calls; };
+  const past = (s, n) => s && now() - s.made >= n; gl.fenceSync = () => lost() ? null : { made: now() }; gl.deleteSync = () => {}; gl.isSync = s => !!s && 'made' in s;
+  gl.clientWaitSync = (s, how, time) => lost() ? gl.WAIT_FAILED : past(s, 2) ? gl.ALREADY_SIGNALED : time > 0 ? gl.CONDITION_SATISFIED : gl.TIMEOUT_EXPIRED;
+  gl.getSyncParameter = (s, k) => k === gl.SYNC_STATUS ? past(s, 6) ? gl.SIGNALED : gl.UNSIGNALED : k === gl.OBJECT_TYPE ? gl.SYNC_FENCE : k === gl.SYNC_CONDITION ? gl.SYNC_GPU_COMMANDS_COMPLETE : 0;
 }
 
 // By halves, the bytes as they are. Runs in the page and in the worker for pictures.
