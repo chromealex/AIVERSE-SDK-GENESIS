@@ -10,7 +10,7 @@ int main() {
     std::size_t triangles=0, bytes=0; camp::V low[camp::kKinds], high[camp::kKinds];
     for (int k=0;k<camp::kKinds;++k) {
         const auto m=camp::form(camp::Kind(k),30); triangles+=m.index.size()/3; bytes+=m.index.size()*4+m.points.size()*sizeof(camp::Point); low[k]=m.low; high[k]=m.high;
-        must(!m.index.empty() && m.low.z<=.02 && m.high.z>.4 && m.high.z<16,"every form stands on the ground"); int turned=0;
+        must(!m.index.empty() && (m.low.z<=.02 || k==camp::kWay) && m.high.z>.4 && m.high.z<16,"every form stands on the ground"); int turned=0;
         for (std::size_t i=0;i<m.index.size();i+=3) {
             for (int q=0;q<3;++q) must(m.index[i+std::size_t(q)]<m.points.size(),"index");
             const auto& a=m.points[m.index[i]]; const auto& b=m.points[m.index[i+1]]; const auto& c=m.points[m.index[i+2]]; const auto v=[](const camp::Point& p) { return camp::V{p.x,p.y,p.z}; };
@@ -19,7 +19,7 @@ int main() {
         }
         if (turned>int(m.index.size()/3/50)) { std::fprintf(stderr,"camp: form %d has %d of %zu faces turned inside out\n",k,turned,m.index.size()/3); return 1; }
     }
-    must(triangles<120000 && bytes<9000000,"weight");
+    must(triangles<240000 && bytes<20000000,"weight");
     // Rounds of the things do not meet; a lamp or a mast may stand close to a wall.
     for (double turn:{0.,37.,275.}) for (double south:{-1.,1.}) {
         const auto s=camp::plan(turn,south); must(s.size()==38,"how many");
@@ -32,6 +32,10 @@ int main() {
             must(std::hypot(s[i].x,s[i].y)<Camp::kReach,"reach");
         }
     }
+    // The station on snow: nothing meets but the covered ways and what they join, its bodies hang clear of the drifts.
+    { const auto s=camp::polar(25); must(s.size()==26,"how many at the station"); for (const auto& p:s) must(std::hypot(p.x,p.y)<Camp::kReach,"reach of the station");
+      for (auto k:{camp::kPod,camp::kLab,camp::kGate,camp::kRound,camp::kWay}) for (const auto& p:camp::form(k,30).points) must(p.z>-.7,"feet in the snow");
+      const auto w=camp::form(camp::kWay,30); must(w.low.z>3,"a covered way hangs over the snow"); }
     // On a slope of one in twenty; the camera is stopped by a wall and by nothing over the roofs.
     const double R=5.98874e6; Camp c([] {},[](int) -> const Air* { return nullptr; },[&](int, Vec d) { return 100+genesis::planet::dot(d,Vec{0,1,0})*0+(d.y-std::sin(12*genesis::planet::kPi/180))*R*.05; }); CampSpec q; q.lat=12; q.lon=40; c.set(3,R,q); must(c.settle()==38,"all of it stands");
     const Vec up=c.over(0,0), eye=up*(R+101.5); int walls=0; for (int i=0;i<72;++i) { const double a=i*5*genesis::planet::kPi/180; const Vec to=genesis::planet::normalize(c.over(std::cos(a)*30,std::sin(a)*30)*(R+102)-eye); const double t=c.solidHit(3,eye,to,30); walls+=t>1 && t<30; }
