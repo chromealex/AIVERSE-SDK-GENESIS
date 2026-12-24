@@ -1,0 +1,25 @@
+name: windows-start
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-96xe60]
+    paths: ['.github/workflows/windows-start.yml', 'tools/bench/windows_start.mjs']
+permissions:
+  contents: read
+jobs:
+  open:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, msedge]
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/bench }
+      - run: npm install --no-save playwright
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - run: node tools/bench/windows_start.mjs https://chromealex.github.io/aiverse-sdk-genesis/ ${{ matrix.browser }} 240 out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'start-${{ matrix.browser }}', path: out }
