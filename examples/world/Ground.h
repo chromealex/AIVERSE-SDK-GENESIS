@@ -144,6 +144,7 @@ void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,flo
     float most=max(dot(m,aTo.xyz)*2.5+0.12,0.0),over=dot(n,aTo.xyz)-most; if(over>0.0)n=normalize(n-aTo.xyz*over*foot);      // no crack of a wall that lies in its own shadow is lit
 }
 #endif
+)";
     /// The woods of a night from high above, for a body whose plants give light: patches and threads down to what a pixel holds, bare ridges and glades dark between them. The light of its plants
     /// is a six hundredth of their day (5 cd/m2 against 3000), which no picture with a day in it could show: here it is a fifth or so, and the page of such a world says that it is raised.
     static constexpr const char* lifeHigh=R"(
