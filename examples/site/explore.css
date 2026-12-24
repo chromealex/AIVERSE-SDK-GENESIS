@@ -290,3 +290,5 @@ body:has(.explore.near) .build{padding:3px 6px;margin:-3px -6px;border-radius:6p
 @media(min-width:821px) and (max-height:720px){.g-fall.at .run>:not(.faces){display:none}}
 @media(min-width:821px) and (max-width:1300px){.explore.near .g-fall.at{top:246px}}      /* clear of the line of the loading */
 @media(min-width:821px) and (max-width:1100px){.explore:not(.near) .g-fall.at{display:none}}      /* no room beside the names of places: they are told near the ground */
+/* An open list of the header lies over every instrument, and none of them shows through its words. */
+.explore .bar:has(.langs-list:not([hidden])){z-index:9}.explore .bar>.langs:has(.langs-list:not([hidden])){z-index:32}.explore :is(.langs-list,.sound-card){background-color:#0b1122f0}
