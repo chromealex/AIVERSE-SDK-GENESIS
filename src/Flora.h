@@ -63,6 +63,7 @@ struct Leaf {
     bool tuft=false;                        // all in rosettes at the ends of the axes, as on palms and dragon trees
     V top{.05,.11,.03}, under{.09,.15,.06}, vein{.16,.22,.08}, young{.12,.17,.04}, mark{.3,.05,.12};
     double glow=0;                          // living light, 0..1, along the veins
+    double stalk=.12; int rosette=0;        // of a leaf against its length (in a tuft; half of it on a twig); leaves of a tuft, 0: as many as their width asks for
 };
 enum class Corolla { none, star, bell, disc, trumpet, globe, spike, plume, cone };
 struct Bloom { Corolla flower=Corolla::none; double size=.05, dense=.2; int petals=5; V petal{.6,.2,.3}, heart{.6,.45,.1}; bool onTrunk=false;       // onTrunk: straight on bark, as cocoa does
