@@ -70,9 +70,9 @@ void run(const std::string& name, const std::string& path, double speed, bool ra
     if (rig.legs.size()==4) for (const bool left:{true,false}) {
         const auto pose=[&](double ph)->const Pose& { static Pose p; p=rest; const auto& c=m.clips[std::size_t(walk)]; aiverse::render::sampleClip(c,float((ph-std::floor(ph))*c.duration),p); return p; }; const auto f=Tread::fall(m,rig,left,false,pose);
         check(f.leg>=0 && (f.left>0)==left && f.fore>0,name+": no forefoot on that side"); if (f.leg<0) continue;
-        const Vec up{0,0,1}, way{0,1,0}, flank=planet::cross(up,way); const double stride=speed*m.clips[std::size_t(walk)].duration, at=3; Tread::State st; Pose now; std::vector<mat4> w; Vec first{}; double stood=-1;
+        const Vec up{0,0,1}, way{0,1,0}, flank=planet::cross(up,way); const double stride=speed*m.clips[std::size_t(walk)].duration, at=3; Tread::State st; Pose now; std::vector<mat4> w; Vec first{}; double stood=-1; bool was=true;
         for (double t=0;t<at+.4*m.clips[std::size_t(walk)].duration;t+=1/60.) { const double walked=(t-at)*speed; const Vec dir=planet::normalize(up+(way*(walked-f.fore)-flank*f.left)*(1/R)); now=pose(f.phase+walked/stride+64); worldMatrices(m,now,w); Tread::Body b{dir,planet::cross(dir,way),way,R,1,0,0,0};
-            Tread::tread(m,rig,st,b,1,f.phase+walked/stride+64,t,[](Vec, double& h, Vec* n) { h=0; if (n) *n=Vec{0,0,1}; return true; },now,w); const auto& s=st.legs[std::size_t(f.leg)]; if (s.down && t>at-.3 && stood<0) { stood=t; first=s.hold; } }
+            Tread::tread(m,rig,st,b,1,f.phase+walked/stride+64,t,[](Vec, double& h, Vec* n) { h=0; if (n) *n=Vec{0,0,1}; return true; },now,w); const auto& s=st.legs[std::size_t(f.leg)]; if (s.down && !was && std::fabs(t-at)<std::fabs(stood-at)) { stood=t; first=s.hold; } was=s.down; }
         check(std::fabs(stood-at)<.05,name+": the foot does not stand at the time asked for"); check(planet::length(first-up*R)<.06*rig.legs[0].reach,name+": nor at the place");
     }
     // The foot: what hangs on its bones alone.
