@@ -35,7 +35,7 @@ def main():
             continue
         if "melt" in m.get("vistas", ""):    # rivers of molten rock (examples/planet/Melt.h): no water, and the page says that its dwellers are made up
             assert m["climate"] == "dry" and m["sea"] == "none" and m["stage"] == "none" and m["heatMw"] == 2500 and p["camp"]["yard"] > 50, p["id"]
-            assert "обоих жителей придумали мы" in text and "2,5 ватта" in text and len(re.findall(r"^      \['[^']+', \[-?[\d.]+, -?[\d.]+, \d+, \d+, \d+\], '", text, re.M)) == 4
+            assert "обоих жителей придумали мы" in text and "2,5 ватта" in text and len(re.findall(r"^      \['[^']+', \[-?[\d.]+, -?[\d.]+, \d+, \d+, \d+(?:, [\d.]+)?\], '", text, re.M)) == 4
         # Water stays liquid under this air, and the model itself allows animals there.
         else:
             assert m["stage"] == "animals" and 0 < m["surfaceC"] < 50 and m["pressurePa"] > 5e4, p["id"]

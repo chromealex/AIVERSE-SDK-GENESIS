@@ -53,7 +53,7 @@ const LIFE = {
       ['Порог', [-42.2829, -128.4898, 985, 83, 220], 'Река лавы шириной 380 метров срывается с уступа высотой 54 метра, рядом падает второй поток.'],
       ['Завеса', [21.7532, 69.58, 2600, 80, 250], 'Лава срывается с края равнины стеной шириной почти в два километра.'],
       ['Плавильня', [-42.29075, -128.4816, 260, 78, 215], 'Станция на берегу черпает лаву ковшом и льёт из неё блоки. Её придумали мы.'],
-      ['Кузнец', [-22.245, 69.074, 8200, 84, 20], 'Вулкан с озером лавы в кратере. Пепел в его дыму трётся, заряжается, и в столбе бьют молнии.']],
+      ['Кузнец', [-22.245, 69.074, 5200, 86, 20, 18.2], 'Вулкан с озером лавы в кратере. Пепел в его дыму трётся, заряжается, и в столбе бьют молнии.']],
     tale: ['Гигант и соседние спутники мнут Окалину приливами, поэтому тепла из недр выходит столько же, сколько на Ио, спутнике Юпитера: около 2,5 ватта с квадратного метра. На Земле в среднем в тридцать раз меньше.', 'Образцами были настоящие места: реки Килауэа на Гавайях, озеро Эртале в Эфиопии, трещины Исландии и вулканы Ио. Таких рек по всей планете в природе не нашли, это наше допущение. Воды на Окалине нет, и модель жизни здесь не допускает: обоих жителей придумали мы.'] } };
 /// A kind made by the generator has a colon in its name, a picture has none.
 const shot = f => `alien/pictures/${f.replace(/:/g, '-')}.webp${V}`;
@@ -120,10 +120,10 @@ window.GenesisAlien = async o => {
     const view = mine.view, world = view.view || view, p = mine.spots.querySelector('p'), q = world.ridger && world.ridger(mine.world.id, 13), to = q || homes.ridger[0]; if (p) p.textContent = T(d[3]);
     last = { file: d[0], mine, to }; view.go({ lat: to.lat, lon: to.lon, heading: q ? q.heading : 0, distance: innerWidth < innerHeight ? 640 : 440, tilt: 81, sun: [0, (to.lon + 64 + 540) % 360 - 180] }); return true;
   }
-  /// A place of the planet that has a name of its own (sights of LIFE), by day.
+  /// A place of the planet that has a name of its own (sights of LIFE), by day unless it says an hour.
   function sight(i) {
-    const q = at && at.world.living && (LIFE[at.world.id].sights || [])[i]; if (!q) return; run++; mark(null); const [n, [lat, lon, distance, tilt, heading], why] = q, p = at.spots.querySelector('p'); if (p) p.textContent = T(why);
-    for (const b of document.querySelectorAll('#spots [data-sight]')) b.setAttribute('aria-pressed', +b.dataset.sight === i); at.view.go({ lat, lon, distance, tilt, heading, hour: 9 });
+    const q = at && at.world.living && (LIFE[at.world.id].sights || [])[i]; if (!q) return; run++; mark(null); const [n, [lat, lon, distance, tilt, heading, hour = 9], why] = q, p = at.spots.querySelector('p'); if (p) p.textContent = T(why);
+    for (const b of document.querySelectorAll('#spots [data-sight]')) b.setAttribute('aria-pressed', +b.dataset.sight === i); at.view.go({ lat, lon, distance, tilt, heading, hour });
   }
   async function visit(file, there) {
     mark(file); const mine = at, me = ++run, d = mine && mine.world.living && folk(mine.world).find(b => b[0] === file); if (!d) { late = file; return false; }      // asked for on the way there: it waits for the landing
