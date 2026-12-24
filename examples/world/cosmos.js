@@ -96,7 +96,7 @@ function mapped(from, s) { const w = turned(s), S = Math.sin(w), K = Math.cos(w)
 const height = T => { if (T > -2.5) return .00314 * Math.max(0, -T); const a = -15.5, b = -2.5; if (T < a) return Math.exp(2.6 + (a - T) * .12); const u = (T - a) / (b - a), h = b - a, u2 = u * u, u3 = u2 * u; return Math.exp((2 * u3 - 3 * u2 + 1) * 2.6 + (u3 - 2 * u2 + u) * h * -.12 + (-2 * u3 + 3 * u2) * Math.log(.00785) + (u3 - u2) * h * -.4); };
 function chase(s, eye, up) {      // eye, up: those of the film when nothing falls
   const T = s - STRIKE, P = spot(s), east = unit(cross([0, 0, 1], P)), north = cross(P, east), t = unit(add(add([0, 0, 0], east, .9), north, .45)), w = unit(add(add([0, 0, 0], P, .866), t, .5)), D = height(T), A = add(P, w, D);
-  const hold = .034 * Math.exp(4.2 * (1 - Math.exp(-Math.max(0, T - .15) / 2.6))), near = 5.6 * STONE, back = (((D + near) ** 4 + hold ** 4) ** .25), aside = .62 * near + .95 * Math.max(0, back - D - near); let E = add(add(P, w, back), t, aside);
+  const hold = .019 * Math.exp(4.78 * (1 - Math.exp(-Math.max(0, T - .15) / 2.6))), near = 5.6 * STONE, back = (((D + near) ** 4 + hold ** 4) ** .25), aside = .62 * near + .95 * Math.max(0, back - D - near); let E = add(add(P, w, back), t, aside);
   // To the stone the way shrinks by equal shares, so it grows out of a dot; from the fire the camera goes home round the Earth.
   const length = v => Math.hypot(...v), blend = (O, a, b, k) => { const x = add(a, O, -1), y = add(b, O, -1), X = length(x), Y = length(y); return add(O, toward(x.map(v => v / X), y.map(v => v / Y), k), Math.exp(mix(Math.log(X), Math.log(Y), k))); };
   if (T < -15) E = blend(A, eye, E, smooth(EVE, -15, T)); else if (T > 3.5) E = blend([0, 0, 0], E, eye, smooth(3.5, REST, T));
@@ -141,6 +141,7 @@ function system(s) {
   const T = s - STRIKE, c0 = z + 64; o[c0 + 18] = Math.max(smooth(HIT - 6, HIT - 3, s) * (1 - smooth(GATHERED - 2, GATHERED + 3, s)), smooth(EVE + 2, -15, T) * (1 - smooth(4, 12, T))); if (T > EVE && T < REST) {
     const cp = Math.cos(o[5]), B = [cp * Math.cos(o[4]), cp * Math.sin(o[4]), Math.sin(o[5])], C = o.slice(9 + 32, 9 + 35), R = o[9 + 35], eye = [0, 1, 2].map(i => (o[i] + B[i] * o[3] - C[i]) / R), up = [-Math.sin(o[5]) * Math.cos(o[4]), -Math.sin(o[5]) * Math.sin(o[4]), cp], F = chase(s, eye, up), dist = T < -5 ? STONE * 5.6 : Math.max(.02, Math.hypot(...add(F.E, F.P, -1)));
     for (let i = 0; i < 3; i++) { o[i] = C[i] + R * (F.E[i] + F.look[i] * dist); o[c0 + i] = -F.look[i]; o[c0 + 3 + i] = F.up[i]; o[c0 + 7 + i] = F.A[i]; o[c0 + 11 + i] = F.P[i]; o[c0 + 15 + i] = F.w[i]; } o[3] = R * dist; o[c0 + 6] = 1; o[c0 + 10] = T < 0 ? STONE : 0; o[c0 + 14] = F.D;
+    if (T < 0 && T > -5) { o[g] = 8; o[g + 1] = 1; o[g + 2] = smooth(.0175, .009, height(T) * .866); o[g + 3] = 4; }      // drops and splinters that stay behind
     if (T > 0) { o[g] = 8; o[g + 1] = 1; o[g + 2] = smooth(0, .1, T) * (1 - smooth(9, 13, T)); o[g + 3] = 3; } }
   return o;
 }
