@@ -407,6 +407,7 @@ def build(a):
     for name in ("LICENSE", "LICENSE-NONCOMMERCIAL.txt", "LICENSE-CC-BY-NC.txt", "LICENSE-CC-BY.txt", "LICENSE-APACHE.txt", "NOTICE"):          # the licences ask for them beside the data
         shutil.copy(ROOT / name, a.out / (name if name.endswith(".txt") else name + ".txt"))
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
+    shutil.copy(HERE / "site" / "aiverse.svg", a.out / "aiverse.svg")      # the last picture of the film, wordmark-light.svg of the engine
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
