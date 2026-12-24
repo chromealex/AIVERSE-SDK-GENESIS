@@ -159,10 +159,11 @@ void main() {
     // A coarse mesh runs straight from a high shore to the deep and stands over the sea there, and from orbit no depth tells
     // the bed from the water. The sea layer has these places. On tiles with steps of a hundred kilometres the depths of an
     // ocean are but a few units of the texture, so there every unit counts.
+    // Not close by: there a bank steeper than the mesh would be left with holes that show the sky.
 #ifdef WET
     // A lake says so by ice and grass both full (Worker.cpp); between it and its shore their lesser part is its share. A body without a sea has no lakes: there it is frost.
     float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b); kind.ga-=lake;
-    if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
+    if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0&&length(v_pos)*g_offset.w>3e3||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
 #endif
     vec3 up=normalize(v_up),a=acrossAt(up),b=cross(up,a);
     vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
@@ -351,7 +352,7 @@ void main() {
     mediump float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b),grass=kind.a-lake,trees=form.z;
     float x=length(dFdx(v_pos)),y=length(dFdy(v_pos)),px=max(x,y)*g_offset.w,away=length(v_pos)*g_offset.w;
 #ifdef WET
-    if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0||form.w>0.504&&away>3e4))discard;      // as in `land`
+    if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0&&away>3e3||form.w>0.504&&away>3e4))discard;      // as in `land`
 #endif
     mediump vec3 up=normalize(v_up),a=normalize(g_across.xyz-v_up*dot(g_across.xyz,v_up)/dot(v_up,v_up)),b=cross(up,a),v=-normalize(v_pos),sun=normalize(aTo.xyz);
     mediump vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
