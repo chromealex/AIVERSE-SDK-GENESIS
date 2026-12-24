@@ -8,6 +8,7 @@
 #include "../planet/Iceberg.h"
 #include "../planet/IsleLand.h"
 #include "../planet/Imagine.h"
+#include "../planet/Melt.h"
 #include "../planet/MoonHeights.h"
 #include "../planet/Tracks.h"
 #include "../planet/VentPlaces.h"
@@ -70,6 +71,7 @@ constexpr Grow kGrow[]{
     {"inside",world::growTape},
     {"smokes",world::growTape},
     {"eruptions",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t==world::kGasTape) world::growGas(out); else planet::growFires(s,t,out); }},
+    {"melts",planet::growMelt},
     {"plumes",world::growTape},
     {"floes",world::Keels::grow},
     {"bergs",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { planet::growBerg(t,out); }},
