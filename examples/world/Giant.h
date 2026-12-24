@@ -200,7 +200,7 @@ private:
     static constexpr double kPeriod[6]={260e3,74e3,21e3,6100,1750,500};                          // of the noise, m
     static constexpr double kWide[5]={2.3e6,1.5e6,9e5,9.1e4,5e4};      // the same of what is wide: groups of towers, ridges, sheets of haze, rain twice
     struct Weather { float4 storm, tones[4]; Storms::Sky sky; float4 ice; };      // as kWeather
-    struct Body { float4 eye, sun, light, rings, detail, haze, more, tone, white, glow, veil; Weather weather; };      // as kBody
+    struct Body { float4 eye, sun, light, rings, detail, haze, more, tone, white, glow, veil, far, farLight; Weather weather; };      // as kBody
     struct Block {                                                                                // as kAir
         float4 up, east, north, star, hub, lid, band, share, well, bolt, po[kSheets], pe[kSheets], pn[kSheets], no[6], deck[5], tint[5], wide[5], sharp;
     };
@@ -258,6 +258,9 @@ private:
         const Vec s=planet::normalize(f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z));
         foot(p,e,p.z); p.z*=l.radius;
         b.eye=pack(e,k); b.sun=pack(s,e.x*e.x+e.y*e.y/k/k+e.z*e.z-1); b.light={f.sunColor.x,f.sunColor.y,f.sunColor.z,float(l.radius)};
+        // Other suns (Suns.h) stand close together in this sky or give little: one way for all of them, by what each gives.
+        Vec far{}; b.farLight={}; for (int i=0;i<f.moreCount;++i) { const auto& m=f.more[i]; const float q=float(m.power); const double w=(m.colour.x+m.colour.y+m.colour.z)*q; far=far+(f.turn[0]*double(m.way.x)+f.turn[1]*double(m.way.y)+f.turn[2]*double(m.way.z))*w; b.farLight.x+=m.colour.x*q; b.farLight.y+=m.colour.y*q; b.farLight.z+=m.colour.z*q; }
+        b.far=pack(planet::length(far)>0 ? planet::normalize(far) : Vec{0,1,0},0);
         b.rings={float(l.inner),float(l.outer),float(l.ringGain),0}; b.detail={float(l.detail[0]),float(l.detail[1]),float(l.detail[2]),float(l.gain)}; b.haze={float(l.haze[0]),float(l.haze[1]),float(l.haze[2]),float(l.air)}; b.glow={float(l.glow[0]),float(l.glow[1]),float(l.glow[2]),float(l.glow[3])}; b.weather=p.weather; Storms::turn(b.weather.sky,l.hurricanes,f.seconds);
     }
     /// All sheets are there and the eye is over them.
@@ -374,7 +377,7 @@ private:
     static std::string weathered(std::string s) { const auto i=s.find("WEATHER"); return s.replace(i,7,std::string("vec4 uStorm,uTones[4];")+Storms::kDeclare+"vec4 uIce;"); }      // as Weather
     // One block: slot 1 of the main pass belongs to the frame of the engine.
     static constexpr const char* kBody=R"(
-layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore,bEye,bSun,bLight,bRings,bDetail,bHaze,bMore,bTone,bWhite,bGlow,bVeil; WEATHER };   // bEye: radii, polar radius; bSun.w: over the ellipsoid; bMore.x: share of the volume
+layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore,bEye,bSun,bLight,bRings,bDetail,bHaze,bMore,bTone,bWhite,bGlow,bVeil,bFar,bFarLight; WEATHER };   // bFar: the way to the other suns taken together, bFarLight: their light. bEye: radii, polar radius; bSun.w: over the ellipsoid; bMore.x: share of the volume
 #define uPix uMore.x
 #define uFlat bEye.w
 #define uDetail bDetail
@@ -488,7 +491,8 @@ void main(){
   // bGlow.w over 1: a planet without a star, seen by this light alone. A little colder is much darker for the eye there, so what differs is raised to that power; dark belts are the deeper and hotter ones.
   float seam=clamp(1.-(bGlow.w>1.?.25:.45)*k.w,.3,1.6)*mix(.55,1.,mu); if(bGlow.w>1.) seam=pow(seam*clamp(exp(6.*(.17-dot(c,vec3(.3333)))),.4,1.5),bGlow.w);
   if(bGlow.r>0.) col+=bGlow.rgb*seam*mix(min(bGlow.w,1.),1.,smoothstep(-.35,.75,m0))/max(bLight.rgb,vec3(5e-4));      // hot gas shines between the clouds, less so near the rim
-  if(past) discard; gl_FragDepth=lensDepth(t*bLight.w,lensAlong(d)); o=vec4(rtsEncodeScene(col*bLight.rgb),1.); }
+  if(past) discard; gl_FragDepth=lensDepth(t*bLight.w,lensAlong(d)); float far=max(dot(n,bFar.xyz),0.);
+  o=vec4(rtsEncodeScene(col*bLight.rgb+c*uDetail.w*bFarLight.rgb*pow(far,.92)*pow(max(mu,.04),-.06)),1.); }
 )";
     // Under the clouds, to the middle. Hydrogen this dense is as dark as ink, so what is drawn is what one would see if it let light through: the heat of every depth, the
     // metal sea from above and the core as marbled matter. bRings: radii where hydrogen turns to metal and of the core, seconds; bLight: kelvins at .975, there, there and in the middle.
