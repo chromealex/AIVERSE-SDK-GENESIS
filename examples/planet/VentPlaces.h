@@ -4,6 +4,7 @@
 #include "Ground.h"
 #include "Plumes.h"
 #include "Seabed.h"
+#include "Shoals.h"
 #include <cstring>
 #include <string_view>
 
@@ -34,8 +35,22 @@ inline std::int32_t placeOf(const Volcano& v) { std::int32_t i=0; for (const aut
 /// Level of the tiles by which the clusters are asked for: about 10 km wide on the Earth.
 inline int ventLevel(double radius) { return std::max(0,int(std::lround(std::log2(radius*kPi/2/10000)))); }
 
+/// The hot springs of planet Miller: low chimneys over their mouths and warm water between them, nothing that moves by itself.
+inline void growSprings(const Shoals& bed, const Tile& tile, std::vector<std::uint8_t>& out) {
+    const double R=bed.radius(); const auto put=[&](const void* p, std::size_t n) { const auto* b=static_cast<const std::uint8_t*>(p); out.insert(out.end(),b,b+n); };
+    for (int i=0;i<int(std::size(kSprings));++i) {
+        const Vec d=bed.at(i,0,0); double a, b; const int face=faceOf(d,a,b); const double q=std::ldexp(1.,tile.level-1);
+        if (face!=tile.face || std::int32_t(std::floor((a+1)*q))!=tile.x || std::int32_t(std::floor((b+1)*q))!=tile.y) continue;
+        const auto place=[&](double e, double n) { const Vec p=bed.at(i,e,n); return p*(R+bed.height(p,.05)); }; const Vec mid=place(0,0), along=normalize(bed.at(i,0,1)-d);
+        std::vector<VentThing> things; for (int k=0;k<kOutlets;++k) { const Outlet o=outletOf(i,k); const bool stack=k%3==0; const Vec p=place(o.east,o.north)-mid-d*(stack ? .35*o.size : 0);        // its foot in the mound
+            things.push_back({{float(p.x),float(p.y),float(p.z)},float(stack ? 1.1+1.7*o.size : o.size),float(k*2.4),float(std::fmod(k*.618+i*.37,1.)),stack ? VentThing::Chimney : VentThing::Seep}); }
+        const VentCluster c{{mid.x,mid.y,mid.z},{float(along.x),float(along.y),float(along.z)},Volcano::None,Volcano::White,std::int32_t(things.size()),-1,0}; put(&c,sizeof c); put(things.data(),things.size()*sizeof(VentThing));
+    }
+}
+
 /// The clusters whose middle lies in a tile.
 inline void growVents(const Surface& surface, const Tile& tile, std::vector<std::uint8_t>& out) {
+    if (const auto* shoals=dynamic_cast<const Shoals*>(&surface)) { growSprings(*shoals,tile,out); return; }
     const auto* bed=dynamic_cast<const Seabed*>(&surface);
     const Volcanoes* all=bed ? bed->volcanoes() : nullptr;
     if (!all || !all->near(tile)) return;
