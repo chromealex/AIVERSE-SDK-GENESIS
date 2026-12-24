@@ -71,7 +71,7 @@ struct Tile {
 /// `lava`: how much of that rock is the skin of a flow, as it set: ropes, blocks, glass, pillows under water (Macro.h).
 /// `lake`: above 127 the height is that of fresh water, a lake or a river over its bed (Vistas.h); the edge of the water runs where it would be 127.5 between two points.
 /// `open`: share of the sky seen from there, less in the cracks between slabs. `seen`: how much of the colour is a satellite's, crowns and all.
-struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0, seen=0, lake=0; std::uint8_t clear=0;       // clear: no loose stone lies there
+struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0, seen=0, lake=0; std::uint8_t clear=0, silt=0;       // clear: no loose stone lies there; silt: in the water over it, that of rivers and creeks at the level of the sea
     // Of running water (Rivers.h). `shoal`: under water how clearly the bed is seen, 1..255 (0: not at all, or nobody knows), and `color` is then that of the bed; on land
     // how often the river washes the place, so that nothing roots there. `flow`: the way the water runs, east and north, 128 is still. `froth`: where it breaks.
     std::uint8_t shoal=0, flow[2]{128,128}, froth=0;

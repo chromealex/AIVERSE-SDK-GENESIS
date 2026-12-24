@@ -33,6 +33,7 @@ struct Look {
     double starK=5772, starRad=0;                    // heat of the star and its radius in the sky: hot rock shows its own glow beside such light
     double radiusM=6371000, gravityG=1, rainMm=0, pressurePa=101325, coldC=-19, hotC=36, craterShare=1, crownM=8;
     std::uint64_t seed=0;
+    double heat=87;                                  // that comes out of its inside, mW/m2 (Heat.h): whether its volcanoes are at work
     double sandSea=0;                                // the shore of a planet-wide sea of sand, metres: giant dunes, and islands of rock that stand out of them; 0: none
     bool flows=false;                                // all of its rock is the skin of set lava
     bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, mat=false, ferns=false, overcast=false, earth=false;
@@ -86,6 +87,7 @@ public:
         double height=0;                             // metres above the sea; the bed under water; smooth between the measurements
         double water=dry;                            // the level of the sea or the lake here and on its shores, `dry` on land that lies below it behind a dam
         double spacing=30;                           // metres between the measurements; must change smoothly from place to place, or the drawn relief would have a step
+        double mud=0;                                // silt in the water of rivers and creeks, 0..1
         // How the height grows to the east and to the north, metres a metre. A survey that knows it saves four questions; not a number: they are asked.
         double east=std::numeric_limits<double>::quiet_NaN(), north=std::numeric_limits<double>::quiet_NaN();
     };
@@ -333,6 +335,7 @@ private:
         F hollow, high, steep, dug, laid;            // high: near the crests so far; dug: by craters; laid: how fresh the ground is
         F dune, lee, dunes;
         F map, ice, trees, herbs, sand, warmth, tone, mountain, fold, inland, deep, rolling, levelled;
+        F mud;                                       // silt in the water, 0..1
         F water, finer;                              // the level of the water here; metres between the measurements of a survey, 0 on the map
         F layered;                                   // where beds of rock show
         F table, room;                               // the relief wider than a kilometre, which beds follow; metres the map does not know here
@@ -486,7 +489,7 @@ private:
             bx+=q.x*a; by+=q.y*a;
         }
         const bool surveyed=survey && survey->spacing(step)>0;
-        s.water=F(look.sea ? 0. : Survey::dry);
+        s.water=F(look.sea ? 0. : Survey::dry); s.mud=F(0);
         using T=std::remove_cvref_t<decltype(s.map.v[0])>;
         std::array<Vec,kLanes> east, north;
         Exact spread, broken, h, rise(0);
@@ -512,7 +515,7 @@ private:
                 Survey::Place q;
                 if (measured(n,step,q,x,y,px,c)) {
                     rise[l]=q.height-h[l]-.5*spread[l]; h[l]=q.height;
-                    s.water[l]=static_cast<T>(q.water); s.finer[l]=static_cast<T>(q.spacing);
+                    s.water[l]=static_cast<T>(q.water); s.finer[l]=static_cast<T>(q.spacing); s.mud[l]=static_cast<T>(q.mud);
                 }
             }
             east[std::size_t(l)]=normalize({n.z+1e-9,0,-n.x}); north[std::size_t(l)]=cross(n,east[std::size_t(l)]);
@@ -1289,7 +1292,7 @@ private:
         col=col*(unit+bend*mix(Real(.22),Real(.05),snow)+(hollow-Real(.5))*mix(Real(.75),Real(.10),snow));
         Real under(0);
         if (look.sea && any(above<=zero)) {              // clear water absorbs red first
-            const Three<Real> bed=mix(uSand,uSoil,Real(.35))*Real(.8), deep=color(look.water);
+            const Three<Real> silt{Real(.070),Real(.064),Real(.040)}, bed=mix(mix(uSand,uSoil,Real(.35))*Real(.8),silt,s.mud), deep=mix(color(look.water),silt*Real(.45),s.mud);      // a creek runs over mud, not over the sand of a beach
             const auto through=[&](double k) { return exp2(most(least(above,zero)*Real((2*k+.03)*1.4427),Real(-40))); };
             const Three<Real> seen{deep.x+(bed.x-deep.x)*through(.34),deep.y+(bed.y-deep.y)*through(.055),deep.z+(bed.z-deep.z)*through(.022)};
             under=pick(above<=zero,unit,zero);
@@ -1322,6 +1325,7 @@ private:
             c.grass=byte(herb[l]*open[l]); c.trees=byte(woods[l]); c.wet=byte(damp[l]);
             if (paved) c.open=byte(s.sky[l]);
             c.color[0]=byte(shown.x[l]); c.color[1]=byte(shown.y[l]); c.color[2]=byte(shown.z[l]);
+            c.silt=byte(s.mud[l]*under[l]);
         }
     }
 };
