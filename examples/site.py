@@ -66,8 +66,9 @@ ATLAS_MOVED = """<!DOCTYPE html>
 </head><body><a href="../#atlas/earth">Атлас</a></body></html>
 """
 
-# Under the logo of every page. A product name: never translated. No link: the engine has no public page.
-POWERED = (r'<a\1><span style="position:relative;display:block;line-height:0">\2<span translate="no" style="position:absolute;left:29%;top:74%;font:400 10px/1 Geologica,sans-serif;'
+# Under the logo of every page, from the left edge of the sign to the right edge of the word (genesis.svg: 9.7 % and 91.3 % of its width).
+# A product name: never translated. No link: the engine has no public page.
+POWERED = (r'<a\1><span style="position:relative;display:block;line-height:0">\2<span class="powered" translate="no" style="position:absolute;left:9.7%;top:74%;font:400 10.6px/1 Geologica,sans-serif;'
            r'letter-spacing:0;white-space:nowrap;color:#F3EFE8;opacity:.8">powered by AIVERSE</span></span></a>')
 
 
