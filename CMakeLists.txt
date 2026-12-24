@@ -618,6 +618,8 @@ add_test(NAME site_sound COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOU
 set_tests_properties(site_sound PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME site_odd_stars COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/odd_stars.py")
 set_tests_properties(site_odd_stars PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME site_nest COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/nest.py")
+set_tests_properties(site_nest PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_thermometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/thermometer.py")
 set_tests_properties(atlas_thermometer PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_manometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/manometer.py")
