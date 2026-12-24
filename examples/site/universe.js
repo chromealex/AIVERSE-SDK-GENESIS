@@ -92,7 +92,7 @@ el.innerHTML = `<div class="air"></div><div class="sunmark" hidden><i></i><span>
 <div class="clock"><small></small><b></b></div><dl><div class="hot"><dt></dt><dd></dd></div><div class="wide"><dt></dt><dd></dd></div></dl></div>
 <div class="line"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><div class="rail"><i class="track"></i><div class="ticks"></div><i class="knob"></i><input type="range" min="0" max="${Math.round(C.END * 100)}" step="1" data-edge="0"></div><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div></div>
 <div class="finale"><img class="ours" src="genesis-own.svg" alt="GENESIS" width="704" height="136"><div class="ways"><button type="button" class="worlds"></button><button type="button" class="mine"></button></div><p class="engine" lang="en">Powered by <img src="aiverse.svg" alt="AIVERSE" width="734" height="108"></p></div>
-<div class="veil"></div>`; { const m = document.createElement('div'); m.className = 'mist'; el.prepend(m); }
+<div class="veil"></div>`; { const m = document.createElement('div'); m.className = 'mist'; el.prepend(m); const w = document.createElement('div'); w.className = 'wait'; w.hidden = true; el.append(w); }
 const $ = q => el.querySelector(q), input = $('input'); box.append(el);
 $('.ticks').innerHTML = CHAPTERS.slice(1).map(c => `<i style="left:${c.s / C.END * 100}%"></i>`).join('');
 
@@ -122,7 +122,7 @@ const step = way => way < 0 ? [...CHAPTERS].reverse().find(c => c.s < s - 1.2) :
 function tick(now) {
   raf = requestAnimationFrame(tick); const dt = Math.min(.1, Math.max(0, now - then) / 1000), was = s; then = now;
   if (!hand.on && (hand.turn || hand.tilt || hand.near !== 1)) { const k = Math.exp(-3.2 * dt); hand.turn *= k; hand.tilt *= k; hand.near **= k; if (Math.abs(hand.turn) + Math.abs(hand.tilt) + Math.abs(hand.near - 1) < .01) { hand.turn = hand.tilt = 0; hand.near = 1; } }
-  if (playing) { s = Math.min(C.END, s + dt); if (s >= C.END) play(false); }
+  const stands = holds(now, dt); if (playing && !stands) { s = Math.min(C.END, s + dt); if (s >= C.END) play(false); }
   spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); const landed = descend(); view.moment(C.moment(s, !!visit && !!visit.goes), spin); sound.at(s, playing); voice.at(s, playing);
   const x = s / C.END * 100; if (Math.abs(x - tick.x) > .005) { tick.x = x; $('.knob').style.left = $('.track').style.width = x + '%'; if (+input.value !== Math.round(s * 100)) input.value = Math.round(s * 100); }
   if (sound.on && sound.ctx && sound.ctx.state !== 'running') { hushed = now; quiet = quiet || now; } else quiet = 0; const ask = $('.quiet'), dumb = quiet > 0 && now - quiet > 1200; if (ask.hidden === dumb) ask.hidden = !dumb;
@@ -177,11 +177,20 @@ function pose(v, g) {
 }
 function part() { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
   view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
+/// A visit that ends without a place (no such list, no net) is never waited for.
+function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !v.was) v.never = true; }
+/// Each place the film visits, and how long it stays there. If the place is not ready by then, the film waits over it, PATIENCE seconds at most, instead of leaving it out: always just before the visit, or right where somebody has wound to.
+const PATIENCE = 30, STAYS = () => [[C.DIVE, C.LONG], [C.RING, C.RLONG], ...Object.values(TOURS).map(q => [q.at, q.long])];
+function holds(now, dt) {
+  const due = playing && !calm && STAYS().some(([a, long]) => s >= a - .05 - dt && s < a + long - 3), v = visit, wait_ = due && v && !v.goes && !v.ready && !v.never && !v.late, w = $('.wait');
+  if (wait_ && !v.held) v.held = now; if (wait_ && now - v.held > PATIENCE * 1000) v.late = true; if (due && v && v.ready && !v.late) v.goes = true;
+  const told_ = !!wait_ && now - v.held > 1200; if (w.hidden === told_) { w.hidden = !told_; w.textContent = told_ ? T('Загружаю данные…') : ''; } return !!wait_ && !v.late;
+}
 function descend() {
   if (s > C.RING - ROUND && s < C.RING + C.RLONG) return round(); for (const k in TOURS) if (s > TOURS[k].at - LEAD && s < TOURS[k].at + TOURS[k].long) return tour(k); if (visit && visit.kind) part();
-  const near = s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s), m = visit && visit.goes ? C.mist(s) : 0; if (near && !visit && !view.lean && !calm) prepare().catch(e => console.warn(e)); else if (!near && visit) part();
+  const near = s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s), m = visit && visit.goes ? C.mist(s) : 0; if (near && !visit && !calm) begin(prepare); else if (!near && visit) part();
   // Whether it goes all the way down is settled before the clouds, once.
-  if (visit && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
+  if (visit && !visit.late && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
   const seen = !!visit && !!visit.goes && g >= 0; if (visit) { if (seen) { after(visit); view.ride(pose(visit, g)); } if (visit.seen !== seen) { visit.seen = seen; if (!seen) visit.goal = null; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
   const w = $('.mist'), o = String(+m.toFixed(3)); if (near) w.classList.remove('ice', 'night'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
 }
@@ -200,9 +209,9 @@ async function ripen(k) {
   mine.ready = true;
 }
 function tour(k) {
-  const { at, long, shots } = TOURS[k], t = s - at, w = $('.mist'), end = long - .9; if (visit && visit.kind !== k) part(); if (!visit && !view.lean && !calm) ripen(k).catch(e => console.warn(e));
+  const { at, long, shots } = TOURS[k], t = s - at, w = $('.mist'), end = long - .9; if (visit && visit.kind !== k) part(); if (!visit && !calm) begin(() => ripen(k));
   if (visit && (t < .1 || visit.ready && !playing)) visit.goes = visit.ready;
-  if (t > 0 && playing && !(visit && visit.goes)) { s = at + long; return false; }
+  if (t > 0 && playing && (!visit || !visit.goes && (visit.late || visit.never))) { s = at + long; return false; }
   const seen = !!visit && !!visit.goes && t >= shots[0][0] && t < end; if (visit) { if (seen) { const i = shots.findLastIndex(q => q[0] <= t), [a, id, from, to] = shots[i], b = i + 1 < shots.length ? shots[i + 1][0] : end, g = (t - a) / (b - a), base = visit.bases[id], go = n => (from[n] || 0) + ((to[n] || 0) - (from[n] || 0)) * g;
       if (visit.at !== id) { visit.at = id; view.show(id, false); }
       view.ride({ body: id, lat: clamp(base.lat + go('up') * (base.lat > 45 ? -1 : 1) + hand.tilt, -89.9, 89.9), lon: base.lon + go('round') + hand.turn, distance: from.far * (to.far / from.far) ** g * Math.max(1, 1.3 * el.clientHeight / el.clientWidth) * hand.near, tilt: 0, heading: 0 }); }
@@ -210,10 +219,10 @@ function tour(k) {
   const dip = visit && visit.goes ? Math.max(0, ...[...shots.map(q => q[0]), end].map(e => 1 - Math.max(0, Math.abs(t - e) - .1) / .4)) : 0, o = String(+dip.toFixed(3)); w.classList.add('night'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
 }
 function round() {
-  const t = s - C.RING, d = C.below(s), g = C.among(s), w = $('.mist'); if (visit && visit.kind !== 'rings') part(); if (!visit && !view.lean && !calm) gather().catch(e => console.warn(e));
+  const t = s - C.RING, d = C.below(s), g = C.among(s), w = $('.mist'); if (visit && visit.kind !== 'rings') part(); if (!visit && !calm) begin(gather);
   if (visit && (t < .1 || visit.ready && t < C.RVEIL[0] && !playing || (d >= 0 || g >= 0) && !playing && visit.ready)) visit.goes = visit.ready;
-  // The rings are not there: the film leaves these seconds out. The story stands in them, so nothing jumps in the picture.
-  if (t > 0 && playing && !(visit && visit.goes)) { s = C.RING + C.RLONG; return false; }
+  // The rings did not come in time: the film leaves these seconds out. The story stands in them, so nothing jumps in the picture.
+  if (t > 0 && playing && (!visit || !visit.goes && (visit.late || visit.never))) { s = C.RING + C.RLONG; return false; }
   const seen = !!visit && !!visit.goes && (d >= 0 || g >= 0); if (visit) { if (seen && d >= 0) { cloudy(); view.ride(drift(d)); } else if (seen) { light('rings'); float(g); } if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
   const o = String(+(visit && visit.goes ? C.veiled(s) : 0).toFixed(3)); w.classList.remove('night'); w.classList.add('ice'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
 }
@@ -222,7 +231,7 @@ function play(on, told_) { if (on && !told_ && (s >= C.END - .01 || s < .05)) re
 let before = false; async function preface() {
   if (before) return; before = true; const me = opening, c = window.GENESIS_PREFACE && window.GENESIS_PREFACE(); play(false); seek(0);
   try { while (c && !c.read) { await wait(60); if (me !== opening || c.off) return; } if (c) c.hush(); await voice.ready(); await wait(calm ? 0 : 700); if (me !== opening) { if (c) c.drop(); return; } if (c) c.lift(calm ? 0 : 500); play(true, true); $('.run').focus({ preventScroll: true }); } finally { before = false; } }
-function seek(to) { s = clamp(to, 0, C.END); wrote = 0; homeward(); }
+function seek(to) { s = clamp(to, 0, C.END); if (visit) visit.held = visit.late = 0; wrote = 0; homeward(); }
 function homeward() { if (!hand.on) return; hand.on = false; hand.turn = ((hand.turn + 180) % 360 + 360) % 360 - 180; if (view) view.roam(); }
 
 // ---- the hand: that of a video ----------------------------------------------------------------------------------------

@@ -4,6 +4,7 @@
 .universe{position:absolute;inset:0;z-index:30;color:#f6f8fc;overflow:hidden;font-size:15px;line-height:1.4}.universe sup{font-size:.62em;line-height:0;vertical-align:.55em;margin-left:.06em}.universe[hidden],.universe [hidden]{display:none!important}
 .universe button{font:inherit;color:inherit;border:0;cursor:pointer}.universe button:disabled{opacity:.35;cursor:default}.universe :focus-visible{outline:2px solid #fff;outline-offset:2px}
 .universe .mist{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,#eef3f8,#c9d4e0);opacity:0;pointer-events:none}
+.universe .wait{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:9px 16px;border-radius:20px;background:#0009;font-size:15px;z-index:2;pointer-events:none}
 .universe .mist.night{background:#000}
 .universe .mist.ice{background:radial-gradient(circle at 50% 42%,#f0ead0,#ddd2ac)}
 .universe .air{position:absolute;inset:0;touch-action:none}.universe.still .air{cursor:grab}.universe.still .air:active{cursor:grabbing}
