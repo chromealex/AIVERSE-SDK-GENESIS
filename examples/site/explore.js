@@ -171,7 +171,19 @@ $('#sets').addEventListener('click',async e=>{const b=e.target.closest('[data-se
   if(k==='films'){if(!await cinema()){set=was;sets();return;}if(set!==k)return;wheel.fill(row(),films.lead);choose(films.find(films.lead));return;}
   const id={solar:'earth',far:stars?stars.lead:S.lead,holes:'sgr-a',mine:'my-star'}[k];wheel.fill(row(),id);choose(worlds.find(w=>w.id===id)||stars.find(id));});
 // The history of the Universe stands over the whole screen and changes nothing under it (universe.js).
-let telling=null;const universe=window.GENESIS_UNIVERSE=at=>(telling=telling||(()=>{const l=document.createElement('link'),styled=new Promise((ok,no)=>{l.onload=ok;l.onerror=no;});l.rel='stylesheet';l.href='universe.css'+(window.GENESIS_V||'');document.head.append(l);return Promise.all([styled,need('world/cosmos.js').then(()=>need('universe.js'))]);})()).then(()=>window.GenesisUniverse.open(at)).catch(e=>{telling=null;console.warn(e);});
+// The screen is black in the frame of the press; while everything loads, words in the middle say what will be told. universe.js lifts it (`curtain.lift`) when the film is
+// ready and the words have been read. The sound of the film must be allowed by the press itself, so its context is made here too.
+let telling=null,curtain=null;function darken(at){
+  if(curtain||window.GenesisUniverse&&GenesisUniverse.on)return;const el=document.createElement('div'),said=!at;el.className='cosmos-curtain';el.setAttribute('role','status');el.style.cssText='position:fixed;inset:0;z-index:3000;background:#000;color:#f6f8fc;display:grid;place-items:center;cursor:default';
+  const p=document.createElement('p'),x=document.createElement('button');p.style.cssText='margin:0;padding:0 28px;max-width:min(680px,calc(100vw - 56px));box-sizing:border-box;text-align:center;font-size:clamp(20px,2.3vw,30px);line-height:1.42;letter-spacing:-.01em;text-wrap:balance;opacity:0;transition:opacity .8s';if(said)p.textContent=T('Это рассказ по теории Большого взрыва. Он основан на фактах, но не претендует на точную научную достоверность.');
+  x.type='button';x.textContent='×';x.setAttribute('aria-label',T('Закрыть'));x.style.cssText='position:absolute;right:max(20px,env(safe-area-inset-right));top:max(20px,env(safe-area-inset-top));width:48px;height:48px;border:0;border-radius:50%;background:none;color:#ffffffa0;font-size:36px;font-weight:300;line-height:1;cursor:pointer';
+  el.append(p,x);document.body.append(el);requestAnimationFrame(()=>requestAnimationFrame(()=>{p.style.opacity=1;}));const mine=curtain={el,said,since:performance.now(),off:false,passed:false,sound:null};
+  const go=()=>{if(curtain!==mine)return;curtain=null;removeEventListener('keydown',key,true);el.remove();},drop=()=>{mine.off=true;go();if(window.GenesisUniverse)GenesisUniverse.quit();};
+  const key=e=>{if(e.key==='Tab')return;e.stopImmediatePropagation();if(e.key==='Escape')drop();else if(e.key===' '||e.key==='Enter'){e.preventDefault();mine.passed=true;}};addEventListener('keydown',key,true);x.onclick=e=>{e.stopPropagation();drop();};el.onclick=()=>{mine.passed=true;};
+  mine.hush=()=>{p.style.opacity=0;x.style.display='none';};mine.lift=ms=>{removeEventListener('keydown',key,true);el.style.pointerEvents='none';el.style.transition=`opacity ${ms}ms`;el.style.opacity=0;setTimeout(go,ms);};mine.drop=go;
+  try{const A=window.AudioContext||window.webkitAudioContext;if(A){mine.sound=window.GENESIS_FILM_AUDIO=window.GENESIS_FILM_AUDIO||new A();mine.sound.resume().catch(()=>{});}}catch(e){}
+}
+const universe=window.GENESIS_UNIVERSE=at=>{darken(at);const mine=curtain;return (telling=telling||(()=>{const l=document.createElement('link'),styled=new Promise((ok,no)=>{l.onload=ok;l.onerror=no;});l.rel='stylesheet';l.href='universe.css'+(window.GENESIS_V||'');document.head.append(l);return Promise.all([styled,need('world/cosmos.js').then(()=>need('universe-sound.js')).then(()=>need('universe.js'))]);})()).then(()=>mine&&mine.off?false:window.GenesisUniverse.open(at,mine)).catch(e=>{telling=null;if(mine)mine.drop();console.warn(e);});};
 // The tab «Неземная жизнь» (alien/alien.js): invented systems, on the wheel like all others.
 let alien=null,inventing=null,wanted=null;const strange=()=>inventing=inventing||Promise.all([need('invented.js'),need('alien/alien.js')]).then(()=>window.GenesisAlien({wanted:()=>{const f=wanted;wanted=null;return f;},dive:f=>descend(()=>{const w=now.main?alien.find(now.main):now;if(w===now)alien.visit(f);else{wanted=f;choose(w);}})})).then(a=>{alien=a;worlds.push(...a.worlds);return a;}).catch(e=>{inventing=null;console.warn(e);return null;});
 // The tab «Планеты из фильмов» (films/films.js): places that films have made up.
@@ -348,8 +360,8 @@ async function bring(w){
     if(w.sown)$('#cap').textContent=T('Рисую поверхность…');
     if(!await scene.show(w,!calm&&!!landed&&!place,!landed&&pictured)||me!==mine)return;
     if(w.sown&&!((scene.view.others||{})[w.id]||{drawn:[]}).drawn?.includes('ground'))w.flies=w.sown=false;
-    landed=w;pins(w);if(flat(w)){paint();if(me===mine)tellAll('genesis:land',{world:w,view:stars.view,sky,spots});return;}$('#cap').textContent=T(w.caption||'');if(place){await settle(w,place,trip);if(me!==mine)return;}height(scene);
-    const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js',w.kind==='hole'&&'world/fall.js',['enceladus','europa'].includes(w.id)&&'world/inside.js'].filter(Boolean);await Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e))));if(w.kind==='hole'&&window.GenesisFall&&!plunge)plunge=window.GenesisFall.mount(box,{view:()=>scene&&scene.view});if(['enceladus','europa'].includes(w.id)&&window.GenesisInside&&!inner)inner=window.GenesisInside.mount(box,{view:()=>scene&&scene.view});if(me!==mine)return;tellAll('genesis:land',{world:w,view:scene,sky,spots});if(place)dress(place,trip);
+    landed=w;pins(w);wonders(w).catch(e=>console.warn(e));if(flat(w)){paint();if(me===mine)tellAll('genesis:land',{world:w,view:stars.view,sky,spots});return;}$('#cap').textContent=T(w.caption||'');if(place){await settle(w,place,trip);if(me!==mine)return;}height(scene);
+    const extra=[S.craft&&w.solar&&'craft/craft.js',S.places&&w.id==='earth'&&'places/places.js',(w.kind==='hole'||w.id==='film-miller')&&'world/fall.js',['enceladus','europa'].includes(w.id)&&'world/inside.js'].filter(Boolean);await Promise.all(extra.map(f=>need(f).catch(e=>console.warn(e))));if((w.kind==='hole'||w.id==='film-miller')&&window.GenesisFall&&!plunge)plunge=window.GenesisFall.mount(box,{view:()=>scene&&scene.view});if(['enceladus','europa'].includes(w.id)&&window.GenesisInside&&!inner)inner=window.GenesisInside.mount(box,{view:()=>scene&&scene.view});if(me!==mine)return;tellAll('genesis:land',{world:w,view:scene,sky,spots});if(place)dress(place,trip);
   }catch(e){console.warn(e);if(flat(w)){if(me===mine){landed=w;paint();}return;}if(scene)return;halt(e);$('#lift').hidden=true;$('#about').open=true;}
 }
 // To the place of a link at once, without a flight. On a page just opened the picture of the world stays until the place itself is sharp.
@@ -391,6 +403,23 @@ function kinds(){const v=active(),on=!!now&&ground(now).id==='earth'&&crafts.on;
 addEventListener('genesis:satellites',kinds);
 // The same places stand in the picture; those of the Earth have marks of their own.
 const pins=w=>{if(scene&&scene.places)scene.places(w.id,w.id==='earth'||w.swarm?[]:(w.highlights||[]).map((h,at)=>({at,title:h.title,lat:h.mark?h.mark[0]:h.lat,lon:h.mark?h.mark[1]:h.lon})).filter(h=>h.lat!=null));};
+// A planet made from its numbers has places nobody has listed: the ground itself tells where they are (examples/planet/Vistas.h). One of a kind.
+const VISTAS={towers:["Каменный лес","Башни известняка вдоль реки: дожди растворили всё, кроме самых прочных. На Земле так стоит Гуйлинь."],
+  bay:["Залив каменных островов","Море затопило известняковые башни, и над водой остались вершины. На Земле это бухта Халонг."],
+  buttes:["Столовые горы","Остатки древнего плато: твёрдая плита сверху бережёт стены от разрушения. На Земле это Долина монументов."],
+  canyon:["Большой каньон","Река прорезала слои породы, и стены спускаются к ней ступенями. На Земле это Гранд-Каньон."],
+  loops:["Петли реки","Река врезалась в скалу, не меняя русла, и петля осталась на дне пропасти. На Земле это Подкова в Аризоне."],
+  cone:["Одинокий вулкан","Вулкан стоит один посреди равнины, поэтому виден целиком. На Земле так стоит Фудзияма."],
+  caldera:["Озеро в кальдере","Вулкан обрушился внутрь себя, чашу заполнила вода, посередине вырос молодой конус. На Земле это озеро Крейтер."],
+  valley:["Долина отвесных стен","Ледник выпахал прямую долину, и по её сторонам остались километровые стены. На Земле это Йосемити."],
+  horn:["Острый пик","Ледники точили гору с нескольких сторон, пока от неё не остался гранёный пик. На Земле это Маттерхорн."],
+  hoodoos:["Каменные иглы","Край плато распался на столбы: вода расширяла трещины, а твёрдые слои держались дольше. На Земле это Брайс-Каньон."],
+  stripes:["Цветные холмы","Слои глины и песка разного цвета смяло в складки и размыло. На Земле это холмы Чжанъе."]};
+async function wonders(w){
+  if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set(),list=await scene.view.vistas(w.id,24);if(!list.length){w.wonders=false;return;}
+  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).slice(0,8).map(({kind,lat,lon,distance,tilt,heading})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:true,go:{lat,lon,distance,tilt,heading,hour:10}}));
+  if(ground(now)===w){places(w);if(landed===w)pins(w);}
+}
 function places(w){
   const list=(w.highlights||[]).map(h=>T(h.title));story=w.cat||w.kids||w.rogue?w.line:'';spots.hidden=!list.length&&!story;
   spots.innerHTML=`<p id="story" aria-live="polite"></p><div>${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;if(story)say(story);spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;kinds();
@@ -404,6 +433,8 @@ function tell(o){                          // what the pointer is on: a moon, an
 }
 // A place that belongs to another day sets the clock of the scene; the next world brings today back.
 let then=null;const back2=()=>{if(then&&scene)scene.view.time(then[0]);then=null;},soon=f=>requestAnimationFrame(()=>requestAnimationFrame(f));
+// A place of an invented planet is seen in fair weather: asked for once the eye is there, the button of the weather shows it and gives the true one back.
+const fair=h=>{const w=now,t=performance.now();(function look(){if(now!==w||performance.now()-t>40000||story!==T(h.text))return;const s=scene.state();if(s.body===w.id&&s.altitude<30000&&Math.abs(s.lat-h.lat)<.3)scene.sky('clear');else setTimeout(look,400);})();};
 spots.addEventListener('click',e=>{const v=active(),k=e.target.closest('[data-kind]');if(k){kind=+k.dataset.kind;kinds();return;}const b=e.target.closest('[data-i]');if(!b||!v)return;
   const was=b.getAttribute('aria-pressed')==='true';for(const x of spots.querySelectorAll('[data-i]'))x.setAttribute('aria-pressed',x===b);
   if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.rise?v.rise():v.home();return;}
@@ -411,7 +442,7 @@ spots.addEventListener('click',e=>{const v=active(),k=e.target.closest('[data-ki
   say(story=T(h.text));
   if(h.jd&&scene&&v===scene){then??=[scene.view.jd,now.id];scene.view.time(h.jd);}else back2();      // another moment: a comet beside the Sun
   if(h.aside)soon(()=>{const s=scene.state().sun;v.go({lat:12,lon:s?s.lon+100:0,distance:h.go.distance});});      // from the side, so that the tail lies across the picture
-  else if(h.dive&&v.dive)v.dive();else if(h.go)v.go(h.go);else if(h.lat!=null)v.go({lat:h.lat,lon:h.lon,distance:(h.distanceKm||now.radiusKm)*1000,hour:11});
+  else if(h.dive&&v.dive)v.dive();else if(h.go){v.go(h.go);if(h.fair)fair(h);}else if(h.lat!=null)v.go({lat:h.lat,lon:h.lon,distance:(h.distanceKm||now.radiusKm)*1000,hour:11});
   if(!h.go)polar(v);
   else if(now.kind==='star'){let n=36;(function out(){v.zoom(1.13);if(--n>0)requestAnimationFrame(out);})();}});
 
@@ -656,7 +687,7 @@ addEventListener('genesis:panel',()=>requestAnimationFrame(()=>paint()));
   document.addEventListener('visibilitychange',ask);addEventListener('pageshow',e=>{if(e.persisted){asked=-1e9;ask();}});setInterval(ask,18e5);window.GENESIS_RENEW=()=>{asked=-1e9;return ask();};}
 // Addresses: #mars, #mars@lat,lon,…, #atlas/mars, #atlas/mars/<species>. The blocks that stood under the first screen are in the article of the Earth now.
 async function route(hash){
-  let h=hash.replace(/^#/,'');try{h=decodeURIComponent(h);}catch(e){}if(h==='universe'){if(!now)await go('earth');universe();return;}if(telling_())GenesisUniverse.close();const m=/^atlas(?:\/([^/]*)(?:\/(.+))?)?$/.exec(h),old=/^(planets|gravity|world)$/.test(h);
+  let h=hash.replace(/^#/,'');try{h=decodeURIComponent(h);}catch(e){}if(h==='universe'){darken(0);if(!now)await go('earth');universe();return;}if(telling_())GenesisUniverse.close();const m=/^atlas(?:\/([^/]*)(?:\/(.+))?)?$/.exec(h),old=/^(planets|gravity|world)$/.test(h);
   if(old)return route(h==='planets'?'':'#atlas/earth');
   if(m){const id=m[1]||(now?now.id:'earth'),species=m[2];if(!await go(id))await go('earth');tab(true,species,true);history.replaceState(null,'',where2()+(species?'/'+species:''));return;}
   if(reading)tab(false,null,true);if(!h||!await go(h)){if(!now||!h)await go('earth');}

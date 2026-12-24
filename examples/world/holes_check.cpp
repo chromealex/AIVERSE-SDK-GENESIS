@@ -1,7 +1,7 @@
 // Stills of the black holes alone on a headless GLES 3 context.
 //   holes_check DATA OUT.jpg GAS R V ELEVATION PITCH YAW [WxH [FOV [CROWD]]]
 // DATA: examples/world/data. GAS: none, thin, hot, quasar. R in GM/c2, V as in Hole.h ("rest": hangs still). ELEVATION of the eye over the disc,
-// PITCH from the centre of the hole upwards and YAW to the side, degrees. Prints the time of a frame, here that of a software driver.
+// PITCH from the centre of the hole upwards and YAW to the side, degrees. SPIN=a: a hole that turns. Prints the time of a frame, here that of a software driver.
 #include "Holes.h"
 #include <EGL/egl.h>
 #include <chrono>
@@ -47,6 +47,7 @@ int main(int argc, char** argv) {
     if (gas=="thin") { s.gas=gw::HoleSpec::Thin; s.metre=31.3e3; s.watts=2e30; s.outer=3e4; }
     if (gas=="quasar") { s.gas=gw::HoleSpec::Thin; s.metre=6e13; s.watts=4e40; s.outer=2000; }
     if (gas=="hot") { s.gas=gw::HoleSpec::Hot; s.metre=6.35e9; s.inner=2; s.outer=22; }
+    if (const char* a=std::getenv("SPIN")) s.spin=std::atof(a);
     gw::Holes holes; if (!holes.init(*dev,std::getenv("PHONE") ? gw::Holes::Quality::phone() : gw::Holes::Quality{})) { std::fprintf(stderr,"%s\n",holes.error().c_str()); return 1; }
     holes.add(0,s); if (speed!="rest") holes.watch(r,std::atof(argv[5]));
     const double el=std::atof(argv[6])*rad, pitch=std::atof(argv[7])*rad, yaw=std::atof(argv[8])*rad;
