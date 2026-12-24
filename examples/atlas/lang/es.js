@@ -4689,7 +4689,6 @@ GENESIS_LANG({
 "Увидьте, какой могла бы быть жизнь на других планетах, и долетите до других галактик. Соберите свою звёздную систему и найдите в ней место для жизни.":"Vea cómo podría ser la vida en otros planetas y vuele a otras galaxias. Construya su propio sistema estelar y encuentre en él un lugar para la vida.",
 "Смотреть планеты":"Ver los planetas",
 "От начала прошло 13,8 млрд лет. Материки и облака сняты со спутников.":"Han pasado 13 800 millones de años desde el principio. Los continentes y las nubes están fotografiados por satélites.",
-"К Земле":"A la Tierra",
 "До наших дней":"Hasta hoy",
 "Выключить звук":"Desactivar el sonido",
 "голос синтезирован":"voz sintética",
