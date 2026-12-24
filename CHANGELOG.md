@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer and site: a storm of dust is [a body with a place on its planet](docs/weather.md#пыльная-буря) (`examples/planet/DustFront.h`, `examples/world/DustWall.h`), on Mars, Tatooine, Arrakis and any dry world. One stands before a wall of billows kilometres high, it comes nearer, within it is dark and sand flies; who leaves sees it from outside up to orbit. Before, it was a circle of dust round the camera that vanished 160 km away. The buttons of Arrakis and Tatooine put the camera before the wall.
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
 - World viewer: low beaches run into the sea without a step. The folds drawn between the measurements could cut the bed up to two metres down right at the water's edge (Paphos): a jagged rim instead of surf. Test `planet_ground`.
 - Site, Tatooine: the button of the canyon leads there again, the storm comes from any place and is thinner (`stormVeil` in a planet's numbers), so that rocks a kilometre away show in it; both suns of the sunset stand clear of the panel of time.
