@@ -325,12 +325,13 @@ public:
         }
         const bool room=f.moreCount<Suns::many; const double dip=std::sqrt(std::max(2*altitude/b.radius,0.)), mu=f.sun.y+dip;
         if (shone && room) f.more[f.moreCount++]=giant;
-        if (altitude>3e4 || mu>(room ? -.035 : -.1)) return wide;
+        if (altitude>3e4 || mu>-.1) return wide;      // 6 degrees: a dusk of some 3 lux is all it still gives
         const auto lum=[](const float3& c) { return (c.x+c.y+c.z)/3; }; int best=-1; double most=power*1e-6;
         for (int k=0;k<f.moreCount;++k) if (const double l=lum(f.more[k].colour)*f.more[k].power*std::max(f.more[k].way.y+.02f,0.f); lum(f.more[k].colour)<power*.05f && l>most) { most=l; best=k; }
         if (best<0 && !(shone && !room && giant.way.y>-.02f)) return wide;
         Frame::More lead=best<0 ? giant : f.more[best]; const double in=room ? 1 : clampd((-.1-mu)/.06,0,1);
-        if (best>=0) f.more[best]={f.sun,f.sunColor,wide,1,lamp}; 
+        // The star itself goes: the sheet of the sky is drawn in the first light, and a star a thousand times brighter would lift its last bits into a glow.
+        if (best>=0) f.more[best]={f.sun,{0,0,0},wide,0,lamp};
         f.sun=lead.way; f.sunColor=lead.colour*float(lead.power*in); led=lum(f.sunColor)/std::max(power,1e-9f); planetLeads=lead.planet; const double t=clampd((mu-dip+.16)/.21,0,1); sunLeft=t*t*(3-2*t);
         return lead.wide;
     }
