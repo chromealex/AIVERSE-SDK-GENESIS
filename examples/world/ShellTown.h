@@ -21,7 +21,7 @@ inline double top(const Hull& h, double u) { const double w=std::clamp(u-h.skew*
 /// How far the wall of a fluted shell stands out `s` metres from the middle of its line and z up: rounded lobes with sharp grooves between them, and rings of growth across them.
 inline double fluted(const Hull& h, double s, double z) {
     if (!h.lobes) return 0; const double up=std::max(z,0.)+h.high*.10, r=std::hypot(s*.80,up), a=std::atan2(up,s*.80)/planet::kPi*h.lobes, ring=r/(h.high*.145), f=ring-std::floor(ring);
-    return ease(0,h.high*.30,r)*(h.swell*(std::pow(std::fabs(std::sin(a*planet::kPi)),.62)-.35)-h.swell*.26*(f<.68 ? f/.68 : ease(1,.68,f)))*ease(-3,6,z);
+    return ease(h.high*.14,h.high*.62,r)*(h.swell*(std::pow(std::fabs(std::sin(a*planet::kPi)),.62)-.35)-h.swell*.26*(f<.68 ? f/.68 : ease(1,.68,f)))*ease(-3,6,z);
 }
 /// A line on the ground with the wall over it: `at` metres along it, which way is out there, and the share u of the crescent it stands at.
 struct Line {

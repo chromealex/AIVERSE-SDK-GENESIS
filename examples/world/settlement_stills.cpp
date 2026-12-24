@@ -92,11 +92,11 @@ int main(int argc, char** argv) {
 
     gw::Settlement layer(sun,[&](int) { return &sheets; },[&](int, Vec d) { return surface->height(d,1); },phone); gw::SettlementSpec spec; spec.lat=given.number("sites.lat",5.941); spec.lon=given.number("sites.lon",3.282); if (shells) { spec.bowl=true; spec.lat=given.number("basin.0"); spec.lon=given.number("basin.1"); spec.turn=given.number("basin.2"); spec.soil[0]=.41f; spec.soil[1]=.268f; spec.soil[2]=.147f; } layer.set(3,R,spec); if (!layer.init(*dev)) { std::fprintf(stderr,"%s\n%s\n",layer.error().c_str(),std::string(dev->lastError()).c_str()); return 1; }
     const auto color=gw::target(*dev,W,H,gfx::PixelFormat::RGBA16F,false,"scene"), shot=gw::target(*dev,f.width,f.height,gfx::PixelFormat::RGBA8,false,"shot"); const auto z=depth(W,H); const int w0=f.width, h0=f.height; f.width=W; f.height=H; const bool none=std::getenv("NONE");
-    f.column.half=1e300; f.column.texel=2*env("WIDE",60)/S; if (!none) for (int i=0;i<12;++i) layer.prepare(*dev,f);
+    f.column.half=1e300; f.column.texel=2*env("WIDE",60)/S; if (!none) for (int i=0;i<12;++i) layer.prepare(*dev,f); f.dt=.05; if (!none) for (double t=0;t<env("SECONDS",0);t+=f.dt) layer.prepare(*dev,f);
     { gfx::PassDesc p; p.depthTarget=shade; dev->beginPass(p); dunes(cast,f.sunClip,true); if (!none) layer.shadow(*dev,f); dev->endPass(); }
     gfx::PassDesc p; p.colorTarget=color; p.depthTarget=z; dev->beginPass(p);
     { const float ty=std::tan(f.camera.fovY*.5f), tx=ty*float(W)/float(H); const auto v=f.camera.view(); const float u[16]={tx,ty,0,0,v.at(0,0),v.at(0,1),v.at(0,2),0,v.at(1,0),v.at(1,1),v.at(1,2),0,-v.at(2,0),-v.at(2,1),-v.at(2,2),0}; sky.use(*dev); sheets.bind(*dev,1); dev->setUniforms(0,u,sizeof u); dev->draw(3); }
-    dunes(drawn,clip,false); if (!none) { layer.opaque(*dev,f); } dev->endPass();
+    dunes(drawn,clip,false); if (!none) { layer.opaque(*dev,f); layer.blend(*dev,f); } dev->endPass();
     p={}; p.colorTarget=shot; dev->beginPass(p); film.use(*dev); dev->setTexture(0,color); const float gain[4]={float(env("GAIN",2.35)),0,0,0}; dev->setUniforms(0,gain,sizeof gain); dev->draw(3); dev->endPass();
     bool saved=false; dev->captureTexture(shot,[&](int w,int h,std::vector<std::uint8_t> q) { saved=w>0 && stbi_write_jpg(argv[2],w,h,4,q.data(),93); }); dev->endFrame();
     std::printf("%s %dx%d, eye %.1f m up%s%s; %.1f MB of forms, %.2f million triangles\n",argv[2],w0,h0,f.altitude,dev->lastError().empty() ? "" : ", ",std::string(dev->lastError()).c_str(),layer.bytes()/1e6,layer.triangles()/1e6); return saved ? 0 : 1;
