@@ -3,6 +3,8 @@
 #include "../examples/planet/Heights.h"
 #include "../examples/planet/Gorges.h"
 #include "../examples/planet/Seabed.h"
+#include "../examples/planet/Shoals.h"
+#include "../examples/planet/VentPlaces.h"
 #include <cstdio>
 #include <string>
 
@@ -507,13 +509,38 @@ void venus(const Ground& g) {
     for (const auto& p : {std::pair{12.,60.},{-33.,135.},{30.,72.},{-20.,-130.}}) { const double s=steepest(p.first,p.second); check(s<.25,"the plains of Venus have no dunes, steepest slope",s); }
     const double s=steepest(-24.8,339.4); check(s>.12 && s<.7,"Menat Undae has its dunes",s);
 }
+// The shallow sea of planet Miller (docs/film-planets.md): shoals to the knee, hollows of tens of metres between them, dry land nowhere.
+void shoals() {
+    const Shoals bed(std::make_unique<Ground>(planet(false)),.5,30,{.16,.16,.15}); int knee=0, deep=0; double top=-1e9, low=0; const int all=20000;
+    for (int i=0;i<all;++i) {
+        const double z=1-2*(i+.5)/all, a=i*2.399963, r=std::sqrt(1-z*z), h=bed.height({r*std::cos(a),z,r*std::sin(a)},.5);
+        top=std::max(top,h); low=std::min(low,h); knee+=h>-1; deep+=h<-8;
+    }
+    check(top<-.1 && bed.sea()==0,"shoals: water everywhere, metres",top); check(low<-28 && low>-31.5,"shoals: the deepest hollow",low);
+    check(knee>all*.4 && knee<all*.8,"shoals: share to the knee",double(knee)/all); check(deep>all*.1 && deep<all*.45,"shoals: share of hollows",double(deep)/all);
+    std::printf("shoals: %.2f to the knee, %.2f deeper than 8 m, %.1f..%.2f m\n",double(knee)/all,double(deep)/all,low,top);
+    // The springs lie at the bottom of hollows; their mats are bright, the silt beyond them is not. Their mouths come with the tile they stand in.
+    for (int i=0;i<int(std::size(kSprings));++i) {
+        const Vec d=bed.at(i,0,0); check(bed.height(d,.05)<-29 && bed.height(d,.05)>-31,"springs: depth",bed.height(d,.05));
+        double a=0, b=0; const int face=faceOf(d,a,b), level=ventLevel(bed.radius()); const double q=std::ldexp(1.,level-1); const Tile t{face,level,std::int32_t(std::floor((a+1)*q)),std::int32_t(std::floor((b+1)*q))};
+        std::vector<std::uint8_t> out; growVents(bed,t,out); check(out.size()==sizeof(VentCluster)+kOutlets*sizeof(VentThing),"springs: mouths",double(out.size()));
+        const double fine=std::ldexp(1.,18); const Tile s{face,19,std::int32_t(std::floor((a+1)*fine)),std::int32_t(std::floor((b+1)*fine))}; std::vector<double> h(row*row); std::vector<Cover> c(row*row); bed.fill(s,n,h.data(),c.data());
+        int bright=0; for (const auto& x:c) bright+=x.color[0]>170 && x.color[0]>x.color[2]+60; check(bright>40,"springs: colour of the mats",bright);
+    }
+    // Tiles meet, and the inside agrees with the exact way.
+    for (int level : {6,11,17,22}) {
+        const double q=std::ldexp(1.,level-1); const Tile t{2,level,std::int32_t(1.1*q),std::int32_t(.8*q)}; const double step=t.side(bed.radius())/n; const auto baked=[&](const Tile& w) { Baked b; b.h.resize(row*row); b.c.resize(row*row); bed.fill(w,n,b.h.data(),b.c.data()); return b; };
+        const Baked one=baked(t), next=baked({2,level,t.x+1,t.y}); double off=0; for (int j=0;j<=n;++j) off=std::max(off,std::fabs(at(one,n,j)-at(next,0,j)));
+        check(off<1e-9,"shoals: neighbours meet",off); const double third=double(n/2)/n; check(std::fabs(at(one,n/2,n/2)-bed.height(t.at(third,third),step))<1e-6,"shoals: both ways give one ground",level);
+    }
+}
 int main() {
     files(); gorge();
     Ground living=planet(false), bare=planet(true), slabs=planet(false,true);
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
     survey(living); heights(living); coast(); street(); early(); beds();
-    pillars(); flanks();
+    pillars(); flanks(); shoals();
     steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:"); venus(slabs);
     if (!failures) std::puts("planet ground: ok");
     return failures ? 1 : 0;
