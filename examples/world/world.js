@@ -68,10 +68,18 @@ const compiled = async f => {
 const partOf = (u, n) => typeof u === 'string' ? u + n : u[n] || 'data:text/plain;missing', get = (u, n) => typeof u === 'string' || u[n] ? grab(partOf(u, n)) : Promise.resolve({ ok: false, status: 404 });
 const PC = 3.0857e16, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], lean = (a, b, t) => a.map((v, i) => v * Math.cos(t) + b[i] * Math.sin(t));
 const poleOf = v => [((Math.atan2(v[1], v[0]) / RAD) + 360) % 360, Math.asin(Math.max(-1, Math.min(1, v[2]))) / RAD], drawn = name => { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822519); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
-// A planet may bring numbers of its own: tiltDeg, dayHours (0: one side to the star), phase and apsis (radians), rings {inner, outer in radii, picture}, moons
+// A planet may bring numbers of its own: tiltDeg, season (0..1, which way its pole leans), dayHours (0: one side to the star), phase and apsis (radians), lean and node of its orbit
+// (degrees from the star's equator, radians), rings {inner, outer in radii, picture or seed and depth: optical depth where they are thick}, moons
 // [{id, name, radiusKm, km, days, e, phase, color, globe or numbers}] in the plane of its equator. Phases are true at the date q.jd, without it at the epoch of the scene. What it does not bring is drawn from its name, and `assumed` of the body names it.
 const bodyOf = (a, e, m, n, w) => ({ a, e, m, n, p: [Math.cos(w), 0, -Math.sin(w)], q: [-Math.sin(w), 0, -Math.cos(w)] });
 const linear = c => [1, 3, 5].map(i => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2);      // '#rrggbb'
+const steep = (v, lean, node) => { const t = lean * RAD, k = [Math.cos(node), 0, -Math.sin(node)], x = cross(k, v), d = (k[0] * v[0] + k[1] * v[1] + k[2] * v[2]) * (1 - Math.cos(t)); return v.map((c, i) => c * Math.cos(t) + x[i] * Math.sin(t) + k[i] * d); };
+// Rings nobody has photographed: bands and gaps of rust-grey rubble from a number; alpha is the light let through.
+const rubble = (seed, depth) => {
+  const W = 2048, data = new Uint8Array(W * 4), rnd = i => { const x = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return x - Math.floor(x); }, wave = (x, f) => { const i = Math.floor(x * f), t = x * f - i, u = t * t * (3 - 2 * t); return rnd(i + f * 13) * (1 - u) + rnd(i + 1 + f * 13) * u; };
+  for (let i = 0; i < W; i++) { const x = i / W, thick = depth * Math.min(1, .35 + .5 * wave(x, 7) + .35 * wave(x, 41) + .2 * wave(x, 190)) * Math.min(1, x * 12, (1 - x) * 18) * (Math.abs(x - .7) < .012 ? .04 : 1), tone = .8 + .2 * wave(x, 23); [196, 172, 146].forEach((v, k) => { data[i * 4 + k] = v * tone; }); data[i * 4 + 3] = 255 * Math.exp(-thick); }
+  return { width: W, height: 1, data };
+};
 function other(q, infos, epoch = 0) {
   const late = q.jd ? q.jd - epoch : 0, since = (phase, days) => (phase - 2 * Math.PI / days * late) % (2 * Math.PI);
   const ra = q.ra * RAD, dec = q.dec * RAD, to = [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)], east = [-Math.sin(ra), Math.cos(ra), 0], n = lean(east, cross(to, east), (q.turn ?? drawn((q.star.name || q.star.id) + ' turn')) * 2 * Math.PI), aside = cross(n, to);
@@ -95,10 +103,10 @@ function other(q, infos, epoch = 0) {
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
-    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin };
-    if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture; }
+    if (round) b.round = true; if (q.cinema) b.cinema = true; if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.lean) { b.p = steep(b.p, p.lean, p.node || 0); b.q = steep(b.q, p.lean, p.node || 0); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin };
+    if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture || rubble(p.rings.seed || 1, p.rings.depth || 2); }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
-    else b.pole = [...poleOf(lean(n, lean(to, aside, drawn(p.id + ' season') * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
+    else b.pole = [...poleOf(lean(n, lean(to, aside, (p.season ?? drawn(p.id + ' season')) * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
     // A planet without a ground: its clouds, colours and map are worked out from its numbers by gas.js; until that is here it is a plain ball.
     if (p.gas && window.GenesisGas) {
       const { dayHours, map, ...look } = GenesisGas.of(p, q.star); Object.assign(b, look, { look: 'giant', sunlight: p.gas.fluxEarth, map: map && { width: map.width, height: map.height, data: map.rgba } });
@@ -1053,6 +1061,11 @@ async function mount(canvas, o) {
     spotted() { const n = (this.placed || []).length; if (!n) return []; const p = M._world_spotted() >> 2, out = []; for (let i = 0; i < n; i++) { const [x, y, strength, metres] = M.HEAPF32.subarray(p + i * 4, p + i * 4 + 4); if (strength > .05) out.push({ i, x, y, strength, metres }); } return out; },
     /// Puts the star over a place of the body the camera is at: only its light and its disc move, orbits keep the true time. null: back.
     sunOver(lat, lon) { if (lat === null) M._world_season(-1); M._world_sun(lat === null ? 0 : 1, lat || 0, lon || 0); return this; },
+    /// The suns of a body: [{id, lat, lon: the place they stand over, gives: light against the first one's, open: share an eclipse leaves at the place under the eye}].
+    suns(id) {
+      const i = names.indexOf(id); if (i < 0 || !M._world_suns) return []; const p = M._world_suns(i) >> 3, s = M.HEAPF64, out = [];
+      for (let k = 0; k < s[p]; k++) { const [n, x, y, z, gives, open] = s.subarray(p + 1 + k * 6, p + 7 + k * 6); out.push({ id: names[n], lat: Math.asin(Math.max(-1, Math.min(1, y))) / RAD, lon: Math.atan2(-z, x) / RAD, gives, open }); } return out;
+    },
     /// The time of the year at the body in view, or null where there are no seasons. ls: longitude of its star, degrees: 0 the northern spring, 90 summer, 180 autumn, 270 winter;
     /// real: that of the date; tilt of the axis, days in a year; snow 0..1, wither -1..1, bare and amber 0..1 (leaves) at the place under the eye.
     get year() { if (this.past || this.aged) return null; const p = M._world_year() >> 3, s = M.HEAPF64.subarray(p, p + 9); return s[0] ? { ls: s[1], real: !!s[2], tilt: s[3], days: s[4], snow: s[5], wither: s[6], bare: s[7], amber: s[8] } : null; },
@@ -1109,6 +1122,7 @@ async function mount(canvas, o) {
     get asked() { return asked; }, canvas,
     show(id, fly = true) { if (!names.includes(id) || bare(id)) return this.fetch(id, () => this.show(id, fly)); asked++; this.coming = null; if (id.endsWith('-rings')) return this.rings(id, fly);
       const near = scene.bodies[names.indexOf(id)]; if (near && near.look === 'star' && near.faces) return this.go({ body: id, lat: 8, lon: 75, distance: near.radius * 3.3, tilt: 0, heading: 0, fly });      // from the side: the hole draws it out into a drop
+      if (near && near.look === 'station') return this.go({ body: id, lat: 6, lon: -28, distance: near.radius * 3.4, tilt: 0, heading: 0, fly });      // the dish and a sickle of light, the lamps of the night side beside them
       if (near && near.dim) { const q = M._world_aside(names.indexOf(id)) >> 3; return this.go({ body: id, lat: M.HEAPF64[q], lon: M.HEAPF64[q + 1], distance: near.radius * 3.3, tilt: 0, heading: 0, fly }); }      // no star: with the Milky Way behind it
       M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
     /// Low over the lit face of the rings, the planet ahead. The Sun is moved around it when the planet would be dark; state().sun.real tells.

@@ -54,9 +54,22 @@ def main():
         assert abs((m["days"] * 86400) ** 2 * 3.986004e14 * p["gas"]["massEarth"] / (4 * 3.14159265 ** 2 * (m["km"] * 1000) ** 3) - 1) < .01, m["id"]
     form = (ROOT / "examples/world/Station.h").read_text(encoding="utf-8")
     half, narrow, dish = (float(re.search(rf"\b{k}=([\d.]+)", form).group(1)) for k in ("half", "narrow", "dish"))
-    assert half * 2 == 3000 and narrow * 2 == 90 and abs(2 * 80 * math.sin(math.radians(dish)) - 37) < 1 and all(k in text for k in ("3 км шириной", "90 м шириной", "'37 км'"))
+    assert half * 2 == 1400 and narrow * 2 == 75 and abs(2 * 80 * math.sin(math.radians(dish)) - 43) < 1 and all(k in text for k in ("1,4 км шириной", "75 м шириной", "'43 км'"))
     speed = 2 * 3.14159265 * miller["radiusEarth"] * 6371 / miller["surge"]["ridges"] / miller["surge"]["hours"]
     assert abs(speed - 440) < 10 and "440 километров в час" in text, speed
+    # The planet of three suns: at the date of the system its neighbour stands right before the near sun, and the far pair on the other side of the sky.
+    row = next(s for s in systems if s["star"]["id"] == "film-m6-117-star")
+    sun, desert, near = row["star"], planets["film-m6-117"], planets["film-m6-117-giant"]
+    spot = lambda q: q["phase"] + q.get("apsis", 0)
+    assert abs(spot(desert) - spot(near)) < 1e-6 and near["rings"]["outer"] > near["rings"]["inner"] > 1
+    discs = near["radiusEarth"] * 6371 / (desert["au"] - near["au"]) / (sun["radiusSun"] * 695700 / desert["au"])
+    assert .9 < discs < 1.1, discs
+    b, c = sun["companions"]
+    assert b["id"] == "film-m6-117-b" and c["host"] == b["id"]
+    assert abs((c["days"] / 365.25) ** 2 * (b["massSun"] + c["massSun"]) / c["au"] ** 3 - 1) < .01
+    assert abs((b["days"] / 365.25) ** 2 * (b["massSun"] + c["massSun"] + sun["massSun"]) / b["au"] ** 3 - 1) < .01
+    # Closer than 18 % of the way the neighbour throws the planet out (tools/world/three_suns.py).
+    assert 1 - near["au"] / desert["au"] > .18 and desert["numbers"]["sea"] == "none", desert["numbers"]["sea"]
     said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)//[^\n]*$", "", text)) if re.search("[А-Яа-яЁё]", k)} | {"Планеты из фильмов"}
     assert len(said) > 30, len(said)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
