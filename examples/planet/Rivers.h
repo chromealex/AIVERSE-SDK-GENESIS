@@ -116,13 +116,13 @@ struct Rivers : Waves {
         const std::uint32_t h=hash(i,j,s+191), g=hash(j,i,s+192); if ((h&255u)>46u) return false; const double t=((h>>8)&1023)/1023.;
         o.r=.28/std::sqrt(1-.93*t); o.x=(i+.15+.7*((g&0xffff)/65535.))*kRock; o.y=(j+.15+.7*((g>>16)/65535.))*kRock; return true;
     }
-    /// White water round the boulders at a point: a collar before each, two arms and a tail behind it. (rx, ry): the way the water runs.
-    static double wake(double x, double y, double rx, double ry, std::uint32_t s) {
+    /// White water round the boulders at a point: a collar before each, two arms and a tail behind it. (rx, ry): the way the water runs; `deep`: how deep it is there.
+    static double wake(double x, double y, double rx, double ry, double deep, std::uint32_t s) {
         double froth=0; const int i0=int(std::floor(x/kRock)), j0=int(std::floor(y/kRock));
-        for (int j=j0-1;j<=j0+1;++j) for (int i=i0-1;i<=i0+1;++i) if (Rock o; rock(i,j,s,o)) {
+        for (int j=j0-1;j<=j0+1;++j) for (int i=i0-1;i<=i0+1;++i) if (Rock o; rock(i,j,s,o) && deep<o.r*.9) {      // one that lies deeper is not seen
             const double a=((x-o.x)*rx+(y-o.y)*ry)/o.r, b=((y-o.y)*rx-(x-o.x)*ry)/o.r; if (a<-2.5 || a>9 || std::fabs(b)>5) continue;
             const double torn=.35*wave(x,y,o.r*.8,s+193)+.25*wave(x,y,o.r*.3,s+194), r=std::hypot(a,b), arm=std::fabs(b)-(.85+.30*std::max(a,0.));
-            froth=std::max({froth,ramp(.42,.05,std::fabs(r-1.12)+.4*torn)*ramp(.4,-.6,a)*.9,a>0 ? ramp(.42,.03,std::fabs(arm+torn*.5))*ramp(8,.5,a)*.75 : 0.,a>0 ? ramp(1,.2,std::fabs(b)+torn)*ramp(4.2,.8,a)*.6 : 0.});
+            const double much=ramp(.9,.6,deep/o.r); froth=std::max({froth,much*ramp(.42,.05,std::fabs(r-1.12)+.4*torn)*ramp(.4,-.6,a)*.9,a>0 ? much*ramp(.42,.03,std::fabs(arm+torn*.5))*ramp(8,.5,a)*.75 : 0.,a>0 ? much*ramp(1,.2,std::fabs(b)+torn)*ramp(4.2,.8,a)*.6 : 0.});
         }
         return froth;
     }
