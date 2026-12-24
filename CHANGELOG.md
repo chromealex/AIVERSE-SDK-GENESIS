@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer, Tatooine: a third of the planet lies under a sea of dunes with a torn shore: rows that turn with the wind, sickles where sand is short, stars where winds meet, bare pans between. Two canyons with branches of three orders cross 1100 to 1200 km from high ground to that sea and show from orbit (`examples/planet/Canyons.h`, word `gorges` in `vistas`, test `planet_canyons`). Arrakis has the new dunes too.
 - World viewer: table mountains and the rims of canyons on invented planets are no longer cut along a ruler: beds lean, edges are notched, gullies run back into the walls, pieces have come down to a lower bed, and of some only a stump is left (`examples/planet/Vistas.h`). On worlds with several suns the lit ground throws its light into the shade, so shadows keep their detail, and the picture is sharper (`Suns.h`, `Finish.h`).
 - World viewer and site: a double star that shrinks on the slider of the age is seen to shrink: the camera stays where it is and comes up to what is left only then; before, it kept the disc as wide as it was. A white dwarf stays a small disc, a step to an event passes before the eyes.
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
