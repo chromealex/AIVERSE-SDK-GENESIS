@@ -20,8 +20,8 @@ inline double top(const Hull& h, double u) { const double w=std::clamp(u-h.skew*
 
 /// How far the wall of a fluted shell stands out `s` metres from the middle of its line and z up: rounded lobes with sharp grooves between them, and rings of growth across them.
 inline double fluted(const Hull& h, double s, double z) {
-    if (!h.lobes) return 0; const double up=std::max(z,0.)+h.high*.10, r=std::hypot(s*.80,up), a=std::atan2(up,s*.80)/planet::kPi*h.lobes, ring=r/(h.high*.145), f=ring-std::floor(ring);
-    return ease(h.high*.14,h.high*.62,r)*(h.swell*(std::pow(std::fabs(std::sin(a*planet::kPi)),.62)-.35)-h.swell*.26*(f<.68 ? f/.68 : ease(1,.68,f)))*ease(-3,6,z);
+    if (!h.lobes) return 0; const double up=std::max(z,0.)+h.high*.10, r=std::hypot(s*.80,up), a=std::atan2(up,s*.80)/planet::kPi*h.lobes, ring=r/15.1, f=ring-std::floor(ring);
+    return ease(h.high*.14,h.high*.62,r)*(h.swell*(std::pow(std::fabs(std::sin(a*planet::kPi)),.62)-.35)-h.swell*.16*(f<.68 ? f/.68 : ease(1,.68,f)))*ease(-3,6,z);
 }
 /// A line on the ground with the wall over it: `at` metres along it, which way is out there, and the share u of the crescent it stands at.
 struct Line {
@@ -87,7 +87,7 @@ inline void hull(Mesh& m, const Hull& h, const std::array<std::vector<Cut>,4>& c
     m.lit(.82,0,.7,.7); const double drop=w.fine ? rail : 0, inner=w.fine ? thick : 0; const auto in=[&](const Edge& e) { return e.p-e.n*inner+V{0,0,e.z-drop}; }; const auto& f=ring[kYard]; const auto& b=ring[kBack]; const int rows=w.fine ? std::max(2,int(h.deep/2.2)) : 1;
     for (std::size_t j=0;j+1<f.size();++j) for (int r=0;r<rows;++r) { const auto Q=[&](std::size_t i, int q) { const double t=double(q)/rows; return in(b[i])+(in(f[i])-in(b[i]))*t; }; m.quad(Q(j,r),Q(j+1,r),Q(j+1,r+1),Q(j,r+1),worn(w.k*.95,Q(j,r),w.seed+3),kPlaster); }
     for (int i=2;i<4;++i) { const auto& c=ring[i]; V mid{}; for (const auto& e:c) mid=mid+in(e)*(1./double(c.size())); for (std::size_t j=0;j+1<c.size();++j) m.quad(mid,in(c[j]),in(c[j+1]),mid,w.k*.95,kPlaster); }
-    if (w.fine) m.uneven(from,.055,1.9,w.seed);
+    if (w.fine) m.uneven(from,w.stuff==kStone ? .03 : .055,w.stuff==kStone ? 7 : 1.9,w.seed);
 }
 
 /// Sand blown up against a back: highest in its middle, torn along its foot.

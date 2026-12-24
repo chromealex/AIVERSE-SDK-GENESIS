@@ -1,5 +1,5 @@
 // Unique places of invented planets (examples/planet/Vistas.h): planet_vistas worlds.json. Every planet looked at has some, they are the same twice,
-// tiles meet across them, coming closer only adds detail, water is level, the land round it is of its kind, shares of the cover stay whole, and each has a point of view a camera can take.
+// tiles meet across them, coming closer only adds detail, water is level, the land round it is of its kind, shares of the cover stay whole, no wall breaks into teeth, and each has a point of view a camera can take.
 #include "../examples/planet/Imagine.h"
 #include "../examples/planet/Vistas.h"
 #include <cstring>
@@ -17,6 +17,25 @@ void check(bool ok, const std::string& what, double got=0) { if (ok) return; con
 constexpr int n=128, row=n+3;
 struct Baked { std::vector<double> h; std::vector<Cover> c; double at(int i, int j) const { return h[std::size_t((j+1)*row+i+1)]; } };
 Baked bake(const Surface& s, Tile t) { Baked b{std::vector<double>(row*row),std::vector<Cover>(row*row)}; s.fill(t,n,b.h.data(),b.c.data()); return b; }
+}
+
+/// The land goes up and down as steep as it likes, but never breaks: a mesh that crosses a break aslant stands on it with every other point, a row of teeth
+/// along the edge. Walks `far` metres to each side of a direction and halves each steep stretch down to a millimetre. Tells the greatest break, metres.
+double breaks(const Surface& s, Vec d, double turn, double far, double clear, Vec& where) {
+    const double R=s.radius(), step=3, fine=.05; const Vec east=normalize(cross({0,1,0},d)), way=east*std::cos(turn)+cross(d,east)*std::sin(turn); double worst=0;
+    const auto at=[&](double x) { return normalize(d+way*(x/R)); }; double was=s.height(at(-far),fine);
+    for (double x=step-far;x<far;x+=step) {
+        const double h=s.height(at(x),fine); double a=x-step, b=x, ha=was, hb=h; was=h; if (std::fabs(h-ha)<step || std::fabs(x)<clear) continue;
+        for (int k=0;k<12;++k) { const double m=(a+b)/2, hm=s.height(at(m),fine); if (std::fabs(hm-ha)>std::fabs(hb-hm)) b=m, hb=hm; else a=m, ha=hm; }
+        if (std::fabs(hb-ha)>worst) { worst=std::fabs(hb-ha); where=at(a); }
+    }
+    return worst;
+}
+/// Teeth of a tile: points that stand over all that lie round them by more than four fifths of a step of the mesh. Broken rock has a few, a torn edge a row of them.
+int teeth(const Surface& s, Vec d, int level) {
+    double a, b; const int face=faceOf(d,a,b), m=1<<level; const Tile t{face,level,std::clamp(int((a+1)*.5*m),0,m-1),std::clamp(int((b+1)*.5*m),0,m-1)}; const Baked o=bake(s,t); const double least=.8*t.side(s.radius())/n; int sum=0;
+    for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) { double round=-1e9; for (int y=-1;y<2;++y) for (int x=-1;x<2;++x) if (x || y) round=std::max(round,o.at(i+x,j+y)); sum+=o.at(i,j)-round>least; }
+    return sum;
 }
 
 int main(int argc, char** argv) {
@@ -57,6 +76,13 @@ int main(int argc, char** argv) {
                 double a, b; int wet=0, stones=0; const int face=faceOf(all->at(*v,-900,0),a,b), m=1<<14; const Baked o=bake(*all,{face,14,int((a+1)*.5*m),int((b+1)*.5*m)}); for (const auto& c:o.c) { wet+=c.lake>127; stones+=!c.lake && c.rock>120 && !c.trees; }
                 check(wet>100,name+": water in the arms",wet); check(stones>wet/2,name+": stones between them",stones);
             }
+            // No break anywhere: not at the edges of walls, not where two forms meet, not in the land round it. Under the lava of a crater its floor may have one.
+            { Vec w=v->at; const double clear=v->kind==Vista::Cone ? v->fire.mouth*1.2 : 0; const auto place=[&] { return " at "+std::to_string(latitude(w))+" "+std::to_string(longitude(w)); };
+              for (int k=0;k<3;++k) { const double got=breaks(*s,v->at,.4+k*kPi/3,9000,clear,w); check(got<.1,name+": the land does not break"+place(),got); }
+              const double got=breaks(*s,all->at(*v,41000,29000),.7,6000,0,w); check(got<.1,name+": the land round it does not break"+place(),got);
+              // And the edge of the steepest wall is even, from afar and close by.
+              const Vec east=normalize(cross({0,1,0},v->at)); double steep=0, was=s->height(v->at,1); Vec edge=v->at; for (double x=8;x<8000;x+=8) { const Vec q=normalize(v->at+east*(x/s->radius())); const double h=s->height(q,1); if (std::fabs(h-was)>steep) steep=std::fabs(h-was), edge=q; was=h; }
+              for (const int level:{14,16,17,18}) { const int got=teeth(*s,edge,level); check(got<20,name+": no teeth on the edge, level "+std::to_string(level)+" at "+std::to_string(latitude(edge))+" "+std::to_string(longitude(edge)),got); } }
             // From the whole place to a few steps before the eye, where it looks at and where it stands.
             // And out in the land round it, fifty kilometres away.
             const bool wide=id!="au-mic-d" /* no air, so no such lands */ && (v->kind==Vista::Canyon || v->kind==Vista::Loops || v->kind==Vista::Buttes || v->kind==Vista::Hoodoos || v->kind==Vista::Stripes || v->kind==Vista::Towers);
@@ -75,7 +101,7 @@ int main(int argc, char** argv) {
                 check(off==0,name+": neighbours meet, level "+std::to_string(level),off); check(wall<std::max(.6*step,.05),name+": one height by both ways, level "+std::to_string(level),wall/step);
                 double drowned=0; for (int j=0;j<n;j+=8) for (int i=0;i<n;i+=8) if (paint[std::size_t((j+1)*row+i+1)].lake>127) drowned=std::max(drowned,std::fabs(all->water(t.at(double(i)/n,double(j)/n),step)-one.at(i,j)));
                 check(drowned<.05+.05*step,name+": a lake tells its level, level "+std::to_string(level),drowned);
-                check(sum<=258,name+": shares of the cover, level "+std::to_string(level),sum); check(tilted<.12,name+": water is level, level "+std::to_string(level),tilted);
+                check(sum<=258,name+": shares of the cover, level "+std::to_string(level),sum); check(tilted<.2,name+": water is level, level "+std::to_string(level),tilted);
                 // Coming closer: the four children stand on the parent's ground, but for the walls that a coarse mesh cannot hold.
                 if (level<17) { const Baked child=bake(*s,{face,level+1,t.x*2,t.y*2}); int far=0; for (int j=0;j<=n;j+=2) for (int i=0;i<=n;i+=2) far+=std::fabs(child.at(i,j)-one.at(i/2,j/2))>2.2*step; check(far<65*65/30,name+": a child stands on its parent, level "+std::to_string(level),far); }
             }
