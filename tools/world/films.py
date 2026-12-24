@@ -77,7 +77,7 @@ def suns3(numbers):
     row = {**SUNS3, "cinema": True, "drawn": ["place", "orbit", "planet"], "planets": []}
     m = SUNS3["star"]["massSun"]
     for q in SUNS3_PLANETS:
-        o = {k: q[k] for k in ("id", "name", "radiusEarth", "au", "e", "apsis", "lean", "node", "dayHours", "tiltDeg", "season", "color", "rings", "bright", "pillar") if k in q}
+        o = {k: q[k] for k in ("id", "name", "radiusEarth", "au", "e", "apsis", "lean", "node", "dayHours", "tiltDeg", "season", "color", "rings", "bright", "pillar", "sites") if k in q}
         o["phase"], o["days"] = round(SUNS3_AT - q["apsis"], 4), round(365.25 * math.sqrt(q["au"] ** 3 / m), 4)
         if "air" in q:
             n = numbers[q["id"]]
@@ -100,7 +100,8 @@ def suns3(numbers):
 # and a redder one; what they are and how far apart is ours, so that the year comes out and the orbit stands (Holman & Wiegert 1999, 10.1086/300695).
 TATOO = {"star": {"id": "film-tatoo-1", "name": "Tatoo I", "kelvin": 5650, "radiusSun": .975, "massSun": .98,
                   "companions": [{"id": "film-tatoo-2", "name": "Tatoo II", "kelvin": 4950, "radiusSun": .78, "massSun": .8, "au": .12, "e": .05, "phase": 2.3, "apsis": .7, "tilt": 0}]}, "ra": 118, "dec": 24, "pc": 1.3e7}
-TATOOINE = {"id": "film-tatooine", "name": "Tatooine", "year": 304, "e": .02, "phase": .6, "mass": .8, "radius": .93, "day": 23, "tilt": 12, "color": "#c79a68", "bright": .3, "cloud": .05,
+TATOOINE = {"id": "film-tatooine", "name": "Tatooine", "sites": {"lat": 5.941, "lon": 3.282},      # the farm; the gorges and the town lie round it (examples/planet/Sites.h)
+            "year": 304, "e": .02, "phase": .6, "mass": .8, "radius": .93, "day": 23, "tilt": 12, "color": "#c79a68", "bright": .3, "cloud": .05,
             "kept": [{"kind": "buttes", "place": [-1.3779565243, -47.1453512517, -0.7442528844, 1317670162]}, {"kind": "buttes", "place": [34.6263941217, -131.5046430392, 2.2326185465, 3574849981]}, {"kind": "playa", "place": [-0.5942598816, 128.7270283613, -0.7402016385, 1336158406]}],      # the buttons lead there, whatever new kinds of places the generator gets (Vistas.h)
             "vistas": "playa,gorges,buttes,hoodoos", "sandSea": .34, "veil": .14,          # a storm through which rocks a kilometre away still show
             "clear": {"miePermille": 750, "hazeMicroPerM": 78, "dustPermille": 400, "mieTint": [1000, 800, 620]},  # a calm day: the model gives the dust of a year with its storms
@@ -132,6 +133,7 @@ def tatooine(numbers):
     pair["days"] = round(365.25 * math.sqrt(pair["au"] ** 3 / (TATOO["star"]["massSun"] + pair["massSun"])), 4)
     n["name"], n["plants"], n["locked"], n["dayHours"], n["tiltDeg"], n["vistas"], n["stormVeil"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}, False, q["day"], q["tilt"], q["vistas"], q["veil"]
     n["kept"] = q["kept"]
+    n = numbers[q["id"]] = {"sites": q["sites"], **n}
     n["cast"] = "tatooine"                                                # whose beasts live there: src/FilmBeasts.h
     n["make"]["env"][10:12] = q["tilt"] * 10, q["day"]
     n["make"]["cloud"], n["make"]["sandSea"] = q["cloud"], q["sandSea"]

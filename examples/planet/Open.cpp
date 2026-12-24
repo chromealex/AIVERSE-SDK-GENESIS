@@ -16,6 +16,7 @@
 #include "Scars.h"
 #include "Seabed.h"
 #include "Shoals.h"
+#include "Sites.h"
 #include "Verdure.h"
 #include "Vistas.h"
 #include "Volcanoes.h"
@@ -61,6 +62,7 @@ std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g, const Json& of) {
     const Ground& own=*g; std::unique_ptr<Surface> land=std::move(g); if (Vistas::suits(own.planet())) land=std::make_unique<Vistas>(std::move(land),own);
     if (Canyons::suits(own.planet())) land=std::make_unique<Canyons>(std::move(land),own);
     if (of.has("basin.3")) land=std::make_unique<Basin>(std::move(land),own,of.number("basin.0"),of.number("basin.1"),of.number("basin.2"),std::uint32_t(of.number("basin.3")));
+    if (of.has("sites.lat")) land=Sites::over(std::move(land),of.number("sites.lat"),of.number("sites.lon"));
     return of.has("camp.lat") ? Verdure::over(std::move(land),of.number("camp.lat"),of.number("camp.lon"),own.planet().rainMm) : std::move(land);
 }
 } // namespace
