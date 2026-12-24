@@ -23,9 +23,9 @@ public:
     bool want(gfx::Device& dev, int level) {
         Program& p=rooms_[level]; if (p.valid() || p.broken()) return !p.broken();
         const auto n=[](const char* k, int v) { return std::string("#define ")+k+" "+std::to_string(v)+"\n"; }; using namespace deck;
-        const char* walls[]={kFrontGlsl,kWardGlsl,kWellGlsl,kDockGlsl,kBayGlsl,kCommandGlsl,kDuctGlsl,kCoreGlsl,kGunGlsl,kSevenGlsl}; const char* looks[]={kFrontLook,kWardLook,kWellLook,kDockLook,kBayLook,kCommandLook,kDuctLook,kCoreLook,kGunLook,kSevenLook}; const bool port=level==6, own=level==0 || port || level==7, dock=level==3 || level==4;
+        const char* walls[]={kFrontGlsl,kWardGlsl,kWellGlsl,kDockGlsl,kBayGlsl,kCommandGlsl,kDuctGlsl,kCoreGlsl,kGunGlsl,kSevenGlsl,kWaysGlsl}; const char* looks[]={kFrontLook,kWardLook,kWellLook,kDockLook,kBayLook,kCommandLook,kDuctLook,kCoreLook,kGunLook,kSevenLook,kWaysLook}; const bool port=level==6, own=level==0 || port || level==7, dock=level==3 || level==4;
         const std::string first=port ? std::string("#define room wayRoom\n")+kCoreGlsl+"\n#undef room\n" : "", then=port ? std::string("#define lookAt wayLook\n#define lightAt wayLight\n#define along wayAlong\n#define air wayAir\n#define rays wayRays\n")+kCoreLook+"\n#undef lookAt\n#undef lightAt\n#undef along\n#undef air\n#undef rays\n" : "";      // the port leads into the shaft of level 7
-        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone_ ? 80 : 130)+n("SHADE",phone_ ? 14 : 34)+n("MIRROR",phone_ ? 36 : 72)+n("EDGE",phone_ ? 3 : 4)+(phone_ ? "#define SHARP .3\n" : "#define SHARP .15\n")+kLiftGlsl+"\n"+kCommonGlsl+"\n"+first+(dock ? kCraftGlsl : "")+"\n"+walls[level]+"\n"+"float deck(vec3 p){ return room(p); }\n"+kMetalGlsl+kTools+kLiftLook+(own ? "" : kPlainGlsl)+then+(dock ? kCraftLook : "")+looks[level]+kDraw;
+        const std::string text=std::string(kPlaceGlsl)+kBlock+n("STEPS",phone_ ? 80 : 130)+n("SHADE",phone_ ? 14 : 34)+n("MIRROR",phone_ ? 36 : 72)+n("EDGE",phone_ ? 3 : 4)+(phone_ ? "#define SHARP .3\n" : "#define SHARP .15\n")+kLiftGlsl+"\n"+kLockGlsl+"\n"+kCommonGlsl+"\n"+first+(dock ? kCraftGlsl : "")+"\n"+walls[level]+"\n"+"float deck(vec3 p){ return locks(room(p),p); }\n"+kMetalGlsl+kTools+kLiftLook+(own ? "" : kPlainGlsl)+then+(dock ? kCraftLook : "")+looks[level]+kLockLook+kDraw;
         if (!p.init(dev,"inside the Death Star",{text,1,1,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,false,false,behind_})) { error_=p.error(); lost_=true; return false; } return true;
     }
     bool ready(gfx::Device& dev, int level) { return want(dev,level) && rooms_[level].ready(dev); }
@@ -36,8 +36,8 @@ public:
     static bool whole(const deck::Way& w) { return w.on() && w.eye().x>=0 && !w.gate(); }
     /// Where the camera is in the rooms; another way to look at them than walking there is from outside through the opening.
     struct Place {
-        Vec eye; deck::Way::Turn axes; int hall=0; double from=0, middle=79000, rush=0; int level=0; deck::vec4 state{}, panel{8,.118f,-1,0}, lift{0,-1,-1,0}; Vec cab{};
-        static Place of(const deck::Way& w) { return {w.eye(),w.axes(),w.hall(),w.from(),w.middle(),w.rush(),w.level(),w.state(),w.panel(),w.lamps(),w.inCabin(w.eye())}; }
+        Vec eye; deck::Way::Turn axes; int hall=0; double from=0, middle=79000, rush=0; int level=0; deck::vec4 state{}, panel{8,.118f,-1,0}, lift{0,-1,-1,0}; Vec cab{}; std::array<deck::vec4,2> lock{{{0,0,0,-1},{0,0,0,-1}}};
+        static Place of(const deck::Way& w) { return {w.eye(),w.axes(),w.hall(),w.from(),w.middle(),w.rush(),w.level(),w.state(),w.panel(),w.lamps(),w.inCabin(w.eye()),w.locks()}; }
     };
     void prepare(const deck::Way& w, const Frame& f, Vec sun, Rim rim={}) { prepare(Place::of(w),f,sun,rim); }
     /// sun: to the Sun in the axes of the rooms. covers: how much of the picture; the last look at a room one has left at once fades with it.
@@ -46,7 +46,7 @@ public:
         Lens l=Lens::of(g); l.x=t.right; l.y=t.up; l.z=t.back; Block& u=u_; const auto pack=[](Vec v, double w) { return float4{float(v.x),float(v.y),float(v.z),float(w)}; };
         u.x=pack(l.x,0); u.y=pack(l.y,0); u.z=pack(l.z,0); std::copy(l.wide,l.wide+4,&u.lens.x);
         Vec e=w.eye; e.x-=w.from; u.eye=pack(e,w.rush); u.plan={float(w.hall),float(w.from),float(w.middle),float(std::fmod(f.seconds*60,64))}; u.sun=pack(sun,sun.x<-.02 ? 1 : 0);
-        level_=w.level; u.room={w.state.x,w.state.y,w.state.z,w.state.w}; u.panel={w.panel.x,w.panel.y,w.panel.z,w.panel.w}; u.lift={w.lift.x,w.lift.y,w.lift.z,w.lift.w}; u.cab=pack(w.cab,0); const auto& g_=deck::kGates[w.level]; u.gate=w.hall ? float4{} : float4{float(g_.wide),float(g_.high),float(g_.deep),w.level==6 ? 1.f : 0.f}; u.rim={float(rim.up),float(rim.right),float(rim.from),float(std::max(rim.soft,.01))};
+        level_=w.level; u.room={w.state.x,w.state.y,w.state.z,w.state.w}; u.panel={w.panel.x,w.panel.y,w.panel.z,w.panel.w}; u.lift={w.lift.x,w.lift.y,w.lift.z,w.lift.w}; u.cab=pack(w.cab,0); u.lockA={w.lock[0].x,w.lock[0].y,w.lock[0].z,w.lock[0].w}; u.lockB={w.lock[1].x,w.lock[1].y,w.lock[1].z,w.lock[1].w}; const auto& g_=deck::kGates[w.level]; u.gate=w.hall ? float4{} : float4{float(g_.wide),float(g_.high),float(g_.deep),w.level==6 ? 1.f : 0.f}; u.rim={float(rim.up),float(rim.right),float(rim.from),float(std::max(rim.soft,.01))};
         u.size={float(2*l.wide[1]/f.height),float(f.width)/float(f.height),float(std::fmod(f.seconds,3600)),float(std::clamp(covers,0.,1.))};
     }
     void draw(gfx::Device& dev) { if (u_.size.w<=0) return; rooms_[level_].use(dev); dev.setTexture(0,words(dev)); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3); }
@@ -61,11 +61,11 @@ private:
         gfx::TextureDesc t; t.width=deck::lift::kWide; t.height=deck::lift::kHigh*deck::lift::kWords; t.format=gfx::PixelFormat::R8; t.data=names_.data(); t.mipmaps=true; t.label="lift words"; return words_=dev.createTexture(t);
     }
     gfx::TextureHandle words_; std::vector<std::uint8_t> names_; bool fresh_=true;
-    struct Block { float4 x, y, z, lens, eye, plan, sun, size, room, gate, rim, panel, lift, cab; };
+    struct Block { float4 x, y, z, lens, eye, plan, sun, size, room, gate, rim, panel, lift, cab, lockA, lockB; };
     Program rooms_[deck::kLevels]; int level_=0; bool phone_=false, behind_=false, lost_=false; Block u_{}; std::string error_;
     // dEye: in its room, w how fast; dPlan: the room, where its x counts from, the middle of the station, noise; dSun: to the Sun, w whether it can shine in; dSize: a pixel at one
     // metre, shape of the picture, seconds, cover; dRoom: Way::state(); dGate: half the width of the opening, its height, how far in the room behind it ends, 0 without one, w 1: it is round. dRim: Rim.
-    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,dEye,dPlan,dSun,dSize,dRoom,dGate,dRim,dPanel,dLift,dCab; };\n";
+    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,dEye,dPlan,dSun,dSize,dRoom,dGate,dRim,dPanel,dLift,dCab,dLockA,dLockB; };\n";
     static constexpr const char* kTools=R"(
 in vec2 vUv; layout(location=0) out vec4 o;
 const vec3 COOL=vec3(.86,.94,1.), WARM=vec3(1.,.90,.74), CORE=vec3(.62,.84,1.);
@@ -113,11 +113,11 @@ vec4 look(vec2 at,float from){
   bool away_=out_<far&&(t>=out_-.02||t>1e8); if(away_) t=out_;      // through the opening: the scene outside stands there already
   else if(t<1e8){
     vec3 p=e+d*t; float px=t*dSize.x; gNear=px; for(int i=0;i<12;i++){ float r=deck(p); p+=d*max(r,0.); if(r<px*.06) break; }     // along a wall seen edge on the last hand's breadth is metres long
-     vec3 n=facing(p,max(.002,px*.7)); { vec3 U=uX.xyz*px*.6, V=uY.xyz*px*.6; float o_=2.*deck(p); bent=max(abs(deck(p+U)+deck(p-U)-o_),abs(deck(p+V)+deck(p-V)-o_))/px; } if(dot(n,d)>0.) n=normalize(n-d*(dot(n,d)+.02)); if(n.y>.995) n=vec3(0.,1.,0.); float cs=max(-dot(n,d),.05), foot=px/mix(1.,cs,.6); Look m=lookAt(p,n,foot); bool lost=deck(p)>.08+t*.004; if(lost) n=vec3(0.,1.,0.);
+     vec3 n=facing(p,max(.002,px*.7)); { vec3 U=uX.xyz*px*.6, V=uY.xyz*px*.6; float o_=2.*deck(p); bent=max(abs(deck(p+U)+deck(p-U)-o_),abs(deck(p+V)+deck(p-V)-o_))/px; } if(dot(n,d)>0.) n=normalize(n-d*(dot(n,d)+.02)); if(n.y>.995) n=vec3(0.,1.,0.); float cs=max(-dot(n,d),.05), foot=px/mix(1.,cs,.6); Look m=lookAll(p,n,foot); bool lost=deck(p)>.08+t*.004; if(lost) n=vec3(0.,1.,0.);
     vec3 n1=n; if(dot(m.bend,m.bend)>0.){ vec3 T=along(p,n), B=abs(n.y)>.6?vec3(0.,0.,1.):vec3(0.,1.,0.); n1=normalize(n-T*m.bend.x-B*m.bend.y); }
-    L=lost?vec3(.33)*lightAt(p,n,false):m.color*lightAt(p,n1,true)+m.shine; if(!lost&&m.sheen>0.){ vec3 h=normalize(gTo-d); L+=gLit*m.sheen*pow(max(dot(n1,h),0.),m.sharp)*(m.sharp+8.)*.03*max(dot(n,gTo),0.); }
+    L=lost?vec3(.33)*lightAll(p,n,false):m.color*lightAll(p,n1,true)+m.shine; if(!lost&&m.sheen>0.){ vec3 h=normalize(gTo-d); L+=gLit*m.sheen*pow(max(dot(n1,h),0.),m.sharp)*(m.sharp+8.)*.03*max(dot(n,gTo),0.); }
     // A polished floor gives the lamps back.
-    float fr=min(m.gloss*(.045+.955*pow(1.-cs,5.)),1.); if(fr>.012&&!lost){ vec3 r=reflect(d,n); float t2=glance(p+n*.01,r,220.); vec3 R=vec3(0.); if(t2<1e8){ vec3 q=p+r*t2; if(deck(q)>.05+t2*.01) R=lightAt(q,n,false)*.33; else if(!(dGate.x>0.&&q.x<0.)){ vec3 n2=facing(q,.02+t2*dSize.x); Look k=lookAt(q,n2,(t+t2*2.2)*dSize.x*1.6+t2*.006); R=k.color*lightAt(q,n2,false)+k.shine; } } L=L*(1.-fr)+R*fr*1.15; } }
+    float fr=min(m.gloss*(.045+.955*pow(1.-cs,5.)),1.); if(fr>.012&&!lost){ vec3 r=reflect(d,n); float t2=glance(p+n*.01,r,220.); vec3 R=vec3(0.); if(t2<1e8){ vec3 q=p+r*t2; if(deck(q)>.05+t2*.01) R=lightAll(q,n,false)*.33; else if(!(dGate.x>0.&&q.x<0.)){ vec3 n2=facing(q,.02+t2*dSize.x); Look k=lookAll(q,n2,(t+t2*2.2)*dSize.x*1.6+t2*.006); R=k.color*lightAll(q,n2,false)+k.shine; } } L=L*(1.-fr)+R*fr*1.15; } }
   // A thin haze: how far one sees tells how large it is.
   vec4 haze_=air(e); float mist=1.-exp(-(t<1e8?t-t0:far)/haze_.w); vec3 glow=haze_.rgb; if(!away_) L=mix(L,glow,mist);
   L+=rays(e,d,t);

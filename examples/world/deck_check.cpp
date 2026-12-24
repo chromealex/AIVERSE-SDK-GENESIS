@@ -35,8 +35,29 @@ static void lifts(double down) {
     w.set(Cabin); w.press(3); for (int i=0;i<60;++i) w.step(1/60.); w.to(Meeting); double t=0; for (;w.going() && t<60;t+=1/60.) w.step(1/60.); if (w.stop()!=Meeting) fail("another goal in the lift",w.stop());
     w.set(Cabin); w.press(3); w.wait(true); for (int i=0;i<900;++i) w.step(1/60.); if (w.level()!=kCommand || w.door()>0 || w.trip().speed()<.9) fail("the lift did not wait for its level"); w.wait(false); for (int i=0;i<900;++i) w.step(1/60.); if (w.level()!=kButtons[3].level || w.trip().on()) fail("the lift stayed");
 }
+// The passages (Ways.h) and their locks: every node hangs in the open and every way between two of them is clear; one comes to each of them, and through each lock both by itself and by hand.
+static void passages(double down) {
+    Way w; w.enter({-90,11,0},0,0,down); w.wait(true);
+    for (const auto& e:tree::edges()) if (e.how==tree::kFoot && (kNodes[e.a].level==kWays || e.a>=tree::kGateways)) {
+        double close=1e9, where=0; const Vec a=w.at(e.a), b=w.at(e.b);
+        for (int i=0;i<=200;++i) { const Vec p=a+(b-a)*(i/200.); w.place(kNodes[e.a].level,p,0); const double d=w.room(p); if (d<close) { close=d; where=i/200.; } } if (close<.3) { std::printf("edge %d %d (level %d) at %.2f\n",e.a-tree::kWalk,e.b-tree::kWalk,kNodes[e.a].level,where); fail("no way between two nodes",close); } }
+    // By itself, from and to every new place.
+    double longest=0; for (const Stop a:{Passage,Cargo,Post,Pipes,Old,Feed,Service}) for (int b=Hangar;b<kStops;++b) if (Stop(b)!=a && Stop(b)!=Mouth && Stop(b)!=Cabin && nodeOf(Stop(b))>=0) for (const bool back:{false,true}) {
+        w.enter({-90,11,0},0,0,down); w.set(back ? Stop(b) : a); w.to(back ? a : Stop(b)); double t=0, close=1e9, turn=0; auto head=w.axes(); for (;w.going() && t<200;t+=1/60.) { const int level=w.level(); w.step(1/60.); close=std::min(close,w.room(w.eye())); const auto x=w.axes(); if (level==w.level()) turn=std::max(turn,genesis::planet::length(x.back-head.back)); head=x; }
+        longest=std::max(longest,t); if (w.stop()!=(back ? a : Stop(b)) || close<.25 || turn>.06 || t>=200) { std::printf("%d to %d%s: at %d, %.1f s, wall %.2f, turn %.3f\n",int(a),b,back ? " back" : "",int(w.stop()),t,close,turn); fail("a way through the passages"); } }
+    std::printf("the longest way of the passages takes %.0f s\n",longest);
+    // By hand: straight through each lock and back; a level that is not ready keeps the doors shut; one who turns round in the chamber gets out again.
+    for (int i=0;i<kLockCount;++i) {
+        w.enter({-90,11,0},0,0,down); w.set(Service); w.place(kWays,w.at(tree::kGateways+4*i+2),kLocks[i].wturn*genesis::planet::kPi/2+genesis::planet::kPi);
+        const auto fly=[&](double seconds) { for (int k=0;k<int(seconds*60);++k) { w.step(1/60.); const double d=w.room(w.eye()); if (d<.05) { fail("in the wall of a lock",i,d); break; } } };
+        w.wait(true); w.stroke(.35,0,0,false); fly(8); if (w.level()!=kWays) fail("the lock did not wait",i); w.stroke(-.35,0,0,false); fly(8); if (w.level()!=kWays || std::fabs(w.inLock(i,w.eye()).x)<2.8) fail("not let out again",i,w.inLock(i,w.eye()).x);
+        w.wait(false); w.stroke(.35,0,0,false); for (int k=0;k<1200 && !(w.level()==kLocks[i].level && w.inLock(i,w.eye()).x<-3.6);++k) fly(1/60.); if (w.level()!=kLocks[i].level) { fail("not through the lock",i,w.inLock(i,w.eye()).x); continue; } if (w.inLock(i,w.eye()).x>-3.6) fail("stuck in the lock",i,w.inLock(i,w.eye()).x);
+        w.stroke(-.35,0,0,false); for (int k=0;k<1200 && !(w.level()==kWays && w.inLock(i,w.eye()).x>3.6);++k) fly(1/60.); if (w.level()!=kWays || w.inLock(i,w.eye()).x<3.6) fail("not back through the lock",i,w.inLock(i,w.eye()).x); }
+}
 int main() {
     honest<Front>("hangar",-8,111,-9,26,42); honest<Front>("its walls",2,110,0,26,42.5f); honest<Front>("hall and way to the lift",105,168,-2,8,8); honest<Front>("stairs",104,117,0,17,31.5f); honest<Front>("control room",100,114,11,18,17); honest<Front>("back of the hangar",84,111,0,14,30); honest<Core>("shaft of the reactor",260,400,-5,13,9); honest<Hall>("hall of the reactor",0,16000,-8000,8000,8000); honest<Hall>("its gate",-30,70,-60,60,40); honest<Hall>("its lift",10,60,-2,14,13); honest<Seven>("way to the seven blades",-1,11,0,3,1.8f); honest<Seven>("the seven blades",8,52,-1.3f,22,11); honest<Seven>("its seat",34,40,-1.3f,3.6f,3); honest<Gun>("post of the great gun",-1,18,0,3.7,6.6); honest<Gun>("shaft of the beam",14,67,-25,27,60); honest<Gun>("platforms",16,24,-1,3,9); honest<Ward>("cells",-1,78,0,4,6); honest<Ward>("press",58,75,-18,2,19); honest<Well>("row of lifts",-6,46,-40,40,46); honest<Well>("chasm",60,90,-20,20,60); honest<Well>("bridge",46,110,-4,6,46); honest<Well>("column",102,148,-30,30,60); honest<Dock>("great hangar",0,268,0,46,70); honest<Bay>("small hangar",0,58,0,13,17); honest<Command>("council",-1,33,0,5.5,9); honest<Command>("bridge",31,58,-1.6,7,11.2); honest<Duct>("port",-8,132,-2,13,9);
+    honest<Ways>("shaft of the station",-6,8,-125,65,7); honest<Ways>("passages 1",8,60,60,64,40); honest<Ways>("passages 2",8,95,29.5f,40,64); honest<Ways>("passages 3",8,66,-1,5,36); honest<Ways>("passages 4",8,76,-37,-25,45); honest<Ways>("passages 5",8,66,-61,-56,64); honest<Ways>("passages 6",8,46,-91,-83,48); honest<Ways>("passages 7",8,45,-121,-116,36);
+    { struct Gate : Ways { float room(vec3 p) { dLockA={64.85f,0,0,30}; dRoom.w=.5f; return locks(Ways::room(p),p); } }; honest<Gate>("lock",58,70,-.2f,4,3); }
     // The press: its long walls come together, the ends stand still.
     { const auto free=[](float near_, float x, float z) { Ward f; f.dRoom={0,near_,0,0}; return f.room(vec3(x,-12.6f,z)); }; for (const float n:{0.f,.5f,1.f}) {
         if (free(n,61.5f,15)<.1f || free(n,72.9f,15)<.1f || free(n,60.6f,15)>0) fail("an end of the press moved",n); if (free(n,67.2f,15)<1) fail("no room in the press",n); }
@@ -51,6 +72,7 @@ int main() {
     for (const int level:{3,4,6}) { w.enter({-90,level==6 ? 1. : 10.,0},0,0,kDown,level); trip(level==3 ? GreatHangar : level==4 ? SmallHangar : Port,60); trip(Mouth,40); if (!w.out() || w.level()!=level) fail("not out of level",level); }
     // From the port straight to the reactor and back, and on from there: the two tubes are one, no leap where one goes over into the other.
     w.enter({-90,1,0},0,0,kDown,6); trip(Reactor,120); if (w.level()!=kCore) fail("the port does not reach the reactor",w.level()); trip(Port,120); if (w.level()!=kDuct) fail("not back in the port",w.level()); trip(Prison,120); trip(Port,120);
+    passages(kDown);
     // Another goal in the middle of a ride: the lift comes to rest first. A level that is not ready holds it.
     w.enter({-90,11,0},0,0,kDown); w.set(Duel); w.to(Prison); while (w.state().z<.5) w.step(1/60.); w.wait(true); for (int i=0;i<600;++i) w.step(1/60.); if (w.level()!=0 || w.state().x>0) fail("the lift did not wait",w.level(),w.state().x); w.wait(false); w.to(Tractor); { double t=0; for (;w.going() && t<90;t+=1/60.) w.step(1/60.); if (w.stop()!=Tractor) fail("another goal",w.stop()); }
     lifts(kDown);

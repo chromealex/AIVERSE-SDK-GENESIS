@@ -12,6 +12,7 @@
 #include "Gun.h"
 #include "Chasm.h"
 #include "Docks.h"
+#include "Ways.h"
 #include "SevenHall.h"
 
 namespace genesis::world::deck {

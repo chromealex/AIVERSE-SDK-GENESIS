@@ -25,12 +25,12 @@ GENESIS_LOCK(LockField,kLockGlsl,
     // d: metres to the walls of the room. open: how far the door on this side is, 0..1.
     float lock(float d, vec3 p, vec4 k, float open) {
         if (k.w<0.f) return d; vec3 q=inLock(p,k); float x=abs(q.x);
-        float far=max(max(x-4.3f,abs(q.z)-1.75f),max(-.2f-q.y,q.y-2.95f)); if (far>.7f) return min(max(d,-far),max(far,.5f));
+        float far=max(max(x-4.85f,abs(q.z)-1.75f),max(-.2f-q.y,q.y-2.95f)); if (far>.7f) return min(max(d,-far),max(far,.5f));
         float o=lockDoor(q); float hull=cut8(q.z,q.y,1.6f,2.8f,.6f);
         float in_=min(2.62f-x,-hull); float rib=abs(x-1.31f*floor(x/1.31f+.5f)); in_=min(in_,max(max(rib-.09f,-hull-.09f),.0f-q.y+.02f)); in_=min(in_,max(max(abs(-hull-.03f)-.05f,abs(abs(rib-.655f)-.38f)-.03f),abs(q.y-1.3f)-.9f));
-        d=max(d,max(in_,min(4.2f-x,-o)));
+        d=max(d,max(in_,min(4.75f-x,-o)));
         d=min(d,max(max(2.7f-x,x-3.08f),max(-o,o-.22f))); d=min(d,max(max(2.7f-x,x-3.02f),max(-o,o-.34f)));                    // its frame on the wall of the room
-        float side=lockCode(k.w)>3.5f?1.f:-1.f; float seam=abs(lockSeam(q))*.91f; float edge=max(.03f-seam,0.f);
+        float side=lockCode(k.w)>3.5f?1.f:-1.f; float seam=abs(lockSeam(q))*.91f; float edge=max(.05f-seam,0.f)*.35f;
         float leaf=max(abs(q.x-side*2.80f)-.08f+edge,max(open*1.75f-seam,o-.04f)); return min(min(d,leaf),max(abs(q.x+side*2.80f)-.08f+edge,o-.04f)); }
     float locks(float d, vec3 p) { float b=floor(dRoom.w+.001f); float a=(dRoom.w-b)*1.0101f; d=lock(d,p,dLockA,b<.5f?a:0.f); return lock(d,p,dLockB,b>.5f?a:0.f); }
 )

@@ -63,7 +63,7 @@ GENESIS_LEVEL(Ways,kWaysGlsl,
     float chest(vec3 p, float x, float z, float a, float b, float c) { float d=box(p,x,b,z,a,b,c); if (d>.5f) return d-.03f; d=min(d,box(p,x,b*1.6f,z,a+.03f,.05f,c+.03f)); return min(d,max(box(p,x,b,z,a+.03f,b,c+.03f),min(abs(abs(p.x-x)-a*.55f)-.05f,abs(abs(p.z-z)-c*.55f)-.05f))); }
     // A desk with a slanting top and a seat before it; its long side along x, one sits at the side of +z.
     float desk(vec3 p, float x, float z, float a) { float far=box(p,x,.8f,z+.3f,a+.1f,.85f,1.3f); if (far>.5f) return far; float u=p.z-z; float d=max(max(abs(p.x-x)-a,abs(u)-.42f),max(p.y-1.25f,(p.y-1.0f+u*.42f)*.92f)); d=max(d,-max(max(abs(p.x-x)-a+.1f,.05f-u),p.y-.68f));
-        float s=abs(every(p.x-x,1.5f)); d=min(d,max(max(s-.26f,abs(u-.95f)-.25f),abs(p.y-.46f)-.06f)); d=min(d,max(max(s-.26f,abs(u-1.20f)-.05f),abs(p.y-.82f)-.36f)); d=min(d,max(max(s-.06f,abs(u-.95f)-.06f),p.y-.42f)); return min(d,max(abs(p.x-x)-a,1e2f)); }
+        float s=max(abs(every(p.x-x,1.5f)),abs(p.x-x)-a+.26f); d=min(d,max(max(s-.26f,abs(u-.95f)-.25f),abs(p.y-.46f)-.06f)); d=min(d,max(max(s-.26f,abs(u-1.20f)-.05f),abs(p.y-.82f)-.36f)); d=min(d,max(max(s-.06f,abs(u-.95f)-.06f),p.y-.42f)); return d; }
     // The hall of the pipes on level 4: a hole with a narrow bridge across it.
     float hole(vec3 p) {
         float ez=9.f-abs(p.z); float d=min(min(min(p.x-20.f,46.f-p.x),ez),min(p.y+14.f,8.f-p.y)); float ex=min(p.x-20.f,46.f-p.x); d=min(d,max(abs(every(p.x-22.6f,5.2f))-.35f,ez-.5f)); d=min(d,max(abs(every(p.y+2.f,5.5f))-.25f,min(ez,ex)-.35f));
@@ -73,7 +73,7 @@ GENESIS_LEVEL(Ways,kWaysGlsl,
     // The levels, each from its own floor.
     float top(vec3 p) {
         float d=bore(-1e3f,p,3.6f,28.f,-2.6f,2.6f,3.8f,1,11); d=bore(d,p,26.f,38.f,-6.5f,6.5f,4.2f,5,12); d=bore(d,p,36.f,56.f,-2.6f,2.6f,3.8f,1,13);
-        d=bore(d,p,30.f,34.f,4.5f,20.f,3.4f,0,14); d=bore(d,p,30.f,52.f,16.f,20.f,3.4f,0,15); d=bore(d,p,46.f,50.f,0.f,20.f,3.4f,0,16); d=bore(d,p,33.f,35.4f,-24.f,-4.5f,2.5f,2,17);
+        d=bore(d,p,30.f,34.f,4.5f,20.f,3.4f,0,14); d=bore(d,p,30.f,52.f,16.f,20.f,3.4f,0,15); d=bore(d,p,46.f,50.f,0.f,20.f,3.4f,0,16); d=bore(d,p,29.4f,34.6f,-30.f,-4.5f,3.8f,1,17);
         if (p.x>25.f && p.x<39.f) { float r=pipe(p.x-32.f,p.z,0.f); d=min(d,max(max(r-1.5f,1.1f-r),abs(p.y-.95f)-.10f)); d=min(d,max(abs(r-1.3f)-.10f,p.y-.95f)); d=min(d,max(r-.9f,p.y-.12f)); } return d; }
     float docks(vec3 p) {
         float d=bore(-1e3f,p,3.6f,24.f,-1.9f,1.9f,3.4f,0,21); d=bore(d,p,20.f,32.f,-60.f,16.f,6.5f,3,22); d=bore(d,p,20.f,86.f,4.f,16.f,6.5f,3,23); d=bore(d,p,42.f,56.f,13.f,26.f,4.6f,5,24); d=bore(d,p,28.f,60.4f,-30.f,-27.6f,2.5f,2,25); d=bore(d,p,58.f,60.4f,-30.f,6.f,2.5f,2,26);
