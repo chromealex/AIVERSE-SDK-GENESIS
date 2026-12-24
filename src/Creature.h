@@ -150,18 +150,16 @@ struct Flesh {
 /// How far the skin stands out over the smooth body, metres: scutes along the back, folds where it bends, the row of the vertebrae. A function of
 /// place alone, so that the mesh, the pictures and both sides of a seam agree. gap: 1 on open skin, 0 at the bottom of a groove; least: the finest thing worth drawing.
 struct Relief {
-    float S=1, x0=0, scute=0, ring=0, fold=0, ridge=0, wide=1; bool round=false; float loose=1; std::uint32_t seed=0; Cover cover=Cover::skin;
+    float S=1, x0=0, scute=0, ring=0, fold=0, ridge=0, wide=1; bool round=false; std::uint32_t seed=0; Cover cover=Cover::skin;
     Relief()=default;
-    /// How much of the folds a hide has: a tight one, as of a runner, next to none.
-    static float creased(const Genome& g) { return float((.4+.6*g.wrinkle)*mix(.10,1,smooth(.25,.70,g.wrinkle))); }
     explicit Relief(const Genome& g, double size) : S(float(size)), round(g.plan==Plan::radial), seed(std::uint32_t(g.seed*2654435761u)^0x5eedu), cover(g.cover) {
         const bool bare=g.guise || g.plan==Plan::upright || g.plan==Plan::seed || g.plan==Plan::whirl; if (bare) { S=0; return; }
-        scute=cover==Cover::plates ? .24f : cover==Cover::scales ? .120f : 0; fold=(cover==Cover::skin ? .020f : cover==Cover::scales ? .010f : cover==Cover::plates ? .008f : 0)*(loose=creased(g)); ridge=cover==Cover::chitin || round || g.plan==Plan::floater ? 0 : g.shield>0 || g.sail>0 ? .006f : .020f; wide=float(g.wide); if (cover==Cover::chitin && !round) { ring=std::max(.10f,float(g.trunk/size)/6.5f); x0=float(g.trunk/size)*.5f; } }
+        scute=cover==Cover::plates ? .24f : cover==Cover::scales ? .120f : 0; fold=(cover==Cover::skin ? .020f : cover==Cover::scales ? .010f : cover==Cover::plates ? .008f : 0)*float(.4+.6*g.wrinkle); ridge=cover==Cover::chitin || round || g.plan==Plan::floater ? 0 : g.shield>0 || g.sail>0 ? .006f : .020f; wide=float(g.wide); if (cover==Cover::chitin && !round) { ring=std::max(.10f,float(g.trunk/size)/6.5f); x0=float(g.trunk/size)*.5f; } }
     float at(V p, V n, float least, float& gap, float& who) const {
         gap=1; who=.5f; if (S<=0) return 0; const float x=float(p.x)/S, y=float(p.y)/S, z=float(p.z)/S, up=float(n.y); float h=0;
         if (scute>0) { const float zone=float(cover==Cover::plates ? smooth(-.45,.0,up) : smooth(.02,.50,up)); if (zone>0 && scute*S>least*3) { float a, b; const float k=1/scute; cells(x*k,y*k,z*k*.80f,seed+31,a,b,who); const float rim=float(smooth(.02,.26,b-a)), dome=rim*(1-.32f*a); h+=scute*.15f*dome*zone; gap=std::min(gap,1-zone*(1-rim)); } }
         if (ring>0) { const float f0=(z+x0+std::fabs(x)*.25f)/ring, f=f0-std::floor(f0), k=float(smooth(0,.10,f)*smooth(1.,.93,f)); h+=ring*.13f*k*(1.15f-.5f*f)*(.6f+.4f*up); gap=std::min(gap,k); who=f; }
-        if (fold>0) { for (int i=0;i<2;++i) { const float l=i ? .115f : .30f; if (l*S<least*3) break; const float q=std::fabs(noise(x/l+7.f*float(i),y/l*.75f,z/l*1.5f,seed+41+std::uint32_t(i))), k=float(smooth(0,.20,q)); h-=fold*(1-k)*(i ? .5f : 1.f); gap=std::min(gap,1-.55f*std::min(1.f,loose)*(1-k)); } }
+        if (fold>0) { for (int i=0;i<2;++i) { const float l=i ? .115f : .30f; if (l*S<least*3) break; const float q=std::fabs(noise(x/l+7.f*float(i),y/l*.75f,z/l*1.5f,seed+41+std::uint32_t(i))), k=float(smooth(0,.20,q)); h-=fold*(1-k)*(i ? .5f : 1.f); gap=std::min(gap,.45f+.55f*k); } }
         if (ridge>0) { const float k=x/.085f, on=std::exp(-k*k)*float(smooth(.55,.9,up)); h+=ridge*on*(.55f+.45f*std::cos(z*6.2831853f/.19f)); }
         return h*S; }
 };
@@ -463,9 +461,10 @@ struct Maker {
     double side_(int c) const { const double x=chains[std::size_t(c)].nodes[0].at.x; return c && g.plan!=Plan::radial && std::fabs(x)>1e-6 ? (x>0 ? 1. : -1.) : 0; }
     void apart(V& x, int c) const { if (const double s=side_(c);s!=0) x.x=s*std::max(x.x*s,scale()*.004); }
     /// Makes a point of the skin at x: its normal, weights, light and relief. far: 0 at the root of a limb, 1 from where it is clear of the trunk.
+    float mesh_=0;      // the finest relief the triangles of this copy can follow; what is finer is in the pictures, a corner here and there of it would only make the outline jagged
     void skin(Point& o, V x, double e, int c, double far) {
         const auto& h=chains[std::size_t(c)]; const Flesh& own=c ? part(c) : flesh; o.p=x; o.n=own.slope(x,e); if (const double s=side_(c), in=s!=0 ? -own.at(x)/(scale()*.02) : 0;in>0) o.n=unit(mix(o.n,V{-s,0,0},std::min(in,1.))); own.hang(o); if (h.foot>=0) sole(o,h.foot); const double open=scale()*.22; o.open=float(std::clamp(.5+.5*std::min(flesh.at(x+o.n*open)/open,flesh.at(x+o.n*open*.4)/(open*.4)),.25,1.));
-        float gap, who; const bool beak=g.head==Head::beak && !c && x.z>body.headAt.z+g.skull*.36; if (!beak && (h.foot<0 || o.p.y>g.thick*.8)) o.p=x+o.n*mix(double(relief.at(x,o.n,0,gap,who))*(c ? mix(1,.6,far) : 1),-g.deep*.012,under(x)); }
+        float gap, who; const bool beak=g.head==Head::beak && !c && x.z>body.headAt.z+g.skull*.36; if (!beak && (h.foot<0 || o.p.y>g.thick*.8)) o.p=x+o.n*mix(double(relief.at(x,o.n,mesh_,gap,who))*(c ? mix(1,.6,far) : 1),-g.deep*.012,under(x)); }
     /// Lets the limbs of one copy into its trunk, the first of the sheets.
     void weld(std::vector<Sheet>& all) {
         // A place on the trunk belongs to the limb it is nearest to: two thick thighs side by side do not take it from one another.
@@ -484,7 +483,7 @@ struct Maker {
             leaves.emplace_back(); for (int j=0;j+1<s.cols;++j) { std::vector<V> way{raw[std::size_t(row*s.cols+j)]}; double was=1; for (int i=row-1;i>=0;--i) { const V p=raw[std::size_t(i*s.cols+j)]; const double d=part(0).at(p); if (d<0) { if (was>0 && i+1<row+1) way.push_back(mix(way.back(),p,std::clamp(was/std::max(was-d,1e-9),0.,1.))); break; } way.push_back(p); was=d; if (!i) { V heart; for (int q=0;q+1<s.cols;++q) heart=heart+raw[std::size_t(q)]*(1./(s.cols-1)); const double in=part(0).at(heart); way.push_back(mix(p,heart,std::clamp(d/std::max(d-in,1e-9),0.,1.))); } }      // the blunt end of a thick limb may stand out of the trunk: then over it to its middle, which lies inside
                 std::vector<double> far{0}; for (std::size_t i=1;i<way.size();++i) far.push_back(far.back()+len(way[i]-way[i-1])); leaves.back().push_back(way.back()); apart(leaves.back().back(),s.limb); for (int i=1;i<row;++i) { const double want=far.back()*(row-i)/row; std::size_t q=0; while (q+2<far.size() && far[q+1]<want) ++q; s.points[std::size_t(i*s.cols+j)].p=way.size()<2 ? way[0] : mix(way[q],way[q+1],std::clamp((want-far[q])/std::max(far[q+1]-far[q],1e-9),0.,1.)); } } }
         w.round(t.rows>40 ? 4 : t.rows>20 ? 1 : 0,[&](Point& o, V x, int i) { const float u=o.u, v=o.v; skin(o,settle(x,i,fine),fine,0,1); o.u=u; o.v=v; });
-        for (std::size_t i=0;i<limbs.size();++i) { Sheet& s=all[std::size_t(limbs[i])]; const Flesh& f=part(s.limb); const int c=s.limb; w.join(s,c,clear[i],leaves[i],[&](V x) { lay(f,x,fine,3); apart(x,c); return x; },[&](Point& o, V x, float u) { skin(o,x,fine,c,u*float(s.rows-1)/float(clear[i])); }); }
+        for (std::size_t i=0;i<limbs.size();++i) { Sheet& s=all[std::size_t(limbs[i])]; const Flesh& f=part(s.limb); const int c=s.limb; w.join(s,c,clear[i],leaves[i],!smoothOnly(),[&](V x) { lay(f,x,fine,3); apart(x,c); return x; },[&](Point& o, V x, float u) { skin(o,x,fine,c,u*float(s.rows-1)/float(clear[i])); }); }
         // Where the leg turns into the foot the rings stand close together at the heel: evened out, or the sole is folded.
         for (std::size_t i=0;i<limbs.size();++i) { Sheet& s=all[std::size_t(limbs[i])]; const int c=s.limb, foot=chains[std::size_t(c)].foot; if (foot<0) continue; const double y=body.bones[std::size_t(foot)].at.y*1.6; int from=s.rows; while (from>clear[i]+1) { V m; for (int j=0;j+1<s.cols;++j) m=m+s.points[std::size_t((from-1)*s.cols+j)].p*(1./(s.cols-1)); if (m.y>y) break; --from; }
             Weld::relax(s,from,s.rows-1,12,[&](V x) { lay(part(c),x,fine,3); return x; }); for (int q=from*s.cols;q<(s.rows-1)*s.cols;++q) { Point& o=s.points[std::size_t(q)]; skin(o,o.p,fine,c,1); } }
@@ -564,8 +563,8 @@ struct Maker {
         for (auto& q:body.nostrils) for (int i=0;i<10;++i) q=q-flesh.slope(q,g.skull*.02)*(flesh.at(q)*.9);
         ornaments();
         static constexpr double fine[kCopies]{1,.52,.30,.15}; int limbs=-1; for (const auto& q:chains) limbs+=!q.bare; const double near=smoothOnly() ? 1 : detail_;
-        for (int l=whole ? 0 : kCopies-1;l<kCopies;++l) { const double k=fine[l]; std::vector<Sheet> all; const double thinOut=limbs>8 ? .8 : 1, more=l ? 1 : near;
-            for (std::size_t c=0;c<chains.size();++c) if (!chains[c].bare) all.push_back(c ? wrap(int(c),std::max(l==3 ? 4 : 6,int(26*k*thinOut*(1+(more-1)*.7))),std::max(l==3 ? 3 : 4,int(14*k*thinOut*(1+(more-1)*.7)))) : wrap(0,std::max(10,int(92*k*more)),std::max(6,int(36*k*more))));
+        for (int l=whole ? 0 : kCopies-1;l<kCopies;++l) { const double k=fine[l]; mesh_=float(scale()*.04/k); std::vector<Sheet> all; const double thinOut=limbs>8 ? .8 : 1, more=l ? 1 : near;
+            for (std::size_t c=0;c<chains.size();++c) if (!chains[c].bare) all.push_back(c ? wrap(int(c),std::max(l==3 ? 4 : 6,int(26*k*thinOut*(1+(more-1)*1.1))),std::max(l==3 ? 3 : 4,int(14*k*thinOut*(1+(more-1)*1.1)))) : wrap(0,std::max(10,int(96*k*more)),std::max(6,int(36*k*more))));
             weld(all); int hair=0, thread=0; for (const auto& t:thin) { if (g.plan==Plan::seed && l && (thread++)%(l==1 ? 2 : 3)) continue; if (l==3 && (t.what==2 || t.what==9 || (t.what==7 && g.plan!=Plan::seed))) continue; if (l==2 && t.kind>=210) continue; if (l==3 && t.kind>=200) continue; const int few=l==0 ? 1 : l==1 ? 2 : l==2 ? 3 : 5; if (t.what==6 && (hair++)%few) continue; const int R=int(t.rows.size()), C=int(t.rows[0].size())-1;
                 Thin broad; if (t.what==6 && few>1) { broad=t; for (auto& row:broad.rows) { V mid; for (const auto& p:row) mid=mid+p*(1./double(row.size())); for (auto& p:row) p=mid+(p-mid)*(.85*few); } }      // fewer locks are as much wider, else the skin shows from afar
                 all.push_back(plain(broad.rows.empty() ? t : broad,l==0 ? R : std::max(3,int(R*k)),l==0 ? C : std::max(4,int(C*k)/2*2))); if (t.what==6) all.back().limb=100+t.kind; else if (t.kind>=200) all.back().limb=t.kind; else if (t.kind==kEar) all.back().limb=-2; if (t.what!=6 && t.what!=7 && t.what!=8 && (t.kind<210 || t.kind>=300)) Weld::whole(all.back()); }      // closed at both ends: a wing or a claw seen from its tip is no pipe

@@ -44,8 +44,8 @@ public:
         for (const auto& h:holes_) for (int p:h.rim) if (seen[std::size_t(p)]) { seen[std::size_t(p)]=0; put(t_.points[std::size_t(p)],t_.points[std::size_t(p)].p,p); if (p%t_.cols==0) { Point& twin=t_.points[std::size_t(p+cols_)]; const float v=twin.v; twin=t_.points[std::size_t(p)]; twin.v=v; } }
     }
     /// Draws the first rows of a limb anew from the rim to row `clear`. leaves: where each of its columns comes out of the trunk; lay(place): the nearest
-    /// place on the skin; put(point, place, u) finishes a point.
-    template<class Lay, class Put> void join(Sheet& s, int own, int clear, const std::vector<V>& leaves, Lay lay, Put put) const {
+    /// place on the skin; put(point, place, u) finishes a point. even: rows at equal steps, for a hide with a pattern of its own.
+    template<class Lay, class Put> void join(Sheet& s, int own, int clear, const std::vector<V>& leaves, bool even, Lay lay, Put put) const {
         const auto& r=rim(own); const int n=int(r.size()), C=s.cols-1; if (n<3) return; const auto ring=[&](int i, int j) -> Point& { return s.points[std::size_t(i*s.cols+j)]; };
         // Which way round: so that the triangles go on over the rim, outside after outside.
         const auto winds=[](const Sheet& q, int from) { double all=0; for (int i=from;i+1<q.rows;++i) for (int j=0;j+1<q.cols;++j) { const Point &a=q.points[std::size_t(i*q.cols+j)], &b=q.points[std::size_t((i+1)*q.cols+j)], &c=q.points[std::size_t(i*q.cols+j+1)]; all+=dot(cross(b.p-a.p,c.p-a.p),a.n+b.n+c.n); } return all<0; };
@@ -55,15 +55,24 @@ public:
         double least=1e300; int first=0; std::vector<std::array<int,2>> band; for (const auto& [far,start]:tries) { std::vector<double> cost(std::size_t((n+1)*(C+1)),1e300); const auto at=[&](int i, int j) -> double& { return cost[std::size_t(i*(C+1)+j)]; }; at(0,0)=0; for (int i=0;i<=n;++i) for (int j=0;j<=C;++j) if (i || j) { const V d=there(start,i)-leaves[std::size_t(j%C)]; at(i,j)=dot(d,d)+std::min(i ? at(i-1,j) : 1e300,j ? at(i,j-1) : 1e300); }
             if (at(n,C)>=least) continue; least=at(n,C); first=start; band.assign(1,{n,C}); for (int i=n,j=C;i || j;) { if (!j || (i && at(i-1,j)<=at(i,j-1))) --i; else --j; band.push_back({i,j}); } std::reverse(band.begin(),band.end()); }
         std::vector<int> loop; for (int i=0;i<=n;++i) loop.push_back(((first+step*i)%n+n)%n);
-        std::vector<double> v(std::size_t(n+1),0); { std::vector<int> met(v.size(),0); for (const auto& [i,j]:band) { v[std::size_t(i)]+=double(j)/C; ++met[std::size_t(i)]; } for (int i=0;i<=n;++i) v[std::size_t(i)]=mix(v[std::size_t(i)]/met[std::size_t(i)],double(i)/n,.05); v.front()=0; v.back()=1; }
+        std::vector<double> v(std::size_t(n+1),0); { std::vector<int> met(v.size(),0); for (const auto& [i,j]:band) { v[std::size_t(i)]+=double(j)/C; ++met[std::size_t(i)]; } for (int i=0;i<=n;++i) v[std::size_t(i)]=mix(v[std::size_t(i)]/met[std::size_t(i)],double(i)/n,.05); v.front()=0; v.back()=1; for (int k=0;k<4;++k) { const auto was=v; for (int i=1;i<n;++i) v[std::size_t(i)]=.5*was[std::size_t(i)]+.25*(was[std::size_t(i-1)]+was[std::size_t(i+1)]); } }
         for (int j=0;j<s.cols;++j) { const double x=double(j)/C; int k=0; while (k+2<int(v.size()) && v[std::size_t(k+1)]<x) ++k; const double f=std::clamp((x-v[std::size_t(k)])/std::max(v[std::size_t(k+1)]-v[std::size_t(k)],1e-9),0.,1.); const Point& a=point(r,loop[std::size_t(k)]); const Point& b=point(r,loop[std::size_t(k+1)]); Point o=f<.5 ? a : b; o.p=mix(a.p,b.p,f); o.n=unit(mix(a.n,b.n,f)); o.open=float(mix(a.open,b.open,f)); o.u=0; o.v=float(x); ring(0,j)=o; }
-        relax(s,1,clear,4,lay);
+        relax(s,1,clear,4,lay); if (even) spread(s,clear,lay);
         for (int i=1;i<clear;++i) { for (int j=0;j<C;++j) { const float u=float(i)/float(s.rows-1); put(ring(i,j),ring(i,j).p,u); ring(i,j).u=u; ring(i,j).v=float(j)/float(C); } ring(i,C)=ring(i,0); ring(i,C).v=1; }
+        // The first row has moved since: the band goes from each point of the rim to what now lies under it, in space and in the picture alike.
+        { double round=0; for (int j=0;j<C;++j) round+=len(ring(0,j+1).p-ring(0,j).p); std::vector<double> cost(std::size_t((n+1)*(C+1)),1e300); const auto at=[&](int i, int j) -> double& { return cost[std::size_t(i*(C+1)+j)]; }; at(0,0)=0; for (int i=0;i<=n;++i) for (int j=0;j<=C;++j) if (i || j) { const V d=point(r,loop[std::size_t(i)]).p-ring(1,j).p; const double off=(v[std::size_t(i)]-double(j)/C)*round; at(i,j)=dot(d,d)+off*off+std::min(i ? at(i-1,j) : 1e300,j ? at(i,j-1) : 1e300); }
+            band.assign(1,{n,C}); for (int i=n,j=C;i || j;) { if (!j || (i && at(i-1,j)<=at(i,j-1))) --i; else --j; band.push_back({i,j}); } std::reverse(band.begin(),band.end()); }
         // The squares below, and a band of triangles between the rim, with as many points as the hole has, and the first row.
         s.faces.clear(); s.rim.clear(); const int base=int(s.points.size()); for (int i=0;i<=n;++i) { Point o=point(r,loop[std::size_t(i)]); o.u=0; o.v=float(v[std::size_t(i)]); s.points.push_back(o); s.rim.push_back(r[std::size_t(loop[std::size_t(i)])]); }
         for (std::size_t k=1;k<band.size();++k) { const auto [i,j]=band[k-1]; if (band[k][0]>i) s.faces.push_back({base+i,s.cols+j,base+i+1}); else s.faces.push_back({base+i,s.cols+j,s.cols+j+1}); }
         for (int i=1;i+1<s.rows;++i) for (int j=0;j<C;++j) square(s,i,j); close(s,s.rows-1); s.root=float(clear)/float(s.rows-1);
     }
+    /// Lays the first rows at equal steps from the rim to row `clear`, column by column: a long square there would smear the pictures over itself.
+    template<class Lay> static void spread(Sheet& s, int clear, Lay lay) {
+        std::vector<V> way(std::size_t(clear+1)); std::vector<double> far(way.size(),0); for (int j=0;j+1<s.cols;++j) {
+            for (int i=0;i<=clear;++i) { way[std::size_t(i)]=s.points[std::size_t(i*s.cols+j)].p; if (i) far[std::size_t(i)]=far[std::size_t(i-1)]+len(way[std::size_t(i)]-way[std::size_t(i-1)]); }
+            int q=0; for (int i=1;i<clear;++i) { const double want=far.back()*i/clear; while (q+1<clear && far[std::size_t(q+1)]<want) ++q; s.points[std::size_t(i*s.cols+j)].p=lay(mix(way[std::size_t(q)],way[std::size_t(q+1)],std::clamp((want-far[std::size_t(q)])/std::max(far[std::size_t(q+1)]-far[std::size_t(q)],1e-9),0.,1.))); } }
+        for (int i=1;i<clear;++i) s.points[std::size_t(i*s.cols+s.cols-1)]=s.points[std::size_t(i*s.cols)]; }
     /// Evens out rows [from, to) of a sheet along the skin.
     template<class Lay> static void relax(Sheet& s, int from, int to, int times, Lay lay) {
         const int C=s.cols-1; const auto ring=[&](int i, int j) -> V& { return s.points[std::size_t(i*s.cols+j)].p; };
