@@ -16,6 +16,7 @@
 #include "Noise.h"
 #include "Slabs.h"
 #include "Wood.h"
+#include <string>
 #include <functional>
 #include <algorithm>
 #include <array>
@@ -34,9 +35,10 @@ struct Look {
     std::uint64_t seed=0;
     double sandSea=0;                                // the shore of a planet-wide sea of sand, metres: giant dunes, and islands of rock that stand out of them; 0: none
     bool flows=false;                                // all of its rock is the skin of set lava
-    bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, overcast=false, earth=false;
+    bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, mat=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
     double cobbles=0;                                // radius of the largest rounded stone, metres; 0: stones are broken rock
+    std::string vistas;                              // kinds of places it should have more of, "canyon,buttes" (Vistas.h)
     Wood wood;                                       // where canopy
     CrustKind crust;                                 // where icy and without air
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};
@@ -185,6 +187,15 @@ public:
         State<Exact> s;
         direct(s,d,500);
         return {warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0]};
+    }
+    /// What the maps say about a place, for whoever puts something there (Vistas.h).
+    struct Site { double warmC=0, trees=0, herbs=0, sand=0, ice=0, mountain=0; };
+    Site site(Vec direction) const {
+        std::array<Vec,kLanes> d;
+        d.fill(normalize(direction));
+        State<Exact> s;
+        direct(s,d,2000);
+        return {warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0],s.herbs[0],s.sand[0],s.ice[0],s.mountain[0]};
     }
     void fill(const Tile& tile,int n,double* height,Cover* cover) const override {
         if (n<kLanes || n>largest || n%kLanes) return;
@@ -1179,6 +1190,12 @@ private:
             Real straw=smooth(.85,.15,herbMap+mott*Real(.45)+tone*Real(.3));
             straw=most(straw,Real(.85)*smooth(12,21,temp+mott*Real(3))*smooth(.34,.04,trees+mott*Real(.10)));   // hot open country is straw most of the year
             grass=clamp01(herbMap*Real(1.2)+(mott*Real(.62)+tone*Real(.3))*(unit-herbMap*Real(.5)))*smooth(.46,.20,steep)*(unit-rocky*Real(.8));
+            // A crust of moss is no meadow: it lies where water stays and the star looks in less, in patches from tens of metres to a hand. From afar their mean.
+            if (look.mat) {
+                const Three<Real> way=look.locked ? Three<Real>{unit,zero,zero} : Three<Real>{p.n.x,zero,p.n.z}; const Real turned=clamp(dot(s.slope,way-p.n*dot(way,p.n)),Real(-.5),Real(.5));
+                const Real moist=Real(.41)+(Real(.5)-hollow)*Real(-.9)+turned*Real(.9)+smooth(9,1,above)*Real(look.sea ? .35 : 0)+mott*Real(1.25)+tone*Real(.5)+fine*Real(.20)+finest*Real(.28)+(herbMap-Real(.5))*Real(.35);
+                const Real lies=smooth(.24,.74,moist)*Real(.98)+Real(.02); const double close=ramp(120,20,step); grass*=mix(Real(.50),lies,Real(close));
+            }
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);
             Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));
