@@ -28,5 +28,9 @@ int main() {
     // The sea draws back before a crest and never behind one: a minute before it the shoals are dry, half an hour before it nothing has moved yet.
     const auto off=[&](double metres) { return s.ebb(p,jd+.013+(left-metres)/(s.speed()*std::cos(7*genesis::planet::kPi/180))/86400); };
     must(off(7000)<-3 && off(12900)>-.1 && off(20000)==0 && off(-500)==0,"the sea draws back before the crest"); must(s.ebb(genesis::planet::direction(80,40),jd)==0,"and not at the poles");
+    // The date stands still, the waves do not. Down here a second is a second; from space they go faster, and nobody who flies to meet one loses it for that.
+    {   Surge w([](int) -> const Air* { return nullptr; }); w.set(0,R,{}); const double from=w.crest(lon,jd); for (int i=0;i<600;++i) w.run(.1,2000); must(std::fabs((from-w.crest(lon,jd))*R-w.speed()*60)<1 && w.pace()==1,"a minute of the page is a minute of the wave");
+        must(Surge::paceAt(1e7)>599 && Surge::paceAt(1e9)<601,"six hundred times faster from space"); double was=1; for (double h=1e3;h<1e8;h*=1.1) { const double k=Surge::paceAt(h); must(k>=was && k<was*1.6,"and no jump on the way"); was=k; }
+        const double before=w.crest(lon,jd); w.meet(10); for (int i=0;i<99;++i) w.run(.1,1e7); must(std::fabs((before-w.crest(lon,jd))*R-w.speed()*9.9)<1,"it waits for one who comes to meet it"); w.run(.2,1e7); w.run(.1,1e7); must(w.pace()>500,"and then goes on"); }
     std::printf("speed %.1f m/s, crest %.0f..%.0f m, %d turns in 8 degrees, slopes %.2f and %.2f\n",s.speed(),pass,peak,turns,front,-back);
 }
