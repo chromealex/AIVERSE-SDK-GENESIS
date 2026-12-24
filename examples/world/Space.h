@@ -38,6 +38,7 @@ struct Body {
     double fit=0;                           // how much wider than the body its overview is; 0: as wide as its rings
     bool paired=false;                      // of the first star of two that go round each other: a, e, p, q are of its own way round the point between them, which stands at `at`; axes as of its planets
     bool round=false;                       // goes round that point and not round the star
+    bool shone=false;                       // lit by a giant beside whose star there is one more
     bool more=false;                        // of another star of the system: one more sun of its planets (Suns.h)
     bool lit=false;                         // of a black hole: its gas lights the planets that go round it (docs/film-planets.md)
     bool own=false;                         // a star with a layer of its own: Supergiant.h or Dwarf.h, not StarBody
