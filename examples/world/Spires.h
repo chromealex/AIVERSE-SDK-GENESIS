@@ -18,6 +18,22 @@ namespace gfx=aiverse::gfx;
 
 struct SpireSpec { double lat=0, lon=0; std::uint32_t seed=1; int flock=9000; float soil[3]{.3f,.2f,.13f}, sand[3]{.44f,.3f,.185f}; };
 
+/// Baked earth for the towers and for the caves under them: skin() is the height of its surface in metres, `foot` the size of a dot there.
+inline constexpr const char* kEarthGlsl=R"(
+float dice(vec3 i){ i=mod(i,289.); return fract(sin(dot(i,vec3(127.1,311.7,74.7)))*4375.8547); }
+float speck(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return mix(mix(mix(dice(i),dice(i+vec3(1,0,0)),f.x),mix(dice(i+vec3(0,1,0)),dice(i+vec3(1,1,0)),f.x),f.y),mix(mix(dice(i+vec3(0,0,1)),dice(i+vec3(1,0,1)),f.x),mix(dice(i+vec3(0,1,1)),dice(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float seen(float size,float foot){ return smoothstep(size*.6,size*.15,foot); }
+// Turned from size to size, so that the lattice of the noise never shows.
+const mat3 TURN=mat3(.36,.48,-.80,-.80,.60,.0,.48,.64,.60);
+// Height of the skin in metres.
+float skin(vec3 p,float foot){
+  float h=.12*(speck(TURN*p*vec3(1.5)+2.)-.5), k=seen(.30,foot); if(k<=0.) return h;
+  vec3 q=TURN*(TURN*p*vec3(1.,1.,.62)); float bed=p.z*2.1+2.6*speck(q*.6); h+=k*(.028*abs(fract(bed)-.5)+.085*(speck(q*3.7+7.)-.5)); k=seen(.10,foot); if(k<=0.) return h;
+  vec3 r=TURN*q; float pit=speck(r*6.3+3.)*.62+speck(TURN*r*13.)*.38; h-=k*.040*smoothstep(.56,.80,pit); h+=k*.026*(speck(TURN*r*15.)-.5); k=seen(.025,foot); if(k<=0.) return h;
+  vec3 s=TURN*(TURN*r); return h+k*(.0085*(speck(s*47.)-.5)+.0045*(speck(TURN*s*118.)-.5));
+}
+)";
+
 class Spires final : public Layer {
 public:
     using Height=std::function<double(int body, Vec direction)>;        // of the ground over the radius, m; NaN while nobody knows
@@ -37,10 +53,20 @@ public:
     int drawn() const { return int(many_[0]+many_[1]); }
     /// As if it had been dark for so many seconds more, for a picture that cannot wait.
     void skip(double seconds) { for (double t=seconds;t>0;t-=.1) flock_.step(.1f,now_-t,true); }
+    /// Where it stands on the body, its axes; how much light falls there, whether the flock takes it for dark, and the seconds since it did (for the caves under it).
+    bool stands() const { return stands_; }
+    Vec foot() const { return at_; }
+    Vec east() const { return x_; }
+    Vec north() const { return y_; }
+    Vec up() const { return z_; }
+    double light() const { return light_ ? light_(body_,z_) : 1; }
+    bool dark() const { return light()<kDark; }
+    double since() const { return flock_.time(); }
+    void since(double seconds) { flock_.clock(float(seconds)); }
     double took() const { return took_; }                       // ms of the processor for the flock, of the last frame
 
     bool init(gfx::Device& dev) override {
-        const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart+airGlsl(4)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(4)+kBlock+pagedShadowGlsl()+sunsShade("cAt.w")+kFragment, c=std::string(kBlock)+kCast;
+        const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+apart+airGlsl(4)+kBlock+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+apart+airGlsl(4)+kBlock+pagedShadowGlsl()+sunsShade("cAt.w")+kEarthGlsl+kFragment, c=std::string(kBlock)+kCast;
         gfx::ShaderDesc d; d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.label="spires"; shader_=dev.createShader(d); if (!shader_.valid()) return false;
         d.uniformSlots=1; d.textureSlots=0; d.glslVertex=c.c_str(); d.glslFragment=kCastFragment; d.label="spires, shadow"; cast_=dev.createShader(d); if (!cast_.valid()) return false;
         const std::string bv=std::string(AIVERSE_GLSL_FRAME)+kPlaceGlsl+airGlsl(1)+kBirdBlock+kBirdVertex, bf=std::string(AIVERSE_GLSL_FRAME)+airGlsl(1)+kBirdBlock+kBirdFragment;
@@ -141,18 +167,6 @@ void main(){ vec3 s=scene(a_at,a_n.w), n=a_n.xyz/127.5-1.; vec3 up=normalize(cAt
     static constexpr const char* kFragment=R"(
 in vec3 v_pos; in vec3 v_n; in vec3 v_own; in vec4 v_more; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky;
 layout(location=0) out vec4 o_color;
-float dice(vec3 i){ i=mod(i,289.); return fract(sin(dot(i,vec3(127.1,311.7,74.7)))*4375.8547); }
-float speck(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.-2.*f); return mix(mix(mix(dice(i),dice(i+vec3(1,0,0)),f.x),mix(dice(i+vec3(0,1,0)),dice(i+vec3(1,1,0)),f.x),f.y),mix(mix(dice(i+vec3(0,0,1)),dice(i+vec3(1,0,1)),f.x),mix(dice(i+vec3(0,1,1)),dice(i+vec3(1,1,1)),f.x),f.y),f.z); }
-float seen(float size,float foot){ return smoothstep(size*.6,size*.15,foot); }
-// Turned from size to size, so that the lattice of the noise never shows.
-const mat3 TURN=mat3(.36,.48,-.80,-.80,.60,.0,.48,.64,.60);
-// Height of the skin in metres.
-float skin(vec3 p,float foot){
-  float h=.12*(speck(TURN*p*vec3(1.5)+2.)-.5), k=seen(.30,foot); if(k<=0.) return h;
-  vec3 q=TURN*(TURN*p*vec3(1.,1.,.62)); float bed=p.z*2.1+2.6*speck(q*.6); h+=k*(.028*abs(fract(bed)-.5)+.085*(speck(q*3.7+7.)-.5)); k=seen(.10,foot); if(k<=0.) return h;
-  vec3 r=TURN*q; float pit=speck(r*6.3+3.)*.62+speck(TURN*r*13.)*.38; h-=k*.040*smoothstep(.56,.80,pit); h+=k*.026*(speck(TURN*r*15.)-.5); k=seen(.025,foot); if(k<=0.) return h;
-  vec3 s=TURN*(TURN*r); return h+k*(.0085*(speck(s*47.)-.5)+.0045*(speck(TURN*s*118.)-.5));
-}
 void main(){
   if(v_more.x<.33) discard;
   vec3 up=normalize(cAt.xyz*cAt.w+aEye.xyz), v=-normalize(v_pos), face=normalize(v_n); if(dot(face,v)<-.35) face=-face; float foot=length(v_pos)*cAt.w*cSoil.w, mu=dot(up,aTo.xyz), inside=v_more.w;
