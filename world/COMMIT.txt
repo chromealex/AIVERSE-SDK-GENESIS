@@ -1,5 +1,5 @@
-59f1ce1bafdbdc79df65df24d76b0f91d4333c1d
+8d651e2c2c343a3f02f6518157036c9215e3cbea
 engine a3955cf21e4e62e851ed090d7ddd21206fdf5086
-On branch claude/project-thread-1tdkth, goes into main with the next merge. own-system/model.tgz was built from 6648b23c, its sources are the same here.
-New since c407feb2: the sea of Yavin 4 (take examples/site/films/systems.json of this commit too), no holes in the ground before the camera, no pause at the ISS and Hubble, overview of the Death Star, Tatooine's canyon and storm, black holes without dots.
-Tests: scene and site tests 123/123 on this commit; full CTest 374/374 on 4384468c, src/ is the same.
+In main. own-system/model.tgz stays as it is: its sources did not change since 6648b23c.
+New since 59f1ce1b: floating islands and light from orbit of Pandora, flights to every star of a system, white dwarf of Sirius stays small, eclipse of M6-117, no white trunks in hot woods, faster after Tatooine, wall of Mann in the bench. Page and scene go together (films.js, scene.js, nest.js, dictionaries, pictures).
+Tests: scene and site tests 124/124 on this commit; full CTest 374/374 on 4384468c, src/ is the same. Shaders 277, none bad. Mars, ISS, Hubble, Pandora, its islands, Yavin 4 opened in the cloud.
