@@ -111,7 +111,7 @@ inline Site crawler() {
         r.until=2500; s.forms.push_back(std::move(r)); Stand o; o.form=int(s.forms.size())-1; s.stands.push_back(o); }
     // The small folk and what they sell.
     const auto put=[&](Mesh a, double until, std::initializer_list<std::array<double,3>> at) { Form o; o.near=std::move(a); o.until=until; const int k=int(s.forms.size()); s.forms.push_back(std::move(o)); for (const auto& q:at) s.stands.push_back({k,q[0],q[1],0,q[2],.92+.16*dice(unsigned(q[0]*13+500),unsigned(k))}); };
-    const Colour brown{.115,.07,.042,.05}; put(cloaked(1.05,brown,true,1),300,{{25.6,1.2,0},{26.9,-2.4,60},{28.6,4.1,200},{31.2,-3.2,120}}); put(cloaked(1.0,brown*1.25,true,2),300,{{25.4,3.4,-40},{29.9,1.0,170},{23.9,-4.4,20},{12.3,-9.6,-80}}); put(cloaked(.94,brown*.8,true,3),300,{{27.4,.4,20},{30.3,5.6,240},{32.6,1.6,180}});
+    const Colour ink{.017,.025,.052,.05}; put(cloaked(1.05,ink,true,1),300,{{25.6,1.2,0},{26.9,-2.4,60},{28.6,4.1,200},{31.2,-3.2,120}}); put(cloaked(1.0,ink*1.25,true,2),300,{{25.4,3.4,-40},{29.9,1.0,170},{23.9,-4.4,20},{12.3,-9.6,-80}}); put(cloaked(.94,ink*.8,true,3),300,{{27.4,.4,20},{30.3,5.6,240},{32.6,1.6,180}});
     put(crate(1.1,.8,.75,{.27,.24,.19,.2},kPaint),200,{{24.8,6.4,10},{26.2,6.9,35},{16.2,6.6,80}}); put(barrel(.32,.95,{.24,.15,.10,.3},kPaint),200,{{23.4,6.9,0},{23.9,7.6,40},{28.8,-5.2,10}}); return s;
 }
 } // namespace genesis::world::hamlet
