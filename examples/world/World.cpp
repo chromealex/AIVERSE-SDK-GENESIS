@@ -311,12 +311,19 @@ public:
     /// Several suns over one ground (Suns.h). A system that has them is about to come: shaders and maps of shadows that know of them.
     SunShade shadeMore_[Suns::kMost]{SunShade(renderer,true),SunShade(renderer,true)};
     void suns(int many) {
-        if (many=std::min(many,Suns::kMost); many<=Suns::many) return;
-        const int had=Suns::many; Suns::many=many; bool good=ground.suns(*dev) && heaven.suns(*dev);
+        if (many=std::min(many,Suns::kMost); many==Suns::many) return;
+        const int had=Suns::many; for (int i=many;i<had;++i) { dev->waitIdle(); shade.others[std::size_t(i)]=nullptr; shadeMore_[i].shutdown(*dev); } Suns::many=many; bool good=ground.suns(*dev) && heaven.suns(*dev);
         for (auto* list:{&layers,&asleep}) for (const auto& l:*list) if (!l->suns(*dev)) { good=false; pageFail((std::string(l->name())+": "+std::string(dev->lastError())).c_str()); }
         for (int i=had;i<many;++i) { shadeMore_[i].wipe=shade.wipe; if (shadeMore_[i].init(*dev,lean,0)) shade.others[std::size_t(i)]=&shadeMore_[i]; }
         if (!good) pageFail(("several suns: "+std::string(dev->lastError())).c_str()); dirty=true;
     }
+    /// As many suns as the worlds at hand have, asked every frame. Shaders for several cost every world its virtual shadows and a longer way through the air,
+    /// so whoever leaves such a system leaves them there: once they stayed for good, and all planets after it were slow.
+    void sunsAt(std::initializer_list<int> bodies) {
+        int many=0; for (const int k:bodies) if (k>=0 && k<int(space.bodies.size())) { int n=0, shone=0; const int root=space.root(k); for (int i=0;i<int(space.bodies.size());++i) if (const Body& b=space.bodies[std::size_t(i)]; (b.more || b.shone) && space.root(i)==root) { n+=b.more; shone|=b.shone; } if (n) many=std::max(many,n+shone); }
+        if (many=std::min(many,Suns::kMost); many>=Suns::many) { sunsLeft_=seconds; suns(many); } else if (seconds-sunsLeft_>3) { sunsLeft_=seconds; suns(many); }
+    }
+    double sunsLeft_=0;      // when several suns were last needed
     /// Light of a star at a distance, against that of the first.
     static double shinesAs(const Body& b, double far) { return std::pow(b.radius/far,2)*std::pow(b.starK/5772,4); }
     /// The brightest light of a night: a giant in the sky of its moon, a second sun far away. While the star is up they stand beside it (Frame::more); once it
@@ -560,7 +567,7 @@ public:
         if (!first) space.epoch=j["epoch"].toDouble(2451545);
         const auto vec=[](const Json& v) { return Vec{v[std::size_t(0)].toDouble(),v[std::size_t(1)].toDouble(),v[std::size_t(2)].toDouble()}; };
         // A moon of a giant beside whose star there is one more: the giant's own light needs a place among them too.
-        { int many=0, shone=0; for (const auto& q:j["bodies"].items()) { many+=q["more"].boolean(); shone|=q["shone"].boolean(); } if (many) suns(many+shone); }
+        { int many=0, shone=0; for (const auto& q:j["bodies"].items()) { many+=q["more"].boolean(); shone|=q["shone"].boolean(); } if (many) { suns(std::max(many+shone,Suns::many)); sunsLeft_=seconds+20; } }      // somebody is about to go there
         for (const auto& q:j["bodies"].items()) {
             Body b; b.id=q["id"].str(); b.parent=int(q["parent"].toDouble(-1)); if (b.parent>=0) b.parent+=first;
             if (q.has("host")) b.parent=int(q["host"].toDouble());      // host: a body that is there already
@@ -576,7 +583,7 @@ public:
             if (b.id=="earth") { earth=int(space.bodies.size()); if (fountains) fountains->body(earth); if (smokes) smokes->body(earth); if (traffic) traffic->body(earth); if (traces) traces->body(earth); if (fallen) fallen->body(earth); }
             if (q.has("at")) b.at=vec(q["at"]);
             if (q.has("light")) { const auto c=vec(q["light"]); b.light[0]=float(c.x); b.light[1]=float(c.y); b.light[2]=float(c.z); }
-            b.paired=q["paired"].boolean(); b.round=q["round"].boolean(); b.more=q["more"].boolean(); b.lit=q["lit"].boolean(); b.starK=q["kelvin"].toDouble(5772); b.starG=q["gravity"].toDouble(274);
+            b.paired=q["paired"].boolean(); b.round=q["round"].boolean(); b.more=q["more"].boolean(); b.shone=q["shone"].boolean(); b.lit=q["lit"].boolean(); b.starK=q["kelvin"].toDouble(5772); b.starG=q["gravity"].toDouble(274);
             if (q.has("stand")) { b.stands=true; b.stand=vec(q["stand"]); }
             if (giant && b.look==Body::Giant && q.has("detail")) {
                 GiantLook l; l.radius=b.radius; l.flat=b.flat; l.gain=q["mapGain"].toDouble(1.2); l.air=q["rim"].toDouble(.001); l.inner=b.rings[0]/b.radius; l.outer=b.rings[1]/b.radius; l.ringGain=q["ringGain"].toDouble(1); if (l.ringGain<=0) l.inner=l.outer=0;      // too thin to be seen against the planet or to shade it
@@ -1917,6 +1924,7 @@ public:
         macro.thrift(lean ? (scale_ ? 3 : 2) : 0);
 
         waved=sea && near==seaOf && altitude<200;       // the waves are laid around the eye, elsewhere they know nothing
+        sunsAt({near,hostOf(course.body()),hostOf(course.wanted())});
         ground.begin(seconds);
         // Where each new program holds the page for seconds, none is built while the eye moves if anything can stand in; and the ground one flies down to
         // is made ready while the whole planet is still looked at.
