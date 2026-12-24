@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: planets that are warm and green get [beasts like the dinosaurs](docs/alien-systems.md#звери-похожие-на-динозавров) from the same generator: long-necked giants, hunters on two legs, horned and armoured grazers, flyers on a wing of skin. Their size, legs, necks and wings follow the gravity, food and atmosphere; a heavy planet has only the low armoured ones and the flyers.
 - World viewer: an invented planet is peopled by [its own numbers](docs/alien-systems.md#виды-из-чисел-планеты), about fourteen kinds beside those made by hand. `src/Bestiary.h` takes the biomes, gravity, air and star and gives herds, giants, hunters, flyers and floaters with a place to live for each; `src/Creature.h` grows the bodies in the page, in a worker of their own. Test `world_made`.
 - Atlas: the window «Подробнее» of a creature is laid out again (a rule of the forge's cards had reached it); the words over the walk stand below, clear of Kilimanjaro.
 - World viewer: the ground no longer falls apart into squares at different heights, seen on the bed of the sea near Arica. Heights kept from a draft tile were used for whole tiles after it, and fine drafts stood beside whole tiles; edges of neighbours are now the same to the bit in any order of loading, and fine drafts give way to whole tiles all at once ([docs](docs/world-viewer.md#what-is-loaded-and-in-what-order), test `world_ground`).
