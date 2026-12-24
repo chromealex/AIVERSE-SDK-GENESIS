@@ -406,6 +406,13 @@ eye. Which seas have bergs comes from the ice of the map; their places are drawn
 
 Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, the same ice in floats and doubles).
 
+## Posed ground
+
+The request may carry `"globe"` beside `"exoplanet"`: what somebody who makes a planet up sets by hand (`GenesisSystem.posed`, [own-system.md](own-system.md)). `rise`
+multiplies the relief, `cratering` the number of craters, `volcanoes` the hot spots and shields (1 is the model's own; lava buries craters), and `soil`, `rock`,
+`sand` are linear colours in place of those of the minerals. Ice and lava keep their own colour. Without `globe` the maps are the same to the byte.
+`"exoplanet":{"cloudCover"}` sets the share of the sky under the clouds of `cloud-layer.jpg`.
+
 ## Планета из одних чисел
 
 Каменные планеты каталога не имеют своих файлов: страница строит их карты при выборе. `examples/world/worlds.json` хранит для каждой строку чисел,
