@@ -96,7 +96,8 @@ inline float marking(Pattern p, float x, float y, std::uint32_t s, float edge=0)
 
 inline Skin paintRind(const Genome& g, int size) {
     using namespace detail; const int n=std::max(size,4); Skin out{Image(n,n),Image(n,n)}; const auto N=std::size_t(n*n); const Rind& r=g.rind; const auto s=std::uint32_t(dice(g,40).next()); const bool bare=!g.wood.present && g.flesh.form!=Form::none;
-    const V base=bare ? g.flesh.skin : r.base, deep=bare ? mix(base*.30,r.deep,.35) : r.deep; const Pattern pattern=bare ? g.flesh.pattern : Pattern::plain; const float rough=float(std::clamp(r.rough,0.,1.)), moss=float(std::clamp(r.moss,0.,1.)), lichen=float(std::clamp(r.lichen,0.,1.));
+    const bool stalk=bare && g.flesh.form==Form::cap, stump=bare && g.flesh.form==Form::bracket;       // the rind is then a stalk under a cap, or the dead wood under shelves
+    const V base=stump ? r.base : stalk ? mix(g.flesh.inside,g.flesh.skin,.28) : bare ? g.flesh.skin : r.base, deep=bare && !stump ? mix(base*.30,r.deep,.35) : r.deep; const Pattern pattern=bare && !stalk && !stump ? g.flesh.pattern : Pattern::plain; const float rough=float(std::clamp(r.rough,0.,1.)), moss=float(std::clamp(r.moss,0.,1.)), lichen=float(std::clamp(r.lichen,0.,1.));
     std::vector<Grain> all(N); std::vector<float> h(N); for (int j=0;j<n;++j) for (int i=0;i<n;++i) { const auto q=std::size_t(j*n+i); all[q]=grain(r.kind,(float(i)+.5f)/float(n),1-(float(j)+.5f)/float(n),s); h[q]=all[q].h; }
     const float depth=relief(r.kind)*(.35f+1.3f*rough); const int near_=std::max(1,n/128), wide=std::max(2,n/24); const auto low=soften(h,n,near_), broad=soften(soften(h,n,wide),n,wide);
     // Moss first settles where water stays, then spreads in cushions; it has a height of its own and fills the cracks.
