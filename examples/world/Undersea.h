@@ -16,6 +16,7 @@
 //
 // Add it after the sea. Air must not be drawn under water. To light the bed by the lamp in full detail, the host draws groundSheet at the
 // full size while under(), and the normal of the ground (body axes, n*.5+.5) in groundMarks; normals(true) says that it does.
+#include "Hide.h"
 #include "Lamp.h"
 #include "Murk.h"
 #include "Sea.h"
@@ -109,7 +110,7 @@ public:
         const int slots=sea_.textures(), skin=slots, rows=slots+1, map=slots+2, blocks=5;
         const std::string optics=sea_.optics()+kBlock, light=optics+"uniform sampler2D tex"+std::to_string(skin)+";\n#define SKIN tex"+std::to_string(skin)+"\n"+Lamp::glsl(map,phone_)+kLit;
         vertex_=std::string(kPlaceGlsl)+kBlock+"uniform highp sampler2D tex"+std::to_string(rows)+";\n#define ROWS tex"+std::to_string(rows)+"\n"+kBeast;
-        beast_=light+"uniform highp sampler2D tex"+std::to_string(map+1)+";\n#define LAMP_GLOW tex"+std::to_string(map+1)+"\n"+"uniform sampler2D tex"+std::to_string(map+2)+";\n#define RELIEF tex"+std::to_string(map+2)+"\n"+kSkin; flakeV_=std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kFlakeVertex; flakeF_=light+kFlake;
+        beast_=light+"uniform highp sampler2D tex"+std::to_string(map+1)+";\n#define LAMP_GLOW tex"+std::to_string(map+1)+"\n"+"uniform sampler2D tex"+std::to_string(map+2)+";\n#define RELIEF tex"+std::to_string(map+2)+"\n#define HIDE_WET\n"+Hide::kGlsl+kSkin; flakeV_=std::string(kPlaceGlsl)+kNoiseGlsl+kBlock+kFlakeVertex; flakeF_=light+kFlake;
         const auto shader=[&](const std::string& v, const std::string& f, int textures, const char* label) {
             gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.textureSlots=textures; s.uniformSlots=blocks; s.label=label;
             const auto h=dev.createShader(s); if (!h.valid()) error_=std::string(label)+": "+std::string(dev.lastError()); return h; };
@@ -252,7 +253,7 @@ private:
     static constexpr int kRow=256, kRows=16, kRays=128;             // places of 4096 bodies; the sheet of rays
     static constexpr double kNearSea=2500;                          // from here down the models come in, one by one
     struct Model { enum State { Asked, Ready, Lost } state=Asked; LifeShape shape; gfx::BufferHandle vertices[4], indices[4]; std::uint32_t count[4]{}; gfx::TextureHandle skin, relief; float deep=0; double used=0, bytes=0; };
-    struct Block { float clip[16]; float4 unit, body, form, main, second, flow, lamp, aim, gain, misc, air, up, tint; float4 murk, litter; };
+    struct Block { float clip[16]; float4 unit, body, form, main, second, flow, lamp, aim, gain, misc, air, up, tint, hide, murk, litter; };
     Sea& sea_; bool phone_; Silt silt_; SiltPass siltPass_; Solids near_; Vec nearAt_{}; double nearAge_=1e9; bool instant_=false, normals_=false, shown_=false, close_=false, above_=false;
     SeaLife life_;
     int body_=-1, sstWidth_=0;
@@ -372,6 +373,7 @@ private:
         for (int j=0;j<=n;++j) for (int i=0;i<=n;++i) { const Vec p=middle+x*((i-n*.5)*step)+y*((j-n*.5)*step), q=planet::normalize(p)*(R+sea_.bed(p))-middle; at[j][i]={float(q.x),float(q.y),float(q.z)}; }
         for (int j=0;j<n;++j) for (int i=0;i<n;++i) { s.add(at[j][i],at[j][i+1],at[j+1][i+1],silt); s.add(at[j][i],at[j+1][i+1],at[j+1][i],silt); }
     }
+    static float4 hides(const LifeModel& k, double length) { const Hide h=Hide::sea(k.file,k.move,float(length)); return {float(h.kind),h.size,h.much,0}; }
     enum Part { Solid, Shadow, Clear };
     void draw(gfx::Device& dev, Block b, const Frame* f, int part) {
         if (rows_.empty()) return;
@@ -386,7 +388,7 @@ private:
             const Model& m=found->second; const LifeModel& k=*lot.kind; const std::size_t level=std::size_t(part==Shadow ? std::min(m.shape.levels-1,std::max(lot.level,1)) : lot.level);
             b.unit.w=float(first_[i]);
             b.body={float(m.shape.half),float(m.shape.length*k.form[0]),float(k.move),float(k.stroke)}; b.form={k.form[0],k.form[1],k.form[2],float(clear)};
-            b.main={k.main[0],k.main[1],k.main[2],k.tinted ? 1.f : 0.f}; b.second={k.second[0],k.second[1],k.second[2],m.deep};
+            b.main={k.main[0],k.main[1],k.main[2],k.tinted ? 1.f : 0.f}; b.second={k.second[0],k.second[1],k.second[2],m.deep}; b.hide=hides(k,m.shape.length*k.form[0]);
             if (part!=Shadow) { dev.setTexture(skin,m.skin); dev.setTexture(skin+3,lamp_>0 ? lantern_.sheet() : none_); dev.setTexture(skin+4,m.relief.valid() ? m.relief : none_); }
             dev.setUniforms(3,&b,sizeof(b)); dev.setVertexBuffer(m.vertices[level]); dev.setIndexBuffer(m.indices[level]);
             dev.drawIndexed(m.count[level],0,0,std::uint32_t(n));
@@ -396,9 +398,9 @@ private:
 
     // Places are metres from the eye in the body's axes, as in Sea.h.
     static constexpr const char* kBlock=R"(
-layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFlow,lLamp,lAim,lGain,lMisc,lAir,lUp,lTint,lMurk,lLitter; };
+layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFlow,lLamp,lAim,lGain,lMisc,lAir,lUp,lTint,lHide,lMurk,lLitter; };
 // unit: metres, squeezed far things, seconds, first row; body: half size, length, motion, stroke; form.w: seen through; main.w: painted here; second.w: depth of the skin's relief in half sizes;
-// second of a full picture: where the flakes stand, shape of the picture; flow.w: surge; lamp.w: its light; aim.w: dark; gain.w: rays; misc.x: a pixel at one metre, y: sight, z: normals; air: where the eye came through the surface, from the eye; w: seconds since; up.w: water over the eye; tint: what the camera gives back of each colour, one over the square of the lamp's half way
+// second of a full picture: where the flakes stand, shape of the picture; flow.w: surge; lamp.w: its light; aim.w: dark; gain.w: rays; misc.x: a pixel at one metre, y: sight, z: normals; air: where the eye came through the surface, from the eye; w: seconds since; up.w: water over the eye; tint: what the camera gives back of each colour, one over the square of the lamp's half way; hide: what covers the body, its size in metres, how strong: Hide.h
 #define RAYS 20.
 #define LAMP_SET 9.
 // a lamp at the shoulder is hooded, or the water before the glass would be all one sees
@@ -406,11 +408,11 @@ layout(std140) uniform U3 { mat4 lClip; vec4 lUnit,lBody,lForm,lMain,lSecond,lFl
 )";
     static constexpr const char* kBeast=R"(
 layout(location=0) in vec4 aA; layout(location=1) in vec4 aB; layout(location=2) in vec4 aC; layout(location=3) in vec4 aD;
-out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK; flat out float vDeep; flat out float vShare;
+out vec3 vP; out vec3 vN; out vec2 vT; out float vAo; flat out float vK; flat out float vDeep; flat out float vShare; out vec3 vRest; out vec3 vOwn; flat out vec3 vFore; flat out vec3 vUp;
 float s16(float lo,float hi){ float v=lo+hi*256.; return (v>=32768.?v-65536.:v)/32767.; } float s8(float v){ return (v>=128.?v-256.:v)/127.; }
 void main(){ int id=int(lUnit.w+.5)+gl_InstanceID; ivec2 at=ivec2((id&255)*3,id>>8); vec4 iA=texelFetch(ROWS,at,0), iB=texelFetch(ROWS,at+ivec2(1,0),0), iC=texelFetch(ROWS,at+ivec2(2,0),0);
   vShare=fract(iC.w)/.49-1.; float half_=lBody.x, L=lBody.y, m=lBody.z, A=floor(iC.w)*.01*lBody.w, ph=iB.w, time=lUnit.z, f=max(s16(aB.z,aB.w),0.); int k=int(aC.w+.5);
-  vec3 p=vec3(s16(aA.x,aA.y),s16(aA.z,aA.w),s16(aB.x,aB.y))*half_*lForm.xyz, n=normalize(vec3(s8(aC.x),s8(aC.y),s8(aC.z))/lForm.xyz), sway=vec3(0.); vT=vec2(aD.x+aD.y*256.,aD.z+aD.w*256.)/65535.; vAo=1.; float s=clamp(.5-p.x/L,0.,1.3);
+  vec3 p=vec3(s16(aA.x,aA.y),s16(aA.z,aA.w),s16(aB.x,aB.y))*half_*lForm.xyz, n=normalize(vec3(s8(aC.x),s8(aC.y),s8(aC.z))/lForm.xyz), sway=vec3(0.); vRest=p*iA.w; vOwn=n; vFore=iB.xyz; vUp=iC.xyz; vT=vec2(aD.x+aD.y*256.,aD.z+aD.w*256.)/65535.; vAo=1.; float s=clamp(.5-p.x/L,0.,1.3);
   // The body moves as its kind does. 1 fish: a wave from side to side that grows to the tail; 2 whales: up and down; 3 ray: wings; 4 jellyfish: the bell;
   // 5 turtle: flippers; 6 what stands in the current; 7 octopus; 8 legs; 9 squid. k: which part of the body, f: how far along it.
   if(m==1.){ float a=L*A*(.012+.135*s*s), w=ph-s*5.6; p.z+=a*sin(w); n.x-=n.z*(a/L)*5.6*cos(w); if(k==1){ p.z+=sign(p.z)*f*L*.03*sin(ph*.6+p.x*9.); p.y+=f*L*.02*sin(ph*.6); } }
@@ -449,17 +451,23 @@ void lit(vec3 alb,vec3 N,vec3 p,float ao,float gloss,out vec3 day,out vec3 lamp)
 vec3 seen(vec3 p,vec3 day,vec3 lamp){ float t=length(p); vec3 T=exp(-uLost.rgb*t); return (day*T+waterGlow(p/t,t,uKd.w,uUp.xyz,daylight(uA.w,uSun.w)))*lGain.rgb+lamp*T; }
 )";
     static constexpr const char* kSkin=R"(
-in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; flat in float vDeep; flat in float vShare;
+in vec3 vP; in vec3 vN; in vec2 vT; in float vAo; flat in float vK; flat in float vDeep; flat in float vShare; in vec3 vRest; in vec3 vOwn; flat in vec3 vFore; flat in vec3 vUp;
 // The height of the skin tilts the normal: scales, folds, suckers. A step of one in 255 is the grain of the picture itself and would draw contour lines on a smooth shell.
 vec3 relief(vec3 N){ if(vDeep<=0.) return N; vec2 z=1./vec2(textureSize(RELIEF,0)), g=vec2(texture(RELIEF,vT+vec2(z.x,0.)).r-texture(RELIEF,vT-vec2(z.x,0.)).r,texture(RELIEF,vT+vec2(0.,z.y)).r-texture(RELIEF,vT-vec2(0.,z.y)).r);
   g=(g-clamp(g,-.006,.006))/z*.5*vDeep; vec3 px=dFdx(vP), py=dFdy(vP), a=cross(py,N), b=cross(N,px); float d=dot(px,a); return normalize(max(abs(d),1e-12)*N-sign(d)*(dot(g,dFdx(vT))*a+dot(g,dFdy(vT))*b)); }
+// The hide under the lens, Hide.h: the place on the body at rest, the coat lies from nose to tail. Gives how much of the open water it leaves to the skin.
+float close(inout vec3 a,inout vec3 N){ float px=length(vP)*lMisc.x, much=lHide.z; int kind=int(lHide.x+.5); bool trunk=vT.y<.655; if(px>lHide.y*.40||lHide.y<=0.) return 1.; vec3 n=normalize(vOwn), t=vec3(-1.,0.,0.)+n*n.x; t=dot(t,t)<.01?normalize(cross(n,vec3(0.,0.,1.))):normalize(t);
+  vec4 h; if(kind==6){ if(!trunk||vK>0.) return 1.; much*=smoothstep(.09,.24,vT.x); h=hideFish(vec2(vT.x/lHide.y*lBody.y,vT.y*.55/lHide.y*lBody.y),px/lHide.y); }      // as many rows round the tail as round the middle: scales grow smaller to it, as they do
+  else { if(lBody.z==5.&&trunk) much*=.3;                                                          // the horn of a turtle's back is smooth, its head and flippers are not
+    Hide q=hideAt(kind,lHide.y,vRest,n,t,vec3(0.,0.,1.),px); h=vec4(q.tone,q.slope,q.open); }
+  vec3 b=cross(n,t), g=(t*h.y+b*h.z)*much, R=cross(vFore,vUp); a*=mix(1.,h.x,much); N=normalize(N-(vFore*g.x+vUp*g.y+R*g.z)); return mix(1.,h.w,much); }
 void main(){ if(abs(vShare)<.99){ float n=fract(ign()+fract(lUnit.z*37.17)); if(vShare>0.?n>=vShare:n<-vShare) discard; }      // a share of the grains: levels that change places, what only just takes shape
   // The rim of a blade of kelp: small teeth that lean to the tip, none like its neighbour. Cut only where they are wider than a pixel.
   if(vK==7.){ float t=(vT.x-.01)/.72*38., e=abs((vT.y-.677083)/.3125*2.-1.), w=fwidth(t), i=floor(t), r=fract(sin(i*12.9898+step(.833,vT.y)*4.1)*437.58), c=fract(t)-.35-.3*r; if(w<.6&&t>2.) { float rim=.925+.012*sin(t*.9), lim=mix(1.,rim+.075*(.55+.45*r)*max(0.,1.-abs(c+.10*(e-rim)/.075)*6.5),smoothstep(.6,.25,w)); if(e>lim) discard; } }
   vec4 s=texture(SKIN,vT); vec3 a=s.rgb*s.rgb; if(lMain.w>0.) a=lMain.rgb*a.r+lSecond.rgb*a.g+vec3(a.b);
   a=mix(a,vec3(dot(a,vec3(.2,.6,.2))),.75*smoothstep(0.,14.,uKd.w)*smoothstep(200.,90.,uKd.w)*smoothstep(.3,.9,1.-a.b/max(a.g,1e-4)));      // yellow in blue light is a dull olive, not a green lamp
   a.b=min(a.b,a.g*3.5+.03);                                                                       // the blue of a skin is no blue lamp either
-  vec3 N=normalize(vN), V=normalize(-vP), d, l, d2=vec3(0.), l2=vec3(0.); if(dot(N,V)<0.) N=-N; float thin=vDeep>0.?(1.-texture(RELIEF,vT).a)/.7:0.; N=relief(N); lit(a,N,vP,vAo,s.a*.45,d,l); float al=1.;
+  vec3 N=normalize(vN), V=normalize(-vP), d, l, d2=vec3(0.), l2=vec3(0.); if(dot(N,V)<0.) N=-N; float thin=vDeep>0.?(1.-texture(RELIEF,vT).a)/.7:0.; N=relief(N); float bare=1.; if(lHide.x>0.&&(vK<3.||vK==6.)) bare=close(a,N); lit(a,N,vP,vAo*bare,s.a*.45,d,l); float al=1.;
   if(thin>.02){ lit(a,-N,vP,vAo,0.,d2,l2); float through_=vK==7.?1.15:.6; d+=d2*thin*through_; l+=l2*thin*through_; }                              // fins, blades and soft bodies let light through
   float dusk=smoothstep(40.,220.,uKd.w)*smoothstep(900.,600.,uKd.w); if(dusk>0.){ vec3 up=uUp.xyz; float h=.5+.5*dot(N,up), to=dot(reflect(-V,N),up), m=.94*min(1.,s.a*1.25)*smoothstep(.14,.42,dot(a,vec3(.3,.4,.3)));
     d*=mix(1.,.22+.78*h*h,dusk);                                                                     // in the twilight light comes straight from above: a side gets a quarter of what a back gets

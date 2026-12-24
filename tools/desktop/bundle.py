@@ -1,8 +1,8 @@
 """The data of the desktop application: the published site with everything it asks the net for lying beside it (docs/desktop.md).
 
-    python3 tools/desktop/bundle.py --site GH_PAGES --shelf CITIES --earth EARTH --out DATA
+    python3 tools/desktop/bundle.py --site GH_PAGES --shelf CITIES --earth EARTH --scene SCENE --out DATA
 
---site and --shelf are checkouts of the branches gh-pages and cities, --earth holds relief.bin and towns.bin (relief.py, towns.py). The scene and the pages stay as they are
+--scene is the scene without the station, of the same commit as the published one (scene.sh). --site and --shelf are checkouts of the branches gh-pages and cities, --earth holds relief.bin and towns.bin (relief.py, towns.py). The scene and the pages stay as they are
 published: only addresses change, and every change is counted, so a site that has moved on stops the build instead of losing a layer in silence.
 The application answers four addresses itself, `far/heights/`, `far/town/`, `far/map/` and `far/aircraft.bin` (serve.mjs says how): from the disk, then from
 the net when there is one, and at once with "there is none" when there is not.
@@ -15,7 +15,10 @@ import re
 import shutil
 import time
 import urllib.request
+import zlib
 from pathlib import Path
+
+import without
 
 HOME = "https://chromealex.github.io/AIVERSE-SDK-GENESIS/"
 RAW = "https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/"
@@ -87,6 +90,18 @@ def own(f):
     f.write_bytes(data)
 
 
+def press(f):
+    """Files that shrink lie packed (raw deflate, `name.pressed`); the application unpacks them as it hands them out."""
+    data = f.read_bytes()
+    pack = zlib.compressobj(9, zlib.DEFLATED, -15)
+    small = pack.compress(data) + pack.flush()
+    if len(small) > .95 * len(data):
+        return 0
+    f.with_name(f.name + ".pressed").write_bytes(small)
+    f.unlink()
+    return len(data) - len(small)
+
+
 def bring(ask):
     for turn in range(5):
         try:
@@ -100,7 +115,7 @@ def bring(ask):
 
 def fonts(out):
     """The type of the page and the letters of Chinese and Japanese, from Google Fonts (all of them under the SIL Open Font License)."""
-    (out / "fonts").mkdir()
+    (out / "fonts").mkdir(exist_ok=True)      # the site has letters of its own there
     for name, weights in (("Geologica", "100..900"), ("Noto Sans SC", "300..800"), ("Noto Sans JP", "300..800")):
         word, url = name.lower().replace(" ", "-"), f"https://fonts.googleapis.com/css2?family={name.replace(' ', '+')}:wght@{weights}&display=swap"
         ask = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"})
@@ -115,12 +130,15 @@ def fonts(out):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    for name in ("site", "shelf", "earth", "out"):
+    for name in ("site", "shelf", "earth", "scene", "out"):
         ap.add_argument("--" + name, type=Path, required=True)
     a = ap.parse_args()
     out = a.out
     if out.exists():
         raise SystemExit(f"{out} is there already")
+    made, seen = ((f / "COMMIT.txt").read_text(encoding="utf-8").split()[0] for f in (a.scene, a.site / "world"))
+    if made != seen:
+        raise SystemExit(f"the scene in {a.scene} is of {made[:9]}, that of the site of {seen[:9]}: run scene.sh for it")
     lay(a.site, out, OLD)
     for part in ("cells", "net", "over", "world", "landmarks"):
         lay(a.shelf / part, out / "cities" / part)
@@ -134,10 +152,11 @@ def main():
         own(out / f)
     fonts(out)
 
-    swap(out, "site.js", (f'"cities": "{RAW}cities/"', '"cities": "cities/"', 1), (f'"peaks": "{RAW}cities/peaks/"', '"peaks": "peaks/"', 1))
+    swap(out, "site.js", (f'"cities": "{RAW}cities/"', '"cities": "cities/"', 1), (f'"peaks": "{RAW}cities/peaks/"', '"peaks": "peaks/"', 1),
+         (f'"relief": "{RAW}relief/"', '"relief": ""', 1))      # the application unpacks finer heights itself
     text = (out / "site.js").read_text(encoding="utf-8")
     text, n = re.subn(r'"models": "https://[^"]+"', '"models": ""', text)
-    text, m = re.subn(r'"past": "https://[^"]+"', '"past": "bygone/"', text)
+    text, m = re.subn(r'"past": (?:"https://[^"]+"|false)', '"past": "bygone/"', text)
     if (n, m) != (1, 1) or "https://raw." in text:
         raise SystemExit("site.js still asks the net for data")
     (out / "site.js").write_text(text, encoding="utf-8")
@@ -147,11 +166,16 @@ def main():
             lay(a.shelf / "models" / part, out / part / "models")
     swap(out, "world/world.js",
          ("['https://s3.amazonaws.com/elevation-tiles-prod/', 'https://elevation-tiles-prod.s3.us-east-1.amazonaws.com/']", "[HERE + '../far/heights/', HERE + '../far/heights/']", 1),
-         (f"'{RAW}aircraft/aircraft.bin'", "HERE + '../far/aircraft.bin'", 1),
-         ("far = /^https:/.test(url)", "far = /^https?:/.test(url)", 1))      # the map of the towns comes from the application, over http
+         (f"'{RAW}aircraft/aircraft.bin'", "HERE + '../far/aircraft.bin'", 1))
+    for f in ("engine.js", "engine.wasm"):
+        (out / "world" / f).unlink()
+        shutil.copyfile(a.scene / f, out / "world" / f)
+    for f in ("engine.wasm.br", "ground.wasm.br"):      # they are packed once, by press()
+        (out / "world" / f).unlink()
+    swap(out, "world/world.js", ("BROTLI = PACKED && ", "BROTLI = false && ", 1))
+    swap(out, "index.html", ("if(light)try{new DecompressionStream('brotli');br='.br';}catch(_){}", "", 1), ("GENESIS_PACKED?['engine.wasm.br','ground.wasm.br']:[]", "GENESIS_PACKED?[]:[]", 1))
     swap(out, "world/ground-worker.js",
          ("const STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/'", "const STORE = new URL('../far/map/', self.location.href).href", 1),
-         ("raw = await png(got[0])", "raw = got[0].length === 196608 ? got[0] : await png(got[0])", 1),      # the application unpacks its heights itself (Shelf.h)
          ("async function mapTile(theme, z, x, y, only, turn = 1) {", TOWN + "async function mapped(theme, z, x, y, only, turn = 1) {", 1))
     swap(out, "scene.js", ("canvas.after(credit);", "canvas.after(credit);" + MADE, 1))
     swap(out, "explore.js", ("link=()=>{const u=new URL(location.href),", f"link=()=>{{const u=new URL('{HOME}'),", 1))      # the link is for others: they have no application
@@ -165,6 +189,10 @@ def main():
     page = (out / "toi-715b" / "index.html").read_text(encoding="utf-8")
     page = re.sub(r"https://fonts\.googleapis\.com/css2\?family=Geologica[^\"']*", "../fonts/geologica.css", page)
     (out / "toi-715b" / "index.html").write_text(page, encoding="utf-8")
+    without.remove(out)
+    loose = [f for f in out.rglob("*") if f.is_file() and out / "far" not in f.parents and f.suffix in (".js", ".json", ".css", ".html", ".csv", ".svg", ".glb", ".wasm", ".bin")]
+    with cf.ThreadPoolExecutor() as pool:
+        print("packed away", round(sum(pool.map(press, loose)) / 1e6), "MB")
     files = [f for f in out.rglob("*") if f.is_file()]
     print(len(files), "files,", round(sum(f.stat().st_size for f in files) / 1e6), "MB")
 

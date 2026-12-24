@@ -6,6 +6,7 @@
 // WRECK="titanic 0" in the environment, from examples/places: the eye stands where its part 0 is looked at from, LAT to HEADING count for
 // nothing; FOV, ROLL: of the camera, radians; NEAR=.2: that much of the way to it; ROUND=20: degrees around it from there; THIN=1: Sea::thin(); BOUNCE=0: without the light from surface to surface.
 // SWIM=1.2 with FLY: the eye swims there that fast, LOW=.6 metres over the bed, RATE=25 frames a second, STOP=6 seconds, then TURN=160 degrees; FILM=folder, EVERY=2: pictures of the way.
+// SHOW="manta 3 1 .6 .2 .1": one body before the eye.
 //   genesis_undersea_check --find MAPS LAT LON FROM TO      places near by with a bed so deep; ROCK=.3: rocky ones, WIDE=20: degrees around
 #include "CloudAir.h"
 #include "Vents.h"
@@ -146,7 +147,9 @@ int main(int argc, char** argv) {
     gw::Stones stones(phone ? gw::StonesQuality::phone() : gw::StonesQuality{}); gw::Undersea under(sea,phone); gw::Vents vents(sea,under,phone);
     const int fly=std::getenv("FLY") ? std::atoi(std::getenv("FLY")) : 0;
     if (const char* m=std::getenv("MURK")) { gw::Murk k; std::istringstream(m)>>k.sight>>k.silt>>k.algae>>k.peat; under.murk(k); }      // MURK=".8 .9 .1 .1": sight in metres, silt, algae, peat
-    sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); vents.instant(true); vents.set(3); under.guests=[&](const gw::Frame& now, const gw::SeaLife::Put& put) { vents.life(now,put); }; if (const char* t=std::getenv("THIN")) sea.thin(std::atof(t));
+    sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); vents.instant(true); vents.set(3); under.guests=[&](const gw::Frame& now, const gw::SeaLife::Put& put) { vents.life(now,put);
+        if (const char* t=std::getenv("SHOW")) {          // SHOW="manta 3 1 .6 .2 .1": the model, how it moves, size, metres to its middle, how far along it and up it one looks: one body side on before the eye
+            std::istringstream in(t); static gw::LifeModel one; double size=1, off=1, along=0, high=0; in>>one.file>>one.move>>size>>off>>along>>high; const Vec up=gp::normalize(now.eye), e=gp::normalize(gp::cross(Vec{0,1,0},up)), n=gp::cross(up,e), look=(n*std::cos(heading)+e*std::sin(heading))*std::cos(pitch)+up*std::sin(pitch), side=gp::normalize(gp::cross(look,up)); put(one,look*off-side*along-up*high,side,up,size,1,1); } }; if (const char* t=std::getenv("THIN")) sea.thin(std::atof(t));
     if (earth) under.life().earth(); else { const auto t=read(std::string(argv[2])+"/sea.txt"); under.life().computed({reinterpret_cast<const char*>(t.data()),t.size()}); }
     std::vector<std::function<void()>> later;           // in a flight the files and the bed come between the frames, as they do on a page
     // After the picture: width, height and bytes of NAME.r.webp, if there are any.
