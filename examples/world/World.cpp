@@ -974,7 +974,7 @@ public:
     /// Floes and bergs from above are ground; under the water it is the bed.
     double solidAt(int body, Vec dir) const {
         const double R=space.bodies[std::size_t(body)].radius; const bool sea=extra[std::size_t(body)].sea; double h=0;
-        if (!ground.height(body,dir,R,h,nullptr,R+dive.height()+.2)) h=dive.bed();
+        if (!ground.lie(body,dir,R,h,R+dive.height()+.2)) h=dive.bed();
         if (sea && !sunken(body,dir)) h=undersea ? Dive::shore(h) : std::max(h,0.0);
         if (sea && !dive.air()) return h;
         return std::max(h,iceTop(body,dir));
@@ -985,7 +985,7 @@ public:
         if (dive.on()) return true;
         const int i=pose_.body; if (i<0 || course.flying() || later.on || fall.on() || aged>=0 || !extra[std::size_t(i)].globe) return false;
         const double R=space.bodies[std::size_t(i)].radius, r=length(pose_.eye); const Vec up=pose_.eye*(1/r), to=pose_.look.z*-1; double bed=0;
-        if (r-R>ceiling(i)*1.5 || !ground.height(i,up,R,bed,nullptr,r)) return false;
+        if (r-R>ceiling(i)*1.5 || !ground.lie(i,up,R,bed,r)) return false;
         const Vec east=std::fabs(up.y)>.999999 ? Vec{0,0,1} : normalize(cross(Vec{0,1,0},up)), north=cross(up,east), level=cross(up,pose_.look.x);
         later.on=false; after_={}; if (foot.on()) { renew(true); foot.leave(); }
         const bool wet=extra[std::size_t(i)].sea && !sunken(i,up);
@@ -1150,7 +1150,7 @@ public:
     void stand() { if (foot.on()) hold(); }
     void stride(double dt) {
         const int b=foot.body(); const double R=space.bodies[std::size_t(b)].radius; if (elapsed>footUntil_) foot.push(0,0,false);
-        const auto height=[&](Vec d) { double h=0; ground.height(b,d,R,h,nullptr,R+foot.height()); return h; };
+        const auto height=[&](Vec d) { double h=0; ground.lie(b,d,R,h,R+foot.height()); return h; };
         const auto away=[&](Vec d) { return craft ? craft->nearest(b,d*(R+height(d)+1),jd) : 1e9; };
         // Out of a craft's way; who already stands too near may still go away from it.
         const double now=away(foot.direction());
@@ -1374,7 +1374,7 @@ public:
         // A giant has no ground: the closer the camera wants to be, the deeper its foot goes.
         if (giant && space.bodies[std::size_t(body)].look==Body::Giant) return giant->level(body,dir)-(course.body()==body && !course.flying() && !course.free() ? giant->sunk(body,course.spot().distance) : 0);
         if (station && body==station->body()) return station->heightAt(dir);
-        if (x.globe) ground.height(body,dir,space.bodies[std::size_t(body)].radius,h,nullptr,from);
+        if (x.globe) ground.lie(body,dir,space.bodies[std::size_t(body)].radius,h,from);
         if (!x.sea || (h<0 && sunken(body,dir))) return h;
         if (surge && body==surge->body()) h=std::max(h,surge->heightAt(dir,jd));
         h=std::max(h,iceTop(body,dir));
@@ -2128,7 +2128,15 @@ public:
             if (px>30 && x.globe && int(i)!=aged) {
                 // Under water nothing is seen far; by the lamp still less, and its bed does with few tiles: each is drawn three times, and what is smaller than their step comes from Mud.h and the stones.
                 const bool under=submerged && int(i)==near, lamp=under && undersea && undersea->lit();
-                { const auto t=pulse.scope("choose"); ground.choose(f,lamp ? pixel*(lean ? 5 : 2.6) : pixel,planes,x.sea && !(sea && seaOf==int(i)),v,lamp ? std::clamp(undersea->sight(),lean ? 20. : 30.,lean ? 60. : 260.) : under ? 260 : 1e30); }
+                const auto pick=[&] { const auto t=pulse.scope("choose"); ground.choose(f,lamp ? pixel*(lean ? 5 : 2.6) : pixel,planes,x.sea && !(sea && seaOf==int(i)),v,lamp ? std::clamp(undersea->sight(),lean ? 20. : 30.,lean ? 60. : 260.) : under ? 260 : 1e30); };
+                const std::size_t asked=ground.wishes.size(); const int wanted=ground.wanted, have=ground.have; pick();
+                // Tiles that have just come or changed places may stand higher than the ground the eye was kept over. It is lifted before anybody sees
+                // that, by this picture's own eye, for all that is drawn here goes by it; from the next picture on the camera knows the ground itself.
+                for (int turn=0;turn<3 && int(i)==near && !under && !fall.on();++turn) {
+                    const double r=length(f.eye); const Vec to_=f.eye*(1/r); double h=0; if (!ground.drawn(near,to_,b.radius,h)) break;
+                    const double least=std::max(std::min(altitude,foot.on() || dive.on() ? 2. : clampd(altitude*.12,.012,60)),.008), short_=b.radius+h+least*.5-r; if (short_<=0) break;
+                    f.eye=to_*(b.radius+h+least); f.altitude=least; dirty=true; ground.wishes.resize(asked); ground.wanted=wanted; ground.have=have; v.tiles.clear(); pick();
+                }
                 if (sea && seaOf==int(i)) {      // the sea is seen no farther than its own horizon; mountains and what may hide behind them reach farther
                     const double e=length(f.eye), horizon=std::sqrt(std::max(e*e-b.radius*b.radius,0.0))*1.05+500;
                     // Over water there is always a sea: from a few metres the horizon is nearer than a deep bed, and all its tiles in the picture lie behind it.
