@@ -10,6 +10,7 @@
 #include "Core.h"
 #include "Command.h"
 #include "Gun.h"
+#include "Chasm.h"
 
 namespace genesis::world::deck {
 GENESIS_LEVEL(Ward,kWardGlsl,
@@ -41,25 +42,6 @@ GENESIS_LEVEL(Ward,kWardGlsl,
     float room(vec3 p) {
         float d=cabin(p); if (p.x>1.3f && p.x<14.f && p.y>-1.f) d=max(d,min(guards(p),stairs(p))); if (p.x>10.f && p.y>-1.f) d=max(d,min(cells(p),stairs(p))); if (p.x>38.f && p.x<45.f && p.z<-1.f) d=max(d,open_(p));
         if (p.x>58.f && p.z>-1.f) { d=max(d,.66f-line(p,vec3(67.2f,1.76f,1.3f),vec3(67.2f,-11.2f,15.f))); if (p.y<-6.f) d=max(d,press(p)); } return min(d,leaves(p)); }
-)
-
-GENESIS_LEVEL(Well,kWellGlsl,
-    float hall_(vec3 p, float a, float b) { float w=1.75f-.22f*abs(p.y-1.6f); float d=min(min(min(p.x-a,b-p.x),min(p.y,3.2f-p.y)),(w-abs(p.z))*.97f); return min(d,max(abs(every(p.x-2.f,3.f))-.14f,min(3.2f-p.y,(w-abs(p.z))*.97f)-.13f)); }
-    // The chasm: thirteen metres across, no floor to be seen, a bridge as wide as a man's arms.
-    float chasm(vec3 p) {
-        float z=abs(p.z); float ex=min(p.x-20.f,33.f-p.x); float d=min(min(ex,min(p.y+300.f,170.f-p.y)),15.f-z); float ez=abs(every(p.z,5.f)); float y=abs(every(p.y-9.5f,19.f));
-        float door=min(3.4f-z,5.f-p.y); d=min(d,max(max(ex-.55f,1.75f-ez),door)); d=min(d,max(max(ex-1.1f,y-.45f),door));
-        return min(d,block(p,19.f,34.f,-.28f,0.f,-.82f,.82f)); }
-    // The column of the tractor beam in a round shaft: a ledge around it, four boxes of switches, six more columns further off.
-    float beam(vec3 p) {
-        float x=p.x-74.f; float r=sqrt(x*x+p.z*p.z); float a=atan(p.z,x); float d=min(22.f-r,min(p.y+460.f,240.f-p.y)); float ey=abs(every(p.y-11.f,22.f));
-        float t=a*3.8197186f; float side=abs(t-floor(t+.5f))*r*.2617994f; d=min(d,max(20.9f-r,side-.7f)); d=min(d,max(20.2f-r,ey-.6f));
-        float k=a*.9549297f; k=(k-floor(k)-.5f)*1.0471976f; float cx=r*cos(k)-14.f; float cz=r*k; float c=sqrt(cx*cx+cz*cz*.9f); d=min(d,c-1.5f); d=min(d,max(c-2.1f,abs(every(p.y-3.f,11.f))-.8f));
-        d=min(d,min(r-2.5f,max(r-3.1f,p.y-3.6f))); d=min(d,max(r-3.1f,abs(p.y-6.4f)-1.f)); d=min(d,max(r-3.3f,abs(every(p.y+5.f,7.5f))-.5f));
-        d=min(d,max(r-4.55f,abs(p.y+.17f)-.17f)); float q=a*.6366198f; q=(q-floor(q+.5f))*1.5707963f*r; d=min(d,max(max(r-3.42f,abs(q)-.72f),abs(p.y-1.32f)-.52f));
-        return min(d,max(max(abs(p.z)-.72f,abs(p.y+.17f)-.17f),max(p.x-74.f,51.f-p.x))); }
-    float room(vec3 p) {
-        float d=cabin(p); if (p.x>1.3f && p.x<22.f) d=max(d,hall_(p,1.9f,21.6f)); if (p.x>19.f && p.x<34.f) d=max(d,chasm(p)); if (p.x>31.f && p.x<54.f) d=max(d,hall_(p,31.6f,55.f)); if (p.x>51.9f) d=max(d,beam(p)); return min(d,leaves(p)); }
 )
 
 GENESIS_LEVEL(Dock,kDockGlsl,
