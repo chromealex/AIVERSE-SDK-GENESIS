@@ -292,6 +292,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     const auto& s=*bodies[std::size_t(body)];
     const planet::Tile t{face,level,x,y};
     const double R=s.radius(), sea=s.sea(); const bool folded=s.folded();
+    std::fill(cover,cover+W*W,planet::Cover{});      // a surface sets only what it knows of: what the planet before had left stood on this one, as the colour of its stones
     if (folded) { s.lay(t,N,points,ups,cover); for (int k=0;k<W*W;++k) heights[k]=planet::length(points[k])-R; } else s.fill(t,N,heights,cover);
     // A lake is drawn by the ground itself: its mesh lies at the water, its texels say so by ice and grass both full, which no other ground has, and by rock where it seldom freezes (Ground.h).
     static bool lake[W*W], open[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
