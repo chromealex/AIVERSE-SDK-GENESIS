@@ -229,6 +229,9 @@ int main() {
         check(road<.05,"a road along the shore is level",road); check(lifted<=0,"no bed is lifted out of the water beside a coast road",lifted);
         double a=0, e=0; planet::Tile t; t.level=17; const Vec mid=shore.direction(16000,16000+15*metre); t.face=planet::faceOf(mid,a,e); t.x=int((a+1)*.5*(1<<17)); t.y=int((e+1)*.5*(1<<17)); std::vector<double> h(67*67); std::vector<planet::Cover> cover(67*67); c.fill(t,64,h.data(),cover.data());
         int dry=0, wet=0; for (std::size_t k=0;k<h.size();++k) { dry+=h[k]>0 && cover[k].color[1]==200; wet+=h[k]<=0; } check(dry==0 && wet>0,"no ground above the water painted as a bed under it",dry);
+        // A road at the foot of a cliff stays low: the sea beside it counts too, not only the cliff.
+        const double line=planet::latitude(shore.direction(16000,16000+10*metre)); planet::Graded low(std::make_unique<Humps>()); low.lay(shore,[&](Vec v, double& h) { h=(planet::latitude(v)-line)*111195; if (h<0) return false; h*=1.2; return true; });
+        const double foot=low.height(shore.direction(16000,16000),1); check(foot>8 && foot<20,"a road at the foot of a cliff",foot);
         // Open country: no pavements, two lanes, nobody parks; beside houses the street stays a street.
         town::Cell q=pair[0]; q.roads[0].wide=11; for (int k=0;k<12;++k) { town::House_ h; h.rings={{{1000+k*400,16300},{1200+k*400,16300},{1200+k*400,16500},{1000+k*400,16500}}}; q.houses.push_back(h); } town::country(q); check(q.roads.size()==2 && !q.roads[0].open && q.roads[1].open,"a road leaves the town",double(q.roads.size()));
         if (q.roads.size()==2) { check(town::detail::walks(q.roads[0]) && !town::detail::walks(q.roads[1]) && q.roads[1].through && q.roads[1].wide==7 && q.roads[0].wide==11,"a road in open country",q.roads[1].wide); const auto a=q.roads[0].line.back(), b=q.roads[1].line.front(); check(a.x==b.x && a.y==b.y,"its pieces meet",a.x-b.x); }
