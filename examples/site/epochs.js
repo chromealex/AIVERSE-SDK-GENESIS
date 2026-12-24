@@ -64,8 +64,20 @@ function draw() {      // everything the scene shows of the moment
 // Double and multiple stars (lives.js): every star of the system has a life of its own.
 let near_ = 0, drawn_ = 0; function shine() {
   const s = story.set(t); told = s; view.lives(s); quiet = !s; dispatchEvent(new CustomEvent('genesis:world', s ? { detail: { then: true } } : {}));
-  // What was a star a moment ago may be a ball of 24 km now, or wider than the orbit of Neptune: the camera goes to where it is seen.
-  words(); drawn_ = drawn_ || setTimeout(() => { drawn_ = 0; window.GENESIS_EXPLORE.renew(); }, 150); near_ = near_ || setTimeout(() => { near_ = 0; if (!world || !stars()) return; const x = window.GENESIS_EXPLORE, q = view.state(), R = world.radiusKm * 1000, was = shine.R || R; if (q.body !== world.id || q.flying) return; if (Math.max(R / was, was / R) > 30) { shine.R = R; x.again(world); } else if (!shine.R) shine.R = R; }, 500);
+  // What was a star a moment ago may be a ball of 24 km now, or wider than the orbit of Neptune: the camera goes to where it is seen. A star that shrinks
+  // is watched from where the camera stands, and only then come up to.
+  words(); drawn_ = drawn_ || setTimeout(() => { drawn_ = 0; window.GENESIS_EXPLORE.renew(); }, 150); near_ = near_ || setTimeout(follow, 400);
+}
+function follow() {
+  near_ = 0; if (!world || !stars()) return; const q = view.state(), R = world.radiusKm * 1000, was = shine.R || R; if (q.body !== world.id) return; if (q.flying) { if (Math.max(R / was, was / R) > 4) near_ = setTimeout(follow, 400); return; }
+  const small = was / R > 8; if (!small && R / was < 4) { shine.since = 0; return; }
+  const now = performance.now(); if (small && !(shine.since && now - shine.since > 1600)) { shine.since = shine.since || now; near_ = setTimeout(follow, 300); return; }
+  shine.since = 0; shine.R = R; window.GENESIS_EXPLORE.again(world);
+}
+// To an event of the stars one does not jump: the way there passes before the eyes.
+let way_ = 0; function glide(q) {
+  cancelAnimationFrame(way_); if (!stars() || q == null || matchMedia('(prefers-reduced-motion: reduce)').matches) { set(q); return; }
+  play(false); const a = toX(age()), b = toX(q), t0 = performance.now(), go = now => { const k = clamp((now - t0) / 2600, 0, 1), e = k * k * (3 - 2 * k); if (k >= 1) { set(q); return; } set(toT(a + (b - a) * e), true); way_ = requestAnimationFrame(go); }; way_ = requestAnimationFrame(go);
 }
 // The panel on the right takes the numbers of the moment; no detail brings today back.
 let quiet = true; function gauges(e) {
@@ -81,7 +93,7 @@ let quiet = true; function gauges(e) {
   dispatchEvent(new CustomEvent('genesis:world', { detail: d }));
 }
 function set(q, still) {
-  if (!world) return; if (q != null) { q = clamp(q, 0, END()); if (Math.abs(q - NOW()) < 1e-6) q = null; } t = q; if (!still) play(false);
+  if (!world) return; if (!still) cancelAnimationFrame(way_); if (q != null) { q = clamp(q, 0, END()); if (Math.abs(q - NOW()) < 1e-6) q = null; } t = q; if (!still) play(false);
   if (q == null) draw();      // at once: a flight that is asked for next starts from the world of today
   else if (!busy) busy = requestAnimationFrame(() => { busy = 0; draw(); }); words(); if (stars()) return; clearTimeout(set.late); set.late = setTimeout(away, 700);
 }
@@ -146,9 +158,9 @@ function shades(paint, rgb) {
 }
 input.addEventListener('input', () => { const x = input.value / 1e4, n = toX(NOW()); set(Math.abs(x - n) < .006 ? null : toT(x)); });      // today catches the knob
 input.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!d) return; e.preventDefault();
-  if (e.shiftKey) { const n = near(d); if (n) set(n.t); } else { const x = clamp(toX(age()) + d * .01, 0, 1); set(Math.abs(x - toX(NOW())) < .006 ? null : toT(x)); } });      // a step longer than the reach of today
+  if (e.shiftKey) { const n = near(d); if (n) glide(n.t); } else { const x = clamp(toX(age()) + d * .01, 0, 1); set(Math.abs(x - toX(NOW())) < .006 ? null : toT(x)); } });      // a step longer than the reach of today
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('now')) set(null); else if (b.classList.contains('step')) { const n = near(+b.dataset.step) || +b.dataset.step < 0 && before(); if (n) n.go ? n.go() : set(n.t); }
+  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('now')) set(null); else if (b.classList.contains('step')) { const n = near(+b.dataset.step) || +b.dataset.step < 0 && before(); if (n) n.go ? n.go() : glide(n.t); }
   else if (b.classList.contains('all')) overview(); });
 // The maps of other ages take seconds to open: they are asked for as soon as a hand comes near the scale.
 el.addEventListener('pointerenter', () => { if (t == null && story && !stars() && view && world) view.ready(story, base, world.id).catch(() => {}); });
@@ -170,7 +182,7 @@ el.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.classList.co
 $('.fold').addEventListener('click', () => unfold(true));
 $('.fold').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); e.stopPropagation(); unfold(true); input.focus(); });      // the scene has uses of its own for keys
 async function overview() { const x = window.GENESIS_EXPLORE; if (world.id !== 'sun') await x.go('sun'); view.go({ body: 'sun', lat: 32, lon: 0, distance: 3.2e12, tilt: 0, heading: 0, fly: !calm.matches }); }
-function play(on) { if (on === playing) return; playing = on; if (on) { if (age() >= END() - 1e-6) set(0, true); then = performance.now(); raf = raf || requestAnimationFrame(tick); } words(); }
+function play(on) { if (on) cancelAnimationFrame(way_); if (on === playing) return; playing = on; if (on) { if (age() >= END() - 1e-6) set(0, true); then = performance.now(); raf = raf || requestAnimationFrame(tick); } words(); }
 function tick(now) {      // the whole history in a minute and a half, slower beside an event
   raf = 0; if (!playing) return; const dt = Math.min(.1, (now - then) / 1000), x = toX(age()); then = now; if (el.hidden) { play(false); return; }
   const d = Math.min(...events.map(e => Math.abs(toX(e.t) - x)), 1), v = d < .004 ? .3 : 1, y = Math.min(1, x + v * dt / 60); set(toT(y), true); if (y >= 1) play(false); raf = requestAnimationFrame(tick);
@@ -184,13 +196,13 @@ async function come(w) {
   if (t != null && solar() && w.set === 'solar' && gone(w.id, t)) set(null);      // who asks for a world that is no more gets it as it is today
   await Promise.all([script('world/era.js'), script(sunny ? 'world/lives.js' : 'atlas/time.js')]); const b = where(w), next = sunny ? GenesisStarLives.story(w) : b ? await tale(b).catch(() => null) : null; if (me !== turn) return;
   if (sunny && !next) { if (t != null) set(null); el.hidden = true; return; }      // a star of another sort: nobody has worked out its life here
-  if (sunny && next === story && world) { world = w; shine.R = 0; el.hidden = false; dress(); if (t != null) draw(); else words(); return; }      // from star to star of one system the moment stays
+  if (sunny && next === story && world) { world = w; shine.R = (w.radiusKm || 0) * 1000; shine.since = 0; el.hidden = false; dress(); if (t != null) draw(); else words(); return; }      // from star to star of one system the moment stays
   if (stars()) { story.set(null); view.lives(null); t = null; }
   if (t != null && next && !sunny && w !== world) s.view.ready(next, b, w.id).catch(() => {});
   // the planet left behind keeps its age until the camera is over half way: one body at a time stands at another age
   if (t != null && world && w !== world && s.view.state().flying) { const t0 = performance.now(); while (s.view.state().flying && s.view.state().body !== w.id && performance.now() - t0 < 25000) { await new Promise(ok => setTimeout(ok, 120)); if (me !== turn) return; } }
   const same = world && (world.set === 'solar') === (w.set === 'solar') && (w.set === 'solar' || world.id === w.id), left = world; if (!same && t != null) { view.era(null, left.id); t = null; }
-  view = s.view; world = w; shine.R = 0; story = next; base = b; el.hidden = false; dress(); if (t != null) draw(); else { told = null; quiet = true; } words();
+  view = s.view; world = w; shine.R = (w.radiusKm || 0) * 1000; shine.since = 0; story = next; base = b; el.hidden = false; dress(); if (t != null) draw(); else { told = null; quiet = true; } words();
 }
 addEventListener('genesis:leave', e => { const w = e.detail && e.detail.world; if (world && w && !el.hidden) come(w).catch(x => console.warn(x)); });
 addEventListener('genesis:land', e => { if (e.detail.world !== world || el.hidden) come(e.detail.world).catch(x => console.warn(x)); else if (t != null) draw(); });
