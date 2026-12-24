@@ -78,12 +78,12 @@ function other(q, infos, epoch = 0) {
   const pit = q.star.hole, S = window.GenesisStar, k = q.star.kelvin, c = S.linear(k), w = S.balance(c), light = c.map((v, i) => v * w[i]), full = .2126 * light[0] + .7152 * light[1] + .0722 * light[2];
   const out = [{ id: q.star.id, parent: -1, radius: q.star.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [...poleOf(n), 0, 4], color: [1, 1, 1], at: to.map((v, i) => v * q.pc * PC + (q.variantOf ? n[i] * .005 * PC : 0)), kelvin: k, gravity: 274 * q.star.massSun / q.star.radiusSun ** 2, light: light.map(v => v / full) }];
   // The middle may be a black hole whose gas shines on the planets (docs/film-planets.md): hole {outer: of the gas, in GM/c2, kelvin: of its hottest ring, even: 0..1, how much is taken off the difference between the side that comes nearer and the one that goes away, leans: degrees from the gas to the orbits}.
-  if (pit) { const metre = 1476.625 * q.star.massSun; Object.assign(out[0], { radius: 2 * metre, look: 'hole', lit: true, pole: [...poleOf(n), 0, 0], fit: 12, gas: 'thin', outer: pit.outer, peak: pit.kelvin, even: pit.even || 0, crowd: pit.crowd || 0 }); delete out[0].gravity; }
+  if (pit) { const metre = 1476.625 * q.star.massSun; Object.assign(out[0], { radius: 2 * metre, look: 'hole', lit: true, pole: [...poleOf(n), 0, 0], fit: 12, gas: 'thin', outer: pit.outer, peak: pit.kelvin, even: pit.even || 0, crowd: pit.crowd || 0, spin: pit.spin }); delete out[0].gravity; }
   const aslant = pit && pit.leans ? v => { const t = pit.leans * RAD; return [v[0], v[1] * Math.cos(t) - v[2] * Math.sin(t), v[1] * Math.sin(t) + v[2] * Math.cos(t)]; } : null;
   for (const p of q.planets) {
     const g = infos[p.id], a = drawn(p.id + ' apsis') * 2 * Math.PI, days = 360 / p.days, b = { id: p.id, parent: 0, radius: g ? g.radiusKm * 1000 : p.radiusEarth * 6371e3, look: g ? 'globe' : 'point', flat: 0, gain: 1, color: g ? [1, .95, .9].map(c => c * (p.bright || .2)) : p.radiusEarth > 1.64 ? [.34, .36, .38] : [.2, .16, .13],
       ...bodyOf(p.au * AU, p.e, p.phase != null ? since(p.phase, p.days) : drawn(p.id + ' phase') * 2 * Math.PI, 2 * Math.PI / p.days, p.apsis ?? a), info: g, assumed: ['phase', 'tiltDeg', 'dayHours', 'radiusEarth'].filter(k => p[k] == null || (p.estimated || []).includes(k)) };       // in the plane of the star's equator
-    if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.surge) b.surge = p.surge;
+    if (aslant) { b.p = aslant(b.p); b.q = aslant(b.q); } if (p.surge) b.surge = p.surge; if (p.clock && pit) b.clock = { orbit: p.clock, spin: pit.spin };
     if (Array.isArray(p.color)) b.color = p.color; else if (p.color && !p.bright) b.color = linear(p.color); if (p.rings) { b.rings = [p.rings.inner * b.radius, p.rings.outer * b.radius]; b.ringPicture = p.rings.picture; }
     if (p.dayHours === 0 || p.dayHours == null && (g ? g.locked : !p.gas || p.gas.locked)) Object.assign(b, { pole: [...poleOf(n), 0, 0], faces: true });
     else b.pole = [...poleOf(lean(n, lean(to, aside, drawn(p.id + ' season') * 2 * Math.PI), (p.tiltDeg ?? (g && g.tiltDeg || 0)) * RAD)), 0, 360 / ((p.dayHours || (g ? g.dayHours || 24 : p.gas && p.gas.hours || 10)) / 24) + days];
@@ -187,7 +187,7 @@ const SLIM = {
 // of the mesh, thirty times fewer than pixels; the bent ray to the bed, the slopes, the mirror of the sky and the surf stay as they are in the engine's
 // kSurface. Left out: the walls of ice seen through the water by a walk along the ray, the light of caustics, the third texture of the foam.
 const PLAIN = {
-  vertex: ['void main(){ int r=gl_VertexID/33', 'out vec4 vBed; out vec2 vOpen;\nvoid main(){ vBed=vec4(4e3,4e3,0.,0.); vOpen=vec2(1.); int r=gl_VertexID/33', 'seaMove(q,d,dc,space,seaOpen(q,lv,rise)', 'seaMove(q,d,dc,space,open', 'm=seaMove(', 'vec2 open=seaOpen(q,lv,rise); vBed=vec4(d,b4,rise); vOpen=open; m=seaMove(', 'dc=20.;', 'dc=20., b4=4e3;', 'dc=-b.x;', 'dc=-b.x; b4=dc;'],
+  vertex: ['void main(){ int r=gl_VertexID/33', 'out vec4 vBed; out vec2 vOpen;\nvoid main(){ vBed=vec4(4e3,4e3,0.,0.); vOpen=vec2(1.); int r=gl_VertexID/33', 'm=seaMove(q,d,dc,space,open', 'vBed=vec4(d,b4,rise); vOpen=open; m=seaMove(q,d,dc,space,open', 'dc=20.;', 'dc=20., b4=4e3;', 'dc=-b.x;', 'dc=-b.x; b4=dc;'],
   below: `vec3 fromBelow(vec3 up,vec3 V,vec3 M,float dist,float rough){ vec3 d=-V, E0=daylight(uA.w,dot(up,uSun.xyz)), r=refract(d,-M,1.333), m=reflect(d,M); m-=up*max(dot(m,up)+.02,0.); vec3 l=waterGlow(normalize(m),1e3,0.,up,E0)*1.15;
   if(dot(r,r)>.5){ float ci=max(dot(d,M),0.), ct=dot(r,M), a=(1.333*ci-ct)/(1.333*ci+ct), b=(1.333*ct-ci)/(1.333*ct+ci), F=clamp(.5*(a*a+b*b),0.,1.), cs=max(dot(r,uSun.xyz),0.); l=mix((skyAt(r,up,1.)+airSun(uA.w,dot(up,uSun.xyz))*.3183*(pow(cs,60.)*4.+pow(cs,8.)*.3))*1.07,l,F); }
   return l*exp(-uLost.rgb*dist)+waterGlow(d,dist,uKd.w,up,E0); }`,
@@ -197,6 +197,8 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
   if(uMore.x>0.){ if(dist>2600.) sheet=sheetFar(uv,-V,dist,shore); else { sheet=sheetAt(uv); shore=shoreAt(uv); } none=sheet.a>5e4; if(none) sheet=vec4(0.,0.,0.,-4e3); }
   if(uLost.w<.5&&uMore.x>0.&&dist>500.){ float w=clamp(fwidth(shore)*.6,.02,dist>3e4?8.:30.); cov=mix(1.,smoothstep(w,-w,shore),smoothstep(500.,2600.,dist)); if(cov<=0.) discard; }
   float far=max(max(smoothstep(4e3,8e3,dist),1.-uMore.z),none?0.:smoothstep(.12,.35,dot(up,V))*smoothstep(80.,300.,dist)), dep=mix(vBed.x,-sheet.a,far), dc=mix(vBed.y,-sheet.a,far); vec2 open=mix(vOpen,vec2(1.),smoothstep(1e4,2e4,dist));
+  float sand=0.; vec4 run=vec4(0.); if(uLost.w<.5&&uMore.x>0.&&uMore.z>0.&&!none&&vSand>0.&&shore>-.17){ float t=groundFar(uv,-V); vec2 g=seaQ(-V*t), slip; vec4 w=seaSwash(g,mix(shore,min(-vBed.x,2.),.8),vBed.zw,open.y,t*uB.w,slip); sand=smoothstep(-.17,.03,shore)*smoothstep(0.,.3,vSand);       // the last way of a wave, up the sand and back
+    if(sand>0.) run=beach(g-slip,vBed.zw,w,t*uB.w,V,up,mu,dist); run*=smoothstep(8.5,5.,dist*dist*uB.w/max(uUp.w,.3)); if(sand>=1.){ if(run.a<=.002) discard; o=run; return; } }
   float ice=uMore.y>0.?textureLod(tex7,uv,0.).r:0., still=1.-smoothstep(0.,.35,ice), foam=0.; vec4 sl=seaSlope(q,max(dep,60.*smoothstep(20.,200.,pix)+.02),pix,open.x,foam), sf=vec4(0.);
   if(dc<14.&&dep<8.&&pix<6.){ sf=seaSurf(q,dc,dep)*open.y; float face=.12*8.98*sqrt(wNorth.w*max(dc,.02))*max(nu,.05)/pix, wide=smoothstep(1.5,4.,face);       // a front thinner than two pixels would be a dashed line
     sl.xy-=clamp(vBed.zw*sf.w,-.7,.7)*smoothstep(3.,.6,pix)*(1.-far)*wide; foam+=mix(.10*sf.z,sf.y,wide)*smoothstep(6.,1.5,pix)*(sheet.a<-3e3?1.:smoothstep(3.,1.5,-sheet.a/(max(dc,0.)+.5))); }
@@ -216,13 +218,13 @@ void main(){ vec3 vP=vPos, V=-normalize(vPos), up=normalize(uUp.xyz*(uUp.w+uA.w)
       else if(dist<150.){ vec2 z=vec2(textureSize(tex6,0)), k=u1*z-.5, f=fract(k); k=(floor(k)+.5)/z; z=1./z;       // no caustics hide the texels of the bed here
         vec4 b=mix(mix(sheetAt(k),sheetAt(k+vec2(z.x,0.)),f.x),mix(sheetAt(k+vec2(0.,z.y)),sheetAt(k+z),f.x),f.y); if(b.a<swell&&b.a>-3e3) s=b; }
       float dv=max(swell-s.a,0.), way=dv/ct; if(s.a<-3e3) nearB=0.; float dm=max(d1+swell,0.); nearB*=smoothstep(3.,1.6,dv/(dm+.4))*max(smoothstep(.02,.2,dv/(dm+.05)),smoothstep(.6,.2,dm));
-      film=mix(1.,smoothstep(0.,.03+pix*.5,dv),nearB); foam+=smoothstep(.10,.015,dv)*sf.z*.55*nearB; Lw=mix(Lw,seaBed(s.rgb,Ed)*mix(1.,.62,smoothstep(0.,.05,dv))*exp(-k*dv*1.1-(k+.02)*way)+body*(1.-exp(-(k*2.+.03)*dv)),nearB); } }
+      film=mix(1.,smoothstep(0.,.03+pix*.5,dv),nearB); foam+=smoothstep(.10,.015,dv)*sf.z*.55*nearB*(1.-smoothstep(.45,.25,dep)*smoothstep(.01,.05,seaReach(length(vBed.zw),open.y))); Lw=mix(Lw,seaBed(s.rgb,Ed)*mix(1.,.62,smoothstep(0.,.05,dv))*exp(-k*dv*1.1-(k+.02)*way)+body*(1.-exp(-(k*2.+.03)*dv)),nearB); } }
   L=Lw*(1.-fr)+(mir*fr+glit)*mix(.35,1.,film);
   float fo=min(max(foam,0.),mix(.86,1.,smoothstep(.01,.2,pix))); if(fo>.004){ vec2 p=q+wAt[6].xy*12.; float t1=texture(tex4,p/3.+sl.xy*.03).r, t2=texture(tex4,p.yx/12.+.3).r, w=t1*.62+t2*.38, c=smoothstep(.95-fo,1.25-fo*.85,w+.10)*smoothstep(0.,.12,fo); c=mix(c,fo*fo*.8*(.45+t2),smoothstep(.6,3.,pix));
     float thick=mix(.85,.62+.45*w*w+.12*t1,smoothstep(.15,.03,pix)); L=mix(L,vec3(.62,.64,.65)*thick*(E*max(dot(normalize(mix(up,M,1.3)),uSun.xyz)*.72+.28,0.)*sh+skyE)/3.14159,c*.94); }
   L=mix(L,vec3(.62,.68,.72)*Ed/3.14159,ice*smoothstep(.5,4.,pix)); L+=seaLampShine(vP,M,clamp(1./var,12.,400.));
   float sag=r<5e8?(r-length(uUp.xyz*(uUp.w+r)+vStill))/max(dot(up,V),.12)*smoothstep(2e4,1e5,dist):0., t=max(dist-sag,dist*.5); vec3 hL,hT; if(uUp.w<5e3&&t<3e3) { airWalk(aEye.xyz,-V,aTo.xyz,0.,t,1,hL,hT); hL*=aOzone.w; } else airHaze(-V,t,hL,hT); L=L*hT+hL;
-  o=vec4(seaOut(L)*cov,cov); }
+  o=mix(vec4(seaOut(L)*cov,cov),run,sand); }
 `,
 };
 function plain(text) {
@@ -328,7 +330,7 @@ function ahead(gl) {
 const heatOf = k => { const S = window.GenesisStar, c = S.linear(k), w = S.balance(c), light = c.map((v, i) => v * w[i]), full = .2126 * light[0] + .7152 * light[1] + .0722 * light[2]; return light.map(v => v / full); };
 function pit(q, epoch) {
   const ra = q.ra * RAD, dec = q.dec * RAD, s = q.star, out = [{ id: q.id, parent: -1, radius: 2 * 1476.625 * q.massSun, look: 'hole', flat: 0, gain: 1, pole: q.pole, color: [.3, .3, .3], at: [Math.cos(dec) * Math.cos(ra), Math.cos(dec) * Math.sin(ra), Math.sin(dec)].map(v => v * q.pc * PC),
-    fit: { thin: 12, hot: 5 }[q.gas] || 4.5, gas: q.gas, watts: q.watts || 0, outer: q.outer || 0, crowd: q.crowd || 0, ...(q.quasar ? { quasar: q.quasar } : {}) }];
+    fit: { thin: 12, hot: 5 }[q.gas] || 4.5, gas: q.gas, spin: q.spin, watts: q.watts || 0, outer: q.outer || 0, crowd: q.crowd || 0, ...(q.quasar ? { quasar: q.quasar } : {}) }];
   if (s) out.push({ id: s.id, parent: 0, radius: s.radiusSun * 695700e3, look: 'star', flat: 0, gain: 1, pole: [q.pole[0], q.pole[1], 0, s.days < 40 ? 0 : 4], faces: s.days < 40, color: [1, 1, 1], kelvin: s.kelvin, gravity: 274 * s.massSun / s.radiusSun ** 2, light: heatOf(s.kelvin),
     a: s.au * AU, e: s.e, m: (s.phase + 360 / s.days * (epoch - 2451545)) % 360 * RAD, n: 2 * Math.PI / s.days, p: s.p, q: s.q });
   return out;
@@ -1160,15 +1162,17 @@ async function mount(canvas, o) {
     unseen(on) { M._world_unseen(on ? 1 : 0); return this; },
     /// Nebulae as a bare eye would have them there, nearly grey; without it, as on photographs with a long exposure.
     bare(on) { M._world_nebula_eyes(on ? 1 : 0); return this; },
-    /// Into the black hole in view (Fall.h): fall() lets go, hang() holds on the engine, gaze() gives the head back to the camera. Keys W and S, the wheel and the left stick push down and up.
+    /// Into the black hole in view (Fall.h): fall() goes down to the edge, stands there 17 s and falls, or lets go at once if it hangs; plunge() falls without a stop, hang() stays at the edge, gaze() gives the head back to the camera. Keys W and S, the wheel and the left stick push down and up.
     fall(what = 0) { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'hole' && !!M._world_fall(i, what); },
-    hang() { return this.fall(1); }, gazeFree() { return this.fall(2); },
-    /// null, or: mode 'fall' | 'hang' | 'brake', r in GM/c2 (the horizon is 2), v of c outwards against free fall, own and earth: seconds passed for the traveller and on the Earth
-    /// (stands still inside), pace: seconds of the Earth in one of his (0 inside), far and rate: the Earth's clock as a telescope shows it, sinking: on the way down to the edge, zoom of the lens,
+    hang() { return this.fall(1); }, plunge() { return this.fall(5); }, gazeFree() { return this.fall(2); },
+    /// Inside the horizon: false (as it is) draws the sky closing into a point, true shows what the formulas give.
+    knownInside(yes) { return this.fall(yes ? 4 : 3); },
+    /// null, or: mode 'fall' | 'hang' | 'brake', r in GM/c2 (the horizon is rim, 2 without spin), spin 0..1, drag: radians a second of the Earth that space turns there, v of c outwards against free fall, own and earth: seconds passed for the traveller and on the Earth
+    /// (stands still inside), pace: seconds of the Earth in one of his (0 inside), far and rate: the Earth's clock as a telescope shows it, sinking: on the way down to the edge, zoom of the lens, running: false on the way in, which is shown quicker, tempo times, height: m to the horizon by a ruler, wait: s until it falls by itself or null, tour: it will fall by itself in the end,
     /// tempo (seconds of the traveller in one of ours), felt m/s2, tide 1/s2, left s to the centre or null, dark 0..1, where a person and a craft are torn (r), metres in one r.
     get falling() {
-      const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 18); if (!s[0]) return null;
-      return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], earth: s[14], pace: s[15], sinking: !!s[16], zoom: s[17], inside: s[1] <= 2 };
+      const p = M._world_falling() >> 3, s = M.HEAPF64.subarray(p, p + 25); if (!s[0]) return null;
+      return { mode: ['', 'fall', 'hang', 'brake'][s[0]], r: s[1], v: s[2], own: s[3], far: s[4], rate: s[5], tempo: s[6], felt: s[7], tide: s[8], left: s[9] < 0 ? null : s[9], dark: s[10], person: s[11], craft: s[12], metres: s[13], earth: s[14], pace: s[15], sinking: !!s[16], zoom: s[17], running: !!s[18], height: s[19], wait: s[20] < 0 ? null : s[20], tour: !!s[21], spin: s[22], rim: s[23], drag: s[24], inside: s[1] <= s[23] };
     },
     /// Inside an icy moon (docs/inside.md): to a stop there, one movement: 'out' | 'water' (in the crack) | 'ice' (its lower side) | 'bed'. False where there is no way in.
     inside(stop = 'bed', body) { return !!M._world_inside(names.indexOf(body || this.state().body), ['out', 'water', 'ice', 'bed'].indexOf(stop)); },
@@ -1328,18 +1332,20 @@ async function mount(canvas, o) {
     async cosmos(on = true) {
       if (!on) { this.webbed = this.cosmic = null; M._world_cosmos(0); return true; } if (this.cosmic) return true; const mine = this.cosmic = {};
       const past = [HERE + 'cosmos/web.bin', o.galaxies + 'galaxies.bin'].map(u => fetched(u)), gl = canvas.getContext('webgl2'), ready = gl.getExtension('KHR_parallel_shader_compile'); for (const p of past) p.catch(() => {});
+      // The planets are two minutes ahead: their pictures come while the film goes.
+      const later = async (what, f, most) => { const p = await pixels(HERE + f, most); if (this.cosmic === mine) heap(p.data, a => M._world_cosmos_file(what, a, 0, p.width, p.height)); };
       // Its programs go to the driver at once and side by side, before those of the common scene that still wait; the page's veil stands until they are built.
       const sent = gl.eager = [], made = M._world_cosmos(1); gl.eager = null; if (!made) { this.cosmic = null; throw new Error('history of the Universe'); }
-      try { const [relic, disc] = await Promise.all([pixels(HERE + 'cosmos/relic.webp', 2048), pixels(o.galaxy, 1536)]); if (this.cosmic !== mine) return false; for (const [i, p] of [[1, relic], [2, disc]]) heap(p.data, a => M._world_cosmos_file(i, a, 0, p.width, p.height)); }
+      try { const [relic, disc] = await Promise.all([pixels(HERE + 'cosmos/relic.webp', 2048), pixels(o.galaxy, 1536)]); for (const p of [later(3, 'cosmos/worlds.webp', o.lean ? 512 : 1024), later(4, PACKED && o.lean ? 'earth-small.webp' : 'earth-half.jpg', o.lean ? 2048 : 4096), later(5, 'cosmos/past.webp')]) p.catch(e => console.warn('world: ' + e.message)); if (this.cosmic !== mine) return false; for (const [i, p] of [[1, relic], [2, disc]]) heap(p.data, a => M._world_cosmos_file(i, a, 0, p.width, p.height)); }
       catch (e) { if (this.cosmic === mine) this.cosmos(false); throw e; }
       this.webbed = Promise.all(past).then(async ([web, near]) => {
         const b = new Uint8Array(await new Response(new Blob([web]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), g = new Uint8Array(near); if (this.cosmic !== mine) return false;
-        if (!heap(b, p => M._world_cosmos_file(0, p, b.length, 0, 0)) || !heap(g, p => M._world_cosmos_file(3, p, g.length, 0, 0))) throw new Error('cosmos: a file does not open'); return true;
+        if (!heap(b, p => M._world_cosmos_file(0, p, b.length, 0, 0)) || !heap(g, p => M._world_cosmos_file(6, p, g.length, 0, 0))) throw new Error('cosmos: a file does not open'); return true;
       }); this.webbed.catch(e => console.warn('world: ' + e.message));
       for (const t = performance.now(); this.cosmic === mine && ready && performance.now() - t < 20000 && !sent.every(p => gl.getProgramParameter(p, ready.COMPLETION_STATUS_KHR));) await new Promise(ok => setTimeout(ok, 30)); mine.stands = true; return this.cosmic === mine;
     },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
-    moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.measured, m.early, m.far, m.farGalaxy, spin]), p => M._world_cosmos_set(p)); return this; },
+    moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.measured, m.early, m.far, m.farGalaxy, spin, m.bang, m.slide, m.near, m.stars, m.sky, m.lead, m.solar, ...(m.system || [])]), (p, n) => M._world_cosmos_set(p, m.system ? 1 : 0)); return this; },
     /// The hand in it: shares of the height, zoom as a factor of the distance; nothing: back to how the film shows it.
     roam(dx, dy, zoom = 1) { dx === undefined ? M._world_cosmos_hand(0, 0, 0) : M._world_cosmos_hand(dx, dy, zoom); return this; },
     /// {across: what fits into the height, kpc in the galaxy or Mpc of today in the web, box: Mpc, sun: {x, y, strength}}
