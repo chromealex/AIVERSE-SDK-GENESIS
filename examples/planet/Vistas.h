@@ -397,6 +397,24 @@ private:
     void shape(const Vista& v, double x, double y, double step, Form& f) const {
         const double r=std::hypot(x,y), rim=r/v.reach+.05*wave(x,y,v.reach*.3,v.seed+1); f.own=ramp(.98,.74,rim);
         if (f.own<=0) return;
+        const double land=f.h; form(v,x,y,step,f);
+        // Rock breaks along its beds and joints: every bed of a wall stands a little further out or in than the one above it, and is broken in places of its own. A height
+        // over the plain has no overhangs, so the place is asked again some metres aside, as many as the bed there has moved.
+        const bool stone=v.kind==Vista::Valley || v.kind==Vista::Horn || v.kind==Vista::Gate || v.kind==Vista::Caldera; const double much=stone && step<40 ? ramp(.15,.5,f.bare) : 0;
+        if (much>0) {
+            double dx=0, dy=0, bent=1.1*wave(x,y,460,v.seed+161);
+            for (int k=0;k<2;++k) {
+                const double thick=k ? 17 : 72, wide=k ? 26 : 105, far=seen(wide,step)*(k ? 1.4 : 5.5); if (far<=0) break;
+                const double at=(f.h-v.base)/thick+bent, b=std::floor(at), t=ramp(.40,1,at-b); const auto one=[&](double bed, unsigned n) { return wave(x+bed*913,y-bed*571,wide,v.seed+163u+unsigned(k)*4u+n); };
+                dx+=far*mix(one(b,0),one(b+1,0),t); dy+=far*mix(one(b,1),one(b+1,1),t); bent=1.4*wave(x,y,90,v.seed+162);
+            }
+            const double own=f.own; f=Form{}; f.of=&v; f.x=x; f.y=y; f.own=own; f.h=land; form(v,x+dx*much,y+dy*much,step,f);
+        }
+        frame(v,x,y,f); f.h=mix(land,f.h,f.own); if (f.own<.9) f.water=-std::numeric_limits<double>::infinity();
+        if (v.kind==Vista::Bay && f.h<0) f.wood=f.meadow=-1;
+    }
+    /// The bare shape of a place over the land it stands on, f.h.
+    void form(const Vista& v, double x, double y, double step, Form& f) const {
         const double land=f.h, plain=v.plain(x,y); f.h=plain+(land-plain)*(v.kind==Vista::Buttes || v.kind==Vista::Stripes || v.kind==Vista::Hoodoos || v.kind==Vista::Dunes ? .3 : .06);      // water asks for level ground
         switch (v.kind) {
         case Vista::Towers: case Vista::Bay: towers(v,x,y,step,f); break;
@@ -414,13 +432,13 @@ private:
         case Vista::Gate: gate(v,x,y,step,f); break;
         default: break;
         }
-        // Nothing stands before the eye; trees at the sides frame the picture.
+    }
+    // Nothing stands before the eye; trees at the sides frame the picture.
+    void frame(const Vista& v, double x, double y, Form& f) const {
         if (const auto& e=v.eye;f.wood>0 && e.up<90) {
             const double tx=e.tx-e.x, ty=e.ty-e.y, l=std::hypot(tx,ty)+1, a=((x-e.x)*tx+(y-e.y)*ty)/l, b=std::fabs((y-e.y)*tx-(x-e.x)*ty)/l, open=ramp(-60,-25,a)*ramp(1000-e.up*8,500-e.up*4,a)*ramp(1.25,.85,b/(34+std::max(a,0.)*.52));
             f.wood*=1-open; f.meadow=std::max(f.meadow,open); f.bloom=std::max(f.bloom,open*.8*ramp(-.2,.4,wave(x,y,90,v.seed+2)));
         }
-        f.h=mix(land,f.h,f.own); if (f.own<.9) f.water=-std::numeric_limits<double>::infinity();
-        if (v.kind==Vista::Bay && f.h<0) f.wood=f.meadow=-1;
     }
 
     // Limestone that rain has dissolved, all but the hardest: towers on a plain, a river winding between them; or in the sea.
@@ -456,7 +474,19 @@ private:
             const double u=std::fabs(dx*b.co+dy*b.si)/b.a, w=std::fabs(dy*b.co-dx*b.si)/b.b, q=std::pow(u*u*u+w*w*w,1/3.);
             double s=(q-1)*least/std::max(q>0 ? std::sqrt((u/b.a*b.b)*(u/b.a*b.b)+w*w)/std::max(q,1e-6) : 1,.35); if (s>out) continue;      // metres from the wall, about
             s+=least*(.20*wave(x,y,least*1.3,v.seed+21)+.08*wave(x,y,least*.45,v.seed+22))+std::min(least*.10,11.)*crag(x,y,60,3,v.seed+23,step);
-            const double cap=b.tall, foot=cap*.42, lean=std::max(cap*.075,step*1.3);
+            const double foot=b.tall*.42, big=ramp(45,130,least); double cap=b.tall;
+            if (big>0) {
+                // One plateau was cut into all of these, so they stand about as high; but its beds lean, frost and floods have eaten each in its own way.
+                // Gullies run back into the walls, pieces of the edge have come down to a lower bed, and of some only a stump of the last bed is left.
+                const std::uint32_t q=hash(int(std::lround(b.x)),int(std::lround(b.y)),v.seed+34); const auto part=[&](int n) { return ((q>>(n*6))&63)/63.; };
+                const double way=6.28*part(0), bent=(dx*std::cos(way)+dy*std::sin(way))/std::max(b.a,b.b);
+                if (s<least*.5) s+=big*seen(least*.3,step)*least*(.34*ramp(.17,0,std::fabs(wave(x,y,least*1.15,v.seed+35)))+.16*ramp(.15,0,std::fabs(wave(x,y,least*.52,v.seed+36))));
+                double lower=.060*bent*(.6+part(1))+.055*wave(x,y,least*.75,v.seed+37)+.045*crag(x,y,least*.45,4,v.seed+38,step);
+                const double fallen=least*std::max(0.,.10+.34*wave(x,y,least*.9,v.seed+39)); lower-=(.11+.08*part(2))*ramp(-fallen-least*.05,-fallen,s)*ramp(.02,.08,fallen/least);
+                if (part(3)<.55) { const double left=least*(.42+.22*wave(x,y,least*.7,v.seed+40)); lower-=(.13+.12*part(4))*ramp(-left-least*.06,-left,s); }
+                cap*=1+big*lower;
+            }
+            const double lean=std::max(b.tall*.075,step*1.3);
             const double up=s<-lean ? cap*(1-.02*ramp(-lean*4,-lean,s)) : s<0 ? foot+(cap*.98-foot)*ledges(-s/lean,3,v.seed+31) : foot*std::pow(std::max(0.,1-s/(foot*1.9)),1.35);
             if (up>top) { top=up; wall=ramp(lean*.6,-lean*.2,s)*ramp(-lean*2.2,-lean*.9,s); skirt=s>0 ? ramp(foot*1.9,0,s) : 0; }
         }
@@ -475,8 +505,13 @@ private:
             const double a=std::fabs(wave(x,y,3600,v.seed+43)+.35*wave(x,y,1300,v.seed+44)), b=std::fabs(wave(x,y,1500,v.seed+45));
             t=std::min(t,std::min(a*3.1+d/(v.wide*3.4)+.05,b*2.6+d/(v.wide*1.7)+.12));
         }
+        // The edge itself: floods have bitten into it, and the land behind it is worn into low swells and steps, not planed.
+        const double edge=dead ? 0 : ramp(.62,.95,t)*ramp(2.6,1.2,t); if (edge>0) t-=edge*(.24*ramp(.16,0,std::fabs(wave(x,y,1250,v.seed+50)))*seen(200,step)+.11*ramp(.16,0,std::fabs(wave(x,y,430,v.seed+51)))*seen(70,step));
+        const double worn=dead ? 0 : ramp(.80,1.02,t)*(26*wave(x,y,2100,v.seed+52)+15*wave(x,y,640,v.seed+53)*seen(640,step)+15*crag(x,y,260,4,v.seed+54,step)-18*ramp(1.5,1.0,t)*std::max(0.,wave(x,y,900,v.seed+56)))
+            // Farther back stumps of a bed that once lay over all of it.
+            +(dead ? 0 : v.tall*ramp(1.35,1.9,t)*(.10*ramp(.10,.22,wave(x,y,2700,v.seed+57)+.10*crag(x,y,520,3,v.seed+58,step))+.06*ramp(.16,.26,wave(x,y,1500,v.seed+59))));
         t=std::clamp(t,0.,1.); const double drop=v.tall*(1-(dead ? std::pow(ramp(-.25,1,t),.8)+.022*crag(x,y,170,4,v.seed+49,step)*ramp(0,.15,t)*ramp(1,.7,t) : loops ? mix(std::pow(t,.8),ledges(t,3,v.seed+46),.6) : ledges(t,7,v.seed+46)));
-        const double land=f.h; f.h=land-drop;
+        const double land=f.h; f.h=land-drop+worn;
         // On top the beds lie bare, in low steps.
         f.strata=dead ? 0 : 1; f.bare=dead ? 0 : loops ? .75 : mix(.55,.35,ramp(.9,1,t)); f.wood=t>=1 ? .10*ramp(.1,.6,wave(x,y,420,v.seed+47)) : t<.06 ? .5 : .04; f.meadow=t<.08 ? .8 : .22;
         if (t>=1) f.h+=(loops ? 7 : 4)*wave(x,y,240,v.seed+48)*seen(240,step);

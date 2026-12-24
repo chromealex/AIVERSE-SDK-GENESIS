@@ -53,7 +53,7 @@ int main(int argc, char** argv) {
     const double rad=genesis::planet::kPi/180, R=7008100, bed=env("BED",.5), lat=arg(11,7)*rad, jd=2461398.25; const bool phone=std::getenv("PHONE");
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
     gw::CloudAir air; gw::AirModel am; am.ozone=false; am.rayleighPermille=1144; am.miePermille=953; am.rayleighHeightM=6251; am.mieHeightM=937; gw::Air sheets; sheets.sheets=&air; sheets.airy=true;
-    gw::Surge surge([&](int) { return &sheets; },phone); surge.set(3,R,{});
+    gw::Surge surge([&](int) { return &sheets; },phone); surge.set(3,R,{}); surge.run(arg(10,20),1);
     // Where the crest is so many metres off: it runs to the west, the eye looks east.
     double lon=.7; for (int i=0;i<4;++i) lon+=(surge.before(genesis::planet::direction(lat/rad,lon/rad),jd)-arg(2,5000))/(R*std::cos(lat));
     const Vec up=genesis::planet::direction(lat/rad,lon/rad), east=genesis::planet::normalize(genesis::planet::cross(Vec{0,1,0},up)), north=genesis::planet::cross(up,east);
@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
 
     dev->beginFrame(f.width,f.height);
     if (!sea.init(*dev) || !surge.init(*dev)) { std::fprintf(stderr,"%s%s\n",sea.error().c_str(),surge.error().c_str()); return 1; }
-    air.init(*dev); air.set(am,R); air.shallow(true);
+    air.init(*dev); air.set(am,R); air.shallow(true); air.wave(-surge.before(up,jd));
     const std::string body=std::string(gw::kPlaceGlsl)+kBack+gw::kLensGlsl+gw::CloudAir::glsl(0), lit=body+"layout(location=0) out vec4 o;\n"+kBackMain, bare="#define SHEET\n"+body+"layout(location=0) out vec4 o; layout(location=1) out vec4 b;\n"+kBackMain;
     const auto pipe=[&](const std::string& s, bool sheet) {
         gfx::ShaderDesc d; d.glslVertex=gw::kFullScreen; d.glslFragment=s.c_str(); d.textureSlots=3; d.uniformSlots=3; d.label="bed"; gfx::PipelineDesc p; p.shader=dev->createShader(d); p.indexType=gfx::IndexType::None; p.cull=gfx::CullMode::None;
