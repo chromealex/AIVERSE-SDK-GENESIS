@@ -295,7 +295,7 @@ private:
             to=k.pack->texture(dev,"traffic");
         }
         if (!to.valid()) { gfx::TextureDesc t; t.width=w; t.height=h; t.mipmaps=true; t.data=p.data(); t.label="traffic"; to=dev.createTexture(t); }
-        k.name.clear(); k.rgba={}; k.pack.reset(); return to.valid() ? 1 : -1;
+        k.name.clear(); drain(k.rgba); k.pack.reset(); return to.valid() ? 1 : -1;
     }
     void leave(gfx::Device& dev) { if (work_.first.valid()) dev.destroyTexture(work_.first); work_={}; dressing_=-1; making_=false; }
     /// The colour and the finish of a thing, both or none.
