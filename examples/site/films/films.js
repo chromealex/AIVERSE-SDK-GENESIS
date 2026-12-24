@@ -116,18 +116,18 @@ window.GenesisFilms = async o => {
     if (k === 'moons') { const q = moonrise(v); if (q) v.go(q); }
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
   }
-  // Where a moon of Arrakis stands a third of the way up a dark sky, the fuller of the two first. The light is the true one: moving the star would leave the moons their old phase.
+  // Where a moon of Arrakis stands low in a dark sky, in the middle of the picture, clear of the panels, the fuller of the two first. The light is the true one: moving the star would leave the moons their old phase.
   function moonrise(v) {
     const raw = v.view, sun = raw && raw.facing && raw.facing('film-arrakis', 'film-canopus'); if (!sun) return null;
     const R = Math.PI / 180, lat = 10, high = (q, lon) => Math.asin(Math.sin(lat * R) * Math.sin(q.lat * R) + Math.cos(lat * R) * Math.cos(q.lat * R) * Math.cos((q.lon - lon) * R)) / R; let best = null;
     for (const m of ['film-arrakis-moon-1', 'film-arrakis-moon-2']) {
       const q = raw.facing('film-arrakis', m); if (!q) continue; const full = (1 - Math.cos((q.lon - sun.lon) * R)) / 2;
       for (let lon = -180; lon < 180; lon += 2) {
-        const h = high(q, lon), low = high(sun, lon); if (h < 8 || low > -4) continue; const cost = Math.abs(h - 28) + Math.abs(low + 9) / 2 - 60 * full - (m.endsWith('1') ? 10 : 0);
+        const h = high(q, lon), low = high(sun, lon); if (h < 8 || low > -4) continue; const cost = Math.abs(h - 18) + Math.abs(low + 9) / 2 - 60 * full - (m.endsWith('1') ? 10 : 0);
         if (!best || cost < best.cost) best = { cost, lon, h, heading: (Math.atan2(Math.sin((q.lon - lon) * R) * Math.cos(q.lat * R), Math.cos(lat * R) * Math.sin(q.lat * R) - Math.sin(lat * R) * Math.cos(q.lat * R) * Math.cos((q.lon - lon) * R)) / R + 360) % 360 };
       }
     }
-    return best && { lat, lon: best.lon, heading: best.heading, distance: 1500, tilt: 90 + best.h * .55 };
+    return best && { lat, lon: best.lon, heading: best.heading, distance: 1500, tilt: 90 + best.h * .75 };
   }
   let late = null;
   addEventListener('genesis:land', e => { at = e.detail; buttons(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
