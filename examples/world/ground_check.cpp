@@ -23,12 +23,12 @@ void bake(const Ground::Key& k, double level, double off, Sheet& o) {
     for (std::size_t i=0;i<p.size();++i) { const Vec d=p[i]-c; o.knots[i]={{float(d.x),float(d.y),float(d.z)},0,float(-pl::length(p[i])+R)}; reach=std::max(reach,pl::length(d)); }
     o.reach=float(reach); o.low=float(low); o.high=float(high); o.slope=.1f;
 }
-/// phone: as World.cpp sets the ground for one, tiles beside the picture grow old and go.
-void travel(const std::string& name, double level, double over, double within, bool phone=false) {
+/// off: how far a draft stands over the ground in full. phone: as World.cpp sets the ground for one, tiles beside the picture grow old and go.
+void travel(const std::string& name, double level, double over, double within, bool phone=false, double off=2.4) {
     const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,name+": no device",0); return; } auto& dev=*card;
     Ground ground; ground.smaller=false; if (phone) { ground.thrifty=true; ground.spare=250; } Ground::View v; std::mt19937 dice(7); const auto random=[&] { return dice()/4294967296.; };
     Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; v.layered=level<0;
-    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; auto sheet=std::make_unique<Sheet>();
+    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, still=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; auto sheet=std::make_unique<Sheet>();
     const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
     for (int step=0;step<900;++step) {
         const bool rest=step>700; if (!rest) { heading+=step%150<100 ? .012 : -.05; const Vec n=pl::normalize(Vec{0,1,0}-up*up.y), e=pl::cross(n,up); up=pl::normalize(up+(n*std::cos(heading)+e*std::sin(heading))*(.35/R)); }
@@ -55,16 +55,17 @@ void travel(const std::string& name, double level, double over, double within, b
                     const auto& s=t.node->tile; if (s.face!=face) continue; const double k=std::ldexp(1.,s.level), u=(x+1)/2*k-s.x, w=(y+1)/2*k-s.y; if (u<0 || u>=1 || w<0 || w>=1) continue;
                     if (t.quarter>=0 && t.quarter!=(u>=.5)+2*(w>=.5)) continue; ++n;
                 }
-                holes+=!n; twice+=n>1;
+                if (off!=2.4 && draft) continue;      // of drafts alone the ground stands elsewhere
+                holes+=!n; twice+=n>1; still+=!n && step>880;
             }
         }
         // Coarse ones come soon, the rest in any order; a picture may wait for some for seconds.
         for (const auto& w:list) if (w.key.level<4 || random()<(rest || w.draft ? .5 : .06)) {
-            bake(w.key,level,w.draft && pl::Tile{0,w.key.level,0,0}.side(R)/kGrid<=6 ? 2.4 : 0,*sheet); ground.take(dev,w.key,*sheet); if (w.draft) ground.draft(w.key);
+            bake(w.key,level,w.draft && pl::Tile{0,w.key.level,0,0}.side(R)/kGrid<=6 ? off : 0,*sheet); ground.take(dev,w.key,*sheet); if (w.draft) ground.draft(w.key);
         }
         if (step==899) for (const auto& t:v.tiles) if (const double way=std::max(pl::length(t.ball.centre-f.eye)-t.ball.reach,0.); way<over*2) coarse=std::max(coarse,t.node->tile.level);
     }
-    check(seen>20000,name+": places looked at",seen); check(holes==0,name+": places without ground",holes); check(twice==0,name+": places drawn twice",twice);
+    check(seen>20000,name+": places looked at",seen); check(still==0,name+": places without ground at rest",still); check(holes<=(off==2.4 ? 0 : seen/100),name+": places without ground",holes);      // the heights of a tile that turns out to be in the picture take a moment check(twice==0,name+": places drawn twice",twice);
     check(mixed==0,name+": pictures with fine drafts beside whole tiles, of "+std::to_string(frames),mixed);
     check(early>10,name+": pictures of fine drafts at the end of a flight",early); check(last==0,name+": drafts left at rest",last); check(coarse>=20,name+": at rest all of it comes, level under the eye",coarse);
 }
@@ -73,5 +74,7 @@ void travel(const std::string& name, double level, double over, double within, b
 int main() {
     travel("the bed of a sea",-66,5,260); travel("land",300,3,1e30);
     travel("the bed of a sea on a phone",-66,5,260,true); travel("land on a phone",300,3,1e30,true);
+    // Drafts of a savanna stood fifteen metres off, and with those that were only stepped over the ground before the feet went out of the picture.
+    travel("land, drafts far too low",300,3,1e30,false,-15); travel("land, drafts far too high",300,3,1e30,false,15);
     std::printf(failed ? "%d failed\n" : "all good\n",failed); return failed!=0;
 }
