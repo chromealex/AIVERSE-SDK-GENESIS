@@ -89,7 +89,7 @@ function rain(w) {
   // Rain of water takes up what the air holds: the strength of dissolved SO2 and CO2 (Seinfeld & Pandis 2016: Henry's constants 1.23 and .034 M/atm, first dissociation .013 and 4.3e-7). Clean rain on the Earth: 5.6.
   const ph = falls && falls.kind === 'h2o' && !falls.frozen ? -Math.log10(Math.sqrt((1.23 * .013 * (mix.so2 || 0) + .034 * 4.3e-7 * (mix.co2 || 0)) * w.pa / 101325 + 1e-14)) : null;
   const why = !clouds.length ? 'none' : falls.kind === 'acid' ? falls.endM ? 'acid-high' : 'acid' : falls.kind === 'h2o' ? ph !== null && ph < 5 ? (mix.so2 || 0) * 1.6e-2 > (mix.co2 || 0) * 1.5e-8 ? 'sour' : 'soda' : falls.endM ? 'virga' : falls.frozen ? 'snow' : 'water' : falls.of;
-  const one = l => ({ of: l.of, baseM: l.baseM, topM: l.topM, endM: l.endM, dropMm: l.dropMm, seeKm: l.seeKm, color: l.color, ...(l.frozen && { frozen: true }) });
+  const one = l => ({ of: l.of, baseM: Math.max(l.baseM, l.endM + 100), topM: Math.max(l.topM, l.baseM + 300), endM: l.endM, dropMm: l.dropMm, seeKm: l.seeKm, color: l.color, ...(l.frozen && { frozen: true }) });
   return { clouds, falls, precipitation: falls && one(falls), why, ph: ph === null ? null : +ph.toFixed(1) };
 }
 /// Haze of tar as on Titan: light makes it of methane where carbon dioxide and oxygen do not burn it (Trainer et al. 2006: from a tenth as much methane as carbon dioxide). The share of the light it takes, Titan's .5 at most.
