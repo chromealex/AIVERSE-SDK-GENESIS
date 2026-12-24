@@ -36,6 +36,14 @@ def main():
     assert edmunds["numbers"]["climate"] == "temperate" and 5 < edmunds["numbers"]["surfaceC"] < 30
     # The speed told on the page: a wave an hour, so many round the planet.
     # The Death Star: 160 km across, over the clouds of its giant and far below the moon; the page tells the sizes Station.h draws.
+    # Pandora: gravity, pressure and carbon dioxide of the film's guide; no beasts by the model; the giant covers the star at every noon, 18 degrees wide.
+    sys.path.insert(0, str(ROOT / "tools/world"))
+    import film_pandora
+    moon, giant = moons["film-pandora"]
+    n, told = moon["numbers"], film_pandora.follows()
+    assert n["glow"] > 0 and n["stage"] == "plants" and abs(n["gravityG"] - .8) < .01 and n["pressurePa"] == 111000 and n["make"]["env"][8] == 180000, n
+    assert told["eclipse_each_day"] and abs(told["eclipse_h"] - 2.3) < .05 and abs(told["giant_moons"] - 35) < .5 and 20 < told["tide_m"] < 30 and abs(moon["days"] * 24 - told["day_h"]) < .01, told
+    assert all(k in text for k in ("2,3 часа", "в 35 раз шире Луны", "до 25 м", "18 %"))
     station, giant = moons["film-death-star"]
     assert station["station"] and station["radiusKm"] == 80 and giant["radiusEarth"] * 6371 * 2 < station["km"] < moons["film-yavin-4"][0]["km"] / 2
     for m, p in moons.values():
