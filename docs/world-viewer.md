@@ -242,11 +242,15 @@
 ### Туман в долинах
 
 Слой `mist` (`examples/world/Mist.h`) рисует рваные низкие облака между склонами: полосы над дном долины и клочья на склонах.
-Сквозь них виден лес, через них можно пролететь. Луч идёт по квадрату 24 км вокруг глаза, где по высотам земли (64 на 64 точки)
-найдено дно долины: самое низкое место в двух километрах, сглаженное. На равнине слоя нет, там прежний ровный туман погоды.
+Сквозь них виден лес, через них можно пролететь. Высоты земли лежат в двух листах по 64 на 64 точки: 16 км и 64 км вокруг глаза. По ним
+найдено дно долины (самое низкое место в двух километрах, сглаженное) и то, как высоко вокруг поднимаются склоны. Где склонов нет, слоя
+нет: равнина чистая, там прежний ровный туман погоды. С 7 до 30 км клочья редеют, границы у слоя нет.
+
+Луч знает только голую землю. Где стоят деревья, камни и дома, слой берёт из глубины прошлой картинки (`remember()`), сдвинутой вслед за
+камерой, и кладёт перед ними только ту долю тумана, что ближе них. Одним листом на средней глубине деревья резали туман ровной чертой.
 
 Сам он появляется на заре, под низким небом во влажном климате и когда выбран туман. `view.mist(0..1)` включает его в любую погоду,
-`view.mist(null)` возвращает погоде. Выше 9 км над землёй его нет. Форма и плотность подобраны на вид, это не прогноз.
+`view.mist(null)` возвращает погоде. С 3 до 12 км над землёй он сходит на нет. Форма и плотность подобраны на вид, это не прогноз.
 
 ### Высота облаков над землёй
 
@@ -908,7 +912,7 @@ Measured heights come through the page (`archive` in `world.js`): each tile of t
 
 The way from orbit down to a place steps over every level of the ground, and most of those tiles stand in the picture for a moment or not at all. Such tiles are **drafts** (`Heights::draft`, `world_draft`): their heights come from a few wide zooms (3, 6, 8, 10 and 12) which neighbours and the next levels share. A draft that stays in the picture is asked for once more in full and replaced (`Ground::take`), so what is seen at rest is the same as without drafts.
 
-Where a coast or a mountain is measured finer than zoom 12 a draft lies metres away from a whole tile, and small tiles have short skirts. So the ground with less than six metres between texels is, in one picture, either all of drafts or all in full, never a mixture. At a new place it is of drafts, which come soon. Whole tiles that come meanwhile are made ready and wait beside them (`Node::next`), and once every draft in the picture has its own, all change places at once. From then on a fine draft only leads to finer tiles: until those are here, or it has come in full, the tile above stays (`stands` in `Ground::choose`). Drafts are shown again only where no fine ground in full lies in the picture or under the eye. And nothing may keep a number worked out from a draft for later tiles: whoever keeps one asks the survey with drafts off (`Survey::sketch`), and asks for its pieces in the same way. `Seabed` did not, and near Arica every worker that had made a draft laid its tiles 11 to 14 cm higher or lower than the others did. Checks: `world_ground` (tiles come in any order while the eye moves: no holes, no tile twice, no fine drafts beside whole tiles) and `beds()` in `planet_ground`.
+Where a coast or a mountain is measured finer than zoom 12 a draft lies metres away from a whole tile, and small tiles have short skirts. So the ground with less than six metres between texels is, in one picture, either all of drafts or all in full, never a mixture. At a new place it is of drafts, which come soon. Whole tiles that come meanwhile are made ready and wait beside them (`Node::next`), and once every draft in the picture has its own, all change places at once. From then on a fine draft only leads to finer tiles: until those are here, or it has come in full, the tile above stays (`stands` in `Ground::choose`). Drafts are shown again only where no fine ground in full lies in the picture or under the eye. And nothing may keep a number worked out from a draft for later tiles: whoever keeps one asks the survey with drafts off (`Survey::sketch`), and asks for its pieces in the same way. `Seabed` did not, and near Arica every worker that had made a draft laid its tiles 11 to 14 cm higher or lower than the others did. Checks: `world_ground` (tiles come in any order while the eye moves: no holes, no tile twice, no fine drafts beside whole tiles) and `beds()` in `planet_ground`. The tile straight under the eye counts as seen on every level even when the eye looks ahead (`feet` in `Ground::choose`): a walker stands at its height, and while it stayed a draft he stood 1.5 m too low near 47° N 8.5° E and saw a hole at his feet.
 
 Downloads wait in three turns (`turnOf` in `ground-worker.js`, `archive` in `world.js`): the ground in the picture, then what stands on it, then what is only being got ready for a turn of the head. Inside a turn the coarse zooms go first. Ground and layers have lanes of their own in the workers, so animals and stones never hold up the relief. The pieces of the open map with shores and houses (Overture) are read once for all workers as well, and tiles for the next turn of the head are asked for only when the picture misses nothing.
 

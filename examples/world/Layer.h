@@ -213,7 +213,7 @@ public:
     /// Shaders of the opaque pass so long that their first drawing holds the picture. While the planet is looked at from afar and nothing moves the
     /// scene draws each once with nothing to see: dress() sets the k-th and its pictures, false: not possible yet.
     virtual void heavy(std::vector<aiverse::gfx::PipelineHandle>&) const {}
-    /// The first system with several suns is there: shaders whose light has to know of them are made anew (Suns.h). False: broken.
+    /// A system with several suns has come, or is left: shaders whose light has to know of them are made anew (Suns.h). False: broken.
     virtual bool suns(aiverse::gfx::Device&) { return true; }
     virtual bool dress(aiverse::gfx::Device&, const Frame&, std::size_t /*k*/) { return false; }
     /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.

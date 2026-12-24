@@ -26,6 +26,7 @@ struct Clime {
     double pressurePa=0, gravity=9.80665, rainMm=0, coldC=0, hotC=0, density=1.2;     // density: of the air at the ground, kg/m3
     bool mars=false;
     bool storms=false;          // a dry world whose clouds are storms of sand: dust blows where one of them stands
+    double veil=1;              // a storm of dust against the usual one of a dry world: thinner ones leave the rocks near by in sight
     physis::WeatherAir air;     // the same for PHYSIS: drops, flakes, how fast they fall
 
     static Clime of(std::string_view id, double pressurePa, double gravity, double rainMm, double coldC, double hotC, double middleC) {
