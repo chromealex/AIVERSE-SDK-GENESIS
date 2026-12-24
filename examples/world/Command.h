@@ -49,8 +49,9 @@ inline constexpr const char* kCommandLook=R"(
 const vec3 LINE=vec3(.30,1.,.72);
 // What clad() of the walls is painted with: smooth steel, a tone for each plate, slots of light with round ends in every fourth bay. top: height of the room.
 void cladLook(inout Look m,float u,float y,float top,float px){
-  float i=floor(u/1.2), j=floor(y/1.3), x=u-(i+.5)*1.2, l=dLuck(int(i),int(j),63); m.color=vec3(.150,.156,.170)*(.80+.40*l); m.sheen=.30; m.sharp=46.;
-  if(i-4.*floor(i*.25)<.5&&abs(x)<.54){ m.color=vec3(.10,.105,.115); float c=clamp(floor(x/.32+.5),-1.,1.), v=every(y-.27*abs(c),.54), r=length(vec2(x-c*.32,max(abs(v)-.165,0.))); if(y>.35&&y<top-.35) m.shine=vec3(.86,.93,1.)*mark(r,.050,px)*3.1; } }
+  float i=floor(u/1.2), j=floor(y/1.3), x=u-(i+.5)*1.2, l=dLuck(int(i),int(j),63); m.color=vec3(.165,.168,.174)*(.72+.56*l); m.sheen=.30; m.sharp=46.; vec2 z=vec2(.6-abs(x),.65-abs(y-(j+.5)*1.3)); m.color*=1.-.55*mark(min(z.x,z.y),.018,px); m.color+=.10*mark(abs(min(z.x,z.y)-.045),.010,px)*step(.45,haze2(vec2(u,y)*5.,97));
+  if(l>.35&&y<top-.1) later(vec2(u,y),vec2(1.2,1.3),68,.7);
+  if(i-4.*floor(i*.25)<.5&&abs(x)<.54){ gMuch=0.; m.color=vec3(.10,.105,.115); float c=clamp(floor(x/.32+.5),-1.,1.), v=every(y-.27*abs(c),.54), r=length(vec2(x-c*.32,max(abs(v)-.165,0.))); if(y>.35&&y<top-.35) m.shine=vec3(.86,.93,1.)*mark(r,.050,px)*3.1; } }
 // Light of those panels, near them. u: along the wall, e: metres off it, w: from the wall into the room.
 vec3 cladLight(vec3 n,vec3 w,float u,float e,float a){ float x=every(u-.6,4.8), k=1./(1.+x*x*.7+e*e*.30); return COOL*a*k*(.30+.70*max(-dot(n,w)*.6+.4,0.))*.42; }
 float turnOf(vec3 p,out float e){ float x=p.x-20., ex=8.-abs(x), ez=8.-abs(p.z), ed=8.-(abs(x)+abs(p.z))*.7071068; e=min(ex,min(ez,ed)); return (ed<=e?(abs(x)-abs(p.z))*.7071068:ez<ex?x:p.z)+.6; }
@@ -61,7 +62,7 @@ vec3 drawn(vec2 q,float px){ vec3 c=vec3(.004,.016,.018); vec2 g=abs(vec2(every(
   vec2 k=q-vec2(-.7,-.35); float r=length(k), R=1.65; if(r<R){ float z=sqrt(R*R-r*r), t=dSize.z*.06; vec3 s=vec3(k.x,k.y*.94-z*.34,z*.94+k.y*.34)/R; float la=asin(clamp(s.y,-1.,1.)), lo=atan(s.x,s.z)+t, w=max(px/max(z,.25),.004); c+=LINE*.55*(mark(abs(every(la,.2617994)),.012,w)+mark(abs(every(lo,.2617994))*cos(la),.012,w))*(.35+.65*z/R); }
   c+=LINE*1.1*mark(abs(r-R),.022,px); vec2 h=vec2(k.x*.94+k.y*.34,(k.y*.94-k.x*.34)*3.2); float o_=length(h); c+=LINE*.5*mark(abs(o_-2.7)*.55,.014,px)*step(.5,fract(atan(h.y,h.x)*9.55)); float t=dSize.z*.05; vec2 b=vec2(cos(t),sin(t)/3.2)*2.7; b=vec2(b.x*.94-b.y*.34,b.x*.34+b.y*.94); c+=vec3(1.,.55,.2)*1.4*mark(max(abs(k.x-b.x),abs(k.y-b.y)),.07,px)*step(.4,fract(dSize.z*.7));
   if(q.x>2.7&&q.x<4.6&&q.y>-2.2&&q.y<1.1){ vec2 f=vec2((q.x-2.7)*9.,(q.y+2.2)*6.), i=floor(f); f=fract(f)-.5; c+=LINE*.7*step(.45,dLuck(int(i.x),int(i.y)+int(floor(dSize.z*.8+i.y*.37)),251))*mark(max(abs(f.x)/9.,abs(f.y)/6.),.034,px); } return c; }
-Look lookAt(vec3 p,vec3 n,float px){
+Look wallAt(vec3 p,vec3 n,float px){
   Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.2; m.sharp=50.; m.color=vec3(.13,.135,.15); if(p.x<3.2&&lift(p,n,px,m)) return m; vec3 a=abs(n); float z=abs(p.z), x=p.x-20.; bool top_=n.y>.7;
   if(p.x<12.2||(p.x>27.8&&p.x<31.3)){ float s=p.x<13.?1.9:26.7; if(top_){ m.color=vec3(.016,.017,.020); m.gloss=1.1; m.sharp=160.; return m; } if(n.y<-.7){ m.color=vec3(.07); if(p.y<3.05) m.shine=COOL*mark(abs(z-.75)-.45,.03,px)*2.0; return m; } if(a.z>.5) cladLook(m,p.x-s+1.2,p.y,3.1,px); return m; }
   if(p.x<29.){                                                            // ---- the council
@@ -80,10 +81,12 @@ Look lookAt(vec3 p,vec3 n,float px){
   if(n.y<-.7){ m.color=vec3(.05); m.sheen=0.; if(p.y<6.3) m.shine=COOL*mark(max(abs(every(p.z,5.))-1.2,abs(every(p.x-33.,4.))-.10),.02,px)*1.3; return m; }
   if(p.y>.03&&p.y<1.05&&p.x>37.5&&z<9.&&p.x<49.3){ m.color=vec3(.22); m.sheen=.6; return m; }
   return m; }
+// With the wear of years on it.
+Look lookAt(vec3 p,vec3 n,float px){ gOn=vec2(1e9); gMuch=0.; Look m=wallAt(p,n,px); finish(m,p,n,px,p.x>38.&&p.y<0.?p.y+1.5:p.y,311,.9,1.); return m; }
 vec3 lightAt(vec3 p,vec3 n,bool s){
   gKeep=0.; gLit=vec3(0.); float a=s?open(p,n):.75, x=p.x-20., z=abs(p.z); if(p.x<1.9) return liftLight(p,n);
   if(p.x<12.2||(p.x>27.8&&p.x<31.3)){ gTo=normalize(vec3(0.,3.1-p.y,(p.z>0.?.75:-.75)-p.z)); gLit=COOL*.7; vec3 w=vec3(0.,0.,-sign(p.z)); return COOL*a*a*(.34+.34*max(dot(n,gTo),0.)+.10*n.y)+cladLight(n,w,p.x-(p.x<13.?1.9:26.7)+1.2,1.9-z,a); }
-  if(p.x<29.){ vec2 o_=vec2(x,p.z); float r=length(o_), e; vec2 w=r>.05?o_/r:vec2(0.,1.); vec3 L=COOL*a*a*(.10+.04*n.y), at=vec3(20.+w.x*2.7,4.0,w.y*2.7); L+=lampAt(p,n,at,vec3(1.9,1.98,2.08),7.,s,5.); at=vec3(20.-w.x*2.7,4.0,-w.y*2.7); L+=lampAt(p,n,at,vec3(1.9,1.98,2.08),7.,s,5.)*.8;
+  if(p.x<29.){ vec2 o_=vec2(x,p.z); float r=length(o_), e; vec2 w=r>.05?o_/r:vec2(0.,1.); vec3 L=COOL*a*a*(.045+.03*n.y), at=vec3(20.+w.x*2.7,4.0,w.y*2.7); L+=lampAt(p,n,at,vec3(1.9,1.98,2.08),7.,s,5.); at=vec3(20.-w.x*2.7,4.0,-w.y*2.7); L+=lampAt(p,n,at,vec3(1.9,1.98,2.08),7.,s,5.)*.8;
     float u=turnOf(p,e); vec3 v=e==8.-abs(x)?vec3(-sign(x),0.,0.):e==8.-z?vec3(0.,0.,-sign(p.z)):normalize(vec3(-sign(x),0.,-sign(p.z))); return L+cladLight(n,v,u,e,a); }
   vec3 L=COOL*a*a*(.030+.02*n.y); L+=lampAt(p,n,vec3(56.2,3.1,clamp(p.z,-3.5,3.5)),vec3(.22,.62,.50),34.,s,4.); float c=4.*floor((p.x-33.)/4.+.5)+33.; L+=lampAt(p,n,vec3(clamp(c,33.,53.),6.1,5.*clamp(floor(p.z/5.+.5),-2.,2.)),vec3(.50,.54,.60),9.,s,5.);
   if(p.y<0.&&p.x>38.) L+=COOL*a*.10; return L+cladLight(n,vec3(0.,0.,-sign(p.z)),p.x,11.-z,a)*.7; }

@@ -42,14 +42,15 @@ inline constexpr const char* kGunLook=R"(
 const vec3 BEAM=vec3(.22,1.,.38);
 // What clad() of the walls is painted with: smooth steel, a tone for each plate, slots of light with round ends in every fourth bay. top: height of the room.
 void cladLook(inout Look m,float u,float y,float top,float px){
-  float i=floor(u/1.2), j=floor(y/1.3), x=u-(i+.5)*1.2, l=dLuck(int(i),int(j),63); m.color=vec3(.150,.156,.170)*(.80+.40*l); m.sheen=.30; m.sharp=46.;
-  if(i-4.*floor(i*.25)<.5&&abs(x)<.54){ m.color=vec3(.10,.105,.115); float c=clamp(floor(x/.32+.5),-1.,1.), v=every(y-.27*abs(c),.54), r=length(vec2(x-c*.32,max(abs(v)-.165,0.))); if(y>.35&&y<top-.35) m.shine=vec3(.86,.93,1.)*mark(r,.050,px)*3.1; } }
+  float i=floor(u/1.2), j=floor(y/1.3), x=u-(i+.5)*1.2, l=dLuck(int(i),int(j),63); m.color=vec3(.165,.168,.174)*(.72+.56*l); m.sheen=.30; m.sharp=46.; vec2 z=vec2(.6-abs(x),.65-abs(y-(j+.5)*1.3)); m.color*=1.-.55*mark(min(z.x,z.y),.018,px); m.color+=.10*mark(abs(min(z.x,z.y)-.045),.010,px)*step(.45,haze2(vec2(u,y)*5.,97));
+  if(l>.35&&y<top-.1) later(vec2(u,y),vec2(1.2,1.3),68,.7);
+  if(i-4.*floor(i*.25)<.5&&abs(x)<.54){ gMuch=0.; m.color=vec3(.10,.105,.115); float c=clamp(floor(x/.32+.5),-1.,1.), v=every(y-.27*abs(c),.54), r=length(vec2(x-c*.32,max(abs(v)-.165,0.))); if(y>.35&&y<top-.35) m.shine=vec3(.86,.93,1.)*mark(r,.050,px)*3.1; } }
 // Light of those panels, near them. u: along the wall, e: metres off it, w: from the wall into the room.
 vec3 cladLight(vec3 n,vec3 w,float u,float e,float a){ float x=every(u-.6,4.8), k=1./(1.+x*x*.7+e*e*.30); return COOL*a*k*(.30+.70*max(-dot(n,w)*.6+.4,0.))*.42; }
 float charge(){ return .80+.20*sin(dSize.z*.9)*sin(dSize.z*.37+1.); }
 // Blocks of small lamps on a desk, eight by four and a gap: each block of one colour, a few of its lamps lit. q: metres on the desk.
 vec3 lamps(vec2 q,float px,int seed){ vec2 b=q/vec2(.085,.085), i=floor(b), f=abs(b-i-.5)*.085; vec2 k=floor(i/vec2(10.,5.)), o_=i-k*vec2(10.,5.); if(o_.x>7.5||o_.y>3.5) return vec3(0.); float h=dLuck(int(i.x),int(i.y),seed), g=dLuck(int(k.x),int(k.y),seed+1), on=step(.38+.35*fract(g*7.),h)*step(.12,fract(h*9.+dSize.z*.11)); vec3 c=h>.965?vec3(1.,.10,.04):g>.78?vec3(1.,.55,.16):g>.62?vec3(.28,.95,.55):g>.52?vec3(1.,.20,.08):vec3(.70,.84,1.); return c*(.035+.85*on)*mark(max(f.x,f.y*1.35),.026,px); }
-Look lookAt(vec3 p,vec3 n,float px){
+Look wallAt(vec3 p,vec3 n,float px){
   Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.25; m.sharp=50.; m.color=vec3(.11,.115,.128); if(p.x<3.2&&lift(p,n,px,m)) return m; vec3 a=abs(n); float z=abs(p.z);
   if(p.x<13.6&&z<6.6){                                                      // ---- the post
     if(n.y>.8&&p.y<.05){ m.color=vec3(.012,.013,.016); m.gloss=1.1; m.sharp=160.; return m; } if(n.y<-.7&&p.y>3.){ m.color=vec3(.045); if(p.y<3.4) m.shine=COOL*mark(max(abs(every(p.x-3.,2.4))-.05,z-1.4),.02,px)*1.3; return m; }
@@ -67,6 +68,8 @@ Look lookAt(vec3 p,vec3 n,float px){
   if(e<.9&&e>.7&&g>1.6){ m.color=vec3(.17,.175,.19); m.sheen=.5; float s=abs(every(p.z,5.)); m.shine=COOL*mark(max(abs(t-floor(t)-.5)*6.4-.06,s-.8),.03,px)*1.1*step(.55,dLuck(int(floor(t)),int(floor(p.z/5.+.5)),273)); }
   else if(r<20.7&&r>19.7){ m.color=vec3(.21,.20,.185); m.sheen=.7; m.sharp=40.; m.shine=BEAM*.9*mark(abs(abs(every(p.z-10.,20.))-.55),.03,px)*charge()*step(r,19.95); } else if(e>1.4&&g<1.4){ float s=abs(every(t*2.,1.))*r*.131; m.shine=vec3(1.,.72,.35)*mark(max(s-.12,g-.10),.04,px)*1.6; }
   else if(l>.90) m.shine=mix(COOL,vec3(1.,.75,.4),step(.96,l))*mark(max(abs(q.x)-.25,abs(q.y)-.06),.03,px)*1.3; return m; }
+// With the wear of years on it.
+Look lookAt(vec3 p,vec3 n,float px){ gOn=vec2(1e9); gMuch=0.; Look m=wallAt(p,n,px); finish(m,p,n,px,p.x<18.?p.y:9.,311,.95,p.x<18.?1.:.45); return m; }
 vec3 lightAt(vec3 p,vec3 n,bool s){
   gKeep=0.; gLit=vec3(0.); float a=s?open(p,n):.75, z=abs(p.z); if(p.x<1.9&&z<1.6) return liftLight(p,n);
   if(p.x<13.6&&z<6.6){ vec3 L=COOL*a*a*(.05+.03*n.y); float c=clamp(2.4*floor((p.x-3.)/2.4+.5)+3.,3.,12.6); L+=lampAt(p,n,vec3(c,3.2,clamp(p.z,-1.4,1.4)),vec3(.85,.90,.98),5.,s,5.); L+=lampAt(p,n,vec3(8.2,2.1,4.*sign(p.z)),vec3(.20,.30,.22),2.,false,4.); return L+cladLight(n,vec3(0.,0.,-sign(p.z)),p.x+.4,6.4-z,a); }
