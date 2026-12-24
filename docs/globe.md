@@ -376,6 +376,19 @@ Where each of them lies is computed. The colour of a tile is that of its four pa
 measures it): what a finer mesh adds must have the mean of zero (`kMean`, `tinge()`). The lines are worked out in doubles
 on meshes finer than 0.2 m (`Ground::fill`), or a step stands beside the edge two tiles share; CTest `planet_ice` measures it.
 
+`Blades.h` sets fields of ice blades (penitentes) on a planet: rows from east to west, leaning to the noon sun, in three sizes, each in the
+hollows of the larger. Old snow lies on the crests, clear blue ice in the hollows, level beds of dust between. A planet has them when
+its numbers ask for it, `"blades": [1500, 560]`: metres from row to row and height of the largest. They stand only where the sun of noon is high,
+in fields with open ground between, and for now only on planets without a sea. In nature they grow where ice goes to vapour without melting: metres tall in the Andes
+([Claudin et al. 2015](https://doi.org/10.1103/PhysRevE.92.033015)), some 500 m on Pluto ([Moores et al. 2017](https://doi.org/10.1038/nature20779)).
+The sizes are given, not computed, and the layer does not check that the air of the planet is thin and dry enough. Check: `planet_blades`.
+
+`Vaults.h` makes vaults of rime: ice that settles out of freezing fog and closes over a hollow from both sides. It is a closed body with an underside, so
+that a camera can go under it, and round wells and clefts lead through it from the top. Numbers of `VaultNumbers`: span, rise, thickness, length, how many
+wells and clefts and how wide. `VaultShape::widest(gravityG)` is the widest span the ice bears: a parabolic vault under its own weight is pressed with ρgL²/8f at the crown,
+however thick it is, and at 0.5 MPa that is 278 m at 0.64 g. `hit()` tells a camera how far the ice is along its way. That fog builds such vaults anywhere is our invention.
+**The scene does not draw them yet**: there is the body and its mesh, no layer, no places on a planet. Check: `planet_vaults`.
+
 `Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long, and tables of up to 7 km.
 The water line follows from the weight of the ice against that of the sea, and a berg that would roll over is made lower.
 `bergAt()` says which berg a cell of the planet holds, `meshPart()` gives a cube of its mesh for a viewer that refines towards the
@@ -413,11 +426,16 @@ Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, th
 | `cone`, `caldera` | одинокий вулкан над озером, озеро в кальдере | Фудзи, Крейтер |
 | `valley`, `horn` | долина, вырезанная льдом, и острый пик | Йосемити, Маттерхорн |
 | `hoodoos`, `stripes` | каменные столбы, цветные холмы | Брайс, Чжанъе |
+| `braids` | река рукавами по гальке между лесистыми склонами | Аляска |
+| `gate` | проём между горами, в котором садится звезда | вечер в горах |
 
 - Каждое место составлено как картина: одна главная форма, меньшие рядом, вода или поляна впереди и точка, с которой это видно целиком.
 - Только для выдуманного рельефа: `Vistas::suits` отказывает Земле, телам с измеренным рельефом или цветом и телам меньше 1000 км в радиусе.
 - `"vistas": "canyon,buttes"` рядом с `seed` в числах планеты: названные виды выпадают вчетверо чаще, но земля всё равно должна им подходить.
+- У `gate` взгляд идёт на запад или восток, как садится звезда в равноденствие; в списке есть `sun: [широта, долгота]`, куда её поставить, чтобы диск стоял
+  наполовину за дальним хребтом. На планете, которая всегда повёрнута к звезде одной стороной, такие места лежат у края дня, и звезда там стоит всегда. Размер и
+  цвет диска не подбираются: они следуют из звезды и орбиты.
 - Озёра рисует грунт, как озёра Земли (`Cover::lake`); замёрзшие покрыты льдом. Вода и стены посчитаны в double, плитки сходятся.
-- Страница: `await view.vistas(id, count)` отдаёт список `{kind, tall, water, lat, lon, distance, tilt, heading}`, его можно передать в `view.go`. Сайт
+- Страница: `await view.vistas(id, count)` отдаёт список `{kind, tall, water, lat, lon, distance, tilt, heading, sun?}`, его можно передать в `view.go`. Сайт
   делает из него карточки мест, по одной на вид.
 - Проверка `planet_vistas` (CTest). Снимок без браузера: `examples/world/vistas_check.cpp`.
