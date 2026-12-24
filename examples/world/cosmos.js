@@ -158,13 +158,15 @@ function dived(s, whole = true) {
   const e = 9 + 32, C0 = [o[e], o[e + 1], o[e + 2]], R = o[e + 3], cp = Math.cos(o[5]), back = [cp * Math.cos(o[4]), cp * Math.sin(o[4]), Math.sin(o[5])], eye = [0, 1, 2].map(i => o[i] + back[i] * o[3] - C0[i]), far = Math.hypot(...eye), over = mapped(HERD, plain(s + SUN) - SUN);
   const way = toward(unit(eye), over, smooth(0, .8, k)), r = Math.exp(mix(Math.log(far), Math.log((whole ? 1.10 : 3.4) * R), k * k)); for (let i = 0; i < 3; i++) o[i] = C0[i]; o[3] = r; o[5] = Math.asin(clamp(way[2], -1, 1)); const a = Math.atan2(way[1], way[0]); o[4] = a + Math.round((o[4] - a) / 2 / Math.PI) * 2 * Math.PI; return o;
 }
+// The way out, t seconds after it begins. The distance grows by equal shares, as on the way in: 19 of the seconds of fall() are gone through at the pace that undoes its smooth(67, 86, s).
+const out = t => 121.5 - 23.5 * smooth(5, 13.5, t) - 12 * smooth(11.5, 15.5, t) - 19 * (.5 - Math.sin(Math.asin(1 - 2 * smooth(12.5, 23, t)) / 3)) - 15 * smooth(21, 25, t);
 function moment(moment_, whole) {
   const second = plain(moment_);
   const u = second - PRE, years = at(second), q = space(years), l = Math.log10(years), K = q.kelvin;
   // At the end the camera goes the same way back: out of the Solar System, past the stars, until the Galaxy stands whole, and on, until all the web of galaxies of our day is in the picture. s: the second of the way in, on which it is.
-  const s = second < LEAVE ? u : 121.5 - 23.5 * smooth(5, 13.5, second - LEAVE) - 46 * smooth(12.5, 23, second - LEAVE), kpc = fall(s, q.a);
+  const s = second < LEAVE ? u : out(second - LEAVE), kpc = fall(s, q.a);
   const dive = smooth(100, 115, s), deep = clamp((s - 100) / 15, 0, 1), near = Math.log(kpc);      // into the Galaxy; how near it is
-  return { s: moment_, years, ...q, bang: u < 0 ? second - FLASH : 99, fog: 3 * (1 - smooth(5.36, 5.68, l)), relic: smooth(600, 2500, K) ** 1.4 * smooth(5.3, 5.6, l), web: smooth(6.25, 7.4, l) * mix(1, .30, smooth(Math.log(1500), Math.log(120), near)) * (1 - smooth(85, 95, s)), galaxy: smooth(Math.log(9000), Math.log(1800), near) * (s < 116 ? 1 : 0), cloud: smooth(106.5, 110.5, u) * (1 - smooth(118.8, 122.5, u)),
+  return { s: moment_, years, ...q, bang: u < 0 ? second - FLASH : 99, fog: 3 * (1 - smooth(5.36, 5.68, l)), relic: smooth(600, 2500, K) ** 1.4 * smooth(5.3, 5.6, l), web: smooth(6.25, 7.4, l) * mix(1, .30, smooth(Math.log(1500), Math.log(120), near)) * smooth(Math.log(1500), Math.log(15000), near), galaxy: smooth(Math.log(9000), Math.log(1800), near) * (s < 116 ? 1 : 0), cloud: smooth(106.5, 110.5, u) * (1 - smooth(118.8, 122.5, u)),
     early: 1 - smooth(S - 13, S - 7, l), far: kpc / (BOX * 1e3 * q.a), farGalaxy: kpc * Math.exp(-9.2 * (deep * deep * (3 - 2 * deep))),
     slide: smooth(99, 107, s), near: 2 + 30 * Math.exp(-(s - 107) * .55) - 1.35 * smooth(115.5, 121, s), stars: smooth(101, 105, s) * (1 - smooth(114, 117, s)), sky: smooth(107, 114, s), lead: dive, solar: smooth(116.5, 121, s), system: u > 95 ? dived(moment_ - SUN, whole) : null };
 }

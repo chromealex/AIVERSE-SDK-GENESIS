@@ -642,8 +642,8 @@ uniform highp sampler2D tex0; uniform highp sampler2D tex1; out vec2 vQ; out vec
 uint mixed(uint x){ x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; return x^x>>16; }
 void main(){ int i=gl_InstanceID; ivec2 at=ivec2(i&511,i>>9); vec4 v=mix(texelFetch(tex0,at,0),texelFetch(tex1,at,0),uKey.x)*vec4(vec3(uKey.y),uKey.y);
   vec3 q=vec3(uvec3(uint(i)+1u)*G+0x80000000u)/4294967296.+(vec3(mixed(uint(i)*3u),mixed(uint(i)*3u+1u),mixed(uint(i)*3u+2u))/4294967296.-.5)/24., p=fract(q+v.xyz-uFocus.xyz+.5)-.5; float r=length(p); vec3 w=p-uView.xyz; float z=-dot(w,uBack.xyz), wide=uPass.x;
-  float den=v.w, warm=smoothstep(1.5,7.,den), px=uView.w*uPass.x*uBack.w+uView.w*(1.-uPass.x), size=wide>.5?.013:mix(.0011,.0007,warm), s=max(size,1.25*px*z), light=min(size*size/(s*s),1.);
-  float k=uShow.x*smoothstep(.5,.34,r)*smoothstep(.0,.05,z);
+  float den=v.w, warm=smoothstep(1.5,7.,den), px=uView.w*uPass.x*uBack.w+uView.w*(1.-uPass.x), shut=clamp(length(uView.xyz)/.16,.06,1.), size=(wide>.5?.013:mix(.0011,.0007,warm))*shut, s=max(size,1.25*px*z), light=min(size*size/(s*s),1.);
+  float k=uShow.x*smoothstep(.5,.34,r)*smoothstep(.0,.05,z)*(wide>.5?shut:1.);      // shut: beside the Milky Way the knots are drawn no larger than galaxies, far ones, not blots before the lens
   vec3 c=mix(mix(vec3(.10,.17,.42),vec3(.46,.34,.80),smoothstep(-1.,3.5,den)),vec3(1.,.66,.36),warm)*(wide>.5?.012+.03*smoothstep(0.,5.,den):.16+.75*smoothstep(-1.,6.,den))*pow(light,.8);
   c*=k; if(max(c.r,c.b)<.0006 || z<.002) { gl_Position=vec4(0.,0.,-2.,1.); vQ=vec2(0.); vC=c; return; }
   vQ=(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.)*2.; vC=c; gl_Position=seat(w+(uRight.xyz*vQ.x+uUp.xyz*vQ.y)*s); }
