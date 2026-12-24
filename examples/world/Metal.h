@@ -23,6 +23,6 @@ vec4 fixture(vec2 q,vec2 size,float px,int seed){
       else if(kind==2){ float f=fract((z.x+z.y*.55)/(m/6.)); o_.x+=f<.55?-.7:.9; o_.z=max(o_.z,.2+.6*smoothstep(.5,.9,f)); }
       else { vec2 g=abs(abs(z)-half_*vec2(.52,.60))-m*vec2(.05,.03); o_.w=max(g.x,g.y)<0.?.22:-.04; o_.z=max(o_.z,.45*exp(-max(max(g.x,g.y),0.)/(m*.02))*step(0.,max(g.x,g.y))); } } }
   else { vec2 n=vec2(4.,3.), k2=(z/size+.5)*n, c2=floor(k2), z2=(k2-c2-.5)*size/n, e2=size/n*(.20+.28*mLuck(int(c2.x)+int(c.x)*7,int(c2.y)+int(c.y)*5,seed+9))-abs(z2); float w=min(e2.x,e2.y), hi=mLuck(int(c2.x)+int(c.x)*7,int(c2.y)+int(c.y)*5,seed+11); if(abs(w)<m*.014+px*.4) o_.xy=(e2.x<e2.y?vec2(sign(z2.x),0.):vec2(0.,sign(z2.y)))*-.9; o_.w=w>0.?(hi-.4)*.35:0.; o_.z=w<0.?.38*exp(w/(m*.05)):0.; }
-  o_.xy*=1.-smoothstep(m*.004,m*.03,px); return o_*fade; }
+  o_.xy*=1.-smoothstep(m*.003,m*.018,px); return o_*fade; }
 )";
 } // namespace genesis::world
