@@ -6,6 +6,8 @@
  "tundra":{"trees":[0,0.7],"ice":[0,0.35],"warm":[-99,17],"high":[-500,1800]},
  "desert":{"trees":[0,0.35],"ice":[0,0.1],"high":[-500,2200]},
  "woods":{"trees":[0,0.97],"ice":[0,0.15],"sand":[0,0.5],"warm":[10,99],"high":[-500,2200]},
+ "rainforest":{"trees":[0.3,1],"ice":[0,0.1],"warm":[18,99],"high":[-500,1000]},
+ "wetland":{"trees":[0,0.97],"sand":[0,0.5],"warm":[16,99],"high":[-500,700]},
  "forest":{"trees":[0.2,0.98],"ice":[0,0.2],"sand":[0,0.5]},
  "puna":{"trees":[0,0.6],"ice":[0,0.25],"high":[-500,4500]},
  "air":{"ice":[0,0.2],"warm":[10,99],"high":[-500,4000]},
@@ -28,7 +30,12 @@
   {"file":"deer","name":"Благородный олень","latin":"Cervus elaphus","lands":[[36,61,-10,42],[44,54,42,105]],"ground":"woods","herd":[4,9],"share":2,"speed":1.164,"length":1.947,"tall":2.46,"young":0.25,"forms":[{"share":1,"most":1},{"file":"deer.hind","share":7,"size":[0.84,0.94],"speed":1.164},{"file":"deer.hind","young":true,"tint":[1.15,1.06,0.95],"speed":1.164}]},
   {"file":"dromedary","name":"Одногорбый верблюд","latin":"Camelus dromedarius","lands":[[13,34,-16,60],[20,30,60,76],[-31,-19,118,141]],"ground":"desert","herd":[5,11],"share":2,"speed":1.401,"length":2.896,"tall":2.354,"forms":[{"share":5},{"share":1,"tint":[1.35,1.42,1.5]},{"share":1,"tint":[0.5,0.42,0.38]}]},
   {"file":"guanaco","name":"Гуанако","latin":"Lama guanicoe","lands":[[-55,-36,-74,-63],[-36,-12,-72,-66]],"ground":"puna","herd":[5,12],"share":2,"speed":1.103,"length":1.555,"tall":1.726},
+  {"file":"jaguar","name":"Ягуар","latin":"Panthera onca","lands":[[-16,8,-77,-50],[-22,-16,-60,-54],[15,20,-92,-87]],"ground":"rainforest","herd":[1,1],"share":0.8,"hunts":true,"speed":0.854,"length":1.618,"tall":0.792,"forms":[{"share":9},{"share":1,"tint":[0.13,0.12,0.15]}]},
+  {"file":"tapir","name":"Равнинный тапир","latin":"Tapirus terrestris","lands":[[-16,8,-76,-48],[-24,-16,-62,-52]],"ground":"rainforest","herd":[1,2],"share":1.5,"speed":0.895,"length":2.233,"tall":1.101,"young":0.2,"forms":[{"share":1,"size":[0.84,0.98]},{"young":true,"tint":[1.5,1.35,1.2]}]},
+  {"file":"capybara","name":"Капибара","latin":"Hydrochoerus hydrochaeris","lands":[[-15,9,-73,-48],[-34,-15,-62,-48]],"ground":"wetland","herd":[7,15],"share":3,"speed":0.683,"length":1.328,"tall":0.621,"young":0.3,"forms":[{"share":3},{"share":1,"tint":[1.2,1.12,1.02]},{"share":1,"tint":[0.76,0.74,0.74]},{"young":true,"size":[0.42,0.62],"tint":[1.12,1.08,1.02]}]},
   {"file":"kite","name":"Чёрный коршун","latin":"Milvus migrans","lands":[[-34,62,-17,145],[-34,-10,113,150]],"ground":"air","herd":[3,8],"share":1,"fly":[6,32],"speed":8.5,"length":0.571,"tall":0.548},
+  {"file":"macaw","name":"Красный ара","latin":"Ara macao","lands":[[-15,8,-77,-50],[8,17,-92,-83]],"ground":"rainforest","herd":[2,6],"share":4,"fly":[14,34],"flaps":true,"speed":14,"length":0.895,"tall":0.382},
+  {"file":"macaw.blue","name":"Сине-жёлтый ара","latin":"Ara ararauna","lands":[[-20,8,-77,-48]],"ground":"rainforest","herd":[2,6],"share":4,"fly":[14,34],"flaps":true,"speed":14,"length":0.895,"tall":0.382},
   {"file":"vulture","name":"Гриф-индейка","latin":"Cathartes aura","lands":[[-54,50,-125,-35]],"ground":"air","herd":[3,7],"share":1,"fly":[6,32],"speed":9.5,"length":0.677,"tall":0.637}
  ]},
  "planet-of-an-f-star-hypothetical":{"real":false,"kinds":[
