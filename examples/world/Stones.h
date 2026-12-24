@@ -1,11 +1,12 @@
 #pragma once
 // Stones on the ground of every body: planets, moons, asteroids, comet 67P. Twelve models of five levels from
-// tools/blender/ground.py (examples/atlas/ground/stones.bin, unpacked); where they lie is worked out by the workers of
+// tools/blender/ground.py (examples/atlas/ground/stones.bin, unpacked) and a sixth, finer one (StoneMesh.h); where they lie is worked out by the workers of
 // the page, examples/planet/Scree.h.
 //
 // The viewer calls models() once, light() every frame, stand() for a body whose ground is loaded, asks its workers for wants(), which
 // answer with planet::Scree::grow(), and hands the bytes to give().
 #include "../planet/Scree.h"
+#include "StoneMesh.h"
 #include "Air.h"
 #include "Ground.h"
 #include "Layer.h"
@@ -34,19 +35,25 @@ public:
     /// stones.bin after inflate. Without the models the layer draws nothing.
     bool models(gfx::Device& dev, const std::uint8_t* b, std::size_t size) {
         const auto u32=[&](std::size_t at) { std::uint32_t v=0; if (at+4<=size) std::memcpy(&v,b+at,4); return v; };
-        if (size<8 || u32(0)!=kModels || u32(4)!=kLevels) return false;
+        if (size<8 || u32(0)!=kModels || u32(4)!=kStored) return false;
         std::vector<Point> points;
         std::vector<std::uint16_t> index;
-        std::size_t at=8+8*kModels*kLevels;
-        for (int i=0;i<kModels*kLevels;++i) {
+        std::size_t at=8+8*kModels*kStored;
+        for (int i=0;i<kModels*kStored;++i) {
             const std::size_t v=u32(8+std::size_t(i)*8), n=u32(12+std::size_t(i)*8), end=at+v*12+n*2;
             if (v>65535 || n>200000 || end>size) return false;
-            parts_[i]={std::uint32_t(index.size()),std::uint32_t(n),std::uint32_t(points.size())};
-            for (std::size_t k=0;k<v;++k) points.push_back(point(b+at+k*12));
-            if (i%kLevels==kLevels-1) { Shape& m=shapes_[i/kLevels]; m.at.clear(); for (std::size_t k=points.size()-v;k<points.size();++k) m.at.push_back({points[k].at[0],points[k].at[1],points[k].at[2]}); m.index.resize(n); if (n) std::memcpy(m.index.data(),b+at+v*12,n*2); }
-            const auto from=index.size();
-            index.resize(from+n);
-            if (n) std::memcpy(&index[from],b+at+v*12,n*2);
+            StoneMesh m; m.index.resize(n); if (n) std::memcpy(m.index.data(),b+at+v*12,n*2);
+            for (std::size_t k=0;k<v;++k) m.points.push_back(point(b+at+k*12));
+            m.close();
+            const auto add=[&](int part) {
+                parts_[part]={std::uint32_t(index.size()),std::uint32_t(m.index.size()),std::uint32_t(points.size())};
+                points.insert(points.end(),m.points.begin(),m.points.end()); index.insert(index.end(),m.index.begin(),m.index.end());
+            };
+            const int model=i/kStored, level=i%kStored; add(model*kLevels+level);
+            if (level==kStored-1) {
+                Shape& q=shapes_[model]; q.at.clear(); q.index=m.index; for (const auto& p : m.points) q.at.push_back({p.at[0],p.at[1],p.at[2]});
+                m.finer(std::uint32_t(model)); add(model*kLevels+kStored);
+            }
             at=(end+3)&~std::size_t(3);
         }
         if (points_.valid()) dev.destroyBuffer(points_);
@@ -81,7 +88,7 @@ public:
     void instant(bool on) { instant_=on; }
 
     bool init(gfx::Device& dev) override {
-        const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kBlock+kPlaceGlsl+apart+airGlsl(4)+kModel+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+kBlock+apart+airGlsl(4)+pagedShadowGlsl()+sunsShade("s_sun.w")+kGrain+kFragment;
+        const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kBlock+kPlaceGlsl+apart+airGlsl(4)+kModel+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+kBlock+apart+airGlsl(4)+pagedShadowGlsl()+sunsShade("s_sun.w")+kGrain+kFoot+kFragment;
         const std::string c=std::string("#define STONE_CAST\n")+kBlock+kModel+"void main() { vec3 n; vec4 s; vec3 p=stone(n,s); gl_Position=s_clip*vec4(p,1.0); }\n";
         gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.uniformSlots=kSunUniforms; s.textureSlots=kSunTextures; s.label="stones";
         shader_=dev.createShader(s);
@@ -95,7 +102,7 @@ public:
         gfx::PipelineDesc p; p.shader=shader_; p.stride=sizeof(Point); p.indexType=gfx::IndexType::UInt16; p.label="stones";
         p.attrs[0]={0,gfx::VertexFormat::Float4,0}; p.attrs[1]={1,gfx::VertexFormat::UByte4N,16}; p.attrCount=2;
         p.blend=gfx::BlendMode::Alpha; pipe_=dev.createPipeline(p); p.blend=gfx::BlendMode::Opaque;
-        const std::string bv=std::string(kBlock)+kPlaceGlsl+kModel+kBedVertex, bf=std::string(kBlock)+kGrain+kBedFragment;
+        const std::string bv=std::string(kBlock)+kPlaceGlsl+kModel+kBedVertex, bf=std::string(kBlock)+kGrain+kFoot+kBedFragment;
         s.glslVertex=bv.c_str(); s.glslFragment=bf.c_str(); s.uniformSlots=1; s.textureSlots=2; s.label="stones of the deep"; bed_=dev.createShader(s); if (!bed_.valid()) return false;
         { auto q=p; q.shader=bed_; q.colorFormat=gfx::PixelFormat::RGBA16F; q.colorAttachmentCount=2; q.additionalColorFormats[0]=gfx::PixelFormat::RGBA8; sheet_=dev.createPipeline(q); }
         auto q=p; q.shader=dark_; q.cull=gfx::CullMode::None; q.blend=gfx::BlendMode::Alpha; q.depthWrite=false; q.label="stones, dark under them";
@@ -151,11 +158,11 @@ public:
         if (!v.sheet.valid() || v.rows<rows) {
             if (v.sheet.valid()) dev.destroyTexture(v.sheet);
             v.rows=rows*3/2+1;
-            gfx::TextureDesc t; t.width=kRow*4; t.height=v.rows; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.label="stones in sight";
+            gfx::TextureDesc t; t.width=kRow*kTexels; t.height=v.rows; t.format=gfx::PixelFormat::RGBA32F; t.filter=gfx::Filter::Nearest; t.label="stones in sight";
             v.sheet=dev.createTexture(t);
         }
         all.resize(std::size_t(rows)*kRow);
-        dev.updateTexture(v.sheet,0,0,kRow*4,rows,all.data(),kRow*int(sizeof(Instance)));
+        dev.updateTexture(v.sheet,0,0,kRow*kTexels,rows,all.data(),kRow*int(sizeof(Instance)));
         Block& u=v.block;
         u.sun[0]=f.sun.x; u.sun[1]=f.sun.y; u.sun[2]=f.sun.z; u.sun[3]=float(f.unit);
         if (town_.glow) { town_.glow(u.lamp); for (int i=0;i<3;++i) u.lamp[i]/=Paving::kStep; }
@@ -235,8 +242,8 @@ public:
     }
 
 private:
-    static constexpr int kModels=12, kLevels=5, kRow=256;
-    struct Point { float at[4]; std::uint8_t normal[4]; };              // in radii of the stone, openness
+    static constexpr int kModels=12, kStored=5, kLevels=kStored+1, kRow=256;       // the finest level is made here, StoneMesh::finer()
+    using Point=StoneMesh::Point;
     static Point point(const std::uint8_t* b) {
         std::int16_t p[4]; std::memcpy(p,b,8);
         Point o;
@@ -244,8 +251,9 @@ private:
         return o;
     }
     struct Part { std::uint32_t index=0, count=0, point=0; };
-    struct Instance { float at[4], turn[4], look[4], up[4]; };         // scene units; look: colour, plants and chance; up: of the ground; sand, depth and sky as three numbers in one
+    struct Instance { float at[4], turn[4], look[4], up[4], foot[4]; };         // scene units; look: colour, plants and chance; up: of the ground; sand, depth and sky as three numbers in one; foot: the ground round it, three bytes a number: Stone::foot from the first on, then Stone::under
     struct Block { float sun[4], view[4], clip[16], body[3][4], lamp[4]; };
+    static constexpr int kTexels=sizeof(Instance)/16;
     struct Bed { Vec middle; std::vector<planet::Stone> stones; double born=0, seen=0; bool ready=false; unsigned town=0; std::vector<std::uint8_t> lamp; };       // lamp: light of the street on a stone, 255: it is not there
     using Key=std::tuple<int,int,int,int,int>;
     static Key key(int body, const planet::Tile& t) { return {body,t.face,t.level,t.x,t.y}; }
@@ -321,7 +329,7 @@ private:
             if (grow<=.02) continue;
             if (!out) v.close=std::min(v.close,std::max(d-s.size*grow*1.4,0.));
             const double r=s.size*grow, px=r/std::max(d,r)/pixel;
-            const int level=px>150 ? 4 : px>55 ? 3 : px>20 ? 2 : px>7 ? 1 : 0;
+            const int level=px>400 ? 5 : px>150 ? 4 : px>55 ? 3 : px>20 ? 2 : px>7 ? 1 : 0;
             Instance i;
             const auto q=f.toScene(f.eye+p);
             i.at[0]=q.x; i.at[1]=q.y; i.at[2]=q.z; i.at[3]=float(r)*unit;
@@ -334,10 +342,11 @@ private:
             i.turn[0]=X.x; i.turn[1]=X.y; i.turn[2]=X.z; 
             // Loose ground is banked up against its foot: half of what shows, most of it where little does, or that lies on the ground as a plate with a sharp rim.
             const double shows=planet::Scree::tall(s.kind)-s.deep/200.;
-            i.turn[3]=float(std::floor(std::clamp(shows*(.30+.18*s.sand/255.+.30*std::clamp((.40-shows)/.25,0.,1.)),0.,std::min(.30,.10/s.size))*200))+s.chance[0]/256.f;
+            i.turn[3]=float(std::floor(std::clamp(shows*(.30+.18*s.sand/255.+.30*std::clamp((.40-shows)/.25,0.,1.)),0.,std::min(.30,.10*std::max(std::pow(double(s.size),.25),1.)/s.size))*200))+s.chance[0]/256.f;
             const float tall=s.kind>=planet::Scree::kFlat ? .38f : 1.f;       // its length is the height of the model
             i.up[0]=Y.x*tall; i.up[1]=Y.y*tall; i.up[2]=Y.z*tall; i.up[3]=std::floor(s.sand/2.56f)+128*std::floor(s.deep/2.f)+16384*std::floor(s.open/2.f)+2097152*float(s.dark);      // whole numbers a float keeps
             for (int k=0;k<3;++k) { const float c=s.color[k]/255.f; i.look[k]=c*c; }
+            { const auto e=[&](int k) { return float(int(k<8 ? s.foot[k] : s.under)+128); }; for (int k=0;k<3;++k) i.foot[k]=e(k*3)+256*e(k*3+1)+65536*e(k*3+2); i.foot[3]=0; }
             i.look[3]=float(s.green)+float(s.chance[1])/256+256*float(lamp);
             (out ? v.beside : v.lists)[(s.kind%kModels)*kLevels+level].push_back(i);
             ++(out ? v.hidden : v.drawn);      // those that only throw shadows take no room from those that are seen
@@ -364,10 +373,13 @@ private:
     static constexpr const char* kModel=R"(
 uniform highp sampler2D tex1;
 layout(location=0) in vec4 a_point; layout(location=1) in vec4 a_normal;
-float a_seen,a_bank,a_foot; vec4 a_at,a_turn,a_look,a_up; vec3 a_lies; float a_lamp;      // a_lies: how deep it is in the ground, radii; share of the sky; how dark the stone is; a_bank: how high the bank at its foot is, radii; a_foot: 0 on the bare stone, 1 where the bank runs out on the ground, more below it
+float a_seen,a_bank,a_foot,a_high; vec4 a_at,a_turn,a_look,a_up; vec3 a_lies; float a_lamp;      // a_lies: how deep it is in the ground, radii; share of the sky; how dark the stone is; a_bank: how high the bank at its foot is, radii; a_high: how high over the ground, radii; a_foot: 0 on the bare stone, 1 where the bank runs out on the ground, more below it
+// How far the ground under a place of the model rises over the plane the stone lies on, radii: felt on eight sides and in the middle (planet::Stone::foot).
+float footing(vec4 c,int k) { int n=int(k<3?c.x:k<6?c.y:c.z),i=k%3; float h=float((i==0?n:i==1?n>>8:n>>16)&255)/127.0-1.007874; return 1.5*h*abs(h); }
+float ground(vec4 c,vec2 p) { float t=atan(p.y,p.x)*1.27323954; t=t<0.0?t+8.0:t; int k=int(t)&7; return mix(footing(c,8),mix(footing(c,k),footing(c,(k+1)&7),fract(t)),min(length(p),1.4)); }
 // Place in the scene; n: normal in the scene; s: place in the model in radii of the stone, openness.
 vec3 stone(out vec3 n,out vec4 s) {
-    int k=gl_InstanceID+int(s_view.z+0.5); ivec2 t=ivec2((k&255)*4,k>>8);
+    int k=gl_InstanceID+int(s_view.z+0.5); ivec2 t=ivec2((k&255)*5,k>>8);
     a_at=texelFetch(tex1,t,0); a_seen=step(0.0,a_at.w); a_at.w=abs(a_at.w); a_turn=texelFetch(tex1,t+ivec2(1,0),0); a_look=texelFetch(tex1,t+ivec2(2,0),0); a_lamp=floor(a_look.w/256.0); a_look.w-=256.0*a_lamp; a_up=texelFetch(tex1,t+ivec2(3,0),0); a_bank=floor(a_turn.w)*0.005; a_turn.w=fract(a_turn.w);
     float three=a_up.w,dark=floor(three/2097152.0); three-=dark*2097152.0; float sky=floor(three/16384.0); three-=sky*16384.0; float deep=floor(three/128.0); a_up.w=(three-deep*128.0)/99.0; a_lies=vec3(deep*0.01,sky/127.0,dark/7.0);
     s=a_point; vec3 m=normalize(a_normal.xyz*255.0-128.0);
@@ -377,20 +389,27 @@ vec3 stone(out vec3 n,out vec4 s) {
     mat3 r=mat3(a_turn.xyz,high,cross(a_turn.xyz,high));
     // The foot of the model is drawn out into that bank: steep at the stone, almost level where it meets the ground. A shadow is thrown by
     // the stone alone, a little narrower there, or the ground at its foot would lie in it on the sunny side.
-    a_foot=clamp((a_lies.x+a_bank-s.y)/max(a_bank,0.01),0.0,1.5); vec3 q=s.xyz; vec2 out_=q.xz/max(length(q.xz),1e-3);
+    // Where the ground falls away from under it there is no foot, only the stone.
+    a_high=s.y-a_lies.x-ground(texelFetch(tex1,t+ivec2(4,0),0),s.xz); a_foot=clamp((a_bank-a_high)/max(a_bank,0.01),0.0,1.5); vec3 q=s.xyz; vec2 out_=q.xz/max(length(q.xz),1e-3);
 #ifdef STONE_CAST
     q.xz*=1.0-0.12*min(a_foot,1.0);
 #else
-    q.xz+=out_*min(a_foot*a_foot,1.0+a_foot*0.2)*a_bank*1.1; m=normalize(mix(m,vec3(0.12*out_.x,1.0,0.12*out_.y),smoothstep(0.1,0.8,a_foot))); s.xz=q.xz;
+    q.xz+=out_*min(a_foot*a_foot,1.0+a_foot*0.2)*a_bank*1.1; s.xz=q.xz;
 #endif
     n=r*m;
     return a_at.xyz+r*q*a_at.w;
 }
 )";
+    // The foot in a pixel: between the corners of a boulder's triangles lies more than its whole bank. `lost`: so far under the ground as it was felt that
+    // it cannot be seen there, and yet it is: the ground is lower than that, and what is seen is the bare stone.
+    static constexpr const char* kFoot=R"(
+float footAt(float high,float bank,out float lost) { float f=max((bank-high)/max(bank,0.01),0.0); lost=smoothstep(1.7,2.4,f); return min(f,1.5); }
+vec3 footTurn(vec3 n,float f,float lost,vec4 s,mat3 r) { vec2 o=s.xz/max(length(s.xz),1e-3); return normalize(mix(n,r*vec3(0.12*o.x,1.0,0.12*o.y),smoothstep(0.1,0.8,f)*(1.0-lost))); }
+)";
     static constexpr const char* kVertex=R"(
-out vec3 v_pos; out vec3 v_n; out vec4 v_s; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out vec3 v_lies; flat out float v_lit; out float v_foot;
+out vec3 v_pos; out vec3 v_n; out vec4 v_s; out vec3 v_haze; out vec3 v_left; out vec3 v_sun; out vec3 v_sky; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out vec3 v_lies; flat out float v_lit; out float v_high; flat out float v_bank;
 void main() {
-    v_pos=stone(v_n,v_s); v_look=a_look; v_up=a_up; v_at=a_at; v_x=a_turn; v_lies=a_lies; v_foot=a_foot; v_lit=a_lamp;
+    v_pos=stone(v_n,v_s); v_look=a_look; v_up=a_up; v_at=a_at; v_x=a_turn; v_lies=a_lies; v_high=a_high; v_bank=a_bank; v_lit=a_lamp;
     vec3 far=v_pos*s_sun.w,up=normalize(far+aEye.xyz);
     float mu=dot(up,aTo.xyz);
     airThrough(normalize(v_pos),length(far),v_haze,v_left);
@@ -406,11 +425,13 @@ out vec2 v_flat; flat out float v_dark;
 void main() {
     vec3 n; vec4 s; stone(n,s);
     vec3 high=normalize(a_up.xyz),side=cross(a_turn.xyz,high),at=a_at.xyz+high*a_at.w*(a_lies.x+0.03);
+    at+=high*a_at.w*ground(texelFetch(tex1,ivec2((gl_InstanceID&255)*5+4,gl_InstanceID>>8),0),a_point.xz*0.7071)*2.0;      // it lies on the ground as that is, not across a slope
     float far=length(at)*s_sun.w,size=a_at.w*s_sun.w;
     vec3 pos=at+(a_turn.xyz*a_point.x+side*a_point.z)*a_at.w*2.0,up=normalize(pos*s_sun.w+aEye.xyz);
     float mu=dot(up,aTo.xyz); vec3 sun=airSunAt(max(length(pos*s_sun.w+aEye.xyz),aSize.x),mu)*max(mu,0.0),sky=airSky(mu);
     // Only the light of the sky is hidden here, the sun's has its own shadow. Far stones are too small to see it.
     v_dark=a_seen*0.62*dot(sky,vec3(1.0))/max(dot(sky+sun,vec3(1.0)),1e-9)*smoothstep(6.0,18.0,2.0*size/(far*s_view.x)); v_flat=a_point.xz*2.0;
+    v_dark*=smoothstep(1.8,3.5,far/size);       // an eye beside a boulder stands over its square: small rises of the ground would cut that along straight lines
     // Nearer to the eye by half a stone along the line of sight: it stays in place in the picture and small bumps do not cut it.
     gl_Position=u_viewProj*vec4(place(pos*(1.0-min(0.3,0.5*size/max(far,1e-6)))),1.0);
     if(v_dark<0.01) gl_Position=vec4(2.0,2.0,2.0,1.0);
@@ -432,20 +453,21 @@ vec4 grain(vec3 p) {
 )";
     // Under water: colour and normal alone. Mud lies on what looks up and drifts against the foot.
     static constexpr const char* kBedVertex=R"(
-out vec3 v_pos; out vec3 v_n; out vec4 v_s; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out float v_deep; out float v_foot;
-void main() { v_pos=stone(v_n,v_s); v_deep=a_lies.x; v_foot=a_foot; v_look=a_look; v_up=a_up; v_at=a_at; v_x=a_turn; gl_Position=s_clip*vec4(place(v_pos),1.0); }
+out vec3 v_pos; out vec3 v_n; out vec4 v_s; flat out vec4 v_look; flat out vec4 v_up; flat out vec4 v_at; flat out vec4 v_x; flat out float v_bank; out float v_high;
+void main() { v_pos=stone(v_n,v_s); v_bank=a_bank; v_high=a_high; v_look=a_look; v_up=a_up; v_at=a_at; v_x=a_turn; gl_Position=s_clip*vec4(place(v_pos),1.0); }
 )";
     static constexpr const char* kBedFragment=R"(
-in vec3 v_pos; in vec3 v_n; in vec4 v_s; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in float v_deep; in float v_foot;
+in vec3 v_pos; in vec3 v_n; in vec4 v_s; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in float v_bank; in float v_high;
 layout(location=0) out highp vec4 o_sheet; layout(location=1) out vec4 o_marks;
 void main() {
     float px=length(v_pos)*s_sun.w*s_view.x,size=v_at.w*s_sun.w,ore=step(200.0,v_look.w); vec3 N=normalize(v_n),up=normalize(v_up.xyz);
+    mat3 r=mat3(v_x.xyz,up,cross(v_x.xyz,up)); float lost,feet=footAt(v_high,v_bank,lost); N=footTurn(N,feet,lost,v_s,r);
     vec3 m=v_s.xyz*size+vec3(v_x.w*13.7,v_look.w*0.37,v_x.w*5.1),g=vec3(0.0); float tone=0.0,pits=0.0,l=exp2(floor(log2(size*0.9)));
     for(int i=0;i<8;++i) { float w=smoothstep(1.6,4.5,l/px); if(w<=0.0||l<0.0006) break; vec4 q=grain(m/l+float(i)*7.3); g+=q.yzw*w*mix(0.13,0.20,ore); tone+=q.x*w*0.09; pits+=min(q.x+0.3,0.0)*w*0.25; l*=0.46; }
-    mat3 r=mat3(v_x.xyz,up,cross(v_x.xyz,up)); g=r*g; g-=N*dot(g,N); N=normalize(N-g);
+    g=r*g; g-=N*dot(g,N); N=normalize(N-g);
     float big=smoothstep(2.0,9.0,2.0*size/px); N=normalize(mix(up,N,0.4+0.6*big));
     vec3 rock=mix(vec3(0.085,0.077,0.066),v_look.rgb,0.15)*(0.65+0.8*v_x.w),base=mix(rock,vec3(0.034,0.028,0.024)*(0.8+0.5*v_x.w),ore)*clamp(1.0+tone+pits,0.4,1.7);
-    float lie=smoothstep(0.62,0.93,dot(N,up)+tone*0.6)*mix(0.85,0.28,ore),foot=1.0-smoothstep(0.0,0.16,v_s.y-v_deep+tone*0.15),bank=smoothstep(0.25,0.60,v_foot+tone*0.2);
+    float lie=smoothstep(0.62,0.93,dot(N,up)+tone*0.6)*mix(0.85,0.28,ore),foot=(1.0-smoothstep(0.0,0.16,v_high+tone*0.15))*(1.0-lost),bank=smoothstep(0.25,0.60,feet+tone*0.2)*(1.0-lost);
     base=mix(base,v_look.rgb*0.92,max(clamp(max(lie,foot*0.85),0.0,0.95),bank));
     // The lamp hangs at the eye, and what is dusty is as bright at its rim as in its middle, like the full Moon: no black line round a stone.
     vec3 eye=-normalize(v_pos); N=normalize(mix(N,up,bank*0.55)); N=normalize(N+eye*max(0.0,0.62-dot(N,eye)));
@@ -476,11 +498,12 @@ vec4 minerals(vec3 m,float size,float px,float chance,inout vec3 g) {
     float l=clamp(size*0.8,0.012,0.35),gap=min(l*0.012,0.0012); vec4 q=grain(m*kTurn/l+31.7); float away=abs(q.x+0.12)/max(length(q.yzw),0.35)*l,line=(1.0-smoothstep(gap*0.5,gap+px,away))*smoothstep(0.25,1.0,gap/px)*step(0.35,fract(chance*9.1))*smoothstep(-0.25,0.15,grain(m/l*1.7).x);
     o.w*=1.0-0.75*line; o.rgb*=1.0-0.35*line; return o;
 }
-in vec3 v_pos; in vec3 v_n; in vec4 v_s; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in vec3 v_lies; in float v_foot; flat in float v_lit;
+in vec3 v_pos; in vec3 v_n; in vec4 v_s; in vec3 v_haze; in vec3 v_left; in vec3 v_sun; in vec3 v_sky; flat in vec4 v_look; flat in vec4 v_up; flat in vec4 v_at; flat in vec4 v_x; flat in vec3 v_lies; in float v_high; flat in float v_bank; flat in float v_lit;
 layout(location=0) out vec4 o_color;
 void main() {
     float far=length(v_pos)*s_sun.w,px=far*s_view.x,size=v_at.w*s_sun.w;       // metres
-    vec3 N=normalize(v_n),G=N,up=normalize(v_up.xyz),v=-normalize(v_pos),sun=aTo.xyz;
+    vec3 up=normalize(v_up.xyz),v=-normalize(v_pos),sun=aTo.xyz;
+    mat3 r=mat3(v_x.xyz,up,cross(v_x.xyz,up)); float lost,feet=footAt(v_high,v_bank,lost); vec3 N=footTurn(normalize(v_n),feet,lost,v_s,r),G=N;
     // The skin of the stone, from a third of it down to a fifth of a millimetre: always the same, finer when nearer.
     vec3 m=v_s.xyz*size+vec3(v_x.w*13.7,v_look.w*0.37,v_x.w*5.1),g=vec3(0.0); float tone=0.0,pits=0.0,l=exp2(floor(log2(size*0.9)));
     // Every step is turned against the one before it, or the cells of all of them line up into bricks. What is wider than the picture is left out.
@@ -493,22 +516,21 @@ void main() {
         l*=0.5;
     }
     vec4 rock=minerals(m,size,px,v_x.w,g);
-    mat3 r=mat3(v_x.xyz,up,cross(v_x.xyz,up));
     // The bank: its edge on the stone is uneven, the skin of the stone does not show through it.
-    float bank=smoothstep(0.25,0.60,v_foot+tone*0.12);
-    g=r*g*(1.0-0.25*bank); g-=N*dot(g,N); N=normalize(N-g);
+    float bank=smoothstep(0.25,0.60,feet+tone*0.12)*(1.0-lost);
+    g=r*g*(1.0-0.65*bank); g-=N*dot(g,N); N=normalize(N-g);
     // A stone of a few pixels is seen as part of the ground.
     float big=smoothstep(2.0,9.0,2.0*size/px); N=normalize(mix(up,N,0.4+0.6*big)); G=normalize(mix(up,G,0.4+0.6*big));
     // Plants colour the ground, not the stone.
     vec3 bare=mix(v_look.rgb,vec3(0.21,0.20,0.185),floor(v_look.w)/255.0);
     bare=mix(bare,vec3(dot(bare,vec3(0.3,0.5,0.2)))*vec3(0.80,0.60,0.49),v_lies.z*0.85);       // dark stone in bright dust
     vec3 base=bare*(0.72+0.66*v_x.w)*mix(vec3(1.03,1.0,0.96),vec3(0.98,1.0,1.03),fract(v_x.w*7.3))*clamp(1.0+tone,0.45,1.7)*mix(vec3(1.0),rock.rgb,0.8);
-    float lie=smoothstep(0.55,0.95,dot(N,up))*(0.25+0.6*v_up.w)*step(0.35,fract(v_look.w*7.7)),low=1.0-smoothstep(0.0,0.12,v_s.y);
+    float lie=smoothstep(0.55,0.95,dot(N,up))*(0.25+0.6*v_up.w)*step(0.35,fract(v_look.w*7.7)),low=(1.0-smoothstep(0.0,0.12,v_high+v_lies.x))*smoothstep(-0.30,0.0,v_high);
     base=mix(mix(base,v_look.rgb,clamp(max(lie,low*0.7),0.0,0.65)),v_look.rgb*(1.0+tone*1.5),bank);
     base=snowed(base,N,up,1.0);
     float open=mix(0.35,1.0,clamp(v_s.w,0.0,1.0))*clamp(1.0+pits,0.5,1.0)*mix(1.0,rock.w,1.0-bank)*v_lies.y;
     // Next to the ground half of the sky is hidden, under an overhang all of it.
-    open=mix(open*mix(smoothstep(-0.05,0.75,v_s.y-v_lies.x)*0.65+0.35,1.0,clamp(dot(N,up),0.0,1.0)),v_lies.y*mix(0.75,1.0,smoothstep(0.4,1.0,v_foot)),bank); float given=0.60+0.40*open;       // light from the ground gets where the sky does not: a dark side is never a black slit
+    open=mix(open*mix(smoothstep(-0.05,0.75,v_high)*0.65+0.35,1.0,clamp(dot(N,up),0.0,1.0)),v_lies.y*mix(0.75,1.0,smoothstep(0.4,1.0,feet)),bank); float given=0.60+0.40*open;       // light from the ground gets where the sky does not: a dark side is never a black slit
     float nl=max(dot(N,sun),0.0)*smoothstep(-0.12,0.10,dot(G,sun)),nv=max(dot(N,v),0.0);
     // Read the shadow a little towards the sun: a small stone must not lie in its own.
     float shade=nl>0.0?sunShade(v_pos+sun*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),G):0.0;
@@ -520,7 +542,7 @@ void main() {
     c+=base*moreLight(v_pos+sun*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),N,G,v,airy()?0.12:0.55,1.0,mix(1.0,open,0.35));
 #endif
     // Where the bank runs out the ground itself shows through, with its own grain and colour.
-    o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0-smoothstep(0.42,0.95,v_foot+tone*0.2));
+    o_color=vec4(rtsEncodeScene(c*v_left+v_haze),max(1.0-smoothstep(0.42,0.95,feet+tone*0.2),lost));
 }
 )";
 };

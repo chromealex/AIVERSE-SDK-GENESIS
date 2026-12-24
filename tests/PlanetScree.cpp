@@ -2,6 +2,7 @@
 // sand, none in shallow water and few on the bed of the deep, every level half the size of the one above.
 #include "../examples/planet/Drifts.h"
 #include "../examples/planet/Scree.h"
+#include "../examples/world/StoneMesh.h"
 #include <cstdio>
 #include <cstring>
 
@@ -34,9 +35,56 @@ struct Stairs final : Surface {
         for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) { *h++=height(t.at(double(i)/n,double(j)/n),1); *c++=rock; }
     }
 };
+/// Steep hills with a gully across them, narrower than a boulder.
+struct Hills final : Surface {
+    bool put=false;       // the ground itself puts boulders here, as a river does, and there are no others
+    explicit Hills(bool put_=false) : put(put_) {}
+    double radius() const override { return 6e6; }
+    double height(Vec d,double) const override { const double x=d.x*6e6, y=d.y*6e6; return 9*std::sin(x/23)*std::cos(y/19)-7*std::max(0.,1-std::fabs(x*.6+y*.8-90*std::floor((x*.6+y*.8)/90)-45)/3); }
+    double sea() const override { return -1e30; }
+    void fill(const Tile& t,int n,double* h,Cover* c) const override {
+        Cover rock; rock.rock=255; if (put) rock.wet=255;
+        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i) { *h++=height(t.at(double(i)/n,double(j)/n),1); *c++=rock; }
+    }
+    void boulders(const Tile& t,double least,double most,std::vector<Boulder>& out) const override {
+        for (int k=0;put && k<200;++k) { const double u=std::fmod(k*.6180339887,1.), v=std::fmod(k*.7548776662,1.); const Vec d=t.at(u,v); out.push_back({d,least+(most-least)*std::fmod(k*.5698402910,1.),height(d,.1),std::uint32_t(k)*2654435761u}); }
+    }
+};
 } // namespace
 
 int main() {
+    {   // On a slope a stone bears all round, and tells its picture how the ground lies: never higher than it is, or what stands clear would melt away.
+        for (const bool river : {false,true}) { const Hills hills(river); int stones=0, bare=0, over=0; double worst=0, far=0;
+        for (int l=Scree::first(6e6)+1;l<=Scree::first(6e6)+7;++l) for (int k=0;k<4;++k) {
+            const auto at=std::int32_t(std::ldexp(.37,l)); Vec middle;
+            for (const auto& s : Scree::scatter(hills,Tile{2,l,at+k,at},middle)) {
+                const Vec p=middle+Vec{s.at[0],s.at[1],s.at[2]}; double w[4]; for (int e=0;e<4;++e) w[e]=s.turn[e]/32767.;
+                const Vec X{1-2*(w[1]*w[1]+w[2]*w[2]),2*(w[0]*w[1]+w[2]*w[3]),2*(w[0]*w[2]-w[1]*w[3])}, Y{2*(w[0]*w[1]-w[2]*w[3]),1-2*(w[0]*w[0]+w[2]*w[2]),2*(w[1]*w[2]+w[0]*w[3])}, Z=cross(X,Y);
+                ++stones; far=std::max(far,std::fabs(length(p)-6e6-hills.height(normalize(p),.1))/s.size);
+                for (int k8=0;k8<8;++k8) {
+                    const Vec g=normalize(p+(X*std::cos(k8*kPi/4)+Z*std::sin(k8*kPi/4))*double(s.size)); const double y=dot(g*(6e6+hills.height(g,.1))-p,Y)/s.size;
+                    bare+=y<-.20; over+=Stone::footing(s.foot[k8])>y-s.deep/200.+.12; worst=std::min(worst,y);
+                }
+            }
+        }
+        check(stones>800,"stones on the hills",stones);
+        check(bare<stones*8*.005,"places where the ground falls away under a rim",bare);
+        check(worst>-.5,"the deepest of them, radii",worst);
+        check(over<stones*8*.02,"places where the ground is said to be higher than it is",over);
+        check(far<1,"no stone is buried or hangs on a slope, in its radii",far);
+        }
+        for (const double h : {-1.4,-.3,-.02,0.,.004,.2,1.3}) { const double q=Stone::footing(Stone::footing(h)); check(q<=h+1e-9 && h-q<.03,"a height in one byte",q-h); }
+    }
+    {   // A ball cut off below, as the models are: it gets an underside, and the finer one keeps its shape.
+        genesis::world::StoneMesh m; constexpr int rows=8, round=12; const auto code=genesis::world::StoneMesh::code;
+        for (int j=0;j<=rows;++j) for (int i=0;i<round;++i) { const float a=float(j)/rows*1.9f, b=float(i)/round*6.2831853f, x=std::sin(a)*std::cos(b), y=std::cos(a), z=std::sin(a)*std::sin(b); m.points.push_back({{x,y,z,1},{code(x),code(y),code(z),128}}); }
+        for (int j=0;j<rows;++j) for (int i=0;i<round;++i) { const auto at=[&](int r,int c) { return std::uint16_t(r*round+c%round); }; for (const auto e : {at(j,i),at(j,i+1),at(j+1,i),at(j,i+1),at(j+1,i+1),at(j+1,i)}) m.index.push_back(e); }
+        const auto volume=[&] { double v=0; for (std::size_t i=0;i<m.index.size();i+=3) { const auto &a=m.points[m.index[i]].at, &b=m.points[m.index[i+1]].at, &c=m.points[m.index[i+2]].at; v+=(a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0]))/6; } return v; };
+        check(m.open().size()==round,"the hole below",double(m.open().size()));
+        m.close(); check(m.open().empty(),"no hole is left",double(m.open().size()));
+        const double v=volume(); const auto faces=m.index.size(); check(v>2.2 && v<4,"what is inside, outward faces",v);
+        m.finer(3); check(m.index.size()==faces*4 && m.open().empty(),"four times finer without a gap",double(m.open().size())); check(volume()>v && volume()<v*1.15,"and as large",volume()/v);
+    }
     {   // Under every small stone the ground is whole: no side of it hangs over an edge.
         const Stairs stairs;
         double hangs=0;
