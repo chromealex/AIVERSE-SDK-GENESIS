@@ -1761,7 +1761,7 @@ public:
             const double facing=std::pow(clampd((dot(e.turn.z*-1,way)-.45)/.5,0,1),2)*thick;
             // Ice in full light is brighter than any planet's clouds: the eye squints, or its ringlets run together into white.
             const double calm=raft.on() && near==raft.body() ? std::lerp(.55,1.,clampd((std::log(raft.room(bandOf(near)))-std::log(5e6))/std::log(20.),0,1)) : 1;
-            const double want=near==sun || lonely(near) ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(calm,.5,local),street>0 ? 9 : 5)*(1-.78*facing)*(near!=sun && extra[std::size_t(near)].sea ? std::lerp(1.,1.25,k) : 1.)*(rain && rain->host()==near ? rain->dull() : 1.);      // clouds over a sea are white from orbit
+            const double want=near==sun || lonely(near) ? 1 : clampd(std::pow(.2/(greyOf(near)*lit),street>0 ? .78 : .75),std::lerp(calm,.5,local),street>0 ? 9 : 5)*(1-(near!=sun && extra[std::size_t(near)].cinema ? .62 : .78)*facing)*(near!=sun && extra[std::size_t(near)].sea ? std::lerp(1.,1.25,k) : 1.)*(rain && rain->host()==near ? rain->dull() : 1.);      // clouds over a sea are white from orbit
             exposure=frames && !atOnce ? std::exp(std::lerp(std::log(exposure),std::log(want),1-std::exp(-dt*3))) : want;
             if (std::fabs(exposure/want-1)>.004) dirty=true; else exposure=want;
         }

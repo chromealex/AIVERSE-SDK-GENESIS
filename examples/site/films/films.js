@@ -49,6 +49,12 @@ const PLACES = {
     ours: 'Сутки и год взяты из справочников. У каждого солнца здесь свой свет, свои тени и свой закат. Климат посчитал GENESIS: в среднем около 15 °C, открытой воды нет. Дюны, каньоны и солончаки построены генератором. Посёлков, машин и существ из фильма здесь нет.',
     facts: [['Солнца в небе', 'два', 'Тени от камней и скал тоже двойные'], ['Дышать', 'можно', 'В фильме люди ходят там без масок']], go: [['dusk', 'Двойной закат'], ['dunes', 'Море дюн'], ['canyon', 'Каньон'], ['buttes', 'Столовые горы'], ['salt', 'Солончак'], ['dust', 'Пыльная буря']] } };
 
+// at: latitude, longitude, distance, tilt, heading. sun: the place the first sun stands over.
+const SPOTS = {
+  dusk: { at: [34.8326, -131.5675, 796, 84, -84], sun: [7.77, 139.13] }, dunes: { at: [43.3027, 150.4379, 1970, 85.5, 12], sun: [1.79, -135.82] }, canyon: { at: [-1.8249, 52.8377, 7960, 85.8, -155.4], sun: [-.74, -13.17] },
+  buttes: { at: [7.4691, 103.615, 846, 88.9, -3.7], sun: [4.08, 30.25] }, salt: { at: [-.6524, 128.4735, 441, 88.9, -49.1], sun: [3.78, 50.54] } };
+let trip = 0;
+
 window.GenesisFilms = async o => {
   const got = await fetch('films/systems.json' + V); if (!got.ok) throw new Error('films/systems.json: ' + got.status); const { systems } = await got.json();
   const worlds = [], picture = id => `films/pictures/${id}.webp${V}`;
@@ -98,6 +104,13 @@ window.GenesisFilms = async o => {
     if (k === 'trench') v.go({ lat: 0, lon: -100, heading: 90, distance: 420, tilt: 87 });
     if (k === 'run') v.go({ lat: 24, lon: -90, heading: 0, distance: 34, tilt: 87 });
     if (k === 'dish') v.go({ lat: 22, lon: -4, heading: 8, distance: 42000, tilt: 48 });
+    // Tatooine: places of examples/planet/Vistas.h with the suns where the picture is best; a storm goes when another place is chosen.
+    const spot = SPOTS[k === 'dust' ? 'buttes' : k];
+    if (spot && at.world.id === 'film-tatooine') {
+      const id = at.world.id, [lat, lon, distance, tilt, heading] = spot.at, q = ++trip; if (v.sky) v.sky(null); if (v.sunOver) v.sunOver(...spot.sun); v.go({ lat, lon, distance, tilt, heading });
+      // The scene knows what weather a place has only once the camera is there.
+      if (k === 'dust' && v.sky) (async () => { for (let i = 0; i < 80; i++) { await new Promise(r => setTimeout(r, 500)); if (q !== trip || !at || at.world.id !== id) return; if (!v.state().flying && v.weather && v.weather.choices.includes('dust')) { v.sky('dust'); return; } } })();
+    }
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
   }
   let late = null;
