@@ -157,8 +157,13 @@ async function prepare() {
   const q = await meet(); if (gone()) return; mine.spot = q; const still = async (n, most = 20000) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 ? k + 1 : 0; } };
   const stand = t => view.ride(pose(mine, t / STAY)); view.go({ ...pose(mine, .7), fly: false }); view.sunOver(-10, GLADE.lon + 40, true); view.fair({ body: q.body, lat: q.lat, lon: q.lon, km: FAIR }); await still(6, 90000); if (gone()) return;
   const again = await meet(); if (gone()) return; mine.spot = again;      // the herd has walked on meanwhile
-  // The rest of the place in all its points, then the way it is come down by, from below upwards, in steps so small that no height is drawn for the first time in the film: the first picture of a kind of ground or wood holds a Mac for a second. After that nothing is drawn behind the film any more: it has the card for itself till the dive.
-  view.aside(3); stand(10); await still(4); view.aside(1); for (const t of [9.8, 9.4, 9, 8.5, 7.9, 7.3, 6.6, 5.9, 5.2, 4.4, 3.6, 0]) { if (gone()) return; stand(t); await still(3, 6000); } if (gone()) return; mine.ready = true; if (!mine.seen) view.aside(0);
+  // The rest of the place in all its points, where the camera comes to stand and where it is lowest: single grains and what else is seen only from there and only at the full size asks for programs of its own, and
+  // each holds a Mac for a second at its first drawing. So it is waited for till the last of them is built and has drawn. Then the way it is come down by, from below upwards, in steps so small that no height is new to the film.
+  // After that nothing is drawn behind the film any more: it has the card for itself till the dive.
+  const built = async (n, most) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 && !view.building ? k + 1 : 0; } };
+  view.aside(3); for (const t of [10, STAY - 2, 10]) { stand(t); await built(8, 15000); if (gone()) return; }
+  view.aside(1); for (const t of [9.8, 9.4, 9, 8.5, 7.9, 7.3, 6.6, 5.9, 5.2, 4.4, 3.6, 0]) { stand(t); await still(3, 6000); if (gone()) return; }
+  if (gone()) return; mine.ready = true; if (!mine.seen) view.aside(0);
   // And it walks on: once the film has come down the camera goes softly after the same animal.
   while (!gone()) { await wait(400); if (gone()) return; if (!mine.seen) continue; const { lat, lon } = mine.goal || mine.spot, q = await view.find('triceratops', { body: mine.spot.body, lat, lon, quiet: true }).catch(() => null); if (gone()) return; if (!q) continue;
     if (Math.hypot(q.lat - lat, (q.lon - lon) * Math.cos(lat * Math.PI / 180)) * 111e3 < 12) mine.goal = q; }
