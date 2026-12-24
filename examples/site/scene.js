@@ -120,6 +120,7 @@ window.GenesisScene = async (canvas, o) => {
   const scene = {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },
     state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body.endsWith('-rings') || !!view.ring, altitude: s.craft && !/^(flight|train)-/.test(s.craft) ? s.distance : s.altitude, height: s.altitude, orbit: s.orbit && !s.craft }; },      // beside a craft `altitude` is the way to it, `height` is over the ground
+    get climate() { return view.climate || null; },      // of the ground of another age
     get g() { return model; }, get pics() { return pics; },      // what the model says about a planet of the atlas (globe.json): the thermometer and the manometer go by it
     async show(w, fly = true, opening = null, wide = 0) {      // wide: au around a star that the picture has to hold (nest.js)
       model = pics = null; if (w.maps && w.atlas) { const m = w.maps; (cards[m] ? Promise.resolve(cards[m]) : fetch(m + 'globe.json').then(r => r.json())).then(g => { if (wants !== m) return; model = g; const im = new Image(); im.onload = () => { if (wants === m) pics = { ground: im }; }; im.src = m + 'ground.jpg'; }).catch(e => console.warn('scene: ' + e.message)); wants = m; } else wants = '';
@@ -169,7 +170,7 @@ window.GenesisScene = async (canvas, o) => {
   // Herds near the ground, in the words of site/wildlife.js
   if (o.herds) { let kinds = [], of = null, at = null; const table = () => { const b = view.state().body, w = view.living; if (of !== w || at !== b) { of = w; at = b; kinds = (w && w.table.planets[b] || { kinds: [] }).kinds.map(k => ({ ...k, body: k.id || k.file })); } return kinds; };      // of the age on the scale, not only of today
     await view.animals('world/animals/fauna.json', 'world/animals/').catch(e => console.warn(e));
-    scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => {}, get kinds() { return table(); }, find: (f, from) => view.find(f, from), bodyOf: f => view.bodyOf(f), near: () => view.herds() }; }
+    scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => { if (view.settled) await view.settled(); }, get kinds() { return table(); }, find: (f, from) => view.find(f, from), bodyOf: f => view.bodyOf(f), near: () => view.herds() }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
   // The scale of the main screen (epochs.js) keeps the moment for the whole system, so the slider of an article asks it.
   const tales = {}; scene.age = async (t, base) => { if (window.GenesisEpochs && GenesisEpochs.world) { GenesisEpochs.follow(t); return; }

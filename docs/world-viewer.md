@@ -426,6 +426,12 @@
   когда грунт тела загружен; `light(body, air)` каждый кадр до `opaque`; дальше обычный слой с `wants` и `give`.
 - Грунт под каждым камнем ощупывается в восьми местах: на склонах круче угла осыпания, на стенках и на краю обрыва камней нет, а
   остальные лежат по уклону и чуть утоплены. На телах меньше 300 км четверть камней держится и на крутых склонах.
+- Каждый камень знает, как лежит грунт вокруг него: высота с восьми сторон и под серединой, по байту (`Stone::foot`, `Stone::under`),
+  и никогда не выше настоящей. Мягкий край и насыпь у подножия рисуются только там, где камень и правда входит в грунт. Что выступает
+  над склоном, остаётся камнем с чётким краем и низом. На склоне камень садится глубже, пока не обопрётся со всех сторон; если для
+  этого ему пришлось бы уйти под землю почти целиком, его там нет. Крупнее 40 см камни ощупывают грунт ещё в 16 местах, крупнее 1,6 м в 24.
+- `StoneMesh.h` закрывает модели снизу (у половины там была дыра от среза) и делает шестой уровень, вчетверо подробнее пятого, для
+  валунов вблизи: у них и у их теней нет прямых граней.
 - Под камнем мягкое пятно (`kUnder`): закрытый от грунта свет неба. На телах без воздуха его нет, там только тень от звезды.
 - Камень считается сидящим на поверхности шага 1 см, поэтому издалека он может на доли своего размера уходить в сетку грунта.
 - Одна отрисовка на модель и уровень подробности, до 60 за кадр плюс тень. `StonesQuality::phone()` вдвое меньше.
@@ -622,6 +628,9 @@ view.herds();                                       // стада на карт�
   модель и `speed` её шага (самка, у которой другое тело), `young: true` облик детёныша. Без `file` облик берёт модель вида, памяти не просит.
 - `young`: доля детёнышей. `with`: с кем вид ходит вместе: зебры, гну и газели Томсона пасутся одним стадом.
 - Номер зверя на странице: вид + 1000 × облик, облики с единицы.
+
+Хвост (`Tail.h`) большую часть времени висит спокойно. Изредка по нему от основания к кончику проходит одна медленная волна вбок: у завропода раз в минуту
+на восемь секунд, у зебры чаще и короче, у каждого зверя в своё время. Проверка: `world_tail`.
 
 Ноги (`Tread.h`). У двух ближних копий тела ноги стоят на той земле, которая нарисована, вместе со склоном и кочками. Пока стопа опорная,
 она держит своё место и не едет; шаг переносит её туда, где клип поставил бы её на ровном. Туловище наклоняется по плоскости через все
@@ -931,6 +940,8 @@ The line to the archive is the limit (a tile of heights is about 75 KB), so a ne
 
 The archive answers with tiles down to zoom 15 everywhere, but most of the land has a measurement every 30 m, and all of them stand in zoom 12: finer tiles are the same numbers drawn larger. `Heights::known` reads the sources named in the tile of zoom 12 and stops there; Norway and Austria (10 m) go on to 13, the Arctic (5 m) to 14, lidar to 15. Finer relief is worked out, as before. At 1280 x 720 and 1.2 MB/s, against the build of 7af21a4e: Musandam from 32 km 17 to 11 s and 15 to 7 MB, the Alps from 2 km 22 to 13 s and 24 to 11 MB, a fjord in Norway from 8 km 30 to 18 s and 36 to 27 MB (cloud, network modelled, drawing off).
 
+**The eye goes by what is drawn.** `Ground::height` answers with the finest loaded tile, which may not be in the picture yet and can lie tens of metres off the one that is. The camera, a walker and the instruments therefore ask `Ground::lie`: the drawn ground (`Ground::drawn`), and the loaded one only where nothing is drawn. When the tiles of a new picture lie higher, the eye is lifted and they are chosen again before anything is drawn. `view.walls()` names the highest step between two tiles of the picture, in pixels.
+
 **A chosen place comes before everything else.** From the press on, `Ground::scout` asks for the ground the picture will show at the end of the flight (`Course::bound`, `over`), all its levels at once, as drafts; the ground passed on the way comes after it. The houses of a town there are asked for at the same time (`Cities::bound`). A flight over the same body brings the eye to the place in about two seconds (`Course::glide`).
 
 Drafts of the Earth read **packed heights**: all land up to zoom 9, wavelets of the difference to the wider tile, some 2 KB a tile instead of 75 (the codec of the application, `tools/desktop/Relief.h`). They lie in the branch `relief` as `index.bin`, `0.bin` and `1.bin`, 192 MB, made by `tools/globe/earth_relief.py`; the option `relief` of `mount` (`--relief` of `site.py`) names the address. One worker reads them by pieces and unpacks for all (`Relief.cpp`). If the branch does not answer, the archive above serves the drafts as before. Levels that need no more than zoom 9 are whole at once; the others are asked for again in full.
@@ -955,3 +966,9 @@ A draft waits for its packed heights and for nothing else: neither for the squar
 ## The sea on phones
 
 `slim()` in `world.js` puts plainer functions into the engine's sea shader where memory and pixels are short; `?slim=` with letters chooses them, `?slim=0` draws the sea as it is. Letter `p` replaces the main part of the surface: bed depth and shore come from the corners of the mesh, two foam textures, no caustics. If the engine renames what it replaces, the log says so and the whole shader is drawn.
+
+## Windows
+
+Chrome и Edge на Windows рисуют через Direct3D 11: ANGLE переводит шейдер в HLSL, и его компилятор отказывается от того, что берут все остальные машины. 24 декабря 2026 года так сломались погода облаков и последний их проход: в одном шейдере по переменному номеру спрашивали и вектор блока (`cBlow[k]`), и свой вектор (`m[j]`), ANGLE дважды написал одну вспомогательную функцию (`X3003: redefinition of 'dyn_index_vec4_float4_int'`). Ошибка приходит при первом рисовании, браузер отбирает контекст, а после второй потери подряд не даёт странице WebGL минуту-другую. Поэтому в облаках вектор по переменному номеру спрашивает только `nth()`.
+
+Перед каждой публикацией собранный сайт открывают на Windows: коммит кладут в ветку, которая не раздаётся, и запускают `Windows start` (`.github/workflows/windows-start.yml`, вход `site` это ветка или коммит, пустой: то, что уже на сайте). Публикуют, когда зелёные обе работы, Chrome и Edge. Видеокарты там нет, рисует WARP: скорость ничего не говорит, компилятор настоящий. Тяжёлый шейдер земли вблизи собирается там минутами.
