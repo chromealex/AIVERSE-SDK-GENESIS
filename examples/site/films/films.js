@@ -60,7 +60,7 @@ const PLACES = {
   'film-pandora': { name: 'Пандора', sub: 'луна, которая светится', line: 'Лесная луна газового гиганта, где ночью светится всё живое',
     told: 'Луна в джунглях, где тяжесть меньше земной, а без маски человек теряет сознание. Днём над лесом висит гигант, ночью светятся деревья, трава и земля.',
     ours: 'Климат, моря и горы посчитаны, дождей задано больше, чем вышло, иначе джунгли не выросли бы. Светящиеся растения придуманы нами, цвет их света взят у земных грибов и морской живности. Животные взяты из фильма: при таком количестве углекислого газа расчёт остановился на растениях. Летающие острова выдуманы: формы их наши, а держать скалу в тёплом воздухе нечему.',
-    facts: [['Дышать', 'нельзя', 'Углекислого газа 18 %, человек теряет сознание за минуты'], ['Гигант в небе', 'в 35 раз шире Луны', 'Он всегда висит на одном месте'], ['Затмение', 'каждый полдень, 2,3 часа', 'Гигант закрывает звезду'], ['Приливы', 'до 25 м', 'Гигант тянет море, расчёт для открытой воды'], ['Свет леса', 'как от тусклого экрана телефона', 'На него растения тратят 1–3 % своей энергии, оценка наша. С орбиты он усилен: рядом с днём глаз его не увидел бы'], ['Летающие острова', 'выдумка', 'В фильме их держит сверхпроводник в магнитном поле. Известные сверхпроводники работают только на сильном холоде, а поле нужно в десятки тысяч раз сильнее земного']], go: [['glow', 'Светящийся лес'], ['grove', 'Поляна фонарников'], ['seeds', 'Светящиеся семена'], ['isles', 'Летающие острова'], ['noon', 'Затмение в полдень'], ['giant', 'Полифем в небе']] },
+    facts: [['Дышать', 'нельзя', 'Углекислого газа 18 %, человек теряет сознание за минуты'], ['Гигант в небе', 'в 35 раз шире Луны', 'Он всегда висит на одном месте'], ['Затмение', 'каждый полдень, 2,3 часа', 'Гигант закрывает звезду'], ['Второе солнце', 'ночью светло, как в сумерки', 'Альфа Центавра B даёт 250 люкс, в 400 раз меньше дневного света. С орбиты её свет усилен в 70 раз: рядом с днём глаз его не увидел бы'], ['Приливы', 'до 25 м', 'Гигант тянет море, расчёт для открытой воды'], ['Свет леса', 'как от тусклого экрана телефона', 'На него растения тратят 1–3 % своей энергии, оценка наша. С орбиты он усилен: рядом с днём глаз его не увидел бы'], ['Летающие острова', 'выдумка', 'В фильме их держит сверхпроводник в магнитном поле. Известные сверхпроводники работают только на сильном холоде, а поле нужно в десятки тысяч раз сильнее земного']], go: [['glow', 'Светящийся лес'], ['grove', 'Поляна фонарников'], ['seeds', 'Светящиеся семена'], ['isles', 'Летающие острова'], ['noon', 'Затмение в полдень'], ['giant', 'Полифем в небе']] },
   'film-tatoo-1': { name: 'Тату I', sub: 'первое солнце Татуина', line: 'Два солнца, вокруг которых ходит пустынная планета',
     told: 'Над Татуином висят два солнца, желтоватое и красноватое, и вечером они садятся одно за другим. Справочники по фильму зовут их Тату I и Тату II.',
     ours: 'Массы, яркость и расстояние между солнцами выбраны нами. Друг друга они обходят за 11 суток, а планета ходит вокруг обоих. Ближе 0,31 а. е. её орбита не удержалась бы, но Татуин втрое дальше. Настоящие планеты у двух солнц известны, первой нашли Kepler-16 b.',
@@ -116,9 +116,12 @@ function back(p, heading, metres, radius) { const s = metres / radius, b = (head
 const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, dark: { days: [0, 0], near: [9, 15], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 1.9, CALM = 2.4;
 // at: latitude, longitude, distance, tilt, heading. sun: the place the first sun stands over.
 const SPOTS = {
-  dust: { at: [7.4753, 103.6116, 400, 85, -62], sun: [4.08, 30.25] },
-  dusk: { at: [34.835, -131.5667, 796, 84, -65], sun: [7.77, 139.13] }, dunes: { at: [43.3027, 150.4379, 1970, 85.5, 12], sun: [1.79, -155] }, canyon: { at: [-1.8249, 52.8377, 7960, 85.8, -155.4], sun: [-.74, -13.17] },
-  buttes: { at: [7.4691, 103.615, 846, 88.9, -3.7], sun: [4.08, 30.25] }, salt: { at: [-.6524, 128.4735, 441, 88.9, -49.1], sun: [3.78, 50.54] } };
+  dust: { at: [-1.3822, -47.1415, 400, 94, 152], sun: [13, -111] },
+  dusk: { at: [34.6211, -131.5004, 845, 87.5, -54], sun: [11.9, 135.2] },
+  dunes: { at: [5.75, 5.2, 7000, 81, 20], sun: [11.9, 86] },
+  canyon: { at: [8.35, -1.35, 9000, 84, 250], sun: [11.9, -62] },
+  buttes: { at: [-1.3822, -47.1415, 2096, 88.9, 132.9], sun: [4, -120] },
+  salt: { at: [-0.5696, 128.6974, 218, 88.9, 129.3], sun: [3.8, 51] } };
 // On the site the page is given its own dress of the scene, with the scene itself in `view`: what the first does not know is asked of the second.
 const whole = v => !v.view ? v : new Proxy(v, { get(t, k) { const o = k in t ? t : t.view, f = o[k]; return typeof f === 'function' ? f.bind(o) : f; }, has: (t, k) => k in t || k in t.view });
 let trip = 0, shone = null;      // shone: the view whose suns and sky a button has set
@@ -231,11 +234,11 @@ window.GenesisFilms = async o => {
       const id = at.world.id, [lat, lon, distance, tilt, heading] = spot.at, q = ++trip; shone = v; if (v.sky) v.sky(null); if (v.sunOver) v.sunOver(...spot.sun); v.go({ lat, lon, distance, tilt, heading });
       if (k === 'dust') hold(v, q, id, spot.at, 'dust');
     }
-    // Arrakis: the light is put low, for dunes without shadows are flat. The storm is called when the camera has come: a chosen weather belongs to the place under the eye.
+    // Arrakis: the light is put low, for dunes without shadows are flat.
+    if (at.world.id === 'film-arrakis' && k !== 'sandstorm') { ++trip; if (v.sky && v.weather && v.weather.chosen === 'dust') v.sky(null); }      // the dunes lie on the way of the storm
     if (k === 'dunes' && at.world.id === 'film-arrakis') v.go({ lat: 10, lon: -120, heading: 200, distance: 5000, tilt: 83, sun: [0, 166] });
-    // From just over its tops: within it nothing is seen but brown.
-    if (k === 'sandstorm') v.go({ lat: 10, lon: -121.19, heading: 90, distance: 30000, tilt: 80, sun: [0, -178] });
-    if (k === 'sandstorm') { const me = at, t0 = Date.now(), call = () => { if (at !== me || Date.now() - t0 > 6e4) return; const s = v.state(); if (s.flying || s.altitude > 2e4 || !v.weather) return setTimeout(call, 400); v.sky('dust'); }; setTimeout(call, 1200); }
+    // Low over the sand, the sun behind: the wall of dust rises in front and comes nearer.
+    if (k === 'sandstorm') { const id = at.world.id, lat = 10, lon = -121.19; shone = v; if (v.sky) v.sky(null); v.go({ lat, lon, heading: 90, distance: 120, tilt: 97, sun: [24, -178] }); hold(v, ++trip, id, [lat, lon], 'dust'); }
     if (k === 'icecap') { const s = v.state().sun; if (s) v.go({ lat: 74, lon: s.lon, heading: 0, distance: 2.6e6, tilt: 30 }); }
     if (k === 'moons') { const q = moonrise(v); if (q) v.go(q); }
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
