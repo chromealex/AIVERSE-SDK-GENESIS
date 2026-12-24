@@ -34,6 +34,7 @@ public:
     int host() const override { return body_; }
 
     planet::Clime clime; planet::Weather now; planet::Soaked soaked; planet::Wish wish=planet::Wish::Real;
+    double gathered=0;          // share of the fog that lies in banks between slopes instead (Mist.h)
     double haze=1;              // Mars: how many times the dust is thicker than on the clearest days
     /// The last strike of lightning: metres to it, seconds since it; below 0: none yet.
     double strikeAway() const { return strike_.away>0 ? strike_.heard : -1; }
@@ -77,7 +78,7 @@ public:
     /// For the block of the air of the body at hand.
     float4 mist() const {
         using R=planet::WeatherRules; const bool dusty=now.dust>0, foggy=now.fog>now.dust;
-        const double loss=foggy ? R::thickFog(now.fog) : dusty ? R::thickDust(now.dust)*(clime.mars ? .35 : 1) : 0, tall=foggy ? 45 : 700;
+        const double loss=foggy ? R::thickFog(now.fog)*(1-gathered) : dusty ? R::thickDust(now.dust)*(clime.mars ? .35 : 1) : 0, tall=foggy ? 45 : 700;
         return {float(loss),float(place_.ground),float(tall),float(1-.84*std::max(std::min(now.fall*2.,1.),now.fall>0 ? .7*now.cover : 0.))};
     }
     float4 falls() const {

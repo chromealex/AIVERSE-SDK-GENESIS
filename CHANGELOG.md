@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: torn low clouds in valleys, banks over the floor and rags on the slopes, that one can fly through (`examples/world/Mist.h`). They come at dawn, under a low sky, with the chosen fog, or by `view.mist(share)`.
 - World viewer: clouds lie over the land, 800 m above its mean height, not over the level of the sea. On highlands such as Amboseli or Tibet the camera stood inside a cloud: grey haze with a straight edge at the horizon and dark ground.
 - World viewer: the light in the air under clouds no longer lies whole over trees and animals near by that stand against the sky.
 - Site, [alien life](docs/alien-systems.md): a press on a creature starts the flight at once, to a place known ahead (`alien/places.json`); before, a search of up to half a minute gave no sign. The places are marked on the ball, and beside the planet stand portraits of its creatures drawn on the page from their models. Bodies match their words: green fronds inside the glass pipes, seen from above and through the walls, silver on the whole back of the ring, drops on the fog net, a trunk that reaches the ground.
