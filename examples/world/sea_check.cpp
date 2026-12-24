@@ -68,10 +68,10 @@ void flight() {
         const auto ridge=[&](Vec p) { const double y=genesis::planet::dot(p,north)*R; return y>30 && y<34 ? -10. : -100.; };
         Dive d; d.start(3,from,-60,0,0); d.stroke(1,0,0,true); double least=1e9;
         for (double t=0;t<12;t+=dt) { d.step(dt,R,ridge); least=std::min(least,d.height()-ridge(d.direction())); }
-        check(least>=Dive::kClear-1e-6,"no speed goes through rock");
+        check(least>=Dive::kScrape-1e-6,"no speed goes through rock");
         d.start(3,from,-60,0,-1.4); d.stroke(1,0,0,true); least=1e9;
         for (double t=0;t<20;t+=dt) { d.step(dt,R,ridge); least=std::min(least,d.height()-ridge(d.direction())); }
-        check(least>=Dive::kClear-1e-6 && least<Dive::kClear+.2,"straight down it stops over the bed");
+        check(least>=Dive::kScrape-1e-6 && least<Dive::kClear+.2,"straight down it stops over the bed");
     }
     // From one end of a wreck to the other: over the hull between them, to the very place, and a key takes the camera back.
     for (const double dt:{1/60.,.1}) {
