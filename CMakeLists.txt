@@ -385,6 +385,11 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(planet_sandworm PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_sandworm PRIVATE Threads::Threads)
     add_test(NAME planet_sandworm COMMAND planet_sandworm "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
+    # From any place over Pandora there is shallow water to dive at (examples/planet/Shoal.h).
+    add_executable(planet_shoal tests/Shoal.cpp examples/planet/Open.cpp)
+    target_include_directories(planet_shoal PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_shoal PRIVATE Threads::Threads)
+    add_test(NAME planet_shoal COMMAND planet_shoal "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
     add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" "${CMAKE_SOURCE_DIR}/examples/site/films/systems.json")
     # Animals from the numbers of an invented planet: many kinds, each with a place to live, bodies the scene can open (examples/world/Made.h).
     add_executable(world_made examples/world/made_check.cpp $<TARGET_OBJECTS:planet_open>)
@@ -878,6 +883,10 @@ add_test(NAME world_suns COMMAND world_suns)
 add_executable(world_pillar examples/world/pillar_check.cpp)
 target_include_directories(world_pillar PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_pillar COMMAND world_pillar)
+# The towers of earth on the same planet and the flock that comes out of them in the dark.
+add_executable(world_spires examples/world/spires_check.cpp)
+target_include_directories(world_spires PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_spires COMMAND world_spires)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

@@ -86,7 +86,7 @@ function place(id, s, near = 1) {      // where a body stands, its size when it 
 // Discs round the planets the moons gather in: number of the planet, from, till.
 const DISCS = [[1, 14.6, 25.8], [2, 30.4, 39.2], [5, 63.3, 69.4]], MARS = 63.3, moonly = id => id === 'jupiter' || id === 'saturn' || id === 'mars';
 /// Everything the scene of the Solar System is told, in the order of Cosmos::kSystem. s: seconds since the Sun.
-// ---- the fall of the asteroid: a stone of eleven kilometres comes at twenty kilometres a second, aslant, sixty degrees to the ground. The camera leaves the Earth, meets it out in space, falls beside it,
+// ---- the fall of the asteroid: a stone of eleven kilometres comes at twenty kilometres a second, aslant, sixty degrees to the ground. The camera leaves the Earth for a place out in space on its way; small stones and dust fly past it first, the stone itself comes out from behind the camera (PASS) and goes on ahead, and the camera falls beside it,
 // hangs over the clouds while it goes through the air (that at its true pace), and draws back before the fire. Lengths in radii of the Earth from its middle.
 const turned = s => Math.PI + spin(197.5, 7) + 24 * RAD - .10 * Math.max(0, later(106) - s) + .02 * Math.max(0, s - 197.5) - .055 * Math.max(0, s - 204) ** 2 / (Math.max(0, s - 204) + 4);
 const POLE = plane([.32, -.24, .917]), POLE3 = cross(POLE[0], POLE[1]), STRUCK = [.317, -.871, .375], STONE = .0009, EVE = -21, REST = 14.5;      // where it struck, on the map of its day
@@ -94,13 +94,17 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], add = (a, b, k) =
 function spot(s) { return mapped(STRUCK, s); }
 function mapped(from, s) { const w = turned(s), S = Math.sin(w), K = Math.cos(w), [x, y, z] = from, a = K * x - S * y, b = S * x + K * y; return unit([0, 1, 2].map(i => POLE[0][i] * a + POLE[1][i] * b + POLE3[i] * z)); }
 const height = T => { if (T > -2.5) return .00314 * Math.max(0, -T); const a = -15.5, b = -2.5; if (T < a) return Math.exp(2.6 + (a - T) * .12); const u = (T - a) / (b - a), h = b - a, u2 = u * u, u3 = u2 * u; return Math.exp((2 * u3 - 3 * u2 + 1) * 2.6 + (u3 - 2 * u2 + u) * h * -.12 + (-2 * u3 + 3 * u2) * Math.log(.00785) + (u3 - u2) * h * -.4); };
+// How far the camera is behind the stone, in sizes of it: at first the stone is behind the camera. What flies about it: 0..1 of the stones and the dust before it, and how much it shakes.
+const PASS = -12.6, behind = T => { const k = smooth(-16.6, -8.8, T); return mix(-15, 5.6, k) - 1.2 * Math.sin(Math.PI * k) ** 2; }, dusty = T => smooth(-18.2, -14.6, T) * (1 - .45 * smooth(-10, -5.5, T)) * (1 - smooth(-4.6, -3.4, T));
+const quake = T => .0016 * smooth(-17.4, -15, T) * (1 - smooth(-9, -7, T)) + .017 * smooth(-15.6, PASS + .1, T) ** 2 * (1 - smooth(PASS + .3, PASS + 3.4, T)), tremble = (T, a, b, c) => .5 * Math.sin(T * 39 + a) + .32 * Math.sin(T * 61.7 + b) + .26 * Math.sin(T * 17.3 + c);
 function chase(s, eye, up) {      // eye, up: those of the film when nothing falls
   const T = s - STRIKE, P = spot(s), east = unit(cross([0, 0, 1], P)), north = cross(P, east), t = unit(add(add([0, 0, 0], east, .9), north, .45)), w = unit(add(add([0, 0, 0], P, .866), t, .5)), D = height(T), A = add(P, w, D);
-  const hold = .019 * Math.exp(4.78 * (1 - Math.exp(-Math.max(0, T - .15) / 2.6))), near = 5.6 * STONE, back = (((D + near) ** 4 + hold ** 4) ** .25), aside = .62 * near + .95 * Math.max(0, back - D - near); let E = add(add(P, w, back), t, aside);
+  const hold = .019 * Math.exp(4.78 * (1 - Math.exp(-Math.max(0, T - .15) / 2.6))), gap = behind(T), near = gap * STONE, back = (((D + near) ** 4 + hold ** 4) ** .25), aside = mix(1.85, 3.47, smooth(PASS, -8.8, T)) * STONE + .95 * Math.max(0, back - D - near); let E = add(add(P, w, back), t, aside);
   // To the stone the way shrinks by equal shares, so it grows out of a dot; from the fire the camera goes home round the Earth.
   const length = v => Math.hypot(...v), blend = (O, a, b, k) => { const x = add(a, O, -1), y = add(b, O, -1), X = length(x), Y = length(y); return add(O, toward(x.map(v => v / X), y.map(v => v / Y), k), Math.exp(mix(Math.log(X), Math.log(Y), k))); };
-  if (T < -15) E = blend(A, eye, E, smooth(EVE, -15, T)); else if (T > 3.5) E = blend([0, 0, 0], E, eye, smooth(3.5, REST, T));
-  const to = (x, y) => unit(add(x, y, -1)), see = toward(to(A, E), to(P, E), T > 0 ? 1 : .46), centre = unit(E.map(v => -v)), look = toward(centre, see, smooth(-17, -14.4, T) * (1 - smooth(2.5, REST - 2, T))), high = toward(up, P, smooth(-14, -7, T) * (1 - smooth(4, REST, T)));
+  if (T < -15.8) E = blend(A, eye, E, smooth(EVE, -15.8, T)); else if (T > 3.5) E = blend([0, 0, 0], E, eye, smooth(3.5, REST, T));
+  const to = (x, y) => unit(add(x, y, -1)), see = toward(to(A, E), to(P, E), T > 0 ? 1 : mix(.72, .46, smooth(PASS + 1, -8.8, T))), centre = unit(E.map(v => -v)), look = toward(centre, see, smooth(PASS - .1, PASS + 2.6, T) * (1 - smooth(2.5, REST - 2, T))), high = toward(up, P, smooth(-14, -7, T) * (1 - smooth(4, REST, T)));
+  const q = quake(T); if (q > 1e-6) { const r = unit(cross(high, look)), v = cross(look, r), a = q * tremble(T, 0, 1.3, 4), b = q * tremble(T, 2.1, 5.2, .7), c = q * .6 * tremble(T, 3.3, .4, 2.2); return { P, w, A, D, E, look: unit(look.map((x, i) => x + r[i] * a + v[i] * b)), up: unit(high.map((x, i) => x + r[i] * c)) }; }
   return { P, w, A, D, E, look, up: high };
 }
 function system(s) {
@@ -144,7 +148,8 @@ function system(s) {
   // How much wider an upright screen sees, so that both bodies are in the picture. The camera beside the asteroid: what it looks along and its up, given as they are; the stone, the place of the blow, the way it came.
   const T = s - STRIKE, c0 = z + 64; o[c0 + 18] = Math.max(smooth(HIT - 6, HIT - 3, s) * (1 - smooth(GATHERED - 2, GATHERED + 3, s)), smooth(EVE + 2, -15, T) * (1 - smooth(4, 12, T))); if (T > EVE && T < REST) {
     const cp = Math.cos(o[5]), B = [cp * Math.cos(o[4]), cp * Math.sin(o[4]), Math.sin(o[5])], C = o.slice(9 + 32, 9 + 35), R = o[9 + 35], eye = [0, 1, 2].map(i => (o[i] + B[i] * o[3] - C[i]) / R), up = [-Math.sin(o[5]) * Math.cos(o[4]), -Math.sin(o[5]) * Math.sin(o[4]), cp], F = chase(s, eye, up), dist = T < -5 ? STONE * 5.6 : Math.max(.02, Math.hypot(...add(F.E, F.P, -1)));
-    for (let i = 0; i < 3; i++) { o[i] = C[i] + R * (F.E[i] + F.look[i] * dist); o[c0 + i] = -F.look[i]; o[c0 + 3 + i] = F.up[i]; o[c0 + 7 + i] = F.A[i]; o[c0 + 11 + i] = F.P[i]; o[c0 + 15 + i] = F.w[i]; } o[3] = R * dist; o[c0 + 6] = 1; o[c0 + 10] = T < 0 ? STONE : 0; o[c0 + 14] = F.D;
+    for (let i = 0; i < 3; i++) { o[i] = C[i] + R * (F.E[i] + F.look[i] * dist); o[c0 + i] = -F.look[i]; o[c0 + 3 + i] = F.up[i]; o[c0 + 7 + i] = F.A[i]; o[c0 + 11 + i] = F.P[i]; o[c0 + 15 + i] = F.w[i]; } o[3] = R * dist; o[c0 + 6] = 1 + (T < 0 ? dusty(T) : 0); o[c0 + 10] = T < 0 ? STONE : 0; o[c0 + 14] = F.D;
+    if (T <= -5 && T > -18.4) { o[g] = 8; o[g + 1] = 1; o[g + 2] = dusty(T); o[g + 3] = 5; }      // small stones and dust that fly past the camera and trail behind the stone
     if (T < 0 && T > -5) { o[g] = 8; o[g + 1] = 1; o[g + 2] = smooth(.0175, .009, height(T) * .866); o[g + 3] = 4; }      // drops and splinters that stay behind
     if (T > 0) { o[g] = 8; o[g + 1] = 1; o[g + 2] = smooth(0, .1, T) * (1 - smooth(9, 13, T)); o[g + 3] = 3; } }
   return o;
@@ -152,15 +157,14 @@ function system(s) {
 // ---- down to the dinosaurs: LONG seconds put into the film before the asteroid comes. All above counts without them; s: the second of the film, plain(s): that of the story above -------
 // The hundred million years up to the time of Hell Creek go by while the film comes down to the clouds.
 const DIVE = SUN + STRIKE - 22.3, LONG = 24.2, RUN = 1.2, NET = LONG - RUN, STEPS = [[0, 0], [3.2, 1.198], [LONG, RUN]], plain = s => s <= DIVE ? s : s < DIVE + LONG ? DIVE + line(STEPS, s - DIVE, 0, 1) : s - NET, shown = s => s <= DIVE ? s : s < DIVE + RUN ? DIVE + line(STEPS, s - DIVE, 1, 0) : s + NET;
-// Part of the dive: 0..1 how low the eye of the film is, 0..1 the white of the clouds, 0..1 the way on the ground (below: the scene of world.js is seen, not the film). CLOUD: when the film goes into the clouds and out.
+// Part of the dive: 0..1 how low the eye of the film is, 0..1 the way down to the ground and on it (the scene of world.js is seen, not the film). CLOUD: when one picture melts into the other and back; both stand over the same place then.
 const CLOUD = [3.4, LONG - 3.4], HERD = unit([.241, -.541, .806]);      // Hell Creek on the map of its day
 const low = s => smooth(0, CLOUD[0], s - DIVE) * (1 - smooth(CLOUD[1], LONG, s - DIVE)), ground = s => { const t = s - DIVE; return t > CLOUD[0] && t < CLOUD[1] ? (t - CLOUD[0]) / (CLOUD[1] - CLOUD[0]) : -1; };
-const mist = s => { const t = s - DIVE, [a, b] = CLOUD; return smooth(a - 1.1, a - .15, t) * (1 - smooth(a + .2, a + 1.9, t)) + smooth(b - 1.5, b - .15, t) * (1 - smooth(b + .15, b + 1.3, t)); };
 function dived(s, whole = true) {
   const o = system(plain(s + SUN) - SUN), k = low(s + SUN); if (k <= 0) return o;
-  // The eye comes over the place itself, down to a tenth of the Earth's radius over the clouds; there the picture is white. Without the scene below (whole: false) it only comes nearer.
+  // The eye comes over the place itself, down to a quarter of the Earth's radius over the ground; from there the scene goes on down. Without the scene below (whole: false) it only comes nearer.
   const e = 9 + 32, C0 = [o[e], o[e + 1], o[e + 2]], R = o[e + 3], cp = Math.cos(o[5]), back = [cp * Math.cos(o[4]), cp * Math.sin(o[4]), Math.sin(o[5])], eye = [0, 1, 2].map(i => o[i] + back[i] * o[3] - C0[i]), far = Math.hypot(...eye), over = mapped(HERD, plain(s + SUN) - SUN);
-  const way = toward(unit(eye), over, smooth(0, .8, k)), r = Math.exp(mix(Math.log(far), Math.log((whole ? 1.10 : 3.4) * R), k * k)); for (let i = 0; i < 3; i++) o[i] = C0[i]; o[3] = r; o[5] = Math.asin(clamp(way[2], -1, 1)); const a = Math.atan2(way[1], way[0]); o[4] = a + Math.round((o[4] - a) / 2 / Math.PI) * 2 * Math.PI; return o;
+  const way = toward(unit(eye), over, smooth(0, .8, k)), r = Math.exp(mix(Math.log(far), Math.log((whole ? 1.25 : 3.4) * R), k * k)); for (let i = 0; i < 3; i++) o[i] = C0[i]; o[3] = r; o[5] = Math.asin(clamp(way[2], -1, 1)); const a = Math.atan2(way[1], way[0]); o[4] = a + Math.round((o[4] - a) / 2 / Math.PI) * 2 * Math.PI; return o;
 }
 // The way out, t seconds after it begins. The distance grows by equal shares, as on the way in: 19 of the seconds of fall() are gone through at the pace that undoes its smooth(67, 86, s).
 const out = t => 121.5 - 23.5 * smooth(5, 13.5, t) - 12 * smooth(11.5, 15.5, t) - 19 * (.5 - Math.sin(Math.asin(1 - 2 * smooth(12.5, 23, t)) / 3)) - 15 * smooth(21, 25, t);
@@ -177,7 +181,29 @@ function moment(moment_, whole) {
     early: 1 - smooth(1.8, 8.5, u), far: kpc / (BOX * 1e3 * q.a), farGalaxy: kpc * Math.exp(-9.2 * (deep * deep * (3 - 2 * deep))),
     slide: smooth(99, 107, s), near: 2 + 30 * Math.exp(-(s - 107) * .55) - 1.35 * smooth(115.5, 121, s), stars: smooth(101, 105, s) * (1 - smooth(114, 117, s)), sky: smooth(107, 114, s), lead: dive, solar: smooth(116.5, 121, s), system: u > 95 ? dived(moment_ - SUN, whole) : null };
 }
-const put = t => shown(SUN + t) - SUN;      // seconds after the Sun, on the clock of the film
-const api = { later: t => put(later(t)), told: s => told(s <= DIVE - SUN ? s : plain(SUN + s) - SUN), WHOLE: WORLDS.map(w => w[5]), HIT, STRIKE: put(STRIKE), GATHERED, MARS, CLODS, SWING, space, at: s => at(plain(s)), second: y => shown(second(y)), moment, system: dived, NOW, END: END + NET, LOGO: LOGO + NET, LEAVE: LEAVE + NET, SUN, BIRTH, PRE, HOME, BOX, FLASH, SIZE, DIVE, LONG, CLOUD, ground, mist, put };
+// ---- seconds put in later: visits to what is there today (universe.js, the scene of world.js), and room for the teller. All above counts without them. ------------------------------------
+// GAPS: [the second of the story above where it begins, seconds of the story that go by, seconds of the film they take, steps]. s: the second of the film, bare(s): that of the story, full(b): the way back.
+const slowly = (run, long) => [[0, 0], [2.6, run * .6], [long - 1.6, run * .72], [long, run]], GAPS = {
+  galaxies: [PRE + 69.6, .5, 26.2], stars: [PRE + 100.6, .5, 29.8], rings: [SUN + 38.8, .5, 42.9], mars: [SUN + 65, 4, 6, [[0, 0], [1, .8], [5, 3.2], [6, 4]]] };
+const HOLES = Object.values(GAPS).map(([at, run, long, steps]) => ({ at, run, long, steps: steps || slowly(run, long) }));
+const bare = s => { for (const h of HOLES) { if (s <= h.at) return s; if (s < h.at + h.long) return h.at + line(h.steps, s - h.at, 0, 1); s -= h.long - h.run; } return s; };
+const full = b => { let more = 0; for (const h of HOLES) { if (b <= h.at) break; if (b < h.at + h.run) return h.at + more + line(h.steps, b - h.at, 1, 0); more += h.long - h.run; } return b + more; };
+const GALAXIES = full(GAPS.galaxies[0]), STARS = full(GAPS.stars[0]), RING = full(GAPS.rings[0]), RLONG = GAPS.rings[2], SUNF = full(SUN);
+// The film comes down to the planet and is hidden by its haze, RVEIL; between, the scene of world.js is seen, the Saturn of today: 0..1 of below(), down into the clouds and out of them, and from ROUT on 0..1 of among(),
+// from outside over all the rings down to where every stone is a body. The haze over the clouds hides the change of place.
+const RVEIL = [2.5, RLONG - 2.1], ROUT = 16, part_ = (a, b) => s => { const t = s - RING; return t > a && t < b ? (t - a) / (b - a) : -1; }, below = part_(RVEIL[0], ROUT), among = part_(ROUT, RVEIL[1]);
+const veiled = s => [RVEIL[0], ROUT, RVEIL[1]].reduce((v, a) => v + smooth(a - .8, a - .1, s - RING) * (1 - smooth(a + .15, a + 1, s - RING)), 0);
+const near_ = s => smooth(0, RVEIL[0], s - RING) * (1 - smooth(RVEIL[1], RLONG, s - RING)), SATURN = 9 + 4 * NAMES.indexOf('saturn');
+function nearing(o, k) {
+  if (k <= 0) return o; const C0 = [0, 1, 2].map(i => o[SATURN + i]), R = o[SATURN + 3], cp = Math.cos(o[5]), eye = [cp * Math.cos(o[4]), cp * Math.sin(o[4]), Math.sin(o[5])].map((b, i) => o[i] + b * o[3] - C0[i]), far = Math.hypot(...eye), e = Math.asin(eye[2] / far), a = Math.atan2(eye[1], eye[0]);
+  // Down along the same side; what is looked at goes from where it was to the planet.
+  const up = mix(e, .3, smooth(0, .8, k)), d = Math.exp(mix(Math.log(far), Math.log(1.45 * R), k * k)), at_ = [Math.cos(up) * Math.cos(a) * d, Math.cos(up) * Math.sin(a) * d, Math.sin(up) * d], aim = [0, 1, 2].map(i => (o[i] - C0[i]) * (1 - smooth(0, .7, k))), way = at_.map((v, i) => v - aim[i]), l = Math.hypot(...way);
+  for (let i = 0; i < 3; i++) o[i] = C0[i] + aim[i]; o[3] = l; o[5] = Math.asin(clamp(way[2] / l, -1, 1)); const w = Math.atan2(way[1], way[0]); o[4] = w + Math.round((o[4] - w) / 2 / Math.PI) * 2 * Math.PI; return o;
+}
+const whole_ = moment, pictured = (s, whole = true) => nearing(dived(bare(s + SUNF) - SUN, whole), near_(s + SUNF));
+function film(s, whole) { const m = whole_(bare(s), whole); m.s = s; if (m.system) m.system = pictured(s - SUNF, whole); return m; }
+const put = t => full(shown(SUN + t)) - SUNF;      // seconds after the Sun, on the clock of the film
+// quake: 0..1, how much the camera shakes as the asteroid comes past it, t: seconds before the blow, below 0.
+const api = { quake: t => Math.min(1, quake(t) / .0186), later: t => put(later(t)), told: s => { const b = bare(SUNF + s); return told((b <= DIVE ? b : plain(b)) - SUN); }, WHOLE: WORLDS.map(w => put(w[5])), HIT: put(HIT), STRIKE: put(STRIKE), GATHERED: put(GATHERED), MARS: put(MARS), CLODS: CLODS.map(q => ({ ...q, meets: put(q.meets) })), SWING: put(SWING), space, at: s => at(plain(bare(s))), second: y => full(shown(second(y))), moment: film, system: pictured, NOW, END: full(END + NET), LOGO: full(LOGO + NET), LEAVE: full(LEAVE + NET), SUN: SUNF, BIRTH, PRE, HOME: full(HOME), BOX, FLASH, SIZE, DIVE: full(DIVE), LONG, CLOUD, ground: s => ground(bare(s)), GALAXIES, GLONG: GAPS.galaxies[2], STARS, SLONG: GAPS.stars[2], RING, RLONG, RVEIL, ROUT, below, among, veiled, put, full };
 if (typeof module !== 'undefined') module.exports = api; else window.GenesisCosmos = api;
 })();

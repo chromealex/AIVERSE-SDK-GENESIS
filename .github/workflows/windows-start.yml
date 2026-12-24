@@ -7,10 +7,24 @@ on:
     inputs:
       site: { description: 'Commit or branch with the built site; empty: the one that is published', required: false, default: '' }
       tour: { description: 'Places after the start, "mars@200 saturn"', required: false, default: 'earth@4000 mars@200 saturn' }
+      shaders: { description: 'Instead of the site: shaders to time, packed by tools/bench/shader_build.mjs --pack', required: false, default: '' }
+      hlsl: { description: 'With shaders: 1 writes out what Direct3D is given', required: false, default: '' }
 permissions:
   contents: read
 jobs:
+  shaders:
+    if: inputs.shaders != ''
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/bench }
+      - run: npm install --no-save playwright
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - run: node tools/bench/shader_build.mjs
+        env: { SHADERS: "${{ inputs.shaders }}", HLSL: "${{ inputs.hlsl }}", CHANNEL: chrome }
   open:
+    if: inputs.shaders == ''
     name: ${{ matrix.browser }}
     runs-on: windows-latest
     timeout-minutes: 20

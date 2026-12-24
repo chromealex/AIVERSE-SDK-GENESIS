@@ -59,6 +59,7 @@ SUNS3_PLANETS = [
     {"id": "film-m6-117-giant", "name": "M6-117 g", "radiusEarth": 10.83, "au": .1944, "e": .004, "apsis": SUNS3_AT, "lean": .8, "node": SUNS3_AT, "dayHours": 17, "tiltDeg": 32, "season": .1, "color": "#5c4c3c", "dark": .12, "mass": 75, "rings": {"inner": 1.16, "outer": 1.66, "depth": 3.4, "seed": 7, "bright": .38}},
     {"id": "film-m6-117", "name": "M6-117", "radiusEarth": .97, "au": .24, "e": .012, "apsis": SUNS3_AT, "dayHours": 52, "tiltDeg": 25, "season": .3, "color": "#b98a5a", "bright": .27, "cloud": .06, "mass": .9, "vistas": "buttes,hoodoos,canyon", "soil": [.300, .180, .105], "sand": [.440, .300, .185],
      "pillar": {"lat": -38.6, "lon": -6, "tallM": 14},      # ours: level sand, 3 m within 60 m around, no hill higher than half a degree, so that three low suns lay three clear shadows (examples/world/Pillar.h)
+     "spires": {"lat": -35.7, "lon": 3.2, "seed": 7, "flock": 9000},      # ours: 4.5 m of unevenness within 170 m, hills five degrees high round it; the near sun is covered there while it stands 22-36 degrees high, the far pair is down
      "air": {"pressurePa": 90000, "oxygenPpm": 180000, "carbonDioxidePpm": 5000, "oceanPermille": 5}},
 ]
 
@@ -77,7 +78,7 @@ def suns3(numbers):
     row = {**SUNS3, "cinema": True, "drawn": ["place", "orbit", "planet"], "planets": []}
     m = SUNS3["star"]["massSun"]
     for q in SUNS3_PLANETS:
-        o = {k: q[k] for k in ("id", "name", "radiusEarth", "au", "e", "apsis", "lean", "node", "dayHours", "tiltDeg", "season", "color", "rings", "bright", "pillar") if k in q}
+        o = {k: q[k] for k in ("id", "name", "radiusEarth", "au", "e", "apsis", "lean", "node", "dayHours", "tiltDeg", "season", "color", "rings", "bright", "pillar", "spires") if k in q}
         o["phase"], o["days"] = round(SUNS3_AT - q["apsis"], 4), round(365.25 * math.sqrt(q["au"] ** 3 / m), 4)
         if "air" in q:
             n = numbers[q["id"]]
