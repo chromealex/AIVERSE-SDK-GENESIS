@@ -55,6 +55,10 @@ struct Input {
     double cloudCover=-1;        // share of the sky under cloud (of the day side on a locked planet); below 0: from the rain
     double sandSea=0;            // share of a dry planet that lies under one sea of sand; rock stands out of it as islands. 0: sand gathers in patches
     double storms=0;             // share of the sky of a dry planet under storms of sand; 0: none
+    // Posed by whoever makes a planet up; 1 is what the model gives.
+    double rise=1;               // heights of mountains
+    double cratering=1;          // how many craters
+    double volcanoes=1;          // how many volcanoes; more than 1 also buries craters
     int width=2048;              // equirectangular, height = width / 2
     std::vector<float> relief;   // measured heights above sea level, metres, width x width/2; empty: drawn
 };
@@ -81,6 +85,7 @@ struct Maps {
     float low=0, high=0;                     // height range
     double oceanShare=0, cloudShare=0, iceShare=0, treeShare=0;
     bool plates=false;
+    bool shell=false;                        // the whole sea is frozen for good: its ice is the ground
     int craters=0;
 };
 
@@ -296,6 +301,9 @@ inline void rivers(std::vector<float>& h,const std::vector<float>& uplift,const 
 struct Plate { V centre, pole; double weight, speed, land; };
 } // namespace detail
 
+/// Whether the sea of a planet is frozen for good and covers most of it.
+inline bool frozenOver(const Input& in) { const auto& e=in.planet.env; return in.rocky && !in.liquidWater && in.relief.empty() && e.ocean_permille>=500 && e.temperature_C< -40; }
+
 inline Maps make(const Input& in) {
     using namespace detail;
     const auto& e=in.planet.env;
@@ -311,7 +319,9 @@ inline Maps make(const Input& in) {
     // A small world without air: too little heat for volcanoes and rifts, too small for the heights of a planet. Water frozen all
     // over it is no sea but its crust, as hard as rock in that cold, and keeps craters.
     const bool moon=in.rocky && air<.003 && (R<1900 || g<.25);
-    const double sea=caps || (moon && !in.liquidWater) ? 0 : water0;
+    // The sea of a cold planet frozen to its bed or for kilometres down is its crust too: a white shell with ridges and cracks, under air as well.
+    m.shell=!moon && frozenOver(in);
+    const double sea=caps || m.shell || (moon && !in.liquidWater) ? 0 : water0;
     const bool wetGround=in.liquidWater && e.rain_mm>20;
     const auto seed=std::uint32_t(in.seed^(in.seed>>32));
     Random rnd{in.seed*0x2545F4914F6CDD1Dull+7};
@@ -322,7 +332,7 @@ inline Maps make(const Input& in) {
     m.plates=in.rocky && in.waterOceans>.05 && in.liquidWater;
     const Grid C(in.width/2);
     const std::size_t NC=std::size_t(C.w)*std::size_t(C.h);
-    const double relief=1/g;
+    const double relief=in.rise/g, shape=std::min(1/g,2.2)*in.rise;
     std::vector<float> h;
     const bool measured=in.relief.size()==N;
     if (measured) h=in.relief;
@@ -392,7 +402,8 @@ inline Maps make(const Input& in) {
         // Hotspots: chains of shield volcanoes trailing across their plate. The plume pulses and the plate turns, so they
         // stand at uneven distances, off the line, large and small, some grown together.
         Random odd{seed+77};
-        for (int i=0;i<9;++i) {
+        const int hotspots=std::clamp(int(9*in.volcanoes+.5),0,40);
+        for (int i=0;i<hotspots;++i) {
             const V c=rnd.sphere(), way=unit(cross(rnd.sphere(),c));
             const double tall=(4200+rnd.u()*4200)*relief;
             const int chain=3+int(rnd.u()*6);
@@ -444,14 +455,14 @@ inline Maps make(const Input& in) {
         // One plate: an old cratered crust, half of it flooded by lava, and volcanoes that stay in place.
         const V low=rnd.sphere();
         // The craters make the relief of a moon: 20 km from the deepest to the highest on one as large as ours, 9 km on one of 200 km, like Mimas.
-        const double span=moon ? .012*dmath::exp(.6*dmath::log(1737/R))*R*1000 : 0;
-        const int shields=moon ? 0 : air>10 ? 34 : 7;
+        const double span=moon ? .012*dmath::exp(.6*dmath::log(1737/R))*R*1000*in.rise : m.shell ? 1800*in.rise : 0;      // ice flows: the mountains of a shell are low
+        const int shields=moon || m.shell ? 0 : std::clamp(int((air>10 ? 34 : 7)*in.volcanoes+.5),0,90);
         std::vector<std::array<double,3>> size; std::vector<V> where;
         const V hot=unit(cross(low,rnd.sphere()));
         for (int i=0;i<shields;++i) {
             where.push_back(air>10 ? rnd.sphere() : unit(hot+rnd.sphere()*.34));
             const double r=air>10 ? 120+rnd.u()*260 : 150+rnd.u()*170;
-            size.push_back({r,(air>10 ? 900+rnd.u()*2600 : 4200+rnd.u()*2900)*std::min(relief,2.7),r*(.10+.07*rnd.u())});
+            size.push_back({r,(air>10 ? 900+rnd.u()*2600 : 4200+rnd.u()*2900)*std::min(1/g,2.7)*in.rise,r*(.10+.07*rnd.u())});
         }
         h.assign(N,0.f);
         std::vector<float> rough(N);
@@ -460,25 +471,25 @@ inline Maps make(const Input& in) {
             const V warp{fbm(d*1.8,5,seed+1),fbm(d*1.8,5,seed+2),fbm(d*1.8,5,seed+3)};
             const double side=dot(d,low)+fbm(d*1.3+warp*.6,6,seed+4)*.75;
             const double high=1-smooth(-.12,.22,side-.1);
-            if (moon) {      // plains of old lava only where the body was large enough to melt
+            if (moon || m.shell) {      // plains of old lava only where the body was large enough to melt
                 const double plains=smooth(700,1300,R);
                 rough[G.at(x,y)]=float(mix(1,high,plains));
                 h[G.at(x,y)]=float(span*((high-.5)*.20*plains+fbm(d*1.7+warp*.8,4,seed+5)*.24+fbm(d*7+warp,5,seed+6)*(.03+.05*high)));
                 continue;
             }
-            double z=mix(-1500,1100,high)*std::min(relief,2.2)*(air>10 ? .5 : 1.0);
-            z+=(fbm(d*4.2+warp,7,seed+5,.55)*900+ridged(d*6+warp*1.5,6,seed+6)*(air>10 ? 700 : 480)*(.25+.75*high))*std::min(relief,2.2)*.8;
+            double z=mix(-1500,1100,high)*shape*(air>10 ? .5 : 1.0);
+            z+=(fbm(d*4.2+warp,7,seed+5,.55)*900+ridged(d*6+warp*1.5,6,seed+6)*(air>10 ? 700 : 480)*(.25+.75*high))*shape*.8;
             // Wrinkle ridges of the plains.
             z+=(1-high)*ridged(d*17+warp*3,4,seed+7)*120;
             const double bulge=dot(d,hot);
-            if (air<=10) z+=smooth(.55,.98,bulge)*3600*std::min(relief,2.2)*.6;
+            if (air<=10) z+=smooth(.55,.98,bulge)*3600*shape*.6;
             // A rift system radiating from the bulge.
             const V side2=unit(cross(hot,low));
             const double axis=dot(d,cross(hot,side2))+fbm(d*7+warp,5,seed+8)*.035, along=dot(d,side2);
             const double width=.012+.03*smooth(.25,.75,along)*(.6+.8*clamp01(.5+fbm(d*5,3,seed+9)));
             if (along>.12 && dot(d,hot)>-.15) {
                 const double cut=smooth(1.25,.72,std::abs(axis)/width)*smooth(.12,.3,along)*smooth(.97,.85,along);
-                z-=cut*(air>10 ? 1500 : 5200)*std::min(relief,2.2)*.6;
+                z-=cut*(air>10 ? 1500 : 5200)*shape*.6;
             }
             for (std::size_t i=0;i<where.size();++i) {
                 const V q=d-where[i];
@@ -494,7 +505,8 @@ inline Maps make(const Input& in) {
             h[G.at(x,y)]=float(z);
         } });
         // Craters the air lets through and nothing has wiped away.
-        const double keep=(in.sandSea>0 ? .3 : 1.0)*std::clamp(in.ageGyr/4.5,.1,1.5)*(air>10 ? .035 : air>.2 ? .25 : 1.0)*(in.waterOceans>.05 && e.pressure_Pa>300 ? .8 : 1.15);
+        const double keep=(in.sandSea>0 ? .3 : 1.0)*std::clamp(in.ageGyr/4.5,.1,1.5)*(air>10 ? .035 : air>.2 ? .25 : 1.0)*(m.shell ? .06 : in.waterOceans>.05 && e.pressure_Pa>300 ? .8 : 1.15)*
+            std::clamp(in.cratering,0.0,4.0)/(1+.6*std::max(in.volcanoes-1,0.0));      // the ice of a frozen sea is young
         const double finest=R*2*dmath::detail::kPi/G.w*2.2, smallest=moon ? finest : std::max(finest,30.0);
         const int most=int(5200*keep*sq(R/3390)*sq(43/smallest));
         struct Crater { V c; double r, depth; float fresh; };

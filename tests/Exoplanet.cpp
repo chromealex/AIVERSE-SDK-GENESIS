@@ -201,6 +201,14 @@ void science() {
     CHECK(std::fabs(value(early,"hydrogenEscape")/dl-1)<0.1);
     CHECK(value(withH2,"hydrogenEscape")<value(early,"hydrogenEscape"));
     CHECK(!noH2["derived"].find("hydrogenEscape"));
+    // Posed on an Earth: a cloudier sky cools it, busier volcanoes warm it and eat its oxygen, 1 changes nothing.
+    const std::string plain=R"({"name":"made","starTemperatureK":5772,"starLuminositySun":1,"semiMajorAU":1,"massEarth":1,"radiusEarth":1,"rotationHours":24,"biomes":false,"evolve":false,"future":false)";
+    const auto with=[&](const char* more) { return planet(plain+more+"}"); };
+    const auto made=with("");
+    CHECK(value(with(R"(,"cloudCover":0.8)"),"surfaceK")<value(made,"surfaceK")-3 && value(with(R"(,"cloudCover":0.1)"),"surfaceK")>value(made,"surfaceK")+3);
+    const auto fiery=with(R"(,"volcanismEarth":5)");
+    CHECK(value(fiery,"surfaceK")>value(made,"surfaceK")+3 && value(fiery,"oxygenPermille")<value(made,"oxygenPermille")/2);
+    CHECK(value(with(R"(,"volcanismEarth":1)"),"surfaceK")==value(made,"surfaceK") && !made["derived"].find("volcanismEarth"));
 }
 
 // The planet through time: the young Sun is faint, life needs time, land waits
@@ -577,6 +585,24 @@ void searchEnds() {
     }
 }
 
+// What one sets is what one gets, up to what the body can hold (inventoryNow).
+void inventory() {
+    const auto body=[](double mass,double radius,double au,double water,double air) {
+        char s[400]; std::snprintf(s,sizeof s,R"({"starTemperatureK":5772,"starLuminositySun":1,"starMassSun":1,"ageGyr":4.5,"semiMajorAU":%g,"massEarth":%g,"radiusEarth":%g,"waterOceans":%g,"volatilesPermille":%g,"inventoryNow":true})",au,mass,radius,water,air);
+        return planet(s);
+    };
+    const auto dry=body(.3,.91,1,0,1000);           // light for its size: water by its density, none by what is asked
+    CHECK(value(dry,"oceanPermille")==0 && value(dry,"waterOceans")==0 && dry["verdict"]["surface"].str()=="rocky" && value(dry,"pressurePa")>1000);
+    CHECK(value(dry,"pressurePa")<=1.51*101325*value(dry,"gravityG")*value(dry,"gravityG"));      // nor does its rock breathe out nine atmospheres instead of one
+    const auto wet=body(1,1,1,1,1000);
+    CHECK(value(wet,"oceanPermille")>600 && value(wet,"pressurePa")>9e4 && value(wet,"waterHeldOceans")>10 && value(wet,"volatilesHeldPermille")>2000);
+    const auto small=body(.0012,.13,1,1,1000);      // warm and small: neither stays, and the reply says so
+    CHECK(value(small,"waterHeldOceans")==0 && value(small,"volatilesHeldPermille")==0 && value(small,"oceanPermille")==0 && value(small,"pressurePa")<1);
+    const auto cold=body(.0012,.13,9,.05,1000);     // the same far from the star keeps its ice
+    CHECK(value(cold,"waterHeldOceans")>.05 && value(cold,"oceanPermille")>300 && !cold["verdict"]["liquidWater"].boolean());
+    invoke(R"({"planet":"earth","inventoryNow":1})",false);
+}
+
 void errors() {
     invoke(R"({"planet":"pandora"})",false);
     invoke(R"({"planet":"earth","eccentricity":1.5})",false);
@@ -607,6 +633,7 @@ int main(int argc,char** argv) try {
     young();
     spread();
     searchEnds();
+    inventory();
     errors();
     if (argc>1) std::ofstream(argv[1],std::ios::binary)<<dumped;
     std::cout<<"exoplanet ok\n";
