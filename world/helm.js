@@ -50,7 +50,7 @@ const LISTS = {
   low: () => [['wasd', 'лететь по взгляду'], ['eq', 'выше и ниже'], ['drag', 'тянуть землю'], ['wheel', 'ближе и дальше']],
   fly: own => [['wasd', 'лететь по взгляду'], ['eq', 'выше и ниже'], ['shift', 'быстрее'], ...head(own)],
   swim: own => [['wasd', 'плыть по взгляду'], ['eq', 'выше и ниже'], ['shift', 'быстрее'], ['wheel', 'шаг вперёд и назад'], ...head(own)],
-  inside: (own, dry) => [['wasd', dry ? 'лететь по взгляду' : 'плыть по взгляду'], ['eq', 'выше и ниже'], ['shift', 'быстрее'], ...head(own)],
+  inside: own => [['wasd', 'плыть по взгляду'], ['eq', 'выше и ниже'], ['shift', 'быстрее'], ...head(own)],
   walk: own => [['wasd', 'идти'], ['shift', 'быстрее'], ['space', 'прыгнуть'], ['eq', 'взлететь: E'], ...head(own)],
   air: () => [['wasd', 'лететь по взгляду'], ['shift', 'быстрее'], ['drag', 'осмотреться'], ['wheel', 'ближе и дальше']]
 };
@@ -70,10 +70,10 @@ function mount(parent, o) {
   const name = (e, s) => { const t = e.querySelector('span'); if (t.textContent !== s) t.textContent = s; };
   function words() { name(up, T('К поверхности')); name(out, T('На орбиту')); name(free, T('отпустить мышь')); ask.setAttribute('aria-label', T('Клавиши управления')); ask.title = T('Клавиши управления'); state = ''; }
   function look() {
-    const v = o.view(); let m = null, own = false, dry = false; try { m = v && v.mode; own = !!(v && v.captured); dry = m === 'inside' && /^film-/.test(v.state().body); } catch (_) {}        // between two worlds a view has no state yet
+    const v = o.view(); let m = null, own = false; try { m = v && v.mode; own = !!(v && v.captured); } catch (_) {}        // between two worlds a view has no state yet
     const list = LISTS[m], now = m + (own ? '+' : '');
     if (now !== state) {
-      const kind = state.replace('+', '') !== m; state = now; if (list) keys.innerHTML = list(own, dry).map(([p, s]) => `<span class="key">${PIC[p]}<span>${T(s)}</span></span>`).join('');
+      const kind = state.replace('+', '') !== m; state = now; if (list) keys.innerHTML = list(own).map(([p, s]) => `<span class="key">${PIC[p]}<span>${T(s)}</span></span>`).join('');
       // A hint once for the way of steering, again when the mouse is caught: how to get it back must be seen.
       if (list && (!seen.has(now) || (kind && m === 'swim'))) { seen.add(now); until = performance.now() + SHOWN; } else if (kind) until = 0;
     }
