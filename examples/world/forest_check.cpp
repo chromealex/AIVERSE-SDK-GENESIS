@@ -110,6 +110,8 @@ int main(int argc, char** argv) {
     if (const char* q=std::getenv("MODELS")) for (auto& m:quality.models) { m*=std::atof(q); if (m<=0) quality.few=0; }      // to weigh the parts
     if (const char* q=std::getenv("STANDS")) for (auto& m:quality.stands) m*=std::atof(q);
     if (const char* q=std::getenv("CARDS")) quality.cards=std::atof(q);
+    if (const char* q=std::getenv("LEAVES")) { const double m=std::atof(q); quality.leaves*=m; quality.rind*=m; }
+    if (const char* q=std::getenv("SHOOTS")) { const double m=std::atof(q); quality.shoots*=m; quality.round*=m; }
     gw::Forest forest(light,quality); forest.instant(true); forest.shadowReach(shadow);
     if (!forest.init(*dev)) { std::fprintf(stderr,"%s\n",forest.error().c_str()); return 1; }
     for (const auto& k:plan.wood.kinds) {

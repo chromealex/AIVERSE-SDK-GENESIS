@@ -39,11 +39,13 @@ public:
     struct Card { float4 at, across, along, hang, foot, more, look, bow[3]; };      // w: phase, sway below, sway above, tint, number of the tree; more: height of the tree, both ends of the card as shares of it, light; look: lamps, hue, -1 where the picture is mirrored; bow: from the middle line to the stalk at 0, .35 and .7 of the height
     struct Corner { float4 at, normal, round; };                            // at.w: share of the tree's height; normal.w: radius, m; round: cos, sin of the place round the stem, metres along it
     struct Face { Corner corner[3]; float4 foot, more; };                   // foot.w: number of the tree; more: its height, tint, light, 0
-    struct Run { const Leaves* leaves=nullptr; int cell=0, first=0, count=0; bool fine=false; };
+    struct Run { const Leaves* leaves=nullptr; int cell=0, first=0, count=0; bool fine=false; int seen=0; };      // the first `seen` are drawn
 
     bool init(gfx::Device& dev, const std::string& head, const std::string& light, std::string& error) {
         for (const auto& [rows,cols]:{std::pair{44,3},{9,1},{1,3}}) grid(dev,rows,cols*2);      // a leaf close by, a leaf, a stem
         for (const int n:{12,4}) wedge(dev,n);
+        // Needles: a card has thousands, at 36 triangles each a crown had 17 million. Their rows stand where the outline turns: at the foot and the tip.
+        strip(dev,{0,.08f,.3f,.65f,.9f,1},2); strip(dev,{0,.12f,.85f,1},1);
         return program(dev,leaf_,"leaves close up",head+kData+kLeafVs,light+kSkin+kLeafFs,error) &&
                program(dev,stem_,"stems close up",head+kData+kStemVs,light+kSkin+kStemFs,error) &&
                program(dev,rind_,"bark close up",head+kNoise+kRind+kRindVs,light+kSkin+kRind+kRindFs,error);
@@ -73,9 +75,9 @@ public:
     }
 
     void begin() { texels_.clear(); runs_.clear(); faceAt_[0]=faceAt_[1]=0; faces_[0].clear(); faces_[1].clear(); }
-    /// Cards of one species and one cell, near ones first.
-    void cards(const Leaves& l, int cell, const std::vector<Card>& all, bool fine) {
-        if (all.empty()) return; runs_.push_back({&l,cell,int(texels_.size()),int(all.size()),fine}); put(all.data(),sizeof(Card)/sizeof(float4)*all.size());
+    /// Cards of one species and one cell: `seen` of them that the picture may show, near ones first, then the others for nearest().
+    void cards(const Leaves& l, int cell, const std::vector<Card>& all, bool fine, int seen) {
+        if (all.empty()) return; runs_.push_back({&l,cell,int(texels_.size()),int(all.size()),fine,seen}); put(all.data(),sizeof(Card)/sizeof(float4)*all.size());
     }
     void face(const Face& f, bool fine) { faces_[fine ? 0 : 1].push_back(f); }
     std::size_t faces() const { return faces_[0].size()+faces_[1].size(); }
@@ -119,11 +121,11 @@ public:
         for (const bool stems:{false,true}) {
             bool set=false; const gfx::TextureHandle* data=nullptr;
             for (const auto& r:runs_) {
-                const auto& s=r.leaves->sprig[r.cell]; const int n=stems ? s.stems : s.blades; if (!n) continue;
+                const auto& s=r.leaves->sprig[r.cell]; const int n=stems ? s.stems : s.blades; if (!n || !r.seen) continue;
                 if (!set) { dev.setPipeline((stems ? stem_ : leaf_).pipe); ready(); dev.setTexture(4,sheet_); set=true; }
                 if (data!=&r.leaves->data) { data=&r.leaves->data; dev.setTexture(1,*data); }
                 const float4 u[3]={{float(r.first),float(n),float(stems ? s.stemAt : s.bladeAt),reach},{float(r.leaves->kind),r.leaves->card*100,0,0},{0,0,0,0}};
-                dev.setUniforms(0,u,sizeof u); const bool needle=r.leaves->kind==2; draw(dev,stems ? 2 : r.fine && !needle ? 0 : 1,r.count*n);
+                dev.setUniforms(0,u,sizeof u); const bool needle=r.leaves->kind==2; draw(dev,stems ? 2 : needle ? r.fine ? 5 : 6 : r.fine ? 0 : 1,r.seen*n);
             }
         }
     }
@@ -155,9 +157,10 @@ private:
     void keep(gfx::Device& dev, const std::vector<float>& v, const std::vector<std::uint16_t>& ix) {
         Grid g; g.count=std::uint32_t(ix.size()); gfx::BufferDesc d; d.label="close up"; d.size=v.size()*4; d.data=v.data(); g.vertices=dev.createBuffer(d); d.type=gfx::BufferType::Index; d.size=ix.size()*2; d.data=ix.data(); g.indices=dev.createBuffer(d); grids_.push_back(g);
     }
-    void grid(gfx::Device& dev, int rows, int cols) {                       // 0..1 along, -1..1 across
-        std::vector<float> v; std::vector<std::uint16_t> ix; const int w=cols+1;
-        for (int i=0;i<=rows;++i) for (int k=0;k<=cols;++k) { v.push_back(float(i)/float(rows)); v.push_back(float(k)/float(cols)*2-1); }
+    void grid(gfx::Device& dev, int rows, int cols) { std::vector<float> at; for (int i=0;i<=rows;++i) at.push_back(float(i)/float(rows)); strip(dev,at,cols); }
+    void strip(gfx::Device& dev, const std::vector<float>& at, int cols) {  // 0..1 along, -1..1 across
+        std::vector<float> v; std::vector<std::uint16_t> ix; const int w=cols+1, rows=int(at.size())-1;
+        for (const float t:at) for (int k=0;k<=cols;++k) { v.push_back(t); v.push_back(float(k)/float(cols)*2-1); }
         for (int i=0;i<rows;++i) for (int k=0;k<cols;++k) for (const int q:{0,1,w,1,w+1,w}) ix.push_back(std::uint16_t(i*w+k+q));
         keep(dev,v,ix);
     }
