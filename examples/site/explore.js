@@ -419,14 +419,14 @@ const VISTAS={towers:["Каменный лес","Башни известняка
   horn:["Острый пик","Ледники точили гору с нескольких сторон, пока от неё не остался гранёный пик. На Земле это Маттерхорн."],
   hoodoos:["Каменные иглы","Край плато распался на столбы: вода расширяла трещины, а твёрдые слои держались дольше. На Земле это Брайс-Каньон."],
   stripes:["Цветные холмы","Слои глины и песка разного цвета смяло в складки и размыло. На Земле это холмы Чжанъе."]};
-async function wonders(w){
+async function wonders(w){      // four at most where creatures live: those come first, and the ball stays in sight
   if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set(),list=await scene.view.vistas(w.id,24);if(!list.length){w.wonders=false;return;}
-  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).slice(0,8).map(({kind,lat,lon,distance,tilt,heading})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:true,go:{lat,lon,distance,tilt,heading,hour:10}}));
-  if(ground(now)===w){places(w);if(landed===w)pins(w);}
+  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).slice(0,w.living?4:8).map(({kind,lat,lon,distance,tilt,heading})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:true,go:{lat,lon,distance,tilt,heading,hour:10}}));
+  if(ground(now)===w){const p=$('#story'),told=p?p.textContent:'';places(w);if(told)say(told);if(landed===w)pins(w);}
 }
 function places(w){
   const list=(w.highlights||[]).map(h=>T(h.title));story=w.cat||w.kids||w.sun||w.rogue?w.line:'';spots.hidden=!list.length&&!story;
-  spots.innerHTML=`<p id="story" aria-live="polite"></p><div>${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;if(story)say(story);spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;kinds();
+  spots.innerHTML=`<p id="story" aria-live="polite"></p><div>${list.map((t,i)=>`<button type="button" data-i="${i}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>`;if(story)say(story);spots.append(clockBox);if(!clockBox.hidden)spots.hidden=false;kinds();if(w.living&&alien)alien.buttons();
 }
 const polar=v=>{if(v.polar)say(story=(story?story+' ':'')+T('Сейчас здесь полярная ночь, показан летний полдень.'));};      // the light of another season is said beside the picture
 const say=t=>{const p=$('#story');if(p&&p.textContent!==t)p.textContent=t;};
