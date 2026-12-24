@@ -331,7 +331,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     const double R=s.radius(), sea=s.sea(); const bool folded=s.folded();
     std::fill(cover,cover+W*W,planet::Cover{});      // a surface sets only what it knows of: what the planet before had left stood on this one, as the colour of its stones
     if (folded) { s.lay(t,N,points,ups,cover); for (int k=0;k<W*W;++k) heights[k]=planet::length(points[k])-R; } else s.fill(t,N,heights,cover);
-    // A lake is drawn by the ground itself: its mesh lies at the water, its texels say so by ice and grass both full, which no other ground has, and by rock where it seldom freezes (Ground.h).
+    // A lake is drawn by the ground itself: its mesh lies at the water, its texels say so by ice and grass both full, which no other ground has, and by rock where it seldom freezes (Ground.h): 160, for what is over that is foam.
     static bool lake[W*W], open[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
     const double far=lakes && lakes->spacing(t.side(R)/N)<=0 ? 400 : 0;      // tiles too wide for the measured heights stand on the map of the globe: there the outline alone counts
     for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k]-far,level,&open[k]))) heights[k]=level; }
@@ -386,7 +386,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
             const Vec up=ups[at(i,j)], e=planet::normalize(std::fabs(up.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},up)), way=e*((c.flow[0]-128)/127.)+planet::cross(up,e)*((c.flow[1]-128)/127.), a=planet::normalize(across-up*planet::dot(across,up));
             const auto turned=[](double v) { return std::uint8_t(std::lround(127+127*std::clamp(v,-1.,1.))); };
             f[0]=turned(planet::dot(way,a)); f[1]=turned(planet::dot(way,planet::cross(up,a))); f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=c.shoal; q[2]=std::uint8_t(160+c.froth*95/255); q[1]=q[3]=c.lake; l[3]=0;
-        } else if (lake[at(i,j)]) { f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=0; q[2]=open[at(i,j)] ? 255 : 0; q[1]=q[3]=255; l[0]=38; l[1]=62; l[2]=72; l[3]=0; }
+        } else if (lake[at(i,j)]) { f[2]=0; if (heights[at(i,j)]>0) f[3]=255; q[0]=0; q[2]=open[at(i,j)] ? 160 : 0; q[1]=q[3]=255; l[0]=38; l[1]=62; l[2]=72; l[3]=0; }
         else if (c.lake && !lakes) { q[1]=std::max(q[1],c.lake); q[3]=std::uint8_t(c.lake+q[3]*(255-c.lake)/255); }      // the water's edge between two texels
         std::copy(f,f+4,o.form+4*k); std::copy(l,l+4,o.look+4*k); std::copy(q,q+4,o.kind+4*k);
     }

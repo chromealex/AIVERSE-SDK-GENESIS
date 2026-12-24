@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: lakes and flows of lava show up in browsers. Their program declared a block of data longer than what it was given, and a browser then draws nothing (`Eruptions.h`). Lakes that never freeze, of the Earth and of invented planets, are water again and not white foam (`Worker.cpp`).
 - Damaged saves, network messages and world codes are refused and no longer crash the game ([docs/hostile-bytes.md](docs/hostile-bytes.md)). Every part of the living world has `valid()` (`src/Valid.h`), and `restore()` asks it. A failed late join leaves the world as it was, commands with broken numbers are dropped, a link closes on a frame over 64 MB. Checks `hostile_0/1`, workflows Sanitizers and iOS.
 - Windows: the checks no longer need more memory than the compiler has, long shader texts are split into pieces MSVC takes (`long_strings`).
 - World viewer: acid rain on 132 overcast dry planets of the catalogue, worked out from their warmth, pressure and gravity with the sulphur of Venus assumed; on 12 it reaches the ground (`tools/world/showers.mjs`, [docs/weather.md](docs/weather.md#осадки-из-состава-воздуха)).
