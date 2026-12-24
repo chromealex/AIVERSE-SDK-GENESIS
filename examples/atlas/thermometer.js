@@ -93,6 +93,11 @@ function read(v,w,moon){
   let hour=12;if(sun){const back=window.GenesisDaytime&&id?window.GenesisDaytime.sense(w.id?w:{id}):1;hour=((12+back*(((lon-lonOf(sun)+540)%360+360)%360-180)/15)%24+24)%24;}
   const ground=isFinite(s.ground)?s.ground:0,up=ground+Math.max(0,isFinite(s.altitude)?s.altitude:0),high=up/1000,shift=w.shift||0,grown=c=>k===1?c+shift:warmer(c);
   const say=(near,c,top,basis,range)=>{const on=up-Math.max(ground,0)<100,out=high>top;return {c:grown(out||on?near:c),kind:out?'below':on?'near':'air',basis:shift?'model':basis,range};};
+  // The ground of another age has a climate of its own: today's measured one belongs to other lands under other parallels.
+  const old=v.climate;if(old&&old.warm&&!moon){
+    if(!maps.has(old))maps.set(old,field(old.warm.t,old.warm.w,old.warm.h,old.g.surfaceC));const e=computed(old.g,maps.get(old),lat,lon,dec,hour,ground,up),out=high>roof(old.g);
+    return {c:out||up-Math.max(ground,0)<100?e.near:e.c,kind:out?'below':up-Math.max(ground,0)<100?'near':'air',basis:'model',range:[-100,60]};
+  }
   if(id==='earth'){
     const lean=clamp(Math.sin(dec*RAD)/Math.sin(23.44*RAD),-1,1),n=today(),wave=q=>-Math.cos((n-q+10)/365.25*2*Math.PI),lag=30,x=year?Math.sin(year.ls*RAD-lag/365.25*2*Math.PI):Math.abs(wave(0)-lean)<.03?wave(lag):lean*Math.cos(lag/365.25*2*Math.PI);   // the Sun of this very day tells spring from autumn, a chosen one does not
     const e=earth(lat,lon,x,hour,ground,up);return e&&say(e.near,e.c,AIR.earth.top,'climate',[-100,60]);
