@@ -53,6 +53,8 @@ struct Input {
     double radiusKm=6371;
     double waterOceans=1;
     double cloudCover=-1;        // share of the sky under cloud (of the day side on a locked planet); below 0: from the rain
+    double sandSea=0;            // share of a dry planet that lies under one sea of sand; rock stands out of it as islands. 0: sand gathers in patches
+    double storms=0;             // share of the sky of a dry planet under storms of sand; 0: none
     int width=2048;              // equirectangular, height = width / 2
     std::vector<float> relief;   // measured heights above sea level, metres, width x width/2; empty: drawn
 };
@@ -73,7 +75,9 @@ struct Maps {
     std::vector<float> cloudTop;             // how high the clouds of the place reach, share of the layer 0..1
     double cloudWindMS=0;                    // wind that carries the clouds, m/s; it turns with every circulation cell
     int cloudCells=0;                        // circulation cells in a hemisphere, 0 on a locked planet
+    bool sandStorms=false;                   // the layer is no cloud but sand carried by the wind, from the ground up
     double cloudBaseM=1000, cloudTopM=11000; // the layer: where rising air condenses, where it stops (tropopause)
+    double sandLine=0;                       // the shore of the sea of sand, metres; 0: there is none
     float low=0, high=0;                     // height range
     double oceanShare=0, cloudShare=0, iceShare=0, treeShare=0;
     bool plates=false;
@@ -490,7 +494,7 @@ inline Maps make(const Input& in) {
             h[G.at(x,y)]=float(z);
         } });
         // Craters the air lets through and nothing has wiped away.
-        const double keep=std::clamp(in.ageGyr/4.5,.1,1.5)*(air>10 ? .035 : air>.2 ? .25 : 1.0)*(in.waterOceans>.05 && e.pressure_Pa>300 ? .8 : 1.15);
+        const double keep=(in.sandSea>0 ? .3 : 1.0)*std::clamp(in.ageGyr/4.5,.1,1.5)*(air>10 ? .035 : air>.2 ? .25 : 1.0)*(in.waterOceans>.05 && e.pressure_Pa>300 ? .8 : 1.15);
         const double finest=R*2*dmath::detail::kPi/G.w*2.2, smallest=moon ? finest : std::max(finest,30.0);
         const int most=int(5200*keep*sq(R/3390)*sq(43/smallest));
         struct Crater { V c; double r, depth; float fresh; };
@@ -535,6 +539,13 @@ inline Maps make(const Input& in) {
         const double s0=sea>0 ? level(h,G,sea) : level(h,G,.5);
         for (auto& z:h) z-=float(s0);
         if (wetGround) { std::vector<float> flat(N,0.f), wet(N,1.f); rivers(h,flat,wet,G,R,.01,5); }
+    }
+    // A sea of sand fills the low ground nearly even: what lay a kilometre deep is left as a hollow of eighty metres. The rest stands above its shores.
+    const bool buried=in.sandSea>0 && sea<=0 && !measured && in.rocky && !moon && e.pressure_Pa>300;
+    if (buried) {
+        const double top=level(h,G,std::min(in.sandSea,.97)), low=double(*std::min_element(h.begin(),h.end())), deep=(top-low)*.08;
+        for (auto& z:h) z=float(z<top ? deep-(top-z)*.08 : deep+(z-top));
+        m.sandLine=deep;
     }
     m.height=h;
 
@@ -623,7 +634,7 @@ inline Maps make(const Input& in) {
         // Dunes and dust gather in dry, low, flat land.
         const double arid=water || wetGround ? smooth(.62,.26,r/std::max(180.0,220+22*std::max(t,-5.0))) : .55;
         const double patch=smooth(.05,.42,fbm(d*4.4,5,seed+81)+.12-z*g/9000);
-        m.sand[i]=float(e.pressure_Pa>300 ? arid*patch : 0);
+        m.sand[i]=float(buried ? std::max(smooth(70,-10,double(h[i])-m.sandLine),.45*patch) : e.pressure_Pa>300 ? arid*patch : 0);
         m.tone[i]=float(clamp01(.5+.85*fbm(d*2.6+V{fbm(d*3,4,seed+82),fbm(d*3,4,seed+83),0}*.6,7,seed+84,.56)));
     } });
 
@@ -776,6 +787,25 @@ inline Maps make(const Input& in) {
                 const double reach=clamp01((m.temperature[i]-cold)/std::max(hot-cold,1.0));   // cold air has a low ceiling
                 m.cloudTop[i]=float(clamp01(mix(shallow[i],std::max<double>(shallow[i],reach),clamp01(deep[i])*smooth(-.05,.45,over))+std::max(double(h[i])*.9,0.0)/(m.cloudTopM-m.cloudBaseM)));   // air climbs over the mountains
             }
+        }
+    } else if (in.storms>0 && in.rocky && e.pressure_Pa>2000) {
+        // Storms of sand on a dry planet: fields a thousand kilometres wide with a steep front, over the sand they are made of. They reach as high as the air
+        // is stirred by the day, some kilometres (on the Earth walls of dust are 1 to 3 km high, the stirred air over the Sahara 5 to 6).
+        m.sandStorms=true; m.cloudBaseM=-1500; m.cloudTopM=5500; m.cloudCells=locked ? 0 : std::max(1,int(cells.climate.nCells));
+        m.cloudWindMS=18;                    // as fast as a front of dust goes over the Sahara; slower wind lifts little
+        std::vector<float> f(N);
+        rows(G.h,[&](int y) { for (int x=0;x<G.w;++x) {
+            const V d=G.dir(x,y); const auto i=G.at(x,y);
+            const V bent{fbm(d*2.3,4,seed+101),fbm(d*2.3,4,seed+102),fbm(d*2.3,4,seed+103)};
+            // The belts where the wind of a circulation cell is strongest, away from its calm edges and from the caps.
+            const double lat=std::abs(climateLat(d)), blows=smooth(3,14,lat)*smooth(68,50,lat);
+            f[i]=float(fbm(d*3.0+bent*.9,6,seed+104,.55)+.30*blows+.22*m.sand[i]-.6*m.ice[i]);
+        } });
+        const double edge=level(f,G,1-std::min(in.storms,.8));
+        m.cloudAmount.resize(N); m.cloudVeil.assign(N,0.f); m.cloudTop.resize(N);
+        for (std::size_t i=0;i<N;++i) {
+            const double over=double(f[i])-edge;
+            m.cloudAmount[i]=float(clamp01(over>0 ? .27+.7*(1-dmath::exp(-7*over)) : .27+1.6*over)); m.cloudTop[i]=float(mix(.30,.92,smooth(0,.30,over)));
         }
     }
 

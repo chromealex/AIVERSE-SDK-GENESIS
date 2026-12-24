@@ -71,7 +71,7 @@ struct Tile {
 /// `lava`: how much of that rock is the skin of a flow, as it set: ropes, blocks, glass, pillows under water (Macro.h).
 /// `lake`: above 127 the height is that of fresh water, a lake or a river over its bed (Vistas.h).
 /// `open`: share of the sky seen from there, less in the cracks between slabs. `seen`: how much of the colour is a satellite's, crowns and all.
-struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0, seen=0, lake=0; };
+struct Cover { std::uint8_t sand=0, soil=0, rock=0, snow=0, grass=0, trees=0, wet=0, ice=0; std::uint8_t color[3]{}, open=255, lava=0, seen=0, lake=0; std::uint8_t clear=0; };       // clear: no loose stone lies there
 
 /// A coloured map as a JPEG keeps it: the tone of every pixel, the hue of every two by two. Half of the bytes, and nothing is lost that
 /// the file had. Even sides.
@@ -138,12 +138,16 @@ public:
     virtual const Surface* under() const { return nullptr; }
     /// Broken into slabs: its loose stones are flat pieces of them, and the ground has the small ones itself (Slabs.h).
     virtual bool slabby() const { return under() && under()->slabby(); }
+    /// Share of the ground, 0..1, that lies under a sea of sand too deep for any stone to show; false: there is no such sea.
+    virtual bool drowned(const Vec* d, int n, double* share) const { return under() && under()->drowned(d,n,share); }
     /// Share of the ground under loose stones at n directions, 0..1; false where nothing tells swarms of them from bare ground (Drifts.h).
     virtual bool litter(const Vec* d, int n, double* share) const { return under() && under()->litter(d,n,share); }
     /// The air is thick enough to carry sand and dust: stones differ from the dust round them.
     /// Loose stones here are rounded, ground by a stream, and none has a larger radius than this, metres; 0: broken rock of any size.
     virtual double cobbles() const { return under() ? under()->cobbles() : 0; }
     virtual bool windy() const { return under() && under()->windy(); }
+    /// How far grass may dry out, 1 as on the Earth, little on a world where the rain does not end.
+    virtual double parched() const { return under() ? under()->parched() : 1; }
     virtual Climate climate(Vec direction) const { return under() ? under()->climate(direction) : Climate{}; }
     /// The trees of the planet, Wood.h; null where none grow.
     virtual const Wood* wood() const { return under() ? under()->wood() : nullptr; }

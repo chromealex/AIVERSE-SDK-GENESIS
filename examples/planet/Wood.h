@@ -4,6 +4,7 @@
 // A tree has a place and a number `a` (0..1) that belong to the planet for ever; it stands where a < keep, the density of the
 // wood there: Cover::trees, worked out by Ground.h (groves, hollows, rivers, cliffs, shores, the cold). A change of climate
 // or season changes the density, never the places, and every distance shows the same trees.
+#include "Spot.h"
 #include "Tile.h"
 #include <algorithm>
 #include <cstring>
@@ -28,6 +29,7 @@ struct Wood {
     double heightM=20, crownM=10;       // a grown tree; crown is a diameter and the mean distance between trunks
     std::vector<WoodKind> kinds{{}};    // the first is the planet's main tree
     int seed=0;
+    double glade=0;                     // metres: every place where a herd or a grove may stand (Spot.h) is left open that far
 
     /// agoMa: the Earth so many million years ago, see bygone(). The Earth has trees of its own by climate; elsewhere the planet's one plan stands among its neighbours of near kinds.
     static Wood of(double heightM, double crownM, std::string_view habit, std::string_view leaf, bool earth=false, double agoMa=0) {
@@ -49,6 +51,9 @@ struct Wood {
         else if (leaf=="frond" || habit=="rosette") { w.kinds={{.model="cocos"},shrub}; w.kinds[1].share=.3; }
         else if (needles(habit,leaf)) w.kinds={{.model="spruce"},{.model="pine",.share=.35,.tall=.9,.tint=1.05},{.model="oak",.share=.12,.tall=.8,.wide=.95,.tint=1.12},shrub};
         else w.kinds={{.model="oak"},{.model="spruce",.share=.16,.tall=1.1,.wide=.8,.tint=.84},{.model="birch",.share=.18,.tall=.85,.wide=.7,.tint=1.12},shrub};
+        // Hot wet woods have storeys: a few giants over the roof, fans of fronds under it.
+        if (!earth && heightM>=20 && !needles(habit,leaf)) for (const WoodKind& k:{WoodKind{.model="oak",.share=.10,.tall=1.75,.wide=1.35,.tint=.86,.from=20,.full=25,.open=-1},WoodKind{.model="cocos",.share=.42,.tall=.55,.wide=.8,.tint=1.1,.from=20,.full=25,.open=-1}}) w.kinds.push_back(k);
+        if (!earth && heightM>=20 && !needles(habit,leaf)) for (auto& k:w.kinds) if (k.model=="spruce") k.fade=17, k.to=24;
         // Dry open country has forms of its own on any world: flat crowns that shade their roots, trunks that store water, thorns.
         if (!earth && heightM>=3.5) for (const WoodKind& k:{WoodKind{.model="umbrella-acacia",.share=.8,.tall=.5,.wide=.95,.from=16,.full=23,.open=1},WoodKind{.model="baobab",.share=.12,.tall=.7,.wide=1.05,.tint=1.05,.from=18,.full=25,.open=1},
             WoodKind{.model="thorn-bush",.share=.35,.tall=.13,.wide=.5,.tint=.95,.from=16,.full=22,.open=1,.bush=true}}) w.kinds.push_back(k);
@@ -147,7 +152,8 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
         for (auto j=std::int64_t(std::floor(tile.y*lo));double(j)<(tile.y+1)*lo;++j) for (auto i=std::int64_t(std::floor(tile.x*lo));double(i)<(tile.x+1)*lo;++i) {
             const Place p=place(i,j);
             if (p.u<0 || p.u>=1 || p.v<0 || p.v>=1 || (!close && !woodStays(p.a))) continue;
-            const double keep=at(p.u,p.v,[&](std::size_t k) { return cover[k].trees; })/255;
+            double keep=at(p.u,p.v,[&](std::size_t k) { return cover[k].trees; })/255;
+            if (w.glade>0 && keep>0) { const Vec d=tile.at(p.u,p.v); const double far=faunaFar(d,R)/w.glade; if (far<1.3) keep*=smooth(.75,1.25,far+.5*(soft(d*(R/9),w.seed+640)-.5)); }      // with a ragged edge
             if (double(p.a)>=keep) continue;
             if (round) {                                                    // thickets with ways between them, not a sowing
                 const double thick=smooth(.36,.62,soft(tile.at(p.u,p.v)*(R/(w.crownM*2.3)),w.seed+5200));

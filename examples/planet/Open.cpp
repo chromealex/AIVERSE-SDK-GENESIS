@@ -60,7 +60,7 @@ std::unique_ptr<Surface> open(Maps m) {
     Look l;
     l.radiusM=g.number("radiusKm")*1000; l.gravityG=g.number("gravityG",1); l.rainMm=g.number("rainMm");
     l.pressurePa=g.number("pressurePa"); l.coldC=g.number("warmC.0"); l.hotC=g.number("warmC.1");
-    l.craterShare=g.number("craters",1);
+    l.craterShare=g.number("craters",1); l.sandSea=g.number("sandSea",0);
     const auto seed=g.word("seed");
     std::from_chars(seed.data(),seed.data()+seed.size(),l.seed); l.vistas=g.word("vistas");
     l.sea=g.has("sea") && g.word("sea")!="none" && g.number("shares.ocean")>0;
@@ -70,7 +70,7 @@ std::unique_ptr<Surface> open(Maps m) {
     l.soil=g.color("ground.soil",l.soil); l.rock=g.color("ground.rock",l.rock); l.sand=g.color("ground.sand",l.sand);
     l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit"); l.mat=g.word("plants.ground.habit")=="mat";
     if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{});
-        l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth,g.number("plants.canopy.agoMa",0)); }
+        l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth,g.number("plants.canopy.agoMa",0)); l.wood.glade=g.number("glade",0); }
     l.herb=g.color("plants.ground.leafColor",l.leaf);
     Fields f;
     f.width=m.width;

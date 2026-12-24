@@ -291,7 +291,9 @@ void main(){
   vec3 alb=mix(green,yellow,smoothstep(.02,.35,dry)); alb=mix(alb,straw,smoothstep(.3,.75,dry)); alb=mix(alb,vec3(.30,.215,.14),dust); pass*=1.-.45*dry; pass*=1.-.6*dust; rough=clamp(rough+.22*dry+.35*dust+.10*(fuzz(vec2(xm,ym)*2.2,s+16)-.5)+(under?.16:0.),.2,.98);
   float nl=dot(N,w_sun.xyz), k=max(nl,0.)*.80, back=(max(-nl,0.)*.55+.05+pow(max(dot(-V,w_sun.xyz),0.),4.)*.45)*pass*1.5; vec3 through=alb*mix(vec3(1.35,1.30,.42),vec3(1.2,.95,.55),dry);
   vec3 L_=alb*(vSun*k*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.15+vec3(1.,.62,.32)*vAo.y*4.*(.62-.38*dot(N,up))*mix(.35,1.,ao))+through*(vSun*back*sh*mix(.4,1.,ao)+skyOn(-N,up,ao)*.35*pass);
-  L_+=vSun*sh*shine(N,V,rough)*ao*mix(.45,.9,here)+mirrored(N,V,up,rough)*ao*.35; put(L_); }
+  L_+=vSun*sh*shine(N,V,rough)*ao*mix(.45,.9,here)+mirrored(N,V,up,rough)*ao*.35;
+  float dark=1.8*lifeDark(mu); if(dark>0.) L_+=dark*(lifeTone(.12+.55*fract(own*3.7+age))*(.9*lifeDots(vec2(xm,ym)/11.+own*7.,1.,.34)+.10*clamp((shade-.55)*4.,0.,1.))+alb*lifeTone(.35)*.7*ao);
+  put(L_); }
 )";
     static constexpr const char* kStemFs=R"(
 in vec3 vD; in vec4 vU; flat in vec2 vKind;
@@ -376,13 +378,13 @@ void main(){ float d=length(vP); fade(clamp((d_form.w-d)/(d_form.w*.22),0.,.9999
   float R=vU.w; vec3 q=vec3(normalize(vU.xy)*R,vU.z); float px=length(vec2(length(dFdx(vP)),length(dFdy(vP))))*.75; vec4 k; int kind=int(d_form.y+.5); float small=min(1.,R*9.), h=rind(kind,q,R,px,k)*small; vec3 N=raised(G,h*.001);
   float mu=dot(up,w_sun.xyz), ao=(.2+.8*clamp(vAo.x,0.,1.))*mix(1.,k.w,.85), nl=dot(N,w_sun.xyz), sh=sunShade(toScene(vP),toScene(G)/w_turn[0].w)*mix(1.,smoothstep(.15,.75,k.w+nl*.4),.7);
   float b=clamp(k.x,.08,1.); b=mix(.62,b,mix(.6,1.,small)); vec3 alb=young(barked(w_bark.rgb*(.30+2.7*b*b*.62)*vTint),vTint*(.6+.65*b),R);
-  alb*=kind==2?mix(vec3(.86,.95,1.05),vec3(1.55,.86,.50),clamp(k.y,0.,1.)):kind==5?mix(vec3(1.),k.y>0.?vec3(.78,.86,.62):vec3(1.25,1.22,1.),min(abs(k.y),1.)):kind==4?mix(vec3(1.),vec3(1.18,.90,.68),k.y):mix(vec3(1.),vec3(1.22,.92,.66),clamp(k.y,-.3,1.));
+  float veins=smoothstep(.12,.55,1.-k.w)*smoothstep(.42,.62,fuzz(q*vec3(3.,3.,1.1)+11.,33)); alb*=kind==2?mix(vec3(.86,.95,1.05),vec3(1.55,.86,.50),clamp(k.y,0.,1.)):kind==5?mix(vec3(1.),k.y>0.?vec3(.78,.86,.62):vec3(1.25,1.22,1.),min(abs(k.y),1.)):kind==4?mix(vec3(1.),vec3(1.18,.90,.68),k.y):mix(vec3(1.),vec3(1.22,.92,.66),clamp(k.y,-.3,1.));
   if(kind==6) alb=mix(greens()*vTint*vec3(1.75,1.55,1.05)*b*1.6,vec3(.26,.17,.085)*b*1.6,k.y*.7);
   if(kind==0) alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.08,1.02,.92),.45);
   if(kind==7) alb=mix(alb,vec3(dot(alb,vec3(.33)))*vec3(1.08,1.,.93),.5);
   float hue=fuzz(q*9.,31); vec3 crust=mix(vec3(.30,.33,.27),vec3(.42,.33,.10),smoothstep(.62,.70,hue)); alb=mix(alb,crust*(.55+.8*b),min(k.z,1.)*.8);
   float dust=smoothstep(.1,.8,dot(N,up))*.55+.22*smoothstep(.55,.2,k.w); alb=mix(alb,vec3(.30,.215,.14),clamp(dust,0.,.6)*(kind==4?.4:.8));
-  float rough=kind==6?.42:.86; put(alb*(vSun*max(nl,0.)*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.3+vec3(1.,.62,.32)*vAo.y*.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.5); }
+  float rough=kind==6?.42:.86; put(alb*(vSun*max(nl,0.)*sh*mix(.55,1.,ao)+skyOn(N,up,ao)+bounce(mu,ao)*1.3+vec3(1.,.62,.32)*vAo.y*.5*(.62-.38*dot(N,up))*mix(.35,1.,ao))+vSun*sh*shine(N,V,rough)*ao+mirrored(N,V,up,rough)*ao*.5+1.8*lifeDark(mu)*(lifeTone(.80+.2*hue)*veins*(.22+1.5*exp(-max(q.z,0.)*.35))+alb*lifeTone(.4)*.7)); }
 )";
 };
 
