@@ -4,6 +4,7 @@
 // No renderer: World.cpp hands the list to Herd.h, and fauna_check.cpp runs the rules without a window.
 #include "Beast.h"
 #include "FaunaPlace.h"
+#include "Habits.h"
 #include <functional>
 #include <string>
 #include <unordered_map>
@@ -23,11 +24,13 @@ public:
         bool made=false;                                        // given by the numbers of an invented planet or by a film, see Fauna::shore
         double low=0, top=0;                                    // metres over the ground between which it flies; 0: it walks
         double speed=1, length=1, tall=1, stride=1;             // of the grown animal; metres a second, metres
+        double run=0, runStride=0; bool lies=false;             // of its model: metres a second, 0: it only walks; metres; whether it can lie down
         float tone=1;
         double sight=2600;                                      // metres, by the picture's pixels
         bool flaps=false;                                       // a flyer that never glides: pairs and small flocks in straight lines with wide turns, not circles
         bool dark=false;                                        // keeps under the ground while a sun lights the place
         bool hunts=false;                                       // alone or in twos, and does not graze
+        bool folk=false;                                        // people: they neither graze nor lie about, and nobody hunts them
         int beast=-1;                                           // Herd::kind(), -1 until the model is here
         double glade=0, spread=0;                               // metres: a grove of what cannot walk, a ring round the open place where a herd may stand
         double faces=1e9;                                       // of a grove: all turned one way, radians from north towards east; kStar: to a star that never moves; otherwise anyhow
@@ -38,7 +41,7 @@ public:
             float tint[3]{1,1,1};
             int least=0, most=1000;                             // in one herd; `least` come before all others
             bool young=false, own=false;                        // a calf; a model of its own
-            int beast=-1; double speed=1, stride=1;             // of that model
+            int beast=-1; double speed=1, stride=1, run=0, runStride=0; bool lies=false;       // of that model
         };
         bool roosts=false; double roost[2]{}, above[2]{};       // one flock more, always about this place (latitude, longitude), metres over its ground: between cliffs, at rocks in the air
         std::vector<Form> forms;                                // none: all look alike
@@ -85,7 +88,7 @@ public:
         for (auto* h:near_) { double dt=pace;
             const Kind& k=kinds_[std::size_t(h->kind)]; if (h->far>std::max(k.sight,h->guests<0 ? 0 : kinds_[std::size_t(h->guests)].sight)+300 || (h->small && h->far>std::max(300.,.5*std::hypot(k.length,k.tall)/(1.5*sharp)))) continue;       // only made ready
             h->owed+=std::min(dt,.1); if (!k.flies() && h->far>kNear && (frame_+h->turn)%6) dt=0; else dt=std::exchange(h->owed,0.0);
-            if (dt>0) { if (k.flies()) soar(*h,k,dt); else if (!k.rooted()) live(*h,dt); }
+            if (dt>0) { if (k.flies()) soar(*h,k,dt); else if (!k.rooted()) live(*h,dt,height); }
             if (k.dark) { const double open=light && light(h->dir)<.03 ? 1 : 0; h->out=h->out<0 ? open : std::clamp(h->out+(open>.5 ? pace/8 : -pace/5),0.0,1.0); if (h->out<=0) continue; }
             // A flock keeps its height over one place. What is loaded of the ground changes with the camera, so it comes to a new measure of that place slowly.
             if (double base=h->base; !k.flies()) { if (height(h->dir,base)) h->base=base; } else if (h->hangs && height(h->over,base)) h->base+=h->all.empty() || h->all[0].high<-1e29 ? base-h->base : std::clamp(base-h->base,-1.5*pace,1.5*pace);
@@ -144,8 +147,8 @@ public:
     bool found(Found& f) { if (!seek_.done) return false; f=seek_.found; seek_={}; return true; }
 
 private:
-    struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30, high=-1e30, climb=0, over=0; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; };
-    struct Flock { bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all;
+    struct One { std::uint32_t id=0; int kind=0, form=-1; double x=0, y=0, yaw=0, toX=0, toY=0, phase=0, left=0, blend=1, beat=1, lift=0, round=30, high=-1e30, climb=0, over=0; float size=1, tint=1; Deed was=Deed::Stand, act=Deed::Stand; Habits::Own own; };
+    struct Flock { bool awake=false, tight=false; Habits::Band bands[2]; bool hangs=false, small=false; Vec over; double calm=0; int kind=0, guests=-1; Vec dir, e, n; double base=0, room=1, reach=130, face=0, goalX=0, goalY=0, wait=30, far=0, owed=0, low=0, top=0, wide=1, out=-1; std::uint32_t dice=1, turn=0; std::vector<One> all;
         double roll() { dice^=dice<<13; dice^=dice>>17; dice^=dice<<5; return double(dice>>8)/16777216.0; } };
     struct Host { Vec place; bool set=false; std::unique_ptr<Flock> flock; };
     struct Cell { Site site; bool here=false; std::uint64_t seen=0; std::unique_ptr<Flock> flocks[3]; };
@@ -187,20 +190,29 @@ private:
         if (!small && !k.with.empty() && h->roll()<.6) { const int w=k.with[std::size_t(h->roll()*double(k.with.size()))%k.with.size()]; const Kind& g=kinds_[std::size_t(w)];
             if (fits(g,slot,planet::latitude(h->dir),planet::longitude(h->dir),s)) { h->guests=w; guests=std::max(1,int((g.least+h->roll()*(g.most-g.least+1))*.6)); n+=guests; } }
         h->room=std::max(k.length,guests ? kinds_[std::size_t(h->guests)].length : 0)*1.9*std::sqrt(double(n)); h->face=h->roll()*2*planet::kPi; h->wait=20+60*h->roll(); h->turn=h->dice%6;
-        if (k.rooted()) { grow(*h,k,n); return h; } if (small) { h->small=true; h->reach=h->room+30; h->wide=.6; }
+        if (k.rooted()) { grow(*h,k,n); return h; } if (small) { h->small=h->tight=true; h->reach=h->room+30; h->wide=.6; }
         // Among groves the herd keeps to its glade.
-        for (const auto& g:kinds_) if (g.rooted() && slot==0) h->reach=std::min(h->reach,std::max(h->room+5,g.glade));
+        for (const auto& g:kinds_) if (g.rooted() && slot==0) { h->tight=true; h->reach=std::min(h->reach,std::max(h->room+5,g.glade)); }
         for (int j=0;j<n;++j) { One m; m.id=++ids_; m.kind=i; if (guests && h->roll()*(n-j)<guests) { m.kind=h->guests; --guests; } const Kind& own=kinds_[std::size_t(m.kind)];
             const bool young=j>1 && h->roll()<own.young; // beside one another, not in one another
             for (int q=0;q<30;++q) { const double r=h->room*std::sqrt((j+h->roll())/n)*(1+q*.03), a=j*2.39996+h->roll(); m.x=r*std::cos(a); m.y=r*std::sin(a)*.8;
                 if (std::none_of(h->all.begin(),h->all.end(),[&](const One& o) { return std::hypot(o.x-m.x,o.y-m.y)<between(m,o)*1.15; })) break; }
             m.yaw=h->face+(h->roll()-.5)*2.2; m.size=float(young ? .52+.2*h->roll() : .92+.14*h->roll()); m.tint=float(.88+.24*h->roll())*own.tone; if (!own.forms.empty()) choose(*h,own,m,young);
-            m.beat=.9+.2*h->roll(); m.phase=h->roll(); m.left=3+18*h->roll(); m.act=m.was=!own.hunts && h->roll()<.62 ? Deed::Graze : rest(*h);
+            m.beat=.9+.2*h->roll(); m.phase=h->roll(); m.left=1+8*h->roll(); m.act=m.was=!own.hunts && !own.folk && h->roll()<.62 ? Deed::Graze : rest(*h);
             if (k.flies()) { const double b=h->roll()*2*planet::kPi; m.round=(22+26*h->roll())*std::pow(std::max(1.0,k.speed/9),1.5)*(h->wide>1 ? 1.8 : 1); m.x=m.round*std::cos(b)+40*h->wide*h->wide*(h->roll()-.5); m.y=m.round*std::sin(b)+40*h->wide*h->wide*(h->roll()-.5); m.yaw=-b;
                 m.act=m.was=Deed::Glide; m.size=float(.94+.1*h->roll()); m.left=4+30*h->roll(); m.lift=h->low+h->roll()*(h->top-h->low);
                 if (k.flaps) { m.act=m.was=Deed::Fly; m.x=(j%2)*k.length*2.2-j*k.length*2.5*std::sin(h->face)+h->roll(); m.y=-j*k.length*2.5*std::cos(h->face)+h->roll(); m.yaw=h->face; m.beat=1; m.lift=h->all.empty() ? m.lift : h->all[0].lift+(h->roll()-.5)*k.length*3; m.lift=std::clamp(m.lift,h->low,h->top); } }
-            h->all.push_back(m); }
-        return h;
+            m.own.calf=young; h->all.push_back(m); }
+        h->bands[0]={.room=h->room,.face=h->face,.count=int(h->all.size())}; if (k.hunts && slot==0 && !h->tight) game(*h,k,s); return h;
+    }
+    /// Not far from a pack there is often what it is after, so that its hunt can be seen.
+    void game(Flock& h, const Kind& k, const Site& s) {
+        const double lat=planet::latitude(h.dir), lon=planet::longitude(h.dir); double sum=0; const auto weight=[&](const Kind& g) { return !g.hunts && !g.folk && !g.dark && !g.rooted() && g.length>k.length*.25 && g.length<k.length*2.4 && g.tall<k.tall*3 && fits(g,0,lat,lon,s) ? g.share : 0.; };
+        for (const auto& g:kinds_) sum+=weight(g); if (sum<=0 || h.roll()>.75) return;
+        double q=h.roll()*sum; int who=-1; for (std::size_t i=0;i<kinds_.size();++i) if (const double w=weight(kinds_[i]);w>0) { who=int(i); if ((q-=w)<=0) break; }
+        const Kind& g=kinds_[std::size_t(who)]; const int n=std::clamp(int(g.least+h.roll()*3),2,7); auto& b=h.bands[1]; b.room=g.length*1.9*std::sqrt(double(n)); const double a=h.roll()*2*planet::kPi, r=std::max(30.,h.room+b.room+k.length*7); b.goalX=std::sin(a)*r; b.goalY=std::cos(a)*r; b.face=a; b.count=n; h.guests=who;
+        for (int j=0;j<n;++j) { One m; m.id=++ids_; m.kind=who; m.own.band=1; const bool young=j>1 && h.roll()<g.young; m.own.calf=young; for (int t=0;t<30;++t) { const double l=b.room*std::sqrt((j+h.roll())/n)*(1+t*.03), c=j*2.39996+h.roll(); m.x=b.goalX+l*std::cos(c); m.y=b.goalY+l*std::sin(c); if (std::none_of(h.all.begin(),h.all.end(),[&](const One& o) { return std::hypot(o.x-m.x,o.y-m.y)<between(m,o)*1.15; })) break; }
+            m.yaw=a+(h.roll()-.5)*2.2; m.size=float(young ? .52+.2*h.roll() : .92+.14*h.roll()); m.tint=float(.88+.24*h.roll())*g.tone; if (!g.forms.empty()) choose(h,g,m,young); m.beat=.9+.2*h.roll(); m.phase=h.roll(); m.left=1+7*h.roll(); m.act=m.was=h.roll()<.62 ? Deed::Graze : rest(h); h.all.push_back(m); }
     }
     double between(const One& a, const One& b) const { return a.kind==b.kind ? kinds_[std::size_t(a.kind)].length : (kinds_[std::size_t(a.kind)].length+kinds_[std::size_t(b.kind)].length)/2; }
     /// Sex, age and coat of one animal, by the shares of the looks and what the herd has already.
@@ -337,7 +349,6 @@ private:
         for (std::size_t i=0;i<h.all.size();++i) { auto& m=h.all[i]; m.high=-1e30; const double b=double(i)*2.4; m.round=std::max({4.5,k.length*1.7,k.speed*.9})+double(i)*.7; m.x=m.round*std::cos(b); m.y=m.round*std::sin(b); m.yaw=-b; m.lift=std::max(1.6,std::min(k.low,3.0))+double(i)*std::max(.6,k.tall*.35); m.was=m.act=i%2 || k.flaps ? Deed::Fly : Deed::Glide; m.blend=1; } }
 
     static void go(One& m, Deed d, double left) { if (d!=m.act) { m.was=m.act; m.act=d; m.blend=0; } m.left=left; }
-    static double going(const One& m) { const double w=m.blend*m.blend*(3-2*m.blend); return (m.act==Deed::Walk ? w : 0)+(m.was==Deed::Walk ? 1-w : 0); }
     void soar(Flock& h, const Kind& k, double dt) {     // circles to the left on a rising stream of air, now and then a few beats back towards its middle
         h.calm=std::max(0.0,h.calm-dt);
         for (auto& m:h.all) { m.left-=dt; m.blend=std::min(1.0,m.blend+dt/.7); const double off=std::hypot(m.x-h.goalX,m.y-h.goalY); const bool glides=m.act==Deed::Glide, calm=h.calm>0;
@@ -358,39 +369,12 @@ private:
             if (m.high<-1e29) { m.high=want; m.climb=0; continue; }
             const double to=std::clamp((want-m.high)*.9,-fast*.6,fast); m.climb+=std::clamp(to-m.climb,-fast*1.6*dt,fast*1.6*dt); m.high+=m.climb*dt; }
     }
-    void live(Flock& h, double dt) {
-        if ((h.wait-=dt)<0) {       // the herd moves on a little
-            h.wait=50+70*h.roll(); h.face+=(h.roll()-.5)*2; h.goalX+=std::sin(h.face)*30; h.goalY+=std::cos(h.face)*30; const double l=std::hypot(h.goalX,h.goalY), most=std::max(5.0,h.reach-h.room);
-            if (l>most) { h.goalX*=most/l; h.goalY*=most/l; h.face+=planet::kPi*.8; } }
-        for (auto& m:h.all) { const Kind& k=kinds_[std::size_t(m.kind)];
-            m.left-=dt; m.blend=std::min(1.0,m.blend+dt/(m.act==Deed::Graze || m.was==Deed::Graze ? 1.3 : .8));
-            if (m.act==Deed::Walk) {
-                const double dx=m.toX-m.x, dy=m.toY-m.y; double want=std::atan2(dx,dy); bool shut=false;
-                for (const auto& o:h.all) if (&o!=&m) { const double x=m.x-o.x, y=m.y-o.y, l=std::hypot(x,y), room=between(m,o)*.7*(m.size+o.size); if (l<room && x*std::sin(m.yaw)+y*std::cos(m.yaw)<0) { want+=(x*std::cos(m.yaw)-y*std::sin(m.yaw)<0 ? -1.6 : 1.6)*(1-l/room); shut|=l<between(m,o)*1.05; } }
-                m.yaw+=std::clamp(turned(want-m.yaw),-.55*dt,.55*dt);
-                if (m.blend>=1 && (shut || std::hypot(dx,dy)<k.length*.5 || m.left<0)) go(m,rest(h),1.5+4*h.roll());
-            } else if (m.left<0 && m.blend>=1) {
-                const double off=std::hypot(m.x-h.goalX,m.y-h.goalY);
-                if (m.act==Deed::Graze && off<h.room*1.25 && h.roll()<.6) go(m,rest(h),1+5*h.roll());
-                else if ((off>h.room*1.25 || h.roll()<.34) && path(h,m)) go(m,Deed::Walk,45);
-                else if (k.hunts) go(m,rest(h),3+6*h.roll()); else go(m,Deed::Graze,7+20*h.roll());
-            }
-            // The pace follows the pose, so no foot slides while the pose changes.
-            const Kind::Form* f=m.form>=0 && k.forms[std::size_t(m.form)].own ? &k.forms[std::size_t(m.form)] : nullptr;
-            const double way=(f ? f->speed : k.speed)*std::sqrt(double(m.size))*m.beat*going(m)*dt, x=m.x+std::sin(m.yaw)*way, y=m.y+std::cos(m.yaw)*way;
-            // It cannot turn on the spot, so before somebody in its way it halts: never one body in another.
-            if (way>0 && std::any_of(h.all.begin(),h.all.end(),[&](const One& o) { const double l=std::hypot(o.x-x,o.y-y); return &o!=&m && l<between(m,o)*.5 && l<std::hypot(o.x-m.x,o.y-m.y); })) { if (m.act==Deed::Walk) go(m,rest(h),1.5+4*h.roll()); continue; }
-            m.x=x; m.y=y; m.phase+=way/((f ? f->stride : k.stride)*m.size);
-        }
-    }
-    bool path(Flock& h, One& m) const {
-        // An animal turns while it walks, so what stands right before it keeps it where it is.
-        for (const auto& o:h.all) if (&o!=&m) { const double x=o.x-m.x, y=o.y-m.y; if (std::hypot(x,y)<between(m,o)*1.5 && x*std::sin(m.yaw)+y*std::cos(m.yaw)>std::hypot(x,y)*.5) return false; }
-        for (int i=0;i<8;++i) { const double a=h.roll()*2*planet::kPi, r=h.room*std::sqrt(h.roll()), x=h.goalX+r*std::cos(a), y=h.goalY+r*std::sin(a);
-            if (i<6 && std::cos(std::atan2(x-m.x,y-m.y)-m.yaw)<-.3) continue;
-            if (std::any_of(h.all.begin(),h.all.end(),[&](const One& o) { return &o!=&m && (std::hypot(o.x-x,o.y-y)<between(m,o)*1.15 || (o.act==Deed::Walk && std::hypot(o.toX-x,o.toY-y)<between(m,o)*1.15)); })) continue;
-            m.toX=x; m.toY=y; return true; }
-        return false;
+    /// Herds on the ground: Habits.h says what they do, this what each can and where the ground lets them go.
+    void live(Flock& h, double dt, const Height& height) {
+        const auto ways=[&](const One& m) { const Kind& k=kinds_[std::size_t(m.kind)]; const Kind::Form* f=m.form>=0 && k.forms[std::size_t(m.form)].own ? &k.forms[std::size_t(m.form)] : nullptr;
+            return f ? Habits::Ways{f->speed,f->run,f->stride,f->runStride>0 ? f->runStride : f->stride,k.length,k.hunts,f->lies,k.folk} : Habits::Ways{k.speed,k.run,k.stride,k.runStride>0 ? k.runStride : k.stride,k.length,k.hunts,k.lies,k.folk}; };
+        const auto dry=[&](double x0, double y0, double x, double y) { double a, b, c; if (!height(at(h,x0,y0),a) || !height(at(h,(x0+x)/2,(y0+y)/2),b) || !height(at(h,x,y),c)) return false; const double l=std::max(1.,std::hypot(x-x0,y-y0)); return std::min(b,c)>shore+.3 && std::fabs(b-a)<.3*l && std::fabs(c-b)<.3*l; };
+        Habits::live(h,dt,ways,dry,light ? light(h.dir) : .5);
     }
 
     double radius_=1; Vec look_; std::uint32_t seed_=0, ids_=0x10000; int level_=2; std::uint64_t frame_=1;
