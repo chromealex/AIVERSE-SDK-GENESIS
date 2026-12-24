@@ -53,6 +53,7 @@
 #include "Surge.h"
 #include "Vents.h"
 #include "Fountains.h"
+#include "Mist.h"
 #include "Rain.h"
 #include "Smokes.h"
 #include "Plumes.h"
@@ -435,6 +436,7 @@ public:
         dirty=true;
     }
     // ---- the weather where the eye is (Rain.h)
+    Mist* mist=nullptr; double misty=-1;       // misty: so much of it whatever the weather, below 0: as the weather has it
     Rain* rain=nullptr; Vec wishAt; bool wished=false; double groundC=15, skip=0;     // skip: seconds of weather to pass at once, for checks
     planet::Clime climeOf(int i) const { const auto& x=extra[std::size_t(i)]; const auto& b=space.bodies[std::size_t(i)]; if (!x.airy || b.look!=Body::Globe) return {}; return planet::Clime::of(b.id,x.pressure,x.gravity,x.rain,x.coldC,x.hotC,x.middleC); }
     /// Another weather over this place, for the one who looks: the clouds come or go with it.
@@ -454,6 +456,11 @@ public:
         const double t=years.warmth(near,dir,p.high-altitude); groundC=p.groundC=std::isfinite(t) ? t : std::lerp(x.hotC,x.coldC,std::pow(std::fabs(dir.y),2.6))-6.5e-3*std::max(p.high-altitude,0.); if (c.kind==planet::Clime::Methane) groundC=p.groundC=-179;
         if (c.kind==planet::Clime::Water && altitude<2e4) { const Vec s=space.axes(near,jd).in(starward(near,sunOf(near))); p.fogged=planet::WeatherRules::fog(c,dir,jd,dot(s,dir),std::remainder(planet::longitude(s)-planet::longitude(dir),360.)>0,rain->now.cover,groundC); }
         for (;skip>0;skip-=.1) { rain->known(); rain->step(p,c,.1); }
+        // Between slopes the fog gathers in banks and rags: at dawn, under a low sky after rain, or when somebody wants it.
+        if (mist) {
+            using W=planet::WeatherRules; const double slopes=mist->host()==near ? W::ramp(40,160,mist->relief()) : 0, wet=c.kind==planet::Clime::Water ? W::ramp(500,1300,c.rainMm)*W::ramp(-12,0,groundC) : 0;
+            rain->gathered=slopes; mist->want=p.out ? 0 : misty>=0 ? misty : wished ? (rain->wish==planet::Wish::Fog ? slopes : rain->wish==planet::Wish::Cloudy || rain->wish==planet::Wish::Fall ? .55*slopes : 0) : slopes*wet*std::max(std::min(p.fogged*2,1.),.6*W::ramp(.4,.8,rain->now.cover));
+        }
         const bool on=rain->step(p,c,dt); if (grass) grass->breeze=std::clamp(rain->now.wind/4,.25,3.); return on;
     }
     /// How many times faster than in truth the clouds of a body move; 0: none.
@@ -489,7 +496,7 @@ public:
         parts_.clear(); bindSun(renderer);
     }
     int blunt_=0; double moved_=-100, stood_=0, tuning_=0; int tuned_=-1;      // pageBlunt(); when the eye last moved
-    void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (supers) supers->instant(on); if (dwarfs) dwarfs->instant(on); if (pairs) pairs->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
+    void instant(bool on) { atOnce=on; if (clouds) clouds->instant(on); if (mist) mist->instant(on); if (sea) sea->instant(on); if (giant) giant->instant(on); if (star) star->instant(on); if (neutrons) neutrons->instant(on); if (supers) supers->instant(on); if (dwarfs) dwarfs->instant(on); if (pairs) pairs->instant(on); if (undersea) undersea->instant(on); if (vents) vents->instant(on); if (plumes) plumes->instant(on); if (fountains) fountains->instant(on); if (smokes) smokes->instant(on); if (bergs) bergs->instant(on); if (forest) forest->instant(on); }
     void load(const std::string& text) {
         // The Solar System first; systems of other stars are added when somebody goes there, each with parents of its own.
         const Json j=Json::parse(text); const int first=int(space.bodies.size());
@@ -720,6 +727,8 @@ public:
                 const Vec up=planet::normalize(f.eye), x=planet::normalize(planet::cross(std::fabs(up.y)>.9 ? Vec{1,0,0} : Vec{0,1,0},up)), y=planet::cross(up,x); double sum=0; int n=0;
                 for (int k=0;k<13;++k) { const double r=k ? (k<7 ? 1e4 : 2.5e4)/f.radius : 0, a=k*planet::kPi/3; double h=0; if (ground.height(f.body,planet::normalize(up+(x*std::cos(a)+y*std::sin(a))*r),f.radius,h)) sum+=std::max(h,0.), ++n; }
                 return n ? sum/n : 0; };
+        auto low=std::make_unique<Mist>(Mist::Hooks{[this](int body, Vec dir, double& h) { return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h); },clouds},lean ? MistQuality::phone() : MistQuality{});
+        if (mist=low.get(); !add(std::move(low))) mist=nullptr;
         // Steam, a jet of water and the trail of a meteor, after the clouds: the trail hangs far over them.
         auto smoke=std::make_unique<Smokes>([this](int body, Vec dir) { double h=0; return ground.height(body,dir,space.bodies[std::size_t(body)].radius,h) ? h : NAN; },
             [this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (smokes=smoke.get(); !add(std::move(smoke))) smokes=nullptr;
@@ -765,8 +774,26 @@ public:
     int beast(const std::string& name, const std::string& glb, double speed) { if (!herd) return -1; const int k=herd->kind(*dev,name,glb,speed); if (k<0) pageFail(herd->error().c_str()); return k; }
     bool dress(int beast, int which, int w, int h, const std::uint8_t* p) { dirty=true; return herd && herd->picture(*dev,beast,which,w,h,p); }
     void walk(int body, Vec place) { if (herd) stroll.open(body,place,space.bodies[std::size_t(body)].radius); dirty=true; }
-    void walkers(const Stroll::Group& g) { if (herd && stroll.body()>=0) stroll.add(*herd,g); dirty=true; }
-    void walkOver() { if (herd) stroll.close(*herd); dirty=true; }
+    void walkers(const Stroll::Group& g) {
+        if (herd && stroll.body()>=0) { stroll.add(*herd,g); if (!glades.empty() && gladeOf==stroll.body()) {
+            const Vec d=normalize(glades[0].b), e=normalize(cross({0,1,0},d)), n=cross(d,e); glades.push_back({glades[0].a,normalize(gladeAt+(e*g.east+n*g.north)*(1/length(glades[0].a)))*length(glades[0].a),g.spread*1.5+8}); if (forest) forest->glade(gladeOf,glades); } }
+        dirty=true;
+    }
+    bool strolls_=false;        // the animals of the walk have come
+    std::vector<Forest::Glade> glades; int gladeOf=-1; Vec gladeAt;
+    /// Open ground for a view of animals: from the camera, `back` metres behind the place, to `ahead` metres past it, r metres to either side. body -1: the trees come back.
+    void glade(int body, Vec dir, double heading, double back, double ahead, double r) {
+        glades.clear(); gladeOf=body; gladeAt=dir; dirty=true;
+        if (body>=0) { const double R=space.bodies[std::size_t(body)].radius; const Vec e=normalize(cross({0,1,0},dir)), way=e*std::sin(heading)+cross(dir,e)*std::cos(heading); glades.push_back({normalize(dir-way*(back/R))*R,normalize(dir+way*(ahead/R))*R,r}); }
+        if (forest) forest->glade(body,glades);
+    }
+    /// Whether something of the land stands between the eye and a place: a hill or a crown. For names, which belong to what one sees.
+    bool behind(const Frame& f, Vec to) const {
+        const Vec way=to-f.eye; const double all=length(way);
+        for (int i=1;i<16;++i) { const Vec p=f.eye+way*(i/16.); double h=0; if (all*i/16>3 && ground.height(f.body,normalize(p),f.radius,h) && length(p)<f.radius+h-.3) return true; }
+        return forest && forest->hides(f.body,f.eye,to);
+    }
+    void walkOver() { if (herd) stroll.close(*herd); glade(-1,{},0,0,0,0); }
 
     // ---- animals that live on a planet by its own rules
     int animals(int body, const std::string& table, const std::string& key) {
@@ -813,7 +840,7 @@ public:
     std::vector<float> herds() const {
         std::vector<float> o; if (!fauna || !herd || herd->body()<0 || herd->body()!=fauna->body() || views.empty()) return o;
         const auto& f=views[std::size_t(fauna->body())].frame; const auto v=camera.view(); const double th=std::tan(camera.fovY*.5), asp=double(f.width)/f.height;
-        for (const auto& n:fauna->rules.herds()) { const float3 c=v.transformPoint(f.toScene(n.over*(f.radius+n.lift))); if (c.z>=0) continue;
+        for (const auto& n:fauna->rules.herds()) { const float3 c=v.transformPoint(f.toScene(n.over*(f.radius+n.lift))); if (c.z>=0 || behind(f,n.over*(f.radius+n.lift))) continue;
             o.insert(o.end(),{float(n.kind),float(n.count),float(n.distance),float(.5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x)),float(.5-.5*(c.y/(-c.z*th)+camera.lensShift.y))}); }
         return o;
     }
@@ -827,7 +854,7 @@ public:
     std::vector<float> walkersSeen() const {
         std::vector<float> o; if (!herd || !stroll.on() || views.empty()) return o;
         const auto& f=views[std::size_t(stroll.body())].frame; const auto v=camera.view(); const double th=std::tan(camera.fovY*.5), asp=double(f.width)/f.height;
-        for (const auto& b:stroll.beasts()) { double h=0; ground.height(stroll.body(),b.dir,f.radius,h); const Vec top=b.dir*(f.radius+h+herd->tall(b.kind)*b.size*1.06); const float3 c=v.transformPoint(f.toScene(top)); if (c.z>=0) continue;
+        for (const auto& b:stroll.beasts()) { double h=0; ground.height(stroll.body(),b.dir,f.radius,h); const Vec top=b.dir*(f.radius+h+herd->tall(b.kind)*b.size*1.06); const float3 c=v.transformPoint(f.toScene(top)); if (c.z>=0 || behind(f,top)) continue;
             o.insert(o.end(),{float(b.kind),float(b.id),float(length(top-f.eye)),float(.5+.5*(c.x/(-c.z*th*asp)+camera.lensShift.x)),float(.5-.5*(c.y/(-c.z*th)+camera.lensShift.y))}); }
         return o;
     }
@@ -1446,6 +1473,13 @@ public:
     void shown() { lately=false; if (clouds) clouds->hurry(false); }
     std::pair<int,int> laid(int body, Vec dir, double distance) { return {ground.depth(body,dir,true),ground.depthFor(space.bodies[std::size_t(body)].radius,distance)}; }
     bool grounded(int body) const { return body>=0 && ground.has(body); }
+    /// The page makes the ground of this body: a flight there goes slowly until become() or -1.
+    int making=-1;
+    void become(int from, int to) {
+        if (from<0 || to<0 || std::size_t(to)>=space.bodies.size()) return;
+        worlds.date=jd; course.become(worlds,from,to); for (int* i:{&landing.body,&later.body,&after_.body,&pose_.body,&goal,&making}) if (*i==from) *i=to; dirty=true;
+    }
+    void lift(bool more) { if (more) { course.lift(true); dirty=true; } else if (ready && !surface()) { later.on=false; fall.leave(); quit(); hold(); course.lift(); dirty=true; } }
     bool await(int body) { awaited=body; dirty=true; return body>=0 && ground.has(body); }
     /// Its files did not come: it stays a plain ball, and nobody waits for more.
     void bald(int i) { extra[std::size_t(i)].globe=false; dirty=true; }
@@ -1635,7 +1669,7 @@ public:
             const int to=hostOf(course.wanted()); const bool globe=extra[std::size_t(to)].globe;
             if (globe) need(to,4);
             // Nor does it come down to ground whose shader is still being built, but for that it waits three seconds at most; files that never come must not hold it for ever either.
-            const bool has=!globe || ground.has(to), built=!globe || blunt_>=0 || !course.flying() || !ground.unbuilt(extra[std::size_t(to)].airy); expected=(has && built) || to!=goal ? 0 : expected+dt; goal=to;
+            const bool has=to!=making && (!globe || ground.has(to)), built=!globe || blunt_>=0 || !course.flying() || !ground.unbuilt(extra[std::size_t(to)].airy); expected=(has && built) || to!=goal ? 0 : expected+dt; goal=to;
             course.ready((has && (built || expected>3)) || expected>15);
         }
         course.step(worlds,dt); waitForBed(dt);
@@ -1733,8 +1767,9 @@ public:
         if (moved || course.moving()) steady=0; else steady+=dt;
         dirty=false;
         const bool among=herd && stroll.on() && stroll.body()==near && altitude<4000 && stroll.far(dir)<6000;
-        // Animals come when the ground under the place is there in full.
-        if (among && ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2) stroll.step(*herd,dt);
+        // Animals come when the ground under the place is there in full: as fine as they stand on, or, in a small window that never asks for that, all it asks for.
+        if (among && !course.moving() && ground.wanted>0 && ground.have>=ground.wanted && seconds-cut_>2) strolls_=true; else if (!among) strolls_=false;
+        if (among && (strolls_ || ground.depth(near,dir)>=Meadow::level(space.bodies[std::size_t(near)].radius)-2)) stroll.step(*herd,dt);
         tend(dt);
         const bool alive=aged<0 && (!era.on || era.today || bygone_.contains(near)) && wild(near,dir,dt);        // herds are of our days, or of the age whose ground this is; round a body that is not there they would be looked for without end
         const bool busy=traffic && earth>=0 && std::size_t(earth)<extra.size() && extra[std::size_t(earth)].seen && shows(*traffic,earth) && traffic->lively();     // something has moved by a part of a pixel
@@ -2310,6 +2345,14 @@ EMSCRIPTEN_KEEPALIVE void world_swap(int from, int to, double lat, double lon, d
 /// The ground of a body made ready before it is shown; 1: its six faces are there. -1: none any more.
 EMSCRIPTEN_KEEPALIVE void world_shown() { app->shown(); }
 EMSCRIPTEN_KEEPALIVE int world_has(int body) { return app->grounded(body) ? 1 : 0; }
+/// The share of the way to another world that is behind.
+EMSCRIPTEN_KEEPALIVE double world_progress() { return app->course.progress(); }
+/// The page makes the ground of this body (-1: of none): a flight there goes slowly until it is ready.
+EMSCRIPTEN_KEEPALIVE void world_making(int body) { app->making=body; app->dirty=true; }
+/// The body `to` has taken the place of `from`, which goes; the camera stays or flies on.
+EMSCRIPTEN_KEEPALIVE void world_become(int from, int to) { app->become(from,to); }
+/// Away from here at once: where to is not known yet.
+EMSCRIPTEN_KEEPALIVE void world_lift(int more) { app->lift(more); }
 EMSCRIPTEN_KEEPALIVE int world_await(int body) { return app->await(body) ? 1 : 0; }
 /// The file of a layer; 0: broken or no such layer.
 EMSCRIPTEN_KEEPALIVE int world_file(const char* layer, const std::uint8_t* p, int size) { return app->file(layer,p,std::size_t(size)); }
@@ -2323,6 +2366,8 @@ EMSCRIPTEN_KEEPALIVE int world_beast_sharpen(int beast, const char* glb, int siz
 /// How many models are here; `fine`: how many of them whole.
 EMSCRIPTEN_KEEPALIVE int world_beasts(int* fine) { const auto n=app->beastsKept(); *fine=n.first; return n.second; }
 EMSCRIPTEN_KEEPALIVE int world_beast_here(int beast) { return app->beastHere(beast) ? 1 : 0; }
+/// Trees give way to a view of animals: World::glade().
+EMSCRIPTEN_KEEPALIVE void world_glade(int body, double lat, double lon, double heading, double back, double ahead, double r) { app->glade(body,planet::direction(lat,lon),heading*kPi/180,back,ahead,r); }
 /// Opens the walk at a place; body -1 closes it.
 EMSCRIPTEN_KEEPALIVE void world_walk(int body, double lat, double lon) { if (body<0) app->walkOver(); else app->walk(body,planet::direction(lat,lon)); }
 /// A herd of it: how many, metres east and north, heading in degrees, metres around its middle, speed, share of young, whether it grazes.
@@ -2407,6 +2452,8 @@ EMSCRIPTEN_KEEPALIVE const double* world_year() {
 EMSCRIPTEN_KEEPALIVE void world_above(double amount, double top, double about) { if (app->rain) app->rain->above(amount,top,about); }
 /// The weather somebody wants here, planet::Wish; 0: back to the true one.
 EMSCRIPTEN_KEEPALIVE void world_wish(int kind) { app->wish(kind); }
+/// Torn low clouds in the valleys, 0..1 whatever the weather; below 0: as the weather has it.
+EMSCRIPTEN_KEEPALIVE void world_mist(double k) { app->misty=k<0 ? -1 : std::min(k,1.); app->dirty=true; }
 /// For checks: so many seconds of the weather pass at once.
 EMSCRIPTEN_KEEPALIVE void world_later(double seconds) { app->skip=std::clamp(seconds,0.,600.); app->dirty=true; }
 /// Of the place under the eye: planet::Clime::Kind, planet::Wish, how hard something falls 0..1, mm/h, share of snow, thunder, fog, dust, wind m/s, wet and white
