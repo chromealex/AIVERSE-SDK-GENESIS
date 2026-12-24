@@ -72,7 +72,7 @@ public:
         const Vec d=normalize(direction); const double deep=land_->water(d,step); if (step>1500) return deep;
         const double h=land_->height(d,step); const Vista* v=near(d); double x, y;
         if (v && local(*v,d,x,y)) { Form f; f.h=h; shape(*v,x,y,step,f); if (f.own>0) return std::max(deep,f.water); }
-        const auto o=regions_.land(d,std::min(step,30.),h,near_); return o.brink>o.bed ? std::max(deep,o.brink) : deep;          // no tree in a lake or a river
+        const auto o=regions_.land(d,step,h,near_); return o.brink>o.bed ? std::max(deep,o.brink) : deep;          // no tree in a lake or a river
     }
     double height(Vec direction, double step) const override {
         const Vec d=normalize(direction); const double h=land_->height(d,step);
@@ -99,7 +99,7 @@ public:
             for (const Vista* v:all) if (local(*v,d,x,y)) {
                 Form f; f.h=h; shape(*v,x,y,step,f);
                 if (f.own<=0) break;
-                Regions::Land& o=country[std::size_t(j*w+i)]; const double more=(o.own>0 ? o.lift : 0)*(1-f.own); f.h+=more; f.bed+=more; o.h=f.h; o.own*=1-f.own; o.beds*=1-f.own; o.bare*=1-f.own; o.salt*=1-f.own; o.lift=more; o.brink=-1e9;
+                Regions::Land& o=country[std::size_t(j*w+i)]; const double left=beside(f), more=(o.own>0 ? o.lift : 0)*left; f.h+=more; f.bed+=more; o.h=f.h; o.own*=left; o.beds*=left; o.bare*=left; o.salt*=left; o.lift=more; o.brink=-1e9;
                 f.x=float(x); f.y=float(y); f.of=v; any=placed=true; f.lift=f.h-h; h=level(f,step);
                 if (cover) forms[std::size_t(j*w+i)]=f;
                 break;
@@ -129,6 +129,8 @@ public:
         double a, b; const int face=faceOf(d,a,b), m=1<<level_;
         return cell(face,std::clamp(int((a+1)*.5*m),0,m-1),std::clamp(int((b+1)*.5*m),0,m-1));
     }
+    /// How much of the wide land that belongs to places (Regions.h) lies at a point, 0..1.
+    double country(Vec d) const { return regions_.land(d,30,land_->height(d,30),near_).own; }
     /// How a camera over the ground is told to stand there: the point in the middle of the picture, metres to it, degrees from straight down and from north.
     struct Pose { double lat=0, lon=0, distance=0, tilt=0, heading=0; };
     /// The place on the planet that has the star overhead when it stands in the gap of a Gate, its whole disc just clear of the last mountains (a
@@ -226,7 +228,7 @@ private:
     int level_;
     std::uint32_t seed_=0;
     mutable std::map<std::uint64_t,std::vector<const Regions::Anchor*>> lands_;
-    mutable std::map<const Vista*,Regions::Anchor> anchors_;
+    mutable std::map<std::uint64_t,Regions::Anchor> anchors_;    // by square; the places themselves are heavy and wait until somebody comes to them
     mutable std::map<std::uint64_t,Vista> known_;                // of this worker; worked out again when it has gone
 
     // ----- numbers -------------------------------------------------------------------------------------------------
@@ -250,7 +252,7 @@ private:
     }
     const Vista* cell(int face, int x, int y) const {
         const std::uint64_t key=(std::uint64_t(face)<<48)|(std::uint64_t(x)<<24)|std::uint64_t(y);
-        const auto i=known_.find(key); const Vista* v=i!=known_.end() ? &i->second : &known_.emplace(key,found(face,x,y)).first->second;
+        const auto i=known_.find(key); const Vista* v=i!=known_.end() ? &i->second : &known_.emplace(key,whole(face,x,y)).first->second;
         return v->kind ? v : nullptr;
     }
     void around(const Tile& t, double step, std::vector<const Vista*>& out) const {
@@ -261,12 +263,14 @@ private:
         if (t.level>=level_) { const int s=t.level-level_; take(t.x>>s,t.y>>s); return; }
         const int s=level_-t.level; for (int j=0;j<1<<s;++j) for (int i=0;i<1<<s;++i) take((t.x<<s)+i,(t.y<<s)+j);
     }
+    /// How much of the wide land is left at a point of a place: none where the place holds, so that its water lies level.
+    static double beside(const Form& f) { return 1-ramp(0,.88,f.own); }
     double lifted(Vec d, double step, double h) const {
         if (step>Regions::kCoarse) return h;
         const double more=regions_.land(d,step,h,near_).h-h; if (step>1500) return round(h+more);
         const Vista* v=near(d); double x, y;
         if (!v || !local(*v,d,x,y)) return more!=0 ? round(h+more) : h;
-        Form f; f.h=h; shape(*v,x,y,step,f); f.h+=more*(1-f.own);
+        Form f; f.h=h; shape(*v,x,y,step,f); f.h+=more*beside(f);
         return f.own>0 ? level(f,step) : round(h+more);
     }
     static double round(double h) { return std::floor(h*1048576+.5)/1048576; }
@@ -292,16 +296,19 @@ private:
         const std::uint64_t key=(std::uint64_t(face)<<48)|(std::uint64_t(x)<<24)|std::uint64_t(y);
         if (const auto i=lands_.find(key);i!=lands_.end()) return i->second;
         std::vector<const Regions::Anchor*> out; const Tile t{face,level_,x,y}; const Vec mid=t.at(.5,.5), east=normalize(std::fabs(mid.y)>.9999 ? Vec{0,0,1} : cross({0,1,0},mid)), north=cross(mid,east); const double half=length(t.at(0,0)-mid)*1.12;
-        std::vector<const Vista*> seen_; constexpr double apart=32000; const int n=int(std::ceil((half*R_+150000)/apart));
-        const auto take=[&](const Vista* v, double far) { if (!v || std::find(seen_.begin(),seen_.end(),v)!=seen_.end()) return; seen_.push_back(v); auto i=anchors_.find(v); if (i==anchors_.end()) { Regions::Anchor q; if (!gives(*v,q)) q.far=0; else if (far>0 && !q.gap) q.far=far, q.much=1; i=anchors_.emplace(v,q).first; }
-            const auto& q=i->second; if (q.far>0 && length(v->at-mid)<half+q.far/R_) out.push_back(&q); };
-        for (const auto& k:ground_.planet().kept) take(near(direction(k.lat,k.lon)),420000);
-        for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) take(near(normalize(mid+east*(i*apart/R_)+north*(j*apart/R_))),0);
+        const auto take=[&](Vec at, double far) {
+            double p, q; const int side=faceOf(at,p,q), m=1<<level_, cx=std::clamp(int((p+1)*.5*m),0,m-1), cy=std::clamp(int((q+1)*.5*m),0,m-1); const std::uint64_t own=(std::uint64_t(side)<<48)|(std::uint64_t(cx)<<24)|std::uint64_t(cy);
+            auto i=anchors_.find(own); if (i==anchors_.end()) { Regions::Anchor o; const Vista v=found(side,cx,cy); if (!v.kind || !gives(v,o)) o.far=0; else if (far>0 && !o.gap) o.far=far, o.much=1; i=anchors_.emplace(own,o).first; }
+            const auto& o=i->second; if (o.far>0 && length(o.at-mid)<half+o.far/R_ && std::find(out.begin(),out.end(),&o)==out.end()) out.push_back(&o);
+        };
+        for (const auto& k:ground_.planet().kept) take(direction(k.lat,k.lon),420000);
+        constexpr double apart=32000; const int n=int(std::ceil((half*R_+150000)/apart));
+        for (int j=-n;j<=n;++j) for (int i=-n;i<=n;++i) take(normalize(mid+east*(i*apart/R_)+north*(j*apart/R_)),0);
         return lands_.emplace(key,std::move(out)).first->second;
     }
     static double level(const Form& f, double) { return std::floor(std::max(f.h,f.water)*1048576+.5)/1048576; }
 
-    /// What the square holds: a few places are looked at, and each land gets the form that belongs to it.
+    /// What the square holds: a few places are looked at, and each land gets the form that belongs to it. Its sizes and companions come with compose().
     Vista found(int face, int cx, int cy) const {
         Vista none; Dice dice{hash(face*4096+level_,cx,seed_)^hash(cy,face,seed_+31)};
         const Look& l=ground_.planet(); const Look::Kept* kept=nullptr; Vec keptAt;
@@ -361,9 +368,9 @@ private:
                 if (q==Vista::Valley || q==Vista::Horn) { best.base=std::max(mix(mean,low,.55),l.sea ? 25. : -1e9); best.bx*=.3; best.by*=.3; }      // cut into the mountains, not set on them
             }
         }
-        if (best.kind) compose(best);
         return best;
     }
+    Vista whole(int face, int cx, int cy) const { Vista v=found(face,cx,cy); if (v.kind) compose(v); return v; }
 
     /// Sizes, companions, water and the point of view.
     void compose(Vista& v) const {

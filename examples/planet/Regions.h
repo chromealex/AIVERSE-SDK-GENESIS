@@ -36,7 +36,7 @@ public:
     static constexpr double kCoarse=6000;            // a mesh of wider steps shows nothing of them
 
     explicit Regions(const Ground& ground) : ground_(ground), R_(ground.radius()), seed_(std::uint32_t(ground.planet().seed^(ground.planet().seed>>32))) {
-        const Look& l=ground.planet(); high_=std::clamp(std::pow(std::max(l.gravityG,.05),-.5),.6,1.7); alive_=l.pressurePa>2000 && !l.flows; gorged_=l.vistas.find("gorges")!=std::string::npos;
+        const Look& l=ground.planet(); high_=std::clamp(std::pow(std::max(l.gravityG,.05),-.5),.6,1.7); alive_=l.pressurePa>2000 && !l.flows; gorged_=l.vistas.find("gorges")!=std::string::npos; ranged_=l.vistas.find("ranges")!=std::string::npos;
     }
     /// Slow noise all over the planet, about -1..1, waves of `l` metres.
     double broad(Vec d, double l, std::uint32_t s) const { return value(d*R_,l,s); }
@@ -89,7 +89,9 @@ public:
         static constexpr double crust[3]={.66,.63,.57}; const double shade=std::exp(.22*mott);
         for (int i=0;i<3;++i) { double q=mix(col[i],stone[i]*.98,dust); q=mix(q,stone[i]*std::exp(.28*mott),rock); q=mix(q,std::min(crust[i]*shade,.8),o.salt); q=mix(q,i==2 ? .89 : i ? .85 : .82,white); c.color[i]=std::uint8_t(std::sqrt(std::clamp(q,.002,1.))*255+.5); }
         const double left=(1-rock)*(1-white)*(1-o.salt), kept=1-.75*ramp(.55,1.1,steep), cold=l.sea && o.kind==Alps ? ramp(1,6,warm-fell+2*mott) : 1; const auto byte=[](double q) { return std::uint8_t(std::clamp(q,0.,1.)*255+.5); };
-        c.trees=byte(c.trees/255.*left*kept*cold); c.grass=byte(c.grass/255.*left*mix(1,kept,.5)); c.snow=byte(std::max(c.snow/255.*(1-rock*.7),white)); c.rock=byte(std::max(rock*(1-white),c.rock/255.*left)); c.sand=byte(c.sand/255.*left); c.soil=byte(std::max(0.,left-c.sand/255.-c.rock/255.)); if (o.salt>0) c.clear=byte(std::max(double(c.clear)/255,std::min(1.,o.salt*2)*.93));
+        c.trees=byte(c.trees/255.*left*kept*cold); c.grass=byte(c.grass/255.*left*mix(1,kept,.5)); 
+        const double snow=std::max(c.snow/255.*(1-rock*.7),white), stony=std::min(std::max(rock*(1-white),c.rock/255.*left),1-snow), sand=std::min(c.sand/255.*left,1-snow-stony);
+        c.snow=byte(snow); c.rock=byte(stony); c.sand=byte(sand); c.soil=byte(std::clamp(left-sand-stony,0.,1-snow-stony-sand)); if (o.salt>0) c.clear=byte(std::max(double(c.clear)/255,std::min(1.,o.salt*2)*.93));
         if (o.brink>-1e8) {
             const double deep=o.brink-o.bed, wet=ramp(-.14,-.02,deep), stones=ramp(-1.4,-.2,deep)*o.own; const double grey[3]={l.rock.r*.75+.03,l.rock.g*.75+.03,l.rock.b*.75+.025};
             for (int i=0;i<3;++i) { const double was=lin(c.color[i]); c.color[i]=byte(std::sqrt(mix(was,grey[i]*std::exp(.3*mott),stones)*(1-.45*wet))); }
@@ -103,7 +105,7 @@ public:
     }
 
 private:
-    const Ground& ground_; double R_, high_=1; std::uint32_t seed_; bool alive_=false, gorged_=false;
+    const Ground& ground_; double R_, high_=1; std::uint32_t seed_; bool alive_=false, gorged_=false, ranged_=false;
 
     /// What changes slowly: how strong each kind of land is, the share of a sea of sand, the height of the land without its small folds, its warmth. Worked
     /// out at the nodes of a lattice fixed to the sides of the cube and blended between them.
@@ -126,7 +128,8 @@ private:
         Block o; const bool sea=ground_.planet().sea; const double sandy=ground_.planet().sandSea; std::vector<Vec> d; std::vector<Node*> to;
         for (int j=0;j<17;++j) for (int i=0;i<17;++i) { Node& n=o.at[j][i]; const Vec q=t.at(i/16.,j/16.); strength(q,lands(q),n); float most=0; for (float s:n.s) most=std::max(most,s); if (most>.002f) d.push_back(q), to.push_back(&n); }
         if (d.empty()) return o;
-        while (d.size()%8) d.push_back(d.back()); std::array<Vec,8> eight; std::array<double,8> h, sand;
+        while (d.size()%8) d.push_back(d.back());
+        std::array<Vec,8> eight; std::array<double,8> h, sand;
         for (std::size_t k=0;k<d.size();k+=8) {
             std::copy_n(d.begin()+long(k),8,eight.begin()); ground_.heights(eight,6000,h); sand.fill(0); if (sandy>0) ground_.drowned(eight.data(),8,sand.data());
             for (std::size_t e=0;e<8 && k+e<to.size();++e) { Node& n=*to[k+e]; n.high=float(h[e]); n.sand=float(sand[e]); if (sea && n.s[Alps]+n.s[Canyons]>0) n.warm=float(ground_.site(eight[e]).warmC); }
@@ -141,6 +144,8 @@ private:
             const double dry=ramp(.17,.36,plateau(d)+.10*ragged), kind=broad(d,520e3,seed_+413u)+.12*ragged, lime=l.sea ? ramp(.20,.38,limestone(d)+.10*ragged) : 0;
             s[Canyons]=dry*ramp(.16,.04,std::fabs(kind)); s[Tables]=dry*ramp(.05,.17,kind); s[Badlands]=dry*ramp(-.05,-.17,kind)*.9; s[Karst]=lime;
         }
+        // Asked for by the word `ranges`: mountains stand in belts across the lands, wide here and thin there, with plains between them.
+        if (ranged_ && l.sea) { const double belt=std::fabs(broad(d,1500e3,seed_+419u)+.35*value(p,410e3,seed_+420u)), full=broad(d,2300e3,seed_+421u); s[Alps]=ramp(-.02,.24,.27+.22*full-belt+.12*ragged)*(1-.9*std::max({s[Canyons],s[Tables],s[Badlands]})); s[Karst]*=1-s[Alps]; }
         // Round a place its own land holds, whatever the province would be; between two places of different kinds each has its side.
         double near[kKinds]{}, held[kKinds]{}, first=0, all=0; const Vec moved=normalize(bent(bent(p,78e3,30e3,seed_+415u),24e3,8500,seed_+418u));
         for (const Anchor* a:anchors) if (!a->gap) {
@@ -176,7 +181,7 @@ private:
     /// Metres to the nearest line of a net with meshes of about `l`, and the place moved so that the lines wind.
     static Vec mix3(Vec a, Vec b, double t) { return a+(b-a)*t; }
     static Vec bent(Vec p, double l, double much, std::uint32_t s) { return p+Vec{value(p,l,s),value(p,l,s+1),value(p,l,s+2)}*much; }
-    struct Net { double d[5]{1e9,1e9,1e9,1e9,1e9}, side[2]{}, sure[2]{}; Vec along[2]{}; };
+    struct Net { double d[5]{1e9,1e9,1e9,1e9,1e9}, up=0, side[2]{}, sure[2]{}; Vec along[2]{}; };
     /// A place moved so that straight lines wind, and how to bring a slope measured there back to where it was.
     struct Bend { Vec g[3]; double much=0; Vec back(Vec w) const { return w+(g[0]*w.x+g[1]*w.y+g[2]*w.z)*much; } };
     static Vec bent(Vec p, double l, double much, std::uint32_t s, Bend& b) { const Rise x=at(p,l,s), y=at(p,l,s+1), z=at(p,l,s+2); b={{x.g,y.g,z.g},much}; return p+Vec{x.v,y.v,z.v}*much; }
@@ -185,6 +190,7 @@ private:
         Net n; const Vec up=p*(1/R_); Bend b[3]; int bends=2; Vec q=bent(p,52e3,14000,s,b[0]); q=bent(q,14500,3300,s+3,b[1]); if (step<1200) q=bent(q,3600,600,s+6,b[2]), bends=3;
         const auto line=[&](int k, double l) {
             const Rise r=at(q,l,s+9+unsigned(k)); Vec g=r.g; for (int i=bends;i-->0;) g=b[i].back(g); g=g-up*dot(g,up); const double steep=std::sqrt(dot(g,g)); n.d[k]=std::fabs(r.v)/std::sqrt(steep*steep+.09/(l*l));
+            if (!k) n.up=std::fabs(r.v)*l*.8;                        // about as far, but never growing in leaps: what a river climbs by on its way from the greatest valley
             if (k<2) { const double own=steep+.02/l; n.side[k]=r.v/own; n.along[k]=cross(up,g)*(1/own); n.sure[k]=ramp(.45,.8,steep*l); } };      // sure: no line that closes upon itself after a few steps
         line(0,120e3); line(1,40e3); if (step<2600) line(2,13500); if (step<900) line(3,4600); if (small && step<320) line(4,1550); return n;
     }
@@ -194,9 +200,13 @@ private:
         const double full=ramp(.6,.9,own)*n.sure[k], sway=flat*.55*(value(p,flat*7,seed_+560u)+.35*value(p,flat*2.3,seed_+561u)), half=std::max((k ? 17. : 38.)*(1+.45*value(p,1500,seed_+562u))*full,step*.55);
         const double edge=std::fabs(n.side[k]-sway)-half+half*(.34*value(p,half*2.6,seed_+563u)+.16*value(p,half*.9,seed_+564u)*seen(half*.9,step));      // metres from the water, minus in it
         // The floor beside it is what it has laid down itself: level, rising slowly to the walls.
-        const double level=smooth, plain=level+.7+.012*std::max(edge,0.)+1.1*ramp(4,40,edge)+.6*value(p,90,seed_+565u)*ramp(5,30,edge), much=ramp(flat*1.5,flat*.7,n.d[k])*full; o.h=mix(o.h,mix(std::max(o.h,plain),plain,ramp(flat*1.05,flat*.5,n.d[k])),much); if (edge>half*3+step*3+60) return;
-        const double deep=(k ? 1.1 : 2.2)*ramp(0,-half*.8,edge)+.08; if (edge<0) o.h=std::min(o.h,level-deep); else o.h=mix(o.h,level+std::min(edge*.09,.7),ramp(14,2,edge)*full);
-        o.brink=level; o.bed=o.h; o.along=n.along[k]; o.fast=.35+.3*value(p,700,seed_+566u); o.bare*=ramp(-2,20,edge); if (edge<0) o.h=level;
+        const double level=smooth, plain=level+.7+.012*std::max(edge,0.)+1.1*ramp(4,40,edge)+.6*value(p,90,seed_+565u)*ramp(5,30,edge), much=ramp(flat*1.5,flat*.7,n.d[k])*ramp(0,.35,full);      // the land has come to the level of the river before there is one
+        // A lesser river that is here already runs on over this floor, down to the level of the greater one.
+        const bool before=o.brink>-1e8, wet=before && o.bed<o.brink; if (before) { const double down=(level-o.brink)*much; o.brink+=down; o.bed+=down; }
+        if (wet) o.h=o.brink; else { o.h=mix(o.h,mix(std::max(o.h,plain),plain,ramp(flat*1.05,flat*.5,n.d[k])),much); if (before) o.bed=o.h=std::max(o.h,o.brink+.05); }
+        if (edge>half*3+step*3+60 || (wet && edge>=0) || full<.35) return;
+        const double deep=(k ? 1.1 : 2.2)*ramp(0,-half*.8,edge)+.08; if (edge<0) o.h=std::min(o.h,level-deep); else o.h=mix(o.h,level+std::min(edge*.09,.7),ramp(14,2,edge));
+        o.brink=level; o.bed=edge<0 ? o.h : std::max(o.h,level+.02); o.along=n.along[k]; o.fast=.35+.3*value(p,700,seed_+566u); o.bare*=ramp(-2,20,edge); if (edge<0) o.h=level;
     }
     // Steps of hard and soft beds at one height all over the land.
     double stair(double e, Vec p, double bed) const { const double lie=70*value(p,42e3,seed_+433u), v=(e+lie)/bed, k=std::floor(v), u=v-k, hard=.45+.4*((hash(int(k),5,seed_+436u)&1023u)/1023.), soft=.76-.3*hard; return (k+(u<soft ? u/soft*(1-hard) : 1-hard+hard*(u-soft)/(1-soft)))*bed-lie; }
@@ -205,8 +215,8 @@ private:
         const Net n=net(p,step,seed_+440u); const double most=(ground_.planet().sea ? std::min(1250*high_,(h-14)*.82) : 1500*high_)*ramp(0,.8,own); if (most<12) return;
         const double big=value(p,5200,seed_+455u), mid=value(p,1700,seed_+456u)*seen(1700,step), fine=value(p,520,seed_+457u)*seen(520,step), rill=value(p,170,seed_+458u)*seen(170,step);
         // A valley is cut as deep as the one it runs to where they meet, and is but a groove a day's walk up.
-        const double to0=n.d[0], to1=n.d[1], to2=n.d[2]; const auto near=[](double d, double l) { return ramp(l,0,d); };
-        double deep[4]={most,most*std::max(.26,.86*near(to0,34e3)),0,0}; deep[2]=std::max({deep[0]*.72*near(to0,13e3),deep[1]*.80*near(to1,12e3),most*.05}); deep[3]=std::max({deep[0]*.45*near(to0,6500),deep[1]*.55*near(to1,5200),deep[2]*.72*near(to2,4200)});
+        const double to0=n.up, to1=n.d[1], to2=n.d[2]; const auto near=[](double d, double l) { return ramp(l,0,d); };
+        double deep[4]={most,most*std::max(.26,.86*near(to0,34e3)+.14*ramp(6500,500,to0)),0,0}; deep[2]=std::max({deep[0]*.72*near(to0,13e3),deep[1]*.80*near(to1,12e3),most*.05}); deep[3]=std::max({deep[0]*.45*near(to0,6500),deep[1]*.55*near(to1,5200),deep[2]*.72*near(to2,4200)});
         static constexpr double half[4]={620,300,130,45}, spread[4]={3.0,2.5,2.0,1.6}; double low=h, side=1, cut=0;
         for (int k=0;k<4;++k) if (deep[k]>10 && n.d[k]<1e8) {
             const double size=deep[k]/most, wide=deep[k]*spread[k]*(1+.5*big)+1, t=(n.d[k]-half[k]*(.35+.65*size)*(1+.4*mid))/wide; if (t>1.7) continue;
@@ -217,7 +227,7 @@ private:
         if (cut>0 && step<1200) e=mix(e,stair(e,p,cut>500 ? 150 : 75),ramp(.02,.12,side)*ramp(1,.93,side)*ramp(40,300,cut)*ramp(1200,500,step));
         e+=(6*rill+9*fine)*own; o.h=e; const double wall=ramp(4,60,h-low);
         o.beds=own*std::max(wall,.55); o.bare=own*std::max(.62*wall*ramp(.0,.12,side),.18);
-        for (int k=0;k<2;++k) if (deep[k]>120) river(slow_,n,k,p,step,slow_.high-deep[k],half[k]*.5,own,o);
+        for (int k:{1,0}) if (deep[k]>120) river(slow_,n,k,p,step,slow_.high-deep[k],half[k]*.5,own,o);
     }
 
     /// Stones of a mosaic: the middles stand in a lattice in space, those near the sphere count. Calls with metres to each middle, its size 0..1 and its number.
@@ -225,7 +235,9 @@ private:
         const Vec up=p*(1/R_); const int ix=int(std::floor(p.x/cell)), iy=int(std::floor(p.y/cell)), iz=int(std::floor(p.z/cell));
         for (int c=-1;c<2;++c) { const std::uint32_t deep=hash(iz+c,11,s); for (int b=-1;b<2;++b) for (int a=-1;a<2;++a) {
             const std::uint32_t h=hash(ix+a,iy+b,deep); const Vec m{(ix+a+(h&1023u)/1023.)*cell,(iy+b+((h>>10)&1023u)/1023.)*cell,(iz+c+((h>>20)&1023u)/1023.)*cell}, to=p-m; const double off=dot(to,up);
-            if (std::fabs(dot(m,up)-R_)>cell*.42) continue; const double flat=dot(to,to)-off*off; if (flat>cell*cell*.81) continue; const std::uint32_t q=hash(int(h>>4),a-a+3,s+1); call(std::sqrt(std::max(flat,0.)),q,to-up*off); } }
+            if (std::fabs(dot(m,up)-R_)>cell*.42) continue;
+            const double flat=dot(to,to)-off*off; if (flat>cell*cell*.81) continue;
+            const std::uint32_t q=hash(int(h>>4),a-a+3,s+1); call(std::sqrt(std::max(flat,0.)),q,to-up*off); } }
     }
     void tables(Vec p, double step, double h, double own, Land& o) const {
         const Vec up=p*(1/R_), q=bent(p,7400,1500,seed_+470u); const double fine=value(p,420,seed_+476u)*seen(420,step), rill=value(p,120,seed_+477u)*seen(120,step);
@@ -260,7 +272,8 @@ private:
                 const double half=cell*(size ? .13+.15*b : .09+.13*b), tall=(size==2 ? 40+70*c : size ? 80+130*c : 140+210*c)*high_*base, t=far/half*(1+.22*bush+.08*rill), head=t<.55 ? 1-.18*t*t : t<1.15 ? mix(.945,.10,ramp(.55,1.15,t)) : .10*std::max(0.,1-(t-1.15)/.9); if (head*tall>top) { top=head*tall; wall=ramp(.5,.65,t)*ramp(1.25,1.05,t); } });
         }
         // From afar they are one rough upland.
-        if (step>230) top=mix(top,120*high_*crowd*(.5+.6*value(p,step*4,seed_+507u)),ramp(230,570,step)); o.h=h+std::max(top,0.); o.bare=own*wall*.75; if (h<0 && o.h>0) o.bare=std::max(o.bare,own*.3);
+        if (step>230) top=mix(top,120*high_*crowd*(.5+.6*value(p,step*4,seed_+507u)),ramp(230,570,step));
+        o.h=h+std::max(top,0.); o.bare=own*wall*.75; if (h<0 && o.h>0) o.bare=std::max(o.bare,own*.3);
     }
     void salt(double level, Vec p, double step, double h, double own, Land& o) const {
         // The hollows of the plain: great pans with bays, between them strings of small ones.
@@ -269,7 +282,7 @@ private:
         const double shore=.30*value(p,5200,seed_+524u)*seen(5200,step)+.22*value(p,1900,seed_+525u)*seen(1900,step)+.12*value(p,620,seed_+526u)*seen(620,step)+.06*value(p,180,seed_+527u)*seen(180,step);
         const double great=value(p,46e3,seed_+520u)+.42*value(p,17e3,seed_+521u)+.42*shore-dry, small=value(p,8800,seed_+522u)+.35*value(p,3000,seed_+523u)+.7*shore-dry*1.3;
         const double on=std::max(ramp(.30,.35,great),ramp(.52,.58,small)*(step<1800 ? 1 : 0)), hollow=std::max(ramp(.02,.32,great),ramp(.36,.54,small)); if (hollow*own<=.003) return;
-        o.h=mix(h,level-26+3*value(p,30e3,seed_+528u),hollow*ramp(0,.5,own))+on*own*.25*value(p,24,seed_+529u)*seen(24,step); o.salt=on*ramp(.10,.45,own+.25*shore)*mix(.35,1,ramp(-.30,.02,value(p,1500,seed_+516u)+.6*value(p,540,seed_+517u)*seen(540,step)+.9*(great-.36)))+.26*hollow*(1-on)*ramp(-.35,.45,value(p,6200,seed_+515u)+.4*value(p,1500,seed_+514u)+.3*great)*own;      // white dust lies round them o.beds=0;
+        o.h=mix(h,level-26+3*value(p,30e3,seed_+528u),hollow*ramp(0,.5,own))+on*own*.25*value(p,24,seed_+529u)*seen(24,step); o.salt=on*ramp(.10,.45,own+.25*shore)*mix(.35,1,ramp(-.30,.02,value(p,1500,seed_+516u)+.6*value(p,540,seed_+517u)*seen(540,step)+.9*(great-.36)))+.26*hollow*(1-on)*ramp(-.35,.45,value(p,6200,seed_+515u)+.4*value(p,1500,seed_+514u)+.3*great)*own;      // white dust lies round them
     }
     void alps(const Node& slow_, Vec p, double step, double h, double own, Land& o) const {
         const Net n=net(p,step,seed_+530u,true); const double big=value(p,6800,seed_+544u), mid=value(p,1700,seed_+545u)*seen(1700,step), fine=value(p,520,seed_+546u)*seen(520,step), rill=value(p,170,seed_+547u)*seen(170,step), grain=value(p,55,seed_+548u)*seen(55,step);
@@ -277,9 +290,9 @@ private:
         const double a=std::min(n.d[0],36e3), b=std::min(n.d[1],13e3), c=std::min(n.d[2],4600.), d=std::min(n.d[3],1700.); const auto off=[](double x, double half) { return std::max(0.,x-half); };
         // Ice and rivers have cut the valleys as troughs: a cliff at the side of the floor, broken by ledges and clefts, then the slopes up to the ridges.
         const double cleft=170*std::fabs(fine)+70*std::fabs(rill)+22*std::fabs(grain); const auto side=[&](double x, double cliff, double slope) { x=std::max(0.,x-cleft*ramp(0,60,x)); return std::min(x*2.3,cliff*(1+.45*mid)*(1-std::exp(-x*2.3/cliff))+x*slope); };
-        double e=side(off(a,620*(1+.5*big)),620,.36); const double f1=.040*a, f2=f1+.080*b, f3=f2+.16*c; e=std::min(e,f1+side(off(b,330*(1+.5*big)),430,.40)); if (n.d[2]<1e8) e=std::min(e,f2+side(off(c,90),210,.46)); const double f4=f3+.26*d; if (n.d[3]<1e8) e=std::min(e,f3+.68*d); else e=std::min(e,f3+350); if (n.d[4]<1e8) e=std::min(e,f4+.85*std::min(n.d[4],620.)+30);
+        double e=side(off(a,620*(1+.5*big)),620,.36); const double f1=.040*off(std::min(n.up,36e3),500), f2=f1+.080*b, f3=f2+.16*c; e=std::min(e,f1+side(off(b,330*(1+.5*big)),430,.40)); if (n.d[2]<1e8) e=std::min(e,f2+side(off(c,90),210,.46)); const double f4=f3+.26*d; if (n.d[3]<1e8) e=std::min(e,f3+.68*d); else e=std::min(e,f3+350); if (n.d[4]<1e8) e=std::min(e,f4+.85*std::min(n.d[4],620.)+30);
         const double high=ramp(150,900,e); e+=high*(130*std::fabs(fine)+60*std::fabs(rill)+22*std::fabs(grain)-60); o.h=h+std::max(e,0.)*high_*own*.92; o.bare=own*ramp(1300,2300,e+260*mid)*.55;
-        river(slow_,n,0,p,step,slow_.high,320,own,o); river(slow_,n,1,p,step,slow_.high+f1*high_*own*.92,150,own,o);
+        river(slow_,n,1,p,step,slow_.high+f1*high_*own*.92,150,own,o); river(slow_,n,0,p,step,slow_.high,320,own,o);
     }
 };
 
