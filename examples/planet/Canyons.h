@@ -88,6 +88,8 @@ private:
         if (best<=0) return;
         System s; s.seed=seed%100003u; s.at=normalize(head+mouth); s.east=normalize(mouth-head); s.east=normalize(s.east-s.at*dot(s.east,s.at)); s.north=cross(s.at,s.east);
         const double half=length(mouth-head)*R_/2; std::vector<std::array<double,2>> way{{-half,0}}; wander(way,{-half,0},{half,0},5200,.21,s.seed+3); round(way);
+        // Water that comes to the sand sinks into it: the bed ends at the shore, and dunes lie across it.
+        while (way.size()>200 && sandy(place(s,way.back()[0],way.back()[1]))) way.pop_back(); mouth=place(s,way.back()[0],way.back()[1]);
         // The floor falls all the way. It lies as deep as the land allows, and comes out level with the plain at the mouth.
         const double last=top(mouth); double z=1e9, gone=0; std::vector<double> land; for (const auto& q:way) land.push_back(top(place(s,q[0],q[1])));
         std::vector<double> length_{0}; for (std::size_t i=1;i<way.size();++i) length_.push_back(length_.back()+std::hypot(way[i][0]-way[i-1][0],way[i][1]-way[i-1][1])); gone=length_.back();
@@ -109,7 +111,7 @@ private:
             const auto l=s.legs[i]; if (l.order!=order-1) continue; const double long_=std::hypot(l.x1-l.x0,l.y1-l.y0); since+=long_; const int id=int(i)*8+order; if (since<apart[order]*(.55+.9*part(id,1,s.seed))) continue; since=0; side=part(id,2,s.seed)<.75 ? -side : side;
             const double turn=side*(.75+.55*part(id,3,s.seed)), ux=-(l.x1-l.x0)/long_, uy=-(l.y1-l.y0)/long_, c=std::cos(turn), q=std::sin(turn), dx=ux*c-uy*q, dy=ux*q+uy*c, far=mix(least[order],most[order],std::pow(part(id,4,s.seed),1.7));      // up the valley, as a river's branches come
             std::vector<std::array<double,2>> way{{l.x1,l.y1}}; const double lean=.35*(part(id,5,s.seed)-.5); wander(way,{l.x1,l.y1},{l.x1+far*(dx-dy*lean),l.y1+far*(dy+dx*lean)},leg[order],.19,s.seed+unsigned(id)*31u); round(way,order<3 ? 2 : 1);
-            std::size_t n=1; const double room=apart[order]*.42; for (;n<way.size();++n) if (crowded(way[n][0],way[n][1],std::min(room,std::hypot(way[n][0]-l.x1,way[n][1]-l.y1)*.55),-1,-1)) break;
+            std::size_t n=1; const double room=apart[order]*.42; for (;n<way.size();++n) if ((n%4==1 && sandy(place(s,way[n][0],way[n][1]))) || crowded(way[n][0],way[n][1],std::min(room,std::hypot(way[n][0]-l.x1,way[n][1]-l.y1)*.55),-1,-1)) break;
             if (n<5) continue; way.resize(n); double all=0; for (std::size_t k=1;k<n;++k) all+=std::hypot(way[k][0]-way[k-1][0],way[k][1]-way[k-1][1]); if (all<least[order]*.6) continue;
             // It hangs a little over the floor it joins, climbs slowly, and steeply only at its end, where the last fall of the floods was.
             double gone=0, z=l.z1; const double begin=part(id,6,s.seed)*9e5; const double head=top(place(s,way.back()[0],way.back()[1])), rise=std::max(60.,head-l.z1); float wide=float(l.wide1*(order==1 ? .55 : .5));
