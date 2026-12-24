@@ -56,7 +56,7 @@ SUNS3 = {"star": {"id": "film-m6-117-star", "name": "M6-117 A", "kelvin": 3800, 
     "ra": 212, "dec": -24, "pc": 640, "jd": 2461406.375}
 SUNS3_AT = .4                                                                   # rad: where planet and neighbour stand in the middle of the eclipse
 SUNS3_PLANETS = [
-    {"id": "film-m6-117-giant", "name": "M6-117 g", "radiusEarth": 10.83, "au": .1944, "e": .004, "apsis": SUNS3_AT, "lean": .8, "node": SUNS3_AT, "dayHours": 17, "tiltDeg": 32, "season": .1, "color": "#a98f6e", "mass": 75, "rings": {"inner": 1.16, "outer": 1.66, "depth": 3.4, "seed": 7}},
+    {"id": "film-m6-117-giant", "name": "M6-117 g", "radiusEarth": 10.83, "au": .1944, "e": .004, "apsis": SUNS3_AT, "lean": .8, "node": SUNS3_AT, "dayHours": 17, "tiltDeg": 32, "season": .1, "color": "#5c4c3c", "dark": .12, "mass": 75, "rings": {"inner": 1.16, "outer": 1.66, "depth": 3.4, "seed": 7, "bright": .38}},
     {"id": "film-m6-117", "name": "M6-117", "radiusEarth": .97, "au": .24, "e": .012, "apsis": SUNS3_AT, "dayHours": 52, "tiltDeg": 25, "season": .3, "color": "#b98a5a", "bright": .27, "cloud": .06, "mass": .9, "vistas": "buttes,hoodoos,canyon", "soil": [.300, .180, .105], "sand": [.440, .300, .185],
      "air": {"pressurePa": 90000, "oxygenPpm": 180000, "carbonDioxidePpm": 5000, "oceanPermille": 5}},
 ]
@@ -89,7 +89,7 @@ def suns3(numbers):
             print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {o['days']} days, light {[round(v, 3) for v in suns3_light()]}")
         else:
             flux = light(SUNS3["star"], q["au"])
-            o["gas"] = {"massEarth": q["mass"], "gravityG": round(q["mass"] / q["radiusEarth"] ** 2, 2), "fluxEarth": round(flux, 3), "teqK": round(278.5 * flux ** .25), "locked": False, "hours": q["dayHours"], "estimated": ["mass"]}
+            o["gas"] = {"massEarth": q["mass"], "gravityG": round(q["mass"] / q["radiusEarth"] ** 2, 2), "fluxEarth": round(flux, 3), "teqK": round(278.5 * flux ** .25), "locked": False, "hours": q["dayHours"], "dark": q["dark"], "estimated": ["mass"]}
         row["planets"].append(o)
     return row
 

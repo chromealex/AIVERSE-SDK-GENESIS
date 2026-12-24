@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer and site: a double star that shrinks on the slider of the age is seen to shrink: the camera stays where it is and comes up to what is left only then; before, it kept the disc as wide as it was. A white dwarf stays a small disc, a step to an event passes before the eyes.
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
 - World viewer: low beaches run into the sea without a step. The folds drawn between the measurements could cut the bed up to two metres down right at the water's edge (Paphos): a jagged rim instead of surf. Test `planet_ground`.
 - Site, Tatooine: the button of the canyon leads there again, the storm comes from any place and is thinner (`stormVeil` in a planet's numbers), so that rocks a kilometre away show in it; both suns of the sunset stand clear of the panel of time.
