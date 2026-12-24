@@ -33,6 +33,10 @@ endforeach()
 add_subdirectory(${AIVERSE_ROOT} engine)
 # The plugin is compiled in as sources (same list as the root specimens targets), so its static
 # AIVERSE_PLUGIN registrar is kept. Plugins.cpp comes with aiverse_runtime.
+# The id of this build of the SDK (src/Build.h): only windows of the same build play together.
+include("${genesis}/cmake/GenesisBuild.cmake")
+genesis_build_stamp("${genesis}" "${CMAKE_CURRENT_BINARY_DIR}/genesis-build")
+include_directories("${CMAKE_CURRENT_BINARY_DIR}/genesis-build")
 set(plugin_src Genesis.cpp Profile.cpp Plugin.cpp Habitat.cpp Community.cpp Biosphere.cpp Fauna.cpp
     Origins.cpp Organs.cpp Movement.cpp Gait.cpp GaitReply.cpp)
 list(TRANSFORM plugin_src PREPEND "${genesis}/src/")

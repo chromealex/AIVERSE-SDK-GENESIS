@@ -95,7 +95,7 @@ inline std::string table(const std::string& id, List& l, int most=14) {
 
 /// One animal whole: the .glb without pictures, and its three pictures, four bytes a pixel.
 struct Whole { std::string glb; C::Skin skin; };
-inline Whole whole(const List& l, int i, int size) { Whole o; auto b=C::make(l.kinds.at(std::size_t(i)).genome); o.skin=C::paint(b,size); o.glb=C::glb(b); return o; }
+inline Whole whole(const List& l, int i, int size) { Whole o; auto b=C::make(l.kinds.at(std::size_t(i)).genome,true,size<=512 ? 1 : 1.5); o.skin=C::paint(b,size); o.glb=C::glb(b); return o; }
 
 } // namespace made
 } // namespace genesis::world
