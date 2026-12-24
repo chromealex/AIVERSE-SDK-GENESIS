@@ -4,7 +4,7 @@ importScripts('ground.js' + self.location.search);      // the mark of the build
 let ground = null; const bodies = {}, deeps = {}, colds = {};      // deeps: depths that came before the maps they belong to
 // The page compiles the module once for all workers and sends it; null: this one fetches its own.
 let boot; const ready = new Promise(ok => { boot = ok; }).then(wasm => GenesisGround(wasm ? { instantiateWasm: (info, done) => { WebAssembly.instantiate(wasm, info).then(i => done(i, wasm)); return {}; } } : { locateFile: (f, at) => at + f + self.location.search })).then(m => { ground = m; });
-const lighter = new Set(); let halt = false;      // lighter: bodies that stand on the maps of the first picture
+const lighter = new Set(); let halt = false, light = 0;      // light: zooms of the heights up to this one come packed; lighter: bodies that stand on the maps of the first picture
 async function pixels(blob, most = Infinity) {
   const image = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), k = Math.min(1, most / image.width), c = new OffscreenCanvas(image.width * k, image.height * k), g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(image, 0, 0, c.width, c.height); const out = g.getImageData(0, 0, c.width, c.height); image.close(); c.width = c.height = 1; return out;      // a worker collects its litter late
@@ -45,6 +45,32 @@ async function part(url, from, size) {
   if (!wholes[url]) { const r = await fetch(url, { headers: { Range: `bytes=${from}-${from + size - 1}` } }); if (r.status === 206) return new Uint8Array(await r.arrayBuffer()); if (!r.ok) throw new Error(url + ': ' + r.status); wholes[url] = r.blob(); }
   return new Uint8Array(await (await wholes[url]).slice(from, from + size).arrayBuffer());      // a blob lies with the browser, not in the heap of every worker
 }
+// The packed heights (Relief.cpp): one worker of the page does nothing else. What is asked for within a few milliseconds goes together, and what lies
+// close together comes with one request.
+const packed = { at: '', queue: [], timer: 0, coming: new Map() };
+const missing = tile => ground.UTF8ToString(ground._relief_lacks(...tile)).split('\n').filter(Boolean).map(l => l.split(' ').map(Number));
+const pull = lists => {
+  const g = ground, pieces = new Map(); for (const list of lists) for (const p of list) if (!packed.coming.has(p[0])) pieces.set(p[0], p);
+  const rows = [...pieces.values()].sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+  for (let i = 0; i < rows.length;) {
+    let j = i + 1, end = rows[i][2] + rows[i][3]; while (j < rows.length && rows[j][1] === rows[i][1] && rows[j][2] - end < 40000 && rows[j][2] - rows[i][2] < 5e5) { end = rows[j][2] + rows[j][3]; j++; }
+    const run = rows.slice(i, j), from = run[0][2]; i = j;
+    const t = (async () => { for (let k = 0; ; k++) try { return await part(packed.at + run[0][1] + '.bin', from, end - from); } catch (e) { if (k > 1) throw e; await new Promise(ok => setTimeout(ok, 300 << k)); } })().then(b => { for (const [n, , at, size] of run) held([b.subarray(at - from, at - from + size)], p => g._relief_put(n, p, size)); }).finally(() => { for (const [n] of run) packed.coming.delete(n); });
+    t.catch(() => {}); for (const [n] of run) packed.coming.set(n, t);
+  }
+};
+/// The widest zooms, which every place on the land needs: 0.4 MB with one request, before anybody asks.
+const early = () => { const all = []; for (let z = 0; z < 5; z++) for (let y = 0; y < 1 << z; y++) for (let x = 0; x < 1 << z; x++) all.push(missing([z, x, y])); pull(all); };
+const unpack = () => {
+  packed.timer = 0; const g = ground, all = packed.queue.splice(0).sort((a, b) => a.turn - b.turn || a.tile[0] - b.tile[0]);
+  for (const q of all) q.list = missing(q.tile); pull(all.map(q => q.list));
+  for (const q of all) (async () => {
+    try {
+      await Promise.all(q.list.map(p => packed.coming.get(p[0]))); if (g.HEAPU8[g._relief_lacks(...q.tile)]) throw new Error('relief: not all of it came');
+      const p = g._relief_tile(...q.tile), b = g.HEAPU8.slice(p, p + 196608); postMessage({ relief: q.id, bytes: b.buffer, by: g.UTF8ToString(g._relief_names()) }, [b.buffer]);
+    } catch (e) { postMessage({ relief: q.id, why: String(e && e.message || e) }); }
+  })();
+};
 /// Whose downloads go first: the ground in the picture, then what stands on it, then what is only being got ready.
 const plain = m => m.grow === 'cities' && m.face === 5 && m.level === 2;      // the houses without streets: thirty milliseconds, and the town stands
 const turnOf = m => plain(m) ? 0 : m.grow ? 1 : m.rank >= 1000 ? 2 : 0;
@@ -53,7 +79,7 @@ function bring(body, name, task) {
   const own = new Set([task]), stop = own.stop = new AbortController(); own.turn = turnOf(task);
   t = (async () => {
     if (name.startsWith('built/')) {      // where towns stand the ground is level (Cities.h)
-      const n = name.slice(6), [j, i] = n.split('-').map(Number), b = squares.has(n) ? await single('world/' + name + '.png', 1440, 1440) : new Uint8Array(0); held([b], p => ground._world_built(bodies[body], j, i, p, b.length)); return;
+      const n = name.slice(6), [j, i] = n.split('-').map(Number), b = squares.has(n) ? await single('world/' + name + '.png', 1440, 1440, own.turn) : new Uint8Array(0); held([b], p => ground._world_built(bodies[body], j, i, p, b.length)); return;
     }
     if (name.startsWith('lola/')) { const [, id, from, size] = name.split('/').map(Number), url = measured[body] + 'heights.bin', whole = e => { if (!/: 200$/.test(e && e.message)) throw e; return part(url, from, size); };      // a server that knows no ranges
       const raw = await inflate(/^https:/.test(url) ? await archive(url, stop, own.turn, from, size, 45000).then(r => r[0], whole) : await part(url, from, size)); held([raw], p => ground._world_moon_piece(bodies[body], id, p, raw.length)); return; }
@@ -69,7 +95,7 @@ function bring(body, name, task) {
       const [, x, y] = name.split('/').map(Number), b = await mapTile('transportation', 14, x, y, false, own.turn); held([b], p => ground._world_road(bodies[body], x, y, p, b.length)); return;
     }
     if (name.startsWith('ice/')) { const raw = await inflate((await load(measured[body] + name + '.bin'))[0]); held([name.slice(4), raw], (n, p) => ground._world_ice(bodies[body], n, p, raw.length)); return; }
-    const got = await archive(name + '.png', stop, own.turn), raw = await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
+    const got = await archive(name + '.png', stop, own.turn), raw = got[0].length === 196608 ? got[0] : await png(got[0]), [, z, x, y] = name.split('/').map(Number); held([raw, got[1]], (p, n) => ground._world_terrain(bodies[body], z, x, y, p, raw.length, n));
   })().finally(() => { if (loading.get(key) === t) { loading.delete(key); users.delete(key); } });
   loading.set(key, t); users.set(key, own); return t;
 }
@@ -88,6 +114,8 @@ async function at(body, face, level, x, y, task) {      // task.draft: few wide 
 // ---- cities (Cities.h, docs/cities.md). What lies on the site: `cities/`; any other settlement comes straight from the vector
 // tiles of Overture Maps, by ranges of bytes of its PMTiles files. A release stays there for two months: the newest is looked up.
 let CITIES = 'cities/'; const STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/', shelves = {}, onSite = new Set(), squares = new Set(), towns = new Map(); let release = null, site = null;
+// A picture packed for the card of a phone (Etc.h, tools/world/etc.py), as it goes there.
+const etc = async (name, side) => { const b = await unzip((await load(name + '.etc'))[0], 'deflate'); if (b[0] !== 69 || (b[4] | b[5] << 8) !== side) throw new Error(name + '.etc: size'); return b.slice(8); };
 const unzip = async (b, kind) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream(kind))).arrayBuffer());
 async function piece(url, from, size, turn = 1) {      // a server that keeps silent is asked anew, each time with more patience
   for (let i = 0; ; i++) try { return (await archive(url, new AbortController(), turn, from, size, [5000, 10000, 20000][i]))[0]; } catch (e) { if (i > 1 || /: 4\d\d$/.test(e.message)) throw e; }
@@ -122,8 +150,9 @@ async function mapTile(theme, z, x, y, only, turn = 1) {      // only: the direc
   }
   return EMPTY;
 }
-const siteFile = async name => { const r = await fetch(CITIES + name); if (!r.ok) throw new Error(name + ': ' + r.status); return r; };
-const sites = () => site = site || (async () => { const b = new Uint8Array(await (await siteFile('index.bin')).arrayBuffer()), d = new DataView(b.buffer), n = d.getUint32(4, true); for (let i = 0; i < n; i++) onSite.add(d.getUint16(16 + 4 * i, true) + '-' + d.getUint16(18 + 4 * i, true));
+/// A file of the towns comes through the page as the heights do: once for all workers, and after the ground of the place the camera flies to.
+const siteFile = async (name, turn = 1) => (await archive(new URL(CITIES + name, location.href).href, new AbortController(), turn, null, 0, 45000))[0];
+const sites = () => site = site || (async () => { const b = await siteFile('index.bin', 0), d = new DataView(b.buffer), n = d.getUint32(4, true); for (let i = 0; i < n; i++) onSite.add(d.getUint16(16 + 4 * i, true) + '-' + d.getUint16(18 + 4 * i, true));
   for (let i = 0, p = 16 + 4 * n + 2 * d.getUint32(8, true), m = d.getUint32(12, true); i < m; i++) squares.add(b[p + 2 * i] + '-' + b[p + 2 * i + 1]); })().catch(e => { site = null; throw e; });
 // Large bridges as they are built (Great.h): a table, then a block for every square of zoom 6. Without them a bridge is a deck on plain piers.
 const spans = new Map(); let table = null;
@@ -134,35 +163,37 @@ function bridges(x, y) {
 }
 async function town(body, x, y, turn = 1) {
   const g = ground, name = x + '-' + y, over = bridges(x, y); await sites(); if (g._world_town_known(x, y)) return;
-  const list = onSite.has(name) ? [await unzip(await (await siteFile(`cells/${name}.bin`)).blob(), 'deflate'), EMPTY, EMPTY, EMPTY] : [EMPTY, ...await Promise.all([mapTile('buildings', 14, x, y, false, turn), mapTile('transportation', 14, x, y, false, turn), mapTile('base', 13, x >> 1, y >> 1, false, turn)])];
+  const list = onSite.has(name) ? [await unzip(await siteFile(`cells/${name}.bin`, turn), 'deflate'), EMPTY, EMPTY, EMPTY] : [EMPTY, ...await Promise.all([mapTile('buildings', 14, x, y, false, turn), mapTile('transportation', 14, x, y, false, turn), mapTile('base', 13, x >> 1, y >> 1, false, turn)])];
   await over; if (!held(list, (a, b, c, d) => g._world_town(x, y, a, list[0].length, b, list[1].length, c, list[2].length, d, list[3].length))) throw new Error('town ' + name + ' does not open');
 }
-const single = async (name, w, h) => { const p = await pixels(await (await siteFile(name)).blob()); if (p.width !== w || p.height !== h) throw new Error(name + ': size'); const o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = p.data[4 * i]; return o; };
+const single = async (name, w, h, turn) => { const p = await pixels(new Blob([await siteFile(name, turn)])); if (p.width !== w || p.height !== h) throw new Error(name + ': size'); const o = new Uint8Array(w * h); for (let i = 0; i < o.length; i++) o[i] = p.data[4 * i]; return o; };
 // The order of `module()` in Cities.h, then the ground of streets.
 const FRONTS = 'paris_a paris_b plaster_a plaster_b panel_a panel_b block_a block_b terrace_a terrace_b office_a tower_a south_a south_b east_a east_b church_a works_a works_b house_a shop_a shop_b ground_a ground_b entry_a closed_a asphalt slabs setts lawn earth paris_c plaster_c shop_c shop_d shop_e gate_a ground_c'.split(' ');
 async function city(body, kind, detail, x, y, task) {
   const g = ground, take = n => { const p = g._world_grown(); return g.HEAPU8.slice(p, p + n); };
   if (kind === 0) return single(`world/light-${x}-${y}.jpg`, 2048, 2048); if (kind === 6) return single(`world/built-${x}.jpg`, 2048, 2048); if (kind === 1) return single(`world/built/${x}-${y}.png`, 1440, 1440);
   if (kind === 7) {      // one module of a front: three pictures one under another, look, form and what they keep in alpha
+    if (detail) return etc('town/' + FRONTS[x], 256 * y);
     const a = await pixels(new Blob([(await load('town/' + FRONTS[x] + '.webp'))[0]], { type: 'image/webp' })), s = 256 * y, k = 512 / s, o = new Uint8Array(s * s * 8); if (a.width !== 512 || a.height !== 1536) throw new Error('front ' + x + ': size');
     for (let part = 0; part < 2; part++) for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) for (let c = 0; c < 4; c++) { let sum = 0; for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) sum += c < 3 ? a.data[4 * ((part * 512 + j * k + v) * 512 + i * k + u) + c] : a.data[4 * ((1024 + j * k + v) * 512 + i * k + u) + part]; o[4 * (s * (s * part + j) + i) + c] = sum / (k * k); }
     return o;
   }
   if (kind === 8) {      // what stands in the streets: the models, then pictures of look over form
     if (!x || x > 12) return unzip((await load(`town/street/${x ? 'people' : 'things'}.bin`))[0], 'deflate');
+    if (detail) return etc(`town/street/${x - 1}`, 256 * y);
     const a = await pixels(new Blob([(await load(`town/street/${x - 1}.webp`))[0]], { type: 'image/webp' })), s = 256 * y, k = 1024 / s, o = new Uint8Array(s * s * 8); if (a.width !== 1024 || a.height !== 2048) throw new Error('street ' + x + ': size');
     if (k === 1) return new Uint8Array(a.data.buffer.slice(0));
     for (let j = 0; j < 2 * s; j++) for (let i = 0; i < s; i++) for (let c = 0; c < 4; c++) { let sum = 0; for (let v = 0; v < k; v++) for (let u = 0; u < k; u++) sum += a.data[4 * ((j * k + v) * 1024 + i * k + u) + c]; o[4 * (j * s + i) + c] = sum / (k * k); }
     return o;
   }
-  if (kind === 2) return new Uint8Array((await pixels(await (await siteFile(`over/${x}-${y}.jpg`)).blob())).data.buffer);
-  if (kind === 3) { const b = await unzip(await (await siteFile(`net/${x}-${y}.bin`)).blob(), 'deflate'); return held([b], p => take(g._world_town_grow(bodies[body], 3, 0, x, y, p, b.length))); }
+  if (kind === 2) return new Uint8Array((await pixels(new Blob([await siteFile(`over/${x}-${y}.jpg`)]))).data.buffer);
+  if (kind === 3) { const b = await unzip(await siteFile(`net/${x}-${y}.bin`), 'deflate'); return held([b], p => take(g._world_town_grow(bodies[body], 3, 0, x, y, p, b.length))); }
   if (kind === 9 && !detail) { await Promise.allSettled([mapTile('buildings', 14, x, y, 1), mapTile('transportation', 14, x, y, 1), mapTile('base', 13, x >> 1, y >> 1, 1), bridges(x, y)]); return new Uint8Array(0); }      // the camera may come here (early() in Cities.h)
   const px = x, py = y; if (kind === 5 && !detail) { x >>= 2; y >>= 2; }      // the nearest houses go by sixteenths of a cell
   // Heights and map must both be here in the same moment: while one is waited for, another job may push the other out, and a deck on coarser
   // heights than the ground around it lies in the ground.
-  // Plain houses wait six seconds for their heights and no longer: finer ones take their place.
-  const late = kind === 5 && detail === 2 ? new Promise(ok => setTimeout(ok, 6000, true)) : null;
+  // Plain houses wait two and a half seconds for their heights and no longer: on a phone one stood over bare ground for ten. Finer ones take their place.
+  const late = kind === 5 && detail === 2 ? new Promise(ok => setTimeout(ok, 2500, true)) : null;
   for (let i = 0; i < 9; i++) {
     if (!g._world_town_known(x, y)) { const key = x + '-' + y; let t = towns.get(key); if (!t) { t = town(body, x, y, turnOf(task)).finally(() => towns.delete(key)); towns.set(key, t); } await t; if (task.off) throw OFF; }
     const list = measured[body] && performance.now() > quiet ? g.UTF8ToString(g._world_town_lacks(bodies[body], x, y, kind === 4 || kind === 9 || detail === 1 ? 1 : late ? 2 : 0)).split('\n').filter(Boolean) : [];
@@ -176,6 +207,7 @@ const STUFFS = 'brick plaster ashlar paint seam scales gold lead glass iron flow
 async function landmark(body, kind, detail, i, y, task) {
   const g = ground;
   if (kind === 1) {      // three pictures one under another: look, form, and what they keep in alpha (share of the paint, height)
+    if (detail) return etc('landmarks/' + STUFFS[i], 256 * y);
     const a = await pixels(new Blob([(await load('landmarks/' + STUFFS[i] + '.webp'))[0]], { type: 'image/webp' })), S = a.width, s = 256 * y, k = S / s; if (a.height !== 3 * S || k < 1) throw new Error(STUFFS[i] + ': size');
     let all = 0; for (let n = s; n >= 1; n >>= 1) all += n * n * 4; const o = new Uint8Array(2 * all);
     for (let part = 0, at = 0; part < 2; part++) {
@@ -234,6 +266,11 @@ onmessage = async e => {
   if (e.data.spare) { if (spare.length < 4) spare.push(e.data.spare); return; }
   if (e.data.drop) return drop(e.data.drop); if (e.data.keep) { for (const m of line) if (m.key === e.data.keep) m.rank = e.data.rank; return; }
   await ready; const m = e.data, g = ground;
+  if (m.press) {
+    packed.at = m.press; try { const raw = await inflate((await load(m.press + 'index.bin'))[0]), top = held([raw], p => g._relief_open(p, raw.length, m.stay)); if (top < 0) throw new Error('relief: the index does not open'); postMessage({ top }); setTimeout(early, 1500); }
+    catch (x) { postMessage({ top: -1, why: String(x) }); } return;
+  }
+  if (m.tile) { packed.queue.push(m); if (!packed.timer) packed.timer = setTimeout(unpack, 3); return; }
   // A planet from its numbers (planet/Imagine.h): what `pack` gives for one with files, its globe.json and its clouds. The asker lets this worker go
   // afterwards, for a heap never gets smaller.
   if (m.imagine) {
@@ -241,6 +278,12 @@ onmessage = async e => {
     if (!o) { postMessage({ why: 'not the numbers of a planet' }); return; }
     const part = k => { const at = g._world_imagined(o, k); return g.HEAPU8.slice(at, at + g._world_imagined_size(o, k)); }, picture = k => ({ width: width / 2, height: width / 4, blob: new Blob([part(k)]), hue: null });
     const clouds = part(4); postMessage({ info: JSON.parse(new TextDecoder().decode(part(0))), relief: new Blob([part(1)]), pictures: [picture(2), picture(3), null], clouds: clouds.length ? { width, height: width / 2, data: clouds } : null }); return;
+  }
+  // Animals by the numbers of a planet (Made.h): the list of kinds, or one of them whole.
+  if (m.breed) {
+    const text = new TextEncoder().encode(JSON.stringify(m.breed)); if (m.kind === undefined) { postMessage({ job: m.job, text: held([text, m.id], (p, id) => g.UTF8ToString(g._world_kinds(p, text.length, id))) }); return; }
+    const o = held([text], p => g._world_creature(p, text.length, m.kind, m.size)); if (!o) { postMessage({ job: m.job, why: 'no such animal' }); return; }
+    const [glb, ...pictures] = [0, 1, 2, 3].map(k => { const at = g._world_creature_part(o, k); return g.HEAPU8.slice(at, at + g._world_creature_size(o, k)); }); g._world_creature_drop(o); postMessage({ job: m.job, glb, pictures, size: m.size }, [glb, ...pictures].map(a => a.buffer)); return;
   }
   if (m.pack !== undefined) {
     try { const pictures = []; for (const [i, b] of m.pictures.entries()) pictures.push(b ? await strips(b, m.most, i === 2) : null); postMessage({ packed: m.pack, relief: m.zipped ? await new Response(m.relief.stream().pipeThrough(new DecompressionStream('deflate'))).blob() : m.relief, pictures }); }
@@ -267,7 +310,7 @@ onmessage = async e => {
         const [j, d, geo, wet] = await lists, n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
         if (held([j, d.subarray(4, 4 + n * 2), blocks, round], (a, b, c, q) => g._world_heights(bodies[m.open], a, j.length, b, n * 2, c, blocks.length, q, round.length))) {
           if (wet) { const k = new DataView(wet.buffer, wet.byteOffset).getUint32(0, true), ponds = await inflate(wet.subarray(4 + k * 2)); if (!held([wet.subarray(4, 4 + k * 2), ponds], (a, b) => g._world_lakes(bodies[m.open], a, k * 2, b, ponds.length))) console.warn('lakes do not open'); }
-          measured[m.open] = m.heights; await towns.then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
+          measured[m.open] = m.heights; g._world_packed(bodies[m.open], light); await towns.then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
         }
       } catch (x) { console.warn('heights: ' + x.message); }
       const d = m.deeps || deeps[m.open]; delete deeps[m.open]; if (d) deepen(m.open, d);
@@ -279,7 +322,12 @@ onmessage = async e => {
     return;
   }
   if (m.close !== undefined) { if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
+  // The finest places of an invented planet (planet/Vistas.h), and where to stand.
+  if (m.vistas !== undefined) { let list = []; try { if (bodies[m.vistas] !== undefined) list = JSON.parse(g.UTF8ToString(g._world_vistas(bodies[m.vistas], m.count))); } catch (x) { console.warn('vistas: ' + x.message); } postMessage({ vistas: m.vistas, list }); return; }
+  if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
+  if (m.light !== undefined) { light = m.light; for (const b in measured) if (bodies[b] !== undefined) g._world_packed(bodies[b], light); return; }
+  if (m.draft && bodies[m.body] !== undefined && !g._world_drafty(bodies[m.body], m.level)) m.draft = 0;
   line.push(m); next();
 };
 async function work(m) {

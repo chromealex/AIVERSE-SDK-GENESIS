@@ -46,7 +46,7 @@ const CSS=`.detail{position:absolute;right:0;top:calc(100% + 12px);width:max-con
 .detail i{display:block;height:3px;margin-top:6px;border-radius:3px;background:#ffffff40;overflow:hidden;box-shadow:0 0 6px #0008}
 .detail i::before{content:"";display:block;height:100%;width:100%;border-radius:3px;background:var(--star,#fff6e0);transform:scaleX(var(--share,0));transform-origin:0 50%;transition:transform .25s}
 .detail.wait i{animation:detail 1.4s ease-in-out infinite}@keyframes detail{50%{background:#ffffff80}}
-.explore>.detail{z-index:6;right:auto;bottom:auto;top:76px;left:50%;transform:translateX(-50%);padding:8px 18px 10px;border-radius:16px;background:#0a0f1fcc;box-shadow:0 0 0 1px #ffffff2e,0 6px 20px #0008;font-size:15px;text-align:center;white-space:nowrap}
+.explore>.detail{z-index:6;right:auto;bottom:auto;top:76px;left:50%;transform:translateX(-50%);padding:8px 18px 10px;border-radius:16px;background:var(--window);box-shadow:var(--rim),0 6px 20px #0005;-webkit-backdrop-filter:blur(14px) saturate(1.6);backdrop-filter:blur(14px) saturate(1.6);font-size:15px;text-align:center;white-space:nowrap}
 .explore.slim>.detail{padding:6px 12px 7px;border-radius:13px;font-size:12px}.explore.slim>.detail i{margin-top:4px}
 .detail.alone{position:fixed;z-index:61;right:20px;top:50%}
 @media(prefers-reduced-motion:reduce){.detail.wait i{animation:none}.detail,.detail i::before{transition:none}}`;
@@ -81,7 +81,8 @@ if(top){const E=()=>window.GENESIS_EXPLORE,sky=top.querySelector('#sky');
     else{const v=E()&&E().view,a=v&&v.anchor;if(day){x=day.left+day.width/2;y=day.bottom+10;}else if(a&&isFinite(a.x))x=t.left+a.x*t.width;for(const g of [rect('.galaxy'),rect('.arcs'),rect('.g-in')])if(g&&g.top<y+own.height&&g.bottom>y&&g.left<x+own.width/2+8&&g.right>x-own.width/2-8)y=g.bottom+8;}
     x=clamp(x,t.left+own.width/2+8,t.right-own.width/2-8);line.box.style.left=Math.round(x-t.left)+'px';line.box.style.top=Math.round(y-t.top)+'px';};
   const line=api.site=mount(top,{view:()=>E()&&E().view,idle:()=>!E()||!sky.classList.contains('on')||!!(E().flight&&E().flight.flying)});
-  new MutationObserver(()=>{if(line.box.classList.contains('on'))put();}).observe(line.box,{attributes:true,attributeFilter:['class']});setInterval(()=>{if(line.box.classList.contains('on')&&!document.hidden)put();},500);addEventListener('resize',put);
+  // Its class is written ten times a second while something loads: it is put to its place when it appears, not at every writing, each of which is a new layout of the page.
+  let there=false;new MutationObserver(()=>{const on=line.box.classList.contains('on');if(on&&!there)put();there=on;}).observe(line.box,{attributes:true,attributeFilter:['class']});setInterval(()=>{if(line.box.classList.contains('on')&&!document.hidden)put();},500);addEventListener('resize',put);
   addEventListener('load',()=>{const day=top.querySelector('.daytime');if(day&&window.ResizeObserver)new ResizeObserver(()=>{if(line.box.classList.contains('on'))put();}).observe(day);});   // the clock unfolds under the mouse
   if(T.onchange)T.onchange(()=>line.words());}
 })();

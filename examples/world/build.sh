@@ -7,10 +7,10 @@ set -eu
 src=$(cd "$(dirname "$0")" && pwd); out=${1:?Where to put the page}; mkdir -p "$out"
 emcmake cmake -S "$src" -B "$BUILD_ROOT/world" -DCMAKE_BUILD_TYPE=Release "-DAIVERSE_ROOT=$AIVERSE_ROOT" "-DGENESIS_NAMES=${PROFILE:-OFF}" > /dev/null
 cmake --build "$BUILD_ROOT/world" --target genesis_world genesis_pictures --parallel "${JOBS:-8}" &
-em++ -std=c++20 -O3 -msimd128 -I"$src/../../src" -I"$AIVERSE_ROOT" "$src/Worker.cpp" "$src/../planet/Open.cpp" -o "$out/ground.js" -sMODULARIZE -sEXPORT_NAME=GenesisGround \
+em++ -std=c++20 -O3 -msimd128 -I"$src/../../src" -I"$AIVERSE_ROOT" "$src/Worker.cpp" "$src/Relief.cpp" "$src/../planet/Open.cpp" -o "$out/ground.js" -sMODULARIZE -sEXPORT_NAME=GenesisGround \
   -sENVIRONMENT=worker,web -sALLOW_MEMORY_GROWTH -sMEMORY_GROWTH_LINEAR_STEP=8MB -sSTACK_SIZE=1MB -sEXPORTED_FUNCTIONS=_malloc,_free -sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAP32,UTF8ToString
 wait %1
-cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$BUILD_ROOT/world/pictures.js" "$BUILD_ROOT/world/pictures.wasm" "$src/world.js" "$src/age.js" "$src/then.js" "$src/era.js" "$src/fall.js" "$src/helm.js" "$src/inside.js" "$src/gas.js" "$src/holes.json" "$src/neutrons.json" "$src/rogues.json" "$src/clusters.json" "$src/nebulae.json" "$src/../atlas/time.js" "$src/../atlas/star.js" "$src/../atlas/glass.js" "$src/../atlas/touch.js" "$src/ground-worker.js" "$src/index.html" "$src/systems.json" "$src/worlds.json" "$out/"
+cp "$BUILD_ROOT/world/engine.js" "$BUILD_ROOT/world/engine.wasm" "$BUILD_ROOT/world/pictures.js" "$BUILD_ROOT/world/pictures.wasm" "$src/world.js" "$src/age.js" "$src/then.js" "$src/era.js" "$src/lives.js" "$src/fall.js" "$src/helm.js" "$src/inside.js" "$src/gas.js" "$src/holes.json" "$src/neutrons.json" "$src/suns.json" "$src/rogues.json" "$src/clusters.json" "$src/nebulae.json" "$src/../atlas/time.js" "$src/../atlas/star.js" "$src/../atlas/glass.js" "$src/../atlas/touch.js" "$src/ground-worker.js" "$src/index.html" "$src/systems.json" "$src/worlds.json" "$out/"
 mkdir -p "$out/plants"; cp "$src"/../atlas/plants/* "$out/plants/"
 cp -r "$src/clusters" "$src/nebulae" "$src/galaxies" "$src/neutrons" "$src/plants" "$src/town" "$src/landmarks" "$src/plots" "$src/walk" "$src/sun" "$src/../atlas/sea" "$src/../atlas/heights" "$src/wreck" "$out/"
 cp "$src/cosmos.js" "$out/"; cp -r "$src/cosmos" "$out/"      # the history of the Universe

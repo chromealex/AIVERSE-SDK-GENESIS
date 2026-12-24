@@ -16,6 +16,7 @@
 #include "Noise.h"
 #include "Slabs.h"
 #include "Wood.h"
+#include <string>
 #include <functional>
 #include <algorithm>
 #include <array>
@@ -32,10 +33,13 @@ struct Look {
     double starK=5772, starRad=0;                    // heat of the star and its radius in the sky: hot rock shows its own glow beside such light
     double radiusM=6371000, gravityG=1, rainMm=0, pressurePa=101325, coldC=-19, hotC=36, craterShare=1, crownM=8;
     std::uint64_t seed=0;
+    double sandSea=0;                                // the shore of a planet-wide sea of sand, metres: giant dunes, and islands of rock that stand out of them; 0: none
     bool flows=false;                                // all of its rock is the skin of set lava
-    bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, overcast=false, earth=false;
+    bool sea=false, cratered=false, icy=false, canopy=false, herbs=false, mat=false, overcast=false, earth=false;
     bool measuredRelief=false, measuredColor=false, locked=false;
     double cobbles=0;                                // radius of the largest rounded stone, metres; 0: stones are broken rock
+    std::string vistas;                              // kinds of places it should have more of, "canyon,buttes" (Vistas.h)
+    struct Kept { std::string kind; double lat=0, lon=0, turn=0; std::uint32_t seed=0; } kept;      // one of them that stays where it is whatever kinds are added: people live there
     Wood wood;                                       // where canopy
     CrustKind crust;                                 // where icy and without air
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};
@@ -96,6 +100,8 @@ public:
     /// a guess has to work it out again once more is known, or it differs from one worker to another.
     virtual std::uint64_t guesses() const { return 0; }
     virtual std::uint64_t arrivals() const { return 0; }
+    /// Switches answers for a draft on or off (Heights::draft()) and says how it was. Who keeps a number for tiles to come asks with drafts off.
+    virtual bool sketch(bool) const { return false; }
 };
 
 class Ground final : public Surface, private Craters {
@@ -137,6 +143,7 @@ public:
         return look.coldC+(look.hotC-look.coldC)*maps.ground[(std::size_t(y)*std::size_t(w)+std::size_t(x))*3+1]/255.;
     }
     double sea() const override { return look.sea ? 0 : -std::numeric_limits<double>::infinity(); }
+    double parched() const override { return look.earth ? 1 : 1-.85*std::clamp((look.rainMm-1800)/700,0.,1.); }
     const Look& planet() const { return look; }
     /// Must outlive the ground; to be set between two calls of fill().
     void measure(const Survey* s) { survey=s; }
@@ -165,6 +172,16 @@ public:
     }
     const Wood* wood() const override { return look.canopy ? &look.wood : nullptr; }
     bool slabby() const override { return paved; }
+    bool drowned(const Vec* q,int n,double* share) const override {
+        if (!(look.sandSea>0)) return false;
+        for (int i=0;i<n;i+=kLanes) {
+            const int m=std::min(kLanes,n-i); std::array<Vec,kLanes> d;
+            for (int l=0;l<kLanes;++l) d[std::size_t(l)]=q[i+std::min(l,m-1)];
+            State<Exact> s; direct(s,d,30,1);
+            for (int l=0;l<m;++l) share[i+l]=s.dunes[l];
+        }
+        return true;
+    }
     double cobbles() const override { return look.cobbles; }
     Climate climate(Vec direction) const override {
         std::array<Vec,kLanes> d;
@@ -172,6 +189,15 @@ public:
         State<Exact> s;
         direct(s,d,500);
         return {warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0]};
+    }
+    /// What the maps say about a place, for whoever puts something there (Vistas.h).
+    struct Site { double warmC=0, trees=0, herbs=0, sand=0, ice=0, mountain=0; };
+    Site site(Vec direction) const {
+        std::array<Vec,kLanes> d;
+        d.fill(normalize(direction));
+        State<Exact> s;
+        direct(s,d,2000);
+        return {warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0],s.herbs[0],s.sand[0],s.ice[0],s.mountain[0]};
     }
     void fill(const Tile& tile,int n,double* height,Cover* cover) const override {
         if (n<kLanes || n>largest || n%kLanes) return;
@@ -602,6 +628,23 @@ private:
         o.height=o.seen*F(tall);
         return o;
     }
+    // Rock that the sand has not covered: islands from forty kilometres down to some hundreds of metres, steep at the shore and flat above. The beds of land()
+    // cut their flanks into walls. Every size bends the shore of the wider ones.
+    template<class F> void skerries(State<F>& s,const Frame<F>& f,const Three<F>& P,const Three<F>& n,double step) const {
+        const F unit(1), zero(0);
+        F v(0); Three<F> g{zero,zero,zero};
+        double much=1;
+        for (int k=0;k<6;++k,much*=.52) {
+            const double shown=much*ramp(1.9,3.6,wave(k)/step); if (shown<=0) break;
+            const Noise<F> q=noise<true>(f.plain[std::size_t(k)].c,lattice<F>(f.plain[std::size_t(k)],k,P),seed+971u+unsigned(k)*7u);
+            v+=q.v*F(shown); g=g+back(k,q.d)*F(shown/wave(k));
+        }
+        // They come in archipelagos: over wide stretches there is nothing but sand.
+        const F rare=value(f,sizes,P,seed+965u), t=clamp01((v-F(.50)+rare*F(.35))*F(1/.15)), up=t*t*(F(3)-F(2)*t), tall=F(330)+F(220)*value(f,1,P,seed+966u), on=s.dunes*F(1/std::max(look.gravityG,.4));
+        s.coarse+=up*tall*on;
+        s.slope=s.slope+(g-n*dot(g,n))*(F(6/.15)*t*(unit-t)*tall*on);
+        s.dunes*=unit-smooth(0,.45,t); s.sand*=unit-F(.9)*smooth(0,.6,t);
+    }
     // Sizes of relief from k0 up to k1, each on the slopes the last one left. P counts from the frame's middle.
     template<class F> void climb(State<F>& s,const Frame<F>& f,const Three<F>& P,const Three<F>& n,double step,int k0,int k1) const {
         const F unit(1), zero(0);
@@ -626,6 +669,7 @@ private:
             const F on=(unit-F(.85)*s.laid)*(unit-s.deep);
             s.coarse+=c.height*F(l)*on; s.dug+=c.height*F(l)*on; s.hollow+=c.tone*on; s.laid=most(s.laid,c.laid);
         }
+        if (look.sandSea>0 && k0==0 && !f.nodes && any(s.dunes>zero)) skerries(s,f,P,n,step);
         for (int k=k0;k<k1;++k) {
             const double l=wave(k), shown=ramp(1.9,3.6,l/step);
             if (shown<=0) break;
@@ -705,11 +749,13 @@ private:
                 const Waves<F> d=waves(f,k,P,n,l*.03,step);
                 add=add*(unit-F(.85)*s.dunes)+d.height*s.dunes*w; s.lee=most(s.lee,d.lee*s.dunes); s.hollow+=(d.seen-F(.4))*F(.25)*w*s.dunes;
             }
-            if (sandy && !paved && (k==5 || k==7 || k==9)) {   // giant dunes, dunes on their backs, low ones on those; nothing stands on a slip face
-                const Waves<F> d=waves(f,k,P,n,l*(k==5 ? .100 : k==7 ? .072 : .034),step);
-                const F supply=k==5 ? s.dunes : s.dunes*mix(F(.25),unit,s.dune)*(unit-s.lee);
+            // On a sea of sand one size more: draa five kilometres apart and 350 m high, the best formed 470, as the tallest of the Earth in Badain Jaran.
+            const bool draa=look.sandSea>0;
+            if (sandy && !paved && (k==5 || k==7 || k==9 || (draa && k==3))) {   // giant dunes, dunes on their backs, low ones on those; nothing stands on a slip face
+                const Waves<F> d=waves(f,k,P,n,l*(k==3 ? .068 : k==5 ? (draa ? .062 : .100) : k==7 ? (draa ? .055 : .072) : .034),step);
+                const F supply=k==(draa ? 3 : 5) ? s.dunes : s.dunes*mix(F(.25),unit,s.dune)*(unit-s.lee);
                 add=add*(unit-F(.85)*s.dunes)+d.height*supply*w;
-                if (k==5) s.dune=clamp01(d.seen);
+                if (k==(draa ? 3 : 5)) s.dune=clamp01(d.seen);
                 s.lee=most(s.lee,d.lee*s.dunes);
                 s.hollow+=(d.seen-F(.4))*F(.25)*w*supply;
             }
@@ -797,9 +843,10 @@ private:
         }
         // A measured shore stays where it is: what is drawn neither lifts islands out of the water nor floods the land. Lakes keep their floor.
         if (survey && look.sea && any(s.finer>zero)) {
-            const F q=s.coarse+s.fine+level, u=h*pick(h<zero,F(.8),F(.25));
-            const F under=pick(s.water<F(-.5),h,pick(s.water>F(.5),h,clamp(q,u*F(1.75)-unit,u)))-q;
-            s.coarse+=pick(s.finer>zero,pick(h<zero,under,most(u-q,zero)),zero);
+            // At the water's edge there is hardly any play: a beach runs on into its bed without a step, or waves would end at a wall of sand.
+            const F q=s.coarse+s.fine+level, u=h*pick(h<zero,F(.8),mix(F(.8),F(.25),smooth(1.5,5,h)));
+            const F under=pick(s.water<F(-.5),h,pick(s.water>F(.5),h,clamp(q,u*F(1.75)-smooth(0,-3,h),u)))-q;
+            s.coarse+=pick(s.finer>zero,pick(h<zero,under,clamp(q,u,h*F(1.3)+smooth(1,4,h)*h*F(6))-q),zero);
         }
     }
 
@@ -965,7 +1012,7 @@ private:
             start(s,d,step,0);
             bool sandy=false;
             for (int l=0;l<kLanes;++l) sandy|=s.dunes[l]>0;
-            if (sandy) first=std::min(first,5);
+            if (sandy) first=std::min(first,look.sandSea>0 ? 3 : 5);
             f.nodes=true;
         }
         if (f.nodes) {
@@ -1106,6 +1153,7 @@ private:
         Real rocky=clamp01(smooth(.10,.34,steep+mott*Real(.10)+most(bend,zero)*Real(.05))+mt*Real(.18)+smooth(.1,.6,mott+tone)*Real(.22*bare));
         rocky=most(rocky,s.bedRock);
         Real sandy=smooth(.36,.62,s.sand*Real(.80)+mott*Real(.42)+tone*Real(.45))*(unit-smooth(.12,.40,steep));
+        if (look.sandSea>0) { sandy=most(sandy,s.dunes); rocky*=unit-s.dunes; }      // a slip face is as steep as rock, but it is sand
         Real herbMap=s.herbs, trees=s.trees;
         const Three<Real> sand=mix(uSand,uSoil,Real(.35*bare))*(unit+mott*Real(.24)+tone*Real(.22)+finest*Real(.08));
         const Three<Real> soil=uSoil*(unit+tone*Real(lerp(.75,1.05,bare))+mott*Real(.48)+finest*Real(.14));
@@ -1144,7 +1192,15 @@ private:
         if (look.herbs) {
             Real straw=smooth(.85,.15,herbMap+mott*Real(.45)+tone*Real(.3));
             straw=most(straw,Real(.85)*smooth(12,21,temp+mott*Real(3))*smooth(.34,.04,trees+mott*Real(.10)));   // hot open country is straw most of the year
+            const double rains=(1-parched())/.85; if (rains>0) straw=straw*Real(parched());      // but not under rain that does not end
             grass=clamp01(herbMap*Real(1.2)+(mott*Real(.62)+tone*Real(.3))*(unit-herbMap*Real(.5)))*smooth(.46,.20,steep)*(unit-rocky*Real(.8));
+            if (rains>0) grass=most(grass,Real(.85*rains)*smooth(.05,.30,herbMap+trees+mott*Real(.12))*smooth(.80,.45,steep)*(unit-rocky*Real(.8)));    // there it covers slopes and bald places, too
+            // A crust of moss is no meadow: it lies where water stays and the star looks in less, in patches from tens of metres to a hand. From afar their mean.
+            if (look.mat) {
+                const Three<Real> way=look.locked ? Three<Real>{unit,zero,zero} : Three<Real>{p.n.x,zero,p.n.z}; const Real turned=clamp(dot(s.slope,way-p.n*dot(way,p.n)),Real(-.5),Real(.5));
+                const Real moist=Real(.41)+(Real(.5)-hollow)*Real(-.9)+turned*Real(.9)+smooth(9,1,above)*Real(look.sea ? .35 : 0)+mott*Real(1.25)+tone*Real(.5)+fine*Real(.20)+finest*Real(.28)+(herbMap-Real(.5))*Real(.35);
+                const Real lies=smooth(.24,.74,moist)*Real(.98)+Real(.02); const double close=ramp(120,20,step); grass*=mix(Real(.50),lies,Real(close));
+            }
             const Real e(.006);
             const Three<Real> herb=color(look.herb), leaf=color(look.leaf);
             Three<Real> blade=mix(mix(herb,uSoil,Real(.24))+Three<Real>{e,e,e},mix(herb,uSoil,Real(.70))*Real(1.15),straw)*(unit+fine*Real(.28)+finest*Real(.34)+tone*Real(.25));

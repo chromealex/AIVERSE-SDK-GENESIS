@@ -5,6 +5,7 @@
 //
 //   Wants: face 0, level the detail, x the building: eight bytes, the height of the ground as a double, then the opened file of pack.py
 //          face 1, level 0, x the stuff, y side / 256:  every level of `look`, then of `form`, from the largest to one dot, RGBA
+#include "Etc.h"
 #include "../planet/Landmarks.h"
 #include "Air.h"
 #include "Ground.h"
@@ -20,6 +21,7 @@ namespace genesis::world {
 class Landmarks final : public Layer {
 public:
     int side=1024;              // of a stuff, dots; 512 on a phone
+    bool packed=false;          // stuffs come as Etc.h says
     int finest=0;               // the first detail there is; 1 on a phone
     double near=1;              // the distances of the details are this many times as long
 
@@ -45,7 +47,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
-        draw_.clear(); open_.clear(); now_=f.seconds; share_=1; close_=1e300; if (!air_(body_) || f.altitude>kHigh*1.2 || f.altitude<-20) { if (stuffSide_>1 && now_>usedStuffs_+60) rest(dev,body_); return; }
+        draw_.clear(); open_.clear(); now_=f.seconds; share_=1; close_=1e300; if (!air_(body_) || f.altitude>kHigh*1.2 || f.altitude<-20) { if (stuffSide_>1 && now_>usedStuffs_+20) rest(dev,body_); return; }
         const double pixel=2*std::tan(f.camera.fovY*.5)/f.height; std::size_t all=0, have=0; bool wantStuffs=false;
         for (std::size_t i=0;i<one_.size();++i) {
             auto& o=one_[i]; const auto& w=town::kLandmarks[i]; const Vec up=planet::direction(w.lat,w.lon), at=up*(f.radius+(o.known ? o.high : planet::length(f.eye)-f.altitude-f.radius)); const Vec to=at-f.eye; const double flat=planet::length(to);
@@ -69,8 +71,10 @@ public:
         }
         for (auto& o:one_) for (int k=0;k<kDetails-1;++k) if (auto& s=o.mesh[std::size_t(k)]; s.points.valid() && s.used<now_-(k<2 ? 20 : 90)) drop(dev,s);
         if (wantStuffs) { if (stuffSide_!=side || (side>1 && room_<kStuffs && needs_>>room_)) { if (!stuffs(dev,side)) { error_="landmarks: textures"; side=1; } }
-            for (int i=0;i<kStuffs && side>1;++i) if (needs_>>i&1) { ++all; if (has_>>i&1) ++have; else if (now_>=stuffFailed_) open_.push_back({body_,{1,0,i,side/256},25.}); } }
-        else if (stuffSide_>1 && now_>usedStuffs_+60) stuffs(dev,1);
+            // Packed layers go into arrays made anew. Once all are in, their bytes are let go; for a new stuff the others come again, and until then the old arrays stay.
+            if (packed && side>1) { if (!stack_.on() && needs_&~has_) { stack_.start(side,room_); has_=0; } const bool whole=!(needs_&~has_); if (stack_.on() && stack_.due(now_,whole) && (whole || !dressed_)) { for (auto& v:view_) { if (v.valid()) dev.destroyTextureView(v); v={}; } if (stack_.build(dev,now_,sheet_,"stuffs, packed")) { if (whole) stack_.stop(), dressed_=true; bare_=false; } else { error_="landmarks: textures"; side=1; } } }
+            for (int i=0;i<kStuffs && side>1;++i) if (needs_>>i&1) { ++all; if (has_>>i&1) ++have; else if (now_>=stuffFailed_) open_.push_back({body_,{1,packed,i,side/256},25.}); } }
+        else if (stuffSide_>1 && now_>usedStuffs_+20) stuffs(dev,1);
         share_=all ? double(have)/double(all) : 1;
     }
     void wants(std::vector<Want>& list) override { list.insert(list.end(),open_.begin(),open_.end()); }
@@ -100,7 +104,7 @@ public:
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_ || draw_.empty()) return; const Air* air=air_(body_); if (!air || !air->sheets) return;
-        dev.setPipeline(pipe_); bindSun(renderer_); air->bind(dev,1); dev.bindTextureView(4,view_[0],sampler_); dev.bindTextureView(5,view_[1],sampler_);
+        dev.setPipeline(pipe_); bindSun(renderer_); air->bind(dev,1); for (int i=0;i<2;++i) etcBind(dev,4+i,sheet_[i],view_[i],sampler_);
         for (const auto& d:draw_) if (inView(f,d)) put(dev,f,d,{});
     }
     double nearest(int body, Vec, double) override { return body==body_ ? close_ : 1e300; }
@@ -130,7 +134,7 @@ private:
         const auto& w=town::kLandmarks[std::size_t(d.place)]; Block b{}; const auto set=[&](float* o, Vec v, double last) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); o[3]=float(last); };
         const auto o=f.toScene(d.at); const float* m=d.mesh->box; set(b.east,axis(w,0),0); set(b.north,axis(w,1),0); set(b.up,planet::direction(w.lat,w.lon),std::fmod(f.seconds,4096.));
         b.at[0]=o.x; b.at[1]=o.y; b.at[2]=o.z; b.at[3]=float(f.unit); for (int k=0;k<3;++k) b.middle[k]=m[k], b.half[k]=m[3+k]; b.middle[3]=d.lo; b.half[3]=d.hi;
-        b.more[0]=float(2*std::tan(f.camera.fovY*.5)/f.height); b.more[1]=d.detail==kDetails-1 || stuffSide_<2 ? 0.f : 1.f; b.more[2]=w.flood; b.more[3]=float(f.radius); std::memcpy(b.clip,clip.m,sizeof b.clip);
+        b.more[0]=float(2*std::tan(f.camera.fovY*.5)/f.height); b.more[1]=d.detail==kDetails-1 || stuffSide_<2 || bare_ ? 0.f : 1.f; b.more[2]=w.flood; b.more[3]=float(f.radius); std::memcpy(b.clip,clip.m,sizeof b.clip);
         dev.setUniforms(0,&b,sizeof b); dev.setVertexBuffer(d.mesh->points); dev.setIndexBuffer(d.mesh->index); dev.drawIndexed(d.mesh->count,0);
     }
     static bool inView(const Frame& f, const Drawn& d) {
@@ -147,19 +151,19 @@ private:
     void clear(gfx::Device& dev) { for (int i=0;i<2;++i) { if (view_[i].valid()) dev.destroyTextureView(view_[i]); view_[i]={}; if (sheet_[i].valid()) dev.destroyTexture(sheet_[i]); sheet_[i]={}; } has_=0; }
     /// The two arrays of the stuffs, empty. One dot a side: nothing is near.
     bool stuffs(gfx::Device& dev, int n) {
-        clear(dev); stuffSide_=n; if (n<2) needs_=0; room_=needs_>>kUsual ? kStuffs : kUsual; int levels=1; while (n>>levels) ++levels;
+        clear(dev); stack_.stop(); dressed_=false; bare_=packed; stuffSide_=n; if (packed) n=1; if (stuffSide_<2) needs_=0; room_=needs_>>kUsual ? kStuffs : kUsual; int levels=1; while (n>>levels) ++levels;
         for (int i=0;i<2;++i) { gfx::TextureDesc t; t.dimension=gfx::TextureDimension::Texture2DArray; t.width=t.height=n; t.arrayLayers=room_; t.mipLevels=levels; t.label=i ? "stuffs, form" : "stuffs"; sheet_[i]=dev.createTexture(t); gfx::TextureViewDesc v; v.dimension=t.dimension; v.mipLevelCount=levels; v.arrayLayerCount=room_; view_[i]=dev.createTextureView(sheet_[i],v); if (!view_[i].valid()) return false; }
         return true;
     }
     bool stuff(gfx::Device& dev, int layer, int n, const std::uint8_t* b, std::size_t size) {
-        if (layer>=room_ && layer<kStuffs) return true; if (layer<0 || layer>=kStuffs || n!=stuffSide_ || n<2) return n!=stuffSide_; std::size_t all=0; for (int k=n;k;k/=2) all+=std::size_t(k)*std::size_t(k)*4; if (size!=2*all) return false;
+        if (layer>=room_ && layer<kStuffs) return true; if (layer<0 || layer>=kStuffs || n!=stuffSide_ || n<2) return n!=stuffSide_; if (packed) { if (!stack_.on()) return true; if (!stack_.put(layer,b,size)) return false; has_|=1u<<layer; return true; } std::size_t all=0; for (int k=n;k;k/=2) all+=std::size_t(k)*std::size_t(k)*4; if (size!=2*all) return false;
         for (int i=0;i<2;++i) { int level=0; for (int k=n;k;k/=2,++level) { gfx::TextureUploadDesc u; u.mipLevel=level; u.arrayLayer=layer; u.width=u.height=k; u.rowPitchBytes=k*4; u.data=b; if (!dev.updateTextureRegion(sheet_[i],u)) return false; b+=std::size_t(k)*std::size_t(k)*4; } }
         has_|=1u<<layer; return true;
     }
 
     int body_; aiverse::render::Renderer3D& renderer_; std::function<const Air*(int)> air_; std::string error_; double now_=0, share_=1, close_=1e300, usedStuffs_=0, stuffFailed_=0; std::array<One,town::kLandmarks.size()> one_; std::vector<Drawn> draw_; std::vector<Want> open_;
     gfx::ShaderHandle shader_, castShader_; gfx::PipelineHandle pipe_, castPipe_; gfx::TextureHandle sheet_[2]; gfx::TextureViewHandle view_[2]; gfx::SamplerHandle sampler_; static constexpr int kUsual=17; int stuffSide_=0, room_=kStuffs;       // cities use the first seventeen stuffs, the rest are for places of disasters: eleven megabytes each
-    std::uint32_t has_=0, needs_=0;
+    std::uint32_t has_=0, needs_=0; EtcStack stack_; bool dressed_=false, bare_=false;      // arrays of all that was wanted stand; there are none yet
 
     static constexpr const char* kBlock=R"(
 layout(std140) uniform U0 { vec4 lEast, lNorth, lUp, lAt, lMiddle, lHalf, lMore; mat4 lClip; };

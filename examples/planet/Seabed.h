@@ -47,10 +47,14 @@ public:
     /// Depths somebody measured, more than the map knows: a wreck lies there. The bed is brought to them over ten kilometres and is calm around.
     struct Deep { Vec at; double metres=0; };
     void deeps(std::vector<Deep> d) { deeps_=std::move(d); }
+    /// A bed whose lie is laid by hand (Patches.h) and measured: no hills are added within `inner` metres, all of them from `outer` on. Its depth is left alone.
+    struct Still { Vec at; double inner=0, outer=0; };
+    void stills(std::vector<Still> s) { stills_=std::move(s); }
     /// The heights the ground under this bed was measured with, to be told of when Ground::measure() is.
     void measure(const Survey* s) { survey_=s; broken_.clear(); }
     /// Places whose measured heights a tile leans on besides its own, by the mesh they are asked with. How broken the country round a tile is
     /// comes from kilometres beyond its edge: worked out before those heights are there, neighbours made by two workers do not meet.
+    /// Never those of a draft: Survey::sketch() is off while they are asked for.
     std::vector<std::pair<double,std::vector<Vec>>> leans(const Tile& tile, int n) const {
         const double cube=cubeOf(tile.side(R_)/n);
         std::set<std::array<double,3>> corners;
@@ -87,6 +91,7 @@ public:
         const int row=n+3, groups=(row+kLanes-1)/kLanes;
         bool sounded=false;
         for (const auto& d:deeps_) sounded|=length(tile.at(.5,.5)-d.at)*R_<kSounded+tile.side(R_);
+        for (const auto& q:stills_) sounded|=length(tile.at(.5,.5)-q.at)*R_<q.outer+tile.side(R_);
         calm_.clear();          // empty: no measured depth near this tile
         if (sounded) {
             calm_.resize(std::size_t(row*row));
@@ -150,6 +155,7 @@ private:
     std::function<bool(Vec)> dry_;
     mutable std::vector<std::uint8_t> dryAt_;
     std::vector<Deep> deeps_;
+    std::vector<Still> stills_;
     static constexpr double kSounded=12000;
     mutable std::vector<float> calm_;
     template<class F> struct Shape { F add{0}, reef{0}, rocky{0}, stone{0}, tint{0}, hollow{0}; };
@@ -167,6 +173,7 @@ private:
             const double w=ramp(kSounded,1500,a)*lerp(ramp(.25,.9,(sea_-h)/q.metres),1.,ramp(2500,1500,a));
             h=lerp(h,sea_-q.metres,w); calm=std::max(calm,ramp(2600,900,a));
         }
+        for (const auto& q:stills_) if (const double a=length(d-q.at)*R_; a<q.outer) calm=std::max(calm,ramp(q.outer,q.inner,a));
         return calm;
     }
     double look(const std::vector<std::uint8_t>& map, Vec d) const {
@@ -210,10 +217,14 @@ private:
         if (const auto f=broken_.find(key);f!=broken_.end() && (!f->second.guess || f->second.known==known)) return f->second.value;
         if (broken_.size()>20000) broken_.clear();
         const auto before=survey_ ? survey_->guesses() : 0;
+        // A draft asks here as well, and what it gets is kept for every tile after it: from the few wide pieces of a draft it was another number, and a
+        // worker that had made one laid its tiles a hand higher or lower than all the others did.
+        const bool drafts=survey_ && survey_->sketch(false);
         const Around o=around(at,cube);
         double s[5], m=0, q=0; for (int k=0;k<5;++k) m+=(s[k]=land_->height(o.wide[std::size_t(k)],o.far))/5; for (double e:s) q+=(e-m)*(e-m)/5;
         const double here=land_->height(o.close[0],o.fine), slope=std::hypot(land_->height(o.close[1],o.fine)-here,land_->height(o.close[2],o.fine)-here)/o.near;
         const double value=ramp(120,900,std::sqrt(q))*.75+ramp(.10,.45,slope)*.5;
+        if (survey_) survey_->sketch(drafts);
         broken_[key]={value,known,survey_ && survey_->guesses()!=before};
         return value;
     }

@@ -120,10 +120,13 @@ ETOPO1 −10 832 м. Проверка без сети: CTest `heights`.
 высота, а открытая карта: слой `water` темы `base` Overture Maps (OpenStreetMap, ODbL), плитка 11-го уровня, точки через 5 м
 (`examples/planet/Shore.h`). Это та же линия, что у городов, поэтому грунт, море, прибой и улицы сходятся на одном берегу.
 
-- Суша по карте стоит выше воды, самое меньшее на 30 см у линии и на 1,2 м дальше; польдеры ниже моря остаются как были.
+- Суша по карте стоит выше воды; польдеры ниже моря остаются как были. Радар оставлял у воды уступ в 1–3 м, поэтому низкий берег
+  (до 3 м, до 6,5 м всё слабее) сходит к морю песком: 7 см на метр в первых 14 м. **Этот пляж нарисован.** Обрывы и съёмка лидаром остаются как есть.
 - Дно от линии уходит вниз: 3 м в 60 м от берега, около 8 м в 240 м, дальше дно ETOPO1. **Этот склон нарисован**, измерена только
   линия; где есть съёмка дна (США, Англия), остаётся она.
 - Реки, лагуны и доки, где высота меньше 2 м, полны морской водой; выше 4 м река остаётся рекой карты.
+- Складки, которые рельеф добавляет между измерениями, у кромки почти сходят на нет, и пляж переходит в дно без ступеньки.
+  Раньше дно могло обрываться сразу на метр-два, и прибой упирался в ступеньку.
 - С высоты больше примерно 30 км и без сети берег прежний, по высотам. Проверка: CTest `planet_ground`.
 
 Не измерено или неточно: озёра показаны как ровная суша на высоте воды; в старом просмотрщике береговая линия у отмелей и лагун гуляет до 2 км;
@@ -375,6 +378,27 @@ Where each of them lies is computed. The colour of a tile is that of its four pa
 measures it): what a finer mesh adds must have the mean of zero (`kMean`, `tinge()`). The lines are worked out in doubles
 on meshes finer than 0.2 m (`Ground::fill`), or a step stands beside the edge two tiles share; CTest `planet_ice` measures it.
 
+`Blades.h` sets fields of ice blades (penitentes) on a planet: rows from east to west, leaning to the noon sun, in three sizes, each in the
+hollows of the larger. Old snow lies on the crests, clear blue ice in the hollows, level beds of dust between. A planet has them when
+its numbers ask for it, `"blades": [1500, 560]`: metres from row to row and height of the largest. They stand only where the sun of noon is high,
+in fields with open ground between, and for now only on planets without a sea. In nature they grow where ice goes to vapour without melting: metres tall in the Andes
+([Claudin et al. 2015](https://doi.org/10.1103/PhysRevE.92.033015)), some 500 m on Pluto ([Moores et al. 2017](https://doi.org/10.1038/nature20779)).
+The sizes are given, not computed, and the layer does not check that the air of the planet is thin and dry enough. Check: `planet_blades`.
+
+`examples/world/Crystals.h` hangs diamond dust in the air of a cold planet, small crystals of ice in clear frost: `"crystals": [0.08, 600, 0.3]` in the
+planet's `air`: the share of the star's light they scatter on the way straight down, the height they thin out in, metres, and the share of them that are
+flat plates falling level. Drawn: the ring at 22° from the star with its red inner edge, the faint one at 46°, and with plates the two false suns, the pillar
+through a low star and its mirror image under the horizon. The angles follow from the refraction of ice (Warren and Brandt 2008, doi 10.1029/2007JD009744), and the brightness is laid
+over rays traced through hexagonal prisms. The ring lies over near ground too, for the crystals hang before it. Not checked: that the air is
+cold enough for ice, that is for whoever gives the numbers. Not drawn: single sparkles, and rings round the second and third sun of a system. The crystals are perfect, so the rings are as clear as on the best days on Earth. No planet of the
+site has them yet. Check: `world_crystals`; a still: `CRYSTALS=0.08,600,0.3 AIR=1 SUN_AT=0 genesis_stones_check`.
+
+`Vaults.h` makes vaults of rime: ice that settles out of freezing fog and closes over a hollow from both sides. It is a closed body with an underside, so
+that a camera can go under it, and round wells and clefts lead through it from the top. Numbers of `VaultNumbers`: span, rise, thickness, length, how many
+wells and clefts and how wide. `VaultShape::widest(gravityG)` is the widest span the ice bears: a parabolic vault under its own weight is pressed with ρgL²/8f at the crown,
+however thick it is, and at 0.5 MPa that is 278 m at 0.64 g. `hit()` tells a camera how far the ice is along its way. That fog builds such vaults anywhere is our invention.
+**The scene does not draw them yet**: there is the body and its mesh, no layer, no places on a planet. Check: `planet_vaults`.
+
 `Iceberg.h` grows icebergs as closed bodies: tabular, blocky, wedge, dome, pinnacle, arch and small bits, 2 to 600 m long, and tables of up to 7 km.
 The water line follows from the weight of the ice against that of the sea, and a berg that would roll over is made lower.
 `bergAt()` says which berg a cell of the planet holds, `meshPart()` gives a cube of its mesh for a viewer that refines towards the
@@ -397,3 +421,32 @@ Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, th
 
 Радиус, масса, орбита и звезда измерены или оценены в архиве NASA; воздух, тепло и доля моря посчитаны; где лежат материки, горы и кратеры, никто не
 знает, они нарисованы по зерну. Страница обязана это говорить.
+
+### Уникальные места
+
+На планете, которую никто не видел, поверх грунта климата стоят редкие места: `examples/planet/Vistas.h`, слой `Surface` прямо над `Ground`. Готовых
+карт и файлов у них нет. Планета делится на клетки около 85 км, в клетке не больше одного места; какое и где, решают зерно и сама земля: уклон,
+близость моря, тепло, зелень, сушь.
+
+| Слово | Место | Образец на Земле |
+| --- | --- | --- |
+| `towers`, `bay` | известняковые башни над равниной и над морем | Гуйлинь, Халонг |
+| `buttes` | столовые горы | Долина монументов |
+| `canyon`, `loops` | каньон с уступами, петли реки в нём | Большой каньон, Подкова |
+| `cone`, `caldera` | одинокий вулкан над озером, озеро в кальдере | Фудзи, Крейтер |
+| `valley`, `horn` | долина, вырезанная льдом, и острый пик | Йосемити, Маттерхорн |
+| `hoodoos`, `stripes` | каменные столбы, цветные холмы | Брайс, Чжанъе |
+| `dunes`, `playa` | море дюн, дно высохшего солёного озера; встают только там, где о них попросили в `vistas` | Руб-эль-Хали, Уюни |
+| `braids` | река рукавами по гальке между лесистыми склонами | Аляска |
+| `gate` | проём между горами, в котором садится звезда | вечер в горах |
+
+- Каждое место составлено как картина: одна главная форма, меньшие рядом, вода или поляна впереди и точка, с которой это видно целиком.
+- Только для выдуманного рельефа: `Vistas::suits` отказывает Земле, телам с измеренным рельефом или цветом и телам меньше 1000 км в радиусе.
+- `"vistas": "canyon,buttes"` рядом с `seed` в числах планеты: названные виды выпадают вчетверо чаще, но земля всё равно должна им подходить.
+- У `gate` взгляд идёт на запад или восток, как садится звезда в равноденствие; в списке есть `sun: [широта, долгота]`, куда её поставить, чтобы диск стоял
+  наполовину за дальним хребтом. На планете, которая всегда повёрнута к звезде одной стороной, такие места лежат у края дня, и звезда там стоит всегда. Размер и
+  цвет диска не подбираются: они следуют из звезды и орбиты.
+- Озёра рисует грунт, как озёра Земли (`Cover::lake`); замёрзшие покрыты льдом. Вода и стены посчитаны в double, плитки сходятся.
+- Страница: `await view.vistas(id, count)` отдаёт список `{kind, tall, water, lat, lon, distance, tilt, heading, sun?}`, его можно передать в `view.go`. Сайт
+  делает из него карточки мест, по одной на вид.
+- Проверка `planet_vistas` (CTest). Снимок без браузера: `examples/world/vistas_check.cpp`.

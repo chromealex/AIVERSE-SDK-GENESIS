@@ -13,20 +13,36 @@
 namespace genesis::world {
 using planet::Vec;
 
-/// The searchlight, a torch in the hand: it shines from beside the eye where the camera looks, throws a spot with a sharp edge and does not reach the ground from orbit. Metres from the eye along the axes of the scene, the same for every body; colour zero: out.
-/// Shaders take it from the block of the air (torchLight() of CloudAir.h), a layer with a block of its own from pack().
+/// The searchlight, a torch in the hand: it shines from beside the eye where the camera looks. A bright middle, a wide faint rim that ends nowhere, paler with the way;
+/// it does not reach the ground from orbit. Metres from the eye along the axes of the scene, the same for every body; colour zero: out.
+/// The spot is round about the look, for the shape of the beam counts from the eye: from a lamp beside it the ground at one's feet would cut the cone aslant.
+/// Shadows and the relief of things come from the lamp itself. Shaders take it from the block of the air (torchLight()), a layer with a block of its own from pack().
 struct Torch {
-    aiverse::render::float3 colour{0,0,0}, at{0,0,0}, to{0,0,-1};   // the light on a white wall at `reach`; the lamp; the way it looks
-    float rim=1, full=1, reach=1;                                   // cosines at the lamp: where the beam ends and where its edge does; metres it is set for
+    using float3=aiverse::render::float3; using float4=aiverse::render::float4;
+    float3 colour{0,0,0}, at{0,0,0}, to{0,0,-1}, aim{0,0,-1};       // the light on a white wall at `reach`; the lamp and the way it looks; the middle of the spot from the eye
+    float reach=1, loss=0;                                          // metres it is set for; what the air takes of it in a metre
+    float3 spot{0,0,0}; float round=1, back=0, grey=.1f;            // the lit ground, which throws light at what stands around: its middle, radius, how bright it is; share of light it gives back
     bool on() const { return colour.x>0; }
-    static constexpr double kNear=6000, kHalf=600, kCone=.25;       // metres: offered from here down, the light is some 60 % there; tangent of half the cone
+    static constexpr double kNear=6000, kHalf=600, kWide=.62;       // metres: offered from here down, the light is some 60 % there; tangent of half the opening of its shadow map
     /// How bright the spot is for an eye that opens in the dark, so many metres away: paler with the height, nothing from twice kNear.
     static double pale(double r) { const double k=std::clamp(2-r/kNear,0.,1.); return std::pow(1+r*r/(kHalf*kHalf),-.75)*k*k*(3-2*k); }
-    /// The three vectors aTorch, aTorchAt, aTorchTo of a shader. axis: turns a direction of the scene into the axes of that shader.
-    template<class Out, class Axis> void pack(Out out[3], const Axis& axis) const {
-        const auto a=axis(at), t=axis(to);
-        out[0]={colour.x,colour.y,colour.z,full}; out[1]={float(a.x),float(a.y),float(a.z),reach}; out[2]={float(t.x),float(t.y),float(t.z),rim};
+    /// The same as torchCone() and torchFade() below: tangent of the angle from the middle, squared; metres from the lamp.
+    static double cone(double tan2) { return .8*std::exp(-25*tan2)+.2*std::exp(-5*tan2); }
+    double fade(double d) const { return 1.5*reach*reach/(d*d+.5*reach*reach)*std::exp(-loss*d); }
+    /// Share of the light at a place, metres from the eye.
+    double beam(float3 p) const { using namespace aiverse::render; const double c=dot(normalize(p),aim); return c>.05 ? cone(1/(c*c)-1)*fade(length(p-at)) : 0; }
+    /// The four vectors aTorch, aTorchAt, aTorchTo, aTorchSpot of a shader. axis: turns a direction of the scene into the axes of that shader.
+    template<class Axis> void pack(float4 out[4], const Axis& axis) const {
+        const auto a=axis(at), t=axis(aim), s=axis(spot); const auto put=[](const auto& v, float w) { return float4{float(v.x),float(v.y),float(v.z),w}; };
+        out[0]=put(colour,loss); out[1]=put(a,reach); out[2]=put(t,round); out[3]=put(s,back);
     }
+};
+
+/// Stars, dots and lines are as wide on the screen whatever part of its pixels is drawn (a phone draws fewer while its card is busy).
+struct Dot {
+    static inline double part=1;        // height of what is drawn, of that of the canvas; World sets it for each picture
+    /// Pixels of a picture `height` high that a dot takes: one of the screen, more where the screen is large.
+    static double size(double height) { return std::max(1.,height/part/1080)*part; }
 };
 
 /// Everything stands in one scene at its true size and place: the Sun, planets, moons, rings, craft. A frame shows it to a
@@ -42,6 +58,10 @@ struct Frame {
     double pixels=0;            // radius of the body on the screen
     aiverse::render::Camera camera;     // stands at the scene's zero
     aiverse::render::float3 sun{0,1,0}, sunColor{1,1,1}; // scene axes; linear, at the top of the air
+    /// The other suns of this sky, where a planet goes round two or three (Suns.h). way, colour: as sun and sunColor; wide: angular radius;
+    /// power: share of the light that comes through, below one behind another body; body: its number.
+    struct More { aiverse::render::float3 way{0,1,0}, colour{0,0,0}; double wide=0, power=1; int body=-1; bool planet=false; };      // planet: a lit planet, no disc of a star is drawn for it
+    More more[2]; int moreCount=0;
     Torch torch;
     double seconds=0, julianDay=0;
     float dt=0;
@@ -98,22 +118,32 @@ inline constexpr const char* kPlaceGlsl=
     "vec3 place(vec3 p) { float d=length(p); return d>50.0 ? p*(50.0*(1.0+log(d/50.0))/d) : p; }\n"
     "float unplace(float d) { return d>50.0 ? 50.0*exp(d/50.0-1.0) : d; }\n";
 
+/// Colours of living light, for shaders with and without the block of the air.
 /// Block U2 of every shader that has the air. aSize: radius, top of the air, scale heights.
-inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint; };\n"
+#define GENESIS_LIFE_TONE "vec3 lifeTone(float k) { return mix(mix(vec3(0.05,0.16,0.95),vec3(0.03,0.48,0.88),smoothstep(0.05,0.30,k)),vec3(0.10,0.86,0.40),smoothstep(0.55,0.92,k)); }\n"
+inline constexpr const char* kLifeTone=GENESIS_LIFE_TONE;
+inline constexpr const char* kAirBlock="layout(std140) uniform U2 { vec4 aSize,aRay,aHaze,aLost,aOzone,aSun,aEye,aTo,aTorch,aTorchAt,aTorchTo,aTorchSpot,aSeason,aRoofX,aRoofY,aRoof,aRoofMap,aPixel[3],aMist,aFall,aTint,aHot,aDust,aLife; };\n"
     // The time of the year where the eye is (planet/Season.h): snow 0..1, withered grass -1..1, fallen leaves, yellow ones. snowed(): a thing of colour c under it.
     // The weather there (Rain.h). aMist: loss of light in fog or dust at the ground, 1/m, the eye over the ground, m, the height the fog thins out in, share of the
     // day under the clouds. aFall: loss of light in what falls, 1/m, how wet the ground is, fresh snow on it, metres up to the cloud. aTint: colour of the fog,
-    // light of a lightning. wetted(): water fills the pores of a thing, and more light stays in them.
+    // light of a lightning. aHot: the glow of an air so thick and hot that it is never quite dark under it. aDust: diamond dust (Crystals.h). wetted(): water fills the pores of a thing, and more light stays in them.
+    // aLife: the light living things give at night: its strength, how much of the star's light an eclipse leaves, seconds, how much of the dark another light
+    // in the sky takes. lifeDark(): what of it is seen where the star stands at mu; lifeTone(): its colour, from the blue of the sea to the green of fungi.
+    "float lifeDark(float mu) { return aLife.x<=0.0 ? 0.0 : aLife.x*(1.0-smoothstep(-0.16,0.05,mu)*aLife.y)*(1.0-aLife.w); }\n"
+    GENESIS_LIFE_TONE
     "vec3 wetted(vec3 c) { return c*mix(vec3(1.0),vec3(0.50,0.52,0.56),aFall.y); }\n"
     "vec3 snowed(vec3 c,vec3 n,vec3 up,float share) { c=mix(c,wetted(c),0.35+0.65*clamp(dot(n,up),0.0,1.0)); return aSeason.x>0.0 ? mix(c,vec3(0.80,0.83,0.87),clamp(aSeason.x*1.3*share*smoothstep(0.45,0.8,dot(n,up)),0.0,1.0)) : c; }\n";
 
-// The searchlight, block fields aTorch, aTorchAt, aTorchTo (Torch in Layer.h). p: metres from the eye, all in the axes of the block.
-// torchLight(p,n): what a white wall facing n gives back, to stand beside airSun()/pi; torchShine(): its glint. Out: nothing but one comparison.
+// The searchlight, block fields aTorch, aTorchAt, aTorchTo, aTorchSpot (Torch above). p: metres from the eye, all in the axes of the block.
+// torchLight(p,n): what a white wall facing n gives back, to stand beside airSun()/pi; torchShine(): its glint; torchBack(): what comes back from the lit ground,
+// where no shadow of the lamp counts. With the lamp at the eye rough ground shows
+// its lit faces only, and the drawn relief knows of no face that hides another: a normal that looks past the eye is bent back to it. Out: nothing but one comparison. Shadows: torchShade() of Shade.h, for shaders that have it.
 inline constexpr const char* kTorchGlsl=R"(
-// The middle is brighter than the rim. Shadows: torchShade() of Shade.h, for shaders that have it.
-float torchCone(vec3 v){ float c=-dot(normalize(v),aTorchTo.xyz); return smoothstep(aTorchTo.w,aTorch.w,c)*mix(.5,1.,smoothstep(aTorchTo.w,1.,c)); }
-float torchBeam(vec3 p){ vec3 v=aTorchAt.xyz-p; return torchCone(v)*min(aTorchAt.w*aTorchAt.w/max(dot(v,v),1e-12),2.2); }
-vec3 torchLight(vec3 p,vec3 n){ return aTorch.x>0.?aTorch.rgb*(torchBeam(p)*max(dot(n,normalize(aTorchAt.xyz-p)),0.)):vec3(0.); }
+float torchCone(vec3 p){ float c=dot(normalize(p),aTorchTo.xyz); if(c<=.05) return 0.; c=1./(c*c)-1.; return .8*exp(-25.*c)+.2*exp(-5.*c); }
+float torchFade(float d2){ float r=aTorchAt.w*aTorchAt.w; return 1.5*r/(d2+.5*r)*exp(-aTorch.w*sqrt(d2)); }
+float torchBeam(vec3 p){ vec3 v=aTorchAt.xyz-p; return torchCone(p)*torchFade(dot(v,v)); }
+vec3 torchLight(vec3 p,vec3 n){ if(aTorch.x<=0.) return vec3(0.); vec3 v=normalize(p); n=normalize(n-v*max(dot(n,v)+.28,0.)); return aTorch.rgb*(torchBeam(p)*max(dot(n,normalize(aTorchAt.xyz-p)),0.)); }
+vec3 torchBack(vec3 p,vec3 n){ if(aTorchSpot.w<=0.) return vec3(0.); vec3 v=aTorchSpot.xyz-p; float d=dot(v,v), r=aTorchTo.w*aTorchTo.w; return aTorch.rgb*(aTorchSpot.w*r/(d+r)*max(dot(n,v)*inversesqrt(d+r*.04)+.3,0.)*.77); }
 vec3 torchShine(vec3 p,vec3 n,float sharp){ if(aTorch.x<=0.) return vec3(0.); vec3 v=-normalize(p), h=normalize(v+normalize(aTorchAt.xyz-p)); return aTorch.rgb*(torchBeam(p)*(.02+.98*pow(1.-max(dot(v,h),0.),5.))*(sharp+8.)*.125*pow(max(dot(n,h),0.),sharp)); }
 )";
 
@@ -180,6 +210,8 @@ public:
     /// Shaders of the opaque pass so long that their first drawing holds the picture. While the planet is looked at from afar and nothing moves the
     /// scene draws each once with nothing to see: dress() sets the k-th and its pictures, false: not possible yet.
     virtual void heavy(std::vector<aiverse::gfx::PipelineHandle>&) const {}
+    /// The first system with several suns is there: shaders whose light has to know of them are made anew (Suns.h). False: broken.
+    virtual bool suns(aiverse::gfx::Device&) { return true; }
     virtual bool dress(aiverse::gfx::Device&, const Frame&, std::size_t /*k*/) { return false; }
     /// Metres from the eye to the nearest thing the camera may come close to: the near plane follows it as it follows the ground.
     virtual double nearest(int /*body*/, Vec /*eye*/, double /*julianDay*/) { return 1e300; }

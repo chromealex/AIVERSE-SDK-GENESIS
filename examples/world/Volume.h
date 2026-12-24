@@ -2,7 +2,7 @@
 // Bodies one can fly into (clouds, a giant's depths, smoke) on AIVERSE's public RHI: the part they share. GLSL ES 3.00.
 //
 //   Program     a full-screen shader with its pipeline
-//   Noise       two repeating 3D textures, drawn by the GPU a few slices at a time
+//   Noise       two repeating 3D textures, drawn by the GPU a few slices at a time; layers that want the same size share them
 //   VolumePass  a ray march at a part of the resolution, gathered over frames
 //
 // The caller says what the body is made of, in GLSL. All places are metres from the eye in the body's own axes, so nothing
@@ -22,6 +22,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -76,6 +77,8 @@ public:
     }
     bool broken() const { return broken_; }
     void use(gfx::Device& dev, bool alone=false) const { dev.setPipeline(alone && alone_.valid() ? alone_ : pipeline_); }
+    /// Builds what a drawing into the picture binds (there it is the engine's twin for linear light), for a phone that has no way to build behind the picture.
+    void make(gfx::Device& dev) const { if (!valid()) return; dev.warmPipelineColorStatus(pipeline_,gfx::PixelFormat::RGBA16F); if (first_==gfx::PixelFormat::RGBA16F) { use(dev); dev.draw(0); } }
     void shutdown(gfx::Device& dev) {
         if (pipeline_.valid()) dev.destroyPipeline(pipeline_);
         if (alone_.valid()) dev.destroyPipeline(alone_);
@@ -111,42 +114,48 @@ inline void drop(gfx::Device& dev, gfx::TextureHandle& t) { if (t.valid()) dev.d
 class Noise {
 public:
     bool init(gfx::Device& dev, int side) {
-        side_=side;
+        shutdown(dev); side_=side; Shared*& s=shared()[{&dev,side}]; if (!s) s=new Shared; it_=s; if (it_->users++) return it_->good;
         const auto box=[&](int n, const char* label) {
             gfx::TextureDesc d; d.dimension=gfx::TextureDimension::Texture3D; d.width=d.height=d.depth=n; d.format=gfx::PixelFormat::RGBA8;
             d.mipLevels=levels(n); d.renderTarget=true; d.repeat=true; d.label=label; return dev.createTexture(d); };
-        body_=box(side_,"volume noise"); soft_=box(kSoft,"volume soft noise");
-        return body_.valid() && soft_.valid() && draw_.init(dev,"volume noise",{kNoise,0,1,{gfx::PixelFormat::RGBA8}});
+        it_->body=box(side_,"volume noise"); it_->soft=box(kSoft,"volume soft noise");
+        return it_->good=it_->body.valid() && it_->soft.valid() && it_->draw.init(dev,"volume noise",{kNoise,0,1,{gfx::PixelFormat::RGBA8}});
     }
     /// Draws until `work` units are spent (one unit: a slice of the finest level). True when all of it is there.
     bool step(gfx::Device& dev, int work) {
-        while (work>0 && at_<total()) {
-            int slice=at_, mip=0; const bool soft=at_>=count(side_);
+        if (!it_) return false;
+        while (work>0 && it_->at<total()) {
+            int slice=it_->at, mip=0; const bool soft=it_->at>=count(side_);
             if (soft) slice-=count(side_);
             const int n=soft ? kSoft : side_;
             while (slice>=(n>>mip)) { slice-=n>>mip; ++mip; }
-            if (!openTargets(dev,{soft ? soft_ : body_},false,true,mip,slice)) return false;
-            draw_.use(dev);
+            if (!openTargets(dev,{soft ? it_->soft : it_->body},false,true,mip,slice)) return false;
+            it_->draw.use(dev);
             const float u[4]={float(slice),float(n>>mip),float(1<<mip),soft ? 1.f : 0.f};
             dev.setUniforms(0,u,sizeof(u)); dev.draw(3); dev.endPass();
-            ++at_; work-=1<<mip;                       // a coarser slice stands for more of the fine ones
+            ++it_->at; work-=1<<mip;                       // a coarser slice stands for more of the fine ones
         }
         return ready();
     }
-    bool ready() const { return at_>=total(); }
-    double share() const { return double(at_)/total(); }
-    gfx::TextureHandle body() const { return body_; }
-    gfx::TextureHandle soft() const { return soft_; }
-    const std::string& error() const { return draw_.error(); }
-    void shutdown(gfx::Device& dev) { drop(dev,body_); drop(dev,soft_); draw_.shutdown(dev); at_=0; }
+    bool ready() const { return it_ && it_->at>=total(); }
+    double share() const { return it_ ? double(it_->at)/total() : 0; }
+    gfx::TextureHandle body() const { return it_ ? it_->body : gfx::TextureHandle{}; }
+    gfx::TextureHandle soft() const { return it_ ? it_->soft : gfx::TextureHandle{}; }
+    std::string error() const { return it_ ? std::string(it_->draw.error()) : std::string(); }
+    /// The last of those who share them takes the textures away.
+    void shutdown(gfx::Device& dev) {
+        if (!it_) return; Shared* s=std::exchange(it_,nullptr); if (--s->users) return;
+        drop(dev,s->body); drop(dev,s->soft); s->draw.shutdown(dev); shared().erase({&dev,side_}); delete s;
+    }
 private:
+    struct Shared { gfx::TextureHandle body, soft; Program draw; int at=0, users=0; bool good=false; };
+    static std::map<std::pair<gfx::Device*,int>,Shared*>& shared() { static std::map<std::pair<gfx::Device*,int>,Shared*> all; return all; }
     static constexpr int kSoft=64;
     static int levels(int n) { int l=0; while (n>=8) { ++l; n>>=1; } return l; }      // down to 8 points
     static int count(int n) { int s=0; for (int l=0;l<levels(n);++l) s+=n>>l; return s; }
     int total() const { return count(side_)+count(kSoft); }
-    int side_=128, at_=0;
-    gfx::TextureHandle body_, soft_;
-    Program draw_;
+    int side_=128;
+    Shared* it_=nullptr;
     static constexpr const char* kNoise=R"(
 layout(std140) uniform U0 { vec4 uAt; };   // slice, side of the level, finest points in one of its points, which box
 in vec2 vUv; layout(location=0) out vec4 o;
@@ -194,41 +203,59 @@ float lensDepth(float t,float along){ float s=length(place(vec3(0.,0.,t/uClip.w)
 class VolumePass {
 public:
     /// behind: the programs are built behind the picture; draw() only after ready().
-    bool init(gfx::Device& dev, const std::string& hooks, int textures, bool behind=false) {
-        textures_=textures;
+    /// turns: a frame marches one point of so many (1, 2 or 4) and the others keep what they gathered; how far each looks is worked out for all of them.
+    bool init(gfx::Device& dev, const std::string& hooks, int textures, bool behind=false, int turns=1) {
+        textures_=textures; turns_=turns>2 ? 4 : std::max(turns,1);
+        const std::string lattice=turns_>1 ? "#define TURNS "+std::to_string(turns_)+"\n"+kLattice : std::string();
         const auto of=[&](Program::Desc d) { d.behind=behind; return d; };
-        return march_.init(dev,"volume march",of({std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+hooks+kMarch,1+textures,3,{gfx::PixelFormat::RGBA16F,gfx::PixelFormat::RGBA16F}})) &&
-               gather_.init(dev,"volume gather",of({std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+kGather,3,2,{gfx::PixelFormat::RGBA16F}}));
+        return march_.init(dev,"volume march",of({std::string(kPlaceGlsl)+kView+lattice+kLensGlsl+kShared+hooks+kMarch,1+textures,3,{gfx::PixelFormat::RGBA16F,gfx::PixelFormat::RGBA16F}})) &&
+               (turns_<2 || ends_.init(dev,"volume ends",of({std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+hooks+kEnds,1+textures,3,{gfx::PixelFormat::RGBA16F}}))) &&
+               gather_.init(dev,"volume gather",turns_<2 ? of({std::string(kPlaceGlsl)+kView+kLensGlsl+kShared+kGather,3,2,{gfx::PixelFormat::RGBA16F}}) :
+                   of({std::string(kPlaceGlsl)+kView+lattice+kLensGlsl+kShared+kGatherTurns,4,2,{gfx::PixelFormat::RGBA16F,gfx::PixelFormat::RGBA16F}}));
     }
-    bool ready(gfx::Device& dev) { const bool a=march_.ready(dev), b=gather_.ready(dev); return a && b; }
-    bool broken() const { return march_.broken() || gather_.broken(); }
+    bool ready(gfx::Device& dev) { const bool a=march_.ready(dev), b=gather_.ready(dev), c=turns_<2 || ends_.ready(dev); return a && b && c; }
+    bool broken() const { return march_.broken() || gather_.broken() || ends_.broken(); }
+    void make(gfx::Device& dev) const { march_.make(dev); }      // the long one of the two
     struct Shot {
         Lens lens; Vec move;            // metres the eye went since the last frame, body axes
         int width=1, height=1;          // of the march
         int steps=64;
         float soft=1;                   // how much the neighbours of a pixel smooth it
         bool reset=false;               // forget what was gathered
+        int strips=1;                   // the march is spread over so many frames, so that no command holds a weak card for long
         float most=.92f;                // share of the past that is kept at most: less while the light flickers
     };
+    /// False: a march is half way, the caller keeps its shot and its block as they are until it is whole.
+    bool begins() const { return row_==0; }
+    /// The view the picture of color() was marched in: behind the present one when the march takes several frames.
+    struct View { float lens[4]; float4 x, y, z; float clip[4]; float4 more; };        // more: uFoot, uJit, steps, soft
+    const View& shown() const { return past_; }
     /// bind() sets the caller's textures from slot 1 and the block U1.
     template<class Bind> bool draw(gfx::Device& dev, const Noise& noise, const Shot& s, Bind&& bind) {
         if (!noise.ready() || !room(dev,s.width,s.height)) return false;
-        if (s.reset) calm_=0;
+        const bool parts=s.strips>1; if (s.reset && row_==0) { calm_=0; if (parts) whole_=false; }
         View v; fill(v,s);
         const int old=1+int(frame_&1), out=2-int(frame_&1);
-        if (!openTargets(dev,{color_[0],far_},true,false)) return false;
-        march_.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); dev.endPass();
-        if (!openTargets(dev,{color_[std::size_t(out)]},false,false)) return false;
-        gather_.use(dev); dev.setTexture(0,color_[0]); dev.setTexture(1,far_); dev.setTexture(2,color_[std::size_t(old)]);
+        if (!openTargets(dev,{color_[0],far_},!parts,parts)) return false;
+        const int rows=parts ? (s.height+s.strips-1)/s.strips : 0; if (parts) dev.setScissor({0,row_,s.width,std::min(rows,s.height-row_)});
+        march_.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); if (parts) dev.setScissor({}); dev.endPass();
+        if (parts) { row_+=rows; if (row_<s.height) return whole_; row_=0; whole_=true; }
+        if (turns_>1) {
+            if (!openTargets(dev,{end_},false,false)) return false;
+            ends_.use(dev); dev.setTexture(0,noise.body()); bind(); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); dev.endPass();
+        }
+        if (!(turns_>1 ? openTargets(dev,{color_[std::size_t(out)],away_},false,false) : openTargets(dev,{color_[std::size_t(out)]},false,false))) return false;
+        gather_.use(dev); dev.setTexture(0,color_[0]); dev.setTexture(1,far_); dev.setTexture(2,color_[std::size_t(old)]); if (turns_>1) dev.setTexture(3,end_);
         Past p{past_,{float(s.move.x),float(s.move.y),float(s.move.z),calm_ ? std::min(1-1/float(calm_+1),s.most) : 0}};
         dev.setUniforms(0,&v,sizeof(v)); dev.setUniforms(1,&p,sizeof(p)); dev.draw(3); dev.endPass();
         past_=v; ++calm_; ++frame_; now_=out;
         return true;
     }
     gfx::TextureHandle color() const { return color_[std::size_t(now_)]; }
-    gfx::TextureHandle far() const { return far_; }
-    const std::string& error() const { return march_.valid() ? gather_.error() : march_.error(); }
-    void shutdown(gfx::Device& dev) { free(dev); march_.shutdown(dev); gather_.shutdown(dev); }
+    gfx::TextureHandle far() const { return turns_>1 ? away_ : far_; }
+    int turns() const { return turns_; }
+    const std::string& error() const { return !march_.valid() ? march_.error() : turns_>1 && !ends_.valid() ? ends_.error() : gather_.error(); }
+    void shutdown(gfx::Device& dev) { free(dev); march_.shutdown(dev); gather_.shutdown(dev); ends_.shutdown(dev); }
 
     /// For the shader that puts the body into the picture: volumeAt(color, far, uv, end, t).
     static constexpr const char* kAtGlsl=R"(
@@ -238,40 +265,55 @@ float volumeHides(float T,float t,float end){ return t>0.?(1.-T)*(1.-T)*(1.-smoo
 // Light and transmittance at a full pixel; end: how far that pixel looks. Neighbours that look past an edge do not count.
 vec4 volumeAt(sampler2D color,sampler2D far,vec2 uv,float end,out float t){ vec2 z=vec2(textureSize(color,0)), q=uv*z-.5, b=floor(q); q-=b; vec4 s=vec4(0.); float w=0., wt=0.; t=-1.; end=min(end,1e30);
   for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1), i=clamp(ivec2(b)+e,ivec2(0),ivec2(z)-1); vec2 m=mix(1.-q,q,vec2(e)); vec4 g=texelFetch(far,i,0); vec2 f=vec2(farGet(g.xy),farGet(g.zw)); float same=exp(-min(abs(log2(max(f.y,1e-3)/max(end,1e-3)))*6.,16.)), a=m.x*m.y*mix(same,1.,volumeHides(g.a,f.x,min(f.y,end)))+1e-7*m.x*m.y+1e-12; s+=texelFetch(color,i,0)*a; w+=a; if(f.x>0.){ t=wt>0.?mix(t,f.x,a/(wt+a)):f.x; wt+=a; } }
+  if(w<.02){ s=vec4(0.); w=0.; wt=0.; t=-1.;       // beside an edge none of the four looks as far as this pixel: one farther off does
+    for(int y=-2;y<4;y++) for(int x=-2;x<4;x++){ ivec2 e=ivec2(x,y), i=clamp(ivec2(b)+e,ivec2(0),ivec2(z)-1); vec2 r=vec2(e)-q; vec4 g=texelFetch(far,i,0); vec2 f=vec2(farGet(g.xy),farGet(g.zw)); float a=exp(-min(abs(log2(max(f.y,1e-3)/max(end,1e-3)))*6.,16.)-.7*dot(r,r))+1e-12; s+=texelFetch(color,i,0)*a; w+=a; if(f.x>0.){ t=wt>0.?mix(t,f.x,a/(wt+a)):f.x; wt+=a; } } }
   if(t<=0.&&s.a<w) for(int y=-2;y<3;y++) for(int x=-2;x<3;x++) t=max(t,farGet(texelFetch(far,clamp(ivec2(b)+ivec2(x,y),ivec2(0),ivec2(z)-1),0).xy));   // the gathering has spread it a little
   return s/w; }
 )";
 private:
-    struct View { float lens[4]; float4 x, y, z; float clip[4]; float4 more; };        // more: uFoot, uJit, steps, soft
     struct Past { View view; float4 move; };                                           // move.w: share of the past that is kept
     void fill(View& v, const Shot& s) const {
         std::copy(s.lens.wide,s.lens.wide+4,v.lens); std::copy(s.lens.clip,s.lens.clip+4,v.clip);
         v.x=pack(s.lens.x); v.y=pack(s.lens.y); v.z=pack(s.lens.z);
         const double j=double(frame_)*.61803399;
         v.more={2*s.lens.wide[1]/float(s.height),float(j-std::floor(j)),float(s.steps),s.soft};
+        v.x.w=float(frame_%std::uint64_t(turns_)); v.y.w=float(s.width); v.z.w=float(s.height);
     }
     bool room(gfx::Device& dev, int w, int h) {
         if (w==w_ && h==h_) return true;
         free(dev); w_=w; h_=h;
-        for (auto& t:color_) t=target(dev,w,h,gfx::PixelFormat::RGBA16F,false,"volume light");
-        gfx::TextureDesc d; d.width=w; d.height=h; d.format=gfx::PixelFormat::RGBA16F; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="volume distance";
+        const int mw=turns_>1 ? (w+1)/2 : w, mh=turns_>2 ? (h+1)/2 : h;
+        for (auto& t:color_) t=target(dev,&t==&color_[0] ? mw : w,&t==&color_[0] ? mh : h,gfx::PixelFormat::RGBA16F,false,"volume light");
+        gfx::TextureDesc d; d.width=mw; d.height=mh; d.format=gfx::PixelFormat::RGBA16F; d.filter=gfx::Filter::Nearest; d.renderTarget=true; d.label="volume distance";
         far_=dev.createTexture(d);
+        if (turns_>1) { d.width=w; d.height=h; end_=dev.createTexture(d); away_=dev.createTexture(d); if (!end_.valid() || !away_.valid()) return false; }
         return color_[0].valid() && color_[1].valid() && color_[2].valid() && far_.valid();
     }
-    void free(gfx::Device& dev) { for (auto& t:color_) drop(dev,t); drop(dev,far_); w_=h_=0; calm_=0; }
+    void free(gfx::Device& dev) { for (auto& t:color_) drop(dev,t); drop(dev,far_); drop(dev,end_); drop(dev,away_); w_=h_=0; calm_=row_=0; whole_=false; }
 
-    int textures_=0, w_=0, h_=0, now_=1, calm_=0;
+    int row_=0; bool whole_=false;                 // of a march in parts
+    int textures_=0, w_=0, h_=0, now_=1, calm_=0, turns_=1;
     std::uint64_t frame_=0;
     std::array<gfx::TextureHandle,3> color_;       // this frame's march; two that take turns to gather
-    gfx::TextureHandle far_;
+    gfx::TextureHandle far_, end_, away_;          // of the march; how far every point looks; both together for all points, when they are marched by turns
     View past_{};
-    Program march_, gather_;
+    Program march_, gather_, ends_;
 
     static constexpr const char* kView=R"(
 layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,uMore; };
 #define uFoot uMore.x
 #define uJit uMore.y
 in vec2 vUv;
+)";
+    // Which point of the whole picture a point of the march stands for in this frame (uX.w), and back. Two turns: like the fields of a chessboard.
+    static constexpr const char* kLattice=R"(
+#if TURNS==2
+ivec2 turnFrom(ivec2 p){ return ivec2(2*p.x+((p.y+int(uX.w))&1),p.y); }
+bool turnOf(ivec2 j,out ivec2 p){ p=ivec2(j.x>>1,j.y); return ((j.x+j.y+int(uX.w))&1)==0; }
+#else
+ivec2 turnFrom(ivec2 p){ int k=int(uX.w); return 2*p+ivec2(k==1||k==2,k==1||k==3); }
+bool turnOf(ivec2 j,out ivec2 p){ p=j>>1; return j==turnFrom(p); }
+#endif
 )";
 public:
     /// Distances in two half floats and the way light goes through a cloud: volumeMany(depth, cosine).
@@ -281,7 +323,13 @@ vec2 farPut(float t){ if(t<=0.) return vec2(-1000.,0.); float l=log2(clamp(t,1e-
 float farGet(vec2 q){ return q.x<-900.?-1.:exp2(q.x+q.y); }
 // Nine shares of a step in every three by three pixels, whichever they are: the mean of the gathering leaves nothing of the pattern.
 // Gradient noise drew slanting threads on thin clouds seen from below, where a step is as long as the cloud.
-float volumeGrain(){ ivec2 p=ivec2(gl_FragCoord.xy)%3; return (float(3*((p.x+p.y)%3)+(p.x+2*p.y)%3)+.5)/9.; }
+float volumeGrain(){
+#ifdef TURNS
+  ivec2 p=turnFrom(ivec2(gl_FragCoord.xy))%3;
+#else
+  ivec2 p=ivec2(gl_FragCoord.xy)%3;
+#endif
+  return (float(3*((p.x+p.y)%3)+(p.x+2*p.y)%3)+.5)/9.; }
 // Two lobes: the bright rim towards the star and the soft glow away from it.
 float volumePhase(float c){ const float g=.80, h=-.22; float a=1.+g*g-2.*g*c, b=1.+h*h-2.*h*c; return .0795775*((1.-g*g)/(a*sqrt(a))*.62+(1.-h*h)/(b*sqrt(b))*.38); }
 // Light that has scattered many times forgets its direction and goes deeper (after Wrenninge 2013); what is left
@@ -291,7 +339,13 @@ float volumeMany(float od,float c){ return exp(-od)*volumePhase(c)*1.5+exp(-od*.
 private:
     static constexpr const char* kMarch=R"(
 layout(location=0) out vec4 o; layout(location=1) out vec4 oF;
-void main(){ vec3 d=lensRay(vUv); float end=volumeEnd(vUv,d), steps=uMore.z; vec2 s; o=vec4(0.,0.,0.,1.); oF=vec4(farPut(-1.),farPut(end)); if(!volumeSpan(d,end,s)||s.y<=s.x) return;
+void main(){
+#ifdef TURNS
+  vec2 uv=(vec2(turnFrom(ivec2(gl_FragCoord.xy)))+.5)/vec2(uY.w,uZ.w);
+#else
+  vec2 uv=vUv;
+#endif
+  vec3 d=lensRay(uv); float end=volumeEnd(uv,d), steps=uMore.z; vec2 s; o=vec4(0.,0.,0.,1.); oF=vec4(farPut(-1.),farPut(end)); if(!volumeSpan(d,end,s)||s.y<=s.x) return;
   float jit=fract(volumeGrain()+uJit), t=s.x, T=1., wt=0., w=0., last=0., was=0., walk=0., owed=1.; vec3 S=vec3(0.), L=vec3(0.); bool first=true;
   for(float i=0.;i<steps;i++){ float foot=max(t*uFoot,1e-3), h=volumeStep(d*t,t,foot,t<walk?max(last,2e-8):last), far=max(t,(s.y-s.x)*.004); h=max(h,min(far*(pow(max(s.y/far,1.),1./(steps-i))-1.),(s.y-t)*.5)*(.5+fract(jit+i*.61803399))); h=min(h,(s.y-s.x)*.14); if(first){ t+=h*jit; first=false; } if(t>=s.y) break;
     vec3 p=d*t; vec4 m=volumeMatter(p,foot);
@@ -300,6 +354,21 @@ void main(){ vec3 d=lensRay(vUv); float end=volumeEnd(vUv,d), steps=uMore.z; vec
       wt+=T*a*t; w+=T*a; T*=1.-a; if(T<.02){ S/=1.-T; T=0.; break; } }
     last=m.a>0.?m.a:t<walk?1e-9:0.; was=h; t+=h; }
   if(any(isnan(S))||any(isinf(S))) return; o=vec4(S,T); if(w>0.) oF.xy=farPut(wt/w); }
+)";
+    static constexpr const char* kEnds=R"(
+layout(location=0) out vec4 o; void main(){ o=vec4(farPut(volumeEnd(vUv,lensRay(vUv))),0.,0.); }
+)";
+    // The same as kGather below where only some of the points were marched in this frame: the others take the mean of those beside them, and their past.
+    static constexpr const char* kGatherTurns=R"(
+layout(std140) uniform U1 { vec4 oLens,oX,oY,oZ,oClip,oMore,uMove; };
+uniform sampler2D tex0,tex1,tex2,tex3; layout(location=0) out vec4 o; layout(location=1) out vec4 oF;
+float hides(float T,float t,float end){ return t>0.?(1.-T)*(1.-T)*(1.-smoothstep(.85,.97,t/max(end,1e-3))):0.; }   // see volumeHides
+void main(){ ivec2 i=ivec2(gl_FragCoord.xy), z=textureSize(tex2,0)-1; vec2 far=texelFetch(tex3,i,0).xy; float e=farGet(far), n=0., N=0., tn=0., t=0.; vec4 a=vec4(0.), b=vec4(0.), m=vec4(0.);      // five by five: with four or five points beside it the past was cut unevenly, and soft edges got dots in a quick turn
+  for(int y=-2;y<3;y++) for(int x=-2;x<3;x++){ ivec2 p; if(!turnOf(clamp(i+ivec2(x,y),ivec2(0),z),p)) continue; vec4 q=texelFetch(tex0,p,0), r=texelFetch(tex1,p,0); float w=farGet(r.zw), f=farGet(r.xy), d=float(x*x+y*y), k=(d<1.?1.:uMore.w*exp(-.6*d))*(abs(log2(max(w,1e-3)/max(e,1e-3)))<.1?1.:hides(q.a,f,min(w,e)));
+    a+=q; b+=q*q; N+=1.; m+=q*k; n+=k; if(f>0.){ k+=1e-4; t+=log2(f)*k; tn+=k; } }
+  a/=max(N,1.); bool alone=n<1e-3; vec4 c=alone?a:m/n; t=tn>0.?exp2(t/tn):-1.; o=c; oF=vec4(farPut(t),far); if(uMove.w<=0.) return; vec4 v=sqrt(max(b/max(N,1.)-a*a,0.))*1.5+.004; if(t<=0.) t=min(e,1e12);
+  vec3 p=lensRay(vUv)*min(t,1e12)+uMove.xyz; float k=-dot(p,oZ.xyz); if(k<=0.) return; vec2 u=(vec2(dot(p,oX.xyz),dot(p,oY.xyz))/k/oLens.xy+oLens.zw)*.5+.5; if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.)))) return;
+  vec4 past=texture(tex2,u); float calm=1.-smoothstep(.3,2.,length((u-vUv)*vec2(z+1))); o=mix(c,mix(clamp(past,a-v,a+v),past,calm),alone?1.:uMove.w); }
 )";
     // Frames are gathered where the body was seen before; what the neighbours do not confirm is let go.
     static constexpr const char* kGather=R"(

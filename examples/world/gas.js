@@ -1,5 +1,6 @@
 /* GENESIS. What a planet without a ground looks like, worked out from its numbers: nobody has taken a picture of one round another star.
  *
+ *   GenesisGas.face(planet, star, size) -> a canvas with the planet as seen from afar, for lists and cards
  *   GenesisGas.of(planet, star) -> { dayHours, detail, haze, rim, storm, tones, mapGain, ringGain, giant, map: { width, height, rgba }, notes }
  *
  * planet and star are entries of systems.json. `giant` is an entry of giants.json (examples/solar/dive.json): profile, decks of clouds, wind.
@@ -168,8 +169,8 @@ function spots(R0, wind, q, list, swirl) {
 }
 
 /// The map: its bands, torn at their edges and drawn out by the wind; the shader folds it by ever finer eddies. 180 W on the left, north on top, sRGB.
-function map(q, list, storms, R0, tears) {
-  const W = 512, H = 512, rgba = new Uint8ClampedArray(W * H * 4), { from, kind, veil, pal } = q, at = [from(0, 64), from(0, 64), from(0, 64)], noise = cloth(at), N = 1024, tone = new Float32Array(N + 1), odd = new Float32Array(N + 1), torn = new Float32Array(N + 1);
+function map(q, list, storms, R0, tears, W, H) {
+  const rgba = new Uint8ClampedArray(W * H * 4), { from, kind, veil, pal } = q, at = [from(0, 64), from(0, 64), from(0, 64)], noise = cloth(at), N = 1024, tone = new Float32Array(N + 1), odd = new Float32Array(N + 1), torn = new Float32Array(N + 1);
   // Along a meridian: 0 dark, 1 light; how much of the third colour; how ragged.
   const fine = from(.04, .26), often = from(9, 34), soft = kind === 'hazy' ? 2.2 : 1;
   for (let i = 0; i <= N; i++) {
@@ -204,22 +205,40 @@ function map(q, list, storms, R0, tears) {
   return { width: W, height: H, rgba };
 }
 
-function of(planet, star) {
-  const g = planet.gas, a = air(g, planet.id), { list, soot } = decks(a, g), R0 = planet.radiusEarth * 6.371e6, luck = dice(hash(planet.id) ^ 0x2c1b3c6d), scale = R * a.rows.find(r => r[0] >= 1)[1] / (a.mu * 1e-3 * a.G);
+function of(planet, star, wide = 512) {
+  const g = planet.gas, name = planet.id + (g.seed ?? ''), a = air(g, planet.id), { list, soot } = decks(a, g), R0 = planet.radiusEarth * 6.371e6, luck = dice(hash(name) ^ 0x2c1b3c6d), scale = R * a.rows.find(r => r[0] >= 1)[1] / (a.mu * 1e-3 * a.G);
   // Heavy planets turn faster (Snellen and others 2014); by how much one differs from the next is a guess.
   const hours = g.hours || +clamp(10.5 * (g.massEarth / 318) ** -.12 * mix(.62, 1.7, luck()), 5, 24).toFixed(1);
   // Cold giants: tens of metres a second to four hundred; where one side always looks at the star, kilometres a second (Showman and others).
   const wind = g.locked ? mix(150, 2400, smooth(300, 1500, g.teqK)) * mix(.75, 1.2, luck()) : mix(45, 420, luck() ** 1.8), c = colours(a, list, soot, g, star), omega = 2 * Math.PI / (hours * 3600), n = clamp(Math.sqrt(2 * omega * R0 / wind) * .62, 1.3, 11);
-  const q = character(g, planet.id, soot, c), swirl = clamp((1.25 - hours / 60) * mix(.45, 1.1, luck()) * (1 - .6 * q.veil), g.locked && hours > 60 ? 0 : .1, 1), bold = clamp((.25 + .6 * swirl) * mix(.6, 1.15, luck()) * (1 - .55 * q.veil), .08, .95);
+  const q = character(g, name, soot, c), swirl = clamp((1.25 - hours / 60) * mix(.45, 1.1, luck()) * (1 - .6 * q.veil), g.locked && hours > 60 ? 0 : .1, 1), bold = clamp((.25 + .6 * swirl) * mix(.6, 1.15, luck()) * (1 - .55 * q.veil), .08, .95);
   const bands = belts(n, q), storms = spots(R0, wind, q, bands, swirl), rows = []; for (let i = 0; i < a.rows.length; i += 6) rows.push(a.rows[i].map(v => +v.toPrecision(5)));
   const deck = list.map(({ q, ...l }) => l), unlike = (v, k) => v.map((x, i) => clamp(x * k[i], .02, 1)), [light, dark, , cold] = q.pal;
   return {
     dayHours: g.locked ? null : hours, detail: [.007, (.06 + .07 * swirl) * (1 - .5 * q.veil), 1.6 + 1.6 * (1 - swirl)], haze: blend([.45, .58, .85], [.8, .7, .5], clamp(soot * .7 + q.veil * .25, 0, 1)), rim: clamp(2.2 * scale / R0, .0006, .013), mapGain: 1.05, ringGain: 1,
     storm: [swirl, bold], tones: [unlike(dark, [.42, .36, .3]), unlike(cold, [.32, .4, .5]), unlike(light, [1.08, 1.05, 1]), unlike(blend(cold, light, .6), [1, 1.02, 1.06])], seed: (1 + q.seed % 16000) * 1024, lean: q.lean, spots: storms,
     ...(c.own && { glow: [...c.own, g.locked ? .02 + .5 * smooth(2600, 4500, g.teqK) : 1] }),
-    giant: { profile: rows, measuredTo: 0, mu: a.mu, helium: .15, gravity: a.G, endBar: 10000, wind: [[.5, Math.round(wind)]], windNote: 'computed', methane: clamp(5e-4 * 10 ** a.m, 0, g.teqK > 200 ? .006 : .05) * (1 - smooth(900, 1200, g.teqK)), sunlight: g.fluxEarth, layers: deck, inside: inside(g, a, R0) },
-    map: map(q, bands, storms, R0, .6 + swirl), notes: { innerK: Math.round(a.inner), heavy: +(10 ** a.m).toFixed(1), scaleKm: Math.round(scale / 1000), windMs: Math.round(wind), hours, bands: bands.length, look: q.kind, veil: +q.veil.toFixed(2), storms: storms.length, basis: 'computed' }
+    giant: { profile: rows, measuredTo: 0, mu: a.mu, helium: .15, gravity: a.G, endBar: 10000, wind: [[.5, Math.round(wind)]], windNote: 'computed', methane: clamp(5e-4 * 10 ** a.m, 0, g.teqK > 200 ? .006 : .015) * (1 - smooth(900, 1200, g.teqK)), sunlight: g.fluxEarth, layers: deck, inside: inside(g, a, R0) },
+    map: map(q, bands, storms, R0, .6 + swirl, wide, wide), notes: { innerK: Math.round(a.inner), heavy: +(10 ** a.m).toFixed(1), scaleKm: Math.round(scale / 1000), windMs: Math.round(wind), hours, bands: bands.length, look: q.kind, veil: +q.veil.toFixed(2), storms: storms.length, basis: 'computed' }
   };
 }
-const api = { of }; if (typeof window !== 'undefined') window.GenesisGas = api; if (typeof module !== 'undefined') module.exports = api;
+/// The planet as a small picture for a list or a card, painted from the same map as the ball in the scene, so that both are one planet. A canvas, 10 to 20 ms.
+function face(planet, star, n = 192, fill = .92) {
+  const { map: { width: W, height: H, rgba }, glow } = shaded(planet, star, 160), canvas = document.createElement('canvas'), g = canvas.getContext('2d'); canvas.width = canvas.height = n;
+  const im = g.createImageData(n, n), r = n / 2 * fill, L = [-.52, .36, .775], tilt = .2, ct = Math.cos(tilt), st = Math.sin(tilt), back = new Float32Array(256); for (let i = 0; i < 256; i++) back[i] = (i / 255) ** 2.2;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = (x + .5 - n / 2) / r, v = (n / 2 - y - .5) / r, d = Math.hypot(u, v), alpha = clamp((1 - d) * r + .5, 0, 1); if (!alpha) continue; const z = Math.sqrt(Math.max(1 - d * d, 0)), Y = v * ct + z * st, Z = z * ct - v * st;
+    const a = (Math.atan2(u, Z) / (2 * Math.PI) + .5) * W - .5, b = clamp((.5 - Math.asin(clamp(Y, -1, 1)) / Math.PI) * H - .5, 0, H - 1.001), i = Math.floor(a), j = Math.floor(b), p = a - i, q = b - j, at = (k, l) => ((l * W + (k + W) % W) * 4), o = (y * n + x) * 4;
+    const m0 = u * L[0] + v * L[1] + z * L[2], day = Math.max(m0, 0) ** .85 * 1.12 + .012;
+    for (let c = 0; c < 3; c++) { const t = mix(mix(back[rgba[at(i, j) + c]], back[rgba[at(i + 1, j) + c]], p), mix(back[rgba[at(i, j + 1) + c]], back[rgba[at(i + 1, j + 1) + c]], p), q); im.data[o + c] = srgb(t * day + (glow ? glow[c] * mix(glow[3], 1, smooth(-.35, .75, m0)) * (.45 + .4 * z) : 0)); }
+    im.data[o + 3] = 255 * alpha;
+  }
+  g.putImageData(im, 0, 0); return canvas;
+}
+/// gas.dark 0..1: how much of the usual brightness is left of a planet under dark haze, as TrES-2 b and its like, which send back a few hundredths of the light.
+function shaded(planet, star, wide) {
+  const v = of(planet, star, wide), k = planet.gas && planet.gas.dark; if (!k) return v;
+  const m = k ** (1 / 2.2), d = v.map.rgba; for (let i = 0; i < d.length; i++) if (i % 4 < 3) d[i] *= m; return { ...v, haze: v.haze.map(x => x * k), tones: v.tones.map(t => t.map(x => x * k)) };
+}
+const api = { of: shaded, face }; if (typeof window !== 'undefined') window.GenesisGas = api; if (typeof module !== 'undefined') module.exports = api;
 })();

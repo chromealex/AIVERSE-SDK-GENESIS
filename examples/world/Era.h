@@ -11,6 +11,7 @@
 #include "Layer.h"
 #include "Space.h"
 #include "Volume.h"
+#include <algorithm>
 #include <cmath>
 #include <vector>
 
@@ -39,7 +40,8 @@ public:
         for (auto k=kept_.rbegin();k!=kept_.rend();++k) { auto& b=space.bodies[std::size_t(k->body)]; b.radius=k->radius; b.a=k->a; b.starK=k->kelvin; b.starG=k->gravity; std::copy_n(k->light,3,b.light); }
         kept_.clear(); gone_.clear(); on=false; today=rings=true; dust_=0; ago=0; sun=-1;
     }
-    bool gone(int i) const { return i>=0 && std::size_t(i)<gone_.size() && gone_[std::size_t(i)]; }
+    bool gone(int i) const { return (i>=0 && std::size_t(i)<gone_.size() && gone_[std::size_t(i)]) || std::find(eaten.begin(),eaten.end(),i)!=eaten.end(); }
+    std::vector<int> eaten;                 // stars swallowed by a neighbour (World::setLives)
 
     bool init(gfx::Device& dev) {
         const std::string v=std::string(kBlock)+kVertex, f=std::string(kBlock)+kNoise+kFragment;

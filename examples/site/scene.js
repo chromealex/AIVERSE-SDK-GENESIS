@@ -16,11 +16,11 @@ window.GenesisScene = async (canvas, o) => {
   const globes = Object.fromEntries(o.worlds().filter(w => w.maps).map(w => [w.id, w.maps]));
   const cards = await fetch('globes.json' + (window.GENESIS_V || '')).then(r => r.json()).catch(e => { console.warn(e); return {}; });      // every globe.json in one file
   let view = null;      // frames come before mount() has returned: a world of another star loads for long
-  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', ...(window.SITE && window.SITE.cities ? { cities: window.SITE.cities, peaks: window.SITE.peaks || null } : {}), models: window.SITE && window.SITE.models || null, ...(window.SITE && window.SITE.past ? { past: window.SITE.past } : {}), globes: id => globes[id], infos: url => cards[url], animals: null, anchor: o.anchor, start: o.start,
+  view = await window.GenesisWorld.mount(canvas, { solar: 'solar/', craft: 'craft/', live: 'live/live.json', ...(window.SITE && window.SITE.cities ? { cities: window.SITE.cities, peaks: window.SITE.peaks || null, relief: window.SITE.relief || null } : {}), models: window.SITE && window.SITE.models || null, ...(window.SITE && window.SITE.past ? { past: window.SITE.past } : {}), globes: id => globes[id], infos: url => cards[url], animals: null, anchor: o.anchor, start: o.start,
     onFrame: () => tick() });
   // A star with its planets: from so far that the widest orbit fits beside the panels, a little from above, as the Solar System is drawn.
   const AU = 1.495978707e11; let whole = null;
-  const overlook = (w, fly) => { whole = w; const R = w.radiusKm * 1e3, a = o.anchor2 ? o.anchor2() : o.anchor; view.go({ body: w.id, lat: 24, lon: 20, distance: Math.max(R * 4, w.span * AU * 1.65 / (a.radius * .98)), tilt: 0, heading: 0, fly }); };
+  const overlook = (w, fly, span = w.span) => { whole = w; const R = w.radiusKm * 1e3, a = o.anchor2 ? o.anchor2() : o.anchor; view.go({ body: w.id, lat: 24, lon: 20, distance: Math.max(R * 4, span * AU * 1.65 / (a.radius * .98)), tilt: 0, heading: 0, fly }); };
   let trip = 0, tags = new Map(), hot = null, seen = [];
 
   // ---- names over the picture: a point and a word, the older gives way --------------------------------------
@@ -29,7 +29,7 @@ window.GenesisScene = async (canvas, o) => {
   // A name keeps its button while it is on the screen, and nothing is written that is already there: on a phone every word written anew is painted anew.
   const slow = matchMedia('(pointer:coarse)').matches, put = (b, k, v) => { if (b.was[k] === v) return false; b.was[k] = v; return true; };
   const tag = id => tags.get(id) || (tags.set(id, (() => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.was = {}; b.append(document.createElement('i'), document.createElement('span'));
-    b.onclick = () => { if (b.row) (b.row.spot ? o.onPlace : o.onPick)(b.row); }; b.onpointerenter = () => { hot = b.row && b.row.id; o.onHover(b.row.spot ? { name: T(b.row.title) } : b.row); }; b.onpointerleave = () => { hot = null; o.onHover(null); }; layer.append(b); return b; })()), tags.get(id));
+    b.onclick = () => { if (b.row) (b.row.spot ? o.onPlace : o.onPick)(b.row); }; b.onpointerenter = () => { hot = b.row && b.row.id; if (view.hint && b.row && b.row.id && !b.row.craft && !b.row.place && !b.row.spot) view.hint(b.row.id); o.onHover(b.row.spot ? { name: T(b.row.title) } : b.row); }; b.onpointerleave = () => { hot = null; o.onHover(null); }; layer.append(b); return b; })()), tags.get(id));
   let W = canvas.clientWidth, H = canvas.clientHeight; const sized = new ResizeObserver(() => { W = canvas.clientWidth; H = canvas.clientHeight; names.at = 0; }); sized.observe(canvas);      // read when it changes, not with every frame
   function names() {
     const busy = [], most = W < 700 ? 9 : 22; const now = performance.now(), sort = !slow || !(now - names.sorted < 250); if (sort) names.sorted = now; names.pass = (names.pass || 0) + 1; let words = 0; seen = view.names().concat(view.spotted && !view.past ? view.spotted().map(s => ({ ...view.placed[s.i], ...s, id: 'spot:' + s.i, spot: true, radius: 0, rank: 3 })) : []).sort((a, b) => !!(b.id && b.id === hot) - !!(a.id && a.id === hot) || a.rank - b.rank);
@@ -80,19 +80,20 @@ window.GenesisScene = async (canvas, o) => {
   let model = null, pics = null, wants = '', shining = 0, going = null, truly = null, facts = null;
   const scene = {
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },
-    state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body.endsWith('-rings') || !!view.ring, altitude: s.craft && !/^(flight|train)-/.test(s.craft) ? s.distance : s.altitude, orbit: s.orbit && !s.craft }; },
+    state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body.endsWith('-rings') || !!view.ring, altitude: s.craft && !/^(flight|train)-/.test(s.craft) ? s.distance : s.altitude, height: s.altitude, orbit: s.orbit && !s.craft }; },      // beside a craft `altitude` is the way to it, `height` is over the ground
     get g() { return model; }, get pics() { return pics; },      // what the model says about a planet of the atlas (globe.json): the thermometer and the manometer go by it
-    async show(w, fly = true, opening = null) {
+    async show(w, fly = true, opening = null, wide = 0) {      // wide: au around a star that the picture has to hold (nest.js)
       model = pics = null; if (w.maps && w.atlas) { const m = w.maps; (cards[m] ? Promise.resolve(cards[m]) : fetch(m + 'globe.json').then(r => r.json())).then(g => { if (wants !== m) return; model = g; const im = new Image(); im.onload = () => { if (wants === m) pics = { ground: im }; }; im.src = m + 'ground.jpg'; }).catch(e => console.warn('scene: ' + e.message)); wants = m; } else wants = '';
       const id = w.id, me = ++trip, belt = BELTS[id];
       if (w.kind === 'craft') { await view.fleet; const c = view.crafts.find(c => c.live === id || c.id === id); if (me !== trip) return false; if (!c || !view.craft(c.id, c.body, fly)) throw new Error('no place for ' + id); }
       else if (belt === 'comets') view.go({ body: 'sun', lat: 28, lon: 0, distance: 3.5e12, tilt: 0, heading: 0, fly });      // out to Saturn, where most of their orbits bend
       else if (belt) view.belt(belt);      // started without a flight it snaps back to the overview of the Sun
       // A planet whose orbit nobody knows has no place in its system: to its star.
-      else if (w.kids || w.cat || w.flies) { const at = w.kids ? w : o.star(w), q = at.system && at.system(), close = w.neutron || w.beside || w.deep; if (q && view.system) await view.system(q); if (me !== trip) return false; if (!close && (w.kids || q && !q.planets.some(p => p.id === id))) overlook(at, fly); else view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
+      else if (w.kids || w.cat || w.flies) { const at = w.kids ? w : o.star(w), q = at.system && at.system(), close = !wide && (w.neutron || w.beside || w.deep || w.sun || w.film); if (q && view.system) await view.system(q); if (me !== trip) return false; if (!close && (w.kids || q && !q.planets.some(p => p.id === id || (p.moons || []).some(m => m.id === id)))) overlook(at, fly, wide || at.span); else view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; }
       else { view.show(id, fly); if (view.coming) await view.coming; if (me !== trip) return false; if (opening) { await settled(); view.go({ body: id, lat: opening.lat, lon: opening.lon, distance: view.state().distance, tilt: 0, heading: 0, fly: false }); if (!opening.real) view.sunOver(...opening.sun); } }      // the view of the first picture (opening.js)
       await settled(); for (let calm = 0; calm < 2;) { if (me !== trip) return false; calm = view.state().flying ? 0 : calm + 1; await settled(); } return true;
     },
+    wide(w, au) { overlook(w, !still, au); },      // the star chosen already, from as far off as its companions need
     go(q) {
       if (q.ring) { const s = view.state(), at = s.body.replace(/-rings$/, ''); view.show((at === 'sun' ? 'saturn' : at) + '-rings', !still); return this; } if (q.at) { const c = view.state().craft; if (c) view.craft(c); return this; }      // among the blocks of the rings; to a part of a craft: the craft for now
       const { hour, sun, ...at } = q; this.polar = false; let low = null;
@@ -122,12 +123,14 @@ window.GenesisScene = async (canvas, o) => {
     sink(level) { view.sink(level); }, dive(q) { const at = view.state(); if (view.airy) this.light(at.lat, at.lon); if (view.airy) view.sink(view.state().body === 'jupiter' ? -9e3 : -4e4);      // among the towers of Jupiter's clouds: farther down the haze is all there is
       else view.dive(q); }, filter(kinds) { if (view.kinds) view.kinds(kinds); }, bare(on) { if (view.bare) view.bare(on); }, sunOver(a, b) { view.sunOver(a, b); }, searchlight(p, x, y) { view.searchlight(p, x, y); }, get animals() { return view.wild; }, find: f => view.find(f),
     places(id, list) { if (view.spots) view.spots(id, list); }, maybe(on) { if (view.plumes) view.plumes(on); },      // the places of the list, as marks in the picture; what is not confirmed is drawn only while it is chosen
+    lift() { if (view.lift && !still) view.lift(); },      // a world is chosen whose files are still on their way
+    hint(id) { if (view.hint) view.hint(id); },      // the pointer is over its name
     names: () => seen, words() { names(); }, sleep(on) { view.sleep(on); }, dispose() { trip++; if (planes_) planes_.dispose(); layer.remove(); credit.remove(); view.dispose(); }
   };
   // Herds near the ground, in the words of site/wildlife.js
   if (o.herds) { let kinds = [], of = null, at = null; const table = () => { const b = view.state().body, w = view.living; if (of !== w || at !== b) { of = w; at = b; kinds = (w && w.table.planets[b] || { kinds: [] }).kinds.map(k => ({ ...k, body: k.id || k.file })); } return kinds; };      // of the age on the scale, not only of today
     await view.animals('world/animals/fauna.json', 'world/animals/').catch(e => console.warn(e));
-    scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => {}, get kinds() { return table(); }, find: (f, from) => view.find(f, from), near: () => view.herds() }; }
+    scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => {}, get kinds() { return table(); }, find: (f, from) => view.find(f, from), bodyOf: f => view.bodyOf(f), near: () => view.herds() }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
   // The scale of the main screen (epochs.js) keeps the moment for the whole system, so the slider of an article asks it.
   const tales = {}; scene.age = async (t, base) => { if (window.GenesisEpochs && GenesisEpochs.world) { GenesisEpochs.follow(t); return; }

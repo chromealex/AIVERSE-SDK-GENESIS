@@ -61,12 +61,11 @@ public:
             // A number out of its range would leave a black field in the smoothed picture (Ground.h asks the same): plain water instead.
             "vec3 seaOut(vec3 L){ if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=airSky(dot(normalize(aEye.xyz),aTo.xyz))*vec3(.02,.03,.035); return rtsEncodeScene(L); }\n"
             // The light under the clouds: the engine does not say at which place it asks for the star, so it is that of the still sea in this pixel, over the eye when it is under water.
-            "\n#ifdef SEA_FRAGMENT\nfloat seaOpen_(){ if(aRoofMap.x<=0.) return 1.; vec3 p=vec3(0.); if(length(aEye.xyz)>aSize.x){ vec3 d=normalize(aPixel[0].xyz*gl_FragCoord.x+aPixel[1].xyz*gl_FragCoord.y+aPixel[2].xyz); float t=hit(aEye.xyz,d,aSize.x).x; if(t>0.&&t<1e29) p=d*t; } vec2 o=cloudOpen(p); return o.x+o.y; }\n"
+            "\n#ifdef SEA_FRAGMENT\n#define seaSurf(q,dc,d) (aHot.w>.5 ? vec4(0.) : seaSurf(q,dc,d))\nfloat seaOpen_(){ if(aRoofMap.x<=0.) return 1.; vec3 p=vec3(0.); if(length(aEye.xyz)>aSize.x){ vec3 d=normalize(aPixel[0].xyz*gl_FragCoord.x+aPixel[1].xyz*gl_FragCoord.y+aPixel[2].xyz); float t=hit(aEye.xyz,d,aSize.x).x; if(t>0.&&t<1e29) p=d*t; } vec2 o=cloudOpen(p); return o.x+o.y; }\n"
             "vec3 seaStar_(float r,float mu){ return airSun(r,mu)*seaOpen_(); }\n#define airSun seaStar_\n#endif\n"
             "vec3 seaSky(vec3 d,vec3 s,float at){ vec3 p=vec3(0.,aSize.x+at,0.), L, T; airWalk(p,d,s,0.,max(hit(p,d,aSize.y).y,0.),24,L,T); return L+vec3(.0007,.0009,.0013)*smoothstep(.02,-.14,s.y); }\n"; };
         if (heights_) h.heights=[heights=heights_](nereid::Vec d, double step) { return heights({d.x,d.y,d.z},step); };
         if (!sea_.init(dev,std::move(h),phone_)) return false;
-        gfx::TextureDesc d; d.width=d.height=kShade; d.format=gfx::PixelFormat::Depth; d.renderTarget=true; d.compare=false; d.filter=gfx::Filter::Nearest; d.label="shade of ice in the sea"; shade_=dev.createTexture(d);
         const std::string map="uniform highp sampler2D tex"+std::to_string(textures())+";\n#define ICE_MAP tex"+std::to_string(textures())+"\n";
         if (phone_ && !afar_.init(dev,"sea from afar",{std::string(kPlaceGlsl)+kView+kLensGlsl+CloudAir::glsl(1)+kAfar,1+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true,true})) return false;
         return shaded_.init(dev,"sea under ice",{optics()+map+kShaded,textures()+1,4,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Multiply});
@@ -138,6 +137,7 @@ private:
     void shade(gfx::Device& dev, const Frame& f) {
         u_={}; const Vec up=planet::normalize(f.eye), sun=f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z); const double high=planet::dot(up,sun);
         if (!sea_.under() || high<.03 || !ice_.cast || !ice_.near || !ice_.near(f,kShadeHalf*1.5)) return;
+        if (!shade_.valid()) { gfx::TextureDesc d; d.width=d.height=kShade; d.format=gfx::PixelFormat::Depth; d.renderTarget=true; d.compare=false; d.filter=gfx::Filter::Nearest; d.label="shade of ice in the sea"; shade_=dev.createTexture(d); if (!shade_.valid()) return; }
         const Vec flat=(sun-up*high)*.75, s=planet::normalize(flat+up*std::sqrt(std::max(1-planet::dot(flat,flat),.05)));
         const Vec x=planet::normalize(planet::cross(std::fabs(s.z)>.99 ? Vec{1,0,0} : Vec{0,0,1},s)), y=planet::cross(s,x); const double texel=2*kShadeHalf/kShade;
         const auto step=[&](Vec a) { const double e=planet::dot(a,f.eye); return std::round(e/texel)*texel-e; }; const double cx=step(x), cy=step(y); const bool zero=dev.info().clipDepthZeroToOne;

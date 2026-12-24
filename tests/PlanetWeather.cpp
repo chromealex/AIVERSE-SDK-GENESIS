@@ -14,9 +14,11 @@ int main() {
     check(Clime::of("kepler-x",2e5,12,900,-10,40,18).kind==Clime::Water,"a wet planet of the catalogue"); check(Clime::of("kepler-y",1e4,9,2,-10,60,18).kind==Clime::Dust,"a dry one");
     check(near(earth.density,1.22,.03),"air of the Earth",earth.density); check(near(titan.density,5.4,.05),"air of Titan",titan.density); check(near(mars.density,.016,.1),"air of Mars",mars.density);
     // Gunn and Kinzer (1949): 1, 2 and 5 mm fall at 4.03, 6.49 and 9.09 m/s. Titan's drops, up to 9.5 mm, at 1.6 (Lorenz 1993).
-    const auto drop=[](double mm) { return R::terminal(mm*1e-3,9.80665,1000,1.2,.073); };
+    const auto drop=[](double mm) { auto a=physis::weatherAirPreset(physis::WeatherAirKind::Water); a.dropMillimetres=fixed(mm); return physis::dropTerminalSpeed(a).toDouble(); };
     check(near(drop(1),4.03,.08),"1 mm",drop(1)); check(near(drop(2),6.49,.08),"2 mm",drop(2)); check(near(drop(5),9.09,.10),"5 mm",drop(5));
-    const double slow=R::terminal(.0095,1.352,450,5.3,.017,6.2e-6); check(near(slow,1.6,.25),"methane",slow);
+    auto big=titan.air; big.dropMillimetres=fixed(9.5); const double slow=physis::dropTerminalSpeed(big).toDouble(); check(near(slow,1.6,.25),"methane",slow);
+    check(near(R::fallSpeed(earth,0),6.6,.08),"rain of the Earth",R::fallSpeed(earth,0)); check(R::fallSpeed(titan,0)<2 && R::fallSpeed(titan,0)>.8,"rain of Titan",R::fallSpeed(titan,0)); check(R::fallSpeed(venus,0)<1.5,"drizzle of Venus",R::fallSpeed(venus,0));
+    check(near(R::rate(earth,1),40,.01) && near(R::rate(earth,.3),2.83,.03) && R::rate(earth,0)==0,"millimetres an hour",R::rate(earth,.3));
     check(near(R::fallSpeed(earth,1),1.1,.02),"a flake",R::fallSpeed(earth,1));
     // Nothing out of a clear sky, whatever is wished; a chosen rain waits for its cloud.
     for (int w=0;w<=int(Wish::Tornado);++w) { check(R::at(earth,Wish(w),-.4,.6,15,0,0).fall==0,"a clear sky",w); check(R::at(earth,Wish(w),-9,0,15,0,0).fall==0,"an unknown sky",w); }
@@ -25,11 +27,13 @@ int main() {
     check(R::at(earth,Wish::Clear,1.5,.9,15,0,0).fall==0,"a chosen clear day");
     const auto thunder=R::at(earth,Wish::Storm,1.6,.95,20,0,0); check(thunder.storm>.9 && thunder.wind>14,"thunder",thunder.wind);
     check(R::at(mars,Wish::Storm,1,1,-60,0,0).fall==0,"no rain on Mars"); check(R::at(mars,Wish::Dust,0,0,-60,0,0).dust==1,"dust of Mars"); check(R::at(titan,Wish::Real,0,0,-179,0,0).fall==0,"years pass between the rains of Titan"); check(R::at(titan,Wish::Fall,-9,0,-179,0,0).fall>0,"methane");
+    // A dry world with storms of sand: dust blows under a storm and nowhere else, a chosen one waits until its cloud is there.
+    auto sands=Clime::of("film-arrakis",95000,8.69,0,-46,46,26); check(sands.kind==Clime::Dust,"a dry world"); sands.storms=true;
+    check(R::at(sands,Wish::Real,-.5,0,30,0,0).dust==0 && R::at(sands,Wish::Dust,-9,0,30,0,0).dust==0,"a clear sky over sand"); const auto wall=R::at(sands,Wish::Real,1,.8,30,0,0); check(wall.dust==1 && near(wall.wind,28,.01),"under a storm of sand",wall.wind);
+    check(R::at(sands,Wish::Dust,1.2,.8,30,0,0).dust==1 && R::at(sands,Wish::Clear,1,.8,30,0,0).dust==0,"a chosen storm of sand");
     // One sees 2 to 3 km through a strong rain, 150 m through fog; the share that is left falls with more of it.
-    check(near(3.912/R::thickRain(10),2500,.2),"sight in the rain",3.912/R::thickRain(10)); check(near(3.912/R::thickFog(1),150,1e-9),"sight in fog"); check(R::thickSnow(2)>5*R::thickRain(2),"snow hides more");
+    check(near(3.912/R::thickRain(10),2500,.2),"sight in the rain",3.912/R::thickRain(10)); check(near(3.912/R::thickFog(1),150,1e-3),"sight in fog",3.912/R::thickFog(1)); check(R::thickSnow(2)>5*R::thickRain(2),"snow hides more");
     check(R::marsHaze(90)<.45 && R::marsHaze(240)>.9 && std::fabs(R::marsHaze(359.9)-R::marsHaze(0))<.01 && std::fabs(R::marsHaze(-30)-R::marsHaze(330))<1e-9,"dust by the season");
-    // The hurricane: calm in the eye, the fiercest wind under its wall, nothing of it far away.
-    check(R::gale(0,22000)<5 && near(R::gale(27500,22000),60,1e-6),"eye and wall",R::gale(27500,22000)); check(R::gale(1e5,22000)<R::gale(4e4,22000) && R::gale(1e5,22000)>18 && R::gale(7e5,22000)<=3.01,"gale far off",R::gale(1e5,22000));
     // Fog: on some nights in some places, never at noon, never in a desert.
     int foggy=0, noon=0, desert=0; auto dry=earth; dry.rainMm=60;
     for (int d=0;d<4000;++d) { const Vec at=direction(-60+d%120,(d*37)%360-180); foggy+=R::fog(earth,at,2461000+d,-.05,true,0,8)>0; noon+=R::fog(earth,at,2461000+d,.8,true,0,8)>0; desert+=R::fog(dry,at,2461000+d,-.05,true,0,8)>0; }

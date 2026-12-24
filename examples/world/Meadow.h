@@ -1,6 +1,6 @@
 #pragma once
 // Where the tufts of the grass layer stand on a tile: the worker's half of Grass.h. No renderer.
-#include "../planet/Tile.h"
+#include "../planet/Wood.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -28,7 +28,7 @@ struct Meadow {
     /// Bytes for Layer::give(): the middle as three doubles, then tufts. The first `lawn` low ones come first; their number is the fourth double.
     static void grow(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) {
         constexpr int N=32, W=N+3; double high[W*W]; planet::Cover cover[W*W]; s.fill(t,N,high,cover);
-        const double R=s.radius(), sea=s.sea(); const planet::Vec middle=t.at(.5,.5)*(R+high[(N/2+1)*W+N/2+1]);
+        const double R=s.radius(), sea=s.sea(), parched=s.parched(); const planet::Wood* wood=s.wood(); const planet::Vec middle=t.at(.5,.5)*(R+high[(N/2+1)*W+N/2+1]);
         std::vector<Tuft> low, tall;
         for (int j=0;j<kSide;++j) for (int i=0;i<kSide;++i) {
             // Numbers of the lattice of the whole face, so neighbours know nothing of tiles.
@@ -37,12 +37,13 @@ struct Meadow {
             const auto at=[&](int n, int m) { return high[(b+m+1)*W+a+n+1]; }; const auto& c=cover[(b+(q>.5)+1)*W+a+(p>.5)+1];
             const double ground=(at(0,0)*(1-p)+at(1,0)*p)*(1-q)+(at(0,1)*(1-p)+at(1,1)*p)*q; if (ground<sea+.05 || c.snow>60) continue;
             // Bare places between: animals walk there and the rain does not reach.
-            const double wide=cloud(X*.014,Y*.014,1), fine=cloud(X*.085,Y*.085,2), cover01=c.grass/255.0, share=std::clamp(cover01*1.6-.1,0.,1.)*std::clamp((fine*.6+wide*.7-.18)*2.4,.42,1.);
+            const double open=wood && wood->glade>0 && c.trees>0 ? std::clamp((1.25-planet::faunaFar(t.at(u,v),R)/wood->glade)*3,0.,1.) : 0;       // light reaches the grass of a glade
+            const double wide=cloud(X*.014,Y*.014,1), fine=cloud(X*.085,Y*.085,2), cover01=std::max(c.grass/255.0,.85*open), share=std::clamp(cover01*1.6-.1,0.,1.)*std::clamp((fine*.6+wide*.7-.18)*2.4,.42,1.);
             if (part(h,2)>=share) continue;
             const double r=c.color[0]*c.color[0], gr=std::max(1.0,double(c.color[1])*c.color[1]); Tuft o; const planet::Vec d=t.at(u,v)*(R+ground)-middle;
-            o.at[0]=float(d.x); o.at[1]=float(d.y); o.at[2]=float(d.z); o.turn=float(part(g,0)*2*planet::kPi); o.rank=float((g>>8&65535)/65535.0); o.dry=float(std::clamp((r/gr-.5)*2.1+(part(g,3)-.5)*.35,0.,1.));
+            o.at[0]=float(d.x); o.at[1]=float(d.y); o.at[2]=float(d.z); o.turn=float(part(g,0)*2*planet::kPi); o.rank=float((g>>8&65535)/65535.0); o.dry=float(std::clamp((r/gr-.5)*2.1+(part(g,3)-.5)*.35,0.,1.)*parched*(1-open));
             if (c.wet>150 && o.dry<.5f && part(mix(h,91,3),0)<(c.wet-150)/70.) o.dry-=2;
-            o.color=float(c.color[0]*65536+c.color[1]*256+c.color[2]);
+            o.color=float(int(c.color[0]*(1-.45*open))*65536+int(c.color[1])*256+int(c.color[2]*(1-.35*open)));
             const bool bush=part(h,3)<std::clamp((cloud(X*.037,Y*.037,3)-.47)*1.8,.02,.6); o.size=float((bush ? .5 : 1.0)+.8*part(g,1)*(.5+.5*share)); (bush ? tall : low).push_back(o);
         }
         const double head[4]{middle.x,middle.y,middle.z,double(low.size())}; low.insert(low.end(),tall.begin(),tall.end()); out.resize(sizeof head+low.size()*sizeof(Tuft)); std::memcpy(out.data(),head,sizeof head); if (!low.empty()) std::memcpy(out.data()+sizeof head,low.data(),low.size()*sizeof(Tuft));

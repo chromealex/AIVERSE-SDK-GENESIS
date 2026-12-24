@@ -134,11 +134,13 @@ public:
         look(*r,f); dev.setPipeline(body_); dev.setVertexBuffer(dirs_); dev.setIndexBuffer(index_); dev.setTexture(0,bodies_.now()); dev.setTexture(1,r->map); dev.setTexture(2,map_[0]); dev.setTexture(3,map_[1]);
         draw(dev,r->block,drawn_,0,kLods);
     }
+    /// Deep in the air of the planet nothing of the sky is left to see.
+    static bool sunk(const RingSet& r, const Frame& f) { const double y=f.eye.y/(1-r.flattening); return std::sqrt(f.eye.x*f.eye.x+f.eye.z*f.eye.z+y*y)<r.radius-5e4; }
     /// The rings from afar, drawn first on the way to Saturn.
     void heavy(std::vector<gfx::PipelineHandle>& to) const override { if (ok_) to.push_back(far_.pipeline()); }
     bool dress(gfx::Device& dev, const Frame&, std::size_t) override { far_.use(dev); for (int i=0;i<2;++i) dev.setTexture(i+1,map_[0]); return true; }
     void blend(gfx::Device& dev, const Frame& f) override {
-        Ring* r=find(f); if (!r) return;
+        Ring* r=find(f); if (!r || sunk(r->set,f)) return;
         look(*r,f); far_.use(dev); dev.setTexture(1,r->map); dev.setUniforms(0,&r->block,sizeof(Block)); dev.draw(3);
     }
 
@@ -253,7 +255,7 @@ private:
         float proj[16]; float lens[4]; float4 x, y, z; float clip[4];
         float4 sun, light, eye, slab, radial, band, giant, split, last, more;
         std::int32_t cellB[kMarched][4]; float4 cellF[kMarched]; std::int32_t wakeB[2][4]; float4 wakeF[2];
-        float4 shadeX, shadeY, shadeZ, shadeOff[2], torch[3], matter, takes[2], halo, turn;
+        float4 shadeX, shadeY, shadeZ, shadeOff[2], torch[4], matter, takes[2], halo, turn;
     };
     // A shadow map stays as drawn until the eye leaves its middle or the blocks have moved by a point of it.
     struct Shade { double r=0, y=0, turn=0, clock=0; bool there=false; };
@@ -598,7 +600,7 @@ layout(std140) uniform U0 {
   // The eye in the band of every kind: cells across from its wall, up, along; and how much farther along it is in every next band.
   ivec4 uCellB[5]; vec4 uCellF[5]; ivec4 uWakeB[2]; vec4 uWakeF[2];
   vec4 uShadeX,uShadeY,uShadeZ,uShadeOff[2];     // axes of the shadow maps; the eye in each of them
-  vec4 aTorch,aTorchAt,aTorchTo;     // the searchlight, see Layer.h
+  vec4 aTorch,aTorchAt,aTorchTo,aTorchSpot;     // the searchlight, see Layer.h
   vec4 uMatter;    // blocks per unit of the drawn depth; half the height of the dust, m; drawn depth from which there are blocks; waves of the moons
   vec4 uTakes[2]; vec4 uHalo;    // shares of the six sizes, the last two: height of the cloud in radii; its edges and depth
   vec4 uTurn;      // how that grows from band to band; share of the day gone; how far the profile has turned; has it rows

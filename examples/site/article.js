@@ -22,9 +22,9 @@ const STOPS={
   sun:[null,1,0],mercury:[[10,40,4200],3,2],venus:[null,[5,-60,6500],[-7.5,-56,3000],null],
   earth:[[-22,120,3800],[5,-150,10500],[29,86.5,3000],[-4,-61,4200]],
   moon:[null,[32,-16,2400],[0,180,4200],[-86,0,1100]],
-  mars:[[82,-30,3000],[24,-62,2300],[18.65,-133.8,1500],[-9,-70,2700],[-5.4,137.8,700]],
+  mars:[[82,-30,3000],[24,-62,2300],0,1,[-5.4,137.8,700]],
   ceres:[null,0],vesta:[null,0],phobos:[0],jupiter:[null,1,null],io:[null,2],europa:[1,3],ganymede:[null,2],callisto:[0,null],
-  saturn:[[24,-40,270000],null,[84,0,60000,45000]],titan:[null,1,0],enceladus:[0,null],mimas:[0],iapetus:[0,null],uranus:[null,null,1],triton:[null,[-57,28,300]],pluto:[null,0,null],charon:[0],
+  saturn:[[24,-40,270000],null,[84,0,60000,45000]],titan:[null,1,0],enceladus:[0,null],mimas:[0],iapetus:[0,2],uranus:[null,null,1],triton:[null,[-57,28,300]],pluto:[null,0,null],charon:[0],
 };
 // A story without a place of its own is told beside another side of the world each time, near enough for it to fill the picture. A world that
 // always turns the same face to its star is met on that face, whose middle is the meridian 0.
@@ -130,20 +130,26 @@ window.GenesisArticle=function(el,{gauges,worlds,family,visit,dive,view,ring,ope
   el.addEventListener('scroll',track,{passive:true});addEventListener('scroll',track,{passive:true});addEventListener('resize',track);
   function follow(){                         // which chapter is in the middle of the screen now
     const mid=thin()?innerHeight*.5:el.getBoundingClientRect().top+el.clientHeight*.5;let c=list[0];for(const s of list)if(s.getBoundingClientRect().top<=mid)c=s;
-    if(!c||c===current)return;current=c;for(const s of list)s.classList.toggle('on',s===c);box.classList.toggle('dense',c.classList.contains('dense'));box.classList.toggle('aging',c.id==='a-ages'&&!c.classList.contains('dense'));
+    if(!c||c===current)return;if(current&&current.id==='a-ages')today();else if(c.id==='a-ages')before=ages();current=c;for(const s of list)s.classList.toggle('on',s===c);box.classList.toggle('dense',c.classList.contains('dense'));box.classList.toggle('aging',c.id==='a-ages'&&!c.classList.contains('dense'));
     const f=c.film?c:list.slice(0,list.indexOf(c)).reverse().find(s=>s.film);for(const b of film.children){const on=f&&b.dataset.to===f.id;if(on)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');if(on)film.scrollTo({left:b.offsetLeft-film.clientWidth/2+b.offsetWidth/2,behavior:calm?'auto':'smooth'});}
     clearTimeout(aim.wait);aim.wait=setTimeout(aim,320);pin();
   }
   // ---- the camera
   const inner=v=>[v,v.live].find(x=>x&&(x.sunDir||Array.isArray(x.sun)))||null;      // the viewer that draws by itself, with its Sun and its anchor
-  let posed=undefined,run=0;
-  function aim(){if(!now||!current)return;const v=view();if(!v){clearTimeout(aim.wait);aim.wait=setTimeout(aim,600);return;}const p=current.pose,face=!p&&side(v),key=p?p.join():face?'side':'';if(key===posed)return;const fresh=posed==null;posed=key;cancelAnimationFrame(run);
+  let posed=undefined,run=0,before=null;
+  // The age set in the chapter of the evolution belongs to it: the next chapter tells of the world as it was before.
+  const ages=()=>window.GenesisEpochs?window.GenesisEpochs.t:null;
+  function today(){const E=window.GenesisEpochs;if(E?ages()===before:!aged)return;aged=before!=null;if(E)E.set(before);else if(age())age()(before);if(time&&time.data)time.go(before??time.data.nowGyr);}
+  // The camera was led down to the ground from a chapter that shows the whole world (a find of animals, a walk).
+  const low=v=>{const s=v.state();return s.altitude<Math.min((now.radiusKm||1e3)*250,3e6)&&!s.craft;};
+  function aim(){if(!now||!current)return;const v=view();if(!v||root.classList.contains('walking')){clearTimeout(aim.wait);aim.wait=setTimeout(aim,v?300:600);return;}const p=current.pose,face=!p&&side(v),key=p?p.join():face?'side':'';if(key===posed&&(key||!low(v)))return;const fresh=posed==null&&!low(v);posed=key;cancelAnimationFrame(run);
     if(!p){if(face)return glide(v,...face);if(fresh&&v.state().orbit)return;if(v.rise)v.rise();else v.home();if(v.wake)v.wake();return;}glide(v,p);}
   function side(v){                          // the whole planet turned to the side where most of the marks are
     const who=inner(v),R=now.radiusKm,at=list.filter(x=>x.dataset.pin&&x.pose);if(!who||!who.anchor||!current.classList.contains('opening')||!at.length||now.kind==='star'||!(R<2e4))return null;const far=R/Math.sin(Math.atan(who.anchor.radius*2*Math.tan(.31)))-R;
     const all=at.map(x=>dirOf(x.pose[0],x.pose[1])),by=all.map(d=>all.filter(e=>dot(d,e)>.35)).sort((a,b)=>b.length-a.length)[0],c=unit(by.reduce((a,b)=>a.map((x,i)=>x+b[i])));
     return [[clamp(Math.asin(c[1])/RAD,-35,35),Math.atan2(-c[2],c[0])/RAD,far],0];
   }
+  addEventListener('genesis:walked',()=>{if(now&&current){posed=undefined;clearTimeout(aim.wait);aim.wait=setTimeout(aim,60);}});
   addEventListener('genesis:land',()=>{if(now){posed=undefined;clearTimeout(aim.wait);aim.wait=setTimeout(aim,500);}});
   // The viewer in C++ and the Moon fly by themselves; the others are put down at once, so the way there is made here:
   // along the great circle, higher the farther it is, and the Sun goes with it, for a place to open by daylight.

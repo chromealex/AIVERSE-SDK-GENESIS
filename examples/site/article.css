@@ -11,7 +11,7 @@
 .reading .article.in{animation:article .8s .15s cubic-bezier(.2,.8,.2,1) backwards}@keyframes article{from{opacity:0;transform:translateY(46px)}}
 .reading::before{z-index:-1;background:linear-gradient(90deg,#000d 14vw,#000a 30vw,transparent 62vw),linear-gradient(0deg,#000d,transparent 46%)}
 .reading::after{content:'';position:absolute;inset:0;z-index:-1;background:#000b;opacity:0;transition:opacity .6s;pointer-events:none}.reading.dense::after{opacity:1}
-.reading :is(.lift,.spots,.spot,.foot,.galaxy,.daytime,.detail,.craft-button,.craft-layer,.craft-panel,.craft-sheet,.solar-tag,.dive-panel,.here,.place-layer,.place-button,.place-panel,.small-bodies),.reading .name p{display:none!important}
+.reading :is(.lift,.lamp,.spots,.spot,.foot,.galaxy,.daytime,.detail,.craft-button,.craft-layer,.craft-panel,.craft-sheet,.solar-tag,.dive-panel,.here,.place-layer,.place-button,.place-panel,.small-bodies),.reading .name p{display:none!important}
 .reading .sky{pointer-events:none}
 .explore.reading.reading.reading :is(.dial,.name){opacity:1;visibility:visible}.explore.reading .dial{pointer-events:auto}.reading .arcs{display:none!important}
 .article .part{position:relative;min-height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:44px 0 26px}.article .part[hidden]{display:none}
@@ -64,7 +64,7 @@
 .article .gt-life{padding:0}.article .gt-figs{gap:12px 18px;margin-bottom:18px}.article .gt-figs b{font-size:20px}.article .gt-figs span{display:block;font-size:12.5px;line-height:1.2}.article .gt-row{margin-bottom:11px;font-size:14px}.gt-more{grid-area:foot}.article .gt-more p{font-size:14px}
 @media(min-width:821px){
   .article .part.ages{padding:20px 0 6px}.article .gt-in>h2,.article .gt-when{white-space:nowrap}.article .gt-in{grid-template-areas:"head head head" "say globe life" "bar bar bar" "foot foot foot";grid-template-columns:minmax(0,4fr) minmax(0,4fr) minmax(0,3fr)}.article .gt-globe{min-height:min(38svh,420px);height:auto}
-  .article .gt-aside .gt-in{grid-template-areas:"head head" "say life" "bar bar" "foot foot";grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 28px}.gt-aside .gt-life{align-self:center;padding:16px 18px 8px!important;border-radius:22px;background:#0a0f1f99}
+  .article .gt-aside .gt-in{grid-template-areas:"head head" "say life" "bar bar" "foot foot";grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 28px}.gt-aside .gt-life{align-self:center;padding:16px 18px 8px!important;border-radius:22px;background:var(--pill);box-shadow:var(--pill-rim)}
   .article .gt-aside .gt-figs{grid-template-columns:repeat(3,1fr)}.article .gt-figs b{white-space:normal}
 }
 @media(min-width:821px) and (max-height:849px),(min-width:821px) and (max-width:1199px){
@@ -92,6 +92,7 @@
   .reading .sky{position:fixed;height:64svh}.reading .bar{height:auto;position:relative}
   .reading::before{display:block;position:fixed;background:linear-gradient(0deg,#000 36svh,#000a 48svh,transparent 66svh)}.reading::after{position:fixed}
   .reading .article{position:relative;inset:auto;overflow:visible;padding:0 18px;margin-top:-96px;-webkit-mask:none;mask:none}
+  .article .gwalk{--told:max(52px,calc(var(--low) - 100svh + 84px + 100%))}
   .article .part{min-height:100svh;padding:30svh 0 calc(var(--low) + 12px)}.article .part.dense{padding-top:84px}.article .part:has(.figure){padding-top:12svh}
   .article h2{font-size:clamp(40px,12vw,58px)}.article h3{font-size:clamp(28px,8.4vw,38px);margin-bottom:10px}.article p{font-size:17px;line-height:1.45}.article .lead{font-size:18px;margin-top:10px}
   .figure{position:relative;inset:auto;order:-1;width:auto;margin-bottom:18px;padding:14px 14px 8px}

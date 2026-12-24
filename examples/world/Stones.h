@@ -81,7 +81,7 @@ public:
     void instant(bool on) { instant_=on; }
 
     bool init(gfx::Device& dev) override {
-        const std::string v=std::string(AIVERSE_GLSL_FRAME)+kBlock+kPlaceGlsl+airGlsl(4)+kModel+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+kBlock+airGlsl(4)+pagedShadowGlsl()+kGrain+kFragment;
+        const std::string apart=Suns::many ? "#define SUNS_APART\n" : "", v=std::string(AIVERSE_GLSL_FRAME)+kBlock+kPlaceGlsl+apart+airGlsl(4)+kModel+kVertex, f=std::string(AIVERSE_GLSL_FRAME)+kBlock+apart+airGlsl(4)+pagedShadowGlsl()+sunsShade("s_sun.w")+kGrain+kFragment;
         const std::string c=std::string("#define STONE_CAST\n")+kBlock+kModel+"void main() { vec3 n; vec4 s; vec3 p=stone(n,s); gl_Position=s_clip*vec4(p,1.0); }\n";
         gfx::ShaderDesc s; s.glslVertex=v.c_str(); s.glslFragment=f.c_str(); s.uniformSlots=kSunUniforms; s.textureSlots=kSunTextures; s.label="stones";
         shader_=dev.createShader(s);
@@ -109,6 +109,11 @@ public:
         return pipe_.valid() && cast_.valid() && under_.valid() && square_.valid() && squares_.valid() && sheet_.valid();
     }
 
+    bool suns(gfx::Device& dev) override {
+        dev.waitIdle(); for (auto* p:{&pipe_,&sheet_,&under_,&cast_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto* s:{&shader_,&depth_,&dark_,&bed_}) { if (s->valid()) dev.destroyShader(*s); *s={}; }
+        for (auto* b:{&square_,&squares_}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } return init(dev);
+    }
+
     void sheet(gfx::Device& dev, const Frame& f, const aiverse::render::mat4& clip) override {
         if (over_<0) return;
         prepare(dev,f);                 // this pass comes first
@@ -122,7 +127,7 @@ public:
         if (over_>=0 && ready_==f.seconds && readyBody_==f.body) return;
         if (f.seconds!=now_) { now_=f.seconds; wants_.clear(); wanted_=have_=0; trim(); left_=instant_ ? 1<<20 : 24; changes_=town_.changes ? town_.changes() : 0; }
         auto& v=views_[f.body];
-        v.drawn=0; v.close=1e300; v.eye=f.eye;
+        v.drawn=v.hidden=0; v.close=1e300; v.eye=f.eye;
         if (!points_.valid() || !grounds_.contains(f.body) || f.altitude>quality_.reach*planet::Scree::kLargest || (f.altitude<-1 && over_<0)) return;
         const double over=over_>=0 ? over_ : f.altitude;
         for (auto& l : v.lists) l.clear();
@@ -181,8 +186,9 @@ public:
     }
     void submit(aiverse::render::Renderer3D& r, const Frame&) override { renderer_=&r; }
     /// The eye is so many metres over the bed of the sea, below zero: it is not under water. There the stones are part of the ground's
-    /// sheet, and the layer of the deep lights them with its lamp.
-    void under(double overBed) { over_=overBed; }
+    /// sheet, and the layer of the deep lights them with its lamp. `dark`: with nothing but that lamp; while there is daylight they are drawn like
+    /// the bed as well. In the sheet alone a stone is a window without water: the dimmed bed behind it came out pale, with an edge.
+    void under(double overBed, bool dark=true) { over_=overBed; lampOnly_=dark; }
     /// The light the ground of this body stands in.
     void light(int body, const Air& air) { views_[body].air=air; }
 
@@ -201,7 +207,7 @@ public:
     }
     void opaque(gfx::Device& dev, const Frame& f) override {
         const auto i=views_.find(f.body);
-        if (i==views_.end() || !i->second.drawn || over_>=0 || !renderer_ || !i->second.air.sheets) return;
+        if (i==views_.end() || !i->second.drawn || (over_>=0 && lampOnly_) || !renderer_ || !i->second.air.sheets) return;
         // On the ground, before the stones: they cover what of it lies in front of them.
         View& v=i->second;
         dev.setPipeline(under_); bindSun(*renderer_); v.air.bind(dev,4);
@@ -248,7 +254,7 @@ private:
         std::uint32_t first[kModels*kLevels]{}, count[kModels*kLevels]{}, cast[kModels*kLevels]{};
         double close=1e300; Vec eye;                                    // metres to the nearest stone in sight, seen from there
         gfx::TextureHandle sheet; int rows=0;
-        Block block{}; Air air; int drawn=0;
+        Block block{}; Air air; int drawn=0, hidden=0;
         struct Near { Vec at; double radius, step; std::uint64_t key; bool young; }; std::vector<Near> beds;     // in sight, for casts()
     };
     StonesQuality quality_;
@@ -262,7 +268,7 @@ private:
     std::set<int> grounds_;
     std::vector<Want> wants_;
     double now_=-1; int wanted_=0, have_=0, left_=0; unsigned changes_=0; Paving town_; std::vector<Vec> near_;
-    bool instant_=false; double over_=-1, ready_=-1; int readyBody_=-1; CastLog log_;
+    bool instant_=false; bool lampOnly_=true; double over_=-1, ready_=-1; int readyBody_=-1; CastLog log_;
 
     // Down the tree to the tiles that stand near enough to the eye. `foot`: how far from the middle of the body the ground is.
     void walk(View& v, const Frame& f, const Lens& lens, double pixel, double foot, int first, int last, const planet::Tile& t) {
@@ -304,13 +310,13 @@ private:
         const double farther=reach/(planet::Scree::kLargest*.22)*(planet::Scree::kLargest/(t.side(f.radius)/planet::Scree::kSide)), wideX=lens.wide[0]*(1+std::fabs(lens.wide[2])), wideY=lens.wide[1]*(1+std::fabs(lens.wide[3]));
         if (f.kept) v.beds.push_back({b.middle,t.side(f.radius)*.8+planet::Scree::kLargest,reach*.12,std::uint64_t(t.face)<<58|std::uint64_t(t.level)<<52|std::uint64_t(std::uint32_t(t.x))<<26|std::uint32_t(t.y),!instant_ && now_-b.born<.5});
         for (const auto& s : b.stones) {
-            if (int(room(v))>=quality_.most) return; const std::size_t k0=std::size_t(&s-b.stones.data()); const int lamp=k0<b.lamp.size() ? b.lamp[k0] : 0; if (lamp==255) continue;
+            if (v.drawn>=quality_.most && (!f.kept || v.hidden>=quality_.most)) return; const std::size_t k0=std::size_t(&s-b.stones.data()); const int lamp=k0<b.lamp.size() ? b.lamp[k0] : 0; if (lamp==255) continue;
             const Vec p=from+Vec{s.at[0],s.at[1],s.at[2]};
             const double dd=planet::dot(p,p), far=farther*s.size;
             if (dd>far*far) continue;
             // Beside the picture only what may throw a shadow into it.
             const double z=-planet::dot(p,lens.z), x=std::fabs(planet::dot(p,lens.x)), y=std::fabs(planet::dot(p,lens.y)), more=s.size*9;
-            const bool out=z<-more || x>std::max(z,0.)*wideX+more || y>std::max(z,0.)*wideY+more; if (out && !f.kept) continue;       // a kept shadow stays when the eye turns: the whole tile throws it
+            const bool out=z<-more || x>std::max(z,0.)*wideX+more || y>std::max(z,0.)*wideY+more; if (out ? !f.kept || v.hidden>=quality_.most : v.drawn>=quality_.most) continue;       // a kept shadow stays when the eye turns: the whole tile throws it
             const double d=std::sqrt(dd), grow=std::clamp((1-d/far)/.3,0.,1.)*age;       // comes out of the ground, does not pop up
             if (grow<=.02) continue;
             if (!out) v.close=std::min(v.close,std::max(d-s.size*grow*1.4,0.));
@@ -334,10 +340,9 @@ private:
             for (int k=0;k<3;++k) { const float c=s.color[k]/255.f; i.look[k]=c*c; }
             i.look[3]=float(s.green)+float(s.chance[1])/256+256*float(lamp);
             (out ? v.beside : v.lists)[(s.kind%kModels)*kLevels+level].push_back(i);
-            ++v.drawn;
+            ++(out ? v.hidden : v.drawn);      // those that only throw shadows take no room from those that are seen
         }
     }
-    static std::size_t room(const View& v) { return std::size_t(v.drawn); }
     void draw(gfx::Device& dev, View& v, Block& u, bool shade) {
         dev.setTexture(1,v.sheet); dev.setIndexBuffer(index_);
         for (int i=0;i<kModels*kLevels;++i) {
@@ -389,6 +394,9 @@ void main() {
     vec3 far=v_pos*s_sun.w,up=normalize(far+aEye.xyz);
     float mu=dot(up,aTo.xyz);
     airThrough(normalize(v_pos),length(far),v_haze,v_left);
+#ifdef SUNS
+    airUp=up;
+#endif
     v_sun=airSunAt(max(length(far+aEye.xyz),aSize.x),mu)*0.31830989; v_sky=airSky(mu)*0.31830989;
     gl_Position=u_viewProj*vec4(place(v_pos),1.0);
 }
@@ -507,7 +515,10 @@ void main() {
     float disk=mix(nl,2.0*nl/(nl+nv+0.05),airy()?0.12:0.55)*smoothstep(-0.02,0.05,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun));
     // What the lit ground throws back: the only light in the shade where there is no air.
     vec3 back=v_look.rgb*v_sun*max(dot(up,sun),0.0)*(0.5-0.5*dot(N,up));
-    vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*airOn(dot(N,up),v_sun,v_sky,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun))+back*given/max(open,0.05)+(aTorch.x>0.0?torchLight(v_pos*s_sun.w,N)*torchShade(v_pos+normalize(aTorchAt.xyz/s_sun.w-v_pos)*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),G):vec3(0.0))+s_lamp.rgb*v_lit*(0.45+0.55*max(dot(N,up),0.0)))*open);
+    vec3 c=base*(v_sun*disk*shade*mix(1.0,open,0.35)+(v_sky*airOn(dot(N,up),v_sun,v_sky,dot(normalize(v_pos*s_sun.w+aEye.xyz),sun))+back*given/max(open,0.05)+(aTorch.x>0.0?torchLight(v_pos*s_sun.w,N)*torchShade(v_pos+normalize(aTorchAt.xyz/s_sun.w-v_pos)*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),G)+torchBack(v_pos*s_sun.w,N):vec3(0.0))+s_lamp.rgb*v_lit*(0.45+0.55*max(dot(N,up),0.0)))*open);
+#ifdef SUNS
+    c+=base*moreLight(v_pos+sun*v_at.w*(1.0-smoothstep(30.0,120.0,size/px)),N,G,v,airy()?0.12:0.55,1.0,mix(1.0,open,0.35));
+#endif
     // Where the bank runs out the ground itself shows through, with its own grain and colour.
     o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0-smoothstep(0.42,0.95,v_foot+tone*0.2));
 }

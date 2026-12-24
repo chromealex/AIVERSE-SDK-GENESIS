@@ -1,13 +1,19 @@
 #pragma once
 // The weather of a place in numbers, without a renderer: what can fall from the sky of a planet, when it does, how fast it falls, how far one sees through
-// it, how wet the ground gets. It follows from the clouds that are drawn overhead, so rain comes only out of a cloud that is there. docs/weather.md
+// it, how wet the ground gets. It follows from the clouds that are drawn overhead, so rain comes only out of a cloud that is there. What falls, how fast, how far one
+// sees through it and the wind of a hurricane are worked out by PHYSIS of AIVERSE (PhysisWeather.h, PhysisStorm.h). docs/weather.md
 #include "Tile.h"
+#include "engine/physis/PhysisStorm.h"
+#include "engine/physis/PhysisWeather.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <string_view>
 
 namespace genesis::planet {
+
+namespace physis=aiverse::physis;
+inline aiverse::Real fixed(double x) { return aiverse::Real::fromRatio(std::int64_t(std::llround(x*65536)),65536); }
 
 /// What kind of weather a body can have at all.
 struct Clime {
@@ -19,13 +25,21 @@ struct Clime {
     Kind kind=None;
     double pressurePa=0, gravity=9.80665, rainMm=0, coldC=0, hotC=0, density=1.2;     // density: of the air at the ground, kg/m3
     bool mars=false;
+    bool storms=false;          // a dry world whose clouds are storms of sand: dust blows where one of them stands
+    double veil=1;              // a storm of dust against the usual one of a dry world: thinner ones leave the rocks near by in sight
+    physis::WeatherAir air;     // the same for PHYSIS: drops, flakes, how fast they fall
 
     static Clime of(std::string_view id, double pressurePa, double gravity, double rainMm, double coldC, double hotC, double middleC) {
         Clime c; c.pressurePa=pressurePa; c.gravity=std::max(gravity,.01); c.rainMm=rainMm; c.coldC=coldC; c.hotC=hotC; c.mars=id=="mars";
         const double mass=c.mars || id=="venus" ? .0436 : .029; c.density=pressurePa*mass/(8.314*std::max(middleC+273.15,40.));
         if (pressurePa<300) return c;       // the air of Triton and Pluto, a pascal, carries frost and fine dust, no weather one could stand in
         c.kind=c.mars ? Dust : id=="titan" ? Methane : id=="venus" ? Acid : id=="earth" ? Water : pressurePa>2000 && rainMm>20 && hotC>-60 && coldC<90 ? Water : pressurePa<2e6 && rainMm<=20 ? Dust : None;
-        return c;
+        using K=physis::WeatherAirKind; auto a=physis::weatherAirPreset(c.kind==Water ? K::Water : c.kind==Methane ? K::Methane : c.kind==Acid ? K::Acid : c.kind==Dust ? K::Dust : K::None);
+        if (c.kind==Water || c.kind==Methane) { a.gravity=fixed(std::min(c.gravity,300.)); a.density=fixed(std::clamp(c.density,.01,900.)); }
+        // The common large drop: its skin holds it together against its own weight, so it grows as the root of skin over gravity. 2 mm on the Earth.
+        if (c.kind==Water) a.dropMillimetres=fixed(std::clamp(2*std::sqrt(9.80665/c.gravity),.8,6.));
+        if (c.kind==Acid) a.density=fixed(1.6);         // up in the clouds, where it falls
+        c.air=physis::prepareWeatherAir(a); return c;
     }
 };
 
@@ -52,34 +66,18 @@ struct WeatherRules {
     static double pour(double amount, double top) { return ramp(.30,1.10,amount)*ramp(.08,.50,top); }
     static constexpr const char* kPourGlsl="float pourOf(vec2 w){ return smoothstep(.30,1.10,w.x)*smoothstep(.08,.50,w.y); }\n";
     /// Millimetres an hour: drizzle under .5, a steady rain 2 to 4, a downpour 40.
-    static double rate(double fall) { return fall<=0 ? 0 : 40*std::pow(fall,2.2); }
+    static double rate(const Clime& c, double fall) { return physis::precipitationRate(c.air,fixed(fall)).toDouble(); }
 
     /// Share of flakes: snow melts within a few hundred metres of air above zero, so it still reaches the ground at a degree or two.
     static double flakes(double groundC) { return 1-ramp(.3,2.8,groundC); }
 
-    /// Speed at which a ball falls steadily: its weight against the drag, which for a small one is that of a thick syrup (Schiller and Naumann). Large drops
-    /// flatten and are held back more, by the share their weight bends the skin (Eotvos number); `skin` is the surface tension, N/m.
-    static double terminal(double metres, double gravity, double ball, double air, double skin, double viscosity=1.8e-5) {
-        double v=1; for (int i=0;i<60;++i) {
-            const double re=std::max(air*v*metres/viscosity,1e-6), eo=(ball-air)*gravity*metres*metres/skin, flat=1+.16*eo;
-            const double cd=std::max(24/re*(1+.15*std::pow(re,.687)),.44)*flat; v=.5*v+.5*std::sqrt(4*gravity*metres*(ball-air)/(3*air*cd));
-        } return v;
-    }
-    /// The common large drop: its skin holds it together against its own weight, so it grows as the root of skin over gravity. 2 mm on the Earth.
-    static double drop(const Clime& c) { return c.kind==Clime::Methane ? .0045 : c.kind==Clime::Acid ? .0002 : std::clamp(.002*std::sqrt(9.80665/c.gravity),.0008,.006); }
-    static double fallSpeed(const Clime& c, double snow) {
-        if (c.kind==Clime::Methane) return terminal(drop(c),c.gravity,450,c.density,.017,6.2e-6);
-        if (c.kind==Clime::Acid) return terminal(drop(c),c.gravity,1800,1.6,.07);
-        const double wet=terminal(drop(c),c.gravity,1000,std::max(c.density,.01),.073), flake=1.1*std::sqrt(c.gravity/9.80665*1.2/std::max(c.density,.01));     // a flake is all drag
-        return std::lerp(wet,flake,snow);
-    }
+    static double fallSpeed(const Clime& c, double snow) { return std::lerp(c.air.dropSpeed.toDouble(),c.air.flakeSpeed.toDouble(),snow); }
 
-    /// Loss of light, 1/m. Rain: twice the area of the drops of Marshall and Palmer (1948), .365 R^.63 a kilometre. Snow of the same water hides ten times more.
-    static double thickRain(double mmh) { return mmh<=0 ? 0 : 3.65e-4*std::pow(mmh,.63); }
-    static double thickSnow(double mmh) { return mmh<=0 ? 0 : 3.6e-3*std::pow(mmh,.7); }
-    /// Fog one sees 150 m through, dust 400 m: what is one fiftieth as strong as white is lost.
-    static double thickFog(double fog) { return 3.912/150*fog; }
-    static double thickDust(double dust) { return 3.912/400*dust; }
+    /// Loss of light, 1/m, in so many millimetres an hour, and in fog and dust of a share.
+    static double thickRain(double mmh) { return mmh<=0 ? 0 : physis::rainExtinctionPerKm(fixed(mmh)).toDouble()/1000; }
+    static double thickSnow(double mmh) { return mmh<=0 ? 0 : physis::snowExtinctionPerKm(fixed(mmh)).toDouble()/1000; }
+    static double thickFog(double fog) { return physis::fogExtinctionPerKm(fixed(fog)).toDouble()/1000; }
+    static double thickDust(double dust) { return physis::dustExtinctionPerKm(fixed(dust)).toDouble()/1000; }
 
     /// Optical depth of the dust over Mars by the time of its year, away from storms: clear in the northern summer, hazy from the southern spring on
     /// (Montabone et al. 2015, Icarus 251, 65; rounded).
@@ -101,17 +99,17 @@ struct WeatherRules {
         return hour*(1-ramp(.1,.5,cover))*(.5+4*luck);
     }
 
-    /// Wind of a hurricane, m/s, at a distance from its middle: calm in the eye, fiercest under the wall, dying away as the root and a little of it (Holland 1980,
-    /// with the shape of a common strong one).
-    static double gale(double metres, double eye) { const double r=metres/eye; return r<1.25 ? 3+57*std::pow(r/1.25,3) : 3+57*std::pow(r/1.25,-.62)*(1-ramp(18,28,r)); }
-
     /// Everything at once. amount, top: the cloud overhead; below -1: it is not known, then nothing falls.
     static Weather at(const Clime& c, Wish wish, double amount, double top, double groundC, double fogged, double ls) {
         Weather w; if (c.kind==Clime::None) { w.wind=0; return w; }
         w.wind=c.kind==Clime::Methane ? .5 : c.mars ? 7 : c.kind==Clime::Acid ? 1 : 4;
         w.cover=std::clamp(amount,0.,1.);
         if (c.kind==Clime::Dust) {
-            w.dust=wish==Wish::Dust ? 1 : 0; if (w.dust>0) w.wind=c.mars ? 24 : 17; (void)ls; return w;
+            (void)ls;
+            if (c.storms) {     // a hundred kilometres an hour, as in the hardest walls of dust on the Earth; a chosen storm waits for its cloud as rain does
+                w.dust=amount<-1 ? 0 : wish==Wish::Dust ? ramp(.1,.6,amount) : wish==Wish::Real ? ramp(.05,.75,amount) : 0; w.wind=4+24*w.dust; return w;
+            }
+            w.dust=wish==Wish::Dust ? 1 : 0; if (w.dust>0) w.wind=c.mars ? 24 : 17; return w;
         }
         if (c.kind==Clime::Methane) { w.fall=wish==Wish::Fall ? .6 : wish==Wish::Storm ? 1 : 0; if (w.fall>0) w.wind=1.2; }
         else if (c.kind==Clime::Acid) w.fall=.12;
@@ -126,7 +124,7 @@ struct WeatherRules {
             w.dust=wish==Wish::Dust ? 1 : 0;
             w.wind=w.fog>.3 ? 1 : w.dust>0 ? 17 : 4+6*w.fall+7*w.storm;
         }
-        w.mmh=rate(w.fall); w.speed=fallSpeed(c,w.snow); w.sizeMm=std::lerp(drop(c)*1000,4.,c.kind==Clime::Water ? w.snow : 0);
+        w.mmh=rate(c,w.fall); w.speed=fallSpeed(c,w.snow); w.sizeMm=std::lerp(c.air.dropMillimetres.toDouble(),4.,c.kind==Clime::Water ? w.snow : 0);
         return w;
     }
 };

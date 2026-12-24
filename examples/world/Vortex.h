@@ -17,14 +17,11 @@ inline Real real(double x) { return Real::fromRatio(std::int64_t(std::llround(x*
 
 struct Wind { double east=0, up=0, south=0; double speed() const { return std::hypot(east,south); } };
 
-/// The wind of a hurricane at so many metres east and south of its middle. PHYSIS lets the wind of one storm fall evenly to its rim; two of them, a tight one and a wide one,
-/// add up to the measured shape (Holland 1980, WeatherRules::gale) within a fifth between the wall and 400 km.
+/// The wind of a hurricane at so many metres east and south of its middle: one storm of PHYSIS in its measured shape (Holland 1980).
 inline Wind hurricane(double east, double south, double eye, bool north) {
-    const auto storm=[&](double peak, double rim) {
-        ph::StormEvent s; s.kind=ph::StormKind::Hurricane; s.eyeRadiusMeters=real(eye*1.25); s.outerRadiusMeters=real(eye*rim); s.heightMeters=real(16000); s.tangentialWind=real(peak); s.radialInflow=real(peak*.12); s.updraft=real(0); s.clockwise=north;
-        return ph::stormContribution(s,{real(east),Real{},real(south)},0).wind;       // clockwise with the z axis to the south is against the clock on a map
-    };
-    const Vec3 v=storm(38,5.2)+storm(22,44); return {v.x.toDouble(),v.y.toDouble(),v.z.toDouble()};
+    ph::StormEvent s; s.kind=ph::StormKind::MeasuredHurricane; s.eyeRadiusMeters=real(eye*1.25); s.outerRadiusMeters=real(eye*28); s.heightMeters=real(16000); s.tangentialWind=real(60); s.radialInflow=real(7); s.updraft=real(0); s.clockwise=north;
+    const Vec3 v=ph::stormContribution(s,{real(east),Real{},real(south)},0).wind;       // clockwise with the z axis to the south is against the clock on a map
+    return {v.x.toDouble(),v.y.toDouble(),v.z.toDouble()};
 }
 } // namespace vortex
 

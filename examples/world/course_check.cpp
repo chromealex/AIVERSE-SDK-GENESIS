@@ -88,6 +88,8 @@ int main() {
     const int cluster=add("pleiades",-1,B::Place,3e11,0,0,0,0), alcyone=add("alcyone",cluster,B::Star,6e6,0,0,.2,1); s.bodies[std::size_t(cluster)].at=course::sky(56.6,24.1)*(135.*3.0857e16); s.bodies[std::size_t(cluster)].fit=400; s.bodies[std::size_t(alcyone)].at={1.1e16,-8e15,2e16};
     Test w(s); w.date=2461397; const int n=int(s.bodies.size()); constexpr double dt=1/60.; constexpr int H=900;
     const auto name=[&](int i) { return s.bodies[std::size_t(i)].id; };
+    // A craft of the cards has a number past the list (World::kCrafts): it is in no system, and nothing is read there.
+    if(s.root(1<<20)!=-1 || s.starOf(1<<20)!=-1 || s.root(-1)!=-1 || s.starOf(-1)!=-1 || s.root(moon)!=sun || s.starOf(moon)!=sun) fail("the root of a craft");
 
     // Down, a look around, and out again: by the wheel and by itself.
     double ground=0;
@@ -151,6 +153,16 @@ int main() {
         if(t>=40 || c.body()!=b) fail(what+": never comes"); if(one.turn>5 || one.jump>.35) fail(what+": "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)+" of the distance in a frame");
     }
 
+    // The overview from a chosen side (the Death Star): as far as the free part of the picture asks, however it changes on the way, and from that side.
+    for(int how=0;how<4;++how) {
+        const std::string what="overview from a side, "+std::to_string(how); const double first=how==1 ? .24 : .37, last=how==0 ? .37 : .24; const Vec side=genesis::planet::direction(6,-28);
+        Spot at; at.direction=side; at.distance=s.bodies[std::size_t(mars)].radius*4; at.whole=true; Course c; c.layout(.6,.5,first); c.start(w,earth); c.step(w,dt); c.fly(w,mars,at); double t=0; Watch one;
+        for(;(c.moving() || t<.5) && t<40;t+=dt) { if(t>=(how==2 ? .5 : how==3 ? 1e9 : 0)) c.layout(.6,.5,last); w.date+=dt/86400; c.step(w,dt); one.see(w,c.view(),what); }
+        if(how==3) { c.layout(.6,.5,last); for(int k=0;k<600;++k) c.step(w,dt); }
+        Course home; home.layout(.6,.5,last); home.start(w,mars); home.step(w,dt); if(t>=40 || c.body()!=mars) fail(what+": never comes");
+        if(std::fabs(c.spot().distance/home.spot().distance-1)>.01) fail(what+": stands at "+std::to_string(c.spot().distance/home.spot().distance)+" of the way"); if(dot(c.spot().direction,side)<.9999) fail(what+": from another side"); if(one.jump>.35) fail(what+": jumps");
+    }
+
     // The sticks: the head turns and the eye stays; a full stroke goes a few heights a second, however far the point looked at is.
     for(double h:{2.,300.,20000.,100000.,900000.}) {
         Course c; Spot at; at.direction=genesis::planet::direction(20,30); at.distance=h/std::cos(.9); at.tilt=.9; at.heading=.4; c.start(w,earth,at); c.step(w,dt);
@@ -184,7 +196,9 @@ int main() {
         if(hand) for(int k=0;k<600+wait;++k) { if(k%6==0) push(); c.step(e,dt); }
         const Axes b=e.anchor(earth).axes; View was=c.view(); e.made=true; c.pass(e,earth,b.in(was.eye),{b.in(was.axes.x),b.in(was.axes.y),b.in(was.axes.z)});
         if(length(c.view().eye-was.eye)>3e3) fail(what+": the eye jumps "+std::to_string(length(c.view().eye-was.eye)/1e3)+" km");
-        double leap=0, turn=0; for(int k=0;k<900;++k) { const double high=std::max(was.altitude,c.view().altitude); was=c.view(); c.step(e,dt); leap=std::max(leap,length(c.view().eye-was.eye)/(high+20)); turn=std::max(turn,length(c.view().axes.z-was.axes.z)); }
+        const Vec place=c.spot().direction; const double top=length(was.eye); double up=0, side=0;
+        double leap=0, turn=0; for(int k=0;k<900;++k) { const double high=std::max(was.altitude,c.view().altitude); was=c.view(); c.step(e,dt); leap=std::max(leap,length(c.view().eye-was.eye)/(high+20)); turn=std::max(turn,length(c.view().axes.z-was.axes.z)); up=std::max(up,length(c.view().eye)-top); if(!hand && wait>1000) side=std::max(side,length(c.spot().direction-place)); }
+        if(!hand && (up>200 || side>1e-9)) fail(what+": rises by "+std::to_string(up/1e3)+" km, looks "+std::to_string(side*6371)+" km aside");
         const double off=std::acos(std::min(1.,dot(c.spot().direction,to.direction)))*s.bodies[std::size_t(earth)].radius;
         if(!hand && (std::fabs(c.spot().distance-500)>1 || off>1 || std::fabs(c.spot().tilt-tilt)>1e-3)) fail(what+": stops at "+std::to_string(c.spot().distance)+" m, "+std::to_string(off/1e3)+" km aside");
         if(hand && c.view().altitude>4e4) fail(what+": hangs at "+std::to_string(c.view().altitude/1e3)+" km");
@@ -372,13 +386,52 @@ int main() {
       if(!(c.view().altitude<std::max(from*asked*2.5,1500.))) fail(what+": stuck"); if(most>.35) fail(what+": a jump"); if(how<3 && std::fabs(course::wrap(side()-north))>.1) fail(what+": turns by itself"); if(how==3 && std::fabs(course::wrap(side()-north))<.3) fail(what+": does not turn"); }
 
     // Another choice on the way, and a destination that is slow to load.
+    // From one foreign galaxy to another: M82, M31 and M51 where they stand. As calm as from the Earth, and no longer.
+    { using course::kKpc; Space g=s; const auto isle=[&](const char* id, double ra, double dec, double mpc, double kpc) {
+          B b; b.id=id; b.look=B::Place; b.radius=kpc*kKpc*.2; b.fit=5; b.at=course::sky(ra,dec)*(mpc*1e3*kKpc); g.bodies.push_back(b); return int(g.bodies.size())-1; };
+      const int m82=isle("galaxy-m82",148.97,69.68,3.53,6.6), m31=isle("galaxy-m31",10.68,41.27,.78,22), m51=isle("galaxy-m51",202.47,47.2,8.4,16); Test f{g}; f.date=w.date;
+      for(const auto [a,b]:{std::pair{earth,m31},{earth,m51},{m82,m31},{m31,m51},{m51,earth}}) {
+          const std::string what=g.bodies[std::size_t(a)].id+" to "+g.bodies[std::size_t(b)].id; Course c; c.start(f,a); for(int k=0;k<5;++k) c.step(f,dt); c.fly(f,b); Watch one; double t=0; one.see(f,c.view(),what);
+          while(c.flying() && t<60) { c.step(f,dt); t+=dt; one.see(f,c.view(),what); }
+          std::printf("%s: %.1f s, turn %.2f, jump %.3f, zoom %.3f\n",what.c_str(),t,one.turn,one.jump,one.zoom);
+          if(c.body()!=b || t<8 || t>19) fail(what+": "+std::to_string(t)+" s"); if(one.turn>3 || one.jump>.35) fail(what+": "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)); } }
     { Course c; c.start(w,earth); Watch one; c.step(w,dt); one.see(w,c.view(),"again"); c.fly(w,saturn); const int next[]={mars,iss,kepler,moon};
       for(int b:next) { for(int k=0;k<100;++k) { c.step(w,dt); one.see(w,c.view(),"again"); } c.fly(w,b); }
       for(int k=0;k<1500;++k) { c.step(w,dt); one.see(w,c.view(),"again"); }
       if(c.flying() || c.body()!=moon) fail("another choice: never comes");
       if(one.turn>5 || one.jump>.35) fail("another choice: "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)); }
-    { Course c; c.start(w,earth); c.fly(w,mars); c.ready(false); for(int k=0;k<1200;++k) c.step(w,dt); const double wait=c.view().focus; if(!c.flying() || wait<1e7) fail("does not wait for the destination");
-      c.ready(true); for(int k=0;k<400;++k) c.step(w,dt); if(c.flying()) fail("does not go on after waiting"); }
+    // A world that is not ready: the camera starts with the press all the same, never stands still, does not come near before its time, and goes on at once when the world is there.
+    // `anew`: its ground comes as another body in the same place, with other poles; so does that of the world the flight began at.
+    { Space two=s; const auto twin=[&](int i) { auto b=two.bodies[std::size_t(i)]; b.pole[1]-=25; b.pole[0]+=40; two.bodies.push_back(b); return int(two.bodies.size())-1; }; const int titan=[&] { int i=0; while(name(i)!="titan") ++i; return i; }();
+      Test w2(two); w2.date=w.date; double late=0, quick=0, lifts=0;
+      for(const int from:{earth,moon,saturn}) for(const int to:{mars,titan,kepler}) for(const double load:{.7,1.5,4.,8.,1e9}) for(const bool anew:{false,true}) {
+        const std::string what=name(from)+" to "+name(to)+", ready after "+std::to_string(load)+(anew ? " s, put in anew" : " s"); two.bodies.resize(s.bodies.size()); Course c; c.start(w2,from); for(int k=0;k<5;++k) c.step(w2,dt);
+        const int first=twin(from), second=twin(to); const double overview=[&] { Course q; q.start(w2,to); q.step(w2,dt); return length(q.view().eye); }(); const bool far=to==kepler;
+        Watch one; one.see(w2,c.view(),what); c.fly(w2,to); double t=0, near=1e30, slow=1, p=0, begins=0; bool changed=false, left=false; int end=to;
+        while(c.flying() && t<40) { t+=dt; if(anew && t>.4 && !left) { left=true; c.become(w2,from,first); } if(anew && t>=load && !changed) { changed=true; c.become(w2,to,second); end=second; }
+          c.ready(t>=load || t>15); c.step(w2,dt); one.see(w2,c.view(),what); const double q=c.progress(); if(begins==0 && q>0) begins=t; if(t>.5 && c.flying() && q<.99) slow=std::min(slow,(q-p)/dt); p=q; if(t<std::min(load,8.)) near=std::min(near,length(c.view().from(w2,end))/overview); }
+        if(begins>dt*3.5) fail(what+": starts after "+std::to_string(begins)+" s"); if(c.flying() || c.body()!=end) fail(what+": does not come"); const double most=load>40 ? 24 : far ? std::max(15.5,load+10) : std::max(4.3,load+2.8); if(t>most) fail(what+": there after "+std::to_string(t)+" s");
+        if(!far) { if(load<1) quick=std::max(quick,t); if(load==8) late=std::max(late,t); } if(slow<2e-3) fail(what+": stands still on the way, "+std::to_string(slow)); if(near<3) fail(what+": too near before it is ready, "+std::to_string(near));
+        for(int k=0;k<60;++k) { c.step(w2,dt); one.see(w2,c.view(),what); } if(!c.inOverview()) fail(what+": not in the overview"); if(one.turn>6 || one.jump>.35) fail(what+": turns "+std::to_string(one.turn)+" degrees, jumps "+std::to_string(one.jump)); }
+      // At rest over a world that is put in anew nothing jumps; one that is not in the scene yet is left for at once.
+      for(const double m:{0.,2e6,4e3}) { two.bodies.resize(s.bodies.size()); const int next=twin(mars); Spot at; at.direction=genesis::planet::direction(20,30); at.distance=m; Course c; if(m>0) c.start(w2,mars,at); else c.start(w2,mars); Watch one; for(int k=0;k<60;++k) c.step(w2,dt); one.see(w2,c.view(),"anew");
+        c.become(w2,mars,next); for(int k=0;k<200;++k) { c.step(w2,dt); one.see(w2,c.view(),"anew"); } if(c.body()!=next || one.jump>.1 || one.turn>4) fail("put in anew under the eye, "+std::to_string(m)+" m: turns "+std::to_string(one.turn)+" degrees, jumps "+std::to_string(one.jump));
+        const double was=length(c.view().eye); c.lift(); for(int k=0;k<18;++k) { c.step(w2,dt); one.see(w2,c.view(),"lift"); } if(length(c.view().eye)<was+m*.02+1) fail("does not draw back at once from "+std::to_string(m)+" m"); { double before=length(c.view().eye); for(int k=0;k<360;++k) { if(k%21==0) c.lift(true); c.step(w2,dt); one.see(w2,c.view(),"lift"); if(k%60==59) { const double now=length(c.view().eye); if(now<before*1.02) fail("stands still while the next world is looked for, from "+std::to_string(m)+" m"); before=now; } } }
+        c.fly(w2,saturn); for(int k=0;k<1500 && c.flying();++k) { c.step(w2,dt); one.see(w2,c.view(),"lift"); } if(c.body()!=saturn || c.flying() || one.jump>.35) fail("drawn back: does not go on, "+std::to_string(one.jump)); }
+      // From low over a world to another: the disc of the next one is in sight soon, and no height or tilt keeps the camera where it is.
+      for(const double m:{1e3,1e4,1e5,3e6,8e6}) for(const double tilt:{0.,.9}) { Course c; Spot at; at.direction=genesis::planet::direction(20,30); at.distance=m; at.tilt=tilt; c.start(w,earth,at); for(int k=0;k<5;++k) c.step(w,dt); Watch one; const std::string what="up from "+std::to_string(int(m))+" m, tilt "+std::to_string(tilt); one.see(w,c.view(),what);
+        const Vec eye=c.view().eye; c.fly(w,mars); double t=0, disc=0; for(int k=0;k<6;++k) c.step(w,dt); if(length(c.view().eye-eye)<m*1e-3) fail(what+": does not start at once"); one=Watch{}; t=.1; const double R=s.bodies[std::size_t(mars)].radius;
+        while(c.flying() && t<20) { t+=dt; c.step(w,dt); one.see(w,c.view(),what); if(disc==0 && 2*std::asin(std::min(1.,R/length(c.view().from(w,mars))))>20*genesis::planet::kPi/180) disc=t; } lifts=std::max(lifts,disc); if(c.flying() || t>5) fail(what+": there after "+std::to_string(t)+" s"); if(one.turn>6 || one.jump>.35) fail(what+": turns "+std::to_string(one.turn)+" degrees, jumps "+std::to_string(one.jump)); }
+      std::printf("from the ground of one world the next is a disc of 20 degrees after %.1f s\n",lifts);
+      std::printf("worlds that load: there after %.1f s when ready at .7 s, after %.1f s when ready at 8 s\n",quick,late); }
+    // A star that grows old (World::setLives): it shrinks before a camera that stands, then the camera comes up to what is left, smoothly.
+    { Space old=s; Test w3(old); w3.date=w.date; Course c; c.start(w3,0); for(int k=0;k<5;++k) c.step(w3,dt); auto& R=old.bodies[0].radius; const double R0=R, far=length(c.view().eye);
+      if(!c.still()) fail("a star before the camera is not in the overview"); for(int k=0;k<120;++k) { R=R0*std::pow(.01,(k+1)/120.); c.step(w3,dt); } for(int k=0;k<60;++k) c.step(w3,dt);
+      if(std::fabs(length(c.view().eye)/far-1)>.25) fail("a star that shrinks takes the camera along: "+std::to_string(length(c.view().eye)/far)); if(c.still()) fail("held twice");
+      c.fly(w3,0); Watch one; double t=0; while(!c.inOverview() && t<12) { t+=dt; c.step(w3,dt); one.see(w3,c.view(),"to what is left of a star"); } for(int k=0;k<90;++k) c.step(w3,dt);
+      if(t>8 || one.jump>.35 || std::fabs(length(c.view().eye)/far/.01-1)>.05) fail("to what is left of a star: "+std::to_string(t)+" s, jumps "+std::to_string(one.jump)+", stands at "+std::to_string(length(c.view().eye)/far)); }
+    { Space old=s; Test w3(old); w3.date=w.date; Course c; auto& R=old.bodies[0].radius; const double R0=R; Spot at; at.direction=genesis::planet::direction(20,30); at.distance=R0*.5; c.start(w3,0,at); for(int k=0;k<5;++k) c.step(w3,dt);
+      for(int k=0;k<100;++k) { const double was=R; R=R0*std::pow(300,(k+1)/100.); c.grown(w3,R/was); c.step(w3,dt); const double x=length(c.view().eye)/R; if(x<1.4 || x>1.6) { fail("a star that grows comes over the camera: "+std::to_string(x)); break; } } }
     // To a train or an airliner near the eye: low and short, never through the ground, and it is in the picture at the end.
     for(const double high:{300.,2500.,60e3,260e3}) for(const double off:{0.,.01,.05}) { Rails r{s}; r.date=w.date; r.train=iss; r.planet=earth; Course c; Spot at; at.direction=genesis::planet::direction(48.9+off,2.36-off); at.distance=high; at.tilt=.5; at.heading=1;
       const std::string what="to a train from "+std::to_string(int(high))+" m, "+std::to_string(off)+" degrees"; const double R=s.bodies[std::size_t(earth)].radius; c.start(r,earth,at); for(int k=0;k<5;++k) c.step(r,dt); c.fly(r,iss); Watch one; double top=0, low=1e30, t=0;
