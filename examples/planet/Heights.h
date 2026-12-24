@@ -217,6 +217,7 @@ public:
             if (look(z.a,s,o.height,finer,one) && (z.a==z.b || look(z.b,s,other,wide,two))) {
                 if (z.b!=z.a) { o.height+=(other-o.height)*z.mix; finer+=(wide-finer)*z.mix; one.east+=(two.east-one.east)*z.mix; one.north+=(two.north-one.north)*z.mix; }
                 if (s.lat<=84) { o.east=one.east; o.north=one.north; }
+                if (o.height<2) o.mud=silt(z.a,s);
                 if (built_ && !drafts && step<90) if (double w=town(built_(d))*smooth(.2,2,o.height)*std::clamp((90-step)/45,0.,1.); w>0) {
                     Slope flat{}; double h=0, coarse=0; if (look(kTown,s,h,coarse,flat,true)) { w*=smooth(1,3,h); o.height+=(h-o.height)*w; o.east+=(flat.east-o.east)*w; o.north+=(flat.north-o.north)*w; }
                 }
@@ -263,6 +264,7 @@ private:
     struct Mark { Vec at; double add, reach; };
     struct Piece {
         std::vector<float> raw, height;              // as downloaded; as it should be, empty until asked for
+        std::vector<std::uint8_t> mud;               // how thick the water of rivers and creeks is with silt, 0..255; empty: no such water
         double step=30;
         bool rock=false, arctic=false, mixed=false, shore=false;   // coarse sea floor, ArcticDEM, others beside it, a floor measured finely
         bool rough=false;                            // worked out before the line of its shore had come: to be done again
@@ -543,6 +545,10 @@ private:
                 if (mapped && code==0) {
                     const std::size_t at=std::size_t(j*256+i); const double far=-reach, sea=line.sea.empty() ? far : line.sea[at], inland=line.inland.empty() ? far : line.inland[at];
                     double deep=0; if (sea>0 && !floorAt(x,y,deep)) return false;
+                    if (!line.inland.empty()) {          // a river carries its silt some way out to sea
+                        const double thick=(line.muddy.empty() ? line.inland : line.muddy)[at], share=sea>0 ? smooth(-reach,0,thick) : smooth(-12,0,thick);
+                        if (share>0) { if (p.mud.empty()) p.mud.assign(65536,0); p.mud[at]=std::uint8_t(std::lround(share*255)); }
+                    }
                     v=float(ashore(v,sea,inland,deep,reach,p.shore)); continue;
                 }
                 if (lat<-60) v=std::min(v,-10.f);
@@ -605,6 +611,15 @@ private:
         return recent;
     }
     // Height at one zoom and the logarithm of the distance between the measurements.
+    /// Silt in the water at a place, 0..1, out of a tile that look() has just found.
+    double silt(int z,const Spot& s) const {
+        const int side=256<<z; const double u=s.x*side-.5, v=s.y*side-.5; const int i=int(std::floor(u)), j=int(std::floor(v)); double o=0;
+        for (int k=0;k<4;++k) {
+            const int x=((i+(k&1))%side+side)%side, y=std::clamp(j+(k>>1),0,side-1); const auto p=all.find(key(z,x>>8,y>>8));
+            if (p!=all.end() && !p->second.mud.empty()) o+=p->second.mud[std::size_t((y&255)*256+(x&255))]/255.*((k&1) ? u-i : 1-u+i)*((k>>1) ? v-j : 1-v+j);
+        }
+        return o;
+    }
     bool look(int z,const Spot& s,double& h,double& finer,Slope& slope,bool flat=false) const {
         const int side=256<<z;
         const double u=s.x*side-.5, v=s.y*side-.5;

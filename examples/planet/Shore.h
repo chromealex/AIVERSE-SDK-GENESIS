@@ -17,7 +17,7 @@ public:
     /// Metres from the line as far as it is known: a tile of the map overlaps its neighbours by 1/64 of its side.
     static double reach(double lat) { return std::min(240.,270*std::cos(lat*3.14159265358979/180)); }
     /// What a pixel of the heights is: metres to the line, sea positive, no more than `reach`; the same for rivers, lagoons and docks.
-    struct Mask { std::vector<float> sea, inland; };       // empty: none of it
+    struct Mask { std::vector<float> sea, inland, muddy; };       // empty: none of it; muddy: `inland` without lagoons, where they lie beside it
 
     explicit Shore(std::span<const std::uint8_t> tile) {
         static constexpr std::array<std::string_view,2> names{"class","subtype"};
@@ -26,7 +26,7 @@ public:
             const auto word=[&](int i) { return a[std::size_t(i)].kind==town::detail::Value::Text ? a[std::size_t(i)].text : std::string_view(); };
             const auto name=word(0), kind=word(1);
             if (kind=="ocean") sea.push_back(s.lines);
-            else if (kind=="river" || kind=="canal" || kind=="water" || name=="lagoon" || name=="dock") { if (name!="moat") inland.push_back(s.lines); }
+            else if (kind=="river" || kind=="canal" || kind=="water" || name=="lagoon" || name=="dock") { if (name!="moat") (name=="lagoon" ? lagoons : inland).push_back(s.lines); }
         });
     }
     /// For the 256 x 256 heights of a tile inside this one; `metres` a pixel.
@@ -37,12 +37,14 @@ public:
             if (std::any_of(part.begin(),part.end(),[](float v) { return v>.001f; })) o=distance(part,edge,side,metres,reach);
             return o;
         };
-        m.sea=lay(sea); m.inland=lay(inland); return m;
+        m.sea=lay(sea);
+        if (lagoons.empty()) m.inland=lay(inland); else { Water all=inland; all.insert(all.end(),lagoons.begin(),lagoons.end()); m.inland=lay(all); m.muddy=lay(inland); if (m.muddy.empty()) m.muddy.assign(65536,float(-reach)); }
+        return m;
     }
 
 private:
     using Water=std::vector<std::vector<town::Ring>>;
-    Water sea, inland;
+    Water sea, inland, lagoons;
 
     // The share of every pixel under water: exact along a row, four rows a pixel.
     static std::vector<float> cover(const Water& all,int d,int x,int y,int edge,int side) {
