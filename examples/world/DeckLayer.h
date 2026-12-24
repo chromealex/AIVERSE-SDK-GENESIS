@@ -22,7 +22,7 @@ public:
     bool ready(gfx::Device& dev) { return room_.ready(dev); }
     bool broken() const { return room_.broken(); }
     const std::string& error() const { return error_.empty() ? room_.error() : error_; }
-    static bool whole(const deck::Way& w) { return w.on() && w.eye().x>=0; }
+    static bool whole(const deck::Way& w) { return w.on() && w.eye().x>=0 && !w.gate(); }
     /// Where the camera is in the rooms; another way to look at them than walking there is from outside through the opening.
     struct Place {
         Vec eye; deck::Way::Turn axes; int hall=0; double from=0, middle=79000, rush=0;
@@ -69,6 +69,8 @@ vec2 plates(vec2 q,vec2 size,float px,int seed){ vec2 k=q/size, c=floor(k), f=(k
   if(l>.5){ vec2 s=size*vec2(.25,.5), k2=q/s, c2=floor(k2), g=(k2-c2)*s; g=min(g,s-g); seam=max(seam,mark(min(g.x,g.y),.012,px)*.7); l=.5+.5*dLuck(int(c2.x),int(c2.y),seed+7); } return vec2((l-.5)*(1.-smoothstep(.2,.8,px/size.y)),seam); }
 struct Look { vec3 color, shine; float gloss; vec2 bend; float sheen, sharp; };     // shine: light of lamps set into the wall; bend: slope of what is fixed to it; sheen, sharp: how it gives a lamp back
 void dress(inout Look m,vec2 q,vec2 size,float px,int seed,float much){ vec4 f=fixture(q,size,px,seed); m.bend+=f.xy*much; m.color*=(1.-f.z*.8*much)*(1.+f.w*much); }
+void crest(inout Look m,vec2 z,float r,float px){ float d=length(z)/r, e=px/r; if(d>1.06) return; float t=atan(z.y,z.x)*.95492966, s=abs(every(t,1.))*d*1.0471976, on=mark(abs(d-.93),.055,e); on=max(on,mark(abs(d-.30),.10,e)); on=max(on,mark(s-.085*(1.2-d),.02,e)*step(.3,d)*step(d,.72)); on=max(on,mark(abs(d-.72),.035,e)*step(.18,s));
+  m.bend*=.15; m.color=mix(vec3(.10,.105,.115),vec3(.60,.61,.63),on)*(1.+.25*worn(z,px,39)); m.sheen=.2; m.shine=vec3(0.); }
 vec2 flat_(vec3 p,vec3 n){ vec3 a=abs(n); return a.x>a.y&&a.x>a.z?p.zy:a.y>a.z?p.xz:p.xy; }
 Look lookAt(vec3 p,vec3 n,float px){
   Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.05; m.sharp=22.; vec3 a=abs(n); vec2 q=flat_(p,n); bool floor_=n.y>.8, wall=a.y<.6;
@@ -111,8 +113,10 @@ Look lookAt(vec3 p,vec3 n,float px){
     float lane=max(mark(abs(abs(p.z)-16.),.13,px),mark(max(abs(p.z)-.14,abs(every(p.x,5.))-1.4),.03,px))*step(3.,p.x)*step(p.x,p.y<-.1?0.:101.), lift=max(abs(p.x-58.)-13.,abs(p.z)-13.); float hem=mark(abs(lift-.6),.32,px);
     if(lift>0.&&lift<1.2) lane=0.; m.color=mix(m.color,vec3(.42,.43,.42),lane*.8); m.color=mix(m.color,mix(vec3(.03),vec3(.62,.44,.06),step(.5,fract((p.x+p.z)*.5))),hem); if(lift<0.) m.color*=1.9; m.shine=COOL*mark(abs(lift+.22),.05,px)*1.5; return m; }
   if(n.y<-.8&&p.y>25.) { m.shine=COOL*mark(max(abs(e8)-.42,abs(every(p.z,9.33))-3.6),.05,px)*3.2; m.color*=.6; return m; }
+  if((n.x<-.7&&p.x>108.)||(n.x>.7&&p.x<2.2)){ vec2 z=p.x<2.2?vec2(abs(p.z)-36.,p.y-12.):vec2(abs(p.z)-9.5,p.y-8.6); crest(m,z,p.x<2.2?3.4:2.3,px); }      // the sign of the Empire: beside the opening and beside the door, nowhere else
   if(p.x<2.2&&n.x>.7){ float f=max(max(abs(p.z)-30.,p.y-22.),-p.y); m.shine=vec3(.45,.72,1.)*mark(abs(f-.7),.16,px)*3.; return m; }
-  if(p.x>102.&&p.x<108.7&&p.y>12.&&n.x<-.5){ float w=max(abs(p.y-16.)-1.55,abs(p.z)-15.2), c=abs(every(p.z,2.3)); if(w<0.){ m.color=vec3(.03); m.gloss=.5; m.shine=vec3(.80,.90,1.)*(.55+.35*dLuck(int(floor(p.z/2.3)),3,9))*(1.-mark(c,.09,px))*(.7+.3*smoothstep(14.4,17.4,p.y)); } return m; }
+  if(p.x>102.&&p.x<108.7&&p.y>12.&&n.x<-.5){ float w=max(abs(p.y-16.)-1.55,abs(p.z)-15.2), c=abs(every(p.z,2.3)); if(w<0.){ float bar=mark(c,.09,px), i=floor(p.z/2.3+.5); m.bend=vec2(0.); m.sheen=.35; m.sharp=160.; m.color=mix(vec3(.004,.005,.006),vec3(.05),bar); m.gloss=mix(1.25,.1,bar);      // black glass: the hangar in it, and a trace of the desks behind
+      vec2 g=vec2(p.z*3.1,(p.y-14.9)*5.); float h=dLuck(int(floor(g.x)),int(floor(g.y)),9); g=abs(fract(g)-.5); m.shine=(1.-bar)*(vec3(.010,.013,.017)*(1.-smoothstep(14.5,17.2,p.y))*(.5+dLuck(int(i),3,9))+(h>.9?vec3(.10,.03,.02):vec3(.05,.07,.10))*step(.80,h)*step(p.y,15.5)*step(14.9,p.y)*mark(max(g.x,g.y)*.3,.05,px)*.5); } return m; }
   if(a.z>.6&&ez<1.6){ float g=max(abs(e8)-.20,min(abs(p.y-5.2)-2.5,abs(p.y-16.5)-3.4)); m.shine=COOL*mark(g,.05,px)*2.4; float b=max(abs(abs(e8)-1.7)-.7,abs(p.y-2.2)-.9); m.color*=1.-.45*mark(b,.05,px)*step(.4,dLuck(int(floor(p.x/8.+.5)),p.z>0.?1:0,14)); }
   if(a.x>.6&&p.x>108.&&abs(p.z)>5.){ float g=max(abs(every(p.z-7.,7.))-.20,abs(p.y-5.2)-2.5); m.shine=COOL*mark(g,.05,px)*2.4; }
   if(abs(p.x-58.)<41.&&ez>5.5&&ez<13.5&&p.y<4.6&&p.y>.02+gNear){ float h=dLuck(int(floor(p.x/7.)),p.z>0.?1:0,6); m.color=mix(h>.7?vec3(.20,.12,.07):h>.35?vec3(.20,.215,.23):vec3(.10,.11,.13),m.color,.2)*(1.+k2.x*.4)*(1.-.5*k2.y); }
@@ -132,29 +136,23 @@ vec3 lightAt(vec3 p,vec3 n,bool s){
   { float x=every(p.x,8.), z=41.-abs(p.z), y=p.y-clamp(p.y,2.7,7.7); vec3 v=vec3(-x,-y,z*sign(p.z)); float d2=dot(v,v); L+=COOL*.85*a*max(.3+.7*dot(n,v/sqrt(max(d2,.01))),0.)/(1.+d2*.55); }        // the long lamps in the walls
   if(dSun.w>.5){ float c=dot(n,dSun.xyz), t=-p.x/dSun.x; vec3 g=p+dSun.xyz*t; float in_=smoothstep(-.12,.12,min(min(g.y,22.-g.y),30.-abs(g.z))); if(c>0.&&in_>0.) L+=vec3(3.3,3.05,2.7)*c*in_*(s?shade(q+n*.2,dSun.xyz,t,26.):1.); }
   return L; }
-// Out of the opening: the walls of the great trench, 700 m above and below, and the sky between them.
-vec3 beyond(vec3 p,vec3 d){
-  float t=(d.y>0.?700.-p.y:-700.-p.y)/(abs(d.y)<1e-4?1e-4:d.y); vec3 q=p+d*t; float h=-q.x;
-  if(h>0.&&h<1000.&&t>0.){ vec2 c=vec2(q.z/140.,h/200.), i=floor(c), f=(c-i)*vec2(140.,200.); float a=dLuck(int(i.x),int(i.y),51), px=t*dSize.x*2.; vec2 k=plates(vec2(q.z,h),vec2(90.,60.),px,53); vec3 L=vec3(.13)*(1.+k.x)*(1.-.5*k.y)*(dSun.w>.5&&dSun.y*d.y<0.?max(abs(dSun.y),0.)*3.*step(h,1000.):.0);
-    return L+(a>.5?WARM:COOL)*mark(length(f-vec2(20.+90.*a,60.+90.*fract(a*17.))),2.5,px)*step(.35,a)*.8; }
-  vec3 s=d*220.; vec3 i=floor(s); float l=dLuck(int(i.x),int(i.y),int(i.z)); return l>.9955?vec3(.75)*smoothstep(.45,.1,length(s-i-.5))*fract(l*911.):vec3(0.); }
 void main(){
   vec2 c=(vUv*2.-1.-uLens.zw)*uLens.xy; vec3 d=normalize(uX.xyz*c.x+uY.xyz*c.y-uZ.xyz), e=dEye.xyz; float t0=.02, cover=dSize.w, jit=dots(gl_FragCoord.xy+dPlan.w*5.588);
   if(dPlan.x<.5&&e.x<0.){ if(d.x<1e-4) discard; t0=-e.x/d.x; vec3 q=e+d*t0; float px=t0*dSize.x, in_=min(min(q.y,22.-q.y),30.-abs(q.z)); cover*=smoothstep(-px,px,in_); if(cover<=0.) discard; }
   float far=dPlan.x>1.5?2100.:1500., out_=dPlan.x<.5&&d.x<0.?-e.x/d.x:1e9; if(e.x<0.) out_=1e9; vec3 L=vec3(0.); float t=walk(e,d,t0,min(far+t0,out_),STEPS);
-  if(out_<far&&(t>=out_-.02||t>1e8)) { L=beyond(e+d*out_,d); t=out_; }
+  bool away_=out_<far&&(t>=out_-.02||t>1e8); if(away_) t=out_;      // through the opening: the scene outside stands there already
   else if(t<1e8){
     vec3 p=e+d*t; float px=t*dSize.x; gNear=px; for(int i=0;i<12;i++){ float r=deck(p); p+=d*max(r,0.); if(r<px*.06) break; }     // along a wall seen edge on the last hand's breadth is metres long
      vec3 n=facing(p,max(.002,px*.7)); if(dot(n,d)>0.) n=normalize(n-d*(dot(n,d)+.02)); if(n.y>.995) n=vec3(0.,1.,0.); float cs=max(-dot(n,d),.05), foot=px/mix(1.,cs,.6); Look m=lookAt(p,n,foot); bool lost=deck(p)>.08+t*.004; if(lost) n=vec3(0.,1.,0.);
     vec3 n1=n; if(dot(m.bend,m.bend)>0.){ vec3 T=dPlan.x>1.5?normalize(vec3(-p.z,0.,p.x)+1e-4):p.x>193.&&p.x<259.&&abs(n.y)<.6?normalize(vec3(-p.z,0.,p.x-230.)):abs(n.x)>abs(n.y)&&abs(n.x)>abs(n.z)?vec3(0.,0.,1.):vec3(1.,0.,0.), B=abs(n.y)>.6?vec3(0.,0.,1.):vec3(0.,1.,0.); n1=normalize(n-T*m.bend.x-B*m.bend.y); }
     L=lost?vec3(.33)*lightAt(p,n,false):m.color*lightAt(p,n1,true)+m.shine; if(!lost&&m.sheen>0.){ vec3 h=normalize(gTo-d); L+=gLit*m.sheen*pow(max(dot(n1,h),0.),m.sharp)*(m.sharp+8.)*.03*max(dot(n,gTo),0.); }
     // A polished floor gives the lamps back.
-    float fr=m.gloss*(.045+.955*pow(1.-cs,5.)); if(fr>.012&&!lost){ vec3 r=reflect(d,n); float t2=glance(p+n*.01,r,220.); vec3 R=vec3(0.); if(t2<1e8){ vec3 q=p+r*t2; if(deck(q)>.05+t2*.01) R=lightAt(q,n,false)*.33; else if(!(dPlan.x<.5&&q.x<0.)){ vec3 n2=facing(q,.02+t2*dSize.x); Look k=lookAt(q,n2,(t+t2*2.2)*dSize.x*1.6+t2*.006); R=k.color*lightAt(q,n2,false)+k.shine; } } L=L*(1.-fr)+R*fr*1.15; } }
+    float fr=min(m.gloss*(.045+.955*pow(1.-cs,5.)),1.); if(fr>.012&&!lost){ vec3 r=reflect(d,n); float t2=glance(p+n*.01,r,220.); vec3 R=vec3(0.); if(t2<1e8){ vec3 q=p+r*t2; if(deck(q)>.05+t2*.01) R=lightAt(q,n,false)*.33; else if(!(dPlan.x<.5&&q.x<0.)){ vec3 n2=facing(q,.02+t2*dSize.x); Look k=lookAt(q,n2,(t+t2*2.2)*dSize.x*1.6+t2*.006); R=k.color*lightAt(q,n2,false)+k.shine; } } L=L*(1.-fr)+R*fr*1.15; } }
   // A thin haze: how far one sees tells how large it is.
-  float reach=dPlan.x>1.5?4200.:dPlan.x>.5||e.x>250.?420.:900., mist=1.-exp(-(t<1e8?t-t0:far)/reach); vec3 glow=dPlan.x>1.5?CORE*.07:dPlan.x>.5||e.x>250.?COOL*.10:e.x>193.?COOL*.03:COOL*.10; if(t<out_-.03) L=mix(L,glow,mist);
+  float reach=dPlan.x>1.5?4200.:dPlan.x>.5||e.x>250.?420.:900., mist=1.-exp(-(t<1e8?t-t0:far)/reach); vec3 glow=dPlan.x>1.5?CORE*.07:dPlan.x>.5||e.x>250.?COOL*.10:e.x>193.?COOL*.03:COOL*.10; if(!away_) L=mix(L,glow,mist);
   if(dPlan.x>1.5){ float b=dot(-e,d), m=length(e+d*max(b,0.)); L+=CORE*.55*exp(-max(m-150.,0.)/60.)*step(0.,b)*smoothstep(-20.,40.,t-b+150.)*.45; }
   if(dPlan.x<.5&&dSun.w>.5&&e.x<110.){ float s=0., far_=min(t<1e8?t:1e9,t0+130.); for(int i=0;i<10;i++){ vec3 q=e+d*(t0+(far_-t0)*(float(i)+jit)*.1); float u=-q.x/dSun.x; vec3 g=q+dSun.xyz*u; if(q.x>0.&&u>0.) s+=smoothstep(-.6,.6,min(min(g.y,22.-g.y),30.-abs(g.z))); } L+=vec3(1.,.95,.86)*s*.1*(far_-t0)*.0011; }
-  L/=1.+.28*max(L.r,max(L.g,L.b)); L+=(jit-.5)*.0012; o=vec4(rtsEncodeScene(max(L,vec3(0.))),1.)*cover; }
+  L/=1.+.28*max(L.r,max(L.g,L.b)); if(!away_) L+=(jit-.5)*.0012; o=vec4(rtsEncodeScene(max(L,vec3(0.))),away_?0.:1.)*cover; }
 )";
 };
 } // namespace genesis::world

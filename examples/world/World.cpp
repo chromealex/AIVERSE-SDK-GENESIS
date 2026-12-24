@@ -214,6 +214,9 @@ class World {
             return of.craft->touch(c->body,c->id,{dot(p.x,at),dot(p.y,at),dot(p.z,at)},{dot(p.x,to),dot(p.y,to),dot(p.z,to)});
         }
         double stone(int i, Vec eye, Vec d, double far) const override { double t=-1; if (!of.craftAt(i)) for (const auto& l:of.layers) if (const double q=l->solidHit(i,eye,d,t>0 ? t : far);q>0) t=q; return t; }
+        double room(int i, Vec at) const override { return of.station && i==of.station->body() ? std::max(of.station->gap(at),0.) : -1; }
+        Vec away(int i, Vec at) const override { if (!of.station || i!=of.station->body()) return SpaceWorlds::away(i,at); Vec n; of.station->gap(at,&n); return n; }
+        Vec pass(int i, Vec from, Vec to) const override { return of.station && i==of.station->body() ? of.station->pass(from,to,.02) : to; }
         double height(int i, double distance, double tilt) const override { return distance*std::cos(tilt)-(of.giant ? of.giant->sunk(i,distance) : 0); }
         double reach(int i, double h, double tilt) const override { return of.giant ? of.giant->reach(i,h,tilt) : 0; }
         // Numbers from kCrafts on are craft the camera has been to: small bodies of their own. Systems of other stars come later than they.
@@ -1492,7 +1495,7 @@ public:
     }
     View deckView() {
         const Hatch h=hatch(); const Axes a=space.axes(stationOf,jd); const auto t=deck_.axes(); const Vec e=deck_.eye(); const auto own=[&](Vec v) { return h.in*v.x+h.up*v.y+h.right*v.z; };
-        const View before=course.view(); View v{}; v.body=stationOf; v.eye=a.out(own({std::min(e.x,-3.)-h.radius,e.y,e.z})); v.axes={a.out(own(t.right)),a.out(own(t.up)),a.out(own(t.back))}; v.lens[0]=before.lens[0]; v.lens[1]=before.lens[1]; return v;
+        const View before=course.view(); View v{}; v.body=stationOf; v.eye=a.out(own({e.x-h.radius,e.y,e.z})); v.axes={a.out(own(t.right)),a.out(own(t.up)),a.out(own(t.back))}; v.lens[0]=before.lens[0]; v.lens[1]=before.lens[1]; return v;
     }
     /// To the Sun in the axes of the rooms; x is above zero where it cannot shine in.
     Vec sunInRooms() const { const Hatch h=hatch(); const Vec s=planet::normalize(space.axes(stationOf,jd).in(starward(stationOf,sunOf(stationOf)))); return {dot(s,h.in),dot(s,h.up),dot(s,h.right)}; }
@@ -1820,6 +1823,8 @@ public:
         const double R=space.bodies[std::size_t(near)].radius, solid=submerged ? under(near,dir) : extra[std::size_t(near)].globe || space.bodies[std::size_t(near)].look==Body::Station || space.bodies[std::size_t(near)].look==Body::Giant || space.bodies[std::size_t(near)].look==Body::Star ? floorAt(near,dir,length(to[std::size_t(near)])) : 0;
         // The floor of another age keeps the camera off its coarse maps; the height is told from the true ball.
         altitude=length(to[std::size_t(near)])-R-(near==aged ? 0 : solid); footing=near==aged ? 0 : solid;
+        const bool indoors=deck_.on() && near==stationOf; if (indoors) altitude=std::max(-deck_.eye().x,1.);
+        else if (station && near==station->body()) altitude=std::min(altitude,station->gap(own.in(to[std::size_t(near)])));      // to the nearest block, not only to what is under the eye
         const double least=.008;
         { const int g=space.bodies[std::size_t(near)].look==Body::Giant ? near : hostOf(course.body()); const Vec v=space.axes(g,jd).in(to[std::size_t(g)]); over=altitudeOver(g,normalize(v),length(v)); }
         if (fall.on()) altitude=std::max(look.altitude,fall.metres()*.01);       // there is no ground at the horizon
@@ -1840,6 +1845,7 @@ public:
         for (const auto& l:layers) for (std::size_t i=0;i<n;++i) if (l->roams(int(i))) nearest=std::min(nearest,l->nearest(int(i),space.axes(int(i),jd).in(to[i]),jd));
         // Plants and stones at the lens. In the wind a blade sways to and fro, the unit does not: it takes a step only when it must.
         if (altitude<60 && altitude>-60) { double touch=1e300; const Vec at=own.in(to[std::size_t(near)]); for (const auto& l:layers) touch=std::min(touch,l->brush(near,at,seconds)); if (touch<brushed || touch>brushed*2.5) brushed=std::max(touch*.7,.004); nearest=std::min(nearest,brushed); } else brushed=1e300;
+        if (indoors) nearest=std::max(std::fabs(deck_.eye().x),1.);      // what is outside stands behind the opening; the room is drawn over it
         if (ours>=0) nearest=std::min(nearest,std::max(belt.away(),.1));
         const double unit=clampd(nearest*.2,.002,submerged ? .06 : 1e12)/kNear;
         if (submerged) altitude=dive.height();
@@ -2244,7 +2250,7 @@ public:
         if (era.on) std::erase_if(labels,[&](const Name& l) { return era.gone(l.body); });
         signs(look,e.body,e.at,unit,allW,allH); point(front.frame,outW,outH);
         if (era.on && !era.today) marks_.clear();
-        if (submerged || (rise_>0 && way.eye().y<=0)) labels.clear();
+        if (submerged || deck_.on() || (rise_>0 && way.eye().y<=0)) labels.clear();
         if (beacon>=0) std::erase_if(labels,[&](const Name& l) { return l.body==beacon; });      // its light comes from elsewhere
         const bool roomToo=deep && (way.on() || veil_>0);
         // Asked for once a picture: every call moves on to the next shift, and the last one is what PRISMA takes back. Bodies and layers with shifts of
@@ -2255,7 +2261,7 @@ public:
         if (bay) {
             stationOf=near; const Hatch q=hatch(); DeckLayer::Place p; if (deck_.on()) p=DeckLayer::Place::of(deck_); else {
                 const auto of=[&](Vec v) { const Vec b=own.in(v); return Vec{dot(b,q.in),dot(b,q.up),dot(b,q.right)}; }; p.eye=of(eye); p.eye.x+=q.radius; p.axes={of(e.turn.x),of(e.turn.y),of(e.turn.z)}; }
-            bay=p.eye.x<0; Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); if (bay) rooms->prepare(p,f,sunInRooms());
+            bay=p.eye.x<0 || deck_.on(); Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); if (bay) rooms->prepare(p,f,sunInRooms());
         }
         if (roomToo) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); deep->prepare(way,f,dayAtMouth(),way.on() ? -1 : veil_); }
         const bool mist=glacier && white_>0 && glacier->ready(*dev); if (mist) { Frame f=inFrame(dt,w,h); f.camera=shaken; f.camera.setPose({0,0,0},{0,0,0,1}); glacier->prepare(ice_,f,planet_smooth(white_)); }

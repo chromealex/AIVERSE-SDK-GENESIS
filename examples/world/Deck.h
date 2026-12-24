@@ -34,6 +34,13 @@ public:
     Stop goal() const { return goal_; }
     bool leaving() const { return going_ && goal_==Mouth; }
     bool out() const { return on_ && eye_.x<-70 && (leaving() || !going_); }
+    /// The opening may be in the picture: what is seen through it is the scene outside.
+    bool gate() const {
+        if (!on_ || eye_.x>202) return false;
+        if (eye_.x<8) return true;
+        const Vec to=axes().back*-1; for (double y=0;y<=kHigh;y+=kHigh/4) for (double z=-kWide;z<=kWide;z+=kWide/4) { const Vec d=Vec{0,y,z}-eye_; if (planet::dot(d,to)>.50*planet::length(d)) return true; }
+        return false;
+    }
     double middle() const { return middle_; }
     /// The last stop passed on the way in.
     Stop stop() const { return eye_.x<0 ? Mouth : eye_.x<108 ? Hangar : eye_.x<196 ? Corridor : eye_.x<middle_-kHall-60 ? Shaft : Reactor; }
