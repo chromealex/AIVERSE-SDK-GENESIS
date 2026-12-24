@@ -47,6 +47,7 @@
 #include "Stones.h"
 #include "Swarm.h"
 #include "Station.h"
+#include "Camp.h"
 #include "Surge.h"
 #include "Vents.h"
 #include "Fountains.h"
@@ -246,7 +247,7 @@ class World {
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
     Cities* cities=nullptr;
-    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Surge* surge=nullptr; Station* station=nullptr;
+    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Surge* surge=nullptr; Station* station=nullptr; Camp* camp=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
     static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
@@ -539,6 +540,10 @@ public:
             if (q.has("surge")) {      // the only planets with such waves are those of films: nothing of it is made before one of them is there
                 if (!surge) { auto l=std::make_unique<Surge>([this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (surge=l.get(); !add(std::move(l))) surge=nullptr; }
                 const auto& c=q["surge"]; SurgeSpec w; w.height=c["heightM"].toDouble(w.height); w.hours=c["hours"].toDouble(w.hours); w.ridges=int(c["ridges"].toDouble(w.ridges)); if (surge) surge->set(int(space.bodies.size())-1,b.radius,w);
+            }
+            if (q.has("camp")) {      // people live there, in one place (Camp.h)
+                if (!camp) { auto l=std::make_unique<Camp>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (camp=l.get(); !add(std::move(l))) camp=nullptr; }
+                const auto& c=q["camp"]; CampSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(); if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (camp) camp->set(int(space.bodies.size())-1,b.radius,w);
             }
             if (b.look==Body::Station) {      // nothing of it is made before there is one
                 if (!station) { auto l=std::make_unique<Station>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (station=l.get(); !add(std::move(l))) station=nullptr; }
@@ -2061,7 +2066,7 @@ public:
         ++frames; pageFrame(1); pulse.end();
     }
     /// Under water the clouds are not drawn: what is seen of the sky there is drawn by the surface itself.
-    bool open(const Layer& l) const { return !submerged || (&l!=clouds && &l!=traffic && &l!=surge); }
+    bool open(const Layer& l) const { return !submerged || (&l!=clouds && &l!=traffic && &l!=surge && &l!=camp); }
     /// A body under a pixel keeps its light and grows to a pixel.
     static Body visible(Body b, const Frame& f, double) {
         if (f.pixels<.9) { const double k=.9/f.pixels; b.radius*=k; for (auto& c:b.color) c=float(std::max(c/(k*k)*40,.002)); }
