@@ -8,8 +8,9 @@ function(genesis_build_stamp root out)
     set(watch CONFIGURE_DEPENDS)
   endif()
   file(GLOB sources ${watch} "${root}/src/*.h" "${root}/src/*.cpp")
-  # Not in the light package (tools/package): only the site uses them. The id must be the same with and without.
-  list(FILTER sources EXCLUDE REGEX "/(GenesisBuild|Pandora|FilmBeasts)\\.h$")
+  # The light package (tools/package) lacks what only the site uses, and has a stamp of its own (pack.py counts
+  # the same way): the id must be the same with and without.
+  list(FILTER sources EXCLUDE REGEX "/(GenesisPackage|Pandora|FilmBeasts)\\.h$")
   list(SORT sources)
   set(all "")
   foreach(f IN LISTS sources)

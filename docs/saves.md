@@ -97,7 +97,7 @@ save is no longer read. When the state has grown, add a new sample beside the ol
 ## Build ids
 
 `save::build()` (`src/Build.h`) is the SDK version with a hash of the sources in `src/`, for instance
-`0.1.0+3f9c1a0b7d52`. It is the same for a commit on every system. A save records it, `File::foreign()` tells
+`0.1.0+3f9c1a0b7d52`. It is the same for a commit on every system, in the whole repository and in the light SDK. A save records it, `File::foreign()` tells
 whether another build wrote the file, and `sync::Ticket` sends it, so
 `sync::accept(ticket,AIVERSE_NUMERIC_FLOAT)` refuses a peer with other sources.
 
@@ -109,7 +109,7 @@ genesis_build_stamp("${GENESIS_DIR}" "${CMAKE_CURRENT_BINARY_DIR}/genesis-build"
 include_directories("${CMAKE_CURRENT_BINARY_DIR}/genesis-build")
 ```
 
-The template game and this repository do so already. Without it the id is `0.1.0+unstamped`, and two such builds
+The template game and this repository do so already, and the zip of the [light SDK](package.md) brings its id with it. Without either the id is `0.1.0+unstamped`, and two such builds
 pass for the same. The hash does not cover your own code: add a version of your game to `Ticket::version` if your
 code changes the world.
 
