@@ -1,4 +1,5 @@
-86b245c01f9146d3ac56059ca59dc45b771fe5b6
+2b2b753dd08484cdcc16f51ffa3e41e1b7f457dd
 engine b97916d2e9f093661e36513cbc83111b4c2f52f7
-= main 86b245c0. New since 93793245: Alpha Centauri and systems within systems, Amazonia and fur, kelp and sea grass, Great Blue Hole and deeps, smooth way into the past, memory of phones (.etc files beside .webp), Miller's waves, sunset between mountains, braided river, Mist.
-Tests: full CTest 358/358 in both modes on 2d0cd267 (same src/), scene and site tests 113/113 on 8b5fb151, world and site tests 60/60 on this commit. Shaders 277 ok.
+Branch claude/project-thread-1tdkth (main be5f6115 + the edge of giants in Giant.h; not in main yet, full CTest to come). own-system/model.tgz is of the same commit.
+New since 86b245c0: Death Star with interiors, Mann (lighter glacier), Miller, Arrakis, made animals, multiple stars, Moros and Krona, phone programs.
+Tests: scene and site tests 118/118 on this commit; shaders 281 ok.
