@@ -42,7 +42,7 @@ inline void growSprings(const Shoals& bed, const Tile& tile, std::vector<std::ui
         const Vec d=bed.at(i,0,0); double a, b; const int face=faceOf(d,a,b); const double q=std::ldexp(1.,tile.level-1);
         if (face!=tile.face || std::int32_t(std::floor((a+1)*q))!=tile.x || std::int32_t(std::floor((b+1)*q))!=tile.y) continue;
         const auto place=[&](double e, double n) { const Vec p=bed.at(i,e,n); return p*(R+bed.height(p,.05)); }; const Vec mid=place(0,0), along=normalize(bed.at(i,0,1)-d);
-        std::vector<VentThing> things; for (int k=0;k<kOutlets;++k) { const Outlet o=outletOf(i,k); const Vec p=place(o.east,o.north)-mid; const bool stack=k%3==0;
+        std::vector<VentThing> things; for (int k=0;k<kOutlets;++k) { const Outlet o=outletOf(i,k); const bool stack=k%3==0; const Vec p=place(o.east,o.north)-mid-d*(stack ? .35*o.size : 0);        // its foot in the mound
             things.push_back({{float(p.x),float(p.y),float(p.z)},float(stack ? 1.1+1.7*o.size : o.size),float(k*2.4),float(std::fmod(k*.618+i*.37,1.)),stack ? VentThing::Chimney : VentThing::Seep}); }
         const VentCluster c{{mid.x,mid.y,mid.z},{float(along.x),float(along.y),float(along.z)},Volcano::None,Volcano::White,std::int32_t(things.size()),-1,0}; put(&c,sizeof c); put(things.data(),things.size()*sizeof(VentThing));
     }
