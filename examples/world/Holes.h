@@ -140,8 +140,8 @@ public:
         if (beyond && std::acos(std::clamp(-dot(out_,v)/std::max(d,1e-9),-1.,1.))<shadow()) return true;
         if (now_->gas!=HoleSpec::Thin) return false;
         // The far half of a disc is seen bent up over the hole, about as high as the disc is wide.
-        const double wide=now_->outer*.75*now_->metre; if (beyond && now_->outer<100 && length(e+v*t)<wide) return true;
-        const double s=std::fabs(v.y)>1e-9 ? -e.y/v.y : -1; return s>0 && s<1 && length(e+v*s)<wide;
+        const double wide=now_->outer*now_->metre; if (beyond && now_->outer<100 && length(e+v*t)<wide*.5) return true;
+        const double s=std::fabs(v.y)>1e-9 ? -e.y/v.y : -1; return s>0 && s<1 && length(e+v*s)<wide*.7;
     }
     int body() const { return on_ ? body_ : -1; }
     /// Half the angle of the shadow, radians; the mean all round for a hole that turns.
