@@ -1,6 +1,4 @@
 GENESIS_LANG({
-"Часы над водой":"The clock above the water",
-"Каждый удар это сутки на Земле, между ударами {t} с. Счёт тот же, что у часов на странице. Когда подходит волна, тиканье и гул громче. Мысль о таких часах из фильма, звук наш.":"Each knock is one day on Earth, with {t} s between knocks. It keeps the same time as the clocks on the page. As the wave comes, the ticking and the roar grow louder. The idea of such a clock is from the film, the sound is ours.",
 "Включить звук":"Turn sound on",
 "Выключить звук":"Turn sound off",
 "Громкость":"Volume",
