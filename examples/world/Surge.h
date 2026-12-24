@@ -40,6 +40,19 @@ public:
     double pace() const { return pace_; }
     /// Somebody flies to meet a wave: till then true seconds, or it would be gone.
     void meet(double seconds) { wait_=seconds; }
+    /// Between two crests lie 445 km and an hour, and a crest shows for some minutes of it: who comes down anywhere would see a level sea. So the wait is
+    /// left out: the clock of the waves goes on to where the next one that is high at this latitude is kFrom off, which it then comes in true seconds.
+    /// Nothing is moved that could be seen: a wave on its way here stays, and so does one that has just gone by, longer when it went over this very eye.
+    static constexpr double kLow=5000, kFrom=24000, kComes=60000, kGoes=25000, kPassed=60000;
+    bool skip(Vec up, double high, double jd) {
+        if (high>kLow || wait_>0) { passed_=false; return false; }
+        const double away=before(up,jd); if (away>0 && away<2000) passed_=true;
+        if (away>=0 ? away<kComes : -away<(passed_ ? kPassed : kGoes)) return false;
+        const double lat=std::asin(std::clamp(up.y,-1.,1.)), lon=planet::longitude(up)*planet::kPi/180, step=2*planet::kPi/spec_.ridges, t=turns(jd), m=std::floor(lon/step+t);
+        const double to=lon+(kFrom-aside(lat*radius_))/(radius_*std::max(std::cos(lat),.05)); double best=1e9, least=1e9;
+        for (int k=-1;k<spec_.ridges-1;++k) { const int id=ident(m+k); const double wait=((m+k-t)*step+Way(id).at(lat*radius_)/radius_-to)/step, cost=wait+(1-big(id,lat))*1000; if (wait>=0 && cost<least) { least=cost; best=wait; } }
+        gone_+=best*spec_.hours*3600; passed_=false; return true;
+    }
     /// Longitude of the crest nearest to a longitude at a latitude, all radians; which: its number, that stays with it all the way round.
     double crest(double longitude, double lat, double jd, int* which=nullptr) const {
         const double step=2*planet::kPi/spec_.ridges, t=turns(jd), m=std::round(longitude/step+t); double best=0, least=1e9;
@@ -195,7 +208,7 @@ private:
     }
 
     std::function<const Air*(int)> air_; bool phone_; int nx_, ny_, body_=-1; double radius_=1, jd_=0; SurgeSpec spec_; std::vector<Uniforms> shown_; std::vector<Over> over_; std::vector<std::pair<double,double>> way_; std::string error_;
-    Uniforms all_{}; bool globe_=false, laid_=false; double gone_=0, live_=0, pace_=1, wait_=0;       // seconds the waves have gone and those of the page
+    Uniforms all_{}; bool globe_=false, laid_=false; double gone_=0, live_=0, pace_=1, wait_=0; bool passed_=false;       // seconds the waves have gone and those of the page
     gfx::PipelineHandle lit_, thin_, bare_, still_, spray_, far_; std::vector<gfx::ShaderHandle> shaders_; gfx::BufferHandle points_, index_; std::uint32_t count_=0;
 
     // sX, sY, sZ: east, north, up at the eye in the scene; w: radius, metres in a scene unit, height of the eye. sAt: sine and cosine of its latitude, metres

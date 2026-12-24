@@ -4477,7 +4477,7 @@ GENESIS_LANG({
 "Горячие источники":"Hot springs",
 "Волны":"Waves",
 "до 1200 м":"up to 1200 m",
-"Примерно одна в час, большие реже":"About one an hour, the great ones less often",
+"В фильме одна в час. Внизу ожидание сокращено: следующая подходит за несколько минут":"In the film one an hour. Down here the wait is cut short: the next one comes within minutes",
 "Час здесь, в фильме":"An hour here, in the film",
 "7 лет на Земле":"7 years on Earth",
 "У нас орбита дальше, и время почти не отстаёт":"Our orbit is farther out, and time hardly lags",
