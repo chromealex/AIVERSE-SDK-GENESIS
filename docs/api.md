@@ -46,6 +46,7 @@ For a first integration read the [developer guide](guide.md); per-method details
 | `microfauna` | 1 | 1 | experimental | background swarms of every biome for particles: insects, fireflies, sea sparkle, krill ([microfauna.md](microfauna.md)) |
 | `sapience` | 1 | 1 | experimental | the late-evolution people of the planet, if any: body, tools, shelters, camp ([sapience.md](sapience.md)) |
 | `coat` | 1 | 1 | experimental | coat, colour strategy, pattern, sexual dimorphism and growth of one animal ([coat.md](coat.md)) |
+| `wildlife` | 1 | 1 | experimental | generated animals of the planet: up to thirty kinds with sizes and climates, any of them as a skinned, painted `.glb` ([wildlife.md](wildlife.md)) |
 | `ecosystem` | `genesis.ecosystem/2` | 2 | stable | an evolving ECS population with per-individual genes ([ecosystem.md](ecosystem.md)) |
 | `gait` | 1 | 1 | stable | procedural walk and idle clips for any legged rig ([gait.md](gait.md)) |
 | `morphospace` | `morphospace/1` | 1 | experimental | the snapshot the body generator reads ([morphospace.md](morphospace.md)) |

@@ -145,6 +145,8 @@ list(APPEND files AtlasId.h)
 # Biome ties, sea depths and microfauna (ROADMAP 2d).
 list(APPEND files Symbiosis.h Depths.h Microfauna.h Backdrop.h Sapience.h)
 list(APPEND files Coat.h)
+# Generated animals for games: kinds, bodies, pictures, .glb (docs/wildlife.md).
+list(APPEND files Bestiary.h Creature.h CreatureNoise.h CreatureSkin.h Arbor.h ArborSkin.h Nests.h Folk.h Waters.h SeaCreature.h Png.h GameGlb.h Wildlife.h)
 # The planet's sky for PRISMA (ROADMAP 3e light and atmosphere).
 list(APPEND files Sky.h)
 # Any planet as ground to stand on: soil, rust, regolith, basalt, ice; seas; life; suit (ROADMAP 2e).
@@ -591,6 +593,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(kit${mode} tests/Kit.cpp)
   target_link_libraries(kit${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME kit_${mode} COMMAND kit${mode})
+  # Generated animals for games (src/Wildlife.h, kit::populate, method `wildlife`).
+  add_executable(wildlife${mode} tests/Wildlife.cpp)
+  target_link_libraries(wildlife${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME wildlife_${mode} COMMAND wildlife${mode} "${CMAKE_BINARY_DIR}/wildlife-${mode}.txt")
   # Example game on the public API only (examples/game/Expedition.h).
   add_executable(game${mode} tests/Game.cpp)
   target_include_directories(game${mode} PRIVATE examples/game)

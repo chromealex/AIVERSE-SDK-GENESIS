@@ -26,6 +26,10 @@ export AIVERSE_ROOT="$PWD/aiverse"
 ./run.sh --bench                                 # frame, CPU and GPU times over 20 s of autopilot
 ```
 
+On every planet but the Earth the animals are the [generated ones](../../docs/wildlife.md) (`kit::populate`): herds,
+giants, hunters, flyers and swimmers grown from the planet's numbers, other ones for every seed.
+`PLANET_GAME_PLANS=1` brings back one animal a niche from the `world` reply.
+
 The first build compiles the engine runtime (about 7 minutes on 4 cores); after that a change in
 `Game.cpp` takes about a minute. Each copy of the template has its own build folder.
 Linux needs the X11/EGL/GLES development packages (`libx11-dev libegl-dev libgles-dev`); a headless

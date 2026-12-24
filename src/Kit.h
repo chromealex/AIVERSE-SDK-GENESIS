@@ -5,6 +5,8 @@
 //   3. kit::bakeAnimal / kit::bakePlant / kit::bakePlayer build a skinned GLB with its clips in about a second
 //      (one smooth skin in the coat this planet gives it; plants as tubes with leaf clumps), ready for
 //      render::loadModel. They touch no global state: bake the species in parallel on worker threads;
+//      kit::populate, between 2 and 3, puts the generated animals of the planet (src/Wildlife.h) in place of
+//      the five plans: herds, giants, hunters, beasts like the dinosaurs, flocks, fish. All the rest stays the same;
 //   4. kit::species + kit::config start a living::World (src/Living.h): herds, flocks, hunters,
 //      reactions to the player, LOD; kit::library maps behaviour to the GLB's clips (src/Animate.h).
 //
@@ -21,7 +23,10 @@
 #include "BodyPlan.h"
 #include "Coat.h"
 #include "Living.h"
+#include "Wildlife.h"
 #include <array>
+#include <chrono>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -47,6 +52,7 @@ struct Animal {
     // legacyId: the scheme-1 id of the same reply ("a17"), only to migrate old saves.
     std::string id, mesh, legacyId;
     std::vector<int> biomes;
+    std::shared_ptr<const wildlife::Kind> made;   // a generated kind (populate()); empty: a body from `vector`
     const char* niche() const { return bodyplan::name(plan.niche); }
 };
 
@@ -228,13 +234,110 @@ inline Found find(const Planet& p,const std::string& id) {
     return f;
 }
 
+// ------------------------------------------------------------------------- generated animals
+
+struct Population {
+    std::uint64_t seed=0;      // another seed, other animals; 0: from the planet's numbers
+    int most=14;               // kinds; each is a body to bake and to keep in memory
+    float waterM=0;            // depth of the game's water; 0: no animals of the sea
+    bool people=false;         // the people of the woods
+};
+
+// The Earth has its own animals, and generated ones would read as a claim about it.
+inline bool isEarth(const bodyplan::Environment& e) {
+    const auto near=[](I v,I want,I off) { return v>=want-off && v<=want+off; };
+    return near(e.gravity_mg,1000,20) && near(e.pressure_Pa,101325,2000) && near(e.oxygen_permille,210,5) && near(e.temperature_C,15,2) &&
+           near(e.light_permille,1000,20) && near(e.red_permille,500,20) && !e.locked;
+}
+
+// Every generated kind of the planet, whatever land it lives on (src/Wildlife.h), in the colours of its ground and leaves.
+inline std::vector<wildlife::Kind> kinds(const Planet& p,const Population& o={}) {
+    biome::Planet place;
+    place.env=p.env;
+    place.dayHours=std::max<I>(p.env.day_hours,1);
+    creature::V leaf{.06,.1,.03};
+    for (const auto& x:p.plants) if (x.layer=="ground" || x.layer=="canopy") leaf={double(x.leafColor[0]),double(x.leafColor[1]),double(x.leafColor[2])};
+    wildlife::Options w;
+    w.people=o.people; w.sea=o.waterM>0; w.waterM=o.waterM;
+    return wildlife::kinds(wildlife::input(place,o.seed,{.18,.12,.08},{.3,.24,.16},leaf),w);
+}
+
+// Puts the generated kinds that live in this climate in place of planet.animals: some of every way of life, herds
+// first. False, and nothing changes, where the model lets no land animal live. Takes about a second: call it on a
+// worker thread. The same planet and seed give the same animals. A planet with an atlas keeps it
+// (atlasAnimals), but these kinds are not in it and have no atlas id.
+inline bool populate(Planet& p,const Population& o={}) {
+    double cover=0;
+    for (const auto& x:p.plants) if (x.layer!="aquatic") cover=std::max(cover,double(x.coverPermille)/1000);
+    auto all=kinds(p,o);
+    if (std::none_of(all.begin(),all.end(),[](const auto& k) { return k.land.has_value(); })) return false;
+    // Those at home in this warmth and cover come first, then the nearest ones: no way of life is left empty.
+    const double warm=double(p.env.temperature_C);
+    const auto away=[&](const wildlife::Kind& k) {
+        return std::max({0.,k.warmFrom-warm,warm-k.warmTo})+20*std::max({0.,k.coverFrom-cover,cover-k.coverTo});
+    };
+    const auto role=[](const wildlife::Kind& k) { return k.sea ? 1000+int(k.sea->shape.form) : int(k.land->way)*10+int(k.land->kin); };
+    // Turns of the niches, out of ten places five grazers, two hunters, two flyers, one of the water.
+    using Niche=bodyplan::Niche;
+    static constexpr Niche turns[]{Niche::grazer,Niche::predator,Niche::grazer,Niche::flyer,Niche::swimmer,Niche::grazer,Niche::predator,Niche::grazer,Niche::flyer,Niche::grazer};
+    std::vector<int> had;
+    std::vector<char> taken(all.size(),0);
+    std::vector<std::size_t> chosen;
+    const std::size_t most=std::min<std::size_t>(all.size(),std::size_t(std::clamp(o.most,1,64)));
+    for (std::size_t turn=0;chosen.size()<most;++turn) {
+        int best=-1;
+        double least=0;
+        for (std::size_t i=0;i<all.size();++i) {
+            if (taken[i] || all[i].plan.niche!=turns[turn%std::size(turns)]) continue;
+            const double cost=away(all[i])+15.*double(std::count(had.begin(),had.end(),role(all[i])));
+            if (best<0 || cost<least) { best=int(i); least=cost; }
+        }
+        if (best<0) continue;
+        taken[std::size_t(best)]=1;
+        had.push_back(role(all[std::size_t(best)]));
+        chosen.push_back(std::size_t(best));
+    }
+    std::sort(chosen.begin(),chosen.end());
+    p.animals.clear();
+    for (const auto i:chosen) {
+        Animal a;
+        a.made=std::make_shared<const wildlife::Kind>(std::move(all[i]));
+        const auto& k=*a.made;
+        a.plan=k.plan;
+        a.description=k.description;
+        a.behavior=behavior::derive(a.plan,p.env);
+        if (a.plan.niche==Niche::flyer || a.plan.niche==Niche::swimmer) {   // as fast as its wings and tail beat
+            a.behavior.cruiseMmS=std::max<I>(wildlife::detail::mm(k.speed),20);
+            a.behavior.sprintMmS=a.behavior.cruiseMmS*(k.land && k.land->genome.plan==creature::Plan::floater ? 3 : 5)/2;
+            if (k.heightM>0) a.behavior.heightMm=wildlife::detail::mm(k.heightM);
+        }
+        p.animals.push_back(std::move(a));
+    }
+    return true;
+}
+
 // ------------------------------------------------------------------------------- living world
 
 // One living::Species per entry of planet.animals (same index). densityPermille 1000 = default game density.
+// Generated kinds share the ground of their way of life, by the size of their herds and the weight of a body.
 inline std::vector<living::Species> species(const Planet& p,I densityPermille=1000) {
     std::vector<living::Species> out;
-    for (const auto& a:p.animals)
-        out.push_back(living::species(a.plan,a.behavior,densityPermille,p.env.gravity_mg,p.env.locked ? 0 : 1000));
+    const I season=p.env.locked ? 0 : 1000;
+    std::array<I,5> weights{};
+    const auto weight=[](const wildlife::Kind& k) {
+        return I(std::lround(k.share*100))*(k.least+k.most)*1000/std::max<I>(living::massRoot4(k.plan.massMg),200);
+    };
+    for (const auto& a:p.animals) if (a.made) weights[std::size_t(a.plan.niche)]+=weight(*a.made);
+    static constexpr I perKm2[]{1500,90,500,400,1200};      // of all kinds of a niche: grazer, predator, flyer, crawler, swimmer
+    for (const auto& a:p.animals) {
+        out.push_back(living::species(a.plan,a.behavior,densityPermille,p.env.gravity_mg,season));
+        if (!a.made || !out.back().present) continue;
+        auto& s=out.back();
+        const auto niche=std::size_t(a.plan.niche);
+        s.perKm2=std::clamp<I>(std::max<I>(perKm2[niche]*weight(*a.made)/std::max<I>(weights[niche],1),2)*densityPermille/1000,0,20000);
+        s.groupMin=a.made->least; s.groupMax=a.made->most;
+        s.social=social::derive(a.plan,a.behavior,season,s.yearDays,s.perKm2*2000/std::max<I>(s.groupMin+s.groupMax,1));
+    }
     return out;
 }
 
@@ -309,6 +412,7 @@ struct Look {
     bool face=true;          // mouth and blendshapes: Fear, Threat and Curious also move the face
     bool fur=false;          // hair shells and feather cards on top (MorphFur.h): about 10x the triangles, for close-ups
     coat::Individual who{};  // sex, age and genes of the coat
+    int texture=512;         // side of a generated kind's pictures; the rest of the look is for the five plans
 };
 
 // An animal's body with every clip its behaviour picks from (gait ladder, swim and flight
@@ -317,7 +421,18 @@ struct Look {
 // or on a worker thread. A plan the blended mesher cannot finish falls back to the loft
 // (src/MorphLoft.h, parts as overlapping tubes), a face or coat it cannot carry is left out;
 // throws std::runtime_error when nothing can build it.
+// A generated kind (populate()) comes from src/Wildlife.h in half a second, with a Run, moods and three coarser
+// copies; it has no face shapes, and `seed` changes nothing in it.
 inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed,const Look& look) {
+    if (a.made) {
+        const auto start=std::chrono::steady_clock::now();
+        auto made=wildlife::body(*a.made,look.texture);
+        Body b;
+        b.glb=std::move(made.glb); b.clips=std::move(made.clips); b.gaits=std::move(made.gaits);
+        b.speed=float(made.speed); b.hip=float(made.hip); b.faces=made.faces; b.gravityG=std::max(p.gravity(),.05f);
+        b.ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+        return b;
+    }
     scene::bake::Options o;
     o.seed=seed;
     o.gravity=std::max(p.gravity(),.05f);

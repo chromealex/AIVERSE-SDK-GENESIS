@@ -10,7 +10,8 @@
 // PLANET_GAME_BENCH=seconds measures frame times on the living planet, prints them and quits (run.sh --bench),
 // AIVERSE_SCREENSHOT / AIVERSE_EXIT_AFTER_FRAMES as for any AIVERSE app.
 //
-// Everything GENESIS-specific is in src/Kit.h: kit::read (reply -> plans), kit::bakeAnimal / bakePlant /
+// Everything GENESIS-specific is in src/Kit.h: kit::read (reply -> plans), kit::populate (the generated animals of the
+// planet instead of one a niche; PLANET_GAME_PLANS=1 keeps the five plans), kit::bakeAnimal / bakePlant /
 // bakePlayer (plan -> GLB with clips, on worker threads here), kit::species + kit::config (living::World), kit::Animator (behaviour -> clip).
 // Assumptions: rolling ground with a lake from a sine field (replace with your terrain: the living world
 // only needs a height function and a sea level); plants are static, trees and bushes scattered by layer cover, ground
@@ -60,6 +61,11 @@ std::string withSeed(std::string request,int seed) {
     return request+",\"seed\":"+std::to_string(seed)+",\"schema\":"+std::to_string(kit::kSchema)+"}";
 }
 
+// Seed 7, the first one, is the planet as its numbers have it; every other seed has other animals.
+std::uint64_t wildSeed(const kit::Planet& p,std::uint64_t seed) {
+    return seed==7 ? 0 : genesis::wildlife::seedOf(p.env)^(seed*0x9e3779b97f4a7c15ull);
+}
+
 // Ground: gentle hills around a lake at the origin. The living world reads the same function.
 float height(float x,float z) {
     const float r=std::sqrt(x*x+z*z);
@@ -98,10 +104,13 @@ struct Body {            // one baked species or plant layer on the GPU
 // A planet's bodies, baked on worker threads while the window keeps drawing.
 struct Baking {
     kit::Planet planet;
+    std::future<kit::Planet> living;      // the planet with its generated animals; the bodies start when it is here
+    bool ready() const { return !living.valid() || living.wait_for(std::chrono::seconds(0))==std::future_status::ready; }
     std::vector<std::future<kit::Body>> animals, plants;
     std::future<kit::Body> player;
     std::size_t total() const { return animals.size()+plants.size()+1; }
     std::size_t done() const {
+        if (!player.valid()) return 0;
         const auto ready=[](const std::future<kit::Body>& f) { return f.wait_for(std::chrono::seconds(0))==std::future_status::ready; };
         std::size_t n=ready(player);
         for (const auto* list:{&animals,&plants}) for (const auto& f:*list) n+=ready(f);
@@ -228,13 +237,28 @@ struct App {
         std::string why;
         Baking b;
         if (!kit::read(reply,b.planet,&why)) { status=why; waiting=false; return; }
+        // The Earth keeps the animals of its plans. The lake is some three metres deep.
+        const char* plans=std::getenv("PLANET_GAME_PLANS");
+        if (!b.planet.animals.empty() && !kit::isEarth(b.planet.env) && !(plans && std::string(plans)=="1"))
+            b.living=std::async(std::launch::async,[p=b.planet,seed=std::uint64_t(seed)] {
+                kit::Planet out=p;
+                kit::Population some;
+                some.seed=wildSeed(p,seed);
+                some.waterM=3;
+                kit::populate(out,some);
+                return out;
+            });
+        baking=std::move(b);
+    }
+    void bakeBodies() {
+        auto& b=*baking;
+        if (b.living.valid()) b.planet=b.living.get();
         const auto seed32=std::uint32_t(seed);
         for (const auto& a:b.planet.animals)
             b.animals.push_back(std::async(std::launch::async,[a,p=b.planet,seed32] { return kit::bakeAnimal(a,p,seed32); }));
         for (const auto& pl:b.planet.plants)
             b.plants.push_back(std::async(std::launch::async,[pl,seed32] { return kit::bakePlant(pl,seed32,false); }));
         b.player=std::async(std::launch::async,[p=b.planet] { return kit::bakePlayer(p); });
-        baking=std::move(b);
     }
 
     // Baked bodies -> the GPU, plants on the ground, a living world.
@@ -270,8 +294,9 @@ struct App {
         std::printf("planet_game: %s (%s), %zu animals, %zu plant layers\n",planet.name.c_str(),planet.status.c_str(),
                     planet.animals.size(),planet.plants.size());
         // A real planet's reply carries its atlas: these are the atlas tree's species (id, mesh form).
+        for (const auto& a:planet.animals) if (a.made) std::printf("  %s: %s\n",a.niche(),a.description.c_str());
         if (planet.atlas)
-            for (const auto& a:planet.animals) std::printf("  atlas %s: %s, mesh %s\n",a.id.c_str(),a.niche(),a.mesh.c_str());
+            for (const auto& a:planet.animals) if (!a.made) std::printf("  atlas %s: %s, mesh %s\n",a.id.c_str(),a.niche(),a.mesh.c_str());
         std::fflush(stdout);
     }
 
@@ -605,7 +630,8 @@ struct App {
         if (!pending.empty()) { bake(pending); pending.clear(); }
         ++frames;
         const bool capture=!renderer.asyncPipelineCompiles();
-        if (baking && (capture || baking->done()==baking->total())) build();   // a capture waits: frame N is the same everywhere
+        if (baking && !baking->player.valid() && (capture || baking->ready())) bakeBodies();
+        if (baking && baking->player.valid() && (capture || baking->done()==baking->total())) build();   // a capture waits: frame N is the same everywhere
         if (covered) { warm(); dt=std::min(dt,1./30); }   // the world lives behind the loading screen: herds walk in
         clock+=dt;
         update(float(dt));
