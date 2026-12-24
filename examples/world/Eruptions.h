@@ -35,8 +35,6 @@ public:
     void instant(bool on) { instant_=on; }              // everything at once, for stills
     /// The place whose card is open: what is shown only as it was, is there while it is.
     void choose(std::string_view id) { chosen_=-1; for (std::size_t i=0;i<std::size(planet::kEarthFires);++i) if (planet::kEarthFires[i].id==id) chosen_=int(i); }
-    /// Another planet took the number of this one.
-    void forget(int body) { if (body!=earth_) hosts_.erase(body); if (mapOf_.first==body) mapOf_={-1,-1}; if (of_==body) at_=-1; }
     const std::string& error() const { return error_; }
     /// What the layer shows whole now, -1: nothing.
     int shown() const { return on_ ? at_ : -1; }
@@ -79,11 +77,11 @@ public:
         if (f.body!=body_) { if (f.altitude>f.radius*12 || !land_(f.body)) return; body_=f.body; at_=-1; fresh_=true; }
         on_=smoky_=false; if (!ok_) return; if (f.altitude<3e5) part_=planet::fires::near(f.eye); else if (const auto h=hosts_.find(body_); h!=hosts_.end()) part_=h->second.part;
         const auto host=hosts_.find(body_); if (host==hosts_.end() || host->second.fires.empty()) return; const auto& all=host->second.fires; radius_=f.radius;
-        int best=-1; double close=kFar; for (std::size_t i=0;i<all.size();++i) { if (all[i].past && int(i)!=chosen_) continue; if (const double r=planet::length(planet::direction(all[i].lat,all[i].lon)*f.radius-f.eye); r<close) { close=r; best=int(i); } }
+        int best=-1; double close=kFar; for (std::size_t i=0;i<all.size();++i) { if (all[i].past && int(i)!=chosen_) continue; if (const double r=planet::length(planet::direction(all[i].lat,all[i].lon)*(f.radius+std::max(all[i].level,0.f))-f.eye); r<close) { close=r; best=int(i); } }
         if (best!=at_ || of_!=body_) { at_=best; of_=body_; fresh_=true; } if (at_<0) return;
         const auto& q=all[std::size_t(at_)]; const auto s=planet::fires::seat(q); double level=q.level; if (level<=planet::kAsk) { level=height_(body_,s.up); if (std::isnan(level)) return; level+=.4; }
         // The mouth of the flow stands on the triangles that are drawn.
-        double vent=height_(body_,planet::normalize(s.up+s.east*(q.east/f.radius)+s.north*(q.north/f.radius))); vent=std::isnan(vent) ? 0 : vent-level; const Vec to=f.eye-s.up*(f.radius+level); const Lens l=Lens::of(f);
+        double vent=height_(body_,planet::normalize(s.up+s.east*(q.east/f.radius)+s.north*(q.north/f.radius))); vent=std::isnan(vent) ? 0 : vent-level; const Vec to=f.eye-s.up*(f.radius+level); close=planet::length(to); const Lens l=Lens::of(f);
         const auto turned=[&](Vec v, double w) { const auto k=f.toSceneAxis(v); return float4{k.x,k.y,k.z,float(w)}; }; const auto part=[](double v) { return float(v-512*std::floor(v/512)); }; auto& u=u_;
         std::copy(l.wide,l.wide+4,u.lens); std::copy(l.clip,l.clip+4,u.clip); u.x=turned(l.x,0); u.y=turned(l.y,0); u.z=turned(l.z,0); const double e=planet::dot(to,s.east), n=planet::dot(to,s.north), t=std::fmod(f.seconds,3600.), a=q.seed%628*.01, own=q.lake>0 ? q.lake*.42 : 0;
         u.east=turned(s.east,q.lake); u.north=turned(s.north,q.mouth); u.up=turned(s.up,f.radius+level); u.eye={float(e),float(n),float(planet::dot(to,s.up)),float(t)}; u.fine={part(e),part(n),float(2*l.wide[1]/f.height),phone_ ? 1.f : 0.f};
@@ -92,7 +90,8 @@ public:
         away_=close; on_=true; lava_.ready(dev);
         const Air* air=air_(body_); if (q.plume<=0 || !air || !air->sheets || close>kSmokeFar) { fresh_=true; return; }
         if (!noise_.step(dev,instant_ ? 1<<20 : 6) || !march_.ready(dev) || !place_.ready(dev) || !tape_.ready()) return;
-        SmokeBlock v{}; v.at={u.eye.x-u.more.x*.5f,u.eye.y-u.more.y*.5f,u.eye.z,float(t)}; v.east=pack(s.east,q.wide); v.north=pack(s.north,q.plume); v.up=pack(s.up,5+q.plume*.004); v.sun=pack(planet::normalize(f.toBodyAxis(f.sun)),.38+.3*(q.seed%7)/7.); v.eye=pack(f.eye,q.ash); v.heat={q.lake>0 ? q.lake : 6.f,q.fountain,q.beat,u.burn.w};
+        SmokeBlock v{}; const float lee=q.fountain*.25f; v.at={u.eye.x-u.more.x*.5f-lee,u.eye.y-u.more.y*.5f-lee*.45f,u.eye.z,float(t)};      // down the wind of the fountain, which it would hide
+        v.east=pack(s.east,q.wide); v.north=pack(s.north,q.plume); v.up=pack(s.up,5+q.plume*.004); v.sun=pack(planet::normalize(f.toBodyAxis(f.sun)),.38+.3*(q.seed%7)/7.); v.eye=pack(f.eye,q.ash); v.heat={q.lake>0 ? q.lake : 6.f,q.fountain,q.beat,u.burn.w};
         VolumePass::Shot shot; shot.lens=l; shot.move=fresh_ ? Vec{} : f.eye-was_; shot.reset=fresh_; const double small=phone_ ? 3 : 2; shot.width=std::max(2,int(f.width/small)); shot.height=std::max(2,int(f.height/small)); shot.steps=phone_ ? 30 : 64;
         for (int i=instant_ ? 12 : 1;i>0;--i) { smoky_=march_.draw(dev,noise_,shot,[&] { dev.setTexture(1,f.groundDepth); dev.setTexture(2,tape_.texture()); air->bind(dev,3); dev.setUniforms(1,&v,sizeof v); }); shot.move={}; shot.reset=false; }
         was_=f.eye; fresh_=false;
@@ -111,7 +110,7 @@ public:
             place_.use(dev); dev.setTexture(0,march_.color()); dev.setTexture(1,march_.far()); dev.setTexture(2,f.groundDepth); air->bind(dev,3); dev.setUniforms(0,&v,sizeof v); dev.draw(3);
         }
     }
-    double ready() const override { return at_>=0 && !on_ ? .9 : 1; }
+    int host() const override { return body_; }
     void rest(gfx::Device& dev, int body) override { if (mapOf_.first==body) { drop(dev,map_); mapOf_={-1,-1}; } if (body_==body) { body_=-1; at_=-1; on_=smoky_=false; } }
     void shutdown(gfx::Device& dev) override {
         noise_.shutdown(dev); tape_.shutdown(dev); march_.shutdown(dev); place_.shutdown(dev); lava_.shutdown(dev); drop(dev,map_); mapOf_={-1,-1}; for (auto* p:{&clots_,&glow_}) { if (p->valid()) dev.destroyPipeline(*p); *p={}; } for (auto s:shaders_) dev.destroyShader(s); shaders_.clear(); ok_=on_=smoky_=false;
@@ -197,7 +196,8 @@ void main(){ vec3 d=lensRay(vUv), n, A, T; float along=lensAlong(d), g=meets(d,n
     if(R>0.){ vec3 l=fEast.xyz*(-p.x)+fNorth.xyz*(-p.y)-fUp.xyz*z; float s2=dot(l,l)+R*R*.4, in_=smoothstep(fNorth.w*1.35,fNorth.w*.9,length(p))*smoothstep(fBurn.y+15.,fBurn.y-25.,z); l=normalize(l); E1+=vec3(1.,.27,.05)*.85*R*R/s2*max(dot(n,l)+.12,0.)*max(-dot(l,fUp.xyz)+.25,0.)*in_; }
     float H=fBurn.x*burst; if(H>1.){ vec3 l=fEast.xyz*(fMore.x-p.x)+fNorth.xyz*(fMore.y-p.y)+fUp.xyz*(H*.45-z); float s2=dot(l,l), out_=smoothstep(fNorth.w*.8,fNorth.w*1.3,length(p)), seen_=mix(1.,R>0.?clamp((H-fBurn.y)/H,0.,1.)+.10:1.,out_); E1+=vec3(1.,.30,.06)*1.3*H*H*.5/(s2+H*H*.08)*max(dot(n,normalize(l))*.9+.1,0.)*seen_; }
     if(fVent.w>0.){ vec3 l=fEast.xyz*(fVent.x-p.x)+fNorth.xyz*(fVent.y-p.y)+fUp.xyz*(fVent.z+fVent.w*.6-z); E1+=vec3(1.,.30,.06)*1.2*fVent.w*fVent.w/(dot(l,l)+fVent.w*fVent.w*.2)*max(dot(n,normalize(l))*.9+.1,0.); }
-    vec3 rock=clamp(texture(tex2,vUv).rgb,0.,.6); f+=vec4(E1*rock*(1.-f.a),0.); c+=f*(1.-c.a); if(hit>1e29) hit=g; }
+    vec3 rock=clamp(texture(tex2,vUv).rgb,0.,.6); f+=vec4(E1*2.5*rock*(1.-f.a),0.);      // an eye used to the dark sees more of it than the scene's exposure gives
+    c+=f*(1.-c.a); if(hit>1e29) hit=g; }
   c*=fMore.w; if(c.a<.002&&max(c.r,c.g)<.0006) discard; airThrough(d,hit,A,T); gl_FragDepth=lensDepth(hit*(1.-4e-3)-.01,along); o=vec4(rtsEncodeScene(c.rgb*T+A*c.a),c.a); }
 )";
 

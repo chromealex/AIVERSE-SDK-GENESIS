@@ -32,14 +32,13 @@ struct Fire {
 inline constexpr float kAsk=-1e9f;
 struct EarthFire { std::string_view id; Fire fire; };
 inline constexpr EarthFire kEarthFires[]{
-    // Episodes of fountains since 23 December 2024, 58 by December 2026; the north vent of Halemaumau; 138 m in episode 53.
-    {"kilauea",{19.4059,-155.2866,kAsk,0,420,140,0,1500,.12f,26,0,0,0,1500,11,0}},
+    // Episodes of fountains since 23 December 2024, 58 by December 2026, 138 m high in episode 53. The heights of the crater are older than its fall of 2018.
+    {"kilauea",{19.4048,-155.2900,kAsk,0,420,138,0,1500,.12f,15,0,0,0,900,11,0}},
     {"etna",{37.7466,14.9995,kAsk,0,90,95,7,1300,.75f,28,170,-60,12,3300,12,0}},
     {"stromboli",{38.7927,15.2122,kAsk,0,45,120,19,330,.45f,12,-60,60,9,900,13,0}},
-    {"nyiragongo",{-1.5214,29.2496,kAsk,105,600,9,0,1100,.05f,60,0,0,0,0,14,0}},
-    {"masaya",{11.9845,-86.1687,kAsk,14,120,3,0,650,.03f,12,0,0,0,0,15,0}},
-    {"erebus",{-77.5270,167.1650,kAsk,17,120,2,0,420,.03f,14,0,0,0,0,16,0}},
-    {"erta-ale",{13.6033,40.6632,kAsk,30,75,5,0,260,.02f,16,0,0,0,0,17,1}},
+    {"nyiragongo",{-1.5214,29.2496,kAsk,125,550,9,0,1100,.05f,34,0,0,0,0,14,0}},
+    {"masaya",{11.9842,-86.1680,kAsk,12.5f,210,3,0,650,.03f,6,0,0,0,0,15,0}},
+    {"erta-ale",{13.6033,40.6632,kAsk,30,75,5,0,260,.02f,7,0,0,0,0,17,1}},
 };
 
 /// What lies on the ground round a volcano, looked at from above: kSide x kSide points of four bytes, rows from south to north.
@@ -79,14 +78,16 @@ inline void pour(const Surface& ground, Fire f, std::vector<std::uint8_t>& out) 
         const int vent=std::clamp(int((f.north-m.y+m.half)/cell),2,S-3)*S+std::clamp(int((f.east-m.x+m.half)/cell),2,S-3);
         static constexpr int dx[8]{1,-1,0,0,1,1,-1,-1}, dy[8]{0,0,1,-1,1,-1,1,-1}; constexpr int kWays=700; std::vector<int> been(N,-1); std::vector<float> passes(N,0.f); std::uint32_t r=f.seed*2654435761u+3;
         for (int w=0;w<kWays;++w) {
-            const float reach=f.runs*(w ? .35f+.65f*std::sqrt(float(dice(r))/65535.f) : 1.f), shake=w ? float(cell)*(.10f+.55f*float(w)/kWays) : 0; int c=vent; float gone=0; const std::uint32_t own=f.seed+std::uint32_t(w)*977u;
+            const float reach=f.runs*(w ? .35f+.65f*std::sqrt(float(dice(r))/65535.f) : 1.f), shake=w ? float(cell)*(.10f+.55f*float(w)/kWays) : 0; int c=vent; float gone=0; const float turn=float(dice(r))/65535.f*6.2832f, lx=std::cos(turn)*float(cell)*.05f, ly=std::sin(turn)*float(cell)*.05f;      // on level ground each goes its own way
+                const std::uint32_t own=f.seed+std::uint32_t(w)*977u;
             while (gone<reach) {
                 const int x=c%S, y=c/S; if (x<2 || y<2 || x>S-3 || y>S-3) break; been[std::size_t(c)]=w; passes[std::size_t(c)]+=1; far[std::size_t(c)]+=gone/f.runs; weight[std::size_t(c)]+=1; if (!w) core[std::size_t(c)]=1;
-                int to=-1; float best=-1e30f; for (int n=0;n<8;++n) { const int q=c+dy[n]*S+dx[n]; if (been[std::size_t(q)]==w) continue; std::uint32_t z=own^std::uint32_t(q)*0x9E3779B1u; z^=z>>15; z*=0x85EBCA77u; z^=z>>13; const float drop=(h[std::size_t(c)]-h[std::size_t(q)]+shake*(float(z&0xffff)/32768.f-1.f))/(n<4 ? 1.f : 1.41421f); if (drop>best) { best=drop; to=q; } }
-                if (to<0) break; const float l=std::hypot(float(to%S-x),float(to/S-y)); wx[std::size_t(c)]+=float(to%S-x)/l; wy[std::size_t(c)]+=float(to/S-y)/l; gone+=float(cell)*(std::abs(to-c)==1 || std::abs(to-c)==S ? 1.f : 1.41421f); c=to;
+                int to=-1; float best=-1e30f; for (int n=0;n<8;++n) { const int q=c+dy[n]*S+dx[n]; if (been[std::size_t(q)]==w) continue; std::uint32_t z=own^std::uint32_t(q)*0x9E3779B1u; z^=z>>15; z*=0x85EBCA77u; z^=z>>13; const float drop=(h[std::size_t(c)]-h[std::size_t(q)]+shake*(float(z&0xffff)/32768.f-1.f)+lx*float(dx[n])+ly*float(dy[n]))/(n<4 ? 1.f : 1.41421f); if (drop>best) { best=drop; to=q; } }
+                if (to<0 || h[std::size_t(to)]>h[std::size_t(c)]+shake+std::max(float(cell)*.12f,3.f)) break; const float l=std::hypot(float(to%S-x),float(to/S-y)); wx[std::size_t(c)]+=float(to%S-x)/l; wy[std::size_t(c)]+=float(to/S-y)/l; gone+=float(cell)*(std::abs(to-c)==1 || std::abs(to-c)==S ? 1.f : 1.41421f); c=to;
             }
         }
         for (int k=0;k<N;++k) { const auto i=std::size_t(k); const float part=passes[i]/kWays; lies[i]=std::min(1.f,part*60); core[i]=std::max(std::min(1.f,1.5f*std::sqrt(part)),core[i]*.8f); }
+        for (int j=-1;j<2;++j) for (int i=-1;i<2;++i) lies[std::size_t(vent+j*S+i)]=1;      // a pool round the vent
     }
     const auto blur=[&](std::vector<float>& v, int r, int times) { std::vector<float> o(N); for (int t=0;t<times;++t) for (int pass=0;pass<2;++pass) { const int step=pass ? S : 1; for (int b=0;b<S;++b) { const int from=pass ? b : b*S; float sum=0; const auto get=[&](int i) { return v[std::size_t(from+std::clamp(i,0,S-1)*step)]; }; for (int i=-r;i<=r;++i) sum+=get(i); for (int i=0;i<S;++i) { o[std::size_t(from+i*step)]=sum/float(2*r+1); sum+=get(i+r+1)-get(i-r); } } v.swap(o); } };
     const auto byte=[](float v) { return std::uint8_t(std::clamp(v,0.f,1.f)*255+.5f); };

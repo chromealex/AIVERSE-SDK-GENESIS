@@ -171,6 +171,8 @@ public:
         }
         return out;
     }
+    /// What comes out of the depths, mW/m2 (Heat.h).
+    double heat() const { return ground_.planet().heat; }
     const Vista* burns(std::uint32_t square) const { const auto m=1u<<level_; if (square>=6*m*m) return nullptr; const auto* v=cell(int(square/(m*m)),int(square/m%m),int(square%m)); return v && v->fire.awake ? v : nullptr; }
     /// The point of view of a place, over the ground as it is, high enough to see what it looks at.
     Vista::Eye seat(const Vista& v) const {

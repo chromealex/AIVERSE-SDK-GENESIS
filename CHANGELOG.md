@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer and site: [volcanoes at work on land](docs/volcanoes.md#действующие-вулканы-суши) (`examples/world/Eruptions.h`, `examples/planet/Heat.h`, `Fires.h`): lakes of lava under a crust, fountains, flows that cool from yellow to black, smoke, glow by night, seen from orbit too. On invented planets the heat of the depths decides who erupts, and the page says why. On the Earth: Kīlauea, Etna, Stromboli, Nyiragongo, Masaya, and Erta Ale as it was before 2017. Lone volcanoes have a ragged rim, fallen walls and no folds that meet in one point. Test `planet_fires`.
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
 - World viewer: table mountains and the rims of canyons on invented planets are no longer cut along a ruler: beds lean, edges are notched, gullies run back into the walls, pieces have come down to a lower bed, and of some only a stump is left (`examples/planet/Vistas.h`). On worlds with several suns the lit ground throws its light into the shade, so shadows keep their detail, and the picture is sharper (`Suns.h`, `Finish.h`).
 - World viewer: low beaches run into the sea without a step. The folds drawn between the measurements could cut the bed up to two metres down right at the water's edge (Paphos): a jagged rim instead of surf. Test `planet_ground`.

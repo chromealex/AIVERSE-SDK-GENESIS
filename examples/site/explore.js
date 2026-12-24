@@ -424,10 +424,14 @@ const VISTAS={towers:["Каменный лес","Башни известняка
   stripes:["Цветные холмы","Слои глины и песка разного цвета смяло в складки и размыло. На Земле это холмы Чжанъе."],
   braids:["Река в рукавах","Река принесла больше камней, чем может унести: она бросает их в долине и расходится между ними на десятки рукавов. Такие реки есть на Аляске."],
   gate:["Закат между горами","Здесь звезда садится точно в проём между хребтами. Размер её диска следует из звезды и расстояния до неё."]};
+// A lone volcano is at work, asleep or dead by the heat of the depths (examples/planet/Heat.h); the title says which, the text why.
+const volcano=v=>v.heat==null?VISTAS.cone:[...v.fire?["Действующий вулкан","Планета ещё горячая: из недр идёт {x} мВт тепла на квадратный метр, у Земли 87. Поэтому вулкан извергается. Сама лава нарисована, она следует из этого расчёта."]:
+  v.heat>40?["Спящий вулкан","Из недр планеты идёт {x} мВт тепла на квадратный метр, у Земли 87. Другие вулканы здесь извергаются, этот пока молчит."]:
+  ["Потухший вулкан","Планета остыла: из недр идёт всего {x} мВт тепла на квадратный метр, у Земли 87. Кратер обвалился, от лавы остались старые потоки."]].map(t=>T(t,{x:T.num(v.heat,v.heat<10?1:0)}));
 async function wonders(w){      // four at most where creatures live: those come first, and the ball stays in sight
-  const first=v=>v.kind==='gate'||v.kind==='braids';
+  const first=v=>v.kind==='gate'||v.kind==='braids'||!!v.fire;
   if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set(),list=await scene.view.vistas(w.id,24);if(!list.length){w.wonders=false;return;}
-  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living||w.set==='films'?4:9).map(({kind,lat,lon,distance,tilt,heading,sun})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:10})}}));
+  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living||w.set==='films'?4:9).flatMap(v=>{const {kind,lat,lon,distance,tilt,heading,sun}=v,[title,text]=kind==='cone'?volcano(v):VISTAS[kind];return [{title,text,lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:v.fire?17:10})}},...v.lake?[{title:"Озеро лавы",text:"Плиты тёмной корки плавают по расплаву, расходятся светящимися трещинами и тонут у стен.",lat:v.lake[0],lon:v.lake[1],fair:'clear',go:{lat:v.lake[0],lon:v.lake[1],distance:v.lake[2]*2,tilt:50,heading,hour:17}}]:[]];});
   if(ground(now)===w){const p=$('#story'),told=p?p.textContent:'';places(w);if(told)say(told);if(landed===w)pins(w);}
 }
 function places(w){

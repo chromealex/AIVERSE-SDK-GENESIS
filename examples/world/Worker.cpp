@@ -1,6 +1,7 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "Archon.h"
 #include "FaunaPlace.h"
+#include "../planet/Fires.h"
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
 #include "../planet/Iceberg.h"
@@ -63,6 +64,7 @@ constexpr Grow kGrow[]{
     {"vents",world::growVentTile},
     {"inside",world::growTape},
     {"smokes",world::growTape},
+    {"eruptions",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t==world::kGasTape) world::growGas(out); else planet::growFires(s,t,out); }},
     {"plumes",world::growTape},
     {"floes",world::Keels::grow},
     {"bergs",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { planet::growBerg(t,out); }},
@@ -275,6 +277,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
     words="["; if (const auto* v=planet::vistasOf(bodies[std::size_t(body)].get())) for (const auto* p:v->finest(count)) {
         const auto q=v->pose(*p); char row[320]; std::snprintf(row,sizeof row,"%s{\"kind\":\"%s\",\"tall\":%.0f,\"water\":%d,\"lat\":%.6f,\"lon\":%.6f,\"distance\":%.1f,\"tilt\":%.2f,\"heading\":%.2f}",
             words.size()>1 ? "," : "",planet::Vista::kNames[p->kind],p->tall,p->pool.a>0 && !p->frozen,q.lat,q.lon,q.distance,q.tilt,q.heading); words+=row;
+        if (p->kind==planet::Vista::Cone) { std::snprintf(row,sizeof row,",\"fire\":%d,\"heat\":%.1f",p->fire.awake,v->heat()); words.insert(words.size()-1,row);
+            if (p->fire.awake) { std::snprintf(row,sizeof row,",\"lake\":[%.6f,%.6f,%.0f]",planet::latitude(p->at),planet::longitude(p->at),p->fire.mouth); words.insert(words.size()-1,row); } }
         if (double lat, lon;v->dusk(*p,lat,lon)) { std::snprintf(row,sizeof row,",\"sun\":[%.4f,%.4f]",lat,lon); words.insert(words.size()-1,row); }
     }
     words+="]"; return words.c_str();
