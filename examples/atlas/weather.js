@@ -29,6 +29,7 @@ function say(w){
   const parts=[T(name)];if(w.mmH>=.1&&w.fall>.03)parts.push(T('{x} мм/ч',{x:T.num(w.mmH,w.mmH<10?1:0)}));parts.push(T('ветер {x} м/с',{x:T.num(wind)}));return parts.join(', ');
 }
 const CSS=`.skies{position:absolute;z-index:5;left:var(--edge,20px);bottom:86px;width:56px;height:56px;margin:0 70px;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s}
+.lamp:not(.skies,.ready)~.skies{margin:0}
 .skies.ready{opacity:1;visibility:visible;transition:opacity .35s}
 .skies button{font:inherit;padding:0;border:0;cursor:pointer;display:grid;place-items:center}
 .skies>button{--glass-r:28px;width:56px;height:56px}.skies svg{width:32px;height:32px;display:block}.skies.chosen>button{box-shadow:0 0 0 2px var(--star,#ffe9a3),0 6px 20px #0005}
