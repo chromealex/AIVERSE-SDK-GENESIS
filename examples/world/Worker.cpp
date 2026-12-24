@@ -161,7 +161,7 @@ EMSCRIPTEN_KEEPALIVE const char* world_kinds(const char* json, int length, const
 }
 /// One of them whole. `which` of the parts: 0 the .glb without pictures, 1 to 3 its pictures, size x size x 4 bytes: colour, normals, roughness. 0: there is none.
 EMSCRIPTEN_KEEPALIVE made::Whole* world_creature(const char* json, int length, int kind, int size) {
-    made::List l; if (!made::read(planet::Json({json,std::size_t(length)}),l.in)) return nullptr; l.kinds=made::B::make(l.in); return kind>=0 && kind<int(l.kinds.size()) ? new made::Whole(made::whole(l,kind,size)) : nullptr;
+    made::List l; if (!made::read(planet::Json({json,std::size_t(length)}),l.in)) return nullptr; l.kinds=made::kinds(l.in); return kind>=0 && kind<int(l.kinds.size()) ? new made::Whole(made::whole(l,kind,size)) : nullptr;
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_creature_part(const made::Whole* o, int which) { return which==0 ? reinterpret_cast<const std::uint8_t*>(o->glb.data()) : which==1 ? o->skin.colour.data() : which==2 ? o->skin.normal.data() : o->skin.orm.data(); }
 EMSCRIPTEN_KEEPALIVE int world_creature_size(const made::Whole* o, int which) { return int(which==0 ? o->glb.size() : o->skin.colour.size()); }
