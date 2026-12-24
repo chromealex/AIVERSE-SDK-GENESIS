@@ -140,7 +140,8 @@ public:
         if (deep) *deep=b; return best;
     }
 private:
-    static double under(double q, double deep, double step) { const double room=.45+std::min(step,3.)*1.05; return -(deep+.25)*ramp(room+.35,room-.05,q); }
+    /// `wide`: how many of its steps the ground keeps off the wall that hides its edge. The way across a square of the net is 1.41 of them.
+    static double under(double q, double deep, double step, double wide=1.05) { const double room=.45+std::min(step,3.)*wide; return -(deep+.25)*ramp(room+.35,room-.05,q); }
     /// The way the machine came: from its tail to the south-east, then in a long bend to the dunes. Metres off its middle line; along: metres behind the tail.
     static double trail(double x, double y, double& along) {
         const double a=sites::kCrawler[2]*sites::kPi180, dx=x-sites::kCrawler[0], dy=y-sites::kCrawler[1]; along=-(dx*std::cos(a)+dy*std::sin(a)); const double side=dy*std::cos(a)-dx*std::sin(a);
@@ -173,7 +174,7 @@ private:
             const double fresh=ramp(1900,300,along)*ramp(3,1,step)*(.7+.3*wave(x,y,31,434)), in=ramp(.25,-.15,t); o.track=fresh*in; o.h+=fresh*(-.10*in+.07*ramp(.7,.2,t)*ramp(-.1,.2,t)); if (step<.16) o.h+=.045*fresh*in*ramp(.2,.6,std::fabs(std::sin(along*kPi/.62)))*ramp(.16,.06,step); } }
         double tx, ty; if (plan(town_,d,tx,ty)) if (const double t=std::hypot(tx,ty); t<kTownFade) {
             o.x=tx; o.y=ty; o.town=ramp(kTownFade,kTownPad,t); const double busy=ramp(3,-1,sites::street(tx,ty)); o.h=mix(o.h,town_.level+.05*fine(tx,ty,14,441,step)+.012*fine(tx,ty,1.7,442,step)-.06*busy,o.town);
-            if (step<10) for (const auto& b:sites::kBays) if (const double e=std::hypot(tx-b.x,ty-b.y)-b.r; e<6) { const double z=under(e,b.deep+.1,step); if (z<0) { o.h=town_.level+z; o.dug=1; } }
+            if (step<10) for (const auto& b:sites::kBays) if (const double e=std::hypot(tx-b.x,ty-b.y)-b.r; e<7) { const double z=under(e,b.deep+.1,step,1.55); if (z<0) { o.h=town_.level+z; o.dug=1; } }
             // What wheels and feet have worn: ruts that keep their way along a street, a hard dark middle, soft pale sand at its edges.
             const double e=sites::street(tx,ty); double worn=ramp(1,-2.4,e); if (step<1.2 && e<1) for (int i=0;i<3;++i) { const double way=e+1.5+1.25*i+.45*wave(tx,ty,23+7*i,443+i)+.12*fine(tx,ty,3.1,447,step), in=ramp(.24,.06,std::fabs(way))*ramp(1.2,.4,step)*(.55+.45*wave(tx,ty,17,450+i)); o.h-=o.town*.055*in; worn=std::max(worn,.6*worn+.75*in); }
             o.track=worn;
