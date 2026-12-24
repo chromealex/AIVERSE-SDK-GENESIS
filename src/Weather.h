@@ -428,13 +428,13 @@ public:
     // Snapshot fields (src/Snapshot.h): what changes while the weather runs; the climate, config,
     // seed and the catastrophe weights come from the constructor.
     template<class A> void io(A& a) {
-        a(yearStart_); a(offset_); a(ms_); a(moisture_); a(drought_); a(flood_);
+        a("yearStart",yearStart_); a("offset",offset_); a("ms",ms_); a("moisture",moisture_); a("drought",drought_); a("flood",flood_);
         auto& n=now_;
-        a(n.sky); a(n.cloud); a(n.rainMmDay); a(n.rainPermille); a(n.windMmS); a(n.windTenths); a(n.temperatureMilliC);
-        a(n.strikesPerMin); a(n.visibilityM); a(n.lightPermille); a(n.moistureMm); a(n.dryness); a(n.drought); a(n.floodMm); a(n.month);
+        a("nowSky",n.sky); a("nowCloud",n.cloud); a("nowRainMmDay",n.rainMmDay); a("nowRainPermille",n.rainPermille); a("nowWindMmS",n.windMmS); a("nowWindTenths",n.windTenths); a("nowTemperatureMilliC",n.temperatureMilliC);
+        a("nowStrikesPerMin",n.strikesPerMin); a("nowVisibilityM",n.visibilityM); a("nowLightPermille",n.lightPermille); a("nowMoistureMm",n.moistureMm); a("nowDryness",n.dryness); a("nowDrought",n.drought); a("nowFloodMm",n.floodMm); a("nowMonth",n.month);
         auto& c=n.catastrophe;
-        a(c.active); a(c.kind); a(c.index); a(c.startMs); a(c.lengthMs); a(c.strengthPermille); a(c.ventXMm); a(c.ventZMm);
-        a(n.dustTauMilli); a(n.diurnalMilliC); a(n.frostPermille); a(n.frostCarbonDioxide);
+        a("catastropheActive",c.active); a("catastropheKind",c.kind); a("catastropheIndex",c.index); a("catastropheStartMs",c.startMs); a("catastropheLengthMs",c.lengthMs); a("catastropheStrengthPermille",c.strengthPermille); a("catastropheVentXMm",c.ventXMm); a("catastropheVentZMm",c.ventZMm);
+        a("nowDustTauMilli",n.dustTauMilli); a("nowDiurnalMilliC",n.diurnalMilliC); a("nowFrostPermille",n.frostPermille); a("nowFrostCarbonDioxide",n.frostCarbonDioxide);
     }
 
 private:
