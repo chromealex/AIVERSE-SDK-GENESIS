@@ -20,6 +20,15 @@ int main() {
     check(near(R::fallSpeed(earth,0),6.6,.08),"rain of the Earth",R::fallSpeed(earth,0)); check(R::fallSpeed(titan,0)<2 && R::fallSpeed(titan,0)>.8,"rain of Titan",R::fallSpeed(titan,0)); check(R::fallSpeed(venus,0)<1.5,"drizzle of Venus",R::fallSpeed(venus,0));
     check(near(R::rate(earth,1),40,.01) && near(R::rate(earth,.3),2.83,.03) && R::rate(earth,0)==0,"millimetres an hour",R::rate(earth,.3));
     check(near(R::fallSpeed(earth,1),1.1,.02),"a flake",R::fallSpeed(earth,1));
+    // The acid of Venus: thick in its layer, thinner under it, gone below 31 km and at the ground; what one sees through it is measured.
+    const auto& v=venus.showers; check(v.virga() && near(3.912/v.loss(49500),1200,.02),"sight in the clouds of Venus",3.912/v.loss(49500)); const auto past=[&](const Clime& c, Wish w, double high) { auto q=R::at(c,w,-9,0,464,0,0); shower(c,w,high,q); return q; };
+    check(past(venus,Wish::Real,48000).fall>.4 && past(venus,Wish::Real,40000).fall>.03 && past(venus,Wish::Real,40000).fall<past(venus,Wish::Real,46000).fall,"acid under its clouds",past(venus,Wish::Real,40000).fall);
+    check(past(venus,Wish::Real,31000).fall==0 && past(venus,Wish::Real,0).fall==0 && past(venus,Wish::Real,70000).fall==0 && v.loss(2)==0,"none at the ground"); check(past(venus,Wish::Real,48000).speed<.05,"drops that small hang in the air",past(venus,Wish::Real,48000).speed);
+    // Others bring theirs along: ammonia that reaches the ground, water that does not, water that does and so falls from the clouds one sees, and none at all.
+    Showers own; own.of=Showers::Ammonia; own.baseM=3000; own.topM=9000; own.dropMm=2; const auto cold=Clime::of("made",3e5,12,0,-80,-40,-60,&own); check(cold.kind==Clime::Other && past(cold,Wish::Real,2).fall>.5 && past(cold,Wish::Clear,2).fall==0 && past(cold,Wish::Real,2).speed>1,"ammonia",past(cold,Wish::Real,2).speed);
+    own.of=Showers::CarbonDioxide; own.frozen=true; const auto ice=Clime::of("made",2e4,4,0,-140,-90,-120,&own); check(past(ice,Wish::Real,2).snow==1 && past(ice,Wish::Real,2).fall>.5,"dry ice"); own.frozen=false;
+    own.of=Showers::Water; own.endM=1500; const auto parched=Clime::of("made",9e4,9,5,10,50,30,&own); check(past(parched,Wish::Real,2500).fall>0 && past(parched,Wish::Real,1000).fall==0,"water that dries up"); own.endM=0; check(!Clime::of("made",9e4,9,900,10,30,20,&own).showers.any(),"rain from the clouds one sees"); const Showers no; check(!Clime::of("venus",9.2e6,8.87,0,437,497,464,&no).showers.any(),"none");
+    double was=0; for (double h=29000;h<62000;h+=50) { check(h==29000 || std::fabs(v.loss(h)-was)<3.912/1200*.16,"no step in the haze",h); was=v.loss(h); }
     // Nothing out of a clear sky, whatever is wished; a chosen rain waits for its cloud.
     for (int w=0;w<=int(Wish::Tornado);++w) { check(R::at(earth,Wish(w),-.4,.6,15,0,0).fall==0,"a clear sky",w); check(R::at(earth,Wish(w),-9,0,15,0,0).fall==0,"an unknown sky",w); }
     check(R::at(earth,Wish::Real,.28,.3,15,0,0).fall==0,"a thin cloud"); const auto wet=R::at(earth,Wish::Real,1.4,.8,15,0,0); check(wet.fall>.95 && wet.snow==0 && wet.mmh>30 && wet.storm>.1,"a tower",wet.storm);

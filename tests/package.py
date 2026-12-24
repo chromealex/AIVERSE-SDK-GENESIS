@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The light SDK (tools/package, docs/package.md) is whole and clean: everything in it is under Apache-2.0, no file of it
 needs one that stayed behind, no page has a dead link, it stays small, and packing twice gives the same bytes."""
-import io, os, re, sys, zipfile
+import io, os, re, shutil, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,6 +27,17 @@ for f, body in files.items():
         ours = [os.path.normpath(os.path.join(d, name)).replace(os.sep, "/") for d in (os.path.dirname(f), "src", "examples/scene", "examples/netplay", "")]
         theirs = [engine / d / name for d in ("", "libraries/include", "third_party/imgui", "third_party/meshoptimizer/src")]
         if not any(o in files for o in ours) and not any(t.is_file() for t in theirs): bad.append(f"{f} needs {name}")
+
+# The build id packed into the zip is the one CMake counts for the same sources (saves, network sessions).
+if shutil.which("cmake"):
+    with tempfile.TemporaryDirectory() as tmp:
+        top = Path(tmp)
+        for f, body in files.items():
+            if f.startswith(("src/", "cmake/")): (top / f).parent.mkdir(exist_ok=True); (top / f).write_bytes(body)
+        script = top / "stamp.cmake"
+        script.write_text(f'include("{top.as_posix()}/cmake/GenesisBuild.cmake")\ngenesis_build_stamp("{top.as_posix()}" "{top.as_posix()}/out")\n')
+        subprocess.run(["cmake", "-P", str(script)], check=True, capture_output=True)
+        if (top / "out/GenesisBuild.h").read_text() != files["src/GenesisPackage.h"].decode(): bad.append("the build id of the package is not CMake's")
 
 for f, body in files.items():
     if not f.endswith(".md"): continue

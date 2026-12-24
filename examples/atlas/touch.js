@@ -48,7 +48,7 @@ const CSS=`.sticks{position:absolute;z-index:5;inset:auto 0 0;height:0;pointer-e
 .explore.pilot>.daytime.fixed .in{grid-template-columns:minmax(0,1fr) auto}.explore.pilot>.daytime.fixed .sky-day{grid-column:1}.explore.pilot>.daytime.fixed .side{grid-column:2}
 .explore.pilot :is(.sea-panel,.dive-panel){top:calc(132px + var(--top));left:var(--left)}
 .explore.pilot>.spot{font-size:14px;padding:0 12px}.explore.pilot>.spot span{overflow:hidden;text-overflow:ellipsis}.explore.pilot>.spot svg{flex:none}
-.explore.pilot .thermo{right:calc(var(--right) + 104px);top:calc(150px + var(--top));transform:none;height:clamp(84px,17vh,170px)}
+.explore.pilot .thermo{right:calc(var(--right) + 64px);top:calc(64px + var(--top));bottom:auto}
 .explore.pilot :is(.rod span,.foot details,.sea-strip,.sea-names,.sea-bead,.sea-note,.dive-strip,.dive-names,.dive-bead,.dive-note),.explore.pilot.deep .thermo{display:none}
 }
 @media(max-height:500px){
@@ -56,7 +56,7 @@ const CSS=`.sticks{position:absolute;z-index:5;inset:auto 0 0;height:0;pointer-e
 .explore.pilot>.daytime{top:calc(8px + var(--top));left:calc(50% - 170px);right:auto;width:260px}
 .explore.pilot>.here{right:calc(var(--right) + var(--stick) + 26px);bottom:var(--low);width:70px}.explore.pilot>.lamp{bottom:calc(var(--low) + var(--stick) + 70px)}
 .explore.pilot>.spot{max-width:50%}.explore.pilot .foot{bottom:var(--low)}
-.explore.pilot .thermo{right:calc(var(--right) + 236px);top:calc(86px + var(--top));height:96px}.explore.pilot .thermo .pane{display:none}.explore.pilot :is(.sea-panel,.dive-panel){top:calc(64px + var(--top));bottom:auto;width:44vw}.explore.pilot .sea-panel b{display:none}
+.explore.pilot .thermo{right:calc(var(--right) + 160px);top:calc(8px + var(--top))}.explore.pilot :is(.sea-panel,.dive-panel){top:calc(64px + var(--top));bottom:auto;width:44vw}.explore.pilot .sea-panel b{display:none}
 
 }
 /* On its side with the bars of the browser: 250 pixels are left. */
