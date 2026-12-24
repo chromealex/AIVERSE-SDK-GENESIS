@@ -7,7 +7,7 @@
 // far/town/theme/z/x/y              houses, ways and ground out of towns.bin, x-kind says `whole` or `light` (Shelf.h)
 // far/map/...                       Overture Maps by ranges; without a net 404
 // far/aircraft.bin                  the newest snapshot, without a net the one of the build
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
+import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { spawn } from 'node:child_process';
 const args = process.argv.slice(2), late = args.indexOf('--late'), wait = late < 0 ? 0 : +args.splice(late, 2)[1], net = args.includes('--net'), [root, port = 47151] = args.filter(a => a !== '--net');
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', wasm: 'application/wasm', svg: 'image/svg+xml', webp: 'image/webp', jpg: 'image/jpeg', png: 'image/png', mp3: 'audio/mpeg', woff2: 'font/woff2', txt: 'text/plain; charset=utf-8' };
 const shelf = spawn(process.env.SHELF || '/tmp/rl/shelf', [path.join(root, 'far/relief.bin'), path.join(root, 'far/towns.bin')], { stdio: ['pipe', 'pipe', 'inherit'] }), asks = []; let had = [], much = 0;
@@ -39,8 +39,12 @@ http.createServer(async (q, a) => {
   if (first === 'far' && kind === 'map') { const r = await ask(FAR.map + rest.join('/') + u.search, q.headers.range); return r ? send(a, r.status, {}, r.body) : send(a, 404, {}); }
   if (first === 'far' && kind === 'aircraft.bin') { const r = await ask(FAR[kind]); if (r) return send(a, 200, {}, r.body); }
   fs.stat(f, (e, s) => {
-    if (e || !s.isFile()) { console.log('404 ' + p); return send(a, 404, {}); }
     const head = { 'content-type': TYPES[path.extname(f).slice(1)] || 'application/octet-stream', 'accept-ranges': 'bytes' }, r = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range || '');
+    if (e && fs.existsSync(f + '.pressed')) {      // packed by bundle.py
+      const d = zlib.inflateRawSync(fs.readFileSync(f + '.pressed')); if (!r) return send(a, 200, head, d); const from = +r[1], to = Math.min(r[2] ? +r[2] : d.length - 1, d.length - 1);
+      return from > to ? send(a, 416, { 'content-range': `bytes */${d.length}` }) : send(a, 206, { ...head, 'content-range': `bytes ${from}-${to}/${d.length}` }, d.subarray(from, to + 1));
+    }
+    if (e || !s.isFile()) { console.log('404 ' + p); return send(a, 404, {}); }
     if (!r) { a.writeHead(200, { 'cache-control': 'no-store', ...head, 'content-length': s.size }); return fs.createReadStream(f).pipe(a); }
     const from = +r[1], to = Math.min(r[2] ? +r[2] : s.size - 1, s.size - 1); if (from > to) return send(a, 416, { 'content-range': `bytes */${s.size}` });
     a.writeHead(206, { 'cache-control': 'no-store', ...head, 'content-length': to - from + 1, 'content-range': `bytes ${from}-${to}/${s.size}` }); fs.createReadStream(f, { start: from, end: to }).pipe(a);
