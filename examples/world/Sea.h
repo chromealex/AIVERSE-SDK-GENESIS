@@ -59,7 +59,12 @@ public:
             "vec3 seaLamp(vec3 p,vec3 n){ return 3.14159*torchLight(p,n); }\n"
             "vec3 seaLampShine(vec3 p,vec3 n,float k){ return aTorch.x>0.?torchShine(p,n,k):vec3(0.); }\n"
             // A number out of its range would leave a black field in the smoothed picture (Ground.h asks the same): plain water instead.
-            "vec3 seaOut(vec3 L){ if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=airSky(dot(normalize(aEye.xyz),aTo.xyz))*vec3(.02,.03,.035); return rtsEncodeScene(L); }\n"
+            "\n#ifdef SEA_FRAGMENT\nfloat shoreAt(vec2 uv);\n"
+            // Before a giant wave the sea has run off the shoals (Surge.h lays the wet of it over them): within 2.6 km the ground itself shows there, as far as a third of a metre under what is left of the water.
+            "void seaBare_(){ if(aHot.w<=1.||length(aEye.xyz)<aSize.x) return; vec3 d=lensRay(seaRows(gl_FragCoord.xy/uSize.xy)), up=normalize(aEye.xyz); float t=hit(aEye.xyz,d,aSize.x).x; if(t<=0.||t>2600.) return;"
+            " float s=(aHot.w-2.)*2e4+dot(d*t,normalize(vec3(up.z,0.,-up.x))); if(s>0.) return; if(shoreAt(gl_FragCoord.xy/uSize.xy)+4.*smoothstep(-13000.,-6000.,s)*(1.-smoothstep(.87,1.26,abs(asin(up.y))))>-.3) discard; }\n"
+            "#else\nvoid seaBare_(){}\n#endif\n"
+            "vec3 seaOut(vec3 L){ seaBare_(); if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=airSky(dot(normalize(aEye.xyz),aTo.xyz))*vec3(.02,.03,.035); return rtsEncodeScene(L); }\n"
             // The light under the clouds: the engine does not say at which place it asks for the star, so it is that of the still sea in this pixel, over the eye when it is under water.
             "\n#ifdef SEA_FRAGMENT\n#define seaSurf(q,dc,d) (aHot.w>.5 ? vec4(0.) : seaSurf(q,dc,d))\nfloat seaOpen_(){ if(aRoofMap.x<=0.) return 1.; vec3 p=vec3(0.); if(length(aEye.xyz)>aSize.x){ vec3 d=normalize(aPixel[0].xyz*gl_FragCoord.x+aPixel[1].xyz*gl_FragCoord.y+aPixel[2].xyz); float t=hit(aEye.xyz,d,aSize.x).x; if(t>0.&&t<1e29) p=d*t; } vec2 o=cloudOpen(p); return o.x+o.y; }\n"
             "vec3 seaStar_(float r,float mu){ return airSun(r,mu)*seaOpen_(); }\n#define airSun seaStar_\n#endif\n"
