@@ -4398,7 +4398,7 @@ GENESIS_LANG({
 "Сюда ведёт жёлоб из тюрьмы, а стены сходятся.":"Une goulotte y descend depuis la prison, et les murs se resserrent.",
 "Здесь отключили луч, и корабль смог улететь.":"C'est ici que le rayon a été coupé, et le vaisseau a pu partir.",
 "Здесь командование решало судьбу планет.":"C'est ici que le commandement décidait du sort des planètes.",
-"Зал семи лезвий":"La salle des sept lames",
+"Зал стеклянного киля":"La salle de la quille de verre",
 "Зал правителя станции. Он придуман нами целиком: такого места в фильме нет.":"La salle du souverain de la station. Nous l'avons entièrement inventée : ce lieu n'existe pas dans le film.",
 "47 км":"47 km",
 "Башни лифтов":"Les tours des ascenseurs",

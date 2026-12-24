@@ -30,7 +30,7 @@ inline constexpr Lift kLifts[kLevels]={{115,3.95,-planet::kPi/2},{0,0,0},{0,0,0}
 struct Lock { int level; double x, y, z; int turn, up; double wx, wy, wz; int wturn, walk, number; Stop stop; };
 inline constexpr Lock kLocks[]={
     {kCommand,7.2,0,4.65,1,1,58.85,60,0,2,4,1,Meeting},{kSeven,5,0,4.45,1,1,32,60,-32.85,1,5,1,Blades},{kDock,257,0,4.4,1,1,88.85,30,10,2,14,2,GreatHangar},{kBay,48.5,0,4.4,1,1,26,30,-62.85,1,18,2,SmallHangar},
-    {kFront,kLifts[kFront].x+18.85,0,0,0,7,64.85,0,0,2,28,3,Hangar},{kWell,48.6,0,-37,0,1,72.85,-30,0,2,38,4,Towers},{kWell,97.5,0,41.35,1,9,59.2,-30,42.85,3,39,4,Tractor},
+    {kFront,kLifts[kFront].x+18.85,0,0,0,7,64.85,0,0,2,28,3,Hangar},{kFront,84.2,0,-10.27,3,6,14.15,0,-28,0,29,3,Duel},{kWell,48.6,0,-37,0,1,72.85,-30,0,2,38,4,Towers},{kWell,97.5,0,41.35,1,9,59.2,-30,42.85,3,39,4,Tractor},
     {kWard,7,0,8.2,1,3,36.85,-60,0,2,44,5,Prison},{kWard,76.25,-15.8,15,0,9,48.9,-60,62.85,3,47,5,Rubbish},{kGun,14,0,3.9,1,3,19.5,-90,26.85,3,53,6,Gunnery},{kCore,20,0,-11,3,1,42.85,-120,0,2,60,7,Reactor}};
 inline constexpr int kLockCount=int(sizeof kLocks/sizeof *kLocks);
 
