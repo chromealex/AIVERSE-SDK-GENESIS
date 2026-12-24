@@ -252,11 +252,12 @@ private:
             }
             // Where a star stands low for ever, or, on a planet that turns, wherever it goes down.
             w[Vista::Braids]=l.sea ? 2.0*land*flat*ramp(.35,.6,s.trees)*ramp(23,15,temp)*ramp(-2,3,temp) : 0;
-            w[Vista::Gate]=(l.sea ? 1.1*ramp(12,60,above) : 1.0*air)*ramp(500,100,off)*(!l.locked ? 1 : d.x>.030 && d.x<.066 ? 5 : 0);
+            const Vec dusk=l.locked ? normalize(Vec{1,0,0}-d*d.x) : east*(own&1 ? 1. : -1.);       // to the star; land that falls away there leaves it no mountains to go down behind
+            w[Vista::Gate]=ramp(-.030,-.008,gx*dot(dusk,east)+gy*dot(dusk,north))*(l.sea ? 1.1*ramp(12,60,above) : 1.0*air)*ramp(500,100,off)*(!l.locked ? 1 : d.x>.030 && d.x<.066 ? 5 : 0);
             if (kept) for (int q=1;q<Vista::kKinds;++q) w[q]=l.kept.kind==Vista::kNames[q] ? 9 : 0;
             for (int q=1;q<Vista::kKinds;++q) if (const double v=w[q]*(.35+dice.next())*(l.vistas.find(Vista::kNames[q])==std::string::npos ? 1 : 4); v>most) {
                 most=v; best=Vista{}; best.kind=Vista::Kind(q); best.at=d; best.ahead=east*std::cos(turn)+north*std::sin(turn);
-                if (q==Vista::Gate) best.ahead=l.locked ? normalize(Vec{1,0,0}-d*d.x) : east*(own&1 ? 1. : -1.);       // to the star
+                if (q==Vista::Gate) best.ahead=dusk;
                 best.aside=cross(d,best.ahead)*(own&64 ? -1. : 1.); best.seed=own;
                 // The slope of the land in the axes of the place, laid flatter: a composition stands on level ground.
                 const double c=dot(best.ahead,east), z=dot(best.ahead,north), ax=gx*c+gy*z, ay=(gy*c-gx*z)*(own&64 ? -1. : 1.); best.base=mean; best.bx=ax*.6; best.by=ay*.6; best.warmC=temp; best.trees=s.trees; best.herbs=s.herbs; best.wet=l.sea; best.frozen=temp<-4;
