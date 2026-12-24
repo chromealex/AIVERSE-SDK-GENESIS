@@ -70,8 +70,8 @@ inline RingSet ringsOf(std::string_view id) {
     if (id=="quaoar") { s.gm=8.0893e10; s.j2=.043; s.flattening=.07; s.arcs=4057.2e3; s.rocksFrom=.08; s.shine={.30f,.23f,.17f}; s.lift=3; std::copy(few,few+6,s.takes); return s; }
     if (id=="chariklo") { s.gm=4.2e8; s.j2=.125; s.flattening=.203; s.arcs=385.9e3; s.shine={.10f,.09f,.08f}; s.lift=3; std::copy(few,few+6,s.takes); return s; }
     // Any other planet, built or invented: nobody has measured it. The blocks are those of Saturn, clumps included, for they follow from the pull of
-    // the ring on itself (Salo 1995); how many there are follows from the light its picture lets through. The caller knows the pull of the planet.
-    s.lift=1; s.gain=.5; s.known=false; s.wakes={{0,1e3,.8}}; const double t[]={.5,.55,.5,.55,1,1}; std::copy(t,t+6,s.takes); return s;
+    // the ring on itself (Salo 1995), but fainter, or they hide the stones from a few kilometres up; how many there are follows from the light its picture lets through. The caller knows the pull of the planet.
+    s.lift=1; s.gain=.5; s.known=false; s.wakes={{0,1e3,.35}}; const double t[]={.5,.55,.5,.55,1,1}; std::copy(t,t+6,s.takes); return s;
 }
 
 struct RingQuality {
@@ -661,14 +661,14 @@ float grain(vec3 p,float foot){
 float open=1.;                                             // how full the crowd is there: a hole lets the light behind it through
 float pebbles(vec3 d,float t){
   float n=log2(max(t,1.)), b=floor(n), w=smoothstep(.4,.6,n-b), full=0., lit=0.; int size=int(floor(log2(uGiant.w*5.)));
-  for(int i=0;i<2;i++){ float part=i==0?1.-w:w; if(part<.01) continue; float c0=.15, l0=.45;
+  for(int i=0;i<2;i++){ float part=i==0?1.-w:w; if(part<.01) continue; float c0=.15, l0=.4;
     for(int j=0;j<3;j++){ int s=int(b)+i, l=s+size+j; vec3 x=uCellF[0].xyz+d*exp2(float(s))/16.+vec3(.37,.61,.83)*float(j), q=floor(x), f; ivec3 c=ivec3(q)+uCellB[0].xyz, e; x-=q; split(c.x,x.x,l-4,e.x,f.x); split(c.y,x.y,l-4,e.y,f.y); split(c.z,x.z,l-4,e.z,f.z);
       uint h=hash(e,uint(120+l)); float r=.2+.27*r01(h); vec3 o=f-mix(vec3(r),vec3(1.-r),vec3(r01(h*0x85EBCA77u),r01(h*0xC2B2AE3Du),r01(h*0x27D4EB2Fu))); vec3 y=o*(1.+.4*vec3(r01(h*0x9E3779B9u),r01(h*0x7F4A7C15u),r01(h*0x94D049BBu))); float g=dot(y,y)/(r*r), k=smoothstep(1.,.6,g)*step(r01(h*7919u),.9); if(k<=0.) continue;
-      vec3 v=normalize(y-d*r*sqrt(max(1.-g,0.))); c0=mix(c0,1.,k); l0=mix(l0,(.62+.75*max(dot(v,uSun.xyz),0.))*(.8+.4*r01(h*0x165667B1u)),k); }
+      vec3 v=normalize(y-d*r*sqrt(max(1.-g,0.))); c0=mix(c0,1.,k); l0=mix(l0,(.75+.95*max(dot(v,uSun.xyz),0.))*(.8+.4*r01(h*0x165667B1u)),k); }
     full+=part*c0; lit+=part*l0; }
   open=full; return lit; }
 // What the crowd looks like where no block is drawn: t: way to the plane, deep: where the look ends in the crowd.
-float crowd(vec3 d,float t,float deep,float foot){ float steep=smoothstep(.05,.3,abs(d.y))*smoothstep(200.,900.,t), a=1.; if(steep>0.&&foot<6e3) a=mix(1.,grain(d*t,foot),steep*smoothstep(6e3,2e3,foot)); float w=smoothstep(8e4,1.2e4,deep); if(w>0.){ a*=mix(1.,pebbles(d,deep),w); open=mix(1.,open,w); } return a; }
+float crowd(vec3 d,float t,float deep,float foot){ float steep=smoothstep(.05,.3,abs(d.y))*smoothstep(200.,900.,t), a=1.; if(steep>0.&&foot<6e3) a=mix(1.,grain(d*t,foot),steep*smoothstep(6e3,2e3,foot)); float w=smoothstep(8e4,1.2e4,deep); a=mix(a,1.,.8*w); if(w>0.){ a*=mix(1.,pebbles(d,deep),w); open=mix(1.,open,w); } return a; }
 // Light let through where the crowd is that full.
 float gaps(float T){ return pow(max(T,1e-4),.35+.65*open); }
 float depthOf(float held,float c,float foot){ float t=-log(clamp(pow(clamp(held,.003,.9999),exp(1.7*c-.5*uSlab.w*smoothstep(12.,45.,foot))),.003,.9999)); return t*uMatter.x*(uMatter.z>0.?smoothstep(uMatter.z*.5,uMatter.z,t):1.); }
