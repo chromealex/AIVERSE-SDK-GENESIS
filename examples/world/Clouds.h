@@ -171,7 +171,9 @@ public:
         p->air.bind(dev,5);
         struct { float lens[4]; float4 x, y, z; float clip[4]; float4 more; } v{};
         std::copy(p->lens.wide,p->lens.wide+4,v.lens); std::copy(p->lens.clip,p->lens.clip+4,v.clip); v.x=pack(p->lens.x); v.y=pack(p->lens.y); v.z=pack(p->lens.z); v.more.x=2*p->lens.wide[1]/float(f.height);
-        dev.setUniforms(0,&v,sizeof(v)); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.draw(3);
+        dev.setUniforms(1,&p->block,sizeof(p->block));
+        if (!p->afar) { v.more.y=1; dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); v.more.y=0; }        // along edges only: what lies behind them
+        dev.setUniforms(0,&v,sizeof(v)); dev.draw(3);
         // The shafts in three slabs, each hidden by what stands before it: a tree near by is not veiled by the air behind it.
         // The nearest goes in parts: it was marched to the ground, which knows no trees and beasts, and all of it would lie over them.
         if (p->shafts) {
@@ -645,8 +647,10 @@ void main(){ ivec2 z=textureSize(tex0,0), i=ivec2(gl_FragCoord.xy); float e=look
 )";
     static constexpr const char* kShine=R"(
 uniform sampler2D tex0; uniform highp sampler2D tex1; layout(location=0) out vec4 o;
-void main(){ vec2 z=vec2(textureSize(tex0,0)), q=vUv*z-.5, b=floor(q); q-=b; float e=1.-textureLod(tex1,vUv,0.).r, w=0.; vec4 c=vec4(0.);
+void main(){ vec2 z=vec2(textureSize(tex0,0)), q=vUv*z-.5, b=floor(q); q-=b; float e=1., w=0.; vec4 c=vec4(0.);
+  { vec2 y=vec2(textureSize(tex1,0)); ivec2 i=ivec2(floor(vUv*y-.5)), m=ivec2(y)-1; for(int k=0;k<4;k++) e=min(e,1.-texelFetch(tex1,clamp(i+ivec2(k&1,k>>1),ivec2(0),m),0).r); }      // the farthest: what is nearer hides the slab by its own depth
   for(int k=0;k<4;k++){ ivec2 s=ivec2(k&1,k>>1), i=clamp(ivec2(b)+s,ivec2(0),ivec2(z)-1); vec2 m=mix(1.-q,q,vec2(s)); float l=1.-textureLod(tex1,(vec2(i)+.5)/z,0.).r, a=m.x*m.y*(abs(e-l)<=.12*max(e,l)?1.:.002)+1e-6; c+=texelFetch(tex0,i,0)*a; w+=a; }
+  if(w<.01) for(int y=-2;y<4;y++) for(int x=-2;x<4;x++){ ivec2 i=clamp(ivec2(b)+ivec2(x,y),ivec2(0),ivec2(z)-1); vec2 r=vec2(x,y)-q; float l=1.-textureLod(tex1,(vec2(i)+.5)/z,0.).r, a=abs(e-l)<=.12*max(e,l)?exp(-.7*dot(r,r)):0.; c+=texelFetch(tex0,i,0)*a; w+=a; }
   c/=w; vec3 d=lensRay(vUv); float along=lensAlong(d);
   if(uMore.y>0.){ float far=min(lensFar(e,along),uMore.z); if(far<=uMore.x) discard; c*=(min(far,uMore.y)-uMore.x)/far; }        // the share of the way that lies in this part
   if(c.a<1e-5&&all(lessThan(abs(c.rgb),vec3(1e-6)))) discard;
@@ -672,13 +676,23 @@ void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlo
     // Into the picture: the march, the cirrus above it and the air in front, over what is drawn already with its own air.
     static constexpr const char* kPlace=R"(
 uniform sampler2D tex0,tex1,tex2,tex3; uniform highp sampler3D tex4; layout(location=0) out vec4 o;
-void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), back=1.-textureLod(tex2,vUv,0.).r, end=groundEnd(back,d);
-  float t; vec4 c=volumeAt(tex0,tex1,vUv,end,t); vec3 L=c.rgb; float T=c.a;
+// The depth is at half the size: beside a ridge a pixel of the sky would find the ground there and no cloud, a bright rim. So an edge
+// is drawn twice: first (uMore.y) what is seen past it, at a depth behind it, then what stands before it. x: the farthest of the four, y: the nearest.
+vec2 around(){ vec2 z=vec2(textureSize(tex2,0)); ivec2 i=ivec2(floor(vUv*z-.5)), e=ivec2(z)-1; vec2 r=vec2(1.,0.); for(int k=0;k<4;k++){ float b=1.-texelFetch(tex2,clamp(i+ivec2(k&1,k>>1),ivec2(0),e),0).r; r=vec2(min(r.x,b),max(r.y,b)); } return r; }
+void main(){ vec3 d=lensRay(vUv), eye=cEye.xyz, S=cMore.xyz; float along=lensAlong(d), rc=length(eye), end; vec2 back=around(); bool edge=back.x<back.y*.7, past=uMore.y>0.; if(past&&!edge) discard; end=groundEnd(edge&&!past?back.y:back.x,d);
+  float t; vec4 c=volumeAt(tex0,tex1,vUv,end,t);
+  if(past){ float s, n=groundEnd(back.y,d); vec4 k=volumeAt(tex0,tex1,vUv,n,s); c=vec4(max(c.rgb-k.rgb,0.)/max(k.a,.02),min(c.a/max(k.a,.02),1.)); if(t>0.) t=max(t,n*1.03); } vec3 L=c.rgb; float T=c.a;
   if(cGone.w>0.&&end>1e29){ float m=-dot(eye,d), k=m>0.?clamp((cGale.w+cDeck.y-length(eye+d*m))/(m*uMore.x)+.5,0.,1.):1.; L*=k; T=mix(1.,T,k); }   // at the limb a point of the march is wider than the layer
 #ifndef BARE
   float R=cGale.w+cDeck.y*1.55; vec2 h=hit(eye,d,R); float tt=h.x>0.&&h.x<1e29?h.x:h.y; if(tt>0.&&tt<end&&h.y>0.){ vec3 p=eye+d*tt, n=normalize(p); float mu=dot(n,S), l5=5., fine=tt*uMore.x/max(abs(dot(d,n)),.25), l0=clamp(log2(fine*float(textureSize(tex3,0).x)/(6.2831853*R)),0.,l5), near=float(textureSize(tex4,0).x)*fine, ci=textureLod(tex3,mapUv(n),l5).g, e=0.; vec4 turn=stormy(n), m=vec4(cBlow.zw*(1.-turn.w),cBlow.zw*turn.w);
     for(int j=0;j<4;j++) if(m[j]>.01){ int k=j&1; vec3 v=belt(j<2?n:turn.xyz,cBlow[k]*1.2), q=v*R+float(k)*vec3(4.1e5,0.,2.3e5); ci+=m[j]*(textureLod(tex3,mapUv(v),l0).g-textureLod(tex3,mapUv(v),l5).g); e+=m[j]*(textureLod(tex4,q*vec3(1.,2.5,1.)/9e5,max(log2(near*2.5/9e5)+.5,0.)).g*.7+textureLod(tex4,q.yzx*vec3(1.,1.,3.)/2.7e5,max(log2(near*3./2.7e5)+.5,0.)).g*.5-.6); } e=.6+e/length(m);
-    ci=smoothstep(0.,5000.,R-length(eye-d*dot(eye,d)))*smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20; float w0=rc>R?a:a*T, w1=t>0.?(rc>R?1.-a:1.)*(1.-T):0.; if(a>0.) t=w0+w1>1e-5?(tt*w0+t*w1)/(w0+w1):tt; if(rc>R) L=l*a+L*(1.-a); else L+=T*l*a; T*=1.-a; }
+    ci=smoothstep(0.,5000.,R-length(eye-d*dot(eye,d)))*smoothstep(.12,1.1,ci*(.35+1.1*e))*min(1.,.35/max(abs(dot(d,n)),.2)+.4); float a=ci*.42; vec3 l=airSun(R,mu)*smoothstep(-.1,0.,mu)*.20;
+    // Under a low star the high veils glow: threads of ice drawn out along its light, which run together towards it like the ribs of a fan.
+    vec3 up=eye/rc; float se=dot(up,S), dusk=rc<R?smoothstep(.34,.06,se)*smoothstep(-.17,-.05,se):0.;
+    if(dusk>0.){ vec3 A=normalize(S-up*se), q=d*tt; q-=A*dot(q,A)*.86; q/=130000.; vec3 w=textureLod(tex4,q*1.+cAt[4].xyz,1.).rgg-.5; float n1=textureLod(tex4,q*3.+cAt[4].xyz*3.+w*.35,0.).g, n2=textureLod(tex4,q*9.+cAt[4].xyz*9.+w*.9,0.).g, cs=dot(d,S), near1=max(cs,0.);
+      float v=smoothstep(.36,.74,n1*.62+n2*.38+w.y*.5), b=dusk*(.06+.40*v)*smoothstep(.01,.12,dot(d,up)+.02)*(1.-.75*pow(near1,1500.)); vec3 glow=airSun(cGale.w+cDeck.x*2.,mu-.012)*smoothstep(-.12,-.02,mu)*(.10+.22*pow(near1,5.)+.35*pow(near1,40.));      // the rays that reach them have gone low through the air: red
+      l=(l*a+glow*b)/max(a+b,1e-4); a=1.-(1.-a)*(1.-b); }
+    float w0=rc>R?a:a*T, w1=t>0.?(rc>R?1.-a:1.)*(1.-T):0.; if(a>0.) t=w0+w1>1e-5?(tt*w0+t*w1)/(w0+w1):tt; if(rc>R) L=l*a+L*(1.-a); else L+=T*l*a; T*=1.-a; }
 #endif
   if(cMore.w>0.){ float k=mix(1.,smoothstep(2.,3.,cEye.w/aSize.z),cMore.w); L*=k; T=mix(1.,T,k); }      // deep in the air the clouds go over into its own light
   if(T>.9995) discard; if(t<=0.) t=min(end,max(-dot(eye,d),3e4));
