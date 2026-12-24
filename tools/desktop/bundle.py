@@ -113,7 +113,7 @@ def bring(ask):
 
 def fonts(out):
     """The type of the page and the letters of Chinese and Japanese, from Google Fonts (all of them under the SIL Open Font License)."""
-    (out / "fonts").mkdir()
+    (out / "fonts").mkdir(exist_ok=True)      # the site has letters of its own there
     for name, weights in (("Geologica", "100..900"), ("Noto Sans SC", "300..800"), ("Noto Sans JP", "300..800")):
         word, url = name.lower().replace(" ", "-"), f"https://fonts.googleapis.com/css2?family={name.replace(' ', '+')}:wght@{weights}&display=swap"
         ask = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"})
@@ -151,7 +151,7 @@ def main():
          (f'"relief": "{RAW}relief/"', '"relief": ""', 1))      # the application unpacks finer heights itself
     text = (out / "site.js").read_text(encoding="utf-8")
     text, n = re.subn(r'"models": "https://[^"]+"', '"models": ""', text)
-    text, m = re.subn(r'"past": "https://[^"]+"', '"past": "bygone/"', text)
+    text, m = re.subn(r'"past": (?:"https://[^"]+"|false)', '"past": "bygone/"', text)
     if (n, m) != (1, 1) or "https://raw." in text:
         raise SystemExit("site.js still asks the net for data")
     (out / "site.js").write_text(text, encoding="utf-8")
