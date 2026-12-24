@@ -119,7 +119,7 @@ inline const Ways& ways() {
         const int porch=line(terrace,{in(16,-7,kEye),in(9.5,-4.4,kEye)}); last(line(porch,{in(5.8,-4.4,1.6)}),in(3.0,-4.2,1.65),Workshop,in(-1.8,2.4,1.25));
         const int walk=line(terrace,{on(-.98,166,d0),on(-.72,166,d0),on(-.45,166,d0),on(-.18,166,d0)}); const Bridge b=bridge(kMain); const V sail=camp::unit(b.b-b.a); last(line(walk,{b.a-sail*7+V{0,0,kEye},b.at(.12,kEye)}),b.at(.36,kEye)+b.side*1.2,Crossing,b.at(1,9));
         const int gate=line(street,{on(kGate,140,d0),on(kGate,121,d0,2.3)}); last(line(gate,{{0,-100,d0.z-1},{2,-66,-62},{4,-41,-76},{4,-38,-100}}),{3,-34,d3.z+kEye+.4},Hall,{-8,22,-93});
-        const int below=line(rail,{{-4,-194,d0.z-10},{0,-160,d1.z+5.5},{0,-142,d1.z+2.2},on(kGate,128,d1)}); last(line(below,{on(kGate-.10,128,d1)}),on(kGate-.17,128.5,d1),Market,on(kGate-.62,128,d1,2.3));
+        const int below=line(rail,{{-4,-194,d0.z-10},{0,-160,d1.z+5.5},{0,-142,d1.z+2.2},on(kGate,128,d1)}); last(line(below,{on(kGate-.10,128,d1)}),on(kGate-.17,128.5,d1),Market,on(kGate-.34,139,d1,2.0));
         const Tongue t=tongue(kHulls-1,2); last(line(front,{{560,-520,10},{1060,-330,20},{1345,-60,-40},{1332,205,-78}}),t.at+t.along*(t.length/2-6)+V{0,-1.4,kEye},Moorings,{1010,215,-52});
         last(line(front,{{230,-520,-190}}),{250,-430,-320},Under,{0,10,-90});
         return w; }();
