@@ -30,7 +30,7 @@ void travel(const std::string& name, double level, double over, double within, b
     const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,name+": no device",0); return; } auto& dev=*card;
     Ground ground; ground.smaller=false; if (phone) { ground.thrifty=true; ground.spare=250; } Ground::View v; std::mt19937 dice(7); const auto random=[&] { return dice()/4294967296.; };
     Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; v.layered=level<0;
-    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, still=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; double under=0; int drops=0, again=0; std::vector<std::pair<Vec,int>> held; auto sheet=std::make_unique<Sheet>();
+    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, still=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; double under=0; int drops=0, again=0, knocks=0; double knock=0; std::vector<std::pair<Vec,int>> held; std::vector<std::pair<Vec,double>> stood; auto sheet=std::make_unique<Sheet>();
     const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
     for (int step=0;step<900;++step) {
         const bool rest=step>700; if (!rest) { heading+=step%150<100 ? .012 : -.05; const Vec n=pl::normalize(Vec{0,1,0}-up*up.y), e=pl::cross(n,up); up=pl::normalize(up+(n*std::cos(heading)+e*std::sin(heading))*(.35/R)); }
@@ -49,6 +49,9 @@ void travel(const std::string& name, double level, double over, double within, b
         const auto inside=[&](Vec d) { const float3 q=f.toSceneAxis(d*(R+land(d,level))-f.eye); for (const auto& p:planes) if (p.x*q.x+p.y*q.y+p.z*q.z<0) return false; return true; };
         if (step>200) for (const auto& [d,l]:held) if (inside(d)) drops+=levelAt(d)<l-1;
         held.clear(); for (int i=-3;i<=3;++i) for (const double far:{8.,12.,18.,27.}) { const double a=heading+i*.1; const Vec d=pl::normalize(up+(north*std::cos(a)+east*std::sin(a))*(far/R)); if (const int l=levelAt(d);l>=0 && inside(d)) held.push_back({d,l}); }
+        // Whatever takes the place of another tile starts as the ground that was drawn there: no place goes up or down in one picture.
+        for (const auto& [d,was]:stood) if (double h=0; ground.drawn(0,d,R,h)) { knock=std::max(knock,std::fabs(h-was)); knocks+=std::fabs(h-was)>(off==2.4 ? .7 : 3.6); }      // a fifth of the way in a picture, twenty of them a second
+        stood.clear(); if (step>60) for (int i=-3;i<=3;++i) for (const double far:{0.,2.,5.,12.,30.,80.}) { const double a=heading+i*.09; const Vec d=pl::normalize(up+(north*std::cos(a)+east*std::sin(a))*(far/R)); if (double h=0; ground.drawn(0,d,R,h)) stood.push_back({d,h}); }
         // A draft may stand in for a tile that has just come into sight, put as high as the ground in full around it.
         bool off_=false; if (draft && whole && step>60) for (const auto& t:v.tiles) if (t.node->draft && t.node->tile.side(R)/kGrid<=6) for (int c=0;c<4;++c) if (t.quarter<0 || t.quarter==c) { const auto& q=t.node->tile; const Vec d=pl::normalize(q.at(.25+.5*(c&1),.25+.5*(c>>1))); double h=0; off_|=ground.drawn(0,d,R,h) && std::fabs(h-land(d,level))>1; }
         again+=step>880 && std::any_of(ground.wishes.begin(),ground.wishes.end(),[](const auto& w) { return !w.later; });
@@ -78,6 +81,7 @@ void travel(const std::string& name, double level, double over, double within, b
     }
     check(seen>20000,name+": places looked at",seen); check(still==0,name+": places without ground at rest",still); check(holes<=(off==2.4 ? 0 : seen/25),name+": places without ground",holes);      // the heights of a tile that turns out to be in the picture take a moment check(twice==0,name+": places drawn twice",twice);
     check(drops<20,name+": places that fell back two levels or more",drops); check(again==0,name+": pictures at rest that ask for ground anew",again);
+    check(knocks==0,name+": places that went up or down at once, the worst by "+std::to_string(knock)+" m",knocks);
     // Where the eye turns to ground of which nothing is here in full, drafts come first there as after a flight, and a whole tile far beside them may still be in the picture.
     check(mixed<=frames/25,name+": pictures with drafts a step off the whole tiles beside them, of "+std::to_string(frames),mixed);
     check(early>10,name+": pictures of fine drafts at the end of a flight",early); check(last==0,name+": drafts left at rest",last); check(coarse>=20,name+": at rest all of it comes, level under the eye",coarse);

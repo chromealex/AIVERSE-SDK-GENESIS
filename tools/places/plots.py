@@ -51,6 +51,12 @@ SCENES = {
     "nyos": (768, "32/N/PN/2024/12/S2B_32NPN_20241216_0_L2A"),
     "vredefort": (1024, "35/J/NL/2024/3/S2A_35JNL_20240319_0_L2A"),
     "tunguska": (1024, "47/V/PH/2024/7/S2A_47VPH_20240707_0_L2A"),
+    "kilauea": (640, "5/Q/KB/2025/1/S2C_5QKB_20250121_0_L2A"),
+    "etna": (1024, "33/S/VB/2026/7/S2C_33SVB_20260720_0_L2A"),
+    "stromboli": (512, "33/S/WC/2026/7/S2C_33SWC_20260720_0_L2A"),
+    "nyiragongo": (704, "35/M/QU/2023/7/S2B_35MQU_20230721_0_L2A"),
+    "masaya": (512, "16/P/EU/2026/2/S2B_16PEU_20260206_0_L2A"),
+    "erta-ale": (512, "37/P/FR/2025/1/S2A_37PFR_20250117_0_L2A"),
     "chelyabinsk": (640, "41/U/LA/2023/2/S2A_41ULA_20230208_0_L2A"),
 }
 
@@ -141,7 +147,10 @@ def make(name, cache):
     with ThreadPoolExecutor(7) as t:
         bands = [t.submit(read, base + b + ".tif", lats, lons) for b in ("B04", "B03", "B02", "B08", "B11")]
         kind, high = t.submit(cover, lats, lons), t.submit(heights, lats, lons, 13, cache)
-        red, green, blue, nir, swir = (np.clip(b.result() * 1e-4 - (0 if p.get("earthsearch:boa_offset_applied", True) else .1), 0, 1.2) for b in bands)
+        bands = [b.result() * 1e-4 for b in bands]
+        # A tenth is added to every band of a scene since 2022; some say it is still in them though it is not: then the dark ground lies under it.
+        raised = .1 if not p.get("earthsearch:boa_offset_applied", True) and np.percentile(bands[0], 1) > .09 else 0
+        red, green, blue, nir, swir = (np.clip(b - raised, 0, 1.2) for b in bands)
         kind, high = kind.result(), high.result()
     rgb = np.stack([red, green, blue], -1)
     # The light of that day: sun on the slope against sun on flat ground, a fifth of it from the sky.
