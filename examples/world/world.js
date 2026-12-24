@@ -1176,6 +1176,8 @@ async function mount(canvas, o) {
     },
     /// Another weather over this place: one of weather.choices; null: the true one. It goes by itself when the camera leaves the place.
     sky(kind = null) { if (kind && !this.weather?.choices.includes(kind)) return this; M._world_wish(Math.max(0, SKIES.indexOf(kind))); return this; },
+    /// The macro lens over what is nearer than a metre and a half: 1 as it is, 0 without it, to compare.
+    macroLens(share = 1) { M._world_macro_lens(share); return this; },
     /// Torn low clouds between the slopes of valleys, 0..1 whatever the weather; null: as the weather has it. Only on a planet with clouds.
     mist(share = null) { M._world_mist(share ?? -1); return this; },
     /// The searchlight: power 0..1 and where it points, shares of the picture.
