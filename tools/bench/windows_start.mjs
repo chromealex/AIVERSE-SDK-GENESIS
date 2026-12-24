@@ -1,7 +1,7 @@
 // The site opened by Chrome and Edge of Windows through Direct3D 11 without a card (WARP): how long each program is built by the compiler of
 // HLSL, what a call holds the page for, whether the browser takes the picture away. The compiler is the one of a real machine, the drawing is not.
 // node tools/bench/windows_start.mjs URL chrome|msedge SECONDS OUT [d3d11-warp]
-// TOUR='mars mars@200 saturn': where to go after the start, @: metres over the ground.
+// TOUR='mars mars@200 saturn dive:titanic wait@600': where to go after the start, @: metres over the ground; dive: to a wreck of the places; wait: seconds with no hand on the page.
 import { chromium } from 'playwright'; import fs from 'node:fs';
 const [, , url, channel, secs, out, angle = 'd3d11-warp'] = process.argv; fs.mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel, headless: false, args: [`--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-logging=stderr', ...(process.env.OPEN ? ['--disable-domain-blocking-for-3d-apis'] : [])], logger: { isEnabled: n => n === 'browser', log: (n, s, m) => { m = String(m); if (/ERROR|rror X|recompil|HLSL|Dynamic|watchdog/i.test(m) && !/<launching>|CONTEXT_LOST|CONSOLE/.test(m)) console.log('#', m.slice(0, 1500)); } } });
@@ -29,8 +29,9 @@ while (Date.now() - t0 < secs * 1000) {
   console.log(JSON.stringify(s)); last = s; gone ||= !!(s.lost && s.lost.length);
 }
 for (const stop of (process.env.TOUR || '').split(/[ ,]+/).filter(Boolean)) {
-  const [id, low] = stop.split('@'), t = Date.now(); let s = await page.evaluate(([id, low]) => { const v = GenesisWorld.view; if (low) v.go({ body: id, lat: 48.8566, lon: 2.3535, distance: +low, tilt: 65, heading: 0, fly: false }); else v.show(id, false); }, [id, low]).catch(e => e.message);
-  for (let last = -1, same = 0; Date.now() - t < 45000 && same < 4;) { await new Promise(r => setTimeout(r, 3000)); s = await page.evaluate(() => ({ body: GenesisWorld.view.state().body, share: GenesisWorld.view.state().share, frames: GenesisWorld.view.state().frames, sent: T_.programs.length, open: T_.programs.filter(p => p.ms === null).length, lost: T_.lost.length })).catch(e => ({ why: e.message.slice(0, 150) })); gone ||= !!s.lost; if (s.lost || s.why) break; same = s.sent === last && !s.open && s.body === id ? same + 1 : 0; last = s.sent; }
+  const [id, low] = stop.split('@'), t = Date.now(), wreck = id.startsWith('dive:'), rest = id === 'wait'; let s = rest ? null : await page.evaluate(async ([id, low, wreck]) => { const v = GenesisWorld.view; if (wreck) { for (let i = 0; i < 100 && !(window.GenesisPlaces && GenesisPlaces.atlas); i++) await new Promise(ok => setTimeout(ok, 200)); GenesisPlaces.dive(id.slice(5), 0); } else if (low) v.go({ body: id, lat: 48.8566, lon: 2.3535, distance: +low, tilt: 65, heading: 0, fly: false }); else v.show(id, false); }, [id, low, wreck]).catch(e => e.message);
+  for (let last = -1, same = 0, told = 0; Date.now() - t < (rest ? +low * 1000 : wreck ? 420000 : 45000) && same < 4;) { await new Promise(r => setTimeout(r, 3000)); s = await page.evaluate(() => { const v = GenesisWorld.view, q = v.state(), open = T_.programs.filter(p => p.ms === null); return { t: Math.round(performance.now() / 1000), body: q.body, share: q.share, frames: q.frames, deep: v.under && Math.round(v.under.depthM), sent: T_.programs.length, open: open.length, long: open.map(p => (p.src.at(-1) || '').length), lost: T_.lost.length, hold: T_.holds.filter(h => h[2] > 2000).slice(-3) }; }).catch(e => ({ why: e.message.slice(0, 150) }));
+    gone ||= !!s.lost; if (s.lost || s.why) break; if (Date.now() - told > 20000) { told = Date.now(); console.log(JSON.stringify(s)); } same = !rest && !wreck && s.sent === last && !s.open && s.body === id ? same + 1 : 0; last = s.sent; }
   console.log('STOP', stop, Math.round((Date.now() - t) / 1000) + ' s', JSON.stringify(s)); if (s.lost || s.why) break;
 }
 const all = await page.evaluate(() => ({ programs: T_.programs, holds: T_.holds, lost: T_.lost })).catch(() => null);
