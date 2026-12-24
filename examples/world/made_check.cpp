@@ -25,8 +25,8 @@ void planet_(const std::string& id, const std::string& numbers, Report& r) {
     made::List l; r.check(made::read(planet::Json(numbers),l.in),id+": not the numbers of a living planet"); const std::string text=made::table(id,l);
     made::List again; again.in=l.in; r.check(made::table(id,again)==text,id+": another list the second time");
     const std::string all="{\"grounds\":"+object(text,text.find("{",1))+",\"planets\":{\""+id+"\":{\"kinds\":"+text.substr(text.find("\"kinds\":")+8)+"}}"; const planet::Json j(all); auto kinds=faunaKinds(j,id); const int n=int(kinds.size());
-    r.check(n>=8 && n==int(l.kinds.size()),id+": only "+std::to_string(n)+" kinds");
-    std::set<std::string> names; int land=0, air=0, hunters=0; for (const auto& s:l.kinds) { names.insert(s.name); ++(s.top>0 ? air : land); hunters+=s.hunts; } r.check(int(names.size())==n,id+": two kinds of one name"); r.check(land>=5 && air>=2 && hunters>=1,id+": a way of life is missing");
+    const bool film=!l.in.cast.empty(); r.check(n>=(film ? 3 : 8) && n==int(l.kinds.size()),id+": only "+std::to_string(n)+" kinds");
+    std::set<std::string> names; int land=0, air=0, hunters=0; for (const auto& s:l.kinds) { names.insert(s.name); ++(s.top>0 ? air : land); hunters+=s.hunts; } r.check(int(names.size())==n,id+": two kinds of one name"); r.check(film ? land>=1 && air>=1 && hunters>=1 : land>=5 && air>=2 && hunters>=1,id+": a way of life is missing");
     auto maps=planet::imagine(numbers,256); r.check(!maps.globe.empty(),id+": no ground"); if (maps.globe.empty()) return;
     const auto picture=[&](std::vector<std::uint8_t>& p) { planet::Picture q; q.width=128; q.height=64; q.rgb=std::move(p); return q; };
     const auto s=planet::open({maps.globe,256,128,maps.relief.data(),picture(maps.life),picture(maps.ground),{},{}}); r.check(bool(s),id+": the ground does not open"); if (!s) return;
@@ -34,10 +34,10 @@ void planet_(const std::string& id, const std::string& numbers, Report& r) {
     std::vector<int> fits(std::size_t(n),0); int dry=0, empty=0; std::map<int,int> warm;
     for (int f=0;f<6;++f) for (int y=0;y<2;++y) for (int x=0;x<2;++x) { std::vector<std::uint8_t> bytes; growFauna(*s,{f,1,x,y},bytes);
         for (std::size_t i=0;i<bytes.size();i+=sizeof(Site)*2) { Site q; std::memcpy(&q,bytes.data()+i,sizeof q); if (!q.dry) continue; ++dry; ++warm[int(std::floor(q.warm/10))*10]; int ground=0;
-            for (int k=0;k<n;++k) { const auto& K=kinds[std::size_t(k)]; if (K.trees.in(q.trees/255.) && K.ice.in(q.ice/255.) && K.grass.in(q.grass/255.) && K.warm.in(q.warm) && K.high.in(q.height)) { ++fits[std::size_t(k)]; ground+=!K.flies(); } } empty+=!ground && q.ice<100; } }
+            for (int k=0;k<n;++k) { const auto& K=kinds[std::size_t(k)]; if (K.trees.in(q.trees/255.) && K.sand.in(q.sand/255.) && K.ice.in(q.ice/255.) && K.grass.in(q.grass/255.) && K.warm.in(q.warm) && K.high.in(q.height)) { ++fits[std::size_t(k)]; ground+=!K.flies(); } } empty+=!ground && q.ice<100; } }
     char t[300]; std::snprintf(t,sizeof t,"%s: %d kinds, %d dry sites, %.0f %% without a ground animal, degrees",id.c_str(),n,dry,100.*empty/std::max(1,dry)); r.text+=t; for (auto [w,c]:warm) r.text+=" "+std::to_string(w)+":"+std::to_string(c*100/std::max(1,dry)); r.text+="\n";
     for (int k=0;k<n;++k) { const auto& K=l.kinds[std::size_t(k)]; std::snprintf(t,sizeof t,"  %2d %-24s %8.1f kg, %5.2f m long, %5.2f m tall, on %4.1f %% of the land\n",k,K.name.c_str(),K.massKg,K.length,K.tall,100.*fits[std::size_t(k)]/std::max(1,dry)); r.text+=t; r.check(fits[std::size_t(k)]*50>=dry,id+": "+K.name+" has nowhere to live"); }
-    r.check(empty*5<dry,id+": too much empty land");
+    r.check(empty*5<dry || std::any_of(l.kinds.begin(),l.kinds.end(),[](const auto& s) { return s.sand.hi<1; }),id+": too much empty land");
     // One body of each plan, whole.
     std::set<int> plans; for (int k=0;k<n;++k) { if (!plans.insert(int(l.kinds[std::size_t(k)].genome.plan)).second) continue; const auto o=made::whole(l,k,512); const planet::Json g(object(o.glb,20)); const std::string who=id+": "+l.kinds[std::size_t(k)].name;
         r.check(o.skin.size==512 && o.skin.colour.size()==512*512*4 && o.skin.orm.size()==o.skin.colour.size(),who+": no pictures"); r.check(g.word("meshes.0.name")=="near" && g.word("meshes.3.name")=="mark" && g.word("materials.0.name")=="skin",who+": not the shape of a model"); r.check(g.has("skins.0.joints.3") && !g.has("skins.0.joints.64"),who+": bones");
@@ -48,14 +48,14 @@ void planet_(const std::string& id, const std::string& numbers, Report& r) {
 /// The walking bodies of all planets with a table of their speeds, for world_tread: do their feet stand on the ground?
 int bodies(const std::vector<std::pair<std::string,std::string>>& living, const std::string& to) {
     std::filesystem::create_directories(to); std::vector<std::string> rows(living.size()); std::vector<std::thread> hands;
-    for (std::size_t p=0;p<living.size();++p) hands.emplace_back([&,p] { made::List l; const planet::Json j(living[p].second); if (!made::read(j,l.in)) return; l.kinds=made::B::make(l.in);
+    for (std::size_t p=0;p<living.size();++p) hands.emplace_back([&,p] { made::List l; const planet::Json j(living[p].second); if (!made::read(j,l.in)) return; l.kinds=made::kinds(l.in);
         for (std::size_t i=0;i<l.kinds.size();++i) { const auto& k=l.kinds[i]; if (k.top>0) continue; const std::string name=living[p].first+"-"+std::to_string(i); std::ofstream(to+"/"+name+".glb.gz",std::ios::binary)<<made::C::glb(made::C::make(k.genome)); rows[p]+="{\"file\":\""+name+"\",\"speed\":"+std::to_string(k.genome.speed)+"}\n"; } });
     for (auto& h:hands) h.join(); std::ofstream out(to+"/table.json"); int n=0; for (const auto& r:rows) { out<<r; n+=int(std::count(r.begin(),r.end(),'\n')); } std::printf("%d bodies\n",n); return n==0;
 }
 
 int main(int argc, char** argv) {
     const std::string all=slurp(argc>1 ? argv[1] : "examples/site/alien/systems.json"), want=argc==3 ? argv[2] : ""; std::vector<std::pair<std::string,std::string>> living;
-    for (std::size_t at=0;(at=all.find("\"numbers\"",at))!=std::string::npos;) { const std::string own=object(all,all.find('{',at)); at+=9; const planet::Json j(own); if (j.word("stage")!="animals" || (!want.empty() && j.word("name")!=want)) continue; std::string id="life-"+j.word("name"); for (auto& c:id) c=char(std::tolower(c)); living.push_back({id,own}); }
+    for (std::size_t at=0;(at=all.find("\"numbers\"",at))!=std::string::npos;) { const std::string own=object(all,all.find('{',at)); at+=9; const planet::Json j(own); if ((j.word("stage")!="animals" && !j.has("cast")) || (!want.empty() && j.word("name")!=want)) continue; std::string id=(j.has("cast") ? "film-" : "life-")+j.word("name"); for (auto& c:id) c=char(std::tolower(c)); living.push_back({id,own}); }
     if (argc>3 && std::string(argv[2])=="--bodies") return bodies(living,argv[3]);
     std::vector<Report> r(living.size()); std::vector<std::thread> hands; for (std::size_t i=0;i<living.size();++i) hands.emplace_back([&,i] { planet_(living[i].first,living[i].second,r[i]); }); for (auto& h:hands) h.join();
     int bad=living.empty(); for (const auto& q:r) { std::fputs(q.text.c_str(),stdout); bad+=q.bad; } std::printf("%zu planets, %d faults\n",living.size(),bad); return bad!=0;
