@@ -73,6 +73,9 @@ namespace detail { struct Course; }
 struct Sapling { Point at; float a=0, age=.5f; std::uint32_t kind=0; };
 struct Tree { Vec at; float a, age; std::uint32_t kind, part; };
 struct Patch { Area kind=NoArea; std::vector<Ring> rings; bool made=false, bare=false; std::uint8_t look=0; Color paint{}; bool flows=false; };       // flows: a river, a canal or a dock, not a pond; made: by hand (Places.h), in its own colour and stuff; bare: only people walk there, nothing is drawn
+inline constexpr std::uint8_t kBrine=1;      // Patch::look of a salt pond: `paint` is the colour of its water
+/// Sea water goes from pond to pond and grows thicker: grey green at first, then milky, pink with the microbes of brine, and in the end a white crust with little over it.
+inline Color brineOf(std::uint32_t h) { static constexpr Color kinds[8]={{104,116,104},{116,122,106},{146,142,124},{158,150,130},{152,140,124},{164,138,126},{176,152,140},{204,194,182}}; h^=h>>15; h*=0x2C1B3C6Du; h^=h>>13; return kinds[h&7]; }
 struct Kept { struct Place { std::vector<Ring> outline; unsigned gone; }; std::vector<Place> places; std::vector<Point> lamps; std::vector<Sapling> wood; std::vector<Car> things; struct Pool { Point at; float radius; std::uint8_t tone, power; }; std::vector<Pool> pools; };
 /// Where streets meet, worked out by Drive.h: what is painted there, which corners are round, where signals stand. Places in units of the cell, sizes in metres.
 struct Plan {
@@ -820,7 +823,19 @@ inline Flat flat(const Cell& c) {
             for (const int step:{1,-1}) for (std::size_t q=1;q<line.size();++q) { const std::size_t i=step>0 ? q : line.size()-1-q; line[i][4]=std::min(line[i][4],line[i-std::size_t(step)][4]+.12); }
             for (int pass=0;pass<2;++pass) { std::uint32_t last[2]{}; bool open=false; for (const auto& [x,y,nx,ny,w]:line) { if (w<=0) { open=false; continue; }
                 const double in=w*(pass ? 3.2+beaches.wave(x,y,19,81)*1.8+beaches.wave(x,y,6,82)*.5 : 7.5+beaches.wave(x,y,31,83)*3+beaches.wave(x,y,8,84)*.8), out=w*16; const Color k2=pass ? Color{118,103,82} : Color{150,132,104}; const auto p=vertex(x+nx*in,y+ny*in,k2,120), q=vertex(x-nx*out,y-ny*out,k2,120); if (open) for (const auto v:{last[0],last[1],p,p,last[1],q}) f.index.push_back(v); last[0]=p; last[1]=q; open=true; } } } }
-    for (const auto& a:c.patches) if (a.kind==Water) fill(a.rings,sea,a.flows ? 255 : 236);
+    for (const auto& a:c.patches) if (a.kind==Water && a.look!=kBrine) fill(a.rings,sea,a.flows ? 255 : 236);
+    for (const auto& a:c.patches) if (a.kind==Water && a.look==kBrine) {
+        fill(a.rings,a.paint,241);
+        // Where the water has drawn back lies salt, a band of uneven width with a damp one beside it.
+        for (const auto& r:a.rings) { const double turn=area2(r)>0 ? 1 : -1; std::uint32_t last[4]{}; bool open=false;
+            for (std::size_t i=0;i<r.size();++i) { const Point p=r[i], q=r[(i+1)%r.size()]; const double dx=q.x-p.x, dy=q.y-p.y, l=std::hypot(dx,dy); if (l<1e-6) continue;
+                if ((p.x==q.x && (p.x<=0 || p.x>=kUnit)) || (p.y==q.y && (p.y<=0 || p.y>=kUnit))) { open=false; continue; }       // cut by the cell, not a bank
+                const int n=std::clamp(int(l*unit/(c.z<14 ? 40 : 9)),1,400); const double nx=-dy/l/unit*turn, ny=dx/l/unit*turn;
+                for (int k=0;k<=n;++k) { const double x=p.x+dx*k/n, y=p.y+dy*k/n, at=(x+y*1.7)*unit, wide=5+1.9*std::sin(at/23)+1.5*std::sin(at/9.1+1.3)+1.1*std::sin((x-y)*unit/47); const Color damp{std::uint8_t((a.paint[0]+226)/2),std::uint8_t((a.paint[1]+219)/2),std::uint8_t((a.paint[2]+206)/2)};
+                    const std::uint32_t row[4]={vertex(x,y,{226,219,206},120),vertex(x+nx*wide*.6,y+ny*wide*.6,{226,219,206},120),vertex(x+nx*wide*.6,y+ny*wide*.6,damp,241),vertex(x+nx*wide*1.9,y+ny*wide*1.9,a.paint,241)};
+                    if (open) for (const int e:{0,2}) for (const auto v:{last[e],last[e+1],row[e],row[e],last[e+1],row[e+1]}) f.index.push_back(v);
+                    std::copy(row,row+4,last); open=true; } } }
+    }
     for (const auto& a:c.patches) if (a.kind==Ruins) fill(a.rings,earth,200);       // over the water too: ice lies there
     if (const Banks banks(c); banks) { const auto great=laid(c,banks); const auto sole=[&](P2 p, P2 way, double half) {      // the feet of piers: the water of Cities.h lies deeper than the sheet and they reach down to it
         std::uint32_t v[4]; const double n=1.5/unit, w=half/unit; for (int i=0;i<4;++i) { const double a=i&1 ? n : -n, b=i&2 ? w : -w; v[i]=vertex(p.x+way.x*a-way.y*b,p.y+way.y*a+way.x*b,gray(138,6),40); }
