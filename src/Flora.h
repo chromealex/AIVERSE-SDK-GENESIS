@@ -45,6 +45,8 @@ struct Wood {
     Root root=Root::flare; double rootHigh=.08, rootWide=.12; int roots=7;       // shares of the height
     double lianas=0, props=0, beard=0;      // 0..1: climbers on it and between its boughs, roots that come down from the boughs, moss that hangs
     double guests=0;                        // 0..1: rosettes and ferns that sit on its boughs
+    double taper=.75, crook=.12;            // of the trunk: how much of its radius it loses up to its top; how far it strays from its line
+    double flute=.15, twist=0; int joints=0;        // ribs down the trunk, 0 round .. 1 deep; their turns from foot to top; knots along it, as on bamboo
 };
 enum class Blade { lance, oval, heart, round, arrow, lobed, hand, strap, needle, scale, fan, spoon, star, ribbon, thread };
 enum class Compound { simple, pinnate, twice_pinnate, palmate, frond, trifoliate };
