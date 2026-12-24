@@ -1660,6 +1660,7 @@ async function mount(canvas, o) {
     await stood; try {
       const b = new Uint8Array(await (await fetch(o.sky + 'stars.bin')).arrayBuffer()); heap(b, p => M._world_stars(p, b.length));
       for (const [i, u] of [[0, o.sky + 'milkyway.jpg'], [1, o.galaxy]]) { const p = await pixels(u, big); heap(p.data, a => M._world_picture(-1, i, p.width, p.height, a)); }
+      { await nebulae(); const p = await pixels(o.mists + 'far.webp'); heap(p.data, a => M._world_nebulae_far(p.width, p.height, a)); }      // the nebulae of the distant sky
     } catch (e) { console.warn('world: sky ' + e.message); }
     // Stars of clusters: brought when somebody flies to one, given back half a minute after nobody is there.
     let here = false, idle = 0, busy = false; crowded = setInterval(async () => {
