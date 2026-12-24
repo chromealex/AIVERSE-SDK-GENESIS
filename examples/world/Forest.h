@@ -170,13 +170,14 @@ public:
         Land& land=*i->second; Patch& p=land.patches[key(tile)]; p.planted=true; p.born=now_;
         double m[3]; if (size<sizeof m+sizeof(planet::Tree)) return;
         std::memcpy(m,bytes,sizeof m); p.grove.middle={m[0],m[1],m[2]}; p.grove.trees.resize((size-sizeof m)/sizeof(planet::Tree));
-        std::memcpy(p.grove.trees.data(),bytes+sizeof m,p.grove.trees.size()*sizeof(planet::Tree)); p.fresh=true;
-        for (auto& t:p.grove.trees) {
-            const std::size_t k=std::min(std::size_t(t.kind),land.count.size()-1); const float own=t.a*977.f;
-            t.model=float(land.first[k]+std::min(int((own-std::floor(own))*float(land.count[k])),land.count[k]-1));
-            p.reach=std::max(p.reach,double(std::sqrt(t.x*t.x+t.y*t.y+t.z*t.z))+land.plan.wood.heightM);
-        }
+        std::memcpy(p.grove.trees.data(),bytes+sizeof m,p.grove.trees.size()*sizeof(planet::Tree)); shaped(land,p);
     }
+    /// Trees that stand on no ground of the planet, as those of its islands (Isles.h). The list takes the place of the one before.
+    void guests(gfx::Device& dev, int body, std::vector<planet::Grove> list) {
+        const auto i=lands_.find(body); if (i==lands_.end()) return; Land& land=*i->second; for (auto& p:land.aloft) world::drop(dev,p.sheet); land.aloft.clear();
+        for (auto& g:list) { Patch& p=land.aloft.emplace_back(); p.planted=true; p.born=now_; p.grove=std::move(g); shaped(land,p); }
+    }
+    bool hosts(int body) const { const auto i=lands_.find(body); return i!=lands_.end() && !i->second->aloft.empty(); }
     void town(ForestTown t) { town_=std::move(t); }
     /// Open ground for a camera that stands: no trunk within r metres of the line from a to b, metres from the centre of the body. The list takes the place of the one before.
     struct Glade { Vec a, b; double r=0; };
@@ -348,7 +349,7 @@ private:
     };
     struct Land {
         ForestPlan plan; std::vector<Form> forms; std::vector<int> first, count;
-        std::unordered_map<std::uint64_t,Patch> patches; std::vector<Shown> shown; std::vector<Run> runs, castRuns, mapRuns[4]; unsigned sorted=0;       // mapRuns: those that stand in one of the nested maps, for the maps in `sorted`
+        std::unordered_map<std::uint64_t,Patch> patches; std::vector<Patch> aloft; std::vector<Shown> shown; std::vector<Run> runs, castRuns, mapRuns[4]; unsigned sorted=0;       // mapRuns: those that stand in one of the nested maps, for the maps in `sorted`
         struct RindRun { const Form* form; int first, count; bool fine, green, thin; }; std::vector<RindRun> rinds; float leaves=0, rind=0, round=0;      // Closeup.h: metres to which it comes in this frame
         Air air; gfx::TextureHandle skin, shape, trees; int room=0; std::vector<std::uint8_t> sent;
         Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1, near=0; bool drawn=false; Patch street;
@@ -357,7 +358,7 @@ private:
         std::size_t shot=0; int cols=2, rows=kRises; Shoot shoot;           // forms on the sheets `skin` and `shape`, and how they lie there; planted trees that came later wait for the next ones
         bool posed(std::size_t park_) const { return park[park_]>=0 && std::size_t(park[park_]+parked[park_])<=shot; }
         void forget(gfx::Device& dev) { shoot.stop(dev); world::drop(dev,skin); world::drop(dev,shape); shot=0; }
-        void shutdown(gfx::Device& dev) { for (auto& [k,p]:patches) world::drop(dev,p.sheet); patches.clear(); world::drop(dev,street.sheet); forget(dev); world::drop(dev,trees); }
+        void shutdown(gfx::Device& dev) { for (auto& [k,p]:patches) world::drop(dev,p.sheet); patches.clear(); for (auto& p:aloft) world::drop(dev,p.sheet); aloft.clear(); world::drop(dev,street.sheet); forget(dev); world::drop(dev,trees); }
     };
     struct Shader {
         gfx::ShaderHandle shader; gfx::PipelineHandle pipe; std::string v, f;
@@ -371,6 +372,15 @@ private:
         void shutdown(gfx::Device& dev) { if (pipe.valid()) dev.destroyPipeline(pipe); if (shader.valid()) dev.destroyShader(shader); pipe={}; shader={}; }
     };
 
+    /// Which model each tree has, and how far they stand from the middle.
+    static void shaped(const Land& land, Patch& p) {
+        p.fresh=true;
+        for (auto& t:p.grove.trees) {
+            const std::size_t k=std::min(std::size_t(t.kind),land.count.size()-1); const float own=t.a*977.f;
+            t.model=float(land.first[k]+std::min(int((own-std::floor(own))*float(land.count[k])),land.count[k]-1));
+            p.reach=std::max(p.reach,double(std::sqrt(t.x*t.x+t.y*t.y+t.z*t.z))+land.plan.wood.heightM);
+        }
+    }
     static std::uint64_t key(const planet::Tile& t) { return std::uint64_t(t.x)<<36|std::uint64_t(t.y)<<8|std::uint64_t(t.level)<<3|std::uint64_t(t.face); }
     Land* find(const Frame& f) { const auto i=lands_.find(f.body); return i==lands_.end() || f.pixels<200 ? nullptr : i->second.get(); }
     bool full(gfx::Device& dev, Program& p, const char* label, Program::Desc d) { if (p.init(dev,label,std::move(d))) return true; error_=p.error(); return false; }
@@ -648,6 +658,7 @@ private:
             show(patch(t,d),d);
         };
         for (int face=0;face<6;++face) walk(walk,{face,0,0,0});
+        for (auto& p:l.aloft) if (const double d=std::max(planet::length(p.grove.middle-f.eye)-p.reach,0.);d<cards) { p.seen=now_; show(&p,d); }
         l.share=wanted ? double(have)/wanted : 1;
         std::sort(l.shown.begin(),l.shown.end(),[](const Shown& a, const Shown& b) { return a.d<b.d; });
     }
