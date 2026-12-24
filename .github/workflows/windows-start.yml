@@ -1,25 +1,37 @@
-name: windows-start
+# Does the site open in Chrome and Edge of Windows? They draw through Direct3D 11, whose compiler refuses shaders that every other machine takes:
+# on Dec 24 2026 two of the clouds did it, and nobody with Windows saw the scene. Run before each publication: push the built commit to a branch
+# that is not served, start this with its name, publish when both jobs are green.
+name: Windows start
 on:
   workflow_dispatch:
+    inputs:
+      site: { description: 'Commit or branch with the built site; empty: the one that is published', required: false, default: '' }
+      tour: { description: 'Places after the start, "mars@200 saturn"', required: false, default: 'earth@4000 mars@200 saturn' }
   push:
     branches: [claude/project-thread-96xe60]
-    paths: ['.github/workflows/windows-start.yml', 'tools/bench/tmp/**']
+    paths: ['.github/workflows/windows-start.yml', 'tools/bench/windows_start.mjs']
 permissions:
   contents: read
 jobs:
   open:
+    name: ${{ matrix.browser }}
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix:
-        browser: [chrome]
-        tour: ['', 'earth earth@4000 earth@85 moon moon@100', 'mars mars@200 venus venus@20000 jupiter saturn', 'film-miller film-miller@200 film-tatooine film-tatooine@200 film-m6-117@200', 'film-pandora film-pandora@60 film-arrakis@200 film-yavin-4@60 film-death-star', 'europa europa@100 titan enceladus uranus neptune sun mercury']
-        include: [{ browser: msedge, tour: 'earth@4000' }]
+      matrix: { browser: [chrome, msedge] }
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: tools/bench }
+        with: { path: tools, sparse-checkout: tools/bench }
+      - uses: actions/checkout@v4
+        with: { path: site, ref: "${{ inputs.site || 'gh-pages' }}" }
       - run: npm install --no-save playwright
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
-      - run: node tools/bench/windows_start.mjs https://chromealex.github.io/AIVERSE-SDK-GENESIS/ ${{ matrix.browser }} 60 out
-        env: { FIX: '1', OPEN: '1', TOUR: '${{ matrix.tour }}' }
+      - name: Open the site
+        shell: pwsh
+        env: { TOUR: "${{ inputs.tour || 'earth@4000 mars@200 saturn' }}" }
+        run: |
+          Start-Process python -ArgumentList '-m','http.server','8010','-d','site' -WindowStyle Hidden
+          Start-Sleep 4
+          node tools/tools/bench/windows_start.mjs http://localhost:8010/ ${{ matrix.browser }} 60 out
+          exit $LASTEXITCODE
