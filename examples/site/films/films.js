@@ -73,10 +73,10 @@ const PLACES = {
   'film-m6-117': { name: 'M6-117', sub: 'три солнца', line: 'Пустыня, где темнеет только в затмение',
     told: 'Планета стоит между своими солнцами, и ночи на ней нет. Раз в 22 года соседняя планета с кольцами закрывает свет, и наступает тьма.',
     ours: 'Между солнцами планета не удержалась бы: такое место неустойчиво. У нас она ходит близко к красному карлику, а два других солнца стоят далеко. Когда они оказываются с разных сторон, ночи нет нигде на планете, это около четырёх суток за год в 58 суток. В остальное время ночь бывает. По расчёту моря при таком свете давно испарились.',
-    facts: [['День без ночи', '4 суток из 58', 'Когда солнца стоят с разных сторон'], ['Большое затмение', 'раз в 11 лет', 'Наш расчёт, в фильме раз в 22 года'], ['Темнота', 'меньше часа', 'Ещё три часа света меньше половины. В фильме она длится намного дольше']], go: [['suns', 'Три солнца'], ['shades', 'Три тени'], ['dark', 'Затмение'], ['white', 'День без ночи']] },
+    facts: [['День без ночи', '4 суток из 58', 'Когда солнца стоят с разных сторон'], ['Большое затмение', 'раз в 11 лет', 'Наш расчёт, в фильме раз в 22 года'], ['Темнота', 'меньше часа', 'Ещё три часа света меньше половины. В фильме она длится намного дольше'], ['Затмение вблизи', 'увеличено в 6 раз', 'Кнопка приближает солнце, как телеобъектив. На небе диск соседа чуть шире градуса, вдвое больше Луны у нас']], go: [['suns', 'Три солнца'], ['shades', 'Три тени'], ['dark', 'Затмение'], ['white', 'День без ночи']] },
   'film-m6-117-giant': { name: 'Сосед', sub: 'гигант с кольцами', line: 'Планета с кольцами, которая закрывает красное солнце',
     told: 'Огромная планета с кольцами проходит перед солнцами, и на соседней планете становится темно.',
-    ours: 'Гигант рыхлый: он почти с Юпитер, но в четыре раза легче. Ближе он сбил бы соседа с орбиты, меньше не закрыл бы солнце целиком. Кольца из камней: лёд так близко к звезде испарился бы. Чтобы темнело на недели, кольца нужны огромные: у звезды V1400 Центавра что-то подобное закрывало свет 56 дней.' },
+    ours: 'Гигант рыхлый: он почти с Юпитер, но в четыре раза легче. Ближе он сбил бы соседа с орбиты, меньше не закрыл бы солнце целиком. Кольца из камней: лёд так близко к звезде испарился бы. Чтобы темнело на недели, кольца нужны огромные: у звезды V1400 Центавра что-то подобное закрывало свет 56 дней. Цвет у него тёмный, и выбрали его мы: светлый гигант в затмение был бы светлее неба, потому что его освещают два других солнца.' },
   'film-canopus': { name: 'Канопус', sub: 'звезда Арракиса', line: 'Настоящая звезда, у которой роман поместил Арракис',
     told: 'Фильм звезду не называет. В романе Фрэнка Герберта Арракис ходит вокруг Канопуса, второй по яркости звезды земного неба.',
     ours: 'Размер, температура и место звезды измерены: она в 73 раза шире Солнца и светит примерно как 16 000 Солнц. Поэтому планета стоит в 115 раз дальше от неё, чем Земля от Солнца. Планет у Канопуса никто не находил.' },
@@ -100,10 +100,11 @@ function sky(p, s) { const [x, y, z] = way(s), a = p.lat * RAD, o = p.lon * RAD,
 function back(p, heading, metres, radius) { const s = metres / radius, b = (heading + 180) * RAD, a = p.lat * RAD, lat = Math.asin(Math.sin(a) * Math.cos(s) + Math.cos(a) * Math.sin(s) * Math.cos(b)); return { lat: lat / RAD, lon: turn(p.lon + Math.atan2(Math.sin(b) * Math.sin(s) * Math.cos(a), Math.cos(s) - Math.sin(a) * Math.sin(lat)) / RAD) }; }
 // For three shadows the near sun stands low and the weaker pair high: then all three light the ground alike.
 // What the buttons of three suns look for: days round the middle of the eclipse, heights of the near sun and of the far pair, how far from the line of sight. Hours of the eclipse to each side of its middle.
-const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, shades: { days: [-23, -16], near: [7, 10], pair: [16, 32], side: null, only: /buttes/ }, dark: { days: [0, 0], near: [7, 14], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 1.9;
+const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, shades: { days: [-23, -16], near: [7, 10], pair: [16, 32], side: null, only: /buttes/ }, dark: { days: [0, 0], near: [9, 15], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 1.9;
 // at: latitude, longitude, distance, tilt, heading. sun: the place the first sun stands over.
 const SPOTS = {
-  dusk: { at: [34.8326, -131.5675, 796, 84, -84], sun: [7.77, 139.13] }, dunes: { at: [43.3027, 150.4379, 1970, 85.5, 12], sun: [1.79, -155] }, canyon: { at: [-1.8249, 52.8377, 7960, 85.8, -155.4], sun: [-.74, -13.17] },
+  dust: { at: [7.4753, 103.6116, 400, 85, -62], sun: [4.08, 30.25] },
+  dusk: { at: [34.835, -131.5667, 796, 84, -65], sun: [7.77, 139.13] }, dunes: { at: [43.3027, 150.4379, 1970, 85.5, 12], sun: [1.79, -155] }, canyon: { at: [-1.8249, 52.8377, 7960, 85.8, -155.4], sun: [-.74, -13.17] },
   buttes: { at: [7.4691, 103.615, 846, 88.9, -3.7], sun: [4.08, 30.25] }, salt: { at: [-.6524, 128.4735, 441, 88.9, -49.1], sun: [3.78, 50.54] } };
 // On the site the page is given its own dress of the scene, with the scene itself in `view`: what the first does not know is asked of the second.
 const whole = v => !v.view ? v : new Proxy(v, { get(t, k) { const o = k in t ? t : t.view, f = o[k]; return typeof f === 'function' ? f.bind(o) : f; }, has: (t, k) => k in t || k in t.view });
@@ -156,7 +157,8 @@ window.GenesisFilms = async o => {
   }
   const green = () => at && PLACES[at.world.id]?.years && [at.view, at.view.view].find(v => v && v.verdure);      // the page hands over its own view, the scene's lies inside
   const grow = () => { const v = green(); if (v) v.verdure(at.world.id, years).catch(e => console.warn(e)); };
-  function buttons() {
+  function buttons(w) {      // w: the world the page fills its places for; on the way to it `at` is still the one before
+    if (w && w.id && (!at || w !== at.world)) return;
     const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
     for (const b of e.querySelectorAll('[data-film], .film-years')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
     e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
@@ -173,7 +175,7 @@ window.GenesisFilms = async o => {
     // `v` is the view of the page, `world` the scene behind it.
     if (!at || !at.world.film) return; const v = whole(at.view), world = at.view.view || at.view, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
     run++; if (k === 'white' || LOOK[k]) return three(k, v);
-    if (k === 'camp' || k === 'shore' || k === 'canyon') camp(k, v);
+    if (find(at.world.id).camp && (k === 'camp' || k === 'shore' || k === 'canyon')) camp(k, v);
     // The way there takes some ten seconds; the wave is then so far that one sees all of it and of the sea that draws back, and comes in a minute.
     if (k === 'wave') { const q = world.surge && world.surge(at.world.id, 9500, 10); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: 70, tilt: 88 }); }
     // To the bed of a hollow, seven metres from the first of the springs of examples/planet/Shoals.h.
@@ -193,11 +195,14 @@ window.GenesisFilms = async o => {
     if (k === 'giant') { v.sunOver(6, GIANT.lon - 87); v.go(GIANT); }
     if (k === 'noon') noon(v);
     // Tatooine: places of examples/planet/Vistas.h with the suns where the picture is best; a storm goes when another place is chosen.
-    const spot = SPOTS[k === 'dust' ? 'buttes' : k];
+    const spot = SPOTS[k];
     if (spot && at.world.id === 'film-tatooine') {
       const id = at.world.id, [lat, lon, distance, tilt, heading] = spot.at, q = ++trip; shone = v; if (v.sky) v.sky(null); if (v.sunOver) v.sunOver(...spot.sun); v.go({ lat, lon, distance, tilt, heading });
-      // A wish for a storm holds for the place under the camera: made on the way down, it would be forgotten.
-      if (k === 'dust' && v.sky) (async () => { for (let i = 0; i < 400; i++) { await new Promise(r => setTimeout(r, 500)); if (q !== trip || !at || at.world.id !== id) return; const s = v.state(); if (!s.flying && s.altitude < 5000 && v.weather && v.weather.choices.includes('dust')) { v.sky('dust'); return; } } })();
+      // A wish for a storm holds for the place under the camera: made on the way there, it would be forgotten. So it is made there, and made again until it has held for two seconds.
+      if (k === 'dust' && v.sky) (async () => { for (let i = 0, held = 0; i < 400 && held < 4; i++) {
+        await new Promise(r => setTimeout(r, 500)); if (q !== trip || !at || at.world.id !== id) return; const s = v.state(), w = v.weather;
+        if (s.flying || s.altitude > 5000 || Math.hypot(s.lat - lat, turn(s.lon - lon)) > .5 || !w || !w.choices.includes('dust')) held = 0; else if (w.chosen === 'dust') held++; else { held = 0; v.sky('dust'); }
+      } })();
     }
     // Arrakis: the light is put low, for dunes without shadows are flat. The storm is called when the camera has come: a chosen weather belongs to the place under the eye.
     if (k === 'dunes' && at.world.id === 'film-arrakis') v.go({ lat: 10, lon: -120, heading: 200, distance: 5000, tilt: 83, sun: [0, 166] });
@@ -217,7 +222,8 @@ window.GenesisFilms = async o => {
   // Of the finest places of the planet and the hours of those days the best is taken: rocks before the camera and the suns where they should be.
   let was = null, run = 0; const home = () => { run++; if (was) was[0].time(was[1]); was = null; };
   // Days go by in so many milliseconds once the camera stands.
-  function roll(v, mine, start, days, ms) { let since = null; const step = clock => { if (mine !== run) return; if (v.state().flying) return requestAnimationFrame(step); since ??= clock; const x = Math.min(1, (clock - since) / ms); v.time(start + x * days); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
+  /// The clock starts once the camera has come down: on the page the flight begins a little after go(), and an eclipse was over before the landing. Who flies away stops it.
+  function roll(v, mine, start, days, ms, on) { let since = null; const step = clock => { if (mine !== run) return; const s = v.state(); if (s.flying || s.altitude > 300) { if (since === null) requestAnimationFrame(step); return; } since ??= clock; const x = Math.min(1, (clock - since) / ms); v.time(start + x * days); if (on) on(x); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }
   async function three(k, v) {
     const world = at.world, id = world.id, { jd } = systems.find(q => q.planets.some(p => p.id === id)), mine = ++run, now = v.jd; if (v.suns(id).length < 3) return; was = was || [v, now];
     if (k === 'white') { v.time(jd + 1.5); const [a, b] = v.suns(id); if (!b) return; const s = [way(a), way(b)], m = [s[0][1] * s[1][2] - s[0][2] * s[1][1], s[0][2] * s[1][0] - s[0][0] * s[1][2], s[0][0] * s[1][1] - s[0][1] * s[1][0]], l = Math.hypot(...m) * (m[2] < 0 ? -1 : 1); return void v.go({ lat: Math.asin(m[2] / l) / RAD, lon: Math.atan2(m[1] / l, m[0] / l) / RAD, distance: 2.4e7, tilt: 0, heading: 0 }); }
@@ -240,8 +246,9 @@ window.GenesisFilms = async o => {
     if (k === 'shades') return void v.go({ lat: p.lat, lon: p.lon, heading: heading + 135, distance: 16 * (p.tall || 300), tilt: 62 });
     v.go({ ...(side === null ? { lat: p.lat, lon: p.lon } : back(p, p.heading, p.distance * Math.sin(p.tilt * RAD), world.radiusKm * 1000)), heading, distance: 3, tilt: k === 'dark' ? 98 : 93 });
     if (k !== 'dark') return;
-    // Almost four hours pass in three quarters of a minute once the camera stands.
-    roll(v, mine, start, 2 * DARK / 24, 45e3);
+    // Almost four hours pass in three quarters of a minute once the camera stands. Such a sun is a dot in a wide picture, so a long lens draws it near and lets it go at the end.
+    let step = 0; const sun = v.suns(id)[0].id;
+    roll(v, mine, start, 2 * DARK / 24, 45e3, x => { if (step < 1 && x > .1) { step = 1; if (v.tele) v.tele(sun, 6, 9); } else if (step < 2 && x > .84) { step = 2; if (v.tele) v.tele(null); } });
   }
   // Where a moon of Arrakis stands low in a dark sky, in the middle of the picture, clear of the panels, the fuller of the two first. The light is the true one: moving the star would leave the moons their old phase.
   function moonrise(v) {

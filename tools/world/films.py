@@ -56,7 +56,7 @@ SUNS3 = {"star": {"id": "film-m6-117-star", "name": "M6-117 A", "kelvin": 3800, 
     "ra": 212, "dec": -24, "pc": 640, "jd": 2461406.375}
 SUNS3_AT = .4                                                                   # rad: where planet and neighbour stand in the middle of the eclipse
 SUNS3_PLANETS = [
-    {"id": "film-m6-117-giant", "name": "M6-117 g", "radiusEarth": 10.83, "au": .1944, "e": .004, "apsis": SUNS3_AT, "lean": .8, "node": SUNS3_AT, "dayHours": 17, "tiltDeg": 32, "season": .1, "color": "#a98f6e", "mass": 75, "rings": {"inner": 1.16, "outer": 1.66, "depth": 3.4, "seed": 7}},
+    {"id": "film-m6-117-giant", "name": "M6-117 g", "radiusEarth": 10.83, "au": .1944, "e": .004, "apsis": SUNS3_AT, "lean": .8, "node": SUNS3_AT, "dayHours": 17, "tiltDeg": 32, "season": .1, "color": "#5c4c3c", "dark": .12, "mass": 75, "rings": {"inner": 1.16, "outer": 1.66, "depth": 3.4, "seed": 7, "bright": .38}},
     {"id": "film-m6-117", "name": "M6-117", "radiusEarth": .97, "au": .24, "e": .012, "apsis": SUNS3_AT, "dayHours": 52, "tiltDeg": 25, "season": .3, "color": "#b98a5a", "bright": .27, "cloud": .06, "mass": .9, "vistas": "buttes,hoodoos,canyon", "soil": [.300, .180, .105], "sand": [.440, .300, .185],
      "air": {"pressurePa": 90000, "oxygenPpm": 180000, "carbonDioxidePpm": 5000, "oceanPermille": 5}},
 ]
@@ -89,7 +89,7 @@ def suns3(numbers):
             print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {o['days']} days, light {[round(v, 3) for v in suns3_light()]}")
         else:
             flux = light(SUNS3["star"], q["au"])
-            o["gas"] = {"massEarth": q["mass"], "gravityG": round(q["mass"] / q["radiusEarth"] ** 2, 2), "fluxEarth": round(flux, 3), "teqK": round(278.5 * flux ** .25), "locked": False, "hours": q["dayHours"], "estimated": ["mass"]}
+            o["gas"] = {"massEarth": q["mass"], "gravityG": round(q["mass"] / q["radiusEarth"] ** 2, 2), "fluxEarth": round(flux, 3), "teqK": round(278.5 * flux ** .25), "locked": False, "hours": q["dayHours"], "dark": q["dark"], "estimated": ["mass"]}
         row["planets"].append(o)
     return row
 
@@ -99,7 +99,7 @@ def suns3(numbers):
 TATOO = {"star": {"id": "film-tatoo-1", "name": "Tatoo I", "kelvin": 5650, "radiusSun": .975, "massSun": .98,
                   "companions": [{"id": "film-tatoo-2", "name": "Tatoo II", "kelvin": 4950, "radiusSun": .78, "massSun": .8, "au": .12, "e": .05, "phase": 2.3, "apsis": .7, "tilt": 0}]}, "ra": 118, "dec": 24, "pc": 1.3e7}
 TATOOINE = {"id": "film-tatooine", "name": "Tatooine", "year": 304, "e": .02, "phase": .6, "mass": .8, "radius": .93, "day": 23, "tilt": 12, "color": "#c79a68", "bright": .3, "cloud": .05,
-            "vistas": "dunes,playa,canyon,buttes,hoodoos",
+            "vistas": "dunes,playa,canyon,buttes,hoodoos", "veil": .14,          # a storm through which rocks a kilometre away still show
             "clear": {"miePermille": 750, "hazeMicroPerM": 78, "dustPermille": 400, "mieTint": [1000, 800, 620]},  # a calm day: the model gives the dust of a year with its storms
             "soil": [.43, .275, .155], "sand": [.56, .385, .225], "rock": [.33, .205, .125],
             "air": {"pressurePa": 90000, "oxygenPpm": 205000, "carbonDioxidePpm": 3000, "oceanPermille": 2}}
@@ -127,7 +127,7 @@ def tatooine(numbers):
     au, light, _, edge = two_suns()
     q, n, pair = TATOOINE, numbers[TATOOINE["id"]], TATOO["star"]["companions"][0]
     pair["days"] = round(365.25 * math.sqrt(pair["au"] ** 3 / (TATOO["star"]["massSun"] + pair["massSun"])), 4)
-    n["name"], n["plants"], n["locked"], n["dayHours"], n["tiltDeg"], n["vistas"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}, False, q["day"], q["tilt"], q["vistas"]
+    n["name"], n["plants"], n["locked"], n["dayHours"], n["tiltDeg"], n["vistas"], n["stormVeil"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}, False, q["day"], q["tilt"], q["vistas"], q["veil"]
     n["make"]["env"][10:12] = q["tilt"] * 10, q["day"]
     n["make"]["cloud"] = q["cloud"]
     n["air"].update(q["clear"])
@@ -194,7 +194,7 @@ def yavin(numbers):
             n["name"], n["locked"], n["dayHours"], n["tiltDeg"] = m["name"], False, round(days * 24, 1), GIANT["tiltDeg"]
             n["make"]["env"][10:12] = GIANT["tiltDeg"] * 10, round(days * 24)
             n["rainMm"] = n["make"]["env"][7] = m["rain"]           # jungle, as the film shows it: the model alone gives half of this
-            o["numbers"] = n
+            o["numbers"], o["radiusKm"] = n, n["radiusKm"]      # the map is a few kilometres off what was asked for, and the ball must be as large
             print(f"{m['id']}: {n['climate']} {n['surfaceC']} C, {n['gravityG']} g, sea {n['sea']}, {o['days']} days")
         else:
             o["station"], o["turn"] = True, m["turn"]

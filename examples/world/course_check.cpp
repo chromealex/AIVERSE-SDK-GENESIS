@@ -153,6 +153,16 @@ int main() {
         if(t>=40 || c.body()!=b) fail(what+": never comes"); if(one.turn>5 || one.jump>.35) fail(what+": "+std::to_string(one.turn)+" degrees, "+std::to_string(one.jump)+" of the distance in a frame");
     }
 
+    // The overview from a chosen side (the Death Star): as far as the free part of the picture asks, however it changes on the way, and from that side.
+    for(int how=0;how<4;++how) {
+        const std::string what="overview from a side, "+std::to_string(how); const double first=how==1 ? .24 : .37, last=how==0 ? .37 : .24; const Vec side=genesis::planet::direction(6,-28);
+        Spot at; at.direction=side; at.distance=s.bodies[std::size_t(mars)].radius*4; at.whole=true; Course c; c.layout(.6,.5,first); c.start(w,earth); c.step(w,dt); c.fly(w,mars,at); double t=0; Watch one;
+        for(;(c.moving() || t<.5) && t<40;t+=dt) { if(t>=(how==2 ? .5 : how==3 ? 1e9 : 0)) c.layout(.6,.5,last); w.date+=dt/86400; c.step(w,dt); one.see(w,c.view(),what); }
+        if(how==3) { c.layout(.6,.5,last); for(int k=0;k<600;++k) c.step(w,dt); }
+        Course home; home.layout(.6,.5,last); home.start(w,mars); home.step(w,dt); if(t>=40 || c.body()!=mars) fail(what+": never comes");
+        if(std::fabs(c.spot().distance/home.spot().distance-1)>.01) fail(what+": stands at "+std::to_string(c.spot().distance/home.spot().distance)+" of the way"); if(dot(c.spot().direction,side)<.9999) fail(what+": from another side"); if(one.jump>.35) fail(what+": jumps");
+    }
+
     // The sticks: the head turns and the eye stays; a full stroke goes a few heights a second, however far the point looked at is.
     for(double h:{2.,300.,20000.,100000.,900000.}) {
         Course c; Spot at; at.direction=genesis::planet::direction(20,30); at.distance=h/std::cos(.9); at.tilt=.9; at.heading=.4; c.start(w,earth,at); c.step(w,dt);
@@ -414,6 +424,14 @@ int main() {
         while(c.flying() && t<20) { t+=dt; c.step(w,dt); one.see(w,c.view(),what); if(disc==0 && 2*std::asin(std::min(1.,R/length(c.view().from(w,mars))))>20*genesis::planet::kPi/180) disc=t; } lifts=std::max(lifts,disc); if(c.flying() || t>5) fail(what+": there after "+std::to_string(t)+" s"); if(one.turn>6 || one.jump>.35) fail(what+": turns "+std::to_string(one.turn)+" degrees, jumps "+std::to_string(one.jump)); }
       std::printf("from the ground of one world the next is a disc of 20 degrees after %.1f s\n",lifts);
       std::printf("worlds that load: there after %.1f s when ready at .7 s, after %.1f s when ready at 8 s\n",quick,late); }
+    // A star that grows old (World::setLives): it shrinks before a camera that stands, then the camera comes up to what is left, smoothly.
+    { Space old=s; Test w3(old); w3.date=w.date; Course c; c.start(w3,0); for(int k=0;k<5;++k) c.step(w3,dt); auto& R=old.bodies[0].radius; const double R0=R, far=length(c.view().eye);
+      if(!c.still()) fail("a star before the camera is not in the overview"); for(int k=0;k<120;++k) { R=R0*std::pow(.01,(k+1)/120.); c.step(w3,dt); } for(int k=0;k<60;++k) c.step(w3,dt);
+      if(std::fabs(length(c.view().eye)/far-1)>.25) fail("a star that shrinks takes the camera along: "+std::to_string(length(c.view().eye)/far)); if(c.still()) fail("held twice");
+      c.fly(w3,0); Watch one; double t=0; while(!c.inOverview() && t<12) { t+=dt; c.step(w3,dt); one.see(w3,c.view(),"to what is left of a star"); } for(int k=0;k<90;++k) c.step(w3,dt);
+      if(t>8 || one.jump>.35 || std::fabs(length(c.view().eye)/far/.01-1)>.05) fail("to what is left of a star: "+std::to_string(t)+" s, jumps "+std::to_string(one.jump)+", stands at "+std::to_string(length(c.view().eye)/far)); }
+    { Space old=s; Test w3(old); w3.date=w.date; Course c; auto& R=old.bodies[0].radius; const double R0=R; Spot at; at.direction=genesis::planet::direction(20,30); at.distance=R0*.5; c.start(w3,0,at); for(int k=0;k<5;++k) c.step(w3,dt);
+      for(int k=0;k<100;++k) { const double was=R; R=R0*std::pow(300,(k+1)/100.); c.grown(w3,R/was); c.step(w3,dt); const double x=length(c.view().eye)/R; if(x<1.4 || x>1.6) { fail("a star that grows comes over the camera: "+std::to_string(x)); break; } } }
     // To a train or an airliner near the eye: low and short, never through the ground, and it is in the picture at the end.
     for(const double high:{300.,2500.,60e3,260e3}) for(const double off:{0.,.01,.05}) { Rails r{s}; r.date=w.date; r.train=iss; r.planet=earth; Course c; Spot at; at.direction=genesis::planet::direction(48.9+off,2.36-off); at.distance=high; at.tilt=.5; at.heading=1;
       const std::string what="to a train from "+std::to_string(int(high))+" m, "+std::to_string(off)+" degrees"; const double R=s.bodies[std::size_t(earth)].radius; c.start(r,earth,at); for(int k=0;k<5;++k) c.step(r,dt); c.fly(r,iss); Watch one; double top=0, low=1e30, t=0;

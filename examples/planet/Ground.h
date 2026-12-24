@@ -843,9 +843,10 @@ private:
         }
         // A measured shore stays where it is: what is drawn neither lifts islands out of the water nor floods the land. Lakes keep their floor.
         if (survey && look.sea && any(s.finer>zero)) {
-            const F q=s.coarse+s.fine+level, u=h*pick(h<zero,F(.8),F(.25));
-            const F under=pick(s.water<F(-.5),h,pick(s.water>F(.5),h,clamp(q,u*F(1.75)-unit,u)))-q;
-            s.coarse+=pick(s.finer>zero,pick(h<zero,under,most(u-q,zero)),zero);
+            // At the water's edge there is hardly any play: a beach runs on into its bed without a step, or waves would end at a wall of sand.
+            const F q=s.coarse+s.fine+level, u=h*pick(h<zero,F(.8),mix(F(.8),F(.25),smooth(1.5,5,h)));
+            const F under=pick(s.water<F(-.5),h,pick(s.water>F(.5),h,clamp(q,u*F(1.75)-smooth(0,-3,h),u)))-q;
+            s.coarse+=pick(s.finer>zero,pick(h<zero,under,clamp(q,u,h*F(1.3)+smooth(1,4,h)*h*F(6))-q),zero);
         }
     }
 
