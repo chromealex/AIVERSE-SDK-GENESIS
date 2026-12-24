@@ -113,9 +113,65 @@ void climb() {
     check(loaded+lifts>5,"slope: pictures in which an eye that keeps over the loaded ground would be under the drawn one, of "+std::to_string(frames),loaded+lifts);
     check(under==0,"slope: pictures from under the ground",under);
 }
+/// Mountains on the way in: the heights of drafts lack all that is narrower than some hundred metres, so on the slopes they are tens of metres off, not
+/// evenly but as the ridges run. Steps between the tiles of the picture, in pixels. speed: m a picture, for an eye that walks on once the picture is of tiles in full.
+void mountains(const std::string& name, double over, double speed, double most) {
+    const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,name+": no device",0); return; } auto& dev=*card;
+    Ground ground; ground.smaller=false; Ground::View v; std::mt19937 dice(5); const auto random=[&] { return dice()/4294967296.; };
+    Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
+    const auto broad=[](Vec d) { return 900+420*std::sin(d.x*R/1900)*std::sin(d.z*R/2300+d.y*R/3100); };
+    const auto hill=[&](Vec d) { return broad(d)+38*std::sin(d.x*R/95+d.y*R/140)*std::sin(d.z*R/120)+3*std::sin(d.x*R/17+d.z*R/21); };
+    Vec up=pl::direction(26.593475,66.585439); double heading=.4, high=0, sum=0; int frames=0, bad=0, first=-1; double got[3]{}; int n3[3]{}; auto sheet=std::make_unique<Sheet>();
+    for (int step=0;step<900;++step) {
+        const Vec north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up); if (speed>0 && step>300 && step<750) { heading+=.002; up=pl::normalize(up+(north*std::cos(heading)+east*std::sin(heading))*(speed/R)); }
+        f.seconds=step*.05; f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
+        const auto turn=aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},-.15f); f.camera.setPose({0,0,0},turn);
+        float3 planes[4]; const auto cx=turn.rotate({1,0,0}), cy=turn.rotate({0,1,0}), cz=turn.rotate({0,0,-1});
+        const float th=std::tan(f.camera.fovY*.5f), tw=th*float(f.width)/float(f.height); planes[0]=normalize(cx+cz*tw); planes[1]=normalize(cx*-1.f+cz*tw); planes[2]=normalize(cy+cz*th); planes[3]=normalize(cy*-1.f+cz*th);
+        f.eye=up*(R+hill(up)+over); f.altitude=over; ground.begin(step*.05); ground.choose(f,pixel,planes,false,v,1e30);
+        { const int q=step<120 ? 0 : step<300 ? 1 : 2; double g=0; int m=0; for (const auto& t:v.tiles) { const double d=std::max(pl::length(t.ball.centre-f.eye)-t.ball.reach*.5,5.); g+=t.node->tile.side(R)/kGrid/d/pixel*(t.quarter>=0 ? .25 : 1); m+=1; } got[q]+=g/std::max(m,1); ++n3[q]; bool w=false; for (const auto& t:v.tiles) w|=!t.node->draft && t.node->tile.side(R)/kGrid<10; if (w && first<0) first=step; }
+        const auto list=ground.wishes; if (step<20) ground.scout(f,pixel,planes,v);
+        if (step>12 && step%4==0) { double b[2]; const double w=ground.walls(v,pixel,b); ++frames; sum+=w; bad+=w>3; high=std::max(high,w); }
+        for (const auto& w:list) if (w.key.level<4 || random()<(step>820 || w.draft ? .5 : .05)) {
+            const double wide=pl::Tile{0,w.key.level,0,0}.side(R)/kGrid; bake(w.key,0,0,*sheet,[&](Vec d) { return w.draft && wide<160 ? broad(d) : hill(d); });
+            ground.take(dev,w.key,*sheet); if (w.draft) ground.draft(w.key);
+        }
+    }
+    std::printf("     %s: steps over 3 px in %d pictures of %d, mean of the highest %.1f px; first fine whole tile at %d; texel in pixels %.1f %.1f %.1f\n",name.c_str(),bad,frames,sum/frames,first,got[0]/n3[0],got[1]/n3[1],got[2]/n3[2]);
+    check(high<most,name+": highest step between two tiles, px",high);
+}
+/// From one mountain to another on the same planet: up, over and down in three seconds and a half, with the ground of the end asked for from the start on.
+void hop(const std::string& name, double way, double top, double slow) {
+    const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,name+": no device",0); return; } auto& dev=*card;
+    Ground ground; ground.smaller=false; Ground::View v; std::mt19937 dice(5); const auto random=[&] { return dice()/4294967296.; };
+    Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
+    const auto broad=[](Vec d) { return 900+420*std::sin(d.x*R/1900)*std::sin(d.z*R/2300+d.y*R/3100); };
+    const auto hill=[&](Vec d) { return broad(d)+38*std::sin(d.x*R/95+d.y*R/140)*std::sin(d.z*R/120)+3*std::sin(d.x*R/17+d.z*R/21); };
+    const Vec from=pl::direction(26.593475,66.585439), side=pl::normalize(pl::cross(Vec{0,1,0},from)); auto sheet=std::make_unique<Sheet>(); double blur=0; int due=-1, many=0; const int kGo=220, kLand=290;
+    for (int step=0;step<520;++step) {
+        const double t=std::clamp((step-kGo)/double(kLand-kGo),0.,1.), e=t*t*(3-2*t);
+        const auto pose=[&](double e, double over, Frame& g, float3 (&planes)[4]) {
+            const Vec up=pl::normalize(from+side*(way*e/R)), north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up); g.seconds=step*.05; g.turn[0]=east; g.turn[1]=up; g.turn[2]=north*-1.0;
+            const auto turn=aiverse::render::quat::axisAngle({0,1,0},-.4f)*aiverse::render::quat::axisAngle({1,0,0},-.15f); g.camera.setPose({0,0,0},turn); const auto cx=turn.rotate({1,0,0}), cy=turn.rotate({0,1,0}), cz=turn.rotate({0,0,-1});
+            const float th=std::tan(g.camera.fovY*.5f), tw=th*float(g.width)/float(g.height); planes[0]=normalize(cx+cz*tw); planes[1]=normalize(cx*-1.f+cz*tw); planes[2]=normalize(cy+cz*th); planes[3]=normalize(cy*-1.f+cz*th); g.eye=up*(R+hill(up)+over); g.altitude=over; };
+        float3 planes[4]; pose(e,10+top*4*t*(1-t),f,planes); ground.begin(step*.05); ground.choose(f,pixel,planes,false,v,1e30);
+        if (step>=kGo && step<kLand+20) { Frame end=f; float3 to[4]; pose(1,10,end,to); ground.scout(end,pixel,to,v); }
+        const auto list=ground.wishes;
+        double wide=0; for (const auto& s:v.tiles) { const double d=std::max(pl::length(s.ball.centre-f.eye)-s.ball.reach,20.); if (d<3000) wide=std::max(wide,s.node->tile.side(R)/kGrid/d/pixel*(s.quarter>=0 ? .5 : 1)); }
+        if (step>=kLand && step%4==0) blur+=std::min(wide,99.)/58;
+        if (step>=kLand && due<0 && wide<12) due=step-kLand; double b[2]; const double w=step>=kLand ? ground.walls(v,pixel,b) : 0; many+=w>3;
+        for (const auto& w:list) if (w.key.level<4 || random()<(step<150 ? .5 : w.draft ? .4 : slow)) {
+            const double wide=pl::Tile{0,w.key.level,0,0}.side(R)/kGrid; bake(w.key,0,0,*sheet,[&](Vec d) { return w.draft && wide<160 ? broad(d) : hill(d); }); ground.take(dev,w.key,*sheet); if (w.draft) ground.draft(w.key);
+        }
+    }
+    std::printf("     %s: widest texel near by after landing, on the mean %.1f px\n",name.c_str(),blur); check(due>=0 && due<8,name+": pictures after landing until the ground near by is there, if only of drafts",due); check(many<20,name+": pictures after landing with a step over 3 px between two tiles, of 230",many);
+}
 }
 
 int main() {
+    mountains("mountains, standing",25,0,8); mountains("mountains, walking",5,1,8); mountains("mountains, flying",300,25,4); 
+    hop("to a mountain 25 km off",25000,3000,.05); hop("to a mountain 400 km off",400000,90000,.05);
+    hop("to a mountain 25 km off, a slow net",25000,3000,.01); hop("to a mountain 400 km off, a slow net",400000,90000,.01);
     climb();
     travel("the bed of a sea",-66,5,260); travel("land",300,3,1e30);
     travel("the bed of a sea on a phone",-66,5,260,true); travel("land on a phone",300,3,1e30,true);
