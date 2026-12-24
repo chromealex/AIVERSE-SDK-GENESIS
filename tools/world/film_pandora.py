@@ -33,6 +33,8 @@ def row(numbers):
         raise SystemExit(f"{MOON['id']}: {n['climate']}, {n['sea']}: no woods there")
     # One side always looks at the giant, so a day is a way round it. rain: jungle, as the film shows it, the model gives a third of this. glow: the light of living things at night (Air.h, aLife), invented. cast: by the model no animal lives in this air; those of the film are put there (src/Pandora.h).
     n.update(name=MOON["name"], dayHours=round(DAYS * 24, 1), tiltDeg=GIANT["tiltDeg"], locked=False, rainMm=MOON["rain"], radiusKm=round(MOON["radius"] * 6371), vistas="towers,valley,bay,ranges", glow=2, glade=30, isles=ISLES, kept=KEPT, cast="pandora")
+    # The haze of the pictures of the film is green-blue and thick; the model's air is clear and blue. Chosen, not worked out.
+    n["air"].update(miePermille=3400, mieTint=[620, 1120, 980])
     n["make"]["env"][7], n["make"]["env"][10:12] = MOON["rain"], [GIANT["tiltDeg"] * 10, round(DAYS * 24)]
     n["plants"]["canopy"].update(cover=.88, heightM=38, crownM=13, flora="woven")
     # Under those trees undergrowth and beds of bright flowers grown from the numbers (examples/planet/Herbs.h), as the owner's picture shows the land under the mountains.
