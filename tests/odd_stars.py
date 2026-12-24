@@ -14,7 +14,7 @@ T.code = "ru"; T.locale = "ru"; T.n = (n, w) => n + " " + w; T.num = String;
 const fmt = (n, d = 0) => (+n).toFixed(d), near2 = n => String(+(+n).toPrecision(2));
 (0, eval)(fs.readFileSync(star, "utf8"));
 const suns = require(page)({ T, fmt, near2 }), json = JSON.parse(fs.readFileSync(data)), seen = new Set();
-for (const first of suns.stars(json)) for (const w of [first, ...first.kids]) {
+for (const first of suns.stars(json)) for (const w of first.all) {
   if (seen.has(w.id)) throw Error("twice: " + w.id); seen.add(w.id);
   const got = []; suns.cells(w, (id, h, b, s) => got.push([id, h, b, s]));
   if (got.length < 6 || new Set(got.map(c => c[0])).size !== got.length) throw Error(w.id + ": panel");

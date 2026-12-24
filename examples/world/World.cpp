@@ -570,6 +570,7 @@ public:
                 if (star=q.get(); !add(std::move(q))) { star=nullptr; break; }
             }
             star->add(int(i),specOf(b));
+            if (b.parent>=0 && space.bodies[std::size_t(b.parent)].look==Body::Star) spark();      // a star round a star
         }
         // Pairs need the numbers of both stars.
         for (const auto& [i,q]:feeds_) if (pairs) { const Body& b=space.bodies[std::size_t(i)]; const Body& from=space.bodies[std::size_t(b.mate)]; pairs->add(i,Odd::pair(b,from,q)); pairs->period(i,2*kPi/std::max(std::max(from.n,b.n),1e-12)*86400); }
@@ -585,8 +586,10 @@ public:
         if (kind=="supergiant") { make(supers,SupergiantQuality{},SupergiantQuality::phone()); if ((b.own=supers!=nullptr)) supers->add(i,Odd::supergiant(b,q)); }
         if (kind=="dwarf") { make(dwarfs,DwarfQuality{},DwarfQuality::phone()); if ((b.own=dwarfs!=nullptr)) dwarfs->add(i,Odd::dwarf(b,q)); }
         if (q.has("pair") && b.mate>=0) { make(pairs,PairQuality{},PairQuality::phone()); if (pairs) feeds_.push_back({i,q["pair"]}); }
-        if (!sparks.ready() && !sparks.init(*dev)) std::fprintf(stderr,"sparks: %s\n",std::string(dev->lastError()).c_str());
+        spark();
     }
+    /// The light of every star of a system but the one at hand.
+    void spark() { if (!sparks.ready() && !sparks.init(*dev)) std::fprintf(stderr,"sparks: %s\n",std::string(dev->lastError()).c_str()); }
     std::vector<std::pair<int,Json>> feeds_;
     /// The star has a layer that draws its disc by now.
     bool lit(int i) const { return (star && star->shown(i)) || (supers && supers->shown(i)) || (dwarfs && dwarfs->shown(i)); }
