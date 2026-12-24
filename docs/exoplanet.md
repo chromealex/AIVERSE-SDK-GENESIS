@@ -48,6 +48,8 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `planet` | id | start from a catalogue entry (below); any other key overrides it, `null` forgets a value |
 | `starTemperatureK`, `starLuminositySun`, `starRadiusSun`, `starMassSun`, `ageGyr` | K, L☉, R☉, M☉, Gyr | the star (archive `st_teff`, `st_lum`, `st_rad`, `st_mass`, `st_age`) |
 | `semiMajorAU`, `periodDays`, `eccentricity` | AU, d | the orbit (`pl_orbsmax`, `pl_orbper`, `pl_orbeccen`) |
+| `companions` | list of up to 4 | the other stars of the system ([below](#several-stars-and-moons)) |
+| `host` | object | the body is a moon of this planet ([below](#several-stars-and-moons)) |
 | `massEarth`, `minimumMassEarth`, `radiusEarth` | M⊕, R⊕ | the planet (`pl_bmasse`, `pl_msinie`, `pl_rade`) |
 | `rotationHours`, `tiltDeg`, `locked` | h, °, bool | spin; derived when absent |
 | `pressurePa`, `carbonDioxidePpm`, `oxygenPpm`, `temperatureC`, `bondAlbedo`, `oceanPermille`, `magneticPermille` | | measured surface values (Solar System planets) |
@@ -399,6 +401,73 @@ orbit and radius errors are Quintana et al. 2014's; Proxima's age error
 around the 2904 K of Schweitzer et al. 2019. Lower limits (LHS 1140 age, TOI-700
 age) are not sampled; Solar System values carry no error. Any other planet: copy its
 archive values into a request.
+
+## Several stars and moons
+
+`companions` adds stars. The first star stays in the usual keys, and each of
+the others is an object:
+
+```json
+{"starMassSun":0.6897,"starRadiusSun":0.6489,"starTemperatureK":4450,
+ "semiMajorAU":0.7048,"massEarth":105.8,"radiusEarth":8.45,
+ "companions":[{"starMassSun":0.2026,"starRadiusSun":0.2262,"starTemperatureK":3311,
+                "semiMajorAU":0.224,"eccentricity":0.159}]}
+```
+
+It needs an orbit (`semiMajorAU` or `periodDays`, measured against everything
+inside it) and a mass, a luminosity or a temperature with a radius. What is
+missing follows from the main sequence. A star closer in than the planet is
+circled together with the first one. A star further out circles the planet's own.
+
+`host` makes the body a moon. `massEarth`, `radiusEarth` and the air are then
+the moon's; `semiMajorAU`, `periodDays` and `eccentricity` stay the planet's
+orbit round the star; `tiltDeg` is the lean of the moon's orbit.
+
+```json
+{"starTemperatureK":5772,"starLuminositySun":1,"semiMajorAU":1,"massEarth":1,
+ "host":{"massEarth":317.8,"distanceKm":1070000,"eccentricity":0.002}}
+```
+
+`host` needs `massEarth` and `distanceKm` or `periodDays`. It also takes
+`radiusEarth`, `eccentricity` (of the moon's orbit), `bondAlbedo`,
+`internalWm2` (the planet's own heat) and `retrograde`.
+
+New in the reply: `stars` (each star's light on the planet), `zone.always`
+(is the planet in the zone at its faintest and brightest moments too) and
+`verdict.orbitStable: false` when no such orbit lasts; then `stage` is `none`.
+Without the two keys the reply is what it was.
+
+| Step | Model | Source |
+|---|---|---|
+| Lasting orbits | critical orbit round one star or both, for orbits in one plane (`orbitLimitAU`, `orbitRoom`); unstable when more than 10 % past it | Holman & Wiegert 1999 |
+| Light | orbit means for every star, extremes over all phases (`fluxFaintestEarth`, `fluxBrightestEarth`) | Eggl et al. 2012 |
+| Zone edges | each star weighted by its own edge, 1/S = Σ share_i / S_i | Haghighipour & Kaltenegger 2013 |
+| Colour | the single temperature with the same share of red (`lightTemperatureK`) goes into the albedo | |
+| X-rays | every star on its own history; a pair closer than 10 days is held by tides, spins fast for good and never calms down | Lurie et al. 2017; Wright et al. 2011 |
+| Eccentricity | when not given, what the other star forces on a circle | Heppenheimer 1978; Moriwaki & Nakagawa 2004 |
+| Lasting moons | 0.49 of the Hill radius, 0.93 backwards; outside the Roche limit; longest life under tides (`moonLifeGyr`, good to a factor of ten) | Domingos et al. 2006; Barnes & O'Brien 2002 |
+| Moon's light | less the planet's shadow (`eclipsePermille`), plus its reflected light (`hostLightEarth`) | Heller & Barnes 2013 |
+| Moon's heat | the planet's infrared and own glow, larger when young (`hostHeatWm2`), and tides (`tidalHeatMilliW`); both enter the climate and the runaway edge (`heatAsFluxEarth`) | Heller & Barnes 2013, 2015; Barr et al. 2018 |
+| Moon's day | one face to the planet, so its day is about its month | |
+
+Checked by the test `exoplanet_system`:
+
+* eight known planets of two stars all fall on lasting orbits; the published
+  margins of Kepler-16 b (period 14 % over the critical one) and Kepler-38
+  (critical period 81 days) come out;
+* the light of Kepler-16 agrees with the own three-body trajectory of
+  [multiple.md](multiple.md) within 1 %;
+* Kepler-1647 b stays in the conservative zone all the way round, as published,
+  and Kepler-47 c gets 0.9 of Earth's sunlight that swings by 9 %;
+* the large moons of the Solar System stay where they are; Io is in Jupiter's
+  shadow 5.4 % of the time.
+
+Not modelled: tilted orbits of stars (they can swing a planet's eccentricity),
+resonances, eclipses between the stars, the planet's radiation belts and
+magnetic field round a moon, tides of a leaning moon. Tidal heat is a floor: Io
+comes out about five times weaker than measured. A strongly different second
+star changes the ultraviolet chemistry, so `lifeless` and `spectrum` decline
+when the other stars give over 5 % of the light, and `spectrum` declines moons.
 
 ## Limits
 

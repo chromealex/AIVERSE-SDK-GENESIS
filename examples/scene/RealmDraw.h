@@ -13,8 +13,8 @@
 //             camera, dark scorch on the burnt ones
 //   flood     the sea plane rises by the flood water
 //   villages  huts of the people's own shelter (Craft.h: stone, daub, snow, branches), hearth fire, fields,
-//             granary, pen, totem and palisade; villagers as the humanoid figure or a small
-//             capsule, tinted with the people's colour
+//             granary, pen, totem and palisade; villagers as the body the caller draws (Person) or a
+//             small capsule, tinted with the people's colour
 //   culture   (src/Culture.h) workshop, kiln and forge with their fires and smoke, market stalls,
 //             watchtower, stone wall, a circle of standing stones, roads between trading villages;
 //             huts turn to stone with masonry; traders with packs, carts once the wheel is known,
@@ -22,13 +22,13 @@
 //             market awnings, the travellers' tint)
 #pragma once
 #include "Craft.h"
-#include "Player.h"
 #include "Realm.h"
 #include "engine/render/Renderer3D.h"
 #include "engine/render/PhysicalSky.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <vector>
@@ -40,6 +40,7 @@ public:
     using float3=render::float3;
     using float4=render::float4;
     using mat4=render::mat4;
+    using I=std::int64_t;
 
     // craft: the models of what they build, owned by the scene and shared with the stones of the land.
     void build(gfx::Device& dev,const sapience::Mind& mind,craft::Workshop& craft) {
@@ -54,19 +55,23 @@ public:
                 h=settlement::detail::mix(h+std::uint64_t(i));
                 const float x=(float(h&0xffff)/65535.f-.5f)*size.x, y=float((h>>16)&0xffff)/65535.f*size.y, z=(float((h>>32)&0xffff)/65535.f-.5f)*size.z;
                 if (snow) b.box({x,y,z},size.y<20 ? float3{.02f,.02f,.02f} : float3{.05f,.05f,.05f});
-                else b.box({x,y,z},{.03f,.7f,.03f});
+                else if (std::hypot(std::fabs(x+.5f)-6.5f,std::fabs(z+.5f)-6.5f)>1.6f)   // not on the lens: draw() sets the eye here
+                    b.box({x,y,z},{.012f,.7f,.012f});
             }
             return b.upload(dev);
         };
-        rain_=sheet(900,{40,24,40},false);
+        rain_=sheet(1600,{40,24,40},false);
         dustSheet_=sheet(2400,{40,10,40},true);   // grains of 2 cm
         snow_=sheet(700,{40,24,40},true);
         render::MeshBuilder f; f.color(render::rgba(255,255,255)).cone({0,0,0},.5f,1.f,8);
         flame_=f.upload(dev);
-        render::MeshBuilder s; s.color(render::rgba(255,255,255)).sphere({0,0,0},.5f,6,8);
-        puff_=s.upload(dev);
-        render::MeshBuilder q; q.color(render::rgba(255,255,255)).disc({0,0,0},.5f,10);
-        disc_=q.upload(dev);
+        // Soft edges come from the vertices' own alpha: a smoke puff and a tongue of flame turn to the eye
+        // (faceEye), burnt ground lies flat.
+        puff_=soft(false).upload(dev);
+        disc_=soft(true).upload(dev);
+        tongue_=tongue().upload(dev);
+        render::MeshBuilder sh; sh.color(render::rgba(255,255,255)).disc({0,0,0},.5f,10);
+        shield_=sh.upload(dev);
         render::MeshBuilder bx; bx.color(render::rgba(255,255,255)).box({0,.5f,0},{1,1,1});
         box_=bx.upload(dev);
         render::MeshBuilder cy; cy.color(render::rgba(255,255,255)).cylinder({0,0,0},.5f,1.f,10,true);
@@ -92,7 +97,7 @@ public:
         built_=true;
     }
     void release(gfx::Device& dev) {
-        for (auto* m:{&rain_,&snow_,&dustSheet_,&flame_,&puff_,&disc_,&box_,&cylinder_,&bolt_,&folkMesh_}) {
+        for (auto* m:{&rain_,&snow_,&dustSheet_,&flame_,&tongue_,&puff_,&disc_,&shield_,&box_,&cylinder_,&bolt_,&folkMesh_}) {
             if (m->vb.valid()) dev.destroyBuffer(m->vb);
             if (m->ib.valid()) dev.destroyBuffer(m->ib);
             *m={};
@@ -146,6 +151,15 @@ public:
     void sky(render::PhysicalSkySettings& s,const render::PhysicalSkySettings& base,const weather::Now& n) const {
         s=base;
         s.coverage=std::clamp(float(n.cloud)*.001f*.9f+.05f,0.f,.98f);
+        // The pass scatters light once: a closed deck would be black underneath where a real one is grey from light
+        // scattered many times inside it. So it closes into white air instead of cloud.
+        const float shut=std::clamp((s.coverage-.45f)/.35f,0.f,1.f);
+        s.coverage*=1-shut;
+        s.clouds=s.coverage>.02f;
+        s.rayleigh=base.rayleigh*(1-.85f*shut);
+        s.mie=base.mie*(1+9*shut); s.mieHeight=base.mieHeight*(1+shut);
+        s.mieTint={base.mieTint[0]+(.92f-base.mieTint[0])*shut,base.mieTint[1]+(.96f-base.mieTint[1])*shut,base.mieTint[2]+(1-base.mieTint[2])*shut};
+        s.sunRadiance=base.sunRadiance*(1+2*shut);
         const float a=float(n.windTenths)*.1f*3.14159265f/180.f;
         const float v=float(n.windMmS)*.001f;
         s.windX=-std::sin(a)*v*3.f; s.windZ=-std::cos(a)*v*3.f;
@@ -171,7 +185,12 @@ public:
 
     struct Stats { int flames=0, smoke=0, scorch=0, huts=0, folk=0, drops=0, works=0, travellers=0; };
 
-    Stats draw(render::Renderer3D& r,const realm::Realm& realm,float3 eye,double t,PlayerFigure* figure,float dt) {
+    // One of the people close to the eye, for the caller's own body: id is stable, yaw 0 looks along +X.
+    // Return false to leave it to the capsule.
+    struct Person { std::uint64_t id; float x, y, z, yaw, scale; float4 tint; };
+    using DrawPerson=std::function<bool(const Person&)>;
+
+    Stats draw(render::Renderer3D& r,const realm::Realm& realm,float3 eye,double t,const DrawPerson& person={}) {
         Stats st;
         if (!built_) return st;
         const auto& w=realm.world();
@@ -191,8 +210,8 @@ public:
                     const float y=eye.y-12.f-drift+float(layer)*24.f;
                     mat4 m=mat4::translate({eye.x+ox+wx*drift*.1f,y,eye.z+oz+wz*drift*.1f});
                     if (!snow && tilt>.01f) m=m*mat4::rotateY(-std::atan2(wz,wx))*mat4::rotateZ(-tilt*.6f);
-                    r.drawMesh(snow ? snow_ : rain_,m,snow ? float4{.95f,.96f,1,.85f} : float4{.78f,.82f,.9f,.55f},
-                               render::kDrawTransparent|render::kDrawNoCastShadow|render::kDrawNoReceiveShadow,0,snow ? .2f : 0.f);
+                    r.drawMesh(snow ? snow_ : rain_,m,snow ? float4{.95f,.96f,1,.85f} : float4{.78f,.82f,.9f,.6f},
+                               render::kDrawTransparent|render::kDrawNoCastShadow|render::kDrawNoReceiveShadow,0,snow ? .2f : .18f);
                     ++st.drops;
                 }
             }
@@ -234,24 +253,24 @@ public:
             const float y=w.height(x,z);
             const std::uint64_t h=settlement::detail::mix(std::uint64_t(c.x)*31+std::uint64_t(c.z));
             const float fuel=float(c.fuel)*.001f;
-            for (int k=0;k<3;++k) {
-                const float ph=float((h>>(k*8))&255)/255.f*6.28f;
-                const float flick=.75f+.25f*std::sin(float(t)*9.f+ph)+.1f*std::sin(float(t)*23.f+ph*2.f);
-                const float hgt=(1.5f+fuel*5.f)*flick;
-                const float ox=(float((h>>(k*12))&63)/63.f-.5f)*cell*.7f, oz=(float((h>>(k*12+6))&63)/63.f-.5f)*cell*.7f;
-                // An orange outer flame and a short yellow core.
-                r.drawMesh(flame_,mat4::translate({x+ox,y,z+oz})*mat4::scale({hgt*.45f,hgt,hgt*.45f}),{.95f,.32f+.12f*flick,.05f,.8f},
-                           render::kDrawUnlit|render::kDrawTransparent|render::kDrawNoCastShadow,0,1.2f);
-                r.drawMesh(flame_,mat4::translate({x+ox,y,z+oz})*mat4::scale({hgt*.25f,hgt*.55f,hgt*.25f}),{1,.8f,.3f,.9f},
-                           render::kDrawUnlit|render::kDrawTransparent|render::kDrawNoCastShadow,0,1.6f);
+            for (int k=0;k<7;++k) {
+                const std::uint64_t g=settlement::detail::mix(h+std::uint64_t(k)*7919);
+                const auto part=[&](int at) { return float((g>>at)&255)/255.f; };
+                const float ph=part(0)*6.28f, tall=.45f+.75f*part(8);
+                const float flick=.8f+.2f*std::sin(float(t)*9.f+ph)+.1f*std::sin(float(t)*23.f+ph*2.f);
+                const float hgt=(1.4f+fuel*4.f)*tall*flick, wide=(.7f+fuel*1.f)*(.6f+.6f*part(16));
+                const float px=x+(part(24)-.5f)*cell*1.1f, pz=z+(part(32)-.5f)*cell*1.1f;
+                r.drawMesh(tongue_,mat4::translate({px,w.height(px,pz)-.1f,pz})*faceEye({px,y,pz},eye,false)*mat4::rotateZ(.14f*std::sin(float(t)*5.f+ph))*mat4::scale({wide,hgt,wide}),
+                           {1,1,1,.92f},render::kDrawUnlit|render::kDrawTransparent|render::kDrawNoCastShadow,0,1.5f);
                 ++st.flames;
             }
-            if (d<250.f*250.f && (h&1)==0) {
-                for (int k=0;k<3;++k) {
-                    const float life=float(std::fmod(t*.35+double(k)/3.+double(h&255)/255.,1.0));
-                    const float s=2.f+life*7.f;
-                    r.drawMesh(puff_,mat4::translate({x+life*3.f,y+3.f+life*22.f,z+life*2.f})*mat4::scale({s,s,s}),{.25f,.24f,.23f,.45f*(1-life)},
-                               render::kDrawTransparent|render::kDrawNoCastShadow,0,0);
+            if (d<250.f*250.f) {
+                for (int k=0;k<4;++k) {
+                    const float life=float(std::fmod(t*.25+double(k)/4.+double(h&255)/255.,1.0));
+                    const float s=3.f+life*9.f;
+                    const float3 p{x+life*5.f,y+1.5f+fuel*2.f+life*20.f,z+life*3.f};
+                    r.drawMesh(puff_,mat4::translate(p)*faceEye(p,eye,true)*mat4::scale({s,s,s}),{.2f,.19f,.18f,(1-life)*std::min(life*8.f,1.f)},
+                               render::kDrawTransparent|render::kDrawNoCastShadow|render::kDrawNoReceiveShadow,0,0);
                     ++st.smoke;
                 }
             }
@@ -264,7 +283,7 @@ public:
             const float s=float(realm.fire().scorch(xm,zm,realm.ms()))*.001f;
             if (s<=.02f) continue;
             const float x=float(xm)*.001f, z=float(zm)*.001f;
-            r.drawMesh(disc_,mat4::translate({x,w.height(x,z)+.08f,z})*mat4::scale({cell*1.25f,1,cell*1.25f}),{.07f,.06f,.05f,.7f*s},
+            r.drawMesh(disc_,mat4::translate({x,w.height(x,z)+.08f,z})*mat4::scale({cell*1.9f,1,cell*1.9f}),{.07f,.06f,.05f,.8f*s},
                        render::kDrawTransparent|render::kDrawNoCastShadow,0,0);
             ++st.scorch;
         }
@@ -289,8 +308,8 @@ public:
                 const float k=f.child ? .6f : 1.f;
                 const float4 tint=f.doing==settlement::Doing::attack ? float4{skin_.x*1.2f,skin_.y*.7f,skin_.z*.6f,1} : skin_;
                 if (f.doing==settlement::Doing::sleep) continue;   // inside
-                if (figure && figure->ready() && std::hypot(f.x-eye.x,f.z-eye.z)<60.f) figure->draw(r,f.x,y,f.z,f.yaw,tint,k);
-                else r.drawMesh(folkMesh_,mat4::translate({f.x,y,f.z})*mat4::rotateY(-f.yaw)*mat4::scale({k,k,k}),tint);
+                if (!person || std::hypot(f.x-eye.x,f.z-eye.z)>=60.f || !person({f.id,f.x,y,f.z,f.yaw,k,tint}))
+                    r.drawMesh(folkMesh_,mat4::translate({f.x,y,f.z})*mat4::rotateY(-f.yaw)*mat4::scale({k,k,k}),tint);
                 ++st.folk;
             }
         }
@@ -304,8 +323,8 @@ public:
             const float bob=std::abs(std::sin(float(t)*6.f+float(tr.id%17)))*.06f;
             const mat4 at=mat4::translate({tr.x,y+bob,tr.z})*mat4::rotateY(-tr.yaw);
             const float4 body=tr.kind==culture::TripKind::warband ? float4{skin_.x*1.15f,skin_.y*.75f,skin_.z*.65f,1} : skin_;
-            if (figure && figure->ready() && std::hypot(tr.x-eye.x,tr.z-eye.z)<60.f) figure->draw(r,tr.x,y,tr.z,tr.yaw,body);
-            else r.drawMesh(folkMesh_,at,body);
+            if (!person || std::hypot(tr.x-eye.x,tr.z-eye.z)>=60.f || !person({(1ull<<63)|std::uint64_t(tr.id),tr.x,y,tr.z,tr.yaw,1,body}))
+                r.drawMesh(folkMesh_,at,body);
             switch (tr.kind) {
                 case culture::TripKind::trader:
                     if (tr.loaded) craft_->draw(r,Thing::bundle,at*mat4::translate({0,.9f,-.3f})*mat4::scale({.45f,.5f,.3f}),{.tint=goodsColour(tr.goods)});
@@ -319,17 +338,57 @@ public:
                 case culture::TripKind::warband:
                     r.drawMesh(cylinder_,at*mat4::translate({.28f,.2f,.1f})*mat4::rotateX(.25f)*mat4::scale({.035f,2.2f,.035f}),{.35f,.27f,.18f,1});   // spear
                     r.drawMesh(flame_,at*mat4::translate({.28f,2.35f,.65f})*mat4::rotateX(.25f)*mat4::scale({.08f,.25f,.08f}),{.55f,.55f,.58f,1});
-                    r.drawMesh(disc_,at*mat4::translate({-.3f,1.f,.15f})*mat4::rotateZ(1.5708f)*mat4::scale({.6f,1,.6f}),tint);   // shield
+                    r.drawMesh(shield_,at*mat4::translate({-.3f,1.f,.15f})*mat4::rotateZ(1.5708f)*mat4::scale({.6f,1,.6f}),tint);   // shield
                     break;
             }
             ++st.travellers;
         }
-        (void)dt;
         return st;
     }
 
 private:
     struct Bolt { float x, y, z; double t; };
+    // Turns a mesh that looks along +Z towards the eye; `pitch`: also up and down.
+    static mat4 faceEye(float3 p,float3 eye,bool pitch) {
+        const float x=eye.x-p.x, y=eye.y-p.y, z=eye.z-p.z;
+        const mat4 turn=mat4::rotateY(std::atan2(x,z));
+        return pitch ? turn*mat4::rotateX(-std::atan2(y,std::hypot(x,z))) : turn;
+    }
+    // A round patch 1 m across that fades out to its rim; flat: on the ground, else facing +Z.
+    static render::MeshBuilder soft(bool flat) {
+        render::MeshBuilder b;
+        constexpr int rings=5, around=20;
+        const float3 up=flat ? float3{0,1,0} : float3{0,.9f,.44f};   // smoke is lit from above
+        for (int i=0;i<=rings;++i) for (int k=0;k<around;++k) {
+            const float q=float(i)/float(rings), a=float(k)*6.2831853f/float(around), fade=1-q*q*(3-2*q);
+            const float u=.5f*q*std::cos(a), v=.5f*q*std::sin(a);
+            b.addVertex(flat ? float3{u,0,-v} : float3{u,v,0},up,render::rgbaf({1,1,1,fade}));
+        }
+        weave(b,rings,around);
+        return b;
+    }
+    // A tongue of flame 1 m wide and 1 m high, facing +Z: yellow at the root, red and thin at the tip.
+    static render::MeshBuilder tongue() {
+        render::MeshBuilder b;
+        constexpr int rows=10, cols=9;
+        for (int i=0;i<=rows;++i) for (int k=0;k<cols;++k) {
+            const float y=float(i)/float(rows), u=float(k)/float(cols-1)*2-1;
+            const float half=.5f*std::pow(1-y,.8f)*std::min(.6f+y*2.2f,1.f), rim=1-u*u;
+            const float heat=std::clamp(rim*(1.15f-y),0.f,1.f), body=rim*std::min(y*8.f,1.f)*(1-y*y);
+            b.addVertex({u*half,y,0},{0,0,1},render::rgbaf({1,.2f+.62f*heat*heat,.03f+.32f*heat*heat*heat,std::min(body*1.5f,1.f)}));
+        }
+        for (int i=0;i<rows;++i) for (int k=0;k+1<cols;++k) {
+            const auto a=std::uint32_t(i*cols+k), c=a+std::uint32_t(cols);
+            b.addTriangle(a,a+1,c+1); b.addTriangle(a,c+1,c);
+        }
+        return b;
+    }
+    static void weave(render::MeshBuilder& b,int rings,int around) {
+        for (int i=0;i<rings;++i) for (int k=0;k<around;++k) {
+            const auto a=std::uint32_t(i*around+k), n=std::uint32_t(i*around+(k+1)%around), c=a+std::uint32_t(around), d=n+std::uint32_t(around);
+            b.addTriangle(a,c,d); b.addTriangle(a,d,n);
+        }
+    }
     static float4 shade(float4 c,float k) { return {c.x*k,c.y*k,c.z*k,c.w}; }
     // Each village's colour: banners, awnings, carts.
     static float4 clan(int village) {
@@ -367,13 +426,14 @@ private:
             for (int k=0;k<3;++k) {
                 const float life=float(std::fmod(t*rate+double(k)/3.,1.0));
                 const float sz=.4f+life*1.6f;
-                r.drawMesh(puff_,mat4::translate({p.x+life*.8f,p.y+life*6.f,p.z+life*.5f})*mat4::scale({sz,sz,sz}),{.3f,.3f,.3f,.4f*(1-life)},
+                const float3 q{p.x+life*.8f,p.y+life*6.f,p.z+life*.5f};
+                r.drawMesh(puff_,mat4::translate(q)*faceEye(q,eye,true)*mat4::scale({sz*1.4f,sz*1.4f,sz*1.4f}),{.3f,.3f,.3f,.5f*(1-life)},
                            render::kDrawTransparent|render::kDrawNoCastShadow,0,0);
             }
         };
         auto glow=[&](float3 p,float s0) {
             const float flick=.8f+.2f*std::sin(float(t)*13.f+x);
-            r.drawMesh(flame_,mat4::translate(p)*mat4::scale({s0*flick,s0*1.6f*flick,s0*flick}),{1,.5f,.1f,1},render::kDrawUnlit|render::kDrawNoCastShadow,0,3.f);
+            r.drawMesh(tongue_,mat4::translate(p)*faceEye(p,eye,false)*mat4::scale({s0*flick,s0*1.8f*flick,s0*flick}),{1,1,1,1},render::kDrawUnlit|render::kDrawTransparent|render::kDrawNoCastShadow,0,2.f);
         };
         const auto facing=[&](float w0,float h0) { return at*mat4::scale({wd/w0,ht/h0,wd/w0}); };
         const auto point=[&](const mat4& m,float3 p) { return float3{m.at(0,0)*p.x+m.at(0,1)*p.y+m.at(0,2)*p.z+m.at(0,3),m.at(1,0)*p.x+m.at(1,1)*p.y+m.at(1,2)*p.z+m.at(1,3),m.at(2,0)*p.x+m.at(2,1)*p.y+m.at(2,2)*p.z+m.at(2,3)}; };
@@ -469,8 +529,9 @@ private:
                 if (!lit) break;
                 for (int k=0;k<3;++k) {
                     const float ph=float(k)*2.1f, flick=.8f+.2f*std::sin(float(t)*11.f+ph)+.08f*std::sin(float(t)*27.f+ph*3);
-                    r.drawMesh(flame_,mat4::translate({x+.16f*std::cos(ph),y+ht*.35f,z+.16f*std::sin(ph)})*mat4::rotateZ(.12f*std::sin(float(t)*7.f+ph))*mat4::scale({.32f*flick,(.7f+.25f*float(k))*flick,.32f*flick}),
-                               {1,.45f+.12f*float(k),.1f,.75f},render::kDrawUnlit|render::kDrawTransparent|render::kDrawNoCastShadow,0,2.2f);
+                    const float3 p{x+.16f*std::cos(ph),y+ht*.25f,z+.16f*std::sin(ph)};
+                    r.drawMesh(tongue_,mat4::translate(p)*faceEye(p,eye,false)*mat4::rotateZ(.12f*std::sin(float(t)*7.f+ph))*mat4::scale({.6f*flick,(.8f+.25f*float(k))*flick,.6f*flick}),
+                               {1,1,1,.9f},render::kDrawUnlit|render::kDrawTransparent|render::kDrawNoCastShadow,0,2.2f);
                 }
                 break;
             }
@@ -636,7 +697,7 @@ private:
 
     craft::Workshop* craft_=nullptr;
     std::map<std::uint64_t,std::vector<Laid>> ground_;
-    render::Mesh rain_, snow_, flame_, puff_, disc_, box_, cylinder_, bolt_, folkMesh_;
+    render::Mesh rain_, snow_, flame_, tongue_, puff_, disc_, shield_, box_, cylinder_, bolt_, folkMesh_;
     float4 skin_{.55f,.42f,.32f,1};
     sapience::Shelter shelter_=sapience::Shelter::branchHut;
     sapience::Material material_=sapience::Material::wood;

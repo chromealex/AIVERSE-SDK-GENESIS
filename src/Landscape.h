@@ -237,6 +237,12 @@ inline int home(const bm::Atlas& at,bool preferMigrants=true) {
     return best;
 }
 
+// The land biome of a latitude (tenths of a degree), else the planet's home biome; -1: none.
+inline int placeBiome(const bm::Atlas& at,int latitudeTenths) {
+    const int b=bm::biomeAt(at,latitudeTenths,200);
+    return b>=0 && !bm::marine(at.biomes[std::size_t(b)].kind) ? b : home(at);
+}
+
 // The cell of a biome closest to its mean latitude and elevation: where on the planet the
 // home of a map lies (cells of one class are equal in area, so the largest says nothing).
 inline const bm::Cell* anchor(const bm::Atlas& at,int biomeId) {
