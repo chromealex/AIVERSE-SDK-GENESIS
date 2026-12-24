@@ -131,10 +131,10 @@ inline const std::array<Lit,kRooms>& light() {
 /// Names of the places one can ask for; the page has them in the same order (ROOMS in world.js).
 enum Stop { kAtHold, kAtHall, kAtShop, kAtGears, kAtFurnace, kAtReactor, kAtCabins, kAtBridge, kAtSeat, kOutside, kStops };
 struct Node { V at, look; int next[4]; int stop=-1; Room room=kHold; };
-inline constexpr std::array<Node,24> kNodes{{
-    {{-1.9,.4,5.7},{-5.4,2.6,5.0},{1,22,9,-1},kAtHold,kHold},                      // 0 hold
-    {{22.0,.3,5.4},{4,0,8.4},{0,2,-1,-1},kOutside},                               // 1 over the ramp
-    {{8.6,.6,10.2},{-6,-.4,10.4},{1,3,23,-1},kAtHall,kHall},                        // 2 the edge of the hall
+inline constexpr std::array<Node,25> kNodes{{
+    {{-1.9,.4,5.7},{-5.4,2.6,5.0},{24,22,9,-1},kAtHold,kHold},                      // 0 hold
+    {{22.0,.3,5.4},{4,0,8.4},{24,-1,-1,-1},kOutside},                               // 1 over the ramp
+    {{8.6,.6,10.2},{-6,-.4,10.4},{24,3,23,-1},kAtHall,kHall},                        // 2 the edge of the hall
     {{-1.6,.4,10.2},{-7,.2,10.3},{2,4,22,23},-1,kHall},                           // 3
     {{-5.0,-.6,10.4},{-9,.3,10.3},{3,5,-1,-1},-1,kFurnace},                       // 4 through the wide opening
     {{-6.5,-1.92,10.2},{-9.6,.9,10.4},{4,6,-1,-1},kAtFurnace,kFurnace},            // 5
@@ -155,7 +155,8 @@ inline constexpr std::array<Node,24> kNodes{{
     {{4.9,2.2,18.0},{12.0,-1.0,17.7},{19,21,-1,-1},kAtBridge,kBridge},            // 20
     {{14.0,1.2,18.95},{17.8,-.4,18.9},{20,-1,-1,-1},kAtSeat,kBridge},                    // 21
     {{-2.6,.15,7.8},{-3,.2,12},{0,3,-1,-1},-1,kHold},                             // 22 the hatch from hold to hall
-    {{2.5,1.5,10.4},{2.3,4.7,12},{2,3,14,-1},-1,kHall} }};                        // 23 round the end of the belt
+    {{2.5,1.5,10.4},{2.3,4.7,12},{2,3,14,-1},-1,kHall},                           // 23 round the end of the belt
+    {{14.6,2.8,6.8},{4,0,8},{0,1,2,-1},-1,kHold} }};                              // 24 beside the claw of the crane
 inline int nodeOf(int stop) { for (std::size_t i=0;i<kNodes.size();++i) if (kNodes[i].stop==stop) return int(i); return 0; }
 /// The nodes between two of them, both with them: the shortest way.
 inline std::vector<int> way(int from, int to) {
