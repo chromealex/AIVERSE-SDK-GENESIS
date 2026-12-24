@@ -43,12 +43,12 @@ public:
             Cover& c=cover[j*w+i];
             for (int e=0;e<3;++e) { const double was=c.color[e]/255., all=firn[e]+(clear[e]-firn[e])*s.blue; c.color[e]=byte(std::sqrt(was*was+(all-was*was)*own)); }
             const auto to=[&](std::uint8_t& a, double b) { a=byte(a/255.+(b-a/255.)*own); };
-            to(c.snow,1-s.blue); to(c.ice,s.blue); to(c.rock,0); to(c.sand,0); to(c.soil,0); if (own>.5) c.clear=255;
+            const double lies=(1-s.blue)*(1-.48*s.torn); to(c.snow,lies); to(c.ice,1-lies);      // under deep snow the shader takes a wall for rock: torn ice says it is ice to(c.rock,0); to(c.sand,0); to(c.soil,0); if (own>.5) c.clear=255;
         }
     }
 
 private:
-    struct Ice { double top, blue; };
+    struct Ice { double top, blue, torn; };
     std::unique_ptr<Surface> land_; double R_, tall_; std::uint32_t seed_; Vec at_, up_, side_; double floor_=0;
 
     static double ease(double t) { t=std::clamp(t,0.,1.); return t*t*(3-2*t); }
@@ -76,7 +76,7 @@ private:
         const double i=std::floor(u/apart); double best=0; rib=std::int64_t(i);
         for (int k=0;k<2;++k) {
             const auto n=std::int64_t(i)+k; const double lip=n*apart+(chance(n,1,s)-.5)*apart*.5, w=wide*(.35+1.3*chance(n,2,s));
-            if (u<lip && k==0) --rib; if (w>.05) best=std::max(best,1-std::pow(std::min(std::fabs(u-lip)/(w*.5),1.),1.6));
+            if (u<lip && k==0) --rib; if (w>.05) { const double t=std::min(std::fabs(u-lip)/(w*.72),1.); best=std::max(best,(1-t*t)*(1-t*t)); }      // the lip is rounded: a height field has no upright walls
         }
         return best;
     }
@@ -89,7 +89,8 @@ private:
         top+=press*4.5*(.6+.8*cloud(x,y,300,seed_+19))*std::sin((x+bend*.6-bow+34*cloud(x,y,210,seed_+20))/71*2*kPi)*ease((64/step-3)/4);          // waves under the fall
         const double pulled=std::max(fall,.30*ease(x/300)*ease((cloud(x,y,480,seed_+21)-.05)/.3)), seen=ease((34/step-3)/6); double blue=.10*fall;
         if (seen>0) {
-            const double u=x+bend*.35-bow+9*wave(x,y,58,seed_+4)+2.2*wave(x,y,13,seed_+5), v=y+bend*.5+11*wave(x,y,70,seed_+6)+2.5*wave(x,y,11,seed_+7);
+            const double seenFine=ease((2.4/step-2)/4);
+            const double u=x+bend*.35-bow+9*wave(x,y,58,seed_+4)+2.6*cloud(x,y,13,seed_+5)+.5*cloud(x,y,2.6,seed_+22)*seenFine, v=y+bend*.5+11*wave(x,y,70,seed_+6)+2.9*cloud(x,y,11,seed_+7)+.5*cloud(x,y,2.3,seed_+23)*seenFine;
             std::int64_t a, b; const double open=pulled*ease((cloud(x,y,330,seed_+8)+.62)/.75);
             const double across=crack(u,34,13*open,seed_+9,a), along=crack(v+(a%5)*7,41,10*std::max(0.,open-.35),seed_+10,b), cut=std::max(across,along);
             // A tower leans and sinks by itself, so that no two tops lie level.
@@ -99,7 +100,7 @@ private:
         if (step<4) top+=.35*wave(x,y,5.5,seed_+13)+(step<.6 ? .07*wave(x+y*.3,y*.35,.9,seed_+14) : 0);          // the wind's work on the snow
         // Clean ice at the snout, where no snow holds.
         blue=std::max(blue,.75*ease((150-x)/110));
-        return {top,std::clamp(blue,0.,1.)};
+        return {top,std::clamp(blue,0.,1.),std::max(pulled,ease((190-x)/110))};
     }
 };
 } // namespace genesis::planet
