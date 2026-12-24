@@ -1,4 +1,5 @@
 // The giant waves of Surge.h without a picture: where they are, how high, how fast; the camera and the page ask the same numbers the shader draws.
+#include "Waterline.h"
 #include "Surge.h"
 #include <array>
 #include <cstdio>
@@ -45,6 +46,11 @@ int main() {
         const auto ride=[&](double start) { double eye=start, most=0, top=0, in=0, step=0; for (int i=0;i<60*200;++i) { w.run(1/60.,2); w.stand(eye,at(),jd,1/60.); const double floor=std::max(w.heightAt(at(),jd)-w.deep(),0.), want=std::max(floor+start,floor+.01), was=eye; eye=start<20 ? std::max(want,floor) : std::max(eye,floor+1); most=std::max(most,w.under()); top=std::max(top,eye); in+=w.under()>0; step=std::max(step,std::fabs(eye-was)); } return std::array<double,4>{most,top,in/60,step}; };
         const auto low=ride(2); std::printf("one who stands: at most %.1f m under water for %.0f s, carried up to %.0f m, %.1f m in a picture at most\n",low[0],low[2],low[1],low[3]); must(low[0]>4 && low[0]<20 && low[2]>20 && low[1]>500 && low[3]<5,"taken in and carried");
         const Vec up=at(); w.stand(400,up,jd,.1); w.stand(30,up,jd,9); for (int i=0;i<99;++i) w.stand(30,up,jd,.1); must(w.deep()<.1,"from the air the water is ground"); }
+    // The free camera at the skin of the water (Waterline.h) floats over the wave; one who dives stays in it, as deep as he was.
+    {   Surge w([](int) -> const Air* { return nullptr; }); w.set(0,R,{}); const auto [gy,gx]=w.great(.7,jd); double x=gx; const auto at=[&] { return genesis::planet::direction(gy*180/genesis::planet::kPi,x*180/genesis::planet::kPi); }; x-=(3600-w.before(at(),jd))/(R*std::cos(gy));
+        for (const double hand:{.46,-6.}) for (const double fps:{60.,20.}) { Surge v=[&] { Surge q([](int) -> const Air* { return nullptr; }); q.set(0,R,{}); return q; }(); genesis::world::Waterline line; double top=0, near=1e9, far=-1e9, step=0, was=0; const Vec up=at();
+            for (int i=0;i<200*fps;++i) { v.run(1/fps,2); const double wave=v.heightAt(up,jd), bed=-8-wave; line.step(hand,wave,bed,{},1/fps,wave>1); if (i>fps*2) { const double over=line.eye()-wave; near=std::min(near,over); far=std::max(far,over); step=std::max(step,std::fabs(line.eye()-was)); } was=line.eye(); top=std::max(top,wave); }
+            std::printf("hand at %.2f m, %.0f pictures a second: %.2f..%.2f m from the water of a wave of %.0f m, %.1f m a picture\n",hand,fps,near,far,top,step); must(top>500,"the wave went over the place"); must(hand>0 ? near>.04 && far<.8 : far<-5 && near>-7,"the eye goes with the giant wave"); } }
     // The date stands still, the waves do not. Down here a second is a second; from space they go faster, and nobody who flies to meet one loses it for that.
     {   Surge w([](int) -> const Air* { return nullptr; }); w.set(0,R,{}); const double from=w.crest(lon,lat,jd); for (int i=0;i<600;++i) w.run(.1,2000); must(std::fabs((from-w.crest(lon,lat,jd))*R-w.speed()*60)<1 && w.pace()==1,"a minute of the page is a minute of the wave");
         must(Surge::paceAt(1e7)>599 && Surge::paceAt(1e9)<601,"six hundred times faster from space"); double was=1; for (double h=1e3;h<1e8;h*=1.1) { const double k=Surge::paceAt(h); must(k>=was && k<was*1.6,"and no jump on the way"); was=k; }
