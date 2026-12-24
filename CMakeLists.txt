@@ -848,6 +848,10 @@ target_link_options(world_skin PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections>
 add_test(NAME world_skin COMMAND world_skin "${CMAKE_SOURCE_DIR}/examples/world/fauna.json" "${CMAKE_SOURCE_DIR}/examples/world/animals"
          "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone")
 set_tests_properties(world_skin PROPERTIES TIMEOUT 600)
+# Grass and flowers under feet and trunks: they lie down, rise again, and neither jump nor sink into the ground.
+add_executable(world_trample examples/world/trample_check.cpp)
+target_include_directories(world_trample PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_trample COMMAND world_trample)
 # Their tails rest, and swing now and then.
 add_executable(world_tail examples/world/tail_check.cpp)
 target_include_directories(world_tail PRIVATE "${CMAKE_SOURCE_DIR}")
