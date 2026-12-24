@@ -299,9 +299,9 @@ EMSCRIPTEN_KEEPALIVE const char* world_shoal(int body, double lat, double lon) {
     const auto deep=[&](planet::Vec d, double step) { return sea-s.height(d,step); };
     for (double far=1500;far<R*3.1;far*=1.055) for (int k=0;k<20;++k) {
         const double a=(k+std::fmod(far,1.))*planet::kPi/10, b=far/R; const planet::Vec side=e*std::cos(a)+n*std::sin(a), d=planet::normalize(from*std::cos(b)+side*std::sin(b));
-        if (std::fabs(planet::latitude(d))>58 || s.warmth(d)<3) continue; const double z=deep(d,200); if (z<8 || z>60) continue;
+        if (std::fabs(planet::latitude(d))>58 || s.warmth(d)<3) continue; const double z=deep(d,200); if (z<8 || z>45) continue;
         // The finer ground may say otherwise; and there must be room around.
-        const double z1=deep(d,2); if (z1<12 || z1>40) continue; bool open=true; for (int i=0;i<6 && open;++i) { const double q=i*planet::kPi/3, w=deep(planet::normalize(d+(e*std::cos(q)+n*std::sin(q))*(120/R)),20); open=w>7 && w<90; } if (!open) continue;
+        const double z1=deep(d,2); if (z1<12 || z1>24) continue; bool open=true; for (int i=0;i<6 && open;++i) { const double q=i*planet::kPi/3, w=deep(planet::normalize(d+(e*std::cos(q)+n*std::sin(q))*(120/R)),20); open=w>7 && w<90; } if (!open) continue;
         char t[96]; std::snprintf(t,sizeof t,"%.6f %.6f %.1f",planet::latitude(d),planet::longitude(d),z1); words=t; return words.c_str();
     }
     return words.c_str();
