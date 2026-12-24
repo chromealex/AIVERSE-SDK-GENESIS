@@ -55,6 +55,10 @@ int main(int argc,char** argv) try {
     // Under a stronger pull the same air makes a thinner layer.
     auto heavy=earth(); heavy.planet.env.gravity_mg=1600;
     CHECK(gl::make(heavy).cloudTopM<world.cloudTopM);
+    // A sea frozen for good is a crust of ice: low ground without a shore, few craters, under air as well.
+    auto frozen=earth(); frozen.liquidWater=false; frozen.planet.env.temperature_C=-120; frozen.planet.env.ocean_permille=900; frozen.planet.env.rain_mm=0; frozen.planet.env.pressure_Pa=46000;
+    const auto shell=make("shell",frozen);
+    CHECK(shell.shell && !world.shell && shell.oceanShare==0 && shell.high-shell.low<6000 && shell.craters<400);
     // A locked planet has its clouds under the star and one jet.
     auto locked=earth(); locked.planet.env.locked=1;
     const auto eye=make("locked",locked);

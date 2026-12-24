@@ -1,6 +1,6 @@
 // The tab «Собрать свою систему» without a page: examples/site/forge/orbits.js and system.js (docs/own-system.md).
 import { createRequire } from 'module'; import { fileURLToPath } from 'url'; import path from 'path';
-const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/site/forge/'), need = createRequire(import.meta.url), O = need(here + 'orbits.js'), S = need(here + 'system.js'), L = need(here + 'moons.js');
+const here = path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/site/forge/'), need = createRequire(import.meta.url), O = need(here + 'orbits.js'), S = need(here + 'system.js'), L = need(here + 'moons.js'), A = need(here + 'life.js');
 let bad = 0; const is = (ok, what) => { if (!ok) { bad++; console.log('FAIL', what); } }, near = (a, b, share, what) => is(Math.abs(a / b - 1) <= share, `${what}: ${a}, expected ${b}`);
 
 // Stars, planets, moons against known values
@@ -42,4 +42,10 @@ const odd = S.clean({ star: { m: 'NaN' }, name: '<img src=x>'.repeat(20), planet
 is(odd.planets.length === S.MOST && new Set(ids).size === ids.length && !/[<>]/.test(JSON.stringify(odd)) && odd.name.length <= 40 && odd.star.m === 1 && odd.planets.every(p => p.m >= .01 && p.r <= 22 && p.a <= 80 && p.e <= .9 && p.moons.length <= S.MOONS), 'anything foreign is brought within limits');
 const day = O.period(1, 1), moved = S.advance(S.clean({ v: 1, ...S.STARTS.sun }), day); near(moved.planets[2].f + 1, earth.f + 1, 1e-3, 'a year later the Earth is where it was');
 const ask = S.climate(sun, earth, { ...earth.moons[0], r: 60 }); is(ask.massEarth >= .001 && ask.radiusEarth >= .1, 'the model is asked within its limits');
+is(ask.inventoryNow === true && ask.waterOceans >= 0, 'the water and the air of the sliders are those of today');
+// Who lives there: how far life goes and what to change where it does not
+const told = (climate, stage, d = {}, surface = 'rocky') => A.story({ verdict: { climate, stage, surface }, derived: Object.fromEntries(Object.entries({ ageGyr: 4.5, surfaceK: 288, pressurePa: 1e5, oxygenPermille: 0, carbonDioxidePpm: 400, ...d }).map(([k, value]) => [k, { value }])) });
+for (const [c, s, d, u] of [['envelope', 'none', {}, 'envelope'], ['runaway', 'none'], ['airless', 'subsurface'], ['frozen', 'subsurface'], ['dry', 'none'], ['temperate', 'none', { ageGyr: .3 }], ['temperate', 'none', { surfaceK: 400 }], ['temperate', 'microbial', { ageGyr: 1 }], ['temperate', 'microbial'], ['temperate', 'plants', { oxygenPermille: 10 }], ['temperate', 'plants', { carbonDioxidePpm: 1e5 }]]) { const q = told(c, s, d, u); is(q.lines.length && q.advice, 'no life without a reason and an advice: ' + [c, s]); }
+is(told('temperate', 'animals', { oxygenPermille: 210 }).advice === null, 'nothing to change where animals live');
+is(A.plants({ plants: { canopy: { heightM: 22 }, ground: { habit: 'grass', heightM: .43 }, aquatic: null }, shares: { trees: .1 } }).length === 2 && !A.plants({ plants: {}, shares: {} }).length, 'what grows');
 console.log(bad ? bad + ' failed' : 'own systems: laws, links and limits hold'); process.exit(bad ? 1 : 0);

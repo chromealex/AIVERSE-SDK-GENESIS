@@ -121,7 +121,9 @@ Described describe(const std::string& asked,std::uint64_t seed) {
     const auto* nested=request.find("exoplanet");
     const Value astro=nested ? *nested : request;
     const Value exo=call("exoplanet",plugins::json::dump(astro));
-    Value ask=request; ask.set("atlas",Value::number(std::int64_t(0)));
+    // radiusKm, gravityG: the true ones of a body smaller than the model takes, so that its relief is made for its own size.
+    Value ask=Value::object(); for (const auto& [key,v]:request.obj) if (key!="radiusKm" && key!="gravityG") ask.set(key,v);
+    ask.set("atlas",Value::number(std::int64_t(0)));
     const Value world=call("world",plugins::json::dump(ask));
     const Value& D=exo["derived"]; const Value& sum=world["exoplanet"]; const Value& P=world["planet"];
 
@@ -145,10 +147,12 @@ Described describe(const std::string& asked,std::uint64_t seed) {
         const auto rust=[](auto& c,int r,int g,int b,int share) { c[0]+=(r-c[0])*share/100; c[1]+=(g-c[1])*share/100; c[2]+=(b-c[2])*share/100; };
         rust(look.minerals.sandR,450,330,165,85); rust(look.minerals.soilR,300,205,110,45);
     }
-    const auto air=g::sky::air(e,sp.cloudDeckPa);
+    auto open=e; if (g::globe::frozenOver(in)) open.ocean_permille=1000;       // ice leaves no loose dust for the wind
+    const auto air=g::sky::air(open,sp.cloudDeckPa);
     in.rocky=sp.surface!="envelope"; in.liquidWater=sp.liquidWater; in.overcast=look.overcast;
     in.plants=look.life>=g::surface::Life::plants; in.ageGyr=num(D,"ageGyr",4.57); in.waterOceans=num(D,"waterOceans",0);
-    in.radiusKm=num(D,"radiusEarth",1)*6371;
+    in.radiusKm=num(request,"radiusKm",num(D,"radiusEarth",1)*6371);
+    e.gravity_mg=std::max<long long>(1,std::llround(num(request,"gravityG",double(e.gravity_mg)/1000)*1000));
     if (look.sea==g::surface::Sea::none) e.ocean_permille=0;
     Value canopy, herbs, kelp;
     for (const auto& p:world["plantPlans"].arr) {
@@ -269,7 +273,7 @@ int main(int argc,char** argv) try {
     if (!files.clouds.empty()) jpeg(out/"cloud-layer.jpg",files.clouds,m.w,m.h,91);
 
     const auto word=[](bool measured,const char* other) { return measured ? "\"measured\"" : other; };
-    const std::string j=fixed+",\"relief\":"+word(!relief.empty(),"\"drawn\"")+",\"color\":"+word(!color.empty(),"\"model\"")+",\"cover\":"+word(!cover.empty(),"\"model\"")+",\"photo\":"+(photo.empty() ? "false" : "true")+","+files.globe+"}\n";
+    const std::string j=fixed+",\"relief\":"+word(!relief.empty(),"\"drawn\"")+",\"color\":"+word(!color.empty(),"\"model\"")+",\"cover\":"+word(!cover.empty(),"\"model\"")+",\"photo\":"+(photo.empty() ? "false" : "true")+(in.rocky && relief.empty() ? ",\"make\":"+g::globe::recipe(in) : std::string())+","+files.globe+"}\n";      // make: the numbers its animals come from (src/Bestiary.h)
     save(out/"globe.json",j);
     std::cout<<name<<": sea "<<fix(m.oceanShare*100,3)<<" %, ice "<<fix(m.iceShare*100,3)<<" %, cloud "<<fix(m.cloudShare*100,3)<<" %, trees "<<fix(m.treeShare*100,3)
              <<" %, heights "<<fix(m.low)<<".."<<fix(m.high)<<" m, craters "<<m.craters<<"\n";

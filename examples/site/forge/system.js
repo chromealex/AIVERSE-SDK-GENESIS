@@ -8,8 +8,8 @@
 //   GenesisSystem.advance(sys, days)     every body goes on along its orbit
 //
 // {v: 1, name, star: {m, k, r, age}, planets: [{id, n, m, r, a, e, w, f, water, air, ring, day, tilt, seed, moons: [{id, n, r, a, f, water, air, seed}]}]}
-// m, r of a planet in the Earth's, a in au, of a moon km; w place of the pericentre and f mean anomaly, radians; water in the Earth's oceans,
-// air in thousandths of what the Earth got; day in hours, 0: as the model says; k, r of a star only where they are measured.
+// m, r of a planet in the Earth's, a in au, of a moon km; w place of the pericentre and f mean anomaly, radians; water in the Earth's oceans
+// and air in thousandths of the Earth's, both as they are today (inventoryNow of docs/exoplanet.md); day in hours, 0: as the model says; k, r of a star only where they are measured.
 (root => {
 'use strict';
 const O = root.GenesisOrbits || require('./orbits.js'), L = root.GenesisMoons || require('./moons.js'), VERSION = 1, TAU = 2 * Math.PI, MOST = 12, MOONS = 8;
@@ -52,10 +52,10 @@ const STARTS = {
     P('Зелдон', 240, 11.2, 2.9, .04, 0, 1000, { f: 3.6, w: 2, tilt: 24, day: 11, ring: 1, seed: 3, moons: [M('Кида', 1900, 520000, { f: 1, seed: 8 }), M('Тарна', 2400, 1100000, { f: 4, water: .2, air: 1200, seed: 9 })] }), P('Ориса', 16, 4, 5.4, .02, 0, 1000, { f: 0.2, day: 16, tilt: 40, seed: 12, moons: [M('Велтис', 386, 225400, { f: 3.3, water: .17, seed: 21 }), M('Тамерис', 538, 584100, { f: 4.3, water: .47, seed: 22 }), M('Арторис', 518, 1657000, { f: 2.1, water: .42, seed: 23 })] })] },
   sun: { name: 'Солнечная система', star: { m: 1, age: 4.57 }, planets: [
     P('Меркурий', .0553, .383, .387, .206, 0, 0, { day: 1407.6, tilt: 0, w: 1.35, f: 3 }), P('Венера', .815, .95, .723, .007, 0, 90000, { day: 2802, tilt: 3, w: 2.3, f: 1 }), P('Земля', 1, 1, 1, .017, 1, 1000, { day: 23.93, tilt: 23.4, w: 1.8, f: 0, moons: [M('Луна', 1737, 384400)] }),
-    P('Марс', .107, .532, 1.524, .093, .01, 20, { day: 24.6, tilt: 25, w: 5.87, f: 4.4, moons: [] }), P('Юпитер', 317.8, 10.97, 5.203, .048, 0, 1000, { day: 9.93, tilt: 3, w: .26, f: .4, moons: [M('Ио', 1822, 421800), M('Европа', 1561, 671100, { water: .1 }), M('Ганимед', 2634, 1070400), M('Каллисто', 2410, 1882700)] }),
-    P('Сатурн', 95.2, 9.14, 9.54, .054, 0, 1000, { day: 10.7, tilt: 26.7, ring: 1, w: 1.6, f: 5.3, moons: [M('Титан', 2575, 1221900, { air: 3000 })] }), P('Уран', 14.5, 3.98, 19.19, .047, 0, 1000, { day: 17.2, tilt: 82, w: 3, f: 2.5 }), P('Нептун', 17.1, 3.86, 30.07, .009, 0, 1000, { day: 16.1, tilt: 28.3, w: .8, f: 5, moons: [M('Тритон', 1353, 354800)] })] },
+    P('Марс', .107, .532, 1.524, .093, .01, 20, { day: 24.6, tilt: 25, w: 5.87, f: 4.4, moons: [] }), P('Юпитер', 317.8, 10.97, 5.203, .048, 0, 1000, { day: 9.93, tilt: 3, w: .26, f: .4, moons: [M('Ио', 1822, 421800), M('Европа', 1561, 671100, { water: 2 }), M('Ганимед', 2634, 1070400, { water: 25 }), M('Каллисто', 2410, 1882700, { water: 18 })] }),
+    P('Сатурн', 95.2, 9.14, 9.54, .054, 0, 1000, { day: 10.7, tilt: 26.7, ring: 1, w: 1.6, f: 5.3, moons: [M('Титан', 2575, 1221900, { water: 25, air: 30000 })] }), P('Уран', 14.5, 3.98, 19.19, .047, 0, 1000, { day: 17.2, tilt: 82, w: 3, f: 2.5 }), P('Нептун', 17.1, 3.86, 30.07, .009, 0, 1000, { day: 16.1, tilt: 28.3, w: .8, f: 5, moons: [M('Тритон', 1353, 354800, { water: 2 })] })] },
   trappist: { name: 'TRAPPIST-1', star: { m: .0898, k: 2566, r: .1192, age: 7.6 }, planets: [
-    P('TRAPPIST-1 b', 1.374, 1.116, .01154, .006, 0, 0, { f: 0 }), P('TRAPPIST-1 c', 1.308, 1.097, .0158, .007, 0, 100, { f: 1.9 }), P('TRAPPIST-1 d', .388, .788, .02227, .008, .5, 500, { f: 4 }), P('TRAPPIST-1 e', .692, .92, .02925, .005, 1, 1000, { f: 5.6 }), P('TRAPPIST-1 f', 1.039, 1.045, .03849, .01, 5, 1000, { f: 2.8 }), P('TRAPPIST-1 g', 1.321, 1.129, .04683, .002, 10, 1000, { f: .8 }), P('TRAPPIST-1 h', .326, .755, .06189, .006, 5, 500, { f: 3.6 })] },
+    P('TRAPPIST-1 b', 1.374, 1.116, .01154, .006, 0, 0, { f: 0 }), P('TRAPPIST-1 c', 1.308, 1.097, .0158, .007, 0, 0, { f: 1.9 }), P('TRAPPIST-1 d', .388, .788, .02227, .008, .5, 500, { f: 4 }), P('TRAPPIST-1 e', .692, .92, .02925, .005, 1, 1000, { f: 5.6 }), P('TRAPPIST-1 f', 1.039, 1.045, .03849, .01, 5, 1000, { f: 2.8 }), P('TRAPPIST-1 g', 1.321, 1.129, .04683, .002, 10, 1000, { f: .8 }), P('TRAPPIST-1 h', .326, .755, .06189, .006, 5, 500, { f: 3.6 })] },
   empty: { name: '', star: { m: 1, age: 4.57 }, planets: [] },
 };
 // Sounds of invented names, the same in both alphabets.
@@ -78,13 +78,15 @@ function random(dice = Math.random, ru = true) {
 
 // ---- for the model and along the orbits -----------------------------------------------------------------------------------
 const days = (q, p) => O.period(p.a, q.star.m), moonDays = (p, o) => TAU * Math.sqrt((o.a / O.AU) ** 3 / (O.G * (p.m + O.moonMass(o.r)) * O.EARTH));
+// A moon smaller than that gets its water by the share of its mass: shrunk() is what one such ocean is in truth.
+const shrunk = o => Math.min(1, O.moonMass(o.r) / .001);
 function climate(q, p, moon) {      // the model takes no body lighter than a thousandth of the Earth: a small moon answers as one of 640 km, both have no air
   const s = O.star(q.star), out = { starTemperatureK: Math.round(s.kelvin), starRadiusSun: +s.radius.toPrecision(5), starMassSun: s.mass, ageGyr: Math.min(q.star.age || 4.57, s.lives, 13.8), semiMajorAU: +p.a.toPrecision(5), eccentricity: +p.e.toFixed(4), tiltDeg: moon ? 0 : Math.round(p.tilt), evolve: false, biomes: false, future: false };
-  const b = moon ? { massEarth: Math.max(.001, O.moonMass(moon.r)), radiusEarth: Math.max(.1, moon.r / O.RE), water: moon.water, air: moon.air } : { massEarth: p.m, radiusEarth: p.r, water: p.water, air: p.air };
+  const b = moon ? { massEarth: Math.max(.001, O.moonMass(moon.r)), radiusEarth: Math.max(.1, moon.r / O.RE), water: Math.min(1000, moon.water / shrunk(moon)), air: moon.air } : { massEarth: p.m, radiusEarth: p.r, water: p.water, air: p.air };
   const day = moon ? moonDays(p, moon) * 24 : p.day; if (day) out.rotationHours = +day.toPrecision(5);
-  return Object.assign(out, { massEarth: +b.massEarth.toPrecision(4), radiusEarth: +b.radiusEarth.toPrecision(4), waterOceans: b.water, volatilesPermille: Math.round(b.air) });
+  return Object.assign(out, { massEarth: +b.massEarth.toPrecision(4), radiusEarth: +b.radiusEarth.toPrecision(4), waterOceans: b.water, inventoryNow: true, volatilesPermille: Math.round(b.air) });
 }
 function advance(q, t) { for (const p of q.planets) { p.f = turn(p.f + TAU * t / days(q, p)); for (const o of p.moons) o.f = turn(o.f + TAU * t / moonDays(p, o)); } return q; }
-const out = { VERSION, MOST, MOONS, LIMITS, clean, encode, decode, pack, unpack, STARTS, name, names, moons, random, climate, days, moonDays, advance };
+const out = { VERSION, MOST, MOONS, LIMITS, clean, encode, decode, pack, unpack, STARTS, name, names, moons, random, climate, shrunk, days, moonDays, advance };
 root.GenesisSystem = out; if (typeof module !== 'undefined') module.exports = out;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -51,7 +51,7 @@ inline Files packed(const Maps& m, bool cratered) {
     const bool bodies=!m.cloudAmount.empty(); o.clouds.resize(m.cloudAmount.size()*3);
     for (std::size_t i=0;i<m.cloudAmount.size();++i) { o.clouds[3*i]=share(double(m.cloudAmount[i])); o.clouds[3*i+1]=share(double(m.cloudVeil[i])); o.clouds[3*i+2]=share(double(m.cloudTop[i])); }
     o.globe=(m.sandLine>0 ? "\"sandSea\":"+brief(m.sandLine,5)+"," : std::string())+"\"width\":"+std::to_string(m.w)+",\"heightM\":["+brief(double(m.low),6)+","+brief(double(m.high),6)+"],\"warmC\":["+brief(cold)+","+brief(hot)+"],\"plates\":"+(m.plates ? "true" : "false")+
-        ",\"cratered\":"+(cratered || m.craters>0 ? "true" : "false")+",\"shares\":{\"ocean\":"+brief(m.oceanShare)+",\"ice\":"+brief(m.iceShare)+",\"cloud\":"+brief(m.cloudShare)+",\"trees\":"+brief(m.treeShare)+"}"+
+        ",\"cratered\":"+(cratered || m.craters>0 ? "true" : "false")+(m.shell ? ",\"shell\":true" : "")+",\"shares\":{\"ocean\":"+brief(m.oceanShare)+",\"ice\":"+brief(m.iceShare)+",\"cloud\":"+brief(m.cloudShare)+",\"trees\":"+brief(m.treeShare)+"}"+
         (bodies ? ",\"clouds\":{\"baseM\":"+brief(m.cloudBaseM)+",\"topM\":"+brief(m.cloudTopM)+",\"windMS\":"+brief(m.cloudWindMS)+",\"cells\":"+std::to_string(m.cloudCells)+(m.sandStorms ? ",\"sand\":true}" : "}") : std::string());
     return o;
 }

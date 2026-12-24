@@ -42,7 +42,8 @@ struct Look {
     struct Kept { std::string kind; double lat=0, lon=0, turn=0; std::uint32_t seed=0; };
     std::vector<Kept> kept;                          // those that stay where they are however the rest is dealt out: people live there, a button leads there
     Wood wood;                                       // where canopy
-    CrustKind crust;                                 // where icy and without air
+    CrustKind crust;                                 // where icy and without air, or where the whole sea is frozen for good (shell)
+    bool shell=false;
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};
 };
 // Height is width x width/2 in metres. Life (trees, herbs, ice) and ground (sand, warmth, tone) are half as wide, three
@@ -957,7 +958,7 @@ private:
     mutable Wide wide;
 
     IceKind iceKind() const { return {R,seed,look.pressurePa<2000 ? .22 : 1.,look.pressurePa<2000 ? 1. : 0.,look.crust}; }
-    bool crusted() const { return look.icy && look.pressurePa<2000 && !look.sea; }
+    bool crusted() const { return look.icy && (look.pressurePa<2000 || look.shell) && !look.sea; }
     // Ice has the last word: floes on the water, glaciers, the crust of a moon that still breaks (an old one has craters instead).
     template<class F> void freeze(State<F>& s,const IceField<F>& field,const Three<F>& P,const Three<F>& n,double base,const IceField<Exact>* lines=nullptr,const std::array<Vec,kLanes>& d={},const std::array<int,kLanes>* at=nullptr,int row=0) const {
         const F unit(1), zero(0);

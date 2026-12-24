@@ -120,7 +120,7 @@ inline Input parse(const std::string& args,Options& o) {
     for (const auto& [key,v] : obj.obj) {
         if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter "+key);
         if (key=="planet") continue;
-        if (numbers.count(key) || key=="atmosphere" || key=="hycean" || key=="locked" || key=="youngWaterLoss") o.altered=true;
+        if (numbers.count(key) || key=="atmosphere" || key=="hycean" || key=="locked" || key=="youngWaterLoss" || key=="inventoryNow") o.altered=true;
         if (key=="name") {
             if (v.type!=Value::Type::String || v.str().size()>80) throw std::invalid_argument("Expected name as a string up to 80 bytes");
             in.name=v.str();
@@ -134,6 +134,9 @@ inline Input parse(const std::string& args,Options& o) {
         } else if (key=="youngWaterLoss") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected youngWaterLoss true or false");
             in.youngWaterLoss=v.b;
+        } else if (key=="inventoryNow") {
+            if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected inventoryNow true or false");
+            in.inventoryNow=v.b;
         } else if (key=="locked") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected locked true or false");
             in.locked=v.b ? 1 : 0;
@@ -984,7 +987,7 @@ struct Expanded { std::string args; bool planet=false; Value summary; Planet der
 inline bool astroKey(const std::string& k) {
     static const char* const astro[]={"starTemperatureK","starLuminositySun","starRadiusSun","starMassSun","ageGyr","atAgeGyr",
         "semiMajorAU","periodDays","eccentricity","massEarth","minimumMassEarth","radiusEarth","rotationHours","tiltDeg",
-        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","distancePc","atmosphere","youngWaterLoss"};
+        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","distancePc","atmosphere","youngWaterLoss","inventoryNow"};
     for (const char* a : astro) if (k==a) return true;
     return false;
 }
