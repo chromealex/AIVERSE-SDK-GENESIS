@@ -553,6 +553,7 @@ async function mount(canvas, o) {
     w.onmessage = e => {
       const m = e.data; w.spoke = true; if (m.fetch) return archive.ask(w, m.fetch, m.name, m.turn, m.from, m.size, m.wait); if (m.hurry) return archive.hurry(w, m.hurry, m.turn); if (m.unfetch) return archive.leave(w, m.unfetch); if (m.packed !== undefined) { packs.get(m.packed)(m); packs.delete(m.packed); return; } if (m.refined !== undefined) { if (m.why) { console.warn('world: whole maps: ' + m.why); M._world_bare(m.refined); } refining.delete(w); finer(); return; } if (hired.has(w) && m.failed !== undefined) { console.warn('world: a further ground worker: ' + m.why); hired.delete(w); w.terminate(); tired = performance.now() + 30000; return; } if (hired.has(w) && m.opened !== undefined) { w.need--; joins(w); return; }
       if (m.verdant !== undefined) { const f = turning.get(m.verdant); if (f) f(w); return; }
+      if (m.shoal !== undefined) { const f = sought.get('shoal'); sought.delete('shoal'); if (f) f(m.place); return; }
       if (m.vistas !== undefined) { const f = sought.get(m.vistas); sought.delete(m.vistas); if (f) f(m.list); return; }
       if (m.opened !== undefined) { came_(`maps of ${names[m.opened]}, worker ${w.id}`); open[m.opened] = (open[m.opened] || 0) + 1; if (greens.has(m.opened)) w.postMessage({ verdure: m.opened, years: greens.get(m.opened) }); return; }
       if (m.failed !== undefined) { const b = m.failed; miss(`maps of ${names[b]}, worker ${w.id}`, m.why, () => { if (opens.has(b) && pool.includes(w)) w.postMessage(opens.get(b)); else came_(`maps of ${names[b]}, worker ${w.id}`); }, () => M._world_bare(b)); return; }
@@ -771,6 +772,10 @@ async function mount(canvas, o) {
     async model(file) {
       const name = new TextEncoder().encode(file + '\0');
       try {
+        if (file.startsWith('sea:')) {      // of an invented planet: made here (SeaMade.h)
+          const [, id, kind] = file.split(':'), own = pools[id]; if (!own) throw new Error(file + ': no such planet'); const { parts, width, height } = await breed({ waters: own.numbers, kind: parseInt(kind), lean: !!o.lean });
+          await gently(() => heap(name, n => heap(parts[0], q => heap(parts[1], a => heap(parts[2], d => M._world_model(n, q, parts[0].length, width, height, a, width, height, d)))))); return;
+        }
         const [r, p, s] = await Promise.all([fetch(o.sea + file + '.bin'), pixels(o.sea + file + '.webp'), pixels(o.sea + file + '.r.webp').catch(() => ({ data: new Uint8Array(4), width: 0, height: 0 }))]); if (!r.ok) throw new Error(file + '.bin: ' + r.status);
         const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
         await gently(() => heap(name, n => heap(b, q => heap(p.data, a => heap(s.data, d => M._world_model(n, q, b.length, p.width, p.height, a, s.width, s.height, d))))));
@@ -799,6 +804,8 @@ async function mount(canvas, o) {
     async seas(body) {
       try {
         if (names[body] === 'earth' && !view.aged) { const j = await json(o.sea + 'surface.json'), t = Uint8Array.from(atob(j.t), c => c.charCodeAt(0)); heap(t, p => M._world_surface(body, j.w, j.h, p, j.scale, j.low)); return; }
+        const id = names[body]; if (typeof globes[body] !== 'string') for (let k = 0; !view.wild && k < 100; k++) await new Promise(ok => setTimeout(ok, 300));      // an invented planet: who has animals stands in the table of the beasts
+        const own = !view.aged && await pond(id); if (own) { if (own.text && names[body] === id) heap(new TextEncoder().encode(own.text + '\0'), p => M._world_lives(body, p)); return; }
         const r = await get(globes[body], 'sea.json'); if (r.ok) heap(new TextEncoder().encode(seaLines(await r.json()) + '\0'), p => M._world_lives(body, p));
       } catch (e) { console.warn('world: seas: ' + e.message); }
     },
@@ -1045,20 +1052,31 @@ async function mount(canvas, o) {
   const herdsOf = ids => { const t = view.wild.table, enc = new TextEncoder(); heap(enc.encode(JSON.stringify(t) + '\0'), p => { for (const id of ids) if (t.planets[id]) heap(enc.encode(id + '\0'), k => M._world_animals(names.indexOf(id), p, k)); }); };
   // Animals by the numbers of an invented planet (Made.h, docs/alien-systems.md): the list comes with the ground, each body when somebody is near. One
   // worker for all, which goes when it has had nothing to do for a while. Files of such kinds are called gen:PLANET:NUMBER.
-  const nest = { w: null, jobs: new Map(), n: 0 }, folk = {};
+  const nest = { w: null, jobs: new Map(), n: 0 }, folk = {}, pools = {};      // pools: numbers by which those in the water are made
   const breed = m => new Promise((ok, no) => {
     if (!nest.w) { nest.w = digger(); nest.w.onmessage = e => { const j = nest.jobs.get(e.data.job); if (!j) return; nest.jobs.delete(e.data.job); e.data.why ? j.no(new Error(e.data.why)) : j.ok(e.data); clearTimeout(nest.late); if (!nest.jobs.size) nest.late = setTimeout(() => { nest.w.terminate(); nest.w = null; }, 20000); };
       nest.w.onerror = e => { for (const j of nest.jobs.values()) j.no(new Error(e.message)); nest.jobs.clear(); nest.w.terminate(); nest.w = null; }; }
     clearTimeout(nest.late); const job = ++nest.n; nest.jobs.set(job, { ok, no }); nest.w.postMessage({ ...m, job });
   });
+  /// The numbers of a planet that may have animals made by them, else nothing.
+  const numbersOf = async id => {
+    const had = view.wild && view.wild.table.planets[id]; if (had && !had.invented) return;
+    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (numbers && (numbers.stage === 'animals' || numbers.cast) && numbers.make) return numbers;
+  };
+  /// Those in the water of such a planet (SeaMade.h): {numbers, text, kinds}, null for others. A planet whose numbers were changed gets others, under other names.
+  const pond = async id => {
+    const numbers = await numbersOf(id); if (!numbers) return null; const sign = JSON.stringify(numbers), old = pools[id]; if (old && old.sign === sign) return old.done;
+    const own = pools[id] = { sign, numbers, turn: old ? old.turn + 1 : 1, kinds: [] }; own.name = id + (own.turn > 1 ? '~' + own.turn : ''); pools[own.name] = own;
+    return own.done = breed({ waters: numbers, id: own.name }).then(({ text }) => { own.text = text; own.kinds = text.split('\n').filter(Boolean).map(l => { const [, name, line, film] = l.split('|'); return { name, line, film: film === '1' }; }); return own; }).catch(e => { if (pools[id] === own) delete pools[id]; throw e; });
+  };
   /// The kinds of a planet are in the table of the page; a planet whose numbers were changed gets others, under other names.
   const settled = async id => {
     if (!view.wild || !id) return; const had = view.wild.table.planets[id]; if (had && !had.invented) return;
     // Those with an entry in the table and those that ask (animals: true), by what the model gives or by a film (numbers.cast). Not a real planet.
-    const [, p] = await planetOf(id).catch(() => [null, null]), numbers = p && (had || p.animals || p.numbers && p.numbers.cast) && (p.numbers || (await worlds())[id]); if (!numbers || numbers.stage !== 'animals' && !numbers.cast || !numbers.make) return;
+    const numbers = await numbersOf(id); if (!numbers) return;
     const sign = JSON.stringify([numbers.cast, numbers.seed, numbers.make.env, numbers.star, numbers.air]), f = folk[id]; if (f && f.sign === sign) return f.done;
     const own = folk[id] = { sign, numbers, turn: f ? f.turn + 1 : 1 }; own.name = id + (own.turn > 1 ? '~' + own.turn : '');
-    return own.done = breed({ breed: numbers, id: own.name }).then(({ text }) => {
+    return own.done = Promise.all([breed({ breed: numbers, id: own.name }), pond(id).catch(() => null)]).then(([{ text }]) => {
       if (folk[id] !== own || !text) return; folk[own.name] = own; const t = view.wild.table, more = JSON.parse(text), now = t.planets[id] || { real: false, invented: true, kinds: [] };
       view.wild = { ...view.wild, table: { grounds: { ...t.grounds, ...more.grounds }, planets: { ...t.planets, [id]: { ...now, kinds: [...now.kinds.filter(k => !k.made), ...more.kinds] } } } };
       herdsOf([id]); dispatchEvent(new CustomEvent('genesis:kinds', { detail: { body: id } }));
@@ -1144,6 +1162,15 @@ async function mount(canvas, o) {
       for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300) return []; await new Promise(ok => setTimeout(ok, 100)); }      // the workers have its maps by then
       const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has(body)) return [];
       return new Promise(ok => { sought.set(body, ok); setTimeout(() => { if (sought.get(body) === ok) { sought.delete(body); ok([]); } }, 30000); w.postMessage({ vistas: body, count }); });
+    },
+    /// Who lives in the water of an invented planet: [{name, line, film}]; empty where nobody does, and for real worlds.
+    shoals: id => pools[id] && pools[id].kinds || [],
+    /// Down into its nearest water shallow enough for daylight at the bed; false where there is none.
+    async wade(id = this.state().body) {
+      const body = names.indexOf(id), s = this.state(); for (let k = 0; !(open[body] >= pool.length); k++) { if (k > 300) return false; await new Promise(ok => setTimeout(ok, 100)); }
+      const w = pool.filter(w => !w.dead).reduce((a, b) => a && a.jobs <= b.jobs ? a : b, null); if (!w || sought.has('shoal')) return false;
+      const place = await new Promise(ok => { sought.set('shoal', ok); setTimeout(() => { if (sought.get('shoal') === ok) { sought.delete('shoal'); ok(''); } }, 30000); w.postMessage({ shoal: body, lat: s.lat, lon: s.lon }); });
+      if (!place || this.state().body !== id) return false; const [lat, lon, bed] = place.split(' ').map(Number); this.dive({ body: id, lat, lon, depth: Math.min(bed - 3, 9), heading: s.heading || 0, look: -10 }); return { lat, lon, bed };
     },
     /// Named places of a body: [{lat, lon, ...}], replaced by the next call; spotted(): those in sight, {i: its number, x, y in shares of the page, strength, metres}.
     spots(id, list = []) { this.placed = list; const b = names.indexOf(id), a = new Float64Array(list.flatMap(p => [p.lat, p.lon])); heap(new Uint8Array(a.buffer), p => M._world_spots(b, p, list.length)); return this; },
@@ -1301,7 +1328,7 @@ async function mount(canvas, o) {
     cruise(ahead, aside) { M._world_cruise(ahead, aside); return this; },
     /// null above the water. level: 0 the surface, 1 the bed.
     get under() { const p = M._world_under() >> 3, s = M.HEAPF64.subarray(p, p + 12); return s[0] ? { depthM: s[1], bedM: -s[2], pressurePa: s[3], temperatureC: s[4], light: s[5], measured: !!s[6], level: s[7], look: s[8], heading: s[9], lat: s[10], lon: s[11] } : null; },
-    /// Who is near under water: {name, latin, distance}.
+    /// Who is near under water: {name, latin, distance, x, y: place in the picture, 0..1; line, film: of a made kind why it is so and whether a film shows it}.
     /// Share of the sides of the picture that is drawn: less than one while the video card is busy. sharp(.5) holds it for a measurement, sharp(0) lets go.
     sharp(fix = -1) { return M._world_scale(fix); },
     /// Where the time of a picture goes on the processor: the next `frames` pictures through the flight recorder of the engine, a promise of its lines
@@ -1310,7 +1337,7 @@ async function mount(canvas, o) {
     coarse(pixels = 5, stand = .5, rise = .41) { M._world_coarse(pixels, stand, rise); return this; },
     /// For measurements: seconds the scene stands still after a journey, so that the browser gives back what was deleted; 0: never.
     breath(seconds) { M._world_breath(seconds); return this; },
-    near() { return M.UTF8ToString(M._world_near()).split('\n').filter(Boolean).map(l => { const [name, latin, d] = l.split('\t'); return { name, latin, distance: +d }; }); },
+    near() { return M.UTF8ToString(M._world_near()).split('\n').filter(Boolean).map(l => { const [name, latin, d, x, y, line, film] = l.split('\t'); return { name, latin, distance: +d, x: +x, y: +y, ...line ? { line, film: film === '1' } : {} }; }); },
     /// Neutron stars: how many times slower than in truth the one in view is shown turning, null if it is none; beams and lines of the field, which no eye would see, drawn or not.
     get slower() { const i = names.indexOf(this.state().body); return scene.bodies[i]?.look === 'neutron' ? M._world_slower(i) : null; },
     unseen(on) { M._world_unseen(on ? 1 : 0); return this; },

@@ -2904,7 +2904,9 @@ EMSCRIPTEN_KEEPALIVE const double* world_under() {
 /// Who swims and grows near by, the nearest first: name, Latin name or id, metres; a line each.
 EMSCRIPTEN_KEEPALIVE const char* world_near() {
     static std::string o; o.clear(); if (!app->undersea || !app->submerged) return o.c_str();
-    for (const auto& q:app->undersea->life().seen()) o+=q.kind->name+"\t"+q.kind->latin+"\t"+std::to_string(q.distance)+"\n";
+    const auto v=app->camera.view(); const auto& f=app->views[std::size_t(app->dive.body())].frame; const double th=std::tan(app->camera.fovY*.5), asp=double(f.width)/f.height;
+    for (const auto& q:app->undersea->life().seen()) { const float3 c=v.transformPoint(f.toScene(f.eye+q.top)); const bool ahead=c.z<0;
+        o+=q.kind->name+"\t"+q.kind->latin+"\t"+std::to_string(q.distance)+"\t"+std::to_string(ahead ? .5+.5*(c.x/(-c.z*th*asp)+app->camera.lensShift.x) : -1.)+"\t"+std::to_string(ahead ? .5-.5*(c.y/(-c.z*th)+app->camera.lensShift.y) : -1.)+"\t"+q.kind->line+"\t"+(q.kind->film ? "1" : "0")+"\n"; }
     return o.c_str();
 }
 /// Share of the sides of the picture that is drawn now. fix: hold it at that, for measurements; 0: by itself; below 0: only ask.

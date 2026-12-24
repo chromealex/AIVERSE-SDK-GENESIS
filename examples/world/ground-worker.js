@@ -285,6 +285,12 @@ onmessage = async e => {
     const o = held([text], p => g._world_creature(p, text.length, m.kind, m.size)); if (!o) { postMessage({ job: m.job, why: 'no such animal' }); return; }
     const [glb, ...pictures] = [0, 1, 2, 3].map(k => { const at = g._world_creature_part(o, k); return g.HEAPU8.slice(at, at + g._world_creature_size(o, k)); }); g._world_creature_drop(o); postMessage({ job: m.job, glb, pictures, size: m.size }, [glb, ...pictures].map(a => a.buffer)); return;
   }
+  // The same for those who live in its water (SeaMade.h).
+  if (m.waters) {
+    const text = new TextEncoder().encode(JSON.stringify(m.waters)); if (m.kind === undefined) { postMessage({ job: m.job, text: held([text, m.id], (p, id) => g.UTF8ToString(g._world_waters(p, text.length, id))) }); return; }
+    const o = held([text], p => g._world_dweller(p, text.length, m.kind, m.lean ? 1 : 0)); if (!o) { postMessage({ job: m.job, why: 'no such animal' }); return; }
+    const parts = [0, 1, 2].map(k => { const at = g._world_dweller_part(o, k); return g.HEAPU8.slice(at, at + g._world_dweller_size(o, k)); }), [width, height] = [3, 4].map(k => g._world_dweller_size(o, k)); g._world_dweller_drop(o); postMessage({ job: m.job, parts, width, height }, parts.map(a => a.buffer)); return;
+  }
   if (m.pack !== undefined) {
     try { const pictures = []; for (const [i, b] of m.pictures.entries()) pictures.push(b ? await strips(b, m.most, i === 2) : null); postMessage({ packed: m.pack, relief: m.zipped ? await new Response(m.relief.stream().pipeThrough(new DecompressionStream('deflate'))).blob() : m.relief, pictures }); }
     catch (x) { postMessage({ packed: m.pack, why: String(x) }); } return;
@@ -323,6 +329,7 @@ onmessage = async e => {
   }
   if (m.close !== undefined) { if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
   // The finest places of an invented planet (planet/Vistas.h), and where to stand.
+  if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g._world_shoal(bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
   if (m.vistas !== undefined) { let list = []; try { if (bodies[m.vistas] !== undefined) list = JSON.parse(g.UTF8ToString(g._world_vistas(bodies[m.vistas], m.count))); } catch (x) { console.warn('vistas: ' + x.message); } postMessage({ vistas: m.vistas, list }); return; }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
