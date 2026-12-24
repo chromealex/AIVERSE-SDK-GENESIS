@@ -37,7 +37,7 @@
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.explore:has(.epochs:not([hidden])) .galaxy button{width:40px}}
 /* Things of our days: their places and verdicts have no meaning in another age. The animals of that age have: their button, their names and what is known of them (wildlife.js). */
 .explore.epoch :is(.gauge.life,.name p){visibility:hidden}
-.explore.epoch .spots :is(p:not(.past),.clock,div>button:not([data-herds])),.explore:not(.epoch) .spots p.past{display:none}
+.explore.epoch .spots :is(p:not(.past),.clock,div>button:not([data-herds],[data-ancient],[data-ancients])),.explore:not(.epoch) .spots p.past{display:none}
 /* A low window keeps the scale itself: the words of the chapter wait for more room, else the panel lies on the planet and on its buttons. */
 @media(min-width:821px) and (min-height:501px) and (max-height:760px){.epochs .say{display:none}.explore:has(.epochs:not([hidden])){--epochs:152px}}
 @media(min-width:821px) and (min-height:501px) and (max-width:1100px){.spots .craft-button{white-space:nowrap}}
