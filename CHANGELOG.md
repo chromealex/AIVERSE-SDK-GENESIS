@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer and site: ten more [systems of several stars](docs/odd-stars.md#система-в-системе), 34 stars with measured orbits: Procyon, 61 Cygni, Capella, Castor with all six of its stars, Mizar with Alcor, Epsilon Lyrae, Albireo and the heavy pairs Spica, Mintaka and WR 20a. Alcor and Albireo B stand at their own places, and the card says that their bond is not proven. The second star of a close pair no longer vanishes while its disc is small.
 - World viewer and site: Alpha Centauri A and B with their measured orbit; Proxima and its planets now go around the pair, and the planet candidate at A stands there marked as not confirmed. A map of [systems inside one another](docs/odd-stars.md#система-в-системе) (`examples/site/nest.js`) shows every level, from the planets of a star to the whole system thousands of times wider; its scale follows the camera, and its buttons lead the camera from level to level. It works for any star with stars around it. Flights inside such a system no longer go by way of the Galaxy.
 - World viewer: clouds lie over the land, 800 m above its mean height, not over the level of the sea. On highlands such as Amboseli or Tibet the camera stood inside a cloud: grey haze with a straight edge at the horizon and dark ground.
 - World viewer: the light in the air under clouds no longer lies whole over trees and animals near by that stand against the sky.
