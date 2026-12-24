@@ -25,6 +25,7 @@ struct Clime {
     Kind kind=None;
     double pressurePa=0, gravity=9.80665, rainMm=0, coldC=0, hotC=0, density=1.2;     // density: of the air at the ground, kg/m3
     bool mars=false;
+    bool storms=false;          // a dry world whose clouds are storms of sand: dust blows where one of them stands
     physis::WeatherAir air;     // the same for PHYSIS: drops, flakes, how fast they fall
 
     static Clime of(std::string_view id, double pressurePa, double gravity, double rainMm, double coldC, double hotC, double middleC) {
@@ -103,7 +104,11 @@ struct WeatherRules {
         w.wind=c.kind==Clime::Methane ? .5 : c.mars ? 7 : c.kind==Clime::Acid ? 1 : 4;
         w.cover=std::clamp(amount,0.,1.);
         if (c.kind==Clime::Dust) {
-            w.dust=wish==Wish::Dust ? 1 : 0; if (w.dust>0) w.wind=c.mars ? 24 : 17; (void)ls; return w;
+            (void)ls;
+            if (c.storms) {     // a hundred kilometres an hour, as in the hardest walls of dust on the Earth; a chosen storm waits for its cloud as rain does
+                w.dust=amount<-1 ? 0 : wish==Wish::Dust ? ramp(.1,.6,amount) : wish==Wish::Real ? ramp(.05,.75,amount) : 0; w.wind=4+24*w.dust; return w;
+            }
+            w.dust=wish==Wish::Dust ? 1 : 0; if (w.dust>0) w.wind=c.mars ? 24 : 17; return w;
         }
         if (c.kind==Clime::Methane) { w.fall=wish==Wish::Fall ? .6 : wish==Wish::Storm ? 1 : 0; if (w.fall>0) w.wind=1.2; }
         else if (c.kind==Clime::Acid) w.fall=.12;
