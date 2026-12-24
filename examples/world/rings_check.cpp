@@ -3,7 +3,7 @@
 // SOLAR: examples/solar. RADII: from the axis, in radii of Saturn. HEADING: 0 looks at the planet, 90 along the orbit; the
 // azimuth of the star is counted the same way. PITCH: degrees, -90 looks down. FOV: 49 degrees; environment FOV sets another.
 // STONE=metres: the eye goes to that distance from the surface of the nearest block of half a metre or more and looks at it.
-// BODY=uranus, neptune, jupiter, haumea, quaoar, chariklo: another planet, Saturn without it.
+// BODY=uranus, neptune, jupiter, haumea, quaoar, chariklo: another planet, Saturn without it; any other name: a planet nobody has measured, of the size of Saturn.
 // SECONDS=600: the rings have moved for so long; TEMPO=20: seconds of the ring in a second of a film of FRAMES pictures, 25 a second, OUT.jpg.0001.jpg and so on.
 // EXPOSE=5: of the picture. DENSE=1: to the densest place within 800 km.
 // CLEAR=metres: the eye climbs along the look until no block is nearer.

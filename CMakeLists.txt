@@ -355,6 +355,11 @@ foreach(mode IN ITEMS 0 1)
     add_executable(planet_imagine tests/PlanetImagine.cpp examples/planet/Open.cpp)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_imagine PRIVATE Threads::Threads)
+    # Where a giant swims through the sand of an invented planet (docs/alien-systems.md): its way, and the ground under each of its places.
+    add_executable(planet_ridger tests/Ridger.cpp examples/planet/Open.cpp)
+    target_include_directories(planet_ridger PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_ridger PRIVATE Threads::Threads)
+    add_test(NAME planet_ridger COMMAND planet_ridger "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
     # Where a giant swims through the sand of a planet of a film (docs/film-planets.md): its way, and the ground under each of its places.
     add_executable(planet_sandworm tests/SandWorm.cpp examples/planet/Open.cpp)
     target_include_directories(planet_sandworm PRIVATE "${CMAKE_SOURCE_DIR}/src")
