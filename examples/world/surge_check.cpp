@@ -1,5 +1,6 @@
 // The giant waves of Surge.h without a picture: where they are, how high, how fast; the camera and the page ask the same numbers the shader draws.
 #include "Surge.h"
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 
@@ -31,6 +32,19 @@ int main() {
     // The sea draws back before a crest and never behind one: a minute before it the shoals are dry, half an hour before it nothing has moved yet.
     const auto off=[&](double metres) { return s.ebb(p,jd+(left-metres)/(s.speed()*std::cos(lat))/86400); };
     must(off(7000)<-3 && off(12900)>-.1 && off(20000)==0 && off(-500)==0,"the sea draws back before the crest"); must(s.ebb(genesis::planet::direction(80,40),jd)==0,"and not at the poles");
+    // What Sea.h is told of the nearest crest: a wave that has gone by must not pass for one that stands here, or the sea is taken off half of the picture (the page, Dec 24).
+    double mark=0; for (double m=-3e4;m<3e4;m+=250) { const double back=(CloudAir::waveMark(m)-1.5)*2*CloudAir::kWaveReach; must(std::fabs(back-std::clamp(m,-2e4,2e4))<.02 && CloudAir::waveMark(m)>=mark,"the way to the crest comes back as it was given"); mark=CloudAir::waveMark(m); }
+    must(CloudAir::waveMark(-3e4)==1 && CloudAir::waveMark(5e4)==2 && std::string(CloudAir::kWaveMetres).find("1.5)*40000.")!=std::string::npos,"and the shader counts the same");
+    // Wherever and whenever one comes down between the belts of calm, a wave as high as in the film is on its way and comes within minutes; one already near is left as it is.
+    {   Surge w([](int) -> const Air* { return nullptr; }); w.set(0,R,{}); int skips=0, great=0, places=0; for (double y=-48;y<=48;y+=8) for (double x=-175;x<180;x+=23) { const Vec up=genesis::planet::direction(y,x); w.run(977,2000); const double had=w.before(up,jd); const bool skipped=w.skip(up,1.35,jd); const double comes=w.before(up,jd); ++places; skips+=skipped;
+            must(skipped ? std::fabs(comes-Surge::kFrom)<300 : comes==had && had<Surge::kComes && had>-Surge::kPassed,"a wave is on its way"); int id=0; w.crest(genesis::planet::longitude(up)*genesis::planet::kPi/180,y*genesis::planet::kPi/180,jd,&id); if (skipped) great+=Surge::big(id,y*genesis::planet::kPi/180)>.9;
+            must(!w.skip(up,1.35,jd),"and then it comes by itself"); if (!skipped || y!=-8 && y!=16) continue; double high=0, wait=0; for (int i=0;i<600;++i) { w.run(1,2); must(!w.skip(up,2,jd),"no wave is taken away in sight"); const double h=w.heightAt(up,jd); if (h>high) { high=h; wait=i; } } must(high>500 && wait>150 && wait<230,"it comes in three or four minutes"); }
+        std::printf("%d places, the wait left out at %d, a great wave at %d\n",places,skips,great); must(great==skips && skips>places*.6,"a great one everywhere"); const Vec up=genesis::planet::direction(10,40); w.run(2000,2e3); const double from=w.before(up,jd); must(!w.skip(up,2e5,jd) && w.before(up,jd)==from,"from above nothing is moved"); w.meet(5); must(!w.skip(up,2,jd),"nor while one flies to a wave"); }
+    // One who stands on the bed is taken in, carried up under the surface and set down again without a jump; one who comes from the air stops at the water, and a step more leads in.
+    {   Surge w([](int) -> const Air* { return nullptr; }); w.set(0,R,{}); const auto [gy,gx]=w.great(.7,jd); double x=gx; const auto at=[&] { return genesis::planet::direction(gy*180/genesis::planet::kPi,x*180/genesis::planet::kPi); }; x-=(w.before(at(),jd)>0 ? 6000-w.before(at(),jd) : 6000)/(R*std::cos(gy));
+        const auto ride=[&](double start) { double eye=start, most=0, top=0, in=0, step=0; for (int i=0;i<60*200;++i) { w.run(1/60.,2); w.stand(eye,at(),jd,1/60.); const double floor=std::max(w.heightAt(at(),jd)-w.deep(),0.), want=std::max(floor+start,floor+.01), was=eye; eye=start<20 ? std::max(want,floor) : std::max(eye,floor+1); most=std::max(most,w.under()); top=std::max(top,eye); in+=w.under()>0; step=std::max(step,std::fabs(eye-was)); } return std::array<double,4>{most,top,in/60,step}; };
+        const auto low=ride(2); std::printf("one who stands: at most %.1f m under water for %.0f s, carried up to %.0f m, %.1f m in a picture at most\n",low[0],low[2],low[1],low[3]); must(low[0]>4 && low[0]<20 && low[2]>20 && low[1]>500 && low[3]<5,"taken in and carried");
+        const Vec up=at(); w.stand(400,up,jd,.1); w.stand(30,up,jd,9); for (int i=0;i<99;++i) w.stand(30,up,jd,.1); must(w.deep()<.1,"from the air the water is ground"); }
     // The date stands still, the waves do not. Down here a second is a second; from space they go faster, and nobody who flies to meet one loses it for that.
     {   Surge w([](int) -> const Air* { return nullptr; }); w.set(0,R,{}); const double from=w.crest(lon,lat,jd); for (int i=0;i<600;++i) w.run(.1,2000); must(std::fabs((from-w.crest(lon,lat,jd))*R-w.speed()*60)<1 && w.pace()==1,"a minute of the page is a minute of the wave");
         must(Surge::paceAt(1e7)>599 && Surge::paceAt(1e9)<601,"six hundred times faster from space"); double was=1; for (double h=1e3;h<1e8;h*=1.1) { const double k=Surge::paceAt(h); must(k>=was && k<was*1.6,"and no jump on the way"); was=k; }
