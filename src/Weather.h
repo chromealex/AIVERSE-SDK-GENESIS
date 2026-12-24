@@ -47,6 +47,7 @@
 // days, so a planet day is short in game time; water is counted per planet day.
 //
 // Integer arithmetic only: the same weather in both numeric modes and on every platform.
+#include "Valid.h"
 #include "Biome.h"
 #include "BodyPlan.h"
 #include "History.h"
@@ -435,6 +436,20 @@ public:
         auto& c=n.catastrophe;
         a("catastropheActive",c.active); a("catastropheKind",c.kind); a("catastropheIndex",c.index); a("catastropheStartMs",c.startMs); a("catastropheLengthMs",c.lengthMs); a("catastropheStrengthPermille",c.strengthPermille); a("catastropheVentXMm",c.ventXMm); a("catastropheVentZMm",c.ventZMm);
         a("nowDustTauMilli",n.dustTauMilli); a("nowDiurnalMilliC",n.diurnalMilliC); a("nowFrostPermille",n.frostPermille); a("nowFrostCarbonDioxide",n.frostCarbonDioxide);
+    }
+
+    // Whether read state can be used (Valid.h); gameMs: the game's clock the weather follows.
+    bool valid(I gameMs) const {
+        namespace v=aiverse::genesis::valid;
+        const auto& n=now_;
+        const auto& c=n.catastrophe;
+        for (I x:{offset_,ms_,c.index,c.startMs,c.lengthMs}) if (!v::whole(x,v::kMs)) return false;
+        for (I x:{moisture_,drought_,flood_,n.cloud,n.rainMmDay,n.rainPermille,n.windMmS,n.windTenths,n.temperatureMilliC,n.strikesPerMin,n.visibilityM,
+                  n.lightPermille,n.moistureMm,n.dryness,n.drought,n.floodMm,c.strengthPermille,n.dustTauMilli,n.diurnalMilliC,n.frostPermille})
+            if (!v::whole(x)) return false;
+        if (yearStart_<0 || yearStart_>=1000 || n.month<0 || n.month>=12 || !v::place(c.ventXMm,c.ventZMm)) return false;
+        if (!v::known(n.sky,int(Sky::dust)+1) || !v::known(c.kind,int(history::Kind::glaciation)+1)) return false;
+        return gameMs+offset_-std::max(ms_,offset_)<=v::kBehindMs;   // advance() walks this in short steps
     }
 
 private:

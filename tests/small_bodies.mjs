@@ -1,6 +1,6 @@
 // The page's side of the small bodies (examples/solar/small.js): orbits of every shape, designations, the search, a body read back from the files.
-import fs from "node:fs"; import path from "node:path"; import vm from "node:vm";
-const solar = path.join(path.dirname(new URL(import.meta.url).pathname), "../examples/solar"), bad = [], check = (ok, text) => { if (!ok) bad.push(text); };
+import fs from "node:fs"; import path from "node:path"; import vm from "node:vm"; import { fileURLToPath } from "node:url";
+const solar = path.join(path.dirname(fileURLToPath(import.meta.url)), "../examples/solar"), bad = [], check = (ok, text) => { if (!ok) bad.push(text); };
 globalThis.window = globalThis; globalThis.addEventListener = () => {}; globalThis.fetch = async u => new Response(fs.readFileSync(u)); vm.runInThisContext(fs.readFileSync(path.join(solar, "small.js"), "utf8")); const G = globalThis.GenesisSmall, K = .01720209895;
 for (const [q, e] of [[.575, .968], [1, 1], [1.36, 6.14], [.9, .99999], [2, .1], [.005, 1.0002]]) for (const t of [-9000, -40, .5, 300, 20000]) {
   const [x, y] = G.along(q, e, t), r = Math.hypot(x, y), h = 1e-3, [u, v] = G.along(q, e, t + h), name = `q ${q}, e ${e}, day ${t}`;
