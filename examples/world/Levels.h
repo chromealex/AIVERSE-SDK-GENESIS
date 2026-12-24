@@ -45,8 +45,6 @@ GENESIS_LEVEL(Ward,kWardGlsl,
         if (p.x>58.f && p.z>-1.f) { d=max(d,.66f-line(p,vec3(67.2f,1.76f,1.3f),vec3(67.2f,-11.2f,15.f))); if (p.y<-6.f) d=max(d,press(p)); } return min(d,leaves(p)); }
 )
 
-)
-
 /// The shaft under the exhaust port at the end of the narrow trench: two metres wide at its mouth, wider step by step, and then the tunnel of DeckField.h, whose frames
 /// stand here kJoin metres nearer: that far in it goes over into level 0 and nothing of it is seen.
 inline constexpr double kJoin=168;

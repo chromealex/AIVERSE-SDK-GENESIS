@@ -60,8 +60,6 @@ vec3 lightAt(vec3 p,vec3 n,bool s){
 vec4 air(vec3 e){ return e.y<-8.?vec4(vec3(.05,.06,.04),70.):e.x>10.9?vec4(PALE*.05,120.):vec4(COOL*.05,300.); }
 )";
 
-)";
-
 // The shaft of the port: bare metal scorched by what comes up it, a ring of light behind every rib; from the end of the third tube on it is the tunnel of kWay, 168 m farther on.
 inline constexpr const char* kDuctLook=R"(
 const vec3 JOIN=vec3(168.,0.,0.), HOT=vec3(1.,.50,.20);
