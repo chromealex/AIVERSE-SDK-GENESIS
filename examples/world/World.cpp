@@ -681,14 +681,14 @@ public:
         AirModel none; none.rayleighPermille=none.miePermille=0; vacuum.set(none,1e6);
         ground.stride=lean ? 2 : 1; if (!ground.init(d,lean) || !heaven.init(d)) return false;
         if (!stars.init(d)) pageFail(stars.error().c_str());
-        const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.56; stars.keep=.4; }
+        const bool small=lean || EM_ASM_INT({ return (navigator.deviceMemory || 8) < 4; }); if (lean) { ground.fine=.56; ground.spare=250; ground.thrifty=true; stars.keep=.4; }
         // Cities lie on the bare ground, so they come before everything that stands on it.
         auto town=std::make_unique<Cities>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
-        if (small) { town->lean=true; town->side=256; town->most=120u<<20; }
+        if (small) { town->lean=true; town->side=256; town->most=120u<<20; town->packed=lean && etcFits(d); }
         if (cities=town.get(); !add(std::move(town))) cities=nullptr;
         if (cities) cities->floor=[this](const Frame& f) { return [g=Ground::Floor{&views[std::size_t(f.body)],f.eye,f.unit,ground.stride},R=f.radius](Vec d, double& h, Vec* n) { return g.height(d,R,h,n); }; };
         auto known=std::make_unique<Landmarks>(-1,renderer,[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; });
-        if (small) { known->side=512; known->finest=1; known->near=.5; }
+        if (small) { known->side=512; known->finest=1; known->near=.5; known->packed=lean && etcFits(d); }
         if (landmarks=known.get(); !add(std::move(known))) landmarks=nullptr;
         auto trees=std::make_unique<Forest>(ForestLight{.shade=pagedShadowGlsl(std::string(AIVERSE_GLSL_FRAME)+"#define SHADE_HARD\n"),.bind=[this](gfx::Device&, int) { bindSun(renderer); }},small ? ForestQuality::phone() : ForestQuality{});
         if (forest=trees.get(); !add(std::move(trees))) forest=nullptr;
@@ -1437,6 +1437,9 @@ public:
         const Json q=Json::parse(text); if (!forest) return;
         if (!forest->model(*dev,q["name"].str(),{{reinterpret_cast<const char*>(bin),std::size_t(size)},q["leaves"].str(),q["relief"].str(),q["bark"].str()})) pageFail(forest->error().c_str());
     }
+    /// Whether this page takes its pictures packed (Etc.h): a phone whose card knows the format.
+    bool packs() const { return lean && etcFits(*dev); }
+    void bark(const char* name, int side, const std::uint8_t* levels, std::size_t size, bool repeat) { if (forest) forest->packed(*dev,name,side,levels,size,repeat); }
     void bark(const char* name, int w, int h, const std::uint8_t* rgba, bool repeat) { if (forest) forest->picture(*dev,name,{w,h,rgba},repeat); }
     void plant(int i) { if (const auto& w=extra[std::size_t(i)].wood; forest && w && (extra[std::size_t(i)].asked&64) && forest->stocked(*w) && !forest->add(i,*w)) pageFail(forest->error().c_str()); dirty=true; }
     /// How bright the land is by place, linear: 512 by 256 means of the body's picture, coarse enough to change smoothly on the way.
@@ -2136,7 +2139,7 @@ public:
         // Prisma keeps its targets for three sizes of the picture, 90 to 110 MB each. Once the size holds, the others go; inside a frame, or they stay for good.
         if (w!=sizedW_ || h!=sizedH_) { sizedW_=w; sizedH_=h; sizedAt_=seconds; } else if (seconds-sizedAt_>.6) prisma.retireUnreferencedSizeCaches();
         renderer.collectRetiredTargets();
-        { const auto t=pulse.scope("trim"); ground.trim(*dev,lean ? 130 : 800,lean ? 230 : 570,home_,home_>=0 ? views[std::size_t(home_)].frame.eye : Vec{}); }
+        { const auto t=pulse.scope("trim"); ground.trim(*dev,lean ? 90 : 800,lean ? 230 : 570,home_,home_>=0 ? views[std::size_t(home_)].frame.eye : Vec{}); }
         if (pageLate()) dirty=true;                 // go on drawing until all of it is there
         ++frames; pageFrame(1); pulse.end();
     }
@@ -2471,6 +2474,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_wood(int body) { static std::string s; s=
 EMSCRIPTEN_KEEPALIVE void world_wood_picture(const char* name, int w, int h, const std::uint8_t* p, int repeat) { app->bark(name,w,h,p,repeat); }
 /// text: {name, leaves, relief, bark}; the pictures come first
 EMSCRIPTEN_KEEPALIVE void world_wood_model(const char* text, const std::uint8_t* p, int size) { app->tree(text,p,size); }
+EMSCRIPTEN_KEEPALIVE int world_packs() { return app->packs(); }
+EMSCRIPTEN_KEEPALIVE void world_wood_packed(const char* name, int side, const std::uint8_t* p, int size, int repeat) { app->bark(name,side,p,std::size_t(size),repeat); }
 EMSCRIPTEN_KEEPALIVE void world_wood_start(int body) { app->plant(body); }
 EMSCRIPTEN_KEEPALIVE void world_picture(int body, int what, int w, int h, const std::uint8_t* p) { app->picture(body,what,w,h,p); }
 /// The materials of a body: names to fetch, by spaces. Then each as two pictures 512 x 1024.

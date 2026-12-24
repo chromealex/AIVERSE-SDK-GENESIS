@@ -74,11 +74,12 @@ for(const p of all){
 
 const skies=window.GenesisSkies&&window.GenesisSkies({T});       // skies.js
 // ---- the stars: one for each host, with its planets inside --------------------------------------------
-const FIRST=['proxima-cen','trappist-1','koi-351','toi-700','51-peg','crab','betelgeuse','sirius','pleiades','omega-centauri'],suns=[],lunar=[],hosts=new Map(),hostOf=new Map(),SUN=695700,DEAD=/^(PSR|MXB|M62H)/;
+const FIRST=['alpha-centauri-a','trappist-1','koi-351','toi-700','51-peg','crab','betelgeuse','sirius','pleiades','omega-centauri'],suns=[],lunar=[],hosts=new Map(),hostOf=new Map(),SUN=695700,DEAD=/^(PSR|MXB|M62H)/;
 const NAMES={'Proxima Cen':'Проксима Центавра','51 Peg':'51 Пегаса'},titleOf=h=>whole_(NAMES[h]?T(NAMES[h]):ALSO[h]||h.replace(/^\S+(?= )/,g=>GREEK[g]?GREEK[g][0].toUpperCase()+GREEK[g].slice(1):g)),whole_=s=>s.replace(/-(?=\w)/g,'-\u2060');      // a name never breaks after its hyphen
-function told(w){if(w.deep){w.deep.words(w);return;}if(w.sun){odd.words(w);for(const k of w.kids)odd.words(k);return;}if(w.neutron||w.beside){dead.words(w);if(!w.cats)return;for(const p of w.cats)byId.get(p.id).title=p.name.replace(/ (?=\S+$)/,'\u00a0');return;}const c=w.cls=GenesisStar.klass(w.starK,w.starR,w.spectrum,w.dead),n=w.kids.filter(k=>!k.moonlet).length;w.type=T(c.name);w.badge=c.letter;w.title=w.host?titleOf(w.host):T('Звезда класса {k}',{k:c.letter});w.sub=w.host?T.n(n,'планета'):T('гипотетическая');w.line=(w.dead?'':T('Класс {k}, {name}.',{k:c.text,name:w.type})+' ')+T(c.line)+(w.cats&&w.cats[0]&&skies?skies.line(w.cats[0].ra,w.cats[0].dec):'');
+function told(w){if(w.deep){w.deep.words(w);return;}if(w.sun){odd.words(w);for(const k of w.kids)if(k.sun)odd.words(k);return;}if(w.neutron||w.beside){dead.words(w);if(!w.cats)return;for(const p of w.cats)byId.get(p.id).title=p.name.replace(/ (?=\S+$)/,'\u00a0');return;}const c=w.cls=GenesisStar.klass(w.starK,w.starR,w.spectrum,w.dead),n=w.kids.filter(k=>!k.moonlet).length;w.type=T(c.name);w.badge=c.letter;w.title=w.host?titleOf(w.host):T('Звезда класса {k}',{k:c.letter});w.sub=w.host?T.n(n,'планета'):T('гипотетическая');w.line=(w.dead?'':T('Класс {k}, {name}.',{k:c.text,name:w.type})+' ')+T(c.line)+(w.cats&&w.cats[0]&&skies?skies.line(w.cats[0].ra,w.cats[0].dec):'');
   for(const p of w.cats||[]){const k=byId.get(p.id);k.title=p.name.startsWith(w.host)?w.title+p.name.slice(w.host.length).replace(/^ /,'\u00a0'):whole_(p.name).replace(/ (?=\S+$)/,'\u00a0');}
   w.caption=w.host?w.ly?T('Звезда и расстояния измерены, поворот орбит условный'):T('Расстояние до звезды не измерено, её место условное'):T('Звезда придумана');
+  if(w.inside){w.short=w.host==='Proxima Cen'?T('Проксима'):'';w.line+=' '+T('Вместе со своими планетами она обходит систему {a} за {t}.',{a:w.inside.whole||w.inside.title,t:T.n(+(w.periodDays/365.25).toPrecision(2),'год')});}
   const tag=k=>w.host?w.guessed.includes(k)?T('оценка'):T('измерено'):'';w.notes={heat:tag('t'),size:tag('r'),mass:tag('m'),light:tag('l')};}
 if(nested){
   const by=new Map();for(const p of all)by.set(p.host,[...(by.get(p.host)||[]),p]);const planets=new Set(all.map(p=>p.id));
@@ -94,7 +95,9 @@ if(nested){
   for(const s of dead?dead.stars:[]){const have=hosts.get(s.id);if(have){dead.dress(have,s.neutron);for(const k of have.kids){k.flies=true;k.ly=have.ly;k.pulsar=s.neutron;}      // one distance for the star and what is with it
       for(const w of s.kids){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});w.parent=have.id;have.kids.push(w);hosts.set(w.id,w);}have.moons=have.kids.length;have.guessed=[];told(have);continue;}
     for(const w of [...s.kids,s]){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});hosts.set(w.id,w);if(w===s)suns.push(w);}s.moons=s.kids.length;}
-  for(const s of odd?odd.stars:[]){for(const w of [...s.kids,s]){let small='';Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});hosts.set(w.id,w);}suns.push(s);}
+  for(const s of odd?odd.stars:[]){for(const w of [...s.kids,s]){let small='';if(w.kind==='star')Object.defineProperty(w,'thumb',{enumerable:true,get:()=>small||(small=portrait(w))});hosts.set(w.id,w);}suns.push(s);}
+  // A star of the archive that goes round one of these stands inside its system, with its planets: the nested dolls of nest.js.
+  for(const s of odd?odd.stars:[])for(const g of s.guests||[]){const w=hosts.get(g.id);if(!w)continue;Object.assign(w,{parent:s.id,inside:s,au:g.au,ecc:g.e,periodDays:g.days,phase0:g.phase});s.kids.push(w);s.moons=s.kids.length;told(w);}
   for(const d of deep)for(const w of d.stars){suns.push(w);hosts.set(w.id,w);}
   // Hypothetical planets have a hypothetical star each, as in world/systems.json.
   const hung=p=>(moons[p.id]||[]).map(m=>{const w=GenesisInvented.world(m,p,'far');byId.set(w.id,w);lunar.push(w);return w;});
@@ -134,11 +137,12 @@ let found=0;
 function chosen(){
   const near=(a,b)=>(a.ly??1e9)-(b.ly??1e9)||usual(a.title,b.title),at=w=>{const i=FIRST.indexOf(w.id);return i<0?FIRST.length:i;},rank=new Map();found=0;
   if(want.on.has('alive'))return list=living.filter(w=>!want.q||w.title.toLowerCase().includes(want.q));
-  for(const p of all)if(fits(p)){const w=hostOf.get(p);if(classes.size&&!classes.has(w.badge))continue;found++;const k=want.q?whole(p):0;rank.set(w,Math.min(k,rank.get(w)??9));}
+  for(const p of all)if(fits(p)){const w=hostOf.get(p);if(classes.size&&!classes.has(w.badge))continue;found++;if(w.inside&&free())continue;const k=want.q?whole(p):0;rank.set(w,Math.min(k,rank.get(w)??9));}
   if(!want.on.size)for(const w of suns)if(!w.deep&&(!classes.size||classes.has(w.badge)))if(!w.host&&!w.sun&&!w.neutron&&(!want.q||(w.title+' '+(w.kids[0]||w).title).toLowerCase().includes(want.q)))rank.set(w,free()?3:1);else if(want.q&&!rank.has(w)&&(w.title+' '+w.kids.map(k=>k.title).join(' ')).toLowerCase().includes(want.q))rank.set(w,0);
-  const only=[...want.on].every(k=>k==='dead'||k==='odd');if(only&&(!want.on.size||want.on.has('odd')))for(const w of suns)if(w.sun&&(!classes.size||classes.has(w.badge)||w.kids.some(k=>classes.has(k.badge)))&&(!want.q||w.sun.bodies.map(b=>[b.id,b.id.replace(/-/g,' '),b.name.en,b.name.ru]).concat([w,...w.kids].map(k=>k.title)).join(' ').toLowerCase().includes(want.q)))rank.set(w,Math.min(0,rank.get(w)??9));
+  const only=[...want.on].every(k=>k==='dead'||k==='odd');if(only&&(!want.on.size||want.on.has('odd')))for(const w of suns)if(w.sun&&(!classes.size||classes.has(w.badge)||w.kids.some(k=>classes.has(k.badge)))&&(!want.q||w.sun.bodies.map(b=>[b.id,b.id.replace(/-/g,' '),b.name.en,b.name.ru]).concat([w,...w.kids.filter(k=>k.sun)].map(k=>k.title)).join(' ').toLowerCase().includes(want.q)))rank.set(w,Math.min(0,rank.get(w)??9));
   if(only&&(!want.on.size||want.on.has('dead')))for(const w of suns)if(w.neutron&&(!classes.size||classes.has(w.badge))&&(!want.q||[w.title,w.id,w.neutron.name.en,w.neutron.name.ru].join(' ').toLowerCase().includes(want.q)))rank.set(w,Math.min(0,rank.get(w)??9));
   for(const w of suns)if(w.deep&&!classes.size&&(!want.on.size||want.on.size===1&&want.on.has(w.deep.key))&&(!want.q||want.q.split(/\s+/).every(q=>w.find.includes(q))))rank.set(w,want.q?0:3);
+  for(const w of rank.keys())if(w.inside&&rank.has(w.inside))rank.delete(w);
   return list=[...rank.keys()].sort((a,b)=>rank.get(a)-rank.get(b)||(free()?at(a)-at(b):0)||near(a,b));
 }
 if(nested)choose=chosen;
@@ -209,7 +213,7 @@ function family(p,whole_){
   return `<h3>${kin.length>1?T('Планеты этой звезды и Земля, в одном масштабе'):T('Рядом с Землёй, в одном масштабе')}</h3><div class="kin">${kin.map(q=>`<button type="button" data-open="${q.id}" ${q===p&&!whole_?'aria-current="true"':''}>${disc(q,q.radius)}<span>${esc(q.name.replace(q.host,'').trim()||q.name)}</span></button>`).join('')}<div>${disc(EARTH,1)}<span>${T('Земля')}</span></div></div>`;
 }
 function sheet(el,w){                    // of a star
-  if(w.deep){const got=[];w.deep.cells(w,(id,name,value,note)=>got.push(`<div><dt>${esc(name)}</dt><dd>${esc(value)}${note?`<small>${esc(note)}</small>`:''}</dd></div>`));
+  if(w.deep||w.candidate){const got=[];(w.deep||odd).cells(w,(id,name,value,note)=>got.push(`<div><dt>${esc(name)}</dt><dd>${esc(value)}${note?`<small>${esc(note)}</small>`:''}</dd></div>`));
     el.innerHTML=`<section class="far-paper"><p class="kind">${esc(w.type)}</p><h2>${esc(w.title)}</h2><p>${esc([w.line,w.about].filter(Boolean).join(' '))}</p><dl>${got.join('')}</dl><p class="ways">${(w.links||[]).map(u=>`<a href="${esc(u)}">${esc(new URL(u).host)}</a>`).join('')}</p></section>`;return;}
   const p=w.cats&&w.cats[0],out=[],row=(name,value,tag)=>out.push(`<div><dt>${T(name)}</dt>${value?`<dd>${value}${tag?`<small${tag===T('измерено')?' class="got"':''}>${tag}</small>`:''}</dd>`:`<dd class="blank">${T('неизвестно')}</dd>`}</div>`),day=new Date(doc.retrieved+'T12:00:00Z').toLocaleDateString(T.locale,{day:'numeric',month:'long',year:'numeric'});
   row('Класс звезды',esc(w.cls.text)+', '+esc(w.type),w.dead?'':T(w.cls.guess?'оценка':'измерено'));row('На поверхности',deg(w.starK),w.notes.heat);row('Радиус',T('×{x} Солнца',{x:two(w.starR)}),w.notes.size);row('Масса',w.starM&&T('×{x} Солнца',{x:two(w.starM)}),w.notes.mass);row('Светит',T('×{x} Солнца',{x:two(w.starL)}),w.notes.light);
@@ -224,7 +228,7 @@ function dress(el){
   el.querySelector('.far-paper').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)open(b.dataset.open);});el.scrollTop=0;
 }
 function paper(el,w){
-  if(w.kids)return sheet(el,w);const p=w.cat,page=((window.SITE||{}).pages||{})[p.id],link=p.link&&(Array.isArray(p.link)?doc.links[p.link[0]]+'/'+p.link[1]:''),zone={conservative:'Планета в зоне обитаемости: с подходящей атмосферой вода на ней могла бы быть жидкой.',optimistic:'Планета у края зоны обитаемости.'}[p.zone];
+  if(w.kids||w.sun)return sheet(el,w);const p=w.cat,page=((window.SITE||{}).pages||{})[p.id],link=p.link&&(Array.isArray(p.link)?doc.links[p.link[0]]+'/'+p.link[1]:''),zone={conservative:'Планета в зоне обитаемости: с подходящей атмосферой вода на ней могла бы быть жидкой.',optimistic:'Планета у края зоны обитаемости.'}[p.zone];
   el.innerHTML=`<section class="far-paper"><p class="kind">${T(KIND[p.type])}</p><h2>${esc(w.title)}</h2><p>${esc(say(p))}${zone?' '+T(zone):''}</p>${p.stageNo?`<p class="fine">${T(STAGE[p.stageNo])}. ${T('Есть ли там жизнь на самом деле, никто не знает.')}</p>`:''}
 <dl>${rows(p)}</dl>${family(p)}<p class="fine">${T('Данные: архив экзопланет NASA, выгрузка {d}. «Измерено» значит взято из научной статьи; «оценка» получена из других величин, а не наблюдением.',{d:new Date(doc.retrieved+'T12:00:00Z').toLocaleDateString(T.locale,{day:'numeric',month:'long',year:'numeric'})})}</p>
 <p class="ways">${page?`<a href="${page}">${T('Подробная страница')}</a>`:''}${link?`<a href="${esc(link)}">${T('Статья')}: ${esc(p.ref)}</a>`:''}<a href="https://exoplanetarchive.ipac.caltech.edu/overview/${encodeURIComponent(p.name)}">${T('Страница NASA')}</a><a href="catalog/archive.csv" download>${T('Скачать таблицу CSV')}</a></p>

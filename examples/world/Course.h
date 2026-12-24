@@ -33,6 +33,8 @@ struct Anchor {
     double rings[2]{0,0};       // m: a flat ring in the plane of the equator, the pointer may take hold of it too
     double gas=0;               // m: a black hole, how far from it there is something to see
     double span=0;              // m: a star, how far around it its planets and belts are; from afar the pointer takes hold of their plane
+    double reach=0;             // m: of stars that go round one another, how far the wheel leads out until the widest of their orbits is in the picture
+    int system=-1;              // the body in the middle of everything that goes round together: inside it no flight leads by way of the Galaxy
     bool bare=false;            // a star with nothing but its planets around it: no belts to come to, the wheel always leads to the star
     double level=0;             // m: from six times this distance to it the wheel lifts the eyes to the horizon; a giant has nothing to look at below
 };
@@ -284,7 +286,7 @@ public:
             }
         }
         const double was=spot_.distance; placed_=false;
-        overview_=false; slack_=0; spot_.distance=course::clamp(was*f,std::min(was,free_ ? b.craft ? b.closest : b.gas>0 ? b.radius*1.5 : open_ ? kVoid : 20. : b.closest),std::max({far_*1.8,b.span>0 && !b.bare ? kCloud : kReach,was}));
+        overview_=false; slack_=0; spot_.distance=course::clamp(was*f,std::min(was,free_ ? b.craft ? b.closest : b.gas>0 ? b.radius*1.5 : open_ ? kVoid : 20. : b.closest),std::max({far_*1.8,b.span>0 && !b.bare ? kCloud : kReach,b.reach,was}));
         if(free_ && f<1 && aimed_ && grip_==Beside) aside_=aside_*f;       // the pointer is beside the craft: on to its middle
         // Out again without a point to hold: the body comes back to the middle as it gets small.
         if(open_) { if(f>1 && spot_.distance>1e12) aside_=aside_*std::min(1.,spot_.distance*.5/std::max(length(aside_),1.)); }
@@ -697,7 +699,7 @@ private:
         const Axes look=view_.axes; t.q=quat(look); t.distance=view_.focus; t.off=view_.eye-look.z*t.distance;
         const Anchor a=w.anchor(t.from), b=w.anchor(to); const Vec u=w.apart(t.from,to); const double far=length(u);
         const auto of=[&](int i, const Anchor& q) { return q.host>=0 ? q.host : i; };
-        const bool high=view_.galaxy>.01; t.abroad=far>.05*kLy && !high && of(t.from,a)!=of(to,b);     // from star to star of one cluster: straight
+        const bool high=view_.galaxy>.01; t.abroad=far>.05*kLy && !high && of(t.from,a)!=of(to,b) && (a.system<0 || a.system!=b.system);     // from star to star of one cluster: straight
         if(high) t.mid=t.q;             // already above the Galaxy: only down
         else if(t.abroad) t.mid=looking(kGalaxyPole-kGalaxyCentre*.62,kGalaxyCentre);
         else {
@@ -821,9 +823,9 @@ public:
     explicit SpaceWorlds(const Space& s) : space(s) {}
     Anchor anchor(int i) const override {
         const world::Body& b=space.bodies[std::size_t(i)]; Anchor a;
-        a.axes=space.axes(i,date); a.radius=b.radius; a.craft=b.look==world::Body::Point;
+        a.axes=space.axes(i,date); a.radius=b.radius; a.system=space.root(i); a.craft=b.look==world::Body::Point;
         a.rings[0]=b.rings[0]; a.rings[1]=b.rings[1]; a.fit=b.fit>0 ? b.fit : b.stands ? 24 : std::max(1.,b.rings[1]/b.radius);     // a block is come to over the field of its neighbours
-        a.closest=a.craft ? b.radius*.02 : .012; if(world::Space::shines(b)) { a.span=1.2e13; a.bare=b.id!="sun"; }
+        a.closest=a.craft ? b.radius*.02 : .012; if(world::Space::shines(b)) { a.span=1.2e13; a.bare=b.id!="sun"; if(a.bare) a.reach=2.4*space.breadth(i); }
         if(b.parent>=0 && !world::Space::shines(space.bodies[std::size_t(b.parent)])) a.host=b.parent;
         if(b.look==world::Body::Hole) {
             // The hole is met low over its gas, a quiet one with the brightest part of the Milky Way behind it to bend.
