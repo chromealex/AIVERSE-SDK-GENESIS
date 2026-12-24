@@ -2,7 +2,7 @@
 // Animals the planet's own numbers give (src/Bestiary.h), in the words of fauna.json: the page adds them to its table, and Fauna.h cannot
 // tell them from kinds with files of their own. Their bodies are made when somebody comes near, by the same worker that made the list.
 #include "../planet/Json.h"
-#include "../../src/Bestiary.h"
+#include "../../src/FilmBeasts.h"
 #include "../../src/CreatureFile.h"
 #include "../../src/CreatureSkin.h"
 #include <algorithm>
@@ -18,10 +18,10 @@ namespace B=aiverse::genesis::bestiary; namespace C=aiverse::genesis::creature;
 
 /// The numbers of a planet (systems.json, worlds.json) as the bestiary takes them. False: not such numbers, or no animals there.
 inline bool read(const planet::Json& j, B::Input& in) {
-    if (!j.has("make.env.13") || !(j.number("radiusKm")>0) || j.word("stage")!="animals") return false;
+    if (!j.has("make.env.13") || !(j.number("radiusKm")>0) || (j.word("stage")!="animals" && !j.has("cast"))) return false;
     auto& P=in.planet; auto& e=P.env; int k=0;
     for (auto* x:{&e.gravity_mg,&e.pressure_Pa,&e.oxygen_permille,&e.temperature_C,&e.light_permille,&e.red_permille,&e.ocean_permille,&e.rain_mm,&e.carbon_ppm,&e.locked,&P.tiltTenths,&P.dayHours,&P.orbitMilliAU,&P.eccentricityPermille}) *x=std::llround(j.number("make.env."+std::to_string(k++)));
-    in.seed=std::strtoull(std::string(j.word("seed")).c_str(),nullptr,10); in.folk=j.yes("folk"); in.homes=j.yes("homes"); in.starK=j.number("star.temperatureK",5772); in.airKg=1.2*j.number("air.densityPermille",1000)/1000;
+    in.seed=std::strtoull(std::string(j.word("seed")).c_str(),nullptr,10); in.folk=j.yes("folk"); in.homes=j.yes("homes"); in.small=j.yes("small"); in.cast=j.word("cast"); if (j.has("isles.lat")) { in.rocks[0]=j.number("isles.lat"); in.rocks[1]=j.number("isles.lon"); } in.starK=j.number("star.temperatureK",5772); in.airKg=1.2*j.number("air.densityPermille",1000)/1000;
     const auto colour=[&](const std::string& at, C::V& o) { if (j.has(at+".2")) o={j.number(at+".0"),j.number(at+".1"),j.number(at+".2")}; };
     colour("ground.soil",in.soil); colour("ground.sand",in.sand); colour("plants.ground.leafColor",in.cover); return true;
 }
@@ -72,13 +72,16 @@ inline const char* reason(const B::Species& s, const B::Input& in) {
 struct List { B::Input in; std::vector<B::Species> kinds; std::vector<C::Body> bodies; std::string text; };
 
 /// {"grounds":{...},"kinds":[...]} for the table of fauna.json. id: of the body; tag: other for a planet that was changed.
+/// Everybody of a planet: by its numbers, or those a film shows there (src/FilmBeasts.h).
+inline std::vector<B::Species> kinds(const B::Input& in, int most=14) { return in.cast.empty() ? B::make(in,most) : B::cast(in); }
+
 inline std::string table(const std::string& id, List& l, int most=14) {
-    l.kinds=B::make(l.in,most); l.bodies.clear(); std::string grounds, kinds; std::set<std::string> taken; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.5g",v); return std::string(t); }; const auto file=[&](int i) { return "gen:"+id+":"+std::to_string(i); };
+    l.kinds=kinds(l.in,most); l.bodies.clear(); std::string grounds, kinds; std::set<std::string> taken; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.5g",v); return std::string(t); }; const auto file=[&](int i) { return "gen:"+id+":"+std::to_string(i); };
     for (int i=0;i<int(l.kinds.size());++i) { auto& s=l.kinds[std::size_t(i)]; auto body=C::make(s.genome,false); s.length=body.length; s.tall=body.tall; const bool cold=s.warm.hi<15;
-        for (const char* w:names(s)) { s.name=w; if (taken.insert(w).second) break; } s.line=reason(s,l.in); const std::string ground="gen-"+id+"-"+std::to_string(i);
-        grounds+=(i ? "," : "")+std::string("\"")+ground+"\":{\"trees\":["+num(s.trees.lo)+","+(s.way>=B::Way::folk || s.trees.hi==1 ? num(s.trees.hi) : s.top>0 ? "1" : s.way==B::Way::giant ? "0.8" : s.massKg>1500 ? "0.88" : "0.97")+"],\"ice\":[0,"+(cold ? "0.85" : "0.25")+"],\"grass\":["+num(s.cover.lo)+","+num(s.cover.hi)+"],\"warm\":["+num(s.warm.lo)+","+num(s.warm.hi)+"],\"high\":[-500,6000]}";
+        if (s.name.empty()) { for (const char* w:names(s)) { s.name=w; if (taken.insert(w).second) break; } s.line=reason(s,l.in); } const std::string ground="gen-"+id+"-"+std::to_string(i);
+        grounds+=(i ? "," : "")+std::string("\"")+ground+"\":{\"trees\":["+num(s.trees.lo)+","+(s.way>=B::Way::folk || s.trees.hi==1 || !l.in.cast.empty() ? num(s.trees.hi) : s.top>0 ? "1" : s.way==B::Way::giant ? "0.8" : s.massKg>1500 ? "0.88" : "0.97")+"],"+(s.sand.hi<1 ? "\"sand\":["+num(s.sand.lo)+","+num(s.sand.hi)+"]," : "")+"\"ice\":[0,"+(cold ? "0.85" : "0.25")+"],\"grass\":["+num(s.cover.lo)+","+num(s.cover.hi)+"],\"warm\":["+num(s.warm.lo)+","+num(s.warm.hi)+"],\"high\":["+(l.in.planet.env.ocean_permille>20 ? "-500" : "-12000")+",6000]}";
         kinds+=(i ? ",{" : "{")+std::string("\"file\":\"")+file(i)+"\",\"made\":true,\"name\":\""+s.name+"\",\"line\":\""+s.line+"\",\"ground\":\""+ground+"\",\"herd\":["+std::to_string(s.least)+","+std::to_string(s.most)+"],\"share\":"+num(s.share)+",\"speed\":"+num(s.genome.speed)+",\"length\":"+num(s.length)+",\"tall\":"+num(s.tall)+",\"massKg\":"+num(s.massKg);
-        if (s.top>0) kinds+=",\"fly\":["+num(s.low)+","+num(s.top)+"]"; if (s.hunts) kinds+=",\"hunts\":true"; if (s.spread>0) kinds+=",\"grove\":["+num(s.glade)+","+num(s.spread)+"]"; if (!s.with.empty()) { kinds+=",\"with\":["; for (std::size_t w=0;w<s.with.size();++w) kinds+=(w ? ",\"" : "\"")+file(s.with[w])+"\""; kinds+="]"; } kinds+="}"; }
+        if (s.top>0) kinds+=",\"fly\":["+num(s.low)+","+num(s.top)+"]"; if (s.hunts) kinds+=",\"hunts\":true"; if (s.dark) kinds+=",\"dark\":true"; if (!l.in.cast.empty()) kinds+=",\"film\":true"; if (s.roost[3]>0) kinds+=",\"roost\":["+num(s.roost[0])+","+num(s.roost[1])+","+num(s.roost[2])+","+num(s.roost[3])+"]"; if (s.spread>0) kinds+=",\"grove\":["+num(s.glade)+","+num(s.spread)+"]"; if (!s.with.empty()) { kinds+=",\"with\":["; for (std::size_t w=0;w<s.with.size();++w) kinds+=(w ? ",\"" : "\"")+file(s.with[w])+"\""; kinds+="]"; } kinds+="}"; }
     return l.text="{\"grounds\":{"+grounds+"},\"kinds\":["+kinds+"]}";
 }
 

@@ -3,8 +3,10 @@
 // may stand beside tiles made in full. Where all is of drafts still, as at the end of a flight, they are to be seen. At rest the ground under the eye has come in full, though the eye looks ahead.
 #include "Ground.h"
 #include <cstdio>
+#include <functional>
 #include <random>
 #include <string>
+#include <vector>
 
 using namespace genesis::world;
 using genesis::planet::Vec;
@@ -15,9 +17,9 @@ int failed=0;
 void check(bool ok, const std::string& what, double got) { std::printf("%s %s: %g\n",ok ? "ok  " : "FAIL",what.c_str(),got); failed+=!ok; }
 constexpr double R=6371000;
 double land(Vec d, double level) { return level+3*std::sin(d.x*R/170)*std::sin(d.z*R/230)+.4*std::sin(d.x*R/19+d.y*R/27); }
-void bake(const Ground::Key& k, double level, double off, Sheet& o) {
+void bake(const Ground::Key& k, double level, double off, Sheet& o, const std::function<double(Vec)>& shape={}) {
     const pl::Tile t{k.face,k.level,k.x,k.y}; constexpr int M=kMesh; o={}; std::vector<Vec> p((M+1)*(M+1)); double low=1e30, high=-1e30;
-    for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) { const Vec d=pl::normalize(t.at(double(i)/M,double(j)/M)); const double h=land(d,level)+off; low=std::min(low,h); high=std::max(high,h); p[std::size_t(j*(M+1)+i)]=d*(R+h); }
+    for (int j=0;j<=M;++j) for (int i=0;i<=M;++i) { const Vec d=pl::normalize(t.at(double(i)/M,double(j)/M)); const double h=shape ? shape(d) : land(d,level)+off; low=std::min(low,h); high=std::max(high,h); p[std::size_t(j*(M+1)+i)]=d*(R+h); }
     const Vec mid=pl::normalize(t.at(.5,.5)), c=mid*(R+(low+high)/2), a=pl::normalize(t.at(1,.5)-t.at(0,.5)), b=pl::normalize(pl::cross(mid,a)); double reach=0;
     const auto put=[](double* q, Vec v) { q[0]=v.x; q[1]=v.y; q[2]=v.z; }; put(o.centre,c); put(o.across,a); put(o.along,b);
     for (std::size_t i=0;i<p.size();++i) { const Vec d=p[i]-c; o.knots[i]={{float(d.x),float(d.y),float(d.z)},0,float(-pl::length(p[i])+R)}; reach=std::max(reach,pl::length(d)); }
@@ -28,7 +30,7 @@ void travel(const std::string& name, double level, double over, double within, b
     const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,name+": no device",0); return; } auto& dev=*card;
     Ground ground; ground.smaller=false; if (phone) { ground.thrifty=true; ground.spare=250; } Ground::View v; std::mt19937 dice(7); const auto random=[&] { return dice()/4294967296.; };
     Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; v.layered=level<0;
-    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, still=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; double under=0; auto sheet=std::make_unique<Sheet>();
+    Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, still=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; double under=0; int drops=0, again=0; std::vector<std::pair<Vec,int>> held; auto sheet=std::make_unique<Sheet>();
     const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
     for (int step=0;step<900;++step) {
         const bool rest=step>700; if (!rest) { heading+=step%150<100 ? .012 : -.05; const Vec n=pl::normalize(Vec{0,1,0}-up*up.y), e=pl::cross(n,up); up=pl::normalize(up+(n*std::cos(heading)+e*std::sin(heading))*(.35/R)); }
@@ -42,7 +44,15 @@ void travel(const std::string& name, double level, double over, double within, b
         if (step<60) ground.scout(f,pixel,planes,v);
         const auto list=ground.wishes;
         int draft=0, whole=0; for (const auto& t:v.tiles) if (t.node->tile.side(R)/kGrid<=6) ++(t.node->draft ? draft : whole);
-        mixed+=draft && whole; early+=step<60 && draft>3; last=step>890 ? last+draft : 0;
+        // What was in the picture and still is may not fall back to a coarser tile when the eye goes on.
+        const auto levelAt=[&](Vec d) { double x, y; const int face=pl::faceOf(d,x,y); for (const auto& t:v.tiles) { const auto& s=t.node->tile; if (s.face!=face) continue; const double k=std::ldexp(1.,s.level), u=(x+1)/2*k-s.x, w=(y+1)/2*k-s.y; if (u>=0 && u<1 && w>=0 && w<1 && (t.quarter<0 || t.quarter==(u>=.5)+2*(w>=.5))) return s.level; } return -1; };
+        const auto inside=[&](Vec d) { const float3 q=f.toSceneAxis(d*(R+land(d,level))-f.eye); for (const auto& p:planes) if (p.x*q.x+p.y*q.y+p.z*q.z<0) return false; return true; };
+        if (step>200) for (const auto& [d,l]:held) if (inside(d)) drops+=levelAt(d)<l-1;
+        held.clear(); for (int i=-3;i<=3;++i) for (const double far:{8.,12.,18.,27.}) { const double a=heading+i*.1; const Vec d=pl::normalize(up+(north*std::cos(a)+east*std::sin(a))*(far/R)); if (const int l=levelAt(d);l>=0 && inside(d)) held.push_back({d,l}); }
+        // A draft may stand in for a tile that has just come into sight, put as high as the ground in full around it.
+        bool off_=false; if (draft && whole && step>60) for (const auto& t:v.tiles) if (t.node->draft && t.node->tile.side(R)/kGrid<=6) for (int c=0;c<4;++c) if (t.quarter<0 || t.quarter==c) { const auto& q=t.node->tile; const Vec d=pl::normalize(q.at(.25+.5*(c&1),.25+.5*(c>>1))); double h=0; off_|=ground.drawn(0,d,R,h) && std::fabs(h-land(d,level))>1; }
+        again+=step>880 && std::any_of(ground.wishes.begin(),ground.wishes.end(),[](const auto& w) { return !w.later; });
+        mixed+=off_; early+=step<60 && draft>3; last=step>890 ? last+draft : 0;
         if (step>40) {
             ++frames;
             for (int i=-9;i<=9;++i) for (int j=0;j<14;++j) {
@@ -67,13 +77,46 @@ void travel(const std::string& name, double level, double over, double within, b
         if (step==899) for (const auto& t:v.tiles) if (const double way=std::max(pl::length(t.ball.centre-f.eye)-t.ball.reach,0.); way<over*2) coarse=std::max(coarse,t.node->tile.level);
     }
     check(seen>20000,name+": places looked at",seen); check(still==0,name+": places without ground at rest",still); check(holes<=(off==2.4 ? 0 : seen/25),name+": places without ground",holes);      // the heights of a tile that turns out to be in the picture take a moment check(twice==0,name+": places drawn twice",twice);
-    check(mixed==0,name+": pictures with fine drafts beside whole tiles, of "+std::to_string(frames),mixed);
+    check(drops<20,name+": places that fell back two levels or more",drops); check(again==0,name+": pictures at rest that ask for ground anew",again);
+    // Where the eye turns to ground of which nothing is here in full, drafts come first there as after a flight, and a whole tile far beside them may still be in the picture.
+    check(mixed<=frames/25,name+": pictures with drafts a step off the whole tiles beside them, of "+std::to_string(frames),mixed);
     check(early>10,name+": pictures of fine drafts at the end of a flight",early); check(last==0,name+": drafts left at rest",last); check(coarse>=20,name+": at rest all of it comes, level under the eye",coarse);
     check(under<.3,name+": the ground at the feet, out of the picture, is as high as it will be, off by m",under);
+}
+/// A steep mountain side whose drafts are up to thirty metres off, and an eye two metres over it that keeps over the ground as it was drawn last
+/// (lie) and is lifted where the new picture stands higher: never under what is drawn, and the picture is as high as the instrument says.
+void climb() {
+    const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,"slope: no device",0); return; } auto& dev=*card;
+    Ground ground; ground.smaller=false; Ground::View v; std::mt19937 dice(5); const auto random=[&] { return dice()/4294967296.; };
+    Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
+    const auto hill=[](Vec d) { return 700+260*std::sin(d.x*R/420)*std::sin(d.z*R/510)+20*std::sin(d.x*R/61+d.y*R/70); };
+    Vec up=pl::direction(26.593475,66.585439); double heading=.4; int loaded=0, under=0, lifts=0, frames=0; auto sheet=std::make_unique<Sheet>();
+    for (int step=0;step<900;++step) {
+        if (step>80 && step<700) { heading+=step%150<100 ? .012 : -.05; const Vec n=pl::normalize(Vec{0,1,0}-up*up.y), e=pl::cross(n,up); up=pl::normalize(up+(n*std::cos(heading)+e*std::sin(heading))*(.6/R)); }
+        const Vec north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up); f.seconds=step*.05; f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
+        const auto turn=aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},-.25f); f.camera.setPose({0,0,0},turn);
+        float3 planes[4]; const auto cx=turn.rotate({1,0,0}), cy=turn.rotate({0,1,0}), cz=turn.rotate({0,0,-1});
+        const float th=std::tan(f.camera.fovY*.5f), tw=th*float(f.width)/float(f.height); planes[0]=normalize(cx+cz*tw); planes[1]=normalize(cx*-1.f+cz*tw); planes[2]=normalize(cy+cz*th); planes[3]=normalize(cy*-1.f+cz*th);
+        const auto pick=[&](double h) { f.eye=up*(R+h+2); f.altitude=2; ground.choose(f,pixel,planes,false,v,1e30); };
+        double was=700, h=0; ground.lie(0,up,R,was); ground.begin(step*.05); pick(was);
+        const auto list=ground.wishes; bool any=ground.drawn(0,up,R,h);
+        if (any && step>10) { ++frames; double l=0; ground.height(0,up,R,l); loaded+=h>l+2; lifts+=h>was+2; }
+        for (int n=0;n<3 && any && h>was+1;++n) { pick(was=h); any=ground.drawn(0,up,R,h); }
+        if (any) under+=h>was+2;
+        if (step<60) ground.scout(f,pixel,planes,v);
+        for (const auto& w:list) if (w.key.level<4 || random()<(step>700 || w.draft ? .5 : .06)) {
+            const double wide=pl::Tile{0,w.key.level,0,0}.side(R)/kGrid; bake(w.key,0,0,*sheet,[&](Vec d) { return hill(d)+(w.draft && wide<=6 ? 30*std::sin(d.x*R/900+d.z*R/700) : 0); });
+            ground.take(dev,w.key,*sheet); if (w.draft) ground.draft(w.key);
+        }
+        if (step==899) { double l=0; ground.height(0,up,R,l); check(any && std::fabs(h-hill(up))<.3,"slope: at rest the drawn ground is the true one, off by m",h-hill(up)); check(std::fabs(h-l)<1e-3,"slope: and the loaded one as well",h-l); }
+    }
+    check(loaded+lifts>5,"slope: pictures in which an eye that keeps over the loaded ground would be under the drawn one, of "+std::to_string(frames),loaded+lifts);
+    check(under==0,"slope: pictures from under the ground",under);
 }
 }
 
 int main() {
+    climb();
     travel("the bed of a sea",-66,5,260); travel("land",300,3,1e30);
     travel("the bed of a sea on a phone",-66,5,260,true); travel("land on a phone",300,3,1e30,true);
     // Drafts of a savanna stood fifteen metres off, and with those that were only stepped over the ground before the feet went out of the picture.

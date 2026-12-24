@@ -11,6 +11,7 @@
 #include "Bc7.h"
 #include "Beast.h"
 #include "Pelt.h"
+#include "Tail.h"
 #include "Tread.h"
 #include "Volume.h"
 #include "engine/render/Animation.h"
@@ -101,6 +102,8 @@ public:
     /// The animals of one body for the next frame; up to kMost of them, nearest first.
     void show(int body, std::vector<Beast> all) { body_=body; all_=std::move(all); std::erase_if(all_,[&](const Beast& b) { return !alive(b.kind); }); for (const auto& b:all_) need(b.kind); }
     int drawn() const { return int(rows_); }
+    /// One of them is large in the picture: the corners under it, where the sky does not reach, are worth a pass of their own.
+    bool fills() const { return fills_ && rows_>0; }
     int body() const { return body_; }
     const std::string& error() const { return error_; }
 
@@ -134,7 +137,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
-        rows_=0; stand_.clear(); for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;
+        rows_=0; stand_.clear(); float large=0; for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;
         if (all_.empty() || kinds_.empty()) return;
         drawn_=floor ? floor(f) : nullptr;
         // Which are in sight or may throw a shadow into it, and how detailed.
@@ -147,12 +150,13 @@ public:
             const bool looked=c.z<r && std::fabs(c.x)<-c.z*wide*1.05f+r && std::fabs(c.y)<-c.z*th*1.05f+r;
             if (!p.on) { if (looked && px>kTiny && !settling_) continue; p.on=true; p.shown=looked && px>kTiny ? 0.f : 1.f; p.level=std::max(copy(px,-1),k.finest()); }
             p.shown=std::min(1.f,p.shown+float(f.dt)*2);
-            if (px>kSharp && !k.close) k.close=px>kBeside; if (looked && px>kSharp) k.unseen=0;
+            if (looked) large=std::max(large,px*2/float(f.height)); if (px>kSharp && !k.close) k.close=px>kBeside; if (looked && px>kSharp) k.unseen=0;
             const int want=std::max(copy(px,p.level),k.finest()); if (p.turn>0) p.turn=std::max(0.f,p.turn-float(f.dt)*3); else if (want!=p.level) { p.before=p.level; p.level=want; p.turn=px>kTiny ? 1.f : 0.f; }
             if (c.z>r*3 || std::fabs(c.x)>-c.z*wide*1.15f+r*4 || std::fabs(c.y)>-c.z*th*1.3f+r*4) { p.turn=0; continue; }
             const float faint=std::clamp((px-least_)/(least_*1.6f),0.f,1.f)*p.shown; if (faint<=0) continue;
             seen.push_back({int(i),p.level,d,p.turn>0 ? std::max(1-p.turn,.001f) : faint}); if (p.turn>0) seen.push_back({int(i),p.before,d,-std::max(1-p.turn,.001f)});
         }
+        fills_=large>(fills_ ? .22f : .28f);
         // Too many for the texture: the smallest fade, a little sooner every frame.
         least_=std::clamp(least_*(seen.size()>std::size_t(kMost)*9/10 ? 1.03f : seen.size()<std::size_t(kMost)*7/10 ? .99f : 1.f),kFaint,12.f);
         std::sort(seen.begin(),seen.end(),[](const Seen& a, const Seen& b) { return a.far<b.far; });
@@ -212,6 +216,7 @@ private:
     static constexpr double kIdle=30, kPackMs=3, kUnseen=5, kTurned=20, kAgain=15;      // seconds: nobody near; out of the picture; the same beside the eye, for whoever looks round; until the page is asked once more
     static constexpr int kSquare=128;
     static constexpr float kTiny=2.5f, kFaint=.8f;        // pixels of half the body: nobody notices it come; it is gone
+    bool fills_=false;
     static constexpr float kSharp=30, kBeside=210; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
@@ -222,7 +227,7 @@ private:
         gfx::BufferHandle vb, ib, farVb, farIb; gfx::TextureHandle tex[3], small[3];      // the fine part comes and goes, the light one stays while anybody is near
         bool light=false, close=false; double unseen=0, asked=0;
         int finest() const { return vb.valid() ? 0 : kFine; }
-        Level levels[kCopies]; Tread::Rig rig; std::vector<int> neck, nose, tail, ears; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1;
+        Level levels[kCopies]; Tread::Rig rig; std::vector<int> neck, nose, tail, ears; Tail swing; float3 across{0,0,1}; int head=-1, walk=-1, fly=-1, glide=-1, idle=-1;
         std::vector<mat4> beats[6][kBeats];     // bones of the smallest copy, made once for every deed
         bool dressed() const { return small[0].valid() && small[1].valid() && small[2].valid(); }
         Pelt::Style style; std::unique_ptr<Pelt> pelt; std::vector<std::uint8_t> bald; int baldW=0, baldH=0, furred=0; struct Pack { gfx::BufferHandle vb; int locks; }; std::vector<Pack> fur;      // fur grows, then its buffers stay as long as the fine part
@@ -308,6 +313,9 @@ private:
             Tread::leg(m,i,k.rig);
         }
         for (int i=0;i<int(m.clips.size());++i) { const auto& n=m.clips[std::size_t(i)].name; if (n=="Walk") k.walk=i; if (n=="Fly") k.fly=i; if (n=="Glide") k.glide=i; if (n=="Idle") k.idle=i; }
+        if (!k.tail.empty()) {      // it swings to the sides, whichever way it points: about the axis across it, never about its own length
+            const float3 way=at(k.tail.back())-at(m.nodes[std::size_t(k.tail[0])].parent>=0 && k.tail.size()<2 ? m.nodes[std::size_t(k.tail[0])].parent : k.tail[0]);
+            if (const auto s=Tail::across({way.x,way.y,way.z});s.any) { k.across={float(s.axis[0]),float(s.axis[1]),float(s.axis[2])}; k.swing.heavy=s.level; } k.swing.length=double(aiverse::render::length(way))*double(k.tail.size()+1)/double(k.tail.size()); }
         k.speed=speed; k.stride=k.walk>=0 ? std::max(.05,speed*double(m.clips[std::size_t(k.walk)].duration)) : 1;
 
         join(m); float3 lo{1e9f,1e9f,1e9f}, hi{-1e9f,-1e9f,-1e9f}, muzzle{0,0,-1e9f};
@@ -351,7 +359,7 @@ private:
         if (d==Deed::Stand) for (int n:k.neck) turn(k,p,n,yaw(.05f*slow));
         const float reach=d==Deed::Graze ? 1.f : .25f;
         for (std::size_t i=0;i<k.nose.size();++i) { turn(k,p,k.nose[i],pitch((.05f*quick+(i>1 ? .16f*reach*std::sin(t*.9f+s) : 0)))); turn(k,p,k.nose[i],quat::axisAngle({0,0,1},.06f*std::sin(t*.8f+s-float(i)*.6f))); }
-        for (std::size_t i=0;i<k.tail.size();++i) turn(k,p,k.tail[i],quat::axisAngle({0,0,1},.16f*std::sin(t*(1.6f+.2f*slow)+s-float(i)*.8f)));
+        for (std::size_t i=0;i<k.tail.size();++i) if (const double a=k.swing.turn(b.id,t,i,k.tail.size());a!=0) turn(k,p,k.tail[i],quat::axisAngle(k.across,float(a)*(d==Deed::Walk ? .4f : 1.f)));      // the walk moves it by itself
         // An ear now and then.
         for (std::size_t i=0;i<k.ears.size();++i) { const float w=std::max(0.f,std::sin(t*.7f+s*3+float(i)*2.1f)-.86f)*7; turn(k,p,k.ears[i],yaw((i%2 ? -.3f : .3f)*w*std::sin(t*14.f))); }
     }
@@ -457,6 +465,7 @@ void main(){
   vec3 c=base*(v_sun*lit*shade*mix(1.0,ao,0.4)+round)+edge*(v_sky+v_sun*0.3*shade)*sqrt(max(base,vec3(0.0)))+v_sun*spec*shade+mirror;
   // What glows of itself on a body: the blue of the third picture says how much, its own colour whether it is nearer to the sea's blue or to the green of fungi.
   if(aLife.x>0.0 && look==0){ float dark=aLife.x*(1.0-smoothstep(-0.16,0.05,dot(v_up,L))*aLife.y)*(1.0-aLife.w); c+=dark*(lifeTone(clamp(0.42+1.6*(base.g-base.b)/max(base.g+base.b,1e-3),0.0,1.0))*own*own*(2.6+0.4*sin(aLife.z*0.7+v_side))+base*vec3(0.05,0.35,0.42)*0.8*ao); }
+  if(aLife.x<=0.0 && look==0 && own>0.0){ float dusk=1.0-smoothstep(-0.10,0.16,dot(v_up,L)); c+=base*vec3(1.25,0.95,0.55)*own*own*dusk*(3.2+0.25*sin(v_pos.x*3.0)); }      // lamps and windows of a village
   if(aTorch.x>0.0) c+=base*torchOn(v_pos,N,flatN,h_misc.w)*ao;
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
 }
@@ -466,7 +475,10 @@ void main(){
 in vec2 vUv; layout(location=0) out vec4 o; layout(std140) uniform U0 { vec4 l_unit; };
 void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y),0).xyz*l_unit.x, up=normalize(p+aEye.xyz), L, T; float r=length(p+aEye.xyz), mu=dot(up,aTo.xyz);
   if(q.x<2){ airThrough(normalize(p),length(p),L,T); o=vec4(q.x==0?L:T,1.0); }
-  else { vec2 open=q.x==2?cloudOpen(p):vec2(1.0,0.0); o=vec4((q.x==2?airSunAt(max(r,aSize.x),mu)*smoothstep(-0.02,0.05,mu)*(open.x+open.y):airSky(mu))*0.31830989,1.0); } }
+  else { vec2 open=cloudOpen(p); vec3 sun=airSunAt(max(r,aSize.x),mu)*smoothstep(-0.02,0.05,mu);      // half of what comes scattered from the clouds has no direction: it reaches into the shade of a crown, see cloudLit()
+    if(q.x==2) o=vec4(sun*(open.x+open.y*0.5)*0.31830989,1.0);
+    // The sky's light is the blue of the clear air alone; clouds and the ground around give back light of no colour, most of all under a cloud and a low star, or pale legs come out blue.
+    else { vec3 s=airSky(mu); float shut=max(1.0-open.x,0.6*(1.0-smoothstep(0.05,0.35,mu))); o=vec4((mix(s,vec3(dot(s,vec3(0.2126,0.7152,0.0722))),0.35+0.4*clamp(shut,0.0,1.0))+sun*open.y*0.5*max(mu,0.0))*0.31830989,1.0); } } }
 )";
     Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_, error_; std::function<bool(int,Vec,double&)> height_; std::function<bool(Vec,double&,Vec*)> drawn_;
     std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;

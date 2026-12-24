@@ -426,6 +426,12 @@
   когда грунт тела загружен; `light(body, air)` каждый кадр до `opaque`; дальше обычный слой с `wants` и `give`.
 - Грунт под каждым камнем ощупывается в восьми местах: на склонах круче угла осыпания, на стенках и на краю обрыва камней нет, а
   остальные лежат по уклону и чуть утоплены. На телах меньше 300 км четверть камней держится и на крутых склонах.
+- Каждый камень знает, как лежит грунт вокруг него: высота с восьми сторон и под серединой, по байту (`Stone::foot`, `Stone::under`),
+  и никогда не выше настоящей. Мягкий край и насыпь у подножия рисуются только там, где камень и правда входит в грунт. Что выступает
+  над склоном, остаётся камнем с чётким краем и низом. На склоне камень садится глубже, пока не обопрётся со всех сторон; если для
+  этого ему пришлось бы уйти под землю почти целиком, его там нет. Крупнее 40 см камни ощупывают грунт ещё в 16 местах, крупнее 1,6 м в 24.
+- `StoneMesh.h` закрывает модели снизу (у половины там была дыра от среза) и делает шестой уровень, вчетверо подробнее пятого, для
+  валунов вблизи: у них и у их теней нет прямых граней.
 - Под камнем мягкое пятно (`kUnder`): закрытый от грунта свет неба. На телах без воздуха его нет, там только тень от звезды.
 - Камень считается сидящим на поверхности шага 1 см, поэтому издалека он может на доли своего размера уходить в сетку грунта.
 - Одна отрисовка на модель и уровень подробности, до 60 за кадр плюс тень. `StonesQuality::phone()` вдвое меньше.
@@ -644,6 +650,9 @@ view.herds();                                       // стада на карт�
   модель и `speed` её шага (самка, у которой другое тело), `young: true` облик детёныша. Без `file` облик берёт модель вида, памяти не просит.
 - `young`: доля детёнышей. `with`: с кем вид ходит вместе: зебры, гну и газели Томсона пасутся одним стадом.
 - Номер зверя на странице: вид + 1000 × облик, облики с единицы.
+
+Хвост (`Tail.h`) большую часть времени висит спокойно. Изредка по нему от основания к кончику проходит одна медленная волна вбок: у завропода раз в минуту
+на восемь секунд, у зебры чаще и короче, у каждого зверя в своё время. Проверка: `world_tail`.
 
 Ноги (`Tread.h`). У двух ближних копий тела ноги стоят на той земле, которая нарисована, вместе со склоном и кочками. Пока стопа опорная,
 она держит своё место и не едет; шаг переносит её туда, где клип поставил бы её на ровном. Туловище наклоняется по плоскости через все
@@ -945,11 +954,15 @@ The way from orbit down to a place steps over every level of the ground, and mos
 
 Where a coast or a mountain is measured finer than zoom 12 a draft lies metres away from a whole tile, and small tiles have short skirts. So the ground with less than six metres between texels is, in one picture, either all of drafts or all in full, never a mixture. At a new place it is of drafts, which come soon. Whole tiles that come meanwhile are made ready and wait beside them (`Node::next`), and once every draft in the picture has its own, all change places at once. From then on a fine draft only leads to finer tiles: until those are here, or it has come in full, the tile above stays (`stands` in `Ground::choose`). Drafts are shown again only where no fine ground in full lies in the picture or under the eye. And nothing may keep a number worked out from a draft for later tiles: whoever keeps one asks the survey with drafts off (`Survey::sketch`), and asks for its pieces in the same way. `Seabed` did not, and near Arica every worker that had made a draft laid its tiles 11 to 14 cm higher or lower than the others did. Checks: `world_ground` (tiles come in any order while the eye moves: no holes, no tile twice, no fine drafts beside whole tiles) and `beds()` in `planet_ground`. The tile straight under the eye counts as seen on every level even when the eye looks ahead (`feet` in `Ground::choose`): a walker stands at its height, and while it stayed a draft he stood 1.5 m too low near 47° N 8.5° E and saw a hole at his feet.
 
+**What is fine stays fine.** A tile whose children stood in its place in the last picture goes on giving way to them. A child that has just come into sight and is not here, or is only a draft, is replaced alone by its quarter of the tile above; if that is a draft itself, it is put as high as the whole tiles around it (`Node::split`, `Node::raised`). `world_ground` counts the places that fall back by two levels or more while the eye moves, and what an eye at rest asks for anew: both are zero. Once the picture is of whole tiles, those on the way down come whole too, and the wider a tile the sooner it comes: the finest ones under a moving eye serve it for a second. Under water the size of a tile is set by `Undersea::dim()`, the depth and the hour alone. Never tie it to anything the ground changes, as the lamp's brightness: such a loop has no rest.
+
 Downloads wait in three turns (`turnOf` in `ground-worker.js`, `archive` in `world.js`): the ground in the picture, then what stands on it, then what is only being got ready for a turn of the head. Inside a turn the coarse zooms go first. Ground and layers have lanes of their own in the workers, so animals and stones never hold up the relief. The pieces of the open map with shores and houses (Overture) are read once for all workers as well, and tiles for the next turn of the head are asked for only when the picture misses nothing.
 
 The line to the archive is the limit (a tile of heights is about 75 KB), so a new layer should ask for nothing that the picture does not need. Zoom 12 for level ground under towns is asked for only where something is built.
 
 The archive answers with tiles down to zoom 15 everywhere, but most of the land has a measurement every 30 m, and all of them stand in zoom 12: finer tiles are the same numbers drawn larger. `Heights::known` reads the sources named in the tile of zoom 12 and stops there; Norway and Austria (10 m) go on to 13, the Arctic (5 m) to 14, lidar to 15. Finer relief is worked out, as before. At 1280 x 720 and 1.2 MB/s, against the build of 7af21a4e: Musandam from 32 km 17 to 11 s and 15 to 7 MB, the Alps from 2 km 22 to 13 s and 24 to 11 MB, a fjord in Norway from 8 km 30 to 18 s and 36 to 27 MB (cloud, network modelled, drawing off).
+
+**The eye goes by what is drawn.** `Ground::height` answers with the finest loaded tile, which may not be in the picture yet and can lie tens of metres off the one that is. The camera, a walker and the instruments therefore ask `Ground::lie`: the drawn ground (`Ground::drawn`), and the loaded one only where nothing is drawn. When the tiles of a new picture lie higher, the eye is lifted and they are chosen again before anything is drawn. `view.walls()` names the highest step between two tiles of the picture, in pixels.
 
 **A chosen place comes before everything else.** From the press on, `Ground::scout` asks for the ground the picture will show at the end of the flight (`Course::bound`, `over`), all its levels at once, as drafts; the ground passed on the way comes after it. The houses of a town there are asked for at the same time (`Cities::bound`). A flight over the same body brings the eye to the place in about two seconds (`Course::glide`).
 
@@ -975,3 +988,9 @@ A draft waits for its packed heights and for nothing else: neither for the squar
 ## The sea on phones
 
 `slim()` in `world.js` puts plainer functions into the engine's sea shader where memory and pixels are short; `?slim=` with letters chooses them, `?slim=0` draws the sea as it is. Letter `p` replaces the main part of the surface: bed depth and shore come from the corners of the mesh, two foam textures, no caustics. If the engine renames what it replaces, the log says so and the whole shader is drawn.
+
+## Windows
+
+Chrome и Edge на Windows рисуют через Direct3D 11: ANGLE переводит шейдер в HLSL, и его компилятор отказывается от того, что берут все остальные машины. 24 декабря 2026 года так сломались погода облаков и последний их проход: в одном шейдере по переменному номеру спрашивали и вектор блока (`cBlow[k]`), и свой вектор (`m[j]`), ANGLE дважды написал одну вспомогательную функцию (`X3003: redefinition of 'dyn_index_vec4_float4_int'`). Ошибка приходит при первом рисовании, браузер отбирает контекст, а после второй потери подряд не даёт странице WebGL минуту-другую. Поэтому в облаках вектор по переменному номеру спрашивает только `nth()`.
+
+Перед каждой публикацией собранный сайт открывают на Windows: коммит кладут в ветку, которая не раздаётся, и запускают `Windows start` (`.github/workflows/windows-start.yml`, вход `site` это ветка или коммит, пустой: то, что уже на сайте). Публикуют, когда зелёные обе работы, Chrome и Edge. Видеокарты там нет, рисует WARP: скорость ничего не говорит, компилятор настоящий. Тяжёлый шейдер земли вблизи собирается там минутами.
