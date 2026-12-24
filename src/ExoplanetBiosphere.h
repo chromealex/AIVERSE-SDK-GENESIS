@@ -247,7 +247,8 @@ inline Track track(const Input& planet,const std::vector<double>& ages=grid()) {
         const double prod=p.photosynthesisPermille/1000;
         const double mass=value(p,"massEarth");
         // Outgassing as in Exoplanet.h: mass x (age / 4.57 Gyr)^-0.5.
-        const double outgassing=mass*dmath::pow(std::max(age,0.05)/4.57,-0.5);
+        const double posed=std::any_of(p.quantities.begin(),p.quantities.end(),[](const auto& q) { return std::string(q.key)=="volcanismEarth"; }) ? value(p,"volcanismEarth") : 1;
+        const double outgassing=mass*dmath::pow(std::max(age,0.05)/4.57,-0.5)*posed;
         const double pace=p.liquidWater ? prod/std::sqrt(std::max(outgassing,0.05)) : 0;
         s.push_back({age,p.allows.life,p.allows.photosynthesis,p.allows.animalAir,closed,pace,p.climate});
         if (c=="giant-star") break;

@@ -221,10 +221,10 @@ int aiverseMain(int argc, char** argv) {
     // The sea as World.cpp sets it up.
     const bool wet=v.layered; std::unique_ptr<gw::Sea> sea; std::unique_ptr<gw::Floes> floes; std::unique_ptr<gw::Pack> pack;
     if (wet) {
-        floes=std::make_unique<gw::Floes>(gw::Floes::Hooks{gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { v.air.bind(d,0); }});
+        floes=std::make_unique<gw::Floes>(gw::Floes::Hooks{gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { v.air.bind(d,0); },[&] { return alt<0; }});
         sea=std::make_unique<gw::Sea>(gw::SeaAir{gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { sheets.bind(d,n); }},[&](Vec dir, double) { double h=-4000; ground.height(0,dir,R,h); return h; });
         sea->instant(true); sea->set(0,{.radius=R}); if (!floes->init(*dev) || !sea->init(*dev)) { std::fprintf(stderr,"sea: %s%s\n",floes->error().c_str(),sea->error().c_str()); return 1; }
-        pack=std::make_unique<gw::Pack>(gw::Pack::Hooks{gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { v.air.bind(d,0); },[&] { return alt<0; }});
+        pack=std::make_unique<gw::Pack>(gw::Pack::Hooks{gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { v.air.bind(d,0); },[&] { return alt<0; },{},[&] { return floes->whole(); }});
         if (!pack->init(*dev)) { std::fprintf(stderr,"pack: %s\n",pack->error().c_str()); return 1; }
         pack->set(*dev,0); floes->set(*dev,0); sea->ice({[&](Vec dir) { return pack->share(dir); },[&](const gw::Frame&, double) { return floes->parts()>0; },[&](gfx::Device& d, const gw::Frame& g) { floes->cast(d,g); }});
         const int hw=(f.width+1)/2, hh=(f.height+1)/2; gfx::TextureDesc d; d.width=hw; d.height=hh; d.filter=gfx::Filter::Nearest; d.renderTarget=true;
