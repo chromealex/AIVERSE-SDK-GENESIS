@@ -68,7 +68,7 @@ function globe(q, width = 2048) {
       if (half && !(x & 1)) {
         const j = ((y >> 1) * hw + (x >> 1)) * 3, land = !find || at, white = frozen && under ? 255 : find && under ? mix(F, cw, ch, u, v) : land ? mix(I, cw, ch, a, b) : 0, ga = at ? at[4] : u, gb = at ? at[5] : v; let t = land && !under ? mix(T, cw, ch, ga, gb) : 0;
         life[j] = t; life[j + 1] = land && !under ? mix(G, cw, ch, ga, gb) : 0; life[j + 2] = white;
-        const k = fed.length && land && !under && white < 128 ? feeds(n) : 0; if (k > 0) { const m = noise(n[0] * 170, n[1] * 170, n[2] * 170); t = lerp(t, 255 * (.05 + .55 * smooth(.45, .72, m)), k); life[j] = t; life[j + 1] = Math.max(life[j + 1], 255 * k * (.85 - .25 * m)); }
+        const k = fed.length && land && !under && white < 128 ? feeds(n) : 0; if (k > 0) { const m = noise(n[0] * 170, n[1] * 170, n[2] * 170); t = lerp(t, 255 * (.05 + .55 * smooth(.45, .72, m)), k); life[j] = t; life[j + 1] = Math.max(life[j + 1] * (1 - .3 * k), 255 * k * (.62 - .16 * m)); }      // ferns and horsetails in clumps with bare soil between them, not a lawn: grasses came later
         trees += t / 255 * c; ice += white / 255 * c;
         soil[j] = mix(S, cw, ch, u, v) * (1 - .85 * k); soil[j + 1] = 255 * clamp((.25 + .75 * c * c) - Math.max(0, h) * .0065 / (hot - cold), 0, 1); soil[j + 2] = land ? mix(shade, tone.w, tone.h, a, b) : 128;
       }
@@ -81,10 +81,12 @@ function globe(q, width = 2048) {
     air: { ...old, starK: s.starK, densityPermille: Math.round((old.densityPermille || 1000) * thin), columnPermille: Math.round((old.columnPermille || 1000) * thin), hazeMicroPerM: Math.round((old.hazeMicroPerM || 119) * Math.min(thin, 8)), dustPermille: wet ? 0 : old.dustPermille || 0, deckPermille: 0,
       rayleighPermille: air[0], rayleighHeightM: air[1], miePermille: air[2], mieHeightM: air[3], mieTint: air.slice(4, 7) } };
   const ago = q.id === 'earth' ? (q.nowGyr - s.t) * 1000 : 0;      // trees are known since 385 million years ago (Stein et al. 2020, doi:10.1016/j.cub.2019.11.067); Wood.h takes the kinds by the age
-  if (green && plants) info.plants = Object.fromEntries(Object.entries(plants).map(([k, p]) => [k, { ...p, leafColor: k === 'canopy' ? s.leafC : k === 'ground' ? s.herbC : p.leafColor, ...(k === 'canopy' && ago > 0 ? { agoMa: +ago.toFixed(1) } : {}) }]).filter(([k]) => k !== 'canopy' || !(ago > 385)));
+  if (green && plants) info.plants = Object.fromEntries(Object.entries(plants).map(([k, p]) => [k, { ...p, leafColor: k === 'canopy' ? s.leafC : k === 'ground' ? s.herbC : p.leafColor, ...(ago > 0 ? { agoMa: +ago.toFixed(1) } : {}) }]).filter(([k]) => k !== 'canopy' || !(ago > 385)));
   if (cover > .02 && press > 100) { const k = (air[1] || 8000) / 8000; info.clouds = clouds || { baseM: 1000 * k, topM: 12000 * k, windMS: 10, cells: g.locked ? 0 : 3 }; }
+  // The mean of the year at every place, coarse, for the thermometer: the same share the ground is drawn by.
+  const wn = 4, ww = hw / wn, wh = hh / wn, warm = { w: ww, h: wh, t: new Float32Array(ww * wh) }; for (let y = 0; y < wh; y++) for (let x = 0; x < ww; x++) { let sum = 0; for (let j = 0; j < wn; j++) for (let i = 0; i < wn; i++) sum += soil[((y * wn + j) * hw + x * wn + i) * 3 + 1]; warm.t[y * ww + x] = cold + (hot - cold) * sum / (255 * wn * wn); }
   const picture = d => ({ width: hw, height: hh, blob: new Blob([d]), hue: null });
-  return { info, relief: new Blob([packed(high, W, H)]), pictures: [picture(life), picture(soil), null], clouds: info.clouds ? { width: cw, height: ch, data: cloud } : null };
+  return { info, warm, relief: new Blob([packed(high, W, H)]), pictures: [picture(life), picture(soil), null], clouds: info.clouds ? { width: cw, height: ch, data: cloud } : null };
 }
 globalThis.onmessage = e => { try { postMessage(globe(e.data.parts, e.data.width)); } catch (x) { postMessage({ why: String(x && x.stack || x) }); } };
 globalThis.GenesisThen = { globe, packed };
