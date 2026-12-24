@@ -332,11 +332,12 @@ function ahead(gl) {
   const later = gl.getExtension('KHR_parallel_shader_compile'), waits = new Map(); let built = -1, ended = -1e9; gl.blunt = later ? 0 : 1; gl.calm = 1;
   const raw = {}, texts = new WeakMap(), made = new Map(); let want = null, real = null;
   // Direct3D builds the longest programs for a minute and more (its compiler writes every call of a function out in full), and a card that is kept waiting for one is taken away from the page.
-  // So there nothing is built before it is drawn, the grains under the lens on walls, streets and wrecks are left out, and what has a short form for phones (#ifdef LEAN)
-  // is drawn with it until the long one is ready, or for good if that is refused.
-  // Grains of the ground too: a GeForce RTX 5080 lost the picture twice within moments of the first ground with single grains (Venus, 7 and 36 m over it), with nothing left to build.
-  // ?grains=1 draws them all, for a trial.
-  const card = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), slow = !!later && /Direct3D/.test(name), whole = /[?&]grains=1/.test(location.search), spare = t => slow ? (whole ? t.replace(/^#define WRECK_NEAR( 1)?\n/gm, '').replace(/if\(much>0\.&&!bed[^;]*?macroSkin\([^;]*;/, '').replace(/(#define VOID 1[^]*)if\(LA\.x<2\.5\) mcLitter\([^;]*; else mcFallen\([^;]*;/, '$1') : t.replace(/^#define (PAVE|WRECK_NEAR|MC_GRAINS)( 1)?\n/gm, '')) : t;
+  // So there nothing is built before it is drawn, and what has a short form for phones (#ifdef LEAN) is drawn with it until the long one is ready, or for good if that is refused.
+  // Of the grains under the lens two sorts are left out there: those of wrecks, whose program is built a second time at its first drawing and held the page for 40 s, and the skin of solid rock (MC_PLAIN).
+  // A browser that has lost its picture while the rest were on does without them for a week. ?grains=0 and ?grains=1 say it by hand.
+  const scarred = () => { try { return Date.now() - +(localStorage.getItem('genesis:no-grains') || 0) < 6048e5; } catch { return false; } };
+  const card = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), slow = !!later && /Direct3D/.test(name), bare = slow && !/[?&]grains=1/.test(location.search) && (/[?&]grains=0/.test(location.search) || scarred()), spare = t => !slow ? t : bare ? t.replace(/^#define (PAVE|WRECK_NEAR|MC_GRAINS)( 1)?\n/gm, '') : t.replace(/^#define WRECK_NEAR( 1)?\n/gm, '').replace(/^#define MC_GRAINS( 1)?\n/gm, '$&#define MC_PLAIN 1\n').replace(/mcReady\[i>>2\]\[i&3\]>\.5/, 'dot(mcReady[i>>2],vec4(equal(ivec4(i&3),ivec4(0,1,2,3))))>.5').replace(/if\(much>0\.&&!bed[^;]*?macroSkin\([^;]*;/, '').replace(/(#define VOID 1[^]*)if\(LA\.x<2\.5\) mcLitter\([^;]*; else mcFallen\([^;]*;/, '$1');
+  gl.grains = slow && !bare;
   // What was built and what is being built, for the note a page leaves when its picture is taken away.
   const built_ = [], first_ = [], beats = []; let beat = -1; const ago = t => Math.round((performance.now() - t) / 100) / 10, sign = q => (q.sign ??= q.parts.map(s => (texts.get(s) || '').length).join('+') + ' ' + (texts.get(q.parts.at(-1)) || '').slice(-60).replace(/\s+/g, ' '));
   gl.diary = () => ({ card: name, building: [...made.values()].filter(q => !q.done && q.sent).map(q => sign(q) + ' ' + Math.round((performance.now() - q.at) / 1000) + ' s'), built: built_.slice(-6).map(([w, t]) => w + ', ' + ago(t) + ' s ago'), programs: built_.length,
@@ -345,6 +346,7 @@ function ahead(gl) {
   const room = Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) >> 1)), full = q => slow && !q.sent && [...made.values()].filter(x => x.sent && !x.done && !raw.getProgramParameter(x.p, later.COMPLETION_STATUS_KHR) || x.twin && !x.sent && !raw.getProgramParameter(x.twin.p, later.COMPLETION_STATUS_KHR)).length >= room;
   const own = (k, f) => { raw[k] = gl[k].bind(gl); gl[k] = f; }, open = p => { const q = made.get(p); return q && !q.done ? q : null; };
   const send = (p, q) => { if (q.sent) return; q.p = p; q.at ??= performance.now(); sign(q); q.sent = true; for (const s of q.parts) raw.compileShader(s); raw.linkProgram(p); built = document.timeline.currentTime; };
+  // ANGLE says of a program that Direct3D refused that it is linked, and only its log knows better. The first drawing with it takes the card away from the page.
   const linked = p => raw.getProgramParameter(p, gl.LINK_STATUS) && !(slow && /error X\d/.test(raw.getProgramInfoLog(p) || ''));
   const settle = (p, q) => {
     send(p, q); const t = performance.now(); q.done = true; const good = linked(p); for (const s of q.parts) { const w = waits.get(s); waits.delete(s); if (w && w.off && good) raw.detachShader(p, s); if (w && w.gone && good) raw.deleteShader(s); }
@@ -364,7 +366,7 @@ function ahead(gl) {
   const alone = q => { const w = q.twin; if (!w) return; q.twin = null; if (real === w.p) { raw.useProgram(null); real = null; } raw.deleteProgram(w.p); };
   // In the picture itself (gl.patient) a thing whose program is not built yet comes a moment later instead of holding everything for it.
   const use = () => { const q = made.get(want); if (q && !q.done) { const can = gl.patient || slow && q.long; if (later && can && !full(q)) { short(q); if (!q.twin || q.twin.bad || instead(q)) send(want, q); } if (later ? can && (slow && !q.sent || !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR)) : (gl.patient || q.long) && (built === document.timeline.currentTime || !gl.calm && performance.now() - ended < 2500)) { gl.late = (gl.late || 0) + 1; return instead(q); } settle(want, q); ended = performance.now(); } if (q && q.broken) return instead(q); if (real !== want) { raw.useProgram(want); real = want; } return true; };
-  own('shaderSource', (s, t) => { t = spare(t); if (!/raw=1/.test(location.search)) t = t.replace('return mcReady[i>>2][i&3]>.5;', 'vec4 r=mcReady[i>>2]; int k=i&3; return (k<1?r.x:k<2?r.y:k<3?r.z:r.w)>.5;'); if (/MC_GRAINS 1/.test(t)) console.warn('GRAINS sent'); if (gl.slim) t = slim(t, gl.slim); texts.set(s, t); raw.shaderSource(s, t); });
+  own('shaderSource', (s, t) => { t = spare(t); if (gl.slim) t = slim(t, gl.slim); texts.set(s, t); raw.shaderSource(s, t); });
   own('getShaderParameter', (s, k) => k === gl.COMPILE_STATUS && texts.has(s) ? true : raw.getShaderParameter(s, k));
   own('attachShader', (p, s) => { const q = made.get(p) || { names: new Set(), parts: [], units: new Map(), blocks: [], done: false }; made.set(p, q); q.parts.push(s); q.long = q.long || (texts.get(s) || '').length > 6e4; waits.set(s, {}); for (const n of (texts.get(s) || '').match(/\btex\d+\b/g) || []) q.names.add(n); raw.attachShader(p, s); });
   own('getProgramParameter', (p, k) => { const q = open(p); if (q && k === gl.LINK_STATUS) { if (!gl.demand) return true; settle(p, q); return !q.broken; }
@@ -1628,6 +1630,11 @@ async function mount(canvas, o) {
       }); this.webbed.catch(e => console.warn('world: ' + e.message));
       for (const t = performance.now(); this.cosmic === mine && ready && performance.now() - t < 20000 && !sent.every(p => gl.getProgramParameter(p, ready.COMPLETION_STATUS_KHR));) await new Promise(ok => setTimeout(ok, 30)); mine.stands = true; return this.cosmic === mine;
     },
+    lean: !!o.lean,
+    /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it (a third of the pictures is drawn twice), 2 the common scene is seen.
+    aside(k) { M._world_cosmos_aside(k); return this; },
+    /// The camera of a film over the common scene: a place for each picture, without the cut that go() makes.
+    ride(q) { M._world_ride(names.indexOf(q.body), q.lat, q.lon, q.distance, q.tilt, q.heading); return this; },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
     moment(m, spin = .02) { heap8(new Float64Array([m.years / 1e9, m.drawn ?? m.a, m.kelvin, m.growth, m.fog, m.relic, m.web, m.galaxy, m.cloud, m.early, m.far, m.farGalaxy, spin, m.bang, m.slide, m.near, m.stars, m.sky, m.lead, m.solar, ...(m.system || [])]), (p, n) => M._world_cosmos_set(p, m.system ? 1 : 0)); return this; },
     /// The hand in it: shares of the height, zoom as a factor of the distance; nothing: back to how the film shows it.
@@ -1676,7 +1683,7 @@ async function mount(canvas, o) {
   // The device took the video memory away. A page that starts anew gives everything back; twice in a row it would not help.
   // What was going on is written down first (localStorage, 'genesis:lost-note'): the page after it is often refused a picture at all, and would only say that.
   canvas.addEventListener('webglcontextlost', e => {
-    view.lost = 'context'; try { const q = view.state(), g = canvas.getContext('webgl2'); localStorage.setItem('genesis:lost-note', JSON.stringify({ at: new Date().toISOString(), after: Math.round(performance.now() / 1000), says: e.statusMessage || '', body: q.body, altitude: Math.round(q.altitude), deep: view.under ? Math.round(view.under.depthM) : 0, light: SPARE, ...(g && g.diary ? g.diary() : {}) })); } catch (x) { console.warn(x); }
+    view.lost = 'context'; try { const q = view.state(), g = canvas.getContext('webgl2'); localStorage.setItem('genesis:lost-note', JSON.stringify({ at: new Date().toISOString(), after: Math.round(performance.now() / 1000), says: e.statusMessage || '', body: q.body, altitude: Math.round(q.altitude), deep: view.under ? Math.round(view.under.depthM) : 0, light: SPARE, ...(g && g.diary ? g.diary() : {}) })); if (g && g.grains) localStorage.setItem('genesis:no-grains', String(Date.now())); } catch (x) { console.warn(x); }
     if (o.onLost) return o.onLost(); let last = 0; try { last = +sessionStorage.getItem('genesis:lost') || 0; sessionStorage.setItem('genesis:lost', Date.now()); } catch (x) { return; }
     if (Date.now() - last > 120000) setTimeout(() => location.reload(), 300);
   });
