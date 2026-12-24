@@ -96,7 +96,13 @@ struct Look { vec3 color, shine; float gloss; vec2 bend; float sheen, sharp; }; 
 void dress(inout Look m,vec2 q,vec2 size,float px,int seed,float much){ vec4 f=fixture(q,size,px,seed); m.bend+=f.xy*much; m.color*=(1.-f.z*.8*much)*(1.+f.w*much); }
 void crest(inout Look m,vec2 z,float r,float px){ float d=length(z)/r, e=px/r; if(d>1.06) return; float t=atan(z.y,z.x)*.95492966, s=abs(every(t,1.))*d*1.0471976, on=mark(abs(d-.93),.055,e); on=max(on,mark(abs(d-.30),.10,e)); on=max(on,mark(s-.085*(1.2-d),.02,e)*step(.3,d)*step(d,.72)); on=max(on,mark(abs(d-.72),.035,e)*step(.18,s));
   m.bend*=.15; m.color=mix(vec3(.10,.105,.115),vec3(.60,.61,.63),on)*(1.+.25*worn(z,px,39)); m.sheen=.2; m.shine=vec3(0.); }
-vec2 flat_(vec3 p,vec3 n){ vec3 a=abs(n); return a.x>a.y&&a.x>a.z?p.zy:a.y>a.z?p.xz:p.xy; }
+vec2 flat_(vec3 p,vec3 n){ vec3 a=abs(n); a.x*=1.05; return a.x>a.y&&a.x>a.z?p.zy:a.y>a.z?p.xz:p.xy; }
+// The last coat of a wall or a floor. gOn: metres on it where the wall is round, gOn.x under -1e8: it has its own. scale: under 1 for what is large. up: metres over the floor.
+vec2 gOn=vec2(1e9), gFix=vec2(0.), gSize=vec2(1.); float gMuch=0.; int gSeed=0; bool gMirror=false;      // gMirror: seen in a floor, where the wear does not show
+// dress() for finish() to do: one place in the program for all walls of a level, for its text is long and a card is slow to build it.
+void later(vec2 q,vec2 size,int seed,float much){ gFix=q; gSize=size; gSeed=seed; gMuch=much; }
+void finish(inout Look m,vec3 p,vec3 n,float px,float up,int s,float much,float scale){ vec2 q=gOn; if(gMirror||q.x<-1e8||dot(m.shine,m.shine)>3.) return; if(gMuch>0.) dress(m,gFix,gSize,px,gSeed,gMuch); if(q.x>1e8) q=flat_(p,n);
+  if(n.y>.7&&m.gloss>.28) trodden(m.color,m.gloss,m.bend,p.xz,px,s); else aged(m.color,m.sheen,m.bend,q*scale,abs(n.y)<.7?up:9.,px*scale,s,much); }
 vec3 gTo=vec3(0.,1.,0.), gLit=vec3(0.);      // the lamp that counts at a point, for the sheen
 // How far in the opening a point (y,z) of its plane is, metres, and how much of the Sun comes to it past what stands outside.
 float within(vec3 g){ return dGate.w>.5?dGate.x-length(vec2(g.y-dGate.y*.5,g.z)):min(min(g.y,dGate.y-g.y),dGate.x-abs(g.z)); }
@@ -117,7 +123,7 @@ vec4 look(vec2 at,float from){
     vec3 n1=n; if(dot(m.bend,m.bend)>0.){ vec3 T=along(p,n), B=abs(n.y)>.6?vec3(0.,0.,1.):vec3(0.,1.,0.); n1=normalize(n-T*m.bend.x-B*m.bend.y); }
     L=lost?vec3(.33)*lightAt(p,n,false):m.color*lightAt(p,n1,true)+m.shine; if(!lost&&m.sheen>0.){ vec3 h=normalize(gTo-d); L+=gLit*m.sheen*pow(max(dot(n1,h),0.),m.sharp)*(m.sharp+8.)*.03*max(dot(n,gTo),0.); }
     // A polished floor gives the lamps back.
-    float fr=min(m.gloss*(.045+.955*pow(1.-cs,5.)),1.); if(fr>.012&&!lost){ vec3 r=reflect(d,n); float t2=glance(p+n*.01,r,220.); vec3 R=vec3(0.); if(t2<1e8){ vec3 q=p+r*t2; if(deck(q)>.05+t2*.01) R=lightAt(q,n,false)*.33; else if(!(dGate.x>0.&&q.x<0.)){ vec3 n2=facing(q,.02+t2*dSize.x); Look k=lookAt(q,n2,(t+t2*2.2)*dSize.x*1.6+t2*.006); R=k.color*lightAt(q,n2,false)+k.shine; } } L=L*(1.-fr)+R*fr*1.15; } }
+    float fr=min(m.gloss*(.045+.955*pow(1.-cs,5.)),1.); if(fr>.012&&!lost){ vec3 r=reflect(d,n1)+n*((jit-.5)*min(.013,.15/max(t,1.))); if(r.y*n.y<.004) r.y=.004*n.y; float t2=glance(p+n*.01,r,220.); vec3 R=vec3(0.); if(t2<1e8){ vec3 q=p+r*t2; if(deck(q)>.05+t2*.01) R=lightAt(q,n,false)*.33; else if(!(dGate.x>0.&&q.x<0.)){ vec3 n2=facing(q,.02+t2*dSize.x); gMirror=true; Look k=lookAt(q,n2,(t+t2*2.2)*dSize.x*1.6+t2*.006); gMirror=false; R=k.color*lightAt(q,n2,false)+k.shine; } } L=L*(1.-fr)+R*fr*1.15; } }
   // A thin haze: how far one sees tells how large it is.
   vec4 haze_=air(e); float mist=1.-exp(-(t<1e8?t-t0:far)/haze_.w); vec3 glow=haze_.rgb; if(!away_) L=mix(L,glow,mist);
   L+=rays(e,d,t);

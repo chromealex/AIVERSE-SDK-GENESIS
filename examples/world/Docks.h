@@ -46,11 +46,11 @@ GENESIS_LEVEL(Bay,kBayGlsl,
 namespace genesis::world {
 // The great hangar: chains of lamps up every rib, the white frame, the ships between them in black glass.
 inline constexpr const char* kDockLook=R"(
-Look lookAt(vec3 p,vec3 n,float px){
+Look wallAt(vec3 p,vec3 n,float px){
   Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.14; m.sharp=22.; if(p.x>263.9&&lift(vec3(266.-p.x,p.y,-p.z),vec3(-n.x,n.y,-n.z),px,m)) return m; vec3 a=abs(n); float z=abs(p.z), ez=70.-z, near=.05+gNear*2.;
   if(p.x>250.) return passageLook(p,n,px,every(p.x-250.,3.));
-  vec3 f=vec3(p.x-place(p.x),p.y-rise(p.y),abs(z-56.)); if(z>50.&&max(max(abs(f.x)-3.6,abs(f.y)-4.2),f.z-3.4)<0.&&ship(f)<near){ fighterLook(m,f,a,px); return m; }
-  f=vec3(150.-p.x,p.y,-p.z); if(abs(f.x)<11.&&z<5.&&p.y>.02+gNear&&shuttle(f)<near){ shuttleLook(m,f,vec3(-n.x,n.y,-n.z),px); return m; }
+  vec3 f=vec3(p.x-place(p.x),p.y-rise(p.y),abs(z-56.)); if(z>50.&&max(max(abs(f.x)-3.6,abs(f.y)-4.2),f.z-3.4)<0.&&ship(f)<near){ fighterLook(m,f,a,px); gOn=vec2(-1e9); return m; }
+  f=vec3(150.-p.x,p.y,-p.z); if(abs(f.x)<11.&&z<5.&&p.y>.02+gNear&&shuttle(f)<near){ shuttleLook(m,f,vec3(-n.x,n.y,-n.z),px); gOn=vec2(-1e9); return m; }
   if(n.y>.8&&p.y<.05+gNear){ glassDeck(m,p,1.,px); float lane=mark(abs(ez-9.),.07,px)*step(4.,p.x)*step(p.x,244.); m.color+=vec3(.30)*lane; return m; }
   float o=portal(p); if(p.x<3.9&&o>-.1&&o<3.){ frameLook(m,o,1.5,p.x); if(p.x<1.4) m.shine=vec3(.80,.90,1.)*2.; return m; }
   m.color=vec3(.085,.095,.115); m.sheen=.2; m.sharp=40.;
@@ -60,6 +60,8 @@ Look lookAt(vec3 p,vec3 n,float px){
   if(p.y<24.5&&ez>20.){ m.color=vec3(.17,.18,.20); if(p.y<2.6){ float h=dLuck(int(floor(p.x/11.)),int(floor(z/11.)),85); m.color=mix(vec3(.030,.034,.042),vec3(.12,.125,.13),step(.7,h)); m.shine=vec3(1.,.55,.15)*mark(max(abs(every(p.x+p.z,.9))-.07,abs(p.y-.45)-.04),.02,px)*step(.5,1.-n.y)*.8; } return m; }
   if(ez>1.3&&p.x<249.&&p.x>3.&&z>58.8&&abs(p.y-rise(p.y))<1.3&&abs(p.x-place(p.x))<.95){ m.color=vec3(.15,.16,.18); return m; }
   if(ez<8.6) ribLook(m,p.x-34.,p.y,ez,a.z,4.,1.,px); else if(p.x>240.) ribLook(m,p.z,p.y,250.-p.x,a.x,4.,0.,px); else if(p.x<6.) ribLook(m,p.z,p.y,p.x-1.5,a.x,4.,0.,px); return m; }
+// With the wear of years on it.
+Look lookAt(vec3 p,vec3 n,float px){ gOn=vec2(1e9); gMuch=0.; Look m=wallAt(p,n,px); finish(m,p,n,px,p.y,311,1.,.6); return m; }
 vec3 lightAt(vec3 p,vec3 n,bool s){
   float a=s?open(p,n):.8, z=abs(p.z), ez=70.-z; if(p.x>264.) return liftLight(vec3(266.-p.x,p.y,-p.z),vec3(-n.x,n.y,-n.z)); if(p.x>250.) return passageLight(p,n,a,every(p.x-250.,3.));
   vec3 q=p+n*(.03+gNear), to=vec3(34.+15.*floor((p.x-34.)/15.+.5)+(p.x>125.?-5.:5.),45.2,clamp(p.z*.72,-44.,44.))-p; float d=length(to); vec3 l=to/d; float sh=s?shade(q,l,max(d-9.,.1),5.):1.;
@@ -72,10 +74,10 @@ vec4 air(vec3 e){ return vec4(vec3(.40,.62,1.)*.05,1100.); }
 )";
 
 inline constexpr const char* kBayLook=R"(
-Look lookAt(vec3 p,vec3 n,float px){
+Look wallAt(vec3 p,vec3 n,float px){
   Look m; m.shine=vec3(0.); m.gloss=0.; m.bend=vec2(0.); m.sheen=.14; m.sharp=22.; if(p.x>53.9&&lift(vec3(56.-p.x,p.y,-p.z),vec3(-n.x,n.y,-n.z),px,m)) return m; vec3 a=abs(n); float z=abs(p.z), ez=17.-z, x=44.-p.x;
   if(p.x>44.) return passageLook(p,n,px,every(p.x-44.,3.));
-  vec3 f=vec3(p.x-24.,p.y-4.7,z); if(max(max(abs(f.x)-3.6,abs(f.y)-4.2),z-3.4)<0.&&p.y>.62&&ship(f)<.04+gNear*2.){ fighterLook(m,f,a,px); return m; }
+  vec3 f=vec3(p.x-24.,p.y-4.7,z); if(max(max(abs(f.x)-3.6,abs(f.y)-4.2),z-3.4)<0.&&p.y>.62&&ship(f)<.04+gNear*2.){ fighterLook(m,f,a,px); gOn=vec2(-1e9); return m; }
   if(n.y>.8&&p.y<.03+gNear){ glassDeck(m,p,.42,px); float w=max(abs(p.x-24.)-5.2,z-5.2); m.color+=vec3(.60,.40,.06)*mark(abs(w),.05,px)*step(.3,fract((p.x+p.z)*.8)); m.color+=vec3(.30)*mark(abs(z-12.9),.035,px)*step(3.,p.x)*step(p.x,42.); return m; }
   float o=portal(p); if(p.x<2.6&&o>-.1&&o<1.3){ frameLook(m,o,.6,p.x); if(p.x<1.4) m.shine=vec3(.80,.90,1.)*2.; return m; }
   m.color=vec3(.085,.095,.115); m.sheen=.2; m.sharp=40.;
@@ -83,6 +85,8 @@ Look lookAt(vec3 p,vec3 n,float px){
   if(x<1.3&&z<3.5&&p.y<4.7){ m.color=vec3(.14,.15,.165); m.shine=COOL*mark(abs(max(p.y-3.6,z-2.4)-.5),.03,px)*step(.5,a.x)*1.4; return m; }
   if(p.y<3.3&&ez>3.6&&x>1.){ m.color=vec3(.14,.15,.17); if(z>9.) m.color=vec3(.035,.039,.048); m.sheen=.3; m.shine=vec3(1.,.55,.15)*mark(max(abs(every(p.x+p.z,.7))-.05,abs(p.y-.32)-.03),.015,px)*step(n.y,.5)*step(1.5,abs(p.x-24.)+z)*.8; return m; }
   if(ez<3.5) ribLook(m,p.x*2.5,p.y*2.5,ez*2.5,a.z,2.,1.,px*2.5); else if(x<3.) ribLook(m,p.z*2.5,p.y*2.5,x*2.5,a.x,2.,0.,px*2.5); else if(p.x<3.) ribLook(m,p.z*2.5,p.y*2.5,(p.x-1.5)*2.5,a.x,2.,0.,px*2.5); return m; }
+// With the wear of years on it.
+Look lookAt(vec3 p,vec3 n,float px){ gOn=vec2(1e9); gMuch=0.; Look m=wallAt(p,n,px); finish(m,p,n,px,p.y,311,1.,.9); return m; }
 vec3 lightAt(vec3 p,vec3 n,bool s){
   float a=s?open(p,n):.8, z=abs(p.z), ez=17.-z, x=44.-p.x; if(p.x>54.) return liftLight(vec3(56.-p.x,p.y,-p.z),vec3(-n.x,n.y,-n.z)); if(p.x>44.) return passageLight(p,n,a,every(p.x-44.,3.));
   vec3 q=p+n*(.02+gNear), to=vec3(6.*floor(p.x/6.+.5)+(p.x>24.?-1.5:1.5),12.6,clamp(p.z*.75,-11.,11.))-p; float d=length(to); vec3 l=to/d; float sh=s?shade(q,l,max(d-2.6,.1),5.):1., fall=110./(d*d+80.); vec3 L=vec3(.70,.82,1.)*a*a*(.10+.05*n.y)+vec3(.90,.95,1.)*.85*fall*max(dot(n,l),0.)*sh; gTo=l; gLit=vec3(1.)*fall*sh;
