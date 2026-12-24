@@ -308,7 +308,7 @@ float mcSpread=0.;  // -1..1, the caller's: what tells one place from the next o
 float mcSea=-1.;    // metres of water over the ground, set before macroGround(); lava that came out there lies in pillows
 // bed_: single bright stones of a sheet are drawn as bodies near by, so the sheet only keeps its broad tones.
 vec3 mcEven(vec3 c){ float l=dot(c,vec3(.33333)); c=mix(c,vec3(l),.55); return c*(min(l,1.+.20*(1.-exp(-max(l-1.,0.)*2.5)))/max(l,.001)); }
-bool mcHas(int i){ return mcReady[i>>2][i&3]>.5; }
+bool mcHas(int i){ vec4 r=mcReady[i>>2]; int k=i&3; return (k<1?r.x:k<2?r.y:k<3?r.z:r.w)>.5; }      // not by a second index: beside a vector of the shader's own asked so, Direct3D refuses the whole program
 #ifdef MC_GRAINS
 // Clumps of grains: round heaps and hollows of random size strewn over a lattice, from 6 mm down to a pixel. A lattice of noise would show its lines.
 vec3 mcClump(ivec2 b,vec2 p,float px,uint k){ vec3 sum=vec3(0); float size=.00625,much=1.; for(int o=0;o<5;o++){ float on=smoothstep(2.,5.,size/px); if(on<=0.) break; float N=floor(8./size+.5); vec2 q=p/size,c=floor(q),f=q-c;
