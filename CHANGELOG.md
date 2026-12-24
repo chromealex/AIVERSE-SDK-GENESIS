@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the house trees of [Krona](docs/alien-systems.md) made anew, near to a photograph: furrowed bark that is relief and not only a picture, planks on joists, struts, wattled huts under layers of straw, stairs, lanterns; the shade under decks and eaves is in the body itself. Their pictures are painted as heaps of real rods and straws (`src/ArborSkin.h`), 2048 pixels wide on a computer.
+- World viewer: large animals and house trees darken the corners under them where the sky does not reach: the foot of a trunk, a stone in the grass, paws in the moss (`Herd::fills`).
 - World viewer and site: a double star that shrinks on the slider of the age is seen to shrink: the camera stays where it is and comes up to what is left only then; before, it kept the disc as wide as it was. A white dwarf stays a small disc, a step to an event passes before the eyes.
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
 - World viewer: low beaches run into the sea without a step. The folds drawn between the measurements could cut the bed up to two metres down right at the water's edge (Paphos): a jagged rim instead of surf. Test `planet_ground`.

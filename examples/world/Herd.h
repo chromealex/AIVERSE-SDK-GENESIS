@@ -101,6 +101,8 @@ public:
     /// The animals of one body for the next frame; up to kMost of them, nearest first.
     void show(int body, std::vector<Beast> all) { body_=body; all_=std::move(all); std::erase_if(all_,[&](const Beast& b) { return !alive(b.kind); }); for (const auto& b:all_) need(b.kind); }
     int drawn() const { return int(rows_); }
+    /// One of them is large in the picture: the corners under it, where the sky does not reach, are worth a pass of their own.
+    bool fills() const { return fills_ && rows_>0; }
     int body() const { return body_; }
     const std::string& error() const { return error_; }
 
@@ -134,7 +136,7 @@ public:
 
     void prepare(gfx::Device& dev, const Frame& f) override {
         if (f.body!=body_) return;
-        rows_=0; stand_.clear(); for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;
+        rows_=0; stand_.clear(); float large=0; for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;
         if (all_.empty() || kinds_.empty()) return;
         drawn_=floor ? floor(f) : nullptr;
         // Which are in sight or may throw a shadow into it, and how detailed.
@@ -147,12 +149,13 @@ public:
             const bool looked=c.z<r && std::fabs(c.x)<-c.z*wide*1.05f+r && std::fabs(c.y)<-c.z*th*1.05f+r;
             if (!p.on) { if (looked && px>kTiny && !settling_) continue; p.on=true; p.shown=looked && px>kTiny ? 0.f : 1.f; p.level=std::max(copy(px,-1),k.finest()); }
             p.shown=std::min(1.f,p.shown+float(f.dt)*2);
-            if (px>kSharp && !k.close) k.close=px>kBeside; if (looked && px>kSharp) k.unseen=0;
+            if (looked) large=std::max(large,px*2/float(f.height)); if (px>kSharp && !k.close) k.close=px>kBeside; if (looked && px>kSharp) k.unseen=0;
             const int want=std::max(copy(px,p.level),k.finest()); if (p.turn>0) p.turn=std::max(0.f,p.turn-float(f.dt)*3); else if (want!=p.level) { p.before=p.level; p.level=want; p.turn=px>kTiny ? 1.f : 0.f; }
             if (c.z>r*3 || std::fabs(c.x)>-c.z*wide*1.15f+r*4 || std::fabs(c.y)>-c.z*th*1.3f+r*4) { p.turn=0; continue; }
             const float faint=std::clamp((px-least_)/(least_*1.6f),0.f,1.f)*p.shown; if (faint<=0) continue;
             seen.push_back({int(i),p.level,d,p.turn>0 ? std::max(1-p.turn,.001f) : faint}); if (p.turn>0) seen.push_back({int(i),p.before,d,-std::max(1-p.turn,.001f)});
         }
+        fills_=large>(fills_ ? .22f : .28f);
         // Too many for the texture: the smallest fade, a little sooner every frame.
         least_=std::clamp(least_*(seen.size()>std::size_t(kMost)*9/10 ? 1.03f : seen.size()<std::size_t(kMost)*7/10 ? .99f : 1.f),kFaint,12.f);
         std::sort(seen.begin(),seen.end(),[](const Seen& a, const Seen& b) { return a.far<b.far; });
@@ -212,6 +215,7 @@ private:
     static constexpr double kIdle=30, kPackMs=3, kUnseen=5, kTurned=20, kAgain=15;      // seconds: nobody near; out of the picture; the same beside the eye, for whoever looks round; until the page is asked once more
     static constexpr int kSquare=128;
     static constexpr float kTiny=2.5f, kFaint=.8f;        // pixels of half the body: nobody notices it come; it is gone
+    bool fills_=false;
     static constexpr float kSharp=30, kBeside=210; static constexpr int kFine=2, kSmall=256, kFurry=200, kNearLocks=42000, kHerdLocks=28000;      // pixels of half the body from which the fine part is wanted; copies that belong to it; side of the small pictures; roughness of a hide with hair; locks of fur in all animals of one copy together
     /// The copy for a size in pixels; `now` stays a little longer, so that nothing flickers at a border.
     static int copy(float px, int now) { static constexpr float edge[kCopies-1]{210,60,15}; int l=0; while (l<kCopies-1 && px<=edge[l]*(now<0 ? 1.f : now<=l ? .9f : 1.1f)) ++l; return l; }
@@ -457,6 +461,7 @@ void main(){
   vec3 c=base*(v_sun*lit*shade*mix(1.0,ao,0.4)+round)+edge*(v_sky+v_sun*0.3*shade)*sqrt(max(base,vec3(0.0)))+v_sun*spec*shade+mirror;
   // What glows of itself on a body: the blue of the third picture says how much, its own colour whether it is nearer to the sea's blue or to the green of fungi.
   if(aLife.x>0.0 && look==0){ float dark=aLife.x*(1.0-smoothstep(-0.16,0.05,dot(v_up,L))*aLife.y)*(1.0-aLife.w); c+=dark*(lifeTone(clamp(0.42+1.6*(base.g-base.b)/max(base.g+base.b,1e-3),0.0,1.0))*own*own*(2.6+0.4*sin(aLife.z*0.7+v_side))+base*vec3(0.05,0.35,0.42)*0.8*ao); }
+  if(aLife.x<=0.0 && look==0 && own>0.0){ float dusk=1.0-smoothstep(-0.10,0.16,dot(v_up,L)); c+=base*vec3(1.25,0.95,0.55)*own*own*dusk*(3.2+0.25*sin(v_pos.x*3.0)); }      // lamps and windows of a village
   if(aTorch.x>0.0) c+=base*torchOn(v_pos,N,flatN,h_misc.w)*ao;
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.0);
 }
