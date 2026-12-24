@@ -195,7 +195,7 @@ void main(){
 #ifdef SUNS
   c+=base*(1.-metal)*moreLight(v_pos,n,face,v,.12,1.,1.)*smoothstep(.02,.2,open);
 #endif
-  vec3 warm=vec3(1.,.66,.36); c+=(base*(1.-metal)+F0*.3)*warm*v_l.g*(.16+.05*night)*(.75+.25*speck(p*.7));
+  vec3 warm=vec3(1.,.66,.36); c+=(base*(1.-metal)+F0*.3)*warm*v_l.g*(.62-.30*night)*(.75+.25*speck(p*.7));
   if(s==8) c=v_c.rgb*(.9+2.2*night)*(1.-.5*dust); if(s==7) c+=warm*night*.35*(.6+.4*speck(p*1.3));
   if(aTorch.x>0.) c+=(base*(1.-metal)+F0*.4*metal)*torchOn(v_pos,n,face,cAt.w);
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
