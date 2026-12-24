@@ -796,7 +796,7 @@ void main() {
     if(g_turn[2].w<0.0&&fine<0.0){ float unit=2.0*SHORE/255.0; high=min(fine<-0.9*SHORE?v_high:clamp(v_high,fine-unit,fine+unit),-0.02); }
     if(lake>0.5&&form.w>0.5)high=min(high,-20.0);      // deep enough for every layer to know: no streets, no stones on it
     o_sheet=vec4(look.rgb*look.rgb,clamp(high,-60000.0,59000.0));
-    o_marks=vec4(kind.g,form.z,look.a,1.0);
+    o_marks=vec4(kind.g,high<0.0&&lake<0.5?clamp(1.0-kind.r-kind.g-kind.b-kind.a,0.0,1.0)*smoothstep(-80.0,-30.0,high):form.z,look.a,1.0);      // under the sea: silt (SeaHost::murk); the ooze of the deep does not trouble the water
     if(g_misc.w>0.5) {      // the lamp of a diver wants the normal, in the body's axes
         vec3 up=normalize(v_up),a=acrossAt(up),b=cross(up,a);
         vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;

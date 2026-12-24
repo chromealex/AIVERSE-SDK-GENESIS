@@ -74,7 +74,7 @@ struct Frame {
     /// Drawn with it: rgb the ground's own linear reflectance without light, a its height over the sea in metres, the sea bed
     /// negative and dry, 60000 where there is no ground. RGBA16F, so far below a metre only near the shore.
     aiverse::gfx::TextureHandle groundSheet{};
-    aiverse::gfx::TextureHandle groundMarks{};  // RGBA8: r small floating ice, g trees, b snow
+    aiverse::gfx::TextureHandle groundMarks{};  // RGBA8: r small floating ice, g trees, on the bed of a sea silt in the water, b snow
     int groundWidth=1, groundHeight=1;
     aiverse::render::mat4 sunClip{};            // scene to the clip of the sun's shadow map, for shadow()
     /// Which of the nested maps shadow() draws into (Shade.h): a square column along the sun's rays, metres from the eye. By default it holds everything.
