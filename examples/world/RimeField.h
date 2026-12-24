@@ -5,16 +5,44 @@
 //
 // Metres. y up, 0: the ice in the middle of the glacier; x along the way it flows, z across it. The great hole is at x=z=0.
 #include "InsideField.h"
+#include <cstdint>
+#include <vector>
 
 namespace genesis::world::rime {
 using inside::vec3; using inside::vec4; using inside::floor; using inside::abs; using inside::sqrt; using inside::min; using inside::max; using inside::clamp; using inside::mix; using inside::smoothstep; using inside::exp; using inside::sin; using uint=std::uint32_t;
-struct Given { vec4 rPlan; };       // x: nothing yet
+// Numbers by chance for the soft noise come from a table, a third of the price of working them out in the shader: 96 fields of 128 x 128, each repeats after 128
+// steps, one byte a number. A texel holds the four at the corners of a cell.
+struct Numbers {
+    static constexpr int kSide=128, kFields=96, kAcross=8, kWide=kSide*kAcross, kHigh=kSide*(kFields/kAcross);
+    static int field(int s) { return s<kFields ? s : s-64; }
+    static std::uint8_t one(int a, int s, int b) {
+        const auto w=[](int v) { return ((v+kSide/2)&(kSide-1))-kSide/2; };
+        uint h=(uint(w(a))*0x8da6b343u)^(uint(field(s))*0xd8163841u)^(uint(w(b))*0xcb1ab31fu); h^=h>>13; h*=0x5bd1e995u; h^=h>>15; h*=0x2c1b3c6du; h^=h>>12; return std::uint8_t(float(h>>8)*5.9604645e-8f*255.f+.5f);
+    }
+    /// RGBA8, kWide x kHigh.
+    static std::vector<std::uint8_t> texels() {
+        std::vector<std::uint8_t> t(std::size_t(kWide)*kHigh*4), n(std::size_t(kSide)*kSide);
+        for (int s=0;s<kFields;++s) {
+            for (int b=0;b<kSide;++b) for (int a=0;a<kSide;++a) n[std::size_t(b*kSide+a)]=one(a,s,b);
+            for (int b=0;b<kSide;++b) for (int a=0;a<kSide;++a) {
+                const int a1=(a+1)%kSide, b1=(b+1)%kSide; std::uint8_t* o=&t[(std::size_t(s/kAcross*kSide+b)*kWide+std::size_t(s%kAcross*kSide+a))*4];
+                o[0]=n[std::size_t(b*kSide+a)]; o[1]=n[std::size_t(b*kSide+a1)]; o[2]=n[std::size_t(b1*kSide+a)]; o[3]=n[std::size_t(b1*kSide+a1)];
+            }
+        }
+        return t;
+    }
+};
+inline constexpr const char* kNumbersGlsl="uniform highp sampler2D tex0;\nvec4 corners(int a,int b,int s){ if(s>95) s-=64; return texelFetch(tex0,ivec2((a&127)+(s&7)*128,(b&127)+(s>>3)*128),0); }\n";
+struct Given {
+    vec4 rPlan;       // x: nothing yet
+    static vec4 corners(int a, int b, int s) { return {Numbers::one(a,s,b)/255.f,Numbers::one(a+1,s,b)/255.f,Numbers::one(a,s,b+1)/255.f,Numbers::one(a+1,s,b+1)/255.f}; }
+};
 
 GENESIS_BOTH(Field,kRimeGlsl,
     float luck(int x, int y, int z) { uint h=(uint(x)*0x8da6b343u)^(uint(y)*0xd8163841u)^(uint(z)*0xcb1ab31fu); h^=h>>13; h*=0x5bd1e995u; h^=h>>15; h*=0x2c1b3c6du; h^=h>>12; return float(h>>8)*5.9604645e-8f; }
     float ease(float t) { return t*t*(3.f-2.f*t); }
     // Soft noise, 0..1.
-    float flat2(float x, float z, int s) { float i=floor(x); float k=floor(z); float u=ease(x-i); float v=ease(z-k); int a=int(i); int b=int(k); return mix(mix(luck(a,s,b),luck(a+1,s,b),u),mix(luck(a,s,b+1),luck(a+1,s,b+1),u),v); }
+    float flat2(float x, float z, int s) { float i=floor(x); float k=floor(z); float u=ease(x-i); float v=ease(z-k); vec4 q=corners(int(i),int(k),s); return mix(mix(q.x,q.y,u),mix(q.z,q.w,u),v); }
     float every(float x, float s) { return x-s*floor(x/s+.5f); }
     float round2(float x, float z) { return sqrt(x*x+z*z); }
     // The smaller of two, rounded where they meet over k metres.
@@ -40,8 +68,8 @@ GENESIS_BOTH(Field,kRimeGlsl,
     float ice(float x, float z) { return iceBy(x,z,swellFar(x,z,side(x,z))); }
     // The holes: the great one at the middle, one in a square of 620 m elsewhere. Metres from the nearest wall of one, above zero inside.
     float hole(vec3 p) {
-        float i=floor(p.x/620.f+.5f); float k=floor(p.z/620.f+.5f); float mid=abs(i)+abs(k)<.5f?1.f:0.f; float l=luck(int(i),31,int(k)); if (mid<.5f && (l<.45f || abs(k)>1.5f)) return -200.f;
-        float x=p.x-i*620.f; float z=p.z-k*620.f; if (mid<.5f) { x-=(luck(int(i),32,int(k))-.5f)*260.f; z-=(luck(int(i),33,int(k))-.5f)*260.f; }
+        float i=floor(p.x/620.f+.5f); float k=floor(p.z/620.f+.5f); float mid=abs(i)+abs(k)<.5f?1.f:0.f; float l=corners(int(i),int(k),31).x; if (mid<.5f && (l<.45f || abs(k)>1.5f)) return -200.f;
+        float x=p.x-i*620.f; float z=p.z-k*620.f; if (mid<.5f) { x-=(corners(int(i),int(k),32).x-.5f)*260.f; z-=(corners(int(i),int(k),33).x-.5f)*260.f; }
         x+=9.f*sin(p.y*.013f+l*9.f); z+=11.f*sin(p.y*.010f+l*17.f); float r=mid>.5f?38.f:9.f+17.f*l; float up=smoothstep(-70.f,12.f,p.y); float low=smoothstep(-230.f,-330.f,p.y);
         float far=round2(x,z)+.01f; float u=x/far; float v=z/far; float flute=(flat2(u*3.1f+p.y*.009f,v*3.1f-p.y*.011f,34)-.5f)*13.f+(flat2(u*9.f+p.y*.031f,v*9.f-p.y*.024f,35)-.5f)*4.f; return r*(1.f+.45f*up*up+.7f*low*low)+flute-round2(x*.88f,z*1.1f);
     }
@@ -54,9 +82,9 @@ GENESIS_BOTH(Field,kRimeGlsl,
     // Metres to the nearest one.
     float pillar(vec3 p) {
         float i=floor(p.x/560.f-.5f); float k=floor(p.z/560.f-.5f); float best=250.f; float y=clamp((p.y+1240.f)/860.f,0.f,1.f); float w=90.f*(1.f-y)*(1.f-y)+165.f*y*y*y*y;
-        for (int a=0;a<4;a++) {      // the four around: the next ones are farther than the bound above
-            float m=i+float(a%2); float n=k+float(a/2); float x=p.x-(m+.5f)*560.f-(luck(int(m),51,int(n))-.5f)*170.f; float z=p.z-(n+.5f)*560.f-(luck(int(m),52,int(n))-.5f)*170.f; best=min(best,round2(x,z)-36.f-52.f*luck(int(m),55,int(n)));
-        }
+        vec4 ax=corners(int(i),int(k),51); vec4 az=corners(int(i),int(k),52); vec4 r=corners(int(i),int(k),55); float x=p.x-(i+.5f)*560.f+85.f; float z=p.z-(k+.5f)*560.f+85.f;      // the four around: the next ones are farther than the bound above
+        best=min(best,round2(x-ax.x*170.f,z-az.x*170.f)-36.f-52.f*r.x); best=min(best,round2(x-560.f-ax.y*170.f,z-az.y*170.f)-36.f-52.f*r.y);
+        best=min(best,round2(x-ax.z*170.f,z-560.f-az.z*170.f)-36.f-52.f*r.z); best=min(best,round2(x-560.f-ax.w*170.f,z-560.f-az.w*170.f)-36.f-52.f*r.w);
         if (best-w>70.f) return (best-w-32.f)*.6f; return (best-w-(flat2(p.x*.021f+p.y*.013f,p.z*.021f-p.y*.009f,53)-.5f)*46.f-(flat2(p.x*.09f+p.y*.05f,p.z*.09f,54)-.5f)*13.f)*.6f;
     }
     // The bed of the hollow: rock that stands out of the brine as islands.
