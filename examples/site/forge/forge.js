@@ -75,7 +75,7 @@ function why(p, m) {
   if (Math.min(b.water, h.water) > 0) { if (c === 'runaway' || value(r, 'surfaceK') > 373) l.push(T('Слишком жарко, вся вода здесь пар.') + ' ' + away); else if (value(r, 'equilibriumK') < 200 || c === 'frozen') l.push(T('Здесь так холодно, что вода лежит льдом.') + ' ' + T('Придвиньте планету ближе к звезде или сделайте атмосферу плотнее')); else if (c === 'airless') l.push(T('Без атмосферы моря не будет.') + (h.air ? ' ' + T('Добавьте атмосферы') : '')); }
   return l;
 }
-const plainly = t => { const l = t.split(/(?<=[.。]) /).map(x => x.replace(/\.$/, '')); return l.filter((x, i) => l.lastIndexOf(x) === i).join('. ').replace(/。\. /g, '。'); };      // one advice for two reasons is given once, after both
+const plainly = t => { const l = t.replace(/([.。]) /g, '$1\n').split('\n').map(x => x.replace(/\.$/, '')); return l.filter((x, i) => l.lastIndexOf(x) === i).join('. ').replace(/。\. /g, '。'); };      // one advice for two reasons is given once, after both
 let faults = [], zone = null;
 const fault = (i, k) => faults.find(f => f.at === i && f.moon === k && (k !== undefined ? /ring|lost/ : /burnt/).test(f.what));
 const starId = () => JSON.stringify(sys.star); let zoneOf = '', zoneLight = 1;
