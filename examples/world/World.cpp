@@ -1960,13 +1960,13 @@ public:
         // have fewer pixels and another history, and the whole planet would twitch with its shores every time.
         tempo.rest(steady>.35 && !stirs);
         // An own shader has no motion vectors, so whatever walks leaves a trail unless the frames before weigh little. Beside a craft
-        // the corners the sky does not reach are darker; a phone goes without.
+        // the corners the sky does not reach are darker, and so they are under a large animal or a house tree: the foot of a trunk, a stone in the grass; a phone goes without.
         // The camera is shaken by a part of a pixel only over a picture that stands: the frames before take it out again. With
         // anything moving they weigh too little, and the whole planet trembled.
         const bool calm=steady>.05 && !stirs;
         // From afar not even then: a shore or a limb is one hard edge there, and a twentieth of a pixel of trembling was left in it, which the eye sees.
         const bool fine=calm && (beside || altitude<std::min(3e5,R*.05));
-        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=beside && corners,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.dusk=dusk_,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
+        finish.set(prisma,{.history=falls && rain->now.fall>.01 ? .5f : among || alive || goes ? .6f : calm ? .94f : .9f,.unit=unit,.reach=raft.on() ? raft.room(bandOf(raft.body())) : course.spot().distance,.corners=(beside || (herd && alive && !submerged && herd->fills())) && corners,.film=submerged && undersea && undersea->night(),.cinema=hasRooms(near) && altitude<space.bodies[std::size_t(near)].radius*6 ? 2 : near>=0 && extra[std::size_t(near)].cinema ? 1 : 0,.dusk=dusk_,.lean=lean,.scale=float(tempo.scale()),.shake=fine ? .35f : .001f,.street=cities && near==cities->body() && altitude<600 ? (views.empty() || std::size_t(near)>=views.size() || views[std::size_t(near)].frame.sun.y>-.03f ? cities->light().metered() : -1) : 0});
         if (moved) prisma.resetMotionHistory();
         std::tie(w,h)=prisma.renderSizeForOutput(outW,outH); Dot::part=double(h)/std::max(allH,1);
         if (clouds) clouds->effort(tempo.effort());
