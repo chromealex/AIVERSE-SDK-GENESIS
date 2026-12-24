@@ -37,6 +37,9 @@ def main():
             speed = 2 * 3.14159265 * m["radiusKm"] / m["dayHours"]
             assert m["stage"] != "animals" and p["dawn"]["tallM"] > 1000 and m["razors"]["tallM"] > 100 and not here and f"'Рассвет', {p['dawn']['tallM']}," in text, p["id"]
             assert 650 < speed < 700 and abs(speed * .1736 - 120) < 1 and "почти 700 километров в час, на 80-й широте 120" in text and f"за {m['dayHours']} часа" in text and "Стену огня придумали мы" in text, speed
+            shelter = p["refuge"]        # the gate stands in the middle of the level ground the numbers of the planet lay for it
+            assert (shelter["lat"], shelter["lon"]) == (m["razors"]["lat"], m["razors"]["lon"]) and m["razors"]["flatM"] > 60 and "'Убежище', 21," in text and "'Внутри', 92," in text, p["id"]
+            assert all((ALIEN / f"pictures/{f}.webp").stat().st_size < 120000 for f in ("refuge", "hall"))
             assert (ALIEN / "pictures/dawn.webp").stat().st_size < 120000 and (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000
             continue
         # Water stays liquid under this air, and the model itself allows animals there.

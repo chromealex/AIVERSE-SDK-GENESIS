@@ -47,7 +47,9 @@ const LIFE = {
     ['ridger', 'Гребнеход', 110, 'Голова лопатой раздвигает песок, ласты гребут, а ряд парусов режет дюны. Дважды за круг он выныривает, и песок сыплется с его спины.']],
     tale: ['Почти три четверти Зыби лежат под одним морем песка, из которого торчат острова скал. Гребнеход ходит под дюнами кругами в километр с лишним со скоростью 54 километра в час: сначала над песком бежит вал, потом из него поднимается спина.', 'Тяжесть здесь почти втрое меньше земной, и великану длиной 110 метров легче подняться над песком. Но в природе такого зверя быть не может: сухой песок слишком плотный, чтобы в нём плыть, а еды в пустыне не хватило бы. Его придумали мы.'] },
   'life-orthros': { name: 'Ортрос', line: 'Планета чёрных хребтов, где рассвет приходит стеной огня', sight: true, beasts: [
-    ['dawn', 'Рассвет', 3200, 'Впереди солнца идёт стена пепла и огня. Она появится на горизонте сама и накроет это место. Время до неё показано ниже.']],
+    ['dawn', 'Рассвет', 3200, 'Впереди солнца идёт стена пепла и огня. Она появится на горизонте сама и накроет это место. Время до неё показано ниже.'],
+    ['refuge', 'Убежище', 21, 'Ворота в лавовую трубу. Часы над ними идут по времени планеты и показывают, сколько осталось до рассвета. За десять минут до него загорается тревога, и ворота закрываются.'],
+    ['hall', 'Внутри', 92, 'Зал под застывшей лавой. Здесь пережидают огонь: койки, вода, воздух и такие же часы в глубине.']],
     tale: ['Солнце здесь вчетверо шире нашего и греет в восемь раз сильнее. За ночь камень остывает, а с первым светом раскаляется: на экваторе пепельный грунт за сутки проходит путь от −50 до +380 градусов.', 'Рассвет обходит планету за 52 часа и никогда не останавливается. На экваторе он движется со скоростью почти 700 километров в час, на 80-й широте 120. Уйти от него пешком можно только у самого полюса, поэтому здесь прячутся под землёй.', 'Стену огня придумали мы: в природе такой нет. Но рассвет, который обходит планету, есть и на Меркурии, а пыльные стены высотой до двух с половиной километров бывают на Земле.'] } };
 /// A kind made by the generator has a colon in its name, a picture has none.
 const shot = f => `alien/pictures/${f.replace(/:/g, '-')}.webp${V}`;
@@ -61,7 +63,7 @@ window.GenesisAlien = async o => {
   const got = await fetch('alien/systems.json' + V); if (!got.ok) throw new Error('alien/systems.json: ' + got.status); const { systems } = await got.json();
   const place = ([lat, lon, distance, tilt]) => ({ lat, lon, distance, tilt }), homes = await fetch('alien/places.json' + V).then(r => r.json()).catch(() => ({})); for (const f in homes) homes[f] = homes[f].map(place);
   /// The giant in the sand has no herd to look for: its rings stand in the numbers of its planet, and the scene says from which side it comes out next.
-  for (const p of systems.flatMap(q => q.planets)) if (p.ridger) homes.ridger = p.ridger.places.map(([lat, lon]) => place([lat, lon, 440, 81])); else if (p.dawn) homes.dawn = [];
+  for (const p of systems.flatMap(q => q.planets)) if (p.ridger) homes.ridger = p.ridger.places.map(([lat, lon]) => place([lat, lon, 440, 81])); else if (p.dawn) homes.dawn = homes.refuge = homes.hall = [];
   if (!window.GenesisGas) await window.GENESIS_LOAD('world/gas.js', 'GenesisGas').catch(e => console.warn(e));      // paints the gas planets of the list as the scene does
   const worlds = [], star = window.GenesisStar;
   systems.forEach((q, n) => {
@@ -121,6 +123,12 @@ window.GenesisAlien = async o => {
     const p = mine.spots.querySelector('p'); let lon = 0, q = null; for (let i = 0; i < 4; i++) { q = dawnAt({ lat: DAWN.lat, lon }); if (!q) break; lon += (q.seconds - DAWN.soon) / (mine.world.dayHours * 3600) * 360; } if (p) p.textContent = T(d[3]);
     lon = ((lon + 540) % 360 + 360) % 360 - 180; if (!q) return false; last = { file: d[0], mine, to: { lat: DAWN.lat, lon } }; mine.view.go({ lat: DAWN.lat, lon, heading: DAWN.heading, distance: DAWN.distance, tilt: DAWN.tilt }); return true;
   }
+  /// Where one hides from it (examples/world/Refuge.h): before the gate, or in the hall behind it, on whose axis the camera looks in. The clock stays as it is here too.
+  function shelter(mine, d) {
+    const q = systems.flatMap(k => k.planets).find(k => k.id === mine.world.id).refuge, p = mine.spots.querySelector('p'), inside = d[0] === 'hall', R = Math.PI / 180, on = inside ? 14 : 0, m = mine.world.radiusKm * 1000 * R; if (p) p.textContent = T(d[3]);
+    const to = { lat: q.lat + on * Math.cos(q.turn * R) / m, lon: q.lon + on * Math.sin(q.turn * R) / m / Math.cos(q.lat * R) }; last = { file: d[0], mine, to };
+    mine.view.go({ ...to, heading: q.turn - (inside ? 0 : 15), distance: inside ? 26 : innerWidth < innerHeight ? 80 : 52, tilt: inside ? 84 : 86 }); return true;
+  }
   /// How long until it is over the place under the eye, on the planet's own clock.
   function countdown() {
     let e = document.getElementById('dawn'); const s = at && LIFE[at.world.id] && LIFE[at.world.id].sight && at.view.state(), q = s && isFinite(s.lat) ? dawnAt(s) : null;
@@ -131,7 +139,7 @@ window.GenesisAlien = async o => {
   async function visit(file, there) {
     mark(file); const mine = at, me = ++run, d = mine && mine.world.living && folk(mine.world).find(b => b[0] === file); if (!d) { late = file; return false; }      // asked for on the way there: it waits for the landing
     if (file === 'ridger') return rise(mine, d);
-    if (file === 'dawn') return dawn(mine, d);
+    if (file === 'dawn') return dawn(mine, d); if (file === 'refuge' || file === 'hall') return shelter(mine, d);
     const view = mine.view, p = mine.spots.querySelector('p'), s = view.state(), list = homes[file] && homes[file].length ? homes[file] : folk(mine.world).flatMap(b => homes[b[0]] || []);      // nobody has written down where: down to the ground where others live, and the search leads on from there
     if (p) p.textContent = T(d[3]);
     const to = there || (last && last.file === file && last.mine === mine ? list[(list.indexOf(last.to) + 1) % list.length] : list.reduce((a, q) => !a || apart(s, q) < apart(s, a) ? q : a, null));
@@ -147,7 +155,7 @@ window.GenesisAlien = async o => {
 
   // ---- beside the planet: portraits of those who live there, drawn from the very models of the scene by the engine of the cards (docs/stage.md)
   const size = m => T('{x} м', { x: T.num(m, m < 10 && m % 1 ? 1 : 0) });
-  const faces = { ridger: shot('ridger'), dawn: shot('dawn') }, card = w => w.living && LIFE[w.id] ? `<h2>${esc(T(LIFE[w.id].sight ? 'Что здесь увидеть' : 'Кто здесь живёт'))}</h2><div class="dwellers">${folk(w).map(([f, n, m]) => `<button type="button" data-beast="${f}" aria-pressed="false"><span data-face="${f}">${faces[f] ? `<img src="${faces[f]}" alt="">` : ''}</span><b>${esc(T(n))}</b><i>${esc(size(m))}</i></button>`).join('')}</div>` : '';
+  const faces = { ridger: shot('ridger'), dawn: shot('dawn'), refuge: shot('refuge'), hall: shot('hall') }, card = w => w.living && LIFE[w.id] ? `<h2>${esc(T(LIFE[w.id].sight ? 'Что здесь увидеть' : 'Кто здесь живёт'))}</h2><div class="dwellers">${folk(w).map(([f, n, m]) => `<button type="button" data-beast="${f}" aria-pressed="false"><span data-face="${f}">${faces[f] ? `<img src="${faces[f]}" alt="">` : ''}</span><b>${esc(T(n))}</b><i>${esc(size(m))}</i></button>`).join('')}</div>` : '';
   const face = (f, src) => { faces[f] = src; for (const e of document.querySelectorAll(`[data-face="${f}"]`)) if (!e.firstChild) { const i = new Image(); i.alt = ''; i.src = src; e.append(i); } };
   const unzip = b => { const u = new Uint8Array(b); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };
   /// The model as the cards read it: the near body alone, its three pictures put back into the file.

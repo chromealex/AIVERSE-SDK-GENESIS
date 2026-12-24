@@ -23,6 +23,7 @@ public:
 
     planet::DawnFront front;
     float3 ash{.46f,.37f,.31f};                     // share of light a flake gives back
+    bool hidden=false;                              // the eye is where none of it comes in
     double fire=1;                                  // of its folds, 0: none
     /// Which body has such dawns; tall: metres.
     void set(int body, double tall) { body_=body; front.tall=tall; }
@@ -30,7 +31,7 @@ public:
     const std::string& error() const { return error_; }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
-        drawn_=false; if (f.body!=body_ || !(front.tall>0)) return;
+        drawn_=false; if (f.body!=body_ || !(front.tall>0) || hidden) return;
         const CloudAir* air=hooks_.air ? hooks_.air(body_) : nullptr; const Vec sun=planet::normalize(f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z));
         if (!air || broken_ || !seen(f,sun)) { still_=false; return; }
         if (!built_) {

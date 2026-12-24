@@ -13,7 +13,8 @@ AIR = {"pressurePa": 30000, "oxygenPpm": 600000, "carbonDioxidePpm": 2000, "ocea
 LIGHT = STAR["light"] / AU ** 2                                 # against the Earth's
 GROUND = {"soil": [.085, .062, .046], "rock": [.042, .036, .033], "sand": [.120, .098, .082]}
 HAZE = {"miePermille": 2300, "mieHeightM": 2400, "hazeMicroPerM": 190, "dustPermille": 700, "mieTint": [1000, 640, 340]}
-RIDGES = {"tallM": 640}                                         # examples/planet/Razors.h
+REFUGE = {"lat": 80.28, "lon": -102.0, "turn": 90}               # examples/world/Refuge.h: a pass between ridges; one goes in with the back to the west, so the wall comes over the dome
+RIDGES = {"tallM": 640, "lat": REFUGE["lat"], "lon": REFUGE["lon"], "flatM": 110, "wideM": 260}         # examples/planet/Razors.h, and the level ground of the refuge
 DAWN = {"tallM": 3200}                                          # examples/planet/DawnFront.h
 
 
@@ -24,7 +25,7 @@ def settle(n, o):
     n["make"]["cloud"] = 0
     n["ground"].update(GROUND)
     n["air"].update(HAZE)
-    o["bright"], o["dawn"] = .11, DAWN
+    o["bright"], o["dawn"], o["refuge"] = .11, DAWN, REFUGE
 
 
 def ground(inertia, latitude=0., back=0., days=8, steps=600, layers=48):

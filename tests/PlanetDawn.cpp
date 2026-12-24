@@ -1,6 +1,8 @@
-// Orthros (examples/planet/DawnFront.h, Razors.h): its wall of dawn walks with the star, and its ridges have no step on which a mesh would stand in teeth.
+// Orthros (examples/planet/DawnFront.h, Razors.h, examples/world/RefugeForm.h): its wall of dawn walks with the star, its ridges have no step on which a mesh
+// would stand in teeth, and its refuge is shut before the wall is there.
 #include "../examples/planet/DawnFront.h"
 #include "../examples/planet/Razors.h"
+#include "../examples/world/RefugeForm.h"
 #include <cstdio>
 
 using namespace genesis::planet;
@@ -43,5 +45,12 @@ int main() {
     check(steepest<.05,"no step: metres over a millimetre",steepest); check(highest>400 && highest<1500,"the highest ridge, m",highest); check(lowest>-200,"the lowest place, m",lowest);
     // A coarse mesh sees the same land, blunter: nothing stands on single points.
     double off=0; for (int i=0;i<4000;++i) { const Vec d=direction(-80+i*.04,i*7.3); off=std::max(off,std::fabs(ridges.height(d,40)-ridges.height(d,20))); } check(off<140,"what one finer level moves, m",off);
+    // The refuge: whole forms, a gate that is shut before the wall is there and by day, a hall one can stand in behind rock.
+    namespace refuge=genesis::world::refuge; using P=genesis::world::camp::V; long wild=0, points=0;
+    for (const auto& m:{refuge::rock(),refuge::works(),refuge::leaf(1),refuge::leaf(-1)}) { for (const auto& p:m.points) { ++points; if (!(std::fabs(p.x)+std::fabs(p.y)+std::fabs(p.z)<300)) ++wild; } for (const auto n:m.index) if (n>=m.points.size()) ++wild; }
+    check(points>60000 && !wild,"points of the refuge out of place",double(wild));
+    double most=0; for (double t=0;t<3600;t+=1) most=std::max(most,std::fabs(refuge::open(t+1,false)-refuge::open(t,false)));
+    check(refuge::open(3600,false)==1 && refuge::open(400,false)==0 && refuge::open(-50,false)==0 && refuge::open(1e9,true)==0,"gate open an hour before the wall",refuge::open(3600,false)); check(most<.1,"most the gate moves in a second",most);
+    const bool stands=!refuge::solid(P{0,40,2},0) && !refuge::solid(P{0,-20,2},0) && !refuge::solid(P{0,refuge::kGateY,2},1) && refuge::solid(P{0,refuge::kGateY,2},0) && refuge::solid(P{17,40,3},1); check(stands,"hall and gate stand where the camera feels them",stands);
     std::printf("%d waits, %d failed\n",waits,failed); return failed ? 1 : 0;
 }
