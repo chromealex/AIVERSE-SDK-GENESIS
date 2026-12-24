@@ -370,6 +370,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
     // layer goes up with the land, kOver above it, slowly while one travels; from orbit nothing of it is seen and it lies as given.
     static constexpr double kOver=800;
     void raise(Planet& p, const Frame& f) const {
+        if (p.sky.sand) return;                          // a storm of sand stands on the ground, wherever that is
         const double high=planet::length(f.eye)-p.sky.radius; p.liftAge+=f.dt;
         if (land && high<1.5e5) {
             if (p.liftAge>.5) { p.liftAge=0; p.liftTo=std::max(0.,land(f)+kOver-p.low); }

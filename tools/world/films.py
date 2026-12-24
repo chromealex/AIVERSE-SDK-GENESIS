@@ -49,7 +49,7 @@ MOONS = [
 # From the film come the name, the lack of water and the two moons; the numbers are ours. sandSea: share of the planet under sand. storms: share of its sky under them.
 CANOPUS = {"star": {"id": "film-canopus", "name": "Canopus", "kelvin": 7650, "radiusSun": 73.2, "massSun": 9.8}, "ra": 95.988, "dec": -52.696, "pc": 94.8}
 ARRAKIS = {"id": "film-arrakis", "name": "Arrakis", "mass": .75, "radius": .92, "light": 1.25, "ageGyr": 2, "e": .01, "phase": 2.6, "day": 22, "tilt": 3, "color": "#c39a63", "bright": .3, "seed": 1965,
-           "sandSea": .76, "storms": .05, "caps": 25, "craters": .15, "soil": [.265, .155, .088], "rock": [.172, .100, .060], "sand": [.54, .375, .205],
+           "vistas": "buttes,canyon,hoodoos", "sandSea": .76, "storms": .05, "caps": 25, "craters": .15, "soil": [.265, .155, .088], "rock": [.172, .100, .060], "sand": [.54, .375, .205],
            "air": {"pressurePa": 95000, "oxygenPpm": 205000, "carbonDioxidePpm": 400, "oceanPermille": 2}}
 ARRAKIS_MOONS = [
     {"id": "film-arrakis-moon-1", "name": "Moon 1", "radiusKm": 900, "km": 190000, "phase": 1.4, "color": [.30, .27, .23], "soil": [.30, .27, .23], "rock": [.24, .215, .185], "sand": [.34, .31, .27]},
@@ -74,6 +74,7 @@ def arrakis(numbers):
     n["name"], n["locked"], n["dayHours"], n["tiltDeg"], n["seed"], n["craters"] = q["name"], False, q["day"], q["tilt"], q["seed"], q["craters"]
     n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
     n["ground"].update({k: q[k] for k in ("soil", "sand", "rock")})
+    n["vistas"] = q["vistas"]
     m = n["make"]
     m["env"][6], m["env"][10:13] = q["caps"], [q["tilt"] * 10, q["day"], round(au * 1000)]
     m["sandSea"], m["storms"] = q["sandSea"], q["storms"]
