@@ -23,6 +23,7 @@ struct WoodKind {
     int open=0;                         // 1: only where trees are few, -1: only where they are many
     bool bush=false;
     bool mild=false;                    // of a temperate wood: where the year is hot it stands in closed woods only, never among the thorns of a savanna
+    double rocks=-1;                    // the share on rocks that float (Isles.h); below 0: as on the ground
 };
 
 /// The trees of a planet, from `plants.canopy` of globe.json.
@@ -30,11 +31,12 @@ struct Wood {
     double heightM=20, crownM=10;       // a grown tree; crown is a diameter and the mean distance between trunks
     std::vector<WoodKind> kinds{{}};    // the first is the planet's main tree
     int seed=0;
+    bool closed=false;                  // a jungle: it leaves few meadows in the unique places (Vistas.h)
     double glade=0;                     // metres: every place where a herd or a grove may stand (Spot.h) is left open that far
 
     /// agoMa: the Earth so many million years ago, see bygone(). The Earth has trees of its own by climate; elsewhere Flora.h chooses them by the numbers of the planet.
     static Wood of(double heightM, double crownM, std::string_view habit, std::string_view leaf, bool earth=false, double agoMa=0, const Realm& realm={}) {
-        Wood w; w.heightM=heightM; w.crownM=std::clamp(crownM,2.0,20.0);
+        Wood w; w.closed=realm.flora=="woven"; w.heightM=heightM; w.crownM=std::clamp(crownM,2.0,20.0);
         if (!earth && agoMa<=0) if (auto own=flora<WoodKind>(heightM,habit,leaf,realm);!own.empty()) { w.kinds=std::move(own); return w; }
         const WoodKind shrub{.model="shrub",.share=.14,.tall=.20,.wide=.5,.tint=1.05,.bush=true};
         if (agoMa>0) w.kinds=bygone(agoMa);

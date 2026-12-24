@@ -54,7 +54,7 @@ struct Clime {
 };
 
 /// What somebody chose for a place; Real: what the clouds and the climate give.
-enum class Wish { Real=0, Clear, Cloudy, Fall, Storm, Fog, Dust, Hurricane, Tornado };
+enum class Wish { Real=0, Clear, Cloudy, Fall, Storm, Fog, Dust, Hurricane, Tornado, Broken };      // Broken: thick low clouds with openings and no rain; asked for by the page for a place, not on its list
 
 /// The weather where the eye is, shares 0..1 unless a unit is told.
 struct Weather {
@@ -127,7 +127,7 @@ struct WeatherRules {
         else {
             // A chosen rain waits for its cloud as well, but does not depend on how the noise tore it.
             const double own=amount<-1 ? 0 : pour(amount,top), sure=amount<-1 ? 0 : ramp(.1,.6,amount);
-            w.fall=wish==Wish::Clear || wish==Wish::Fog || wish==Wish::Dust || wish==Wish::Cloudy ? 0 : wish==Wish::Fall ? std::max(.42*sure,std::min(own,.6)) : wish==Wish::Storm ? std::max(.85*sure,own) : wish==Wish::Tornado ? .10*sure : own;
+            w.fall=wish==Wish::Clear || wish==Wish::Fog || wish==Wish::Dust || wish==Wish::Cloudy || wish==Wish::Broken ? 0 : wish==Wish::Fall ? std::max(.42*sure,std::min(own,.6)) : wish==Wish::Storm ? std::max(.85*sure,own) : wish==Wish::Tornado ? .10*sure : own;
             w.snow=flakes(groundC);
             // Thunder needs towers of ice over warm ground.
             w.storm=wish==Wish::Storm || wish==Wish::Tornado ? sure*(1-w.snow*.7) : wish==Wish::Hurricane ? .5*own : wish==Wish::Real ? own*ramp(.62,.9,top)*ramp(8,20,groundC) : 0;
