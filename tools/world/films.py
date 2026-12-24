@@ -149,7 +149,7 @@ CANOPUS = {"star": {"id": "film-canopus", "name": "Canopus", "kelvin": 7650, "ra
 ARRAKIS = {"id": "film-arrakis", "name": "Arrakis", "mass": .75, "radius": .92, "light": 1.25, "ageGyr": 2, "e": .01, "phase": 2.6, "day": 22, "tilt": 3, "color": "#c39a63", "bright": .3, "seed": 1965,
            "vistas": "buttes,canyon,hoodoos", "sandSea": .76, "storms": .05, "caps": 25, "craters": .15, "soil": [.265, .155, .088], "rock": [.172, .100, .060], "sand": [.54, .375, .205],
            # Rings of open sand without a rock, where the sandworm lives (examples/planet/SandWorm.h, planet_sandworm looks at the ground there); the button leads to the first.
-           "sandworm": {"places": [[5.041, -121.935], [-22.808, -18.754], [-13.906, 151.558], [-17.082, -116.719], [-8.154, -41.075], [10.046, -86.711], [31.118, 105.685], [18.351, 50.681], [-7.382, -51.309], [-1.111, 40.933]]},
+           "sandworm": {"places": [[5.041, -121.935], [-22.808, -18.754], [-21.412, 153.462], [-17.082, -116.719], [-12.64, -48.917], [10.046, -86.711], [16.579, 62.104], [18.351, 50.681], [32.041, -15.822], [2.687, -10.75]]},
            "air": {"pressurePa": 95000, "oxygenPpm": 205000, "carbonDioxidePpm": 400, "oceanPermille": 2}}
 ARRAKIS_MOONS = [
     {"id": "film-arrakis-moon-1", "name": "Moon 1", "radiusKm": 900, "km": 190000, "phase": 1.4, "color": [.30, .27, .23], "soil": [.30, .27, .23], "rock": [.24, .215, .185], "sand": [.34, .31, .27]},
