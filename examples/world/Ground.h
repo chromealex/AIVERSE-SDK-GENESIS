@@ -658,6 +658,7 @@ public:
     gfx::PipelineDesc landDesc;
     gfx::PipelineHandle landPipe, waterPipe, castPipe, sheetPipe, plainPipe, darkPipe;
     gfx::BufferHandle ib, rough; gfx::TextureHandle blank, mud; std::uint32_t indices=0, roughs=0;      // rough: every second knot of the drawn mesh
+    double low_=0;              // how far from the middle of the body the eye is while it is under the level of the sea, else 0
     double now=0, pixel_=2*.3203/1440;      // the angle of a pixel choose() heard last
     bool calm_=false;               // nothing was missing in the last picture
     double swept=0; std::vector<std::pair<double,Key>> idle_;      // trim(): when it last went through the tiles; those out of the picture
@@ -958,6 +959,8 @@ void main() {
                 const auto &a=n.knots[std::size_t(i)]; auto& b=full->knots[std::size_t(i)]; const Vec p=n.centre+Vec{a.at[0],a.at[1],a.at[2]}, q=full->centre+Vec{b.at[0],b.at[1],b.at[2]};
                 b.was=float(planet::length(p)+a.morph*turned(p,eye_,n.end)+a.was*double(n.fade)+n.raised-planet::length(q)-b.morph*turned(q,eye_,n.end));
             }
+            bool fell=false; for (int i=0;i<(kMesh+1)*(kMesh+1) && !fell;++i) { const auto& b=full->knots[std::size_t(i)]; const double at=planet::length(full->centre+Vec{b.at[0],b.at[1],b.at[2]}); fell=falls(at+b.was,at); }
+            if (fell) for (int i=0;i<(kMesh+1)*(kMesh+1);++i) full->knots[std::size_t(i)].was=0;
             hem(*full); full->fade=1; full->born=then_; born_=now;
         }
         graves_.push_back(std::move(n)); n=std::move(*full); ++epoch;
@@ -965,6 +968,9 @@ void main() {
     /// Seconds in which two thirds of the way are gone, and all of it. The way that is left shrinks by the same share at any moment: neighbours that came one
     /// after another keep together, for the later one starts where the earlier one is. By any other law a step stands between them on the way.
     static constexpr double kTurn=.22, kTurned=1.5;
+    /// A diver who is there before the bed is has the first, coarse one over the head, a hundred metres off in a deep hole. The true one is
+    /// simply there then: on its way down it would sweep through the eye. Distances from the middle of the body; under the level of the sea only.
+    bool falls(double from, double to) const { return from>low_ && to<low_ && from-to>10; }
     double young(const Node& n) const { const double t=now-n.born; return t>=kTurned ? 0 : t<=0 ? 1 : std::exp(-t/kTurn); }
     /// How far a knot has turned into the parent's mesh: as in the vertex shader.
     static double turned(Vec at, Vec eye, double end) { const double e=std::clamp((planet::length(at-eye)-end*.72)/(end*.25),0.0,1.0); return e*e*(3-2*e); }
@@ -986,7 +992,7 @@ void main() {
     void arrive(Node& n, const Key& k, Vec eye, double R, double pixel, std::uint32_t before) {
         const auto stood=[&](const Node& w) { return !w.ready ? 0 : w.shown==before ? w.parts : w.shown==picture_ ? w.had : 0; };
         std::array<const Node*,kFinest+1> over{}; for (int l=0;l<=k.level;++l) { const int d=k.level-l; const auto i=nodes.find({k.body,k.face,l,k.x>>d,k.y>>d}); if (i!=nodes.end() && stood(i->second)) over[std::size_t(l)]=&i->second; }
-        constexpr int S=kMesh+1; float was[S*S]; bool known[S*S]; int many=0; double most=0; const Node* last=nullptr; bool strange=false;
+        constexpr int S=kMesh+1; float was[S*S]; bool known[S*S]; int many=0; double most=0; const Node* last=nullptr; bool strange=false, fell=false;
         for (int j=0;j<S;++j) for (int i=0;i<S;++i) {
             const auto c=std::size_t(j*S+i); const auto& t=n.knots[c]; const Vec at=n.centre+Vec{t.at[0],t.at[1],t.at[2]}; const double tall=planet::length(at); const Vec dir=at*(1/tall);
             const double q=std::ldexp(1.0,k.level); double a=0, b=0, h=0; known[c]=false; was[c]=0;
@@ -1000,9 +1006,11 @@ void main() {
             // Nothing was drawn here, it has just come into sight: at the edge it goes with the tile beside it.
             if (!known[c] && (i%kMesh==0 || j%kMesh==0)) { strange=true; look(i==0 ? -in : i==kMesh ? 1+in : x,j==0 ? -in : j==kMesh ? 1+in : y); }
             if (!known[c]) continue;
+            fell|=falls(R+h,tall);
             was[c]=float(h+R-tall-t.morph*turned(at,eye,n.end)-n.raised); ++many; most=std::max(most,std::fabs(double(was[c]))/std::max(planet::length(at-eye),1.));
         }
         if (!many) return;
+        if (fell) { if (n.moved) { for (int c=0;c<S*S;++c) n.knots[std::size_t(c)].was=0; hem(n); } return; }
         if (most<pixel*.25 && !n.moved) return;
         // The rest goes with the nearest knots that know, less and less: at its other edges there may be tiles that have just come into sight as well.
         for (int turn=0;turn<2*S && many<S*S;++turn) {
@@ -1165,6 +1173,17 @@ public:
         Hit up; if (cast(body,dir*from,dir,top,up)) { hit=up; out=from+up.way; return true; }
         return in(top);
     }
+    /// The ground drawn there is the measured one and as fine as an eye at `height` over the radius needs to know where it is; not a first, coarse guess.
+    bool settled(int body, Vec dir, double radius, double height) const {
+        const auto last=pictures_.find(body); if (last==pictures_.end()) return false; if (folds(body)) return true;
+        double a, b; const int face=planet::faceOf(dir,a,b); a=(a+1)/2; b=(b+1)/2;
+        for (int l=0;l<=kFinest;++l) {
+            const double k=std::ldexp(1.0,l), x=std::clamp(std::floor(a*k),0.0,k-1), y=std::clamp(std::floor(b*k),0.0,k-1); const auto i=nodes.find({body,face,l,int(x),int(y)}); if (i==nodes.end()) return false;
+            const Node& n=i->second; const double u=std::clamp(a*k-x,0.0,1.0), v=std::clamp(b*k-y,0.0,1.0); if (!n.ready || n.shown!=last->second.first || !(n.parts>>((u>=.5)+2*(v>=.5))&1)) continue;
+            double h=0; return !n.draft && through(n,u,v,dir,last->second.second,radius,h) && n.tile.side(radius)/kMesh<=std::max(8.,std::fabs(height-h)*.05);
+        }
+        return false;
+    }
 private:
     /// No point of the body lies farther from its middle.
     double wide(int body) const { double o=0; for (int f=0;f<6;++f) if (const auto i=nodes.find({body,f,0,0,0}); i!=nodes.end() && i->second.ready) o=std::max(o,planet::length(i->second.centre)+i->second.reach*1.1); return o; }
@@ -1246,7 +1265,7 @@ public:
         const std::uint32_t picture=ahead_ ? 0 : ++picture_, before=picture && pictures_.count(f.body) ? pictures_[f.body].first : ~0u; before_=before; if (picture) { auto& p=pictures_[f.body]; eye_=p.second; p={picture,f.eye}; auto& t=times_[f.body]; then_=t; t=now; }
         for (const Key& k:came_) embrace(k); came_.clear();
         const bool fold=steep_=folds(f.body);
-        const double R=f.radius, eye=planet::length(f.eye);
+        const double R=f.radius, eye=planet::length(f.eye); low_=eye<R && !fold ? eye : 0;
         // The ground straight under the eye counts as seen even when the eye looks ahead: a walker stands at its height. Out of the picture it stayed
         // a draft, metres lower than the whole ground around it, and he stood with his eyes under that ground and looked through it. One tile a level.
         double footA, footB; const int footFace=planet::faceOf(f.eye*(1/eye),footA,footB); footA=(footA+1)/2; footB=(footB+1)/2;
