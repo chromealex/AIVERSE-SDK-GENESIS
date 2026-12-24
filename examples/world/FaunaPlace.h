@@ -19,11 +19,13 @@ struct Site {
 };
 static_assert(sizeof(Site)==28);
 
-/// Answers for the layer "fauna". A tile of faunaLevel() gives its own site; a larger one up to 256 of those in it, roughly.
+/// Between the herds stand smaller groups, one in each of sixteen squares of a tile.
+inline constexpr int kFewer=2;
+/// Answers for the layer "fauna". A tile of faunaLevel(), or of a small group, gives its own site; a larger one up to 256 of those in it, roughly.
 inline void growFauna(const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) {
     using planet::Vec;
-    const double R=s.radius(), sea=s.sea(); const int level=faunaLevel(R), down=level-t.level;
-    if (down<0) return;
+    const double R=s.radius(), sea=s.sea(); const int own=faunaLevel(R), level=std::max(own,t.level), down=level-t.level;
+    if (t.level>own+kFewer) return;
     const bool one=down==0; const std::int64_t side=std::int64_t(1)<<down, all=side*side; const int many=int(std::min<std::int64_t>(all,256));
     out.reserve(std::size_t(many)*sizeof(Site));
     for (int i=0;i<many;++i) {
