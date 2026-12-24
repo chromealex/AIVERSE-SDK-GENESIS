@@ -154,7 +154,7 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
     Grove out; out.middle=tile.at(.5,.5)*(R+high[std::size_t((n/2+1)*row+n/2+1)]);
     for (const auto& t:w.alone) {
         double a, b; if (faceOf(t.at,a,b)!=tile.face) continue; const double s=std::ldexp(1.0,tile.level), u=(a+1)/2*s-tile.x, v=(b+1)/2*s-tile.y; if (u<0 || u>=1 || v<0 || v>=1) continue;
-        const Vec foot=t.at*(R+ground.height(t.at,std::max(side/n/8,.05)))-out.middle; out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),.372f,float(t.wide/10),float(t.kind),float(10+t.high),0});      // its size in metres, as a tree of a town has it (Forest.h, kStreet)
+        const Vec foot=t.at*(R+ground.height(t.at,std::max(side/n/8,.05)))-out.middle; out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),.41157f,float(t.wide/10),float(t.kind),float(10+t.high),0});      // its size in metres, as a tree of a town has it (Forest.h, kStreet)
     }
     if (std::none_of(cover.begin(),cover.end(),[](const Cover& c) { return c.trees>0; })) return out;
     const auto at=[&](double u, double v, auto&& get) {

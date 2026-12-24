@@ -41,7 +41,7 @@ inline const std::array<ArborSpecies,2>& genesisSpecies() {
         // go far, a crown of many separate domes with sky between them. Leaves of an oak in their true size, on cards that show a bough each.
         f.heightCm=2550; f.crownRadiusCm=1480; f.trunkRadiusCm=125; f.crownBasePermille=150; f.bolePermille=190; f.masses=34; f.massPermille=235; f.lights=15000; f.hollowPermille=330;
         f.limbs=7; f.limbLengthPermille=400; f.limbRisePermille=420; f.stepCm=36; f.wanderPermille=230; f.droopPermille=30; f.leanPermille=30; f.twigs=2; f.twigCm=40; f.twigRisePermille=260;
-        out[1]={"elder","oak","oak_bark",f,560,{1,1,1},11,2000};
+        out[1]={"elder","oak","oak_bark",f,370,{1,1,1},14,3300};
         return out;
     }();
     return all;
@@ -56,7 +56,7 @@ inline const ArborSpecies* genesisFind(std::string_view name) {
 inline GrownTierSettings genesisTier(const ArborSpecies& s, TreeLOD level, float cardCm) {
     auto tier=speciesTier(s,level,cardCm); if (s.name=="baobab") { tier.sides*=2; tier.sprigs=tier.sprigs*82/100; }
     if (s.name=="elder") {      // it stands alone, so it may cost what a grove does
-        const bool high=level==TreeLOD::High, medium=level==TreeLOD::Medium; tier.sprigs=high ? 12600 : medium ? 5200 : 900; tier.sides=high ? 18 : medium ? 12 : 6; tier.stride=high ? 2 : medium ? 3 : 6; tier.thinnestCm=high ? 5.f : medium ? 3.4f : 9; tier.thinnestShare=1;
+        const bool high=level==TreeLOD::High, medium=level==TreeLOD::Medium; tier.sprigs=high ? 12900 : medium ? 8800 : 1500; tier.grow=high ? .52f : medium ? .62f : .9f; tier.sides=high ? 18 : medium ? 12 : 6; tier.stride=high ? 2 : medium ? 3 : 6; tier.thinnestCm=high ? 5.f : medium ? 3.4f : 9; tier.thinnestShare=1;
     }
     const auto shape=otherworld::shapeOf(s.form); if (s.name=="redwood" || shape==otherworld::Cloud || shape==otherworld::Woven) tier.sides=tier.sides*3/2;
     if (shape==otherworld::Column) { tier.sides*=2; tier.thinnestCm=1; tier.stride=std::max(1u,tier.stride*2/3); } return tier;
