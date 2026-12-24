@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: [moss](docs/macro-materials.md#мох) is grown by the engine's own generator and stands as bodies, cushions, creeping mats and turf with capsules, instead of flat stars; on worlds whose meadow is a crust it lies in patches where water stays and the star looks in less (`Moss.h`, `MossBed.h`, `tools/world/moss.py`). No two kinds of ground meet along a smooth line any more: their border is torn down to a grain, and fallen leaves lie over it whole.
 - World viewer: clouds lie over the land, 800 m above its mean height, not over the level of the sea. On highlands such as Amboseli or Tibet the camera stood inside a cloud: grey haze with a straight edge at the horizon and dark ground.
 - World viewer: the light in the air under clouds no longer lies whole over trees and animals near by that stand against the sky.
 - Site, [alien life](docs/alien-systems.md): a press on a creature starts the flight at once, to a place known ahead (`alien/places.json`); before, a search of up to half a minute gave no sign. The places are marked on the ball, and beside the planet stand portraits of its creatures drawn on the page from their models. Bodies match their words: green fronds inside the glass pipes, seen from above and through the walls, silver on the whole back of the ring, drops on the fog net, a trunk that reaches the ground.
