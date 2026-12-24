@@ -1840,6 +1840,7 @@ GENESIS_LANG({
 "На холме Меса-Мота с 2007 года стоит памятник погибшим: стальная винтовая лестница Руди ван де Винта, которая обрывается в небе. Здесь его место отмечает простой знак, сам памятник выглядит иначе.":"Since 2007 a memorial to the dead has stood on the Mesa Mota hill: a steel spiral stair by Rudi van de Wint that breaks off in the sky. Here a plain sign marks its place; the memorial itself looks different.",
 "Знак на холме Меса-Мота":"Sign on Mesa Mota hill",
 "Глыбы посчитаны по измерениям":"Blocks computed from measurements",
+"Глыбы рассчитаны, их никто не измерял":"Blocks are calculated, nobody has measured them",
 "время идёт быстрее":"time runs faster",
 "Глыбы посчитаны, пыль усилена":"Blocks computed, dust made brighter",
 "Форум Помпей":"Forum of Pompeii",
