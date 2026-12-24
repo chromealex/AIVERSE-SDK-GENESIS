@@ -1032,7 +1032,6 @@ bool fallen(vec4 c,float bare){ if(bare<.01||c.b>.3) return false; vec2 q=floor(
 float grain(){ return fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))); }
 // w_eye.w: how wide the change between two models is, 1 on the way, 0 where the camera stands: then the half that has more takes all.
 // Between two shapes the dither blends only on the way: at rest it stands as a net of dots, so there everything takes one side.
-float blend(float n){ return mix(.5,n,min(w_eye.w,1.)); }
 void fade(float f){ if(f>=1.) return; float k=clamp((abs(f)-.5)/max(w_eye.w,.001)+.5,0.,1.), g=grain()*.998+.001; if(f>0.?g>=k:g<k) discard; }
 )";
     static constexpr const char* kModelCastFs=R"(

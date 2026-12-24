@@ -1,0 +1,51 @@
+{
+"asis": [],
+"no grains traced": [
+[
+"if(A.w>0.&&close>0.&&px<uMcG[i].x*1.25){",
+"if(false){"
+]
+],
+"one population": [
+[
+"(mixed?min(min(three,macroMost),MC_POPULATIONS):1)",
+"1"
+]
+],
+"no grain shadows": [
+[
+"uMcG[i].x*big>px*2.?T.x*macroShade:0.)",
+"0.)"
+]
+],
+"no morph layers": [
+[
+"for(int l=0;l<int(T.z);l++){ vec4 a=uMcL",
+"for(int l=0;l<0;l++){ vec4 a=uMcL"
+]
+],
+"no grit": [
+[
+"if(grit.x>0.){ vec3 r=macroGrit",
+"if(false){ vec3 r=macroGrit"
+]
+],
+"no grain albedo": [
+[
+"alb=macroGrainAlbedo(alb,hit,gx,gy,metric,uMcB[i],keys,vec4(uMcS[i].zw,T.x,0));",
+""
+]
+],
+"no roughness": [
+[
+"rough=macroRefineRoughness(rough,macroMicrofacetField(p,dx,dy,metric,keys).x);",
+""
+]
+],
+"no skin": [
+[
+"if(much>0.&&!bed&&!(",
+"if(false&&!("
+]
+]
+}
