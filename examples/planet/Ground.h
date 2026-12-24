@@ -631,7 +631,7 @@ private:
             if (!any(w>zero)) continue;
             const F p=fract(along[i]+(i==1 ? -bend : bend)+far-ahead), slip=clamp(most(F(face)*body,F(step*3/l))*root(most(tilt[i],F(.05))),F(.02),F(.45));
             o.seen+=w*profile(p,slip)*body;
-            o.lee+=w*most(smooth(unit-slip*F(1.4),unit-slip,p),unit-smooth(0,.10,p))*least(body*F(2),unit);
+            o.lee+=w*most(smooth(unit-slip*F(thin ? 3.6 : 1.4),unit-slip,p),unit-smooth(0,.10,p))*least(body*F(2),unit);
         }
         if (thin && any(star>zero)) {
             // Crests of two winds that wander on their own, with two like sides each; where they cross stands the top and arms run down from it.
