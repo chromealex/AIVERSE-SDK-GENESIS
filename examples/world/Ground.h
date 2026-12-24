@@ -144,6 +144,22 @@ void cragged(float bare,vec3 at,vec3 rise,float z,vec3 up,vec4 mean,vec3 lie,flo
     float most=max(dot(m,aTo.xyz)*2.5+0.12,0.0),over=dot(n,aTo.xyz)-most; if(over>0.0)n=normalize(n-aTo.xyz*over*foot);      // no crack of a wall that lies in its own shadow is lit
 }
 #endif
+    /// The woods of a night from high above, for a body whose plants give light: patches and threads down to what a pixel holds, bare ridges and glades dark between them. The light of its plants
+    /// is a six hundredth of their day (5 cd/m2 against 3000), which no picture with a day in it could show: here it is a fifth or so, and the page of such a world says that it is raised.
+    static constexpr const char* lifeHigh=R"(
+float lifeHash(ivec3 c) { uvec3 u=uvec3(c); uint h=u.x*0x85EBCA77u; h^=h>>15; h=(h^u.y)*0xC2B2AE3Du; h^=h>>13; h=(h^u.z)*0x27D4EB2Fu; h^=h>>16; return float(h>>8)/8388607.5-1.0; }
+float lifeNoise(vec3 p) { vec3 k=floor(p),f=p-k; f=f*f*(3.0-2.0*f); ivec3 i=ivec3(k);
+    return mix(mix(mix(lifeHash(i),lifeHash(i+ivec3(1,0,0)),f.x),mix(lifeHash(i+ivec3(0,1,0)),lifeHash(i+ivec3(1,1,0)),f.x),f.y),mix(mix(lifeHash(i+ivec3(0,0,1)),lifeHash(i+ivec3(1,0,1)),f.x),mix(lifeHash(i+ivec3(0,1,1)),lifeHash(i+ivec3(1,1,1)),f.x),f.y),f.z); }
+// 0 near the ground, 1 from 1500 km up.
+float lifeFar() { return smoothstep(10.6,14.2,log(max(length(aEye.xyz)-aSize.x,1.0))); }
+// at: metres from the middle of the body, in its axes; trees: share of the wood; px: metres a pixel.
+vec3 lifeWoods(vec3 at,float trees,float px,float mu) {
+    float dark=lifeDark(mu)*smoothstep(0.0,-0.32,mu),wood=smoothstep(0.12,0.85,trees); if(dark*wood<=0.0)return vec3(0.0);
+    float n=lifeNoise(at/9e5)*0.50,vein=0.0,bent=n*2.0;      // each size is bent by the one before it, or the patches would be round
+    for(int i=0;i<4;++i) { float l=i==0?2.6e5:i==1?8e4:i==2?2.4e4:7e3,seen=smoothstep(1.5,5.0,l/px); if(seen<=0.0)break; float k=lifeNoise(at/l+float(i)*7.3+vec3(bent,-bent,bent*0.6)*1.1); bent=k; n+=k*(i==0?0.42:0.34)*seen; vein=max(vein,smoothstep(0.16,0.0,abs(k))*seen*(i<2?0.7:0.5)); }
+    float rich=smoothstep(-0.38,1.05,n);
+    return lifeTone(0.14+0.44*rich)*wood*dark*(0.002+0.085*rich*rich+0.024*vein*(0.25+rich));
+}
 )";
     static constexpr const char* land=R"(
 uniform mediump sampler2D tex1;
@@ -360,7 +376,8 @@ void main() {
     if(snowMuch>0.3)c+=v_sun*shade*9.0*snowSpark(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,n,v,aTo.xyz,snowMuch,length(fwidth(v_pos))*g_offset.w*0.7);
 #endif
 #ifndef VOID
-    if(aLife.x>0.0)c+=lifeGround(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,kind.a*step(kind.g,0.02),form.z,form.z*max(max(smoothstep(g_far.x,g_far.y,length(v_pos)*g_offset.w),1.0-g_far.w)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,length(fwidth(v_pos))*g_offset.w)),patches()*2.0,length(fwidth(v_pos))*g_offset.w,dot(up,aTo.xyz))*(1.0-white);
+    if(aLife.x>0.0) { float far=lifeFar(),mu=dot(up,aTo.xyz); vec3 own=vec3(0.0); if(far<1.0)own=lifeGround(g_place.xyz+v_pos*g_offset.w*g_offset.w*turn,kind.a*step(kind.g,0.02),form.z,form.z*max(max(smoothstep(g_far.x,g_far.y,length(v_pos)*g_offset.w),1.0-g_far.w)*step(0.001,g_leaf.a),smoothstep(60.0,400.0,length(fwidth(v_pos))*g_offset.w)),patches()*2.0,length(fwidth(v_pos))*g_offset.w,dot(up,aTo.xyz))*(1.0-far);
+        if(far>0.0)own+=far*lifeWoods(normalize(v_up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz))*aSize.x,form.z,length(fwidth(v_pos))*g_offset.w,mu); c+=own*(1.0-white); }
 #endif
     if(g_misc.z>0.3)c+=base*v_sun*0.16*dot(base,vec3(0.3,0.59,0.11))*max(dot(up,aTo.xyz),0.0);     // no sky here: a shadow is lit by the ground around it
     // and in a trough by the other wall, which faces the star: so it comes from the side away from it
@@ -500,7 +517,8 @@ void main() {
 #endif
     float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
     vec3 c=base*(v_sun*mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,high)*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,high)*open);
-    if(aLife.x>0.0)c+=lifeDark(high)*(1.0-min(form.w>0.504?1.0:lake*2.0,1.0))*(lifeTone(0.38+0.8*patches)*cover*trees*(0.040+0.060*patches)+lifeTone(0.70+1.1*patches)*(0.5+patches)*max(grass*0.45,trees)*(1.0-cover)*0.050);      // lifeGround() of `land`
+    if(aLife.x>0.0) { float far=lifeFar(); c+=(1.0-far)*lifeDark(high)*(1.0-min(form.w>0.504?1.0:lake*2.0,1.0))*(lifeTone(0.38+0.8*patches)*cover*trees*(0.040+0.060*patches)+lifeTone(0.70+1.1*patches)*(0.5+patches)*max(grass*0.45,trees)*(1.0-cover)*0.050);      // lifeGround() of `land`
+        if(far>0.0)c+=far*lifeWoods(normalize(v_up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz))*aSize.x,trees,px,high)*(1.0-min(lake*2.0,1.0)); }
 #ifdef SUNS
     c+=base*(moreLight(v_pos,n,up,v,g_misc.z,0.1,1.0)+thrown(base,n,up,sun,v_sun)*open);
 #endif
@@ -693,7 +711,7 @@ public:
     };
 
     /// A phone's plain ground is the short one: no other is drawn from above two hundred kilometres, nor over land with air.
-    static std::string plain(bool lean) { return lean ? head()+words(kWet)+Forest::groundGlsl(4)+"#define LAND_FAR 1\n"+crag+landFar : head()+"#define WET 1\n"+Forest::groundGlsl(4)+mariaGlsl()+crag+land; }
+    static std::string plain(bool lean) { return lean ? head()+words(kWet)+Forest::groundGlsl(4)+"#define LAND_FAR 1\n"+crag+lifeHigh+landFar : head()+"#define WET 1\n"+Forest::groundGlsl(4)+mariaGlsl()+crag+lifeHigh+land; }
     bool init(gfx::Device& dev, bool lean=false) {
         lean_=lean; const auto v=vertex(), l=plain(lean), w=head()+water;
         const std::string cast=std::string(block)+kPlaceGlsl+"void main() { vec3 up,s=knot(up); gl_Position=g_clip*vec4(g_misc.w>0.5?place(s):s,1.0); }\n";
@@ -769,7 +787,7 @@ void main() {
     }
     void warmHigh(gfx::Device& dev, int i) {
         if (!lean_ || Suns::many || highPipe[i].valid()) return;
-        const auto v=vertex(), f=head()+words(kWet)+(i ? "#define ORBIT 1\n" : "#define HIGH 1\n")+Forest::groundGlsl(4)+"#define LAND_FAR 1\n"+crag+landFar;
+        const auto v=vertex(), f=head()+words(kWet)+(i ? "#define ORBIT 1\n" : "#define HIGH 1\n")+Forest::groundGlsl(4)+"#define LAND_FAR 1\n"+crag+lifeHigh+landFar;
         gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=13; d.label=i ? "World ground, orbit" : "World ground, high"; highShader[i]=dev.createShader(d);
         auto p=landDesc; p.shader=highShader[i]; const auto made=dev.createPipeline(p);
         if (highShader[i].valid() && made.valid() && dev.warmPipelineColorStatus(made,gfx::PixelFormat::RGBA16F)!=gfx::Device::PipelineColorWarmStatus::Failed) highPipe[i]=made;
@@ -787,7 +805,7 @@ void main() {
             asks=0;
             if (building>=0) {
                 const int k=building; auto& n=kin[std::size_t(k)];
-                const auto v=vertex(), f=lean && !lit_ && !(k&(kNear|kVoid)) ? head()+words(k)+Forest::groundGlsl(4)+"#define LAND_FAR 1\n"+crag+landFar : head()+words(k)+(lean ? lit_ ? "#define ICE_LEAN 1\n" : "#define ICE_LEAN 1\n#define LAMPLESS 1\n" : "")+(k&kFrost ? kIceGlsl : "")+((k&kNear) && !(k&kVoid) ? std::string(lean ? "#define SNOW_LEAN 1\n" : "")+kSnowGlsl : std::string())+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? aged_ ? mariaGlsl() : "#define YOUNG 1\n" : std::string())+crag+land;
+                const auto v=vertex(), f=lean && !lit_ && !(k&(kNear|kVoid)) ? head()+words(k)+Forest::groundGlsl(4)+"#define LAND_FAR 1\n"+crag+lifeHigh+landFar : head()+words(k)+(lean ? lit_ ? "#define ICE_LEAN 1\n" : "#define ICE_LEAN 1\n#define LAMPLESS 1\n" : "")+(k&kFrost ? kIceGlsl : "")+((k&kNear) && !(k&kVoid) ? std::string(lean ? "#define SNOW_LEAN 1\n" : "")+kSnowGlsl : std::string())+(k&kNear ? Macro::glsl(9,3,lean,k&kGrains) : std::string())+Forest::groundGlsl(4)+(k&kVoid ? aged_ ? mariaGlsl() : "#define YOUNG 1\n" : std::string())+crag+lifeHigh+land;
                 gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=kSunUniforms; d.textureSlots=kSunTextures; d.label=k&kNear ? "World ground, close" : "World ground"; n.shader=dev.createShader(d);
                 auto p=landDesc; p.shader=n.shader; n.pipe=dev.createPipeline(p); n.state=n.shader.valid() && n.pipe.valid() ? 1 : 3;
             }
