@@ -108,7 +108,7 @@ void main() {
     if(d_sun.x>0.0)c+=AIR_WHITE*(d_sun.y*smoothstep(1.0+px/R,1.0-px/R,x)*sqrt(max(1.0-min(x*x,1.0),0.09))+d_sun.x*mix(1.0,0.35,d_sun.z)*(0.9*exp(-max(x-1.0,0.0)*0.9*(1.0+R*33.0))+0.02*exp(-max(a,0.0)*9.0)))*mix(vec3(1),vec3(0.42,0.25,0.17),d_sun.z);     // red as its face is close by (Star.h)
 #ifdef SUNS
     // Each sun through the air in its own place: the lower one is redder. A face is as much brighter than that of the first as it gives more light from a like piece of the sky.
-    float r=length(aEye.xyz),m0=dot(aEye.xyz,aTo.xyz)/r; const vec3 w=vec3(0.3,0.4,0.3); vec3 t=airy()?airTrans(max(r,aSize.x),max(m0,-0.02)):vec3(1.0); c*=t/max(dot(t,w),1e-3); t=aSun.rgb*aSun.rgb*aSun.rgb; c*=t/max(dot(t,w),1e-6);      // beside others its colour is told by more than white
+    float r=length(aEye.xyz),m0=dot(aEye.xyz,aTo.xyz)/r; const vec3 w=vec3(0.3,0.4,0.3); vec3 t=airy()?airTrans(max(r,aSize.x),max(m0,-0.02)):vec3(1.0); c*=t/max(dot(t,w),1e-3); t=pow(aSun.rgb,vec3(5)); if(d_sun.x>0.0)c+=c*0.6*d_sun.z+vec3(0.35*d_sun.x*d_sun.z*exp(-a*38.0)); c*=t/max(dot(t,w),1e-6);      // beside others its colour is told by more than white
     for(int i=0;i<SUNS;i++) if(d_sun.x!=0.0&&aMoreSun[i].w>0.75){      // below zero: the first light is a planet, it has no such face
         float b=2.0*asin(min(length(d-aMore[i].xyz)*0.5,1.0)),q=max(aMore[i].w,px*0.8),y=b/q; vec3 l=aMoreSun[i].rgb*0.31830989;
         float dense=clamp(aTo.w*aTo.w/max(aMore[i].w*aMore[i].w,1e-12),0.05,20.0); t=airy()?airTrans(max(r,aSize.x),max(dot(aEye.xyz,aMore[i].xyz)/r,-0.02)):vec3(1.0); l*=t/max(dot(t,w),1e-3);
