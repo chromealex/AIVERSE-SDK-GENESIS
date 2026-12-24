@@ -26,6 +26,10 @@ endif()
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   add_compile_options("-ffile-prefix-map=${AIVERSE_ROOT}=aiverse" "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=genesis")
 endif()
+# The id of this build of the SDK (src/Build.h).
+include(cmake/GenesisBuild.cmake)
+genesis_build_stamp("${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/genesis-build")
+include_directories("${CMAKE_BINARY_DIR}/genesis-build")
 # Compile only engine owners used by the headless harness. The actual plugin
 # uses the host's engine and has no dependency on the exporter or this harness.
 foreach(mode IN ITEMS 0 1)
@@ -142,6 +146,8 @@ list(APPEND files Atlas.h)
 # Can the finished body live on its planet: bones, muscles, flight, heat, stance (docs/mechanics.md).
 list(APPEND files Mechanics.h)
 list(APPEND files AtlasPick.h)
+# Saved games that outlive a build, and the id of a build (docs/saves.md).
+list(APPEND files Save.h Build.h)
 # How far each trait follows from the planet: ensemble, null models, labels (docs/evidence.md).
 list(APPEND files Ensemble.h Evidence.h)
 list(APPEND files AtlasId.h)
@@ -619,6 +625,13 @@ foreach(mode IN ITEMS 0 1)
   target_link_libraries(sync${mode} PRIVATE genesis_package${mode})
   add_test(NAME sync_${mode} COMMAND sync${mode} "${CMAKE_BINARY_DIR}/sync-trace-${mode}.txt")
 endforeach()
+# Saved games (src/Save.h): the saves of older builds in tests/data/saves still load.
+foreach(mode IN ITEMS 0 1)
+  add_executable(save${mode} tests/Save.cpp)
+  target_include_directories(save${mode} PRIVATE examples/scene)
+  target_link_libraries(save${mode} PRIVATE genesis_package${mode})
+  add_test(NAME save_${mode} COMMAND save${mode} "${CMAKE_SOURCE_DIR}/tests/data/saves" "${CMAKE_BINARY_DIR}/save-${mode}")
+endforeach()
 # Socket demo (examples/netplay): two processes, one world over TCP on 127.0.0.1.
 foreach(mode IN ITEMS 0 1)
   add_executable(netplay${mode} examples/netplay/NetPlay.cpp)
@@ -669,6 +682,8 @@ add_test(NAME atlas_thermometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CM
 set_tests_properties(atlas_thermometer PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_manometer COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/manometer.py")
 set_tests_properties(atlas_manometer PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME atlas_gases COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/gases.py")
+set_tests_properties(atlas_gases PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME atlas_star COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/star.py")
 # Systems people put together on the site: motion laws, links, limits and words (needs node).
 add_test(NAME site_forge COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/forge.py")

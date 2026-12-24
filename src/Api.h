@@ -9,6 +9,7 @@
 // leave `oldest` where it was so pinned callers keep working. tests/Api.cpp enforces that
 // this table, the replies and docs/api.md agree.
 #include "engine/platform/PluginJson.h"
+#include "Build.h"
 #include <array>
 #include <cstdlib>
 #include <stdexcept>
@@ -18,7 +19,6 @@
 namespace aiverse::genesis::api {
 
 inline constexpr int sdkMajor=0, sdkMinor=1, sdkPatch=0;
-inline constexpr const char* sdkVersion="0.1.0";
 inline constexpr const char* license="Apache-2.0";
 // Engine revision the SDK is built and tested against (AGENTS.md).
 inline constexpr const char* engineRevision="a3955cf21e4e62e851ed090d7ddd21206fdf5086";
@@ -128,7 +128,7 @@ inline std::string reply() {
     }
     auto out=Value::object();
     out.set("schema",Value::number(1)).set("method",Value::string("api"))
-       .set("sdk",Value::string(sdkVersion)).set("license",Value::string(license))
+       .set("sdk",Value::string(sdkVersion)).set("build",Value::string(save::build())).set("license",Value::string(license))
        .set("engine",Value::string(engineRevision)).set("methods",std::move(list));
     return plugins::json::dump(out);
 }

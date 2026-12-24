@@ -36,6 +36,7 @@ struct RingSet {
     int profileWidth=0, profileHeight=1;
     double lift=1;                      // of the light from afar: coal-black threads would be lost beside their planet; near by they are as dark as they are
     bool blocks=true;                   // false: thin dust, never more than a sheet
+    bool known=true;                    // false: a planet nobody has measured
     /// Clumps 60 m apart that the ring's own gravity pulls together: from, to (radii), strength. Hedman et al. 2007.
     struct Wake { double from, to, strength; };
     std::vector<Wake> wakes{{2.0271,2.2694,1.0},{1.5254,1.9498,.55}};
@@ -68,7 +69,9 @@ inline RingSet ringsOf(std::string_view id) {
     if (id=="haumea") { s.gm=2.6377e11; s.j2=.217; s.flattening=.331; s.shine={.60f,.60f,.62f}; s.lift=2.5; std::copy(few,few+6,s.takes); return s; }
     if (id=="quaoar") { s.gm=8.0893e10; s.j2=.043; s.flattening=.07; s.arcs=4057.2e3; s.rocksFrom=.08; s.shine={.30f,.23f,.17f}; s.lift=3; std::copy(few,few+6,s.takes); return s; }
     if (id=="chariklo") { s.gm=4.2e8; s.j2=.125; s.flattening=.203; s.arcs=385.9e3; s.shine={.10f,.09f,.08f}; s.lift=3; std::copy(few,few+6,s.takes); return s; }
-    s.blocks=false; return s;
+    // Any other planet, built or invented: nobody has measured it. The blocks are those of Saturn, clumps included, for they follow from the pull of
+    // the ring on itself (Salo 1995), but fainter, or they hide the stones from a few kilometres up; how many there are follows from the light its picture lets through. The caller knows the pull of the planet.
+    s.lift=1; s.gain=.5; s.known=false; s.wakes={{0,1e3,.35}}; const double t[]={.5,.55,.5,.55,1,1}; std::copy(t,t+6,s.takes); return s;
 }
 
 struct RingQuality {
@@ -649,17 +652,25 @@ vec2 around(vec3 p){ return vec2(dot(p.xz,uRadial.xy),dot(p.xz,vec2(-uRadial.y,u
 void split(int c,float x,int n,out int e,out float f){ if(n<0){ f=x*exp2(float(-n)); float g=floor(f); e=(c<<-n)+int(g); f-=g; } else { e=c>>n; f=(float(c-(e<<n))+x)*exp2(float(-n)); } }
 float grain(vec3 p,float foot){
   vec2 q=around(p); q.y*=1.2e8/(uSlab.y*uEye.w); vec2 x=uWakeF[0].xy+vec2(q.x*uRadial.z+q.y*uRadial.w,-q.x*uRadial.w+q.y*uRadial.z)/vec2(60.,340.), b=floor(x), tilt=vec2(0.); x-=b; ivec2 c=ivec2(b)+uWakeB[0].xy; float a=0.; int n0=clamp(int(floor(log2(max(foot,.01)/24.))),-9,10);
-  for(int j=0;j<6;j++){ int n=n0+j; float l=60.*exp2(float(n)), w=smoothstep(foot,2.6*foot,l); if(w<=0.) continue; ivec2 e; vec2 f; split(c.x,x.x,n,e.x,f.x); split(c.y,x.y,n-(n<-2?2:n<0?1:0),e.y,f.y); vec4 v=noisedAt(ivec3(e,0),vec3(f,0.),uint(80+n)); float k=w*clamp(9./sqrt(l),.24,.95)*smoothstep(9e4,2e4,l); a+=v.x*k; tilt+=v.yz*k*smoothstep(200.,30.,l); }
+  for(int j=0;j<6;j++){ int n=n0+j; float l=60.*exp2(float(n)), w=smoothstep(3.*foot,10.*foot,l); if(w<=0.) continue; ivec2 e; vec2 f; split(c.x,x.x,n,e.x,f.x); split(c.y,x.y,n-(n<-2?2:n<0?1:0),e.y,f.y); vec4 v=noisedAt(ivec3(e,0),vec3(f,0.),uint(80+n)); float k=w*clamp(9./sqrt(l),.24,.95)*smoothstep(9e4,2e4,l); a+=v.x*k; tilt+=v.yz*k*smoothstep(200.,30.,l); }
   vec2 s=vec2(dot(uSun.xz,uRadial.xy),dot(uSun.xz,vec2(-uRadial.y,uRadial.x))); s=vec2(s.x*uRadial.z+s.y*uRadial.w,-s.x*uRadial.w+s.y*uRadial.z);
   return clamp((1.+a*.85)*(1.-.34*dot(tilt,s)),.18,1.9); }
-// The same crowd looked at along the plane, where a pattern lying in it would be drawn out into flat stripes: lumps of a few pixels at the depth where the look
-// ends, on shells round the eye that double in size, at rest among the blocks.
-float lumps(vec3 d,float t){
-  float n=log2(max(t,1.)), b=floor(n), w=smoothstep(.4,.6,n-b), a=0.; int size=int(floor(log2(uGiant.w*3.6)));
-  for(int i=0;i<2;i++) if((i==0?1.-w:w)>.01) for(int j=0;j<2;j++){ int s=int(b)+i, l=s+size+j; vec3 x=uCellF[0].xyz+d*exp2(float(s))/16., q=floor(x), f; ivec3 c=ivec3(q)+uCellB[0].xyz, e; x-=q; split(c.x,x.x,l-4,e.x,f.x); split(c.y,x.y,l-4,e.y,f.y); split(c.z,x.z,l-4,e.z,f.z); a+=noisedAt(e,f,uint(120+l)).x*(i==0?1.-w:w)*(j==0?.95:.75); }
-  return clamp(1.+a,.3,1.7); }
+// Single blocks too far or too many to be walked to: round, lit from the side, a few pixels large, with holes between. They lie at the depth where the look
+// ends, on shells round the eye that double in size, at rest among the blocks, so they stay round for a look along the plane too. Farther than the largest
+// block is a few pixels wide they stand for heaps of blocks.
+float open=1.;                                             // how full the crowd is there: a hole lets the light behind it through
+float pebbles(vec3 d,float t){
+  float n=log2(max(t,1.)), b=floor(n), w=smoothstep(.4,.6,n-b), full=0., lit=0.; int size=int(floor(log2(uGiant.w*5.)));
+  for(int i=0;i<2;i++){ float part=i==0?1.-w:w; if(part<.01) continue; float c0=.15, l0=.4;
+    for(int j=0;j<3;j++){ int s=int(b)+i, l=s+size+j; vec3 x=uCellF[0].xyz+d*exp2(float(s))/16.+vec3(.37,.61,.83)*float(j), q=floor(x), f; ivec3 c=ivec3(q)+uCellB[0].xyz, e; x-=q; split(c.x,x.x,l-4,e.x,f.x); split(c.y,x.y,l-4,e.y,f.y); split(c.z,x.z,l-4,e.z,f.z);
+      uint h=hash(e,uint(120+l)); float r=.2+.27*r01(h); vec3 o=f-mix(vec3(r),vec3(1.-r),vec3(r01(h*0x85EBCA77u),r01(h*0xC2B2AE3Du),r01(h*0x27D4EB2Fu))); vec3 y=o*(1.+.4*vec3(r01(h*0x9E3779B9u),r01(h*0x7F4A7C15u),r01(h*0x94D049BBu))); float g=dot(y,y)/(r*r), k=smoothstep(1.,.6,g)*step(r01(h*7919u),.9); if(k<=0.) continue;
+      vec3 v=normalize(y-d*r*sqrt(max(1.-g,0.))); c0=mix(c0,1.,k); l0=mix(l0,(.75+.95*max(dot(v,uSun.xyz),0.))*(.8+.4*r01(h*0x165667B1u)),k); }
+    full+=part*c0; lit+=part*l0; }
+  open=full; return lit; }
 // What the crowd looks like where no block is drawn: t: way to the plane, deep: where the look ends in the crowd.
-float crowd(vec3 d,float t,float deep,float foot){ float steep=smoothstep(.05,.3,abs(d.y))*smoothstep(200.,900.,t), a=1.; if(steep>0.&&foot<6e3) a=mix(1.,grain(d*t,foot),steep*smoothstep(6e3,2e3,foot)); float w=(1.-steep)*smoothstep(5e4,8e3,deep); return w>0.?a*mix(1.,lumps(d,deep),w):a; }
+float crowd(vec3 d,float t,float deep,float foot){ float steep=smoothstep(.05,.3,abs(d.y))*smoothstep(200.,900.,t), a=1.; if(steep>0.&&foot<6e3) a=mix(1.,grain(d*t,foot),steep*smoothstep(6e3,2e3,foot)); float w=smoothstep(8e4,1.2e4,deep); a=mix(a,1.,.8*w); if(w>0.){ a*=mix(1.,pebbles(d,deep),w); open=mix(1.,open,w); } return a; }
+// Light let through where the crowd is that full.
+float gaps(float T){ return pow(max(T,1e-4),.35+.65*open); }
 float depthOf(float held,float c,float foot){ float t=-log(clamp(pow(clamp(held,.003,.9999),exp(1.7*c-.5*uSlab.w*smoothstep(12.,45.,foot))),.003,.9999)); return t*uMatter.x*(uMatter.z>0.?smoothstep(uMatter.z*.5,uMatter.z,t):1.); }
 float partOf(int k,float tau){ float rest=tau, part=0.; for(int j=0;j<=k;j++){ part=min(rest*takes(j),KIND[j].w); rest-=part; } return part; }
 float share(int k,float tau){ vec4 K=KIND[k]; return min(partOf(k,tau)*K.x*K.x*K.x/(1.055*K.y*K.y*2.*K.z),.8); }
@@ -766,11 +777,11 @@ void main(){
   // Where the planet stands in the way.
   float solid=1e30; { vec3 e=vec3(uEye.x,uEye.y/uSun.w,uEye.z), v=vec3(d.x,d.y/uSun.w,d.z); float A=dot(v,v), B=dot(e,v), q=B*B-A*(dot(e,e)-1.); if(q>0.&&B<0.) solid=(-B-sqrt(q))/A*R; }
   bool near=uSlab.z>0.&&(inside||tr*pix<5.6), dusty=uMatter.y>0.;
-  if(dusty&&!near) T=1.; else if(!near){ vec3 p=uEye.xyz+d*(tr/R); float r=length(p.xz), w=min(tr/R*pix*mix(1.,1./sl,abs(dot(normalize(p.xz),normalize(d.xz+1e-9)))),.02); vec4 g=ring(p,r,w); float foot=tr*pix/max(sqrt(sl),.1); if(uSlab.z>0.) g.rgb*=crowd(d,tr,tr,foot); if(uSlab.z>0.&&foot<45.) g.a=mix(exp(-depthOf(g.a,clump(around(d*tr),foot),foot)),g.a,smoothstep(26.,45.,foot)); float same=step(0.,-d.y*uSun.y); T=pow(max(g.a,1e-4),min(1./sl,12.)); c=g.rgb*(1.-T)*sheetLight(g.a,same,ph)*(planetShade(p,w)*.985+.015)*mix(1.,uLast.z,smoothstep(1e6,2e7,tr)); if(aTorch.x>0.) beam=g.rgb*(1.-T)*torchLight(d*tr,vec3(0.,-sign(d.y),0.))*.7; }
+  if(dusty&&!near) T=1.; else if(!near){ vec3 p=uEye.xyz+d*(tr/R); float r=length(p.xz), w=min(tr/R*pix*mix(1.,1./sl,abs(dot(normalize(p.xz),normalize(d.xz+1e-9)))),.02); vec4 g=ring(p,r,w); float foot=tr*pix/max(sqrt(sl),.1); if(uSlab.z>0.) g.rgb*=crowd(d,tr,tr,foot); if(uSlab.z>0.&&foot<45.) g.a=mix(exp(-depthOf(g.a,clump(around(d*tr),foot),foot)),g.a,smoothstep(26.,45.,foot)); float same=step(0.,-d.y*uSun.y); T=gaps(pow(max(g.a,1e-4),min(1./sl,12.))); c=g.rgb*(1.-T)*sheetLight(g.a,same,ph)*(planetShade(p,w)*.985+.015)*mix(1.,uLast.z,smoothstep(1e6,2e7,tr)); if(aTorch.x>0.) beam=g.rgb*(1.-T)*torchLight(d*tr,vec3(0.,-sign(d.y),0.))*.7; }
   else { float inv=1./(abs(d.y)<1e-5?(d.y<0.?-1e-5:1e-5):d.y), ta=(-8.-y)*inv, tb=(8.-y)*inv, t0=max(min(ta,tb),0.), t1=min(max(ta,tb),4e4); if(t1<=t0) discard;
     float tm=clamp(tr>0.?tr:t0,t0,min(t1,t0+3e3)), foot=pix*tm/max(sqrt(abs(d.y)),.1); vec3 q=d*tm; float r=uSlab.y+around(q).x/R; vec4 g=ring(uEye.xyz+q/R,r,max(foot/R,1e-9)); float tau=depthOf(g.a,clump(around(q),foot),foot), best=t1, late=0.; vec3 sheet=g.rgb; bool hit=false; vec3 N=vec3(0.); uint id=0u; int kind=0; held01=vec4(heldAt(d*t0),heldAt(d*t1),t0,max(t1-t0,1e-3));
     for(int k=0;k<5;k++){ vec4 K=KIND[k]; float s0=k<4?uSplit[k]:uLast.x; vec2 z=vec2(-K.z-y,K.z-y)*inv; float a0=max(max(min(z.x,z.y),0.),s0-K.y), a1=min(min(max(z.x,z.y),best),reach(k)); if(a1<=a0) continue; float th, gone; vec3 n; uint i2; if(strike(k,d,a0,a1,th,n,i2,gone)&&th<best){ best=th; hit=true; N=n; id=i2; kind=k; } late+=partOf(k,tau)*gone/(2.*K.z)*drawn(k,a1); }
-    tz=hit?best:t1; float same=inside?.6:step(0.,y*uSun.y); T=exp(-haze(tau,y,d,t0,tz)-late); if(T<.95) sheet*=mix(1.,crowd(d,tm,clamp(min(tz,max(t0,30.)+60./max(tau,.02)),t0,tz),foot),smoothstep(.95,.88,T)); vec3 p=uEye.xyz+d*(tm/R); float dark=planetShade(p,0.)*.985+.015; c=sheet*sheetLight(g.a,same,ph)*(1.-T);
+    tz=hit?best:t1; float same=inside?.6:step(0.,y*uSun.y); T=exp(-haze(tau,y,d,t0,tz)-late); if(T<.95){ float a=crowd(d,tm,clamp(min(tz,max(t0,30.)+60./max(tau,.02)),t0,tz),foot), k=smoothstep(.95,.88,T); sheet*=mix(1.,a,k); T=mix(T,gaps(T),k); } vec3 p=uEye.xyz+d*(tm/R); float dark=planetShade(p,0.)*.985+.015; c=sheet*sheetLight(g.a,same,ph)*(1.-T);
     if(hit){ float yy=y+d.y*best, up=uSun.y>0.?1.:-1., deep=clamp((6.-yy*up)/12.,0.,1.), near2=0., cover=1.; vec3 at=d*best+N*.01; for(int k=max(kind-1,0);k<=min(kind+1,4);k++){ near2+=partOf(k,tau); if(cover>0.) cover*=shaded(k,at,tau); } cover*=exp(-max(tau-near2,0.)*deep/max(abs(uSun.y),.12)*.55); vec3 ice=iceOf(g.rgb,id), b=iceLight(ice,N,d,yy,tau,cover,1.)+ice*uGiant.rgb*max(dot(N,normalize(-p))*.6+.4,0.); c+=T*b; beam=ice*torchLight(d*best,N)*T; T=0.; }
     c*=dark; if(aTorch.x>0.) beam+=g.rgb*aTorch.rgb*torchBeam(d*tm)*.35*(1.-(hit?1.:T)); }
   if(dusty){                                               // the dust before what was found, or behind an empty place

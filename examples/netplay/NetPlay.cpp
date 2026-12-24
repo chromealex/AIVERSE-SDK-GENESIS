@@ -39,7 +39,7 @@ struct Options {
 
 sync::Ticket ticket(int ticks) {
     sync::Ticket t;
-    t.version=std::string("netplay-")+api::sdkVersion;
+    t.version=std::string("netplay-")+save::build();
     t.numeric=AIVERSE_NUMERIC_FLOAT;
     t.world=kWorld;
     t.seed=17;
@@ -160,7 +160,7 @@ int run(const Options& o,int argc,char** argv) {
         }
     }
     if (!t) throw std::runtime_error("netplay: no ticket from the host");
-    const auto why=sync::accept(*t,std::string("netplay-")+api::sdkVersion,AIVERSE_NUMERIC_FLOAT);
+    const auto why=sync::accept(*t,std::string("netplay-")+save::build(),AIVERSE_NUMERIC_FLOAT);
     if (!why.empty()) throw std::runtime_error("netplay: "+why);
     const Planet planet(*t);
     auto world=planet.build(*t);
