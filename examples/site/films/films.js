@@ -108,7 +108,9 @@ window.GenesisFilms = async o => {
     if (k === 'run') v.go({ lat: 24, lon: -90, heading: 0, distance: 34, tilt: 87 });
     if (k === 'dish') v.go({ lat: 22, lon: -4, heading: 8, distance: 42000, tilt: 48 });
     // Arrakis: the light is put low, for dunes without shadows are flat. The storm is called when the camera has come: a chosen weather belongs to the place under the eye.
-    if (k === 'dunes' || k === 'sandstorm') v.go({ lat: 10, lon: -120, heading: 60, distance: 9000, tilt: 80, sun: [0, -178] });
+    if (k === 'dunes') v.go({ lat: 10, lon: -120, heading: 330, distance: 9000, tilt: 81, sun: [0, 166] });
+    // From just over its tops: within it nothing is seen but brown.
+    if (k === 'sandstorm') v.go({ lat: 10, lon: -121.19, heading: 90, distance: 30000, tilt: 80, sun: [0, -178] });
     if (k === 'sandstorm') { const me = at, t0 = Date.now(), call = () => { if (at !== me || Date.now() - t0 > 6e4) return; const s = v.state(); if (s.flying || s.altitude > 2e4 || !v.weather) return setTimeout(call, 400); v.sky('dust'); }; setTimeout(call, 1200); }
     if (k === 'icecap') { const s = v.state().sun; if (s) v.go({ lat: 74, lon: s.lon, heading: 0, distance: 2.6e6, tilt: 30 }); }
     if (k === 'moons') { const q = moonrise(v); if (q) v.go(q); }
