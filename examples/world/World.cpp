@@ -1899,9 +1899,9 @@ public:
         const bool falls=rains(near,dir,length(own.in(to[std::size_t(near)])),dt); if (falls && rain->still()) dirty=true;      // drying ground needs pictures, not another way to smooth them
         const bool stirs=(falls && !rain->still()) || goes || era.dusty() || aged==near || among || alive || (giant && giant->within()) || (extra[std::size_t(near)].sea && altitude<3000) || holes.alive() || (surge && near==surge->body() && surge->moves()) || (neutrons && neutrons->alive(near,altitude)) || (star && space.bodies[std::size_t(near)].look==Body::Star && R/(R+altitude)/pixel>100) || gassy(near,R+altitude) || gassy(space.bodies[std::size_t(near)].mate,R+altitude), waves=busy || stirs;     // the gas of a star boils
         // Safari keeps what is deleted, half a gigabyte and more, as long as the page draws without a stop. After a journey the scene holds its
-        // breath for five seconds (it takes one to three) as soon as all has come and nobody touches it, high up where clouds and airliners hardly move, and once more when what was left behind has been given back. Any touch ends that.
+        // breath for five seconds (it takes one to three) as soon as all has come and nobody touches it, high up where clouds and airliners hardly move (not beside a craft, under which the ground runs), and once more when what was left behind has been given back. Any touch ends that.
         if (course.moving() || dive.on()) breaths=0;
-        if (breaths<2 && still>(breaths ? 45 : 5) && share>=1 && !stirs && !dive.on() && altitude>3e5) { if ((breath+=dt)<breathe) { pageFrame(0); return; } ++breaths; breath=0; } else breath=0;
+        if (breaths<2 && still>(breaths ? 45 : 5) && share>=1 && !stirs && !beside && !dive.on() && altitude>3e5) { if ((breath+=dt)<breathe) { pageFrame(0); return; } ++breaths; breath=0; } else breath=0;
         const bool blows=clouds && !atOnce && aged<0 && !submerged && extra[std::size_t(near)].seen && R/(R+altitude)/pixel>40 && cloudPace(near)>0;
         if (away || (still>1.2 && !waves && !blows)) { pageFrame(0); return; }
         // At rest only the weather goes on, a few pixels in a second: thirty pictures are enough, on a phone fifteen, and nothing runs hot.
