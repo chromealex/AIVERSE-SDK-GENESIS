@@ -56,11 +56,11 @@ inline Form house(unsigned n) {
 /// A round tower: drum over drum, with bands, a dome on it.
 inline Form tower(unsigned n) {
     Form f; const auto d=[&](unsigned i) { return dice(n*37+3,i); }; const double r=2.7+1.5*d(1), h=9+6.5*d(2), r2=r*(.80+.06*d(3)), r3=r2*(.90+.05*d(4)), h2=h*(.30+.12*d(5)), t=r3*(.72+.2*d(6)); const Colour k=kChalk*(.9+.15*d(7)), k2=kChalk*(.84+.2*d(8));
-    for (int l=0;l<2;++l) { Mesh& m=l ? f.far : f.near; const int S=l ? 11 : 36; m.lit(1,0,.7,.7); std::vector<std::array<double,2>> a{{r*1.12,-.6},{r*1.07,.6}}; const int cuts=l ? 1 : 6; for (int i=1;i<=cuts;++i) a.push_back({r*(1.07-.10*i/cuts),.6+(h-1)*i/cuts}); const auto from=m.points.size(); m.turned({},{0,0,1},a,S,k,kPlaster);
-        if (l) m.turned({0,0,h-.4},{0,0,1},{{r*.97,0},{r2,.9},{r2*.96,h2},{r3,h2+.5}},S,k2,kPlaster); else { m.turned({0,0,h-.4},{0,0,1},{{r*.97,0},{r*1.05,.12},{r*1.07,.35},{r*1.03,.55},{r*.93,.62},{r*.91,.80}},S,k2,kPlaster); m.turned({0,0,h+.35},{0,0,1},{{r*.96,0},{r*.97,.22},{r2,.34},{r2*.99,h2*.5},{r2*.97,h2-.7}},S,k2,kPlaster); m.turned({0,0,h+h2-.4},{0,0,1},{{r2*.97,0},{r2*1.06,.10},{r2*1.07,.34},{r2*1.0,.44},{r3*.99,.5},{r3*.97,.95},{r3*1.03,1.02},{r3*1.03,1.2},{r3*.95,1.28}},S,k,kPlaster); }
+    for (int l=0;l<2;++l) { Mesh& m=l ? f.far : f.near; const int S=l ? 12 : 36; m.lit(1,0,.7,.7); std::vector<std::array<double,2>> a{{r*1.12,-.6},{r*1.07,.6}}; const int cuts=l ? 1 : 6; for (int i=1;i<=cuts;++i) a.push_back({r*(1.07-.10*i/cuts),.6+(h-1)*i/cuts}); const auto from=m.points.size(); m.turned({},{0,0,1},a,S,k,kPlaster);
+        if (l) m.turned({0,0,h-.4},{0,0,1},{{r*1.06,0},{r*1.04,.45},{r2,.8},{r2*.97,h2-.4},{r2*1.07,h2-.2},{r3,h2+.5}},S,k2,kPlaster); else { m.turned({0,0,h-.4},{0,0,1},{{r*.97,0},{r*1.05,.12},{r*1.07,.35},{r*1.03,.55},{r*.93,.62},{r*.91,.80}},S,k2,kPlaster); m.turned({0,0,h+.35},{0,0,1},{{r*.96,0},{r*.97,.22},{r2,.34},{r2*.99,h2*.5},{r2*.97,h2-.7}},S,k2,kPlaster); m.turned({0,0,h+h2-.4},{0,0,1},{{r2*.97,0},{r2*1.06,.10},{r2*1.07,.34},{r2*1.0,.44},{r3*.99,.5},{r3*.97,.95},{r3*1.03,1.02},{r3*1.03,1.2},{r3*.95,1.28}},S,k,kPlaster); }
         m.dome({0,0,h+h2+(l ? .1 : .8)},r3*.96,t,k2,kPlaster,S,l ? 3 : 9); if (!l) m.uneven(from,.09,2.4,n);
         if (!l) { door(m,{r*1.06,0,0},0,1.2,2.2,true,k2,true,.4); for (int i=0;i<7;++i) { const double q=d(unsigned(20+i)), A=2.2*i+q, z=i<4 ? 3+q*(h-5) : h+1+q*(h2-2.4), R=i<4 ? r*(1.07-.10*z/h) : r2; hole(m,{std::cos(A)*R,std::sin(A)*R,z},A,.3+.2*q,.7+.4*q,k); } m.pipe({r3*.4,.3,h+h2+t*.8},{r3*.4,.3,h+h2+t+2.4},.05,kUmber,kMetal,6); for (int i=0;i<3;++i) { const double A=.9+i*1.9; m.pipe({std::cos(A)*r*1.1,std::sin(A)*r*1.1,0},{std::cos(A)*r*1.03,std::sin(A)*r*1.03,h-.5},.07,kUmber,kPaint,6); } } grade(m); }
-    f.until=260; f.walls={{{0,0,(h+h2)/2},{r,0,(h+h2)/2+t}}}; return f;
+    f.until=430; f.walls={{{0,0,(h+h2)/2},{r,0,(h+h2)/2+t}}}; return f;
 }
 /// A hall under a wide dome, with an arcade round it.
 inline Form hall() {
