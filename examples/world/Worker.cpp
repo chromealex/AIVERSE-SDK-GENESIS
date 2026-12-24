@@ -21,8 +21,10 @@
 #include "../planet/Seabed.h"
 #include "../planet/Scree.h"
 #include "../planet/Tiles.h"
+#include "../planet/Vistas.h"
 #include "../planet/Wood.h"
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <list>
@@ -265,6 +267,14 @@ EMSCRIPTEN_KEEPALIVE int world_grow(const char* layer, int body, int face, int l
     return int(grown.size());
 }
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_grown() { return grown.data(); }
+/// The finest places of an invented planet (planet/Vistas.h) as JSON: what kind, its height, and where the camera stands. [] elsewhere.
+EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
+    words="["; if (const auto* v=planet::vistasOf(bodies[std::size_t(body)].get())) for (const auto* p:v->finest(count)) {
+        const auto q=v->pose(*p); char row[320]; std::snprintf(row,sizeof row,"%s{\"kind\":\"%s\",\"tall\":%.0f,\"water\":%d,\"lat\":%.6f,\"lon\":%.6f,\"distance\":%.1f,\"tilt\":%.2f,\"heading\":%.2f}",
+            words.size()>1 ? "," : "",planet::Vista::kNames[p->kind],p->tall,p->pool.a>0 && !p->frozen,q.lat,q.lon,q.distance,q.tilt,q.heading); words+=row;
+    }
+    words+="]"; return words.c_str();
+}
 EMSCRIPTEN_KEEPALIVE int world_sheet_size() { return int(sizeof(world::Sheet)); }
 EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int level, int x, int y) {
     const auto& s=*bodies[std::size_t(body)];
@@ -275,6 +285,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     static bool lake[W*W], open[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
     const double far=lakes && lakes->spacing(t.side(R)/N)<=0 ? 400 : 0;      // tiles too wide for the measured heights stand on the map of the globe: there the outline alone counts
     for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; double level=0; if ((lake[k]=lakes && lakes->lake(t.at(double(i-1)/N,double(j-1)/N),heights[k]-far,level,&open[k]))) heights[k]=level; }
+    if (!lakes) for (int k=0;k<W*W;++k) if ((lake[k]=cover[k].lake>127)) open[k]=true;      // the waters of an invented planet's places (planet/Vistas.h) lie at their level already
     if (!folded) for (int j=0;j<W;++j) for (int i=0;i<W;++i) { const int k=j*W+i; points[k]=t.at(double(i-1)/N,double(j-1)/N)*(R+heights[k]); ups[k]=planet::normalize(points[k]); }
     auto& o=sheet;
     const auto at=[](int i, int j) { return (j+1)*W+i+1; };
