@@ -117,9 +117,11 @@ GENESIS_LEVEL(Front,kFrontGlsl,
         float d=min(min(p.x-113.f,115.6f-p.x),min(up,(f+2.8f-p.y)*.825f)); d=min(d,min(p.z-5.6f,31.f-p.z)); return d; }
     float booth(vec3 p) {
         float z=abs(p.z); float d=min(min(min(p.x-105.2f,112.8f-p.x),min(p.y-13.f,17.2f-p.y)),16.f-z);
-        d=min(d,panels(p.z+.6f,p.y-13.f,112.8f-p.x,9)); d=min(d,max(max(p.x-106.3f+.5f*(p.y-13.65f),p.y-13.75f),z-15.f)*.89f); d=min(d,max(max(abs(p.x-109.9f)-.45f,abs(z-12.6f)-2.f),p.y-13.95f)); d=min(d,max(max(abs(p.x-109.9f)-.10f,abs(z-12.6f)-1.8f),max(p.y-14.75f,abs(every(z,1.3f))-.55f)));
+        d=min(d,panels(p.z+.6f,p.y-13.f,112.8f-p.x,9)); // desks under the window with a place to stand in the middle, screens on them, a chair to each
+        d=min(d,max(max(p.x-106.2f+.5f*(p.y-13.65f),p.y-13.75f),max(z-15.f,2.3f-z))*.89f); { float k=z-3.6f-2.4f*clamp(floor((z-2.4f)/2.4f),0.f,4.f); float c=abs(k)-.24f; float s=max(max(abs(p.x-107.0f)-.25f,c),abs(p.y-13.47f)-.05f); s=min(s,max(max(abs(p.x-107.28f-.12f*(p.y-13.8f))-.04f,c),abs(p.y-13.86f)-.34f)); s=min(s,max(sqrt((p.x-107.f)*(p.x-107.f)+k*k)-.05f,p.y-13.45f)); d=min(d,min(s*.95f,max(sqrt((p.x-107.f)*(p.x-107.f)+k*k)-.26f,p.y-13.05f))); }
+         d=min(d,max(max(abs(p.x-109.9f)-.45f,abs(z-12.6f)-2.f),p.y-13.95f)); d=min(d,max(max(abs(p.x-109.9f)-.10f,abs(z-12.6f)-1.8f),max(p.y-14.75f,abs(every(z,1.3f))-.55f)));
         d=max(d,min(min(min(p.x-110.9f,113.f-p.x),min(p.y-13.f,15.8f-p.y)),min(p.z-14.f,31.f-p.z))); d=max(d,min(min(min(p.x-110.9f,115.6f-p.x),min(p.y-13.f,15.8f-p.y)),min(p.z-28.f,31.f-p.z)));
-        d=max(d,min(min(p.x-101.f,106.6f-p.x),min(min(p.y-13.8f,16.9f-p.y),15.4f-z))); return min(d,max(max(abs(p.x-104.75f)-.10f,abs(every(p.z,5.13f))-.07f),max(z-15.5f,abs(p.y-15.35f)-1.65f))); }
+        d=max(d,min(min(p.x-101.f,106.6f-p.x),min(min(p.y-13.8f,16.9f-p.y),15.4f-z))); { float k=z-3.6f-2.4f*clamp(floor((z-2.4f)/2.4f),0.f,4.f); d=min(d,max(max(abs(p.x-105.62f+.2f*(p.y-14.f))-.10f,abs(k)-.44f),abs(p.y-14.02f)-.27f)*.95f); } return min(d,max(max(abs(p.x-104.75f)-.10f,abs(every(p.z-2.565f,5.13f))-.07f),max(z-15.5f,abs(p.y-15.35f)-1.65f))); }
     // Metres to the nearest wall, less rather than more; below zero in it. The rooms behind the hangar count x 35 metres on.
     float room(vec3 p) {
         float d=-1e3f; if (p.x<78.f) d=hangar(p); if (p.x<64.f) return d; p.x+=35.f; if (p.x>99.f && p.y>11.f) d=max(d,booth(p)); if (p.x<107.f) return d;
@@ -163,7 +165,10 @@ Look wallAt(vec3 p,vec3 n,float px){
   if(p.y>12.7&&p.x>105.&&p.y<17.3&&(p.x>110.9||abs(p.z)<16.1)){
     if(floor_&&p.y<13.05){ m.color=vec3(.016); m.gloss=.6; return m; } if(n.y<-.8){ m.color=vec3(.06); m.shine=COOL*mark(max(abs(every(p.z,4.))-.9,abs(p.x-109.)-.10),.03,px)*1.2; return m; }
     if(p.x>112.5&&abs(p.z)<16.) return panelLook(p.z+.6,p.y-13.,112.8-p.x,9,px);
-    if(p.y<14.9&&p.x<110.5){ m.color=vec3(.055,.058,.066); m.gloss=.3; vec2 g=vec2(p.z,p.x<107.?p.x*1.12:p.y)*21., c=floor(g); g=abs(g-c-.5)/21.; float h=dLuck(int(c.x),int(c.y),77); bool face=p.x<107.?n.x>.2&&n.y>.2:a.x>.7&&p.y>14.; if(face) m.shine=(h>.93?vec3(1.,.14,.06):h>.86?vec3(1.,.65,.15):h>.78?vec3(.2,.9,.4):vec3(.55,.75,1.))*step(.60,h)*mark(max(g.x,g.y),.014,px)*step(.35,dLuck(int(floor(c.x/9.)),int(floor(c.y/4.)),78))*1.2; return m; }
+    if(p.y<14.9&&p.x<107.6&&p.x>105.&&abs(p.z)>2.2){ float z=abs(p.z), k=z-3.6-2.4*clamp(floor((z-2.4)/2.4),0.,4.); int own=int(floor((z-2.4)/2.4))+(p.z>0.?20:0); if(p.x>106.72||p.y<13.5){ m.color=vec3(.035,.037,.042); m.gloss=.12; return m; } m.color=vec3(.075,.080,.090); m.gloss=.2;
+      if(p.y>13.78&&n.x>.6&&abs(k)<.36&&abs(p.y-14.)<.20){ float h=dLuck(own,4,77), v=p.y-14.; m.color=vec3(.01); vec3 t=h>.6?vec3(.25,1.,.55):h>.3?vec3(.35,.70,1.):vec3(1.,.62,.22); vec2 g=abs(vec2(every(k,.12),every(v,.08))); float w=v-.09*sin(k*(9.+20.*h)+h*9.)*(1.-abs(k)); m.shine=t*(.05+.14*mark(min(g.x,g.y),.002,px)+1.1*mark(abs(w),.006,px)+.7*mark(max(abs(k-.25)-.06,abs(every(v,.045))-.010),.004,px)); m.gloss=.4; return m; }
+      vec2 g=vec2(k,p.x*1.12)*24., c=floor(g); g=abs(g-c-.5)/24.; float h=dLuck(int(c.x)+own*64,int(c.y),77); if(n.x>.2&&n.y>.2&&abs(k)<1.02) m.shine=(h>.96?vec3(1.,.14,.06):h>.92?vec3(1.,.65,.15):h>.89?vec3(.2,.9,.4):vec3(.55,.75,1.))*step(.80,h)*mark(max(g.x,g.y),.012,px)*step(.45,dLuck(int(floor(c.x/7.))+own*16,int(floor(c.y/4.)),78))*.9; m.color*=1.-.6*mark(abs(abs(k)-1.08),.015,px); return m; }
+    if(p.y<14.9&&p.x>108.&&p.x<110.5){ m.color=vec3(.055,.058,.066); m.gloss=.3; return m; }
     return m; }
   if(p.x>113.&&p.z>7.4&&p.x<115.7&&p.x<127.){ if(n.y>.7){ m.color=vec3(.03); float f=fract((p.z-9.)/.3); m.shine=COOL*mark(abs(f-.06)*.3,.008,px)*step(9.,p.z)*step(p.z,28.)*.4; m.gloss=.4; return m; } if(a.x>.7){ float y=p.y-climb(p.z); m.shine=vec3(.9,.95,1.)*mark(abs(y-1.95)-.0,.045,px)*step(.12,abs(every(p.z,1.5)))*1.8; m.color*=.9+.2*step(0.,every(p.z,3.)); } return m; }
   // ---- the corridor
@@ -199,7 +204,8 @@ Look wallAt(vec3 p,vec3 n,float px){
     float on=mark(abs(x),.065,px)*smoothstep(.05,.04+px,cut)*step(e,5.0); if(foot) on=mark(max(abs(x)-.42,abs(e-5.45)-.10),.03,px)*.8; float glow=exp(-abs(x)*9.)*.10; m.shine=vec3(1.,.96,.87)*on*2.1+ICE*glow*step(abs(x),.6); m.color*=.75+.5*dLuck(int(i),int(floor(max(s,0.)/4.2)),57); if(abs(x)<.32) m.color=vec3(.02); m.gloss=y<3.?.25:0.; return m; }
   if(p.z>15.8){ // the left side
     if(p.x<11.36&&a.x>.6){ float v=panes(p.z,p.y); if(v<.0){ bool wide=p.y<7.4; vec2 g=wide?vec2(every(p.z-27.62,.52),every(p.y-6.25,.70)):vec2(every(p.z-(p.z>27.7?28.4:p.z>26.3?26.98:25.72),.40)-.2,min(abs(p.y-13.45),min(abs(p.y-8.75),abs(p.y-10.6)))); float c=max(mark(abs(g.x),wide?.035:.028,px),mark(abs(g.y),.035,px));
-      if(wide){ float h=dLuck(int(floor(p.z*2.6)),3,95); c=max(c,smoothstep(px,-px,p.y-5.2-.75*step(.55,h)*h*(1.-sq(every(p.z*2.6-.5,1.)*2.)))); } m.color=vec3(.1); m.shine=vec3(1.,.90,.96)*(1.-.94*c)*1.45; m.gloss=0.; return m; } }
+      // Their light is not given back by the deck: under the bridge it is dark in the film.
+      if(wide){ float h=dLuck(int(floor(p.z*2.6)),3,95); c=max(c,smoothstep(px,-px,p.y-5.2-.75*step(.55,h)*h*(1.-sq(every(p.z*2.6-.5,1.)*2.)))); } m.color=vec3(.1); m.shine=vec3(1.,.90,.96)*(1.-.94*c)*(gMirror?.05:1.45); m.gloss=0.; return m; } }
     float u=(p.x-12.3)*.8126+(p.z-22.8)*.5832, f=(p.x-12.3)*.5832-(p.z-22.8)*.8126; bool box=p.y<5.1&&min(f,28.7-p.z)<.36&&p.x<33.05&&p.x>11.5;
     if(box){ m.color=vec3(.085,.110,.118); m.bend=vec2(0.); if(f<-.36&&slits(u,p.y)<.02){ m.color=vec3(.006); float h=dLuck(int(floor(u*1.3)),2,96); m.shine=vec3(.42,.55,.55)*step(.5,h)*.10; return m; } if(f<-.25&&maw(u,p.y)<.05){ m.color=vec3(.13,.15,.155); m.shine=vec3(.55,.68,.70)*.055*(1.+p.y); return m; } if(n.y<.5&&u<13.){ vec2 k=plates(vec2(u,p.y),vec2(1.7,.9),px,64); m.color*=(1.+.35*k.x)*(1.-.6*k.y); } else { vec2 k=plates(p.xz,vec2(2.9,2.1),px,67); m.color*=(1.+.35*k.x)*(1.-.5*k.y)*1.05; } return m; }
     if(p.x>37.&&p.z>19.3&&p.y<2.8&&p.y>.03&&p.z<31.5){ m.color=vec3(.030,.040,.050)*(1.+.8*(dLuck(int(floor(p.x/2.7)),int(floor(p.z/2.7)),98)-.3)); if(a.y<.5){ vec2 g=vec2(dot(p.xz,vec2(1.)),p.y)*2.3, c=floor(g); g=abs(g-c-.5)/2.3; float h=dLuck(int(c.x),int(c.y),97); m.shine=(h>.985?vec3(1.,.30,.15):vec3(.75,.88,1.))*step(.955,h)*mark(max(g.x,g.y),.045,px)*1.8; } return m; }
@@ -211,7 +217,7 @@ Look lookAt(vec3 p,vec3 n,float px){ gOn=vec2(1e9); gMuch=0.; Look m=wallAt(p,n,
 // Light of the lamps on a wall. s: whether shadows are asked for.
 vec3 lightAt(vec3 p,vec3 n,bool s){
   float a=s?open(p,n):.8; vec3 q=p+n*(.03+gNear), P=p; p.x+=35.;
-  if(p.y>12.7&&p.x>105.1&&p.y<17.3){ gTo=normalize(vec3(-.5,1.,0.)); gLit=ICE*.35; return ICE*a*(.16+.12*n.y+.55*max(-n.x,0.)*smoothstep(116.,105.,p.x)+.22*max(dot(n,normalize(vec3(109.-p.x,17.-p.y,every(p.z,4.)))),0.)); }
+  if(p.y>12.7&&p.x>105.1&&p.y<17.3){ gTo=normalize(vec3(-.5,1.,0.)); gLit=ICE*.35; return vec3(.72,.84,1.)*1.7*a*(.16+.12*n.y+.55*max(-n.x,0.)*smoothstep(116.,105.,p.x)+.22*max(dot(n,normalize(vec3(109.-p.x,17.-p.y,every(p.z,4.)))),0.)); }
   if(p.x>110.4){
     if(p.x>127.6){ if(p.z>2.42&&abs(p.x-150.)<3.) return liftLight(vec3(3.95-p.z,p.y,p.x-150.),vec3(-n.z,n.y,n.x)); }
     bool way=p.x>127.6, up=p.z>7.3; if(up){ float y=p.y-climb(p.z); gTo=vec3(0.,1.,0.); gLit=COOL*.2; return COOL*a*(.16+.20*exp(-sq(y-1.9)*.6)+.10*n.y); }
