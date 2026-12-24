@@ -40,7 +40,7 @@ void planet_(const std::string& id, const std::string& numbers, Report& r) {
     // One body of each plan, whole.
     std::set<int> plans; for (int k=0;k<n;++k) { if (!plans.insert(int(l.kinds[std::size_t(k)].genome.plan)).second) continue; const auto o=made::whole(l,k,512); const planet::Json g(object(o.glb,20)); const std::string who=id+": "+l.kinds[std::size_t(k)].name;
         r.check(o.skin.size==512 && o.skin.colour.size()==512*512*4 && o.skin.orm.size()==o.skin.colour.size(),who+": no pictures"); r.check(g.word("meshes.0.name")=="near" && g.word("meshes.3.name")=="mark" && g.word("materials.0.name")=="skin",who+": not the shape of a model"); r.check(g.has("skins.0.joints.3") && !g.has("skins.0.joints.64"),who+": bones");
-        const bool flies=l.kinds[std::size_t(k)].top>0; bool walk=false, fly=false; for (int c=0;g.has("animations."+std::to_string(c)+".name");++c) { const auto w=g.word("animations."+std::to_string(c)+".name"); walk|=w=="Walk"; fly|=w=="Fly"; } r.check(flies ? fly : walk,who+": does not move"); }
+        const bool flies=l.kinds[std::size_t(k)].top>0; bool walk=false, fly=false; for (int c=0;g.has("animations."+std::to_string(c)+".name");++c) { const auto w=g.word("animations."+std::to_string(c)+".name"); walk|=w=="Walk"; fly|=w=="Fly"; } r.check(kinds[std::size_t(k)].rooted() || (flies ? fly : walk),who+": does not move"); }
 }
 }
 

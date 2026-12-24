@@ -17,7 +17,7 @@ def main():
     moons = [(p["radiusEarth"], p["numbers"]["gravityG"] * p["radiusEarth"] ** 2 if "numbers" in p else p["gas"]["massEarth"], p["id"], m) for s in systems for p in s["planets"] for m in p.get("moons", [])]
     ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems] + [m["id"] for *_, m in moons]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
-    assert len(life) == len(systems) == 7, (len(life), len(systems))
+    assert len(life) == len(systems) == 8, (len(life), len(systems))
     forms = set()
     for s in systems:
         living = [p for p in s["planets"] if p["id"] in life]

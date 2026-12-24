@@ -69,7 +69,22 @@ SYSTEMS = [
         {**gas("life-moros-c", "Moros c", 1.16, 210, 11.4, "#6fa3a8"), "living": wooded("life-moros", ("Морось", "Moros"), 1240000, 2.2, .42, .78, 11, (.012, .070, .046), .2, 2600, "towers,valley,loops,canyon",
             pressurePa=140000, oxygenPpm=215000, carbonDioxidePpm=3000, oceanPermille=520)},
         gas("life-moros-d", "Moros d", 4.1, 38, 6.2, "#b9a7cf")]),
+    (star("life-krona-star", "Krona's star", 4850, .79, .76, .30, 6.4, 224, 48, 260), [
+        rock("life-krona-b", "Krona b", .19, .7, .89, "#a3785c"),
+        {**rock("life-krona", "Krona", .60, .47, .92, "#6f8f5a", pressurePa=170000, oxygenPpm=230000, carbonDioxidePpm=2500, oceanPermille=430), "day": 34, "tilt": 9, "bright": .2,
+         "woods": {"leaf": (.030, .062, .018), "rain": 2300, "vistas": "towers,valley,canyon", "folk": True, "homes": True}},
+        gas("life-krona-d", "Krona d", 1.8, 120, 10.6, "#c7b27f"), gas("life-krona-e", "Krona e", 5.2, 17, 4.1, "#7d9fc2")]),
 ]
+
+
+def settle(n, world, leaf, rain, vistas, **who):
+    """Wet woods as the model makes them, and who lives there: folk, a people of the woods; homes, their villages in the crowns of giant trees (src/Bestiary.h)."""
+    if n["climate"] != "temperate" or n["sea"] != "water" or n["stage"] != "animals" or not n["plants"]["canopy"]:
+        raise SystemExit(f"{world['id']}: {n['climate']}, {n['sea']}, {n['stage']}: no woods there")
+    n.update(tiltDeg=world["tilt"], locked=False, rainMm=rain, vistas=vistas, **who)
+    n["make"]["env"][7], n["make"]["env"][10] = rain, world["tilt"] * 10
+    n["plants"]["canopy"].update(cover=.86, heightM=36, crownM=12.5, leafColor=leaf)
+    n["plants"]["ground"].update(leafColor=[round(v * 1.15, 4) for v in leaf])
 
 
 # Which throw of the dice a planet's moons come from: those of the six worlds with life were chosen among a few, all of them follow the same laws.
@@ -104,7 +119,12 @@ def main():
                 o["gas"] = {"massEarth": q["mass"], "gravityG": round(q["mass"] / q["radius"] ** 2, 3), "fluxEarth": round(flux, 4), "teqK": round(278.6 * flux ** .25, 1), "locked": near, "hours": round(days * 24, 1) if near else 11}
             else:
                 n = numbers[q["id"]]
-                n["name"], n["plants"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}
+                n["name"] = q["name"]
+                if "woods" in q:
+                    settle(n, q, **q["woods"])
+                    n["dayHours"], n["make"]["env"][11], o["bright"] = q["day"], q["day"], q["bright"]
+                else:
+                    n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
                 if "cover" in q:
                     if n["climate"] != "temperate" or n["sea"] != "water":
                         raise SystemExit(f"{q['id']}: {n['climate']}, {n['sea']}: no place for what lives there")
@@ -132,12 +152,9 @@ def main():
             if m := q.get("living"):
                 host = next(p for r in out for p in r["planets"] if p["id"] == q["id"])
                 n, days = numbers[m["id"]], 2 * math.pi * math.sqrt((m["km"] * 1000) ** 3 / (moons.G * moons.EARTH_KG * (q["mass"] + m["mass"]))) / 86400
-                if n["climate"] != "temperate" or n["sea"] != "water" or n["stage"] != "animals" or not n["plants"]["canopy"]:
-                    raise SystemExit(f"{m['id']}: {n['climate']}, {n['sea']}, {n['stage']}: no woods there")
-                n.update(name=m["name"][1], dayHours=round(days * 24, 1), tiltDeg=m["tilt"], locked=False, rainMm=m["rain"], vistas=m["vistas"], folk=True)      # the tides hold one side to the giant; rain: the model takes no account of the warm sea under the giant's tides
-                n["make"]["env"][7], n["make"]["env"][10:12] = m["rain"], [m["tilt"] * 10, round(days * 24)]
-                n["plants"]["canopy"].update(cover=.86, heightM=36, crownM=12.5, leafColor=m["leaf"])
-                n["plants"]["ground"].update(leafColor=[round(v * 1.15, 4) for v in m["leaf"]])
+                settle(n, m, m["leaf"], m["rain"], m["vistas"], folk=True)      # rain: the model takes no account of the warm sea under the giant's tides
+                n.update(name=m["name"][1], dayHours=round(days * 24, 1))      # the tides hold one side to the giant
+                n["make"]["env"][11] = round(days * 24)
                 # Those of its neighbours that would come near it are not there.
                 host["moons"] = [{"id": m["id"], "name": {"ru": m["name"][0], "en": m["name"][1]}, "radiusKm": round(m["radius"] * 6371), "km": m["km"], "days": round(days, 4), "e": 0, "phase": m["phase"], "color": m["leaf"], "bright": m["bright"], "kind": "sea", "from": "disc", "living": True, "numbers": n}] + [o for o in host.get("moons", []) if not .7 < o["km"] / m["km"] < 1.45]
                 n["radiusKm"] = host["moons"][0]["radiusKm"]
