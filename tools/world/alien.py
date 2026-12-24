@@ -96,7 +96,7 @@ SYSTEMS = [
 
 # The great whirlpool of Moros: over the deepest bed of its sea, turned by the tides of the giant. Invented; its shape and the depth of the pit are those of docs/sea.md (examples/planet/Vortices.h).
 # coreM: half of the width of the throat; speedMS: the fastest water, at its edge.
-WHIRLS = {"life-moros": {"lat": 31.5, "lon": -40.5, "coreM": 700, "speedMS": 52, "sense": 1, "heading": 20}}
+WHIRLS = {"life-moros": {"lat": 36, "lon": 30, "coreM": 700, "speedMS": 52, "sense": 1, "heading": 20}}
 
 
 def settle(n, world, leaf, rain, vistas, **who):
