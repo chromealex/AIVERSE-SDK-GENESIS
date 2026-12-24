@@ -4951,6 +4951,8 @@ GENESIS_LANG({
 "До ближайшей суши отсюда 2688 километров. Порой ближайшие люди здесь — экипаж космической станции, когда она пролетает над головой. В этих водах топят отслужившие космические корабли.":"La terre la plus proche est à 2 688 kilomètres. Les humains les plus proches sont parfois l’équipage de la station spatiale quand elle passe au-dessus. On fait tomber dans ces eaux les vaisseaux spatiaux hors service.",
 "Большая голубая дыра":"Grand Trou bleu",
 "Под водоворотом": "Sous le tourbillon",
+"Водоворот": "Tourbillon",
+"Воронка шириной в полтора километра над самой глубокой впадиной моря. Она придумана, а глубину посчитали по скорости воды.": "Un entonnoir d'un kilomètre et demi de large au-dessus de la fosse la plus profonde de la mer. Il est inventé, et sa profondeur est calculée d'après la vitesse de l'eau.",
 "Сила течения взята из источников, форма воронки вычислена по ней. В жизни водоворот живёт минуты и приходит с приливом, здесь он крутится всегда. Дно пролива нарисовано нами.": "La vitesse du courant vient des sources, la forme de l'entonnoir en est calculée. Un vrai tourbillon vit quelques minutes et vient avec la marée ; ici il tourne toujours. Le fond du détroit est dessiné par nous.",
 "Сальстраумен": "Saltstraumen",
 "Одно из самых сильных приливных течений в мире": "L'un des plus forts courants de marée au monde",

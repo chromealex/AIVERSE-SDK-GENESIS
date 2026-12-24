@@ -4951,6 +4951,8 @@ GENESIS_LANG({
 "До ближайшей суши отсюда 2688 километров. Порой ближайшие люди здесь — экипаж космической станции, когда она пролетает над головой. В этих водах топят отслужившие космические корабли.":"Das nächste Land ist 2688 Kilometer entfernt. Die nächsten Menschen sind manchmal die Besatzung der Raumstation, wenn sie darüber hinwegfliegt. In diesen Gewässern versenkt man ausgediente Raumschiffe.",
 "Большая голубая дыра":"Great Blue Hole",
 "Под водоворотом": "Unter dem Strudel",
+"Водоворот": "Strudel",
+"Воронка шириной в полтора километра над самой глубокой впадиной моря. Она придумана, а глубину посчитали по скорости воды.": "Ein anderthalb Kilometer breiter Trichter über der tiefsten Senke des Meeres. Er ist erfunden, seine Tiefe ist aus der Geschwindigkeit des Wassers berechnet.",
 "Сила течения взята из источников, форма воронки вычислена по ней. В жизни водоворот живёт минуты и приходит с приливом, здесь он крутится всегда. Дно пролива нарисовано нами.": "Die Geschwindigkeit der Strömung stammt aus den Quellen, die Form des Trichters ist daraus berechnet. Ein echter Strudel lebt Minuten und kommt mit den Gezeiten; hier dreht er sich immer. Den Grund der Meerenge haben wir gezeichnet.",
 "Сальстраумен": "Saltstraumen",
 "Одно из самых сильных приливных течений в мире": "Einer der stärksten Gezeitenströme der Welt",

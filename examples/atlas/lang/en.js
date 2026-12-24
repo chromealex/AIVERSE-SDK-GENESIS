@@ -4854,6 +4854,8 @@ GENESIS_LANG({
 "До ближайшей суши отсюда 2688 километров. Порой ближайшие люди здесь — экипаж космической станции, когда она пролетает над головой. В этих водах топят отслужившие космические корабли.":"The nearest land is 2,688 kilometres away. The closest people are at times the crew of the space station as it passes overhead. Retired spacecraft are brought down in these waters.",
 "Большая голубая дыра":"Great Blue Hole",
 "Под водоворотом": "Under the whirlpool",
+"Водоворот": "Whirlpool",
+"Воронка шириной в полтора километра над самой глубокой впадиной моря. Она придумана, а глубину посчитали по скорости воды.": "A funnel a kilometre and a half wide over the deepest hollow of the sea. It is invented, and its depth is calculated from the speed of the water.",
 "Сила течения взята из источников, форма воронки вычислена по ней. В жизни водоворот живёт минуты и приходит с приливом, здесь он крутится всегда. Дно пролива нарисовано нами.": "The speed of the current is taken from the sources, the shape of the funnel is calculated from it. A real whirlpool lives for minutes and comes with the tide; here it always turns. The bed of the strait is drawn by us.",
 "Сальстраумен": "Saltstraumen",
 "Одно из самых сильных приливных течений в мире": "One of the strongest tidal currents in the world",

@@ -4951,6 +4951,8 @@ GENESIS_LANG({
 "До ближайшей суши отсюда 2688 километров. Порой ближайшие люди здесь — экипаж космической станции, когда она пролетает над головой. В этих водах топят отслужившие космические корабли.":"La tierra más cercana está a 2688 kilómetros. Las personas más próximas son a veces la tripulación de la estación espacial cuando pasa por encima. En estas aguas se hunden las naves espaciales retiradas.",
 "Большая голубая дыра":"Gran Agujero Azul",
 "Под водоворотом": "Bajo el remolino",
+"Водоворот": "Remolino",
+"Воронка шириной в полтора километра над самой глубокой впадиной моря. Она придумана, а глубину посчитали по скорости воды.": "Un embudo de un kilómetro y medio de ancho sobre la fosa más profunda del mar. Es inventado, y su profundidad se calculó a partir de la velocidad del agua.",
 "Сила течения взята из источников, форма воронки вычислена по ней. В жизни водоворот живёт минуты и приходит с приливом, здесь он крутится всегда. Дно пролива нарисовано нами.": "La velocidad de la corriente procede de las fuentes y la forma del embudo se calcula a partir de ella. Un remolino real dura minutos y llega con la marea; aquí gira siempre. El fondo del estrecho lo hemos dibujado nosotros.",
 "Сальстраумен": "Saltstraumen",
 "Одно из самых сильных приливных течений в мире": "Una de las corrientes de marea más fuertes del mundo",
