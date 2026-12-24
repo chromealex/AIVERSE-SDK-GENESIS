@@ -432,7 +432,17 @@ void main(){ vec3 d=normalize(vD), C=uBall[8].xyz, l=normalize(-C); float R=uBal
 #else
       float flat2=shore;
 #endif
-      if(flat2>.01){ float shore=flat2; vec3 q1=b*95.+3., q2=q1+lb*.45; cl=max(cl,shore*smoothstep(.55,.72,fbm(q1)+fine_(b*830.,830.)*.8)); sh=max(sh,shore*smoothstep(.55,.72,fbm(q2)+fine_(b*830.+lb*2.,830.)*.8)); } c*=1.-.55*sh*(1.-cl)*(1.-lava*.7); vec3 white=mix(vec3(.92,.95,1.),vec3(.80,.62,.46),smoothstep(.1,.6,lava)); c=mix(c,white*(soft*day*.80+.012*soft)+vec3(1.,.28,.07)*lava*.22,cl*.94); }
+      if(flat2>.01){ float shore=flat2; vec3 q1=b*95.+3., q2=q1+lb*.45; cl=max(cl,shore*smoothstep(.55,.72,fbm(q1)+fine_(b*830.,830.)*.8)); sh=max(sh,shore*smoothstep(.55,.72,fbm(q2)+fine_(b*830.+lb*2.,830.)*.8)); } c*=1.-.55*sh*(1.-cl)*(1.-lava*.7); vec3 white=mix(vec3(.92,.95,1.),vec3(.80,.62,.46),smoothstep(.1,.6,lava)); 
+      // Seen whole they have bodies too: heaps on the thick of them, the side away from the Sun in the shade of what stands before it.
+      vec3 body=vec3(1.); if(cl>.02&&lava<.6){ vec3 lt=lb-b*dot(b,lb), w1=(vec3(ns(b*31.),ns(b*31.+7.),ns(b*31.+17.))-.5)*.011; float k1=smoothstep(.011,.0035,foot), k2=smoothstep(.0045,.0014,foot), k3=smoothstep(.0018,.0005,foot);
+        vec3 u0=b+w1, u1=u0+lt*.0045; float e0=ns(u0*47.)*.34+ns(u0*101.+3.)*.26*k1+ns(u0*223.+7.)*.22*k2+ns(u0*487.+1.)*.18*k3, e1=ns(u1*47.)*.34+ns(u1*101.+3.)*.26*k1+ns(u1*223.+7.)*.22*k2+ns(u1*487.+1.)*.18*k3;
+#if DECK
+        float before=sky(normalize(b+lt*.0065),lod*.7), far2=sky(normalize(b+lt*.0150),lod*.7+.6);
+#else
+        float before=cl, far2=cl;
+#endif
+        float thick=smoothstep(.25,.95,cl), lit=clamp(1.-.30*max(before-cl*.75,0.)*thick-.20*max(far2-cl*.65,0.)*thick+(e0-e1)*1.25*thick+.55*(e0-.46)*thick,.42,1.16); body=mix(vec3(.52,.62,.80)*lit,vec3(1.),smoothstep(.30,1.,lit))*mix(.86,1.,thick)*max(lit,.55); }
+      c=mix(c,white*body*(soft*day*.80+.012*soft)+vec3(1.,.28,.07)*lava*.22,cl*.94); }
     float veil=0.;
     // Light of the falling stone on what lies under it.
     if(uAim.w>0.&&uLate.z<0.&&uLate.z>-6.){ float up=uPoint.w*.866, fire=smoothstep(.0175,.0070,up); if(fire>0.){ vec3 A=(uPoint.xyz-n)+uAim.xyz*uPoint.w; float k=dot(A,A); c+=vec3(1.7,.72,.24)*fire*(.35+.65*max(dot(n,A/sqrt(k)),0.))*.000009/(k+.00002)*(.35+dot(c,vec3(.6))); } }
