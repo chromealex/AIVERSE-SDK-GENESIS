@@ -51,6 +51,7 @@
 #include "Stones.h"
 #include "Swarm.h"
 #include "Station.h"
+#include "Camp.h"
 #include "Surge.h"
 #include "Vents.h"
 #include "Fountains.h"
@@ -254,7 +255,7 @@ class World {
     const Visit* craftAt(int i) const { return i>=kCrafts && std::size_t(i-kCrafts)<visits.size() ? &visits[std::size_t(i-kCrafts)] : nullptr; }
 public:
     Cities* cities=nullptr;
-    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Surge* surge=nullptr; Station* station=nullptr;
+    Landmarks* landmarks=nullptr; Fountains* fountains=nullptr; Smokes* smokes=nullptr; Surge* surge=nullptr; Station* station=nullptr; Camp* camp=nullptr;
     Traffic* traffic=nullptr; double wall=0;       // wall: Unix seconds of this frame, for what flies now
     /// A craft of the cards, or an airliner: "flight-" and its address in six hexadecimal digits; or a train: "train-" and its number in eight.
     static bool flies(const std::string& id) { return id.starts_with("flight-") || id.starts_with("train-"); }
@@ -597,6 +598,10 @@ public:
                 if (!surge) { auto l=std::make_unique<Surge>([this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (surge=l.get(); !add(std::move(l))) surge=nullptr; }
                 const auto& c=q["surge"]; SurgeSpec w; w.height=c["heightM"].toDouble(w.height); w.hours=c["hours"].toDouble(w.hours); w.ridges=int(c["ridges"].toDouble(w.ridges)); if (surge) surge->set(int(space.bodies.size())-1,b.radius,w);
             }
+            if (q.has("camp")) {      // people live there, in one place (Camp.h)
+                if (!camp) { auto l=std::make_unique<Camp>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },[this](int i, Vec d) { double h=0; return ground.height(i,d,space.bodies[std::size_t(i)].radius,h) ? h : NAN; }); if (camp=l.get(); !add(std::move(l))) camp=nullptr; }
+                const auto& c=q["camp"]; CampSpec w; w.lat=c["lat"].toDouble(); w.lon=c["lon"].toDouble(); w.turn=c["turn"].toDouble(); if (q.has("soil")) { const auto s=vec(q["soil"]); w.soil[0]=float(s.x); w.soil[1]=float(s.y); w.soil[2]=float(s.z); } if (camp) camp->set(int(space.bodies.size())-1,b.radius,w);
+            }
             if (b.look==Body::Station) {      // nothing of it is made before there is one
                 if (!station) { auto l=std::make_unique<Station>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (station=l.get(); !add(std::move(l))) station=nullptr; }
                 StationSpec w; w.radius=b.radius; w.bay=deck::Way::kLon; if (station) station->set(int(space.bodies.size())-1,w);
@@ -852,6 +857,7 @@ public:
         if (n) fauna->kinds(body,seed,std::move(k)); if (n && planet::Json(table).yes("planets."+key+".past")) bygone_.insert(body); else bygone_.erase(body); if (n && seeking && sought.body==body) seek(body,sought.kind,sought.from);      // the list has come anew: the search begins again over it
         dirty=true; return n;
     }
+    void verdant(int body, Vec up) { const double R=space.bodies[std::size_t(body)].radius; ground.renewRound(body,up,R,1500,120); if (grass) grass->again(body,up,R,1500); dirty=true; }
     void animal(int body, int kind, int beast) { if (fauna && herd) { if (herd->alive(beast)) { fauna->model(body,kind,beast,herd->stride(beast)); herd->need(beast); } else if (beast>=0) fauna->again(body,kind); } dirty=true; }
     bool sharpen(int beast, const std::string& glb) { dirty=true; return herd && herd->sharpen(*dev,beast,glb); }
     std::pair<int,int> beastsKept() const { return herd ? herd->kept() : std::pair{0,0}; }
@@ -2360,7 +2366,7 @@ public:
         ++frames; pageFrame(1); pulse.end();
     }
     /// Under water the clouds are not drawn: what is seen of the sky there is drawn by the surface itself.
-    bool open(const Layer& l) const { return !submerged || (&l!=clouds && &l!=traffic && &l!=surge); }
+    bool open(const Layer& l) const { return !submerged || (&l!=clouds && &l!=traffic && &l!=surge && &l!=camp); }
     /// A body under a pixel keeps its light and grows to a pixel.
     static Body visible(Body b, const Frame& f, double) {
         if (f.pixels<.9) { const double k=.9/f.pixels; b.radius*=k; for (auto& c:b.color) c=float(std::max(c/(k*k)*40,.002)); }
@@ -2843,6 +2849,8 @@ EMSCRIPTEN_KEEPALIVE const float* world_place_marks(int* count) {
     static std::vector<float> o; o=app->placeMarks();
     *count=int(o.size()/4); return o.data();
 }
+/// The workers count with other years of a camp now (planet/Verdure.h): the ground round it and its blades come anew.
+EMSCRIPTEN_KEEPALIVE void world_verdant(int body, double lat, double lon) { app->verdant(body,planet::direction(lat,lon)); }
 EMSCRIPTEN_KEEPALIVE void world_sink(double to) { if (app->dive.on()) app->dive.sink(to); app->dirty=true; }
 /// Keys held: ahead and aside -1..1, until the next call. 0 where there is no sea to fly over.
 EMSCRIPTEN_KEEPALIVE int world_stroke(double ahead, double aside, int fast) { return app->stroke(ahead,aside,fast!=0); }

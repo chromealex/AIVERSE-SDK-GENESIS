@@ -30,8 +30,8 @@ const PLACES = {
     go: [['glacier', 'Над ледником'], ['clouds', 'Замёрзшие облака'], ['hollow', 'В провал'], ['brine', 'К рассолу'], ['deep', 'В рассол'], ['out', 'Наружу'], ['sky', 'Гаргантюа в небе']] },
   'film-edmunds': { name: 'Эдмундс', sub: 'можно дышать', line: 'Сухая каменистая планета, где люди начинают заново',
     told: 'Последняя из трёх планет и единственная, где можно снять шлем. Её видно лишь в конце фильма: камни, песок и лагерь.',
-    ours: 'Фильм почти ничего о ней не говорит. Атмосфера, климат и рельеф посчитаны так, чтобы человек там выжил.',
-    facts: [['Дышать', 'можно', 'Так показано в конце фильма']], go: [['sky', 'Гаргантюа в небе']] },
+    ours: 'Фильм почти ничего о ней не говорит. Атмосфера, климат и рельеф посчитаны так, чтобы человек там выжил. Лагерь придуман нами, на лагерь из фильма он не похож: стоит на дне каньона, в 120 метрах от реки. Ползунок лет показывает, как от него расходится земная жизнь. Скорости взяты с Земли: трава с острова Сюртсей, почвенные корки и лишайники из пустыни на юге Испании. Что земная жизнь здесь приживётся, это наше допущение.',
+    facts: [['Дышать', 'можно', 'Так показано в конце фильма'], ['Дождей за год', '124 мм', 'Как в полупустыне: трава держится только у реки'], ['Трава', '8 метров в год', 'Так быстро она шла по острову Сюртсей'], ['Каньон', '1200 м глубиной', 'Река течёт по его дну']], go: [['camp', 'Лагерь'], ['shore', 'Берег реки'], ['canyon', 'Каньон'], ['sky', 'Гаргантюа в небе']], years: true },
   'film-yavin-star': { name: 'Звезда Явина', sub: 'система Явина', line: 'Звезда, у которой повстанцы взорвали «Звезду смерти»',
     told: 'Вокруг неё ходит красный гигант Явин. На его четвёртой луне прячется база повстанцев, и боевая станция империи летит туда, чтобы уничтожить луну одним выстрелом.',
     ours: 'О самой звезде фильм ничего не говорит. Её размер, яркость и расстояния до планеты выбраны нами.' },
@@ -119,11 +119,11 @@ window.GenesisFilms = async o => {
     const middle = { id: s.id, ...common, kind: 'star', parent: null, order: n, ...light, main: q.planets[0].id, system: () => q, thumb: s.radiusSun ? sun(s.kelvin) : face(s.id), cls: null, radiusKm: s.radiusSun ? s.radiusSun * 695700 : 2.95325 * s.massSun, massSun: s.massSun, hole: !s.radiusSun, meanC: s.radiusSun ? s.kelvin - 273 : null, moons: q.planets.length + q.planets.flatMap(p => p.moons || []).length, span: Math.max(...q.planets.map(p => p.au)), notes: {} };
     // A planet, then its moons: on the wheel all of them stand beside the star.
     middle.kids = q.planets.flatMap(p => [p, ...(p.moons || []).map(m => ({ ...m, au: p.au, around: p.id, orbitKm: m.km, radiusEarth: m.radiusKm / 6371 }))]).map(p => {
-      const plain = { id: p.id, ...common, kind: p.orbitKm ? 'moon' : 'planet', parent: s.id, around: p.around, flies: true, order: p.au + (p.orbitKm || 0) / 1e9, ...light, thumb: face(p.id), kids: null, cls: null, radiusKm: p.radiusEarth * 6371, meanC: null, minC: null, maxC: null, gases: [], au: p.orbitKm ? null : p.au, orbitKm: p.orbitKm, periodDays: p.days, dayHours: p.dayHours || null, locked: false, ecc: p.e, M0: p.phase, notes: {} };
+      const plain = { id: p.id, ...common, kind: p.orbitKm ? 'moon' : 'planet', parent: s.id, around: p.around, flies: true, camp: p.camp, order: p.au + (p.orbitKm || 0) / 1e9, ...light, thumb: face(p.id), kids: null, cls: null, radiusKm: p.radiusEarth * 6371, meanC: null, minC: null, maxC: null, gases: [], au: p.orbitKm ? null : p.au, orbitKm: p.orbitKm, periodDays: p.days, dayHours: p.dayHours || null, locked: false, ecc: p.e, M0: p.phase, notes: {} };
       if (!p.numbers) return Object.assign(plain, p.gas ? { gravity: p.gas.gravityG } : {});
       const m = p.numbers, air = m.make.env, o2 = air[2] / 1e3, co2 = air[8] / 1e6;
-      // The buttons of Tatooine lead to all kinds of its places already.
-      return { ...plain, wonders: p.id === 'film-tatooine', gravity: m.gravityG, meanC: Math.round(m.surfaceC), minC: null, maxC: null, pressurePa: m.pressurePa,
+      // The buttons of Tatooine lead to all kinds of its places already; on Edmunds the slider of years needs the room.
+      return { ...plain, wonders: ['film-tatooine', 'film-edmunds'].includes(p.id), gravity: m.gravityG, meanC: Math.round(m.surfaceC), minC: null, maxC: null, pressurePa: m.pressurePa,
         gases: [['N₂', Math.max(0, 1 - o2 - co2)], ['O₂', o2], ['CO₂', co2]].filter(g => g[1] > 1e-4), dayHours: m.locked ? null : m.dayHours, locked: m.locked };
     }); worlds.push(middle, ...middle.kids);
   });
@@ -146,10 +146,20 @@ window.GenesisFilms = async o => {
 
   // ---- on the picture: where to look
   let at = null; const row = () => at && at.spots.querySelector('div:not(.clock)');
+  // Edmunds: how far the life brought by people has come, by the years since they landed (planet/Verdure.h).
+  const STAGES = [[1, 'Голая пустыня, растений ещё нет'], [8, 'Первые грядки у лагеря'], [22, 'Вокруг лагеря темнеет корка из бактерий и лишайников'], [45, 'Трава дошла до реки и идёт по берегу'], [101, 'Вдоль реки зелёная полоса, дальше ей не хватает воды']];
+  let years = 0, asked = 0;
+  function calendar(e) {
+    const box = document.createElement('label'); box.className = 'film-years'; box.innerHTML = '<b></b><input type="range" min="0" max="100" step="1" data-edge="11"><small></small>'; const knob = box.querySelector('input'); knob.value = years;
+    const tell = () => { const text = T('Лет после высадки: {n}', { n: years }), stage = T(STAGES.find(s => years < s[0])[1]); box.querySelector('b').textContent = text; box.querySelector('small').textContent = stage; knob.setAttribute('aria-valuetext', text + '. ' + stage); };
+    knob.setAttribute('aria-label', T('Годы после высадки')); knob.addEventListener('input', () => { years = +knob.value; tell(); clearTimeout(asked); asked = setTimeout(grow, 120); if (at && at.view.state().altitude > 4000) visit('camp'); }); tell(); e.append(box);
+  }
+  const green = () => at && PLACES[at.world.id]?.years && [at.view, at.view.view].find(v => v && v.verdure);      // the page hands over its own view, the scene's lies inside
+  const grow = () => { const v = green(); if (v) v.verdure(at.world.id, years).catch(e => console.warn(e)); };
   function buttons() {
     const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
-    for (const b of e.querySelectorAll('[data-film]')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
-    e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false;
+    for (const b of e.querySelectorAll('[data-film], .film-years')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
+    e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
   }
   // Pandora: its giant stands over longitude 0 for ever. Places: a glade in a wood on the other side, the shore from where the giant is seen a third of the way up.
   const GLOW = { lat: 23.999661, lon: -140.001054 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 118, heading: 95 };
@@ -163,6 +173,7 @@ window.GenesisFilms = async o => {
     // `v` is the view of the page, `world` the scene behind it.
     if (!at || !at.world.film) return; const v = whole(at.view), world = at.view.view || at.view, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
     run++; if (k === 'white' || LOOK[k]) return three(k, v);
+    if (k === 'camp' || k === 'shore' || k === 'canyon') camp(k, v);
     // The way there takes some ten seconds; the wave is then so far that one sees all of it and of the sea that draws back, and comes in a minute.
     if (k === 'wave') { const q = world.surge && world.surge(at.world.id, 9500, 10); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: 70, tilt: 88 }); }
     // To the bed of a hollow, seven metres from the first of the springs of examples/planet/Shoals.h.
@@ -196,6 +207,11 @@ window.GenesisFilms = async o => {
     if (k === 'icecap') { const s = v.state().sun; if (s) v.go({ lat: 74, lon: s.lon, heading: 0, distance: 2.6e6, tilt: 30 }); }
     if (k === 'moons') { const q = moonrise(v); if (q) v.go(q); }
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
+  }
+  // The camp lies on the floor of a canyon: two hours before or after noon the star stands over its walls.
+  function camp(k, v) {
+    const { lat, lon } = find(at.world.id).camp, s = v.state(), turn = lon - 32; if (v.sunOver) shone = v, v.sunOver(s.sun && s.sun.lat != null ? s.sun.lat : -9, turn);
+    v.go({ body: at.world.id, lat, lon, ...{ camp: { heading: 110, distance: 95, tilt: 80 }, shore: { lat: lat - .0008, lon: lon + .00115, heading: 330, distance: 60, tilt: 82 }, canyon: { heading: 200, distance: 1500, tilt: 80 } }[k] });
   }
   // The planet of three suns. They stand together, or its neighbour before the near one, only on certain days: the date goes there, and back when one leaves.
   // Of the finest places of the planet and the hours of those days the best is taken: rocks before the camera and the suns where they should be.
@@ -241,7 +257,7 @@ window.GenesisFilms = async o => {
     return best && { lat, lon: best.lon, heading: best.heading, distance: 1500, tilt: 90 + best.h * .75 };
   }
   let late = null;
-  addEventListener('genesis:land', e => { at = e.detail; buttons(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
+  addEventListener('genesis:land', e => { at = e.detail; buttons(); if (years) grow(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
   addEventListener('genesis:leave', () => { home(); trip++; if (shone) { if (shone.sky) shone.sky(null); if (shone.sunOver) shone.sunOver(null); } shone = null; at = null; });
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-film]'); if (!b) return; if (b.closest('.films')) { late = { id: b.dataset.world, k: b.dataset.film }; o.dive(b.dataset.world, () => { if (!at || at.world.id !== b.dataset.world) return; late = null; visit(b.dataset.film); }); } else visit(b.dataset.film); });
   if (T.onchange) T.onchange(buttons);
