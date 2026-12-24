@@ -75,7 +75,7 @@ struct Tree { Vec at; float a, age; std::uint32_t kind, part; };
 struct Patch { Area kind=NoArea; std::vector<Ring> rings; bool made=false, bare=false; std::uint8_t look=0; Color paint{}; bool flows=false; };       // flows: a river, a canal or a dock, not a pond; made: by hand (Places.h), in its own colour and stuff; bare: only people walk there, nothing is drawn
 inline constexpr std::uint8_t kBrine=1;      // Patch::look of a salt pond: `paint` is the colour of its water
 /// Sea water goes from pond to pond and grows thicker: grey green at first, then milky, pink with the microbes of brine, and in the end a white crust with little over it.
-inline Color brineOf(std::uint32_t h) { static constexpr Color kinds[8]={{104,116,104},{116,122,106},{146,142,124},{158,150,130},{152,140,124},{172,136,126},{186,150,140},{204,194,182}}; h^=h>>15; h*=0x2C1B3C6Du; h^=h>>13; return kinds[h&7]; }
+inline Color brineOf(std::uint32_t h) { static constexpr Color kinds[8]={{104,116,104},{116,122,106},{146,142,124},{158,150,130},{152,140,124},{164,138,126},{176,152,140},{204,194,182}}; h^=h>>15; h*=0x2C1B3C6Du; h^=h>>13; return kinds[h&7]; }
 struct Kept { struct Place { std::vector<Ring> outline; unsigned gone; }; std::vector<Place> places; std::vector<Point> lamps; std::vector<Sapling> wood; std::vector<Car> things; struct Pool { Point at; float radius; std::uint8_t tone, power; }; std::vector<Pool> pools; };
 /// Where streets meet, worked out by Drive.h: what is painted there, which corners are round, where signals stand. Places in units of the cell, sizes in metres.
 struct Plan {
