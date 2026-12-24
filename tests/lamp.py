@@ -33,7 +33,7 @@ near(L.pale(2 * L.NEAR), 0, 0, "from orbit"); near(len(L.beam({ power: 1, x: .5,
 // By itself: near the ground in the dark, not high up, not in a town; it lets go later than it takes.
 const by = (q, lit, want, what) => near(+L.alone({ high: -1, low: 2, town: 0, ...q }, lit), want, 0, what);
 by({}, false, 1, "night"); by({ high: -.05 }, false, 0, "dusk"); by({ high: -.05 }, true, 1, "dawn, still lit"); by({ high: 0 }, true, 0, "sunrise");
-by({ low: 2300 }, false, 0, "high up"); by({ low: 2300 }, true, 1, "going up"); by({ low: 3000 }, true, 0, "far up"); by({ low: Infinity }, true, 0, "a craft"); by({ town: .5 }, true, 0, "a town"); by({ town: undefined }, false, 1, "no towns here");
+by({ low: 2300 }, false, 0, "high up"); by({ low: 2300 }, true, 1, "going up"); by({ low: 3000 }, true, 0, "far up"); by({ low: Infinity }, true, 0, "a craft"); by({ town: .5 }, true, 0, "a town"); by({ town: undefined }, false, 1, "no towns here"); by({ shines: true }, false, 0, "a wood that shines by itself");
 // The button: the lamp lights, the visitor puts it out, a new night does not light it; the visitor lights it, the next night lights it again.
 const names = new Set(), box = { style: {}, setAttribute() {}, append() {}, blur() {}, classList: { contains: c => names.has(c), toggle: (c, v) => v ? names.add(c) : names.delete(c) } }; let beat, now = 0, given = 0, frame = null;
 document.getElementById = () => box; document.createElement = () => box; globalThis.matchMedia = () => ({ matches: false }); globalThis.setInterval = f => (beat = f, 1); globalThis.requestAnimationFrame = f => (frame = f, 1); performance.now = () => now;
