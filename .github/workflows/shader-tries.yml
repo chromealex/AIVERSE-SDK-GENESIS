@@ -1,15 +1,31 @@
 name: Shader tries
-on: { push: { branches: ['claude/project-thread-96xe60'], paths: ['tools/bench/tmp/var.json.gz'] } }
+on: { push: { branches: ['claude/project-thread-96xe60'], paths: ['tools/bench/tmp/run.txt'] } }
 permissions: { contents: read }
 jobs:
   open:
-    name: part ${{ matrix.part }}
+    name: ${{ matrix.browser }} ${{ matrix.tour }} ${{ matrix.more }}
     runs-on: windows-latest
-    timeout-minutes: 15
-    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5] } }
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: msedge, tour: 'venus@8:13.165:32.12 wait@20 still@240 wait@60 rate@86400 rate@1 venus' }
+          - { browser: chrome, tour: 'mars@5 wait@20 still@240 wait@60 moon@5 wait@60' }
+          - { browser: chrome, tour: 'earth@30 wait@30 still@300 wait@90 earth@3 wait@60' }
+          - { browser: msedge, tour: 'earth@30 wait@30 still@300 wait@90 earth@3 wait@60' }
     steps:
       - uses: actions/checkout@v4
-        with: { sparse-checkout: tools/bench }
+        with: { path: tools, sparse-checkout: tools/bench }
+      - uses: actions/checkout@v4
+        with: { path: site, ref: 30da207749d6f373fdd30fd449779b67d05fcc00 }
       - run: npm install --no-save playwright
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
-      - run: node tools/bench/tmp/var.mjs ${{ matrix.part }} 6 8011
+      - shell: pwsh
+        env: { TOUR: '${{ matrix.tour }}', VIEW: '320x180' }
+        run: |
+          Copy-Item tools/tools/bench/tmp/world.js site/world/world.js -Force
+          Start-Process python -ArgumentList 'tools/tools/bench/windows_serve.py','site','8010' -WindowStyle Hidden
+          Start-Sleep 4
+          node tools/tools/bench/tmp/ws.mjs 'http://localhost:8010/?grains=1${{ matrix.more }}' ${{ matrix.browser }} 45 out
+          exit $LASTEXITCODE
