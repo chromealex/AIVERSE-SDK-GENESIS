@@ -137,7 +137,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h FoodWeb.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h FrameReport.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Traverse.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h FrameReport.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Traverse.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h KitGame.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 # The body plans against Earth data (docs/body-validation.md).
 list(APPEND files BodyValidation.h)
@@ -604,6 +604,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(kit${mode} tests/Kit.cpp)
   target_link_libraries(kit${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME kit_${mode} COMMAND kit${mode})
+  # The kit's game (src/KitGame.h): weather, fire, villages, quests and riding from a planet's reply.
+  add_executable(kitgame${mode} tests/KitGame.cpp)
+  target_link_libraries(kitgame${mode} PRIVATE genesis_package${mode})
+  add_test(NAME kitgame_${mode} COMMAND kitgame${mode} "${CMAKE_BINARY_DIR}/kitgame-${mode}.txt")
   # Example game on the public API only (examples/game/Expedition.h).
   add_executable(game${mode} tests/Game.cpp)
   target_include_directories(game${mode} PRIVATE examples/game)
@@ -816,6 +820,10 @@ add_test(NAME world_ground COMMAND world_ground)
 add_executable(world_stones tests/WorldStones.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
 target_include_directories(world_stones PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_stones COMMAND world_stones)
+# Small stones stand where the pictures of the ground show them.
+add_executable(world_lying tests/WorldLying.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(world_lying PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_lying COMMAND world_lying "${CMAKE_SOURCE_DIR}/examples/world/materials/lying.bin" "${CMAKE_SOURCE_DIR}/examples/world/materials/layers.json" "${CMAKE_SOURCE_DIR}/examples/world/Macro.h")
 # Steam, a jet and the trail of a meteor over single places (docs/volcanoes.md).
 add_executable(world_smokes tests/Smokes.cpp)
 target_include_directories(world_smokes PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
@@ -1113,6 +1121,9 @@ set_tests_properties(memory_parity PROPERTIES DEPENDS "memory_0;memory_1")
 add_test(NAME quest_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/quest-0.txt" "${CMAKE_BINARY_DIR}/quest-1.txt")
 set_tests_properties(quest_parity PROPERTIES DEPENDS "quest_0;quest_1")
+add_test(NAME kitgame_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/kitgame-0.txt" "${CMAKE_BINARY_DIR}/kitgame-1.txt")
+set_tests_properties(kitgame_parity PROPERTIES DEPENDS "kitgame_0;kitgame_1")
 add_test(NAME realm_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/realm-0.txt" "${CMAKE_BINARY_DIR}/realm-1.txt")
 set_tests_properties(realm_parity PROPERTIES DEPENDS "realm_0;realm_1")
