@@ -7,7 +7,9 @@
 // CRYSTALS=0.1,400,0.4: diamond dust, `crystals` of Crystals.h (AIR=1 too). SUN_AT=0: degrees from the middle of the picture to the star, 109. AIR=1 draws the sky as well.
 // GROW="grass trees", shares 0..1: with EVEN, plants in patches of a metre on that ground; moss where the body has it.
 // LENS=1: through the macro lens of the viewer (MacroLens.h).
-// BODY: a folder of examples/solar with shape.bin, or one written by genesis_globe. PITCH: degrees above the horizon.
+// BODY: a folder of examples/solar with shape.bin, one written by genesis_globe, or a .json file with the numbers of a planet nobody has mapped (planet/Imagine.h); then VISTAS=1 lists its places and
+// VISTA="LAT LON X Y TX TY" stands X metres ahead and Y to the left of the middle of the place that lies there and looks to the other two, LAT, LON and HEADING are not read.
+// PITCH: degrees above the horizon.
 #include "Stones.h"
 #include "Moss.h"
 #include "Macro.h"
@@ -100,12 +102,17 @@ int aiverseMain(int argc, char** argv) {
     const std::filesystem::path body(argv[1]);
     const auto picture=[&](const char* name, std::intptr_t* p) { int w=0, h=0, n=0; auto* d=stbi_load((body/name).c_str(),&w,&h,&n,4); p[0]=d ? w : 0; p[1]=d ? h : 0; p[2]=reinterpret_cast<std::intptr_t>(d); };
     std::intptr_t p[12]{};
-    int at=-1;
+    int at=-1; std::string made;
     if (std::filesystem::exists(body/"shape.bin")) {
         const auto all=aiverse::Json::parse(file(body.parent_path()/"bodies.json"));
         std::string json="{}"; for (const auto& b : all["bodies"].items()) if (b["id"].str()==body.filename().string()) json=b.dump();
         const auto mesh=file(body/"shape.bin"); picture("color.jpg",p+9);
         at=world_open_rock(json.data(),int(json.size()),packed(mesh,p));
+    } else if (body.extension()==".json") {
+        const auto numbers=file(body); auto* o=world_imagine(numbers.data(),int(numbers.size()),1024); if (!o) { std::fprintf(stderr,"no such numbers\n"); return 1; }
+        made=o->globe; const int size[4]={512,256,512,256}; auto* m=world_maps(int(o->relief.size()),size[0],size[1],size[2],size[3],0,0);
+        for (int k=0;k<3;++k) std::memcpy(world_maps_at(m,k),world_imagined(o,k+1),std::size_t(world_imagined_size(o,k+1)));
+        at=world_open(made.data(),int(made.size()),1024,512,m); world_imagined_drop(o);
     } else {
         const auto json=file(body/"globe.json"), relief=inflated(file(body/"height.bin"));
         const char* names[]={"life.jpg","ground.jpg","clouds.jpg","color.jpg"}; for (int i=0;i<4;++i) picture(names[i],p+3*i);
@@ -126,7 +133,12 @@ int aiverseMain(int argc, char** argv) {
         if (const char* grow=std::getenv("GROW")) { std::sscanf(grow,"%lf %lf",&even->grass,&even->trees); const auto& leaf=j["plants"]["ground"].isObject() ? j["plants"]["ground"] : j["plants"]["canopy"]; for (std::size_t k=0;k<3;++k) even->green[k]=std::uint8_t(std::lround(std::sqrt(leaf["leafColor"][k].toDouble(.05)*.8+.02)*255)); }
         bodies[std::size_t(at)]=std::make_unique<pl::Drifts>(std::move(even),j["pressurePa"].toDouble(0)>100); }
     const auto& surface=*bodies[std::size_t(at)];
-    const double lat=std::atof(argv[3]), lon=std::atof(argv[4]), alt=std::atof(argv[5]), rad=pl::kPi/180, pitch=std::atof(argv[6])*rad, heading=std::atof(argv[7])*rad, high=std::atof(argv[8])*rad;
+    if (std::getenv("VISTAS")) { std::puts(world_vistas(at,24)); return 0; }
+    double lat=std::atof(argv[3]), lon=std::atof(argv[4]), heading=std::atof(argv[7])*pl::kPi/180; const double alt=std::atof(argv[5]), rad=pl::kPi/180, pitch=std::atof(argv[6])*rad, high=std::atof(argv[8])*rad;
+    if (const char* e=std::getenv("VISTA")) {
+        double q[6]{}; std::sscanf(e,"%lf %lf %lf %lf %lf %lf",q,q+1,q+2,q+3,q+4,q+5); const auto* all=pl::vistasOf(&surface); const auto* place=all ? all->near(pl::direction(q[0],q[1])) : nullptr; if (!place) { std::fprintf(stderr,"no place there\n"); return 1; }
+        const Vec from=all->at(*place,q[2],q[3]), to=all->at(*place,q[4],q[5]), e0=pl::normalize(pl::cross({0,1,0},from)), n0=pl::cross(from,e0); lat=pl::latitude(from); lon=pl::longitude(from); heading=std::atan2(pl::dot(to-from,e0),pl::dot(to-from,n0));
+    }
     const Vec up=pl::direction(lat,lon), north=pl::normalize(Vec{0,1,0}-up*up.y), east=pl::cross(north,up);
     const double R=surface.radius(), floor=std::max(surface.height(up,.0015),surface.sea());
 
@@ -146,7 +158,7 @@ int aiverseMain(int argc, char** argv) {
     const auto turn=render::quat::axisAngle({0,1,0},float(-heading))*render::quat::axisAngle({1,0,0},float(pitch));
     f.camera.setPose({0,0,0},turn); f.camera.fovY=std::getenv("FOV") ? float(std::atof(std::getenv("FOV"))) : .62f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
     const double to=heading+(std::getenv("SUN_AT") ? std::atof(std::getenv("SUN_AT"))*rad : 1.9); f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(to)+north*std::cos(to))*std::cos(high)); { const float e=std::getenv("EXPOSURE") ? float(std::atof(std::getenv("EXPOSURE"))) : 1.f; f.sunColor={.85f*e,.84f*e,.82f*e}; }
-    const auto globe=std::filesystem::exists(body/"globe.json") ? file(body/"globe.json") : std::string("{}"); const auto json=aiverse::Json::parse(globe);
+    const auto globe=!made.empty() ? made : std::filesystem::exists(body/"globe.json") ? file(body/"globe.json") : std::string("{}"); const auto json=aiverse::Json::parse(globe);
     gw::Macro macro;        // what the ground is made of; without its sheets the plain ground stands
     if (const std::filesystem::path from="examples/world/materials"; std::filesystem::exists(from/"layers.json")) {
         for (const auto& name : macro.add(0,globe,file(from/"layers.json"))) {

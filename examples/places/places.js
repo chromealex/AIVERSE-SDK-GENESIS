@@ -172,7 +172,7 @@ let atlas = null, turn = 0, book = null;
 const sheet = window.GenesisSheet || new Promise((ok, no) => { const e = document.createElement("script"); e.src = HERE + "../craft/sheet.js" + V; e.onload = ok; e.onerror = () => no(new Error("sheet.js")); document.head.append(e); });
 async function show(d) { hide(); const me = ++turn; if (d.world.id !== "earth" || !d.view.engine) return null; book = book || fetch(HERE + "earth.json" + V).then(r => { if (!r.ok) throw new Error("earth.json: " + r.status); return r.json(); }).catch(e => { book = null; throw e; }); const data = await book; await sheet; return me === turn ? atlas = new Atlas(d, data) : null; }
 function hide() { turn++; if (atlas) atlas.dispose(); atlas = null; }
-addEventListener("genesis:land", e => show(e.detail).catch(x => console.warn("places.js:", x.message))); addEventListener("genesis:leave", hide); T.onchange(() => setTimeout(() => atlas && atlas.words(), 0));
+addEventListener("genesis:land", e => show(e.detail).catch(x => console.warn("places.js:", x.message))); addEventListener("genesis:leave", hide); T.onchange(() => atlas && atlas.words(), 2);
 for (const f of [document.querySelector('link[href*="craft/craft.css"]') ? "" : "../craft/craft.css", "places.css"]) if (f) { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = HERE + f + V; document.head.append(l); }
 window.GenesisPlaces = { show, hide, open: (id, go = true) => !!atlas && atlas.open(id, go), dive: (id, i, view) => atlas && atlas.dive(id, i, view), get atlas() { return atlas; } };
 })();
