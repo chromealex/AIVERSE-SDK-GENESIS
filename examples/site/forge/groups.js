@@ -48,7 +48,7 @@ function air(p, m) {
 
 // ---- ground ---------------------------------------------------------------------------------------------------------------------
 function ground(p, m) {
-  const b = m || p, r = reply(p, m), wet = r && r.verdict.liquidWater && !m, top = high(b), frozen = r && r.verdict.climate === 'frozen' && b.water > .02, scale = v => Math.abs(v - 1) < .02 ? T('обычно') : v < .01 ? T('нет') : times(v), melt = !!value(r, 'magmaOcean');
+  const b = m || p, r = reply(p, m), wet = r && r.verdict.liquidWater && !m, top = high(b), frozen = r && r.verdict.climate === 'frozen' && b.water > .02, scale = v => v < .01 ? T('нет') : times(Math.abs(v - 1) < .02 ? 1 : v), melt = !!value(r, 'magmaOcean');
   const one = (key, label, o) => dial('own-' + key, label, { ...o, get: () => b[key] ?? 1, set: v => { if (Math.abs(v - 1) < .02) delete b[key]; else b[key] = +v.toFixed(2); }, say: scale, own: () => b[key] != null, act: 'model:' + key });
   return group('ground', T('Поверхность'), [T(b.rock ? ROCKS[b.rock] : 'цвет по модели'), top ? T('горы до {n} км', { n: sig(top / 1e3) }) : ''].filter(Boolean).join(' · '), () =>
     `<h3>${T('Цвет породы')}</h3><div class="chips four">${chip('rock:', 'background:conic-gradient(#8a5b3e,#c9b27c,#77726c,#8a5b3e)', T('По модели'), !b.rock)}${Object.entries(ROCKS).map(([k, n]) => chip('rock:' + k, swatch([S.ROCKS[k].sand, S.ROCKS[k].soil].map(css).join() + ' 60%,#0d0b0a'), T(n), b.rock === k)).join('')}</div>`

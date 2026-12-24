@@ -5184,8 +5184,8 @@ GENESIS_LANG({
 "Облачность":"Bewölkung",
 "Одна сторона всегда на свету, другая всегда в темноте. Смены дня, ночи и времён года нет":"Eine Seite liegt immer im Licht, die andere immer im Dunkeln. Tag, Nacht und Jahreszeiten wechseln nicht",
 "Одной стороной":"Eine Seite zum Stern",
-"Орбита и вращение":"Umlaufbahn und Drehung",
-"Орбита спутника":"Umlaufbahn des Mondes",
+"Орбита и вращение":"Bahn und Drehung",
+"Орбита спутника":"Bahn des Mondes",
 "От такого количества углекислого газа крупные животные погибнут":"An so viel Kohlendioxid würden große Tiere sterben",
 "Планета мнёт спутник приливами и греет его: {n} от нагрева Ио, самого вулканического спутника Юпитера":"Der Planet knetet den Mond mit Gezeiten und erwärmt ihn: {n} der Erwärmung von Io, dem vulkanischsten Mond Jupiters",
 "Плотность":"Dichte",
@@ -5213,4 +5213,5 @@ GENESIS_LANG({
 "обычно":"üblich",
 "одной стороной к звезде":"eine Seite zum Stern",
 "сутки {t}":"Tag {t}",
+"Масса планеты":"Masse des Planeten",
 });

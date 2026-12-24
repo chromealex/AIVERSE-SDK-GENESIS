@@ -5116,4 +5116,5 @@ GENESIS_LANG({
 "обычно":"usual",
 "одной стороной к звезде":"one side to the star",
 "сутки {t}":"day {t}",
+"Масса планеты":"Mass of the planet",
 });
