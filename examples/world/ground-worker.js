@@ -311,7 +311,7 @@ onmessage = async e => {
     try {
       if (m.cities) CITIES = m.cities;
       // Lists of heights and of towns: asked for now, they are here by the time the maps lie in place.
-      const lists = m.heights ? Promise.all(['heights.json', 'dry.bin', 'geoid.bin', 'lakes.bin'].map(n => load(m.heights + n).then(r => r[0], x => { if (n !== 'lakes.bin') throw x; return null; }))) : null, towns = lists && sites(); if (lists) { lists.catch(() => {}); towns.catch(() => {}); }
+      const lists = m.heights ? Promise.all(['heights.json', 'dry.bin', 'geoid.bin', 'lakes.bin'].map(n => load(m.heights + n).then(r => r[0], x => { if (n !== 'lakes.bin') throw x; return null; })).concat(load(new URL('silt/earth.bin', self.location).href).then(r => r[0], () => null))) : null, towns = lists && sites(); if (lists) { lists.catch(() => {}); towns.catch(() => {}); }
       const peaks = m.lola ? load(m.lola + 'heights.json') : null; if (peaks) peaks.catch(() => {});
       const size = m.pictures.flatMap(p => p ? [p.width, p.height] : [0, 0]), maps = g._world_maps(m.relief.size, ...size); let n;
       try { for (const [i, p] of [m.relief, ...m.pictures.map(p => p && p.blob), m.pictures[2] && m.pictures[2].hue].entries()) if (p) await pour(p, g._world_maps_at(maps, i)); } catch (x) { g._world_maps_drop(maps); throw x; }
@@ -319,9 +319,10 @@ onmessage = async e => {
       if (n < 0) throw new Error('the files do not open'); bodies[m.open] = n; if (m.rough) lighter.add(m.open); else lighter.delete(m.open); if (m.rock) { postMessage({ opened: m.open }); return; }
       if (m.lola) try { const [j] = await peaks; if (held([j], p => g._world_moon(bodies[m.open], p, j.length))) measured[m.open] = m.lola; } catch (x) { console.warn('heights: ' + x.message); }
       if (m.heights) try {
-        const [j, d, geo, wet] = await lists, n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
+        const [j, d, geo, wet, silt] = await lists, n = new DataView(d.buffer).getUint32(0, true), blocks = await inflate(d.subarray(4 + n * 2)), round = await inflate(geo);
         if (held([j, d.subarray(4, 4 + n * 2), blocks, round], (a, b, c, q) => g._world_heights(bodies[m.open], a, j.length, b, n * 2, c, blocks.length, q, round.length))) {
           if (wet) { const k = new DataView(wet.buffer, wet.byteOffset).getUint32(0, true), ponds = await inflate(wet.subarray(4 + k * 2)); if (!held([wet.subarray(4, 4 + k * 2), ponds], (a, b) => g._world_lakes(bodies[m.open], a, k * 2, b, ponds.length))) console.warn('lakes do not open'); }
+          if (silt) { const b = await inflate(silt); if (!held([b], p => g._world_murk(bodies[m.open], p, b.length))) console.warn('silt does not open'); }
           measured[m.open] = m.heights; g._world_packed(bodies[m.open], light); await towns.then(() => g._world_built(bodies[m.open], 0, 0, 0, 0), () => {});
         }
       } catch (x) { console.warn('heights: ' + x.message); }
