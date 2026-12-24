@@ -1,4 +1,5 @@
 // The ground of a planet from the files genesis_globe wrote, unpacked by the page, and of a small body from its mesh.
+#include "Basin.h"
 #include "Blades.h"
 #include "Canyons.h"
 #include "Drifts.h"
@@ -59,6 +60,7 @@ constexpr CrustKind frozenSea{1,.8,.6,.7,.34,.30,0,.3,1,{.10,.30,.52},{.42,.60,.
 std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g, const Json& of) {
     const Ground& own=*g; std::unique_ptr<Surface> land=std::move(g); if (Vistas::suits(own.planet())) land=std::make_unique<Vistas>(std::move(land),own);
     if (Canyons::suits(own.planet())) land=std::make_unique<Canyons>(std::move(land),own);
+    if (of.has("basin.3")) land=std::make_unique<Basin>(std::move(land),own,of.number("basin.0"),of.number("basin.1"),of.number("basin.2"),std::uint32_t(of.number("basin.3")));
     return of.has("camp.lat") ? Verdure::over(std::move(land),of.number("camp.lat"),of.number("camp.lon"),own.planet().rainMm) : std::move(land);
 }
 } // namespace
