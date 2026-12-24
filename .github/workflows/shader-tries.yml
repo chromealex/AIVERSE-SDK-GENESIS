@@ -10,10 +10,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: venus-low, browser: msedge, tour: 'venus@8:13.165:32.12 wait@240' }
-          - { name: venus-rate, browser: msedge, tour: 'venus@8:13.165:32.12 rate@86400 rate@3600 rate@21600 rate@86400 venus' }
-          - { name: venus-up, browser: chrome, tour: 'venus@36:13.165:32.12 wait@60 venus venus@36:13.165:32.12 venus' }
-          - { name: mars-rate, browser: chrome, tour: 'mars@8:13:32 rate@3600 titan@8:13:32 rate@86400' }
+          - { name: edge-venus, browser: msedge, tour: 'venus@8:13.165:32.12 rate@86400 venus venus@36:13.165:32.12 wait@60' }
+          - { name: chrome-titanic, browser: chrome, tour: 'dive:titanic' }
+          - { name: chrome-low, browser: chrome, tour: 'earth@3 mars@2:13:32 moon@2:10:20 titan@2:13:32' }
     steps:
       - uses: actions/checkout@v4
         with: { path: tools, sparse-checkout: tools/bench }
@@ -24,9 +23,10 @@ jobs:
       - shell: pwsh
         env: { TOUR: "${{ matrix.tour }}" }
         run: |
+          Copy-Item tools/tools/bench/tmp/world.js site/world/world.js -Force
           Start-Process python -ArgumentList 'tools/tools/bench/windows_serve.py','site','8010' -WindowStyle Hidden
           Start-Sleep 4
-          node tools/tools/bench/windows_start.mjs http://localhost:8010/ ${{ matrix.browser }} 30 out
+          node tools/tools/bench/windows_start.mjs http://localhost:8010/ ${{ matrix.browser }} 45 out
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "${{ matrix.name }}", path: out/page.png }
