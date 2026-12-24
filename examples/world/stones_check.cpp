@@ -4,12 +4,14 @@
 // SEA=1: with its sea and the lower sides of floes (AIR=1 too); TILES=N: the picture after so many tiles of the ground and as many of the ice have arrived, BEDS=N: of the ground alone, LOOSE=1: in any order.
 // YEAR=LS: the season at this longitude of the star, 270 is the northern winter; YEAR_OF="tilt cold hot rain days", degrees and mm: of a planet nobody has measured.
 // EVEN=0.1: rubble of the body on even ground of its colour, a tenth of it bare rock: seconds. SHORE=0.1: a beach of that slope, its sea to the south. FOV: height of the picture, radians.
+// CRYSTALS=0.1,400,0.4: diamond dust, `crystals` of Crystals.h (AIR=1 too). SUN_AT=0: degrees from the middle of the picture to the star, 109. AIR=1 draws the sky as well.
 // GROW="grass trees", shares 0..1: with EVEN, plants in patches of a metre on that ground; moss where the body has it.
 // BODY: a folder of examples/solar with shape.bin, or one written by genesis_globe. PITCH: degrees above the horizon.
 #include "Stones.h"
 #include "Moss.h"
 #include "Macro.h"
 #include "Floes.h"
+#include "Heaven.h"
 #include "Pack.h"
 #include "Sea.h"
 #include "Year.h"
@@ -128,12 +130,12 @@ int aiverseMain(int argc, char** argv) {
 
     namespace gfx=aiverse::gfx;
     auto dev=gfx::createGLDevice(gfx::Backend::GLES3);
-    render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::Stones stones; gw::CloudAir sheets;
+    render::Renderer3D renderer; render::Prisma prisma; gw::Ground ground; gw::Stones stones; gw::CloudAir sheets; gw::Heaven heaven;
     gw::Ground::View v; auto& f=v.frame;
     f.width=argc>10 ? std::atoi(argv[9]) : 960; f.height=argc>10 ? std::atoi(argv[10]) : 540;
     dev->beginFrame(f.width,f.height);
     const auto models=inflated(file(argc>11 ? argv[11] : "examples/atlas/ground/stones.bin"));
-    if (!renderer.init(*dev) || !prisma.init(*dev) || !ground.init(*dev) || !stones.init(*dev) || !stones.models(*dev,bytes(models),models.size()) || !sheets.init(*dev)) { std::fprintf(stderr,"init: %s\n",std::string(dev->lastError()).c_str()); return 1; }
+    if (!renderer.init(*dev) || !prisma.init(*dev) || !ground.init(*dev) || !stones.init(*dev) || !stones.models(*dev,bytes(models),models.size()) || !sheets.init(*dev) || !heaven.init(*dev)) { std::fprintf(stderr,"init: %s\n",std::string(dev->lastError()).c_str()); return 1; }
     prisma.configure(aiverse::Json::parse(R"({"hdr":"on","effects":[{"type":"smaa","threshold":0.065,"searchSteps":16}]})"),aiverse::Json());
     prisma.setQuality(render::PrismaQuality::High); renderer.setShadowMapSize(2048);
 
@@ -141,7 +143,7 @@ int aiverseMain(int argc, char** argv) {
     f.eye=up*(R+floor+alt); f.turn[0]=east; f.turn[1]=up; f.turn[2]=north*-1.0;
     const auto turn=render::quat::axisAngle({0,1,0},float(-heading))*render::quat::axisAngle({1,0,0},float(pitch));
     f.camera.setPose({0,0,0},turn); f.camera.fovY=std::getenv("FOV") ? float(std::atof(std::getenv("FOV"))) : .62f; f.camera.zNear=gw::kNear; f.camera.zFar=gw::kFar;
-    const double to=heading+1.9; f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(to)+north*std::cos(to))*std::cos(high)); { const float e=std::getenv("EXPOSURE") ? float(std::atof(std::getenv("EXPOSURE"))) : 1.f; f.sunColor={.85f*e,.84f*e,.82f*e}; }
+    const double to=heading+(std::getenv("SUN_AT") ? std::atof(std::getenv("SUN_AT"))*rad : 1.9); f.sun=f.toSceneAxis(up*std::sin(high)+(east*std::sin(to)+north*std::cos(to))*std::cos(high)); { const float e=std::getenv("EXPOSURE") ? float(std::atof(std::getenv("EXPOSURE"))) : 1.f; f.sunColor={.85f*e,.84f*e,.82f*e}; }
     const auto globe=std::filesystem::exists(body/"globe.json") ? file(body/"globe.json") : std::string("{}"); const auto json=aiverse::Json::parse(globe);
     gw::Macro macro;        // what the ground is made of; without its sheets the plain ground stands
     if (const std::filesystem::path from="examples/world/materials"; std::filesystem::exists(from/"layers.json")) {
@@ -159,6 +161,7 @@ int aiverseMain(int argc, char** argv) {
         const auto& a=json["air"]; air.rayleighPermille=a["rayleighPermille"].toDouble(1000); air.miePermille=a["miePermille"].toDouble(1000); air.rayleighHeightM=a["rayleighHeightM"].toDouble(8000); air.mieHeightM=a["mieHeightM"].toDouble(1200);
         for (int i=0;i<3;++i) { air.mieTint[i]=a["mieTint"][std::size_t(i)].toDouble(1000); air.groundPermille[i]=a["ground"][std::size_t(i)].toDouble(0); }
     }
+    if (const char* ice=std::getenv("CRYSTALS")) { gw::Crystals c; std::sscanf(ice,"%lf,%lf,%lf",&c.depth,&c.height,&c.plates); sheets.crystals(c,alt); }
     sheets.set(air,R); sheets.prepare(*dev,f,lens);
     v.air.sheets=&sheets; v.air.block=sheets.block(); auto& b=v.air.block;
     b.sun={f.sunColor.x*float(pl::kPi),f.sunColor.y*float(pl::kPi),f.sunColor.z*float(pl::kPi),0};
@@ -232,10 +235,11 @@ int aiverseMain(int argc, char** argv) {
     // Shaders of the ground are built when a tile first asks for them: drawn again until all are there.
     double spent=1e9; int last=0; for (int round=0;;++round) {
     const double began=clock();
-    renderer.beginScene(f.camera,f.width,f.height);
+    renderer.beginScene(f.camera,f.width,f.height); const auto across=turn.rotate({1,0,0}), aloft=turn.rotate({0,1,0}), behind=turn.rotate({0,0,1});
     renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); stones.shadow(d,f); });
     stones.submit(renderer,f);
-    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,macro.far(v.frame.body,pixel,!std::getenv("FULL")),nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); moss.opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); });
+    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,macro.far(v.frame.body,pixel,!std::getenv("FULL")),nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); moss.opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); if (v.air.airy) heaven.space(d,f,v.air,across,aloft,behind,1.f); });
+    if (v.air.airy) renderer.drawCustom([&](gfx::Device& d) { heaven.air(d,f,v.air,across,aloft,behind,d.info().clipDepthZeroToOne); });
     if (sea) renderer.drawCustom([&](gfx::Device& d) { sea->blend(d,f); pack->blend(d,f); });
     gfx::PassDesc pass; pass.colorTarget=shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
     renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();

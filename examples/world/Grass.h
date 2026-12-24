@@ -273,7 +273,7 @@ vec3 place(Stand s,vec3 p,float sway){ float tall=clamp(p.y/t_misc.w,0.0,1.0); p
   vec3 q=s.X*p.x+s.Z*p.z+s.up*(p.y-0.012); q+=(s.e*0.8+s.n*0.6)*(gust*t_wind.y*tall*tall*s.size*t_misc.w*2.0*sway); return s.root+q*t_misc.y; }
 vec3 tinted(Stand s,float dry){ dry=clamp(s.dry+(dry-0.5)*0.7,0.0,1.0); vec3 g=s.ground, own=mix(vec3(0.150,0.225,0.060),vec3(0.60,0.475,0.255),dry)*(0.8+0.4*fract(s.turn*7.0)); float lum=dot(g,vec3(0.3,0.6,0.1)); return mix(own,own*(g/max(lum,0.01))*0.55+g*0.9,0.45); }
 out vec3 v_pos; out vec3 v_nrm; out vec3 v_col; out vec4 v_look; out vec3 v_haze; out vec3 v_left; out vec3 v_lamp; flat out vec3 v_sun; flat out vec3 v_sky; flat out vec3 v_soil; flat out vec2 v_metre;
-void lit(Stand s){ v_metre=vec2(1.0/t_misc.y,s.near); v_soil=s.ground; v_lamp=t_lamp.rgb*s.lamp*(1.0+0.7*s.mown);      // a mown blade is as light as the lawn it stands in
+void lit(Stand s){ v_metre=vec2(1.0/t_misc.y,s.near); v_soil=s.ground; v_lamp=t_lamp.rgb*s.lamp*(1.0+0.7*s.mown); if(aLife.x>0.0){ float a=fract(s.turn*11.3); v_lamp=lifeTone(0.10+0.75*fract(s.turn*5.7))*(0.10+1.5*smoothstep(0.78,0.97,a))*(0.75+0.25*sin(aLife.z*(0.5+0.6*a)+s.turn*31.0))*lifeDark(dot(s.up,aTo.xyz)); }      // a mown blade is as light as the lawn it stands in
   vec3 h=v_pos/t_misc.y; float r=length(h+aEye.xyz), mu=dot(s.up,aTo.xyz); airThrough(normalize(s.root),s.d,v_haze,v_left); v_sun=airSunAt(max(r,aSize.x),mu)*0.31830989; v_sky=airSky(mu)*0.31830989; }
 )";
     static constexpr const char* kVertex=R"(
@@ -298,7 +298,7 @@ vec3 blade(vec3 base,vec3 N,vec3 V,float tall,float pass,float shade,float open)
   float through=pass*(max(-nl,0.0)*0.62+0.10+0.35*pow(max(dot(-V,L),0.0),4.0)); vec3 glow=base*mix(vec3(1.25,1.12,0.62),vec3(1.0),smoothstep(0.9,1.4,base.r/max(base.g,1e-3)));
   vec3 round_=v_sun*mu*mix(v_soil,v_col,0.5)*(0.55-0.35*N.y)*mix(0.45*open,1.0,shade); vec3 among=v_sun*mu*open*(0.13+0.32*tall)*(0.8+0.2*N.y)*mix(vec3(1.0),vec3(1.15,1.15,0.7),0.6);
   vec3 c=base*(v_sun*shade*max(nl,0.0)*0.85*deep+v_sky*(0.45+0.55*tall)*(0.7+0.3*N.y)+among+round_*mix(0.6,1.0,tall))+glow*v_sun*shade*through*deep;
-  c+=base*v_lamp*(0.45+0.55*tall)*deep;
+  c+=base*v_lamp*(0.45+0.55*tall)*deep; if(aLife.x>0.0) c+=v_lamp*(0.02+0.55*pow(tall,5.0));      // living light sits in the tips
   if(aTorch.x>0.0) c+=base*(torchLight(v_pos*v_metre.x,N)*0.7+torchLight(v_pos*v_metre.x,V)*0.25)*deep*torchShade(v_pos,up)+base*torchBack(v_pos*v_metre.x,N)*deep; return c; }
 )";
     static constexpr const char* kFragment=R"(

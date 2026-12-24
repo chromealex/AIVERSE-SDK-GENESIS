@@ -18,8 +18,15 @@ def main():
     assert len(set(ids)) == len(ids) and set(ids) == places, (ids, places)
     planets = {p["id"]: p for s in systems for p in s["planets"]}
     for s in systems:
+        # The planets go round the common point of a close pair; with `around: main` round the first star alone.
+        pair = [] if s["star"].get("around") == "main" else [m for m in s["star"].get("companions", []) if "host" not in m]
+        mass = s["star"]["massSun"] + sum(m["massSun"] for m in pair)
         for q in s["planets"]:
-            assert abs((q["days"] / 365.25) ** 2 * s["star"]["massSun"] / q["au"] ** 3 - 1) < .01, q["id"]
+            assert abs((q["days"] / 365.25) ** 2 * mass / q["au"] ** 3 - 1) < .01, q["id"]
+            for m in pair:  # the nearest orbit that stands: Holman & Wiegert 1999, eq. 3
+                e, mu = m["e"], m["massSun"] / mass
+                edge = m["au"] * (1.60 + 5.10 * e - 2.22 * e * e + 4.12 * mu - 4.27 * e * mu - 5.09 * mu * mu + 4.61 * e * e * mu * mu)
+                assert q["au"] * (1 - q["e"]) > 1.2 * edge, (q["id"], edge)
             # The closest stable orbit of a hole that does not spin is at 6 GM/c2, and the gas ends well inside the first one.
             if "hole" in s["star"]:
                 assert q["au"] * (1 - q["e"]) * 1.495978707e11 / (1476.625 * s["star"]["massSun"]) > 1.5 * s["star"]["hole"]["outer"], q["id"]
@@ -41,8 +48,21 @@ def main():
     assert set(edmunds["camp"]) == {"lat", "lon", "turn", "kind", "place"} and f"'{edmunds['numbers']['rainMm']} мм'" in text
     ends = [int(n) for n in re.findall(r"\[(\d+), '", re.search(r"const STAGES = (.*)", text).group(1))]
     assert ends == sorted(ends) and ends[-1] > int(re.search(r'type="range" min="0" max="(\d+)"', text).group(1)), ends
+    # Tatooine: 23 hours, 304 days, two suns, no water; what the page tells of the pair is what stands in the numbers.
+    dune, tatoo = planets["film-tatooine"], next(s["star"] for s in systems if s["star"]["id"] == "film-tatoo-1")
+    other = tatoo["companions"][0]
+    assert dune["days"] == 304 and dune["dayHours"] == 23 and dune["numbers"]["climate"] == "dry" and dune["numbers"]["sea"] == "none"
+    assert abs(dune["numbers"]["surfaceC"] - 15) < 1 and round(other["days"]) == 11 and round(other["au"] * 149.6) == 18 and round(other["kelvin"] - 273, -2) == 4700
     # The speed told on the page: a wave an hour, so many round the planet.
     # The Death Star: 160 km across, over the clouds of its giant and far below the moon; the page tells the sizes Station.h draws.
+    # Pandora: gravity, pressure and carbon dioxide of the film's guide; no beasts by the model; the giant covers the star at every noon, 18 degrees wide.
+    sys.path.insert(0, str(ROOT / "tools/world"))
+    import film_pandora
+    moon, giant = moons["film-pandora"]
+    n, told = moon["numbers"], film_pandora.follows()
+    assert n["glow"] > 0 and n["stage"] == "plants" and abs(n["gravityG"] - .8) < .01 and n["pressurePa"] == 111000 and n["make"]["env"][8] == 180000, n
+    assert told["eclipse_each_day"] and abs(told["eclipse_h"] - 2.3) < .05 and abs(told["giant_moons"] - 35) < .5 and 20 < told["tide_m"] < 30 and abs(moon["days"] * 24 - told["day_h"]) < .01, told
+    assert all(k in text for k in ("2,3 часа", "в 35 раз шире Луны", "до 25 м", "18 %"))
     station, giant = moons["film-death-star"]
     assert station["station"] and station["radiusKm"] == 80 and giant["radiusEarth"] * 6371 * 2 < station["km"] < moons["film-yavin-4"][0]["km"] / 2
     for m, p in moons.values():
@@ -52,6 +72,19 @@ def main():
     assert half * 2 == 1400 and narrow * 2 == 75 and abs(2 * 80 * math.sin(math.radians(dish)) - 43) < 1 and all(k in text for k in ("1,4 км шириной", "75 м шириной", "'43 км'"))
     speed = 2 * 3.14159265 * miller["radiusEarth"] * 6371 / miller["surge"]["ridges"] / miller["surge"]["hours"]
     assert abs(speed - 440) < 10 and "440 километров в час" in text, speed
+    # The planet of three suns: at the date of the system its neighbour stands right before the near sun, and the far pair on the other side of the sky.
+    row = next(s for s in systems if s["star"]["id"] == "film-m6-117-star")
+    sun, desert, near = row["star"], planets["film-m6-117"], planets["film-m6-117-giant"]
+    spot = lambda q: q["phase"] + q.get("apsis", 0)
+    assert abs(spot(desert) - spot(near)) < 1e-6 and near["rings"]["outer"] > near["rings"]["inner"] > 1
+    discs = near["radiusEarth"] * 6371 / (desert["au"] - near["au"]) / (sun["radiusSun"] * 695700 / desert["au"])
+    assert .9 < discs < 1.1, discs
+    b, c = sun["companions"]
+    assert b["id"] == "film-m6-117-b" and c["host"] == b["id"]
+    assert abs((c["days"] / 365.25) ** 2 * (b["massSun"] + c["massSun"]) / c["au"] ** 3 - 1) < .01
+    assert abs((b["days"] / 365.25) ** 2 * (b["massSun"] + c["massSun"] + sun["massSun"]) / b["au"] ** 3 - 1) < .01
+    # Closer than 18 % of the way the neighbour throws the planet out (tools/world/three_suns.py).
+    assert 1 - near["au"] / desert["au"] > .18 and desert["numbers"]["sea"] == "none", desert["numbers"]["sea"]
     # Arrakis: the page tells its year, the size and distance of its star and how large the moons look; ours is 0.52 degrees wide.
     sands, canopus = planets["film-arrakis"], next(s["star"] for s in systems if s["star"]["id"] == "film-canopus")
     assert abs(sands["days"] / 365.25 - 394) < 1 and "394 земных года" in text and round(sands["au"]) == 115 and round(canopus["radiusSun"]) == 73

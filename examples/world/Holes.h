@@ -99,6 +99,7 @@ private:
 public:
     const std::string& error() const { return error_; }
     void add(int body, HoleSpec s) { whole_[body]=s.spin; deep_[body]=kerr::horizon(std::min(s.spin,kerr::kMost))-kerr::horizon(s.spin); s.spin=std::clamp(s.spin,0.,kerr::kMost); if (s.spin>0 && s.gas==HoleSpec::Thin) s.inner=kerr::steady(s.spin); specs_[body]=s; }
+    void remove(int body) { specs_.erase(body); whole_.erase(body); deep_.erase(body); }
     const HoleSpec* spec(int body) const { const auto i=specs_.find(body); return i==specs_.end() ? nullptr : &i->second; }
 
     /// As it was given: the picture goes no further than kerr::kMost, the clocks of Fall.h do.

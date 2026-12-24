@@ -49,6 +49,9 @@ public:
         return ok_;
     }
     void add(int body, const NeutronSpec& s) { Star q; q.spec=s; stars_[body]=q; }
+    void remove(int body) { stars_.erase(body); }
+    /// Grows cooler and slower and its cloud wider without a new start of its turning.
+    void change(int body, const NeutronSpec& s) { const auto i=stars_.find(body); if (i==stars_.end()) add(body,s); else i->second.spec=s; }
     const NeutronSpec* spec(int body) const { const auto i=stars_.find(body); return i==stars_.end() ? nullptr : &i->second.spec; }
     double slower(int body) const { const auto i=stars_.find(body); return i==stars_.end() ? 1 : i->second.slow; }
     /// It is seen turning: frames are needed.

@@ -67,8 +67,8 @@ public:
             const Field f=field(some(&at[std::size_t(i)],m),step);
             for (int k=0;k<m;++k) {
                 Cover& c=cover[i+k]; const Heap& o=own[std::size_t(i+k)];
-                // Bare rock, ice and wet ground keep their own shape.
-                const double loose=(1-c.rock/255.)*(1-c.snow/255.)*(1-c.ice/255.)*(1-c.wet/255.)*(sea ? 1-under[std::size_t(i+k)] : 1), l=f.litter.v[k];
+                // Bare rock, ice and wet ground keep their own shape; a dune and a floor of salt hold no rubble.
+                const double loose=(1-c.rock/255.)*(1-c.snow/255.)*(1-c.ice/255.)*(1-c.wet/255.)*(1-c.clear/255.)*(sea ? 1-under[std::size_t(i+k)] : 1), l=f.litter.v[k];
                 height[i+k]+=o.lift()+f.lift.v[k];
                 const double fines=loose*std::max(o.share,blown ? .75*bare(l) : 0.);
                 c.sand=std::uint8_t(std::lround(c.sand+(255-c.sand)*fines));

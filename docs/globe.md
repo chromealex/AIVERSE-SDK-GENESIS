@@ -383,6 +383,14 @@ in fields with open ground between, and for now only on planets without a sea. I
 ([Claudin et al. 2015](https://doi.org/10.1103/PhysRevE.92.033015)), some 500 m on Pluto ([Moores et al. 2017](https://doi.org/10.1038/nature20779)).
 The sizes are given, not computed, and the layer does not check that the air of the planet is thin and dry enough. Check: `planet_blades`.
 
+`examples/world/Crystals.h` hangs diamond dust in the air of a cold planet, small crystals of ice in clear frost: `"crystals": [0.08, 600, 0.3]` in the
+planet's `air`: the share of the star's light they scatter on the way straight down, the height they thin out in, metres, and the share of them that are
+flat plates falling level. Drawn: the ring at 22° from the star with its red inner edge, the faint one at 46°, and with plates the two false suns, the pillar
+through a low star and its mirror image under the horizon. The angles follow from the refraction of ice (Warren and Brandt 2008, doi 10.1029/2007JD009744), and the brightness is laid
+over rays traced through hexagonal prisms. The ring lies over near ground too, for the crystals hang before it. Not checked: that the air is
+cold enough for ice, that is for whoever gives the numbers. Not drawn: single sparkles, and rings round the second and third sun of a system. The crystals are perfect, so the rings are as clear as on the best days on Earth. No planet of the
+site has them yet. Check: `world_crystals`; a still: `CRYSTALS=0.08,600,0.3 AIR=1 SUN_AT=0 genesis_stones_check`.
+
 `Vaults.h` makes vaults of rime: ice that settles out of freezing fog and closes over a hollow from both sides. It is a closed body with an underside, so
 that a camera can go under it, and round wells and clefts lead through it from the top. Numbers of `VaultNumbers`: span, rise, thickness, length, how many
 wells and clefts and how wide. `VaultShape::widest(gravityG)` is the widest span the ice bears: a parabolic vault under its own weight is pressed with ρgL²/8f at the crown,
@@ -426,6 +434,7 @@ Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, th
 | `cone`, `caldera` | одинокий вулкан над озером, озеро в кальдере | Фудзи, Крейтер |
 | `valley`, `horn` | долина, вырезанная льдом, и острый пик | Йосемити, Маттерхорн |
 | `hoodoos`, `stripes` | каменные столбы, цветные холмы | Брайс, Чжанъе |
+| `dunes`, `playa` | море дюн, дно высохшего солёного озера; встают только там, где о них попросили в `vistas` | Руб-эль-Хали, Уюни |
 | `braids` | река рукавами по гальке между лесистыми склонами | Аляска |
 | `gate` | проём между горами, в котором садится звезда | вечер в горах |
 

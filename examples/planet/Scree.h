@@ -80,7 +80,7 @@ struct Scree {
             const Seat place=seat(t,i,j,cell,d);
             const double lag=swarms ? share(litter[std::size_t(j*n+i)],cell,cobbles) : 0;
             const double here=swarms ? std::max(lag,cobbles>0 ? 0 : .12*rock)*(place.a<=lag && place.bank>.06 ? 1 : 1-.45*sand) : slabby ? (cell<2 ? .10+.90*(1-rock) : .06) : (base+.66*rock)*(1-.88*sand);
-            const double want=many*here*(1-c.snow/255.)*(1-c.ice/255.)*(1-.8*green)*(1-c.wet/255.);
+            const double want=many*here*(1-c.snow/255.)*(1-c.ice/255.)*(1-.8*green)*(1-c.wet/255.)*(1-c.clear/255.);
             // The bed of the sea has its own: few stones in the mud, more where rock is bare, and in some fields nodules of manganese, all
             // of the size of a fist. What lies there is half sunk in mud.
             const double deep=sea-h[at(i,j)], ore=deep>3900 && cell>.09 && cell<.35 ? std::clamp((deep-3900)/400,0.,1.)*field(point(i,j)) : 0;

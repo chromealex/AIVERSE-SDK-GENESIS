@@ -697,6 +697,10 @@ add_test(NAME world_storms COMMAND world_storms "${CMAKE_SOURCE_DIR}/examples/so
 # Light around a black hole: the shadow, the sky, the tables of examples/world/Holes.h.
 add_executable(world_hole examples/world/hole_check.cpp)
 add_test(NAME world_hole COMMAND world_hole)
+# How much of a star is left behind a planet, a moon or rings.
+add_executable(world_eclipse examples/world/eclipse_check.cpp)
+target_include_directories(world_eclipse PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_eclipse COMMAND world_eclipse)
 # Neutron stars: the bent disc, the arc to the place seen, the slowed turn of examples/world/Neutron.h.
 add_executable(world_neutron examples/world/neutron_check.cpp)
 add_test(NAME world_neutron COMMAND world_neutron)
@@ -744,6 +748,10 @@ add_test(NAME world_smokes COMMAND world_smokes "${CMAKE_SOURCE_DIR}/examples/pl
 add_executable(world_surge examples/world/surge_check.cpp)
 target_include_directories(world_surge PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_surge COMMAND world_surge)
+# Two suns over one planet: where they stand, whether its orbit holds, the air for both.
+add_executable(world_suns examples/world/suns_check.cpp)
+target_include_directories(world_suns PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_suns COMMAND world_suns)
 # A battle station as large as a small moon, from the same film pages.
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
@@ -761,12 +769,17 @@ add_test(NAME world_verdure COMMAND world_verdure "${CMAKE_SOURCE_DIR}/examples/
 add_executable(world_wrecks examples/world/wrecks_check.cpp)
 target_include_directories(world_wrecks PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_wrecks COMMAND world_wrecks "${CMAKE_SOURCE_DIR}/examples/places")
+# Rings and false suns of diamond dust against rays traced through crystals of ice (docs/globe.md, Ice).
+add_executable(world_crystals tests/WorldCrystals.cpp)
+target_include_directories(world_crystals PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_crystals COMMAND world_crystals)
 # Searched areas, strips and finds of the places on land and at sea (docs/places.md).
 add_executable(world_traces tests/WorldTraces.cpp)
 target_include_directories(world_traces PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_traces COMMAND world_traces "${CMAKE_SOURCE_DIR}/examples/world/traces.txt")
 if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and craft
     add_test(NAME system_era COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/era.js")
+    add_test(NAME system_lives COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/lives.js")   # double stars grow old (docs/odd-stars.md)
     add_test(NAME site_arc COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_arc.js")
     add_test(NAME site_skies COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_skies.js")   # constellations, words of black holes
     add_test(NAME world_gas_giants COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/gas_giants.js")   # giants of other stars (docs/giants.md)
