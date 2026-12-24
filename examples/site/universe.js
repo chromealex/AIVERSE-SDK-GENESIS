@@ -133,8 +133,16 @@ function tick(now) {
   if (sound.on && sound.ctx && sound.ctx.state !== 'running') { hushed = now; quiet = quiet || now; } else quiet = 0; const ask = $('.quiet'), dumb = quiet > 0 && now - quiet > 1200; if (ask.hidden === dumb) ask.hidden = !dumb;
   const q = view.cosmoState.sun, mark = $('.sunmark'), lit = !landed && q.strength > .05 && s < C.LEAVE; if (mark.hidden === lit) mark.hidden = !lit; if (lit) { mark.style.transform = `translate(${(q.x * el.clientWidth).toFixed(1)}px,${(q.y * el.clientHeight).toFixed(1)}px)`; mark.style.opacity = Math.min(1, q.strength).toFixed(2); }
   const last = clamp((s - C.LOGO + 1.6) / 1.6, 0, 1), f = $('.finale'); if (f.hidden === last > 0) f.hidden = !(last > 0); if (last > 0) { f.style.opacity = last * last * (3 - 2 * last); f.style.setProperty('--come', clamp((s - C.LOGO + .3) / 1.3, 0, 1)); f.classList.toggle('open', last > .5); } const told_ = String(1 - last); if ($('.story').style.opacity !== told_) $('.story').style.opacity = told_;
-  if (now - wrote > 120) { wrote = now; words(); }
+  if (now - wrote > 120) { wrote = now; words(); } if (view.lean && now - noted > 1000) { noted = now; note(); }
 }
+// A phone takes away a page that wants too much of it without a word. So what was going on is written down every second and crossed out when the film ends in order or the page is hidden;
+// what still stands there when the page opens is what it fell with (fell() in explore.js).
+const NOTE = 'genesis:film-note'; let noted = 0;
+function note() {
+  try { const q = view.state(), v = visit; localStorage.setItem(NOTE, JSON.stringify({ at: new Date().toISOString(), film: +s.toFixed(1), plays: playing, visit: v ? [v.kind || 'dinosaurs', v.ready ? 'ready' : 'not ready', v.seen ? 'seen' : 'behind'].join(', ') : '', step: v && v.step || '', body: q.body, altitude: Math.round(q.altitude), share: +(q.share || 0).toFixed(2), frames: q.frames, building: view.building, ...view.memory(), size: [innerWidth, innerHeight, devicePixelRatio].join('x'), page: Math.round(performance.now() / 1000), browser: navigator.userAgent })); } catch (e) {}
+}
+const crossed = () => { try { localStorage.removeItem(NOTE); } catch (e) {} };
+document.addEventListener('visibilitychange', () => { if (document.hidden) crossed(); }); addEventListener('pagehide', crossed);
 // ---- down to the dinosaurs ---------------------------------------------------------------------------------------------
 // For the seconds C.ground() tells of, the common scene is seen: the Earth 67 million years ago at Hell Creek, the same place the button of the triceratops leads to (ancient/). It is made
 // ready behind the film (view.aside) from AHEAD seconds before. A scene that is not ready in time, or a phone, keeps the film over the Earth from outside: nothing waits.
@@ -286,7 +294,7 @@ async function open(at = 0, curtain = null) {
   if (curtain && curtain.said) { while (!curtain.read) { await wait(60); if (me !== opening) return false; } curtain.hush(); if (at < 1) await voice.ready(); if (me !== opening) return false; await wait(calm ? 0 : 900); if (me !== opening) return false; }
   then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(at < C.END - 1 && (!calm || !!curtain), true); words(true); el.classList.remove('dark'); if (curtain) curtain.lift(calm ? 0 : 500); $('.run').focus({ preventScroll: true }); return true;
 }
-function leave() { opening++; visit = null; voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
+function leave() { opening++; visit = null; crossed(); voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
 async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) (part(), view.cosmos(false)); await wait(120); if (me === opening) leave(); }
 // To the Earth of the common scene: the last picture of the film stays over it until the scene stands, and fades.
 async function onward() {
