@@ -18,7 +18,7 @@ namespace gfx=aiverse::gfx;
 
 class CrawlerRooms {
 public:
-    static constexpr double kNearBy=95, kGone=160;       // metres: made and drawn from here, given back beyond
+    static constexpr double kNearBy=132, kGone=200;       // metres: made and drawn from here, given back beyond
     /// Where the machine stands: its middle in the axes of the body, and how far the nose is open.
     struct Place { Vec at, x, y, up; double open=1; float soil[3]{.47f,.315f,.185f}; };
 

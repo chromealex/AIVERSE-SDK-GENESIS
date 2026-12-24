@@ -139,7 +139,7 @@ const SPOTS = {
   crawler: { at: [5.940284, 3.282817, 66, 86, 212], sun: [-18.1, 78.6] },
   town: { at: [6.027520, 3.377002, 150, 79, 285], sun: [-17.2, -49.3] },
   bay: { at: [6.025751, 3.372918, 44, 62, 30], sun: [-28.2, 24.8] },
-  cantina: { at: [6.025412, 3.373793, 34, 80, 12], sun: [-38.5, -21.1] },
+  cantina: { at: [6.025490, 3.373850, 25, 81, 345], sun: [-28.2, 24.8] },
   gorge: { at: [6.021262, 3.262066, 900, 66, 190], sun: [11.6, -49.1] } };
 // On the site the page is given its own dress of the scene, with the scene itself in `view`: what the first does not know is asked of the second.
 const whole = v => !v.view ? v : new Proxy(v, { get(t, k) { const o = k in t ? t : t.view, f = o[k]; return typeof f === 'function' ? f.bind(o) : f; }, has: (t, k) => k in t || k in t.view });

@@ -133,9 +133,10 @@ private:
 public:
     // ----- holes, tracks ---------------------------------------------------------------------------------------------
     /// Metres to the nearest edge of the farm's pits and rooms, below 0 over them. `deep`: of that hole.
-    static double hole(double x, double y, double* deep) {
+    /// A coarse ground leaves the rooms out: they lie under it unseen, and a hole of its wide steps would show beside the lids and domes that cover them.
+    static double hole(double x, double y, double* deep, double step=0) {
         double best=1e9, b=0; const auto take=[&](double q, double d) { if (q<best) best=q, b=d; }; for (const auto& p:{sites::kYard,sites::kGarage,sites::kStore}) take(std::hypot(x-p.x,y-p.y)-p.r,p.deep);
-        for (int i=0;i<sites::kFarmRooms;++i) { double u; const auto r=sites::farmRoom(i); take(sites::inRoom(r,x,y,u),r.floor); }
+        if (step<.55) for (int i=0;i<sites::kFarmRooms;++i) { double u; const auto r=sites::farmRoom(i); take(sites::inRoom(r,x,y,u),r.floor); }
         if (deep) *deep=b; return best;
     }
 private:
@@ -163,7 +164,7 @@ private:
         }
         const double q=std::hypot(x,y);
         if (q<kFade) {
-            double deep; const double gap=hole(x,y,&deep), rough=.16*wave(x,y,37,431)+.05*fine(x,y,8,432,step)+.018*fine(x,y,2.1,433,step); o.pad=ramp(kFade,kPad,q);
+            double deep; const double gap=hole(x,y,&deep,step), rough=.16*wave(x,y,37,431)+.05*fine(x,y,8,432,step)+.018*fine(x,y,2.1,433,step); o.pad=ramp(kFade,kPad,q);
             o.h=mix(o.h,farm_.level+rough*ramp(8,26,gap),o.pad);
             const auto& g=sites::kRamp; if (std::fabs(x-g[0])<sites::kRampWide/2+2+step && y<g[1]+4 && y>g[3]-2) { const double u=std::clamp((y-g[1])/(g[3]-g[1]),0.,1.), side=std::fabs(x-g[0])-sites::kRampWide/2; o.h=std::min(o.h,farm_.level-(sites::kGarage.deep+.05)*(1-u)*ramp(.9+std::min(step,2.),.1,side)); o.dug=1-u; }
             if (step<6 && gap<6) { const double z=under(gap,deep,step); if (z<0) { o.h=std::min(o.h,farm_.level+z); o.dug=std::max(o.dug,std::min(-z,1.)); } }
