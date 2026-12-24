@@ -121,6 +121,8 @@ public:
         beds=!look.overcast && p>100;               // laid down by water, wind and air: without them craters have ground all to rubble
         bedM=62/std::max(look.gravityG,.4);
         paved=look.overcast && !look.sea && !look.icy && look.coldC>300;   // Venus: slabs of basalt and dark soil (Slabs.h)
+        ranged=!look.earth && !look.measuredRelief && !look.measuredColor && !look.sea && !paved && !look.flows && look.sandSea<=0 && R>1e6 && (look.icy || p>2000);      // planets with seas have plates, and those their ranges (Globe.h)
+        tallBelt=1500*std::clamp(std::pow(std::max(look.gravityG,.05),-.5),.6,1.7);
         lapse=std::clamp(6.5*look.gravityG,0.,10.);
         const double weak=1/std::max(look.gravityG,.35);
         for (int k=0;k<sizes;++k) light[std::size_t(k)]=std::pow(weak,lerp(.12,.65,ramp(800,20000,wave(k))));   // weak gravity holds higher mountains, but rubble rests at the same angle
@@ -319,7 +321,8 @@ private:
     double bedM=62;                                  // of a bed of rock, metres
     double R=0, wet=0, crater=0, smallest=.4, lapse=6.5;
     std::uint32_t seed=0;
-    bool beds=false, paved=false;
+    bool beds=false, paved=false, ranged=false;
+    double tallBelt=0;                               // how high a mountain belt lifts the land, metres
     std::array<double,sizes> light{};
 
     // All that one size of relief hands to the next. Only numbers: nodes are blended field by field.
@@ -528,6 +531,10 @@ private:
         s.rim=F(rise); s.scarp=root(dot(s.slope,s.slope));
         s.room=pick(s.finer>F(0),root(dot(s.slope,s.slope))*s.finer*F(.5),F(spread)*F(.7))+F(12);
         s.fold=F(smooth(35,520/std::max(look.gravityG,.4),broken))*s.inland;
+        if (ranged) {
+            const Exact belt=belts(d), up=belt*Exact(tallBelt);
+            s.fold=most(s.fold,F(belt)); s.map+=F(up); s.coarse+=F(up); s.rim+=F(up);
+        }
         s.mountain=most(s.fold,F(.45*wet)*smooth(500,2200,s.map)*s.inland);
         if (look.measuredRelief && !look.earth) s.mountain=most(s.mountain,F(.6)*smooth(.11,.28,s.scarp));      // a steep flank is gullied though it runs even: in sizes the altimeter could not see
         s.rolling=look.measuredRelief ? F(.2)+F(.8)*F(smooth(4,80,broken)) : unit;      // a plain that was measured flat stays flat
@@ -555,6 +562,19 @@ private:
         const F field=paved ? F(undae(d)) : unit;
         if (paved) s.sand=most(s.sand,field*F(.7));
         s.dunes=smooth(.25,.62,s.sand)*(unit-s.mountain)*(look.sea ? smooth(8,40,above) : unit)*field;
+    }
+    /// Mountain belts of a planet of one plate, 0..1. Its crust cannot move aside: it cools, shrinks and is pushed together along long lines, as the
+    /// lobate scarps of Mercury and the ridge belts of Venus and of the icy moons are. Between them the plains stay empty. A belt winds, swells
+    /// into a highland, thins to a single range and ends; a few short ranges stand apart from them.
+    Exact belts(const std::array<Vec,kLanes>& d) const {
+        Three<Exact> n; for (int l=0;l<kLanes;++l) { n.x[l]=d[std::size_t(l)].x*R/1e6; n.y[l]=d[std::size_t(l)].y*R/1e6; n.z[l]=d[std::size_t(l)].z*R/1e6; }      // thousands of kilometres
+        const auto at=[&](double l, double x, std::uint32_t s) { const Exact k(1/l), o(x); return noise<false>({0,0,0},Three<Exact>{n.x*k+o,n.y*k+o*Exact(.7),n.z*k-o*Exact(.4)},seed+s).v; };
+        const auto off=noise<true>({0,0,0},Three<Exact>{n.x*Exact(1/.9)+Exact(.3),n.y*Exact(1/.9),n.z*Exact(1/.9)},seed+961u).d, fray=noise<true>({0,0,0},Three<Exact>{n.x*Exact(1/.21)+Exact(.3),n.y*Exact(1/.21),n.z*Exact(1/.21)},seed+962u).d;
+        n=n+off*Exact(.10)+fray*Exact(.022);
+        const Exact one(1), wide=smooth(-.45,.55,at(1.3,.2,963u)), there=smooth(-.12,.16,at(2.3,.6,964u)), ragged=at(.16,.1,965u)*Exact(.34)+at(.07,.4,966u)*Exact(.22);
+        const auto line=[&](double l, double x, std::uint32_t s) { const Exact v=at(l,x,s); return root(v*v+Exact(1e-6))*Exact(l/1.1); };      // thousands of kilometres from the line, about
+        const Exact great=line(3.1,.5,967u)/(Exact(.055)+wide*wide*Exact(.23)), small=line(1.5,.8,968u)/Exact(.05), some=smooth(.12,.34,at(1.1,.9,969u));
+        return clamp01(most(smooth(1.15,.35,great+ragged)*there,smooth(1.15,.35,small+ragged)*some*Exact(.8))*(one+at(.35,.7,970u)*Exact(.35)));
     }
     // A place of the survey and its slope, in units of the map's pixels as start() has it.
     bool measured(Vec n,double step,Survey::Place& q,double& x,double& y,double px,double c) const {
@@ -1150,7 +1170,7 @@ private:
         const Real hollow=clamp01(s.hollow*Real(.5)+Real(.5));
         const Three<Real> uSoil=color(look.soil), uSand=color(look.sand);
         // Bare ground: soil on the flats, rock on slopes and crests, loose sand in its fields.
-        Real rocky=clamp01(smooth(.10,.34,steep+mott*Real(.10)+most(bend,zero)*Real(.05))+mt*Real(.18)+smooth(.1,.6,mott+tone)*Real(.22*bare));
+        Real rocky=clamp01(smooth(.10,.34,steep+mott*Real(.10)+most(bend,zero)*Real(.05))+mt*Real(ranged ? .18+.30*ramp(400,4000,step) : .18)+smooth(.1,.6,mott+tone)*Real(.22*bare));
         rocky=most(rocky,s.bedRock);
         Real sandy=smooth(.36,.62,s.sand*Real(.80)+mott*Real(.42)+tone*Real(.45))*(unit-smooth(.12,.40,steep));
         if (look.sandSea>0) { sandy=most(sandy,s.dunes); rocky*=unit-s.dunes; }      // a slip face is as steep as rock, but it is sand
