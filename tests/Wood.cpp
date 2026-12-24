@@ -74,6 +74,7 @@ int main() {
         }
         const Wood at=Wood::of(24,15,"branched","broad",true,0,{1,15,900,101325}); for (const auto& k:at.kinds) check(!formed(k.model),"no invented tree on the Earth");
     }
+    for (const double tall:{8.,31.}) { const Wood hot=Wood::of(tall,12,"branched","broad"); for (const auto& k:hot.kinds) if (k.model=="birch" || k.model=="spruce") check(hot.share(k,{30.8,.6})<.001 && hot.share(k,{8,.6})>.05,"birch and spruce keep to the cool places of another world",hot.share(k,{30.8,.6})); }
     {   // the bed of the sea and its volcanoes lie over the land; the trees must come through them
         auto land=std::make_unique<Ball>(); land->own=wood; const Seabed bed(std::make_unique<Volcanoes>(std::move(land),std::span<const Volcano>{}),Seabed::Model{});
         std::vector<std::uint8_t> out; growWood(bed,middle,out);

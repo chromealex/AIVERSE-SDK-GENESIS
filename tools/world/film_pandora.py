@@ -16,6 +16,8 @@ GIANT = {"id": "film-polyphemus", "name": "Polyphemus", "radiusEarth": 9.35, "au
 GIANT_MASS = 200
 # The film: .8 g, 1.1 bar, a fifth more dense than ours, 18 % of carbon dioxide, oxygen as on the Earth. Across, the way round the giant and its slight ellipse are ours.
 MOON = {"id": "film-pandora", "name": "Pandora", "mass": .645, "radius": .898, "km": 380000, "e": .001, "phase": 1.9, "bright": .2, "rain": 2600, "air": {"pressurePa": 111000, "oxygenPpm": 200000, "carbonDioxidePpm": 180000, "oceanPermille": 600}}
+# Islands of rock over a wooded valley where the giant stands 48 degrees high (examples/planet/Isles.h). Pure fiction: nothing known holds rock in the air. along: the way of the valley, floor: its height over the radius, m.
+ISLES = {"lat": 14.8018, "lon": -40.2992, "along": 94, "floor": 1923, "seed": 7}
 DAYS = 2 * math.pi * math.sqrt((MOON["km"] * 1e3) ** 3 / (G * EARTH_KG * (GIANT_MASS + MOON["mass"]))) / 86400
 
 
@@ -28,7 +30,7 @@ def row(numbers):
     if n["climate"] != "temperate" or n["sea"] != "water" or not n["plants"]["canopy"]:
         raise SystemExit(f"{MOON['id']}: {n['climate']}, {n['sea']}: no woods there")
     # One side always looks at the giant, so a day is a way round it. rain: jungle, as the film shows it, the model gives a third of this. glow: the light of living things at night (Air.h, aLife), invented.
-    n.update(name=MOON["name"], dayHours=round(DAYS * 24, 1), tiltDeg=GIANT["tiltDeg"], locked=False, rainMm=MOON["rain"], radiusKm=round(MOON["radius"] * 6371), vistas="towers,valley,bay", glow=2, glade=30)
+    n.update(name=MOON["name"], dayHours=round(DAYS * 24, 1), tiltDeg=GIANT["tiltDeg"], locked=False, rainMm=MOON["rain"], radiusKm=round(MOON["radius"] * 6371), vistas="towers,valley,bay", glow=2, glade=30, isles=ISLES)
     n["make"]["env"][7], n["make"]["env"][10:12] = MOON["rain"], [GIANT["tiltDeg"] * 10, round(DAYS * 24)]
     n["plants"]["canopy"].update(cover=.88, heightM=38, crownM=13, flora="woven")
     moon = {"id": MOON["id"], "name": MOON["name"], "radiusKm": n["radiusKm"], "km": MOON["km"], "phase": MOON["phase"], "color": n["plants"]["canopy"]["leafColor"], "e": MOON["e"], "days": round(DAYS, 4), "bright": MOON["bright"], "numbers": n}
