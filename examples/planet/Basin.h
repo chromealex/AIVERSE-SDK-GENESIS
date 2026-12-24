@@ -77,6 +77,9 @@ private:
         tall=std::max(tall,stack*(90+330*b[0])*(.55+.45*ramp(0,.2,b[1])));
         // The way out: a winding cleft whose floor is the floor of the bowl.
         const double gx=std::cos(kGate), gy=std::sin(kGate), along=x*gx+y*gy, off=std::fabs(y*gx-x*gy+120*std::sin(along/520.)*ramp(1200,2200,along)+26*wave(x,y,340,10)), cleft=along>0 ? 1-ramp(kStreet,kStreet+110,off) : 0;
+        // Beds: the rock steps back at every seam between them, wide steps and narrow ones, no two alike along a wall.
+        const auto steps=[&](double t, double l, double sharp) { const double q=t/l, i=std::floor(q); return l*(i+ramp(.5-sharp,.5+sharp,q-i)); }; const double lean=26*wave(x,y,700,23)+7*wave(x,y,130,24)*seen(130,step), g=ramp(20,90,tall);
+        tall=mix(tall,steps(tall+lean,58,.22)-lean,g*seen(60,step)*(.45+.35*wave(x,y,400,25))); tall=mix(tall,steps(tall+lean*.6,17,.24)-lean*.6,g*seen(18,step)*(.55+.35*wave(x,y,210,26))); tall-=g*seen(60,step)*16*std::pow(1-std::min(std::fabs(wave(x,y,95,27))*3.2,1.),3);
         tall=std::max(0.,tall)*(1-cleft);
         const double inside=1-ramp(500,2900,in), floor=base_+lie(x,y), level=mix(land,floor,std::max(inside,cleft*(1-ramp(3600,5600,along))));
         // Broken rock lies at the foot, sand is blown up against the outer side.
@@ -86,7 +89,7 @@ private:
     }
     void paint(const Form& f, std::array<double,2> p, double slope, double step, Cover& o) const {
         if (f.rock+f.floor+f.dust<.01) return; const double x=p[0], y=p[1]; const Look& l=ground_.planet();
-        const double bed=(f.h+14*wave(x,y,700,20)+.05*x)/46, i=std::floor(bed), t=ramp(.7,1,bed-i), tone=mix((hash(int(i),3,seed_)&255u)/255.,(hash(int(i)+1,3,seed_)&255u)/255.,t)-.5, spot=.5*wave(x,y,160,21)*seen(160,step)+.4*wave(x,y,1300,22);
+        const double bed=(f.h+14*wave(x,y,700,20)+.05*x)/19, i=std::floor(bed), t=ramp(.7,1,bed-i), tone=mix((hash(int(i),3,seed_)&255u)/255.,(hash(int(i)+1,3,seed_)&255u)/255.,t)-.5, spot=.5*wave(x,y,160,21)*seen(160,step)+.4*wave(x,y,1300,22);
         const double bare=f.rock*mix(.35,1,ramp(.3,.9,slope*(1+.5*ramp(20,300,step)))), pale=std::exp(.42*tone+.22*spot), rock[3]{.300*pale,.170*pale*(1-.12*tone),.092*pale*(1-.25*tone)}, dirt[3]{.40,.262,.142}, sand[3]{l.sand.r,l.sand.g,l.sand.b};
         for (int k=0;k<3;++k) { const double was=o.color[k]/255.; double q=mix(was*was,sand[k]*(.88+.12*spot),f.rock); q=mix(q,dirt[k]*(1+.16*spot),std::max(f.floor*.85,f.dust*.8)); q=mix(q,rock[k],bare); o.color[k]=std::uint8_t(std::sqrt(std::clamp(q,.002,1.))*255+.5); }
         const double stone=std::max(bare,.35*f.dust), soil=(1-stone)*f.floor*.6; o.rock=std::uint8_t(stone*255); o.soil=std::uint8_t(soil*255); o.sand=std::uint8_t((1-stone-soil)*255); if (f.floor>.5) o.clear=1;

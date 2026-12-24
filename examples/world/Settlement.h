@@ -128,7 +128,7 @@ private:
     }
     void put(gfx::Device& dev, const Frame& f, const Place& s, const Made& m, int l, const std::vector<One>& all, const aiverse::render::mat4& clip) {
         if (all.empty() || !m.points[l].valid()) return; Block b{}; const auto set=[&](float* o, Vec v) { const auto q=f.toSceneAxis(v); o[0]=float(q.x/f.unit); o[1]=float(q.y/f.unit); o[2]=float(q.z/f.unit); };
-        const auto o=f.toScene(s.at); set(b.right,s.x); set(b.ahead,s.y); set(b.up,s.up); b.at[0]=o.x; b.at[1]=o.y; b.at[2]=o.z; b.at[3]=float(f.unit); std::copy(spec_.soil,spec_.soil+3,b.soil); b.more[1]=&s==&sites_[kTown] ? 1.f : -.6f; b.more[0]=float(2*std::tan(f.camera.fovY*.5)/f.height); std::memcpy(b.clip,clip.m,sizeof b.clip);
+        const auto o=f.toScene(s.at); set(b.right,s.x); set(b.ahead,s.y); set(b.up,s.up); b.at[0]=o.x; b.at[1]=o.y; b.at[2]=o.z; b.at[3]=float(f.unit); std::copy(spec_.soil,spec_.soil+3,b.soil); b.more[1]=&s==&sites_[kTown] ? 1.f : &s==&sites_[kShells] ? -1.f : -.6f; b.more[2]=&s==&sites_[kShells] ? .25f : 1.f; b.more[0]=float(2*std::tan(f.camera.fovY*.5)/f.height); std::memcpy(b.clip,clip.m,sizeof b.clip);
         dev.setVertexBuffer(m.points[l]); dev.setIndexBuffer(m.index[l]);
         for (std::size_t i=0;i<all.size();i+=kBatch) { const auto n=std::min<std::size_t>(kBatch,all.size()-i); for (std::size_t j=0;j<n;++j) { const auto& q=all[i+j]; const float one[4]{q.x,q.y,q.z,q.scale}, two[4]{std::cos(q.turn),std::sin(q.turn),q.seed,0}; std::copy(one,one+4,b.one[j]); std::copy(two,two+4,b.two[j]); } dev.setUniforms(0,&b,sizeof b); dev.drawIndexed(m.count[l],0,0,std::uint32_t(n)); }
     }
@@ -168,7 +168,7 @@ float fell(vec3 p,float old){ return smoothstep(.745-.09*cMore.y-.075*old,.775-.
 float bricks(vec3 p){ float r=floor(p.z/.13), x=(p.x+p.y*1.013)/.36+.5*mod(r,2.)+.1*dice(vec3(r,1.,7.)); vec2 e=abs(fract(vec2(p.z/.13,x))-.5)*vec2(.13,.36); return smoothstep(.0,.016,min(.065-e.x,.18-e.y)); }
 // The skin of each stuff as a height in metres at a place of the thing; its slope tilts the normal.
 float skin(int s,vec3 p,float near,float close){ float h=0.;
-  if(s==0||s==1||s==9){ h=.022*many(p*1.7)+near*.007*speck(p*9.)+close*(.0022*speck(p*46.)+.0008*speck(p*140.)); if(s==0&&kFoot<.05){ float f=fell(p,fract(v_stuff.y*5.31)); h+=smoothstep(.05,.015,kFoot)*f*(-.035+.012*bricks(p)); } }
+  if(s==0||s==1||s==9){ h=.022*many(p*1.7)+near*.007*speck(p*9.)+close*(.0022*speck(p*46.)+.0008*speck(p*140.)); if(cMore.z<.5&&s<2&&kFoot<.06) { vec3 q=vec3(p.x*.8+p.y*.6,p.y*.8-p.x*.6+p.z*.31,p.z*1.4); h-=smoothstep(.06,.02,kFoot)*(.010*smoothstep(.52,.92,many(q*4.1))+.006*smoothstep(.55,.95,many(q*12.7+5.))); } if(s==0&&kFoot<.05){ float f=fell(p,fract(v_stuff.y*5.31)); h+=smoothstep(.05,.015,kFoot)*f*(-.035+.012*bricks(p)); } }
   else if(s==2){ h=.010*speck(p*.8)+near*.004*many(p*7.)+close*.0012*speck(p*60.); }
   else if(s==5||s==3) h=.002*speck(p*1.6)+close*.0005*speck(p*50.);
   else if(s==6) h=.05*speck(p*vec3(3.,3.,.8))+close*.001*speck(p*90.);
@@ -183,7 +183,7 @@ void main(){
   if(s==0){      // plaster: hands of different years, stains, runs under every edge, holes to the wall behind, hair cracks
     float old=fract(v_stuff.y*5.31), hue=fract(v_stuff.y*3.77); base*=hue<.3?vec3(1.10,1.06,1.):hue<.62?vec3(.98,.93,.85):hue<.85?vec3(.90,.84,.78):vec3(1.,.86,.70); base*=.74+.44*a+.22*(b-.5);
     base=mix(base,vec3(.45,.33,.215),(.25+.5*old)*smoothstep(.42,.72,many(p*.45+11.))); base=mix(base,base*vec3(.50,.41,.33),stand*(.35+.65*dirt)*smoothstep(.50,.74,runs+.10*(a-.5))*(.35+.55*old)); base*=1.-.34*stand*smoothstep(1.5,.1,z+1.2*(b-.5))*(.4+.6*old);
-    float mended=smoothstep(.66,.70,speck(vec3((p.x+p.y)*.55,3.,p.z*.6)+floor(v_stuff.y*9.))+.10*(b-.5)); base=mix(base,vec3(.60,.50,.38),mended*.30*stand); base*=1.-smoothstep(.55,.95,lift)*(.10+.30*smoothstep(.45,.7,many(p*.8+3.)));
+    float mended=smoothstep(.66,.70,speck(vec3((p.x+p.y)*.55,3.,p.z*.6)+floor(v_stuff.y*9.))+.10*(b-.5)); base=mix(base,vec3(.60,.50,.38),mended*.30*stand*cMore.z); base*=1.-smoothstep(.55,.95,lift)*(.10+.30*smoothstep(.45,.7,many(p*.8+3.)));
     float f=fell(p,old), rim=smoothstep(.0,.4,f)*(1.-smoothstep(.6,1.,f)); vec3 mud=vec3(.40,.275,.17)*(.72+.5*speck(p*vec3(3.,3.,7.7)))*mix(1.,.55+.45*bricks(p),smoothstep(.05,.012,foot)); base=mix(base,mud,f*(.35+.65*stand)); base*=1.-.35*rim*near;
     float cv=speck(p*1.3+speck(p*7.)*.35)-.5, cr=abs(cv)/max(fwidth(cv),1e-6)*foot; base*=1.-.45*smoothstep(max(.0022,foot),.0005,cr)*smoothstep(.007,.002,foot)*smoothstep(.42,.55,a)*smoothstep(.50,.62,speck(p*2.7+9.))*(1.-f); }
   else if(s==1){ float row=floor(p.z/.42); vec2 q=vec2(p.x+p.y,0.); float j=max(line(p.z,.42,.012,foot),line(q.x+row*.37,.86,.012,foot)); base*=(.82+.3*dice(vec3(row,floor((q.x+row*.37)/.86+.5),2.)))*(.8+.4*a); base*=1.-.5*j*near; base=mix(base,base*.6,stand*dirt*smoothstep(.5,.8,runs)); }

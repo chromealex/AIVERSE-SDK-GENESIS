@@ -10,7 +10,7 @@ inline constexpr Colour kWall{.56,.415,.27,.1}, kLight{.64,.50,.345,.1}, kRed{.4
 inline constexpr Colour kCloths[]{{.42,.17,.07,.1},{.075,.12,.19,.1},{.50,.36,.20,.1},{.23,.09,.075,.1},{.20,.22,.13,.1}};
 
 /// The plan of a wall round a crescent, and how it rises. Metres. Its yard looks along +y, its back to the wind along -y, its horns lie forward.
-struct Hull { double half=8, horn=5, deep=8, tip=3, high=4.6, sag=0, batter=.07, skew=0, curve=.7; };
+struct Hull { double half=8, horn=5, deep=8, tip=3, high=4.6, sag=0, batter=.07, skew=0, curve=.7; int lobes=0; double swell=0; };      // lobes, swell: flutes that run out like a fan from the middle of its foot, and how far they stand out
 inline V facing(const Hull& h, double u) { return unit(V{-2*h.horn*u,h.half,0}); }
 inline V yard(const Hull& h, double u) { return {u*h.half,h.horn*u*u,0}; }
 inline double depth(const Hull& h, double u) { return h.tip+(h.deep-h.tip)*std::pow(std::max(1-u*u,0.),h.curve); }
@@ -18,6 +18,11 @@ inline V back(const Hull& h, double u) { return yard(h,u)-facing(h,u)*depth(h,u)
 /// The upper edge: level for a house, sagging from its crest to the horns for a shell.
 inline double top(const Hull& h, double u) { const double w=std::clamp(u-h.skew*(1-u*u),-1.,1.); return h.high-h.sag*(1-std::pow(std::max(1-w*w,0.),.62)); }
 
+/// How far the wall of a fluted shell stands out `s` metres from the middle of its line and z up: rounded lobes with sharp grooves between them, and rings of growth across them.
+inline double fluted(const Hull& h, double s, double z) {
+    if (!h.lobes) return 0; const double up=std::max(z,0.)+h.high*.10, r=std::hypot(s*.80,up), a=std::atan2(up,s*.80)/planet::kPi*h.lobes, ring=r/(h.high*.145), f=ring-std::floor(ring);
+    return ease(0,h.high*.30,r)*(h.swell*(std::pow(std::fabs(std::sin(a*planet::kPi)),.62)-.35)-h.swell*.30*(f<.86 ? f/.86 : (1-f)/.14))*ease(-3,6,z);
+}
 /// A line on the ground with the wall over it: `at` metres along it, which way is out there, and the share u of the crescent it stands at.
 struct Line {
     struct Knot { V p, n; double u, s; }; std::vector<Knot> k;
@@ -34,7 +39,7 @@ inline Line line(const Hull& h, Side side) {
 
 enum Fill : std::uint8_t { kHole, kBars, kDoor, kPane, kLeaf };      // what is in an opening: nothing but dark, bars, a door of planks, a lit room, half a shutter
 struct Cut { double s, foot, wide, high, deep=.7; Fill fill=kBars; bool arch=true; };
-struct Made { bool fine=true; Colour k=kWall; double z0=-2.2, base=0, sky=1; unsigned seed=1; };      // base: height of its foot over the street; sky: how much of it is seen at the foot
+struct Made { bool fine=true; Colour k=kWall; double z0=-2.2, base=0, sky=1; unsigned seed=1; Stuff stuff=kPlaster; };      // base: height of its foot over the street; sky: how much of it is seen at the foot
 
 /// Plaster by hands and weather: paler where sand scours it, darker in broad stains. Colours by point, for what is seen from afar.
 inline Colour worn(Colour k, V p, unsigned seed) { const double a=noise({p.x/11,p.y/11,p.z/6},seed), b=noise({p.x/3.1,p.y/3.1,p.z/9},seed+5); return k*(1+.13*a+.08*b); }
@@ -42,13 +47,16 @@ inline double open(double z, const Made& w) { return w.sky*(.42+.58*ease(-.5,6.5
 
 /// A wall over a line, with its openings cut out to their arches, their reveals, what stands in them, and a brow of plaster over each that throws a shade.
 inline void wall(Mesh& m, const Hull& h, const Line& l, std::vector<Cut> cuts, const Made& w, double grain=1.5) {
-    const auto P=[&](double s, double z) { const auto q=l.at(s); return q.p-q.n*(h.batter*std::max(z,0.))+V{0,0,z}; }; const auto lid=[&](double s) { return top(h,l.at(s).u)-.16; };
-    const auto put=[&](double s, double z) { const auto q=l.at(s); const V p=P(s,z); m.lit(open(z,w),0,.30+.35*ease(3,0,z),.65); const V n=unit(q.n+V{0,0,h.batter}); return m.point(p,n,worn(w.k,p,w.seed),as(kPlaster),s,z); };
+    const double half=l.length()/2; const bool wide=l.length()>40; const auto P=[&](double s, double z) { const auto q=l.at(s); return q.p-q.n*(h.batter*std::max(z,0.)-(wide ? fluted(h,s-half,z) : 0))+V{0,0,z}; }; const auto lid=[&](double s) { return top(h,l.at(s).u)-.16; };
+    const auto put=[&](double s, double z) { const auto q=l.at(s); const V p=P(s,z); m.lit(open(z,w),0,.30+.35*ease(3,0,z),.65); V n=unit(q.n+V{0,0,h.batter}); if (h.lobes && wide) { const double e=.7; n=unit(cross(P(s+e,z)-P(s-e,z),P(s,z+e)-P(s,z-e))); if (dot(n,q.n)<0) n=n*-1.; } return m.point(p,n,worn(w.k,p,w.seed),as(w.stuff),s,z); };
     const auto arch=[](const Cut& c, double x) { const double r=c.wide/2, t=std::clamp(x/r,-1.,1.), rise=std::min(r*.95,c.high*.5); return c.foot+(c.arch ? c.high-rise+rise*std::sqrt(std::max(1-t*t,0.)) : c.high); };
     std::erase_if(cuts,[&](const Cut& c) { return c.s-c.wide/2<.35 || c.s+c.wide/2>l.length()-.35 || c.foot+c.high+.5>std::min(lid(c.s-c.wide/2),lid(c.s+c.wide/2)); }); const int A=w.fine ? 10 : 2;
     std::vector<double> edge; const int n=std::max(2,int(std::ceil(l.length()/grain))); for (int i=0;i<=n;++i) edge.push_back(l.length()*i/n);
     if (w.fine) { for (const auto& c:cuts) for (int i=0;i<=A;++i) edge.push_back(c.s-std::cos(planet::kPi*i/A)*c.wide/2); std::sort(edge.begin(),edge.end()); edge.erase(std::unique(edge.begin(),edge.end(),[](double a, double b) { return b-a<1e-6; }),edge.end()); }
-    const auto strip=[&](double a, double b, double a0, double b0, double a1, double b1) { const int rows=std::max(1,int(std::ceil(std::max(a1-a0,b1-b0)/(grain*1.25)))); std::uint32_t p=0, q=0; for (int j=0;j<=rows;++j) { const double t=double(j)/rows; const auto x=put(a,a0+(a1-a0)*t), y=put(b,b0+(b1-b0)*t); if (j) m.face(p,q,y,x); p=x; q=y; } };
+    // Points up one edge: the same for the strips on both its sides, so that no chink opens between them.
+    const auto ladder=[&](double q, double from, double to) { std::vector<double> z{from,to}; const double step=grain*1.25; for (double v=w.z0+step;v<to;v+=step) z.push_back(v); if (w.fine) for (const auto& c:cuts) if (std::fabs(q-c.s)<c.wide/2+1e-6) { z.push_back(c.foot); z.push_back(arch(c,q-c.s)); }
+        std::erase_if(z,[&](double v) { return v<from-1e-9 || v>to+1e-9; }); std::sort(z.begin(),z.end()); z.erase(std::unique(z.begin(),z.end(),[](double x, double y) { return y-x<1e-6; }),z.end()); return z; };
+    const auto strip=[&](double a, double b, double a0, double b0, double a1, double b1) { const auto x=ladder(a,a0,a1), y=ladder(b,b0,b1); std::vector<std::uint32_t> p, q; for (double z:x) p.push_back(put(a,z)); for (double z:y) q.push_back(put(b,z)); std::size_t i=0, j=0; while (i+1<x.size() || j+1<y.size()) { if (j+1==y.size() || (i+1<x.size() && x[i+1]<=y[j+1])) { m.index.insert(m.index.end(),{p[i],q[j],p[i+1]}); ++i; } else { m.index.insert(m.index.end(),{p[i],q[j],q[j+1]}); ++j; } } };
     for (std::size_t i=0;i+1<edge.size();++i) { const double a=edge[i], b=edge[i+1], mid=(a+b)/2; double a0=w.z0, b0=w.z0; if (w.fine) { std::vector<const Cut*> in; for (const auto& c:cuts) if (std::fabs(mid-c.s)<c.wide/2) in.push_back(&c); std::sort(in.begin(),in.end(),[](const Cut* x, const Cut* y) { return x->foot<y->foot; });
             for (const auto* c:in) { if (c->foot>std::max(a0,b0)+1e-6) strip(a,b,a0,b0,c->foot,c->foot); a0=arch(*c,a-c->s); b0=arch(*c,b-c->s); } } strip(a,b,a0,b0,lid(a),lid(b)); }
     for (std::size_t i=0;i<cuts.size();++i) { const Cut& c=cuts[i]; const auto q=l.at(c.s); const V in=q.n*-1., side=unit(cross({0,0,1},q.n)), o=P(c.s,c.foot); const double r=c.wide/2, dark=open(c.foot,w);
@@ -58,7 +66,7 @@ inline void wall(Mesh& m, const Hull& h, const Line& l, std::vector<Cut> cuts, c
         for (std::size_t j=0;j<rim.size();++j) { const V a=rim[j], b=rim[(j+1)%rim.size()]; const V d=b-a; if (dot(d,d)<1e-8) continue; V nn=unit(cross(d,back)); if (dot(nn,heart-(a+b)*.5)<0) nn=nn*-1.; const Colour k=worn(w.k,a,w.seed); m.lit(.62*dark,0,.45,.4); const auto i0=m.point(a,nn,k,as(kPlaster),0,0), i1=m.point(b,nn,k,as(kPlaster),0,0); m.lit(.16*dark,c.fill==kPane ? .35 : 0,.6,.4); const auto i2=m.point(b+back,nn,k,as(kPlaster),0,1), i3=m.point(a+back,nn,k,as(kPlaster),0,1); m.face(i0,i1,i2,i3); }
         { const bool door=c.fill==kDoor, lit=c.fill==kPane; m.lit(door ? .30*dark : .05,lit ? .5 : 0,.5,.3); const Colour k=door ? kTimber : lit ? kWarm*.22 : kDeep; const auto g=m.point(heart+back,q.n,k,as(door ? kWood : lit ? kPlaster : kDark),0,0); std::uint32_t was=0, one=0; for (std::size_t j=0;j<rim.size();++j) { const auto e=m.point(rim[j]+back,q.n,k,as(door ? kWood : lit ? kPlaster : kDark),0,0); if (j) m.index.insert(m.index.end(),{g,was,e}); else one=e; was=e; } m.index.insert(m.index.end(),{g,was,one}); }
         if (c.fill==kBars || c.fill==kPane) { m.lit(.7*dark,0,.6,.2); const V p=o+in*std::min(.16,c.deep*.4); const int bars=std::max(2,int(c.wide/.17)); for (int j=1;j<bars;++j) { const double x=-r+c.wide*j/bars; m.block(p+side*x+V{0,0,(arch(c,x)-c.foot)/2},{.018,.018,(arch(c,x)-c.foot)/2},kGrate,kMetal,side,q.n,.004); } for (double z=.35;z<c.high-.2;z+=.55) m.block(p+V{0,0,z},{r,.014,.022},kGrate,kMetal,side,q.n,.004); }
-        if (c.fill==kDoor) { m.lit(.4*dark,0,.7,.3); for (double z:{.45,1.25,2.0}) if (z<c.high-.4) m.block(o+back+q.n*.03+V{0,0,z},{r*.94,.03,.07},kTimber*.7,kWood,side,q.n,.01); m.block(o+q.n*.35+V{0,0,.02},{r+.25,.5,.12},w.k*.9,kStone,side,q.n,.03); }
+        if (c.fill==kDoor) { m.lit(.4*dark,0,.7,.3); for (double z:{.45,1.25,2.0}) if (z<c.high-.4) m.block(o+back+q.n*.03+V{0,0,z},{r*.94,.03,.07},kTimber*.7,kWood,side,q.n,.01); m.block(o+q.n*.35+V{0,0,-.33},{r+.25,.5,.47},w.k*.9,kStone,side,q.n,.03); }
         if (c.fill==kLeaf) { m.lit(.9*dark,0,.6,.4); const double a=.5+1.6*dice(w.seed,unsigned(i)); const V hinge=o+side*(r+.02)+q.n*.03, arm=unit(side*std::cos(a)*-1.+q.n*std::sin(a)); m.block(hinge+arm*(r*.5)+V{0,0,c.high*.44},{r*.5,.022,c.high*.44},kTimber*1.25,kWood,arm,cross({0,0,1},arm),.006); }
         // The brow: a lip drawn out of the wall over the opening, its ends falling.
         if (c.wide>.5) { m.lit(dark,0,.3,.6); constexpr int N=8; const double R=r+.16, z=c.foot+c.high+.10; const auto B=[&](int j, int e) { const double t=double(j)/N*2-1, f=1-.8*t*t; const V p=P(c.s+t*R,z-.22*t*t+(e==0 ? .16 : e==2 ? -.05 : e==3 ? -.02 : .05)); const auto g=l.at(c.s+t*R); return p+g.n*(e==0||e==3 ? -.02 : (.12+.16*c.wide*.5)*f+.03); };
@@ -69,11 +77,11 @@ inline void wall(Mesh& m, const Hull& h, const Line& l, std::vector<Cut> cuts, c
 /// Everything of one storey: its four walls, the rounded rim of its terrace, the terrace itself. cuts by side.
 inline void hull(Mesh& m, const Hull& h, const std::array<std::vector<Cut>,4>& cuts, const Made& w, double rail=.95, double grain=1.5) {
     const auto from=m.points.size(); struct Edge { V p, n; double z; }; std::vector<Edge> ring[4];
-    for (int i=0;i<4;++i) { const Line l=line(h,Side(i)); wall(m,h,l,cuts[std::size_t(i)],w,grain); const int n=i<2 ? std::max(6,int(h.half*2/(w.fine ? 1.2 : 3.2))) : w.fine ? 6 : 3; const double e=i<2 ? 0 : 0; (void)e;
-        for (int j=0;j<=n;++j) { const auto q=i<2 ? l.at(l.where(-1+2.*j/n)) : l.at(l.length()*j/n); const double z=top(h,q.u); ring[i].push_back({q.p-q.n*(h.batter*(z-.16)),q.n,z}); } }
+    for (int i=0;i<4;++i) { const Line l=line(h,Side(i)); wall(m,h,l,cuts[std::size_t(i)],w,grain); const int n=i<2 ? std::max(6,int(h.half*2/(w.fine ? 1.2 : 2.6))) : w.fine ? 6 : 3; const double e=i<2 ? 0 : 0; (void)e;
+        for (int j=0;j<=n;++j) { const auto q=i<2 ? l.at(l.where(-1+2.*j/n)) : l.at(l.length()*j/n); const double z=top(h,q.u); ring[i].push_back({q.p-q.n*(h.batter*(z-.16)-(l.length()>40 ? fluted(h,q.s-l.length()/2,z-.16) : 0)),q.n,z}); } }
     const double thick=.42; const auto rim=[&](const Edge& e, int j) { constexpr double in[]{0,.03,.13,.29,.39,.42,.42}, up[]{-.18,-.07,0,0,-.07,-.18,0}; return e.p-e.n*in[j]+V{0,0,e.z+(j==6 ? -rail : up[j])}; };
     for (int i=0;i<4;++i) for (std::size_t j=0;j+1<ring[i].size();++j) for (int k=w.fine ? 0 : 2;k<(w.fine ? 6 : 3);++k) { const auto &a=ring[i][j], &b=ring[i][j+1]; m.lit(k<5 ? 1 : .75,0,k<5 ? .15 : .5,.7);
-        const auto N=[&](const Edge& e, int q) { constexpr double s[]{1,.8,.25,-.25,-.8,-1,-1}; return unit(e.n*s[q]+V{0,0,std::sqrt(1-s[q]*s[q])}); }; const auto pt=[&](const Edge& e, int q) { const V p=rim(e,q); return m.point(p,N(e,k==5 ? 6 : q),worn(w.k*1.06,p,w.seed),as(kPlaster),0,0); }; const auto a0=pt(a,k), b0=pt(b,k), b1=pt(b,k+1), a1=pt(a,k+1); m.face(a0,b0,b1,a1); }
+        const auto N=[&](const Edge& e, int q) { constexpr double s[]{1,.8,.25,-.25,-.8,-1,-1}; return unit(e.n*s[q]+V{0,0,std::sqrt(1-s[q]*s[q])}); }; const auto pt=[&](const Edge& e, int q) { const V p=rim(e,q); return m.point(p,N(e,k==5 ? 6 : q),worn(w.k*1.06,p,w.seed),as(w.stuff),p.x+p.y,p.z); }; const auto a0=pt(a,k), b0=pt(b,k), b1=pt(b,k+1), a1=pt(a,k+1); m.face(a0,b0,b1,a1); }
     // The terrace: from the wall of the yard to the wall of the back, and the two round ends. Dust lies on it.
     m.lit(.82,0,.7,.7); const double drop=w.fine ? rail : 0, inner=w.fine ? thick : 0; const auto in=[&](const Edge& e) { return e.p-e.n*inner+V{0,0,e.z-drop}; }; const auto& f=ring[kYard]; const auto& b=ring[kBack]; const int rows=w.fine ? std::max(2,int(h.deep/2.2)) : 1;
     for (std::size_t j=0;j+1<f.size();++j) for (int r=0;r<rows;++r) { const auto Q=[&](std::size_t i, int q) { const double t=double(q)/rows; return in(b[i])+(in(f[i])-in(b[i]))*t; }; m.quad(Q(j,r),Q(j+1,r),Q(j+1,r+1),Q(j,r+1),worn(w.k*.95,Q(j,r),w.seed+3),kPlaster); }
@@ -83,8 +91,8 @@ inline void hull(Mesh& m, const Hull& h, const std::array<std::vector<Cut>,4>& c
 
 /// Sand blown up against a back: highest in its middle, torn along its foot.
 inline void drift(Mesh& m, const Hull& h, double high, double reach, unsigned seed, int nu=40, int nv=7) {
-    const Line l=line(h,kBack); const auto H=[&](double u) { const double s=u*l.length()/6; return high*(.30+.70*std::pow(std::max(1-std::pow(2*u-1,2),0.),.8))*(1+.35*noise({s,3.7,1.1},seed)); };
-    m.lit(.95,0,0,.3); m.sheet(nu,nv,[&](double u, double t) { const auto q=l.at(u*l.length()); const double a=H(u), r=reach*(.55+.45*a/high)*(1+.25*noise({u*9,1.3,7.7},seed)); return q.p-q.n*(h.batter*a+.15)+q.n*(r*t)+V{0,0,a*std::pow(1-t,1.7)-.35*t+.05*noise({q.p.x/2+t*3,q.p.y/2,t*4},seed)}; },kSand,kEarth);
+    const Line l=line(h,kBack); const auto H=[&](double u) { const double s=u*l.length()/6; return .12+high*std::pow(std::max(1-std::pow(2*u-1,2),0.),1.1)*(1+.35*noise({s,3.7,1.1},seed)); };
+    m.lit(.95,0,0,.3); m.sheet(nu,nv,[&](double u, double t) { const auto q=l.at(u*l.length()); const double a=H(u), r=reach*(.30+.70*std::min(a/high,1.))*(1+.25*noise({u*9,1.3,7.7},seed)); return q.p-q.n*(h.batter*a+.15)+q.n*(r*t)+V{0,0,a*std::pow(1-t,2.1)-1.1*t*t*t+.05*noise({q.p.x/2+t*3,q.p.y/2,t*4},seed)}; },kSand,kEarth);
 }
 /// Steps along a wall from s0, up to `high`, with a low rail outside. dir: +1 or -1 along the line.
 inline void flight(Mesh& m, const Hull& h, const Line& l, double s0, int dir, double high, const Made& w, double wide=1.15) {
@@ -95,6 +103,13 @@ inline void flight(Mesh& m, const Hull& h, const Line& l, double s0, int dir, do
 }
 /// Ends of the beams that carry a terrace, in a row under its rim.
 inline void beams(Mesh& m, const Hull& h, const Line& l, double z, unsigned seed) { m.lit(.8,0,.4,.3); for (double s=.9;s<l.length()-.8;s+=1.05) { const auto q=l.at(s); if (top(h,q.u)<z+.5) continue; const V p=q.p-q.n*(h.batter*z)+V{0,0,z+.05*(dice(seed,unsigned(s*10))-.5)}; m.pipe(p-q.n*.15,p+q.n*(.32+.3*dice(seed,unsigned(s*31))),.075,kTimber,kWood,7); } }
+/// What gives a bare wall its measure: a foot of rough stone, a band of small three-cornered hollows under the rim, buttresses that lean on it.
+inline void trim(Mesh& m, const Hull& h, const Line& l, const Made& w, int props, bool band) {
+    const auto P=[&](double s, double z, double out) { const auto q=l.at(s); return q.p+q.n*(out-h.batter*std::max(z,0.))+V{0,0,z}; }; const double L=l.length(); const int n=std::max(3,int(L/.9)); const Colour k{.36,.27,.185,.1};
+    for (int i=0;i<n;++i) { const double a=L*i/n, b=L*(i+1)/n; const auto T=[&](int j) { return .55+.16*noise({j*.7,w.seed*1.,2},w.seed); }; m.lit(open(.2,w),0,.6,1); m.quad(P(a,-2.2,.22),P(b,-2.2,.22),P(b,T(i+1),.15),P(a,T(i),.15),k,kStone); m.lit(open(.9,w),0,.3,1); m.quad(P(a,T(i),.15),P(b,T(i+1),.15),P(b,T(i+1)+.09,-.08),P(a,T(i)+.09,-.08),k*1.1,kStone); }
+    if (band && h.sag==0) { const double z=h.high-.62; for (double s=.7;s<L-.7;s+=.46) { m.lit(.22,0,.6,.3); const double q=.13; m.quad(P(s-q,z,.075),P(s+q,z,.075),P(s,z+.24,.075),P(s,z+.24,.075),w.k*.30,kPlaster); } m.lit(1,0,.3,.6); for (double e:{-.12,.32}) for (int i=0;i<n;++i) { const double a=L*i/n, b=L*(i+1)/n; m.quad(P(a,z+e,.12),P(b,z+e,.12),P(b,z+e+.06,.05),P(a,z+e+.06,.05),w.k*1.05,kPlaster); m.lit(.5,0,.4,.6); m.quad(P(a,z+e,.12),P(b,z+e,.12),P(b,z+e-.05,-.05),P(a,z+e-.05,-.05),w.k*.8,kPlaster); m.lit(1,0,.3,.6); } }
+    for (int i=0;i<props;++i) { const double s=L*(i+.5+.3*(dice(w.seed,unsigned(i+70))-.5))/props, H=h.high*(.62+.2*dice(w.seed,unsigned(i+80))), W=.42; constexpr int N=6; for (int j=0;j<N;++j) { const double a=j==0 ? -2.2 : H*j/N, b=H*(j+1)/N, da=.12+1.0*std::pow(1-std::max(a,0.)/H,.8), db=.12+1.0*std::pow(std::max(1-b/H,0.),.8); m.lit(open(a,w),0,.4,.8); const Colour c=worn(w.k,P(s,a,0),w.seed); m.quad(P(s-W,a,da),P(s+W,a,da),P(s+W*.9,b,db),P(s-W*.9,b,db),c,kPlaster); for (double e:{-1.,1.}) m.quad(P(s+e*W*1.25,a,-.2),P(s+e*W,a,da),P(s+e*W*.9,b,db),P(s+e*W*1.1,b,-.2),c,kPlaster); if (j==N-1) m.quad(P(s-W,b,db),P(s+W,b,db),P(s+W,b+.12,-.1),P(s-W,b+.12,-.1),c,kPlaster); } }
+}
 /// Cloth held off a wall by two poles, sagging, with ropes to the ground.
 inline void awning(Mesh& m, const Hull& h, const Line& l, double s, double wide, double reach, double high, Colour k) {
     const auto q=l.at(s); const V side=unit(cross({0,0,1},q.n)), o=q.p-q.n*(h.batter*high); const auto P=[&](double a, double b) { const double t=2*a-1; return o+side*(t*wide/2)+q.n*(reach*b)+V{0,0,high-.85*b-.34*std::sin(b*3.1416)*(1-.35*t*t)-.16*b*(1-t*t)+.03*std::sin(t*17)*b}; };
@@ -123,8 +138,8 @@ inline Form house(const Plan& p, unsigned seed) {
     Form f; for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; for (std::size_t t=0;t<p.tiers.size();++t) { const auto& q=p.tiers[t]; const unsigned s=seed*17+unsigned(t)*5; Made w{!far,q.k,t ? -.6 : -2.4,q.at.z,1,s}; const Line y=line(q.h,kYard), b=line(q.h,kBack), e=line(q.h,kHorn), g=line(q.h,kOther); std::array<std::vector<Cut>,4> c;
             for (int d=0;d<q.doors;++d) c[kYard].push_back({y.length()*(q.doors==1 ? .5+.16*(dice(s,2)-.5) : .24+.52*d/(q.doors-1)),t ? .05 : .1,1.15+.35*dice(s,unsigned(d+3)),2.35+.35*dice(s,unsigned(d+7)),.95,dice(s,unsigned(d+11))<.6 ? kDoor : kHole});
             for (double foot=q.h.high>5.6 || q.doors==0 ? (q.doors ? 3.7 : 1.5) : 1.25;foot+1.7<q.h.high;foot+=2.9) for (auto& k:row(y,.08,.92,q.windows,foot,.62,1.15,s+unsigned(foot*7))) if (std::none_of(c[kYard].begin(),c[kYard].end(),[&](const Cut& o) { return std::fabs(o.s-k.s)<(o.wide+k.wide)/2+.3 && o.foot<k.foot+k.high+.3 && k.foot<o.foot+o.high+.3; })) c[kYard].push_back(k);
-            join(c[kBack],row(b,.12,.88,q.slits,std::max(q.h.high-1.9,1.4),.26,.95,s+40,.85,.6)); join(c[kHorn],row(e,.25,.75,1,std::max(q.h.high-2.2,1.5),.45,1.0,s+50)); join(c[kOther],row(g,.25,.75,1,std::max(q.h.high-2.4,1.5),.4,1.0,s+60)); Mesh o; hull(o,q.h,c,w,.9,far ? 4.5 : 1.5);
-            if (!far) { beams(o,q.h,y,q.h.high-1.25,s); if (!t && p.stairs) flight(o,q.h,y,y.length()*p.stair,1,std::min(q.h.high-.2,5.2),w); if (p.cloth>=0 && (!t || p.cloth>2)) { const int d=(p.cloth+int(t))%5; awning(o,q.h,y,y.length()*(.60+.12*dice(s,9)),std::min(q.h.half*.75,5.5),2.6,std::min(3.3,q.h.high-.7),kCloths[d]); } const double roof=q.h.high-.9; clutter(o,{q.h.half*.5,q.h.horn*.25-q.h.tip*.55,roof},s+3,4,std::min(1.3,q.h.tip*.3)); if (!t) clutter(o,{q.h.half*.78,q.h.horn*.61+1.3,0},s+4,4,1.0); }
+            join(c[kBack],row(b,.12,.88,q.slits,std::max(q.h.high-1.9,1.4),.26,.95,s+40,.85,.6)); join(c[kHorn],row(e,.2,.8,1,std::max(q.h.high-2.2,1.5),.5,1.05,s+50)); if (q.h.high>6.5) for (int i=2;i<4;++i) join(c[std::size_t(i)],row(i==2 ? e : g,.2,.8,1,2.6,.45,1.0,s+70+unsigned(i))); join(c[kOther],row(g,.25,.75,1,std::max(q.h.high-2.4,1.5),.4,1.0,s+60)); Mesh o; hull(o,q.h,c,w,.9,far ? 4.5 : 1.5);
+            if (!far) { beams(o,q.h,y,q.h.high-1.25,s); for (const auto* l:{&y,&b,&e,&g}) trim(o,q.h,*l,w,l==&b ? int(b.length()/6) : l==&e && !t && s%3 ? 1 : 0,(s+t)%3!=1); if (!t && p.stairs) flight(o,q.h,y,y.length()*p.stair,1,std::min(q.h.high-.2,5.2),w); if (p.cloth>=0 && (!t || p.cloth>2)) { const int d=(p.cloth+int(t))%5; awning(o,q.h,y,y.length()*(.60+.12*dice(s,9)),std::min(q.h.half*.75,5.5),2.6,std::min(3.3,q.h.high-.7),kCloths[d]); } const double roof=q.h.high-.9; clutter(o,{q.h.half*.5,q.h.horn*.25-q.h.tip*.55,roof},s+3,4,std::min(1.3,q.h.tip*.3)); if (!t) clutter(o,{q.h.half*.78,q.h.horn*.61+1.3,0},s+4,4,1.0); }
             m.add(o,q.at,q.turn); if (!t) drift(m,q.h,p.sand,p.sand*3.2,seed,far ? 12 : 40,far ? 3 : 7); }
         const auto& t=p.tiers.back(); Made w{!far,t.k*1.05,-.3,8,1,seed}; for (int i=0;i<p.fin;++i) { const double u=i ? -.55 : .5; const V b=yard(t.h,u)-facing(t.h,u)*(depth(t.h,u)*.55); const double c=std::cos(t.turn), q=std::sin(t.turn); catcher(m,t.at+V{b.x*c-b.y*q,b.x*q+b.y*c,t.h.high-.9},p.fins*(i ? .8 : 1),t.turn+.3*(i-.5),w); }
         if (!far) for (int i=0;i<p.people;++i) { const auto& k=p.tiers[std::size_t(i)%p.tiers.size()]; const double u=-.45+.3*i; const V b=yard(k.h,u)-facing(k.h,u)*1.4; m.add(cloaked(1.72,kCloths[(seed+unsigned(i))%5]*.8,false,seed*3+unsigned(i)),k.at+b+V{0,0,k.h.high-.9},1.57+dice(seed,unsigned(i))); } }
@@ -132,24 +147,22 @@ inline Form house(const Plan& p, unsigned seed) {
     f.until=170; return f;
 }
 
-/// The stronghold: three shells of masonry one behind the other, ribs from foot to crest, a ledge at every floor, deep mouths, a gate under a tall arch.
+/// The stronghold: three fluted shells of masonry one behind the other, rings of growth across their lobes, deep slits up the middle of each lobe, a gate under a tall arch.
 inline Form fort() {
-    Form f; const Hull s[3]{{78,46,40,16,96,58,.13,.26,.6},{60,38,34,13,66,40,.12,-.30,.6},{40,24,24,9,34,17,.10,.22,.6}}; const V at[3]{{0,0,0},{9,44,0},{-6,84,0}}; const Colour tone[3]{kLight,kWall,kLight*.97};
-    for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; for (int k=0;k<3;++k) { Mesh o; const auto& h=s[k]; Made w{!far,tone[k],-6,12,1,unsigned(k+71)}; const double floor=5.4; std::array<std::vector<Cut>,4> c;
-            for (int i=0;i<4;++i) { const Line l=line(h,Side(i)); const int n=std::max(2,int(l.length()/(i==kBack ? 6.4 : 4.6))); for (int r=0;r<18;++r) for (int j=0;j<n;++j) { const double z=(k==2 && i==kYard ? 13 : 7)+r*floor, u=(j+.5)/n, a=dice(unsigned(i*7+k+r*31),unsigned(j)); if (a<.24 || (k<2 && i==kYard && z<s[k+1].high*.55 && std::fabs(u-.5)<.30)) continue; c[std::size_t(i)].push_back({l.length()*u,z,(j+r)%5==0 ? 1.5 : .95,(j+r)%5==0 ? 3.3 : 2.5,1.6,a>.84 ? kPane : kHole}); } }
-            { auto& y=c[kYard]; const double L=line(h,kYard).length(); if (k==2) { std::erase_if(y,[&](const Cut& q) { return std::fabs(q.s-L/2)<7 && q.foot<22; }); y.push_back({L/2,2.2,8.2,17.5,7,kHole}); for (double e:{-14.,14.}) { std::erase_if(y,[&](const Cut& q) { return std::fabs(q.s-L/2-e)<3.4 && q.foot<13; }); y.push_back({L/2+e,2.2,3.0,8.0,3,kHole}); } } }
-            hull(o,h,c,w,1.3,far ? 7 : 2.4);
-            for (int i=0;i<4;++i) { const Line l=line(h,Side(i)); const auto P=[&](double q, double z, double out) { const auto e=l.at(q); return e.p+e.n*(out-h.batter*std::max(z,0.))+V{0,0,z}; }; const double L=l.length();
-                // Ribs: thick at the foot, gone at the crest.
-                const int n=i<2 ? int(L/18.5) : 1; for (int j=0;j<n;++j) { const double q=L*(j+.5)/n+(i==kYard ? 2.3 : 0); if (k==2 && i==kYard && std::fabs(q-L/2)<8) continue; const double H=top(h,l.at(q).u)-1.2; const int N=far ? 3 : std::max(3,int(H/3.5)); const auto D=[&](double z) { return .15+2.6*std::pow(1-z/H,.75); }; const auto W=[&](double z) { return .55+.65*(1-z/H); };
-                    for (int r=0;r<N;++r) { const double a=-6+(H+6)*r/N, b=-6+(H+6)*(r+1)/N, za=std::max(a,0.), zb=std::max(b,0.); const Colour c0=worn(w.k*1.05,P(q,a,0),w.seed); o.lit(open(za,w)); o.quad(P(q-W(za),a,D(za)),P(q+W(za),a,D(za)),P(q+W(zb),b,D(zb)),P(q-W(zb),b,D(zb)),c0,kPlaster); for (double e:{-1.,1.}) o.quad(P(q+e*W(za)*1.5,a,-.2),P(q+e*W(za),a,D(za)),P(q+e*W(zb),b,D(zb)),P(q+e*W(zb)*1.5,b,-.2),c0,kPlaster); } }
-                // Ledges at the floors, and streaks of dark under them.
-                if (!far) for (double z=(k==2 && i==kYard ? 23.2 : 12.0);z<h.high-4;z+=floor*2) { const int N=std::max(3,int(L/2.4)); for (int j=0;j<N;++j) { const double a=L*j/N, b=L*(j+1)/N; if (top(h,l.at(a).u)<z+2 || top(h,l.at(b).u)<z+2) continue; const Colour c0=worn(w.k*1.08,P(a,z,0),w.seed); o.lit(1,0,.2); o.quad(P(a,z+.35,-.05),P(b,z+.35,-.05),P(b,z+.2,.75),P(a,z+.2,.75),c0,kPlaster); o.lit(.8,0,.3); o.quad(P(a,z+.2,.75),P(b,z+.2,.75),P(b,z-.15,.68),P(a,z-.15,.68),c0,kPlaster); o.lit(.35,0,.6); o.quad(P(a,z-.15,.68),P(b,z-.15,.68),P(b,z-.75,-.05),P(a,z-.75,-.05),c0*.9,kPlaster); } } }
-            drift(o,h,k ? 9 : 17,k ? 30 : 62,unsigned(k+5),far ? 24 : 90,far ? 4 : 12); if (!far && k==2) { const Line l=line(h,kYard); const auto q=l.at(l.length()/2); const V side=unit(cross({0,0,1},q.n)); for (int i=0;i<14;++i) { o.lit(.9,0,.6,.4); o.block(q.p+q.n*(5.2-.38*i*1.0)+V{0,0,-1+i*.17+.5},{13-i*.25,.38+3.*(i==13),.62+.0*i},kLight*.95,kStone,side,q.n,.04); } }
+    Form f; const Hull s[3]{{80,50,42,17,104,62,.13,.24,.6,13,3.4},{61,40,34,13,69,40,.12,-.30,.6,11,2.5},{41,25,24,9,35,16,.10,.20,.6,9,1.5}}; const V at[3]{{0,0,0},{11,46,0},{-5,86,0}}; const Colour tone[3]{kLight,{.60,.455,.305,.1},kLight*.97};
+    for (int far=0;far<2;++far) { Mesh& m=far ? f.far : f.near; for (int k=0;k<3;++k) { Mesh o; const auto& h=s[k]; Made w{!far,tone[k],-6,12,1,unsigned(k+71),kStone}; std::array<std::vector<Cut>,4> c;
+            for (int i=0;i<2;++i) { const double L=line(h,Side(i)).length(); for (int a=0;a<h.lobes;++a) for (int j=0;j<14;++j) { const double t=planet::kPi*(a+.5)/h.lobes, r=h.high*(.36+.0)+j*7.4+5*dice(unsigned(a+k*20),unsigned(i)), x=r*std::cos(t)/.80, z=r*std::sin(t)-h.high*.10, q=dice(unsigned(a*31+j),unsigned(k*7+i)); if (z<8 || q<.30 || (k<2 && i==kYard && z<s[k+1].high*.8 && std::fabs(x)<s[k+1].half*.9)) continue;
+                    const bool tall=q>.80; c[std::size_t(i)].push_back({L/2+x,z,tall ? 1.7 : 1.05,tall ? 6.2 : 3.1,2.2,q>.93 ? kPane : kHole}); if (!tall && q>.55) for (double e:{-2.1,2.1}) c[std::size_t(i)].push_back({L/2+x+e,z+.5,.8,2.3,1.8,kHole}); } }
+            { auto& y=c[kYard]; const double L=line(h,kYard).length(); if (k==2) { std::erase_if(y,[&](const Cut& q) { return std::fabs(q.s-L/2)<8 && q.foot<25; }); y.push_back({L/2,2.4,8.6,19,8,kHole}); for (double e:{-13.,13.}) { std::erase_if(y,[&](const Cut& q) { return std::fabs(q.s-L/2-e)<3.6 && q.foot<13; }); y.push_back({L/2+e,2.4,2.8,8.5,4,kHole}); } } }
+            hull(o,h,c,w,1.6,far ? 3.6 : 1.7); drift(o,h,k ? 9 : 19,k ? 30 : 72,unsigned(k+5),far ? 24 : 90,far ? 4 : 12);
+            if (k==2) { const Line l=line(h,kYard); const auto q=l.at(l.length()/2); const V side=unit(cross({0,0,1},q.n));
+                if (!far) for (int i=0;i<15;++i) { o.lit(.9,0,.6,.4); const double z=2.4-.19*i, out=1.2+.62*i; o.block(q.p+q.n*(out/2-1)+V{0,0,z-.55},{11+.25*i,out/2+1,.55},kLight*.93,kStone,side,q.n,.05); }
+                // Two horns of stone before the gate, and fire bowls on them.
+                for (double e:{-1.,1.}) { const V p=q.p+q.n*15+side*(e*13); Mesh t; t.lit(.9,0,.35,.6); t.turned({0,0,-2},{0,0,1},{{2.1,0},{2.0,2},{1.5,7},{.95,13},{.7,16},{1.5,17.4},{1.6,17.8},{1.2,17.8},{.9,17.2},{0,17.1}},far ? 8 : 22,kLight,kStone); t.lit(1,1); t.turned({0,0,15.2},{0,0,1},{{.8,0},{.5,.5},{0,.9}},8,kWarm,kLamp); if (!far) t.uneven(0,.08,2.2,5); o.add(t,p); } }
             m.add(o,at[k]); }
-        for (int i=0;i<3;++i) { Made w{!far,kLight,-1,60,1,unsigned(i+3)}; const double u=.15-.3*i; const V b=yard(s[1],u)-facing(s[1],u)*(depth(s[1],u)*.5); if (i<2) catcher(m,at[1]+b+V{0,0,top(s[1],u)-1.6},13-2*i,0,w); } }
-    for (int k=0;k<3;++k) for (int i=0;i<7;++i) { const double u=-.86+i*.287, d=depth(s[k],u), h=top(s[k],u); const V b=yard(s[k],u)-facing(s[k],u)*(d/2); f.walls.push_back({at[k]+b+V{0,0,h/2-2},{s[k].half*.17,d/2,h/2+3},std::atan2(-facing(s[k],u).x,facing(s[k],u).y)}); }
-    f.until=900; return f;
+        for (int i=0;i<2;++i) { Made w{!far,kLight,-1,60,1,unsigned(i+3)}; const double u=.15-.3*i; const V b=yard(s[1],u)-facing(s[1],u)*(depth(s[1],u)*.5); catcher(m,at[1]+b+V{0,0,top(s[1],u)-1.9},13-2*i,0,w); } }
+    for (int k=0;k<3;++k) for (int i=0;i<7;++i) { const double u=-.86+i*.287, d=depth(s[k],u), h=top(s[k],u); const V b=yard(s[k],u)-facing(s[k],u)*(d/2); f.walls.push_back({at[k]+b+V{0,0,h/2-2},{s[k].half*.17,d/2+2,h/2+3},std::atan2(-facing(s[k],u).x,facing(s[k],u).y)}); }
+    f.until=1100; return f;
 }
 
 /// A wall of a yard with a gap in it, things of the house and an awning inside. Its open side looks at the house behind it.
@@ -202,10 +215,10 @@ inline Site town(bool shapes=true) {
     Site o; if (shapes) for (int k=0;k<kKinds;++k) o.forms.push_back(form(k)); const auto put=[&](int k, double x, double y, double turn, double scale=1) { o.stands.push_back({k,x,y,planet::Basin::lie(x,y),turn*180/planet::kPi,scale}); }; const double c=std::cos(kWay), s=std::sin(kWay); const auto at=[&](double along, double off) { return V{kFortX+along*c-off*s,kFortY+along*s+off*c,0}; };
     put(kFort,kFortX,kFortY,kWay-planet::kPi/2); int line=0; unsigned id=1;
     for (double r=178;r<930;r+=24+3*dice(unsigned(line),9),++line) { double a=kWay-1.05+.08*dice(unsigned(line),1); while (a<kWay+.98) { ++id; const double pick=dice(id,1), size=.92+.18*dice(id,2); const int k=pick<.16 ? 0 : pick<.28 ? 1 : pick<.42 ? 2 : pick<.55 ? 3 : pick<.66 ? 4 : pick<.78 ? 5 : pick<.90 ? 6 : pick<.95 ? 7 : 8; const double half=breadth(k)*size, t=a+half/r, R=r+6*(dice(id,3)-.5), off=(t-kWay)*R, x=kFortX+R*std::cos(t), y=kFortY+R*std::sin(t);
-        const bool street=std::fabs(off)<8.5+half, bare=dice(unsigned(line/3),unsigned(t*7+50))<.05 || r>640+300*dice(7,unsigned(t*5+50)); if (!street && !bare) { put(k,x,y,t-planet::kPi/2+.20*(dice(id,4)-.5),size); if (dice(id,5)<.42) { const double q=t+.4*(half/r)*(dice(id,6)-.5); put(kCourt+int(id%kCourts),kFortX+(R+13.5)*std::cos(q),kFortY+(R+13.5)*std::sin(q),q-planet::kPi/2); } }
+        const bool street=std::fabs(off)<6.8+half, bare=dice(unsigned(line/3),unsigned(t*7+50))<.02 || r>640+300*dice(7,unsigned(t*5+50)); if (!street && !bare) { put(k,x,y,t-planet::kPi/2+.20*(dice(id,4)-.5),size); if (dice(id,5)<.42) { const double q=t+.4*(half/r)*(dice(id,6)-.5); put(kCourt+int(id%kCourts),kFortX+(R+13.5)*std::cos(q),kFortY+(R+13.5)*std::sin(q),q-planet::kPi/2); } }
         a+=(2*half+.6+(dice(id,7)<.16 ? 5 : 1.2*dice(id,8)))/r; } }
-    for (double r=150;r<1500;r+=34) for (int g=-1;g<=1;g+=2) { const V p=at(r,g*7.4); put(kLampPost,p.x,p.y,0); }
-    for (int i=0;i<46;++i) { const V p=at(172+i*13.5+4*dice(unsigned(i),31),(i%2 ? 1 : -1)*(5.0+.8*dice(unsigned(i),32))); if (dice(unsigned(i),33)<.62) put(kStall+i%kStalls,p.x,p.y,kWay+(i%2 ? planet::kPi : 0)); }
+    for (double r=150;r<1500;r+=34) for (int g=-1;g<=1;g+=2) { const V p=at(r,g*6.2); put(kLampPost,p.x,p.y,0); }
+    for (int i=0;i<46;++i) { const V p=at(172+i*13.5+4*dice(unsigned(i),31),(i%2 ? 1 : -1)*(4.3+.7*dice(unsigned(i),32))); if (dice(unsigned(i),33)<.62) put(kStall+i%kStalls,p.x,p.y,kWay+(i%2 ? planet::kPi : 0)); }
     for (int i=0;i<9;++i) { const V p=at(205+i*61,(i%3-1)*2.4); put(kSail+i%kSails,p.x,p.y,kWay+.2*(dice(unsigned(i),41)-.5)+planet::kPi/2*(i%2)); }
     for (int i=0;i<150;++i) { const double r=150+620*std::pow(dice(unsigned(i),51),1.3); const V p=at(r,9.6*(dice(unsigned(i),52)-.5)); put(kWalker+i%kWalkers,p.x,p.y,kWay+(dice(unsigned(i),53)<.5 ? 0 : planet::kPi)+.9*(dice(unsigned(i),54)-.5)); }
     for (int j=0;j<5;++j) for (int i=0;i<3;++i) put(kGarden,-40+i*66+j*17,640+j*22+6*std::sin(i*1.3),(-7+4*i)*planet::kPi/180); return o;
