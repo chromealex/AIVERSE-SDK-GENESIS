@@ -776,7 +776,7 @@ private:
         };
         for (int face=0;face<6;++face) walk(walk,{face,0,0,0});
         // The floor of the wood: small tiles round the eye alone. It thins out from a quarter of the way on (shorter()), a meadow in the open is seen farther.
-        floor_=std::any_of(w.kinds.begin(),w.kinds.end(),[](const auto& k) { return k.storey>1; }) ? q_.floor*std::min(l.zoom,1.5)*(w.lush>=.5 ? 1.4 : 1.1) : 0;
+        floor_=std::any_of(w.kinds.begin(),w.kinds.end(),[](const auto& k) { return k.storey>1; }) ? q_.floor*std::min(l.zoom,1.5)*(w.lush>=.3 ? 1.4 : 1.1) : 0;
         if (floor_>0 && f.altitude<floor_) {
             const int deep=planet::floorLevel(f.radius,w); const Vec at=planet::normalize(f.eye), one=planet::normalize(planet::cross(std::fabs(at.y)<.9 ? Vec{0,1,0} : Vec{1,0,0},at)), two=planet::cross(at,one); const double step=48*.6; const int far_=int(floor_/step)+1; std::vector<std::uint64_t> had;
             for (int j=-far_;j<=far_;++j) for (int i=-far_;i<=far_;++i) {
@@ -910,11 +910,11 @@ private:
     /// A small plant is a small tree seen from farther off: by how much its distance counts.
     /// Pixels of a card's picture. Plants grown on the spot: as many forms as fit, with large leaves, some of them low and near, so one size for all, in a phone too.
     int cellOf(const Land& l) const { return l.plan.wood.own ? 96 : q_.cell; }
-    float smaller(const Land& l, const Form& f) const { return std::max(f.species && f.species->own ? .6f : 1.f,float(l.plan.wood.crownM*.5)/std::max(f.size.y,.01f)); }      // below 1: a grown plant with a crown wider than the wood's, whose card would come too near
+    float smaller(const Land& l, const Form& f) const { const float k=std::max(f.species && f.species->own ? .6f : 1.f,float(l.plan.wood.crownM*.5)/std::max(f.size.y,.01f)); return k<1 || l.plan.wood.lush<.3 ? k : k*1.6f; }      // a flowering floor is so full that its plants give way to their simpler meshes sooner; below 1: a grown plant with a crown wider than the wood's, whose card would come too near
     float nearer(const Land& l, const planet::Tree& t) const { const int s=planet::storeyOf(t.age); if (!s && t.age<0) return 2.2f; const float k=smaller(l,l.forms[std::size_t(t.model)]); return s ? std::max(k,1.f) : t.keep>=kStreet ? 1.f : std::min(k,1.f); }
     /// The same for the distance to which it has a card at all. reach: that of a grown tree.
     /// Beside the great trees of a file (Wood::lush) what stands under them is hidden by them soon.
-    static float under(const Land& l) { return l.plan.wood.lush>=.5 ? 3.f : 1.f; }
+    static float under(const Land& l) { return l.plan.wood.lush>=.3 ? 3.f : 1.f; }
     float shorter(const Land& l, const planet::Tree& t, float reach) const { const int s=planet::storeyOf(t.age); if (!s) return t.age<0 ? 5.f : 1.f; const float k=std::max(under(l),smaller(l,l.forms[std::size_t(t.model)])*.7f); return s>1 ? std::max(k,reach/(float(std::max(floor_,1.))*(.25f+.75f*part(t.age*173.3f)))) : k; }
     // Models of this frame, sorted into runs of one mesh, and the sheets of new cards.
     void fill(gfx::Device& dev, Land& l, const Frame& f) {
