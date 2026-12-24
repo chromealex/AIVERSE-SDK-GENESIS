@@ -575,7 +575,7 @@ void main(){
     // the edge of the great trench: a dense line of lamps on both sides
     float w=abs(X.x)-sGap.x; if(!boxy&&w<900.){ float n=3600., x=fract(round_)*n, i=floor(x); uint h=sKey(int(i),north?1:0,9); float size=clamp(px*.55,2.5,400.); vec2 k=1.-smoothstep(vec2(size*.55),vec2(size*1.15),abs(vec2((x-i-.5)*140.,w-120.-500.*sPart(h,1)*sPart(h,1)))); lamp+=warm*k.x*k.y*step(sPart(h,0),.30)*(.2+1.3*sPart(h,2)*sPart(h,2))*mix(1.,.10,smoothstep(40.,110.,px)); }
   }
-  if(boxy){ uint g=sMix(uint(vAt.z+.5)%1100u); tint+=((sPart(g,3)-.5)*.56-.38*step(.84,sPart(g,8))+.20*step(sPart(g,8),.14))*(vAt.w>7.5&&vAt.w<20.?.40:1.); }      // every part has its own grey, a few are dark
+  if(boxy){ uint g=sMix(uint(vAt.z+.5)%1100u); tint+=((sPart(g,3)-.5)*.56-.38*step(.84,sPart(g,8))+.20*step(sPart(g,8),.14))*(vAt.w>7.5&&vAt.w<20.?.15:1.); }      // every part has its own grey, a few are dark
   // ---- the great trench: dark, crossed by bridges, its walls full of bays and lamps
   if(s>=1&&s<=3){ float n=3600., x=fract(lon*.159154943)*n, i=floor(x), b=vAt.y+sSpan.w*0.; uint h=sKey(int(i),s,11);
     float y=s==1?X.x+sGap.x:vAt.y-sSpan.x, row=s==1?280.:200., j=floor(y/row); uint g=sKey(int(i),s*32+int(j),12); float size=clamp(px*.55,2.,400.); vec2 k=1.-smoothstep(vec2(size*.55),vec2(size*1.15),abs(vec2((x-i-.2-.6*sPart(g,1))*139.6,y-(j+.2+.6*sPart(g,2))*row))); if(!boxy) lamp+=mix(warm,cold,step(.5,sPart(g,3)))*k.x*k.y*step(sPart(g,0),mix(.35,.75,smoothstep(40.,110.,px)*(s==1?1.:0.)))*(.3+1.5*sPart(g,4)*sPart(g,4))*mix(1.,s==1&&abs(X.x)<260.?2.2*step(.40,haze2(vec2(fract(lon*.159154943)*90.,1.),74)):.05,smoothstep(40.,110.,px));      // from afar one broken line
