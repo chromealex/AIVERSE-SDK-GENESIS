@@ -902,6 +902,14 @@ void main(){
   float share=min(built*1.3,.93)*dry; vec3 town=vec3(.182,.174,.150)*(1.+(web.z-.5)*1.1*close*(1.-smoothstep(4.,16.,foot)))*mix(1.,.55,web.y*close); share*=(1.-known)*(1.-cover); float A=min(share+cover,1.);
   vec3 base=(town*share+a.rgb*cover)/max(A,1e-4);
   float kind=m.a*255.; bool wet=kind>225.&&cover>.5; if(kind>185.&&kind<215.&&cover>.5) discard;      // ruins: Town.h, kRuins
+#ifndef KERB
+  bool dirt=kind>132.&&kind<180.&&cover>.1;
+#ifndef WHOLE
+  // Between a street and water the kinds blend through these numbers too: there something higher lies a texel away.
+  if(dirt&&lev<13){ vec2 u5=(c-uLevel[lev].xy)*uLevel[lev].z+.5; float t5=1.6/float(textureSize(tex7,0).x), l5=float(lev); dirt=max(max(textureLod(tex7,vec3(u5+vec2(t5,0.),l5),0.).a,textureLod(tex7,vec3(u5-vec2(t5,0.),l5),0.).a),max(textureLod(tex7,vec3(u5+vec2(0.,t5),l5),0.).a,textureLod(tex7,vec3(u5-vec2(0.,t5),l5),0.).a))<.71; }
+#endif
+  if(dirt) A*=.94;      // a dirt road (Town.h, dirt): the ground of the place shows through it
+#endif
 #ifdef WHOLE
   o=vec4(step(.998,A),0.,0.,1.);
 #else
@@ -932,6 +940,18 @@ void main(){
     float k=1.+near*(n-.42)*(kind<30.?.35:kind<100.?.55:.4)+(fine-.5)*(1.-smoothstep(.004,.016,foot))*.55; if(kind>70.&&kind<100.) base=mix(base,base*vec3(1.25,1.05,.7),grain(pm*.35,256.)*near*.5);
     if(kind>30.&&kind<60.&&sLook.y<.5){ vec2 j=abs(fract(pm*2.)-.5)*.5; float line=smoothstep(.012+foot,.004,.25-max(j.x,j.y)); k*=1.-line*.35*(1.-smoothstep(.02,.1,foot)); }
     base*=k; }
+#endif
+#if !defined(THIN) && !defined(KERB)
+  // Its edge is torn over a metre, wheels have pressed two tracks into it, dust and small stones lie between them and at the sides.
+  if(dirt){ float near4=1.-smoothstep(.12,.5,foot), deep4=min((kind-140.)/24.,1.), n4=grain(pm*.7+11.,256.)*.5+grain(pm*2.6,1024.)*.3*near4+grain(pm*11.,2816.)*.2*near4;
+    float at4=mix(.45,clamp(.42+(n4-.5)*2.6,.04,.86),near4), soft4=mix(.45,.12,near4); A*=smoothstep(at4-soft4,at4+soft4,deep4);
+    float track=smoothstep(.25,.75,clamp((kind-164.)/10.,0.,1.)+(n4-.5)*1.8); base*=mix(1.06+.45*(n4-.5),.86+.35*(n4-.5),track);
+#ifdef FINE
+    if(foot<.03) for(int i=0;i<2;i++){ float cell=i==0?.125:.0625; vec2 q4=pm/cell+float(i)*3.; vec2 id4=mod(floor(q4),256./cell); float h4=hash(id4+7.1); if(h4>(i==0?.16:.30)*(1.-.8*track)*smoothstep(.30,.62,n4)*1.6) continue;
+      float r4=.16+.20*hash(id4+2.3); vec2 e4=fract(q4)-.5-(vec2(hash(id4+4.7),hash(id4+9.1))-.5)*(1.-2.*r4); e4.x*=.75+.5*hash(id4+1.9); float t4=hash(id4+3.3)*6.283; e4=mat2(cos(t4),sin(t4),-sin(t4),cos(t4))*e4; float l4=max(max(abs(e4.x),abs(e4.y)),(abs(e4.x)*.8+abs(e4.y)*.7)*1.05+.10*e4.x)/r4, w4=(1.-smoothstep(1.-min(foot/cell/r4,.6)-.08,1.,l4))*(1.-smoothstep(cell*.10,cell*.30,foot));
+      base=mix(base*(1.-.35*(1.-smoothstep(1.,1.5,l4))*(1.-smoothstep(cell*.10,cell*.30,foot))),mix(vec3(.17,.135,.095),vec3(.29,.25,.195),hash(id4+5.5))*(.8+.4*n4),w4); gn=normalize(gn+(normalize(uEast.xyz)*e4.x-normalize(uNorth.xyz)*e4.y)/r4*w4*.45); A=mix(A,max(A,smoothstep(.1,.6,deep4)),w4); }
+#endif
+  }
 #endif
   float rub=1., pool=0., pvSky=1., pvLit=1., pvRough=.9;
 #ifdef KERB
