@@ -1852,6 +1852,8 @@ GENESIS_LANG({
 "Браузер не даёт странице видеокарту. Перезапустите его и проверьте, что в настройках включено аппаратное ускорение.":"Der Browser gibt der Seite die Grafikkarte nicht frei. Starten Sie ihn neu und prüfen Sie, ob die Hardwarebeschleunigung eingeschaltet ist.",
 "Код: {code}":"Code: {code}",
 "Центр Галактики":"Zentrum der Galaxis",
+"Скопировать отчёт":"Bericht kopieren",
+"Скопировано":"Kopiert",
 "Живой вид остановился":"Die Live-Ansicht wurde angehalten",
 "Попробовать ещё раз":"Noch einmal versuchen",
 "Есть ли жизнь":"Gibt es Leben?",
