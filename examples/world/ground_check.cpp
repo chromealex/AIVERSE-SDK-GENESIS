@@ -50,7 +50,7 @@ void travel(const std::string& name, double level, double over, double within, b
         if (step>200) for (const auto& [d,l]:held) if (inside(d)) drops+=levelAt(d)<l-1;
         held.clear(); for (int i=-3;i<=3;++i) for (const double far:{8.,12.,18.,27.}) { const double a=heading+i*.1; const Vec d=pl::normalize(up+(north*std::cos(a)+east*std::sin(a))*(far/R)); if (const int l=levelAt(d);l>=0 && inside(d)) held.push_back({d,l}); }
         // Whatever takes the place of another tile starts as the ground that was drawn there: no place goes up or down in one picture.
-        for (const auto& [d,was]:stood) if (double h=0; ground.drawn(0,d,R,h)) { knock=std::max(knock,std::fabs(h-was)); knocks+=std::fabs(h-was)>(off==2.4 ? .7 : 2.5); }
+        for (const auto& [d,was]:stood) if (double h=0; ground.drawn(0,d,R,h)) { knock=std::max(knock,std::fabs(h-was)); knocks+=std::fabs(h-was)>(off==2.4 ? .7 : 3.6); }      // a fifth of the way in a picture, twenty of them a second
         stood.clear(); if (step>60) for (int i=-3;i<=3;++i) for (const double far:{0.,2.,5.,12.,30.,80.}) { const double a=heading+i*.09; const Vec d=pl::normalize(up+(north*std::cos(a)+east*std::sin(a))*(far/R)); if (double h=0; ground.drawn(0,d,R,h)) stood.push_back({d,h}); }
         // A draft may stand in for a tile that has just come into sight, put as high as the ground in full around it.
         bool off_=false; if (draft && whole && step>60) for (const auto& t:v.tiles) if (t.node->draft && t.node->tile.side(R)/kGrid<=6) for (int c=0;c<4;++c) if (t.quarter<0 || t.quarter==c) { const auto& q=t.node->tile; const Vec d=pl::normalize(q.at(.25+.5*(c&1),.25+.5*(c>>1))); double h=0; off_|=ground.drawn(0,d,R,h) && std::fabs(h-land(d,level))>1; }
