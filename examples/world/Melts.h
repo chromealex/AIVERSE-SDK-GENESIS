@@ -107,7 +107,7 @@ vec4 molten(vec3 p,vec3 d,vec3 n,float t,out float share){ share=0.; float time=
     // Open melt is not even: it has just come up in places, elsewhere a red skin is on it already.
     float K=mix(780.,mix(1190.,1400.,smoothstep(open_+.02,open_+.36,s)),hot); vec3 G=heat(K)*mix(.05,1.,hot)+heat(1130.)*rim*.4+heat(1230.)*(1.-hot)*cr*(.8-.5*fall); sum+=G*part; dark+=part*(1.-hot); }
   if(foot<.35&&dark>.2){ float hh=lavaFine(fract(a/512.)*512.,2.,96u); sum*=.8+.4*hh; }
-  vec3 S=airSunAt(rFine.z+h,mu)*smoothstep(-.05,.06,mu)*max(mu,0.)+airSky(mu), C=sum+skinc*S*.3183*dark; if(foot>30.) C=mix(C,heat(1210.)*.6,smoothstep(30.,220.,foot)); return vec4(mix(c.rgb,C,share),share); }
+  vec3 S=airSunAt(rFine.z+h,mu)*smoothstep(-.05,.06,mu)*max(mu,0.)+airSky(mu), C=sum+skinc*S*.3183*dark; if(foot>30.) C=mix(C,heat(1360.)*.24,smoothstep(30.,220.,foot)); return vec4(mix(c.rgb,C,share),share); }
 void main(){ vec3 d=lensRay(vUv), n, A, T; float far, near, share=0., along=lensAlong(d), t=meets(d,n,far,near), end=min(t,9e4); vec4 c=vec4(0.);
   // Ash over the melt, lit from below.
   vec3 ash=vec3(0.); if(rUp.w<2.5e4&&rFine.w>0.){ float was=0., sum=0.; for(int i=0;i<10;i++){ float s=end*pow((float(i)+.5)/10.,2.6), next=end*pow((float(i)+1.)/10.,2.6); vec3 p=d*s; float h=over(p); vec2 q; int k=ringOf(p,s*.012+20.,q); float up=k<0?1e4:max(h-(mapAt(k,q,1.).g*255.-128.)*rMap[k].z-rMap[k].y,0.); sum+=(next-was)*glowAt(p,s*.012+20.)*exp(-up/170.)*exp(-s/2.2e4); was=next; } ash=vec3(1.,.30,.07)*sum*7.5e-5*rFine.w; }

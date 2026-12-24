@@ -1,4 +1,4 @@
-// A planet whose rivers are molten rock (Mustafar of the films): a Surface over the ground of a dry invented planet. Asked for by the word `melt` among
+// A planet whose rivers are molten rock: a Surface over the ground of a dry invented planet. Asked for by the word `melt` among
 // the places of a planet (Look::vistas); the volcanoes of Vistas.h stand on top of it.
 //
 //   level    one smooth field over the whole planet, cut into terraces: whatever is molten lies at this level, so every river that comes to the edge
