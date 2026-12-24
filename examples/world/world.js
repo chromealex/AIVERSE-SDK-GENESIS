@@ -1108,7 +1108,7 @@ async function mount(canvas, o) {
       herdsOf([id]); dispatchEvent(new CustomEvent('genesis:kinds', { detail: { body: id } }));
     }).catch(e => { delete folk[id]; console.warn('world: animals of ' + id + ': ' + e.message); });
   };
-  const born = file => { const [, id, kind] = file.split(':'), f = folk[id]; return f ? breed({ breed: f.numbers, kind: +kind, size: o.lean ? 512 : 1024 }) : Promise.reject(new Error('no such planet')); };
+  const born = file => { const [, id, kind] = file.split(':'), f = folk[id]; return f ? breed({ breed: f.numbers, kind: +kind, size: (o.lean ? 512 : 1024) * (f.numbers.homes && +kind === 1 ? 2 : 1) }) : Promise.reject(new Error('no such planet')); };
   const box = () => view.satellites(window.GENESIS_SATELLITES.on);
   const moving = { planes: true, trains: true }, flightOf = p => { const s = M.UTF8ToString(p); return s ? JSON.parse(s) : null; };
   const airs = id => { const b = scene.bodies[names.indexOf(id)]; return b && b.giant || view.giants && view.giants[id]; };      // of a giant: of its own body when it is computed, else of giants.json
@@ -1223,6 +1223,8 @@ async function mount(canvas, o) {
     },
     /// Another weather over this place: one of weather.choices; null: the true one. It goes by itself when the camera leaves the place; a storm of dust stays in its own and is seen from outside.
     sky(kind = null) { if (kind && !this.weather?.choices.includes(kind)) return this; M._world_wish(Math.max(0, SKIES.indexOf(kind))); return this; },
+    /// The macro lens over what is nearer than a metre and a half: 1 as it is, 0 without it, to compare.
+    macroLens(share = 1) { M._world_macro_lens(share); return this; },
     /// Torn low clouds between the slopes of valleys, 0..1 whatever the weather; null: as the weather has it. Only on a planet with clouds.
     mist(share = null) { M._world_mist(share ?? -1); return this; },
     /// The searchlight: power 0..1 and where it points, shares of the picture.
@@ -1289,7 +1291,7 @@ async function mount(canvas, o) {
     show(id, fly = true) { if (!this.ready_(id, fly)) return this.fetch(id, () => this.show(id, fly), fly); asked++; this.ripe_(id); if (id.endsWith('-rings')) return this.rings(id, fly);
       const near = scene.bodies[names.indexOf(id)]; if (near && near.look === 'star' && near.faces) return this.go({ body: id, lat: 8, lon: 75, distance: near.radius * 3.3, tilt: 0, heading: 0, fly });      // from the side: the hole draws it out into a drop
       if (near && near.look === 'station') return this.go({ body: id, lat: 6, lon: -28, distance: -1, tilt: 0, heading: 0, fly });      // the dish and a sickle of light, the lamps of the night side beside them
-      if (near && near.dim) { const q = M._world_aside(names.indexOf(id)) >> 3; return this.go({ body: id, lat: M.HEAPF64[q], lon: M.HEAPF64[q + 1], distance: -1, tilt: 0, heading: 0, fly }); }      // no star: with the Milky Way behind it
+      if (near && (near.dim || near.odd?.mate != null)) { const q = M._world_aside(names.indexOf(id)) >> 3; return this.go({ body: id, lat: M.HEAPF64[q], lon: M.HEAPF64[q + 1], distance: -1, tilt: 0, heading: 0, fly }); }      // no star: with the Milky Way behind it; a close pair: from the side
       M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },
     /// Low over the lit face of the rings, the planet ahead. The Sun is moved around it when the planet would be dark; state().sun.real tells.
     rings(id, fly = true) {

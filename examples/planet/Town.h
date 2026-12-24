@@ -782,6 +782,23 @@ inline Flat flat(const Cell& c) {
             a=p; b=q;
         }
     };
+    // A dirt road from side to side, kind 140 to 174 (Cities.h, kLay): up to 164 how deep one stands inside its edge, for the edge is torn there, up to
+    // 174 the tracks of the wheels. All roads first with their edges, then all without: else the edge of one would run across the other.
+    const auto dirt=[&](const Ring& l, double wide, int ends, bool rims) {
+        const double h=wide*.5, in=h-std::min(1.2,h*.45); struct At { double off; int kind; Color k; }; const Color dust{130,115,91}, worn{121,106,83}, side{122,108,82};
+        std::vector<At> at; if (rims) at.push_back({-h,140,side}); at.push_back({-in,164,dust});
+        if (h>1.4) for (const auto& q:{At{-1.15,164,dust},At{-.92,174,worn},At{-.78,174,worn},At{-.55,164,dust},At{.55,164,dust},At{.78,174,worn},At{.92,174,worn},At{1.15,164,dust}}) if (std::fabs(q.off)<in-.02) at.push_back(q);
+        at.push_back({in,164,dust}); if (rims) at.push_back({h,140,side});
+        std::vector<std::uint32_t> last, now; const std::size_t n=l.size();
+        for (std::size_t i=0;i<n;++i) {
+            const auto dir=[&](std::size_t u, std::size_t v) { const double dx=l[v].x-l[u].x, dy=l[v].y-l[u].y, q=std::max(std::hypot(dx,dy),1e-9); return P2{dx/q,dy/q}; };
+            const P2 to=i ? dir(i-1,i) : dir(0,std::min<std::size_t>(1,n-1)), out=i+1<n ? dir(i,i+1) : to; P2 m{-(to.y+out.y),to.x+out.x}; const double q=std::hypot(m.x,m.y); if (q<1e-6) m={-to.y,to.x}; else m={m.x/q,m.y/q};
+            const double g=1/std::max(m.x*-to.y+m.y*to.x,.45)/unit, e=(i==0 ? (ends&1 ? -h : 0) : i+1==n && ends&2 ? h : 0)/unit; const P2 c0{l[i].x+to.x*e,l[i].y+to.y*e};
+            now.clear(); for (const auto& s:at) now.push_back(vertex(c0.x+m.x*s.off*g,c0.y+m.y*s.off*g,s.k,s.kind));
+            if (i) for (std::size_t k=1;k<at.size();++k) for (const auto v:{last[k],last[k-1],now[k],now[k],last[k-1],now[k-1]}) f.index.push_back(v);
+            last=now;
+        }
+    };
     const auto close=[&](int layer) { f.first[layer+1]=std::uint32_t(f.index.size()); };
     const auto gray=[](int v, int warm=0) { return Color{std::uint8_t(v+warm),std::uint8_t(v),std::uint8_t(v-warm)}; };
     const Color lawn{84,99,55}, wood{50,62,38}, pave=gray(128,4), earth{120,105,82}, sand{176,156,122}, sea{26,46,50};
@@ -818,8 +835,10 @@ inline Flat flat(const Cell& c) {
     std::vector<char> square; for (const auto& r:c.roads) square.push_back(onSquare(r)); const auto same=[&](const Road& r) { return square[std::size_t(&r-c.roads.data())]!=0; };
     for (const auto& r:c.roads) if (!same(r) && !r.bridge && (r.way>=Footway || r.way==Pedestrian) && !(r.way>=Rail)) {
         const Color k=r.earth || r.way==Path || r.way==Track ? earth : r.way==Cycleway ? Color{112,74,62} : r.way==Steps ? gray(138,4) : gray(118,4);
+        if (!r.crossing && r.way==Track && r.wide>=2) continue;
         if (!r.crossing) ribbon(r.line,std::max(r.wide,1.2f),k,r.earth || r.way==Path || r.way==Track ? 120 : 40);
     }
+    for (const bool rims:{true,false}) for (const auto& r:c.roads) if (!same(r) && !r.bridge && !r.crossing && r.way==Track && r.wide>=2) dirt(r.line,r.wide,3,rims);
     close(Flat::Paths);
     const auto carriage=[](const Road& r) { return r.way>=Motorway && r.way<=Service; };
     const auto walks=[](const Road& r) { return r.way>=Primary && r.way<=Living && !r.link && !r.open; };
@@ -829,7 +848,7 @@ inline Flat flat(const Cell& c) {
     const auto tone=[&](const Road& r) { return r.earth ? earth : r.paved ? gray(104,4) : r.way==Service ? gray(92,1) : gray(82+int(chance(mix(std::uint32_t(r.line[0].x)*31u+std::uint32_t(r.line[0].y)))*18),1); }; const auto stuff=[](const Road& r) { return r.earth ? 120 : r.paved ? 50 : 0; };
     // The street under a ramp that comes down to it: where its deck lies in the ground by a hand, or is not built yet far off, the road is still seen.
     for (const auto& r:c.roads) if (r.ramp && carriage(r) && !r.tunnel) ribbon(r.line,r.wide,tone(r),stuff(r),0,ends(r));
-    for (const auto& r:c.roads) if (carriage(r) && !r.bridge && !same(r)) ribbon(r.line,r.wide+(walks(r) ? 5.2 : r.open ? 2.4 : .6),walks(r) ? gray(124,4) : r.open ? earth : gray(104,3),r.open ? 120 : 40,0,ends(r));
+    for (const auto& r:c.roads) if (carriage(r) && !r.bridge && !same(r) && (walks(r) || !r.earth)) ribbon(r.line,r.wide+(walks(r) ? 5.2 : r.open ? 2.4 : .6),walks(r) ? gray(124,4) : r.open ? earth : gray(104,3),r.open ? 120 : 40,0,ends(r));      // a dirt road has nothing along it
     const auto quad=[&](Plan::At p, double ux, double uy, double u, double w, double a, double b, Color k, int kind) { std::uint32_t v[4]; for (int i=0;i<4;++i) { const double s=(u+(i&1 ? a : -a))/unit, t=(w+(i&2 ? b : -b))/unit; v[i]=vertex(p.x+ux*s-uy*t,p.y+uy*s+ux*t,k,kind); } for (const int i:{0,1,2,2,1,3}) f.index.push_back(v[i]); };
     // Round corners: what lies between the point where two edges meet and the arc, `more` metres farther into the pavement for the stone.
     const auto round=[&](const Plan::Corner& k, double more, Color tone, int kind) { double mx=0, my=0; for (const auto& p:k.round) mx+=p.x/Plan::Corner::N, my+=p.y/Plan::Corner::N; const double l=std::max(std::hypot(mx-k.tip.x,my-k.tip.y),1e-6), ox=(mx-k.tip.x)/l*more/unit, oy=(my-k.tip.y)/l*more/unit; const auto t=vertex(k.tip.x-ox*3,k.tip.y-oy*3,tone,kind); std::uint32_t was=0; for (int i=0;i<Plan::Corner::N;++i) { const auto v=vertex(k.round[std::size_t(i)].x+ox,k.round[std::size_t(i)].y+oy,tone,kind); if (i) for (const auto q:{t,was,v}) f.index.push_back(q); was=v; } };
@@ -840,7 +859,8 @@ inline Flat flat(const Cell& c) {
         if (r.way==Rail) ribbon(r.line,3.4,Color{100,93,85},120);
         for (const double s:{-.76,.76}) ribbon(r.line,.14,gray(128,3),40,s);
     }
-    for (int k=Service;k>=Motorway;--k) for (const auto& r:c.roads) if (r.way==k && !r.bridge && !same(r)) ribbon(r.line,r.wide,tone(r),stuff(r),0,ends(r));
+    for (const bool rims:{true,false}) for (const auto& r:c.roads) if (r.earth && carriage(r) && !r.bridge && !same(r)) dirt(r.line,r.wide,ends(r),rims);
+    for (int k=Service;k>=Motorway;--k) for (const auto& r:c.roads) if (r.way==k && !r.earth && !r.bridge && !same(r)) ribbon(r.line,r.wide,tone(r),stuff(r),0,ends(r));
     // The middle of a crossing is one piece, up to its round corners.
     for (const auto& k:c.plan.corners) round(k,0,tone(c.roads[std::size_t(k.road)]),stuff(c.roads[std::size_t(k.road)]));
     for (const auto& b:c.plan.bands) if (b.what<=Plan::Apron) quad(b.at,b.ux,b.uy,0,0,b.along,b.across,tone(c.roads[std::size_t(b.road)]),stuff(c.roads[std::size_t(b.road)]));
