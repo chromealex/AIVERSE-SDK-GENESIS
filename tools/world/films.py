@@ -85,6 +85,7 @@ def suns3(numbers):
             n["make"]["env"][10:12] = q["tiltDeg"] * 10, q["dayHours"]
             n["make"]["cloud"] = q["cloud"]
             n["plants"] = {"canopy": None, "ground": None, "aquatic": None}         # the film shows bare ground and old bones
+            n["cast"] = "three-suns"
             n["ground"].update(soil=q["soil"], sand=q["sand"])
             o["numbers"] = n
             print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['pressurePa'] / 1e5:.3g} bar, {n['gravityG']} g, sea {n['sea']}, {o['days']} days, light {[round(v, 3) for v in suns3_light()]}")
@@ -129,6 +130,7 @@ def tatooine(numbers):
     q, n, pair = TATOOINE, numbers[TATOOINE["id"]], TATOO["star"]["companions"][0]
     pair["days"] = round(365.25 * math.sqrt(pair["au"] ** 3 / (TATOO["star"]["massSun"] + pair["massSun"])), 4)
     n["name"], n["plants"], n["locked"], n["dayHours"], n["tiltDeg"], n["vistas"], n["stormVeil"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}, False, q["day"], q["tilt"], q["vistas"], q["veil"]
+    n["cast"] = "tatooine"                                                # whose beasts live there: src/FilmBeasts.h
     n["make"]["env"][10:12] = q["tilt"] * 10, q["day"]
     n["make"]["cloud"] = q["cloud"]
     n["air"].update(q["clear"])
@@ -164,7 +166,7 @@ def arrakis(numbers):
     n["name"], n["locked"], n["dayHours"], n["tiltDeg"], n["seed"], n["craters"] = q["name"], False, q["day"], q["tilt"], q["seed"], q["craters"]
     n["plants"] = {"canopy": None, "ground": None, "aquatic": None}
     n["ground"].update({k: q[k] for k in ("soil", "sand", "rock")})
-    n["vistas"] = q["vistas"]
+    n["vistas"], n["cast"] = q["vistas"], "arrakis"
     m = n["make"]
     m["env"][6], m["env"][10:13] = q["caps"], [q["tilt"] * 10, q["day"], round(au * 1000)]
     m["sandSea"], m["storms"] = q["sandSea"], q["storms"]
@@ -195,6 +197,7 @@ def yavin(numbers):
             n["name"], n["locked"], n["dayHours"], n["tiltDeg"] = m["name"], False, round(days * 24, 1), GIANT["tiltDeg"]
             n["make"]["env"][10:12] = GIANT["tiltDeg"] * 10, round(days * 24)
             n["rainMm"] = n["make"]["env"][7] = m["rain"]           # jungle, as the film shows it: the model alone gives half of this
+            n["cast"] = "yavin"
             o["numbers"], o["radiusKm"] = n, n["radiusKm"]      # the map is a few kilometres off what was asked for, and the ball must be as large
             print(f"{m['id']}: {n['climate']} {n['surfaceC']} C, {n['gravityG']} g, sea {n['sea']}, {o['days']} days")
         else:
