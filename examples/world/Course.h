@@ -273,6 +273,10 @@ public:
     }
     /// A belt or a cloud of comets has no ground: it is looked at from much farther than its star would be, and the way there never goes by the star.
     bool wide(const Worlds& w, int body) const { return then_ && then_->distance>overview(w.anchor(body))*1.5; }
+    /// The body is about to shrink: the camera stays where it is instead of keeping the disc as wide as it was. rise() leads to it later. False: it was not in the overview.
+    bool still() { if(!overview_ || busy() || climb_.on) return false; overview_=false; slack_=0; return true; }
+    /// The body has grown `k` times: a camera that would be too near goes back with it, as far as the overview at most.
+    void grown(const Worlds& w, double k) { if(k<=1 || overview_ || free_ || near_ || trip_.on || glide_.on) return; const double far=overview(w.anchor(on_)); if(spot_.distance<far) spot_.distance=std::min(far,spot_.distance*k); }
     /// Back to the overview, over the lit side. quick: on the way to another body.
     void rise(bool quick=false) {
         if(trip_.on || (overview_ && !slack_)) return;

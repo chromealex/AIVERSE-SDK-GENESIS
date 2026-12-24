@@ -1400,6 +1400,7 @@ async function mount(canvas, o) {
         const i = names.indexOf(id); if (i < 0) continue; const o = s.orbits[id], r = v.R * 695700e3, row = { i, radius: r, kelvin: v.K, gravity: G * v.M / (r * r), light: heatOf(v.K) }; rows.push(row);
         if (v.kind === 'gone') { Object.assign(row, { gone: true, radius: 1, gravity: 274 }); bodies[id] = [0, 1]; continue; }
         if (v.kind === 'hole') Object.assign(row, { look: 'hole', radius: 2 * 1476.625 * v.M, fit: 12 });
+        if (v.kind === 'white') row.fit = 3 * Math.min(1, .012 / v.R) + 1;      // seen small beside what it was: a quarter of the disc
         if (v.kind === 'neutron') { const q = GenesisLives.ember(v.since); Object.assign(row, { look: 'neutron', fit: 4, light: heatOf(4e4), kelvin: q.kelvin, neutron: { id, radiusKm: r / 1000, massSun: v.M, kelvin: q.kelvin, ms: q.ms, gauss: 3e12, lean: 40, dim: q.ms > 700, spots: [[40, 0, 4, 2.2, 0], [140, 180, 4, 2.2, 0]], ...(q.cloud && { nebula: { kind: 'shell', pc: [q.cloud, q.cloud], ring: 0, torus: 0 } }) } }); }
         if (o && o.free) { const fast = (o.kms * 1000) ** 2, GM = G * 3, a = GM / fast; Object.assign(row, { a, e: 1 + o.au * AU / a, n: Math.sqrt(GM / a ** 3) * day, since: o.since * 365.25e9 }); }
         else if (o) { const a = o.au * AU; Object.assign(row, { a, e: o.e, n: Math.sqrt(G * o.m / a ** 3) * day }); }

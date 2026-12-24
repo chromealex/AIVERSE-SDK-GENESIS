@@ -1252,10 +1252,11 @@ public:
     }
     // ---- the lives of the stars of a system (lives.js): each at its own moment, down to a white dwarf, a neutron star or a black hole
     std::map<int,Body> lives_;              // the bodies as they are today
+    double held_=0;                         // how far the camera was left while the star before it shrank, m
     /// Rows [{"i": number, "look": "star"|"neutron"|"hole", the numbers of load() that differ from today, "since": days on an open way, "gone"}].
     /// What is not named stands as it is today; "[]": everything does.
     void setLives(const std::string& text) {
-        const Json j=Json::parse(text); std::vector<int> named; era.eaten.clear();
+        const Json j=Json::parse(text); std::vector<int> named; era.eaten.clear(); const int at=course.flying() ? -1 : course.body(); const double wide=at>=0 && at<int(space.bodies.size()) ? space.bodies[std::size_t(at)].radius : 0;
         for (const auto& q:j.items()) {
             const int i=int(q["i"].toDouble(-1)); if (i<0 || i>=int(space.bodies.size())) continue;
             const Body was=lives_.try_emplace(i,space.bodies[std::size_t(i)]).first->second; Body b=was; named.push_back(i);
@@ -1266,9 +1267,12 @@ public:
             if (q.has("n")) { b.n=q["n"].toDouble(); b.m0=q.has("since") ? b.n*(q["since"].toDouble()-(jd-space.epoch)) : was.m0+(was.n-b.n)*(jd-space.epoch); }
             const auto look=q["look"].str(); if (look=="neutron") b.look=Body::Neutron; else if (look=="hole") b.look=Body::Hole;
             if (q["gone"].boolean()) { b.radius=1; era.eaten.push_back(i); }
+            if (i==at) { const Body& old=space.bodies[std::size_t(i)]; if (b.radius*std::max(b.fit,1.)<old.radius*std::max(old.fit,1.)*.9999 && course.still()) held_=length(course.view().eye); }      // one sees it shrink
             dress(i,b,q);
         }
         for (auto i=lives_.begin();i!=lives_.end();) if (std::find(named.begin(),named.end(),i->first)==named.end()) { dress(i->first,i->second,Json{}); i=lives_.erase(i); } else ++i;
+        if (wide>0) course.grown(worlds,space.bodies[std::size_t(at)].radius/wide);
+        if (named.empty() && held_>0) { if (at>=0 && std::fabs(length(course.view().eye)/held_-1)<.5) course.fly(worlds,at); held_=0; }      // today is back: so is the view of it
         dirty=true;
     }
     /// Body i becomes b; one of another sort goes from the layer that drew it to the one that will.
