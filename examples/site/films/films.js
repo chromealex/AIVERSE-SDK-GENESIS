@@ -116,7 +116,7 @@ function back(p, heading, metres, radius) { const s = metres / radius, b = (head
 const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, dark: { days: [0, 0], near: [9, 15], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 1.9, CALM = 2.4;
 // at: latitude, longitude, distance, tilt, heading. sun: the place the first sun stands over.
 const SPOTS = {
-  dust: { at: [-1.3822, -47.1415, 1500, 87.5, 152], sun: [4, -120] },
+  dust: { at: [-1.3822, -47.1415, 400, 94, 152], sun: [13, -111] },
   dusk: { at: [34.6211, -131.5004, 845, 87.5, -54], sun: [11.9, 135.2] },
   dunes: { at: [5.75, 5.2, 7000, 81, 20], sun: [11.9, 86] },
   canyon: { at: [8.35, -1.35, 9000, 84, 250], sun: [11.9, -62] },
@@ -234,11 +234,11 @@ window.GenesisFilms = async o => {
       const id = at.world.id, [lat, lon, distance, tilt, heading] = spot.at, q = ++trip; shone = v; if (v.sky) v.sky(null); if (v.sunOver) v.sunOver(...spot.sun); v.go({ lat, lon, distance, tilt, heading });
       if (k === 'dust') hold(v, q, id, spot.at, 'dust');
     }
-    // Arrakis: the light is put low, for dunes without shadows are flat. The storm is called when the camera has come: a chosen weather belongs to the place under the eye.
+    // Arrakis: the light is put low, for dunes without shadows are flat.
+    if (at.world.id === 'film-arrakis' && k !== 'sandstorm') { ++trip; if (v.sky && v.weather && v.weather.chosen === 'dust') v.sky(null); }      // the dunes lie on the way of the storm
     if (k === 'dunes' && at.world.id === 'film-arrakis') v.go({ lat: 10, lon: -120, heading: 200, distance: 5000, tilt: 83, sun: [0, 166] });
-    // From just over its tops: within it nothing is seen but brown.
-    if (k === 'sandstorm') v.go({ lat: 10, lon: -121.19, heading: 90, distance: 30000, tilt: 80, sun: [0, -178] });
-    if (k === 'sandstorm') { const me = at, t0 = Date.now(), call = () => { if (at !== me || Date.now() - t0 > 6e4) return; const s = v.state(); if (s.flying || s.altitude > 2e4 || !v.weather) return setTimeout(call, 400); v.sky('dust'); }; setTimeout(call, 1200); }
+    // Low over the sand, the sun behind: the wall of dust rises in front and comes nearer.
+    if (k === 'sandstorm') { const id = at.world.id, lat = 10, lon = -121.19; shone = v; if (v.sky) v.sky(null); v.go({ lat, lon, heading: 90, distance: 120, tilt: 97, sun: [24, -178] }); hold(v, ++trip, id, [lat, lon], 'dust'); }
     if (k === 'icecap') { const s = v.state().sun; if (s) v.go({ lat: 74, lon: s.lon, heading: 0, distance: 2.6e6, tilt: 30 }); }
     if (k === 'moons') { const q = moonrise(v); if (q) v.go(q); }
     const s = k === 'sky' && v.state().sun; if (s) v.go({ lat: 78, lon: s.lon, heading: 180, distance: 15000, tilt: 98 });
