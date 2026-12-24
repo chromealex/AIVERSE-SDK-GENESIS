@@ -51,7 +51,7 @@ inline Files packed(const Maps& m, bool cratered) {
     const bool bodies=!m.cloudAmount.empty(); o.clouds.resize(m.cloudAmount.size()*3);
     for (std::size_t i=0;i<m.cloudAmount.size();++i) { o.clouds[3*i]=share(double(m.cloudAmount[i])); o.clouds[3*i+1]=share(double(m.cloudVeil[i])); o.clouds[3*i+2]=share(double(m.cloudTop[i])); }
     o.globe=(m.sandLine>0 ? "\"sandSea\":"+brief(m.sandLine,5)+"," : std::string())+"\"width\":"+std::to_string(m.w)+",\"heightM\":["+brief(double(m.low),6)+","+brief(double(m.high),6)+"],\"warmC\":["+brief(cold)+","+brief(hot)+"],\"plates\":"+(m.plates ? "true" : "false")+
-        ",\"cratered\":"+(cratered || m.craters>0 ? "true" : "false")+",\"shares\":{\"ocean\":"+brief(m.oceanShare)+",\"ice\":"+brief(m.iceShare)+",\"cloud\":"+brief(m.cloudShare)+",\"trees\":"+brief(m.treeShare)+"}"+
+        ",\"cratered\":"+(cratered || m.craters>0 ? "true" : "false")+(m.shell ? ",\"shell\":true" : "")+",\"shares\":{\"ocean\":"+brief(m.oceanShare)+",\"ice\":"+brief(m.iceShare)+",\"cloud\":"+brief(m.cloudShare)+",\"trees\":"+brief(m.treeShare)+"}"+
         (bodies ? ",\"clouds\":{\"baseM\":"+brief(m.cloudBaseM)+",\"topM\":"+brief(m.cloudTopM)+",\"windMS\":"+brief(m.cloudWindMS)+",\"cells\":"+std::to_string(m.cloudCells)+(m.sandStorms ? ",\"sand\":true}" : "}") : std::string());
     return o;
 }
@@ -61,6 +61,7 @@ inline std::string recipe(const Input& in) {
     const auto& e=in.planet.env; std::string s="{\"env\":[";
     for (const auto v:{e.gravity_mg,e.pressure_Pa,e.oxygen_permille,e.temperature_C,e.light_permille,e.red_permille,e.ocean_permille,e.rain_mm,e.carbon_ppm,e.locked,in.planet.tiltTenths,in.planet.dayHours,in.planet.orbitMilliAU,in.planet.eccentricityPermille}) s+=(s.back()=='[' ? "" : ",")+std::to_string(v);
     s+="],\"is\":["; for (const bool b:{in.rocky,in.plants,in.landPlants,in.liquidWater,in.overcast}) s+=(s.back()=='[' ? "" : ",")+std::string(b ? "1" : "0");
-    return s+"],\"ageGyr\":"+brief(in.ageGyr,6)+",\"oceans\":"+brief(in.waterOceans,6)+",\"cloud\":"+brief(in.cloudCover,6)+(in.sandSea>0 ? ",\"sandSea\":"+brief(in.sandSea) : std::string())+(in.storms>0 ? ",\"storms\":"+brief(in.storms) : std::string())+"}";
+    return s+"],\"ageGyr\":"+brief(in.ageGyr,6)+",\"oceans\":"+brief(in.waterOceans,6)+",\"cloud\":"+brief(in.cloudCover,6)+(in.sandSea>0 ? ",\"sandSea\":"+brief(in.sandSea) : std::string())+(in.storms>0 ? ",\"storms\":"+brief(in.storms) : std::string())+
+        (in.rise!=1 ? ",\"rise\":"+brief(in.rise) : std::string())+(in.cratering!=1 ? ",\"cratering\":"+brief(in.cratering) : std::string())+(in.volcanoes!=1 ? ",\"volcanoes\":"+brief(in.volcanoes) : std::string())+"}";
 }
 } // namespace aiverse::genesis::globe

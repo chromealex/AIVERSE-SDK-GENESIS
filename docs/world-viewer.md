@@ -47,10 +47,13 @@
 `tools/bench/world_memory.mjs` (адрес или папка сайта, файл для замеров; `--flights`, `--limit`, `--growth`; `--webkit` на Mac
 меряет в движке Safari). Она пишет строку на каждый перелёт, рисует график и заканчивается ошибкой, если предел превышен.
 
-- Телефон получает картинки листвы, достопримечательностей, фасадов и улиц сжатыми (ETC2, `Etc.h`): вчетверо меньше памяти, и через кучу
+- Телефон получает картинки листвы, материалов земли, достопримечательностей, фасадов и улиц сжатыми (ETC2, `Etc.h`): вчетверо меньше памяти, и через кучу
   движка они идут уже сжатыми. Файлы `.etc` лежат рядом с `.webp`, их делает `tools/world/etc.py`; после замены картинки его запускают заново.
 - Карты тела нужны каждому рабочему потоку, поэтому каждый байт карты умножается на 6–10. Файлы разбирает один поток и раздаёт
   остальным: высоты в 16 битах, снимок поверхности как в самом JPEG (яркость каждой точки, оттенок на квадрат 2×2, `Tones` в `Tile.h`).
+- `список={}` не отдаёт память списка, `clear()` тоже: только `drain()` из `Layer.h`.
+- Листва и кора в шаге от глаза (`Closeup.h`) требуют второй копии каждого дерева, в Париже 63 МБ. Телефон её не хранит (`ForestQuality::spare`):
+  когда глаз входит в крону, страница снова открывает файл дерева, а через полминуты после ухода копия уходит.
 - Куча wasm не сжимается. Нельзя даже на миг разворачивать в ней целую картинку: пик остаётся до конца.
 - `Layer::rest(dev, body)` вызывается, когда тело осталось позади: слой отдаёт всё, что нужно только вблизи и придёт снова.
   Грунт так не делает: видимые и грубые плитки не выгружаются ради памяти.
@@ -243,7 +246,7 @@
 найдено дно долины (самое низкое место в двух километрах, сглаженное) и то, как высоко вокруг поднимаются склоны. Где склонов нет, слоя
 нет: равнина чистая, там прежний ровный туман погоды. С 7 до 30 км клочья редеют, границы у слоя нет.
 
-Луч знает только голую землю. Где стоят деревья, камни и дома, слой берёт из глубины прошлой картинки (`remember()`), сдвинутой вслед за
+Луч знает только голую землю. Где стоят деревья, камни и дома, слой берёт из глубины прошлой картинки (`Stood.h`), сдвинутой вслед за
 камерой, и кладёт перед ними только ту долю тумана, что ближе них. Одним листом на средней глубине деревья резали туман ровной чертой.
 
 Сам он появляется на заре, под низким небом во влажном климате и когда выбран туман. `view.mist(0..1)` включает его в любую погоду,
@@ -269,6 +272,8 @@
 - Лучи и дымка (`kRays`): проход в малом размере, до 300 строк, в трёх слоях по глубине, чтобы дымка вдали не легла на деревья вблизи. Там,
   где облако закрыло звезду, воздух перестаёт светиться, а под облаками висит влажная дымка, в которой видны столбы света. Под ясным небом
   она сходит на нет. На телефоне этого прохода нет, тень облаков остаётся.
+- Проход знает только голую землю. Сколько дымки лежит перед деревом, говорит глубина прошлой картинки (`Stood.h`): иначе весь
+  воздух дальней долины ложился серой стеной на лес сразу за гребнем. Границы слоёв считаются от высоты над землёй, не над морем.
 - Густота дымки и доли света сквозь облако подобраны на глаз: нарисованные облака тоньше настоящих того же размера.
 - `view.layer('cloudlight', false)` выключает всё это для сравнения.
 
@@ -358,6 +363,19 @@
   вместо трёх, один набор зёрен вместо трёх.
 - Проверка без браузера: `examples/world/macro_check.cpp` рисует кадр в EGL. Скорость на настоящей видеокарте не измерена.
 
+## Объектив для макро (тилт-шифт)
+
+`MacroLens.h`. Ближе полутора метров до того, на что смотрят, камера получает макрообъектив с наклонённой плоскостью резкости:
+полоса поперёк середины кадра резкая, ближнее и дальнее размыто. Сила растёт плавно от 1,5 м до 25 см, с высоты глаз человека её нет.
+
+- Фокус держит то, что в середине кадра: медиана девяти точек глубины, догоняет за 0,16 с. Одна травинка его не сбивает.
+- В резкой полосе остаются точки самого кадра, без изменений. При взгляде отвесно это около пятой части высоты вверх и вниз от середины.
+- Размытие считается в картинке с половиной сторон (на телефоне с третью) по 22 точкам (12). Пока рядом ничего нет, прохода и памяти под него нет.
+- В движке есть `depthOfField` и `MacroFocus.h`, но первый без наклона и читает 50 точек на пиксель, а второй включается только над
+  собственными макроматериалами движка. Движок не менялся.
+- На перелёте и у чёрной дыры объектива нет.
+- Сравнить: `view.macroLens(0)` и `view.macroLens(1)`. Кадр без браузера: `LENS=1` перед `stones_check`. Тест `world_macro_lens`.
+
 ## Скала на крутых склонах
 
 Картинки плитки грунта (`tex1`, `tex2`) лежат плашмя, и на стене одна их точка вытягивается вниз на метры. Поэтому на склоне круче примерно 35° от них берётся только среднее, а скалу рисует `cragged()` (`Ground.h`, текст `crag`) в пространстве, на решётке 4096 м (`g_cliff`):
@@ -435,6 +453,9 @@
 - Под камнем мягкое пятно (`kUnder`): закрытый от грунта свет неба. На телах без воздуха его нет, там только тень от звезды.
 - Камень считается сидящим на поверхности шага 1 см, поэтому издалека он может на доли своего размера уходить в сетку грунта.
 - Одна отрисовка на модель и уровень подробности, до 60 за кадр плюс тень. `StonesQuality::phone()` вдвое меньше.
+- Земля под камнями может стать другой: по ссылке на место планета открывается на облегчённых картах, полные приходят позже. Страница
+  тогда зовёт `world_again`, и каждый слой, который ставит что-либо по высоте земли, обязан ответить в `Layer::again`: попросить своё
+  заново. Плитка камней, чья высота не сходится с нарисованным грунтом, не показывается (`Stones::lies`). Тест `world_stones`.
 - Проверка без браузера: `examples/world/stones_check.cpp` рисует кадр с грунтом и тенями в EGL. Тест `planet_scree`.
   Скорость на настоящей видеокарте не измерена.
 
@@ -534,7 +555,9 @@
 - За гигантом во льду тянется открытая вода (`BergLane`): ветер гонит льдины мимо него. `Ground::overSea()` убирает там лёд сразу для верха, низа и доли льда. Без этого белый айсберг на белом льду издали не виден.
 - Как найти место айсберга для карточки: `bergAt(3 или 0, клетка, kBergsOfEarth, широта<0)`, условие то же, что в `Bergs::gather()`. Глубину брать у готовых карт.
 - Альфа `groundMarks` 0 означает плавучее тело. По ней море ведёт преломлённый луч до стенки льда, а не до дна.
-- Низ льдин рисует слой `Floes.h`: сетки растит воркер (`Keel.h`, слой `floes` в `kGrow`), глаз просит их ниже 25 м над морем и видит под водой до 220 м. Зелёный канал `groundMarks` у плавучих тел: насколько стенка смотрит вверх, 0 у низа льда. По нему море должно гасить блики волн.
+- Под водой льдины рисует слой `Floes.h`: сетки растит воркер (`Keel.h`, слой `floes` в `kGrow`), глаз просит их ниже 25 м над морем и видит под водой до 220 м. Зелёный канал `groundMarks` у плавучих тел: насколько стенка смотрит вверх, 0 у низа льда. По нему море должно гасить блики волн.
+- Льдины плитки в `Floes` это замкнутые тела (`Keels`): низ, верх и одна общая линия между ними, на границе плитки стенка. Пока верх брали у `Pack`, а низ у `Floes`, у каждой сетки был свой край, и между ними зияли щели и окна. Как только всё вокруг глаза загружено (`Floes::whole()`), `Pack` под водой не рисует ничего, а над водой рисует только то, что выше неё: подводную часть до высоты глаза 6 м показывает `Floes`. Замкнутость проверяет `planet_ice`.
+- Куски айсберга разной подробности стоят рядом, поэтому рельеф `IcebergShape` на любом шаге один и тот же, мелкий шаг только добавляет мелкое. Номера шумов в `relief()` не должны зависеть от шага: раньше зависели, ручьи талой воды у соседних кусков были разными, и в стене открывались окна. Проверяет `planet_ice`.
 - Под водой айсберги и льдины те же тела на тех же местах. Вода среди полярных льдов прозрачная (`Sea::ice()`, доля льда от 5 %:
   потеря синего .021 на метр луча вместо .27), поэтому стометровый айсберг виден за сто метров. Белый диск в море Уэдделла в октябре
   1986 года был виден до 80 м. Тень льда и столбы света между льдинами вычисляет отдельный проход `Sea.h` поверх воды движка: карта глубин
@@ -964,9 +987,13 @@ Measured heights come through the page (`archive` in `world.js`): each tile of t
 
 The way from orbit down to a place steps over every level of the ground, and most of those tiles stand in the picture for a moment or not at all. Such tiles are **drafts** (`Heights::draft`, `world_draft`): their heights come from a few wide zooms (3, 6, 8, 10 and 12) which neighbours and the next levels share. A draft that stays in the picture is asked for once more in full and replaced (`Ground::take`), so what is seen at rest is the same as without drafts.
 
-Where a coast or a mountain is measured finer than zoom 12 a draft lies metres away from a whole tile, and small tiles have short skirts. So the ground with less than six metres between texels is, in one picture, either all of drafts or all in full, never a mixture. At a new place it is of drafts, which come soon. Whole tiles that come meanwhile are made ready and wait beside them (`Node::next`), and once every draft in the picture has its own, all change places at once. From then on a fine draft only leads to finer tiles: until those are here, or it has come in full, the tile above stays (`stands` in `Ground::choose`). Drafts are shown again only where no fine ground in full lies in the picture or under the eye. And nothing may keep a number worked out from a draft for later tiles: whoever keeps one asks the survey with drafts off (`Survey::sketch`), and asks for its pieces in the same way. `Seabed` did not, and near Arica every worker that had made a draft laid its tiles 11 to 14 cm higher or lower than the others did. Checks: `world_ground` (tiles come in any order while the eye moves: no holes, no tile twice, no fine drafts beside whole tiles) and `beds()` in `planet_ground`. The tile straight under the eye counts as seen on every level even when the eye looks ahead (`feet` in `Ground::choose`): a walker stands at its height, and while it stayed a draft he stood 1.5 m too low near 47° N 8.5° E and saw a hole at his feet.
+Where a coast or a mountain is measured finer than zoom 12 a draft lies metres away from a whole tile, and small tiles have short skirts. So the ground with less than 170 metres between texels (6 on phones, for their memory; and where nothing in the picture is hilly only the finest 6 metres have to be ready, `apart_`) is, in one picture, either all of drafts or all in full, never a mixture. At a new place it is of drafts, which come soon. Whole tiles that come meanwhile are made ready and wait beside them (`Node::next`), and once every draft in the picture has its own, all change places at once. From then on a fine draft only leads to finer tiles: until those are here, or it has come in full, the tile above stays (`stands` in `Ground::choose`). Drafts are shown again only where no fine ground in full lies in the picture or under the eye. And nothing may keep a number worked out from a draft for later tiles: whoever keeps one asks the survey with drafts off (`Survey::sketch`), and asks for its pieces in the same way. `Seabed` did not, and near Arica every worker that had made a draft laid its tiles 11 to 14 cm higher or lower than the others did. Checks: `world_ground` (tiles come in any order while the eye moves: no holes, no tile twice, no fine drafts beside whole tiles) and `beds()` in `planet_ground`. The tile straight under the eye counts as seen on every level even when the eye looks ahead (`feet` in `Ground::choose`): a walker stands at its height, and while it stayed a draft he stood 1.5 m too low near 47° N 8.5° E and saw a hole at his feet.
 
 **What is fine stays fine.** A tile whose children stood in its place in the last picture goes on giving way to them. A child that has just come into sight and is not here, or is only a draft, is replaced alone by its quarter of the tile above; if that is a draft itself, it is put as high as the whole tiles around it (`Node::split`, `Node::raised`). `world_ground` counts the places that fall back by two levels or more while the eye moves, and what an eye at rest asks for anew: both are zero. Once the picture is of whole tiles, those on the way down come whole too, and the wider a tile the sooner it comes: the finest ones under a moving eye serve it for a second. Under water the size of a tile is set by `Undersea::dim()`, the depth and the hour alone. Never tie it to anything the ground changes, as the lamp's brightness: such a loop has no rest.
+
+**A tile starts as what was drawn there.** Tiles come from other pieces of the survey than those they replace, so their heights differ by centimetres near the eye and by metres farther out. When a tile takes a place in the picture, `Ground::arrive` measures the way from each of its knots to the ground of the last picture, be that finer, coarser or a draft, and keeps it in `Knot::was`; the vertex shader goes that way back within a second. What is left of it shrinks by the same share at any moment (`Ground::young`): so tiles that came one after another keep together, while by any other law a step stands between them on the way. Where nothing was drawn before, the edge goes with the tile beside it. A whole tile that replaces its own draft does the same in `swap()`. The camera and all who ask `Ground::lie` see the same moving ground. After `choose()` and before drawing call `Ground::settle`, or the card does not hear of it. One exception: in the sea, where the old ground stood over the eye and the new one lies more than 10 m under it, the new one is simply there (`Ground::falls`), or the bed would sweep through the eye. `world_ground` checks that no place goes up or down at once. A diver held to 0.4 m over the bed was knocked by every stone: he may now come to 0.22 m (`Dive::kScrape`) and rises softly.
+
+**A named depth is kept while its bed loads.** The first bed comes from wide pieces and is a guess: 3 m of water over the Great Blue Hole instead of 124, dry land in the Persian Gulf. It used to throw the eye up to the surface for some seconds. `waitForBed()` starts at the depth that was named and calls `Dive::await()`; the bed counts from the moment `Ground::settled` says that the measured one is drawn there, or after 20 s. `world_dive` checks it.
 
 Downloads wait in three turns (`turnOf` in `ground-worker.js`, `archive` in `world.js`): the ground in the picture, then what stands on it, then what is only being got ready for a turn of the head. Inside a turn the coarse zooms go first. Ground and layers have lanes of their own in the workers, so animals and stones never hold up the relief. The pieces of the open map with shores and houses (Overture) are read once for all workers as well, and tiles for the next turn of the head are asked for only when the picture misses nothing.
 
@@ -1005,4 +1032,10 @@ A draft waits for its packed heights and for nothing else: neither for the squar
 
 Chrome и Edge на Windows рисуют через Direct3D 11: ANGLE переводит шейдер в HLSL, и его компилятор отказывается от того, что берут все остальные машины. 24 декабря 2026 года так сломались погода облаков и последний их проход: в одном шейдере по переменному номеру спрашивали и вектор блока (`cBlow[k]`), и свой вектор (`m[j]`), ANGLE дважды написал одну вспомогательную функцию (`X3003: redefinition of 'dyn_index_vec4_float4_int'`). Ошибка приходит при первом рисовании, браузер отбирает контекст, а после второй потери подряд не даёт странице WebGL минуту-другую. Поэтому в облаках вектор по переменному номеру спрашивает только `nth()`.
 
-Перед каждой публикацией собранный сайт открывают на Windows: коммит кладут в ветку, которая не раздаётся, и запускают `Windows start` (`.github/workflows/windows-start.yml`, вход `site` это ветка или коммит, пустой: то, что уже на сайте). Публикуют, когда зелёные обе работы, Chrome и Edge. Видеокарты там нет, рисует WARP: скорость ничего не говорит, компилятор настоящий. Тяжёлый шейдер земли вблизи собирается там минутами.
+Перед каждой публикацией собранный сайт открывают на Windows: коммит кладут в ветку, которая не раздаётся, и запускают `Windows start` (`.github/workflows/windows-start.yml`, вход `site` это ветка или коммит, пустой: то, что уже на сайте). Публикуют, когда зелёные обе работы, Chrome и Edge. Видеокарты там нет, рисует WARP: скорость ничего не говорит, компилятор настоящий. Вход `tour` ведёт дальше старта: `mars@200 venus@8:13.2:32.1 rate@3600 film-yavin-4 dive:titanic wait@600` это место над землёй (метры, широта, долгота), скорость времени, мир, спуск к обломкам, минуты без движения; мир, до которого не дошли, делает работу красной.
+
+Компилятор HLSL выписывает каждый вызов функции целиком: зёрна под лупой (`mcPile`, 11 вызовов) стоили домам городов 70 секунд из 91, обломкам 80 из 85, массив структур в блоке (`Item pAll[220]`) гейзерам 84 из 85. Пока браузер ждал такую сборку, процесс видеокарты стоял до 153 секунд, и сторож Windows отбирал его у страницы: на орбите через несколько минут, у «Титаника» через пять. Поэтому на Direct3D (`ahead()` в `world.js`) заранее ничего не собирается, одновременно собирается лишь несколько программ, зёрна на стенах, улицах, обломках и на земле не рисуются (`PAVE`, `WRECK_NEAR`, `MC_GRAINS`), а у длинного шейдера с `#ifdef LEAN` сначала собирается и рисуется короткий. В блоке держите числа, а не список структур, и не зовите длинную функцию дважды. Там же время вдвое и впятеро сокращают шум, который берёт хеши четырёх углов сразу (`uvec4`), и один цикл с одним местом вызова вместо нескольких. 24 декабря, та же машина: дома с зёрнами 91 с → 25, обломки 85 → 31, улицы 28 → 19, грот Энцелада больше 240 → 7 (трещина) и 15 (дно, свой шейдер; пока он собирается, камера ждёт в тёмной воде).
+
+Отдельные зёрна земли (`MC_GRAINS`) сняты по двум отчётам с GeForce RTX 5080: картинка пропадала на Венере в 7 и 36 м над землёй вскоре после сборки шейдера земли с ними, когда собирать было уже нечего. На облачной Windows (WARP) то же место на всех скоростях времени держится, поэтому причина не доказана. `?grains=1` на Windows рисует все зёрна, для пробы.
+
+Когда контекст потерян, страница пишет в `localStorage`, ключ `genesis:lost-note`, что шло: секунды от открытия, видеокарта, место, что собиралось и что собрано последним. Там же `first`: чем рисовали впервые и за сколько секунд до потери, `frames`: длительность последних кадров, мс, последнее число это ожидание до самой потери, `size`: размер картинки. Панель показывает это по кнопке «Скопировать отчёт». Затем страница один раз открывается заново на том же месте с настройками телефона.

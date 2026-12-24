@@ -530,7 +530,7 @@ private:
 
     /// Six corners of a lamp for every piece of a lane : its number goes into the two lowest bits of `share`.
     static std::vector<town::Flow> corners(const std::vector<town::Flow>& l) { std::vector<town::Flow> o; o.reserve(l.size()*6); for (auto p:l) for (const int c:{0,1,2,2,1,3}) { p.share=std::uint8_t((p.share&~3)|c); o.push_back(p); } return o; }
-    void free(gfx::Device& dev, Part& s) { if (s.light>=0) { light_.forget(s.light); s.light=-1; } for (auto* b:{&s.points,&s.index,&s.lights,&s.flow}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } if (s.there) held_-=s.bytes; s.there=false; s.bytes=0; s.count=0; s.stands={}; s.lanes={}; s.tracks={}; }
+    void free(gfx::Device& dev, Part& s) { if (s.light>=0) { light_.forget(s.light); s.light=-1; } for (auto* b:{&s.points,&s.index,&s.lights,&s.flow}) { if (b->valid()) dev.destroyBuffer(*b); *b={}; } if (s.there) held_-=s.bytes; s.there=false; s.bytes=0; s.count=0; drain(s.stands); drain(s.lanes); drain(s.tracks); }
     /// What the streets are painted on, a hundred and fifty megabytes: only under kHigh; above it a dot stands for them.
     bool paper(gfx::Device& dev, bool on) {
         for (auto* t:{&color_,&mark_,&big_,&bigKind_,&glow_}) drop(dev,*t); for (auto& l:levels_) l=Level{};
@@ -551,7 +551,7 @@ private:
             if (idle(c.part[1]) && (out || c.part[2].there)) { free(dev,c.part[1]); c.part[1].asked=-1; }
         }
         while (held_>most) { Part* old=nullptr; for (auto& [k,c]:cells_) { const auto look=[&](Part& p) { if (p.there && p.used<now_ && (!old || p.used<old->used)) old=&p; }; for (auto& p:c.part) look(p); if (c.near) for (auto& p:*c.near) look(p); } for (auto& [k,n]:nets_) if (n.part.there && n.part.used<now_ && (!old || n.part.used<old->used)) old=&n.part; if (!old) return;
-            for (auto& [k,c]:cells_) if (old==&c.part[3] && old->told) { c.trees={}; c.mask={}; ++changes; if (onTracks) onTracks(14,c.x,c.y,{}); }
+            for (auto& [k,c]:cells_) if (old==&c.part[3] && old->told) { drain(c.trees); c.mask={}; ++changes; if (onTracks) onTracks(14,c.x,c.y,{}); }
             if (onTracks) { for (auto& [k,n]:nets_) if (old==&n.part) onTracks(8,int(k&0xfffff),int(k>>20),{}); }
             free(dev,*old); old->told=false; old->asked=-1; }
         if (cells_.size()>4000) std::erase_if(cells_,[&](const auto& c) { for (const auto& p:c.second.part) if (p.there) return false; if (c.second.near) for (const auto& p:*c.second.near) if (p.there) return false; return c.second.seen<now_-60; });
@@ -586,7 +586,7 @@ private:
         gfx::TextureDesc t; t.width=t.height=kWindow; t.format=gfx::PixelFormat::R8; t.data=o.data(); t.mipmaps=true; t.label="built-up window"; drop(dev,window_); window_=dev.createTexture(t);
         windowAt_[0]=cx; windowAt_[1]=cy; windowHas_=has; windowMip_=mip; windowTime_=now_; windowLon_=x0/(60.*side); windowLat_=y0/(30.*side);
         std::size_t held=0; for (const auto& [q,s]:sheets_) held+=!s.share[0].empty();
-        while (held>70) { Sheet6* old=nullptr; for (auto& [q,s]:sheets_) if (!s.share[0].empty() && s.used<now_ && (!old || s.used<old->used)) old=&s; if (!old) break; for (auto& v:old->share) v={}; old->asked=false; --held; }
+        while (held>(lean ? 12 : 70)) { Sheet6* old=nullptr; for (auto& [q,s]:sheets_) if (!s.share[0].empty() && s.used<now_ && (!old || s.used<old->used)) old=&s; if (!old) break; for (auto& v:old->share) drain(v); old->asked=false; --held; }
     }
     bool paint(gfx::Device& dev, int l, double metres) {
         const auto& s=levels_[std::size_t(l)]; const double t=texel(l); using F=town::Flat;
@@ -732,6 +732,7 @@ vec3 carLight(vec3 p,vec3 n){ vec3 s=vec3(0.); for(int i=0;i<12;++i){ vec4 a=sCa
 float nightAt(float mu){ return smoothstep(.05,-.07,mu); }
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float grain(vec2 p,float wrap){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec2 a=mod(i,wrap),b=mod(i+1.,wrap); return mix(mix(hash(a),hash(vec2(b.x,a.y)),f.x),mix(hash(vec2(a.x,b.y)),hash(b),f.x),f.y); }
+float rafts(vec3 p){ float z=floor(p.z), f=p.z-z; return mix(grain(p.xy+z*17.,512.),grain(p.xy+z*17.+17.,512.),f*f*(3.-2.*f)); }      // the same in space
 )";
     // Streets, water, parks and the far city laid over the ground.
     // The sky over a town at night: its own light come back from the air. After everything else, where nothing stands.
@@ -902,12 +903,26 @@ void main(){
   float share=min(built*1.3,.93)*dry; vec3 town=vec3(.182,.174,.150)*(1.+(web.z-.5)*1.1*close*(1.-smoothstep(4.,16.,foot)))*mix(1.,.55,web.y*close); share*=(1.-known)*(1.-cover); float A=min(share+cover,1.);
   vec3 base=(town*share+a.rgb*cover)/max(A,1e-4);
   float kind=m.a*255.; bool wet=kind>225.&&cover>.5; if(kind>185.&&kind<215.&&cover>.5) discard;      // ruins: Town.h, kRuins
+#ifndef KERB
+  bool dirt=kind>132.&&kind<180.&&cover>.1;
+#ifndef WHOLE
+  // Between a street and water the kinds blend through these numbers too: there something higher lies a texel away.
+  if(dirt&&lev<13){ vec2 u5=(c-uLevel[lev].xy)*uLevel[lev].z+.5; float t5=1.6/float(textureSize(tex7,0).x), l5=float(lev); dirt=max(max(textureLod(tex7,vec3(u5+vec2(t5,0.),l5),0.).a,textureLod(tex7,vec3(u5-vec2(t5,0.),l5),0.).a),max(textureLod(tex7,vec3(u5+vec2(0.,t5),l5),0.).a,textureLod(tex7,vec3(u5-vec2(0.,t5),l5),0.).a))<.71; }
+#endif
+  if(dirt) A*=.94;      // a dirt road (Town.h, dirt): the ground of the place shows through it
+#endif
 #ifdef WHOLE
   o=vec4(step(.998,A),0.,0.,1.);
 #else
   // Between the streets and the houses the map is silent: worn grass where it rains, trodden earth where it does not.
 #ifndef THIN
   float gap=known*(1.-cover)*smoothstep(.015,.07,built)*dry*(1.-smoothstep(.5,2.,foot)); if(gap>0.&&cover<.5){ vec2 g2=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float bald=smoothstep(.40,.62,grain(g2*.13,256.)*.6+grain(g2*.9,256.)*.4+.32-.40*sLook.z); base=mix(vec3(.052,.078,.022),vec3(.175,.138,.094),bald); kind=bald>.5?150.:80.; float paved=smoothstep(.44,.56,grain(g2*.045+5.,256.)*.55+grain(g2*.31,256.)*.15+.62*smoothstep(.12,.62,built)-.05); base=mix(base,vec3(.165,.158,.146),paved); if(paved>.5) kind=40.; A=max(A,gap); cover=max(cover,gap); }
+#ifdef FINE
+  // A lake or a pond in open country ends in wet mud, torn by the lie of the ground, not along a cut.
+  if(got&&!wet&&gap<=0.&&cover<.5&&built<.07&&foot<.05){ vec2 g3=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float rag=.35+3.6*pow(grain(g3*.35,256.)*.6+grain(g3*1.6,512.)*.4,1.6), near3=0.;
+    for(int i=0;i<6;i++){ float w=float(i)*1.0472+.3; vec2 o2=vec2(cos(w),sin(w))*rag*uAt.w; near3+=float(river(lev,c+o2*.45))*.6+float(river(lev,c+o2*1.3))*.4; }
+    float damp3=smoothstep(.01,.30,near3/6.)*(1.-smoothstep(.02,.05,foot))*.78, all3=max(A,damp3); if(damp3>0.){ base=mix(vec3(.058,.046,.032)*(.75+.5*grain(g3*9.,2048.)),base,clamp(A/max(all3,1e-4),0.,1.)); A=all3; } }
+#endif
 #endif
   vec2 pm=vec2(c.x,c.y)*uGrain.x+uGeo.zw;            // metres, the pattern repeats every 256
   // A river of a town lies deeper than its streets. The ground of the planet does not know that: the eye's ray goes on under the
@@ -926,6 +941,18 @@ void main(){
     float k=1.+near*(n-.42)*(kind<30.?.35:kind<100.?.55:.4)+(fine-.5)*(1.-smoothstep(.004,.016,foot))*.55; if(kind>70.&&kind<100.) base=mix(base,base*vec3(1.25,1.05,.7),grain(pm*.35,256.)*near*.5);
     if(kind>30.&&kind<60.&&sLook.y<.5){ vec2 j=abs(fract(pm*2.)-.5)*.5; float line=smoothstep(.012+foot,.004,.25-max(j.x,j.y)); k*=1.-line*.35*(1.-smoothstep(.02,.1,foot)); }
     base*=k; }
+#endif
+#if !defined(THIN) && !defined(KERB)
+  // Its edge is torn over a metre, wheels have pressed two tracks into it, dust and small stones lie between them and at the sides.
+  if(dirt){ float near4=1.-smoothstep(.12,.5,foot), deep4=min((kind-140.)/24.,1.), n4=grain(pm*.7+11.,256.)*.5+grain(pm*2.6,1024.)*.3*near4+grain(pm*11.,2816.)*.2*near4;
+    float at4=mix(.45,clamp(.42+(n4-.5)*2.6,.04,.86),near4), soft4=mix(.45,.12,near4); A*=smoothstep(at4-soft4,at4+soft4,deep4);
+    float track=smoothstep(.25,.75,clamp((kind-164.)/10.,0.,1.)+(n4-.5)*1.8); base*=mix(1.06+.45*(n4-.5),.86+.35*(n4-.5),track);
+#ifdef FINE
+    if(foot<.03) for(int i=0;i<2;i++){ float cell=i==0?.125:.0625; vec2 q4=pm/cell+float(i)*3.; vec2 id4=mod(floor(q4),256./cell); float h4=hash(id4+7.1); if(h4>(i==0?.16:.30)*(1.-.8*track)*smoothstep(.30,.62,n4)*1.6) continue;
+      float r4=.16+.20*hash(id4+2.3); vec2 e4=fract(q4)-.5-(vec2(hash(id4+4.7),hash(id4+9.1))-.5)*(1.-2.*r4); e4.x*=.75+.5*hash(id4+1.9); float t4=hash(id4+3.3)*6.283; e4=mat2(cos(t4),sin(t4),-sin(t4),cos(t4))*e4; float l4=max(max(abs(e4.x),abs(e4.y)),(abs(e4.x)*.8+abs(e4.y)*.7)*1.05+.10*e4.x)/r4, w4=(1.-smoothstep(1.-min(foot/cell/r4,.6)-.08,1.,l4))*(1.-smoothstep(cell*.10,cell*.30,foot));
+      base=mix(base*(1.-.35*(1.-smoothstep(1.,1.5,l4))*(1.-smoothstep(cell*.10,cell*.30,foot))),mix(vec3(.17,.135,.095),vec3(.29,.25,.195),hash(id4+5.5))*(.8+.4*n4),w4); gn=normalize(gn+(normalize(uEast.xyz)*e4.x-normalize(uNorth.xyz)*e4.y)/r4*w4*.45); A=mix(A,max(A,smoothstep(.1,.6,deep4)),w4); }
+#endif
+  }
 #endif
   float rub=1., pool=0., pvSky=1., pvLit=1., pvRough=.9;
 #ifdef KERB
@@ -1002,9 +1029,13 @@ void main(){
 #ifdef FINE
   if(stone) r=base*(sun*max(dot(gn,aTo.xyz),0.)*smoothstep(-.02,.04,mu)*shade+sky*.62+sun*max(mu,0.)*.10+e*.35+torchOn(P/uClip.w,gn,up,uClip.w));
 #endif
+  vec3 body=vec3(.030,.036,.024);
+  if(kind>238.&&kind<246.){      // Brine is thick and has a colour of its own (Town.h, kBrine): darker where it is deeper, and where it is about to dry up rafts of salt swim. By the place on the planet, for a pond is wider than the pattern of the ground repeats.
+    vec3 q=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*(P+aEye.xyz)*.0125; float wide=rafts(q); q=q*4.3+wide*2.5; float fine=mix(rafts(q),.5,smoothstep(4.,12.,foot)), v=wide*.68+fine*.32, pale=dot(base,vec3(.33));
+    body=base*mix(vec3(.51,.55,.53),vec3(.69,.66,.65),smoothstep(.22,.78,v)); body=mix(body,vec3(.44,.42,.38),smoothstep(.60,.80,v)*.55*smoothstep(.24,.50,pale)); }
 #ifdef THIN
   if(wet){      // no waves can be told apart from here
-    float f=.02+.98*pow(1.-max(nv,.03),5.), nh=max(dot(up,normalize(aTo.xyz-d)),0.); r=vec3(.030,.036,.024)*(sun*max(mu,0.)+sky+e*.5)+sky*(1.25-.45*nv)*f*1.1+sun*f*pow(nh,600.)*50.+e*f*.6;
+    float f=.02+.98*pow(1.-max(nv,.03),5.), nh=max(dot(up,normalize(aTo.xyz-d)),0.); r=body*(sun*max(mu,0.)+sky+e*.5)+sky*(1.25-.45*nv)*f*1.1+sun*f*pow(nh,600.)*50.+e*f*.6;
     float ice=smoothstep(.55,.8,aSeason.x); r=mix(r,vec3(.655,.696,.747)*(sun*max(mu,0.)+sky+e),ice); }
 #else
   if(wet){ vec2 q=low*uGrain.x+uGeo.zw; float w=sMore.y, fine=1.-smoothstep(.05,.8,foot); vec2 k=vec2(0.); if(foot<6.) k=(vec2(grain(q*.5+vec2(w*.12,0.),128.),grain(q*.5+vec2(9.,-w*.10),128.))-.5)*.10+(vec2(grain(q*2.+vec2(-w*.35,w*.2),512.),grain(q*2.+vec2(17.,w*.4),512.))-.5)*.10*fine;
@@ -1013,7 +1044,7 @@ void main(){
     if(deep>.2){ vec3 bh=b-up*dot(b,up); vec2 way=vec2(dot(bh,uEast.xyz)/length(uEast.xyz),-dot(bh,uNorth.xyz)/length(uNorth.xyz)); float h=bank(lev,low,way*min(deep/bu,120.)*uAt.w,10.); if(h<1.5) back=ashlar(vec2(dot(low+way,vec2(37.,61.)),deep*(1.-h)),deep*h,1.)*(sky*.62+sun*max(mu,0.)*.3);
       if(mu>.05){ vec2 to=vec2(dot(aTo.xyz,uEast.xyz)/length(uEast.xyz),-dot(aTo.xyz,uNorth.xyz)/length(uNorth.xyz)); if(bank(lev,low,to*deep/mu*uAt.w,8.)<1.5) shade=0.; } }
 #endif
-    float nh=max(dot(n,normalize(aTo.xyz-d)),0.); r=vec3(.030,.036,.024)*(sun*max(mu,0.)*shade+sky+e*.5)+back*f*1.1+sun*shade*f*pow(nh,600.)*50.+e*f*.6;
+    float nh=max(dot(n,normalize(aTo.xyz-d)),0.); r=body*(sun*max(mu,0.)*shade+sky+e*.5)+back*f*1.1+sun*shade*f*pow(nh,600.)*50.+e*f*.6;
     // Where snow lies for good, lakes, ponds and canals are under ice: snow on it in drifts, the dark ice bare between them.
     float ice=smoothstep(.55,.8,aSeason.x); if(ice>0.){ float lies=smoothstep(.30,.52,grain(q*.055+23.,256.)*.6+grain(q*.4+7.,512.)*.4); r=mix(r,mix(vec3(.17,.21,.23),vec3(.74,.78,.83),mix(lies,.85,smoothstep(1.,8.,foot)))*(sun*max(mu,0.)*shade+sky+e),ice); } }
 #endif

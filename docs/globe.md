@@ -125,6 +125,7 @@ ETOPO1 −10 832 м. Проверка без сети: CTest `heights`.
 - Дно от линии уходит вниз: 3 м в 60 м от берега, около 8 м в 240 м, дальше дно ETOPO1. **Этот склон нарисован**, измерена только
   линия; где есть съёмка дна (США, Англия), остаётся она.
 - Реки, лагуны и доки, где высота меньше 2 м, полны морской водой; выше 4 м река остаётся рекой карты.
+- У рек, проток и доков дно илистое (`Heights::silt()`), и муть уходит до 240 м в море; у лагун песок. Где ил на самом деле, карта не знает: это **правило, а не измерение**.
 - Складки, которые рельеф добавляет между измерениями, у кромки почти сходят на нет, и пляж переходит в дно без ступеньки.
   Раньше дно могло обрываться сразу на метр-два, и прибой упирался в ступеньку.
 - С высоты больше примерно 30 км и без сети берег прежний, по высотам. Проверка: CTest `planet_ground`.
@@ -406,6 +407,13 @@ eye. Which seas have bergs comes from the ice of the map; their places are drawn
 
 Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, the same ice in floats and doubles).
 
+## Posed ground
+
+The request may carry `"globe"` beside `"exoplanet"`: what somebody who makes a planet up sets by hand (`GenesisSystem.posed`, [own-system.md](own-system.md)). `rise`
+multiplies the relief, `cratering` the number of craters, `volcanoes` the hot spots and shields (1 is the model's own; lava buries craters), and `soil`, `rock`,
+`sand` are linear colours in place of those of the minerals. Ice and lava keep their own colour. Without `globe` the maps are the same to the byte.
+`"exoplanet":{"cloudCover"}` sets the share of the sky under the clouds of `cloud-layer.jpg`.
+
 ## Планета из одних чисел
 
 Каменные планеты каталога не имеют своих файлов: страница строит их карты при выборе. `examples/world/worlds.json` хранит для каждой строку чисел,
@@ -441,6 +449,7 @@ Check: `planet_ice` (closed meshes, volume against flotation, parts that fit, th
 | `gate` | проём между горами, в котором садится звезда | вечер в горах |
 
 - Каждое место составлено как картина: одна главная форма, меньшие рядом, вода или поляна впереди и точка, с которой это видно целиком.
+- Вулкан `cone` извергается, если планета ещё горячая ([как решается](volcanoes.md#действующие-вулканы-суши)). Край кратера рваный, стены обвалены, дно без складок к середине.
 - Только для выдуманного рельефа: `Vistas::suits` отказывает Земле, телам с измеренным рельефом или цветом и телам меньше 1000 км в радиусе.
 - `"vistas": "canyon,buttes"` рядом с `seed` в числах планеты: названные виды выпадают вчетверо чаще, но земля всё равно должна им подходить.
 - У `gate` взгляд идёт на запад или восток, как садится звезда в равноденствие; в списке есть `sun: [широта, долгота]`, куда её поставить, чтобы диск стоял

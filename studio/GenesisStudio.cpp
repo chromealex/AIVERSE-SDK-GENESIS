@@ -357,7 +357,7 @@ std::string opList() {
         exoProps.set(k, std::move(n));
     }
     exoProps.set("atmosphere", enumeration(strings({"derived", "retained"}), "retained: assume an Earth-like air and ocean were kept (a what-if)"));
-    for (const char* k : {"locked", "youngWaterLoss", "levers", "evolve", "biomes", "future", "summary", "background", "catalogue"}) {
+    for (const char* k : {"locked", "youngWaterLoss", "inventoryNow", "levers", "evolve", "biomes", "future", "summary", "background", "catalogue"}) {
         auto b = Value::object();
         b.set("type", Value::string("boolean"));
         exoProps.set(k, std::move(b));

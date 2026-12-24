@@ -157,8 +157,9 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
         const auto kind=text(a[1]), name=text(a[0]), sub=text(a[2]); if (kind=="water" || name=="funicular" || name=="monorail") return;
         Road r; r.way=kind=="rail" ? name=="tram" ? Tram : Rail : pick(ways,name,Service); r.metro=name=="subway" || name=="light_rail"; r.siding=sub=="siding" || sub=="yard" || sub=="spur"; r.link=sub=="link" || text(a[4]).find("is_link")!=std::string_view::npos; r.crossing=sub=="crosswalk";
         r.wide=usual[r.way]*((r.link || sub=="sidewalk") && r.way<Footway ? .6f : 1.f);
-        if (const auto w=text(a[6]), key=std::string_view("\"value\":"); w.find(key)!=w.npos) { const double v=std::atof(std::string(w.substr(w.find(key)+key.size(),12)).c_str()); if (v>.5 && v<60) r.wide=float(v); }
+        bool given=false; if (const auto w=text(a[6]), key=std::string_view("\"value\":"); w.find(key)!=w.npos) { const double v=std::atof(std::string(w.substr(w.find(key)+key.size(),12)).c_str()); if (v>.5 && v<60) r.wide=float(v), given=true; }
         const auto surface=text(a[3]); r.earth=surface.find("gravel")!=surface.npos || surface.find("dirt")!=surface.npos || surface.find("unpaved")!=surface.npos; r.paved=surface.find("paving_stones")!=surface.npos;
+        if (r.earth && !given && r.way>=Motorway && r.way<=Service) r.wide=std::min(r.wide,7.f);      // a main road of a park is a dirt road all the same, not four lanes
         // Bridges and tunnels: {"between":[a,b],"values":["is_bridge"]}; without `between` it is the whole of it.
         struct Part { double a, b; bool bridge, gone, below; }; std::vector<Part> parts; std::vector<double> cuts{0,1};
         for (const auto rules:{text(a[4]),text(a[5])}) for (std::size_t p=rules.find('{');p!=rules.npos;p=rules.find('{',p+1)) {
@@ -186,7 +187,7 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
         }
     });
 
-    static constexpr std::array<std::string_view,2> kGround{"class","subtype"};
+    static constexpr std::array<std::string_view,3> kGround{"class","subtype","id"};
     // Scrub is left to the ground under it: as a wood it lay dark green, cut with scissors, over the salt of Death Valley.
     static constexpr std::pair<std::string_view,Area> areas[]={{"park",Lawn},{"grass",Lawn},{"garden",Lawn},{"village_green",Lawn},{"recreation_ground",Lawn},{"dog_park",Lawn},{"flowerbed",Lawn},{"golf_course",Lawn},{"meadow",Lawn},{"cemetery",Lawn},{"grassland",Lawn},{"orchard",Lawn},{"traffic_island",Lawn},
         {"wood",Wood_},{"forest",Wood_},{"shrubbery",Wood_},{"pitch",Pitch},{"track",Playground},{"playground",Playground},{"pedestrian",Plaza},{"plaza",Plaza},{"pier",Plaza},{"platform",Plaza},{"parking",Parking},{"garages",Parking},{"runway",Parking},{"taxiway",Parking},{"apron",Parking},{"railway",Railway},{"beach",Sand},{"sand",Sand},{"construction",Waste},{"brownfield",Waste},{"landfill",Waste}};
@@ -203,8 +204,9 @@ inline bool readTiles(std::uint32_t x, std::uint32_t y, std::span<const std::uin
         if (layer=="water" && (name=="ocean")) { for (const auto& l:lines) if (l.size()>2) if (auto e=clipped(l); e.size()>2) c.sea.push_back(std::move(e)); return; }
         const Area kind=layer=="water" ? text(a[1])=="physical" ? NoArea : Water : pick(areas,name,NoArea); if (kind==NoArea) return;
         const bool flows=kind==Water && (text(a[1])=="river" || text(a[1])=="canal" || name=="river" || name=="canal" || name=="dock");
+        std::uint32_t brine=0; if (layer=="water" && name=="salt_pond") { brine=2166136261u; for (const char l:text(a[2])) brine=(brine^std::uint8_t(l))*16777619u; brine|=1; }      // the same colour in every cell it reaches into
         std::vector<Patch> all; bool skip=false;
-        for (const auto& l:lines) { if (l.size()<3) continue; const bool outer=area2(l)>0; if (outer || (all.empty() && !skip)) { auto e=clipped(l); skip=e.size()<3; if (!skip) { all.emplace_back(); all.back().kind=kind; all.back().flows=flows; all.back().rings.push_back(std::move(e)); } } else if (!skip) { auto e=clipped(l); if (e.size()>=3) all.back().rings.push_back(std::move(e)); } }
+        for (const auto& l:lines) { if (l.size()<3) continue; const bool outer=area2(l)>0; if (outer || (all.empty() && !skip)) { auto e=clipped(l); skip=e.size()<3; if (!skip) { all.emplace_back(); all.back().kind=kind; all.back().flows=flows; if (brine) all.back().paint=brineOf(brine), all.back().look=kBrine; all.back().rings.push_back(std::move(e)); } } else if (!skip) { auto e=clipped(l); if (e.size()>=3) all.back().rings.push_back(std::move(e)); } }
         double whole=0; for (const auto& l:lines) whole+=area2(l);
         for (auto& p:all) found.push_back({std::fabs(whole),std::move(p)});
     });

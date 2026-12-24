@@ -291,6 +291,12 @@ onmessage = async e => {
     const parts = [0, 1, 2, 3, 4].map(k => { const at = g._world_plant_part(o, k); return g.HEAPU8.slice(at, at + g._world_plant_size(o, k)); }), sides = [1, 2, 3, 4].map(k => g._world_plant_side(o, k)); g._world_plant_drop(o);
     const [bin, ...pictures] = parts; postMessage({ job: m.job, bin, pictures, sides }, parts.map(a => a.buffer)); return;
   }
+  // The same for those who live in its water (SeaMade.h).
+  if (m.waters) {
+    const text = new TextEncoder().encode(JSON.stringify(m.waters)); if (m.kind === undefined) { postMessage({ job: m.job, text: held([text, m.id], (p, id) => g.UTF8ToString(g._world_waters(p, text.length, id))) }); return; }
+    const o = held([text], p => g._world_dweller(p, text.length, m.kind, m.lean ? 1 : 0)); if (!o) { postMessage({ job: m.job, why: 'no such animal' }); return; }
+    const parts = [0, 1, 2].map(k => { const at = g._world_dweller_part(o, k); return g.HEAPU8.slice(at, at + g._world_dweller_size(o, k)); }), [width, height] = [3, 4].map(k => g._world_dweller_size(o, k)); g._world_dweller_drop(o); postMessage({ job: m.job, parts, width, height }, parts.map(a => a.buffer)); return;
+  }
   if (m.pack !== undefined) {
     try { const pictures = []; for (const [i, b] of m.pictures.entries()) pictures.push(b ? await strips(b, m.most, i === 2) : null); postMessage({ packed: m.pack, relief: m.zipped ? await new Response(m.relief.stream().pipeThrough(new DecompressionStream('deflate'))).blob() : m.relief, pictures }); }
     catch (x) { postMessage({ packed: m.pack, why: String(x) }); } return;
@@ -329,6 +335,7 @@ onmessage = async e => {
   }
   if (m.close !== undefined) { for (const w of [...line, ...doing]) if (w.body === m.close) drop(w.key); if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
   // The finest places of an invented planet (planet/Vistas.h), and where to stand.
+  if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g._world_shoal(bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
   if (m.vistas !== undefined) { let list = []; try { if (bodies[m.vistas] !== undefined) list = JSON.parse(g.UTF8ToString(g._world_vistas(bodies[m.vistas], m.count))); } catch (x) { console.warn('vistas: ' + x.message); } postMessage({ vistas: m.vistas, list }); return; }
   if (m.verdure !== undefined) { if (bodies[m.verdure] !== undefined) g._world_verdure(bodies[m.verdure], m.years); postMessage({ verdant: m.verdure }); return; }
   if (m.tread !== undefined) { if (bodies[m.tread] !== undefined) g._world_tread(bodies[m.tread], m.lat, m.lon, m.begins); return; }
@@ -352,7 +359,7 @@ async function work(m) {
   if (m.grow) {
     const name = new TextEncoder().encode(m.grow + '\0'), at = g._malloc(name.length); g.HEAPU8.set(name, at);
     const n = drafting(m, () => g._world_grow(at, bodies[m.body], m.face, m.level, m.x, m.y)), from = g._world_grown(), bytes = g.HEAPU8.slice(from, from + n); g._free(at);
-    postMessage({ ...m, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
+    postMessage({ ...m, whole, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
   }
   // Beside tiles with measured heights one from the map alone stands metres higher or lower: a mosaic of land and water. The coarser one stays instead.
   if (!whole && m.hold) { postMessage({ ...m, later: true, heap: g.HEAPU8.length }); return; }

@@ -138,12 +138,14 @@ function look(p){
   o.kind=1;o.heat=[C,(p.warm||g)-273,(p.night||g-40)-273,p.locked?1:0];o.air=[.30,.55,1];o.cloud=[.93,.94,.95];
   const rock=[['#4a4440','#7d736a','#a69a8c'],['#574a40','#8d7862','#b6a184'],['#3f3d40','#6c6a6c','#97938f'],['#5b4238','#8f6650','#b98f70']][Math.floor(rnd(1)*4)].map(hex);
   [o.c0,o.c1,o.c2]=rock;o.land=[sea,pa<2e3?1:pa<3e4?.35:0,0,.05];
-  if(p.surface==='water-world')o.land[0]=1;
-  if(p.climate==='airless'||pa<50){o.sky=[0,0,0,C<-90?.85*(rnd(5)>.35):0];if(C>250){o.c0=hex('#2b2625');o.c1=hex('#4c4340');o.c2=hex('#6e6058');}}
+  // Somebody made this planet up and chose the colour of its ground (forge/system.js ROCKS), its craters and its clouds.
+  const own=p.tone&&(()=>{[o.c0,o.c1,o.c2]=[p.tone.rock.map(v=>v*.8),p.tone.soil,p.tone.sand];});if(p.craters!=null)o.land[1]=Math.min(1,o.land[1]*p.craters);
+  if(p.surface==='water-world')o.land[0]=1;if(own)own();
+  if(p.climate==='airless'||pa<50){o.sky=[0,0,0,C<-90?.85*(rnd(5)>.35):0];if(C>250){o.c0=hex('#2b2625');o.c1=hex('#4c4340');o.c2=hex('#6e6058');}if(own)own();}
   else if(p.climate==='runaway'||pa>4e6){const w=clamp((g-600)/1000,0,1);o.cloud=mix(mix(hex('#eadcb6'),hex('#dfe0dc'),rnd(4)),hex('#c08a5c'),w);o.sky=[1,.75,0,0];o.air=mix([1,.86,.6],[1,.6,.35],w);}
-  else if(p.climate==='dry'){[o.c0,o.c1,o.c2]=[['#6b3d26','#b0703f','#d6a271'],['#7a5a3c','#b99566','#dcc398'],['#4d3a34','#87604c','#b58a6b']][Math.floor(rnd(2)*3)].map(hex);
+  else if(p.climate==='dry'){[o.c0,o.c1,o.c2]=[['#6b3d26','#b0703f','#d6a271'],['#7a5a3c','#b99566','#dcc398'],['#4d3a34','#87604c','#b58a6b']][Math.floor(rnd(2)*3)].map(hex);if(own)own();
     o.sky=[.12+.25*rnd(3),clamp(air,.12,.8),0,C<-60?.5:0];o.air=[.95,.68,.45];o.cloud=hex('#e6d3b8');}
-  else{o.c3=hex(p.teff&&p.teff<3800?'#0b2436':'#0a2a55');o.sky=[frozen?.22+.2*rnd(3):.42+.18*rnd(3),clamp(air,.25,.85),0,1];
+  else{o.c3=hex(p.teff&&p.teff<3800?'#0b2436':'#0a2a55');o.sky=[frozen?.22+.2*rnd(3):.42+.18*rnd(3),clamp(air,.25,.85),0,1];if(p.cloud!=null&&!frozen)o.sky[0]=p.cloud;
     if(p.stage>=3&&C>-20){o.c0=mix(o.c0,hex(p.teff<3900?'#2a2a1c':'#2f4a26'),.8);o.c1=mix(o.c1,hex(p.teff<3900?'#4a4227':'#6b7a3f'),.6);}}
   if(p.melt||g>1350){const m=clamp((g-1200)/900,.25,1);[o.c0,o.c1,o.c2]=['#1a1514','#2c2320','#43342d'].map(hex);o.land=[0,0,m,.06];o.sky=[0,clamp(air,.0,.5),clamp((g-1700)/1500,0,.6),0];o.air=[1,.5,.25];o.glow=heatGlow(Math.max(1500,g)).map(v=>v*1.25);}
   return o;

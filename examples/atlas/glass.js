@@ -13,7 +13,7 @@
 (function(){
 'use strict';
 if(window.GenesisGlass)return;
-const S=':is(.scrolls,.gauges.long,.craft-panel,.forge-in,.forge-sheet,.g-in,.g-fall)',CSS=`:root{--window:linear-gradient(160deg,#ffffff24,#ffffff08 42%,#ffffff12),#0f1629a6;--rim:inset 0 1px 1px #ffffff73,inset 0 -1px 1px #ffffff2b,inset 1px 0 1px #ffffff24,inset -1px 0 1px #ffffff24;
+const S=':is(.scrolls,.gauges.long,.gauges:has(.gauge.nest),.craft-panel,.forge-in,.forge-sheet,.g-in,.g-fall)',CSS=`:root{--window:linear-gradient(160deg,#ffffff24,#ffffff08 42%,#ffffff12),#0f1629a6;--rim:inset 0 1px 1px #ffffff73,inset 0 -1px 1px #ffffff2b,inset 1px 0 1px #ffffff24,inset -1px 0 1px #ffffff24;
 --pill:linear-gradient(160deg,#ffffff33,#ffffff0d 45%,#ffffff1f),#101626a3;--pill-rim:inset 0 1px 1px #ffffff66,inset 0 -1px 1px #ffffff29,inset 1px 0 1px #ffffff1a,inset -1px 0 1px #ffffff1a}
 .glass{--glass-r:22px;border-radius:var(--glass-r);color:#f6f8fc;background:linear-gradient(160deg,#ffffff2e,#ffffff0a 42%,#ffffff17),#10162663;-webkit-backdrop-filter:blur(14px) saturate(1.7);backdrop-filter:blur(14px) saturate(1.7);box-shadow:inset 0 1px 1px #ffffff73,inset 0 -1px 1px #ffffff2b,inset 1px 0 1px #ffffff24,inset -1px 0 1px #ffffff24,inset 0 0 18px #ffffff12,0 10px 34px #0005,0 1px 4px #0004}
 .glass[style*="--lens"]{backdrop-filter:blur(5px) var(--lens) saturate(1.7)}
