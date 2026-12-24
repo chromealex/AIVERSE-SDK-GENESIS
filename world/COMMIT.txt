@@ -1,3 +1,3 @@
-91bfb6456712cfce6c90c9916a17985dd0c20d6a
+64ed6e9e352f3e81a79e2584eb7604c5acbc861c
 engine a3955cf21e4e62e851ed090d7ddd21206fdf5086
-TRIAL: full CTest of its base 99493c9e6 is running, then scene tests of this commit; do not publish yet. For the checks on Windows and the Mac. model.tgz is the one of 99493c9e6. Sources: branch claude/project-thread-1tdkth.
+TRIAL: full CTest of this commit is still to come, do not publish yet. Equal to main with the film aef5ec91 (rock of steep sides ON). Sources: branch claude/project-thread-1tdkth.
