@@ -1,4 +1,4 @@
-// «Неземная жизнь»: the tab with nine invented systems, each with life made for one trait of its planet (docs/alien-systems.md).
+// «Неземная жизнь»: the tab with ten invented systems, each with life made for one trait of its planet (docs/alien-systems.md).
 //   const alien = await GenesisAlien({wanted, dive});
 //   alien.worlds            // for the wheel of explore.js: a star with its planets, `system()` says it to the scene
 //   alien.paper(el, world)  // its page for the tab «Атлас»: who lives there and why it looks so
@@ -42,7 +42,10 @@ const LIFE = {
     ['gen:life-krona:1', 'Дом-дерево', 55, 'Дерево-великан: в кроне настилы, плетёные хижины и лестницы лесного народа. Тяжесть мала, поэтому ствол вырос таким высоким.']] },
   'life-tish': { name: 'Тишь', line: 'Тихий лес с золотистой листвой, где дома висят на ветвях', beasts: [
     ['gen:life-tish:0', 'Листвяки', 1.0, 'Маленький лесной народ с ушами, похожими на листья. В сумерках они ходят с фонариками.'],
-    ['gen:life-tish:4', 'Дерево-гнездовье', 19, 'Дом листвяков: под ветвями раскидистого дерева на толстых верёвках висят плетёные гнёзда. На ветру они качаются, но не ломаются, а хищнику до них не достать.']] } };
+    ['gen:life-tish:4', 'Дерево-гнездовье', 19, 'Дом листвяков: под ветвями раскидистого дерева на толстых верёвках висят плетёные гнёзда. На ветру они качаются, но не ломаются, а хищнику до них не достать.']] },
+  'life-zyb': { name: 'Зыбь', line: 'Море песка под слабой тяжестью: здешний великан плавает в дюнах', beasts: [
+    ['ridger', 'Гребнеход', 110, 'Голова лопатой раздвигает песок, ласты гребут, а ряд парусов режет дюны. Дважды за круг он выныривает, и песок сыплется с его спины.']],
+    tale: ['Почти три четверти Зыби лежат под одним морем песка, из которого торчат острова скал. Гребнеход ходит под дюнами кругами в километр с лишним со скоростью 54 километра в час: сначала над песком бежит вал, потом из него поднимается спина.', 'Тяжесть здесь почти втрое меньше земной, и великану длиной 110 метров легче подняться над песком. Но в природе такого зверя быть не может: сухой песок слишком плотный, чтобы в нём плыть, а еды в пустыне не хватило бы. Его придумали мы.'] } };
 /// A kind made by the generator has a colon in its name, a picture has none.
 const shot = f => `alien/pictures/${f.replace(/:/g, '-')}.webp${V}`;
 const GAS = 'Газовая планета, твёрдой земли нет', BARE = 'Жизни здесь нет';
@@ -54,6 +57,8 @@ const sun = (k, r) => { const c = document.createElement('canvas'); c.width = c.
 window.GenesisAlien = async o => {
   const got = await fetch('alien/systems.json' + V); if (!got.ok) throw new Error('alien/systems.json: ' + got.status); const { systems } = await got.json();
   const place = ([lat, lon, distance, tilt]) => ({ lat, lon, distance, tilt }), homes = await fetch('alien/places.json' + V).then(r => r.json()).catch(() => ({})); for (const f in homes) homes[f] = homes[f].map(place);
+  /// The giant in the sand has no herd to look for: its rings stand in the numbers of its planet, and the scene says from which side it comes out next.
+  for (const p of systems.flatMap(q => q.planets)) if (p.ridger) homes.ridger = p.ridger.places.map(([lat, lon]) => place([lat, lon, 440, 81]));
   if (!window.GenesisGas) await window.GENESIS_LOAD('world/gas.js', 'GenesisGas').catch(e => console.warn(e));      // paints the gas planets of the list as the scene does
   const worlds = [], star = window.GenesisStar;
   systems.forEach((q, n) => {
@@ -101,8 +106,14 @@ window.GenesisAlien = async o => {
     const R = Math.PI / 180, up = sun ? sun.lat * R : 0, turn = (locked && sun ? sun.lon - to.lon : 45) * R, la = to.lat * R, az = Math.atan2(Math.sin(turn) * Math.cos(up), Math.cos(la) * Math.sin(up) - Math.sin(la) * Math.cos(up) * Math.cos(turn)) / R;
     view.go({ lat: to.lat, lon: to.lon, distance: flies ? Math.max(16, d[2] * 4.5) : Math.max(to.distance, 6), tilt: flies ? 88 : to.tilt, heading: az + 140, ...(locked ? {} : { hour: 9 }) });
   }
+  /// From beside its ring both of its leaps lie across the picture. It comes out when the camera has just arrived; the star is low on the right.
+  function rise(mine, d) {
+    const view = mine.view, world = view.view || view, p = mine.spots.querySelector('p'), q = world.ridger && world.ridger(mine.world.id, 13), to = q || homes.ridger[0]; if (p) p.textContent = T(d[3]);
+    last = { file: d[0], mine, to }; view.go({ lat: to.lat, lon: to.lon, heading: q ? q.heading : 0, distance: innerWidth < innerHeight ? 640 : 440, tilt: 81, sun: [0, (to.lon + 64 + 540) % 360 - 180] }); return true;
+  }
   async function visit(file, there) {
     mark(file); const mine = at, me = ++run, d = mine && mine.world.living && folk(mine.world).find(b => b[0] === file); if (!d) { late = file; return false; }      // asked for on the way there: it waits for the landing
+    if (file === 'ridger') return rise(mine, d);
     const view = mine.view, p = mine.spots.querySelector('p'), s = view.state(), list = homes[file] && homes[file].length ? homes[file] : folk(mine.world).flatMap(b => homes[b[0]] || []);      // nobody has written down where: down to the ground where others live, and the search leads on from there
     if (p) p.textContent = T(d[3]);
     const to = there || (last && last.file === file && last.mine === mine ? list[(list.indexOf(last.to) + 1) % list.length] : list.reduce((a, q) => !a || apart(s, q) < apart(s, a) ? q : a, null));
@@ -118,7 +129,7 @@ window.GenesisAlien = async o => {
 
   // ---- beside the planet: portraits of those who live there, drawn from the very models of the scene by the engine of the cards (docs/stage.md)
   const size = m => T('{x} м', { x: T.num(m, m < 10 && m % 1 ? 1 : 0) });
-  const faces = {}, card = w => w.living && LIFE[w.id] ? `<h2>${esc(T('Кто здесь живёт'))}</h2><div class="dwellers">${folk(w).map(([f, n, m]) => `<button type="button" data-beast="${f}" aria-pressed="false"><span data-face="${f}">${faces[f] ? `<img src="${faces[f]}" alt="">` : ''}</span><b>${esc(T(n))}</b><i>${esc(size(m))}</i></button>`).join('')}</div>` : '';
+  const faces = { ridger: shot('ridger') }, card = w => w.living && LIFE[w.id] ? `<h2>${esc(T('Кто здесь живёт'))}</h2><div class="dwellers">${folk(w).map(([f, n, m]) => `<button type="button" data-beast="${f}" aria-pressed="false"><span data-face="${f}">${faces[f] ? `<img src="${faces[f]}" alt="">` : ''}</span><b>${esc(T(n))}</b><i>${esc(size(m))}</i></button>`).join('')}</div>` : '';
   const face = (f, src) => { faces[f] = src; for (const e of document.querySelectorAll(`[data-face="${f}"]`)) if (!e.firstChild) { const i = new Image(); i.alt = ''; i.src = src; e.append(i); } };
   const unzip = b => { const u = new Uint8Array(b); return u[0] === 31 && u[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; };
   /// The model as the cards read it: the near body alone, its three pictures put back into the file.
@@ -162,7 +173,7 @@ window.GenesisAlien = async o => {
     const id = w.main || w.id, own = LIFE[id], up = find(w.parent), s = up && !up.kids && find(up.parent) || up || w;
     if (!own) { el.innerHTML = `<section class="far-paper alien"><p class="kind">${esc(T('Придуманная система'))}</p><h2>${esc(w.title)}</h2><p>${esc(w.line)}</p><p><a href="#atlas/${esc(s.main)}">${esc(T('Где здесь живут: {n}', { n: T(LIFE[s.main].name) }))}</a></p></section>`; el.scrollTop = 0; return; }
     el.innerHTML = `<section class="far-paper alien"><p class="kind">${esc(T('Придуманная система'))}</p><h2>${esc(T(own.name))}</h2><p>${esc(T(own.line))}</p>
-      <ul>${own.beasts.map(([f, n, m, why]) => `<li><button type="button" data-beast="${f}"><img src="${shot(f)}" alt="" loading="lazy" width="720" height="440"><b>${esc(T(n))}</b><i>${esc(size(m))}</i><span>${esc(T(why))}</span></button></li>`).join('')}</ul>
+      <ul>${own.beasts.map(([f, n, m, why]) => `<li><button type="button" data-beast="${f}"><img src="${shot(f)}" alt="" loading="lazy" width="720" height="440"><b>${esc(T(n))}</b><i>${esc(size(m))}</i><span>${esc(T(why))}</span></button></li>`).join('')}</ul>${(own.tale || []).map(t => `<p>${esc(T(t))}</p>`).join('')}
       <p class="fine">${esc(T('Таких миров никто не видел. Климат посчитала модель GENESIS, а существ придумали и нарисовали под этот климат.'))}</p>
       <nav>${worlds.filter(x => x.kids && x !== s).map(x => `<a href="#atlas/${x.main}"><img src="alien/pictures/${x.main}.webp${V}" alt="" width="64" height="64">${esc(T(LIFE[x.main].name))}</a>`).join('')}</nav></section>`; el.scrollTop = 0;
   }

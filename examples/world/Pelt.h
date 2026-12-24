@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -109,6 +110,12 @@ inline Pelt::Style peltOf(const std::string& name) {
     if (ends(".woolly")) return {.1215f,.0093f,28000};
     if (ends(".prowler")) return {.0405f,.0053f,28000};
     return {};
+}
+
+/// The coat a made body brings itself (src/CreatureFile.h): a material called "coat LENGTH WIDTH", with "round" when it hangs down on all sides.
+inline Pelt::Style peltIn(const std::string& material) {
+    if (material.rfind("coat ",0)!=0) return {}; char* end=nullptr; Pelt::Style s; s.length=std::strtof(material.c_str()+5,&end); s.width=std::strtof(end,&end); s.upright=std::string(end)==" round";
+    if (!(s.length>0 && s.length<2 && s.width>0 && s.width<1)) return {}; s.locks=28000; return s;
 }
 
 } // namespace genesis::world
