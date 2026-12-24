@@ -4383,7 +4383,7 @@ GENESIS_LANG({
 "Гигант тянет море, расчёт для открытой воды":"Der Riese zieht am Meer, berechnet für offenes Wasser",
 "Свет леса":"Licht des Waldes",
 "как от тусклого экрана телефона":"wie ein matter Handybildschirm",
-"На него растения тратят 1–3 % своей энергии, оценка наша":"Die Pflanzen geben dafür 1–3 % ihrer Energie aus, unsere Schätzung",
+"На него растения тратят 1–3 % своей энергии, оценка наша. С орбиты он усилен: рядом с днём глаз его не увидел бы":"Die Pflanzen geben dafür 1–3 % ihrer Energie aus, unsere Schätzung. Aus der Umlaufbahn verstärkt gezeigt: Neben dem Tag sähe das Auge es nicht",
 "Светящийся лес":"Leuchtender Wald",
 "Поляна фонарников":"Lichtung der Laternenpflanzen",
 "Затмение в полдень":"Finsternis am Mittag",

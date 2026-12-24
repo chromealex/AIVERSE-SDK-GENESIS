@@ -4286,7 +4286,7 @@ GENESIS_LANG({
 "Гигант тянет море, расчёт для открытой воды":"The giant pulls the sea; computed for open water",
 "Свет леса":"Light of the forest",
 "как от тусклого экрана телефона":"like a dim phone screen",
-"На него растения тратят 1–3 % своей энергии, оценка наша":"Plants spend 1–3% of their energy on it, our estimate",
+"На него растения тратят 1–3 % своей энергии, оценка наша. С орбиты он усилен: рядом с днём глаз его не увидел бы":"Plants spend 1–3% of their energy on it, our estimate. From orbit it is brightened: next to daylight the eye would not see it",
 "Светящийся лес":"Glowing forest",
 "Поляна фонарников":"Glade of lanterns",
 "Затмение в полдень":"Eclipse at noon",

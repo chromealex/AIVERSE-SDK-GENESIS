@@ -207,7 +207,7 @@ void main(){
   vec3 light=v_sun*max(nl,0.)*shade*day+v_sky*(.42+.58*lift*.5+.29)*mix(.35,1.,open)+under*(1.2-.8*lift);
   vec3 c=base*light; vec3 h=normalize(v+aTo.xyz); float rough=mix(.75,.35,max(wet,streak*.5)), a2=pow(rough,4.), nh=max(dot(N,h),0.), D=a2/(3.14159*pow(nh*nh*(a2-1.)+1.,2.)); c+=v_sun*3.14159*min(D,30.)*.04*max(nl,0.)*shade*day*(1.-moss)*.25/max(nv,.2);
   if(dark>0.){ // threads of light in the moss, as on the ground of the wood; the wet streaks shine faintly
-    float t=abs(knots(p/2.1).w+.45*fine), net=smoothstep(max(.10,foot*.25),0.,t)*smoothstep(3.,.4,foot); vec3 tone=lifeTone(.30+.62*clamp(.5+wide,0.,1.)); c+=dark*(tone*moss*(.13*net+.012+.022*max(mid,0.))+tone*streak*.010+base*lifeTone(.35)*.30); }
+    float t=abs(knots(p/2.1).w+.45*fine), net=smoothstep(max(.10,foot*.25),0.,t)*smoothstep(3.,.4,foot); vec3 tone=lifeTone(.30+.62*clamp(.5+wide,0.,1.)); c+=dark*(tone*moss*(.13*net+.012+.022*max(mid,0.))+tone*streak*.006+base*lifeTone(.35)*.07); }
   if(aTorch.x>0.) c+=base*torchOn(v_pos,N,F,iAt.w);
   o_color=vec4(rtsEncodeScene(c*v_left+v_haze),1.);
 }
