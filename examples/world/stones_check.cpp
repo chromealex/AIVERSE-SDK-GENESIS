@@ -4,8 +4,10 @@
 // SEA=1: with its sea and the lower sides of floes (AIR=1 too); TILES=N: the picture after so many tiles of the ground and as many of the ice have arrived, BEDS=N: of the ground alone, LOOSE=1: in any order.
 // YEAR=LS: the season at this longitude of the star, 270 is the northern winter; YEAR_OF="tilt cold hot rain days", degrees and mm: of a planet nobody has measured.
 // EVEN=0.1: rubble of the body on even ground of its colour, a tenth of it bare rock: seconds. SHORE=0.1: a beach of that slope, its sea to the south. FOV: height of the picture, radians.
+// GROW="grass trees", shares 0..1: with EVEN, plants in patches of a metre on that ground; moss where the body has it.
 // BODY: a folder of examples/solar with shape.bin, or one written by genesis_globe. PITCH: degrees above the horizon.
 #include "Stones.h"
+#include "Moss.h"
 #include "Macro.h"
 #include "Floes.h"
 #include "Pack.h"
@@ -76,13 +78,14 @@ static Incoming* packed(const std::string& relief, const std::intptr_t* p) {
 
 /// Even ground of one colour under real rubble and drifts: a picture of stones and grains in seconds, whatever the body.
 struct Even final : pl::Surface {
-    double R, share; std::uint8_t color[3]; Vec shore; double rise=0;      // rise: of a beach from the sea to the north of `shore`
+    double R, share; std::uint8_t color[3]; Vec shore; double rise=0, grass=0, trees=0; std::uint8_t green[3]{};      // rise: of a beach from the sea to the north of `shore`
     Even(double r, const aiverse::Json& g, double rock) : R(r), share(rock) { for (std::size_t k=0;k<3;++k) color[k]=std::uint8_t(std::lround(std::sqrt(g["soil"][k].toDouble(.2))*255)); }
     double radius() const override { return R; }
     double sea() const override { return rise ? 0 : -1e18; }
     double height(Vec d, double) const override { const Vec p=d*R; return (p.y-shore.y*R)*rise+(rise ? .2 : 0)+(rise ? .5 : 1)*(.05*std::sin(p.x*1.3+p.y*.7)*std::sin(p.z*1.1-p.y*.9)+.012*std::sin(p.x*4.1+p.z*3.3)*std::sin(p.y*4.7)); }
     void fill(const pl::Tile& t, int n, double* h, pl::Cover* c) const override {
-        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i,++h,++c) { *h=height(t.at(double(i)/n,double(j)/n),0); *c={}; c->sand=std::uint8_t(200*(1-share)); c->soil=std::uint8_t(55*(1-share)); c->rock=std::uint8_t(255*share); std::copy(color,color+3,c->color); }
+        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i,++h,++c) { *h=height(t.at(double(i)/n,double(j)/n),0); *c={}; c->sand=std::uint8_t(200*(1-share)); c->soil=std::uint8_t(55*(1-share)); c->rock=std::uint8_t(255*share); std::copy(color,color+3,c->color);
+            if (grass+trees>0) { const Vec p=t.at(double(i)/n,double(j)/n)*R; const double k=std::clamp(.5+.9*std::sin(p.x*1.1+p.y*2.3)*std::sin(p.z*1.9-p.y*.8),0.,1.); c->grass=std::uint8_t(255*std::min(grass*k,1.)); c->trees=std::uint8_t(255*std::min(trees*k,1.)); c->sand=std::uint8_t(c->sand*(1-k)); for (int e=0;e<3;++e) c->color[e]=std::uint8_t(color[e]+(green[e]-color[e])*std::min(1.,(grass+trees)*k)); } }
     }
 };
 
@@ -116,6 +119,7 @@ int aiverseMain(int argc, char** argv) {
     }
     if (const char* e=std::getenv("EVEN")) { const auto j=aiverse::Json::parse(file(body/"globe.json")); auto even=std::make_unique<Even>(bodies[std::size_t(at)]->radius(),j["ground"],std::atof(e));
         if (const char* rise=std::getenv("SHORE")) { even->rise=std::atof(rise); even->shore=pl::direction(std::atof(argv[3]),std::atof(argv[4])); }
+        if (const char* grow=std::getenv("GROW")) { std::sscanf(grow,"%lf %lf",&even->grass,&even->trees); const auto& leaf=j["plants"]["ground"].isObject() ? j["plants"]["ground"] : j["plants"]["canopy"]; for (std::size_t k=0;k<3;++k) even->green[k]=std::uint8_t(std::lround(std::sqrt(leaf["leafColor"][k].toDouble(.05)*.8+.02)*255)); }
         bodies[std::size_t(at)]=std::make_unique<pl::Drifts>(std::move(even),j["pressurePa"].toDouble(0)>100); }
     const auto& surface=*bodies[std::size_t(at)];
     const double lat=std::atof(argv[3]), lon=std::atof(argv[4]), alt=std::atof(argv[5]), rad=pl::kPi/180, pitch=std::atof(argv[6])*rad, heading=std::atof(argv[7])*rad, high=std::atof(argv[8])*rad;
@@ -189,6 +193,13 @@ int aiverseMain(int argc, char** argv) {
         std::vector<gw::Want> w; stones.wants(w); if (w.empty()) break;
         for (const auto& q : w) { const double t=clock(); const int n=world_grow(stones.name(),at,q.tile.face,q.tile.level,q.tile.x,q.tile.y); scree+=clock()-t; ++beds; lain+=(n-24)/32; stones.give(*dev,0,q.tile,world_grown(),std::size_t(n)); }
     }
+    const auto& what=macro.names(0); const int where=(what[4]=="moss" ? gw::Moss::Crust : 0)|(what[6]=="moss" ? gw::Moss::Wood : 0);
+    gw::Moss moss({gw::CloudAir::kTextures,[](int n) { return gw::airGlsl(n); },[&](gfx::Device& d, int n) { v.air.bind(d,n); }},[&] { renderer.bindCustomSunFrame(); },std::string("#define SHADE_HARD\n")+gw::kShadowGlsl,[&](int, Vec dir, bool drafts) { return ground.depth(0,dir,drafts); },[&](int) { return std::getenv("BARE") ? 0 : where; });
+    { const auto raw=file("examples/world/plants/moss.bin"); if (!moss.init(*dev) || !moss.file(*dev,bytes(raw),raw.size())) { std::fprintf(stderr,"moss: %s\n",std::string(dev->lastError()).c_str()); return 1; } }
+    if (!std::getenv("FULL")) moss.quality(.75f,1.5f,2e5);
+    double sown=0; int beds2=0; for (int i=0;i<4;++i) { moss.prepare(*dev,f); std::vector<gw::Want> w; moss.wants(w); if (w.empty()) break; for (const auto& q:w) { const double t=clock(); const int n=world_grow("moss",at,q.tile.face,q.tile.level,q.tile.x,q.tile.y); sown+=clock()-t; ++beds2; moss.give(*dev,0,q.tile,world_grown(),std::size_t(n)); } }
+    for (int i=0;i<40;++i) moss.prepare(*dev,f);
+    if (where) std::printf("moss: %d beds %.1f ms each, %d tufts, %.0f triangles, nearest %.4f m\n",beds2,beds2 ? sown/beds2*1000 : 0,int(moss.tufts()),moss.triangles(),moss.brush(0,f.eye,0));
     const double t2=clock(); stones.prepare(*dev,f); const double t3=clock();
     // The sea as World.cpp sets it up.
     const bool wet=v.layered; std::unique_ptr<gw::Sea> sea; std::unique_ptr<gw::Floes> floes; std::unique_ptr<gw::Pack> pack;
@@ -224,7 +235,7 @@ int aiverseMain(int argc, char** argv) {
     renderer.beginScene(f.camera,f.width,f.height);
     renderer.drawCustomShadow([&](gfx::Device& d) { ground.cast(d,v,renderer.lightViewProj(),reach*3); f.sunClip=renderer.lightViewProj(); stones.shadow(d,f); });
     stones.submit(renderer,f);
-    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,macro.far(v.frame.body,pixel,!std::getenv("FULL")),nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); });
+    renderer.drawCustomOpaque([&](gfx::Device& d) { ground.draw(d,renderer,v,macro,.6/pixel,macro.far(v.frame.body,pixel,!std::getenv("FULL")),nullptr); if (!std::getenv("BARE")) stones.opaque(d,f); moss.opaque(d,f); if (floes) floes->opaque(d,f); if (pack) pack->opaque(d,f); });
     if (sea) renderer.drawCustom([&](gfx::Device& d) { sea->blend(d,f); pack->blend(d,f); });
     gfx::PassDesc pass; pass.colorTarget=shot; pass.clearColor[0]=pass.clearColor[1]=pass.clearColor[2]=v.air.airy ? .35f : 0;
     renderer.render(pass,&prisma); renderer.resolvePrisma(); dev->endPass();
