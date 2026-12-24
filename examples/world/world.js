@@ -195,10 +195,11 @@ function opens_(smaller) {
 
 // An iPad with a keyboard or a mouse says that it is a Mac with a fine pointer. It has the memory of a phone all the same: a page that takes more is ended.
 const APPLE = /iPhone|iPad/.test(navigator.userAgent) || /Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1, TOUCH = matchMedia('(pointer: coarse)').matches || APPLE;
-// The last page ended before its picture had stood for half a minute, or lost its video memory: this one asks for less.
+// The last page ended before its picture had stood for half a minute, or lost its video memory: this one asks for less. On a computer only the card
+// taken away counts (Direct3D 11 gives up a drawing that lasts too long): the page opens anew at the same place, with the light settings of a phone.
 const SPARE = (() => {
-  const key = 'genesis:start'; let died = false; try { died = !!sessionStorage.getItem(key) || Date.now() - (+sessionStorage.getItem('genesis:lost') || 0) < 6e5; } catch (e) { return false; }
-  window.addEventListener('pagehide', () => { try { sessionStorage.removeItem(key); } catch (e) {} }); return died && TOUCH;
+  const key = 'genesis:start'; let died = false, lost = false; try { died = !!sessionStorage.getItem(key); lost = Date.now() - (+sessionStorage.getItem('genesis:lost') || 0) < 6e5; } catch (e) { return false; }
+  window.addEventListener('pagehide', () => { try { sessionStorage.removeItem(key); } catch (e) {} }); return lost || died && TOUCH;
 })();
 const starts = on => { try { on ? sessionStorage.setItem('genesis:start', 1) : sessionStorage.removeItem('genesis:start'); } catch (e) {} };
 
@@ -440,7 +441,7 @@ function island(q) {
 
 async function mount(canvas, o) {
   o = Object.assign({ past: HERE + 'bygone/' }, o);
-  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', suns: HERE + 'suns.json', rogues: HERE + 'rogues.json', clusters: HERE + 'clusters.json', nebulae: HERE + 'nebulae.json', mists: HERE + 'nebulae/', cities: HERE + 'cities/', peaks: null, relief: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', galaxies: HERE + 'galaxies/', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
+  o = Object.assign({ solar: 'solar/', systems: HERE + 'systems.json', worlds: HERE + 'worlds.json', holes: HERE + 'holes.json', neutrons: HERE + 'neutrons.json', suns: HERE + 'suns.json', rogues: HERE + 'rogues.json', clusters: HERE + 'clusters.json', nebulae: HERE + 'nebulae.json', mists: HERE + 'nebulae/', cities: HERE + 'cities/', peaks: null, relief: null, aircraft: 'https://raw.githubusercontent.com/chromealex/AIVERSE-SDK-GENESIS/aircraft/aircraft.bin', atlas: 'atlas/', heights: HERE + 'heights/', craft: 'craft/', live: 'live/live.json', daylight: true, sky: HERE + 'sky/', galaxy: HERE + 'sky/galaxy.webp', galaxies: HERE + 'galaxies/', materials: HERE + 'materials/', stones: HERE + 'stones.bin', sea: HERE + 'sea/', animals: HERE + 'animals/', places: 'places/', wreck: HERE + 'wreck/', tracks: { moon: 'moon.tracks.bin' }, lean: TOUCH || SPARE, globes: () => null, jd: Date.now() / 864e5 + 2440587.5, start: 'earth', workers: SPARE ? 1 : Math.max(1, Math.min(TOUCH ? (navigator.deviceMemory || (APPLE ? 4 : 8)) > 4 ? 4 : 2 : navigator.hardwareConcurrency > 15 ? 10 : 6, (navigator.hardwareConcurrency || 4) - 2)) }, o);
   { const l = document.createElement('link'); l.rel = 'preload'; l.href = HERE + 'engine.js' + PAIR; l.as = 'script'; document.head.append(l); }
   // The lighter maps of the first body: they stand for the first picture, the whole ones take their place after it (refine()).
   const lighter = u => PACKED && typeof u === 'string' && !!o.infos && !!(o.infos(u) || {}).first, cloudsOf = u => partOf(u, o.lean && lighter(u) ? 'cloud-light.jpg' : 'cloud-layer.jpg'), facePhoto = o.lean && PACKED ? HERE + 'earth-small.webp' : HERE + 'earth-half.jpg';
@@ -770,7 +771,7 @@ async function mount(canvas, o) {
     m.rough = without.get(m.key) > 2; flying.set(m.key, { w, m, off: false }); w.jobs++; jobs[m.body] = (jobs[m.body] || 0) + 1; w.postMessage(m);
   }, landed = (w, m) => { flying.delete(m.key); w.jobs--; jobs[m.body]--; if (m.heap) w.heap = m.heap; };
   const page = {
-    lean: !!o.lean, pixels: o.pixels || (SPARE ? 5e5 : o.lean ? 1.2e6 : 3e6),
+    lean: !!o.lean, pixels: o.pixels || (SPARE ? TOUCH ? 5e5 : 1.5e6 : o.lean ? 1.2e6 : 3e6),
     room: () => pool.length * (net() ? 8 : 3) - pool.reduce((n, w) => n + w.jobs, 0),
     /// draft: only to be stepped over on the way to finer tiles, a few wide pieces of measured heights are enough for it.
     wish(body, face, level, x, y, rank = 0, draft = 0) { if (!there(body)) return waiting.push([body, face, level, x, y, rank, draft]);
@@ -1603,7 +1604,7 @@ async function mount(canvas, o) {
     const s = document.createElement('script'); s.src = HERE + 'world.js'.replace('world', 'engine') + PAIR; s.onerror = () => no(new Error('engine.js')); document.head.append(s);
   });
   started();
-  // The phone took the video memory away. A page that starts anew gives everything back; twice in a row it would not help.
+  // The device took the video memory away. A page that starts anew gives everything back; twice in a row it would not help.
   canvas.addEventListener('webglcontextlost', () => {
     view.lost = 'context'; if (o.onLost) return o.onLost(); let last = 0; try { last = +sessionStorage.getItem('genesis:lost') || 0; sessionStorage.setItem('genesis:lost', Date.now()); } catch (e) { return; }
     if (Date.now() - last > 120000) setTimeout(() => location.reload(), 300);
