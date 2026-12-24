@@ -470,7 +470,9 @@ void main(){
 in vec2 vUv; layout(location=0) out vec4 o; layout(std140) uniform U0 { vec4 l_unit; };
 void main(){ ivec2 q=ivec2(gl_FragCoord.xy); vec3 p=texelFetch(BONES,ivec2(0,q.y),0).xyz*l_unit.x, up=normalize(p+aEye.xyz), L, T; float r=length(p+aEye.xyz), mu=dot(up,aTo.xyz);
   if(q.x<2){ airThrough(normalize(p),length(p),L,T); o=vec4(q.x==0?L:T,1.0); }
-  else { vec2 open=q.x==2?cloudOpen(p):vec2(1.0,0.0); o=vec4((q.x==2?airSunAt(max(r,aSize.x),mu)*smoothstep(-0.02,0.05,mu)*(open.x+open.y):airSky(mu))*0.31830989,1.0); } }
+  else if(q.x==2){ vec2 open=cloudOpen(p); o=vec4(airSunAt(max(r,aSize.x),mu)*smoothstep(-0.02,0.05,mu)*(open.x+open.y)*0.31830989,1.0); }
+  // The sky's light is the blue of the clear air alone; clouds and the ground around give back light of no colour, most of all under a cloud and a low star, or pale legs come out blue.
+  else { vec3 s=airSky(mu); float shut=max(1.0-cloudOpen(p).x,0.6*(1.0-smoothstep(0.05,0.35,mu))); o=vec4(mix(s,vec3(dot(s,vec3(0.2126,0.7152,0.0722))),0.35+0.4*clamp(shut,0.0,1.0))*0.31830989,1.0); } }
 )";
     Air air_; std::function<void()> sunFrame_; std::string shade_, vs_, fs_, cast_, error_; std::function<bool(int,Vec,double&)> height_; std::function<bool(Vec,double&,Vec*)> drawn_;
     std::vector<std::unique_ptr<Kind>> kinds_; std::vector<Beast> all_; int body_=-1; std::uint32_t rows_=0; bool settling_=false; float least_=kFaint;
