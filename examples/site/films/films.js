@@ -200,8 +200,8 @@ window.GenesisFilms = async o => {
   }
   // Pandora: its giant stands over longitude 0 for ever. Places: a glade in a wood on the other side, the shore from where the giant is seen a third of the way up.
   const GLOW = { lat: 23.999661, lon: -140.001054 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 118, heading: 95 }, ISLES = [14.7888, -40.1904];
-  // In the land of floating rocks round that gorge (examples/planet/IsleLand.h), the star low behind: rings of rock one after another; from the ground up into a crowd of mountains.
-  const LAND = { arches: { lat: 14.4804, lon: -40.2585, distance: 10373, tilt: 85, heading: 96 }, drift: { lat: 14.8995, lon: -39.8118, distance: 13025, tilt: 85, heading: 130 } };
+  // In the land of floating rocks round that gorge (examples/planet/IsleLand.h), the star high in front, so that the haze shines, under broken clouds: rings of rock one after another; from the ground up into a crowd of mountains.
+  const LAND = { arches: { lat: 14.7553, lon: -40.6545, distance: 2549, tilt: 85, heading: 47 }, drift: { lat: 15.1192, lon: -40.4674, distance: 14943, tilt: 85, heading: 68 } };
   // To the next noon of longitude 0, when the giant covers the star, a day there is 1.911 of ours: it grows dark over the wood, and the wood begins to shine. The real moment comes back when one leaves.
   function noon(v) {
     v.sunOver(null); requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -212,7 +212,7 @@ window.GenesisFilms = async o => {
   async function hold(v, q, id, [lat, lon], kind) {
     if (v.sky) for (let i = 0, held = 0; i < 400 && held < 4; i++) {
       await new Promise(r => setTimeout(r, 500)); if (q !== trip || !at || at.world.id !== id) return; const s = v.state(), w = v.weather;
-      if (s.flying || s.altitude > 5000 || Math.hypot(s.lat - lat, turn(s.lon - lon)) > .5 || !w || !w.choices.includes(kind)) held = 0; else if (w.chosen === kind) held++; else { held = 0; v.sky(kind); }
+      if (s.flying || s.altitude > 5000 || Math.hypot(s.lat - lat, turn(s.lon - lon)) > .5 || !w || !w.choices.includes(kind === 'broken' ? 'cloudy' : kind)) held = 0; else if (w.chosen === kind) held++; else { held = 0; v.sky(kind); }
     }
   }
   function visit(k) {
@@ -238,7 +238,7 @@ window.GenesisFilms = async o => {
     if (k === 'giant') { v.sunOver(6, GIANT.lon - 87); v.go(GIANT); }
     // Along the gorge of the islands (`isles` in its numbers), 1250 m over its floor, over the back of the largest, the star behind. The day there is cloudy, and a grey sky takes their shape away.
     if (k === 'isles') { v.sunOver(10, -95); v.go({ lat: ISLES[0], lon: ISLES[1], distance: 12000, tilt: 84, heading: 95 }); hold(v, ++trip, at.world.id, ISLES, 'clear'); }
-    if (LAND[k] && at.world.id === 'film-pandora') { v.sunOver(10, -95); v.go(LAND[k]); hold(v, ++trip, at.world.id, [LAND[k].lat, LAND[k].lon], 'clear'); }
+    if (LAND[k] && at.world.id === 'film-pandora') { v.sunOver(8, -8); v.go(LAND[k]); hold(v, ++trip, at.world.id, [LAND[k].lat, LAND[k].lon], 'broken'); }
     if (k === 'noon') noon(v);
     // Tatooine: places of examples/planet/Vistas.h with the suns where the picture is best; a storm goes when another place is chosen.
     const spot = SPOTS[k];
