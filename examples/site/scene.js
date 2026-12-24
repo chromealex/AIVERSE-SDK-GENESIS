@@ -24,7 +24,7 @@ window.GenesisScene = async (canvas, o) => {
   let trip = 0, tags = new Map(), hot = null, cools = 0, seen = [];
   const DISC = 12, point = (id, touched) => { clearTimeout(cools); hot = id; if (touched) cools = setTimeout(() => { hot = null; o.onHover(null); }, 4000); };      // the name asked for by the pointer; a finger does not stay, so its name does
   // Within walls, in water or in ice no star is seen: only the marks of the place itself.
-  const inner = q => q && !q.coming, walls = () => !!(inner(view.aboard) || inner(view.descent) || inner(view.within)), shut_ = () => walls() || !!view.under;
+  const inner = q => q && !q.coming, walls = () => !!(inner(view.aboard) || inner(view.descent) || inner(view.hollow) || inner(view.within)), shut_ = () => walls() || !!view.under;
 
   // ---- names over the picture: a point and a word, the older gives way --------------------------------------
   const layer = document.createElement('div'); layer.className = 'scene-names'; canvas.after(layer); if (view.over) view.over(layer);      // a drag or the wheel that starts on a word goes to the picture

@@ -73,7 +73,8 @@ const NAME={go:'Лететь и плыть',look:'Повернуть взгля�
 function mount(parent,o){
   if(!document.getElementById('touch-css')){const s=document.createElement('style');s.id='touch-css';s.textContent=CSS;document.head.append(s);}
   const box=document.createElement('div');box.className='sticks';parent.append(box);
-  const coarse=matchMedia('(pointer:coarse)');let fingers=coarse.matches,on=false,near=false,raf=0,then=0;const sticks={};
+  const coarse=matchMedia('(pointer:coarse)'),small=matchMedia('(max-width:820px),(max-height:500px)');     // the narrow page has room for one layout near the ground, also under a mouse
+  let fingers=coarse.matches,on=false,near=false,raf=0,then=0;const sticks={};
   const able=v=>v&&v.drive&&v.gaze&&v.steers!==false;
   for(const kind of ['go','look']){
     const e=document.createElement('div');e.className='stick glass '+kind;e.setAttribute('role','group');e.innerHTML=DIRS+'<i>'+ICON[kind]+'</i>';box.append(e);
@@ -92,7 +93,7 @@ function mount(parent,o){
     if(busy)raf=requestAnimationFrame(step);
   }
   function look(){
-    const v=fingers&&!(o.idle&&o.idle())?o.view():null;let s=null;try{s=v&&v.state();}catch(_){}     // between two worlds a view has no state yet
+    const v=(fingers||small.matches)&&!(o.idle&&o.idle())?o.view():null;let s=null;try{s=v&&v.state();}catch(_){}     // between two worlds a view has no state yet
     const inner=v&&v.live||v,R=s&&s.radius||inner&&inner.R||1737400;near=low(s,R,near);const now=near&&able(v);
     if(now!==on){on=now;box.classList.toggle('on',on);box.setAttribute('aria-hidden',!on);if(!on)for(const q of Object.values(sticks)){q.free();q.is=[0,0];}}
     if(o.near)o.near(near&&(able(v)||!!(v&&v.canvas&&v.canvas.dataset&&v.canvas.dataset.solarMinutes)),!!(s&&s.dive));      // the lunar demo has sticks of its own
