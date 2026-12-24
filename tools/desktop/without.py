@@ -82,5 +82,6 @@ def remove(out):
     left = [f"{f.relative_to(out)}: {m[0]}" for f in out.rglob("*") if f.is_file() and f.suffix in (".js", ".json", ".css", ".html", ".md", ".txt", ".csv", ".svg") and "far" not in f.relative_to(out).parts
             for m in [NAMES.search(f.read_text(encoding="utf-8", errors="ignore"))] if m]
     left += [str(f.relative_to(out)) for f in out.rglob("*") if any(i in f.name for i in AWAY)]
+    left += [f"{f.relative_to(out)}: {m[0].decode()}" for f in out.rglob("*.wasm") for m in [re.search(rb"[Dd]eath.?[Ss]tar", f.read_bytes())] if m]      # its rooms: a scene built with it
     if left:
         raise SystemExit("what stays on the site alone is still in the application:\n  " + "\n  ".join(left[:20]))

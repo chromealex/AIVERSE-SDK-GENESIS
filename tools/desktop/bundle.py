@@ -1,8 +1,8 @@
 """The data of the desktop application: the published site with everything it asks the net for lying beside it (docs/desktop.md).
 
-    python3 tools/desktop/bundle.py --site GH_PAGES --shelf CITIES --earth EARTH --out DATA
+    python3 tools/desktop/bundle.py --site GH_PAGES --shelf CITIES --earth EARTH --scene SCENE --out DATA
 
---site and --shelf are checkouts of the branches gh-pages and cities, --earth holds relief.bin and towns.bin (relief.py, towns.py). The scene and the pages stay as they are
+--scene is the scene without the station, of the same commit as the published one (scene.sh). --site and --shelf are checkouts of the branches gh-pages and cities, --earth holds relief.bin and towns.bin (relief.py, towns.py). The scene and the pages stay as they are
 published: only addresses change, and every change is counted, so a site that has moved on stops the build instead of losing a layer in silence.
 The application answers four addresses itself, `far/heights/`, `far/town/`, `far/map/` and `far/aircraft.bin` (serve.mjs says how): from the disk, then from
 the net when there is one, and at once with "there is none" when there is not.
@@ -130,12 +130,15 @@ def fonts(out):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    for name in ("site", "shelf", "earth", "out"):
+    for name in ("site", "shelf", "earth", "scene", "out"):
         ap.add_argument("--" + name, type=Path, required=True)
     a = ap.parse_args()
     out = a.out
     if out.exists():
         raise SystemExit(f"{out} is there already")
+    made, seen = ((f / "COMMIT.txt").read_text(encoding="utf-8").split()[0] for f in (a.scene, a.site / "world"))
+    if made != seen:
+        raise SystemExit(f"the scene in {a.scene} is of {made[:9]}, that of the site of {seen[:9]}: run scene.sh for it")
     lay(a.site, out, OLD)
     for part in ("cells", "net", "over", "world", "landmarks"):
         lay(a.shelf / part, out / "cities" / part)
@@ -164,6 +167,13 @@ def main():
     swap(out, "world/world.js",
          ("['https://s3.amazonaws.com/elevation-tiles-prod/', 'https://elevation-tiles-prod.s3.us-east-1.amazonaws.com/']", "[HERE + '../far/heights/', HERE + '../far/heights/']", 1),
          (f"'{RAW}aircraft/aircraft.bin'", "HERE + '../far/aircraft.bin'", 1))
+    for f in ("engine.js", "engine.wasm"):
+        (out / "world" / f).unlink()
+        shutil.copyfile(a.scene / f, out / "world" / f)
+    for f in ("engine.wasm.br", "ground.wasm.br"):      # they are packed once, by press()
+        (out / "world" / f).unlink()
+    swap(out, "world/world.js", ("BROTLI = PACKED && ", "BROTLI = false && ", 1))
+    swap(out, "index.html", ("if(light)try{new DecompressionStream('brotli');br='.br';}catch(_){}", "", 1), ("GENESIS_PACKED?['engine.wasm.br','ground.wasm.br']:[]", "GENESIS_PACKED?[]:[]", 1))
     swap(out, "world/ground-worker.js",
          ("const STORE = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/'", "const STORE = new URL('../far/map/', self.location.href).href", 1),
          ("async function mapTile(theme, z, x, y, only, turn = 1) {", TOWN + "async function mapped(theme, z, x, y, only, turn = 1) {", 1))
