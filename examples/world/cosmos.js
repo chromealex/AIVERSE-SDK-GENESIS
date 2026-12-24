@@ -177,9 +177,14 @@ function moment(moment_, whole) {
     early: 1 - smooth(1.8, 8.5, u), far: kpc / (BOX * 1e3 * q.a), farGalaxy: kpc * Math.exp(-9.2 * (deep * deep * (3 - 2 * deep))),
     slide: smooth(99, 107, s), near: 2 + 30 * Math.exp(-(s - 107) * .55) - 1.35 * smooth(115.5, 121, s), stars: smooth(101, 105, s) * (1 - smooth(114, 117, s)), sky: smooth(107, 114, s), lead: dive, solar: smooth(116.5, 121, s), system: u > 95 ? dived(moment_ - SUN, whole) : null };
 }
-// ---- through the clouds of Saturn and among the stones of its rings: RLONG seconds put in once the planet has cooled, before the camera leaves it. All above counts without them; told by the clock of the page:
-// s: the second of the film, bare(s): that of everything above, full(s): the way back -------------------------------------
-const RING = SUN + 38.8, RLONG = 42, RRUN = .5, RNET = RLONG - RRUN, RSTEPS = [[0, 0], [2.6, .3], [RLONG - 1.6, .36], [RLONG, RRUN]], bare = s => s <= RING ? s : s < RING + RLONG ? RING + line(RSTEPS, s - RING, 0, 1) : s - RNET, full = s => s <= RING ? s : s < RING + RRUN ? RING + line(RSTEPS, s - RING, 1, 0) : s + RNET;
+// ---- seconds put in later: visits to what is there today (universe.js, the scene of world.js), and room for the teller. All above counts without them. ------------------------------------
+// GAPS: [the second of the story above where it begins, seconds of the story that go by, seconds of the film they take, steps]. s: the second of the film, bare(s): that of the story, full(b): the way back.
+const slowly = (run, long) => [[0, 0], [2.6, run * .6], [long - 1.6, run * .72], [long, run]], GAPS = {
+  galaxies: [PRE + 69.6, .5, 26.2], stars: [PRE + 100.6, .5, 29.8], rings: [SUN + 38.8, .5, 42.9], mars: [SUN + 65, 4, 6, [[0, 0], [1, .8], [5, 3.2], [6, 4]]] };
+const HOLES = Object.values(GAPS).map(([at, run, long, steps]) => ({ at, run, long, steps: steps || slowly(run, long) }));
+const bare = s => { for (const h of HOLES) { if (s <= h.at) return s; if (s < h.at + h.long) return h.at + line(h.steps, s - h.at, 0, 1); s -= h.long - h.run; } return s; };
+const full = b => { let more = 0; for (const h of HOLES) { if (b <= h.at) break; if (b < h.at + h.run) return h.at + more + line(h.steps, b - h.at, 1, 0); more += h.long - h.run; } return b + more; };
+const GALAXIES = full(GAPS.galaxies[0]), STARS = full(GAPS.stars[0]), RING = full(GAPS.rings[0]), RLONG = GAPS.rings[2], SUNF = full(SUN);
 // The film comes down to the planet and is hidden by its haze, RVEIL; between, the scene of world.js is seen, the Saturn of today: 0..1 of below(), down into the clouds and out of them, and from ROUT on 0..1 of among(),
 // from outside over all the rings down to where every stone is a body. The haze over the clouds hides the change of place.
 const RVEIL = [2.5, RLONG - 2.1], ROUT = 16, part_ = (a, b) => s => { const t = s - RING; return t > a && t < b ? (t - a) / (b - a) : -1; }, below = part_(RVEIL[0], ROUT), among = part_(ROUT, RVEIL[1]);
@@ -191,9 +196,9 @@ function nearing(o, k) {
   const up = mix(e, .3, smooth(0, .8, k)), d = Math.exp(mix(Math.log(far), Math.log(1.45 * R), k * k)), at_ = [Math.cos(up) * Math.cos(a) * d, Math.cos(up) * Math.sin(a) * d, Math.sin(up) * d], aim = [0, 1, 2].map(i => (o[i] - C0[i]) * (1 - smooth(0, .7, k))), way = at_.map((v, i) => v - aim[i]), l = Math.hypot(...way);
   for (let i = 0; i < 3; i++) o[i] = C0[i] + aim[i]; o[3] = l; o[5] = Math.asin(clamp(way[2] / l, -1, 1)); const w = Math.atan2(way[1], way[0]); o[4] = w + Math.round((o[4] - w) / 2 / Math.PI) * 2 * Math.PI; return o;
 }
-const whole_ = moment, pictured = (s, whole = true) => nearing(dived(s + SUN > RING ? bare(s + SUN) - SUN : s, whole), near_(s + SUN));
-function film(s, whole) { const m = whole_(bare(s), whole); m.s = s; if (m.system) m.system = pictured(s - SUN, whole); return m; }
-const put = t => full(shown(SUN + t)) - SUN;      // seconds after the Sun, on the clock of the film
-const api = { later: t => put(later(t)), told: s => { if (SUN + s > RING) s = bare(SUN + s) - SUN; return told(s <= DIVE - SUN ? s : plain(SUN + s) - SUN); }, WHOLE: WORLDS.map(w => put(w[5])), HIT: put(HIT), STRIKE: put(STRIKE), GATHERED: put(GATHERED), MARS: put(MARS), CLODS: CLODS.map(q => ({ ...q, meets: put(q.meets) })), SWING: put(SWING), space, at: s => at(plain(bare(s))), second: y => full(shown(second(y))), moment: film, system: pictured, NOW, END: END + NET + RNET, LOGO: LOGO + NET + RNET, LEAVE: LEAVE + NET + RNET, SUN, BIRTH, PRE, HOME, BOX, FLASH, SIZE, DIVE: DIVE + RNET, LONG, CLOUD, ground: s => ground(bare(s)), mist: s => mist(bare(s)), RING, RLONG, RVEIL, ROUT, below, among, veiled, put };
+const whole_ = moment, pictured = (s, whole = true) => nearing(dived(bare(s + SUNF) - SUN, whole), near_(s + SUNF));
+function film(s, whole) { const m = whole_(bare(s), whole); m.s = s; if (m.system) m.system = pictured(s - SUNF, whole); return m; }
+const put = t => full(shown(SUN + t)) - SUNF;      // seconds after the Sun, on the clock of the film
+const api = { later: t => put(later(t)), told: s => { const b = bare(SUNF + s); return told((b <= DIVE ? b : plain(b)) - SUN); }, WHOLE: WORLDS.map(w => put(w[5])), HIT: put(HIT), STRIKE: put(STRIKE), GATHERED: put(GATHERED), MARS: put(MARS), CLODS: CLODS.map(q => ({ ...q, meets: put(q.meets) })), SWING: put(SWING), space, at: s => at(plain(bare(s))), second: y => full(shown(second(y))), moment: film, system: pictured, NOW, END: full(END + NET), LOGO: full(LOGO + NET), LEAVE: full(LEAVE + NET), SUN: SUNF, BIRTH, PRE, HOME: full(HOME), BOX, FLASH, SIZE, DIVE: full(DIVE), LONG, CLOUD, ground: s => ground(bare(s)), mist: s => mist(bare(s)), GALAXIES, STARS, RING, RLONG, RVEIL, ROUT, below, among, veiled, put, full };
 if (typeof module !== 'undefined') module.exports = api; else window.GenesisCosmos = api;
 })();
