@@ -9,7 +9,7 @@
 (() => {
 'use strict';
 const T = window.T, V = window.GENESIS_V || '', C = window.GenesisCosmos, box = document.querySelector('#top'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const sound = window.GenesisUniverseSound, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), icon = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const sound = window.GenesisUniverseSound, voice = window.GenesisUniverseVoice, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), icon = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 // ---- the chapters: [years since the beginning, where the picture comes from, title, text] ------------------------
 const YEAR = 3.15576e7, FROM = { measured: () => T('измерено'), model: () => T('рассчитано'), drawn: () => T('условно') };
@@ -78,6 +78,7 @@ const el = document.createElement('section'); el.className = 'universe'; el.id =
 el.innerHTML = `<div class="air"></div><div class="sunmark" hidden><i></i><span></span></div>
 <div class="story" aria-live="polite"><h2></h2><p></p><em></em></div>
 <button type="button" class="hear glass"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.5 9.500z"/><path class="waves" d="M15 9.200a4 4 0 0 1 0 5.600M17.6 6.600a7.6 7.6 0 0 1 0 10.8"/><path class="cross" d="M16 9.700l4.6 4.600M20.6 9.700L16 14.3"/></svg></button>
+<button type="button" class="tell glass" hidden>${icon('<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.500c.5-3.500 3-5.300 6.200-5.300s5.700 1.800 6.200 5.300"/><path class="waves" d="M16.200 5.700a4 4 0 0 1 0 5M18.900 3.700a7.400 7.400 0 0 1 0 9"/><path class="cross" d="M17 6l4.400 4.400M21.400 6L17 10.400"/>')}</button>
 <button type="button" class="shut glass"><span></span>${icon('<path d="M6 6l12 12M18 6 6 18"/>')}</button>
 <div class="deck glass"><div class="head"><button type="button" class="glass-round run">${icon('<path class="go-on" d="M8 5.500v13l10.500-6.500z" fill="currentColor"/><path class="halt" d="M8.500 6v12M15.500 6v12"/>')}</button>
 <div class="clock"><small></small><b></b></div><dl><div class="hot"><dt></dt><dd></dd></div><div class="wide"><dt></dt><dd></dd></div></dl>
@@ -99,11 +100,12 @@ function words(all) {
     input.setAttribute('aria-label', T('Время от начала Вселенной')); el.setAttribute('aria-label', T('История Вселенной')); $('.ticks').querySelectorAll('i').forEach((i, n) => { i.title = CHAPTERS[n + 1].words()[0]; }); told = null;
   }
   if (told !== c) { told = c; const [a, b] = c.words(); set($('h2'), a); set($('.story p'), b); $('.story').classList.remove('fresh'); void $('.story').offsetWidth; $('.story').classList.add('fresh'); }
-  const ours = s > C.SUN - 6; set($('.story em'), FROM[c.from]()); $('.story em').className = c.from;
+  const ours = s > C.SUN - 6; set($('.story em'), FROM[c.from]() + (c === CHAPTERS[0] && voice.able && voice.on && sound.on ? ' · ' + T('голос синтезирован') : '')); $('.story em').className = c.from;
   const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = s > C.HOME, left = C.NOW - m.years; set($('.clock small'), ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); figure($('.clock b'), time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); figure($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = s > C.PRE + 115; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); figure($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
   $('.on').hidden = s < C.SUN + C.later(116) || s > C.LEAVE; for (const b of $('.ways').children) b.disabled = s < C.LOGO + .5;
   $('.hear').setAttribute('aria-pressed', sound.on); $('.hear').title = sound.on ? T('Выключить звук') : T('Включить звук'); $('.hear').setAttribute('aria-label', $('.hear').title);
+  $('.tell').hidden = !voice.able; $('.tell').setAttribute('aria-pressed', voice.on && sound.on); $('.tell').title = voice.on && sound.on ? T('Выключить рассказчика') : T('Включить рассказчика'); $('.tell').setAttribute('aria-label', $('.tell').title);
   const next = $('[data-step="1"]'), prev = $('[data-step="-1"]'), n = step(1), p = step(-1); next.disabled = !n; prev.disabled = !p; next.title = n ? n.words()[0] : ''; prev.title = p ? p.words()[0] : ''; next.setAttribute('aria-label', T('Следующее событие')); prev.setAttribute('aria-label', T('Предыдущее событие'));
   input.setAttribute('aria-valuetext', time + '. ' + c.words()[0]);
 }
@@ -111,7 +113,7 @@ const step = way => way < 0 ? [...CHAPTERS].reverse().find(c => c.s < s - 1.2) :
 function tick(now) {
   raf = requestAnimationFrame(tick); const dt = Math.min(.1, Math.max(0, now - then) / 1000), was = s; then = now;
   if (playing) { s = Math.min(C.END, s + dt); if (s >= C.END) play(false); }
-  spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); view.moment(C.moment(s), spin); sound.at(s, playing);
+  spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); view.moment(C.moment(s), spin); sound.at(s, playing); voice.at(s, playing);
   const x = s / C.END * 100; if (Math.abs(x - tick.x) > .005) { tick.x = x; $('.knob').style.left = $('.track').style.width = x + '%'; if (+input.value !== Math.round(s * 100)) input.value = Math.round(s * 100); }
   const q = view.cosmoState.sun, mark = $('.sunmark'), lit = q.strength > .05; if (mark.hidden === lit) mark.hidden = !lit; if (lit) { mark.style.transform = `translate(${(q.x * el.clientWidth).toFixed(1)}px,${(q.y * el.clientHeight).toFixed(1)}px)`; mark.style.opacity = Math.min(1, q.strength).toFixed(2); }
   const last = clamp((s - C.LOGO + 1.6) / 1.6, 0, 1), f = $('.finale'); if (f.hidden === last > 0) f.hidden = !(last > 0); if (last > 0) { f.style.opacity = last * last * (3 - 2 * last); f.style.setProperty('--come', clamp((s - C.LOGO + .3) / 1.3, 0, 1)); f.classList.toggle('open', last > .5); } const told_ = String(1 - last); if ($('.story').style.opacity !== told_) $('.story').style.opacity = told_;
@@ -124,7 +126,7 @@ function seek(to) { s = clamp(to, 0, C.END); wrote = 0; }
 $('.air').addEventListener('click', () => play(!playing));
 input.addEventListener('input', () => { play(false); seek(input.value / 100); });
 el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('on')) onward(); else if (b.classList.contains('worlds')) onward(); else if (b.classList.contains('mine')) close().then(() => { const tab = document.querySelector('#sets [data-set=mine]'); if (tab) tab.click(); }); else if (b.classList.contains('hear')) { sound.set(!sound.on); wrote = 0; }
+  if (b.classList.contains('run')) play(!playing); else if (b.classList.contains('shut')) close(); else if (b.classList.contains('on')) onward(); else if (b.classList.contains('worlds')) onward(); else if (b.classList.contains('mine')) close().then(() => { const tab = document.querySelector('#sets [data-set=mine]'); if (tab) tab.click(); }); else if (b.classList.contains('hear')) { sound.set(!sound.on); wrote = 0; } else if (b.classList.contains('tell')) { if (sound.on) voice.set(!voice.on); else { sound.set(true); voice.set(true); } wrote = 0; }
   else if (b.dataset.step) { const c = step(+b.dataset.step); if (c) seek(c.s + .01); } });
 // The keys belong to the film while it stands: the engine under it hears the whole window.
 for (const n of ['keydown', 'keyup']) addEventListener(n, e => {
@@ -138,13 +140,13 @@ const wait = ms => new Promise(ok => setTimeout(ok, ms)), veil = async on => { e
 async function scene() { for (let i = 0; i < 600; i++) { const x = window.GENESIS_EXPLORE, v = x && x.flight && x.flight.view; if (v && v.cosmos) return v; await wait(100); } throw new Error('no scene'); }
 async function open(at = 0, curtain = null) {
   const me = ++opening; if (!el.hidden && view) { if (curtain) curtain.drop(); seek(at); return true; } back = document.activeElement; const e = window.GenesisEpochs; if (e && e.t != null) e.set(null);
-  el.hidden = false; el.classList.add('dark'); box.classList.add('cosmos'); dispatchEvent(new Event('genesis:universe')); sound.open(curtain && curtain.sound);
+  el.hidden = false; el.classList.add('dark'); box.classList.add('cosmos'); dispatchEvent(new Event('genesis:universe')); sound.open(curtain && curtain.sound); voice.open(CHAPTERS.map(c => c.s));
   try { view = await scene(); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) view.cosmos(false); return false; } } catch (x) { if (me === opening) leave(); throw x; }
   view.roam(); s = 0; tick.x = -1; seek(at); view.moment(C.moment(s), 0);
   if (curtain && curtain.said) { while (!curtain.read) { await wait(60); if (me !== opening) return false; } curtain.hush(); await wait(calm ? 0 : 900); if (me !== opening) return false; }
   then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(at < C.END - 1 && (!calm || !!curtain)); words(true); el.classList.remove('dark'); if (curtain) curtain.lift(calm ? 0 : 500); $('.run').focus({ preventScroll: true }); return true;
 }
-function leave() { opening++; sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
+function leave() { opening++; voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
 async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) view.cosmos(false); await wait(120); if (me === opening) leave(); }
 // To the Earth of the common scene: the last picture of the film stays over it until the scene stands, and fades.
 async function onward() {

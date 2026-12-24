@@ -30,5 +30,10 @@ const first = (/textContent=T\('(Это рассказ[^']*)'/.exec(read('exampl
 const words = new Set([...page.matchAll(/\bT\('([^']*[а-яё][^']*)'/gi)].map(m => m[1]).concat('Большой взрыв', first)); if (words.size < 90) fail.push('the words of universe.js were not found');
 for (const l of ['en', 'es', 'pt', 'fr', 'de', 'zh', 'ja']) { const dict = {}; Function('GENESIS_LANG', read(`examples/atlas/lang/${l}.js`))(d => Object.assign(dict, d));
   for (const w of words) { if (!dict[w]) fail.push(`${l}: no word for «${w}»`); else if (/\{n\}/.test(w) && !/\{[nwe]\}/.test(dict[w])) fail.push(`${l}: no number in «${dict[w]}»`); } }
+// The teller: a line for each chapter in every language, and none runs into the next one.
+{ const { cue, told } = require('../examples/site/universe-voice.js'), at = told(years.map(([y]) => y ? C.second(y) : 0)), index = JSON.parse(read('examples/site/universe-voice/index.json'));
+  for (const l of ['ru', 'en', 'es', 'pt', 'fr', 'de', 'zh', 'ja']) { const said = JSON.parse(read(`tools/site/voice/${l}.json`)), long = index[l] || []; if (said.length !== at.length || long.length !== at.length) fail.push(`${l}: ${said.length} lines, ${long.length} recordings for ${at.length} chapters`);
+    for (const k of [0, 1]) if (!fs.existsSync(path.join(root, `examples/site/universe-voice/${l}/t${k}.mp3`))) fail.push(`${l}: no recording of title ${k}`);
+    long.forEach((d, i) => { const room = (i + 1 < at.length ? cue(at, i + 1) : C.END + 1.5) - cue(at, i); if (!(d > .5 && d <= room)) fail.push(`${l}: line ${i} lasts ${d} s, there is room for ${room.toFixed(1)}`); if (!fs.existsSync(path.join(root, `examples/site/universe-voice/${l}/${String(i).padStart(2, '0')}.mp3`))) fail.push(`${l}: no recording of line ${i}`); }); } }
 if (fail.length) { console.error(fail.slice(0, 20).join('\n')); process.exit(1); }
 console.log(`${years.length} chapters, ${words.size} words, ${C.END} seconds`);

@@ -3,6 +3,7 @@
 //
 //   GenesisUniverseSound.open(context)       while the film stands; the context was made by the press that opened it (explore.js)
 //   GenesisUniverseSound.at(second, plays)   every frame: layers follow the second, blows are heard when the film runs over them
+//   GenesisUniverseSound.under(yes)          the teller speaks (universe-voice.js): everything here steps back until the line is over
 //   GenesisUniverseSound.set(on)             the button of the film, remembered; the volume is that of the site (sound.js)
 //
 // The first half is sums without a browser; tests/cosmos.js checks that every curve stays within bounds.
@@ -28,7 +29,7 @@ const bells = s => .9 * span(P + 44, P + 47, P + 62, P + 78, s) + .35 * span(P +
 if (typeof module !== 'undefined') { module.exports = { layers, chord, BLOWS, bells, stones, CHORDS }; return; }
 
 // ---- the page ------------------------------------------------------------------------------------------------------
-let on = true, open = false, ctx = null, out = null, hall = null, parts = null, was = -1, moved = 0, ran = false, tuned = null, turned = -1e9, bank = 6, toll = 0, knock = 0, site = false; try { on = localStorage.getItem('genesis-film-sound') !== 'off'; } catch (e) {}
+let under = false, ended = false, on = true, open = false, ctx = null, out = null, hall = null, parts = null, was = -1, moved = 0, ran = false, tuned = null, turned = -1e9, bank = 6, toll = 0, knock = 0, site = false; try { on = localStorage.getItem('genesis-film-sound') !== 'off'; } catch (e) {}
 const volume = () => { try { return clamp(+(localStorage.getItem('genesis-volume') ?? .7), 0, 1); } catch (e) { return .7; } }, now = () => ctx.currentTime, to = (p, v, t = .15) => p.setTargetAtTime(v, now(), t);
 const noise = (seconds, brown) => { const b = ctx.createBuffer(1, seconds * ctx.sampleRate, ctx.sampleRate), x = b.getChannelData(0); let q = 0; for (let i = 0; i < x.length; i++) { const w = Math.random() * 2 - 1; q = (q + .02 * w) / 1.02; x[i] = brown ? q * 3.5 : w; } const f = Math.min(x.length >> 2, ctx.sampleRate); for (let i = 0; i < f; i++) { const k = i / f; x[i] = x[i] * Math.sqrt(k) + x[x.length - f + i] * Math.sqrt(1 - k); } return { b, end: (x.length - f) / ctx.sampleRate }; };
 const gain = (v, next) => { const g = ctx.createGain(); g.gain.value = v; g.connect(next); return g; }, filter = (type, f, q, next) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = q; n.connect(next); return n; };
@@ -58,19 +59,21 @@ function bell(note, k) { const t = now() + .02, f = hz(note); for (const [m, a, 
 function thud(k) { const t = now() + .01, n = ctx.createBufferSource(), w = filter('lowpass', 90 + 160 * Math.random() ** 2, .5, gain(2.2, out)), g = ctx.createGain(); n.buffer = parts.white.b; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(k * (.10 + .22 * Math.random()), t + .02); g.gain.exponentialRampToValueAtTime(.0005, t + .55); n.connect(g).connect(w); w.connect(gain(.6, hall)); n.start(t, Math.random() * 4); n.stop(t + .6); }
 function at(s, plays) {
   if (!ctx || !open) return; const l = layers(s), t = performance.now(), dt = Math.min(.1, (t - moved) / 1000), step = s - was; moved = t; if (ctx.state === 'suspended' && on && !document.hidden) ctx.resume().catch(() => {});
-  if (plays !== ran) { ran = plays; level(); } for (const k in parts.L) to(parts.L[k].gain, l[k] * { star: .55, rise: .5, roar: .75, glow: .6, pad: .42, wind: .5, fire: .5, sea: .6 }[k], k === 'rise' ? .03 : .12);
+  if (plays !== ran || s >= LAST !== ended) { ran = plays; ended = s >= LAST; level(); } for (const k in parts.L) to(parts.L[k].gain, l[k] * { star: .55, rise: .5, roar: .75, glow: .6, pad: .42, wind: .5, fire: .5, sea: .6 }[k], k === 'rise' ? .03 : .12);
   parts.low.frequency.setTargetAtTime(160 + 1100 * Math.max(Math.exp(-Math.max(0, s - F) / 2.5), s > SUN + C.HIT ? .4 * Math.exp((SUN + C.HIT - s) / 3) : 0, s > SUN + C.STRIKE ? .6 * Math.exp((SUN + C.STRIKE - s) / 3) : 0), now(), .1);
   // A new chord comes in on voices that were silent, the old one fades: no note is drawn to another.
   const c = chord(s); if (c !== tuned && t - turned > 1600) { tuned = c; turned = t; bank = 6 - bank; parts.voices.forEach((v, i) => { const n = i >= bank && i < bank + 6 && c[i - bank]; if (n) for (const o of v.o) o.frequency.setValueAtTime(hz(n), now()); to(v.v.gain, n ? .30 / Math.sqrt(c.length) : 0, n ? .55 : .30); }); }
   if (plays && on && step > 0 && step < .5) { for (const [q, k, n] of BLOWS) if (was < q && s >= q) boom(k, n); toll += dt * 1.1 * bells(s); if (toll > 1) { toll = -Math.random() * .8; const n = c[1 + Math.floor(Math.random() * (c.length - 1))]; bell(n + 12 * (n < 50 ? 2 : 1), .5 + .5 * Math.random()); } knock += dt * 6 * stones(s); if (knock > 1) { knock = -Math.random(); thud(stones(s)); } }
   was = s;
 }
-function level() { if (out) to(out.gain, open && on && ran ? volume() ** 2 * 1.3 : 0, ran ? .25 : .35); }
+// From the names at the end of the film the music dies away over some seconds, but not under words of the teller; a pause before them stops it at once.
+const LAST = (C.LOGO ?? C.END) - .01;
+function level() { if (out) to(out.gain, open && on && (ended ? under : ran) ? volume() ** 2 * 1.3 * (under ? .38 : 1) : 0, !open || !on ? .35 : ended && !under ? 1.7 : ran ? .25 : .35); }
 const wake = () => { if (ctx && open && on) ctx.resume().catch(() => {}); };
-window.GenesisUniverseSound = { at, get on() { return on; }, set(x) { on = !!x; try { localStorage.setItem('genesis-film-sound', on ? 'on' : 'off'); } catch (e) {} wake(); level(); },
+window.GenesisUniverseSound = { at, get on() { return on; }, get ctx() { return open ? ctx : null; }, get volume() { return volume(); }, under(x) { if (under !== !!x) { under = !!x; level(); } }, set(x) { on = !!x; try { localStorage.setItem('genesis-film-sound', on ? 'on' : 'off'); } catch (e) {} wake(); level(); },
   open(context) {
     const S = window.GenesisSound && GenesisSound.site; site = !!(S && S.on); if (site) S.on = false;      // the sound of the scene under the film rests
-    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = context || ctx || window.GENESIS_FILM_AUDIO || (window.GENESIS_FILM_AUDIO = new A()); if (!parts) build(); open = true; ran = false; was = -1; tuned = null; wake(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, true); },
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ctx = context || ctx || window.GENESIS_FILM_AUDIO || (window.GENESIS_FILM_AUDIO = new A()); if (!parts) build(); open = true; ran = ended = false; was = -1; tuned = null; wake(); for (const e of ['pointerdown', 'keydown']) addEventListener(e, wake, true); },
   close() { if (!open) return; open = false; level(); for (const e of ['pointerdown', 'keydown']) removeEventListener(e, wake, true); const c = ctx; setTimeout(() => { if (!open && c) c.suspend().catch(() => {}); }, 1500); const S = window.GenesisSound && GenesisSound.site; if (site && S) S.on = true; site = false; } };
 document.addEventListener('visibilitychange', () => { if (ctx && open) document.hidden ? ctx.suspend().catch(() => {}) : wake(); });
 })();
