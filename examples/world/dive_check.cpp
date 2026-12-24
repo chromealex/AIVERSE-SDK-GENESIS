@@ -11,6 +11,8 @@ int main() {
     for (double b:{-4650.,-4693.,-4688.}) {        // coarse, finer, finest
         bed=b; d.step(.016,R,ground); need(d.height()>=b+Dive::kClear && d.height()<b+3,"the swimmer at the bed stays at the bed");
     }
+    // The last, finest tiles differ by a metre: over them it goes without a knock.
+    bed=-90; d.start(0,{0,0,1},-87,0,0,true,bed); d.step(.016,R,ground); { double last=d.height(), most=0; for (double b:{-90.8,-90.1,-90.6}) { bed=b; for (int i=0;i<150;++i) { d.step(.016,R,ground); most=std::max(most,std::fabs(d.height()-last)); last=d.height(); } } need(most<.06,"a finer tile under a swimmer is no knock"); need(std::fabs(d.height()-(bed+3))<.05,"and he keeps his way over the bed"); }
     d.start(0,{0,0,1},-100,0,0); bed=-4300; d.step(.016,R,ground); bed=-4600; d.step(.016,R,ground);
     need(std::fabs(d.height()+100)<1e-6,"who swims far over the bed keeps the depth");
     d.start(0,{0,0,1},-3,0,0); bed=-5; d.step(.016,R,ground); bed=2; d.step(.016,R,ground);
