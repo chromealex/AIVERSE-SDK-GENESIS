@@ -209,7 +209,7 @@ private:
             return;
         }
         std::size_t at=0; const std::size_t far=models_.size()*kLevels, whole=far+models_.size(); bool cuts=false;      // up to far: tufts drawn whole, up to whole: those at the feet, that turn into single blades
-        for (std::size_t i=0;i<whole;++i) { const auto n=lists_[i].size(); const int rough=i<far ? int(i%kLevels) : 0; if (n && (!cast || rough<3)) { const Model& m=models_[i<far ? i/kLevels : i-far]; if (const bool cut=i>=far || m.kind==4;!cast && cut!=cuts) { dev.setPipeline(cut ? pipe_ : wholePipe_); cuts=cut; } const int l=cast ? rough ? 3 : 1 : m.kind==4 && rough ? std::max(rough,3) : rough;      // a fern is all its leaflets or whole fronds with a comb
+        for (std::size_t i=0;i<whole;++i) { const auto n=lists_[i].size(); const int rough=i<far ? int(i%kLevels) : 0; if (n && (!cast || rough<3)) { const Model& m=models_[i<far ? i/kLevels : i-far]; if (const bool cut=i>=far || m.kind==4;!cast && cut!=cuts) { dev.setPipeline(cut ? pipe_ : wholePipe_); cuts=cut; } const int l=cast ? rough ? 3 : 1 : m.kind==4 && rough ? 3 : rough;      // a fern is all its leaflets or whole fronds with a comb
                 u.misc[0]=float(at); u.misc[3]=m.top; dev.setUniforms(0,&u,sizeof u); dev.drawIndexed(m.count[l],m.first[l],0,std::uint32_t(n)); } at+=n; }
         if (cast) return;
         bool set=false;
