@@ -156,6 +156,8 @@ label.crafts span{position:absolute;left:26px;top:0;width:118px;padding:8px 0;tr
 @media(min-width:821px) and (min-height:501px){.explore .g-in.far{bottom:auto;top:190px}}
 /* The instruments and the time of day speak of the surface: inside, the panel has its own numbers */
 .explore.within :is(.thermo,.mano,.daytime,.spots,.epochs,.spot){visibility:hidden}
+/* The same in the rooms of the Death Star and under the glacier of Mann, where the buttons of the places stay */
+.explore.enclosed :is(.thermo,.mano,.daytime){visibility:hidden}
 @media(max-width:1100px) and (min-width:821px) and (min-height:501px){.explore .g-in{right:calc(var(--edge) + 330px);bottom:20px}}
 .gauge.known small{display:block!important}.gauge.known canvas{display:none}
 @media(max-height:830px) and (min-width:821px) and (min-height:501px){.gauge.known small{font-size:12px;line-height:1.25;margin-top:1px}}

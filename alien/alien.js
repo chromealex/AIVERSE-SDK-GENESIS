@@ -36,7 +36,7 @@ const LIFE = {
     ['quartz.halo', 'Кольцекрыл', 2.2, 'Крыло без концов: замкнутое кольцо, серебряное сверху.']] },
   'life-moros': { name: 'Морось', line: 'Спутник газового гиганта, весь в тёплых мокрых джунглях', beasts: [
     ['gen:life-moros:0', 'Шелохи', 2.2, 'Лесной народ. Верхними руками лазают, нижними работают, а по длинной шерсти стекает дождь.'],
-    ['gen:life-moros:1', 'Башенник', 5.2, 'Самый крупный зверь там, где больше всего корма.']] },
+    ['gen:life-moros:1', 'Тяжелоступ', 4.9, 'Тяжесть здесь мала, а еды много, поэтому он вырос таким большим.']] },
   'life-krona': { name: 'Крона', line: 'Половина земной тяжести: деревья-великаны и посёлки в их кронах', beasts: [
     ['gen:life-krona:0', 'Верховники', 2.3, 'Лесной народ. Верхними руками лазают, нижними работают, а по длинной шерсти стекает дождь.'],
     ['gen:life-krona:1', 'Дом-дерево', 55, 'Дерево-великан: в кроне настилы, плетёные хижины и лестницы лесного народа. Тяжесть мала, поэтому ствол вырос таким высоким.']] } };
@@ -79,11 +79,13 @@ window.GenesisAlien = async o => {
   /// Who lives on a world: the three of LIFE, then those the scene itself makes from the numbers of the planet (`made` in its list).
   /// Those LIFE already names are not said twice.
   const folk = w => [...(LIFE[w.id] ? LIFE[w.id].beasts : []), ...(at && at.world === w && at.view.fauna ? at.view.fauna.kinds.filter(k => k.made).map(k => { if (k.at) homes[k.file] = k.at.map(place); return [k.file, k.name, Math.max(k.tall, k.length), k.line]; }).filter(k => !(LIFE[w.id] && LIFE[w.id].beasts.some(b => b[0] === k[0]))) : [])];
-  let at = null, run = 0, chosen = null; const spots = () => at && at.spots.querySelector('div:not(.clock)');
+  let at = null, run = 0, chosen = null, open = false; const spots = () => at && at.spots.querySelector('div:not(.clock)');
+  /// The row over the picture names the creatures of LIFE; a dozen and a half more would hide the planet, so they wait behind one button and stand in the panel.
   function buttons() {
     if (!at || !at.world.living) return; let row = spots(); if (!row) { row = document.createElement('div'); at.spots.prepend(row); }
-    for (const b of row.querySelectorAll('[data-beast]')) b.remove();      // the places of the ground (wonders() of explore.js) stand in the same row, behind them
-    row.insertAdjacentHTML('afterbegin', folk(at.world).map(([f, n]) => `<button type="button" data-beast="${f}" aria-pressed="${f === chosen}">${esc(T(n))}</button>`).join('')); at.spots.hidden = false;
+    const all = folk(at.world), own = LIFE[at.world.id].beasts.length, list = all.filter((b, i) => open || i < own);
+    for (const b of row.querySelectorAll('[data-beast], [data-more]')) b.remove();      // the places of the ground (wonders() of explore.js) stand in the same row, behind them
+    row.insertAdjacentHTML('afterbegin', list.map(([f, n]) => `<button type="button" data-beast="${f}" aria-pressed="${f === chosen}">${esc(T(n))}</button>`).join('') + (all.length > own ? `<button type="button" data-more aria-expanded="${open}">${esc(open ? T('Свернуть') : T('Ещё {n}', { n: all.length - own }))}</button>` : '')); at.spots.hidden = false;
   }
   // Where each of them stands is known ahead (places.json), so the camera leaves at once; the scene then says where the herd is now, and only if that is
   // elsewhere the flight is led there. Pressed again beside one of them, it goes on to the next place.
@@ -98,7 +100,8 @@ window.GenesisAlien = async o => {
   }
   async function visit(file, there) {
     mark(file); const mine = at, me = ++run, d = mine && mine.world.living && folk(mine.world).find(b => b[0] === file); if (!d) { late = file; return false; }      // asked for on the way there: it waits for the landing
-    const view = mine.view, p = mine.spots.querySelector('p'), s = view.state(), list = homes[file] || []; if (p) p.textContent = T(d[3]);
+    const view = mine.view, p = mine.spots.querySelector('p'), s = view.state(), list = homes[file] && homes[file].length ? homes[file] : folk(mine.world).flatMap(b => homes[b[0]] || []);      // nobody has written down where: down to the ground where others live, and the search leads on from there
+    if (p) p.textContent = T(d[3]);
     const to = there || (last && last.file === file && last.mine === mine ? list[(list.indexOf(last.to) + 1) % list.length] : list.reduce((a, q) => !a || apart(s, q) < apart(s, a) ? q : a, null));
     if (to) { last = { file, mine, to }; lead(mine, d, to); } if (!view.fauna) return !!to;
     const sun = s.sun, here = await view.fauna.find(file, to || (sun && mine.world.locked ? { lat: sun.lat + 4, lon: sun.lon - 42 } : null)).catch(() => null);
@@ -106,8 +109,8 @@ window.GenesisAlien = async o => {
     if (!to || apart(to, here) * mine.world.radiusKm * 1000 > 60) lead(mine, d, here); return true;
   }
   addEventListener('genesis:land', e => { at = e.detail; buttons(); const f = o.wanted && o.wanted() || late; late = null; if (at.world.living) later(at.world); if (f && at.world.living && at.world.living.includes(f)) visit(f); });
-  addEventListener('genesis:leave', () => { at = null; run++; last = chosen = null; });
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) { if (e.target.closest && e.target.closest('#spots [data-i]')) mark(null); return; } if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
+  addEventListener('genesis:leave', () => { at = null; run++; last = chosen = null; open = false; });
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-more]')) { open = !open; buttons(); return; } const b = e.target.closest && e.target.closest('[data-beast]'); if (!b) { if (e.target.closest && e.target.closest('#spots [data-i]')) mark(null); return; } if (b.closest('.alien')) o.dive(b.dataset.beast); else visit(b.dataset.beast); });
   if (T.onchange) T.onchange(() => { buttons(); if (at && at.world.living) later(at.world); });
 
   // ---- beside the planet: portraits of those who live there, drawn from the very models of the scene by the engine of the cards (docs/stage.md)
@@ -132,17 +135,19 @@ window.GenesisAlien = async o => {
   function later(w) {
     clearTimeout(wait); if (eye) eye.disconnect(); eye = null; if (folk(w).every(b => faces[b[0]])) return;
     wait = setTimeout(() => { const box = document.querySelector('.dwellers'); if (!box || !at || at.world !== w) return;
-      eye = new IntersectionObserver(e => { if (!e[e.length - 1].isIntersecting) return; eye.disconnect(); (window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 2500 }) : setTimeout)(() => shoot(w)); }); eye.observe(box); }, 1200);
+      eye = new IntersectionObserver(e => { if (!e[e.length - 1].isIntersecting) return; eye.disconnect(); (window.requestIdleCallback ? f => requestIdleCallback(f, { timeout: 2500 }) : setTimeout)(() => shoot(w)); }); eye.observe(box); if (!box.onscroll) box.onscroll = () => at && later(at.world); }, 1200);
   }
-  /// The engine of the cards lives for three pictures and is given back.
+  /// Only the cards of the strip that are in sight, and the next one: the rest are drawn when somebody turns to them.
+  const shown = f => { const e = document.querySelector(`.dwellers [data-face="${f}"]`), box = e && e.closest('.dwellers'); if (!box) return false; const a = e.getBoundingClientRect(), b = box.getBoundingClientRect(); return a.right > b.left && a.left < b.right + a.width; };
+  /// The engine of the cards lives for these few pictures and is given back.
   async function shoot(w) {
-    const list = folk(w).map(b => b[0]).filter(f => !faces[f]); if (!list.length || drawing) return;
+    const list = folk(w).map(b => b[0]).filter(f => !faces[f] && shown(f)); if (!list.length || drawing) return;
     drawing = true; const canvas = document.createElement('canvas'); canvas.width = canvas.height = 320; let p = null;
     try {
       p = await (await engine()).portraits(canvas);
       for (const f of list) { if (!at || at.world !== w) break; const url = URL.createObjectURL(await whole(f)); try { face(f, await p.shoot(url)); } finally { URL.revokeObjectURL(url); } await new Promise(r => setTimeout(r, 60)); }
     } catch (e) { console.warn(e); for (const f of list) if (!faces[f]) if (LIFE[w.id].beasts.some(b => b[0] === f)) face(f, shot(f)); }      // no engine: a frame of the scene, taken before
-    const gl = canvas.getContext('webgl2'); if (gl && !gl.isContextLost()) (gl.getExtension('WEBGL_lose_context') || { loseContext() {} }).loseContext(); drawing = false; if (at && at.world !== w && at.world.living) later(at.world);
+    const gl = canvas.getContext('webgl2'); if (gl && !gl.isContextLost()) (gl.getExtension('WEBGL_lose_context') || { loseContext() {} }).loseContext(); drawing = false; if (at && at.world.living && (at.world !== w || folk(w).some(b => !faces[b[0]] && shown(b[0]) && !list.includes(b[0])))) later(at.world);
   }
   /// Marks on the ball, apart from one another: from any side somebody is in sight.
   const pins = w => (LIFE[w.id] ? LIFE[w.id].beasts : []).flatMap(([f, n], i) => (homes[f] || []).filter((q, k, all) => all.length < 6 ? k === i : k >> 1 === i).map(q => ({ ...q, title: n, beast: f })));

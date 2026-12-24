@@ -1,5 +1,5 @@
-2b2b753dd08484cdcc16f51ffa3e41e1b7f457dd
+c407feb22e64b0ba0c71d71fce56be903c760f25
 engine b97916d2e9f093661e36513cbc83111b4c2f52f7
-Branch claude/project-thread-1tdkth (main be5f6115 + the edge of giants in Giant.h; not in main yet, full CTest to come). own-system/model.tgz is of the same commit.
-New since 86b245c0: Death Star with interiors, Mann (lighter glacier), Miller, Arrakis, made animals, multiple stars, Moros and Krona, phone programs.
-Tests: scene and site tests 118/118 on this commit; shaders 281 ok.
+= main. own-system/model.tgz was built from 9e4f5e3e, its sources are the same here.
+New since 9e4f5e3e: a craft has no root in the list of bodies (the scene stood still at the ISS and Hubble), many new kinds of invented animals.
+Tests: scene and site tests 123/123 on this commit (planet_rock alone, after a timeout on a busy machine); full CTest 370/370 on 95363039, src/ is the same.
