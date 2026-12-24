@@ -25,12 +25,12 @@ public:
     const std::string& error() const { return error_.empty() ? room_.error() : error_; }
     /// To the Sun, axes of the place: it stands low over the valley, and the place is where it does (World::glacierAt).
     static Vec sun() { return planet::normalize(Vec{-.62,.30,.725}); }
-    /// covers: how much of the picture; the planet goes and comes back behind the mist while it does.
+    /// covers: how much of the picture; the planet turns into it, a light mist between them, and comes back.
     void prepare(const rime::Way& w, const Frame& f, double covers=1) {
         Frame g=f; const auto t=w.axes(); g.turn[0]={1,0,0}; g.turn[1]={0,1,0}; g.turn[2]={0,0,1};
         Lens l=Lens::of(g); l.x=t.right; l.y=t.up; l.z=t.back; Block& u=u_; const auto pack=[](Vec v, double k) { return float4{float(v.x),float(v.y),float(v.z),float(k)}; };
         u.x=pack(l.x,0); u.y=pack(l.y,0); u.z=pack(l.z,0); std::copy(l.wide,l.wide+4,&u.lens.x); Vec e=w.eye(); wet_=deep_ && e.y<kTable; if (!wet_) e.y=std::max(e.y,kTable+.4); u.eye=pack(e,w.lamp());      // until the brine is built one stays above it
-        u.plan={float(w.on() ? w.mist() : std::max(w.mist(),1-covers)),float(std::clamp(covers,0.,1.)),0,float(std::fmod(f.seconds*60,64))};
+        u.plan={float(w.on() ? w.mist() : std::max(w.mist(),.6*(1-covers))),float(std::clamp(covers,0.,1.)),0,float(std::fmod(f.seconds*60,64))};
         u.sun=pack(sun(),e.y>-60 ? 0 : field_.hole({float(e.x),float(e.y),float(e.z)})); u.size={float(2*l.wide[1]/f.height),float(std::fmod(f.seconds*60,64)),float(std::fmod(f.seconds,3600)),1.06f};
     }
     void draw(gfx::Device& dev) { if (u_.plan.y<=0) return; (wet_ ? brine_ : room_).use(dev); dev.setTexture(0,numbers_); dev.setUniforms(0,&u_,sizeof u_); dev.draw(3); }
