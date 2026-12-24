@@ -12,8 +12,8 @@ jobs:
         include:
           - { name: chrome-titanic, browser: chrome, tour: 'dive:titanic' }
           - { name: edge-titanic, browser: msedge, tour: 'dive:titanic' }
-          - { name: chrome-worlds, browser: chrome, tour: 'earth@300 film-yavin-4 film-edmunds film-pandora io enceladus' }
-          - { name: edge-worlds, browser: msedge, tour: 'earth@4000 mars@200 enceladus film-tatooine saturn' }
+          - { name: chrome-moons, browser: chrome, tour: 'io enceladus mars@200 saturn' }
+          - { name: edge-moons, browser: msedge, tour: 'io enceladus film-yavin-4 wait@300' }
     steps:
       - uses: actions/checkout@v4
         with: { path: tools, sparse-checkout: tools/bench }
@@ -25,6 +25,6 @@ jobs:
         env: { TOUR: "${{ matrix.tour }}" }
         run: |
           Copy-Item tools/tools/bench/tmp/world.js site/world/world.js -Force
-          Start-Process python -ArgumentList '-m','http.server','8010','-d','site' -WindowStyle Hidden
+          Start-Process python -ArgumentList 'tools/tools/bench/windows_serve.py','site','8010' -WindowStyle Hidden
           Start-Sleep 4
           node tools/tools/bench/windows_start.mjs http://localhost:8010/ ${{ matrix.browser }} 45 out
