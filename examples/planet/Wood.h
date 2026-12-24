@@ -112,7 +112,15 @@ inline double soft(Vec p, int seed) {
 inline double Wood::share(const WoodKind& k, const Climate& c) const {
     const double few=wood::smooth(.50,.25,c.trees);
     const double leaf=c.broad<0 ? 1 : (k.model==std::string_view("spruce") || k.model==std::string_view("pine") ? 1-c.broad : k.bush ? 1 : 6*c.broad);
-    return k.share*leaf*wood::smooth(k.from,k.full,c.warmC)*(1-wood::smooth(k.fade,k.to,c.warmC))*(k.open>0 ? few : k.open<0 ? 1-few : k.mild ? 1-few*wood::smooth(18,22,c.warmC) : 1);
+    const double rule=c.broad>=0 ? wood::smooth(.2,.1,c.broad) : 0, hardy=k.model==std::string_view("spruce") ? 9*rule : 0, rare=k.model==std::string_view("pine") ? 1-.65*rule : 1;       // where conifers rule, firs of this shape stand in the mild valleys too and hold most of the ground
+    return k.share*rare*leaf*wood::smooth(k.from,k.full,c.warmC)*(1-wood::smooth(k.fade,k.to,c.warmC-hardy))*(k.open>0 ? few : k.open<0 ? 1-few : k.mild ? 1-few*wood::smooth(18,22,c.warmC) : 1);
+}
+
+/// The one broad exception to the Earth's woods by warmth alone: from the Rocky Mountains to the Pacific, 38 to 61 degrees north, conifers hold
+/// mild lowlands that elsewhere belong to broad trees (dry summers, wet mild winters). As Climate::broad: about .02 inside, below 0 elsewhere.
+inline double coniferCoast(Vec d) {
+    const double lat=latitude(d), lon=longitude(d), in=wood::smooth(37,40,lat)*wood::smooth(62,60,lat)*wood::smooth(-142,-137,lon)*wood::smooth(-104,-109,lon);
+    return in>0 ? wood::mix(.14,.02,in) : -1;
 }
 
 /// Tree::age of a plant that has a storey (WoodKind): grown 0..1 below the trees, 2 lower on the floor. Forest.h reads it back: storeyOf(), and grown is what is left.
@@ -138,11 +146,19 @@ struct Grove {
 inline int woodLevel(double radius, const Wood& w) {
     return std::clamp(int(std::lround(std::log2(radius*kPi/2/(w.crownM*20)))),2,24);
 }
+/// Farther than single trees are drawn, tiles of these two levels hold stands: a stand is one card for a piece of the wood, some 6 or 12 crowns wide.
+inline constexpr int kStandNear=3, kStandFar=4;             // levels above woodLevel()
+inline constexpr double kStandGap=4;                        // crowns between the stands of the nearer level, twice as many on the farther
+inline bool standLevel(int level, int wood) { return level==wood-kStandNear || level==wood-kStandFar; }
+inline bool needled(std::string_view model) { return model=="spruce" || model=="pine"; }
+/// Half of the trees stay to stand for all of them far away.
+inline bool woodStays(float a) { const float k=a*331.7f; return k-std::floor(k)<.5f; }
+
+/// Glades (Wood::glade) with a ragged edge: 0 in the open, 1 among the trees.
+namespace wood { inline double gladed(const Wood& w, Vec d, double R) { const double far=faunaFar(d,R)/w.glade; return far<1.3 ? smooth(.75,1.25,far+.5*(soft(d*(R/9),w.seed+640)-.5)) : 1; } }
 /// What covers the floor of a wood has tiles of its own, about fifty metres wide: it is asked for near the eye alone. Always below the tiles of trees.
 inline int floorLevel(double radius, const Wood& w) { return std::clamp(std::max(int(std::lround(std::log2(radius*kPi/2/48))),woodLevel(radius,w)+1),3,26); }
 inline constexpr double kFloorGap=1.05;            // metres between places there
-/// Half of the trees stay to stand for all of them far away.
-inline bool woodStays(float a) { const float k=a*331.7f; return k-std::floor(k)<.5f; }
 
 /// The trees whose places lie on a tile. `close`: with undergrowth, the thinned half and exact feet; else what is seen from afar. A tile of
 /// floorLevel() holds the plants of the floor and nothing else.
@@ -167,22 +183,24 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
     struct Stand { Place p; Vec d; double keep, h; }; std::vector<Stand> stand;
     const bool floor=close && tile.level>=floorLevel(R,w); const bool storeys=std::any_of(w.kinds.begin(),w.kinds.end(),[](const WoodKind& k) { return k.storey>0; });
     if (floor && std::none_of(w.kinds.begin(),w.kinds.end(),[](const WoodKind& k) { return k.storey>1; })) return out;
-    for (int round=floor ? 2 : 0;round<(floor ? 3 : close ? 2 : 1);++round) {                      // the second: what grows between the grown trees; the third: what covers the floor
-        const double gap=round>1 ? kFloorGap : round && storeys ? std::clamp(w.crownM*.30,3.2,6.5) : w.crownM*(round ? .40 : .98);
-        const std::int64_t cells=std::max<std::int64_t>(1,std::llround(R*kPi/2/gap));
-        const double lo=std::ldexp(double(cells),-tile.level);
-        const auto place=[&](std::int64_t i, std::int64_t j) {
-            const std::uint32_t h=hash(w.seed+211+round*40+tile.face,int(i),int(j),0), g=hash(w.seed+7919+round,int(h),int(i),int(j));
+    // The grown trees; what grows between them; what covers the floor, on tiles of its own; and more trees: conifers and those of the hot wet woods stand closer than others.
+    for (const int round:floor ? std::vector<int>{2} : close ? std::vector<int>{0,1,3} : std::vector<int>{0}) {
+        const auto scale=[&](double gap) { return std::ldexp(double(std::max<std::int64_t>(1,std::llround(R*kPi/2/gap))),-tile.level); };      // cells of a lattice across the tile
+        const double gap=round==2 ? kFloorGap : round==1 && storeys ? std::clamp(w.crownM*.30,3.2,6.5) : w.crownM*(round==1 ? .40 : round==3 ? .55 : .98);
+        const double lo=scale(gap), first=scale(w.crownM*.98);
+        const auto lattice=[&](int k, double lo, std::int64_t i, std::int64_t j) {
+            const std::uint32_t h=hash(w.seed+211+k*40+tile.face,int(i),int(j),0), g=hash(w.seed+7919+k,int(h),int(i),int(j));
             return Place{(double(i)+double(h&65535)/65536)/lo-tile.x,(double(j)+double(h>>16)/65536)/lo-tile.y,float(g>>8)/16777216.f,g};
         };
+        const auto place=[&](std::int64_t i, std::int64_t j) { return lattice(round,lo,i,j); };
         stand.clear();
         for (auto j=std::int64_t(std::floor(tile.y*lo));double(j)<(tile.y+1)*lo;++j) for (auto i=std::int64_t(std::floor(tile.x*lo));double(i)<(tile.x+1)*lo;++i) {
             const Place p=place(i,j);
-            if (p.u<0 || p.u>=1 || p.v<0 || p.v>=1 || (!close && !woodStays(p.a))) continue;
+            if (p.u<0 || p.u>=1 || p.v<0 || p.v>=1 || (!close && !woodStays(p.a)) || (round==3 && woodStays(p.a))) continue;      // the third goes with the half that leaves
             double keep=at(p.u,p.v,[&](std::size_t k) { return cover[k].trees; })/255;
             if (meadow) keep=std::max(keep,at(p.u,p.v,[&](std::size_t k) { return cover[k].grass; })/255);
-            else if (w.glade>0 && keep>0) { const Vec d=tile.at(p.u,p.v); const double far=faunaFar(d,R)/w.glade; if (far<1.3) keep*=smooth(.75,1.25,far+.5*(soft(d*(R/9),w.seed+640)-.5)); }      // with a ragged edge
-            if (round>1) {      // carpets of it and bare earth between them; it asks for a wood, not for how dense that is, and thins out where the wood ends
+            else if (w.glade>0 && keep>0) keep*=gladed(w,tile.at(p.u,p.v),R);
+            if (round==2) {      // carpets of it and bare earth between them; it asks for a wood, not for how dense that is, and thins out where the wood ends
                 const Vec q=tile.at(p.u,p.v)*R; const double thick=smooth(.28,.60,.7*soft(q*(1/9.0),w.seed+5400)+.3*soft(q*(1/2.6),w.seed+5401)); keep=smooth(.02,.45,keep)*(w.lush+(1-w.lush)*thick);
             }
             if (double(p.a)>=keep) continue;
@@ -191,10 +209,14 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
                 if (p.a>=keep*(storeys ? .30+.70*thick : .12+.88*thick)) continue;
             }
             bool room=true;                                                 // two trunks never share a root; the older number stands
-            const double least=.22/lo;
+            const double least=(round==3 ? .38 : .22)/lo;
             for (int k=0;k<9 && room;++k) if (k!=4) {
                 const Place q=place(i+k%3-1,j+k/3-1);
                 room=q.a>p.a || (q.u-p.u)*(q.u-p.u)+(q.v-p.v)*(q.v-p.v)>least*least;
+            }
+            if (round==3) for (int k=0;k<9 && room;++k) {                   // nor with a grown tree of the first lattice
+                const Place q=lattice(0,first,std::int64_t(std::floor((tile.x+p.u)*first))+k%3-1,std::int64_t(std::floor((tile.y+p.v)*first))+k/3-1);
+                room=q.a>=keep || (q.u-p.u)*(q.u-p.u)+(q.v-p.v)*(q.v-p.v)>.05/(first*first);
             }
             if (room) stand.push_back({p,tile.at(p.u,p.v),keep,0});
         }
@@ -215,16 +237,55 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             int kind=0; double sum=0;                                       // kinds keep to patches of their own
             for (std::size_t k=0;k<shares.size();++k) {
                 const auto& q=w.kinds[k]; double s=w.share(q,here);
-                if (storeys && q.storey!=round) s*=round==1 && !q.storey && !q.bush ? .12 : 0;      // a few young trees among the shrubs
-                if (s>0) s*=q.storey ? .1+2*smooth(.40,.70,soft(tile.at(p.u,p.v)*(R/(q.storey>1 ? 5. : 14.)),w.seed+3000+int(k)*11+round*7)) : q.bush ? (round ? 3 : 1) : k ? 3*smooth(.45,.75,soft(wide*(1/17.0),w.seed+3000+int(k)*11+round*7))+.12 : 1;
+                if (storeys && q.storey!=(round==3 ? 0 : round)) s*=round==1 && !q.storey && !q.bush ? .12 : 0;      // a few young trees among the shrubs
+                if (s>0) s*=q.storey ? .1+2*smooth(.40,.70,soft(tile.at(p.u,p.v)*(R/(q.storey>1 ? 5. : 14.)),w.seed+3000+int(k)*11+round*7)) : q.bush ? (round==1 ? 3 : 1) : k ? 3*smooth(.45,.75,soft(wide*(1/17.0),w.seed+3000+int(k)*11+(round==1 ? 7 : 0)))+.12 : 1;
                 sum+=shares[k]=s;
             }
             if (sum<=0) continue;
             for (double left=own*sum;kind+1<int(shares.size()) && left>=shares[std::size_t(kind)];++kind) left-=shares[std::size_t(kind)];
             const bool bush=w.kinds[std::size_t(kind)].bush;
-            const double age=w.kinds[std::size_t(kind)].storey ? aged(w.kinds[std::size_t(kind)].storey,.15*r+.85*double(hash(w.seed+6,int(p.h),3,1)>>8)/16777216) : round ? (bush ? -.24 : -.42)+(bush ? .23 : .3)*r : std::clamp(soft(wide*(1/9.0),w.seed+7000)*1.1-.25+(r-.35)*.9+.35*smooth(.45,.1,keep),0.0,1.0);      // a tree alone has had time and light
+            if (round==3 && !needled(w.kinds[std::size_t(kind)].model) && w.kinds[std::size_t(kind)].open>=0) continue;
+            const double age=w.kinds[std::size_t(kind)].storey ? aged(w.kinds[std::size_t(kind)].storey,.15*r+.85*double(hash(w.seed+6,int(p.h),3,1)>>8)/16777216) : round==1 ? (bush ? -.24 : -.42)+(bush ? .23 : .3)*r : std::clamp(soft(wide*(1/9.0),w.seed+7000)*1.1-.25+(r-.35)*.9+.35*smooth(.45,.1,keep),0.0,1.0);      // a tree alone has had time and light
             out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),p.a,float(age),float(kind),float(keep),0});
         }
+    }
+    return out;
+}
+
+/// The stands of a tile of standLevel(), as trees: age: how the ground falls away along the two axes of flat(), packed; kind: the commonest
+/// one; keep: the density there; model: the second kind and its share, left for whoever draws; a: its number.
+/// flat(): the level axes a stand and its shader agree on.
+inline Vec flat(Vec up) { return normalize(std::fabs(up.y)<.99 ? Vec{up.z,0,-up.x} : Vec{1,0,0}); }
+inline Grove stands(const Surface& ground, const Tile& tile, const Wood& w, int wood) {
+    using namespace wood;
+    constexpr int n=40, row=n+3;
+    const double R=ground.radius(); const bool far=tile.level==wood-kStandFar;
+    std::vector<double> high(std::size_t(row*row)); std::vector<Cover> cover(high.size()); ground.fill(tile,n,high.data(),cover.data());
+    Grove out; out.middle=tile.at(.5,.5)*(R+high[std::size_t((n/2+1)*row+n/2+1)]);
+    const double gap=w.crownM*kStandGap*(far ? 2 : 1); const auto cells=std::max<std::int64_t>(1,std::llround(R*kPi/2/gap)); const double lo=std::ldexp(double(cells),-tile.level);
+    const Climate corner[4]={ground.climate(tile.at(0,0)),ground.climate(tile.at(1,0)),ground.climate(tile.at(0,1)),ground.climate(tile.at(1,1))};
+    const auto at=[&](double u, double v, auto&& get) {
+        const double x=std::clamp(u*n+1,0.,double(n+1)), y=std::clamp(v*n+1,0.,double(n+1)); const int i=int(x), j=int(y); const double fx=x-i, fy=y-j; const auto q=[&](int a, int b) { return double(get(std::size_t((j+b)*row+i+a))); };
+        return mix(mix(q(0,0),q(1,0),fx),mix(q(0,1),q(1,1),fx),fy);
+    };
+    const auto height=[&](double u, double v) { return at(u,v,[&](std::size_t k) { return high[k]; }); };
+    const double side=tile.side(R), step=std::min(gap/side,.9/n);
+    for (auto j=std::int64_t(std::floor(tile.y*lo));double(j)<(tile.y+1)*lo;++j) for (auto i=std::int64_t(std::floor(tile.x*lo));double(i)<(tile.x+1)*lo;++i) {
+        const std::uint32_t h=hash(w.seed+611+tile.face+(far ? 40 : 0),int(i),int(j),0), g=hash(w.seed+8219,int(h),int(i),int(j));
+        const double u=(double(i)+double(h&65535)/65536)/lo-tile.x, v=(double(j)+double(h>>16)/65536)/lo-tile.y; if (u<0 || u>=1 || v<0 || v>=1) continue;
+        const Vec d=tile.at(u,v), up=d; double keep=at(u,v,[&](std::size_t k) { return cover[k].trees; })/255; if (w.glade>0 && keep>0) keep*=wood::gladed(w,d,R); if (keep<.12) continue;
+         const double top=height(u,v); if (top<ground.water(d,side/n)+kAshore) continue;
+        // The fall of the ground, from differences along the tile's own axes.
+        const Vec a=tile.at(u+step,v)-tile.at(u-step,v), b=tile.at(u,v+step)-tile.at(u,v-step), x=flat(up), z=cross(up,x);
+        const double ha=(height(u+step,v)-height(u-step,v))/R, hb=(height(u,v+step)-height(u,v-step))/R, ax=dot(a,x), az=dot(a,z), bx=dot(b,x), bz=dot(b,z), det=ax*bz-az*bx;
+        const double gx=std::clamp((ha*bz-hb*az)/det,-1.45,1.45), gz=std::clamp((hb*ax-ha*bx)/det,-1.45,1.45);
+        const auto blend=[&](double Climate::* m) { return mix(mix(corner[0].*m,corner[1].*m,u),mix(corner[2].*m,corner[3].*m,u),v); };
+        const Climate here{blend(&Climate::warmC),blend(&Climate::trees),blend(&Climate::broad)}; const Vec wide=d*(R/w.crownM);
+        double best=0, next=0; int one=-1, two=-1;
+        for (std::size_t k=0;k<w.kinds.size();++k) { const auto& q=w.kinds[k]; if (q.bush || q.storey>0) continue; double s=w.share(q,here); if (s>0 && k) s*=3*smooth(.45,.75,soft(wide*(1/17.0),w.seed+3000+int(k)*11))+.12; if (s>best) { next=best; two=one; best=s; one=int(k); } else if (s>next) { next=s; two=int(k); } }
+        if (one<0) continue;
+        const Vec foot=d*(R+top)-out.middle; const float share=float(next/(best+next));
+        out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),float(g>>8)/16777216.f,float(std::lround((gx/3+.5)*4095)+4096*std::lround((gz/3+.5)*4095)),float(one),float(keep),two<0 ? 0.f : float(two)+std::min(share,.49f)});
     }
     return out;
 }
@@ -232,7 +293,8 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
 /// The trees of a tile as bytes, from a worker to whoever draws: three doubles of the middle, then every Tree. Nothing where none stand.
 inline void growWood(const Surface& ground, const Tile& tile, std::vector<std::uint8_t>& out) {
     const Wood* w=ground.wood(); if (!w) return;
-    const Grove g=plant(ground,tile,*w,tile.level>=woodLevel(ground.radius(),*w)); if (g.trees.empty()) return;
+    const int own=woodLevel(ground.radius(),*w);
+    const Grove g=standLevel(tile.level,own) ? stands(ground,tile,*w,own) : plant(ground,tile,*w,tile.level>=own); if (g.trees.empty()) return;
     const double middle[3]={g.middle.x,g.middle.y,g.middle.z};
     out.resize(sizeof middle+g.trees.size()*sizeof(Tree));
     std::memcpy(out.data(),middle,sizeof middle); std::memcpy(out.data()+sizeof middle,g.trees.data(),g.trees.size()*sizeof(Tree));

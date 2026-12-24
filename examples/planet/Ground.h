@@ -194,7 +194,7 @@ public:
         d.fill(normalize(direction));
         State<Exact> s;
         direct(s,d,500);
-        return {warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0]};
+        return {warm(s,Exact(d[0].y),s.coarse+s.fine)[0],s.trees[0],look.earth ? coniferCoast(d[0]) : -1};
     }
     /// What the maps say about a place, for whoever puts something there (Vistas.h).
     struct Site { double warmC=0, trees=0, herbs=0, sand=0, ice=0, mountain=0; };
