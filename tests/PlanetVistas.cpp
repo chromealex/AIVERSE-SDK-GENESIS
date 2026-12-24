@@ -1,5 +1,5 @@
 // Unique places of invented planets (examples/planet/Vistas.h): planet_vistas worlds.json. Every planet looked at has some, they are the same twice,
-// tiles meet across them, coming closer only adds detail, water is level, shares of the cover stay whole, and each has a point of view a camera can take.
+// tiles meet across them, coming closer only adds detail, water is level, the land round it is of its kind, shares of the cover stay whole, and each has a point of view a camera can take.
 #include "../examples/planet/Imagine.h"
 #include "../examples/planet/Vistas.h"
 #include <cstring>
@@ -58,7 +58,10 @@ int main(int argc, char** argv) {
                 check(wet>100,name+": water in the arms",wet); check(stones>wet/2,name+": stones between them",stones);
             }
             // From the whole place to a few steps before the eye, where it looks at and where it stands.
-            for (const Vec d:{v->at,all->at(*v,v->eye.x,v->eye.y)}) for (const int level:{8,10,12,14,17}) {
+            // And out in the land round it, fifty kilometres away.
+            const bool wide=id!="au-mic-d" /* no air, so no such lands */ && (v->kind==Vista::Canyon || v->kind==Vista::Loops || v->kind==Vista::Buttes || v->kind==Vista::Hoodoos || v->kind==Vista::Stripes || v->kind==Vista::Towers);
+            if (wide) { int held=0; for (int k=0;k<12;++k) held+=all->country(all->at(*v,38000*std::cos(k*kPi/6),38000*std::sin(k*kPi/6)))>.3; check(held>=6,name+": it stands in a wide land of its kind",held); }
+            for (const Vec d:{v->at,all->at(*v,v->eye.x,v->eye.y),all->at(*v,41000,29000)}) for (const int level:{8,10,12,14,17}) {
                 double a, b; const int face=faceOf(d,a,b), m=1<<level; const Tile t{face,level,std::clamp(int((a+1)*.5*m),0,m-2),std::clamp(int((b+1)*.5*m),0,m-1)};
                 const Baked one=bake(*s,t); const double step=t.side(s->radius())/n; check(one.h==bake(*twin,t).h,name+": the same tile twice",level);
                 const auto paint=bake(*all,t).c; const Baked next=bake(*s,{face,level,t.x+1,t.y}); double off=0, wall=0, sum=0      /* of the place itself: dunes over it bring their own sand */, tilted=0;

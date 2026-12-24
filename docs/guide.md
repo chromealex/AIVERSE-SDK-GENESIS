@@ -20,17 +20,21 @@ animals into animated bodies and lets them live around the player. Every step be
 The plugin lives in your game project as a folder. A C++ game compiles its sources (`src/*.cpp`, as
 `plugin.json` lists) into the executable, as the template's CMakeLists.txt does; a data-driven
 project built by `aiversebuild` lists it in `game.json`. It is tested against one AIVERSE engine
-commit, pinned in [AGENTS.md](../AGENTS.md): check the engine out at that commit.
+commit, pinned in [src/Api.h](../src/Api.h) (`engineRevision`): check the engine out at that commit.
 
 ```sh
-git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+# 6 MB, docs/package.md
+git clone --depth 1 --filter=blob:none --no-checkout https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+git -C plugins/genesis show HEAD:tools/package/sdk.txt | git -C plugins/genesis sparse-checkout set --no-cone --stdin
+git -C plugins/genesis checkout
 ```
 
 ```json
 {"plugins":{"genesis":{}}}
 ```
 
-The second block goes into `game.json`. The plugin has no external dependencies; its licence
+These commands bring the [light SDK](package.md): the code, the template and the guides, without the site and its
+pictures (2 GB). The second block goes into `game.json`. The plugin has no external dependencies; its licence
 (Apache-2.0) and notice are added to your app's `plugin-notices.txt` automatically. The site, its scene and their
 models in the same repository are not part of the SDK and may not be used commercially ([LICENSE](../LICENSE)).
 
