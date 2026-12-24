@@ -68,7 +68,7 @@ function back(p, heading, metres, radius) { const s = metres / radius, b = (head
 const LOOK = { suns: { days: [-27, -19], near: [7, 14], pair: [7, 15], side: 0, only: /buttes|horn|cone/ }, shades: { days: [-23, -16], near: [7, 10], pair: [16, 32], side: null, only: /buttes/ }, dark: { days: [0, 0], near: [13, 20], pair: [-90, -11], side: null, only: /buttes|cone|hoodoos/ } }, DARK = 2.25;
 // at: latitude, longitude, distance, tilt, heading. sun: the place the first sun stands over.
 const SPOTS = {
-  dusk: { at: [34.8326, -131.5675, 796, 84, -84], sun: [7.77, 139.13] }, dunes: { at: [43.3027, 150.4379, 1970, 85.5, 12], sun: [1.79, -135.82] }, canyon: { at: [-1.8249, 52.8377, 7960, 85.8, -155.4], sun: [-.74, -13.17] },
+  dusk: { at: [34.8326, -131.5675, 796, 84, -84], sun: [7.77, 139.13] }, dunes: { at: [43.3027, 150.4379, 1970, 85.5, 12], sun: [1.79, -155] }, canyon: { at: [-1.8249, 52.8377, 7960, 85.8, -155.4], sun: [-.74, -13.17] },
   buttes: { at: [7.4691, 103.615, 846, 88.9, -3.7], sun: [4.08, 30.25] }, salt: { at: [-.6524, 128.4735, 441, 88.9, -49.1], sun: [3.78, 50.54] } };
 let trip = 0, shone = null;      // shone: the view whose suns and sky a button has set
 
