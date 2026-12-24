@@ -7,6 +7,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 ## Unreleased
 
 - World viewer: clouds lie over the land, 800 m above its mean height, not over the level of the sea. On highlands such as Amboseli or Tibet the camera stood inside a cloud: grey haze with a straight edge at the horizon and dark ground.
+- World viewer: the light in the air under clouds no longer lies whole over trees and animals near by that stand against the sky.
 - World viewer and site: invented planets have places worth a journey ([docs](docs/globe.md#уникальные-места)): towers of limestone, table mountains, canyons and their loops, a lone volcano over its lake, drowned calderas, valleys cut by ice, horns, pinnacles and painted hills. They follow from the seed and the land of the planet, nothing is stored (`examples/planet/Vistas.h`); the site lists them with a flight to the best point of view. The Earth and measured bodies are untouched.
 - Atlas: the window «Подробнее» of a creature is laid out again (a rule of the forge's cards had reached it); the words over the walk stand below, clear of Kilimanjaro.
 - World viewer: the ground no longer falls apart into squares at different heights, seen on the bed of the sea near Arica. Heights kept from a draft tile were used for whole tiles after it, and fine drafts stood beside whole tiles; edges of neighbours are now the same to the bit in any order of loading, and fine drafts give way to whole tiles all at once ([docs](docs/world-viewer.md#what-is-loaded-and-in-what-order), test `world_ground`).

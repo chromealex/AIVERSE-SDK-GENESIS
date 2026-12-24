@@ -171,8 +171,13 @@ public:
         std::copy(p->lens.wide,p->lens.wide+4,v.lens); std::copy(p->lens.clip,p->lens.clip+4,v.clip); v.x=pack(p->lens.x); v.y=pack(p->lens.y); v.z=pack(p->lens.z); v.more.x=2*p->lens.wide[1]/float(f.height);
         dev.setUniforms(0,&v,sizeof(v)); dev.setUniforms(1,&p->block,sizeof(p->block)); dev.draw(3);
         // The shafts in three slabs, each hidden by what stands before it: a tree near by is not veiled by the air behind it.
-        if (p->shafts) for (int i=2;i>=0;--i) {
-            v.more={p->slab[i],float(i),float(lines_),0}; shine_.use(dev); dev.setTexture(0,shafts_[std::size_t(3+i)]); dev.setTexture(1,f.groundDepth); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); }
+        // The nearest goes in parts: it was marched to the ground, which knows no trees and beasts, and all of it would lie over them.
+        if (p->shafts) {
+            shine_.use(dev); dev.setTexture(1,f.groundDepth);
+            const auto lay=[&](int i, float from, float to) { v.more={from,to,p->slab[1],0}; dev.setTexture(0,shafts_[std::size_t(3+i)]); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3); };
+            lay(2,p->slab[2],0); lay(1,p->slab[1],0);
+            if (p->slab[1]>3000) lay(0,0,0); else { const float parts[]={0,50,200,600,p->slab[1]}; for (int k=3;k>=0;--k) lay(0,parts[k],parts[k+1]); }
+        }
     }
 
     /// Off: nothing is shaded by the clouds and no shafts of light are drawn, for comparisons.
@@ -627,13 +632,15 @@ void main(){ ivec2 z=textureSize(tex0,0), i=ivec2(gl_FragCoord.xy); float e=look
 uniform sampler2D tex0; uniform highp sampler2D tex1; layout(location=0) out vec4 o;
 void main(){ vec2 z=vec2(textureSize(tex0,0)), q=vUv*z-.5, b=floor(q); q-=b; float e=1.-textureLod(tex1,vUv,0.).r, w=0.; vec4 c=vec4(0.);
   for(int k=0;k<4;k++){ ivec2 s=ivec2(k&1,k>>1), i=clamp(ivec2(b)+s,ivec2(0),ivec2(z)-1); vec2 m=mix(1.-q,q,vec2(s)); float l=1.-textureLod(tex1,(vec2(i)+.5)/z,0.).r, a=m.x*m.y*(abs(e-l)<=.12*max(e,l)?1.:.002)+1e-6; c+=texelFetch(tex0,i,0)*a; w+=a; }
-  c/=w; if(c.a<1e-5&&all(lessThan(abs(c.rgb),vec3(1e-6)))) discard;
+  c/=w; vec3 d=lensRay(vUv); float along=lensAlong(d);
+  if(uMore.y>0.){ float far=min(lensFar(e,along),uMore.z); if(far<=uMore.x) discard; c*=(min(far,uMore.y)-uMore.x)/far; }        // the share of the way that lies in this part
+  if(c.a<1e-5&&all(lessThan(abs(c.rgb),vec3(1e-6)))) discard;
 #if AIVERSE_HDR
   o=c;      // below 0 where the air loses light
 #else
   o=vec4(rtsEncodeScene(max(c.rgb,vec3(0.))),c.a);
 #endif
-  vec3 d=lensRay(vUv); gl_FragDepth=uMore.x<=0.?0.:lensDepth(uMore.x,lensAlong(d)); }
+  gl_FragDepth=uMore.x<=0.?0.:lensDepth(uMore.x,along); }
 )";
     // The same clouds as one sheet in the middle of the layer, for a phone: what the weather says about a place, lit by the star; where they rise
     // towards it they are bright, behind a higher neighbour they lie in its shade.
