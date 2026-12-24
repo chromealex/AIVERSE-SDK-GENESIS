@@ -22,6 +22,8 @@ class Melts final : public Layer {
 public:
     /// here: has this body rivers of melt.
     Melts(std::function<const Air*(int)> air, std::function<bool(int)> here, bool phone=false) : air_(std::move(air)), here_(std::move(here)), phone_(phone) {}
+    /// Where the shore of a sea of melt lies on a body, as Look::meltSea; without it there is none.
+    std::function<float(int)> sea;
     const char* name() const override { return "melts"; }
     const std::string& error() const { return error_; }
     bool settled() const { return body_>=0 && full() && !pass_.waits(); }
@@ -48,6 +50,7 @@ public:
         for (int i=0;i<kRings;++i) { const auto& m=heads_[i]; const Vec at{m.x,m.y,m.z}, e=planet::normalize(std::fabs(at.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},at)), n=planet::cross(at,e); u.east[i]=turned(e,planet::dot(f.eye,e)); u.north[i]=turned(n,planet::dot(f.eye,n)); u.map[i]={m.half,float(m.level),m.rise,there_[i] ? 1.f : 0.f}; }
         // Where the skin of the melt counts its waves from: a corner far off that seldom changes, or they would leap under the eye.
         { double a, b; const int face=planet::faceOf(up,a,b); constexpr double kGrid=48; const Vec c=planet::onFace(face,(std::floor((a+1)*.5*kGrid)+.5)/kGrid*2-1,(std::floor((b+1)*.5*kGrid)+.5)/kGrid*2-1), e=planet::normalize(std::fabs(c.y)>.9999 ? Vec{0,0,1} : planet::cross({0,1,0},c)), n=planet::cross(c,e); u.ownE=turned(e,planet::dot(f.eye,e)); u.ownN=turned(n,planet::dot(f.eye,n)); }
+        u.sea=turned({1,0,0},sea ? sea(f.body) : 2);
         on_=maps_.valid() && there_[kRings-1];
     }
     void blend(gfx::Device& dev, const Frame& f) override {
@@ -62,15 +65,16 @@ public:
 
 private:
     static constexpr int kRings=planet::MeltMap::kRings;
-    struct Block { float lens[4]; float4 x, y, z; float clip[4]; float4 up, sun, fine, ownE, ownN, east[kRings], north[kRings], map[kRings]; };
-    static_assert(sizeof(Block)==(10+3*kRings)*16);        // a browser draws nothing with a block larger than what it was given
+    struct Block { float lens[4]; float4 x, y, z; float clip[4]; float4 up, sun, fine, ownE, ownN, sea, east[kRings], north[kRings], map[kRings]; };
+    static_assert(sizeof(Block)==(11+3*kRings)*16);        // a browser draws nothing with a block larger than what it was given
     bool full() const { for (int i=0;i<kRings;++i) if (!(ask_[i]==held_[i])) return false; return true; }
     std::function<const Air*(int)> air_; std::function<bool(int)> here_; bool phone_, ok_=false, on_=false; int body_=-1; float glow_=1;
     planet::Tile ask_[kRings]{}, held_[kRings]{}; bool there_[kRings]{}; planet::MeltMap heads_[kRings]{}; gfx::TextureHandle maps_; Program pass_; Block u_{}; std::string error_;
 
     // Scene axes, metres from the eye. rUp.w: the eye over the radius; rSun.w: seconds; rFine: a pixel at a metre, a phone, the radius, light of the ash. rEast, rNorth: axes of a map,
     // in w where the eye stands on it; rMap: half its side, its level, a step of its levels, is it there. rOwnE, rOwnN: the plane the waves of the skin are counted on.
-    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,rUp,rSun,rFine,rOwnE,rOwnN,rEast[7],rNorth[7],rMap[7]; };\n"; static_assert(kRings==7);
+    // rSea: to the star, for a planet that shows it one side; in w the cosine where the shore of the sea lies, 2: no sea.
+    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,rUp,rSun,rFine,rOwnE,rOwnN,rSea,rEast[7],rNorth[7],rMap[7]; };\n"; static_assert(kRings==7);
     static constexpr const char* kMelt=R"(
 float back(ivec2 i){ return 1.-texelFetch(tex0,clamp(i,ivec2(0),textureSize(tex0,0)-1),0).r; }
 float metres(ivec2 i,out vec3 p){ vec2 z=vec2(textureSize(tex0,0)); vec3 d=lensRay((vec2(i)+.5)/z); float t=lensFar(back(i),lensAlong(d)); p=d*t; return t; }
@@ -91,8 +95,14 @@ float skin(vec2 p,vec2 w,float foot,float fall){ float a=drawn(p,w,64.,211u,fall
 // Lines where rafts part.
 float seams(vec2 p,vec2 w,float size,uint s,float foot){ float on=smoothstep(.5,.15,foot/size); if(on<=0.) return 0.; vec2 v=vec2(dot(p,w),dot(p,vec2(-w.y,w.x))); p+=(vec2(fine(p/size*1.7,s+3u),fine(p/size*1.7,s+4u))-.5)*size*.9; vec3 c=lavaPlates(p,size,s,0); return on*exp(-(c.y-c.x)*13.); }
 vec3 heat(float k){ return lavaLight(k)*vec3(1.,.74,.52); }
+// A sea under a star so near glows by its heat alone: a black body as warm as what falls there makes it, against a white ground in that light. Shore at 1393 K, so rSea.w tells the
+// heat of every place; no skin forms on it above some 1650 K. The star is counted as one of 5500 K.
+float baked(vec3 up){ return rSea.w<=0.||rSea.w>1.?0.:1393.*pow(max(dot(up,rSea.xyz),1e-3)/rSea.w,.25); }
+vec3 blaze(float k){ return airSunAt(rFine.z,1.)*.3183*exp(vec3(-23587.,-26160.,-30942.)*(1./k-1./5500.))*pow(5500./1393.,4.)*rSea.w; }
 // The ground at p: the melt on it, with its share of the pixel, else what the melt throws on the rock.
-vec4 molten(vec3 p,vec3 d,vec3 n,float t,out float share){ share=0.; float time=rSun.w, foot=t*rFine.x/max(-dot(n,d),.18); vec2 q; int i=ringOf(p,foot*.7,q); if(i<0) return vec4(0.);
+vec4 molten(vec3 p,vec3 d,vec3 n,float t,out float share){ share=0.; float time=rSun.w, foot=t*rFine.x/max(-dot(n,d),.18); vec2 q; int i=ringOf(p,foot*.7,q);
+  // Farther than the maps reach a sea is known from its shore alone, without its bays.
+  if(i<0){ if(rSea.w>1.) return vec4(0.); vec3 o=normalize(p+rUp.xyz*(rFine.z+rUp.w)); float w=max(foot/rFine.z,.012), k=baked(o); share=rSea.w<=-1.?.86:smoothstep(-w,w,dot(o,rSea.xyz)-rSea.w); vec3 C=heat(1360.)*.24; if(k>1400.) C=max(C,blaze(k)); return vec4(C*share,share); }
   vec4 m=mapAt(i,q,0.), l=mapAt(i,q,1.); float cell=rMap[i].x/128., e=(m.r-.5)*cell*16., wide=l.b*cell*8., h=over(p), level=(l.g*255.-128.)*rMap[i].z+rMap[i].y, mu=dot(normalize(p+rUp.xyz*(rFine.z+rUp.w)),rSun.xyz);
   vec2 a=vec2(dot(p,rOwnE.xyz)+rOwnE.w,dot(p,rOwnN.xyz)+rOwnN.w), w=m.ba*2.-1.; w/=max(length(w),.05);
   float f2=max(foot,cell*.25), rag=(fine(a/7.,201u)-.5)*3.2*smoothstep(4.,1.,foot)+(fine(a/1.7,202u)-.5)*1.1*smoothstep(1.,.2,foot); e+=rag;
@@ -107,10 +117,11 @@ vec4 molten(vec3 p,vec3 d,vec3 n,float t,out float share){ share=0.; float time=
     // Open melt is not even: it has just come up in places, elsewhere a red skin is on it already.
     float K=mix(780.,mix(1190.,1400.,smoothstep(open_+.02,open_+.36,s)),hot); vec3 G=heat(K)*mix(.05,1.,hot)+heat(1130.)*rim*.4+heat(1230.)*(1.-hot)*cr*(.8-.5*fall); sum+=G*part; dark+=part*(1.-hot); }
   if(foot<.35&&dark>.2){ float hh=lavaFine(fract(a/512.)*512.,2.,96u); sum*=.8+.4*hh; }
-  vec3 S=airSunAt(rFine.z+h,mu)*smoothstep(-.05,.06,mu)*max(mu,0.)+airSky(mu), C=sum+skinc*S*.3183*dark; if(foot>30.) C=mix(C,heat(1360.)*.24,smoothstep(30.,220.,foot)); return vec4(mix(c.rgb,C,share),share); }
+  vec3 S=airSunAt(rFine.z+h,mu)*smoothstep(-.05,.06,mu)*max(mu,0.)+airSky(mu), C=sum+skinc*S*.3183*dark; if(foot>30.) C=mix(C,heat(1360.)*.24,smoothstep(30.,220.,foot));
+  float k=baked(normalize(p+rUp.xyz*(rFine.z+rUp.w))); if(k>1400.){ vec3 B=blaze(k); float bare=smoothstep(1450.,1750.,k); C=mix(max(C,B*(1.-dark)),B*(1.-.35*dark),bare); } return vec4(mix(c.rgb,C,share),share); }
 void main(){ vec3 d=lensRay(vUv), n, A, T; float far, near, share=0., along=lensAlong(d), t=meets(d,n,far,near), end=min(t,9e4); vec4 c=vec4(0.);
   // Ash over the melt, lit from below.
-  vec3 ash=vec3(0.); if(rUp.w<2.5e4&&rFine.w>0.){ float was=0., sum=0.; for(int i=0;i<10;i++){ float s=end*pow((float(i)+.5)/10.,2.6), next=end*pow((float(i)+1.)/10.,2.6); vec3 p=d*s; float h=over(p); vec2 q; int k=ringOf(p,s*.012+20.,q); float up=k<0?1e4:max(h-(mapAt(k,q,1.).g*255.-128.)*rMap[k].z-rMap[k].y,0.); sum+=(next-was)*glowAt(p,s*.012+20.)*exp(-up/170.)*exp(-s/2.2e4); was=next; } ash=vec3(1.,.30,.07)*sum*7.5e-5*rFine.w; }
+  vec3 ash=vec3(0.); if(rUp.w<2.5e4&&rFine.w>0.&&airy()){ float was=0., sum=0.; for(int i=0;i<10;i++){ float s=end*pow((float(i)+.5)/10.,2.6), next=end*pow((float(i)+1.)/10.,2.6); vec3 p=d*s; float h=over(p); vec2 q; int k=ringOf(p,s*.012+20.,q); float up=k<0?1e4:max(h-(mapAt(k,q,1.).g*255.-128.)*rMap[k].z-rMap[k].y,0.); sum+=(next-was)*glowAt(p,s*.012+20.)*exp(-up/170.)*exp(-s/2.2e4); was=next; } ash=vec3(1.,.30,.07)*sum*7.5e-5*rFine.w; }
   if(t<1e29){ c=molten(d*t,d,n,t,share); if(far>0.&&share<=0.){ vec4 b=molten(d*far,d,n,far,share); if(share>0.){ c=b; t=near=far; } } }      // the depth of the pixel says which of the two it is
   if(c.a<.002&&max(c.r,ash.r)<.0004) discard; if(t<1e29){ airThrough(d,t,A,T); gl_FragDepth=lensDepth(near*(1.-4e-3)-.01,along); } else { A=vec3(0.); T=vec3(1.); gl_FragDepth=lensDepth(1e12,along); } vec3 L=c.rgb*T+A*c.a+ash; o=vec4(rtsEncodeScene(L),c.a); }
 )";

@@ -75,7 +75,7 @@ std::unique_ptr<Surface> open(Maps m) {
     l.heat=innerHeat(l.gravityG,l.radiusM,g.number("make.ageGyr",4.57),g.yes("locked") ? g.number("dayHours") : 0,g.number("make.env.13")/1000);
     if (g.has("heatMw")) l.heat=g.number("heatMw");
     const auto seed=g.word("seed");
-    std::from_chars(seed.data(),seed.data()+seed.size(),l.seed); l.vistas=g.word("vistas");
+    std::from_chars(seed.data(),seed.data()+seed.size(),l.seed); l.vistas=g.word("vistas"); l.meltSea=g.number("meltSea",2);
     const auto keep=[&](const std::string& at) { if (!g.has(at+".place.3")) return false; const auto n=[&](const char* k) { return g.number(at+".place."+k); }; l.kept.push_back({std::string(g.word(at+".kind")),n("0"),n("1"),n("2"),std::uint32_t(n("3"))}); return true; };
     keep("camp"); for (int i=0;i<16 && keep("kept."+std::to_string(i));++i) {}
     l.sea=g.has("sea") && g.word("sea")!="none" && g.number("shares.ocean")>0;

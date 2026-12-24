@@ -5,6 +5,9 @@
 //            of a terrace falls over it, and the edge itself goes on as a black scarp through the land on both sides
 //   rivers   lines where a noise is zero, three nets of them: seas of melt that are seen from orbit, rivers, brooks. A line has no end and no spring;
 //            the melt runs along it to where the smooth field is lower. Where the noise is flat a river widens into a lake by itself
+//   sea      where the star itself melts the rock, or the planet has not yet set after its birth (Look::meltSea): flat, its shore a circle round the point
+//            under the star, torn by noise; the terraces come down to it. Everywhere: with rafts of crust as large as countries. Rivers of such a planet
+//            run only near the sea, unless its inside is hot as well
 //   land     walls over the melt, plains of set lava, jagged ridges away from the rivers
 //
 // The ground under the melt is the skin of the melt: what is drawn there glows (examples/world/Melts.h), told by growMelt(). Drawn, not derived: no
@@ -23,8 +26,9 @@ struct LevelRock { double lat=0, lon=0, reach=0; };
 class Melt final : public Surface, private Waves {
 public:
     struct Spot { double level=0, shore=-1e9, wide=0, fall=0, height=0; };      // metres: of the melt over the radius; into the melt from its edge, below 0 on land; half the river; 0..1; of the ground
+    static constexpr double kRivers=2000;                                       // mW/m2 from the inside that keep rivers open far from a sea (examples/site/forge/lava.js)
     static constexpr double kStep=64;                                           // from terrace to terrace, m
-    Melt(std::unique_ptr<Surface> land, const Look& l, const LevelRock& y={}) : land_(std::move(land)), R_(land_->radius()), seed_(std::uint32_t(l.seed^(l.seed>>32))%60000u) { if (y.reach>0) { const Vec d=direction(y.lat,y.lon); deck_=at(d,1).level+13; yard_=y.reach; yardAt_=d; } }
+    Melt(std::unique_ptr<Surface> land, const Look& l, const LevelRock& y={}) : land_(std::move(land)), R_(land_->radius()), seed_(std::uint32_t(l.seed^(l.seed>>32))%60000u), sea_(l.meltSea), rivers_(l.heat>=kRivers) { if (y.reach>0) { const Vec d=direction(y.lat,y.lon); deck_=at(d,1).level+13; yard_=y.reach; yardAt_=d; } }
     static bool suits(const Look& l) { return !l.sea && !l.earth && !l.measuredRelief && l.vistas.find("melt")!=std::string::npos; }
 
     const Surface* under() const override { return land_.get(); }
@@ -54,23 +58,32 @@ public:
     /// Which way the melt runs at a place, not of one length, 0: nowhere.
     Vec way(Vec d) const {
         const Vec p=d*R_, e=normalize(std::fabs(d.y)>.9 ? cross({1,0,0},d) : cross({0,1,0},d)), n=cross(d,e); double best=-1e30; int net=0; for (int k=0;k<3;++k) if (const double s=shoreOf(p,k,e,n).x; s>best) { best=s; net=k; }
+        const bool open=seaShore(p,d)>0; if (open) net=0;      // the stream of a sea is one everywhere
         const double z=line(p,net), x=line(p+e*40,net)-z, y=line(p+n*40,net)-z; const Vec t=e*(-y)+n*x; const double l=length(t); if (l<=0) return {};
-        const Vec u=t*(1/l); return slope(p+u*400)<slope(p-u*400) ? u : u*-1.;
+        const Vec u=t*(1/l); if (open) return u; return slope(p+u*400)<slope(p-u*400) ? u : u*-1.;
+    }
+    /// Metres into the sea of melt from its shore, below 0 on land; a planet without one is all far inland.
+    double seaShore(Vec p, Vec d) const {
+        if (sea_>1) return -1e9; if (sea_<=-1) return (.27+wave(p,1100000,101)+.45*wave(p,310000,102)+.2*wave(p,90000,103))*110000;
+        return (std::acos(std::clamp(sea_,-1.,1.))-std::acos(std::clamp(d.x,-1.,1.)))*R_+90000*wave(p,520000,101)+38000*wave(p,150000,102)+15000*wave(p,47000,103)+6000*wave(p,14000,104);
     }
     Spot at(Vec direction, double step) const {
         const Vec d=normalize(direction), p=d*R_; const Vec e=normalize(std::fabs(d.y)>.9 ? cross({1,0,0},d) : cross({0,1,0},d)), n=cross(d,e); Spot s;
         const auto fine=[&](double l, std::uint32_t i) { const double on=seen(l,step); return on>0 ? on*wave(p,l,i) : 0.; };
         // The terraces. Their edges are as torn as rock is; between them the level sinks a little.
-        const double torn=7*fine(420,11)+3.2*fine(130,12)+1.3*fine(37,13), b=(slope(p)+torn)/kStep, k=std::floor(b), f=b-k, edge=std::clamp(std::max(.030,step*.0012),0.,1.); s.fall=ramp(1-edge*1.25,1-edge*.8,f)*ramp(0,.02,1-f)*ramp(200,60,step); const double rise=ramp(1-edge,1,f);
+        const double coast=seaShore(p,d), calm=coast>-1e8 ? ramp(-45000,-1500,coast) : 0;      // 1: at the level of the sea
+        const double torn=(7*fine(420,11)+3.2*fine(130,12)+1.3*fine(37,13))*(1-calm), b=(mix(slope(p)+(coast>-1e8 ? 900 : 0),kStep*.5,calm)+torn)/kStep, k=std::floor(b), f=b-k, edge=std::clamp(std::max(.030,step*.0012),0.,1.); s.fall=ramp(1-edge*1.25,1-edge*.8,f)*ramp(0,.02,1-f)*ramp(200,60,step); const double rise=ramp(1-edge,1,f);
         s.level=kStep*(k+.16*f+.84*rise);
         // The nets of rivers.
         s.shore=-1e9; for (int i=0;i<3;++i) { const Vec q=shoreOf(p,i,e,n); if (q.x>s.shore) { s.shore=q.x; s.wide=q.y; } }
+        if (!rivers_ && coast>-1e8) s.shore-=60*ramp(-120000,-260000,coast)*(1+s.wide);
+        if (coast>s.shore) { s.shore=coast; s.wide=900; }
         s.shore+=(6.5*fine(75,21)+2.6*fine(21,22)+.9*fine(6.5,23)+.35*fine(2.1,24))*std::min(1.,.25+s.wide/60);
         const double away=std::max(-s.shore,0.);
         // Rock: walls that stand over the melt in two ledges, blocks at their foot, plains of set lava behind them, and ridges like broken glass.
         const double tall=mix(9,58,ramp(-.35,.55,wave(p,2600,31)))*mix(.55,1.25,std::min(1.,s.wide/120)), w1=10+tall*.35, crag=crags(p,step);
         const double wall=tall*(.42*ramp(1.5,w1*.55,away)+.58*ramp(w1*.8,w1*2.1,away+6*fine(48,32)))+std::min(away*.16,1.6);
-        const double plain=2.6*fine(160,33)+1.1*fine(34,34)+.45*fine(9,35)+.18*fine(2.4,36), ridge=1-std::fabs(wave(p,5200,37)+.32*fine(1500,38)), high=ramp(-.22,.50,wave(p,38000,39))*ramp(40,3600,away);
+        const double plain=2.6*fine(160,33)+1.1*fine(34,34)+.45*fine(9,35)+.18*fine(2.4,36), ridge=1-std::fabs(wave(p,5200,37)+.32*fine(1500,38)), high=ramp(-.22,.50,wave(p,38000,39))*ramp(40,3600,away)*(sea_<=-1 ? .12 : 1.);
         const double peak=high*(120+780*ridge*ridge*ridge+170*ridge*(1-std::fabs(fine(900,40)))*seen(900,step)+60*ridge*(1-std::fabs(fine(260,41)))*seen(260,step)+18*(1-std::fabs(fine(80,42)))*seen(80,step));
         const double land=wall+plain*ramp(0,30,away)+crag*mix(.75,1,ramp(2,60,away))*ramp(0,7,away)*std::clamp(.45+tall/45+high*2,0.,2.)+peak;
         s.height=s.level+(s.shore>0 ? 0 : std::max(land,.15*std::min(away,2.)));
@@ -79,7 +92,7 @@ public:
     }
 
 private:
-    std::unique_ptr<Surface> land_; double R_, yard_=0, deck_=0; Vec yardAt_; std::uint32_t seed_;
+    std::unique_ptr<Surface> land_; double R_, yard_=0, deck_=0; Vec yardAt_; std::uint32_t seed_; double sea_; bool rivers_;
 
     /// The line of net i runs where this is zero.
     double line(Vec p, int i) const {
