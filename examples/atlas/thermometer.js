@@ -1,4 +1,4 @@
-// The thermometer beside the scale of height: how warm it is where the camera is, on the way down to a world.
+// The instruments under the scale of height, in one narrow column with it, and the first of them, the thermometer: how warm it is where the camera is.
 //
 //   const t = GenesisThermometer.mount(parent, {view: () => view, world: () => world, idle: () => false}); t.words(); t.dispose();
 //   GenesisThermometer.read(view, world)   // {c, kind, basis, range: [from, to]} or null
@@ -12,7 +12,8 @@
 // the place, the season, the hour and the height; the air of Venus, Mars and Titan follows what landers measured; bodies
 // without air follow the height of the Sun between their measured extremes; planets of other stars have the model's map.
 // Under water and inside the giants sea.js and dive.js know better, and their number is shown.
-// The manometer (manometer.js) stands under it in the same block and is moved and hidden together with it.
+// Under it, on the same sheet of glass, stand the manometer (manometer.js) and the gases of the air (gases.js), each shown when it has something to say.
+// On the glass there is only the picture and the number; what it is and where it comes from lies beside it, under the pointer, the focus or a finger.
 // On the main screen it mounts itself and stands there only near a world; space.js mounts it for the descent of the atlas.
 (function(){
 'use strict';
@@ -73,6 +74,9 @@ function computed(g,m,lat,lon,dec,hour,ground,up){
 const roof=g=>{const H=8.314*Math.max(60,g.surfaceC+223)/((g.air&&g.air.molarMg||29000)/1e6*g.gravityG*9.80665);return g.pressurePa>1?H*Math.log(g.pressurePa/.1)/1000:0;};   // where the air ends, km: a millionth of the Earth's pressure
 
 // ---- one reading of a view
+// The Earth's season, -1 December .. 1 June, a month behind the Sun. The Sun of this very day tells spring from autumn, a chosen one does not.
+function season(year,dec){const lean=clamp(Math.sin(dec*RAD)/Math.sin(23.44*RAD),-1,1),n=today(),wave=q=>-Math.cos((n-q+10)/365.25*2*Math.PI),lag=30;return year?Math.sin(year.ls*RAD-lag/365.25*2*Math.PI):Math.abs(wave(0)-lean)<.03?wave(lag):lean*Math.cos(lag/365.25*2*Math.PI);}
+const summer=(v,q)=>{const st=part(v,q),sun=st&&(st.sunDir||st.sun);return season(v.year&&isFinite(v.year.ls)?v.year:null,sun?latOf(sun):0);};
 const dirOf=(la,lo)=>[Math.cos(la*RAD)*Math.cos(lo*RAD),Math.sin(la*RAD),-Math.cos(la*RAD)*Math.sin(lo*RAD)];
 function part(v,q){const s=[v.stage,v.live,v].find(x=>x&&x.cam&&x.cam.dir&&(x.sunDir||x.sun));return s||(q.sun&&isFinite(q.sun.lat)?{cam:{dir:dirOf(q.lat,q.lon)},sunDir:dirOf(q.sun.lat,q.sun.lon)}:null);}      // the AIVERSE scene names the place under its star
 function today(){const n=(Date.now()/864e5+2440587.5-2451545)%365.25;return n;}      // days since the 1st of January
@@ -99,8 +103,7 @@ function read(v,w,moon){
     return {c:out||up-Math.max(ground,0)<100?e.near:e.c,kind:out?'below':up-Math.max(ground,0)<100?'near':'air',basis:'model',range:[-100,60]};
   }
   if(id==='earth'){
-    const lean=clamp(Math.sin(dec*RAD)/Math.sin(23.44*RAD),-1,1),n=today(),wave=q=>-Math.cos((n-q+10)/365.25*2*Math.PI),lag=30,x=year?Math.sin(year.ls*RAD-lag/365.25*2*Math.PI):Math.abs(wave(0)-lean)<.03?wave(lag):lean*Math.cos(lag/365.25*2*Math.PI);   // the Sun of this very day tells spring from autumn, a chosen one does not
-    const e=earth(lat,lon,x,hour,ground,up);return e&&say(e.near,e.c,AIR.earth.top,'climate',[-100,60]);
+    const x=season(year,dec),e=earth(lat,lon,x,hour,ground,up);return e&&say(e.near,e.c,AIR.earth.top,'climate',[-100,60]);
   }
   if(AIR[id]){
     const a=AIR[id],free=line(a.p,high);if(id!=='mars'){const near=line(a.p,Math.max(ground,-3000)/1000);return say(near,free,a.top,'probe',id==='venus'?[-150,500]:[-220,-60]);}
@@ -119,54 +122,56 @@ function read(v,w,moon){
   return null;
 }
 const around=(a,b)=>{const q=step(b-a);return [Math.max(-273,Math.floor(a/q)*q),Math.ceil(b/q)*q];};
-const step=d=>{for(let p=10;;p*=10)for(const k of [1,2,5])if(d/(k*p)<=6)return k*p;};      // four to seven marks, however hot
+const step=d=>{for(let p=10;;p*=10)for(const k of [1,2,5])if(d/(k*p)<=6)return k*p;};      // round steps, however hot
 const roomy=c=>{const q=step(c*1.2);return Math.ceil(c/q)*q;};
 function widen(r,c){let [a,b]=r;if(c>b)b=[100,200,500,1000,2000,6000,20000,50000].find(x=>x>=c)||roomy(c);if(c<a)a=Math.max(-273,Math.floor(c/50)*50);return [a,b];}
-function marks([a,b]){const q=step(b-a),out=[];for(let x=Math.ceil(a/q)*q;x<=b;x+=q)out.push(x+0);return out;}
 // Blue below freezing, white near it, warm above: the same colour for the same warmth on every world.
 const HUE=[[-250,[96,92,214]],[-120,[84,128,240]],[-30,[104,186,255]],[0,[190,232,255]],[15,[255,226,150]],[35,[255,160,72]],[100,[255,96,56]],[600,[255,70,44]],[2000,[255,190,120]],[5500,[255,240,214]],[10000,[206,222,255]],[30000,[160,190,255]]];
 const colour=c=>`rgb(${[0,1,2].map(i=>Math.round(line(HUE.map(h=>[h[0],h[1][i]]),c))).join()})`;
 
-const CSS=`.thermo{position:absolute;z-index:3;right:calc(var(--edge,24px) + 142px);top:50%;transform:translateY(-56%);height:min(36vh,330px);width:20px;color:#f3f6fb;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s;pointer-events:none;text-shadow:0 0 2px #000,0 0 4px #000c,0 0 9px #000c}
+const CSS=`.thermo{--dial:clamp(36px,4.6svh,46px);position:absolute;z-index:3;right:var(--edge,24px);bottom:24px;box-sizing:border-box;width:144px;padding:9px;display:grid;grid-template-columns:minmax(0,1fr);gap:9px;color:#f3f6fb;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s;pointer-events:none;text-shadow:0 0 2px #000,0 0 4px #000c}
 .thermo.on{opacity:1;visibility:visible;transition:opacity .4s}
-.thermo .pane{position:absolute;--glass-r:20px;left:-12px;right:-54px;top:-16px;bottom:-16px}
-.thermo .tube{position:absolute;left:5px;width:10px;top:0;bottom:16px;border-radius:9px 9px 0 0;border:1.5px solid #ffffffb0;border-bottom:0;background:#0008;overflow:hidden}
-.thermo .bulb{position:absolute;left:-2px;bottom:-4px;width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:1.5px solid #ffffffb0;background:radial-gradient(circle at 35% 32%,#fff9 0 12%,transparent 34%),var(--heat);transition:background-color .4s}
+.thermo>.pane{position:absolute;inset:0;--glass-r:20px}
+.thermo .row{position:relative;display:grid;grid-template-columns:var(--dial) minmax(0,1fr);gap:7px;align-items:center;outline:0;cursor:help}.thermo.on .row{pointer-events:auto}.thermo .row[hidden]{display:none}.thermo .row:focus-visible::before{content:"";position:absolute;inset:-4px;border-radius:12px;border:2px solid #fff}
+.thermo .icon{position:relative;height:var(--dial)}
+.thermo .tube{position:absolute;left:calc(50% - 5px);width:10px;box-sizing:border-box;top:0;bottom:12px;border-radius:9px 9px 0 0;border:1.5px solid #ffffffb0;border-bottom:0;background:#0008;overflow:hidden}
+.thermo .bulb{position:absolute;left:calc(50% - 9px);bottom:0;width:18px;height:18px;box-sizing:border-box;border-radius:50%;border:1.5px solid #ffffffb0;background:radial-gradient(circle at 35% 32%,#fff9 0 12%,transparent 34%),var(--heat);transition:background-color .4s}
 .thermo .tube i{position:absolute;left:1.5px;right:1.5px;bottom:-2px;height:calc(var(--at)*100% + 2px);background:var(--heat);border-radius:3px 3px 0 0;transition:height .35s,background-color .4s}
-.thermo .marks{position:absolute;left:19px;top:0;bottom:22px}.thermo .marks span{position:absolute;left:0;transform:translateY(50%);padding-left:12px;font-size:12px;line-height:1;color:#dbe3f3;white-space:nowrap;font-variant-numeric:tabular-nums}
-.thermo .marks span::before{content:"";position:absolute;left:0;top:50%;width:5px;height:1px;background:#ffffffd0;box-shadow:0 0 2px #000}.thermo.long .marks span{font-size:10.5px;padding-left:9px}.thermo .marks .ice{color:#fff;font-weight:600}.thermo .marks .ice::before{width:6px;height:2px;margin-top:-1px}
-.thermo .says{position:absolute;right:42px;bottom:calc(22px + (100% - 22px)*var(--at));transform:translateY(50%);width:max-content;max-width:150px;text-align:right;transition:bottom .35s}
-.thermo b{display:block;font-size:26px;font-weight:600;line-height:1.1;height:1.1em;white-space:nowrap;font-variant-numeric:tabular-nums}.thermo small{display:block;font-size:14px;line-height:1.25}.thermo .from{font-size:12px;color:#e6ebf6;margin-top:2px}
-.thermo.alone{position:fixed;z-index:61;right:62px;top:auto;bottom:calc(50% + 8px);transform:none;height:min(30vh,260px)}
-@media(max-width:820px){.thermo:not(.alone) .pane{display:none}.thermo .says{right:31px}.thermo{right:112px;top:29svh;height:19svh}.thermo b{font-size:20px}.thermo small{font-size:12px}.thermo .from{font-size:11px}.thermo .says{max-width:112px}.thermo .marks span:nth-child(even):not(.ice){display:none}.thermo.alone{right:56px;top:auto;height:22vh}}
+.thermo b{font-size:16px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.thermo .says{position:absolute;right:calc(100% + 19px);top:50%;transform:translateY(-50%);box-sizing:border-box;width:max-content;max-width:min(240px,56vw);padding:8px 12px;border-radius:14px;background:#0a1020e0;text-align:right;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s;pointer-events:none}
+.thermo .row:focus .says{opacity:1;visibility:visible;transition:opacity .2s}@media(hover:hover){.thermo .row:hover .says{opacity:1;visibility:visible;transition:opacity .2s}}
+.thermo small{display:block;font-size:14px;line-height:1.3}.thermo .from{font-size:12px;color:#d3dbec;margin-top:2px}
+.thermo.alone{position:fixed;z-index:61;right:20px;bottom:calc(50% + 8px)}
+/* A low window or a phone: the numbers alone, without their pictures. */
+@media(max-width:820px),(max-height:680px){.thermo{width:116px;padding:7px 9px;gap:3px}.thermo .row{display:block}.thermo .icon{display:none}.thermo b{display:block;font-size:14px;white-space:nowrap;text-align:right}.thermo .says{right:calc(100% + 17px)}.thermo small{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.thermo,.thermo *{transition:none!important}}
-@media(pointer:coarse){.thermo *{transition:none!important}.thermo :is(.says,.tube i){will-change:transform}}   /* a phone: a slide between two values would paint in every frame */`;
+@media(pointer:coarse){.thermo *{transition:none!important}.thermo .tube i{will-change:transform}}   /* a phone: a slide between two values would paint in every frame */`;
 let styled=false,asked=null;
 const learn=()=>asked=asked||(window.GenesisClimate?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=HERE+'climate.js'+(window.GENESIS_V||'');s.onload=ok;s.onerror=()=>{asked=null;no(new Error('climate.js'));};document.head.append(s);}));
 function mount(parent,o){
   if(!styled){styled=true;const s=document.createElement('style');s.textContent=CSS;document.head.append(s);}
-  const box=document.createElement('div');box.className='thermo'+(o.alone?' alone':'');box.setAttribute('role','img');box.setAttribute('aria-hidden','true');
-  box.innerHTML='<div class="pane glass"></div><div class="tube"><i></i></div><div class="bulb"></div><div class="marks"></div><div class="says"><b></b><small></small><small class="from"></small></div>';parent.append(box);
-  const [num,what,from]=box.querySelectorAll('.says>*'),scale=box.querySelector('.marks');let on=false,drawn='',ruled='',failed=0,heat='',stood='';const mano=window.GenesisManometer&&window.GenesisManometer.dial(box);
+  const box=document.createElement('div');box.className='thermo'+(o.alone?' alone':'');box.setAttribute('aria-hidden','true');
+  box.innerHTML='<div class="pane glass"></div><div class="row heat" tabindex="0" role="img"><div class="icon"><div class="tube"><i></i></div><div class="bulb"></div></div><b></b><div class="says"><small></small><small class="from"></small></div></div>';parent.append(box);
+  const row=box.querySelector('.heat'),num=row.querySelector('b'),[what,from]=row.querySelectorAll('small');let on=false,drawn='',failed=0,stood='';const M=window.GenesisManometer,G=window.GenesisGases,mano=M&&M.dial(box),gases=G&&G.list(box);
+  // A finger opens the words of an instrument and closes them again, on it or anywhere else.
+  let shut=false;const tap=e=>{const at=document.activeElement;shut=false;if(!box.contains(at))return;shut=at.contains(e.target);at.blur();};document.addEventListener('pointerdown',tap,true);box.addEventListener('mousedown',e=>{if(shut)e.preventDefault();shut=false;});
   const show=x=>{if(x===on)return;on=x;box.classList.toggle('on',x);box.setAttribute('aria-hidden',!x);};
-  const name=()=>{const s=[heat,mano&&mano.label].filter(Boolean).join('. ');if(box.getAttribute('aria-label')!==s)box.setAttribute('aria-label',s);};
   function look(){
     if(document.hidden)return;const v=o.idle&&o.idle()?null:o.view();if(!v){show(false);return;}
-    const w=o.world&&o.world();let r=null,p=null;try{r=read(v,w,o.moon&&o.moon(v));}catch(e){}try{p=mano&&window.GenesisManometer.read(v,w);}catch(e){}      // between two worlds a view has no state yet
+    const w=o.world&&o.world();let r=null,p=null,a=null;try{r=read(v,w,o.moon&&o.moon(v));}catch(e){}try{p=mano&&M.read(v,w);}catch(e){}try{a=gases&&G.read(v,w,p);}catch(e){}      // between two worlds a view has no state yet
     if(w&&w.calculated&&r&&r.kind==='ground'&&r.basis==='mean')r.kind='whole';
-    if(w&&w.calculated)for(const x of [r,p])if(x)x.basis='model';      // a world somebody has put together: nothing there is measured
-    if(mano)mano.show(p);box.classList.toggle('mute',!r);box.classList.toggle('both',!!(p&&r));
-    if(!r){const g=v.stage&&v.stage.g||v.g;if((w&&w.id==='earth'||g&&g.name==='Earth')&&!window.GenesisClimate&&Date.now()>failed)learn().catch(()=>{failed=Date.now()+20000;});heat='';name();show(!!p);return;}
-    const c=Math.round(r.c/(r.about?5:1))*(r.about?5:1),R=widen(r.range,r.c),text=(r.about?'≈ ':'')+c.toLocaleString(T.locale).replace('-','\u2212')+' °C',kind=T(KIND[r.kind]),basis=T(BASIS[r.basis]),key=[text,kind,basis].join('|'),rule=R.join();
-    if(rule!==ruled){ruled=rule;box.classList.toggle('long',R[1]>=1e5);scale.replaceChildren(...marks(R).map(x=>{const e=document.createElement('span');e.textContent=x.toLocaleString(T.locale).replace('-','\u2212');e.style.bottom=100*(x-R[0])/(R[1]-R[0])+'%';if(!x)e.className='ice';return e;}));drawn='';}
-    if(key!==drawn){drawn=key;num.textContent=text;what.textContent=kind;from.textContent=basis;box.style.setProperty('--heat',colour(r.c));heat=T('Температура')+': '+text+', '+kind+', '+basis;}
+    if(w&&w.calculated)for(const x of [r,p,a])if(x)x.basis='model';      // a world somebody has put together: nothing there is measured
+    if(mano)mano.show(p);if(gases)gases.show(a);if(row.hidden===!!r)row.hidden=!r;
+    if(!r){const g=v.stage&&v.stage.g||v.g;if((w&&w.id==='earth'||g&&g.name==='Earth')&&!window.GenesisClimate&&Date.now()>failed)learn().catch(()=>{failed=Date.now()+20000;});show(!!(p||a));return;}
+    const c=Math.round(r.c/(r.about?5:1))*(r.about?5:1),R=widen(r.range,r.c),text=(r.about?'≈ ':'')+c.toLocaleString(T.locale).replace('-','\u2212')+' °C',kind=T(KIND[r.kind]),basis=T(BASIS[r.basis]),key=[text,kind,basis].join('|');
+    if(key!==drawn){drawn=key;num.textContent=text;what.textContent=kind;from.textContent=basis;box.style.setProperty('--heat',colour(r.c));row.setAttribute('aria-label',T('Температура')+': '+text+', '+kind+', '+basis);}
     const at=clamp((r.c-R[0])/(R[1]-R[0]),0,1).toFixed(3);if(at!==stood)box.style.setProperty('--at',stood=at);      // between two degrees too, or it goes by jumps
-    name();show(true);
+    show(true);
   }
   const beat=setInterval(look,matchMedia('(pointer:coarse)').matches?250:150);
-  return {box,look,words(){drawn=ruled='';if(mano)mano.words();look();},dispose(){clearInterval(beat);box.remove();}};
+  return {box,look,words(){drawn='';if(mano)mano.words();if(gases)gases.words();look();},dispose(){clearInterval(beat);document.removeEventListener('pointerdown',tap,true);box.remove();}};
 }
-const api={mount,read,earth,bare,computed,field,line,widen,marks,AIR,KIND,BASIS};
+const api={mount,read,earth,summer,bare,computed,field,line,widen,AIR,KIND,BASIS};
 if(typeof module!=='undefined')module.exports=api;
 window.GenesisThermometer=api;
 const top=typeof document!=='undefined'&&document.querySelector('.explore#top');
