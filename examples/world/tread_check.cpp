@@ -2,9 +2,10 @@
 // neighbouring legs are not in the air together while a body stands, and the trunk stays over them.
 //   tread_check [--raw] TABLE.json FOLDER [TABLE.json FOLDER ...]      every "file" of a table that has legs, at its "speed"
 //   tread_check [--raw] BODY.glb SPEED                                  one body, .glb or .glb.gz
+// Then the same at the run that Moves.h makes from the walk, and lying down.
 // --raw: the clips alone, without Tread.h, to see what it does.
 #include "../planet/Json.h"
-#include "Tread.h"
+#include "Moves.h"
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
 #include "third_party/stb/stb_image.h"
@@ -59,12 +60,19 @@ struct Hills { double leg=1; double at(Vec d) const { const double x=d.x*R, y=d.
     Vec point(Vec d) const { d=planet::normalize(d); return d*(R+at(d)); }
     bool operator()(Vec d, double& h, Vec* up) const { h=at(d); if (up) { const double e=.01*leg; const Vec a=point(d+Vec{e/R,0,0})-point(d-Vec{e/R,0,0}), b=point(d+Vec{0,e/R,0})-point(d-Vec{0,e/R,0}); *up=planet::normalize(planet::cross(a,b)); if (planet::dot(*up,d)<0) *up=*up*-1.; } return true; } };
 
-void run(const std::string& name, const std::string& path, double speed, bool raw) {
+void run(std::string name, const std::string& path, double speed, bool raw, bool race=false) {
     Read r; if (!read(body(path),r)) { check(false,name+": cannot be read"); return; } auto& m=r.m;
     Pose rest; for (const auto& n:m.nodes) { NodePose p; p.t=n.t; p.r=n.r; p.s=n.s; rest.push_back(p); }
     int walk=-1, idle=-1; for (int i=0;i<int(m.clips.size());++i) { if (m.clips[std::size_t(i)].name=="Walk") walk=i; if (m.clips[std::size_t(i)].name=="Idle") idle=i; }
     Tread::Rig rig; for (int i=0;i<int(m.nodes.size());++i) Tread::leg(m,i,rig); if (!rig.any() || walk<0) return;
-    double top=0; for (const auto& p:r.points) top=std::max(top,double(p.at.y)); Tread::measure(m,rest,&m.clips[std::size_t(walk)],speed,top,[&](const auto& take) { for (const auto& p:r.points) for (int c=0;c<4;++c) if (p.weight[c]>0) take(p.at,p.joint[c],double(p.weight[c])); },rig);
+    const auto skin=[&](const auto& take) { for (const auto& p:r.points) for (int c=0;c<4;++c) if (p.weight[c]>0) take(p.at,p.joint[c],double(p.weight[c])); };
+    double top=0; for (const auto& p:r.points) top=std::max(top,double(p.at.y)); Tread::measure(m,rest,&m.clips[std::size_t(walk)],speed,top,skin,rig);
+    if (race) {
+        std::vector<mat4> at; worldMatrices(m,rest,at); std::vector<quat> own; for (const auto& a:at) own.push_back(rotationOf(a)); const double pace=speed; auto v=Moves::make(m,rest,own,rig,walk,speed,skin); if (rig.legs.size()<2) return; check(v.clip>=0,name+": no run"); if (v.clip<0) return; walk=v.clip; speed=v.speed; rig=v.rig; name+=" runs";
+        check(speed>pace*1.4 && speed<pace*7,name+": at "+std::to_string(speed)+" m/s after a walk of "+std::to_string(pace));
+        if (v.lies()) { std::vector<mat4> w; worldMatrices(m,v.down,w); double high=0; std::vector<double> ys; for (const auto& p:r.points) { float3 q{}; for (int c=0;c<4;++c) if (p.weight[c]>0) q=q+modelSkinJointMatrix(m.skins[0],std::size_t(p.joint[c]),w).transformPoint(p.at)*p.weight[c]; ys.push_back(q.y); high=std::max(high,double(q.y)); } std::sort(ys.begin(),ys.end());
+            check(ys[ys.size()/20]>-.18*top && ys[ys.size()/20]<.08*top && high<top*.97,name+": it does not lie on the ground, "+std::to_string(ys[ys.size()/20]/top)+" "+std::to_string(high/top)); }
+    }
     if (std::getenv("TREAD_LEGS")) for (const auto& l:rig.legs) { std::printf("  %-8s tip %.3f %.3f %.3f base %.3f air %.2f ",m.nodes[std::size_t(l.foot)].name.c_str(),l.at.x,l.at.y,l.at.z,l.base,l.air); for (bool on:l.stands) std::printf("%c",on ? '#' : '.'); std::printf("\n"); }
     // The foot: what hangs on its bones alone.
     std::vector<std::vector<const Read::Point*>> soles; double leg=0;
@@ -100,16 +108,16 @@ void run(const std::string& name, const std::string& path, double speed, bool ra
     slip=part(slips,.99); hang=part(gaps,.99); sink=part(gaps,.01);
     std::printf("%-46s %2zu legs %5.2f m  slip %.4f  hang %+.4f  sink %+.4f  jump %.3f  stretch %.3f  in the air %.2f  body %.4f  %.1f us\n",name.c_str(),rig.legs.size(),leg,slip,hang,sink,jump,stretch,air/std::max(1,downs),still/leg,spent/frames);
     if (raw) return;
-    check(slip<.004,name+": feet slide"); check(hang<.03,name+": feet hang"); check(sink>-.03,name+": feet sink"); check(jump<.12+speed*dt*6/leg,name+": a foot jumps"); check(pairs==0,name+": neighbouring legs are in the air at rest"); check(still/leg<.02,name+": the trunk jumps"); check(planted>0,name+": nobody stands");
+    check(slip<(race ? .008 : .004),name+": feet slide"); check(hang<(race ? .035 : .03),name+": feet hang"); check(sink>-.03,name+": feet sink"); check(jump<.12+speed*dt*6/leg,name+": a foot jumps"); check(pairs==0,name+": neighbouring legs are in the air at rest"); check(still/leg<(race ? .04 : .02),name+": the trunk jumps"); check(planted>0,name+": nobody stands");
 }
 }
 
 int main(int argc, char** argv) {
     std::vector<std::string> a(argv+1,argv+argc); const bool raw=!a.empty() && a[0]=="--raw"; if (raw) a.erase(a.begin()); int seen=0;
     for (std::size_t i=0;i+1<a.size();i+=2) {
-        if (a[i].find(".glb")!=std::string::npos) { ++seen; run(a[i],a[i],std::stod(a[i+1]),raw); continue; }
+        if (a[i].find(".glb")!=std::string::npos) { ++seen; run(a[i],a[i],std::stod(a[i+1]),raw); run(a[i],a[i],std::stod(a[i+1]),raw,true); continue; }
         const std::string table=slurp(a[i]); std::set<std::string> done;      // by the text: looks carry their own files and speeds
-        for (std::size_t at=0;(at=table.find("\"file\":\"",at))!=std::string::npos;) { at+=8; const std::string name=table.substr(at,table.find('"',at)-at); const auto s=table.find("\"speed\":",at), next=table.find("\"file\":\"",at); if (s>next || !done.insert(name).second) continue; ++seen; run(name,a[i+1]+"/"+name+".glb.gz",std::strtod(table.c_str()+s+8,nullptr),raw); }
+        for (std::size_t at=0;(at=table.find("\"file\":\"",at))!=std::string::npos;) { at+=8; const std::string name=table.substr(at,table.find('"',at)-at); const auto s=table.find("\"speed\":",at), next=table.find("\"file\":\"",at); if (s>next || !done.insert(name).second) continue; ++seen; for (bool race:{false,true}) run(name,a[i+1]+"/"+name+".glb.gz",std::strtod(table.c_str()+s+8,nullptr),raw,race); }
     }
     check(seen>0,"nobody was looked at"); std::printf("%s\n",bad ? "FAILED" : "ok"); return bad ? 1 : 0;
 }
