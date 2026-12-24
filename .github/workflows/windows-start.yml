@@ -7,12 +7,17 @@ on:
 permissions:
   contents: read
 jobs:
-  try:
+  open:
     runs-on: windows-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        tour: ['earth earth@4000 earth@85 moon moon@100', 'mars mars@200 venus venus@20000 jupiter saturn saturn-rings', 'film-miller film-miller@200 film-tatooine film-tatooine@200 film-m6-117@200', 'film-pandora film-pandora@60 film-arrakis@200 film-yavin-4@60 film-death-star', 'europa europa@100 titan enceladus uranus neptune sun mercury']
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/bench }
       - run: npm install --no-save playwright
         env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
-      - run: node tools/bench/tmp/try.mjs
+      - run: node tools/bench/windows_start.mjs https://chromealex.github.io/AIVERSE-SDK-GENESIS/ chrome 45 out
+        env: { FIX: '1', OPEN: '1', TOUR: '${{ matrix.tour }}' }
