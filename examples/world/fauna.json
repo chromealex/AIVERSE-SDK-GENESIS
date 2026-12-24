@@ -88,6 +88,9 @@
  "life-quartz":{"real":false,"invented":true,"kinds":[
   {"file":"quartz.mirror","name":"Зеркальник","ground":"land","herd":[4,8],"share":1,"speed":0.55,"length":3.2,"tall":1.5},
   {"file":"quartz.halo","name":"Кольцекрыл","ground":"aloft","herd":[6,13],"share":1,"fly":[6,35],"speed":8,"length":2.2,"tall":0.3},
-  {"file":"quartz.organ","name":"Стеклянный орган","ground":"land","herd":[90,130],"share":1,"grove":[18,170],"speed":0,"length":2.8,"tall":5.4}]}
+  {"file":"quartz.organ","name":"Стеклянный орган","ground":"land","herd":[90,130],"share":1,"grove":[18,170],"speed":0,"length":2.8,"tall":5.4}]},
+ "film-pandora":{"real":false,"invented":true,"kinds":[
+  {"file":"pandora.lantern","name":"Фонарник","ground":"land","herd":[70,110],"share":3,"grove":[6,40],"speed":0,"length":3.2,"tall":3.4},
+  {"file":"pandora.parasol","name":"Зонтичник","ground":"land","herd":[40,70],"share":2,"grove":[11,75],"speed":0,"length":6.8,"tall":9.1}]}
 }
 }
