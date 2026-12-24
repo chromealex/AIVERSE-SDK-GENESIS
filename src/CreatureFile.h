@@ -13,6 +13,14 @@ inline Coat coatOf(const Body& b) {
     const double S=std::cbrt(g.trunk*g.wide*g.deep), own=double(g.seed>>11&255)/255; return {g.shag>0 ? g.shag : S*mix(.050,.125,own*own),S*mix(.0095,.0130,own),g.plan==Plan::radial};
 }
 
+/// What the hide is made of, for a lens close up (examples/world/Hide.h): the cover and its size in metres, of a hair, a scale, a feather. Empty: bark and leaves.
+inline std::string hideOf(const Body& b) {
+    const Genome& g=b.genome; if (g.plan==Plan::home || g.plan==Plan::seed || g.plan==Plan::whirl) return {}; const double S=std::cbrt(g.trunk*g.wide*g.deep), m=std::pow(S,.7); const char* w="skin"; double size=std::clamp(.0045*m,.0008,.012);
+    if (!g.guise) switch (g.cover) { case Cover::fur: w="fur"; size=std::clamp(.0004*S,.00010,.00020); break; case Cover::feathers: w="feathers"; size=std::clamp(.037*std::pow(S,.4),.008,.050); break; case Cover::scales: w="scales"; size=std::clamp(.0110*m,.0012,.026); break;
+        case Cover::plates: w="scales"; size=std::clamp(.0150*m,.0020,.034); break; case Cover::chitin: w="shell"; size=std::clamp(.0030*std::sqrt(S),.0006,.006); break; case Cover::skin: break; }
+    char t[64]; std::snprintf(t,sizeof t,"hide %s %.5f",w,size); return t;
+}
+
 inline std::string glb(const Body& b) {
     std::string bin, views, access, meshes, nodes, clips; int nv=0, na=0; const auto num=[](double v) { char t[32]; std::snprintf(t,sizeof t,"%.6g",std::isfinite(v) ? v : 0.); return std::string(t); };
     const auto put=[&](const void* p, std::size_t bytes, int target) { while (bin.size()%4) bin.push_back('\0'); views+=(nv ? ",{\"buffer\":0,\"byteOffset\":" : "{\"buffer\":0,\"byteOffset\":")+std::to_string(bin.size())+",\"byteLength\":"+std::to_string(bytes)+(target ? ",\"target\":"+std::to_string(target) : "")+"}"; bin.append(static_cast<const char*>(p),bytes); return nv++; };
@@ -31,6 +39,7 @@ inline std::string glb(const Body& b) {
             prims+=(prims.empty() ? "" : ",")+std::string("{\"attributes\":{\"POSITION\":")+std::to_string(p)+",\"NORMAL\":"+std::to_string(n)+",\"TEXCOORD_0\":"+std::to_string(t)+",\"JOINTS_0\":"+std::to_string(j)+",\"WEIGHTS_0\":"+std::to_string(w)+(tint<0 ? "" : ",\"COLOR_0\":"+std::to_string(tint))+"},\"indices\":"+std::to_string(i)+",\"material\":"+std::to_string(mat)+"}"; }
         meshes+=(l ? "," : "")+std::string("{\"name\":\"")+names[l]+"\",\"primitives\":["+prims+"]}"; }
     const Coat hair=coatOf(b); const std::string coat=hair.length<=0 ? "" : ",{\"name\":\"coat "+num(hair.length)+" "+num(hair.width)+(hair.round ? " round" : "")+"\"}";      // no face has it: its name tells the scene what hair to grow
+    const std::string cover=hideOf(b), hide=cover.empty() ? "" : ",{\"name\":\""+cover+"\"}";
     const int nb=int(b.bones.size()); std::vector<float> inverse; std::string joints;
     for (int i=0;i<nb;++i) { const auto& q=b.bones[std::size_t(i)]; const V at=q.parent<0 ? q.at : q.at-b.bones[std::size_t(q.parent)].at; std::string kids; for (int k=0;k<nb;++k) if (b.bones[std::size_t(k)].parent==i) kids+=(kids.empty() ? "" : ",")+std::to_string(k); nodes+=(i ? "," : "")+std::string("{\"name\":\"")+q.name+"\",\"translation\":["+num(at.x)+","+num(at.y)+","+num(at.z)+"]"+(kids.empty() ? "" : ",\"children\":["+kids+"]")+"}"; joints+=(i ? "," : "")+std::to_string(i); for (float v:{1.f,0.f,0.f,0.f,0.f,1.f,0.f,0.f,0.f,0.f,1.f,0.f,float(-q.at.x),float(-q.at.y),float(-q.at.z),1.f}) inverse.push_back(v); }
     std::string scene="0"; for (std::size_t l=0;l<b.copies.size();++l) { nodes+=",{\"name\":\"body"+std::to_string(l)+"\",\"mesh\":"+std::to_string(l)+",\"skin\":0}"; scene+=","+std::to_string(nb+int(l)); }
@@ -41,7 +50,7 @@ inline std::string glb(const Body& b) {
         clips+=(c ? "," : "")+std::string("{\"name\":\"")+q.name+"\",\"samplers\":["+samplers+"],\"channels\":["+channels+"]}"; }
     while (bin.size()%4) bin.push_back('\0');
     std::string text="{\"asset\":{\"version\":\"2.0\",\"generator\":\"GENESIS src/Creature.h\"},\"scene\":0,\"scenes\":[{\"nodes\":["+scene+"]}],\"nodes\":["+nodes+"],\"meshes\":["+meshes+"],\"skins\":[{\"joints\":["+joints+"],\"inverseBindMatrices\":"+std::to_string(bind)+",\"skeleton\":0}],\"animations\":["+clips+"],"
-        "\"materials\":[{\"name\":\"skin\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}},{\"name\":\"eye\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"roughnessFactor\":0.08,\"metallicFactor\":0}}"+coat+"],"
+        "\"materials\":[{\"name\":\"skin\",\"pbrMetallicRoughness\":{\"metallicFactor\":0}},{\"name\":\"eye\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"roughnessFactor\":0.08,\"metallicFactor\":0}}"+coat+hide+"],"
         "\"bufferViews\":["+views+"],\"accessors\":["+access+"],\"buffers\":[{\"byteLength\":"+std::to_string(bin.size())+"}]}"; while (text.size()%4) text.push_back(' ');
     std::string o; const auto u32=[&](std::uint32_t v) { o.append(reinterpret_cast<const char*>(&v),4); }; u32(0x46546c67u); u32(2); u32(std::uint32_t(28+text.size()+bin.size())); u32(std::uint32_t(text.size())); u32(0x4e4f534au); o+=text; u32(std::uint32_t(bin.size())); u32(0x004e4942u); o+=bin; return o;
 }
