@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: [muddy water at coasts](docs/sea.md) is where it was measured (`examples/planet/Murk.h`, `tools/silt/pack.py`, a year of Sentinel-2): port channels and heads of muddy gulfs that a map calls open sea are no longer turquoise, clear seas stay clear.
 - World viewer: the ground with single grains no longer takes the video card away from the page on Windows. Direct3D refused its shader, the browser called it ready all the same, and the first drawing with it was the end. The shader is put right, and a refused one is never drawn with again; the grains of loose ground, walls and streets are back there, their program for the ground is built in 4-32 s and not 34-85. Left out on Windows: the finest skin of solid rock and the grains of wrecks ([docs/world-viewer.md](docs/world-viewer.md))
 - Damaged saves, network messages and world codes are refused and no longer crash the game ([docs/hostile-bytes.md](docs/hostile-bytes.md)). Every part of the living world has `valid()` (`src/Valid.h`), and `restore()` asks it. A failed late join leaves the world as it was, commands with broken numbers are dropped, a link closes on a frame over 64 MB. Checks `hostile_0/1`, workflows Sanitizers and iOS.
 - Windows: the checks no longer need more memory than the compiler has, long shader texts are split into pieces MSVC takes (`long_strings`).
