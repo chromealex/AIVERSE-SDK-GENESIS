@@ -157,7 +157,8 @@ window.GenesisFilms = async o => {
   }
   const green = () => at && PLACES[at.world.id]?.years && [at.view, at.view.view].find(v => v && v.verdure);      // the page hands over its own view, the scene's lies inside
   const grow = () => { const v = green(); if (v) v.verdure(at.world.id, years).catch(e => console.warn(e)); };
-  function buttons() {
+  function buttons(w) {      // w: the world the page fills its places for; on the way to it `at` is still the one before
+    if (w && w.id && (!at || w !== at.world)) return;
     const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
     for (const b of e.querySelectorAll('[data-film], .film-years')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
     e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false; if (green()) calendar(e);
