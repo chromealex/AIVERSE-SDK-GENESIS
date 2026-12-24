@@ -138,8 +138,8 @@ public:
     bool suns(gfx::Device& dev) override { const int n=air_.textures; dev.waitIdle(); lightDraw_.shutdown(dev); lightDraw_={}; return lightDraw_.init(dev,"herd light",{air_.glsl(0)+"uniform highp sampler2D tex"+std::to_string(n)+";\n#define BONES tex"+std::to_string(n)+kLight,n+1,3}); }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
-        radius_=f.radius;
         if (f.body!=body_) return;
+        radius_=f.radius;
         rows_=0; stand_.clear(); float large=0; for (auto& k:kinds_) for (auto& l:k->levels) l.count=0;
         if (all_.empty() || kinds_.empty()) return;
         drawn_=floor ? floor(f) : nullptr;
