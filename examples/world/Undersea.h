@@ -140,7 +140,8 @@ public:
         if (sea_.model().locked) v.solarHigh=std::asin(std::clamp(planet::dot(planet::normalize(f.eye),f.turn[0]*double(f.sun.x)+f.turn[1]*double(f.sun.y)+f.turn[2]*double(f.sun.z)),-1.,1.))*180/planet::kPi;
         v.pixels=f.height/(2*double(lens.wide[1])); shed(dev,v.bed>-1.2 && high>0 ? 0 : phone_ ? 60e6 : 160e6,30);         // over dry land nobody waits for them
         if (v.bed<-1.2 && high<kNearSea*std::min(1.,-v.bed/40+.1)) { load(v,high<150); v.sst=surfaceC(planet::normalize(f.eye)); }
-        if (!sea_.under() || !sea_.shown()) { air_=-1; above_=true; return; }
+        // An eye that has come up gets used to the day again; at the skin of the water its lower half looks on through the same white (Waterline.h).
+        if (!sea_.under() || !sea_.shown()) { if (planet::length(white_)>0) white_=white_+(Vec{1,1,1}-white_)*(1-std::exp(-f.dt/.45)); air_=-1; above_=true; return; }
         if (!was) { life_.enter(); if (above_ && !instant_ && high>-1.5) { air_=0; entered_=f.eye; } }
         above_=false;
         shown_=true;
@@ -195,6 +196,8 @@ public:
         return std::min(all ? .3+.7*have/all : 1.,shown_ ? .4+.6*life_.ready() : 1.);
     }
     bool under() const { return shown_; }
+    /// What the eye calls white, as a gain on the picture.
+    Vec white() const { return planet::length(white_)>0 ? white_ : Vec{1,1,1}; }
 
     // For whoever is drawn in this light after it (Vents.h): Sea::optics() with lampOn, dayAt, lit, seen and the block U3 of kBlock.
     std::string optics() const { const auto n=std::to_string(sea_.textures()); return sea_.optics()+kBlock+"uniform sampler2D tex"+n+";\n#define SKIN tex"+n+"\n"+kLit; }
