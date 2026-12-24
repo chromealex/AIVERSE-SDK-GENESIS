@@ -4,7 +4,7 @@
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
 #include "../planet/Iceberg.h"
-#include "../planet/Isles.h"
+#include "../planet/IsleLand.h"
 #include "../planet/Imagine.h"
 #include "../planet/MoonHeights.h"
 #include "../planet/Tracks.h"
@@ -70,7 +70,7 @@ constexpr Grow kGrow[]{
     {"pack",world::Rafts::grow},
     {"stones",planet::Scree::grow},
     {"undersea",world::growBed},
-    {"isles",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { planet::growIsle(t,out); }},
+    {"isles",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t.level>3) planet::growIsleGround(s,t,out); else planet::growIsle(t,out); }},
 };
 std::vector<std::uint8_t> grown;
 /// A square of 6 degrees of tools/cities/world.py, 1440 x 1440, the root of the built share. Most of it is empty land: only the blocks of

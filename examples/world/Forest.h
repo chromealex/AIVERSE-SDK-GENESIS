@@ -173,11 +173,8 @@ public:
         std::memcpy(p.grove.trees.data(),bytes+sizeof m,p.grove.trees.size()*sizeof(planet::Tree)); shaped(land,p);
     }
     /// Trees that stand on no ground of the planet, as those of its islands (Isles.h). The list takes the place of the one before.
-    void guests(gfx::Device& dev, int body, std::vector<planet::Grove> list) {
-        const auto i=lands_.find(body); if (i==lands_.end()) return; Land& land=*i->second; for (auto& p:land.aloft) world::drop(dev,p.sheet); land.aloft.clear();
-        for (auto& g:list) { Patch& p=land.aloft.emplace_back(); p.planted=true; p.born=now_; p.grove=std::move(g); shaped(land,p); }
-    }
-    bool hosts(int body) const { const auto i=lands_.find(body); return i!=lands_.end() && !i->second->aloft.empty(); }
+    void guests(int body, std::vector<planet::Grove> list) { if (const auto i=lands_.find(body); i!=lands_.end()) { i->second->coming=std::move(list); i->second->called=true; } }
+    bool hosts(int body) const { const auto i=lands_.find(body); return i!=lands_.end() && (i->second->called || !i->second->aloft.empty()); }
     void town(ForestTown t) { town_=std::move(t); }
     /// Open ground for a camera that stands: no trunk within r metres of the line from a to b, metres from the centre of the body. The list takes the place of the one before.
     struct Glade { Vec a, b; double r=0; };
@@ -207,7 +204,7 @@ public:
     void shadowReach(double metres) { fixed_=metres; }
 
     void prepare(gfx::Device& dev, const Frame& f) override {
-        Land* l=find(f); if (!l) return;
+        Land* l=find(f); if (!l) return; if (l->called) receive(dev,*l);
         // The dither between two models is for a camera that goes. Where it stands every tree and every leaf comes to one of them, or a grid of dots would stay in the picture.
         band_=instant_ ? 0 : planet::length(f.eye-stood)>.002 ? std::min(1.f,band_+float(f.dt)*4) : std::max(0.f,band_-float(f.dt)*1.25f); stood=f.eye;
         now_=l->at=f.seconds; l->drawn=false; l->shown.clear(); l->runs.clear(); l->castRuns.clear(); l->share=1;
@@ -349,7 +346,7 @@ private:
     };
     struct Land {
         ForestPlan plan; std::vector<Form> forms; std::vector<int> first, count;
-        std::unordered_map<std::uint64_t,Patch> patches; std::vector<Patch> aloft; std::vector<Shown> shown; std::vector<Run> runs, castRuns, mapRuns[4]; unsigned sorted=0;       // mapRuns: those that stand in one of the nested maps, for the maps in `sorted`
+        std::unordered_map<std::uint64_t,Patch> patches; std::vector<Patch> aloft; std::vector<planet::Grove> coming; bool called=false; std::vector<Shown> shown; std::vector<Run> runs, castRuns, mapRuns[4]; unsigned sorted=0;       // mapRuns: those that stand in one of the nested maps, for the maps in `sorted`
         struct RindRun { const Form* form; int first, count; bool fine, green, thin; }; std::vector<RindRun> rinds; float leaves=0, rind=0, round=0;      // Closeup.h: metres to which it comes in this frame
         Air air; gfx::TextureHandle skin, shape, trees; int room=0; std::vector<std::uint8_t> sent;
         Block block{}; GroundBlock land; float4 ground[2]; double share=1, zoom=1; double at=-1, near=0; bool drawn=false; Patch street;
@@ -666,6 +663,17 @@ private:
     static float part(float x) { return x-std::floor(x); }
 
     /// Forms for the planted trees whose models are there; bake() takes the cards anew, and only then these trees are planted.
+    /// A grove of the guests that stood there already stays as it is and does not grow in anew.
+    void receive(gfx::Device& dev, Land& land) {
+        auto was=std::move(land.aloft); land.aloft.clear(); land.called=false;
+        for (auto& g:land.coming) {
+            const auto k=std::find_if(was.begin(),was.end(),[&](const Patch& p) { return p.grove.trees.size()==g.trees.size() && planet::length(p.grove.middle-g.middle)<.01; });
+            if (k!=was.end()) { land.aloft.push_back(std::move(*k)); was.erase(k); continue; }
+            Patch& p=land.aloft.emplace_back(); p.planted=true; p.born=now_; p.grove=std::move(g); shaped(land,p);
+        }
+        for (auto& p:was) world::drop(dev,p.sheet);
+        land.coming.clear();
+    }
     void parks(Land& l) {
         for (std::size_t i=0;i<kPark.size();++i) {
             const auto s=species_.find(std::string(kPark[i].model)); if (l.park[i]>=0 || s==species_.end()) continue;
