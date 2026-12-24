@@ -110,6 +110,8 @@ Four ways, from quickest to richest:
    (`kit::Look`), `kit::bakePlayer` adds a human figure. `kit::species` and `kit::config` start a `living::World`,
    `kit::Animator` picks the clip for each animal; `kit::Game` ([`src/KitGame.h`](../src/KitGame.h)) adds weather, fire,
    villages, quests and riding. Bake at load time or on a worker thread.
+   `kit::populate` swaps the five plans for the [generated animals](wildlife.md) of the planet, up to thirty kinds,
+   and `kit::flourish` the plants, several kinds a layer.
 3. **C++ body generator** (`src/Morph*.h`, CLI `morph export <vector> <seed> - out.glb --gait`):
    plan vector to skinned, UV-mapped, textured GLB with gait clips. Runtime-ready but still
    experimental: see [morph-runtime.md](morph-runtime.md) for what passes quality checks.

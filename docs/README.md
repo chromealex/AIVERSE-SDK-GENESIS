@@ -29,6 +29,7 @@ Labels:
 |---|---|---|---|
 | One call for a whole planet and a designer brief | `world` | stable | [world.md](world.md) *RU* |
 | Animal body plans from physics | `bodyplan` | stable | [bodyplan.md](bodyplan.md) *RU*, [evolution.md](evolution.md) *RU* |
+| Generated animals and plants of a planet: up to thirty kinds with painted, animated bodies, trees, shrubs and herbs | `wildlife`, `wildflora`, `src/Wildlife.h`, `src/WildFlora.h`, `kit::populate`, `kit::flourish`, `genesis_export wild` | experimental | [wildlife.md](wildlife.md) *RU* |
 | Plant plans from physics | `plantplan` | stable | [plantplan.md](plantplan.md) *RU* |
 | Biomes, food webs, seasons, migrations | `biomes` | stable | [biomes.md](biomes.md) *RU*, [tutorial 4](tutorials/04-climate-and-biomes.md) |
 | Real planets from catalogue values (star, orbit, mass, radius) to air, climate and life | `exoplanet` | experimental | [exoplanet.md](exoplanet.md), [validation.md](validation.md), [organisms.md](organisms.md), [surface.md](surface.md) |

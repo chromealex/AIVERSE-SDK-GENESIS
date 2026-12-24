@@ -32,10 +32,12 @@ struct Numbers {
         return t;
     }
 };
-inline constexpr const char* kNumbersGlsl="uniform highp sampler2D tex0;\nfloat rAway=0.;\nvec4 corners(int a,int b,int s){ if(s>95) s-=64; return texelFetch(tex0,ivec2((a&127)+(s&7)*128,(b&127)+(s>>3)*128),0); }\n";
+inline constexpr const char* kNumbersGlsl="uniform highp sampler2D tex0;\nfloat rAway=0., rHole=0., rCloud=0.;\nvec4 corners(int a,int b,int s){ if(s>95) s-=64; return texelFetch(tex0,ivec2((a&127)+(s&7)*128,(b&127)+(s>>3)*128),0); }\n";
 struct Given {
     vec4 rPlan;       // x: nothing yet
     float rAway=0;    // metres from the eye: small creases are left out far off, where they are finer than a pixel; the camera itself meets all of them
+    float rHole=0;    // what rime() has found on its way: hole() there, or -200 where it did not matter; rCloud: metres to a frozen cloud, 1e9 where the ice is nearer
+    float rCloud=0;
     static vec4 corners(int a, int b, int s) { return {Numbers::one(a,s,b)/255.f,Numbers::one(a+1,s,b)/255.f,Numbers::one(a,s,b+1)/255.f,Numbers::one(a+1,s,b+1)/255.f}; }
 };
 
@@ -141,12 +143,12 @@ GENESIS_BOTH(Field,kRimeGlsl,
     float cloud(vec3 p) { return cloudBy(p,1e9f); }
     // Metres to the nearest wall, less rather than more; below zero inside it.
     float rime(vec3 p) {
-        bool top=p.y>-60.f; float v=0.f; float d=0.f; bool near=false;
+        bool top=p.y>-60.f; float v=0.f; float d=0.f; bool near=false; rHole=-200.f; rCloud=1e9f;
         if (top) {
             // Far from the ice its small shapes are left out: a sixth of the way at most.
             float s=side(p.x,p.z); float far=swellFar(p.x,p.z,s); float w=p.y-far-10.2f; if (w<60.f) w=p.y-iceBy(p.x,p.z,far,p.y); d=w*.40f; near=w<30.f;
         } else { float far=dome(p.x,p.z)-p.y; v=far-29.6f; if (v<200.f) v=far+ribs(p.x,p.z); d=v*.6f; near=d<112.f; }       // no hole is wider than that
-        if (near) d=max(d,hole(p)*.6f); if (top) return min(d,cloudBy(p,d));
+        if (near) { rHole=hole(p); d=max(d,rHole*.6f); } if (top) { float c=cloudBy(p,d); if (c>=d) return d; rCloud=c; return c; }
         if (v>-60.f && p.y<-250.f) { d=melt(d,pillar(p),58.f); float b=(p.y+1128.f)*.5f; if (b<d+34.f) d=melt(d,(p.y-bed(p.x,p.z))*.5f,34.f); if (p.y<-1160.f) d=min(d,porous(p)); } return d;
     }
 )
