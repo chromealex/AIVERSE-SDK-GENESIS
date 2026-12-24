@@ -27,16 +27,21 @@ struct MossBed {
     }
     static double smooth(double a, double b, double x) { x=std::clamp((x-a)/(b-a),0.,1.); return x*x*(3-2*x); }
 
-    /// How sure it is that moss lies at a place of the chart (metres along the face, from the middle of the planet), -1..1, 0 on its border: as a crust that takes the
-    /// place of the meadow, and as moss of a wood. Steep: it lies on the side of the chart, where the noise is another one.
-    static std::array<double,2> sure(const planet::Cover& c, double x, double y) {
-        const double sand=c.sand/255., rock=c.rock/255., snow=c.snow/255., ice=c.ice/255., grass=c.grass/255., trees=c.trees/255.; if (c.lava>40) return {-1,-1};
+    /// Which of the first eight kinds of ground of Macro.h lies at a place of the chart: how strongly each wants it, the strongest gets it.
+    static std::array<double,8> claims(const planet::Cover& c, double x, double y) {
+        const double sand=c.sand/255., rock=c.rock/255., snow=c.snow/255., ice=c.ice/255., grass=c.grass/255., trees=c.trees/255.;
         const double n1=noise(x,y,2,11)*.45+noise(x,y,.5,12)*.35+noise(x,y,.125,15)*.2, n2=noise(x,y,4,13)*.45+noise(x,y,.8,14)*.35+noise(x,y,.16,16)*.2;
         const double free=std::max(1-snow-ice,0.), wood=smooth(.08,.72,trees+(n1-.5)*.3*(trees>=.02))*(1-.8*rock)*free, green=grass*(1-wood)*free, left=std::max(1-wood-green*.9,0.);
         const double moss=smooth(.46,.68,n1), twig=smooth(.50,.72,n2)*(1-moss);
         const double w[8]={sand*left,std::max(1-sand-rock-snow-ice,0.)*left,rock*left,snow,green,wood*(1-moss)*(1-twig),wood*moss,wood*twig};
         double r1=n1, r2=n2; { const double ex=x+.010*noise(x,y,.0625,21), ey=y+.010*noise(x,y,.0625,22); double size=.03125, much=.34; for (std::uint32_t o=0;o<2;++o, size*=.25, much*=.8) { r1+=much*noise(ex,ey,size,23+o); r2+=much*noise(ex,ey,size,27+o); } }
-        double v[8]; for (int k=0;k<8;++k) v[k]=w[k]*std::exp2(1.5*(std::cos(k*2.4)*r1+std::sin(k*2.4)*r2));
+        std::array<double,8> v; for (int k=0;k<8;++k) v[k]=w[k]*std::exp2(1.5*(std::cos(k*2.4)*r1+std::sin(k*2.4)*r2));
+        return v;
+    }
+    /// How sure it is that moss lies at a place of the chart (metres along the face, from the middle of the planet), -1..1, 0 on its border: as a crust that takes the
+    /// place of the meadow, and as moss of a wood. Steep: it lies on the side of the chart, where the noise is another one.
+    static std::array<double,2> sure(const planet::Cover& c, double x, double y) {
+        if (c.lava>40) return {-1,-1}; const auto v=claims(c,x,y);
         const auto against=[&](int k) { double most=.02; for (int i=0;i<8;++i) if (i!=k) most=std::max(most,v[i]); return (v[k]-most)/(v[k]+most); };
         return {against(4),against(6)};
     }
