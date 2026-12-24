@@ -151,6 +151,6 @@ async function onward() {
 // The canvas as it is, while its picture still stands: only between the drawing of a frame and its end.
 const photo = () => new Promise(ok => { const c = document.querySelector('#top .sky canvas'), g = document.createElement('canvas'); let left = 6; if (!c) return ok(null); g.className = 'universe-still'; g.width = c.width; g.height = c.height; const p = g.getContext('2d', { willReadFrequently: true });
   const take = () => { p.drawImage(c, 0, 0); const d = p.getImageData(g.width >> 1, g.height >> 1, 8, 8).data; if (d.some((v, i) => i % 4 < 3 && v > 8)) return ok(g); if (--left) requestAnimationFrame(take); else ok(null); }; requestAnimationFrame(take); });
-T.onchange(() => { if (!el.hidden && view) words(true); });
+T.onchange(() => { if (!el.hidden && view) words(true); }, 2);
 window.GenesisUniverse = { open, close, quit() { if (el.hidden) return; if (view) view.cosmos(false); leave(); }, seek(q) { play(false); seek(q); }, onward, get s() { return s; }, get on() { return !el.hidden; }, get playing() { return playing; }, chapters: CHAPTERS };
 })();

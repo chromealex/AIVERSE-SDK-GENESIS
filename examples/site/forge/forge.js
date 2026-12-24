@@ -34,6 +34,9 @@ const STORE = 'genesis.system', SHELF = 'genesis.systems', read = k => { try { r
 let full = false; const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); full = false; } catch (e) { full = true; } };
 const localName = s => ({ ...s, name: T(s.name), planets: s.planets.map(p => ({ ...p, n: T(p.n), moons: p.moons && p.moons.map(m => ({ ...m, n: T(m.n) })) })) });
 const start = k => k === 'random' ? S.random(Math.random, T.code === 'ru') : S.clean({ v: 1, ...localName(S.STARTS[k]), name: S.STARTS[k].name ? T(S.STARTS[k].name) : S.name(Math.random, T.code === 'ru') });
+// The names of the ready systems speak the language of the page until somebody writes their own.
+const given = new Map(), learn = () => { for (const q of Object.values(S.STARTS)) for (const n of [q.name, ...q.planets.flatMap(p => [p.n, ...(p.moons || []).map(m => m.n)])]) if (n) given.set(T(n), n).set(n, n); }, own = n => given.has(n) ? T(given.get(n)) : n; learn();
+const rename = q => { q.name = own(q.name); for (const p of q.planets) { p.n = own(p.n); for (const m of p.moons || []) m.n = own(m.n); } };
 let sys, sid = null, dirty = false, past = [], ahead = [];
 try { const k = read(STORE); sys = S.clean(k.sys); sid = k.sid || null; dirty = !!k.dirty; } catch (e) { sys = start('first'); }
 const copy = q => JSON.parse(JSON.stringify(q)), body = id => { id = String(id || '').replace(/^my-/, ''); for (const p of sys.planets) { if (p.id === id) return { p }; const m = p.moons.find(m => m.id === id); if (m) return { p, m }; } return {}; };
@@ -327,7 +330,7 @@ const forge = {
   show(w) { const first = !open; open = true; for (const e of [side, pill, strip]) e.hidden = false; o.box.classList.add('mine'); if (film && w.id !== STAR) stop(true); if (first) { before = performance.now(); settle(true); } if (!running) running = requestAnimationFrame(run); panel(); paintGrounds(); },
   hide() { if (!open) return; if (film) stop(true); open = false; for (const e of [side, pill, strip, sheet, tip]) e.hidden = true; o.box.classList.remove('mine', 'looking'); cancelAnimationFrame(running); running = 0; thinker.tell({ stop: true }); rebase(); store(); if (held) { held = false; const v = view(); if (v) v.time(real()); day = epoch = real(); } },
   async load(text) { const q = await S.decode(text); if (dirty && sys.planets.length) shelve(true); sys = q; forget(); sid = null; dirty = true; past = []; ahead = []; epoch = day; store(); faults = O.check(sys); refresh(); if (open) settle(true); },
-  speak() { side.setAttribute('aria-label', T('Собрать свою систему')); stability.h = ''; refresh(); panel(); if (!sheet.hidden) shelfSheet(); }, get state() { return sys; }, edit, body, get faults() { return faults; }, get verdict() { return verdict; }, get made() { return made; }, act: (k, v) => ACTS[k](v)
+  speak() { rename(sys); learn(); store(); side.setAttribute('aria-label', T('Собрать свою систему')); stability.h = ''; refresh(); panel(); if (!sheet.hidden) shelfSheet(); }, get state() { return sys; }, edit, body, get faults() { return faults; }, get verdict() { return verdict; }, get made() { return made; }, act: (k, v) => ACTS[k](v)
 };
 new ResizeObserver(draw).observe(strip); addEventListener('pagehide', () => { if (open) { rebase(); store(); } });
 addEventListener('keydown', e => { if (!open || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || /text/.test(e.target.type)) return; e.preventDefault(); e.shiftKey ? travel(ahead, past) : travel(past, ahead); });
