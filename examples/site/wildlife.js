@@ -5,6 +5,7 @@
 "use strict";
 if(!window.T)return;
 const NAMES=3,FAR=900;                      // names on the screen at once; metres to the farthest named herd
+const LOST='Никого не нашлось. Перелетите в другое место этой планеты и нажмите ещё раз.';
 let at=null,turn=0,run=0,w=0,h=0,told='',who='';      // told: the words under the animals, who: the kind they are about; class past: they are of another age
 const stage=()=>at&&(at.view.stage||at.view),herds=()=>{const v=stage(),w=at&&at.world;return v&&v.fauna&&!(w&&/^(craft|star|belt|ring|hole|companion)$/.test(w.kind||''))&&v.fauna.has()?v.fauna:null;};      // the view of a station belongs to the planet under it: its herds are not the station's
 const layer=document.createElement('div');layer.className='herds';layer.setAttribute('aria-hidden','true');
@@ -24,7 +25,7 @@ function pool(){
 }
 async function wade(e){
   const mine=at,f=herds(),b=e.currentTarget;if(!f||!f.sea||b.disabled)return;b.disabled=true;
-  try{const film=f.sea.kinds.some(k=>k.film);if(!await f.sea.go()||at!==mine)return;const p=mine.spots.querySelector('p');if(p){p.textContent=told=T(film?'Тулкун, илу и акула с рифов взяты из фильма, остальные животные этого моря придуманы по числам планеты.':'Животные этого моря придуманы по числам планеты.');who='';p.classList.remove('past');}
+  try{const film=f.sea.kinds.some(k=>k.film);const found=await f.sea.go();if(at!==mine)return;if(!found){say(T(LOST));return;}const p=mine.spots.querySelector('p');if(p){p.textContent=told=T(film?'Тулкун, илу и акула с рифов взяты из фильма, остальные животные этого моря придуманы по числам планеты.':'Животные этого моря придуманы по числам планеты.');who='';p.classList.remove('past');}
     for(const x of mine.spots.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed','false');
   }finally{b.disabled=false;}
 }
@@ -37,7 +38,7 @@ async function visit(e){
   const mine=at,f=herds(),b=e.currentTarget;if(!f||b.disabled)return;b.disabled=true;
   try{await f.read();const film=f.kinds.filter(k=>k.film),list=film.length?film:f.kinds.filter(k=>!k.fly&&!k.grove);let spot=null,night=null;      // night: a kind that shuns every sun is shown where and when it is dark
     for(let i=0;i<list.length&&!spot;i++){const k=list[turn++%list.length];night=k.dark&&mine.darken?mine.darken():null;spot=await f.find(k.body,night||undefined);}
-    if(at!==mine||!spot)return;for(const x of mine.spots.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed','false');show({...list.find(k=>k.file===spot.file),...spot},night);
+    if(at!==mine)return;if(!spot){say(T(LOST));return;}for(const x of mine.spots.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed','false');show({...list.find(k=>k.file===spot.file),...spot},night);
   }finally{b.disabled=false;}
 }
 function names(){                           // follow the herds while the camera is near them
