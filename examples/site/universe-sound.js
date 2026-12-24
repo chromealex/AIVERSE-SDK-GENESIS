@@ -17,8 +17,8 @@ const CHORDS = [[0, [26, 38, 45]], [P + 32, [38, 45, 52, 57]], [P + 44, [33, 45,
 const chord = s => { let c = CHORDS[0]; for (const q of CHORDS) if (q[0] <= s) c = q; return c[1]; };
 /// How loud each layer is at a second of the film, 0..1.
 function layers(s) {
-  const t = s - SUN, flash = s - F, star = span(.3, 4.5, F - .25, F - .02, s), after = (q, long) => t > q ? Math.exp((q - t) / long) : 0;
-  return { star, beat: .9 + .16 * Math.max(0, s), rise: s < F - .06 ? up(F - 3.2, F - .1, s) ** 2 : t < C.STRIKE - .05 ? .85 * up(C.STRIKE - 6, C.STRIKE - .1, t) ** 2 : 0, roar: flash > 0 ? Math.max(.75 * after(C.HIT, 5), .9 * after(C.STRIKE, 4), .3 * after(C.MARS, 2), .95 * Math.exp(-flash / 4.5), .30 * (1 - up(P + 20, P + 36, s))) : 0, glow: span(P + 24, P + 31, P + 34, P + 41, s), pad: flash < 0 ? .12 * up(0, 3, s) : mix_(.10, .62, up(P + 26, P + 34, s)) * (1 - .55 * span(P + 38, P + 40, P + 43, P + 47, s)) * (1 - .8 * span(OLD(57.8), OLD(58.6), OLD(60), OLD(66), s)) * (1 - .75 * span(OLD(113.2), OLD(113.6), OLD(114.6), OLD(118), s)),
+  const t = s - SUN, flash = s - F, star = span(.3, 5, F - 1.4, F - .5, s), after = (q, long) => t > q ? Math.exp((q - t) / long) : 0;
+  return { star, rise: s < F ? .8 * span(1.5, F - 1.5, F - 1.4, F - .5, s) : t < C.STRIKE - .05 ? .85 * up(C.STRIKE - 6, C.STRIKE - .1, t) ** 2 : 0, roar: flash > 0 ? Math.max(.75 * after(C.HIT, 5), .9 * after(C.STRIKE, 4), .3 * after(C.MARS, 2), .95 * Math.exp(-flash / 4.5), .30 * (1 - up(P + 20, P + 36, s))) : 0, glow: span(P + 24, P + 31, P + 34, P + 41, s), pad: flash < 0 ? .12 * up(0, 3, s) : mix_(.10, .62, up(P + 26, P + 34, s)) * (1 - .55 * span(P + 38, P + 40, P + 43, P + 47, s)) * (1 - .8 * span(OLD(57.8), OLD(58.6), OLD(60), OLD(66), s)) * (1 - .75 * span(OLD(113.2), OLD(113.6), OLD(114.6), OLD(118), s)),
     wind: .55 * span(P + 99, P + 108, P + 114, P + 121, s) + .16 * span(SUN + 8, SUN + 13, OLD(40), OLD(52), s) + .42 * span(OLD(91), OLD(94), OLD(96.5), OLD(99), s), fire: .7 * span(SUN - 6, SUN + 1, SUN + 5, SUN + 12, s) + .55 * span(OLD(50), OLD(58), OLD(66), OLD(77), s), sea: .42 * span(OLD(74), OLD(79), OLD(90), OLD(93), s) + .36 * span(OLD(98), OLD(102), OLD(113), OLD(114), s) + .46 * up(OLD(116), OLD(120), s) };
 }
 const mix_ = (a, b, t) => a + (b - a) * t;
@@ -38,7 +38,7 @@ function build() {
   const room = ctx.createBuffer(2, 4.5 * ctx.sampleRate, ctx.sampleRate); for (let c = 0; c < 2; c++) { const x = room.getChannelData(c); let q = 0; for (let i = 0; i < x.length; i++) { const t = i / x.length; q += (Math.random() * 2 - 1 - q) * (.55 - .45 * t); x[i] = q * (1 - t) ** 3.2; } }
   const wide = ctx.createConvolver(); wide.buffer = room; wide.connect(gain(.9, out)); hall = wide; const white = noise(6), brown = noise(9, true), send = (g, k) => { g.connect(gain(k, hall)); return g; };
   const L = {}; parts = { L, white, brown };
-  { const g = send(gain(0, out), .5), am = gain(.5, g), deep = gain(.5, am); tone('sine', 55, deep); tone('triangle', 110.4, gain(.35, am)); const lfo = tone('sine', 1, gain(.5, am.gain)); L.star = g; parts.lfo = lfo; }
+  { const g = send(gain(0, out), .6); tone('sine', 55, gain(.42, g)); tone('sine', 82.5, gain(.16, g)); tone('triangle', 110, gain(.12, g)); loop(white, filter('bandpass', 620, .4, gain(.10, g))); L.star = g; }      // the white hole: an even hum and the rush of what flies out, then a held breath before the flash
   { const g = send(gain(0, out), .7), f = filter('lowpass', 340, .5, gain(2.4, g)); loop(brown, f); L.rise = g; }
   { const g = send(gain(0, out), .25), f = filter('lowpass', 420, .6, g); loop(brown, f); parts.low = f; L.roar = g; }
   { const g = send(gain(0, out), .9); [440, 554.4, 659.3, 880].forEach((f, i) => { const v = gain(.032, g); tone('sine', f, v); tone('sine', .11 + .07 * i, gain(.024, v.gain)); }); L.glow = g; }
@@ -59,7 +59,7 @@ function thud(k) { const t = now() + .01, n = ctx.createBufferSource(), w = filt
 function at(s, plays) {
   if (!ctx || !open) return; const l = layers(s), t = performance.now(), dt = Math.min(.1, (t - moved) / 1000), step = s - was; moved = t; if (ctx.state === 'suspended' && on && !document.hidden) ctx.resume().catch(() => {});
   if (plays !== ran) { ran = plays; level(); } for (const k in parts.L) to(parts.L[k].gain, l[k] * { star: .55, rise: .5, roar: .75, glow: .6, pad: .42, wind: .5, fire: .5, sea: .6 }[k], k === 'rise' ? .03 : .12);
-  parts.lfo.frequency.setTargetAtTime(l.beat, now(), .1);  parts.low.frequency.setTargetAtTime(160 + 1100 * Math.max(Math.exp(-Math.max(0, s - F) / 2.5), s > SUN + C.HIT ? .4 * Math.exp((SUN + C.HIT - s) / 3) : 0, s > SUN + C.STRIKE ? .6 * Math.exp((SUN + C.STRIKE - s) / 3) : 0), now(), .1);
+  parts.low.frequency.setTargetAtTime(160 + 1100 * Math.max(Math.exp(-Math.max(0, s - F) / 2.5), s > SUN + C.HIT ? .4 * Math.exp((SUN + C.HIT - s) / 3) : 0, s > SUN + C.STRIKE ? .6 * Math.exp((SUN + C.STRIKE - s) / 3) : 0), now(), .1);
   // A new chord comes in on voices that were silent, the old one fades: no note is drawn to another.
   const c = chord(s); if (c !== tuned && t - turned > 1600) { tuned = c; turned = t; bank = 6 - bank; parts.voices.forEach((v, i) => { const n = i >= bank && i < bank + 6 && c[i - bank]; if (n) for (const o of v.o) o.frequency.setValueAtTime(hz(n), now()); to(v.v.gain, n ? .30 / Math.sqrt(c.length) : 0, n ? .55 : .30); }); }
   if (plays && on && step > 0 && step < .5) { for (const [q, k, n] of BLOWS) if (was < q && s >= q) boom(k, n); toll += dt * 1.1 * bells(s); if (toll > 1) { toll = -Math.random() * .8; const n = c[1 + Math.floor(Math.random() * (c.length - 1))]; bell(n + 12 * (n < 50 ? 2 : 1), .5 + .5 * Math.random()); } knock += dt * 6 * stones(s); if (knock > 1) { knock = -Math.random(); thud(stones(s)); } }

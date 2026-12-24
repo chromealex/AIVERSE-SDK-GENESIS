@@ -14,7 +14,7 @@ const sound = window.GenesisUniverseSound, clamp = (x, a, b) => Math.max(a, Math
 // ---- the chapters: [years since the beginning, where the picture comes from, title, text] ------------------------
 const YEAR = 3.15576e7, FROM = { measured: () => T('измерено'), model: () => T('рассчитано'), drawn: () => T('условно') };
 const CHAPTERS = [
-  [0, 'drawn', () => [T('Большой взрыв'), T('Так начало обычно рисуют: точка и вспышка в темноте. На деле посмотреть со стороны было неоткуда: пространство расширялось сразу везде.')]],
+  [0, 'drawn', () => [T('Большой взрыв'), T('Белая дыра здесь образ: чёрная дыра наоборот, из неё всё только вырывается. Было ли так, наука не знает, и места у начала не было: пространство расширялось сразу везде.')]],
   [1e-32 / YEAR, 'drawn', () => [T('Первое мгновение'), T('Плотно и горячо было повсюду, и расширялось само пространство. Самое начало науке пока неизвестно.')]],
   [1e-6 / YEAR, 'model', () => [T('Рождаются частицы'), T('Вселенная остывает, и из раскалённой смеси собираются протоны и нейтроны.')]],
   [120 / YEAR, 'model', () => [T('Первые ядра'), T('За несколько минут четверть вещества стала гелием. Остальное почти целиком осталось водородом.')]],
@@ -87,6 +87,8 @@ $('.ticks').innerHTML = CHAPTERS.slice(1).map(c => `<i style="left:${c.s / C.END
 
 let view = null, s = 0, playing = false, raf = 0, then = 0, told = null, wrote = 0, opening = 0, back = null, spin = 0;
 const set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+// Numbers with powers: the typeface has no raised figures of its own, so they are its plain ones, raised.
+const figure = (e, t) => { if (e.told === t) return; e.told = t; e.replaceChildren(...t.split(/([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)/).map((x, i) => { if (!(i % 2)) return x; const up = document.createElement('sup'); up.textContent = x.replace('⁻', '−').replace(/[^−]/g, d => UP.indexOf(d)); return up; })); };
 function words(all) {
   const m = C.moment(s), c = chapter(s), q = view.cosmoState;
   if (all) {
@@ -95,7 +97,7 @@ function words(all) {
   }
   if (told !== c) { told = c; const [a, b] = c.words(); set($('h2'), a); set($('.story p'), b); $('.story').classList.remove('fresh'); void $('.story').offsetWidth; $('.story').classList.add('fresh'); }
   const ours = s > C.SUN - 6; set($('.story em'), FROM[c.from]()); $('.story em').className = c.from;
-  const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = s > C.HOME, left = C.NOW - m.years; set($('.clock small'), ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); set($('.clock b'), time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); set($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = s > C.PRE + 115; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); set($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
+  const time = ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? since(m.years - C.BIRTH) : since(m.years), home = s > C.HOME, left = C.NOW - m.years; set($('.clock small'), ours && m.years > C.BIRTH + 1e4 && m.years < C.BIRTH + 9.9e8 ? T('После рождения Солнца') : T('От начала прошло')); figure($('.clock b'), time); set($('.hot dt'), ours ? T('До наших дней') : T('Температура света')); figure($('.hot dd'), !ours ? heat(m.kelvin) : left < 2e5 ? T('Сегодня') : since(left)); $('.wide').hidden = s > C.PRE + 115; set($('.wide dt'), home ? T('В кадре') : T('Этот участок космоса')); figure($('.wide dd'), size(home ? q.across / 1e3 : q.box * m.a));
   $('.run').setAttribute('aria-pressed', playing); $('.run').setAttribute('aria-label', playing ? T('Остановить') : T('Показать всю историю')); $('.run').title = $('.run').getAttribute('aria-label');
   $('.on').hidden = s < C.SUN + C.later(116);
   $('.hear').setAttribute('aria-pressed', sound.on); $('.hear').title = sound.on ? T('Выключить звук') : T('Включить звук'); $('.hear').setAttribute('aria-label', $('.hear').title);
@@ -130,13 +132,12 @@ for (const n of ['keydown', 'keyup']) addEventListener(n, e => {
 // ---- in and out --------------------------------------------------------------------------------------------------------
 const wait = ms => new Promise(ok => setTimeout(ok, ms)), veil = async on => { el.classList.toggle('dark', on); await wait(calm ? 0 : on ? 450 : 60); };
 async function scene() { for (let i = 0; i < 600; i++) { const x = window.GENESIS_EXPLORE, v = x && x.flight && x.flight.view; if (v && v.cosmos) return v; await wait(100); } throw new Error('no scene'); }
-const READ = 6200;      // milliseconds: the first words are read at leisure, however fast the scene stands
 async function open(at = 0, curtain = null) {
   const me = ++opening; if (!el.hidden && view) { if (curtain) curtain.drop(); seek(at); return true; } back = document.activeElement; const e = window.GenesisEpochs; if (e && e.t != null) e.set(null);
   el.hidden = false; el.classList.add('dark'); box.classList.add('cosmos'); dispatchEvent(new Event('genesis:universe')); sound.open(curtain && curtain.sound);
   try { view = await scene(); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) view.cosmos(false); return false; } } catch (x) { if (me === opening) leave(); throw x; }
   view.roam(); s = 0; tick.x = -1; seek(at); view.moment(C.moment(s), 0);
-  if (curtain && curtain.said) { while (!curtain.passed && performance.now() - curtain.since < READ) { await wait(60); if (me !== opening) return false; } curtain.hush(); await wait(calm ? 0 : 900); if (me !== opening) return false; }
+  if (curtain && curtain.said) { while (!curtain.read) { await wait(60); if (me !== opening) return false; } curtain.hush(); await wait(calm ? 0 : 900); if (me !== opening) return false; }
   then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(at < C.END - 1 && (!calm || !!curtain)); words(true); el.classList.remove('dark'); if (curtain) curtain.lift(calm ? 0 : 500); $('.run').focus({ preventScroll: true }); return true;
 }
 function leave() { opening++; sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }

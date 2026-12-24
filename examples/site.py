@@ -349,6 +349,7 @@ def build(a):
             if a.peaks or heights not in (a.world / "world.js").read_text(encoding="utf-8"):
                 shutil.rmtree(a.out / "solar" / heights, ignore_errors=True)
     shutil.copytree(HERE / "site/sound", a.out / "sound")   # recordings and words of sound.js (docs/sound.md)
+    shutil.copytree(HERE / "site/fonts", a.out / "fonts")   # AIVERSE Display with its licence: the words of the film (universe.js)
     shutil.copytree(HERE / "catalog", a.out / "catalog")   # every known planet (docs/catalog.md), complete as it is
     craft = HERE / "craft"                         # spacecraft around the bodies: craft.js and its models
     if (craft / "craft.js").exists():
