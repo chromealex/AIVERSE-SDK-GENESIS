@@ -649,7 +649,7 @@ public:
             }
             if (b.look==Body::Station) {      // nothing of it is made before there is one
                 if (!station) { auto l=std::make_unique<Station>([this] { bindSun(renderer); },[this](int i) { return i>=0 ? &views[std::size_t(i)].air : nullptr; },lean); if (station=l.get(); !add(std::move(l))) station=nullptr; }
-                StationSpec w; w.radius=b.radius; for (int i=0,k=0;i<deck::kLevels;++i) if (const auto& g=deck::kGates[i]; g.wide>0) w.bays[k++]={g.lon,g.high,g.wide}; if (station) station->set(int(space.bodies.size())-1,w);
+                StationSpec w; w.radius=b.radius; for (int i=0,k=0;i<deck::kLevels;++i) if (const auto& g=deck::kGates[i]; g.wide>0) w.bays[k++]={g.lon,g.high,g.wide,g.lat}; if (station) station->set(int(space.bodies.size())-1,w);
             }
             if (q.has("soil")) { const auto c=vec(q["soil"]); e.soil=float3{float(c.x),float(c.y),float(c.z)}; }
             e.gravity=e.g=q["gravity"].toDouble(9.81); e.pressure=q["pressure"].toDouble(101325); e.day=q["day"].toDouble(24);
@@ -1543,14 +1543,14 @@ public:
     /// Axes of the rooms on the body, x down to its middle, and how far the opening is from there.
     struct Hatch { Vec in, up, right; double radius; };
     Hatch hatch() const { return hatch(deck_.level()); }
-    Hatch hatch(int level) const { const Vec out=planet::direction(deck::Way::kLat,deck::kGates[level].lon), up{0,1,0}; const Vec in=out*-1; return {in,up,cross(in,up),space.bodies[std::size_t(stationOf)].radius+floorAt(stationOf,out)}; }
+    Hatch hatch(int level) const { const Vec out=planet::direction(deck::kGates[level].lat,deck::kGates[level].lon), up=planet::normalize(Vec{0,1,0}-out*out.y), in=out*-1; return {in,up,cross(in,up),space.bodies[std::size_t(stationOf)].radius+floorAt(stationOf,out)}; }
     /// The stops of Deck.h, 0: out. False where there are no such rooms.
     bool aboard(int body, int stop) {
         if (!hasRooms(body) || roomsBroken || aged>=0) return false; dirty=true; stop=std::clamp(stop,0,deck::kStops-1);
         if (deck_.on() && stationOf==body) { deck_.to(deck::Stop(stop)); return true; }
         if (!stop) return false;
-        const int level=stop==deck::GreatHangar ? 3 : stop==deck::SmallHangar ? 4 : 0;
-        stationOf=body; go(body,Spot{planet::direction(deck::Way::kLat,deck::kGates[level].lon),260,0,0},true); dock_={true,body,stop,0,level}; return true;
+        const int level=stop==deck::GreatHangar ? 3 : stop==deck::SmallHangar ? 4 : stop==deck::Port ? 6 : 0;
+        stationOf=body; go(body,Spot{planet::direction(deck::kGates[level].lat,deck::kGates[level].lon),level==6 ? 60. : 260.,0,0},true); dock_={true,body,level==6 ? int(deck::Reactor) : stop,0,level}; return true;      // what falls into the port falls to the reactor
     }
     View deckView() {
         const Hatch h=hatch(); const Axes a=space.axes(stationOf,jd); const auto t=deck_.axes(); const Vec e=deck_.eye(); const auto own=[&](Vec v) { return h.in*v.x+h.up*v.y+h.right*v.z; };
@@ -2209,6 +2209,7 @@ public:
                     const double least=std::max(std::min(altitude,foot.on() || dive.on() ? 2. : clampd(altitude*.12,.012,60)),.008), short_=b.radius+h+least*.5-r; if (short_<=0) break;
                     f.eye=to_*(b.radius+h+least); f.altitude=least; dirty=true; ground.wishes.resize(asked); ground.wanted=wanted; ground.have=have; v.tiles.clear(); pick();
                 }
+                ground.settle(*dev,v);
                 if (sea && seaOf==int(i)) {      // the sea is seen no farther than its own horizon; mountains and what may hide behind them reach farther
                     const double e=length(f.eye), horizon=std::sqrt(std::max(e*e-b.radius*b.radius,0.0))*1.05+500;
                     // Over water there is always a sea: from a few metres the horizon is nearer than a deep bed, and all its tiles in the picture lie behind it.
@@ -2798,6 +2799,12 @@ EMSCRIPTEN_KEEPALIVE void world_inside_clear(double k) { if (app->deep) app->dee
 /// Inside the Death Star: to a stop there, 0: out, 1: the hangar, 2: the corridor, 3: the shaft, 4: the reactor. 0 where there are no such rooms.
 EMSCRIPTEN_KEEPALIVE int world_deck(int body, int stop) { return app->aboard(body,stop); }
 /// [there (2: on the way to the opening), stop passed, goal or -1, metres from the opening, m/s, metres to the middle of the station]
+/// Inside the Death Star: how many places are in sight to go to, then for each its stop, 1 behind the lift, x and y in shares of the page, metres.
+EMSCRIPTEN_KEEPALIVE const float* world_deck_signs() {
+    static std::vector<float> o; o.assign(1,0); const auto& way=app->deck_; if (!app->rooms) return o.data(); const auto t=way.axes(); const auto& c=app->camera; const double k=std::tan(c.fovY*.5), wide=double(app->device()->framebufferWidth())/app->device()->framebufferHeight();
+    for (const auto& s:way.signs()) { const Vec d=s.at-way.eye(); const double z=-dot(d,t.back); if (z<=.1) continue; const float x=float(.5+.5*(dot(d,t.right)/(z*k*wide)+c.lensShift.x)), y=float(.5-.5*(dot(d,t.up)/(z*k)+c.lensShift.y)); if (x<0 || x>1 || y<0 || y>1) continue; ++o[0]; o.insert(o.end(),{float(s.stop),s.lift ? 1.f : 0.f,x,y,float(length(d))}); }
+    return o.data();
+}
 EMSCRIPTEN_KEEPALIVE const double* world_aboard() { static double s[6]; const auto& w=app->deck_; const double v[]={w.on() ? 1. : app->dock_.on ? 2. : 0.,double(w.stop()),w.going() ? double(w.goal()) : -1.,w.depth(),w.speed(),w.level() ? -1 : w.middle()-w.eye().x}; std::copy(std::begin(v),std::end(v),s); return s; }
 /// The glacier of Mann: to a stop there, 0: out, 1: over it, 2: under the frozen clouds, 3: the great hole, 4: the hollow, 5: over the brine, 6: in it. 0 where there is none.
 EMSCRIPTEN_KEEPALIVE int world_glacier(int body, int stop) { return app->descend(body,stop); }
