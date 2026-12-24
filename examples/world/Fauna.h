@@ -265,12 +265,12 @@ private:
         const Site& s=c->second.site; const double lat=planet::latitude(look), lon=planet::longitude(look); int who=-1; double best=0;
         for (std::size_t i=0;i<kinds_.size();++i) { const Kind& k=kinds_[i]; if (k.dark || k.length<.3 || !fits(k,1,lat,lon,s)) continue; const double w=k.share*std::min(k.length,4.); if (w>best) { best=w; who=int(i); } }
         double floor; if (who<0) { o.place=look; o.set=true; return; } if (!height(look,floor)) return;
-        const Kind& k=kinds_[std::size_t(who)]; const Vec to=look*(radius_+floor)-from; const double way=length(to), off=std::clamp(k.length*90,60.,320.); if (way<off*2) { o.place=look; o.set=true; return; }
+        const Kind& k=kinds_[std::size_t(who)]; const Vec to=look*(radius_+floor)-from; const double way=length(to), off=std::clamp(k.length*55,38.,300.); if (way<off*2) { o.place=look; o.set=true; return; }
         const Vec p=from+to*(off/way), up=planet::normalize(p); double under; if (!height(up,under)) return;
         const double over=length(p)-radius_-under, lift=length(p)-radius_-floor; o.place=look; o.set=true; if (over<12) return;
-        o.flock=flock(t,s,1,who); auto& h=*o.flock; h.escorts=true; h.dir=up; h.base=floor; h.wide=.45; h.low=std::max(lift-over+8,lift-off*.09); h.top=lift+off*.07;
+        o.flock=flock(t,s,1,who); auto& h=*o.flock; h.escorts=true; h.dir=up; h.base=floor; h.wide=.35; h.low=std::max(lift-over+8,lift-off*.2); h.top=std::max(h.low+2,lift);
         h.e=planet::normalize(planet::cross(std::fabs(up.y)<.9999 ? Vec{0,1,0} : Vec{1,0,0},up)); h.n=planet::cross(up,h.e);
-        for (auto& m:h.all) { m.lift=h.low+h.roll()*(h.top-h.low); if (!k.flaps) { m.x*=.6; m.y*=.6; } } fly(h);
+        for (auto& m:h.all) { m.lift=h.low+h.roll()*(h.top-h.low); if (!k.flaps) { m.x*=.5; m.y*=.5; } } fly(h);
     }
     void around(Vec from, Vec foot, double altitude, double range) {
         const Vec e=planet::normalize(planet::cross(std::fabs(from.y)<.99 ? Vec{0,1,0} : Vec{1,0,0},from)), n=planet::cross(from,e); const double step=std::ldexp(radius_*planet::kPi/2,-level_)*.6; const int k=int(std::ceil(range/step));
