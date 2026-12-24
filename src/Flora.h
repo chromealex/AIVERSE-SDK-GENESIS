@@ -138,7 +138,7 @@ inline Crown crownOf(const Genome& g, double H) {
     const double room=H*(1-std::clamp(w.axis[0].from,.06,.85)); c.reach=std::clamp(w.axis[0].length,.04,1.3)*H; c.deep=w.outline==Outline::umbrella ? std::min(room,std::max(.72*c.reach,.16*H)) : room; c.base=H-c.deep; c.area=kPi*c.reach*(w.outline==Outline::umbrella ? c.reach*1.15 : c.reach*.8+1.45*c.deep); return c;       // an umbrella is shallow however long its bole
 }
 /// The length of a twig with its leaves, as one card shows it: a whole branched one on a tree whose crown is wide, or it would stay bare.
-inline double sprigSize(const Genome& g, double H) { const double L=std::clamp(g.leaf.length,.002,12.); const Crown c=crownOf(g,H); if (L>.5) return c.broad ? std::max(2.3*L,.066*std::sqrt(c.area)) : 4.4*L; const double most=c.broad ? .066*std::sqrt(c.area) : .042*H; return std::max(1.5*L,std::min(std::max(4.4*L,std::min(most,34*L)),H*.55)); }
+inline double sprigSize(const Genome& g, double H) { const double L=std::clamp(g.leaf.length,.002,12.); const Crown c=crownOf(g,H); if (L>.5) return c.broad ? std::max(2.3*L,.066*std::sqrt(c.area)) : 4.4*L; const double most=c.broad ? .060*std::sqrt(c.area) : .042*H; return std::max(1.5*L,std::min(std::max(4.4*L,std::min(most,55*L)),H*.55)); }
 /// Any direction square to d.
 inline V aside(V d) { return unit(std::fabs(d.y)<.92 ? cross(V{0,1,0},d) : cross(V{1,0,0},d)); }
 /// v turned about a unit axis by a radians.

@@ -69,8 +69,8 @@ inline V tone(V c, Tint t) { const auto [hue,rich,light]=t; const double co=std:
 inline V leafy(V c) {
     if (std::min(c.x,c.z)>c.y) c.z=.8*c.y;
     if (c.z>c.y) { c.z=std::min(c.z,1.35*c.y); c.x=std::min(c.x,.8*c.y); }
-    const bool green=c.x<=c.y && c.z<=c.y; if (green) { c.x=std::min(c.x,.84*c.y); c.z=std::min(c.z,.55*c.y); }          // green is green, neither khaki nor teal
-    double top=std::max({c.x,c.y,c.z}); const double low=std::min({c.x,c.y,c.z}), q=(top-low)/top; const double full=c.z>c.y ? .42 : .70; if (q<full) { const double k=full/std::max(q,.02), m=(c.x+c.y+c.z)/3; c=q<.05 ? V{m*.95,m*1.1,m*.62} : V{std::max(m+(c.x-m)*k,.3*m),std::max(m+(c.y-m)*k,.3*m),std::max(m+(c.z-m)*k,.3*m)}; top=std::max({c.x,c.y,c.z}); }
+    const bool green=c.z<=.86*c.y && c.x<=1.05*c.y; if (green) { c.x=std::min(c.x,.77*c.y); c.z=std::min(c.z,.55*c.y); }          // green is green, neither khaki nor teal
+    double top=std::max({c.x,c.y,c.z}); const double low=std::min({c.x,c.y,c.z}), q=(top-low)/top; const double full=c.z>c.y ? .42 : .75; if (q<full) { const double k=full/std::max(q,.02), m=(c.x+c.y+c.z)/3; c=q<.05 ? V{m*.95,m*1.1,m*.62} : V{std::max(m+(c.x-m)*k,.3*m),std::max(m+(c.y-m)*k,.3*m),std::max(m+(c.z-m)*k,.3*m)}; top=std::max({c.x,c.y,c.z}); }
     c={std::max(c.x,.16*top),std::max(c.y,.22*top),std::max(c.z,.09*top)}; c.z=std::min(c.z,1.35*c.y); if (green) { c.x=std::clamp(c.x,.36*c.y,.86*c.y); c.z=std::clamp(c.z,.14*c.y,.52*c.y); } const double l=lum(c); return bound(c*(std::clamp(l,.026,.24)/l)); }
 
 /// The climate of Biome.h in yearly means, without its animals and pigments, for they take half a second.
@@ -100,12 +100,12 @@ struct LeafKind { Blade blade; Compound compound; Veins veins; double width; int
 inline constexpr LeafKind kLeaves[]={
     {Blade::oval,Compound::simple,Veins::pinnate,.46,0,1,0,1.1,1,.5},        {Blade::heart,Compound::simple,Veins::radial,.85,0,1,0,1.2,1,.2},
     {Blade::lobed,Compound::simple,Veins::pinnate,.62,5,1,.5,1.35,.8,.4},     {Blade::hand,Compound::simple,Veins::radial,.95,5,1,.6,1.4,.8,.3},
-    {Blade::lance,Compound::pinnate,Veins::pinnate,.24,0,13,0,3.4,1,.8},      {Blade::oval,Compound::pinnate,Veins::net,.5,0,9,0,3,1,.8},
+    {Blade::lance,Compound::pinnate,Veins::pinnate,.33,0,13,0,3.4,1,.8},      {Blade::oval,Compound::pinnate,Veins::net,.5,0,9,0,3,1,.8},
     {Blade::oval,Compound::twice_pinnate,Veins::pinnate,.42,0,11,0,4.2,.8,1.2}, {Blade::spoon,Compound::palmate,Veins::pinnate,.36,0,7,0,2.2,.9,.4},
     {Blade::round,Compound::trifoliate,Veins::net,.85,0,3,0,1.7,.6,.7},       {Blade::strap,Compound::simple,Veins::parallel,.11,0,1,0,3,.6,1},
     {Blade::ribbon,Compound::simple,Veins::parallel,.07,0,1,0,3.4,.6,.6},     {Blade::fan,Compound::simple,Veins::forked,1.25,20,1,.4,1.2,.8,.7},
     {Blade::round,Compound::simple,Veins::radial,.98,0,1,0,1.1,.8,.4},        {Blade::star,Compound::simple,Veins::radial,1,5,1,.6,1.3,.7,.4},
-    {Blade::arrow,Compound::simple,Veins::net,.7,0,1,.3,1.3,.8,.2},           {Blade::lance,Compound::frond,Veins::forked,.11,0,27,0,4,.9,.3},
+    {Blade::arrow,Compound::simple,Veins::net,.7,0,1,.3,1.3,.8,.2},           {Blade::lance,Compound::frond,Veins::forked,.14,0,27,0,4,.9,.3},
     {Blade::spoon,Compound::simple,Veins::parallel,.4,0,1,0,1,.5,.9},         {Blade::thread,Compound::twice_pinnate,Veins::forked,.05,0,15,0,3,.5,.8}};
 inline constexpr int kLeafKinds=int(sizeof kLeaves/sizeof kLeaves[0]);
 
@@ -121,7 +121,7 @@ inline Stock stock(const Input& in, const std::vector<Land>& lands) {
     using namespace detail; Stock s; Dice d(in.seed^0x4e7ba); if (lands.empty()) return s; const Land& l=lands[0]; const double wet=smooth(1.8,.5,l.arid), dry=1-wet, windy=smooth(1.15,3,l.wind), G=double(in.planet.env.gravity_mg)/1000, red=smooth(4300,3300,in.starK), hard=smooth(6000,6900,in.starK), still=double(in.planet.env.locked!=0);
     s.count=3+d.pick(5); const auto pc=pigment::of(plantplan::light(plantplan::Leaf::broad,plantplan::Layer::canopy,in.planet.env)).leaf; const V model{double(pc[0])/1000,double(pc[1])/1000,double(pc[2])/1000};
     // The pigment of the model, half way to the green seen from afar; of a leaf, not of paint. Its lightness follows the star.
-    const auto even=[](V c, double to) { return c*(to/std::max(lum(c),1e-4)); }; s.model=even(model,.08); s.seen=even(leafy(in.cover),.08); V c=mix(mix(s.model,s.seen,.4),V{.085,.085,.06},.15); s.leaf=leafy(tone(c,{d.in(-.16,.16),d.in(.85,1.15),mix(.074,.042,red)*d.in(.86,1.18)}));
+    const auto even=[](V c, double to) { return c*(to/std::max(lum(c),1e-4)); }; s.model=even(model,.08); s.seen=even(leafy(in.cover),.08); V c=mix(mix(s.model,s.seen,.4),V{.085,.085,.06},.15); s.leaf=leafy(tone(c,{d.in(-.16,.16),d.in(.85,1.15),mix(.092,.050,red)*d.in(.86,1.18)}));
     s.wax=leafy(mix(s.leaf,V{.17,.185,.165},.5)); const double warm=d.luck(.65) ? d.in(.15,1.1) : d.in(-kPi,kPi); s.fungus=colour({warm,d.in(.35,.9),d.in(.05,.2)}); s.gill=colour({warm+d.in(-.7,.7),d.in(.1,.6),d.in(.3,.6)}); s.flesh=leafy(tone(mix(s.leaf,V{.10,.10,.07},.3),{d.in(-.35,.2),d.in(.6,.95),d.in(.07,.14)})); s.lights=d.luck(.25+.5*red+.2*still); s.glow=colour({d.in(1.6,3.9),.9,.35});
     // How far this life went with each form without wood.
     for (auto& f:s.form) f=std::pow(d.in(.25,1),2.);
