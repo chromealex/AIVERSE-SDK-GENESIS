@@ -11,6 +11,8 @@ stay the same in both numeric modes and on every OS, and `digest()` covers them.
 
 ## Using it
 
+`kit::Game` ([`src/KitGame.h`](../src/KitGame.h)) sets this up for a game in one call; by hand:
+
 ```cpp
 #include "Quest.h"
 using namespace aiverse::genesis;

@@ -108,7 +108,8 @@ Four ways, from quickest to richest:
    0.3-1.5 s (blended mesher; `smooth=false` gives the 10-100 ms lofted tubes), trees and bushes with leaf
    clumps so their crowns read from afar. Animals come in the coat this planet gives them and with a face
    (`kit::Look`), `kit::bakePlayer` adds a human figure. `kit::species` and `kit::config` start a `living::World`,
-   `kit::Animator` picks the clip for each animal. Bake at load time or on a worker thread.
+   `kit::Animator` picks the clip for each animal; `kit::Game` ([`src/KitGame.h`](../src/KitGame.h)) adds weather, fire,
+   villages, quests and riding. Bake at load time or on a worker thread.
 3. **C++ body generator** (`src/Morph*.h`, CLI `morph export <vector> <seed> - out.glb --gait`):
    plan vector to skinned, UV-mapped, textured GLB with gait clips. Runtime-ready but still
    experimental: see [morph-runtime.md](morph-runtime.md) for what passes quality checks.
