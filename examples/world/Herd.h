@@ -73,6 +73,8 @@ public:
     bool alive(int kind) const { return kind>=0 && kind<int(kinds_.size()) && !kinds_[std::size_t(kind)]->gone; }
     /// Somebody of it is near or on the way: the model stays.
     void need(int kind) { if (alive(kind)) kinds_[std::size_t(kind)]->unused=0; }
+    /// How many pictures wait to be packed, four megabytes each till then.
+    int jobs() const { return int(jobs_.size()); }
     /// Pictures are still being packed: the page has to go on drawing.
     bool busy() const { if (!jobs_.empty()) return true; for (const auto& k:kinds_) if ((k->pelt && !k->bald.empty()) || k->furred<k->locks()) return true; return false; }
     /// Once a frame, whoever is shown. Returns the models that have just been given back.
