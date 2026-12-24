@@ -85,7 +85,8 @@ window.GenesisFilms = async o => {
       const plain = { id: p.id, ...common, kind: p.orbitKm ? 'moon' : 'planet', parent: s.id, around: p.around, flies: true, order: p.au + (p.orbitKm || 0) / 1e9, ...light, thumb: face(p.id), kids: null, cls: null, radiusKm: p.radiusEarth * 6371, meanC: null, minC: null, maxC: null, gases: [], au: p.orbitKm ? null : p.au, orbitKm: p.orbitKm, periodDays: p.days, dayHours: p.dayHours || null, locked: false, ecc: p.e, M0: p.phase, notes: {} };
       if (!p.numbers) return Object.assign(plain, p.gas ? { gravity: p.gas.gravityG } : {});
       const m = p.numbers, air = m.make.env, o2 = air[2] / 1e3, co2 = air[8] / 1e6;
-      return { ...plain, gravity: m.gravityG, meanC: Math.round(m.surfaceC), minC: null, maxC: null, pressurePa: m.pressurePa,
+      // The buttons of Tatooine lead to all kinds of its places already.
+      return { ...plain, wonders: p.id === 'film-tatooine', gravity: m.gravityG, meanC: Math.round(m.surfaceC), minC: null, maxC: null, pressurePa: m.pressurePa,
         gases: [['N₂', Math.max(0, 1 - o2 - co2)], ['O₂', o2], ['CO₂', co2]].filter(g => g[1] > 1e-4), dayHours: m.locked ? null : m.dayHours, locked: m.locked };
     }); worlds.push(middle, ...middle.kids);
   });
@@ -110,7 +111,8 @@ window.GenesisFilms = async o => {
   let at = null; const row = () => at && at.spots.querySelector('div:not(.clock)');
   function buttons() {
     const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
-    e.innerHTML = go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join(''); at.spots.hidden = false;
+    for (const b of e.querySelectorAll('[data-film]')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
+    e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false;
   }
   function visit(k) {
     if (!at || !at.world.film) return; const v = at.view, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
@@ -162,7 +164,7 @@ window.GenesisFilms = async o => {
   let late = null;
   addEventListener('genesis:land', e => { at = e.detail; buttons(); if (late && late.id === at.world.id) { const k = late.k; late = null; visit(k); } });
   addEventListener('genesis:leave', () => { home(); trip++; if (shone) { if (shone.sky) shone.sky(null); if (shone.sunOver) shone.sunOver(null); } shone = null; at = null; });
-  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-film]'); if (!b) return; if (b.closest('.films')) { late = { id: b.dataset.world, k: b.dataset.film }; o.dive(b.dataset.world, () => { late = null; visit(b.dataset.film); }); } else visit(b.dataset.film); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-film]'); if (!b) return; if (b.closest('.films')) { late = { id: b.dataset.world, k: b.dataset.film }; o.dive(b.dataset.world, () => { if (!at || at.world.id !== b.dataset.world) return; late = null; visit(b.dataset.film); }); } else visit(b.dataset.film); });
   if (T.onchange) T.onchange(buttons);
 
   // ---- the page
@@ -174,7 +176,7 @@ window.GenesisFilms = async o => {
       <nav>${all.map(x => `<a href="#atlas/${x.id}"><img src="${x.thumb}" alt="" width="64" height="64">${esc(T(PLACES[x.id].name))}</a>`).join('')}</nav>
       <p class="fine">${esc(T('Это работа поклонников, а не создателей фильма. Все места построены заново по описаниям: кадров, музыки и моделей из фильма здесь нет. Права на фильм принадлежат его владельцам.'))}</p></section>`; el.scrollTop = 0;
   }
-  return { worlds, find, paper, cells, speak, visit, lead: worlds[0].id };
+  return { worlds, find, paper, cells, speak, visit, buttons, lead: worlds[0].id };
 };
 window.GenesisFilms.PLACES = PLACES;
 })();

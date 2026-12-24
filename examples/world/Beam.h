@@ -22,30 +22,34 @@ public:
     /// Inside the main pass after everything else. f: with the camera of this pass.
     void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const Frame& f, const Air& air) {
         if (!f.torch.on() || !air.airy || !f.groundDepth.valid()) return;
-        const double fog=std::min(thick(air.block,f.altitude),.0035/f.torch.reach)*std::min(f.torch.reach/40.,1.); if (fog*f.torch.reach<1e-5) return;      // from afar the beam must not hide its spot
+        const auto& a=air.block; const double far=f.torch.reach, close=std::min(far/20.,1.), gas=std::min(double(a.ray.y)*std::exp(-std::max(f.altitude,0.)/std::max(double(a.size.z),1.)),.009/far)*close, fog=std::min(thick(a,f.altitude)+a.mist.x,.03/far)*close;      // from afar the beam must not hide its spot
+        if ((gas+fog)*far<1e-4) return;
         Frame flat=f; flat.turn[0]={1,0,0}; flat.turn[1]={0,1,0}; flat.turn[2]={0,0,1};
-        const Lens l=Lens::of(flat); Block b{pack(l.x),pack(l.y),pack(l.z),{l.wide[0],l.wide[1],l.wide[2],l.wide[3]},{l.clip[0],l.clip[1],l.clip[2],l.clip[3]},{}};
+        const Lens l=Lens::of(flat); Block b{pack(l.x),pack(l.y),pack(l.z),{l.wide[0],l.wide[1],l.wide[2],l.wide[3]},{l.clip[0],l.clip[1],l.clip[2],l.clip[3]},{},{float(gas/std::max(double(a.ray.y),1e-12)),f.torch.grey,float(kSlabs),0}};
         turn_=(turn_+1)%64; draw_.use(dev); bindSun(r); air.bind(dev,1); dev.setTexture(4,f.groundDepth);
         for (int i=0;i<kSlabs;++i) { b.how={float(fog),float(i)/kSlabs,1.f/kSlabs,float(turn_)*.618034f}; dev.setUniforms(0,&b,sizeof b); dev.draw(3); }
     }
     void shutdown(gfx::Device& dev) { draw_.shutdown(dev); }
 private:
-    struct Block { float4 x, y, z, wide, clip, how; };
+    struct Block { float4 x, y, z, wide, clip, how, gas; };
     Program draw_; int turn_=0;
-    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,uClip,uHow; };\n";
+    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uX,uY,uZ,uLens,uClip,uHow,uGas; };\n";
     static constexpr const char* kFragment=R"(
 uniform highp sampler2D tex4; in vec2 vUv; layout(location=0) out vec4 o;
 // The holder of a torch looks along its beam: the air glows in the spot and nowhere else, no pillar comes from the side. So the air is lit
 // from the eye itself; the lamp a hand's breadth away only gives the shadows.
-void main(){ vec3 d=lensRay(vUv), to=normalize(aTorchAt.xyz+aTorchTo.xyz*aTorchAt.w); float cone=max(1.-(1.-dot(d,to))/(1.-aTorchTo.w),0.); cone*=cone; if(cone<=0.) discard;      // gone at the rim: near the ground the spot of the lamp lies a little aside
+// uGas: share of the air itself, thick enough to be seen on Venus: it throws back more blue than red; share of light the ground gives back; pieces.
+void main(){ vec3 d=lensRay(vUv), gas=aRay.rgb*uGas.x; float cone=torchCone(d), all=uHow.x+gas.g; if(cone<.004) discard;
   float along=lensAlong(d), end=min(lensFar(1.-textureLod(tex4,vUv,0.).r,along),aTorchAt.w*4.);
   // Even steps in an angle: most of them where the light is strong. The first third of the way is taken for paler than it is: nothing but fog
   // would be seen through it.
   float D=aTorchAt.w*.3, wide=atan(end/D)*uHow.z, from=atan(end/D)*uHow.y, t0=D*tan(from);
   float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+uHow.w), sum=0.;
-  for(int i=0;i<STEPS;i++){ float t=D*tan(from+wide*(float(i)+j)/float(STEPS)); sum+=torchShade(d*t/uClip.w,vec3(0.))*exp(-uHow.x*2.*t); }
-  vec3 L=aTorch.rgb*(aLost.x>0.?aHaze.rgb/max(aHaze.r,max(aHaze.g,aHaze.b)):vec3(1.))*(cone*sum*wide/float(STEPS)*aTorchAt.w*aTorchAt.w/D*uHow.x*.14);
-  gl_FragDepth=lensDepth(max(t0,.01),along); o=vec4(rtsEncodeScene(L),0.); }
+  for(int i=0;i<STEPS;i++){ float t=D*tan(from+wide*(float(i)+j)/float(STEPS)); sum+=torchShade(d*t/uClip.w,vec3(0.))*exp(-all*2.*t); }
+  vec3 L=aTorch.rgb*((aLost.x>0.?aHaze.rgb/max(aHaze.r,max(aHaze.g,aHaze.b)):vec3(1.))*uHow.x+gas)*(cone*sum*wide/float(STEPS)*aTorchAt.w*aTorchAt.w/D*.14);
+  // The picture holds roots of light, so roots must not be added: this piece gives what the root grows by, over the lit ground and the pieces behind it, each about as bright.
+  vec3 under=aTorch.rgb*(uGas.y*.6*torchBeam(d*end)); float behind=uGas.z-1.-floor(uHow.y*uGas.z+.5);
+  gl_FragDepth=lensDepth(max(t0,.01),along); o=vec4(rtsEncodeScene(under+L*(behind+1.))-rtsEncodeScene(under+L*behind),0.); }
 )";
 };
 

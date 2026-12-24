@@ -555,7 +555,8 @@ private:
     static Dune dune(const Vista& v, double x, double y, double step) {
         const double turn=1.12+.0011*double(v.seed%256u), c=std::cos(turn), q=std::sin(turn), near=wave(x,y,1250,v.seed+122); Dune o;
         const double u=x*c+y*q+v.wide*(.62*wave(x,y,3400,v.seed+121)+.24*near)+14*wave(x,y,210,v.seed+123)*seen(210,step);
-        o.tall=v.tall*std::clamp(.62+.55*wave(x,y,2300,v.seed+124)+.25*near,.16,1.15); o.up=ridge(u,v.wide,o.tall)*seen(v.wide,step);
+        o.tall=v.tall*std::clamp(.62+.55*wave(x,y,2300,v.seed+124)+.25*near,.16,1.15); // A crest is sharper than a coarse mesh can follow: there it is rounded over two of its steps, or it breaks into teeth.
+        const double w=std::min(step*1.1,v.wide*.06); o.up=(ridge(u-w,v.wide,o.tall)+2*ridge(u,v.wide,o.tall)+ridge(u+w,v.wide,o.tall))*.25*seen(v.wide,step);
         const double p=u/v.wide-std::floor(u/v.wide), face=std::clamp(o.tall/(v.wide*.60),.05,.42), back=ramp(1-face*1.02,1-face*1.5,p)*ramp(.02,.3,p); o.slip=ramp(1-face,1-face*.8,p);
         // The wind of another season built these: they cross the great ones aslant, here in trains, there not at all.
         for (int k=0;k<3;++k) {
