@@ -10,10 +10,13 @@ struct McLeaf { float t; vec3 n; uvec2 id; vec2 at; float size, z; };
 // Leaves of one layer along the ray o + v t between a and b; keeps the last one the ray leaves. at: along and across the leaf, metres.
 void mcStrew(ivec2 block,float cell,vec4 A,vec4 B,float base,uint key,vec3 o,vec3 v,float a,float b,inout McLeaf hit){
   float N=floor(8./cell+.5); cell=8./N; vec2 mid=o.xy+v.xy*clamp((base-o.z)/v.z,a,b), c0=floor(mid/cell); float slip=B.x*1.1*length(v.xy)/abs(v.z);
-  for(int k=0;k<9;k++){ ivec2 c=ivec2(c0)+ivec2(k%3-1,k/3-1); uvec2 id=mcDice(c+block*int(N),key); vec4 e=mcBytes(id.x),g=mcBytes(id.y),u=mcBytes(id.x*0x9E3779B1u^id.y); if(e.x>A.w) continue;
-    float L=A.y*(.62+.38*e.y)*.5,W=A.z*(.70+.30*e.z),w=e.w*6.2831853; vec2 m0=mid-(vec2(c)+.5+(g.xy-.5)*.8)*cell; if(dot(m0,m0)>(L+W+slip)*(L+W+slip)) continue; vec2 X=vec2(cos(w),sin(w)); vec3 q=o-vec3((vec2(c)+.5+(g.xy-.5)*.8)*cell,base+B.x*.30*(u.x-.3)); vec2 p=vec2(dot(q.xy,X),dot(q.xy,vec2(-X.y,X.x))),d=vec2(dot(v.xy,X),dot(v.xy,vec2(-X.y,X.x)));
+  for(int k=0;k<9;k++){ ivec2 c=ivec2(c0)+ivec2(k%3-1,k/3-1); uvec2 id=mcDice(c+block*int(N),key); vec4 e=mcBytes(id.x),g=mcBytes(id.y); if(e.x>A.w) continue;
+    float L=A.y*(.62+.38*e.y)*.5,W=A.z*(.70+.30*e.z),w=e.w*6.2831853; vec2 m0=mid-(vec2(c)+.5+(g.xy-.5)*.8)*cell; if(dot(m0,m0)>(L+W+slip)*(L+W+slip)) continue; vec4 u=mcBytes(id.x*0x9E3779B1u^id.y); vec2 X=vec2(cos(w),sin(w)); vec3 q=o-vec3((vec2(c)+.5+(g.xy-.5)*.8)*cell,base+B.x*.30*(u.x-.3)); vec2 p=vec2(dot(q.xy,X),dot(q.xy,vec2(-X.y,X.x))),d=vec2(dot(v.xy,X),dot(v.xy,vec2(-X.y,X.x)));
     // z = lean x + roll y + bow x^2 + curl y^2
-    float lean=(g.z-.5)*B.x*1.3/L,roll=(g.w-.5)*.5*B.y,bow=(u.y-.35)*B.x*1.2/(L*L),curl=(u.z-.18)*B.y*.62/W; float qa=bow*d.x*d.x+curl*d.y*d.y,qb=lean*d.x+roll*d.y+2.*(bow*p.x*d.x+curl*p.y*d.y)-v.z,qc=lean*p.x+roll*p.y+bow*p.x*p.x+curl*p.y*p.y-q.z,D=qb*qb-4.*qa*qc; if(D<0.) continue; D=sqrt(D);
+    float lean=(g.z-.5)*B.x*1.3/L,roll=(g.w-.5)*.5*B.y,bow=(u.y-.35)*B.x*1.2/(L*L),curl=(u.z-.18)*B.y*.62/W;
+    // The sheet stays within `tall` of its middle, so the ray meets it no farther aside than it slips in that height. Most strips of a palm go here: they are fourteen times as long as wide.
+    float E=A.x<1.5?W*1.6:W*1.2,tall=(abs(lean)+abs(bow)*L)*L+(abs(roll)+abs(curl)*E)*E,slip_=(tall+B.x*.30*abs(u.x-.3))/abs(v.z); if(abs(dot(m0,vec2(-X.y,X.x)))>E+slip_*abs(d.y)||abs(dot(m0,X))>L+slip_*abs(d.x)) continue;
+    float qa=bow*d.x*d.x+curl*d.y*d.y,qb=lean*d.x+roll*d.y+2.*(bow*p.x*d.x+curl*p.y*d.y)-v.z,qc=lean*p.x+roll*p.y+bow*p.x*p.x+curl*p.y*p.y-q.z,D=qb*qb-4.*qa*qc; if(D<0.) continue; D=sqrt(D);
     for(int s=0;s<2;s++){ float t; if(abs(qa)<1e-5){ if(s==1) break; t=-qc/qb; } else t=(-qb+(s==0?D:-D))/(2.*qa); if(t<max(a,hit.t)||t>b) continue; vec2 x=p+d*t; float l=x.x/L; if(abs(l)>1.) continue;
       float edge; if(A.x<1.5){ float r=1.-l*l; edge=W*r*(.80+.36*l*-.6+.14*sin(l*19.+u.w*40.)*r)*1.25; } else edge=W*min(1.,(1.-l)*2.2+.10)*(1.-.18*sin(l*7.+u.w*30.)*sin(l*3.+e.z*20.));
       // Bites and torn ends.

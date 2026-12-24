@@ -14,8 +14,8 @@
 // far() is the picture in a telescope: light that comes straight down brings the hands, rate e^n/(1+b). For one who hangs both
 // go alike; for one who falls the light is late, half pace at the horizon. What light brings is v=t+r*, Kerr::late().
 //
-// Holes.h draws a hole that does not turn. It is given the r where such a hole has the same river, seenR()=2/b2: the edge falls on the edge,
-// far away it is the same r, and starlight from straight above comes as blue as it must. The shape of the shadow and the drag of the sky are not in it.
+// Holes.h draws a hole that turns by KerrLight.h, from trueR(). For one without spin it takes seenR(), and so does the camera here for a measure
+// of nearness: the r where a hole without spin has the same river, 2/b2, so that the edge is at 2 for every hole.
 //
 // Both clocks run from the first moment and count what the way into this very hole takes: milliseconds, minutes or weeks. The picture shows
 // it tempo() times quicker, and the traveller's clock with it; standing, and at Sagittarius A* below 3.1 M, a second is a second of the page.
@@ -26,6 +26,7 @@
 #include "Course.h"
 #include "Hole.h"
 #include "Kerr.h"
+#include "KerrLight.h"
 
 namespace genesis::world {
 
@@ -99,7 +100,15 @@ public:
     /// For one who hangs the sky shrinks to a spot before the horizon, and nothing would be left to close. So the picture is that of one who
     /// falls past the same place, open sky over the black; known(true) shows the hanging one's own, through a lens.
     double seenR() const { return shut() ? rim_ : flat(); }
-    double seenV() const { return shut() ? std::tanh(from_+std::max(0.,7.25-from_)*shutting()) : std::tanh(sight_); }
+    double seenV() const { return shut() ? std::tanh(from_+std::max(0.,last_-from_)*shutting()) : std::tanh(sight_); }
+    /// The same place in Kerr's r; closing, the eye stays where the Earth goes kFast times faster.
+    double trueR() const { return k_.rim+(shut() ? closest_ : y_); }
+    /// Half the angle of the black circle, its mean all round for a hole that turns.
+    double shadow() const { return shadow(seenV()); }
+    double shadow(double v) const {
+        if(k_.a<1e-4) return hole::Eye(seenR(),v).edge();
+        const double a=std::min(k_.a,kerr::kMost); kerr::Eye e(a,trueR()+kerr::horizon(a)-k_.rim,lean_,v); e.edge(); return e.half();
+    }
     bool shut() const { return shut_>0; }
     /// Seconds of the gas in one of the page. At the edge it would be a blur of years, so there it goes no faster than at kFast.
     double gas() const { return std::min(tempo_*rate(),kFast*base()); }
@@ -141,7 +150,7 @@ public:
 private:
     bool on_=false, hang_=false, brake_=false, sink_=false, join_=false, hand_=false, known_=false, run_=false, tour_=false;
     int body_=-1;
-    double unit_=1, y_=8, n_=0, still_=0, closest_=0, end_=0, person_=0, craft_=0, spun_=0, lean_=0, own_=0, far_=0, earth_=0, tempo_=1, push_=0, stroke_=0, felt_=0, dark_=0, rest_=0, spin_=0, zoom_=1, x_=0, held_=0, sight_=0, shut_=0, rim_=2, from_=0, lens_[2]{0,0};
+    double unit_=1, y_=8, n_=0, still_=0, closest_=0, end_=0, person_=0, craft_=0, spun_=0, lean_=0, own_=0, far_=0, earth_=0, tempo_=1, push_=0, stroke_=0, felt_=0, dark_=0, rest_=0, spin_=0, zoom_=1, x_=0, held_=0, sight_=0, shut_=0, rim_=2, from_=0, last_=7.25, lens_[2]{0,0};
     Kerr k_;
     Vec up_{0,0,1};
     course::Quat q_;
@@ -166,7 +175,9 @@ private:
     /// How far one has to go beside the horizon for the Earth's pace to grow e times: the height itself, or M over a hole that turns as fast as can be.
     double reach() const { return 1/k_.pull(place()); }
     /// The drawn end begins, from the sky as it is seen now.
-    void close() { shut_=1e-9; rim_=kClosest; from_=sight_; hand_=false; }
+    void close() { shut_=1e-9; rim_=kClosest; from_=sight_; hand_=false;
+        last_=7.25; if(k_.a>=1e-4) last_=std::min(11.,last_+std::max(0.,std::log((planet::kPi-shadow(std::tanh(last_)))/.004)));      // a hole that turns leaves more of the sky open on the side that comes along
+    }
     double shutting() const { return std::pow(std::min(shut_/(kShut*.92),1.),1.5); }
     /// Of the lens, so that the whole sky, that far from its middle to its rim, is one and a half pictures high.
     double lens(double sky) const { return std::max(1.,(.62+.30*wide())*.75/std::max(sky,1e-4)); }
@@ -238,7 +249,7 @@ private:
         const Axes x=course::axes(q_); const Vec k=x.out(axis); pose({course::rotate(x.x,k,a),course::rotate(x.y,k,a),course::rotate(x.z,k,a)});
     }
     void steer(double dt) {
-        const double edge=hole::Eye(seenR(),seenV()).edge(), nearer=known_ && hang_ && !hand_ ? lens(planet::kPi-edge) : 1;
+        const double edge=shadow(), nearer=known_ && hang_ && !hand_ ? lens(planet::kPi-edge) : 1;
         zoom_*=std::exp(std::log(nearer/zoom_)*(1-std::exp(-3*dt)));
         if(hand_) { spin_=0; return; }
         // Degrees from the hole up: its middle while it is small, then its rim low in the picture, the sky's own light last.
