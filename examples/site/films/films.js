@@ -296,8 +296,8 @@ window.GenesisFilms = async o => {
       const n = systems.flatMap(q => q.planets).find(p => p.id === id).spires; let best = null;
       if (k === 'flight') { v.time(jd); const s = sky(n, v.suns(id)[0]); best = { t: -1.6 / 24, heading: s.side }; }
       else for (let t = CALM - 1.1; t <= CALM + 1.1; t += 1 / 48) { v.time(jd + t); const s = v.suns(id).map(q => sky(n, q)), cost = Math.abs(s[0].high - 24) + Math.max(0, 10 - Math.max(s[1].high, s[2].high)) / 2; if (!best || cost < best.cost) best = { cost, t, heading: s[0].side + 118 }; }
-      v.time(jd + best.t); v.go({ lat: n.lat, lon: n.lon, heading: (best.heading + 360) % 360, ...(k === 'flight' ? { distance: 125, tilt: 106 } : { distance: 125, tilt: 87 }) });
-      if (k === 'flight') roll(v, mine, jd + best.t, 1.1 / 24, 12e3); return;
+      v.time(jd + best.t); v.go({ lat: n.lat, lon: n.lon, heading: (best.heading + 360) % 360, ...(k === 'flight' ? { distance: 125, tilt: 109 } : { distance: 125, tilt: 87 }) });
+      if (k === 'flight') roll(v, mine, jd + best.t, 0.9 / 24, 11e3); return;
     }
     let places = await v.vistas(id, 60); if (mine !== run || !at || at.world.id !== id) return;
     if (!places.length) places = Array.from({ length: 60 }, (_, n) => ({ lat: 50 * Math.sin(n * 2.4), lon: n * 6 - 180, distance: 0, tilt: 90, heading: n * 137 }));

@@ -22,7 +22,7 @@ class Spires final : public Layer {
 public:
     using Height=std::function<double(int body, Vec direction)>;        // of the ground over the radius, m; NaN while nobody knows
     static constexpr double kSeen=30000, kFlock=5000, kReach=125, kTall=42;     // metres: towers are drawn from here on, animals; the towers stand within so much of the middle; the highest
-    static constexpr double kDark=.11;                                  // of the light of a clear noon: less, and they come out
+    static constexpr double kDark=.14;                                  // of the light of a clear noon: less, and they come out
     static constexpr float kClose=26; static constexpr std::size_t kFine=500; static constexpr int kRow=128;   // metres: nearer ones have fingers and a head; as many at most; animals in a row of their picture
     /// light: how much of it falls on a place, as World::lightAt().
     Spires(std::function<void()> sun, std::function<const Air*(int)> air, Height height, std::function<double(int, Vec)> light, bool lean) : sun_(std::move(sun)), air_(std::move(air)), height_(std::move(height)), light_(std::move(light)), lean_(lean) {}
