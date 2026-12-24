@@ -327,7 +327,7 @@ onmessage = async e => {
     if (m.again) { halt = false; next(); }
     return;
   }
-  if (m.close !== undefined) { if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
+  if (m.close !== undefined) { for (const w of [...line, ...doing]) if (w.body === m.close) drop(w.key); if (bodies[m.close] !== undefined) g._world_close(bodies[m.close]); delete bodies[m.close]; delete measured[m.close]; return; }
   // The finest places of an invented planet (planet/Vistas.h), and where to stand.
   if (m.shoal !== undefined) { let place = ''; try { if (bodies[m.shoal] !== undefined) place = g.UTF8ToString(g._world_shoal(bodies[m.shoal], m.lat, m.lon)); } catch (x) { console.warn('shoal: ' + x.message); } postMessage({ shoal: m.shoal, place }); return; }
   if (m.vistas !== undefined) { let list = []; try { if (bodies[m.vistas] !== undefined) list = JSON.parse(g.UTF8ToString(g._world_vistas(bodies[m.vistas], m.count))); } catch (x) { console.warn('vistas: ' + x.message); } postMessage({ vistas: m.vistas, list }); return; }
@@ -347,7 +347,7 @@ async function work(m) {
     let bytes = new Uint8Array(0); try { bytes = await landmark(m.body, m.face, m.level, m.x, m.y, m); } catch (x) { if (x === OFF) throw x; console.warn('landmarks: ' + x.message); }
     postMessage({ ...m, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
   }
-  const whole = await at(m.body, m.face, m.level, m.x, m.y, m);
+  const whole = await at(m.body, m.face, m.level, m.x, m.y, m); if (bodies[m.body] === undefined) throw OFF;      // the body went while its heights were on their way
   // Ice, trees and stones laid on the map alone keep to its coast, forty kilometres a cell, and nobody would lay them anew.
   if (m.grow && !whole && !m.rough) { postMessage({ ...m, later: true, heap: g.HEAPU8.length }); return; }
   if (m.grow) {
