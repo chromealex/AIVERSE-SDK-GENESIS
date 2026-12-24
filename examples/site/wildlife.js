@@ -5,6 +5,7 @@
 "use strict";
 if(!window.T)return;
 const NAMES=3,FAR=900;                      // names on the screen at once; metres to the farthest named herd
+const LOST='Никого не нашлось. Перелетите в другое место этой планеты и нажмите ещё раз.';
 let at=null,turn=0,run=0,w=0,h=0,told='',who='';      // told: the words under the animals, who: the kind they are about; class past: they are of another age
 const stage=()=>at&&(at.view.stage||at.view),herds=()=>{const v=stage(),w=at&&at.world;return v&&v.fauna&&!(w&&/^(craft|star|belt|ring|hole|companion)$/.test(w.kind||''))&&v.fauna.has()?v.fauna:null;};      // the view of a station belongs to the planet under it: its herds are not the station's
 const layer=document.createElement('div');layer.className='herds';layer.setAttribute('aria-hidden','true');
@@ -22,9 +23,12 @@ function pool(){
   if(!at||at.world&&at.world.living)return;const f=herds(),is=!!(f&&!f.past&&f.sea&&f.sea.kinds.length),old=at.spots.querySelector('[data-shoal]'),land=at.spots.querySelector('[data-herds]');if(!is){if(old)old.remove();return;}if(old){const t=T('К морским животным');if(old.textContent!==t)old.textContent=t;return;}if(!land)return;
   const b=document.createElement('button');b.type='button';b.dataset.shoal='';b.textContent=T('К морским животным');b.addEventListener('click',wade);land.after(b);
 }
+// The sea is looked for on the day side, but the giant may stand before the star: then it is black under the water. The sun is put over the place, a little aside; the real one comes back when one leaves.
+let shone=null;
+function lit(mine){const v=mine.view,s=v.state();if(!v.sunOver||!s.sun||!s.sun.real||s.lat==null)return;v.sunOver(Math.max(-23,Math.min(23,s.lat)),s.lon-25);shone=v;}
 async function wade(e){
   const mine=at,f=herds(),b=e.currentTarget;if(!f||!f.sea||b.disabled)return;b.disabled=true;
-  try{const film=f.sea.kinds.some(k=>k.film);if(!await f.sea.go()||at!==mine)return;const p=mine.spots.querySelector('p');if(p){p.textContent=told=T(film?'Тулкун, илу и акула с рифов взяты из фильма, остальные животные этого моря придуманы по числам планеты.':'Животные этого моря придуманы по числам планеты.');who='';p.classList.remove('past');}
+  try{const film=f.sea.kinds.some(k=>k.film);const found=await f.sea.go();if(at!==mine)return;if(!found){say(T(LOST));return;}lit(mine);const p=mine.spots.querySelector('p');if(p){p.textContent=told=T(film?'Тулкун, илу и акула с рифов взяты из фильма, остальные животные этого моря придуманы по числам планеты.':'Животные этого моря придуманы по числам планеты.');who='';p.classList.remove('past');}
     for(const x of mine.spots.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed','false');
   }finally{b.disabled=false;}
 }
@@ -37,7 +41,7 @@ async function visit(e){
   const mine=at,f=herds(),b=e.currentTarget;if(!f||b.disabled)return;b.disabled=true;
   try{await f.read();const film=f.kinds.filter(k=>k.film),list=film.length?film:f.kinds.filter(k=>!k.fly&&!k.grove);let spot=null,night=null;      // night: a kind that shuns every sun is shown where and when it is dark
     for(let i=0;i<list.length&&!spot;i++){const k=list[turn++%list.length];night=k.dark&&mine.darken?mine.darken():null;spot=await f.find(k.body,night||undefined);}
-    if(at!==mine||!spot)return;for(const x of mine.spots.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed','false');show({...list.find(k=>k.file===spot.file),...spot},night);
+    if(at!==mine)return;if(!spot){say(T(LOST));return;}for(const x of mine.spots.querySelectorAll('[aria-pressed]'))x.setAttribute('aria-pressed','false');show({...list.find(k=>k.file===spot.file),...spot},night);
   }finally{b.disabled=false;}
 }
 function names(){                           // follow the herds while the camera is near them
@@ -47,7 +51,7 @@ function names(){                           // follow the herds while the camera
   tags.forEach((e,i)=>{const p=put[i];if(e.hidden!==!p)e.hidden=!p;if(!p)return;const name=T(p.q.name),more=!p.q.line&&p.q.latin||T(p.q.line?p.q.film?'из фильма':'придумано':at.world&&at.world.film?'из фильма':at.world&&at.world.living?'придумано':'расчёт модели');if(e.firstChild.textContent!==name)e.firstChild.textContent=name;if(e.lastChild.textContent!==more)e.lastChild.textContent=more;e.style.transform=`translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`;});
   if(low)run=requestAnimationFrame(names);else run=setTimeout(names,400);
 }
-addEventListener('genesis:leave',()=>{at=null;turn=0;for(const e of tags)e.hidden=true;});
+addEventListener('genesis:leave',()=>{if(shone)shone.sunOver(null);shone=at=null;turn=0;for(const e of tags)e.hidden=true;});
 addEventListener('genesis:land',e=>{at=e.detail;if(layer.parentNode!==at.sky)at.sky.append(layer);button();if(!run)names();});
 if(T.onchange)T.onchange(button);
 })();

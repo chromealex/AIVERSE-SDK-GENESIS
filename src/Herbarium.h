@@ -355,4 +355,28 @@ inline std::vector<Species> make(const Input& in, int most=16) {
     return all;
 }
 
+/// Showy flowers of the warm wet floor for a world that is known for them, up to `most`, no two of one colour: great heads over low leaves, spikes, bushes in
+/// full bloom. Colours go round the wheel from blue by way of violet to red, a warm one among them; `in.seed` turns each a little.
+inline std::vector<Species> blooming(const Input& in, int most=5) {
+    using namespace detail; std::vector<Species> all; const auto L=lands(in.planet); if (L.empty()) return all; const Stock st=stock(in,L); Maker m(in,st,L[0]);
+    // stands, wide: metres with the flowers, by which the scene sizes the model.
+    struct Of { Corolla flower; Role role; double tall, size, dense, share, stands, wide; V petal, heart; const char *name, *line; };
+    static constexpr const char* kSeen="Под горами много тени и тумана: крупный яркий цветок видно издалека тем, кто переносит пыльцу.";
+    const Of of[]={
+        {Corolla::globe,Role::herb,.62,.27,1.,.8,1.1,1.9,{.035,.085,.62},{.30,.42,.80},"Шароцвет",kSeen},
+        {Corolla::disc,Role::herb,.42,.21,1.,.9,.75,1.2,{.20,.030,.50},{.75,.38,.05},"Лиловник",kSeen},
+        {Corolla::spike,Role::herb,.75,.55,1.,.9,1.6,1.8,{.62,.018,.022},{.80,.25,.04},"Огнесвечник","Красная свеча поднята над листьями: у земли ветра нет, и пыльцу уносят те, кто летает."},
+        {Corolla::plume,Role::bush,1.5,.34,1.,.5,1.9,2.6,{.50,.040,.36},{.85,.60,.12},"Пурпурный куст","Цветёт весь сразу: куст заметен среди зелени, и опылителям незачем искать другой."},
+        {Corolla::trumpet,Role::bush,1.1,.26,1.,.45,1.6,2.3,{.030,.30,.52},{.62,.75,.40},"Бирюзовник","Цветёт весь сразу: куст заметен среди зелени, и опылителям незачем искать другой."}};
+    for (int i=0;i<std::min(most,int(std::size(of)));++i) {
+        const Of& o=of[i]; const Kin& k=st.kin[std::size_t(i)%st.kin.size()]; const std::uint64_t seed=in.seed^(0x9e3779b97f4a7c15ull*std::uint64_t(901+i)); Species s=m.make(o.role,o.role==Role::bush ? Storey::shrub : Storey::floor,k,seed); Dice d(seed^0xf10); auto& g=s.genome;
+        // A clump: stems from one foot, a tuft of leaves and a flower on each. The bushes hold theirs higher and closer.
+        const bool high=o.role==Role::bush; g.leaf.present=true; g.leaf.tuft=true; g.leaf.length=std::max(.12,o.tall*(high ? .22 : .42)*d.in(.85,1.15)); g.leaf.width=std::clamp(g.leaf.width,.18,.6); g.leaf.sere=0; [&](auto& f) { if constexpr (requires { f.rosette; }) f.rosette=high ? 7 : 6; }(g.leaf);
+        auto& w=g.wood; w.present=true; w.orders=0; w.fork=0; w.fused=0; w.swell=0; w.trunks=high ? 13 : 8; w.height=o.tall*(high ? .72 : .34); w.radius=.035; w.lean=high ? .30 : .75; w.coil=0; w.root=Root::plain; w.lianas=w.guests=w.beard=w.props=0;
+        auto& b=g.bloom; b.flower=o.flower; b.petals=st.count+(o.flower==Corolla::disc ? 5 : 1); b.petal=bound(tone(o.petal,{d.in(-.12,.12),1,lum(o.petal)*d.in(.9,1.15)})); b.heart=o.heart; b.size=o.size*d.in(.9,1.1); b.dense=o.dense; b.onTrunk=false; b.fruit=0; g.leaf.glow=0;
+        s.name=o.name; s.line=o.line; s.share=o.share; s.open=0; s.bush=true; s.tallM=o.stands; s.wideM=o.wide; s.warmFrom=8; all.push_back(std::move(s));
+    }
+    return all;
+}
+
 } // namespace aiverse::genesis::herbarium

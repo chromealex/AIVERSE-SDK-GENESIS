@@ -1,7 +1,7 @@
 // The fur of animals (Pelt.h) on a barrel with four bones: every lock stands on the skin, lies the way it should, walks with the bone
 // under it, leaves eyes and bare places free, and the first locks already cover the body evenly.
 //   pelt_check BODY.bin NAME OUT.bin   grows the coat of a real animal instead: tools/world/pelt_look.py makes the one and draws the other
-#include "examples/world/Pelt.h"
+#include "examples/world/Hide.h"
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -40,5 +40,11 @@ int main(int argc, char** argv) {
     Pelt again(style,skin,faces,bones,{eye}); again.grow(1<<20,bare); check(again.vertices.size()==v.size() && again.vertices[777].pos.x==v[777].pos.x,"another coat the second time");
     const auto f=Pelt::faces(3); check(f.size()==63 && *std::max_element(f.begin(),f.end())==26,"faces");
     check(peltOf("lion.lioness").locks>0 && peltOf("elephant").locks==0 && peltOf("macaw").locks==0 && peltOf("deer").length<peltOf("reindeer").length,"coats by name");
+    using genesis::world::Hide; using K=Hide;
+    check(Hide::in("hide scales 0.012").kind==K::scales && std::fabs(Hide::in("hide scales 0.012").size-.012f)<1e-6f && Hide::in("hide skin 0.004").kind==K::skin,"a hide a body names");
+    for (const char* bad:{"coat 0.05 0.01","hide","hide ","hide fur","hide wool 0.01","hide shell 0","hide shell 7","hide skin x"}) check(Hide::in(bad).kind==K::none,std::string("not a hide: ")+bad);
+    check(Hide::of("elephant").kind==K::skin && Hide::of("macaw").kind==K::feathers && Hide::of("triceratops").kind==K::scales && Hide::of("tapir").kind==K::fur && Hide::of("nobody").kind==K::skin,"hides by name");
+    check(Hide::hair(.008f).size>=.0001f && Hide::hair(1).size<=.00022f,"a hair is as wide as a hair");
+    check(Hide::sea("sea:Lethe:2",1,2).kind==K::fish && Hide::sea("kelp",6,20).kind==K::none && Hide::sea("moonjelly",4,.3f).kind==K::none && Hide::sea("reefshark",1,1.8f).kind==K::skin && Hide::sea("sardine",1,.2f).size<Hide::sea("sergeant",1,9).size,"hides of the sea");
     std::cout<<n<<" locks, "<<faults<<" faults\n"; return faults!=0;
 }

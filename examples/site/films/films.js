@@ -97,8 +97,8 @@ const PLACES = {
     ours: 'Устойчивая расстановка похожа на матрёшку: планета ходит вокруг красного карлика, а он сам за 22 года обходит два больших солнца, жёлтого гиганта и голубую звезду. До них в 13 раз дальше, чем от Земли до Солнца. Размеры, яркость и расстояния выбраны нами.' },
   'film-m6-117': { name: 'M6-117', sub: 'три солнца', line: 'Пустыня, где темнеет только в затмение',
     told: 'Планета стоит между своими солнцами, и ночи на ней нет. Раз в 22 года соседняя планета с кольцами закрывает свет, и наступает тьма.',
-    ours: 'Между солнцами планета не удержалась бы: такое место неустойчиво. У нас она ходит близко к красному карлику, а два других солнца стоят далеко. Когда они оказываются с разных сторон, ночи нет нигде на планете, это около четырёх суток за год в 58 суток. В остальное время ночь бывает. Поэтому страница открывает её в эти дни, 3 января 2027 года. Столб, который бросает три тени, поставили мы. По расчёту моря при таком свете давно испарились. Звери, которых обжигает свет, взяты из фильма, модели наши. Они выходят, только когда в этом месте не светит ни одно солнце.',
-    facts: [['День без ночи', '4 суток из 58', 'Когда солнца стоят с разных сторон'], ['Большое затмение', 'раз в 11 лет', 'Наш расчёт, в фильме раз в 22 года'], ['Темнота', 'меньше часа', 'Ещё три часа света меньше половины. В фильме она длится намного дольше'], ['Затмение вблизи', 'увеличено в 6 раз', 'Кнопка приближает солнце, как телеобъектив. На небе диск соседа чуть шире градуса, вдвое больше Луны у нас']], go: [['suns', 'Три солнца'], ['shades', 'Три тени'], ['dark', 'Затмение'], ['white', 'День без ночи']] },
+    ours: 'Между солнцами планета не удержалась бы: такое место неустойчиво. У нас она ходит близко к красному карлику, а два других солнца стоят далеко. Когда они оказываются с разных сторон, ночи нет нигде на планете, это около четырёх суток за год в 58 суток. В остальное время ночь бывает. Поэтому страница открывает её в эти дни, 3 января 2027 года. Столб, который бросает три тени, поставили мы. По расчёту моря при таком свете давно испарились. Звери, которых обжигает свет, взяты из фильма, модели наши. Они выходят, только когда в этом месте не светит ни одно солнце. Полые башни из земли, где живёт их стая, в фильме тоже есть, но форму мы придумали сами.',
+    facts: [['День без ночи', '4 суток из 58', 'Когда солнца стоят с разных сторон'], ['Большое затмение', 'раз в 11 лет', 'Наш расчёт, в фильме раз в 22 года'], ['Темнота', 'меньше часа', 'Ещё три часа света меньше половины. В фильме она длится намного дольше'], ['Затмение вблизи', 'увеличено в 6 раз', 'Кнопка приближает солнце, как телеобъектив. На небе диск соседа чуть шире градуса, вдвое больше Луны у нас']], go: [['suns', 'Три солнца'], ['shades', 'Три тени'], ['dark', 'Затмение'], ['spires', 'Башни'], ['flight', 'Вылет'], ['white', 'День без ночи']] },
   'film-m6-117-giant': { name: 'Сосед', sub: 'гигант с кольцами', line: 'Планета с кольцами, которая закрывает красное солнце',
     told: 'Огромная планета с кольцами проходит перед солнцами, и на соседней планете становится темно.',
     ours: 'Гигант рыхлый: он почти с Юпитер, но в четыре раза легче. Ближе он сбил бы соседа с орбиты, меньше не закрыл бы солнце целиком. Кольца из камней: лёд так близко к звезде испарился бы. Чтобы темнело на недели, кольца нужны огромные: у звезды V1400 Центавра что-то подобное закрывало свет 56 дней. Цвет у него тёмный, и выбрали его мы: светлый гигант в затмение был бы светлее неба, потому что его освещают два других солнца.' },
@@ -206,8 +206,8 @@ window.GenesisFilms = async o => {
   }
   // Pandora: its giant stands over longitude 0 for ever. Places: a glade in a wood on the other side, the shore from where the giant is seen a third of the way up.
   const GLOW = { lat: 23.999661, lon: -140.001054 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 118, heading: 95 }, ISLES = [14.7888, -40.1904];
-  // In the land of floating rocks round that gorge (examples/planet/IsleLand.h), the star low behind: rings of rock one after another; from the ground up into a crowd of mountains.
-  const LAND = { arches: { lat: 14.4804, lon: -40.2585, distance: 10373, tilt: 85, heading: 96 }, drift: { lat: 14.8995, lon: -39.8118, distance: 13025, tilt: 85, heading: 130 } };
+  // In the land of floating rocks round that gorge (examples/planet/IsleLand.h), the star high in front, so that the haze shines, under broken clouds: rings of rock one after another; from the ground up into a crowd of mountains.
+  const LAND = { arches: { lat: 14.7553, lon: -40.6545, distance: 2549, tilt: 85, heading: 47 }, drift: { lat: 15.1192, lon: -40.4674, distance: 14943, tilt: 85, heading: 68 } };
   // To the next noon of longitude 0, when the giant covers the star, a day there is 1.911 of ours: it grows dark over the wood, and the wood begins to shine. The real moment comes back when one leaves.
   function noon(v) {
     v.sunOver(null); requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -218,13 +218,13 @@ window.GenesisFilms = async o => {
   async function hold(v, q, id, [lat, lon], kind) {
     if (v.sky) for (let i = 0, held = 0; i < 400 && held < 4; i++) {
       await new Promise(r => setTimeout(r, 500)); if (q !== trip || !at || at.world.id !== id) return; const s = v.state(), w = v.weather;
-      if (s.flying || s.altitude > 5000 || Math.hypot(s.lat - lat, turn(s.lon - lon)) > .5 || !w || !w.choices.includes(kind)) held = 0; else if (w.chosen === kind) held++; else { held = 0; v.sky(kind); }
+      if (s.flying || s.altitude > 5000 || Math.hypot(s.lat - lat, turn(s.lon - lon)) > .5 || !w || !w.choices.includes(kind === 'broken' ? 'cloudy' : kind)) held = 0; else if (w.chosen === kind) held++; else { held = 0; v.sky(kind); }
     }
   }
   function visit(k) {
     // `v` is the view of the page, `world` the scene behind it.
     if (!at || !at.world.film) return; const v = whole(at.view), world = at.view.view || at.view, e = row(); if (e) for (const b of e.querySelectorAll('[data-film]')) b.setAttribute('aria-pressed', b.dataset.film === k);
-    run++; if (k === 'white' || k === 'shades' || LOOK[k]) return three(k, v);
+    run++; if (k === 'white' || k === 'shades' || k === 'spires' || k === 'flight' || LOOK[k]) return three(k, v);
     if (find(at.world.id).camp && (k === 'camp' || k === 'shore' || k === 'canyon')) camp(k, v);
     // The way there takes some ten seconds; the wave is then so far that one sees all of it and of the sea that draws back, and comes in a minute.
     if (k === 'wave') { const q = world.surge && world.surge(at.world.id, 9500, 10); if (q) v.go({ lat: q.lat, lon: q.lon, heading: q.heading, distance: 70, tilt: 88 }); }
@@ -244,7 +244,7 @@ window.GenesisFilms = async o => {
     if (k === 'giant') { v.sunOver(6, GIANT.lon - 87); v.go(GIANT); }
     // Along the gorge of the islands (`isles` in its numbers), 1250 m over its floor, over the back of the largest, the star behind. The day there is cloudy, and a grey sky takes their shape away.
     if (k === 'isles') { v.sunOver(10, -95); v.go({ lat: ISLES[0], lon: ISLES[1], distance: 12000, tilt: 84, heading: 95 }); hold(v, ++trip, at.world.id, ISLES, 'clear'); }
-    if (LAND[k] && at.world.id === 'film-pandora') { v.sunOver(10, -95); v.go(LAND[k]); hold(v, ++trip, at.world.id, [LAND[k].lat, LAND[k].lon], 'clear'); }
+    if (LAND[k] && at.world.id === 'film-pandora') { v.sunOver(8, -8); v.go(LAND[k]); hold(v, ++trip, at.world.id, [LAND[k].lat, LAND[k].lon], 'broken'); }
     if (k === 'noon') noon(v);
     // Tatooine: places of examples/planet/Vistas.h with the suns where the picture is best; a storm goes when another place is chosen.
     const spot = SPOTS[k];
@@ -296,6 +296,14 @@ window.GenesisFilms = async o => {
     if (k === 'shades') {
       const n = systems.flatMap(q => q.planets).find(p => p.id === id).pillar, best = dial(v, id, jd, n); v.time(best ? jd + best.t : now); if (!best) return;
       return void v.go({ lat: n.lat, lon: n.lon, heading: best.heading, distance: 6 * n.tallM, tilt: 52 });
+    }
+    // The towers of earth (Spires.h): by day the near sun stands aside of them, half high; in the eclipse they stand before it, and the flock comes out while a last sickle of it is left: in the full dark nobody would see them.
+    if (k === 'spires' || k === 'flight') {
+      const n = systems.flatMap(q => q.planets).find(p => p.id === id).spires; let best = null;
+      if (k === 'flight') { v.time(jd); const s = sky(n, v.suns(id)[0]); best = { t: -1.6 / 24, heading: s.side }; }
+      else for (let t = CALM - 1.1; t <= CALM + 1.1; t += 1 / 48) { v.time(jd + t); const s = v.suns(id).map(q => sky(n, q)), cost = Math.abs(s[0].high - 24) + Math.max(0, 10 - Math.max(s[1].high, s[2].high)) / 2; if (!best || cost < best.cost) best = { cost, t, heading: s[0].side + 118 }; }
+      v.time(jd + best.t); v.go({ lat: n.lat, lon: n.lon, heading: (best.heading + 360) % 360, ...(k === 'flight' ? { distance: 125, tilt: 109 } : { distance: 125, tilt: 87 }) });
+      if (k === 'flight') roll(v, mine, jd + best.t, 0.9 / 24, 11e3); return;
     }
     let places = await v.vistas(id, 60); if (mine !== run || !at || at.world.id !== id) return;
     if (!places.length) places = Array.from({ length: 60 }, (_, n) => ({ lat: 50 * Math.sin(n * 2.4), lon: n * 6 - 180, distance: 0, tilt: 90, heading: n * 137 }));

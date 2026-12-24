@@ -54,7 +54,7 @@ struct Clime {
 };
 
 /// What somebody chose for a place; Real: what the clouds and the climate give.
-enum class Wish { Real=0, Clear, Cloudy, Fall, Storm, Fog, Dust, Hurricane, Tornado };
+enum class Wish { Real=0, Clear, Cloudy, Fall, Storm, Fog, Dust, Hurricane, Tornado, Broken };      // Broken: thick low clouds with openings and no rain; asked for by the page for a place, not on its list
 
 /// The weather where the eye is, shares 0..1 unless a unit is told.
 struct Weather {
@@ -127,7 +127,7 @@ struct WeatherRules {
         else {
             // A chosen rain waits for its cloud as well, but does not depend on how the noise tore it.
             const double own=amount<-1 ? 0 : pour(amount,top), sure=amount<-1 ? 0 : ramp(.1,.6,amount);
-            w.fall=wish==Wish::Clear || wish==Wish::Fog || wish==Wish::Dust || wish==Wish::Cloudy ? 0 : wish==Wish::Fall ? std::max(.42*sure,std::min(own,.6)) : wish==Wish::Storm ? std::max(.85*sure,own) : wish==Wish::Tornado ? .10*sure : own;
+            w.fall=wish==Wish::Clear || wish==Wish::Fog || wish==Wish::Dust || wish==Wish::Cloudy || wish==Wish::Broken ? 0 : wish==Wish::Fall ? std::max(.42*sure,std::min(own,.6)) : wish==Wish::Storm ? std::max(.85*sure,own) : wish==Wish::Tornado ? .10*sure : own;
             w.snow=flakes(groundC);
             // Thunder needs towers of ice over warm ground.
             w.storm=wish==Wish::Storm || wish==Wish::Tornado ? sure*(1-w.snow*.7) : wish==Wish::Hurricane ? .5*own : wish==Wish::Real ? own*ramp(.62,.9,top)*ramp(8,20,groundC) : 0;
@@ -143,7 +143,8 @@ struct WeatherRules {
 /// What falls from a layer of its own past an eye at this height; over the one who stands under it the sky is closed. Titan waits for years between its rains, so there only a chosen one falls.
 inline void shower(const Clime& c, Wish wish, double high, Weather& w) {
     const auto& s=c.showers; if (!s.any() || w.dust>0 || (s.of==Showers::Methane && !s.virga() && wish!=Wish::Fall)) return; const double k=wish==Wish::Clear ? 0 : s.falls(high);
-    w.fall=k*(s.virga() ? .5 : .6); w.snow=s.frozen ? 1 : 0; w.cover=high<s.topM ? 1 : 0; w.fog=w.dust=w.storm=0; w.mmh=s.virga() ? 0 : WeatherRules::rate(c,w.fall); w.speed=WeatherRules::fallSpeed(c,w.snow)*(s.dropMm<Clime::kFine ? s.dropMm*s.dropMm/(Clime::kFine*Clime::kFine) : 1); w.sizeMm=s.dropMm;
+    w.fall=k*(s.virga() ? .5 : .6); w.snow=s.frozen ? 1 : 0; w.cover=high<s.topM ? 1 : 0; w.fog=w.dust=w.storm=0; const double slow=s.dropMm<Clime::kFine ? s.dropMm*s.dropMm/(Clime::kFine*Clime::kFine) : 1;
+    w.mmh=s.virga() ? 0 : WeatherRules::rate(c,w.fall)*slow; w.speed=WeatherRules::fallSpeed(c,w.snow)*slow; w.sizeMm=s.dropMm;
 }
 
 /// What the weather leaves on the ground: water that soaks in and dries, a fresh white cover. Told in seconds of the one who looks: a real ground takes minutes to

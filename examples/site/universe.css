@@ -4,6 +4,9 @@
 .universe{position:absolute;inset:0;z-index:30;color:#f6f8fc;overflow:hidden;font-size:15px;line-height:1.4}.universe sup{font-size:.62em;line-height:0;vertical-align:.55em;margin-left:.06em}.universe[hidden],.universe [hidden]{display:none!important}
 .universe button{font:inherit;color:inherit;border:0;cursor:pointer}.universe button:disabled{opacity:.35;cursor:default}.universe :focus-visible{outline:2px solid #fff;outline-offset:2px}
 .universe .mist{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,#eef3f8,#c9d4e0);opacity:0;pointer-events:none}
+.universe .wait{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:9px 16px;border-radius:20px;background:#0009;font-size:15px;z-index:2;pointer-events:none}
+.universe .mist.night{background:#000}
+.universe .mist.ice{background:radial-gradient(circle at 50% 42%,#f0ead0,#ddd2ac)}
 .universe .air{position:absolute;inset:0;touch-action:none}.universe.still .air{cursor:grab}.universe.still .air:active{cursor:grabbing}
 .universe .veil{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s}.universe.dark .veil{opacity:1;pointer-events:auto;transition-duration:.4s}
 .universe::before{content:"";position:absolute;inset:0 0 auto;height:min(46%,360px);background:linear-gradient(#0009,transparent);pointer-events:none;z-index:1}.universe .story,.universe .hear,.universe .shut,.universe .deck{z-index:2}.universe .veil{z-index:3}
@@ -18,7 +21,7 @@
 .universe .deck{--glass-r:24px;position:absolute;left:50%;bottom:max(24px,env(safe-area-inset-bottom,0px));width:min(1080px,calc(100% - 2*var(--edge)));transform:translateX(-50%);box-sizing:border-box;padding:14px 16px 8px;container-type:inline-size}
 .universe .head{display:flex;align-items:center;gap:14px}.universe .run{flex:none;width:48px;height:48px}.universe .run[aria-pressed=false] .halt,.universe .run[aria-pressed=true] .go-on{display:none}
 .universe .clock{min-width:11.5em}.universe .clock small,.universe dt{display:block;font-size:13px;color:#d3dbec;white-space:nowrap}.universe .clock b{display:block;font-size:24px;font-weight:500;line-height:1.15;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
-.universe dl{display:flex;gap:26px;margin:0;flex:1;min-width:0}.universe dd{margin:2px 0 0;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}.universe .hot{min-width:8em}
+.universe dl{display:flex;gap:26px;margin:0;flex:1;min-width:0}.universe dd{margin:2px 0 0;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}.universe .hot{min-width:8em}.universe .now dl{visibility:hidden}
 
 
 .universe .line{display:flex;align-items:center;gap:8px;margin-top:4px}.universe .step{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:none}.universe .step:hover:not(:disabled){background:#ffffff30}
@@ -37,3 +40,4 @@
   .universe .deck{bottom:calc(10px + env(safe-area-inset-bottom,0px));width:calc(100% - 20px);padding:10px 12px 4px}}
 @media(max-height:500px){.universe .story{right:auto;width:min(56vw,460px)}.universe h2{margin-right:0}.universe .story p{font-size:14px;line-height:1.3}.universe .deck{padding:6px 12px 0}.universe .run{width:42px;height:42px}.universe .line{margin-top:-4px}.universe .head{flex-wrap:nowrap}.universe dl{order:0;flex:1;gap:18px;justify-content:flex-start}}
 @media(prefers-reduced-motion:reduce){.universe .veil{transition:none}.universe .story.fresh{animation:none}}
+.cosmos .sticks{display:none} /* the film leads the camera itself */

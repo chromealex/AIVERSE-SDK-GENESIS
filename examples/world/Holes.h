@@ -214,7 +214,7 @@ private:
         const Vec axis[3]{{1,0,0},{0,1,0},{0,0,1}};
         // In another galaxy there is no Milky Way, only the stars of its middle.
         const float home=length(eye)<3e21 ? 1-dense : 0;
-        for (int i=0;i<3;++i) { put(u.galaxy[i],Sky::toGalaxy(own.out(axis[i])),home); const float4 c=clip*float4{float(at(turn_[0],i)),float(at(turn_[1],i)),float(at(turn_[2],i)),0}; u.clip[i][0]=c.x; u.clip[i][1]=c.y; u.clip[i][2]=c.z; u.clip[i][3]=c.w; }
+        for (int i=0;i<3;++i) { put(u.galaxy[i],Sky::toGalaxy(own.out(axis[i])),i ? 1 : home); const float4 c=clip*float4{float(at(turn_[0],i)),float(at(turn_[1],i)),float(at(turn_[2],i)),0}; u.clip[i][0]=c.x; u.clip[i][1]=c.y; u.clip[i][2]=c.z; u.clip[i][3]=c.w; }
         return u;
     }
     gfx::TextureHandle smoke_;
@@ -273,7 +273,9 @@ private:
         crowd_=table(dev,512,28,all.data()); crowdOf_=body;
     }
 
-    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uRight,uUp,uBack,uEye,uRay,uSize,uGas,uHeat,uLamp,uLight,uGalaxy[3],uClip[3],uSpace[3],uHome,uSpin,uWay; };\n";
+    static constexpr const char* kBlock="layout(std140) uniform U0 { vec4 uRight,uUp,uBack,uEye,uRay,uSize,uGas,uHeat,uLamp,uLight,uGalaxy[3],uClip[3],uSpace[3],uHome,uSpin,uWay; };\n"
+        // HLSL: Direct3D (world.js puts 1 here). Its compiler writes out every call of a function and every loop whose number of turns it knows: there each long function is called in one place, and TIMES() asks the block how often.
+        "#define HLSL 0\n#if HLSL\n#define TIMES(n) ((n)*int(uGalaxy[1].w))\n#else\n#define TIMES(n) (n)\n#endif\n";
     // The tables of Hole.h read back. tex1: Rays, tex2: Ways, tex3: Images.
     static constexpr const char* kRaysGlsl=R"(
 uniform highp sampler2D tex1; uniform highp sampler2D tex2; uniform highp sampler2D tex3;
@@ -300,16 +302,22 @@ Ray sent(vec3 d){ Ray s; vec3 e=uEye.xyz, x=vec3(e.z,0.,-e.x); float f=length(x)
 void bent(Ray s,float u,float du,vec3 n,vec3 dn,out float ddu,out vec3 ddn,out float t){ float a=uSpin.x, v=max(u,0.), q=1.+a*a*u*u, p=s.E*q-a*s.L*u*u, w=sqrt(2.*v/q), g=a*a*s.E*s.E*n.y;
   ddu=2.*u*a*(a*s.E-s.L)*p-s.K*u*(1.-3.*u+2.*a*a*u*u); ddn=-n*(dot(dn,dn)+g*n.y); ddn.y+=g;
   t=a*s.E-(du<0.?a*(p*p+2.*u*u*u*s.K)/(q*(p-w*du)):a*(p+w*du)/max(1.-2.*u+a*a*u*u,1e-6)); }
+#if HLSL
+Ray onward(Ray s,float h){ float u=s.u, du=s.du, a, t, su=0., sa=0., st=0.; vec3 n=s.n, dn=s.dn, b, sn=vec3(0.), sb=vec3(0.);
+  for(int i=0;i<TIMES(4);++i){ bent(s,u,du,n,dn,a,b,t); float w=i==0||i==3?1.:2., g=i==2?h:h*.5; su+=w*du; sa+=w*a; sn+=w*dn; sb+=w*b; st+=w*t; u=s.u+g*du; n=s.n+g*dn; du=s.du+g*a; dn=s.dn+g*b; }
+  h/=6.; s.u+=h*su; s.n+=h*sn; s.du+=h*sa; s.dn+=h*sb; s.turn+=h*st; return s; }
+#else
 Ray onward(Ray s,float h){ float a1,a2,a3,a4,t1,t2,t3,t4; vec3 b1,b2,b3,b4; float g=h*.5; bent(s,s.u,s.du,s.n,s.dn,a1,b1,t1); float d2=s.du+g*a1; vec3 v2=s.dn+g*b1; bent(s,s.u+g*s.du,d2,s.n+g*s.dn,v2,a2,b2,t2); float d3=s.du+g*a2; vec3 v3=s.dn+g*b2;
   bent(s,s.u+g*d2,d3,s.n+g*v2,v3,a3,b3,t3); float d4=s.du+h*a3; vec3 v4=s.dn+h*b3; bent(s,s.u+h*d3,d4,s.n+h*v3,v4,a4,b4,t4); h/=6.;
   s.u+=h*(s.du+2.*(d2+d3)+d4); s.n+=h*(s.dn+2.*(v2+v3)+v4); s.du+=h*(a1+2.*(a2+a3)+a4); s.dn+=h*(b1+2.*(b2+b3)+b4); s.turn+=h*(t1+2.*(t2+t3)+t4); return s; }
+#endif
 float stride(Ray s){ return PACE/(length(s.dn)+3.*abs(s.du)+1e-9); }
 vec3 carried(vec3 n,float t){ float c=cos(t), k=sin(t); return vec3(n.x*c+n.z*k,n.y,n.z*c-n.x*k); }
 bool ends(Ray s){ return s.du>0. && s.u>=uSpin.y*.999; }
 // Out at infinity: the last bit is a straight line.
 vec3 far_(Ray s){ return normalize(carried(normalize(s.n-s.dn*(s.u/min(s.du,-1e-9))),s.turn)); }
 bool goes(vec3 d,out vec3 far,out float E){ Ray s=sent(d); E=s.E; far=s.n; if(E<=1e-6)return false;
-  for(int i=0;i<WAYS;++i){ float h=stride(s); bool last=s.du<0. && -s.u>=h*s.du; if(last)h=-s.u/s.du; s=onward(s,h); if(s.u<=0. || last){ far=far_(s); return true; } if(ends(s))return false; } return false; }
+  for(int i=0;i<TIMES(WAYS);++i){ float h=stride(s); bool last=s.du<0. && -s.u>=h*s.du; if(last)h=-s.u/s.du; s=onward(s,h); if(s.u<=0. || last){ far=far_(s); return true; } if(ends(s))return false; } return false; }
 float rim_(vec3 d){ vec3 e=uEye.xyz, x=vec3(e.z,0.,-e.x); float f=length(x); x=f>1e-6?x/f:vec3(1.,0.,0.); float t=fract(atan(dot(d,cross(e,x)),dot(d,x))*.159154943+1.)*256.; int i=int(t); return mix(texelFetch(tex1,ivec2(i&255,0),0).w,texelFetch(tex1,ivec2((i+1)&255,0),0).w,t-float(i)); }
 )";
     static constexpr const char* kSheetV="out vec2 vT; void main(){ vT=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); gl_Position=vec4(vT*2.-1.,.99996,1.); }\n";
@@ -322,7 +330,7 @@ void main(){ vec2 q=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2))*2.-1.; 
 uniform sampler2D tex4;
 float wave(vec2 p,float cells){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec4 y=vec4(i.y,i.y,i.y+1.,i.y+1.), x=mod(vec4(i.x,i.x+1.,i.x,i.x+1.),cells); vec4 h; for(int k=0;k<4;++k)h[k]=float(mixed(uvec2(ivec2(int(x[k]),int(y[k])+4096)),uint(uGas.w*977.)+7u)&65535u)/65535.; return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
 // Threads of gas drawn out by the turning: two patterns, each fades before it is wound up into rings. Mean about 1.
-float threads(float r,float a,float z,float px){ float s=0., turn=uHeat.w*.159154943/(pow(r,1.5)+uSpin.x), y=log(r); for(int k=0;k<2;++k){ float x=uRight.w+float(k)*.5, t=fract(x), n=uUp.w+(x>=1.?1.:0.)+float(k)*.43, w=1.-abs(2.*t-1.);
+float threads(float r,float a,float z,float px){ float s=0., turn=uHeat.w*.159154943/(pow(r,1.5)+uSpin.x), y=log(r); for(int k=0;k<TIMES(2);++k){ float x=uRight.w+float(k)*.5, t=fract(x), n=uUp.w+(x>=1.?1.:0.)+float(k)*.43, w=1.-abs(2.*t-1.);
     float q=a*.159154943+turn*(t-.5)-.33*y, l=log2(max(px*512./r,1e-3)); vec2 c=vec2(q*2.,y*.8+n*.37+z*.13); float big=textureLod(tex4,c,l-1.).r; vec4 f=textureLod(tex4,vec2(q*5.+big*.12,y*2.1-n*.61+z*.4),l+.6);
 #ifdef FINE
     s+=w*(.45*big+.35*f.g+.2*textureLod(tex4,vec2(q*11.,y*4.3+n*.23-z),l+1.7).g); }
@@ -369,7 +377,7 @@ vec4 ray(float aside,float fine,float px){
       float band=max(4.*px,.03*sin(uRay.z)); bool brim=abs(rim)<band;
       // The gas stands over the middle of the disc in shreds: layers one under another on the side the ray comes from, the last is dense. up: height over r.
       float lean=max(length(vec2(e.y,t.y)),1e-4);
-      for(int k=0;k<3*LAYERS;++k){ int layer=k%LAYERS; float up=.022*float(LAYERS-1-layer), x=up/lean; if(x>.98)continue; float f=first+3.14159265*float(k/LAYERS)-asin(x); if(f>=end || cover>.995)break; if(f<=0.)continue;
+      for(int k=0;k<TIMES(3*LAYERS);++k){ int layer=k%LAYERS; float up=.022*float(LAYERS-1-layer), x=up/lean; if(x>.98)continue; float f=first+3.14159265*float(k/LAYERS)-asin(x); if(f>=end || cover>.995)break; if(f<=0.)continue;
         float s=sky?turn-f:turn+f, q=spot(way_,w,f,sky); if(brim && f<1.9)q=mix(beside(-band,f),beside(band,f),rim/(2.*band)+.5); float r=1./max(q,1e-9); if(r<uGas.y || r>uGas.z || (!sky && r>uEye.w*1.01))continue;
         bool outward=!sky || (b>=5.19615242 && s>way_.whole*.5); float still=sqrt(1.-3./r)/E, g=gas(r,b,side,outward)/E, T=uHeat.x*pow(r,-.75)*pow(max(1.-sqrt(uGas.y/r),0.),.25); vec3 p=e*cos(f)+t*sin(f);
         float away=sqrt(max(r*r+uEye.w*uEye.w-2.*r*uEye.w*cos(f),0.)), n=threads(r,atan(p.z,p.x),float(LAYERS-1-layer)*.37,px*max(max(away,1.2*r*r*abs(sin(f))/(uEye.w*max(sa*sa,1e-7)*(1.-x))),k>=LAYERS?r/max(abs(rim)*lean,px):0.));      // a pixel along the disc, far off it is long
@@ -381,7 +389,7 @@ vec4 ray(float aside,float fine,float px){
     else { float j=.5, ds=min(end,9.4)/float(STEPS), thick=0.; vec3 l=vec3(0.);
       // Closer than 3 the light in the shadow comes up from the very edge, some of it falls back again: its way is followed from the eye step by step.
       float u=1./uEye.w, w1=sa>1e-6?(uRay.y+uRay.x*ca)/(uEye.w*sa):1e6, fall=0., h0=1.;
-      for(int k=0;k<STEPS;++k){ float f=(float(k)+j)*ds, s=sky?turn-f:turn+f, step_=ds, r; bool outward;
+      for(int k=0;k<TIMES(STEPS);++k){ float f=(float(k)+j)*ds, s=sky?turn-f:turn+f, step_=ds, r; bool outward;
         if(deep){ step_=min(.2,.012/max(abs(w1),1e-6)); if(k==0)h0=j; float d=step_*h0; h0=1.; w1+=.5*d*u*(3.*u-1.); u+=d*w1; w1+=.5*d*u*(3.*u-1.); fall+=d; f=fall; if(u>=.4999)break; r=1./u; outward=w1>0.; }
         else { r=1./max(spot(way_,w,f,sky),1e-9); outward=!sky || (b>=5.19615242 && s>way_.whole*.5); }
         if(r>uGas.z*1.5 || r<2.002 || (!sky && !deep && r>uEye.w*1.01))continue;
@@ -414,14 +422,17 @@ vec4 cloud(Ray s,float E,float px,float h){
 // Everything on the way of one ray: light and cover of the gas; the place in the sky it ends at, w: 1 when it does. slack: how far beside the rim, rad.
 vec4 follow(vec3 d,float px,float slack,out vec4 far,out float E){
   Ray s=sent(d); E=s.E; far=vec4(s.n,0.); vec3 c=vec3(0.); float cover=0., a=uSpin.x, thick=0.; vec3 l=vec3(0.); bool hot=uGas.x>1.5, thin=uGas.x>.5 && !hot; if(E<=1e-6)return vec4(0.);
-  float open=pow(1./max(E,1e-3),2.6), wound=0.; open=1./(.6+.4*open); vec4 was=hot?cloud(s,E,px,step_(s)):vec4(0.);
-  for(int i=0;i<WAYS;++i){
+  float open=pow(1./max(E,1e-3),2.6), wound=0.; open=1./(.6+.4*open); vec4 was=vec4(0.);
+#if !HLSL
+  if(hot)was=cloud(s,E,px,step_(s));
+#endif
+  for(int i=0;i<TIMES(WAYS);++i){
     float h=hot?step_(s):stride(s); // a ray straight down goes round nothing, and still passes through all of the cloud
     bool last=s.du<0. && -s.u>=h*s.du; if(last)h=-s.u/s.du; Ray q=onward(s,h);
     if(thin && cover<.995){ float side=s.n.y<0.?-1.:1., y0=side*s.n.y, y1=side*q.n.y;
-      for(int k=0;k<LAYERS;++k){ float up=.022*float(LAYERS-1-k); if(!(y0>up && y1<=up))continue; if(k==LAYERS-1)wound+=1.;
+      for(int k=0;k<TIMES(LAYERS);++k){ float up=.022*float(LAYERS-1-k); if(!(y0>up && y1<=up))continue; if(k==LAYERS-1)wound+=1.;
         // Where within the step: the curve through both ends with their slopes.
-        float t=(y0-up)/max(y0-y1,1e-9), m0=side*s.dn.y*h, m1=side*q.dn.y*h; for(int j=0;j<2;++j){ float w=1.-t, y=(1.+2.*t)*w*w*y0+t*t*(3.-2.*t)*y1+t*w*w*m0-t*t*w*m1, dy=6.*t*w*(y1-y0)+w*(1.-3.*t)*m0+t*(3.*t-2.)*m1; t=clamp(t-(y-up)/min(dy,-1e-6),0.,1.); }
+        float t=(y0-up)/max(y0-y1,1e-9), m0=side*s.dn.y*h, m1=side*q.dn.y*h; for(int j=0;j<TIMES(2);++j){ float w=1.-t, y=(1.+2.*t)*w*w*y0+t*t*(3.-2.*t)*y1+t*w*w*m0-t*t*w*m1, dy=6.*t*w*(y1-y0)+w*(1.-3.*t)*m0+t*(3.*t-2.)*m1; t=clamp(t-(y-up)/min(dy,-1e-6),0.,1.); }
         float w=1.-t, u=(1.+2.*t)*w*w*s.u+t*t*(3.-2.*t)*q.u+h*(t*w*w*s.du-t*t*w*q.du), r=1./max(u,1e-9); if(r<uGas.y || r>uGas.z)continue;
         vec3 n=normalize((1.+2.*t)*w*w*s.n+t*t*(3.-2.*t)*q.n+h*(t*w*w*s.dn-t*t*w*q.dn)), v=mix(s.dn,q.dn,t), p=carried(n,mix(s.turn,q.turn,t)); Ray z=s; z.du=mix(s.du,q.du,t);
         float g=mix(glows(r,z)/E,1.,uLight.w), x=pow(r,-1.5), still=mix(sqrt(max(1.-3./r+2.*a*x,0.))/(1.+a*x)/E,1.,uLight.w), T=uHeat.x*pow(r,-.75)*pow(max(1.-sqrt(uGas.y/r),0.),.25), lean=abs(v.y)/max(length(vec2(length(v),z.du*r)),1e-6), away=sqrt(max(r*r+uEye.w*uEye.w-2.*r*uEye.w*dot(n,uEye.xyz),0.));
@@ -430,17 +441,29 @@ vec4 follow(vec3 d,float px,float slack,out vec4 far,out float E){
         float f=threads(r,atan(p.z,p.x),float(LAYERS-1-k)*.37,px*max(away,wound>1.?r/max(slack,px):0.)/max(lean,.02)*max(1.,.4*pull*u)), m=smoothstep(uGas.y,uGas.y*1.03,r)*smoothstep(uGas.z,uGas.z*.6,r*(1.25-.25*min(f,2.))); if(k<LAYERS-1)m*=smoothstep(.75,.2,up/max(lean,1e-3))*smoothstep(.5,2.6,f)*.75;
         vec3 b=heat(T*g)*uGas.w*(.25+.75*f); float top=max(heat(T*still).g*uGas.w,1e-5); b*=(uHeat.y>.5?pow(top,-.42):pow(top,-.12))*min(open*1.5,1.); float lum=b.g; b=mix(b,vec3(lum),.8*smoothstep(.7,3.,lum)); c+=(1.-cover)*m*b; cover+=(1.-cover)*m; } }
     s=q; if(s.u<=0. || last){ far=vec4(far_(s),1.); break; }
-    if(hot){ vec4 now=cloud(s,E,px,h), mean=.5*h*(was+now); thick+=mean.w; l+=mean.rgb*exp(-thick); was=now; }       // the mean of both ends: a sum of single points shows its steps as rings
+    if(hot){ vec4 now=cloud(s,E,px,h); if(HLSL==1 && i==0)was=now; vec4 mean=.5*h*(was+now); thick+=mean.w; l+=mean.rgb*exp(-thick); was=now; }       // the mean of both ends: a sum of single points shows its steps as rings
     if(ends(s))break; }
   if(hot){ l*=4.5*open; float top=max(l.r,1e-5); c=l*(top>1.?pow(top,-.45):1.); cover=1.-exp(-thick)/(1.+3.*min(top,1.)+.6*max(top-1.,0.)); }
   return vec4(c,cover); }
 void main(){
-  vec3 d=normalize(vD), e=uEye.xyz; float px=uBack.w/dot(vD,vD)*length(uBack.xyz), rim=acos(clamp(-dot(d,e),-1.,1.)); { vec3 k=cross(d,e); rim=atan(length(k),-dot(d,e)); } rim-=rim_(d); float E; vec4 far, g=follow(d,px,abs(rim),far,E);
+  vec3 d=normalize(vD), e=uEye.xyz; float px=uBack.w/dot(vD,vD)*length(uBack.xyz), rim=acos(clamp(-dot(d,e),-1.,1.)); { vec3 k=cross(d,e); rim=atan(length(k),-dot(d,e)); } rim-=rim_(d); float E; vec4 far, g; int n=abs(rim)/px<(RIM>5?14.:3.)?(RIM>5 && abs(rim)<4.*px?4*RIM:RIM):1; vec4 s=vec4(0.);
+#if !HLSL
+  g=follow(d,px,abs(rim),far,E);
+#endif
+#if HLSL
+  // One place for the ray and one for the sky, whether a pixel takes one ray or many: at the rim the sky is seen three times, at the ends and in the middle of the rays that reach it.
+  vec3 gone=vec3(0.), axis=d+dot(-d,e)*e+vec3(1e-7), aside=normalize(axis), place=e, near=e; float ring=max(length(cross(d,e)),1e-6), open=0., pull=1., spread=0.; aside-=d*dot(aside,d);
+  for(int i=0;i<n;++i){ float t=n>1?((float(i)+.5)/float(n)-.5)*1.5:0.; g=follow(normalize(d+aside*t*px),px,abs(rim+t*px),far,E); s+=vec4(min(g.rgb,vec3(12.)),g.a);
+    if(far.w>.5){ if(open>0.)spread+=length(far.xyz-gone); else near=far.xyz; gone=far.xyz; open+=1.-g.a; if(i<=n/2 || place==e){ place=far.xyz; pull=E; } } }
+  vec3 dx=dFdx(place), dy=dFdy(place); float m0=length(dx), m1=length(dy), across=clamp(max(m0,m1)/px,.05,1e5), along=clamp(length(cross(dx,dy))/max(max(m0,m1)*px,1e-9),.05,1e5), wide=px*clamp(sqrt(across*along),.4,1e5);
+  if(n>1){ m0=max(spread/(1.5*px),across); m1=length(cross(place,e))/ring; across=clamp(max(m0,m1),.05,1e5); along=clamp(min(m0,m1),.05,1e5); wide=px*clamp(sqrt(across*along),1.,1e5); }
+  int looks=n>1?3:1; if(open>0.)for(int k=0;k<looks;++k)s.rgb+=open/float(looks)*min(heaven(k==0?place:k==1?near:gone,pull,wide,across,along,px),vec3(12.));
+#else
   vec3 dx=dFdx(far.xyz), dy=dFdy(far.xyz); float m0=length(dx), m1=length(dy), across=clamp(max(m0,m1)/px,.05,1e5), along=clamp(length(cross(dx,dy))/max(max(m0,m1)*px,1e-9),.05,1e5), wide=px*clamp(sqrt(across*along),.4,1e5);
-  int n=abs(rim)/px<(RIM>5?14.:3.)?(RIM>5 && abs(rim)<4.*px?4*RIM:RIM):1; vec4 s=vec4(0.);
   // At the rim a pixel holds many images of the whole sky and of the disc: the mean of several rays, side by side.
   for(int i=0;i<n;++i){ if(n>1){ float t=((float(i)+.5)/float(n)-.5)*1.5; vec3 k=normalize(d+dot(-d,e)*e+vec3(1e-7)); vec3 q=normalize(d+(k-d*dot(k,d))*t*px); g=follow(q,px,abs(rim+t*px),far,E); }
     if(far.w>.5)g.rgb+=(1.-g.a)*heaven(far.xyz,E,n>1?max(wide,px):wide,across,along,px); s+=vec4(min(g.rgb,vec3(12.)),g.a); }
+#endif
   s/=float(n); o=vec4(rtsEncodeScene(s.rgb),s.a); }
 )";
     static constexpr const char* kStarV=R"(
@@ -457,7 +480,7 @@ void main(){ int id=gl_InstanceID>>TWO, other=gl_InstanceID&TWO; vec4 a=texelFet
   // The table guesses; the ray sent that way tells how far the guess is off, and every next one also how the picture is stretched here (Broyden 1965).
   // way: ln of the distance from the rim, the angle round the hole. back: what a step in the sky, away from the eye and round, does to them.
   vec3 R=t*cos(f)-e*sin(f), P=cross(e,t), o=t, far; float sf=sin(f); vec2 way=vec2(h.x,0.), was=vec2(0.), step_=vec2(0.); mat2 back=mat2(h.y*.159154943,0.,0.,1./(sf<0.?min(sf,-.03):max(sf,.03))); bool had=false;
-  for(int k=0;k<=AGAIN;++k){ vec3 q=t*cos(way.y)+P*sin(way.y); off=uRay.w*(exp(way.x)-1.); g=min(rim_(q)+off,3.1415); o=q*sin(g)-e*cos(g);
+  for(int k=0;k<TIMES(AGAIN+1);++k){ vec3 q=t*cos(way.y)+P*sin(way.y); off=uRay.w*(exp(way.x)-1.); g=min(rim_(q)+off,3.1415); o=q*sin(g)-e*cos(g);
     if(!goes(o,far,energy)){ if(had){ step_*=.5; way-=step_; } else way.x+=.35; miss=9.; continue; }
     vec3 lack=far-real; vec2 now=vec2(dot(lack,R),dot(lack,P)); miss=length(lack);
     if(had){ vec2 dr=now-was, w=step_-back*dr; vec2 l=step_*back; float n=dot(l,dr); if(abs(n)>1e-9)back+=outerProduct(w,l)/n; }

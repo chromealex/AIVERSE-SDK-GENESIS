@@ -17,6 +17,7 @@ namespace genesis::world {
 class Pelt {
 public:
     using float3=aiverse::render::float3; using float2=aiverse::render::float2;
+    /// color of a lock: r how light, g where across it, 0..1, b how far along it (Hide.h draws its hairs by them).
     struct Vertex { float3 pos, nrm; float2 uv; std::uint32_t color=0xffffffffu; std::uint8_t joints[4]{}, weights[4]{}; };
     /// length and width of a lock on the back in metres; locks: how many grow. 0: a bare animal.
     struct Style { float length=0, width=0; int locks=0; bool upright=false; };       // upright: it stands on two legs, so the hair falls down its back
@@ -67,11 +68,11 @@ private:
         const float slow=wave(at,26), quick=wave(at,71), lay=.80f+.20f*dice(2), side=.20f*slow+.16f*quick+.26f*(dice(3)-.5f), guard=dice(4)*dice(4)*dice(4);
         const float reach=style_.length*own.part*(.72f+.42f*dice(5)+.14f*slow+.35f*guard), wide=style_.width*(.30f+.70f*own.part)*(.70f+.55f*dice(6));
         const float3 way=unit(along*lay+across*side), up=n*(.10f+.10f*dice(7)+.24f*guard), tip=(way+up)*reach; const float bend=(.05f+.05f*dice(2))*reach, tone=.90f+.12f*quick+.06f*slow+.20f*(dice(6)-.5f);      // locks throw no shadow on each other: a dark root and their own shades stand for it
-        const auto point=[&](float3 centre, float dx, float gain, float t) { Vertex v; v.pos=centre+across*(.5f*wide*dx); v.uv=uv; v.nrm=unit(n+across*(dx*.42f)+along*(.22f*t-.10f)); const auto g=std::uint32_t(std::clamp(gain*tone,0.f,1.f)*255+.5f); v.color=0xff000000u|g<<16|g<<8|g; for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
+        const auto point=[&](float3 centre, float dx, float gain, float t, float over) { Vertex v; v.pos=centre+across*(.5f*wide*dx); v.uv=uv; v.nrm=unit(n+across*(dx*.42f)+along*(.22f*t-.10f)); const auto byte=[](float q) { return std::uint32_t(std::clamp(q,0.f,1.f)*255+.5f); }; v.color=0xff000000u|byte(t)<<16|byte(over*.5f+.5f)<<8|byte(gain*tone); for (int k=0;k<4;++k) { v.joints[k]=near.joints[k]; v.weights[k]=near.weights[k]; } vertices.push_back(v); };
         const float3 foot=at-n*(.04f*reach+.0008f), mid=at+tip*.46f+n*bend; const float lean=.22f*quick, late=dice(1);
-        point(foot,-.42f,.62f,0); point(foot,.42f,.62f,0);
-        point(mid,-.84f,.84f,.46f); point(mid+n*(.28f*bend),-.31f,.92f,.46f); point(mid+n*(.32f*bend),.24f,.95f,.46f); point(mid,.81f,.86f,.46f);
-        point(at+tip*(.74f+.22f*late)+n*(bend*.6f),-.64f+lean,1.06f,.9f); point(at+tip+n*bend,.04f+lean,1.14f,1); point(at+tip*(.95f-.19f*late)+n*(bend*.7f),.61f+lean,1.08f,.9f);
+        point(foot,-.42f,.62f,0,-1); point(foot,.42f,.62f,0,1);
+        point(mid,-.84f,.84f,.46f,-1); point(mid+n*(.28f*bend),-.31f,.92f,.46f,-.37f); point(mid+n*(.32f*bend),.24f,.95f,.46f,.29f); point(mid,.81f,.86f,.46f,1);
+        point(at+tip*(.74f+.22f*late)+n*(bend*.6f),-.64f+lean,1.06f,.9f,-.76f); point(at+tip+n*bend,.04f+lean,1.14f,1,.03f); point(at+tip*(.95f-.19f*late)+n*(bend*.7f),.61f+lean,1.08f,.9f,.75f);
     }
 
     Style style_; std::vector<Vertex> skin_; std::vector<std::uint32_t> faces_; std::vector<Bone> bones_; std::vector<Ball> eyes_; std::vector<double> area_; int next_=0;

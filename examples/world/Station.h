@@ -624,7 +624,8 @@ void main(){
     // The side of a block carries what no body stands for: vents, ribs, pipes, hatches, in three sizes.
     if(side_) for(int l=0;l<3;l++){ float k=l==0?20.:l==1?6.:1.8; if(px>k*.06) continue; vec4 f=fixture(q+float(l)*k*.31,vec2(k,k*.6),px,int(vAt.z+.5)*3+l*20+101); bend+=f.xy*.8; tint+=f.w*.7; seam=max(seam,f.z*.55); }
     tint+=worn(q*.8,px*.8,s*7+9)*.10*near_; sheen=mix(.10,mix(.12,.45,kind*kind),near_); sharp=mix(20.,mix(14.,60.,kind),near_); }
-  // ---- the dish: a flat ring, a groove, long sectors to the plate in the middle and the mouth of the beam in it
+)"
+R"(  // ---- the dish: a flat ring, a groove, long sectors to the plate in the middle and the mouth of the beam in it
   float mouth=0., th=0., ring=0.; vec3 K=sCut[2].xyz; float edge_=1.5707963-asin(clamp(sGap.z/R0,-1.,1.));
   if(s==9) th=acos(clamp(X.z/length(P),-1.,1.));
   if(s==8){ th=acos(clamp(X.z/length(P),-1.,1.)); float t=th/edge_, r=th*R0, across=length(P-K*X.z)+1e-3; vec3 u0=normalize(sCut[1].xyz-K*dot(sCut[1].xyz,K)), v0=cross(K,u0); float turn=atan(dot(P,v0),dot(P,u0)); ring=step(.88,t);

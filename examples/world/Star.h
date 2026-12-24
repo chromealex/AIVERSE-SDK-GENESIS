@@ -488,7 +488,8 @@ void main(){
   if(sFace.w>0.) s*=1.+sFace.w*(smoothstep(-.16,.16,dot(n,sFace.xyz)+(textureLod(uGas,n*1.1+.3,0.).a-.5)*.5)-.5);
   vec3 tint=sTint.rgb;
   if(sBond.x>0.){ // One envelope: the light of the two runs together at the neck, and gas of the heavier star streams through it.
-    vec3 p=(sEye.xyz+sLow.xyz+q)/sForm.y, P=shared(p); float gap=sBond.x-dot(p,sPull.xyz), at=smoothstep(.30,0.,gap), T=sTime.w*1.1e-5, second=sBond.y;
+)"
+R"(    vec3 p=(sEye.xyz+sLow.xyz+q)/sForm.y, P=shared(p); float gap=sBond.x-dot(p,sPull.xyz), at=smoothstep(.30,0.,gap), T=sTime.w*1.1e-5, second=sBond.y;
     s=mix(s,.985,smoothstep(max(4.*sLow.w,6.*across)/sForm.y,0.,gap));
     vec3 k=(vec3(textureLod(uGas,P*1.3+.2,0.).ga,textureLod(uGas,P.zxy*1.3+.6,0.).g)-.5)*.30; float a=textureLod(uWide,P*1.5+k,0.).g-.5, f=textureLod(uGas,P*4.3+k*.9+sTime.w*3e-7,0.).a-.5, h=textureLod(uGas,P.yzx*11.+k*2.-sTime.w*5e-7,0.).g-.5;
     s+=(a*.07+f*.05+h*.035)*(1.-.5*at);
