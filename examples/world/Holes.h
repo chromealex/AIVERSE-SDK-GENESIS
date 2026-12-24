@@ -376,7 +376,7 @@ vec4 ray(float aside,float fine,float px){
 void main(){
   vec3 d=normalize(vD); float px=uBack.w/dot(vD,vD)*length(uBack.xyz), off=abs(atan(length(cross(d,uEye.xyz)),-dot(d,uEye.xyz))-uRay.z)/px;
   // At the rim the whole sky and all of the gas are drawn again and again, each time thinner: there a pixel takes the mean of several rays.
-  int n=off<(RIM>5?14.:3.)?(RIM>5 && off<4.?2*RIM:RIM):1; vec4 s=vec4(0.); for(int i=0;i<n;++i){ vec4 q=ray(((float(i)+.5)/float(n)-.5)*1.5,1./float(n),px); s+=vec4(min(q.rgb,vec3(12.)),q.a); }
+  int n=off<(RIM>5?14.:3.)?(RIM>5 && off<4.?4*RIM:RIM):1; vec4 s=vec4(0.); for(int i=0;i<n;++i){ vec4 q=ray(((float(i)+.5)/float(n)-.5)*1.5,1./float(n),px); s+=vec4(min(q.rgb,vec3(12.)),q.a); }
   s/=float(n); o=vec4(rtsEncodeScene(s.rgb),s.a); }
 )";
     static constexpr const char* kLensTurnsF=R"(
@@ -417,7 +417,7 @@ vec4 follow(vec3 d,float px,float slack,out vec4 far,out float E){
 void main(){
   vec3 d=normalize(vD), e=uEye.xyz; float px=uBack.w/dot(vD,vD)*length(uBack.xyz), rim=acos(clamp(-dot(d,e),-1.,1.)); { vec3 k=cross(d,e); rim=atan(length(k),-dot(d,e)); } rim-=rim_(d); float E; vec4 far, g=follow(d,px,abs(rim),far,E);
   vec3 dx=dFdx(far.xyz), dy=dFdy(far.xyz); float m0=length(dx), m1=length(dy), across=clamp(max(m0,m1)/px,.05,1e5), along=clamp(length(cross(dx,dy))/max(max(m0,m1)*px,1e-9),.05,1e5), wide=px*clamp(sqrt(across*along),.4,1e5);
-  int n=abs(rim)/px<(RIM>5?14.:3.)?(RIM>5 && abs(rim)<4.*px?2*RIM:RIM):1; vec4 s=vec4(0.);
+  int n=abs(rim)/px<(RIM>5?14.:3.)?(RIM>5 && abs(rim)<4.*px?4*RIM:RIM):1; vec4 s=vec4(0.);
   // At the rim a pixel holds many images of the whole sky and of the disc: the mean of several rays, side by side.
   for(int i=0;i<n;++i){ if(n>1){ float t=((float(i)+.5)/float(n)-.5)*1.5; vec3 k=normalize(d+dot(-d,e)*e+vec3(1e-7)); vec3 q=normalize(d+(k-d*dot(k,d))*t*px); g=follow(q,px,abs(rim+t*px),far,E); }
     if(far.w>.5)g.rgb+=(1.-g.a)*heaven(far.xyz,E,n>1?max(wide,px):wide,across,along,px); s+=vec4(min(g.rgb,vec3(12.)),g.a); }
