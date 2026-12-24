@@ -37,6 +37,18 @@ int main(int argc, char** argv) {
             const std::string name=id+" "+Vista::kNames[v->kind]; const auto p=all->pose(*v);
             check(p.tilt>=0 && p.tilt<89.4 && p.distance>1 && p.distance<30001,name+": a camera can stand there, tilt",p.tilt);
             const Vec to=direction(p.lat,p.lon); check(length(to-v->at)*s->radius()<v->reach+30000,name+": it looks at the place");
+            // The star of a sunset stands low where the picture looks, over the last of the mountains.
+            if (v->kind==Vista::Gate) {
+                double lat=0, lon=0; const auto e=all->seat(*v); const Vec stand=all->at(*v,e.x,e.y); const bool moves=all->dusk(*v,lat,lon); const Vec star=moves ? direction(lat,lon) : Vec{1,0,0};
+                const double high=std::asin(dot(star,stand))*180/kPi; const Vec way=normalize(star-stand*dot(star,stand)); double ridge=-90; const Vec eye=stand*(s->radius()+s->height(stand,4)+e.up);
+                for (double x=e.x+400;x<30000;x+=200) { const Vec d=all->at(*v,x,e.y); ridge=std::max(ridge,std::asin(dot(normalize(d*(s->radius()+std::max(s->height(d,60),s->sea()))-eye),stand))*180/kPi); }
+                check(high>-.3 && high<6,name+": the star is low",high); check(dot(way,v->ahead)>.999,name+": the star is in the gap",dot(way,v->ahead)); check(ridge<high+1.5,name+": the last mountains leave the star free",ridge-high);
+                check(!moves || std::fabs(lat)<7,name+": a star that goes down due west",lat);
+            }
+            if (v->kind==Vista::Braids) {
+                double a, b; int wet=0, stones=0; const int face=faceOf(all->at(*v,-900,0),a,b), m=1<<14; const Baked o=bake(*all,{face,14,int((a+1)*.5*m),int((b+1)*.5*m)}); for (const auto& c:o.c) { wet+=c.lake>127; stones+=!c.lake && c.rock>120 && !c.trees; }
+                check(wet>100,name+": water in the arms",wet); check(stones>wet/2,name+": stones between them",stones);
+            }
             // From the whole place to a few steps before the eye, where it looks at and where it stands.
             for (const Vec d:{v->at,all->at(*v,v->eye.x,v->eye.y)}) for (const int level:{8,10,12,14,17}) {
                 double a, b; const int face=faceOf(d,a,b), m=1<<level; const Tile t{face,level,std::clamp(int((a+1)*.5*m),0,m-2),std::clamp(int((b+1)*.5*m),0,m-1)};
@@ -59,7 +71,7 @@ int main(int argc, char** argv) {
         } });
     }
     for (auto& t:hands) t.join();
-    check(seen==5,"planets looked at",seen); check(kinds.size()>=9,"kinds of places",double(kinds.size()));
+    check(seen==5,"planets looked at",seen); check(kinds.size()>=11,"kinds of places",double(kinds.size()));
     // A planet with a relief of its own, or the Earth, gets none.
     Look l; l.radiusM=6371000; l.earth=true; check(!Vistas::suits(l),"the Earth keeps its own land"); l.earth=false; l.measuredRelief=true; check(!Vistas::suits(l),"a measured body keeps its own land");
     if (!bad) std::cout<<"planet vistas: ok, "<<kinds.size()<<" kinds of places\n";
