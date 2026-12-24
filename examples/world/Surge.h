@@ -151,7 +151,7 @@ private:
     /// The torn top itself: heaps of thrown water some tens of metres long that come and go.
     static double lip(double s, double y, double t) {
         const double a=std::exp(-(s-6)*(s-6)/4900), b=std::exp(-(s+4)*(s+4)/900); if (a<.004) return 0;
-        return a*52*(peak(y/41+1.5*std::sin(y/97)+.8*std::sin(s/45)+t*.13)*peak(y/67-s/60-t*.19)-.16)+b*(30*(peak(y/15+1.3*std::sin(y/37)+s/24-t*.31)*peak(y/23+t*.41)-.16)+13*(peak(y/5.3+1.2*std::sin(y/11)-s/11+t*.7)-.35));
+        return a*24*(peak(y/41+1.5*std::sin(y/97)+.8*std::sin(s/45)+t*.13)*peak(y/67-s/60-t*.19)-.16)+b*(17*(peak(y/15+1.3*std::sin(y/37)+s/24-t*.31)*peak(y/23+t*.41)-.16)+8*(peak(y/5.3+1.2*std::sin(y/11)-s/11+t*.7)-.35));
     }
     double tall(double lat) const { const double y=lat*radius_; return spec_.height*(1-ease(.87,1.26,std::fabs(lat)))*(.74+.03*std::sin(y/31000)+.035*std::sin(y/9300+1)+.065*std::sin(y/2600+2.1*std::sin(y/7100))+.075*std::sin(y/870+1.7*std::sin(y/2300)+3)+.036*std::sin(y/310+1.9*std::sin(y/810))+.014*std::sin(y/118+1.6*std::sin(y/290))); }
 
@@ -194,7 +194,7 @@ float waveChop(float s,float y,float fine){ float t=sPlace.z, e=waveBell(s); e*=
   k=1.-smoothstep(.2,.45,fine/47.); if(k>0.) v+=k*8.5*(peak(s/15.+1.4*sin(y/56.1)+.7*sin(y/77.)+t*.21)*(.4+.6*peak(y/33.+1.4*sin(s/30.)-t*.126))-.24);
   k=1.-smoothstep(.2,.45,fine/20.); if(k>0.) v+=k*3.6*(peak(s/6.3+1.3*sin(y/23.8)+.7*sin(y/31.)-t*.33)*(.4+.6*peak(y/14.+1.3*sin(s/12.6)+t*.198))-.24);
   k=1.-smoothstep(.2,.45,fine/8.); if(k>0.) v+=k*1.5*(peak(s/2.6+1.2*sin(y/9.5)+.7*sin(y/13.)+t*.52)*(.4+.6*peak(y/5.6+1.2*sin(s/5.2)-t*.312))-.24);
-  float a=exp(-(s-6.)*(s-6.)/4900.), b=exp(-(s+4.)*(s+4.)/900.); a*=1.-smoothstep(.2,.45,fine/130.); return v*e+a*52.*(peak(y/41.+1.5*sin(y/97.)+.8*sin(s/45.)+t*.13)*peak(y/67.-s/60.-t*.19)-.16)+b*(30.*(1.-smoothstep(.2,.45,fine/47.))*(peak(y/15.+1.3*sin(y/37.)+s/24.-t*.31)*peak(y/23.+t*.41)-.16)+13.*(1.-smoothstep(.2,.45,fine/17.))*(peak(y/5.3+1.2*sin(y/11.)-s/11.+t*.7)-.35)); }
+  float a=exp(-(s-6.)*(s-6.)/4900.), b=exp(-(s+4.)*(s+4.)/900.); a*=1.-smoothstep(.2,.45,fine/130.); return v*e+a*24.*(peak(y/41.+1.5*sin(y/97.)+.8*sin(s/45.)+t*.13)*peak(y/67.-s/60.-t*.19)-.16)+b*(17.*(1.-smoothstep(.2,.45,fine/47.))*(peak(y/15.+1.3*sin(y/37.)+s/24.-t*.31)*peak(y/23.+t*.41)-.16)+8.*(1.-smoothstep(.2,.45,fine/17.))*(peak(y/5.3+1.2*sin(y/11.)-s/11.+t*.7)-.35)); }
 float waveHigh(float s,float y){ return waveTall(y)*waveBell(s)-1.5; }
 )";
     // Metres from the eye without big numbers: half angles.
@@ -215,7 +215,7 @@ void main(){ if(vWave.z<.3) discard; o=vec4(.03,.04,.04,vWave.z); oMarks=vec4(0.
     static constexpr const char* kLightGlsl=R"(
 vec3 S0(){ return aTo.xyz; }
 // Share of the star's rays that pass the crest on their way to a place s before it, h over the still sea: the top hangs in spray, so the edge of the shadow is soft.
-float waveClear(float s,float h,float y,vec3 up,vec3 east){ if(s>=-20.) return 1.; float mu=dot(S0(),up), e=dot(S0(),east); if(e<=.01) return 1.; float over=h-s/e*mu, T=waveTall(y); return smoothstep(T-15.,T+95.,over); }
+float waveClear(float s,float h,float y,vec3 up,vec3 east){ if(s>=20.) return 1.; float mu=dot(S0(),up), e=dot(S0(),east); if(e<=.01) return 1.; float over=h-min(s,0.)/e*mu, T=waveTall(y); return mix(smoothstep(T-15.,T+95.,over),1.,smoothstep(-190.,20.,s)); }
 // How much of what a ray along `to`, from a place s before the crest and h over the sea, meets is the slope of the wave; soft: slopes too small to see. waveWall: what comes from there.
 float waveMet(vec3 to,float s,float h,float y,vec3 up,vec3 east,float soft){ float z=dot(to,up), l=max(length(to-up*z),1e-3), way=dot(to,east)/l; if(s>-60.||way<.02) return 0.; return smoothstep(-soft,soft,(waveTall(y)-h)*way/(60.-s)-z/l-soft*.4); }
 vec3 waveWall(vec3 E,vec3 sky,vec3 up,vec3 east){ return (vec3(.030,.044,.046)*(E*max(dot(normalize(up-east),S0()),0.)+sky*.75)+sky*.06)*.3183; }
@@ -271,15 +271,15 @@ void main(){
   body+=Es*.3183*vec3(.012,.055,.050)*smoothstep(.965,1.,q)*(s<90.?1.:0.)*(.15+.85*back*back)*(1.-.5*ns);
   // Foam. The top breaks all along: it hangs over the front in ragged tongues, some short, some a quarter of the slope, and lies behind the crest in rags and lace. Lower down the seas on the slope break here and there.
   float Fm=foamy(c0,pixel), comb=1.5*(grain(vec3(Y/330.,s/1900.,2.))-.5)+.8*(grain(vec3(Y/120.,s/700.,6.))-.5)+.5*drawn(vec2(64.,256.),c0+vec2(11.,50.))+.8*drawn(vec2(32.,128.),c0+vec2(71.,9.))+.6*drawn(vec2(16.,64.),c0+29.), high1=T*B*(1.+0.*q), down=T-high1;
-  float tongue=16.+330.*smoothstep(-.55,.85,comb)*smoothstep(-.7,.1,comb), white=0.; if(s<0.) white=smoothstep(-.10,.24,(1.-down/tongue)*.62+Fm*1.15); else white=smoothstep(-.06,.30,.33*exp(-s/(60.+420.*smoothstep(-.2,.5,comb)))+.20*exp(-s/1400.)-.10+Fm*.95);
-  float web=(laced(c0,32.,pixel)*.55+laced(c0+vec2(40.,7.),16.,pixel)*.6+laced(c0,4.,pixel)*.45)*(s<0.?exp(-down/(tongue*1.7)):exp(-s/1500.));
+  float tongue=16.+330.*smoothstep(-.55,.85,comb)*smoothstep(-.7,.1,comb), white=0.; { float before=smoothstep(-.10,.24,(1.-down/tongue)*.62+Fm*1.15), after=smoothstep(-.06,.30,.25*exp(-s/(60.+420.*smoothstep(-.2,.5,comb)))+.20*exp(-s/1400.)-.10+Fm*.95); white=mix(before,after,smoothstep(-55.,55.,s+130.*Fm)); }
+  float web=(laced(c0,32.,pixel)*.55+laced(c0+vec2(40.,7.),16.,pixel)*.6+laced(c0,4.,pixel)*.45)*mix(exp(-down/(tongue*1.7)),exp(-max(s,0.)/1500.),smoothstep(-40.,40.,s));
   // Seas that break on the slope: white at the top of the chop and of the ripples, a tail below.
   float fine=smoothstep(9.,2.,pixel), caps=drawn(vec2(32.,8.),a0+sDrift[2].yx)*.7+.55*drawn(vec2(16.,4.),a0+sDrift[3].yx)*fine+.45*drawn(vec2(4.,2.),a0+sDrift[4].yx)*smoothstep(3.,.8,pixel), some=1.6*(grain(vec3(Y/410.,(s+sPlace.z*20.)/350.,1.))-.5)+.9*(grain(vec3(Y/150.,(s+sPlace.z*14.)/130.,4.))-.5);
   float cap=smoothstep(.34,.66,caps*.62+some*.62+Fm*.75+.06*wild)*mix(.25,1.,wild); white=max(white,max(web*.8,mix(.05*wild,cap*.9,fine)));
   float behind=washed(c0,s,Y,0.); if(s<0.) { vec2 fr0=froth(c0,behind,pixel); white=max(white,fr0.x*smoothstep(60.,8.,h)); }
-  white=clamp(white*(.90-.35*smoothstep(.0,-.45,Fm)),0.,.95); float top=smoothstep(.93,1.,q)*(s<0.?1.:smoothstep(400.,40.,s));
+  white=clamp(white*(.92-.45*smoothstep(.10,-.40,Fm)-.12*laced(c0+vec2(3.,8.),8.,pixel)),0.,.95); float top=smoothstep(.93,1.,q)*(s<0.?1.:smoothstep(400.,40.,s));
   // Foam is heaps and hollows: the hollows are grey.
-  float heap=clamp(.78+1.0*Fm+.6*rough,.30,1.25); vec3 Nf=normalize(N-east*g.x*1.6-north*g.y*1.6);
+  float heap=clamp(.80+1.1*Fm+.25*rough,.30,1.25); vec3 Nf=normalize(up-east*(hs+g.x*.45)-north*(hy+g.y*.45));
   vec3 L=mix(body*(1.-fr)+mirror*fr+glit,vec3(.66,.70,.71)*heap*.3183*(E*max(dot(Nf,S)*.62+.30,0.)*smoothstep(-.35,.15,dot(normalize(up-east*hs),S))+Es*.16*back*back*top+sky*open),white);
   vec3 hL,hT; airThrough(d,dist,hL,hT); L=L*hT+hL; if(any(equal(floatBitsToUint(L)&uvec3(0x7f800000u),uvec3(0x7f800000u)))) L=sky*.02;
   o=vec4(rtsEncodeScene(L),1.); }
