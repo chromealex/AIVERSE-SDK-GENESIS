@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
-"""Recordings of the teller of the history of the Universe (examples/site/universe-voice.js) out of long takes.
+"""Recordings of the teller of the history of the Universe (examples/site/universe-voice.js), read by a synthetic voice of ElevenLabs.
 
-  voice.py --text ru                 the text to be read in one take, with a pause between the lines
-  voice.py --cut ru take.mp3         the take cut at its pauses into 43 lines: even loudness, no silence at the ends, mp3
-  voice.py --check                   every language has every line, and each is over before the next one begins
+  voice.py --record ru en --takes DIR   reads the lines aloud (paid by the letter; takes already in DIR are not read again) and lays them
+  voice.py --lay ru --takes DIR         lays the takes again: longer rests between sentences, even loudness, no silence at the ends, mp3
+  voice.py --check                      every language has every line, and each is over before the next one begins
 
-The words are ours: tools/site/voice/<language>.json, one line for each chapter of universe.js. Needs ffmpeg and node."""
-import argparse, json, re, subprocess, sys
+The words are ours: tools/site/voice/<language>.json, one line for each chapter of universe.js. Needs ffmpeg and node. The key is never given
+here: the network of the machine adds the header xi-api-key to what goes to api.elevenlabs.io."""
+import argparse, array, base64, json, math, re, subprocess, sys, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 WORDS, OUT = Path(__file__).resolve().parent / "voice", ROOT / "examples/site/universe-voice"
 LANGS = "ru en es pt fr de zh ja".split()
-PAUSE, FAST = 1.5, 1.12                            # seconds between lines of a take; a line is never hurried more than this
+VOICE, MODEL = "Vl27Cllkuw8BhyPqus2n", "eleven_v4"   # VASKO - Deep, Warm and Pleasant: the owner's choice
+WHOLE, REST, FAST = 1.2, .9, 1.12                  # seconds of a rest between sentences and before the next line; a line is never hurried more than FAST
+RATE, STEP, LOUD = 44100, 441, 3300                # samples in a second and in one step of 10 ms; loudness of the voiced steps, of 32768
 
 
 def lines(lang):
@@ -32,28 +36,52 @@ def length(path):
     return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], check=True, capture_output=True, text=True).stdout)
 
 
-def spans(take, count):
-    """The lines lie between the count - 1 longest silences of the take."""
-    log = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", take, "-af", "silencedetect=noise=-42dB:d=0.3", "-f", "null", "-"], check=True, capture_output=True, text=True).stderr
-    a, b = [float(x) for x in re.findall(r"silence_start: (-?[\d.]+)", log)], [float(x) for x in re.findall(r"silence_end: ([\d.]+)", log)]
-    end = length(take); holes = list(zip(a, b + [end])); first = holes.pop(0)[1] if holes and holes[0][0] < .05 else 0; last = holes.pop()[0] if holes and holes[-1][1] > end - .05 else end
-    holes.sort(key=lambda h: h[0] - h[1]); cut, kept = sorted(holes[:count - 1]), holes[count - 1:]
-    if len(cut) < count - 1: sys.exit(f"{take}: only {len(cut) + 1} lines are heard, {count} are wanted")
-    print("shortest pause between lines %.2f s, longest inside one %.2f s" % (min(b - a for a, b in cut), max([b - a for a, b in kept] or [0])))
-    return list(zip([first] + [h[1] for h in cut], [h[0] for h in cut] + [last]))
+def ask(lang, i, words, takes):
+    """One line read aloud, with the time of every letter. A take that is there already is not paid for twice."""
+    to = takes / lang / f"{i:02}.json"
+    if to.exists() and json.loads(to.read_text(encoding="utf-8"))["words"] == words: return
+    body = {"text": words, "model_id": MODEL, "language_code": lang, "seed": 43 + i, "voice_settings": {"stability": .5, "similarity_boost": .75}}
+    ask = urllib.request.Request(f"https://api.elevenlabs.io/v1/text-to-speech/{VOICE}/with-timestamps?output_format=mp3_44100_128", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(ask, timeout=180) as r: got = json.load(r)
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"{lang} {i}: {e.code} {e.read()[:400].decode(errors='replace')}")
+    to.parent.mkdir(parents=True, exist_ok=True); to.with_suffix(".mp3").write_bytes(base64.b64decode(got["audio_base64"]))
+    to.write_text(json.dumps({"words": words, "letters": got["alignment"]}, ensure_ascii=False), encoding="utf-8")
 
 
-def cut(lang, take):
-    words, have, out = lines(lang), room(), OUT / lang; out.mkdir(parents=True, exist_ok=True); sizes = []; parts = spans(take, len(words)); pace = sorted(len(w) / (b - a) for w, (a, b) in zip(words, parts))[len(words) // 2]
-    for i, (a, b) in enumerate(parts):
-        a, b = max(0, a - .04), b + .14; speed = max(1, (b - a) / (have[i] - .15)); odd = len(words[i]) / (b - a) / pace
-        if speed > FAST: print(f"  line {i} is too long: {b - a:.1f} s for {have[i]:.1f}")
-        if not .55 < odd < 1.7: print(f"  line {i} is read at {odd:.2f} of the usual pace, listen to it")
-        target = out / f"{i:02}.mp3"; chain = f"atempo={min(speed, FAST):.4f}," if speed > 1 else ""
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", take, "-af", chain + "highpass=f=60,afade=t=in:d=0.02,areverse,afade=t=in:d=0.08,areverse", "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "64k", "-map_metadata", "-1", target], check=True)
+def rests(words, letters):
+    """Places between the sentences of a line: (seconds from, seconds to, share of a whole rest)."""
+    text, a, b = "".join(letters["characters"]), letters["character_start_times_seconds"], letters["character_end_times_seconds"]
+    if len(text) != len(a): raise SystemExit(f"letters without times: {words}")
+    return [(b[m.start() - 1], a[m.end()], .5 if m[0][0] in ":：" else 1) for m in re.finditer(r"[.!?…。！？:：]+[\s»”]*(?=\S)", text) if m.start()]
+
+
+def lay(lang, takes):
+    """Trims the takes, widens the rests between sentences as far as the chapter allows, evens the loudness, writes mp3."""
+    have, out = room(), OUT / lang; out.mkdir(parents=True, exist_ok=True); sizes, rested = [], []
+    for i, words in enumerate(lines(lang)):
+        take = takes / lang / f"{i:02}.mp3"; known = json.loads(take.with_suffix(".json").read_text(encoding="utf-8"))
+        if known["words"] != words: raise SystemExit(f"{lang} {i}: the take reads other words, record it again")
+        raw = array.array("h", subprocess.run(["ffmpeg", "-v", "error", "-i", take, "-ac", "1", "-ar", str(RATE), "-af", "highpass=f=60", "-f", "s16le", "-"], check=True, capture_output=True).stdout)
+        loud = [math.sqrt(sum(x * x for x in raw[k:k + STEP]) / STEP) for k in range(0, len(raw) - STEP, STEP)]; quiet = max(loud) * .02
+        heard = [k for k, x in enumerate(loud) if x > quiet]; first, last = max(0, heard[0] - 4), min(len(loud), heard[-1] + 14); holes = []
+        for a, b, share in rests(words, known["letters"]):
+            k = min(range(max(first, int(a * 100) - 8), min(last, int(b * 100) + 9)), key=lambda k: sum(loud[max(0, k - 2):k + 3])); p = q = k
+            while p > first and loud[p - 1] <= quiet: p -= 1
+            while q < last - 1 and loud[q + 1] <= quiet: q += 1
+            holes.append((k, (q - p) / 100, share))
+        spare = have[i] - REST - (last - first) / 100; want = [max(0, WHOLE * s - d) for _, d, s in holes]; part = min(1, max(0, spare) / sum(want)) if sum(want) else 0
+        line, at = array.array("h"), first
+        for (k, _, _), w in zip(holes, want): line += raw[at * STEP:k * STEP]; line.extend([0] * int(w * part * RATE)); at = k
+        line += raw[at * STEP:last * STEP]; seconds = len(line) / RATE; hurry = max(1, seconds / (have[i] - .15)); rested += [d + w * part for (_, d, _), w in zip(holes, want)]
+        if hurry > FAST: print(f"  {lang} {i} is too long: {seconds:.1f} s for {have[i]:.1f}")
+        voiced = [x for x in loud if x > max(loud) * .1]; gain = min(LOUD / math.sqrt(sum(x * x for x in voiced) / len(voiced)), 4)
+        chain = (f"atempo={min(hurry, FAST):.4f}," if hurry > 1 else "") + f"volume={gain:.3f},alimiter=limit=0.84:level=0,afade=t=in:d=0.02,areverse,afade=t=in:d=0.08,areverse"; target = out / f"{i:02}.mp3"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", "-", "-af", chain, "-c:a", "libmp3lame", "-b:a", "64k", "-map_metadata", "-1", target], input=line.tobytes(), check=True)
         sizes.append(round(length(target), 2))
     index = OUT / "index.json"; all_ = json.loads(index.read_text()) if index.exists() else {}; all_[lang] = sizes; index.write_text(json.dumps({l: all_[l] for l in LANGS if l in all_}) + "\n")
-    print(f"{lang}: {sum(sizes):.0f} s of speech, {sum(p.stat().st_size for p in out.glob('*.mp3')) / 1e6:.1f} MB")
+    print(f"{lang}: {sum(sizes):.0f} s, rests inside lines {min(rested):.2f} to {max(rested):.2f} s, {sum(p.stat().st_size for p in out.glob('*.mp3')) / 1e6:.1f} MB")
 
 
 def check():
@@ -69,7 +97,9 @@ def check():
 
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-p.add_argument("--text", choices=LANGS); p.add_argument("--cut", nargs=2, metavar=("LANG", "TAKE")); p.add_argument("--check", action="store_true"); a = p.parse_args()
-if a.text: print(f' <break time="{PAUSE}s" />\n'.join(lines(a.text)))
-if a.cut: cut(*a.cut)
+p.add_argument("--record", nargs="+", choices=LANGS, default=[]); p.add_argument("--lay", nargs="+", choices=LANGS, default=[]); p.add_argument("--takes", type=Path); p.add_argument("--check", action="store_true"); a = p.parse_args()
+if (a.record or a.lay) and not a.takes: p.error("--takes: a folder outside the repository for the takes as they came")
+if a.record:
+    with ThreadPoolExecutor(3) as pool: list(pool.map(lambda job: ask(*job, a.takes), [(l, i, w) for l in a.record for i, w in enumerate(lines(l))]))
+for l in a.record + [l for l in a.lay if l not in a.record]: lay(l, a.takes)
 if a.check: check()
