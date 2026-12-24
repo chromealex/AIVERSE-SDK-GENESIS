@@ -37,7 +37,8 @@ const known={};
 function story(w){
   const q=w&&w.sun;if(!q||w.candidate||!L())return null;let s=known[q.id];if(s!==undefined)return s;const lives=L().of(q);if(!lives)return known[q.id]=null;
   const all=w.clan||[w],byId=Object.fromEntries(all.map(x=>[x.id,x])),name=id=>(byId[id]||{title:id}).title;let state=null,shown=null;
-  s=known[q.id]={nowGyr:lives.now,endGyr:lives.end,x:lives.toX,t:lives.toT,events:lives.events.map(e=>({t:e.t,from:'model',star:e.star,id:e.id,words:()=>TELL[e.id](name(e.star),e,name(e.mate))})),get state(){return state;}};
+  s=known[q.id]={nowGyr:lives.now,endGyr:lives.end,x:lives.toX,t:lives.toT,events:lives.events.map(e=>({t:e.t+(/white|shared/.test(e.id)?6e-4:e.id==='burst'?1.2e-10:0),      // the shell of a white dwarf needs half a million years to go: the step leads to the dwarf
+    from:'model',star:e.star,id:e.id,words:()=>TELL[e.id](name(e.star),e,name(e.mate))})),get state(){return state;}};
   // The worlds of the page are changed where they stand, so the list, the map of orbits and the card agree; today's numbers are kept beside.
   const keep=x=>{if(!x.kept){x.kept={};for(const k of KEPT)x.kept[k]=x[k];}},back=x=>{if(x.kept){Object.assign(x,x.kept);delete x.kept;}};
   s.set=t=>{
