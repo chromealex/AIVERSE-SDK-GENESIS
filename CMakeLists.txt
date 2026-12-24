@@ -152,7 +152,7 @@ list(APPEND files Surface.h Mineral.h)
 # The whole planet as maps, seen from orbit down to the ground (docs/globe.md).
 list(APPEND files Globe.h GlobeFiles.h)
 # Real planets from catalogue values (ROADMAP 2e).
-list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
+list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSystem.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
   ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetLifeless.h ExoplanetLifelessCheck.h ExoplanetPhotochem.h ExoplanetUltraviolet.h ExoplanetMinds.h ExoplanetOdds.h ExoplanetWater.h ExoplanetInterior.h ExoplanetEnvelope.h Fire.h
   ExoplanetSpectrum.h ExoplanetSpectrumTables.h ExoplanetSpectrumCheck.h ExoplanetTelescope.h ExoplanetForecast.h
@@ -244,6 +244,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet_minds${mode} tests/ExoplanetMinds.cpp)
   target_link_libraries(exoplanet_minds${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME exoplanet_minds_${mode} COMMAND exoplanet_minds${mode} "${CMAKE_BINARY_DIR}/exoplanet-minds-${mode}.txt")
+  # Several stars and moons against measured systems (src/ExoplanetSystem.h).
+  add_executable(exoplanet_system${mode} tests/ExoplanetSystem.cpp)
+  target_link_libraries(exoplanet_system${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME exoplanet_system_${mode} COMMAND exoplanet_system${mode} "${CMAKE_BINARY_DIR}/exoplanet-system-${mode}.txt")
   # S5 is an offline Kerr survey with its own CMB and tide checks.
   add_executable(genesis_kerr${mode} tools/reproduce/kerr/Kerr.cpp)
   target_link_libraries(genesis_kerr${mode} PRIVATE genesis_package${mode})
@@ -960,6 +964,9 @@ set_tests_properties(exoplanet_lifeless_parity PROPERTIES DEPENDS "exoplanet_lif
 add_test(NAME exoplanet_water_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-water-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-water-1.txt")
 set_tests_properties(exoplanet_water_parity PROPERTIES DEPENDS "exoplanet_water_0;exoplanet_water_1")
+add_test(NAME exoplanet_system_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-system-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-system-1.txt")
+set_tests_properties(exoplanet_system_parity PROPERTIES DEPENDS "exoplanet_system_0;exoplanet_system_1")
 add_test(NAME exoplanet_minds_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-minds-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-minds-1.txt")
 set_tests_properties(exoplanet_minds_parity PROPERTIES DEPENDS "exoplanet_minds_0;exoplanet_minds_1")

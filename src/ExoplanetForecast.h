@@ -55,6 +55,7 @@ struct Forecast {
 inline Forecast forecast(const lifeless::Twin& t,const Input& in,double distancePc) {
     Forecast f;
     if (t.method!="photochemistry") { f.reason=t.reason.empty() ? "Hot rock: the air above its clouds is not solved." : t.reason; return f; }
+    if (t.dead.moon) { f.reason="A moon crosses the star together with its planet: that spectrum is not modelled."; return f; }
     const double teff=value(t.dead,"starTemperatureK"), lum=value(t.dead,"starLuminositySun");
     const double R=6.371e6*value(t.dead,"radiusEarth"), Rs=6.957e8*(known(in.radiusSun) ? in.radiusSun : std::sqrt(lum)*(5772/teff)*(5772/teff));
     const double au=std::sqrt(lum/value(t.dead,"fluxEarth")), orbit=1.495978707e11*au;
