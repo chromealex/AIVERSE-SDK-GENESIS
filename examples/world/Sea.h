@@ -58,7 +58,7 @@ public:
     bool init(gfx::Device& dev) override {
         nereid::SeaHost h;
         h.ice=[this](nereid::Vec d) { return iced({d.x,d.y,d.z}); };
-        h.place=std::string(kPlaceGlsl)+"#ifndef SEA_FRAGMENT\n"+(Suns::many ? sunsBlock() : std::string(kAirBlock))+Whirl::kSink+"#endif\n"; h.lamp=true; h.airTextures=air_.textures; h.bindAir=air_.bind;
+        h.place=std::string(kPlaceGlsl)+"#ifndef SEA_FRAGMENT\n"+(Suns::many ? sunsBlock() : std::string(kAirBlock))+Whirl::kSink+"#endif\n"; h.lamp=true; [](auto& s) { if constexpr (requires { s.murk; }) s.murk=true; }(h); h.airTextures=air_.textures; h.bindAir=air_.bind;
         h.air=[glsl=air_.glsl](int first) { return glsl(first)+
             "vec3 seaLamp(vec3 p,vec3 n){ return 3.14159*torchLight(p,n); }\n"
             "vec3 seaLampShine(vec3 p,vec3 n,float k){ return aTorch.x>0.?torchShine(p,n,k):vec3(0.); }\n"
