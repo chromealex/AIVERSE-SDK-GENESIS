@@ -1934,7 +1934,7 @@ public:
         }
         if (pits) {
             // A hole that turns is drawn from the true place; for one at rest seenR() is the same thing.
-            const auto* pitted=pit>=0 ? holes.spec(pit) : nullptr; if (fall.on()) holes.watch(pitted && pitted->spin>0 ? fall.shut() ? fall.rim()*(1+3e-6) : fall.r() : fall.seenR(),fall.seenV()); else holes.rest();
+            const auto* pitted=pit>=0 ? holes.spec(pit) : nullptr; if (fall.on()) holes.watch(pitted && pitted->spin>0 ? fall.trueR() : fall.seenR(),fall.seenV()); else holes.rest();
             std::vector<HoleLamp> lamps; const auto& f=views[std::size_t(std::max(pit,0))].frame;
             if (beacon>=0) { const auto& s=space.bodies[std::size_t(beacon)]; HoleLamp l; l.at=space.axes(pit,jd).in(space.from(pit,beacon,jd)-to[std::size_t(pit)]); l.radius=s.radius; std::copy_n(s.light,3,l.light); lamps.push_back(l); }
             swirl+=fall.on() ? fell*fall.gas() : dt*holes.pace(pit);
@@ -2354,7 +2354,7 @@ EMSCRIPTEN_KEEPALIVE int world_fall(int body, int what) {
     if (what==3 || what==4) { f.known(what==4); return 1; }
     if (!f.on()) {
         if ((what>1 && what!=5) || app->dive.on() || app->course.flying() || app->course.body()!=body) return 0;
-        const auto& v=app->course.view(); if (v.body!=body) return 0; const double R=app->space.bodies[std::size_t(body)].radius; if (const auto* s=app->holes.spec(body)) f.spin(s->spin,dot(course::unit(v.eye),app->space.axes(body,app->jd).y)); if (what==0) f.tour(body,R,v.eye,v.axes,v.lens); else f.start(body,R,v.eye,v.axes,v.lens,what==1); return 1;
+        const auto& v=app->course.view(); if (v.body!=body) return 0; const double R=app->space.bodies[std::size_t(body)].radius; if (app->holes.spec(body)) f.spin(app->holes.spin(body),dot(course::unit(v.eye),app->space.axes(body,app->jd).y)); if (what==0) f.tour(body,R,v.eye,v.axes,v.lens); else f.start(body,R,v.eye,v.axes,v.lens,what==1); return 1;
     }
     if (what==0 || what==5) f.release(); else if (what==1) return f.hang(); else f.gaze();
     return 1;
