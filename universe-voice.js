@@ -29,7 +29,7 @@ function speak(i, from) {
 function rest() { if (!line || !line.runs || line.done) return; const c = S.ctx, t = c.currentTime; line.left = Math.max(0, t - line.zero); line.runs = false; line.g.gain.cancelScheduledValues(t); line.g.gain.setTargetAtTime(0, t, .03); line.n.stop(t + .2); S.under(false); }
 function at(s, plays) {
   if (!open) return; if (Math.abs(s - was) > .4) { rest(); line = null; } const over = !plays && s >= window.GenesisCosmos.END - .01; was = s;
-  let i = -1; while (i + 1 < starts.length && cue(starts, i + 1) <= s) i++; if (on) { take(i < 0 ? 0 : i); take(i + 1); }
+  let i = -1; while (i + 1 < starts.length && cue(starts, i + 1) <= s) i++; if (on) { take(i < 0 ? 0 : i); take(i + 1); } for (const k in takes) if (k < i - 1 || k > i + 2) delete takes[k];      // decoded, all the lines together take 80 MB
   if (!heard() || !plays && !over) return rest(); if (over && !(line && line.runs)) return;
   if (line && line.i === i) { if (!line.runs && !line.done && plays) speak(i, line.left); return; }
   if (line && line.runs && !line.done) return;      // the line before is still being told
