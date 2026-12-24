@@ -159,10 +159,15 @@ void main() {
     // A coarse mesh runs straight from a high shore to the deep and stands over the sea there, and from orbit no depth tells
     // the bed from the water. The sea layer has these places. On tiles with steps of a hundred kilometres the depths of an
     // ocean are but a few units of the texture, so there every unit counts.
+    // Not close by: there a bank steeper than the mesh would be left with holes that show the sky.
 #ifdef WET
     // A lake says so by ice and grass both full (Worker.cpp); between it and its shore their lesser part is its share. A body without a sea has no lakes: there it is frost.
     float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b); kind.ga-=lake;
-    if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
+    if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0&&length(v_pos)*g_offset.w>3e3||form.w>0.504&&length(v_pos)*g_offset.w>3e4))discard;
+#endif
+#ifdef NEAR
+    // Streets will cover this place entirely (Cities::hidden); one that borders on open ground is still worked out.
+    { vec2 half_=vec2(textureSize(tex11,0)); if(half_.x>1.0&&textureLod(tex11,gl_FragCoord.xy/(2.0*half_),0.0).r>0.99){o_color=vec4(0.0,0.0,0.0,1.0);return;} }
 #endif
     vec3 up=normalize(v_up),a=acrossAt(up),b=cross(up,a);
     vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
@@ -351,7 +356,7 @@ void main() {
     mediump float lake=g_turn[1].w>0.5?0.0:min(kind.g,kind.a),freezes=1.0-smoothstep(0.4,0.6,kind.b),grass=kind.a-lake,trees=form.z;
     float x=length(dFdx(v_pos)),y=length(dFdy(v_pos)),px=max(x,y)*g_offset.w,away=length(v_pos)*g_offset.w;
 #ifdef WET
-    if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0||form.w>0.504&&away>3e4))discard;      // as in `land`
+    if(g_misc.y<-0.5&&lake<0.02&&(form.w>0.56&&v_sea<=0.0&&away>3e3||form.w>0.504&&away>3e4))discard;      // as in `land`
 #endif
     mediump vec3 up=normalize(v_up),a=normalize(g_across.xyz-v_up*dot(g_across.xyz,v_up)/dot(v_up,v_up)),b=cross(up,a),v=-normalize(v_pos),sun=normalize(aTo.xyz);
     mediump vec2 q=(form.xy*(255.0/254.0)*2.0-1.0)*g_across.w;
@@ -1235,13 +1240,13 @@ public:
     }
     bool fading() const { return now-born_<.5; }
 
-    /// within: how far the materials of the ground show, grains: how far single ones may, m.
-    void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v, Macro& macro, double within, double grains, const Forest* forest) const {
+    /// within: how far the materials of the ground show, grains: how far single ones may, m; hidden: where something will cover it whole, half the picture's size, r.
+    void draw(gfx::Device& dev, aiverse::render::Renderer3D& r, const View& v, Macro& macro, double within, double grains, const Forest* forest, gfx::TextureHandle hidden={}) const {
         if (v.tiles.empty()) return;
         const Vec at=v.frame.eye; bool close=true; std::uint32_t now_=0; int chart=-1; const bool fold=v.tiles.front().node->folded; Vec stands=planet::normalize(at);
         if (fold) { Hit hit; if (nearest(v.frame.body,at,hit)) stands=upright(v.frame.body,hit); }
         const auto bound=[&](bool near) {
-            bindSun(r); v.air.bind(dev,4); dev.setTexture(11,v.photo.valid() ? v.photo : blank); dev.setTexture(12,v.season.valid() ? v.season : blank); Forest::bindGround(dev,forest,v.frame.body,4);
+            bindSun(r); v.air.bind(dev,4); dev.setTexture(11,near ? hidden.valid() ? hidden : blank : v.photo.valid() ? v.photo : blank); dev.setTexture(12,v.season.valid() ? v.season : blank); Forest::bindGround(dev,forest,v.frame.body,4);
             if (near) macro.bind(dev,v.frame,9,3,stands,chart);
         };
         for (const auto& t:v.tiles) {

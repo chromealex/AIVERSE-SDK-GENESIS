@@ -98,8 +98,11 @@ private:
     }
 public:
     const std::string& error() const { return error_; }
-    void add(int body, HoleSpec s) { deep_[body]=kerr::horizon(std::min(s.spin,kerr::kMost))-kerr::horizon(s.spin); s.spin=std::clamp(s.spin,0.,kerr::kMost); if (s.spin>0 && s.gas==HoleSpec::Thin) s.inner=kerr::steady(s.spin); specs_[body]=s; }
+    void add(int body, HoleSpec s) { whole_[body]=s.spin; deep_[body]=kerr::horizon(std::min(s.spin,kerr::kMost))-kerr::horizon(s.spin); s.spin=std::clamp(s.spin,0.,kerr::kMost); if (s.spin>0 && s.gas==HoleSpec::Thin) s.inner=kerr::steady(s.spin); specs_[body]=s; }
     const HoleSpec* spec(int body) const { const auto i=specs_.find(body); return i==specs_.end() ? nullptr : &i->second; }
+
+    /// As it was given: the picture goes no further than kerr::kMost, the clocks of Fall.h do.
+    double spin(int body) const { const auto i=whole_.find(body); return i==whole_.end() ? 0 : i->second; }
 
     void watch(double r, double v) { watched_=true; r_=r; v_=v; }
     void rest() { watched_=false; }
@@ -196,7 +199,7 @@ private:
         return u;
     }
     gfx::TextureHandle smoke_;
-    std::map<int,HoleSpec> specs_; std::map<int,double> deep_;       // deep_: how much higher the drawn horizon lies than one of a hole that turns still faster than can be drawn
+    std::map<int,HoleSpec> specs_; std::map<int,double> deep_, whole_;       // deep_: how much higher the drawn horizon lies than one of a hole that turns still faster than can be drawn; whole_: its own spin
     const HoleSpec* now_=nullptr;
     int body_=-1, crowdOf_=-1;
     bool on_=false, watched_=false;

@@ -9,6 +9,7 @@
 #include "Rock.h"
 #include "Scars.h"
 #include "Seabed.h"
+#include "Vistas.h"
 #include "Volcanoes.h"
 #include <algorithm>
 #include <charconv>
@@ -44,6 +45,11 @@ CrustKind crustOf(std::string_view name, double craters) {
     else if (name=="Pluto") c={.1,0,.35,.6,.26,.30,1,.65,.4,{.94,.80,.69},{.66,.54,.45}};
     return c;
 }
+/// A planet nobody has seen gets places of its own (Vistas.h).
+std::unique_ptr<Surface> composed(std::unique_ptr<Ground> g) {
+    if (!Vistas::suits(g->planet())) return g;
+    const Ground& own=*g; return std::make_unique<Vistas>(std::move(g),own);
+}
 } // namespace
 
 std::unique_ptr<Surface> open(Maps m) {
@@ -54,13 +60,13 @@ std::unique_ptr<Surface> open(Maps m) {
     l.pressurePa=g.number("pressurePa"); l.coldC=g.number("warmC.0"); l.hotC=g.number("warmC.1");
     l.craterShare=g.number("craters",1);
     const auto seed=g.word("seed");
-    std::from_chars(seed.data(),seed.data()+seed.size(),l.seed);
+    std::from_chars(seed.data(),seed.data()+seed.size(),l.seed); l.vistas=g.word("vistas");
     l.sea=g.has("sea") && g.word("sea")!="none" && g.number("shares.ocean")>0;
     l.starK=g.number("star.temperatureK",5772); if (g.word("relief")!="measured") l.starRad=g.number("star.radiusRad");
     l.flows=g.word("ground.kind")=="lava"; l.cratered=g.yes("cratered"); l.locked=g.yes("locked"); l.overcast=g.yes("overcast"); l.icy=g.word("ground.kind")=="ice" || g.word("name")=="Callisto"; l.crust=crustOf(g.word("name"),l.cratered ? l.craterShare : 0); l.earth=g.word("name")=="Earth";
     l.measuredRelief=g.word("relief")=="measured"; l.measuredColor=g.word("color")=="measured";
     l.soil=g.color("ground.soil",l.soil); l.rock=g.color("ground.rock",l.rock); l.sand=g.color("ground.sand",l.sand);
-    l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit");
+    l.canopy=g.has("plants.canopy.habit"); l.herbs=l.canopy || g.has("plants.ground.habit"); l.mat=g.word("plants.ground.habit")=="mat";
     if (l.canopy) { l.crownM=g.number("plants.canopy.crownM",8); l.leaf=g.color("plants.canopy.leafColor",{});
         l.wood=Wood::of(g.number("plants.canopy.heightM",20),l.crownM,g.word("plants.canopy.habit"),g.word("plants.canopy.leaf"),l.earth,g.number("plants.canopy.agoMa",0)); }
     l.herb=g.color("plants.ground.leafColor",l.leaf);
@@ -96,7 +102,7 @@ std::unique_ptr<Surface> open(Maps m) {
     if (!f.whole()) return nullptr;
     if (!l.sea) {
         auto dry=std::make_unique<Ground>(l,std::move(f)); const bool plain=l.icy || dry->slabby();
-        auto land=Vented::over(std::move(dry),g.word("name"));
+        auto land=Vented::over(composed(std::move(dry)),g.word("name"));
         if (plain) return land;
         return std::make_unique<Drifts>(std::move(land),l.pressurePa>100);
     }
@@ -104,11 +110,13 @@ std::unique_ptr<Surface> open(Maps m) {
     s.seed=std::uint32_t(std::uint64_t(double(l.seed))%100003); s.coldC=l.coldC; s.hotC=l.hotC; s.rock={l.rock.r,l.rock.g,l.rock.b}; s.width=f.width/2;
     if (l.earth) s.reefY=.5;
     for (std::size_t i=0;i<f.life.size();i+=3) { s.warmth.push_back(f.ground[i+1]); s.ice.push_back(f.life[i+2]); }
-    std::unique_ptr<Surface> ground=std::make_unique<Ground>(l,std::move(f));
+    std::unique_ptr<Surface> ground=composed(std::make_unique<Ground>(l,std::move(f)));
     if (l.earth) ground=std::make_unique<Patches>(std::make_unique<Graded>(std::make_unique<Scars>(std::move(ground))),earthPatches());
     const auto own=l.earth ? std::vector<Volcano>() : Volcanoes::imagine(*ground,s.seed,90);
     const bool earth=l.earth;
-    return std::make_unique<Seabed>(std::make_unique<Volcanoes>(std::move(ground),earth ? std::span<const Volcano>(kEarthVolcanoes) : own),std::move(s));
+    auto bed=std::make_unique<Seabed>(std::make_unique<Volcanoes>(std::move(ground),earth ? std::span<const Volcano>(kEarthVolcanoes) : own),std::move(s));
+    if (earth) bed->stills({{BlueHolePatch().at(),125,BlueHolePatch::kRadius}});
+    return bed;
 }
 
 std::unique_ptr<Surface> openRock(Shape m) {
