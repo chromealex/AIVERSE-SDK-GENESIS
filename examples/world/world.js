@@ -345,6 +345,7 @@ function ahead(gl) {
   const scarred = () => { try { return Date.now() - +(localStorage.getItem('genesis:no-grains') || 0) < 6048e5; } catch { return false; } };
   const card = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(card ? card.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), slow = !!later && /Direct3D/.test(name), bare = slow && !/[?&]grains=1/.test(location.search) && (/[?&]grains=0/.test(location.search) || scarred()), spare = t => !slow ? t : bare ? t.replace(/^#define (PAVE|WRECK_NEAR|MC_GRAINS)( 1)?\n/gm, '') : t.replace(/^#define WRECK_NEAR( 1)?\n/gm, '').replace(/^#define MC_GRAINS( 1)?\n/gm, '$&#define MC_PLAIN 1\n');
   gl.grains = slow && !bare;
+  // HLSL (Holes.h): the same picture written so that no long function stands in two places.
   // What was built and what is being built, for the note a page leaves when its picture is taken away.
   const built_ = [], first_ = [], beats = []; let beat = -1; const ago = t => Math.round((performance.now() - t) / 100) / 10, sign = q => (q.sign ??= q.parts.map(s => (texts.get(s) || '').length).join('+') + ' ' + (texts.get(q.parts.at(-1)) || '').slice(-60).replace(/\s+/g, ' '));
   gl.diary = () => ({ card: name, building: [...made.values()].filter(q => !q.done && q.sent).map(q => sign(q) + ' ' + Math.round((performance.now() - q.at) / 1000) + ' s'), built: built_.slice(-6).map(([w, t]) => w + ', ' + ago(t) + ' s ago'), programs: built_.length,
@@ -373,7 +374,7 @@ function ahead(gl) {
   const alone = q => { const w = q.twin; if (!w) return; q.twin = null; if (real === w.p) { raw.useProgram(null); real = null; } raw.deleteProgram(w.p); };
   // In the picture itself (gl.patient) a thing whose program is not built yet comes a moment later instead of holding everything for it.
   const use = () => { const q = made.get(want); if (q && !q.done) { const can = gl.patient || slow && q.long; if (later && can && !full(q)) { short(q); if (!q.twin || q.twin.bad || instead(q)) send(want, q); } if (later ? can && (slow && !q.sent || !raw.getProgramParameter(want, later.COMPLETION_STATUS_KHR)) : (gl.patient || q.long) && (built === document.timeline.currentTime || !gl.calm && performance.now() - ended < 2500)) { gl.late = (gl.late || 0) + 1; return instead(q); } settle(want, q); ended = performance.now(); } if (q && q.broken) return instead(q); if (real !== want) { raw.useProgram(want); real = want; } return true; };
-  own('shaderSource', (s, t) => { t = spare(t); if (gl.slim) t = slim(t, gl.slim); texts.set(s, t); raw.shaderSource(s, t); });
+  own('shaderSource', (s, t) => { t = spare(t); if (slow) t = t.replace(/^#define HLSL 0$/m, '#define HLSL 1'); if (gl.slim) t = slim(t, gl.slim); texts.set(s, t); raw.shaderSource(s, t); });
   own('getShaderParameter', (s, k) => k === gl.COMPILE_STATUS && texts.has(s) ? true : raw.getShaderParameter(s, k));
   own('attachShader', (p, s) => { const q = made.get(p) || { names: new Set(), parts: [], units: new Map(), blocks: [], done: false }; made.set(p, q); q.parts.push(s); q.long = q.long || (texts.get(s) || '').length > 6e4; waits.set(s, {}); for (const n of (texts.get(s) || '').match(/\btex\d+\b/g) || []) q.names.add(n); raw.attachShader(p, s); });
   own('getProgramParameter', (p, k) => { const q = open(p); if (q && k === gl.LINK_STATUS) { if (!gl.demand) return true; settle(p, q); return !q.broken; }
