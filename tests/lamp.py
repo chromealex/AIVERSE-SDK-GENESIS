@@ -30,6 +30,19 @@ near(L.beam({ power: .5, x: 0, y: 0 }, view, 1, () => 1).uTorch[0], .25 * L.pale
 // Full at the ground, paler with the height, nothing from orbit; a unit of the view may be a whole radius.
 near(L.pale(2), 1, 1e-3, "at the ground"); if (!(L.pale(300) < .7 && L.pale(3000) < .05 && L.pale(3000) > 0)) { console.error("pale"); process.exit(1); }
 near(L.pale(2 * L.NEAR), 0, 0, "from orbit"); near(len(L.beam({ power: 1, x: .5, y: .5 }, view, 1, () => 1, 1737400).uTorch), 0, 0, "a whole Moon");
+// By itself: near the ground in the dark, not high up, not in a town; it lets go later than it takes.
+const by = (q, lit, want, what) => near(+L.alone({ high: -1, low: 2, town: 0, ...q }, lit), want, 0, what);
+by({}, false, 1, "night"); by({ high: -.05 }, false, 0, "dusk"); by({ high: -.05 }, true, 1, "dawn, still lit"); by({ high: 0 }, true, 0, "sunrise");
+by({ low: 2300 }, false, 0, "high up"); by({ low: 2300 }, true, 1, "going up"); by({ low: 3000 }, true, 0, "far up"); by({ low: Infinity }, true, 0, "a craft"); by({ town: .5 }, true, 0, "a town"); by({ town: undefined }, false, 1, "no towns here");
+// The button: the lamp lights, the visitor puts it out, a new night does not light it; the visitor lights it, the next night lights it again.
+const names = new Set(), box = { style: {}, setAttribute() {}, append() {}, blur() {}, classList: { contains: c => names.has(c), toggle: (c, v) => v ? names.add(c) : names.delete(c) } }; let beat, now = 0, given = 0, frame = null;
+document.getElementById = () => box; document.createElement = () => box; globalThis.matchMedia = () => ({ matches: false }); globalThis.setInterval = f => (beat = f, 1); globalThis.requestAnimationFrame = f => (frame = f, 1); performance.now = () => now;
+const s = { near: true, altitude: 2, lat: 0, lon: 180, sun: { lat: 0, lon: 0 }, town: 0 }, v = { state: () => s, searchlight: p => { given = p; } }, lamp = L.mount(box, { view: () => v });
+const run = ms => { for (const end = now + ms; now < end;) { now += 50; if (now % 200 === 0) beat(); const f = frame; frame = null; if (f) f(now); } }, day = on => { s.lon = on ? 0 : 180; run(3000); };
+lamp.show(); run(600); if (!(given > 0 && given < .5)) { console.error("must light up softly", given); process.exit(1); }
+run(3000); near(given, 1, 0, "lights by itself"); day(true); near(given, 0, 0, "goes out by day"); day(false); near(given, 1, 0, "the next night");
+box.onclick(); run(3000); near(given, 0, 0, "put out"); day(true); day(false); near(given, 0, 0, "stays out"); box.onclick(); run(3000); near(given, 1, 0, "lit by hand"); day(true); day(false); near(given, 1, 0, "by itself again");
+s.town = .6; run(3000); near(given, 0, 0, "a town has its own lamps"); box.onclick(); run(3000); near(given, 1, 0, "but the button works there"); s.town = 0; v.under = {}; box.onclick(); box.onclick(); run(3000); near(given, 1, 0, "by hand anywhere");
 for (const off of [null, { power: 0, x: .5, y: .5 }]) near(len(L.beam(off, view, 1, () => 1).uTorch), 0, 0, "off");
 """
 bad = []

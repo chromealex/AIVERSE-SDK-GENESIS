@@ -14,6 +14,7 @@ class Graded final : public Surface {
 public:
     static constexpr double kFinest=16, kCoarsest=40;       // metres: a mesh of tiles with a wider step waits for no roads; nothing is graded beyond the second
     static constexpr double kShoulder=3, kReach=48;         // metres beside the road: level; where the ground is its own again
+    static constexpr double kQuay=1.2;                      // metres over the sea of the lowest road
     static constexpr double kBeach=1.5, kBank=4;            // metres over the sea from which a bank is as wide as anywhere; how wide it is in the water
     explicit Graded(std::unique_ptr<Surface> ground) : ground_(std::move(ground)) {}
     const Surface* under() const override { return ground_.get(); }
@@ -23,7 +24,7 @@ public:
 
     /// Whether the roads of a cell of zoom 14 are here; one that is asked for stays longer.
     bool has(int x, int y) const { for (auto i=belts_.begin();i!=belts_.end();++i) if (i->x==x && i->y==y) { belts_.splice(belts_.begin(),belts_,i); return true; } return false; }
-    /// Takes the roads of a cell. measured: metres at a direction, false where a road has no ground of its own, over water.
+    /// Takes the roads of a cell. measured: metres at a direction, false where a road has no ground of its own: over water, whose bed it gives below zero, or unknown.
     void lay(const town::Cell& c, const std::function<bool(Vec,double&)>& measured) {
         if (has(int(c.x),int(c.y))) return;
         belts_.push_front(Belt(c,measured)); while (belts_.size()>kKept) belts_.pop_back();
@@ -65,8 +66,8 @@ private:
                     for (int k=1;k<=n;++k) { const int now=k==n ? knot(b) : knot({std::int32_t(std::lround(a.x+double(b.x-a.x)*k/n)),std::int32_t(std::lround(a.y+double(b.y-a.y)*k/n))}); if (now!=was) links.push_back({was,now,half}); was=now; } }
             }
             if (links.empty()) return;
-            for (auto& k:knots) {      // a mean over the width of two measurements, the same for both cells that meet at a border
-                double sum=0; int n=0; for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) { double h; if (measured(c.direction(k.p.x+i*25/unit,k.p.y+j*25/unit),h)) sum+=h, ++n; else if (!i && !j) k.land=false; }
+            for (auto& k:knots) {      // a mean over the width of two measurements, water counts as a low shore (or a road at the foot of a cliff climbs it), the same for both cells that meet at a border
+                double sum=0; int n=0; for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i) { double h=0; if (measured(c.direction(k.p.x+i*25/unit,k.p.y+j*25/unit),h)) sum+=h, ++n; else if (!i && !j) k.land=false; else if (h<0) sum+=kQuay, ++n; }
                 k.own=k.h=n ? sum/n : 0; k.land&=n>0; k.pinned=k.p.x<=2 || k.p.y<=2 || k.p.x>=kUnit-2 || k.p.y>=kUnit-2;
             }
             std::vector<double> all(knots.size()), share(knots.size());

@@ -1091,7 +1091,7 @@ void put(vec3 L){ o=vec4(rtsEncodeScene(L*.31831*vLeft+vHaze),1.); }
     static constexpr const char* kTorch=R"(
 vec3 torched(vec3 g,vec3 N,vec3 G,vec3 alb,float ao,float back){
 #ifdef TORCH_SHADE
-  if(aTorch.x>0.){ float k=w_turn[0].w; vec3 p=toScene(vP)/k, n=toScene(N)/k; return alb*(torchLight(p,n)+torchLight(p,-n)*back)*(3.14159*mix(.55,1.,ao)*torchShade(toScene(g),toScene(G)/k)); }
+  if(aTorch.x>0.){ float k=w_turn[0].w; vec3 p=toScene(vP)/k, n=toScene(N)/k; return alb*(torchLight(p,n)+torchLight(p,-n)*back)*(3.14159*mix(.55,1.,ao)*torchShade(toScene(g),toScene(G)/k))+alb*torchBack(p,n)*(3.14159*ao); }
 #endif
   return vec3(0.); }
 )";

@@ -104,5 +104,28 @@ public:
     }
 };
 
-inline std::vector<std::unique_ptr<Patch>> earthPatches() { std::vector<std::unique_ptr<Patch>> all; all.push_back(std::make_unique<PompeiiPatch>()); all.push_back(std::make_unique<AnakPatch>()); all.push_back(std::make_unique<RaftPatch>()); all.push_back(std::make_unique<IcePatch>()); all.push_back(std::make_unique<SantoriniPatch>()); all.push_back(std::make_unique<CenotePatch>()); return all; }
+/// The Great Blue Hole in Lighthouse Reef, Belize: 318 m across and 124 m deep (measured); a rim of living coral just under the water with two gaps, a bright
+/// lagoon round it. The open heights have low land there. The ledge at 40 m stands for the caves with stalactites; ledge, slope of the wall, gaps and the lagoon's bed are by eye.
+class BlueHolePatch final : public Patch {
+public:
+    static constexpr double kRadius=159, kDepth=124;
+    BlueHolePatch() : Patch(17.31528,-87.53444,2200) {}
+    double lay(double x, double y, double step, double h, Cover* c) const override {
+        const double r=std::hypot(x,y), in=ramp(2200,1500,r); if (in<=0) return h;
+        const double way=std::atan2(y,x), out=r-kRadius-4*cloud(std::cos(way)*90,std::sin(way)*90,34,61), gap=std::max(ramp(.16,.05,std::fabs(way-1.45)),ramp(.13,.04,std::fabs(way+.35)));
+        const double coral=.7*std::fabs(clouds(x,y,24,step,62)), crest=ramp(-3,6,out)*ramp(70,26,out)*(1-gap), bed=-4.2+1.1*clouds(x,y,260,step,63), rim=-1.1+coral;
+        double o=bed+(std::min(rim,-.35)-bed)*crest;
+        // The wall falls to the ledge at 40 m and on to the cone of silt. Each part is some 15 m wide: a sheer one stood as a comb of teeth between two steps
+        // of the mesh, and nothing here asks for the step but the noise, else tiles of two levels part at their edge.
+        const double upper=ramp(3,-12,out), lower=ramp(-16,-36,out), foot=ramp(-36,-90,out);
+        o+=(-39-2*cloud(std::cos(way)*90,std::sin(way)*90,20,66)-o)*upper; o+=(-(94+(kDepth-94)*foot)-1.5*clouds(x,y,18,step,64)*foot-o)*lower;
+        if (c) {
+            const double reef=std::max(crest,.55*ramp(.15,.5,clouds(x,y,120,step,65))*ramp(20,60,out)), deep=ramp(2,-8,out);
+            lie(*c,{.sand=1},in); tint(*c,{.62,.60,.50},in); lie(*c,{.sand=.35,.rock=.65},reef*in); tint(*c,{.23,.19,.11},reef*in*.8); lie(*c,{.sand=.4,.rock=.6},deep*in); tint(*c,{.17,.17,.15},deep*in);
+        }
+        return h+(o-h)*in;
+    }
+};
+
+inline std::vector<std::unique_ptr<Patch>> earthPatches() { std::vector<std::unique_ptr<Patch>> all; all.push_back(std::make_unique<PompeiiPatch>()); all.push_back(std::make_unique<AnakPatch>()); all.push_back(std::make_unique<RaftPatch>()); all.push_back(std::make_unique<IcePatch>()); all.push_back(std::make_unique<SantoriniPatch>()); all.push_back(std::make_unique<CenotePatch>()); all.push_back(std::make_unique<BlueHolePatch>()); return all; }
 } // namespace genesis::planet
