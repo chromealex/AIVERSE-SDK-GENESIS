@@ -137,7 +137,7 @@ set(stage "${CMAKE_BINARY_DIR}/package")
 set(staged_src "${stage}/macos/plugins/genesis/src")
 set(files MorphRepair.h Api.h Voice.h Morphospace.h BodyPlan.h Behavior.h Genome.h Ecosystem.h EcosystemReply.h FoodWeb.h Genesis.cpp Genesis.h Profile.cpp Plugin.cpp Design.h Habitat.cpp Habitat.h
     Community.cpp Community.h Biosphere.cpp Biosphere.h Fauna.cpp Fauna.h Origins.cpp Origins.h
-    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h FrameReport.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Traverse.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
+    Organs.cpp Organs.h Movement.cpp Movement.h Physiology.h Gait.cpp Gait.h GaitReply.cpp PlantPlan.h Living.h LivingCrowd.h Animate.h Quality.h Residency.h FrameReport.h Social.h Ecology.h Memory.h Husbandry.h Mount.h Traverse.h Evolution.h Biome.h PlantLife.h PlantLifeTerra.h Landscape.h Sync.h DetMath.h Snapshot.h Kit.h KitGame.h Bake.h Weather.h Wildfire.h Settlement.h Culture.h Realm.h Quest.h)
 # Planet history: evolution per biome, catastrophes, tree of life (ROADMAP 2c).
 # The body plans against Earth data (docs/body-validation.md).
 list(APPEND files BodyValidation.h)
@@ -161,7 +161,7 @@ list(APPEND files Surface.h Mineral.h)
 # The whole planet as maps, seen from orbit down to the ground (docs/globe.md).
 list(APPEND files Globe.h GlobeFiles.h)
 # Real planets from catalogue values (ROADMAP 2e).
-list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
+list(APPEND files Exoplanet.h ExoplanetColumn.h ExoplanetOpacity.h ExoplanetCatalog.h ExoplanetReply.h ExoplanetSystem.h ExoplanetSolvent.h ExoplanetSources.h ExoplanetTide.h ExoplanetTracks.h
   ExoplanetReference.h ExoplanetValidation.h ExoplanetShoreline.h ExoplanetShortwave.h ExoplanetPairs.h
   ExoplanetUncertainty.h ExoplanetBiosphere.h ExoplanetLifeless.h ExoplanetLifelessCheck.h ExoplanetPhotochem.h ExoplanetUltraviolet.h ExoplanetMinds.h ExoplanetOdds.h ExoplanetWater.h ExoplanetInterior.h ExoplanetEnvelope.h Fire.h
   ExoplanetSpectrum.h ExoplanetSpectrumTables.h ExoplanetSpectrumCheck.h ExoplanetTelescope.h ExoplanetForecast.h
@@ -253,6 +253,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(exoplanet_minds${mode} tests/ExoplanetMinds.cpp)
   target_link_libraries(exoplanet_minds${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME exoplanet_minds_${mode} COMMAND exoplanet_minds${mode} "${CMAKE_BINARY_DIR}/exoplanet-minds-${mode}.txt")
+  # Several stars and moons against measured systems (src/ExoplanetSystem.h).
+  add_executable(exoplanet_system${mode} tests/ExoplanetSystem.cpp)
+  target_link_libraries(exoplanet_system${mode} PRIVATE genesis_package${mode} Threads::Threads)
+  add_test(NAME exoplanet_system_${mode} COMMAND exoplanet_system${mode} "${CMAKE_BINARY_DIR}/exoplanet-system-${mode}.txt")
   # S5 is an offline Kerr survey with its own CMB and tide checks.
   add_executable(genesis_kerr${mode} tools/reproduce/kerr/Kerr.cpp)
   target_link_libraries(genesis_kerr${mode} PRIVATE genesis_package${mode})
@@ -605,6 +609,10 @@ foreach(mode IN ITEMS 0 1)
   add_executable(kit${mode} tests/Kit.cpp)
   target_link_libraries(kit${mode} PRIVATE genesis_package${mode} Threads::Threads)
   add_test(NAME kit_${mode} COMMAND kit${mode})
+  # The kit's game (src/KitGame.h): weather, fire, villages, quests and riding from a planet's reply.
+  add_executable(kitgame${mode} tests/KitGame.cpp)
+  target_link_libraries(kitgame${mode} PRIVATE genesis_package${mode})
+  add_test(NAME kitgame_${mode} COMMAND kitgame${mode} "${CMAKE_BINARY_DIR}/kitgame-${mode}.txt")
   # Example game on the public API only (examples/game/Expedition.h).
   add_executable(game${mode} tests/Game.cpp)
   target_include_directories(game${mode} PRIVATE examples/game)
@@ -992,6 +1000,9 @@ set_tests_properties(exoplanet_lifeless_parity PROPERTIES DEPENDS "exoplanet_lif
 add_test(NAME exoplanet_water_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-water-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-water-1.txt")
 set_tests_properties(exoplanet_water_parity PROPERTIES DEPENDS "exoplanet_water_0;exoplanet_water_1")
+add_test(NAME exoplanet_system_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/exoplanet-system-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-system-1.txt")
+set_tests_properties(exoplanet_system_parity PROPERTIES DEPENDS "exoplanet_system_0;exoplanet_system_1")
 add_test(NAME exoplanet_minds_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/exoplanet-minds-0.txt" "${CMAKE_BINARY_DIR}/exoplanet-minds-1.txt")
 set_tests_properties(exoplanet_minds_parity PROPERTIES DEPENDS "exoplanet_minds_0;exoplanet_minds_1")
@@ -1115,6 +1126,9 @@ set_tests_properties(memory_parity PROPERTIES DEPENDS "memory_0;memory_1")
 add_test(NAME quest_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/quest-0.txt" "${CMAKE_BINARY_DIR}/quest-1.txt")
 set_tests_properties(quest_parity PROPERTIES DEPENDS "quest_0;quest_1")
+add_test(NAME kitgame_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
+    "${CMAKE_BINARY_DIR}/kitgame-0.txt" "${CMAKE_BINARY_DIR}/kitgame-1.txt")
+set_tests_properties(kitgame_parity PROPERTIES DEPENDS "kitgame_0;kitgame_1")
 add_test(NAME realm_parity COMMAND "${CMAKE_COMMAND}" -E compare_files
     "${CMAKE_BINARY_DIR}/realm-0.txt" "${CMAKE_BINARY_DIR}/realm-1.txt")
 set_tests_properties(realm_parity PROPERTIES DEPENDS "realm_0;realm_1")
