@@ -502,6 +502,9 @@ foreach(mode IN ITEMS 0 1)
     # Rows of ice blades on cold planets (examples/planet/Blades.h).
     add_executable(planet_blades tests/PlanetBlades.cpp)
     add_test(NAME planet_blades COMMAND planet_blades)
+    # A glacier that fills a valley and breaks over a step in its bed (examples/planet/Icefall.h).
+    add_executable(planet_icefall tests/PlanetIcefall.cpp)
+    add_test(NAME planet_icefall COMMAND planet_icefall)
     # Vaults of rime with wells through them, solid bodies one can go under (examples/planet/Vaults.h).
     add_executable(planet_vaults tests/PlanetVaults.cpp)
     add_test(NAME planet_vaults COMMAND planet_vaults)
