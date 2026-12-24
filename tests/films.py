@@ -81,6 +81,8 @@ def main():
     assert abs((b["days"] / 365.25) ** 2 * (b["massSun"] + c["massSun"] + sun["massSun"]) / b["au"] ** 3 - 1) < .01
     # Closer than 18 % of the way the neighbour throws the planet out (tools/world/three_suns.py).
     assert 1 - near["au"] / desert["au"] > .18 and desert["numbers"]["sea"] == "none", desert["numbers"]["sea"]
+    # A place can be taken off the site by one line, and the station says whose work it is not.
+    assert re.search(r"^const AWAY = \[[^\]]*\];$", text, re.M) and "не связана с Lucasfilm и Disney" in text
     said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)//[^\n]*$", "", text)) if re.search("[А-Яа-яЁё]", k)} | {"Планеты из фильмов"}
     assert len(said) > 30, len(said)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
