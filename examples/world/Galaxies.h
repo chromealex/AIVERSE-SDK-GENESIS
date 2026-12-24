@@ -68,13 +68,13 @@ public:
             t[at++]={float(std::floor((std::atan2(n.y,n.x)/(2*kPi)+.5)*4095)*4096+std::floor((n.z*.5+.5)*4095)),float(turn),float(g.kind*16+g.tile)+float(g.flat*.98+.01),float(g.light)}; (void)seed;
         };
         for(std::uint32_t i=0;i<shown_;++i) put(all_[i],i);
-        std::uint32_t s=20261223; const auto rnd=[&] { s^=s<<13; s^=s>>17; s^=s<<5; return s/4294967296.; };
+        web_.clear(); std::uint32_t s=20261223; const auto rnd=[&] { s^=s<<13; s^=s>>17; s^=s<<5; return s/4294967296.; };
         for(std::uint32_t i=0;i<far;++i) {      // the web: place in a box that repeats, the rest by chance
             std::uint16_t v[3]; std::memcpy(v,q+i*6,6); Galaxy g; g.at={v[0]/65536.,v[1]/65536.,v[2]/65536.}; const double z=rnd()*2-1, a=rnd()*2*kPi, k=std::sqrt(1-z*z);
             g.axis={k*std::cos(a),k*std::sin(a),z}; const Vec e=canonical(g.axis), f=cross(g.axis,e); const double b=rnd()*2*kPi; g.along=e*std::cos(b)+f*std::sin(b); g.across=cross(g.axis,g.along);
-            g.radius=7*std::exp(1.1*std::pow(rnd(),1.6)); g.light=.1+.9*std::pow(rnd(),3.); g.kind=rnd()<.28 ? Ball : Disc; g.flat=.65+.35*rnd(); g.tile=int(rnd()*kSpirals); put(g,i);
+            g.radius=7*std::exp(1.1*std::pow(rnd(),1.6)); g.light=.1+.9*std::pow(rnd(),3.); g.kind=rnd()<.28 ? Ball : Disc; g.flat=.65+.35*rnd(); g.tile=int(rnd()*kSpirals); put(g,i); web_.push_back(g);
         }
-        far_=far; if(places_.valid()) dev.destroyTexture(places_);
+        far_=far; ++made_; if(places_.valid()) dev.destroyTexture(places_);
         gfx::TextureDesc d; d.width=kWide; d.height=int(t.size()/kWide); d.format=gfx::PixelFormat::RGBA32F; d.filter=gfx::Filter::Nearest; d.data=t.data(); d.label="Galaxies"; places_=dev.createTexture(d);
         return places_.valid();
     }
@@ -119,6 +119,7 @@ public:
     template<class Till> void look(const Space& space, const Worlds& worlds, const View& view, int goal, const Till& till, const Vec scene[3], int height) {
         using namespace course;
         for(int i=0;i<3;++i) scene_[i]=scene[i];
+        px_=2*Course::kLens/std::max(height,1);
         seen_=view; eye_=(worlds.place(view.body)+view.eye)*(1/kKpc); strength_=ready() ? abroad(eye_*kKpc) : 0; host_=-1; if(strength_<=0) return;
         // One is drawn as a body: the galaxy the flight goes to, the one it comes from, or any that the eye has got into by itself.
         double best=1e30, left=1; const auto offer=[&](const Host& h) {
@@ -136,6 +137,27 @@ public:
         if(host_>=0 && height/(best*2*Course::kLens)<14) host_=-1;       // so small: one of the field
         else strength_*=left;
     }
+    /// The brightest of them as points for the bent sky around a black hole, four floats each as Sky has its stars: a unit way in the axes of space, light and colour.
+    /// As bright as draw() makes them. Beside a hole every one of them is so far that its own size does not matter.
+    std::vector<float> points(std::size_t most) const {
+        using namespace course; struct One { float light; Vec way; bool old; }; std::vector<One> all; const double dot_=1.5*Dot::size(int(2*Course::kLens/px_))*px_;
+        const auto add=[&](const Galaxy& g, Vec p, double size, double show, bool web) {
+            const double d=std::max(length(p),1e-6), wide=g.radius*size/d, dim=wide<dot_ ? std::pow(wide/dot_,web ? .5 : .62) : 1;
+            show*=smooth(1.1,2.2,d/(g.radius*size))*g.light*std::max(dim,web ? .13 : .012); if(show>=.0015) all.push_back({float(show),p*(1/d),g.kind==Ball});
+        };
+        for(std::uint32_t i=0;i<shown_;++i) if(int(i)!=host_) add(all_[i],all_[i].at-eye_,1,all_[i].kind==Home ? smooth(4e4,4.4e4,length(all_[i].at-eye_)) : 1,false);
+        for(int i=0;i<2;++i) {
+            const double box=i ? 4.8e6 : 3.5e5, part=i ? smooth(std::log(1.5e5),std::log(8e5),std::log(std::max(length(eye_),1.))) : 1; if(part<=.003) continue;
+            const auto near_=[&](double a, double e) { const double x=a-e/box+.5; return x-std::floor(x)-.5; };
+            for(const auto& g:web_) { Vec p{near_(g.at.x,eye_.x),near_(g.at.y,eye_.y),near_(g.at.z,eye_.z)}; const double e=std::max({std::fabs(p.x),std::fabs(p.y),std::fabs(p.z)}); p=p*box; add(g,p,i ? 6 : 1,part*(i ? 3.2 : 2.6)*smooth(.5,.42,e)*smooth(1.1e5,2.6e5,length(eye_+p)),true); }
+        }
+        if(all.size()>most) { std::nth_element(all.begin(),all.begin()+std::ptrdiff_t(most),all.end(),[](const One& a, const One& b) { return a.light>b.light; }); all.resize(most); }
+        std::vector<float> o; o.reserve(all.size()*4); for(const auto& a:all) { const double m=-std::log(.7*a.light/1.5)/.56; o.insert(o.end(),{float(a.way.x),float(a.way.y),float(a.way.z),float(std::floor((m+17)*8)+(a.old ? .237 : .29))}); }
+        return o;
+    }
+    /// Another number for every list that data() has read.
+    int made() const { return ready() ? made_ : 0; }
+    Vec eye() const { return eye_; }       // kpc from the Sun
     /// 0..1: something is drawn.
     double strength() const { return strength_; }
     /// The galaxy the camera is at, index in the file; -1: none.
@@ -213,7 +235,7 @@ private:
     static constexpr double kPi=planet::kPi, kJet=1.5;          // kpc: the jet of M87 as it is seen in visible light
     struct Host { int body=-1, galaxy=-1; bool middle=false; };
     struct Uniforms { float turn[3][4], eye[4], more[4], box[4], first[4], right[4], up[4], back[4], home[4]; };
-    GalaxyQuality quality_; std::vector<Galaxy> all_; std::vector<std::string> ids_; Host to_, at_; View seen_; std::string none_;
+    GalaxyQuality quality_; std::vector<Galaxy> all_, web_; int made_=0; double px_=1e-3; std::vector<std::string> ids_; Host to_, at_; View seen_; std::string none_;
     std::uint32_t shown_=0, far_=0; int host_=-1, inside_=-1, goal_=-9, here_=-9; double strength_=0; float tile_=512;
     Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, eye_, from_;
     gfx::ShaderHandle shaders_[3]; gfx::PipelineHandle pipes_[3]; gfx::BufferHandle quad_; gfx::TextureHandle places_, discs_, own_; int ownRow_=-1; float ownSize_=1; std::string error_;

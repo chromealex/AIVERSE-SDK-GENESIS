@@ -150,7 +150,7 @@ public:
             if(!end && view.galaxy<.02 && space.root(int(i))!=space.root(from) && space.root(int(i))!=space.root(to)) continue;
             if(!end) {
                 const bool sun=b.look==world::Body::Star && b.parent>=0;
-                const auto apart=[&](int j) { if(j>=0 && j!=int(i) && seen[std::size_t(j)].in) { const Seen& q=seen[std::size_t(j)]; if(sun && q.px<6) return; k*=smooth(12,30,gap(s,q)-q.px); } };      // suns that fall together keep their names: the page makes one of them
+                const auto apart=[&](int j) { if(j>=0 && j!=int(i) && seen[std::size_t(j)].in) { const Seen& q=seen[std::size_t(j)]; if(sun && (q.px<6 || s.far<q.far)) return; k*=smooth(12,30,gap(s,q)-q.px); } };      // suns that fall together keep their names: the page makes one of them, and so does a star in front of its neighbour
                 apart(b.parent); apart(to); apart(from); if(view.galaxy>.01 && b.parent>=0) k=0;
             }
             if(k<=.01) continue;
@@ -161,6 +161,8 @@ public:
         return out;
     }
     int orbits() const { return orbits_; }
+    /// Asked for every point of an orbit, m from the eye in the axes of space: true, something the picture of lines knows nothing of stands before it.
+    std::function<bool(Vec)> hidden;
     /// For the sky around a black hole (Holes.h): the picture, the near stars and how many. Any may be missing yet.
     gfx::TextureHandle picture(Picture p) const { return maps_[p]; }
     gfx::TextureHandle places() const { return near_.places; }
@@ -264,7 +266,7 @@ private:
             // Behind the body the line fades.
             const double t=double(k)/N, back=t<.5 ? std::sinh(tight*2*t)/whole : 1-std::sinh(tight*2*(1-t))/whole, worn=back<.5 ? std::sqrt(back/2) : 1-std::sqrt((1-back)/2);
             const Vec r=point(back,0), c{dot(r,view.axes.x),dot(r,view.axes.y),-dot(r,view.axes.z)};
-            const bool seen=c.z>length(r)*.02;
+            const bool seen=c.z>length(r)*.02 && !(hidden && hidden(r));
             // The direction on the screen, from the neighbours on the ellipse.
             const Vec r2=point(back,1e-3), c2{dot(r2,view.axes.x),dot(r2,view.axes.y),-dot(r2,view.axes.z)};
             double dx=c2.x*c.z-c.x*c2.z, dy=c2.y*c.z-c.y*c2.z; const double l=std::hypot(dx,dy); if(l>0) { dx/=l; dy/=l; }

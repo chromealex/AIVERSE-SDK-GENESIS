@@ -96,4 +96,17 @@ GENESIS_LEVEL(Council,kCouncilGlsl,
         float rx=max(abs(x)-4.4f,0.f); float ring=sqrt(rx*rx+p.z*p.z)-3.1f; return min(d,max(abs(ring)-.45f,4.9f-p.y)); }
     float room(vec3 p) { float d=cabin(p); if (p.x>1.3f && p.x<13.f) d=max(d,passage(p,1.9f,12.f)); if (p.x>9.9f) d=max(d,council(p)); return min(d,leaves(p)); }
 )
+/// The shaft under the exhaust port at the end of the narrow trench: two metres wide at its mouth, wider step by step, and then the tunnel of DeckField.h, whose frames
+/// stand here kJoin metres nearer: that far in it goes over into level 0 and nothing of it is seen.
+inline constexpr double kJoin=168;
+#undef GENESIS_LEVEL
+#define GENESIS_LEVEL(TYPE,TEXT,...) struct TYPE : Field { __VA_ARGS__ }; inline constexpr const char* TEXT=#__VA_ARGS__;
+GENESIS_LEVEL(Duct,kDuctGlsl,
+    // A tube round the height y0, its rings s apart and w deep.
+    float tube(vec3 p, float y0, float wide, float s, float w) { float y=p.y-y0; float r=sqrt(y*y+p.z*p.z); return min(wide-r,max(abs(every(p.x-s*.5f,s))-.06f*s,wide-w-r)); }
+    float room(vec3 p) {
+        float d=min(tube(p,1.f,1.f,2.f,.07f),24.f-p.x); d=max(d,-p.x);
+        d=max(d,min(tube(p,1.4f,2.6f,4.f,.22f),min(p.x-20.f,58.f-p.x))); d=max(d,min(tube(p,3.4f,5.2f,8.f,.5f),min(p.x-52.f,92.f-p.x)));
+        return max(d,min(tunnel(p,p.x-96.f),p.x-85.f)); }
+)
 } // namespace genesis::world::deck

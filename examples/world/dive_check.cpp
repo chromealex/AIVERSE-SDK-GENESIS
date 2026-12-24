@@ -11,10 +11,21 @@ int main() {
     for (double b:{-4650.,-4693.,-4688.}) {        // coarse, finer, finest
         bed=b; d.step(.016,R,ground); need(d.height()>=b+Dive::kClear && d.height()<b+3,"the swimmer at the bed stays at the bed");
     }
+    // The last, finest tiles differ by a metre: over them it goes without a knock.
+    bed=-90; d.start(0,{0,0,1},-87,0,0,true,bed); d.step(.016,R,ground); { double last=d.height(), most=0; for (double b:{-90.8,-90.1,-90.6}) { bed=b; for (int i=0;i<150;++i) { d.step(.016,R,ground); most=std::max(most,std::fabs(d.height()-last)); last=d.height(); } } need(most<.06,"a finer tile under a swimmer is no knock"); need(std::fabs(d.height()-(bed+3))<.05,"and he keeps his way over the bed"); }
     d.start(0,{0,0,1},-100,0,0); bed=-4300; d.step(.016,R,ground); bed=-4600; d.step(.016,R,ground);
     need(std::fabs(d.height()+100)<1e-6,"who swims far over the bed keeps the depth");
     d.start(0,{0,0,1},-3,0,0); bed=-5; d.step(.016,R,ground); bed=2; d.step(.016,R,ground);
     need(d.height()>=bed+Dive::kClear,"nobody ends under the ground");
+    // To a named depth before its bed is here: the first guess of it, metres under the surface, does not lift the eye; the true one counts.
+    {
+        double most=0; bed=-3; d.start(0,{0,0,1},-122.8,0,0,true,-124.3); d.lead(-122.8); d.await();
+        for (int i=0;i<300;++i) { if (i==200) { bed=-124; d.settled(); } d.step(.016,R,ground); most=std::max(most,std::fabs(d.height()+122.8)); } need(most<1e-9 && !d.awaiting(),"a named depth is kept while the bed loads"); need(d.bed()==-124,"and then the bed is the true one");
+        bed=-3; d.start(0,{0,0,1},-30,0,0,true,-31.5); d.lead(-30); d.await(); d.step(.016,R,ground); d.stroke(1,0,0,false); for (int i=0;i<60;++i) d.step(.016,R,ground); d.stroke(0,0,0,false); bed=-4000; d.settled(); for (int i=0;i<60;++i) d.step(.016,R,ground);
+        need(std::fabs(d.height()+30)<.5,"who swims off meanwhile is not taken along to a deep bed");
+        bed=-3; d.start(0,{0,0,1},-30,0,0,true,-31.5); d.lead(-30); d.await(); for (int i=0;i<1300;++i) d.step(.016,R,ground); need(d.height()>=bed+Dive::kClear,"a bed that never gets better counts after a while");
+        d.start(0,{0,0,1},-30,0,0,true,-31.5); bed=-20; d.lead(-30); d.await(); d.settled(); d.step(.016,R,ground); need(d.height()>=bed+Dive::kClear,"nobody stays under the true bed");
+    }
     // The wheel goes along the look through the pointer: what is there stays there, in the water and on the way down to the ground.
     for (double x:{-.7,0.,.6}) for (double y:{-.6,-.2,.1}) for (double from:{-60.,3000.}) {
         bed=-4300; d.start(0,{0,0,1},from,.7,-.4,true,bed); d.step(.016,R,ground);

@@ -56,10 +56,13 @@ CO2, 71 % ocean, and the same deer, wolf, bird, beetle and fish as the
 | `hazeAbsorbedShare` | 0..1 | measured share of the absorbed sunlight a high haze takes up, clear in the infrared (Titan 0.5, Tomasko et al. 2008): half of it goes back to space (anti-greenhouse); not derived for other planets |
 | `waterVapourPpm`, `acidClouds` | ppm, 0/1 | measured Venus-type air: water vapour of a dry air and Venus's sulfuric-acid deck in the longwave (`venus` has 30 and 1; [validation](validation.md#venuss-acid-deck)); not derived for other planets |
 | `surfaceAlbedo` | | bare-ground reflectance under the air; clouds, ice and Rayleigh still added (model intercomparisons such as THAI) |
+| `cloudCover` | 0..1 | posed share of the sky under cloud above an ocean like Earth's (Earth 0.49 by itself); a drier planet keeps less of it, one without water none |
+| `volcanismEarth` | 0..100 | posed outgassing against what the mass and the age give (1): more CO2 and less oxygen with more of it |
 | `waterOceans`, `volatilesPermille` | Earth oceans, ‰ of Earth | starting water and gas inventory (default Earth's) |
 | `atmosphere` | `derived` / `retained` | `retained` assumes the planet kept an Earth-like air and ocean (a what-if) |
 | `hycean` | `true` / `false` (default) | pose a thin hydrogen layer over a water ocean instead of a deep envelope (Madhusudhan et al. 2021): 1 bar unless `pressurePa`, Earth's CO2 unless `carbonDioxidePpm`, the rest H2, all marked `assumed`. The ocean's temperature, the life and the liquid window of the layer (`hyceanLiquidMinPa`, `hyceanLiquidMaxPa`, 0.1–100 bar scanned) come out of the model; habitats are speculative, and in hydrogen O2 burns to water. K2-18 b: [validation.md](validation.md#k2-18-b-against-jwst) |
 | `youngWaterLoss` | `true` / `false` (default) | take the water lost while the young star was brighter out of the oceans (`youngWaterLossOceans`, always reported) |
+| `inventoryNow` | `true` / `false` (default) | `waterOceans` and `volatilesPermille` are what the planet has today: nothing more is taken off for escape, a light planet with no water stays dry, and what the body cannot hold is not taken (`volatilesHeldPermille`, `waterHeldOceans` say how much it can) |
 | `photosynthesisEdgeNm` | 600..1100 | red edge of oxygenic photosynthesis, Earth 750 (chlorophyll f) |
 | `atAgeGyr` | Gyr, 0.01..20 | model the planet at this age (default `ageGyr`, the age of the measurements): the star brightens, air, water, CO2, O2 and life follow; measured surface values are dropped at other ages |
 | `timeline` | `true` or up to 24 ages | the planet at each age with its verdict and life; `true` = 0.5 .. 20 Gyr, stopping once the star is a giant |

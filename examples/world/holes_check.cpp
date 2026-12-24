@@ -46,6 +46,7 @@ int main(int argc, char** argv) {
     gw::HoleSpec s; s.crowd=argc>11 ? std::atof(argv[11]) : 0;
     if (gas=="thin") { s.gas=gw::HoleSpec::Thin; s.metre=31.3e3; s.watts=2e30; s.outer=3e4; }
     if (gas=="quasar") { s.gas=gw::HoleSpec::Thin; s.metre=6e13; s.watts=4e40; s.outer=2000; }
+    if (gas=="film") { s.gas=gw::HoleSpec::Thin; s.metre=1.477e11; s.peak=4500; s.even=.75; s.outer=20; }
     if (gas=="hot") { s.gas=gw::HoleSpec::Hot; s.metre=6.35e9; s.inner=2; s.outer=22; }
     if (const char* a=std::getenv("SPIN")) s.spin=std::atof(a);
     gw::Holes holes; if (!holes.init(*dev,std::getenv("PHONE") ? gw::Holes::Quality::phone() : gw::Holes::Quality{})) { std::fprintf(stderr,"%s\n",holes.error().c_str()); return 1; }

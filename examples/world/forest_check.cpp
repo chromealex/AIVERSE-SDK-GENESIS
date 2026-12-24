@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
     const gp::Surface& ground=*surface;
     const auto canopy=text.find("\"canopy\":{"); if (canopy==std::string::npos) { std::fprintf(stderr,"no trees grow there\n"); return 1; }
     if (!surface->wood()) { std::fprintf(stderr,"no trees grow there\n"); return 1; }
-    gw::ForestPlan plan; plan.wood=*surface->wood(); triple("leafColor",canopy,plan.leaf); triple("stemColor",canopy,plan.bark); gw::AirModel gas;
+    gw::ForestPlan plan; plan.wood=*surface->wood(); triple("leafColor",canopy,plan.leaf); triple("stemColor",canopy,plan.bark); if (text.find("\"name\":\"Earth\"")==std::string::npos) plan.green=-.3f; gw::AirModel gas;
     gas.rayleighPermille=number("rayleighPermille",1000); gas.rayleighHeightM=number("rayleighHeightM",8000); gas.miePermille=number("miePermille",1000); gas.mieHeightM=number("mieHeightM",1200); gas.ozone=true;
 
     const double lat=std::atof(argv[4]), lon=std::atof(argv[5]), alt=std::atof(argv[6]), rad=gp::kPi/180, pitch=std::atof(argv[7])*rad, heading=std::atof(argv[8])*rad, high=std::atof(argv[9])*rad, R=ground.radius();

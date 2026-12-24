@@ -33,6 +33,7 @@ struct CrustKind {
     double cracks=0;                // share of the ridges that are open cracks instead
     double grooves=0;               // lanes of parallel grooves between older ground, as on Ganymede
     double knobs=0;                 // bright peaks that stand out of the dust, as on Callisto
+    double depth=1;                 // how dark the cracks are; more under air, whose light fills the shadows
 };
 
 /// How the ice of a planet behaves. flow: 1 where glaciers creep, .22 in air too thin for meltwater; frost: 1 where the cold cracks the ground.
@@ -251,7 +252,7 @@ public:
         const CrustKind& c=kind_.crust; const F unit(1); const auto rgb=[](double r, double g, double b) { return V{F(r),F(g),F(b)}; };
         const V white=rgb(1,1,1), clear=rgb(.80,.89,.96), dark=rgb(c.dark[0],c.dark[1],c.dark[2]), ground=mix(mix(white,clear,i.bare),dark,i.dust), mean=mix(mix(white,clear,F(c.clear)),dark,F(c.dust));
         const V a{ground.x/mean.x,ground.y/mean.y,ground.z/mean.z}, s=mix(white,rgb(c.stain[0],c.stain[1],c.stain[2]),clamp(i.salt,F(-.4),unit)*F(c.salt)*(unit-F(.35)*i.bare));
-        return V{a.x*s.x,a.y*s.y,a.z*s.z}*(unit+F(.12)*clamp01(i.light)-F(.30)*clamp01(-i.light));
+        return V{a.x*s.x,a.y*s.y,a.z*s.z}*(unit+F(.12)*clamp01(i.light)-F(std::min(.30*c.depth,.75))*clamp01(-i.light));
     }
 
     /// Linear reflectance of ice or of the snow on it. tone: of the ground, about -1..1.
