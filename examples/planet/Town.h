@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <deque>
 #include <functional>
 #include <numeric>
 #include <limits>
@@ -955,7 +956,8 @@ struct Stand { float at[3]; std::int8_t ahead[4], up[4]; std::uint8_t paint[3], 
 struct Mesh {
     double centre[3]{};                     // body axes, metres
     float reach=0, low=0, high=0;           // of the points from the centre; heights over the radius
-    std::vector<Vertex> points; std::vector<std::uint32_t> index; std::vector<Stand> stands; std::vector<Lane> lanes; std::vector<Run> tracks;       // a track lies in the square where it begins
+    std::deque<Vertex> points; std::deque<std::uint32_t> index;       // in small blocks: a list in one piece takes three times its size while it grows, and the heap of a worker never shrinks
+    std::vector<Stand> stands; std::vector<Lane> lanes; std::vector<Run> tracks;       // a track lies in the square where it begins
     std::uint32_t part[19]{};               // of the index: sixteen squares (of the cell, or in detail 0 of its sixteenth), bridges, railways
 };
 
@@ -1432,8 +1434,8 @@ inline std::vector<std::uint8_t> parcel(const Cell& c, const Mesh& m, int detail
     if (detail<2) for (int q=0;q<16;++q) if (m.part[q+1]>m.part[q]) { float a[3]{1e9f,1e9f,1e9f}, b[3]{-1e9f,-1e9f,-1e9f}; for (auto i=m.part[q];i<m.part[q+1];++i) for (int k=0;k<3;++k) { const float x=m.points[m.index[i]].at[k]; a[k]=std::min(a[k],x); b[k]=std::max(b[k],x); }
         for (int k=0;k<3;++k) h.ball[q][k]=(a[k]+b[k])*.5f; h.ball[q][3]=.5f*std::sqrt((b[0]-a[0])*(b[0]-a[0])+(b[1]-a[1])*(b[1]-a[1])+(b[2]-a[2])*(b[2]-a[2])); }
     std::vector<std::uint8_t> o(sizeof h+m.points.size()*sizeof(Vertex)+m.index.size()*4+m.stands.size()*sizeof(Stand)+m.lanes.size()*sizeof(Lane)+tracks.size()); std::memcpy(o.data(),&h,sizeof h);
-    if (h.points) std::memcpy(o.data()+sizeof h,m.points.data(),m.points.size()*sizeof(Vertex));
-    if (h.index) std::memcpy(o.data()+sizeof h+m.points.size()*sizeof(Vertex),m.index.data(),m.index.size()*4);
+    const auto lay=[&](const auto& list, std::size_t at) { for (const auto& v:list) { std::memcpy(o.data()+at,&v,sizeof v); at+=sizeof v; } }; lay(m.points,sizeof h);
+    lay(m.index,sizeof h+m.points.size()*sizeof(Vertex));
     auto* end=o.data()+o.size()-tracks.size(); if (!tracks.empty()) std::memcpy(end,tracks.data(),tracks.size()); end-=m.lanes.size()*sizeof(Lane); if (h.lanes) std::memcpy(end,m.lanes.data(),m.lanes.size()*sizeof(Lane));
     if (h.stands) std::memcpy(end-m.stands.size()*sizeof(Stand),m.stands.data(),m.stands.size()*sizeof(Stand));
     return o;

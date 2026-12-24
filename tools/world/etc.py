@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Pictures for the video card of a phone: ETC2, a quarter of the memory, never unpacked on their way.
 
-    pip install etcpak pillow numpy;  python3 tools/world/etc.py [landmarks] [town] [street] [plants]
+    pip install etcpak pillow numpy;  python3 tools/world/etc.py [landmarks] [town] [street] [plants] [materials]
 
-Every NAME.webp gets a NAME.etc beside it, deflated: "ETC2", side and number of pictures (u16 each), then of every picture all levels
+Every NAME.webp (of the materials NAME_look and NAME_form together) gets a NAME.etc beside it, deflated: "ETC2", side and number of pictures (u16 each), then of every picture all levels
 from the largest to one texel, RGBA with eight bits of alpha (sixteen bytes for four by four texels). Sizes are those a phone draws.
 Run it again after a change of a picture."""
 import pathlib, struct, sys, zlib
@@ -20,14 +20,25 @@ def half(a):
     return ((a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2] + 2) // 4).astype(np.uint8)
 
 
+def level(a):
+    n = a.shape[0]
+    b = a if n >= 4 else np.tile(a, (4 // n, 4 // n, 1))
+    return etcpak.compress_etc2_rgba(np.ascontiguousarray(b).tobytes(), b.shape[1], b.shape[0])
+
+
 def packed(a):
-    """All levels of a square picture."""
+    """All levels of a square picture, or of one that has them below it (Macro.h): the one of side s in the left corner at the row 2 (side - s)."""
+    side = a.shape[1]
     out = []
+    if a.shape[0] == 2 * side:
+        while side:
+            at = 2 * (a.shape[1] - side)
+            out.append(level(a[at:at + side, :side]))
+            side //= 2
+        return b"".join(out)
     while True:
-        n = a.shape[0]
-        b = a if n >= 4 else np.tile(a, (4 // n, 4 // n, 1))
-        out.append(etcpak.compress_etc2_rgba(np.ascontiguousarray(b).tobytes(), b.shape[1], b.shape[0]))
-        if n == 1:
+        out.append(level(a))
+        if a.shape[0] == 1:
             return b"".join(out)
         a = half(a)
 
@@ -37,6 +48,8 @@ def pictures(path, kind):
     side = a.shape[1]
     if kind == "plants":
         return [a]
+    if kind == "materials":     # the look of a ground, its form in a file of its own
+        return [a, np.asarray(Image.open(path.with_name(path.name.replace("_look", "_form"))).convert("RGBA"))]
     if kind == "street":        # look over form
         return [a[:side], a[side:2 * side]]
     # look, form and what they keep in alpha, one under another
@@ -44,7 +57,7 @@ def pictures(path, kind):
 
 
 SETS = {"landmarks": ("world/landmarks", 512, "*.webp"), "town": ("world/town", 256, "*.webp"), "street": ("world/town/street", 512, "*.webp"),
-        "plants": (None, 1024, "*.webp")}
+        "plants": (None, 1024, "*.webp"), "materials": ("world/materials", 1024, "*_look.webp")}
 
 
 def files(kind):
@@ -63,9 +76,10 @@ def make(job):
         while a.shape[0] > side:
             a = half(a)
         out.append(a)
-    data = struct.pack("<4sHH", b"ETC2", out[0].shape[0], len(out)) + b"".join(map(packed, out))
-    path.with_suffix(".etc").write_bytes(zlib.compress(data, 9))
-    return path.with_suffix(".etc").stat().st_size
+    data = struct.pack("<4sHH", b"ETC2", out[0].shape[1], len(out)) + b"".join(map(packed, out))
+    to = path.with_name(path.stem.removesuffix("_look") + ".etc")
+    to.write_bytes(zlib.compress(data, 9))
+    return to.stat().st_size
 
 
 if __name__ == "__main__":
