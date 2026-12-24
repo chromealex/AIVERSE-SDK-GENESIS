@@ -209,11 +209,11 @@ int main(int argc,char** argv) {
         pictures();
         std::string log;
         // Light and warm, heavy, cold with a red star, and the Earth asked for by name.
-        for (const std::string request:{std::string(R"({"preset":"earth","gravityMilliG":700,"temperatureC":24,"pressurePa":200000)"),
+        for (const std::string request:{std::string(R"({"preset":"earth","gravityMilliG":700,"temperatureC":24,"pressurePa":120000)"),
                                         std::string(R"({"preset":"earth","gravityMilliG":1900,"temperatureC":21)"),
                                         std::string(R"({"preset":"redStar")"),std::string(R"({"planet":"kepler-452b")")}) {
             const auto reply=call("world",request+",\"schema\":"+std::to_string(kit::kSchema)+"}");
-            CHECK(reply.ok);
+            if (!reply.ok) throw std::runtime_error("world: "+reply.error);
             kit::Planet p;
             std::string why;
             if (!kit::read(reply.data,p,&why)) throw std::runtime_error(why);
@@ -252,6 +252,22 @@ int main(int argc,char** argv) {
             for (const auto& a:again.animals) { other|=!about.count(a.description); CHECK(a.plan.niche!=Niche::swimmer); }
             CHECK(other);
 
+            // Plants: more kinds, each a whole .glb that stands on the ground; the water keeps its own.
+            CHECK(kit::flourish(p));
+            int trees=0, made=0;
+            long long cover=0;
+            for (const auto& x:p.plants) {
+                if (!x.made) continue;
+                ++made; trees+=x.layer=="canopy"; cover+=x.layer=="canopy" ? x.coverPermille : 0;
+                const auto b=kit::bakePlant(x,7);
+                const Glb taken(b.glb);
+                const auto& doc=taken.doc;
+                CHECK(b.faces>50 && b.faces<=genesis::flora::kMost[0] && doc["meshes"].arr.size()>=2 && !doc.find("skins"));
+                CHECK(kit::bakePlant(x,7).glb==b.glb);
+                log+=request+" "+std::to_string(x.made->number)+" "+x.layer+" "+x.description+"\n";
+            }
+            CHECK(made>=6 && trees>=2 && cover<=1010);
+
             // They live together: every kind has its herds, hunters among them.
             const auto species=kit::species(p);
             long long sum=0;
@@ -288,11 +304,21 @@ int main(int argc,char** argv) {
         const auto body=json::parseOr(one.data);
         CHECK(body["body"]["glb"].str().rfind("Z2xURg",0)==0 && body["body"]["clips"].arr.size()>=5);
         CHECK(!call("wildlife",R"({"body":99})").ok && !call("wildlife",R"({"texture":7})").ok && !call("wildlife",R"({"sees":1})").ok);
+        const auto plants=call("wildflora",R"({"preset":"earth","gravityMilliG":700,"temperatureC":24})");
+        CHECK(plants.ok && json::parseOr(plants.data)["kinds"].arr.size()>=8);
+        const auto tree=call("wildflora",R"({"preset":"earth","gravityMilliG":700,"temperatureC":24,"texture":256,"body":)"+
+                             std::to_string(json::parseOr(plants.data)["kinds"].arr[0]["number"].i64())+"}");
+        CHECK(tree.ok && json::parseOr(tree.data)["body"]["glb"].str().rfind("Z2xURg",0)==0);
+        CHECK(!call("wildflora",R"({"body":99})").ok && !call("wildflora",R"({"variant":9})").ok && !call("wildflora",R"({"sea":1})").ok);
         // Where nothing can live nobody does, and the planet keeps what it had.
         kit::Planet dead;
         dead.env.temperature_C=300;
         dead.animals.resize(2);
         CHECK(!kit::populate(dead) && dead.animals.size()==2);
+        for (const char* request:{R"({"oxygenPermille":0})",R"({"temperatureC":80})",R"({"temperatureC":-80})"}) {
+            const auto none=call("wildlife",request);
+            CHECK(none.ok && json::parseOr(none.data)["kinds"].arr.empty());
+        }
         genesis::bodyplan::Environment earth;
         CHECK(kit::isEarth(earth));
         if (argc>1) std::ofstream(argv[1],std::ios::binary)<<log;

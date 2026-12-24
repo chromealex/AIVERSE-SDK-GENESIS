@@ -68,7 +68,7 @@ int main(int argc, char** argv) try {
     auto list = call(invoke, "", "{}");
     CHECK(list.error == 0);
     auto ops = parsed(list.text);
-    CHECK(ops.isArray() && ops.arr.size() == 9);
+    CHECK(ops.isArray() && ops.arr.size() == 11);
     std::set<std::string> names;
     for (const auto& op : ops.arr) {
         const auto name = op["name"].str();
@@ -81,7 +81,7 @@ int main(int argc, char** argv) try {
     CHECK(names.count("genesis_world") && names.count("genesis_world_options"));
     CHECK(names.count("genesis_form_mesh") && names.count("genesis_populate"));
     CHECK(names.count("genesis_catalog") && names.count("genesis_share") && names.count("genesis_describe"));
-    CHECK(names.count("genesis_exoplanet") && names.count("genesis_atlas") && names.count("genesis_wildlife"));
+    CHECK(names.count("genesis_exoplanet") && names.count("genesis_atlas") && names.count("genesis_wildlife") && names.count("genesis_wildflora"));
     for (const auto& op : ops.arr)
         if (op["name"].str() == "genesis_world") {
             const auto& p = op["schema"]["properties"];
@@ -301,8 +301,8 @@ int main(int argc, char** argv) try {
     // Generated animals: the list, a draft of one, its .glb in the project.
     auto wild = parsed(call(invoke, "genesis_wildlife", R"({"preset":"superEarth","seed":7,"wait":120000})").text);
     CHECK(wild["status"].str() == "ready" && wild["reply"]["kinds"].arr.size() >= 8);
-    const auto first = plugins::json::dump(wild["reply"]["kinds"].arr[0]["number"]);
-    const auto one = R"({"preset":"superEarth","seed":7,"wait":120000,"number":)" + first;
+    const auto wildNumber = plugins::json::dump(wild["reply"]["kinds"].arr[0]["number"]);
+    const auto one = R"({"preset":"superEarth","seed":7,"wait":120000,"number":)" + wildNumber;
     auto wildDraft = parsed(call(invoke, "genesis_wildlife", (one + "}").c_str()).text)["reply"]["mesh"];
     CHECK(wildDraft["triangles"].i64() > 100 && wildDraft["faces"].arr.size() == std::size_t(wildDraft["triangles"].i64()) * 3);
     CHECK(wildDraft["faceParts"].arr.size() == std::size_t(wildDraft["triangles"].i64()) && !wildDraft["parts"].arr.empty());
@@ -316,6 +316,12 @@ int main(int argc, char** argv) try {
         CHECK(std::filesystem::file_size(file) > 100000);
         std::filesystem::remove(file);
     }
+    auto green = parsed(call(invoke, "genesis_wildflora", R"({"preset":"superEarth","seed":7,"wait":120000})").text);
+    CHECK(green["status"].str() == "ready" && green["reply"]["kinds"].arr.size() >= 6);
+    const auto tree = R"({"preset":"superEarth","seed":7,"wait":120000,"number":)" + plugins::json::dump(green["reply"]["kinds"].arr[0]["number"]);
+    CHECK(parsed(call(invoke, "genesis_wildflora", (tree + "}").c_str()).text)["reply"]["mesh"]["triangles"].i64() > 100);
+    auto savedTree = parsed(call(invoke, "genesis_wildflora", (tree + R"(,"texture":256,"save":true})").c_str(), kept.string().c_str()).text);
+    CHECK(savedTree["status"].str() == "ready" && std::filesystem::file_size(kept / savedTree["reply"]["saved"].str()) > 50000);
     std::filesystem::remove_all(kept);
     CHECK(call(invoke, "genesis_wildlife", (one + R"(,"save":true})").c_str()).error != 0);   // no project
     CHECK(call(invoke, "genesis_wildlife", R"({"save":true})", proj.c_str()).error != 0);

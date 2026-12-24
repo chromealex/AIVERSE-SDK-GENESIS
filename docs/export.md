@@ -10,7 +10,7 @@ cmake --build "$BUILD_ROOT/genesis" --target genesis_export
 genesis_export asset morphospace/references/quadruped.json out/quadruped.glb
 # весь мир: все линии травоядных, хищник, летун, ползун, пловец и все ярусы растений
 genesis_export world earth out/earth            # пресет или путь к JSON-запросу `world`
-# животные генератора, до тридцати видов: --list только список, --only 3 один вид, --seed N другой набор
+# животные и растения генератора: --list только список, --only 3 или --only p3 один вид, --seed N другой набор
 genesis_export wild superEarth out/wild
 ```
 
@@ -31,7 +31,8 @@ out/earth/vectors/*.json        векторы morphospace/1 (повторить
 4 ядрах в облаке (летун и пловец ушли на трубки по бюджету 60 с).
 
 `wild` пишет [животных генератора](wildlife.md): `out/wild/<номер>_<ниша>.glb` и `wild.json` с
-описанием, размером стада, движениями и скоростями шага. Таблица ниже описывает `asset` и `world`;
+описанием, размером стада, движениями и скоростями шага; растения лежат рядом как
+`p<номер>_<ярус>.glb` (`--no-plants` их пропускает). Таблица ниже описывает `asset` и `world`;
 устройство файлов `wild` описано на странице генератора.
 
 ## Что в файле

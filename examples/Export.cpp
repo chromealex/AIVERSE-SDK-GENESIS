@@ -3,7 +3,7 @@
 //
 //   genesis_export asset <vector.json> <out.glb> [--name N] [--seed N] [--gravity G] [--mechanics F] [--blend] [--tubes] [--static] [--usdz] [--usda]
 //   genesis_export world <request.json|preset> <out-dir> [--seed S] [--budget SEC] [--usdz] [--creatures-only] [--plants-only]
-//   genesis_export wild <request.json|preset> <out-dir> [--seed N] [--texture 512] [--only NUMBER] [--people] [--no-sea] [--list]
+//   genesis_export wild <request.json|preset> <out-dir> [--seed N] [--texture 512] [--only NUMBER|pNUMBER] [--people] [--no-sea] [--no-plants] [--list]
 //
 // `asset` meshes one morphospace/1 vector (animal or plant) and writes out.glb plus out.glb.json
 // (gait speed, clips, bones, faces). Animals get the SDF mesher (src/Bake.h, with its
@@ -18,8 +18,9 @@
 // asset, which is then retried with tubes). It writes
 // <out-dir>/creatures/*.glb, <out-dir>/plants/*.glb and <out-dir>/world.json, the manifest.
 //
-// `wild` writes the generated animals of the planet (src/Wildlife.h, those games get from kit::populate):
-// <out-dir>/<number>_<niche>.glb with pictures, skin, clips and coarser copies, and <out-dir>/wild.json.
+// `wild` writes the generated animals and plants of the planet (src/Wildlife.h, src/WildFlora.h, those games get from
+// kit::populate and kit::flourish): <out-dir>/<number>_<niche>.glb with pictures, skin, clips and coarser copies,
+// <out-dir>/p<number>_<layer>.glb, and <out-dir>/wild.json.
 #include "Bake.h"
 #include "Kit.h"
 #include "Lineage.h"
@@ -307,15 +308,17 @@ int wild(int argc, char** argv) {
     const fs::path dir = argv[3];
     kit::Population people;
     people.waterM = 1e6f;
-    int texture = 512, only = 0;
-    bool list = false;
+    int texture = 512;
+    std::string only;
+    bool list = false, plants = true;
     for (int i = 4; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--seed" && i + 1 < argc) people.seed = std::stoull(argv[++i]);
         else if (a == "--texture" && i + 1 < argc) texture = std::stoi(argv[++i]);
-        else if (a == "--only" && i + 1 < argc) only = std::stoi(argv[++i]);
+        else if (a == "--only" && i + 1 < argc) only = argv[++i];
         else if (a == "--people") people.people = true;
         else if (a == "--no-sea") people.waterM = 0;
+        else if (a == "--no-plants") plants = false;
         else if (a == "--list") list = true;
         else throw std::runtime_error("unknown option " + a);
     }
@@ -328,7 +331,7 @@ int wild(int argc, char** argv) {
     manifest << "{\"version\":\"genesis-export-wild/1\",\"planet\":" << quote(planet.name) << ",\"seed\":" << people.seed << ",\"animals\":[";
     int count = 0;
     for (const auto& k : kit::kinds(planet, people)) {
-        if (only && k.number != only) continue;
+        if (!only.empty() && std::to_string(k.number) != only) continue;
         const std::string name = std::to_string(k.number) + "_" + bodyplan::name(k.plan.niche);
         std::cerr << "genesis_export: " << name << ": " << k.description << "\n";
         manifest << (count++ ? "," : "") << "{\"number\":" << k.number << ",\"niche\":\"" << bodyplan::name(k.plan.niche) << "\",\"description\":"
@@ -346,7 +349,24 @@ int wild(int argc, char** argv) {
         }
         manifest << "}";
     }
-    if (!count) throw std::runtime_error(only ? "no kind with this number; see --list" : "no animals live on this planet");
+    manifest << "],\"plants\":[";
+    int grown = 0;
+    if (plants) for (const auto& k : kit::plantKinds(planet, {.seed = people.seed})) {
+        const std::string number = "p" + std::to_string(k.number), name = number + "_" + k.layer;
+        if (!only.empty() && number != only) continue;
+        std::cerr << "genesis_export: " << name << ": " << k.description << "\n";
+        manifest << (grown++ ? "," : "") << "{\"number\":" << k.number << ",\"layer\":" << quote(k.layer) << ",\"description\":" << quote(k.description)
+                 << ",\"share\":" << k.share;
+        if (!list) {
+            const auto b = aiverse::genesis::wildflora::body(k, texture);
+            fs::create_directories(dir);
+            put(dir / (name + ".glb"), b.glb);
+            manifest << ",\"file\":" << quote(name + ".glb") << ",\"faces\":" << b.faces << ",\"height\":" << b.tall << ",\"width\":" << b.wide;
+        }
+        manifest << "}";
+    }
+    count += grown;
+    if (!count) throw std::runtime_error(!only.empty() ? "no kind with this number; see --list" : "nothing lives on this planet");
     manifest << "]}\n";
     fs::create_directories(dir);
     put(dir / "wild.json", manifest.str());
@@ -363,7 +383,7 @@ int main(int argc, char** argv) try {
     if (cmd == "wild") return wild(argc, argv);
     std::cerr << "usage: genesis_export asset <vector.json> <out.glb> [--name N] [--seed N] [--gravity G] [--blend] [--tubes] [--static] [--usdz] [--usda]\n"
                  "       genesis_export world <request.json|preset> <out-dir> [--seed S] [--budget SEC] [--usdz] [--creatures-only] [--plants-only]\n"
-                 "       genesis_export wild <request.json|preset> <out-dir> [--seed N] [--texture 512] [--only NUMBER] [--people] [--no-sea] [--list]\n";
+                 "       genesis_export wild <request.json|preset> <out-dir> [--seed N] [--texture 512] [--only NUMBER|pNUMBER] [--people] [--no-sea] [--no-plants] [--list]\n";
     return 2;
 } catch (const std::exception& e) {
     std::cerr << "genesis_export: " << e.what() << "\n";

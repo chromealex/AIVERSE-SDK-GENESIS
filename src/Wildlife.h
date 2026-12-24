@@ -198,11 +198,19 @@ inline bodyplan::Plan plan(const waters::Dweller& k,double kg) {
 }
 } // namespace detail
 
+// Whether large active animals can live there at all: the same limits as in the model of real planets
+// (limits::largeAnimalO2Pa, animalCo2Pa and animalK in Exoplanet.h).
+inline bool breathable(const bodyplan::Environment& e) {
+    const double air=double(e.pressure_Pa);
+    return air*double(e.oxygen_permille)/1000>=2100 && air*double(e.carbon_ppm)/1e6<=5070 && e.temperature_C<=50;
+}
+
 // Everyone who lives on the planet, animals of herds first. Empty where the model lets no animal live.
 inline std::vector<Kind> kinds(bestiary::Input in,const Options& o={}) {
     if (o.seed) in.seed=o.seed;
     in.folk=o.people; in.homes=in.small=false;
     std::vector<Kind> out;
+    if (!breathable(in.planet.env)) return out;
     int number=0;
     for (auto& s:bestiary::make(in,o.most)) {
         ++number;

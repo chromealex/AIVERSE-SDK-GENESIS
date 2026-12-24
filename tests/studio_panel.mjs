@@ -9,7 +9,7 @@
 // gravity slider to 2.5 g turns the grazer into a six-legged animal and lists the change;
 // the grazer's draft mesh arrives from the background worker and draws on the canvas;
 // returning to an earlier slider value is answered from the cache; "Populate map" writes
-// genesis/world.population.json into the project; the generated animals list, draw a draft
+// genesis/world.population.json into the project; the generated animals and plants list, draw a draft
 // and save a GLB; the history strip draws, rewinding shows
 // early plans, pin and move report their results; a catalog planet opens, a world is saved
 // into genesis/worlds/ and its code reopens it; a description gives a keyword draft and
@@ -127,7 +127,8 @@ try {
   // again, a request the module has seen, answered from the world cache.
   await page.locator('input[data-key="gravityMilliG"]').fill('1000');
   await page.waitForFunction(() => /^4 ноги/.test(document.querySelector('.genesis-card[data-niche="grazer"] .genesis-card-facts').innerText), null, { timeout: 15000 });
-  await page.waitForSelector('.genesis-mesh-label[data-status="ready"]', { timeout: 5000 });
+  // Until the new plan arrives the label still tells of the heavy one's mesh.
+  await page.waitForFunction(() => /из кэша/.test(document.querySelector('.genesis-mesh-label').innerText), null, { timeout: 5000 }).catch(() => {});
   const cachedMesh = await page.locator('.genesis-mesh-label').innerText();
   if (!/из кэша/.test(cachedMesh)) fail('returning to Earth should reuse the cached mesh: ' + cachedMesh);
   await page.locator('input[data-key="gravityMilliG"]').fill('2500');
@@ -193,20 +194,23 @@ try {
   await page.waitForFunction(() => document.querySelector('input[data-key="seed"]').value === '7', null, { timeout: 15000 });
   await page.locator('select[data-key="preset"]').selectOption('superEarth');
   await page.waitForFunction(() => document.querySelector('.genesis-badge')?.dataset.status === 'living', null, { timeout: 15000 });
-  // Generated animals: the list comes from the worker, a picked one draws and is saved with its body.
-  await page.locator('[data-action="wild"]').click();
-  await page.waitForSelector('.genesis-card[data-kind]', { timeout: 60000 });
-  const kinds = await count('.genesis-card[data-kind]');
-  if (kinds < 8) fail('expected a dozen generated animals, got ' + kinds);
-  await page.locator('.genesis-card[data-kind]').first().click();
-  await page.waitForSelector('.genesis-wild .genesis-mesh-label[data-status="ready"]', { timeout: 60000 });
-  await page.waitForTimeout(300);
-  await page.locator('[data-action="wild-save"]').click();
-  await page.waitForSelector('.genesis-wild [data-saved]', { timeout: 60000 });
-  const glb = path.join(project, await page.locator('.genesis-wild [data-saved]').getAttribute('data-saved'));
-  if (fs.readFileSync(glb).subarray(0, 4).toString() !== 'glTF') fail('saved animal is not a GLB');
-  await page.locator('.genesis-wild').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: path.join(outDir, 'panel-wild.png') });
+  // Generated animals and plants: the list comes from the worker, a picked one draws and is saved with its body.
+  for (const [what, action, least] of [['animals', 'wild', 8], ['plants', 'greens', 6]]) {
+    const at = `[data-wild="${what}"] `;
+    await page.locator(`[data-action="${action}"]`).click();
+    await page.waitForSelector(at + '.genesis-card[data-kind]', { timeout: 60000 });
+    const kinds = await count(at + '.genesis-card[data-kind]');
+    if (kinds < least) fail(`expected more generated ${what}, got ` + kinds);
+    await page.locator(at + '.genesis-card[data-kind]').first().click();
+    await page.waitForSelector(at + '.genesis-mesh-label[data-status="ready"]', { timeout: 60000 });
+    await page.waitForTimeout(300);
+    await page.locator(at + '[data-action="wild-save"]').click();
+    await page.waitForSelector(at + '[data-saved]', { timeout: 60000 });
+    const glb = path.join(project, await page.locator(at + '[data-saved]').getAttribute('data-saved'));
+    if (fs.readFileSync(glb).subarray(0, 4).toString() !== 'glTF') fail('saved body is not a GLB');
+    await page.locator(at).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: path.join(outDir, `panel-wild-${what}.png`) });
+  }
   await page.locator('[data-action="populate"]').click();
   await page.waitForSelector('.genesis-population', { timeout: 15000 });
   const saved = path.join(project, 'genesis', 'world.population.json');

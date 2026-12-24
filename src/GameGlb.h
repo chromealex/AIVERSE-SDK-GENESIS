@@ -76,8 +76,10 @@ inline std::string write(const Asset& a) {
         std::string prims;
         for (const auto& p:a.levels[l].parts) {
             if (p.index.empty()) continue;
-            std::string at="\"POSITION\":"+std::to_string(floats(p.positions,3,"VEC3",34962,true))+",\"NORMAL\":"+std::to_string(floats(p.normals,3,"VEC3",34962))+
-                           ",\"TEXCOORD_0\":"+std::to_string(floats(p.uvs,2,"VEC2",34962));
+            // One after another: in one expression every compiler would lay them out in an order of its own.
+            std::string at="\"POSITION\":"+std::to_string(floats(p.positions,3,"VEC3",34962,true));
+            at+=",\"NORMAL\":"+std::to_string(floats(p.normals,3,"VEC3",34962));
+            at+=",\"TEXCOORD_0\":"+std::to_string(floats(p.uvs,2,"VEC2",34962));
             if (skinned) {
                 at+=",\"JOINTS_0\":"+std::to_string(accessor(view(p.joints.data(),p.joints.size(),34962),5121,p.joints.size()/4,"VEC4"));
                 at+=",\"WEIGHTS_0\":"+std::to_string(floats(p.weights,4,"VEC4",34962));

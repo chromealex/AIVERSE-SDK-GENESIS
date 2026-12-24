@@ -27,8 +27,9 @@ export AIVERSE_ROOT="$PWD/aiverse"
 ```
 
 On every planet but the Earth the animals are the [generated ones](../../docs/wildlife.md) (`kit::populate`): herds,
-giants, hunters, flyers and swimmers grown from the planet's numbers, other ones for every seed.
-`PLANET_GAME_PLANS=1` brings back one animal a niche from the `world` reply.
+giants, hunters, flyers and swimmers grown from the planet's numbers, and a wood of its own trees, shrubs and herbs
+(`kit::flourish`), other ones for every seed. `PLANET_GAME_PLANS=1` brings back one animal a niche and one plant a layer
+from the `world` reply.
 
 The first build compiles the engine runtime (about 7 minutes on 4 cores); after that a change in
 `Game.cpp` takes about a minute. Each copy of the template has its own build folder.

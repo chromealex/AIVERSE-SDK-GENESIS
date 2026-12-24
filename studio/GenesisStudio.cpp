@@ -427,6 +427,21 @@ std::string opList() {
                 "background worker: {status:pending}, then {status:ready, reply}."))
             .set("schema", std::move(wildlifeSchema));
     list.push(std::move(wildlife));
+
+    auto plants = Value::object(), plantsSchema = Value::object(), plantsProps = Value::object();
+    plantsProps.set("number", integer(1, 999, "One kind of the list (kinds[].number): its draft mesh, or its .glb with save"));
+    plantsProps.set("texture", integer(128, 2048, "Side of the saved picture of leaves; default 512"));
+    plantsProps.set("variant", integer(0, 7, "Another plant of the same kind"));
+    plantsProps.set("save", boolean("Write the .glb of `number` to genesis/plants in the open project"));
+    plantsProps.set("wait", integer(0, 120000, "Block up to this many ms; default 0"));
+    plantsSchema.set("type", Value::string("object")).set("properties", std::move(plantsProps));
+    plants.set("name", Value::string("genesis_wildflora"))
+          .set("description", Value::string(
+              "GENESIS: the generated plants of a planet from its numbers: trees, shrubs, herbs and plants of the shore, up to sixteen kinds. "
+              "Used like genesis_wildlife: the planet keys of genesis_world and a seed list the kinds, `number` adds one draft 3D mesh, "
+              "`save` writes its painted .glb into the project. Runs on a background worker: {status:pending}, then {status:ready, reply}."))
+          .set("schema", std::move(plantsSchema));
+    list.push(std::move(plants));
     return plugins::json::dump(list);
 }
 
@@ -1057,8 +1072,9 @@ std::string fromBase64(const std::string& text) {
     return out;
 }
 
-// Generated animals (method `wildlife`): the list, a draft of one, or its .glb into the project. A body takes up to a second: on the worker.
-void wildlifeOp(const char* projectDir, const char* paramsJson, void* ctx, Reply reply) {
+// Generated animals and plants (methods `wildlife`, `wildflora`): the list, a draft of one, or its .glb into the project.
+// A body takes up to a second: on the worker.
+void wildOp(const char* method, const char* projectDir, const char* paramsJson, void* ctx, Reply reply) {
     Value params;
     std::string error;
     if (!plugins::json::parse(paramsJson && *paramsJson ? paramsJson : "{}", params, &error) || !params.isObject())
@@ -1081,45 +1097,49 @@ void wildlifeOp(const char* projectDir, const char* paramsJson, void* ctx, Reply
     const auto keys = takeStudioKeys(params);
     const bool one = params.find("body") != nullptr;
     const std::string project = projectDir ? projectDir : "";
-    if (save && !one) return reply(ctx, 1, "Expected number: which animal to save");
-    if (save && project.empty()) return reply(ctx, 1, "Open a project to save an animal");
+    if (save && !one) return reply(ctx, 1, "Expected number: which kind to save");
+    if (save && project.empty()) return reply(ctx, 1, "Open a project to save a kind");
     if (one && !save) params.set("draft", Value::number(1));
     const std::string args = plugins::json::dump(params);
-    auto build = [args, save, project] {
+    const std::string name = method;
+    auto build = [args, save, project, name] {
         plugins::Result r;
         {
             std::lock_guard<std::mutex> lock(calls);
-            r = callRuntime(args, "wildlife");
+            r = callRuntime(args, name.c_str());
         }
-        if (!r.ok) throw std::runtime_error(r.error.empty() ? "GENESIS wildlife failed" : r.error);
+        if (!r.ok) throw std::runtime_error(r.error.empty() ? "GENESIS " + name + " failed" : r.error);
         if (!save) return r.data;
         Value data;
-        if (!plugins::json::parse(r.data, data)) throw std::runtime_error("GENESIS wildlife returned invalid JSON");
+        if (!plugins::json::parse(r.data, data)) throw std::runtime_error("GENESIS " + name + " returned invalid JSON");
         const auto& body = data["body"];
         const auto number = body["number"].i64();
-        std::string niche = "animal";
-        for (const auto& k : data["kinds"].arr) if (k["number"].i64() == number) niche = k["niche"].str();
+        const bool plants = name == "wildflora";
+        const std::string folder = plants ? "plants" : "animals";
+        std::string place;
+        for (const auto& k : data["kinds"].arr) if (k["number"].i64() == number) place = k[plants ? "layer" : "niche"].str();
         namespace fs = std::filesystem;
-        const std::string file = "genesis/animals/" + data["preset"].str() + "-" + data["seed"].s + "-" + std::to_string(number) + "-" + niche + ".glb";
+        const std::string file = "genesis/" + folder + "/" + data["preset"].str() + "-" + data["seed"].s + "-" + std::to_string(number) + "-" + place + ".glb";
         std::error_code ec;
-        fs::create_directories(fs::path(project) / "genesis" / "animals", ec);
+        fs::create_directories(fs::path(project) / "genesis" / folder, ec);
         std::ofstream f(fs::path(project) / file, std::ios::binary);
         const auto bytes = fromBase64(body["glb"].str());
         if (!f || !f.write(bytes.data(), std::streamsize(bytes.size()))) throw std::runtime_error("Cannot write " + file);
         auto out = Value::object();
-        out.set("saved", Value::string(file)).set("clips", body["clips"]).set("faces", body["faces"]);
+        out.set("saved", Value::string(file)).set("faces", body["faces"]);
+        if (!plants) out.set("clips", body["clips"]);
         return plugins::json::dump(out);
     };
     // A saved file may have been deleted since: saving is never answered from the cache.
     static std::atomic<unsigned> saves{0};
     static std::map<std::string, unsigned> running;
     static std::mutex guard;
-    std::string key = "wildlife " + args;
+    std::string key = name + " " + args;
     if (save) {
         std::lock_guard<std::mutex> lock(guard);
-        auto [it, fresh] = running.try_emplace(project + args, 0u);
+        auto [it, fresh] = running.try_emplace(name + project + args, 0u);
         if (fresh) it->second = ++saves;
-        key = "wildlife save " + std::to_string(it->second) + " " + args;
+        key = name + " save " + std::to_string(it->second) + " " + args;
         const std::string out = jobs().request(key, build, int(keys.wait));
         if (plugins::json::parseOr(out)["status"].str() != "pending") running.erase(it);
         return reply(ctx, 0, out.c_str());
@@ -1148,7 +1168,8 @@ GENESIS_STUDIO_EXPORT void aiverseStudioPluginV1(const char* op, const char* pro
         if (name == "genesis_catalog") return catalogOp(projectDir, paramsJson, ctx, reply);
         if (name == "genesis_exoplanet") return exoplanetOp(projectDir, paramsJson, ctx, reply);
         if (name == "genesis_atlas") return atlasOp(paramsJson, ctx, reply);
-        if (name == "genesis_wildlife") return wildlifeOp(projectDir, paramsJson, ctx, reply);
+        if (name == "genesis_wildlife") return wildOp("wildlife", projectDir, paramsJson, ctx, reply);
+        if (name == "genesis_wildflora") return wildOp("wildflora", projectDir, paramsJson, ctx, reply);
         reply(ctx, 1, ("Unknown GENESIS Studio operation: " + name).c_str());
     } catch (const std::exception& e) {
         reply(ctx, 1, e.what());

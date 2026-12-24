@@ -23,6 +23,7 @@
 #include "BodyPlan.h"
 #include "Coat.h"
 #include "Living.h"
+#include "WildFlora.h"
 #include "Wildlife.h"
 #include <array>
 #include <chrono>
@@ -61,6 +62,7 @@ struct Plant {
     std::string layer, description, vector;
     std::string id, mesh, legacyId;   // atlas species (stable, AtlasId.h) and mesh form (empty without an atlas)
     std::vector<int> biomes;
+    std::shared_ptr<const wildflora::Kind> made;   // a generated kind (flourish()): bakePlant grows its body
     I heightMm=0, crownMm=0, coverPermille=0;
     std::array<float,3> leafColor{.2f,.4f,.15f}, stemColor{.35f,.27f,.18f};   // linear RGB
 };
@@ -268,7 +270,7 @@ inline std::vector<wildlife::Kind> kinds(const Planet& p,const Population& o={})
 // (atlasAnimals), but these kinds are not in it and have no atlas id.
 inline bool populate(Planet& p,const Population& o={}) {
     double cover=0;
-    for (const auto& x:p.plants) if (x.layer!="aquatic") cover=std::max(cover,double(x.coverPermille)/1000);
+    for (const auto& x:p.plants) if (x.layer!="aquatic" && x.layer!="shore") cover=std::max(cover,double(x.coverPermille)/1000);
     auto all=kinds(p,o);
     if (std::none_of(all.begin(),all.end(),[](const auto& k) { return k.land.has_value(); })) return false;
     // Those at home in this warmth and cover come first, then the nearest ones: no way of life is left empty.
@@ -313,6 +315,69 @@ inline bool populate(Planet& p,const Population& o={}) {
         }
         p.animals.push_back(std::move(a));
     }
+    return true;
+}
+
+// ------------------------------------------------------------------------- generated plants
+
+struct Greenery {
+    std::uint64_t seed=0;      // another seed, other plants; 0: from the planet's numbers
+    int most=12;               // kinds; each is a body to bake and to keep in memory
+};
+
+// Every generated plant of the planet, whatever land it grows on (src/WildFlora.h).
+inline std::vector<wildflora::Kind> plantKinds(const Planet& p,const Greenery& o={}) {
+    biome::Planet place;
+    place.env=p.env;
+    place.dayHours=std::max<I>(p.env.day_hours,1);
+    creature::V leaf{.06,.1,.03};
+    for (const auto& x:p.plants) if (x.layer=="ground" || x.layer=="canopy") leaf={double(x.leafColor[0]),double(x.leafColor[1]),double(x.leafColor[2])};
+    return wildflora::kinds(place,{.seed=o.seed},{.18,.12,.08},{.3,.24,.16},leaf);
+}
+
+// Puts the generated plants that live in this climate in place of planet.plants: several kinds of trees, shrubs and
+// herbs instead of one a layer, and a layer "shore" at the edge of the water. A layer covers as much ground as before,
+// its kinds share it. Plants in the water stay, and so do blades of grass, among which the herbs stand. False, and
+// nothing changes, where nothing generated grows. Call it after populate(), which reads the plants of the reply.
+inline bool flourish(Planet& p,const Greenery& o={}) {
+    auto all=plantKinds(p,o);
+    const double warm=double(p.env.temperature_C), rain=double(p.env.rain_mm);
+    const auto away=[&](const wildflora::Kind& k) {
+        return std::max({0.,k.warmFrom-warm,warm-k.warmTo})+20*std::max({0.,(k.rainFrom-rain)/std::max(rain,100.),(rain-k.rainTo)/std::max(rain,100.)});
+    };
+    std::vector<Plant> plants;
+    static constexpr const char* layers[]{"canopy","shrub","ground","shore"};
+    static constexpr int parts[]{5,3,3,1};
+    for (int l=0;l<4;++l) {
+        const std::string layer=layers[l];
+        I cover=layer=="shore" ? 300 : 0;
+        for (const auto& x:p.plants) if (x.layer==layer) cover+=x.coverPermille;
+        if (!cover) continue;                                // the planet's numbers have no such layer
+        std::vector<std::size_t> kinds;
+        for (std::size_t i=0;i<all.size();++i) if (all[i].layer==layer) kinds.push_back(i);
+        std::stable_sort(kinds.begin(),kinds.end(),[&](auto a,auto b) { return away(all[a])<away(all[b]); });
+        std::size_t n=0;                                     // near its border a kind still grows; a wood has two trees at least
+        while (n<kinds.size() && (n<(l ? 1u : 2u) || away(all[kinds[n]])<=4) && int(n)<std::max(1,(std::clamp(o.most,1,64)*parts[l]+6)/12)) ++n;
+        for (const auto& x:p.plants)
+            if (x.layer==layer && (!n || (layer=="ground" && x.description.find("blades")!=std::string::npos))) plants.push_back(x);
+        const bool grass=n && !plants.empty() && plants.back().layer==layer;
+        double sum=0;
+        for (std::size_t i=0;i<n;++i) sum+=all[kinds[i]].share;
+        for (std::size_t i=0;i<n;++i) {
+            Plant x;
+            x.made=std::make_shared<const wildflora::Kind>(std::move(all[kinds[i]]));
+            const auto& k=*x.made;
+            x.layer=layer; x.description=k.description;
+            x.heightMm=wildlife::detail::mm(k.heightM); x.crownMm=wildlife::detail::mm(k.wideM);
+            x.coverPermille=std::max<I>(1,I(std::lround(double(cover)*k.share/std::max(sum,1e-9)*(grass ? .3 : 1.))));
+            x.leafColor={float(k.leaf.x),float(k.leaf.y),float(k.leaf.z)};
+            x.stemColor={float(k.stem.x),float(k.stem.y),float(k.stem.z)};
+            plants.push_back(std::move(x));
+        }
+    }
+    if (std::none_of(plants.begin(),plants.end(),[](const auto& x) { return bool(x.made); })) return false;
+    for (const auto& x:p.plants) if (x.layer=="aquatic") plants.push_back(x);
+    p.plants=std::move(plants);
     return true;
 }
 
@@ -387,9 +452,9 @@ inline coat::Backdrop backdrop(const Planet& p) {
         const I w=std::max<I>(x.coverPermille,1);
         for (std::size_t k=0;k<3;++k) sum[k]+=I(x.leafColor[k]*1000.f+.5f)*w;
         weight+=w;
-        if (x.layer=="canopy") d.canopyPermille=x.coverPermille;
-        if (x.layer=="shrub") d.shrubPermille=x.coverPermille;
-        if (x.layer=="ground") d.groundPermille=x.coverPermille;
+        if (x.layer=="canopy") d.canopyPermille+=x.coverPermille;   // a layer may have several kinds
+        if (x.layer=="shrub") d.shrubPermille+=x.coverPermille;
+        if (x.layer=="ground") d.groundPermille+=x.coverPermille;
     }
     d.foliage=weight ? coat::RGB{sum[0]/weight,sum[1]/weight,sum[2]/weight} : d.ground;
     if (d.snow) d.foliage=coat::mix(d.foliage,d.ground,700);
@@ -472,6 +537,14 @@ inline Body bakeAnimal(const Animal& a,const Planet& p,std::uint32_t seed=7,bool
 // a branched woody plant whose leaves leave its crown bare also gets leaf clumps (src/MorphCrown.h),
 // so a tree reads as a tree from a game camera.
 inline Body bakePlant(const Plant& plant,std::uint32_t seed=7,bool sway=true) {
+    if (plant.made) {
+        const auto start=std::chrono::steady_clock::now();
+        auto made=wildflora::body(*plant.made,512,int(seed%4));
+        Body b;
+        b.glb=std::move(made.glb); b.faces=made.faces;
+        b.ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+        return b;
+    }
     scene::bake::Options o;
     o.seed=seed;
     o.tubes=true;

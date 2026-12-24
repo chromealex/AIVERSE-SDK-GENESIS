@@ -246,6 +246,7 @@ struct App {
                 some.seed=wildSeed(p,seed);
                 some.waterM=3;
                 kit::populate(out,some);
+                kit::flourish(out,{.seed=some.seed});
                 return out;
             });
         baking=std::move(b);
@@ -270,7 +271,10 @@ struct App {
             catch (const std::exception& e) { std::fprintf(stderr,"%s: %s\n",name.c_str(),e.what()); return nullptr; }
         };
         for (std::size_t i=0;i<planet.animals.size();++i) animals.push_back(take(baking->animals[i],planet.animals[i].niche()));
-        for (std::size_t i=0;i<planet.plants.size();++i) plants.push_back(take(baking->plants[i],planet.plants[i].layer));
+        for (std::size_t i=0;i<planet.plants.size();++i) {
+            plants.push_back(take(baking->plants[i],planet.plants[i].layer));
+            if (planet.plants[i].made && plants.back()) plants.back()->centreX=plants.back()->centreZ=0;   // stands on its foot, wherever its boughs reach
+        }
         figure=take(baking->player,"player");
         if (guiOk && renderer.asyncPipelineCompiles()) { covered=1; settled=0; coverStart=std::chrono::steady_clock::now(); }
         baking.reset();
@@ -295,6 +299,7 @@ struct App {
                     planet.animals.size(),planet.plants.size());
         // A real planet's reply carries its atlas: these are the atlas tree's species (id, mesh form).
         for (const auto& a:planet.animals) if (a.made) std::printf("  %s: %s\n",a.niche(),a.description.c_str());
+        for (const auto& x:planet.plants) if (x.made) std::printf("  %s: %s\n",x.layer.c_str(),x.description.c_str());
         if (planet.atlas)
             for (const auto& a:planet.animals) if (!a.made) std::printf("  atlas %s: %s, mesh %s\n",a.id.c_str(),a.niche(),a.mesh.c_str());
         std::fflush(stdout);
@@ -309,11 +314,12 @@ struct App {
             const auto& p=planet.plants[i];
             if (p.layer=="ground") continue;
             const bool aquatic=p.layer=="aquatic";
+            const bool shore=p.layer=="shore";
             const int want=p.layer=="canopy" ? 260 : p.layer=="shrub" ? 320 : 120;
-            const int n=int(float(want)*std::clamp(float(p.coverPermille)/1000.f,.15f,1.f));
+            const int n=int(float(want)*std::clamp(float(p.coverPermille)/1000.f,p.made ? .02f : .15f,1.f));   // generated kinds share a layer
             for (int k=0,tries=0;k<n && tries<n*20;++tries) {
                 const float x=(rnd()*2-1)*kHalf, z=(rnd()*2-1)*kHalf, y=height(x,z);
-                if (aquatic ? y>kSea-.4f : y<kSea+.3f) continue;
+                if (aquatic ? y>kSea-.4f : shore ? y<kSea+.05f || y>kSea+.9f : y<kSea+.3f) continue;
                 float scale=.75f+rnd()*.5f;
                 if (aquatic) scale=std::min(scale,(kSea-y)*.95f/std::max(float(p.heightMm)*.001f,.01f));   // stays under water
                 flora.push_back({int(i),x,z,rnd()*6.28f,scale});
@@ -333,7 +339,16 @@ struct App {
         // Soil from the ground layer's leaves where it grows, sand at the shore.
         std::array<float,3> soil{.36f,.29f,.21f}, cover=soil;
         float k=0;
-        for (const auto& p:planet.plants) if (p.layer=="ground") { cover=p.leafColor; k=std::min(float(p.coverPermille)/1000.f,1.f); }
+        {
+            float all=0;
+            std::array<float,3> sum{};
+            for (const auto& p:planet.plants) if (p.layer=="ground") {
+                const float part=float(std::max<genesis::bodyplan::I>(p.coverPermille,1));
+                all+=part;
+                for (std::size_t q=0;q<3;++q) sum[q]+=p.leafColor[q]*part;
+            }
+            if (all>0) { for (std::size_t q=0;q<3;++q) cover[q]=sum[q]/all; k=std::min(all/1000.f,1.f); }
+        }
         render::MeshBuilder b;
         // One grid, 1.5 m cells where you walk, growing toward the horizon.
         std::vector<float> line;
@@ -474,7 +489,7 @@ struct App {
     // The ground layer around the camera's target: grass as blades, any other form (cushions, rosettes)
     // as its baked plants on a jittered grid.
     void meadow() {
-        constexpr float cell=.9f, reach=26, size=4;
+        constexpr float reach=26, size=4;
         for (std::size_t l=0;l<planet.plants.size();++l) {
             const auto& p=planet.plants[l];
             if (p.layer!="ground" || !plants[l]) continue;
@@ -491,10 +506,11 @@ struct App {
                 continue;
             }
             const auto& b=*plants[l];
+            const float cell=p.made ? std::clamp(float(p.crownMm)*.0016f,.9f,2.5f) : .9f;   // a generated herb is as wide as it is
             const float cover=std::clamp(float(p.coverPermille)*.001f,0.f,1.f);
             const int ci=int(std::floor(cam.target.x/cell)), cj=int(std::floor(cam.target.z/cell)), n=int(reach/cell);
             for (int j=cj-n;j<=cj+n;++j) for (int i=ci-n;i<=ci+n;++i) {
-                std::uint32_t h=std::uint32_t(i)*73856093u^std::uint32_t(j)*19349663u;
+                std::uint32_t h=std::uint32_t(i)*73856093u^std::uint32_t(j)*19349663u^(p.made ? std::uint32_t(l)*83492791u : 0u);
                 h=(h^(h>>13))*1274126177u; h^=h>>16;
                 const float a=float(h&255u)/255.f, c=float(h>>8&255u)/255.f, e=float(h>>16&255u)/255.f;
                 const float x=(float(i)+a)*cell, z=(float(j)+c)*cell, away=std::hypot(x-cam.target.x,z-cam.target.z);
