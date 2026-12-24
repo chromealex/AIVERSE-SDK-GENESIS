@@ -395,6 +395,9 @@ void main() {
         if(far>0.0)own+=far*lifeWoods(normalize(v_up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz))*aSize.x,form.z,length(fwidth(v_pos))*g_offset.w,mu); c+=own*(1.0-white); }
 #endif
     if(g_misc.z>0.3)c+=base*v_sun*0.16*dot(base,vec3(0.3,0.59,0.11))*max(dot(up,aTo.xyz),0.0);     // no sky here: a shadow is lit by the ground around it
+#ifndef SUNS
+    else c+=base*base*v_sun*(0.5-0.5*dot(n,up))*max(dot(up,aTo.xyz),0.0);       // under a sky a slope is: as much of the lit land as it sees of it. Without that a shadow on a steep wall was black
+#endif
     // and in a trough by the other wall, which faces the star: so it comes from the side away from it
     if(g_misc.z>0.3&&sky<0.99){float high=dot(up,aTo.xyz);vec3 to=normalize(up*0.7-(aTo.xyz-up*high));c+=base*v_sun*2.6*dot(base,vec3(0.3,0.59,0.11))*sky*(1.0-sky)*smoothstep(-0.03,0.25,high)*(0.12+max(dot(n,to)+0.25,0.0)*0.8)*(1.0-0.85*min(shade*max(dot(n,aTo.xyz),0.0)*1.6,1.0));}
 #if defined(NEAR)&&!defined(VOID)
@@ -543,6 +546,9 @@ void main() {
 #endif
     float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
     vec3 c=base*(v_sun*mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,high)*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,high)*open);
+#ifndef SUNS
+    if(g_misc.z<=0.3)c+=base*base*v_sun*(0.5-0.5*dot(n,up))*max(high,0.0);      // of the lit land around, as in `land`
+#endif
     if(aLife.x>0.0) { float far=lifeFar(); c+=(1.0-far)*lifeDark(high)*(1.0-min(form.w>0.504?1.0:lake*2.0,1.0))*(lifeTone(0.38+0.8*patches)*cover*trees*(0.040+0.060*patches)+lifeTone(0.70+1.1*patches)*(0.5+patches)*max(grass*0.45,trees)*(1.0-cover)*0.050);      // lifeGround() of `land`
         if(far>0.0)c+=far*lifeWoods(normalize(v_up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz))*aSize.x,trees,px,high)*(1.0-min(lake*2.0,1.0)); }
 #ifdef SUNS
