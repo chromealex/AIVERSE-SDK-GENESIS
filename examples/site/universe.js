@@ -141,6 +141,12 @@ async function prepare() {
   const q = await view.find('triceratops'); if (gone() || !q) return; mine.spot = q; view.go({ ...pose(mine, .5), fly: false }); view.sunOver(12, q.lon + 30, true);
   for (let still = 0; still < 6;) { await wait(150); if (gone()) return; still = view.state().share >= .97 ? still + 1 : 0; }
   const again = await view.find('triceratops').catch(() => null); if (gone()) return; if (again) mine.spot = again; mine.ready = true;      // the herd has walked on meanwhile
+  // And it walks on: till the film comes down the place is asked for anew, then the camera goes softly after the same animal.
+  while (!gone()) { await wait(mine.seen ? 400 : 900); if (gone()) return; const { lat, lon } = mine.goal || mine.spot, q = await view.find('triceratops', { body: mine.spot.body, lat, lon, quiet: true }).catch(() => null); if (gone()) return; if (!q) continue;
+    if (!mine.seen) mine.spot = { ...mine.spot, lat: q.lat, lon: q.lon }; else if (Math.hypot(q.lat - lat, (q.lon - lon) * Math.cos(lat * Math.PI / 180)) * 111e3 < 25) mine.goal = q; }
+}
+function after(v) {
+  const now = performance.now(), k = 1 - Math.exp(-.9 * Math.min(.1, (now - (v.then || now)) / 1000)); v.then = now; if (v.goal) v.spot = { ...v.spot, lat: v.spot.lat + (v.goal.lat - v.spot.lat) * k, lon: v.spot.lon + (v.goal.lon - v.spot.lon) * k };
 }
 /// The same way to the Saturn of today: into its clouds and among the stones of its rings. Both are asked for before, the rings first, the clouds the film comes to last.
 const HELD = 235, OVER = [18, -12], SUNS = { clouds: [12, 38], rings: [16, 177] }; async function gather() {
@@ -176,7 +182,7 @@ function descend() {
   const near = s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s), m = visit && visit.goes ? C.mist(s) : 0; if (near && !visit && !view.lean && !calm) prepare().catch(e => console.warn(e)); else if (!near && visit) part();
   // Whether it goes all the way down is settled before the clouds, once.
   if (visit && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
-  const seen = !!visit && !!visit.goes && g >= 0; if (visit) { if (seen) view.ride(pose(visit, g)); if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
+  const seen = !!visit && !!visit.goes && g >= 0; if (visit) { if (seen) { after(visit); view.ride(pose(visit, g)); } if (visit.seen !== seen) { visit.seen = seen; if (!seen) visit.goal = null; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
   const w = $('.mist'), o = String(+m.toFixed(3)); if (near) w.classList.remove('ice', 'night'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
 }
 // ---- the galaxies and stars of today: cuts between bodies of the common scene, each hidden by a dip into the dark ---------------------------------------

@@ -812,6 +812,10 @@ add_test(NAME world_ground COMMAND world_ground)
 add_executable(world_stones tests/WorldStones.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
 target_include_directories(world_stones PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_stones COMMAND world_stones)
+# Small stones stand where the pictures of the ground show them.
+add_executable(world_lying tests/WorldLying.cpp ${AIVERSE_ROOT}/engine/data/Json.cpp ${AIVERSE_ROOT}/engine/core/Fixed.cpp)
+target_include_directories(world_lying PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_lying COMMAND world_lying "${CMAKE_SOURCE_DIR}/examples/world/materials/lying.bin" "${CMAKE_SOURCE_DIR}/examples/world/materials/layers.json" "${CMAKE_SOURCE_DIR}/examples/world/Macro.h")
 # Steam, a jet and the trail of a meteor over single places (docs/volcanoes.md).
 add_executable(world_smokes tests/Smokes.cpp)
 target_include_directories(world_smokes PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
