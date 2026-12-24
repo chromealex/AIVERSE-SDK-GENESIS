@@ -353,7 +353,7 @@ async function work(m) {
   if (m.grow) {
     const name = new TextEncoder().encode(m.grow + '\0'), at = g._malloc(name.length); g.HEAPU8.set(name, at);
     const n = drafting(m, () => g._world_grow(at, bodies[m.body], m.face, m.level, m.x, m.y)), from = g._world_grown(), bytes = g.HEAPU8.slice(from, from + n); g._free(at);
-    postMessage({ ...m, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
+    postMessage({ ...m, whole, bytes: bytes.buffer, heap: g.HEAPU8.length }, [bytes.buffer]); return;
   }
   // Beside tiles with measured heights one from the map alone stands metres higher or lower: a mosaic of land and water. The coarser one stays instead.
   if (!whole && m.hold) { postMessage({ ...m, later: true, heap: g.HEAPU8.length }); return; }
