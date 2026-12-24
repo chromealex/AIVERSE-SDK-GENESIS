@@ -735,6 +735,10 @@ target_compile_options(world_tread PRIVATE $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:-ffu
 target_link_options(world_tread PRIVATE $<$<PLATFORM_ID:Linux>:-Wl,--gc-sections> $<$<PLATFORM_ID:Darwin>:-Wl,-dead_strip>)      # the baking of clips for a video card is not used here
 add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/world/fauna.json" "${CMAKE_SOURCE_DIR}/examples/world/animals"
          "${CMAKE_SOURCE_DIR}/examples/world/bygone.json" "${CMAKE_SOURCE_DIR}/examples/world/bygone")
+# Their tails rest, and swing now and then.
+add_executable(world_tail examples/world/tail_check.cpp)
+target_include_directories(world_tail PRIVATE "${CMAKE_SOURCE_DIR}")
+add_test(NAME world_tail COMMAND world_tail)
 # The same for the bodies made from the numbers of invented planets: world_made writes them, world_tread walks them.
 if(TARGET world_made)
     add_test(NAME world_made_bodies COMMAND world_made "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json" --bodies "${CMAKE_BINARY_DIR}/made-bodies")
@@ -808,6 +812,7 @@ if(GENESIS_NODE)   # the arc of the site and the scene name the same moons and c
     add_test(NAME bygone COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/bygone.js" "${CMAKE_BINARY_DIR}/bygone-67.json")
     add_test(NAME world_fauna_past COMMAND world_fauna "${CMAKE_BINARY_DIR}/bygone-67.json" earth)
     set_tests_properties(world_fauna_past PROPERTIES DEPENDS bygone)
+    add_test(NAME site_ancient COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/ancient.js")
     add_test(NAME site_article COMMAND "${GENESIS_NODE}" "${CMAKE_SOURCE_DIR}/tests/site_article.js")   # stories, places of the camera, words
 endif()
 add_test(NAME solar_bodies COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/solar_bodies.py")
