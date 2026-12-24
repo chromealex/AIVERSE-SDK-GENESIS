@@ -35,7 +35,9 @@ const CHAPTERS = [
   [C.at(C.SUN + 18.2), 'drawn', () => [T('Рождаются спутники Юпитера'), T('Вокруг планеты крутится свой диск из газа и пыли. Комки в нём сталкиваются и растут, а где прошёл спутник, остаётся пустая дорожка.')]],
   [C.at(C.SUN + 26.8), 'drawn', () => [T('Рождается Сатурн'), T('Тоже газовый гигант. Когда появились его кольца, точно не известно.')]],
   [C.at(C.SUN + 32.6), 'drawn', () => [T('Рождается Титан'), T('Спутники Сатурна собрались в таком же диске. Самый большой из них, Титан, окутан плотной атмосферой.')]],
-  [C.at(C.RING + 3.2), 'model', () => [T('Среди камней в кольцах'), T('Кольца Сатурна почти целиком изо льда. Это глыбы от сантиметров до десяти метров, и каждая летит по своей орбите. Такими они видны сегодня.')]],
+  [C.at(C.RING + 3.2), 'model', () => [T('В облаках Сатурна'), T('Верхние облака здесь из кристаллов замёрзшего аммиака. У экватора ветер несёт их со скоростью до 1800 км/ч. Такими они видны сегодня.')]],
+  [C.at(C.RING + C.ROUT + .3), 'model', () => [T('Кольца Сатурна'), T('Они шире двадцати Земель, а толщиной всего около десяти метров.')]],
+  [C.at(C.RING + C.ROUT + 9.6), 'model', () => [T('Среди камней в кольцах'), T('Кольца Сатурна почти целиком изо льда. Это глыбы от сантиметров до десяти метров, и каждая летит по своей орбите. Такими они видны сегодня.')]],
   [C.at(C.RING + C.RLONG - .3), 'drawn', () => [T('Рождается Уран'), T('Дальше от Солнца холодно, поэтому в нём много льдов. Газа ему досталось мало.')]],
   [C.at(C.SUN + C.put(43.9)), 'drawn', () => [T('Рождается Нептун'), T('Последний из гигантов. Возможно, он родился ближе к Солнцу и отошёл позже.')]],
   [C.at(C.SUN + C.put(49.6)), 'drawn', () => [T('Нептун захватывает Тритон'), T('Тритон обращается навстречу вращению планеты, поэтому он, скорее всего, пришёл со стороны. Возможно, у него была пара, которая улетела.')]],
@@ -126,7 +128,7 @@ function tick(now) {
 // ---- down to the dinosaurs ---------------------------------------------------------------------------------------------
 // For the seconds C.ground() tells of, the common scene is seen: the Earth 67 million years ago at Hell Creek, the same place the button of the triceratops leads to (ancient/). It is made
 // ready behind the film (view.aside) from AHEAD seconds before. A scene that is not ready in time, or a phone, keeps the film over the Earth from outside: nothing waits.
-const AHEAD = 42, ROUND = 36; let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
+const AHEAD = 42, ROUND = 60; let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
 async function prepare() {
   const mine = visit = { ready: false, spot: null, was: null }, x = window.GENESIS_EXPLORE, e = window.GenesisEpochs, gone = () => visit !== mine; if (!e || !window.GenesisEra || x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); e.set(window.GenesisEra.NOW - .067);
@@ -135,19 +137,27 @@ async function prepare() {
   for (let still = 0; still < 6;) { await wait(150); if (gone()) return; still = view.state().share >= .97 ? still + 1 : 0; }
   const again = await view.find('triceratops').catch(() => null); if (gone()) return; if (again) mine.spot = again; mine.ready = true;      // the herd has walked on meanwhile
 }
-/// The same way down among the stones of Saturn's rings of today: the light is put over their upper side, so that the planet is seen lit behind them.
-const HELD = 235; async function gather() {
-  const mine = visit = { rings: true, ready: false, was: null }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
+/// The same way to the Saturn of today: into its clouds and among the stones of its rings. Both are asked for before, the rings first, the clouds the film comes to last.
+const HELD = 235, OVER = [18, -12], SUNS = { clouds: [12, 38], rings: [16, 177] }; async function gather() {
+  const mine = visit = { rings: true, ready: false, was: null, at: '' }, x = window.GENESIS_EXPLORE, gone = () => visit !== mine; if (x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); view.go({ body: 'saturn-rings', lat: 12, lon: 40, distance: 400, tilt: 60, heading: 0, fly: false });
-  for (let q; !(q = view.placing()) || q[0] !== 2;) { await wait(100); if (gone()) return; } view.sunOver(16, 177, true);
+  for (let q; !(q = view.placing()) || q[0] !== 2;) { await wait(100); if (gone()) return; } light('rings');
   // From the middle height, where all sizes of the stones are asked for.
-  for (let still = 0; still < 6;) { view.place([2, 86300, 40, HELD, -70, -6]); await wait(150); if (gone()) return; still = view.state().share >= .97 ? still + 1 : 0; }
-  mine.ready = true;
+  const held = async f => { for (let still = 0; still < 6;) { f(); await wait(150); if (gone() || mine.ready) return; still = view.state().share >= .97 ? still + 1 : 0; } };
+  await held(() => view.place([2, 86300, 40, HELD, -70, -6])); if (gone() || mine.ready) return; cloudy(); await held(() => view.ride(drift(.5))); if (!gone()) mine.ready = true;
 }
-/// From fourteen thousand kilometres over the rings down to some metres, slowly between the stones, and up. The ring goes round and carries the camera, so its longitude is taken from the scene. g: 0..1, C.among().
+function light(of) { if (visit.at === of) return false; visit.at = of; view.sunOver(...SUNS[of], true); return true; }
+function cloudy() { if (visit.at === 'clouds') return; view.go({ ...drift(0), fly: false }); light('clouds'); }
+/// Into the clouds of Saturn: from four thousand kilometres to between the towers of ammonia ice, on over them with the wind, and up again till the rings stand over the haze. g: 0..1, C.below().
+function drift(g) {
+  const down = 1 - (1 - clamp(g / .46, 0, 1)) ** 2.4, up = clamp((g - .74) / .26, 0, 1) ** 1.8, far = Math.exp(Math.log(5e6) * (1 - down) + Math.log(2.5e5) * down + up * Math.log(5)) * hand.near;
+  return { body: 'saturn', lat: OVER[0], lon: OVER[1] + .13 * g, distance: far, tilt: clamp(62 + 23.6 * down - 4.5 * up + hand.tilt, 4, 87), heading: 84 + 16 * g + hand.turn };
+}
+/// From outside over all the rings and the planet, inwards over their bands, down to some metres, slowly between the stones, and up. The ring goes round and carries the camera, so its longitude is taken from the scene. g: 0..1, C.among().
 function float(g) {
-  const q = view.placing(), k = clamp(g / .50, 0, 1), down = 1 - (1 - k) ** 1.7, up = clamp((g - .84) / .16, 0, 1) ** 2, high = Math.exp(Math.log(1.4e7) * (1 - down) + Math.log(6.5) * down + up * Math.log(4e4)) * hand.near, on = clamp((g - .3) / .7, 0, 1) * 45;      // m, along the look
-  const head = -60 - 14 * Math.sin(Math.PI * clamp(k * 1.05, 0, 1)) + 10 * g + hand.turn, tip = -24 + 23.5 * down - 14 * up + hand.tilt; view.place([2, 86300 - on * .9 / 1000, high, q && q[0] === 2 ? q[3] : HELD, head, clamp(tip, -85, 60)]);
+  const q = view.placing(), t = g * (C.RVEIL[1] - C.ROUT), slow = (a, b, x) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, in_ = slow(-3, 11.5, t), k = clamp((t - 6.5) / 8.5, 0, 1), down = 1 - (1 - k * k * (3 - 2 * k)) ** 1.35, up = clamp((g - .915) / .09, 0, 1) ** 2;
+  const high = Math.exp(Math.log(1.7e7) * (1 - down) + Math.log(6.5) * down + up * Math.log(4e4)) * hand.near, on = clamp((t - 11) / 12, 0, 1) * 45;      // m, along the look
+  const head = -86 + 26 * slow(0, 11, t) - 14 * Math.sin(Math.PI * k) + 6 * clamp((t - 12) / 11, 0, 1) + hand.turn, tip = -6 - 16 * slow(3, 9, t) + 21.5 * down - 14 * up + hand.tilt; view.place([2, 162700 + (86300 - 162700) * in_ - on * .9 / 1000, high, q && q[0] === 2 ? q[3] : HELD, head, clamp(tip, -85, 60)]);
 }
 /// Down through the clouds, round the herd, up again. g: 0..1, C.ground().
 function pose(v, g) {
@@ -165,11 +175,11 @@ function descend() {
   const w = $('.mist'), o = String(+m.toFixed(3)); if (near) w.classList.remove('ice'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
 }
 function round() {
-  const t = s - C.RING, g = C.among(s), w = $('.mist'); if (visit && !visit.rings) part(); if (!visit && !view.lean && !calm) gather().catch(e => console.warn(e));
-  if (visit && (t < .1 || visit.ready && t < C.RVEIL[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
+  const t = s - C.RING, d = C.below(s), g = C.among(s), w = $('.mist'); if (visit && !visit.rings) part(); if (!visit && !view.lean && !calm) gather().catch(e => console.warn(e));
+  if (visit && (t < .1 || visit.ready && t < C.RVEIL[0] && !playing || (d >= 0 || g >= 0) && !playing && visit.ready)) visit.goes = visit.ready;
   // The rings are not there: the film leaves these seconds out. The story stands in them, so nothing jumps in the picture.
   if (t > 0 && playing && !(visit && visit.goes)) { s = C.RING + C.RLONG; return false; }
-  const seen = !!visit && !!visit.goes && g >= 0; if (visit) { if (seen) float(g); if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
+  const seen = !!visit && !!visit.goes && (d >= 0 || g >= 0); if (visit) { if (seen && d >= 0) { cloudy(); view.ride(drift(d)); } else if (seen) { light('rings'); float(g); } if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
   const o = String(+(visit && visit.goes ? C.veiled(s) : 0).toFixed(3)); w.classList.add('ice'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
 }
 function play(on, told_) { if (on && !told_ && (s >= C.END - .01 || s < .05)) return void preface(); playing = on; wrote = 0; el.classList.toggle('still', !on); if (on) homeward(); }

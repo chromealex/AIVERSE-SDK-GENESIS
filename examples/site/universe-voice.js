@@ -10,8 +10,8 @@
 'use strict';
 // A line begins this long after its chapter; the longer waits leave room for the blow of the asteroid.
 const LATE = { 0: .8, 29: .8, 39: 1, 40: 1.2, 41: 1.6, 43: .3 }, cue = (starts, i) => starts[i] + (LATE[i] ?? .5);
-// SILENT: chapters with words on the screen only, the lines are counted without them: the stones of Saturn's rings, and the second half of the line about the Earth of today.
-const SILENT = [21, 45], told = starts => starts.filter((_, i) => !SILENT.includes(i));
+// SILENT: chapters with words on the screen only, the lines are counted without them: the clouds, the rings and the stones of Saturn, and the second half of the line about the Earth of today.
+const SILENT = [21, 22, 23, 47], told = starts => starts.filter((_, i) => !SILENT.includes(i));
 if (typeof module !== 'undefined') { module.exports = { cue, told }; return; }
 
 const HOME = new URL('universe-voice/', document.baseURI).href, V = window.GENESIS_V || '', S = window.GenesisUniverseSound, T = window.T, TARDY = 1.5;      // a line later than this is left out
