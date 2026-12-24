@@ -105,7 +105,25 @@ public:
     bool model(gfx::Device& dev, const std::string& name, const ForestModel& m) {
         if (species_.count(name)) return true;
         for (const auto& n:{m.leaves,m.relief}) if (const auto i=pictures_.find(std::string(n)); i==pictures_.end() || !i->second.valid()) return true;      // they went while this was on its way
-        Species s; if (!unpack(dev,m,s)) { error_="forest: "+name+" is not a model of tools/plants/pack.py"; return false; }
+        if (!begin(dev,name,m)) return false;
+        while (makes_.count(name)) if (!more(dev,name)) return false;
+        return true;
+    }
+    /// The same in parts, a mesh at each call of more(): a whole tree at once is a tenth of a second of a phone's flight. The bytes are copied.
+    bool begin(gfx::Device& dev, const std::string& name, const ForestModel& m) {
+        if (species_.count(name) || makes_.count(name)) return true;
+        Making k; k.bin=std::string(m.bin); k.model={{},m.leaves,m.relief,m.bark};
+        if (!open(dev,k)) { world::drop(dev,k.out.leaves.data); return spoilt(name); }
+        makes_[name]=std::move(k); return true;
+    }
+    bool making(const std::string& name) const { return makes_.count(name)>0; }
+    bool more(gfx::Device& dev, const std::string& name) {
+        const auto i=makes_.find(name); if (i==makes_.end()) return true;
+        Making& k=i->second; if (!mesh(dev,k)) { fell(dev,k.out); makes_.erase(i); return spoilt(name); }
+        if (k.next<k.count) return true;
+        Species s=std::move(k.out); const ForestModel m=k.model; makes_.erase(i);
+        for (const auto& v:s.variants) for (const auto& l:v.level) if (!l.count) { fell(dev,s); return spoilt(name); }
+        for (const auto& n:{m.leaves,m.relief}) if (const auto p=pictures_.find(n); p==pictures_.end() || !p->second.valid()) { fell(dev,s); return true; }      // they went meanwhile
         s.skin[0]=pictures_[m.leaves]; s.skin[1]=pictures_[m.relief]; s.skin[2]=pictures_[m.bark]; s.rind=Closeup::rindOf(m.bark); s.sheds=sheds(name);
         species_[name]=std::move(s); return true;
     }
@@ -274,11 +292,11 @@ public:
     }
 
 private:
+    bool spoilt(const std::string& name) { error_="forest: "+name+" is not a model of tools/plants/pack.py"; return false; }
     void strip(gfx::Device& dev) {
         if (species_.empty() && pictures_.empty()) return;
         for (auto& [n,t]:pictures_) world::drop(dev,t);
-        for (auto& [n,s]:species_) world::drop(dev,s.leaves.data);
-        for (auto& [n,s]:species_) for (auto& v:s.variants) for (auto* m:{&v.level[0],&v.level[1],&v.level[2],&v.shoots,&v.half}) { if (m->vertices.valid()) dev.destroyBuffer(m->vertices); if (m->indices.valid()) dev.destroyBuffer(m->indices); }
+        for (auto& [n,s]:species_) fell(dev,s);
         stood_.clear(); species_.clear(); pictures_.clear(); if (felled) felled();
     }
     static constexpr std::size_t kForms=64;
@@ -357,15 +375,28 @@ private:
     Land* find(const Frame& f) { const auto i=lands_.find(f.body); return i==lands_.end() || f.pixels<200 ? nullptr : i->second.get(); }
     bool full(gfx::Device& dev, Program& p, const char* label, Program::Desc d) { if (p.init(dev,label,std::move(d))) return true; error_=p.error(); return false; }
 
-    static bool unpack(gfx::Device& dev, const ForestModel& m, Species& out) {
-        const auto* b=reinterpret_cast<const std::uint8_t*>(m.bin.data()); const std::size_t size=m.bin.size();
+    static void fell(gfx::Device& dev, Species& s) {
+        world::drop(dev,s.leaves.data);
+        for (auto& v:s.variants) for (auto* m:{&v.level[0],&v.level[1],&v.level[2],&v.shoots,&v.half}) { if (m->vertices.valid()) dev.destroyBuffer(m->vertices); if (m->indices.valid()) dev.destroyBuffer(m->indices); }
+    }
+    /// A species on its way: which mesh is next and where its bytes begin.
+    struct Making { std::string bin; ForestModel model; Species out; std::vector<Wooden> wood; std::uint32_t next=0, count=0; std::size_t at=0; };
+    std::map<std::string,Making> makes_;
+    static bool open(gfx::Device& dev, Making& k) {
+        const auto* b=reinterpret_cast<const std::uint8_t*>(k.bin.data()); const std::size_t size=k.bin.size();
         const auto word=[&](std::size_t at) { std::uint32_t v; std::memcpy(&v,b+at,4); return v; };
         if (size<4) return false;
         const std::uint32_t n=word(0); constexpr std::size_t head=24; std::size_t at=4+n*head;
         if (n<1 || n>64 || at>size) return false;
         std::size_t tail=at; for (std::uint32_t i=0;i<n;++i) tail+=std::size_t(word(4+i*head+8))*28+std::size_t(word(4+i*head+12))*2;
-        std::vector<Wooden> wood; if (tail<size && Closeup::load(dev,b+tail,size-tail,out.leaves)) wood=wooden(b+tail+out.leaves.bytes,size-tail-out.leaves.bytes);
-        for (std::uint32_t i=0;i<n;++i) {
+        if (tail<size && Closeup::load(dev,b+tail,size-tail,k.out.leaves)) k.wood=wooden(b+tail+k.out.leaves.bytes,size-tail-k.out.leaves.bytes);
+        k.count=n; k.at=at; return true;
+    }
+    static bool mesh(gfx::Device& dev, Making& making) {
+        const auto* b=reinterpret_cast<const std::uint8_t*>(making.bin.data()); const std::size_t size=making.bin.size(); constexpr std::size_t head=24; std::size_t& at=making.at; Species& out=making.out; auto& wood=making.wood;
+        const auto word=[&](std::size_t at) { std::uint32_t v; std::memcpy(&v,b+at,4); return v; };
+        const std::uint32_t i=making.next++;
+        {
             const std::size_t h=4+i*head; const std::uint32_t v=word(h), l=word(h+4), nv=word(h+8), ni=word(h+12);
             const std::size_t bytes=std::size_t(nv)*28+std::size_t(ni)*2;
             if (v>7 || l>2 || nv>65535 || at+bytes>size) return false;
@@ -399,7 +430,6 @@ private:
             d.type=gfx::BufferType::Index; d.size=index.size()*2; d.data=index.data(); mesh.indices=dev.createBuffer(d);
             if (!mesh.vertices.valid() || !mesh.indices.valid()) return false;
         }
-        for (const auto& v:out.variants) for (const auto& l:v.level) if (!l.count) return false;
         return true;
     }
     /// The same crown of half the sprays, each larger, for trees so far that nobody can tell: half the triangles.

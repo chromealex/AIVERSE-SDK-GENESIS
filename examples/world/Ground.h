@@ -366,7 +366,12 @@ void main() {
     float mean=max(dot(wide,w),0.004); mediump float patches=clamp(mean/max(dot(raw,w),0.002)-1.0,-1.0,1.0)*0.5;      // dark places above zero
     mediump vec4 year=g_season.x>0.5?v_season:vec4(0.0);
     // Woods whose crowns are too small to be drawn one by one.
-    float drawn=1.0-max(smoothstep(g_far.x,g_far.y,away),1.0-g_far.w); mediump float cover=0.0;
+    mediump float cover=0.0;
+#ifdef ORBIT
+    const float drawn=0.0;
+#else
+    float drawn=1.0-max(smoothstep(g_far.x,g_far.y,away),1.0-g_far.w);
+#endif
     if(g_leaf.a>0.0&&trees>0.004) {
         mediump vec3 tone=g_misc.w>1.5?clamp(raw/vec3(0.0325,0.0482,0.0222),0.35,2.5):vec3(1.0),leaf=max(g_leaf.rgb,vec3(0.004));
         tone=mix(mix(tone,vec3(0.24,0.135,0.028)/leaf,year.w*0.85),vec3(0.088,0.075,0.062)/leaf,year.z);
@@ -375,14 +380,18 @@ void main() {
         raw=mix(raw,g_leaf.rgb*tone*(1.0-0.7*patches),cover); n=mix(n,normalize(up+n*0.6),cover);
     }
     mediump vec3 base=raw;
-    bool photo=g_misc.w>0.5&&g_misc.w<1.5&&px>=20.0,frost=g_season.x>1.5&&px>300.0;
+    #ifdef ORBIT
+    bool photo=g_misc.w>0.5&&g_misc.w<1.5,frost=g_season.x>1.5;
+#else
+    bool photo=g_misc.w>0.5&&g_misc.w<1.5&&px>=60.0,frost=g_season.x>1.5&&px>300.0;      // reading that map is dear, and below that it would be a tenth of the colour
+#endif
     if(photo||frost) {
         vec3 d=normalize(v_up*mat3(g_turn[0].xyz,g_turn[1].xyz,g_turn[2].xyz)); float c=length(d.xz); vec2 at=vec2(c<1e-6?0.5:atan(-d.z,d.x)*0.15915494+0.5,0.5-atan(d.y,c)*0.31830989);
         if(frost)year.x=1.0-textureLod(tex12,at,0.0).x;
         if(photo) {
             mediump vec3 p=textureLod(tex11,at,log2(max(sqrt(x*y)*g_offset.w/(g_centre.w*6.2831853)*float(textureSize(tex11,0).x),1e-3))).rgb;
             float pattern=clamp(dot(raw,w)/mean,0.6,1.6);
-            base=mix(raw,p*p*mix(1.0,pattern,smoothstep(6000.0,1500.0,px)),smoothstep(0.08,0.16,max(p.r,max(p.g,p.b)))*smoothstep(20.0,200.0,px));
+            base=mix(raw,p*p*mix(1.0,pattern,smoothstep(6000.0,1500.0,px)),smoothstep(0.08,0.16,max(p.r,max(p.g,p.b)))*smoothstep(60.0,240.0,px));
         }
     }
     if(g_season.x>0.5) {
@@ -401,7 +410,14 @@ void main() {
         n=mix(n,up,0.35*white);
     }
     n=normalize(n);
-    float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),shade=px<200.0?sunShadeOff(v_pos,up,0.1):1.0,open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
+#ifdef ORBIT
+    const float shade=1.0;
+#elif defined(HIGH)
+    float shade=px<200.0?cloudLit(v_pos,1.0):1.0;      // up here only clouds throw a shade as wide as a pixel
+#else
+    float shade=px<200.0?sunShadeOff(v_pos,up,0.1):1.0;
+#endif
+    float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
     vec3 c=base*(v_sun*mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,high)*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,high)*open);
 #ifdef WET
     float sea=g_misc.y>0.5?smoothstep(0.5,0.53,form.w+0.012)*step(lake,0.5):0.0,pond=smoothstep(0.46,0.54,lake)*(1.0-(g_season.x<1.5?smoothstep(0.45,0.60,year.x)*freezes:0.0));
@@ -464,6 +480,13 @@ public:
     mutable std::uint32_t asks=0, tried=0; int building=-1; bool broken=false, calm=true; mutable int rehearsal=-1;      // tried: has drawn before; calm: the eye rests
     static std::string words(int kind) {
         std::string s=kind&kVoid ? "#define VOID 1\n" : "#define AIRY 1\n"; if (kind&kFrost) s+="#define FROST 1\n"; if (kind&kWet) s+="#define WET 1\n"; if (kind&kNear) s+="#define NEAR 1\n"; return s; }
+    /// A phone's ground from above in two shorter programs: 0 from 25 km, without the maps of shadows, 1 from 1200 km, without the shade of
+    /// clouds and single trees too. Its card pays for the length of a program, not only for what of it runs. Built while the eye rests; until then the plain one stands in.
+    static constexpr double kHigh[2]={25e3,1.2e6};
+    gfx::ShaderHandle highShader[2]; gfx::PipelineHandle highPipe[2];
+    gfx::PipelineHandle high(gfx::PipelineHandle p) const {
+        if (!lean_ || lit_ || p.id!=landPipe.id) return p;
+        const int i=over>kHigh[1] ? 1 : 0; return over>kHigh[i] && highPipe[i].valid() ? highPipe[i] : p; }
     /// Two sorts of ground cover all bodies, with air and without; each has one for the orbit and one for the way down.
     static std::array<int,2> sort(bool airy) { return airy ? std::array<int,2>{kWet,few(kNear)} : std::array<int,2>{kVoid,few(kNear|kVoid)}; }
     static int few(int kind) { return kind&kVoid ? kind : kind|kWet|(kind&kNear ? kFrost : 0); }
@@ -655,6 +678,13 @@ void main() {
         };
         lattice(stride,ib,indices); lattice(stride*2,rough,roughs);
         return ib.valid() && landPipe.valid() && waterPipe.valid() && castPipe.valid() && sheetPipe.valid() && plainPipe.valid() && darkPipe.valid();
+    }
+    void warmHigh(gfx::Device& dev, int i) {
+        if (!lean_ || highPipe[i].valid()) return;
+        const auto v=vertex(), f=head()+words(kWet)+(i ? "#define ORBIT 1\n" : "#define HIGH 1\n")+Forest::groundGlsl(4)+landFar;
+        gfx::ShaderDesc d; d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.uniformSlots=5; d.textureSlots=13; d.label=i ? "World ground, orbit" : "World ground, high"; highShader[i]=dev.createShader(d);
+        auto p=landDesc; p.shader=highShader[i]; const auto made=dev.createPipeline(p);
+        if (highShader[i].valid() && made.valid() && dev.warmPipelineColorStatus(made,gfx::PixelFormat::RGBA16F)!=gfx::Device::PipelineColorWarmStatus::Failed) highPipe[i]=made;
     }
     /// Builds the shaders that tiles have asked for, one at a time, behind the picture. True when one has just become ready.
     bool warm(gfx::Device& dev, bool lean) {
@@ -1258,7 +1288,7 @@ public:
             const double away=std::max(planet::length(t.ball.centre-at)-t.ball.reach,planet::length(at)-v.frame.radius-t.node->high); close=away<within;
             // Before they are needed, for the driver takes its time.
             if (over<2e5 && &t==&v.tiles.front()) { int k=t.kind|kNear|(t.node->snow ? kFrost : 0); if (blunt) k=few(k); if (kin[std::size_t(k)].state==0) asks|=1u<<k; if (!blunt && grains>0 && away<grains*(lean_ ? 1.1 : 8)+(lean_ ? 0 : 20) && kin[std::size_t(k|kGrains)].state==0) asks|=1u<<(k|kGrains); }
-            const auto pipe=fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<grains) ? kGrains : 0) : 0));
+            const auto pipe=high(fit(t.kind|(close ? kNear|(t.node->snow ? kFrost : 0)|((blunt ? above<1.2 : away<grains) ? kGrains : 0) : 0)));
             const int was=chart; if (fold && close) { double x, y; chart=planet::faceOf(planet::cross(t.node->across,t.node->along),x,y); }
             if (pipe.id!=now_) { now_=pipe.id; dev.setPipeline(pipe); bound(close); } else if (chart!=was) macro.bind(dev,v.frame,9,3,stands,chart);
             dev.setUniforms(0,&t.u,sizeof t.u); dev.setVertexBuffer(t.node->vb); dev.setTexture(1,t.node->form); dev.setTexture(2,t.node->look); dev.setTexture(3,t.node->kind);
