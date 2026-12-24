@@ -2297,7 +2297,9 @@ public:
             forest->light(i.body,a);
         }
         const Vec rows[3]{scene.x,scene.y,scene.z};
-        stars.look(space,worlds,look,jd,unit,rows,h);
+        // Lines are drawn straight: none of them over the shadow of a hole. The hole is that of the picture before.
+        if (pit>=0 && holes.on() && space.bodies[std::size_t(pit)].look==Body::Hole) stars.hidden=[&,pit](Vec v) { return holes.hides(space.axes(pit,jd).in(v)); }; else stars.hidden=nullptr;
+        stars.look(space,worlds,look,jd,unit,rows,h); stars.hidden=nullptr;
         ours=-1; if (!space.airy(near)) for (std::size_t i=0;i<n;++i) if (space.bodies[i].id=="sun" && sunOf(near)==int(i)) ours=int(i);
         if (ours>=0) belt.look(*dev,to[std::size_t(ours)],near,to[std::size_t(near)],R,rows,unit,jd,camera,w,h);
         // The dust between the planets and the far comets: of our Sun, today; at another age nobody knows how much of them there was.
@@ -2318,7 +2320,11 @@ public:
         }
         nebulae.look(*dev,(worlds.place(look.body)+look.eye)*(1/Nebulae::kPc),rows,camera,w,h); if (!nebulae.settled()) dirty=true;       // a picture that is still gathering must not fall asleep
         if (neutrons) { Vec at; int of=-1; if (nebulae.share()>0 && nebulae.star(at)) for (std::size_t i=0;i<space.bodies.size();++i) if (space.bodies[i].look==Body::Neutron && space.bodies[i].parent<0 && length(space.place(int(i),jd)*(1/Nebulae::kPc)-at)<.05) of=int(i); neutrons->covered(of,nebulae.share()); }
-        clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,hostOf(course.wanted()),[&](int b) { const auto& x=space.bodies[std::size_t(b)]; return x.look==Body::Hole ? x.radius*Galaxies::kNearHole : 0.; },rows,h); glow.look(space,worlds,look,rows,jd,w,h);
+        clusters.look(*dev,worlds,look,rows,h); galaxies.look(space,worlds,look,hostOf(course.wanted()),[&](int b) { const auto& x=space.bodies[std::size_t(b)]; return x.look==Body::Hole ? x.radius*Galaxies::kNearHole : 0.; },rows,h);
+        const bool bent=holes.on() && space.bodies[std::size_t(pit)].look==Body::Hole;      // the whole sky is Holes.h's then: nothing far away is drawn straight over it
+        if (holes.on() && galaxies.strength()>0) { const Vec e=galaxies.eye(); const double key=galaxies.made()+std::round(e.x)*3.1+std::round(e.y)*5.7+std::round(e.z)*7.3; if (!holes.knows(key)) holes.away(*dev,key,galaxies.points(holes.aways())); }
+        if (bent) std::erase_if(items,[&](const auto& i) { return i.body!=near && i.body!=pit && holes.hides(space.axes(pit,jd).in(to[std::size_t(i.body)]*-1)); });
+        glow.look(space,worlds,look,rows,jd,w,h,bent ? pit : -1);
         labels=stars.names(space,worlds,look,hostOf(course.wanted()),hostOf(look.body),allW,allH); galaxies.names(space,look,labels,allW,allH); clusters.names(look,labels,allW,allH);
         {
             const auto k=std::size_t(near); const bool heavy=extra[k].airy && extra[k].pressure>1.2e5;
@@ -2333,6 +2339,7 @@ public:
         if (era.on && !era.today) marks_.clear();
         if (submerged || deck_.on() || (rise_>0 && way.eye().y<=0)) labels.clear();
         if (beacon>=0) std::erase_if(labels,[&](const Name& l) { return l.body==beacon; });      // its light comes from elsewhere
+        if (bent) std::erase_if(labels,[&](const Name& l) { return l.body>=0 && l.body!=near && l.body!=pit && std::size_t(l.body)<n && holes.hides(space.axes(pit,jd).in(to[std::size_t(l.body)]*-1)); });
         const bool roomToo=deep && (way.on() || veil_>0);
         // Asked for once a picture: every call moves on to the next shift, and the last one is what PRISMA takes back. Bodies and layers with shifts of
         // their own trembled by a third of a pixel at rest, and shores jumped, for the sea was not shifted as the land was.
@@ -2407,12 +2414,12 @@ public:
             const auto& f=front.frame; const auto& air=front.air;
             const double veil=air.airy ? std::exp(-std::max(altitude,0.0)/(air.block.size.z*3)) : 0;
             const double dark=1-veil*clampd((highest+.22)/.2,0,1)*clampd(std::log(std::max(day*led,1e-6)/.002)/std::log(25.),0,1);        // at a hundredth of the day the bright ones are out
-            if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)],dark);
+            if (holes.on()) holes.draw(d,jittered.camera,w,h,stars,space.axes(pit,jd),space.place(pit,jd)+to[std::size_t(pit)],dark,galaxies.strength()*dark*outskirts());
             if (!submerged && (!holes.on() || beacon<0)) stars.draw(d,jittered.camera,w,h,dark,holes.on());        // a bent sky and straight lines over it do not go together
             if (!submerged && !holes.on()) clusters.draw(d,jittered.camera,w,h,dark);
-            if (!submerged) { galaxies.draw(d,jittered.camera,w,h,dark*outskirts()); glow.draw(d,jittered.camera,w,h,dark); }
+            if (!submerged) { if (!holes.on()) galaxies.draw(d,jittered.camera,w,h,dark*outskirts()); glow.draw(d,jittered.camera,w,h,dark); }
             if (around) { const float clear=float(dark*(1-clampd(course.view().galaxy*20,0,1))); zodiac.draw(d,jittered.camera,w,h,clear); oort.draw(d,jittered.camera,w,h,clear); }
-            if (!submerged) nebulae.draw(d,jittered.camera,w,h,dark);       // last: its dust hides what is behind
+            if (!submerged && !(holes.on() && space.bodies[std::size_t(pit)].look==Body::Hole)) nebulae.draw(d,jittered.camera,w,h,dark);       // last: its dust hides what is behind
             // Dust belongs to the view from afar: from a planet the belts are not to be seen.
             if (era.dusty() && sunOf(near)==era.sun) { era.dust(d,jittered.camera,cx,cy,cz,to[std::size_t(era.sun)],rows,w,h,seconds); bindSun(renderer); }
             if (ours>=0 && !submerged && (!era.on || era.today)) belt.dust(d,jittered.camera,w,h,float(dark*clampd((std::log(std::max(altitude/std::max(R,1.),1.))-(lean ? 2.1 : 1))/2,belt.shown(),1)*(1-clampd(course.view().galaxy*20,0,1))));
