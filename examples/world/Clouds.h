@@ -45,7 +45,7 @@ struct CloudQuality {
     int turns=2;                // a frame marches one point of so many (1, 2, 4). In a savanna under a grey sky the march was half of a Mac's picture; by twos nothing is seen of it, by fours soft edges show a net in a quick turn
     double haste=5400;          // how many times faster than in truth the weather runs when seen from orbit, at most
     // A phone's whole picture has a tenth of the points of one pair of squares: drawn in one go they stopped a descent, and at full haste they were wanted every half a second.
-    static CloudQuality phone() { return {.25,16,64,2048,3e4,false,512,64,16,128,1,8,0,1,900}; }
+    static CloudQuality phone() { return {.25,16,64,2048,1.5e4,false,512,64,16,128,1,8,0,1,900}; }
 };
 
 class Clouds final : public Layer {
@@ -182,6 +182,8 @@ public:
         }
     }
 
+    /// A phone sees a sheet from afar: the programs of the clouds as bodies are made while it rests there, not in the flight.
+    void warm(gfx::Device& dev, int body, bool march) const { if (const auto i=planets_.find(body); ok_ && i!=planets_.end()) { if (march) i->second->pass.make(dev); else place_.make(dev); } }
     /// Off: nothing is shaded by the clouds and no shafts of light are drawn, for comparisons.
     void through(bool on) { through_=on; }
     /// Before anything of the frame is drawn, outside any pass: the light under the clouds of this body goes into the sheets of its air, some
