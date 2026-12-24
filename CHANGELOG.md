@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: the ground keeps its grain where one looks along it; from two or three metres on it was a smear, for its pictures had one sample a pixel (`Macro.h`). Dirt roads of the map are as wide as a dirt road, with torn edges, wheel tracks and small stones instead of a rim of concrete, and lakes and ponds in open country end in wet mud (Amboseli).
 - World viewer: the house trees of [Krona](docs/alien-systems.md) made anew, near to a photograph: furrowed bark that is relief and not only a picture, planks on joists, struts, wattled huts under layers of straw, stairs, lanterns; the shade under decks and eaves is in the body itself. Their pictures are painted as heaps of real rods and straws (`src/ArborSkin.h`), 2048 pixels wide on a computer.
 - World viewer: large animals and house trees darken the corners under them where the sky does not reach: the foot of a trunk, a stone in the grass, paws in the moss (`Herd::fills`).
 - World viewer: the walls of glacial valleys (`valley`) are no longer one smooth sweep: buttresses and bays that shift from bed to bed, gullies with cones of rubble at their mouths, ledges, a notched rim, darker stone with short wet streaks, green in cracks and on ledges where it is warm and wet. The gorge under the floating islands of Pandora is one of them.
