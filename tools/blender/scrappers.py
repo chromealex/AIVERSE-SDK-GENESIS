@@ -3,8 +3,9 @@
     pip install bpy numpy scipy scikit-image pillow
     python3 tools/blender/scrappers.py OUT [--look 0..3]      the figure at full detail as OUT/clinker-LOOK.blend
 
-They come from nobody's film: a jumping rodent that stands upright, a metre tall, with a long nose, dark wet eyes, large ears laid back
-under a hood, long feet; a plain dark robe of sackcloth to the ground and a belt. The body is a distance field of tubes (beasts.py). The
+They come from nobody's film: a metre tall, the head wound in strips of pale cloth against the sand, with one narrow slit that
+shines where the eyes are; a plain dark robe of sackcloth to the ground, a deep hood, a sash of the same cloth, hands in the sleeves.
+The body is a distance field of tubes (beasts.py). The
 clothes are cut as fields round it, opened at hem, cuffs and face, and fall on the body as cloth in Blender, a little too wide, so that the
 folds are those of real cloth. Metres, x ahead, y left, z up. Guide: docs/film-planets.md.
 """
@@ -16,12 +17,11 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from beasts import Tube, ball, contour, ear, fbm, field, hair, mirrored, normals, settle, smin, spline, step, tube_mesh, unit  # noqa: E402
+from beasts import Tube, ball, contour, fbm, field, finer, normals, settle, step  # noqa: E402
 
 C = lambda *x: np.array(x, float)
-EYE, EYE_R = C(.114, .0545, .944), .0190
 JOINTS = {"pelvis": (-.02, 0, .40), "spine": (-.015, 0, .52), "chest": (-.005, 0, .64), "neck1": (.0, 0, .77), "head": (.02, 0, .85), "ear": (.01, .062, 1.0),
-          "arm1": (.0, .105, .725), "arm2": (.0, .175, .585), "hand": (.125, .165, .545), "femur": (-.01, .070, .39), "tibia": (.055, .082, .25), "metatarsus": (-.045, .082, .085), "toe": (.075, .085, .02)}
+          "arm1": (.0, .105, .725), "arm2": (-.005, .195, .565), "hand": (.040, .226, .45), "femur": (-.01, .070, .39), "tibia": (.055, .082, .25), "metatarsus": (-.045, .082, .085), "toe": (.075, .085, .02)}
 
 
 def body():
@@ -29,34 +29,23 @@ def body():
     out = [Tube("trunk", [[-.03, 0, .33, .075, .080], [-.03, 0, .42, .105, .112], [-.012, 0, .54, .108, .108], [-.004, 0, .66, .092, .104], [.0, 0, .745, .066, .078], [.006, 0, .80, .050, .052], [.018, 0, .86, .050, .052]],
                 ["pelvis", "pelvis", "spine", "chest", "chest", "neck1", "head"], .05),
            ball("skull", (.028, 0, .925), (.098, .088, .086), "head", .04, 8),
-           Tube("snout", [[.07, 0, .925, .066, .062], [.125, 0, .908, .047, .043], [.175, 0, .893, .031, .029], [.215, 0, .884, .021, .020], [.236, 0, .882, .015, .015]], "head", .035, egg=.12),
-           ball("jaw", (.105, 0, .868), (.075, .017, .024), "head", .025, 10),
-           ball("cheek", (.085, .047, .898), (.040, .034, .026), "head", .035),
-           ball("brow", (.092, .050, .964), (.040, .012, .020), "head", .035, 12),
-           ball("nose pad", (.243, 0, .886), (.013, .012, .0145), "head", .006),
-           Tube("arm", [[*J["arm1"], .040, .038], [-.004, .148, .655, .034, .032], [*J["arm2"], .029, .029], [.065, .175, .562, .026, .025], [*J["hand"], .019, .020]], ["arm1", "arm1", "arm2", "arm2", "hand"], .035),
-           Tube("palm", [[.12, .165, .545, .017, .021], [.155, .160, .537, .014, .024], [.175, .157, .530, .011, .022]], "hand", .012),
+           ball("face", (.066, 0, .912), (.080, .084, .074), "head", .04, 8),
+           Tube("arm", [[*J["arm1"], .040, .038], [-.004, .160, .645, .034, .032], [*J["arm2"], .029, .029], [.018, .214, .505, .025, .024], [*J["hand"], .020, .020]], ["arm1", "arm1", "arm2", "arm2", "hand"], .035),
            Tube("thigh", [[-.02, .062, .40, .078, .058], [.02, .078, .33, .062, .048], [.052, .082, .25, .038, .034]], "femur", .05),
            Tube("shin", [[.055, .082, .25, .036, .032], [.01, .082, .17, .027, .025], [-.045, .082, .085, .019, .019]], ["tibia", "tibia", "metatarsus"], .025),
            Tube("foot", [[-.055, .082, .072, .021, .021], [-.03, .083, .042, .021, .022], [.02, .084, .027, .019, .024], [.075, .085, .020, .015, .027]], ["metatarsus", "metatarsus", "metatarsus", "toe"], .02)]
     for i, a in enumerate((-16, 3, 22)):                                    # toes, the middle one longest
         d, L = C(np.cos(np.radians(a)), np.sin(np.radians(a))), (.062, .078, .060)[i]
         out.append(Tube(f"toe{i}", [[.07 + d[0] * L * t, .085 + d[1] * L * t + (i - 1) * .012 * (1 - t), z, r, r * 1.1] for t, z, r in ((0, .020, .014), (.45, .021, .013), (.8, .013, .0115), (1, .010, .008))], "toe", .012, step=.008))
-    for i, (y, L, a) in enumerate(((.142, .045, -6), (.153, .058, -2), (.165, .055, 4))):      # three fingers and a thumb, half closed
-        out.append(Tube(f"finger{i}", [[.170, y, .531, .0098, .0098], [.170 + L * .5, y + L * a * .01, .524, .0090, .0090], [.170 + L * .85, y + L * a * .017, .502, .0082, .0082], [.170 + L * .92, y + L * a * .017, .484, .006, .006]], "hand", .008, step=.006))
-    out.append(Tube("thumb", [[.135, .147, .538, .010, .010], [.152, .130, .535, .009, .009], [.176, .124, .528, .007, .007]], "hand", .010, step=.006))
-    out.append(Tube("mouth", [[.232, 0, .8665, .0022, .012], [.19, .012, .866, .0022, .012], [.145, .030, .872, .0022, .010], [.115, .046, .884, .0018, .006]], "head", .006, cut=True, step=.008))
-    out.append(ball("nostril", (.2545, .0065, .885), (.0032, .0030, .0024), "head", .003, cut=True))
-    out.append(ball("socket", tuple(EYE + C(.004, .008, .001)), (.021, .0165, .019), "head", .010, cut=True))
     return out
 
 
 # ---- cut of the clothes: a field round the body, then an opening ----------------------------------------
 
-ROBE = lambda: [Tube("robe", [[-.004, 0, -.03, .222, .214], [-.008, 0, .08, .208, .202], [-.014, 0, .20, .186, .188], [-.020, 0, .32, .160, .166], [-.018, 0, .43, .132, .137], [-.014, 0, .485, .121, .124], [-.010, 0, .54, .132, .134], [0, 0, .66, .122, .130], [0, 0, .745, .085, .098], [.004, 0, .80, .066, .070], [.010, 0, .86, .064, .068]], "chest", .05),
-                Tube("sleeve", [[-.004, .095, .725, .062, .058], [-.004, .148, .655, .060, .056], [.004, .180, .585, .062, .056], [.065, .180, .555, .066, .058], [.125, .170, .535, .074, .062], [.160, .165, .528, .076, .064]], "arm1", .04)]
+ROBE = lambda: [Tube("robe", [[-.004, 0, -.03, .222, .214], [-.008, 0, .08, .208, .202], [-.014, 0, .20, .186, .188], [-.020, 0, .32, .160, .166], [-.018, 0, .43, .132, .137], [-.014, 0, .485, .121, .124], [-.010, 0, .545, .144, .140], [0, 0, .66, .122, .130], [0, 0, .745, .085, .098], [.004, 0, .80, .066, .070], [.010, 0, .86, .064, .068]], "chest", .05),
+                Tube("sleeve", [[-.004, .095, .725, .062, .058], [-.005, .160, .645, .058, .052], [-.004, .197, .565, .052, .045], [.018, .220, .490, .052, .042], [.040, .234, .420, .058, .045], [.050, .238, .370, .060, .047]], "arm1", .025)]
 HOOD = lambda: [Tube("cape", [[-.012, 0, .600, .190, .222], [-.010, 0, .66, .172, .205], [-.004, 0, .735, .128, .152], [.0, 0, .79, .096, .104], [.012, 0, .84, .096, .098], [.02, 0, .90, .118, .112], [.012, 0, .96, .118, .110], [.0, 0, 1.01, .085, .080]], "head", .05),
-                Tube("brim", [[.03, 0, .93, .116, .108], [.085, 0, .938, .104, .098], [.150, 0, .948, .098, .092]], "head", .04),
+                Tube("brim", [[.03, 0, .93, .116, .108], [.085, 0, .938, .104, .098], [.150, 0, .952, .100, .092], [.200, 0, .962, .094, .084]], "head", .04),
                 Tube("ears", [[.045, .052, .985, .040, .030], [-.010, .068, 1.000, .050, .034], [-.075, .076, .965, .044, .030], [-.115, .072, .900, .030, .024]], "head", .06)]      # they lie back under the cloth
 
 
@@ -125,10 +114,10 @@ def pleats(v, seed, n, depth, top, low, middle=(-.02, 0)):
 def robe(cell):
     def keep(m):
         side = np.abs(m[:, 1])
-        cuff = (m[:, 0] > .158) & (side > .06) & (m[:, 2] > .42) & (m[:, 2] < .62)
+        cuff = (side > .176) & (m[:, 2] > .30) & (m[:, 2] < .388 + .10 * (.234 - side))
         return (m[:, 2] > .012) & (m[:, 2] < .845) & ~cuff
     v, f = cut(ROBE(), cell, keep)
-    arm = step(.12, .16, np.abs(v[:, 1])) * step(.40, .46, v[:, 2])
+    arm = step(.160, .175, np.abs(v[:, 1])) * step(.355, .36, v[:, 2])
     skirt = pleats(v, 4, 11, .024, .47, .10)
     chest = pleats(v, 9, 15, .007, .72, .52)
     out = np.where(v[:, 2:] < .485, skirt, chest)
@@ -137,7 +126,7 @@ def robe(cell):
 
 def hood(cell):
     def keep(m):
-        face = (m[:, 0] > .150 - .10 * step(.90, .82, m[:, 2])) & (m[:, 2] > .81)
+        face = (m[:, 0] > .182 - .13 * step(.90, .82, m[:, 2])) & (m[:, 2] > .81)
         return (m[:, 2] > .615 + .05 * step(.05, .20, np.abs(m[:, 1])) - .05 * step(.0, .16, m[:, 0])) & ~face
     v, f = cut(HOOD(), cell, keep)
     return pleats(v, 7, 9, .016, .79, .64), f
@@ -202,11 +191,11 @@ class Studio:
 
 mix = lambda a, b, t: np.asarray(a) + (np.asarray(b) - np.asarray(a)) * np.asarray(t)[..., None]
 SAND = C(.46, .31, .17)
-LOOKS = [  # robe, hood, one mend, fur of the back, belly. Plain dark sackcloth, each family dyes its own
-    dict(name="ink", robe=C(.026, .040, .066), hood=C(.021, .033, .057), patch=[C(.050, .062, .080)], back=C(.40, .235, .105), belly=C(.72, .61, .46), tall=1.),
-    dict(name="madder", robe=C(.105, .022, .020), hood=C(.088, .018, .017), patch=[C(.15, .05, .04)], back=C(.25, .17, .105), belly=C(.60, .52, .42), tall=.92),
-    dict(name="moss", robe=C(.040, .055, .028), hood=C(.032, .046, .023), patch=[C(.08, .09, .05)], back=C(.52, .36, .20), belly=C(.80, .72, .58), tall=1.08),
-    dict(name="ash", robe=C(.085, .088, .095), hood=C(.070, .073, .080), patch=[C(.13, .13, .13)], back=C(.30, .27, .235), belly=C(.70, .66, .60), tall=.84)]
+LOOKS = [  # robe, hood, one mend, the strips round the head. Plain dark sackcloth, each family dyes its own
+    dict(name="ink", robe=C(.026, .040, .066), hood=C(.021, .033, .057), patch=[C(.050, .062, .080)], wrap=C(.25, .21, .15), tall=1.),
+    dict(name="madder", robe=C(.105, .022, .020), hood=C(.088, .018, .017), patch=[C(.15, .05, .04)], wrap=C(.25, .21, .15), tall=.92),
+    dict(name="moss", robe=C(.046, .062, .031), hood=C(.038, .054, .027), patch=[C(.08, .09, .05)], wrap=C(.25, .21, .15), tall=1.08),
+    dict(name="ash", robe=C(.085, .088, .095), hood=C(.070, .073, .080), patch=[C(.13, .13, .13)], wrap=C(.25, .21, .15), tall=.84)]
 
 
 def rounded(v, middle=(-.015, 0)):
@@ -259,43 +248,64 @@ def cloth_paint(kind, look, v, n, rest, rim, rng):
     return worn(c, v, n, rest, 11 if kind == "robe" else 23, 1. if kind == "robe" else .55), relief
 
 
-def body_paint(look, v, n, parts):
-    """Fur seen from afar, bare nose, lips, fingers; strips of cloth wound round the shins."""
-    x, y, z = v[:, 0], np.abs(v[:, 1]), v[:, 2]
-    big, mid, fine = fbm(v * 9, 3, 3), fbm(v * 40, 4, 3), fbm(v * 160, 5, 2)
-    head = z > .80
-    low = np.where(head, step(.905, .868, z + .012 * big), step(-.03, .05, x) * step(.2, .3, z))
-    c = mix(np.tile(look["back"], (len(v), 1)), look["belly"], np.clip(low, 0, 1))
-    c = mix(c, look["belly"] * 1.05, head * step(.019, .010, np.abs(np.hypot((x - .125) * .9, z - .985) - 0)) * .75)
-    dark = look["back"] * .22
-    c = mix(c, dark, head * .85 * step(.030, .017, np.hypot(x - EYE[0], (z - EYE[2]) * 1.1)) * step(.03, .045, y))      # rings of the eyes
-    c = mix(c, dark, head * .80 * step(.013, .004, np.abs(z - (.925 - (x - .13) * .30))) * step(.12, .15, x) * step(.225, .20, x) * step(.008, .018, y))      # a stripe to the nose
-    c = c * (1 + .18 * mid + .16 * fine)[:, None]
-    nose = step(.2325, .2365, x) * head
-    c = mix(c, C(.045, .026, .024), nose)
-    lip = head * step(.0050, .0018, np.abs(z - (.866 + .012 * step(.17, .11, x)))) * step(.105, .13, x)
-    c = mix(c, C(.10, .045, .035), lip * .8)
-    skin = C(.30, .165, .11) * (1 + .22 * mid + .2 * fine)[:, None]
-    hand = step(.105, .135, x) * (z > .45) * (z < .58)
-    foot = step(.030, .022, z) * .7 + step(.12, .14, x) * (z < .05) * .5
-    c = mix(c, skin, np.clip(hand + foot, 0, 1))
-    t = (v[:, 2] - .10) / .017 + .15 * np.arctan2(v[:, 1] - np.sign(v[:, 1]) * .082, v[:, 0]) + .3 * big
-    wrap = step(.055, .062, z) * step(.225, .215, z) * (x > -.1) * (x < .09)
-    edge = np.abs(t - np.round(t))
-    c = mix(c, mix(np.tile(C(.40, .33, .23), (len(v), 1)) * (1 + .2 * mid + .2 * fine)[:, None], C(.12, .08, .05), step(.10, .02, edge) * .7), wrap)
-    c = mix(c, SAND * .8, .5 * step(.10, .0, z + .03 * mid))
-    rough = mix(mix(np.full((len(v), 1), .82), [.28], nose), [.62], np.clip(hand, 0, 1) * .9)[:, 0]
-    d = np.linalg.norm(np.c_[x - EYE[0], (y - EYE[1]) * .55, (z - EYE[2]) * 1.2], axis=1) / EYE_R
-    relief = head * .0052 * np.exp(-((d - 1.02) / .20) ** 2) - head * .0018 * np.exp(-((d - 1.42) / .14) ** 2)
-    pads = np.abs(np.sin(x * 2 * np.pi / .011 + 2 * big))
-    relief = relief + wrap * (.0040 + .0016 * step(0, .35, edge)) - hand * .0009 * step(.25, 0., pads) + nose * .0004 * fbm(v * 500, 6, 2) - .0008 * lip
-    fluff = np.clip(1 - np.clip(hand + foot, 0, 1) - wrap - nose - lip - head * step(1.35, 1.12, d), 0, 1)
-    return np.clip(c, .004, .9), rough, relief, fluff
+SLIT = .938                                                                # height of the slit
 
 
-def solid(parts, cell):
-    v, f = contour(parts, cell)
-    return settle(parts, v, 1), f
+def body_paint(look, v, n):
+    """Strips of cloth wound round the head and the shins, one over the other; the slit is left open. Returns colour, roughness, relief."""
+    x, y, z = v[:, 0], v[:, 1], v[:, 2]
+    big, mid, fine = fbm(v * 9, 3, 3), fbm(v * 40, 4, 3), fbm(v * 220, 5, 2)
+    c = np.tile(C(.12, .08, .05), (len(v), 1))
+    relief = np.zeros(len(v))
+    turn = np.arctan2(y, x - .02)
+    for part, wide, lean, seed in ((step(.79, .80, z), .021, .30, 1), (step(.79, .80, z) * step(-.05, .05, SLIT - .030 - z + .012 * np.sin(turn + .6)), .024, -.26, 2), (step(.055, .062, z) * step(.225, .215, z), .017, .12, 3)):
+        t = (z + lean * y + .0035 * fbm(v * 14, 20 + seed, 2)) / wide + .3 * seed
+        u = t - np.floor(t)
+        tone = look["wrap"] * (1 + .16 * np.sin(np.floor(t) * 2.4 + seed) + .15 * mid + .20 * fine)[:, None]
+        tone = tone * (1 - .75 * step(.12, .0, u) - .15 * step(.86, 1., u))[:, None]
+        c = mix(c, tone, part)
+        relief = np.where(part > .5, .0010 + .0034 * step(.0, .16, u) * (1 - .35 * u) + (.0022 if seed == 2 else 0) + .0009 * np.sin((x + y) * 300 + 6 * mid) * step(.2, .6, mid), relief)
+    d = slit_distance(v)
+    c = c * (1 - .9 * step(1.35, 1.0, d))[:, None]
+    relief = relief + .0030 * step(1.15, 1.35, d) * step(2.6, 1.6, d) - .016 * step(1.18, .95, d)
+    c = mix(c, SAND * .8, .35 * np.clip(n[:, 2], 0, 1) * step(-.1, .5, big))
+    return np.clip(c, .004, .9), np.full(len(v), .92), relief
+
+
+def slit_distance(v):
+    """1 at the edge of the slit: narrow, a little lower at its ends."""
+    a = np.arctan2(v[:, 1], v[:, 0] - .02) / .80
+    half = .0044 * np.sqrt(np.clip(1 - a * a, 1e-6, 1)) + .0004
+    return np.where((v[:, 0] > .02) & (v[:, 2] > .85), np.maximum(np.abs(v[:, 2] - SLIT + .012 * a * a) / half, np.abs(a)), 9.)
+
+
+def slit(studio, parts, glow):
+    """What shines behind the strips. line: one even cold line; embers: a dim line with a row of small lights in it."""
+    a, w = np.meshgrid(np.linspace(-.80, .80, 241), np.linspace(-1.25, 1.25, 25), indexing="ij")
+    z = SLIT - .012 * (a / .8) ** 2 + w * .0050
+    way = np.stack([np.cos(a), np.sin(a)], -1).reshape(-1, 2)
+    lo, hi = np.full(a.size, .02), np.full(a.size, .20)
+    for _ in range(24):
+        m = (lo + hi) / 2
+        inside = field(parts, np.c_[.02 + way[:, 0] * m, way[:, 1] * m, z.ravel()]) < 0
+        lo, hi = np.where(inside, m, lo), np.where(inside, hi, m)
+    r = lo - .0075
+    v = np.c_[.02 + way[:, 0] * r, way[:, 1] * r, z.ravel()]
+    i = np.arange(a.size).reshape(a.shape)
+    f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
+    A, W = a.ravel() / .8, w.ravel()
+    if glow == "line":
+        shine = C(.16, .74, 1.) * (np.exp(-(W / .55) ** 2) * (1 - .75 * np.abs(A) ** 2) * 2.2)[:, None] + C(.5, .5, .4) * (np.exp(-(W / .22) ** 2) * step(.95, .3, np.abs(A)) * 1.6)[:, None]
+    else:
+        near = np.abs(A * 3.6 - np.clip(np.round(A * 3.6), -3, 3)) / 3.6 * .8 * .12 / .0050
+        shine = C(.34, 1., .62) * (.30 * np.exp(-(W / .7) ** 2) + 6 * np.exp(-(near ** 2 + W ** 2) / .16) * (1 - .5 * np.abs(A)))[:, None]
+    m = studio.bpy.data.materials.new("slit"); m.use_nodes = True
+    T = m.node_tree; b = T.nodes["Principled BSDF"]
+    c = T.nodes.new("ShaderNodeVertexColor"); c.layer_name = "Col"
+    b.inputs["Base Color"].default_value = (.004, .004, .004, 1); b.inputs["Emission Strength"].default_value = 1
+    T.links.new(c.outputs[0], b.inputs["Emission Color"])
+    o = studio.mesh("slit", v, f)
+    o.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.c_[shine, np.ones(len(v))].astype(np.float32).ravel()); o.data.materials.append(m)
 
 
 def outside(mesh, z, angles, off, middle=(-.012, 0)):
@@ -311,50 +321,32 @@ def outside(mesh, z, angles, off, middle=(-.012, 0)):
     return np.array(out)
 
 
-LEATHER = C(.060, .030, .016)
-
-
-def gear(look, robe_v):
-    """A plain belt, nothing else: (vertices, faces, colour, roughness, metal, bone)."""
-    out = []
-    add = lambda m, c, r, k, bone: out.append((m[0], m[1], c, r, k, bone))
-    body_only = robe_v[~((np.abs(robe_v[:, 1]) > .130) & (robe_v[:, 2] > .43))]
-    turn = np.linspace(-np.pi, np.pi, 49)
-    P = outside(body_only, .487, turn, .004); P[-1] = P[0]
-    for k in range(3):
-        P[1:-1] = .5 * P[1:-1] + .25 * (P[:-2] + P[2:])
-    d = unit(np.gradient(P, axis=0)); o = np.cross(d, C(0, 0, 1))
-    sec = [(.000, -.017), (.0045, -.015), (.0055, 0), (.0045, .015), (.000, .017), (-.004, 0)]
-    v = np.concatenate([P + o * a + C(0, 0, 1) * b for a, b in sec]); n = len(P)
-    i = np.arange(len(sec) * n).reshape(len(sec), n); j = np.roll(i, -1, 0)
-    add((v, np.concatenate([np.stack([i[:, :-1], i[:, 1:], j[:, 1:]], -1).reshape(-1, 3), np.stack([i[:, :-1], j[:, 1:], j[:, :-1]], -1).reshape(-1, 3)])), LEATHER, .55, 0, "pelvis")
-    return out
-
-
-def coat_locks(look, v, f, n, fluff, colour, rng, count):
-    """Blades of fur that lie back from the nose, long at the cheeks; whiskers."""
-    c = v[f]
-    area = np.linalg.norm(np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), axis=1) * fluff[f].mean(1)
-    mid = c.mean(1)
-    seen = np.where(mid[:, 2] > .81, 1.6, np.where(mid[:, 2] < .30, 1., .25)) * np.where((mid[:, 2] > .81) & (mid[:, 0] > .02), 2., 1)
-    area = area * seen * ((mid[:, 2] > .81) | (mid[:, 2] < .30))      # none under the clothes, it would stick out
-    k = rng.choice(len(f), count, p=area / area.sum())
-    b = rng.dirichlet((1, 1, 1), count)
-    p, m, q = (c[k] * b[..., None]).sum(1), unit((n[f][k] * b[..., None]).sum(1)), (colour[f][k] * b[..., None]).sum(1)
-    x, z = p[:, 0], p[:, 2]
-    head = z > .81
-    lie = np.where(head[:, None], unit(np.c_[-(x * 0 + 1), np.sign(p[:, 1]) * .35 * step(.2, .08, x), -.35 - .5 * step(.93, .87, z)]), C(0, 0, -1))
-    d = lie - m * np.sum(lie * m, 1, keepdims=True)
-    eye = np.linalg.norm(np.c_[x - EYE[0], np.abs(p[:, 1]) - EYE[1], z - EYE[2]], axis=1)
-    long = np.where(head, .0045 + .0125 * step(.20, .07, x) * step(.022, .055, eye) + .008 * step(.90, .86, z) * step(.13, .06, x), .010)
-    tint = q * rng.uniform(.62, 1.40, (count, 1))
-    fur = hair(p - m * .0008, unit(d) + m * .30, long, .0010, tint, rng, droop=.12, spread=.13)
-    r, w, L = [], [], []
-    for side in (1, -1):
-        for i in range(13):
-            r.append([.185 + .008 * (i % 5), side * .022, .893 + .0045 * (i // 5)]); w.append([.35 - .12 * (i % 5), side, .30 - .16 * (i % 4)]); L.append(rng.uniform(.06, .12))
-    whisk = hair(np.array(r), unit(np.array(w)), np.array(L), .0007, np.tile(C(.10, .07, .05), (len(r), 1)), rng, droop=.25, spread=.05, seg=8)
-    return fur, whisk
+def sash(robe_v):
+    """A soft strip of the robe's own cloth round the waist, close to the body, with a flat knot and two short ends at the side."""
+    trunk = robe_v[np.abs(robe_v[:, 1]) < .158]
+    turn, rows = np.linspace(-np.pi, np.pi, 145), np.linspace(-1, 1, 25)
+    ring = outside(trunk, .487, turn, 0.)
+    r = np.linalg.norm(ring[:, :2] - [-.012, 0], axis=1)[:-1]
+    for _ in range(10):
+        r = .5 * r + .25 * (np.roll(r, 1) + np.roll(r, -1))
+    r = np.append(r, r[0])
+    grid = lambda shape: (lambda i: np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4))(np.arange(shape[0] * shape[1]).reshape(shape))
+    A, W = np.meshgrid(turn, rows, indexing="ij")
+    crease = fbm(np.stack([np.cos(A), np.sin(A), W * .5], -1).reshape(-1, 3) * [2.2, 2.2, 5.], 61, 3).reshape(A.shape)
+    lap = W + .22 * np.sin(A + .8)
+    out = r[:, None] + .0045 + .0035 * np.sqrt(np.clip(1 - W * W, 0, 1)) + .0032 * crease + .0030 * step(-.03, .05, lap) - .010 * np.abs(W) ** 8
+    z = .487 + .021 * W * (1 + .16 * crease) + .004 * np.sin(A * 2 + 1)
+    parts = [(np.stack([-.012 + np.cos(A) * out, np.sin(A) * out, z], -1).reshape(-1, 3), grid(A.shape))]
+    a = .62
+    o, s = C(np.cos(a), np.sin(a), 0), C(-np.sin(a), np.cos(a), 0)
+    k = C(-.012, 0, .487) + o * (np.interp(a, turn, r) + .010)
+    for shift, length, lean in ((-.010, .115, -.10), (.012, .085, .16)):   # the ends
+        t, w = np.meshgrid(np.linspace(0, 1, 40), np.linspace(-1, 1, 13), indexing="ij")
+        q = k + s * (shift + lean * length * t + w * (.008 + .008 * t))[..., None] + C(0, 0, -1) * (length * t)[..., None] + o * (.003 + .016 * t + .0035 * np.cos(w * 5 + 3 * t))[..., None]
+        parts.append((q.reshape(-1, 3), grid(t.shape)))
+    t, w = np.meshgrid(np.linspace(.02, np.pi - .02, 30), np.linspace(0, 2 * np.pi, 61), indexing="ij")
+    q = k + s * (np.cos(t) * .017)[..., None] + o * (np.sin(t) * np.cos(w) * .010)[..., None] + C(0, 0, 1) * (np.sin(t) * np.sin(w) * .019 * (1 + .12 * np.cos(3 * t)))[..., None]
+    return [*parts, (q.reshape(-1, 3), grid(t.shape))]
 
 
 def rims(v, f):
@@ -448,61 +440,16 @@ def painted(studio, name, v, f, colour, rough, metal, material, thread=None):
     return o
 
 
-def eyes(studio):
-    m = studio.bpy.data.materials.new("eye")
-    m.use_nodes = True
-    T = m.node_tree; b = T.nodes["Principled BSDF"]
-    c = T.nodes.new("ShaderNodeVertexColor"); c.layer_name = "Col"; T.links.new(c.outputs[0], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = .35; b.inputs["Coat Weight"].default_value = .45; b.inputs["Coat Roughness"].default_value = .02
-    out = []
-    for k in (1, -1):
-        gaze = unit(C(.86, k * .50, .02))
-        t, a = np.meshgrid(np.linspace(0, np.pi, 60), np.linspace(0, 2 * np.pi, 97)[:-1], indexing="ij")
-        s, u = unit(np.cross(gaze, [0, 0, 1])), None
-        u = np.cross(s, gaze)
-        v = (EYE * [1, k, 1] + EYE_R * (np.cos(t)[..., None] * gaze + np.sin(t)[..., None] * (np.cos(a)[..., None] * s + np.sin(a)[..., None] * u))).reshape(-1, 3)
-        i = np.arange(t.size).reshape(t.shape); j = np.roll(i, -1, 1)
-        f = np.stack([i[:-1], i[1:], j[1:], j[:-1]], -1).reshape(-1, 4)
-        d, w = np.degrees(t).ravel(), a.ravel()
-        ray = .5 + .5 * fbm(np.c_[np.cos(w) * 9, np.sin(w) * 9, d * .02], 3, 3)
-        iris = mix(C(.050, .018, .006), C(.17, .062, .014), np.clip(ray * step(26, 50, d), 0, 1))
-        c_ = mix(mix(iris, C(.012, .007, .005), step(48, 56, d)), C(.003, .002, .002), step(35, 31, d))
-        c_ = mix(c_, C(.20, .13, .10), step(70, 78, d))
-        o = studio.mesh("eye", v, f); o.data.color_attributes.new("Col", "FLOAT_COLOR", "POINT").data.foreach_set("color", np.c_[c_, np.ones(len(v))].astype(np.float32).ravel()); o.data.materials.append(m)
-        out.append(o)
-    return out
-
-
-def lids(side):
-    """Upper and lower lid of one eye: shells just over the ball, thick at the edge."""
-    gaze = unit(C(.86, side * .50, .02)); s = unit(np.cross(gaze, [0, 0, 1])); u = np.cross(s, gaze)
-    out = []
-    for way, open_ in ((1, 30), (-1, 40)):
-        a, b = np.meshgrid(np.radians(np.linspace(-88, 88, 60)), np.linspace(0, 1, 26), indexing="ij")      # along the slit, away from it
-        rise = np.radians(open_) * np.cos(a) ** .7
-        t = np.concatenate([rise[:, :1], rise + b * (np.radians(100) - rise)], 1)
-        r = EYE_R * (1.045 + .035 * np.concatenate([np.full((60, 1), -1.), np.sin(np.pi * np.clip(b * 3.2, 0, 1)) ** .6], 1))
-        w = np.concatenate([a[:, :1], a], 1)
-        P = EYE * [1, side, 1] + r[..., None] * (np.cos(t)[..., None] * np.cos(w)[..., None] * gaze + np.sin(w)[..., None] * s + (np.sin(t) * np.cos(w))[..., None] * u * way)
-        i = np.arange(t.size).reshape(t.shape)
-        f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4)
-        v = P.reshape(-1, 3)
-        if np.mean(np.sum(quads_normals(v, f) * (v - EYE * [1, side, 1]), 1)) < 0:
-            f = f[:, ::-1]
-        out.append((v, f))
-    return out
-
-
-def dress(studio, look, body_mesh, robe_mesh, hood_mesh, rng, locks=90000, levels=3):
+def dress(studio, look, body_mesh, robe_mesh, hood_mesh, rng, levels=3, glow="line"):
     """The finished figure at full detail, as painted objects."""
     bpy = studio.bpy
-    skin_, linen, wool, plain, fluffy = paint_material(bpy, "skin"), paint_material(bpy, "linen", .0015, sheen=.06), paint_material(bpy, "wool", .0015, sheen=.06), paint_material(bpy, "gear"), paint_material(bpy, "fur", hairy=True)
+    skin_, linen, wool = paint_material(bpy, "skin"), paint_material(bpy, "linen", .0015, sheen=.06), paint_material(bpy, "wool", .0015, sheen=.06)
     v, f = body_mesh
+    f, (v,) = finer(v, f, [v])
     n = normals(v, f)
-    c, r, relief, fluff = body_paint(look, v, n, None)
+    c, r, relief = body_paint(look, v, n)
     painted(studio, "body", v + n * relief[:, None], f, c, r, 0., skin_)
-    for i, (a, b, d, e) in enumerate(coat_locks(look, v, f, n, fluff, c, rng, locks)):
-        painted(studio, "fur", a, e, d, .6, 0., fluffy).data.normals_split_custom_set_from_vertices(b.astype(np.float32).tolist())
+    slit(studio, body(), glow)
     for kind, (p, q, rest), m in (("robe", robe_mesh, linen), ("hood", hood_mesh, wool)):
         (x, home), g = rounder(studio, p, q, levels, rest)
         n = quads_normals(x, g)
@@ -513,12 +460,9 @@ def dress(studio, look, body_mesh, robe_mesh, hood_mesh, rng, locks=90000, level
         painted(studio, kind, x + n * .0012, g, col, .88, 0., m, thread)
         inner = worn(np.tile(look[kind] * .7, (len(x), 1)), x, -n, home, 31, .3)
         painted(studio, kind + " inside", x - n * .0012, g[:, ::-1], inner, .92, 0., m, thread)
-    for a, b, d, r, k, bone in gear(look, robe_mesh[0]):
-        painted(studio, "gear", a, b, d, r, float(k), plain)
-    eyes(studio)
-    for side in (1, -1):
-        for a, b in lids(side):
-            painted(studio, "lid", a, b, look["back"] * .20 * (1 + .3 * fbm(a * 300, 2, 2))[:, None], .5, 0., skin_)
+    for a, b in sash(robe_mesh[0]):
+        n = quads_normals(a, b)
+        painted(studio, "sash", a, b, worn(np.tile(look["robe"] * .80, (len(a), 1)), a, n, a, 51, .4), .92, 0., linen, rounded(a))
 
 
 def clothes(studio):
@@ -526,16 +470,15 @@ def clothes(studio):
     parts = body()
     v, f = contour(parts, .0045)
     figure = settle(parts, v, 1), f
-    whole = [p for p in parts if p.name not in ("mouth", "nostril", "socket")]
     out = [figure]
-    for kind, under in ((robe, whole), (hood, whole + ROBE())):
+    for kind, under in ((robe, parts), (hood, parts + ROBE())):
         solid_ = studio.mesh("under", *contour(under, .010))
         v, f = kind(.0115 if kind is robe else .0105)
         x, y, z = v[:, 0], np.abs(v[:, 1]), v[:, 2]
         if kind is robe:                                                    # it hangs on the neck and on the belt
             pin = np.where(z > .80, 1., np.where((np.abs(z - .485) < .009) & (y <= .13), 1., 0.))
         else:                                                               # the brim is stiff, the head holds the top
-            pin = np.where(z > .985, .12, np.where((x > .135) & (z > .86), .6, 0.))
+            pin = np.where(z > .985, .12, np.where((x > .165) & (z > .86), .6, 0.))
         out.append((evened(studio.drape(kind.__name__, v, f, [(solid_, .004)], pin, 34, .014, stiff=5 if kind is robe else 6), f, 3), f, v))
         studio.bpy.data.objects.remove(solid_)
     return out
@@ -544,12 +487,13 @@ def clothes(studio):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", type=Path)
+    ap.add_argument("--glow", default="line", choices=("line", "embers"))
     ap.add_argument("--look", type=int, default=0, choices=range(len(LOOKS)))
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     studio = Studio()
     figure, linen, wool = clothes(studio)
-    dress(studio, LOOKS[a.look], figure, linen, wool, np.random.default_rng(3 + a.look))
+    dress(studio, LOOKS[a.look], figure, linen, wool, np.random.default_rng(3 + a.look), glow=a.glow)
     studio.bpy.ops.wm.save_as_mainfile(filepath=str((a.out / f"clinker-{LOOKS[a.look]['name']}.blend").resolve()))
 
 
