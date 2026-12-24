@@ -908,6 +908,12 @@ void main(){
   // Between the streets and the houses the map is silent: worn grass where it rains, trodden earth where it does not.
 #ifndef THIN
   float gap=known*(1.-cover)*smoothstep(.015,.07,built)*dry*(1.-smoothstep(.5,2.,foot)); if(gap>0.&&cover<.5){ vec2 g2=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float bald=smoothstep(.40,.62,grain(g2*.13,256.)*.6+grain(g2*.9,256.)*.4+.32-.40*sLook.z); base=mix(vec3(.052,.078,.022),vec3(.175,.138,.094),bald); kind=bald>.5?150.:80.; float paved=smoothstep(.44,.56,grain(g2*.045+5.,256.)*.55+grain(g2*.31,256.)*.15+.62*smoothstep(.12,.62,built)-.05); base=mix(base,vec3(.165,.158,.146),paved); if(paved>.5) kind=40.; A=max(A,gap); cover=max(cover,gap); }
+#ifdef FINE
+  // A lake or a pond in open country ends in wet mud, torn by the lie of the ground, not along a cut.
+  if(got&&!wet&&gap<=0.&&cover<.5&&built<.07&&foot<.05){ vec2 g3=vec2(c.x,c.y)*uGrain.x+uGeo.zw; float rag=.35+3.6*pow(grain(g3*.35,256.)*.6+grain(g3*1.6,512.)*.4,1.6), near3=0.;
+    for(int i=0;i<6;i++){ float w=float(i)*1.0472+.3; vec2 o2=vec2(cos(w),sin(w))*rag*uAt.w; near3+=float(river(lev,c+o2*.45))*.6+float(river(lev,c+o2*1.3))*.4; }
+    float damp3=smoothstep(.01,.30,near3/6.)*(1.-smoothstep(.02,.05,foot))*.78, all3=max(A,damp3); if(damp3>0.){ base=mix(vec3(.058,.046,.032)*(.75+.5*grain(g3*9.,2048.)),base,clamp(A/max(all3,1e-4),0.,1.)); A=all3; } }
+#endif
 #endif
   vec2 pm=vec2(c.x,c.y)*uGrain.x+uGeo.zw;            // metres, the pattern repeats every 256
   // A river of a town lies deeper than its streets. The ground of the planet does not know that: the eye's ray goes on under the
