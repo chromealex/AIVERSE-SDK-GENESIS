@@ -239,7 +239,7 @@ float laced(vec2 at,float c,float pixel){ float k=1.-smoothstep(.12,.4,pixel/c);
 // The first tongue of water that runs over the bed before a wave. Metres behind its ragged edge, below zero: not there yet. c0: the frame of the wave.
 float washed(vec2 c0,float s,float y,float low){ float v=waveTall(y)*waveBell(s); return sForm.y*log(max(v,1e-3)/.95)+190.*drawn(vec2(256.),c0)+95.*drawn(vec2(64.,128.),c0+9.)+44.*drawn(vec2(32.),c0+21.)+20.*drawn(vec2(8.,16.),c0)+8.*drawn(vec2(4.),c0+3.)+3.*drawn(vec2(1.,2.),c0)+low*60.; }
 // Its foam: thick at the edge, then lace, x; how thick, y.
-vec2 froth(vec2 c0,float behind,float pixel){ float F=foamy(c0,pixel), edge=exp(-max(behind,0.)/16.), body=.47*exp(-max(behind,0.)/420.); float k=smoothstep(-.16,.22,F+edge*1.1+body-.5); return vec2(max(k*.92,(laced(c0,8.,pixel)*.55+laced(c0,2.,pixel)*.4)*(.35+.65*exp(-max(behind,0.)/900.))),F); }
+vec2 froth(vec2 c0,float behind,float pixel){ float F=foamy(c0,pixel), edge=exp(-max(behind,0.)/16.), body=.40*exp(-max(behind,0.)/300.); float k=smoothstep(-.16,.30,F+edge*1.1+body-.5), g=smoothstep(4.,.8,pixel), n=drawn(vec2(9.),c0+31.)+.7*drawn(vec2(3.5),c0+7.); k*=mix(mix(.62,smoothstep(-.42,.30,n),g),1.,min(edge,1.)*.8); return vec2(max(k*.92,(laced(c0,8.,pixel)*.55+laced(c0,2.,pixel)*.4)*(.35+.65*exp(-max(behind,0.)/900.))),F); }
 uint mixed(uvec3 q){ uint h=q.x*374761393u+q.y*668265263u+q.z*2246822519u; h=(h^(h>>13))*1274126177u; return h^(h>>16); }
 float grain(vec3 p){ vec3 i=floor(p), f=p-i; f=f*f*(3.-2.*f); uvec3 q=uvec3(ivec3(i)); vec4 a, b; for(int k=0;k<4;k++){ uvec3 c=uvec3(uint(k&1),uint(k>>1),0u); a[k]=float(mixed(q+c)&65535u); b[k]=float(mixed(q+c+uvec3(0u,0u,1u))&65535u); }
   vec4 m=mix(a,b,f.z)/65535.; vec2 n=mix(m.xz,m.yw,f.x); return mix(n.x,n.y,f.y); }
