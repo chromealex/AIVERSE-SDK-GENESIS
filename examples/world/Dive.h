@@ -23,6 +23,7 @@ class Dive {
 public:
     static constexpr double kShallow=-1.2;                  // no way under water over a bed higher than this, m
     static constexpr double kClear=.4;                      // over the ground, m
+    static constexpr double kScrape=.22;                    // under water for a moment, while the eye rises to kClear softly: held to that in one frame, it was knocked by every stone
     struct Turn { Vec right, up, back; };
 
     bool on() const { return on_; }
@@ -132,7 +133,7 @@ public:
                 height_+=(ahead*std::sin(look_)+up)/n;
                 const auto [east,north]=axesAt(); const Vec a=north*std::cos(heading_)+east*std::sin(heading_), b=planet::cross(a,to_);
                 const Vec next=planet::normalize(to_+a*((ahead*std::cos(look_)+level)/n/(radius+height_))+b*(aside/n/(radius+height_)));
-                keep(next); height_=std::max(height_,ground(to_)+kClear); clear();
+                keep(next); height_=std::max(height_,ground(to_)+(wet && ground(to_)<kShallow ? kScrape : kClear)); clear();
             }
             bed_=ground(to_);
         } else climb_=0;
@@ -141,7 +142,8 @@ public:
             height_+=std::clamp(left,-most,most); if (std::fabs(to-height_)<1e-3) { lifting_=false; arrived_=true; }
         }
         if (level_) { const double to=std::clamp(look_,-.2,.1); look_+=(to-look_)*(1-std::exp(-dt*1.8)); if (std::fabs(look_-to)<.002) level_=false; }
-        height_=std::max(height_,bed_+kClear); clear();
+        if (wet && !air() && bed_<kShallow) { height_=std::max(height_,bed_+kScrape); if (const double low=bed_+kClear-height_; low>0) height_+=low*(1-std::exp(-dt*5)); } else height_=std::max(height_,bed_+kClear);
+        clear();
     }
     /// Metres a second.
     double speed() const { return planet::length(way_); }

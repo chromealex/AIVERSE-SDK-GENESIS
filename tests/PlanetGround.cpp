@@ -194,6 +194,27 @@ void survey(Ground& g) {
     g.measure(nullptr);
     check(g.water(direction(20,30),5)==0,"the sea without a survey",0);
 }
+// Knee-deep water: over sand the bed is bright, over the silt of a creek it is dark and not blue, at every width of the mesh.
+struct Creek : Survey {
+    double mud=0;
+    double spacing(double step) const override { return std::max(10.,step); }
+    bool at(Vec,double step,Place& p) const override { p.height=-1; p.water=0; p.spacing=spacing(step); p.mud=mud; return true; }
+};
+void creek(Ground& g) {
+    for (int level : {13,16,19}) {
+        double light[2]{}, blue[2]{};
+        for (int k=0;k<2;++k) {
+            Creek c; c.mud=k; g.measure(&c); double a=0, b=0; const double q=std::ldexp(1.,level-1); const int face=faceOf(direction(20,30),a,b);
+            const Baked t=bake(g,{face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)}); for (const auto& v:t.c) { light[k]+=double(v.color[1])/double(t.c.size()); blue[k]+=double(v.color[2]-v.color[0])/double(t.c.size()); }
+        }
+        g.measure(nullptr);
+        // The bed of the sea lies over that ground with sand of its own.
+        Creek c; c.mud=1; auto own=std::make_unique<Ground>(planet(false)); own->measure(&c); Seabed bed(std::move(own),Seabed::Model{}); double a=0, b=0; const double q=std::ldexp(1.,level-1); const int face=faceOf(direction(20,30),a,b);
+        std::vector<double> h(row*row); std::vector<Cover> k(row*row); double most=0, sand=0; bed.fill({face,level,std::int32_t((a+1)*q),std::int32_t((b+1)*q)},n,h.data(),k.data()); for (const auto& v:k) most=std::max(most,double(v.color[1])), sand=std::max(sand,double(v.sand));
+        check(most<light[0]*.8 && sand<10,"the bed of the sea leaves the mud of a creek",most); std::printf("creek at level %d: %.0f %.0f over sand, %.0f %.0f over mud\n",level,light[0],blue[0],light[1],blue[1]);
+        check(light[1]<light[0]*.75 && blue[1]<=2,"a creek runs over dark mud",light[1]);
+    }
+}
 // A low beach measured every 90 metres: seven in a hundred on land and on under the water. What is drawn between the measurements may not cut a step along its edge.
 struct Beach : Survey {
     double line=20;
@@ -391,6 +412,7 @@ void coast() {
         const auto high=[&](double east) { Survey::Place p; check(h.at(direction(lat,line+east*metre),step,p),"an answer at the shore",east); return p.height; };
         if (!map) { check(high(-300)>2,"without the map the survey is taken as it is",high(-300)); continue; }
         check(high(-300)<-10,"the open sea is the sea",high(-300));
+        { Survey::Place p; h.at(direction(lat,line-60*metre),step,p); check(p.mud==0,"a beach has clear water",p.mud); }
         for (const double east : {-3*step,-2*step}) check(high(east)<0,"water before the line",high(east));
         for (const double east : {3*step,2*step,300.}) check(high(east)>0,"land behind the line",high(east));
         double last=high(-90); for (double e=-90;e<90;e+=1) { const double v=high(e); check(std::fabs(v-last)<5,"no cliff at the shore",v-last); last=v; }
@@ -421,6 +443,7 @@ void street() {
             }
         }
         for (double e=-60;e<=60;e+=10) check(high(e,0)<0,"water under a bridge",high(e,0));
+        const auto mud=[&](double east) { Survey::Place p; return h.at(direction(lat,mid+east*metre),4,p) ? p.mud : -1; }; check(mud(0)>.95 && mud(200)==0,"a river runs over mud, its banks are none",mud(0));
         double least=1e9, most=-1e9; for (double e=200;e<=400;e+=2) for (double m=-8;m<=8;m+=2) { const double v=high(e,m); least=std::min(least,v); most=std::max(most,v); }
         check(least>8,"no pit where the survey has no value",least);
         if (town) check(most-least<.6,"a street is level",most-least); else check(most-least>2,"open land keeps what was measured",most-least);
@@ -554,7 +577,7 @@ int main() {
     Ground living=planet(false), bare=planet(true), slabs=planet(false,true);
     check(living.sea()==0 && std::isinf(bare.sea()),"the level of the sea",living.sea());
     tiles(living,"living:"); tiles(bare,"airless:"); tiles(slabs,"slabs:");
-    survey(living); beach(living); heights(living); coast(); street(); early(); beds();
+    survey(living); creek(living); beach(living); heights(living); coast(); street(); early(); beds();
     pillars(); flanks(); shoals();
     steps(living,"living:"); steps(bare,"airless:"); edges(slabs,"slabs:"); venus(slabs);
     if (!failures) std::puts("planet ground: ok");

@@ -9,7 +9,7 @@ inline constexpr int kGrid=120;                 // steps of the ground across a 
 inline constexpr int kMesh=40;                  // quads of the mesh across a tile; its half is a multiple of four, for the quarters and their bounds
 inline constexpr int kTexels=kGrid+1;
 inline constexpr std::uint8_t kCrown[3]={46,56,38};      // look of a common wood from above, square root of linear
-struct Knot { float at[3], morph, sea; };       // from the tile's centre, body axes, m; way to the parent's mesh; sea level over the ground, or the upright of a folded body, packUp()
+struct Knot { float at[3], morph, sea, was=0; };       // from the tile's centre, body axes, m; way to the parent's mesh; sea level over the ground, or the upright of a folded body, packUp(); way to the ground that was drawn there before (Ground::arrive)
 inline constexpr int kKnots=(kMesh+1)*(kMesh+1)+4*(kMesh+1);        // the skirt after the grid
 struct Sheet {
     double centre[3];                           // body axes, m
