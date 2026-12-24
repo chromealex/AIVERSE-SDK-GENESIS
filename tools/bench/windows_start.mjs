@@ -3,9 +3,9 @@
 // node tools/bench/windows_start.mjs URL chrome|msedge SECONDS OUT [d3d11-warp]
 import { chromium } from 'playwright'; import fs from 'node:fs';
 const [, , url, channel, secs, out, angle = 'd3d11-warp'] = process.argv; fs.mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ channel, headless: false, args: [`--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-logging=stderr'], logger: { isEnabled: n => n === 'browser', log: (n, s, m) => { if (/gpu|context|d3d|angle/i.test(m) && !/<launching>|--/.test(m)) console.log('#', String(m).slice(0, 300)); } } });
+const browser = await chromium.launch({ channel, headless: false, args: [`--use-angle=${angle}`, '--ignore-gpu-blocklist', '--enable-logging=stderr'], logger: { isEnabled: n => n === 'browser', log: (n, s, m) => { m = String(m); if (/ERROR|rror X|recompil|HLSL|Dynamic|watchdog/i.test(m) && !/<launching>|CONTEXT_LOST|CONSOLE/.test(m)) console.log('#', m.slice(0, 1500)); } } });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-page.on('console', m => { if (/warn|error/.test(m.type())) console.log('>', m.text().slice(0, 400)); }); page.on('pageerror', e => console.log('!', e.message.slice(0, 300)));
+page.on('console', m => { if (/warn|error/.test(m.type())) if (!/CONTEXT_LOST_KHR/.test(m.text())) console.log('>', m.text().slice(0, 900)); }); let faults = 0; page.on('pageerror', e => { if (faults++ < 5) console.log('!', e.message.slice(0, 300)); });
 page.on('framenavigated', f => { if (f === page.mainFrame()) console.log('page', f.url()); });
 await page.addInitScript(() => {
   const P = WebGL2RenderingContext.prototype, T = window.T_ = { programs: [], holds: [], lost: [], none: 0, card: '' }, text = new WeakMap(), of = new WeakMap(), now = () => performance.now(), wrap = (n, f) => { const o = P[n]; P[n] = function (...a) { return f.call(this, o, a); }; };
@@ -13,6 +13,11 @@ await page.addInitScript(() => {
   const open = new Map(), par = new WeakMap(); wrap('linkProgram', function (o, a) { const q = { at: now(), ms: null, src: of.get(a[0]) }; T.programs.push(q); open.set(a[0], [this, q]); const r = o.apply(this, a); q.link = now() - q.at; return r; });
   setInterval(() => { for (const [p, [g, q]] of open) { let k = par.get(g); if (k === undefined) par.set(g, k = g.getExtension('KHR_parallel_shader_compile')); if (!k) { open.delete(p); continue; } if (g.isContextLost()) { q.ms = -1; open.delete(p); } else if (g.getProgramParameter(p, k.COMPLETION_STATUS_KHR)) { q.ms = now() - q.at; open.delete(p); } } }, 20);
   for (const n of Object.getOwnPropertyNames(P)) { let f; try { f = P[n]; } catch (e) { continue; } if (typeof f !== 'function' || n === 'getExtension') continue; P[n] = function (...a) { const t = now(), r = f.apply(this, a), d = now() - t; if (d > 100) T.holds.push([n, Math.round(t), Math.round(d)]); return r; }; }
+  // The first drawing with each program: did the browser take it?
+  const seen = new Set(), names = new WeakMap(), fault = P.getError, lostNow = P.isContextLost; let want = null; const use = P.useProgram; P.useProgram = function (p) { want = p; return use.call(this, p); };
+  for (const n of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) { const o = P[n]; P[n] = function (...a) {
+    if (!want || seen.has(want)) return o.apply(this, a); seen.add(want); const p = want, src = of.get(p) || [], tail = (src.at(-1) || '').slice(-140).replace(/\s+/g, ' '); while (fault.call(this)) ; const t = now(); o.apply(this, a); const e = fault.call(this), d = Math.round(now() - t);
+    if (e || d > 300) { console.warn('DRAW ' + n + ' ' + d + ' ms error ' + e.toString(16) + ' lost ' + lostNow.call(this) + ' length ' + src.map(s => s.length).join('+') + ' ' + tail); if (e) (T.bad = T.bad || []).push(src); } }; }
   const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (...a) { const g = get.apply(this, a); if (a[0] === 'webgl2') { if (!g) T.none++; else if (!T.card) { const x = g.getExtension('WEBGL_debug_renderer_info'); T.card = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?'; T.par = !!g.getExtension('KHR_parallel_shader_compile'); } } return g; };
   addEventListener('webglcontextlost', e => T.lost.push([Math.round(now()), e.target.id, e.statusMessage]), true); addEventListener('webglcontextcreationerror', e => T.lost.push([Math.round(now()), 'creation', e.statusMessage]), true);
 });
