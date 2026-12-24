@@ -11,6 +11,9 @@
 #include <vector>
 
 namespace genesis::world {
+
+/// Empties a list and gives its memory back: `list={}` keeps all of it.
+template<class T> void drain(T& list) { T().swap(list); }
 using planet::Vec;
 
 /// The searchlight, a torch in the hand: it shines from beside the eye where the camera looks. A bright middle, a wide faint rim that ends nowhere, paler with the way;

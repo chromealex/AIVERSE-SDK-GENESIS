@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: a phone holds less of a town. The materials of the ground reach its video card packed (ETC2, `.etc` beside `.webp`), leaves and bark a step from the eye are kept only while somebody stands in a crown, and the workers build houses in small blocks, so their heaps grow less ([docs/world-viewer.md](docs/world-viewer.md))
 - World viewer: round the gorge of the floating islands of [Pandora](docs/film-planets.md) lies a land of them, some 170 km wide and without a drawn edge: floating mountains with sheer walls and hanging roots, pillars and rings of rock that stand on the ground, creepers from one to the next, bushes on ledges, a rainbow in the spray of falls (`examples/planet/IsleLand.h`, field `wide` of `isles`). Fiction, and the card says so. Two new buttons lead there.
 - «Неземная жизнь»: a ninth world, [Тишь](docs/alien-systems.md): a quiet wood with golden leaves, and in it листвяки, a small people of the woods with ears like leaves (`src/Folk.h`: lamp bearer, gatherer, elder, child), and their nest trees with woven drops under the boughs, nets and rope ladders (`src/Nests.h`).
 - World viewer: the woods behind a near crest no longer stand in a grey wall with a stepped edge on high land. The air lit through the clouds is laid before a tree only as far as the tree stands.
