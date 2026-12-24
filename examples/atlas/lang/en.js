@@ -1967,7 +1967,7 @@ GENESIS_LANG({
 "Вечный день":"Endless day",
 "Вечные сумерки":"Endless twilight",
 "Вечная ночь":"Endless night",
-"Суток нет: планета всегда повёрнута к звезде одной стороной. Ползунок ведёт с ночной стороны на дневную.":"There are no days: the planet always turns the same side to its star. The slider takes you from the night side to the day side.",
+"Суток нет: к звезде всегда повёрнута одна и та же сторона. Ползунок ведёт с ночной стороны на дневную.":"There are no days: the same side always faces the star. The slider takes you from the night side to the day side.",
 "Звезда всегда стоит на высоте {x}°.":"The star always stands {x}° high.",
 "Звезда здесь никогда не восходит.":"The star never rises here.",
 "Оборот вокруг звезды: {t}.":"One orbit takes {t}.",

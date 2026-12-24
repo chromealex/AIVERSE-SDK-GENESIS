@@ -2064,7 +2064,7 @@ GENESIS_LANG({
 "Вечный день":"Ewiger Tag",
 "Вечные сумерки":"Ewige Dämmerung",
 "Вечная ночь":"Ewige Nacht",
-"Суток нет: планета всегда повёрнута к звезде одной стороной. Ползунок ведёт с ночной стороны на дневную.":"Hier gibt es keine Tage: Der Planet wendet dem Stern immer dieselbe Seite zu. Der Regler führt von der Nacht- zur Tagseite.",
+"Суток нет: к звезде всегда повёрнута одна и та же сторона. Ползунок ведёт с ночной стороны на дневную.":"Hier gibt es keine Tage: Dem Stern ist immer dieselbe Seite zugewandt. Der Regler führt von der Nacht- zur Tagseite.",
 "Звезда всегда стоит на высоте {x}°.":"Der Stern steht immer {x}° hoch.",
 "Звезда здесь никогда не восходит.":"Hier geht der Stern nie auf.",
 "Оборот вокруг звезды: {t}.":"Ein Umlauf dauert {t}.",

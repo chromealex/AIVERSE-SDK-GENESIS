@@ -2064,7 +2064,7 @@ GENESIS_LANG({
 "Вечный день":"Jour éternel",
 "Вечные сумерки":"Crépuscule éternel",
 "Вечная ночь":"Nuit éternelle",
-"Суток нет: планета всегда повёрнута к звезде одной стороной. Ползунок ведёт с ночной стороны на дневную.":"Pas de jours ici : la planète présente toujours la même face à son étoile. Le curseur mène du côté nuit au côté jour.",
+"Суток нет: к звезде всегда повёрнута одна и та же сторона. Ползунок ведёт с ночной стороны на дневную.":"Pas de jours ici : la même face est toujours tournée vers l’étoile. Le curseur mène du côté nuit au côté jour.",
 "Звезда всегда стоит на высоте {x}°.":"L’étoile reste toujours à {x}° de hauteur.",
 "Звезда здесь никогда не восходит.":"Ici, l’étoile ne se lève jamais.",
 "Оборот вокруг звезды: {t}.":"Une orbite dure {t}.",

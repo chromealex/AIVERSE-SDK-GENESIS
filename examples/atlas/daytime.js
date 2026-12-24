@@ -107,8 +107,8 @@ const CSS=`.daytime{position:absolute;z-index:4;font-size:14px;line-height:1.35;
 @media(max-height:830px) and (min-width:821px),(max-width:1360px) and (min-width:821px){.explore:not(.near)>.daytime .in{grid-template-columns:auto auto minmax(0,1fr) auto;gap:0 10px;padding:7px 8px}.explore:not(.near)>.daytime .signs{display:none}.explore:not(.near)>.daytime .side{display:flex}.explore:not(.near)>.daytime .rates{grid-column:1;grid-row:1/3;display:block}.explore:not(.near)>.daytime .rates button{min-width:48px;height:40px}.explore:not(.near)>.daytime .rates button:not([aria-pressed=true]){display:none}.explore:not(.near)>.daytime output{grid-column:2;font-size:18px;align-self:center;grid-row:1/3}.explore:not(.near)>.daytime .sky-day{grid-column:3;grid-row:1/3;height:46px}.explore:not(.near)>.daytime .words{grid-row:3}}
 @media(max-width:820px){.explore>.daytime,.explore.near>.daytime{position:relative;top:0;left:0;right:0;margin:10px 20px 18px;max-width:none}}
 /* Over a star: the date and the speeds. */
-.daytime.star .sky-day,.daytime.star .signs,.daytime.star .sun{display:none}.explore>.daytime.star{width:max-content;max-width:calc(100% - 40px)}.daytime.star .in{display:flex;flex-wrap:wrap;gap:4px 14px}.daytime.star output{font-size:18px;letter-spacing:0}.daytime.star .rates,.explore:not(.near)>.daytime.star .rates{display:flex}.explore>.daytime.star .rates button:not(:empty){display:block;padding:0 9px}.daytime.star .words{flex-basis:100%;width:0;min-width:100%}
-@media(max-width:820px){.explore>.daytime.star{width:auto}.daytime.star .in{justify-content:center}}
+.daytime.star .sky-day,.daytime.star .signs,.daytime.star .sun{display:none}.daytime.star{container-type:normal}.explore>.daytime.star{width:fit-content}.daytime.star .in{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px}.daytime.star .rates{flex:1 0 auto}.daytime.star .rates button{flex:1}.daytime.star output{padding-left:6px}.daytime.star output{font-size:18px;letter-spacing:0}.daytime.star .rates,.explore:not(.near)>.daytime.star .rates{display:flex}.explore>.daytime.star .rates button:not(:empty){display:block;padding:0 9px}.daytime.star .words{flex-basis:100%;width:0;min-width:100%}
+@media(max-width:820px){.explore>.daytime.star{width:auto}}
 @media(prefers-reduced-motion:reduce){.daytime,.daytime .words{transition:none}}`;
 
 // The whole day as a picture: the sky of every hour from left to right, the horizon, the way of the star at its true height.
@@ -216,16 +216,16 @@ function mount(parent,opt){
     if(w.live){const n=real(a);if(!n)w.live=false;else if(Math.hypot(n[0]-sun[0],n[1]-sun[1],n[2]-sun[2])>2e-4){a.s[a.key]=sun=n;a.s.still=false;a.v.wake();dec=latOf(sun);}}
     else if(Math.abs(dec)>top+.05&&!a.v.sunny){dec=clamp(dec,-top,top);a.s[a.key]=sun=dirOf(dec,lonOf(sun));a.s.still=false;a.v.wake();}
     else if(!driven&&!w.locked&&!a.v.sunny&&!a.v.m&&!held&&!quest&&Math.abs(far)>=.02&&(!(a.v.engine&&a.s.altitude>3e5)||performance.now()-anchor.at>=REST*1000)){if(chosen!=null)chosen=at;put_sun(a,sun);}
-    const h=hourAt(lonOf(d),lonOf(sun),s),lit=light(la,dec),up=12-lit/2,down=12+lit/2,high=Math.asin(clamp((d[0]*sun[0]+d[1]*sun[1]+d[2]*sun[2])/Math.hypot(...d)/Math.hypot(...sun),-1,1))/RAD,now=!w.locked&&(a.v.real===true&&!a.v.over||real(a));
+    const h=hourAt(lonOf(d),lonOf(sun),s),lit=light(la,dec),up=12-lit/2,down=12+lit/2,high=Math.asin(clamp((d[0]*sun[0]+d[1]*sun[1]+d[2]*sun[2])/Math.hypot(...d)/Math.hypot(...sun),-1,1))/RAD,now=w.locked?!!a.v.now:a.v.real===true&&!a.v.over||real(a);
     const key=[h.toFixed(3),la.toFixed(1),dec.toFixed(1),w.live||a.v.sunny].join();if(key!==seen||pic.clientWidth&&Math.abs(pic.width/Math.min(devicePixelRatio||1,2)-pic.clientWidth)>1){if(picture(pic,{id:w.id,lat:la,dec,hour:h,air:(w.pressurePa||0)>100,star:colour()}))seen=key;}
     const D=w.dayHours,part=x=>span(x/24*D,true),day=x=>x>=up&&x<down,ahead=x=>day(x)?down-x:day24(up-x),told=[key,w.locked?0:face(h),D&&!w.locked?Math.floor(ahead(h)*D*150):0,Math.abs(a.v.away)>4e-4].join();if(told===drawn)return;drawn=told;
     if(!held&&document.activeElement!==knob||rate>1||Math.abs(knob.value-h)>.02)knob.value=h;
     const own=w.set==='solar',air=(w.pressurePa||0)>100;
     box.classList.toggle('night',high<=0);const never=!w.locked&&lit<=0;sunny.disabled=never;sunny.title=T(never?'Сегодня звезда здесь не восходит':'Показать звезду: время пойдёт к свету');sunny.setAttribute('aria-label',sunny.title);
-    today.hidden=!now;if(now){const at=w.live||!!(a.v.sunny&&a.v.real)&&!(Math.abs(a.v.away)>4e-4);today.disabled=at;today.title=T(at?'сейчас':'Вернуть настоящее время');today.setAttribute('aria-label',today.title);}
+    today.hidden=!now;if(now){const at=w.live||(w.locked||!!(a.v.sunny&&a.v.real))&&!(Math.abs(a.v.away)>4e-4);today.disabled=at;today.title=T(at?'сейчас':'Вернуть настоящее время');today.setAttribute('aria-label',today.title);}
     if(w.locked){
       const t=T(high>0?'Вечный день':air&&high>-6?'Вечные сумерки':'Вечная ночь');put(clock,t);room(clock,['Вечный день','Вечные сумерки','Вечная ночь'].map(x=>T(x)));room(long,[]);room(more,[]);knob.setAttribute('aria-valuetext',t);signs.hidden=true;
-      put(long,T('Суток нет: планета всегда повёрнута к звезде одной стороной. Ползунок ведёт с ночной стороны на дневную.'));
+      put(long,T('Суток нет: к звезде всегда повёрнута одна и та же сторона. Ползунок ведёт с ночной стороны на дневную.'));
       put(more,(high>0?T('Звезда всегда стоит на высоте {x}°.',{x:T.num(high)}):T('Звезда здесь никогда не восходит.'))+(w.periodDays?' '+T('Оборот вокруг звезды: {t}.',{t:span(w.periodDays*24)}):''));return;}
     const t=face(h);put(clock,t);room(clock,[t]);knob.setAttribute('aria-valuetext',t.slice(0,5));
     // What the panel says at an hour x with the star y degrees high: the same line for now and for the room it needs all day.
@@ -241,7 +241,7 @@ function mount(parent,opt){
   // Over a star: the date where it is ours, else the days since now.
   function drawStar(a){
     const own=w.set==='solar',away=a.v.away,still=Math.abs(away)<=4e-4;season.hidden=true;if(own&&Math.abs(away)>1.1e6&&rate>1)pace(1);      // the orbits are not good for more than three thousand years
-    const say=jd=>new Intl.DateTimeFormat(T.locale||'ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date((jd-2440587.5)*864e5)),days=x=>(x<0?'−':'+')+T('{d} сут.',{d:T.num(Math.abs(x),0)}).replace(/ /g,'\u00a0');
+    const say=jd=>new Intl.DateTimeFormat(T.locale||'ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date((jd-2440587.5)*864e5)),days=x=>(x<0?'−':'+')+T('{d} сут.',{d:T.num(Math.abs(x),Math.abs(x)<9.95?1:0)}).replace(/ /g,'\u00a0');
     const t=own?say(a.v.date):still?T('сейчас'):days(away);if(t===drawn&&today.disabled===still)return;drawn=t;put(clock,t);room(clock,own?Array.from({length:12},(_,m)=>say(2461041.5+27+m*30.4)):[T('сейчас'),days(1000)]);
     clock.title=T(own?'Дата в картине':'Сколько прошло от настоящего времени');today.hidden=false;today.disabled=still;today.title=T(still?'сейчас':'Вернуть настоящее время');today.setAttribute('aria-label',today.title);
     put(long,own&&Math.abs(away)>18262?T('Так далеко от сегодняшнего дня места планет приблизительные.'):'');put(more,'');room(long,[]);room(more,[]);
@@ -271,7 +271,7 @@ function mount(parent,opt){
   signs.onclick=()=>signs.setAttribute('aria-expanded',box.classList.toggle('told-all'));
   const beat=setInterval(()=>{if(w&&rate===1&&!document.hidden)draw();},matchMedia('(pointer:coarse)').matches?400:220);
   return {box,hour:turn,pace,get rate(){return rate;},words,toStar,
-    show(world){pace(1);w=world&&!world.rogue&&!/^(belt|ring|craft|hole|companion|cluster|nebula|galaxy)$/.test(world.kind||'')?{...world,live:false,star:world.kind==='star'}:null;box.classList.toggle('star',!!(w&&w.star));{const a=w&&stage();base=a&&a.v.carried||0;stood='';}rates.dataset.of='-';box.classList.toggle('fixed',!!(w&&w.locked));anchor=null;if(w)words();else box.hidden=true;},
+    show(world){pace(1);w=world&&!world.rogue&&!/^(belt|ring|craft|hole|companion|cluster|nebula|galaxy)$/.test(world.kind||'')&&!(world.kind==='star'&&world.set==='mine')?{...world,live:false,star:world.kind==='star'}:null;box.classList.toggle('star',!!(w&&w.star));{const a=w&&stage();base=a&&a.v.carried||0;stood='';}rates.dataset.of='-';box.classList.toggle('fixed',!!(w&&w.locked));anchor=null;if(w)words();else box.hidden=true;},
     hide(){pace(1);w=null;box.hidden=true;},
     dispose(){pace(1);clearInterval(beat);box.remove();}};
 }
