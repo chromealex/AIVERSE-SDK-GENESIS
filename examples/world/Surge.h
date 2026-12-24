@@ -362,8 +362,10 @@ void main(){ vec3 d=normalize(vRay), eye=vec3(0.,sRidge.x,0.); float R=sX.w, b=d
   // No crest breaks all along: stretches of thick foam, stretches where only the slope is seen; wider ones where a pixel is wide.
   float cut=max(1.,wide/900.); vec3 along=vec3(Y/(52000.*cut),wave0*1.7,sPlace.z*.004); float part=.55*grain(along)+.30*grain(along*vec3(3.1,1.,1.)+7.)+.15*grain(along*vec3(9.7,1.,1.)+3.); part=mix(.12,1.25,smoothstep(.32,.64,part))*smoothstep(0.,.5,T);
   vec3 up=n, east=normalize(cross(pole,n)); float m=dot(up,S0()), open=cloudLit(d*(t/sY.w),1.); vec3 Es=airSunAt(R,m)*open, sky=airSky(m), hL, hT; airThrough(d,t,hL,hT);
-  float face=max(dot(normalize(up-east*.75),S0()),0.); vec3 white=vec3(.74,.78,.80)*.3183*(Es*max(m,0.)+sky), wall=vec3(.055,.085,.095)*.3183*(Es*face*1.6+sky), silt=vec3(.105,.098,.082)*.3183*(Es*max(m,0.)+sky);
-  float show=sColumns[5].w*mix(.15,1.,smoothstep(4.,17.,gap/wide)), aB=bare*.72*smoothstep(.05,.4,T), aS=slope*.85, aW=clamp(crest*.95*(.30+.62*part)+foam*(.12+.55*part),0.,.95);
+  float face=max(dot(normalize(up-east*.75),S0()),0.); vec3 white=vec3(.74,.78,.80)*.3183*(Es*max(m,0.)+sky), wall=vec3(.055,.085,.095)*.3183*(Es*face*1.6+sky), silt=vec3(.046,.050,.046)*.3183*(Es*max(m,0.)+sky);
+  float show=sColumns[5].w*mix(.15,1.,smoothstep(4.,17.,gap/wide)), rough=max(wide*3.,5000.), blot=.6*grain(vec3(Y/(rough*1.5),s/rough+wave0*9.,2.))+.4*grain(vec3(Y/(rough*.45),s/(rough*.4)+wave0*5.,4.)),
+    // Hollows keep their water, so the bed shows in patches with a ragged edge; the foam trails behind in rags, longer where the crest has broken.
+    rag=smoothstep(-26000.,-2000.,u)*smoothstep(.36,.60,blot+.16*smoothstep(-16000.,-4000.,u)), tail=smoothstep(-100.,900.,u)*exp(-max(s,0.)/(7000.*min(w,2.2)))*smoothstep(.45,.72,blot*.7+.3*part), aB=max(bare*.55,rag*smoothstep(-1500.,-2600.,u))*(.45+.55*smoothstep(.3,.6,blot))*.85*smoothstep(.05,.4,T), aS=slope*.85, aW=clamp(crest*.95*(.30+.62*part)+foam*(.12+.55*part)+tail*.45,0.,.95);
   vec3 L=silt*aB; float al=aB; L=mix(L,wall,aS); al=mix(al,1.,aS); L=L*(1.-aW)+white*aW; al=al*(1.-aW)+aW; al*=show; L*=show; if(al<.004) discard;
   o=vec4(rtsEncodeScene((L/al)*hT+hL)*al,al); }
 )";
