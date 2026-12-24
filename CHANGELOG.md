@@ -6,6 +6,8 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- World viewer: rock on every steep side, on all planets with air and on phones too. The pictures of the ground lie flat, so on a wall each texel was drawn out down metres of it: folds like those of a curtain, snow that ended in teeth, stripes under the lens. Now beds, ledges, joints, rubble and the edge of the snow are worked out in space (`cragged()` in `Ground.h`), and a material under the lens stands upright on a wall whatever cracks run through it (`mcLie` in `Macro.h`). The beds of walls in valleys cut by ice stand out by themselves (`Vistas.h`).
+- World viewer: no wall under a coast road (Arica). The road lies as high as its shore, and a slope of rock with an uneven edge goes down to the sea instead of a drop of up to 20 m over 4 m (`Graded.h`, test `planet_town`).
 - World viewer: no more hole in the ground at a walker's feet. The tile under the eye, out of the picture, could stay a rough draft metres lower than the ground around it (`Ground::choose`, test `world_ground`).
 - World viewer: low beaches run into the sea without a step. The folds drawn between the measurements could cut the bed up to two metres down right at the water's edge (Paphos): a jagged rim instead of surf. Test `planet_ground`.
 - Site, Tatooine: the button of the canyon leads there again, the storm comes from any place and is thinner (`stormVeil` in a planet's numbers), so that rocks a kilometre away show in it; both suns of the sunset stand clear of the panel of time.
