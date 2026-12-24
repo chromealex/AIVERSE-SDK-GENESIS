@@ -20,7 +20,8 @@ public:
     /// hip, knee and the bone the two reach with; the foot is that bone or one below it.
     /// tip: the place of the sole the leg stands on, in the axes of the foot's bone; at: where it is in the model at rest; edge: the outermost
     /// points of the sole; low, base: height of the lowest of them at rest and while it stands in the walk; stands: when that is, over one cycle.
-    struct Leg { int a=-1, b=-1, c=-1, foot=-1; float3 tip, at; double low=0, base=0, reach=0, air=.2; std::vector<int> below; std::vector<float3> edge; std::array<bool,32> stands{}; bool down(double phase) const { return stands[std::size_t((phase-std::floor(phase))*32)&31]; } };
+    /// hurries: it stands for less than half a cycle, as in a run.
+    struct Leg { int a=-1, b=-1, c=-1, foot=-1; float3 tip, at; double low=0, base=0, reach=0, air=.2; std::vector<int> below; std::vector<float3> edge; std::array<bool,32> stands{}; bool hurries() const { return std::count(stands.begin(),stands.end(),true)<16; } bool down(double phase) const { return stands[std::size_t((phase-std::floor(phase))*32)&31]; } };
     struct Rig { std::vector<Leg> legs; double top=1; bool any() const { return !legs.empty(); } };
     struct Step { Vec hold, off, normal, lies; double high=0, asked=-1, s=0, sink=0, gave=-1e9, stood=-1e9; bool down=true, own=false, over=false; };     // over: farther than the leg reaches; hold: metres from the middle of the planet, on the ground; off: how far the foot is from where the clip wants it; sink: metres it has still to go down into a print that was made under it
     struct State { std::vector<Step> legs; double at=-1e9, rise=0, slope=0, lean=0, sag=0; };
@@ -83,7 +84,7 @@ public:
         bool anew=fresh; int flying=0; for (const auto& s:st.legs) flying+=!s.down;
         std::vector<double>& far=scratch(n); double worst=0; std::size_t late=n;
         for (std::size_t i=0;i<n;++i) { Step& s=st.legs[i]; const Vec t=want(i); if (fresh) { s.hold=t; s.lies=s.normal=body.up; if (!ask(s)) s.hold=planet::normalize(t)*(body.radius+body.height); s.lies=s.normal; }
-            const double reach=rig.legs[i].reach*size; far[i]=s.down ? planet::length(flat(s.hold-t))/reach : 0; if (s.down && s.over && going>.5 && now-s.gave>kGiven && (reach<.3 || now-s.stood>.09*std::sqrt(reach))) far[i]=std::max(far[i],kLate*1.6);
+            const double reach=rig.legs[i].reach*size; far[i]=s.down ? planet::length(flat(s.hold-t))/reach : 0; if (s.down && s.over && going>.5 && now-s.gave>kGiven && (reach<.3 || now-s.stood>.09*std::sqrt(reach) || rig.legs[i].hurries())) far[i]=std::max(far[i],kLate*1.6);
             // Who stands sets the feet back under the body, one leg after another; who walks waits for the clip as long as the leg can reach.
             const bool beside=!st.legs[(i+1)%n].down || !st.legs[(i+n-1)%n].down; const double bound=going>.5 ? kLate : kStray;
             if (far[i]>bound && far[i]>worst && (far[i]>kLate*1.5 || (!beside && flying<int(std::max<std::size_t>(1,n/3))))) { worst=far[i]; late=i; } }
@@ -148,6 +149,12 @@ public:
         if (!l.edge.empty()) { o.aside=(x0+x1)/2-q.x; o.ahead=(z0+z1)/2-q.z; } return o;
     }
 
+    /// Sets the turn of a bone in the model's axes and refreshes what hangs on it.
+    static void turn(const aiverse::render::Model& m, Pose& pose, std::vector<mat4>& world, int parent, int node, quat q, const std::vector<int>& below) {
+        const quat r=aiverse::render::rotationOf(world[std::size_t(parent)]); pose[std::size_t(node)].r=aiverse::render::qnormalize(quat{-r.x,-r.y,-r.z,r.w}*q);
+        for (int i:below) { const auto& p=pose[std::size_t(i)]; world[std::size_t(i)]=world[std::size_t(m.nodes[std::size_t(i)].parent)]*mat4::trs(p.t,p.r,p.s); }
+    }
+
 private:
     static double lowest(const mat4& foot, const Leg& l) { double y=1e9; for (const auto& e:l.edge) y=std::min(y,double(foot.transformPoint(e).y)); return l.edge.empty() ? double(foot.transformPoint(l.tip).y) : y; }
     struct Goal { Vec to; quat shank, foot; };
@@ -159,11 +166,6 @@ private:
     static float3 narrow(Vec v) { return {float(v.x),float(v.y),float(v.z)}; }
     static std::vector<double>& scratch(std::size_t n) { static thread_local std::vector<double> v; v.assign(n,0); return v; }
     static void gather(const aiverse::render::Model& m, int node, std::vector<int>& out) { out.push_back(node); for (int c:m.nodes[std::size_t(node)].children) gather(m,c,out); }     // parents first
-    /// Sets the turn of a bone in the model's axes and refreshes what hangs on it.
-    static void turn(const aiverse::render::Model& m, Pose& pose, std::vector<mat4>& world, int parent, int node, quat q, const std::vector<int>& below) {
-        const quat r=aiverse::render::rotationOf(world[std::size_t(parent)]); pose[std::size_t(node)].r=aiverse::render::qnormalize(quat{-r.x,-r.y,-r.z,r.w}*q);
-        for (int i:below) { const auto& p=pose[std::size_t(i)]; world[std::size_t(i)]=world[std::size_t(m.nodes[std::size_t(i)].parent)]*mat4::trs(p.t,p.r,p.s); }
-    }
 };
 
 } // namespace genesis::world
