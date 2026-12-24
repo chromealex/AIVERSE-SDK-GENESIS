@@ -1179,7 +1179,8 @@ private:
         const Three<Real> soil=uSoil*(unit+tone*Real(lerp(.75,1.05,bare))+mott*Real(.48)+finest*Real(.14));
         Real co, layer;
         turn((h+wide*Real(90)+mid*Real(22))*Real(1/(19*2*kPi)),co,layer);
-        const Three<Real> rock=color(look.rock)*((unit+tone*Real(.45)+mott*Real(.34)+finest*Real(.20))*(unit+layer*Real(.2)*smooth(.16,.42,steep)*Real(.6)));
+        const Real stained=look.sea && !look.earth && !look.measuredColor && !paved && look.pressurePa>2000 ? clamp(Real(.58)+mott*Real(.6)+tone*Real(.25),Real(.12),Real(.92)) : zero;      // where it rains, rock weathers to the colour of the soil that comes of it
+        const Three<Real> rock=mix(color(look.rock),uSoil*Real(.72),stained)*((unit+tone*Real(.45)+mott*Real(.34)+finest*Real(.20))*(unit+layer*Real(.2)*smooth(.16,.42,steep)*Real(.6)));
         Three<Real> col=mix(mix(soil,rock,rocky),sand,sandy);
         if (look.sea) {
             const Real beach=smooth(4.5,1.2,above+mid*Real(2))*smooth(.22,.05,steep)*(unit-Real(.55)*most(trees,herbMap))*Real(std::min(1.,150/step));      // a beach is a hundred metres wide, not a point of a coarse tile

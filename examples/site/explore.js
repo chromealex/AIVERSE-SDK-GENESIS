@@ -426,8 +426,12 @@ const VISTAS={towers:["Каменный лес","Башни известняка
   gate:["Закат между горами","Здесь звезда садится точно в проём между хребтами. Размер её диска следует из звезды и расстояния до неё."]};
 async function wonders(w){      // four at most where creatures live: those come first, and the ball stays in sight
   const first=v=>v.kind==='gate'||v.kind==='braids';
-  if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set(),list=await scene.view.vistas(w.id,24);if(!list.length){w.wonders=false;return;}
-  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living||w.set==='films'?4:9).map(({kind,lat,lon,distance,tilt,heading,sun})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:10})}}));
+  if(w.wonders||(w.highlights||[]).length||!scene||!scene.view.vistas)return;w.wonders=true;const kinds=new Set();let list=await scene.view.vistas(w.id,24);
+  // The star must be seen as it goes down: a gap where its planet or a moon stands before it is left for another one; where there is none, no button.
+  const free=v=>v.kind!=='gate'||!scene.view.free||scene.view.free(w.id,v,v.sun)>.98;
+  if(list.some(v=>v.kind==='gate')&&!list.some(v=>v.kind==='gate'&&free(v)))list=await scene.view.vistas(w.id,90);
+  const gates=list.filter(v=>v.kind==='gate'&&free(v));list=list.filter(free);if(!list.length){w.wonders=false;return;}
+  w.highlights=list.filter(v=>VISTAS[v.kind]&&!kinds.has(v.kind)&&kinds.add(v.kind)).sort((a,b)=>first(b)-first(a)).slice(0,w.living||w.set==='films'?4:9).map(({kind,lat,lon,distance,tilt,heading,sun})=>({title:VISTAS[kind][0],text:VISTAS[kind][1],lat,lon,fair:kind==='braids'?'fog':'clear',go:{lat,lon,distance,tilt,heading,...(sun?{sun}:kind==='gate'?{}:{hour:10})},...(kind==='gate'?{gates}:{})}));
   if(ground(now)===w){const p=$('#story'),told=p?p.textContent:'';places(w);if(told)say(told);if(landed===w)pins(w);}
 }
 function places(w){
@@ -448,7 +452,8 @@ const fair=h=>{const w=now,t=performance.now();(function look(){if(now!==w||perf
 spots.addEventListener('click',e=>{const v=active(),k=e.target.closest('[data-kind]');if(k){kind=+k.dataset.kind;kinds();return;}const b=e.target.closest('[data-i]');if(!b||!v)return;
   const was=b.getAttribute('aria-pressed')==='true';for(const x of spots.querySelectorAll('[data-i]'))x.setAttribute('aria-pressed',x===b);
   if(now.swarm){v.filter(CRAFT[+b.dataset.i][0]);if(!$('#home').hidden)v.rise?v.rise():v.home();return;}
-  const h=now.highlights[+b.dataset.i];if(v.maybe)v.maybe(!!h.maybe&&!was);if(h.maybe&&was){b.setAttribute('aria-pressed','false');say(story='');return;}      // what is not confirmed is drawn only while it is chosen
+  const h=now.highlights[+b.dataset.i];if(h.gates){const g=h.gates.find(g=>!scene.view.free||scene.view.free(now.id,g,g.sun)>.98);if(g){const {lat,lon,distance,tilt,heading,sun}=g;h.lat=lat;h.lon=lon;h.go={lat,lon,distance,tilt,heading,...(sun?{sun}:{})};}}      // moons have gone on since the list was made
+  if(v.maybe)v.maybe(!!h.maybe&&!was);if(h.maybe&&was){b.setAttribute('aria-pressed','false');say(story='');return;}      // what is not confirmed is drawn only while it is chosen
   say(story=T(h.text));
   if(h.jd&&scene&&v===scene){then??=[scene.view.jd,now.id];scene.view.time(h.jd);}else back2();      // another moment: a comet beside the Sun
   if(h.aside)soon(()=>{const s=scene.state().sun;v.go({lat:12,lon:s?s.lon+100:0,distance:h.go.distance});});      // from the side, so that the tail lies across the picture

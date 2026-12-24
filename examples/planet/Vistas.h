@@ -111,15 +111,15 @@ public:
     }
     /// How a camera over the ground is told to stand there: the point in the middle of the picture, metres to it, degrees from straight down and from north.
     struct Pose { double lat=0, lon=0, distance=0, tilt=0, heading=0; };
-    /// The place on the planet that has the star overhead when it stands in the gap of a Gate, half behind the last of the mountains. It goes down
-    /// due west or comes up due east there, as at the equinox of any planet that turns; false for other kinds and where the star never moves.
+    /// The place on the planet that has the star overhead when it stands in the gap of a Gate, its whole disc just clear of the last mountains (a
+    /// very wide one half behind them). It goes down due west or comes up due east there, as at the equinox of any planet that turns; false for
+    /// other kinds and where the star never moves.
     bool dusk(const Vista& v, double& lat, double& lon) const {
         if (v.kind!=Vista::Gate || ground_.planet().locked) return false;
-        const auto e=seat(v); const Vec stand=at(v,e.x,e.y), eye=stand*(R_+std::max(height(stand,4),std::max(sea(),-1e5))+e.up); double high=-1;
-        for (double x=e.x+400;x<140000;x+=x<32000 ? 80 : 400) {      // far mountains too: a summit may stand over the last of the ranges
-            const Vec d=at(v,x,e.y); high=std::max(high,dot(normalize(d*(R_+std::max(height(d,60),std::max(sea(),-1e5)))-eye),stand)); }
-        const double up=std::asin(high)+.002; const Vec level=normalize(v.ahead-stand*dot(v.ahead,stand)), star=level*std::cos(up)+stand*std::sin(up); lat=latitude(star); lon=longitude(star); return true;
+        const Vec stand=at(v,v.eye.x,v.eye.y); const double up=skyline(v)+over(); const Vec level=normalize(v.ahead-stand*dot(v.ahead,stand)), star=level*std::cos(up)+stand*std::sin(up); lat=latitude(star); lon=longitude(star); return true;
     }
+    /// Whether the star of a locked planet, which never moves, is seen over what stands before the eye of a Gate. True for all the rest.
+    bool open(const Vista& v) const { return v.kind!=Vista::Gate || !ground_.planet().locked || std::asin(std::clamp(at(v,v.eye.x,v.eye.y).x,-1.,1.))>skyline(v)+over()*.8; }
     Pose pose(const Vista& v) const {
         const auto e=seat(v); const auto top=[&](Vec d) { return R_+std::max(height(d,4),std::max(sea(),-1e5)); };
         const Vec stand=at(v,e.x,e.y), eye=stand*(top(stand)+e.up), aim=at(v,e.tx,e.ty)*(R_+v.plain(e.tx,e.ty)+e.tup)-eye; const Vec level=normalize(aim-stand*dot(aim,stand));
@@ -142,7 +142,7 @@ public:
             const std::uint32_t h=hash(k,977,seed_), g=hash(int(h),k,seed_+5); const int face=int(h%6u), x=int((h>>8)%unsigned(m)), y=int((g>>8)%unsigned(m));
             const double noon=ground_.planet().locked ? Tile{face,level_,x,y}.at(.5,.5).x : 1; if (noon<0 || (noon>.12 && noon<.25)) continue;
             const auto* v=cell(face,x,y); if (noon<.25 && !(v && v->kind==Vista::Gate)) continue;      // where the star never rises there is nothing to look at; at the edge of the day it never goes down
-            ++seen; if (v) {
+            ++seen; if (v && open(*v)) {
                 auto& to=by[v->kind]; if (std::find(to.begin(),to.end(),v)==to.end()) to.push_back(v); }
         }
         std::vector<const Vista*> out;
@@ -160,6 +160,15 @@ public:
     Vec at(const Vista& v, double x, double y) const { return normalize(v.at+v.ahead*(x/R_)+v.aside*(y/R_)); }
 
 private:
+    /// How far the middle of the star's disc stands over the skyline to be seen, radians.
+    double over() const { const double r=std::max(ground_.planet().starRad,.0045); return .001+(r>.009 ? r*.45 : r*1.15); }
+    /// The height of the skyline in the gap, radians over the level: the mountains out to the farthest that can stand there, and the woods on them. Looked for over the width of the disc.
+    double skyline(const Vista& v) const {
+        const auto e=seat(v); const Look& l=ground_.planet(); const Vec stand=at(v,e.x,e.y), eye=stand*(R_+std::max(height(stand,4),std::max(sea(),-1e5))+e.up); const double wide=std::min(std::max(l.starRad,.0045),.02), wood=l.canopy && v.trees>.05 ? l.wood.heightM*1.35 : 0; double high=-1;
+        for (int side=-1;side<2;++side) for (double x=400;x<140000;x+=x<32000 ? 90 : 450) {
+            const Vec d=at(v,e.x+x,e.y+side*wide*x); const double h=std::max(height(d,60),std::max(sea(),-1e5)); high=std::max(high,dot(normalize(d*(R_+h+wood*ramp(.45,.25,(h-v.base)/v.tall))-eye),stand)); }
+        return std::asin(high);
+    }
     struct Form {
         double h=0, lift=0, own=0;                               // height; metres over the land that was; how much of the place is here, 0..1
         double water=-std::numeric_limits<double>::infinity();   // the level of a lake or a river over this point
@@ -818,9 +827,9 @@ private:
         if (f.water>-1e29 && f.water>=f.h-1e-6 && own>=.9) { c.lake=255; c.sand=c.rock=c.snow=c.grass=c.trees=c.ice=0; c.soil=0; c.wet=255; return; }
         if (l.sea && h<=0) return;
         const Cover before=c; own*=f.tint;
-        const double cliff=ramp(.55,1.15,slope*(1+.6*ramp(20,300,step))), bare=std::clamp(std::max(cliff*ramp(.02,.25,f.own),f.bare*ramp(.02,.45,own)),0.,1.);
+        const double held=l.sea ? .20*std::max(v.trees,v.herbs*.6) : 0, cliff=ramp(.55+held,1.15+held,slope*(1+.6*ramp(20,300,step))+.16*wave(x,y,46,v.seed+107)*seen(46,step)), bare=std::clamp(std::max(cliff*ramp(.02,.25,f.own),f.bare*ramp(.02,.45,own)),0.,1.);
         // Snow as cold as the new height makes it.
-        const double temp=v.warmC-std::clamp(6.5*l.gravityG,0.,10.)*(h-v.base)/1000, cold=l.sea ? ramp(1.5,-5,temp+4*wave(x,y,260,v.seed+111)+2*wave(x,y,60,v.seed+112))*ramp(1.5,.75,slope) : 0;
+        const double temp=v.warmC-std::clamp(6.5*l.gravityG,0.,10.)*(h-v.base)/1000, cold=l.sea ? ramp(-1.5,-7,temp+2.2*wave(x,y,260,v.seed+111)+1.1*wave(x,y,60,v.seed+112))*ramp(1.5,.75,slope) : 0;
         const double was=1-c.snow/255., snow=std::clamp(std::max(cold*ramp(60,260,f.lift),c.snow/255.*mix(1,ramp(1.4,.7,slope),own)),0.,1.);
         const auto lin=[](std::uint8_t b) { const double q=b/255.; return q*q; }; double col[3]={lin(c.color[0]),lin(c.color[1]),lin(c.color[2])};
         const double mott=.5*wave(x,y,170,v.seed+113)+.35*rough(x,y,37,4,.6,v.seed+114,step), wood=f.wood>=0 ? f.wood*std::min(1.,v.trees*1.7)*ramp(1.0,.55,slope) : c.trees/255., herb=f.meadow>=0 ? f.meadow*std::min(1.,.25+v.herbs*1.4) : c.grass/255.;
@@ -832,7 +841,9 @@ private:
         if (k>0 && rust>0) {
             const bool vivid=v.kind==Vista::Stripes; const double iron=std::clamp(.62+.9*red,0.,1.), light=vivid ? .34 : .27;
             const double hue[3]={light*mix(1.10,1.28,iron),light*mix(.92,vivid ? .50 : .60,iron),light*mix(.70,vivid ? .30 : .34,iron)}; const double much=std::min(1.,k*1.1)*rust; for (int i=0;i<3;++i) rock[i]=mix(rock[i],hue[i],much);
-        } else if (l.sea && f.tone>.2) { const double granite[3]={.36,.35,.33}; for (int i=0;i<3;++i) rock[i]=mix(rock[i],granite[i],.8); }
+        } else if (l.sea && f.tone>.2) { const double granite[3]={.29,.265,.23}; for (int i=0;i<3;++i) rock[i]=mix(rock[i],granite[i],.6); }
+        // Where it rains, rock weathers to the colour of the soil that comes of it, here more, there less, and no edge between the two is even.
+        if (l.sea && l.pressurePa>2000) { const double soil[3]={l.soil.r,l.soil.g,l.soil.b}, much=(1-.8*std::min(k*1.1,1.))*std::clamp(.58+.55*mott+.25*wave(x,y,640,v.seed+108),.12,.92); for (int i=0;i<3;++i) rock[i]=mix(rock[i],soil[i]*.72,much); }
         double ground[3]; const double floor=std::min(1.,k*1.2)*own*(1-grass)*.75*rust; for (int i=0;i<3;++i) ground[i]=mix(col[i],rock[i]*1.02,floor);
         // Meadow and wood in the colours of the planet's plants.
         const double herbC[3]={l.herb.r,l.herb.g,l.herb.b}, leafC[3]={l.leaf.r,l.leaf.g,l.leaf.b}, soilC[3]={l.soil.r,l.soil.g,l.soil.b};
