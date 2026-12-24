@@ -254,6 +254,8 @@ float volumeHides(float T,float t,float end){ return t>0.?(1.-T)*(1.-T)*(1.-smoo
 // Light and transmittance at a full pixel; end: how far that pixel looks. Neighbours that look past an edge do not count.
 vec4 volumeAt(sampler2D color,sampler2D far,vec2 uv,float end,out float t){ vec2 z=vec2(textureSize(color,0)), q=uv*z-.5, b=floor(q); q-=b; vec4 s=vec4(0.); float w=0., wt=0.; t=-1.; end=min(end,1e30);
   for(int k=0;k<4;k++){ ivec2 e=ivec2(k&1,k>>1), i=clamp(ivec2(b)+e,ivec2(0),ivec2(z)-1); vec2 m=mix(1.-q,q,vec2(e)); vec4 g=texelFetch(far,i,0); vec2 f=vec2(farGet(g.xy),farGet(g.zw)); float same=exp(-min(abs(log2(max(f.y,1e-3)/max(end,1e-3)))*6.,16.)), a=m.x*m.y*mix(same,1.,volumeHides(g.a,f.x,min(f.y,end)))+1e-7*m.x*m.y+1e-12; s+=texelFetch(color,i,0)*a; w+=a; if(f.x>0.){ t=wt>0.?mix(t,f.x,a/(wt+a)):f.x; wt+=a; } }
+  if(w<.02){ s=vec4(0.); w=0.; wt=0.; t=-1.;       // beside an edge none of the four looks as far as this pixel: one farther off does
+    for(int y=-2;y<4;y++) for(int x=-2;x<4;x++){ ivec2 e=ivec2(x,y), i=clamp(ivec2(b)+e,ivec2(0),ivec2(z)-1); vec2 r=vec2(e)-q; vec4 g=texelFetch(far,i,0); vec2 f=vec2(farGet(g.xy),farGet(g.zw)); float a=exp(-min(abs(log2(max(f.y,1e-3)/max(end,1e-3)))*6.,16.)-.7*dot(r,r))+1e-12; s+=texelFetch(color,i,0)*a; w+=a; if(f.x>0.){ t=wt>0.?mix(t,f.x,a/(wt+a)):f.x; wt+=a; } } }
   if(t<=0.&&s.a<w) for(int y=-2;y<3;y++) for(int x=-2;x<3;x++) t=max(t,farGet(texelFetch(far,clamp(ivec2(b)+ivec2(x,y),ivec2(0),ivec2(z)-1),0).xy));   // the gathering has spread it a little
   return s/w; }
 )";

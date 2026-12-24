@@ -92,30 +92,36 @@ layout(location=0) in vec3 a_pos;
 out vec3 v_dir;
 void main() { v_dir=d_right.xyz*(a_pos.x+d_right.w)*d_back.w+d_up.xyz*(a_pos.y+d_up.w)*d_pole.w-d_back.xyz;gl_Position=vec4(a_pos.xy,DEPTH,1.0); }
 )";
-        const std::string spaceF=shared+domeBlock+R"(
+        // The face of the star and what a lens adds round it.
+        const std::string face=R"(
+vec3 starFace(vec3 d,float px){ float a=2.0*asin(min(length(d-aTo.xyz)*0.5,1.0)),R=max(aTo.w,px*0.8),x=a/R; if(d_sun.x<=0.0)return vec3(0);
+    // Its true size; the glow is what a lens adds, so round a giant it is not wider than the lens makes it.
+    return AIR_WHITE*(d_sun.y*smoothstep(1.0+px/R,1.0-px/R,x)*sqrt(max(1.0-min(x*x,1.0),0.09))+d_sun.x*mix(1.0,0.35,d_sun.z)*(0.9*exp(-max(x-1.0,0.0)*0.9*(1.0+R*33.0))+0.02*exp(-max(a,0.0)*9.0)))*mix(vec3(1),vec3(0.42,0.25,0.17),d_sun.z); }     // red as its face is close by (Star.h)
+)";
+        const std::string spaceF=shared+domeBlock+face+R"(
 in vec3 v_dir;
 layout(location=0) out vec4 o_color;
 void main() {
-    vec3 d=normalize(v_dir),c=vec3(0);
-    float px=length(fwidth(d));
-    float a=2.0*asin(min(length(d-aTo.xyz)*0.5,1.0)),R=max(aTo.w,px*0.8);
-    float x=a/R;
-    // Its true size; the glow is what a lens adds, so round a giant it is not wider than the lens makes it.
-    if(d_sun.x>0.0)c+=AIR_WHITE*(d_sun.y*smoothstep(1.0+px/R,1.0-px/R,x)*sqrt(max(1.0-min(x*x,1.0),0.09))+d_sun.x*mix(1.0,0.35,d_sun.z)*(0.9*exp(-max(x-1.0,0.0)*0.9*(1.0+R*33.0))+0.02*exp(-max(a,0.0)*9.0)))*mix(vec3(1),vec3(0.42,0.25,0.17),d_sun.z);     // red as its face is close by (Star.h)
+    vec3 d=normalize(v_dir),c=starFace(d,length(fwidth(d)));
     o_color=vec4(rtsEncodeScene(c),1.0);
 })";
-        const std::string airF=shared+domeBlock+R"(
+        const std::string airF=shared+domeBlock+face+R"(
 in vec3 v_dir;
 layout(location=0) out vec4 o_color;
 void main() {
-    vec3 d=normalize(v_dir),L,T;vec2 s=hit(aEye.xyz,d,aSize.y);
+    vec3 d=normalize(v_dir),L,T;float px=length(fwidth(d));vec2 s=hit(aEye.xyz,d,aSize.y);
     if(s.y<=max(s.x,0.0))discard;
     // A ray that ends on the ground is the ground's own business.
     vec2 g=hit(aEye.xyz,d,aSize.x-20000.0);
     if(g.x>0.0 && g.x<1e29)s.y=min(s.y,g.x);
     airWalk(aEye.xyz,d,aTo.xyz,max(s.x,0.0),s.y,AIR_RIM,L,T);L*=aOzone.w;
     if(s.x<=0.0)airMist(d,s.y,L,T);     // the dust or the fog one stands in hides the sky too
-    o_color=vec4(rtsEncodeScene(L),1.0-dot(T,vec3(0.3,0.4,0.3)));
+    // The blending knows one grey loss for all colours; what the star itself has lost of each is made good here: a low one is red.
+    float g1=dot(T,vec3(0.3,0.4,0.3));
+#if AIVERSE_HDR
+    if(s.x<=0.0)L+=starFace(d,px)*(T-g1);
+#endif
+    o_color=vec4(rtsEncodeScene(L),1.0-g1);
 })";
         gfx::ShaderDesc d; d.uniformSlots=3;
         const auto make=[&](const std::string& v, const std::string& f, int textures, const char* name) { d.glslVertex=v.c_str(); d.glslFragment=f.c_str(); d.textureSlots=textures+(textures<2 ? 5-textures : 3); d.label=name; return dev.createShader(d); };
@@ -143,6 +149,7 @@ void main() {
         const std::uint32_t one=0xffffffffu; gfx::TextureDesc t; t.width=t.height=1; t.data=&one; white=dev.createTexture(t);
         return ballPipe.valid() && ringPipe.valid() && airPipe.valid() && spacePipe.valid() && ballIb.valid() && ringIb.valid() && screen.valid();
     }
+    mutable float face_[3]={0,0,0};         // of the star, as space() has drawn it in this frame
     static Dome dome(const Frame& f, float3 right, float3 up, float3 back) {
         Dome d{};
         const float th=std::tan(f.camera.fovY*.5f), sx=-f.camera.lensShift.x-f.camera.jitter.x, sy=-f.camera.lensShift.y-f.camera.jitter.y;       // the ray of a pixel: back from the shifted picture
@@ -150,7 +157,7 @@ void main() {
         return d;
     }
     void space(gfx::Device& dev, const Frame& f, const Air& air, float3 right, float3 up, float3 back, float glow, float disc=60, float cool=0) const {
-        auto d=dome(f,right,up,back); d.sun[0]=glow; d.sun[1]=disc; d.sun[2]=cool;      // light of the star's face beside white; 1: a red giant
+        face_[0]=glow; face_[1]=disc; face_[2]=cool; auto d=dome(f,right,up,back); d.sun[0]=glow; d.sun[1]=disc; d.sun[2]=cool;      // light of the star's face beside white; 1: a red giant
         dev.setPipeline(spacePipe); dev.setUniforms(0,&d,sizeof d); air.bind(dev,2); dev.setVertexBuffer(screen); dev.draw(3);
     }
     void air(gfx::Device& dev, const Frame& f, const Air& a, float3 right, float3 up, float3 back, bool zeroToOne) const {
@@ -161,7 +168,7 @@ void main() {
         double far=(std::sqrt(std::max(r*r-R*R,0.0))+std::sqrt(t*t-R*R))/f.unit;
         if (far>kPlain) far=kPlain*(1+std::log(far/kPlain));
         const double n=f.camera.zNear, z=f.camera.zFar, ndc=zeroToOne ? z/(z-n)-z*n/((z-n)*far) : (z+n)/(z-n)-2*z*n/((z-n)*far);
-        d.sun[3]=float(std::min(ndc,.99998));
+        d.sun[3]=float(std::min(ndc,.99998)); std::copy(face_,face_+3,d.sun);
         dev.setPipeline(airPipe); dev.setUniforms(0,&d,sizeof d); a.bind(dev,2); dev.setVertexBuffer(screen); dev.draw(3);
     }
     void ball(gfx::Device& dev, aiverse::render::Renderer3D& r, const Frame& f, const Body& b, const Air& a, const Skin& s) const {
