@@ -1,6 +1,7 @@
 // The worker of the page that computes the ground: maps in, sheets out. No renderer, no shared memory.
 #include "Archon.h"
 #include "FaunaPlace.h"
+#include "../planet/Shoal.h"
 #include "../planet/Fires.h"
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
@@ -310,17 +311,8 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
 }
 /// The nearest shallow water with light down to the bed, for a look at who lives in it: "latitude longitude depth"; empty where there is none.
 EMSCRIPTEN_KEEPALIVE const char* world_shoal(int body, double lat, double lon) {
-    words.clear(); const auto& s=*bodies[std::size_t(body)]; const double R=s.radius(), sea=s.sea(); if (!(sea>-1e5)) return words.c_str();
-    const planet::Vec from=planet::direction(lat,lon), e=planet::normalize(planet::cross(std::fabs(from.y)>.99 ? planet::Vec{1,0,0} : planet::Vec{0,1,0},from)), n=planet::cross(from,e);
-    const auto deep=[&](planet::Vec d, double step) { return sea-s.height(d,step); };
-    for (double far=1500;far<R*3.1;far*=1.055) for (int k=0;k<20;++k) {
-        const double a=(k+std::fmod(far,1.))*planet::kPi/10, b=far/R; const planet::Vec side=e*std::cos(a)+n*std::sin(a), d=planet::normalize(from*std::cos(b)+side*std::sin(b));
-        if (std::fabs(planet::latitude(d))>58 || s.warmth(d)<3) continue; const double z=deep(d,200); if (z<8 || z>45) continue;
-        // The finer ground may say otherwise; and there must be room around.
-        const double z1=deep(d,2); if (z1<12 || z1>24) continue; bool open=true; for (int i=0;i<6 && open;++i) { const double q=i*planet::kPi/3, w=deep(planet::normalize(d+(e*std::cos(q)+n*std::sin(q))*(120/R)),20); open=w>7 && w<90; } if (!open) continue;
-        char t[96]; std::snprintf(t,sizeof t,"%.6f %.6f %.1f",planet::latitude(d),planet::longitude(d),z1); words=t; return words.c_str();
-    }
-    return words.c_str();
+    words.clear(); planet::Shoal p; if (!planet::shoal(*bodies[std::size_t(body)],planet::direction(lat,lon),p)) return words.c_str();
+    char t[96]; std::snprintf(t,sizeof t,"%.6f %.6f %.1f",planet::latitude(p.at),planet::longitude(p.at),p.bed); words=t; return words.c_str();
 }
 /// The years since people landed on a body with a camp (planet/Verdure.h): what is filled from now on is as green as that.
 EMSCRIPTEN_KEEPALIVE void world_verdure(int body, double years) { if (const auto* v=planet::verdureOf(bodies[std::size_t(body)].get())) v->years(years); }
