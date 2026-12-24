@@ -89,14 +89,15 @@ window.GenesisFilms = async o => {
   // On the wheel and in the cells a body is a square: its own small picture, a star is painted from its temperature.
   const face = id => `films/pictures/${id}-face.webp${V}`, sun = k => { const c = document.createElement('canvas'); c.width = c.height = 192; window.GenesisStar.paint(c.getContext('2d'), 96, 96, 82, k, .25); return c.toDataURL('image/webp', .9); };
   systems.forEach((q, n) => {
-    const s = q.star, light = { starK: s.kelvin, starL: s.radiusSun ? [s, ...s.companions || []].reduce((a, m) => a + m.radiusSun ** 2 * (m.kelvin / 5772) ** 4, 0) : null, starM: s.massSun }, common = { set: 'films', invented: true, film: s.id, calculated: true };
+    const s = q.star, light = { starK: s.kelvin, starL: s.radiusSun ? [s, ...s.around ? [] : s.companions || []].reduce((a, m) => a + m.radiusSun ** 2 * (m.kelvin / 5772) ** 4, 0) : null, starM: s.massSun }, common = { set: 'films', invented: true, film: s.id, calculated: true };
     const middle = { id: s.id, ...common, kind: 'star', parent: null, order: n, ...light, main: q.planets[0].id, system: () => q, thumb: s.radiusSun ? sun(s.kelvin) : face(s.id), cls: null, radiusKm: s.radiusSun ? s.radiusSun * 695700 : 2.95325 * s.massSun, massSun: s.massSun, hole: !s.radiusSun, meanC: s.radiusSun ? s.kelvin - 273 : null, moons: q.planets.length + q.planets.flatMap(p => p.moons || []).length, span: Math.max(...q.planets.map(p => p.au)), notes: {} };
     // A planet, then its moons: on the wheel all of them stand beside the star.
     middle.kids = q.planets.flatMap(p => [p, ...(p.moons || []).map(m => ({ ...m, au: p.au, around: p.id, orbitKm: m.km, radiusEarth: m.radiusKm / 6371 }))]).map(p => {
       const plain = { id: p.id, ...common, kind: p.orbitKm ? 'moon' : 'planet', parent: s.id, around: p.around, flies: true, order: p.au + (p.orbitKm || 0) / 1e9, ...light, thumb: face(p.id), kids: null, cls: null, radiusKm: p.radiusEarth * 6371, meanC: null, minC: null, maxC: null, gases: [], au: p.orbitKm ? null : p.au, orbitKm: p.orbitKm, periodDays: p.days, dayHours: p.dayHours || null, locked: false, ecc: p.e, M0: p.phase, notes: {} };
       if (!p.numbers) return Object.assign(plain, p.gas ? { gravity: p.gas.gravityG } : {});
       const m = p.numbers, air = m.make.env, o2 = air[2] / 1e3, co2 = air[8] / 1e6;
-      return { ...plain, gravity: m.gravityG, meanC: Math.round(m.surfaceC), minC: null, maxC: null, pressurePa: m.pressurePa,
+      // The buttons of Tatooine lead to all kinds of its places already.
+      return { ...plain, wonders: p.id === 'film-tatooine', gravity: m.gravityG, meanC: Math.round(m.surfaceC), minC: null, maxC: null, pressurePa: m.pressurePa,
         gases: [['N₂', Math.max(0, 1 - o2 - co2)], ['O₂', o2], ['CO₂', co2]].filter(g => g[1] > 1e-4), dayHours: m.locked ? null : m.dayHours, locked: m.locked };
     }); worlds.push(middle, ...middle.kids);
   });
@@ -121,7 +122,8 @@ window.GenesisFilms = async o => {
   let at = null; const row = () => at && at.spots.querySelector('div:not(.clock)');
   function buttons() {
     const go = at && at.world.film && PLACES[at.world.id].go; if (!go) return; let e = row(); if (!e) { e = document.createElement('div'); at.spots.prepend(e); }
-    e.innerHTML = go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join(''); at.spots.hidden = false;
+    for (const b of e.querySelectorAll('[data-film]')) b.remove();      // wonders of the ground may stand there already, or come later: these go first
+    e.insertAdjacentHTML('afterbegin', go.map(([k, n]) => `<button type="button" data-film="${k}" aria-pressed="false">${esc(T(n))}</button>`).join('')); at.spots.hidden = false;
   }
   // Pandora: its giant stands over longitude 0 for ever. Places: a glade in a wood on the other side, the shore from where the giant is seen a third of the way up.
   const GLOW = { lat: 23.99993, lon: -140.00092 }, GIANT = { lat: 12, lon: -55, distance: 900, tilt: 108, heading: 95 };
