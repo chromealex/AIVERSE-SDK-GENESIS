@@ -125,7 +125,7 @@ Look lookAt(vec3 p,vec3 n,float px){
     return m; }
   if(p.x>113.&&p.z>7.4&&p.x<115.7&&p.x<127.){ if(n.y>.7){ m.color=vec3(.03); float f=fract((p.z-9.)/.3); m.shine=COOL*mark(abs(f-.06)*.3,.008,px)*step(9.,p.z)*step(p.z,28.)*.4; m.gloss=.4; return m; } if(a.x>.7){ float y=p.y-climb(p.z); m.shine=vec3(.9,.95,1.)*mark(abs(y-1.95)-.0,.045,px)*step(.12,abs(every(p.z,1.5)))*1.8; m.color*=.9+.2*step(0.,every(p.z,3.)); } return m; }
   // ---- the corridor
-  if(p.x>127.6-.02&&abs(p.z)<4.4&&p.x>127.6&&(p.y<3.45)){
+  if(p.x>127.6-.02&&p.z>-4.4&&p.z<5.8&&p.x>127.6&&(p.y<3.45)){
     if(p.z>1.72&&lift(vec3(3.95-p.z,p.y,p.x-150.),vec3(-n.z,n.y,n.x),px,m)) return m; m=steel(vec3(.17));
     if(floor_&&p.y<.05){ m.color=vec3(.010,.011,.013); m.gloss=.75; m.sheen=.3; m.sharp=300.; return m; }
     if(p.y>3.2){ m.color=vec3(.07); m.gloss=.05; m.shine=vec3(.93,.97,1.)*step(n.y,-.7)*mark(abs(every(p.x-113.2,1.6))-.0,.20,px)*step(3.3,p.y)*2.; return m; }
