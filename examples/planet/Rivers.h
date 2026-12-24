@@ -24,9 +24,11 @@ struct Waves {
     static std::uint32_t hash(int x, int y, std::uint32_t s) {
         std::uint32_t h=s*0x9E3779B1u^std::uint32_t(x)*0x85EBCA77u; h^=h>>15; h=(h^std::uint32_t(y))*0xC2B2AE3Du; h^=h>>13; h*=0x27D4EB2Fu; return h^h>>16;
     }
+    struct Turns { double c[89], s[89]; Turns() { for (int i=0;i<89;++i) c[i]=std::cos(double(i)*.0706), s[i]=std::sin(double(i)*.0706); } };
+    inline static const Turns turns_{};                          // sines are dearer than all the rest of a wave
     /// Gradient noise on the plane, about -1..1, waves of `l` metres.
     static double wave(double x, double y, double l, std::uint32_t s) {
-        const double a=double(s%89u)*.0706, c=std::cos(a), q=std::sin(a), was=x; x=(was*c-y*q)/l+.37; y=(was*q+y*c)/l+.71;
+        const std::uint32_t way=s%89u; const double c=turns_.c[way], q=turns_.s[way], was=x; x=(was*c-y*q)/l+.37; y=(was*q+y*c)/l+.71;
         const double fx=std::floor(x), fy=std::floor(y), u=x-fx, w=y-fy;
         const auto corner=[&](int i, int j) { const std::uint32_t h=hash(int(fx)+i,int(fy)+j,s); return ((h&0xffffu)/32767.5-1)*(u-i)+((h>>16)/32767.5-1)*(w-j); };
         const auto fade=[](double t) { return t*t*t*(t*(t*6-15)+10); };
