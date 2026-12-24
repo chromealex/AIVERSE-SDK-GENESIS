@@ -173,6 +173,7 @@ public:
         std::memcpy(m,bytes,sizeof m); p.grove.middle={m[0],m[1],m[2]}; p.grove.trees.resize((size-sizeof m)/sizeof(planet::Tree));
         std::memcpy(p.grove.trees.data(),bytes+sizeof m,p.grove.trees.size()*sizeof(planet::Tree)); shaped(land,p);
     }
+    void again(int body, const planet::Tile* t) override { if (const auto i=lands_.find(body); i!=lands_.end()) for (auto& [k,p]:i->second->patches) if (!t || k==key(*t)) p.planted=false; }
     /// Trees that stand on no ground of the planet, as those of its islands (Isles.h). The list takes the place of the one before.
     void guests(int body, std::vector<planet::Grove> list) { if (const auto i=lands_.find(body); i!=lands_.end()) { i->second->coming=std::move(list); i->second->called=true; } }
     bool hosts(int body) const { const auto i=lands_.find(body); return i!=lands_.end() && (i->second->called || !i->second->aloft.empty()); }

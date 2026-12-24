@@ -55,6 +55,10 @@ int main(int argc,char** argv) try {
     // Under a stronger pull the same air makes a thinner layer.
     auto heavy=earth(); heavy.planet.env.gravity_mg=1600;
     CHECK(gl::make(heavy).cloudTopM<world.cloudTopM);
+    // A sea frozen for good is a crust of ice: low ground without a shore, few craters, under air as well.
+    auto frozen=earth(); frozen.liquidWater=false; frozen.planet.env.temperature_C=-120; frozen.planet.env.ocean_permille=900; frozen.planet.env.rain_mm=0; frozen.planet.env.pressure_Pa=46000;
+    const auto shell=make("shell",frozen);
+    CHECK(shell.shell && !world.shell && shell.oceanShare==0 && shell.high-shell.low<6000 && shell.craters<400);
     // A locked planet has its clouds under the star and one jet.
     auto locked=earth(); locked.planet.env.locked=1;
     const auto eye=make("locked",locked);
@@ -69,6 +73,16 @@ int main(int argc,char** argv) try {
     CHECK(gl::make(earth()).height==world.height);
     auto other=earth(); other.seed=8;
     CHECK(gl::make(other).height!=world.height);
+
+    // What a maker of planets may pose: mountains, craters, volcanoes; 1 changes nothing.
+    auto same=earth(); same.rise=same.cratering=same.volcanoes=1;
+    CHECK(gl::make(same).height==world.height);
+    auto tall=earth(); tall.rise=2; auto flat=earth(); flat.rise=.3;
+    CHECK(gl::make(tall).high>world.high*1.4 && gl::make(flat).high<world.high*.6);
+    CHECK(std::fabs(gl::make(tall).oceanShare-world.oceanShare)<.01);
+    auto bare=earth(); bare.liquidWater=false; bare.plants=bare.landPlants=false; bare.waterOceans=0; bare.planet.env.pressure_Pa=600; bare.planet.env.ocean_permille=bare.planet.env.rain_mm=0;
+    const auto dryland=gl::make(bare); auto pocked=bare, smooth=bare, fiery=bare; pocked.cratering=2.5; smooth.cratering=0; fiery.volcanoes=4;
+    CHECK(dryland.craters>100 && gl::make(pocked).craters>dryland.craters*2 && gl::make(smooth).craters==0 && gl::make(fiery).craters<dryland.craters);
 
     // Measured heights stay as measured.
     auto measured=earth(); measured.relief.resize(std::size_t(measured.width)*std::size_t(measured.width/2));
