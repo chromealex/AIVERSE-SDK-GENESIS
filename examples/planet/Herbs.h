@@ -6,7 +6,7 @@
 //   model        gen:PLANET:plant:NUMBER     NUMBER: place in herbs(); main trees come first
 //
 // Same numbers, same list, wherever it is made: the worker that plants the trees and the page that draws them each make their own.
-#include "HerbDraft.h"        // src/Herbarium.h takes its place
+#include "../../src/Herbarium.h"
 #include "Json.h"
 #include "Wood.h"
 #include <algorithm>
