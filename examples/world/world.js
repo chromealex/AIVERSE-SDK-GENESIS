@@ -1684,8 +1684,14 @@ async function mount(canvas, o) {
       for (const t = performance.now(); this.cosmic === mine && ready && performance.now() - t < 20000 && !sent.every(p => gl.getProgramParameter(p, ready.COMPLETION_STATUS_KHR));) await new Promise(ok => setTimeout(ok, 30)); mine.stands = true; return this.cosmic === mine;
     },
     lean: !!o.lean,
-    /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it (a third of the pictures is drawn twice), 2 the common scene is seen.
+    /// Beside the film: 0 the film alone, 1 the common scene gets ready behind it (a third of the pictures is drawn twice, in a quarter of the points), 3 the same in all points, 2 the common scene is seen.
     aside(k) { M._world_cosmos_aside(k); return this; },
+    /// The picture as it stands, laid over the scene: { fade() } lets it go once what is under it has been drawn. null: there is none.
+    async melt() { const c = await still_(); if (c) c.lay(); return c; },
+    /// No clouds over a place and `km` round it, whatever the age: { body, lat, lon, km }; null: the sky as it is.
+    fair(q) { const w = q || this.fair_; if (w) M._world_fair(names.indexOf(w.body), w.lat, w.lon, q ? (q.km || 190) * 1e3 : 0); this.fair_ = q; return this; },
+    /// How many programs the card is still building: what they draw is not seen yet.
+    get building() { const g = canvas.getContext('webgl2'); return g && g.diary ? g.diary().building.length : 0; },
     /// The camera of a film over the common scene: a place for each picture, without the cut that go() makes.
     ride(q) { M._world_ride(names.indexOf(q.body), q.lat, q.lon, q.distance, q.tilt, q.heading); return this; },
     /// m: GenesisCosmos.moment(); spin: how fast the camera goes round by itself, radians a second.
