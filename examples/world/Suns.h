@@ -4,6 +4,7 @@
 // that were made before are made anew (Layer::suns). At a world with one sun the light of the others is zero and the picture the same.
 //   vec3 airUp                        upright of the place that is lit, set by a shader that knows it; without it that of the eye
 //   airSky(mu), airWalk(), airMist()  as in CloudAir.h, with the light of all suns
+//   airClose(r,mu), airApart(i)       the first with those that stand beside it, and whether another one stands far from it
 //   airSun(r,mu)                      without SUNS_APART: the light of all of them as if it came from the first
 //   #define SUNS_APART before the air: airSun() is the first sun alone, and the others are asked for one by one:
 //   vec3 moreLight(vec3 p,vec3 n,vec3 up,float back,float r)   what they give to a white wall at p of the scene, with their own shadows (SUNS_SHADE)
@@ -40,6 +41,11 @@ vec3 airUp=vec3(0.);
 float moreMu(int i,float mu){ if(dot(airUp,airUp)>0.) return dot(airUp,aMore[i].xyz); float r=length(aEye.xyz); return clamp(mu+dot(aEye.xyz/r,aMore[i].xyz-aTo.xyz)*exp(-max(r-aSize.x,0.)/1e5),-1.,1.); }
 // Below the horizon airTrans() still tells the red of a sunset: a sun that has set gives none.
 vec3 moreSun(int i,float r,float mu){ float dip=sqrt(max(1.-aSize.x*aSize.x/(r*r),0.)); return aMoreSun[i].rgb*(aRay.x+aLost.x>0.?airTrans(r,mu):vec3(1.))*smoothstep(-.012,.004,mu+dip); }
+// A sun that stands far from the first in the sky lights other places than it: what is lit along one way only (clouds, the sea from orbit) asks for it by itself.
+// airClose(): the first with those beside it. Both want airUp.
+bool airApart(int i){ return aMoreSun[i].w>0.&&dot(aMore[i].xyz,aTo.xyz)<.9; }
+vec3 airClose(float r,float mu){ vec3 l=aSun.rgb*airTrans(r,mu); for(int i=0;i<SUNS;i++) if(aMoreSun[i].w>0.&&!airApart(i)) l+=moreSun(i,r,moreMu(i,mu)); return l; }
+vec3 airWarm(vec3 l){ return mix(vec3(dot(l,vec3(.3,.5,.2))),l,.62); }
 )";
 
 /// The functions of the air for several suns: made from the text for one, so that both stay the same air.
@@ -110,6 +116,11 @@ vec3 moreLight(vec3 p,vec3 n,vec3 up,vec3 v,float back,float off,float grain){ v
 #ifdef AIR_ROOF
   if(aRoofMap.x>0.){ vec2 o=cloudOpen(p*aRoof.w); sum*=o.x+o.y; }
 #endif
+  return sum; }
+// Their glitter on water, as glint() of Ground.h.
+vec3 moreShine(vec3 p,vec3 n,vec3 v,float rough){ vec3 sum=vec3(0.),here=p*UNIT+aEye.xyz; float r=max(length(here),aSize.x),nv=max(dot(n,v),.03),a2=rough*rough*rough*rough;
+  for(int i=0;i<SUNS;i++){ if(aMoreSun[i].w<=0.) continue; vec3 h=normalize(v+aMore[i].xyz); float nl=max(dot(n,aMore[i].xyz),0.),nh=max(dot(n,h),0.),d=nh*nh*(a2-1.)+1.; if(nl<=0.) continue;
+    sum+=moreSun(i,r,dot(normalize(here),aMore[i].xyz))*.31830989*(.02+.98*pow(1.-max(dot(h,v),0.),5.))*a2/(d*d*4.*max(nv,nl)+1e-5)*nl; }
   return sum; }
 )";
     const auto swap=[&](std::string_view from, const std::string& to) { for (auto at=all.find(from);at!=std::string::npos;at=all.find(from,at+to.size())) all.replace(at,from.size(),to); };
