@@ -120,7 +120,8 @@ function other(q, infos, epoch = 0) {
     }
     const host = out.push(b) - 1; b.sign = [b.look, p.gas && JSON.stringify(p.gas), g && (p.key || g.seed), g && p.radiusEarth, b.rings && p.rings.key].join();
     for (const m of p.moons || []) {
-      const i = infos[m.id], w = drawn(m.id + ' apsis') * 2 * Math.PI, c = { id: m.id, parent: host, radius: (i || m).radiusKm * 1e3, look: i ? 'globe' : 'point', flat: 0, gain: 1, color: i && m.bright ? [1, .95, .9].map(c => c * m.bright) : Array.isArray(m.color) ? m.color : m.color ? linear(m.color) : [.13, .125, .12], ...bodyOf(m.km * 1e3, m.e || 0, m.phase != null ? since(m.phase, m.days) : drawn(m.id + ' phase') * 2 * Math.PI, 2 * Math.PI / m.days, m.apsis ?? w), pole: [b.pole[0], b.pole[1], 0, 0], faces: true, info: i }; if (m.station) Object.assign(c, { look: 'station', faces: false, pole: [b.pole[0], b.pole[1], m.turn || 0, days] });      // it keeps one side to the star
+      const i = infos[m.id], by = m.round ? out.findIndex(c => c.id === m.round) : host, w = drawn(m.id + ' apsis') * 2 * Math.PI, c = { id: m.id, parent: by < 0 ? host : by, radius: (i || m).radiusKm * 1e3, look: i ? 'globe' : 'point', flat: 0, gain: 1, color: i && m.bright ? [1, .95, .9].map(c => c * m.bright) : Array.isArray(m.color) ? m.color : m.color ? linear(m.color) : [.13, .125, .12], ...bodyOf(m.km * 1e3, m.e || 0, m.phase != null ? since(m.phase, m.days) : drawn(m.id + ' phase') * 2 * Math.PI, 2 * Math.PI / m.days, m.apsis ?? w), pole: [b.pole[0], b.pole[1], 0, 0], faces: true, info: i }; if (m.station) Object.assign(c, { look: 'station', faces: false, pole: [b.pole[0], b.pole[1], m.turn || 0, days] });      // it keeps one side to the star
+      if (m.ship) Object.assign(c, { look: 'ship', fit: 1.15 });      // round: goes round another moon, its bow to it
       if (m.lean) { c.p = steep(c.p, m.lean, m.node || 0); c.q = steep(c.q, m.lean, m.node || 0); }
       if (i && p.gas) c.shone = true;      // the giant's light at night (World.cpp nightLight)
       c.sign = [c.look, i && (m.key || i.seed), i && m.radiusKm].join(); out.push(c);
@@ -939,8 +940,10 @@ async function mount(canvas, o) {
   };
   let storm = null;
   const ages = { turn: 0, now: null, next: null, raf: 0, last: 0, era: null, twin: null, busy: false, late: 0, made: null, high: 0, share: 0, hidden: new Set() }, script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
+  // The form of the ship (Destroyer.h) comes with the first body that needs it.
+  let form_ = null; const shipForm = () => { form_ = form_ || fetch(HERE + 'destroyer.bin').then(async r => { if (!r.ok) throw new Error(r.status); const b = new Uint8Array(await r.arrayBuffer()), name = new TextEncoder().encode('destroyer\0'); if (!heap(name, n => heap(b, p => M._world_file(n, p, b.length)))) throw new Error('does not open'); }).catch(e => { form_ = null; console.warn('world: destroyer.bin ' + e.message); }); return 1; };
   // Systems of other stars join the scene when somebody asks for a planet of theirs, at their true distances, and stay.
-  const scenery = list => text(JSON.stringify({ epoch: scene.epoch, bodies: list.map(({ info, map, ringPicture, sign, assumed, ...b }) => b) })), coming = {}; let far = null, asked = 0;
+  const scenery = list => text(JSON.stringify({ epoch: scene.epoch, bodies: list.map(({ info, map, ringPicture, sign, assumed, ...b }) => b) })) & (list.some(b => b.look === 'ship') ? shipForm() : 0), coming = {}; let far = null, asked = 0;
   const around = p => [p, ...p.moons || []], within = (q, id) => q.planets.flatMap(around).find(p => p.id === id);      // a planet and its moons
   const systems = () => far = far || json(o.systems).then(s => { for (const q of s.systems) for (const p of [q.star, ...q.star.companions || [], ...q.planets.flatMap(around)]) view.others[p.id] = { name: p.name && p.name.en || p.name, star: q.star.id, variantOf: q.variantOf || null, drawn: q.drawn, gas: p.gas || null }; return s.systems; }, e => { far = null; throw e; });
   let pits = null; const holes = () => pits = pits || json(o.holes).then(s => { for (const q of s.holes) { view.others[q.id] = { name: q.name, star: null, drawn: q.drawn, hole: q }; if (q.star) view.others[q.star.id] = { name: q.star.name, star: q.star.id, drawn: q.drawn, hole: q }; } return s.holes; }, e => { pits = null; throw e; });
@@ -1362,6 +1365,7 @@ async function mount(canvas, o) {
     get asked() { return asked; }, canvas,
     show(id, fly = true) { if (!this.ready_(id, fly)) return this.fetch(id, () => this.show(id, fly), fly); asked++; this.ripe_(id); if (id.endsWith('-rings')) return this.rings(id, fly);
       const near = scene.bodies[names.indexOf(id)]; if (near && near.look === 'star' && near.faces) return this.go({ body: id, lat: 8, lon: 75, distance: near.radius * 3.3, tilt: 0, heading: 0, fly });      // from the side: the hole draws it out into a drop
+      if (near && near.look === 'ship') return this.go({ body: id, lat: 14, lon: 150, distance: -1, tilt: 0, heading: 0, fly });      // over its stern: the station stands behind the bow
       if (near && near.look === 'station') return this.go({ body: id, lat: 6, lon: -28, distance: -1, tilt: 0, heading: 0, fly });      // the dish and a sickle of light, the lamps of the night side beside them
       if (near && (near.dim || near.odd?.mate != null)) { const q = M._world_aside(names.indexOf(id)) >> 3; return this.go({ body: id, lat: M.HEAPF64[q], lon: M.HEAPF64[q + 1], distance: -1, tilt: 0, heading: 0, fly }); }      // no star: with the Milky Way behind it; a close pair: from the side
       M._world_go(names.indexOf(id), 0, 0, 0, 0, 0, fly ? 1 : 0); return this; },

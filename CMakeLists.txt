@@ -898,6 +898,10 @@ add_test(NAME world_spires COMMAND world_spires)
 add_executable(world_station examples/world/station_check.cpp)
 target_include_directories(world_station PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_station COMMAND world_station)
+# The warship that goes round it.
+add_executable(world_destroyer examples/world/destroyer_check.cpp)
+target_include_directories(world_destroyer PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_destroyer COMMAND world_destroyer "${CMAKE_SOURCE_DIR}/examples/world/destroyer.bin")
 # The camp on Edmunds and the life that spreads from it (docs/film-planets.md).
 add_executable(world_camp examples/world/camp_check.cpp)
 target_include_directories(world_camp PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")

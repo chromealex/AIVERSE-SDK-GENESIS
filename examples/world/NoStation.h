@@ -48,6 +48,19 @@ public:
     double gap(Vec, Vec* =nullptr) const { return 1e300; }
     Vec pass(Vec, Vec to, double) const { return to; }
 };
+class Destroyer : public Layer {
+public:
+    Destroyer(std::function<void()>, std::function<const Air*(int)>, bool) {}
+    const char* name() const override { return "destroyer"; }
+    void set(int) {}
+    int body() const { return -1; }
+    bool there() const { return false; }
+    bool drawn() const { return false; }
+    void beside(Vec, double) {}
+    double heightAt(Vec) const { return 0; }
+    double gap(Vec, Vec* =nullptr) const { return 1e300; }
+    Vec pass(Vec, Vec to, double) const { return to; }
+};
 class DeckLayer {
 public:
     struct Place { Vec eye; deck::Way::Turn axes; int level=0; static Place of(const deck::Way&) { return {}; } };
