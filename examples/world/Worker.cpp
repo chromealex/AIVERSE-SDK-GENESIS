@@ -11,6 +11,7 @@
 #include "Keel.h"
 #include "Made.h"
 #include "Meadow.h"
+#include "MossBed.h"
 #include "../planet/Felled.h"
 #include "GasGrow.h"
 #include "SeaKinds.h"
@@ -56,6 +57,7 @@ constexpr Grow kGrow[]{
     {"forest",planet::growWood},
     {"fauna",world::growFauna},
     {"grass",world::Meadow::grow},
+    {"moss",world::MossBed::grow},
     {"fallen",planet::felled::grow},
     {"vents",world::growVentTile},
     {"inside",world::growTape},
