@@ -133,17 +133,19 @@ function tick(now) {
 // ---- down to the dinosaurs ---------------------------------------------------------------------------------------------
 // For the seconds C.ground() tells of, the common scene is seen: the Earth 67 million years ago at Hell Creek, the same place the button of the triceratops leads to (ancient/). It is made
 // ready behind the film (view.aside) from AHEAD seconds before. A scene that is not ready in time, or a phone, keeps the film over the Earth from outside: nothing waits.
-const AHEAD = 42, ROUND = 60; let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
+const AHEAD = 100, ROUND = 60; let visit = null; const hand = { on: false, turn: 0, tilt: 0, near: 1 };      // what the hand has added while the film stands
 async function prepare() {
   const mine = visit = { ready: false, spot: null, was: null }, x = window.GENESIS_EXPLORE, e = window.GenesisEpochs, gone = () => visit !== mine; if (!e || !window.GenesisEra || x.at !== 'earth') return;
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); e.set(window.GenesisEra.NOW - .067);
   while (view.aged !== 'earth' || !view.living) { await wait(100); if (gone()) return; }
-  const q = await view.find('triceratops'); if (gone() || !q) return; mine.spot = q; view.go({ ...pose(mine, .5), fly: false }); view.sunOver(12, q.lon + 30, true);
-  for (let still = 0; still < 6;) { await wait(150); if (gone()) return; still = view.state().share >= .97 ? still + 1 : 0; }
-  const again = await view.find('triceratops').catch(() => null); if (gone()) return; if (again) mine.spot = again; mine.ready = true;      // the herd has walked on meanwhile
-  // And it walks on: till the film comes down the place is asked for anew, then the camera goes softly after the same animal.
-  while (!gone()) { await wait(mine.seen ? 400 : 900); if (gone()) return; const { lat, lon } = mine.goal || mine.spot, q = await view.find('triceratops', { body: mine.spot.body, lat, lon, quiet: true }).catch(() => null); if (gone()) return; if (!q) continue;
-    if (!mine.seen) mine.spot = { ...mine.spot, lat: q.lat, lon: q.lon }; else if (Math.hypot(q.lat - lat, (q.lon - lon) * Math.cos(lat * Math.PI / 180)) * 111e3 < 25) mine.goal = q; }
+  const q = await view.find('triceratops'); if (gone() || !q) return; mine.spot = q; const still = async (n, most = 20000) => { const from = performance.now(); for (let k = 0; k < n && performance.now() - from < most;) { await wait(150); if (gone()) return; k = view.state().share >= .97 ? k + 1 : 0; } };
+  const stand = t => view.ride(pose(mine, t / STAY)); view.go({ ...pose(mine, .7), fly: false }); view.sunOver(12, q.lon + 30, true); view.fair({ body: q.body, lat: q.lat, lon: q.lon, km: FAIR }); await still(6, 90000); if (gone()) return;
+  const again = await view.find('triceratops').catch(() => null); if (gone()) return; if (again) mine.spot = again;      // the herd has walked on meanwhile
+  // The rest of the place in all its points, then the way it is come down by, from below upwards. After that nothing is drawn behind the film any more: it has the card for itself till the dive.
+  view.aside(3); stand(10); await still(4); view.aside(1); for (const t of [6.6, 5.2, 3.6, 0]) { if (gone()) return; stand(t); await still(3, 6000); } if (gone()) return; mine.ready = true; if (!mine.seen) view.aside(0);
+  // And it walks on: once the film has come down the camera goes softly after the same animal.
+  while (!gone()) { await wait(400); if (gone()) return; if (!mine.seen) continue; const { lat, lon } = mine.goal || mine.spot, q = await view.find('triceratops', { body: mine.spot.body, lat, lon, quiet: true }).catch(() => null); if (gone()) return; if (!q) continue;
+    if (Math.hypot(q.lat - lat, (q.lon - lon) * Math.cos(lat * Math.PI / 180)) * 111e3 < 25) mine.goal = q; }
 }
 function after(v) {
   const now = performance.now(), k = 1 - Math.exp(-.9 * Math.min(.1, (now - (v.then || now)) / 1000)); v.then = now; if (v.goal) v.spot = { ...v.spot, lat: v.spot.lat + (v.goal.lat - v.spot.lat) * k, lon: v.spot.lon + (v.goal.lon - v.spot.lon) * k };
@@ -155,7 +157,7 @@ const HELD = 235, OVER = [18, -12], SUNS = { clouds: [12, 38], rings: [16, 177] 
   for (let q; !(q = view.placing()) || q[0] !== 2;) { await wait(100); if (gone()) return; } light('rings');
   // From the middle height, where all sizes of the stones are asked for.
   const held = async f => { for (let still = 0; still < 6;) { f(); await wait(150); if (gone() || mine.ready) return; still = view.state().share >= .97 ? still + 1 : 0; } };
-  await held(() => view.place([2, 86300, 40, HELD, -70, -6])); if (gone() || mine.ready) return; cloudy(); await held(() => view.ride(drift(.5))); if (!gone()) mine.ready = true;
+  await held(() => view.place([2, 86300, 40, HELD, -70, -6])); if (gone() || mine.ready) return; cloudy(); await held(() => view.ride(drift(.5))); if (!gone()) { mine.ready = true; if (!mine.seen) view.aside(0); }
 }
 function light(of) { if (visit.at === of) return false; visit.at = of; view.sunOver(...SUNS[of], true); return true; }
 function cloudy() { if (visit.at === 'clouds') return; view.go({ ...drift(0), fly: false }); light('clouds'); }
@@ -170,12 +172,13 @@ function float(g) {
   const high = Math.exp(Math.log(1.7e7) * (1 - down) + Math.log(6.5) * down + up * Math.log(4e4)) * hand.near, on = clamp((t - 11) / 12, 0, 1) * 45;      // m, along the look
   const head = -86 + 26 * slow(0, 11, t) - 14 * Math.sin(Math.PI * k) + 6 * clamp((t - 12) / 11, 0, 1) + hand.turn, tip = -6 - 16 * slow(3, 9, t) + 21.5 * down - 14 * up + hand.tilt; view.place([2, 162700 + (86300 - 162700) * in_ - on * .9 / 1000, high, q && q[0] === 2 ? q[3] : HELD, head, clamp(tip, -85, 60)]);
 }
-/// Down through the clouds, round the herd, up again. g: 0..1, C.ground().
+/// From where the film has come to, straight down out of space to the herd, round it, and up a little before the film takes over again. g: 0..1, C.ground(). One even breath down: nothing is hidden on the way, the sky over the place is clear.
+const STAY = C.CLOUD[1] - C.CLOUD[0], HIGH = 1.59e6, FAIR = 1500;
 function pose(v, g) {
-  const down = 1 - (1 - clamp(g / .42, 0, 1)) ** 3, up = clamp((g - .80) / .20, 0, 1) ** 2, far = Math.exp(Math.log(1600) * (1 - down) + Math.log(27 - 5 * g) * down) * Math.exp(up * Math.log(70));
-  return { body: v.spot.body, lat: v.spot.lat, lon: v.spot.lon, distance: far * hand.near, tilt: clamp(48 + 34 * down - 40 * up + hand.tilt, 4, 86), heading: 285 + 30 * g + hand.turn };
+  const t = g * STAY, even = (a, b) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, down = even(-1.2, 9), up = clamp((t - STAY + 1.8) / 1.8, 0, 1) ** 2, far = Math.exp(Math.log(HIGH) * (1 - down) + Math.log(24 - 4 * g) * down) * Math.exp(up * Math.log(5));
+  return { body: v.spot.body, lat: v.spot.lat, lon: v.spot.lon, distance: far * hand.near, tilt: clamp(82 * even(3.4, 9.6) - 10 * up + hand.tilt, 0, 86), heading: 255 + 30 * even(0, 9) + 30 * g + hand.turn };
 }
-function part() { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
+function part() { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); view.fair(null); const e = window.GenesisEpochs; if (!v.kind && e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
   view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
 /// A visit that ends without a place (no such list, no net) is never waited for.
 function begin(f) { f().catch(e => console.warn(e)); const v = visit; if (v && !v.was) v.never = true; }
@@ -186,13 +189,17 @@ function holds(now, dt) {
   if (wait_ && !v.held) v.held = now; if (wait_ && now - v.held > PATIENCE * 1000) v.late = true; if (due && v && v.ready && !v.late) v.goes = true;
   const told_ = !!wait_ && now - v.held > 1200; if (w.hidden === told_) { w.hidden = !told_; w.textContent = told_ ? T('Загружаю данные…') : ''; } return !!wait_ && !v.late;
 }
+/// The picture that is seen melts into the other one: `change` is made in the moment the old one has been laid over it.
+function melt(v, change) { if (v.melts) return; v.melts = true; view.melt().catch(() => null).then(c => { v.melts = false; if (visit === v) change(); if (c) c.fade(); }); }
 function descend() {
   if (s > C.RING - ROUND && s < C.RING + C.RLONG) return round(); for (const k in TOURS) if (s > TOURS[k].at - LEAD && s < TOURS[k].at + TOURS[k].long) return tour(k); if (visit && visit.kind) part();
-  const near = s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s), m = visit && visit.goes ? C.mist(s) : 0; if (near && !visit && !calm) begin(prepare); else if (!near && visit) part();
-  // Whether it goes all the way down is settled before the clouds, once.
+  const near = s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s); if (near && !visit && !calm) begin(prepare); else if (!near && visit) part();
+  // Whether it goes all the way down is settled before, once.
   if (visit && !visit.late && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
-  const seen = !!visit && !!visit.goes && g >= 0; if (visit) { if (seen) { after(visit); view.ride(pose(visit, g)); } if (visit.seen !== seen) { visit.seen = seen; if (!seen) visit.goal = null; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
-  const w = $('.mist'), o = String(+m.toFixed(3)); if (near) w.classList.remove('ice', 'night'); if (w.style.opacity !== o) w.style.opacity = o; return seen;
+  const v = visit, wants = !!v && !!v.goes && g >= 0; if (v) {
+    if (v.seen) { after(v); view.ride(pose(v, clamp(g < 0 ? s < C.DIVE + C.CLOUD[0] ? 0 : 1 : g, 0, 1))); }
+    if (!!v.seen !== wants) melt(v, () => { v.seen = wants; if (wants) view.ride(pose(v, Math.max(0, C.ground(s)))); else v.goal = null; view.aside(wants ? 2 : 0); el.classList.toggle('ground', wants); }); }
+  const w = $('.mist'); if (near && w.style.opacity !== '0') w.style.opacity = '0'; return !!v && !!v.seen;
 }
 // ---- the galaxies and stars of today: cuts between bodies of the common scene, each hidden by a dip into the dark ---------------------------------------
 // [second of the visit it begins, body, from, to]: far: metres (a narrow screen stands further off), up and round: degrees from the place where the page shows it first.
@@ -206,7 +213,7 @@ async function ripen(k) {
   const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1);
   for (const [, id] of TOURS[k].shots) { if (mine.bases[id]) continue; await view.show(id, false); if (gone()) return; while (view.state().body !== id) { await wait(80); if (gone()) return; }
     const q = view.state(); mine.bases[id] = { lat: q.lat, lon: q.lon }; const from = performance.now(); for (let still = 0; still < 4 && (performance.now() - from < 5000 || view.state().share < .5 || view.building);) { await wait(120); if (gone()) return; still = view.state().share >= .97 && !view.building ? still + 1 : 0; } }
-  mine.ready = true;
+  mine.ready = true; if (!mine.seen) view.aside(0);
 }
 function tour(k) {
   const { at, long, shots } = TOURS[k], t = s - at, w = $('.mist'), end = long - .9; if (visit && visit.kind !== k) part(); if (!visit && !calm) begin(() => ripen(k));

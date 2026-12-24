@@ -88,9 +88,9 @@ public:
     /// How many times faster than in truth the weather of a body moves in the last picture; 0: it has no clouds.
     double pace(int body) const { const auto i=planets_.find(body); return i==planets_.end() || !i->second->seen ? 0 : i->second->pace; }
     /// The sky over a place becomes what somebody wants to see: amount -1..2, height of the tops 0..1, how torn; sure 0: as it was. It changes within some seconds.
-    void wish(int body, Vec dir, double amount, double top, double torn, bool sure) {
+    void wish(int body, Vec dir, double amount, double top, double torn, bool sure, double reach=1.9e5) {
         const auto i=planets_.find(body); if (i==planets_.end()) return; Planet& p=*i->second; std::copy(p.want,p.want+4,p.wantFrom); p.gyreFrom=p.gyre;
-        if (sure) { p.wishAt=dir; if (p.want[2]<=0) { p.wantFrom[0]=amount; p.wantFrom[1]=top; p.wantFrom[3]=torn; } p.wantTo[0]=amount; p.wantTo[1]=top; p.wantTo[2]=1; p.wantTo[3]=torn; } else { std::copy(p.want,p.want+4,p.wantTo); p.wantTo[2]=0; }
+        if (sure) { p.wishAt=dir; p.reach=reach; if (p.want[2]<=0) { p.wantFrom[0]=amount; p.wantFrom[1]=top; p.wantFrom[3]=torn; } p.wantTo[0]=amount; p.wantTo[1]=top; p.wantTo[2]=1; p.wantTo[3]=torn; } else { std::copy(p.want,p.want+4,p.wantTo); p.wantTo[2]=0; }
         p.turned=0;
     }
     /// A hurricane over a place, turning as the hemisphere wants it, or none: it takes the seat of the first of the storms. eye: metres, radius of its eye.
@@ -285,7 +285,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
         double pace=1, age=4e5, worldAge=0, midAge=0, two[4]={0,0,1,0}, nextAge=0, nextTwo[4]={0,0,1,0}, wide[2]={150e3,1200e3};
         int row=-1;                                     // of the next sheet of the whole planet, below 0: none is being drawn
         struct Square { Vec mid, midX, midY; double age=0, wide[2]={0,0}; Block block{}; } coming; int part=-1;       // the squares being drawn into `next`, below 0: none
-        Vec wishAt{0,1,0}; double want[4]={0,0,0,0}, wantFrom[4]={0,0,0,0}, wantTo[4]={0,0,0,0}, turned=1; int turns=0; Vec gyreAt{0,1,0}; double gyre=0, gyreFrom=0, gyreTo=0, gyreEye=2.2e4; float4 flash{0,0,0,0}; bool stale=false, late=false;      // turned: 0..1, the way from one sky to the other
+        Vec wishAt{0,1,0}; double reach=1.9e5, want[4]={0,0,0,0}, wantFrom[4]={0,0,0,0}, wantTo[4]={0,0,0,0}, turned=1; int turns=0; Vec gyreAt{0,1,0}; double gyre=0, gyreFrom=0, gyreTo=0, gyreEye=2.2e4; float4 flash{0,0,0,0}; bool stale=false, late=false;      // turned: 0..1, the way from one sky to the other
         // The light under them: what the squares that are read were drawn for, and those being drawn.
         struct Cover { Vec mid, way, sun, x, y; double half=0, sheet=0, square=0; Block block{}; } cover, laid; int strip=-1; bool covered=false;
         const CloudAir* light=nullptr; float slab[3]={0,0,0}; bool shafts=false;
@@ -418,7 +418,7 @@ void main(){ vec3 e=normalize(cEye.xyz), x=normalize(cross(abs(e.y)>.9?vec3(1.,0
         // Fair and foul weather by turns: two patterns that go round the planet whole, eastward in the middle latitudes.
         const double round=p.age*s.windMS/s.radius; const auto lap=[](double a) { return std::remainder(a,2*planet::kPi); };
         b.gone=pack({s.cells>0 ? lap(round) : 0,s.cells>0 ? lap(-.6*round) : lap(round*.7),p.age/6e6-std::floor(p.age/6e6)},f.altitude>3e4 ? 1 : 0); b.more=pack(sun,std::clamp((s.air.rayleighPermille-2e4)/3e4,0.0,1.0));
-        b.wish=pack(p.wishAt,std::min(1.9e5/s.radius,.5)); b.want={float(p.want[0]),float(p.want[1]),float(p.want[2]),float(p.want[3])}; b.gyre={float(p.gyre),float(p.gyreEye/s.radius),0,0}; b.flash=p.flash; b.dust=p.sky.sand ? float4{1.55f,.97f,.47f,1} : float4{1,1,1,0};     // clouds are drawn at half their true brightness, dust as bright as the sand under it
+        b.wish=pack(p.wishAt,std::min(p.reach/s.radius,.5)); b.want={float(p.want[0]),float(p.want[1]),float(p.want[2]),float(p.want[3])}; b.gyre={float(p.gyre),float(p.gyreEye/s.radius),0,0}; b.flash=p.flash; b.dust=p.sky.sand ? float4{1.55f,.97f,.47f,1} : float4{1,1,1,0};     // clouds are drawn at half their true brightness, dust as bright as the sand under it
     }
     void paint(gfx::Device& dev, const Planet& p, Block b, float side) {
         b.wide.z=side; b.wide.w=4.f/float(quality_.square);
