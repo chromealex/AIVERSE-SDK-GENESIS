@@ -36,6 +36,7 @@
 // - Same results need the same build: protocol and version are in the ticket. Cross-platform
 //   equality is checked in CI (tests/platform_checksums.py), not proven.
 // - No authentication or cheating checks: any peer can send any input for its own slot.
+#include "Build.h"
 #include "Living.h"
 #include "Quest.h"
 #include "Realm.h"
@@ -86,7 +87,7 @@ inline std::int32_t mm(float m) { return std::int32_t(std::lround(double(m)*1000
 
 struct Ticket {
     std::uint32_t protocol=kProtocol;
-    std::string version;        // GENESIS version (plugin.json) of the host
+    std::string version=save::build();   // the host's build (Build.h): SDK version and hash of its sources
     std::uint32_t numeric=0;    // AIVERSE_NUMERIC_FLOAT of the host build: 0 Fixed, 1 float
     std::string world;          // arguments of the `world` method (JSON), byte for byte
     std::uint64_t seed=1;       // living world seed
@@ -110,11 +111,14 @@ struct Ticket {
 // Why a joiner cannot reproduce the host's world, or empty when it can.
 inline std::string accept(const Ticket& host,const std::string& version,std::uint32_t numeric) {
     if (host.protocol!=kProtocol) return "protocol "+std::to_string(host.protocol)+" != "+std::to_string(kProtocol);
-    if (host.version!=version) return "GENESIS version "+host.version+" != "+version;
+    if (host.version!=version) return "GENESIS build "+host.version+" != "+version;
     if (host.numeric!=numeric) return "numeric mode "+std::to_string(host.numeric)+" != "+std::to_string(numeric);
     if (host.peers<1 || host.peers>64) return "peer count "+std::to_string(host.peers);
     return {};
 }
+
+// The same against this build of the SDK, for a ticket with the default version.
+inline std::string accept(const Ticket& host,std::uint32_t numeric) { return accept(host,save::build(),numeric); }
 
 // ---------------------------------------------------------------- input
 
