@@ -4686,7 +4686,7 @@ GENESIS_LANG({
 "Наш дом":"Notre maison",
 "Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.":"Plus de 2 millions d’espèces connues vivent ici, dont environ 400 000 plantes. Rien de tout cela n’existerait peut-être si les circonstances n’avaient pas été exactement celles-ci.",
 "Дальше с GENESIS":"La suite avec GENESIS",
-"Увидьте, какой могла бы быть жизнь на других планетах, и долетите до других галактик. Соберите свою звёздную систему и найдите в ней место для жизни.":"Voyez à quoi pourrait ressembler la vie sur d’autres planètes et volez jusqu’à d’autres galaxies. Créez votre propre système stellaire et trouvez-y une place pour la vie.",
+"Увидьте, какой могла бы быть жизнь на других планетах, и долетите до других галактик. Соберите свою звёздную систему и дайте в ней начало жизни.":"Voyez à quoi pourrait ressembler la vie sur d’autres planètes et volez jusqu’à d’autres galaxies. Créez votre propre système stellaire et faites-y naître la vie.",
 "Смотреть планеты":"Voir les planètes",
 "От начала прошло 13,8 млрд лет. Материки и облака сняты со спутников.":"13,8 milliards d'années ont passé depuis le début. Les continents et les nuages ont été photographiés par des satellites.",
 "До наших дней":"Jusqu'à aujourd'hui",
