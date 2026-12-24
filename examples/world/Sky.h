@@ -75,6 +75,7 @@ public:
     void look(const Space& space, const Worlds& worlds, const View& view, double date, double unit, const Vec scene[3], int height, double lines=-1) {
         using namespace course;
         for(int i=0;i<3;++i) scene_[i]=scene[i];
+        const int top=space.root(view.body); own_=top>=0 && space.breadth(top)>0 ? worlds.place(top)*(1/kPc) : Vec{};
         eye_=worlds.place(view.body)+view.eye; galaxy_=view.galaxy; vertices_.clear(); indices_.clear(); orbits_=0;
         const double radius=worlds.anchor(view.body).radius; if(lines<0) lines=std::max(view.between,smooth(std::log(6.),std::log(20.),std::log(view.focus/radius)));
         lines*=1-smooth(.02,.3,view.galaxy); if(lines<=.003) return;
@@ -109,7 +110,7 @@ public:
         // Rays: the camera's axes in the Galaxy.
         const mat4 v=camera.view(); const auto row=[&](int k) { const Vec s{v.m[k],v.m[k+4],v.m[k+8]}; return galactic(scene_[0]*s.x+scene_[1]*s.y+scene_[2]*s.z); };
         const Vec r=row(0), t=row(1), b=row(2); const Vec mid=b*-1-r*((camera.lensShift.x+camera.jitter.x)*th*asp)-t*((camera.lensShift.y+camera.jitter.y)*th);
-        store(u.right,r*(th*asp),0); store(u.up,t*th,0); store(u.back,mid,float(2*th*Dot::part/height)); store(u.home,g,0);
+        store(u.right,r*(th*asp),float(own_.x)); store(u.up,t*th,float(own_.y)); store(u.back,mid,float(2*th*Dot::part/height)); store(u.home,g,float(own_.z));
         if((have_[MilkyWay] || have_[Galaxy]) && night>.003 && !lines && !gone) {
             dev.setPipeline(farPipe_); dev.setTexture(0,maps_[MilkyWay]); dev.setTexture(1,maps_[Galaxy]); dev.setUniforms(0,&u,sizeof u); dev.draw(3);
         }
@@ -188,6 +189,7 @@ private:
     Cloud near_, giants_;
     std::string error_;
     Vec scene_[3]{{1,0,0},{0,1,0},{0,0,1}}, eye_;
+    Vec own_;               // parsecs: the system of several stars the eye is at. Seen from outside of it they would stand there twice, as bodies and in the catalogue
     double galaxy_=0;
     int orbits_=0;
     std::vector<Zone> zones_;
@@ -283,6 +285,7 @@ void main(){ vec4 a=texelFetch(tex0,ivec2(gl_InstanceID&511,gl_InstanceID>>9),0)
   float x=fract(a.w)*2.99573-1.05987; vec3 tint=min(vec3(exp(-.95*x),exp(-.75*abs(x)),exp(1.9*x)),1.);
   // The eye answers to the logarithm of light; a bright star is wider, not only brighter. One's own star is drawn by the scene.
   float light=1.5*exp(-.56*m)*uMore.w*smoothstep(.01,.04,d), size=1.+.34*max(3.-m,0.);
+  vec3 own=vec3(uRight.w,uUp.w,uHome.w); if(dot(own,own)>0.)light*=step(.12,distance(a.xyz,own));
   p/=d; vec4 c=uTurn[0]*p.x+uTurn[1]*p.y+uTurn[2]*p.z; if(light<.002)c=vec4(0.,0.,-2.,1.);
   gl_Position=vec4(c.xy+q*2.6*size*uEye.w*vec2(1./uMore.x,1.)*c.w,c.w*.99998,c.w); vQ=q*2.6; vC=tint*min(light,2.4); }
 )";
