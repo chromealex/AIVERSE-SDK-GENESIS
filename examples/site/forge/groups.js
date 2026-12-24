@@ -55,7 +55,7 @@ function air(p, m) {
     + `<p class="forge-facts">${esc(T('Азот: всё остальное, {n}', { n: percent(1e6 * (w ? w.mix.n2 : 0)) }))}</p>`
     + (w && w.sea ? free(b, 'cloud', T('Облачность'), { min: .3, max: .7, model: () => value(reply(p, m), 'locked') ? .6 : .49, say: v => Math.round(v * 100) + ' %' }) : '')
     + (w ? `<h3>${T('Что из этого выходит')}</h3>` + notes([T('Давление {n} бар: столько весит атмосфера при таком притяжении', { n: sig(pa / 1e5) }), ...sky(w), w.sea && w.mix.co2 * pa > 5000 && T('От такого количества углекислого газа крупные животные погибнут'), own && (b.so2 > 100 || b.nh3 > 10) && T('Сернистый газ и аммиак здесь дают облака и дождь, но сами планету не греют: такого в модели пока нет')]) : '')
-    + notes([reasons.size && T('Чего здесь не бывает') + ': ' + [...reasons].map(([y, l]) => l.join(', ').toLowerCase() + ' (' + T(y) + ')').join('; ')]));
+    + notes([reasons.size && T('Чего здесь не бывает') + ': ' + [...reasons].map(([y, l]) => (T.code === 'de' ? l.join(', ') : l.join(', ').toLowerCase()) + ' (' + T(y) + ')').join('; ')]));
 }
 /// The first gas somebody touches: what the model had come to stands as given from now on.
 function pose(p, m) { const b = m || p, w = N.posed(b) ? null : airOf(p, m); if (w) for (const g of ['co2', 'o2', 'ch4', 'ar']) if (w.mix[g] > 1e-7) b[g] = +(w.mix[g] * 1e6).toPrecision(3); }

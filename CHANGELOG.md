@@ -6,6 +6,7 @@ Add new entries under **Unreleased**; released sections are frozen (0.1.0 is tag
 
 ## Unreleased
 
+- Site, [own system](docs/own-system.md): one sets causes, the rest is counted. The size, the iron core, water and ice of a planet or a moon give its mass, pull and density; how much atmosphere there is and of which gases (eight of them, or as on the Earth, Venus, Mars, Titan) gives the pressure, the clouds and what falls from them: rain of acid, of methane, sour rain, snow of dry ice, with a word why. A world that could not be cannot be made: what is impossible moves to the nearest thing that is possible, and the panel says why; orbits that would break up are moved until they hold.
 - Site, [own system](docs/own-system.md): life on the planets one builds. Forests and animals come from the gravity, air, warmth and light of that very planet, «К животным» leads down to a herd; where nothing can live the panel says why and what to change.
 - Site, [own system](docs/own-system.md): the view of a built system stands still, only the planets move. The sliders of water and air give what they say: a dry body is dry, and where a body cannot hold as much the slider stops there, with the reason and what to change beside it, and with the temperature and pressure at the surface. The year of a moon is the year of its planet. The tabs of the panel lie on a solid ground.
 - `exoplanet`: `inventoryNow`, the water and the air given are those of today, no more than the body can hold (`waterHeldOceans`, `volatilesHeldPermille`). Without it nothing changes.
