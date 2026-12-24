@@ -438,18 +438,20 @@ void main() {
 #else
     float shade=px<200.0?sunShadeOff(v_pos,up,0.1):1.0;
 #endif
-    float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
-    vec3 c=base*(v_sun*mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,high)*shade+v_sky*airOn(dot(n,up),v_sun,v_sky,high)*open);
+    mediump vec3 day=v_sun,air=v_sky;      // nothing here is finer than half a float holds, and phones count those twice as fast
+    mediump float high=dot(up,sun),nl=max(dot(n,sun),0.0),nv=max(dot(n,v),0.0),open=g_turn[1].w>0.5?min(form.w*2.008,1.0):1.0;
+    mediump vec3 c=base*(day*(mix(nl,2.0*nl/(nl+nv+0.05),g_misc.z)*smoothstep(-0.02,0.05,high)*shade)+air*(airOn(dot(n,up),day,air,high)*open));
     if(aLife.x>0.0)c+=lifeDark(high)*(1.0-min(form.w>0.504?1.0:lake*2.0,1.0))*(lifeTone(0.38+0.8*patches)*cover*trees*(0.040+0.060*patches)+lifeTone(0.70+1.1*patches)*(0.5+patches)*max(grass*0.45,trees)*(1.0-cover)*0.050);      // lifeGround() of `land`
 #ifdef SUNS
     c+=base*moreLight(v_pos,n,up,v,g_misc.z,0.1,1.0);
 #endif
 #ifdef WET
-    float sea=g_misc.y>0.5?smoothstep(0.5,0.53,form.w+0.012)*step(lake,0.5):0.0,pond=smoothstep(0.46,0.54,lake)*(1.0-(g_season.x<1.5?smoothstep(0.45,0.60,year.x)*freezes:0.0));
+    mediump float sea=g_misc.y>0.5?smoothstep(0.5,0.53,form.w+0.012)*step(lake,0.5):0.0,pond=smoothstep(0.46,0.54,lake)*(1.0-(g_season.x<1.5?smoothstep(0.45,0.60,year.x)*freezes:0.0));
     if(max(sea,pond)>0.0) {
-        float slant=1.0-max(dot(up,v),0.02),f=slant*slant*slant*slant*slant; bool still=pond>sea;
-        vec3 deep=still?vec3(0.006,0.024,0.034):mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-max(v_sea,0.0)*0.035));
-        vec3 water=deep*(v_sun*max(high,0.0)+v_sky)+v_sky*(still?0.02+0.61*f:0.016+0.48*f)+glint(up,v,0.35)*shade;
+        mediump float slant=1.0-max(dot(up,v),0.02),two=slant*slant,f=two*two*slant; bool still=pond>sea;
+        mediump vec3 deep=still?vec3(0.006,0.024,0.034):mix(vec3(0.0035,0.013,0.031),vec3(0.02,0.075,0.085),exp(-max(v_sea,0.0)*0.035));
+        mediump vec3 water=deep*(day*max(high,0.0)+air)+air*(still?0.02+0.61*f:0.016+0.48*f);
+        if(high>0.0)water+=glint(up,v,0.35)*shade;
         c=mix(c,water,max(sea,pond));
     }
 #endif
