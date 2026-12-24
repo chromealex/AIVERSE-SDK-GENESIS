@@ -43,6 +43,7 @@ struct Body {
     bool lit=false;                         // of a black hole: its gas lights the planets that go round it (docs/film-planets.md)
     bool own=false;                         // a star with a layer of its own: Supergiant.h or Dwarf.h, not StarBody
     int mate=-1; bool drop=false;           // the star so close to it that gas goes over; is it drawn out by that one
+    double fill=0;                          // the two share one envelope, how far it is filled between the inner and the outer potential, 0..1
     double wide=0;                          // m: how far what belongs to it reaches, a disc or a stream
     double spin=0, faceTurn=0; Vec face;    // of a star, see StarSpec; s in which the brighter half goes round
     bool gone=false;                        // taken out of the scene: its number stays, for numbers are never given twice
