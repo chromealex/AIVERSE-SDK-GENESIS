@@ -423,7 +423,7 @@ async function mount(canvas, o) {
   const heap = (bytes, call) => { const p = M._malloc(bytes.length); M.HEAPU8.set(bytes, p); try { return call(p); } finally { M._free(p); } };
   // Every worker costs a hundred megabytes, so from afar a few of them do. The others come when the camera goes down, and stand in the pool
   // once they hold the same bodies; they go when it has been far away for half a minute, and their heaps with them.
-  const few = Math.min(o.workers, o.lean ? 2 : 3), hired = new Set(), opens = new Map(), treads = []; let low = 0, toil = 0, rush = 0, tired = 0;
+  const few = Math.min(o.workers, o.lean ? 2 : 3), hired = new Set(), opens = new Map(), treads = []; let low = 0, toil = 0, rush = 0, tired = 0, least = few;
   const ices = {};      // the ice of the sea by body, kept while its maps are away
   const tell = m => { if (m.open !== undefined) { if (ices[m.open] && !m.cold) m.cold = ices[m.open]; opens.set(m.open, m); for (const w of hired) w.need++; } if (m.close !== undefined) opens.delete(m.close); if (m.tread !== undefined && treads.push(m) > 4000) treads.shift(); for (const w of pool.concat([...hired])) w.postMessage(m); };
   const joins = w => { if (w.need > 0 || !hired.delete(w)) return; for (const m of treads) w.postMessage(m); pool.push(w); for (const b of opens.keys()) open[b] = (open[b] || 0) + 1; retire(); };
@@ -433,11 +433,14 @@ async function mount(canvas, o) {
     const now = performance.now(); if (high < 2e6) low = now; retire(); if (now < tired) return;
     const load = pool.reduce((n, w) => n + w.jobs, 0), far = now - low > 30000; if (load || packs.size) toil = now; if (load < pool.length * 2) rush = now;
     const all = pool.length + hired.size, calm = !hired.size && now - toil > 12000;
+    // One is left to a picture that asks for nothing from afar; the others are back on the way down and as soon as work lasts.
+    if (high < 1e7 || now - rush > 800) least = few; else if (calm && now - low > 10000) least = 1;
     // More hands for work that lasts, not for a handful of tiles.
     if (now - low < 100 && all < o.workers && now - rush > 1000) while (pool.length + hired.size < o.workers) { const w = hire(); w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); }
-    else if (pool.length > few && (far || calm)) { for (const w of pool.slice().sort((a, b) => (b.heap || 0) - (a.heap || 0))) if (pool.length > few && !w.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(pool.indexOf(w), 1); w.terminate(); for (const b in open) open[b]--; } }       // the most swollen first
+    else if (all < least) { const w = hire(); w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); }
+    else if (pool.length > least && (far || calm)) { for (const w of pool.slice().sort((a, b) => (b.heap || 0) - (a.heap || 0))) if (pool.length > least && !w.jobs && !packs.size && !Object.keys(open).some(b => open[b] < pool.length)) { pool.splice(pool.indexOf(w), 1); w.terminate(); for (const b in open) open[b]--; } }       // the most swollen first
     // A heap never gets smaller: one that has swollen over a town is let go in a quiet minute, once a fresh worker holds the same bodies.
-    else if (pool.length === few && !hired.size && !packs.size && (calm || far && load < few)) { const old = pool.find(w => w.heap > 1.4 * Math.max(w.fresh || 0, 9e7)); if (old) { const w = hire(); w.old = old; w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); } }
+    else if (pool.length <= few && !hired.size && !packs.size && (calm || far && load < few)) { const old = pool.find(w => w.heap > 1.4 * Math.max(w.fresh || 0, 9e7)); if (old) { const w = hire(); w.old = old; w.need = opens.size; hired.add(w); for (const m of opens.values()) w.postMessage(m); if (!w.need) joins(w); } }
   };
   const poor = new Set(), name = t => [t.body, t.face, t.level, t.x, t.y].join();      // tiles drawn from the map alone, for want of measured heights
   // What did not come is named in the log and asked for again, later each time; the line of loading speaks of it from the second failure on and falls
@@ -647,7 +650,12 @@ async function mount(canvas, o) {
     await Promise.all(names.map(name => once(name, async () => {
       const q = list[name]; if (!q) throw new Error('no tree ' + name);
       const [bin] = await Promise.all([fetch(HERE + 'plants/' + name + '.bin').then(r => { if (!r.ok) throw new Error(name + ': ' + r.status); return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); }),
-        ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => { const i = await pixels(HERE + 'plants/' + p + '.webp', o.lean ? 1024 : undefined);      // whole they are 22 megabytes each with their smaller copies
+        ...[q.leaves, q.relief, q.bark].map(p => once(p + '.webp', async () => {
+          if (M._world_packs()) {      // for a phone packed by tools/world/etc.py: "ETC2", side and count, then the levels
+            const r = await fetch(HERE + 'plants/' + p + '.etc'); if (!r.ok) throw new Error(p + ': ' + r.status); const b = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), side = b[4] | b[5] << 8;
+            return gently(() => heapText(p, n => heap(b.subarray(8), a => M._world_wood_packed(n, side, a, b.length - 8, p === q.bark ? 1 : 0))));
+          }
+          const i = await pixels(HERE + 'plants/' + p + '.webp', o.lean ? 1024 : undefined);      // whole they are 22 megabytes each with their smaller copies
          await gently(() => heapText(p, n => heap(i.data, a => M._world_wood_picture(n, i.width, i.height, a, p === q.bark ? 1 : 0)))); }))]);
       await gently(() => heapText(JSON.stringify({ name, ...q }), t => heap(new Uint8Array(bin), a => M._world_wood_model(t, a, bin.byteLength))));
     })));
@@ -1434,12 +1442,13 @@ async function mount(canvas, o) {
   // Apple's cards keep the corners of all triangles of a pass until its end, and Safari holds that room: up to three gigabytes over Paris.
   // A pass cut into slices needs a quarter of it, draws the same picture and is no slower.
   const slices = (g, most) => {
+    if (g.sliced) return; g.sliced = true;
     let sum = 0; const cut = n => { if (sum && sum + n > most) { sum = 0; g.flush(); } sum += n; }, bind = g.bindFramebuffer, one = g.drawElements, many = g.drawElementsInstanced, plain = g.drawArrays, rows = g.drawArraysInstanced;
-    // One list longer than a slice goes in parts.
+    // One list longer than a slice goes in parts; copies that show through one another keep their order and go whole.
     const part = (m, n, t, at, times, draw) => { const step = m === 4 ? Math.max(1, Math.floor(most / times)) * 3 : n, wide = t === 5125 ? 4 : t === 5123 ? 2 : 1; for (let i = 0; i < n; i += step) { const k = Math.min(step, n - i); cut(k / 3 * times); draw(k, at + i * wide); } };
     g.bindFramebuffer = function (t, f) { sum = 0; bind.call(g, t, f); };
     g.drawElements = function (m, n, t, at) { part(m, n, t, at, 1, (k, p) => one.call(g, m, k, t, p)); };
-    g.drawElementsInstanced = function (m, n, t, at, times) { if (times > 0) part(m, n, t, at, times, (k, p) => many.call(g, m, k, t, p, times)); };
+    g.drawElementsInstanced = function (m, n, t, at, times) { if (times <= 0) return; if (n / 3 * times > most && g.isEnabled(g.BLEND)) { cut(n / 3 * times); many.call(g, m, n, t, at, times); } else part(m, n, t, at, times, (k, p) => many.call(g, m, k, t, p, times)); };
     g.drawArrays = function (m, at, n) { cut(n / 3); plain.call(g, m, at, n); }; g.drawArraysInstanced = function (m, at, n, k) { cut(n * k / 3); rows.call(g, m, at, n, k); };
   };
   // The first body: its maps are unpacked and opened in the workers while the engine is still on its way.

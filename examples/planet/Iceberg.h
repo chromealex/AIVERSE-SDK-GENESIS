@@ -205,7 +205,7 @@ struct IcebergMesh { std::vector<IcebergVertex> points; std::vector<std::uint32_
 
 /// The surface inside a box of whole cells of `step` metres, from `from` to `to`; places are metres. Cells stand on multiples of
 /// the step, so boxes side by side fit together. (Surface nets: a point in every cell the surface goes through.)
-inline IcebergMesh meshIceberg(const IcebergShape& berg, double step, std::array<int,3> from, std::array<int,3> to) {
+template<class Shape> IcebergMesh meshIceberg(const Shape& berg, double step, std::array<int,3> from, std::array<int,3> to) {
     IcebergMesh m; constexpr int B=8; const std::array<int,3> n{to[0]-from[0]+2,to[1]-from[1]+2,to[2]-from[2]+2}, b{(n[0]+B-1)/B,(n[1]+B-1)/B,(n[2]+B-1)/B};
     if (n[0]<3 || n[1]<3 || n[2]<3) return m;
     const std::size_t sx=std::size_t(b[0]*B), sy=std::size_t(b[1]*B), sz=std::size_t(b[2]*B); std::vector<float> f(sx*sy*sz,1e9f); const auto at=[&](int i, int j, int k) -> float& { return f[(std::size_t(k)*sy+std::size_t(j))*sx+std::size_t(i)]; };

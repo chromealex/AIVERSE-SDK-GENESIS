@@ -23,8 +23,10 @@ void bake(const Ground::Key& k, double level, double off, Sheet& o) {
     for (std::size_t i=0;i<p.size();++i) { const Vec d=p[i]-c; o.knots[i]={{float(d.x),float(d.y),float(d.z)},0,float(-pl::length(p[i])+R)}; reach=std::max(reach,pl::length(d)); }
     o.reach=float(reach); o.low=float(low); o.high=float(high); o.slope=.1f;
 }
-void travel(aiverse::gfx::Device& dev, const std::string& name, double level, double over, double within) {
-    Ground ground; ground.smaller=false; Ground::View v; std::mt19937 dice(7); const auto random=[&] { return dice()/4294967296.; };
+/// phone: as World.cpp sets the ground for one, tiles beside the picture grow old and go.
+void travel(const std::string& name, double level, double over, double within, bool phone=false) {
+    const auto card=aiverse::gfx::createCpuDevice(); if (!card) { check(false,name+": no device",0); return; } auto& dev=*card;
+    Ground ground; ground.smaller=false; if (phone) { ground.thrifty=true; ground.spare=250; } Ground::View v; std::mt19937 dice(7); const auto random=[&] { return dice()/4294967296.; };
     Frame& f=v.frame; f.width=1200; f.height=700; f.radius=R; f.unit=1; f.camera.fovY=.62f; v.layered=level<0;
     Vec up=pl::direction(-18.5427,-70.3697); double heading=.4; int holes=0, twice=0, mixed=0, early=0, frames=0, coarse=0, seen=0, last=0; auto sheet=std::make_unique<Sheet>();
     const double pixel=2*std::tan(f.camera.fovY*.5)/f.height;
@@ -35,6 +37,7 @@ void travel(aiverse::gfx::Device& dev, const std::string& name, double level, do
         const auto turn=aiverse::render::quat::axisAngle({0,1,0},float(-heading))*aiverse::render::quat::axisAngle({1,0,0},-.25f); f.camera.setPose({0,0,0},turn);
         float3 planes[4]; const auto cx=turn.rotate({1,0,0}), cy=turn.rotate({0,1,0}), cz=turn.rotate({0,0,-1});
         const float th=std::tan(f.camera.fovY*.5f), tw=th*float(f.width)/float(f.height); planes[0]=normalize(cx+cz*tw); planes[1]=normalize(cx*-1.f+cz*tw); planes[2]=normalize(cy+cz*th); planes[3]=normalize(cy*-1.f+cz*th);
+        if (phone && step) ground.trim(dev,90,230,0,f.eye);
         ground.begin(step*.05); ground.choose(f,pixel,planes,false,v,within);
         if (step<60) ground.scout(f,pixel,planes,v);
         const auto list=ground.wishes;
@@ -68,7 +71,7 @@ void travel(aiverse::gfx::Device& dev, const std::string& name, double level, do
 }
 
 int main() {
-    const auto dev=aiverse::gfx::createCpuDevice(); if (!dev) return 2;
-    travel(*dev,"the bed of a sea",-66,5,260); travel(*dev,"land",300,3,1e30);
+    travel("the bed of a sea",-66,5,260); travel("land",300,3,1e30);
+    travel("the bed of a sea on a phone",-66,5,260,true); travel("land on a phone",300,3,1e30,true);
     std::printf(failed ? "%d failed\n" : "all good\n",failed); return failed!=0;
 }
