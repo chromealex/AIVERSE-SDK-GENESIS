@@ -70,7 +70,7 @@ def suns3_light():
 
 
 def suns3(numbers):
-    row = {**SUNS3, "drawn": ["place", "orbit", "planet"], "planets": []}
+    row = {**SUNS3, "cinema": True, "drawn": ["place", "orbit", "planet"], "planets": []}
     m = SUNS3["star"]["massSun"]
     for q in SUNS3_PLANETS:
         o = {k: q[k] for k in ("id", "name", "radiusEarth", "au", "e", "apsis", "lean", "node", "dayHours", "tiltDeg", "season", "color", "rings", "bright") if k in q}
@@ -96,7 +96,9 @@ def suns3(numbers):
 TATOO = {"star": {"id": "film-tatoo-1", "name": "Tatoo I", "kelvin": 5650, "radiusSun": .975, "massSun": .98,
                   "companions": [{"id": "film-tatoo-2", "name": "Tatoo II", "kelvin": 4950, "radiusSun": .78, "massSun": .8, "au": .12, "e": .05, "phase": 2.3, "apsis": .7, "tilt": 0}]}, "ra": 118, "dec": 24, "pc": 1.3e7}
 TATOOINE = {"id": "film-tatooine", "name": "Tatooine", "year": 304, "e": .02, "phase": .6, "mass": .8, "radius": .93, "day": 23, "tilt": 12, "color": "#c79a68", "bright": .3, "cloud": .05,
-            "vistas": "canyon,buttes,hoodoos", "soil": [.43, .275, .155], "sand": [.56, .385, .225], "rock": [.33, .205, .125],
+            "vistas": "dunes,playa,canyon,buttes,hoodoos",
+            "clear": {"miePermille": 750, "hazeMicroPerM": 78, "dustPermille": 400, "mieTint": [1000, 800, 620]},  # a calm day: the model gives the dust of a year with its storms
+            "soil": [.43, .275, .155], "sand": [.56, .385, .225], "rock": [.33, .205, .125],
             "air": {"pressurePa": 90000, "oxygenPpm": 205000, "carbonDioxidePpm": 3000, "oceanPermille": 2}}
 
 
@@ -125,10 +127,11 @@ def tatooine(numbers):
     n["name"], n["plants"], n["locked"], n["dayHours"], n["tiltDeg"], n["vistas"] = q["name"], {"canopy": None, "ground": None, "aquatic": None}, False, q["day"], q["tilt"], q["vistas"]
     n["make"]["env"][10:12] = q["tilt"] * 10, q["day"]
     n["make"]["cloud"] = q["cloud"]
+    n["air"].update(q["clear"])
     n["ground"].update({k: q[k] for k in ("soil", "sand", "rock")})
     print(f"{q['id']}: {n['climate']} {n['surfaceC']} C, {n['gravityG']} g, sea {n['sea']}, {q['year']} days, {au:.4f} au, light {light:.3f}, stable from {edge:.3f} au, suns round each other in {pair['days']} days")
     p = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "au": round(au, 4), "days": q["year"], "e": q["e"], "phase": q["phase"], "dayHours": q["day"], "tiltDeg": q["tilt"], "color": q["color"], "bright": q["bright"], "numbers": n}
-    return {**TATOO, "drawn": ["place", "orbit", "planet"], "planets": [p]}
+    return {**TATOO, "cinema": True, "drawn": ["place", "orbit", "planet"], "planets": [p]}
 
 
 def yavin(numbers):
