@@ -259,13 +259,13 @@ function homeward() { if (!hand.on) return; hand.on = false; hand.turn = ((hand.
 // A click stops the film and lets it go on. While it stands a drag turns the picture and the wheel or two fingers bring it nearer; when it goes on, or another moment is chosen, the camera goes back to its way.
 const air = $('.air'), down = new Map(); let dragged = false, apart = 0;
 const gap = () => { const [a, b] = [...down.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-function touch(dx, dy, zoom = 1) {
-  if (playing || !view) return; hand.on = true; if (visit && visit.seen) { hand.turn -= dx * 150; hand.tilt -= dy * 90; hand.near = clamp(hand.near * zoom, .35, 6); } else view.roam(dx, dy, zoom); }
+function touch(dx, dy, zoom = 1, at) {
+  if (playing || !view) return; hand.on = true; if (visit && visit.seen) { hand.turn -= dx * 150; hand.tilt -= dy * 90; hand.near = clamp(hand.near * zoom, .35, 6); } else if (at) { const r = air.getBoundingClientRect(); view.roam(dx, dy, zoom, (at.x - r.left) / r.width, (at.y - r.top) / r.height); } else view.roam(dx, dy, zoom); }
 air.addEventListener('pointerdown', e => { if (e.button) return; if (!down.size) dragged = false; down.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY }); if (down.size === 2) { dragged = true; apart = gap(); } try { air.setPointerCapture(e.pointerId); } catch (x) {} });
 air.addEventListener('pointermove', e => { const p = down.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y, far = Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > (e.pointerType === 'touch' ? 10 : 4); if (!dragged && !far) return; dragged = true; p.x = e.clientX; p.y = e.clientY; const h = el.clientHeight || 1;
-  if (down.size === 2) { const g = gap(); if (g > 8 && apart > 8) touch(0, 0, clamp(apart / g, .7, 1.4)); apart = g; } else if (down.size === 1) touch(dx / h, dy / h); });
+  if (down.size === 2) { const g = gap(); if (g > 8 && apart > 8) { const [a, b] = [...down.values()]; touch(0, 0, clamp(apart / g, .7, 1.4), { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }); } apart = g; } else if (down.size === 1) touch(dx / h, dy / h); });
 for (const n of ['pointerup', 'pointercancel']) air.addEventListener(n, e => { down.delete(e.pointerId); if (n === 'pointercancel') dragged = true; });
-air.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); touch(0, 0, Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 16 : 1), -120, 120) * (e.ctrlKey ? .008 : .0022))); }, { passive: false });
+air.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); touch(0, 0, Math.exp(clamp(e.deltaY * (e.deltaMode === 1 ? 16 : 1), -120, 120) * (e.ctrlKey ? .008 : .0022)), { x: e.clientX, y: e.clientY }); }, { passive: false });
 air.addEventListener('click', () => { if (dragged) return void (dragged = false); if (playing && performance.now() - hushed < 700) return void (hushed = -1e9); play(!playing); });
 new ResizeObserver(() => el.style.setProperty('--deck', el.clientHeight - $('.deck').offsetTop + 'px')).observe($('.deck'));      // the words «Powered by» stand right above it
 input.addEventListener('input', () => { play(false); seek(input.value / 100); });
