@@ -31,7 +31,8 @@ inline constexpr int kHub=5;            // the lift on level 0
 namespace tree {
 inline constexpr Node kPlan[]={
     // hangar 327
-    {kFront,-1,-90,11,0,3,Mouth},{kFront,0,4,10,0},{kFront,1,16,6,15,3,Hangar},{kFront,2,78,3,8},{kFront,3,100,1.75,0},{kFront,7,150,1.65,3.95,.3},{kFront,4,128,1.7,0,3,Duel},{kFront,6,150,1.7,0,1},
+    {kFront,-1,-90,11,0,3,Mouth},{kFront,0,4,10,0},{kFront,1,16,6,15,3,Hangar},{kFront,2,78,3,8},{kFront,3,100,1.75,0},{kFront,7,150,1.65,3.95,.3},{kFront,4,119,1.7,0,3,Duel},{kFront,6,150,1.7,0,1},
+    {kFront,6,114.3,1.7,4.6,1},{kFront,8,114.3,1.7,8.6,1},{kFront,9,114.3,14.7,28.9,1},{kFront,10,112,14.7,29.4,.8},{kFront,11,112,14.7,13.5,1},{kFront,12,107.7,14.75,3,1,Booth},
     // the cells and the press
     {kWard,-1,0,1.65,0,.3},{kWard,0,2.9,1.7,-.5,.8},{kWard,1,4,1.75,-3.2,1.2},{kWard,2,8.9,1.8,-3.2,1.5},{kWard,3,11.2,2.3,-.3,1},{kWard,4,38.2,2.45,.35,3,Prison},{kWard,5,66.9,2.4,0,.5},{kWard,6,67.2,1.95,1.05,.35},{kWard,7,67.2,-11.2,15,.35},{kWard,8,63.6,-12.9,15,.4,Rubbish},
     // the chasm and the column
@@ -61,7 +62,7 @@ inline constexpr int kCount=tree::kCount, kCabin=kHub; inline constexpr const au
 /// Which way one looks at a stop: to this place. On the level of the reactor x counts from the middle of the station.
 constexpr Vec gazeOf(Stop s) {
     switch (s) {
-        case Hangar: return {74,5.5,-9}; case Duel: return {150,1.6,0}; case Booth: return {60,2,0};
+        case Hangar: return {74,5.5,-9}; case Duel: return {150,1.6,0}; case Booth: return {48,0,-4};
         case Prison: return {60,1.9,-.5}; case Rubbish: return {73.4,-14.1,15};
         case Abyss: return {44,1.2,.4}; case Tractor: return {74,1.35,0}; case Towers: return {30,1.6,0};
         case GreatHangar: return {120,9,-8}; case SmallHangar: return {22,4.6,1.2};
@@ -111,7 +112,7 @@ public:
     Stop stop() const {
         const double x=eye_.x; if (opening().wide>0 && x<0) return Mouth;
         switch (level_) {
-            case kFront: return x<112 ? Hangar : Duel;
+            case kFront: return x<113.5 && eye_.y>11 && x>103 ? Booth : x<111 ? Hangar : Duel;
             case kWard: return eye_.y<-9 ? Rubbish : Prison;
             case kWell: return x<51 ? Abyss : Tractor;
             case kDock: return GreatHangar;
