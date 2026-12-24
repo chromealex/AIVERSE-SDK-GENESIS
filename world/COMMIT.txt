@@ -1,4 +1,4 @@
-9379324512cd0f9e559c2911f1a8b10aceaf6a2a
+86b245c01f9146d3ac56059ca59dc45b771fe5b6
 engine b97916d2e9f093661e36513cbc83111b4c2f52f7
-Branch claude/project-thread-1tdkth. New since 4a4c6d50: swash of waves, film "History of the Universe", sea bed at Arica without tiles, unique places of invented planets, turning black holes (Kerr), beings of Unearthly life, moss, new searchlight, clouds on highlands, light beams.
-Tests: full CTest 358/358 in both modes on 2d0cd267 (same src/), scene and site tests 109/109 on this commit. Shaders 279 ok.
+= main 86b245c0. New since 93793245: Alpha Centauri and systems within systems, Amazonia and fur, kelp and sea grass, Great Blue Hole and deeps, smooth way into the past, memory of phones (.etc files beside .webp), Miller's waves, sunset between mountains, braided river, Mist.
+Tests: full CTest 358/358 in both modes on 2d0cd267 (same src/), scene and site tests 113/113 on 8b5fb151, world and site tests 60/60 on this commit. Shaders 277 ok.
