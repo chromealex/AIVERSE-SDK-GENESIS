@@ -42,9 +42,10 @@ struct CloudQuality {
     int strips=32, parts=1;     // pictures over which a sheet of the whole planet and the two squares are drawn
     int roof=256, roofs=2, roofSteps=24;        // of the light under them: texels of a square, how many of them, looks along a ray; 0: no shade of clouds
     int rays=300;               // lines of the picture of the shafts of light, 0: none
+    int turns=2;                // a frame marches one point of so many (1, 2, 4). In a savanna under a grey sky the march was half of a Mac's picture; by twos nothing is seen of it, by fours soft edges show a net in a quick turn
     double haste=5400;          // how many times faster than in truth the weather runs when seen from orbit, at most
     // A phone's whole picture has a tenth of the points of one pair of squares: drawn in one go they stopped a descent, and at full haste they were wanted every half a second.
-    static CloudQuality phone() { return {.25,16,64,2048,3e4,false,512,64,16,128,1,8,0,900}; }
+    static CloudQuality phone() { return {.25,16,64,2048,3e4,false,512,64,16,128,1,8,0,1,900}; }
 };
 
 class Clouds final : public Layer {
@@ -75,7 +76,7 @@ public:
         p->map=dev.createTexture(d);
         const std::string hooks="#define uFluff tex1\n#define uNear tex2\n#define uWorld tex3\n#define uDepth tex4\nuniform highp sampler3D tex0,tex1; uniform sampler2D tex2,tex3,tex4;\n#define uNoise tex0\n"+
             std::string(kBlock)+kSky+kSheets+CloudAir::glsl(5)+kGround+kBody+kHooks;
-        if (!p->map.valid() || !p->air.init(dev) || !p->pass.init(dev,hooks,7)) { error_="clouds: "+dev.lastError()+" "+p->air.error()+p->pass.error(); p->shutdown(dev); return false; }
+        if (!p->map.valid() || !p->air.init(dev) || !p->pass.init(dev,hooks,7,false,quality_.turns)) { error_="clouds: "+dev.lastError()+" "+p->air.error()+p->pass.error(); p->shutdown(dev); return false; }
         p->air.set(s.air,s.radius);
         planets_[body]=std::move(p);
         return true;
@@ -134,11 +135,11 @@ public:
         // were a second, darker sky whose march showed as a net.
         if (p->block.more.w>=1 && f.altitude<p->sky.air.rayleighHeightM*2) { p->seen=false; return; }
         VolumePass::Shot s;
-        s.lens=lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>std::max(f.altitude,50.0)*.6; s.most=p->flash.w>.004f ? .45f : .92f;
+        s.lens=lens; s.move=p->seen ? f.eye-p->eye : Vec{}; s.reset=!p->seen || planet::length(s.move)>std::max(f.altitude,50.0)*.6; s.most=p->flash.w>.004f ? .45f : p->pass.turns()>1 ? .95f : .92f;
         if (p->seen) s.move=s.move-blown*(1/(1+f.altitude/1e6));     // the past is looked up where the wind has taken it from; from orbit it blows many ways at once
         const double k=quality_.scale*(.6+.4*effort_);
         s.width=std::max(2,int(std::ceil(f.width*k))); s.height=std::max(2,int(std::ceil(f.height*k))); s.steps=std::max(16,int(quality_.steps*effort_));
-        for (int i=instant_ ? 14 : 1;i>0;--i) {
+        for (int i=instant_ ? 14*p->pass.turns() : 1;i>0;--i) {
             p->drawn=p->pass.draw(dev,noise_,s,[&] {
                 dev.setTexture(1,noise_.soft()); dev.setTexture(2,p->near.valid() ? p->near : p->world); dev.setTexture(3,p->world); dev.setTexture(4,f.groundDepth);
                 p->air.bind(dev,5); dev.setUniforms(1,&p->block,sizeof(p->block)); });

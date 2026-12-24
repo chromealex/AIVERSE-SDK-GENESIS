@@ -353,6 +353,12 @@ foreach(mode IN ITEMS 0 1)
     target_include_directories(planet_imagine PRIVATE "${CMAKE_SOURCE_DIR}/src")
     target_link_libraries(planet_imagine PRIVATE Threads::Threads)
     add_test(NAME planet_imagine COMMAND planet_imagine "${CMAKE_SOURCE_DIR}/examples/world/worlds.json" "${CMAKE_SOURCE_DIR}/examples/site/alien/systems.json")
+    # Unique places of those planets: towers, canyons, lone volcanoes, drawn into the ground from the seed (examples/planet/Vistas.h).
+    add_executable(planet_vistas tests/PlanetVistas.cpp examples/planet/Open.cpp)
+    target_include_directories(planet_vistas PRIVATE "${CMAKE_SOURCE_DIR}/src")
+    target_link_libraries(planet_vistas PRIVATE Threads::Threads)
+    add_test(NAME planet_vistas COMMAND planet_vistas "${CMAKE_SOURCE_DIR}/examples/world/worlds.json")
+    set_tests_properties(planet_vistas PROPERTIES TIMEOUT 300)
     # The time of the year: snow, leaves, ice of the sea, frost of Mars (examples/planet/Season.h, docs/seasons.md).
     add_executable(planet_season tests/PlanetSeason.cpp)
     add_test(NAME planet_season COMMAND "${Python3_EXECUTABLE}" -X utf8 -B "${CMAKE_SOURCE_DIR}/tests/seasons.py" $<TARGET_FILE:planet_season>)
@@ -700,6 +706,10 @@ add_test(NAME world_tread COMMAND world_tread "${CMAKE_SOURCE_DIR}/examples/worl
 add_executable(world_sea examples/world/sea_check.cpp)
 target_include_directories(world_sea PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
 add_test(NAME world_sea COMMAND world_sea)
+# Tiles of the ground that come in any order while the eye moves: no holes, no fine drafts beside whole ones (docs/world-viewer.md).
+add_executable(world_ground examples/world/ground_check.cpp "${AIVERSE_ROOT}/engine/gfx/cpu/GfxCpu.cpp")
+target_include_directories(world_ground PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
+add_test(NAME world_ground COMMAND world_ground)
 # Steam, a jet and the trail of a meteor over single places (docs/volcanoes.md).
 add_executable(world_smokes tests/Smokes.cpp)
 target_include_directories(world_smokes PRIVATE "${CMAKE_SOURCE_DIR}" "${AIVERSE_ROOT}")
