@@ -1,0 +1,4 @@
+[{"name":"triceratops-side","kind":"triceratops","ma":67,"lat":53.703037,"lon":-66.66825,"distance":26,"tilt":80,"heading":0,"hour":10},
+{"name":"triceratops-horns","kind":"triceratops","ma":67,"lat":53.703037,"lon":-66.66825,"distance":26,"tilt":82,"heading":300,"hour":8},
+{"name":"edmontosaurus-herd","kind":"edmontosaurus","ma":67,"lat":53.721631,"lon":-66.555092,"distance":42,"tilt":80,"heading":0,"hour":16},
+{"name":"tyrannosaurus-pair","kind":"tyrannosaurus","ma":67,"lat":53.698513,"lon":-66.550709,"distance":40,"tilt":80,"heading":270,"hour":16}]

@@ -22,6 +22,7 @@ struct Beast {
     float blend=1;
     bool rooted=false;              // stands upright on any slope and never steps
     bool low=false;                 // rooted and wider than tall: lies along the ground instead
+    bool led=false;                 // sent by hand: may appear before the eye
 };
 
 } // namespace genesis::world

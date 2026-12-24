@@ -77,6 +77,7 @@ public:
         if (!P["canopy"].isObject()) out[Litter]=out[Moss]=out[Twigs]="";
         if (P["ground"].isObject() && out[Meadow].empty()) out[Meadow]=rain<500 ? "straw" : "turf";
         if (g["camp"].isObject() && out[Meadow].empty()) out[Meadow]="turf";       // people brought it (planet/Verdure.h)
+        if (P["ground"]["agoMa"].toDouble(0)>30) out[Meadow]="moss";      // before the grasses: under the ferns
         if (P["ground"].getStr("habit")=="mat") out[Meadow]="moss";   // a crust without blades
         // Flows lie wherever the ground says so (Cover::lava): `volcanic` in globe.json, and on the bed of every sea.
         if (water || g.getBool("volcanic")) { out[Ropes]="lava"; out[Blocks]="lava_aa"; out[Glass]="lava_glass"; if (water) out[Pillows]="lava_pillow"; }
