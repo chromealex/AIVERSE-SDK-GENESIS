@@ -1,4 +1,4 @@
-// «Неземная жизнь»: the tab with eight invented systems, each with life made for one trait of its planet (docs/alien-systems.md).
+// «Неземная жизнь»: the tab with nine invented systems, each with life made for one trait of its planet (docs/alien-systems.md).
 //   const alien = await GenesisAlien({wanted, dive});
 //   alien.worlds            // for the wheel of explore.js: a star with its planets, `system()` says it to the scene
 //   alien.paper(el, world)  // its page for the tab «Атлас»: who lives there and why it looks so
@@ -39,7 +39,10 @@ const LIFE = {
     ['gen:life-moros:1', 'Тяжелоступ', 4.9, 'Тяжесть здесь мала, а еды много, поэтому он вырос таким большим.']] },
   'life-krona': { name: 'Крона', line: 'Половина земной тяжести: деревья-великаны и посёлки в их кронах', beasts: [
     ['gen:life-krona:0', 'Верховники', 2.3, 'Лесной народ. Верхними руками лазают, нижними работают, а по длинной шерсти стекает дождь.'],
-    ['gen:life-krona:1', 'Дом-дерево', 55, 'Дерево-великан: в кроне настилы, плетёные хижины и лестницы лесного народа. Тяжесть мала, поэтому ствол вырос таким высоким.']] } };
+    ['gen:life-krona:1', 'Дом-дерево', 55, 'Дерево-великан: в кроне настилы, плетёные хижины и лестницы лесного народа. Тяжесть мала, поэтому ствол вырос таким высоким.']] },
+  'life-tish': { name: 'Тишь', line: 'Тихий лес с золотистой листвой, где дома висят на ветвях', beasts: [
+    ['gen:life-tish:0', 'Листвяки', 1.0, 'Маленький лесной народ с ушами, похожими на листья. В сумерках они ходят с фонариками.'],
+    ['gen:life-tish:4', 'Дерево-гнездовье', 19, 'Дом листвяков: под ветвями раскидистого дерева на толстых верёвках висят плетёные гнёзда. На ветру они качаются, но не ломаются, а хищнику до них не достать.']] } };
 /// A kind made by the generator has a colon in its name, a picture has none.
 const shot = f => `alien/pictures/${f.replace(/:/g, '-')}.webp${V}`;
 const GAS = 'Газовая планета, твёрдой земли нет', BARE = 'Жизни здесь нет';

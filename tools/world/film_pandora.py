@@ -16,8 +16,8 @@ GIANT = {"id": "film-polyphemus", "name": "Polyphemus", "radiusEarth": 9.35, "au
 GIANT_MASS = 200
 # The film: .8 g, 1.1 bar, a fifth more dense than ours, 18 % of carbon dioxide, oxygen as on the Earth. Across, the way round the giant and its slight ellipse are ours.
 MOON = {"id": "film-pandora", "name": "Pandora", "mass": .645, "radius": .898, "km": 380000, "e": .001, "phase": 1.9, "bright": .2, "rain": 2600, "air": {"pressurePa": 111000, "oxygenPpm": 200000, "carbonDioxidePpm": 180000, "oceanPermille": 600}}
-# Islands of rock over a wooded valley where the giant stands 48 degrees high (examples/planet/Isles.h). Pure fiction: nothing known holds rock in the air. along: the way of the valley, floor: its height over the radius, m.
-ISLES = {"lat": 14.8018, "lon": -40.2992, "along": 94, "floor": 1753, "seed": 7}
+# Islands of rock over a wooded valley where the giant stands 48 degrees high (examples/planet/Isles.h). Pure fiction: nothing known holds rock in the air. along: the way of the valley, floor: its height over the radius, m. wide: how far others like them stand round it, km (IsleLand.h).
+ISLES = {"lat": 14.8018, "lon": -40.2992, "along": 94, "floor": 1753, "seed": 7, "wide": 130}
 # The valley under them stays where it is, whatever new kinds of places the generator gets (Vistas.h).
 KEPT = [{"kind": "valley", "place": [14.7988070737, -40.2991820288, 3.0639654146, 4045384009]}]
 DAYS = 2 * math.pi * math.sqrt((MOON["km"] * 1e3) ** 3 / (G * EARTH_KG * (GIANT_MASS + MOON["mass"]))) / 86400
