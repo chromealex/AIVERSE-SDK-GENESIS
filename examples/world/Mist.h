@@ -4,6 +4,7 @@
 // into a small sheet: the ground there, the floor of the valley it belongs to and how high the slopes stand round it. Where there
 // are no slopes there is none of it: a plain lies clear.
 #include "Clouds.h"
+#include "Stood.h"
 #include <cstring>
 #include <functional>
 #include <limits>
@@ -17,6 +18,7 @@ public:
     struct Hooks {
         std::function<bool(int, Vec, double&)> height;      // of the land over the radius, m; false: not known yet
         Clouds* clouds=nullptr;                             // their noise, their air, their shade
+        Stood* stood=nullptr;                               // where the trees are
     };
     explicit Mist(Hooks h, MistQuality q={}) : hooks_(std::move(h)), quality_(q) {}
     const char* name() const override { return "mist"; }
@@ -36,17 +38,16 @@ public:
         survey(dev,f);
         const double to=laid_ ? want*(1-ramp(kHigh*.25,kHigh,f.altitude)) : 0;
         have_=instant_ ? to : have_+(to-have_)*(1-std::exp(-double(f.dt)/2.5)); if (std::fabs(to-have_)<.002) have_=to;
-        if (have_<.01) { seen_=asks_=false; forget(dev); return; }
+        if (have_<.01) { seen_=false; return; }
         const CloudAir* air=hooks_.clouds->air(f.body); const auto* sky=hooks_.clouds->sky(f.body); if (!air || !sky || broken_) return;
         if (!built_) {
             built_=true; const std::string own=std::string("uniform highp sampler3D tex0; uniform sampler2D tex1,tex2;\n#define uNoise tex0\n#define uLand tex1\n#define uDepth tex2\n")+kBlock+CloudAir::glsl(3);
             if (!pass_.init(dev,own+kHooks,5,true)) broken_=true;
-            Program::Desc d{std::string(kPlaceGlsl)+kNames+kLensGlsl+VolumePass::kAtGlsl+CloudAir::glsl(3)+kPlace,4+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true}; d.behind=true;
+            Program::Desc d{std::string(kPlaceGlsl)+kNames+kLensGlsl+VolumePass::kAtGlsl+CloudAir::glsl(3)+"uniform sampler2D tex6;\n#define MET tex6\n"+Stood::kGlsl+kPlace,4+CloudAir::kTextures,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true}; d.behind=true;
             if (!broken_ && !place_.init(dev,"mist in the picture",d)) broken_=true;
-            Program::Desc k{std::string(kPlaceGlsl)+kKeep,1,1,{gfx::PixelFormat::RGBA8}}; k.behind=true; if (!broken_ && !keep_.init(dev,"what stands in the mist",k)) broken_=true;
             if (broken_) { std::fprintf(stderr,"mist: %s%s\n",pass_.error().c_str(),place_.error().c_str()); return; }
         }
-        const bool a=pass_.ready(dev), b=place_.ready(dev), c=keep_.ready(dev); if (!a || !b || !c) { broken_=pass_.broken() || place_.broken() || keep_.broken(); return; }
+        const bool a=pass_.ready(dev), b=place_.ready(dev); if (!a || !b) { broken_=pass_.broken() || place_.broken(); return; }
         time_+=f.dt;
         lens_=Lens::of(f); fill(f,sky->radius);
         VolumePass::Shot s; s.lens=lens_; s.move=seen_ ? f.eye-eye_-wind_*double(f.dt) : Vec{}; s.reset=!seen_ || planet::length(s.move)>std::max(f.altitude,50.)*.6;
@@ -60,26 +61,16 @@ public:
     void blend(gfx::Device& dev, const Frame& f) override {
         const CloudAir* air=hooks_.clouds ? hooks_.clouds->air(f.body) : nullptr; if (!drawn_ || f.body!=body_ || !air) return;
         // Trees and stones are not in the depth the march knows; where they stand tells the picture before this one.
-        const auto put=[](Lens4& v, const Lens& l) { std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z); };
-        const Lens now=Lens::of(f); struct { Lens4 now, was; float4 move; } v{}; put(v.now,now); put(v.was,past_); v.move=pack(f.eye-pastEye_,past_.wide[0]>0 && met_.valid() && planet::length(f.eye-pastEye_)<std::max(f.altitude,20.)*.5 ? 1 : 0);
-        place_.use(dev); dev.setTexture(0,pass_.color()); dev.setTexture(1,pass_.far()); dev.setTexture(2,f.groundDepth); air->bind(dev,3); dev.setTexture(3+CloudAir::kTextures,met_.valid() ? met_ : pass_.color()); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3);
-        seenBy_=now; seenEye_=f.eye; asks_=true;
+        struct { float lens[4]; float4 x, y, z; float clip[4]; Stood::Block was; } v{}; const Lens l=Lens::of(f); std::copy(l.wide,l.wide+4,v.lens); std::copy(l.clip,l.clip+4,v.clip); v.x=pack(l.x); v.y=pack(l.y); v.z=pack(l.z);
+        auto* s=hooks_.stood; if (s) { v.was=s->block(f,[](Vec a) { return a; }); s->ask(f); }
+        place_.use(dev); dev.setTexture(0,pass_.color()); dev.setTexture(1,pass_.far()); dev.setTexture(2,f.groundDepth); air->bind(dev,3); dev.setTexture(3+CloudAir::kTextures,s && s->valid() ? s->picture() : pass_.color()); dev.setUniforms(0,&v,sizeof(v)); dev.draw(3);
     }
-    /// The depth of the whole picture, after its pass has ended: kept for the next one as distances.
-    void remember(gfx::Device& dev, gfx::TextureHandle depth) {
-        if (!asks_) return; asks_=false; gfx::TextureInfo t{}; if (!dev.textureInfo(depth,t) || t.width<2) return;
-        if (t.width!=metW_ || t.height!=metH_ || !met_.valid()) { drop(dev,met_); met_=target(dev,metW_=t.width,metH_=t.height,gfx::PixelFormat::RGBA8,false,"what stands in the mist"); }
-        if (!met_.valid() || !openTargets(dev,{met_},false,false)) return;
-        keep_.use(dev); dev.setTexture(0,depth); dev.setUniforms(0,seenBy_.clip,sizeof(seenBy_.clip)); dev.draw(3); dev.endPass(); past_=seenBy_; pastEye_=seenEye_;
-    }
-    void rest(gfx::Device& dev, int body) override { if (body==body_) { drop(dev,land_); forget(dev); laid_=seen_=false; row_=0; body_=-1; } }
-    void shutdown(gfx::Device& dev) override { drop(dev,land_); forget(dev); pass_.shutdown(dev); place_.shutdown(dev); keep_.shutdown(dev); }
+    void rest(gfx::Device& dev, int body) override { if (body==body_) { drop(dev,land_); laid_=seen_=false; row_=0; body_=-1; } }
+    void shutdown(gfx::Device& dev) override { drop(dev,land_); pass_.shutdown(dev); place_.shutdown(dev); }
 
 private:
     static constexpr int kSide=64; static constexpr double kHalf=8e3, kWide=4, kHigh=1.2e4;       // half the side of the near sheet, m; the wide one is so many times larger
     struct Block { float4 eye, band, x, y, at[3], up; };
-    struct Lens4 { float lens[4]; float4 x, y, z; float clip[4]; };
-    void forget(gfx::Device& dev) { drop(dev,met_); past_.wide[0]=0; }
     static double ramp(double a, double b, double x) { const double t=std::clamp((x-a)/(b-a),0.,1.); return t*t*(3-2*t); }
     static std::uint16_t halfOf(float v) { std::uint32_t b; std::memcpy(&b,&v,4); const std::uint32_t s=(b>>16)&0x8000u; const int e=int((b>>23)&255)-112; if (e<=0) return std::uint16_t(s); if (e>=31) return std::uint16_t(s|0x7bffu); return std::uint16_t(s|std::uint32_t(e)<<10|((b>>13)&1023u)); }
 
@@ -134,7 +125,7 @@ private:
         b.up=pack(up,float(1/kWide));
     }
 
-    Hooks hooks_; MistQuality quality_; VolumePass pass_; Program place_, keep_; gfx::TextureHandle land_, met_; int metW_=0, metH_=0; bool asks_=false; Lens past_, seenBy_; Vec pastEye_, seenEye_; Block block_{}; Lens lens_;
+    Hooks hooks_; MistQuality quality_; VolumePass pass_; Program place_; gfx::TextureHandle land_; Block block_{}; Lens lens_;
     int body_=-1, row_=0; bool laid_=false, seen_=false, drawn_=false, built_=false, broken_=false, instant_=false;
     double have_=0, relief_=0, time_=0, age_=0; float base_=0, low_=0, high_=0; Vec eye_, mid_, x_, y_, next_, nx_, ny_, wind_, way_; std::vector<float> raw_;
 
@@ -168,18 +159,7 @@ vec3 volumeLight(vec3 p,vec3 d,vec4 m,float foot){ vec3 w=gEye.xyz+p, S=aTo.xyz;
 vec3 volumeGlow(vec3 p,vec4 m){ return vec3(0.); }
 )";
     static constexpr const char* kNames="layout(std140) uniform U0 { vec4 uLens,uX,uY,uZ,uClip,oLens,oX,oY,oZ,oClip,uMove; };\nin vec2 vUv; uniform sampler2D tex0,tex1; uniform highp sampler2D tex2; layout(location=0) out vec4 o;\n";
-    static constexpr const char* kKeep=R"(
-layout(std140) uniform U0 { vec4 uClip; }; in vec2 vUv; uniform highp sampler2D tex0; layout(location=0) out vec4 o;
-// Metres along the view: the logarithm in sixteen bits.
-void main(){ float back=1.-texelFetch(tex0,ivec2(gl_FragCoord.xy),0).r, t=back<=0.?1e9:unplace(uClip.x/(back+uClip.y))*uClip.w, l=clamp((log2(max(t,.01))+7.)/32.,0.,1.)*65535.; float h=floor(l/256.); o=vec4(h/255.,floor(l-h*256.)/255.,0.,1.); }
-)";
     static constexpr const char* kPlace=R"(
-uniform sampler2D tex6;
-float met(vec2 uv){ ivec2 z=textureSize(tex6,0); vec2 b=floor(texelFetch(tex6,clamp(ivec2(uv*vec2(z)),ivec2(0),z-1),0).rg*255.+.5); return exp2((b.x*256.+b.y)/65535.*32.-7.); }
-// How far this pixel really looks: found where its point stood in the last picture. Below 0: it was not there.
-float stands(vec3 d,float along){ if(uMove.w<=0.) return -1.; float t=met(vUv)/along; vec2 u=vUv; for(int i=0;i<2;i++){ vec3 p=d*min(t,1e6)+uMove.xyz; float k=-dot(p,oZ.xyz); if(k<=0.) return -1.;
-    u=(vec2(dot(p,oX.xyz),dot(p,oY.xyz))/k/oLens.xy+oLens.zw)*.5+.5; if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.)))) return -1.;
-    float a=met(u); vec2 s=(u*2.-1.-oLens.zw)*oLens.xy; t=max(dot((oX.xyz*s.x+oY.xyz*s.y-oZ.xyz)*min(a,1e6)-uMove.xyz,d),.01); } return t>5e5?1e30:t; }
 void main(){ vec3 d=lensRay(vUv); if(textureLod(tex0,vUv,0.).a>.9995) discard; float along=lensAlong(d), t, land=lensFar(1.-textureLod(tex2,vUv,0.).r,along), x=stands(d,along); bool before=x>0.&&x<land*.97;
   vec4 c=volumeAt(tex0,tex1,vUv,before||x<0.?land:x,t); if(c.a>.998||t<=0.) discard;
   // Of the mist before the ground so much lies nearer than x: x^3/(x^3+k*t^3), t its middle; k so that at t half of its light has been met, which in a thick one is close behind its front.
