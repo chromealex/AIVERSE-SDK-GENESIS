@@ -1586,11 +1586,11 @@ public:
     void glaciers(double dt) {
         const int near=home_; const bool wanted=down_.on || ice_.on() || white_>0 || (hasGlacier(near) && altitude<space.bodies[std::size_t(near)].radius*1.5); dt=std::min(dt,.1);
         if (glacier && !wanted) { glacier->shutdown(*dev); glacier.reset(); }
-        if (wanted && !glacier && !glacierBroken) { glacier=std::make_unique<RimeLayer>(); if (!glacier->init(*dev,lean)) { pageFail(glacier->error().c_str()); glacierBroken=true; glacier.reset(); down_.on=false; white_=0; } }
-        if (!glacier) return;
+        if (wanted && !glacier && !glacierBroken) { glacier=std::make_unique<RimeLayer>(); if (!glacier->init(*dev,lean,true)) { pageFail(glacier->error().c_str()); glacierBroken=true; glacier.reset(); down_.on=false; white_=0; } }
+        if (!glacier) return; const bool built=glacier->ready(*dev);      // until then the ground of the planet stays
         if (down_.on && !course.flying() && course.body()==down_.body && frames>2 && pose_.body==down_.body) {
             down_.waited+=std::min(dt,.5); dirty=true; if (glacier->broken()) { pageFail(glacier->error().c_str()); glacierBroken=true; down_.on=false; white_=0; return; }
-            if (glacier->ready(*dev)) {
+            if (built) {
                 if (altitude>6000) { if (course.moving()) down_.waited=0; else if (down_.waited>20) down_.on=false; return; }      // the flight has not begun yet, or a hand has led it elsewhere
                 if (white_<=0) { ice_.enter(); ice_.leave(); } white_+=dt*.9;
                 if (white_>=1) { white_=1; hold(); iceAt_=glacierAt(down_.body); ice_.enter(); ice_.to(rime::Stop(down_.stop)); down_.on=false; }
@@ -1600,7 +1600,7 @@ public:
         if (ice_.on()) { ice_.step(dt); dirty=true; if (ice_.out()) offIce(); return; }
         // By hand, or at the end of a flight: low over any place the mist closes, and the glacier is there.
         const bool low=hasGlacier(near) && !down_.on && !glacierBroken && aged<0 && !course.flying() && pose_.body==near && frames>2 && !dive.on() && !foot.on(); if (low && altitude>kIceFrom*1.07) nearIce_=true;
-        if (low && nearIce_ && altitude<kIceFrom && glacier->ready(*dev)) {
+        if (low && nearIce_ && altitude<kIceFrom && built) {
             if (white_<=0) { ice_.enter(); ice_.leave(); } white_+=dt*1.6; dirty=true;
             if (white_>=1) {
                 const auto& b=space.bodies[std::size_t(near)]; const double high=altitude; iceOf=near; iceAt_=normalize(pose_.eye); const Vec east=normalize(cross(Vec{0,1,0},iceAt_)), south=cross(east,iceAt_), to=pose_.look.z*-1;
