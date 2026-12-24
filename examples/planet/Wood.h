@@ -43,6 +43,7 @@ struct Wood {
     std::vector<Lone> alone;            // grown trees that stand where a scene wants them, whatever the density of the wood (Vale.h)
     bool closed=false;                  // a jungle: it leaves few meadows in the unique places (Vistas.h)
     float leaf[3]{}; bool own=false;    // own: the plants of Herbs.h; the mean colour of what is seen of them from above
+    double lush=.10;                    // how full the bare patches of the floor are: 0 to 1; from .5 on it covers glades and open grass too, as a flowering meadow does
     double glade=0;                     // metres: every place where a herd or a grove may stand (Spot.h) is left open that far
 
     /// agoMa: the Earth so many million years ago, see bygone(). The Earth has trees of its own by climate; elsewhere Flora.h chooses them by the numbers of the planet.
@@ -158,7 +159,8 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
         double a, b; if (faceOf(t.at,a,b)!=tile.face) continue; const double s=std::ldexp(1.0,tile.level), u=(a+1)/2*s-tile.x, v=(b+1)/2*s-tile.y; if (u<0 || u>=1 || v<0 || v>=1) continue;
         const Vec foot=t.at*(R+ground.height(t.at,std::max(side/n/8,.05)))-out.middle; out.trees.push_back({float(foot.x),float(foot.y),float(foot.z),.41157f,float(t.wide/10),float(t.kind),float(10+t.high),0});      // its size in metres, as a tree of a town has it (Forest.h, kStreet)
     }
-    if (std::none_of(cover.begin(),cover.end(),[](const Cover& c) { return c.trees>0; })) return out;
+    const bool meadow=w.lush>=.5 && close && tile.level>=floorLevel(R,w);       // its floor covers open grass as well
+    if (std::none_of(cover.begin(),cover.end(),[&](const Cover& c) { return c.trees>0 || (meadow && c.grass>0); })) return out;
     const auto at=[&](double u, double v, auto&& get) {
         const double x=u*n+1, y=v*n+1; const int i=std::min(int(x),n+1), j=std::min(int(y),n+1); const double fx=x-i, fy=y-j;
         const auto q=[&](int a, int b) { return double(get(std::size_t((j+b)*row+i+a))); };
@@ -184,9 +186,10 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
             const Place p=place(i,j);
             if (p.u<0 || p.u>=1 || p.v<0 || p.v>=1 || (!close && !woodStays(p.a))) continue;
             double keep=at(p.u,p.v,[&](std::size_t k) { return cover[k].trees; })/255;
-            if (w.glade>0 && keep>0) { const Vec d=tile.at(p.u,p.v); const double far=faunaFar(d,R)/w.glade; if (far<1.3) keep*=smooth(.75,1.25,far+.5*(soft(d*(R/9),w.seed+640)-.5)); }      // with a ragged edge
+            if (meadow) keep=std::max(keep,at(p.u,p.v,[&](std::size_t k) { return cover[k].grass; })/255);
+            else if (w.glade>0 && keep>0) { const Vec d=tile.at(p.u,p.v); const double far=faunaFar(d,R)/w.glade; if (far<1.3) keep*=smooth(.75,1.25,far+.5*(soft(d*(R/9),w.seed+640)-.5)); }      // with a ragged edge
             if (round>1) {      // carpets of it and bare earth between them; it asks for a wood, not for how dense that is, and thins out where the wood ends
-                const Vec q=tile.at(p.u,p.v)*R; const double thick=smooth(.28,.60,.7*soft(q*(1/9.0),w.seed+5400)+.3*soft(q*(1/2.6),w.seed+5401)); keep=smooth(.02,.45,keep)*(.10+.90*thick);
+                const Vec q=tile.at(p.u,p.v)*R; const double thick=smooth(.28,.60,.7*soft(q*(1/9.0),w.seed+5400)+.3*soft(q*(1/2.6),w.seed+5401)); keep=smooth(.02,.45,keep)*(w.lush+(1-w.lush)*thick);
             }
             if (double(p.a)>=keep) continue;
             if (round==1) {                                                 // thickets with ways between them, not a sowing
