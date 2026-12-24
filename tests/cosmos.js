@@ -26,7 +26,9 @@ let far = 0; for (let s = 60; s < C.SUN - 14; s += .05) { const m = C.moment(s),
 near('the Sun is born', C.at(C.SUN), C.NOW - 4.567e9, .001);
 const page = read('examples/site/universe.js'), years = [...page.matchAll(/^  \[([^',]+), '(\w+)'/gm)].map(m => [Function('YEAR', 'C', 'return ' + m[1])(3.15576e7, C), m[2]]);
 if (years.length < 40) fail.push('the chapters were not found'); years.forEach(([y, from], i) => { if (i && y <= years[i - 1][0]) fail.push(`chapter ${i} is out of order`); if (!['measured', 'model', 'drawn'].includes(from)) fail.push(`chapter ${i}: ${from}`); });
-const first = (/textContent=T\('(Это рассказ[^']*)'/.exec(read('examples/site/explore.js')) || [])[1]; if (!first) fail.push('the first words are not in explore.js');
+const first = (/textContent=film\('(Это рассказ[^']*)'/.exec(read('examples/site/explore.js')) || [])[1]; if (!first) fail.push('the first words are not in explore.js');
+// The film speaks its own language, chosen on its first screen: none of its words may ask the page's.
+for (const f of ['universe.js', 'universe-voice.js']) if (!read('examples/site/' + f).includes('T = window.GENESIS_FILM_TONGUE')) fail.push(f + ' speaks the language of the page');
 const words = new Set([...page.matchAll(/\bT\('([^']*[а-яё][^']*)'/gi)].map(m => m[1]).concat('Большой взрыв', first)); if (words.size < 90) fail.push('the words of universe.js were not found');
 for (const l of ['en', 'es', 'pt', 'fr', 'de', 'zh', 'ja']) { const dict = {}; Function('GENESIS_LANG', read(`examples/atlas/lang/${l}.js`))(d => Object.assign(dict, d));
   for (const w of words) { if (!dict[w]) fail.push(`${l}: no word for «${w}»`); else if (/\{n\}/.test(w) && !/\{[nwe]\}/.test(dict[w])) fail.push(`${l}: no number in «${dict[w]}»`); } }

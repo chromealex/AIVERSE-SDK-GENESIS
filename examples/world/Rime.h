@@ -20,14 +20,15 @@ class Way {
 public:
     struct Turn { Vec right, up, back; };
     static constexpr double kTable=-1150, kBody=1.2, kSide=2600;       // the brine; nearer to a wall than kBody nothing comes; how far to the sides one may fly
+    static constexpr double kIn=300;                                    // metres along the way where one comes in: from higher up the ice is pale in the haze
     static constexpr double kLat=31, kLon=0;                            // of the place on the planet; the longitude is counted from the Sun
 
     bool on() const { return on_; }
-    void enter() { *this={}; on_=true; since_=0; from_=eye_=track(0); const auto [h,p]=gaze(0); heading_=h; look_=p; }
+    void enter() { *this={}; on_=true; from_=eye_=track(kIn); const auto [h,p]=gaze(kIn); heading_=h; look_=p; }
     /// Anywhere on the planet: by hand, metres over the ground there, looking as before (heading from the east, southwards). The glacier goes on for ever; every piece
     /// of kCell metres of the planet has its own stretch of it, the same each time.
     void enter(double lat, double lon, double R, double high, double heading, double look) {
-        *this={}; on_=free_=own_=true; since_=0; const Vec p=place(lat,lon,R); eye_={p.x,std::clamp(high,3.,kTop-260)+std::max(0.,ground(p)),p.z}; heading_=heading; look_=std::clamp(look,-1.55,1.55);
+        *this={}; on_=free_=own_=true; const Vec p=place(lat,lon,R); eye_={p.x,std::clamp(high,3.,kTop-260)+std::max(0.,ground(p)),p.z}; heading_=heading; look_=std::clamp(look,-1.55,1.55);
         for (int i=0;i<200 && room(eye_)<2*kBody;++i) { eye_.y+=6; if (eye_.y>kTop-120) { eye_.y=30; eye_.z*=.7; eye_.x+=90; } }      // not into a cloud: under it or beside it
         from_=eye_;
     }
@@ -49,9 +50,9 @@ public:
     void to(Stop s) { if (free_ && s!=Away) { hop_=1e-3; next_=s; return; } aside_={}; goal_=s; going_=true; gone_=pace_=0; own_=false; at_=nearest(eye_); off_=eye_-track(at_); push_={}; reach_=0; }
     bool going() const { return going_; }
     Stop goal() const { return goal_; }
-    bool out() const { return on_ && ((going_ && goal_==Away && !free_ && at_<4) || eye_.y>=kTop-1); }
-    /// 1 in the mist at the beginning of the way, where the place takes over from the planet; 0 when one sees clearly.
-    double mist() const { const double top=ease((eye_.y-kTop+190)/180); return std::max({free_ || own_ ? top : 1-ease(nearest(eye_)/260),1-ease(since_/1.6),ease(hop_/.9)}); }
+    bool out() const { return on_ && ((going_ && goal_==Away && !free_ && leaves_>.99) || eye_.y>=kTop-1); }
+    /// 1 in the mist one leaves by, and between two places too far apart to fly; 0 when one sees clearly. One comes in without it: the planet turns into the place (World::glaciers).
+    double mist() const { const double top=ease((eye_.y-kTop+190)/180); return std::max({free_ || own_ ? top : ease(leaves_),1-ease(since_/1.6),ease(hop_/.9)}); }
     Stop stop() const { return eye_.y>520 ? Away : eye_.y>-20 ? (at_>stopAt(Cloud)-60 ? Cloud : Glacier) : eye_.y>-380 ? Pit : eye_.y>kTable+60 ? Hollow : eye_.y>kTable-12 ? Brine : Deep; }
 
     void look(double dx, double dy) { heading_+=dx*.0032; look_=std::clamp(look_+dy*.0032,-1.5607,1.5607); own_=true; }
@@ -61,7 +62,8 @@ public:
     bool moving() const { return on_ && (going_ || reach_!=0 || planet::length(way_)>1e-3); }
     void step(double dt) {
         if (!on_) return; const Vec was=eye_; since_+=std::min(dt,.1);
-        if (hop_>0 && (hop_+=std::min(dt,.1))>=.95) { const Stop s=next_; const Vec there=from_-eye_; enter(); from_=eye_+there; to(s); }      // too far to fly: through the mist to the way's beginning
+        if (hop_>0 && (hop_+=std::min(dt,.1))>=.95) { const Stop s=next_; const Vec there=from_-eye_; enter(); from_=eye_+there; since_=0; to(s); }      // too far to fly: through the mist to the way's beginning
+        const double shut=going_ && goal_==Away && !free_ ? std::clamp(1.6-nearest(eye_)/260,0.,1.) : 0; leaves_+=std::clamp(shut-leaves_,-dt*1.2,dt*1.2);
         if (going_ && free_) { pace_=std::min(pace_+60*dt,170.); const double l=pace_*std::min(dt,.1); if (room(eye_+Vec{0,14+l,0})<4*kBody) { if (planet::length(aside_)<.5) aside_=around(eye_); eye_=eye_+aside_*l; } else eye_.y=std::min(eye_.y+l,kTop); keep(); }
         else if (going_) travel(dt); else { fly(dt); at_=nearest(eye_); } speed_=dt>0 ? planet::length(eye_-was)/dt : 0; }
 
@@ -85,7 +87,7 @@ public:
     double length() const { return stopAt(Deep); }
 
 private:
-    bool on_=false, going_=false, fast_=false, own_=false, free_=false; Stop goal_=Glacier, next_=Glacier; double since_=9, hop_=0; Vec from_{};
+    bool on_=false, going_=false, fast_=false, own_=false, free_=false; Stop goal_=Glacier, next_=Glacier; double since_=9, hop_=0, leaves_=0; Vec from_{};
     Vec eye_{}, way_{}, push_{}, off_{}, aside_{}; double heading_=0, look_=0, gone_=0, reach_=0, speed_=0, pace_=0, at_=0;
 
     static constexpr int kNodes=16;

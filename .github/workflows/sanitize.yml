@@ -28,6 +28,7 @@ jobs:
     env:
       AIVERSE_ROOT: ${{ github.workspace }}/aiverse
       NAMES: api bodyplan plantplan biomes living husbandry mount traverse social memory realm culture quest ecology kit sync save hostile
+      ALONE: flora_herbarium plant_grown   # tests of one number mode
       ROUNDS: ${{ inputs.rounds || '3000' }}
       SEED: ${{ inputs.seed || github.run_number }}
     steps:
@@ -65,10 +66,10 @@ jobs:
         run: |
           cmake -S genesis -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ -DGENESIS_SANITIZE=ON
           targets=; for n in $NAMES; do targets="$targets ${n}0 ${n}1"; done
-          cmake --build build --parallel --target $targets
+          cmake --build build --parallel --target $targets $ALONE
 
       - name: Checks
-        run: ctest --test-dir build -R "^($(echo $NAMES | tr ' ' '|'))_[01]$" --parallel 4 --output-on-failure --timeout 3600
+        run: ctest --test-dir build -R "^($(echo $NAMES | tr ' ' '|'))_[01]$|^($(echo $ALONE | tr ' ' '|'))$" --parallel 4 --output-on-failure --timeout 3600
 
       - name: More damaged bytes
         run: |

@@ -146,6 +146,7 @@ int main(int argc, char** argv) {
     }
     gw::Stones stones(phone ? gw::StonesQuality::phone() : gw::StonesQuality{}); gw::Undersea under(sea,phone); gw::Vents vents(sea,under,phone);
     const int fly=std::getenv("FLY") ? std::atoi(std::getenv("FLY")) : 0;
+    if (const char* m=std::getenv("MURK")) { gw::Murk k; std::istringstream(m)>>k.sight>>k.silt>>k.algae>>k.peat; under.murk(k); }      // MURK=".8 .9 .1 .1": sight in metres, silt, algae, peat
     sea.instant(!fly); under.instant(!fly); under.normals(true); sea.set(3,model); under.set(3); vents.instant(true); vents.set(3); under.guests=[&](const gw::Frame& now, const gw::SeaLife::Put& put) { vents.life(now,put);
         if (const char* t=std::getenv("SHOW")) {          // SHOW="manta 3 1 .6 .2 .1": the model, how it moves, size, metres to its middle, how far along it and up it one looks: one body side on before the eye
             std::istringstream in(t); static gw::LifeModel one; double size=1, off=1, along=0, high=0; in>>one.file>>one.move>>size>>off>>along>>high; const Vec up=gp::normalize(now.eye), e=gp::normalize(gp::cross(Vec{0,1,0},up)), n=gp::cross(up,e), look=(n*std::cos(heading)+e*std::sin(heading))*std::cos(pitch)+up*std::sin(pitch), side=gp::normalize(gp::cross(look,up)); put(one,look*off-side*along-up*high,side,up,size,1,1); } }; if (const char* t=std::getenv("THIN")) sea.thin(std::atof(t));
