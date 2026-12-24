@@ -132,6 +132,20 @@ inline const std::vector<Link>& links() {
         {r::bourrier17,"https://doi.org/10.3847/1538-3881/aa859c"},
         {tide::ref::barr18,"https://doi.org/10.1051/0004-6361/201731992"},
         {tide::ref::lainey09,"https://doi.org/10.1038/nature08108"},
+        {orbits::ref::holman99,"https://doi.org/10.1086/300695"},
+        {orbits::ref::haghighipour13,"https://doi.org/10.1088/0004-637X/777/2/166"},
+        {orbits::ref::eggl12,"https://doi.org/10.1088/0004-637X/752/1/74"},
+        {orbits::ref::moriwaki04,"https://doi.org/10.1086/421342"},
+        {orbits::ref::heppenheimer78,""},
+        {orbits::ref::lurie17,"https://doi.org/10.3847/1538-3881/aa974d"},
+        {orbits::ref::wright11,"https://doi.org/10.1088/0004-637X/743/1/48"},
+        {orbits::ref::domingos06,"https://doi.org/10.1111/j.1365-2966.2006.11104.x"},
+        {orbits::ref::barnes02,"https://doi.org/10.1086/341477"},
+        {orbits::ref::heller13,"https://doi.org/10.1089/ast.2012.0859"},
+        {orbits::ref::heller15,"https://doi.org/10.1017/S1473550413000463"},
+        {orbits::ref::burrows01,"https://doi.org/10.1103/RevModPhys.73.719"},
+        {orbits::ref::li18,"https://doi.org/10.1038/s41467-018-06107-2"},
+        {orbits::ref::chen17,"https://doi.org/10.3847/1538-4357/834/1/17"},
     };
     return v;
 }
@@ -182,6 +196,7 @@ inline const std::vector<How>& table() {
         {"waterOceans","energy-limited escape: W = W0 exp(-0.4 (XUV R^3 / M^2 - 1)), Mars keeps ~15 %; above the runaway edge the steam air's escape (youngWaterLossOceans) up to this age, or the vapour measured",{r::watson81}},
         {"pressurePa","Earth's inventory per mass: p = 1 atm g^2 x kept share, plus the CO2 of the carbonate-silicate balance",{r::zahnle17,r::walker81}},
         {"carbonDioxidePpm","CO2 where weathering (p/p_e)^0.5 e^(0.09 dT) (1 + 0.045 dT)^0.65 x land balances outgassing M (t/4.57)^-0.5",{r::walker81,r::abbot12,r::menou15,r::hoffman98,r::marty98,r::kite09}},
+        {"volcanismEarth","posed: outgassing against M (t/4.57)^-0.5, what the mass and the age give",{r::walker81}},
         {"methanePpm","measured (Titan) plus biogenic CH4 = productivity x 1000 / (1 + 554 O2/O2_e) ppm, <= 0.1 CO2 (haze), solved with the climate",{r::kharecha05,r::arney16,r::niemann10}},
         {"bondAlbedo","14-band shortwave tables (RRTMG-SW on this column: Rayleigh, H2O, CO2, O2/O3 absorption, a liquid cloud deck) weighted by the star's spectrum, over the ground (Earth's clear-sky albedo) plus ice; Earth's cloud cover x wetness gives 45.8 W/m2 of cloud reflection under the Sun, less under a red star; a locked water planet carries a thick day-side deck whose cover grows with the flux (fitted on cloud-permitting runs), and its night-side ice stays dark; an air thinner than 0.3 of Earth's keeps its clouds",{r::zhang20,r::iacono08,r::hansen74,r::shields13,r::loeb18,r::yang13,r::yang23}},
         {"equilibriumK","T_eq = (S 1361 W/m2 (1 - A) / 4 sigma)^(1/4)",{}},
@@ -229,6 +244,23 @@ inline const std::vector<How>& table() {
         {"shellTidalMilliW","tides inside the ice shell of a locked eccentric planet: Maxwell ice (3.5 GPa, 1e14 Pa s at 260 K, 60 kJ/mol), thin membrane over the ocean k2 = xi / (1 - xi + Lambda), 10.5 (nR)^5 e^2 (-Im k2) / G; thins iceShellKm (S21 model)",{tide::ref::beuthe15,tide::ref::barr18}},
         {"mantleK","the mantle temperature of that tidal-convective equilibrium (solidus 1600 K, melt breakdown 1800 K)",{tide::ref::barr18}},
         {"iceShellKm","conductive ice: d = 2.5 W/m/K (273 K - T_surface) / heat flux; on a locked eccentric orbit the heat flux includes the shell's own tide (shellTidalMilliW)",{s::petrenko99,s::davies10}},
+        {"lightTemperatureK","several stars: the temperature of one star with the same share of red in its visible light as all of them together",{}},
+        {"fluxFaintestEarth","several stars: the least light over every phase of the stars and the planet, eclipses between the stars left out",{orbits::ref::eggl12}},
+        {"fluxBrightestEarth","several stars: the most light over every phase of the stars and the planet",{orbits::ref::eggl12}},
+        {"otherStarsFluxEarth","part of fluxEarth from the other stars: L <1/r^2>, the orbit mean 1 / |A^2 - a^2| of circular coplanar orbits, 1 / sqrt(1 - e^2) for the eccentric one",{}},
+        {"orbitLimitAU","the critical orbit of Holman & Wiegert: a_b (0.464 - 0.380 mu - 0.631 e + 0.586 mu e + 0.150 e^2 - 0.198 mu e^2) round one star, a_b (1.60 + 5.10 e - 2.22 e^2 + 4.12 mu - 4.27 e mu - 5.09 mu^2 + 4.61 e^2 mu^2) round both",{orbits::ref::holman99}},
+        {"orbitRoom","orbitLimitAU / a round one star, a / orbitLimitAU round both, the tightest star: over 1 the orbit lasts, under 0.9 the verdict is that no planet is there",{orbits::ref::holman99}},
+        {"eccentricity","given; else in a system of several stars what the others force on a circle: (5/4) (a / a_b) e_b / (1 - e_b^2) round one, (5/4) (m1 - m2) / (m1 + m2) (a_b / a) e_b round both",{orbits::ref::heppenheimer78,orbits::ref::moriwaki04}},
+        {"hostRadiusEarth","mean mass-radius relation of planets: 1.008 M^0.279, 0.808 M^0.589 from 2 M_earth, 17.74 M^-0.044 from 132",{orbits::ref::chen17}},
+        {"moonDistanceKm","Kepler III round the planet",{}},
+        {"moonPeriodDays","Kepler III round the planet",{}},
+        {"moonFarthestKm","0.4895 R_H (1 - 1.0305 e_p - 0.2738 e_m), retrograde 0.9309 R_H (1 - 1.0764 e_p - 0.9812 e_m), R_H = a (M_p / 3 M_*)^(1/3)",{orbits::ref::domingos06}},
+        {"moonNearestKm","fluid Roche limit 2.44 R_m (M_p / M_m)^(1/3), or the planet's surface",{}},
+        {"moonLifeGyr","longest tidal life of a moon of this mass: (2/13) a_max^6.5 Q / (3 k2 R_p^5 M_m) sqrt(M_p / G), Q / k2 = 2e5 for giants, 330 for rock; uncertain by a factor of ten",{orbits::ref::barnes02}},
+        {"eclipsePermille","starlight lost in the planet's shadow over its year: asin(sqrt((R_p^2 - h^2) / (d^2 - h^2))) / pi, h = d sin(tilt) sin(phase)",{orbits::ref::heller13}},
+        {"hostLightEarth","starlight the planet reflects on the moon: a Lambert sphere averaged round the orbit, (8 / 3 pi^2) A (R_p / d)^2 of the starlight",{orbits::ref::heller13}},
+        {"hostHeatWm2","the planet's infrared per m2 of the moon's surface: (S (1 - A) / 4 + own heat) (R_p / d)^2 / 4; the own heat is Jupiter's 7.5 W/m2 scaled as M^1.77 t^-1.3 unless given",{orbits::ref::heller13,orbits::ref::heller15,orbits::ref::burrows01,orbits::ref::li18}},
+        {"heatAsFluxEarth","the planet's heat and the tides (tidalHeatMilliW) as the starlight that would be absorbed as much; it counts towards the runaway edge",{orbits::ref::heller13}},
         {"cloudDeckPa","dry adiabat T = T_s (p/p_s)^(R/c_p), R/c_p 0.19 (CO2) .. 0.286 (N2): the level at 300 K",{r::pierrehumbert10}},
     };
     return v;
@@ -236,6 +268,28 @@ inline const std::vector<How>& table() {
 inline const How* how(std::string_view key) {
     for (const auto& h : table()) if (key==h.key) return &h;
     return nullptr;
+}
+
+// In a system of several stars, or on a moon, the same keys follow longer rules.
+inline const How* how(std::string_view key,bool severalStars,bool moon) {
+    static const std::vector<How> moons{
+        {"fluxEarth","starlight less the planet's shadow (eclipsePermille), plus the light the planet reflects (hostLightEarth)",{orbits::ref::heller13}},
+        {"dayHours","the moon keeps one face to its planet: the star's day is 1 / (1 / moonPeriodDays - 1 / periodDays), plus for a retrograde moon",{r::gladman96}},
+        {"tidalHeatMilliW","E = (21/2) (-Im k2) R^5 w^5 e^2 / G over 4 pi R^2 on the moon's own orbit, Maxwell mantle at the stable temperature where tide meets convection; a floor: Io comes out 0.37 W/m2 against ~2 observed",{tide::ref::barr18,tide::ref::lainey09}},
+    };
+    static const std::vector<How> stars{
+        {"fluxEarth","sum over the stars of L <1 / r^2>: 1 / |a^2 - r^2| for circular coplanar orbits, over sqrt(1 - e^2)",{}},
+        {"runawayFluxEarth","1 / S = sum of share_i / S_i over the stars, each with its own runaway edge for this mass",{orbits::ref::haghighipour13,r::kopparapu14}},
+        {"maxGreenhouseFluxEarth","1 / S = sum of share_i / S_i over the stars, each with its own maximum-greenhouse edge",{orbits::ref::haghighipour13,r::kopparapu14}},
+        {"recentVenusFluxEarth","1 / S = sum of share_i / S_i over the stars, each with its own recent-Venus edge",{orbits::ref::haghighipour13,r::kopparapu14}},
+        {"earlyMarsFluxEarth","1 / S = sum of share_i / S_i over the stars, each with its own early-Mars edge",{orbits::ref::haghighipour13,r::kopparapu14}},
+        {"redPermille","share of 565-780 nm in 380-780 nm of the light of all the stars together, Sun = 500",{r::kiang07}},
+        {"xuvTotalEarth","lifetime X-ray + EUV dose of every star with its own saturation time; a star held by a close companion's tides (under 10 days) keeps the level of its Rossby number for good",{r::ribas05,r::jackson12,orbits::ref::wright11,orbits::ref::lurie17}},
+        {"xuvNowEarth","present X-ray + EUV flux of every star; a star held by a close companion's tides (under 10 days) keeps the level of its Rossby number for good",{r::ribas05,r::jackson12,orbits::ref::wright11,orbits::ref::lurie17}},
+    };
+    if (moon) for (const auto& h : moons) if (key==h.key) return &h;
+    if (severalStars) for (const auto& h : stars) if (key==h.key) return &h;
+    return how(key);
 }
 
 // Where an observed catalogue value comes from.

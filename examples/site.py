@@ -408,7 +408,7 @@ def build(a):
     for name in ("LICENSE", "LICENSE-NONCOMMERCIAL.txt", "LICENSE-CC-BY-NC.txt", "LICENSE-CC-BY.txt", "LICENSE-APACHE.txt", "NOTICE"):          # the licences ask for them beside the data
         shutil.copy(ROOT / name, a.out / (name if name.endswith(".txt") else name + ".txt"))
     shutil.copy(ROOT / "brand" / "symbol-on-dark.svg", a.out / "genesis.svg")
-    shutil.copy(HERE / "site" / "aiverse.svg", a.out / "aiverse.svg")      # the last picture of the film, wordmark-light.svg of the engine
+    shutil.copy(HERE / "site" / "aiverse.svg", a.out / "aiverse.svg"); shutil.copy(HERE / "site" / "genesis-own.svg", a.out / "genesis-own.svg")      # the last picture of the film, wordmark-light.svg of the engine
     shutil.copy(ROOT / "brand" / "icon-on-dark.svg", a.out / "icon.svg")
     site = {"date": datetime.date.today().isoformat(), "lead": LEAD, "planets": cards, "solar": (solar / "bodies.json").exists(),
             "craft": (craft / "craft.js").exists(),
@@ -529,9 +529,40 @@ def lighten(out):
     subprocess.run(["node", "-e", code, *(str(out / "world" / f) for f in ("engine.wasm", "ground.wasm"))], check=True)
 
 
+NARROW, WIDE = "(max-width:820px)", "(min-width:821px)"
+UPRIGHT = 1100      # an iPad of 11 and 13 inches held upright is 834 to 1032 pixels wide
+
+
+def upright(text):
+    """A large tablet held upright gets the page of a phone, the picture over the whole screen; on its side, the wide one. The sources know one border,
+    820 pixels, in styles and in scripts; here every question about it learns of tablets, so that no two rules of a page answer differently."""
+    def query(m):
+        tall = f"(max-width:{UPRIGHT}px) and (orientation:portrait)"
+        out = []
+        for q in m[1].split(","):
+            q = q.strip()
+            if NARROW in q:
+                out += [q, q.replace(NARROW, tall)]
+            elif WIDE in q:
+                out += [q.replace(WIDE, f"{WIDE} and (orientation:landscape)"), q.replace(WIDE, f"(min-width:{UPRIGHT + 1}px)")]
+            else:
+                out.append(q)
+        return m[0].replace(m[1], ",".join(out))
+    text = re.sub(r"@media\s*([^{};]*(?:820|821)px[^{};]*)\{", query, text)
+    text = re.sub(r"matchMedia\((['\"])([^'\"]*820px[^'\"]*)\1\)", lambda m: f"matchMedia({m[1]}{query(re.match('(.*)', m[2]))}{m[1]})", text)
+    asked = f"(window.GENESIS_TALL||(window.GENESIS_TALL=matchMedia('(max-width:820px),(max-width:{UPRIGHT}px) and (orientation:portrait)'))).matches"
+    return re.sub(r"\binnerWidth ?(?:< ?821|<= ?820)\b", asked, re.sub(r"\binnerWidth ?(?:> ?820|>= ?821)\b", "!" + asked, text))
+
+
 def stamp(out, engine):
     """Every page asks for its scripts and styles by the version of this build: a browser that keeps old files
     for ten minutes (GitHub Pages allows that) must not mix them with the new page."""
+    for f in out.rglob("*"):
+        if f.suffix in (".js", ".css") or f.name == "index.html":
+            if f.relative_to(out).parts[0] in ("moon", "stage", "toi-715b", "catalog") or not re.search(r"\b82[01]\b", old := f.read_text(encoding="utf-8")):
+                continue
+            if (new := upright(old)) != old:
+                f.write_text(new, encoding="utf-8")
     pages, own = [p for p in out.rglob("index.html")], re.compile(r'((?:src|href)="(?!https?:)[^"?#]+\.(?:js|css))"')
     files = sorted(f for f in out.rglob("*") if f.suffix in (".js", ".css", ".json", ".html"))
     v = "?v=" + hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()[:10]

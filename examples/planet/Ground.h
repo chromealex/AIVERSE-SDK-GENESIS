@@ -43,7 +43,8 @@ struct Look {
     struct Kept { std::string kind; double lat=0, lon=0, turn=0; std::uint32_t seed=0; };
     std::vector<Kept> kept;                          // those that stay where they are however the rest is dealt out: people live there, a button leads there
     Wood wood;                                       // where canopy
-    CrustKind crust;                                 // where icy and without air
+    CrustKind crust;                                 // where icy and without air, or where the whole sea is frozen for good (shell)
+    bool shell=false;
     Color soil{.26f,.2f,.13f}, rock{.19f,.18f,.17f}, sand{.42f,.32f,.17f}, leaf, herb, water{.0025f,.011f,.024f};
 };
 // Height is width x width/2 in metres. Life (trees, herbs, ice) and ground (sand, warmth, tone) are half as wide, three
@@ -87,6 +88,7 @@ public:
         double height=0;                             // metres above the sea; the bed under water; smooth between the measurements
         double water=dry;                            // the level of the sea or the lake here and on its shores, `dry` on land that lies below it behind a dam
         double spacing=30;                           // metres between the measurements; must change smoothly from place to place, or the drawn relief would have a step
+        double mud=0;                                // silt in the water of rivers and creeks, 0..1
         // How the height grows to the east and to the north, metres a metre. A survey that knows it saves four questions; not a number: they are asked.
         double east=std::numeric_limits<double>::quiet_NaN(), north=std::numeric_limits<double>::quiet_NaN();
     };
@@ -251,12 +253,14 @@ public:
         if (cover) paint(n,step,height,cover);
     }
     /// The lower side of the floating ice, (n+3)^2 points as in fill(). low: metres from the sea level down to it, minus; there: it ends
-    /// where this falls under a half (IceField::Under). False: no floe over this tile.
-    bool underside(const Tile& tile,int n,float* low,float* there) const {
-        bool any_=false;
+    /// where this falls under a half (IceField::Under). high: its upper side at the same places, down the cliff and the ledge to where it
+    /// ends. False: no floe over this tile.
+    bool underside(const Tile& tile,int n,float* low,float* there,float* high=nullptr) const {
+        bool any_=false; const double step=tile.side(R)/n;
         std::fill(there,there+(n+3)*(n+3),-1.f);
         overSea(tile,n,Real(0),[&](const IceField<Real>& ice,const Three<Real>& P,const Three<Real>& up,const Real& h,const Real& share,const std::array<std::size_t,kLanes>& at) {
-            const auto u=ice.under(ice.sea(P,up,share));
+            const auto i=ice.sea(P,up,share); const auto u=ice.under(i);
+            if (high) { const Real top=pick(i.away<=Real(0),most(i.up,Real(.01)),-ledge(i,step)); for (int l=0;l<kLanes;++l) high[at[std::size_t(l)]]=top[l]; }
             const Real sheet=pick(h<u.low,pick(share>Real(0),u.there,Real(0)),Real(0));
             for (int l=0;l<kLanes;++l) { low[at[std::size_t(l)]]=u.low[l]; there[at[std::size_t(l)]]=sheet[l]; any_|=sheet[l]>=.5f; }
         });
@@ -286,7 +290,7 @@ public:
             auto i=ice.sea(P,up,close);
             i.up*=smooth(0,-1.5,h-ashore);           // no cliff where the ice lies on the beach
             const Real sea=smooth(0,-.3,h-ashore)*pick(close>none,unit,none), young=pick(i.away<=none,none,i.young), cover=most(i.share,young*Real(.9))*sea;
-            const Real wide=i.ledge, down=(step<.5 ? Real(.015)+Real(kIceLedge)*root(clamp01(i.away/wide)) : i.away*Real(.3));
+            const Real wide=i.ledge, down=ledge(i,step);
             const Real floe=pick(i.away<=none,unit,none), top=pick(floe>none,most(i.up,Real(.01)),pick(cover>=Real(.5),Real(.012),most(-down,Real(-2))));
             const Real there=pick(floe>none,unit,clamp01(Real(.5)+(wide-i.away)*Real(.25/step)))*sea;
             const auto grey=Three<Real>{Real(.17),Real(.215),Real(.25)}*(Real(.55)+Real(.45)*young), white=IceField<Real>::color(i,Real(0));
@@ -304,6 +308,8 @@ public:
         });
         return any_;
     }
+    /// How deep the upper side of the foot under a floe lies, metres.
+    static Real ledge(const IceAt<Real>& i,double step) { return step<.5 ? Real(.015)+Real(kIceLedge)*root(clamp01(i.away/i.ledge)) : i.away*Real(.3); }
     /// Share of the sea under ice at a place, as the map has it.
     double ice(Vec direction) const {
         if (!look.sea) return 0;
@@ -333,6 +339,7 @@ private:
         F hollow, high, steep, dug, laid;            // high: near the crests so far; dug: by craters; laid: how fresh the ground is
         F dune, lee, dunes;
         F map, ice, trees, herbs, sand, warmth, tone, mountain, fold, inland, deep, rolling, levelled;
+        F mud;                                       // silt in the water, 0..1
         F water, finer;                              // the level of the water here; metres between the measurements of a survey, 0 on the map
         F layered;                                   // where beds of rock show
         F table, room;                               // the relief wider than a kilometre, which beds follow; metres the map does not know here
@@ -486,7 +493,7 @@ private:
             bx+=q.x*a; by+=q.y*a;
         }
         const bool surveyed=survey && survey->spacing(step)>0;
-        s.water=F(look.sea ? 0. : Survey::dry);
+        s.water=F(look.sea ? 0. : Survey::dry); s.mud=F(0);
         using T=std::remove_cvref_t<decltype(s.map.v[0])>;
         std::array<Vec,kLanes> east, north;
         Exact spread, broken, h, rise(0);
@@ -512,7 +519,7 @@ private:
                 Survey::Place q;
                 if (measured(n,step,q,x,y,px,c)) {
                     rise[l]=q.height-h[l]-.5*spread[l]; h[l]=q.height;
-                    s.water[l]=static_cast<T>(q.water); s.finer[l]=static_cast<T>(q.spacing);
+                    s.water[l]=static_cast<T>(q.water); s.finer[l]=static_cast<T>(q.spacing); s.mud[l]=static_cast<T>(q.mud);
                 }
             }
             east[std::size_t(l)]=normalize({n.z+1e-9,0,-n.x}); north[std::size_t(l)]=cross(n,east[std::size_t(l)]);
@@ -958,7 +965,7 @@ private:
     mutable Wide wide;
 
     IceKind iceKind() const { return {R,seed,look.pressurePa<2000 ? .22 : 1.,look.pressurePa<2000 ? 1. : 0.,look.crust}; }
-    bool crusted() const { return look.icy && look.pressurePa<2000 && !look.sea; }
+    bool crusted() const { return look.icy && (look.pressurePa<2000 || look.shell) && !look.sea; }
     // Ice has the last word: floes on the water, glaciers, the crust of a moon that still breaks (an old one has craters instead).
     template<class F> void freeze(State<F>& s,const IceField<F>& field,const Three<F>& P,const Three<F>& n,double base,const IceField<Exact>* lines=nullptr,const std::array<Vec,kLanes>& d={},const std::array<int,kLanes>* at=nullptr,int row=0) const {
         const F unit(1), zero(0);
@@ -1288,7 +1295,7 @@ private:
         col=col*(unit+bend*mix(Real(.22),Real(.05),snow)+(hollow-Real(.5))*mix(Real(.75),Real(.10),snow));
         Real under(0);
         if (look.sea && any(above<=zero)) {              // clear water absorbs red first
-            const Three<Real> bed=mix(uSand,uSoil,Real(.35))*Real(.8), deep=color(look.water);
+            const Three<Real> silt{Real(.070),Real(.064),Real(.040)}, bed=mix(mix(uSand,uSoil,Real(.35))*Real(.8),silt,s.mud), deep=mix(color(look.water),silt*Real(.45),s.mud);      // a creek runs over mud, not over the sand of a beach
             const auto through=[&](double k) { return exp2(most(least(above,zero)*Real((2*k+.03)*1.4427),Real(-40))); };
             const Three<Real> seen{deep.x+(bed.x-deep.x)*through(.34),deep.y+(bed.y-deep.y)*through(.055),deep.z+(bed.z-deep.z)*through(.022)};
             under=pick(above<=zero,unit,zero);
@@ -1321,6 +1328,7 @@ private:
             c.grass=byte(herb[l]*open[l]); c.trees=byte(woods[l]); c.wet=byte(damp[l]);
             if (paved) c.open=byte(s.sky[l]);
             c.color[0]=byte(shown.x[l]); c.color[1]=byte(shown.y[l]); c.color[2]=byte(shown.z[l]);
+            c.silt=byte(s.mud[l]*under[l]);
         }
     }
 };

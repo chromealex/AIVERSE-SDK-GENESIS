@@ -10,7 +10,7 @@ ALIEN = ROOT / "examples" / "site" / "alien"
 
 def main():
     text = (ALIEN / "alien.js").read_text(encoding="utf-8")
-    life = {planet: re.findall(r"\['([\w.:-]+)', '([^']+)'", part) for planet, part in re.findall(r"^  '(life-\w+)': (.*?\]\] \})", text, re.M | re.S)}
+    life = {planet: re.findall(r"\['([\w.:-]+)', '([^']+)'", part) for planet, part in re.findall(r"^  '(life-\w+)': (.*?\]\](?: \}|,\n))", text, re.M | re.S)}
     systems = json.loads((ALIEN / "systems.json").read_text(encoding="utf-8"))["systems"]
     homes = json.loads((ALIEN / "places.json").read_text(encoding="utf-8"))
     fauna = json.loads((ROOT / "examples/world/fauna.json").read_text(encoding="utf-8"))["planets"]
@@ -18,7 +18,7 @@ def main():
     moons = [(p["radiusEarth"], p["numbers"]["gravityG"] * p["radiusEarth"] ** 2 if "numbers" in p else p["gas"]["massEarth"], p["id"], m) for s in systems for p in s["planets"] for m in p.get("moons", [])]
     ids = [p["id"] for s in systems for p in s["planets"]] + [s["star"]["id"] for s in systems] + [m["id"] for *_, m in moons]
     assert len(set(ids)) == len(ids) and all(i.startswith("life-") for i in ids), "ids"
-    assert len(life) == len(systems) == 8, (len(life), len(systems))
+    assert len(life) == len(systems) == 10, (len(life), len(systems))
     forms = set()
     for s in systems:
         living = [p for p in s["planets"] if p["id"] in life]
@@ -26,10 +26,17 @@ def main():
         assert len(living) == 1, s["star"]["id"]
         p = living[0]
         m, here = p["numbers"], fauna.get(p["id"])
+        if "ridger" in p:               # one giant in a sea of sand (examples/planet/Ridger.h): the page says its length and speed as the scene has them
+            way = (ROOT / "examples/planet/Ridger.h").read_text(encoding="utf-8")
+            long, pace = (float(re.search(rf"\b{k}=([\d.]+)", way).group(1)) for k in ("kLong", "kSpeed"))
+            assert m["climate"] == "dry" and m["sea"] == "none" and m["make"]["sandSea"] > .5 and 0 < m["surfaceC"] < 50 and m["gravityG"] < .5, p["id"]
+            assert f"'Гребнеход', {long:.0f}," in text and f"{pace * 3.6:.0f} километра в час" in text and "Его придумали мы" in text and "world.ridger(" in text and len(p["ridger"]["places"]) >= 6
+            assert (ALIEN / "pictures/ridger.webp").stat().st_size < 120000 and (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000
+            continue
         # Water stays liquid under this air, and the model itself allows animals there.
         assert m["stage"] == "animals" and 0 < m["surfaceC"] < 50 and m["pressurePa"] > 5e4, p["id"]
         if not here:                    # all who live there are made from the numbers (src/Bestiary.h), a people of the woods first
-            assert p.get("animals") is True and m["folk"] and m["plants"]["canopy"] and life[p["id"]][0][0] == f"gen:{p['id']}:0", p["id"]
+            assert p.get("animals") is True and (m.get("folk") or m.get("small")) and m["plants"]["canopy"] and life[p["id"]][0][0] == f"gen:{p['id']}:0", p["id"]
             for file, _ in life[p["id"]]:
                 assert (ALIEN / "pictures" / f"{file.replace(':', '-')}.webp").stat().st_size < 120000, file
             assert (ALIEN / "pictures" / f"{p['id']}.webp").stat().st_size < 40000, p["id"]
@@ -64,6 +71,7 @@ def main():
     said = {k for k in re.findall(r"'([^'\n]*)'", re.sub(r"(?m)^ *//[^\n]*| //[^\n]*", "", text + page)) if re.search("[А-Яа-яЁё]", k)} | {"Неземная жизнь", "придумано"}
     # Names of the kinds the numbers give, and why each is so (examples/world/Made.h).
     said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', (ROOT / "examples/world/Made.h").read_text(encoding="utf-8")))
+    said |= set(re.findall(r'"([^"\\\n]*[А-Яа-яЁё][^"\\\n]*)"', (ROOT / "src/Waters.h").read_text(encoding="utf-8")))      # and of those in the water
     assert len(said) > 150, len(said)
     for lang in sorted((ROOT / "examples/atlas/lang").glob("*.js")):
         have = set(re.findall(r'^"((?:[^"\\]|\\.)*)":', lang.read_text(encoding="utf-8"), re.M))

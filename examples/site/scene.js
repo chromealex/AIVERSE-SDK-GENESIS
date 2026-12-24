@@ -21,7 +21,10 @@ window.GenesisScene = async (canvas, o) => {
   // A star with its planets: from so far that the widest orbit fits beside the panels, a little from above, as the Solar System is drawn.
   const AU = 1.495978707e11; let whole = null;
   const overlook = (w, fly, span = w.span) => { whole = w; const R = w.radiusKm * 1e3, a = o.anchor2 ? o.anchor2() : o.anchor; view.go({ body: w.id, lat: 24, lon: 20, distance: Math.max(R * 4, span * AU * 1.65 / (a.radius * .98)), tilt: 0, heading: 0, fly }); };
-  let trip = 0, tags = new Map(), hot = null, seen = [];
+  let trip = 0, tags = new Map(), hot = null, cools = 0, seen = [];
+  const DISC = 12, point = (id, touched) => { clearTimeout(cools); hot = id; if (touched) cools = setTimeout(() => { hot = null; o.onHover(null); }, 4000); };      // the name asked for by the pointer; a finger does not stay, so its name does
+  // Within walls, in water or in ice no star is seen: only the marks of the place itself.
+  const inner = q => q && !q.coming, walls = () => !!(inner(view.aboard) || inner(view.descent) || inner(view.within)), shut_ = () => walls() || !!view.under;
 
   // ---- names over the picture: a point and a word, the older gives way --------------------------------------
   const layer = document.createElement('div'); layer.className = 'scene-names'; canvas.after(layer); if (view.over) view.over(layer);      // a drag or the wheel that starts on a word goes to the picture
@@ -29,7 +32,8 @@ window.GenesisScene = async (canvas, o) => {
   // A name keeps its button while it is on the screen, and nothing is written that is already there: on a phone every word written anew is painted anew.
   const slow = matchMedia('(pointer:coarse)').matches, put = (b, k, v) => { if (b.was[k] === v) return false; b.was[k] = v; return true; };
   const tag = id => tags.get(id) || (tags.set(id, (() => { const b = document.createElement('button'); b.type = 'button'; b.tabIndex = -1; b.was = {}; b.append(document.createElement('i'), document.createElement('span'));
-    b.onclick = e => { if (b.row && e.timeStamp - (lead.shut || -1e9) > 500) b.row.spot ? o.onPlace(b.row) : sunOf(b.row) ? lead(b.row) : o.onPick(b.row); }; b.onpointerenter = () => { hot = b.row && b.row.id; if (view.hint && b.row && b.row.id && !b.row.craft && !b.row.place && !b.row.spot) view.hint(b.row.id); o.onHover(b.row.spot ? { name: T(b.row.title) } : b.row); }; b.onpointerleave = () => { hot = null; o.onHover(null); }; layer.append(b); return b; })()), tags.get(id));
+    b.onclick = e => { if (!b.row) return; if (!b.knew) { point(b.row.id, true); return; }      // a point without a word says its name first
+      if (e.timeStamp - (lead.shut || -1e9) > 500) b.row.spot ? o.onPlace(b.row) : sunOf(b.row) ? lead(b.row) : o.onPick(b.row); }; b.onpointerdown = () => { b.knew = b.since > 0 && performance.now() - b.since > 250; }; b.onpointerenter = e => { point(b.row && b.row.id, e.pointerType === 'touch'); if (view.hint && b.row && b.row.id && !b.row.craft && !b.row.place && !b.row.spot) view.hint(b.row.id); o.onHover(b.row.spot ? { name: T(b.row.title) } : b.row); }; b.onpointerleave = e => { if (e.pointerType !== 'touch') { point(null); o.onHover(null); } }; layer.append(b); return b; })()), tags.get(id));
   let W = canvas.clientWidth, H = canvas.clientHeight; const sized = new ResizeObserver(() => { W = canvas.clientWidth; H = canvas.clientHeight; names.at = 0; }); sized.observe(canvas);      // read when it changes, not with every frame
   // Stars of one system. From far off they fall together into one point: they share a name then, and a press on it asks which of them to fly to.
   let near = 1; const known = new Map(), sunOf = n => { if (!n || !n.id || n.craft || n.place || n.spot || !o.star2) return null; if (!known.has(n.id)) known.set(n.id, o.star2(n.id)); return known.get(n.id); };
@@ -66,7 +70,7 @@ window.GenesisScene = async (canvas, o) => {
     if (!best || best.id === at || best.heap && best.heap.some(q => q.id === at)) return false; taken = true; o.onPick(best); return true;
   };
   function names() {
-    const busy = [], most = W < 700 ? 9 : 22; const now = performance.now(), sort = !slow || !(now - names.sorted < 250); if (sort) names.sorted = now; names.pass = (names.pass || 0) + 1; let words = 0; seen = view.names().concat(view.spotted && !view.past ? view.spotted().map(s => ({ ...view.placed[s.i], ...s, id: 'spot:' + s.i, spot: true, radius: 0, rank: 3 })) : []).sort((a, b) => !!(b.id && b.id === hot) - !!(a.id && a.id === hot) || a.rank - b.rank);
+    const busy = [], most = W < 700 ? 9 : 22; const now = performance.now(), sort = !slow || !(now - names.sorted < 250); if (sort) names.sorted = now; names.pass = (names.pass || 0) + 1; let words = 0; seen = view.names().filter(shut_() ? n => n.place : () => true).concat(view.spotted && !view.past ? view.spotted().map(s => ({ ...view.placed[s.i], ...s, id: 'spot:' + s.i, spot: true, radius: 0, rank: 3 })) : []).sort((a, b) => !!(b.id && b.id === hot) - !!(a.id && a.id === hot) || a.rank - b.rank);
     gather(); if (!names.at || now - names.at > (slow ? 2000 : 700)) { names.at = now; known.clear(); const r = canvas.getBoundingClientRect(); names.taken = [...document.querySelectorAll('.bar>*,#where,#sets,#seek,.galaxy,.here,.name,.lift,.daytime,#epochs,#spots button,.world-item,.crafts,#gauges,.thermo,.craft-panel')].filter(e => e.offsetWidth).map(e => { const q = e.getBoundingClientRect(); return [q.left - r.left, q.top - r.top, q.right - r.left, q.bottom - r.top]; }); }
     for (const n of seen) {
       const x = n.x * W, y = n.y * H, text = n.craft ? said(n.craft.name) : n.spot ? T(n.title) : n.place ? T(n.place.name) + (view.under ? ' · ' + way(n.metres) : '') : n.star ? o.called(n.star) : n.galaxy ? said(n.galaxy.name) : n.heap ? heaped(n.heap) : n.id ? o.title(n.id) : T('Центр Галактики'); if (!text || x < 0 || y < 0 || x > W || y > H) continue;
@@ -79,7 +83,7 @@ window.GenesisScene = async (canvas, o) => {
       if (fresh) { if (b.pass !== names.pass - 1 || full(side(b.left, b.drop))) { b.left = !bound && x + r + wide > W; b.drop = bound ? 1 : 0; if (full(side(b.left, b.drop))) { const way = [...bound ? [] : [[!b.left, 0]], ...sunOf(n) && !bound ? [[b.left, -20], [!b.left, -20], [b.left, 20], [!b.left, 20], ...r ? [[false, 1], [false, -1], [false, 2], [false, -2]] : []] : [], ...bound ? [[false, -1], [false, 2], [false, -2], [false, -3], [false, 3]] : []].find(([l, d]) => !full(side(l, d))); if (way) [b.left, b.drop] = way; } } }      // on the other side where the first one is taken, a sun also over and under its point; where it stands well it stays, or words would jump as the camera turns
       const left = b.left, at = side(left, b.drop), off = at[4];
       if (fresh) b.word = !(left && r && !off) && ((n.id && n.id === hot) || words < most && !covers(at) && !busy.concat(names.taken).some(q => at[0] < q[2] && at[2] > q[0] && at[1] < q[3] && at[3] > q[1])); if (b.word) { busy.push(at); words++; }
-      b.row = n; b.pass = names.pass; const look = (n.craft ? 'craft' : n.spot ? 'place' : n.place ? 'place ' + (n.place.parts ? 'sunk' : n.place.kind) : 'body') + (left ? ' left' : '') + (b.word ? '' : ' mute') + (n.radius > 6 || view.others[n.id]?.spread ? ' big' : ''), aside = off || b.drop ? off.toFixed(slow ? 0 : 1) + 'px ' + at[5].toFixed(slow ? 0 : 1) + 'px' : '';
+      b.since = b.word ? b.since || now : 0; b.row = n; b.pass = names.pass; const look = (n.craft ? 'craft' : n.spot ? 'place' : n.place ? 'place ' + (n.place.parts ? 'sunk' : n.place.kind) : 'body') + (left ? ' left' : '') + (b.word ? '' : ' mute') + (n.radius > 6 || view.others[n.id]?.spread ? ' big' : ''), aside = off || b.drop ? off.toFixed(slow ? 0 : 1) + 'px ' + at[5].toFixed(slow ? 0 : 1) + 'px' : '';
       if (put(b, 'gone', false)) b.hidden = false; if (put(b, 'look', look)) b.className = look; if (put(b, 'text', text)) b.lastChild.textContent = text; if (put(b, 'aside', aside)) b.lastChild.style.translate = aside;
       // a place under a passing cloud goes out and comes back softly, not at a quarter of its light
       const faint = (n.id && n.id === hot) ? 1 : +clamp(n.strength, n.place ? .05 : .25, .95).toFixed(slow ? 1 : 2), place = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; if (put(b, 'faint', faint)) b.style.opacity = faint; if (put(b, 'place', place)) b.style.transform = place;
@@ -97,21 +101,18 @@ window.GenesisScene = async (canvas, o) => {
 
   // A satellite, a piece of debris or a small moon under the pointer says what it is; a finger asks by a tap.
   let asked = 0, round = null; const about = e => { const t = performance.now(); if (e.buttons || hot || t - asked < 60) return; asked = t; const r = canvas.getBoundingClientRect(), f = planes_ && e.pointerType !== 'touch' ? planes_.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height) : null; if (planes_) planes_.hover(f); if (f) { round = null; canvas.style.cursor = 'pointer'; return; } const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), name = q && q.name;
-    if (!q && view.galaxyAt && view.galaxyAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, 9) >= 0) { round = 'galaxy'; canvas.style.cursor = 'pointer'; return; }
     if (name !== round || canvas.style.cursor === 'pointer') { round = name; canvas.style.cursor = q ? 'help' : ''; o.onHover(q); } };
   canvas.addEventListener('pointermove', about); canvas.addEventListener('pointerleave', () => { if (planes_) planes_.hover(null); if (round) { round = null; o.onHover(null); } });
-  // Between the words: a click on a planet or on a point whose name gave way. A drag is not a click.
+  // Only a name that is seen leads somewhere (the owner's rule); beside the names a press leads nowhere. Two things are plain enough to be pressed without one:
+  // from orbit the disc of another world, and an airliner or a train, which only opens its card. A drag is not a click.
   // A finger is heard as it goes up: where the pictures are slow the browser takes a short tap for a long press and sends no click.
-  // Any galaxy of the picture can be flown to, not only those with a name on it.
-  const isle = async e => { const r = canvas.getBoundingClientRect(), i = view.galaxyAt ? view.galaxyAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, e.pointerType === 'touch' ? 18 : 9) : -1; return i < 0 || !o.onGalaxy ? null : view.galaxy(i).catch(() => null); };
   let down = null, fingers = 0; canvas.addEventListener('pointerdown', e => { fingers = e.isPrimary ? 1 : fingers + 1; if (e.isPrimary) down = [e.clientX, e.clientY, e.pointerType, e.timeStamp]; });
   canvas.addEventListener('pointerup', e => { if (e.pointerType === 'touch' && e.isPrimary && fingers === 1 && down && e.timeStamp - down[3] < 700) press(e); });
   canvas.addEventListener('click', e => { if (!down || down[2] !== 'touch') press(e); });
-  const press = e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > (down[2] === 'touch' ? 12 : 6)) return; asked = 0; about(e); const r = canvas.getBoundingClientRect(), n = view.pick((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height), s = view.state();
-    // An airliner or a train gives way to a mark that is nearer to the finger.
-    const f = planes_ && planes_.at((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, down[2] === 'touch'), off = q => Math.hypot((q.x - (e.clientX - r.left) / r.width) * r.width, (q.y - (e.clientY - r.top) / r.height) * r.height), mark = n && (n.spot || n.craft || n.place || n.id !== s.body);
-    if (f && (!mark || Math.max(0, off(f) - (f.size || 0) * r.height / 2) <= off(n))) { planes_.open(f); return; }
-    if (e.timeStamp - (lead.shut || -1e9) < 500) return; if (n && n.spot) o.onPlace(n); else if (sunOf(n) && (heapOf(n.id) || n.id !== s.body || small(n))) lead(n); else if (n && n.id && (n.craft || n.place || n.id !== s.body) && (n.craft ? s.craft !== n.id : true)) o.onPick(n); else if (!(n && n.id)) { const q = view.circling((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); if (q && q.id && q.id !== s.body) o.onPick(q); else if (!q) isle(e).then(q => { if (q) o.onGalaxy(q); }); } else if (/^galaxy-/.test(s.body)) isle(e).then(q => { if (q) o.onGalaxy(q); }); };      // a point of the swarm that is a moon
+  const press = e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > (down[2] === 'touch' ? 12 : 6)) return; asked = 0; about(e); if (walls() || e.timeStamp - (lead.shut || -1e9) < 500) return;
+    const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height, f = planes_ && planes_.at(x, y, down[2] === 'touch'); if (f) { planes_.open(f); return; }
+    const s = view.state(), n = s.orbit ? view.pick(x, y, 0) : null; if (!n || !n.id || n.place || n.spot || n.galaxy || n.id === s.body || n.craft && s.craft === n.id || n.radius * r.width / canvas.width < DISC) return;
+    if (sunOf(n)) lead(n); else o.onPick(n); };
 
   // Whose data the Earth is drawn from: the licences ask for it on the screen itself, not behind a link.
   const credit = document.createElement('small'); credit.className = 'scene-credit'; credit.hidden = true; credit.lang = 'en'; credit.innerHTML = 'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'; canvas.after(credit);
@@ -123,17 +124,22 @@ window.GenesisScene = async (canvas, o) => {
   // The date of the picture goes on as the true one does. It is given in steps: each turns the planet under its star by a hair and the frames before no longer
   // fit, so a picture at rest gets one a minute (and Safari its pause for breath), one in motion every five seconds. Between them `behind` tells how far the star has gone.
   // A date somebody set (a comet on its day) goes on from there. It stands on the way, beside a craft, on a walk, at another age and among the blocks of rings, which have a clock of their own.
-  const today = () => Date.now() / 864e5 + 2440587.5, opened = view.jd || today(); let given = opened, known_ = opened, shift = 0, look = '', fast = null, ridden = null;
-  const late = () => { const jd = view.jd || opened; if (jd !== known_) { known_ = jd; shift = jd >= opened && jd <= given ? 0 : jd - today(); } return (today() + shift - jd) * 86400; };
+  const today = () => Date.now() / 864e5 + 2440587.5, opened = view.jd || today(); let given = opened, known_ = opened, shift = 0, speed = 1, look = '', fast = null, ridden = null;
+  const late = () => { const jd = view.jd || opened; if (speed > 1) return 0; if (Math.abs(jd - known_) > 1e-7) { known_ = jd; shift = jd >= opened && jd <= given ? 0 : jd - today(); } return (today() + shift - jd) * 86400; };
   const hostOf = id => { const w = o.worlds().find(w => w.id === id); return w && w.parent && w.parent !== 'sun' ? w.parent : id; };
   const clock = setInterval(() => {
-    const s = view.state(); if (document.hidden || !s.body) return; if (view.ring) ridden = hostOf(s.body); else if (ridden && hostOf(s.body) !== ridden) ridden = null;
+    const s = view.state(); if (document.hidden || !s.body || speed > 1) return; if (view.ring) ridden = hostOf(s.body); else if (ridden && hostOf(s.body) !== ridden) ridden = null;
     const pose = [s.body, s.lat.toFixed(4), s.lon.toFixed(4), s.distance.toPrecision(4), s.heading.toFixed(1), s.tilt.toFixed(1)].join(), moves = pose !== look, wait = late(); look = pose;
     if (wait < (moves || !fast || fast.body !== s.body || fast.turn === null && s.sun && s.sun.real ? 5 : 60) || s.flying || s.craft || view.strolled || view.aged || view.past || ridden) return;
     const own = shift === 0; view.time(today() + shift); known_ = view.jd; if (own) given = view.jd; const n = view.state(), a = s.sun, b = n.sun;
     fast = { body: s.body, turn: a && b && a.real && b.real ? (((a.lon - b.lon + 540) % 360 + 360) % 360 - 180) / wait : fast && fast.body === s.body ? fast.turn : null };
   }, 1000);
+  // Faster than in truth the scene moves the date itself, every frame: moons go round planets, planets round stars, all of them turn, and phases and eclipses go with them.
+  // `away`: days between the date in the picture and today's; now() takes both the date and the star back.
+  const pace = r => { if (!view.rush || r === speed) return; if (speed === 1) late(); speed = r; view.rush(r > 1 ? r / 86400 : 0); if (r === 1) { known_ = view.jd; shift = known_ - today(); fast = null; } };
+  const now = () => { pace(1); cancelAnimationFrame(shining); going = null; view.time(today()); known_ = given = view.jd; shift = 0; fast = null; view.sunOver(null); };
   const scene = {
+    pace: view.rush && pace, now, get away() { return speed > 1 ? view.jd - today() : (late(), shift); }, get date() { return speed > 1 ? view.jd : today() + (late(), shift); }, get carried() { return view.carried || 0; }, rounds() { return view.rounds ? view.rounds() : null; },
     get behind() { const s = view.state(); return fast && fast.body === s.body ? late() * (fast.turn || 0) : 0; },
     engine: true, view, canvas, get altitude() { return this.state().altitude; }, get orbit() { return this.state().orbit; }, caption: '', get flying() { return view.state().flying; }, get under() { return view.under; }, get depth() { return view.depth; }, get loading() { return view.depth ? null : view.loading; },
     state() { const s = view.state(), u = view.under; return u ? { ...s, dive: u, altitude: -u.depthM, level: u.level, lat: u.lat, lon: u.lon, orbit: false } : { ...s, dive: view.depth, rings: s.body.endsWith('-rings') || !!view.ring, altitude: s.craft && !/^(flight|train)-/.test(s.craft) ? s.distance : s.altitude, height: s.altitude, orbit: s.orbit && !s.craft }; },      // beside a craft `altitude` is the way to it, `height` is over the ground
@@ -142,7 +148,7 @@ window.GenesisScene = async (canvas, o) => {
     async show(w, fly = true, opening = null, wide = 0) {      // wide: au around a star that the picture has to hold (nest.js)
       model = pics = null; if (w.maps && w.atlas) { const m = w.maps; (cards[m] ? Promise.resolve(cards[m]) : fetch(m + 'globe.json').then(r => r.json())).then(g => { if (wants !== m) return; model = g; const im = new Image(); im.onload = () => { if (wants === m) pics = { ground: im }; }; im.src = m + 'ground.jpg'; }).catch(e => console.warn('scene: ' + e.message)); wants = m; } else wants = '';
       const id = w.id, me = ++trip, belt = BELTS[id];
-      if (w.kind === 'craft') { await view.fleet; const c = view.crafts.find(c => c.live === id || c.id === id); if (me !== trip) return false; if (!c || !view.craft(c.id, c.body, fly)) throw new Error('no place for ' + id); }
+      if (w.kind === 'craft') { if (Math.abs(scene.away) > 4e-4) now(); await view.fleet; const c = view.crafts.find(c => c.live === id || c.id === id); if (me !== trip) return false; if (!c || !view.craft(c.id, c.body, fly)) throw new Error('no place for ' + id); }
       else if (belt === 'comets') view.go({ body: 'sun', lat: 28, lon: 0, distance: 3.5e12, tilt: 0, heading: 0, fly });      // out to Saturn, where most of their orbits bend
       else if (belt) view.belt(belt);      // started without a flight it snaps back to the overview of the Sun
       // A planet whose orbit nobody knows has no place in its system: to its star.
@@ -172,6 +178,7 @@ window.GenesisScene = async (canvas, o) => {
       const t0 = performance.now(), turn = ((lon - s.lon + 540) % 360 + 360) % 360 - 180; going = { body, lat, lon };
       (function step() { const t = Math.min(1, (performance.now() - t0) / 1400), k = t * t * (3 - 2 * t); if (view.state().body !== body) { going = null; return; } if (t < 1) { view.sunOver(s.lat + (lat - s.lat) * k, s.lon + turn * k); shining = requestAnimationFrame(step); } else { going = null; view.sunOver(back ? null : lat, lon); } })();
     },
+    get strata() { return view && view.strata ? view.strata() : null; },      // what a giant is made of: the ring of gases (atlas/gases.js)
     get year() { return view.year || null; }, season(ls) { cancelAnimationFrame(shining); going = null; view.season(ls); },      // the time of the year: the second slider of atlas/daytime.js, the thermometer
     get weather() { return view.weather || null; }, sky(kind) { if (view.sky) view.sky(kind); },      // the weather over the place: the button of atlas/weather.js
     polar: false, get bodies() { return facts || (facts = o.facts ? new Map(o.facts().map(b => [b.id, b])) : null); },
@@ -187,7 +194,8 @@ window.GenesisScene = async (canvas, o) => {
   // Herds near the ground, in the words of site/wildlife.js
   if (o.herds) { let kinds = [], of = null, at = null; const table = () => { const b = view.state().body, w = view.living; if (of !== w || at !== b) { of = w; at = b; kinds = (w && w.table.planets[b] || { kinds: [] }).kinds.map(k => ({ ...k, body: k.id || k.file })); } return kinds; };      // of the age on the scale, not only of today
     await view.animals('world/animals/fauna.json', 'world/animals/').catch(e => console.warn(e));
-    scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => { if (view.settled) await view.settled(); }, get kinds() { return table(); }, find: (f, from) => view.find(f, from), bodyOf: f => view.bodyOf(f), near: () => view.herds() }; }
+    scene.fauna = { has: () => table().length > 0, get past() { return !!view.past; }, read: async () => { if (view.settled) await view.settled(); }, get kinds() { return table(); }, find: (f, from) => view.find(f, from), bodyOf: f => view.bodyOf(f), near: () => view.herds(),
+      sea: view.wade && { get kinds() { return view.shoals(view.state().body); }, go: async () => { const p = await view.wade(); if (p) scene.light(p.lat, p.lon); return p; }, near: () => view.near().filter(q => q.line) } }; }
   // The planet at another age, billions of years after birth: base is the folder with evolution/ (atlas/time.js). null: today.
   // The scale of the main screen (epochs.js) keeps the moment for the whole system, so the slider of an article asks it.
   const tales = {}; scene.age = async (t, base) => { if (window.GenesisEpochs && GenesisEpochs.world) { GenesisEpochs.follow(t); return; }

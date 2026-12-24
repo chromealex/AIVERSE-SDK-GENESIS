@@ -63,7 +63,7 @@ int main(int argc, char** argv) {
     gp::Fields maps; maps.width=256; maps.height.assign(256*128,-4000.f); maps.life.assign(128*64*3,0); maps.ground.assign(128*64*3,0);
     for (std::size_t i=2;i<maps.life.size();i+=3) maps.life[i]=std::uint8_t(std::clamp(share,0.0,1.0)*255);
     const gp::Ground ground(look,std::move(maps),128);
-    gw::Floes floes({gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { air.bind(d,0,scene); }});
+    gw::Floes floes({gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { air.bind(d,0,scene); },[&] { return alt<0; }});
     sea.ice({[](Vec) { return .3; },[&](const gw::Frame& g, double reach) { return bergs.around(g,reach) || floes.parts()>0; },[&](gfx::Device& d, const gw::Frame& g) { bergs.cast(d,g,500); floes.cast(d,g); }});
     dev->beginFrame(f.width,f.height);
     if (!floes.init(*dev)) { std::fprintf(stderr,"%s\n",floes.error().c_str()); return 1; }

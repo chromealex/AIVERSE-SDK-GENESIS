@@ -47,7 +47,8 @@ public:
     // Earlier hosts regenerate different herds when a region streams in.
     // genesis-wild-5: clients say hello with a spare port (host migration).
     // genesis-wild-6: a locked planet's default place is its day side (atlaspick::placeLatitude).
-    static std::string version() { return "genesis-wild-6"; }
+    // The build of the SDK is part of it: windows of different days do not play together.
+    static std::string version() { return "genesis-wild-6 "+save::build(); }
     // What every player's world is built from besides the ticket: density, simulation tier, slots,
     // mode, and the realm (weather, fire, villages: on/off, latitude in tenths of a degree, minds).
     struct Settings {
@@ -64,7 +65,8 @@ public:
             Settings s;
             s.densityPermille=std::int32_t(r.u32()); s.simTier=r.u8(); s.players=r.u8(); s.rollback=r.u8()!=0;
             s.realm=r.u8()!=0; s.latitude=r.i32(); s.minds=r.str();
-            if (!r.ok || r.at!=b.size() || s.players<2 || s.players>kMaxPlayers) return std::nullopt;
+            if (!r.ok || r.at!=b.size() || s.players<2 || s.players>kMaxPlayers ||
+                s.densityPermille<1 || s.densityPermille>100000 || s.minds.size()>64) return std::nullopt;
             return s;
         }
     };
@@ -152,6 +154,7 @@ public:
         }
         if (!link_.open() && !ready_) { std::fprintf(stderr,"net: the host closed the connection (session full?)\n"); role_=Role::off; return std::nullopt; }
         if (!ready_ || !ticketIn_ || !gotSettings_ || self_<0) return std::nullopt;
+        if (self_>=settings_.players) { std::fprintf(stderr,"net: the host gave a slot that does not exist\n"); role_=Role::off; return std::nullopt; }
         const auto why=sync::accept(*ticketIn_,version(),AIVERSE_NUMERIC_FLOAT);
         if (!why.empty() || ticketIn_->seed!=kSeed || int(ticketIn_->peers)!=settings_.players) {
             std::fprintf(stderr,"net: %s\n",why.empty() ? "unexpected ticket" : why.c_str());

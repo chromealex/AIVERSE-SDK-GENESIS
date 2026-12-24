@@ -36,10 +36,12 @@
 // - Same results need the same build: protocol and version are in the ticket. Cross-platform
 //   equality is checked in CI (tests/platform_checksums.py), not proven.
 // - No authentication or cheating checks: any peer can send any input for its own slot.
+#include "Build.h"
 #include "Living.h"
 #include "Quest.h"
 #include "Realm.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <limits>
@@ -52,6 +54,10 @@
 namespace aiverse::genesis::sync {
 
 inline constexpr std::uint32_t kProtocol=2;   // 2: realm actions in the input
+// Most a message may be ahead of the next tick (over two minutes; a session runs a few ticks
+// ahead). Without it a peer could fill the memory of the others with inputs for ticks to come.
+inline constexpr std::int64_t kMaxAhead=4096;
+inline constexpr std::size_t kMaxCommands=255;   // per input: the count travels as one byte
 using Bytes=std::vector<std::uint8_t>;
 
 namespace detail {
@@ -79,14 +85,18 @@ inline std::uint64_t fnv(const Bytes& b) {
     for (auto c:b) { h^=c; h*=1099511628211ULL; }
     return h;
 }
-inline std::int32_t mm(float m) { return std::int32_t(std::lround(double(m)*1000.0)); }
+// Millimetres of a finite float, kept inside the land (Valid.h); a broken float is 0.
+inline std::int32_t mm(float m) {
+    if (!std::isfinite(m)) return 0;
+    return std::int32_t(std::lround(std::clamp(double(m),-double(valid::kFarM),double(valid::kFarM))*1000.0));
+}
 } // namespace detail
 
 // ---------------------------------------------------------------- ticket
 
 struct Ticket {
     std::uint32_t protocol=kProtocol;
-    std::string version;        // GENESIS version (plugin.json) of the host
+    std::string version=save::build();   // the host's build (Build.h): SDK version and hash of its sources
     std::uint32_t numeric=0;    // AIVERSE_NUMERIC_FLOAT of the host build: 0 Fixed, 1 float
     std::string world;          // arguments of the `world` method (JSON), byte for byte
     std::uint64_t seed=1;       // living world seed
@@ -110,11 +120,14 @@ struct Ticket {
 // Why a joiner cannot reproduce the host's world, or empty when it can.
 inline std::string accept(const Ticket& host,const std::string& version,std::uint32_t numeric) {
     if (host.protocol!=kProtocol) return "protocol "+std::to_string(host.protocol)+" != "+std::to_string(kProtocol);
-    if (host.version!=version) return "GENESIS version "+host.version+" != "+version;
+    if (host.version!=version) return "GENESIS build "+host.version+" != "+version;
     if (host.numeric!=numeric) return "numeric mode "+std::to_string(host.numeric)+" != "+std::to_string(numeric);
     if (host.peers<1 || host.peers>64) return "peer count "+std::to_string(host.peers);
     return {};
 }
+
+// The same against this build of the SDK, for a ticket with the default version.
+inline std::string accept(const Ticket& host,std::uint32_t numeric) { return accept(host,save::build(),numeric); }
 
 // ---------------------------------------------------------------- input
 
@@ -144,7 +157,7 @@ struct Input {
         Input in;
         in.xMm=detail::mm(p.x); in.yMm=detail::mm(p.y); in.zMm=detail::mm(p.z);
         in.vxMm=detail::mm(p.vx); in.vzMm=detail::mm(p.vz);
-        in.health=std::int32_t(std::lround(p.health));
+        in.health=std::isfinite(p.health) ? std::int32_t(std::lround(std::clamp(p.health,-1.0e6f,1.0e6f))) : 0;
         in.crouch=p.crouch; in.active=p.active;
         return in;
     }
@@ -311,6 +324,8 @@ public:
     Bytes submit(Input in) {
         const std::int64_t t=next_++;
         Message m; m.kind=Kind::input; m.peer=self_; m.tick=t; m.input=std::move(in);
+        if (m.input.commands.size()>kMaxCommands) m.input.commands.resize(kMaxCommands);   // ours too, or our world would differ
+        if (m.input.acts.size()>kMaxCommands) m.input.acts.resize(kMaxCommands);
         inputs_[t][self_]=m.input;
         return encode(m);
     }
@@ -318,7 +333,8 @@ public:
     // contradicts itself (two different inputs for one tick).
     bool receive(const Bytes& b) {
         const auto m=decode(b);
-        if (!m || m->peer>=peers_) return false;
+        if (!m || m->peer>=peers_ || m->tick>tick_+kMaxAhead) return false;
+        if (m->kind==Kind::digest && m->tick%hashEvery_!=0) return false;
         if (m->kind==Kind::input) {
             if (m->tick<tick_) {   // already stepped: only a repeat of what we used is fine
                 if (m->tick<base_) return true;   // before our snapshot: nothing to compare with
@@ -381,15 +397,15 @@ public:
         return w.out;
     }
     // Restore a snapshot into a world built from the same ticket and continue in lockstep from
-    // its tick (then submit() while owes()). False (and nothing usable) on malformed bytes or a world that restores to a
-    // different digest.
+    // its tick (then submit() while owes()). False on malformed bytes or a world that restores to a
+    // different digest; the world is then as it was before.
     template<class Sim> bool join(Sim& sim,const Bytes& b) {
         detail::Reader r{b};
         if (r.u32()!=kSnapshotMagic || r.u32()!=kProtocol) return false;
         const auto t=std::int64_t(r.u64());
         const auto digest=r.u64();
         const auto n=r.u64();
-        if (!r.ok || t<0 || n>b.size()-r.at) return false;
+        if (!r.ok || t<0 || t>valid::kTicks || n>b.size()-r.at) return false;
         const Bytes world(b.begin()+std::ptrdiff_t(r.at),b.begin()+std::ptrdiff_t(r.at+n));
         r.at+=std::size_t(n);
         std::map<std::int64_t,std::map<std::uint32_t,Input>> pending;
@@ -397,12 +413,13 @@ public:
         for (std::uint32_t i=0;i<ticks && r.ok;++i) {
             const auto tt=std::int64_t(r.u64());
             const auto k=r.u32();
-            if (k>peers_ || tt<t) return false;
+            if (k>peers_ || tt<t || tt>t+kMaxAhead) return false;
             auto& slot=pending[tt];
             for (std::uint32_t j=0;j<k && r.ok;++j) { const auto p=r.u32(); auto in=Input::read(r); if (p>=peers_) return false; slot[p]=std::move(in); }
         }
         if (!r.ok || r.at!=b.size()) return false;
-        if (!sim.restore(world) || sim.digest()!=digest) return false;
+        const Bytes before=sim.snapshot();
+        if (!sim.restore(world) || sim.digest()!=digest) { sim.restore(before); return false; }
         log_.clear(); base_=t; tick_=t;
         inputs_=std::move(pending);
         local_.clear(); remote_.clear(); desync_.reset();
@@ -486,12 +503,15 @@ public:
     Bytes submit(Input in) {
         const std::int64_t t=next_++;
         Message m; m.kind=Kind::input; m.peer=self_; m.tick=t; m.input=std::move(in);
+        if (m.input.commands.size()>kMaxCommands) m.input.commands.resize(kMaxCommands);   // ours too, or our world would differ
+        if (m.input.acts.size()>kMaxCommands) m.input.acts.resize(kMaxCommands);
         inputs_[t][self_]=m.input;
         return encode(m);
     }
     bool receive(const Bytes& b) {
         const auto m=decode(b);
-        if (!m || m->peer>=peers_) return false;
+        if (!m || m->peer>=peers_ || m->tick>tick_+kMaxAhead) return false;
+        if (m->kind==Kind::digest && m->tick%hashEvery_!=0) return false;
         if (m->kind==Kind::digest) { remote_[m->tick][m->peer]=m->digest; check(m->tick); return true; }
         if (m->tick<confirmed_) {
             if (m->tick<base_) return true;   // before our snapshot: nothing to compare with
@@ -572,14 +592,15 @@ public:
     // Digest messages confirmed while taking a snapshot, to broadcast.
     std::vector<Bytes> takeDigests() { auto out=std::move(pendingDigests_); pendingDigests_.clear(); return out; }
     // Restore a snapshot into a world built from the same ticket and continue from its tick
-    // (then submit() inputs as usual). False on malformed bytes or a different digest.
+    // (then submit() inputs as usual). False on malformed bytes or a different digest; the world
+    // is then as it was before.
     template<class Sim> bool join(Sim& sim,const Bytes& b) {
         detail::Reader r{b};
         if (r.u32()!=kSnapshotMagic || r.u32()!=kProtocol) return false;
         const auto t=std::int64_t(r.u64());
         const auto digest=r.u64();
         const auto n=r.u64();
-        if (!r.ok || t<0 || n>b.size()-r.at) return false;
+        if (!r.ok || t<0 || t>valid::kTicks || n>b.size()-r.at) return false;
         const Bytes world(b.begin()+std::ptrdiff_t(r.at),b.begin()+std::ptrdiff_t(r.at+n));
         r.at+=std::size_t(n);
         std::map<std::int64_t,std::map<std::uint32_t,Input>> pending;
@@ -587,12 +608,13 @@ public:
         for (std::uint32_t i=0;i<ticks && r.ok;++i) {
             const auto tt=std::int64_t(r.u64());
             const auto k=r.u32();
-            if (k>peers_ || tt<t) return false;
+            if (k>peers_ || tt<t || tt>t+kMaxAhead) return false;
             auto& slot=pending[tt];
             for (std::uint32_t j=0;j<k && r.ok;++j) { const auto p=r.u32(); auto in=Input::read(r); if (p>=peers_) return false; slot[p]=std::move(in); }
         }
         if (!r.ok || r.at!=b.size()) return false;
-        if (!sim.restore(world) || sim.digest()!=digest) return false;
+        const Bytes before=sim.snapshot();
+        if (!sim.restore(world) || sim.digest()!=digest) { sim.restore(before); return false; }
         base_=confirmed_=tick_=t;
         dirty_=std::numeric_limits<std::int64_t>::max();
         inputs_=std::move(pending);
@@ -626,8 +648,9 @@ private:
     Input predict(Input in,std::int64_t ahead) const {
         in.commands.clear(); in.acts.clear();
         const double s=double(ahead)*double(tickS_);
-        in.xMm+=std::int32_t(std::lround(double(in.vxMm)*s));
-        in.zMm+=std::int32_t(std::lround(double(in.vzMm)*s));
+        constexpr double far=double(valid::kFarM)*1000.0;
+        in.xMm=std::int32_t(std::lround(std::clamp(double(in.xMm)+double(std::lround(double(in.vxMm)*s)),-far,far)));
+        in.zMm=std::int32_t(std::lround(std::clamp(double(in.zMm)+double(std::lround(double(in.vzMm)*s)),-far,far)));
         return in;
     }
     template<class Sim> void stepOnce(Sim& sim,std::int64_t t) {

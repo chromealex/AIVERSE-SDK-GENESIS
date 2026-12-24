@@ -106,7 +106,8 @@ inline Input parse(const std::string& args,Options& o) {
         {"temperatureC",&Input::temperatureC},{"bondAlbedo",&Input::bondAlbedo},{"surfaceAlbedo",&Input::surfaceAlbedo},{"oceanPermille",&Input::oceanPermille},
         {"magneticPermille",&Input::magneticPermille},{"waterOceans",&Input::waterOceans},
         {"waterVapourPpm",&Input::waterVapourPpm},{"acidClouds",&Input::acidClouds},{"hazeAbsorbedShare",&Input::hazeAbsorbedShare},
-        {"volatilesPermille",&Input::volatilesPermille},{"photosynthesisEdgeNm",&Input::photosynthesisEdgeNm},{"distancePc",&Input::distancePc}};
+        {"volatilesPermille",&Input::volatilesPermille},{"photosynthesisEdgeNm",&Input::photosynthesisEdgeNm},{"distancePc",&Input::distancePc},
+        {"cloudCover",&Input::cloudCover},{"volcanismEarth",&Input::volcanism}};
     // Sane physical ranges (inclusive), so a typo fails loudly.
     const std::map<std::string,std::pair<double,double>> ranges{
         {"starTemperatureK",{2000,50000}},{"starLuminositySun",{1e-6,1e6}},{"starRadiusSun",{0.05,100}},
@@ -116,11 +117,12 @@ inline Input parse(const std::string& args,Options& o) {
         {"carbonDioxidePpm",{0,1e6}},{"hydrogenPpm",{0,1e6}},{"methanePpm",{0,1e6}},{"oxygenPpm",{0,1e6}},{"temperatureC",{-273,1500}},{"bondAlbedo",{0,0.99}},{"surfaceAlbedo",{0,0.99}},
         {"oceanPermille",{0,1000}},{"magneticPermille",{0,5000}},{"waterOceans",{0,1e5}},
         {"waterVapourPpm",{0,1e5}},{"acidClouds",{0,1}},{"hazeAbsorbedShare",{0,1}},
-        {"volatilesPermille",{0,100000}},{"photosynthesisEdgeNm",{600,1100}},{"distancePc",{0.5,1e4}}};
+        {"volatilesPermille",{0,100000}},{"photosynthesisEdgeNm",{600,1100}},{"distancePc",{0.5,1e4}},
+        {"cloudCover",{0,1}},{"volcanismEarth",{0,100}}};
     for (const auto& [key,v] : obj.obj) {
         if (obj.find(key)!=&v) throw std::invalid_argument("Duplicate parameter "+key);
         if (key=="planet") continue;
-        if (numbers.count(key) || key=="atmosphere" || key=="hycean" || key=="locked" || key=="youngWaterLoss") o.altered=true;
+        if (numbers.count(key) || key=="companions" || key=="host" || key=="atmosphere" || key=="hycean" || key=="locked" || key=="youngWaterLoss" || key=="inventoryNow") o.altered=true;
         if (key=="name") {
             if (v.type!=Value::Type::String || v.str().size()>80) throw std::invalid_argument("Expected name as a string up to 80 bytes");
             in.name=v.str();
@@ -128,12 +130,66 @@ inline Input parse(const std::string& args,Options& o) {
             if (v.type!=Value::Type::String || (v.str()!="derived" && v.str()!="retained"))
                 throw std::invalid_argument("Expected atmosphere derived or retained");
             in.retained=v.str()=="retained";
+        } else if (key=="companions" || key=="host") {
+            // Another star: {"starMassSun", "starTemperatureK", "starLuminositySun", "starRadiusSun", "semiMajorAU" or "periodDays", "eccentricity"}.
+            // The planet a moon circles: {"massEarth", "radiusEarth", "distanceKm" or "periodDays", "eccentricity", "bondAlbedo", "internalWm2", "retrograde"}.
+            auto fill=[&](const Value& x,auto& to,const auto& fields) {
+                if (!x.isObject()) throw std::invalid_argument("Expected "+key+" as an object");
+                for (const auto& [k,y] : x.obj) {
+                    if (x.find(k)!=&y) throw std::invalid_argument("Duplicate parameter "+key+"."+k);
+                    bool found=false;
+                    for (const auto& f : fields) if (k==f.key) {
+                        found=true;
+                        if (y.type!=Value::Type::Number) throw std::invalid_argument("Expected a number for "+key+"."+k);
+                        const double n=decimal(y.s);
+                        if (!(n>=f.lo && n<=f.hi)) throw std::invalid_argument("Expected "+key+"."+k+" in "+number(f.lo)+".."+number(f.hi));
+                        to.*(f.to)=n;
+                    }
+                    if (!found) throw std::invalid_argument("Unknown "+key+" key "+k);
+                }
+            };
+            if (key=="companions") {
+                struct Field { const char* key; double Companion::* to; double lo, hi; };
+                static const Field fields[]={{"starMassSun",&Companion::massSun,0.07,100},{"starTemperatureK",&Companion::teffK,2000,50000},
+                    {"starLuminositySun",&Companion::luminositySun,1e-6,1e6},{"starRadiusSun",&Companion::radiusSun,0.005,100},
+                    {"semiMajorAU",&Companion::semiMajorAU,0.001,1e5},{"periodDays",&Companion::periodDays,0.05,1e10},{"eccentricity",&Companion::eccentricity,0,0.95}};
+                if (v.type!=Value::Type::Array || v.arr.size()>4) throw std::invalid_argument("Expected companions as a list of up to 4 stars");
+                in.companions.clear();
+                for (const auto& x : v.arr) {
+                    Companion c;
+                    fill(x,c,fields);
+                    if (known(c.semiMajorAU)==known(c.periodDays)) throw std::invalid_argument("A companion star needs semiMajorAU or periodDays, one of them");
+                    if (!known(c.massSun) && !known(c.luminositySun) && !(known(c.teffK) && known(c.radiusSun)))
+                        throw std::invalid_argument("A companion star needs starMassSun, starLuminositySun, or starTemperatureK with starRadiusSun");
+                    in.companions.push_back(c);
+                }
+            } else {
+                struct Field { const char* key; double Host::* to; double lo, hi; };
+                static const Field fields[]={{"massEarth",&Host::massEarth,0.001,25000},{"radiusEarth",&Host::radiusEarth,0.05,25},
+                    {"distanceKm",&Host::distanceKm,100,1e9},{"periodDays",&Host::periodDays,0.01,1e5},{"eccentricity",&Host::eccentricity,0,0.95},
+                    {"bondAlbedo",&Host::bondAlbedo,0,0.99},{"internalWm2",&Host::internalWm2,0,1e6}};
+                Host h;
+                Value plain=v;
+                if (plain.isObject()) if (const auto* back=v.find("retrograde")) {
+                    if (back->type!=Value::Type::Bool) throw std::invalid_argument("Expected host.retrograde true or false");
+                    h.retrograde=back->b;
+                    plain=Value::object();
+                    for (const auto& [k,y] : v.obj) if (k!="retrograde") plain.set(k,y);
+                }
+                fill(plain,h,fields);
+                if (!known(h.massEarth)) throw std::invalid_argument("The planet of a moon needs massEarth");
+                if (known(h.distanceKm)==known(h.periodDays)) throw std::invalid_argument("A moon needs distanceKm or periodDays, one of them");
+                in.host={h};
+            }
         } else if (key=="hycean") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected hycean true or false");
             in.hycean=v.b;
         } else if (key=="youngWaterLoss") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected youngWaterLoss true or false");
             in.youngWaterLoss=v.b;
+        } else if (key=="inventoryNow") {
+            if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected inventoryNow true or false");
+            in.inventoryNow=v.b;
         } else if (key=="locked") {
             if (v.type!=Value::Type::Bool) throw std::invalid_argument("Expected locked true or false");
             in.locked=v.b ? 1 : 0;
@@ -357,7 +413,9 @@ inline Value verdictValue(const Planet& p,bool observed=false) {
     else means=std::string("The conditions would allow ")+(p.stage==Stage::subsurface ? "microbes in water under ice or rock" :
         p.stage==Stage::microbial ? "microbes" : p.stage==Stage::plants ? "life up to plants (oxygenic photosynthesis)" : "life up to large animals")+
         ". Whether life ever began there is not known; `odds` gives the chances.";
+    if (!p.orbitStable) means=std::string("No ")+(p.moon ? "moon" : "planet")+" could stay on this orbit, so nothing could live here.";
     auto verdict=Value::object();
+    if (!p.orbitStable) verdict.set("orbitStable",Value::boolean_(false));
     verdict.set("surface",Value::string(p.surface)).set("climate",Value::string(p.climate))
            .set("liquidWater",Value::boolean_(p.liquidWater))
            .set("habitablePermille",Value::number(int64_t(std::llround(p.habitablePermille))))
@@ -373,10 +431,17 @@ inline Value zoneValue(const Planet& p) {
     const double flux=value(p,"fluxEarth"), a=value(p,"semiMajorAU");
     const detail::Zone z{value(p,"runawayFluxEarth"),value(p,"maxGreenhouseFluxEarth"),value(p,"recentVenusFluxEarth"),value(p,"earlyMarsFluxEarth")};
     auto num=[](double x) { return Value::number(number(x)); };
+    // Several stars: the light no longer falls as 1 / a^2, so the distance is searched for.
+    const double mass=value(p,"massEarth");
+    auto where=[&](double edge,int which) {
+        if (p.suns.size()<2) return a*std::sqrt(flux/edge);
+        return zoneAU(p,[&](double t) { return which==0 ? detail::runawayEdge(mass,t) : detail::seff(which==1 ? detail::maxGreenhouse : which==2 ? detail::recentVenus : detail::earlyMars,t); });
+    };
     auto edges=[&](double inner,double outer,const char* innerEdge,const char* outerEdge) {
         auto x=Value::object();
+        const bool strict=inner==z.conservativeInner;
         x.set("innerFluxEarth",num(inner)).set("outerFluxEarth",num(outer))
-         .set("innerAU",num(a*std::sqrt(flux/inner))).set("outerAU",num(a*std::sqrt(flux/outer)))
+         .set("innerAU",num(where(inner,strict ? 0 : 2))).set("outerAU",num(where(outer,strict ? 1 : 3)))
          .set("innerEdge",Value::string(innerEdge)).set("outerEdge",Value::string(outerEdge));
         return x;
     };
@@ -384,6 +449,11 @@ inline Value zoneValue(const Planet& p) {
     v.set("in",Value::string(z.name(flux))).set("side",Value::string(z.side(flux))).set("fluxEarth",num(flux)).set("semiMajorAU",num(a))
      .set("conservative",edges(z.conservativeInner,z.conservativeOuter,"runaway greenhouse","maximum CO2 greenhouse"))
      .set("optimistic",edges(z.optimisticInner,z.optimisticOuter,"recent Venus","early Mars"));
+    // Moving stars: is the planet in the zone at its faintest and brightest moments too (Eggl et al. 2012)?
+    if (p.suns.size()>1) {
+        const double low=value(p,"fluxFaintestEarth"), high=value(p,"fluxBrightestEarth");
+        v.set("always",Value::string(z.conservative(low) && z.conservative(high) ? "conservative" : z.optimistic(low) && z.optimistic(high) ? "optimistic" : "no"));
+    }
     return v;
 }
 
@@ -415,7 +485,7 @@ inline Value planetValue(const Planet& p,const Options& o) {
             x.set("how",Value::string("given in the request"));
         } else if (q.source==Source::assumed) {
             x.set("how",Value::string("assumed: not measured, Earth's or the default value"));
-        } else if (const auto* h=sources::how(q.key)) {
+        } else if (const auto* h=sources::how(q.key,p.suns.size()>1,p.moon)) {
             auto s=Value::array();
             for (const char* c : h->sources) s.push(cite(c));
             x.set("how",Value::string(h->formula)).set("sources",std::move(s)).set("links",linksOf(h->sources));
@@ -425,6 +495,17 @@ inline Value planetValue(const Planet& p,const Options& o) {
     auto notes=Value::array();
     for (const auto& n : p.notes) notes.push(Value::string(n));
     auto verdict=verdictValue(p,o.observed());
+    // Every star over the planet, the first one first.
+    auto stars=Value::array();
+    if (p.suns.size()>1) for (std::size_t i=0;i<p.suns.size();++i) {
+        const auto& s=p.suns[i];
+        auto x=Value::object();
+        auto num=[](double y) { return Value::number(number(y)); };
+        x.set("starTemperatureK",num(s.teffK)).set("starMassSun",num(s.massSun)).set("starLuminositySun",num(s.luminositySun)).set("fluxEarth",num(s.fluxEarth));
+        if (i>0) x.set("semiMajorAU",num(s.orbit.a)).set("eccentricity",num(s.orbit.e)).set("planetCirclesIt",Value::boolean_(s.orbit.inner));
+        if (s.remnant) x.set("whiteDwarf",Value::boolean_(true));
+        stars.push(std::move(x));
+    }
     auto why=Value::array();
     for (const auto& r : p.why) {
         auto sources=Value::array();
@@ -492,6 +573,7 @@ inline Value planetValue(const Planet& p,const Options& o) {
      .set("biochemistry",std::move(bio)).set("why",std::move(why))
      .set("notes",std::move(notes)).set("request",plugins::json::parseOr(request(p)))
      .set("life",life(p,o)).set("references",std::move(references));
+    if (p.suns.size()>1) v.set("stars",std::move(stars));
     return v;
 }
 
@@ -984,7 +1066,7 @@ struct Expanded { std::string args; bool planet=false; Value summary; Planet der
 inline bool astroKey(const std::string& k) {
     static const char* const astro[]={"starTemperatureK","starLuminositySun","starRadiusSun","starMassSun","ageGyr","atAgeGyr",
         "semiMajorAU","periodDays","eccentricity","massEarth","minimumMassEarth","radiusEarth","rotationHours","tiltDeg",
-        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","distancePc","atmosphere","youngWaterLoss"};
+        "bondAlbedo","surfaceAlbedo","waterOceans","waterVapourPpm","acidClouds","hazeAbsorbedShare","volatilesPermille","photosynthesisEdgeNm","distancePc","cloudCover","volcanismEarth","atmosphere","youngWaterLoss","inventoryNow","companions","host"};
     for (const char* a : astro) if (k==a) return true;
     return false;
 }

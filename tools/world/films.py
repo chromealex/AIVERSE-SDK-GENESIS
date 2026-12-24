@@ -29,8 +29,8 @@ PLACE = {"ra": 303, "dec": -17, "pc": 3.07e9, "turn": 0}                     # t
 PLANETS = [
     {"id": "film-miller", "name": "Miller", "at": 40, "e": 0, "phase": .8, "mass": 1.57, "radius": 1.1, "light": .9, "day": 0, "tilt": 0, "color": "#5d7078", "bright": .2, "cloud": .62,
      "shallow": (.5, 30), "soil": [.105, .108, .104], "sand": [.165, .166, .158], "surge": {"heightM": 1200, "hours": 1, "ridges": 99}, "clock": "steady", "air": {"pressurePa": 110000, "oxygenPpm": 0, "carbonDioxidePpm": 2500, "oceanPermille": 1000}},
-    {"id": "film-mann", "name": "Mann", "at": 250, "e": .3, "phase": 2.1, "mass": .52, "radius": .806, "light": .42, "day": 134, "tilt": 9, "color": "#c3ccd2", "bright": .45, "cloud": .5,
-     "vistas": "horn,valley", "soil": [.56, .66, .75], "sand": [.40, .48, .56], "rock": [.115, .125, .145], "haze": [860, 940, 1000], "air": {"pressurePa": 80000, "oxygenPpm": 0, "carbonDioxidePpm": 400, "oceanPermille": 300}},
+    {"id": "film-mann", "name": "Mann", "at": 250, "e": .3, "phase": 2.1, "mass": .52, "radius": .806, "light": .42, "day": 134, "tilt": 9, "color": "#a9aba6", "bright": .36, "cloud": .34,
+     "glacier": True, "soil": [.30, .325, .335], "sand": [.42, .44, .44], "rock": [.060, .064, .067], "haze": [1000, 905, 815], "air": {"pressurePa": 80000, "oxygenPpm": 0, "carbonDioxidePpm": 400, "oceanPermille": 300}},
     {"id": "film-edmunds", "name": "Edmunds", "at": 400, "e": .02, "phase": 4.4, "mass": .8, "radius": .94, "light": .95, "day": 27, "tilt": 14, "color": "#b08a66", "bright": .26, "cloud": .12,
      "vistas": "canyon,loops,buttes,hoodoos", "soil": [.255, .162, .102], "sand": [.402, .287, .190], "camp": {"lat": -8.69162, "lon": 69.8065, "turn": 275, "kind": "canyon", "place": [-8.6981191913, 69.8175105551, 1.5364375774, 978426214]}, "air": {"pressurePa": 95000, "oxygenPpm": 205000, "carbonDioxidePpm": 500, "oceanPermille": 15}},
 ]
@@ -148,6 +148,8 @@ def tatooine(numbers):
 CANOPUS = {"star": {"id": "film-canopus", "name": "Canopus", "kelvin": 7650, "radiusSun": 73.2, "massSun": 9.8}, "ra": 95.988, "dec": -52.696, "pc": 94.8}
 ARRAKIS = {"id": "film-arrakis", "name": "Arrakis", "mass": .75, "radius": .92, "light": 1.25, "ageGyr": 2, "e": .01, "phase": 2.6, "day": 22, "tilt": 3, "color": "#c39a63", "bright": .3, "seed": 1965,
            "vistas": "buttes,canyon,hoodoos", "sandSea": .76, "storms": .05, "caps": 25, "craters": .15, "soil": [.265, .155, .088], "rock": [.172, .100, .060], "sand": [.54, .375, .205],
+           # Rings of open sand without a rock, where the sandworm lives (examples/planet/SandWorm.h, planet_sandworm looks at the ground there); the button leads to the first.
+           "sandworm": {"places": [[5.041, -121.935], [-22.808, -18.754], [-21.412, 153.462], [-17.082, -116.719], [-12.64, -48.917], [10.046, -86.711], [16.579, 62.104], [18.351, 50.681], [32.041, -15.822], [2.687, -10.75]]},
            "air": {"pressurePa": 95000, "oxygenPpm": 205000, "carbonDioxidePpm": 400, "oceanPermille": 2}}
 ARRAKIS_MOONS = [
     {"id": "film-arrakis-moon-1", "name": "Moon 1", "radiusKm": 900, "km": 190000, "phase": 1.4, "color": [.30, .27, .23], "soil": [.30, .27, .23], "rock": [.24, .215, .185], "sand": [.34, .31, .27]},
@@ -172,7 +174,7 @@ def arrakis(numbers):
     m = n["make"]
     m["env"][6], m["env"][10:13] = q["caps"], [q["tilt"] * 10, q["day"], round(au * 1000)]
     m["sandSea"], m["storms"] = q["sandSea"], q["storms"]
-    p = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "massEarth": q["mass"], "au": au, "days": round(365.25 * math.sqrt(au ** 3 / s["massSun"]), 2), "e": q["e"], "phase": q["phase"], "dayHours": q["day"], "tiltDeg": q["tilt"], "color": q["color"], "bright": q["bright"], "moons": []}
+    p = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "massEarth": q["mass"], "au": au, "days": round(365.25 * math.sqrt(au ** 3 / s["massSun"]), 2), "e": q["e"], "phase": q["phase"], "dayHours": q["day"], "tiltDeg": q["tilt"], "color": q["color"], "bright": q["bright"], "sandworm": q["sandworm"], "moons": []}
     for o in ARRAKIS_MOONS:
         r, days, k = o["radiusKm"], round(month(q["mass"], o["km"], o["radiusKm"]), 4), numbers[o["id"]]
         g = G * mass(r) * EARTH_KG / (r * 1000) ** 2 / 9.80665
@@ -200,6 +202,7 @@ def yavin(numbers):
             n["make"]["env"][10:12] = GIANT["tiltDeg"] * 10, round(days * 24)
             n["rainMm"] = n["make"]["env"][7] = m["rain"]           # jungle, as the film shows it: the model alone gives half of this
             n["cast"] = "yavin"
+            n["plants"]["generated"] = True      # its jungle is grown from its numbers (examples/planet/Herbs.h)
             o["numbers"], o["radiusKm"] = n, n["radiusKm"]      # the map is a few kilometres off what was asked for, and the ball must be as large
             print(f"{m['id']}: {n['climate']} {n['surfaceC']} C, {n['gravityG']} g, sea {n['sea']}, {o['days']} days")
         else:
@@ -245,6 +248,8 @@ def main():
             n["air"]["mieTint"] = q["haze"]
         if "vistas" in q:
             n["vistas"] = q["vistas"]
+        if "glacier" in q:         # one glacier from pole to pole, no open sea and no floes (planet/Glacier.h)
+            n["glacier"], n["sea"] = True, "none"
         if "shallow" in q:         # metres of water over a bed that is flat from pole to pole (planet/Shoals.h)
             n["shallowM"], n["deepM"] = q["shallow"]
         o = {"id": q["id"], "name": q["name"], "radiusEarth": q["radius"], "au": round(a / AU, 4), "days": round(2 * math.pi * math.sqrt(a ** 3 / (SUN * HOLE["massSun"])) / 86400, 4), "e": q["e"], "phase": q["phase"], "dayHours": q["day"], "tiltDeg": q["tilt"], "color": q["color"], "bright": q["bright"]}

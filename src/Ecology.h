@@ -25,6 +25,7 @@
 //
 // Integer arithmetic on millionths with a fixed number of steps per planet year, so every
 // cell is identical in both numeric modes and on every platform.
+#include "Valid.h"
 #include "BodyPlan.h"
 #include <algorithm>
 #include <array>
@@ -192,13 +193,29 @@ public:
     // Snapshot fields (Snapshot.h): cells in creation order and the step count; the params and
     // cell size come from the world.
     template<class A> void io(A& a) {
-        a(steps_);
-        a(order_);
+        a("steps",steps_);
         if constexpr (A::reading) cells_.clear();
-        for (auto k:order_) {
-            Cell& c=cells_[k];
-            a(c.v); a(c.g); a(c.p);
+        if constexpr (A::named) {
+            a.list("cells",order_,[this](A& a,std::uint64_t& k) {
+                a("key",k);
+                Cell& c=cells_[k];
+                a("v",c.v); a("g",c.g); a("p",c.p);
+            });
+        } else {
+            a(order_);
+            for (auto k:order_) {
+                Cell& c=cells_[k];
+                a(c.v); a(c.g); a(c.p);
+            }
         }
+    }
+
+    // Whether read state can be stepped (Valid.h).
+    bool valid() const {
+        namespace v=aiverse::genesis::valid;
+        if (steps_<0 || steps_>v::kCount || order_.size()!=cells_.size()) return false;   // a cell listed twice
+        for (const auto& [k,c]:cells_) for (I x:{c.v,c.g,c.p}) if (x<0 || x>I(1000000000)) return false;
+        return true;
     }
 
 private:

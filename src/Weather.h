@@ -47,6 +47,7 @@
 // days, so a planet day is short in game time; water is counted per planet day.
 //
 // Integer arithmetic only: the same weather in both numeric modes and on every platform.
+#include "Valid.h"
 #include "Biome.h"
 #include "BodyPlan.h"
 #include "History.h"
@@ -428,13 +429,27 @@ public:
     // Snapshot fields (src/Snapshot.h): what changes while the weather runs; the climate, config,
     // seed and the catastrophe weights come from the constructor.
     template<class A> void io(A& a) {
-        a(yearStart_); a(offset_); a(ms_); a(moisture_); a(drought_); a(flood_);
+        a("yearStart",yearStart_); a("offset",offset_); a("ms",ms_); a("moisture",moisture_); a("drought",drought_); a("flood",flood_);
         auto& n=now_;
-        a(n.sky); a(n.cloud); a(n.rainMmDay); a(n.rainPermille); a(n.windMmS); a(n.windTenths); a(n.temperatureMilliC);
-        a(n.strikesPerMin); a(n.visibilityM); a(n.lightPermille); a(n.moistureMm); a(n.dryness); a(n.drought); a(n.floodMm); a(n.month);
+        a("nowSky",n.sky); a("nowCloud",n.cloud); a("nowRainMmDay",n.rainMmDay); a("nowRainPermille",n.rainPermille); a("nowWindMmS",n.windMmS); a("nowWindTenths",n.windTenths); a("nowTemperatureMilliC",n.temperatureMilliC);
+        a("nowStrikesPerMin",n.strikesPerMin); a("nowVisibilityM",n.visibilityM); a("nowLightPermille",n.lightPermille); a("nowMoistureMm",n.moistureMm); a("nowDryness",n.dryness); a("nowDrought",n.drought); a("nowFloodMm",n.floodMm); a("nowMonth",n.month);
         auto& c=n.catastrophe;
-        a(c.active); a(c.kind); a(c.index); a(c.startMs); a(c.lengthMs); a(c.strengthPermille); a(c.ventXMm); a(c.ventZMm);
-        a(n.dustTauMilli); a(n.diurnalMilliC); a(n.frostPermille); a(n.frostCarbonDioxide);
+        a("catastropheActive",c.active); a("catastropheKind",c.kind); a("catastropheIndex",c.index); a("catastropheStartMs",c.startMs); a("catastropheLengthMs",c.lengthMs); a("catastropheStrengthPermille",c.strengthPermille); a("catastropheVentXMm",c.ventXMm); a("catastropheVentZMm",c.ventZMm);
+        a("nowDustTauMilli",n.dustTauMilli); a("nowDiurnalMilliC",n.diurnalMilliC); a("nowFrostPermille",n.frostPermille); a("nowFrostCarbonDioxide",n.frostCarbonDioxide);
+    }
+
+    // Whether read state can be used (Valid.h); gameMs: the game's clock the weather follows.
+    bool valid(I gameMs) const {
+        namespace v=aiverse::genesis::valid;
+        const auto& n=now_;
+        const auto& c=n.catastrophe;
+        for (I x:{offset_,ms_,c.index,c.startMs,c.lengthMs}) if (!v::whole(x,v::kMs)) return false;
+        for (I x:{moisture_,drought_,flood_,n.cloud,n.rainMmDay,n.rainPermille,n.windMmS,n.windTenths,n.temperatureMilliC,n.strikesPerMin,n.visibilityM,
+                  n.lightPermille,n.moistureMm,n.dryness,n.drought,n.floodMm,c.strengthPermille,n.dustTauMilli,n.diurnalMilliC,n.frostPermille})
+            if (!v::whole(x)) return false;
+        if (yearStart_<0 || yearStart_>=1000 || n.month<0 || n.month>=12 || !v::place(c.ventXMm,c.ventZMm)) return false;
+        if (!v::known(n.sky,int(Sky::dust)+1) || !v::known(c.kind,int(history::Kind::glaciation)+1)) return false;
+        return gameMs+offset_-std::max(ms_,offset_)<=v::kBehindMs;   // advance() walks this in short steps
     }
 
 private:

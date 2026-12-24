@@ -3,6 +3,7 @@
 // AIR=1: with the air of globe.json; EXPOSURE: how far the camera opens, 1; FULL=1: the long shader of single grains, minutes without a video card.
 // SEA=1: with its sea and the lower sides of floes (AIR=1 too); TILES=N: the picture after so many tiles of the ground and as many of the ice have arrived, BEDS=N: of the ground alone, LOOSE=1: in any order.
 // YEAR=LS: the season at this longitude of the star, 270 is the northern winter; YEAR_OF="tilt cold hot rain days", degrees and mm: of a planet nobody has measured.
+// SANDY=0: with EVEN, the share of loose sand, else soil lies there; USE="gravel": and of this material.
 // REACH=60: shadows so many metres round the middle of the picture. EVEN=0.1: rubble of the body on even ground of its colour, a tenth of it bare rock: seconds. SHORE=0.1: a beach of that slope, its sea to the south. FOV: height of the picture, radians.
 // CRYSTALS=0.1,400,0.4: diamond dust, `crystals` of Crystals.h (AIR=1 too). SUN_AT=0: degrees from the middle of the picture to the star, 109. AIR=1 draws the sky as well.
 // GROW="grass trees", shares 0..1: with EVEN, plants in patches of a metre on that ground; moss where the body has it.
@@ -84,13 +85,13 @@ static Incoming* packed(const std::string& relief, const std::intptr_t* p) {
 
 /// Even ground of one colour under real rubble and drifts: a picture of stones and grains in seconds, whatever the body.
 struct Even final : pl::Surface {
-    double R, share; std::uint8_t color[3]; Vec shore; double rise=0, grass=0, trees=0; std::uint8_t green[3]{};      // rise: of a beach from the sea to the north of `shore`
+    double R, share, sandy=std::getenv("SANDY") ? std::atof(std::getenv("SANDY")) : .784; std::uint8_t color[3]; Vec shore; double rise=0, grass=0, trees=0; std::uint8_t green[3]{};      // rise: of a beach from the sea to the north of `shore`
     Even(double r, const aiverse::Json& g, double rock) : R(r), share(rock) { for (std::size_t k=0;k<3;++k) color[k]=std::uint8_t(std::lround(std::sqrt(g["soil"][k].toDouble(.2))*255)); }
     double radius() const override { return R; }
     double sea() const override { return rise ? 0 : -1e18; }
     double height(Vec d, double) const override { const Vec p=d*R; return (p.y-shore.y*R)*rise+(rise ? .2 : 0)+(rise ? .5 : 1)*(.05*std::sin(p.x*1.3+p.y*.7)*std::sin(p.z*1.1-p.y*.9)+.012*std::sin(p.x*4.1+p.z*3.3)*std::sin(p.y*4.7)); }
     void fill(const pl::Tile& t, int n, double* h, pl::Cover* c) const override {
-        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i,++h,++c) { *h=height(t.at(double(i)/n,double(j)/n),0); *c={}; c->sand=std::uint8_t(200*(1-share)); c->soil=std::uint8_t(55*(1-share)); c->rock=std::uint8_t(255*share); std::copy(color,color+3,c->color);
+        for (int j=-1;j<=n+1;++j) for (int i=-1;i<=n+1;++i,++h,++c) { *h=height(t.at(double(i)/n,double(j)/n),0); *c={}; c->sand=std::uint8_t(255*sandy*(1-share)); c->soil=std::uint8_t(255*(1-sandy)*(1-share)); c->rock=std::uint8_t(255*share); std::copy(color,color+3,c->color);
             if (grass+trees>0) { const Vec p=t.at(double(i)/n,double(j)/n)*R; const double k=std::clamp(.5+.9*std::sin(p.x*1.1+p.y*2.3)*std::sin(p.z*1.9-p.y*.8),0.,1.); c->grass=std::uint8_t(255*std::min(grass*k,1.)); c->trees=std::uint8_t(255*std::min(trees*k,1.)); c->sand=std::uint8_t(c->sand*(1-k)); for (int e=0;e<3;++e) c->color[e]=std::uint8_t(color[e]+(green[e]-color[e])*std::min(1.,(grass+trees)*k)); } }
     }
 };
@@ -131,7 +132,7 @@ int aiverseMain(int argc, char** argv) {
     if (const char* e=std::getenv("EVEN")) { const auto j=aiverse::Json::parse(file(body/"globe.json")); auto even=std::make_unique<Even>(bodies[std::size_t(at)]->radius(),j["ground"],std::atof(e));
         if (const char* rise=std::getenv("SHORE")) { even->rise=std::atof(rise); even->shore=pl::direction(std::atof(argv[3]),std::atof(argv[4])); }
         if (const char* grow=std::getenv("GROW")) { std::sscanf(grow,"%lf %lf",&even->grass,&even->trees); const auto& leaf=j["plants"]["ground"].isObject() ? j["plants"]["ground"] : j["plants"]["canopy"]; for (std::size_t k=0;k<3;++k) even->green[k]=std::uint8_t(std::lround(std::sqrt(leaf["leafColor"][k].toDouble(.05)*.8+.02)*255)); }
-        bodies[std::size_t(at)]=std::make_unique<pl::Drifts>(std::move(even),j["pressurePa"].toDouble(0)>100); }
+        if (std::getenv("SANDY")) bodies[std::size_t(at)]=std::move(even); else bodies[std::size_t(at)]=std::make_unique<pl::Drifts>(std::move(even),j["pressurePa"].toDouble(0)>100); }
     const auto& surface=*bodies[std::size_t(at)];
     if (std::getenv("VISTAS")) { std::puts(world_vistas(at,24)); return 0; }
     double lat=std::atof(argv[3]), lon=std::atof(argv[4]), heading=std::atof(argv[7])*pl::kPi/180; const double alt=std::atof(argv[5]), rad=pl::kPi/180, pitch=std::atof(argv[6])*rad, high=std::atof(argv[8])*rad;
@@ -161,7 +162,9 @@ int aiverseMain(int argc, char** argv) {
     const auto globe=!made.empty() ? made : std::filesystem::exists(body/"globe.json") ? file(body/"globe.json") : std::string("{}"); const auto json=aiverse::Json::parse(globe);
     gw::Macro macro;        // what the ground is made of; without its sheets the plain ground stands
     if (const std::filesystem::path from="examples/world/materials"; std::filesystem::exists(from/"layers.json")) {
-        for (const auto& name : macro.add(0,globe,file(from/"layers.json"))) {
+        auto table=file(from/"layers.json");
+        if (const char* use=std::getenv("USE")) if (const auto i=table.find("\""+std::string(use)+"\": {"); i!=std::string::npos) { const auto a=table.find("\"where\": {",i), e=table.find('}',a); table.replace(a,e+1-a,R"("where": {"slot":"plain","rain":[-9,1e9],"warm":[-1e9,1e9],"dark":[-9,9],"rust":[-9,9]})"); }
+        for (const auto& name : macro.add(0,globe,table)) {
             std::uint8_t* sheet[2]; for (int k=0;k<2;++k) { int w=0, h=0; const auto data=file(from/(name+(k ? "_look.webp" : "_form.webp"))); sheet[k]=WebPDecodeRGBA(bytes(data),data.size(),&w,&h); }
             if (sheet[0] && sheet[1]) macro.give(*dev,0,name,sheet[0],sheet[1]);
             WebPFree(sheet[0]); WebPFree(sheet[1]);
@@ -205,6 +208,8 @@ int aiverseMain(int argc, char** argv) {
     ground.begin(1e4); ground.choose(f,pixel,planes,surface.sea()>-1e9 && !v.layered,v);
     const double t1=clock();
     stones.instant(true); stones.stand(0,true); stones.light(0,v.air);
+    // FLAT=1: the stones of the pictures of the ground stay pictures.
+    if (!std::getenv("FLAT")) { const auto raw=file("examples/world/materials/lying.bin"); if (!stones.lying(bytes(raw),raw.size())) { std::fprintf(stderr,"lying.bin\n"); return 1; } stones.pictures=[&](int i) { return macro.lying(i); }; stones.lean=!std::getenv("FULL"); }
     for (int i=0;i<30;++i) {
         f.seconds=200+i*20; stones.prepare(*dev,f);
         std::vector<gw::Want> w; stones.wants(w); if (w.empty()) break;
@@ -221,10 +226,10 @@ int aiverseMain(int argc, char** argv) {
     // The sea as World.cpp sets it up.
     const bool wet=v.layered; std::unique_ptr<gw::Sea> sea; std::unique_ptr<gw::Floes> floes; std::unique_ptr<gw::Pack> pack;
     if (wet) {
-        floes=std::make_unique<gw::Floes>(gw::Floes::Hooks{gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { v.air.bind(d,0); }});
+        floes=std::make_unique<gw::Floes>(gw::Floes::Hooks{gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { v.air.bind(d,0); },[&] { return alt<0; }});
         sea=std::make_unique<gw::Sea>(gw::SeaAir{gw::CloudAir::kTextures,[](int n) { return gw::CloudAir::glsl(n); },[&](gfx::Device& d, int n) { sheets.bind(d,n); }},[&](Vec dir, double) { double h=-4000; ground.height(0,dir,R,h); return h; });
         sea->instant(true); sea->set(0,{.radius=R}); if (!floes->init(*dev) || !sea->init(*dev)) { std::fprintf(stderr,"sea: %s%s\n",floes->error().c_str(),sea->error().c_str()); return 1; }
-        pack=std::make_unique<gw::Pack>(gw::Pack::Hooks{gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { v.air.bind(d,0); },[&] { return alt<0; }});
+        pack=std::make_unique<gw::Pack>(gw::Pack::Hooks{gw::airGlsl(0),gw::CloudAir::kTextures,[&](gfx::Device& d, const gw::Frame&) { v.air.bind(d,0); },[&] { return alt<0; },{},[&] { return floes->whole(); }});
         if (!pack->init(*dev)) { std::fprintf(stderr,"pack: %s\n",pack->error().c_str()); return 1; }
         pack->set(*dev,0); floes->set(*dev,0); sea->ice({[&](Vec dir) { return pack->share(dir); },[&](const gw::Frame&, double) { return floes->parts()>0; },[&](gfx::Device& d, const gw::Frame& g) { floes->cast(d,g); }});
         const int hw=(f.width+1)/2, hh=(f.height+1)/2; gfx::TextureDesc d; d.width=hw; d.height=hh; d.filter=gfx::Filter::Nearest; d.renderTarget=true;

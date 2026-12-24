@@ -32,7 +32,10 @@ GENESIS produit des modèles GLB texturés et des images PNG. Origins simule les
 Exécutez la commande dans le projet du jeu. Ajoutez le bloc JSON à game.json et recompilez avec aiversebuild.
 
 ```sh
-git clone https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+# 6 MB, docs/package.md
+git clone --depth 1 --filter=blob:none --no-checkout https://github.com/chromealex/AIVERSE-SDK-GENESIS.git plugins/genesis
+git -C plugins/genesis show HEAD:tools/package/sdk.txt | git -C plugins/genesis sparse-checkout set --no-cone --stdin
+git -C plugins/genesis checkout
 ```
 
 ```json

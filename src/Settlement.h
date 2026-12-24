@@ -35,6 +35,7 @@
 // are a game density, not demography.
 //
 // Integer arithmetic with a seeded hash, so every village is the same in both numeric modes.
+#include "Valid.h"
 #include "BodyPlan.h"
 #include "Biome.h"
 #include "DetMath.h"
@@ -350,13 +351,33 @@ public:
     // Snapshot fields (src/Snapshot.h): the villages and the clocks; mind, environment, config and
     // seed come from the constructor.
     template<class A> void io(A& a) {
-        a(productivity_); a(land_); a(burns_); a(settles_); a(totem_); a(festivalMonth_); a(lastFestivalMonth_); a(stepAt_); a(lastAttack_);
-        a.list(villages_,[](A& a,Village& v) {
-            a(v.id); a(v.parent); a(v.xMm); a(v.zMm); a(v.peopleMilli); a(v.knowledge); a(v.era); a(v.trust); a(v.foodPermille);
-            a(v.foundedMs); a(v.movedMs); a(v.abandoned); a(v.threatened);
-            a.list(v.built,[](A& a,Structure& b) { a(b.kind); a(b.xMm); a(b.zMm); a(b.yawMilliRad); a(b.widthMm); a(b.heightMm); a(b.builtMs); a(b.burnt); });
+        a("productivity",productivity_); a("land",land_); a("burns",burns_); a("settles",settles_); a("totem",totem_); a("festivalMonth",festivalMonth_); a("lastFestivalMonth",lastFestivalMonth_); a("stepAt",stepAt_); a("lastAttack",lastAttack_);
+        a.list("villages",villages_,[](A& a,Village& v) {
+            a("id",v.id); a("parent",v.parent); a("xMm",v.xMm); a("zMm",v.zMm); a("peopleMilli",v.peopleMilli); a("knowledge",v.knowledge); a("era",v.era); a("trust",v.trust); a("foodPermille",v.foodPermille);
+            a("foundedMs",v.foundedMs); a("movedMs",v.movedMs); a("abandoned",v.abandoned); a("threatened",v.threatened);
+            a.list("built",v.built,[](A& a,Structure& b) { a("kind",b.kind); a("xMm",b.xMm); a("zMm",b.zMm); a("yawMilliRad",b.yawMilliRad); a("widthMm",b.widthMm); a("heightMm",b.heightMm); a("builtMs",b.builtMs); a("burnt",b.burnt); });
         });
-        a.list(events_,[](A& a,Event& e) { a(e.kind); a(e.village); a(e.xMm); a(e.zMm); a(e.value); });
+        a.list("events",events_,[](A& a,Event& e) { a("kind",e.kind); a("village",e.village); a("xMm",e.xMm); a("zMm",e.zMm); a("value",e.value); });
+    }
+
+    // Whether read state can be used (Valid.h); ms: the people's clock advance() is called with.
+    bool valid(I ms) const {
+        namespace v=aiverse::genesis::valid;
+        if (!v::known(totem_,int(Niche::swimmer)+1) || festivalMonth_<0 || festivalMonth_>=12 || !v::whole(productivity_)) return false;
+        if (!v::whole(stepAt_,v::kMs) || !v::whole(lastAttack_,v::kMs) || (mind_.present && ms-stepAt_>v::kBehindMs)) return false;
+        for (std::size_t i=0;i<villages_.size();++i) {
+            const auto& w=villages_[i];
+            if (w.id!=int(i) || !v::indexOrNone(w.parent,i) || !v::place(w.xMm,w.zMm) || !v::known(w.era,int(Era::herder)+1)) return false;
+            // A village of a hundred thousand is far beyond what the land feeds.
+            if (w.peopleMilli<0 || w.peopleMilli>100000000 || w.knowledge<0 || w.knowledge>v::kCount || !v::whole(w.trust,1000)) return false;
+            if (!v::whole(w.foodPermille) || !v::whole(w.foundedMs,v::kMs) || !v::whole(w.movedMs,v::kMs)) return false;
+            for (const auto& s:w.built)
+                if (!v::known(s.kind,int(Build::palisade)+1) || !v::place(s.xMm,s.zMm) || !v::whole(s.yawMilliRad) || !v::whole(s.widthMm,v::kFarMm) ||
+                    !v::whole(s.heightMm,v::kFarMm) || !v::whole(s.builtMs,v::kMs)) return false;
+        }
+        for (const auto& e:events_)
+            if (!v::known(e.kind,int(EventKind::abandoned)+1) || !v::index(e.village,villages_.size()) || !v::place(e.xMm,e.zMm) || !v::whole(e.value)) return false;
+        return true;
     }
 
 private:

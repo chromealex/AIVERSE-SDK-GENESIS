@@ -5,13 +5,15 @@
 #include "../planet/Graded.h"
 #include "../planet/Heights.h"
 #include "../planet/Iceberg.h"
-#include "../planet/Isles.h"
+#include "../planet/IsleLand.h"
 #include "../planet/Imagine.h"
 #include "../planet/MoonHeights.h"
 #include "../planet/Tracks.h"
 #include "../planet/VentPlaces.h"
 #include "Keel.h"
+#include "Grown.h"
 #include "Made.h"
+#include "SeaMade.h"
 #include "Meadow.h"
 #include "MossBed.h"
 #include "../planet/Felled.h"
@@ -23,6 +25,7 @@
 #include "../planet/Scars.h"
 #include "../planet/Seabed.h"
 #include "../planet/Scree.h"
+#include "Lying.h"
 #include "../planet/Tiles.h"
 #include "../planet/Verdure.h"
 #include "../planet/Vistas.h"
@@ -70,9 +73,9 @@ constexpr Grow kGrow[]{
     {"floes",world::Keels::grow},
     {"bergs",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { planet::growBerg(t,out); }},
     {"pack",world::Rafts::grow},
-    {"stones",planet::Scree::grow},
+    {"stones",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t.level==world::Lying::level(s.radius())) world::Lying::survey(s,t,out); else planet::Scree::grow(s,t,out); }},
     {"undersea",world::growBed},
-    {"isles",[](const planet::Surface&, const planet::Tile& t, std::vector<std::uint8_t>& out) { planet::growIsle(t,out); }},
+    {"isles",[](const planet::Surface& s, const planet::Tile& t, std::vector<std::uint8_t>& out) { if (t.level>3) planet::growIsleGround(s,t,out); else planet::growIsle(t,out); }},
 };
 std::vector<std::uint8_t> grown;
 /// A square of 6 degrees of tools/cities/world.py, 1440 x 1440, the root of the built share. Most of it is empty land: only the blocks of
@@ -170,6 +173,26 @@ EMSCRIPTEN_KEEPALIVE made::Whole* world_creature(const char* json, int length, i
 EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_creature_part(const made::Whole* o, int which) { return which==0 ? reinterpret_cast<const std::uint8_t*>(o->glb.data()) : which==1 ? o->skin.colour.data() : which==2 ? o->skin.normal.data() : o->skin.orm.data(); }
 EMSCRIPTEN_KEEPALIVE int world_creature_size(const made::Whole* o, int which) { return int(which==0 ? o->glb.size() : o->skin.colour.size()); }
 EMSCRIPTEN_KEEPALIVE void world_creature_drop(made::Whole* o) { delete o; }
+/// Plant `number` of the list of a planet (planet/Herbs.h) whole, for the forest: `size` pixels to a side of its leaves, so many individuals. 0: there is none.
+EMSCRIPTEN_KEEPALIVE world::Grown* world_plant(const char* json, int length, int number, int size, int variants) {
+    const auto all=planet::herbs(planet::Json({json,std::size_t(length)})); return number>=0 && number<int(all.size()) ? world::grown(all[std::size_t(number)].genome,world::sideOf(all[std::size_t(number)].tallM,size),variants).release() : nullptr;
+}
+/// Its parts, world::Grown::kParts of them: the model, then the pictures of leaves and rind, side x side x 4 bytes.
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_plant_part(const world::Grown* o, int which) { return o->part(which); }
+EMSCRIPTEN_KEEPALIVE int world_plant_size(const world::Grown* o, int which) { return o->size(which); }
+EMSCRIPTEN_KEEPALIVE int world_plant_side(const world::Grown* o, int which) { return o->side(which); }
+EMSCRIPTEN_KEEPALIVE void world_plant_drop(world::Grown* o) { delete o; }
+/// Who lives in its water (SeaMade.h): lines of life::Computed, good until the next call; empty: nobody.
+EMSCRIPTEN_KEEPALIVE const char* world_waters(const char* json, int length, const char* id) {
+    static std::string text; text.clear(); made::B::Input in; if (made::read(planet::Json({json,std::size_t(length)}),in)) text=made::waters(id,in); return text.c_str();
+}
+/// One of them whole. `which` of the parts: 0 the shape, 1 the colours, 2 the small relief, both width x height x 4 bytes. 0: there is none.
+EMSCRIPTEN_KEEPALIVE made::S::Model* world_dweller(const char* json, int length, int kind, int lean) {
+    made::B::Input in; auto o=std::make_unique<made::S::Model>(); return made::read(planet::Json({json,std::size_t(length)}),in) && made::dweller(in,kind,lean,*o) ? o.release() : nullptr;
+}
+EMSCRIPTEN_KEEPALIVE const std::uint8_t* world_dweller_part(const made::S::Model* o, int which) { return (which==0 ? o->bin : which==1 ? o->colour : o->relief).data(); }
+EMSCRIPTEN_KEEPALIVE int world_dweller_size(const made::S::Model* o, int which) { return which==3 ? o->width : which==4 ? o->height : int((which==0 ? o->bin : which==1 ? o->colour : o->relief).size()); }
+EMSCRIPTEN_KEEPALIVE void world_dweller_drop(made::S::Model* o) { delete o; }
 /// Its maps are not needed any more; the number stays taken.
 EMSCRIPTEN_KEEPALIVE void world_close(int body) { bodies[std::size_t(body)].reset(); if (std::size_t(body)<heightsOf.size()) heightsOf[std::size_t(body)].reset(); if (std::size_t(body)<lolaOf.size()) lolaOf[std::size_t(body)].reset(); }
 /// A small body: its entry of bodies.json, shape.bin in the place of the relief and one picture, the color.
@@ -285,6 +308,20 @@ EMSCRIPTEN_KEEPALIVE const char* world_vistas(int body, int count) {
     }
     words+="]"; return words.c_str();
 }
+/// The nearest shallow water with light down to the bed, for a look at who lives in it: "latitude longitude depth"; empty where there is none.
+EMSCRIPTEN_KEEPALIVE const char* world_shoal(int body, double lat, double lon) {
+    words.clear(); const auto& s=*bodies[std::size_t(body)]; const double R=s.radius(), sea=s.sea(); if (!(sea>-1e5)) return words.c_str();
+    const planet::Vec from=planet::direction(lat,lon), e=planet::normalize(planet::cross(std::fabs(from.y)>.99 ? planet::Vec{1,0,0} : planet::Vec{0,1,0},from)), n=planet::cross(from,e);
+    const auto deep=[&](planet::Vec d, double step) { return sea-s.height(d,step); };
+    for (double far=1500;far<R*3.1;far*=1.055) for (int k=0;k<20;++k) {
+        const double a=(k+std::fmod(far,1.))*planet::kPi/10, b=far/R; const planet::Vec side=e*std::cos(a)+n*std::sin(a), d=planet::normalize(from*std::cos(b)+side*std::sin(b));
+        if (std::fabs(planet::latitude(d))>58 || s.warmth(d)<3) continue; const double z=deep(d,200); if (z<8 || z>45) continue;
+        // The finer ground may say otherwise; and there must be room around.
+        const double z1=deep(d,2); if (z1<12 || z1>24) continue; bool open=true; for (int i=0;i<6 && open;++i) { const double q=i*planet::kPi/3, w=deep(planet::normalize(d+(e*std::cos(q)+n*std::sin(q))*(120/R)),20); open=w>7 && w<90; } if (!open) continue;
+        char t[96]; std::snprintf(t,sizeof t,"%.6f %.6f %.1f",planet::latitude(d),planet::longitude(d),z1); words=t; return words.c_str();
+    }
+    return words.c_str();
+}
 /// The years since people landed on a body with a camp (planet/Verdure.h): what is filled from now on is as green as that.
 EMSCRIPTEN_KEEPALIVE void world_verdure(int body, double years) { if (const auto* v=planet::verdureOf(bodies[std::size_t(body)].get())) v->years(years); }
 EMSCRIPTEN_KEEPALIVE int world_sheet_size() { return int(sizeof(world::Sheet)); }
@@ -292,6 +329,7 @@ EMSCRIPTEN_KEEPALIVE const world::Sheet* world_sheet(int body, int face, int lev
     const auto& s=*bodies[std::size_t(body)];
     const planet::Tile t{face,level,x,y};
     const double R=s.radius(), sea=s.sea(); const bool folded=s.folded();
+    std::fill(cover,cover+W*W,planet::Cover{});      // a surface sets only what it knows of: what the planet before had left stood on this one, as the colour of its stones
     if (folded) { s.lay(t,N,points,ups,cover); for (int k=0;k<W*W;++k) heights[k]=planet::length(points[k])-R; } else s.fill(t,N,heights,cover);
     // A lake is drawn by the ground itself: its mesh lies at the water, its texels say so by ice and grass both full, which no other ground has, and by rock where it seldom freezes (Ground.h).
     static bool lake[W*W], open[W*W]; const planet::Heights* lakes=std::isfinite(sea) && std::size_t(body)<heightsOf.size() ? heightsOf[std::size_t(body)].get() : nullptr;
