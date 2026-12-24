@@ -66,12 +66,12 @@ private:
 
     static constexpr int kNodes=16;
     static Vec node(int i) {
-        static constexpr std::array<Vec,kNodes> n{Vec{-1500,700,-260},{-1050,420,-200},{-620,120,-80},{-420,70,120},{-250,90,210},{-90,60,60},{-4,18,2},{0,-150,0},{0,-330,0},{-60,-470,10},{-230,-640,20},{-265,-1000,10},{-170,-1128,40},{-87,-1159,80},{-90,-1187,83},{-68,-1206,103}};
+        static constexpr std::array<Vec,kNodes> n{Vec{-1500,700,-260},{-1050,420,-200},{-620,205,-80},{-420,70,120},{-250,90,210},{-90,60,60},{-4,18,2},{0,-150,0},{0,-330,0},{-60,-470,10},{-230,-640,20},{-265,-1000,10},{-170,-1128,40},{-87,-1159,80},{-90,-1187,83},{-68,-1206,103}};
         return n[std::size_t(std::clamp(i,0,kNodes-1))];
     }
     static Vec corner(double s) { for (int i=0;i+1<kNodes;++i) { const Vec a=node(i), d=node(i+1)-a; const double l=planet::length(d); if (s<=l || i+2==kNodes) return a+d*std::clamp(s/l,0.,1.); s-=l; } return {}; }
     static double nearest(Vec p) { double best=0, far=1e18, l=0; for (int i=0;i+1<kNodes;++i) { const Vec a=node(i), d=node(i+1)-a; const double n=planet::length(d), t=std::clamp(planet::dot(p-a,d)/(n*n),0.,1.), q=planet::length(p-a-d*t); if (q<far) { far=q; best=l+t*n; } l+=n; } return best; }
-    std::pair<double,double> gazeAt(Stop s, Vec e) const { static constexpr Vec at[]={{0,40,0},{500,110,-60},{300,420,900},{-14,-330,8},{400,-690,-70},{420,-1010,-260},{-20,-1212,150}}; const Vec d=at[s]-e; return {std::atan2(d.z,d.x),std::atan2(d.y,std::hypot(d.x,d.z))}; }
+    std::pair<double,double> gazeAt(Stop s, Vec e) const { static constexpr Vec at[]={{0,40,0},{420,-20,-40},{300,420,900},{-14,-330,8},{400,-690,-70},{420,-1010,-260},{-20,-1212,150}}; const Vec d=at[s]-e; return {std::atan2(d.z,d.x),std::atan2(d.y,std::hypot(d.x,d.z))}; }
     std::pair<double,double> gaze(double s) const { const Vec d=track(s+60)-track(s); return {std::atan2(d.z,d.x),std::atan2(d.y,std::hypot(d.x,d.z))}; }
     static double ease(double t) { t=std::clamp(t,0.,1.); return t*t*(3-2*t); }
     static double turnTo(double from, double to) { return std::remainder(to-from,2*planet::kPi); }
