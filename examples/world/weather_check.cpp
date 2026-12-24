@@ -1,6 +1,7 @@
 // Stills of the weather (Rain.h) under the clouds of a planet, over a bare plain, on a headless GLES 3 context.
 //   genesis_weather_check MAPS OUT.jpg LAT LON WISH PITCH HEADING SUN_ELEVATION [WIDTH HEIGHT [HIGH_M [GROUND_C]]]
 // MAPS: a folder written by genesis_globe with clouds. WISH: planet::Wish, 0 for what the clouds give. HEADING: 0 looks away from the star at 180. HIGH_M: of the eye.
+// SHOWER="ammonia 3000 9000 0 2 1500 0": what falls from a layer of its own (planet/Showers.h): lower side, top, end, mm, sight in m, frozen.
 // The maps of Venus: its acid rain, HIGH_M 40000 is under its clouds, 49000 in them.
 // Prints how much of the planet has rain at this moment, for the rule of WeatherRules::pour. STRIKE=METRES in the environment: a lightning so far ahead. LEAN=1: as on a phone.
 #include "Rain.h"
@@ -103,7 +104,9 @@ int main(int argc, char** argv) {
     dev->endFrame(); dev->beginFrame(f.width,f.height);
     // As in World.cpp: the numbers of the weather go into the air of the body, and the layer draws the rest.
     gw::Air scene; scene.airy=true; scene.sheets=&air; gw::Rain rain(gw::Rain::Hooks{[&](gfx::Device& g, const gw::Frame&) { scene.bind(g,0); },[](int, Vec) { return std::getenv("SEA") ? 0. : .5; },&clouds},std::getenv("LEAN") ? gw::RainQuality::phone() : gw::RainQuality{});
-    const bool venus=text.find("\"name\":\"Venus\"")!=std::string::npos; const auto clime=venus ? genesis::planet::Clime::of("venus",number("pressurePa",9.2e6),8.87,0,404,465,464) : genesis::planet::Clime::of("earth",101325,9.80665,990,-19,36,15); gw::Rain::Place at; at.body=0; at.dir=up; at.high=at.ground=alt; at.groundC=groundC; at.radius=sky.radius;
+    const bool venus=text.find("\"name\":\"Venus\"")!=std::string::npos; genesis::planet::Showers own; char of[24]=""; int icy=0; float tint[3]{.9f,.92f,.95f};
+    if (const char* q=std::getenv("SHOWER"); q && std::sscanf(q,"%23s %lf %lf %lf %lf %lf %d",of,&own.baseM,&own.topM,&own.endM,&own.dropMm,&own.seeM,&icy)>=6) { own.of=genesis::planet::Showers::named(of); own.frozen=icy!=0; std::copy(tint,tint+3,own.color); }
+    const auto clime=own.any() ? genesis::planet::Clime::of("made",number("pressurePa",101325),number("gravityG",1)*9.80665,0,-90,-40,-60,&own) : venus ? genesis::planet::Clime::of("venus",number("pressurePa",9.2e6),8.87,0,404,465,464) : genesis::planet::Clime::of("earth",101325,9.80665,990,-19,36,15); gw::Rain::Place at; at.body=0; at.dir=up; at.high=at.ground=alt; at.groundC=groundC; at.radius=sky.radius;
     rain.step(at,clime,0); rain.wish=wish; for (int i=0;i<40*30;++i) { rain.above(amount,top,share>0 ? 1 : 0); rain.step(at,clime,1/30.); }
     if (const char* q=std::getenv("STRIKE")) rain.strike(std::atof(q),.12,std::getenv("ALONG")!=nullptr);
     if (const char* q=std::getenv("TWISTER")) rain.grow(std::atof(q));

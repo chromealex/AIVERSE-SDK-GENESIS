@@ -206,7 +206,7 @@ private:
     // ---- under a layer of its own (planet/Showers.h): its lower side, and the falls that hang from it and end in the air. Where they hang and how they look is drawn.
     void veils(gfx::Device& dev, const Frame& f, const Lens& lens) {
         const auto& s=clime.showers; const double up=s.baseM-place_.high; // From far below they are lost in the air: there it is not even built.
-        const double seen=s.virga() ? planet::WeatherRules::ramp(.55*s.endM,.85*s.endM,place_.high) : 1; if (!veiled_ || up<-600 || seen<=0) return;
+        const double seen=s.virga() ? 1-planet::WeatherRules::ramp(6e3,1.3e4,s.endM-place_.high) : 1; if (!veiled_ || up<-600 || seen<=0) return;
         if (!veil_.valid() && !std::exchange(veilTried_,true) && !veil_.init(dev,"veils of rain",{std::string(kPlaceGlsl)+airGlsl(0)+kVeilBlock+kLensGlsl+"#define STEPS "+std::to_string(quality_.veils)+"\n"+kVeils,4,3,{gfx::PixelFormat::RGBA8},gfx::BlendMode::Premultiplied,true})) error_=veil_.error();
         if (!veil_.valid()) return;
         struct { float lens[4]; float4 x,y,z; float clip[4]; float4 more, east, north, foot; } u{}; std::copy(lens.wide,lens.wide+4,u.lens); std::copy(lens.clip,lens.clip+4,u.clip);
@@ -345,7 +345,7 @@ void main(){ vec3 d=lensRay(vUv), up=normalize(aEye.xyz); float along=lensAlong(
   vec2 way=vec2(dot(d,uEast.xyz),dot(d,uNorth.xyz)), here=vec2(uEast.w,uNorth.w); float T=1., tm=0., wm=0., glow=0.;
   // Where the ray goes into the layer: rise*t+bend*t*t = up to it.
   float top=uMore.x<=0.?1.:2.*uMore.x/(rise+sqrt(max(rise*rise+4.*bend*uMore.x,1e-12))+1e-9), far=min(min(end,top),9e4);
-  for(int i=0;i<STEPS;i++){ float t0=600.*exp(5.*float(i)/float(STEPS)), t1=600.*exp(5.*float(i+1)/float(STEPS)), t=sqrt(t0*t1); if(t>far) break; t1=min(t1,far);
+  for(int i=0;i<STEPS;i++){ float t0=600.*exp(5.*float(i)/float(STEPS)), t1=600.*exp(5.*float(i+1)/float(STEPS)), t; if(t0>far) break; t1=min(t1,far); t=sqrt(t0*t1);
     float under=(uMore.x-t*(rise+bend*t))/uMore.y; if(under<=0.||under>=1.) continue; vec2 p=here+way*t; p.x+=under*under*uMore.y*.35+uFoot.x;      // the lower, the slower and the further behind
     float a=vN(p/7000.)*.65+vN(p/2300.+7.)*.35, fine=vN(vec2(p.x+p.y,p.x-p.y)/620.)*.6+vN(p/230.)*.4, fall=smoothstep(.44,.66,a)*smoothstep(.12,.85,fine)*1.6, reach=uFoot.y>.5?1.-smoothstep(.25+.6*a,.45+.6*a,under):1.;
     float k=1.-exp(-fall*reach*uMore.z*.13*(t1-t0)*smoothstep(0.,.10,under)*smoothstep(1.,.8,t/top)); tm+=T*k*t; wm+=T*k; glow+=T*k*mix(.20,.52,under); T*=1.-k; if(T<.01) break; }

@@ -142,7 +142,7 @@ struct WeatherRules {
 
 /// What falls from a layer of its own past an eye at this height; over the one who stands under it the sky is closed. Titan waits for years between its rains, so there only a chosen one falls.
 inline void shower(const Clime& c, Wish wish, double high, Weather& w) {
-    const auto& s=c.showers; if (!s.any() || (s.of==Showers::Methane && !s.virga() && wish!=Wish::Fall)) return; const double k=wish==Wish::Clear ? 0 : s.falls(high);
+    const auto& s=c.showers; if (!s.any() || w.dust>0 || (s.of==Showers::Methane && !s.virga() && wish!=Wish::Fall)) return; const double k=wish==Wish::Clear ? 0 : s.falls(high);
     w.fall=k*(s.virga() ? .5 : .6); w.snow=s.frozen ? 1 : 0; w.cover=high<s.topM ? 1 : 0; w.fog=w.dust=w.storm=0; w.mmh=s.virga() ? 0 : WeatherRules::rate(c,w.fall); w.speed=WeatherRules::fallSpeed(c,w.snow)*(s.dropMm<Clime::kFine ? s.dropMm*s.dropMm/(Clime::kFine*Clime::kFine) : 1); w.sizeMm=s.dropMm;
 }
 
