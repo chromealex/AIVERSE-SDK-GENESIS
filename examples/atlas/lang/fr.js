@@ -4652,7 +4652,7 @@ GENESIS_LANG({
 "Около 700 млн лет назад ледники дошли почти до экватора.":"Il y a environ 700 millions d'années, les glaciers atteignaient presque l'équateur.",
 "Жизнь выходит на сушу":"La vie gagne la terre ferme",
 "Материки стоят там, где их помещают расчёты по горным породам. Сначала суша голая, потом зеленеет.":"Les continents sont là où les placent les calculs fondés sur les roches. D'abord la terre est nue, puis elle verdit.",
-"Время динозавров":"Le temps des dinosaures",
+"Рядом с трицератопсами": "Près des tricératops", "67 млн лет назад, запад Северной Америки. До падения астероида ещё около миллиона лет. Окраска и поведение животных условны.": "Il y a 67 millions d’années, dans l’ouest de l’Amérique du Nord. L’astéroïde ne tombera que dans environ un million d’années. Les couleurs et le comportement des animaux sont supposés.", "Время динозавров":"Le temps des dinosaures",
 "Почти вся суша собралась в один материк, Пангею. Потом она раскололась, и открылся Атлантический океан.":"Presque toutes les terres se sont réunies en un seul continent, la Pangée. Puis elle s'est brisée, et l'océan Atlantique s'est ouvert.",
 "Падение астероида":"La chute de l'astéroïde",
 "Земля сегодня":"La Terre aujourd'hui",

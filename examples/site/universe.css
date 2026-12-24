@@ -3,6 +3,7 @@
 #top.cosmos{height:100svh;min-height:0;overflow:hidden}#top.cosmos::before{display:none}#top.cosmos .sky{position:absolute;inset:0;height:100%}
 .universe{position:absolute;inset:0;z-index:30;color:#f6f8fc;overflow:hidden;font-size:15px;line-height:1.4}.universe sup{font-size:.62em;line-height:0;vertical-align:.55em;margin-left:.06em}.universe[hidden],.universe [hidden]{display:none!important}
 .universe button{font:inherit;color:inherit;border:0;cursor:pointer}.universe button:disabled{opacity:.35;cursor:default}.universe :focus-visible{outline:2px solid #fff;outline-offset:2px}
+.universe .mist{position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,#eef3f8,#c9d4e0);opacity:0;pointer-events:none}
 .universe .air{position:absolute;inset:0;touch-action:manipulation}
 .universe .veil{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .45s}.universe.dark .veil{opacity:1;pointer-events:auto;transition-duration:.4s}
 .universe::before{content:"";position:absolute;inset:0 0 auto;height:min(46%,360px);background:linear-gradient(#0009,transparent);pointer-events:none;z-index:1}.universe .story,.universe .hear,.universe .shut,.universe .deck{z-index:2}.universe .veil{z-index:3}

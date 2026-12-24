@@ -53,11 +53,12 @@ const CHAPTERS = [
   [C.BIRTH + 3.8e9, 'drawn', () => [T('Земля во льду'), T('Около 700 млн лет назад ледники дошли почти до экватора.')]],
   [C.BIRTH + 4.05e9, 'model', () => [T('Жизнь выходит на сушу'), T('Материки стоят там, где их помещают расчёты по горным породам. Сначала суша голая, потом зеленеет.')]],
   [C.BIRTH + 4.29e9, 'model', () => [T('Время динозавров'), T('Почти вся суша собралась в один материк, Пангею. Потом она раскололась, и открылся Атлантический океан.')]],
+  [C.at(C.DIVE + 6), 'drawn', () => [T('Рядом с трицератопсами'), T('67 млн лет назад, запад Северной Америки. До падения астероида ещё около миллиона лет. Окраска и поведение животных условны.')]],
   [C.at(C.SUN + C.STRIKE - 17), 'drawn', () => [T('Летит астероид'), T('66 млн лет назад к Земле летит каменная глыба шириной около 10 км. Её скорость примерно 20 км в секунду.')]],
   [C.at(C.SUN + C.STRIKE - .3), 'drawn', () => [T('Падение астероида'), T('Он упал в мелкое море у нынешней Мексики и пробил кратер шириной около 180 км. Обломки падали обратно по всей Земле и раскаляли небо.')]],
   [C.at(C.SUN + C.STRIKE + 7), 'drawn', () => [T('Небо потемнело'), T('Пыль и сажа на годы закрыли Солнце, стало холодно. Вымерли все динозавры, кроме птиц.')]],
   [C.BIRTH + 4.548e9, 'measured', () => [T('Земля сегодня'), T('От начала прошло 13,8 млрд лет. Материки и облака сняты со спутников.')]],
-  [C.at(C.SUN + 211), 'measured', () => [T('Наш дом'), T('Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.')]],
+  [C.at(C.SUN + C.put(211)), 'measured', () => [T('Наш дом'), T('Здесь живут больше 2 млн известных нам видов, около 400 тыс. из них растения. Всего этого могло бы не быть, если бы обстоятельства не сложились именно так.')]],
   [C.at(C.LEAVE), 'drawn', () => [T('Дальше с GENESIS'), T('Увидьте, какой могла бы быть жизнь на других планетах, и долетите до других галактик. Соберите свою звёздную систему и найдите в ней место для жизни.')]] ].map(([y, from, words]) => ({ s: y ? C.second(y) : 0, y, from, words }));
 const chapter = s => { let r = CHAPTERS[0]; for (const c of CHAPTERS) if (c.s <= s + 1e-6) r = c; return r; };
 
@@ -85,7 +86,7 @@ el.innerHTML = `<div class="air"></div><div class="sunmark" hidden><i></i><span>
 <button type="button" class="on"></button></div>
 <div class="line"><button type="button" class="step" data-step="-1">${icon('<path d="M14.500 6 8.500 12l6 6"/>')}</button><div class="rail"><i class="track"></i><div class="ticks"></div><i class="knob"></i><input type="range" min="0" max="${Math.round(C.END * 100)}" step="1" data-edge="0"></div><button type="button" class="step" data-step="1">${icon('<path d="m9.500 6 6 6-6 6"/>')}</button></div></div>
 <div class="finale"><img class="ours" src="genesis.svg" alt="GENESIS" width="690" height="162"><img class="engine" src="aiverse.svg" alt="AIVERSE" width="734" height="108"><div class="ways"><button type="button" class="worlds"></button><button type="button" class="mine"></button></div></div>
-<div class="veil"></div>`;
+<div class="veil"></div>`; { const m = document.createElement('div'); m.className = 'mist'; el.prepend(m); }
 const $ = q => el.querySelector(q), input = $('input'); box.append(el);
 $('.ticks').innerHTML = CHAPTERS.slice(1).map(c => `<i style="left:${c.s / C.END * 100}%"></i>`).join('');
 
@@ -113,11 +114,37 @@ const step = way => way < 0 ? [...CHAPTERS].reverse().find(c => c.s < s - 1.2) :
 function tick(now) {
   raf = requestAnimationFrame(tick); const dt = Math.min(.1, Math.max(0, now - then) / 1000), was = s; then = now;
   if (playing) { s = Math.min(C.END, s + dt); if (s >= C.END) play(false); }
-  spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); view.moment(C.moment(s), spin); sound.at(s, playing); voice.at(s, playing);
+  spin += ((playing ? .022 : .008) * (calm ? 0 : 1) - spin) * Math.min(1, dt * 2); const landed = descend(); view.moment(C.moment(s, !!visit && !!visit.goes), spin); sound.at(s, playing); voice.at(s, playing);
   const x = s / C.END * 100; if (Math.abs(x - tick.x) > .005) { tick.x = x; $('.knob').style.left = $('.track').style.width = x + '%'; if (+input.value !== Math.round(s * 100)) input.value = Math.round(s * 100); }
-  const q = view.cosmoState.sun, mark = $('.sunmark'), lit = q.strength > .05; if (mark.hidden === lit) mark.hidden = !lit; if (lit) { mark.style.transform = `translate(${(q.x * el.clientWidth).toFixed(1)}px,${(q.y * el.clientHeight).toFixed(1)}px)`; mark.style.opacity = Math.min(1, q.strength).toFixed(2); }
+  const q = view.cosmoState.sun, mark = $('.sunmark'), lit = !landed && q.strength > .05; if (mark.hidden === lit) mark.hidden = !lit; if (lit) { mark.style.transform = `translate(${(q.x * el.clientWidth).toFixed(1)}px,${(q.y * el.clientHeight).toFixed(1)}px)`; mark.style.opacity = Math.min(1, q.strength).toFixed(2); }
   const last = clamp((s - C.LOGO + 1.6) / 1.6, 0, 1), f = $('.finale'); if (f.hidden === last > 0) f.hidden = !(last > 0); if (last > 0) { f.style.opacity = last * last * (3 - 2 * last); f.style.setProperty('--come', clamp((s - C.LOGO + .3) / 1.3, 0, 1)); f.classList.toggle('open', last > .5); } const told_ = String(1 - last); if ($('.story').style.opacity !== told_) $('.story').style.opacity = told_;
   if (now - wrote > 120) { wrote = now; words(); }
+}
+// ---- down to the dinosaurs ---------------------------------------------------------------------------------------------
+// For the seconds C.ground() tells of, the common scene is seen: the Earth 67 million years ago at Hell Creek, the same place the button of the triceratops leads to (ancient/). It is made
+// ready behind the film (view.aside) from AHEAD seconds before. A scene that is not ready in time, or a phone, keeps the film over the Earth from outside: nothing waits.
+const AHEAD = 42; let visit = null;
+async function prepare() {
+  const mine = visit = { ready: false, spot: null, was: null }, x = window.GENESIS_EXPLORE, e = window.GenesisEpochs, gone = () => visit !== mine; if (!e || !window.GenesisEra || x.at !== 'earth') return;
+  const { body, lat, lon, distance, tilt, heading } = view.state(); mine.was = { body, lat, lon, distance, tilt, heading }; view.aside(1); e.set(window.GenesisEra.NOW - .067);
+  while (view.aged !== 'earth' || !view.living) { await wait(100); if (gone()) return; }
+  const q = await view.find('triceratops'); if (gone() || !q) return; mine.spot = q; view.go({ ...pose(mine, .5), fly: false }); view.sunOver(12, q.lon + 30, true);
+  for (let still = 0; still < 6;) { await wait(150); if (gone()) return; still = view.state().share >= .97 ? still + 1 : 0; }
+  const again = await view.find('triceratops').catch(() => null); if (gone()) return; if (again) mine.spot = again; mine.ready = true;      // the herd has walked on meanwhile
+}
+/// Down through the clouds, round the herd, up again. g: 0..1, C.ground().
+function pose(v, g) {
+  const down = 1 - (1 - clamp(g / .42, 0, 1)) ** 3, up = clamp((g - .80) / .20, 0, 1) ** 2, far = Math.exp(Math.log(1600) * (1 - down) + Math.log(27 - 5 * g) * down) * Math.exp(up * Math.log(70));
+  return { body: v.spot.body, lat: v.spot.lat, lon: v.spot.lon, distance: far, tilt: 48 + 34 * down - 40 * up, heading: 285 + 30 * g };
+}
+function part() { if (!visit) return; const v = visit; visit = null; if (!v.was) return; view.sunOver(null); const e = window.GenesisEpochs; if (e && e.t != null) e.set(null); view.go({ ...v.was, fly: false });
+  view.aside(1); setTimeout(() => { if (!visit) view.aside(0); }, 4000); }      // some pictures more, so that the ground of that age is given back
+function descend() {
+  const near = s > C.DIVE - AHEAD && s < C.DIVE + C.LONG, g = C.ground(s), m = visit && visit.goes ? C.mist(s) : 0; if (near && !visit && !view.lean && !calm) prepare().catch(e => console.warn(e)); else if (!near && visit) part();
+  // Whether it goes all the way down is settled before the clouds, once.
+  if (visit && (s < C.DIVE + .1 || visit.ready && s < C.DIVE + C.CLOUD[0] && !playing || g >= 0 && !playing && visit.ready)) visit.goes = visit.ready;
+  const seen = !!visit && !!visit.goes && g >= 0; if (visit) { if (seen) view.ride(pose(visit, g)); if (visit.seen !== seen) { visit.seen = seen; view.aside(seen ? 2 : 1); el.classList.toggle('ground', seen); } }
+  const w = $('.mist'), o = String(+m.toFixed(3)); if (w.style.opacity !== o) w.style.opacity = o; return seen;
 }
 function play(on) { if (on && s >= C.END - .01) s = 0; playing = on; wrote = 0; }
 function seek(to) { s = clamp(to, 0, C.END); wrote = 0; }
@@ -141,17 +168,17 @@ async function scene() { for (let i = 0; i < 600; i++) { const x = window.GENESI
 async function open(at = 0, curtain = null) {
   const me = ++opening; if (!el.hidden && view) { if (curtain) curtain.drop(); seek(at); return true; } back = document.activeElement; const e = window.GenesisEpochs; if (e && e.t != null) e.set(null);
   el.hidden = false; el.classList.add('dark'); box.classList.add('cosmos'); dispatchEvent(new Event('genesis:universe')); sound.open(curtain && curtain.sound); voice.open(CHAPTERS.map(c => c.s));
-  try { view = await scene(); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) view.cosmos(false); return false; } } catch (x) { if (me === opening) leave(); throw x; }
+  try { view = await scene(); if (me !== opening) return false; await view.cosmos(true); if (me !== opening) { if (el.hidden) (part(), view.cosmos(false)); return false; } } catch (x) { if (me === opening) leave(); throw x; }
   view.roam(); s = 0; tick.x = -1; seek(at); view.moment(C.moment(s), 0);
   if (curtain && curtain.said) { while (!curtain.read) { await wait(60); if (me !== opening) return false; } curtain.hush(); await wait(calm ? 0 : 900); if (me !== opening) return false; }
   then = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); play(at < C.END - 1 && (!calm || !!curtain)); words(true); el.classList.remove('dark'); if (curtain) curtain.lift(calm ? 0 : 500); $('.run').focus({ preventScroll: true }); return true;
 }
-function leave() { opening++; voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
-async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) view.cosmos(false); await wait(120); if (me === opening) leave(); }
+function leave() { opening++; visit = null; voice.close(); sound.close(); cancelAnimationFrame(raf); raf = 0; playing = false; el.hidden = true; el.classList.remove('dark'); box.classList.remove('cosmos'); if (back && back.isConnected) back.focus({ preventScroll: true }); back = null; dispatchEvent(new Event('genesis:universe')); }
+async function close() { if (el.hidden) return; const me = opening; await veil(true); if (me !== opening) return; if (view) (part(), view.cosmos(false)); await wait(120); if (me === opening) leave(); }
 // To the Earth of the common scene: the last picture of the film stays over it until the scene stands, and fades.
 async function onward() {
   if (el.hidden || el.classList.contains('dark')) return; const me = opening, x = window.GENESIS_EXPLORE; play(false); cancelAnimationFrame(raf); const still = await photo(); if (me !== opening) return; if (still) box.append(still); else await veil(true);
-  view.cosmos(false); leave(); try { if (x.at !== 'earth') await Promise.race([x.go('earth'), wait(9000)]); const d = new Date(), noon = (12 - d.getUTCHours() - d.getUTCMinutes() / 60) * 15, off = ((38 - noon) % 360 + 540) % 360 - 180;      // over the place of the film, or as near to it as there is daylight
+  (part(), view.cosmos(false)); leave(); try { if (x.at !== 'earth') await Promise.race([x.go('earth'), wait(9000)]); const d = new Date(), noon = (12 - d.getUTCHours() - d.getUTCMinutes() / 60) * 15, off = ((38 - noon) % 360 + 540) % 360 - 180;      // over the place of the film, or as near to it as there is daylight
     view.go({ body: 'earth', lat: 18, lon: noon + clamp(off, -50, 50), distance: 2.74e7, tilt: 0, heading: 0, fly: false }); } catch (e) { console.warn(e); }
   if (still) { await wait(700); still.style.opacity = 0; await wait(1300); still.remove(); }
 }
@@ -159,5 +186,5 @@ async function onward() {
 const photo = () => new Promise(ok => { const c = document.querySelector('#top .sky canvas'), g = document.createElement('canvas'); let left = 6; if (!c) return ok(null); g.className = 'universe-still'; g.width = c.width; g.height = c.height; const p = g.getContext('2d', { willReadFrequently: true });
   const take = () => { p.drawImage(c, 0, 0); const d = p.getImageData(g.width >> 1, g.height >> 1, 8, 8).data; if (d.some((v, i) => i % 4 < 3 && v > 8)) return ok(g); if (--left) requestAnimationFrame(take); else ok(null); }; requestAnimationFrame(take); });
 T.onchange(() => { if (!el.hidden && view) words(true); }, 2);
-window.GenesisUniverse = { open, close, quit() { if (el.hidden) return; if (view) view.cosmos(false); leave(); }, seek(q) { play(false); seek(q); }, onward, get s() { return s; }, get on() { return !el.hidden; }, get playing() { return playing; }, chapters: CHAPTERS };
+window.GenesisUniverse = { open, close, quit() { if (el.hidden) return; if (view) (part(), view.cosmos(false)); leave(); }, seek(q) { play(false); seek(q); }, onward, get s() { return s; }, get on() { return !el.hidden; }, get playing() { return playing; }, get visit() { return visit; }, chapters: CHAPTERS };
 })();
