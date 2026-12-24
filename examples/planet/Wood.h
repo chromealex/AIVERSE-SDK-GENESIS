@@ -4,6 +4,7 @@
 // A tree has a place and a number `a` (0..1) that belong to the planet for ever; it stands where a < keep, the density of the
 // wood there: Cover::trees, worked out by Ground.h (groves, hollows, rivers, cliffs, shores, the cold). A change of climate
 // or season changes the density, never the places, and every distance shows the same trees.
+#include "Spot.h"
 #include "Tile.h"
 #include <algorithm>
 #include <cstring>
@@ -27,6 +28,7 @@ struct Wood {
     double heightM=20, crownM=10;       // a grown tree; crown is a diameter and the mean distance between trunks
     std::vector<WoodKind> kinds{{}};    // the first is the planet's main tree
     int seed=0;
+    double glade=0;                     // metres: every place where a herd or a grove may stand (Spot.h) is left open that far
 
     /// agoMa: the Earth so many million years ago, see bygone(). The Earth has trees of its own by climate; elsewhere the planet's one plan stands among its neighbours of near kinds.
     static Wood of(double heightM, double crownM, std::string_view habit, std::string_view leaf, bool earth=false, double agoMa=0) {
@@ -149,7 +151,8 @@ inline Grove plant(const Surface& ground, const Tile& tile, const Wood& w, bool 
         for (auto j=std::int64_t(std::floor(tile.y*lo));double(j)<(tile.y+1)*lo;++j) for (auto i=std::int64_t(std::floor(tile.x*lo));double(i)<(tile.x+1)*lo;++i) {
             const Place p=place(i,j);
             if (p.u<0 || p.u>=1 || p.v<0 || p.v>=1 || (!close && !woodStays(p.a))) continue;
-            const double keep=at(p.u,p.v,[&](std::size_t k) { return cover[k].trees; })/255;
+            double keep=at(p.u,p.v,[&](std::size_t k) { return cover[k].trees; })/255;
+            if (w.glade>0 && keep>0) { const Vec d=tile.at(p.u,p.v); const double far=faunaFar(d,R)/w.glade; if (far<1.3) keep*=smooth(.75,1.25,far+.5*(soft(d*(R/9),w.seed+640)-.5)); }      // with a ragged edge
             if (double(p.a)>=keep) continue;
             if (round) {                                                    // thickets with ways between them, not a sowing
                 const double thick=smooth(.36,.62,soft(tile.at(p.u,p.v)*(R/(w.crownM*2.3)),w.seed+5200));
