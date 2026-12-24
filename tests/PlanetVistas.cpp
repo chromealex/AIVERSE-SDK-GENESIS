@@ -7,6 +7,7 @@
 #include <iostream>
 #include <mutex>
 #include <set>
+#include <sstream>
 #include <thread>
 
 using namespace genesis::planet;
@@ -29,6 +30,13 @@ int main(int argc, char** argv) {
         const auto o=imagine(body,512); const auto rgba=[](const std::vector<std::uint8_t>& v) { std::vector<std::uint8_t> q; for (std::size_t i=0;i<v.size();i+=3) q.insert(q.end(),{v[i],v[i+1],v[i+2],255}); return q; };
         const auto life=rgba(o.life), soil=rgba(o.ground); const auto make=[&] { return open({o.globe,512,256,o.relief.data(),{256,128,life.data()},{256,128,soil.data()},{},{}}); };
         const auto s=make(), twin=make(); const auto* all=vistasOf(s.get()); check(all!=nullptr,id+" has a layer of places"); if (!all) return;
+        // Something was built at a place: the planet keeps it there by its kind, middle, turn and seed, whatever its squares would choose.
+        if (id=="kepler-452-b") for (const auto* v:all->finest(24)) if (v->kind==Vista::Valley) {
+            const Vec east=normalize(cross({0,1,0},v->at)), north=cross(v->at,east); std::ostringstream w; w.precision(17);
+            w<<"{\"camp\":{\"kind\":\"valley\",\"place\":["<<latitude(v->at)<<","<<longitude(v->at)<<","<<std::atan2(dot(v->ahead,north),dot(v->ahead,east))<<","<<v->seed<<"]},"<<o.globe.substr(1);
+            const auto held=open({w.str(),512,256,o.relief.data(),{256,128,life.data()},{256,128,soil.data()},{},{}}); const auto* q=vistasOf(held.get())->near(v->at);
+            check(q && q->kind==v->kind && q->seed==v->seed && length(q->at-v->at)<1e-9 && length(q->ahead-v->ahead)<1e-9 && q->tall==v->tall,id+": a place that is kept"); break;
+        }
         const auto list=all->finest(24), again=vistasOf(twin.get())->finest(24); check(list.size()>=4,id+": places",double(list.size())); check(list.size()==again.size(),id+": the same places twice"); std::set<int> own;
         for (std::size_t k=0;k<std::min(list.size(),again.size());++k) check(list[k]->kind==again[k]->kind && list[k]->at.x==again[k]->at.x && list[k]->tall==again[k]->tall,id+": the same place twice",double(k));
         for (const auto* v:list) {
