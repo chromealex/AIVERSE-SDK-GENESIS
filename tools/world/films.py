@@ -51,13 +51,14 @@ MOONS = [
 # 0.9 Gyr: 2.2 Suns have just swollen up, 1.9 not yet. All sizes, masses and orbits are ours; the film gives three suns, their colours, 22 years and the rings.
 # jd: the middle of the eclipse, where all phases are given; the planet stands then between its star and the far pair.
 SUNS3 = {"star": {"id": "film-m6-117-star", "name": "M6-117 A", "kelvin": 3800, "radiusSun": .53, "massSun": .55, "around": "main", "companions": [
-    {"id": "film-m6-117-b", "name": "M6-117 B", "kelvin": 5000, "radiusSun": 9, "massSun": 2.2, "au": 13.1, "days": 8035, "e": .05, "phase": .55, "apsis": 0, "tilt": 6},
-    {"id": "film-m6-117-c", "name": "M6-117 C", "kelvin": 8200, "radiusSun": 2.1, "massSun": 1.9, "host": "film-m6-117-b", "au": 2.4, "days": 670.6, "e": .05, "phase": 2.1, "apsis": 0, "tilt": 8}]},
+    {"id": "film-m6-117-b", "name": "M6-117 B", "kelvin": 5000, "radiusSun": 8.1, "massSun": 2.2, "au": 13.1, "days": 8035, "e": .05, "phase": .55, "apsis": 0, "tilt": 6},
+    {"id": "film-m6-117-c", "name": "M6-117 C", "kelvin": 8200, "radiusSun": 2.57, "massSun": 1.9, "host": "film-m6-117-b", "au": 2.4, "days": 670.6, "e": .05, "phase": 2.1, "apsis": 0, "tilt": 8}]},
     "ra": 212, "dec": -24, "pc": 640, "jd": 2461406.375}
 SUNS3_AT = .4                                                                   # rad: where planet and neighbour stand in the middle of the eclipse
 SUNS3_PLANETS = [
     {"id": "film-m6-117-giant", "name": "M6-117 g", "radiusEarth": 10.83, "au": .1944, "e": .004, "apsis": SUNS3_AT, "lean": .8, "node": SUNS3_AT, "dayHours": 17, "tiltDeg": 32, "season": .1, "color": "#5c4c3c", "dark": .12, "mass": 75, "rings": {"inner": 1.16, "outer": 1.66, "depth": 3.4, "seed": 7, "bright": .38}},
     {"id": "film-m6-117", "name": "M6-117", "radiusEarth": .97, "au": .24, "e": .012, "apsis": SUNS3_AT, "dayHours": 52, "tiltDeg": 25, "season": .3, "color": "#b98a5a", "bright": .27, "cloud": .06, "mass": .9, "vistas": "buttes,hoodoos,canyon", "soil": [.300, .180, .105], "sand": [.440, .300, .185],
+     "pillar": {"lat": -38.6, "lon": -6, "tallM": 14},      # ours: level sand, 3 m within 60 m around, no hill higher than half a degree, so that three low suns lay three clear shadows (examples/world/Pillar.h)
      "air": {"pressurePa": 90000, "oxygenPpm": 180000, "carbonDioxidePpm": 5000, "oceanPermille": 5}},
 ]
 
@@ -76,7 +77,7 @@ def suns3(numbers):
     row = {**SUNS3, "cinema": True, "drawn": ["place", "orbit", "planet"], "planets": []}
     m = SUNS3["star"]["massSun"]
     for q in SUNS3_PLANETS:
-        o = {k: q[k] for k in ("id", "name", "radiusEarth", "au", "e", "apsis", "lean", "node", "dayHours", "tiltDeg", "season", "color", "rings", "bright") if k in q}
+        o = {k: q[k] for k in ("id", "name", "radiusEarth", "au", "e", "apsis", "lean", "node", "dayHours", "tiltDeg", "season", "color", "rings", "bright", "pillar") if k in q}
         o["phase"], o["days"] = round(SUNS3_AT - q["apsis"], 4), round(365.25 * math.sqrt(q["au"] ** 3 / m), 4)
         if "air" in q:
             n = numbers[q["id"]]
